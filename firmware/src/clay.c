@@ -497,7 +497,7 @@ static uint8_t clay_cs __attribute__((section(".eu_keep"))), clay_cv __attribute
 static uint32_t clay_cms __attribute__((section(".eu_keep")));
 /* (the UI's: ui_input.c clay_card_poll) */
 static int clay_card_on(void) { return clay_cv; }
-static const char *const CLAY_MODE[4] = {"LATCH", "x2 FASTER", "/2 SLOWER", "INVERTED"};
+static const char CLAY_MODE[] = "LATCH\0x2 FASTER\0/2 SLOWER\0INVERTED";   /* (str_nth: a text each, no pointer each) */
 /* the card's words for the last key: line a (what), line b (how); 0 none */
 static int clay_card_text(char *a, char *b)
 {
@@ -523,7 +523,7 @@ static int clay_card_text(char *a, char *b)
         str_cpy(a, "MOD ", 24); a[4] = (char)('1' + (clay_ke.a & 3u)); a[5] = 0;
         str_cpy(b, clay_ke.b ? "HELD: THE WHITES GO INTO IT" : "CHOSEN: THE WHITES GO INTO IT", 40);
     } else if (clay_ke.kind == 3u) {
-        str_cpy(a, CLAY_MODE[clay_ke.a & 3u], 24);
+        str_cpy(a, str_nth(CLAY_MODE, clay_ke.a & 3u), 24);
         str_cpy(b, "WHILE HELD: THE NEXT GESTURES", 40);
     } else if (clay_ke.kind == 4u) {
         const char *const *NN = N_NOTE;              /* (params.c's) */

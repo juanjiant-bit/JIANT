@@ -1366,7 +1366,7 @@ static void draw_columns(void)
     uint32_t c;
     char val[12];
     const char *unit;
-    if (dw_full())                                      /* (DRUM-W's PLAY: its knobs at the radar's foot) */
+    if (dw_full())                                      /* (DRUM-W's PLAY: its knobs at the kit's foot) */
         return;
     (void)motion_mask(song.sel, card_mot_mask);       /* (PLAY OFF: no scan) */
     if (home_macros()) {                                /* (0.8.5) HOME's MACROS: M1..M4, 0..100 % (V10.7.24: dim without a
@@ -1816,7 +1816,7 @@ static void draw_columns(void)
         return;
     }
     if (cur_page()->scope == SC_STEP) {
-        static const char *const TIME_N[3] = {"NOTE", "TIE", "REST"};
+        static const char TIME_N[] = "NOTE\0TIE\0REST";   /* (str_nth: a text each, no pointer each) */
         const step_t *st = &seq_steps(TSEL)[ui.cursor];
         char u[8];
         uint32_t cnt = st->n, first = st->note[0], l;
@@ -1838,21 +1838,21 @@ static void draw_columns(void)
             u[0] = 0;
         }
         {
-            static const char *const FLAG_N[4] = {"-", "ACC", "SLD", "A+S"};
+            static const char FLAG_N[] = "-\0" "ACC\0SLD\0" "A+S";   /* (str_nth: a text each, no pointer each) */
             char sn[8], sl[8], tv[8];
             uint32_t nl = st->time == ST_NOTE && st->n ? note_len(TSEL, ui.cursor, (uint32_t)clamp(TSEL->p[P_SLEN], 1, NSTEP)) : 1u;
             fmt_int(sn, (int32_t)ui.cursor + 1);
             str_cpy(sl, "/", 8);
             fmt_int(sl + 1, TSEL->p[P_SLEN]);
             if (nl > 1u) fmt_int(tv, (int32_t)nl);            /* (0.8.4) a NOTE's length: 3 ST (NOTE: one step) */
-            else str_cpy(tv, TIME_N[st->time % 3u], sizeof tv);
+            else str_cpy(tv, str_nth(TIME_N, st->time % 3u), sizeof tv);
             hot_unit_column(0, "STEP", sn, sl);
             unit_column(1, "NOTE", val, u, step_on(st) ? VAL(1u) : T_DIM);
             hot_unit_column(2, "TIME", tv, nl > 1u ? "ST" : "");
             {   /* (V10.8) VEL, past 127 the flags */
                 uint32_t f = (st->flags & SF_ACCENT ? 1u : 0u) | (st->flags & SF_SLIDE ? 2u : 0u);
                 char vv[8];
-                if (f) str_cpy(vv, FLAG_N[f], sizeof vv); else fmt_int(vv, st->vel ? st->vel : 96);
+                if (f) str_cpy(vv, str_nth(FLAG_N, f), sizeof vv); else fmt_int(vv, st->vel ? st->vel : 96);
                 hot_text_column(3, "VEL", vv);
             }
         }

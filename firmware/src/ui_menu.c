@@ -279,7 +279,7 @@ static uint32_t menu_tab(void) { return MI_TAB[ui.menu_sel % MI_COUNT]; }
 static uint32_t menu_set(void) { return (ui.menu_sel - mtab_first(menu_tab())) / 4u; }   /* ROWS 1-4: 0, 5-6: 1 */
 static void menu_val(uint32_t row, char *b)          /* the row's value as it reads ("0.4 s"; OCT+ rows: "OPEN") */
 {
-    str_cpy(b, row >= MI_VALUES ? "OPEN" : row == MI_HOLD ? HOLD_N[settings_hold % 4u] : menu_vname(row, menu_get(row)), 16);
+    str_cpy(b, row >= MI_VALUES ? "OPEN" : row == MI_HOLD ? str_nth(HOLD_N, settings_hold % 4u) : menu_vname(row, menu_get(row)), 16);
 }
 static const char *menu_short(uint32_t row)          /* a card's label: the row's name, or its short form */
 {
@@ -381,7 +381,7 @@ static __attribute__((noinline)) void menu_panel(void)
                 cv_rect(x, y, 72, 1, T_ACCENT); cv_rect(x, y + 17, 72, 1, T_ACCENT);
                 cv_rect(x, y, 1, 18, T_ACCENT); cv_rect(x + 71, y, 1, 18, T_ACCENT);
             }
-            cv_clip_text(x + 4, y + 6 - AF_X_CAP_Y, &AF_X, row == MI_HOLD ? HOLD_N[k % 4u] : menu_vname(row, k),
+            cv_clip_text(x + 4, y + 6 - AF_X_CAP_Y, &AF_X, row == MI_HOLD ? str_nth(HOLD_N, k % 4u) : menu_vname(row, k),
                          T_TEXT, bg, row == MI_COLOR ? 64 : 63);   /* the readable system face needs the full chip width */
             if (row == MI_COLOR) {                     /* (the palette's THEME and ACCENT) */
                 uint32_t q;

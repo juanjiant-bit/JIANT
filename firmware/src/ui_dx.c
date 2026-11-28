@@ -363,106 +363,176 @@ static void dw_frame_now(uint32_t ln, int16_t *m)
     int32_t top = (int32_t)(DW_FR - 1u) * 256, lv = dw_live[ln];
     dw_frame(m, D->ta & 15u, (lv & 0x8000) ? (lv & 0x7FFF) : D->pos * top / 127);
 }
-/* (BYTE v1.1b5, the owner's mock-up drumw.html A "RADAR VIVO") PLAY: the kit a live radar, the whole page (ui.c
- * dw_full). Each pad a ray in its colour, stretched by its glow (a hit: half and its velocity, by its LEVEL; ~0.9 a 15 ms tick
- * after), a dot at its tip, a ring from the middle out as it fades, its name at the rim lit while it glows; the tips
- * joined, filled in the loudest pad's colour, outlined white; the kick swells it all and tints the ground in the
- * loudest's colour, the snare a short white flash; the whole turning slowly. The hits: drum_kit's ages (eng_drum.c,
- * read here: nothing added to the audio); the four knobs as tags at its foot */
-static const uint16_t DW_PC[8] = {0xF9D6, 0xFC47, 0xEF8B, 0x7FF3, 0x3E9F, 0x2B7F, 0xA47F, 0xFACB};
-static uint8_t dw_e[8], dw_ag[8], dw_tk, dw_ld;
-static uint16_t dw_bg;
-static uint16_t dw_glow(void)                         /* (once a tick: the same tick's bands, the ground, the same) */
+/* (BYTE v1.1b6, the owner's mock-up drumw12.html G3X "ALAMBRE AZUL TERMICO") PLAY: the kit seen from the front in wire,
+ * the whole page (ui.c dw_full): the KICK rings, SNARE and TOM wire drums, the HATs two discs (the open one lifts), RIM
+ * and BELL flat discs on their stands, the CLAP two wire hands that close with a burst. At rest all blue; a hit heats
+ * the piece on the thermal ramp (heat_col: by its glow, half and its velocity by its LEVEL, ~0.9 a 15 ms tick after),
+ * inflates it (a spring with overshoot) and pushes each vertex of its outline its own way (an LCG's bytes; the same
+ * spring: rubber). The hits: drum_kit's ages (eng_drum.c, read here: nothing added to the audio); the four knobs as
+ * tags at its foot. The springs are their clock and a table (DW_SPR): a hit's state a few bytes, no vertex kept */
+static uint8_t dw_e[8], dw_ag[8], dw_t[8], dw_sd[8], dw_tk;
+static const int8_t DW_SPR[40] = {0, 49, 86, 103, 94, 63, 15, -37, -81, -105, -104, -77, -31, 24, 73, 106, 112, 91, 47, -9, -63,
+                                  -103, -118, -104, -64, -8, 51, 99, 123, 116, 82, 26, -37, -91, -124, -127, -98, -45, 20, 81};
+                                                        /* (.905^n sin(n / 2) / 0.9^n: times the glow, falling 0.9 a tick, the
+                                                         * mock-up's springs, a 15 ms tick) */
+static void dw_glow(void)                             /* (once a tick, the first band: the hits read, the glows fall) */
 {
     const drum_lane_t *L = drum_kit[song.sel % NTRK];
-    uint32_t k, i, e, m = 0, n = (uint8_t)(anim_fr - dw_tk);
-    if (!n)
-        return dw_bg;
+    uint32_t k, i, e, n = (uint8_t)(anim_fr - dw_tk);
     dw_tk = (uint8_t)anim_fr;
-    for (k = 0; k < 8u; k++, L++) {
+    for (k = 0; n && k < 8u; k++, L++) {
         uint32_t h = (128u + L->x.sv) * (uint32_t)(TSEL->p[P_LN0 + k] + 128) >> 8;
         for (e = dw_e[k], i = n < 40u ? n : 40u; i--;) e = e * 230u >> 8;
-        if (L->age < dw_ag[k] && h > e) e = h;
-        dw_ag[k] = L->age; dw_e[k] = (uint8_t)e;
-        if (e > dw_e[m]) m = k;
-    }
-    dw_ld = (uint8_t)m;
-    return dw_bg = ux_mix(ux_mix(T_BG, DW_PC[m], 10 + (dw_e[0] * 35 >> 8)), 0xFFFFu, dw_e[1] * dw_e[1] * 60 >> 16);   /* (the
-                                                         * snare's flash: its glow squared, ~0.8 a tick) */
-}
-static void dw_thick(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int32_t th)   /* across its run */
-{
-    int32_t t, h = (x1 - x0) * (x1 - x0) > (y1 - y0) * (y1 - y0);
-    for (t = -th / 2; t < th - th / 2; t++)
-        cv_line(x0 + (h ? 0 : t), y0 + (h ? t : 0), x1 + (h ? 0 : t), y1 + (h ? t : 0), c);
-}
-static void dw_round(int32_t r, uint16_t c, int32_t th)   /* a circle round the radar's middle (120, 88) */
-{
-    int32_t px = 0, py = 0;
-    uint32_t i;
-    for (i = 0; i <= 32u; i++) {
-        int32_t x = 120 + (r * og_cos(i * 2048u) >> 15), y = 88 + (r * og_sin(i * 2048u) >> 15);
-        if (i) dw_thick(px, py, x, y, c, th);
-        px = x; py = y;
-    }
-}
-static void dw_tri(const int32_t *p, uint16_t c)     /* p: three points' x, y; the band's rows only */
-{
-    int32_t y, e, y0 = p[1], y1 = p[1];
-    for (e = 3; e < 6; e += 2) { y0 = p[e] < y0 ? p[e] : y0; y1 = p[e] > y1 ? p[e] : y1; }
-    y0 = y0 < cv_by ? cv_by : y0;
-    y1 = y1 >= cv_by + (int32_t)cv_bh ? cv_by + (int32_t)cv_bh - 1 : y1;
-    for (y = y0; y <= y1; y++) {
-        int32_t lo = 999, hi = -999;
-        for (e = 0; e < 6; e += 2) {
-            int32_t ax = p[e], ay = p[e + 1], bx = p[(e + 2) % 6], by = p[(e + 3) % 6], x;
-            if ((y < ay && y < by) || (y > ay && y > by)) continue;
-            x = ay == by ? ax : ax + (y - ay) * (bx - ax) / (by - ay);
-            lo = x < lo ? x : lo; hi = x > hi ? x : hi;
-            if (ay == by) { lo = bx < lo ? bx : lo; hi = bx > hi ? bx : hi; }
+        if (L->age < dw_ag[k]) {                         /* a hit: the springs kicked from rest, a new shape's seed */
+            e = h > e ? h : e;
+            dw_t[k] = (uint8_t)(anim_fr - 1u);
+            dw_sd[k] = (uint8_t)((anim_fr * 8u + k) * 1664525u + 1013904223u >> 24);
         }
-        if (hi >= lo) cv_rect(lo, y, hi - lo + 1, 1, c);
+        dw_ag[k] = L->age; dw_e[k] = (uint8_t)e;
     }
 }
+/* pad k's spring now times m / 8, not under lo; 256 + it: its size (Q8) */
+static int32_t dw_inf(uint32_t k, int32_t m, int32_t lo)
+{
+    uint32_t n = (uint8_t)(anim_fr - dw_t[k]);
+    int32_t s = (n < 40u ? DW_SPR[n] * dw_e[k] >> 7 : 0) * m >> 3;
+    return 256 + (s > lo ? s : lo);
+}
+/* an outline: an ellipse (R, ry: Q8 px) round (x, y), its 16 vertices' stretch (d: Q8, 256 as drawn) */
+typedef struct { int32_t x, y, R, ry, d[16]; } dw_el_t;
+/* the stretch of pad k, g / 256 the mock-up's 0.55 per unit of push: the LCG's bytes from the hit's seed, -0.4 .. 0.6
+ * each, times the spring */
+static void dw_def(uint32_t k, int32_t *d, int32_t g)
+{
+    uint32_t r = dw_sd[k] * 2654435761u, j;
+    int32_t s = dw_inf(k, 7, -999) - 256;
+    for (j = 0; j < 16u; j++) {
+        r = r * 1664525u + 1013904223u;
+        d[j] = 256 + ((((int32_t)(r >> 24) - 102) * s >> 6) * g >> 8);
+        d[j] = d[j] < 24 ? 24 : d[j];
+    }
+}
+/* its colour: blue at rest, else the ramp from lo by its glow, times m / 64 */
+static uint16_t dw_hot(uint32_t k, int32_t lo, int32_t m)
+{
+    return dw_e[k] > 10u ? heat_col((lo + (int32_t)dw_e[k] * (256 - lo) / 255) * m >> 6) : 0x29FFu;
+}
+/* its point at angle a (65536 a turn), stretched as vertex j */
+static void dw_pt(const dw_el_t *e, int32_t *p, uint32_t a, uint32_t j)
+{
+    p[0] = e->x + ((og_cos(a) * e->R >> 15) * e->d[j & 15u] >> 16);
+    p[1] = e->y + ((og_sin(a) * e->ry >> 15) * e->d[j & 15u] >> 16);
+}
+/* m & 255 segments of it, th thick, from angle 0 over a turn (m bit 16: half a turn, its lower half), vertex j stretched
+ * as j + (m >> 8 & 255) */
+static void dw_ring(const dw_el_t *e, uint32_t m, uint16_t c, int32_t th)
+{
+    int32_t p[4], h = e->ry >> 6;
+    uint32_t j, n = m & 255u;
+    if (e->y + h < cv_by || e->y - h >= cv_by + (int32_t)cv_bh)
+        return;                                          /* (none of it in this band: a stretch is under 4) */
+    for (j = 0; j <= n; j++) {
+        dw_pt(e, p + 2, (j << (m >> 16 ? 15 : 16)) / n, j + (m >> 8));
+        if (j)
+            cv_line_t(p[0], p[1], p[2], p[3], c, th);
+        p[0] = p[2]; p[1] = p[3];
+    }
+}
+/* the pieces (pad, x, y, radius, height: 0 a disc): HAT C, HAT O, BELL, RIM, TOM, SNARE; the stands (x, top) */
+static const uint8_t DW_CY[30] = {3, 30, 38, 24, 0, 4, 30, 50, 24, 0, 7, 210, 28, 24, 0, 6, 196, 80, 16, 0, 5, 154, 50, 20, 16,
+                                  1, 70, 80, 24, 14};
+static const uint8_t DW_ST[6] = {30, 210, 196, 42, 32, 84};
+/* a hand in wire (x2: the palm, four fingers, the thumb, as segments) */
+static const int8_t DW_HAND[44] = {-8, 28, -20, -4, -20, -4, -20, -32, -20, -32, 8, -36, 8, -36, 12, 0, 12, 0, 4, 28, 4, 28,
+                                   -8, 28, -18, -34, -20, -54, -10, -33, -11, -58, -2, -33, -2, -58, 6, -32, 8, -54, 10, -8,
+                                   26, -24};
+/* the pieces' names (pad, x: centred under it in AF_X, the capitals' top) */
+static const char DW_NMS[] = "KICK\0SNARE\0CLAP\0HAT\0TOM\0RIM\0" "BELL";
+static const uint8_t DW_NM[21] = {0, 109, 166, 1, 53, 103, 2, 95, 49, 3, 20, 61, 5, 143, 73, 6, 187, 93, 7, 198, 43};
 static void dw_play_panel(void)
 {
-    int32_t R = 74 + (dw_e[0] * 22 >> 8), tx[9], ty[9], k, t[6] = {120, 88};
-    uint32_t rot = (uint32_t)anim_fr * 47u;
-    uint16_t bg = dw_glow();
+    int32_t k, j, f, I, th;
+    uint32_t a;
+    dw_el_t e;
+    uint16_t c;
     char v[8];
-    for (k = 1; k <= 3; k++)                             /* the range */
-        dw_round(R * k / 3, ux_mix(bg, T_TEXT, 12), 1);
-    for (k = 0; k < 8; k++) {
-        uint32_t a = (uint32_t)k * 8192u - 16384u + rot;
-        int32_t l = (R * (64 + (dw_e[k] * 270 >> 8)) >> 8) + 4;
-        if (dw_e[k] > 20u)                               /* a ring out from the middle as it fades */
-            dw_round(20 + (255 - dw_e[k]) * 2 / 3, ux_mix(bg, DW_PC[k], dw_e[k] * 100 >> 8), 2 + dw_e[k] / 64);
-        tx[k] = 120 + (l * og_cos(a) >> 15); ty[k] = 88 + (l * og_sin(a) >> 15);   /* its tip */
+    dw_glow();
+    for (k = 0; k < 3; k++)                              /* the stands: the HATs', BELL's, RIM's */
+        cv_line(DW_ST[k], DW_ST[k + 3], DW_ST[k], 168, 0x110Fu);
+    f = dw_e[0];
+    I = dw_inf(0, 38, -100);
+    e.x = 120; e.y = 124;
+    for (k = 46; k > 8; k -= 10) {                       /* KICK: four rings round (120, 124) */
+        e.R = e.ry = k * I;
+        dw_def(0, e.d, 232 * k / 46);
+        dw_ring(&e, 32u, dw_hot(0, 77, k * 64 / 46), k == 46 ? 2 + f / 85 : 1);
     }
-    tx[8] = tx[0]; ty[8] = ty[0];
-    for (k = 0; k < 8; k++) {                            /* the tips joined, filled in the loudest's colour */
-        t[2] = tx[k]; t[3] = ty[k]; t[4] = tx[k + 1]; t[5] = ty[k + 1];
-        dw_tri(t, ux_mix(bg, DW_PC[dw_ld], 35 + (dw_e[dw_ld] * 40 >> 8)));
+    for (k = 0; k < 30; k += 5) {                        /* the drums and discs (mock-up cylX): the rim's lower half, the
+                                                         * sides (the outer two whole), the head filled and outlined */
+        uint32_t p = DW_CY[k];
+        int32_t H, q[4];
+        uint16_t fc;
+        f = dw_e[p]; I = dw_inf(p, 42, -108); th = 1 + f / 102; c = dw_hot(p, 77, 64);
+        e.x = DW_CY[k + 1]; e.R = DW_CY[k + 3] * I; e.ry = e.R * 82 >> 8;
+        H = DW_CY[k + 4] ? DW_CY[k + 4] * I >> 8 : 2;
+        e.y = DW_CY[k + 2] + H - (p == 4u ? (dw_inf(4, 30, 0) - 256) * 10 >> 8 : 0);
+        dw_def(p, e.d, 256);
+        dw_ring(&e, 1u << 16 | 3u << 8 | 24u, c, th);   /* (24 segments, its lower half, from vertex 3) */
+        for (j = 0; j <= 6; j++) {
+            a = (uint32_t)j * 32768u / 6u;
+            dw_pt(&e, q + 2, a, (uint32_t)j * 2u + 3u);
+            e.y -= H;
+            dw_pt(&e, q, a, (uint32_t)j * 2u);
+            e.y += H;
+            cv_line_t(q[0], q[1], q[2], q[3], j % 6 ? ux_mix(T_BG, c, 45) : c, th);
+        }
+        e.y -= H;
+        q[0] = e.R; q[1] = e.ry;
+        if (f > 10)                                      /* the head, hot: filled (its outline 3 px apart, inwards) */
+            for (fc = ux_mix(T_BG, dw_hot(p, 51, 64), 35 + f / 5); e.R > 0; e.R -= 768, e.ry = e.R * 82 >> 8)
+                dw_ring(&e, 24u, fc, 1);
+        e.R = q[0]; e.ry = q[1];
+        dw_ring(&e, 24u, c, th);
     }
-    for (k = 0; k < 8; k++) {                            /* the rays, their dots */
-        uint16_t c = ux_mix(bg, DW_PC[k], 50 + (dw_e[k] * 50 >> 8));
-        int32_t r = 2 + (dw_e[k] * 6 >> 8);       /* (cv_rrect: r <= 8) */
-        dw_thick(120, 88, tx[k], ty[k], c, 2 + dw_e[k] / 28);
-        cv_rrect(tx[k] - r, ty[k] - r, 2 * r + 1, 2 * r + 1, r, c, bg);
+    {                                                    /* CLAP (mock-up clap): the hands close on the hit, a burst */
+        int32_t cl = dw_e[2] * 358 >> 8, g, i, tw, co, si;
+        f = dw_e[2]; I = dw_inf(2, 36, 0); th = 1 + f / 102; c = dw_hot(2, 77, 64);
+        cl = cl > 256 ? 256 : cl;
+        g = (16 * (256 - cl) + 512) >> 7;                /* the gap, x2 */
+        tw = cl * 90 / 256 - 90;                         /* the turn: -0.35 rad open .. 0 closed (Q8, as a shear) */
+        for (k = -1; k < 2; k += 2)                      /* (the right hand mirrored) */
+            for (j = 0; j < 44; j += 4) {
+                int32_t p[4];
+                for (i = 0; i < 4; i += 2) {
+                    int32_t x = DW_HAND[j + i], y = DW_HAND[j + i + 1];
+                    p[i] = 108 + (k * (g - x + (y * tw >> 8)) * I >> 9);
+                    p[i + 1] = 30 + ((y + (x * tw >> 8)) * I >> 9);
+                }
+                cv_line_t(p[0], p[1], p[2], p[3], c, th);
+            }
+        if (f > 64) {                                    /* the burst: ten rays from (0, -10), pushed by the springs */
+            dw_def(2, e.d, 465);
+            tw = 30 - 10 * I / 256;
+            for (j = 0; j < 10; j++) {
+                int32_t dd = e.d[j] - 256, r = 14 + 30 * f * (256 + dd) / 65280;
+                a = (uint32_t)(j * 6554 + dd * 20);
+                co = og_cos(a) * I >> 8; si = og_sin(a) * I >> 8;
+                cv_line_t(108 + (co * 14 >> 15), tw + (si * 14 >> 15), 108 + (co * r >> 15), tw + (si * r >> 15),
+                          dw_hot(2, 154, 64), 1);
+            }
+        }
     }
-    for (k = 0; k < 8; k++)                              /* the outline, white; the names over it */
-        dw_thick(tx[k], ty[k], tx[k + 1], ty[k + 1], 0xFFFFu, 2);
-    for (k = 0; k < 8; k++) {                            /* the names at the rim: a tag in its colour while it glows */
-        uint32_t a = (uint32_t)k * 8192u - 16384u + rot, on = dw_e[k] > 76u;
-        const char *nm = DW_PAD(k);
-        hud_tag(118 + (88 * og_cos(a) >> 15) - text_w(&AF_X, nm) / 2, 83 + (80 * og_sin(a) >> 15), nm,
-                on ? 0x0000u : ux_mix(bg, T_TEXT, 35), on ? DW_PC[k] : bg);
+    for (k = 0; k < 21; k += 3) {                        /* the names, lit while they sound */
+        uint32_t p = DW_NM[k], on = dw_e[p] > 76u;
+        cv_text_on(DW_NM[k + 1], DW_NM[k + 2] - AF_X_CAP_Y, &AF_X, str_nth(DW_NMS, (uint32_t)k / 3u),
+                   on ? heat_col(192) : 0x5BBFu, T_BG);
     }
+    cv_rect(0, 176, 240, 25, T_BG);                      /* (the pieces swollen: under the knobs, cut) */
     for (k = 0; k < 4; k++) {                            /* the knobs: FEEDBK MORPH DECAY STRIKE */
         int32_t x = 4 + k * 59, hot = ui.hot_t && ui.hot_col == (uint32_t)k;
         hud_tag(x, 176, DW_LP(k), hot ? 0x0000u : T_TEXT, hot ? TRK_COL[song.sel % 6u] : 0x29FFu);
         fmt_int(v, TSEL->p[DW_PL[k]]);
-        cv_text_on(x + 2, 190 - AF_S_CAP_Y, &AF_S, v, T_TEXT, bg);
+        cv_text_on(x + 2, 190 - AF_S_CAP_Y, &AF_S, v, T_TEXT, T_BG);
     }
 }
 /* SHAPE: one turn of A and B joined by the STRUCT, as the voice joins them (B at its RATIO) */

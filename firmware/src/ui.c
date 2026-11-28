@@ -619,8 +619,8 @@ static uint32_t lz_on(void);
 static uint32_t lz_fam(void);
 static int name_on(void);                       /* (ui_name.c) */
 /* (BYTE v1.1b5, the owner's mock-up drumw.html A) DRUM-W's PLAY (its only GR_DXSND page named P..): no cards, no tabs,
- * the panel the page from the header to the footer (ui_dx.c dw_play_panel: the radar, the four knobs at its foot); a
- * layer, the menu, NAME: their own layout */
+ * the panel the page from the header to the footer (ui_dx.c dw_play_panel: v1.1b6 the kit in wire, the four knobs at
+ * its foot; no toast pill over it, the header says it: ui_graph.c toast_on); a layer, the menu, NAME: their own layout */
 #define DWF_Y 24u
 static uint32_t ly_drawn(void);
 static uint8_t mac_latch;
@@ -642,7 +642,7 @@ static uint32_t large_kind(void)
         return LK_LABEL;
     if (ui.home)
         return LK_TALL;
-    if (dw_full())                                      /* (DRUM-W's PLAY: its radar the page, LARGE or not) */
+    if (dw_full())                                      /* (DRUM-W's PLAY: its kit the page, LARGE or not) */
         return LK_LABEL;
     g = cur_page()->graph;
     return g == GR_BROWSE || g == GR_SLOTS || g == GR_USER || g == GR_PATS || g == GR_SONG || g == GR_ROLL ||
@@ -1138,9 +1138,9 @@ static void comp_vname(const track_t *t, const step_t *s, uint32_t a, uint32_t v
     }
     case CA_RAMP: {                                    /* (V10.6v) FROM over its CURVE ("KNOB" "EXP"); no LOCK on the step:
                                                          * NO LOCK (it does nothing) */
-        static const char *const CRV[CV_RAMP_NC] = {"LIN", "EXP", "LOG", "S", "STEPS", "ZIGZAG"};
+        static const char CRV[] = "LIN\0" "EXP\0LOG\0S\0STEPS\0ZIGZAG";   /* (str_nth: a text each, no pointer each) */
         str_cpy(lb, !motion_lock_at(t, (uint32_t)(s - t->step) % NSTEP) ? "NO LOCK" : CV_RAMP_OPP(v) ? "OPP" : "KNOB", 8);
-        str_cpy(val, CRV[CV_RAMP_CURVE(v)], 8);
+        str_cpy(val, str_nth(CRV, CV_RAMP_CURVE(v)), 8);
         break;
     }
     case CA_SOUND: str_cpy(lb, "HIT", 8); str_cpy(val, HIT[v % 3u], 8); break;
@@ -2146,7 +2146,6 @@ static void dx_knob(const page_t *pg, uint32_t k, int32_t s);
 static void dx_cards(const page_t *pg);
 static void dw_panel(void);
 static void dw_panel2(uint32_t pn);
-static uint16_t dw_glow(void);                        /* (ui_dx.c) DRUM-W's PLAY: its pads' glow, the panel's ground */
 static void dx_kit3_knob(uint32_t k, int32_t s);      /* (0.6.54) KIT 3: TONE's BP, FEEDBK */
 static void sw_ui_knob(const page_t *pg, uint32_t k, int32_t s);   /* (V10.6z6) EDIT > SWARM, SWARM 2 */
 static void sw_ui_cards_bt(const page_t *pg);

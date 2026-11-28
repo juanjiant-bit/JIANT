@@ -1041,8 +1041,9 @@ static void lib_poll(void)                              /* (graph_signature, onc
  * drawn as ever (its graph, roll, beings live behind it); HOME and the layers: the header says it.
  * The pill keeps clear of the page's own words (gfx.c cv_txt: every text drawn on the panel this frame): near the foot
  * if nothing is written there, else the nearest rows lower, then higher, with none; a page written all over (MUTATE's
- * lines, AUTO LIST's rows where no gap is a pill high): no pill, the header says it alone, as on HOME */
-static int toast_on(void) { return lz_on() && ui.msg_t && ui.msg[0] && !ly_drawn() && !ui.home; }
+ * lines, AUTO LIST's rows where no gap is a pill high): no pill, the header says it alone, as on HOME. (v1.1b6) DRUM-W's
+ * PLAY (ui.c dw_full, the kit the whole page): no pill over it, as on HOME the header says it */
+static int toast_on(void) { return lz_on() && ui.msg_t && ui.msg[0] && !ly_drawn() && !ui.home && !dw_full(); }
 #define TOAST_H 17
 #define TOAST_GAP_X 3                                /* (the clearance round a word: its 2 px halo and a pixel) */
 #define TOAST_GAP_Y 2
@@ -1857,7 +1858,7 @@ static void draw_graph(void)
         gr_ms = fm1_ms;
     }
     ui.graph_sig = sig;
-    CV_BANDS(240, graph_h(), dw_full() ? dw_glow() : T_BG) {                  /* (devcpu3) in bands: the panel's picture drawn for each */
+    CV_BANDS(240, graph_h(), T_BG) {                  /* (devcpu3) in bands: the panel's picture drawn for each */
         surf = ux.surf;                                  /* no panel box in any skin: the picture on the background, as AIR's
                                                           * (COLORS had a rounded SURF panel, 4 .. 236). What the panel's
                                                           * inside clears and writes on T_SURF lands on the background */

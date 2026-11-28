@@ -113,7 +113,7 @@ static const char USBLVL_N[] = "MASTER\0FIXED\0-6 dB\0-12 dB\0-18 dB\0-24 dB";  
 static const char *const USBOUT_N[6] = {FELUCCA_CDC ? "CONSOLE" : "AUDIO", "STEREO", "STEMS", "IN+OUT", "STEMS+IN", "HOST"};   /* (no console
                                                        * built: the first as STEREO) */
 static uint8_t usb_host_want;                          /* (V10.41) USB > HOST (usb_host.c), applied when the menu closes; never saved */
-static const char *const HOLD_N[4] = {"0.3 s", "0.4 s", "0.5 s", "0.6 s"};   /* (the editor's names; the menu draws its own) */
+static const char HOLD_N[] = "0.3 s\0" "0.4 s\0" "0.5 s\0" "0.6 s";   /* (str_nth: a text each, no pointer each) */   /* (the editor's names; the menu draws its own) */
 /* 1.1 (Discussion #131): the metronome (click.c) and the count-in (seq.c); ui.c ui_rec_prefs holds them */
 static const char *const CLICK_N[3] = {"OFF", "REC", "ON"};          /* REC: while a track is armed and playing */
 static const char CLKLVL_N[] = "LOW\0MID\0HIGH";   /* (str_nth: a text each, no pointer each) */
@@ -247,7 +247,7 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     case MI_LOWCUT: return SPK_EQ[v % 3u];
     case MI_USB: return str_nth(USBLVL_N, v % 6u);
     case MI_SERIAL: return USBOUT_N[v % 6u];
-    case MI_HOLD: return HOLD_N[v & 3u];
+    case MI_HOLD: return str_nth(HOLD_N, v & 3u);
     case MI_CLICK: return CLICK_N[v % 3u];
     case MI_CLKLVL: return str_nth(CLKLVL_N, v % 3u);
     case MI_COUNTIN: return COUNTIN_N[v % 3u];
