@@ -123,8 +123,14 @@ static void project(void)
     uint32_t k;
     ui_power_on();
     ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
-    part(0, ENGI_FUNC, 18, "FORM=AMBIENT RUN=8 CHORUS=50 DLY=30 REV=70 CUT=100 FM=34 DRIFT=40 SHINE=28 ATK=0 DEC=0 SUS=127");
-    part(1, ENGI_DRUM, 6, "SRC1=M2 DEST1=T:WAVE AMT1=36 SRC2=M4 DEST2=T:DLY AMT2=55 MORPH=56 WAVE=56 DECAY=62 DEC=100 SUS=127 REL=100");
+    if (getenv("CL_HIVE"))                               /* (HIVE) T1 a HIVE part instead, its preset CL_HIVE (1 ..): scene 1
+                                                         * that part alone, its own cost (CL_VERB) */
+        part(0, ENGI_HIVE, (uint32_t)atoi(getenv("CL_HIVE")), "");
+    else
+        part(0, ENGI_FUNC, 18, "FORM=AMBIENT RUN=8 CHORUS=50 DLY=30 REV=70 CUT=100 FM=34 DRIFT=40 SHINE=28 ATK=0 DEC=0 SUS=127");
+    /* (T2: DRUM-W's third knob, WAVE when the project was recorded, is FEEDBK since BYTE 0.16: the same slot, E3, its
+     * route and its value; WAVE alone is now the LFO's) */
+    part(1, ENGI_DRUM, 6, "SRC1=M2 DEST1=T:FEEDBK AMT1=36 SRC2=M4 DEST2=T:DLY AMT2=55 MORPH=56 FEEDBK=56 DECAY=62 DEC=100 SUS=127 REL=100");
     part(2, ENGI_WAVE, 19, "ATK=80 DEC=100 SUS=110 REL=110 RATE=30 CHORUS=50 DLY=60 REV=100 SRC1=ENV2 DEST1=V:POS AMT1=50 SRC2=LFO DEST2=T:AMT AMT2=20 ATK=110 SUS=127 REL=110 IMAGE=80 A=SINTR POS=40 WARP=MIRROR AMT=20 DETUNE=30");
     {   static const uint8_t ST[7][2] = {{1,60},{4,64},{6,60},{8,59},{11,59},{13,62},{15,59}}; steps(2, ST, 7); }
     part(3, ENGI_LOFI, 4, "FILTER=20 SRC1=VEL DEST1=V:CUT AMT1=20 SRC2=M4 DEST2=T:WAVE AMT2=-62 SRC3=M2 DEST3=T:REV AMT3=-42 SRC4=AT DEST4=V:CUT AMT4=20 CUT=84 WAVE=FLOAT ALGO=108");
