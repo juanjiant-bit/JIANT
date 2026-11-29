@@ -105,7 +105,7 @@ EXPORT uint32_t web_fvm_bank(uint32_t flt, uint32_t i) { return web_fx_put(web_f
 EXPORT uint32_t web_func_form(uint32_t f)
 {
     const char *s = func_form_text((int32_t)f);
-    web_fx_put(web_fx_text, f < FUNC_NFORM ? N_FUNC_FORM[f] : "");
+    web_fx_put(web_fx_text, f < FUNC_NFORM ? str_nth((const char *)N_FUNC_FORM, f) : "");   /* (v1.1b7: packed, core.h PNE) */
     return s ? web_fx_put(web_func_text, s) : (web_func_text[0] = 0, 0u);
 }
 #endif

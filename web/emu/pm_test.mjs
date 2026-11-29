@@ -39,6 +39,8 @@ check(`the emulator answers INFO as ${edVersion(emu)}; PROJ_LIST lists 6 project
 await B.save(E, "project", 1, "dub night");
 let L = await B.list(E, "project");
 check(`SAVE (the generator's draft at boot): project 2 "${L[1].name}" parts ${L[1].detail}; the draft still open`, L[1].used && L[1].name === "DUB NIGHT" && !L[1].open && L[0].draft);
+check(`list(): parts as the panel's chips (${L[1].chips.map((c) => c.on ? c.label : "-").join("")}), the draft's GEN tag on project 1`,
+  L[1].chips.length === 4 && L[1].chips[0].on && !L[1].chips[1].on && L[0].open && L[0].draft);
 const inDraft = await rejects(B.copy(E, "project", 1, 2));
 check(`COPY refused while a draft is the workspace (${inDraft && inDraft.code})`, inDraft && inDraft.code === "refused");
 await B.load(E, "project", 1);
