@@ -97,6 +97,11 @@ footer small { font-size: 11px; opacity: .8; }
 :root[data-skin] a { color:inherit; }
 :root[data-skin] button.go, :root[data-skin] #go { background:var(--fg); color:var(--bg); border-radius:var(--sk-rs); font:600 16px/1 var(--sk-body); }
 :root[data-skin="byte"] #go { background:var(--sk-accent); color:#000; }
+/* (pm) the project manager (pm-ui.js, JIANT FM's) and the FM-1 panel (transfer-ui.js) in BYTE's accent; a user preset
+   goes through the project manager (BYTE has no FM6 patch object: transfer-ui.js's own preset job is FM's) */
+:root[data-skin="byte"] .pm-body { --pm-acc:#a77bff; }
+:root[data-skin="byte"] .pm-body .pm-row.sel { background:rgba(167,123,255,.10); }
+#xfer fieldset label:has(input[value="preset"]) { display:none; }
 /*SKIN-END*/
 </style>
 </head>
@@ -124,6 +129,8 @@ footer small { font-size: 11px; opacity: .8; }
   <p id="func-status" role="status">Start the emulator, then read a track. Up to 255 characters. Save with the project.</p>
   <p>func { state q; let z = ...; fn tone(z) = ...; q = ...; return ...; }<br>SONG follows PLAY/STOP; NOTE starts from a key. State starts at zero on each note. A/B/C/D: controls · P: musical beats · w: note phase · T: seconds · freq: note Hz · sr: sample rate. <a href="https://github.com/juanjiant-bit/JIANT-BYTE/blob/codex/byte-identity-generator/docs/funcbeat.md" target="_blank" rel="noopener">Language and examples</a></p>
 </details>
+<details class="stems" id="pm"><summary>Project manager</summary></details>
+<details class="stems" id="xfer-box"><summary>FM-1 ⇄ emulator: backups</summary></details>
 <details class="stems" id="stems">
   <summary>Stems: a backup's song or section as separate WAV tracks (ZIP)</summary>
   <p>Back up the FM-1 from the editor or the installer ("Back up": a <code>JIANT-backup-….json</code> file), then load it here.
@@ -572,6 +579,23 @@ window.jiantEmu = {
   }),
 };
 
+// ------------------------------------------------------------------ the project manager and the FM-1 panel
+// pm-ui.js with BYTE's adapter (pm-byte.js), transfer-ui.js: JIANT FM's panels, imported when first opened (closed,
+// nothing of them is loaded or run); attached to the emulator once it is on
+const lazyPanel = (box, load) => {
+  let p = null;
+  box.addEventListener("toggle", () => {
+    if (!box.open || p) return;
+    p = load().then((x) => { if (node) x.attach(node); return x; })
+      .catch((e) => { p = null; console.warn("JIANT: a panel did not load", e); return null; });
+  });
+  return { attach: () => p?.then((x) => x?.attach(node)) };
+};
+const panels = [
+  lazyPanel(document.getElementById("pm"), () => Promise.all([import("./pm-ui.js"), import("./pm-byte.js")]).then(([ui, b]) => ui.mountPM(document.getElementById("pm"), b.byteAdapter))),
+  lazyPanel(document.getElementById("xfer-box"), () => import("./transfer-ui.js").then((ui) => { const x = ui.mountTransfer(document.getElementById("xfer-box")); return x; })),
+];
+
 // ------------------------------------------------------------------ switching on
 const status = document.getElementById("status");
 const say = (t) => { status.textContent = t; status.hidden = !t; };
@@ -634,6 +658,7 @@ async function switchOn() {
     syncButtons();
     syncKeys();
     send({ type: "visible", on: !document.hidden });
+    panels.forEach((p) => p.attach());
     midiOn();
   } catch (err) {
     node = null;

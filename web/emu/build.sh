@@ -25,6 +25,8 @@ SOURCE_COMMIT=${SOURCE_COMMIT:-$(git rev-parse HEAD)}
 export SOURCE_COMMIT
 sed -e "s/@COMMIT@/$(printf %.7s "$SOURCE_COMMIT")/g" -e "s/@VERSION@/$VERSION/g" -e "s/@PREVIEW@/$PREVIEW/g" web/emu/index.html > build/emu/index.html
 cp web/emu/worklet.js web/emu/stems.js web/fm1backup.js build/emu/
+# (pm) the project manager (pm*.js, transfer*.js: JIANT FM's, with BYTE's adapter pm-byte.js)
+cp web/emu/pm.js web/emu/pm-ui.js web/emu/pm-byte.js web/emu/transfer.js web/emu/transfer-ui.js build/emu/
 cp web/emu/fonts/DotGothic16-subset.woff web/emu/fonts/OFL.txt build/emu/fonts/
 echo "emu: build/emu ($(wc -c < build/emu/felucca.wasm | tr -d ' ') B wasm, $VERSION)"
 

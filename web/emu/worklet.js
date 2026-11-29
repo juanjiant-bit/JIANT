@@ -30,6 +30,45 @@ export function restoreSectors(nor, sectors) {
 
 export const HOLD_MS = 24;
 
+/* (pm, as JIANT FM's worklet) the editor protocol's requests into the emulator (editor-api.h web_ed: the firmware's own
+ * editor.c): a request [cmd, ...args] (7-bit bytes) in, the device's reply [...] out, null when it sends none. The page's
+ * panels (the project manager pm-ui.js / pm-byte.js, the FUNC panel, the piano roll) talk to it over a MessagePort of
+ * their own ("edport"), so the page's own messages stay as they are. A flash write goes out with the next frame's
+ * sectors, as a save on the device does. */
+export function edServe(ex, req) {
+  if (!ex.web_ed || !Array.isArray(req) || !req.length || req.length > 400) return null;
+  new Uint8Array(ex.memory.buffer, ex.web_ed_buf(), req.length).set(req.map((v) => v & 255));
+  const n = ex.web_ed(req.length);
+  return n ? Array.from(new Uint8Array(ex.memory.buffer, ex.web_ed_reply(), n)) : null;
+}
+/* (pm) the project manager's device actions the editor protocol has no command for (pm-api.h): { pm: "save", n, name }
+ * (SAVE > PROJECT n of the music playing), { pm: "load", n } (PROJECT n opened), { pm: "cur" }: the reply [rc] (pm-api.h's
+ * codes; "cur": [the open project | 128 for a generator draft]), [255] when this build has neither. (BYTE) { pm: "gen" }:
+ * the generator's info and whole state (web_gen_info, web_gen_state), [255] without them: [rc 0, ...9 info, ...state] */
+export function pmServe(ex, q) {
+  if (q.pm === "cur") return ex.web_pm_cur ? [ex.web_pm_cur() & 255] : ex.web_song_cur ? [ex.web_song_cur() & 127] : [255];
+  if (q.pm === "load") return ex.web_pm_load ? [ex.web_pm_load(q.n >>> 0)] : [255];
+  if (q.pm === "save") {
+    if (!ex.web_pm_save) return [255];
+    const nm = new Uint8Array(ex.memory.buffer, ex.web_pm_name(), 13), s = String(q.name || "").slice(0, 12);
+    nm.fill(0);
+    for (let i = 0; i < s.length; i++) nm[i] = s.charCodeAt(i) & 127;
+    return [ex.web_pm_save(q.n >>> 0)];
+  }
+  if (q.pm === "gen") {
+    if (!ex.web_gen_info || !ex.web_gen_state) return [255];
+    const glen = ex.web_gen_state_len ? ex.web_gen_state_len() : 19;
+    const st = Array.from(new Int32Array(ex.memory.buffer, ex.web_gen_state(), glen));
+    return [0, ...Array.from(new Int32Array(ex.memory.buffer, ex.web_gen_info(), 9)), ...st];
+  }
+  return [255];
+}
+export function edVersion(ex) {
+  if (!ex.web_version) return "";
+  const m = new Uint8Array(ex.memory.buffer, ex.web_version(), 64), z = m.indexOf(0);
+  return String.fromCharCode(...m.subarray(0, z < 0 ? 64 : z));
+}
+
 if (typeof registerProcessor === "function") {
   const clock = globalThis.performance ? () => globalThis.performance.now() : () => Date.now();
   /* (studio) the editor's replies and pushes waiting in the device (editor-api.h), each a whole F0..F7 message */
@@ -106,6 +145,17 @@ class Felucca extends AudioWorkletProcessor {
         ex.web_sysex(m.data.length);
         const out = sysexOut(ex);
         if (out.length) this.port.postMessage({ type: "sysex", msgs: out });
+      }
+      else if (m.type === "edport" && m.port) {        // (pm) a panel's own channel to the editor protocol
+        const port = m.port;
+        port.onmessage = (e) => {
+          const q = e.data || {}, x = this.ex;
+          let reply = null, error = "";
+          try { reply = !x ? null : q.pm ? pmServe(x, q) : edServe(x, q.req); } catch (err) { error = String(err && err.message || err); }
+          port.postMessage({ seq: q.seq, reply, error, version: x ? edVersion(x) : "" });
+          if (x) this.sentDraws = -1;                   // (the screen after a write, at once)
+        };
+        port.postMessage({ seq: 0, reply: null, version: edVersion(ex) });
       }
       else if (m.type === "visible") this.period = m.on ? 1 / 30 : 1 / 4;
       else if (m.type === "vis") {                 // (visgen) JIANT Studio's VIS: the song's recipe inputs, the music now

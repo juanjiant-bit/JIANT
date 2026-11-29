@@ -993,4 +993,25 @@ EXPORT uint32_t web_func_mode(uint32_t track,int32_t mode){track%=NTRK;track_t*t
 #if FELUCCA_WEB_EDITOR                                   /* (studio) the whole web editor into this emulator: web/emu/build.sh's
                                                           * felucca.wasm only */
 #include "editor-api.h"
+/* (pm) the project manager's SAVE / LOAD: JIANT FM's pm-api.h, unchanged. BYTE boots into a generator draft (song_draft)
+ * whose save reads the song index back from the flash (song_save.c song_saved_index); a flash that never held one (a new
+ * browser, an erased device) refused it ("SAVE INDEX ERROR"): the index as it is in RAM written first, then the save */
+static int web_pm_save_as(uint32_t target, const char *name)
+{
+#if FELUCCA_FLASH
+    song_index_t *index = (song_index_t *)proj_wire_u.raw;
+    if (song_draft && flash_ok && !transport_busy() &&
+        (st_load(OBJ_SONGIDX, index, sizeof *index) != (int)sizeof *index || index->magic != SONG_MAGIC)) {
+        memcpy(index, &song_idx, sizeof *index);
+        index->magic = SONG_MAGIC;
+        index->version = SONG_IDX_V;
+        index->rsv[0] = 0;
+        if (st_save(OBJ_SONGIDX, index, sizeof *index)) return 2;
+    }
+#endif
+    return song_save_as(target, name);
+}
+#define song_save_as web_pm_save_as
+#include "pm-api.h"
+#undef song_save_as
 #endif
