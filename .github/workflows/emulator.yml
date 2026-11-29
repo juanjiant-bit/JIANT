@@ -116,6 +116,8 @@ jobs:
           cp docs/navigation-map.png docs/navigation-map.svg docs/navigation-map.es.png docs/navigation-map.es.svg build/pages/docs/
           # the JIANT Studio screenshot the front page's #studio section shows
           cp docs/studio.png build/pages/docs/
+          # (videos) the presentation video (web/landing/video), under docs/ so the deploy's docs merge publishes it
+          if [ -d web/landing/video ]; then mkdir -p build/pages/docs/video && cp web/landing/video/* build/pages/docs/video/; fi
       - uses: actions/upload-artifact@v4
         with:
           name: byte-site
