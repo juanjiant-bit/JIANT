@@ -13,6 +13,7 @@
  *                         float, a func{} program, its states, the text's length }
  *   web_math_apply(t)     the buffer as part t's own MATH formula (MATH, WAVE USER; up to 63 characters; a func{} goes to
  *                         web_func_apply): 0 done, else FE_* (web_func_error_pos the place); FE_STATE: more than two states
+ *   web_math_bank(t, f, i) part t to MATH BYTE (f 0) or MATH FLOAT (f 1), the bank's formula i (0..47), VAR 0: 0 done
  *   web_fvm_invent(s, b)  MATH USER's own generator (fvm_gen.c fvm_invent, as a part with no text makes one): seed s, CAOS
  *                         band b (0..2: 20 64 106) into the buffer; its length
  *   web_fvm_move(s, v)    the buffer moved as USER's VAR moves it (fvm_move: v 1..63 a mutation, 64..127 crossed with a
@@ -87,6 +88,19 @@ EXPORT uint32_t web_math_apply(uint32_t track)
     if (!ENG_IS_MATH(trk_engp(t)) || func_on(t)) set_engine_of(t, ENGI_LOFI);
     t->p[P_E1] = RW_USER; t->p[P_E3] = 0;              /* (its own text, no VAR moving it) */
     lyr_set(track, web_func_text); math_hash[track] = 0; math_poll(); ui.force = 1;
+    return 0;
+}
+/* part t to MATH BYTE (f 0) or MATH FLOAT (f 1), the bank's formula i (0..47) as it is (ALGO 4 i, VAR 0): what the
+ * panel's BYTE / FLOAT tabs make, played in their own mode (a bank text can be longer than USER's 63) */
+EXPORT uint32_t web_math_bank(uint32_t track, uint32_t flt, uint32_t i)
+{
+    track_t *t;
+    if (track >= NTRK || i >= FVM_NBYTE) return FE_ARGS;
+    t = &trk[track];
+    song.sel = (uint8_t)track;
+    if (!ENG_IS_MATH(trk_engp(t)) || func_on(t) || t->p[P_E1] == RW_FUNC) set_engine_of(t, ENGI_LOFI);
+    t->p[P_E1] = flt ? RW_FLOAT : RW_BYTE; t->p[P_E2] = (int16_t)(4u * i); t->p[P_E3] = 0;
+    math_hash[track] = 0; math_poll(); ui.force = 1;
     return 0;
 }
 EXPORT uint32_t web_fvm_invent(uint32_t seed, uint32_t band)

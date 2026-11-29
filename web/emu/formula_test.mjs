@@ -91,6 +91,31 @@ d = await D.applyOnDevice(side, 4, "(t>>4|t>>7)*t");
 f = W.formulaOf(emu.ex, 4);
 emu.run(88200); f = W.formulaOf(emu.ex, 4);   // (the main loop compiles it within a moment)
 check(`over the protocol: T5 a bytebeat: MATH USER "${f.text}"`, f.kind === 4 && f.text === "(t>>4|t>>7)*t");
+// (funcgen) a bank's formula in its own mode: MATH BYTE / FLOAT, any length (USER takes 63), here and over the protocol
+let longB = -1, longText = "";
+for (let i = 0; i < 48 && longB < 0; i++) { r = await emu.ask({ type: "formula-gen", engine: "bank", float: 0, index: i }); if (r.text.length > 63) { longB = i; longText = r.text; } }
+r = await emu.ask({ type: "formula-check", text: longText });
+check(`formula-check names the bank formula: BYTE ${r.bankByte + 1} (${longText.length} ch.)`, r.bankByte === longB && r.bankFloat === -1);
+r = await emu.ask({ type: "formula-apply", track: 2, text: longText, mode: "BYTE" });
+check(`BYTE's bank formula ${longB + 1} APPLY (mode BYTE) to T3: ${r.engineName} ${r.kindName} (was ${r.was && r.was.kindName}), bank ${r.bank + 1}`, r.applied && r.kind === 2 && r.bank === longB && r.text === longText);
+emu.run(8820); emu.ex.web_midi(0x92, 60, 100);
+check(`.. it plays (a held C4 on T3's channel)`, emu.level(22050) > 0.001);
+emu.ex.web_midi(0x82, 60, 0);
+r = await emu.ask({ type: "formula-gen", engine: "bank", float: 1, index: 9 });
+const f9 = r.text;
+r = await emu.ask({ type: "formula-apply", track: 2, text: f9, mode: "FLOAT" });
+check(`FLOAT's bank formula 10 APPLY (mode FLOAT) onto that MATH BYTE part: ${r.kindName}`, r.applied && r.kind === 3 && r.bank === 9);
+r = await emu.ask({ type: "formula-apply", track: 2, text: f9, mode: "MATH" });
+check(`.. the same text on MATH: its own (${r.kindName})`, f9.length <= 63 ? r.kind === 4 && r.float === 1 : r.kind === 3);
+d = await D.applyOnDevice(side, 5, longText, 0, { bank: { float: 0, index: longB } });
+emu.run(4410); f = W.formulaOf(emu.ex, 5);
+check(`over the protocol: T6 BYTE's bank formula ${longB + 1}: MATH ${f.kindName}, ALGO ${f.bank + 1}`, f.kind === 2 && f.bank === longB && f.text === longText);
+d = await D.applyOnDevice(side, 5, f9, 0, { bank: { float: 1, index: 9 } });
+emu.run(4410); f = W.formulaOf(emu.ex, 5);
+check(`over the protocol: T6 FLOAT's bank formula 10: MATH ${f.kindName}`, f.kind === 3 && f.bank === 9);
+r = await prev.ask({ type: "preview", text: longText, note: 60, mode: "BYTE" });
+check(`the preview plays a bank formula past 63 characters (${r.error || "ok"})`, r.applied && prev.level(22050) > 0.001);
+await prev.ask({ type: "preview", stop: true });
 const G = await import("./func-gen.js");
 let okN = 0;
 for (const st of G.FUNC_STYLES) for (let s = 1; s <= 12; s++) {
