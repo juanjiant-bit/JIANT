@@ -481,26 +481,29 @@ static void track_crush(track_t *t, int32_t *b, uint32_t n)
 
 /* (BYTE ott) FX > OTT, a track's two-band upward and downward compressor (params.c ott_v; after CRUSH). The split a
  * one-pole low-pass at X-OVER (low = LP, high = x - LP: the two add up to x exactly); each band's level its peak over
- * the block, followed in log2 (Q8, 256 = 6 dB) at TIME (release; the attack ENV_EXP's index - 50: TIME 56, ~58 ms back,
- * ~1.2 ms up); from it, once a block, the band's gain. (v1.1b5, the user after v1.1b4: "OTT at 100 could be MUCH more
- * extreme") the law at full a smashed OTT: under OT_T (-20 dB) up 1.08 dB a dB (a -46 dB band +28 dB; at most +36 dB, faded
- * out under OT_FLOOR: no hiss brought up), over it down 20:1 (0.95 dB a dB, at most -30 dB), a makeup of +6 dB (the
- * downward side's: UP/DN's share), UP/DN taking from one side; a boost never takes the band's peak past OT_CEIL. Its
- * amount by DEPTH: squared to 70 (30 .. 60: 9 .. 36 % of the dB, musical), then on to the whole at 100 (+ a cubic
- * part: 4900 + 140 t + t^3 / 30, t = DEPTH - 70, of 10000); past 70 too, cubic (t^3 / 27000, the brutal part): the
- * TIME up to 10 steps faster (the default ~28 ms back, ~1 ms up: it pumps with the kick) and the bands' sum driven up
- * to +8 dB into the soft clip (dsp.c softclip: saturated, dense, never past full scale; DEPTH 70 and under: not run).
- * The gain linear, ramped across the next block (the level a block behind: no second pass), the output clamped where
- * the input is. Applied as x + low (g_lo - 1) + high (g_hi - 1): unity adds 0. DEPTH 0: the gains ramp back to 1 over
- * a block, then the track skips it (mix_part: not called; its state cleared, the next start from the level it hears).
- * The overload's relief (core.h load_rl): half the depth tripped, none from RL_WAVE1 on (the sound stays, only the
- * effect eases). In the flash, called through a register (crush's) */
+ * the block, followed in log2 (Q8, 256 = 6 dB) at TIME (release; the attack ENV_EXP's index - 50). (v1.1b8, the owner:
+ * JIANT FM V10.8.72 / V10.8.73's extreme OTT) once a block the band's gain: pulled up toward OT_TU (-18 dBFS) at 0.97 dB
+ * a dB (a -46 dBFS band +27 dB, at most +36 dB, faded out under OT_FLOOR: no hiss brought up), down over OT_TD (-22
+ * dBFS) at 20:1 (near a limiter, at most -36 dB); UP/DN taking from one side; DEPTH's weight (ot_w) squared to 70, then
+ * a cubic to 100. Then both bands driven together (+9 dB at the full weight) into the soft clip (dsp.c softclip: dense,
+ * saturated, never a hard clip, under -0.3 dBFS). This block's bands' peaks are read first (the split run once more,
+ * nothing kept: a hit after quiet not boosted by the quiet's gain; a gain going down at once, up ramped across the
+ * block). DEPTH 85 .. 100 the extreme zone (ex, a smoothstep from 80; to 80 as FM V10.8.72's, bit for bit): both
+ * thresholds up to 9 dB higher (the law's shape kept), the drive up to +18 dB, the half under 0 3 dB less (asymmetric:
+ * even harmonics, a growl), the release a quarter of TIME faster. Applied as x + low (g_lo - 1) + high (g_hi - 1).
+ * DEPTH 0: the gains ramp back to 1 over a block, then the track skips it (mix_part: not called; its state cleared,
+ * the next start from the level it hears). The overload's relief (core.h load_rl): half the weight and the extreme
+ * zone tripped, none from RL_WAVE1 on (the sound stays, only the effect eases). In the flash, called through a register
+ * (crush's) */
 #define OT_FS 4352                                      /* log2 Q8 of a part at full scale (2^17) */
-#define OT_T (OT_FS - 851)                              /* -20 dB: under it up, over it down */
-#define OT_CEIL (OT_FS - 128)                           /* -3 dB: a boost's ceiling */
-#define OT_FLOOR (OT_FS - 2552)                         /* -60 dB */
-#define OT_UPMAX 1531                                   /* +36 dB */
-typedef struct { int32_t lp; int16_t lv[2], g[2]; } ott_t;   /* lv: the bands' levels (0: not yet heard), g their gains (log2 Q8) */
+#define OT_TU (OT_FS - 765)                             /* -18 dBFS: under it up */
+#define OT_TD (OT_FS - 935)                             /* -22 dBFS: over it down */
+#define OT_FLOOR (OT_FS - 2806)                         /* -66 dBFS */
+#define OT_GUP 1531                                     /* +36 dB (log2 Q8) */
+#define OT_GDN 1531                                     /* -36 dB */
+#define OT_DRV 383                                      /* +9 dB: the drive into the soft clip at the full weight */
+typedef struct { int32_t lp; int16_t lv[2], g[4]; } ott_t;   /* lv: the bands' levels (0: not yet heard), g their gains, the
+                                                         * drive and the drive under 0 (log2 Q8; the same to DEPTH 80) */
 static ott_t ott_s[NTRK] __attribute__((section(".bss.tape")));
 static int32_t ott_log2(uint32_t p)                     /* log2 Q8 of p >= 1 (within ~0.1 dB) */
 {
@@ -512,6 +515,13 @@ static __attribute__((noinline)) int32_t ott_lin(int32_t q)                     
     int32_t f = q & 255, m = 4096 + ((f * (2689 + ((f * 1407) >> 8))) >> 8), i = q >> 8;
     return i >= 0 ? m << i : m >> -i;
 }
+static int32_t ot_w(int32_t d)                          /* DEPTH 0 .. 100 to its weight 0 .. 10000: squared to 70, then a
+                                                         * cubic (1 - (1 - u)^3 over 70 .. 100): 30 900, 60 3600, 70 4900,
+                                                         * 80 8489, 90 9812, 100 10000 */
+{
+    int32_t v = 100 - d;
+    return d <= 70 ? d * d : 10000 - ((v * v * v * 12379) >> 16);
+}
 static __attribute__((noinline)) void ott_block(uint32_t ti, int32_t *b, uint32_t n)   /* (ott_v within its ranges:
                                                          * the knobs', ott_put's) */
 {
@@ -519,43 +529,58 @@ static __attribute__((noinline)) void ott_block(uint32_t ti, int32_t *b, uint32_
     ott_t *s = &ott_s[ti];
     const int16_t *v = ott_v[ti];
     int32_t dep = v[OT_DEPTH], bal = v[OT_UPDN], tm = v[OT_TIME], uw = 64 + (bal < 0 ? bal : 0), dw = bal > 0 ? 63 - bal : 64;
-    int32_t g0[2], dg[2], pk[2] = {1, 1}, lp = s->lp, a = SVF_G[v[OT_XO] & 127], t = dep > 70 ? dep - 70 : 0, br, dr;
+    int32_t g0[4], dg[4], pk[2] = {1, 1}, lp = s->lp, a = SVF_G[v[OT_XO] & 127], c, ex = dep - 80;
     a = (a << 12) / (4096 + a);                         /* the one-pole's coefficient, g / (1 + g), Q12 */
-    br = load_rl >= RL_WAVE1 ? 0 : ((t * t * t * 621) >> 16) >> (load_rl != 0);   /* (v1.1b5) the brutal part, Q8 */
-    dep = load_rl >= RL_WAVE1 ? 0 : (t ? 4900 + 140 * t + t * t * t / 30 : dep * dep) >> (load_rl != 0);   /* 0 .. 10000 */
-    dr = ott_lin((br * 340 >> 8) * dw >> 6);            /* the drive into the clip, Q12 (+8 dB at full) */
-    tm -= br * 10 >> 8;                                 /* (faster, the brutal part) */
-    for (k = 0; k < 2u; k++) {                          /* the gains: from where the last block ended to the levels' */
-        int32_t L = s->lv[k], up = ((OT_T - L) * 276) >> 8, dn = ((L - OT_T) * 243) >> 8, g;
-        if (L < OT_FLOOR)
-            up -= (OT_FLOOR - L) * 2;
-        up = up < 0 ? 0 : up > OT_UPMAX ? OT_UPMAX : up;
-        g = ((((up * uw - clamp(dn, 0, 1276) * dw) >> 6) + 4 * dw) * dep * 105) >> 20;   /* (+6 dB at dw 64) */
-        if (g > 0 && g > OT_CEIL - L)                 /* (a boost: never past the ceiling; never a cut of its own) */
-            g = OT_CEIL - L > 0 ? OT_CEIL - L : 0;
-        g = clamp(g, -1276, OT_UPMAX);
-        g0[k] = ott_lin(s->g[k]);
-        dg[k] = (ott_lin(L > 0 ? g : 0) - g0[k]) >> CTL_LOG2;
-        g0[k] -= 4096;
-        s->g[k] = (int16_t)(L > 0 ? g : 0);
+    ex = ex > 0 ? (ex * ex * (60 - 2 * ex) * 131) >> 10 : 0;   /* the extreme zone, 0 to DEPTH 80, a smoothstep to 1023
+                                                         * at 100 (85 160, 90 512, 95 864) */
+    dep = load_rl >= RL_WAVE1 ? 0 : ot_w(dep) >> (load_rl != 0);
+    ex = dep ? ex >> (load_rl != 0) : 0;
+    for (i = 0, c = lp; i < n; i++) {                   /* this block's bands' peaks first (the split as below) */
+        int32_t x = clamp(b[i], -262144, 262143), h;
+        c += ((x - c) * a) >> 12;
+        h = x - c;
+        x = c < 0 ? -c : c;
+        pk[0] = x > pk[0] ? x : pk[0];
+        x = h < 0 ? -h : h;
+        pk[1] = x > pk[1] ? x : pk[1];
     }
-    if (dep | g0[0] | g0[1]) {
+    pk[0] = ott_log2((uint32_t)pk[0]);                  /* (now the peaks' log2) */
+    pk[1] = ott_log2((uint32_t)pk[1]);
+    for (k = 0; k < 4u; k++) {                          /* the gains: from where the last block ended to the levels' */
+        int32_t L = s->lv[k & 1u], up, dn, g, l = pk[k & 1u];
+        l = L > l ? L : l;                              /* (the band's level, or this block's peak over it) */
+        up = OT_TU + ((ex * 3) >> 3) - l; dn = l - OT_TD - ((ex * 3) >> 3);   /* (the extreme zone: both 9 dB higher) */
+        up = (up * 248) >> 8; dn = (dn * 243) >> 8;
+        if (l < OT_FLOOR)
+            up -= (OT_FLOOR - l) * 2;
+        g = k < 2u ? (((clamp(up, 0, OT_GUP) * uw - clamp(dn, 0, OT_GDN) * dw) >> 6) * dep * 105) >> 20 :
+            ((OT_DRV * dep * 105) >> 20) + ((ex * OT_DRV) >> 10) - (k & 1u ? ex >> 3 : 0);   /* (the extreme zone: the drive
+                                                         * +18 dB at 100, under 0 3 dB less) */
+        g = L > 0 ? g : 0;
+        g0[k] = ott_lin(s->g[k]);
+        dg[k] = ott_lin(g) - g0[k];
+        if (dg[k] < 0 && k < 2u)                        /* (down: at once, the hit in its first sample; up: ramped) */
+            g0[k] += dg[k], dg[k] = 0;
+        dg[k] >>= CTL_LOG2;
+        g0[k] -= 4096 * (k < 2u);
+        s->g[k] = (int16_t)g;
+    }
+    if (dep | g0[0] | g0[1] | (g0[2] - 4096)) {
         for (i = 0; i < n; i++) {
             int32_t x = clamp(b[i], -262144, 262143), h;
             lp += ((x - lp) * a) >> 12;
             h = x - lp;
-            x = lp < 0 ? -lp : lp;                      /* (the bands' peaks) */
-            pk[0] = x > pk[0] ? x : pk[0];
-            x = h < 0 ? -h : h;
-            pk[1] = x > pk[1] ? x : pk[1];
             g0[0] += dg[0];
             g0[1] += dg[1];
-            x = clamp(b[i] + ((((lp >> 1) * (g0[0] >> 6)) + ((h >> 1) * (g0[1] >> 6))) >> 5), -262144, 262143);   /* (+36 dB
-                                                         * in 32 bits; the mix's range kept) */
-            b[i] = dr > 4096 ? softclip(((x >> 2) * dr) >> 12) << 2 : x;   /* (v1.1b5) driven, past DEPTH 70 */
+            g0[2] += dg[2];
+            g0[3] += dg[3];
+            x = clamp(b[i] + ((((lp >> 2) * (g0[0] >> 5)) + ((h >> 2) * (g0[1] >> 5))) >> 5), -262144, 262143);   /* (+36 dB
+                                                         * in 32 bits) */
+            b[i] = softclip((x * (g0[x < 0 ? 3 : 2] >> 2)) >> 12) << 2;   /* (the drive, x1 .. x2.8, x7.9 at 100, into
+                                                         * the soft clip: Q12 >> 2, the part's 2^17 its 2^15) */
         }
     }
-    if (!dep && !s->g[0] && !s->g[1]) {                 /* (relieved, or DEPTH 0, back at unity: out until DEPTH again,
+    if (!dep && !s->g[0] && !s->g[1] && !s->g[2]) {     /* (relieved, or DEPTH 0, back at unity: out until DEPTH again,
                                                          * from what it hears) */
         s->lp = 0;
         s->lv[0] = s->lv[1] = 0;
@@ -563,13 +588,14 @@ static __attribute__((noinline)) void ott_block(uint32_t ti, int32_t *b, uint32_
     }
     s->lp = lp;
     for (k = 0; k < 2u; k++) {                          /* the levels, a block's peak each, followed */
-        int32_t m = ott_log2((uint32_t)pk[k]), L = s->lv[k];
-        L = L <= 0 ? m : L + (((m - L) * ENV_EXP[m > L ? (tm > 50 ? tm - 50 : 0) : tm]) >> 16);
+        int32_t m = pk[k], L = s->lv[k];
+        L = L <= 0 ? m : L + (((m - L) * ENV_EXP[m > L ? (tm > 50 ? tm - 50 : 0) : tm - ((tm * ex) >> 12)]) >> 16);   /* (the
+                                                         * extreme zone: back a quarter of TIME faster at 100) */
         s->lv[k] = (int16_t)(L < 1 ? 1 : L);
     }
 }
 /* (out of the RAM code's room: mix_part calls it only while DEPTH is up or its gains not yet back at 1) */
-static inline __attribute__((always_inline)) int ott_on(uint32_t ti) { return ott_v[ti][OT_DEPTH] || (ott_s[ti].g[0] | ott_s[ti].g[1]); }
+static inline __attribute__((always_inline)) int ott_on(uint32_t ti) { return ott_v[ti][OT_DEPTH] || (ott_s[ti].g[0] | ott_s[ti].g[1] | ott_s[ti].g[2]); }
 
 /* master: peak limiter in front of the soft clipper. Fast attack (~0.1 ms),
  * ~150 ms release, threshold where tanh is still nearly linear, so chords

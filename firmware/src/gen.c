@@ -3167,7 +3167,8 @@ static __attribute__((noinline)) void gen_ott(void)
         x = h >> 16;
         if (!gs.act[r] || r == RL_PAD || (r == RL_TEX && k != gs.trk_of[RL_TEX]) || (r > RL_BASS && (x & 1u)))
             continue;
-        v[OT_DEPTH] = (int8_t)((r > RL_BASS ? 60u : 40u) + x / 2u % 21u);
+        v[OT_DEPTH] = (int8_t)((r > RL_BASS ? 60u : 40u) + x / 2u % (r == RL_BASS ? 11u : 21u));   /* (v1.1b8: the bass 40 .. 50, under
+                                                         * the drums with FM V10.8.72's drive) */
         v[OT_TIME] = (int8_t)(r == RL_DRUM ? 48 : r == RL_BASS ? 66 : 56);
         v[OT_UPDN] = (int8_t)(r > RL_BASS ? 0 : -48);   /* (the drums and the bass a quarter of the upward: their
                                                          * onsets after a gap not boosted into the clip, the bass under
