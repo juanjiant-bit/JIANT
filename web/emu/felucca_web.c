@@ -972,6 +972,23 @@ EXPORT uint32_t web_song_play(void) { return chain_prepare(); }   /* 0 = the son
 EXPORT void web_play(uint32_t on) { transport_req = (uint8_t)(on ? 1u : 2u); }
 EXPORT uint32_t web_beat_samples(void) { return beat_samples(); }
 EXPORT uint32_t web_trk_live(void) { return trk_live; }
+/* (piano roll) what plays now, for the page's playhead (worklet.js publishes it with the frame when it changes):
+ * int32[10] { playing (the transport or the song), the section playing (live.cur: 0..3 A..D, -1 none), the song running,
+ * its row, then each part's step (seq_idx within its LEN) } */
+EXPORT int32_t *web_play_state(void)
+{
+    static int32_t o[4 + NTRK];
+    uint32_t k;
+    o[0] = song.playing || chain_busy();
+    o[1] = live.cur;
+    o[2] = chain.running;
+    o[3] = chain.row;
+    for (k = 0; k < NTRK; k++) {
+        uint32_t len = trk[k].p[P_SLEN] > 0 ? (uint32_t)trk[k].p[P_SLEN] : 1u;
+        o[4 + k] = (int32_t)(trk[k].seq_idx % len);
+    }
+    return o;
+}
 
 /* FUNC text bridge: same compiler/storage as the instrument, never JS eval. */
 static char web_func_text[256];static uint32_t web_func_pos;

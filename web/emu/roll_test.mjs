@@ -49,5 +49,11 @@ check("SAVE PART A (PROJECT 9 op 1)", await R.savePart(side, 0));
 await R.loadPart(side, 1); await R.loadPart(side, 0); run(4410);
 const kept = await R.readStep(side, mel, 5);
 check("part B loaded, then A again: the step as saved", kept.notes.join() === "60,64" && kept.whole.micro === -8);
+// the playhead (felucca_web.c web_play_state, published by worklet.js): the steps move while the transport plays
+const ps = () => Array.from(new Int32Array(ex.memory.buffer, ex.web_play_state(), 10));
+ex.web_play(1); run(4410); const p1 = ps(); run(22050); const p2 = ps();
+ex.web_play(0); run(4410); const p3 = ps();
+check(`web_play_state: playing ${p1[0]}, part ${p1[1]}, steps ${p1.slice(4).join(" ")} -> ${p2.slice(4).join(" ")}; stopped ${p3[0]}`,
+  p1[0] === 1 && p2[0] === 1 && p2.slice(4).some((v, i) => v !== p1[4 + i]) && p3[0] === 0 && p1.slice(4).every((v) => v >= 0 && v < 64));
 console.log(fails ? `roll: ${fails} FAILED` : "roll: all passed");
 process.exit(fails ? 1 : 0);
