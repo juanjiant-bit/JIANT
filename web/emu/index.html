@@ -125,6 +125,7 @@ footer small { font-size: 11px; opacity: .8; }
 <details class="stems" id="func-editor">
   <summary>FUNC · compose music from equations</summary>
 </details>
+<details class="stems" id="roll"><summary>SEQ · piano roll: every part of the project</summary></details>
 <details class="stems" id="pm"><summary>Project manager</summary></details>
 <details class="stems" id="xfer-box"><summary>FM-1 ⇄ emulator: backups</summary></details>
 <details class="stems" id="stems">
@@ -617,6 +618,10 @@ function preview() {
 }
 const audio = { ac: null, wasm: null };
 const panels = [
+  lazyPanel(document.getElementById("roll"), () => Promise.all([import("./roll-ui.js"), import("./transfer.js")]).then(([ui, X]) => ui.mountRoll(document.getElementById("roll"), {
+    edSide: (n) => { const ch = new MessageChannel(); n.port.postMessage({ type: "edport", port: ch.port2 }, [ch.port2]); return X.emuSideFromPort(ch.port1); },
+    transport: (on) => window.jiantEmu.gen(4, on ? 1 : 0),
+  }))),
   lazyPanel(document.getElementById("func-editor"), () => import("./func-ui.js").then((ui) => {
     const f = ui.mountFunc(document.getElementById("func-editor"), { ask, preview });
     return { attach: () => f.attach() };

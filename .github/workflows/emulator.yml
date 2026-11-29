@@ -41,6 +41,7 @@ jobs:
           node web/emu/gen_state_test.mjs build/emu/felucca.wasm
           node web/emu/pm_test.mjs build/emu/felucca.wasm
           node web/emu/formula_test.mjs build/emu/felucca.wasm
+          node web/emu/roll_test.mjs build/emu/felucca.wasm
       # (JIANT) the installer and the web editor next to the emulator: the package needs JieLi's toolchain (downloaded)
       # and three pinned AC79 SDK files. Publish only when the matching preview package is ready.
       - name: JieLi toolchain and SDK files (cached)
@@ -106,7 +107,7 @@ jobs:
       - name: the front page and the emulator under emu/
         run: |
           mkdir -p build/pages/emu
-          for f in index.html build.json worklet.js stems.js fm1backup.js felucca.wasm fonts pm.js pm-ui.js pm-byte.js transfer.js transfer-ui.js hud.js func-ui.js func-gen.js formula-dev.js; do
+          for f in index.html build.json worklet.js stems.js fm1backup.js felucca.wasm fonts pm.js pm-ui.js pm-byte.js transfer.js transfer-ui.js hud.js func-ui.js func-gen.js formula-dev.js roll-ui.js roll-proto.js; do
             if [ -e "build/emu/$f" ]; then mv "build/emu/$f" build/pages/emu/; fi
           done
           cp -r build/emu/. build/pages/
