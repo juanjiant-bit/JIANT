@@ -41,7 +41,7 @@ static const uint16_t DTIME_MS[N_DTIME_N - DT_FREE] = {5, 6, 7, 8, 9, 10, 11, 12
                                       };
 #define PN_SCALE "CHR\0" "MAJ\0" "MIN\0" "DOR\0" "MIX\0" "PEN\0" "MPEN\0" "HARM\0" "PHRY\0" "LYD\0" "LOC\0" "MEL\0" "BLUES\0" "WHOLE\0" "DIMHW\0" "DIMWH\0"
 #define PN_ONOFF "OFF\0" "ON\0"
-static const char *const N_DLYTYPE[] = {"ANALOG", "DIGITAL", "REVERS", 0};   /* (0.6.90) DLY 3 > TYPE; (V10.6g) REVERSE */
+/* N_DLYTYPE: core.h PNE (v1.1b7) */   /* (0.6.90) DLY 3 > TYPE; (V10.6g) REVERSE */
 #define PN_PFXRES "1/8\0" "1/16\0" "1/32\0"     /* (0.6.99) FX > PUNCH: the lane's step */
 /* (BYTE, JIANT FM V10.7.66's) SCL > HARMONY: the progressions, gen_tables.c PROG's order (1 + PR_*): GEN's own, the
  * harmony families' two each (V10.8.34's) last; five letters, as every value's card */
@@ -54,7 +54,7 @@ static const char *const N_DLYTYPE[] = {"ANALOG", "DIGITAL", "REVERS", 0};   /* 
 #define PN_DTYPE "SOFT\0" "HARD\0" "FOLD\0" "RECT\0" "AMP\0" "-\0" "RING\0" "STEPS\0" "XOR\0" "GATE\0" "WOB\0" "SFOLD\0" "LPF\0" "LFO.F\0" "HPF\0" "RND\0" "SAT\0"   /* (JIANT BYTE: 6.. a formula, fx.c
                                                          * DIST_EQ; 5 stays CRUSH's old number, never shown) */   /* (JIANT) fx.c DT_*; 0.7.8 AMP; (V10.7.33)
                                                          * CRUSH its own: EDIT > VOICES 3 (a project's migrates: project.c) */
-static const char *const N_KEY[] = {"UNSYNC", "SYNC", "FIJO", 0};   /* (JIANT BYTE) P_KEY: TIME (eng_lofi.c lofi_time) */
+/* N_KEY: core.h PNE (v1.1b7) */   /* (JIANT BYTE) P_KEY: TIME (eng_lofi.c lofi_time) */
 #define PN_FTYPE "LP\0" "HP\0" "BP\0" "COMB\0" "COMB-\0" "LP24\0" "LP24\0"   /* (JIANT 0.5) P_FTYPE: eng_analog.c FT_*
                                                          * (0.9.9-snd1: COMB- the negative comb, MS20) */
 #define PN_VOICE "POLY\0" "MONO\0" "LEG\0" "UNI\0" "DRONE\0"   /* V_POLY .. V_DRONE (append only) */
@@ -166,7 +166,8 @@ static const char PNB[] = PN_DTIME PN_HPROG PN_LSYNC PN_AMODE PN_SCALE PN_DTYPE 
 static __attribute__((noinline)) const char *desc_nm(const param_desc_t *d, int32_t i)
 {
     const char *p = (const char *)d->names;
-    return (uintptr_t)p - (uintptr_t)PNB < sizeof PNB ? str_nth(p, (unsigned)i) : d->names[i];
+    return (uintptr_t)p - (uintptr_t)PNB < sizeof PNB || (uintptr_t)p - (uintptr_t)PNE < sizeof PNE ? str_nth(p, (unsigned)i)
+                                                                                                 : d->names[i];   /* (v1.1b7: PNE) */
 }
 
 #define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0}
@@ -368,9 +369,8 @@ _Static_assert(ID_CL0 + CL_KEYS < 0xE0u && P_COUNT < ID_CL0, "DRONE CLAY's ids b
 static const param_desc_t *clay_page_desc(const track_t *t, uint32_t f, int16_t **valp);   /* (seq.c clay.c) */
 static const param_desc_t *eu_desc(uint32_t k, int16_t **valp);
 static const param_desc_t *sc_desc(uint32_t k, int16_t **valp);   /* (V10.25) ui_scene.c */
-static const char *const N_CHRD[] = {"OFF", "TRIAD", "7TH", "ADD9", "SUS2", "SUS4", "MAJ", "MIN", "7", "MAJ7", "MIN7",
-                                     "POWER", 0};
-static const char *const N_CVOI[] = {"CLOSE", "LEAD", "OPEN", "+BASS", 0};
+/* N_CHRD: core.h PNE (v1.1b7) */
+/* N_CVOI: core.h PNE (v1.1b7) */
 static const param_desc_t CHORD_DESC[3] = {              /* (0.6.81) SCL > CHORD: P_CHRD P_CVOI P_CSTR */
     {"CHORD", F_ENUM, 0, 11, 0, N_CHRD}, {"VOICING", F_ENUM, 0, 3, 0, N_CVOI}, {"STRUM", F_PCT, 0, 127, 0, 0}};
 static const param_desc_t ENV2_DESC[4] = {             /* (V10.22) ENV > ENV 2 (core.h P_E2*): as ENV's */
@@ -888,6 +888,15 @@ static __attribute__((noinline)) void ott_put(uint32_t k, const int8_t *v)   /* 
         ott_v[k][i] = (int16_t)(v ? clamp(v[i], OTT_DESC[i].min, OTT_DESC[i].max) : OTT_DESC[i].def);
 }
 static void ott_defaults(void) { uint32_t k; for (k = 0; k < NTRK; k++) ott_put(k, 0); }   /* every track's OTT off */
+/* (v1.1b7, as JIANT FM V10.8.44 / V10.8.74) FX > GATE, REVERB's third page: KNOB 1 REV, the reverb's GATE, KNOB 2 DLY,
+ * the delay's, 0..127 (0: off; else held GATE / 64 of a beat after its input falls, then shut: fx.c fx_gates). Not song
+ * parameters (as OTT): kept with the project ('G' 'T', project.c; absent: 0), the editor's special ids 0x54, 0x55.
+ * OCT+ held on REVERB / DELAY: KNOB 4 the same GATE (its card says GATE while held; ui_input.c) */
+#define ID_GTR (ID_OT0 + OT_N)                          /* 0xD4, 0xD5 */
+static const param_desc_t GATE_DESC[3] __attribute__((section(".rodata.tape"))) = {
+    PD("REV", F_INT, 0, 127, 0), PD("DLY", F_INT, 0, 127, 0), PD("GATE", F_INT, 0, 127, 0)};
+static int16_t fx_gt[2] __attribute__((aligned(4), section(".lowbuf")));   /* the reverb's, the delay's (the RAM is full) */
+static uint8_t eu_hold;                                  /* (ui_euclid.c's: OCT+ held) */
 /* (V10.7.34, the owner: "organic, self-modulating voices") LIFE (life.c): HOME > LIFE's four, LIFE NUMBERS FRAGMENTS LINK (0..100;
  * LIFE 0: every voice and track as before, bit for bit), then each track's LIFE (EDIT > VOICES 3 KNOB 2, ID_LIF; 0..100,
  * times the global one). Not song or track parameters (as BALANCE: no slot left): kept with the project ('X' 'L',
@@ -946,6 +955,8 @@ static const page_t PAGES[] = {
                                                                                  * in DLY's TONE; G_DHPF stored, unused) */
     {"REVERB", FAM_FX, SC_GLOBAL, GR_NONE, {G_RTYPE, G_RSIZE, G_RDAMP, G_RPRE}},   /* TYPE: ROOM / SPRING */
     {"REVERB 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_RMOD, G_RRATE, G_RFILT, G_RWIDE}},   /* JIANT: modulation, tone, width */
+    {"GATE", FAM_FX, SC_GLOBAL, GR_NONE, {ID_GTR, ID_GTR + 1u, 0xFF, 0xFF}},   /* (v1.1b7, FM V10.8.74) the reverb's and the
+                                                         * delay's GATE, REVERB's third page */
     {"CHORUS", FAM_FX, SC_GLOBAL, GR_NONE, {G_CRATE, G_CDEPTH, G_CSTER, ID_CMIX}},   /* (0.6.9: STEREO; FM V10.8.36: MIX) */
     /* (0.6.81) the SLICER after the buses, before MASTER: DELAY, REVERB and CHORUS nearer at hand */
     {"SLICER", FAM_FX, SC_GLOBAL, GR_SLCR, {G_SLMODE, G_SLPAT, G_SLRATE, G_SLDEP}},   /* (0.6.3) one, on a bus */
@@ -1171,6 +1182,10 @@ static __attribute__((noinline)) const param_desc_t *page_desc_v(uint32_t id, in
         *valp = id == ID_BAL ? &bal_v : id == ID_DNZ ? &dnz_v[tr] : &cru_v[tr];
         return &XM_DESC[id - ID_BAL];
     }
+    if (id - ID_GTR < 4u) {                           /* (v1.1b7) FX > GATE's REV, DLY; + 2: KNOB 4's GATE (page_desc) */
+        *valp = &fx_gt[(id - ID_GTR) & 1u];
+        return &GATE_DESC[id - ID_GTR < 2u ? id - ID_GTR : 2u];
+    }
     if (id - ID_OT0 < OT_N) {                         /* (BYTE ott) the track's OTT */
         *valp = &ott_v[tr][id - ID_OT0];
         return &OTT_DESC[id - ID_OT0];
@@ -1194,6 +1209,11 @@ static __attribute__((noinline)) const param_desc_t *page_desc_v(uint32_t id, in
         return id == ID_LMODE ? &LFO_MODE_DESC : &LFO_PHASE_DESC;
     }
 }
+static __attribute__((noinline)) int gate_pg(const page_t *pg)   /* FX > REVERB or DELAY (OCT+ held: KNOB 4 the GATE) */
+{
+    return pg->scope == SC_GLOBAL && (pg->id[0] == G_RTYPE || pg->id[0] == G_DTIME);   /* (no other global page
+                                                         * starts with either) */
+}
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
 {
     uint32_t id = pg->id[slot];
@@ -1209,8 +1229,10 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = &trks_ui;
         return &TRKS_DESC;
     }
+    if (eu_hold && slot == 3u && gate_pg(pg))         /* (v1.1b7, FM V10.8.44) REVERB / DELAY, OCT+ held: KNOB 4 the GATE */
+        id = ID_GTR + 2u + (pg->id[0] == G_DTIME);
     if (id == ID_VMAX || (id >= ID_TAPE && id <= ID_LMODE) || (id >= ID_EQ0 && id <= ID_CMIX) || (id >= ID_BAL && id <= ID_LIF) ||
-        id - ID_OT0 < OT_N)                           /* (0.9.18) the LFO's MODE and PHASE;
+        id - ID_OT0 < OT_N + 4u)                      /* (0.9.18) the LFO's MODE and PHASE; (v1.1b7) GATE;
                                                          * (snd8) the master's TAPE; (p9) its EQ */
         return page_desc_v(id, valp, song.sel % NTRK);
     if (id == G_LOADP) {                              /* (0.6.30) the same */

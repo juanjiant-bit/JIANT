@@ -918,9 +918,8 @@ static uint32_t tabs_now(const char **nm, const char **tab, uint8_t *cnt, uint32
         return MTAB_COUNT;
     }
     if (f == LZ_LAYER) {                                /* a layer: its views (ALGORITHM), no dots */
-        static const char *const LLV[3] = {"MAP", "KNOBS", "STATE"};
         for (k = 0; k < 3u; k++) {
-            nm[k] = LLV[k];
+            nm[k] = str_nth(LAYER_LV, k);
             tab[k] = 0;
             cnt[k] = 0;
         }
@@ -992,11 +991,9 @@ static __attribute__((noinline)) void foot_crumbs(char *b, uint32_t n)   /* b ho
         return;
     }
     if (f == LZ_LAYER) {
-        static const char *const LN[LAYER_N] = {"", "FX", "GLO", "SCL", "EDIT", "SEQ", "REC", "SAVE", "LFO"};
-        static const char *const LLV[3] = {"MAP", "KNOBS", "STATE"};
-        str_cpy(b, LN[ui.layer % LAYER_N], n);
+        str_cpy(b, str_nth(LAYER_NM, ui.layer % LAYER_N), n);
         str_cat(b, " \xB7 ", 4);
-        str_cat(b, LLV[ui.lylv % 3u], 8);
+        str_cat(b, str_nth(LAYER_LV, ui.lylv % 3u), 8);
         return;
     }
     {

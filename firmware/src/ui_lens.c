@@ -123,6 +123,7 @@ static const nv_t CE_FX[] = {NV("FX", "SENDS", 0, FXL_TRACK), NV("DIST", 0, 0, F
                              NV("OTT", 0, 0, FXL_TRACK),   /* (BYTE ott) */
                              NV("BUSES", 0, 1, FXL_BUSES), NV("DELAY", 0, 2, FXL_EFFECT), NV("DELAY 2", 0, 2, FXL_EFFECT),
                              NV("DELAY 3", 0, 2, FXL_EFFECT), NV("REVERB", 0, 3, FXL_EFFECT), NV("REVERB 2", 0, 3, FXL_EFFECT),
+                             NV("GATE", 0, 3, FXL_EFFECT),   /* (v1.1b7, FM V10.8.74) the reverb's and the delay's */
                              NV("CHORUS", 0, 4, FXL_EFFECT), NV("SLICER", 0, 5, FXL_EFFECT), NV("SLICER IN", 0, 5, FXL_EFFECT),
                              NV("SLICER IN2", 0, 5, FXL_EFFECT), NV("SL PITCH", 0, 5, FXL_EFFECT),
                              NV("MASTER", 0, 6, FXL_EFFECT), NV("TAPE", 0, 6, FXL_EFFECT),

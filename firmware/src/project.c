@@ -144,6 +144,8 @@ typedef struct {
     char name[PROJ_NAME_LEN];                  /* the project's name: upper-case ASCII 32..126, 0-padded; "" = none */
     uint8_t split[8];                         /* optional KS extension, absent = OFF */
     uint8_t fit[NTRK];                         /* FIT/SPAN per track; optional RF extension */
+    uint8_t gt[2];                             /* (v1.1b7, FM V10.8.44) FX > GATE's REV and DLY (params.c fx_gt, 0..127):
+                                                * FUNC's 'G' 'T' after 'O' 'T', when either is on (absent: 0, off) */
     uint8_t cmix;                              /* (FM V10.8.36) FX > CHORUS's MIX (params.c cho_mix, 0..100): FUNC's 'C' 'M'
                                                 * after 'P' 'Q', when not 0 (absent: 0); in sum's padding */
     uint8_t fpx[NTRK], fbl[NTRK];              /* (funcplay) a FUNC part's: bit 7 its 'F' 'P' block (none: its GROOVE and
@@ -736,7 +738,7 @@ static uint32_t proj_packed_size(const project_t *q)
     for (i = 0; i < 8u; i++) n += str_len(q->dx_text[i]);
     n += proj_xm((project_t *)(uintptr_t)q, 0, 0, 0);   /* (V10.7.30) BALANCE, NOISE; (V10.7.33) CRUSH */
     n = proj_blk(0, n, 0, q->ott, sizeof q->ott, proj_ott_on(q));   /* (BYTE ott) */
-    return n;
+    return proj_blk(0, n, 0, q->gt, sizeof q->gt, PB_ANY);   /* (v1.1b7) GATE */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -951,6 +953,8 @@ static int proj_pack(project_store_t *out, const project_t *q)
                                                          * them, always (an older firmware stops before it) */
     pos = proj_blk(b, pos, PB('O', 'T'), q->ott, sizeof q->ott, proj_ott_on(q));   /* (BYTE ott) the tracks' OTT, after it
                                                          * (an older firmware stops before it) */
+    pos = proj_blk(b, pos, PB('G', 'T'), q->gt, sizeof q->gt, PB_ANY);   /* (v1.1b7) FX > GATE, after it (an older
+                                                         * firmware stops before it: both off there) */
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1352,6 +1356,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             pos += 3u;
         }
         pos = proj_get(q->ott, b, pos, room, PB('O', 'T'), sizeof q->ott);   /* (BYTE ott) (else 0: OTT off) */
+        pos = proj_get(q->gt, b, pos, room, PB('G', 'T'), sizeof q->gt);   /* (v1.1b7) GATE (else 0: off) */
     }
     if (!dbf) {                                         /* (FEEDBK) a project of before: its DRUM part's WAVE the kit's
                                                          * TONE (every pad where it was, the noise as bright), FEEDBK 0 */
@@ -1523,6 +1528,7 @@ static __attribute__((noinline)) void proj_master_put(project_t *p)
     for (k = 0; k < NTRK * OT_N; k++)                   /* (BYTE ott) OTT (each within -64 .. 100: the knobs') */
         (&p->ott[0][0])[k] = (int8_t)(&ott_v[0][0])[k];
     p->cmix = (uint8_t)clamp(cho_mix, 0, 100);          /* (FM V10.8.36) CHORUS MIX */
+    p->gt[0] = (uint8_t)fx_gt[0]; p->gt[1] = (uint8_t)fx_gt[1];   /* (v1.1b7) GATE (0..127: the knobs') */
     for (k = 0; k < LIFE_N + NTRK; k++)                   /* (V10.7.34) LIFE, less its defaults */
         p->life[k] = (int8_t)(clamp(life_v[k], 0, 100) - life_def(k));
 }
@@ -1805,6 +1811,7 @@ static int project_restore_runtime(const project_t *input)
         for (k = 0; k < NTRK; k++)                      /* (BYTE ott) OTT (a project without it: off, the defaults) */
             ott_put(k, proj_ott_any(p) ? p->ott[k] : 0);
         cho_mix = p->cmix > 100u ? 100 : p->cmix;       /* (FM V10.8.36) CHORUS MIX */
+        fx_gt[0] = p->gt[0] & 127; fx_gt[1] = p->gt[1] & 127;   /* (v1.1b7) GATE */
         for (k = 0; k < LIFE_N + NTRK; k++)               /* (V10.7.34) LIFE */
             life_v[k] = (int16_t)clamp(p->life[k] + life_def(k), 0, 100);
     }
@@ -1959,6 +1966,7 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     memset(dnz_v, 0, sizeof dnz_v);
     memset(cru_v, 0, sizeof cru_v);                     /* (V10.7.33) no CRUSH */
     cho_mix = 0;                                        /* (FM V10.8.36) CHORUS MIX off */
+    fx_gt[0] = fx_gt[1] = 0;                            /* (v1.1b7) GATE off */
     life_defaults(); voice_limits_default();                                    /* (V10.7.34) LIFE as at power-on */
     ott_defaults();                                 /* (BYTE ott) OTT off */
     memset(clay, 0, sizeof clay);                       /* (BYTE) no DRONE CLAY */
@@ -2278,6 +2286,7 @@ static uint32_t autosave_sig(void)
     h = as_mix(h, cru_v, sizeof cru_v);                 /* (V10.7.33) CRUSH */
     h = as_mix(h, ott_v, sizeof ott_v);                 /* (BYTE ott) OTT */
     h = as_mix(h, &cho_mix, sizeof cho_mix);            /* (FM V10.8.36) CHORUS MIX */
+    h = as_mix(h, fx_gt, sizeof fx_gt);                 /* (v1.1b7) GATE */
     h = as_mix(h, life_v, sizeof life_v);               /* (V10.7.34) LIFE */
     h = as_mix(h, vis_id, sizeof vis_id);               /* (visgen) HOME > VIS's song */
     return as_mix(h, proj_name, sizeof proj_name);

@@ -84,11 +84,10 @@ static hv_st_t *hv_get(uint32_t tr)
     return s;
 }
 
-static const char *const N_HVTIME[] = {"30MS", "60MS", "120MS", "190MS", "280MS", "430MS", "650MS",
-                                       "1/16", "1/8", "3/16", "1/4", "3/8", "1/2", 0};
+/* N_HVTIME: core.h PNE (v1.1b7) */
 static const uint16_t HV_TMS[7] = {30, 60, 120, 190, 280, 430, 650};
 static const uint8_t HV_T16[6] = {1, 2, 3, 4, 6, 8};
-static const char *const N_HVPAIR[] = {"5+9", "BEAT", "4+8", "OCT", "MIN7", "MAJ7", "TRI", "SUB", 0};
+/* N_HVPAIR: core.h PNE (v1.1b7) */
 /* the four strings in cents from the root: the first pair's root and partner, the second's (two keys: the second pair
  * from the newest, its partner as far above it) */
 static const int16_t HV_PAIR[8][HV_N] = {
@@ -101,7 +100,7 @@ static const int16_t HV_PAIR[8][HV_N] = {
     {0, 600, 1100, 1700},                                /* TRI: the tritones, a howl */
     {0, 702, -1200, -498},                               /* SUB: the second pair an octave down */
 };
-static const char *const N_HVTOUCH[] = {"PLUCK", "GRIT", "KNOCK", "NOISE", "BOW", "PULSE", "RAIN", "SWELL", 0};
+/* N_HVTOUCH: core.h PNE (v1.1b7) */
 enum { HT_PLUCK, HT_GRIT, HT_KNOCK, HT_NOISE, HT_BOW, HT_PULSE, HT_RAIN, HT_SWELL };
 /* (hive2) the third page, TOUCH: TOUCH PAIR TIME HOLD, lists (no matrix's move in them), in slots a HIVE part has free
  * (core.h P_HVTCH ..; params.c track_desc), E1..E8 the eight a matrix moves */

@@ -195,7 +195,7 @@ int main(int argc, char **argv)
         fvm_err_t er;
         const char *s = WAVE_BANK[f];
         if (fvm_compile(&cc, &pg, s, (uint32_t)strlen(s), &er) || pg.ty != FT_FIX) {
-            printf("wave: %s: error %u at %u (or not FIX)\n", N_WAVEF[f], er.code, er.pos);
+            printf("wave: %s: error %u at %u (or not FIX)\n", PN_AT(N_WAVEF, f), er.code, er.pos);
             bad++;
         }
     }
@@ -247,7 +247,7 @@ int main(int argc, char **argv)
             play(60, ya);
             c = corr(base, ya, NS);
             if (c > 0.97 || peak(ya, NS) > 1.0) {
-                printf("wave: WARP %s: correlation with OFF %.3f, peak %.3f\n", N_WARP[w], c, peak(ya, NS));
+                printf("wave: WARP %s: correlation with OFF %.3f, peak %.3f\n", PN_AT(N_WARP, w), c, peak(ya, NS));
                 same++;
             }
         }

@@ -264,7 +264,7 @@ int main(void)
             r0 = rms(ya + (uint32_t)(TD[k] * FS), FS * 3u / 100u); r1 = rms(yb + (uint32_t)(TD[k] * FS), FS * 3u / 100u);
             tap = 20 * log10(sqrt(fmax(r1 * r1 - r0 * r0, 1e-12)) / rms(ya, FS * 3u / 100u));
             printf("hive: ECHO 127 TIME %-5s: dry %+.2f dB before the repeat, the repeat %.1f dB under the touch\n",
-                   N_HVTIME[TM[k]], 20 * log10(d1 / d0), tap);
+                   PN_AT(N_HVTIME, TM[k]), 20 * log10(d1 / d0), tap);
             bad |= fabs(20 * log10(d1 / d0)) > 1.0 || tap < -9.0;
             if (tap < wl) wl = tap;
         }

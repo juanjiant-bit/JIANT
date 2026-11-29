@@ -201,7 +201,37 @@ def main(src, dst):
                   # an event)
                   "engine_switch", "keyboard_change", "chain_bar_end",
                   # .. WAVE's and HIVE's note starts, FUNC's descriptor (UI text), the ARP grid's start: once an event
-                  "wave_note_on", "hive_note_on", "func_desc", "arp_grid_start"}
+                  "wave_note_on", "hive_note_on", "func_desc", "arp_grid_start",
+                  # (v1.1b7, FX > GATE's room) more once an event or a step, never a sample: an arpeggio's step, a FUNC
+                  # song's tick, a step's ratchet, KEY TRK's note, CLAY's strikes, recordings, steps and degrees, FORM's
+                  # spawn, HARMONY's picks, the sequencer's events (a drop, the clocks, MIDI in, the transport), a MIDI
+                  # message queued, FUNC's bank chords and set-up, a lock, the newest voice, HIVE's layout, rates,
+                  # notes and periods, a voice's load step and the shed's check, LIVE's queue and advance, FIT's
+                  # samples, the HANDS' step
+                  "arp_step_on", "func_song_tick", "seq_ratchet", "kt_note", "clay_hit_strike", "clay_rec_put",
+                  "clay_step", "clay_degree", "form_spawn", "hm_pick", "hm_ivs", "hm_cls", "hm_shift", "hm_rootkey",
+                  "hm_move", "hm_on", "ev_drop", "ev_ext_clock", "ev_midi_in", "ev_transport", "ev_clock_mode",
+                  "midi_enqueue", "fb_setup", "func_bank_chord", "func_tp", "motion_param", "motion_lock_at", "dxp_step",
+                  "trk_newest", "mn_set", "hv_layout", "hv_rerate", "hv_notes", "hv_periods", "hv_clear", "voices_load",
+                  "param_kept", "fn_knob", "shed_check", "load_step", "live_q", "live_adv", "fit_step_samples",
+                  "dx_hands_step", "key_next",
+                  # .. DRONE CLAY's block (its modulators' and its strikes' control, once a block, no sample loop; with no
+                  # CLAY on, its first test alone)
+                  "clay_tick",
+                  # .. and the control of modes that run a pass a block, no sample loop: HIVE's voice set-up, LIFE's
+                  # formula, PERFORM's REPEAT / GLITCH / FREEZE / buffer, a voice's load halving, the kit's held hits,
+                  # a step's RAMP
+                  "hv_prep", "life_formula_block", "perf_rtp", "perf_glt", "perf_frz", "perf_buf", "load_half",
+                  "dxo_tick", "ramp_run",
+                  # .. the kit's MOTION, CLAY's matrix slots, PERFORM's delay offsets, a RAMP's curve, the song's kept
+                  # sounds, the quiet tails' test, RESO's chord (once a block each)
+                  "dx_mot_block", "clay_mod", "perf_gfx", "ramp_curve", "pst_keep", "quiet_tail", "reso_block",
+                  # .. HARMONY's extensions (once a chord), HIVE's tone set-up (once a block), and FX > GATE's two
+                  # (fx.c fx_gates, rev_gated: a block's peak, hold and ramp, only while a GATE is on; GATE 0 runs none)
+                  "hm_ext", "hv_tone", "fx_gates", "rev_gated",
+                  # .. WAVE's spectral warp of a frame and its FFT (a step of the frames' drawing, while they are drawn
+                  # again after a change: eng_wave.c wf_build, never a sample)
+                  "wf_spec", "wf_fft"}
     names, hit = ((size_names() | cold_ui) - isr) | input_size | event_size, set()
     def mark(m):
         if m.group(2) not in names:

@@ -2583,6 +2583,59 @@ static __attribute__((noinline)) uint32_t cho_width(int32_t wd, uint32_t n)
     }
     return (uint32_t)(21845 - ((cho_mix * 13981) >> 6)) << 16 | (uint32_t)cw;
 }
+/* (v1.1b7, as JIANT FM V10.8.44) FX > GATE (params.c fx_gt: the reverb's, the delay's; 0: off, the buses as they were,
+ * bit for bit, nothing of it run). Each return through a gate its own input opens: open at once while what is sent is
+ * over ~-36 dB, held GATE / 64 of a beat after it falls (16: a 1/16, 64: a beat, 127: two), then shut: the reverb's
+ * tail (its side too) cut over ~6 ms, the delay's MIX and FEEDBK to 0 (its repeats die with it). From the flash, a
+ * block at a time (through a register: fx_buses is RAM code); their state in LOWBUF (the RAM is full) */
+static uint32_t gt_h[2] __attribute__((section(".lowbuf")));   /* the hold left, samples */
+static int32_t gt_rg __attribute__((section(".lowbuf")));      /* the reverb's return as it is, Q16 */
+static void rev_gated(uint32_t rt, const int32_t *rev_in, int32_t *wet, uint32_t n);
+static void (*rev_fn)(uint32_t, const int32_t *, int32_t *, uint32_t) = rev_run;   /* (the reverb's block: rev_gated
+                                                         * while its GATE is on, fx_gates sets it) */
+static __attribute__((noinline)) void fx_gates(const int32_t *dly_in, const int32_t *rev_in, uint32_t n)
+{
+    uint32_t b, i;
+    for (b = 0; b < 2u; b++) {
+        const int32_t *in = b ? dly_in : rev_in;
+        int32_t pk = 0;
+        for (i = 0; i < n; i++) pk |= in[i] < 0 ? -in[i] : in[i];
+        if (pk >= 512) gt_h[b] = (beat_real() * (uint32_t)fx_gt[b] >> 6) + 1u;
+        else gt_h[b] = gt_h[b] > n ? gt_h[b] - n : 0u;
+    }
+    if (!gt_h[1] && fx.dm_cur < 1024) fx.dm_cur = 0;     /* (the glide's last steps) */
+    if (fx_gt[1] && !gt_h[1])                           /* the delay's shut: its FEEDBK and MIX 0 through the matrix's
+                                                         * offsets (GFX; macro_master writes them again every block
+                                                         * before the buses; -32000 is no slot's) */
+        gfx_off[GF_DFDBK] = gfx_off[GF_DMIX] = -32000;
+    else if (gfx_off[GF_DMIX] == -32000)                /* (a host without macro_master: open again) */
+        gfx_off[GF_DFDBK] = gfx_off[GF_DMIX] = 0;
+    rev_fn = rev_gated;                                 /* (it puts rev_run back when both are 0) */
+}
+static __attribute__((noinline)) void rev_gated(uint32_t rt, const int32_t *rev_in, int32_t *wet, uint32_t n)
+{
+    int32_t g = gt_rg, g1 = gt_h[0] ? 65536 : g - (int32_t)(n << 8), d;
+    uint32_t i;
+    void (*run)(uint32_t, const int32_t *, int32_t *, uint32_t) = rev_run;   /* (in the RAM: through a register) */
+    FM1_OPAQUE(run);
+    if (!fx_gt[0]) {                                    /* (the reverb's 0: ungated; both 0, fx_gates no longer runs:
+                                                         * the plain block from the next on) */
+        if (!fx_gt[1]) rev_fn = run;
+        g = g1 = 65536;
+    }
+    if (g1 < 0) g1 = 0;
+    gt_rg = g1;
+    if (g == 65536 && g1 == 65536) { run(rt, rev_in, wet, n); return; }
+    for (i = 0; i < n; i++) { dlo_x[i] = wet[i]; dlo_xr[i] = fx_sl[i]; }
+    run(rt, rev_in, wet, n);
+    d = (g1 - g) / (int32_t)n;
+    for (i = 0; i < n; i++) {                           /* (fx_sr is -fx_sl: fx_run_t, fx_insane) */
+        g += d;
+        wet[i] = dlo_x[i] + mulq16(wet[i] - dlo_x[i], (uint32_t)g);
+        fx_sl[i] = dlo_xr[i] + mulq16(fx_sl[i] - dlo_xr[i], (uint32_t)g);
+        fx_sr[i] = -fx_sl[i];
+    }
+}
 static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
                      uint32_t n)
 {
@@ -2598,6 +2651,11 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
         fxg_quiet = any ? 0u : fxg_quiet < 0xFFFFFFu ? fxg_quiet + 1u : fxg_quiet;
     }                                                   /* (0.6.19: it opens over ~6 ms, fx_gate: at once, the
                                                          * residue in the lines stepped in: a tick on the next note) */
+    if (*(const uint32_t *)fx_gt) {                     /* (v1.1b7, FM V10.8.44) GATE: the holds, from the flash */
+        void (*f)(const int32_t *, const int32_t *, uint32_t) = fx_gates;
+        FM1_OPAQUE(f);
+        f(dly_in, rev_in, n);
+    }
     int32_t fb = dly_fb(GFX(GF_DFDBK)), tn = GFX(GF_DCOL) - 64;   /* (JIANT 0.4) TONE: one knob, low-pass .. open .. low cut */
     int32_t wm, dwm, dig = song.g[G_DTYPE] == 1;        /* (0.6.89: TONE in the middle: each repeat the very copy) */
     tone_t dtn, rtn;
@@ -2821,7 +2879,7 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
         fx_gate(wet, n);
         return;
     }
-    rev_run(rt, rev_in, wet, n);
+    rev_fn((uint32_t)rt, rev_in, wet, n);               /* (v1.1b7) rev_run, or with the reverb's GATE rev_gated */
     fx_gate(wet, n);
 }
 

@@ -451,7 +451,7 @@ int main(int argc, char **argv)
     for (k = 0; k < ENG_FUNC.npresets; k++) {
         const preset_t *p = &ENG_FUNC.presets[k];
         assert(p->e[1] == RW_FUNC && p->e[7] == (int)k + 1 && p->e[0] >= 4 && p->e[0] <= 6 && PR_TAG(p));
-        assert(!strcmp(p->name, N_FUNC_FORM[k + 1u]));
+        assert(!strcmp(p->name, PN_AT(N_FUNC_FORM, k + 1u)));
     }
     for (k = 0; k < NELEM(LOFI_PRESETS); k++) assert(LOFI_PRESETS[k].e[1] != RW_FUNC);
     /* its stars in a row of their own (FM6's, retired), not past the table */
@@ -538,7 +538,7 @@ int main(int argc, char **argv)
         setup(k); for (f = 0; f < 4u; f++) TSEL->p[P_E2 + f] = 0; math_poll(); play(1500, &p0, &r0, 0);
         setup(k); for (f = 0; f < 4u; f++) TSEL->p[P_E2 + f] = 127; math_poll(); play(1500, &p1, &r1, 0);
         printf("FORM %2u %-8s rms %6.0f peak %6d | knobs 0: %6.0f %6d | 127: %6.0f %6d  (%u ins, cost %u)\n", k + 1u,
-               N_FUNC_FORM[k + 1u], r, pk, r0, p0, r1, p1, lofi_prg[0].n, math_music_cost(TSEL));
+               PN_AT(N_FUNC_FORM, k + 1u), r, pk, r0, p0, r1, p1, lofi_prg[0].n, math_music_cost(TSEL));
         assert(r > 400.0 && pk < 32767 && p0 < 32767 && p1 < 32767 && r1 > 100.0);
     }
     puts("funcengine: every FORM's preset sounds, none past full scale at its knobs or their ends PASS");
@@ -573,7 +573,7 @@ int main(int argc, char **argv)
             char path[256]; int32_t pk; double r;
             setup(f - 1u);
             play(8000, &pk, &r, 1);
-            snprintf(path, sizeof path, "%s/func_%02u_%s.wav", argv[1], f, N_FUNC_FORM[f]);
+            snprintf(path, sizeof path, "%s/func_%02u_%s.wav", argv[1], f, PN_AT(N_FUNC_FORM, f));
             wav(path, pcm, FS * 8u);
             printf("wrote %s\n", path);
         }

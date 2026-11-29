@@ -179,6 +179,9 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
         uint32_t k;
         for (k = 0; k < NTRK; k++) ott_v[k][OT_DEPTH] = (int16_t)atoi(getenv("CL_OTT"));
     }
+    if (getenv("CL_GATE")) {                             /* (v1.1b7) FX > GATE: the reverb's and the delay's at this value */
+        fx_gt[0] = fx_gt[1] = (int16_t)atoi(getenv("CL_GATE"));
+    }
     if (mask < 0x200u) { transport_req = 1; ui_input(); }
 #if FELUCCA_VIS
     if (vis) { nav_go(SEC_HOME, HE_VIS, 0); ui.force = 1; }

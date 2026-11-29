@@ -208,7 +208,7 @@ static void dw_panel(void)
     int32_t se = D->edst == DWD_POSA || D->edst == DWD_POS ? clamp(p0 + ((int32_t)D->eamt - 64) * 12, 0, top) : p0;
     int32_t x0 = 8, y0 = 88, dx = 10, dy = 12, w = 104, a = 12;
     cv_text(6, 4 - AF_S_CAP_Y, &AF_S, DW_PAD(ln), T_ACCENT);
-    cv_text(60, 4 - AF_S_CAP_Y, &AF_S, N_WAVEF[D->ta & 15u], T_TEXT);
+    cv_text(60, 4 - AF_S_CAP_Y, &AF_S, PN_AT(N_WAVEF, D->ta & 15u), T_TEXT);
     for (k = DW_FR; k-- > 0;) {                          /* the frames, the far one first */
         int32_t ox = x0 + (int32_t)k * dx, oy = y0 - (int32_t)k * dy;
         dw_frame(m, D->ta & 15u, (int32_t)k * 256);
@@ -230,7 +230,7 @@ static void dw_panel(void)
     } else if (D->bamt) {                                /* B, at its place, by the STRUCT */
         int32_t bp = clamp(D->bpos * top / 127 + (on ? sp - p0 : 0), 0, top);
         cv_text(160, 22 - AF_S_CAP_Y, &AF_S, str_nth(N_DWS, D->str % DWS_N), T_ACCENT);
-        cv_text(160, 36 - AF_S_CAP_Y, &AF_S, N_WAVEF[D->tb & 15u], T_TEXT);
+        cv_text(160, 36 - AF_S_CAP_Y, &AF_S, PN_AT(N_WAVEF, D->tb & 15u), T_TEXT);
         cv_rect(160, 48, 74, 34, T_SURF);
         dw_frame(m, D->tb & 15u, bp);
         dw_wave_line(m, 165, 65, 64, 15 * D->bamt / 127 + 2, heat_col(90 + D->bamt), 1);
@@ -325,9 +325,9 @@ static void dw_cards(uint32_t pn)
     hot_gauge_column(0, "PAD", ln, (int32_t)(dx_ui_lane & 7u) * 1000 / 7);
     switch (pn) {
     case DWP_WAVE:
-        hot_gauge_column(1, "TABLE A", N_WAVEF[D->ta & 15u], (int32_t)(D->ta & 15u) * 1000 / 15);
+        hot_gauge_column(1, "TABLE A", PN_AT(N_WAVEF, D->ta & 15u), (int32_t)(D->ta & 15u) * 1000 / 15);
         fmt_int(val, D->pos); hot_gauge_column(2, "POS", val, D->pos * 1000 / 127);
-        hot_gauge_column(3, "TABLE B", N_WAVEF[D->tb & 15u], (int32_t)(D->tb & 15u) * 1000 / 15);
+        hot_gauge_column(3, "TABLE B", PN_AT(N_WAVEF, D->tb & 15u), (int32_t)(D->tb & 15u) * 1000 / 15);
         break;
     case DWP_SHAPE:
         hot_gauge_column(1, "STRUCT", str_nth(N_DWS, D->str % DWS_N), (int32_t)(D->str % DWS_N) * 250);

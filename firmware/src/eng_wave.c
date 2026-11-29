@@ -38,15 +38,14 @@ static const char *const WAVE_BANK[] = {
     "sin(w)*(1-A)+tri(w*2)*A",                       /* SINTR: sine into a triangle an octave up */
     "sat((sin(w)+sin(w*2+A))*(1+A*3))",              /* SATUR: two partials, phased, saturated */
 };
-static const char *const N_WAVEF[] = {"SINE", "FM2", "FMR", "TRISY", "SAWSQ", "DRIVE", "RING", "FOLD", "ODD", "PULSE",
-                                      "STEP", "BITS", "FORMT", "NOISE", "SINTR", "SATUR", 0};
+/* N_WAVEF: core.h PNE (v1.1b7) */
 #define WAVE_NF (sizeof WAVE_BANK / sizeof WAVE_BANK[0])
-_Static_assert(WAVE_NF == 16u && sizeof N_WAVEF / sizeof N_WAVEF[0] == WAVE_NF + 1u, "WAVE: a name a formula");
+_Static_assert(WAVE_NF == 16u, "WAVE: a name a formula (N_WAVEF's 16)");
 /* (waveframes) and the spectral warps, drawn into the frames (wf_spec: nothing a sample): SMEAR each harmonic's level
  * smeared into the ones above it, SKEW the harmonics pulled up (the spectrum stretched, its fundamental kept), SHEPARD the
  * eight frames an octave's climb (POS round and round: endless), DISPERSE each harmonic delayed by its square (a chirp a
  * cycle, more up POS); AMT their depth (SHEPARD: where in A's formula) */
-static const char *const N_WARP[] = {"OFF", "SYNC", "BEND", "MIRROR", "QUANT", "FM", "SMEAR", "SKEW", "SHEPRD", "DISPRS", 0};
+/* N_WARP: core.h PNE (v1.1b7) */
 enum { WW_OFF, WW_SYNC, WW_BEND, WW_MIRROR, WW_QUANT, WW_FM, WW_SMEAR, WW_SKEW, WW_SHEP, WW_DISP };
 
 static const fvm_prog_t *wave_prog(fvm_prog_t *pg, uint16_t *id, uint32_t f, lofi_work_t *w)
@@ -511,9 +510,8 @@ static const uint16_t WF_RAT[3][7] = {{4096, 4096, 4096, 4096, 4096, 4096, 4096}
                                       {4096, 6144, 8192, 6144, 8192, 12288, 16384}};
 static const int16_t WF_OFS[7] = {0, 256, -256, 128, -128, 192, -192};
 static const uint8_t WF_PW[7] = {0, 64, 64, 32, 32, 48, 48}, WF_PH[4] = {0, 1, 4, 5};
-static const char *const N_VOICES[] = {"AUTO", "1", "2", "3", "4", "5", "6", "7", "2 OCT", "3 OCT", "4 OCT", "5 OCT",
-                                       "6 OCT", "7 OCT", "2 5TH", "3 5TH", "4 5TH", "5 5TH", "6 5TH", "7 5TH", 0};
-static const char *const N_FRAMES[] = {"SMOOTH", "SMOOTH", "STEP", "SEQ", "SEQ ST", 0};
+/* N_VOICES: core.h PNE (v1.1b7) */
+/* N_FRAMES: core.h PNE (v1.1b7) */
 static const param_desc_t WAVE_XDESC[4] = {   /* (params.c track_desc: a WAVE track's VOICES WIDTH BLEND FRAMES) */
     {"VOICES", F_ENUM, 0, 19, 0, N_VOICES}, {"WIDTH", F_PCT, 0, 127, 0, 0}, {"BLEND", F_PCT, 0, 127, 0, 0},
     {"FRAMES", F_ENUM, 1, 4, 1, N_FRAMES}};

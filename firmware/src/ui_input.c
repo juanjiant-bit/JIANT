@@ -1529,6 +1529,9 @@ static void edit_param(uint32_t slot, int32_t steps)
         eu_every(steps);
         return;
     }
+    if (eu_hold && slot == 3u && gate_pg(pg))             /* (v1.1b7, FM V10.8.44) REVERB / DELAY, OCT+ held: KNOB 4 the
+                                                         * GATE (page_desc), no octave when let go */
+        eu_hold = 2;
     if (BAR_PAGE(pg) && slot == 0u) {                    /* (0.9.2) SEQ > BAR: KNOB 1 the bar (no wrap), the cursor at its
                                                          * place in it */
         uint32_t len = (uint32_t)clamp(TSEL->p[P_SLEN], 1, NSTEP), nb = (len + 15u) / 16u;
@@ -3222,6 +3225,12 @@ static void ui_input_frame(void)
                                                          * / MELODY: a new variation, the one before */
                 break;
             }
+            if (b == B_OCTUP && !fm1_in.notes && !ui.home && !ui.menu && !ui.confirm && gate_pg(cur_page())) {
+                eu_hold = 1;                            /* (v1.1b7, FM V10.8.44) REVERB / DELAY: KNOB 4 the GATE while
+                                                         * held, the octave when let go (KNOB 4 not turned) */
+                ui.force = 1;
+                break;
+            }
 #if FELUCCA_VIS
             if (home_vis() && !ui.menu && !fm1_in.notes) {   /* (visgen) HOME > VIS: OCT+ another recipe, OCT- the song's */
                 vis_oct(b == B_OCTUP);
@@ -3250,6 +3259,8 @@ static void ui_input_frame(void)
                                                          * mutation now, unless KNOB 4 turned under it (EVERY) or the page left */
         if (eu_hold == 1u && !ui.home && !ui.menu && !ui.confirm && cur_page()->id[0] == ID_EU0)
             eu_oct(1, 1);
+        else if (eu_hold == 1u && gate_pg(cur_page()))   /* (v1.1b7) REVERB / DELAY: OCT+ alone, the octave */
+            oct_key(B_OCTUP, 1u << panel.btn[B_OCTDN]);
         eu_hold = 0;
         ui.force = 1;
     }

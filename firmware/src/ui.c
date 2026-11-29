@@ -679,6 +679,9 @@ static int32_t ink_w(const aafont_t *f, const char *s)
 
 /* the quick layers (ui_layer.c): a button held, the keys and KNOB 1..4 are its shortcuts, its map over the page */
 enum { LAYER_NONE, LAYER_FX, LAYER_GLO, LAYER_SCL, LAYER_EDIT, LAYER_SEQ, LAYER_REC, LAYER_SAVE, LAYER_MACRO, LAYER_N };
+static const char LAYER_NM[] = "\0" "FX\0" "GLO\0" "SCL\0" "EDIT\0" "SEQ\0" "REC\0" "SAVE\0" "LFO";   /* (v1.1b7: packed,
+                                                         * str_nth; ui_draw.c's and ui_layer.c's tables were two) */
+static const char LAYER_LV[] = "MAP\0" "KNOBS\0" "STATE";   /* a layer's views */
 static void draw_layer(void);
 static const char *layer_head(void);
 static uint32_t layer_leds(uint32_t *br);
@@ -777,7 +780,7 @@ static void page_flash(void);
 #define FX_NMOD 5u
 static const char *const FX_MOD[FX_NMOD] = {"DELAY", "REVERB", "CHORUS", "SLICER", "MASTER"};   /* (snd2: MASTER */
 #define FX_MHEAD FX_MOD   /* (the same names: one table) */   /* last) its first page */
-static const uint8_t FX_MN[FX_NMOD] = {3, 2, 1, 4, 3};   /* its pages, one after another in PAGES (snd8: MASTER, TAPE; p9 EQ) */
+static const uint8_t FX_MN[FX_NMOD] = {3, 3, 1, 4, 3};   /* (v1.1b7: REVERB's GATE) its pages, one after another in PAGES (snd8: MASTER, TAPE; p9 EQ) */
 static int page_visible(uint32_t i);
 static int fx_on(void) { return fam_on(FAM_FX); }
 static uint32_t fx_page(const char *title)
@@ -1144,7 +1147,7 @@ static void comp_vname(const track_t *t, const step_t *s, uint32_t a, uint32_t v
         break;
     }
     case CA_SOUND: str_cpy(lb, "HIT", 8); str_cpy(val, HIT[v % 3u], 8); break;
-    case CA_CHORD: str_cpy(lb, "CHORD", 8); str_cpy(val, N_CHRD[1u + v % CD_POW], 8); break;
+    case CA_CHORD: str_cpy(lb, "CHORD", 8); str_cpy(val, PN_AT(N_CHRD, 1u + v % CD_POW), 8); break;
     case CA_SHIFT: str_cpy(lb, "MOVE", 8); m = (int32_t)(v % 127u) - 63; val[0] = m < 0 ? '-' : '+'; fmt_int(val + 1, m < 0 ? -m : m); str_cpy(un, "ST", 8); break;   /* (ST as BEND: "-63 STEPS" was cut to "-.." on the card) */
     case CA_BEND: str_cpy(lb, "BEND", 8); m = (int32_t)(v % 25u) - 12; val[0] = m < 0 ? '-' : '+'; fmt_int(val + 1, m < 0 ? -m : m); str_cpy(un, "ST", 8); break;
     default: break;

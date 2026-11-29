@@ -294,6 +294,16 @@ static void special_ids(void)
     ok("an id outside the set (the LFO's MODE view, 0x7B): no reply", !request(ED_TRACK_PARAM, a, 2));
     a[0] = 64 + NTRK; a[1] = ID_OT0 - 0x80u;
     ok("a track past the last: no reply", !request(ED_TRACK_PARAM, a, 2));
+    a[0] = 2; a[1] = ID_GTR - 0x80u;                    /* (v1.1b7) FX > GATE's REV, DLY: 0x54, 0x55 (any track) */
+    n = request(ED_DESC, a, 2);
+    ok("DESC 2 0x54: FX > GATE's REV (F_INT 0..127)", n > 10u && r[1] == 0x54 && r[2] == F_INT && rv(r + 5) == 127 &&
+       !memcmp(r + 9, "REV", 3));
+    a[0] = 64 + 4; a[1] = ID_GTR + 1u - 0x80u; v14(a + 2, 300);
+    n = request(ED_TRACK_PARAM, a, 4);
+    ok("TRACK_PARAM 68 0x55: the delay's GATE written, clamped (127)", n == 4u && rv(r + 2) == 127 && fx_gt[1] == 127 && !fx_gt[0]);
+    a[1] = ID_GTR + 2u - 0x80u;
+    ok("  0x56: no reply", !request(ED_TRACK_PARAM, a, 2));
+    fx_gt[1] = 0;
     ott_v[3][OT_DEPTH] = 0; cru_v[5] = 0; eq_v[1] = 0;
 }
 

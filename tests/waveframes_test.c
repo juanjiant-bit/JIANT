@@ -174,7 +174,7 @@ int main(void)
             fresh(s_uni, (uint32_t)VC[k], 60, NB, A0, 0, 0);
             r = rms(A0, 64u * CTL, NB * CTL);
             if (!k) r1 = r;
-            printf("waveframes:   VOICES %-6s %+.2f dB of one\n", N_VOICES[VC[k]], 20 * log10(r / r1));
+            printf("waveframes:   VOICES %-6s %+.2f dB of one\n", PN_AT(N_VOICES, VC[k]), 20 * log10(r / r1));
             if (fabs(20 * log10(r / r1)) > worst) worst = fabs(20 * log10(r / r1));
         }
         okw(worst < 1.5, "UNISON: 1 .. 7 voices, CLASSIC SHIMMER CHORD, AUTO: each within %.2f dB of one voice", worst);
@@ -199,7 +199,7 @@ int main(void)
             if (k == WW_DISP)
                 okw(c < 0.8 && sd < -20, "DISPERSE: its own wave (correlation %.2f), the harmonics' levels kept (%.1f dB)", c, sd);
             else
-                okw(sd > -10, "%s: the spectrum its own (%.1f dB from the saw's)", N_WARP[k], sd);
+                okw(sd > -10, "%s: the spectrum its own (%.1f dB from the saw's)", PN_AT(N_WARP, k), sd);
         }
         {   /* SHEPARD climbs: the frames' centre (log2 of the harmonic, weighted) up 0 .. 7 */
             double prev = -1;

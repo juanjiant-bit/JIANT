@@ -566,7 +566,7 @@ static void vx_hive(const track_t *t, const int32_t *A, int32_t en_home)
         int32_t r = 2 + (int32_t)(on ? s->ew * 9u / HV_ES : 0u), e = on ? clamp(s->lv[HV_N], 0, 16383) >> 7 : 0;
         og_node((x + w - 22) * 16, (y + h / 2) * 16, r, e > 8 ? heat_col(40 + e) : T_LINE);
         hud_tag(x + w - text_w(&AF_X, "HIVE") - 4, y + 1, "HIVE", tr % 6u >= 4u ? 0xFFFFu : 0x0000u, tc);
-        cv_text(x + 2, y + h - 11 - AF_X_CAP_Y, &AF_X, N_HVPAIR[clamp(t->p[P_E4], 0, 7)], T_TEXT);
+        cv_text(x + 2, y + h - 11 - AF_X_CAP_Y, &AF_X, PN_AT(N_HVPAIR, clamp(t->p[P_E4], 0, 7)), T_TEXT);
     }
 }
 

@@ -76,6 +76,50 @@ static uint8_t vo_off_c[2];
 static uint32_t vs_rnd;
 #define UP_SLOTS 32u             /* user presets (upreset.c) */
 #define NELEM(a) (sizeof(a) / sizeof((a)[0]))
+/* (v1.1b7, flash, as JIANT FM's PNE) the engines' and the chords' F_ENUM names packed one after the other, each
+ * 0-terminated (str_nth by the value: params.c desc_nm, PN_AT), here before the engines' tables; N_* the list's start.
+ * A pointer each saved, and their names shared with any other string (tools/build.py share_strings) */
+#define PE_CHIP "4BIT\0" "4B/2\0" "8BIT\0" "1BIT\0" "FULL\0"
+#define PE_RWAVE "-\0" "-\0" "-\0" "-\0" "-\0" "BYTE\0" "FLOAT\0" "USER\0" "FUNC\0"
+#define PE_MOTION "LIBRE\0" "1/32\0" "1/16T\0" "1/16\0" "1/16.\0" "1/8T\0" "1/8\0" "1/8.\0" "1/4T\0" "1/4\0" "1/4.\0" "1/2T\0" "1/2\0" "1/2.\0" "1\0" "2\0" "4\0"
+#define PE_FCHIP "4BIT\0" "4B/2\0" "FULL\0" "1BIT\0"
+#define PE_FUNC_FORM "CUSTOM\0" "SONG\0" "BEAT\0" "GROWL\0" "HALFTIME\0" "ACID\0" "REESE\0" "HOUSE\0" "STRUM\0" "JUST\0" "PLUCK\0" "PSY\0" "DSTEP\0" "DRUMS\0" "MELODY\0" "DUB\0" "AMEN\0" "TRANCE\0" "AMBIENT\0" "MINIMAL\0" "JUNGLE\0" "BANK\0"
+#define PE_FUNC_RUN "-\0" "-\0" "-\0" "-\0" "TRIG\0" "PLAY\0" "FREE\0"
+#define PE_FUNC_FB "OFF\0" "SONG\0" "BEAT\0" "GROWL\0" "HALFTIME\0" "ACID\0" "REESE\0" "HOUSE\0" "STRUM\0" "JUST\0" "PLUCK\0" "PSY\0" "DSTEP\0" "DRUMS\0" "MELODY\0" "DUB\0" "AMEN\0" "TRANCE\0" "AMBIENT\0" "MINIMAL\0" "JUNGLE\0"
+#define PE_FKEYS "ON\0" "OFF\0"
+#define PE_FMOVE "NOTE\0" "HIT\0" "BAR\0" "ALL\0"
+#define PE_WAVEF "SINE\0" "FM2\0" "FMR\0" "TRISY\0" "SAWSQ\0" "DRIVE\0" "RING\0" "FOLD\0" "ODD\0" "PULSE\0" "STEP\0" "BITS\0" "FORMT\0" "NOISE\0" "SINTR\0" "SATUR\0"
+#define PE_WARP "OFF\0" "SYNC\0" "BEND\0" "MIRROR\0" "QUANT\0" "FM\0" "SMEAR\0" "SKEW\0" "SHEPRD\0" "DISPRS\0"
+#define PE_VOICES "AUTO\0" "1\0" "2\0" "3\0" "4\0" "5\0" "6\0" "7\0" "2 OCT\0" "3 OCT\0" "4 OCT\0" "5 OCT\0" "6 OCT\0" "7 OCT\0" "2 5TH\0" "3 5TH\0" "4 5TH\0" "5 5TH\0" "6 5TH\0" "7 5TH\0"
+#define PE_FRAMES "SMOOTH\0" "SMOOTH\0" "STEP\0" "SEQ\0" "SEQ ST\0"
+#define PE_HVTIME "30MS\0" "60MS\0" "120MS\0" "190MS\0" "280MS\0" "430MS\0" "650MS\0" "1/16\0" "1/8\0" "3/16\0" "1/4\0" "3/8\0" "1/2\0"
+#define PE_HVPAIR "5+9\0" "BEAT\0" "4+8\0" "OCT\0" "MIN7\0" "MAJ7\0" "TRI\0" "SUB\0"
+#define PE_HVTOUCH "PLUCK\0" "GRIT\0" "KNOCK\0" "NOISE\0" "BOW\0" "PULSE\0" "RAIN\0" "SWELL\0"
+#define PE_CHRD "OFF\0" "TRIAD\0" "7TH\0" "ADD9\0" "SUS2\0" "SUS4\0" "MAJ\0" "MIN\0" "7\0" "MAJ7\0" "MIN7\0" "POWER\0"
+#define PE_CVOI "CLOSE\0" "LEAD\0" "OPEN\0" "+BASS\0"
+#define PE_DLYTYPE "ANALOG\0" "DIGITAL\0" "REVERS\0"
+#define PE_KEY "UNSYNC\0" "SYNC\0" "FIJO\0"
+static const char PNE[] = PE_CHIP PE_RWAVE PE_MOTION PE_FCHIP PE_FUNC_FORM PE_FUNC_RUN PE_FUNC_FB PE_FKEYS PE_FMOVE PE_WAVEF PE_WARP PE_VOICES PE_FRAMES PE_HVTIME PE_HVPAIR PE_HVTOUCH PE_CHRD PE_CVOI PE_DLYTYPE PE_KEY;
+#define N_CHIP ((const char *const *)(PNE + 0))
+#define N_RWAVE ((const char *const *)(PNE + sizeof PE_CHIP - 1u))
+#define N_MOTION ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u))
+#define N_FCHIP ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u))
+#define N_FUNC_FORM ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u))
+#define N_FUNC_RUN ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u + sizeof PE_FUNC_FORM - 1u))
+#define N_FUNC_FB ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u + sizeof PE_FUNC_FORM - 1u + sizeof PE_FUNC_RUN - 1u))
+#define N_FKEYS ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u + sizeof PE_FUNC_FORM - 1u + sizeof PE_FUNC_RUN - 1u + sizeof PE_FUNC_FB - 1u))
+#define N_FMOVE ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u + sizeof PE_FUNC_FORM - 1u + sizeof PE_FUNC_RUN - 1u + sizeof PE_FUNC_FB - 1u + sizeof PE_FKEYS - 1u))
+#define N_WAVEF ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u + sizeof PE_FUNC_FORM - 1u + sizeof PE_FUNC_RUN - 1u + sizeof PE_FUNC_FB - 1u + sizeof PE_FKEYS - 1u + sizeof PE_FMOVE - 1u))
+#define N_WARP ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u + sizeof PE_FUNC_FORM - 1u + sizeof PE_FUNC_RUN - 1u + sizeof PE_FUNC_FB - 1u + sizeof PE_FKEYS - 1u + sizeof PE_FMOVE - 1u + sizeof PE_WAVEF - 1u))
+#define N_VOICES ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u + sizeof PE_FUNC_FORM - 1u + sizeof PE_FUNC_RUN - 1u + sizeof PE_FUNC_FB - 1u + sizeof PE_FKEYS - 1u + sizeof PE_FMOVE - 1u + sizeof PE_WAVEF - 1u + sizeof PE_WARP - 1u))
+#define N_FRAMES ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u + sizeof PE_FUNC_FORM - 1u + sizeof PE_FUNC_RUN - 1u + sizeof PE_FUNC_FB - 1u + sizeof PE_FKEYS - 1u + sizeof PE_FMOVE - 1u + sizeof PE_WAVEF - 1u + sizeof PE_WARP - 1u + sizeof PE_VOICES - 1u))
+#define N_HVTIME ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u + sizeof PE_FUNC_FORM - 1u + sizeof PE_FUNC_RUN - 1u + sizeof PE_FUNC_FB - 1u + sizeof PE_FKEYS - 1u + sizeof PE_FMOVE - 1u + sizeof PE_WAVEF - 1u + sizeof PE_WARP - 1u + sizeof PE_VOICES - 1u + sizeof PE_FRAMES - 1u))
+#define N_HVPAIR ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u + sizeof PE_FUNC_FORM - 1u + sizeof PE_FUNC_RUN - 1u + sizeof PE_FUNC_FB - 1u + sizeof PE_FKEYS - 1u + sizeof PE_FMOVE - 1u + sizeof PE_WAVEF - 1u + sizeof PE_WARP - 1u + sizeof PE_VOICES - 1u + sizeof PE_FRAMES - 1u + sizeof PE_HVTIME - 1u))
+#define N_HVTOUCH ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u + sizeof PE_FUNC_FORM - 1u + sizeof PE_FUNC_RUN - 1u + sizeof PE_FUNC_FB - 1u + sizeof PE_FKEYS - 1u + sizeof PE_FMOVE - 1u + sizeof PE_WAVEF - 1u + sizeof PE_WARP - 1u + sizeof PE_VOICES - 1u + sizeof PE_FRAMES - 1u + sizeof PE_HVTIME - 1u + sizeof PE_HVPAIR - 1u))
+#define N_CHRD ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u + sizeof PE_FUNC_FORM - 1u + sizeof PE_FUNC_RUN - 1u + sizeof PE_FUNC_FB - 1u + sizeof PE_FKEYS - 1u + sizeof PE_FMOVE - 1u + sizeof PE_WAVEF - 1u + sizeof PE_WARP - 1u + sizeof PE_VOICES - 1u + sizeof PE_FRAMES - 1u + sizeof PE_HVTIME - 1u + sizeof PE_HVPAIR - 1u + sizeof PE_HVTOUCH - 1u))
+#define N_CVOI ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u + sizeof PE_FUNC_FORM - 1u + sizeof PE_FUNC_RUN - 1u + sizeof PE_FUNC_FB - 1u + sizeof PE_FKEYS - 1u + sizeof PE_FMOVE - 1u + sizeof PE_WAVEF - 1u + sizeof PE_WARP - 1u + sizeof PE_VOICES - 1u + sizeof PE_FRAMES - 1u + sizeof PE_HVTIME - 1u + sizeof PE_HVPAIR - 1u + sizeof PE_HVTOUCH - 1u + sizeof PE_CHRD - 1u))
+#define N_DLYTYPE ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u + sizeof PE_FUNC_FORM - 1u + sizeof PE_FUNC_RUN - 1u + sizeof PE_FUNC_FB - 1u + sizeof PE_FKEYS - 1u + sizeof PE_FMOVE - 1u + sizeof PE_WAVEF - 1u + sizeof PE_WARP - 1u + sizeof PE_VOICES - 1u + sizeof PE_FRAMES - 1u + sizeof PE_HVTIME - 1u + sizeof PE_HVPAIR - 1u + sizeof PE_HVTOUCH - 1u + sizeof PE_CHRD - 1u + sizeof PE_CVOI - 1u))
+#define N_KEY ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u + sizeof PE_MOTION - 1u + sizeof PE_FCHIP - 1u + sizeof PE_FUNC_FORM - 1u + sizeof PE_FUNC_RUN - 1u + sizeof PE_FUNC_FB - 1u + sizeof PE_FKEYS - 1u + sizeof PE_FMOVE - 1u + sizeof PE_WAVEF - 1u + sizeof PE_WARP - 1u + sizeof PE_VOICES - 1u + sizeof PE_FRAMES - 1u + sizeof PE_HVTIME - 1u + sizeof PE_HVPAIR - 1u + sizeof PE_HVTOUCH - 1u + sizeof PE_CHRD - 1u + sizeof PE_CVOI - 1u + sizeof PE_DLYTYPE - 1u))
 
 /* (JIANT 0.9.9-stab) the 32 x 32 -> 64-bit multiplies of the audio path, out of line. On the FM-1 (pi32v2 at 360 MHz) a
  * multiply into a register pair (rN_rM = rA * rB) inlined beside loads, most of all 16-bit ones (a table, a delay line, a

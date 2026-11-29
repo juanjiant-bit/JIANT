@@ -444,12 +444,12 @@ static const param_desc_t *ed_desc(uint32_t scope, uint32_t id, int16_t **vp)
     return 0;
 }
 /* (bigtext, INFO 44 01 bit 4) the values kept beside the parameters, by their page ids less 0x80 on the wire (w): FX >
- * OTT's DEPTH TIME UP/DN X-OVER 0x50..0x53 (a track's), the master's EQ LOW LO MID HI MID HIGH 0x60..0x63 and CHORUS MIX
+ * OTT's DEPTH TIME UP/DN X-OVER 0x50..0x53 (a track's), (v1.1b7) FX > GATE's REV DLY 0x54, 0x55, the master's EQ LOW LO MID HI MID HIGH 0x60..0x63 and CHORUS MIX
  * 0x64, BALANCE 0x6C, the track's NOISE 0x6D, CRUSH 0x6E and LIFE 0x6F, TAPE and WOW 0x78, 0x79 (params.c page_desc_v) */
 static const param_desc_t *ed_sdesc(uint32_t tr, uint32_t w, int16_t **vp)
 {
     uint32_t id = w | 0x80u;
-    return tr < NTRK && (id - ID_OT0 < OT_N || id - ID_EQ0 < 5u || id - ID_BAL < 4u || id - ID_TAPE < 2u) ?
+    return tr < NTRK && (id - ID_OT0 < OT_N + 2u || id - ID_EQ0 < 5u || id - ID_BAL < 4u || id - ID_TAPE < 2u) ?
            page_desc_v(id, vp, tr) : 0;
 }
 

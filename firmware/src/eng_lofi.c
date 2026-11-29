@@ -5,8 +5,8 @@
  * NOIS WRAM, the STEP envelope) were redundant beside ANALOG (the user's call): a sound of theirs that arrives -- a
  * project, a user preset -- plays as ANALOG's nearest (core.h analog_from_chip). The engine's number (3) and its stored
  * values stay: WAVE 5 BYTE, 6 FLOAT; CHIP 0..3 the bits (STEP, 4, read as 4BIT: the same sound on BYTE and FLOAT) */
-static const char *const N_CHIP[] = {"4BIT", "4B/2", "8BIT", "1BIT", "FULL"};   /* (JIANT BYTE: FULL, USER's) */
-static const char *const N_RWAVE[] = {"-", "-", "-", "-", "-", "BYTE", "FLOAT", "USER", "FUNC"};   /* (WAVE 5, 6: the stored numbers;
+/* N_CHIP: core.h PNE (v1.1b7) */   /* (JIANT BYTE: FULL, USER's) */
+/* N_RWAVE: core.h PNE (v1.1b7) */   /* (WAVE 5, 6: the stored numbers;
                                                          * JIANT BYTE: 7 the part's own formula, fvm_gen.c) */
 enum { CHIP_4BIT, CHIP_4B2, CHIP_8BIT, CHIP_1BIT, CHIP_FULL };
 enum { RW_BYTE = 5, RW_FLOAT = 6, RW_USER = 7, RW_FUNC = 8 };
@@ -107,8 +107,7 @@ static const param_desc_t LOFI_ALGO = {"ALGO", F_INT, 0, 191, 64, (const char *c
 /* (JIANT BYTE) MOTION: the formula's slow time (its rhythm, its phrase) as a note value of the song's tempo: LIBRE the
  * slow time at its own pace (MATH's MOTN 0, as before), then 1/32 .. 4 bars, straight, dotted (.) and triplets (T).
  * MOT_24: the value in 1/24 of a beat */
-static const char *const N_MOTION[] = {"LIBRE", "1/32", "1/16T", "1/16", "1/16.", "1/8T", "1/8", "1/8.", "1/4T", "1/4",
-                                       "1/4.", "1/2T", "1/2", "1/2.", "1", "2", "4", 0};
+/* N_MOTION: core.h PNE (v1.1b7) */
 static const uint16_t MOT_24[17] RAM_RO(mot_24) = {24, 3, 4, 6, 9, 8, 12, 18, 16, 24, 36, 32, 48, 72, 96, 192, 384};
 static const param_desc_t LOFI_MOTN = {"MOTION", F_ENUM, 0, 16, 0, N_MOTION};
 static const param_desc_t LOFI_SEED = {"SEED", F_INT, 0, 191, 64, 0};
@@ -118,7 +117,7 @@ static const param_desc_t LOFI_UCHIP = {"CHIP", F_ENUM, 0, 4, 4, N_CHIP};   /* (
 static const param_desc_t LOFI_FALGO = {"ALGO", F_INT, 0, 191, 64, (const char *const *)N_FLOAT};   /* = edit[2] (FLOAT) */
 /* .. its CHIP the resolution: 4 bits, 4 bits held over two samples, FULL (smooth, the default), 1 bit, STEP (4 bits and
  * the stepped envelope) */
-static const char *const N_FCHIP[] = {"4BIT", "4B/2", "FULL", "1BIT"};
+/* N_FCHIP: core.h PNE (v1.1b7) */
 static const param_desc_t LOFI_FCHIP = {"CHIP", F_ENUM, 0, 3, 2, N_FCHIP};    /* = edit[0] (FLOAT; 0.5.5: no STEP) */
 /* (0.5.4) BYTE's and FLOAT's own second page: MOTN (E4, where CUT was: the time's speed, 64 as written), GRIT (BYTE,
  * E5: the samples held longer, a rate crusher), FBK (FLOAT, E5: the output back into the formula's time) */
@@ -769,10 +768,9 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
  * and fifth from SCL > HARMONY (its LENGTH the chords' changes), else the key's (the part's SCALE): funcplay.c
  * func_bank_run. A in the part's program (math_poll), B in its second (wave_prg_b: a part is one engine at a time) */
 #define FUNC_BANK (FUNC_NFORM-1u)
-static const char *const N_FUNC_FORM[]={"CUSTOM","SONG","BEAT","GROWL","HALFTIME","ACID","REESE","HOUSE","STRUM","JUST","PLUCK",
-    "PSY","DSTEP","DRUMS","MELODY","DUB","AMEN","TRANCE","AMBIENT","MINIMAL","JUNGLE","BANK"};
-static const char *const N_FUNC_RUN[]={"-","-","-","-","TRIG","PLAY","FREE"};
-_Static_assert(NELEM(N_FUNC_FORM)==FUNC_NFORM,"FUNC: a name for every FORM");
+/* N_FUNC_FORM: core.h PNE (v1.1b7) */
+/* N_FUNC_RUN: core.h PNE (v1.1b7) */
+_Static_assert(FUNC_NFORM==22u,"FUNC: a name for every FORM (N_FUNC_FORM's 22)");
 static const engine_t ENG_FUNC;                         /* (BYTE 0.17) below: FUNC, an engine of its own */
 /* (BYTE 0.17) a part plays FUNC: the FUNC engine (its WAVE always FUNC; a MATH WAVE FUNC, a store's or the editor's, is
  * moved to it by the next math_poll: engines.c math_poll_ws). One compare: the RAM code's callers (seq.c, voice.c) */
@@ -1055,11 +1053,10 @@ static uint32_t func_brel(const track_t*t,uint32_t fb,uint32_t g,uint32_t L)
 
 /* (funcplay) GROOVE (every recipe's: on its time and its calls, funcplay.c) and LAYERS: their knobs (core.h P_FDEN ..),
  * BLEND and KEYS views of fp_kp (params.c ID_FP0) */
-static const char *const N_FUNC_FB[]={"OFF","SONG","BEAT","GROWL","HALFTIME","ACID","REESE","HOUSE","STRUM","JUST","PLUCK",
-    "PSY","DSTEP","DRUMS","MELODY","DUB","AMEN","TRANCE","AMBIENT","MINIMAL","JUNGLE"};
-_Static_assert(NELEM(N_FUNC_FB)==FUNC_BANK,"FUNC: FORM B's names (BANK not a layer: its own A and B)");
-static const char *const N_FKEYS[]={"ON","OFF",0};
-static const char *const N_FMOVE[]={"NOTE","HIT","BAR","ALL",0};
+/* N_FUNC_FB: core.h PNE (v1.1b7) */
+_Static_assert(FUNC_BANK==21u,"FUNC: FORM B's names (BANK not a layer: its own A and B)");
+/* N_FKEYS: core.h PNE (v1.1b7) */
+/* N_FMOVE: core.h PNE (v1.1b7) */
 /* (func-rate, the owner: "a RATE, on the tempo") the formula's time (P) times one of these: on the grid, never drifting */
 static const char *const N_FRATE[]={"1/4X","1/2X","2/3X","1X","3/2X","2X","4X",0};
 static const param_desc_t FUNC_PX[16]={{"DENSITY",F_BIPCT,-64,63,0,0},{"SWING",F_PCT,0,127,0,0},{"COMPLEX",F_PCTINV,0,127,127,0},

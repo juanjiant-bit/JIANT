@@ -1389,10 +1389,9 @@ static void lst_chip(const char *a, const char *v, int on)
 }
 static __attribute__((noinline)) void layer_state(uint32_t l)
 {
-    static const char *const LN[LAYER_N] = {"", "FX", "GLO", "SCL", "EDIT", "SEQ", "REC", "SAVE", "LFO"};
     uint32_t k, e;
     char b[48], v[8];
-    str_cpy(b, LN[l], sizeof b);
+    str_cpy(b, str_nth(LAYER_NM, l), sizeof b);
     str_cat(b, l == LAYER_MACRO && !layer_open() ? " \xB7 LATCHED" : " \xB7 HELD", sizeof b - str_len(b));
     cv_text(6, 5 - AF_X_CAP_Y, &AF_X, b, T_THEME);
     if (l == LAYER_FX && fx_lock)

@@ -480,7 +480,7 @@ it was in 0.9.1, with its knobs and its picture (the ones 0.8.5's lenses drew).
 | **EDIT** (FM6) | (V10.7.35) **SOUND**: EDIT 1 (ALGO) · EDIT 2 (PATCH) — **OPERATOR**: OPERATOR · OP ENV · OPERATOR 2 — **TONE**: FILTER · FILTER 2 · TONE — **VOICES**: VOICES · VOICES 2 | 10 |
 | **EDIT** (DRUM) | **KIT**: KIT · KIT 2 · KIT 3 · KIT 4 — **SOUND**: SOUND · SOUND 2 · SOUND 3 · SOUND 4 — **LEVELS**: LEVELS · LEVELS 2 — **TONE**: KIT LFO · FILTER · STEREO · VOICES · VOICES 3 | 14 |
 | **SEQ** | (V10.6) **STEP**: STEP — **PATTERN**: LENGTH · RHYTHM · TRACK — **EUCLID**: EUCLID · MODES · MUTATE — **PLAYHEADS**: PLAYHEADS — **STRETCH**: STRETCH — **STEP COND**: STEP COND · COND 2 — **LOCKS**: LOCKS · LYRICS (VOICE) — **TRACK GEN**: TRACK GEN | 14 |
-| **FX** | **TRACK**: SENDS · DIST · AUTO PAN — **BUSES**: BUSES — **DELAY**: DLY · DELAY 2 · DELAY 3 — **REVERB**: REVERB · REVERB 2 — **CHORUS**: CHORUS — **SLICER**: SLICER · SLICER IN · SLICER IN2 · SL PITCH — **MASTER**: MASTER · TAPE · EQ · BALANCE (V10.7.32: PUNCH IN on the FX held) | 18 |
+| **FX** | **TRACK**: SENDS · DIST · AUTO PAN — **BUSES**: BUSES — **DELAY**: DLY · DELAY 2 · DELAY 3 — **REVERB**: REVERB · REVERB 2 · GATE — **CHORUS**: CHORUS — **SLICER**: SLICER · SLICER IN · SLICER IN2 · SL PITCH — **MASTER**: MASTER · TAPE · EQ · BALANCE (V10.7.32: PUNCH IN on the FX held) | 18 |
 | **GLO** | **MIX**: MIXER · SENDS — **COMP**: COMP · COMP 2 — **SETUP**: GLOBAL · SYSTEM · PORTS (V10.7.32: KEY SPLIT gone) | 7 |
 | **ENV** | **ENV**: ENV · ENV DEST · ENV 2 (V10.7.32: STAGE and TRACKS gone) | 3 |
 | **LFO** | **MOD**: MOD — **LFO**: LFO · LFO DEST — **STEP MOD**: STEP MOD · STEP MOD 2 | 5 |
@@ -610,6 +610,7 @@ since 0.6.51: every project opens as it was.
 | DELAY 3 | TYPE (ANALOG / DIGITAL / REVERS, V10.6h) | PING (OFF / ON) | DRIVE | R TIME (V10.49: the right echo's own time) |
 | REVERB | TYPE | SIZE | DAMP (RESO: FOLLOW) | PRE (SHIMMER/CLOUD: AIR; RESO: PITCH) |
 | REVERB 2 | MOD | RATE | FILT | WIDE |
+| GATE (v1.1b7) | REV | DLY | — | — |
 | CHORUS | RATE | DEPTH | STEREO | — |
 | MASTER | CLIP | PUNCH | DUCK | REL |
 
@@ -2537,7 +2538,7 @@ sounds picked with PRESETS, SEQ TOOLS actions, or ordinary knob turns. It is not
 
 (0.9.2; 0.9.9-snd2: MASTER last, the end of the chain; V10.7.32: PUNCH IN on the FX held) FX is one flat chain of 17
 pages in seven groups, its tabs **TRK · BUS · DLY · REV · CHO · SLC · MST**:
-**SELECT** walks every page (SENDS → DIST → AUTO PAN → BUSES → DLY → DELAY 2 → DELAY 3 → REVERB → REVERB 2 → CHORUS →
+**SELECT** walks every page (SENDS → DIST → AUTO PAN → BUSES → DLY → DELAY 2 → DELAY 3 → REVERB → REVERB 2 → GATE → CHORUS →
 SLICER → SLICER IN → SLICER IN2 → SL PITCH → MASTER → TAPE → EQ), an **FX** tap jumps to the next module (round), and there is
 no module picker any more (until 0.9.1 SELECT zoomed TRACK ↔ BUSES ↔ EFFECT, PRESETS picked the module and the FX tap
 its page). PRESETS loads the track's sounds, as everywhere. The pages, their knobs and their pictures are the same.
@@ -2546,7 +2547,7 @@ its page). PRESETS loads the track's sounds, as everywhere. The pages, their kno
 | --- | --- | --- |
 | **TRACK** | SENDS (the FX page: DIST CHORUS DLY REV; V10.7.24) · DIST (TYPE TONE NOISE) · AUTO PAN | The track's set: its picture (the three sends as bars, DIST's curve with TYPE and TONE, AUTO PAN's swing with WAVE and RATE) and DIST's curve small under it. |
 | **BUSES** | BUSES | The six modules as tiles, each its picture small: **DELAY** (its echoes), **REVERB** (its decay), **CHORUS** (three waves), **SLICER** (its 16 steps, the one playing framed), **MASTER** (the output now, the duck's curve), **PUNCH IN** (the lane, small: it is played and edited on the FX held); with LOAD ECO CHORUS and SLICER are dark ("ECO"). Knobs: **DLY MIX, REV SIZE, CHORUS DEPTH, SLICER DEPTH**, their cards named for the bus (DLY REV CHO SLC; codex/coherence: were MIX SIZE DEPTH DEPTH). |
-| **DELAY · REVERB · CHORUS · SLICER · MASTER** | DLY · DELAY 2 · DELAY 3 — REVERB · REVERB 2 — CHORUS — SLICER · SLICER IN · SLICER IN2 · SL PITCH — MASTER · TAPE · EQ | The module large: its picture, "DELAY 2/3" (its page) in the title. With LOAD ECO the chain skips CHORUS and SLICER. |
+| **DELAY · REVERB · CHORUS · SLICER · MASTER** | DLY · DELAY 2 · DELAY 3 — REVERB · REVERB 2 · GATE — CHORUS — SLICER · SLICER IN · SLICER IN2 · SL PITCH — MASTER · TAPE · EQ | The module large: its picture, "DELAY 2/3" (its page) in the title. With LOAD ECO the chain skips CHORUS and SLICER. |
 
 - **FX from another page** comes back to the FX page you left.
 - The footer says **FX · DELAY · DELAY 2  6/17**; the header shows the track, **T1**, in orange.
@@ -2646,6 +2647,16 @@ its page). PRESETS loads the track's sounds, as everywhere. The pages, their kno
 | **CLOUD** | Granular wash; SIZE at max freezes it | DAMP | **AIR** |
 
 **REVERB 2**: **MOD** (modulation depth), **RATE**, **FILT** (input tone: darker / brighter; 0.6.86 resonant, a band at the cutoff to carve the room's place), **WIDE**.
+
+**GATE** (v1.1b7, as JIANT FM V10.8.44 / V10.8.74), REVERB's third page, right after REVERB 2: **KNOB 1 REV** the
+reverb's gate, **KNOB 2 DLY** the delay's, 0..127 each (KNOB 3 and 4 empty). Each return goes through a gate its own
+input opens: open while what is sent sounds (over ~-36 dB), held GATE / 64 of a beat after it falls (16: a 1/16, 64: a
+beat, 127: two), then shut: the reverb's tail cut over ~6 ms (the 80s snare), the delay's MIX and FEEDBK to 0 (its
+repeats die with it). At 0 (the default, and every older project) nothing of it runs: the sound bit for bit as before.
+Drawn with its name large (OFF under it with both at 0) and two columns of cells in the thermal palette, each as tall
+as its gate. Shortcut: on REVERB or DELAY, **OCT+** held and **KNOB 4** turn the same gate (its card says GATE while
+held; OCT+ alone is still the octave). Kept with the project (its 'G' 'T' block); the editor / Studio reach it as the
+special ids 0x54, 0x55.
 
 With **LOAD LITE**, SHIMMER and CLOUD play as ROOM and RESO as SPRING; with **LOAD ECO** every reverb plays as SPRING.
 The settings stay; the TYPE card shows LITE or ECO under its value.

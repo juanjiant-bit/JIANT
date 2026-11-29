@@ -18,7 +18,7 @@ static uint32_t clay_free;                              /* (FREE stopped: its ow
 static int16_t clay_km[NTRK] __attribute__((section(".eu_keep")));
 static int8_t clay_kr[NTRK] __attribute__((section(".eu_keep")));
 static struct { uint8_t seq, tr, kind, a, b, held; } clay_ke __attribute__((section(".eu_keep")));
-static uint32_t clay_b0[NTRK] __attribute__((section(".eu_keep"))), clay_pq[NTRK] __attribute__((section(".eu_keep")));   /* (a punch-in's restart: the time it began; what was held) */
+static uint32_t clay_b0[NTRK] __attribute__((section(".lowbuf"))), clay_pq[NTRK] __attribute__((section(".lowbuf")));   /* (a punch-in's restart: the time it began; what was held. v1.1b7: LOWBUF, their room in RAMTEXT FX > GATE's) */
 static uint32_t clay_rng __attribute__((section(".pool")));   /* (zeroed: clay_tick's noise) */
 /* (main.c, at power-on: RAMTEXT's room is not zeroed) */
 static void clay_boot(void)
@@ -264,7 +264,7 @@ static __attribute__((noinline)) void clay_tick(uint32_t n)
 
 /* the pages' knobs (params.c page_desc: ids ID_CL0 + CL_*): the selected track's settings, written in place (ui_input.c
  * edit_param, then clay_put); MOD (CL_SEL) the modulator the pages' others edit (clay_page_desc) */
-static const char *const CL_ONN[] = {"OFF", "ON", 0};
+#define CL_ONN N_ONOFF                                   /* (v1.1b7: PNB's) */
 static const char *const CL_RUNN[] = {"SONG", "FREE", 0};
 static const char *const CL_KEYN[] = {"ON", "OFF", 0};
 static const char *const CL_MODN[] = {"1", "2", "3", "4", 0};

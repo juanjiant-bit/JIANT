@@ -249,7 +249,7 @@ of before).
 | 1 | the whole step: `STEP_GET` / `TRACK_STEP` flag 2 and the writes with the 20 bytes after the lane modes |
 | 2 | a song row's scene, its tracks' sources and variations: `SONG` ops 4, 5 |
 | 3 | the MOD matrix's AMT1..AMT4 −128..127 ("MOD AMT", below) |
-| 4 | (BYTE v1.1b4) the special ids: FX > OTT, CRUSH, NOISE, LIFE, the master's EQ, BALANCE, TAPE ("Special ids", below) |
+| 4 | (BYTE v1.1b4) the special ids: FX > OTT, CRUSH, NOISE, LIFE, the master's EQ, BALANCE, TAPE; (v1.1b7) FX > GATE ("Special ids", below) |
 
 ### Special ids (bit 4)
 
@@ -258,7 +258,7 @@ Values the device keeps beside the track and global parameters (no `P_*` / `G_*`
 
 - `DESC 2 w` → `2 w fmt min max def label unit` (as `DESC 0 / 1`; the per-track ones the selected track's).
 - `TRACK_PARAM (64 + track) w` → `(64 + track) w v14` (read); `TRACK_PARAM (64 + track) w v14` writes it (clamped to
-  its range) and replies the same. track 0..5; the global ones (EQ, CHORUS MIX, BALANCE, TAPE, WOW) take any track.
+  its range) and replies the same. track 0..5; the global ones (EQ, CHORUS MIX, BALANCE, TAPE, WOW, GATE) take any track.
 - An id outside the table, or a track past the last: no reply. Kept with the project / a user preset as on the device.
 
 | w | page id | label | range | default | unit | scope |
@@ -267,6 +267,7 @@ Values the device keeps beside the track and global parameters (no `P_*` / `G_*`
 | 0x51 | 0xD1 | TIME | 30..100 | 56 | ms | track |
 | 0x52 | 0xD2 | UP/DN | −64..63 | 0 | % | track |
 | 0x53 | 0xD3 | X-OVER | 15..100 | 37 | Hz | track |
+| 0x54, 0x55 | 0xD4, 0xD5 | REV, DLY (FX > GATE, v1.1b7: the reverb's and the delay's GATE, GATE / 64 of a beat held after their input falls; older firmware: no reply) | 0..127 | 0 (off) | — | global |
 | 0x60..0x63 | 0xE0..0xE3 | LOW, LO MID, HI MID, HIGH (FX > EQ) | −12..12 | 0 | dB | global |
 | 0x64 | 0xE4 | MIX (FX > CHORUS) | 0..100 | 0 | % | global |
 | 0x6C | 0xEC | AMOUNT (BALANCE) | 0..100 | 50 | % | global |

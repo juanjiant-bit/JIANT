@@ -341,6 +341,21 @@ static void fxg_ott(uint32_t ti)                        /* (the TRACK panel's wh
         fxg_label(cx + 28, gh > 0 ? 74 : 74 - gh > 114 ? 114 : 74 - gh, b, T_TEXT, 0);   /* (under the line, under a cut) */
     }
 }
+/* (v1.1b7, as JIANT FM V10.8.74, the owner: "es ridiculo un comando tan raro para algo que deberia estar ahi mientras
+ * escroleas") FX > GATE, REVERB's third page: its name large, OFF under it with both at 0; two columns, REV and DLY
+ * (KNOB 1, KNOB 2), each its value as a stack of cells on the thermal ramp (cold low, hot high; 127 the longest hold,
+ * two beats). Nothing of the audio path */
+static void fxg_gate(void)
+{
+    int32_t c, r;
+    page_big("GATE", fx_gt[0] | fx_gt[1] ? 0 : "OFF");
+    for (c = 0; c < 2; c++) {
+        int32_t x = 8 + c * 116, n = (fx_gt[c] * 13 + 126) / 127;   /* (13 rows: any value over 0 lights one) */
+        fxg_label(x, 44, c ? "DLY" : "REV", T_TEXT, 0);
+        for (r = 0; r < 13 * 21; r++)                   /* (21 cells a row, 5 px apart; the rows 6 px) */
+            cv_rect(x + r % 21 * 5, 130 - r / 21 * 6, 4, 5, r / 21 < n ? FXG_H(40 + r / 21 * 17) : T_LINE);   /* (unlit: the line's grey) */
+    }
+}
 /* module m's picture */
 static void fxg_mod(uint32_t m, int32_t x, int32_t y, int32_t w, int32_t h)
 {
@@ -399,6 +414,10 @@ static __attribute__((noinline)) void graph_fx_lz(const track_t *t, const page_t
     } else {
         uint32_t m = fx_mod_of(ui.page), k = fx_mod_k(ui.page);
         fx_dots(fx_mod_n(m), k, FX_MOD[m], pg->title);
+        if (m == 1u && k == 2u) {                        /* (v1.1b7) GATE */
+            fxg_gate();
+            return;
+        }
         fxg_mod(m, 8, 12, 224, 120);
     }
 }

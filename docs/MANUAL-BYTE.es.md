@@ -329,7 +329,7 @@ pista de batería, SLICER y CHORUS no con LOAD ECO); la cadena las saltea.
 | **EDIT** (MATH, WAVE) | **SOUND**: FORMULA · MOTION (MATH) o WAVE · OSC B (WAVE) — **TONE**: FILTER · TONE — **FOCUS**: FOCUS — **PLAY**: PLAY · MORE |
 | **EDIT** (DRUM-W) | **PLAY**: PLAY — **PAD**: WAVE · SHAPE · MOVE · BODY · NOISE — **KIT**: COLOR · MIX |
 | **SEQ** | **STEP**: STEP — **PATTERN**: LENGTH · RHYTHM · TRACK — **EUCLID**: EUCLID · MODES — **PLAYHEADS**: PLAYHEADS — **STRETCH**: STRETCH — **STEP COND**: STEP COND · COND 2 — **LOCKS**: LOCKS — **TRACK GEN**: TRACK GEN — **CLAY**: DRONE CLAY · CLAY MOD 1–4 · CLAY DECAY · CLAY TIME |
-| **FX** | **TRACK**: SENDS · DIST · AUTO PAN — **BUSES**: BUSES — **DELAY**: DELAY · DELAY 2 · DELAY 3 — **REVERB**: REVERB · REVERB 2 — **CHORUS**: CHORUS — **SLICER**: SLICER · SLICER IN · SLICER IN2 · SL PITCH — **MASTER**: MASTER · TAPE · EQ |
+| **FX** | **TRACK**: SENDS · DIST · AUTO PAN — **BUSES**: BUSES — **DELAY**: DELAY · DELAY 2 · DELAY 3 — **REVERB**: REVERB · REVERB 2 · GATE — **CHORUS**: CHORUS — **SLICER**: SLICER · SLICER IN · SLICER IN2 · SL PITCH — **MASTER**: MASTER · TAPE · EQ |
 | **GLO** | **MIXER**: MIXER · BUS SENDS — **PUNCH SEQ**: PUNCH SEQ — **SETUP**: GLOBAL · SYSTEM · PORTS |
 | **ENV** | **ENV**: ENV · ENV DEST · ENV 2 |
 | **LFO** | **LFO**: LFO · LFO 2 · LFO DEST — **STEP MOD**: STEP MOD · STEP MOD 2 — **MATRIX**: MATRIX |
@@ -392,6 +392,7 @@ WAVE.
 | DELAY 3 | TYPE | PING | DRIVE | R TIME |
 | REVERB | TYPE | SIZE | DAMP | PRE |
 | REVERB 2 | MOD | RATE | FILT | WIDE |
+| GATE (v1.1b7) | REV (el GATE de la reverb) | DLY (el GATE del delay) | — | — |
 | CHORUS | RATE | DEPTH | STEREO | — |
 | SLICER | MODE | PAT | RATE | DEPTH |
 | SLICER IN | T1 | T2 | T3 | T4 |
@@ -1376,6 +1377,17 @@ mezcla.
 **REVERB 2**: **MOD**, **RATE**, **FILT** (el tono de la entrada), **WIDE**. En BYTE la reverb ROOM (con MOD y WIDE) y la
 red de CLOUD trabajan a media frecuencia: cuestan la mitad. Con **LOAD LITE**, SHIMMER y CLOUD suenan como ROOM y RESO
 como SPRING; con **LOAD ECO** todas como SPRING.
+
+**GATE** (v1.1b7, como JIANT FM V10.8.44 / V10.8.74), la tercera página de REVERB, después de REVERB 2: **KNOB 1 REV**
+el gate de la reverb, **KNOB 2 DLY** el del delay, 0..127 cada uno (KNOB 3 y 4 vacíos). Cada retorno pasa por un gate que
+abre su propia entrada: abierto mientras lo que se le manda suena (sobre ~-36 dB), se sostiene GATE / 64 de un pulso
+después de que cae (16: un 1/16, 64: un pulso, 127: dos) y se cierra: la cola de la reverb se corta en ~6 ms (la caja de
+los 80), el MIX y el FEEDBK del delay van a 0 (sus repeticiones mueren con él). En 0 (como viene y como abre todo
+proyecto anterior) no corre nada: el sonido es el de antes, bit por bit. La página lo dibuja con su nombre grande (OFF
+debajo con los dos en 0) y dos columnas de celdas en la paleta térmica, tan altas como cada GATE. Atajo: en REVERB o
+en DELAY, **OCT+** sostenido y **KNOB 4** mueven el mismo GATE (su tarjeta dice GATE mientras lo sostenés; OCT+ solo
+sigue siendo la octava). Se guarda con el proyecto (bloque 'G' 'T'); el editor / Studio lo lee y escribe como ids
+especiales 0x54, 0x55.
 
 ### Chorus
 
