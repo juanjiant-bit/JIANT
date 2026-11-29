@@ -33,6 +33,12 @@ const tick = (ex, ms = 50) => { for (let n = 0; n < ms * 44.1; n += 128) ex.web_
 
 const emu = await boot(123), hwEx = await boot(456);
 const E = X.emuSideFromExports(emu, edServe, edVersion(emu), pmServe);
+{
+  const L0 = await B.list(E, "project"), d = L0[0];
+  check(`the generated piece at boot: project 1 "${d.detail}" (OPEN, GEN), not "Empty"`, d.used && d.unsaved && d.open && d.draft && d.detail === "PLAYING · NOT SAVED" && !d.name);
+  const ld = await rejects(B.load(E, "project", 0)), xd = await rejects(B.exportItem(E, "project", 0));
+  check(`.. LOAD refused (${ld && ld.code}: the piece kept), DOWNLOAD says empty (${xd && xd.code})`, ld && ld.code === "isOpen" && xd && xd.code === "empty");
+}
 check(`the emulator answers INFO as ${edVersion(emu)}; PROJ_LIST lists 6 projects`, /BYTE/.test(edVersion(emu)) && (await B.list(E, "project")).length === 6);
 
 // ---------------------------------------------------------------------------------------------- projects
