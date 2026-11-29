@@ -341,15 +341,20 @@ def sound():
          'Formulas as voices. <b>BYTE</b> (48 bytebeats), <b>FLOAT</b> (48 floatbeats: GRIT is FBK), <b>USER</b> (your own text, '
          'or one SEED invents), <b>FUNC</b> (SONG / BEAT: the formula is the arrangement). <b>CAOS</b> folds, jumps and feeds '
          'the time back; <b>TIME</b> UNSYNC · SYNC · FIJO; MOTION a note value of the tempo.'),
+        ('HIVE', HEAT[5], 'DECAY · TONE · STIFF · BITE', 'STRIKE · BOW · PLACE · HOLD',
+         'A swarm of four strings you strike or bow (v1.1b9). <b>DECAY</b> the same at every pitch, past 100 <b>SELF</b>: '
+         'they sustain themselves; <b>BITE</b> a saturation in the loop. <b>COLONY</b>: TUNE (5+9 UNI 4+8 OCT MIN7 MAJ7 TRI '
+         'SUB) · <b>SWARM</b> (detune, then cross modulation: beats to a howl) · <b>BLOOM</b> (an echo over them) · TIME. '
+         'HOME: DECAY TONE SWARM BLOOM.'),
     ]
-    ORDER = ['FORM', 'DRUM-X', 'WAVE', 'MATH']   # (src/engines.c ENGINE_ORDER: PRESETS, KNOB 2 ENG)
+    ORDER = ['FORM', 'DRUM-X', 'WAVE', 'MATH', 'HIVE']   # (src/engines.c ENGINE_ORDER: PRESETS, KNOB 2 ENG)
     eng.sort(key=lambda r: ORDER.index(r[0]))
     t = '<table><tr><th>ENGINE</th><th>EDIT 1</th><th>EDIT 2</th><th>WHAT TO KNOW</th></tr>'
     for n, c, e1, e2, d in eng:
         t += (f'<tr><td class="n" style="--c:{c}">{e(n)}</td><td style="width:22%">{knobs(*e1.split(" · "))}</td>'
               f'<td style="width:22%">{knobs(*e2.split(" · "))}</td><td>{d}</td></tr>')
     t += '</table>'
-    b.append(card('FOUR ENGINES', HEAT[7], t))
+    b.append(card('ENGINES', HEAT[7], t))
     b.append('<div class="grid g3" style="margin-top:22px">')
     b.append(card('FILTER · EVERY ENGINE', HEAT[3], knobs('TYPE', 'CUT', 'RES', 'DRV') +
                   '<p style="margin-top:8px"><b>LP · HP · BP · COMB · COMB- · LP24</b> (LP24: four poles; DRV takes it from clean to a growl and a scream). COMB rings tuned to the note (COMB-: hollow, odd harmonics): CUT moves it '
