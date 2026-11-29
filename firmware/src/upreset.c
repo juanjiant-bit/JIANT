@@ -59,7 +59,9 @@
 #define UP_FB_MARK 'F'                           /* (else WAVE's, the kit's TONE now: up_migrate sets FEEDBK 0) */
 #define UP_OT_AT (UP_FB_AT - 1u)                 /* (BYTE ott) the byte before: UP_OT_MARK, the sound's OTT in the four */
 #define UP_OT_MARK 'O'                           /* before it (a signed byte each); without it: OTT off */
-_Static_assert(P_COUNT <= UP_OT_AT - 4u, "user presets: the parameters before the OTT's bytes");
+#define UP_HV_AT (UP_OT_AT - 5u)                 /* (v1.1b9) the byte before the OTT's four: UP_HV_MARK, a HIVE sound's */
+#define UP_HV_MARK 'H'                           /* knobs the redesign's (without it: eng_hive.c hv_migrate, up_load) */
+_Static_assert(P_COUNT <= UP_HV_AT, "user presets: the parameters before the HIVE mark and the OTT's bytes");
 typedef struct {
     uint8_t used, ver, engine, np;               /* UP_USED, UP_VER, engine, P_COUNT when stored */
     char name[12];                               /* ASCII 32..126, 0-padded (no 0 when 12 long) */
@@ -231,6 +233,7 @@ static __attribute__((noinline)) int up_parse(const uint8_t *a, uint32_t na, up_
     r->engine = a[1];
     r->np = P_COUNT;
     r->packed[UP_FM_AT] = UP_V04_MARK; r->packed[UP_VEL_AT] = UP_VEL_MARK; r->packed[UP_DT_AT] = UP_DT_MARK; r->packed[UP_WEST_AT] = UP_WEST_MARK; r->packed[UP_FB_AT] = UP_FB_MARK;
+    r->packed[UP_HV_AT] = UP_HV_MARK;
     for (i = 0; i < n; i++)
         r->name[i] = (char)a[2 + i];
     for (i = 0; i < P_COUNT; i++, k += 2u)
@@ -388,6 +391,7 @@ static int up_store(uint32_t k, const char *name)
     r.engine = TSEL->eng_req;
     r.np = P_COUNT;
     r.packed[UP_FM_AT] = UP_V04_MARK; r.packed[UP_VEL_AT] = UP_VEL_MARK; r.packed[UP_DT_AT] = UP_DT_MARK; r.packed[UP_WEST_AT] = UP_WEST_MARK; r.packed[UP_FB_AT] = UP_FB_MARK;
+    r.packed[UP_HV_AT] = UP_HV_MARK;
     up_set_name(&r, k, name);
     for (i = 0; i < P_COUNT; i++)
         up_set_value(&r, i, motion_base_value(TSEL, i));
@@ -440,6 +444,8 @@ static int up_load(uint32_t k)
         return 1;
     r = up_rec(k);
     up_values(r, v);
+    if (r->packed[UP_HV_AT] != UP_HV_MARK)              /* (v1.1b9) a HIVE sound of before: its knobs */
+        hv_migrate(r->engine, v);
     load_begin(t, LOAD_SOUND);
     panic_req |= (uint8_t)(1u << song.sel);
     {

@@ -1651,12 +1651,23 @@ static __attribute__((noinline)) void gen_sound(track_t *t, uint32_t role, uint3
     uint32_t i, ft = r->ft & 7u, pre;
     if (gx.eng == ENGI_WAVE || gx.eng == ENGI_LOFI) e = (uint32_t)gx.eng;
     pre = (e == ENGI_WAVE ? GEN_WAVE_PRESETS : GEN_MATH_PRESETS)[role][gr() % 3u];
+    if ((role == RL_PAD || role == RL_TEX) && (gp.seed * 2654435761u + gs.gi) >> 30 == 1u) {   /* (v1.1b9) a piece in four
+                                                         * (its seed's, the generator's draws untouched): the chords and
+                                                         * the texture HIVE's (VIDRIO TANPURA COLMENA by the genre), SWARM
+                                                         * by COMPLEX, BLOOM by the genre's space */
+        e = ENGI_HIVE;
+        pre = (role == RL_PAD ? 0x571u : 0x715u) >> (4u * (gs.gi % 3u)) & 15u;
+    }
     set_engine_of(t, e);
     apply_preset_to(t, pre);
     /* Tonal parts follow their notes; formula textures follow the transport.
      * Keep the preset's algorithm and loop intact: these define its tuning. */
     t->p[P_KEY] = (int16_t)(role == RL_TEX ? 1 : 0);
     t->p[P_CAOS] = (int16_t)(role == RL_TEX ? gs.complex * 48u / 100u : 0);
+    if (e == ENGI_HIVE) {                               /* (its HOLD the preset's: the chords one drone, STOP lets it go) */
+        t->p[P_E1] = (int16_t)(10u + gs.complex / 3u);
+        t->p[P_E2] = (int16_t)(20u + gs.g->wet * 3u / 4u);
+    }
     if (role == RL_BASS)                                /* (VEL) the bass 75 %: evener, as the owner wants a */
         t->p[P_TVEL] = 96;                              /* bass, its ghosts ('x' 'g') still softer, ACCENTs 127 */
     for (i = 0; i < 8u; i++) {                          /* (a sixteenth of each range: still that sound, a bit its own) */

@@ -62,7 +62,9 @@ int main(void)
     ui_power_on();
     {   /* MOOD MID: the pieces of the generator before MOOD (c68c3aac), byte for byte; a change to the generator records
          * them again (GEN_MID=1) */
-        static const uint32_t MID[3] = {0x535e3d7au, 0x4933a57bu, 0xc33b4962u};   /* (fmgen45 recorded again, intended: JIANT
+        static const uint32_t MID[3] = {0x12724c0eu, 0x03d8a853u, 0xba68c751u};   /* (v1.1b9 recorded again, intended: HIVE a
+                                                         * pad or texture in about one song of four, gen.c gen_sound; was
+                                                         * 0x535e3d7a 0x4933a57b 0xc33b4962) (fmgen45 recorded again, intended: JIANT
                                                          * FM V10.8.41 .. 46's JAZZ, rows, envelopes, LFOs, the parts' filter
                                                          * types; was 0x1c150710 0x6323ccaa 0x38b9eff5) (partstate, the owner: the kits
                                                          * shorter and less driven, WAVE quieter, the DJ FILTER rarer; the

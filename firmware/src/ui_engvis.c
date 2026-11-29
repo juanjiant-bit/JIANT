@@ -539,34 +539,69 @@ static VX_SEG void vx_lofi(const track_t *t, const int32_t *A, int32_t en_home)
     vxs.kc = 0;
 }
 
-/* (BYTE 0.17) HIVE (eng_hive.c): its four strings as lines across, each vibrating as loud as it sounds (the higher, the
- * more waves), each pair linked (CROSS's lean), the echo a dot that grows with its clock and glows with what it holds,
- * the pair's tuning under them. Small (HOME): the four lines alone */
+/* (BYTE 0.17; v1.1b9) HIVE (eng_hive.c): each page its picture, alive with the sound (the strings' levels as heard), a
+ * table of curves and bars (HV_D: the page, the curve, its place and width in 64ths of the panel, its string or bars or
+ * the theme's colour):
+ *   STRING  the partials as bars (STIFF stretches them, TONE keeps the high ones up, BITE their floor), under them the
+ *           decay: 60 dB over DECAY's T60 on 8 s (SELF: held)
+ *   TOUCH   the string vibrating in the partials PLACE strikes, the bars beside them: |sin n pi PLACE|
+ *   COLONY  (and MOTION, and small, HOME) the four strings vibrating as loud as each sounds, drifting apart with SWARM
+ * hvx_t: a picture's values, on the stack (no RAM) */
+typedef struct { const int16_t *p; const hv_st_t *s; int32_t h, k, fr; } hvx_t;
+static __attribute__((noinline)) int32_t hvx_part(const hvx_t *g, uint32_t i)   /* bar i: the partial STIFF puts there (n
+                                                          * + STIFF n^3 / 4096), TONE keeps it, BITE its floor */
+{
+    int32_t a = g->h / 2, b = a * clamp(g->p[P_E7], 0, 127) / 300, n;
+    for (n = 1; n <= 24; n++, a = a * (150 + clamp(g->p[P_E5], 0, 127) * 105 / 127) >> 8)
+        if (n + clamp(g->p[P_E3], 0, 127) * n * n * n / 4096 == (int32_t)i)
+            return a > b ? a : b;
+    return 0;
+}
+static __attribute__((noinline)) int32_t hvx_dec(const hvx_t *g, uint32_t i)   /* 60 dB at T60 over 8 s (SELF: held) */
+{
+    int32_t v = g->p[P_E0] > 100 ? 0 : (int32_t)i * 111 * g->h / (80 * hv_exp2(clamp(g->p[P_E0], 0, 127) * 328) >> 12);
+    return v > g->h / 3 ? g->h / 3 : v;
+}
+static __attribute__((noinline)) int32_t hvx_str(const hvx_t *g, uint32_t i)   /* string k: a standing wave, its swing the
+                                                          * level's root, drifting with SWARM */
+{
+    int32_t a = g->s->magic == HV_MAGIC ? (int32_t)isqrt32((uint32_t)clamp(g->s->lv[g->k], 0, 32767)) * g->h >> 9 : 0;
+    return ((a * og_sin(i * 1365u)) >> 15) * og_sin(i * (uint32_t)(3 + 2 * g->k) * 1365u + anim_fr * (700u + (uint32_t)g->k *
+            (uint32_t)(260 + clamp(g->p[P_E1], 0, 127) * 4))) >> 15;
+}
+static __attribute__((noinline)) int32_t hvx_hit(const hvx_t *g, uint32_t i)   /* the partials PLACE strikes */
+{
+    int32_t v = og_sin(i * (uint32_t)g->fr);
+    return (v < 0 ? -v : v) * (g->h / 4) >> 15;
+}
+static int32_t (*const HV_XF[4])(const hvx_t *, uint32_t) = {hvx_part, hvx_dec, hvx_str, hvx_hit};
+static const uint8_t HV_D[][6] = {                       /* page (0 STRING 1 TOUCH 3 the strings), curve, x y w,
+                                                          * string | bars 8 | theme 16; 24 points or bars each */
+    {0, 0, 1, 38, 62, 8}, {0, 1, 1, 43, 62, 16}, {1, 2, 2, 21, 28, 0}, {1, 3, 34, 62, 28, 8},
+    {3, 2, 0, 6, 56, 0}, {3, 2, 0, 19, 56, 1}, {3, 2, 0, 38, 56, 2}, {3, 2, 0, 51, 56, 3},
+};
 static void vx_hive(const track_t *t, const int32_t *A, int32_t en_home)
 {
-    uint32_t tr = (uint32_t)(t - trk) % NTRK, k, i;
-    const hv_st_t *s = hv_of(tr);
-    int32_t x = A[0], y = A[1], w = A[2], h = A[3], big = w >= 160, lw = big ? w - 44 : w, on = s->magic == HV_MAGIC;
-    uint16_t tc = TRK_COL[tr % 6u];
+    uint32_t k, i, id = cur_page()->id[0];
+    int32_t x = A[0], y = A[1], w = A[2], h = A[3], pg = w < 160 ? 3 : id == P_E0 ? 0 : id == P_HVTCH ? 1 : 3;
+    hvx_t g;
     (void)en_home;
-    for (k = 0; k < HV_N; k++) {
-        int32_t yc = y + h * (int32_t)(2u * k + 1u + (k >> 1)) / 10, amp = on ? clamp(s->lv[k], 0, 16383) * h >> 18 : 0;
-        int32_t px = x, py = yc;
-        uint32_t ph = anim_fr * (700u + 260u * k);
-        for (i = 1; i <= 24u; i++) {                     /* a standing wave: its ends still, its belly the level */
-            int32_t xx = x + (int32_t)i * lw / 24, yy = yc + ((((amp * og_sin(i * 1365u)) >> 15) *
-                                                               og_sin(i * (3u + 2u * k) * 1365u + ph)) >> 15);
-            cv_line_t(px, py, xx, yy, amp ? tc : T_DIM, big ? 2 : 1);
-            px = xx; py = yy;
+    g.p = t->p; g.s = hv_of((uint32_t)(t - trk)); g.h = h;
+    g.fr = (61 + clamp(t->p[P_E6], 0, 127) * 447 / 127) * 33;   /* (PLACE: 6 .. 50 % of the string, of a half sine) */
+    for (k = 0; k < NELEM(HV_D); k++) {
+        const uint8_t *d = HV_D[k];
+        int32_t x0 = x + (w * d[2] >> 6), y0 = y + (h * d[3] >> 6), ww = w * d[4] >> 6, px = x0, py = 0, b = d[5] & 8;
+        if (d[0] != pg)
+            continue;
+        g.k = d[5] & 3;
+        for (i = 0; i <= 24u; i++) {                     /* (a curve of 25 points, or 24 bars from the foot y0, heated) */
+            int32_t xx = x0 + (int32_t)i * ww / 24, v = HV_XF[d[1]](&g, i);
+            if (b && i)
+                cv_rect(xx - 2, y0 - v, 3, v + 1, v < 2 ? T_DIM : heat_col(30 + v * 300 / h));
+            else if (i && !b)
+                cv_line_t(px, py, xx, y0 + v, d[5] & 16 ? T_THEME : TRK_COL[(uint32_t)(t - trk) % 6u], 2);
+            px = xx; py = y0 + v;
         }
-        if (k & 1u)                                      /* the pair's link, leaning with CROSS */
-            cv_line_t(x + lw / 2, yc - h / 5, x + lw / 2 + clamp(t->p[P_E1], 0, 127) / 8, yc, T_MID, 1);
-    }
-    if (big) {
-        int32_t r = 2 + (int32_t)(on ? s->ew * 9u / HV_ES : 0u), e = on ? clamp(s->lv[HV_N], 0, 16383) >> 7 : 0;
-        og_node((x + w - 22) * 16, (y + h / 2) * 16, r, e > 8 ? heat_col(40 + e) : T_LINE);
-        hud_tag(x + w - text_w(&AF_X, "HIVE") - 4, y + 1, "HIVE", tr % 6u >= 4u ? 0xFFFFu : 0x0000u, tc);
-        cv_text(x + 2, y + h - 11 - AF_X_CAP_Y, &AF_X, PN_AT(N_HVPAIR, clamp(t->p[P_E4], 0, 7)), T_TEXT);
     }
 }
 

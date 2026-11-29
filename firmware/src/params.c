@@ -178,7 +178,8 @@ static const param_desc_t TP[P_COUNT];
  * range (ui.c apply_preset_to, tests/hostsim.c) */
 _Static_assert(P_E0 <= 127, "preset_t.mod names a parameter in an int8_t");
 static const param_desc_t *track_desc(const track_t*,uint32_t);
-static const param_desc_t HV_PG3[4];                    /* (hive2: eng_hive.c, HIVE's TOUCH page) */
+static const param_desc_t HV_PG3[4];                    /* (eng_hive.c: HIVE's lists, by HV_ID) */
+static const uint8_t HV_ID[4];
 static void preset_mods(track_t *t, const preset_t *pr)
 {
     const int8_t *m = pr->mod;
@@ -412,8 +413,11 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
     const engine_t *en = ENGINES[eng_idx(t->eng_req)];   /* (filters2: once) */
     if (id == MOT_DJF)                                /* (0.9.1) a DJ FILTER record (motion.c): the global's */
         return &GP[G_DJF];
-    if (en == &ENG_HIVE && (id == P_HVTCH || id == P_HVPAIR || id == P_HVTIME || id == P_HVHOLD))   /* (hive2) its TOUCH */
-        return &HV_PG3[id == P_HVTCH ? 0 : id == P_HVPAIR ? 1 : id == P_HVTIME ? 2 : 3];
+    if (en == &ENG_HIVE) {                            /* (v1.1b9) its STRIKE TUNE TIME HOLD */
+        uint32_t k;
+        for (k = 0; k < 4u; k++)
+            if (id == HV_ID[k]) return &HV_PG3[k];
+    }
     if (id == P_SIMG && en != &ENG_DRUM)              /* (V10.49) a synth's STEREO IMAGE (codex/coherence:
                                                          * PLAY 2's KNOB 4; EXT: none, its voice is one) */
         return 0 /* (BYTE: never) */ ? &NONE_DESC : &SIMG_DESC;
@@ -1137,8 +1141,8 @@ static const page_t PAGES[] = {
     {"UNISON", FAM_EDIT, SC_TRACK, GR_NONE, {P_MORPH, P_DXIMG, P_LRTRG, P_E6}},
     {"FRAMES", FAM_EDIT, SC_TRACK, GR_NONE, {P_KEY, P_MSDIV, P_CAOS, 0xFF}},
     {"WSEQ", FAM_EDIT, SC_TRACK, GR_MSEQ, {0xFF, P_MS0, P_MSLEN, P_MSSLW}},
-    {"TOUCH", FAM_EDIT, SC_TRACK, GR_NONE, {P_HVTCH, P_HVPAIR, P_HVTIME, P_HVHOLD}},   /* (hive2) HIVE's third: TOUCH PAIR
-                                                         * TIME HOLD (ui.c page_visible: its alone) */
+    {"COLONY", FAM_EDIT, SC_TRACK, GR_NONE, {P_HVPAIR, P_E1, P_E2, P_HVTIME}},   /* (v1.1b9) HIVE's third: TUNE SWARM BLOOM
+                                                         * TIME (ui.c page_visible: its alone; hive2's TOUCH row) */
     /* (funcplay) FUNC's GROOVE (every recipe's DENSITY SWING COMPLEX RANGE) and LAYERS (a second recipe: FORM B, BLEND,
      * the keys'), its alone (ui.c page_visible) */
     {"GROOVE", FAM_EDIT, SC_TRACK, GR_NONE, {P_FDEN, P_FSWG, P_FCPX, P_FRNG}},
@@ -1149,6 +1153,12 @@ static const page_t PAGES[] = {
     {"OTT", FAM_FX, SC_TRACK, GR_NONE, {ID_OT0, ID_OT0 + 1u, ID_OT0 + 2u, ID_OT0 + 3u}},   /* (BYTE ott) the track's two-band
                                                          * up / down compressor (FX's TRACK, after AUTO PAN; last: the rows'
                                                          * indices kept) */
+    /* (v1.1b9) HIVE's STRING (DECAY TONE STIFF BITE) and TOUCH (STRIKE BOW PLACE HOLD), its EDIT 1 and EDIT 2 (its
+     * page_title; ui.c page_visible: its alone), and MOTION: the track's LFO RATE, DEST SHAPE and FILTER, ENV DEST
+     * FILTER by HIVE's names (track_desc), after the rows before (their indices kept) */
+    {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E5, P_E3, P_E7}},
+    {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_HVTCH, P_E4, P_E6, P_HVHOLD}},
+    {"MOTION", FAM_EDIT, SC_TRACK, GR_NONE, {P_LRATE, P_LD_SHP, P_LD_FLT, P_ED_FLT}},
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
 #define STAGE_PAGE(pg) (FELUCCA_ENVX && (pg)->graph == GR_STAGE)   /* (V10.7.32: ENV > STAGE out, core.h) */

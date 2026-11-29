@@ -725,8 +725,9 @@ static int page_visible(uint32_t i)
     if (PAGES[i].graph >= GR_FMOP && PAGES[i].graph <= GR_FMENV)   /* (0.6.10) OPERATOR, OP ENV, OPERATOR 2: FM6's
                                                          * (JIANT BYTE: retired) */
         return 0;
-    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_HVTCH && PAGES[i].id[1] == P_HVPAIR)   /* (hive2) TOUCH: HIVE's */
-        return te == ENGI_HIVE;
+    if (PAGES[i].fam == FAM_EDIT && ((PAGES[i].scope == SC_TRACK && PAGES[i].id[1] == P_E1) || PAGES[i].id[0] == P_LRATE ||
+                                     PAGES[i].id[0] == P_HVTCH || (PAGES[i].id[1] == P_E5 && PAGES[i].id[2] == P_E3)))
+        return te == ENGI_HIVE;                         /* (v1.1b9) HIVE's STRING TOUCH COLONY MOTION, its alone */
     if (PAGES[i].fam == FAM_EDIT && (PAGES[i].graph == GR_MSEQ || PAGES[i].id[0] == P_MORPH || PAGES[i].id[1] == P_MSDIV))
         return trk_engp(TSEL) == &ENG_WAVE;          /* (waveframes) UNISON FRAMES WSEQ: WAVE's */
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_KEY)   /* (JIANT BYTE) GAIN: DRUM-X's */
@@ -742,6 +743,8 @@ static int page_visible(uint32_t i)
         uint32_t fp = PAGES[i].id[3] == ID_FM0 + 4u || PAGES[i].id[0] == P_E2;   /* (BYTE 0.17) FUNC's RECIPE and KNOBS */
         if (te == ENGI_FUNC || fp)                      /* (FUNC: its own two, no other's) */
             return te == ENGI_FUNC && fp;
+        if (te == ENGI_HIVE)                            /* (v1.1b9: HIVE its own two, above) */
+            return 0;
         if (PAGES[i].id[0] == P_E7)                     /* (FM6's EDIT 2, SLOT first: retired) */
             return 0;
         return !a2 && !a3;

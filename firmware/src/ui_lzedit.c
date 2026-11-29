@@ -275,8 +275,10 @@ static int graph_edit_lz(const track_t *t, const page_t *pg)
         graph_voice_lz(t, pg);
     else if (pg->graph == GR_FOCUS)
         graph_focus_lz(t);
-    else if (pg->fam == FAM_EDIT && pg->graph == GR_NONE && (trk_engp(t) == &ENG_WAVE || ENG_IS_MATH(trk_engp(t))))
-        graph_sound_lz(t);                              /* (the owner: the pages WAVE, MATH inherit: their engine's panel) */
+    else if (pg->fam == FAM_EDIT && pg->graph == GR_NONE && (trk_engp(t) == &ENG_WAVE || ENG_IS_MATH(trk_engp(t)) ||
+                                                             trk_engp(t) == &ENG_HIVE))
+        graph_sound_lz(t);                              /* (the owner: the pages WAVE, MATH inherit: their engine's panel;
+                                                         * v1.1b9 HIVE's COLONY and MOTION: its pictures, ui_engvis.c) */
     else
         return 0;
     return 1;

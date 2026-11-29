@@ -93,8 +93,8 @@ static uint32_t vs_rnd;
 #define PE_VOICES "AUTO\0" "1\0" "2\0" "3\0" "4\0" "5\0" "6\0" "7\0" "2 OCT\0" "3 OCT\0" "4 OCT\0" "5 OCT\0" "6 OCT\0" "7 OCT\0" "2 5TH\0" "3 5TH\0" "4 5TH\0" "5 5TH\0" "6 5TH\0" "7 5TH\0"
 #define PE_FRAMES "SMOOTH\0" "SMOOTH\0" "STEP\0" "SEQ\0" "SEQ ST\0"
 #define PE_HVTIME "30MS\0" "60MS\0" "120MS\0" "190MS\0" "280MS\0" "430MS\0" "650MS\0" "1/16\0" "1/8\0" "3/16\0" "1/4\0" "3/8\0" "1/2\0"
-#define PE_HVPAIR "5+9\0" "BEAT\0" "4+8\0" "OCT\0" "MIN7\0" "MAJ7\0" "TRI\0" "SUB\0"
-#define PE_HVTOUCH "PLUCK\0" "GRIT\0" "KNOCK\0" "NOISE\0" "BOW\0" "PULSE\0" "RAIN\0" "SWELL\0"
+#define PE_HVPAIR "5+9\0" "UNI\0" "4+8\0" "OCT\0" "MIN7\0" "MAJ7\0" "TRI\0" "SUB\0"
+#define PE_HVTOUCH "PLUCK\0" "GRIT\0" "KNOCK\0" "NOISE\0" "FELT\0" "PULSE\0" "RAIN\0" "NONE\0"
 #define PE_CHRD "OFF\0" "TRIAD\0" "7TH\0" "ADD9\0" "SUS2\0" "SUS4\0" "MAJ\0" "MIN\0" "7\0" "MAJ7\0" "MIN7\0" "POWER\0"
 #define PE_CVOI "CLOSE\0" "LEAD\0" "OPEN\0" "+BASS\0"
 #define PE_DLYTYPE "ANALOG\0" "DIGITAL\0" "REVERS\0"
@@ -315,8 +315,9 @@ enum {                          /* per-track parameters */
 #define P_VLANG P_LRTRG
 #define P_DKEYMODE P_LRTRG        /* DRUM-X only: 0 classic, 1 extended performance octaves. */
 #define P_VLYR P_DXIMG
-/* (hive2) HIVE's third page, TOUCH (eng_hive.c HV_PG3): TOUCH PAIR TIME HOLD, lists, in slots a HIVE part has free (DRUM's
- * IMAGE, MORPH, MATH's TIME, its RTRG: 0 there, set by its presets), its E1..E8 the eight a matrix moves */
+/* (hive2; v1.1b9) HIVE's lists (eng_hive.c HV_PG3): STRIKE (TOUCH) and HOLD on its TOUCH page, TUNE (PAIR) and TIME on
+ * COLONY, in slots a HIVE part has free (DRUM's IMAGE, MORPH, MATH's TIME, its RTRG: 0 there, set by its presets), its
+ * E1..E8 the eight a matrix moves */
 #define P_HVTCH P_DXIMG
 #define P_HVPAIR P_MORPH
 #define P_HVTIME P_KEY

@@ -738,7 +738,7 @@ static uint32_t proj_packed_size(const project_t *q)
     for (i = 0; i < 8u; i++) n += str_len(q->dx_text[i]);
     n += proj_xm((project_t *)(uintptr_t)q, 0, 0, 0);   /* (V10.7.30) BALANCE, NOISE; (V10.7.33) CRUSH */
     n = proj_blk(0, n, 0, q->ott, sizeof q->ott, proj_ott_on(q));   /* (BYTE ott) */
-    return proj_blk(0, n, 0, q->gt, sizeof q->gt, PB_ANY);   /* (v1.1b7) GATE */
+    return proj_blk(0, n, 0, q->gt, sizeof q->gt, PB_ANY) + 2u;   /* (v1.1b7) GATE; (v1.1b9) 'H' 'V' */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -955,6 +955,8 @@ static int proj_pack(project_store_t *out, const project_t *q)
                                                          * (an older firmware stops before it) */
     pos = proj_blk(b, pos, PB('G', 'T'), q->gt, sizeof q->gt, PB_ANY);   /* (v1.1b7) FX > GATE, after it (an older
                                                          * firmware stops before it: both off there) */
+    b[pos++] = 'H'; b[pos++] = 'V';                     /* (v1.1b9) HIVE's knobs the redesign's, always, after them (none:
+                                                         * a project of before, its HIVE parts converted: eng_hive.c hv_migrate) */
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1036,7 +1038,7 @@ static int proj_pack_vb(project_store_t *out, const project_t *q)
 /* a FUNC store (3840 bytes) -> q; 0 = not one (its hash, a value out of range, a length past its room) */
 static int proj_unpack_c(project_t *q, const uint8_t *b)
 {
-    uint32_t pos = 68u, t, i, size, sum, np = b[66], nt = b[67], room = PROJC_PFX_OFF, glue = 0, dbf = 0;
+    uint32_t pos = 68u, t, i, size, sum, np = b[66], nt = b[67], room = PROJC_PFX_OFF, glue = 0, dbf = 0, hvm = 0;
     int32_t owave = -1;                                 /* (FEEDBK) a DRUM part's EDIT 3 as stored (-1: none) */
     memcpy(&size, b + 4, 4); memcpy(&sum, b + PROJ_STORE_SIZE - 4u, 4);
     if (size != PROJ_STORE_SIZE || sum != proj_hash(b, PROJ_STORE_SIZE - 4u) || np < 8u || np > P_COUNT || !nt || nt > NTRK)
@@ -1357,7 +1359,10 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         }
         pos = proj_get(q->ott, b, pos, room, PB('O', 'T'), sizeof q->ott);   /* (BYTE ott) (else 0: OTT off) */
         pos = proj_get(q->gt, b, pos, room, PB('G', 'T'), sizeof q->gt);   /* (v1.1b7) GATE (else 0: off) */
+        hvm = proj_at(b, pos, room, 2u, PB('H', 'V'));  /* (v1.1b9) HIVE's knobs of today (else converted, below) */
     }
+    for (t = 0; t < nt && !hvm; t++)
+        hv_migrate(q->t[t].engine, q->t[t].p);
     if (!dbf) {                                         /* (FEEDBK) a project of before: its DRUM part's WAVE the kit's
                                                          * TONE (every pad where it was, the noise as bright), FEEDBK 0 */
         q->dwt = (int8_t)(owave >= 0 ? owave - 64 : DW_KTONE_DEF);
