@@ -1357,6 +1357,22 @@ into plain ones (stress is not marked in singing) and ñ into "ny" before sendin
 flash write, also while playing): the track's lyric starts over at its next note. Saved with the project (FUNC's
 `L` `Y` block per track that has one; a project without it loads with none) and in the backup's runtime object (id 0).
 
+## MATH TIME (BYTE v1.1b11)
+
+MATH's TIME, RTRG and CAOS are track parameters in slots of other engines' (`DESC` gives MATH's descriptors on a MATH
+track); the device shows them on EDIT > TIME, after MOTION, and the editor's page tables list it (`BYTE_EDIT_PAGES`):
+
+| id | label | values |
+| --- | --- | --- |
+| 75 | TIME | (`P_KEY`) -1 LOCK (the formula's slow time, its rhythm, at C4's pace whatever the key: the note only its pitch; at C4 the same as KEY), 0 KEY (the note's pace, the whole formula faster up the keys; was UNSYNC), 1 SYNC (the slow time the song's clock, `t >> 13` a beat), 2 FIJO (all of `t` the song's). DESC on MATH: -1..2, default -1 |
+| 61 | RTRG | (`P_LRTRG`) 0 OFF, 1 ON: each note starts the formula's time again, with any TIME |
+| 78 | CAOS | (`P_CAOS`) 0..127 |
+
+A factory preset of MATH sets TIME LOCK (`PRESET`, the editor's own preset load too: `BYTE_IDS.P_KEY`,
+`BYTE_IDS.LK_LOCK`). Stores keep the value as any parameter: a project or user preset of before v1.1b11 holds 0..127 there
+(0 KEY, 1 SYNC, 2 FIJO; an older 3..15 plays as SYNC, 16..127 as FIJO) and loads as it was; a LOCK is stored as -1, which
+a firmware before v1.1b11 clamps to 0, KEY (the same sound at C4). `SET` takes it within DESC's range (on MATH -1..2).
+
 ## 1.3: INFO 'X', the Bluetooth segment
 
 INFO carries `58 01 s` right before `43 02 major minor` (so the last ten bytes are `58 01 s 43 02 01 03 59 01 63`; 1.4: `.. 01 04 ..`):

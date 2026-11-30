@@ -86,9 +86,10 @@ int main(void)
     printf("],\"engsel\":");
     desc(&GP[G_ENGSEL]);
     printf(",\"ids\":{\"P_ED_FLT\":%u,\"P_LRATE\":%u,\"P_LWAVE\":%u,\"P_LD_PIT\":%u,\"P_LD_FLT\":%u,\"P_DIST\":%u,"
-           "\"P_VOICE\":%u,\"P_TVEL\":%u,\"P_LRTRG\":%u,\"P_DKEYMODE\":%u,\"V_LEGATO\":%u,\"V_POLY\":%u,\"PT_BASS\":%u}",
+           "\"P_VOICE\":%u,\"P_TVEL\":%u,\"P_LRTRG\":%u,\"P_DKEYMODE\":%u,\"V_LEGATO\":%u,\"V_POLY\":%u,\"PT_BASS\":%u,"
+           "\"P_KEY\":%u,\"LK_LOCK\":%d}",
            P_ED_FLT, P_LRATE, P_LWAVE, P_LD_PIT, P_LD_FLT, P_DIST, P_VOICE, P_TVEL, P_LRTRG, P_DKEYMODE, V_LEGATO, V_POLY,
-           PT_BASS);
+           PT_BASS, P_KEY, LK_LOCK);   /* (v1.1b11: MATH's TIME, LOCK a factory preset's) */
     printf(",\"trk_def\":[");
     for (i = 0; i < NPART; i++) printf("%s[%u,%u,%u]", i ? "," : "", TRK_DEF[i][0], TRK_DEF[i][1], TRK_DEF[i][2]);
     printf("]}\n");
