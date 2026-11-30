@@ -263,7 +263,7 @@ int main(int argc, char **argv)
     if (!strcmp(argv[1], "COMPILE")) {             /* the compiler (a formula's change: in the audio): every bank's
                                                      * formula, the programs' hash (the same compiler: the same) */
         static fvm_full_t pf;
-        static lofi_work_t wk;
+        static fvm_cc_t wk;   /* (c1fault: the compiler's own work space, no longer the render's) */
         uint32_t h = 2166136261u, k, j, r, e;
         CALLGRIND_ZERO_STATS;
         for (r = 0; r < 3u; r++)
@@ -272,7 +272,7 @@ int main(int argc, char **argv)
                               : fvm_bank(1u, k - WAVE_NF - FVM_NBYTE);
                 fvm_err_t er;
                 CALLGRIND_TOGGLE_COLLECT;
-                e = fvm_compile(&wk.c, FVM_FULL(&pf), f, (uint32_t)strlen(f), &er);
+                e = fvm_compile(&wk, FVM_FULL(&pf), f, (uint32_t)strlen(f), &er);
                 CALLGRIND_TOGGLE_COLLECT;
                 h = (h ^ e ^ ((uint32_t)er.pos << 8)) * 16777619u;
                 {
