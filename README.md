@@ -79,8 +79,11 @@ Five engines, in the PRESETS list in this order (EDIT held + PRESETS jumps to th
 | **HIVE** | A swarm of four strings you strike or bow (redesigned in v1.1b9): STRING (DECAY, the same at every pitch, past 100 SELF: they sustain themselves; TONE, STIFF, BITE inside the loop), TOUCH (STRIKE: PLUCK, GRIT, KNOCK, NOISE, FELT, PULSE, RAIN or NONE; a BOW; PLACE; HOLD), COLONY (TUNE, SWARM: detuned beats up to cross-modulated howls, BLOOM: an echo over them, TIME). Twelve presets, from DRONE QUINTA and KOTO to CHELO and LLUVIA |
 
 **CAOS** takes any MATH or WAVE formula from as written (0) to broken (127): stretches of time folded, jumped, fed
-back. **TIME** decides who owns the time: each note (UNSYNC), the song's clock for the rhythm (SYNC) or the song for
-everything (FIJO). Presets and the generator set them; the CAOS MAX punch-in pushes every formula to 127 while held.
+back. **TIME** (MATH's EDIT > TIME page, with RTRG and CAOS) decides who owns the formula's slow time, its rhythm:
+**LOCK** (the default: C4's pace on every key, so a key changes only the pitch), **KEY** (the note's: the whole formula
+faster up the keyboard, as before v1.1b11), **SYNC** (the song's clock) or **FIJO** (the song owns all of it). RTRG
+restarts the time at each note, with any of them. Older projects and sounds keep the TIME they had; the generator uses
+SYNC; the CAOS MAX punch-in pushes every formula to 127 while held.
 
 **The generator for formulas.** With MATH on USER, SEED invents a formula and CAOS picks its family. Each one is run and
 judged before it plays (silent, stuck or DC-only formulas are thrown away). MUTA mutates it or crosses it with a

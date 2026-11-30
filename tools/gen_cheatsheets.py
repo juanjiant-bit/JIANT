@@ -340,7 +340,7 @@ def sound():
         ('MATH', HEAT[0], 'CHIP · WAVE · ALGO · VAR', 'MOTION · GRIT · BEND · LOOP',
          'Formulas as voices. <b>BYTE</b> (48 bytebeats), <b>FLOAT</b> (48 floatbeats: GRIT is FBK), <b>USER</b> (your own text, '
          'or one SEED invents), <b>FUNC</b> (SONG / BEAT: the formula is the arrangement). <b>CAOS</b> folds, jumps and feeds '
-         'the time back; <b>TIME</b> UNSYNC · SYNC · FIJO; MOTION a note value of the tempo.'),
+         'the time back; <b>TIME</b> (EDIT › TIME, with RTRG and CAOS) <b>LOCK</b> (the rhythm C4\'s on every key) · KEY · SYNC · FIJO; MOTION a note value of the tempo.'),
         ('HIVE', HEAT[5], 'DECAY · TONE · STIFF · BITE', 'STRIKE · BOW · PLACE · HOLD',
          'A swarm of four strings you strike or bow (v1.1b9). <b>DECAY</b> the same at every pitch, past 100 <b>SELF</b>: '
          'they sustain themselves; <b>BITE</b> a saturation in the loop. <b>COLONY</b>: TUNE (5+9 UNI 4+8 OCT MIN7 MAJ7 TRI '

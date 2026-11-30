@@ -327,7 +327,7 @@ pista de batería, SLICER y CHORUS no con LOAD ECO); la cadena las saltea.
 | Sección | Grupos (el botón) · páginas (SELECT) |
 | --- | --- |
 | **HOME** | **LIFE**: LIFE — **MACROS**: MACROS — **LIVE MIX**: LIVE MIX — **TRACKS**: TRACKS — **TIMELINE**: TIMELINE — **ARRANGE**: ARRANGE — **PARTS**: PARTS — **GEN**: GEN 1 · GEN 2 · GEN 3 |
-| **EDIT** (MATH, WAVE) | **SOUND**: FORMULA · MOTION (MATH) o WAVE · OSC B (WAVE) — **TONE**: FILTER · TONE — **FOCUS**: FOCUS — **PLAY**: PLAY · MORE |
+| **EDIT** (MATH, WAVE) | **SOUND**: FORMULA · MOTION · TIME (MATH) o WAVE · OSC B (WAVE) — **TONE**: FILTER · TONE — **FOCUS**: FOCUS — **PLAY**: PLAY · MORE |
 | **EDIT** (DRUM-W) | **PLAY**: PLAY — **PAD**: WAVE · SHAPE · MOVE · BODY · NOISE — **KIT**: COLOR · MIX |
 | **SEQ** | **STEP**: STEP — **PATTERN**: LENGTH · RHYTHM · TRACK — **EUCLID**: EUCLID · MODES — **PLAYHEADS**: PLAYHEADS — **STRETCH**: STRETCH — **STEP COND**: STEP COND · COND 2 — **LOCKS**: LOCKS — **TRACK GEN**: TRACK GEN — **CLAY**: DRONE CLAY · CLAY MOD 1–4 · CLAY DECAY · CLAY TIME |
 | **FX** | **TRACK**: SENDS · DIST · AUTO PAN — **BUSES**: BUSES — **DELAY**: DELAY · DELAY 2 · DELAY 3 — **REVERB**: REVERB · REVERB 2 · GATE — **CHORUS**: CHORUS — **SLICER**: SLICER · SLICER IN · SLICER IN2 · SL PITCH — **MASTER**: MASTER · TAPE · EQ |
@@ -493,6 +493,7 @@ Las páginas cambian según el tipo.
 | --- | --- | --- | --- | --- |
 | FORMULA | CHIP | WAVE | ALGO | VAR |
 | MOTION | MOTION | GRIT (BYTE) / FEEDBK (FLOAT) | BEND | LOOP |
+| TIME | TIME | RTRG | CAOS | — |
 
 - **CHIP**: la resolución. BYTE: **4BIT, 4B/2** (4 bits sostenidos dos muestras), **8BIT, 1BIT**. FLOAT: **4BIT, 4B/2,
   FULL** (suave, el de fábrica), **1BIT**.
@@ -507,8 +508,8 @@ Las páginas cambian según el tipo.
   como un tono afinado. Con TIME en **SYNC**, los primeros valores son divisiones musicales (**4 BAR, 2 BAR, 1 BAR, 1/2,
   1/4, 1/8, 1/16, 1/32**): una ventana del tiempo de la canción alineada con el compás; arriba de esas, el tono como
   siempre.
-- **RTRG** (en **MORE**): **ON** (de fábrica) arranca la fórmula desde el principio en cada nota, para que la voz toque
-  afinada.
+- **RTRG** (en **TIME** y en **MORE**): **ON** (de fábrica) arranca la fórmula desde el principio en cada nota, para que
+  la voz toque afinada; con **OFF** el tiempo lento sigue de una nota a la otra. Vale con cualquier TIME.
 
 Los presets de MATH, en el orden de la lista: para tocar, **MATH KEYS, MATH BASS, MATH PAD, MATH LEAD, MATH BELL, FLOAT
 PAD**; experimentos, **BYTEBEAT, BYTE VAR, BYTE BENT, BYTE TONE, FLOAT ARP**; y **INIT FLOAT**.
@@ -528,13 +529,26 @@ saltos, con un fundido corto, nunca dentro del audio).
 
 Si la parte tiene un texto propio guardado, SEED y MUTA lo mutan en lugar de inventar uno.
 
-**CAOS y TIME**
+**TIME, RTRG y CAOS** (la página **TIME**, después de MOTION; v1.1b11)
 
-Cada parte de MATH y WAVE tiene además dos valores: **CAOS** lleva cualquier fórmula de como está escrita (0) a rota
-(127): tramos del tiempo plegados, saltados, realimentados. **TIME** decide de quién es el tiempo: **UNSYNC** (cada nota lo
-arranca), **SYNC** (el reloj de la canción es dueño del ritmo, la tecla solo de la altura) o **FIJO** (la canción es dueña
-de todo). Estos dos valores no tienen una página en el panel: los fijan los presets y el generador, y en vivo el
-punch-in **CAOS MAX** pone todas las fórmulas en CAOS 127 mientras lo mantenés.
+El `t` de la fórmula son dos relojes: sus 8 bits bajos corren a la velocidad de la nota (la altura) y los de arriba son
+el tiempo lento (el ritmo, la frase). **TIME** decide a qué paso corre el tiempo lento:
+
+- **LOCK** (de fábrica): al paso de C4, sea cual sea la tecla. La tecla cambia solo la altura; el ritmo queda igual en
+  todo el teclado. En C4 suena idéntico a KEY.
+- **KEY** (antes UNSYNC): al paso de la nota. La tecla acelera toda la fórmula, ritmo incluido (MATH como era).
+- **SYNC**: el reloj de la canción es dueño del ritmo (`t >> 13`, un tiempo de negra), la tecla solo de la altura. Con
+  SYNC, LOOP es una división musical.
+- **FIJO**: la canción es dueña de todo; la tecla solo dispara.
+
+Con MOTION en un valor de nota (1/32 .. 4), LOCK y KEY corren el tiempo lento a ese valor del tempo desde la nota.
+**RTRG** (KNOB 2) arranca el tiempo de nuevo en cada nota, con cualquier TIME. **CAOS** (KNOB 3) lleva cualquier fórmula
+de como está escrita (0) a rota (127): tramos del tiempo plegados, saltados, realimentados; en vivo, el punch-in **CAOS
+MAX** pone todas las fórmulas en CAOS 127 mientras lo mantenés.
+
+Los presets de fábrica y los sonidos nuevos cargan LOCK. Los proyectos y sonidos guardados antes de v1.1b11 cargan como
+estaban (KEY, SYNC o FIJO) y suenan igual. Un LOCK guardado y abierto en un firmware anterior se lee como KEY: igual en
+C4. El generador pone SYNC en sus partes de MATH. CAOS sigue en las partes de WAVE (página FRAMES).
 
 ### 4.2 FUNC: programas que componen
 

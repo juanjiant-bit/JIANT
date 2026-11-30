@@ -252,6 +252,11 @@ La reverb larga es el caso más caro: escrita como fórmula puede no entrar en C
     el ritmo queda fijo y la tecla cambia la altura) y FIJO (la tecla solo dispara).
   - `tests/byte_test.c` lo comprueba sonando: con FIJO, C4 y G4 suenan idénticos; con ALT9, el ritmo coincide y la altura
     es la de la tecla (x1,43 de C4 a G4).
+- **TIME de MATH (v1.1b11, como JIANT FM V10.8.77)**: `P_KEY` vale -1 LOCK (el tiempo lento al paso de C4 en cualquier
+  tecla), 0 KEY (antes UNSYNC), 1 SYNC, 2 FIJO; un 3..15 guardado sigue siendo SYNC y 16..127 FIJO. LOCK es lo que carga
+  un preset de fábrica (`ui.c apply_preset_to`); nada guardado antes tiene un valor bajo 0, así que todo suena como antes,
+  y un firmware anterior lee LOCK como KEY (igual en C4). `eng_lofi.c lofi_time` calcula el paso del tiempo lento una vez
+  por bloque. Página EDIT > TIME (TIME, RTRG, CAOS) después de MOTION; `tests/mathtime_test.c`.
 - **Costo por motor** (valgrind, 8 notas, `tests/cpu_baseline_vg.txt`): MATH BYTE 2.273 instrucciones por muestra,
   MATH FLOAT 3.768, ANALOG 2.334, WEST 2.590 (antes MATH no se medía: la lista lo buscaba por su nombre viejo, LOFI).
 - **Falta en esta fase**: sacar ANALOG, PHASE, VOICE, STRING, WEST, ANIMAL y EXT, y reescribir los tests que prueban lo
