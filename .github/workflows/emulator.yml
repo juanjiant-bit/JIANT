@@ -109,7 +109,7 @@ jobs:
       - name: the front page and the emulator under emu/
         run: |
           mkdir -p build/pages/emu
-          for f in index.html build.json worklet.js stems.js fm1backup.js felucca.wasm fonts pm.js pm-ui.js pm-byte.js transfer.js transfer-ui.js hud.js func-ui.js func-gen.js gen-terms.js formula-dev.js roll-ui.js roll-proto.js; do
+          for f in index.html build.json worklet.js stems.js fm1backup.js felucca.wasm fonts pm.js pm-ui.js pm-byte.js transfer.js transfer-ui.js hud.js func-ui.js func-gen.js gen-terms.js gen2-core.js gen2-fvm.js formula-dev.js roll-ui.js roll-proto.js; do
             if [ -e "build/emu/$f" ]; then mv "build/emu/$f" build/pages/emu/; fi
           done
           cp -r build/emu/. build/pages/
