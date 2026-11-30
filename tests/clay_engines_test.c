@@ -90,7 +90,11 @@ int main(int argc, char **argv)
             for (unsigned i = beat; i + beat <= NS; i += beat) { on += rms_r(yb, i, i + FS / 40u); off += rms_r(yb, i + beat - FS / 20u, i + beat - FS / 40u); }
             kick = on / (off + 1e-6);
         }
-        if (!drum) ok &= dr > 0.01 && pl > 0.005 && oc > 1.5 && pt > 1.5;
+        if (!drum) ok &= dr > 0.01 && pl > 0.005 && oc > (E->mode == RW_BYTE ? 1.3 : 1.5) && pt > (E->mode == RW_BYTE ? 1.3 : 1.5);   /*
+                                                         * (v1.1b11) BYTE in TIME LOCK, as a preset loads it: an octave
+                                                         * the note's bits twice as fast, its rhythm's as it was, so
+                                                         * fewer than twice the zero crossings (x1.46); in KEY the
+                                                         * whole formula's, over 1.5 as before (below) */
         else ok &= dr > 0.005 && oc > 1.3;               /* (a kit: its kick, struck each bar, tuned) */
         {   /* CUTOFF VOLUME always, PITCH but on a kit (its pads' own) and FUNC (its recipe's time, not the voice's
              * phase: DRONE and PITCH reach it as its note); SHAPE shown (WAVE: its POS, MATH: VAR, USER
@@ -112,6 +116,15 @@ int main(int argc, char **argv)
         for (unsigned f = 0; f < 5u; f++) printf(" %6.2f", ff[f]);
         printf(" %5.1f    %s\n", kick, ok ? "ok" : "FAIL");
         ce_bad += !ok;
+    }
+    {   /* (v1.1b11) MATH BYTE in TIME KEY: DRONE and PITCH the whole formula's speed, as before LOCK */
+        const ce_eng_t *E = &CE[1];
+        double z0, o1, o2;
+        ce_setup(E, 0); trk[0].p[P_KEY] = 0; ce_play(ya); z0 = zc(ya);
+        ce_setup(E, 0); trk[0].p[P_KEY] = 0; clay[0][CL_OCT] = 2; ce_play(yb); o1 = zc(yb) / (z0 + 1);
+        ce_setup(E, 0); trk[0].p[P_KEY] = 0; clay[0][CL_PIT] = 12; ce_play(yb); o2 = zc(yb) / (z0 + 1);
+        printf("clay_engines: MATH BYTE in TIME KEY: OCT x%.2f PITCH x%.2f    %s\n", o1, o2, o1 > 1.5 && o2 > 1.5 ? "ok" : "FAIL");
+        ce_bad += !(o1 > 1.5 && o2 > 1.5);
     }
     printf("clay_engines: %s\n", ce_bad ? "FAIL" : "all ok");
     return ce_bad != 0;
