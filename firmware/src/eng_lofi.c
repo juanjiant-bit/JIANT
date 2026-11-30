@@ -142,13 +142,17 @@ static uint32_t lofi_motion(int32_t m)
     uint32_t e = (uint32_t)clamp(m >= 128 ? m - 128 : m, 0, 127) + 64u;
     return ((16u + (e & 15u)) << (e >> 4)) >> 4;
 }
-/* (JIANT BYTE) TIME (P_KEY) and MOTION (P_E4) -> how the slow time runs this block. TIME: UNSYNC (0) the time from
- * the note (each note starts it again), SYNC (1) the slow time the song's (the key only its pitch: the fast bits),
- * FIJO (2) every bit the song's (the keys only start it). (A stored 3 .. 15 is a SYNC, 16 a FIJO: JIANT BYTE's first
- * KEY.) MOTION: LIBRE the slow time at MATH's own pace (x1/16 of the note's), a note value the slow time 8192 a value
- * (the formula's t >> 13 steps once a value). Out: *mul (Q8 a note step, LIBRE), *sy (the song's clock for the slow
- * bits) with *sb / *sr (slow t at the block's start, its step a sample Q16), *inc (UNSYNC on a value: the slow time's
- * step a sample, Q8), *key (LK_FIJO: all of t the song's, qb / qr) */
+/* (JIANT BYTE) TIME (P_KEY) and MOTION (P_E4) -> how the slow time runs this block. The formula's t is two clocks: its
+ * low 8 bits the note's (the wave, its pitch), the bits above the slow time (the rhythm, the phrase). TIME (core.h):
+ * LOCK (-1; v1.1b11, as JIANT FM V10.8.77) the slow time at C4's pace whatever the key, the note only its pitch (at
+ * C4 the same as KEY, bit for bit); KEY (0, was UNSYNC) the note's pace, the whole formula faster up the keys; SYNC
+ * (1) the slow time the song's (the key only its pitch: the fast bits); FIJO (2) every bit the song's (the keys only
+ * start it). (A stored 3 .. 15 is a SYNC, 16 a FIJO: JIANT BYTE's first KEY.) Each note starts the time again with
+ * RTRG (voice.c), whatever TIME. MOTION: LIBRE the slow time at MATH's own pace (x1/16 of the note's, LOCK: of C4's), a
+ * note value the slow time 8192 a value (the formula's t >> 13 steps once a value, from the note: KEY and LOCK alike).
+ * fl: FLOAT's render (else BYTE's). Out: *mul (Q8 a note step, LIBRE), *sy (the song's clock for the slow bits) with
+ * *sb / *sr (slow t at the block's start, its step a sample Q16), *inc (the slow time's step a sample, Q8: a note
+ * value's; LOCK's LIBRE C4's; 0: the renders' own, the note's), *key (LK_FIJO: all of t the song's, qb / qr) */
 enum { LK_LIBRE, LK_ALTURA, LK_FIJO };
 /* (loopq) SYNC's LOOP 1 .. 8 (P_E7): 4 BAR 2 BAR 1 BAR 1/2 1/4 1/8 1/16 1/32, the song's window (2^17 .. 2^10 of
  * lofi_sync's 8192 a beat: a mask, no division), the slow t its place in it, the note's fast t from its start: *lw
@@ -159,15 +163,28 @@ typedef struct { uint32_t mul, sy, sb, sr, inc, key, qb, qr, lw, wn, iw, s2; } l
 #ifndef FM1_OPAQUE
 #define FM1_OPAQUE(v) ((void)(v))                    /* (the host: no reach to mind) */
 #endif
-static void lofi_time(const int16_t *p, lofi_tm_t *m)
+/* (v1.1b11) LOCK: the slow time's step a sample (Q8, MOTION's mul) at C4's pace, as the renders take the note's: their
+ * t a sample (BYTE (inc >> 8) * 31, FLOAT (fl) inc >> 3) of C4's increment, pitch_inc(960 + 192 VH_SH()) (voice.c: at
+ * half the rate an octave up, 192; tests/mathtime_test.c checks them). In the flash, once a block of a LOCK part
+ * (lofi_time, in RAM, calls it) */
+static const uint32_t LOFI_C4[4] = {25480118u, 50960237u, 101920475u, 101920475u};   /* (VH_SH 0 .. 2) */
+static __attribute__((noinline)) uint32_t lofi_lock(uint32_t fl, uint32_t mul)
+{
+    uint32_t c4 = LOFI_C4[VH_SH() & 3u], ti = fl ? c4 >> 3 : (c4 >> 8) * 31u;
+    return ((ti >> 8) * mul) >> 16;
+}
+static void lofi_time(const int16_t *p, lofi_tm_t *m, uint32_t fl)
 {
     int32_t kv = p[P_KEY];
     uint32_t mo = (uint32_t)clamp(p[P_E4], 0, 16), tm = kv <= 0 ? 0u : kv == 2 || kv >= 16 ? 2u : 1u, r = 0, b;
     memset(m, 0, sizeof *m);
     m->mul = lofi_motion(0);
     m->iw = ~0u;                                        /* (loopq: no window's start) */
-    if (!mo && !tm)
-        return;                                         /* (LIBRE, UNSYNC: MATH as ever) */
+    if (!mo && !tm) {                                   /* (LIBRE, KEY: MATH as ever, the renders' own step) */
+        if (kv < 0)                                     /* (v1.1b11) LOCK: the slow time at C4's pace */
+            m->inc = lofi_lock(fl, m->mul);
+        return;
+    }
     b = lofi_sync(&r);                                  /* (the song's: 8192 a beat) */
     if (tm == 1u && (uint32_t)p[P_E7] - 1u < 8u) {     /* (loopq) SYNC: LOOP a division of the song */
         uint32_t sh = 18u - (uint32_t)p[P_E7], d = (1u << sh) - (b & ((1u << sh) - 1u)), rb = r << VH_SH();
@@ -191,7 +208,7 @@ static void lofi_time(const int16_t *p, lofi_tm_t *m)
             }
             m->mul = 256u;
         } else {
-            m->inc = (r * 24u / v) >> 8;                /* (UNSYNC on a value: the tempo's pace from the note, Q8) */
+            m->inc = (r * 24u / v) >> 8;                /* (KEY, LOCK on a value: the tempo's pace from the note, Q8) */
             m->mul = 256u;
         }
         m->sr <<= VH_SH();                              /* (byte-cpu-light, as JIANT FM V10.7.56) at half the rate the
@@ -512,7 +529,7 @@ static __attribute__((noinline)) void lofi_byte_render(track_t *t, voice_t *v, i
     uint8_t frq[LOFI_N];                                /* (JIANT BYTE) FULL: where between t and t + 1, Q8 */
     uint32_t caos = (uint32_t)clamp(p[P_CAOS], 0, 127), qr, qb, key, qm = 0;
     int32_t fb0 = held;
-    lofi_time(p, &tmc);
+    lofi_time(p, &tmc, 0);
     mul = tmc.mul; sy = tmc.sy; sb = tmc.sb; sr = tmc.sr; tinc = tmc.inc; key = tmc.key; qb = tmc.qb; qr = tmc.qr;
     if (tmc.lw) {                                       /* (loopq) SYNC's LOOP a division: no mask; a new window */
         lm = 0xFFFFFFFFu;
@@ -623,7 +640,7 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
                                                          * MATH's, the FVM's states are v->s[6], v->s[7]) */
     uint32_t chip = (uint32_t)p[P_E0], qs = chip == CHIP_8BIT || chip == CHIP_FULL ? 0u : chip == CHIP_1BIT ? 15u : 12u;   /* (CHIP: the bits; FULL, USER's: none) */
     lofi_work_t *wk = &lofi_work[MC_CPU() & 1u];
-    void (*ltm)(const int16_t *, lofi_tm_t *) = lofi_time;
+    void (*ltm)(const int16_t *, lofi_tm_t *, uint32_t) = lofi_time;
     FM1_OPAQUE(ltm);                                    /* (devcpu: this render in the RAM code, lofi_time once a block
                                                          * in the flash, out of its direct call's reach) */
     const fvm_prog_t *pg = lofi_prog(t, wk, 1, f);
@@ -631,7 +648,7 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
     uint32_t caos = (uint32_t)clamp(p[P_CAOS], 0, 127), qr, qb, key, qm = 0;
     int32_t fb0 = fb;
     fvm_env_t en = {{T, W, 0, 0, 0}, {0}, &v->s[6]};
-    ltm(p, &tmc);                                      /* (JIANT BYTE) TIME and MOTION */
+    ltm(p, &tmc, 1);                                   /* (JIANT BYTE) TIME and MOTION */
     mul = tmc.mul; sy = tmc.sy; sb = tmc.sb; sr = tmc.sr; tinc = tmc.inc; key = tmc.key; qb = tmc.qb; qr = tmc.qr;
     if (tmc.lw) {                                       /* (loopq: as BYTE's) */
         lm = 0xFFFFFFFFu;

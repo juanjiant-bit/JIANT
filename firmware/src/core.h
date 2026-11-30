@@ -98,7 +98,7 @@ static uint32_t vs_rnd;
 #define PE_CHRD "OFF\0" "TRIAD\0" "7TH\0" "ADD9\0" "SUS2\0" "SUS4\0" "MAJ\0" "MIN\0" "7\0" "MAJ7\0" "MIN7\0" "POWER\0"
 #define PE_CVOI "CLOSE\0" "LEAD\0" "OPEN\0" "+BASS\0"
 #define PE_DLYTYPE "ANALOG\0" "DIGITAL\0" "REVERS\0"
-#define PE_KEY "UNSYNC\0" "SYNC\0" "FIJO\0"
+#define PE_KEY "LOCK\0" "KEY\0" "SYNC\0" "FIJO\0"   /* (v1.1b11) by the value + 1: MATH TIME -1 .. 2 (params.c desc_nm) */
 static const char PNE[] = PE_CHIP PE_RWAVE PE_MOTION PE_FCHIP PE_FUNC_FORM PE_FUNC_RUN PE_FUNC_FB PE_FKEYS PE_FMOVE PE_WAVEF PE_WARP PE_VOICES PE_FRAMES PE_HVTIME PE_HVPAIR PE_HVTOUCH PE_CHRD PE_CVOI PE_DLYTYPE PE_KEY;
 #define N_CHIP ((const char *const *)(PNE + 0))
 #define N_RWAVE ((const char *const *)(PNE + sizeof PE_CHIP - 1u))
@@ -291,12 +291,17 @@ enum {                          /* per-track parameters */
 #define P_DRIFT P_FM3_SUS              /* EDIT > MORPH KNOB 2: each voice's pitch (and filter) wandering slowly, its own way */
 #define P_WDUST P_FM3_LEVEL            /* WHEEL's EDIT > ROTOR: an old organ's crackle and hiss */
 #define P_WRDEP P_FM4_SUS              /* .. the rotor's depth (the Leslie's swirl), 100 % as before */
-/* (JIANT BYTE) WHEEL retired: its ROTOR's two are MATH's CAOS (0 the formula as written .. 127 the wildest) and KEY (what
- * the keys do to the formula's time: 0 LIBRE, 1..15 ALTURA with t's bits from 5..19 up the song's, 16 FIJO;
- * eng_lofi.c), stored and automated as they were (an INPUT track keeps them as SWARM's, eng_input.c SW_SLOT) */
+/* (JIANT BYTE) WHEEL retired: its ROTOR's two are MATH's CAOS (0 the formula as written .. 127 the wildest) and TIME (what
+ * the keys do to the formula's time; eng_lofi.c lofi_time), stored and automated as they were (an INPUT track keeps them
+ * as SWARM's, eng_input.c SW_SLOT). TIME (v1.1b11, as JIANT FM V10.8.77's): -1 LOCK (the slow bits, the rhythm, at C4's
+ * pace whatever the key, the note only its pitch: a factory preset's, ui.c apply_preset_to), 0 KEY (was UNSYNC: the
+ * note's pace, the whole formula faster up the keys; every store before LOCK: never below 0 there, so it sounds as it
+ * did, and a firmware before it clamps a LOCK to KEY, the same at C4), 1 SYNC (the slow bits the song's clock: t >> 13 a
+ * beat), 2 FIJO (all of t the song's). A stored 3 .. 15 is a SYNC, 16 .. 127 a FIJO (JIANT BYTE's first KEY: 1..15
+ * ALTURA, 16 FIJO) */
 #define P_CAOS P_WRDEP
 #define P_KEY P_WDUST
-#define LK_NALT 15u                            /* KEY: the ALTURA values (SPLIT 5 .. 19) */
+#define LK_LOCK (-1)                           /* TIME LOCK: the one value under 0 (params.c TP[P_KEY]) */
 /* (funcplay) FUNC's GROOVE and LAYERS (eng_lofi.c FUNC_PX), in slots no FUNC part reads otherwise (MORPH IMAGE CAOS
  * TIME, HUMAN's old TIME): DENSITY, RANGE (bipolar, 0 as written), SWING, FORM B (0 OFF), COMPLEX (stored 127 - the
  * amount, F_PCTINV: the 127 that slot holds everywhere is 0 %). A FUNC part of a project without FUNC's 'F' 'P' block,

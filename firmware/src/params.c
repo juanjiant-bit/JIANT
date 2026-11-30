@@ -166,8 +166,11 @@ static const char PNB[] = PN_DTIME PN_HPROG PN_LSYNC PN_AMODE PN_SCALE PN_DTYPE 
 static __attribute__((noinline)) const char *desc_nm(const param_desc_t *d, int32_t i)
 {
     const char *p = (const char *)d->names;
-    return (uintptr_t)p - (uintptr_t)PNB < sizeof PNB || (uintptr_t)p - (uintptr_t)PNE < sizeof PNE ? str_nth(p, (unsigned)i)
-                                                                                                 : d->names[i];   /* (v1.1b7: PNE) */
+    return (uintptr_t)p - (uintptr_t)PNB < sizeof PNB || (uintptr_t)p - (uintptr_t)PNE < sizeof PNE ?
+           str_nth(p, (unsigned)(d->min < 0 ? i - d->min : i)) :   /* (v1.1b11: a packed list below 0, MATH's TIME from
+                                                         * LOCK -1, named from its min; a pointer list's, FUNC's RATE, its
+                                                         * pointer moved to 0) */
+           d->names[i];   /* (v1.1b7: PNE) */
 }
 
 #define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0}
@@ -258,7 +261,8 @@ static const param_desc_t TP[P_COUNT] = {
     [P_GAIN] = PD("GAIN", F_INT_DB, 0, 12, 0),    /* (gainall) a synth's GAIN, 0 .. +12 dB (core.h P_GAIN; was OP2's SUS, HUMAN GATE) */
     [P_FM2_REL] = PD("REL", F_TIME, 0, 127, 0), [P_FM2_LEVEL] = PD("LEVEL", F_PCT, 0, 127, 127),
     [P_CAOS] = PD("CAOS", F_PCT, 0, 127, 0),      /* (JIANT BYTE) WHEEL's ROTOR's two (127 before, its 100 %): MATH's CAOS and */
-    [P_KEY] = PD("TIME", F_INT, 0, 127, 0),       /* (JIANT BYTE: MATH's TIME 0..2 (MATH_CAOS); DRUM's GAIN 0..127) */         /* KEY start at 0 (the formula as written, LIBRE); MATH_CAOS shows them */
+    [P_KEY] = PD("TIME", F_INT, -1, 127, 0),      /* (JIANT BYTE: MATH's TIME -1..2 (MATH_CAOS; v1.1b11: -1 LOCK, core.h);
+                                                         * DRUM's GAIN 0..127) */         /* KEY start at 0 (the formula as written, LIBRE); MATH_CAOS shows them */
 
 #undef FMOP
     [P_SOFS] = PD("ROTATE", F_INT, -32, 32, 0),    /* the sequence played OFS steps later (seq.c seq_src; 0.6.92: was OFFSET) */
@@ -388,7 +392,7 @@ static const param_desc_t TVEL_DESC = {"VEL", F_PCT, 0, 127, 127, 0};   /* (afte
 static const param_desc_t DRUM_GAIN_DESC = {"GAIN", F_PCT, 0, 127, 0, 0};
 static const param_desc_t MATH_CAOS[2] = {          /* (JIANT BYTE) MATH's CAOS and KEY (core.h P_CAOS P_KEY) */
     {"CAOS", F_PCT, 0, 127, 0, 0},
-    {"TIME", F_ENUM, 0, 2, 0, N_KEY},
+    {"TIME", F_ENUM, LK_LOCK, 2, LK_LOCK, N_KEY},     /* (v1.1b11) LOCK KEY SYNC FIJO, LOCK the new sounds' */
 };
 /* (bigtext) N_DKEYMODE: packed, PNB */
 static const param_desc_t DKEYMODE_DESC = {"KEY MAP",F_ENUM,0,1,1,N_DKEYMODE};   /* (2..9: EXTENDED, eng_drum.c drum_chrom) */
@@ -989,7 +993,9 @@ static const page_t PAGES[] = {
     {"MORE", FAM_EDIT, SC_TRACK, GR_NONE, {P_LRTRG, P_GLMODE, P_DETUNE, P_GAIN}},   /* (gainall) KNOB 4 GAIN, as every
                                                          * synth's MORE (VEL: PLAY's KNOB 4) */   /* (JIANT FM V10.7.60, normalized) MATH BYTE /
                                                          * FLOAT's MORE: RESTART first (was RETRIG) */
-    {"CAOS", FAM_EDIT, SC_TRACK, GR_NONE, {P_CAOS, P_KEY, 0xFF, 0xFF}},   /* (JIANT BYTE) MATH: from tonal to wild, the keys */
+    {"TIME", FAM_EDIT, SC_TRACK, GR_NONE, {P_KEY, P_LRTRG, P_CAOS, 0xFF}},   /* (v1.1b11, as JIANT FM V10.8.77) MATH's SOUND
+                                                         * after MOTION: TIME (LOCK KEY SYNC FIJO), RTRG (MORE's too), CAOS
+                                                         * (JIANT BYTE: was the CAOS page, out of every chain) */
     {"GAIN", FAM_EDIT, SC_TRACK, GR_NONE, {P_KEY, P_E7, 0xFF, 0xFF}},   /* (JIANT BYTE) DRUM-X: GAIN and DRIVE, the kit's power */
     {"" /* MORPH */, FAM_EDIT, SC_TRACK, GR_MORPH_, {P_MORPH, P_DRIFT, 0xFF, 0xFF}},   /* (0.6.45) ANALOG PHASE LOFI: the wave morphs;
                                                          * (0.7.8) DRIFT: the voices wander */

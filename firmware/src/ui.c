@@ -292,7 +292,13 @@ static int32_t ratio_of(int32_t min, int32_t max, int32_t v)
     ratio_last.bip = (uint8_t)(min < 0 && max > 0);
     return ratio_last.r;
 }
-static int32_t ratio_d(const param_desc_t *d, int32_t v) { return ratio_of(d->min, d->max, v); }   /* (0.9.7, flash) */
+static int32_t ratio_d(const param_desc_t *d, int32_t v)   /* (0.9.7, flash) */
+{
+    return d->fmt == F_ENUM && d->min + d->max > 0 ? ratio_of(0, d->max - d->min, v - d->min) :   /* (v1.1b11: a list from
+                                                         * below 0, MATH's TIME from LOCK, read from its first, not bipolar;
+                                                         * FUNC's RATE -3 .. 3 still from its middle) */
+           ratio_of(d->min, d->max, v);
+}
 #define RATIO(d, v) ratio_d((d), (int32_t)(v))
 /* layout: header 0..24, four cards 28..72 (57 px at x 3 + 59 c),
  * the panel 76..198 (a SURF area; the graphs live in it), footer 202..240; BG between them. (0.8.5) The SEQ pages
@@ -730,10 +736,9 @@ static int page_visible(uint32_t i)
         return te == ENGI_HIVE;                         /* (v1.1b9) HIVE's STRING TOUCH COLONY MOTION, its alone */
     if (PAGES[i].fam == FAM_EDIT && (PAGES[i].graph == GR_MSEQ || PAGES[i].id[0] == P_MORPH || PAGES[i].id[1] == P_MSDIV))
         return trk_engp(TSEL) == &ENG_WAVE;          /* (waveframes) UNISON FRAMES WSEQ: WAVE's */
-    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_KEY)   /* (JIANT BYTE) GAIN: DRUM-X's */
-        return trk_eng(TSEL) == ENGI_DRUM;
-    if (PAGES[i].id[0] == P_CAOS)                       /* (JIANT BYTE) CAOS: MATH's and WAVE's */
-        return trk_engp(TSEL) == &ENG_LOFI || trk_engp(TSEL) == &ENG_WAVE;   /* (FUNC: its time its own, no CAOS) */
+    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_KEY)   /* (JIANT BYTE) GAIN: DRUM-X's; (v1.1b11) TIME (RTRG its
+                                                         * KNOB 2): MATH's (FUNC: its time its own; WAVE: CAOS on FRAMES) */
+        return PAGES[i].id[1] == P_LRTRG ? trk_engp(TSEL) == &ENG_LOFI : trk_eng(TSEL) == ENGI_DRUM;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_LRTRG)   /* (0.6.12) RETRIG: LOFI BYTE / FLOAT's (now its MORE) */
         return ENG_IS_MATH(trk_engp(TSEL)) && TSEL->p[P_E1] >= RW_BYTE;
     if (PAGES[i].scope == SC_ENGINE && PAGES[i].fam == FAM_EDIT)   /* (V10.7.21) ANALOG: its own EDIT 1 (INT in NOISE's
@@ -1621,6 +1626,8 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         t->p[P_TVEL] = 0;                             /* every note at 100, its ACCENTs still 127 */
     if (ENG_IS_MATH(e) || e == &ENG_DRUM)             /* (V10.6d) MATH: RTRG on, each note the formula from its start */
         t->p[P_LRTRG] = e == &ENG_DRUM ? km : 1;
+    if (e == &ENG_LOFI)                                 /* (v1.1b11, as JIANT FM V10.8.77) TIME LOCK: the note its pitch, not */
+        t->p[P_KEY] = LK_LOCK;                          /* its rhythm (a preset's MODS may say otherwise) */
     if (e == &ENG_FUNC) {                               /* (funcplay) its GROOVE and LAYERS as written; (funcmotion) its MOTION */
         func_neutral(t);
         func_motion(t, pi);
