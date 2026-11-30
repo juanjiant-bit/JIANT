@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       beta:
-        description: "publish only the emulator, under emu/beta/ (the public site untouched)"
+        description: "publish only the emulator and its installer, under emu/beta/ (the public site untouched)"
         type: boolean
         default: false
 permissions:
@@ -148,6 +148,9 @@ jobs:
           # (v1.1b2) a beta: only its emulator, under emu/beta/; nothing else changes
           if [ "${{ inputs.beta }}" = "true" ]; then
             rm -rf emu/beta && mkdir -p emu/beta && cp -r /tmp/byte-site/emu/. emu/beta/
+            # (v1.1b10) the beta's installer and its packages beside it: emu/beta/webapp/installer/ (its ../../firmware/
+            # is emu/beta/firmware/); the public webapp/ and firmware/ untouched
+            for d in webapp firmware; do if [ -d "/tmp/byte-site/$d" ]; then cp -r "/tmp/byte-site/$d" "emu/beta/$d"; fi; done
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add emu/beta
