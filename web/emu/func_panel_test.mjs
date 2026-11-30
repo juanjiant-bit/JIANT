@@ -95,7 +95,7 @@ for (const [k] of G.TABS) {
   await tab(k);
   const seen = new Set();
   let ok = true;
-  for (let n = 0; n < 4; n++) {
+  for (let n = 0; n < 6; n++) {   // (six: FLOAT's defaults give two alike in four now and then)
     await press("data-act", "gen"); seen.add(text());
     if (G.ENGINES[k].limit) {
       const kk = await kindOf(text());
