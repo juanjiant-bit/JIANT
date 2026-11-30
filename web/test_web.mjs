@@ -1141,6 +1141,7 @@ async function editorSessions() {
     buildUI: () => { shown++; }, renderPanels: noop, loadSteps: noop,
     startWatch: async () => false, renderLive: noop, renderLib: noop,
     renderBank: noop, renderSysinfo: noop, sayK: noop, report: noop, syncPreferences: noop,
+    hasSpecial: () => false, specialIds: () => [], readSpecials: noop,
   });
   const oldRelease = S.beginBusy();
   S.resetBusy();

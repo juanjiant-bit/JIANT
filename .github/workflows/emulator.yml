@@ -43,6 +43,7 @@ jobs:
           node web/emu/formula_test.mjs build/emu/felucca.wasm
           node web/emu/func_panel_test.mjs build/emu/felucca.wasm
           node web/emu/roll_test.mjs build/emu/felucca.wasm
+          node web/emu/editor_emu_test.mjs build/emu/felucca.wasm
       # (JIANT) the installer and the web editor next to the emulator: the package needs JieLi's toolchain (downloaded)
       # and three pinned AC79 SDK files. Publish only when the matching preview package is ready.
       - name: JieLi toolchain and SDK files (cached)

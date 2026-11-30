@@ -97,6 +97,72 @@ int main(void)
 """
 
 
+PAGES_C = r"""
+/* (v1.1b9) the device's own EDIT and FX chains (ui_lens.c CE_SYN, CE_FX; ui.c page_visible), as each engine shows them:
+ * the emulator's build (web/emu/felucca_web.c, the whole UI and editor.c) booted, each engine selected at its first
+ * preset. A page's ids: a parameter (< P_COUNT), a special id the protocol reaches (editor.c ed_sdesc: 0x80 | w), or -1
+ * (a value no command reaches, a page's step picker) */
+#include "web/emu/felucca_web.c"
+static void gen_chain(uint32_t sec)
+{
+    const ch_t *c = nav_ch(sec);
+    uint32_t e, k, n = 0;
+    putchar('[');
+    for (e = 0; e < c->n; e++) {
+        uint32_t pg = nv_page(sec, e);
+        const page_t *p;
+        const char *nm;
+        int16_t *vp;
+        if (pg >= NPAGES)
+            continue;
+        p = &PAGES[pg];
+        nm = c->e[e].nm ? c->e[e].nm : c->e[e].t;
+        if (c->e[e].g == 0u && !c->e[e].nm && p->scope == SC_ENGINE) {
+            const char *pt = trk_engp(TSEL)->page_title[PG_TI(p)];
+            if (pt && pt[0] && pt[0] != '-') nm = pt;
+        }
+        printf("%s[\"%s\",\"%s\",%u,[", n++ ? "," : "", c->g[c->e[e].g].nm, nm, p->scope == SC_GLOBAL ? 1u : 0u);
+        for (k = 0; k < 4u; k++) {
+            uint32_t id = p->id[k];
+            int ok = id < 0x80u ? (p->scope == SC_GLOBAL ? id < G_COUNT : id < P_COUNT) : ed_sdesc(song.sel, id & 0x7Fu, &vp) != 0;
+            if ((p->graph == GR_MSEQ || p->graph == GR_SLPIT) && id == p->id[1])
+                ok = 0;                                /* (the step KNOB 1 picks: the editor shows every step) */
+            printf("%s%d", k ? "," : "", ok ? (int)id : -1);
+        }
+        printf("]]");
+    }
+    putchar(']');
+}
+int main(void)
+{
+    uint32_t o;
+    web_nor_erase();
+    web_boot();
+    printf("{\"edit\":{");
+    for (o = 0; o < NENG_SHOWN; o++) {
+        set_engine(ENGINE_ORDER[o]);
+        apply_preset(0);
+        printf("%s\"%u\":", o ? "," : "", (unsigned)ENGINE_ORDER[o]);
+        gen_chain(SEC_EDIT);
+    }
+    printf("},\"fx\":");
+    gen_chain(SEC_FX);
+    printf("}\n");
+    return 0;
+}
+"""
+
+
+def dump_pages(cc, gen, d):
+    """the EDIT and FX chains, by the emulator's build (the whole UI): {edit: {engine: pages}, fx: pages}"""
+    src, exe = Path(d) / "editor_pages_dump.c", Path(d) / "editor_pages_dump"
+    src.write_text(PAGES_C)
+    subprocess.run([cc, "-O1", "-w", "-std=gnu99", "-ffp-contract=off", "-DFELUCCA_WEB_EDITOR=1", "-DFELUCCA_VERSION=\"GEN\"",
+                    f"-I{ROOT}", f"-I{gen}", f"-I{ROOT / 'firmware' / 'src'}", "-o", str(exe), str(src), "-lm"],
+                   check=True, cwd=ROOT)
+    return json.loads(subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout)
+
+
 def dump():
     gen = ROOT / "build" / "gen"
     if not (gen / "felucca_tables.h").exists():
@@ -108,7 +174,9 @@ def dump():
         subprocess.run([cc, "-O1", "-w", "-std=gnu99", f"-I{ROOT}", f"-I{gen}", f"-I{ROOT / 'firmware' / 'src'}",
                         "-o", str(exe), str(src), "-lm"], check=True, cwd=ROOT)
         out = subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout
-    return json.loads(out)
+        t = json.loads(out)
+        t["pages"] = dump_pages(cc, gen, d)
+    return t
 
 
 def js_desc(d):
@@ -157,6 +225,13 @@ def render(t):
     L.append(f"const BYTE_ENGSEL = {json.dumps(t['engsel']['names'])};")
     L.append(f"const BYTE_IDS = {json.dumps(t['ids'])};")
     L.append(f"const BYTE_TRK_DEF = {json.dumps(t['trk_def'])};")
+    L.append("/* (v1.1b9) the device's EDIT pages, each engine's (ui_lens.c CE_SYN / CE_DRM, ui.c page_visible: at its first preset),")
+    L.append("   and FX's (CE_FX): [group, page, scope (0 the track's, 1 global), four ids: a parameter, 128 + w a special id")
+    L.append("   (TRACK_PARAM / DESC 2, INFO 44 bit 4), -1 none the protocol reaches] */")
+    L.append("const BYTE_EDIT_PAGES = {")
+    L += [f"  {n}: {json.dumps(pg)}," for n, pg in t["pages"]["edit"].items()]
+    L.append("};")
+    L.append(f"const BYTE_FX_PAGES = {json.dumps(t['pages']['fx'])};")
     L.append(END)
     return "\n".join(L)
 
