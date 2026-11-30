@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
 """(funcbank, flash) the main loop's help texts kept packed: each NAME's text written in its source file as
-'#define NAME_TEXT "..."' (not compiled) becomes one LZ4 block (tools/lz4blk.py compress_small, checked by unpacking
-it), gz.h gz_get unpacking it when it is read (the main loop's alone; one buffer: a reader takes what it needs before
+'#define NAME_TEXT "..."' (not compiled) becomes one packed block (tools/bzblk.py, checked by unpacking
+it; LZ4 until flashfree), gz.h gz_get unpacking it when it is read (the main loop's alone; one buffer: a reader takes what it needs before
 it asks for another). DRONE CLAY's gestures' lines (clay.c CLAY_HOW), (v1.1b1, VIS's room) the knobs' meanings
 (ui_input.c KNOB_HINT), the matrix's names in full (MSRC_FULL, MDST_FULL), FUNC's knobs' tips (eng_lofi.c
 FUNC_TIPS_S), HELP's lines (ui_draw.c HELP_S).
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import lz4blk
+import bzblk
 
 
 def block(src, name):
@@ -24,8 +24,8 @@ def block(src, name):
     if not m:
         raise SystemExit(f"{src}: no #define {name}_TEXT")
     raw = "".join(re.findall(r"\"((?:[^\"\\]|\\.)*)\"", m.group(1))).encode().decode("unicode_escape").encode("latin-1") + b"\0"
-    z = lz4blk.compress_small(raw)
-    assert lz4blk.boot_unpack(z, 0, len(raw))[0] == raw
+    z = bzblk.compress(raw)
+    assert bzblk.boot_unpack(z, 0, len(raw)) == (raw, len(z))
     L = [f"#define {name}_N {len(raw)}u", f"static const uint8_t {name}_Z[{len(z)}] = {{   /* {len(raw)} B */"]
     for i in range(0, len(z), 24):
         L.append("    " + ", ".join(f"0x{v:02X}" for v in z[i:i + 24]) + ",")

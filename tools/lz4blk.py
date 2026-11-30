@@ -86,7 +86,7 @@ def decompress(blk: bytes, prefix: bytes = b"") -> bytes:
 def compress_small(src: bytes, chain: int = 256) -> bytes:
     """(V10.6z5) the same block format, smaller: an optimal parse (the fewest bytes over every choice of literal runs
     and match lengths, matches from a hash chain of `chain` candidates), for the app image's RAM code and data
-    (tools/build.py, firmware/src/boot_lz4.h): ~16 % under the input on the pi32v2's code where compress() takes ~10 %.
+    (tools/build.py, firmware/src/boot_lz4.h until flashfree: now tools/bzblk.py): ~16 % under the input on the pi32v2's code where compress() takes ~10 %.
     Same constraints as compress(): min match 4, the last 5 bytes literals, no match starting in the last 12."""
     n = len(src)
     limit = n - 12

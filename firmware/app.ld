@@ -36,7 +36,7 @@ MEMORY
     PACKED (r)   : ORIGIN = 0x02200000, LENGTH = 0x20000  /* (V10.6z5) the load images of .ram_text, .c1_text, .hot_text,
                                                            * .data as linked, never in flash: tools/build.py packs them
                                                            * (LZ4) into the image after .text (_etext), main.c fm1_cstart
-                                                           * unpacks them (src/boot_lz4.h). Past the probe link's larger XIP */
+                                                           * unpacks them (src/boot_bz.h; flashfree, was boot_lz4.h). Past the probe link's larger XIP */
 }
 SECTIONS
 {

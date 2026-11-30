@@ -7,7 +7,7 @@
  * one after the other from _etext on (the end of .text); main.c fm1_cstart unpacks them with boot_bz below into their
  * sections. What is in RAM after the start is byte for byte what the copy put there (tools/build.py unpacks every
  * block with the same algorithm in Python and compares before it writes the image; tests/boot_bz_test.c runs this C
- * code on the build's own sections).
+ * code on the build's own sections). (gz.h's packed tables are its blocks too.)
  *
  * A block ends where its output is full (its section's size, from the linker's symbols): after the element that
  * reaches d_end nothing more is read. Runs before .data is set up (fm1_cstart): only locals, no tables, no calls.
