@@ -1,10 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
-/* (V10.6z5) Host test of the boot's LZ4 unpacker (firmware/src/boot_lz4.h, main.c fm1_cstart): the RAM code and the
- * initialised data are LZ4 blocks in the app image (tools/build.py, tools/lz4blk.py compress_small).
- *   - the build's own blocks (build/boot_lz4.bin; when there is a build): unpacked one after the other into the
- *     sizes of build/{ramtext,c1text,hottext,data}.bin they are byte for byte those sections, each block ending where
- *     the next starts and the last at the stream's end;
+/* (V10.6z5) Host test of the LZ4 unpacker (firmware/src/boot_lz4.h): gz.h's packed tables (tools/lz4blk.py
+ * compress_small). (flashfree: the boot's RAM code and data are boot_bz.h's blocks now, tests/boot_bz_test.c)
  *   - blocks made here (a greedy compressor of this file's own, matches as long as they go, overlapping ones, literal
  *     and match lengths past 15 + 255): random, runs, text-like, empty and tiny inputs, 400 of them;
  *   - broken input (a match before the start, an offset of 0) writes nothing outside its section.
@@ -63,55 +60,10 @@ static uint32_t pack(const uint8_t *s, uint32_t n, uint8_t *o0)
     return (uint32_t)(o - o0);
 }
 
-static uint8_t *slurp(const char *path, long *n)
-{
-    FILE *f = fopen(path, "rb");
-    uint8_t *b;
-    if (!f) return NULL;
-    fseek(f, 0, SEEK_END);
-    *n = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    b = malloc((size_t)*n + 1u);
-    if (fread(b, 1, (size_t)*n, f) != (size_t)*n) { fclose(f); free(b); return NULL; }
-    fclose(f);
-    return b;
-}
-
 int main(void)
 {
     static uint8_t src[70000], blk[80000], out[70000 + 64];
     uint32_t r = 12345u, t, i;
-    {   /* the build's own */
-        static const char *const SECT[4] = {"build/ramtext.bin", "build/c1text.bin", "build/hottext.bin", "build/data.bin"};
-        long sn, n[4];
-        uint8_t *stream = slurp("build/boot_lz4.bin", &sn), *sec[4];
-        if (!stream) {
-            printf("boot_lz4: (no build/boot_lz4.bin: the build's blocks not checked)\n");
-        } else {
-            const uint8_t *z = stream;
-            int same = 1;
-            uint32_t total = 0;
-            for (i = 0; i < 4u; i++) {
-                sec[i] = slurp(SECT[i], &n[i]);
-                if (!sec[i]) n[i] = 0;
-                if (n[i]) {
-                    uint8_t *d = malloc((size_t)n[i] + 16u);
-                    memset(d, 0xA5, (size_t)n[i] + 16u);
-                    z = boot_lz4(z, d, d + n[i]);
-                    same &= !memcmp(d, sec[i], (size_t)n[i]);
-                    for (t = 0; t < 16u; t++) same &= d[n[i] + t] == 0xA5;   /* nothing past the section */
-                    free(d);
-                }
-                total += (uint32_t)n[i];
-            }
-            check("the build's blocks: the RAM code and .data back byte for byte, nothing past a section", same);
-            check("the build's blocks: each ends where the next starts, the last at the stream's end", z == stream + sn);
-            printf("boot_lz4: (the build: %u B of sections in %ld B)\n", total, sn);
-            for (i = 0; i < 4u; i++)
-                free(sec[i]);
-            free(stream);
-        }
-    }
     {
         int ok = 1;
         for (t = 0; t < 400u && ok; t++) {

@@ -33,6 +33,7 @@ GEN = OUT / "gen"
 LDR = OUT / "loader"
 sys.path.insert(0, str(SRC / "tools"))
 import fm1pkg_make  # noqa: E402
+import bzblk  # noqa: E402
 import lz4blk  # noqa: E402
 import size_fns  # noqa: E402
 
@@ -782,10 +783,10 @@ def build_app():
     img = bytearray((OUT / "text.bin").read_bytes())
     # .ram_text, .c1_text (0.6.71: the second core's loop), .hot_text (0.6.78: core 0's hot audio code) and .data follow .text at their load addresses; crt0 copies
     # them by words
-    # (V10.6z5) packed: app.ld links their load images outside the flash (PACKED); here one LZ4 block each
-    # (tools/lz4blk.py compress_small), one after the other from _etext on (the end of .text), in this order; main.c
-    # fm1_cstart unpacks them into their sections (firmware/src/boot_lz4.h). Each block is unpacked here as boot_lz4
-    # does it and must give its section back byte for byte
+    # (V10.6z5) packed: app.ld links their load images outside the flash (PACKED); here one block each, one after the
+    # other from _etext on (the end of .text), in this order; main.c fm1_cstart unpacks them into their sections.
+    # (flashfree) tools/bzblk.py's blocks (firmware/src/boot_bz.h), not LZ4 (~5.8 KB less). Each block is unpacked here
+    # as boot_bz does it and must give its section back byte for byte
     load = symv("_etext")
     if load % 4 or load - APP_XIP != len(img):
         raise SystemExit(f"_etext {load:#x}: not word aligned or not the end of .text")
@@ -796,14 +797,14 @@ def build_app():
         if len(blob) != symv(hi) - symv(lo):
             raise SystemExit(f"{sect}: {len(blob)} B, its section {lo}..{hi} {symv(hi) - symv(lo)} B")
         at = len(stream)
-        stream += lz4blk.compress_small(blob) if blob else b""
-        back, end = lz4blk.boot_unpack(bytes(stream), at, len(blob))
+        stream += bzblk.compress(blob)
+        back, end = bzblk.boot_unpack(bytes(stream), at, len(blob))
         if back != blob or end != len(stream):
-            raise SystemExit(f"{sect}: its LZ4 block does not unpack to it (boot_lz4)")
+            raise SystemExit(f"{sect}: its block does not unpack to it (boot_bz)")
         raw_total += len(blob)
-    (OUT / "boot_lz4.bin").write_bytes(stream)   # (tests/boot_lz4_test.c unpacks it with boot_lz4.h)
+    (OUT / "boot_bz.bin").write_bytes(stream)   # (tests/boot_bz_test.c unpacks it with boot_bz.h)
     img += stream
-    print(f"boot: RAM code and data {raw_total} B packed to {len(stream)} B (LZ4, unpacked by fm1_cstart)")
+    print(f"boot: RAM code and data {raw_total} B packed to {len(stream)} B (boot_bz, unpacked by fm1_cstart)")
     img += b"\xff" * (-len(img) % 4)
     bt_segment(img, symv)
     (OUT / "felucca.bin").write_bytes(img)
