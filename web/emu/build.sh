@@ -28,7 +28,7 @@ cp web/emu/worklet.js web/emu/stems.js web/fm1backup.js build/emu/
 # (pm) the project manager (pm*.js, transfer*.js: JIANT FM's, with BYTE's adapter pm-byte.js)
 cp web/emu/pm.js web/emu/pm-ui.js web/emu/pm-byte.js web/emu/transfer.js web/emu/transfer-ui.js build/emu/
 # (func panel, piano roll) the HUD panels
-cp web/emu/hud.js web/emu/func-ui.js web/emu/func-gen.js web/emu/formula-dev.js web/emu/roll-ui.js web/emu/roll-proto.js build/emu/
+cp web/emu/hud.js web/emu/func-ui.js web/emu/func-gen.js web/emu/gen-terms.js web/emu/formula-dev.js web/emu/roll-ui.js web/emu/roll-proto.js build/emu/
 cp web/emu/fonts/DotGothic16-subset.woff web/emu/fonts/OFL.txt build/emu/fonts/
 echo "emu: build/emu ($(wc -c < build/emu/felucca.wasm | tr -d ' ') B wasm, $VERSION)"
 

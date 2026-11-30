@@ -122,4 +122,68 @@ EXPORT uint32_t web_func_form(uint32_t f)
     web_fx_put(web_fx_text, f < FUNC_NFORM ? str_nth((const char *)N_FUNC_FORM, f) : "");   /* (v1.1b7: packed, core.h PNE) */
     return s ? web_fx_put(web_func_text, s) : (web_func_text[0] = 0, 0u);
 }
+/* (generator, func-ui.js) what WAVE and DRUM-W take instead of a text: their knobs and the kit's pads, with the
+ * firmware's own state (no copy of it in the page)
+ *   web_p_e0()               P_E0's id (the engine's eight knobs are P_E0 .. P_E0 + 7)
+ *   web_trk_param(t, id, v, set)  part t's parameter id (a P_*): set 1 writes v (clamped to the parameter's range, as
+ *                            TRACK_PARAM does); its value after
+ *   web_trk_engine(t, e)     part t to engine e (ENGI_*: WAVE 13, DRUM-W 10, MATH 3, FUNC 18) when it plays another, as
+ *                            the device's ENGINE does (its preset 0); e < 0 only asks. The engine asked for
+ *   web_bpm(v)               the tempo (G_BPM) set to v (40 .. 240), v 0 only asks; the tempo
+ *   web_dw_pad(pad, op)      DRUM-W's pad (0 KICK .. 7 BELL) in int32[32]: [0..19] its dw_lane_t (A B POS BPOS STRUCT
+ *                            RATIO AMOUNT, ENV ATK DEC AMT DEST, LFO RATE SHAPE DEPTH DEST, VEL, NOISE TICK TLEV GAIN),
+ *                            [20] its DRUM-X mode (the noise filter: bits 2..3), [21..25] patch A (PITCH PMOD DECAY NOISE
+ *                            COLOR), [26..30] patch B. op 0 reads, 1 writes the array into the kit (in range: dw_sane),
+ *                            2 reads the factory's dw_lane_t (DW_DEF) with the kit's patches. The kit is the music's
+ *                            one: every DRUM-W part plays it */
+EXPORT uint32_t web_p_e0(void) { return P_E0; }
+EXPORT int32_t web_trk_param(uint32_t track, uint32_t id, int32_t v, uint32_t set)
+{
+    track_t *t = &trk[track % NTRK];
+    if (id >= P_COUNT) return 0;
+    if (set) {
+        const param_desc_t *d = id >= P_E0 ? &trk_engp(t)->edit[id - P_E0] : &TP[id];
+        t->p[id] = (int16_t)clamp(v, d->min, d->max);
+        ui.force = 1;
+    }
+    return t->p[id];
+}
+EXPORT uint32_t web_trk_engine(uint32_t track, int32_t e)
+{
+    track_t *t = &trk[track % NTRK];
+    if (e >= 0 && (uint32_t)e < NENGINES && t->eng_req != (uint8_t)e) {
+        song.sel = (uint8_t)(track % NTRK);
+        set_engine_of(t, (uint32_t)e);
+        ui.force = 1;
+    }
+    return t->eng_req;
+}
+EXPORT uint32_t web_bpm(uint32_t v)
+{
+    if (v) song.g[G_BPM] = (int16_t)clamp((int32_t)v, 40, 240);
+    return (uint32_t)song.g[G_BPM];
+}
+EXPORT int32_t *web_dw_pad(uint32_t pad, uint32_t op)
+{
+    static int32_t o[32];
+    dw_lane_t *D = &dw_kit[pad & 7u];
+    dx_lane_t *L = &dx_kit[pad & 7u];
+    uint32_t k;
+    if (op == 1u) {
+        uint8_t *u = (uint8_t *)D;
+        for (k = 0; k < sizeof *D && k < 20u; k++) u[k] = (uint8_t)clamp(o[k], 0, 127);
+        dw_sane(D);
+        L->mode = (uint8_t)((L->mode & ~0x0Cu) | ((uint32_t)clamp(o[20] >> 2 & 3, 0, 2) << 2));
+        for (k = 0; k < DXP_N; k++) { L->a[k] = (uint8_t)clamp(o[21 + k], 0, 127); L->b[k] = (uint8_t)clamp(o[26 + k], 0, 127); }
+        ui.force = 1;
+    }
+    {
+        const uint8_t *u = (const uint8_t *)(op == 2u ? &DW_DEF[pad & 7u] : D);
+        for (k = 0; k < 20u; k++) o[k] = k < sizeof *D ? u[k] : 0;
+    }
+    o[20] = L->mode;
+    for (k = 0; k < DXP_N; k++) { o[21 + k] = L->a[k]; o[26 + k] = L->b[k]; }
+    o[31] = 0;
+    return o;
+}
 #endif
