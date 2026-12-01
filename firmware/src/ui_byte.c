@@ -321,6 +321,7 @@ static void func_peek(const fvm_prog_t *p, const uint32_t *u, uint32_t P, uint32
         const fvm_ins_t *in = &p->ins[pc];
         uint32_t op = in->op, b = in->k, a;
         if (op == FO_SAVE) { local[b % 10u] = stack[--sp]; continue; }
+        if (op == FO_LIB) { if (sp < (in->sl & 3u)) return; sp -= (in->sl & 3u) - 1u; stack[sp - 1u] = 0; continue; }   /* (funclib) */
         if (in->md == FM_ARR) b = b < FA_N && ar[b] ? ar[b][0] : 0;
         else if (in->md == FM_UNI) b = u[b];
         else if (in->md == FM_LOCAL) b = local[b % 10u];

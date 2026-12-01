@@ -64,11 +64,19 @@ export const FVM = (() => {
   const O = {}; let k0 = 0;
   OPS2.forEach(([n]) => O[n] = k0++); O.NBIN = k0++;
   OPS1.forEach(([n]) => O[n] = k0++); O.NUN = k0++;
-  ["PUSH", "SEL", "TAB", "PH", "LP", "HP", "SAVE", "MUSIC"].forEach((n) => O[n] = k0++);
+  ["PUSH", "SEL", "TAB", "PH", "LP", "HP", "SAVE", "MUSIC", "LIB"].forEach((n) => O[n] = k0++);
   const F2 = OPS2.map((x) => x[1]), F1 = OPS1.map((x) => x[1]);
   const isBin = (o) => o < O.NBIN, isUn = (o) => o > O.NBIN && o < O.NUN;
   const op2 = (o, a, b) => F2[o](a >>> 0, b >>> 0), op1 = (o, a) => F1[o - O.NBIN - 1](a >>> 0);
-  const NK = { NUM: 0, ARR: 1, UNI: 2, OP1: 3, OP2: 4, SEL: 5, TAB: 6, ST: 7, LOCAL: 8, STATE: 9, ARG: 10, CALL: 11, MUSIC: 12 };
+  const NK = { NUM: 0, ARR: 1, UNI: 2, OP1: 3, OP2: 4, SEL: 5, TAB: 6, ST: 7, LOCAL: 8, STATE: 9, ARG: 10, CALL: 11, MUSIC: 12, LIB: 13 };
+  /* (v1.1b12) FUNC's library (firmware/src/fvm_lib.c FVM_LIB, its order the ids): name, arguments (F FIX, I INT, S a string
+   * in the text), state words, INT result. Compiled as the firmware does (the instruction budget, the 16 state words);
+   * the machine below gives 0 for them: what is heard is the firmware's */
+  const LIB = [["nw", "F", 0], ["sw", "F", 0], ["pl", "FF", 0], ["ss", "FF", 0], ["hm", "FI", 0], ["fm", "FFF", 0], ["fo", "FF", 0],
+    ["cr", "FF", 0], ["ev", "FFF", 0], ["du", "FFF", 0], ["pe", "FFF", 0], ["ag", "IF", 0], ["hx", "II", 0, 1], ["sq", "SF", 0],
+    ["sx", "SF", 0], ["cd", "II", 0], ["hz", "F", 0], ["rf", "FFF", 2], ["rh", "FFF", 2], ["rb", "FFF", 2], ["sl", "FF", 1],
+    ["ds", "FF", 2], ["th", "F", 0], ["at", "F", 0], ["ks", "FFF", 1], ["dl", "FFF", 1], ["wt", "IFF", 0]];
+  const libFind = (nm) => LIB.findIndex((x) => x[0] === nm);
   const FM = { STK: 0, IMM: 1, UNI: 2, ARR: 3, LOCAL: 4, STATE: 5 };
   const VARS = [["t", NK.ARR, FT_INT, FA.T], ["w", NK.ARR, FT_FIX, FA.W], ["T", NK.ARR, FT_FIX, FA.TS], ["x", NK.ARR, FT_INT, FA.X], ["X", NK.ARR, FT_FIX, FA.XF],
     ["a", NK.UNI, FT_INT, FU.A], ["b", NK.UNI, FT_INT, FU.B], ["c", NK.UNI, FT_INT, FU.C], ["d", NK.UNI, FT_INT, FU.D],
@@ -94,7 +102,7 @@ export const FVM = (() => {
   function compile(src) {
     const s = String(src), len = s.length;
     const c = { i: 0, nd: [], err: 0, pos: 0, sp: 0, maxsp: 0, nb: 0, nlocal: 0, nfn: 0, in_fn: 0, gen_depth: 0, call_depth: 0, parse_depth: 0, binding: [], fn: [], bat_i: -1, bat_k: -1 };
-    const p = { ins: [], n: 0, nstate: 0, npool: 0, pool: [], func: 0, ty: 0 };
+    const p = { ins: [], n: 0, nstate: 0, npool: 0, pool: [], func: 0, ty: 0, lib: 0 };
     const fail = (code) => { if (!c.err) { c.err = code; c.pos = c.i; } };
     const ch = () => c.i < len ? s.charCodeAt(c.i) & 255 : 0;
     const ws = () => { while (c.i < len && " \t\n\r".includes(s[c.i])) c.i++; };
@@ -161,6 +169,23 @@ export const FVM = (() => {
         default: return nw(NK.ST, FC[id] === "lp" ? O.LP : O.HP, FT_FIX, tofix(a), tofix(b), 0, 0);
       }
     }
+    function libCall(id) {                             /* (fvm.c fvm_lib_call) its '(' taken */
+      const L = LIB[id], x = [0, 0, 0]; let na = 0, v = 0;
+      for (let k = 0; k < L[1].length; k++) {
+        if (k && !eat(",")) { fail(3); return 0; }
+        ws();
+        if (L[1][k] === "S") {
+          const q = ch(); if (q !== 34 && q !== 39) { fail(3); return 0; }
+          const s0 = ++c.i; while (c.i < len && (s.charCodeAt(c.i) & 255) !== q) c.i++;
+          if (c.i >= len || c.i === s0 || s0 > 255) { fail(1); return 0; }
+          v = s0 | ((c.i - s0) << 8); c.i++; continue;
+        }
+        const r = cond(); if (c.err) return 0;
+        x[na++] = L[1][k] === "F" ? tofix(r) : toint(r);
+      }
+      if (!eat(")")) { fail(3); return 0; }
+      return nw(NK.LIB, id, L[3] ? FT_INT : FT_FIX, x[0], x[1], x[2], (v | (na << 16)) >>> 0);
+    }
     function primary() {
       ws(); const q = ch();
       if (isdg(q) || (q === 46 && c.i + 1 < len && isdg(s.charCodeAt(c.i + 1)))) return number();
@@ -186,6 +211,7 @@ export const FVM = (() => {
           const k = FC.indexOf(nm);
           if (k < 0) {
             const fn = c.fn.findIndex((f, j) => j < c.nfn && f.name === nm);
+            if (fn < 0 && p.func && libFind(nm) >= 0) return libCall(libFind(nm));
             if (fn < 0) { c.i = s0; fail(2); return 0; }
             const arg = tofix(cond()); if (!eat(")")) { fail(3); return 0; }
             return nw(NK.CALL, 0, ND(c.fn[fn].root).ty, arg, c.fn[fn].root, 0, 0);
@@ -256,6 +282,12 @@ export const FVM = (() => {
       const n = ND(x); if (c.err) return;
       switch (n.kind) {
         case NK.MUSIC: gen(n.a); if (n.v < 2) { gen(n.b); gen(n.c); } emit(O.MUSIC, FM.IMM, n.v, 0); if (n.v < 2) pushSp(-2); return;
+        case NK.LIB: {
+          const na = n.v >>> 16, st = LIB[n.op][2], so = p.lib ? p.lib - 1 : 0;
+          if (na > 0) gen(n.a); if (na > 1) gen(n.b); if (na > 2) gen(n.c);
+          if (so + st > 16) { fail(8); return; }
+          emit(O.LIB, FM.STATE, (n.op | (so << 8) | ((n.v & 0xFFFF) << 16)) >>> 0, na); p.lib = 1 + so + st; pushSp(1 - na); return;
+        }
         case NK.ARG: if (!c.call_depth) { fail(2); return; } emit(O.PUSH, FM.LOCAL, 5 + c.call_depth, 0); pushSp(1); return;
         case NK.CALL: if (c.call_depth >= 4) { fail(5); return; } gen(n.a); emit(O.SAVE, FM.LOCAL, 6 + c.call_depth, 0); pushSp(-1); c.call_depth++; gen(n.b); c.call_depth--; return;
         case NK.NUM: case NK.UNI: case NK.LOCAL: case NK.STATE: case NK.ARR: emit(O.PUSH, leaf(n), n.v, 0); pushSp(1); return;
@@ -282,7 +314,7 @@ export const FVM = (() => {
     function freeName(nm) {
       for (let k = 0; k < c.nb; k++) if (c.binding[k].name === nm) return 0;
       for (let k = 0; k < c.nfn; k++) if (c.fn[k].name === nm) return 0;
-      if (VARS.some((V) => V[0] === nm) || FC.includes(nm)) return 0;
+      if (VARS.some((V) => V[0] === nm) || FC.includes(nm) || libFind(nm) >= 0) return 0;
       return !RESERVED.includes(nm);
     }
     function funcParse() {
@@ -348,7 +380,7 @@ export const FVM = (() => {
     let voices = 0;
     if (!c.err && p.func) { for (const x of p.ins) if (x.op === O.MUSIC) voices += x.k === 1 ? 4 : 1; if (voices > 8) { c.err = 4; c.pos = len; } }
     const ok = !c.err;
-    return { rc: c.err, err: FE[c.err], pos: c.pos, n: ok ? p.ins.length : 0, depth: c.maxsp, nstate: p.nstate, npool: p.npool, ty: p.ty, func: p.func,
+    return { rc: c.err, err: FE[c.err], pos: c.pos, n: ok ? p.ins.length : 0, depth: c.maxsp, nstate: p.nstate, npool: p.npool, ty: p.ty, func: p.func, lib: p.lib,
       nodes: c.nd.length, nlocal: c.nlocal, voices, chars: len, ins: ok ? p.ins : [], pool: p.pool.slice() };
   }
 
@@ -396,6 +428,7 @@ export const FVM = (() => {
       let sp = 0;
       for (let pc = 0; pc < n; pc++) {
         const x = ins[pc], op = x.op; let b = x.k, a;
+        if (op === O.LIB) { sp -= x.sl - 1; stack[sp - 1] = 0; continue; }   /* (the library: the firmware's) */
         if (op === O.SAVE) { a = stack[--sp]; if (x.md === FM.STATE) state[b] = a | 0; else local[b] = a; continue; }
         if (x.md === FM.ARR) b = e.arr[b] ? e.arr[b] : 0; else if (x.md === FM.UNI) b = e.u[b] >>> 0; else if (x.md === FM.LOCAL) b = local[b]; else if (x.md === FM.STATE) b = state[b] >>> 0;
         if (op === O.PUSH) { stack[sp++] = b >>> 0; continue; }

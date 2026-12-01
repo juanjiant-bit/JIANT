@@ -20,6 +20,7 @@ static int fvm_free_name(fvm_cc_t*c,const char*s)
     for(uint32_t k=0;k<c->nfn;k++)if(!fvm_cmp(c->fn[k].name,s))return 0;
     for(uint32_t k=0;k<NELEM(FVM_VARS);k++)if(!fvm_cmp(FVM_VARS[k].nm,s))return 0;
     for(uint32_t k=0;k<NELEM(FVM_CALLS);k++)if(!fvm_cmp(FVM_CALLS[k].nm,s))return 0;
+    if(fvm_lib_find(s)>=0)return 0;                    /* (funclib: the library's names reserved) */
     return fvm_cmp(s,"sr")&&fvm_cmp(s,"PI")&&fvm_cmp(s,"let")&&fvm_cmp(s,"state")&&fvm_cmp(s,"return")&&fvm_cmp(s,"fn")&&fvm_cmp(s,"func");
 }
 static uint32_t fvm_func_parse(fvm_cc_t*c)

@@ -862,9 +862,37 @@ static fvm_ins_t fp_bins[2][FVM_MAXINS] __attribute__((section(".pool")));
 static uint32_t func_run(track_t*t,voice_t*v,const fvm_prog_t*pa,fvm_env_t*en,uint32_t n,uint32_t*Y,uint32_t*W,uint32_t*P);
 static void func_bank_run(track_t*t,voice_t*v,const fvm_prog_t*pa,const fvm_env_t*en,uint32_t n,uint32_t*Y);
 static uint32_t func_form(const track_t*t);
+/* (v1.1b12 funclib) a library program's voice (fvm_lib.c): its 16 state words and the part's line in the part's COMB
+ * line (voice.c comb_buf, 4-aligned: 8 voices x 64 B, then FL_LINE samples) while its FILTER's COMB and METAL (and
+ * HIVE) leave the line (voice.c wf_line_busy; else its stateful calls silent, the line taken back zeroed); the rate (the
+ * voice's: 22 kHz, vh_always); sx() sq()'s text, the one it was compiled from (else a rest, until it is again) */
+static int16_t comb_buf[NTRK][1024] __attribute__((section(".pool")));   /* (voice.c's, COMB_LEN) */
+static char lyr_txt[NTRK][256] __attribute__((section(".pool")));      /* (math_text.c's, LYR_LEN) */
+static uint8_t lyr_gen[NTRK];
+static int wf_line_busy(uint32_t tr);
+#define FL_LBYTES (FL_ST * 4u * NVOICE + FL_LINE * 2u)
+static int32_t *func_lbase(uint32_t tr) { return (int32_t *)(((uintptr_t)comb_buf[tr % NTRK] + 3u) & ~(uintptr_t)3u); }
+_Static_assert(FL_LBYTES + 2u <= sizeof comb_buf[0], "funclib: the voices' state and the line in the COMB line");
+static __attribute__((noinline)) void func_lenv(const track_t*t,const voice_t*v,const fvm_prog_t*p,fvm_env_t*en)
+{
+    uint32_t tr=(uint32_t)(t-trk)%NTRK,vi=(uint32_t)(v-t->v)%NVOICE;
+    int32_t*b=func_lbase(tr);
+    en->sh=VH_SH();en->txt=p->tgen==lyr_gen[tr]?lyr_txt[tr]:0;en->ls=0;en->line=0;
+    if(wf_line_busy(tr)){fn_sg[tr].rsv=0;return;}       /* (rsv: the line the library's, zeroed) */
+    if(!v->s[2]){                                       /* (a voice's first block, a note's or a new program's: its words
+                                                         * from zero; the part's first voice (none older playing): the line too) */
+        uint32_t k,old=0;
+        for(k=0;k<NVOICE;k++)old|=t->v[k].active&&t->v[k].s[2];
+        if(!old)fn_sg[tr].rsv=0;
+        else memset(b+vi*FL_ST,0,FL_ST*4u);
+    }
+    if(!fn_sg[tr].rsv){memset(b,0,FL_LBYTES);fn_sg[tr].rsv=1;}   /* (taken back: from zero) */
+    en->ls=b+vi*FL_ST;en->line=(int16_t*)(void*)(b+FL_ST*NVOICE);
+}
 /* layer A's block: BANK's (its two formulas, the chord) or the recipe's */
 static void func_arun(track_t*t,voice_t*v,const fvm_prog_t*pa,fvm_env_t*en,uint32_t n,uint32_t*Y)
 {
+    if(pa->lib)func_lenv(t,v,pa,en);
     if(func_form(t)==FUNC_BANK)func_bank_run(t,v,pa,en,n,Y);
     else lofi_run(pa,en,&lofi_work[MC_CPU()&1u],n,Y);
 }
