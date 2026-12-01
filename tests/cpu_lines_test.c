@@ -116,8 +116,8 @@ static void steps(uint32_t k, const uint8_t (*st)[2], uint32_t n)
     for (i = 0; i < n; i++) { step_t *s = &t->step[st[i][0] - 1u]; s->time = ST_NOTE; s->n = 1; s->note[0] = st[i][1]; s->vel = 100; }
 }
 /* the owner's project as the FM-1 played it for MENU > ABOUT (f22f004f: NOW 83 %, PEAK 132 %, FX 212 us, FUNC 581 ..
- * 610, DRUM-W 422 .. 509, WAVE 98 .. 136, MATH 12): T1 FUNC AMBIENT, T2 DRUM-W, T3 WAVE with its steps, T4 MATH FLOAT
- * ALGO 108 with its steps, six parts live */
+ * 610, DRUM-W 422 .. 509, WAVE 98 .. 136, MATH 12): T1 FUNC AMBIENT (v1.1.1: retired, JUST's), T2 DRUM-W, T3 WAVE
+ * with its steps, T4 MATH FLOAT ALGO 108 with its steps, six parts live */
 static void project(void)
 {
     uint32_t k;
@@ -126,8 +126,13 @@ static void project(void)
     if (getenv("CL_HIVE"))                               /* (HIVE) T1 a HIVE part instead, its preset CL_HIVE (1 ..): scene 1
                                                          * that part alone, its own cost (CL_VERB) */
         part(0, ENGI_HIVE, (uint32_t)atoi(getenv("CL_HIVE")), "");
-    else
-        part(0, ENGI_FUNC, 18, "FORM=AMBIENT RUN=8 CHORUS=50 DLY=30 REV=70 CUT=100 FM=34 DRIFT=40 SHINE=28 ATK=0 DEC=0 SUS=127");
+    else {                                              /* (v1.1.1: AMBIENT retired: the project as stored, FORM 18 and its
+                                                         * knobs; the main loop moves it to JUST's, core.h FUNC_GONE) */
+        part(0, ENGI_FUNC, FUNC_GONE_TO, "RUN=8 CHORUS=50 DLY=30 REV=70 CUT=100 ATK=0 DEC=0 SUS=127");
+        trk[0].p[P_E7] = (int16_t)FUNC_GONE; trk[0].p[P_E2] = 34; trk[0].p[P_E3] = 40; trk[0].p[P_E4] = 28; trk[0].p[P_E5] = 0;
+        for (k = 0; k < 64u; k++) { mix_block(vo, CTL); main_loop_poll(); }
+        if (trk[0].p[P_E7] != (int)FUNC_GONE_TO) { fprintf(stderr, "cpu_lines: FORM 18 not moved to JUST\n"); bad++; }
+    }
     /* (T2: DRUM-W's third knob, WAVE when the project was recorded, is FEEDBK since BYTE 0.16: the same slot, E3, its
      * route and its value; WAVE alone is now the LFO's) */
     part(1, ENGI_DRUM, 6, "SRC1=M2 DEST1=T:FEEDBK AMT1=36 SRC2=M4 DEST2=T:DLY AMT2=55 MORPH=56 FEEDBK=56 DECAY=62 DEC=100 SUS=127 REL=100");

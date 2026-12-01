@@ -83,9 +83,9 @@ static uint32_t vs_rnd;
 #define PE_RWAVE "-\0" "-\0" "-\0" "-\0" "-\0" "BYTE\0" "FLOAT\0" "USER\0" "FUNC\0"
 #define PE_MOTION "LIBRE\0" "1/32\0" "1/16T\0" "1/16\0" "1/16.\0" "1/8T\0" "1/8\0" "1/8.\0" "1/4T\0" "1/4\0" "1/4.\0" "1/2T\0" "1/2\0" "1/2.\0" "1\0" "2\0" "4\0"
 #define PE_FCHIP "4BIT\0" "4B/2\0" "FULL\0" "1BIT\0"
-#define PE_FUNC_FORM "CUSTOM\0" "SONG\0" "BEAT\0" "GROWL\0" "HALFTIME\0" "ACID\0" "REESE\0" "HOUSE\0" "STRUM\0" "JUST\0" "PLUCK\0" "PSY\0" "DSTEP\0" "DRUMS\0" "MELODY\0" "DUB\0" "AMEN\0" "TRANCE\0" "AMBIENT\0" "MINIMAL\0" "JUNGLE\0" "BANK\0"
+#define PE_FUNC_FORM "CUSTOM\0" "SONG\0" "BEAT\0" "GROWL\0" "HALFTIME\0" "ACID\0" "REESE\0" "HOUSE\0" "STRUM\0" "JUST\0" "PLUCK\0" "PSY\0" "DSTEP\0" "DRUMS\0" "MELODY\0" "DUB\0" "AMEN\0" "TRANCE\0" "-\0" "MINIMAL\0" "JUNGLE\0" "BANK\0"
 #define PE_FUNC_RUN "-\0" "-\0" "-\0" "-\0" "TRIG\0" "PLAY\0" "FREE\0"
-#define PE_FUNC_FB "OFF\0" "SONG\0" "BEAT\0" "GROWL\0" "HALFTIME\0" "ACID\0" "REESE\0" "HOUSE\0" "STRUM\0" "JUST\0" "PLUCK\0" "PSY\0" "DSTEP\0" "DRUMS\0" "MELODY\0" "DUB\0" "AMEN\0" "TRANCE\0" "AMBIENT\0" "MINIMAL\0" "JUNGLE\0"
+#define PE_FUNC_FB "OFF\0" "SONG\0" "BEAT\0" "GROWL\0" "HALFTIME\0" "ACID\0" "REESE\0" "HOUSE\0" "STRUM\0" "JUST\0" "PLUCK\0" "PSY\0" "DSTEP\0" "DRUMS\0" "MELODY\0" "DUB\0" "AMEN\0" "TRANCE\0" "-\0" "MINIMAL\0" "JUNGLE\0"
 #define PE_FKEYS "ON\0" "OFF\0"
 #define PE_FMOVE "NOTE\0" "HIT\0" "BAR\0" "ALL\0"
 #define PE_WAVEF "SINE\0" "FM2\0" "FMR\0" "TRISY\0" "SAWSQ\0" "DRIVE\0" "RING\0" "FOLD\0" "ODD\0" "PULSE\0" "STEP\0" "BITS\0" "FORMT\0" "NOISE\0" "SINTR\0" "SATUR\0"
@@ -99,7 +99,15 @@ static uint32_t vs_rnd;
 #define PE_CVOI "CLOSE\0" "LEAD\0" "OPEN\0" "+BASS\0"
 #define PE_DLYTYPE "ANALOG\0" "DIGITAL\0" "REVERS\0"
 #define PE_KEY "LOCK\0" "KEY\0" "SYNC\0" "FIJO\0"   /* (v1.1b11) by the value + 1: MATH TIME -1 .. 2 (params.c desc_nm) */
-static const char PNE[] = PE_CHIP PE_RWAVE PE_MOTION PE_FCHIP PE_FUNC_FORM PE_FUNC_RUN PE_FUNC_FB PE_FKEYS PE_FMOVE PE_WAVEF PE_WARP PE_VOICES PE_FRAMES PE_HVTIME PE_HVPAIR PE_HVTOUCH PE_CHRD PE_CVOI PE_DLYTYPE PE_KEY;
+/* (v1.1.1) FUNC's FORM 18, AMBIENT, retired (the owner: it overloaded the FM-1's CPU: its y fed back a sample at a
+ * time). Its number stays (projects, user presets, FORM B, motion hold it): "-" in the lists, the knobs pass over it
+ * (params.c enum_orig), the PRESETS list hides its preset (ui.c preset_orig), and the main loop moves a part that has it
+ * to FUNC_GONE_TO's recipe (eng_lofi.c func_gone_fix) before anything compiles it. PE_PAD keeps PNE's size (12 bytes
+ * the two names gave back: the sound's tables after it stay where they are, tools/audio_layout.txt) */
+#define FUNC_GONE 18u
+#define FUNC_GONE_TO 9u          /* JUST: its knobs and envelope near AMBIENT's, and cheap */
+#define PE_PAD "\0\0\0\0\0\0\0\0\0\0\0\0"
+static const char PNE[] = PE_CHIP PE_RWAVE PE_MOTION PE_FCHIP PE_FUNC_FORM PE_FUNC_RUN PE_FUNC_FB PE_FKEYS PE_FMOVE PE_WAVEF PE_WARP PE_VOICES PE_FRAMES PE_HVTIME PE_HVPAIR PE_HVTOUCH PE_CHRD PE_CVOI PE_DLYTYPE PE_KEY PE_PAD;
 #define N_CHIP ((const char *const *)(PNE + 0))
 #define N_RWAVE ((const char *const *)(PNE + sizeof PE_CHIP - 1u))
 #define N_MOTION ((const char *const *)(PNE + sizeof PE_CHIP - 1u + sizeof PE_RWAVE - 1u))

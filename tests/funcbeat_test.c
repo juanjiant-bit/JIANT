@@ -31,9 +31,10 @@ int main(void){
  assert(crossings>=439&&crossings<=441);
  reject("func{return - - - - - - - - - - - - - - - - - - - - 1.0;}");
  { /* (v1.1b2) the recipes packed (tools/gen_fvm_bank.py, fvm_bank.c) as eng_lofi.c writes them, FORM 1 .. in order */
-   static const char*const src[]={MATH_FUNC_DEFAULT_TEXT,MATH_FUNC_BEAT_TEXT,MATH_FUNC_GROWL_TEXT,MATH_FUNC_HALF_TEXT,MATH_FUNC_R_ACID_TEXT,MATH_FUNC_R_REESE_TEXT,MATH_FUNC_R_HOUSE_TEXT,MATH_FUNC_R_STRUM_TEXT,MATH_FUNC_R_JUST_TEXT,MATH_FUNC_R_PLUCK_TEXT,MATH_FUNC_R_NIBBLE_TEXT,MATH_FUNC_R_BITS_TEXT,MATH_FUNC_R_BEATS_TEXT,MATH_FUNC_R_SCREECH_TEXT,MATH_FUNC_R_DUB_TEXT,MATH_FUNC_R_AMEN_TEXT,MATH_FUNC_R_TRANCE_TEXT,MATH_FUNC_R_AMBIENT_TEXT,MATH_FUNC_R_MINIMAL_TEXT,MATH_FUNC_R_JUNGLE_TEXT};
+   static const char*const src[]={MATH_FUNC_DEFAULT_TEXT,MATH_FUNC_BEAT_TEXT,MATH_FUNC_GROWL_TEXT,MATH_FUNC_HALF_TEXT,MATH_FUNC_R_ACID_TEXT,MATH_FUNC_R_REESE_TEXT,MATH_FUNC_R_HOUSE_TEXT,MATH_FUNC_R_STRUM_TEXT,MATH_FUNC_R_JUST_TEXT,MATH_FUNC_R_PLUCK_TEXT,MATH_FUNC_R_NIBBLE_TEXT,MATH_FUNC_R_BITS_TEXT,MATH_FUNC_R_BEATS_TEXT,MATH_FUNC_R_SCREECH_TEXT,MATH_FUNC_R_DUB_TEXT,MATH_FUNC_R_AMEN_TEXT,MATH_FUNC_R_TRANCE_TEXT,MATH_FUNC_R_GONE_TEXT,MATH_FUNC_R_MINIMAL_TEXT,MATH_FUNC_R_JUNGLE_TEXT};
    assert(NELEM(src)==FVM_NRECIPE&&FUNC_BANK==FVM_NRECIPE+1u);
-   for(unsigned i=0;i<NELEM(src);i++)assert(!strcmp(func_form_text((int32_t)i+1),src[i]));
+   for(unsigned i=0;i<NELEM(src);i++)assert(!strcmp(func_form_text((int32_t)i+1),i+1u==FUNC_GONE?src[FUNC_GONE_TO-1u]:src[i]));
+   { char o[256]; assert(!fvm_bank_to(FVM_RECIPE0+FUNC_GONE-1u,o)&&!o[0]); }   /* (v1.1.1) AMBIENT's place: no text, JUST's */
    assert(!func_form_text(0)&&!func_form_text((int32_t)FUNC_BANK)); }
  for(unsigned f=1;f<FUNC_BANK;f++){compile(func_form_text((int32_t)f));assert(f<3||!code.p.nstate);}   /* every recipe in the FORM
                                                          * list compiles, and stateless (they run by blocks) */

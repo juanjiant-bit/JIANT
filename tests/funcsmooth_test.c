@@ -100,7 +100,7 @@ int main(void)
     assert(shb != MAP_FAILED);
     /* 1 the controls turned while it plays: no step (the presets the owner heard click and the new ones) */
     {
-        static const uint8_t PR[] = {2, 4, 10, 11, 13, 17, 19};   /* GROWL ACID PSY DSTEP MELODY AMBIENT JUNGLE */
+        static const uint8_t PR[] = {2, 4, 8, 10, 11, 13, 19};   /* GROWL ACID JUST PSY DSTEP MELODY JUNGLE (v1.1.1: AMBIENT retired, JUST in its place) */
         double worst[C_N] = {0};
         for (k = 0; k < sizeof PR; k++) {
             pi = PR[k];

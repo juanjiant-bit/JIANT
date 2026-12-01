@@ -489,10 +489,10 @@ int main(int argc, char **argv)
             if (PAGES[i].scope == SC_ENGINE && PAGES[i].fam == FAM_EDIT && page_visible(i))
                 assert(PAGES[i].id[0] == P_E0 || PAGES[i].id[0] == P_E4);
     }
-    /* the new FORMs' knobs named (not A B C D), a line of help each */
+    /* the new FORMs' knobs named (not A B C D), a line of help each (v1.1.1: 18, AMBIENT retired, JUST's) */
     {
         static const char *const N[6][4] = {{"CHORD", "ECHO", "BASS", "SEED"}, {"HATS", "CHOP", "SNARE", "SEED"},
-            {"TONE", "GATE", "BASS", "SEED"}, {"FM", "DRIFT", "SHINE", "SEED"}, {"BLIP", "HATS", "DRIVE", "SEED"},
+            {"TONE", "GATE", "BASS", "SEED"}, {"BRIGHT", "FM", "DRIVE", "SEED"}, {"BLIP", "HATS", "DRIVE", "SEED"},
             {"WOBBLE", "GROWL", "DRIVE", "SEED"}};
         for (f = 15; f < FUNC_BANK; f++)
             for (k = 0; k < 4u; k++) assert(!strcmp(func_kn(f, k), N[f - 15u][k]) && strlen(func_tip(f, k)) > 4u);
@@ -542,6 +542,42 @@ int main(int argc, char **argv)
         assert(r > 400.0 && pk < 32767 && p0 < 32767 && p1 < 32767 && r1 > 100.0);
     }
     puts("funcengine: every FORM's preset sounds, none past full scale at its knobs or their ends PASS");
+
+    /* (v1.1.1) AMBIENT (FORM 18) retired: a project that stored it (FORM, FORM B, its preset) loads, plays JUST at its own
+     * knobs; the FORM knobs pass over 18, the PRESETS list hides it, loading its preset loads JUST's */
+    {
+        int32_t pk; double r; uint32_t n, seen = 0;
+        int16_t ka[4];
+        setup(FUNC_GONE_TO - 1u);
+        TSEL->p[P_E2] = 34; TSEL->p[P_E3] = 40; TSEL->p[P_E4] = 28; TSEL->p[P_E5] = 0;
+        TSEL->p[P_E7] = (int16_t)FUNC_GONE; TSEL->p[P_FFB] = (int16_t)FUNC_GONE; TSEL->preset = (uint8_t)(FUNC_GONE - 1u);
+        memcpy(ka, &TSEL->p[P_E2], sizeof ka);
+        project_capture(&a);
+        assert(proj_pack(&stored, &a) && proj_import(&b, stored.raw, sizeof stored.raw) && b.t[0].engine == ENGI_FUNC);
+        assert(b.t[0].p[P_E7] == (int)FUNC_GONE && !project_restore_runtime(&b));
+        math_poll(); frame();
+        assert(TSEL->p[P_E7] == (int)FUNC_GONE_TO && TSEL->p[P_FFB] == (int)FUNC_GONE_TO && TSEL->preset == FUNC_GONE_TO - 1u);
+        assert(!memcmp(ka, &TSEL->p[P_E2], sizeof ka) && lofi_prg[0].func && !lofi_prg[0].nstate);
+        assert(!strncmp(math_txt[0], func_form_text((int32_t)FUNC_GONE_TO), 63));   /* (its first 63: math_txt) */
+        play(2000, &pk, &r, 0);
+        printf("an AMBIENT project (FORM 18, retired) plays %s: rms %.0f peak %d\n", PN_AT(N_FUNC_FORM, FUNC_GONE_TO), r, pk);
+        assert(r > 400.0 && pk < 32767);
+        const param_desc_t *fd = &ENG_FUNC.edit[7], *bd = &FUNC_PX[4];
+        assert(fd->names == N_FUNC_FORM && bd->names == N_FUNC_FB && !strcmp(PN_AT(N_FUNC_FORM, FUNC_GONE), "-"));
+        assert(param_turn(fd, FUNC_GONE - 1, 1) == (int)FUNC_GONE + 1 && param_turn(fd, FUNC_GONE + 1, -1) == (int)FUNC_GONE - 1);
+        assert(param_turn(bd, FUNC_GONE - 1, 1) == (int)FUNC_GONE + 1 && param_turn(bd, FUNC_GONE + 1, -1) == (int)FUNC_GONE - 1);
+        assert(enum_orig(fd, FUNC_GONE) == (int)FUNC_GONE_TO && enum_orig(fd, FUNC_GONE + 1) == (int)FUNC_GONE + 1);
+        assert(preset_shown(ENGI_FUNC) == ENG_FUNC.npresets - 1u);
+        for (n = 0; n < preset_shown(ENGI_FUNC); n++) {
+            uint32_t q = preset_nth(&ENG_FUNC, n);
+            assert(q != FUNC_GONE - 1u && q < ENG_FUNC.npresets && preset_rank(&ENG_FUNC, q) == n);
+            seen |= 1u << q;
+        }
+        assert(seen == ((1u << ENG_FUNC.npresets) - 1u & ~(1u << (FUNC_GONE - 1u))));
+        apply_preset_to(TSEL, FUNC_GONE - 1u);
+        assert(TSEL->preset == FUNC_GONE_TO - 1u && TSEL->p[P_E7] == (int)FUNC_GONE_TO);
+    }
+    puts("funcengine: AMBIENT retired: its projects play JUST, the knobs and the PRESETS list pass over it PASS");
 
     /* the new rhythms where they are written: AMEN's kick and snare masks at B 0 (no beat shuffled), DUB's one drop,
      * MINIMAL's four on the floor, JUNGLE's kick on 1 and the "and" of 3, snare on 2 and 4 (func_peek: the panel's) */

@@ -75,7 +75,7 @@ Five engines, in the PRESETS list in this order (EDIT held + PRESETS jumps to th
 | **DRUM-W** | The drum kit: eight pads (BD SD CP CH OH TM RS CB), each one two wavetables A and B joined by a STRUCT (MIX, FM, RING, SYNC, FOLD), with its own envelope and LFO moving the position, a body (pitch, sweep, decay) and a filtered noise. The whole kit has FEEDBK (each pad fed back into its own table's phase: clean, warm, gritty, noise), MORPH, DECAY, STRIKE, ATTACK, FOLD, GAIN and CUTOFF. Twelve kits, from 909 CLUB and 808 BOOM to FLOAT KIT |
 | **WAVE** | A wavetable synth where each table is a formula: two oscillators A and B, each one of sixteen formula tables; POS sweeps the **FRAMES** the formula draws (read between eight frames a sample, smooth or stepped), **WARP** bends the phase (SYNC, BEND, MIRROR, QUANT, FM) or the spectrum (SMEAR, SKEW, SHEPARD, DISPERSE), **UNISON** up to seven voices (or in octaves, SHIMMER, or fifths, CHORD) with WIDTH and BLEND, **WSEQ** a sequence of frames, MIX and SUB. 29 presets, from SUB BASS and SUPERSAW to SHEPARD and PPG STEP |
 | **MATH** | Formulas as voices: **BYTE** (48 bytebeats), **FLOAT** (48 floatbeats) and **USER** (a formula of your own, or one the generator invents). With TIME on **SYNC**, **LOOP** is a musical division of the song's time (4 BAR to 1/32), on the bar |
-| **FUNC** | Small programs that play a whole part: twenty-one recipes (SONG, BEAT, GROWL, ACID, REESE, HOUSE, PSY, DSTEP, MELODY, DUB, AMEN, TRANCE, AMBIENT, JUNGLE, **BANK** …) with named knobs, or your own code. Played live from the keys (see below) |
+| **FUNC** | Small programs that play a whole part: twenty recipes (SONG, BEAT, GROWL, ACID, REESE, HOUSE, PSY, DSTEP, MELODY, DUB, AMEN, TRANCE, JUNGLE, **BANK** …) with named knobs, or your own code. Played live from the keys (see below) |
 | **HIVE** | A swarm of four strings you strike or bow (redesigned in v1.1b9): STRING (DECAY, the same at every pitch, past 100 SELF: they sustain themselves; TONE, STIFF, BITE inside the loop), TOUCH (STRIKE: PLUCK, GRIT, KNOCK, NOISE, FELT, PULSE, RAIN or NONE; a BOW; PLACE; HOLD), COLONY (TUNE, SWARM: detuned beats up to cross-modulated howls, BLOOM: an echo over them, TIME). Twelve presets, from DRONE QUINTA and KOTO to CHELO and LLUVIA |
 
 **CAOS** takes any MATH or WAVE formula from as written (0) to broken (127): stretches of time folded, jumped, fed
@@ -249,6 +249,12 @@ telemetry that moves with the sound. Each track has its own colour (1 yellow, 2 
 JIANT FM's palette is the default; MENU > DISPLAY > COLOR has C64, CONTRAST, AMIGA, CGA, GAMEBOY, ATARI and BYTE.
 
 ## Release notes
+
+### v1.1.1 (2026-12-01)
+
+- **CPU**: FLOAT's FEEDBK computed every 8 samples (not every sample), FUNC's hot code in RAM, a shorter gap when
+  WAVE switches tables.
+- **FUNC**: the AMBIENT recipe removed (it overloaded the CPU). A project or sound that had it plays JUST instead.
 
 ### v1.1 (2026-12-01)
 

@@ -159,7 +159,7 @@ static const char *const FVM_TEXTS[] = {
     "func{let g=(P+.5)%1;let r=n+(\"0573\"[(int(P)>>2)+rnd(int(P)>>4^d)&3]-48);let q=g%((\"024\"[int(B*2.99)]-46)*.125);return sat(chord(r,q,A)*max(1-q*5,0)*(1-g*.7)+sin(nw(r-24))*(1-P%1)*C*.8+kick((P+2)%4)*.8);}",
     "func{let j=int(P*4);let m=rnd(j>>2^d);let i=((m&255)<b?m>>8&7:j>>2&7)*4+(j&3);let g=P*4%1*.25;return cr(sat(kick(g+(4227527674>>i&1)*2)+snare(g+(3178196335>>i&1)*2)*C+hat(P*2%1*.5)*A),64-int(B*60)*(m%3<1));}",
     "func{let j=int(P*4);let r=n+(\"083:\"[(j>>4)+rnd(j>>6^d)&3]-48);let g=P*4%1;return sat(rf(ss(r+(\"037<C<73\"[(j+d)&7]-48),.15),400+A*6000,.3)*max(1-g*(4.2-B*3.5),0)*(.4+eu(j,d)*.6)+sin(nw(r-24))*C*max(1-(P+.5)%1*2.5,0));}",
-    "func{return (sin(nw(n)+y*A*2)+sin(nw(n+19+B))*C*.2)*(.6+sin(P*.125)*.3);}",
+    "",
     "func{let k=int(P*4);let e=ev(P*4%1,1,3);let q=bt();return sat(kick(P%1)*.9+hat((P+.5)%1)*B*.6+fm(n+(\"0247\"[k+rnd(k>>4^d)&3]-48)+12*(q>.5),2+q*3,(A+q)*2*e)*e*eu(k,d)*(.5+C*2)*.5);}",
     "func{let j=int(P*4);let g=P*4%1*.25;let m=n+36-\"0050\"[(j>>3)+rnd(j>>5^d)&3];return sat(sin(nw(m)+sin(nw(m+12))*B*.6)*(.7+C*1.5)*(1-sin(P*.5)*A*.45)+kick(g+(4227791870>>j&1)*2)*.8+snare(g+(4025479151>>j&1)*2));}",
 };

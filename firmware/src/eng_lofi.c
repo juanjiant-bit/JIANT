@@ -794,7 +794,7 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
  * name, knobs and drums as before (tests/funcbeat_test.c: on the 1/32 grid; the momentary mutations act on their music
  * calls): SONG the "definitiva"'s bass line as its chords and its lead as the melody; GROWL formants moved by a Lorenz
  * attractor (lz: CHAOS); DRUMS three elementary cellular automata (ca: CA rhythm); AMEN the break with fb() cutting its
- * float mantissa on chopped beats (BIT GLITCH); AMBIENT a sine fed its own last output (y: FEEDBACK); MINIMAL's blip
+ * float mantissa on chopped beats (BIT GLITCH); MINIMAL's blip
  * opened by Bluetooth closeness (bt(): 0 with nobody around, the plain blip); HOUSE's kick drives MASTER > DUCK (dk);
  * the rest resonant filters, supersaws, FM, folds and Karplus-Strong (STRUM). Their tables as a string's bytes ("..."[i]):
  * sx() reads the part's own text, not a recipe's. Each FORM's level: FUNC_LV (tests/funcsmooth_test.c within 1.5 dB) */
@@ -827,20 +827,21 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
  * two of call, two of answer resolving to the fifth and the root, LEAP its range, SPACE its rests, over a breathing
  * chord (slow attack, its tail) and a bass hard-synced 1 .. 8 times its cycle (SYNC). ACID (func-level): a 303's
  * sixteen steps by the seed, rests, accents (louder, more of the sweep: ACCENT), octave jumps, ENV MOD the decay's
- * sweep, RESO; AMBIENT breathing over eight bars */
+ * sweep, RESO */
 #define MATH_FUNC_R_BEATS_TEXT "func{let k=int(P*4);let g=P*4%1/4;let q=k+(d&31)*32;return sat(kick(P%1)*.9+hat(g)*fix(ca(30,q))*A*.7+snare(g)*fix(ca(110,q+11)&(k%4==2))*(.3+B*.6)+kick(g)*fix(ca(90,q+5)&(k&1))*C*.5);}"
 #define MATH_FUNC_R_SCREECH_TEXT "func{let k=int(P);let m=n-36+\"024579<\"[rnd(k%8^d)%(2+int(A*5))];return (rf(sw(m),300+3000*(1-P%1),.5)*(1-P%1)*(rnd(k^d)%8>=B*6)+chord(n,P%4,0)*.8+sin(nw(n-12)*(1+C*7))*.25)*.5;}"
 /* (BYTE 0.17, FUNC its own engine) six more, the gaps between the others: DUB, offbeat chord stabs repeated as an echo
  * (B its time: 1/16 1/8 3/16), the sub (C), a one-drop kick and rim on 3; AMEN, a two-bar break (kick and snare as
  * masks of its 32 steps, the beats shuffled by B, the seed's pick), 8th hats (A); TRANCE, a 16th arpeggio up and down a
- * minor chord over i VI III VII, its length (B), the offbeat bass (C); AMBIENT, a drone of sines on the note, its fifth,
- * octave and sub, slowly phase-modulated (A), drifting (B), a high partial (C); MINIMAL, a 4/4 kick, offbeat hats (B),
+ * minor chord over i VI III VII, its length (B), the offbeat bass (C); (FORM 18, AMBIENT, retired in v1.1.1: core.h
+ * FUNC_GONE); MINIMAL, a 4/4 kick, offbeat hats (B),
  * a blip of FM (A) on eu()'s steps; JUNGLE, a sub on a fused table every two beats, growled (B), wobbling (A), its
  * break (kick on 1 and the "and" of 3, snare on 2 and 4). No state, drums on the 1/32 grid (tests/funcbeat_test.c) */
 #define MATH_FUNC_R_DUB_TEXT "func{let g=(P+.5)%1;let r=n+(\"0573\"[(int(P)>>2)+rnd(int(P)>>4^d)&3]-48);let q=g%((\"024\"[int(B*2.99)]-46)*.125);return sat(chord(r,q,A)*max(1-q*5,0)*(1-g*.7)+sin(nw(r-24))*(1-P%1)*C*.8+kick((P+2)%4)*.8);}"
 #define MATH_FUNC_R_AMEN_TEXT "func{let j=int(P*4);let m=rnd(j>>2^d);let i=((m&255)<b?m>>8&7:j>>2&7)*4+(j&3);let g=P*4%1*.25;return cr(sat(kick(g+(4227527674>>i&1)*2)+snare(g+(3178196335>>i&1)*2)*C+hat(P*2%1*.5)*A),64-int(B*60)*(m%3<1));}"
 #define MATH_FUNC_R_TRANCE_TEXT "func{let j=int(P*4);let r=n+(\"083:\"[(j>>4)+rnd(j>>6^d)&3]-48);let g=P*4%1;return sat(rf(ss(r+(\"037<C<73\"[(j+d)&7]-48),.15),400+A*6000,.3)*max(1-g*(4.2-B*3.5),0)*(.4+eu(j,d)*.6)+sin(nw(r-24))*C*max(1-(P+.5)%1*2.5,0));}"
-#define MATH_FUNC_R_AMBIENT_TEXT "func{return (sin(nw(n)+y*A*2)+sin(nw(n+19+B))*C*.2)*(.6+sin(P*.125)*.3);}"
+/* (v1.1.1) FORM 18, AMBIENT, retired (core.h FUNC_GONE): its place in the bank, no text */
+#define MATH_FUNC_R_GONE_TEXT ""
 #define MATH_FUNC_R_MINIMAL_TEXT "func{let k=int(P*4);let e=ev(P*4%1,1,3);let q=bt();return sat(kick(P%1)*.9+hat((P+.5)%1)*B*.6+fm(n+(\"0247\"[k+rnd(k>>4^d)&3]-48)+12*(q>.5),2+q*3,(A+q)*2*e)*e*eu(k,d)*(.5+C*2)*.5);}"
 #define MATH_FUNC_R_JUNGLE_TEXT "func{let j=int(P*4);let g=P*4%1*.25;let m=n+36-\"0050\"[(j>>3)+rnd(j>>5^d)&3];return sat(sin(nw(m)+sin(nw(m+12))*B*.6)*(.7+C*1.5)*(1-sin(P*.5)*A*.45)+kick(g+(4227791870>>j&1)*2)*.8+snare(g+(4025479151>>j&1)*2));}"
 /* (v1.1b2, flash) the recipes above are not compiled as they are: tools/gen_fvm_bank.py packs their texts (each
@@ -874,7 +875,7 @@ static inline int func_free(const track_t*t){return func_on(t)&&t->p[P_E0]==6;}
 static int math_is_func(const char*s){while(*s&&(uint8_t)*s<=32u)s++;return s[0]=='f'&&s[1]=='u'&&s[2]=='n'&&s[3]=='c';}
 /* FORM f's recipe (1 .. FUNC_BANK - 1), unpacked into fvm_tx (the main loop's buffer, one at a time: a caller takes it
  * before the next); 0 none (CUSTOM, BANK) */
-static const char *func_form_text(int32_t f){if(f<1||f>=(int)FUNC_BANK)return 0;fvm_bank_to(FVM_RECIPE0+(uint32_t)f-1u,fvm_tx);return fvm_tx;}
+static const char *func_form_text(int32_t f){if(f==(int)FUNC_GONE)f=FUNC_GONE_TO;if(f<1||f>=(int)FUNC_BANK)return 0;fvm_bank_to(FVM_RECIPE0+(uint32_t)f-1u,fvm_tx);return fvm_tx;}
 #define MATH_FUNC_DEFAULT func_form_text(1)      /* (the host tests' names) */
 #define MATH_FUNC_BEAT func_form_text(2)
 /* (funcbank) BANK's formula k (0 A, 1 B) of part t, into o (256 B); its number */
@@ -1130,10 +1131,11 @@ static const char FUNC_KN_S[]="A\0""B\0""C\0""D\0"
     "CHORD\0""ECHO\0""BASS\0""\0"
     "HATS\0""CHOP\0""SNARE\0""\0"
     "TONE\0""GATE\0""BASS\0""\0"
-    "FM\0""DRIFT\0""SHINE\0""\0"
+    "\0""\0""\0""\0"                                   /* (v1.1.1: FORM 18 retired) */
     "BLIP\0""HATS\0""DRIVE\0""\0"
     "WOBBLE\0""GROWL\0""DRIVE\0""\0"
-    "FORM A\0""FORM B\0""MORPH\0""DEF\0";
+    "FORM A\0""FORM B\0""MORPH\0""DEF\0" "\0\0\0\0\0\0\0\0\0\0\0\0";   /* (v1.1.1: the 12 bytes FORM 18 gave back:
+                                                         * the sound's tables after it where they were) */
 #define FUNC_TIPS_S_TEXT "CONTROL A, 0 TO 1\0""CONTROL B, 0 TO 1\0""CONTROL C, 0 TO 1\0""CONTROL D, 0 TO 1\0" \
     "CHORD + MELODY TONE\0""EVERY 2 BEATS OR 1\0""2, 4 OR 8 A BEAT\0""1, 2 OR 4 A BEAT\0" \
     "BASS HARMONICS\0""EVERY 2 BEATS OR 1\0""2, 4 OR 8 A BEAT\0""3-3-2, 4 OR 2 A BAR\0" \
@@ -1152,19 +1154,29 @@ static const char FUNC_KN_S[]="A\0""B\0""C\0""D\0"
     "MINOR, MAJOR, 7TH\0""REPEAT 1/16 1/8 3/16\0""SUB BASS LEVEL\0""\0" \
     "8TH HATS LEVEL\0""SHUFFLE + GLITCH\0""SNARE LEVEL\0""PICKS THE CHOPS\0" \
     "NOTE HARMONICS\0""NOTE LENGTH\0""OFFBEAT BASS\0""\0" \
-    "FM SHIMMER\0""SLOW TO FASTER\0""HIGH PARTIAL\0""PHASES OF PARTIALS\0" \
+    "\0""\0""\0""\0" \
     "BLIP FM DEPTH\0""OFFBEAT HAT LEVEL\0""BLIP LEVEL\0""\0" \
     "VOLUME WOBBLE\0""SUB FM GROWL\0""BASS LEVEL\0""\0" \
     "THE FIRST FORMULA\0""THE SECOND FORMULA\0""FORM A .. FORM B\0""THE FORMULAS' A\0"
 #include "text_z.h"
 static const char *fk_walk(const char*s,uint32_t n){while(n--)while(*s++){}return s;}
-static const char *func_kn(uint32_t f,uint32_t k){const char*s=fk_walk(FUNC_KN_S,(f%FUNC_NFORM)*4u+(k&3u));return *s?s:"SEED";}
-static const char *func_tip(uint32_t f,uint32_t k){const char*s=fk_walk(FUNC_TIPS_S,(f%FUNC_NFORM)*4u+(k&3u));return *s?s:"PICKS NOTES + RHYTHM";}
+#define FUNC_KF(f) (((f)==FUNC_GONE?FUNC_GONE_TO:(f))%FUNC_NFORM)   /* (v1.1.1: FORM 18's knobs JUST's, core.h FUNC_GONE) */
+static const char *func_kn(uint32_t f,uint32_t k){const char*s=fk_walk(FUNC_KN_S,FUNC_KF(f)*4u+(k&3u));return *s?s:"SEED";}
+static const char *func_tip(uint32_t f,uint32_t k){const char*s=fk_walk(FUNC_TIPS_S,FUNC_KF(f)*4u+(k&3u));return *s?s:"PICKS NOTES + RHYTHM";}
 static uint32_t func_form(const track_t*t){return t->p[P_E7]>=1&&t->p[P_E7]<(int)FUNC_NFORM?(uint32_t)t->p[P_E7]:0u;}
+/* (v1.1.1) the retired FORM 18 (core.h FUNC_GONE) of a FUNC part, its FORM B and its preset: FUNC_GONE_TO's. The main
+ * loop's (engines.c math_poll_ws), before it compiles anything: a project, a user preset, a motion or the editor that
+ * stored AMBIENT plays JUST, its knobs and sound otherwise as they were */
+static void func_gone_fix(track_t*t)
+{
+    if(t->p[P_E7]==(int)FUNC_GONE)t->p[P_E7]=FUNC_GONE_TO;
+    if(t->p[P_FFB]==(int)FUNC_GONE)t->p[P_FFB]=FUNC_GONE_TO;
+    if(t->preset==FUNC_GONE-1u)t->preset=FUNC_GONE_TO-1u;
+}
 /* (func-level, the owner: "AMBIENT and GROWL far too loud, ACID too, next to DUB and MINIMAL") each FORM's level (128 as
  * written), measured: the recipes' loudness (K-weighted, 8 bars at their preset, MOTION on) within 1.5 dB of DUB's
  * and MINIMAL's; on the formula's samples (lofi_func_render), layer B's at its own (func_brel) */
-static const uint8_t FUNC_LV[FUNC_NFORM]={128,129,81,87,44,183,51,91,56,111,137,55,51,182,144,129,154,178,93,127,35,128};   /*
+static const uint8_t FUNC_LV[FUNC_NFORM]={128,129,81,87,44,183,51,91,56,111,137,55,51,182,144,129,154,178,111,127,35,128};   /*
                                                          * (funcbank: BANK's each formula's own, FB_LV) */
 static uint32_t func_lv(uint32_t f){return FUNC_LV[f%FUNC_NFORM];}
 /* layer B's BLEND gain g (funcplay.c func_run): its FORM's level over L (the louder layer's, applied after), B GAIN's
@@ -1205,7 +1217,7 @@ static const param_desc_t *func_view(uint32_t k,int16_t**valp)   /* (params.c pa
 }
 /* (funcmotion) the FUNC presets' MOTION: STEREO MOVE TIMBRE COLOR a nibble each (x 8; MOVE as it is) */
 static const uint16_t FUNC_MO[FUNC_NFORM-1u]={0x6340,0x4142,0x2240,0x2253,0x3230,0x4243,0x7151,0x8030,0x6041,0x7152,
-    0x4320,0x3220,0x6141,0x6230,0x6252,0x5131,0x6351,0x9240,0x8162,0x3240,0x4100};   /* (func-level: GROWL ACID JUNGLE no
+    0x4320,0x3220,0x6141,0x6230,0x6252,0x5131,0x6351,0x6041,0x8162,0x3240,0x4100};   /* (func-level: GROWL ACID JUNGLE no
                                                          * COLOR, PSY DSTEP MELODY new) */
 static void func_motion(track_t*t,uint32_t pi)        /* (ui.c apply_preset_to) */
 {
@@ -1463,13 +1475,16 @@ static const preset_t FUNC_PRESETS[] = {
     {"DUB", FU(15, 30, 127, 80, 0), {0, 0, 127, 24}, 0, TAG(KEYS), FX(0, 0, 40, 40)},
     {"AMEN", FU(16, 70, 30, 60, 0), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 0, 15)},
     {"TRANCE", FU(17, 60, 64, 70, 0), {0, 0, 127, 24}, 0, TAG(PLUCK), FX(0, 30, 45, 40)},
-    {"AMBIENT", FU(18, 34, 40, 28, 0), {0, 0, 127, 60}, 0, TAG(PAD), FX(0, 50, 30, 70), MODS(P_FCUT, 100)},
+    {"-", FU(FUNC_GONE, 50, 40, 20, 0), {0, 0, 127, 24}, 0, TAG(BELL), FX(0, 0, 25, 30)},   /* (v1.1.1) AMBIENT's place,
+                                                         * retired: browsing hides it, a load of it loads JUST's (ui.c
+                                                         * preset_orig) */
     {"MINIMAL", FU(19, 70, 80, 40, 0), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 30, 10)},
     {"JUNGLE", FU(20, 40, 36, 30, 0), {0, 0, 127, 24}, 1, TAG(BASS), FX(0, 0, 0, 10), MODS(P_FCUT, 100)},
     {"BANK", FU(21, 0, 2, 0, 64), {0, 0, 127, 24}, 0, TAG(PAD), FX(0, 0, 20, 30)},   /* (funcbank) PAD to SUPERSAW */
 };
 #undef FU
 _Static_assert(NELEM(FUNC_PRESETS) == FUNC_NFORM - 1u, "FUNC: a preset for every FORM");
+_Static_assert(FUNC_GONE_TO >= 1u && FUNC_GONE_TO < FUNC_BANK && FUNC_GONE_TO != FUNC_GONE, "FUNC: FORM 18 plays a recipe");
 static const engine_t ENG_FUNC = {
     .name = "FUNC",
     .page_title = {"RECIPE", "KNOBS"},   /* (RECIPE: the SOUND group's; PLAY is the voices' tab) */

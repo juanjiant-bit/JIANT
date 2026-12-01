@@ -463,7 +463,7 @@ MATH → FUNC → HIVE**, y de vuelta a DRUM-W. **EDIT mantenido + PRESETS** sal
 | **DRUM-W** | La batería: ocho pads, cada uno dos wavetables A y B unidas por una estructura, con su envolvente, su LFO, su cuerpo y su ruido. |
 | **WAVE** | Un wavetable donde cada tabla es una fórmula: dos osciladores A y B, POS los recorre, WARP dobla la fase, tres voces desafinadas y un sub. |
 | **MATH** | Fórmulas como voces: BYTE (48 bytebeats), FLOAT (48 floatbeats) y USER (una fórmula propia o inventada por el generador). |
-| **FUNC** | Programas que componen: veintiún recetas (FORM) con sus perillas con nombre, o tu propio código. |
+| **FUNC** | Programas que componen: veinte recetas (FORM) con sus perillas con nombre, o tu propio código. |
 | **HIVE** | Un enjambre de cuatro cuerdas que se pulsan o se frotan: plucks, campanas, arcos y drones que se sostienen solos. |
 
 Todos los motores de síntesis tienen **GAIN** (EDIT › MORE, KNOB 4): de 0 a +12 dB, limpio, antes del nivel y los
@@ -580,7 +580,7 @@ C4. El generador pone SYNC en sus partes de MATH. CAOS sigue en las partes de WA
 FUNC es un motor propio (en la lista de motores, después de MATH; por dentro usa la misma máquina que MATH). Un proyecto
 viejo con una pista MATH en WAVE FUNC abre como FUNC, y un proyecto con FUNC se guarda de modo que un firmware anterior lo
 abre como antes. Cada preset es una receta (FORM) con sus perillas puestas: **SONG, BEAT, GROWL, HALFTIME, ACID, REESE,
-HOUSE, STRUM, JUST, PLUCK, PSY, DSTEP, DRUMS, MELODY, DUB, AMEN, TRANCE, AMBIENT, MINIMAL, JUNGLE, BANK**. Desde v1.1b12 las veinte recetas están escritas con la librería: SONG toma el bajo y la melodía de la "definitiva"; GROWL mueve sus formantes con un atractor de Lorenz (`lz`); DRUMS toca tres autómatas celulares (`ca`); AMEN recorta la mantisa de sus golpes picados (`fb`); AMBIENT se realimenta con su propia salida (`y`); MINIMAL abre su blip con la cercanía Bluetooth (`bt()`; sin nadie cerca suena el blip de siempre); el bombo de HOUSE dispara el DUCK (`dk`); STRUM suma una cuerda Karplus-Strong (`ks`). Las perillas y su papel son los mismos.
+HOUSE, STRUM, JUST, PLUCK, PSY, DSTEP, DRUMS, MELODY, DUB, AMEN, TRANCE, MINIMAL, JUNGLE, BANK** (AMBIENT salió en v1.1.1: cargaba demasiado la CPU; un proyecto o un sonido que la tenía suena con JUST). Desde v1.1b12 las recetas están escritas con la librería: SONG toma el bajo y la melodía de la "definitiva"; GROWL mueve sus formantes con un atractor de Lorenz (`lz`); DRUMS toca tres autómatas celulares (`ca`); AMEN recorta la mantisa de sus golpes picados (`fb`); MINIMAL abre su blip con la cercanía Bluetooth (`bt()`; sin nadie cerca suena el blip de siempre); el bombo de HOUSE dispara el DUCK (`dk`); STRUM suma una cuerda Karplus-Strong (`ks`). Las perillas y su papel son los mismos.
 
 FUNC es un programa propio, con variables locales, estado por voz y funciones chicas, corrido por la misma máquina de
 fórmulas del instrumento. No es JavaScript. Para empezar, elegí el preset **SONG** o **BEAT** y apretá
