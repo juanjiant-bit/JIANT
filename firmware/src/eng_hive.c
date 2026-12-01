@@ -663,29 +663,6 @@ static void hive_block(track_t *t)
     s->hold = t->p[P_HVHOLD] > 0;
     s->pl = song.playing;
 }
-/* (v1.1b9) a HIVE part's knobs of before the redesign (a project without 'H' 'V', a user sound without UP_HV_MARK):
- * FEEDBK DECAY, CROSS SWARM (halved: the old was faint), ECHO BLOOM, STIFF and POS PLACE as they were; BODY gone (BOW 0,
- * TONE a little darker for it), BRIGHT TONE, DRIVE BITE x 0.7; TOUCH BOW and SWELL: NONE and the bow (64, 48); PAIR
- * BEAT: UNI with SWARM 30 at least; the matrix on BODY on TONE. e: the part's engine (HIVE's alone), p: its parameters */
-static void hv_migrate(uint32_t e, int16_t *p)
-{
-    uint32_t k;
-    if (e != ENGI_HIVE)
-        return;
-    p[P_E1] = (int16_t)(p[P_E1] / 2);
-    p[P_E5] = (int16_t)clamp(p[P_E5] - p[P_E4] / 8, 0, 127);
-    p[P_E7] = (int16_t)(p[P_E7] * 179 / 256);
-    p[P_E4] = 0;
-    if (p[P_HVTCH] == 4 || p[P_HVTCH] == 7) {
-        p[P_E4] = (int16_t)(p[P_HVTCH] == 4 ? 64 : 48);
-        p[P_HVTCH] = HT_NONE;
-    }
-    if (p[P_HVPAIR] == 1 && p[P_E1] < 30)
-        p[P_E1] = 30;
-    for (k = 0; k < 4u; k++)
-        if (p[P_M1DST + 3u * k] == PD_E(4))
-            p[P_M1DST + 3u * k] = PD_E(5);
-}
 
 /* a preset's lists (STRIKE TUNE TIME HOLD) and MOTION (RATE DRIFT SHIMMER GLOW: the LFO and ENV DEST's) in its MODS
  * (each 0 left out: PLUCK 5+9 30MS OFF) */

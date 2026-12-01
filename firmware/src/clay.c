@@ -384,39 +384,6 @@ static void clay_unpack(const uint8_t *b, clay_t *c)
     uint32_t i;
     for (i = 0; i < CLAY_NF; i++) c[i] = (clay_t)((int32_t)(b[i] & 127u) - (i == CL_PIT ? CL_PITB : 0));
 }
-static void clay_from_v1(const uint8_t *o, uint8_t *b)
-{
-    static const uint8_t RATE1[8] = {0, 9, 8, 7, 6, 5, 4, 3}, STEP1[4] = {4, 3, 2, 1};
-    uint32_t m;
-    memset(b, 0, CLAY_NF);
-    b[CL_ON] = o[0] & 1u; b[CL_OCT] = (uint8_t)(o[1] & 3u); b[CL_RATE] = RATE1[o[2] & 7u]; b[CL_RUN] = o[3] & 1u;
-    b[CL_PIT] = CL_PITB; b[CL_SEED] = o[25] & 127u;
-    for (m = 0; m < 4u; m++) {
-        b[CL_MF(m, 0u)] = o[4u + 4u * m] & 127u; b[CL_MF(m, 1u)] = o[5u + 4u * m] & 127u;
-        b[CL_MF(m, 2u)] = CLAY_EU_OLD[o[6u + 4u * m] % 25u]; b[CL_MF(m, 3u)] = o[7u + 4u * m] & 127u;
-        b[CL_MF(m, 4u)] = o[20u + m] & 127u; b[CL_MF(m, 5u)] = STEP1[o[24] & 3u];
-    }
-}
-/* (a FORM part of an older project or user preset: its modulators into DRONE CLAY, ON; the caller makes it WAVE) */
-static void clay_from_form(uint32_t tr, const int16_t *p)
-{
-    static const uint8_t DM[FD_N] = {1u, 13u, 14u, 3u, 3u, 4u, 15u};   /* PITCH, FM E2, FOLD E3, NOISE SHAPE, SHAPE, LEVEL VOLUME, RATIO E4 */
-    static const uint8_t RT[7] = {0, 6, 5, 4, 3, 2, 1}, STEP1[4] = {4, 3, 2, 1};   /* (FORM's MOD RATE: FORM 1/1 .. 1/32) */
-    clay_t *c = clay[tr % NTRK];
-    uint32_t m;
-    for (m = 0; m < CLAY_NF; m++) c[m] = 0;
-    c[CL_ON] = 1; c[CL_OCT] = 1; c[CL_RUN] = p[P_LRTRG] == 2;
-    c[CL_SEED] = (int16_t)clamp(p[P_E1], 0, 127);
-    for (m = 0; m < 4u; m++) {
-        uint32_t ds = form_vds(p, m), s = (ds & 511u) >> 3, g = s / 12u, r = (ds >> 9) % 7u;
-        c[CL_MF(m, 0u)] = (int16_t)(g == FPG_NOTE ? 0u : g == FPG_HIT ? 2u : g == FPG_FM ? 13u : DM[ds & 7u]);
-        c[CL_MF(m, 1u)] = (int16_t)clay_sh_rank(s);
-        c[CL_MF(m, 2u)] = (int16_t)CLAY_EU_OLD[(uint32_t)clamp(p[FORM_MF[m][1]] + 64, 0, 174) % 25u];
-        c[CL_MF(m, 3u)] = (int16_t)clamp(p[FORM_MF[m][2]], 0, 127);
-        c[CL_MF(m, 4u)] = (int16_t)clamp(p[FORM_MF[m][3]], 0, 127);
-        c[CL_MF(m, 5u)] = (int16_t)(r ? RT[r] : STEP1[clamp(p[P_E0], 0, 3)]);
-    }
-}
 
 /* (BYTE, the owner: "what each key does", as FORM's keys) DRONE CLAY ON: the keys are its gestures, not notes (seq.c
  * key_on / key_off). The whites the shapes of the OCT's page (0 the HITS, +1 the TABLES, +2 the GESTURES, -1 the NOTES,

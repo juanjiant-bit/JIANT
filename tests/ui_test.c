@@ -569,8 +569,7 @@ static int test_sound_loads(void)
         host_legacy_sample_perc(t);
         for (k = 0; k < P_COUNT; k++)
             up_set_value(&r, k, t->p[k]);
-        up_migrate(&r);
-        *up_rec(7) = r;
+        *up_rec(7) = r;                               /* (v1.1b12: up_migrate gone, a record loads as stored) */
         set_engine_of(t, 0);
         memcpy(keep, t->p, sizeof keep);
         song.sel = (uint8_t)(t - trk);
@@ -8661,7 +8660,7 @@ static int gate_on(const track_t *t, uint32_t note)
 }
 static int test_key_latch(void)
 {   /* (V10.7.33) the keys' LATCH is gone (DRONE holds): ARP 2's HOLD is the arpeggiator's alone; with ARP OFF it does
-     * nothing, a key let go ends its note; a project saved with that LATCH opens in DRONE (project.c proj_latch_drone) */
+     * nothing, a key let go ends its note */
     int bad = 0;
     track_t *t;
     project_t q;
@@ -8674,14 +8673,8 @@ static int test_key_latch(void)
     fm1_in.notes = 0; events_block(CTL);
     bad += check("  let go: it ends (no LATCH any more), nothing kept in the arp's list", !gate_on(t, a) && !t->nheld && !t->arp_phys);
     t->p[P_AHOLD] = 0; events_block(CTL);
-    memset(&q, 0, sizeof q);
-    q.t[1].engine = ENGI_ANALOG; q.t[1].p[P_AHOLD] = 1; q.t[1].p[P_VOICE] = V_MONO;
-    q.t[2].engine = ENGI_ANALOG; q.t[2].p[P_AHOLD] = 1; q.t[2].p[P_AMODE] = 1;
-    q.t[3].engine = ENGI_DRUM; q.t[3].p[P_AHOLD] = 1;
-    proj_latch_drone(&q);
-    bad += check("  a project with the LATCH (ARP OFF, HOLD ON) opens in DRONE; an arp's HOLD, a kit: as they were",
-                 q.t[1].p[P_VOICE] == V_DRONE && q.t[2].p[P_VOICE] == V_POLY && q.t[3].p[P_VOICE] == V_POLY &&
-                 q.t[0].p[P_VOICE] == V_POLY);
+    (void)q;                                             /* (v1.1b12 flash diet: a project saved with the LATCH no longer
+                                                          * converted to DRONE, proj_latch_drone removed: its check gone) */
     return bad;
 }
 

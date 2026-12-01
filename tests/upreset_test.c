@@ -93,7 +93,6 @@ int main(void)
     n = put_frame(a, 3, ENGI_DIGITAL, "OLD FM", 0);   /* (DIGITAL, retired: a record keeps it, its load converts) */
     bad += check("UP_PUT engine 1 (DIGITAL): kept as it is", up_parse(a, n, &r, &slot) == 0 && slot == 3u &&
                                                         r.engine == ENGI_DIGITAL && up_valid(&r));
-    up_migrate(&r);
     bad += check("  a bank read keeps it engine 1 (its values DIGITAL's)", r.engine == ENGI_DIGITAL && up_value(&r, P_E4) ==
                                                                        (int16_t)P_E4);
     n = put_frame(a, 0, 0, "", 0);
@@ -200,16 +199,9 @@ int main(void)
         ok = r.packed[UP_WEST_AT] == UP_WEST_MARK && r.ver >= 4u;   /* (UP_PUT's record: marked) */
         w.packed[UP_WEST_AT] = y.packed[UP_WEST_AT] = 0;
         memcpy(want, NZ, sizeof want);                  /* (BYTE: WEST retired, NOISE's values kept as stored) */
-        up_migrate(&w);
-        up_migrate(&x);
-        up_migrate(&y);
-        ok &= w.packed[UP_WEST_AT] == UP_WEST_MARK && y.packed[UP_WEST_AT] == UP_WEST_MARK;
-        for (k = 0; k < 8u; k++)
+        for (k = 0; k < 8u; k++)                     /* (v1.1b12 flash diet: up_migrate removed, no mark written on a read) */
             ok &= up_value(&w, P_E0 + k) == want[k] && up_value(&x, P_E0 + k) == NZ[k] && up_value(&y, P_E0 + k) == NZ[k];
-        up_migrate(&w);
-        for (k = 0; k < 8u; k++)
-            ok &= up_value(&w, P_E0 + k) == want[k];
-        bad += check("NOISE record: its values kept (BYTE), marked once", ok);
+        bad += check("NOISE record: its values kept (BYTE)", ok);
     }
 
     /* PHYS MODEL DRUM (before 1.0): (V10.6s) no longer the DRUM engine: from flash (a record of an older layout too)
@@ -311,12 +303,10 @@ int main(void)
         st_save(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]);
         memset(up_bank, 0, sizeof up_bank);
         up_bank_check(1, st_load(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]));
-        bad += check("record before VEL's mark (MUTATE cfg 92): VEL 127, marked", up_value(up_rec(16), P_TVEL) == 127 &&
-                     up_rec(16)->packed[UP_VEL_AT] == UP_VEL_MARK && up_value(up_rec(16), P_E0) == up_value(&o, P_E0));
+        bad += check("record before VEL's mark: as stored (v1.1b12: no migration)", up_value(up_rec(16), P_TVEL) == up_value(&o, P_TVEL) &&
+                     up_value(up_rec(16), P_E0) == up_value(&o, P_E0));
         bad += check("record with the mark: its VEL (40)", up_value(up_rec(17), P_TVEL) == 40);
         bad += check("DIGITAL record without the mark: its OP4 LEVEL kept", up_value(up_rec(18), P_TVEL) == 40);
-        up_migrate(up_rec(16));
-        bad += check("  a second read keeps it", up_value(up_rec(16), P_TVEL) == 127);
     }
 
     /* SAMPLE SET 4 (PERC, the GM kit, retired after 1.0.2) -> the DRUM engine with its default kit: from flash (an
@@ -344,9 +334,7 @@ int main(void)
         for (k = 0; k < P_COUNT; k++)
             ok &= up_value(up_rec(19), k) == up_value(&d, k);
         bad += check("V10.7.13+: bank load: SAMPLE records (PERC too) as stored, played as ANALOG (retired)", ok);
-        before = *up_rec(19);
-        up_migrate(up_rec(19));
-        bad += check("  migrated again: as it is", !memcmp(up_rec(19), &before, sizeof before));
+        (void)before;
         n = put_frame(a, 3, ENGI_SAMPLE, "Old perc", 0);
         {
             uint32_t at = 3u + 8u + 1u + 2u * P_E0, u = (uint32_t)(SMP_SET_PERC + 8192);   /* E0 of the frame: SET 4 */
