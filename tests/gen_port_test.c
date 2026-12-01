@@ -1,9 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (JIANT FM V10.8.41 .. 46 in BYTE) the generator's ports checked:
- * - JAZZ (the owner: "espantoso", then "the hats still too loud"): its hat lanes (the foot, the ride) under 50 at
- *   every MOOD, the snare's written comping there (GHOST hits off the beat), the bars not copies (steps that differ
- *   from the bar before: 3 in 10 at least on average; 2 in 10 before the comping)
+ * - JAZZ retired (v1.2b1, flash): no genre of its name, a VIS genre of before read the same
  * - SONG's rows: none over ~24 s (bars * 240 / BPM, a tempo's 4 bars at least), no row a row before it again (section,
  *   mutes, sources, variations, macros), MY LOOP aside
  * - every melodic part moving (an LFO destination, AUTO PAN or an envelope on the filter or the shape)
@@ -21,37 +19,22 @@ static uint32_t genre_of(const char *nm)
 
 int main(void)
 {
-    uint32_t bad = 0, jz = genre_of("JAZZ"), s, m, g;
-    static const int8_t MOODS[4] = {0, 50, 25, -20};
-    uint32_t loud = 0, noghost = 0, diff = 0, tot = 0, pieces = 0, hmax = 0;
+    uint32_t bad = 0, g;
     ui_power_on();
-    for (m = 0; m < 4u; m++)
-        for (s = 0; s < 8u; s++) {
-            uint32_t dr, i, l, ghost = 0;
-            const track_t *t;
-            gp.genre = (uint8_t)jz; gp.form = 0; gp.seed = (uint16_t)(37u + s * 37u);   /* (tests/gen_grid.c's pieces) */
-            for (i = 0; i < GP_N; i++) gp.amt[i] = 60;
-            gp.energy = 50; gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
-            grd.on = 0; grd.mood = MOODS[m];
-            gen_make();
-            dr = gs.trk_of[RL_DRUM];
-            if (dr >= NTRK || !gs.act[RL_DRUM]) continue;
-            t = &trk[dr]; pieces++;
-            for (l = 3; l <= 4u; l++) {
-                if ((uint32_t)t->p[P_LN0 + l] > hmax) hmax = (uint32_t)t->p[P_LN0 + l];
-                loud += t->p[P_LN0 + l] >= 50;
-            }
-            for (i = 0; i < dlen(t); i++) {
-                const step_t *x = &t->step[i];
-                if (x->time == ST_NOTE && (x->hit & 2u) && step_lmode(x, 1) == LM_GHOST && (i & 1u)) ghost++;
-                if (i >= 16u && !m) { tot++; diff += x->hit != t->step[i - 16u].hit || (x->time == ST_NOTE) != (t->step[i - 16u].time == ST_NOTE); }
-            }
-            noghost += !ghost;
-        }
-    printf("JAZZ: %u pieces, hat lanes max %u, %u %% of the steps differ from the bar before\n", pieces, hmax, tot ? diff * 100u / tot : 0u);
-    bad += check("JAZZ: the hat lanes (the foot, the ride) under 50 at every MOOD", pieces >= 24u && !loud && hmax < 50u);
-    bad += check("JAZZ: the snare's written comping, ghosts off the beat, every piece", !noghost);
-    bad += check("JAZZ: the bars not copies (3 in 10 steps differ from the bar before)", tot && diff * 10u >= tot * 3u);
+    /* (v1.2b1, the owner: flash) GEN's genres retired (vis_recipe.c VIS_GONE): JAZZ, IDM AMBIENT, IDM WEIRD, KRAUT,
+     * NEO CLASSIC, ELECTRO METAL, DREAM POP; IDM GLITCH, FUGA kept; a VIS genre stored by v1.1's places the same; a
+     * random draw as v1.1's (a retired one's the kept genre before it) */
+    {
+        static const char *const GONE[7] = {"JAZZ", "IDM AMBIENT", "IDM WEIRD", "KRAUT", "NEO CLASSIC", "ELECTRO METAL", "DREAM POP"};
+        uint32_t k, none = 1;
+        for (k = 0; k < 7u; k++) none &= !genre_of(GONE[k]);
+        bad += check("GEN's retired genres gone, IDM GLITCH FUGA HIP HOP kept", none && genre_of("IDM GLITCH") && genre_of("FUGA") && genre_of("HIP HOP") == NGENRE && NGENRE == 20u);
+        bad += check("a v1.1 place: HIP HOP 26, PHONK 23, IDM GLITCH 13; EXPLORE 27", gi_v11(NGENRE - 1u) == 26u && gi_v11(genre_of("PHONK") - 1u) == 23u &&
+                     gi_v11(genre_of("IDM GLITCH") - 1u) == 13u && gi_v11(NGENRE) == 27u);
+        bad += check("a random draw of a retired genre: the kept one before it", gi_pick(25u) == genre_of("BAILE FUNK") - 1u && gi_pick(14u) == genre_of("IDM GLITCH") - 1u && gi_pick(0u) == 0u && gi_pick(26u) == NGENRE - 1u);
+    }
+    vis_gen_set(1, NGENRE - 1u, 50); bad += check("VIS: HIP HOP stored as v1.1's 26", vis_id[2] == 27u);
+    vis_gen_set(1, NGENRE, 50); bad += check("VIS: EXPLORE stored as none", vis_id[2] == VIS_GENRES + 1u);
     {
         uint32_t rows = 0, same = 0, over = 0, still = 0, parts = 0, r, k, ft[8] = {0}, lp2 = 0, offz = 0;
         double mx = 0;

@@ -542,6 +542,46 @@ static const fvm_prog_t *lofi_prog(const track_t *t, lofi_work_t *w, uint32_t fl
 #define LOFI_GAIN 16384                                 /* (V10.6d: BYTE's and FLOAT's, -6 dB; the chips' gone) */
 #define LOFI_SOFT(x, y) ((y) + ((((x) - (y)) * 5) >> 3))   /* y + 5/8 (x - y): -3 dB at ~7.5 kHz, -1.2 at 4 */
 
+/* (v1.2 MORPH) MATH BYTE's and FLOAT's ALGO B (P_UGB, 0 .. 191 as ALGO's) and MORPH (P_UGM, 0 .. 127: USER's SEED B
+ * and MUTA there, their slots free on BYTE and FLOAT; 0 A alone, as before). B's values at the block's times (A's, before
+ * FEEDBK moves them: FEEDBK A's alone) into b: BYTE's each, FLOAT's one in 8, between them on the line; its program
+ * wave_prg_b (a MATH part's: one engine a part), stateless. The mix's weight (0 .. 128); 0: none (B not compiled yet) */
+#define MB_SZ __attribute__((noinline, minsize))
+static MB_SZ uint32_t lofi_mb(const track_t *t, const fvm_env_t *en, uint32_t n, uint32_t flt, uint32_t *b)
+{
+    uint32_t tr = (uint32_t)(t - trk) % NTRK, mo = (uint32_t)clamp(t->p[P_UGM], 0, 127), f = (uint32_t)clamp(t->p[P_UGB], 0, 191) >> 2;
+    uint32_t id = 0x4000u | flt << 6 | f, i, k, nd = 0, T8[LOFI_N / 8u + 2u], W8[LOFI_N / 8u + 2u], b8[LOFI_N / 8u + 2u], at[LOFI_N / 8u + 2u];
+    const fvm_prog_t *pb;
+    fvm_env_t e = *en;
+    if (!mo || t->p[P_E1] > RW_FLOAT || !n) return 0;
+    if (!wave_prg_b[tr].ins) fvm_prog_init(&wave_prg_b[tr], wave_ins_b[tr], 32u);
+    pb = fvm_want(NTRK + tr, &wave_prg_b[tr], &wave_id_b[tr], id, FVM_ABANK(f + (flt ? FVM_NBYTE : 0u)), 0u);
+    if (wave_id_b[tr] != id || !pb->n) return 0;
+    xm_env(&e, pb);
+    e.state = 0;
+    if (flt) {                                           /* (FLOAT: B one in 8, its last at the block's end) */
+        for (k = 0;; k++) {
+            i = k * 8u < n ? k * 8u : n - 1u;
+            at[nd] = i; T8[nd] = en->arr[FA_T][i]; W8[nd++] = en->arr[FA_W][i];
+            if (i == n - 1u) break;
+        }
+        e.arr[FA_T] = T8; e.arr[FA_W] = W8;
+        lofi_run(pb, &e, &lofi_work[MC_CPU() & 1u], nd, b8);
+        for (k = 0; k + 1u < nd; k++)
+            for (i = at[k]; i < at[k + 1u]; i++)
+                b[i] = b8[k] + (uint32_t)((int32_t)(b8[k + 1u] - b8[k]) * (int32_t)(i - at[k]) / (int32_t)(at[k + 1u] - at[k]));
+        b[n - 1u] = b8[nd - 1u];
+    } else lofi_run(pb, &e, &lofi_work[MC_CPU() & 1u], n, b);
+    return mo + (mo >> 6);
+}
+/* .. a (A's values) to b by m (0 .. 128): BYTE's bytes, FLOAT's FIX */
+static MB_SZ void lofi_mix(uint32_t *a, const uint32_t *b, uint32_t n, uint32_t m, uint32_t flt)
+{
+    for (uint32_t i = 0; i < n; i++) {
+        int32_t x = flt ? (int32_t)a[i] : (int32_t)(a[i] & 255u), y = flt ? (int32_t)b[i] : (int32_t)(b[i] & 255u);
+        a[i] = (uint32_t)(x + ((y - x) * (int32_t)m >> 7));
+    }
+}
 /* BYTE's samples (lofi_render's set-up done: inc the note's, the hold, the bits, the filter): t in v->s[2], its
  * fraction (Q24) in v->ph[0] */
 static __attribute__((noinline)) void lofi_byte_render(track_t *t, voice_t *v, int32_t *out, uint32_t n,
@@ -565,7 +605,7 @@ static __attribute__((noinline)) void lofi_byte_render(track_t *t, voice_t *v, i
     uint32_t sy, sr, sb, tinc;                          /* (JIANT BYTE) TIME and MOTION: lofi_time */
     lofi_work_t *wk = &lofi_work[MC_CPU() & 1u];
     const fvm_prog_t *pg = lofi_prog(t, wk, 0, f);
-    uint32_t tws[LOFI_N * 2u], vals[LOFI_N * 2u], ne = 0, k = 0, full = bits >= 16, h;
+    uint32_t tws[LOFI_N * 2u], vals[LOFI_N * 2u], bv[LOFI_N * 2u], ne = 0, k = 0, full = bits >= 16, h, mw;
     uint8_t frq[LOFI_N];                                /* (JIANT BYTE) FULL: where between t and t + 1, Q8 */
     uint32_t caos = (uint32_t)clamp(p[P_CAOS], 0, 127), qr, qb, key, qm = 0;
     int32_t fb0 = held;
@@ -617,9 +657,11 @@ static __attribute__((noinline)) void lofi_byte_render(track_t *t, voice_t *v, i
         en.u[FU_NOTE] = v->note;
         en.u[FU_VEL] = v->vel;
         lofi_run(pg, &en, wk, ne, vals);
+        if ((mw = lofi_mb(t, &en, ne, 0, bv)) != 0) lofi_mix(vals, bv, ne, mw, 0);   /* (v1.2 MORPH) */
         if (full) {                                      /* (FULL: the next t's values) */
             en.arr[FA_T] = tws + LOFI_N;
             lofi_run(pg, &en, wk, ne, vals + LOFI_N);
+            if (mw && lofi_mb(t, &en, ne, 0, bv + LOFI_N)) lofi_mix(vals + LOFI_N, bv + LOFI_N, ne, mw, 0);
         }
     }
     for (i = 0; i < n; i++) {                            /* pass 2: the held samples, the bits, the filters */
@@ -687,7 +729,7 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
     FM1_OPAQUE(ltm);                                    /* (devcpu: this render in the RAM code, lofi_time once a block
                                                          * in the flash, out of its direct call's reach) */
     const fvm_prog_t *pg = lofi_prog(t, wk, 1, f);
-    uint32_t T[LOFI_N], W[LOFI_N], vals[LOFI_N];
+    uint32_t T[LOFI_N], W[LOFI_N], vals[LOFI_N], bv[LOFI_N], mw;
     uint32_t caos = (uint32_t)clamp(p[P_CAOS], 0, 127), qr, qb, key, qm = 0;
     int32_t fb0 = fb;
     fvm_env_t en = {{T, W, 0, 0, 0}, {0}, &v->s[6]};
@@ -726,6 +768,7 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
             ctf &= 0xFFFFFFu;
             cts += tinc ? tinc : ((ti >> 8) * mul) >> 16;
         }
+        mw = lofi_mb(t, &en, n, 1, bv);                  /* (v1.2 MORPH) B at A's times before FEEDBK moves them */
         if (!fbk)
             lofi_run(pg, &en, wk, n, vals);
         else {                                           /* (cpufix) FEEDBK: the last output moves t, up to +-16 t (half
@@ -759,6 +802,7 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
                 }
             }
         }
+        if (mw) lofi_mix(vals, bv, n, mw, 1);
     }
     for (i = 0; i < n; i++) {
         int32_t s;

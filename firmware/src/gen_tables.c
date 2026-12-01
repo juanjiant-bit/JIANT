@@ -110,7 +110,7 @@ static const char *const DRUM_MAP[][8] = {
      * foot on 2 and 4, the ride's
      * "ding, ding-da ding" (2 and 4 accented, the "da" the swung "and"), the snare's comping the ghosts' (gen.c) */
     [DM_BOOMBAP]   = {"X......7..9.....", "....X.......X...", "", "7.5.7.5.7.5.7.5.", "..............6.", "", "", ""},
-    [DM_JAZZ]      = {"3.3.3.3.3.3.3.3.", "", "", "..7...7...7...7.", "6.956.956.956.95", "", "", ""},   /* (JIANT FM V10.8.41: the kick
+    [DM_JAZZ]      = {"", "", "", "", "", "", "", ""},   /* (v1.2b1: JAZZ retired, its place kept; JIANT FM V10.8.41: the kick
                                                          * softer, feathered; the ride's pulse under its skip) */
     /* (V10.6z10, the IDM throws' other breaks, gen.c gen_pick) the Funky Drummer's (the kick on 1, its "and", 3's "and"
      * and 4's "e", the backbeat with its ghosts, sixteenths opened on 4's "a"), Think's (the kick on 1 and pushed past 3,
@@ -416,7 +416,7 @@ static const uint8_t HMX[9][4] = {
     {HX(0, 2, 1, 0), HX(0, 2, 1, 0), HX(0, 3, 1, 0), HX(0, 2, 2, 0)},
 };
 /* (0.8.3) a genre's harmony: its family (how it composes) and what it may colour with */
-enum { HF_LOOP, HF_JAZZY, HF_POP, HF_COLOR, HF_CINE, HF_JAZZ };   /* modal loops; 7th loops; functional pop; colour
+enum { HF_LOOP, HF_JAZZY, HF_POP, HF_COLOR, HF_CINE };   /* (v1.2b1: HF_JAZZ retired with JAZZ) */   /* modal loops; 7th loops; functional pop; colour
                                                          * washes; film; jazz (ii-V, secondary dominants) */
 #define HX_RAISE 0x08u                                  /* the minor key's dominant major at the cadence (leading tone) */
 #define HX_SEC 0x10u                                    /* secondary dominants */
@@ -746,7 +746,7 @@ static const ggenre_t GENRE[] = {
      1, 2, 20, 1, FM_CLUB, 0, HF_LOOP, 0},
     /* The Chemical Brothers, Plump DJs, Hybrid: a funky breakbeat, an acid bass, rave stabs, a hoover */
     {"BREAKBEAT", 125, 140, 6, {SC_MIN, SC_DOR, SC_PHRY, SC_MIN}, DM_BREAKS, 100, KIT_BREAKS, 3, HC_FUNK, FL_LINEAR, 1,
-     {BA_ACID, BA_JUNGLE, BA_ACID}, 33, KM_INTERLOCK, 50, {PR_ONE, PR_I_IV, PR_I_VI}, 2, CS_STAB, VM_RICH,
+     {BA_SEQ16, BA_JUNGLE, BA_SEQ16}, 33, KM_INTERLOCK, 50, {PR_ONE, PR_I_IV, PR_I_VI}, 2, CS_STAB, VM_RICH,
      {AP_UPDOWN, AP_BROKEN}, LD_OSTINATO, AMT(95, 90, 45, 30, 40), {KIT_BREAKS, SR_ACID, SR_STAB, SR_PLUCK, SR_HOOVER}, SR_NOISE,
      1, 1, 40, 0, FM_PARTS, 20, HF_LOOP, 0},
     /* Photek, Ed Rush & Optical (Wormhole), Goldie: the breakbeat, a reese bass, a dark pad */
@@ -763,24 +763,6 @@ static const ggenre_t GENRE[] = {
      {BA_ACID, BA_ANGULAR, BA_JUNGLE}, 33, KM_INTERLOCK, 50, {PR_MINOR4, PR_IDM2, PR_DEEPVI}, 2, CS_SPARSE, VM_PAD,
      {AP_WALK, AP_CYCLE5}, LD_MOTIF, AMT(90, 70, 45, 55, 50), {KIT_CLICK, SR_FMBASS, SR_EP, SR_BELL, SR_BELL}, SR_TEXTURE,
      4, 5, 45, 1, FM_ARC, 10, HF_JAZZY, 3},
-    /* Boards of Canada, Floating Points, Aphex Twin's SAW: a soft hip hop break laid back, a sub on long roots, warm
-     * sevenths and ninths a chord every four bars, pads with the tape's wobble, a few notes of melody */
-    {"IDM AMBIENT", 85, 100, 30, {SC_DOR, SC_MAJ, SC_MIN, SC_LYD}, DM_BOC, 100, KIT_SOFT, 1, HC_FUNK, FL_NONE, 2,
-     {BA_PEDAL, BA_FIFTHS, BA_DUST}, 31, KM_SUSTAIN, 110, {PR_IDM1, PR_IDM2, PR_SUS}, 4, CS_SWELL, VM_RICH,
-     {AP_GLASS, AP_UPDOWN}, LD_SPARSE, AMT(60, 60, 90, 35, 40), {KIT_SOFT, SR_SUB, SR_PAD, SR_BELL, SR_SINEKEY}, SR_DRONE,
-     4, 4, 75, 0, FM_ARC, 30, HF_COLOR, 1 | GSP_WOW},
-    /* Aphex Twin (drukqs), Venetian Snares made musical: a break edited, a 3:4 arp and lead over a three-bar cycle,
-     * detuned, bells and chips, playful */
-    {"IDM WEIRD", 100, 130, 12, {SC_LYD, SC_DOR, SC_PHRY, SC_MIX}, DM_BREAKS, 100, KIT_CLICK, 1, HC_FLAT, FL_KICK16, 0,
-     {BA_ANGULAR, BA_DUST, BA_ACID}, 33, KM_INTERLOCK, 55, {PR_IDM1, PR_JAZZ3, PR_PROG2}, 2, CS_SPARSE, VM_SUS,
-     {AP_CYCLE3, AP_WALK}, LD_MOTIF, AMT(80, 70, 50, 60, 45), {KIT_CLICK, SR_FMBASS, SR_EP, SR_CHIP, SR_BELL}, SR_TEXTURE,
-     4, 3, 50, 1, FM_ARC, 10, HF_COLOR, 2 | GSP_POLY | GSP_WOW},
-    /* ---- kraut, EBM */
-    /* NEU! (Hallogallo), Can, Harmonia: the motorik beat, one chord, a droning guitar, the layers coming in over time */
-    {"KRAUT", 118, 140, 0, {SC_MAJ, SC_MIX, SC_DOR, SC_MIN}, DM_MOTORIK, 100, KIT_SOFT, 0, HC_FLAT, FL_NONE, 0,
-     {BA_MOTORIK, BA_ROCK8, BA_PUMP8}, 33, KM_DOUBLE, 60, {PR_ONE, PR_PROG2, PR_I_VII}, 4, CS_PULSE, VM_PLAIN,
-     {AP_UPDOWN, AP_GLASS}, LD_TINTI, AMT(90, 95, 45, 50, 35), {KIT_SOFT, SR_ROCKBASS, SR_GTR, SR_PLUCK, SR_LEAD}, SR_DRONE,
-     0, 1, 45, 0, FM_ARC, 30, HF_LOOP | HX_BOR, 0},
     /* (V10.6p, the owner: "heavier and faster, pseudo-industrial, analog basses slightly detuned") DAF, Nitzer Ebb,
      * Front 242, Die Krupps (115 .. 130) and today's techno-body (Kontravoid, Phase Fatale, Schwefelgelb, Imperial Black
      * Unit: 125 .. 140): a distorted four on the floor, the snare or the clap on 2 and 4, metal; a sequenced bass in
@@ -791,12 +773,6 @@ static const ggenre_t GENRE[] = {
      {BA_NITZER1, BA_DAF, BA_GALLOP}, 33, KM_SUSTAIN, 80, {PR_ONE, PR_PHRY, PR_I_VI}, 4, CS_STAB, VM_POWER,
      {AP_SEQ, AP_OCTAVES}, LD_EBM, AMT(100, 100, 0, 20, 30), {KIT_INDUS, SR_EBMBASS, SR_STAB, SR_PLUCK, SR_CHANT}, SR_NOISE,
      1, 0, 8, 0, FM_PARTS, 0, HF_LOOP, GSP_HEAVY},
-    /* ---- the room */
-    /* Nils Frahm, Olafur Arnalds, Max Richter: a felt piano's patterns and its melody, strings held, no drums */
-    {"NEO CLASSIC", 70, 112, 0, {SC_MIN, SC_DOR, SC_MAJ, SC_MEL}, DM_NONE, 0, KIT_SOFT, 0, HC_FLAT, FL_NONE, 0,
-     {BA_NEOARP, BA_PEDAL, BA_FIFTHS}, 36, KM_SUSTAIN, 100, {PR_50S, PR_NEOCL, PR_CYCLE}, 1, CS_HOLD, VM_RICH,
-     {AP_GLASS, AP_ALBERTI}, LD_TINTI, AMT(0, 60, 70, 90, 55), {KIT_SOFT, SR_PIANO, SR_STRINGS, SR_PIANO, SR_PIANO}, SR_STRINGS,
-     0, 1, 70, 0, FM_ARC, 30, HF_CINE | HX_RAISE | HX_SEC | HX_BOR, 0},
     /* (V10.6n) Bach's fugues: a subject on the lead, its answer a fifth under on the second voice a bar later, the bass
      * two octaves under it two bars later (each voice moved by the chord it lands on: gen.c gfugue), the voices entering
      * one by one (the rows), harpsichords over an organ's continuo, minor keys, no drums */
@@ -804,26 +780,12 @@ static const ggenre_t GENRE[] = {
      {BA_FIFTHS, BA_NEOARP, BA_PEDAL}, 36, KM_SUSTAIN, 100, {PR_CYCLE, PR_I_V, PR_ANDAL}, 1, CS_HOLD, VM_PAD,
      {AP_UP, AP_UPDOWN}, LD_MOTIF, AMT(0, 80, 35, 80, 90), {KIT_SOFT, SR_HARPSI, SR_ORGAN, SR_HARPSI, SR_HARPSI}, SR_ORGAN,
      2, 0, 45, 0, FM_ARC, 20, HF_CINE | HX_RAISE, GSP_FUGUE},
-    /* ---- (V10.6n) rock against the machines */
-    /* Rammstein, Nine Inch Nails, Ministry: distorted power chords palm-muted on a riff, the bass's sixteenths or its
-     * gallop, the double kick's bursts, the snare on 2 and 4, phrygian */
-    {"ELECTRO METAL", 100, 140, 0, {SC_PHRY, SC_MIN, SC_PHRY, SC_HARM}, DM_METAL, 100, KIT_INDUS, 0, HC_FLAT, FL_KICK16, 0,
-     {BA_PUNK16, BA_GALLOP, BA_ROCK8}, 28, KM_DOUBLE, 45, {PR_ONE, PR_PHRY, PR_I_VI}, 2, CS_CHUG, VM_POWER,
-     {AP_OCTAVES, AP_PULSE}, LD_OSTINATO, AMT(100, 90, 90, 25, 35), {KIT_INDUS, SR_EBMBASS, SR_DIST, SR_STAB, SR_LEAD}, SR_NOISE,
-     1, 2, 20, 0, FM_PARTS, 15, HF_LOOP, 0},
     /* The Prodigy, the Chemical Brothers, Underworld, Atari Teenage Riot: a live kit's backbeat and its crash, distorted
      * riffs over a sequenced sixteenth bass, a hoover */
     {"TECHNO ROCK", 125, 140, 0, {SC_MIN, SC_DOR, SC_PHRY, SC_MIN}, DM_TROCK, 100, KIT_BREAKS, 2, HC_FUNK, FL_TOM, 1,
      {BA_SEQ16, BA_ROLL16, BA_PUNK16}, 33, KM_INTERLOCK, 45, {PR_ONE, PR_I_VII, PR_PHRY}, 2, CS_CHUG, VM_POWER,
      {AP_SEQ, AP_OCTAVES}, LD_OSTINATO, AMT(95, 85, 75, 40, 35), {KIT_BREAKS, SR_TECHBASS, SR_DIST, SR_PLUCK, SR_HOOVER}, SR_NOISE,
      1, 2, 30, 0, FM_PARTS, 35, HF_LOOP, 0},
-    /* ---- (V10.6n, the owner's three more) */
-    /* Beach House, Cocteau Twins, Slowdive: a slow drum machine, washed pads in chorus, a clean guitar's arpeggio in a
-     * long delay, I vi IV and I iii IV in sevenths and ninths, a dreamy line, the shimmer's reverb */
-    {"DREAM POP", 70, 100, 0, {SC_MAJ, SC_LYD, SC_MAJ, SC_MIX}, DM_DREAM, 100, KIT_SOFT, 0, HC_FLAT, FL_NONE, 0,
-     {BA_FIFTHS, BA_ROCK8, BA_NEOARP}, 33, KM_SUSTAIN, 100, {PR_DREAM, PR_DREAM2, PR_I_IV}, 2, CS_SWELL, VM_RICH,
-     {AP_UPDOWN, AP_GLASS}, LD_SPARSE, AMT(55, 70, 90, 75, 45), {KIT_SOFT, SR_SUB, SR_PAD, SR_GTR, SR_VOXLEAD}, SR_WALL,
-     2, 3, 85, 2, FM_ARC, 30, HF_COLOR, GSP_WOW},
     /* (V10.6p, the owner: "a very archetypal genre": the pitched 808 cowbell's riff and heavy distorted drums) drift
      * phonk (Kordhell, DVRST, PlayaPhonk, MoonDeity, Interworld) after Memphis (DJ Screw, Three 6 Mafia): half time
      * 130 .. 156 (the snare on 3, eighths of hat rolled in triplets) or (V10.6u) Brazilian phonk's 125 .. 135 (the funk's
@@ -846,16 +808,8 @@ static const ggenre_t GENRE[] = {
      1, 2, 15, 2, FM_PARTS, 5, HF_LOOP, GSP_HEAVY},   /* (V10.7.8, the owner: "ultra-minimalist, weird, aggressive": no
                                                          * chords, the chops sparse, the 808 short (GATE 55) and up front
                                                          * (GMIX), drier) */
-    /* (V10.6w, the owner: "jazz has to sound like jazz") a swing quartet in swung eighths (DM_JAZZ: a step an eighth,
-     * the tempo shown the half of the felt: 80 a ballad .. 300 bebop, by the throw's energy; V10.6x, the owner: "jazz has every BPM"): the ride's "ding, ding-da ding", the hi-hat's foot on 2 and 4,
-     * the kick feathered, the snare's soft comping; the walking bass in quarters on the chord's tones and its approach
-     * notes; ii-V-I and the I vi ii V turnaround in sevenths (secondary dominants, the turnaround's ii V in the last
-     * chord: gen.c gplan), the EP's rootless voicings comped on Charleston's 1 and 2's "and" (gen_pads CS_CHARL), a
-     * vibraphone's line with its chromatic approaches */
-    {"JAZZ", 40, 150, 70, {SC_MAJ, SC_MAJ, SC_DOR, SC_MIN}, DM_JAZZ, 100, KIT_SOFT, 0, HC_FLAT, FL_NONE, 1,
-     {BA_WALK, BA_WALK2, BA_WALK3}, 28, KM_DOUBLE, 100, {PR_JAZZ2, PR_TURN, PR_JAZZ3}, 1, CS_CHARL, VM_RICH,
-     {AP_WALK, AP_UPDOWN}, LD_MOTIF, AMT(100, 95, 80, 0, 55), {KIT_SOFT, SR_UPRIGHT, SR_EP, SR_PIANO, SR_SINEKEY}, SR_TEXTURE,
-     0, 1, 30, 0, FM_PARTS, 70, HF_JAZZ | HX_RAISE | HX_SEC | HX_APPR, 0},
+    /* (v1.2b1, the owner: flash) JAZZ retired from GEN: its row, its grammar, mix and DNA; a setting or a project past
+     * it reads the genre after (HIP HOP), EXPLORE as EXPLORE (gen.c gen_genre_in) */
     /* (V10.6w, the owner: "all the hip hop inside one HIP HOP") a throw one of five (GSUB below): trap (Metro Boomin,
      * Southside: half time, sixteenth hats rolled, the 808 long and sliding, bells over minor chords), UK drill (the
      * snare's pickup, the hats' skips, the 808 sliding, dark strings), pluggnb (trap's beat soft, an EP's seventh chords),
@@ -882,17 +836,27 @@ static const ggenre_t GENRE[] = {
 #define GG_MUT(g) (((g) >> 9) & 1u)
 #define GG_LIFT(g) ((int32_t)(((g) >> 10) & 7u) * 3 - 6)   /* (gen3) the bass, chords, arp, lead's LEVEL over the drums: -6 ..
                                                          * +15 (half dB), by how the genre's kit weighs (gen.c gen_mix) */
-static const uint16_t GGRAM[] = {   /* (gen3: + LIFT, 2 = none; V10.6n: the owner's list) */
-    GG(1, 0, 0, 1, 0, 1, 5), GG(2, 0, 0, 2, 1, 0, 7), GG(1, 0, 1, 2, 0, 0, 7),   /* MINIMAL TECHNO HARD TECHNO HARD BASS */
-    GG(1, 0, 1, 0, 0, 0, 6), GG(0, 1, 0, 0, 0, 0, 4), GG(1, 0, 1, 1, 0, 1, 5), GG(1, 0, 0, 1, 0, 0, 7),   /* HOUSE DEEP HOUSE TECH HOUSE TRIBAL (V10.6z10: its
-                                                         * parts lifted 3 dB more: its percussion a throw's own) */
-    GG(1, 1, 0, 0, 0, 0, 4), GG(1, 2, 0, 1, 1, 0, 4), GG(2, 1, 0, 2, 1, 0, 6),   /* CUMBIA REGGAETON DEMBOW */
-    GG(2, 0, 2, 1, 1, 0, 4), GG(1, 0, 0, 1, 1, 0, 2), GG(1, 2, 0, 2, 1, 0, 2),   /* ELECTRO BREAKBEAT DRUM & BASS */
-    GG(1, 1, 1, 1, 1, 1, 1), GG(0, 1, 0, 0, 0, 1, 2), GG(1, 1, 1, 1, 1, 1, 1),   /* IDM GLITCH IDM AMBIENT IDM WEIRD */
-    GG(0, 0, 1, 0, 0, 1, 2), GG(2, 0, 1, 2, 0, 0, 5), GG(0, 0, 0, 0, 0, 0, 2), GG(0, 0, 0, 0, 0, 0, 2),   /* KRAUT EBM NEO CLASSIC FUGA */
-    GG(2, 0, 0, 2, 0, 0, 6), GG(1, 0, 1, 1, 1, 0, 4),   /* ELECTRO METAL TECHNO ROCK */
-    GG(0, 1, 0, 0, 0, 1, 2), GG(1, 2, 0, 2, 1, 0, 5), GG(2, 1, 0, 2, 0, 0, 4),   /* DREAM POP PHONK BAILE FUNK */
-    GG(0, 0, 0, 0, 0, 0, 4), GG(1, 2, 0, 1, 1, 0, 5),   /* JAZZ HIP HOP */
+static const uint16_t GGRAM[] = {
+    GG(1, 0, 0, 1, 0, 1, 5),   /* MINIMAL TECHNO */
+    GG(2, 0, 0, 2, 1, 0, 7),   /* HARD TECHNO */
+    GG(1, 0, 1, 2, 0, 0, 7),   /* HARD BASS */
+    GG(1, 0, 1, 0, 0, 0, 6),   /* HOUSE */
+    GG(0, 1, 0, 0, 0, 0, 4),   /* DEEP HOUSE */
+    GG(1, 0, 1, 1, 0, 1, 5),   /* TECH HOUSE */
+    GG(1, 0, 0, 1, 0, 0, 7),   /* TRIBAL */
+    GG(1, 1, 0, 0, 0, 0, 4),   /* CUMBIA */
+    GG(1, 2, 0, 1, 1, 0, 4),   /* REGGAETON */
+    GG(2, 1, 0, 2, 1, 0, 6),   /* DEMBOW */
+    GG(2, 0, 2, 1, 1, 0, 4),   /* ELECTRO */
+    GG(1, 0, 0, 1, 1, 0, 2),   /* BREAKBEAT */
+    GG(1, 2, 0, 2, 1, 0, 2),   /* DRUM & BASS */
+    GG(1, 1, 1, 1, 1, 1, 1),   /* IDM GLITCH */
+    GG(2, 0, 1, 2, 0, 0, 5),   /* EBM */
+    GG(0, 0, 0, 0, 0, 0, 2),   /* FUGA */
+    GG(1, 0, 1, 1, 1, 0, 4),   /* TECHNO ROCK */
+    GG(1, 2, 0, 2, 1, 0, 5),   /* PHONK */
+    GG(2, 1, 0, 2, 0, 0, 4),   /* BAILE FUNK */
+    GG(1, 2, 0, 1, 1, 0, 5),   /* HIP HOP */
 };
 _Static_assert(sizeof GGRAM / sizeof GGRAM[0] == NGENRE, "GGRAM: a grammar a genre");
 /* (the GENE mix pass, the owner: "it sounds unprofessional, previous versions better mixed") each genre's mix, a role's
@@ -905,34 +869,25 @@ _Static_assert(sizeof GGRAM / sizeof GGRAM[0] == NGENRE, "GGRAM: a grammar a gen
  * up (tests/gen_test.c: the mix pass) */
 #define GMX(d, b, p, l, a, t) {(uint8_t)(((d) & 15) | ((b) & 15) << 4), (uint8_t)(((p) & 15) | ((l) & 15) << 4), (uint8_t)(((a) & 15) | ((t) & 15) << 4)}
 static const uint8_t GMIX[][3] = {
-    GMX(0, -3, -2, 0, 5, 0),   /* MINIMAL TECHNO (the owner: "the WAVE basses far too loud": its bass 15 dB down) */
-    GMX(-3, 0, 0, 0, 7, 6),   /* HARD TECHNO (V10.7.2: the bass +1.5 dB, V10.6z10's basses ~1.8 under) */
-    GMX(-3, 3, 3, 7, 0, 6),   /* HARD BASS (its bass 6 dB down) */
+    GMX(0, -3, -2, 0, 5, 0),   /* MINIMAL TECHNO */
+    GMX(-3, 0, 0, 0, 7, 6),   /* HARD TECHNO */
+    GMX(-3, 3, 3, 7, 0, 6),   /* HARD BASS */
     GMX(-1, 2, 1, 0, 7, 0),   /* HOUSE */
-    GMX(-2, 4, 2, 0, 7, 0),   /* DEEP HOUSE (V10.7.2: the bass +1.5, z10's ~1.2 under) */
-    GMX(-3, 1, -1, 0, 7, 0),   /* TECH HOUSE (V10.7.2: the bass +1.5, z10's ~1.6 under) */
+    GMX(-2, 4, 2, 0, 7, 0),   /* DEEP HOUSE */
+    GMX(-3, 1, -1, 0, 7, 0),   /* TECH HOUSE */
     GMX(-3, 4, 1, 0, 7, 5),   /* TRIBAL */
     GMX(0, 1, 2, 2, 0, -2),   /* CUMBIA */
-    GMX(-1, 1, -5, 2, 5, 4),   /* REGGAETON (V10.7.8, the owner's reference: the drums up front, the 808 up, the pad, the hook
-                                                         * and the arp under them, the pad under the arp) */
-    GMX(-3, -1, -2, 7, 7, 4),   /* DEMBOW (its bass 4.5 dB down) (V10.7.2: the marimba's riff and the chants' arp up: phonk's levels) */
+    GMX(-1, 1, -5, 2, 5, 4),   /* REGGAETON */
+    GMX(-3, -1, -2, 7, 7, 4),   /* DEMBOW */
     GMX(-3, 0, 1, 7, 7, 5),   /* ELECTRO */
-    GMX(-2, 2, -2, 5, 6, 5),   /* BREAKBEAT (V10.7.2: the bass +1.5, z10's ~1.8 under) */
+    GMX(-2, 2, -2, 5, 6, 5),   /* BREAKBEAT */
     GMX(-3, -3, 0, 6, 5, 6),   /* DRUM & BASS */
     GMX(-1, -3, 1, 4, -1, 3),   /* IDM GLITCH */
-    GMX(-3, 0, 0, 3, 3, 4),   /* IDM AMBIENT */
-    GMX(0, -3, 0, 2, 5, 3),   /* IDM WEIRD */
-    GMX(-3, 1, 5, 7, 7, 5),   /* KRAUT */
-    GMX(-3, 2, 0, 7, 7, 0),   /* EBM (its sub 7.5 dB down) (the owner's dark techno / industrial reference: its sub's rumble up; the
-                                                         * other throws' FAT BASS as it was, at the level's top already) */
-    GMX(0, 0, 4, 3, 2, 3),   /* NEO CLASSIC */
+    GMX(-3, 2, 0, 7, 7, 0),   /* EBM */
     GMX(0, 0, 5, 1, 1, 2),   /* FUGA */
-    GMX(0, -2, -2, 4, -5, 1),   /* ELECTRO METAL */
     GMX(0, -1, 0, 3, 0, 1),   /* TECHNO ROCK */
-    GMX(-1, 2, -3, -1, 2, 3),   /* DREAM POP (its bass 3 dB down) */
-    GMX(-4, -1, -2, 7, 7, 4),   /* PHONK (its 808 3 dB down) (V10.7.2: the drums -1.5, z10's DNA ~2 dB over the parts) */
-    GMX(-3, 0, -3, 7, 4, 4),   /* BAILE FUNK (its 808 3 dB down) (V10.7.8: the 808 4.5 dB up, the chops under) */
-    GMX(0, -2, 0, 1, 0, -2),   /* JAZZ (JIANT FM V10.8.41: the bass 3 dB down, under the drums) */
+    GMX(-4, -1, -2, 7, 7, 4),   /* PHONK */
+    GMX(-3, 0, -3, 7, 4, 4),   /* BAILE FUNK */
     GMX(-3, -2, -1, 7, 5, 4),   /* HIP HOP */
 };
 _Static_assert(sizeof GMIX / sizeof GMIX[0] == NGENRE, "GMIX: a mix a genre");
@@ -953,24 +908,27 @@ _Static_assert(sizeof GMIX / sizeof GMIX[0] == NGENRE, "GMIX: a mix a genre");
 #define GPL_ALL 31u
 #define GD(a, b, pl) (uint16_t)((a) | (b) << 4 | (pl) << 8)   /* (two places, the second likelier past COMPLEX 40; the lanes) */
 static const uint16_t GDNA[NGENRE + 1u] = {
-    GD(0, 0, GPL_ALL), GD(14, 15, GPL_ALL), GD(14, 15, GPL_HAT | GPL_RS | GPL_CB | GPL_TM),   /* MINIMAL TECHNO (the
-                                                         * owner's reference: the four on the floor alone, the sub in its
-                                                         * gaps) HARD TECHNO HARD BASS (its open hat) */
-    GD(7, 15, GPL_ALL) | GPL_SWAP, GD(3, 10, GPL_ALL) | GPL_SWAP, GD(6, 14, GPL_ALL) | GPL_SWAP,   /* HOUSE DEEP HOUSE TECH HOUSE */
-    GD(7, 10, GPL_OH | GPL_RS | GPL_CB),                                      /* TRIBAL (its toms and congas) */
-    GD(0, 0, 0), GD(0, 0, GPL_OH | GPL_RS | GPL_CB | GPL_TM), GD(0, 0, GPL_OH | GPL_RS | GPL_CB),   /* CUMBIA (V10.7.2:
-                                                         * its rules: the kick's 2/4, the guiro, the llamador; V10.7.5:
-                                                         * the bell on 2 its own, no pool) REGGAETON
-                                                         * DEMBOW (the riddim; V10.7.2: its guira's sixteenths, the clap on
-                                                         * the snare, the toms' answer) */
-    GD(3, 7, GPL_HAT | GPL_OH | GPL_RS | GPL_TM),                              /* ELECTRO (its cowbell) */
-    GD(3, 14, GPL_OH | GPL_RS | GPL_CB | GPL_TM), GD(7, 13, GPL_ALL),          /* BREAKBEAT DRUM & BASS */
-    GD(6, 13, GPL_ALL), GD(3, 13, GPL_HAT | GPL_RS | GPL_TM), GD(3, 6, GPL_ALL),   /* IDM GLITCH IDM AMBIENT IDM WEIRD */
-    GD(14, 14, GPL_HAT | GPL_OH), GD(14, 15, GPL_RS | GPL_CB), 0, 0,          /* KRAUT (the motorik, its pickup) EBM NEO
-                                                         * CLASSIC FUGA */
-    GD(5, 9, GPL_HAT | GPL_OH | GPL_TM), GD(3, 7, GPL_HAT | GPL_OH | GPL_TM) | GPL_SWAP,   /* ELECTRO METAL TECHNO ROCK */
-    GD(3, 14, GPL_HAT | GPL_OH | GPL_RS), GD(3, 13, GPL_RS | GPL_TM), GD(10, 13, GPL_RS),   /* DREAM POP PHONK BAILE FUNK */
-    GD(3, 11, 0), GD(3, 13, GPL_OH | GPL_RS | GPL_CB), GD(6, 11, GPL_ALL) | GPL_SWAP,   /* JAZZ (its bombs) HIP HOP EXPLORE */
+    GD(0, 0, GPL_ALL),   /* MINIMAL TECHNO */
+    GD(14, 15, GPL_ALL),   /* HARD TECHNO */
+    GD(14, 15, GPL_HAT | GPL_RS | GPL_CB | GPL_TM),   /* HARD BASS */
+    GD(7, 15, GPL_ALL) | GPL_SWAP,   /* HOUSE */
+    GD(3, 10, GPL_ALL) | GPL_SWAP,   /* DEEP HOUSE */
+    GD(6, 14, GPL_ALL) | GPL_SWAP,   /* TECH HOUSE */
+    GD(7, 10, GPL_OH | GPL_RS | GPL_CB),   /* TRIBAL */
+    GD(0, 0, 0),   /* CUMBIA */
+    GD(0, 0, GPL_OH | GPL_RS | GPL_CB | GPL_TM),   /* REGGAETON */
+    GD(0, 0, GPL_OH | GPL_RS | GPL_CB),   /* DEMBOW */
+    GD(3, 7, GPL_HAT | GPL_OH | GPL_RS | GPL_TM),   /* ELECTRO */
+    GD(3, 14, GPL_OH | GPL_RS | GPL_CB | GPL_TM),   /* BREAKBEAT */
+    GD(7, 13, GPL_ALL),   /* DRUM & BASS */
+    GD(6, 13, GPL_ALL),   /* IDM GLITCH */
+    GD(14, 15, GPL_RS | GPL_CB),   /* EBM */
+    0,   /* FUGA */
+    GD(3, 7, GPL_HAT | GPL_OH | GPL_TM) | GPL_SWAP,   /* TECHNO ROCK */
+    GD(3, 13, GPL_RS | GPL_TM),   /* PHONK */
+    GD(10, 13, GPL_RS),   /* BAILE FUNK */
+    GD(3, 13, GPL_OH | GPL_RS | GPL_CB),   /* HIP HOP */
+    GD(6, 11, GPL_ALL) | GPL_SWAP,   /* EXPLORE */
 };
 /* (V10.6z10) the IDM throws' breaks (GSP_EDIT 1 .. 3: AMBIENT, WEIRD, GLITCH): half the throws one of three others */
 static const uint8_t IDM_ALT[3][3] = {{DM_BOOMBAP, DM_FUNKY, DM_THINK}, {DM_AMEN, DM_FUNKY, DM_THINK}, {DM_BREAKS, DM_FUNKY, DM_THINK}};

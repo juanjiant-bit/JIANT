@@ -579,7 +579,7 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
            p[P_E3] - 64 + DXO_DEC[L->dm & 3u] + ((hitfx&DXF_LONG)?36:0),
            dw_ktone + DXO_TON[L->dm & 3u] + t->pfx_pit / 12, p[P_E4] - 64 + DXO_TON[L->dm & 3u] + ((hitfx&DXF_NOISE)?32:0),
            (hitfx&DXF_FOLD)&&p[P_E6]<80 ? 80 : p[P_E6], p[P_E5], y, n,
-           p[P_E2] ? dw_fb_gain(p[P_E2], &L->x) : 0u);   /* (FEEDBK) */
+           clamp(p[P_E2], 0, 127) * 6);                 /* (WT POS: every pad's place, once a block) */
     PROF_ADD(PQ_DALL, q0);                               /* (BYTE, CPU: ABOUT's DRUM-W timing) */
     if (p[P_E1] > 0) {                                   /* (BYTE 0.16) ATTACK: the hit's rise, linear over T half-rate samples */
         uint32_t T = (uint32_t)p[P_E1] * (uint32_t)p[P_E1] / 4u + 8u, a0 = L->x.dwage >= n ? L->x.dwage - n : 0u, i;
@@ -761,10 +761,10 @@ static const engine_t ENG_DRUM = {
         {"MORPH", F_PCT, 0, 127, 64, 0},
         {"ATTACK", F_PCT, 0, 127, 0, 0},            /* (BYTE 0.16, the owner: "ATTACK as an ADSR's"): every hit's rise, 0 struck
                                                          * at once .. 127 ~0.2 s (was TUNE: a pad's own PITCH) */
-        {"FEEDBK", F_PCT, 0, 127, 0, 0},            /* (DRUM-W, the owner: "WAVE feels like FM with a low rate on the pitch"):
-                                                         * each pad's oscillator fed back into its own phase, 0 clean ..
-                                                         * warm, grit, noise; the hit's level on it. Was WAVE (the places
-                                                         * and the noise's cutoff: now the kit's, dw_ktone) */
+        {"WT POS", F_PCT, 0, 127, 0, 0},            /* (v1.2, was FEEDBK: the same slot E3, a project's FEEDBK read as WT
+                                                         * POS) every pad's place in its tables moved by as much (x 6 of
+                                                         * 768), folded back at the table's end; 0 as written (drumx_voice.c
+                                                         * dw_body). Before: WAVE, then FEEDBK */
         {"DECAY", F_PCT, 0, 127, 64, 0},
         {"NOISE", F_PCT, 0, 127, 64, 0},
         {"STRIKE", F_PCT, 0, 127, 0, 0},            /* (DRUM-W: the hit struck further into the tables; was MOD ENV) */             /* (JIANT: was ACC; 0.6.36: was FM, a fixed FM: the FM struck

@@ -194,7 +194,7 @@ static void dw_mod_box(const dw_lane_t *D, int lfo, int32_t x, int32_t y, int32_
 }
 static const char DW_PADS[] = "KICK\0SNARE\0CLAP\0HAT C\0HAT O\0TOM\0RIM\0BELL";   /* (v1.1b5: packed, str_nth) */
 #define DW_PAD(k) str_nth(DW_PADS, (unsigned)(k))
-static const char DW_LPS[] = "FEEDBK\0MORPH\0DECAY\0STRIKE\0ATTACK\0FOLD\0GAIN\0CUTOFF";   /* (PLAY's, COLOR's:
+static const char DW_LPS[] = "WT POS\0MORPH\0DECAY\0STRIKE\0ATTACK\0FOLD\0GAIN\0CUTOFF";   /* (PLAY's, COLOR's:
                                                          * the kit's, DW_PL DW_CO) */
 #define DW_LP(k) str_nth(DW_LPS, (unsigned)(k))
 static const uint8_t DW_PL[4] = {P_E2, P_E0, P_E3, P_E5}, DW_CO[4] = {P_E1, P_E6, P_E7, P_FCUT};
@@ -250,7 +250,8 @@ static void dw_panel(void)
  *   SHAPE  PAD STRUCT AMOUNT RATIO                        COLOR  ATTACK FOLD GAIN CUTOFF (the kit's)
  *   MOVE   PAD ENV DECAY LFO                              MIX    PAD LEVEL STEREO METAL
  * BODY and NOISE edit the patch sounding: A with MORPH under the middle, B over it */
-enum { DWP_PLAY = 20, DWP_WAVE, DWP_SHAPE, DWP_MOVE, DWP_BODY, DWP_NOISE, DWP_COLOR, DWP_MIX };
+enum { DWP_PLAY = 20, DWP_WAVE, DWP_SHAPE, DWP_MOVE, DWP_BODY, DWP_NOISE, DWP_COLOR, DWP_MIX, DWP_SEND };
+static const char N_DWB[] = "OFF\0CHO\0DLY\0REV";   /* (v1.2 SEND) a pad's bus (eng_drum.c DXS_BUS) */
 static const uint8_t DW_TYPE[10][2] = {{DWN_WHITE, DXF_HP}, {DWN_WHITE, DXF_BP}, {DWN_WHITE, DXF_LP}, {DWN_PINK, DXF_BP}, {DWN_PINK, DXF_LP},
                                        {DWN_BROWN, DXF_LP}, {DWN_VIOLET, DXF_HP}, {DWN_VIOLET, DXF_BP}, {DWN_RESON, DXF_BP}, {DWN_RESON, DXF_HP}};
 static const char N_DWTY[] = "WHT HP\0WHT BP\0WHT LP\0PNK BP\0PNK LP\0BRN LP\0VIO HP\0VIO BP\0RES BP\0RES HP";   /* (str_nth: a text each, no pointer each) */
@@ -300,6 +301,17 @@ static void dw_knob(uint32_t pn, uint32_t k, int32_t s)
     }
     case DWP_MIX * 4u + 1u: p[P_LN0 + (dx_ui_lane & 7u)] = (int16_t)clamp(p[P_LN0 + (dx_ui_lane & 7u)] + ac, 0, 127); break;
     case DWP_MIX * 4u + 2u: p[P_DXIMG] = (int16_t)clamp(p[P_DXIMG] + ac, 0, 127); break;
+    case DWP_SEND * 4u + 1u: {                          /* (v1.2) BUS: OFF CHO DLY REV, the amount kept */
+        uint32_t sn = dx_snd[dx_ui_lane & 7u], b = (uint32_t)clamp((int32_t)DXS_BUS(sn) + st, 0, 3);
+        dx_snd[dx_ui_lane & 7u] = (uint8_t)(b << 6 | (b ? (DXS_AMT(sn) ? (uint32_t)DXS_AMT(sn) : 24u) : 0u));
+        break;
+    }
+    case DWP_SEND * 4u + 2u: {                          /* .. AMOUNT 0..63 (turned on OFF: into the REVERB) */
+        uint32_t sn = dx_snd[dx_ui_lane & 7u], b = DXS_BUS(sn) ? DXS_BUS(sn) : 3u;
+        dx_snd[dx_ui_lane & 7u] = (uint8_t)(b << 6 | (uint32_t)clamp(DXS_AMT(sn) + ac, 0, 63));
+        break;
+    }
+    case DWP_SEND * 4u + 3u: dw_ktone = (int8_t)clamp((int32_t)dw_ktone + ac, -64, 63); break;   /* (v1.2) the kit's TONE */
     case DWP_MIX * 4u + 3u: dx_tone = (uint8_t)((dx_tone & 0xF0u) | (uint32_t)clamp((int32_t)DX_TONE_BP(dx_tone) + st, 0, 15)); break;
     }
 }
@@ -349,6 +361,15 @@ static void dw_cards(uint32_t pn)
         fmt_int(val, v[DXP_COLOR]); hot_gauge_column(2, "CUTOFF", val, v[DXP_COLOR] * 1000 / 127);
         hot_gauge_column(3, "TYPE", str_nth(N_DWTY, dw_type_ix(L, D)), (int32_t)dw_type_ix(L, D) * 111);
         break;
+    case DWP_SEND: {                                    /* (v1.2) the pad's SEND: BUS, AMOUNT, the kit's TONE */
+        uint32_t sn = dx_snd[dx_ui_lane & 7u], b = DXS_BUS(sn);
+        hot_gauge_column(1, "BUS", str_nth(N_DWB, b), (int32_t)b * 333);
+        fmt_int(val, b ? DXS_AMT(sn) * 100 / 63 : 0);
+        gauge_column(2, "AMOUNT", b ? val : "OFF", b ? VAL(2u) : T_DIM, b ? DXS_AMT(sn) * 1000 / 63 : 0);
+        fmt_int(val, (int32_t)dw_ktone + 64); hot_gauge_column(3, "TONE", val, ((int32_t)dw_ktone + 64) * 1000 / 127);   /* (v1.2: the
+                                                         * kit's TONE, dw_ktone, the project's 'D' 'B') */
+        break;
+    }
     default:                                            /* MIX */
         fmt_int(val, p[P_LN0 + (dx_ui_lane & 7u)]); hot_gauge_column(1, "LEVEL", val, p[P_LN0 + (dx_ui_lane & 7u)] * 1000 / 127);
         fmt_int(val, p[P_DXIMG]); hot_gauge_column(2, "STEREO", val, p[P_DXIMG] * 1000 / 127);
@@ -609,13 +630,15 @@ static void dw_color_panel(void)
     }
 }
 /* MIX: the eight levels hot as they are, the pad edited framed, the STEREO's spread under them */
-static void dw_mix_panel(void)
+static void dw_mix_panel(uint32_t snd)                  /* (v1.2: snd, SEND's: each pad's amount, by its bus) */
 {
     uint32_t k;
     for (k = 0; k < 8u; k++) {
-        int32_t x = 6 + (int32_t)k * 29, lv = TSEL->p[P_LN0 + k], h = lv * 80 / 127, on = (dw_live[k] & 0x8000) != 0;
+        uint32_t sn = dx_snd[k], b = DXS_BUS(sn);
+        int32_t x = 6 + (int32_t)k * 29, lv = snd ? (b ? DXS_AMT(sn) * 2 : 0) : TSEL->p[P_LN0 + k], h = lv * 80 / 127, on = (dw_live[k] & 0x8000) != 0;
         cv_rect(x, 12, 24, 82, T_SURF);
-        cv_rect(x + 2, 92 - h, 20, h, heat_col(on ? 245 : 60 + lv));
+        cv_rect(x + 2, 92 - h, 20, h, snd ? (b == 3u ? heat_col(on ? 250 : 200) : b == 2u ? ux_mix(T_SURF, T_THEME, on ? 100 : 75) : heat_col(on ? 160 : 110)) : heat_col(on ? 245 : 60 + lv));
+        if (snd && b) cv_text(x + 8, 16 - AF_S_CAP_Y, &AF_S, str_nth("C\0D\0R", b - 1u), T_TEXT);
         if (k == (dx_ui_lane & 7u)) cv_frame(x, 12, 24, 82, heat_col(220));
         cv_text(x + 4, 98 - AF_S_CAP_Y, &AF_S, DX_LANE_ABBR[k], k == (dx_ui_lane & 7u) ? T_TEXT : T_DIM);
     }
@@ -630,7 +653,7 @@ static void dw_panel2(uint32_t pn)
     case DWP_BODY: dw_body_panel(L, v); break;
     case DWP_NOISE: dw_noise_panel(L, D, v); break;
     case DWP_COLOR: dw_color_panel(); break;
-    case DWP_MIX: dw_mix_panel(); break;
+    case DWP_MIX: case DWP_SEND: dw_mix_panel(pn == DWP_SEND); break;
     default:
         dw_panel();                                     /* WAVE SHAPE MOVE: the table in depth */
         if (pn == DWP_SHAPE) { cv_rect(160, 14, 76, 84, T_BG); cv_text(160, 22 - AF_S_CAP_Y, &AF_S, str_nth(N_DWS, D->str % DWS_N), heat_col(220)); dw_shape_box(D, 160, 32); }

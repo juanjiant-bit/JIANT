@@ -89,6 +89,7 @@ static const ng_t CG_HOME[] = {
 static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
                               NV("TIME", 0, 0, 0),   /* (v1.1b11) MATH's TIME RTRG CAOS, after MOTION (its EDIT 2) */
                               NV("USER", 0, 0, 0),   /* (v1.1b12) WAVE USER's seeds */
+                              NV("MORPH", 0, 0, 0),   /* (v1.2) MATH BYTE / FLOAT's ALGO B, MORPH */
                               NV("UNISON", 0, 0, 1), NV("FRAMES", 0, 0, 1),
                               NV("WSEQ", 0, 0, 1),   /* (waveframes) WAVE's */
                               NV("COLONY", 0, 0, 0),   /* (v1.1b9: HIVE's third; its fourth MOTION, FUNC's name) */
@@ -103,7 +104,7 @@ static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
                                                          * PLAY, was VOICE (the engine's name too); STEREO's IMAGE on PLAY 2) */
 static const ng_t CG_SYN[] = {{"SOUND", 0}, {"TONE", 0}, {"FOCUS", 0}, {"PLAY", 0}};
 static const nv_t CE_DRM[] = {NV("PLAY", 0, 0, 2), NV("WAVE", 0, 1, 2), NV("SHAPE", 0, 1, 2), NV("MOVE", 0, 1, 2), NV("BODY", 0, 1, 2),
-                              NV("NOISE", 0, 1, 2), NV("COLOR", 0, 2, 2), NV("MIX", 0, 2, 2)};   /* (DRUM-W: its own eight; the kit's
+                              NV("NOISE", 0, 1, 2), NV("COLOR", 0, 2, 2), NV("MIX", 0, 2, 2), NV("SEND", 0, 2, 2)};   /* (DRUM-W: its own eight; the kit's
                                                          * old pages, LEVELS, VOICES, KIT LFO, out of the way) */
 static const ng_t CG_DRM[] = {{"PLAY", 0}, {"PAD", 0}, {"KIT", 0}};
 enum { LV_PAT, LV_BAR, LV_STEP, LV_N };                 /* SEQ's pictures: the bars, the roll, the step large */

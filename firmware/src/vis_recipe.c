@@ -18,7 +18,11 @@ enum { VD_TWIST, VD_FOLD, VD_MIRROR, VD_POLAR, VD_MELT, VD_SCAN, VD_N };
 enum { VB_THERM, VB_SUM, VB_MIX };                                   /* thermal pulse, colour sum, thermal + wire */
 enum { VP_AUTO, VP_THERM, VP_HUD, VP_TRACKS, VP_ICE, VP_AMBER, VP_N };
 enum { VE_WAVE, VE_MATH, VE_FUNC, VE_BANK, VE_DRUMW, VE_HIVE, VE_CLAY, VE_FX };   /* the engine mask's bits */
-#define VIS_GENRES 27u                                               /* gen_tables.c GENRE; 27 (or more): none (EXPLORE) */
+#define VIS_GONE (1u << 14 | 1u << 15 | 1u << 16 | 1u << 18 | 1u << 20 | 1u << 22 | 1u << 25)   /* (v1.2b1) GEN's genres
+                                                                      * retired, by v1.1's places: IDM AMBIENT 14, IDM WEIRD 15, KRAUT
+                                                                      * 16, NEO CLASSIC 18, ELECTRO METAL 20, DREAM POP 22, JAZZ 25 */
+#define VIS_GENRES 27u                                               /* gen_tables.c GENRE as v1.1 had it (JAZZ 25, retired in
+                                                                      * v1.2b1: ui_vis.c vis_gen_set); 27 (or more): none (EXPLORE) */
 typedef struct {
     uint8_t content, fam, mood, blend, pal, mix, react, lis;         /* lis: the Lissajous a:b (VIS_LIS) */
     uint8_t skel[4], over[4];                                        /* sections A..D (over: VI_NONE none) */

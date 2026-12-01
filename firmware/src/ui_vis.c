@@ -85,6 +85,8 @@ static VNI void vis_song(uint32_t *o)
 static VNI void vis_gen_set(uint32_t seed, uint32_t genre, uint32_t energy)   /* (gen.c: a piece made; its recipe byte 0) */
 {
     vis_id[0] = (uint8_t)seed; vis_id[1] = (uint8_t)(seed >> 8);
+    genre = gi_v11(genre);                              /* (v1.2b1) by v1.1's places (GEN's retired genres' kept: VIS_GONE):
+                                                         * a project's stored genre the same visuals */
     vis_id[2] = (uint8_t)((genre < VIS_GENRES ? genre : VIS_GENRES) + 1u);
     vis_id[3] = (uint8_t)(energy > 100u ? 100u : energy);
     vis_id[4] = 0;

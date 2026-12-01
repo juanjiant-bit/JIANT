@@ -703,8 +703,9 @@ static int page_visible(uint32_t i)
                                                          * kept, no title (params.c PAGES; V10.7.32: KEY SPLIT, KEY SPLIT 2,
                                                          * ENV > STAGE out, core.h) */
         return 0;
-    if (PAGES[i].id[0] == P_E2 && PAGES[i].id[1] == P_UGB)   /* (v1.1b12) USER: a MATH part's on WAVE USER */
-        return te == ENGI_LOFI && TSEL->p[P_E1] == RW_USER;
+    if (PAGES[i].id[0] == P_E2 && PAGES[i].id[1] == P_UGB)   /* (v1.1b12) USER: a MATH part's on WAVE USER; (v1.2) MORPH:
+                                                         * on BYTE, FLOAT */
+        return te == ENGI_LOFI && (TSEL->p[P_E1] == RW_USER) == (PAGES[i].id[2] == P_E3);
     if (sys_load == LOAD_ECO && ((PAGES[i].graph == GR_SLCR || PAGES[i].graph == GR_SLPIT) ||
                                  (PAGES[i].fam == FAM_FX && PAGES[i].id[0] == G_CRATE)))
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
@@ -2150,9 +2151,9 @@ static uint32_t dx_pagen(const page_t *pg)            /* SOUND 1..3; (0.5.1) X-M
 {
     if (pg->title[0] == 'F') return pg->title[4] == ' ' ? 10u : 9u;
     {                                                 /* (DRUM-W, its own pages: ui_dx.c DWP_*) */
-        static const char *const T[8] = {"PLAY", "WAVE", "SHAPE", "MOVE", "BODY", "NOISE", "COLOR", "MIX"};
+        static const char *const T[9] = {"PLAY", "WAVE", "SHAPE", "MOVE", "BODY", "NOISE", "COLOR", "MIX", "SEND"};
         uint32_t k;
-        for (k = 0; k < 8u; k++) if (str_eq(pg->title, T[k])) return 20u + k;
+        for (k = 0; k < 9u; k++) if (str_eq(pg->title, T[k])) return 20u + k;
     }
     if (pg->title[0] == 'K')                          /* (V10.7.33: KIT LFO, was X-MOD) */
         return 4u;

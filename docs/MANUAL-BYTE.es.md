@@ -70,7 +70,7 @@ La v1.0 (2026-11-27) es la primera versión publicada de JIANT BYTE. Lo nuevo de
 - **GAIN en todos los motores** (EDIT › MORE, KNOB 4: 0 a +12 dB, limpio) y **KEY TRK NOTE** en el filtro (el corte en el
   semitono, el pico de la resonancia en la nota).
 - **GEN**: **GEN 4** con **MOOD** (de **CALM** a **DANCE**) y **RADIO** (al terminar una pieza arranca la siguiente);
-  CALM más corto y suave, **EXPLORE** más musical, el bajo debajo de la batería, **JAZZ**, y movimiento entre las
+  CALM más corto y suave, **EXPLORE** más musical, el bajo debajo de la batería, y movimiento entre las
   secciones en todos los géneros.
 - **SCL › HARMONY**: una progresión que siguen todas las fuentes melódicas, con **EXTENS** y progresiones de jazz. Ver
   [Escala y acordes](#escala-y-acordes-scl).
@@ -494,6 +494,7 @@ Las páginas cambian según el tipo.
 | FORMULA | CHIP | WAVE | ALGO | VAR |
 | MOTION | MOTION | GRIT (BYTE) / FEEDBK (FLOAT) | BEND | LOOP |
 | TIME | TIME | RTRG | CAOS | SPEED |
+| MORPH | ALGO | ALGO B | MORPH | — |
 
 - **CHIP**: la resolución. BYTE: **4BIT, 4B/2** (4 bits sostenidos dos muestras), **8BIT, 1BIT**. FLOAT: **4BIT, 4B/2,
   FULL** (suave, el de fábrica), **1BIT**.
@@ -503,6 +504,9 @@ Las páginas cambian según el tipo.
   paso), después **1/32** hasta **4** compases, rectos, con puntillo (.) y tresillos (T).
 - **GRIT** (BYTE): las muestras sostenidas más tiempo, un reductor de frecuencia. **FEEDBK** (FLOAT): la salida vuelve al
   tiempo de la fórmula, de un brillo a un caos.
+- **MORPH** (v1.2b1): una segunda fórmula del mismo banco (**ALGO B**) y la mezcla de A a B (**MORPH**; en 0 suena A
+  sola, como antes). En BYTE es un crossfade simple; en FLOAT, B se calcula una muestra de cada 8 (con la línea entre
+  ellas) y FEEDBK actúa sólo sobre A. Usa los lugares de SEED B y MUTA de USER, que BYTE y FLOAT no usaban.
 - **BEND**: dobla el tiempo de la fórmula.
 - **LOOP**: encierra el tiempo en una ventana corta que se repite con la nota: la evolución larga de la fórmula queda
   como un tono afinado. Con TIME en **SYNC**, los primeros valores son divisiones musicales (**4 BAR, 2 BAR, 1 BAR, 1/2,
@@ -782,7 +786,7 @@ Las páginas van en tres grupos: **PLAY** (todo el kit), **PAD** (un pad: KNOB 1
 
 | Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
-| PLAY | FEEDBK | MORPH | DECAY | STRIKE |
+| PLAY | WT POS | MORPH | DECAY | STRIKE |
 | WAVE | PAD | TABLE A | POS | TABLE B |
 | SHAPE | PAD | STRUCT | AMOUNT | RATIO |
 | MOVE | PAD | ENV | DECAY | LFO |
@@ -790,12 +794,11 @@ Las páginas van en tres grupos: **PLAY** (todo el kit), **PAD** (un pad: KNOB 1
 | NOISE | PAD | NOISE | CUTOFF | TYPE |
 | COLOR | ATTACK | FOLD | GAIN | CUTOFF |
 | MIX | PAD | LEVEL | STEREO | METAL |
+| SEND | PAD | BUS (OFF, CHO, DLY, REV) | AMOUNT | TONE (el tono del kit) |
 
-- **PLAY**: perillas para todo el kit mientras toca. **FEEDBK** realimenta la salida de cada pad en la fase de su propia
-  tabla, como el feedback de un operador FM: en 0 el kit suena limpio, tal como fue diseñado; hacia 40 el bombo y el tom
-  se calientan (más armónicos, la misma nota), hacia 80 raspan y en 127 se vuelven casi ruido. Pesa más en el golpe y
-  algo menos en la cola (sigue el nivel del golpe), y en los hats y las palmas, que son sobre todo ruido, se nota poco.
-  Nunca se desboca: la salida no pasa del nivel de siempre. **MORPH** lleva cada pad de su lado A a su lado B.
+- **PLAY**: perillas para todo el kit mientras toca. **WT POS** (v1.2b1, antes FEEDBK) corre a la vez el lugar de cada pad
+  en sus tablas (y el de su lado B), plegándose al final de la tabla; en 0 el kit suena tal como fue diseñado. Es destino
+  de la matriz. **MORPH** lleva cada pad de su lado A a su lado B.
 - **WAVE**: las dos tablas del pad y dónde está su posición (**POS**). Cada kit de fábrica trae además su propio
   **tono** (cuánto corre las posiciones y aclara el ruido de todos los pads), fijo y guardado con el kit en el proyecto:
   antes lo movía la perilla WAVE de PLAY, que sonaba como un FM lento sobre la afinación (ver abajo).
@@ -823,7 +826,9 @@ ellas cambia el índice de modulación y qué parcial domina (en el bombo, de ~4
 y en los pads con ruido de pasabanda o resonante (caja, rim) mover el corte es mover un pico afinado: todo eso se oía
 como un FM lento sobre la altura en cada pad. Ahora esa perilla es **FEEDBK** y el lugar queda donde lo puso el kit.
 Un proyecto anterior abre sonando igual: el WAVE que tenía su pista DRUM-W pasa a ser el tono del kit y FEEDBK empieza en
-0. Un preset de usuario de DRUM-W anterior carga con FEEDBK en 0.
+0. Un preset de usuario de DRUM-W anterior carga con FEEDBK en 0. Desde la v1.2b1 esa perilla es **WT POS**: el valor de
+FEEDBK de un proyecto se lee como WT POS. La página **SEND** volvió: el envío de cada pad (BUS y AMOUNT) y, en KNOB 4, el
+**TONE** del kit.
 
 ### 4.5 Las páginas comunes
 
@@ -999,8 +1004,10 @@ HOME). Son cuatro páginas: **SELECT** pasa de una a otra, **KNOB 1–4** fijan 
 
 - **GENRE**: **EXPLORE** (ningún género, todas las reglas rotas; así arranca al encender), **RANDOM** (a veces un mutante
   de dos géneros) o uno de: MINIMAL TECHNO, HARD TECHNO, HARD BASS, HOUSE, DEEP HOUSE, TECH HOUSE, TRIBAL, CUMBIA,
-  REGGAETON, DEMBOW, ELECTRO, BREAKBEAT, DRUM & BASS, IDM GLITCH, IDM AMBIENT, IDM WEIRD, KRAUT, EBM, NEO CLASSIC, FUGA,
-  ELECTRO METAL, TECHNO ROCK, DREAM POP, PHONK, BAILE FUNK, JAZZ, HIP HOP. El género queda elegido entre visitas.
+  REGGAETON, DEMBOW, ELECTRO, BREAKBEAT, DRUM & BASS, IDM GLITCH, EBM, FUGA, TECHNO ROCK, PHONK, BAILE FUNK, HIP HOP. El
+  género queda elegido entre visitas. (v1.2b1: IDM AMBIENT, IDM WEIRD, KRAUT, NEO CLASSIC, ELECTRO METAL, DREAM POP y JAZZ
+  salieron para hacer lugar; RANDOM sortea como antes y donde caía uno de ellos toma el siguiente; el bajo ácido de
+  BREAKBEAT es ahora un patrón.)
 - **DRUMS, BASS, CHORDS, ARP, LEAD**: cada parte **OFF**, 10–100 % o **AUTO** (lo que pide el género). OFF queda apagada.
 - **ENERGY** empuja tempo, densidad y calor; **COMPLEX** la complejidad; **SWING** y **HUMAN** el groove.
 - **FORM**: **LOOP** (un loop), **PARTS** (partes A B A C en ARRANGE), **SONG** (un tema con plan: intro, build, drop,

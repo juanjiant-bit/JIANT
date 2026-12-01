@@ -148,10 +148,11 @@ int main(void)
     part(0, ENGI_FUNC, FUNC_BANK - 1u); part(1, ENGI_FUNC, FUNC_BANK - 1u);
     hold2(0); hold2(1);
     for (k = 0; k < FB_N; k++) {
-        trk[0].p[P_E2] = (int16_t)k; trk[0].p[P_E3] = (int16_t)((k * 7u + 3u) % FB_N); trk[0].p[P_E4] = (int16_t)(k * 3u % 128u);
-        trk[1].p[P_E3] = (int16_t)k; trk[1].p[P_E4] = 64;
+        uint32_t b0 = (k * 7u + 3u) % FB_N;               /* (v1.2 FUSE: the bank's formulas its 21 .. 65) */
+        trk[0].p[P_E2] = (int16_t)(k + FVM_NRECIPE + 1u); trk[0].p[P_E3] = (int16_t)(b0 + FVM_NRECIPE + 1u); trk[0].p[P_E4] = (int16_t)(k * 3u % 128u);
+        trk[1].p[P_E3] = (int16_t)(k + FVM_NRECIPE + 1u); trk[1].p[P_E4] = 64;
         blocks(6);
-        if (wave_id_b[0] != (0x8000u | (uint32_t)trk[0].p[P_E3]) || wave_id_b[1] != (0x8000u | k)) break;
+        if (wave_id_b[0] != (0x8000u | b0) || wave_id_b[1] != (0x8000u | k)) break;
     }
     ccheck("BANK's B published by the main loop for every FORM B (fvm_serve), the part's voices faded into it", k == FB_N);
     scen("FUNC BANK, every FORM A / FORM B / MORPH, two parts", a0, c0, rms_acc);

@@ -105,7 +105,7 @@ BTAPP_FN static uint32_t gls_hear(uint32_t span, uint16_t (*w)[12], uint16_t (*b
     gs.root = (int16_t)(bk % 12u); gs.scale = (int16_t)GLS_MODE(bk / 12u);
     for (j = 0, l = 0; l < 12u; l++) if ((SCALE_MASK[gs.scale] >> l) & 1u) gs.sc[j++] = (uint8_t)l;
     gs.pal = 0x7Fu;
-    gs.hx = (uint8_t)(HXF(gs.hx) == HF_JAZZ ? HF_JAZZY : HXF(gs.hx));   /* (no colour of GEN's over the loop's chords) */
+    gs.hx = (uint8_t)HXF(gs.hx);   /* (no colour of GEN's over the loop's chords) */
     gs.cst = seg;
     return ns;
 }
@@ -190,7 +190,7 @@ BTAPP_FN static uint32_t gls_snare(const track_t *t)   /* (BYTE 0.17: gen.c gen_
 static __attribute__((noinline)) uint32_t gen_near(void)
 {
     uint32_t bpm = (uint32_t)song.g[G_BPM], i, n;
-    for (i = 0; i < 32u; i++) { n = gr() % NGENRE; if (bpm + 24u >= GENRE[n].bpm_lo && bpm <= GENRE[n].bpm_hi + 24u) return n; }
+    for (i = 0; i < 32u; i++) { n = gi_pick(gr()); if (bpm + 24u >= GENRE[n].bpm_lo && bpm <= GENRE[n].bpm_hi + 24u) return n; }
     return NGENRE;
 }
 static uint32_t gls_genre(void)

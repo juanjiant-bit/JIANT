@@ -62,7 +62,9 @@ int main(void)
     ui_power_on();
     {   /* MOOD MID: the pieces of the generator before MOOD (c68c3aac), byte for byte; a change to the generator records
          * them again (GEN_MID=1) */
-        static const uint32_t MID[3] = {0x12724c0eu, 0x03d8a853u, 0xba68c751u};   /* (v1.1b9 recorded again, intended: HIVE a
+        static const uint32_t MID[3] = {0x741965bfu, 0x064536cdu, 0xba68c751u};   /* (v1.2b1 recorded again, intended: GEN's
+                                                         * retired genres out of RANDOM's draw and EXPLORE's families; HOUSE
+                                                         * as it was; was 0x12724c0e 0x03d8a853) (v1.1b9 recorded again, intended: HIVE a
                                                          * pad or texture in about one song of four, gen.c gen_sound; was
                                                          * 0x535e3d7a 0x4933a57b 0xc33b4962) (fmgen45 recorded again, intended: JIANT
                                                          * FM V10.8.41 .. 46's JAZZ, rows, envelopes, LFOs, the parts' filter
@@ -239,25 +241,13 @@ int main(void)
             bad += check("MOOD DANCE +25: every piece its drums, the kick on the bar's first and third beats (a half-time's, a break's: its one)", okh);
             bad += check("MOOD DANCE +50: a kick on every beat (a half-time's, a break's: the bar's one); (the owner) the drums under MID's, shorter", okd);
         }
-        {   /* MOOD on the other genres too: every genre, DANCE drums in each piece (FUGA's, none of its own, too); (the
-             * owner) NEO CLASSIC never: no drums in any mood, LOOP PARTS SONG, nor on the radio */
-            uint32_t g, all = 1, neo = 0, nd = 0, f, r;
-            int32_t mo;
+        {   /* MOOD on the other genres too: every genre, DANCE drums in each piece (FUGA's, none of its own, too); (v1.2b1)
+             * NEO CLASSIC, which never had them, retired from GEN */
+            uint32_t g, all = 1;
             grd.mood = 50;
-            for (g = 1; g <= NGENRE; g++) {
-                if (str_eq(GENRE[g - 1u].name, "NEO CLASSIC")) { neo = g; continue; }
-                gp.genre = (uint8_t)g; gp.seed = 77; gen_make(); all &= gs.act[RL_DRUM];
-            }
-            for (mo = -50; mo <= 50; mo += 25)
-                for (f = 0; f < 3u; f++)
-                    for (r = 0; r < 4u; r++) {
-                        gp.genre = (uint8_t)neo; gp.form = (uint8_t)f; gp.seed = (uint16_t)(11u + r * 97u); grd.mood = (int8_t)mo;
-                        grd.on = r & 1u; grd.rn = r & 1u;
-                        gen_make(); nd += gs.act[RL_DRUM] || gs.gi != GI_NEOCL;
-                    }
-            grd.mood = 0; grd.on = 0; grd.rn = 0; gp.genre = 0; gp.form = 0;
-            bad += check("MOOD DANCE: drums in a piece of every genre but NEO CLASSIC", (int)all && neo);
-            bad += check("NEO CLASSIC: no drums in any mood (CALM .. DANCE), any form, on the radio", neo && !nd);
+            for (g = 1; g <= NGENRE; g++) { gp.genre = (uint8_t)g; gp.seed = 77; gen_make(); all &= gs.act[RL_DRUM]; }
+            grd.mood = 0; gp.genre = 0;
+            bad += check("MOOD DANCE: drums in a piece of every genre", (int)all);
         }
     }
     {   /* (the owner: "CALM's pieces too long") CALM -50's PARTS and SONG pieces at most half as long (seconds) as

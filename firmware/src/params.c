@@ -443,8 +443,14 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         return id == P_FKEY && 0 /* (BYTE: never) */ ? &FKEYA_DESC : m == 2u ? &FN_DESC[6] : m == 1u ? &FN_DESC[7] :
                &FN_DESC[id - P_FKEY];
     }
-    if (en == &ENG_LOFI && (id == P_UGB || id == P_UGM))   /* (v1.1b12) USER's SEED B, MUTA (usergen.c) */
-        return &UG_DESC[id == P_UGM];
+    if (en == &ENG_LOFI && (id == P_UGB || id == P_UGM))   /* (v1.1b12) USER's SEED B, MUTA (usergen.c); (v1.2) BYTE's and
+                                                         * FLOAT's ALGO B (ALGO's names), MORPH (eng_lofi.c lofi_mb) */
+    {
+        static param_desc_t ab;                         /* (ALGO's, its own name) */
+        if (t->p[P_E1] == RW_USER || id == P_UGM) return t->p[P_E1] == RW_USER ? &UG_DESC[id == P_UGM] : &MORPH_DESC;
+        ab = *lofi_desc(t, 2u); ab.label = "ALGO B";
+        return &ab;
+    }
     if (en == &ENG_FUNC && func_pdesc(id))            /* (funcplay) FUNC's GROOVE and LAYERS (core.h P_FDEN ..) */
         return func_pdesc(id);
     if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
@@ -1013,7 +1019,8 @@ static const page_t PAGES[] = {
                                                          * SPEED, fp_kp's as FUNC's: not a track parameter) */   /* (v1.1b11, as JIANT FM V10.8.77) MATH's SOUND
                                                          * after MOTION: TIME (LOCK KEY SYNC FIJO), RTRG (MORE's too), CAOS
                                                          * (JIANT BYTE: was the CAOS page, out of every chain) */
-    {"USER", FAM_EDIT, SC_TRACK, GR_NONE, {P_E2, P_UGB, P_E3, P_UGM}},   /* (v1.1b12) MATH WAVE USER's mixed seeds: SEED A
+    {"USER", FAM_EDIT, SC_TRACK, GR_NONE, {P_E2, P_UGB, P_E3, P_UGM}},
+    {"MORPH", FAM_EDIT, SC_TRACK, GR_NONE, {P_E2, P_UGB, P_UGM, 0xFF}},   /* (v1.2) MATH BYTE / FLOAT: ALGO, ALGO B, MORPH */   /* (v1.1b12) MATH WAVE USER's mixed seeds: SEED A
                                                          * SEED B MEZCLA MUTA (usergen.c; ui.c page_visible) */
     {"GAIN", FAM_EDIT, SC_TRACK, GR_NONE, {P_KEY, P_E7, 0xFF, 0xFF}},   /* (JIANT BYTE) DRUM-X: GAIN and DRIVE, the kit's power */
     {"" /* MORPH */, FAM_EDIT, SC_TRACK, GR_MORPH_, {P_MORPH, P_DRIFT, 0xFF, 0xFF}},   /* (0.6.45) ANALOG PHASE LOFI: the wave morphs;
@@ -1043,7 +1050,7 @@ static const page_t PAGES[] = {
     {"TONE", FAM_EDIT, SC_TRACK, GR_NONE, {P_FKEY, ID_CRU, ID_LIF, 0xFF}},   /* (V10.7.35, the owner: was FILTER 3 and VOICES 3,
                                                          * a knob or two each) KEY TRK, CRUSH, LIFE. (filter2-mod) KEY: the keyboard tracking (was
                                                          * FILTER 2's first: DRIVE stays FILTER's, the knob of its power) */
-    {"PLAY", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},    /* (DRUM-W, ui_dx.c dw_knob) the kit: FEEDBK MORPH DECAY STRIKE */
+    {"PLAY", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},    /* (DRUM-W, ui_dx.c dw_knob) the kit: WT POS MORPH DECAY STRIKE */
     {"WAVE", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},    /* .. a pad: PAD TABLE A POS TABLE B */
     {"SHAPE", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* .. PAD STRUCT AMOUNT RATIO */
     {"MOVE", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},    /* .. PAD ENV DECAY LFO */
@@ -1052,7 +1059,7 @@ static const page_t PAGES[] = {
     {"COLOR", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* .. the kit: ATTACK FOLD GAIN CUTOFF (BYTE 0.16) */
     {"MIX", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},     /* .. PAD LEVEL STEREO METAL */
     {"SOUND 3", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (JIANT 0.4) MODE, the pitch modulation, DRIVE */
-    {"SOUND 4", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (JIANT 0.6.54) LAYER, FEEDBK, SEND */
+    {"SEND", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (v1.2, was SOUND 4) PAD BUS AMOUNT TONE */
     {"LEVELS", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, P_LN3}},   /* DRUM only: the sounds' levels (was LANES) */
     {"LEVELS 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN4, P_LN5, P_LN6, P_LN7}},
     {"" /* OP1 ENV */, FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_REL}},

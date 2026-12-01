@@ -259,14 +259,6 @@ static __attribute__((noinline)) void dw_mods(dx_voice_t *v, uint32_t ln, uint32
     o[0] += e;
     o[1] += e;
 }
-/* (FEEDBK) the knob (a track's EDIT 3) as dw_body's phase gain on hit v's smoothed output (+-65534): ~1 turn at 127,
- * half of it the hit's level (Q30; a new hit's full): warm .. grit .. noise on the hit, its tail a little cleaner. 0:
- * none. (Once a block, in the flash: the RAM code's room) */
-static __attribute__((noinline)) uint32_t dw_fb_gain(int32_t knob, const dx_voice_t *v)
-{
-    uint32_t fb = (uint32_t)clamp(knob, 0, 127), ea = v->live ? (uint32_t)v->ea : 1u << 30;
-    return (fb * (fb + 127u) * 2u * (16384u + (ea >> 16))) >> 15;
-}
 /* (DRUM-W) a pad's body, n half-rate samples into y: its places this block (POS, B POS and the modulators' oa, ob),
  * the frames there, then A and B by the STRUCTURE (B's AMOUNT and gofs), at the oscillator's gain (ga + dga, Q23) */
 static __attribute__((noinline)) void dw_body(dx_voice_t *v, uint32_t ln, int32_t *y, uint32_t n, int32_t inc, int32_t dinc,
@@ -275,18 +267,18 @@ static __attribute__((noinline)) void dw_body(dx_voice_t *v, uint32_t ln, int32_
     const dw_lane_t *D = &dw_kit[ln];
     uint32_t ph = v->ph, ph2 = v->ph2, i, st, stb, rq = DW_RAT[D->ratio % DW_NRAT];
     int32_t top = (int32_t)(DW_FR - 1u) * 256, sa, sb, g = clamp((int32_t)D->bamt + mo[2], 0, 127) * 258, dstb;
-    int32_t fs = v->mo;                                  /* (FEEDBK) the output, smoothed (a one-pole, x2: no Nyquist
-                                                          * hunting), into A's phase at kq a block (0: none, bit-exact) */
-    uint32_t kq = (uint32_t)mo[5];
     int16_t ma[DW_N + 1u], mb[DW_N + 1u];
-    sa = clamp(D->pos * top / 127 + mo[0], 0, top);
-    sb = clamp(D->bpos * top / 127 + mo[1], 0, top);
+    sa = D->pos * top / 127 + mo[5];                     /* (WT POS) the part's shift, every pad by as much, folded back
+                                                          * at the table's end (0: none, bit-exact), then the pad's mods */
+    sb = D->bpos * top / 127 + mo[5];
+    sa = clamp((sa > top ? 2 * top - sa : sa) + mo[0], 0, top);
+    sb = clamp((sb > top ? 2 * top - sb : sb) + mo[1], 0, top);
     dw_live[ln] = (uint16_t)(sa | 0x8000);
     dw_frame(ma, D->ta & 15u, sa);
     if (fl.on)                                           /* (LIFE: the cycle playing, its FRAGMENT) */
         for (i = 0; i < DW_N; i++) dw_lcyc[MC_CPU() & 1u][i] = ma[i];
     st = (uint32_t)inc << 4;
-    if (!g && !kq) {                                     /* (B out: A alone; FEEDBK on: MIX's loop, B at 0) */
+    if (!g) {                                            /* (B out: A alone) */
         for (i = 0; i < n; i++, inc += dinc, ga += dga) {
             y[i] = mulq15(DW_RD(ma, ph), ga >> 8);
             ph += (uint32_t)inc << 4;
@@ -300,10 +292,9 @@ static __attribute__((noinline)) void dw_body(dx_voice_t *v, uint32_t ln, int32_
 #define DW_LOOP(BODY) \
     for (i = 0; i < n; i++, inc += dinc, ga += dga, stb += (uint32_t)dstb) { \
         int32_t b = DW_RD(mb, ph2), a, o; \
-        uint32_t p1 = ph + ((uint32_t)inc << 4), pf = ph + (uint32_t)fs * kq; \
+        uint32_t p1 = ph + ((uint32_t)inc << 4), pf = ph; \
         BODY \
         o = clamp(o, -32767, 32767); \
-        fs = o + (fs >> 1); \
         y[i] = mulq15(o, ga >> 8); \
         ph = p1; \
         ph2 += stb; \
@@ -331,7 +322,6 @@ static __attribute__((noinline)) void dw_body(dx_voice_t *v, uint32_t ln, int32_
 #undef DW_LOOP
     v->ph = ph;
     v->ph2 = ph2;
-    v->mo = fs;
 }
 /* one block of lane L's hit v into y (n <= CTL): Q15, peaks near full scale. morph 0..127; tune16 1/16 semitones;
  * dofs / cofs / nofs move DECAY / COLOR / NOISE (-64..63). warp (DRUM's FOLD since JIANT 0.5, was WARP, 0..127): the
@@ -413,7 +403,7 @@ static __attribute__((noinline)) int32_t dx_hands_step(dx_voice_t *v, uint32_t n
 }
 static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *v, int32_t morph, int32_t tune16,
                                              int32_t dofs, int32_t cofs, int32_t nofs, int32_t warp, int32_t fm, int32_t *y,
-                                             uint32_t n, uint32_t feedback)
+                                             uint32_t n, int32_t scan)
 {
     int32_t life_color=0,q[DXP_N], mo[6], p16, depth, ea0, ea1, en1, ep1, og, ng, ga, dga, gn, dgn, kd, inc, dinc, mt, cx;
     uint32_t i, k, flt = (L->mode >> 2) & 3u, ta, tn, tp, kb, inc1;
@@ -540,7 +530,7 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
     if (og) {                                            /* (DRUM-W) the body: its tables */
         const dw_lane_t *D = &dw_kit[ln];
         uint32_t age = v->dwage;
-        mo[5] = (int32_t)feedback;                       /* (FEEDBK) its phase gain (dw_fb_gain) */
+        mo[5] = scan;                                    /* (WT POS) the part's shift of every pad's place, 0 .. 762 */
         { uint32_t q0 = PROF_T(); dw_body(v, ln, y, n, inc, dinc, ga, dga, mo); PROF_ADD(PQ_DBODY, q0); }
         if (D->tick && age < 64u) {                      /* the TICK: its first ms, at the hit's level */
             int32_t tg = mulq15(og, ea0 >> 15) * (int32_t)D->tlev >> 7;

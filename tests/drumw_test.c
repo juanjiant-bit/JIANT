@@ -181,7 +181,7 @@ int main(void)
         hit_lane = 0;
         dw_t_ok(ok, "no pad steps at a block's edge (its largest jump there %.2f of the peak, none over one inside)", wj);
     }
-    {   /* (FEEDBK, was WAVE) FEEDBK 0 bit-exact against WAVE as it was at the kit's TONE: each pad's render hashed, its
+    {   /* (FEEDBK, was WAVE; v1.2: WT POS, was FEEDBK) 0 bit-exact against WAVE as it was at the kit's TONE: each pad's render hashed, its
          * hashes those of the firmware before (v1.0) at WAVE 70 (the DRUM-W preset's), 64 and 100 (STRIKE 90, MORPH 20) */
         static const uint64_t GOLD[3][8] = {
             {0x1365ebc00013f563ull, 0x687dab091a2ffba9ull, 0xa43281b45cddb997ull, 0x3d88187bd5d59bc9ull, 0xfd137a5b21a063fdull, 0x644a273f70e66fd9ull, 0xfc8267eaaa1b2775ull, 0x5a39b9a72730a0e1ull},
@@ -204,9 +204,10 @@ int main(void)
                 same += h == GOLD[c][l2];
             }
         dw_ktone = DW_KTONE_DEF;
-        dw_t_ok(same == 24u, "FEEDBK 0: every pad bit-exact with WAVE at the kit's TONE (70 / 64 / 100: %u of 24)", same);
+        dw_t_ok(same == 24u, "WT POS 0: every pad bit-exact with WAVE at the kit's TONE (70 / 64 / 100: %u of 24)", same);
     }
-    {   /* FEEDBK 127: every pad bounded (the voice's own output inside full scale, the part's as at 0), each changed */
+    {   /* (v1.2) WT POS 127: every pad bounded (its voice within full scale, the part's as at 0), each moved deeper in its
+         * tables (folded back at the table's end), the most heard; the knob a part's EDIT 3 (a project's FEEDBK read as it) */
         static int32_t y[CTL];
         double p0, p1, d;
         uint32_t l2, got, j, inside = 1, chg = 0;
@@ -216,7 +217,7 @@ int main(void)
             kit();
             dx_trigger(&v);
             for (got = 0; got < NS; got += CTL) {
-                dx_run_fx(&dx_kit[l2], &v, 64, 0, 0, dw_ktone, 0, 0, 0, y, CTL, dw_fb_gain(127, &v));
+                dx_run_fx(&dx_kit[l2], &v, 64, 0, 0, dw_ktone, 0, 0, 0, y, CTL, 127 * 6);
                 for (j = 0; j < CTL; j++) inside &= y[j] >= -32767 && y[j] <= 32767;
             }
             hit_lane = l2;
@@ -225,26 +226,12 @@ int main(void)
             d = dlt(ya, yb);
             inside &= p1 == p1 && p1 < 1.6;   /* (the pads' bound above) */
             chg += d > 0.05;
-            printf("drumw:   pad %u FEEDBK 127: peak %.3f (0: %.3f), change %.3f\n", (unsigned)l2, p1, p0, d);
+            printf("drumw:   pad %u WT POS 127: peak %.3f (0: %.3f), change %.3f\n", (unsigned)l2, p1, p0, d);
         }
         hit_lane = 0;
-        dw_t_ok(inside, "FEEDBK 127 bounded on every pad (its voice within +-32767, the part under 1.6 as every pad)");
-        dw_t_ok(chg >= 6u, "FEEDBK 127 heard on the pads (%u of 8 changed)", chg);
-        for (l2 = 0; l2 < 8u; l2 += 5u) {               /* the KICK, the TOM: brighter as it goes up, 0 < 40 < 80 < 127 */
-            static const int F[4] = {0, 40, 80, 127};
-            double h[4];
-            uint32_t f, i;
-            hit_lane = l2;
-            for (f = 0; f < 4u; f++) {
-                double dd = 0, ee = 0;
-                kit(); trk[0].p[P_E2] = F[f]; hit(ya, 0);
-                for (i = 1; i < NS; i++) dd += (ya[i] - ya[i - 1]) * (ya[i] - ya[i - 1]), ee += ya[i] * ya[i];
-                h[f] = dd / (ee + 1e-12);
-            }
-            dw_t_ok(h[0] < h[1] && h[1] < h[2] && h[2] < h[3], "FEEDBK brightens the %s (its slope / its energy %.4f %.4f %.4f %.4f)",
-                    l2 ? "TOM" : "KICK", h[0], h[1], h[2], h[3]);
-        }
-        hit_lane = 0;
+        dw_t_ok(inside, "WT POS 127 bounded on every pad (its voice within +-32767, the part under 1.6 as every pad)");
+        dw_t_ok(chg >= 6u, "WT POS 127 heard on the pads (%u of 8 changed)", chg);
+        dw_t_ok(!strcmp(ENG_DRUM.edit[2].label, "WT POS"), "EDIT 3 named WT POS (was FEEDBK: the same slot, a project's value its)");
     }
     {   /* a project of before FEEDBK (no 'D' 'B'): the default TONE, its EDIT 3 as stored (v1.1b12); today's kept */
         static project_t q, r;
@@ -274,7 +261,7 @@ int main(void)
             ok &= at && proj_import(&r, s2.raw, (int)sizeof s2.raw) && r.dwt == DW_KTONE_DEF && r.t[0].p[P_E2] == 0;
         }
         dw_ktone = DW_KTONE_DEF;
-        dw_t_ok(ok, "projects: the kit's TONE and FEEDBK stored ('D' 'B'); one without it: the default TONE (v1.1b12)");
+        dw_t_ok(ok, "projects: the kit's TONE and WT POS (was FEEDBK) stored ('D' 'B'); one without it: the default TONE (v1.1b12)");
     }
     {   /* a DRUM user preset of before: as stored (v1.1b12) */
         up_rec_t u;
@@ -292,7 +279,7 @@ int main(void)
         u.packed[UP_FB_AT] = UP_FB_MARK;                 /* today's: kept */
         *up_rec(9) = u;
         up_values(up_rec(9), v);
-        dw_t_ok(v[P_E2] == 70, "a DRUM user preset of today: FEEDBK 70 kept");
+        dw_t_ok(v[P_E2] == 70, "a DRUM user preset of today: WT POS 70 kept");
         memset(up_rec(9), 0, sizeof u);
     }
     printf("drumw: %s\n", dw_t_fails ? "FAIL" : "all ok");
