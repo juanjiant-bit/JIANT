@@ -730,25 +730,33 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
     v->ph[1] = tmc.lw ? tmc.wn + (tmc.iw < n) : ts;
 }
 
-#define MATH_FUNC_DEFAULT_TEXT "func{let bq=P%64;let r=bq*(1<<int(D*2.99));return sat(chord(\"0573\"[int(bq/8)]+n-60,bq%8,A)*.5+note(\"0247\"[int(r)]+n-48,r%1,A)*.5+(int(bq)-8<40)*(kick(bq%1)*.75+snare((bq+1)%(2-(B>.5)))*.5+hat(bq*(2<<int(C*2.99))%1)*.75));}"
-#define MATH_FUNC_BEAT_TEXT "func{let bq=P%32;let st=int(bq*4);return sat(note(n-24+(st^(st>>2))%5*3,bq*4%1,A)*.8+(bq<24)*(kick(bq%4%((\"324\"[int(D*2.99)]-48)*.5))*.8+snare((bq+1)%(2-(B>.5)))*.4+hat(bq*(2<<int(C*2.99))%1)*.6));}"
+/* (v1.1b12 Phase C, the owner's references) the twenty recipes rewritten with FUNC's library (fvm_lib.c), each slot's
+ * name, knobs and drums as before (tests/funcbeat_test.c: on the 1/32 grid; the momentary mutations act on their music
+ * calls): SONG the "definitiva"'s bass line as its chords and its lead as the melody; GROWL formants moved by a Lorenz
+ * attractor (lz: CHAOS); DRUMS three elementary cellular automata (ca: CA rhythm); AMEN the break with fb() cutting its
+ * float mantissa on chopped beats (BIT GLITCH); AMBIENT a sine fed its own last output (y: FEEDBACK); MINIMAL's blip
+ * opened by Bluetooth closeness (bt(): 0 with nobody around, the plain blip); HOUSE's kick drives MASTER > DUCK (dk);
+ * the rest resonant filters, supersaws, FM, folds and Karplus-Strong (STRUM). Their tables as a string's bytes ("..."[i]):
+ * sx() reads the part's own text, not a recipe's. Each FORM's level: FUNC_LV (tests/funcsmooth_test.c within 1.5 dB) */
+#define MATH_FUNC_DEFAULT_TEXT "func{let bq=P%64;let r=bq*(1<<int(D*2.99));return sat(chord(\"77350235\"[int(bq/8)]+n-67,bq%8,A)*.5+note(\"555<55::33881100\"[int(r)]+n-53,r%1,A)*.5+(int(bq)-8<40)*(kick(bq%1)*.75+snare((bq+1)%(2-(B>.5)))*.5+hat(bq*(2<<int(C*2.99))%1)*.75));}"
+#define MATH_FUNC_BEAT_TEXT "func{let q=P%32;let j=int(q*4);return sat(rf(note(n-24+(j^j>>2)%5*3,q*4%1,A),A*3000*(1-q*4%1),.75)+(q<24)*(kick(q%4%((\"324\"[int(D*2.99)]-48)*.5))+snare((q+1)%(2-(B>.5)))+hat(q*(2<<int(C*2.99))%1)));}"
 /* (BYTE 0.16, FORM 4's first recipes, the owner's references 12 and 4, docs/FORM-REFERENCIAS.md) GROWL: two formants by
  * sync on the note's cycle, a trapezoid wobble moving the vowel (A the vowel, B the wobble 1/4 .. 1/16, C the drive),
  * the notes from a table fused by the seed (D) and the section, its action eu(): two euclidean rhythms drawn and joined.
  * HALFTIME: the wobble's speed by bits fused with the seed, a ring (B), the sub inside the saturation, kick and snare
  * at half time (A the wobble's depth, C the drive, D the seed). No state: they run by blocks */
-#define MATH_FUNC_GROWL_TEXT "func{let k=int(P*4);let m=w*(\"44464348\"[k*3+rnd(k>>5^d)&7]-48)*.25;let f=m%1;let l=sin(P*(1+int(B*3))*.5)*.5+.5;return sat((sin(f*(3+l*6*A))*.6+sin(f*(9+l*25))*.4)*(1+C*6)*eu(k,d)+sin(m*.5)*.6);}"
-#define MATH_FUNC_HALF_TEXT "func{let g=P%4;let k=int(P*4);let q=sin(P*(\"1248\"[(k>>2^k>>5^d)&3]-48)*.25)*.5+.5;return sat(sat(sin(w*.5%1*(2+q*q*12*A))*sin(w*(3+B*4))*(3+C*12)*eu(k,d)+sin(w*.5)*2)*.6+kick(g)+snare((g+2)%4)*.7);}"
+#define MATH_FUNC_GROWL_TEXT "func{let k=int(P*4);let m=n-72+\"00020301\"[k*3+rnd(k>>5^d)&7];let l=lz(.02+B*.1,10,28,2.667)*.5+.5;let z=sw(m)+sw(m+.1);return th((rb(z,500+l*900*A,.8)+rb(z,1200+l*2000,.85))*(1+C*6)*eu(k,d)+sin(nw(m-12))*.6);}"
+#define MATH_FUNC_HALF_TEXT "func{let g=P%4;let q=sin(P*(\"1248\"[(int(P)^d)&3]-48)*.25)+1;return sat(th(rf(sw(n-24)+sw(n-23.9),80+q*q*800*A,.7)*sin(nw(n+B*12-12))*(2+C*10)+sin(nw(n-36))*2)*.6+kick(g)+snare((g+2)%4)*.7);}"
 /* (BYTE 0.16) the rest of FORM 4's first ten, the references (docs/FORM-REFERENCIAS.md): ACID (5), REESE, HOUSE (2),
  * STRUM (1), JUST (3), PLUCK (9), NIBBLE (11), BITS (6, 8); each with the seed (D) and eu()'s action, none with state */
-#define MATH_FUNC_R_ACID_TEXT "func{let k=int(P*4);let h=rnd(k%16^d);let e=1-P*4%1;let q=h%4==0;let m=w*(\"4446434844864368\"[h&15]-48)*.25;let f=m%1;return sat((saw(m)*.4+sin(f*(2+e*e*A*(4+q*C*12)))*(1-f)*(.3+B*.8))*(1.5+q*C*1.4)*eu(k,d)*e*e);}"
-#define MATH_FUNC_R_REESE_TEXT "func{let k=int(P*2);let m=w*(\"4434\"[k+rnd(k>>3^d)&3]-48)*.25;let z=saw(m)+saw(m*(1.003+A*.01))+saw(m*.5)*.6;return sat(tri(z*(.25+B*.5))*(1+C*4))*(.6+eu(k,d)*.4);}"
-#define MATH_FUNC_R_HOUSE_TEXT "func{let g=P%1;let k=int(P*4);let r=\"0573\"[(k>>3)+rnd(k>>5^d)&3]-48;return sat(chord(n+r+12,P%2,A)*g*.7+sin(w*.25+sin(w*.5)*B*.3)*eu(k,d)*.6*(1-g*.5)+kick(g)*C);}"
-#define MATH_FUNC_R_STRUM_TEXT "func{let k=int(P*4);let g=((k%8>5?k%8-6:k%8%3)+P*4%1)/4;let r=n+\"0375\"[(k>>4)+rnd(k>>6^d)&3]-48;return sat((note(r,g,A)+note(r+3+int(B*2),g-.06,A)+note(r+7,g-.12,A))*(1+C*3)*.5);}"
-#define MATH_FUNC_R_JUST_TEXT "func{let k=int(P);let m=w*(\"44564454\"[k+rnd(k>>3^d)&7]-48)*.25;let f=m%1;let e=1-P%1;return sat(sin(f*f*(2+A*12)+sin(m*2)*B*.3)*e*(.4+eu(k*4,d)*.6)*(1+C*3)+sin(w*(1+e*e*e*8))*e*e*e*.5);}"
-#define MATH_FUNC_R_PLUCK_TEXT "func{let k=int(P*4);let m=w*(\"44464348\"[k*5+rnd(k>>4^d)&7]-48)*.25;let u=m%1*2-1;let z=u*u*u;let e=1-P*4%1;return sat(sin(z*z*z*(1+A*3)+m+sin(m*2)*B)*e*e*(.3+eu(k,d)*.7)*(1+C*3));}"
-#define MATH_FUNC_R_NIBBLE_TEXT "func{let k=int(P*4);let g=P*4%1;let o=k&3;let j=k+int(rnd(k>>4^d)%4*C);return sat(kick(P%1)*.9+note(n-24+(o==3)*(A>.5)*12,g,.2)*(o>0)*.8+hat((P+.5)%1*.5)*.3+note(n+12+\"0137:<\"[j%6]-48,g,B)*eu(k,d)*.35);}"
-#define MATH_FUNC_R_BITS_TEXT "func{let l=sin(P*(\"1213242334344344\"[int(A*3.99)*4+(rnd(int(P/4)^d)&3)]-48))*.5+.5;return sat(tri(sin(w*.5%1*(2+l*10*B))*(1+B*2))*l*.55+sin(w*.25)*C*.7+kick(P%4)*.9+snare((P+2)%4)*.7+hat(P*2%1)*.2);}"
+#define MATH_FUNC_R_ACID_TEXT "func{let k=int(P*4);let h=rnd(k%16^d);let e=ev(P*4%1,1,2);let q=h%4==0;return th(rf(sw(n-72+\"00030<0700:50307\"[h&15]),90+e*(300+A*5000)*(1+q*C*2),.5+B*.45)*(1.4+q*C)*eu(k,d)*e*1.6);}"
+#define MATH_FUNC_R_REESE_TEXT "func{let k=int(P*2);let m=n-72+\"0050\"[k+rnd(k>>3^d)&3];return th(rf(ss(m,.05+A*.4)+sw(m-12)*.5,150+B*3000,.3)*(1+C*4))*(.6+eu(k,d)*.4);}"
+#define MATH_FUNC_R_HOUSE_TEXT "func{let g=dk(P%1);let k=int(P*4);let r=(\"0573\"[(k>>3)+rnd(k>>5^d)&3]-48);return sat(chord(n+r+12,P%2,A)*du(g,3,2)*.7+sin(nw(n-24+r)+sin(nw(n-12+r))*B*.4)*eu(k,d)*.6*du(g,4,1)+kick(g)*C);}"
+#define MATH_FUNC_R_STRUM_TEXT "func{let k=int(P*4);let g=(k%8%3+P*4%1)/4;let r=n+(\"0375\"[(k>>4)+rnd(k>>6^d)&3]-48);return sat(note(r,g,A)+note(r+3+int(B*2),g-.06,A)+ks(rnd(T)*(g<.01),r-12,.99+C*.009));}"
+#define MATH_FUNC_R_JUST_TEXT "func{let k=int(P);let m=n+(\"00470547\"[k+rnd(k>>3^d)&7]-48)-12;let e=ev(P%1,1,2);return th(fm(m,2+int(B*3),A*4*e)*e*(.4+eu(k*4,d)*.6)*(1+C*3)+sin(nw(m-12)*(1+e*e*e*8))*e*e*.5);}"
+#define MATH_FUNC_R_PLUCK_TEXT "func{let k=int(P*4);let m=n+(\"00020307\"[k*5+rnd(k>>4^d)&7]-48)-12;let e=ev(P*4%1,1,3);return th(rf(fo(sw(m)*e,1+A*4),200+B*6000*e,.4)*(.3+eu(k,d)*.7)*(1+C*3));}"
+#define MATH_FUNC_R_NIBBLE_TEXT "func{let k=int(P*4);let g=P*4%1;let o=k&3;return sat(kick(P%1)+rf(sw(n-24+(o==3)*(A>.5)*12),100+B*3000*(1-g),.6)*(o>0)+hat((P+.5)%1*.5)+note(n-36+\"0137:<\"[k+int(rnd(k>>4^d)%4*C)],g,B)*.4);}"
+#define MATH_FUNC_R_BITS_TEXT "func{let g=P%4;let l=sin(P*(\"0126\"[int(P/4)%4]-46)*(.5+A)*.25)+1;return sat(th(rf(sw(n-24)+fb(fo(sw(n-23.8),1+B*4),23-int(B*22))*.5,60+l*l*900,.75)*2)+sin(nw(n-36))*C+kick(g%2.5)+snare((g+2)%4));}"
 /* (BYTE 0.16, the owner: "more extreme timbres in the palette") DRUMS: drums from the formula, no 808: a kick by a
  * folded falling sine (C its fold), a noise snare ringing (B its pitch) and square hats (A), each lane its own eu()
  * fused from the seed. (func-level, the owner: "SCREECH NIBBLE BITS noise, hard to use") their slots: PSY (11), a
@@ -760,8 +768,8 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
  * chord (slow attack, its tail) and a bass hard-synced 1 .. 8 times its cycle (SYNC). ACID (func-level): a 303's
  * sixteen steps by the seed, rests, accents (louder, more of the sweep: ACCENT), octave jumps, ENV MOD the decay's
  * sweep, RESO; AMBIENT breathing over eight bars */
-#define MATH_FUNC_R_BEATS_TEXT "func{let k=int(P*4);let g=P*4%1;let q=(1-g)*(1-g);let z=rnd(T);return sat(tri(sin(g*(2+q*9))*(1+C*7))*q*eu(k,d)*1.5+z*q*(sin(g*(20+B*80))*eu(k+2,d+5)*.5+sqr(w*7)*q*eu(k*3,d+9)*A*.4));}"
-#define MATH_FUNC_R_SCREECH_TEXT "func{let k=int(P);let i=rnd(k%8^d^int(P/8)%2*(k%8<6))%(2+int(A*5));return (note(n+12+\"024579<\"[i]-48,P%1,.3)*(rnd(k^d)%8>=B*6)+chord(n,P%4,0)*min(P%4,1)*.8+sin(w*.5%1*(1+C*7))*.25)*.5;}"
+#define MATH_FUNC_R_BEATS_TEXT "func{let k=int(P*4);let g=P*4%1/4;let q=k+(d&31)*32;return sat(kick(P%1)*.9+hat(g)*fix(ca(30,q))*A*.7+snare(g)*fix(ca(110,q+11)&(k%4==2))*(.3+B*.6)+kick(g)*fix(ca(90,q+5)&(k&1))*C*.5);}"
+#define MATH_FUNC_R_SCREECH_TEXT "func{let k=int(P);let m=n-36+\"024579<\"[rnd(k%8^d)%(2+int(A*5))];return (rf(sw(m),300+3000*(1-P%1),.5)*(1-P%1)*(rnd(k^d)%8>=B*6)+chord(n,P%4,0)*.8+sin(nw(n-12)*(1+C*7))*.25)*.5;}"
 /* (BYTE 0.17, FUNC its own engine) six more, the gaps between the others: DUB, offbeat chord stabs repeated as an echo
  * (B its time: 1/16 1/8 3/16), the sub (C), a one-drop kick and rim on 3; AMEN, a two-bar break (kick and snare as
  * masks of its 32 steps, the beats shuffled by B, the seed's pick), 8th hats (A); TRANCE, a 16th arpeggio up and down a
@@ -769,12 +777,12 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
  * octave and sub, slowly phase-modulated (A), drifting (B), a high partial (C); MINIMAL, a 4/4 kick, offbeat hats (B),
  * a blip of FM (A) on eu()'s steps; JUNGLE, a sub on a fused table every two beats, growled (B), wobbling (A), its
  * break (kick on 1 and the "and" of 3, snare on 2 and 4). No state, drums on the 1/32 grid (tests/funcbeat_test.c) */
-#define MATH_FUNC_R_DUB_TEXT "func{let g=(P+.5)%1;let k=int(P);let r=n+\"0573\"[(k>>2)+rnd(k>>4^d)&3]-48;let q=g%((\"246\"[int(B*2.99)]-48)*.125);return sat(chord(r,q,A)*max(1-q*5,0)*(1-g*.7)+note(r-24,P%1,0)*C*.8+kick((P+2)%4)*.8);}"
-#define MATH_FUNC_R_AMEN_TEXT "func{let j=int(P*4);let m=rnd(j>>2^d);let i=((m&255)<b?m>>8&7:j>>2&7)*4+(j&3);let g=P*4%1*.25;return sat(kick(g+(4227527674>>i&1)*2)*.9+snare(g+(3178196335>>i&1)*2)*(.4+C*.5)+hat(P*2%1*.5)*A*.6);}"
-#define MATH_FUNC_R_TRANCE_TEXT "func{let j=int(P*4);let r=n+\"083:\"[(j>>4)+rnd(j>>6^d)&3]-48;let g=P*4%1;let h=(P+.5)%1;return sat(note(r+\"037<C<73\"[(j+d)&7]-48,g*.25,A)*max(1-g*(4.2-B*3.5),0)*(.4+eu(j,d)*.6)*1.3+note(r-24,h,0)*C*max(1-h*2.5,0));}"
-#define MATH_FUNC_R_AMBIENT_TEXT "func{let j=P*(.02+B*.12);return sat((sin(w+sin(w*2+j)*A*.7)*.5+sin(w*1.5+sin(j*3)*.2)*(.3+sin(j+d*.01)*.2)+sin(w*.5)*.35+sin(w*3.01)*C*.12*(1+sin(j*2.3)))*(.55+sin(P*.125)*.25));}"
-#define MATH_FUNC_R_MINIMAL_TEXT "func{let k=int(P*4);let g=P*4%1;let e=(1-g)*(1-g)*(1-g);return sat(kick(P%1)*.9+hat((P+.5)%1)*B*.6+sin(w*(\"4568\"[k+rnd(k>>4^d)&3]-48)*.25+sin(w*2)*e*A*2)*e*eu(k,d)*(.5+C*2)*.5);}"
-#define MATH_FUNC_R_JUNGLE_TEXT "func{let j=int(P*4);let g=P*4%1*.25;let m=w*(\"4436\"[(j>>3)+rnd(j>>5^d)&3]-48)*.125;return sat(sin(m+sin(m*2)*B*.6)*(.7+C*1.5)*(1-sin(P*.5)*A*.45)+kick(g+(4227791870>>j&1)*2)*.8+snare(g+(4025479151>>j&1)*2)*.5);}"
+#define MATH_FUNC_R_DUB_TEXT "func{let g=(P+.5)%1;let r=n+(\"0573\"[(int(P)>>2)+rnd(int(P)>>4^d)&3]-48);let q=g%((\"024\"[int(B*2.99)]-46)*.125);return sat(chord(r,q,A)*max(1-q*5,0)*(1-g*.7)+sin(nw(r-24))*(1-P%1)*C*.8+kick((P+2)%4)*.8);}"
+#define MATH_FUNC_R_AMEN_TEXT "func{let j=int(P*4);let m=rnd(j>>2^d);let i=((m&255)<b?m>>8&7:j>>2&7)*4+(j&3);let g=P*4%1*.25;return cr(sat(kick(g+(4227527674>>i&1)*2)+snare(g+(3178196335>>i&1)*2)*C+hat(P*2%1*.5)*A),64-int(B*60)*(m%3<1));}"
+#define MATH_FUNC_R_TRANCE_TEXT "func{let j=int(P*4);let r=n+(\"083:\"[(j>>4)+rnd(j>>6^d)&3]-48);let g=P*4%1;return sat(rf(ss(r+(\"037<C<73\"[(j+d)&7]-48),.15),400+A*6000,.3)*max(1-g*(4.2-B*3.5),0)*(.4+eu(j,d)*.6)+sin(nw(r-24))*C*max(1-(P+.5)%1*2.5,0));}"
+#define MATH_FUNC_R_AMBIENT_TEXT "func{return (sin(nw(n)+y*A*2)+sin(nw(n+19+B))*C*.2)*(.6+sin(P*.125)*.3);}"
+#define MATH_FUNC_R_MINIMAL_TEXT "func{let k=int(P*4);let e=ev(P*4%1,1,3);let q=bt();return sat(kick(P%1)*.9+hat((P+.5)%1)*B*.6+fm(n+(\"0247\"[k+rnd(k>>4^d)&3]-48)+12*(q>.5),2+q*3,(A+q)*2*e)*e*eu(k,d)*(.5+C*2)*.5);}"
+#define MATH_FUNC_R_JUNGLE_TEXT "func{let j=int(P*4);let g=P*4%1*.25;let m=n+36-\"0050\"[(j>>3)+rnd(j>>5^d)&3];return sat(sin(nw(m)+sin(nw(m+12))*B*.6)*(.7+C*1.5)*(1-sin(P*.5)*A*.45)+kick(g+(4227791870>>j&1)*2)*.8+snare(g+(4025479151>>j&1)*2));}"
 /* (v1.1b2, flash) the recipes above are not compiled as they are: tools/gen_fvm_bank.py packs their texts (each
  * MATH_FUNC_*_TEXT, in this order: FORM 1 ..) by pairs with the factory formulas (fvm_bank.c, FVM_NRECIPE of them after
  * BANK's); func_form_text unpacks one into the main loop's fvm_tx (as BANK's), 2.1 KB of the image back */
@@ -1034,12 +1042,12 @@ static __attribute__((noinline)) void lofi_func_render(track_t*t,voice_t*v,int32
 static const char FUNC_KN_S[]="A\0""B\0""C\0""D\0"
     "COLOR\0""SNARE\0""HATS\0""STEPS\0"
     "COLOR\0""SNARE\0""HATS\0""KICK\0"
-    "VOWEL\0""WOBBLE\0""DRIVE\0""\0"
+    "VOWEL\0""CHAOS\0""DRIVE\0""\0"
     "DEPTH\0""RING\0""DRIVE\0""\0"
     "ENVMOD\0""RESO\0""ACCENT\0""\0"
     "DETUNE\0""TONE\0""DRIVE\0""\0"
     "CHORD\0""BASS\0""KICK\0""\0"
-    "COLOR\0""CHORD\0""DRIVE\0""\0"
+    "COLOR\0""CHORD\0""RING\0""\0"
     "BRIGHT\0""FM\0""DRIVE\0""\0"
     "SHAPE\0""TONE\0""DRIVE\0""\0"
     "ROLL\0""ACID\0""TWIST\0""\0"
@@ -1056,20 +1064,20 @@ static const char FUNC_KN_S[]="A\0""B\0""C\0""D\0"
 #define FUNC_TIPS_S_TEXT "CONTROL A, 0 TO 1\0""CONTROL B, 0 TO 1\0""CONTROL C, 0 TO 1\0""CONTROL D, 0 TO 1\0" \
     "CHORD + MELODY TONE\0""EVERY 2 BEATS OR 1\0""2, 4 OR 8 A BEAT\0""1, 2 OR 4 A BEAT\0" \
     "BASS HARMONICS\0""EVERY 2 BEATS OR 1\0""2, 4 OR 8 A BEAT\0""3-3-2, 4 OR 2 A BAR\0" \
-    "FORMANT OPENING\0""2, 4, 6, 8 A BAR\0""SATURATION\0""\0" \
+    "FORMANT OPENING\0""LORENZ SPEED\0""SATURATION\0""\0" \
     "WOBBLE DEPTH\0""RING MOD PITCH\0""SATURATION\0""\0" \
     "DECAY OPENS TONE\0""RESONANCE SQUELCH\0""ACCENT STRENGTH\0""\0" \
     "SAW SPREAD\0""FOLD BRIGHTNESS\0""SATURATION\0""\0" \
     "MINOR, MAJOR, 7TH\0""BASS FM GROWL\0""KICK LEVEL\0""\0" \
-    "NOTE HARMONICS\0""MINOR, MAJOR, SUS4\0""SATURATION\0""\0" \
-    "PHASE BEND\0""FM AMOUNT\0""SATURATION\0""\0" \
-    "PLUCK SHARPNESS\0""FM BODY\0""SATURATION\0""\0" \
+    "NOTE HARMONICS\0""MINOR, MAJOR, SUS4\0""STRING SUSTAIN\0""\0" \
+    "FM INDEX\0""FM RATIO\0""SATURATION\0""\0" \
+    "WAVEFOLD\0""FILTER OPENING\0""SATURATION\0""\0" \
     "BASS: OCTAVE JUMPS\0""LEAD SQUELCH\0""LEAD MOTIF TWISTS\0""\0" \
     "WOBBLE RATES\0""FORMANT + FOLD\0""SUB BASS LEVEL\0""\0" \
-    "HATS LEVEL\0""SNARE PITCH\0""PUNCH, FOLDED\0""\0" \
+    "CA HATS LEVEL\0""CA SNARE LEVEL\0""CA KICKS LEVEL\0""\0" \
     "MELODY LEAPS\0""RESTS, SPACE\0""BASS HARD SYNC 1-8X\0""\0" \
     "MINOR, MAJOR, 7TH\0""REPEAT 1/16 1/8 3/16\0""SUB BASS LEVEL\0""\0" \
-    "8TH HATS LEVEL\0""BEATS SHUFFLED\0""SNARE LEVEL\0""PICKS THE CHOPS\0" \
+    "8TH HATS LEVEL\0""SHUFFLE + GLITCH\0""SNARE LEVEL\0""PICKS THE CHOPS\0" \
     "NOTE HARMONICS\0""NOTE LENGTH\0""OFFBEAT BASS\0""\0" \
     "FM SHIMMER\0""SLOW TO FASTER\0""HIGH PARTIAL\0""PHASES OF PARTIALS\0" \
     "BLIP FM DEPTH\0""OFFBEAT HAT LEVEL\0""BLIP LEVEL\0""\0" \
@@ -1083,7 +1091,7 @@ static uint32_t func_form(const track_t*t){return t->p[P_E7]>=1&&t->p[P_E7]<(int
 /* (func-level, the owner: "AMBIENT and GROWL far too loud, ACID too, next to DUB and MINIMAL") each FORM's level (128 as
  * written), measured: the recipes' loudness (K-weighted, 8 bars at their preset, MOTION on) within 1.5 dB of DUB's
  * and MINIMAL's; on the formula's samples (lofi_func_render), layer B's at its own (func_brel) */
-static const uint8_t FUNC_LV[FUNC_NFORM]={128,129,85,58,58,216,32,127,56,48,105,124,89,182,144,129,137,178,137,127,53,128};   /*
+static const uint8_t FUNC_LV[FUNC_NFORM]={128,129,81,87,44,183,51,91,56,111,137,55,51,182,144,129,154,178,93,127,35,128};   /*
                                                          * (funcbank: BANK's each formula's own, FB_LV) */
 static uint32_t func_lv(uint32_t f){return FUNC_LV[f%FUNC_NFORM];}
 /* layer B's BLEND gain g (funcplay.c func_run): its FORM's level over L (the louder layer's, applied after), B GAIN's

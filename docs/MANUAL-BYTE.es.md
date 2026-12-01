@@ -555,7 +555,7 @@ C4. El generador pone SYNC en sus partes de MATH. CAOS sigue en las partes de WA
 FUNC es un motor propio (en la lista de motores, después de MATH; por dentro usa la misma máquina que MATH). Un proyecto
 viejo con una pista MATH en WAVE FUNC abre como FUNC, y un proyecto con FUNC se guarda de modo que un firmware anterior lo
 abre como antes. Cada preset es una receta (FORM) con sus perillas puestas: **SONG, BEAT, GROWL, HALFTIME, ACID, REESE,
-HOUSE, STRUM, JUST, PLUCK, PSY, DSTEP, DRUMS, MELODY, DUB, AMEN, TRANCE, AMBIENT, MINIMAL, JUNGLE, BANK**.
+HOUSE, STRUM, JUST, PLUCK, PSY, DSTEP, DRUMS, MELODY, DUB, AMEN, TRANCE, AMBIENT, MINIMAL, JUNGLE, BANK**. Desde v1.1b12 las veinte recetas están escritas con la librería: SONG toma el bajo y la melodía de la "definitiva"; GROWL mueve sus formantes con un atractor de Lorenz (`lz`); DRUMS toca tres autómatas celulares (`ca`); AMEN recorta la mantisa de sus golpes picados (`fb`); AMBIENT se realimenta con su propia salida (`y`); MINIMAL abre su blip con la cercanía Bluetooth (`bt()`; sin nadie cerca suena el blip de siempre); el bombo de HOUSE dispara el DUCK (`dk`); STRUM suma una cuerda Karplus-Strong (`ks`). Las perillas y su papel son los mismos.
 
 FUNC es un programa propio, con variables locales, estado por voz y funciones chicas, corrido por la misma máquina de
 fórmulas del instrumento. No es JavaScript. Para empezar, elegí el preset **SONG** o **BEAT** y apretá
@@ -614,12 +614,12 @@ ks((fix(t*(t>>5|t>>8)&255)/128-1)*((t&8191)<64),40,.995);}` (cuerda golpeada por
   | --- | --- | --- | --- | --- |
   | SONG | COLOR (voicing y color) | SNARE (cada 2 tiempos o cada 1) | HATS (2, 4 u 8 por tiempo) | STEPS (1, 2 o 4 notas por tiempo) |
   | BEAT | COLOR (armónicos del bajo) | SNARE (cada 2 o cada 1) | HATS (2, 4 u 8) | KICK (3-3-2, en negras o cada 2) |
-  | GROWL | VOWEL | WOBBLE (2, 4, 6 u 8 por compás) | DRIVE | SEED |
+  | GROWL | VOWEL | CHAOS (velocidad del Lorenz) | DRIVE | SEED |
   | HALFTIME | DEPTH | RING | DRIVE | SEED |
   | ACID | ENVMOD | RESO | ACCENT | SEED |
   | REESE | DETUNE | TONE | DRIVE | SEED |
   | HOUSE | CHORD | BASS | KICK | SEED |
-  | STRUM | COLOR | CHORD (menor, mayor, sus4) | DRIVE | SEED |
+  | STRUM | COLOR | CHORD (menor, mayor, sus4) | RING (sostén de la cuerda) | SEED |
   | JUST | BRIGHT | FM | DRIVE | SEED |
   | PLUCK | SHAPE | TONE | DRIVE | SEED |
   | PSY | ROLL | ACID | TWIST | SEED |

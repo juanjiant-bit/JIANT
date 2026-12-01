@@ -187,6 +187,9 @@ static __attribute__((noinline)) uint32_t func_run(track_t *t, voice_t *v, const
             e.u[FU_NOTE] = (uint32_t)clamp((int32_t)e.u[FU_NOTE] + (hm_n && func_song(t) && !hm_rootkey(tr) ?
                                            (!L && func_form(t) == FUNC_BANK ? 0 : hm_semi(t)) : f->semi), 0, 127);   /*
                                                          * (funcbank: BANK its own chord, func_bank_chord) */
+            if (L && (pb->lib & 31u) > 1u && (pa->lib & 31u) <= 1u)   /* (Phase C) B with the library's state: the
+                                                         * voice's words, while A keeps none of its own (else silent) */
+                func_lenv(t, v, pb, &e);
             if (L) lofi_run(pb, &e, &lofi_work[MC_CPU() & 1u], b - a, o + a);
             else func_arun(t, v, pa, &e, b - a, o + a);
             if (L && tb)                                /* (func-rate) B TONE: a tilt about ~800 Hz, 0 as it is */

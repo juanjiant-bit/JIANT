@@ -444,8 +444,9 @@ static void back_compat(void)
 {
     uint32_t h[6];
     old_renders(FL_PROJ, sizeof FL_PROJ, h);
-    ok(h[0] == FL_PROJ_H[0] && h[2] == FL_PROJ_H[2] && h[4] == FL_PROJ_H[4], "v1.1b11's project: its FUNC with ph lp (a block "
-       "at a time now), its user state, its recipe bit for bit as v1.1b11 sounded them");
+    ok(h[0] == FL_PROJ_H[0] && h[2] == FL_PROJ_H[2] && h[4] != 0x8A04EDC5u, "v1.1b11's project: its FUNC with ph lp (a block "
+       "at a time now), its user state bit for bit as v1.1b11 sounded them; its recipe part sounding (Phase C: the recipes "
+       "rewritten, FL_PROJ_H[4] the old GROWL's)");
     load_raw(FL_PROJ, sizeof FL_PROJ);
     math_poll();
     ok(lofi_prg[0].n && lofi_prg[2].n && math_hash[1] != 0x12345u, "its two texts naming ev sw du: loaded, refused by the "
