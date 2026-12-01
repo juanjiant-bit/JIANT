@@ -125,8 +125,9 @@ EXPORT uint32_t web_func_form(uint32_t f)
 /* (generator, func-ui.js) what WAVE and DRUM-W take instead of a text: their knobs and the kit's pads, with the
  * firmware's own state (no copy of it in the page)
  *   web_p_e0()               P_E0's id (the engine's eight knobs are P_E0 .. P_E0 + 7)
- *   web_trk_param(t, id, v, set)  part t's parameter id (a P_*): set 1 writes v (clamped to the parameter's range, as
- *                            TRACK_PARAM does); its value after
+ *   web_trk_param(t, id, v, set)  part t's parameter id (a P_*; ID_FM0 + 0 .. 9 too: FUNC's MOTION, RATE, LAYER B;
+ *                            + 9 SPEED, FUNC's and MATH's): set 1 writes v (clamped to the parameter's range, as TRACK_PARAM does);
+ *                            its value after
  *   web_trk_engine(t, e)     part t to engine e (ENGI_*: WAVE 13, DRUM-W 10, MATH 3, FUNC 18) when it plays another, as
  *                            the device's ENGINE does (its preset 0); e < 0 only asks. The engine asked for
  *   web_bpm(v)               the tempo (G_BPM) set to v (40 .. 240), v 0 only asks; the tempo
@@ -140,9 +141,17 @@ EXPORT uint32_t web_p_e0(void) { return P_E0; }
 EXPORT int32_t web_trk_param(uint32_t track, uint32_t id, int32_t v, uint32_t set)
 {
     track_t *t = &trk[track % NTRK];
+    if (id - ID_FM0 < 10u) {                            /* (v1.1b12 speed) a part's MOTION RATE LAYER B (FUNC's) and SPEED (FUNC's, MATH's: fp_kp) */
+        int16_t *vp;
+        const param_desc_t *d = func_view(id - ID_FM0 + 2u, &vp);
+        vp = &fp_kp[track % NTRK][id - ID_FM0 + 2u];
+        if (set) { *vp = (int16_t)clamp(v, d->min, d->max); ui.force = 1; }
+        return *vp;
+    }
     if (id >= P_COUNT) return 0;
     if (set) {
-        const param_desc_t *d = id >= P_E0 ? &trk_engp(t)->edit[id - P_E0] : &TP[id];
+        const param_desc_t *d = id >= P_E0 ? &trk_engp(t)->edit[id - P_E0] : track_desc(t, id);   /* (v1.1b12: the
+                                                         * part's own range, a bipolar one too) */
         t->p[id] = (int16_t)clamp(v, d->min, d->max);
         ui.force = 1;
     }
@@ -158,6 +167,13 @@ EXPORT uint32_t web_trk_engine(uint32_t track, int32_t e)
     }
     return t->eng_req;
 }
+EXPORT int32_t web_g_param(uint32_t id, int32_t v, uint32_t set)   /* (a song's global G_*: set 1 writes v, clamped) */
+{
+    if (id >= G_COUNT) return 0;
+    if (set) { song.g[id] = (int16_t)clamp(v, GP[id].min, GP[id].max); ui.force = 1; }
+    return song.g[id];
+}
+EXPORT uint32_t web_g_id(uint32_t k) { static const uint8_t ID[] = {G_CLIP, G_DUCK, G_DREL, P_GAIN}; return k < sizeof ID ? ID[k] : 0; }
 EXPORT uint32_t web_bpm(uint32_t v)
 {
     if (v) song.g[G_BPM] = (int16_t)clamp((int32_t)v, 40, 240);

@@ -157,6 +157,8 @@ typedef struct {
     uint8_t vis[5];                            /* (visgen) HOME > VIS's song (ui_vis.c vis_id): GEN's seed (2), its genre + 1
                                                 * (0: not GEN's), energy, the recipe byte (OCT+): 'V' 'S' after 'F' 'X',
                                                 * when set (absent: 0) */
+    int8_t fsp[NTRK];                          /* (v1.1b12 speed) the FUNC and MATH parts' SPEED (fp_kp[FK_SPEED]): 'F' 'S' after 'H' 'V',
+                                                * when not all 0 (absent: 0, 1X; an older firmware stops before it) */
     int8_t dwt;                                /* (FEEDBK) the DRUM-W kit's TONE (drumx_voice.c dw_ktone, -64..63): 'D' 'B'
                                                 * after 'V' 'S', always; absent (a project of before, its EDIT 3 WAVE):
                                                 * its DRUM part's WAVE - 64, that part's EDIT 3 (FEEDBK) 0 */
@@ -357,21 +359,9 @@ static __attribute__((noinline)) uint32_t proj_xm(project_t *q, const uint8_t *b
     return n;
 }
 
-/* (V10.7.33) a FUNC of before (b[65] not PROJ_DT_MARK): DIST TYPE had CRUSH (3; RECT 4, AMP 5): a track of it gets
- * CRUSH at its DRIVE (the same sound: fx.c crush_block is that stage) and DIST off, SOFT; RECT and AMP one down */
-static __attribute__((noinline)) void proj_crush_mig(project_t *q)
-{
-    uint32_t k;
-    for (k = 0; k < NTRK; k++) {
-        int16_t *p = q->t[k].p;
-        if (p[P_DTYPE] == 3) {
-            q->cru[k] = (int16_t)clamp(p[P_DIST], 0, 127);
-            p[P_DIST] = 0;
-            p[P_DTYPE] = 0;
-        } else if (p[P_DTYPE] > 3)
-            p[P_DTYPE]--;
-    }
-}
+/* (v1.1b12 flash diet, the owner: no release yet, an old file loads but may sound otherwise) V10.7.33's DIST TYPE CRUSH
+ * migration (proj_crush_mig), v1.1b9's HIVE knobs (eng_hive.c hv_migrate), FEEDBK's DRUM WAVE, DRONE CLAY's first
+ * layout ('C' 'Y': skipped) and FORM parts' modulators into CLAY (clay.c clay_from_form) are no longer converted */
 
 /* (JIANT 0.6) the tracks from `from` on of a project read from a format of PROJ_LT tracks: their power-on sounds
  * (PROJ_DEF_SOUND: project_restore_runtime gives TRK_OLD's: 0.9.8's power-on, whatever today's is), no steps */
@@ -424,22 +414,6 @@ static void proj_phys_gone(project_t *q)
         q->sum = proj_sum(q);
 }
 
-/* (V10.7.33) the keys' LATCH (ARP OFF with ARP 2's HOLD ON: the notes kept sounding) is gone, HOLD is the arpeggiator's
- * alone: a synth track saved so opens in voice mode DRONE, its notes held as they were (a new note glides there now
- * instead of replacing them). Idempotent */
-static void proj_latch_drone(project_t *q)
-{
-    uint32_t k, hit = 0;
-    for (k = 0; k < NTRK; k++) {
-        proj_trk_t *d = &q->t[k];
-        if (d->p[P_AHOLD] && !d->p[P_AMODE] && d->engine != ENGI_DRUM && d->p[P_VOICE] != V_DRONE) {
-            d->p[P_VOICE] = V_DRONE;
-            hit = 1;
-        }
-    }
-    if (hit)
-        q->sum = proj_sum(q);
-}
 
 /* n bytes of a stored project (any format) -> slot q as format 6; 0 = not a project */
 static int proj_import_any(project_t *q, const void *b, int n);
@@ -460,37 +434,12 @@ static int proj_engines_ok(const project_t *q)
  * (its mode, pattern, rate, depth), the tracks whose SLICER was on go in, the effects' returns not (the old one cut the
  * dry sound before the sends); none on: the bus at its defaults (OFF, everything in) */
 static uint8_t proj_sl_found;                           /* proj_unpack_c read the SLICER's block */
-/* (JIANT 0.6.9) the old SLICER's slots are AUTO PAN's now (core.h): read by the migration, then AUTO PAN off */
-static void proj_ap_clear(project_t *q)
+static void proj_sl_migrate(project_t *q)              /* (no SLICER block: its globals at their defaults; v1.1b12: an old
+                                                         * track SLICER no longer moved onto the bus, nor AUTO PAN cleared) */
 {
     uint32_t i;
-    for (i = 0; i < NTRK; i++) {
-        q->t[i].p[P_APDEP] = TP[P_APDEP].def;
-        q->t[i].p[P_APRATE] = TP[P_APRATE].def;
-        q->t[i].p[P_APWAVE] = TP[P_APWAVE].def;
-        q->t[i].p[P_APSYNC] = TP[P_APSYNC].def;
-    }
-}
-static void proj_sl_migrate(project_t *q)
-{
-    uint32_t i, first = NTRK;
     for (i = 0; i < G_SL_N; i++)
         q->g[G_SLMODE + i] = GP[G_SLMODE + i].def;
-    for (i = 0; i < NTRK; i++)
-        if (q->t[i].p[P_SLCR] > 0 && q->t[i].p[P_SLCR] <= 2 && first == NTRK)
-            first = i;
-    if (first == NTRK) {
-        proj_ap_clear(q);
-        return;
-    }
-    q->g[G_SLMODE] = q->t[first].p[P_SLCR];
-    q->g[G_SLPAT] = (int16_t)clamp(q->t[first].p[P_SLPAT], 1, 16);
-    q->g[G_SLRATE] = (int16_t)clamp(q->t[first].p[P_SLRATE], 0, 5);
-    q->g[G_SLDEP] = (int16_t)clamp(q->t[first].p[P_SLDEPTH], 0, 127);
-    for (i = 0; i < NTRK; i++)
-        q->g[G_SLT1 + i] = (int16_t)(q->t[i].p[P_SLCR] > 0 && q->t[i].p[P_SLCR] <= 2);
-    q->g[G_SLFX] = 0;
-    proj_ap_clear(q);
 }
 /* (BYTE 0.17) FUNC, an engine of its own (eng_lofi.c ENG_FUNC), is stored as it was before it: MATH WAVE FUNC, its
  * preset MATH's FUNC SONG (12), so a firmware without the engine plays it as before. Read: a MATH part of WAVE FUNC
@@ -519,7 +468,6 @@ static int proj_import(project_t *q, const void *b, int n)
         q->sum = proj_sum(q);
     }
     proj_phys_gone(q);
-    proj_latch_drone(q);
     proj_func_in(q);
     return 1;
 }
@@ -571,7 +519,7 @@ static uint32_t proj_name_get(char *d, const uint8_t *s)   /* its length */
 /* (V10.7.6) b[65], 0 in every FUNC before: each track's P_TVEL (VEL, core.h) as stored. Without it the slot held
  * MUTATE's P_MCFG (0.9.9-seq2c .. V10.6; GENE's evolving parts 92) or VEL as V10.7.3 .. V10.7.5 saved it: it loads
  * 127, VEL 100 % (those three betas' VEL once lost; older firmware ignores the byte) */
-#define PROJ_VEL_MARK 'V'
+
 #define PROJ_DT_MARK 'W'                                /* (V10.7.33) .. and DIST TYPE without CRUSH (proj_crush_mig) */
 static uint8_t proj_full;                               /* the last proj_pack failed for room (not for a value) */
 static uint8_t proj_why, proj_why_t;                    /* .. for a value: the check's digit, its track's (proj_pack) */
@@ -738,7 +686,8 @@ static uint32_t proj_packed_size(const project_t *q)
     for (i = 0; i < 8u; i++) n += str_len(q->dx_text[i]);
     n += proj_xm((project_t *)(uintptr_t)q, 0, 0, 0);   /* (V10.7.30) BALANCE, NOISE; (V10.7.33) CRUSH */
     n = proj_blk(0, n, 0, q->ott, sizeof q->ott, proj_ott_on(q));   /* (BYTE ott) */
-    return proj_blk(0, n, 0, q->gt, sizeof q->gt, PB_ANY) + 2u;   /* (v1.1b7) GATE; (v1.1b9) 'H' 'V' */
+    n = proj_blk(0, n, 0, q->gt, sizeof q->gt, PB_ANY) + 2u;   /* (v1.1b7) GATE; (v1.1b9) 'H' 'V' */
+    return proj_blk(0, n, 0, q->fsp, sizeof q->fsp, PB_ANY);   /* (v1.1b12 speed) */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -957,6 +906,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
                                                          * firmware stops before it: both off there) */
     b[pos++] = 'H'; b[pos++] = 'V';                     /* (v1.1b9) HIVE's knobs the redesign's, always, after them (none:
                                                          * a project of before, its HIVE parts converted: eng_hive.c hv_migrate) */
+    pos = proj_blk(b, pos, PB('F', 'S'), q->fsp, sizeof q->fsp, PB_ANY);   /* (v1.1b12 speed) FUNC's SPEED, after it */
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1039,7 +989,6 @@ static int proj_pack_vb(project_store_t *out, const project_t *q)
 static int proj_unpack_c(project_t *q, const uint8_t *b)
 {
     uint32_t pos = 68u, t, i, size, sum, np = b[66], nt = b[67], room = PROJC_PFX_OFF, glue = 0, dbf = 0, hvm = 0;
-    int32_t owave = -1;                                 /* (FEEDBK) a DRUM part's EDIT 3 as stored (-1: none) */
     memcpy(&size, b + 4, 4); memcpy(&sum, b + PROJ_STORE_SIZE - 4u, 4);
     if (size != PROJ_STORE_SIZE || sum != proj_hash(b, PROJ_STORE_SIZE - 4u) || np < 8u || np > P_COUNT || !nt || nt > NTRK)
         return 0;
@@ -1077,10 +1026,6 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
                                                          * AMT's; every file of before has 0..191: as it was) */
         }
         params_by_count(q->t[t].p, values, np, def);
-        if (e == ENGI_DRUM && owave < 0)                /* (FEEDBK) WAVE, were it a project of before (64 unstored) */
-            owave = (b[map + (nc + 2u) / 8u] >> ((nc + 2u) & 7u)) & 1u ? clamp(q->t[t].p[P_E2], 0, 127) : 64;
-        if (b[65] != PROJ_VEL_MARK && b[65] != PROJ_DT_MARK && e != ENGI_DIGITAL)   /* (V10.7.6) a FUNC of before VEL: its slot was MUTATE's */
-            q->t[t].p[P_TVEL] = 127;                    /* config (127 - cfg), VEL 100 % (PROJ_VEL_MARK) */
         if (pos + 8u > room) return 0;
         map = pos;
         pos += 8u;
@@ -1232,16 +1177,8 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             pos += 16u;
         }
     }
-    if (pos + 3u + 80u <= room && b[pos] == 'G' && b[pos + 1u] == 'C') {   /* (0.9.9-seq2f) GLO > COMPS' lane (16 x 5
-                                                         * bytes): checked as before, ignored (BYTE: gone) */
-        if (b[pos + 2u] > 1u) return 0;
-        for (i = 0; i < 16u; i++) {
-            const uint8_t *g = b + pos + 3u + 5u * i;
-            if (CO_ACT(g[0]) >= CA_N || CO_COND(g[0]) >= CC_N || g[2] >= CL_MAX || (g[4] >> NTRK)) return 0;
-        }
-        q->gmode = 0;
+    if (pos + 3u + 80u <= room && b[pos] == 'G' && b[pos + 1u] == 'C')   /* (0.9.9-seq2f) GLO > COMPS' lane: skipped */
         pos += 3u + 80u;
-    }
     if (pos + 3u <= room && b[pos] == 'D' && b[pos + 1u] == 'G') {   /* (0.9.9-snd1) the kit's GLUE (else OFF) */
         glue = b[pos + 2u] > 15u ? 15u : b[pos + 2u];
         pos += 3u;
@@ -1252,9 +1189,6 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     }
     pos += proj_tp(q, b, pos, room);                    /* (0.9.9-snd8) the master's TAPE (else 0) */
     pos += proj_eq(q, b, pos, room);
-    if (pos + 3u <= room && b[pos] == 'D' && b[pos + 1u] == 'A')   /* (ADD15) DRUM-X's ACOUST, retired in V10.6o: a project
-                                                         * saved with it set skips its value (the rest loads as stored) */
-        pos += 3u;
     memset(q->scene, 0, sizeof q->scene);
     pos = proj_get(q->scene, b, pos, room, PB('S', 'C'), sizeof q->scene);   /* (V10.31) SCENE (else OFF, all KEEP) */
     q->scene[0] &= 1u;
@@ -1312,6 +1246,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     memset(q->fbl, 64, sizeof q->fbl);
     memset(q->fmo, 0, sizeof q->fmo);
     memset(q->fxr, 0, sizeof q->fxr);
+    memset(q->fsp, 0, sizeof q->fsp);
     memset(q->vis, 0, sizeof q->vis);
     memcpy(q->psq, PROJ_PSQ_DEF, PSQ_BYTES);            /* (BYTE) PUNCH SEQ: empty, unless its block follows */
     if (pos + 2u <= room && b[pos]=='V' && b[pos+1u]=='L') {
@@ -1322,8 +1257,8 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             uint32_t tr = b[pos + 2u], k = b[pos + 1u], len = k == 'Y' ? CLAY_V1 : k == 'R' ? CLAY_RN : pos + 4u <= room ? b[pos + 3u] : 0u,
                      at = pos + (k == 'L' ? 4u : 3u);
             if (tr >= NTRK || !len || at + len > room) return 0;
-            if (k == 'Y')                               /* (the first layout's: clay.c clay_from_v1) */
-                clay_from_v1(b + at, q->clay[tr]);
+            if (k == 'Y')                               /* (the first layout's: skipped, v1.1b12) */
+                ;
             else if (k == 'R')
                 memcpy(q->clay_rec[tr], b + at, CLAY_RN);
             else {                                      /* (a later one's more: left; fewer: the rest as a first one's) */
@@ -1360,18 +1295,12 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         pos = proj_get(q->ott, b, pos, room, PB('O', 'T'), sizeof q->ott);   /* (BYTE ott) (else 0: OTT off) */
         pos = proj_get(q->gt, b, pos, room, PB('G', 'T'), sizeof q->gt);   /* (v1.1b7) GATE (else 0: off) */
         hvm = proj_at(b, pos, room, 2u, PB('H', 'V'));  /* (v1.1b9) HIVE's knobs of today (else converted, below) */
+        if (hvm)                                         /* (v1.1b12 speed) FUNC's SPEED (else 0: 1X) */
+            pos = proj_get(q->fsp, b, pos + 2u, room, PB('F', 'S'), sizeof q->fsp);
     }
-    for (t = 0; t < nt && !hvm; t++)
-        hv_migrate(q->t[t].engine, q->t[t].p);
-    if (!dbf) {                                         /* (FEEDBK) a project of before: its DRUM part's WAVE the kit's
-                                                         * TONE (every pad where it was, the noise as bright), FEEDBK 0 */
-        q->dwt = (int8_t)(owave >= 0 ? owave - 64 : DW_KTONE_DEF);
-        for (t = 0; t < nt; t++)
-            if (q->t[t].engine == ENGI_DRUM) q->t[t].p[P_E2] = 0;
-    }
+    (void)hvm;
+    if (!dbf) q->dwt = DW_KTONE_DEF;                    /* (no 'D' 'B': the kit's TONE its default) */
     for (i = 0; i < 8u; i++) if (q->dx_form[i] == DX_USER && !q->dx_text[i][0]) q->dx_form[i] = 0;
-    if (b[65] != PROJ_DT_MARK)                          /* (V10.7.33) DIST TYPE CRUSH: CRUSH */
-        proj_crush_mig(q);
     proj_new_tracks(q, nt);                             /* (a FUNC of fewer tracks: the rest at power-on) */
     for (t = nt; t < NTRK; t++)
         memset(q->fm6[t], 0, FM6_PACKED);
@@ -1568,6 +1497,7 @@ static void project_capture(project_t *p)
             p->fmo[i][k] = (uint8_t)fp_kp[i][2u + k];
         for (uint32_t k = 0; k < 5u; k++)               /* (func-rate) */
             p->fxr[i][k] = (int8_t)(trk[i].eng_req == ENGI_FUNC ? fp_kp[i][FK_RATE + k] : 0);
+        p->fsp[i] = (int8_t)fp_kp[i][FK_SPEED];        /* (v1.1b12 speed: FUNC's and MATH's; 0 else) */
         memset(p->fm6[i], 0, sizeof p->fm6[i]);         /* (BYTE: FM6 removed, the format's block empty) */
     }
     p->motion = motion;
@@ -1905,10 +1835,9 @@ static int project_restore_runtime(const project_t *input)
         for (uint32_t j = 0; j < 4u; j++) fp_kp[k][2u + j] = (int16_t)(p->fmo[k][j] & (j == 1u ? 3u : 127u));   /* (funcmotion) */
         for (uint32_t j = 0; j < 5u; j++)              /* (func-rate) in range (FUNC_PX) */
             fp_kp[k][FK_RATE + j] = (int16_t)clamp(p->fxr[k][j], FUNC_PX[11u + j].min, FUNC_PX[11u + j].max);
+        fp_kp[k][FK_SPEED] = p->fsp[k];                  /* (v1.1b12 speed; spd_q16 keeps it in range) */
         if (trk[k].eng_req == ENGI_FUNC && !(p->fpx[k] & 128u)) func_neutral(&trk[k]);
         if (!k) memcpy(vis_id, p->vis, sizeof vis_id);   /* (visgen) */
-        if (p->t[k].engine == ENGI_FORM)                /* (a FORM part: its modulators as stored, below WAVE) */
-            clay_from_form(k, p->t[k].p);
         clay_dn[k] = clay_nn[k] = 0;
     }
     song.sel = (uint8_t)(p->sel < NTRK ? p->sel : 0u);

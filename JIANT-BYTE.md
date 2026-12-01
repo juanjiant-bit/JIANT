@@ -225,6 +225,36 @@ La reverb larga es el caso más caro: escrita como fórmula puede no entrar en C
   LFO), y `lp(x,k)` / `hp(x,k)`. Hasta 8 por fórmula.
 - Límites: 64 instrucciones, pila de 12 bloques, 64 bytes de tablas de texto. Un programa ocupa ~600 B; el espacio de
   trabajo de la máquina, 1,5 KB por núcleo.
+- **v1.1b12, la librería de FUNC** (`firmware/src/fvm_lib.c`, `tests/funclib_test.c`): 37 llamadas de sound design (`dk` el DUCK; `bt bn bh` SWARM; B2: `y tw fb lg lz ca`, a la velocidad completa salvo `lg lz`, con `t`
+  leído por bits también: `fvm.c` FL_FULL al compilar),
+  en punto fijo (Q16.16, saturado por dentro), sólo en FUNC. Un programa que las usa corre a 22 kHz y por bloques
+  (también con `ph` `lp` `hp`, que ahora corren por bloques en cualquier FUNC, con las mismas muestras); su estado (16
+  palabras por voz) y la línea de `ks` / `dl` viven en la línea COMB de la parte, sin RAM nueva: con el FILTER en COMB
+  o METAL las llamadas con estado quedan mudas. Sus nombres quedan reservados en FUNC.
+
+| Familia | Llamadas |
+|---|---|
+| OSC (sin estado; la fase sale del `t` de la voz) | `nw(n)` fase de la nota MIDI `n` (en vueltas), `sw(n)` sierra polyBLEP, `pl(n,d)` pulso de ancho `d`, `ss(n,d)` supersaw de 7 (±`d` semitonos) en una voz, `hm(n,k)` `k` armónicos, `fm(n,r,i)` FM de 2 operadores, `fo(x,g)` wavefold, `cr(x,k)` bitcrush de `k` niveles |
+| ENV (edades en beats) | `ev(a,r,c)` = (1 − min(a·r,1))^c, `du(a,r,c)` = min(a·r,1)^c (ataque, sidechain), `pe(a,r,c)` fase de un pitch-env (bombo, tom) |
+| SEQ | `ag(m,r)` edad desde el último paso encendido de la máscara hex `m` (16 pasos, 32 si pasa de 0xFFFF; `r` pasos por beat), `hx(m,i)` bit `i`, `sq("..",r)` / `sx("..",i)` nota base 36 de la cadena (0-9 a-z; otro carácter: silencio) por reloj o por índice, leída del texto de la parte; `cd(k,j)` tono `j` del acorde `k`; `hz(n)` Hz |
+| FILT (estado por voz) | `rf` `rh` `rb` `(x,hz,q)` dos polos resonante LP / HP / BP (saturado por dentro), `sl(x,r)` slew, `ds(x,hz)` sample & hold |
+| SAT | `th(x)` tanh, `at(x)` atan · 2/π |
+| SPACE (la línea de la parte) | `ks(x,n,g)` Karplus-Strong, `dl(x,ms,g)` comb corto (≤ 34 ms); una de las dos por parte |
+| SMP | `wt(k,x,m)` la tabla `k` de DRUM-W, fase `x`, `m` entre sus cuatro cuadros |
+| FEEDBACK (B2) | `y` la salida anterior de la voz: `sin(w+y*2)` realimenta la fase, `rf(x,900+y*4000,.9)` el corte; con `y` el programa corre muestra a muestra · `tw(r)` un `t` propio de la voz que avanza `r` por muestra (INT; `tw(1+y)` tiempo realimentado) |
+| BITS (B2) | `fb(x,b)` `x` como float32 con sólo `b` bits de mantisa (0..23; 0: octavas): el ida y vuelta float→bits→float, en punto fijo el mismo resultado · `ca(r,x)` autómata celular elemental regla `r`: la celda `x&31` (0/1), una generación nueva cada 32 `x` (`ca(30,int(P*4))` ritmo, `ca(90,t>>5)` onda) |
+| CHAOS (B2) | `lg(r)` mapa logístico `x·r·(1−x)` por muestra (0..1; caos de 3.57 a 4) · `lz(s,a,b,c)` Lorenz por muestra (`s` velocidad, `a` σ, `b` ρ, `c` β un número del texto; da x/20): `lz(1,10,28,2.667)` |
+| DUCK | `dk(a)` devuelve `a` y, cada vez que la edad `a` vuelve a empezar (un golpe nuevo), dispara el **DUCK** de MASTER como el bombo de DRUM; su parte no se duckea (`x*dk(1)`: sólo eso). Bombo con ducking: `let z=dk(ag(0x8888,4));` y MASTER > DUCK / REL |
+| SWARM | Con MENU > SYSTEM > BLUETOOTH en **AIR** (el escáner): `bt()` la cercanía 0..1 del dispositivo más cercano (o del celular conectado en ON: PROX), `bt(i)` la del dispositivo `i` (0..3: cada uno guarda su lugar mientras se lo oye, 3 s), `bn()` cuántos hay (INT), `bh(i)` un número propio 0..1 de cada uno (para su timbre o su escala). Suavizados muestra a muestra; sin Bluetooth o sin nadie, 0. Ej.: `rf(saw(w),300+bt()*4000,.7)` (el corte por cercanía), `nw(48+sx("02479",bn()+P))` (una escala que camina con la gente), `sin(w*(1+int(bh(0)*4)))*bt(0)` (cada dispositivo su timbre). En MATH BYTE/FLOAT no (su máquina corre en la RAM, sin lugar): ahí la matriz con PROX a A..D. En el emulador: ENJAMBRE BT (SIMULADO) en la librería, tres dispositivos que se acercan y se alejan y un deslizador para la mano |
+
+**Dos velocidades (B2).** El compilador decide solo: un programa que lee los bits de `t` (lee `t` y usa `& | ^ << >> ~`)
+o que usa `y tw fb ca` corre a la velocidad completa (44.1 kHz, cada `t`, nada a medias); el resto de los programas con
+la librería, a 22 kHz como antes. Con `y`, muestra a muestra (cuesta más CPU). Ejemplos: `func{return sin(w+y*3);}`
+(FM de sí mismo), `func{return rf(saw(w),fix(t>>4^t>>7&255)*40+60,.95);}` (bits en el corte), `func{return
+ks((fix(t*(t>>5|t>>8)&255)/128-1)*((t&8191)<64),40,.995);}` (cuerda golpeada por ruido de bits),
+`func{return lz(1,10,28,2.667)*ev(ag(0x8888,4),2,1);}` (caos con envolvente), `func{return fix(ca(30,int(P*4)))*kick(P%1);}`
+(ritmo de autómata).
+
 - **Las 48 bytebeat de MATH, bit a bit**: el texto sale del C de `lofi_byte` tal cual, y el test compara cada fórmula
   con cada VAR (`a` 1..16) en `t` 0..2^20 y en tiempos al azar: ~17 millones de muestras por fórmula, ninguna distinta.
 - **Las 48 floatbeat de MATH, reescritas en FIX**: no son bit a bit (MATH las escribió a mano en Q15 con atajos propios),

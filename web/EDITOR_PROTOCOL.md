@@ -1368,6 +1368,12 @@ track); the device shows them on EDIT > TIME, after MOTION, and the editor's pag
 | 61 | RTRG | (`P_LRTRG`) 0 OFF, 1 ON: each note starts the formula's time again, with any TIME |
 | 78 | CAOS | (`P_CAOS`) 0..127 |
 
+(v1.1b12) SPEED, EDIT > TIME's KNOB 4 on MATH and EDIT > LAYERS' KNOB 4 on FUNC, is not a track parameter (no free
+slot: MATH USER keeps its SEED B and MUTA in DRUM's IMAGE and MORPH): the part's own value, kept with FUNC's RATE and
+LAYER B's (eng_lofi.c `fp_kp`), -64..64, 0 1X: x 2^(v/8) under 0 (1/256X at -64), x 2^(v/16) over it (16X at 64). MATH:
+t's advance; FUNC: its beat time `P`. A MATH preset sets 1X. Stored in the project's `F` `S` block (six signed bytes, a
+part's each), after `H` `V`, when one is not 0 (absent: 1X); not in a user preset.
+
 A factory preset of MATH sets TIME LOCK (`PRESET`, the editor's own preset load too: `BYTE_IDS.P_KEY`,
 `BYTE_IDS.LK_LOCK`). Stores keep the value as any parameter: a project or user preset of before v1.1b11 holds 0..127 there
 (0 KEY, 1 SYNC, 2 FIJO; an older 3..15 plays as SYNC, 16..127 as FIJO) and loads as it was; a LOCK is stored as -1, which

@@ -455,7 +455,7 @@ int main(void)
                k == 2u ? "MUTE" : "the droning note struck alone again");
         }
     }
-    {   /* before: a project of v1.1b8 (no 'H' 'V') and a user sound (no UP_HV_MARK) converted as they load */
+    {   /* before: a project of v1.1b8 (no 'H' 'V') and a user sound (no UP_HV_MARK): load (v1.1b12: as stored) */
         static project_store_t st;
         uint32_t i, sum, z;
         int16_t *p;
@@ -478,21 +478,9 @@ int main(void)
         sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u); memcpy(st.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
         ui_power_on();
         z = proj_import(&proj_scratch, &st, sizeof st) && project_restore_runtime(&proj_scratch) == 0;
-        ok(z && p[P_E0] == 104 && p[P_E1] == 30 && p[P_E2] == 70 && p[P_E3] == 30 && p[P_E4] == 64 && p[P_E5] == 59 &&
-           p[P_E6] == 50 && p[P_E7] == 69 && p[P_HVTCH] == 7 && p[P_HVPAIR] == 1 && p[P_HVTIME] == 9 && p[P_M1DST] == PD_E(5),
-           "a project of v1.1b8: FEEDBK 104 DECAY, CROSS 60 SWARM 30, BODY 40 gone (TONE 64 -> %d), DRIVE 100 BITE %d, TOUCH BOW -> "
-           "NONE + BOW %d, the LFO on BODY on TONE", p[P_E5], p[P_E7], p[P_E4]);
-        {
-            int16_t q[P_COUNT];
-            memset(q, 0, sizeof q);
-            q[P_E1] = 20; q[P_HVPAIR] = 1; q[P_HVTCH] = 7; q[P_E4] = 0;
-            hv_migrate(ENGI_HIVE, q);
-            z = q[P_E1] == 30 && q[P_HVTCH] == 7 && q[P_E4] == 48;
-            q[P_E1] = 20;
-            hv_migrate(ENGI_WAVE, q);
-            ok(z && q[P_E1] == 20, "BEAT -> UNI with SWARM 30 at least, SWELL -> NONE + BOW 48; another engine's untouched");
-        }
-        {   /* a user sound of v1.1b8 */
+        ok(z && p[P_E0] == 104 && p[P_E1] == 60 && p[P_E7] == 100 && p[P_HVTCH] == 4,
+           "a project of v1.1b8 (no 'H' 'V'): loads, its knobs as stored (v1.1b12 flash diet: hv_migrate removed)");
+        {   /* a user sound of v1.1b8 (no UP_HV_MARK): loads as stored */
             up_rec_t r;
             memset(&r, 0, sizeof r);
             r.used = UP_USED; r.ver = UP_VER; r.engine = ENGI_HIVE; r.np = P_COUNT;
@@ -503,15 +491,11 @@ int main(void)
             up_set_value(&r, P_E1, 80); up_set_value(&r, P_E7, 50); up_set_value(&r, P_HVTCH, 4);
             *up_rec(5) = r;
             song.sel = 2;
-            z = up_load(5) == 0 && trk[2].p[P_E1] == 40 && trk[2].p[P_E7] == 34 && trk[2].p[P_HVTCH] == 7 && trk[2].p[P_E4] == 64;
-            r.packed[UP_HV_AT] = UP_HV_MARK;
-            *up_rec(6) = r;
-            z = z && up_load(6) == 0 && trk[2].p[P_E1] == 80 && trk[2].p[P_E7] == 50 && trk[2].p[P_HVTCH] == 4;
+            z = up_load(5) == 0 && trk[2].p[P_E1] == 80 && trk[2].p[P_E7] == 50 && trk[2].p[P_HVTCH] == 4;
             song.sel = 2;
             i = (uint32_t)up_store(7, "NEW HIVE");                /* (0, or 3: kept, its write to come) */
             z = z && (i == 0u || i == 3u) && up_rec(7)->packed[UP_HV_AT] == UP_HV_MARK;
-            ok(z, "a user sound of v1.1b8 converted (CROSS 80 SWARM 40, DRIVE 50 BITE 34, BOW -> NONE + BOW 64); today's kept, "
-               "stored with UP_HV_MARK");
+            ok(z, "a user sound of v1.1b8: loads as stored; today's stored with UP_HV_MARK");
         }
     }
     {   /* the budget: its state and its echo in the kit row, no RAM of its own; GEN's HIVE in pads and textures */

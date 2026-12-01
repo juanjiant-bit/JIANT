@@ -13,6 +13,9 @@
  *   RTRG     ON: a note restarts the slow time (LOCK, KEY); OFF: it runs on (LOCK: as if one note was held)
  *   the defaults  a factory preset, the power-on parts and the dice LOCK; FUNC's slot (FORM B) and the others' untouched
  *   the page  EDIT > TIME on MATH alone (TIME RTRG CAOS), after MOTION; TIME's names LOCK KEY SYNC FIJO
+ *   SPEED    (v1.1b12) a part's SPEED (fp_kp[FK_SPEED], EDIT > TIME's KNOB 4): 1/256X .. 1X (0, every preset's) .. 16X,
+ *            its names; t's step and the slow time times it (LOCK, KEY, SYNC's song clock); FUNC's on its beat time P;
+ *            MATH's and FUNC's kept in a project ('F' 'S')
  *   back-compat  a project and two user presets stored by v1.1b10 (mathtime_old.h, made by this file built on
  *            v1.1b10's tree with -DMT_GEN: `mathtime_test gen`) load as they were and sound bit for bit as there; a LOCK
  *            stored and loaded again stays LOCK, in a project and a user preset
@@ -604,8 +607,104 @@ static void test_store(void)
     }
 }
 
+/* (v1.1b12) SPEED: the factor, its names, the slow time and t's step times it, FUNC's on P and in a project */
+static uint32_t slow_spd(uint32_t p, int32_t key, int32_t spd, uint32_t *tt)
+{
+    mt_ev_t ev = {0, 60};
+    track_t *t;
+    quiet_all();
+    t = math_part(0, p, key, 0);
+    fp_kp[0][FK_SPEED] = (int16_t)spd;
+    play(t, &ev, 1, 300, ya);
+    *tt = (uint32_t)sounding(t)->s[2];
+    return sounding(t)->ph[1];
+}
+static void test_speed(void)
+{
+    static const int8_t V[6] = {-64, -24, -4, 0, 6, 64};
+    static const char *const N[6] = {"1/256", "1/8", ".71", "1", "1.30", "16"};
+    uint32_t k, good = 1;
+    char val[8];
+    const char *unit;
+    track_t *t = TSEL;
+    ok(spd_q16(-64) == 256u && spd_q16(-8) == 32768u && spd_q16(0) == 65536u && spd_q16(16) == 131072u &&
+       spd_q16(64) == 1048576u && spd_q16(-127) == 256u && spd_q16(127) == 1048576u,
+       "SPEED: 1/256X (-64), 1/2X (-8), 1X (0), 2X (16), 16X (64); past them clamped");
+    quiet_all();
+    set_engine_of(t, ENGI_LOFI);
+    t->engine = t->eng_req;
+    for (k = 0; k < NELEM(LOFI_PRESETS); k++) { fp_kp[song.sel % NTRK][FK_SPEED] = 9; apply_preset_to(t, k); good &= fp_kp[song.sel % NTRK][FK_SPEED] == 0; }
+    ok(good, "SPEED: every MATH factory preset at 1X");
+    for (k = 0, good = 1; k < 6u; k++) {
+        param_format(&FUNC_PX[16], V[k], val, &unit);
+        good &= str_eq(val, N[k]) && str_eq(unit, "X");
+        if (!str_eq(val, N[k])) printf("  SPEED %d: \"%s\"\n", V[k], val);
+    }
+    ok(good, "SPEED's names: 1/256X 1/8X .71X 1X 1.30X 16X");
+    {   /* MATH's EDIT > TIME, KNOB 4: the part's SPEED */
+        int16_t *vp = 0;
+        uint32_t i, pg = NPAGES;
+        for (i = 0; i < NPAGES; i++) if (str_eq(PAGES[i].title, "TIME")) pg = i;
+        ok(pg < NPAGES && page_desc(&PAGES[pg], 3, &vp) == &FUNC_PX[16] && vp == &fp_kp[song.sel % NTRK][FK_SPEED],
+           "EDIT > TIME's KNOB 4: SPEED, the part's (fp_kp)");
+    }
+    {   /* the slow time and t after 300 blocks: LOCK 2X twice, 1/2X half; KEY the same */
+        uint32_t t0, t2, th, l0 = slow_spd(0, LK_LOCK, 0, &t0), l2 = slow_spd(0, LK_LOCK, 16, &t2), lh = slow_spd(0, LK_LOCK, -8, &th), tx;
+        ok(l0 && l2 >= 2u * l0 - 4u && l2 <= 2u * l0 + 4u && fabs((double)lh / l0 - 0.5) < 0.03,
+           "BYTEBEAT LOCK: the slow time x2 at 2X, x1/2 at 1/2X (%u %u %u)", l0, l2, lh);
+        {   /* far slower: the slow time still moving, in proportion (its step a fraction of a Q8, dithered) */
+            uint32_t l8 = slow_spd(0, LK_LOCK, -24, &tx), l64 = slow_spd(0, LK_LOCK, -48, &tx), k8 = slow_spd(0, 0, -24, &tx);
+            ok(fabs((double)l8 / l0 - 0.125) < 0.02 && l64 > 0u && fabs((double)l64 / l0 - 1.0 / 64) < 0.01 &&
+               fabs((double)k8 / l0 - 0.125) < 0.02, "BYTEBEAT 1/8X, 1/64X: the slow time x1/8 (%u), x1/64 (%u); KEY 1/8X (%u)",
+               l8, l64, k8);
+        }
+        ok(t2 >= 2u * t0 - 4u && t2 <= 2u * t0 + 4u && th + 4u >= t0 / 2u && th <= t0 / 2u + 4u,
+           "BYTEBEAT: the note's t x2 at 2X, x1/2 at 1/2X (%u %u %u)", t0, t2, th);
+        l0 = slow_spd(3, 0, 0, &t0); l2 = slow_spd(3, 0, 16, &t2);
+        ok(l0 && l2 >= 2u * l0 - 4u && l2 <= 2u * l0 + 4u && t2 >= 2u * t0 - 4u && t2 <= 2u * t0 + 4u,
+           "MATH KEYS (FLOAT) KEY: the slow time and t x2 at 2X (%u %u, %u %u)", l0, l2, t0, t2);
+    }
+    {   /* SYNC: the song's place and its step times SPEED */
+        int16_t pk[P_COUNT];
+        lofi_tm_t a, b;
+        memset(pk, 0, sizeof pk);
+        pk[P_KEY] = 1;
+        song.g[G_BPM] = 120;
+        bar_n = 1; beat_n = 2; beat_pos = 0;
+        fp_kp[0][FK_SPEED] = 0;
+        lofi_time(pk, &a, 0); lofi_spd(&trk[0], &a, 1000u);
+        fp_kp[0][FK_SPEED] = 16;
+        lofi_time(pk, &b, 0); lofi_spd(&trk[0], &b, 1000u);
+        ok(b.sb == 2u * a.sb && b.sr >= 2u * a.sr - 1u && b.sr <= 2u * a.sr + 1u && b.ti == 2000u && a.ti == 1000u,
+           "SYNC at 2X: the song's place (%u) and its step twice; t's step twice", b.sb);
+    }
+    {   /* FUNC: P times SPEED (fn_speed, act's bits 9..16), RATE's after it */
+        uint32_t P[4] = {0, 65536u, 131072u, 1u << 20}, Q[4];
+        memcpy(Q, P, sizeof Q);
+        fn_speed(Q, 4, ((uint32_t)(-8 & 255)) << 9);        /* (1/2X, RATE 1X: act's 0) */
+        ok(Q[1] == 32768u && Q[3] == 1u << 19, "FUNC SPEED 1/2X: its beat time half (%u)", Q[1]);
+        memcpy(Q, P, sizeof Q);
+        fn_speed(Q, 4, 16u << 9 | ((2u + 3u) ^ 3u));      /* (2X, RATE 2X: act's (2 + 3) ^ 3) */
+        ok(Q[1] == 4u * 65536u, "FUNC SPEED 2X on RATE 2X: x4 (%u)", Q[1]);
+    }
+    {   /* FUNC's and MATH's SPEED kept in a project */
+        quiet_all();
+        set_engine_of(&trk[3], ENGI_FUNC);
+        trk[3].engine = trk[3].eng_req;
+        math_part(2, 3, LK_LOCK, 0);
+        fp_kp[3][FK_SPEED] = -24;
+        fp_kp[2][FK_SPEED] = 40;
+        project_save(1);
+        fp_kp[3][FK_SPEED] = fp_kp[2][FK_SPEED] = 0;
+        project_load(1);
+        ok(fp_kp[3][FK_SPEED] == -24 && fp_kp[2][FK_SPEED] == 40, "FUNC's SPEED (1/8X) and MATH's (5.66X) kept in a project ('F' 'S')");
+        fp_kp[3][FK_SPEED] = fp_kp[2][FK_SPEED] = 0;
+    }
+}
+
 int main(void)
 {
+    test_speed();
     test_defaults();
     test_page();
     test_lock();

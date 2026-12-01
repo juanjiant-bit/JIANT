@@ -101,6 +101,15 @@ when you turn them (no clicks).
 
 - **RECIPE**: FORM, RUN (TRIG from each note, PLAY with the transport, FREE), ROOT and **RATE** (1/4X to 4X, on the
   grid). **LAYERS** adds a second recipe (FORM B, BLEND) and **LAYER B** its own GAIN, TONE, OCT and RATE.
+- **The library (v1.1b12)**: 37 sound-design calls for your own code — oscillators `nw sw pl ss hm fm fo cr`,
+  envelopes in beats `ev du pe`, sequencing `ag hx sq sx cd hz` (hex masks, notes written as text), resonant filters and
+  more `rf rh rb sl ds`, saturation `th at`, `ks` (Karplus-Strong) and `dl`, `wt` (DRUM-W's tables). Fixed point, at
+  22 kHz, their state in the part's COMB line (silent while its FILTER is COMB or METAL). On the device KNOB 3 / 4 of
+  the FORMULA EDITOR browse and insert them; the emulator's editor lists them with their help. Plus six where the
+  "errors" are the material: `y` (the voice's last output, for feedback into phase, cutoff or time), `tw` (a time of the
+  voice's own), `fb` (a float's mantissa bits cut: the float round trip), `lg` (logistic map), `lz` (Lorenz), `ca`
+  (elementary cellular automaton, rhythm or waveform). A program reading t's bits, or using y tw fb ca, runs at the full
+  rate (decided when it compiles); the rest at 22 kHz. `dk(a)` makes a FUNC kick drive MASTER > DUCK (its own part left alone). SWARM as a formula input: with BLUETOOTH AIR, `bt()` the nearest device's closeness, `bt(i)` device i's, `bn()` how many, `bh(i)` a number of each device's own (FUNC only; the emulator simulates a swarm).
 - **BANK**: two formulas of a curated bank of 45 (keys, basses, leads, textures, drums, bytebeats), FORM A and FORM B,
   MORPH between them; they follow the chord of SCL > HARMONY.
 - **MOTION**: the formula moves its own stereo and timbre (sources FN HIT, FN NOTE, FN BAR, also in the matrix).

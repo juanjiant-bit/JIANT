@@ -13,7 +13,7 @@ int main(void){
  e.state=other;for(unsigned i=0;i<32;i++)fvm_run(&code.p,&e,&scratch,1,one+i);
  assert(!memcmp(out,one,sizeof out)&&!memcmp(state,other,sizeof state));
  memset(other,0,sizeof other);fvm_run(&code.p,&e,&scratch,1,one);assert(one[0]==655&&state[0]==32*655);
- compile("func { fn tone(q)=sin(q)+0.25*sin(q*2); let y=tone(A); return y; }");e.u[FU_AF]=8192;fvm_run(&code.p,&e,&scratch,1,out);assert((int32_t)out[0]>40000);
+ compile("func { fn tone(q)=sin(q)+0.25*sin(q*2); let g=tone(A); return g; }");e.u[FU_AF]=8192;fvm_run(&code.p,&e,&scratch,1,out);assert((int32_t)out[0]>40000);
  compile("func { state z=0; let f=freq/sr; z=(z+f)%1.0; return sin(z); }");e.u[FU_HZ]=440*65536u;memset(other,0,sizeof other);fvm_run(&code.p,&e,&scratch,32,out);assert(other[0]>0);
  compile("func { let zz=2; zz=zz+3; return fix(zz); }");fvm_run(&code.p,&e,&scratch,1,out);assert(out[0]==5*65536);
  compile("func{fn square(q)=q*q;return square(ph(440));}");assert(code.p.nstate==1);

@@ -360,7 +360,8 @@ static const param_desc_t GP[G_COUNT] = {
     [G_SLP0 + 14] = PD("PITCH", F_SEMI, -24, 24, 0), [G_SLP15] = PD("PITCH", F_SEMI, -24, 24, 0),
 };
 
-static const param_desc_t LOFI_RTRG = {"RTRG", F_ONOFF, 0, 1, 1, 0};   /* (0.6.12) P_LRTRG on a MATH track (V10.6d: ON its default) */
+static const param_desc_t LOFI_RTRG = {"RTRG", F_ONOFF, 0, 1, 1, 0};
+#define MATH_SPEED (FUNC_PX[16])                        /* (v1.1b12 speed) SPEED (MATH's, FUNC's: fp_kp[FK_SPEED]) */   /* (0.6.12) P_LRTRG on a MATH track (V10.6d: ON its default) */
 static const param_desc_t TRK_CHANCE = {"CHANCE", F_PCTINV, 0, 127, 0, 0};   /* (0.6.37) P_TCHAN: 0 = 100 % */
 static const param_desc_t MORPH_DESC = {"MORPH", F_PCT, 0, 127, 0, 0};   /* (0.6.45) P_MORPH */
 static const param_desc_t CLEN_DESC = {"C.LEN", F_STEPS, 0, 64, 0, 0};   /* (0.6.47) P_CLEN (funcmotion, flash: its 65 names
@@ -649,6 +650,15 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
     if (d == &LOFI_LOOPQ && v <= 8) {                   /* (loopq) MATH's LOOP in SYNC: the song's division */
         str_cpy(val, str_nth(N_LOOPQ, v < 0 ? 0 : v), 6);
         fmt_named = 1;
+        return;
+    }
+    if (d == &MATH_SPEED) {                             /* (v1.1b12 speed) 1/256 .. 1/8 .. .71 .. 1 .. 1.41 .. 16, X */
+        uint32_t s = spd_q16(v), c = (s * 25u + 8192u) >> 14;   /* (x100) */
+        if (v < 0 && (!(v & 7) || c < 10u)) {          /* (the octaves down, under 0.1: 1/N) */
+            val[0] = '1'; val[1] = '/'; fmt_int(val + 2, (int32_t)((131072u / s + 1u) >> 1));
+        } else
+            fmt_fix(val, (int32_t)(c % 100u ? c : c / 100u), c % 100u ? 2 : 0);
+        *unit = "X";
         return;
     }
     if (d == &TP[P_LPHASE] && v < 0) {                  /* (0.6.51) the LFO's PHASE FREE */
@@ -993,7 +1003,8 @@ static const page_t PAGES[] = {
     {"MORE", FAM_EDIT, SC_TRACK, GR_NONE, {P_LRTRG, P_GLMODE, P_DETUNE, P_GAIN}},   /* (gainall) KNOB 4 GAIN, as every
                                                          * synth's MORE (VEL: PLAY's KNOB 4) */   /* (JIANT FM V10.7.60, normalized) MATH BYTE /
                                                          * FLOAT's MORE: RESTART first (was RETRIG) */
-    {"TIME", FAM_EDIT, SC_TRACK, GR_NONE, {P_KEY, P_LRTRG, P_CAOS, 0xFF}},   /* (v1.1b11, as JIANT FM V10.8.77) MATH's SOUND
+    {"TIME", FAM_EDIT, SC_TRACK, GR_NONE, {P_KEY, P_LRTRG, P_CAOS, ID_FM0 + 9u}},   /* (v1.1b12 speed: KNOB 4, the part's
+                                                         * SPEED, fp_kp's as FUNC's: not a track parameter) */   /* (v1.1b11, as JIANT FM V10.8.77) MATH's SOUND
                                                          * after MOTION: TIME (LOCK KEY SYNC FIJO), RTRG (MORE's too), CAOS
                                                          * (JIANT BYTE: was the CAOS page, out of every chain) */
     {"GAIN", FAM_EDIT, SC_TRACK, GR_NONE, {P_KEY, P_E7, 0xFF, 0xFF}},   /* (JIANT BYTE) DRUM-X: GAIN and DRIVE, the kit's power */
@@ -1152,7 +1163,8 @@ static const page_t PAGES[] = {
     /* (funcplay) FUNC's GROOVE (every recipe's DENSITY SWING COMPLEX RANGE) and LAYERS (a second recipe: FORM B, BLEND,
      * the keys'), its alone (ui.c page_visible) */
     {"GROOVE", FAM_EDIT, SC_TRACK, GR_NONE, {P_FDEN, P_FSWG, P_FCPX, P_FRNG}},
-    {"LAYERS", FAM_EDIT, SC_TRACK, GR_NONE, {P_FFB, ID_FP0, ID_FP0 + 1u, 0xFF}},
+    {"LAYERS", FAM_EDIT, SC_TRACK, GR_NONE, {P_FFB, ID_FP0, ID_FP0 + 1u, ID_FM0 + 9u}},   /* (v1.1b12 speed: KNOB 4 SPEED,
+                                                         * free, on RATE's grid) */
     {"MOTION", FAM_EDIT, SC_TRACK, GR_NONE, {ID_FM0, ID_FM0 + 1u, ID_FM0 + 2u, ID_FM0 + 3u}},   /* (funcmotion) its alone */
     {"LAYER B", FAM_EDIT, SC_TRACK, GR_NONE, {ID_FM0 + 5u, ID_FM0 + 6u, ID_FM0 + 7u, ID_FM0 + 8u}},   /* (func-rate) B's LEVEL
                                                          * TONE OCT RATE, its alone */
@@ -1277,7 +1289,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return eu_desc(id - ID_EU0, valp);
     if (id >= ID_SC0 && id < ID_SC0 + 4u)            /* (V10.25) SCENE's */
         return sc_desc(id - ID_SC0, valp);
-    if (id - ID_FP0 < 2u || id - ID_FM0 < 9u)            /* (funcplay) LAYERS' BLEND and KEYS (mod.c fp_kp); MOTION's;
+    if (id - ID_FP0 < 2u || id - ID_FM0 < 10u)            /* (funcplay) LAYERS' BLEND and KEYS (mod.c fp_kp); MOTION's;
                                                          * (func-rate) RATE, LAYER B's */
         return func_view(id - (id < ID_FP0 ? ID_FM0 - 2u : ID_FP0), valp);
     if (id >= ID_CL0 && id <= ID_CL0 + CL_KEYS)          /* (BYTE) DRONE CLAY's (clay.c clay_page_desc) */

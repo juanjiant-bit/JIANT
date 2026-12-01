@@ -50,6 +50,12 @@ static struct {
     char ph[NM_LEN + 1u];                              /* what an empty name saves as / shows ("PROJECT A") */
 } nm __attribute__((section(".pool")));                /* (zero-initialised; main loop only: off the audio code's .bss) */
 
+/* (v1.1b12) FUNC's library on the FORMULA EDITOR: KNOB 3 browses it (each call's signature on the hint line; what each
+ * does: the manual, the emulator's editor), KNOB 4 writes the call's name and its ( at the cursor (fvm_lib.c FVM_LIB's order) */
+static const char NM_LIB[] = "nw(n)\0sw(n)\0pl(n,d)\0ss(n,d)\0hm(n,k)\0fm(n,r,i)\0fo(x,g)\0cr(x,k)\0ev(a,r,c)\0du(a,r,c)\0"
+    "pe(a,r,c)\0ag(m,r)\0hx(m,i)\0sq(s,r)\0sx(s,i)\0cd(k,j)\0hz(n)\0rf(x,f,q)\0rh(x,f,q)\0rb(x,f,q)\0sl(x,r)\0ds(x,f)\0"
+    "th(x)\0at(x)\0ks(x,n,g)\0dl(x,ms,g)\0wt(k,x,m)\0y\0tw(r)\0fb(x,b)\0lg(r)\0lz(s,a,b,c)\0ca(r,x)\0dk(a)\0bt(i)\0bn()\0bh(i)";
+#define nm_lib nm.fpos                                 /* (the call KNOB 3 shows: the error's place's byte while there is none) */
 static int name_on(void) { return nm.kind != NK_NONE; }
 static int nm_formula(void){return nm.kind==NK_DX_FORM||nm.kind==NK_FUNC;}
 static uint32_t nm_len_max(void) { return nm.kind==NK_FUNC ? NM_MAX : nm.kind==NK_DX_FORM ? DX_TEXT-1u : NM_LEN; }
@@ -215,6 +221,18 @@ static void nm_knob(uint32_t k, int32_t s)             /* KNOB 1 the cursor, KNO
     const char *set = nm_formula() ? NM_FORM_SET : NM_SET;
     int32_t i, n = (int32_t)str_len(set);
     nm_commit();
+    if (k == 2u) {                                     /* (v1.1b12) KNOB 3: the library */
+        nm_lib = (uint8_t)(((int32_t)(nm.ferr ? 0 : nm_lib) + s % (int32_t)FL_N + (int32_t)FL_N) % (int32_t)FL_N);
+        nm.ferr = 0;
+        return;
+    }
+    if (k == 3u) {                                     /* .. KNOB 4: its name and ( written */
+        const char *c = str_nth(NM_LIB, nm.ferr ? 0u : nm_lib % FL_N);
+        if (s > 0)
+            for (i = 0; i < 3 && c[i] && nm_insert(c[i]); i++) nm.cur++;
+        nm.ferr = 0;
+        return;
+    }
     if (k == 0u) {
         nm.cur = (uint8_t)clamp((int32_t)nm.cur + s, 0, nm.len);
         return;
@@ -296,7 +314,7 @@ static void name_input(uint32_t notes, uint32_t oct)
         nm_do(nm_black(nm.rep - 1u));
         nm.rep_t = fm1_ms + NM_RATE_MS;
     }
-    for (k = 0; k < 2u; k++)
+    for (k = 0; k < (nm.kind == NK_FUNC ? 4u : 2u); k++)   /* (v1.1b12: FUNC's KNOB 3 4 the library) */
         if ((s = panel_enc(EN_K1 + k)) != 0)
             nm_knob(k, s);
     if (nm.kind == NK_SONG_SAVE && (s = panel_enc(EN_K3)) != 0) {   /* (V10.7.20) KNOB 3: the whole SONG, or the LOOP alone */
@@ -390,14 +408,15 @@ static void nm_panel_band(void)        /* (devcpu3: a band of it; nm_draw_panel)
         if (nm.ferr) {
             str_cpy(b, nm.ferr == FE_LONG ? "TOO COMPLEX @" : nm.ferr == FE_NAME ? "UNKNOWN NAME @" : "SYNTAX @", sizeof b); fmt_cat(b, nm.fpos + 1);
             cv_text(10, 68 - AF_X_CAP_Y, &AF_X, b, T_ACCENT);
-        } else cv_text(10, 68 - AF_X_CAP_Y, &AF_X, "K1 CURSOR / K2 CHARACTER", T_DIM);
+        } else if (nm.kind == NK_FUNC) cv_text(10, 68 - AF_X_CAP_Y, &AF_X, str_nth(NM_LIB, nm_lib % FL_N), T_THEME);   /* (v1.1b12) */
+        else cv_text(10, 68 - AF_X_CAP_Y, &AF_X, "K1 CURSOR / K2 CHARACTER", T_DIM);
         for (i = 0; i < 16u; i++) {
             int32_t x = 9 + 28 * (int32_t)(i % 8u), y = i < 8u ? 78 : 96;
             cv_rect(x, y, 26, 15, T_RAISE);
             cv_text_in(x, y + CAP_IN(F, 15), 26, &AF_F, nm_group(i), T_TEXT, T_RAISE);
         }
         cv_text(10, 117 - AF_X_CAP_Y, &AF_X, "F# <  G# SPACE  A# >  C# DEL", T_TEXT);
-        cv_text(10, 130 - AF_X_CAP_Y, &AF_X, "D# abc / OPS    OCT+ APPLY", T_THEME);
+        cv_text(10, 130 - AF_X_CAP_Y, &AF_X, nm.kind == NK_FUNC ? "D# abc/OPS K3 LIB K4 PUT" : "D# abc / OPS    OCT+ APPLY", T_THEME);
         return;
     }
     nm_title(b);

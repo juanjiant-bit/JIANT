@@ -246,7 +246,7 @@ int main(void)
         }
         hit_lane = 0;
     }
-    {   /* a project of before FEEDBK (no 'D' 'B'): its DRUM part's WAVE the kit's TONE, FEEDBK 0; today's kept */
+    {   /* a project of before FEEDBK (no 'D' 'B'): the default TONE, its EDIT 3 as stored (v1.1b12); today's kept */
         static project_t q, r;
         static project_store_t st;
         uint32_t k, at = 0, ok;
@@ -263,19 +263,20 @@ int main(void)
             static project_store_t s2;
             uint32_t sum;
             sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u); memcpy(st.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
-            ok &= proj_import(&r, st.raw, (int)sizeof st.raw) && r.dwt == 50 - 64 && r.t[0].p[P_E2] == 0;
+            ok &= proj_import(&r, st.raw, (int)sizeof st.raw) && r.dwt == DW_KTONE_DEF && r.t[0].p[P_E2] == 50;   /* (v1.1b12
+                                                          * flash diet: no 'D' 'B', the default TONE; WAVE no longer moved) */
             q.t[0].p[P_E2] = 0; q.dwt = 9;
             ok &= proj_pack(&s2, &q);
             for (k = 68u, at = 0; k + 3u < PROJC_PFX_OFF; k++)
                 if (s2.raw[k] == 'D' && s2.raw[k + 1u] == 'B') at = k;
             for (k = 0; at && k < 3u; k++) s2.raw[at + k] = 0;
             sum = proj_hash(s2.raw, PROJ_STORE_SIZE - 4u); memcpy(s2.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
-            ok &= at && proj_import(&r, s2.raw, (int)sizeof s2.raw) && r.dwt == 0 && r.t[0].p[P_E2] == 0;
+            ok &= at && proj_import(&r, s2.raw, (int)sizeof s2.raw) && r.dwt == DW_KTONE_DEF && r.t[0].p[P_E2] == 0;
         }
         dw_ktone = DW_KTONE_DEF;
-        dw_t_ok(ok, "projects: the kit's TONE and FEEDBK stored ('D' 'B'); one of before: WAVE 50 -> TONE -14, 64 -> 0, FEEDBK 0");
+        dw_t_ok(ok, "projects: the kit's TONE and FEEDBK stored ('D' 'B'); one without it: the default TONE (v1.1b12)");
     }
-    {   /* a DRUM user preset of before: its WAVE gone, FEEDBK 0 */
+    {   /* a DRUM user preset of before: as stored (v1.1b12) */
         up_rec_t u;
         int16_t v[P_COUNT];
         uint32_t i;
@@ -286,12 +287,10 @@ int main(void)
         u.packed[UP_FM_AT] = UP_V04_MARK; u.packed[UP_VEL_AT] = UP_VEL_MARK; u.packed[UP_DT_AT] = UP_DT_MARK; u.packed[UP_WEST_AT] = UP_WEST_MARK;
         up_set_value(&u, P_E2, 70);
         *up_rec(9) = u;
-        up_migrate(up_rec(9));
         up_values(up_rec(9), v);
-        dw_t_ok(v[P_E2] == 0 && up_rec(9)->packed[UP_FB_AT] == UP_FB_MARK, "a DRUM user preset of before: WAVE 70 -> FEEDBK 0");
+        dw_t_ok(v[P_E2] == 70, "a DRUM user preset of before: loads as stored (v1.1b12: no migration)");
         u.packed[UP_FB_AT] = UP_FB_MARK;                 /* today's: kept */
         *up_rec(9) = u;
-        up_migrate(up_rec(9));
         up_values(up_rec(9), v);
         dw_t_ok(v[P_E2] == 70, "a DRUM user preset of today: FEEDBK 70 kept");
         memset(up_rec(9), 0, sizeof u);

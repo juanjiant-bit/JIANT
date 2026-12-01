@@ -159,7 +159,18 @@ enum { LK_LIBRE, LK_ALTURA, LK_FIJO };
  * on, *wn the window's number (the voice's v->ph[1], dead in SYNC: a new one, the note's t from 0 at the block's
  * start), *iw the sample the next one starts in this block (~0: none) and *s2 the slow t's base from there (the note's
  * t, its hold from 0 again). 9 .. 127 the tone zone as ever */
-typedef struct { uint32_t mul, sy, sb, sr, inc, key, qb, qr, lw, wn, iw, s2; } lofi_tm_t;
+typedef struct { uint32_t mul, sy, sb, sr, inc, key, qb, qr, lw, wn, iw, s2, ti; } lofi_tm_t;
+/* (v1.1b12 speed) SPEED v (-64 .. 64; a part's fp_kp[FK_SPEED], MATH's and FUNC's) as a factor, Q16: 1/256X .. 1X (0) ..
+ * 16X, the knob's left half 8 steps an octave (8 octaves), its right half 16 (4 octaves); x a time's step times it */
+static const uint16_t SPD16[16] = {32768, 34219, 35734, 37316, 38968, 40693, 42495, 44376, 46341, 48393, 50535, 52773,
+                                   55109, 57549, 60097, 62757};   /* 2^(k/16), Q15 */
+static __attribute__((noinline)) uint32_t spd_q16(int32_t v)
+{
+    int32_t e = v < 0 ? 2 * (v < -64 ? -64 : v) : (v > 64 ? 64 : v), o = e >> 4;   /* (1/16 octaves, -128 .. 64) */
+    uint32_t s = (uint32_t)SPD16[e & 15] << 1;
+    return o < 0 ? s >> -o : s << o;
+}
+
 #ifndef FM1_OPAQUE
 #define FM1_OPAQUE(v) ((void)(v))                    /* (the host: no reach to mind) */
 #endif
@@ -219,6 +230,30 @@ static void lofi_time(const int16_t *p, lofi_tm_t *m, uint32_t fl)
         m->qr <<= VH_SH();                               * tempo's steps a sample twice as long */
         m->inc <<= VH_SH();
         m->s2 = 0u - ((m->iw * m->sr) >> 16);
+    }
+}
+/* (v1.1b12 speed) SPEED on lofi_time's times (after it, in the flash: lofi_time and FLOAT's render are in the RAM): the
+ * note's t step ti (Q24, at most 8 t a sample) to m->ti, and every slow time: LOCK's, a note value's, LIBRE's, SYNC's
+ * and FIJO's (the song's place too, wrapping as t does: on the bar at the octaves; LOOP's windows the song's divisions).
+ * Slower than 1X the slow time's step (Q8 a sample: LIBRE's ~3 at C4) would round to 0 and the rhythm stop: its
+ * fraction dithered a block at a time (spd_n: a count of the calls, both cores', x the golden ratio), 0 a block with mul
+ * 0 too */
+static uint32_t spd_n;
+static int32_t spd_of(const track_t *t);
+static __attribute__((noinline)) void lofi_spd(const track_t *t, lofi_tm_t *m, uint32_t ti)
+{
+    uint32_t sp = spd_q16(spd_of(t)), *f = &m->sb, k, d = ++spd_n * 0x9E3779B9u;
+    uint64_t y = ((uint64_t)ti * sp) >> 16;
+    m->ti = y > 0x07FFFFFFu ? 0x07FFFFFFu : (uint32_t)y;
+    for (k = 0; k < 6u; k++)                            /* sb sr, qb qr (not inc, not key); they wrap as t does */
+        if (k - 2u > 1u)
+            f[k] = (uint32_t)(((uint64_t)f[k] * sp) >> 16);
+    m->s2 = 0u - ((m->iw * m->sr) >> 16);
+    if (m->inc || (sp < 65536u && !m->sy)) {           /* (LOCK's, a value's; LIBRE's slower, not SYNC's) */
+        y = (uint64_t)(m->inc ? m->inc : ((ti >> 8) * m->mul) >> 16) * sp;   /* (LIBRE's: its 1X step, as the render's) */
+        m->inc = (uint32_t)((y + (d >> 16)) >> 16);    /* (a Weyl sequence's fraction: the steps evenly spread) */
+        if (!m->inc)
+            m->mul = 0;
     }
 }
 /* (0.5.4) VAR as a mutation of the time (BYTE's t, FLOAT's step count): v >> 4 picks the way, v & 15 how much. 0..15
@@ -534,6 +569,8 @@ static __attribute__((noinline)) void lofi_byte_render(track_t *t, voice_t *v, i
     uint32_t caos = (uint32_t)clamp(p[P_CAOS], 0, 127), qr, qb, key, qm = 0;
     int32_t fb0 = held;
     lofi_time(p, &tmc, 0);
+    lofi_spd(t, &tmc, ti);                              /* (v1.1b12 speed) */
+    ti = tmc.ti;
     mul = tmc.mul; sy = tmc.sy; sb = tmc.sb; sr = tmc.sr; tinc = tmc.inc; key = tmc.key; qb = tmc.qb; qr = tmc.qr;
     if (tmc.lw) {                                       /* (loopq) SYNC's LOOP a division: no mask; a new window */
         lm = 0xFFFFFFFFu;
@@ -631,7 +668,8 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
 {
     const int16_t *p = t->p;
     uint32_t f = (uint32_t)p[P_E2] >> 2, tt = (uint32_t)v->s[2], tf = v->ph[0], ts = v->ph[1], i;
-    uint32_t ti = inc >> 3;                             /* (t a sample, Q24: 32 a cycle of the note) */
+    uint32_t ti;                                        /* (t a sample, Q24: 32 a cycle of the note; v1.1b12: times SPEED,
+                                                         * lofi_time's) */
     lofi_tm_t tmc;
     uint32_t sy, sr, sb, tinc, mul, var = (uint32_t)clamp(p[P_E3] + ((m->shape - (64 << 8)) >> 8), 0, 127);   /*
                                                          * (0.6.81: SHAPE moves VAR, as BYTE's) */
@@ -653,6 +691,8 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
     int32_t fb0 = fb;
     fvm_env_t en = {{T, W, 0, 0, 0}, {0}, &v->s[6]};
     ltm(p, &tmc, 1);                                   /* (JIANT BYTE) TIME and MOTION */
+    lofi_spd(t, &tmc, inc >> 3);                        /* (v1.1b12 speed: in the flash) */
+    ti = tmc.ti;
     mul = tmc.mul; sy = tmc.sy; sb = tmc.sb; sr = tmc.sr; tinc = tmc.inc; key = tmc.key; qb = tmc.qb; qr = tmc.qr;
     if (tmc.lw) {                                       /* (loopq: as BYTE's) */
         lm = 0xFFFFFFFFu;
@@ -734,25 +774,33 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
     v->ph[1] = tmc.lw ? tmc.wn + (tmc.iw < n) : ts;
 }
 
-#define MATH_FUNC_DEFAULT_TEXT "func{let bt=P%64;let r=bt*(1<<int(D*2.99));return sat(chord(\"0573\"[int(bt/8)]+n-60,bt%8,A)*.5+note(\"0247\"[int(r)]+n-48,r%1,A)*.5+(int(bt)-8<40)*(kick(bt%1)*.75+snare((bt+1)%(2-(B>.5)))*.5+hat(bt*(2<<int(C*2.99))%1)*.75));}"
-#define MATH_FUNC_BEAT_TEXT "func{let bt=P%32;let st=int(bt*4);return sat(note(n-24+(st^(st>>2))%5*3,bt*4%1,A)*.8+(bt<24)*(kick(bt%4%((\"324\"[int(D*2.99)]-48)*.5))*.8+snare((bt+1)%(2-(B>.5)))*.4+hat(bt*(2<<int(C*2.99))%1)*.6));}"
+/* (v1.1b12 Phase C, the owner's references) the twenty recipes rewritten with FUNC's library (fvm_lib.c), each slot's
+ * name, knobs and drums as before (tests/funcbeat_test.c: on the 1/32 grid; the momentary mutations act on their music
+ * calls): SONG the "definitiva"'s bass line as its chords and its lead as the melody; GROWL formants moved by a Lorenz
+ * attractor (lz: CHAOS); DRUMS three elementary cellular automata (ca: CA rhythm); AMEN the break with fb() cutting its
+ * float mantissa on chopped beats (BIT GLITCH); AMBIENT a sine fed its own last output (y: FEEDBACK); MINIMAL's blip
+ * opened by Bluetooth closeness (bt(): 0 with nobody around, the plain blip); HOUSE's kick drives MASTER > DUCK (dk);
+ * the rest resonant filters, supersaws, FM, folds and Karplus-Strong (STRUM). Their tables as a string's bytes ("..."[i]):
+ * sx() reads the part's own text, not a recipe's. Each FORM's level: FUNC_LV (tests/funcsmooth_test.c within 1.5 dB) */
+#define MATH_FUNC_DEFAULT_TEXT "func{let bq=P%64;let r=bq*(1<<int(D*2.99));return sat(chord(\"77350235\"[int(bq/8)]+n-67,bq%8,A)*.5+note(\"555<55::33881100\"[int(r)]+n-53,r%1,A)*.5+(int(bq)-8<40)*(kick(bq%1)*.75+snare((bq+1)%(2-(B>.5)))*.5+hat(bq*(2<<int(C*2.99))%1)*.75));}"
+#define MATH_FUNC_BEAT_TEXT "func{let q=P%32;let j=int(q*4);return sat(rf(note(n-24+(j^j>>2)%5*3,q*4%1,A),A*3000*(1-q*4%1),.75)+(q<24)*(kick(q%4%((\"324\"[int(D*2.99)]-48)*.5))+snare((q+1)%(2-(B>.5)))+hat(q*(2<<int(C*2.99))%1)));}"
 /* (BYTE 0.16, FORM 4's first recipes, the owner's references 12 and 4, docs/FORM-REFERENCIAS.md) GROWL: two formants by
  * sync on the note's cycle, a trapezoid wobble moving the vowel (A the vowel, B the wobble 1/4 .. 1/16, C the drive),
  * the notes from a table fused by the seed (D) and the section, its action eu(): two euclidean rhythms drawn and joined.
  * HALFTIME: the wobble's speed by bits fused with the seed, a ring (B), the sub inside the saturation, kick and snare
  * at half time (A the wobble's depth, C the drive, D the seed). No state: they run by blocks */
-#define MATH_FUNC_GROWL_TEXT "func{let k=int(P*4);let y=w*(\"44464348\"[k*3+rnd(k>>5^d)&7]-48)*.25;let f=y%1;let l=sin(P*(1+int(B*3))*.5)*.5+.5;return sat((sin(f*(3+l*6*A))*.6+sin(f*(9+l*25))*.4)*(1+C*6)*eu(k,d)+sin(y*.5)*.6);}"
-#define MATH_FUNC_HALF_TEXT "func{let g=P%4;let k=int(P*4);let q=sin(P*(\"1248\"[(k>>2^k>>5^d)&3]-48)*.25)*.5+.5;return sat(sat(sin(w*.5%1*(2+q*q*12*A))*sin(w*(3+B*4))*(3+C*12)*eu(k,d)+sin(w*.5)*2)*.6+kick(g)+snare((g+2)%4)*.7);}"
+#define MATH_FUNC_GROWL_TEXT "func{let k=int(P*4);let m=n-72+\"00020301\"[k*3+rnd(k>>5^d)&7];let l=lz(.02+B*.1,10,28,2.667)*.5+.5;let z=sw(m)+sw(m+.1);return th((rb(z,500+l*900*A,.8)+rb(z,1200+l*2000,.85))*(1+C*6)*eu(k,d)+sin(nw(m-12))*.6);}"
+#define MATH_FUNC_HALF_TEXT "func{let g=P%4;let q=sin(P*(\"1248\"[(int(P)^d)&3]-48)*.25)+1;return sat(th(rf(sw(n-24)+sw(n-23.9),80+q*q*800*A,.7)*sin(nw(n+B*12-12))*(2+C*10)+sin(nw(n-36))*2)*.6+kick(g)+snare((g+2)%4)*.7);}"
 /* (BYTE 0.16) the rest of FORM 4's first ten, the references (docs/FORM-REFERENCIAS.md): ACID (5), REESE, HOUSE (2),
  * STRUM (1), JUST (3), PLUCK (9), NIBBLE (11), BITS (6, 8); each with the seed (D) and eu()'s action, none with state */
-#define MATH_FUNC_R_ACID_TEXT "func{let k=int(P*4);let h=rnd(k%16^d);let e=1-P*4%1;let q=h%4==0;let y=w*(\"4446434844864368\"[h&15]-48)*.25;let f=y%1;return sat((saw(y)*.4+sin(f*(2+e*e*A*(4+q*C*12)))*(1-f)*(.3+B*.8))*(1.5+q*C*1.4)*eu(k,d)*e*e);}"
-#define MATH_FUNC_R_REESE_TEXT "func{let k=int(P*2);let y=w*(\"4434\"[k+rnd(k>>3^d)&3]-48)*.25;let z=saw(y)+saw(y*(1.003+A*.01))+saw(y*.5)*.6;return sat(tri(z*(.25+B*.5))*(1+C*4))*(.6+eu(k,d)*.4);}"
-#define MATH_FUNC_R_HOUSE_TEXT "func{let g=P%1;let k=int(P*4);let r=\"0573\"[(k>>3)+rnd(k>>5^d)&3]-48;return sat(chord(n+r+12,P%2,A)*g*.7+sin(w*.25+sin(w*.5)*B*.3)*eu(k,d)*.6*(1-g*.5)+kick(g)*C);}"
-#define MATH_FUNC_R_STRUM_TEXT "func{let k=int(P*4);let g=((k%8>5?k%8-6:k%8%3)+P*4%1)/4;let r=n+\"0375\"[(k>>4)+rnd(k>>6^d)&3]-48;return sat((note(r,g,A)+note(r+3+int(B*2),g-.06,A)+note(r+7,g-.12,A))*(1+C*3)*.5);}"
-#define MATH_FUNC_R_JUST_TEXT "func{let k=int(P);let y=w*(\"44564454\"[k+rnd(k>>3^d)&7]-48)*.25;let f=y%1;let e=1-P%1;return sat(sin(f*f*(2+A*12)+sin(y*2)*B*.3)*e*(.4+eu(k*4,d)*.6)*(1+C*3)+sin(w*(1+e*e*e*8))*e*e*e*.5);}"
-#define MATH_FUNC_R_PLUCK_TEXT "func{let k=int(P*4);let y=w*(\"44464348\"[k*5+rnd(k>>4^d)&7]-48)*.25;let u=y%1*2-1;let z=u*u*u;let e=1-P*4%1;return sat(sin(z*z*z*(1+A*3)+y+sin(y*2)*B)*e*e*(.3+eu(k,d)*.7)*(1+C*3));}"
-#define MATH_FUNC_R_NIBBLE_TEXT "func{let k=int(P*4);let g=P*4%1;let o=k&3;let j=k+int(rnd(k>>4^d)%4*C);return sat(kick(P%1)*.9+note(n-24+(o==3)*(A>.5)*12,g,.2)*(o>0)*.8+hat((P+.5)%1*.5)*.3+note(n+12+\"0137:<\"[j%6]-48,g,B)*eu(k,d)*.35);}"
-#define MATH_FUNC_R_BITS_TEXT "func{let l=sin(P*(\"1213242334344344\"[int(A*3.99)*4+(rnd(int(P/4)^d)&3)]-48))*.5+.5;return sat(tri(sin(w*.5%1*(2+l*10*B))*(1+B*2))*l*.55+sin(w*.25)*C*.7+kick(P%4)*.9+snare((P+2)%4)*.7+hat(P*2%1)*.2);}"
+#define MATH_FUNC_R_ACID_TEXT "func{let k=int(P*4);let h=rnd(k%16^d);let e=ev(P*4%1,1,2);let q=h%4==0;return th(rf(sw(n-72+\"00030<0700:50307\"[h&15]),90+e*(300+A*5000)*(1+q*C*2),.5+B*.45)*(1.4+q*C)*eu(k,d)*e*1.6);}"
+#define MATH_FUNC_R_REESE_TEXT "func{let k=int(P*2);let m=n-72+\"0050\"[k+rnd(k>>3^d)&3];return th(rf(ss(m,.05+A*.4)+sw(m-12)*.5,150+B*3000,.3)*(1+C*4))*(.6+eu(k,d)*.4);}"
+#define MATH_FUNC_R_HOUSE_TEXT "func{let g=dk(P%1);let k=int(P*4);let r=(\"0573\"[(k>>3)+rnd(k>>5^d)&3]-48);return sat(chord(n+r+12,P%2,A)*du(g,3,2)*.7+sin(nw(n-24+r)+sin(nw(n-12+r))*B*.4)*eu(k,d)*.6*du(g,4,1)+kick(g)*C);}"
+#define MATH_FUNC_R_STRUM_TEXT "func{let k=int(P*4);let g=(k%8%3+P*4%1)/4;let r=n+(\"0375\"[(k>>4)+rnd(k>>6^d)&3]-48);return sat(note(r,g,A)+note(r+3+int(B*2),g-.06,A)+ks(rnd(T)*(g<.01),r-12,.99+C*.009));}"
+#define MATH_FUNC_R_JUST_TEXT "func{let k=int(P);let m=n+(\"00470547\"[k+rnd(k>>3^d)&7]-48)-12;let e=ev(P%1,1,2);return th(fm(m,2+int(B*3),A*4*e)*e*(.4+eu(k*4,d)*.6)*(1+C*3)+sin(nw(m-12)*(1+e*e*e*8))*e*e*.5);}"
+#define MATH_FUNC_R_PLUCK_TEXT "func{let k=int(P*4);let m=n+(\"00020307\"[k*5+rnd(k>>4^d)&7]-48)-12;let e=ev(P*4%1,1,3);return th(rf(fo(sw(m)*e,1+A*4),200+B*6000*e,.4)*(.3+eu(k,d)*.7)*(1+C*3));}"
+#define MATH_FUNC_R_NIBBLE_TEXT "func{let k=int(P*4);let g=P*4%1;let o=k&3;return sat(kick(P%1)+rf(sw(n-24+(o==3)*(A>.5)*12),100+B*3000*(1-g),.6)*(o>0)+hat((P+.5)%1*.5)+note(n-36+\"0137:<\"[k+int(rnd(k>>4^d)%4*C)],g,B)*.4);}"
+#define MATH_FUNC_R_BITS_TEXT "func{let g=P%4;let l=sin(P*(\"0126\"[int(P/4)%4]-46)*(.5+A)*.25)+1;return sat(th(rf(sw(n-24)+fb(fo(sw(n-23.8),1+B*4),23-int(B*22))*.5,60+l*l*900,.75)*2)+sin(nw(n-36))*C+kick(g%2.5)+snare((g+2)%4));}"
 /* (BYTE 0.16, the owner: "more extreme timbres in the palette") DRUMS: drums from the formula, no 808: a kick by a
  * folded falling sine (C its fold), a noise snare ringing (B its pitch) and square hats (A), each lane its own eu()
  * fused from the seed. (func-level, the owner: "SCREECH NIBBLE BITS noise, hard to use") their slots: PSY (11), a
@@ -764,8 +812,8 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
  * chord (slow attack, its tail) and a bass hard-synced 1 .. 8 times its cycle (SYNC). ACID (func-level): a 303's
  * sixteen steps by the seed, rests, accents (louder, more of the sweep: ACCENT), octave jumps, ENV MOD the decay's
  * sweep, RESO; AMBIENT breathing over eight bars */
-#define MATH_FUNC_R_BEATS_TEXT "func{let k=int(P*4);let g=P*4%1;let q=(1-g)*(1-g);let z=rnd(T);return sat(tri(sin(g*(2+q*9))*(1+C*7))*q*eu(k,d)*1.5+z*q*(sin(g*(20+B*80))*eu(k+2,d+5)*.5+sqr(w*7)*q*eu(k*3,d+9)*A*.4));}"
-#define MATH_FUNC_R_SCREECH_TEXT "func{let k=int(P);let i=rnd(k%8^d^int(P/8)%2*(k%8<6))%(2+int(A*5));return (note(n+12+\"024579<\"[i]-48,P%1,.3)*(rnd(k^d)%8>=B*6)+chord(n,P%4,0)*min(P%4,1)*.8+sin(w*.5%1*(1+C*7))*.25)*.5;}"
+#define MATH_FUNC_R_BEATS_TEXT "func{let k=int(P*4);let g=P*4%1/4;let q=k+(d&31)*32;return sat(kick(P%1)*.9+hat(g)*fix(ca(30,q))*A*.7+snare(g)*fix(ca(110,q+11)&(k%4==2))*(.3+B*.6)+kick(g)*fix(ca(90,q+5)&(k&1))*C*.5);}"
+#define MATH_FUNC_R_SCREECH_TEXT "func{let k=int(P);let m=n-36+\"024579<\"[rnd(k%8^d)%(2+int(A*5))];return (rf(sw(m),300+3000*(1-P%1),.5)*(1-P%1)*(rnd(k^d)%8>=B*6)+chord(n,P%4,0)*.8+sin(nw(n-12)*(1+C*7))*.25)*.5;}"
 /* (BYTE 0.17, FUNC its own engine) six more, the gaps between the others: DUB, offbeat chord stabs repeated as an echo
  * (B its time: 1/16 1/8 3/16), the sub (C), a one-drop kick and rim on 3; AMEN, a two-bar break (kick and snare as
  * masks of its 32 steps, the beats shuffled by B, the seed's pick), 8th hats (A); TRANCE, a 16th arpeggio up and down a
@@ -773,12 +821,12 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
  * octave and sub, slowly phase-modulated (A), drifting (B), a high partial (C); MINIMAL, a 4/4 kick, offbeat hats (B),
  * a blip of FM (A) on eu()'s steps; JUNGLE, a sub on a fused table every two beats, growled (B), wobbling (A), its
  * break (kick on 1 and the "and" of 3, snare on 2 and 4). No state, drums on the 1/32 grid (tests/funcbeat_test.c) */
-#define MATH_FUNC_R_DUB_TEXT "func{let g=(P+.5)%1;let k=int(P);let r=n+\"0573\"[(k>>2)+rnd(k>>4^d)&3]-48;let q=g%((\"246\"[int(B*2.99)]-48)*.125);return sat(chord(r,q,A)*max(1-q*5,0)*(1-g*.7)+note(r-24,P%1,0)*C*.8+kick((P+2)%4)*.8);}"
-#define MATH_FUNC_R_AMEN_TEXT "func{let j=int(P*4);let m=rnd(j>>2^d);let i=((m&255)<b?m>>8&7:j>>2&7)*4+(j&3);let g=P*4%1*.25;return sat(kick(g+(4227527674>>i&1)*2)*.9+snare(g+(3178196335>>i&1)*2)*(.4+C*.5)+hat(P*2%1*.5)*A*.6);}"
-#define MATH_FUNC_R_TRANCE_TEXT "func{let j=int(P*4);let r=n+\"083:\"[(j>>4)+rnd(j>>6^d)&3]-48;let g=P*4%1;let h=(P+.5)%1;return sat(note(r+\"037<C<73\"[(j+d)&7]-48,g*.25,A)*max(1-g*(4.2-B*3.5),0)*(.4+eu(j,d)*.6)*1.3+note(r-24,h,0)*C*max(1-h*2.5,0));}"
-#define MATH_FUNC_R_AMBIENT_TEXT "func{let j=P*(.02+B*.12);return sat((sin(w+sin(w*2+j)*A*.7)*.5+sin(w*1.5+sin(j*3)*.2)*(.3+sin(j+d*.01)*.2)+sin(w*.5)*.35+sin(w*3.01)*C*.12*(1+sin(j*2.3)))*(.55+sin(P*.125)*.25));}"
-#define MATH_FUNC_R_MINIMAL_TEXT "func{let k=int(P*4);let g=P*4%1;let e=(1-g)*(1-g)*(1-g);return sat(kick(P%1)*.9+hat((P+.5)%1)*B*.6+sin(w*(\"4568\"[k+rnd(k>>4^d)&3]-48)*.25+sin(w*2)*e*A*2)*e*eu(k,d)*(.5+C*2)*.5);}"
-#define MATH_FUNC_R_JUNGLE_TEXT "func{let j=int(P*4);let g=P*4%1*.25;let y=w*(\"4436\"[(j>>3)+rnd(j>>5^d)&3]-48)*.125;return sat(sin(y+sin(y*2)*B*.6)*(.7+C*1.5)*(1-sin(P*.5)*A*.45)+kick(g+(4227791870>>j&1)*2)*.8+snare(g+(4025479151>>j&1)*2)*.5);}"
+#define MATH_FUNC_R_DUB_TEXT "func{let g=(P+.5)%1;let r=n+(\"0573\"[(int(P)>>2)+rnd(int(P)>>4^d)&3]-48);let q=g%((\"024\"[int(B*2.99)]-46)*.125);return sat(chord(r,q,A)*max(1-q*5,0)*(1-g*.7)+sin(nw(r-24))*(1-P%1)*C*.8+kick((P+2)%4)*.8);}"
+#define MATH_FUNC_R_AMEN_TEXT "func{let j=int(P*4);let m=rnd(j>>2^d);let i=((m&255)<b?m>>8&7:j>>2&7)*4+(j&3);let g=P*4%1*.25;return cr(sat(kick(g+(4227527674>>i&1)*2)+snare(g+(3178196335>>i&1)*2)*C+hat(P*2%1*.5)*A),64-int(B*60)*(m%3<1));}"
+#define MATH_FUNC_R_TRANCE_TEXT "func{let j=int(P*4);let r=n+(\"083:\"[(j>>4)+rnd(j>>6^d)&3]-48);let g=P*4%1;return sat(rf(ss(r+(\"037<C<73\"[(j+d)&7]-48),.15),400+A*6000,.3)*max(1-g*(4.2-B*3.5),0)*(.4+eu(j,d)*.6)+sin(nw(r-24))*C*max(1-(P+.5)%1*2.5,0));}"
+#define MATH_FUNC_R_AMBIENT_TEXT "func{return (sin(nw(n)+y*A*2)+sin(nw(n+19+B))*C*.2)*(.6+sin(P*.125)*.3);}"
+#define MATH_FUNC_R_MINIMAL_TEXT "func{let k=int(P*4);let e=ev(P*4%1,1,3);let q=bt();return sat(kick(P%1)*.9+hat((P+.5)%1)*B*.6+fm(n+(\"0247\"[k+rnd(k>>4^d)&3]-48)+12*(q>.5),2+q*3,(A+q)*2*e)*e*eu(k,d)*(.5+C*2)*.5);}"
+#define MATH_FUNC_R_JUNGLE_TEXT "func{let j=int(P*4);let g=P*4%1*.25;let m=n+36-\"0050\"[(j>>3)+rnd(j>>5^d)&3];return sat(sin(nw(m)+sin(nw(m+12))*B*.6)*(.7+C*1.5)*(1-sin(P*.5)*A*.45)+kick(g+(4227791870>>j&1)*2)*.8+snare(g+(4025479151>>j&1)*2));}"
 /* (v1.1b2, flash) the recipes above are not compiled as they are: tools/gen_fvm_bank.py packs their texts (each
  * MATH_FUNC_*_TEXT, in this order: FORM 1 ..) by pairs with the factory formulas (fvm_bank.c, FVM_NRECIPE of them after
  * BANK's); func_form_text unpacks one into the main loop's fvm_tx (as BANK's), 2.1 KB of the image back */
@@ -836,8 +884,9 @@ typedef struct {
     uint32_t qbar, sbar, fs, fe, frz, lastP;   /* bars, Q16 beats: the asked's line, the section's first, the fill's
                                          * start and end (0 open), the bar frozen; the last P */
     uint32_t ms, me, mr;                /* (momentary MUTATE) on at, held at least until, off at (Q16 beats) */
-    uint16_t act;                       /* (func-rate) A's RATE + 3, B's << 3, B OCT + 2 << 6 as playing (fp_kp's: at
-                                         * the bar playing, OCT at once), each xor its middle: 0 as written */
+    uint32_t act;                       /* (func-rate) A's RATE + 3, B's << 3, B OCT + 2 << 6 as playing (fp_kp's: at
+                                         * the bar playing, OCT at once), each xor its middle: 0 as written; (v1.1b12
+                                         * speed) SPEED's 8 bits << 9, as the RATEs (was a uint16_t and its padding) */
     int32_t bty;                        /* (func-rate) B TONE's pole */
 } fp_t;
 static fp_t fp_st[NTRK] __attribute__((section(".pool")));
@@ -858,17 +907,48 @@ static fn_sg_t fn_sg[NTRK] __attribute__((section(".pool")));
  * its MOTION: STEREO MOVE TIMBRE COLOR (FUNC_PX; mod.c func_mod), the project's 'F' 'M' (none: 0, as before); (func-rate)
  * its RATE (-3 .. 3: 1/4X .. 1X .. 4X) and layer B's LEVEL (dB) TONE (a tilt) OCT RATE, the project's 'F' 'X' (none,
  * all 0: as before) */
-enum { FK_RATE = 6, FK_BLEV, FK_BTONE, FK_BOCT, FK_BRATE, FK_N };
+enum { FK_RATE = 6, FK_BLEV, FK_BTONE, FK_BOCT, FK_BRATE, FK_SPEED, FK_N };   /* (v1.1b12 speed) SPEED: the time's free
+                                                         * factor on RATE's (spd_q16), the project's 'F' 'S' */
 static int16_t fp_kp[NTRK][FK_N] __attribute__((section(".pool")));
+static int32_t spd_of(const track_t *t) { return fp_kp[(uint32_t)(t - trk) % NTRK][FK_SPEED]; }   /* (v1.1b12 speed: MATH's
+                                                         * too, the part's whatever its engine; ui.c apply_preset_to 1X) */
 typedef struct { fvm_prog_t p; uint8_t tr, form; } fpb_t;   /* layer B's program: two parts at once (the pool's room) */
 static fpb_t fp_b[2] __attribute__((section(".pool")));
 static fvm_ins_t fp_bins[2][FVM_MAXINS] __attribute__((section(".pool")));
 static uint32_t func_run(track_t*t,voice_t*v,const fvm_prog_t*pa,fvm_env_t*en,uint32_t n,uint32_t*Y,uint32_t*W,uint32_t*P);
 static void func_bank_run(track_t*t,voice_t*v,const fvm_prog_t*pa,const fvm_env_t*en,uint32_t n,uint32_t*Y);
 static uint32_t func_form(const track_t*t);
+/* (v1.1b12 funclib) a library program's voice (fvm_lib.c): its 16 state words and the part's line in the part's COMB
+ * line (voice.c comb_buf, 4-aligned: 8 voices x 64 B, then FL_LINE samples) while its FILTER's COMB and METAL (and
+ * HIVE) leave the line (voice.c wf_line_busy; else its stateful calls silent, the line taken back zeroed); the rate (the
+ * voice's: 22 kHz, vh_always); sx() sq()'s text, the one it was compiled from (else a rest, until it is again) */
+static int16_t comb_buf[NTRK][1024] __attribute__((section(".pool")));   /* (voice.c's, COMB_LEN) */
+static char lyr_txt[NTRK][256] __attribute__((section(".pool")));      /* (math_text.c's, LYR_LEN) */
+static uint8_t lyr_gen[NTRK];
+static int wf_line_busy(uint32_t tr);
+#define FL_LBYTES (FL_ST * 4u * NVOICE + FL_LINE * 2u)
+static int32_t *func_lbase(uint32_t tr) { return (int32_t *)(((uintptr_t)comb_buf[tr % NTRK] + 3u) & ~(uintptr_t)3u); }
+_Static_assert(FL_LBYTES + 2u <= sizeof comb_buf[0], "funclib: the voices' state and the line in the COMB line");
+static __attribute__((noinline)) void func_lenv(const track_t*t,const voice_t*v,const fvm_prog_t*p,fvm_env_t*en)
+{
+    uint32_t tr=(uint32_t)(t-trk)%NTRK,vi=(uint32_t)(v-t->v)%NVOICE;
+    int32_t*b=func_lbase(tr);
+    en->sh=VH_SH();en->txt=p->tgen==lyr_gen[tr]?lyr_txt[tr]:0;en->ls=0;en->line=0;
+    if(wf_line_busy(tr)){fn_sg[tr].rsv=0;return;}       /* (rsv: the line the library's, zeroed) */
+    if(!v->s[2]){                                       /* (a voice's first block, a note's or a new program's: its words
+                                                         * from zero; the part's first voice (none older playing): the line too) */
+        uint32_t k,old=0;
+        for(k=0;k<NVOICE;k++)old|=t->v[k].active&&t->v[k].s[2];
+        if(!old)fn_sg[tr].rsv=0;
+        else memset(b+vi*FL_ST,0,FL_ST*4u);
+    }
+    if(!fn_sg[tr].rsv){memset(b,0,FL_LBYTES);fn_sg[tr].rsv=1;}   /* (taken back: from zero) */
+    en->ls=b+vi*FL_ST;en->line=(int16_t*)(void*)(b+FL_ST*NVOICE);
+}
 /* layer A's block: BANK's (its two formulas, the chord) or the recipe's */
 static void func_arun(track_t*t,voice_t*v,const fvm_prog_t*pa,fvm_env_t*en,uint32_t n,uint32_t*Y)
 {
+    if(pa->lib&31u)func_lenv(t,v,pa,en);
     if(func_form(t)==FUNC_BANK)func_bank_run(t,v,pa,en,n,Y);
     else lofi_run(pa,en,&lofi_work[MC_CPU()&1u],n,Y);
 }
@@ -946,6 +1026,15 @@ static __attribute__((noinline)) void fn_rate(const uint32_t*P,uint32_t*D,uint32
         D[i]=x&0x7fffffffu;
     }
 }
+/* (v1.1b12 speed) FUNC's SPEED on its time P, act's (fp_t: 8 bits << 9; 0 none): the beat's, its sections, fills and
+ * RATEs on it, off the grid; t, the seconds, the pitch as they are. In the flash (the render calls it, as fn_rate) */
+static __attribute__((noinline)) void fn_speed(uint32_t*P,uint32_t n,uint32_t act)   /* (and act's RATE: a part not
+                                                         * live; func_run's without it) */
+{
+    uint32_t sp=spd_q16((int8_t)(act>>9));
+    if(act>>9&255u)for(uint32_t i=0;i<n;i++)P[i]=(uint32_t)(((uint64_t)P[i]*sp)>>16)&0x7fffffffu;
+    if(act&7u)fn_rate(P,P,n,(act&7u)^3u);
+}
 static uint32_t scale_mask(const track_t *t);          /* (seq.c) */
 static uint32_t func_form(const track_t*t);
 static uint32_t func_lv(uint32_t f);
@@ -983,11 +1072,11 @@ static __attribute__((noinline)) void lofi_func_render(track_t*t,voice_t*v,int32
     for(uint32_t i=0;i<n;i++){T[i]=q+(i<<sh);W[i]=ph>>16;S[i]=sv;sv+=ss;sr+=srm;if(sr>=sd){sr-=sd;sv++;}ph+=inc;P[i]=pos&0x7fffffffu;pos+=step;carry+=rem;while(carry>=den){carry-=den;pos++;}}
     if(pt_ops&PT_BEAT_OPS)pt_beat_blk(P,n,func_bar(t)); /* (BYTE punchfx) the white punch-ins on FUNC's time: its P (a
                                                          * LOOP's only on the song's: FREE, stopped, its own clock) */
-    uint32_t ra=(fp_st[(uint32_t)(t-trk)%NTRK].act&7u)^3u;   /* (func-rate) A's RATE as playing */
     int32_t lv=(int32_t)func_lv(func_form(t));          /* (func-level) the FORM's level, before the knee (with B: the
                                                          * louder one's, func_run) */
     if(func_live(t))lv=(int32_t)func_run(t,v,p,&en,n,Y,W,P);   /* (funcplay) its sections, fills, groove, layer B */
-    else{if(ra!=3u)fn_rate(P,P,n,ra);func_arun(t,v,p,&en,n,Y);}
+    else{fn_speed(P,n,fp_st[(uint32_t)(t-trk)%NTRK].act);func_arun(t,v,p,&en,n,Y);}   /* (func-rate) A's RATE as playing;
+                                                         * (v1.1b12 speed) its SPEED */
     int32_t y1=v->s[4],y2=v->s[5],kd=8192-(t->p[P_FRES]>50?t->p[P_FRES]:50)*7600/127;
     uint32_t tr=(uint32_t)(t-trk)%NTRK;
     fn_sg_t*g=&fn_sg[tr];const int16_t*k=fp_kp[tr];
@@ -1010,12 +1099,12 @@ static __attribute__((noinline)) void lofi_func_render(track_t*t,voice_t*v,int32
 static const char FUNC_KN_S[]="A\0""B\0""C\0""D\0"
     "COLOR\0""SNARE\0""HATS\0""STEPS\0"
     "COLOR\0""SNARE\0""HATS\0""KICK\0"
-    "VOWEL\0""WOBBLE\0""DRIVE\0""\0"
+    "VOWEL\0""CHAOS\0""DRIVE\0""\0"
     "DEPTH\0""RING\0""DRIVE\0""\0"
     "ENVMOD\0""RESO\0""ACCENT\0""\0"
     "DETUNE\0""TONE\0""DRIVE\0""\0"
     "CHORD\0""BASS\0""KICK\0""\0"
-    "COLOR\0""CHORD\0""DRIVE\0""\0"
+    "COLOR\0""CHORD\0""RING\0""\0"
     "BRIGHT\0""FM\0""DRIVE\0""\0"
     "SHAPE\0""TONE\0""DRIVE\0""\0"
     "ROLL\0""ACID\0""TWIST\0""\0"
@@ -1032,20 +1121,20 @@ static const char FUNC_KN_S[]="A\0""B\0""C\0""D\0"
 #define FUNC_TIPS_S_TEXT "CONTROL A, 0 TO 1\0""CONTROL B, 0 TO 1\0""CONTROL C, 0 TO 1\0""CONTROL D, 0 TO 1\0" \
     "CHORD + MELODY TONE\0""EVERY 2 BEATS OR 1\0""2, 4 OR 8 A BEAT\0""1, 2 OR 4 A BEAT\0" \
     "BASS HARMONICS\0""EVERY 2 BEATS OR 1\0""2, 4 OR 8 A BEAT\0""3-3-2, 4 OR 2 A BAR\0" \
-    "FORMANT OPENING\0""2, 4, 6, 8 A BAR\0""SATURATION\0""\0" \
+    "FORMANT OPENING\0""LORENZ SPEED\0""SATURATION\0""\0" \
     "WOBBLE DEPTH\0""RING MOD PITCH\0""SATURATION\0""\0" \
     "DECAY OPENS TONE\0""RESONANCE SQUELCH\0""ACCENT STRENGTH\0""\0" \
     "SAW SPREAD\0""FOLD BRIGHTNESS\0""SATURATION\0""\0" \
     "MINOR, MAJOR, 7TH\0""BASS FM GROWL\0""KICK LEVEL\0""\0" \
-    "NOTE HARMONICS\0""MINOR, MAJOR, SUS4\0""SATURATION\0""\0" \
-    "PHASE BEND\0""FM AMOUNT\0""SATURATION\0""\0" \
-    "PLUCK SHARPNESS\0""FM BODY\0""SATURATION\0""\0" \
+    "NOTE HARMONICS\0""MINOR, MAJOR, SUS4\0""STRING SUSTAIN\0""\0" \
+    "FM INDEX\0""FM RATIO\0""SATURATION\0""\0" \
+    "WAVEFOLD\0""FILTER OPENING\0""SATURATION\0""\0" \
     "BASS: OCTAVE JUMPS\0""LEAD SQUELCH\0""LEAD MOTIF TWISTS\0""\0" \
     "WOBBLE RATES\0""FORMANT + FOLD\0""SUB BASS LEVEL\0""\0" \
-    "HATS LEVEL\0""SNARE PITCH\0""PUNCH, FOLDED\0""\0" \
+    "CA HATS LEVEL\0""CA SNARE LEVEL\0""CA KICKS LEVEL\0""\0" \
     "MELODY LEAPS\0""RESTS, SPACE\0""BASS HARD SYNC 1-8X\0""\0" \
     "MINOR, MAJOR, 7TH\0""REPEAT 1/16 1/8 3/16\0""SUB BASS LEVEL\0""\0" \
-    "8TH HATS LEVEL\0""BEATS SHUFFLED\0""SNARE LEVEL\0""PICKS THE CHOPS\0" \
+    "8TH HATS LEVEL\0""SHUFFLE + GLITCH\0""SNARE LEVEL\0""PICKS THE CHOPS\0" \
     "NOTE HARMONICS\0""NOTE LENGTH\0""OFFBEAT BASS\0""\0" \
     "FM SHIMMER\0""SLOW TO FASTER\0""HIGH PARTIAL\0""PHASES OF PARTIALS\0" \
     "BLIP FM DEPTH\0""OFFBEAT HAT LEVEL\0""BLIP LEVEL\0""\0" \
@@ -1059,7 +1148,7 @@ static uint32_t func_form(const track_t*t){return t->p[P_E7]>=1&&t->p[P_E7]<(int
 /* (func-level, the owner: "AMBIENT and GROWL far too loud, ACID too, next to DUB and MINIMAL") each FORM's level (128 as
  * written), measured: the recipes' loudness (K-weighted, 8 bars at their preset, MOTION on) within 1.5 dB of DUB's
  * and MINIMAL's; on the formula's samples (lofi_func_render), layer B's at its own (func_brel) */
-static const uint8_t FUNC_LV[FUNC_NFORM]={128,129,85,58,58,216,32,127,56,48,105,124,89,182,144,129,137,178,137,127,53,128};   /*
+static const uint8_t FUNC_LV[FUNC_NFORM]={128,129,81,87,44,183,51,91,56,111,137,55,51,182,144,129,154,178,93,127,35,128};   /*
                                                          * (funcbank: BANK's each formula's own, FB_LV) */
 static uint32_t func_lv(uint32_t f){return FUNC_LV[f%FUNC_NFORM];}
 /* layer B's BLEND gain g (funcplay.c func_run): its FORM's level over L (the louder layer's, applied after), B GAIN's
@@ -1080,12 +1169,12 @@ _Static_assert(FUNC_BANK==21u,"FUNC: FORM B's names (BANK not a layer: its own A
 /* N_FMOVE: core.h PNE (v1.1b7) */
 /* (func-rate, the owner: "a RATE, on the tempo") the formula's time (P) times one of these: on the grid, never drifting */
 static const char *const N_FRATE[]={"1/4X","1/2X","2/3X","1X","3/2X","2X","4X",0};
-static const param_desc_t FUNC_PX[16]={{"DENSITY",F_BIPCT,-64,63,0,0},{"SWING",F_PCT,0,127,0,0},{"COMPLEX",F_PCTINV,0,127,127,0},
+static const param_desc_t FUNC_PX[17]={{"DENSITY",F_BIPCT,-64,63,0,0},{"SWING",F_PCT,0,127,0,0},{"COMPLEX",F_PCTINV,0,127,127,0},
     {"RANGE",F_BIPCT,-64,63,0,0},{"FORM B",F_ENUM,0,FUNC_BANK-1u,0,N_FUNC_FB},{"BLEND",F_PCT,0,127,64,0},
     {"KEYS",F_ENUM,0,1,0,N_FKEYS},{"STEREO",F_PCT,0,127,0,0},{"MOVE",F_ENUM,0,3,0,N_FMOVE},{"TIMBRE",F_PCT,0,127,0,0},
     {"COLOR",F_PCT,0,127,0,0},{"RATE",F_ENUM,-3,3,0,N_FRATE+3},{"B GAIN",F_INT_DB,-12,6,0,0},{"B TONE",F_BIPCT,-64,63,0,0},
-    {"B OCT",F_INT,-2,2,0,0},{"B RATE",F_ENUM,-3,3,0,N_FRATE+3}};
-static const char FUNC_PXT[] = "THIN .. FILL HITS\0ODD 1/16S LATER\0STRAIGHT..BROKEN\0NOTES 8VA DOWN..UP\0A SECOND RECIPE\0A .. A+B .. B\0SECTIONS, FILLS\0PAN BY THE FORMULA\0PAN: NOTE HIT BAR\0HITS MOVE CUT + A\0FOLD .. CRUSH\0TIME ON THE TEMPO\0UNDER A .. OVER\0DARK .. BRIGHT\0OCTAVES DOWN, UP\0B'S TIME";   /* (str_nth: a text each, no pointer each) */
+    {"B OCT",F_INT,-2,2,0,0},{"B RATE",F_ENUM,-3,3,0,N_FRATE+3},{"SPEED",F_INT,-64,64,0,0}};
+static const char FUNC_PXT[] = "THIN .. FILL HITS\0ODD 1/16S LATER\0STRAIGHT..BROKEN\0NOTES 8VA DOWN..UP\0A SECOND RECIPE\0A .. A+B .. B\0SECTIONS, FILLS\0PAN BY THE FORMULA\0PAN: NOTE HIT BAR\0HITS MOVE CUT + A\0FOLD .. CRUSH\0TIME ON THE TEMPO\0UNDER A .. OVER\0DARK .. BRIGHT\0OCTAVES DOWN, UP\0B'S TIME\0OFF THE GRID";   /* (str_nth: a text each, no pointer each) */
 static const uint8_t FUNC_PID[5]={P_FDEN,P_FSWG,P_FCPX,P_FRNG,P_FFB};
 static const param_desc_t *func_pdesc(uint32_t id)    /* (params.c track_desc: a FUNC part's) */
 {
@@ -1183,9 +1272,10 @@ static __attribute__((noinline)) void func_act(track_t *t)
         (void)fvm_want(NTRK + tr, &wave_prg_b[tr], &wave_id_b[tr], 0x8000u | func_bank_f(t, 1),
                        FVM_ABANK(2u * FVM_NBYTE + func_bank_f(t, 1)), 1u | FVM_AFADE);
     }
-    if (func_bar(t) && func_clock_begin >> 18 == func_clock_end >> 18) w = (w & 0x1C0u) | (f->act & 0x3Fu);   /* (not yet) */
+    w |= ((uint32_t)q[FK_SPEED] & 255u) << 9;           /* (v1.1b12 speed) as the RATEs */
+    if (func_bar(t) && func_clock_begin >> 18 == func_clock_end >> 18) w = (w & 0x1C0u) | (f->act & ~0x1C0u);   /* (not yet) */
     if (w == f->act) return;
-    f->act = (uint16_t)w;
+    f->act = w;
     memset(&math_fade[tr * NVOICE], 128, NVOICE);
 }
 static void lofi_note_on(track_t *t, voice_t *v)

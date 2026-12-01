@@ -96,16 +96,15 @@ int main(int argc, char **argv)
         ok &= !r.clay[1][CL_ON];
         OK(ok, "the settings (PITCH -19, a RATE 1/20) and the recorded loop stored and read back");
     }
-    {   /* a FORM part of an older project: WAVE, its modulators in DRONE CLAY */
+    {   /* a FORM part of an older project: WAVE (v1.1b12: its modulators no longer in DRONE CLAY) */
         static project_t q, r; static project_store_t st;
         setup(); memset(clay, 0, sizeof clay);
         project_capture(&q); q.t[0].engine = ENGI_FORM;
         q.t[0].p[FORM_MF[0][0]] = (int16_t)FORM_DS(FD_PITCH, S_KICK); q.t[0].p[FORM_MF[0][1]] = (int16_t)FORM_EUV(2, 0);
         q.t[0].p[FORM_MF[0][2]] = 110; q.t[0].p[FORM_MF[0][3]] = 9;
         int ok = proj_pack(&st, &q) && proj_import(&r, st.raw, (int)sizeof st.raw) && !project_restore_runtime(&r);
-        ok &= trk[0].eng_req == ENGI_WAVE && clay[0][CL_ON] && clay_sh(clay[0][CL_MF(0, 1u)]) == S_KICK &&
-              clay[0][CL_MF(0, 2u)] == 3 && clay[0][CL_MF(0, 3u)] == 110 && clay[0][CL_MF(0, 4u)] == 9;
-        OK(ok, "a FORM part loads as WAVE with its modulators in DRONE CLAY (%u %d %d %d %d %d)", trk[0].eng_req, clay[0][CL_ON], (int)clay_sh(clay[0][CL_MF(0, 1u)]), clay[0][CL_MF(0, 2u)], clay[0][CL_MF(0, 3u)], clay[0][CL_MF(0, 4u)]);
+        ok &= trk[0].eng_req == ENGI_WAVE;             /* (v1.1b12 flash diet: its modulators no longer into DRONE CLAY) */
+        OK(ok, "a FORM part loads as WAVE (%u)", trk[0].eng_req);
     }
     {   /* the resolutions: straight, dotted, triplets, polyrhythms on the bar's grid (clay_step) */
         static const unsigned R[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 16, 19, 22};
@@ -272,12 +271,7 @@ int main(int argc, char **argv)
         transport_req = 2; for (unsigned j = 0; j < 40u; j++) mix_block(b, CTL);
         OK((at == 5u || at == 6u) && clay_rec[0][at] == 8u + S_KICK && hits == 2u, "REC (armed %d): a KICK key at step %u recorded (%u), played back each round (%u times in two)", rok, at, at < CLAY_RN ? clay_rec[0][at] : 0u, hits);
     }
-    {   /* a first DRONE CLAY's block (26 settings) as today's */
-        uint8_t o[26] = {1, 2, 5, 1, 2, 0, 2, 100, 0, 36, 7, 90, 13, 26, 21, 60, 3, 2, 22, 70, 10, 14, 30, 10, 3, 7}, nb[CLAY_NF];
-        clay_from_v1(o, nb);
-        OK(nb[CL_ON] && nb[CL_OCT] == 2 && nb[CL_RATE] == 5 && nb[CL_RUN] && nb[CL_PIT] == CL_PITB && nb[CL_SEED] == 7 && nb[CL_MF(0, 2u)] == 3 &&
-           nb[CL_MF(2, 2u)] == 11 && nb[CL_MF(3, 2u)] == 12 && nb[CL_MF(1, 4u)] == 14 && nb[CL_MF(3, 5u)] == 1, "a first layout's block: RATE 1/4, EUCLIDs 1/4 3/16 5/16, STEP 1/32 every RATE");
-    }
+    /* (v1.1b12 flash diet) a first DRONE CLAY's block ('C' 'Y') is skipped, no longer converted: its check gone */
     {   /* (BYTE 0.17, the owner: "start at zero") power-on with RESTORE LAST OFF: a new project, not song 1's rows */
         ui_power_on(); chain_config.row[0].slot = 2; chain_config.count = 3; proj_cur = 0; ui_prefs &= (uint8_t)~PREF_RESTORE_ON;
         song_boot_blank();

@@ -31,7 +31,6 @@ static const uint8_t CLAY_EUK[26][2]={{0,0},{0,0},{1,1},{1,4},{2,4},{3,4},{1,8},
  {5,12},{7,12},{2,5},{3,5},{3,7},{4,7},{2,9},{4,9},{5,9},{4,11},{5,13}};
 #define CLAY_NEU 26u
 /* (a FORM part's, or a first DRONE CLAY's, EUCLID: FORM's order, 25) -> this order */
-static const uint8_t CLAY_EU_OLD[25]={0,1,3,4,5,6,7,8,9,10,17,18,19,20,21,22,23,15,16,24,25,11,12,13,14};
 /* (BYTE, the owner: "more resolutions, not polyrhythmic, and faster") DRONE CLAY's resolutions, each a modulator's RATE
  * (its euclid's steps, its shapes' time) and the drone's (struck again each): straight first, then dotted, triplets,
  * the polyrhythms last. num steps a bar in den bars (the bar 4 beats, the transport's 16 steps); a step's index is
@@ -66,7 +65,6 @@ static uint32_t form_vds_x(const int16_t*p,const uint8_t (*mf)[4],uint32_t m){
 }
 /* the modulators' slots: DEST+SHAPE (FORM_DS), EUCLID, AMOUNT, DECAY; PALET in P_FRA */
 static const uint8_t FORM_MF[4][4]={{P_E6,P_E7,P_CAOS,P_ASWING},{P_APROB,P_ARATE,P_AORDER,P_AGATE},{P_AOCT,P_DETUNE,P_CVOI,P_CSTR},{P_DXIMG,P_MORPH,P_FRB,P_KEY}};
-static uint32_t form_vds(const int16_t*p,uint32_t m){return form_vds_x(p,FORM_MF,m);}   /* (a stored FORM part's: its migration) */
 static int form_owned_param(uint32_t id){return id==P_LRTRG||id==P_ROOT||id==P_FRA||id==P_CAOS||id==P_ASWING||id==P_APROB||id==P_ARATE||id==P_AORDER||id==P_AGATE||
  id==P_AOCT||id==P_DETUNE||id==P_CVOI||id==P_CSTR||id==P_DXIMG||id==P_MORPH||id==P_FRB||id==P_KEY;}
 /* ---- the gestures: a key's, a euclid's or the recorded loop's, alive until their envelope is out ---- */

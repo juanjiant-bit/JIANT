@@ -344,7 +344,7 @@ await sleep(300);
     F2.state.eng === "FLOAT" && F2.state.hist.FLOAT.list.length === S.hist.FLOAT.list.length && F2.state.hist.FUNC.list.length === S.hist.FUNC.list.length && F2.state.favs.length === S.favs.length && G.textOf(F2.cur()) === t2
     && G.textOf(F2.state.hist.FUNC.list[F2.state.hist.FUNC.i]) === G.textOf(S.hist.FUNC.list[S.hist.FUNC.i]));
   /* a broken store (or none that can be read): the panel opens with its examples */
-  store.set("jiant-byte-gen-v2", "{not json");
+  store.set("jiant-byte-gen-v3", "{not json");
   const r3 = new El("details"), F3 = mountFunc(r3, { ...env, random: series(2) });
   check(`a broken localStorage: the panel opens anyway (${F3.state.eng}, "${G.textOf(F3.cur()).slice(0, 30)}…")`, !!G.textOf(F3.cur()));
   const saved = globalThis.localStorage; globalThis.localStorage = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
@@ -352,7 +352,7 @@ await sleep(300);
   globalThis.localStorage = saved;
   check(`no localStorage at all (it throws): the panel opens anyway`, okNo);
   /* v1's store: its WAVE and DRUM-W come back, its FUNC / BYTE / FLOAT (another generator's) do not */
-  store.delete("jiant-byte-gen-v2");
+  store.delete("jiant-byte-gen-v3");
   store.set("jiant-byte-gen-v1", JSON.stringify({ hist: { WAVE: S.hist.WAVE, FUNC: { list: [{ eng: "FUNC", terms: [], params: { style: "GROOVE" } }], i: 0 } }, favs: [], eng: "WAVE" }));
   const r5 = new El("details"), F5 = mountFunc(r5, { ...env, random: series(4) });
   check(`the v1 store: WAVE's history comes back (${F5.state.hist.WAVE.list.length}), v1's FUNC does not (the example instead)`, F5.state.hist.WAVE.list.length === S.hist.WAVE.list.length && !!F5.state.hist.FUNC.list[0].params.timbre);
@@ -395,6 +395,27 @@ await tab("BYTE");
   check(`LEER T5: the BYTE formula applied there, by hand ("${text().slice(0, 30)}")`, cur().hand && text() === (await parts()).tracks[4].text);
   await press("data-act", "gen");
   check(`GENERAR after a hand one: the generator again (${cur().fam})`, !cur().hand && !!cur().fam && takes("BYTE", text()));
+}
+
+// (v1.1b12) FUNC's library beside EDITAR's text: its 37 calls listed (B2: y tw fb lg lz ca; dk; SWARM: bt bn bh), a click writes the name and ( at the cursor, a
+// program using them compiled by the firmware and taken by hand
+await tab("FUNC");
+{
+  await press("data-act", "edit");
+  const ta = q("data-edit"), calls = root.querySelectorAll("[data-call]");
+  ta.value = "func{return *.5;}"; ta.selectionStart = ta.selectionEnd = 12;
+  q("data-call", "sw").click(); await idle();
+  check(`EDITAR FUNC: the library listed (${calls.length} calls), a click writes "sw(" at the cursor (${ta.value})`, calls.length === 37 && ta.value === "func{return sw(*.5;}");
+  const on = q("data-bt-sim"), hand = q("data-bt-hand"), info = q("data-bt-info");
+  on.checked = true; on.onchange(); await sleep(300);
+  const t1 = info.textContent;
+  hand.value = "100"; hand.oninput(); await sleep(300);
+  const t2 = info.textContent;
+  on.checked = false; on.onchange(); await sleep(300);
+  check(`EDITAR FUNC: the simulated Bluetooth swarm on (${t1}), the hand holding the first near (${t2}), off (${info.textContent})`,
+    /^[23] cerca/.test(t1) && /100 % \(mano\)/.test(t2) && /apagado/.test(info.textContent));
+  ta.value = "func{let z=ag(0x8888,4);return rf(sw(n+sx(\"0c07\",P*2)),900,.8)*du(z,4,3)*.5;}"; await press("data-act", "use");
+  check(`.. a program with the library's calls compiles in the firmware and is taken by hand`, cur().hand && text().startsWith("func{let z=ag("));
 }
 
 // 12: SOLO / MUTE: ESCUCHAR plays the firmware, the terms that sound; "aplicar lo que suena"

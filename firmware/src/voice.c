@@ -832,7 +832,9 @@ static int vh_always(const track_t *t)               /* (a formula with state, U
                                                          * the full rate: at half it would run at half its speed) */
 {
     const engine_t *e = ENGINES[t->engine];
-    return e == &ENG_WAVE || (ENG_IS_MATH(e) && (t->p[P_E1] < RW_USER || !lofi_prg[(uint32_t)(t - trk) % NTRK].nstate));
+    const fvm_prog_t *p = &lofi_prg[(uint32_t)(t - trk) % NTRK];   /* (funclib B2: a FUNC reading t's bits or y tw fb ca,
+                                                         * fvm_lib.c FL_FULL: at the full rate too) */
+    return e == &ENG_WAVE || (ENG_IS_MATH(e) && (t->p[P_E1] < RW_USER || !(p->nstate | (p->lib & FL_FULL))));
 }
 #define VH_ALWAYS(t) vh_always(t)
 #ifndef VPOL

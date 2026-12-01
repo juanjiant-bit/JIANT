@@ -6,7 +6,7 @@
  * pitched ones in tune with the chord (most of their energy on its three tones); the chord follows HARMONY (its root,
  * third and fifth as it changes, LENGTH's bars; stopped, the key's tonic chord in the part's SCALE; EXTENS); MORPH
  * turned while it plays reaches the sound over blocks, never a step; a FORM's change faded; the packed texts (fvm_bank.c
- * FVM_BPE) expand to the bank as written. With "report": a line each (level, in-tune share, brightness) */
+ * FVM_BANK_Z, tests/fvm_bank_test.c) expand to the bank as written. With "report": a line each (level, in-tune share, brightness) */
 #define UI_TEST_NO_MAIN 1
 static int fb_peak;                                     /* (funcplay.c func_bank_run: the formulas' mix's peak, Q16) */
 #define FUNCBANK_PEAK fb_peak

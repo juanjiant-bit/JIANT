@@ -73,7 +73,7 @@ static int16_t clip_eff, pnch_eff;   /* G_CLIP / G_PUNCH as the master plays the
  * voice's knee, its first ~3 ms up to x1.45, its body (~15 .. 115 ms) up to x1.7, back to unity by ~180 ms: the peak
  * held by the knee, the body denser and louder, the tail whole (the master's leveler does not pump on a spike). DUCK (G_DUCK, fx.c): a kick struck on any
  * DRUM track (its group not muted) ducks the other parts; duck_hit tells fx.c's mix_block */
-static volatile uint8_t duck_hit;
+
 #define DRUM_ATK_BLK (1536u / CTL)                       /* (JIANT 0.4) ATK+ on a DRUM track: a hit's fade-in, blocks (~35 ms) */
 static int32_t punch_gain(uint32_t age, int32_t p)     /* Q15 (32768 = 1, up to x1.7), p 0..100; age in blocks */
 {

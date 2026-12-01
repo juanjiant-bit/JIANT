@@ -99,34 +99,8 @@ static void up_set_value(up_rec_t *r, uint32_t k, int16_t v)
 {
     if (r->ver >= 4u) r->packed[k] = (uint8_t)(v + 64); else r->p[k] = v;
 }
-/* Legacy PHYS drums map through decoded parameters, not their disk representation. */
-static void up_migrate(up_rec_t *r)
-{
-    if (!up_valid(r)) return;                           /* (V10.7.13+, room for FORM MY LOOP: SAMPLE PERC, TRIO, LOFI's chips
-                                                         * and 0.3 / 0.4's values no longer converted: a retired engine
-                                                         * plays ANALOG, eng_live) */
-    if (r->ver >= 4u && r->np <= UP_VEL_AT && r->packed[UP_VEL_AT] != UP_VEL_MARK) {   /* (V10.7.6) VEL 100 % */
-        if (P_TVEL + 8u < r->np && r->engine != ENGI_DIGITAL) up_set_value(r, P_TVEL, 127);   /* (DIGITAL: its OP4) */
-        r->packed[UP_VEL_AT] = UP_VEL_MARK;
-    }
-    if (r->ver >= 4u && r->np <= UP_CRU_AT && P_DTYPE + 8u < r->np && r->packed[UP_DT_AT] != UP_DT_MARK) {
-        int16_t ty = up_value(r, P_DTYPE);             /* (V10.7.33) DIST TYPE CRUSH: the track's CRUSH (up_load) */
-        if (ty == 3) {
-            r->packed[UP_CRU_AT] = (uint8_t)clamp(up_value(r, P_DIST), 0, 127);
-            up_set_value(r, P_DIST, 0);
-            up_set_value(r, P_DTYPE, 0);
-        } else if (ty > 3)
-            up_set_value(r, P_DTYPE, (int16_t)(ty - 1));
-        r->packed[UP_DT_AT] = UP_DT_MARK;
-    }
-    if (r->ver >= 4u && r->np <= UP_WEST_AT && r->packed[UP_WEST_AT] != UP_WEST_MARK) {   /* (V10.7.36) NOISE -> WEST */
-        r->packed[UP_WEST_AT] = UP_WEST_MARK;           /* (BYTE: WEST retired, NOISE's values kept: core.h) */
-    }
-    if (r->ver >= 4u && r->np <= UP_FB_AT && r->packed[UP_FB_AT] != UP_FB_MARK) {   /* (FEEDBK) DRUM's WAVE: clean */
-        if (r->engine == ENGI_DRUM) up_set_value(r, r->np - 8u + 2u, 0);
-        r->packed[UP_FB_AT] = UP_FB_MARK;
-    }
-}
+/* (v1.1b12 flash diet, the owner: no release yet) a record of before is no longer converted (up_migrate: VEL, DIST TYPE
+ * CRUSH, NOISE, FEEDBK): it loads as stored */
 
 static void up_pat_norm(uint8_t *note, uint8_t *flags);
 /* after loading bank b (len bytes, -1 = none): wrong shape -> empty; each record's pattern inside its fields, as
@@ -142,7 +116,6 @@ static void up_bank_check(uint32_t b, int len)
         up_rec_t *r = &bk->r[i];
         if (!up_valid(r))
             continue;
-        up_migrate(r);
         for (k = 0; k < 16u; k++)
             if (up_grid(r))
                 r->flags[k] &= r->note[k];          /* a drum grid: accents only on its hits */
@@ -257,7 +230,6 @@ static __attribute__((noinline)) int up_parse(const uint8_t *a, uint32_t na, up_
         r->flags[i] = a[k + 1];
         up_pat_norm(&r->note[i], &r->flags[i]);
     }
-    up_migrate(r);                               /* (an editor of before the DRUM engine) */
     *target = *r;
     return 0;
 }
@@ -317,7 +289,6 @@ static int up_put(uint32_t k, const up_rec_t *r)
     bk->nslot = UP_PER_BANK;
     if (r) {
         *up_rec(k) = *r;
-        up_migrate(up_rec(k));                          /* (as a bank load would: RAM and flash the same record) */
     }
     else
         memset(up_rec(k), 0, sizeof(up_rec_t));
@@ -444,8 +415,6 @@ static int up_load(uint32_t k)
         return 1;
     r = up_rec(k);
     up_values(r, v);
-    if (r->packed[UP_HV_AT] != UP_HV_MARK)              /* (v1.1b9) a HIVE sound of before: its knobs */
-        hv_migrate(r->engine, v);
     load_begin(t, LOAD_SOUND);
     panic_req |= (uint8_t)(1u << song.sel);
     {
@@ -459,10 +428,9 @@ static int up_load(uint32_t k)
         if (eng_gone(r->engine) || r->engine == ENGI_DIGITAL)   /* a retired engine (core.h; eumel: DIGITAL too): ANALOG's
                                                          * first preset */
             set_engine_of(t, ENGI_PHYS_TO);
-        if (r->engine == ENGI_FORM) {                   /* (BYTE) a FORM sound: WAVE's first, its modulators DRONE CLAY's */
-            clay_from_form(song.sel % NTRK, v);
+        if (r->engine == ENGI_FORM)                     /* (BYTE) a FORM sound: WAVE's first (v1.1b12: its modulators no
+                                                         * longer into DRONE CLAY) */
             set_engine_of(t, ENGI_WAVE);
-        }
     }
     if (r->packed[UP_DT_AT] == UP_DT_MARK && r->packed[UP_CRU_AT])   /* (V10.7.33) a DIST TYPE CRUSH sound: its CRUSH */
         cru_v[song.sel % NTRK] = (int16_t)(r->packed[UP_CRU_AT] & 127u);

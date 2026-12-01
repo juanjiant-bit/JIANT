@@ -493,7 +493,7 @@ Las páginas cambian según el tipo.
 | --- | --- | --- | --- | --- |
 | FORMULA | CHIP | WAVE | ALGO | VAR |
 | MOTION | MOTION | GRIT (BYTE) / FEEDBK (FLOAT) | BEND | LOOP |
-| TIME | TIME | RTRG | CAOS | — |
+| TIME | TIME | RTRG | CAOS | SPEED |
 
 - **CHIP**: la resolución. BYTE: **4BIT, 4B/2** (4 bits sostenidos dos muestras), **8BIT, 1BIT**. FLOAT: **4BIT, 4B/2,
   FULL** (suave, el de fábrica), **1BIT**.
@@ -508,6 +508,12 @@ Las páginas cambian según el tipo.
   como un tono afinado. Con TIME en **SYNC**, los primeros valores son divisiones musicales (**4 BAR, 2 BAR, 1 BAR, 1/2,
   1/4, 1/8, 1/16, 1/32**): una ventana del tiempo de la canción alineada con el compás; arriba de esas, el tono como
   siempre.
+- **SPEED**: la velocidad de la cinta, de **1/256X** a **16X**, con **1X** (como siempre) en el centro: multiplica el
+  avance de `t`, así que la altura y el ritmo se mueven juntos, encima de la nota, de MOTION y de LOCK. A la izquierda
+  8 pasos por octava (8 octavas para abajo: a 1/256X la fórmula casi se detiene y se oye su evolución lenta), a la
+  derecha 16 (4 octavas para arriba). Con TIME en **SYNC** o **FIJO** el reloj de la canción también va por SPEED (en
+  las octavas, sobre el compás); las ventanas de LOOP siguen siendo las de la canción. A 16X sobre notas muy agudas `t`
+  no pasa de 8 por muestra.
 - **RTRG** (en **TIME** y en **MORE**): **ON** (de fábrica) arranca la fórmula desde el principio en cada nota, para que
   la voz toque afinada; con **OFF** el tiempo lento sigue de una nota a la otra. Vale con cualquier TIME.
 
@@ -555,7 +561,7 @@ C4. El generador pone SYNC en sus partes de MATH. CAOS sigue en las partes de WA
 FUNC es un motor propio (en la lista de motores, después de MATH; por dentro usa la misma máquina que MATH). Un proyecto
 viejo con una pista MATH en WAVE FUNC abre como FUNC, y un proyecto con FUNC se guarda de modo que un firmware anterior lo
 abre como antes. Cada preset es una receta (FORM) con sus perillas puestas: **SONG, BEAT, GROWL, HALFTIME, ACID, REESE,
-HOUSE, STRUM, JUST, PLUCK, PSY, DSTEP, DRUMS, MELODY, DUB, AMEN, TRANCE, AMBIENT, MINIMAL, JUNGLE, BANK**.
+HOUSE, STRUM, JUST, PLUCK, PSY, DSTEP, DRUMS, MELODY, DUB, AMEN, TRANCE, AMBIENT, MINIMAL, JUNGLE, BANK**. Desde v1.1b12 las veinte recetas están escritas con la librería: SONG toma el bajo y la melodía de la "definitiva"; GROWL mueve sus formantes con un atractor de Lorenz (`lz`); DRUMS toca tres autómatas celulares (`ca`); AMEN recorta la mantisa de sus golpes picados (`fb`); AMBIENT se realimenta con su propia salida (`y`); MINIMAL abre su blip con la cercanía Bluetooth (`bt()`; sin nadie cerca suena el blip de siempre); el bombo de HOUSE dispara el DUCK (`dk`); STRUM suma una cuerda Karplus-Strong (`ks`). Las perillas y su papel son los mismos.
 
 FUNC es un programa propio, con variables locales, estado por voz y funciones chicas, corrido por la misma máquina de
 fórmulas del instrumento. No es JavaScript. Para empezar, elegí el preset **SONG** o **BEAT** y apretá
@@ -563,15 +569,48 @@ fórmulas del instrumento. No es JavaScript. Para empezar, elegí el preset **SO
 entera) o arranca en cada nota (para instrumentos y texturas); cuatro perillas **A–D** son controles del programa y
 destinos de la matriz.
 
+**La librería de FUNC (v1.1b12).** Tu código puede usar 37 llamadas de sound design: osciladores sin aliasing, supersaw,
+FM, envolventes en beats, patrones hex y notas en texto, filtros resonantes, saturación, Karplus-Strong. En el
+**FORMULA EDITOR** del equipo, **KNOB 3** recorre la librería (su firma en la línea de ayuda) y **KNOB 4** escribe el
+nombre y el paréntesis en el cursor; en el editor del emulador está la lista con su ayuda, al lado del texto. Un programa
+con la librería corre a 22 kHz. Con el FILTER de la pista en **COMB** o **METAL** las llamadas con estado (`rf rh rb sl
+ds ks dl`) quedan mudas: comparten esa memoria.
+
+| Familia | Llamadas |
+|---|---|
+| OSC (sin estado; la fase sale del `t` de la voz) | `nw(n)` fase de la nota MIDI `n` (en vueltas), `sw(n)` sierra polyBLEP, `pl(n,d)` pulso de ancho `d`, `ss(n,d)` supersaw de 7 (±`d` semitonos) en una voz, `hm(n,k)` `k` armónicos, `fm(n,r,i)` FM de 2 operadores, `fo(x,g)` wavefold, `cr(x,k)` bitcrush de `k` niveles |
+| ENV (edades en beats) | `ev(a,r,c)` = (1 − min(a·r,1))^c, `du(a,r,c)` = min(a·r,1)^c (ataque, sidechain), `pe(a,r,c)` fase de un pitch-env (bombo, tom) |
+| SEQ | `ag(m,r)` edad desde el último paso encendido de la máscara hex `m` (16 pasos, 32 si pasa de 0xFFFF; `r` pasos por beat), `hx(m,i)` bit `i`, `sq("..",r)` / `sx("..",i)` nota base 36 de la cadena (0-9 a-z; otro carácter: silencio) por reloj o por índice, leída del texto de la parte; `cd(k,j)` tono `j` del acorde `k`; `hz(n)` Hz |
+| FILT (estado por voz) | `rf` `rh` `rb` `(x,hz,q)` dos polos resonante LP / HP / BP (saturado por dentro), `sl(x,r)` slew, `ds(x,hz)` sample & hold |
+| SAT | `th(x)` tanh, `at(x)` atan · 2/π |
+| SPACE (la línea de la parte) | `ks(x,n,g)` Karplus-Strong, `dl(x,ms,g)` comb corto (≤ 34 ms); una de las dos por parte |
+| SMP | `wt(k,x,m)` la tabla `k` de DRUM-W, fase `x`, `m` entre sus cuatro cuadros |
+| FEEDBACK (B2) | `y` la salida anterior de la voz: `sin(w+y*2)` realimenta la fase, `rf(x,900+y*4000,.9)` el corte; con `y` el programa corre muestra a muestra · `tw(r)` un `t` propio de la voz que avanza `r` por muestra (INT; `tw(1+y)` tiempo realimentado) |
+| BITS (B2) | `fb(x,b)` `x` como float32 con sólo `b` bits de mantisa (0..23; 0: octavas): el ida y vuelta float→bits→float, en punto fijo el mismo resultado · `ca(r,x)` autómata celular elemental regla `r`: la celda `x&31` (0/1), una generación nueva cada 32 `x` (`ca(30,int(P*4))` ritmo, `ca(90,t>>5)` onda) |
+| CHAOS (B2) | `lg(r)` mapa logístico `x·r·(1−x)` por muestra (0..1; caos de 3.57 a 4) · `lz(s,a,b,c)` Lorenz por muestra (`s` velocidad, `a` σ, `b` ρ, `c` β un número del texto; da x/20): `lz(1,10,28,2.667)` |
+| DUCK | `dk(a)` devuelve `a` y, cada vez que la edad `a` vuelve a empezar (un golpe nuevo), dispara el **DUCK** de MASTER como el bombo de DRUM; su parte no se duckea (`x*dk(1)`: sólo eso). Bombo con ducking: `let z=dk(ag(0x8888,4));` y MASTER > DUCK / REL |
+| SWARM | Con MENU > SYSTEM > BLUETOOTH en **AIR** (el escáner): `bt()` la cercanía 0..1 del dispositivo más cercano (o del celular conectado en ON: PROX), `bt(i)` la del dispositivo `i` (0..3: cada uno guarda su lugar mientras se lo oye, 3 s), `bn()` cuántos hay (INT), `bh(i)` un número propio 0..1 de cada uno (para su timbre o su escala). Suavizados muestra a muestra; sin Bluetooth o sin nadie, 0. Ej.: `rf(saw(w),300+bt()*4000,.7)` (el corte por cercanía), `nw(48+sx("02479",bn()+P))` (una escala que camina con la gente), `sin(w*(1+int(bh(0)*4)))*bt(0)` (cada dispositivo su timbre). En MATH BYTE/FLOAT no (su máquina corre en la RAM, sin lugar): ahí la matriz con PROX a A..D. En el emulador: ENJAMBRE BT (SIMULADO) en la librería, tres dispositivos que se acercan y se alejan y un deslizador para la mano |
+
+**Dos velocidades (B2).** El compilador decide solo: un programa que lee los bits de `t` (lee `t` y usa `& | ^ << >> ~`)
+o que usa `y tw fb ca` corre a la velocidad completa (44.1 kHz, cada `t`, nada a medias); el resto de los programas con
+la librería, a 22 kHz como antes. Con `y`, muestra a muestra (cuesta más CPU). Ejemplos: `func{return sin(w+y*3);}`
+(FM de sí mismo), `func{return rf(saw(w),fix(t>>4^t>>7&255)*40+60,.95);}` (bits en el corte), `func{return
+ks((fix(t*(t>>5|t>>8)&255)/128-1)*((t&8191)<64),40,.995);}` (cuerda golpeada por ruido de bits),
+`func{return lz(1,10,28,2.667)*ev(ag(0x8888,4),2,1);}` (caos con envolvente), `func{return fix(ca(30,int(P*4)))*kick(P%1);}`
+(ritmo de autómata).
+
 | Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
 | RECIPE | FORM (CUSTOM, SONG, BEAT y las recetas) | RUN (TRIG / PLAY / FREE) | ROOT (−24…+24) | RATE (1/4X … 4X) |
 | KNOBS | A | B | C | D |
 | GROOVE | DENSITY | SWING | COMPLEX | RANGE |
-| LAYERS | FORM B (una segunda receta) | BLEND (A … A+B … B) | KEYS (las teclas de FUNC) | — |
+| LAYERS | FORM B (una segunda receta) | BLEND (A … A+B … B) | KEYS (las teclas de FUNC) | SPEED (1/256X … 1X … 16X) |
 | MOTION | STEREO | MOVE (NOTE, HIT, BAR, ALL) | TIMBRE | COLOR |
 | LAYER B | B GAIN | B TONE | B OCT | B RATE |
 
+- **SPEED** multiplica el tiempo musical de la fórmula (`P`: las secciones, los fills, el GROOVE y el RATE sobre él)
+  fuera de la grilla, de 1/256X a 16X; la altura, `t` y los segundos no cambian. Como RATE, tocando entra en la próxima
+  barra. Está en **LAYERS** (KNOB 4) y se guarda con el proyecto.
 - **RUN PLAY** sigue a PLAY / STOP con una voz por pista: el teclado no duplica la pieza (usá ROOT para transponerla).
   **RUN TRIG** corre la función desde cada nota, para instrumentos y texturas; **FREE** corre sola, con su reloj.
 - **FORM** explora las dos composiciones (SONG, BEAT) y vuelve a tu código (**CUSTOM**). Cambiar FORM o de preset no
@@ -584,12 +623,12 @@ destinos de la matriz.
   | --- | --- | --- | --- | --- |
   | SONG | COLOR (voicing y color) | SNARE (cada 2 tiempos o cada 1) | HATS (2, 4 u 8 por tiempo) | STEPS (1, 2 o 4 notas por tiempo) |
   | BEAT | COLOR (armónicos del bajo) | SNARE (cada 2 o cada 1) | HATS (2, 4 u 8) | KICK (3-3-2, en negras o cada 2) |
-  | GROWL | VOWEL | WOBBLE (2, 4, 6 u 8 por compás) | DRIVE | SEED |
+  | GROWL | VOWEL | CHAOS (velocidad del Lorenz) | DRIVE | SEED |
   | HALFTIME | DEPTH | RING | DRIVE | SEED |
   | ACID | ENVMOD | RESO | ACCENT | SEED |
   | REESE | DETUNE | TONE | DRIVE | SEED |
   | HOUSE | CHORD | BASS | KICK | SEED |
-  | STRUM | COLOR | CHORD (menor, mayor, sus4) | DRIVE | SEED |
+  | STRUM | COLOR | CHORD (menor, mayor, sus4) | RING (sostén de la cuerda) | SEED |
   | JUST | BRIGHT | FM | DRIVE | SEED |
   | PLUCK | SHAPE | TONE | DRIVE | SEED |
   | PSY | ROLL | ACID | TWIST | SEED |
