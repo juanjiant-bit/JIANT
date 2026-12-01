@@ -250,6 +250,23 @@ JIANT FM's palette is the default; MENU > DISPLAY > COLOR has C64, CONTRAST, AMI
 
 ## Release notes
 
+### v1.1 (2026-12-01)
+
+The betas v1.1b1 .. v1.1b12 as one release.
+
+- **FUNC's library**: 37 sound-design calls for your own code (oscillators, envelopes, sequencing, filters, saturation,
+  space, feedback `y`, chaos `lz`, cellular automata `ca`, bit glitches, `dk` driving MASTER > DUCK, `bt` reading a
+  Bluetooth swarm). The twenty recipes rewritten with it; the generator's families built on it.
+- **SPEED** on MATH (EDIT > TIME) and FUNC (EDIT > LAYERS): 1/256X .. 1X .. 16X, a tape speed for MATH's `t`, FUNC's
+  beat time off the grid.
+- **MATH**: TIME (LOCK, the new default, KEY, SYNC, FIJO) on its own page; USER a formula generator with mixed seeds.
+- **HIVE** redesigned: four strings you strike or bow.
+- **FX**: OTT on each track (up to the extreme law of its DEPTH 85 .. 100), the reverb's and the delay's GATE.
+- **DRUM-W**: PLAY a live radar, the kit in wire. **VIS lite** (HOME > VIS) is in.
+- **Flash**: the boot's RAM code packed by boot_bz, the formula bank as one compressed block; the sound's code kept at
+  v1.1b9's addresses (the clicks some v1.1b10 / b11 builds had).
+- JIANT Studio's editor protocol 1.6 (the project library, the whole step, a song row's scene).
+
 ### v1.0 (2026-11-27)
 
 The first release of JIANT BYTE.
