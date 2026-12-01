@@ -520,20 +520,39 @@ Las páginas cambian según el tipo.
 Los presets de MATH, en el orden de la lista: para tocar, **MATH KEYS, MATH BASS, MATH PAD, MATH LEAD, MATH BELL, FLOAT
 PAD**; experimentos, **BYTEBEAT, BYTE VAR, BYTE BENT, BYTE TONE, FLOAT ARP**; y **INIT FLOAT**.
 
-**USER: una fórmula inventada**
+**USER: fórmulas de semillas mezcladas** (v1.1b12)
 
 | Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
-| FORMULA | CHIP (hasta FULL) | WAVE | SEED (0–191) | MUTA (0–127) |
+| FORMULA | CHIP (hasta FULL) | WAVE | SEED A (0–191) | MEZCLA (0–127) |
+| USER | SEED A | SEED B (0–191) | MEZCLA | MUTA (0–127) |
 | MOTION | MOTION | GRIT / FEEDBK | BEND | LOOP |
 
-Con WAVE en **USER**, **SEED** inventa una fórmula. Cada una se corre y se juzga antes de sonar: las que quedan mudas,
-trabadas o solo con continua se descartan. **MUTA** la mueve: **1–63** muta números, desplazamientos y operadores;
-**64–127** la cruza con una fórmula de fábrica. Las mismas perillas dan siempre la misma fórmula, así que el proyecto
-guarda las perillas, no el texto. SEED y MUTA son destinos de la matriz: un LFO sobre SEED recorre fórmulas (cambian de a
-saltos, con un fundido corto, nunca dentro del audio).
+Con WAVE en **USER**, cada semilla aporta cuatro roles:
+- **RITMO**: compuertas y patrones euclidianos.
+- **TONO**: la forma de onda.
+- **NOTAS**: la tabla de notas y la escala.
+- **ESPACIO**: capas de bits.
 
-Si la parte tiene un texto propio guardado, SEED y MUTA lo mutan en lugar de inventar uno.
+**MEZCLA** pasa los roles de la semilla A a la B de a uno, en un orden propio de cada par. Mientras un rol cambia de
+dueño, sus números se deslizan y sus notas cambian de a una; su estructura cambia recién al final. Con MEZCLA en 0 suena
+solo A; en 127, solo B. **MUTA** de 1 a 63 empuja los números (más lejos cuanto más alto); de 64 a 127 toma un rol de las
+referencias de Juan.
+
+Cada fórmula se juzga antes de sonar, en el núcleo de la interfaz y nunca en el del audio. Se descartan las mudas, las
+trabadas, las que tienen demasiada continua y las que cuestan demasiada CPU, así que un sonido nunca se corta por CPU. Si
+ninguna pasa en 12 intentos, suena una rampa (`t`). Las mismas perillas dan siempre la misma fórmula, y el proyecto
+guarda las perillas (SEED B y MUTA viajan con la parte). SEED A y MEZCLA son destinos de la matriz: un LFO sobre ellas
+recorre fórmulas o mezclas, con un fundido corto.
+
+**OCT+** en la página USER **FIJA** la fórmula: la que está sonando pasa a ser el texto propio de la parte y suena tal
+cual, sin que las perillas la muevan. Otro OCT+ la **LIBERA**: vuelve la fórmula de las perillas.
+
+Un proyecto anterior carga sin problemas, pero sus partes USER suenan con el generador nuevo a partir de la misma SEED:
+no es la fórmula de antes.
+
+Todavía no están en el instrumento (no hay lugar en la flash): FLOAT USER, SEED C y D, el dueño de cada rol, RAREZA y
+FUNC USER (una pieza entera a partir de los ports aprobados). Están hechos y probados fuera del instrumento.
 
 **TIME, RTRG y CAOS** (la página **TIME**, después de MOTION; v1.1b11)
 

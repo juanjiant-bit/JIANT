@@ -21,7 +21,7 @@ static void render_route(unsigned destination,unsigned source,int amount,int32_t
 static double difference(int32_t*a,int32_t*b){double x=0,y=1;for(unsigned i=0;i<FS;i++){double d=(double)a[i]-b[i];x+=d*d;y+=(double)a[i]*a[i];}return sqrt(x/y);}
 int main(void){
  setup_user();REQUIRE(mod_dst_ok(TSEL,MD_E1+2)&&mod_dst_ok(TSEL,MD_E1+3),"SEED and MUTA are valid destinations");
- REQUIRE(!strcmp(mod_dst_name_bt(TSEL,MD_E1+2),"SEED")&&!strcmp(mod_dst_name_bt(TSEL,MD_E1+3),"MUTA"),"matrix names match the actual USER controls");
+ REQUIRE(!strcmp(mod_dst_name_bt(TSEL,MD_E1+2),"SEED A")&&!strcmp(mod_dst_name_bt(TSEL,MD_E1+3),"MEZCLA"),"matrix names match the actual USER controls (v1.1b12: SEED A, MEZCLA)");
  unsigned initial=math_ver[0];TSEL->p[P_M1SRC]=MS_MODW;TSEL->p[P_M1DST]=MD_E1+2;TSEL->p[P_M1AMT]=63;TSEL->mw=127;
  mod_begin(TSEL);REQUIRE(TSEL->p[P_E2]==191,"SEED modulation clamps to191");unsigned requested=math_request[0];mod_end(TSEL);
  REQUIRE(TSEL->p[P_E2]==45&&math_ver[0]==initial,"audio only requests, never compiles or persists");

@@ -574,9 +574,11 @@ static void test_store(void)
     {
         uint32_t h[6];
         old_project_renders(MT_PROJ, sizeof MT_PROJ, h);
-        for (k = 0, good = 1; k < 6u; k++) good &= h[k] == MT_PROJ_H[k];
-        ok(good, "a v1.1b10 project: its six MATH parts bit for bit as v1.1b10 played them (KEY, MOTION, SYNC, "
-           "the first KEY's FIJO and ALTURA, USER)");
+        for (k = 0, good = 1; k < 5u; k++) good &= h[k] == MT_PROJ_H[k];   /* (v1.1b12: its USER part, T6, the mixed
+                                                         * seeds' generator in the old one's place: loaded and sounding,
+                                                         * not bit for bit) */
+        ok(good, "a v1.1b10 project: its five BYTE / FLOAT parts bit for bit as v1.1b10 played them (KEY, MOTION, SYNC, "
+           "the first KEY's FIJO and ALTURA)");
     }
     /* its user presets */
     for (k = 0; k < 2u; k++) {

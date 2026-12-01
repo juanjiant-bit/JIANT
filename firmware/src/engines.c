@@ -8,6 +8,7 @@
 #include "formula_life.c"
 #include "formula_perf.c"
 #include "fvm_gen.c"         /* (JIANT BYTE) the equations' generator (MATH's USER) */
+#include "usergen.c"         /* (v1.1b12) USER's mixed seeds (MATH BYTE FLOAT; FUNC: usergen_func.c) */
 #include "filt.c"            /* (JIANT BYTE) the filter TYPEs (ANALOG retired) */
 #include "eng_lofi.c"
 #include "eng_form.c"
@@ -270,12 +271,15 @@ static void math_poll_ws(gq_work_t *w)
         band=(uint32_t)clamp(t->p[P_CAOS],0,127)/43u;
         if(func)band=255;
         for(k=0;lt[k]&&k<255u;k++)h=h*31u+(uint8_t)lt[k];
+        if(!func&&!lt[0])h=h*31u+(uint32_t)(uint16_t)t->p[P_UGB]*65537u+(uint16_t)t->p[P_UGM];   /* (v1.1b12) USER's knobs */
         if(math_seed[tr]==(int16_t)seed&&math_band[tr]==band&&math_hash[tr]==(h|(lt[0]!=0))&&math_var[tr]==var&&(lofi_prg_id[tr]&0x400u))continue;
         if((request&0x80000000u)&&(lofi_prg_id[tr]&0x400u)&&
             (used||(uint32_t)(fm1_ms-auto_ms[tr])<32u||(uint32_t)(fm1_ms-budget_ms)<16u))continue;
-        if(lt[0]){for(k=0;lt[k]&&k<(func?255u:63u);k++)text[k]=lt[k];text[k]=0;}
-        else{static const uint8_t BAND_C[3]={20,64,106};fvm_invent(w,text,seed,BAND_C[band]);}
-        if(var)fvm_move(w,text,seed,var);
+        if(lt[0]){for(k=0;lt[k]&&k<(func?255u:63u);k++)text[k]=lt[k];text[k]=0;}   /* (v1.1b12: as written, FIJAR's; fvm_move the editor's alone) */
+        else{                                        /* (v1.1b12) USER: the mixed seeds (usergen.c; VAR is MEZCLA; the
+                                                      * old generator's place), a sawtooth when nothing passes its judge */
+            ug_kn_t kn;ug_knobs(tr,seed,var,&kn);
+            if(!ug_text(w,text,0,&kn,0)){text[0]='t';text[1]=0;}}
         for(k=0;text[k]&&k<255u;k++);
         rc=fvm_compile(&w->cc,FVM_FULL(&w->pg),text,k,0);
         if(rc||w->pg.p.nstate>LOFI_NSTATE)continue;

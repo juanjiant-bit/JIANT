@@ -703,6 +703,8 @@ static int page_visible(uint32_t i)
                                                          * kept, no title (params.c PAGES; V10.7.32: KEY SPLIT, KEY SPLIT 2,
                                                          * ENV > STAGE out, core.h) */
         return 0;
+    if (PAGES[i].id[0] == P_E2 && PAGES[i].id[1] == P_UGB)   /* (v1.1b12) USER: a MATH part's on WAVE USER */
+        return te == ENGI_LOFI && TSEL->p[P_E1] == RW_USER;
     if (sys_load == LOAD_ECO && ((PAGES[i].graph == GR_SLCR || PAGES[i].graph == GR_SLPIT) ||
                                  (PAGES[i].fam == FAM_FX && PAGES[i].id[0] == G_CRATE)))
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
