@@ -75,7 +75,10 @@ export const FVM = (() => {
   const LIB = [["nw", "F", 0], ["sw", "F", 0], ["pl", "FF", 0], ["ss", "FF", 0], ["hm", "FI", 0], ["fm", "FFF", 0], ["fo", "FF", 0],
     ["cr", "FF", 0], ["ev", "FFF", 0], ["du", "FFF", 0], ["pe", "FFF", 0], ["ag", "IF", 0], ["hx", "II", 0, 1], ["sq", "SF", 0],
     ["sx", "SF", 0], ["cd", "II", 0], ["hz", "F", 0], ["rf", "FFF", 2], ["rh", "FFF", 2], ["rb", "FFF", 2], ["sl", "FF", 1],
-    ["ds", "FF", 2], ["th", "F", 0], ["at", "F", 0], ["ks", "FFF", 1], ["dl", "FFF", 1], ["wt", "IFF", 0]];
+    ["ds", "FF", 2], ["th", "F", 0], ["at", "F", 0], ["ks", "FFF", 1], ["dl", "FFF", 1], ["wt", "IFF", 0],
+    /* (B2) y (a name: the last result, the voice's word 15), tw fb lg lz (its fourth N: a number of the text, Q8.8) ca */
+    ["y", "", 0], ["tw", "F", 1, 1], ["fb", "FI", 0], ["lg", "F", 1], ["lz", "FFFN", 3], ["ca", "II", 2, 1]];
+  const LIB_FULL = new Set(["y", "tw", "fb", "ca"]);   /* (fvm_lib.c flag 16: the full rate) */
   const libFind = (nm) => LIB.findIndex((x) => x[0] === nm);
   const FM = { STK: 0, IMM: 1, UNI: 2, ARR: 3, LOCAL: 4, STATE: 5 };
   const VARS = [["t", NK.ARR, FT_INT, FA.T], ["w", NK.ARR, FT_FIX, FA.W], ["T", NK.ARR, FT_FIX, FA.TS], ["x", NK.ARR, FT_INT, FA.X], ["X", NK.ARR, FT_FIX, FA.XF],
@@ -174,6 +177,11 @@ export const FVM = (() => {
       for (let k = 0; k < L[1].length; k++) {
         if (k && !eat(",")) { fail(3); return 0; }
         ws();
+        if (L[1][k] === "N") {
+          const r = cond(); if (c.err) return 0;
+          if (ND(r).kind !== NK.NUM) { fail(3); return 0; }
+          v = (ND(r).ty === FT_FIX ? ND(r).v >> 8 : ND(r).v << 8) & 0xFFFF; continue;
+        }
         if (L[1][k] === "S") {
           const q = ch(); if (q !== 34 && q !== 39) { fail(3); return 0; }
           const s0 = ++c.i; while (c.i < len && (s.charCodeAt(c.i) & 255) !== q) c.i++;
@@ -224,6 +232,7 @@ export const FVM = (() => {
         if (c.in_fn && c.fn[c.nfn] && nm === c.fn[c.nfn].arg) return nw(NK.ARG, 0, FT_FIX, 0, 0, 0, 0);
         for (let k = 0; k < c.nb; k++) if (c.binding[k].name === nm) return nw(c.binding[k].kind, 0, c.binding[k].ty, 0, 0, 0, c.binding[k].slot);
         if (nm === "sr") return num(FT_INT, FS);
+        if (p.func && nm === "y") return nw(NK.LIB, libFind("y"), FT_FIX, 0, 0, 0, 0);
         if (nm === "PI") return num(FT_FIX, 205887);
         for (const V of VARS) if (V[0] === nm) return nw(V[1], 0, V[2], 0, 0, 0, V[3]);
         c.i = s0; fail(2); return 0;
@@ -283,10 +292,12 @@ export const FVM = (() => {
       switch (n.kind) {
         case NK.MUSIC: gen(n.a); if (n.v < 2) { gen(n.b); gen(n.c); } emit(O.MUSIC, FM.IMM, n.v, 0); if (n.v < 2) pushSp(-2); return;
         case NK.LIB: {
-          const na = n.v >>> 16, st = LIB[n.op][2], so = p.lib ? p.lib - 1 : 0;
+          const na = n.v >>> 16, y = LIB[n.op][0] === "y"; let st = LIB[n.op][2], so = p.lib ? (p.lib & 31) - 1 : 0;
           if (na > 0) gen(n.a); if (na > 1) gen(n.b); if (na > 2) gen(n.c);
           if (so + st > 16) { fail(8); return; }
-          emit(O.LIB, FM.STATE, (n.op | (so << 8) | ((n.v & 0xFFFF) << 16)) >>> 0, na); p.lib = 1 + so + st; pushSp(1 - na); return;
+          if (y) { so = 15; st = 0; }
+          emit(O.LIB, FM.STATE, (n.op | (so << 8) | ((n.v & 0xFFFF) << 16)) >>> 0, na);
+          p.lib = (p.lib & ~31) | (y ? 0x80 | ((p.lib & 31) || 1) : 1 + so + st); pushSp(1 - na); return;
         }
         case NK.ARG: if (!c.call_depth) { fail(2); return; } emit(O.PUSH, FM.LOCAL, 5 + c.call_depth, 0); pushSp(1); return;
         case NK.CALL: if (c.call_depth >= 4) { fail(5); return; } gen(n.a); emit(O.SAVE, FM.LOCAL, 6 + c.call_depth, 0); pushSp(-1); c.call_depth++; gen(n.b); c.call_depth--; return;
@@ -379,6 +390,16 @@ export const FVM = (() => {
     }
     let voices = 0;
     if (!c.err && p.func) { for (const x of p.ins) if (x.op === O.MUSIC) voices += x.k === 1 ? 4 : 1; if (voices > 8) { c.err = 4; c.pos = len; } }
+    if (!c.err && p.func && (p.lib & 0x80) && (p.lib & 31) > 16) { c.err = 8; c.pos = len; }   /* (B2: y's word the 16th) */
+    if (!c.err && p.func) {                              /* (B2, fvm.c) the full rate: t's bits, or y tw fb ca */
+      let rt = 0, bo = 0, lf = 0;
+      for (const x of p.ins) {
+        rt |= x.md === FM.ARR && x.k === 0;
+        bo |= (x.op >= O.AND && x.op <= O.SHR) || x.op === O.NOT;
+        lf |= x.op === O.LIB && LIB_FULL.has(LIB[x.k & 63][0]);
+      }
+      if ((rt && bo) || lf) p.lib |= 0x40;
+    }
     const ok = !c.err;
     return { rc: c.err, err: FE[c.err], pos: c.pos, n: ok ? p.ins.length : 0, depth: c.maxsp, nstate: p.nstate, npool: p.npool, ty: p.ty, func: p.func, lib: p.lib,
       nodes: c.nd.length, nlocal: c.nlocal, voices, chars: len, ins: ok ? p.ins : [], pool: p.pool.slice() };

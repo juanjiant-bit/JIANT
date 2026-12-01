@@ -770,10 +770,10 @@ export function mountFunc(root, env) {
     ta.value = G.textOf(s);
     const err = el("p", { class: "gp-note ac", role: "alert" });
     /* (v1.1b12, the owner's mock-up) FUNC's library beside the text: a call's name and ( written at the cursor */
-    const lib = S.eng !== "FUNC" ? el("span", {}) : el("details", { class: "gp-lib", "data-lib": "" }, el("summary", {}, "LIBRERÍA FUNC (27)"),
+    const lib = S.eng !== "FUNC" ? el("span", {}) : el("details", { class: "gp-lib", "data-lib": "" }, el("summary", {}, `LIBRERÍA FUNC (${FUNCLIB.length})`),
       ...FUNCLIB_FAMS.flatMap((f) => [el("h4", {}, f), ...FUNCLIB.filter((c) => c.fam === f).map((c) =>
         btn("", [el("span", {}, c.sig), el("em", {}, `${c.cost}c${c.state ? ` · ${c.state} st` : ""}${c.line ? " · línea" : ""}`), el("small", {}, c.help)],
-          () => { const a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + c.name + "(" + ta.value.slice(ta.selectionEnd ?? a); ta.focus && ta.focus(); },
+          () => { const a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + c.name + (c.sig === c.name ? "" : "(") + ta.value.slice(ta.selectionEnd ?? a); ta.focus && ta.focus(); },
           { "data-call": c.name }))]),
       el("h4", {}, "EJEMPLOS · DEFINITIVA (87 BPM, RUN PLAY)"),
       ...FUNCLIB_EXAMPLES.map((x) => btn("", [el("span", {}, x.name), el("small", {}, x.text.slice(0, 60) + "…")], () => { ta.value = x.text; }, { "data-example": x.name })));

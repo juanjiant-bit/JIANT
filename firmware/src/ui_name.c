@@ -54,7 +54,7 @@ static struct {
  * does: the manual, the emulator's editor), KNOB 4 writes the call's name and its ( at the cursor (fvm_lib.c FVM_LIB's order) */
 static const char NM_LIB[] = "nw(n)\0sw(n)\0pl(n,d)\0ss(n,d)\0hm(n,k)\0fm(n,r,i)\0fo(x,g)\0cr(x,k)\0ev(a,r,c)\0du(a,r,c)\0"
     "pe(a,r,c)\0ag(m,r)\0hx(m,i)\0sq(s,r)\0sx(s,i)\0cd(k,j)\0hz(n)\0rf(x,f,q)\0rh(x,f,q)\0rb(x,f,q)\0sl(x,r)\0ds(x,f)\0"
-    "th(x)\0at(x)\0ks(x,n,g)\0dl(x,ms,g)\0wt(k,x,m)";
+    "th(x)\0at(x)\0ks(x,n,g)\0dl(x,ms,g)\0wt(k,x,m)\0y\0tw(r)\0fb(x,b)\0lg(r)\0lz(s,a,b,c)\0ca(r,x)";
 #define nm_lib nm.fpos                                 /* (the call KNOB 3 shows: the error's place's byte while there is none) */
 static int name_on(void) { return nm.kind != NK_NONE; }
 static int nm_formula(void){return nm.kind==NK_DX_FORM||nm.kind==NK_FUNC;}
@@ -229,7 +229,7 @@ static void nm_knob(uint32_t k, int32_t s)             /* KNOB 1 the cursor, KNO
     if (k == 3u) {                                     /* .. KNOB 4: its name and ( written */
         const char *c = str_nth(NM_LIB, nm.ferr ? 0u : nm_lib % FL_N);
         if (s > 0)
-            for (i = 0; i < 3 && nm_insert(c[i]); i++) nm.cur++;
+            for (i = 0; i < 3 && c[i] && nm_insert(c[i]); i++) nm.cur++;
         nm.ferr = 0;
         return;
     }

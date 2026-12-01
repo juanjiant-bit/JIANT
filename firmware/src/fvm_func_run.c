@@ -14,14 +14,18 @@ static __attribute__((noinline)) int fvm_func_nloc(const fvm_prog_t *p)
 }
 static __attribute__((noinline)) void fvm_func_run(const fvm_prog_t *p,const fvm_env_t *e,fvm_scratch_t *sc,uint32_t n,uint32_t *out)
 {
-    if(p->lib&&sc&&fvm_func_sblk(p,e,sc,n,out))return;  /* (v1.1b12) the library's: a block at a time (ph lp hp alone: the
+    if(n>FVM_BLK)n=FVM_BLK;
+    if(!(p->lib&FL_YRUN)&&(p->lib&31u)&&sc&&fvm_func_sblk(p,e,sc,n,out))return;   /* (B2: y, the sample loop below) */  /* (v1.1b12) the library's: a block at a time (ph lp hp alone: the
                                                          * sample loop as before, their path unchanged; fvm_func_sblk gives the
                                                          * same samples for them too: tests/funclib_test.c) */
-    if(n>FVM_BLK)n=FVM_BLK;
     for(uint32_t i=0;i<n;i++){
         uint32_t stack[FVM_DEPTH],local[10]={0},sp=0;
         for(uint32_t pc=0;pc<p->n;pc++){
             const fvm_ins_t*in=&p->ins[pc];uint32_t op=in->op,b=in->k,a;
+            if(op==FO_LIB&&(in->k&63u)==FL_Y){stack[sp++]=e->ls?(uint32_t)e->ls[FL_ST-1u]:0u;continue;}
+            if(op==FO_LIB){uint32_t na=in->sl&3u,z=na>2u?stack[--sp]:0,y=na>1u?stack[--sp]:0;sp+=!na;   /* (funclib B2: y's
+                                                         * programs here, a sample at a time) */
+                fvm_lib_blk(in,e,i,1,&stack[sp-1],na>1u?&y:0,na>2u?&z:0);continue;}
             if(op==FO_SAVE){
                 a=stack[--sp];
                 if(in->md==FM_STATE)e->state[b]=(int32_t)a;else local[b]=a;
@@ -45,6 +49,7 @@ static __attribute__((noinline)) void fvm_func_run(const fvm_prog_t *p,const fvm
             }
         }
         out[i]=sp?stack[0]:0;
+        if((p->lib&FL_YRUN)&&e->ls)e->ls[FL_ST-1u]=(int32_t)out[i];   /* (y: the result kept for the next sample) */
     }
 }
 
@@ -103,7 +108,7 @@ static __attribute__((noinline)) uint32_t fvm_func_sop(const fvm_prog_t *p,const
 {
     const fvm_ins_t *in=&p->ins[q>>8&255u];             /* (q: sp << 16 | pc << 8 | n: the RAM's call, its fewest words) */
     uint32_t op=in->op,b=in->k,i,sp=q>>16,n=q&255u;const uint32_t*R=0;uint32_t*L;
-    if(op==FO_LIB){uint32_t na=in->sl&3u;const uint32_t*Z=na>2u?sc->s[--sp]:0,*Y=na>1u?sc->s[--sp]:0;
+    if(op==FO_LIB){uint32_t na=in->sl&3u;const uint32_t*Z=na>2u?sc->s[--sp]:0,*Y=na>1u?sc->s[--sp]:0;sp+=!na;   /* (y: pushed) */
         fvm_lib_blk(in,e,0,n,sc->s[sp-1],Y,Z);return sp;}
     if(in->md==FM_STK){if(op!=FO_PH)R=sc->s[--sp];}   /* (lp hp's k: its operand as the machine reads it; ph's none) */
     else if(in->md==FM_ARR){R=e->arr[b];if(!R)b=0;}

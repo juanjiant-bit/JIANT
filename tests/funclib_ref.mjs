@@ -45,7 +45,7 @@ const tanhQ = x => { const a = Math.abs(x); const y = a >= 2 ? Math.tanh(2) : Ma
 function blep(ph, dt) { if (ph < dt) { const t = ph / dt; return t + t - t * t - 1; } if (ph > 1 - dt) { const t = (ph - 1) / dt; return t * t + t + t + 1; } return 0; }
 const b36 = c => c >= 48 && c <= 57 ? c - 48 : c >= 65 && c <= 90 ? c - 55 : c >= 97 && c <= 122 ? c - 87 : -1;  // '.' ' ' rest
 // the voice's clock, set per sample by the renderer
-export const V = { t: 0 };
+export const V = { t: 0, sh: 1 };
 // chord table cd(k, j): k type, j tone (4 a chord, j >= 4 the next octave)
 const CHORDS = [[0, 4, 7, 12], [0, 3, 7, 12], [0, 4, 7, 10], [0, 3, 7, 10], [0, 4, 7, 11], [0, 5, 7, 12], [0, 3, 7, 14], [0, 7, 12, 19]];
 // the part's free COMB line: 768 int16 (see report: comb_buf 2048 B - 8 voices x 64 B of state)
@@ -90,6 +90,24 @@ export const LIB = {
   dl: { a: 'FFF', st: 1, line: 1, f: (x, ms, g, S, o, L) => { const d = Math.min(LINE - 2, Math.max(1, toF(ms) * SRV / 1000)); return fx(lineRW(L, S, o, toF(x), d, toF(g), 0)); } },
   // ---- samples: DRUM-W / WAVE tables (16 x 4 frames x 32 int8 points), modelled with stand-in tables
   wt: { a: 'IFF', f: (k, x, m) => fx(wtRead(k & 15, toF(x), toF(m))) },
+  // ---- (B2, the owner's addition: "errors are material") integer models of firmware/src/fvm_lib.c, bit for bit: raw
+  // Q16 / INT in, raw out; V.sh the rate's shift (the model's 22050 Hz: 1). y is the program's last result (the runner's)
+  y: { a: '', st: 1, f: (S, o) => S[o] | 0 },
+  tw: { a: 'F', st: 1, ty: 'I', f: (r, S, o) => { S[o] = (S[o] + (r >> 8) * (1 << V.sh)) | 0; return S[o] >> 8; } },
+  fb: { a: 'FI', f: (x, b) => { b = Math.max(0, Math.min(23, b | 0)); let m = Math.abs(x | 0) >>> 0;
+    if (m) { const k = 31 - Math.clz32(m); if (k > b) m = (m & ~((2 ** (k - b)) - 1)) >>> 0; } return x < 0 ? -m | 0 : m | 0; } },
+  lg: { a: 'F', st: 1, f: (r, S, o) => { let y = S[o] > 0 && S[o] < 65536 ? S[o] : 24576; r = Math.max(0, Math.min(4 * 65536, r | 0));
+    y = Math.floor(Math.floor(r * y / 65536) * (65536 - y) / 65536); S[o] = y; return y; } },
+  lz: { a: 'FFFN', st: 3, f: (s, a, b, S, o, L, c) => { const fl = v => Math.floor(v / 65536), cl = v => Math.max(-6553600, Math.min(6553600, v));
+    if (!(S[o] || S[o + 1] || S[o + 2])) S[o] = 65536;
+    const h = Math.max(0, Math.min(983, fl((s | 0) * 328) * (1 << V.sh))), x = S[o], w = S[o + 1], z = S[o + 2];
+    a = cl(a | 0); b = cl(b | 0); c = (c << 16) >> 16;   // (sigma rho +-100, beta Q8.8 signed: each product in 32 bits)
+    S[o] = cl(x + fl(fl(a * (w - x)) * h)); S[o + 1] = cl(w + fl((fl(x * (b - z)) - w) * h));
+    S[o + 2] = cl(z + fl((fl(x * w) - fl(z * (c * 256))) * h)); return fl(x * 3277); } },
+  ca: { a: 'II', st: 2, ty: 'I', f: (r, x, S, o) => { const g = ((x >>> 5) + 1) >>> 0; let q = S[o] ? S[o] >>> 0 : 65536;
+    if ((S[o + 1] >>> 0) !== g) { if (S[o + 1]) { let n = 0; for (let j = 0; j < 32; j++) {
+      const i = ((q >>> ((j + 1) & 31)) & 1) << 2 | ((q >>> j) & 1) << 1 | ((q >>> ((j + 31) & 31)) & 1); n |= ((r >>> i) & 1) << j; }
+      q = n ? n >>> 0 : 65536; } S[o + 1] = g; } S[o] = q | 0; return (q >>> (x & 31)) & 1; } },
 };
 function res2(x, f, q, S, o, mode) {
   x = toF(x); f = Math.max(10, Math.min(SRV * .45, toF(f))); q = Math.max(0, Math.min(.98, toF(q)));

@@ -397,7 +397,7 @@ await tab("BYTE");
   check(`GENERAR after a hand one: the generator again (${cur().fam})`, !cur().hand && !!cur().fam && takes("BYTE", text()));
 }
 
-// (v1.1b12) FUNC's library beside EDITAR's text: its 27 calls listed, a click writes the name and ( at the cursor, a
+// (v1.1b12) FUNC's library beside EDITAR's text: its 33 calls listed (B2: y tw fb lg lz ca), a click writes the name and ( at the cursor, a
 // program using them compiled by the firmware and taken by hand
 await tab("FUNC");
 {
@@ -405,7 +405,7 @@ await tab("FUNC");
   const ta = q("data-edit"), calls = root.querySelectorAll("[data-call]");
   ta.value = "func{return *.5;}"; ta.selectionStart = ta.selectionEnd = 12;
   q("data-call", "sw").click(); await idle();
-  check(`EDITAR FUNC: the library listed (${calls.length} calls), a click writes "sw(" at the cursor (${ta.value})`, calls.length === 27 && ta.value === "func{return sw(*.5;}");
+  check(`EDITAR FUNC: the library listed (${calls.length} calls), a click writes "sw(" at the cursor (${ta.value})`, calls.length === 33 && ta.value === "func{return sw(*.5;}");
   ta.value = "func{let z=ag(0x8888,4);return rf(sw(n+sx(\"0c07\",P*2)),900,.8)*du(z,4,3)*.5;}"; await press("data-act", "use");
   check(`.. a program with the library's calls compiles in the firmware and is taken by hand`, cur().hand && text().startsWith("func{let z=ag("));
 }

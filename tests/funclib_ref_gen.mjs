@@ -7,7 +7,8 @@ import { LIB, V, WT } from './funclib_ref.mjs';
 let seed = 12345;
 const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
 const Q = x => Math.round(x * 65536) | 0;
-const ID = ['nw','sw','pl','ss','hm','fm','fo','cr','ev','du','pe','ag','hx','sq','sx','cd','hz','rf','rh','rb','sl','ds','th','at','ks','dl','wt'];
+const ID = ['nw','sw','pl','ss','hm','fm','fo','cr','ev','du','pe','ag','hx','sq','sx','cd','hz','rf','rh','rb','sl','ds','th','at','ks','dl','wt',
+  'y','tw','fb','lg','lz','ca'];
 const STR = 'aaaahaaff88dd6655.55haaff88ddiha88';
 const out = [];
 const rows = [];
@@ -30,6 +31,7 @@ for (let k = 0; k < 48; k++) {
     ag: [[0x8888, 0x0808, 0x7777, 0xAAAA, 0x0D550D00, 0x0D550D57, 1, 0][k % 8], Q([1, 2, 4, 4][k % 4])],
     hx: [(k * 0x9E37) & 0xFFFF, k], sq: [STR, Q(U(0.25, 4))], sx: [STR, Q(U(-80, 80))], cd: [k & 7, k % 11], hz: [Q(U(0, 127))],
     th: [Q(U(-9, 9))], at: [Q(U(-6, 6))], wt: [k & 15, Q(U(-3, 3)), Q(U(-0.2, 1.2))],
+    fb: [Q(U(-40, 40)) * (k & 1 ? 1 : 1 / 4096) | 0, k % 25 - 1],
   };
   for (const nm in cases) rows.push([ID.indexOf(nm), nm, cases[nm], t, P]);
 }
@@ -51,12 +53,16 @@ for (const [nm, mk] of [
   ['ds', i => [Q(Math.sin(i * 0.1)), Q(3000)]],
   ['ks', i => [Q(i < 20 ? rnd() * 2 - 1 : 0), Q(64.5), Q(0.995)]],
   ['dl', i => [Q(i < 30 ? Math.sin(i * 0.3) : 0), Q(7.5), Q(0.6)]],
+  ['tw', i => [Q(Math.sin(i * 0.02) * 3 - 0.5)]],
+  ['lg', i => [Q(3.4 + (i % 100) * 0.006)]],
+  ['lz', i => [Q(i < 200 ? 1 : 2.5), Q(10), Q(28 + (i % 50) * 0.1)]],
+  ['ca', i => [[30, 90, 110, 184][i >> 7 & 3], (i * 37) >>> 2]],
 ]) {
   const L = LIB[nm], S = new Float64Array(64), line = new Int16Array(768), ys = [], xs = [];
   for (let i = 0; i < 400; i++) {
     const a = mk(i);
     V.t = i * 2;
-    const y = L.f(...a, S, 0, line) | 0;
+    const y = L.f(...a, S, 0, line, 683) | 0;   // (lz's beta: 683 / 256, the C's seq run)
     xs.push(a); ys.push(y);
   }
   SEQ.push({ id: ID.indexOf(nm), nm, xs, ys });

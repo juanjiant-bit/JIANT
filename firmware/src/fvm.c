@@ -58,7 +58,8 @@ typedef struct {
     uint8_t life_in, life_num, life_fn, life_ft; /* typed input/literal indices (+1), safe prefix fragment */
     uint8_t pool[FVM_POOL];
     uint8_t lib, tgen;           /* (v1.1b12 funclib) lib: 0 none of the library's calls, else 1 + its state words a voice
-                                  * (fvm_lib.c); tgen: the part's text generation it was compiled from (sx sq read it) */
+                                  * (fvm_lib.c; bits 0 .. 4; B2: FL_FULL, FL_YRUN); tgen: the part's text generation it was
+                                  * compiled from (sx sq read it) */
 } fvm_prog_t;
 static inline void fvm_prog_init(fvm_prog_t *p, fvm_ins_t *ins, uint32_t cap)
 {
@@ -585,10 +586,16 @@ static uint32_t fvm_call(fvm_cc_t *c, uint32_t id, uint32_t *ar)
 static uint32_t fvm_lib_call(fvm_cc_t *c, uint32_t id)
 {
     uint32_t ar = FVM_LIB[id].ar, na = 0, k, x[3] = {0, 0, 0}, v = 0;
-    for (k = 0; k < 3u && (ar >> 2u * k) & 3u; k++) {
+    for (k = 0; k < 4u && (ar >> 2u * k) & 3u; k++) {
         uint32_t ty = (ar >> 2u * k) & 3u;
         if (k && !fvm_eat(c, ",")) { fvm_fail(c, FE_ARGS); return 0; }
         fvm_ws(c);
+        if (ty == 3u && k) {                             /* (lz's beta: a number of the text, Q8.8) */
+            uint32_t q = fvm_cond(c);
+            if (c->err.code || ND(q).kind != NK_NUM) { fvm_fail(c, FE_ARGS); return 0; }
+            v = (ND(q).ty == FT_FIX ? ND(q).v >> 8 : ND(q).v << 8) & 0xFFFFu;
+            continue;
+        }
         if (ty == 3u) {                                  /* "..." or '...' */
             uint32_t q = fvm_ch(c), s0;
             if (q != '"' && q != '\'') { fvm_fail(c, FE_ARGS); return 0; }
@@ -710,6 +717,7 @@ static uint32_t fvm_primary(fvm_cc_t *c)
         for(k=0;k<c->nb;k++)if(!fvm_cmp(c->binding[k].name,nm))
             return fvm_new(c,c->binding[k].kind,0,c->binding[k].ty,0,0,0,c->binding[k].slot);
         if(!fvm_cmp(nm,"sr"))return fvm_num(c,FT_INT,FS);
+        if(c->p->func&&!fvm_cmp(nm,"y"))return fvm_new(c,NK_LIB,FL_Y,FT_FIX,0,0,0,0);   /* (funclib B2: the last result) */
         if (!fvm_cmp(nm, "PI"))
             return fvm_num(c, FT_FIX, 205887u);      /* (3.14159 in Q16) */
         for (k = 0; k < NELEM(FVM_VARS); k++)
@@ -906,10 +914,11 @@ static void fvm_gen_inner(fvm_cc_t *c, uint32_t x)
         if (na > 0u) fvm_gen(c, n->a);
         if (na > 1u) fvm_gen(c, n->b);
         if (na > 2u) fvm_gen(c, n->c);
-        uint32_t so = c->p->lib ? c->p->lib - 1u : 0u;   /* (lib: 1 + the state words given so far) */
+        uint32_t so = c->p->lib ? (c->p->lib & 31u) - 1u : 0u;   /* (lib: 1 + the state words given so far) */
         if (so + st > FL_ST) { fvm_fail(c, FE_STATE); return; }
+        if (n->op == FL_Y) so = FL_ST - 1u, st = 0;    /* (y: the voice's last word, however often read; fvm_compile) */
         fvm_emit(c, FO_LIB, FM_STATE, n->op | so << 8 | (n->v & 0xFFFFu) << 16, na, n->ty, 0);
-        c->p->lib = (uint8_t)(1u + so + st);
+        c->p->lib = (uint8_t)((c->p->lib & ~31u) | (n->op == FL_Y ? FL_YRUN | (c->p->lib & 31u ? c->p->lib : 1u) : 1u + so + st));
         fvm_push_sp(c, 1 - (int32_t)na);
         return;
     }
@@ -1050,6 +1059,16 @@ static uint32_t fvm_compile(fvm_cc_t *c, fvm_prog_t *p, const char *src, uint32_
         if(voices>8u){p->n=0;if(e){e->code=FE_LONG;e->pos=(uint16_t)len;}return FE_LONG;}
         if(p->lib&&fvm_func_nloc(p)<0){p->n=0;if(e){e->code=FE_STATE;e->pos=(uint16_t)len;}return FE_STATE;}   /* (funclib: a
                                                          * block at a time always, fvm_func_sblk: no user state, not too deep) */
+        if((p->lib&FL_YRUN)&&(p->lib&31u)>FL_ST){p->n=0;if(e){e->code=FE_STATE;e->pos=(uint16_t)len;}return FE_STATE;}   /* (y's
+                                                         * word the 16th: the others 15 at most) */
+        {uint32_t rt=0,bo=0,lf=0;                       /* (funclib B2, the owner's rule) the full rate: t read and a bit
+                                                         * operator anywhere (its bits: at half the rate t steps by 2), or
+                                                         * y tw fb ca; else the voice's 22 kHz as before */
+            for(uint32_t k=0;k<p->n;k++){const fvm_ins_t*in=&p->ins[k];
+                rt|=in->md==FM_ARR&&in->k==FA_T;
+                bo|=(in->op>=FO_AND&&in->op<=FO_SHR)||in->op==FO_NOT;
+                lf|=in->op==FO_LIB&&(FVM_LIB[in->k&63u].fl&16u);}
+            if((rt&&bo)||lf)p->lib|=FL_FULL;}
         p->life_fn=p->n;p->life_ft=FT_FIX;return FE_OK;
     }
     { /* Compiler-derived, stack-complete prefixes only. No state, tables or cross-track reads. */

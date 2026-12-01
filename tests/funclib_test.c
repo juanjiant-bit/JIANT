@@ -186,14 +186,14 @@ int main(int argc, char **argv)
 #else
 /* ---- the calls against the JS model */
 static const char *const NM[FL_N] = {"nw","sw","pl","ss","hm","fm","fo","cr","ev","du","pe","ag","hx","sq","sx","cd","hz",
-                                     "rf","rh","rb","sl","ds","th","at","ks","dl","wt"};
+                                     "rf","rh","rb","sl","ds","th","at","ks","dl","wt","y","tw","fb","lg","lz","ca"};
 /* each call's tolerance (raw Q16 units; hx, cd exact): the model's float against the device's fixed point (its sine
  * table, pitch_inc's sixteenths, the polynomials) */
 static const int32_t TOL[FL_N] = {
     /* nw */ 400, /* sw */ 2600, /* pl */ 2600, /* ss */ 2600, /* hm */ 400, /* fm */ 1600, /* fo */ 8, /* cr */ 24,
     /* ev */ 40, /* du */ 40, /* pe */ 40, /* ag */ 4, /* hx */ 0, /* sq */ 0, /* sx */ 0, /* cd */ 0, /* hz */ 200,
     /* rf */ 900, /* rh */ 900, /* rb */ 900, /* sl */ 4, /* ds */ 4, /* th */ 8, /* at */ 8, /* ks */ 900, /* dl */ 900,
-    /* wt */ 40};
+    /* wt */ 40, /* (B2: integer models, exact) */ 0, 0, 0, 0, 0, 0};
 static void calls_vs_model(void)
 {
     static char txt[64] = "xx" FLR_STR;
@@ -228,7 +228,8 @@ static void calls_vs_model(void)
         e.ls = st;
         e.line = line;
         for (i = 0; i < 400u; i++) {
-            int32_t y = fl_one(q->id, (uint32_t)q->x[i][0], (uint32_t)q->x[i][1], (uint32_t)q->x[i][2], &e, i * 2u, 0, st, &ca, 0);
+            int32_t y = fl_one(q->id, (uint32_t)q->x[i][0], (uint32_t)q->x[i][1], (uint32_t)q->x[i][2], &e, i * 2u, 0, st, &ca,
+                               q->id == FL_LZ ? 683u : 0u);   /* (lz's beta 683 / 256, as the model's run) */
             int32_t d = y - q->y[i];
             d = d < 0 ? -d : d;
             if (d > worst[q->id]) worst[q->id] = d;
@@ -237,6 +238,7 @@ static void calls_vs_model(void)
         }
     }
     for (k = 0; k < FL_N; k++)
+        if (k != FL_Y)                               /* (y: the runner's, b2_checks) */
         ok(n[k] && !bad[k], "%s against the JS model: %u values, the worst %.5f off (tolerance %.5f)", NM[k], n[k],
            worst[k] / 65536.0, TOL[k] / 65536.0);
     dw_have = 0;
@@ -459,6 +461,133 @@ static void back_compat(void)
     }
 }
 
+/* ---- (B2, the owner's addition) y tw fb lg lz ca: the names, the rate rule, "anything into any parameter" */
+static uint32_t b2T[FVM_BLK], b2W[FVM_BLK], b2S[FVM_BLK], b2P[FVM_BLK];
+static void b2_arrays(uint32_t b, uint32_t sh)
+{
+    uint32_t i, t;
+    for (i = 0; i < FVM_BLK; i++) {
+        t = (b * FVM_BLK + i) << sh;
+        b2T[i] = t; b2W[i] = t * 1300u; b2S[i] = (uint32_t)((uint64_t)t * 65536u / FS); b2P[i] = (uint32_t)((uint64_t)t * 65536u * 2u / FS);
+    }
+}
+/* f over nb blocks at the full rate (sh 0): its samples in y (nb x FVM_BLK); one: a sample a call (the sample loop's
+ * order, each call its own block of one) */
+static void b2_run(const fvm_prog_t *p, uint32_t nb, int one, int32_t *y, int32_t *ls, int16_t *line)
+{
+    static fvm_scratch_t sc;
+    static int32_t st[8];
+    static char txt[8];
+    fvm_env_t e;
+    uint32_t b, i;
+    memset(&e, 0, sizeof e);
+    memset(st, 0, sizeof st);
+    memset(ls, 0, FL_ST * 4u);
+    memset(line, 0, FL_LINE * 2u);
+    e.arr[FA_T] = b2T; e.arr[FA_W] = b2W; e.arr[FA_TS] = b2S; e.arr[FA_BEAT] = b2P;
+    e.u[FU_AF] = 30000; e.state = st; e.ls = ls; e.line = line; e.txt = txt;
+    for (b = 0; b < nb; b++) {
+        b2_arrays(b, 0);
+        if (!one) { fvm_func_run(p, &e, &sc, FVM_BLK, (uint32_t *)y + b * FVM_BLK); continue; }
+        for (i = 0; i < FVM_BLK; i++) {
+            fvm_env_t f = e;
+            f.arr[FA_T] = b2T + i; f.arr[FA_W] = b2W + i; f.arr[FA_TS] = b2S + i; f.arr[FA_BEAT] = b2P + i;
+            fvm_func_run(p, &f, &sc, 1, (uint32_t *)y + b * FVM_BLK + i);
+        }
+    }
+}
+static void b2_checks(void)
+{
+    static fvm_full_t f;
+    static int32_t y1[400 * FVM_BLK], y2[400 * FVM_BLK], l1[FL_ST], l2[FL_ST];
+    static int16_t L1[FL_LINE], L2[FL_LINE];
+    static const struct { const char *s; uint8_t fb; } ST[] = {
+        {"func{return rf(saw(w),fix(t>>4^t>>7&255)*40+60,.95);}", 0},                 /* a bit pattern the cutoff */
+        {"func{return saw(w)*ev(fix(t&4095)/4096,1,2)+sin(w*2)*ev(ag(t>>10&65535,4),2,3);}", 0},   /* bits clock envelopes */
+        {"func{return ks((fix(t*(t>>5|t>>8)&255)/128-1)*((t&8191)<64),40,.995);}", 0},  /* ks struck by bit noise */
+        {"func{return sin(w+y*3);}", 1},                                               /* the output into the phase */
+        {"func{return sin(fix(tw(1+y*.5))*.013)*.8;}", 1},                             /* .. into the voice's own time */
+        {"func{return th(rf(sw(36)+y*.9,1000+y*5000,.98)*2);}", 1},                        /* .. into a cutoff */
+        {"func{return lz(1,10,28,2.667)*.5+lz(400,1000,-1000,255);}", 2},              /* Lorenz, tame and wild */
+        {"func{return lg(4)*2-1+lg(99)+lg(-5);}", 2},                                  /* the logistic map past its range */
+        {"func{return fb(sin(w)*8,0)/8+fb(y,2)+fix(ca(30,t>>6))-.5;}", 1},             /* bits of floats, a CA, fed back */
+        {"func{return rb(fix(t*(t>>9|t>>13)&255)/128-1,hz(fix(ca(90,t>>8))*24+40),.9)+ds(y,fix(t>>6&511)*30);}", 1},
+        {"func{return rf(saw(w)*1000,fix(t>>2&8191)*3,.98)+th(y*100);}", 1},           /* x1000 drive: the states held */
+    };
+    uint32_t k, i, all = 1, bnd = 1, snd = 1, same = 1, fl = 1;
+    int32_t worst = 0;
+    ok(!compile_with("func{return t>>4^t>>7;}", 1, &f) && f.p.lib == FL_FULL &&
+       !compile_with("func{return sin(w)+sw(40)+rf(saw(w),900,.5);}", 1, &f) && f.p.lib == 3u &&
+       !compile_with("func{return sin(fix(t)*.001);}", 1, &f) && !f.p.lib &&
+       !compile_with("func{return fix(ca(30,int(P*4)));}", 1, &f) && f.p.lib == (FL_FULL | 3u),
+       "the rate rule at compile time: t read with a bit operator (& | ^ << >> ~), or y tw fb ca: the full rate; else 22 kHz");
+    ok(!compile_with("func{return sin(w+y)+y*y+rf(y,900,.5);}", 1, &f) && f.p.lib == (FL_FULL | FL_YRUN | 3u),
+       "y read three times: the voice's word 15 (rf's 0 .. 1: lib 3), the program a sample at a time (FL_YRUN)");
+    ok(compile_with("func{return y+rf(rf(rf(rf(rf(rf(rf(rf(w,1,0),1,0),1,0),1,0),1,0),1,0),1,0),1,0);}", 1, &f) == FE_STATE &&
+       !compile_with("func{return y+rf(rf(rf(rf(rf(rf(rf(w,1,0),1,0),1,0),1,0),1,0),1,0),1,0)+sl(w,1);}", 1, &f),
+       "y with 16 words more: refused (FE_STATE); with 15: fits");
+    ok(compile_with("func{let y=1;return y;}", 1, &f) == FE_NAME && compile_with("func{let ca=1;return ca;}", 1, &f) == FE_NAME &&
+       compile_with("func{return lz(1,10,28,A);}", 1, &f) == FE_ARGS && !compile_with("func{return y();}", 1, &f) &&
+       compile_with("t>>4^y", 1, &f) == FE_NAME,
+       "y tw fb lg lz ca reserved in FUNC; lz's beta a number of the text; y() as y; MATH has no y");
+    for (k = 0; k < NELEM(ST); k++) {
+        int32_t lo = 0x7FFFFFFF, hi = -0x7FFFFFFF - 1;
+        if (compile_with(ST[k].s, 1, &f)) { ok(0, "stress %u compiles: %s", k, ST[k].s); all = 0; continue; }
+        fl &= ST[k].fb == 2u ? !(f.p.lib & FL_FULL) : (f.p.lib & FL_FULL) && !!(f.p.lib & FL_YRUN) == ST[k].fb;   /* (fb 2: lz lg, the voice's rate) */
+        b2_run(&f.p, 400, 0, y1, l1, L1);
+        for (i = 0; i < 400u * FVM_BLK; i++) {
+            int32_t a = y1[i] < 0 ? -y1[i] : y1[i];
+            if (a > worst) worst = a;
+            if (y1[i] < lo) lo = y1[i];
+            if (y1[i] > hi) hi = y1[i];
+        }
+        if (getenv("B2DBG")) fprintf(stderr, "b2 %u worst %d lo %d hi %d lib %x\n", k, worst, lo, hi, f.p.lib);
+        bnd &= worst < (64 << 16);
+        snd &= hi - lo > 1000;
+        if (ST[k].fb != 1u) {                             /* (no y: a block at a time, each sample its own, the cutoff too) */
+            b2_run(&f.p, 400, 1, y2, l2, L2);
+            same &= !memcmp(y1, y2, sizeof y1) && !memcmp(l1, l2, sizeof l1) && !memcmp(L1, L2, sizeof L1);
+        }
+    }
+    ok(all && fl, "stress: %u programs (bits into cutoffs and envelopes, ks struck by bit noise, y into phase / time / cutoff, "
+       "Lorenz and the logistic map past their ranges, fb ca) compile, each at the full rate but lz lg alone", (unsigned)NELEM(ST));
+    ok(bnd && snd, "  bounded (the worst |x| %.2f < 64: integers, no NaN or inf; the filters' states at +-32, Lorenz's at +-100, "
+       "lg in 0 .. 1), each sounding", worst / 65536.0);
+    ok(same, "  without y: a block at a time the same samples, states and line as a sample a call, bit for bit (a cutoff a "
+       "sample, no block-rate step)");
+    {   /* y: the last result, a sample late, nothing else */
+        int32_t ok1 = 1;
+        compile_with("func{return y+.001;}", 1, &f);
+        b2_run(&f.p, 4, 0, y1, l1, L1);
+        for (i = 0; i < 4u * FVM_BLK; i++) ok1 &= y1[i] == (int32_t)(66u * (i + 1u));
+        ok(ok1, "y: the program's last result, a sample late (y+.001 counts up by .001 a sample, 128 samples)");
+    }
+    {   /* t's bits: at the full rate the formula of every t, bit for bit (at half the rate the odd t's never seen) */
+        int32_t ok1 = 1, odd = 0;
+        compile_with("func{return fix(t*(t>>5|t>>8)&255)/128-1;}", 1, &f);
+        b2_run(&f.p, 200, 0, y1, l1, L1);
+        for (i = 0; i < 200u * FVM_BLK; i++) {
+            int32_t r = (int32_t)(((i * (i >> 5 | i >> 8)) & 255u) * 512u) - 65536;
+            ok1 &= y1[i] == r;
+            odd += (i & 1u) && y1[i] != y1[i - 1u];
+        }
+        ok(ok1 && (f.p.lib & FL_FULL) && odd > 1000, "t's bits: the program at the full rate is t*(t>>5|t>>8)&255 of every sample, bit "
+           "for bit (6400 samples; %d odd ones a half rate would lose)", odd);
+    }
+    {   /* the part: its voice at the full rate (vh_always 0), its library program at 22 kHz as before */
+        track_t *t;
+        quiet_all();
+        t = func_part(0, "func{return fix(t>>4^t>>7&255)/128-1;}");
+        ok(lofi_prg[0].lib == FL_FULL && !vh_always(t), "a FUNC part reading t's bits: its voices at the full rate (vh_always 0)");
+        t = func_part(0, "func{return sin(w+y*2)*ev(ag(0x8888,4),4,2);}");
+        ok((lofi_prg[0].lib & (FL_FULL | FL_YRUN)) == (FL_FULL | FL_YRUN) && !vh_always(t), "a FUNC part with y: at the full rate");
+        play(t, MEL, NELEM(MEL), NB, ya, 0);
+        ok(rms(ya, NB * CTL) > 0.01, "  it sounds on the part (rms %.3f)", rms(ya, NB * CTL));
+        t = func_part(0, LIBT);
+        ok(!(lofi_prg[0].lib & FL_FULL) && vh_always(t), "the library program of before: 22 kHz, as it was");
+    }
+}
+
 int main(void)
 {
     calls_vs_model();
@@ -467,6 +596,7 @@ int main(void)
     voices();
     comb();
     back_compat();
+    b2_checks();
     printf("funclib: %s\n", fails ? "FAILED" : "all ok");
     return fails != 0;
 }

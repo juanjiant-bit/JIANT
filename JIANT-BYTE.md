@@ -225,7 +225,8 @@ La reverb larga es el caso más caro: escrita como fórmula puede no entrar en C
   LFO), y `lp(x,k)` / `hp(x,k)`. Hasta 8 por fórmula.
 - Límites: 64 instrucciones, pila de 12 bloques, 64 bytes de tablas de texto. Un programa ocupa ~600 B; el espacio de
   trabajo de la máquina, 1,5 KB por núcleo.
-- **v1.1b12, la librería de FUNC** (`firmware/src/fvm_lib.c`, `tests/funclib_test.c`): 27 llamadas de sound design,
+- **v1.1b12, la librería de FUNC** (`firmware/src/fvm_lib.c`, `tests/funclib_test.c`): 33 llamadas de sound design (B2: `y tw fb lg lz ca`, a la velocidad completa salvo `lg lz`, con `t`
+  leído por bits también: `fvm.c` FL_FULL al compilar),
   en punto fijo (Q16.16, saturado por dentro), sólo en FUNC. Un programa que las usa corre a 22 kHz y por bloques
   (también con `ph` `lp` `hp`, que ahora corren por bloques en cualquier FUNC, con las mismas muestras); su estado (16
   palabras por voz) y la línea de `ks` / `dl` viven en la línea COMB de la parte, sin RAM nueva: con el FILTER en COMB
@@ -240,6 +241,17 @@ La reverb larga es el caso más caro: escrita como fórmula puede no entrar en C
 | SAT | `th(x)` tanh, `at(x)` atan · 2/π |
 | SPACE (la línea de la parte) | `ks(x,n,g)` Karplus-Strong, `dl(x,ms,g)` comb corto (≤ 34 ms); una de las dos por parte |
 | SMP | `wt(k,x,m)` la tabla `k` de DRUM-W, fase `x`, `m` entre sus cuatro cuadros |
+| FEEDBACK (B2) | `y` la salida anterior de la voz: `sin(w+y*2)` realimenta la fase, `rf(x,900+y*4000,.9)` el corte; con `y` el programa corre muestra a muestra · `tw(r)` un `t` propio de la voz que avanza `r` por muestra (INT; `tw(1+y)` tiempo realimentado) |
+| BITS (B2) | `fb(x,b)` `x` como float32 con sólo `b` bits de mantisa (0..23; 0: octavas): el ida y vuelta float→bits→float, en punto fijo el mismo resultado · `ca(r,x)` autómata celular elemental regla `r`: la celda `x&31` (0/1), una generación nueva cada 32 `x` (`ca(30,int(P*4))` ritmo, `ca(90,t>>5)` onda) |
+| CHAOS (B2) | `lg(r)` mapa logístico `x·r·(1−x)` por muestra (0..1; caos de 3.57 a 4) · `lz(s,a,b,c)` Lorenz por muestra (`s` velocidad, `a` σ, `b` ρ, `c` β un número del texto; da x/20): `lz(1,10,28,2.667)` |
+
+**Dos velocidades (B2).** El compilador decide solo: un programa que lee los bits de `t` (lee `t` y usa `& | ^ << >> ~`)
+o que usa `y tw fb ca` corre a la velocidad completa (44.1 kHz, cada `t`, nada a medias); el resto de los programas con
+la librería, a 22 kHz como antes. Con `y`, muestra a muestra (cuesta más CPU). Ejemplos: `func{return sin(w+y*3);}`
+(FM de sí mismo), `func{return rf(saw(w),fix(t>>4^t>>7&255)*40+60,.95);}` (bits en el corte), `func{return
+ks((fix(t*(t>>5|t>>8)&255)/128-1)*((t&8191)<64),40,.995);}` (cuerda golpeada por ruido de bits),
+`func{return lz(1,10,28,2.667)*ev(ag(0x8888,4),2,1);}` (caos con envolvente), `func{return fix(ca(30,int(P*4)))*kick(P%1);}`
+(ritmo de autómata).
 
 - **Las 48 bytebeat de MATH, bit a bit**: el texto sale del C de `lofi_byte` tal cual, y el test compara cada fórmula
   con cada VAR (`a` 1..16) en `t` 0..2^20 y en tiempos al azar: ~17 millones de muestras por fórmula, ninguna distinta.

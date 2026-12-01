@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
-/* (v1.1b12 funclib, the owner's approved design) FUNC's sound-design library: 27 calls a FUNC text of v1.1b12 on may
+/* (v1.1b12 funclib, the owner's approved design) FUNC's sound-design library: 33 calls a FUNC text of v1.1b12 on may
  * use (fvm_cc_t libok: a text of before keeps the names free, as it was). Fixed point throughout (FIX Q16.16, INT 32
  * bits), every call bounded (no data-dependent loop past 32), its state in the voice's 16 words (env ls: the part's
  * COMB line, voice.c comb_buf, 8 voices x 64 B, then a line of FL_LINE samples for ks() dl()). A program using the
@@ -19,23 +19,36 @@
  *   SAT   th(x) tanh, at(x) atan x 2/pi
  *   SPACE ks(x,n,g) Karplus-Strong at note n, dl(x,ms,g) a short comb (one of them a part: the line)
  *   SMP   wt(k,x,m) DRUM-W's table k (drumx_voice.c dw_tab), x its phase, m between its four frames
+ * (B2, the owner's addition: "errors are material") y the program's last result (feedback: the program a sample at a time,
+ *         its result in the voice's word 15), tw(r) a time of the voice's own (r a sample: INT, Q8 kept, wraps at 2^24),
+ *         fb(x,b) x as a float32 with b mantissa bits (0 .. 23): the float -> bits -> float round trip, done on the Q16
+ *         integer (its top bit the exponent; the same numbers), lg(r) the logistic map (1 word), lz(s,a,b,c) Lorenz,
+ *         Euler a sample (s the speed, a sigma, b rho +-100, c beta a number of the text, Q8.8; 3 words; x / 20),
+ *         ca(r,x) rule r's 32 cells (2 words): cell x & 31, a generation each 32 x (0 the row seeded 1 << 16 again).
+ *         The rate (fvm.c fvm_compile, FL_FULL): t read with a bit operator, or y tw fb ca, the full rate; else 22 kHz
  * The reference: tests/funclib_ref.mjs (the design's JS model), tests/funclib_test.c against it. */
 #define FL_ST 16u                /* the state words a voice */
 #define FL_LINE 766u             /* the line (int16, after the voices' 512 B in the COMB line's 2 KB, 4-aligned) */
+#define FL_FULL 0x40u            /* (B2) fvm_prog_t lib: a FUNC at the full rate (t's bits read with a bit operator, or y
+                                  * tw fb ca: voice.c vh_always), never at half */
+#define FL_YRUN 0x80u            /* .. y read: the program a sample at a time, its result kept in the voice's word 15 */
 enum { FL_NW, FL_SW, FL_PL, FL_SS, FL_HM, FL_FM, FL_FO, FL_CR, FL_EV, FL_DU, FL_PE, FL_AG, FL_HX, FL_SQ, FL_SX, FL_CD,
-       FL_HZ, FL_RF, FL_RH, FL_RB, FL_SL, FL_DS, FL_TH, FL_AT, FL_KS, FL_DL, FL_WT, FL_N };
-/* each: its name, its arguments (two bits each, the first lowest: 1 FIX, 2 INT, 3 a string), its state words, its flags
- * (1 reads t, 2 reads P, 4 its result INT, 8 the line) */
+       FL_HZ, FL_RF, FL_RH, FL_RB, FL_SL, FL_DS, FL_TH, FL_AT, FL_KS, FL_DL, FL_WT,
+       FL_Y, FL_TW, FL_FB, FL_LG, FL_LZ, FL_CA, FL_N };   /* (B2: the owner's "errors are material" calls) */
+/* each: its name, its arguments (two bits each, the first lowest: 1 FIX, 2 INT, 3 a string, lz's fourth a number written
+ * in the text), its state words, its flags (1 reads t, 2 reads P, 4 its result INT, 8 the line, 16 the full rate: the
+ * program runs at FS, never at half, fvm_prog_t full; 32 y: the program a sample at a time, its result kept) */
 static const struct { char nm[2]; uint8_t ar, st, fl; } FVM_LIB[FL_N] = {
     {{'n','w'},1,0,1}, {{'s','w'},1,0,1}, {{'p','l'},5,0,1}, {{'s','s'},5,0,1}, {{'h','m'},9,0,1}, {{'f','m'},21,0,1},
     {{'f','o'},5,0,0}, {{'c','r'},5,0,0}, {{'e','v'},21,0,0}, {{'d','u'},21,0,0}, {{'p','e'},21,0,0}, {{'a','g'},6,0,2},
     {{'h','x'},10,0,4}, {{'s','q'},7,0,2}, {{'s','x'},7,0,0}, {{'c','d'},10,0,0}, {{'h','z'},1,0,0}, {{'r','f'},21,2,0},
     {{'r','h'},21,2,0}, {{'r','b'},21,2,0}, {{'s','l'},5,1,0}, {{'d','s'},5,2,0}, {{'t','h'},1,0,0}, {{'a','t'},1,0,0},
     {{'k','s'},21,1,8}, {{'d','l'},21,1,8}, {{'w','t'},22,0,0},
+    {{'y',0},0,1,48}, {{'t','w'},1,1,20}, {{'f','b'},9,0,16}, {{'l','g'},1,1,0}, {{'l','z'},213,3,0}, {{'c','a'},10,2,20},
 };
-static int fvm_lib_find(const char *s)                  /* the call named s (-1: none) */
+static int fvm_lib_find(const char *s)                  /* the call named s (-1: none; y alone a single letter) */
 {
-    if (!s[0] || !s[1] || s[2])
+    if (!s[0] || (s[1] && s[2]))
         return -1;
     for (uint32_t k = 0; k < FL_N; k++)
         if (FVM_LIB[k].nm[0] == s[0] && FVM_LIB[k].nm[1] == s[1])
@@ -160,6 +173,7 @@ static int32_t fl_line(const fvm_env_t *e, int32_t *st, int32_t x, int32_t d, in
     *st = (int32_t)(w + 1u == FL_LINE ? 0u : w + 1u);
     return ks ? y * 2 : x + y * 2;
 }
+static __attribute__((noinline)) int32_t fl_mq(int32_t a, int32_t b) { return (int32_t)(((int64_t)a * b) >> 16); }   /* (B2) */
 /* one sample of call id: a b c its arguments (raw), t P the voice's clock and beat, st its state (0: none), s the string */
 static __attribute__((minsize)) int32_t fl_one(uint32_t id, uint32_t ua, uint32_t ub, uint32_t uc, const fvm_env_t *e, uint32_t t, uint32_t P,
                       int32_t *st, fl_cache_t *ca, uint32_t s)
@@ -335,6 +349,60 @@ static __attribute__((minsize)) int32_t fl_one(uint32_t id, uint32_t ua, uint32_
         r1 = B[i] * 65536 + (B[i + 1u] - B[i]) * (int32_t)pf;
         return (int32_t)((r0 + (((int64_t)(r1 - r0) * mf) >> 16)) / 127);
     }
+    case FL_Y:                                          /* the program's last result (fvm_func_run keeps it) */
+        return st ? st[0] : 0;
+    case FL_TW:                                         /* a time of the voice's own: a advances it a sample (Q8 kept) */
+        if (!st)
+            return 0;
+        st[0] += (a >> 8) * (1 << e->sh);
+        return st[0] >> 8;
+    case FL_FB: {                                       /* x as a float32: its 23 - b low mantissa bits cleared */
+        uint32_t m = a < 0 ? 0u - ua : ua, k;
+        b = clamp(b, 0, 23);
+        if (m && (k = 31u - (uint32_t)__builtin_clz(m)) > (uint32_t)b)
+            m &= ~((1u << (k - (uint32_t)b)) - 1u);
+        return a < 0 ? -(int32_t)m : (int32_t)m;
+    }
+    case FL_LG:                                         /* the logistic map x r (1 - x), a sample a step */
+        if (!st)
+            return 0;
+        y = st[0] > 0 && st[0] < 65536 ? st[0] : 24576;
+        y = fl_mq(fl_mq(clamp(a, 0, 4 << 16), y), 65536 - y);
+        st[0] = y;
+        return y;
+    case FL_LZ: {                                       /* Lorenz, Euler a sample: a b c sigma rho, beta the text's (+-100,
+                                                         * +-127: each product inside 32 bits) */
+        int32_t x, w, z, h;
+        if (!st)
+            return 0;
+        if (!(st[0] | st[1] | st[2]))
+            st[0] = 65536;
+        h = clamp(fl_mq(a, 328) << e->sh, 0, 983);     /* (dt 0.005 a sample at 1, 0.015 at most) */
+        b = clamp(b, -(100 << 16), 100 << 16);
+        c = clamp(c, -(100 << 16), 100 << 16);
+        x = st[0]; w = st[1]; z = st[2];
+        st[0] = clamp(x + fl_mq(fl_mq(b, w - x), h), -(100 << 16), 100 << 16);
+        st[1] = clamp(w + fl_mq(fl_mq(x, c - z) - w, h), -(100 << 16), 100 << 16);
+        st[2] = clamp(z + fl_mq(fl_mq(x, w) - fl_mq(z, (int32_t)(int16_t)s << 8), h), -(100 << 16), 100 << 16);
+        return fl_mq(x, 3277);
+    }
+    case FL_CA: {                                       /* rule a's 32 cells: x's cell, a generation every 32 */
+        uint32_t r, g = (ub >> 5) + 1u;
+        if (!st)
+            return 0;
+        r = st[0] ? (uint32_t)st[0] : 1u << 16;
+        if ((uint32_t)st[1] != g) {
+            if (st[1]) {
+                uint32_t q = 0;
+                for (j = 0; j < 32u; j++)
+                    q |= ((ua >> (((r >> ((j + 1u) & 31u)) & 1u) << 2 | ((r >> j) & 1u) << 1 | ((r >> ((j - 1u) & 31u)) & 1u))) & 1u) << j;
+                r = q ? q : 1u << 16;
+            }
+            st[1] = (int32_t)g;
+        }
+        st[0] = (int32_t)r;
+        return (int32_t)((r >> (ub & 31u)) & 1u);
+    }
     }
     return 0;
 }
@@ -342,7 +410,7 @@ static __attribute__((minsize)) int32_t fl_one(uint32_t id, uint32_t ua, uint32_
 static __attribute__((noinline, minsize)) void fvm_lib_blk(const fvm_ins_t *in, const fvm_env_t *e, uint32_t i0, uint32_t n,
                                                   uint32_t *L, const uint32_t *Y, const uint32_t *Z)
 {
-    uint32_t id = in->k & 31u, i;
+    uint32_t id = in->k & 63u, i;
     int32_t *st = e->ls && FVM_LIB[id].st ? e->ls + ((in->k >> 8) & 15u) : 0;
     const uint32_t *T = e->arr[FA_T], *P = e->arr[FA_BEAT];
     fl_cache_t ca = {~0u, ~0u, 0};
