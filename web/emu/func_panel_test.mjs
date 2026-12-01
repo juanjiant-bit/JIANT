@@ -344,7 +344,7 @@ await sleep(300);
     F2.state.eng === "FLOAT" && F2.state.hist.FLOAT.list.length === S.hist.FLOAT.list.length && F2.state.hist.FUNC.list.length === S.hist.FUNC.list.length && F2.state.favs.length === S.favs.length && G.textOf(F2.cur()) === t2
     && G.textOf(F2.state.hist.FUNC.list[F2.state.hist.FUNC.i]) === G.textOf(S.hist.FUNC.list[S.hist.FUNC.i]));
   /* a broken store (or none that can be read): the panel opens with its examples */
-  store.set("jiant-byte-gen-v2", "{not json");
+  store.set("jiant-byte-gen-v3", "{not json");
   const r3 = new El("details"), F3 = mountFunc(r3, { ...env, random: series(2) });
   check(`a broken localStorage: the panel opens anyway (${F3.state.eng}, "${G.textOf(F3.cur()).slice(0, 30)}…")`, !!G.textOf(F3.cur()));
   const saved = globalThis.localStorage; globalThis.localStorage = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
@@ -352,7 +352,7 @@ await sleep(300);
   globalThis.localStorage = saved;
   check(`no localStorage at all (it throws): the panel opens anyway`, okNo);
   /* v1's store: its WAVE and DRUM-W come back, its FUNC / BYTE / FLOAT (another generator's) do not */
-  store.delete("jiant-byte-gen-v2");
+  store.delete("jiant-byte-gen-v3");
   store.set("jiant-byte-gen-v1", JSON.stringify({ hist: { WAVE: S.hist.WAVE, FUNC: { list: [{ eng: "FUNC", terms: [], params: { style: "GROOVE" } }], i: 0 } }, favs: [], eng: "WAVE" }));
   const r5 = new El("details"), F5 = mountFunc(r5, { ...env, random: series(4) });
   check(`the v1 store: WAVE's history comes back (${F5.state.hist.WAVE.list.length}), v1's FUNC does not (the example instead)`, F5.state.hist.WAVE.list.length === S.hist.WAVE.list.length && !!F5.state.hist.FUNC.list[0].params.timbre);

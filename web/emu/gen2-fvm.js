@@ -396,6 +396,12 @@ export const FVM = (() => {
     let voices = 0;
     if (!c.err && p.func) { for (const x of p.ins) if (x.op === O.MUSIC) voices += x.k === 1 ? 4 : 1; if (voices > 8) { c.err = 4; c.pos = len; } }
     if (!c.err && p.func && (p.lib & 0x80) && (p.lib & 31) > 16) { c.err = 8; c.pos = len; }   /* (B2: y's word the 16th) */
+    if (!c.err && p.func && (p.lib & 31)) {           /* (fvm.c fvm_func_nloc) a library program: no user state, its locals
+                                                         * above the stack's deepest within FVM_DEPTH */
+      let nloc = 0, bad = false;
+      for (const x of p.ins) { if (x.md === FM.STATE && x.op !== O.LIB) bad = true; if (x.md === FM.LOCAL && x.k + 1 > nloc) nloc = x.k + 1; }
+      if (bad || c.maxsp + nloc > DEPTH) { c.err = 8; c.pos = len; }
+    }
     if (!c.err && p.func) {                              /* (B2, fvm.c) the full rate: t's bits, or y tw fb ca */
       let rt = 0, bo = 0, lf = 0;
       for (const x of p.ins) {

@@ -260,7 +260,8 @@ const RAW_CSS = `
 const CSS = RAW_CSS.replace(/(^|[,{}]\s*)\.gp-/gm, "$1.gp .gp-");
 const COLS = ["#39FF6A", "#FF2BD6", "#3FE0FF", "#FFC21A", "#A98BFF", "#FF8A3D", "#9DFFE0", "#FF6B8B"];
 const ENG_OF_TAB = { FUNC: "FUNC", BYTE: "MATH", FLOAT: "MATH", WAVE: "WAVE", DRUM: "DRUM-W" };
-const STORE = "jiant-byte-gen-v2", STORE_V1 = "jiant-byte-gen-v1";   // (v1: the generator before v2; its WAVE and DRUM-W kept)
+const STORE = "jiant-byte-gen-v3", STORE_V2 = "jiant-byte-gen-v2", STORE_V1 = "jiant-byte-gen-v1";   // (v3: Phase D, the library's families;
+                                                         // v2 and v1, the generators before: their WAVE and DRUM-W kept)
 const SEEDS = { FUNC: 31, BYTE: 77, FLOAT: 913, WAVE: 5, DRUM: 3 };
 const TH = .2;                                          // ("10 seguidos": two clearly different at this distance or more)
 
@@ -385,7 +386,7 @@ export function mountFunc(root, env) {
   const takes = (s, k) => s && s.eng === k && Array.isArray(s.terms) && (s.hand || k === "WAVE" || k === "DRUM" || (k === "FUNC" ? !!(s.params && s.params.timbre && s.params.ritmo) : !!(s.params && Array.isArray(s.params.fams) && s.fam)));
   const readStore = (k) => { try { return JSON.parse(globalThis.localStorage?.getItem(k) || "null"); } catch (_) { return null; } };
   function load() {
-    const d = readStore(STORE), d1 = d ? null : readStore(STORE_V1);
+    const d = readStore(STORE), d1 = d ? null : readStore(STORE_V2) || readStore(STORE_V1);
     for (const [k] of G.TABS) {
       const hh = (d && d.hist && d.hist[k]) || (d1 && (k === "WAVE" || k === "DRUM") && d1.hist && d1.hist[k]);
       S.hist[k] = hh && Array.isArray(hh.list) && hh.list.length && hh.list.every((s) => takes(s, k)) ? { list: hh.list, i: Math.max(0, Math.min(hh.i | 0, hh.list.length - 1)) } : { list: [initSnap(k)], i: 0 };

@@ -63,14 +63,18 @@ export const GEN = (() => {
     ["RING", "ring mod", "por un seno de frecuencia fija: inarmónico, campana", 1],
     ["SYNC", "hard sync", "un seno reiniciado a la altura de la nota: el filtro barre la relación", 0],
     ["CRUSH", "bitcrush", "pocos niveles de amplitud: escalones", 1],
-    ["S&H", "sample&hold", "la fase en escalones: lo-fi, digital", 0]];
+    ["S&H", "sample&hold", "la fase en escalones: lo-fi, digital", 0],
+    /* (Phase D, v3) the library's: a plucked string on the part's line, a fold moved by chaos */
+    ["KS", "cuerda", "Karplus-Strong: un golpe de ruido que suena como cuerda (la línea de la parte)", 0],
+    ["CAOS", "caos", "un atractor de Lorenz pliega el seno: nunca se repite igual", 0]];
   const TIM_KEYS = TIMBRES.map((x) => x[0]);
   const TIM_H = new Set(TIMBRES.filter((x) => x[3]).map((x) => x[0]));
   const CHORD_TIMS = ["SENO", "RUIDO", "FOLD", "RING", "CRUSH", "SAW"];   /* chords: chord() and a shaper (SAW: drive) */
   const ENVS = [["PLUCK", "pluck: golpe y caída"], ["GATE", "gate: abre y corta"], ["PAD", "pad: crece y se apaga"]];
   const FILTS = [["ABIERTO", "abierto"], ["CERRADO", "cerrado (oscuro)"], ["BARRIDO", "barrido por la envolvente"], ["LFO", "LFO lento"], ["LP", "LP real de un polo (usa un estado)"]];
   const KITS = [["ACUSTICO", "los helpers tal cual"], ["8BIT", "cuantizados a pocos niveles"], ["FOLD", "plegados: saturan y brillan"], ["METAL", "por una cuadrada: metálicos"]];
-  const PATS = [["RECTO", "todos los pasos"], ["EUCLID", "euclideano k/n"], ["DENSO", "densidad al azar (fija)"], ["SINCOPA", "euclideano corrido"], ["POLI3", "polirritmo 3:4"], ["POLI5", "polirritmo 5:8"]];
+  const PATS = [["RECTO", "todos los pasos"], ["EUCLID", "euclideano k/n"], ["DENSO", "densidad al azar (fija)"], ["SINCOPA", "euclideano corrido"], ["POLI3", "polirritmo 3:4"], ["POLI5", "polirritmo 5:8"],
+    ["CA", "autómata celular (reglas 30, 90, 110): un paso por célula"]];
   const KICKS = [["4X4", "en negras"], ["MEDIO", "cada dos tiempos"], ["EU", "eu(): dos euclideanos al azar"], ["3-3-2", "cada tiempo y medio"], ["EUK", "euclideano k/n en corcheas"]];
   const SNARES = [["NO", "sin caja"], ["2Y4", "en 2 y 4"], ["EN3", "en el 3 (halftime)"], ["EU", "eu() al azar"], ["REDOBLE", "redoble al final del compás"]];
   const HATS = [["NO", "sin hats"], ["8VOS", "corcheas"], ["CONTRA", "a contratiempo"], ["16VOS", "semicorcheas"], ["AZAR", "semicorcheas al azar"]];
@@ -89,7 +93,7 @@ export const GEN = (() => {
       kit: (r, w) => wildPick(r, ["ACUSTICO", "ACUSTICO", "8BIT", "FOLD", "METAL"], w),
     },
     ritmo: {
-      pat: (r, w) => wildPick(r, ["RECTO", "EUCLID", "SINCOPA", "DENSO", "POLI3", "POLI5"], w),
+      pat: (r, w) => wildPick(r, ["RECTO", "EUCLID", "SINCOPA", "DENSO", "POLI3", "POLI5", "CA"], w),
       k: (r, w) => pick(r, [3, 5, 7, 9, 11]), n: (r) => pick(r, [8, 12, 16]), dens: (r, w) => +(.35 + r() * .5).toFixed(2),
       swing: (r, w) => r() < .45 ? 0 : +(pick(r, [.2, .3, .4, .5])).toFixed(2),
       kick: (r, w) => wildPick(r, ["4X4", "4X4", "MEDIO", "EU", "EUK", "3-3-2"], w),
@@ -178,6 +182,7 @@ export const GEN = (() => {
       case "DENSO": return `(rnd(${q}+${Rt.seed + salt})&255<${Math.round(Rt.dens * 256)})`;
       case "POLI3": return salt ? "" : `(${q}%3<1)`;
       case "POLI5": return salt ? "" : `(${q}*5%8<5)`;
+      case "CA": return `ca(${[30, 90, 110][(Rt.seed + salt) % 3]},${q}+${(Rt.seed * 7 + salt) & 31})`;
       default: return "";
     }
   }
@@ -199,6 +204,28 @@ export const GEN = (() => {
       case "S&H": { const q = Math.round(lerp(12, 3, w)); return `saw(floor(${x}*${q})/${q})`; }
     }
     return `sin(${x})`;
+  }
+  /* (Phase D, v3) a timbre from the library on a note m (MIDI, an expression), brightness b, wild w; age a's text (KS's
+     strike). No phase state of its own (FUNC's library programs take no ph() lp() state): nw() reads the voice's t */
+  function libOsc(tim, m, b, w, age) {
+    const k = (lo, hi) => num(lerp(lo, hi, w)), cb = /^[.\d]+$/.test(b), bv = cb ? parseFloat(b) : 0;
+    const bk = (lo, hi) => cb ? num(bv * lerp(lo, hi, w)) : `${b}*${k(lo, hi)}`;
+    switch (tim) {
+      case "SENO": return `fm(${m},1,${bk(.3, 2)})`;
+      case "SAW": return `sw(${m})`;
+      case "PULSO": return cb ? `pl(${m},${num(bv * .45 + .05)})` : `pl(${m},${b}*.45+.05)`;
+      case "SUPER": return `ss(${m},${k(.08, .4)})`;
+      case "FM": return `fm(${m},${Math.round(lerp(1, 7, w)) + (w > .5 ? 0 : 1)},${bk(1, 6)})`;
+      case "RUIDO": return `sin(nw(${m})+rnd(T)*${bk(.15, 1.2)})`;
+      case "FOLD": return `fo(sin(nw(${m})),${cb ? num(1 + bv * lerp(1.5, 7, w)) : `1+${b}*${k(1.5, 7)}`})`;
+      case "RING": return `sin(nw(${m}))*sin(nw(${m}+${Math.round(lerp(5, 31, w))}.3))`;
+      case "SYNC": return `sin(nw(${m})*${cb ? num(1 + bv * lerp(1.5, 7, w)) : `(1+${b}*${k(1.5, 7)})`})`;
+      case "CRUSH": return `cr(sin(nw(${m})),${Math.round(lerp(6, 2, w))})`;
+      case "S&H": return `ds(sw(${m}),${Math.round(lerp(4000, 900, w))})`;
+      case "KS": return `ks(rnd(T)*(${age}<.03),${m},${num(lerp(.996, .985, w))})*1.5`;
+      case "CAOS": return `fo(sin(nw(${m})),1+(lz(.04,10,28,2.667)+1)*${bk(1, 4)})`;
+    }
+    return `sin(nw(${m}))`;
   }
   /* a shaper on a helper's output y (note() / chord()): the timbres that do not need a phase */
   function shapeOf(tim, y, w) {
@@ -285,25 +312,21 @@ export const GEN = (() => {
     const gate = tier < 2 ? gateOf(Rt, stepOf(rate), isLead ? 0 : 1) : "";
     const wantPh = tier < 3 && ctx.phLeft > 0;
     const vol = num(isLead ? .5 : .65);
-    if (wantPh) {
+    if (wantPh) {                                     /* (Phase D, v3) the library's oscillator on the note (was ph()) */
       ctx.phLeft--;
-      const tab = notes.map(ratioChar).join("");
-      const base = isLead ? (follow ? 1296 : 36) : (follow ? 5184 : 144);
-      const pitch = idx ? `freq/${base}*"${tab}"${idx}${follow ? "*g" : ""}` : `freq/${base}${tab.charCodeAt(0) !== 36 ? "*" + tab.charCodeAt(0) + "/36" : ""}${follow ? "*g" : ""}`;
-      const x = `ph(${pitch})`;
+      const tab = notes.map((v) => semiChar(v)).join("");
+      const off = isLead ? (follow ? "n-96+h" : "n-48") : "n-120+h";
+      const m = idx ? `${off}+"${tab}"${idx}` : `${off}+${tab.charCodeAt(0)}`;
       const e = envOf(T.env, age, w, rate);
       const useLp = T.filt === "LP" && tier === 0 && ctx.stLeft > 0;
       if (useLp) ctx.stLeft--;
       const b = tier >= 1 && T.filt !== "ABIERTO" ? num(.6) : useLp ? num(.9) : brightOf(T.filt === "LP" ? "BARRIDO" : T.filt, e, w);
-      let osc = oscOf(T.tim, "z", b, w);
-      /* the phase used more than once: a fn helper takes it once (one ph(), one state; inlined: the same instructions) */
-      const uses = (osc.match(/\bz\b/g) || []).length;
-      let fnDef = "";
-      if (uses > 1 && ctx.fnLeft > 0) { ctx.fnLeft--; const nm = isLead ? "ld" : "bs"; fnDef = `fn ${nm}(z)=${osc};`; osc = `${nm}(${x})`; }
-      else osc = osc.replace(/\bz\b/g, x);
-      if (useLp) osc = `lp(${osc},${e}*${num(lerp(.12, .5, w))}+.02)`;
+      let tim = T.tim;
+      if (tim === "KS") { if (ctx.ksUsed) tim = "SAW"; else ctx.ksUsed = true; }   /* (one line a part: one string) */
+      let osc = libOsc(tim, m, b, w, age);
+      if (useLp) osc = `rf(${osc},${e}*${Math.round(lerp(1500, 5000, w))}+${isLead ? 300 : 80},.5)`;
       const d = `${osc}*${e}${gate ? "*" + gate : ""}`;
-      return { d, fnDef, ph: true, needsG: follow, music: 0, env: e, note: tier === 1 && T.filt !== "ABIERTO" ? "filtro fijo (presupuesto)" : tier === 2 ? "sin el patrón de ritmo" : "", tab, notes };
+      return { d, fnDef: "", ph: true, needsH: follow, music: 0, env: e, note: tier === 1 && T.filt !== "ABIERTO" ? "filtro fijo (presupuesto)" : tier === 2 ? "sin el patrón de ritmo" : "", tab, notes };
     }
     /* helper path: note() with a shaper */
     const tab = notes.map((v) => semiChar(v)).join("");
@@ -318,7 +341,7 @@ export const GEN = (() => {
   /* the program from the sections at given tiers; act(slot) false: muted (SOLO / MUTE) */
   function assemble(P, tiers, act = () => true) {
     const pl = plan(P), phParts = ["lead", "bajo"].filter((p) => pl.parts[p] && (tiers[p] || 0) < 3).length;
-    const ctx = { W: pl.W, phLeft: 2, stLeft: 2 - Math.min(2, phParts), fnLeft: 2, swing: P.ritmo.swing > 0 && (tiers.swing || 0) === 0 };
+    const ctx = { W: pl.W, phLeft: 2, stLeft: 2, fnLeft: 2, ksUsed: false, swing: P.ritmo.swing > 0 && (tiers.swing || 0) === 0 };
     const parts = {}, order = ["lead", "bajo", "acordes", "drums"];
     for (const p of order) if (pl.parts[p]) { const t = partText(p, P, tiers[p] || 0, ctx); if (t) parts[p] = t; }
     const H = P.armonia, M = P.melodia, semis = progSemis(H.prog, M.escala), cs = log2(H.cada * 4);
@@ -425,9 +448,9 @@ export const GEN = (() => {
   const BYTE_FAM = [
     ["SIERP", "Sierpinski / XOR", "bits cruzados de t: triángulos que se repiten en todas las escalas"],
     ["MELO", "melódica con tabla", "una tabla de notas leída con un reloj: escala de verdad"],
-    ["CHIP", "chiptune", "cuadradas y arpegios rápidos, como una consola de 8 bits"],
+    ["POKEY", "POKEY", "cuadradas de ancho que se mueve y un bajo de bits enmascarados, como el chip de Atari"],
     ["FMI", "FM entera", "sin() de bytes empujando otra fase: campanas de 8 bits"],
-    ["GLITCH", "granular / glitch", "granos que se cortan, se repiten y se dan vuelta"],
+    ["ECO", "eco por t corrido", "la misma fórmula un poco antes, a la mitad: un eco hecho de tiempo"],
     ["DRONE", "drone", "sierras lentas que se cruzan: un colchón que cambia solo"],
     ["PERC", "percusiva", "golpes con envolvente hecha de t: ritmo antes que nota"]];
   const FLOAT_FAM = [
@@ -435,8 +458,8 @@ export const GEN = (() => {
     ["ADIT", "aditiva", "armónicos sumados con pesos: órgano, flauta, campana"],
     ["MELOF", "melódica con tabla", "la fase de la nota por una tabla de razones: una melodía en FLOAT"],
     ["SYNCF", "hard sync", "un seno reiniciado en cada ciclo de la nota: barridos de formante"],
-    ["GRANO", "granular", "granos de seno con alturas al azar y huecos"],
-    ["RUIDO", "ruido filtrado", "ruido por un LP que se abre y se cierra: viento, mar, soplo"],
+    ["PM", "modulación de fase", "sin(cos(x)+4x): la fase empujada por su propio coseno, capas que brillan"],
+    ["XORB", "bajo XOR", "la fase hecha byte y cruzada con XOR (la definitiva): un bajo áspero de bits"],
     ["DRONEF", "drone", "senos casi iguales que baten, lentos"],
     ["FOLDF", "wavefold / caos", "el seno plegado por un reloj: de suave a roto"]];
   /* a MATH term: { slot, name, kind voz|mod, d (a voice's text, or a mod's text with # for what it wraps), op (how a voice joins) } */
@@ -455,6 +478,15 @@ export const GEN = (() => {
         if (w > .3 || r() < .5) T.push(V("y", "TRIÁNGULO", `t*${pick(r, [3, 5, 7, 11])}&t>>${b}`, pick(r, ["|", "^", "+"]), "Otro triángulo de bits, más agudo, que entra y sale."));
         if (w > .5 || r() < .25) T.push(Md("g", "GIRO", `(#)^t>>${R + 3}`, "Cada tanto todo se da vuelta por bits: la frase cambia de color."));
         break; }
+      case "POKEY": {
+        const k = pick(r, [1, 2, 3, 4]), a = sh(r, 9, 11), amp = pick(r, [96, 128, 64]);
+        T.push(V("p", "PULSO", `((t*${k}&255)<(t>>${R - 3}&255))*${amp}`, "|", "Una cuadrada cuyo ancho sigue un reloj lento: PWM de 8 bits."));
+        T.push(V("b", "POLY", pick(r, [`t>>${sh(r, 1, 3)}&(t>>${a}|t>>${a + 2})&${pick(r, [63, 127])}`, `(t>>${sh(r, 1, 3)})*(t>>${a}&3|1)&${pick(r, [63, 127])}`]), pick(r, ["|", "+"]), "Un bajo de bits enmascarados por otros bits: el polinomio del chip."));
+        break; }
+      case "ECO": {
+        const k = pick(r, [1, 2, 3, 5]), a = sh(r, 4, 9), D = pick(r, [2048, 4096, 3072]);
+        T.push(V("e", "ECO", pick(r, [`(t*${k}&t>>${a})+((t-${D})*${k}&(t-${D})>>${a})/2`, `(t*${k}>>${a}^t>>${a + 3})+((t-${D})*${k}>>${a}^(t-${D})>>${a + 3})/2`]), "|", `La misma fórmula ${D} muestras antes, a la mitad: un eco hecho corriendo t.`));
+        break; }
       case "MELO": case "CHIP": {
         const sc = pick(r, SC_B()), L = pick(r, [4, 8]), pool = sc.concat(sc.map((x) => x + 12)).slice(0, fam === "CHIP" ? 12 : 9);
         const notes = Array.from({ length: L }, (_, i) => i === 0 ? 0 : pick(r, pool)), tab = multTab(notes), o = pick(r, [3, 4, 5]), Rm = fam === "CHIP" ? R - sh(r, 1, 3) : R;
@@ -472,12 +504,6 @@ export const GEN = (() => {
         const c = pick(r, [1, 2, 3, 4, 6, 8]), m = pick(r, [3, 5, 7, 9, 11]), ix = sh(r, 0, 3);
         T.push(V("f", "FM", pick(r, [`sin(t*${c}+(sin(t*${m}>>${sh(r, 0, 2)})>>${ix})*(t>>${R}&${pick(r, [3, 7, 15])}))`, `sin(t*${c}+sin(t*${m}>>${sh(r, 1, 3)})*(t>>${R - 2}&3))`, `sin(t*${c})*sin(t*${m}>>${sh(r, 1, 3)})>>8`]), "|", "Un seno de 8 bits empujando (o multiplicando) a otro: el índice cambia con un reloj."));
         if (r() < .6) T.push(V("s", "SUB", `t>>${sh(r, 1, 4)}`, pick(r, ["+", "|", "^"]), "Una sierra grave para el peso."));
-        break; }
-      case "GLITCH": {
-        const a = sh(r, 8, 12), b = sh(r, 3, 6);
-        T.push(V("g", "GRANOS", pick(r, [`t*(t>>${a}&t>>${a + 3}|1)&t>>${b}`, `(t>>${b}|t<<1)*((t>>${a})%${pick(r, [3, 5, 7])}+1)`, `t*((t>>${a})%(t>>${a + 3}&7|1)+1)`, `rnd(t>>${a})&t>>${b}`, `t*(rnd(t>>${a})&7)>>${pick(r, [1, 2])}`]), "|", "Granos: un reloj que corta y reordena el sonido."));
-        T.push(Md("s", "STUTTER", `(#)*(t>>${a - 2}&${pick(r, [1, 3])}|${pick(r, [0, 1])})`, "Repite y calla en ráfagas: tartamudea."));
-        if (w > .4) T.push(Md("x", "BITS", `(#)^rnd(t>>${a + 2})&${pick(r, [192, 224, 128])}`, "Bits altos al azar que cambian cada tanto: roto."));
         break; }
       case "DRONE": {
         const a = sh(r, 2, 6);
@@ -517,14 +543,16 @@ export const GEN = (() => {
         T.push(V("y", "SYNC", pick(r, [`sin(w%1*(2+(t>>${L - 1}&7)))`, `sin(w%1*(2.5+sin(t/${pick(r, [3000, 9000])}.)*1.5))`, `saw(w%1*(1.5+(t>>${L}&3)))*.6`]), "+", "La fase de la nota (w%1) por una relación que se mueve: el ciclo se reinicia, barrido de formante."));
         if (r() < .5) T.push(Md("e", "GOLPE", `(#)*${env()}`, "Golpe y caída."));
         break; }
-      case "GRANO": {
-        const G = sh(r, 7, 10);
-        T.push(V("g", "GRANOS", pick(r, [`sin(w*(1+(rnd(t>>${G})&${pick(r, [3, 7])})))*(t>>${G - 1}&1)`, `sin(w*(rnd(t>>${G})&7)/2)*(1-(t&${2 ** G - 1})/${2 ** G}.)`]), "+", `Granos de ${2 ** G} muestras, cada uno en otro armónico.`));
-        if (w > .3 || r() < .4) T.push(Md("x", "CORTE", `(#)*(rnd(t>>${G + 2})&1)`, "Algunos granos se apagan al azar."));
+      case "PM": {
+        const a = pick(r, [1, 2, 3, .5]), b = pick(r, [4, 3, 2, 5]);
+        T.push(V("p", "PM", pick(r, [`sin(cos(w*${num(a)})+w*${b})*.6`, `sin(cos(w*${num(a)})*${num(lerp(1, 3, w))}+w*${b})*${env()}`]), "+", `La fase de la nota empujada por su propio coseno (${num(a)}:${b}): capas que brillan sin filtro.`));
+        if (r() < .5) T.push(V("s", "SUB", "sin(w/2)*.5", "+", "Un seno una octava abajo."));
         break; }
-      case "RUIDO": {
-        T.push(V("n", "VIENTO", pick(r, [`lp(rnd(t)*3,(2+sin(t/${pick(r, [5000, 11000])}.))*.04)`, `lp(rnd(t)*2,.02+(t>>${L}&7)*.02)*${env()}`, `hp(lp(rnd(t)*3,.3),${pick(r, [".1", ".3"])})*(1.2+sin(t/${pick(r, [3000, 7000])}.))`]), "+", "Ruido blanco por un LP de un polo que se abre y se cierra (usa un estado)."));
-        if (r() < .4) T.push(V("t", "TONO", "sin(w)*.3", "+", "Un seno debajo: el viento afinado."));
+      case "XORB": {
+        const x = pick(r, [153, 85, 170, 51]);
+        T.push(V("x", "XOR", `fix(int(w%1*256)^${x})/384`, "+", `La fase de la nota hecha byte y cruzada con ${x}: un bajo de bits, áspero.`));
+        T.push(V("s", "SUB", "sin(w*.5)*.6", "+", "Un seno una octava abajo, el peso."));
+        if (r() < .5) T.push(Md("e", "GOLPE", `(#)*${env()}`, "Golpe y caída."));
         break; }
       case "DRONEF": {
         const d = num(1 + .002 + r() * .01 + w * .03), I2 = pick(r, [1.5, 2, .5, 1.2, 3]);
