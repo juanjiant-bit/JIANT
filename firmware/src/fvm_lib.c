@@ -185,13 +185,13 @@ static int32_t fl_line(const fvm_env_t *e, int32_t *st, int32_t x, int32_t d, in
     a = L[i0];
     b = L[i1];
     y = a + (((b - a) * fr) >> 16);
-    fb = ks ? (int32_t)(((int64_t)(y + L[ip]) * g) >> 17) : (int32_t)(((int64_t)y * g) >> 16);
+    fb = ks ? (int32_t)(mul64(y + L[ip], g) >> 17) : (int32_t)(mul64(y, g) >> 16);   /* (cpufix: core.h's) */
     fb += x >> 1;
     L[w] = (int16_t)(fb > 32767 ? 32767 : fb < -32767 ? -32767 : fb);
     *st = (int32_t)(w + 1u == FL_LINE ? 0u : w + 1u);
     return ks ? y * 2 : x + y * 2;
 }
-static __attribute__((noinline)) int32_t fl_mq(int32_t a, int32_t b) { return (int32_t)(((int64_t)a * b) >> 16); }   /* (B2) */
+static __attribute__((noinline)) int32_t fl_mq(int32_t a, int32_t b) { return (int32_t)(mul64(a, b) >> 16); }   /* (B2) */
 /* one sample of call id: a b c its arguments (raw), t P the voice's clock and beat, st its state (0: none), s the string */
 static __attribute__((minsize)) int32_t fl_one(uint32_t id, uint32_t ua, uint32_t ub, uint32_t uc, const fvm_env_t *e, uint32_t t, uint32_t P,
                       int32_t *st, fl_cache_t *ca, uint32_t s)
@@ -227,7 +227,7 @@ static __attribute__((minsize)) int32_t fl_one(uint32_t id, uint32_t ua, uint32_
             return 0;
         if (ca->sk1 != ua || ca->sk2 != ub || !ca->si[3]) {
             ca->sk1 = ua; ca->sk2 = ub;
-            for (j = 0; j < 7u; j++) ca->si[j] = fl_inc(a + (int32_t)(((int64_t)FL_SSK[j] * b) >> 16));
+            for (j = 0; j < 7u; j++) ca->si[j] = fl_inc(a + (int32_t)(mul64(FL_SSK[j], b) >> 16));
         }
         for (y = 0, j = 0; j < 7u; j++) {
             inc = ca->si[j];
@@ -235,19 +235,19 @@ static __attribute__((minsize)) int32_t fl_one(uint32_t id, uint32_t ua, uint32_
         }
         return y;
     case FL_FO:
-        y = (int32_t)((((int64_t)a * b) >> 18) + 16384) & 0xFFFF;
+        y = (int32_t)((mul64(a, b) >> 18) + 16384) & 0xFFFF;
         return y < 32768 ? 4 * y - 65536 : 196608 - 4 * y;
     case FL_CR:
         b = b < 65536 ? 65536 : b;
         if (ca->k1 != (uint32_t)b) { ca->k1 = (uint32_t)b; ca->v = (int32_t)((1ull << 32) / (uint32_t)b); }   /* 1 / k */
-        y = (int32_t)((((int64_t)a * b >> 16) + 32768) >> 16);
+        y = (int32_t)(((mul64(a, b) >> 16) + 32768) >> 16);
         return y * ca->v;
     case FL_EV:
     case FL_DU:
     case FL_PE:
         if (a < 0 || (id == FL_PE && b <= 0))
             return 0;
-        y = (int32_t)clamp64((((int64_t)a * b) >> 16), 0, 65536);
+        y = (int32_t)clamp64((mul64(a, b) >> 16), 0, 65536);
         if (id == FL_DU)
             return fl_pow(y, c);
         if (id == FL_EV)
@@ -255,7 +255,7 @@ static __attribute__((minsize)) int32_t fl_one(uint32_t id, uint32_t ua, uint32_
         c = c < 0 ? 0 : c;
         if (ca->k1 != ub || ca->k2 != uc) {             /* r (c + 1) */
             ca->k1 = ub; ca->k2 = uc;
-            ca->v = (int32_t)(((int64_t)b * (c + 65536)) >> 16);
+            ca->v = (int32_t)(mul64(b, c + 65536) >> 16);
         }
         return ca->v > 0 ? (int32_t)(((uint64_t)(65536 - fl_pow(65536 - y, c + 65536)) << 16) / (uint32_t)ca->v) : 0;
     case FL_AG: {
@@ -365,7 +365,7 @@ static __attribute__((minsize)) int32_t fl_one(uint32_t id, uint32_t ua, uint32_
         B = dw_tab[tb][f + 1u];
         r0 = A[i] * 65536 + (A[i + 1u] - A[i]) * (int32_t)pf;
         r1 = B[i] * 65536 + (B[i + 1u] - B[i]) * (int32_t)pf;
-        return (int32_t)((r0 + (((int64_t)(r1 - r0) * mf) >> 16)) / 127);
+        return (int32_t)((r0 + (mul64(r1 - r0, mf) >> 16)) / 127);
     }
     case FL_DK:
         if (st) {

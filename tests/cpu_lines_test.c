@@ -135,6 +135,8 @@ static void project(void)
     {   static const uint8_t ST[7][2] = {{1,60},{4,64},{6,60},{8,59},{11,59},{13,62},{15,59}}; steps(2, ST, 7); }
     part(3, ENGI_LOFI, 4, "FILTER=20 SRC1=VEL DEST1=V:CUT AMT1=20 SRC2=M4 DEST2=T:WAVE AMT2=-62 SRC3=M2 DEST3=T:REV AMT3=-42 SRC4=AT DEST4=V:CUT AMT4=20 CUT=84 WAVE=FLOAT ALGO=108");
     {   static const uint8_t ST[9][2] = {{1,64},{3,64},{5,60},{7,60},{9,60},{10,60},{12,64},{14,64},{16,60}}; steps(3, ST, 9); }
+    if (getenv("CL_FBK"))                                /* (cpufix) T4's FEEDBK at this value (FLOAT's per-sample path before) */
+        trk[3].p[P_E5] = (int16_t)atoi(getenv("CL_FBK")), trk[3].p[P_M2AMT] = 0;   /* (FLOAT throughout: M4 off WAVE) */
     for (k = 0; k < NTRK; k++) trk[k].p[P_MUTE] = 1;
     song.master_q12 = 4096;
 }

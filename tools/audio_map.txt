@@ -7,7 +7,7 @@ act_cols 146 text cur_page func_formula_page save_on
 act_do 1106 text act_col chain_cut clip_launch confirm_open cur_page ev_fix ev_follow ev_id_ok ev_row ev_rows func_formula_page lib_scan motion_base_value motion_find motion_put motion_set_lock name_open project_load project_used row_copy save_level section_jump set_engine song_busy_say song_idx_touch song_select trackgen_make transport_busy tsel_p ui_message undo_mark up_ui up_used vel_at_route
 act_ready 492 text act_col chain_busy cur_page ev_id_ok ev_row ev_rows func_formula_page motion_count project_used save_level seq_is_empty trackgen_ok transport_busy tsel_p up_used
 ag 74 text
-ain_follow 202 hot_text
+ain_follow 202 text
 apply_preset 72 text apply_preset_to drum_elsewhere trk_eng tsel_p ui_message
 apply_preset_to 564 text eng_gone func_neutral load_begin param_kept track_desc trk_eng trk_engp tsel_p
 arp_chord 188 text rec_note rec_on seq_note_on tvel
@@ -64,7 +64,7 @@ ble_midi_ready 70 bt
 ble_smp_ltk_of 154 bt ble_aes128 ble_ll_addrs
 ble_wl82_event_irq 1512 bt ble_host_connected ble_ll_hw_event_end cb_channels fm1_ble_event_tail hw_rx_adv_late hw_rx_init hw_rx_scan hw_rx_service ll_conn_begin
 ble_wl82_rx_irq 1334 bt ble_ccm_ctr ble_ccm_mic hw_adv_find hw_adv_parse hw_rx_adv hw_rx_init hw_rx_scan hw_rx_service ll_close_by
-blep 58 text
+blep 58 hot_text
 bm_emit 86 bt att_midi_in
 bm_sx_put 124 bt att_midi_in
 boot_bz 330 text
@@ -410,7 +410,7 @@ enc_drop 18 text panel_enc
 eng_gone 26 text
 eng_idx 18 text
 eng_live 32 text eng_gone eng_ok
-eng_ok 30 text eng_gone
+eng_ok 30 text * eng_gone
 eng_vis 24 text
 engine_switch 238 text eng_idx trk_drone trk_note_on
 ent_commit 456 text cursor_set memset rng tsel_p
@@ -477,22 +477,22 @@ fg_reset 82 text fg_release
 fill_around 278 text scr_fill
 fit_span 22 text
 fit_step_samples 130 text fit_span track_swing
-fit_ui_edit 382 text div_samples fit_valid step_samples
+fit_ui_edit 398 text div_samples fit_valid step_samples umul64
 fit_valid 14 text
 fk_kf 148 text * fk_txt str_cpy ux_mix
 fk_txt 98 text
 fk_walk 12 text
-fl_e2 122 text
+fl_e2 122 hot_text
 fl_erase4k_ram 868 ram_text *
 fl_far 10 text
-fl_fm 1150 text
-fl_inc 134 text
-fl_incc 26 text fl_inc
+fl_fm 1166 text mul64
+fl_inc 134 hot_text
+fl_incc 26 hot_text fl_inc
 fl_jedec_ram 332 ram_text *
-fl_line 180 text
-fl_mq 10 text
-fl_post 3824 text fl_project fvm_run isqrt32 memcpy memset
-fl_pow 164 text fl_e2
+fl_line 172 hot_text mul64
+fl_mq 12 hot_text mul64
+fl_post 3782 text fl_project fvm_run isqrt32 memcpy memset mul64
+fl_pow 164 hot_text fl_e2
 fl_prog_ram 936 ram_text *
 fl_project 162 text
 fl_read_ram 424 ram_text *
@@ -588,16 +588,16 @@ form_fexp 50 text
 form_spawn 136 text
 ft_frame 124 text cv_rect
 ft_v 10 text hud_get
-fu_eu 80 text fvm_eu
-fu_music 210 text
+fu_eu 80 hot_text fvm_eu
+fu_music 210 hot_text
 fu_scale 64 text
-fugue_tick 370 hot_text fg_next fg_play fg_release
+fugue_tick 370 text fg_next fg_play fg_release
 func_act 328 hot_text fvm_want
 func_arun 92 text func_bank_run func_lenv lofi_run
 func_bank_chord 384 text fb_dia func_free func_song hm_cls hm_now hm_on hm_pick hm_rootkey
 func_bank_f 26 text
 func_bank_run 740 text fb_setup lofi_run
-func_desc 294 hot_text *
+func_desc 294 text *
 func_form 18 text
 func_form_text 30 text fvm_bank_to
 func_formula_page 44 text cur_page tsel_p
@@ -619,40 +619,40 @@ fvm_binop 298 text fvm_tofix fvm_toint
 fvm_blk_op 2208 hot_text fvm_eu
 fvm_ch 24 text
 fvm_cmp 26 text
-fvm_compile 2122 text fvm_cmp fvm_eat fvm_emit fvm_expr fvm_fail fvm_free_name fvm_func_nloc fvm_gen fvm_ident fvm_push_sp fvm_tofix fvm_toint fvm_word fvm_ws memcpy memset
+fvm_compile 2144 text ! fvm_cmp fvm_eat fvm_emit fvm_expr fvm_fail fvm_free_name fvm_gen fvm_ident fvm_push_sp fvm_tofix fvm_toint fvm_word fvm_ws memcpy memset
 fvm_cond 170 text fvm_cond fvm_eat fvm_expr fvm_fail fvm_level fvm_new fvm_tofix
 fvm_eat 176 text fvm_ws
 fvm_emit 72 text
-fvm_eu 176 text
+fvm_eu 176 hot_text
 fvm_exec 980 hot_text fvm_blk_op fvm_func_block fvm_func_run fvm_op1 fvm_op2
 fvm_expr 42 text fvm_cond fvm_eat
 fvm_fail 32 text
 fvm_free_name 256 text fvm_cmp fvm_lib_find
 fvm_func_block 736 hot_text fu_eu fu_music fvm_blk_op fvm_music
-fvm_func_nloc 68 text
-fvm_func_run 932 text fvm_func_sblk fvm_lib_blk fvm_music fvm_op1 fvm_op2 memset
-fvm_func_sblk 704 text fu_eu fu_music fvm_blk_op fvm_func_nloc fvm_func_sop fvm_music
-fvm_func_sop 434 text fvm_func_nloc fvm_lib_blk
+fvm_func_nloc 68 hot_text *
+fvm_func_run 724 hot_text fvm_func_sblk fvm_lib_blk fvm_music fvm_op1 fvm_op2 mac2_64 memset mul64
+fvm_func_sblk 704 hot_text fu_eu fu_music fvm_blk_op fvm_func_nloc fvm_func_sop fvm_music
+fvm_func_sop 378 hot_text fvm_func_nloc fvm_lib_blk mac2_64 mul64
 fvm_gen 878 text fvm_emit fvm_fail fvm_gen fvm_leaf fvm_mirror fvm_push_sp
 fvm_hash 26 text
 fvm_ident 92 text fvm_ch fvm_fail fvm_isal fvm_ws
 fvm_isal 26 text
 fvm_leaf 44 text
 fvm_level 424 text fvm_binop fvm_ch fvm_level fvm_unary fvm_ws
-fvm_lib_blk 3502 text blep fl_e2 fl_inc fl_incc fl_line fl_mq fl_pow fvm_hash memset osc_saw sine_i
+fvm_lib_blk 3490 hot_text blep fl_e2 fl_inc fl_incc fl_line fl_mq fl_pow fvm_hash memset mul64 osc_saw sine_i
 fvm_lib_call 410 text fvm_ch fvm_cond fvm_eat fvm_fail fvm_new fvm_num fvm_tofix fvm_toint fvm_ws
 fvm_lib_find 52 text
 fvm_mirror 68 text
-fvm_music 724 text fu_scale fvm_music_env fvm_music_tone
-fvm_music_env 116 text
-fvm_music_tone 366 text
+fvm_music 724 hot_text fu_scale fvm_music_env fvm_music_tone
+fvm_music_env 116 hot_text
+fvm_music_tone 366 hot_text
 fvm_new 78 text fvm_fail
 fvm_num 26 text fvm_new
-fvm_op1 400 text
+fvm_op1 400 hot_text
 fvm_op2 316 hot_text fvm_eu
 fvm_prog_init 16 text
 fvm_push_sp 32 text
-fvm_run 16 text * fvm_exec
+fvm_run 16 hot_text * fvm_exec
 fvm_serve 280 text fvm_bank_to fvm_compile fvm_prog_init memcpy memset
 fvm_tofix 36 text fvm_un
 fvm_toint 34 text fvm_un
@@ -1043,8 +1043,8 @@ lock_id 84 text lock_page_ok motion_param trk_engp tsel_p
 lock_page_ok 74 text motion_param
 lofi_block 56 hot_text * lofi_prog
 lofi_byte_render 1860 text * lofi_mut lofi_prog lofi_run lofi_spd lofi_time memset pt_time_x xm_env
-lofi_desc 188 hot_text * lofi_names
-lofi_float_render 1958 hot_text ! lofi_mut lofi_prog lofi_run lofi_spd memset pt_time_x xm_env
+lofi_desc 188 text * lofi_names
+lofi_float_render 1940 hot_text ! lofi_mut lofi_prog lofi_run lofi_spd memset pt_time_x xm_env
 lofi_func_render 1682 hot_text * fn_color_blk fn_knob fn_speed fn_track func_arun func_run func_scl lofi_sync memset pt_beat_blk xm_env
 lofi_lock 54 text *
 lofi_mut 126 hot_text
@@ -1090,7 +1090,7 @@ master_run 912 hot_text
 math_func_text 66 text func_bank_f func_form_text fvm_bank_to math_is_func
 math_is_func 44 text
 math_music_cost 116 hot_text
-math_poll 4242 text eng_idx func_form func_form_text func_neutral fvm_compile fvm_prog_init fvm_run fvm_serve lofi_slot math_func_text math_is_func memcpy memset ug_a ug_btim ug_d ug_genome ug_st ug_wrap
+math_poll 4316 text eng_idx func_bank_f func_form func_form_text func_neutral fvm_compile fvm_prog_init fvm_run fvm_serve lofi_slot math_func_text math_is_func memcpy memset ug_a ug_btim ug_d ug_genome ug_st ug_wrap
 mc_job 130 hot_text * fx_run0 mix_part_m0
 mc_join 154 hot_text
 mc_lost 104 text memcpy mod_end
@@ -1232,8 +1232,8 @@ mp_gains 348 hot_text * duck_ramp
 ms_tick 98 text div_samples
 mtab_first 26 text
 mtab_rows 36 text
-mul64 6 text
-mul64_sh15 10 text
+mul64 6 hot_text
+mul64_sh15 10 hot_text
 mulq16 14 text
 name_close 28 text
 name_of 58 text
@@ -1287,7 +1287,7 @@ og_node 104 text og_plot
 og_plot 144 text cv_at og_neutral
 og_sin 6 text
 open_family 12 text sec_of_fam
-osc_saw 66 text
+osc_saw 66 hot_text
 ota_crc16 46 text
 ota_erase 62 text ! audio_silence fm1_mc_park ota_in_area
 ota_frame_done 14 text
@@ -1544,7 +1544,7 @@ scale_mask 32 text
 scale_snap 52 text scale_mask
 scale_steps 112 text scale_mask scale_snap
 scene_capture 90 text
-scene_key 676 text * input_off input_on kb_map midi_local_held mo_key mo_koff mo_kon rec_note rec_on scn_notes
+scene_key 676 text input_off input_on kb_map midi_local_held mo_key mo_koff mo_kon rec_note rec_on scn_notes
 scn_notes 284 text chord_build_mode
 scope_at 256 text cv_rect scope_lod scope_seg
 scope_lod 110 text scope_seg
@@ -1583,7 +1583,7 @@ seq_release 100 text seq_note_off
 seq_roll_view 66 text lens_on
 seq_src 44 text
 seq_start 484 text chain_apply fg_reset func_free func_song memset mo_clock_on mo_send motion_begin seq_release trk_all_off
-seq_step 5120 hot_text ! arp_owner cg_near chord_auto cp_order drum_note_lane eng_idx glide_q8 hm_ext hm_move hm_on hm_shift hum_pm lm_hits lm_once memcpy midi_out_event_at mo_plays rng scale_snap scale_steps seq_note_off seq_note_on seq_release shift_ahead step_lmode step_parts step_rolls step_samples trk_trans tvel
+seq_step 5120 text ! arp_owner cg_near chord_auto cp_order drum_note_lane eng_idx glide_q8 hm_ext hm_move hm_on hm_shift hum_pm lm_hits lm_once memcpy midi_out_event_at mo_plays rng scale_snap scale_steps seq_note_off seq_note_on seq_release shift_ahead step_lmode step_parts step_rolls step_samples trk_trans tvel
 seq_steps 6 text
 seq_stop 284 text arp_off drone_let fg_reset memset mo_clock_on mo_flush_of mo_send motion_restore seq_release srec_stop trk_drone
 seq_tick_body 1306 hot_text ! comp_run div_samples dxo_rec_hold fugue_tick live_adv memcpy motion_step rec_hold seq_due seq_lane_rat seq_ratchet seq_step shift_ahead shift_prepare_pass shift_step_pass step_rolls step_samples
@@ -1612,7 +1612,7 @@ sie_rd 86 text
 sie_wr 80 text
 sig_conn_params 86 bt sig_send
 sig_send 54 bt ble_ll_send
-sine_i 72 text
+sine_i 72 hot_text
 skeys_on 28 text cur_page keys_pg
 sl_enter 654 text div_samples sl_pattern
 sl_pattern 28 text
@@ -1758,7 +1758,7 @@ trk_kit 50 text ! eng_idx
 trk_level 22 text
 trk_newest 52 text
 trk_note_off 306 text drone_let func_free func_song hv_hold mono_pick mono_play mono_remove trk_drone trk_nvoice trk_vmode voice_off_at
-trk_note_on 2348 hot_text drum_muted_t drum_note_lane func_free func_song glide_set hv_hold load_admit load_cost_q8 lowest_held mono_pick mono_play mono_remove quiet_tail trk_drone trk_nvoice trk_trans trk_vmode vel_note voice_begin voice_cap voice_off_at voice_room voice_victim voices_load
+trk_note_on 2348 text drum_muted_t drum_note_lane func_free func_song glide_set hv_hold load_admit load_cost_q8 lowest_held mono_pick mono_play mono_remove quiet_tail trk_drone trk_nvoice trk_trans trk_vmode vel_note voice_begin voice_cap voice_off_at voice_room voice_victim voices_load
 trk_num_col 90 text ux_mix
 trk_nvoice 152 text
 trk_trans 44 text
@@ -1816,7 +1816,7 @@ uin_mix 242 text
 uin_rx 90 text sie_rd sie_wr uin_take
 uin_stream 74 text sie_wr
 uin_take 130 text
-umul64 6 text
+umul64 6 hot_text
 undo_mark 34 text proj_pack project_capture
 undo_ui 268 text gls_hash memcpy proj_import proj_pack project_capture project_restore_runtime song_busy_say str_cpy ui_message
 unit_column 20 text draw_column

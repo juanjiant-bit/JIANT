@@ -201,15 +201,15 @@ static __attribute__((noinline)) void fl_post(const fvm_prog_t*p,const fvm_env_t
     uint32_t ns=n<<VH_SH();                     /* (byte-cpu-light) at half the rate a sample is two: the slews in time */
     int32_t f128=(int32_t)(ns*256u/(128u+ns/2u)),f64=(int32_t)(ns*256u/(64u+ns/2u)),f256=(int32_t)(ns*256u/(256u+ns/2u));
     int32_t num_mix0=z->num_mix,mix0=z->mix,link0=z->link,num0=z->num,color0=z->color;
-    z->num+=(int32_t)(((int64_t)(num_target*256-z->num)*f128)>>8);
-    z->link+=(int32_t)(((int64_t)(link_target*256-z->link)*f128)>>8);
-    z->num_mix+=(int32_t)(((int64_t)((harmonics>=3u?(int32_t)(nd*3u/4u)*256:0)-z->num_mix)*f64)>>8);
-    z->mix+=(int32_t)(((int64_t)((int32_t)mix*256-z->mix)*f64)>>8);
-    z->color+=(int32_t)(((int64_t)(signature*256-z->color)*f256)>>8);
+    z->num+=(int32_t)(mul64(num_target*256-z->num,f128)>>8);
+    z->link+=(int32_t)(mul64(link_target*256-z->link,f128)>>8);
+    z->num_mix+=(int32_t)(mul64((harmonics>=3u?(int32_t)(nd*3u/4u)*256:0)-z->num_mix,f64)>>8);
+    z->mix+=(int32_t)(mul64((int32_t)mix*256-z->mix,f64)>>8);
+    z->color+=(int32_t)(mul64(signature*256-z->color,f256)>>8);
     int32_t hq[FL_POINTS];
     for(uint32_t k=0;k<FL_POINTS;k++){
         int32_t htarget=k/2u<harmonics?target[k]*256:0;
-        z->h[k]+=(int32_t)(((int64_t)(htarget-z->h[k])*f128)>>8);
+        z->h[k]+=(int32_t)(mul64(htarget-z->h[k],f128)>>8);
         hq[k]=z->h[k]>>8;                            /* (a call's levels held: their slew's step is a call's) */
     }
     int32_t lev=z->level>>8;
@@ -236,7 +236,7 @@ static __attribute__((noinline)) void fl_post(const fvm_prog_t*p,const fvm_env_t
                 int32_t sn=((c2*sk)>>15)-sp,cn=((c2*ck)>>15)-cp;   /* sin/cos((k+2)w) */
                 sp=sk;cp=ck;sk=sn;ck=cn;
             }
-            H[j]=(int32_t)(((int64_t)harmonic*hscale)>>16);
+            H[j]=(int32_t)(mul64(harmonic,hscale)>>16);
         }
         H[nhalf]=H[nhalf-1u];
     }
@@ -326,7 +326,7 @@ static __attribute__((noinline)) int fl_fm(const fvm_env_t*e,uint32_t n,uint32_t
         int32_t s1=sine_i(ph),c1=sine_i(ph+0x40000000u),s2=(s1*c1)>>14,c2=((c1*c1-s1*s1)>>15);
         int32_t m=(q[0]*s1+q[1]*c1+q[2]*s2+q[3]*c2)>>15;               /* (Q15) */
         q[0]+=dq[0];q[1]+=dq[1];q[2]+=dq[2];q[3]+=dq[3];
-        int32_t dw=(int32_t)(((int64_t)m*ix)>>15);
+        int32_t dw=(int32_t)(mul64(m,ix)>>15);
         W[i]=W0[i]+(uint32_t)dw;
         T[i]=T0?T0[i]+(uint32_t)(dw>>11):0u;
     }

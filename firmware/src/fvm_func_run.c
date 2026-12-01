@@ -44,8 +44,8 @@ static __attribute__((noinline)) void fvm_func_run(const fvm_prog_t *p,const fvm
             case FO_MUSIC:{uint32_t z=0,y=0;if(in->k<2u){z=stack[--sp];y=stack[--sp];}stack[sp-1]=fvm_music(in->k,stack[sp-1],y,z,e,i);break;}
             case FO_SEL:{uint32_t y=stack[--sp],x=stack[--sp];stack[sp-1]=stack[sp-1]?x:y;break;}
             case FO_TAB:stack[sp-1]=p->pool[(in->k>>8)+a%(in->k&255u)];break;
-            case FO_PH:{uint32_t q=(uint32_t)e->state[in->sl&7u];q+=(uint32_t)(((int64_t)(int32_t)a*FVM_PH_K)>>16);e->state[in->sl&7u]=(int32_t)q;stack[sp-1]=q>>16;break;}
-            case FO_LP:case FO_HP:{int32_t *q=&e->state[in->sl&7u],k=clamp((int32_t)b,0,65536);*q+=(int32_t)((((int64_t)(int32_t)a-*q)*k)>>16);stack[sp-1]=op==FO_LP?(uint32_t)*q:a-(uint32_t)*q;break;}
+            case FO_PH:{uint32_t q=(uint32_t)e->state[in->sl&7u];q+=(uint32_t)(mul64((int32_t)a,FVM_PH_K)>>16);e->state[in->sl&7u]=(int32_t)q;stack[sp-1]=q>>16;break;}
+            case FO_LP:case FO_HP:{int32_t *q=&e->state[in->sl&7u],k=clamp((int32_t)b,0,65536);*q+=(int32_t)(mac2_64((int32_t)a,k,*q,-k)>>16);stack[sp-1]=op==FO_LP?(uint32_t)*q:a-(uint32_t)*q;break;}
             }
         }
         out[i]=sp?stack[0]:0;
@@ -116,9 +116,9 @@ static __attribute__((noinline)) uint32_t fvm_func_sop(const fvm_prog_t *p,const
     else if(in->md==FM_LOCAL)R=sc->s[FVM_DEPTH-(uint32_t)fvm_func_nloc(p)+b];   /* (a local: fvm_func_sblk's place for it) */
     L=sc->s[sp-1];
     if(op==FO_PH){int32_t*q=&e->state[in->sl&7u];uint32_t s=(uint32_t)*q,K=FVM_PH_K<<(p->lib?e->sh:0u);
-        for(i=0;i<n;i++){s+=(uint32_t)(((int64_t)(int32_t)L[i]*K)>>16);L[i]=s>>16;}*q=(int32_t)s;}
+        for(i=0;i<n;i++){s+=(uint32_t)(mul64((int32_t)L[i],(int32_t)K)>>16);L[i]=s>>16;}*q=(int32_t)s;}
     else if(op==FO_LP||op==FO_HP){int32_t*q=&e->state[in->sl&7u],y=*q;
-        for(i=0;i<n;i++){int32_t k=clamp((int32_t)(R?R[i]:b),0,65536),x=(int32_t)L[i];y+=(int32_t)((((int64_t)x-y)*k)>>16);
+        for(i=0;i<n;i++){int32_t k=clamp((int32_t)(R?R[i]:b),0,65536),x=(int32_t)L[i];y+=(int32_t)(mac2_64(x,k,y,-k)>>16);
             L[i]=op==FO_LP?(uint32_t)y:(uint32_t)x-(uint32_t)y;}*q=y;}
     return sp;
 }

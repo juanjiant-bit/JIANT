@@ -705,8 +705,8 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
     en.u[FU_VEL] = v->vel;
     if (n > LOFI_N)
         n = LOFI_N;
-    if (!fbk) {                                          /* (JIANT BYTE) the block's times, then the formula at once */
-        uint32_t ctt = tt, ctf = tf, cts = ts, csb = sb;
+    {                                                    /* (JIANT BYTE) the block's times, then the formula at once */
+        uint32_t ctt = tt, ctf = tf, cts = ts, csb = sb, pm[LOFI_N / 32u] = {0};
         for (i = 0; i < n; i++) {
             uint32_t te, tl, tw;
             if (i == tmc.iw)
@@ -720,38 +720,53 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
             T[i] = tw;
             W[i] = ((tw << 8 | ctf >> 16) << 3);   /* (the note's phase:
                                                          * MATH's x, in turns; TALK: the others' sound into it, FM) */
+            pm[i >> 5] |= (ctt & 1u) << (i & 31u);       /* (4B/2's t, FEEDBK's chunks below) */
             ctf += ti;
             ctt += ctf >> 24;
             ctf &= 0xFFFFFFu;
             cts += tinc ? tinc : ((ti >> 8) * mul) >> 16;
         }
-        lofi_run(pg, &en, wk, n, vals);
+        if (!fbk)
+            lofi_run(pg, &en, wk, n, vals);
+        else {                                           /* (cpufix) FEEDBK: the last output moves t, up to +-16 t (half
+                                                         * a turn of the sines, Q8): the formula modulates itself, FM-like.
+                                                         * Was a run a sample (the whole interpreter's way in 32 times a
+                                                         * block: the FM-1 at 2 ms a block); now a run each 8 samples,
+                                                         * each sample moved by the output 8 before it (the block's first
+                                                         * 8 by the last one before them): 4 runs a block */
+            int32_t rg[8], pf = fb, s;
+            uint32_t o, j, k;
+            fvm_env_t e1 = {{0, 0, 0, 0, 0}, {0}, &v->s[6]};   /* (no cross-mod here, as before) */
+            e1.u[FU_NOTE] = v->note;
+            e1.u[FU_VEL] = v->vel;
+            for (o = 0; o < n; o += 8u) {
+                k = n - o < 8u ? n - o : 8u;
+                for (j = 0; j < k; j++) {
+                    int32_t d = ((o ? rg[j] : pf) * fbk) >> 10;
+                    T[o + j] += (uint32_t)(d >> 8);
+                    W[o + j] += (uint32_t)d << 3;
+                }
+                e1.arr[FA_T] = T + o;
+                e1.arr[FA_W] = W + o;
+                formula_run_r(pg, &e1, &wk->s, k, vals + o);
+                for (j = 0; j < k; j++) {               /* (the samples as the loop below makes them) */
+                    s = (int32_t)vals[o + j] >> 1;
+                    if (qs)
+                        s = ((s + (1 << (qs - 1u))) >> qs) << qs;
+                    if (chip == CHIP_4B2 && (pm[(o + j) >> 5] >> ((o + j) & 31u) & 1u))
+                        s = pf;
+                    rg[j] = pf = s;
+                }
+            }
+        }
     }
     for (i = 0; i < n; i++) {
-        uint32_t te, tl, tw;
         int32_t s;
         if (i == tmc.iw)
             sb = tmc.s2, tt = tf = 0;
         if (sy)                                          /* (p6 SYNC: the slow bits at the bar's position) */
             ts = (sb + ((i * sr) >> 16)) * mul;
-        if (fbk) {                                        /* (BYTE 0.16, CPU: the time only here; without FBK the block's
-                                                         * loop above made it) */
-            te = (tt & 255u) | ((ts >> 8) & ~255u);
-            te = pt_time(lofi_key(key, te, qb + ((i * qr) >> 16), qm), 0u);
-            tl = lofi_mut(te & lm, var);
-            tw = lofi_caos(bs ? tl ^ (tl >> bs) : tl, caos, fb0);                                        /* FBK: the last output moves t, up to +-16 t (half a turn of
-                                                         * the sines, Q8): the formula modulates itself, FM-like; the
-                                                         * output of a sample feeds the next: one sample a run */
-            int32_t d = (fb * fbk) >> 10;
-            uint32_t T1 = tw + (uint32_t)(d >> 8), W1 = (((tw << 8 | tf >> 16) + (uint32_t)d) << 3), o1;
-            fvm_env_t e1 = {{&T1, &W1, 0, 0, 0}, {0}, &v->s[6]};   /* (FEEDBK: no cross-mod here) */
-            e1.u[FU_NOTE] = v->note;
-            e1.u[FU_VEL] = v->vel;
-            formula_run_r(pg, &e1, &wk->s, 1, &o1);
-            s = (int32_t)o1 >> 1;
-        } else {
-            s = (int32_t)vals[i] >> 1;                   /* (FIX Q16 -> MATH's Q15) */
-        }
+        s = (int32_t)vals[i] >> 1;                       /* (FIX Q16 -> MATH's Q15) */
         if (qs)
             s = ((s + (1 << (qs - 1u))) >> qs) << qs;
         if (chip == CHIP_4B2 && (tt & 1u))                /* (4B/2: held over two t) */

@@ -1059,7 +1059,11 @@ static uint32_t fvm_compile(fvm_cc_t *c, fvm_prog_t *p, const char *src, uint32_
     if(p->func){
         uint32_t voices=0;for(uint32_t k=0;k<p->n;k++)if(p->ins[k].op==FO_MUSIC)voices+=p->ins[k].k==1u?4u:1u;
         if(voices>8u){p->n=0;if(e){e->code=FE_LONG;e->pos=(uint16_t)len;}return FE_LONG;}
-        if(p->lib&&fvm_func_nloc(p)<0){p->n=0;if(e){e->code=FE_STATE;e->pos=(uint16_t)len;}return FE_STATE;}   /* (funclib: a
+#ifndef FM1_OPAQUE
+#define FM1_OPAQUE(v) ((void)(v))                    /* (the host: no reach to mind) */
+#endif
+        int(*nl)(const fvm_prog_t*)=fvm_func_nloc;FM1_OPAQUE(nl);   /* (cpufix: fvm_func_nloc in the RAM code, past this one's reach) */
+        if(p->lib&&nl(p)<0){p->n=0;if(e){e->code=FE_STATE;e->pos=(uint16_t)len;}return FE_STATE;}   /* (funclib: a
                                                          * block at a time always, fvm_func_sblk: no user state, not too deep) */
         if((p->lib&FL_YRUN)&&(p->lib&31u)>FL_ST){p->n=0;if(e){e->code=FE_STATE;e->pos=(uint16_t)len;}return FE_STATE;}   /* (y's
                                                          * word the 16th: the others 15 at most) */

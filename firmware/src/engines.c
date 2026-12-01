@@ -246,18 +246,24 @@ static __attribute__((noinline)) void fvm_serve(gq_work_t *w)
 static void math_poll_ws(gq_work_t *w)
 {
     static uint8_t cursor;
+    fvm_serve(w);                                       /* (cpufix) what the audio asked for first: a WAVE's new table, a
+                                                         * MATH's new ALGO waits no longer than this */
     static uint32_t auto_ms[NTRK],budget_ms;
     uint32_t used=0;
     for(uint32_t offset=0;offset<NTRK;offset++){
         uint32_t tr=(cursor+offset)%NTRK;
         track_t*t=&trk[tr];const char*lt=lyr_txt[tr];
-        uint32_t seed,band,h=0,k,var,request=math_request[tr],func=t->p[P_E1]==RW_FUNC,rc;char text[256];
+        uint32_t seed,band,h=0,k,var,request=math_request[tr],func=t->p[P_E1]==RW_FUNC,rc,lazy=0;char text[256];
         if(func&&t->eng_req==ENGI_LOFI){              /* (BYTE 0.17) MATH WAVE FUNC (a store's, the editor's): FUNC's */
             t->eng_req=ENGI_FUNC;t->preset=(uint8_t)(func_form(t)?func_form(t)-1u:0u);func_neutral(t);}
         func=t->eng_req==ENGI_FUNC;
         if(func)t->p[P_E1]=RW_FUNC;                    /* (its WAVE fixed: FUNC whatever wrote it) */
         else if(eng_idx(t->eng_req)!=ENGI_LOFI||t->p[P_E1]!=RW_USER)continue;
-        if(func){if(t->p[P_E0]<4){t->p[P_E0]=5;t->p[P_SUS]=127;}lt=math_func_text(t,lt);}
+        if(func){if(t->p[P_E0]<4){t->p[P_E0]=5;t->p[P_SUS]=127;}
+            k=func_form(t);                            /* (cpufix: a recipe's, BANK's: its number, not its text unpacked
+                                                         * every pass, fvm_bank.c's block, the main loop's time: once
+                                                         * when it compiles) */
+            if(k)lazy=k==FUNC_BANK?0x100u|func_bank_f(t,0):k;else lt=math_func_text(t,lt);}
         if(!func&&math_is_func(lt))lt=""; /* keep FUNC text, generate a normal USER program */
         seed=(uint32_t)clamp(t->p[P_E2],0,191);var=(uint32_t)clamp(t->p[P_E3],0,127);
         /* A route removal is restored on the next UI frame; pending values are
@@ -270,11 +276,12 @@ static void math_poll_ws(gq_work_t *w)
         if(func){seed=var=request=0;}
         band=(uint32_t)clamp(t->p[P_CAOS],0,127)/43u;
         if(func)band=255;
-        for(k=0;lt[k]&&k<255u;k++)h=h*31u+(uint8_t)lt[k];
+        if(lazy)h=0x9E3779B9u*lazy;else for(k=0;lt[k]&&k<255u;k++)h=h*31u+(uint8_t)lt[k];
         if(!func&&!lt[0])h=h*31u+(uint32_t)(uint16_t)t->p[P_UGB]*65537u+(uint16_t)t->p[P_UGM];   /* (v1.1b12) USER's knobs */
-        if(math_seed[tr]==(int16_t)seed&&math_band[tr]==band&&math_hash[tr]==(h|(lt[0]!=0))&&math_var[tr]==var&&(lofi_prg_id[tr]&0x400u))continue;
+        if(math_seed[tr]==(int16_t)seed&&math_band[tr]==band&&math_hash[tr]==(h|(lazy||lt[0]!=0))&&math_var[tr]==var&&(lofi_prg_id[tr]&0x400u))continue;
         if((request&0x80000000u)&&(lofi_prg_id[tr]&0x400u)&&
             (used||(uint32_t)(fm1_ms-auto_ms[tr])<32u||(uint32_t)(fm1_ms-budget_ms)<16u))continue;
+        if(lazy)lt=math_func_text(t,lt);
         if(lt[0]){for(k=0;lt[k]&&k<(func?255u:63u);k++)text[k]=lt[k];text[k]=0;}   /* (v1.1b12: as written, FIJAR's; fvm_move the editor's alone) */
         else{                                        /* (v1.1b12) USER: the mixed seeds (usergen.c; VAR is MEZCLA; the
                                                       * old generator's place), a sawtooth when nothing passes its judge */
@@ -291,7 +298,7 @@ static void math_poll_ws(gq_work_t *w)
         memcpy(instructions,w->pg.ins,w->pg.p.n*sizeof *instructions);
         *destination=w->pg.p;destination->ins=instructions;destination->cap=FVM_MAXINS;
         uint32_t copy=k<63u?k:63u;memcpy(math_txt[tr],text,copy);math_txt[tr][copy]=0;math_ty[tr]=destination->ty;
-        math_var[tr]=(uint8_t)var;math_seed[tr]=(int16_t)seed;math_band[tr]=(uint8_t)band;math_hash[tr]=(h|(lt[0]!=0));
+        math_var[tr]=(uint8_t)var;math_seed[tr]=(int16_t)seed;math_band[tr]=(uint8_t)band;math_hash[tr]=(h|(lazy||lt[0]!=0));
         math_ver[tr]++;lofi_prg_id[tr]=(uint16_t)(0x400u|math_ver[tr]);
         duck_sk=(uint8_t)((duck_sk&~(1u<<tr))|(uint32_t)!!(destination->lib&FL_DUCK)<<tr);   /* (dk(): fx.c's DUCK) */
         MATH_PUBLISH_UNLOCK();

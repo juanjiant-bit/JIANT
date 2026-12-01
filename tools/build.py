@@ -254,26 +254,36 @@ HOT_FNS = ("mix_block", "mix_part_m0", "fx_run0",
 # RAMTEXT 34.5 KiB lower): placed first in .hot_text (app.ld .hot_text.lo.*), the lowest of the RAM code, so what was
 # there stays where it was (a call reaches +-4 MiB: the flash's end is past what RAMTEXT's bottom reaches)
 HOT_LO = (
-    # the sequencer's step (a step's block: its notes started) and its per-block passes, core 0's
-    "seq_step", "trk_note_on", "seq_tick_body", "seq_lane_rat", "seq_due", "seq_time",
+    # the sequencer's per-block passes, core 0's (cpufix: its step, seq_step, and a note's start, trk_note_on, a
+    # step's and a note's alone, back in the flash: their 7.4 KiB FUNC's library's, below)
+    "seq_tick_body", "seq_lane_rat", "seq_due", "seq_time",
     "shift_prepare_pass", "shift_ahead",
     # core 0's fixed work a block: the macros, the master's begin, the performance layer, the LIFE master, the duck,
     # PUNCH SEQ, FUGUE, the clips, the motion, the audio input's follower
     "mac_tick", "master_begin", "perf_begin", "pfx_block", "pfx_sound", "pfx_end", "life_master", "life_swim",
-    "duck_block", "psq_block", "fugue_tick", "clip_block", "mo_block", "ain_follow",
+    "duck_block", "psq_block", "clip_block", "mo_block",   # (cpufix: FUGUE's tick and the input's follower, a feature's
+                                        # alone, in the flash: their room FUNC's per-sample calls')
     # a part's per-block code, every engine's: its voices' half, the soft limit, the matrix's voice, the FILTER, the
     # pan, the gain
     "voice_half", "voice_soft", "mod_voice", "track_filter", "autopan", "part_gain",
     # DRUM-W (the owner's T2): its kit's render, body, modulators, envelopes, mix, sides, amp; DRUM-X's FX
     "drum_render", "dw_body", "dw_mods", "drum_env", "drum_mix", "drum_side_of", "drum_amp", "dx_run_fx", "kx_block",
     # FUNC (the owner's T1): its render, its block, its descriptors and acts; the formulas' block interpreter
-    "lofi_func_render", "fvm_func_block", "func_act", "func_desc", "func_mod", "func_scl", "fn_track", "fn_color_blk",
-    "fl_run", "lofi_desc", "fvm_blk_op", "fvm_op2", "fvm_want",
+    "lofi_func_render", "fvm_func_block", "func_act", "func_mod", "func_scl", "fn_track", "fn_color_blk",
+    "fl_run", "fvm_blk_op", "fvm_op2", "fvm_want",   # (cpufix: func_desc lofi_desc, a value's change alone, in the flash)
     # WAVE's part (the GEN songs' WAVE parts on core 0)
     "wave_part")
 HOT_FNS = HOT_FNS + HOT_LO + (     # (devcpu3) with the RAM code before (in reach of the flash's end: seq_anchor, HIVE):
     "step_samples",                     # a step's samples (the sequencer's clock)
-    "lofi_slot", "wf_comp")             # an idle part's every block: MATH's slot, WAVE's frame (eng_idx: the segment calls it)
+    "lofi_slot", "wf_comp",             # an idle part's every block: MATH's slot, WAVE's frame (eng_idx: the segment calls it)
+    # (cpufix) FUNC's library (v1.1b12) a block at a time, every voice's every block: its runners (the block one, its
+    # calls with a state, the sample loop y's programs take), the calls' own code and helpers, the formula's way in, the
+    # 64-bit products' helpers (core.h); was all in the flash (the FM-1: a FUNC part ~0.5 ms a block)
+    "fvm_run", "fvm_func_run", "fvm_func_sblk", "fvm_func_sop", "fvm_func_nloc", "fvm_lib_blk",
+    "fl_inc", "fl_incc", "fl_e2", "fl_pow", "fl_line", "fl_mq", "osc_saw", "blep",
+    "mul64", "umul64", "mul64_sh15",
+    "fvm_music", "fvm_music_env", "fvm_music_tone",   # (cpufix: what FUNC calls a sample at a time, every recipe's: the
+    "fvm_op1", "fu_music", "fu_eu", "fvm_eu", "sine_i")   # music calls, the operators, the groove's, the sine)
 # (engopt) fx_rest out (432 B: it runs where the buses have nothing to do, its CPU not wanted) and dly_wow_adv (154 B,
 # two sines a block): their room for the GRAIN delay's constants held in fx_buses (fx.c grk_set, gr_one)
 

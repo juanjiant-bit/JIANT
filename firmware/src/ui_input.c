@@ -1406,14 +1406,14 @@ static void fit_ui_edit(track_t *t, int16_t *param, int16_t value)
     if (t->seq_pos < 0x7FFFFFFFu) t->seq_idx %= (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP);
     now = step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), t->seq_idx);
     if (t->seq_pos < 0x7FFFFFFFu) {
-        uint32_t pos = old ? (uint32_t)((uint64_t)t->seq_pos * now / old) : 0u;
+        uint32_t pos = old ? (uint32_t)(umul64(t->seq_pos, now) / old) : 0u;
         t->seq_pos = pos < now ? pos : now - 1u;
         t->ext = 0;
     }
     if (oldghost) {
         lv.gidx[ti] %= (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP);
         now = step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), lv.gidx[ti]);
-        uint32_t pos = (uint32_t)((uint64_t)lv.gpos[ti] * now / oldghost);
+        uint32_t pos = (uint32_t)(umul64(lv.gpos[ti], now) / oldghost);
         lv.gpos[ti] = pos < now ? pos : now - 1u;
     }
     fm1_irq_on();
