@@ -328,10 +328,15 @@ static void web_frame(void)
 static float ring[RING * 2];
 static uint32_t ring_w, ring_r, web_samples_due;
 
+#include "bt_sim.h"
+static uint32_t web_bt_on, web_bt_seed;                 /* (SWARM) the simulated swarm (bt_sim.h): on, its seed */
+static int32_t web_bt_hand = -1;                        /* .. the first device's closeness held (-1: it drifts) */
 /* one millisecond of the device: the clock, the audio halves due by now, the main loop */
 static void web_ms(void)
 {
     fm1_ms++;
+    if (web_bt_on && !(fm1_ms % 10u))                   /* (bt.c fl_bt_step's pace) */
+        bt_sim(web_bt_seed, fm1_ms, web_bt_hand);
     web_ticks += 1000u * FM1_TICKS_PER_US;
     web_samples_due += FS;
     if (web_stems_on && !fx_stems)                        /* (studio) the stems on while Studio records them (the menu's */
@@ -418,7 +423,14 @@ EXPORT uint8_t *web_nor(void) { return nor; }
 EXPORT uint32_t web_nor_size(void) { return sizeof nor; }
 EXPORT void web_nor_erase(void) { memset(nor, 0xFF, sizeof nor); }
 EXPORT uint32_t web_flash_writes_count(void) { return web_flash_writes; }
-EXPORT void web_seed(uint32_t s) { web_seed_v = s; }   /* (JIANT 0.4) the session's macros: a seed of the page's */
+EXPORT void web_seed(uint32_t s) { web_seed_v = s; }
+EXPORT void web_bt_sim(uint32_t on, uint32_t seed, int32_t hand)   /* (SWARM) the simulated swarm; off: no devices */
+{
+    web_bt_on = on; web_bt_seed = seed; web_bt_hand = hand;
+    if (!on) memset(&fl_bt, 0, sizeof fl_bt);
+    else bt_sim(seed, fm1_ms, hand);                  /* (at once: the reply reads it) */
+}
+EXPORT uint32_t web_bt_read(uint32_t i) { return i < FL_BTN ? fl_bt.px[i] | (uint32_t)(fl_bt.id[i] != 0) << 16 : fl_bt.near | (uint32_t)fl_bt.n << 16; }   /* (JIANT 0.4) the session's macros: a seed of the page's */
 EXPORT void web_boot(void)
 {
     if (!web_booted)

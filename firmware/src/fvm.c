@@ -586,6 +586,8 @@ static uint32_t fvm_call(fvm_cc_t *c, uint32_t id, uint32_t *ar)
 static uint32_t fvm_lib_call(fvm_cc_t *c, uint32_t id)
 {
     uint32_t ar = FVM_LIB[id].ar, na = 0, k, x[3] = {0, 0, 0}, v = 0;
+    fvm_ws(c);
+    if (id == FL_BT && fvm_ch(c) == ')') x[0] = fvm_num(c, FT_INT, ~0u), na = 1, ar = 0;   /* (bt(): the nearest) */
     for (k = 0; k < 4u && (ar >> 2u * k) & 3u; k++) {
         uint32_t ty = (ar >> 2u * k) & 3u;
         if (k && !fvm_eat(c, ",")) { fvm_fail(c, FE_ARGS); return 0; }

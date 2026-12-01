@@ -730,8 +730,8 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
     v->ph[1] = tmc.lw ? tmc.wn + (tmc.iw < n) : ts;
 }
 
-#define MATH_FUNC_DEFAULT_TEXT "func{let bt=P%64;let r=bt*(1<<int(D*2.99));return sat(chord(\"0573\"[int(bt/8)]+n-60,bt%8,A)*.5+note(\"0247\"[int(r)]+n-48,r%1,A)*.5+(int(bt)-8<40)*(kick(bt%1)*.75+snare((bt+1)%(2-(B>.5)))*.5+hat(bt*(2<<int(C*2.99))%1)*.75));}"
-#define MATH_FUNC_BEAT_TEXT "func{let bt=P%32;let st=int(bt*4);return sat(note(n-24+(st^(st>>2))%5*3,bt*4%1,A)*.8+(bt<24)*(kick(bt%4%((\"324\"[int(D*2.99)]-48)*.5))*.8+snare((bt+1)%(2-(B>.5)))*.4+hat(bt*(2<<int(C*2.99))%1)*.6));}"
+#define MATH_FUNC_DEFAULT_TEXT "func{let bq=P%64;let r=bq*(1<<int(D*2.99));return sat(chord(\"0573\"[int(bq/8)]+n-60,bq%8,A)*.5+note(\"0247\"[int(r)]+n-48,r%1,A)*.5+(int(bq)-8<40)*(kick(bq%1)*.75+snare((bq+1)%(2-(B>.5)))*.5+hat(bq*(2<<int(C*2.99))%1)*.75));}"
+#define MATH_FUNC_BEAT_TEXT "func{let bq=P%32;let st=int(bq*4);return sat(note(n-24+(st^(st>>2))%5*3,bq*4%1,A)*.8+(bq<24)*(kick(bq%4%((\"324\"[int(D*2.99)]-48)*.5))*.8+snare((bq+1)%(2-(B>.5)))*.4+hat(bq*(2<<int(C*2.99))%1)*.6));}"
 /* (BYTE 0.16, FORM 4's first recipes, the owner's references 12 and 4, docs/FORM-REFERENCIAS.md) GROWL: two formants by
  * sync on the note's cycle, a trapezoid wobble moving the vowel (A the vowel, B the wobble 1/4 .. 1/16, C the drive),
  * the notes from a table fused by the seed (D) and the section, its action eu(): two euclidean rhythms drawn and joined.

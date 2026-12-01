@@ -166,7 +166,7 @@ export const GEN = (() => {
     if (b[2]) return b[0] === "ARPEG" ? [0, sc[2 % sc.length], sc[4 % sc.length], 12] : b[2].slice();
     return [0, sc[1], sc[2], sc[3 % sc.length], sc[4 % sc.length], sc[3 % sc.length], sc[2], sc[1]];
   }
-  const ageOf = (rate) => rate === 4 ? "bt*4%1" : rate === 2 ? "bt*2%1" : rate === 1 ? "bt%1" : "bt/2%1";
+  const ageOf = (rate) => rate === 4 ? "bq*4%1" : rate === 2 ? "bq*2%1" : rate === 1 ? "bq%1" : "bq/2%1";
   const stepOf = (rate) => rate === 4 ? "st" : rate === 2 ? "(st>>1)" : rate === 1 ? "(st>>2)" : "(st>>3)";
   const log2 = (x) => Math.round(Math.log2(x));
 
@@ -217,7 +217,7 @@ export const GEN = (() => {
     switch (filt) {
       case "CERRADO": return num(lerp(.25, .4, w));
       case "BARRIDO": return e;
-      case "LFO": return `(tri(bt/${pick(rng(Math.round(w * 97)), [2, 4, 8])})*.4+.6)`;
+      case "LFO": return `(tri(bq/${pick(rng(Math.round(w * 97)), [2, 4, 8])})*.4+.6)`;
       default: return num(lerp(.8, 1, w));
     }
   }
@@ -242,14 +242,14 @@ export const GEN = (() => {
     if (p === "drums") {
       if (tier >= 5) return null;
       const els = [], wd = w;
-      const kk = { "4X4": "kick(bt%1)", "MEDIO": "kick(bt%2)", "3-3-2": "kick(bt*2%3/2)", "EU": `kick(bt*2%1/2)*eu(st>>1,${Rt.seed})`, "EUK": `kick(bt*2%1/2)*((st>>1)*${Rt.k}%${Rt.n}<${Math.min(Rt.k, Rt.n - 1)})` }[tier >= 3 && /EU/.test(Rt.kick) ? "4X4" : Rt.kick] || "kick(bt%1)";
+      const kk = { "4X4": "kick(bq%1)", "MEDIO": "kick(bq%2)", "3-3-2": "kick(bq*2%3/2)", "EU": `kick(bq*2%1/2)*eu(st>>1,${Rt.seed})`, "EUK": `kick(bq*2%1/2)*((st>>1)*${Rt.k}%${Rt.n}<${Math.min(Rt.k, Rt.n - 1)})` }[tier >= 3 && /EU/.test(Rt.kick) ? "4X4" : Rt.kick] || "kick(bq%1)";
       els.push(["kick", kk]);
       if (tier < 4) {
-        const hh = { "8VOS": "hat(bt*2%1)", "CONTRA": "hat((bt+.5)%1)", "16VOS": "hat(bt*4%1/4)", "AZAR": `hat(bt*4%1/4)*(rnd(st+${Rt.seed})&3<${1 + Math.round(Rt.dens * 2)})` }[tier >= 2 && Rt.hat === "AZAR" ? "16VOS" : Rt.hat];
+        const hh = { "8VOS": "hat(bq*2%1)", "CONTRA": "hat((bq+.5)%1)", "16VOS": "hat(bq*4%1/4)", "AZAR": `hat(bq*4%1/4)*(rnd(st+${Rt.seed})&3<${1 + Math.round(Rt.dens * 2)})` }[tier >= 2 && Rt.hat === "AZAR" ? "16VOS" : Rt.hat];
         if (hh) els.push(["hat", `${hh}*${num(.35 + wd * .15)}`]);
       }
       if (tier < 3) {
-        const ss = { "2Y4": "snare((bt+1)%2)", "EN3": "snare((bt+2)%4)", "EU": `snare(bt*2%1/2)*eu(st>>1,${Rt.seed + 3})`, "REDOBLE": "snare(bt*4%1/4)*(st%16>11)" }[tier >= 2 && /EU|REDOBLE/.test(Rt.snare) ? "2Y4" : Rt.snare];
+        const ss = { "2Y4": "snare((bq+1)%2)", "EN3": "snare((bq+2)%4)", "EU": `snare(bq*2%1/2)*eu(st>>1,${Rt.seed + 3})`, "REDOBLE": "snare(bq*4%1/4)*(st%16>11)" }[tier >= 2 && /EU|REDOBLE/.test(Rt.snare) ? "2Y4" : Rt.snare];
         if (ss) els.push(["snare", `${ss}*${num(.6)}`]);
       }
       let d = els.map((e) => e[1]).join("+");
@@ -264,9 +264,9 @@ export const GEN = (() => {
       const cada = Hm.cada, color = /mayor|lidia|mixolidia|penta M/.test(M.escala) ? .6 : .3;
       const col = num(w > .7 ? (color > .5 ? .8 : .45) : color);
       let age, gate = "";
-      if (T.env === "PAD") age = cada === 2 ? "bt%2*2" : cada === 4 ? "bt%4" : "bt%8/2";
-      else if (T.env === "PLUCK") age = "(bt+.5)%1*2";
-      else { age = "bt*2%1/2"; if (tier === 0) gate = gateOf(Rt, "(st>>1)", 1); }
+      if (T.env === "PAD") age = cada === 2 ? "bq%2*2" : cada === 4 ? "bq%4" : "bq%8/2";
+      else if (T.env === "PLUCK") age = "(bq+.5)%1*2";
+      else { age = "bq*2%1/2"; if (tier === 0) gate = gateOf(Rt, "(st>>1)", 1); }
       let y = `chord(n-60+h,${age},${col})`;
       if (tier === 0 && T.tim !== "SENO") y = shapeOf(T.tim, y, w);
       const vol = num(T.tim === "SENO" ? .9 : .7);
@@ -324,15 +324,15 @@ export const GEN = (() => {
     const H = P.armonia, M = P.melodia, semis = progSemis(H.prog, M.escala), cs = log2(H.cada * 4);
     const L = H.cada * 4;
     const terms = [];
-    terms.push({ slot: "bt", kind: "def", d: ctx.swing ? `let bt=P%${L}-sin(P*2%1*.5)*${num(P.ritmo.swing / 4)}` : `let bt=P%${L}`, id: `let bt=P%${L}` });
-    terms.push({ slot: "st", kind: "def", d: "let st=int(bt*4)", id: "let st=int(bt*4)" });   /* (dropped below when one use) */
+    terms.push({ slot: "bq", kind: "def", d: ctx.swing ? `let bq=P%${L}-sin(P*2%1*.5)*${num(P.ritmo.swing / 4)}` : `let bq=P%${L}`, id: `let bq=P%${L}` });
+    terms.push({ slot: "st", kind: "def", d: "let st=int(bq*4)", id: "let st=int(bq*4)" });   /* (dropped below when one use) */
     const useH = Object.entries(parts).some(([k, t]) => t.needsH && act(k)), useG = Object.entries(parts).some(([k, t]) => t.needsG && act(k));
     if (useH) terms.push({ slot: "h", kind: "def", d: `let h="${semis.map(semiChar).join("")}"[st>>${cs}]`, id: "let h=48" });
     if (useG) terms.push({ slot: "g", kind: "def", d: `let g="${semis.map(ratioChar).join("")}"[st>>${cs}]`, id: "let g=36" });
     /* an envelope used twice or more (BARRIDO, two parts at one rate): a local, computed once */
     const envs = {}; for (const p of order) if (parts[p] && parts[p].env && act(p)) { const t = parts[p], n = (t.d + (t.fnDef || "")).split(t.env).length - 1; envs[t.env] = (envs[t.env] || 0) + n; }
     const names = ["e", "f"]; let ni = 0;
-    for (const [E, n] of Object.entries(envs)) if (n >= 2 && ni < names.length && /^\(1-|^sin\(|^\(bt/.test(E)) {
+    for (const [E, n] of Object.entries(envs)) if (n >= 2 && ni < names.length && /^\(1-|^sin\(|^\(bq/.test(E)) {
       const nm = names[ni++];
       terms.push({ slot: "env" + nm, kind: "def", d: `let ${nm}=${E}`, id: `let ${nm}=1.0` });
       for (const p of order) if (parts[p]) { parts[p].d = parts[p].d.split(E).join(nm); if (parts[p].fnDef) parts[p].fnDef = parts[p].fnDef.split(E).join(nm); }
@@ -342,12 +342,12 @@ export const GEN = (() => {
   }
   /* a local costs its definition (its own instructions and a SAVE) and a PUSH where used; written in place, its instructions
      each time. Each of st, h, g, e, f tried both ways: the cheaper, as the firmware counts (the same text otherwise) */
-  const ST_IN = [[/\(st>>1\)/g, "int(bt*2)"], [/\(st>>2\)/g, "int(bt)"], [/\(st>>3\)/g, "int(bt/2)"], [/\bst>>3\b/g, "int(bt/2)"], [/\bst>>4\b/g, "int(bt/4)"], [/\bst>>5\b/g, "int(bt/8)"], [/\bst\b/g, "int(bt*4)"]];
+  const ST_IN = [[/\(st>>1\)/g, "int(bq*2)"], [/\(st>>2\)/g, "int(bq)"], [/\(st>>3\)/g, "int(bq/2)"], [/\bst>>3\b/g, "int(bq/2)"], [/\bst>>4\b/g, "int(bq/4)"], [/\bst>>5\b/g, "int(bq/8)"], [/\bst\b/g, "int(bq*4)"]];
   function inlineLocal(terms, slot) {
     const k = terms.findIndex((t) => t.slot === slot); if (k < 0) return null;
     const def = terms[k], name = def.d.match(/^let (\w+)=/)[1], expr = def.d.slice(def.d.indexOf("=") + 1);
     const sub = (x) => { if (!x) return x; if (slot === "st") { for (const [re, r] of ST_IN) x = x.replace(re, r); return x; } return x.replace(new RegExp(`\\b${name}\\b(?!\\()`, "g"), /^[\w.]+$/.test(expr) || /^"[^"]*"\[[^\]]*\]$/.test(expr) ? expr : `(${expr})`); };
-    return terms.filter((t, i) => i !== k).map((t) => t.slot === "bt" ? t : { ...t, d: t.kind === "def" ? t.d.split("=")[0] + "=" + sub(t.d.slice(t.d.indexOf("=") + 1)) : sub(t.d), fnDef: sub(t.fnDef) });
+    return terms.filter((t, i) => i !== k).map((t) => t.slot === "bq" ? t : { ...t, d: t.kind === "def" ? t.d.split("=")[0] + "=" + sub(t.d.slice(t.d.indexOf("=") + 1)) : sub(t.d), fnDef: sub(t.fnDef) });
   }
   function optimize(terms, act) {
     const cost = (ts) => { const c = FV.compile(join(textOfTerms(ts, act))); return c.rc ? 999 + c.n : c.n; };

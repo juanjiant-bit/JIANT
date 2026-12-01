@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
 // (v1.1b12) FUNC's library for the editor: written by tools/gen_funclib_help.py from firmware/src/fvm_lib.c and
 // ui_name.c NM_LIB (the device's own help). Do not edit by hand.
-export const FUNCLIB_FAMS = ["OSC", "ENV", "SEQ", "FILT", "SAT", "SPACE", "SMP", "FEEDBACK", "BITS", "CHAOS"];
+export const FUNCLIB_FAMS = ["OSC", "ENV", "SEQ", "FILT", "SAT", "SPACE", "SMP", "FEEDBACK", "BITS", "CHAOS", "SWARM"];
 export const FUNCLIB = [
   { name: "nw", sig: "nw(n)", help: "fase de la nota MIDI n, en vueltas (desde el t de la voz)", fam: "OSC", state: 0, line: 0, cost: 35 },
   { name: "sw", sig: "sw(n)", help: "sierra sin aliasing (polyBLEP)", fam: "OSC", state: 0, line: 0, cost: 55 },
@@ -38,6 +38,9 @@ export const FUNCLIB = [
   { name: "lz", sig: "lz(s,a,b,c)", help: "Lorenz integrado por muestra: s velocidad, a sigma, b rho, c beta (un número del texto); x / 20", fam: "CHAOS", state: 3, line: 0, cost: 90 },
   { name: "ca", sig: "ca(r,x)", help: "autómata celular elemental regla r (0..255): la celda x&31, una generación cada 32 x; 0 / 1", fam: "BITS", state: 2, line: 0, cost: 28 },
   { name: "dk", sig: "dk(a)", help: "devuelve a; cada vez que la edad a vuelve a empezar (un golpe) dispara el DUCK de MASTER, como el bombo de DRUM; su parte no se duckea (dk(1): sólo eso)", fam: "SEQ", state: 1, line: 0, cost: 14 },
+  { name: "bt", sig: "bt(i)", help: "cercanía 0..1 del dispositivo Bluetooth i (0..3; bt() el más cercano), suavizada; BLUETOOTH AIR", fam: "SWARM", state: 1, line: 0, cost: 26 },
+  { name: "bn", sig: "bn()", help: "cuántos dispositivos hay cerca (0..4); INT", fam: "SWARM", state: 0, line: 0, cost: 12 },
+  { name: "bh", sig: "bh(i)", help: "un número propio 0..1 del dispositivo i (timbre, escala); 0 sin él", fam: "SWARM", state: 0, line: 0, cost: 22 },
 ];
 // the owner's 'definitiva' (87 BPM): a part each, RUN PLAY (the delay and the reverb its space)
 export const FUNCLIB_EXAMPLES = [

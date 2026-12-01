@@ -186,14 +186,14 @@ int main(int argc, char **argv)
 #else
 /* ---- the calls against the JS model */
 static const char *const NM[FL_N] = {"nw","sw","pl","ss","hm","fm","fo","cr","ev","du","pe","ag","hx","sq","sx","cd","hz",
-                                     "rf","rh","rb","sl","ds","th","at","ks","dl","wt","y","tw","fb","lg","lz","ca","dk"};
+                                     "rf","rh","rb","sl","ds","th","at","ks","dl","wt","y","tw","fb","lg","lz","ca","dk","bt","bn","bh"};
 /* each call's tolerance (raw Q16 units; hx, cd exact): the model's float against the device's fixed point (its sine
  * table, pitch_inc's sixteenths, the polynomials) */
 static const int32_t TOL[FL_N] = {
     /* nw */ 400, /* sw */ 2600, /* pl */ 2600, /* ss */ 2600, /* hm */ 400, /* fm */ 1600, /* fo */ 8, /* cr */ 24,
     /* ev */ 40, /* du */ 40, /* pe */ 40, /* ag */ 4, /* hx */ 0, /* sq */ 0, /* sx */ 0, /* cd */ 0, /* hz */ 200,
     /* rf */ 900, /* rh */ 900, /* rb */ 900, /* sl */ 4, /* ds */ 4, /* th */ 8, /* at */ 8, /* ks */ 900, /* dl */ 900,
-    /* wt */ 40, /* (B2: integer models, exact) */ 0, 0, 0, 0, 0, 0, /* dk */ 0};
+    /* wt */ 40, /* (B2: integer models, exact) */ 0, 0, 0, 0, 0, 0, /* dk */ 0, /* bt bn bh */ 0, 0, 0};
 static void calls_vs_model(void)
 {
     static char txt[64] = "xx" FLR_STR;
@@ -238,7 +238,7 @@ static void calls_vs_model(void)
         }
     }
     for (k = 0; k < FL_N; k++)
-        if (k != FL_Y && k != FL_DK)                 /* (y: the runner's, b2_checks; dk: dk_checks) */
+        if (k != FL_Y && k != FL_DK && k < FL_BT)   /* (y: b2_checks; dk: dk_checks; bt bn bh: bt_checks) */
         ok(n[k] && !bad[k], "%s against the JS model: %u values, the worst %.5f off (tolerance %.5f)", NM[k], n[k],
            worst[k] / 65536.0, TOL[k] / 65536.0);
     dw_have = 0;
@@ -629,6 +629,67 @@ static void dk_checks(void)
     duck_g0 = duck_g1 = 32767;
     quiet_all();
 }
+/* ---- (SWARM as a formula input) bt bn bh: the audio reads fl_bt only; bounded, smoothed, 0 with none; the emulator's
+ * simulated swarm the same for the same seed */
+#include "../web/emu/bt_sim.h"
+static void bt_checks(void)
+{
+    static fvm_full_t f;
+    static int32_t y1[400 * FVM_BLK], l1[FL_ST];
+    static int16_t L1[FL_LINE];
+    static uint8_t snap[sizeof fl_bt], tap[sizeof fl_tap];
+    uint32_t i, k, okb = 1, oks = 1, same = 1, moved = 0;
+    int32_t step = 0;
+    ok(!compile_with("func{return sin(w)*bt()+bt(2)*bh(1)+fix(bn());}", 1, &f) && f.p.lib == 1u + 2u && !(f.p.lib & FL_FULL) &&
+       compile_with("func{return bt(1,2);}", 1, &f) == FE_ARGS && compile_with("t*bt()", 1, &f) == FE_NAME &&
+       compile_with("func{let bn=1;return bn;}", 1, &f) == FE_NAME,
+       "bt() bt(i) bn() bh(i) compile in FUNC (bt: a word a call, the voice's rate), reserved; MATH has them not (its RAM runner)");
+    memset(&fl_bt, 0, sizeof fl_bt);                 /* BLUETOOTH OFF, nobody around */
+    compile_with("func{return bt()+bt(0)+bt(3)+bt(9)+bh(0)+bh(7)+fix(bn())+sin(w)*0;}", 1, &f);
+    b2_run(&f.p, 20, 0, y1, l1, L1);
+    for (i = 0; i < 20u * FVM_BLK; i++) okb &= y1[i] == 0;
+    ok(okb, "BLUETOOTH OFF, no devices: bt() bt(i) bh(i) bn() all 0 (out of range too): a formula stays silent-safe");
+    memcpy(tap, &fl_tap, sizeof tap);
+    compile_with("func{return bt()*2-bt(1)+bt(2);}", 1, &f);
+    for (k = 0; k < 400u; k++) {                     /* the swarm moving (the main loop's 10 ms), the program a block */
+        static fvm_scratch_t sc;
+        fvm_env_t e;
+        int32_t prev = k ? y1[k * FVM_BLK - 1u] : 0;
+        if (!(k % 14u)) bt_sim(7u, k * 10u * 30u, k > 200u ? 32767 : -1);
+        memcpy(snap, &fl_bt, sizeof snap);
+        memset(&e, 0, sizeof e);
+        b2_arrays(k, 0);
+        e.arr[FA_T] = b2T; e.arr[FA_W] = b2W; e.arr[FA_BEAT] = b2P; e.ls = l1; e.line = L1;
+        fvm_func_run(&f.p, &e, &sc, FVM_BLK, (uint32_t *)y1 + k * FVM_BLK);
+        same &= !memcmp(snap, &fl_bt, sizeof snap);
+        for (i = 0; i < FVM_BLK; i++) {
+            int32_t v = y1[k * FVM_BLK + i], d = v - (i ? y1[k * FVM_BLK + i - 1u] : prev);
+            oks &= v >= -65536 && v <= 3 * 65536;
+            d = d < 0 ? -d : d;
+            step = d > step ? d : step;
+        }
+        moved |= y1[k * FVM_BLK] != y1[0];
+    }
+    ok(same && !memcmp(tap, &fl_tap, sizeof tap), "the audio only reads fl_bt (unchanged by 400 blocks of runs; fl_tap untouched)");
+    ok(oks && moved && step < 3000, "bounded (bt 0..1), moving with the swarm (a device coming and going), smoothed: the largest step a sample %.4f "
+       "(a jump of the whole range glides over ~5 ms)", step / 65536.0);
+    {
+        uint8_t a[sizeof fl_bt], b[sizeof fl_bt];
+        uint32_t n2 = 0, n3 = 0, nz = 1;
+        bt_sim(42u, 123456u, -1); memcpy(a, &fl_bt, sizeof a);
+        bt_sim(43u, 123456u, -1);
+        bt_sim(42u, 123456u, -1); memcpy(b, &fl_bt, sizeof b);
+        for (k = 0; k < 6000u; k++) {                /* 60 s: two to three devices, the third coming and going */
+            bt_sim(42u, k * 10u, -1);
+            n2 += fl_bt.n == 2u; n3 += fl_bt.n == 3u;
+            nz &= fl_bt.near <= 32767u && fl_bt.id[0] && fl_bt.id[1] && fl_bt.id[0] != fl_bt.id[1];
+        }
+        bt_sim(42u, 5000u, 32767);
+        ok(!memcmp(a, b, sizeof a) && n2 && n3 && nz && fl_bt.px[0] == 32767u && fl_bt.near == 32767u,
+           "the emulator's simulated swarm: the same seed and time the same devices; 2 or 3 of them, ids stable; the hand holds the first");
+    }
+    memset(&fl_bt, 0, sizeof fl_bt);
+}
 
 int main(void)
 {
@@ -640,6 +701,7 @@ int main(void)
     back_compat();
     b2_checks();
     dk_checks();
+    bt_checks();
     printf("funclib: %s\n", fails ? "FAILED" : "all ok");
     return fails != 0;
 }

@@ -272,6 +272,21 @@ export function mountFunc(root, env) {
               part: "lead", vary: 30, morph: {}, ten: {}, recent: { FUNC: [], BYTE: [], FLOAT: [] }, recentF: { FUNC: [], BYTE: [], FLOAT: [] } };
   const $ = {};
   const el = h;
+  /* (SWARM) bt() bn() bh() without a radio: the firmware's simulated swarm (web/emu/bt_sim.h) in both instances (the
+     page's and ESCUCHAR's), three devices drifting near and far; the slider holds the first one (the hand over the antenna) */
+  function btSwarm() {
+    const on = el("input", { type: "checkbox", "data-bt-sim": "", "aria-label": "Enjambre Bluetooth simulado" });
+    const hand = el("input", { type: "range", min: "-1", max: "100", value: "-1", "data-bt-hand": "", "aria-label": "Cercanía del primero (-1: deriva)" });
+    const info = el("small", { "data-bt-info": "" }, "apagado: bt() bn() bh() dan 0");
+    const send = async () => {
+      const m = { type: "bt-sim", on: on.checked, seed: 1, hand: +hand.value < 0 ? -1 : Math.round(+hand.value * 327.67) };
+      const r = await env.ask(m).catch(() => null);
+      if (S.prev) await S.prev.ask(m).catch(() => {});
+      info.textContent = !on.checked ? "apagado: bt() bn() bh() dan 0" : r && r.dev ? `${r.dev[4] >>> 16} cerca · el más cercano ${Math.round((r.dev[4] & 0xFFFF) / 327.67)} %${+hand.value < 0 ? "" : " (mano)"}` : "encendido";
+    };
+    on.onchange = send; hand.oninput = send;
+    return el("div", { class: "gp-bt" }, el("h4", {}, "ENJAMBRE BT (SIMULADO)"), el("label", {}, on, " encendido"), el("label", {}, "mano ", hand), info);
+  }
   const btn = (cls, label, fn, attrs = {}) => el("button", { type: "button", class: cls, onclick: (e) => run(() => fn(e)), ...attrs }, ...[].concat(label));
   const rnd = () => (((env.random || Math.random)() * 1e9) >>> 0) || 1;   // (a seed: the test gives env.random a fixed series)
   let UIDN = Date.now() % 1e8;
@@ -776,7 +791,8 @@ export function mountFunc(root, env) {
           () => { const a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + c.name + (c.sig === c.name ? "" : "(") + ta.value.slice(ta.selectionEnd ?? a); ta.focus && ta.focus(); },
           { "data-call": c.name }))]),
       el("h4", {}, "EJEMPLOS · DEFINITIVA (87 BPM, RUN PLAY)"),
-      ...FUNCLIB_EXAMPLES.map((x) => btn("", [el("span", {}, x.name), el("small", {}, x.text.slice(0, 60) + "…")], () => { ta.value = x.text; }, { "data-example": x.name })));
+      ...FUNCLIB_EXAMPLES.map((x) => btn("", [el("span", {}, x.name), el("small", {}, x.text.slice(0, 60) + "…")], () => { ta.value = x.text; }, { "data-example": x.name })),
+      btSwarm());
     $.editBox.replaceChildren(ta, err, lib, el("div", { class: "gp-g2" },
       btn("gp-btn th", "USAR ESTE TEXTO", async () => {
         const text = ta.value.trim(), c = await check(text);

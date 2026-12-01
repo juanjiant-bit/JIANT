@@ -22,7 +22,7 @@ En las páginas del motor:
 Este es el programa real del preset, editable y dentro del límite de 255 caracteres:
 
 ```c
-func{let bt=P%64;let r=bt*(1+int(D*3));return sat(chord(n-12+"0573"[int(bt/8)]-48,bt%8,A)*.5+note(n+"0247"[int(r)]-48,r%1,A)*.5+(bt>8&&bt<48)*(kick(bt%1)*.75+snare((bt+1)%(2-B))*.5+hat(bt*(2+int(C*3)*2)%1)*.75));}
+func{let bq=P%64;let r=bq*(1+int(D*3));return sat(chord(n-12+"0573"[int(bq/8)]-48,bq%8,A)*.5+note(n+"0247"[int(r)]-48,r%1,A)*.5+(bq>8&&bq<48)*(kick(bq%1)*.75+snare((bq+1)%(2-B))*.5+hat(bq*(2+int(C*3)*2)%1)*.75));}
 ```
 
 El ciclo tiene 64 beats. Una tabla cambia la armonía cada ocho beats; otra da las notas de la melodía. La batería entra después del beat 8 y sale en el 48. Todo esto está escrito en la expresión: no hay una canción fija escondida en los helpers de C. A 120 BPM, el ciclo dura 32 segundos.
@@ -37,7 +37,7 @@ El ciclo tiene 64 beats. Una tabla cambia la armonía cada ocho beats; otra da l
 ## BEAT: patrones derivados de operaciones
 
 ```c
-func{let bt=P%32;let st=int(bt*4);return sat(note(n-24+(st^(st>>2))%5*3,bt*4%1,A)*.8+(bt<24)*(kick(bt%(1.5+D*.5))*.8+snare((bt+1)%(2-B))*.4+hat(bt*(2+int(C*3)*2)%1)*.6));}
+func{let bq=P%32;let st=int(bq*4);return sat(note(n-24+(st^(st>>2))%5*3,bq*4%1,A)*.8+(bq<24)*(kick(bq%(1.5+D*.5))*.8+snare((bq+1)%(2-B))*.4+hat(bq*(2+int(C*3)*2)%1)*.6));}
 ```
 
 Aquí XOR, desplazamientos y restos producen las notas, sin una tabla de melodía. La percusión deja espacio en el último cuarto del ciclo. A modifica los armónicos del bajo; B, la caja; C, los hats; D mueve el periodo del bombo entre 1,5 y 2 beats. Los cuatro controles también son destinos de la matriz de modulación.
@@ -66,7 +66,7 @@ Los helpers no consumen palabras de estado. Su presupuesto es de **ocho componen
 
 ## Funciones propias y memoria
 
-El lenguaje mantiene las expresiones de BYTE, tablas de caracteres, comparaciones, ternarias, operaciones de bits y llamadas como sin/tri/sqr/saw, ph, lp, hp y rnd. `sin()` usa vueltas. Los nombres de builtins y controles están reservados; por ejemplo, usar `bt` en lugar de declarar `b`.
+El lenguaje mantiene las expresiones de BYTE, tablas de caracteres, comparaciones, ternarias, operaciones de bits y llamadas como sin/tri/sqr/saw, ph, lp, hp y rnd. `sin()` usa vueltas. Los nombres de builtins y controles están reservados; por ejemplo, usar `bq` en lugar de declarar `b`.
 
 ```c
 func{state q;fn tone(z)=sin(z)+q*.4*sin(z*2);q=q+(A-q)*.002;return tone(w);}
@@ -82,7 +82,7 @@ func{fn partial(z)=sin(w*z)*.1;return partial(1)+partial(3)+partial(5)+partial(7
 
 ## La librería (v1.1b12)
 
-34 llamadas para diseñar sonido dentro de FUNC (no en MATH), en punto fijo (27 + las 6 de B2: `y tw fb lg lz ca`, que corren a la
+37 llamadas para diseñar sonido dentro de FUNC (no en MATH), en punto fijo (27 + las 6 de B2: `y tw fb lg lz ca`, que corren a la
 velocidad completa salvo `lg lz`). Un programa que usa alguna de las 27 corre a 22 kHz,
 por bloques: sus llamadas saben la frecuencia de muestreo. Las que tienen estado (`rf rh rb sl ds ks dl`) guardan hasta
 16 palabras por voz en la línea COMB de la parte; con FILTER en COMB o METAL quedan mudas. Un programa de la librería no
@@ -101,6 +101,7 @@ puede usar `state` (usá `sl`, `ds` o los filtros). Sus nombres están reservado
 | BITS (B2) | `fb(x,b)` `x` como float32 con sólo `b` bits de mantisa (0..23; 0: octavas): el ida y vuelta float→bits→float, en punto fijo el mismo resultado · `ca(r,x)` autómata celular elemental regla `r`: la celda `x&31` (0/1), una generación nueva cada 32 `x` (`ca(30,int(P*4))` ritmo, `ca(90,t>>5)` onda) |
 | CHAOS (B2) | `lg(r)` mapa logístico `x·r·(1−x)` por muestra (0..1; caos de 3.57 a 4) · `lz(s,a,b,c)` Lorenz por muestra (`s` velocidad, `a` σ, `b` ρ, `c` β un número del texto; da x/20): `lz(1,10,28,2.667)` |
 | DUCK | `dk(a)` devuelve `a` y, cada vez que la edad `a` vuelve a empezar (un golpe nuevo), dispara el **DUCK** de MASTER como el bombo de DRUM; su parte no se duckea (`x*dk(1)`: sólo eso). Bombo con ducking: `let z=dk(ag(0x8888,4));` y MASTER > DUCK / REL |
+| SWARM | Con MENU > SYSTEM > BLUETOOTH en **AIR** (el escáner): `bt()` la cercanía 0..1 del dispositivo más cercano (o del celular conectado en ON: PROX), `bt(i)` la del dispositivo `i` (0..3: cada uno guarda su lugar mientras se lo oye, 3 s), `bn()` cuántos hay (INT), `bh(i)` un número propio 0..1 de cada uno (para su timbre o su escala). Suavizados muestra a muestra; sin Bluetooth o sin nadie, 0. Ej.: `rf(saw(w),300+bt()*4000,.7)` (el corte por cercanía), `nw(48+sx("02479",bn()+P))` (una escala que camina con la gente), `sin(w*(1+int(bh(0)*4)))*bt(0)` (cada dispositivo su timbre). En MATH BYTE/FLOAT no (su máquina corre en la RAM, sin lugar): ahí la matriz con PROX a A..D. En el emulador: ENJAMBRE BT (SIMULADO) en la librería, tres dispositivos que se acercan y se alejan y un deslizador para la mano |
 
 **Dos velocidades (B2).** El compilador decide solo: un programa que lee los bits de `t` (lee `t` y usa `& | ^ << >> ~`)
 o que usa `y tw fb ca` corre a la velocidad completa (44.1 kHz, cada `t`, nada a medias); el resto de los programas con

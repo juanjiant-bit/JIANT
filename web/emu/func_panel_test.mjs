@@ -397,7 +397,7 @@ await tab("BYTE");
   check(`GENERAR after a hand one: the generator again (${cur().fam})`, !cur().hand && !!cur().fam && takes("BYTE", text()));
 }
 
-// (v1.1b12) FUNC's library beside EDITAR's text: its 34 calls listed (B2: y tw fb lg lz ca; dk), a click writes the name and ( at the cursor, a
+// (v1.1b12) FUNC's library beside EDITAR's text: its 37 calls listed (B2: y tw fb lg lz ca; dk; SWARM: bt bn bh), a click writes the name and ( at the cursor, a
 // program using them compiled by the firmware and taken by hand
 await tab("FUNC");
 {
@@ -405,7 +405,15 @@ await tab("FUNC");
   const ta = q("data-edit"), calls = root.querySelectorAll("[data-call]");
   ta.value = "func{return *.5;}"; ta.selectionStart = ta.selectionEnd = 12;
   q("data-call", "sw").click(); await idle();
-  check(`EDITAR FUNC: the library listed (${calls.length} calls), a click writes "sw(" at the cursor (${ta.value})`, calls.length === 34 && ta.value === "func{return sw(*.5;}");
+  check(`EDITAR FUNC: the library listed (${calls.length} calls), a click writes "sw(" at the cursor (${ta.value})`, calls.length === 37 && ta.value === "func{return sw(*.5;}");
+  const on = q("data-bt-sim"), hand = q("data-bt-hand"), info = q("data-bt-info");
+  on.checked = true; on.onchange(); await sleep(300);
+  const t1 = info.textContent;
+  hand.value = "100"; hand.oninput(); await sleep(300);
+  const t2 = info.textContent;
+  on.checked = false; on.onchange(); await sleep(300);
+  check(`EDITAR FUNC: the simulated Bluetooth swarm on (${t1}), the hand holding the first near (${t2}), off (${info.textContent})`,
+    /^[23] cerca/.test(t1) && /100 % \(mano\)/.test(t2) && /apagado/.test(info.textContent));
   ta.value = "func{let z=ag(0x8888,4);return rf(sw(n+sx(\"0c07\",P*2)),900,.8)*du(z,4,3)*.5;}"; await press("data-act", "use");
   check(`.. a program with the library's calls compiles in the firmware and is taken by hand`, cur().hand && text().startsWith("func{let z=ag("));
 }

@@ -36,7 +36,8 @@
 enum { FL_NW, FL_SW, FL_PL, FL_SS, FL_HM, FL_FM, FL_FO, FL_CR, FL_EV, FL_DU, FL_PE, FL_AG, FL_HX, FL_SQ, FL_SX, FL_CD,
        FL_HZ, FL_RF, FL_RH, FL_RB, FL_SL, FL_DS, FL_TH, FL_AT, FL_KS, FL_DL, FL_WT,
        FL_Y, FL_TW, FL_FB, FL_LG, FL_LZ, FL_CA,    /* (B2: the owner's "errors are material" calls) */
-       FL_DK, FL_N };                              /* (the kick's DUCK from a FUNC part) */
+       FL_DK,                                      /* (the kick's DUCK from a FUNC part) */
+       FL_BT, FL_BN, FL_BH, FL_N };                /* (SWARM: the devices around, fl_bt) */
 /* each: its name, its arguments (two bits each, the first lowest: 1 FIX, 2 INT, 3 a string, lz's fourth a number written
  * in the text), its state words, its flags (1 reads t, 2 reads P, 4 its result INT, 8 the line, 16 the full rate: the
  * program runs at FS, never at half, fvm_prog_t full; 32 y: the program a sample at a time, its result kept) */
@@ -47,12 +48,22 @@ static const struct { char nm[2]; uint8_t ar, st, fl; } FVM_LIB[FL_N] = {
     {{'r','h'},21,2,0}, {{'r','b'},21,2,0}, {{'s','l'},5,1,0}, {{'d','s'},5,2,0}, {{'t','h'},1,0,0}, {{'a','t'},1,0,0},
     {{'k','s'},21,1,8}, {{'d','l'},21,1,8}, {{'w','t'},22,0,0},
     {{'y',0},0,1,48}, {{'t','w'},1,1,20}, {{'f','b'},9,0,16}, {{'l','g'},1,1,0}, {{'l','z'},213,3,0}, {{'c','a'},10,2,20},
-    {{'d','k'},1,1,0},
+    {{'d','k'},1,1,0}, {{'b','t'},2,1,0}, {{'b','n'},0,0,4}, {{'b','h'},2,0,0},
 };
 /* (DUCK from FUNC) dk(a): a, and a kick of MASTER > DUCK each time the age a starts again (a new hit: it falls), as a
  * DRUM part's kick does (eng_drum.c); its part not ducked itself (fx.c duck_sk, set as its program is published) */
 static volatile uint8_t duck_hit;
 static uint8_t duck_sk __attribute__((section(".lowbuf")));   /* the parts a dk() kicks with: DUCK leaves them */
+/* (SWARM, the owner's choice: JIANT FM's swarm as a formula input) the Bluetooth devices around, while MENU > SYSTEM >
+ * BLUETOOTH is AIR (its scanner): each advertisement heard (the radio's interrupt, eng_input.c bt_air_tap) into fl_tap
+ * (FL_BTN slots: a device keeps its slot while heard, 3 s; a new one a free slot or the longest unheard); the main loop
+ * (bt.c fl_bt_step, every 10 ms) turns them into fl_bt: each slot's closeness 0..32767 (the RSSI level as PROX's FAR /
+ * NEAR points map it, or a fixed range when not calibrated; smoothed), the nearest (with ON's link: PROX itself), the
+ * count, the ids. The audio only reads fl_bt (bt() smooths it again a sample at a time in its voice's word). BLUETOOTH
+ * OFF, no devices: all 0. The emulator writes fl_bt from its simulated swarm (web/emu/bt_sim.h) */
+#define FL_BTN 4u
+static struct { uint32_t id[FL_BTN]; uint16_t ms[FL_BTN]; uint8_t lv[FL_BTN]; } fl_tap __attribute__((section(".lowbuf")));
+static struct { uint32_t id[FL_BTN]; uint16_t px[FL_BTN], near; uint8_t n; } fl_bt __attribute__((section(".lowbuf")));
 static int fvm_lib_find(const char *s)                  /* the call named s (-1: none; y alone a single letter) */
 {
     if (!s[0] || (s[1] && s[2]))
@@ -363,6 +374,15 @@ static __attribute__((minsize)) int32_t fl_one(uint32_t id, uint32_t ua, uint32_
             st[0] = a;
         }
         return a;
+    case FL_BT:                                         /* a device's closeness (-1: the nearest), smoothed (~5 ms) */
+        y = (int32_t)(a < 0 ? fl_bt.near : ua < FL_BTN ? fl_bt.px[ua] : 0u) * 2;
+        if (st)
+            y = st[0] += (y - st[0]) >> (8u - e->sh);
+        return y;
+    case FL_BN:
+        return fl_bt.n;
+    case FL_BH:                                         /* a device's own number 0 .. 1 (0: none) */
+        return ua < FL_BTN && fl_bt.id[ua] ? (int32_t)(fvm_hash(fl_bt.id[ua]) >> 16) : 0;
     case FL_Y:                                          /* the program's last result (fvm_func_run keeps it) */
         return st ? st[0] : 0;
     case FL_TW:                                         /* a time of the voice's own: a advances it a sample (Q8 kept) */

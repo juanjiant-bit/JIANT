@@ -79,7 +79,9 @@ export const FVM = (() => {
     /* (B2) y (a name: the last result, the voice's word 15), tw fb lg lz (its fourth N: a number of the text, Q8.8) ca */
     ["y", "", 0], ["tw", "F", 1, 1], ["fb", "FI", 0], ["lg", "F", 1], ["lz", "FFFN", 3], ["ca", "II", 2, 1],
     /* (DUCK) dk(a): a, a kick of MASTER > DUCK at each new hit; its part not ducked */
-    ["dk", "F", 1]];
+    ["dk", "F", 1],
+    /* (SWARM) bt(i) a device's closeness (bt(): the nearest), bn() how many, bh(i) a device's own number */
+    ["bt", "I", 1], ["bn", "", 0, 1], ["bh", "I", 0]];
   const LIB_FULL = new Set(["y", "tw", "fb", "ca"]);   /* (fvm_lib.c flag 16: the full rate) */
   const libFind = (nm) => LIB.findIndex((x) => x[0] === nm);
   const FM = { STK: 0, IMM: 1, UNI: 2, ARR: 3, LOCAL: 4, STATE: 5 };
@@ -175,8 +177,9 @@ export const FVM = (() => {
       }
     }
     function libCall(id) {                             /* (fvm.c fvm_lib_call) its '(' taken */
-      const L = LIB[id], x = [0, 0, 0]; let na = 0, v = 0;
-      for (let k = 0; k < L[1].length; k++) {
+      const L = LIB[id], x = [0, 0, 0]; let na = 0, v = 0, ar = L[1];
+      ws(); if (L[0] === "bt" && ch() === 41) { x[0] = num(FT_INT, 0xFFFFFFFF); na = 1; ar = ""; }   /* (bt(): the nearest) */
+      for (let k = 0; k < ar.length; k++) {
         if (k && !eat(",")) { fail(3); return 0; }
         ws();
         if (L[1][k] === "N") {
