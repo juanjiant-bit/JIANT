@@ -157,6 +157,8 @@ typedef struct {
     uint8_t vis[5];                            /* (visgen) HOME > VIS's song (ui_vis.c vis_id): GEN's seed (2), its genre + 1
                                                 * (0: not GEN's), energy, the recipe byte (OCT+): 'V' 'S' after 'F' 'X',
                                                 * when set (absent: 0) */
+    int8_t fsp[NTRK];                          /* (v1.1b12 speed) the FUNC and MATH parts' SPEED (fp_kp[FK_SPEED]): 'F' 'S' after 'H' 'V',
+                                                * when not all 0 (absent: 0, 1X; an older firmware stops before it) */
     int8_t dwt;                                /* (FEEDBK) the DRUM-W kit's TONE (drumx_voice.c dw_ktone, -64..63): 'D' 'B'
                                                 * after 'V' 'S', always; absent (a project of before, its EDIT 3 WAVE):
                                                 * its DRUM part's WAVE - 64, that part's EDIT 3 (FEEDBK) 0 */
@@ -684,7 +686,8 @@ static uint32_t proj_packed_size(const project_t *q)
     for (i = 0; i < 8u; i++) n += str_len(q->dx_text[i]);
     n += proj_xm((project_t *)(uintptr_t)q, 0, 0, 0);   /* (V10.7.30) BALANCE, NOISE; (V10.7.33) CRUSH */
     n = proj_blk(0, n, 0, q->ott, sizeof q->ott, proj_ott_on(q));   /* (BYTE ott) */
-    return proj_blk(0, n, 0, q->gt, sizeof q->gt, PB_ANY) + 2u;   /* (v1.1b7) GATE; (v1.1b9) 'H' 'V' */
+    n = proj_blk(0, n, 0, q->gt, sizeof q->gt, PB_ANY) + 2u;   /* (v1.1b7) GATE; (v1.1b9) 'H' 'V' */
+    return proj_blk(0, n, 0, q->fsp, sizeof q->fsp, PB_ANY);   /* (v1.1b12 speed) */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -903,6 +906,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
                                                          * firmware stops before it: both off there) */
     b[pos++] = 'H'; b[pos++] = 'V';                     /* (v1.1b9) HIVE's knobs the redesign's, always, after them (none:
                                                          * a project of before, its HIVE parts converted: eng_hive.c hv_migrate) */
+    pos = proj_blk(b, pos, PB('F', 'S'), q->fsp, sizeof q->fsp, PB_ANY);   /* (v1.1b12 speed) FUNC's SPEED, after it */
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1242,6 +1246,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     memset(q->fbl, 64, sizeof q->fbl);
     memset(q->fmo, 0, sizeof q->fmo);
     memset(q->fxr, 0, sizeof q->fxr);
+    memset(q->fsp, 0, sizeof q->fsp);
     memset(q->vis, 0, sizeof q->vis);
     memcpy(q->psq, PROJ_PSQ_DEF, PSQ_BYTES);            /* (BYTE) PUNCH SEQ: empty, unless its block follows */
     if (pos + 2u <= room && b[pos]=='V' && b[pos+1u]=='L') {
@@ -1290,6 +1295,8 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         pos = proj_get(q->ott, b, pos, room, PB('O', 'T'), sizeof q->ott);   /* (BYTE ott) (else 0: OTT off) */
         pos = proj_get(q->gt, b, pos, room, PB('G', 'T'), sizeof q->gt);   /* (v1.1b7) GATE (else 0: off) */
         hvm = proj_at(b, pos, room, 2u, PB('H', 'V'));  /* (v1.1b9) HIVE's knobs of today (else converted, below) */
+        if (hvm)                                         /* (v1.1b12 speed) FUNC's SPEED (else 0: 1X) */
+            pos = proj_get(q->fsp, b, pos + 2u, room, PB('F', 'S'), sizeof q->fsp);
     }
     (void)hvm;
     if (!dbf) q->dwt = DW_KTONE_DEF;                    /* (no 'D' 'B': the kit's TONE its default) */
@@ -1490,6 +1497,7 @@ static void project_capture(project_t *p)
             p->fmo[i][k] = (uint8_t)fp_kp[i][2u + k];
         for (uint32_t k = 0; k < 5u; k++)               /* (func-rate) */
             p->fxr[i][k] = (int8_t)(trk[i].eng_req == ENGI_FUNC ? fp_kp[i][FK_RATE + k] : 0);
+        p->fsp[i] = (int8_t)fp_kp[i][FK_SPEED];        /* (v1.1b12 speed: FUNC's and MATH's; 0 else) */
         memset(p->fm6[i], 0, sizeof p->fm6[i]);         /* (BYTE: FM6 removed, the format's block empty) */
     }
     p->motion = motion;
@@ -1827,6 +1835,7 @@ static int project_restore_runtime(const project_t *input)
         for (uint32_t j = 0; j < 4u; j++) fp_kp[k][2u + j] = (int16_t)(p->fmo[k][j] & (j == 1u ? 3u : 127u));   /* (funcmotion) */
         for (uint32_t j = 0; j < 5u; j++)              /* (func-rate) in range (FUNC_PX) */
             fp_kp[k][FK_RATE + j] = (int16_t)clamp(p->fxr[k][j], FUNC_PX[11u + j].min, FUNC_PX[11u + j].max);
+        fp_kp[k][FK_SPEED] = p->fsp[k];                  /* (v1.1b12 speed; spd_q16 keeps it in range) */
         if (trk[k].eng_req == ENGI_FUNC && !(p->fpx[k] & 128u)) func_neutral(&trk[k]);
         if (!k) memcpy(vis_id, p->vis, sizeof vis_id);   /* (visgen) */
         clay_dn[k] = clay_nn[k] = 0;

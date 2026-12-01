@@ -493,7 +493,7 @@ Las páginas cambian según el tipo.
 | --- | --- | --- | --- | --- |
 | FORMULA | CHIP | WAVE | ALGO | VAR |
 | MOTION | MOTION | GRIT (BYTE) / FEEDBK (FLOAT) | BEND | LOOP |
-| TIME | TIME | RTRG | CAOS | — |
+| TIME | TIME | RTRG | CAOS | SPEED |
 
 - **CHIP**: la resolución. BYTE: **4BIT, 4B/2** (4 bits sostenidos dos muestras), **8BIT, 1BIT**. FLOAT: **4BIT, 4B/2,
   FULL** (suave, el de fábrica), **1BIT**.
@@ -508,6 +508,12 @@ Las páginas cambian según el tipo.
   como un tono afinado. Con TIME en **SYNC**, los primeros valores son divisiones musicales (**4 BAR, 2 BAR, 1 BAR, 1/2,
   1/4, 1/8, 1/16, 1/32**): una ventana del tiempo de la canción alineada con el compás; arriba de esas, el tono como
   siempre.
+- **SPEED**: la velocidad de la cinta, de **1/256X** a **16X**, con **1X** (como siempre) en el centro: multiplica el
+  avance de `t`, así que la altura y el ritmo se mueven juntos, encima de la nota, de MOTION y de LOCK. A la izquierda
+  8 pasos por octava (8 octavas para abajo: a 1/256X la fórmula casi se detiene y se oye su evolución lenta), a la
+  derecha 16 (4 octavas para arriba). Con TIME en **SYNC** o **FIJO** el reloj de la canción también va por SPEED (en
+  las octavas, sobre el compás); las ventanas de LOOP siguen siendo las de la canción. A 16X sobre notas muy agudas `t`
+  no pasa de 8 por muestra.
 - **RTRG** (en **TIME** y en **MORE**): **ON** (de fábrica) arranca la fórmula desde el principio en cada nota, para que
   la voz toque afinada; con **OFF** el tiempo lento sigue de una nota a la otra. Vale con cualquier TIME.
 
@@ -598,10 +604,13 @@ ks((fix(t*(t>>5|t>>8)&255)/128-1)*((t&8191)<64),40,.995);}` (cuerda golpeada por
 | RECIPE | FORM (CUSTOM, SONG, BEAT y las recetas) | RUN (TRIG / PLAY / FREE) | ROOT (−24…+24) | RATE (1/4X … 4X) |
 | KNOBS | A | B | C | D |
 | GROOVE | DENSITY | SWING | COMPLEX | RANGE |
-| LAYERS | FORM B (una segunda receta) | BLEND (A … A+B … B) | KEYS (las teclas de FUNC) | — |
+| LAYERS | FORM B (una segunda receta) | BLEND (A … A+B … B) | KEYS (las teclas de FUNC) | SPEED (1/256X … 1X … 16X) |
 | MOTION | STEREO | MOVE (NOTE, HIT, BAR, ALL) | TIMBRE | COLOR |
 | LAYER B | B GAIN | B TONE | B OCT | B RATE |
 
+- **SPEED** multiplica el tiempo musical de la fórmula (`P`: las secciones, los fills, el GROOVE y el RATE sobre él)
+  fuera de la grilla, de 1/256X a 16X; la altura, `t` y los segundos no cambian. Como RATE, tocando entra en la próxima
+  barra. Está en **LAYERS** (KNOB 4) y se guarda con el proyecto.
 - **RUN PLAY** sigue a PLAY / STOP con una voz por pista: el teclado no duplica la pieza (usá ROOT para transponerla).
   **RUN TRIG** corre la función desde cada nota, para instrumentos y texturas; **FREE** corre sola, con su reloj.
 - **FORM** explora las dos composiciones (SONG, BEAT) y vuelve a tu código (**CUSTOM**). Cambiar FORM o de preset no

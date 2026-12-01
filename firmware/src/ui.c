@@ -1626,8 +1626,10 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         t->p[P_TVEL] = 0;                             /* every note at 100, its ACCENTs still 127 */
     if (ENG_IS_MATH(e) || e == &ENG_DRUM)             /* (V10.6d) MATH: RTRG on, each note the formula from its start */
         t->p[P_LRTRG] = e == &ENG_DRUM ? km : 1;
-    if (e == &ENG_LOFI)                                 /* (v1.1b11, as JIANT FM V10.8.77) TIME LOCK: the note its pitch, not */
-        t->p[P_KEY] = LK_LOCK;                          /* its rhythm (a preset's MODS may say otherwise) */
+    if (e == &ENG_LOFI) {                               /* (v1.1b11, as JIANT FM V10.8.77) TIME LOCK: the note its pitch, not */
+        t->p[P_KEY] = LK_LOCK;                          /* its rhythm (a preset's MODS may say otherwise); (v1.1b12) SPEED 1X */
+        fp_kp[trk_index(t)][FK_SPEED] = 0;
+    }
     if (e == &ENG_FUNC) {                               /* (funcplay) its GROOVE and LAYERS as written; (funcmotion) its MOTION */
         func_neutral(t);
         func_motion(t, pi);

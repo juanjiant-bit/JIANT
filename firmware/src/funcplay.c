@@ -77,6 +77,7 @@ static __attribute__((noinline)) uint32_t func_run(track_t *t, voice_t *v, const
     const fvm_prog_t *pb = 0;
     fp_q_t q;
     fu_cx_t cx[1];
+    fn_speed(P, n, f->act & ~7u);                       /* (v1.1b12 speed) SPEED: the sections, fills, groove on it too */
     if (P[0] + (1u << 18) < f->lastP) {                 /* (the time went back: PLAY again) the lines from here */
         f->qbar = f->fs = f->fe = f->fill = 0;
         f->sbar = f->frz = P[0] >> 18;

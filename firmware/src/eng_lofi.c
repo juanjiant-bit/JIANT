@@ -159,7 +159,18 @@ enum { LK_LIBRE, LK_ALTURA, LK_FIJO };
  * on, *wn the window's number (the voice's v->ph[1], dead in SYNC: a new one, the note's t from 0 at the block's
  * start), *iw the sample the next one starts in this block (~0: none) and *s2 the slow t's base from there (the note's
  * t, its hold from 0 again). 9 .. 127 the tone zone as ever */
-typedef struct { uint32_t mul, sy, sb, sr, inc, key, qb, qr, lw, wn, iw, s2; } lofi_tm_t;
+typedef struct { uint32_t mul, sy, sb, sr, inc, key, qb, qr, lw, wn, iw, s2, ti; } lofi_tm_t;
+/* (v1.1b12 speed) SPEED v (-64 .. 64; a part's fp_kp[FK_SPEED], MATH's and FUNC's) as a factor, Q16: 1/256X .. 1X (0) ..
+ * 16X, the knob's left half 8 steps an octave (8 octaves), its right half 16 (4 octaves); x a time's step times it */
+static const uint16_t SPD16[16] = {32768, 34219, 35734, 37316, 38968, 40693, 42495, 44376, 46341, 48393, 50535, 52773,
+                                   55109, 57549, 60097, 62757};   /* 2^(k/16), Q15 */
+static __attribute__((noinline)) uint32_t spd_q16(int32_t v)
+{
+    int32_t e = v < 0 ? 2 * (v < -64 ? -64 : v) : (v > 64 ? 64 : v), o = e >> 4;   /* (1/16 octaves, -128 .. 64) */
+    uint32_t s = (uint32_t)SPD16[e & 15] << 1;
+    return o < 0 ? s >> -o : s << o;
+}
+
 #ifndef FM1_OPAQUE
 #define FM1_OPAQUE(v) ((void)(v))                    /* (the host: no reach to mind) */
 #endif
@@ -215,6 +226,30 @@ static void lofi_time(const int16_t *p, lofi_tm_t *m, uint32_t fl)
         m->qr <<= VH_SH();                               * tempo's steps a sample twice as long */
         m->inc <<= VH_SH();
         m->s2 = 0u - ((m->iw * m->sr) >> 16);
+    }
+}
+/* (v1.1b12 speed) SPEED on lofi_time's times (after it, in the flash: lofi_time and FLOAT's render are in the RAM): the
+ * note's t step ti (Q24, at most 8 t a sample) to m->ti, and every slow time: LOCK's, a note value's, LIBRE's, SYNC's
+ * and FIJO's (the song's place too, wrapping as t does: on the bar at the octaves; LOOP's windows the song's divisions).
+ * Slower than 1X the slow time's step (Q8 a sample: LIBRE's ~3 at C4) would round to 0 and the rhythm stop: its
+ * fraction dithered a block at a time (spd_n: a count of the calls, both cores', x the golden ratio), 0 a block with mul
+ * 0 too */
+static uint32_t spd_n;
+static int32_t spd_of(const track_t *t);
+static __attribute__((noinline)) void lofi_spd(const track_t *t, lofi_tm_t *m, uint32_t ti)
+{
+    uint32_t sp = spd_q16(spd_of(t)), *f = &m->sb, k, d = ++spd_n * 0x9E3779B9u;
+    uint64_t y = ((uint64_t)ti * sp) >> 16;
+    m->ti = y > 0x07FFFFFFu ? 0x07FFFFFFu : (uint32_t)y;
+    for (k = 0; k < 6u; k++)                            /* sb sr, qb qr (not inc, not key); they wrap as t does */
+        if (k - 2u > 1u)
+            f[k] = (uint32_t)(((uint64_t)f[k] * sp) >> 16);
+    m->s2 = 0u - ((m->iw * m->sr) >> 16);
+    if (m->inc || (sp < 65536u && !m->sy)) {           /* (LOCK's, a value's; LIBRE's slower, not SYNC's) */
+        y = (uint64_t)(m->inc ? m->inc : ((ti >> 8) * m->mul) >> 16) * sp;   /* (LIBRE's: its 1X step, as the render's) */
+        m->inc = (uint32_t)((y + (d >> 16)) >> 16);    /* (a Weyl sequence's fraction: the steps evenly spread) */
+        if (!m->inc)
+            m->mul = 0;
     }
 }
 /* (0.5.4) VAR as a mutation of the time (BYTE's t, FLOAT's step count): v >> 4 picks the way, v & 15 how much. 0..15
@@ -530,6 +565,8 @@ static __attribute__((noinline)) void lofi_byte_render(track_t *t, voice_t *v, i
     uint32_t caos = (uint32_t)clamp(p[P_CAOS], 0, 127), qr, qb, key, qm = 0;
     int32_t fb0 = held;
     lofi_time(p, &tmc, 0);
+    lofi_spd(t, &tmc, ti);                              /* (v1.1b12 speed) */
+    ti = tmc.ti;
     mul = tmc.mul; sy = tmc.sy; sb = tmc.sb; sr = tmc.sr; tinc = tmc.inc; key = tmc.key; qb = tmc.qb; qr = tmc.qr;
     if (tmc.lw) {                                       /* (loopq) SYNC's LOOP a division: no mask; a new window */
         lm = 0xFFFFFFFFu;
@@ -627,7 +664,8 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
 {
     const int16_t *p = t->p;
     uint32_t f = (uint32_t)p[P_E2] >> 2, tt = (uint32_t)v->s[2], tf = v->ph[0], ts = v->ph[1], i;
-    uint32_t ti = inc >> 3;                             /* (t a sample, Q24: 32 a cycle of the note) */
+    uint32_t ti;                                        /* (t a sample, Q24: 32 a cycle of the note; v1.1b12: times SPEED,
+                                                         * lofi_time's) */
     lofi_tm_t tmc;
     uint32_t sy, sr, sb, tinc, mul, var = (uint32_t)clamp(p[P_E3] + ((m->shape - (64 << 8)) >> 8), 0, 127);   /*
                                                          * (0.6.81: SHAPE moves VAR, as BYTE's) */
@@ -649,6 +687,8 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
     int32_t fb0 = fb;
     fvm_env_t en = {{T, W, 0, 0, 0}, {0}, &v->s[6]};
     ltm(p, &tmc, 1);                                   /* (JIANT BYTE) TIME and MOTION */
+    lofi_spd(t, &tmc, inc >> 3);                        /* (v1.1b12 speed: in the flash) */
+    ti = tmc.ti;
     mul = tmc.mul; sy = tmc.sy; sb = tmc.sb; sr = tmc.sr; tinc = tmc.inc; key = tmc.key; qb = tmc.qb; qr = tmc.qr;
     if (tmc.lw) {                                       /* (loopq: as BYTE's) */
         lm = 0xFFFFFFFFu;
@@ -840,8 +880,9 @@ typedef struct {
     uint32_t qbar, sbar, fs, fe, frz, lastP;   /* bars, Q16 beats: the asked's line, the section's first, the fill's
                                          * start and end (0 open), the bar frozen; the last P */
     uint32_t ms, me, mr;                /* (momentary MUTATE) on at, held at least until, off at (Q16 beats) */
-    uint16_t act;                       /* (func-rate) A's RATE + 3, B's << 3, B OCT + 2 << 6 as playing (fp_kp's: at
-                                         * the bar playing, OCT at once), each xor its middle: 0 as written */
+    uint32_t act;                       /* (func-rate) A's RATE + 3, B's << 3, B OCT + 2 << 6 as playing (fp_kp's: at
+                                         * the bar playing, OCT at once), each xor its middle: 0 as written; (v1.1b12
+                                         * speed) SPEED's 8 bits << 9, as the RATEs (was a uint16_t and its padding) */
     int32_t bty;                        /* (func-rate) B TONE's pole */
 } fp_t;
 static fp_t fp_st[NTRK] __attribute__((section(".pool")));
@@ -862,8 +903,11 @@ static fn_sg_t fn_sg[NTRK] __attribute__((section(".pool")));
  * its MOTION: STEREO MOVE TIMBRE COLOR (FUNC_PX; mod.c func_mod), the project's 'F' 'M' (none: 0, as before); (func-rate)
  * its RATE (-3 .. 3: 1/4X .. 1X .. 4X) and layer B's LEVEL (dB) TONE (a tilt) OCT RATE, the project's 'F' 'X' (none,
  * all 0: as before) */
-enum { FK_RATE = 6, FK_BLEV, FK_BTONE, FK_BOCT, FK_BRATE, FK_N };
+enum { FK_RATE = 6, FK_BLEV, FK_BTONE, FK_BOCT, FK_BRATE, FK_SPEED, FK_N };   /* (v1.1b12 speed) SPEED: the time's free
+                                                         * factor on RATE's (spd_q16), the project's 'F' 'S' */
 static int16_t fp_kp[NTRK][FK_N] __attribute__((section(".pool")));
+static int32_t spd_of(const track_t *t) { return fp_kp[(uint32_t)(t - trk) % NTRK][FK_SPEED]; }   /* (v1.1b12 speed: MATH's
+                                                         * too, the part's whatever its engine; ui.c apply_preset_to 1X) */
 typedef struct { fvm_prog_t p; uint8_t tr, form; } fpb_t;   /* layer B's program: two parts at once (the pool's room) */
 static fpb_t fp_b[2] __attribute__((section(".pool")));
 static fvm_ins_t fp_bins[2][FVM_MAXINS] __attribute__((section(".pool")));
@@ -978,6 +1022,15 @@ static __attribute__((noinline)) void fn_rate(const uint32_t*P,uint32_t*D,uint32
         D[i]=x&0x7fffffffu;
     }
 }
+/* (v1.1b12 speed) FUNC's SPEED on its time P, act's (fp_t: 8 bits << 9; 0 none): the beat's, its sections, fills and
+ * RATEs on it, off the grid; t, the seconds, the pitch as they are. In the flash (the render calls it, as fn_rate) */
+static __attribute__((noinline)) void fn_speed(uint32_t*P,uint32_t n,uint32_t act)   /* (and act's RATE: a part not
+                                                         * live; func_run's without it) */
+{
+    uint32_t sp=spd_q16((int8_t)(act>>9));
+    if(act>>9&255u)for(uint32_t i=0;i<n;i++)P[i]=(uint32_t)(((uint64_t)P[i]*sp)>>16)&0x7fffffffu;
+    if(act&7u)fn_rate(P,P,n,(act&7u)^3u);
+}
 static uint32_t scale_mask(const track_t *t);          /* (seq.c) */
 static uint32_t func_form(const track_t*t);
 static uint32_t func_lv(uint32_t f);
@@ -1015,11 +1068,11 @@ static __attribute__((noinline)) void lofi_func_render(track_t*t,voice_t*v,int32
     for(uint32_t i=0;i<n;i++){T[i]=q+(i<<sh);W[i]=ph>>16;S[i]=sv;sv+=ss;sr+=srm;if(sr>=sd){sr-=sd;sv++;}ph+=inc;P[i]=pos&0x7fffffffu;pos+=step;carry+=rem;while(carry>=den){carry-=den;pos++;}}
     if(pt_ops&PT_BEAT_OPS)pt_beat_blk(P,n,func_bar(t)); /* (BYTE punchfx) the white punch-ins on FUNC's time: its P (a
                                                          * LOOP's only on the song's: FREE, stopped, its own clock) */
-    uint32_t ra=(fp_st[(uint32_t)(t-trk)%NTRK].act&7u)^3u;   /* (func-rate) A's RATE as playing */
     int32_t lv=(int32_t)func_lv(func_form(t));          /* (func-level) the FORM's level, before the knee (with B: the
                                                          * louder one's, func_run) */
     if(func_live(t))lv=(int32_t)func_run(t,v,p,&en,n,Y,W,P);   /* (funcplay) its sections, fills, groove, layer B */
-    else{if(ra!=3u)fn_rate(P,P,n,ra);func_arun(t,v,p,&en,n,Y);}
+    else{fn_speed(P,n,fp_st[(uint32_t)(t-trk)%NTRK].act);func_arun(t,v,p,&en,n,Y);}   /* (func-rate) A's RATE as playing;
+                                                         * (v1.1b12 speed) its SPEED */
     int32_t y1=v->s[4],y2=v->s[5],kd=8192-(t->p[P_FRES]>50?t->p[P_FRES]:50)*7600/127;
     uint32_t tr=(uint32_t)(t-trk)%NTRK;
     fn_sg_t*g=&fn_sg[tr];const int16_t*k=fp_kp[tr];
@@ -1112,12 +1165,12 @@ _Static_assert(FUNC_BANK==21u,"FUNC: FORM B's names (BANK not a layer: its own A
 /* N_FMOVE: core.h PNE (v1.1b7) */
 /* (func-rate, the owner: "a RATE, on the tempo") the formula's time (P) times one of these: on the grid, never drifting */
 static const char *const N_FRATE[]={"1/4X","1/2X","2/3X","1X","3/2X","2X","4X",0};
-static const param_desc_t FUNC_PX[16]={{"DENSITY",F_BIPCT,-64,63,0,0},{"SWING",F_PCT,0,127,0,0},{"COMPLEX",F_PCTINV,0,127,127,0},
+static const param_desc_t FUNC_PX[17]={{"DENSITY",F_BIPCT,-64,63,0,0},{"SWING",F_PCT,0,127,0,0},{"COMPLEX",F_PCTINV,0,127,127,0},
     {"RANGE",F_BIPCT,-64,63,0,0},{"FORM B",F_ENUM,0,FUNC_BANK-1u,0,N_FUNC_FB},{"BLEND",F_PCT,0,127,64,0},
     {"KEYS",F_ENUM,0,1,0,N_FKEYS},{"STEREO",F_PCT,0,127,0,0},{"MOVE",F_ENUM,0,3,0,N_FMOVE},{"TIMBRE",F_PCT,0,127,0,0},
     {"COLOR",F_PCT,0,127,0,0},{"RATE",F_ENUM,-3,3,0,N_FRATE+3},{"B GAIN",F_INT_DB,-12,6,0,0},{"B TONE",F_BIPCT,-64,63,0,0},
-    {"B OCT",F_INT,-2,2,0,0},{"B RATE",F_ENUM,-3,3,0,N_FRATE+3}};
-static const char FUNC_PXT[] = "THIN .. FILL HITS\0ODD 1/16S LATER\0STRAIGHT..BROKEN\0NOTES 8VA DOWN..UP\0A SECOND RECIPE\0A .. A+B .. B\0SECTIONS, FILLS\0PAN BY THE FORMULA\0PAN: NOTE HIT BAR\0HITS MOVE CUT + A\0FOLD .. CRUSH\0TIME ON THE TEMPO\0UNDER A .. OVER\0DARK .. BRIGHT\0OCTAVES DOWN, UP\0B'S TIME";   /* (str_nth: a text each, no pointer each) */
+    {"B OCT",F_INT,-2,2,0,0},{"B RATE",F_ENUM,-3,3,0,N_FRATE+3},{"SPEED",F_INT,-64,64,0,0}};
+static const char FUNC_PXT[] = "THIN .. FILL HITS\0ODD 1/16S LATER\0STRAIGHT..BROKEN\0NOTES 8VA DOWN..UP\0A SECOND RECIPE\0A .. A+B .. B\0SECTIONS, FILLS\0PAN BY THE FORMULA\0PAN: NOTE HIT BAR\0HITS MOVE CUT + A\0FOLD .. CRUSH\0TIME ON THE TEMPO\0UNDER A .. OVER\0DARK .. BRIGHT\0OCTAVES DOWN, UP\0B'S TIME\0OFF THE GRID";   /* (str_nth: a text each, no pointer each) */
 static const uint8_t FUNC_PID[5]={P_FDEN,P_FSWG,P_FCPX,P_FRNG,P_FFB};
 static const param_desc_t *func_pdesc(uint32_t id)    /* (params.c track_desc: a FUNC part's) */
 {
@@ -1215,9 +1268,10 @@ static __attribute__((noinline)) void func_act(track_t *t)
         (void)fvm_want(NTRK + tr, &wave_prg_b[tr], &wave_id_b[tr], 0x8000u | func_bank_f(t, 1),
                        FVM_ABANK(2u * FVM_NBYTE + func_bank_f(t, 1)), 1u | FVM_AFADE);
     }
-    if (func_bar(t) && func_clock_begin >> 18 == func_clock_end >> 18) w = (w & 0x1C0u) | (f->act & 0x3Fu);   /* (not yet) */
+    w |= ((uint32_t)q[FK_SPEED] & 255u) << 9;           /* (v1.1b12 speed) as the RATEs */
+    if (func_bar(t) && func_clock_begin >> 18 == func_clock_end >> 18) w = (w & 0x1C0u) | (f->act & ~0x1C0u);   /* (not yet) */
     if (w == f->act) return;
-    f->act = (uint16_t)w;
+    f->act = w;
     memset(&math_fade[tr * NVOICE], 128, NVOICE);
 }
 static void lofi_note_on(track_t *t, voice_t *v)
