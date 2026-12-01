@@ -80,10 +80,33 @@ También se pueden superponer varias llamadas a una función propia, dentro del 
 func{fn partial(z)=sin(w*z)*.1;return partial(1)+partial(3)+partial(5)+partial(7)+partial(9);}
 ```
 
+## La librería (v1.1b12)
+
+27 llamadas para diseñar sonido dentro de FUNC (no en MATH), en punto fijo. Un programa que usa alguna corre a 22 kHz,
+por bloques: sus llamadas saben la frecuencia de muestreo. Las que tienen estado (`rf rh rb sl ds ks dl`) guardan hasta
+16 palabras por voz en la línea COMB de la parte; con FILTER en COMB o METAL quedan mudas. Un programa de la librería no
+puede usar `state` (usá `sl`, `ds` o los filtros). Sus nombres están reservados: `let ev=...` ya no compila.
+
+| Familia | Llamadas |
+|---|---|
+| OSC (sin estado; la fase sale del `t` de la voz) | `nw(n)` fase de la nota MIDI `n` (en vueltas), `sw(n)` sierra polyBLEP, `pl(n,d)` pulso de ancho `d`, `ss(n,d)` supersaw de 7 (±`d` semitonos) en una voz, `hm(n,k)` `k` armónicos, `fm(n,r,i)` FM de 2 operadores, `fo(x,g)` wavefold, `cr(x,k)` bitcrush de `k` niveles |
+| ENV (edades en beats) | `ev(a,r,c)` = (1 − min(a·r,1))^c, `du(a,r,c)` = min(a·r,1)^c (ataque, sidechain), `pe(a,r,c)` fase de un pitch-env (bombo, tom) |
+| SEQ | `ag(m,r)` edad desde el último paso encendido de la máscara hex `m` (16 pasos, 32 si pasa de 0xFFFF; `r` pasos por beat), `hx(m,i)` bit `i`, `sq("..",r)` / `sx("..",i)` nota base 36 de la cadena (0-9 a-z; otro carácter: silencio) por reloj o por índice, leída del texto de la parte; `cd(k,j)` tono `j` del acorde `k`; `hz(n)` Hz |
+| FILT (estado por voz) | `rf` `rh` `rb` `(x,hz,q)` dos polos resonante LP / HP / BP (saturado por dentro), `sl(x,r)` slew, `ds(x,hz)` sample & hold |
+| SAT | `th(x)` tanh, `at(x)` atan · 2/π |
+| SPACE (la línea de la parte) | `ks(x,n,g)` Karplus-Strong, `dl(x,ms,g)` comb corto (≤ 34 ms); una de las dos por parte |
+| SMP | `wt(k,x,m)` la tabla `k` de DRUM-W, fase `x`, `m` entre sus cuatro cuadros |
+
+```c
+func{let z=ag(0x8888,4);return at(sin(39.5*z+670*pe(z,4.83,12))*ev(z,4.83,.5)*1.44)*1.3;}
+```
+
+Un bombo: `ag` da la edad desde cada negra, `pe` la caída de tono, `ev` el volumen, `at` lo satura.
+
 ## Alcance
 
 Esta es una versión nativa y acotada para componer dentro de BYTE, ejecutada por la misma VM en hardware y WASM. Usa Q16.16, no un intérprete JavaScript. Las referencias JavaScript/Bytebeat sirven para traducir ideas; no se importan sus arrays, closures, buffers de delay ni programas completos sin adaptación. FUNC devuelve una señal mono que pasa por PAN y los efectos/buses existentes del instrumento.
 
-Límites: 255 caracteres ASCII por pista, 32 bytes de tablas, seis locales, dos palabras de estado (compartidas entre state/ph/lp/hp), dos definiciones de helpers, cuatro niveles de llamadas, 64 instrucciones y profundidad acotada. Sin bucles libres, recursión ni asignación dinámica. Compilación fuera del callback; un error conserva el programa anterior. LIFE analiza copias del estado y no adelanta la voz real.
+Límites: 255 caracteres ASCII por pista, 32 bytes de tablas, seis locales, dos palabras de estado (compartidas entre state/ph/lp/hp; la librería, 16 más por voz), dos definiciones de helpers, cuatro niveles de llamadas, 64 instrucciones y profundidad acotada. Sin bucles libres, recursión ni asignación dinámica. Compilación fuera del callback; un error conserva el programa anterior. LIFE analiza copias del estado y no adelanta la voz real.
 
 [Ejemplos de audio v0.11](https://juanjiant-bit.github.io/JIANT-BYTE/audio/v011/)

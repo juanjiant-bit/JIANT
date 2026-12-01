@@ -563,6 +563,23 @@ fórmulas del instrumento. No es JavaScript. Para empezar, elegí el preset **SO
 entera) o arranca en cada nota (para instrumentos y texturas); cuatro perillas **A–D** son controles del programa y
 destinos de la matriz.
 
+**La librería de FUNC (v1.1b12).** Tu código puede usar 27 llamadas de sound design: osciladores sin aliasing, supersaw,
+FM, envolventes en beats, patrones hex y notas en texto, filtros resonantes, saturación, Karplus-Strong. En el
+**FORMULA EDITOR** del equipo, **KNOB 3** recorre la librería (su firma en la línea de ayuda) y **KNOB 4** escribe el
+nombre y el paréntesis en el cursor; en el editor del emulador está la lista con su ayuda, al lado del texto. Un programa
+con la librería corre a 22 kHz. Con el FILTER de la pista en **COMB** o **METAL** las llamadas con estado (`rf rh rb sl
+ds ks dl`) quedan mudas: comparten esa memoria.
+
+| Familia | Llamadas |
+|---|---|
+| OSC (sin estado; la fase sale del `t` de la voz) | `nw(n)` fase de la nota MIDI `n` (en vueltas), `sw(n)` sierra polyBLEP, `pl(n,d)` pulso de ancho `d`, `ss(n,d)` supersaw de 7 (±`d` semitonos) en una voz, `hm(n,k)` `k` armónicos, `fm(n,r,i)` FM de 2 operadores, `fo(x,g)` wavefold, `cr(x,k)` bitcrush de `k` niveles |
+| ENV (edades en beats) | `ev(a,r,c)` = (1 − min(a·r,1))^c, `du(a,r,c)` = min(a·r,1)^c (ataque, sidechain), `pe(a,r,c)` fase de un pitch-env (bombo, tom) |
+| SEQ | `ag(m,r)` edad desde el último paso encendido de la máscara hex `m` (16 pasos, 32 si pasa de 0xFFFF; `r` pasos por beat), `hx(m,i)` bit `i`, `sq("..",r)` / `sx("..",i)` nota base 36 de la cadena (0-9 a-z; otro carácter: silencio) por reloj o por índice, leída del texto de la parte; `cd(k,j)` tono `j` del acorde `k`; `hz(n)` Hz |
+| FILT (estado por voz) | `rf` `rh` `rb` `(x,hz,q)` dos polos resonante LP / HP / BP (saturado por dentro), `sl(x,r)` slew, `ds(x,hz)` sample & hold |
+| SAT | `th(x)` tanh, `at(x)` atan · 2/π |
+| SPACE (la línea de la parte) | `ks(x,n,g)` Karplus-Strong, `dl(x,ms,g)` comb corto (≤ 34 ms); una de las dos por parte |
+| SMP | `wt(k,x,m)` la tabla `k` de DRUM-W, fase `x`, `m` entre sus cuatro cuadros |
+
 | Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
 | RECIPE | FORM (CUSTOM, SONG, BEAT y las recetas) | RUN (TRIG / PLAY / FREE) | ROOT (−24…+24) | RATE (1/4X … 4X) |

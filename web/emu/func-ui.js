@@ -27,6 +27,7 @@
 //          random() (optional: 0..1, the seeds' source; a test gives a fixed one) }
 import { HUD_CSS, useCss, h, fitCanvas } from "./hud.js";
 import * as G from "./gen-terms.js";
+import { FUNCLIB, FUNCLIB_FAMS, FUNCLIB_EXAMPLES } from "./funclib-help.js";   // (v1.1b12) FUNC's library (tools/gen_funclib_help.py)
 const { GEN, FVM } = G;
 
 const RAW_CSS = `
@@ -91,6 +92,11 @@ const RAW_CSS = `
 .gp-note.ac { color:var(--ac); }
 .gp-edit { display:grid; gap:6px; margin-top:8px; }
 .gp-edit textarea { width:100%; min-height:96px; resize:vertical; background:#000; color:#fff; border:1px solid var(--vio); border-radius:3px; padding:8px; font:14px/1.5 "IBM Plex Mono", monospace; }
+.gp-lib { border:1px solid var(--line); border-radius:4px; padding:6px 8px; background:#000; font-size:12px; }
+.gp-lib h4 { margin:6px 0 2px; font-size:11px; letter-spacing:.1em; color:var(--th); }
+.gp-lib button { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 8px; width:100%; text-align:left; background:transparent; border:0; border-bottom:1px dashed var(--line); padding:3px 0; cursor:pointer; }
+.gp-lib small { grid-column:1/3; color:var(--dim); }
+.gp-lib em { font-style:normal; color:var(--dim); font-size:11px; }
 .gp-g2 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; }
 .gp-terms { display:grid; gap:8px; }
 .gp-term { border:1px solid var(--line); border-left:4px solid var(--c); border-radius:4px; padding:8px 10px 10px; background:#000; scroll-margin:80px; }
@@ -763,7 +769,15 @@ export function mountFunc(root, env) {
     const ta = el("textarea", { spellcheck: "false", autocomplete: "off", autocorrect: "off", autocapitalize: "off", "aria-label": "Fórmula a mano", "data-edit": "" });
     ta.value = G.textOf(s);
     const err = el("p", { class: "gp-note ac", role: "alert" });
-    $.editBox.replaceChildren(ta, err, el("div", { class: "gp-g2" },
+    /* (v1.1b12, the owner's mock-up) FUNC's library beside the text: a call's name and ( written at the cursor */
+    const lib = S.eng !== "FUNC" ? el("span", {}) : el("details", { class: "gp-lib", "data-lib": "" }, el("summary", {}, "LIBRERÍA FUNC (27)"),
+      ...FUNCLIB_FAMS.flatMap((f) => [el("h4", {}, f), ...FUNCLIB.filter((c) => c.fam === f).map((c) =>
+        btn("", [el("span", {}, c.sig), el("em", {}, `${c.cost}c${c.state ? ` · ${c.state} st` : ""}${c.line ? " · línea" : ""}`), el("small", {}, c.help)],
+          () => { const a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + c.name + "(" + ta.value.slice(ta.selectionEnd ?? a); ta.focus && ta.focus(); },
+          { "data-call": c.name }))]),
+      el("h4", {}, "EJEMPLOS · DEFINITIVA (87 BPM, RUN PLAY)"),
+      ...FUNCLIB_EXAMPLES.map((x) => btn("", [el("span", {}, x.name), el("small", {}, x.text.slice(0, 60) + "…")], () => { ta.value = x.text; }, { "data-example": x.name })));
+    $.editBox.replaceChildren(ta, err, lib, el("div", { class: "gp-g2" },
       btn("gp-btn th", "USAR ESTE TEXTO", async () => {
         const text = ta.value.trim(), c = await check(text);
         if (c.rc) { err.textContent = `No compila: ${c.error}.`; return; }

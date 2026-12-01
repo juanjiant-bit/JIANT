@@ -225,6 +225,22 @@ La reverb larga es el caso más caro: escrita como fórmula puede no entrar en C
   LFO), y `lp(x,k)` / `hp(x,k)`. Hasta 8 por fórmula.
 - Límites: 64 instrucciones, pila de 12 bloques, 64 bytes de tablas de texto. Un programa ocupa ~600 B; el espacio de
   trabajo de la máquina, 1,5 KB por núcleo.
+- **v1.1b12, la librería de FUNC** (`firmware/src/fvm_lib.c`, `tests/funclib_test.c`): 27 llamadas de sound design,
+  en punto fijo (Q16.16, saturado por dentro), sólo en FUNC. Un programa que las usa corre a 22 kHz y por bloques
+  (también con `ph` `lp` `hp`, que ahora corren por bloques en cualquier FUNC, con las mismas muestras); su estado (16
+  palabras por voz) y la línea de `ks` / `dl` viven en la línea COMB de la parte, sin RAM nueva: con el FILTER en COMB
+  o METAL las llamadas con estado quedan mudas. Sus nombres quedan reservados en FUNC.
+
+| Familia | Llamadas |
+|---|---|
+| OSC (sin estado; la fase sale del `t` de la voz) | `nw(n)` fase de la nota MIDI `n` (en vueltas), `sw(n)` sierra polyBLEP, `pl(n,d)` pulso de ancho `d`, `ss(n,d)` supersaw de 7 (±`d` semitonos) en una voz, `hm(n,k)` `k` armónicos, `fm(n,r,i)` FM de 2 operadores, `fo(x,g)` wavefold, `cr(x,k)` bitcrush de `k` niveles |
+| ENV (edades en beats) | `ev(a,r,c)` = (1 − min(a·r,1))^c, `du(a,r,c)` = min(a·r,1)^c (ataque, sidechain), `pe(a,r,c)` fase de un pitch-env (bombo, tom) |
+| SEQ | `ag(m,r)` edad desde el último paso encendido de la máscara hex `m` (16 pasos, 32 si pasa de 0xFFFF; `r` pasos por beat), `hx(m,i)` bit `i`, `sq("..",r)` / `sx("..",i)` nota base 36 de la cadena (0-9 a-z; otro carácter: silencio) por reloj o por índice, leída del texto de la parte; `cd(k,j)` tono `j` del acorde `k`; `hz(n)` Hz |
+| FILT (estado por voz) | `rf` `rh` `rb` `(x,hz,q)` dos polos resonante LP / HP / BP (saturado por dentro), `sl(x,r)` slew, `ds(x,hz)` sample & hold |
+| SAT | `th(x)` tanh, `at(x)` atan · 2/π |
+| SPACE (la línea de la parte) | `ks(x,n,g)` Karplus-Strong, `dl(x,ms,g)` comb corto (≤ 34 ms); una de las dos por parte |
+| SMP | `wt(k,x,m)` la tabla `k` de DRUM-W, fase `x`, `m` entre sus cuatro cuadros |
+
 - **Las 48 bytebeat de MATH, bit a bit**: el texto sale del C de `lofi_byte` tal cual, y el test compara cada fórmula
   con cada VAR (`a` 1..16) en `t` 0..2^20 y en tiempos al azar: ~17 millones de muestras por fórmula, ninguna distinta.
 - **Las 48 floatbeat de MATH, reescritas en FIX**: no son bit a bit (MATH las escribió a mano en Q15 con atajos propios),
