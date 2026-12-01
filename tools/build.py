@@ -646,10 +646,12 @@ def build_app():
     tc_all(("cc", "-c", FW / "crt0.S", "-o", OUT / "crt0.o"),
            ("cc", "-c", FW / "hal" / "fm1_vec.S", "-o", OUT / "fm1_vec.o"),
            ("cc", "-c", FW / "hal" / "fm1_isr.S", "-o", OUT / "fm1_isr.o"),
-           # (V10.12) the Bluetooth segment, a unit of its own at -Os (app.ld BTSEG: flash 0xEA000, outside the slot)
-           ("cc", *CFLAGS, "-fdata-sections", "-Wno-undefined-internal", "-Ifirmware/hal", "-Ifirmware/bt/ble", "-c",
-            FW / "bt" / "bt_seg.c", "-o", OUT / "bt_seg.o"),
+           # (V10.12) the Bluetooth segment, a unit of its own (app.ld BTSEG: flash 0xEA000, outside the slot); (v1.2b2,
+           # flash) to LLVM IR first: bt_seg_ir marks it for size but the radio's interrupt path (BT_SPEED_FNS)
+           ("cc", *CFLAGS, "-fdata-sections", "-Wno-undefined-internal", "-Ifirmware/hal", "-Ifirmware/bt/ble", "-S",
+            "-emit-llvm", "-Xclang", "-disable-llvm-optzns", "-c", FW / "bt" / "bt_seg.c", "-o", OUT / "bt_seg.ll"),
            cmain)
+    bt_seg_ir()
     if size:
         subprocess.run([sys.executable, SRC / "tools" / "size_fns.py", OUT / "felucca.ll", OUT / "felucca_size.ll"],
                        check=True)
@@ -820,6 +822,32 @@ def build_app():
     bt_segment(img, symv)
     (OUT / "felucca.bin").write_bytes(img)
     return bytes(img), syms, dis, rt
+
+
+# (v1.2b2, flash) the Bluetooth segment's functions the radio's interrupts run on its timing (the RX and TX services, the two
+# IRQ entries, the event's end and the acknowledgements): -Os as before; every other function minsize (about -Oz: ~1.6 KB
+# of the segment free for the app's cold code, its .btapp)
+BT_SPEED_FNS = {"ble_wl82_rx_irq", "ble_wl82_event_irq", "hw_rx_service", "hw_tx_service",
+                "hw_event_service", "hw_isr_end", "hw_rx_adv_isr", "hw_tx_read", "hw_tx_empty", "hw_tx_held",
+                "fm1_ble_event_ack", "fm1_ble_rx_ack", "fm1_ble_event_tail", "fm1_ble_rx_pending", "fm1_ble_col_rd",
+                "fm1_ble_col_wr"}
+
+
+def bt_seg_ir():
+    """build/bt_seg.ll (unoptimised) -> bt_seg.o: minsize on every function but BT_SPEED_FNS, then -Os"""
+    ir = (OUT / "bt_seg.ll").read_text()
+    hit = set()
+
+    def mark(m):
+        if m.group(2) in BT_SPEED_FNS:
+            hit.add(m.group(2))
+            return m.group(0)
+        return m.group(1) + " minsize" + m.group(3)
+    (OUT / "bt_seg_size.ll").write_text(size_fns.IR_DEF.sub(mark, ir))
+    if hit != BT_SPEED_FNS:
+        raise SystemExit(f"bt: BT_SPEED_FNS not in the segment: {sorted(BT_SPEED_FNS - hit)}")
+    tc("cc", *[f for f in CFLAGS if not f.startswith("-W")], "-fdata-sections", "-c", OUT / "bt_seg_size.ll",
+       "-o", OUT / "bt_seg.o")
 
 
 # (V10.12) the Bluetooth segment (firmware/bt/bt_seg.c, app.ld BTSEG): what the update loader writes at 0xEA000

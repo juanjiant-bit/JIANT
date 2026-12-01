@@ -2047,7 +2047,7 @@ static void gfugue(void)
         if (t->p[P_SUS] < 56) t->p[P_SUS] = 56;
     }
 }
-static void gen_post(void);
+BTAPP_FN static void gen_post(void);   /* (v1.2b2, flash: in the segment; its callers gen_pitched, gen_make are) */
 /* (0.8.3) a section's harmony against A's: the loop started on its predominant (IV or VI, the same chords turned: B,
  * the break; D, the club's break and the arc's apex), a one-chord loop going to its subdominant and back; the chords
  * of the section's plan as rot says */
@@ -2813,7 +2813,7 @@ BTAPP_FN static void gx_heads(void)   /* (BYTE 0.17: gen_make's, in the segment 
 }
 
 /* --------------------------------------------------------------------------------------------- the piece --- */
-static void gen_post(void)
+BTAPP_FN static void gen_post(void)
 {
     uint32_t dr = gs.trk_of[RL_DRUM], bs = gs.trk_of[RL_BASS], i, k;
     if (dr < NTRK && bs < NTRK && gs.act[RL_DRUM] && gs.act[RL_BASS] && gs.g->kick_mode == KM_SUSTAIN) {
