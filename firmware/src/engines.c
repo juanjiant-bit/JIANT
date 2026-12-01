@@ -257,7 +257,7 @@ static void math_poll_ws(gq_work_t *w)
         if(func&&t->eng_req==ENGI_LOFI){              /* (BYTE 0.17) MATH WAVE FUNC (a store's, the editor's): FUNC's */
             t->eng_req=ENGI_FUNC;t->preset=(uint8_t)(func_form(t)?func_form(t)-1u:0u);func_neutral(t);}
         func=t->eng_req==ENGI_FUNC;
-        if(func){t->p[P_E1]=RW_FUNC;func_gone_fix(t);}   /* (its WAVE fixed: FUNC whatever wrote it; v1.1.1: FORM 18 JUST's) */
+        if(func)t->p[P_E1]=RW_FUNC;                    /* (its WAVE fixed: FUNC whatever wrote it) */
         else if(eng_idx(t->eng_req)!=ENGI_LOFI||t->p[P_E1]!=RW_USER)continue;
         if(func){if(t->p[P_E0]<4){t->p[P_E0]=5;t->p[P_SUS]=127;}
             k=func_form(t);                            /* (cpufix: a recipe's, BANK's: its number, not its text unpacked

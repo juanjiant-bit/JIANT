@@ -1556,12 +1556,8 @@ static void pat_load_ui(track_t *t, uint32_t n)
 }
 
 
-/* a retired preset kept as an alias (SAMPLE's, gone with it in JIANT; v1.1.1: FUNC's FORM 18, AMBIENT, core.h FUNC_GONE:
- * JUST's). -> the preset k stands for */
-static uint32_t preset_orig(const engine_t *e, uint32_t k)
-{
-    return e == &ENG_FUNC && k == FUNC_GONE - 1u ? FUNC_GONE_TO - 1u : k;
-}
+/* a retired preset kept as an alias (SAMPLE's, gone with it in JIANT): none now. -> the preset k stands for */
+static uint32_t preset_orig(const engine_t *e, uint32_t k) { (void)e; return k; }
 /* the presets of engine e that browsing shows before preset k (k = npresets: all of them) */
 /* (0.5.1) browsing order: LOFI's BYTE presets, then FLOAT's (appended in 0.5.1: the stored numbers stay), then the
  * rest; every other engine in its own order. preset_nth: the preset shown n-th */
@@ -1579,16 +1575,15 @@ static uint32_t preset_rank(const engine_t *e, uint32_t k)
     for (i = 0; i < n; i++)
         if (o[i] == k)
             return i;
-    return e == &ENG_FUNC && k >= FUNC_GONE ? k - 1u : k;   /* (v1.1.1: FUNC's FORM 18 hidden, no table: the sound's
-                                                         * constants where they were) */
+    return k;
 }
 static uint32_t preset_nth(const engine_t *e, uint32_t n)
 {
     uint32_t c;
     const uint8_t *o = preset_order(e, &c);
-    return n < c ? o[n] : e == &ENG_FUNC && n >= FUNC_GONE - 1u ? n + 1u : n;   /* (v1.1.1: past FUNC's FORM 18) */
+    return n < c ? o[n] : n;
 }
-#define preset_shown(e) (ENGINES[e]->npresets - ((e) == ENGI_FUNC))   /* (v1.1.1: FUNC's FORM 18 hidden) */
+#define preset_shown(e) (ENGINES[e]->npresets)
 
 /* (eumel, flash) DIGITAL (engine 1, retired): its sounds load as every retired engine's (ANALOG's first: core.h
  * eng_gone, project.c proj_phys_gone, upreset.c, ui_input.c's settings), no longer through FM6 (retired in BYTE too) */
@@ -1825,8 +1820,7 @@ static uint32_t preset_all_pos(uint32_t *total)          /* list index of the se
  * list), WEST its first 8 (V10.7.36: NOISE's eight, remade; the west coast's appended, by the list); the user presets
  * after them as before */
 static const uint8_t LOFI_PC[18] = {0, 1, 2, 8, 9, 10, 11, 3, 4, 5, 6, 7, 5, 3, 4, 4, 3, 6};
-static uint32_t pc_shown(uint32_t e, int pc) { return !pc ? preset_shown(e) : e == ENGI_LOFI ? 18u : ENGINES[e]->npresets; }   /*
-                                                     * (v1.1.1: FUNC's numbers as before, its 18th loads JUST) */   /* (JIANT BYTE: ANIMAL STRING WEST retired) */
+static uint32_t pc_shown(uint32_t e, int pc) { return !pc ? preset_shown(e) : e == ENGI_LOFI ? 18u : preset_shown(e); }   /* (JIANT BYTE: ANIMAL STRING WEST retired) */
 static uint32_t preset_all_at_in(uint32_t n, uint32_t *k, const uint8_t *order)
 {
     uint32_t e, r;
@@ -1985,7 +1979,7 @@ static void midi_pc_poll(void)
             song.sel = (uint8_t)i;
             preset_all_pos(&all);
             all = all - preset_shown(ENGI_LOFI) - preset_shown(ENGI_ANIMAL) - preset_shown(ENGI_WEST) + pc_shown(ENGI_LOFI, 1) +
-                  pc_shown(ENGI_ANIMAL, 1) + pc_shown(ENGI_WEST, 1) - preset_shown(ENGI_FUNC) + pc_shown(ENGI_FUNC, 1);   /* (V10.7.36 WEST: NOISE's eight) */
+                  pc_shown(ENGI_ANIMAL, 1) + pc_shown(ENGI_WEST, 1);   /* (V10.7.36 WEST: NOISE's eight) */
             if (n < all) {                              /* (V10.6h: as PROGRAM CHANGE counts them) */
                 e = preset_all_at_in(n, &k, ENGINE_PC_ORDER);   /* (0.9.9: 0.9.8's numbers) */
                 if (e == NENGINES) {

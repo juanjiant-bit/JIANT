@@ -361,6 +361,7 @@ typedef struct {
     struct {char name[8];uint8_t kind,slot,ty;} binding[8];
     struct {char name[8],arg[8];uint8_t root;} fn[2];
     uint8_t nb,nlocal,nfn,in_fn,gen_depth,call_depth,parse_depth;
+    uint8_t sxt;                 /* (v1.2) 1: sx() sq()'s strings read from the text as it plays (they did not fit the pool) */
     int8_t bat_k;                /* (engopt) fvm_binat's last answer, at bat_i (the text's index, blanks skipped) */
     uint16_t bat_i;
 } fvm_cc_t;                      /* ~2 KB: compiled outside the audio (the UI, the editor), one at a time */
@@ -581,6 +582,35 @@ static uint32_t fvm_call(fvm_cc_t *c, uint32_t id, uint32_t *ar)
     }
 }
 
+/* (v1.2) a string's bytes (its quote q taken) into the pool, the same string once: its place, *n its length; ~0u: an
+ * error (FE_POOL: no room) */
+static uint32_t fvm_pool(fvm_cc_t *c, uint32_t q, uint32_t *n)
+{
+    const uint8_t *s = (const uint8_t *)c->s + c->i;
+    uint32_t st = c->p->npool, len = 0, k0, j;
+    while (c->i + len < c->len && s[len] != q) len++;
+    c->i += len;
+    if (fvm_ch(c) != q || !len || len > 255u) {
+        fvm_fail(c, FE_SYNTAX);
+        return ~0u;
+    }
+    c->i++;
+    for (k0 = 0; k0 + len <= st; k0++) {             /* (the same string once: its earlier copy) */
+        for (j = 0; j < len && c->p->pool[k0 + j] == s[j]; j++) {}
+        if (j == len) break;
+    }
+    if (k0 + len > st) {
+        if (st + len > FVM_POOL) {
+            fvm_fail(c, FE_POOL);
+            return ~0u;
+        }
+        for (j = 0; j < len; j++) c->p->pool[st + j] = s[j];
+        c->p->npool = (uint8_t)(st + len);
+        k0 = st;
+    }
+    *n = len;
+    return k0;
+}
 /* (funclib) call id's arguments (its '(' taken): FIX and INT as the call's, a string where it asks one (its place in
  * the text and its length: read there as it plays, fvm_lib.c sx sq); its node (NK_LIB: op the call, v the string) */
 static uint32_t fvm_lib_call(fvm_cc_t *c, uint32_t id)
@@ -599,9 +629,17 @@ static uint32_t fvm_lib_call(fvm_cc_t *c, uint32_t id)
             continue;
         }
         if (ty == 3u) {                                  /* "..." or '...' */
-            uint32_t q = fvm_ch(c), s0;
+            uint32_t q = fvm_ch(c), s0, ln;
             if (q != '"' && q != '\'') { fvm_fail(c, FE_ARGS); return 0; }
             s0 = ++c->i;
+            if (!c->sxt) {                               /* (v1.2) into the pool: a recipe's own strings, whatever text
+                                                         * the part has (else the text's: too long for the pool) */
+                s0 = fvm_pool(c, q, &ln);
+                if (s0 == ~0u) { c->sxt = 2; return 0; }
+                c->p->func |= 2u;
+                v = s0 | ln << 8;
+                continue;
+            }
             while (c->i < c->len && (uint8_t)c->s[c->i] != q) c->i++;
             if (c->i >= c->len || c->i == s0 || s0 > 255u) { fvm_fail(c, FE_SYNTAX); return 0; }
             v = s0 | (c->i - s0) << 8;
@@ -634,30 +672,11 @@ static uint32_t fvm_primary(fvm_cc_t *c)
         return k;
     }
     if (ch == '"' || ch == '\'') {                   /* a string as a table: "..."[i] */
-        uint32_t q = ch, st = c->p->npool, len = 0, ix, k0;
+        uint32_t len = 0, ix, st;
         c->i++;
-        while (c->i < c->len && (uint8_t)c->s[c->i] != q) {
-            if (c->p->npool >= FVM_POOL) {
-                fvm_fail(c, FE_POOL);
-                return 0u;
-            }
-            c->p->pool[c->p->npool++] = (uint8_t)c->s[c->i++];
-            len++;
-        }
-        if (fvm_ch(c) != q || !len || len > 255u) {
-            fvm_fail(c, FE_SYNTAX);
+        st = fvm_pool(c, ch, &len);
+        if (st == ~0u)
             return 0u;
-        }
-        c->i++;
-        for (k0 = 0; k0 + len <= st; k0++) {         /* (the same string once: its earlier copy, the new one dropped) */
-            uint32_t j = 0;
-            while (j < len && c->p->pool[k0 + j] == c->p->pool[st + j]) j++;
-            if (j == len) {
-                c->p->npool = (uint8_t)st;
-                st = k0;
-                break;
-            }
-        }
         if (!fvm_eat(c, "[")) {
             fvm_fail(c, FE_SYNTAX);
             return 0u;
@@ -1001,7 +1020,21 @@ static void fvm_gen(fvm_cc_t*c,uint32_t x)
 #include "fvm_func_compile.c"
 
 /* compile src (len bytes) into p; FE_OK (0) or the error, its place in e */
+static uint32_t fvm_compile1(fvm_cc_t *c, fvm_prog_t *p, const char *src, uint32_t len, fvm_err_t *e);
+/* (v1.2) sx() sq()'s strings in the pool (p->func's bit 1: fvm_lib.c reads them there, a recipe's as any text's); when
+ * they do not fit, compiled again with them read from the text as it plays (the part's own, as before) */
 static uint32_t fvm_compile(fvm_cc_t *c, fvm_prog_t *p, const char *src, uint32_t len, fvm_err_t *e)
+{
+    uint32_t rc;
+    c->sxt = 0;
+    rc = fvm_compile1(c, p, src, len, e);
+    if (rc && c->sxt == 2u) {
+        c->sxt = 1;
+        rc = fvm_compile1(c, p, src, len, e);
+    }
+    return rc;
+}
+static uint32_t fvm_compile1(fvm_cc_t *c, fvm_prog_t *p, const char *src, uint32_t len, fvm_err_t *e)
 {
     uint32_t root, cap = p->cap;
     fvm_ins_t *ins = p->ins;

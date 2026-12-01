@@ -8,7 +8,7 @@ static void setup(unsigned preset){
  for(unsigned k=1;k<NTRK;k++)trk[k].p[P_MUTE]=1;
  apply_preset_to(TSEL,preset);math_poll();frame();song.master_q12=4096;
  int32_t b[CTL*2];for(unsigned j=0;j<100;j++)mix_block(b,CTL);
- assert(func_song(TSEL)&&lofi_prg[0].func&&lofi_prg[0].n&&math_music_cost(TSEL)>=6);
+ assert(func_song(TSEL)&&lofi_prg[0].func&&lofi_prg[0].n);   /* (v1.2: the recipes by the library, not chord() note(): their music cost small) */
 }
 static unsigned song_voices(void){unsigned k=0;for(unsigned i=0;i<NVOICE;i++)k+=TSEL->v[i].active&&TSEL->v[i].gate;return k;}
 static void example(unsigned preset,int knob,int value){

@@ -86,12 +86,18 @@ FLOAT = [
     "sin(w+sin(w*3)*sin(t/4096.))",
 ]
 
+# (v1.2, the owner's new palette, recipes2/float.txt and byte.txt) sixteen FLOAT and sixteen BYTE formulas, new, in the
+# slots of the most generic or the closest to another (none a factory preset's or GEN's): theirs as written, MATH's C
+# no more (tests/fvm_test.c compares the others with lofi_byte / lofi_float, skips these: FVM_NEW_BYTE FVM_NEW_FLOAT)
+NEW_FLOAT = dict(zip([20, 25, 26, 29, 32, 33, 36, 37, 38, 39, 41, 43, 44, 45, 46, 47], ['(sqr(w)*(1-(t&2047)/1600.)+sqr(w*2)/3+sqr(w*4)/6)/1.4', 'fix((int(w*256)^(t>>11&7)*37)&255)/128-1', '(w*(1+(t>>10&1))%1<.2+(t&2047)/5000.)-.5', '(saw(w)+saw(w*1.006))*(1-(t&2047)/2730.)/1.3', 'saw(w*("@CHP"[t>>11&3]-48)/16)*(1-(t&2047)/2730.)', 'floor(saw(w*(t>>11&1?1.5:1))*3)/3*(1-(t&2047)/4096.)', '(saw(w)+saw(w*1.2)+saw(w*1.5))*((t&2047)/2900.)', 'saw(w)*(1-w*(3+(t>>11&3))%1)*1.5', 'sin(w)/(1.15-abs(sin(w)))*(1-(t&2047)/2048.)/3', 'sin(w*2+cos(w/12)*.16)*(1-(t&1023)/1024.)', 'sin(w+sin(w)*(t>>11&3)/6)', 'sin((w%1-.5)*(w%1-.5)*(w%1-.5)*(w%1-.5)*(w%1-.5)*16)', 'sin(w)+sin(w*2)/2*(t>>11&1)+sin(w*3)/3*(t>>12&1)', '(sqr(w)-tri(w)/2)*(1-(t&8191)/9000.)*.6', '(sin(w)+sin(w*2)*(1-(t&2047)/2048.))*(1-(t&2047)/2048.)', '(0xD6B5>>(t>>9&15)&1)*(sin(w)+sin(w*1.5))*(t&511)/400.']))
+NEW_BYTE = dict(zip([19, 21, 25, 28, 29, 31, 32, 33, 36, 37, 41, 42, 43, 44, 46, 47], ['t^(t>>12&7)*37', '(t&255)<(t>>6&255)?255:0', 't*("@CHP"[t>>11&3]-48)>>4', 'rnd(t)&(2047-(t&2047))>>3', '(t&255)+(t+(t>>7)&255)>>1', 't*(t>>9&t>>13&3)|t*(t>>3)&32', 't*(t>>11&1?3:2)>>1&224', '((t&255)-128)*(t>>3&255)/256+128', 't*(3+(t>>11&3))&t>>1', '(0xAFD3>>(t>>4&15)&1)*(t>>11&3)*60', '(0xB6D5>>(t>>10&15)&1)*t*3/2', 't|t>>(4-(t>>12&3))', 't*(t>>8&t>>12&5)&t>>4', '(t*2&255)*(255-(t&2047)>>3)>>8', '(t^t>>8)&(t>>11&3?255:t>>2)', 't*5>>2^t>>6']))
+
 def recipes():
     """(v1.1b2, flash) FUNC's FORM recipes, eng_lofi.c's '#define MATH_FUNC_NAME_TEXT "..."' (not compiled), in its order"""
     src = LOFI.read_text()
     r = [(m.group(1), m.group(2).encode().decode("unicode_escape"))
          for m in re.finditer(r'^#define MATH_FUNC_(\w+)_TEXT "((?:[^"\\]|\\.)*)"$', src, re.M)]
-    assert len(r) == 20 and r[0][0] == "DEFAULT", [n for n, _ in r]
+    assert len(r) == 20 and [n for n, _ in r] == [f"F{i:02d}" for i in range(1, 21)], [n for n, _ in r]   # (v1.2: by number)
     return r
 
 def byte_forms():
@@ -232,6 +238,10 @@ def cstr(s):
 def main():
     byte = byte_forms()
     assert len(FLOAT) == 48, len(FLOAT)
+    for i, x in NEW_BYTE.items():
+        byte[i] = x
+    for i, x in NEW_FLOAT.items():
+        FLOAT[i] = x
     with open(OUT, "w") as f:
         f.write("/* SPDX-License-Identifier: GPL-3.0-only\n * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton "
                 "Instruments\n * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */\n"
@@ -240,6 +250,8 @@ def main():
                 "FIX. */\n")
         f.write("#ifndef FVM_BANK_C\n#define FVM_BANK_C\n#include \"boot_bz.h\"\n")
         f.write(f"#define FVM_NBYTE {len(byte)}u\n#define FVM_NFLOAT {len(FLOAT)}u\n")
+        f.write(f"#define FVM_NEW_BYTE {sum(1 << i for i in NEW_BYTE):#x}ull   /* (v1.2) the new BYTE slots (tests: not MATH's C) */\n"
+                f"#define FVM_NEW_FLOAT {sum(1 << i for i in NEW_FLOAT):#x}ull   /* (v1.2) the new FLOAT slots */\n")
         # (partstate) one text, each formula ended by its 0: no pointer each (384 B of the image); (funcbank, flash) packed
         # by pairs (FVM_BPE), FUNC's BANK after BYTE's and FLOAT's
         rec = recipes()

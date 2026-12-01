@@ -31,10 +31,9 @@ int main(void){
  assert(crossings>=439&&crossings<=441);
  reject("func{return - - - - - - - - - - - - - - - - - - - - 1.0;}");
  { /* (v1.1b2) the recipes packed (tools/gen_fvm_bank.py, fvm_bank.c) as eng_lofi.c writes them, FORM 1 .. in order */
-   static const char*const src[]={MATH_FUNC_DEFAULT_TEXT,MATH_FUNC_BEAT_TEXT,MATH_FUNC_GROWL_TEXT,MATH_FUNC_HALF_TEXT,MATH_FUNC_R_ACID_TEXT,MATH_FUNC_R_REESE_TEXT,MATH_FUNC_R_HOUSE_TEXT,MATH_FUNC_R_STRUM_TEXT,MATH_FUNC_R_JUST_TEXT,MATH_FUNC_R_PLUCK_TEXT,MATH_FUNC_R_NIBBLE_TEXT,MATH_FUNC_R_BITS_TEXT,MATH_FUNC_R_BEATS_TEXT,MATH_FUNC_R_SCREECH_TEXT,MATH_FUNC_R_DUB_TEXT,MATH_FUNC_R_AMEN_TEXT,MATH_FUNC_R_TRANCE_TEXT,MATH_FUNC_R_GONE_TEXT,MATH_FUNC_R_MINIMAL_TEXT,MATH_FUNC_R_JUNGLE_TEXT};
+   static const char*const src[]={MATH_FUNC_F01_TEXT,MATH_FUNC_F02_TEXT,MATH_FUNC_F03_TEXT,MATH_FUNC_F04_TEXT,MATH_FUNC_F05_TEXT,MATH_FUNC_F06_TEXT,MATH_FUNC_F07_TEXT,MATH_FUNC_F08_TEXT,MATH_FUNC_F09_TEXT,MATH_FUNC_F10_TEXT,MATH_FUNC_F11_TEXT,MATH_FUNC_F12_TEXT,MATH_FUNC_F13_TEXT,MATH_FUNC_F14_TEXT,MATH_FUNC_F15_TEXT,MATH_FUNC_F16_TEXT,MATH_FUNC_F17_TEXT,MATH_FUNC_F18_TEXT,MATH_FUNC_F19_TEXT,MATH_FUNC_F20_TEXT};
    assert(NELEM(src)==FVM_NRECIPE&&FUNC_BANK==FVM_NRECIPE+1u);
-   for(unsigned i=0;i<NELEM(src);i++)assert(!strcmp(func_form_text((int32_t)i+1),i+1u==FUNC_GONE?src[FUNC_GONE_TO-1u]:src[i]));
-   { char o[256]; assert(!fvm_bank_to(FVM_RECIPE0+FUNC_GONE-1u,o)&&!o[0]); }   /* (v1.1.1) AMBIENT's place: no text, JUST's */
+   for(unsigned i=0;i<NELEM(src);i++)assert(!strcmp(func_form_text((int32_t)i+1),src[i]));
    assert(!func_form_text(0)&&!func_form_text((int32_t)FUNC_BANK)); }
  for(unsigned f=1;f<FUNC_BANK;f++){compile(func_form_text((int32_t)f));assert(f<3||!code.p.nstate);}   /* every recipe in the FORM
                                                          * list compiles, and stateless (they run by blocks) */
@@ -76,8 +75,9 @@ int main(void){
        }
      }
    }
-   assert(checked>1000u);
-   assert(per[15]&&per[16]&&per[19]&&per[20]);   /* (BYTE 0.17) DUB AMEN MINIMAL JUNGLE's drums: hits, each on the grid */
+   /* (v1.2) the twenty recipes draw their drums from P itself (ag ev du on the beat), none by kick() snare() hat(): the
+    * grid theirs by construction, the check above for a recipe that calls them again */
+   assert(checked==0u&&!per[0]);
    /* every FORM its four names (the cards' six letters) and a line of help each; CUSTOM, and a LOOP past them, A B C D */
    static track_t ft;ft.p[P_E1]=RW_FUNC;
    for(int f=0;f<=(int)FUNC_NFORM;f++){ft.p[P_E7]=(int16_t)(f==(int)FUNC_NFORM?127:f);
@@ -88,7 +88,7 @@ int main(void){
        for(const char*c=d->label;*c;c++)assert((*c>='A'&&*c<='Z')||(*c>='0'&&*c<='9')||(bk&&*c==' '&&c[1]));
        if(f==0||f>=(int)FUNC_NFORM)assert(d->label[0]=='A'+(int)k&&!d->label[1]);else assert(strlen(d->label)>1u);}
      assert(!func_knob_tip(lofi_desc(&ft,0))&&!func_knob_tip(lofi_desc(&ft,7)));}
-   ft.p[P_E7]=5;assert(!strcmp(lofi_desc(&ft,2)->label,"ENVMOD")&&!strcmp(lofi_desc(&ft,5)->label,"SEED")); }
+   ft.p[P_E7]=5;assert(!strcmp(lofi_desc(&ft,2)->label,"DECAY")&&!strcmp(lofi_desc(&ft,5)->label,"SEED")); }
  puts("funcbeat: FORM drums on the beat's grid at every knob value, every FORM's knobs named PASS");
  puts("funcbeat: ordered state, chunk invariance, voice isolation, helpers, controls, sample rate and rejection PASS");return 0;
 }

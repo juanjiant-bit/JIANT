@@ -165,6 +165,8 @@ static void test_byte(void)
         }
         if (p.n > maxn) maxn = p.n;
         if (p.depth > maxd) maxd = p.depth;
+        if (FVM_NEW_BYTE >> f & 1u)                     /* (v1.2: a new one, not MATH's C: compiled, not compared) */
+            continue;
         for (a = 1; a <= 16u; a++) {
             uint32_t r = 777u * a + f;
             for (b = 0; b < (1u << 20) / FVM_BLK + 64u; b++) {
@@ -211,6 +213,8 @@ static void test_float(void)
             fails++;
             continue;
         }
+        if (FVM_NEW_FLOAT >> f & 1u)                    /* (v1.2: a new one, not MATH's C) */
+            continue;
         memset(st, 0, sizeof st);
         for (i = 0; i < nsm; i += FVM_BLK) {
             uint32_t T[FVM_BLK], W[FVM_BLK], o[FVM_BLK];
@@ -239,7 +243,7 @@ static void test_float(void)
         if (c < 0.98) lowc++;
     }
     ok(!lowc, "FLOAT: MATH's 48 floatbeats in FIX: mean correlation %.3f, lowest %.3f, %u under 0.98",
-       sumc / FVM_NFLOAT, minc, lowc);
+       sumc / (FVM_NFLOAT - (uint32_t)__builtin_popcountll(FVM_NEW_FLOAT)), minc, lowc);
 }
 
 /* ph lp hp: their state is the voice's, carried across blocks */

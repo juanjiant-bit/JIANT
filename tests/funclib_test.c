@@ -272,8 +272,15 @@ static void names(void)
         uint32_t rc = compile_with(s, 1, &a), i, off = 0, len = 0;
         for (i = 0; i < a.p.n; i++)
             if (a.ins[i].op == FO_LIB && (a.ins[i].k & 31u) == FL_SX) { off = (a.ins[i].k >> 16) & 255u; len = a.ins[i].k >> 24; }
-        ok(!rc && off == 16u && len == 4u && !memcmp(s + off, "0c7.", 4) && !a.p.npool, "sx(\"0c7.\",..): read in the text "
-           "(at 16, 4 long), no table of the program's");
+        ok(!rc && off == 0u && len == 4u && !memcmp(a.p.pool + off, "0c7.", 4) && a.p.npool == 5u && (a.p.func & 2u),
+           "sx(\"0c7.\",..): (v1.2) its string in the program's pool (at 0, 4 long; sq's after it), read there (a recipe's too)");
+    }
+    {   /* (v1.2) strings past the pool's 32 bytes: read in the text as before */
+        const char *s = "func{return sx(\"0123456789abcdefghij\",P)+sx(\"klmnopqrstuvwxyz0123\",P);}";
+        uint32_t rc = compile_with(s, 1, &a), i, off = 0, n = 0;
+        for (i = 0; i < a.p.n; i++)
+            if (a.ins[i].op == FO_LIB && (a.ins[i].k & 31u) == FL_SX) { off = (a.ins[i].k >> 16) & 255u; n++; }
+        ok(!rc && n == 2u && off == 45u && !(a.p.func & 2u), "sx(): strings past the pool, read in the text (as before)");
     }
     ok(compile_with("func{return nw(60)+ag(0x8888,4)*sin(w);}", 1, &a) == 0 && (a.p.uses >> FA_T & 1u) && (a.p.uses >> FA_BEAT & 1u),
        "nw ag: the program asks for t and P");

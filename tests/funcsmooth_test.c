@@ -3,8 +3,8 @@
 /* (func-smooth, func-level, func-scale, func-rate) FUNC while it is morphed: each control turned during playback (the
  * knobs A B C, MOTION's TIMBRE COLOR STEREO, BLEND, CUT; D the recipes' seed, a pick) reaches the sound over blocks, never as a step at a block's
  * edge: from one state, the part rendered once as it is and once with the control moved, their difference grows from
- * 0 (its first three samples a small share of where it goes); the recipes' levels within 1.5 dB of DUB's and
- * MINIMAL's; the music calls on the SCALE (SONG in C minor: C minor's notes alone; MAJ as written); RATE on the grid,
+ * 0 (its first three samples a small share of where it goes); the recipes' levels within 1.5 dB of their
+ * median; the music calls on the SCALE (SONG in C minor: C minor's notes alone; MAJ as written); RATE on the grid,
  * at the bar while the song plays, faded; RATE and LAYER B's saved in the project, one of before 1X */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
@@ -100,7 +100,7 @@ int main(void)
     assert(shb != MAP_FAILED);
     /* 1 the controls turned while it plays: no step (the presets the owner heard click and the new ones) */
     {
-        static const uint8_t PR[] = {2, 4, 8, 10, 11, 13, 19};   /* GROWL ACID JUST PSY DSTEP MELODY JUNGLE (v1.1.1: AMBIENT retired, JUST in its place) */
+        static const uint8_t PR[] = {2, 4, 8, 10, 11, 13, 19};   /* (v1.2: recipes 3 5 9 11 12 14 20) */
         double worst[C_N] = {0};
         for (k = 0; k < sizeof PR; k++) {
             pi = PR[k];
@@ -125,18 +125,22 @@ int main(void)
         puts("");
     }
     puts("funcsmooth: A B C, TIMBRE COLOR STEREO, BLEND, CUT turned while it plays: no step PASS");
-    /* 2 the levels: every recipe at its preset within 1.5 dB of DUB's and MINIMAL's */
+    /* 2 the levels: every recipe at its preset within 1.5 dB of the 20 recipes' median */
     {
-        double ref = (lufs(14) + lufs(18)) / 2, l;
+        double lu[NELEM(FUNC_PRESETS)], so[20], ref, l;   /* (v1.2: the recipes 1 .. 20, their median's) */
+        for (pi = 0; pi < NELEM(FUNC_PRESETS); pi++) lu[pi] = lufs(pi);
+        for (pi = 0; pi < 20u; pi++) so[pi] = lu[pi];
+        for (uint32_t i = 0; i < 20u; i++) for (uint32_t j = i + 1u; j < 20u; j++) if (so[j] < so[i]) { double z = so[i]; so[i] = so[j]; so[j] = z; }
+        ref = (so[9] + so[10]) / 2;
         for (pi = 0; pi < NELEM(FUNC_PRESETS); pi++) {
-            l = lufs(pi) - ref;
+            l = lu[pi] - ref;
             printf("%s %+.1f dB\n", FUNC_PRESETS[pi].name, l); fflush(stdout);
 #ifndef FS_CAL
             assert(l > -1.5 && l < 1.5);
 #endif
         }
     }
-    puts("funcsmooth: every recipe at its preset within 1.5 dB of DUB and MINIMAL PASS");
+    puts("funcsmooth: every recipe at its preset within 1.5 dB of the recipes' median PASS");
     /* 3 the SCALE: SONG in C minor (its music calls' notes C minor's), MAJ and CUSTOM as written */
     {
         fvm_env_t e; uint32_t n, m = 0x5ADu;            /* (C minor: 0 2 3 5 7 8 10) */

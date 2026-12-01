@@ -17,7 +17,7 @@ static void ce_setup(const ce_eng_t *e, int pluck)
 {
     ui_power_on(); song.sel = 0; select_engine(e->eng); frame();
     if (e->mode >= 0) trk[0].p[P_E1] = (int16_t)e->mode;
-    if (e->eng == ENGI_FUNC) { apply_preset_to(&trk[0], 0); trk[0].p[P_E7] = 0; }   /* (FUNC: SONG, by CUSTOM's default) */
+    if (e->eng == ENGI_FUNC) apply_preset_to(&trk[0], 6);   /* (FUNC: v1.2 recipe 7, chords on the note; 1, CUSTOM's default, a kit) */
     for (unsigned k = 1; k < NTRK; k++) trk[k].p[P_MUTE] = 1;
     if (pluck) { trk[0].p[P_SUS] = 0; trk[0].p[P_DEC] = 30; }
     clay_defaults(clay[0]); song.master_q12 = 4096; song.g[G_BPM] = 120; frames(8);

@@ -81,6 +81,17 @@ static void fp_setup(uint32_t form)
         tf_ic1[0] = tf_ic2[0] = 0; memset(fns, 0, sizeof fns); memset(fnb, 0, sizeof fnb); drift_clk[0] = 0; pl_g[0] = 0; dist_w[0] = 0; memset(l24_s, 0, sizeof l24_s); memset(ms_s, 0, sizeof ms_s); memset(dist_nlp, 0, sizeof dist_nlp);
     }
 }
+/* (v1.2) the twenty recipes draw their drums from P (no kick() snare() hat(), nothing for the sections' mask, DENSITY,
+ * the fills' grid to show by): the live play's checks on v1.1's AMEN and ACID as CUSTOM texts (a part's own) */
+#define FP_AMEN "func{let j=int(P*4);let m=rnd(j>>2^d);let i=((m&255)<b?m>>8&7:j>>2&7)*4+(j&3);let g=P*4%1*.25;return cr(sat(kick(g+(4227527674>>i&1)*2)+snare(g+(3178196335>>i&1)*2)*C+hat(P*2%1*.5)*A),64-int(B*60)*(m%3<1));}"
+#define FP_ACID "func{let k=int(P*4);let h=rnd(k%16^d);let e=ev(P*4%1,1,2);let q=h%4==0;return th(rf(sw(n-72+\"00030<0700:50307\"[h&15]),90+e*(300+A*5000)*(1+q*C*2),.5+B*.45)*(1.4+q*C)*eu(k,d)*e*1.6);}"
+static void fp_custom(const char *s)
+{
+    fp_setup(1);
+    lyr_set(0, s); TSEL->p[P_E7] = 0; math_poll();
+    assert(TSEL->eng_req == ENGI_FUNC && lofi_prg[0].func && lofi_prg[0].n);
+}
+#define fp_amen() fp_custom(FP_AMEN)
 static int fp_stem;                                    /* (momentary MUTATE) the part's own (its stem: no master's leveler) */
 /* the transport playing ms from its start, the left channel into o (fp_stem: the part's stem), a call before each block */
 static void fp_play(uint32_t ms, int16_t *o, fp_cb_t cb)
@@ -169,7 +180,9 @@ static void funcplay_checks(int argc, char **argv)
         b8 = fp_beat_blk(8.0);
         d = fp_first_diff(fa, fbuf, FS * 8u);
         printf("FORM %2u INTRO asked at beat 5.3: first change at block %u (bar 3 in block %u)\n", f, d / CTL, b8);
-        assert(d / CTL >= b8 && d / CTL <= b8 + 1u && d < FS * 8u && fp_sh->st.sec == FS_INTRO);
+        assert(d / CTL >= b8 && d / CTL <= b8 + 12u && d < FS * 8u && fp_sh->st.sec == FS_INTRO);   /* (v1.2: the recipes
+                                                         * without drum calls, CUT alone moves them: its glide heard
+                                                         * within ~20 ms of the line) */
         fp_run(8000, fa, fp_cb_ev);                         /* (the same again: deterministic) */
         assert(fp_first_diff(fa, fbuf, FS * 8u) == FS * 8u);
     }
@@ -178,7 +191,7 @@ static void funcplay_checks(int argc, char **argv)
         double r[5];
         static const uint8_t EV[5] = {1, 2, 3, 4, 5};
         for (k = 0; k < 5u; k++) {
-            if (!k) fp_setup(16);
+            if (!k) fp_amen();
             fp_at_blk = 0; fp_ev = EV[k];
             fp_run(6000, fa, fp_cb_ev);
             r[k] = fp_rms(fa, FS * 2u + FS / 10u, FS * 6u);
@@ -191,7 +204,7 @@ static void funcplay_checks(int argc, char **argv)
      * key-up (the formula's time; the filter's memory a little longer) */
     {
         uint32_t s0, e0;
-        fp_setup(16); fp_run(6000, fa, 0);
+        fp_amen(); fp_run(6000, fa, 0);
         fp_key = 9; fp_at_blk = fp_beat_blk(4.1); fp_up_blk = fp_beat_blk(5.6);
         fp_run(6000, fbuf, fp_cb_key);
         s0 = fp_first_diff(fa, fbuf, FS * 6u) / CTL;
@@ -227,8 +240,9 @@ static void funcplay_checks(int argc, char **argv)
         uint32_t s0, e0, m, i;
         int32_t mx;
         fp_stem = 1;
-        for (f = 2; f <= 16u; f += 14u) {
-            fp_setup(f); fp_run(12000, fa, 0);
+        for (f = 10; f <= 16u; f += 6u) {              /* (v1.2: 10, its octaves by the 1/16 and the seed; AMEN, CUSTOM) */
+            if (f == 16u) fp_amen(); else fp_setup(f);
+            fp_run(12000, fa, 0);
             for (m = 0; m < 4u; m++) {
                 fp_key = MK[m]; fp_at_blk = fp_beat_blk(6.1); fp_up_blk = fp_beat_blk(17.6);
                 fp_run(12000, fbuf, fp_cb_key);
@@ -245,7 +259,7 @@ static void funcplay_checks(int argc, char **argv)
             }
         }
         /* a tap: one 1/16 (on 6.25, off 6.5) */
-        fp_setup(16); fp_run(8000, fa, 0);
+        fp_amen(); fp_run(8000, fa, 0);
         fp_key = 3; fp_at_blk = fp_beat_blk(6.1); fp_up_blk = fp_at_blk + 2u;
         fp_run(8000, fbuf, fp_cb_key);
         assert(fp_sh->st.ms == 0x64000u && fp_sh->st.mr == 0x68000u && !fp_sh->st.mut);
@@ -256,7 +270,7 @@ static void funcplay_checks(int argc, char **argv)
                                                          * children's: shared) */
         uint32_t i, both = 0, d1, d2;
         assert(fz != MAP_FAILED);
-        fp_setup(16); fp_run(12000, fa, 0);
+        fp_amen(); fp_run(12000, fa, 0);
         fp_key = 8; fp_at_blk = fp_beat_blk(6.1); fp_up_blk = fp_beat_blk(17.6); fp_run(12000, fz, fp_cb_key);
         fp_key = 9; fp_at_blk = fp_beat_blk(12.6); fp_up_blk = fp_beat_blk(13.1); fp_run(12000, rl, fp_cb_key);
         fp_at_blk = fp_beat_blk(6.1); fp_up_blk = fp_beat_blk(17.6); fp_run(12000, fbuf, fp_cb_two);
@@ -291,11 +305,11 @@ static void funcplay_checks(int argc, char **argv)
         assert(sw[0] == 0 && sw[2] > 16u && sw[2] < 48u && sw[1] >= 60u);
         {   /* DENSITY: AMEN's hits away at -64, fewer at -32, more at +32 (its energy); ACID's eu() steps */
             double r0, rm, rl, rp, a0, am;
-            fp_setup(16); fp_run(4000, fa, 0); r0 = fp_rms(fa, FS / 2u, FS * 4u);
+            fp_amen(); fp_run(4000, fa, 0); r0 = fp_rms(fa, FS / 2u, FS * 4u);
             TSEL->p[P_FDEN] = -64; fp_run(4000, fa, 0); rm = fp_rms(fa, FS / 2u, FS * 4u);
             TSEL->p[P_FDEN] = -32; fp_run(4000, fa, 0); rl = fp_rms(fa, FS / 2u, FS * 4u);
             TSEL->p[P_FDEN] = 40; fp_run(4000, fa, 0); rp = fp_rms(fa, FS / 2u, FS * 4u);
-            fp_setup(5); fp_run(4000, fa, 0); a0 = fp_rms(fa, FS / 2u, FS * 4u);
+            fp_custom(FP_ACID); fp_run(4000, fa, 0); a0 = fp_rms(fa, FS / 2u, FS * 4u);
             TSEL->p[P_FDEN] = -64; fp_run(4000, fa, 0); am = fp_rms(fa, FS / 2u, FS * 4u);
             printf("DENSITY AMEN -64 %.0f -32 %.0f 0 %.0f +40 %.0f; ACID 0 %.0f -64 %.0f\n", rm, rl, r0, rp, a0, am);
             assert(rm < r0 * 0.02 && rl < r0 && rp > r0 && am < a0 * 0.8);
@@ -325,7 +339,7 @@ static void funcplay_checks(int argc, char **argv)
     /* 5 layers: B at BLEND 0 nothing (bit for bit), at 127 B alone (as A playing it), in the middle both */
     {
         double ra, rb, rab;
-        fp_setup(16); fp_run(4000, fa, 0); ra = fp_rms(fa, FS / 2u, FS * 4u);
+        fp_amen(); fp_run(4000, fa, 0); ra = fp_rms(fa, FS / 2u, FS * 4u);
         TSEL->p[P_FFB] = 5; fp_kp[0][0] = 0; math_poll(); assert(fp_b[0].tr == 1u && fp_b[0].form == 5u);
         fp_run(4000, fbuf, 0); assert(fp_first_diff(fa, fbuf, FS * 4u) == FS * 4u);
         fp_kp[0][0] = 127; fp_run(4000, fbuf, 0);
@@ -337,12 +351,12 @@ static void funcplay_checks(int argc, char **argv)
             printf("AMEN + ACID: BLEND 127 against ACID alone: the largest difference %d\n", mx);
             assert(mx < 16);
         }
-        fp_setup(16); TSEL->p[P_FFB] = 5; fp_kp[0][0] = 64; math_poll(); fp_run(4000, fbuf, 0);
+        fp_amen(); TSEL->p[P_FFB] = 5; fp_kp[0][0] = 64; math_poll(); fp_run(4000, fbuf, 0);
         rab = fp_rms(fbuf, FS / 2u, FS * 4u);
         printf("AMEN %.0f ACID %.0f AMEN+ACID (BLEND 50 %%) %.0f\n", ra, rb, rab);
         assert(rab > ra * 0.6 && rab > rb * 0.6);
         /* B muted (black 8): A alone again, bit for bit */
-        fp_setup(16); TSEL->p[P_FFB] = 17; math_poll();
+        fp_amen(); TSEL->p[P_FFB] = 17; math_poll();
         fp_run(2000, fbuf, 0);
         TSEL->p[P_FFB] = 0; fp_run(2000, fa, 0); assert(fp_first_diff(fa, fbuf, FS * 2u) < FS * 2u);
         TSEL->p[P_FFB] = 17; fp_st[0].mute = 4u; fp_run(2000, fbuf, 0); fp_st[0].mute = 0;
@@ -433,7 +447,7 @@ static void funcplay_checks(int argc, char **argv)
             snprintf(path, sizeof path, "%s/funcplay_%s.wav", argv[1], k ? "song_swing_sweep" : "amen_density_sweep");
             wav(path, dpcm, at); printf("wrote %s\n", path);
         }
-        fp_setup(16); TSEL->p[P_FFB] = 5; fp_kp[0][0] = 64; math_poll();
+        fp_amen(); TSEL->p[P_FFB] = 5; fp_kp[0][0] = 64; math_poll();
         { int32_t pk; double r; play(8000, &pk, &r, 1); }
         snprintf(path, sizeof path, "%s/funcplay_amen_acid_layers.wav", argv[1]); wav(path, pcm, FS * 8u); printf("wrote %s\n", path);
     }
@@ -489,11 +503,11 @@ int main(int argc, char **argv)
             if (PAGES[i].scope == SC_ENGINE && PAGES[i].fam == FAM_EDIT && page_visible(i))
                 assert(PAGES[i].id[0] == P_E0 || PAGES[i].id[0] == P_E4);
     }
-    /* the new FORMs' knobs named (not A B C D), a line of help each (v1.1.1: 18, AMBIENT retired, JUST's) */
+    /* the new FORMs' knobs named (not A B C D), a line of help each */
     {
-        static const char *const N[6][4] = {{"CHORD", "ECHO", "BASS", "SEED"}, {"HATS", "CHOP", "SNARE", "SEED"},
-            {"TONE", "GATE", "BASS", "SEED"}, {"BRIGHT", "FM", "DRIVE", "SEED"}, {"BLIP", "HATS", "DRIVE", "SEED"},
-            {"WOBBLE", "GROWL", "DRIVE", "SEED"}};
+        static const char *const N[6][4] = {{"PUMP", "BASS", "KICK", "SEED"}, {"DECAY", "TONE", "LOW", "SEED"},   /* (v1.2) */
+            {"CHORD", "KICK", "SWELL", "SEED"}, {"ECHO", "FM", "BASS", "SEED"}, {"BRIGHT", "DECAY", "KICK", "SEED"},
+            {"CHORD", "BASS", "DECAY", "SEED"}};
         for (f = 15; f < FUNC_BANK; f++)
             for (k = 0; k < 4u; k++) assert(!strcmp(func_kn(f, k), N[f - 15u][k]) && strlen(func_tip(f, k)) > 4u);
     }
@@ -543,65 +557,8 @@ int main(int argc, char **argv)
     }
     puts("funcengine: every FORM's preset sounds, none past full scale at its knobs or their ends PASS");
 
-    /* (v1.1.1) AMBIENT (FORM 18) retired: a project that stored it (FORM, FORM B, its preset) loads, plays JUST at its own
-     * knobs; the FORM knobs pass over 18, the PRESETS list hides it, loading its preset loads JUST's */
-    {
-        int32_t pk; double r; uint32_t n, seen = 0;
-        int16_t ka[4];
-        setup(FUNC_GONE_TO - 1u);
-        TSEL->p[P_E2] = 34; TSEL->p[P_E3] = 40; TSEL->p[P_E4] = 28; TSEL->p[P_E5] = 0;
-        TSEL->p[P_E7] = (int16_t)FUNC_GONE; TSEL->p[P_FFB] = (int16_t)FUNC_GONE; TSEL->preset = (uint8_t)(FUNC_GONE - 1u);
-        memcpy(ka, &TSEL->p[P_E2], sizeof ka);
-        project_capture(&a);
-        assert(proj_pack(&stored, &a) && proj_import(&b, stored.raw, sizeof stored.raw) && b.t[0].engine == ENGI_FUNC);
-        assert(b.t[0].p[P_E7] == (int)FUNC_GONE && !project_restore_runtime(&b));
-        math_poll(); frame();
-        assert(TSEL->p[P_E7] == (int)FUNC_GONE_TO && TSEL->p[P_FFB] == (int)FUNC_GONE_TO && TSEL->preset == FUNC_GONE_TO - 1u);
-        assert(!memcmp(ka, &TSEL->p[P_E2], sizeof ka) && lofi_prg[0].func && !lofi_prg[0].nstate);
-        assert(!strncmp(math_txt[0], func_form_text((int32_t)FUNC_GONE_TO), 63));   /* (its first 63: math_txt) */
-        play(2000, &pk, &r, 0);
-        printf("an AMBIENT project (FORM 18, retired) plays %s: rms %.0f peak %d\n", PN_AT(N_FUNC_FORM, FUNC_GONE_TO), r, pk);
-        assert(r > 400.0 && pk < 32767);
-        const param_desc_t *fd = &ENG_FUNC.edit[7], *bd = &FUNC_PX[4];
-        assert(fd->names == N_FUNC_FORM && bd->names == N_FUNC_FB && !strcmp(PN_AT(N_FUNC_FORM, FUNC_GONE), "-"));
-        assert(param_turn(fd, FUNC_GONE - 1, 1) == (int)FUNC_GONE + 1 && param_turn(fd, FUNC_GONE + 1, -1) == (int)FUNC_GONE - 1);
-        assert(param_turn(bd, FUNC_GONE - 1, 1) == (int)FUNC_GONE + 1 && param_turn(bd, FUNC_GONE + 1, -1) == (int)FUNC_GONE - 1);
-        assert(enum_orig(fd, FUNC_GONE) == (int)FUNC_GONE_TO && enum_orig(fd, FUNC_GONE + 1) == (int)FUNC_GONE + 1);
-        assert(preset_shown(ENGI_FUNC) == ENG_FUNC.npresets - 1u);
-        for (n = 0; n < preset_shown(ENGI_FUNC); n++) {
-            uint32_t q = preset_nth(&ENG_FUNC, n);
-            assert(q != FUNC_GONE - 1u && q < ENG_FUNC.npresets && preset_rank(&ENG_FUNC, q) == n);
-            seen |= 1u << q;
-        }
-        assert(seen == ((1u << ENG_FUNC.npresets) - 1u & ~(1u << (FUNC_GONE - 1u))));
-        apply_preset_to(TSEL, FUNC_GONE - 1u);
-        assert(TSEL->preset == FUNC_GONE_TO - 1u && TSEL->p[P_E7] == (int)FUNC_GONE_TO);
-    }
-    puts("funcengine: AMBIENT retired: its projects play JUST, the knobs and the PRESETS list pass over it PASS");
-
-    /* the new rhythms where they are written: AMEN's kick and snare masks at B 0 (no beat shuffled), DUB's one drop,
-     * MINIMAL's four on the floor, JUNGLE's kick on 1 and the "and" of 3, snare on 2 and 4 (func_peek: the panel's) */
-    {
-        static const struct { uint32_t form, steps, kick, snare; } W[] = {
-            {16, 32, 0x04050C05u, 0x42909290u}, {15, 16, 0x0100u, 0u}, {19, 16, 0x1111u, 0u}, {20, 32, 0x04010401u, 0x10101010u}};
-        static fvm_cc_t cc; static fvm_full_t pg;
-        for (uint32_t w = 0; w < NELEM(W); w++) {
-            const char *s = func_form_text((int32_t)W[w].form);
-            uint32_t u[FU_N] = {0}, hk = 0, hs = 0, st;
-            assert(!fvm_compile(&cc, FVM_FULL(&pg), s, strlen(s), 0) && !pg.p.nstate);
-            for (f = 0; f < 4u; f++) { u[FU_A + f] = f == 1u && W[w].form == 16u ? 0u : 128u; u[FU_AF + f] = u[FU_A + f] * 512u; }
-            u[FU_NOTE] = 48; u[FU_BPS] = FS / 2u;
-            for (st = 0; st < W[w].steps; st++) {
-                fpeek_t o; uint32_t P = st * 16384u + 64u;
-                func_peek(&pg.p, u, P, P * (FS / 2u) >> 16, &o);
-                if ((o.has & 1u) && o.age[0] < 1024u) hk |= 1u << st;
-                if ((o.has & 2u) && o.age[1] < 1024u) hs |= 1u << st;
-            }
-            printf("FORM %u kick %08x snare %08x\n", W[w].form, hk, hs);
-            assert(hk == W[w].kick && hs == W[w].snare);
-        }
-    }
-    puts("funcengine: AMEN DUB MINIMAL JUNGLE's drums where their patterns put them PASS");
+    /* (v1.2) AMEN DUB MINIMAL JUNGLE's kick() snare() masks gone with them: the twenty recipes' drums from P (ag ev
+     * du), no music call for func_peek to read */
 
     funcplay_checks(argc, argv);
     if (argc > 2) {                                     /* the new recipes heard: a WAV each (8 s, 120 BPM) */

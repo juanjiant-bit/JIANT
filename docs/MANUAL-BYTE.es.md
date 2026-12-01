@@ -463,7 +463,7 @@ MATH → FUNC → HIVE**, y de vuelta a DRUM-W. **EDIT mantenido + PRESETS** sal
 | **DRUM-W** | La batería: ocho pads, cada uno dos wavetables A y B unidas por una estructura, con su envolvente, su LFO, su cuerpo y su ruido. |
 | **WAVE** | Un wavetable donde cada tabla es una fórmula: dos osciladores A y B, POS los recorre, WARP dobla la fase, tres voces desafinadas y un sub. |
 | **MATH** | Fórmulas como voces: BYTE (48 bytebeats), FLOAT (48 floatbeats) y USER (una fórmula propia o inventada por el generador). |
-| **FUNC** | Programas que componen: veinte recetas (FORM) con sus perillas con nombre, o tu propio código. |
+| **FUNC** | Programas que componen: veintiún recetas (FORM) con sus perillas con nombre, o tu propio código. |
 | **HIVE** | Un enjambre de cuatro cuerdas que se pulsan o se frotan: plucks, campanas, arcos y drones que se sostienen solos. |
 
 Todos los motores de síntesis tienen **GAIN** (EDIT › MORE, KNOB 4): de 0 a +12 dB, limpio, antes del nivel y los
@@ -579,11 +579,14 @@ C4. El generador pone SYNC en sus partes de MATH. CAOS sigue en las partes de WA
 
 FUNC es un motor propio (en la lista de motores, después de MATH; por dentro usa la misma máquina que MATH). Un proyecto
 viejo con una pista MATH en WAVE FUNC abre como FUNC, y un proyecto con FUNC se guarda de modo que un firmware anterior lo
-abre como antes. Cada preset es una receta (FORM) con sus perillas puestas: **SONG, BEAT, GROWL, HALFTIME, ACID, REESE,
-HOUSE, STRUM, JUST, PLUCK, PSY, DSTEP, DRUMS, MELODY, DUB, AMEN, TRANCE, MINIMAL, JUNGLE, BANK** (AMBIENT salió en v1.1.1: cargaba demasiado la CPU; un proyecto o un sonido que la tenía suena con JUST). Desde v1.1b12 las recetas están escritas con la librería: SONG toma el bajo y la melodía de la "definitiva"; GROWL mueve sus formantes con un atractor de Lorenz (`lz`); DRUMS toca tres autómatas celulares (`ca`); AMEN recorta la mantisa de sus golpes picados (`fb`); MINIMAL abre su blip con la cercanía Bluetooth (`bt()`; sin nadie cerca suena el blip de siempre); el bombo de HOUSE dispara el DUCK (`dk`); STRUM suma una cuerda Karplus-Strong (`ks`). Las perillas y su papel son los mismos.
+abre como antes. Cada preset es una receta (FORM) con sus perillas puestas: **1 … 20** (por número, desde v1.2b1) y
+**BANK**. Cada receta es una capa de las referencias del dueño (batería, bajo, lead, teclados); todas siguen el mismo
+ciclo de raíces de 4 compases (i–VI–III–VII sobre la nota de la parte) y el reloj `P`, así que dos cualesquiera suenan
+juntas en tono y tempo. D es la **SEED**: cambia patrones y octavas, nunca las raíces. Un proyecto de antes con FORM 1 … 20
+abre con la receta nueva de ese número.
 
 FUNC es un programa propio, con variables locales, estado por voz y funciones chicas, corrido por la misma máquina de
-fórmulas del instrumento. No es JavaScript. Para empezar, elegí el preset **SONG** o **BEAT** y apretá
+fórmulas del instrumento. No es JavaScript. Para empezar, elegí un preset (**1**, **2** …) y apretá
 **PLAY**: una función produce la pieza completa. Con **RUN** la función sigue al transporte (una voz por pista, la pieza
 entera) o arranca en cada nota (para instrumentos y texturas); cuatro perillas **A–D** son controles del programa y
 destinos de la matriz.
@@ -599,7 +602,7 @@ ds ks dl`) quedan mudas: comparten esa memoria.
 |---|---|
 | OSC (sin estado; la fase sale del `t` de la voz) | `nw(n)` fase de la nota MIDI `n` (en vueltas), `sw(n)` sierra polyBLEP, `pl(n,d)` pulso de ancho `d`, `ss(n,d)` supersaw de 7 (±`d` semitonos) en una voz, `hm(n,k)` `k` armónicos, `fm(n,r,i)` FM de 2 operadores, `fo(x,g)` wavefold, `cr(x,k)` bitcrush de `k` niveles |
 | ENV (edades en beats) | `ev(a,r,c)` = (1 − min(a·r,1))^c, `du(a,r,c)` = min(a·r,1)^c (ataque, sidechain), `pe(a,r,c)` fase de un pitch-env (bombo, tom) |
-| SEQ | `ag(m,r)` edad desde el último paso encendido de la máscara hex `m` (16 pasos, 32 si pasa de 0xFFFF; `r` pasos por beat), `hx(m,i)` bit `i`, `sq("..",r)` / `sx("..",i)` nota base 36 de la cadena (0-9 a-z; otro carácter: silencio) por reloj o por índice, leída del texto de la parte; `cd(k,j)` tono `j` del acorde `k`; `hz(n)` Hz |
+| SEQ | `ag(m,r)` edad desde el último paso encendido de la máscara hex `m` (16 pasos, 32 si pasa de 0xFFFF; `r` pasos por beat), `hx(m,i)` bit `i`, `sq("..",r)` / `sx("..",i)` nota base 36 de la cadena (0-9 a-z; otro carácter: silencio) por reloj o por índice (las cadenas, hasta 32 bytes entre todas, guardadas con el programa: también en una receta; más largas, leídas del texto de la parte); `cd(k,j)` tono `j` del acorde `k`; `hz(n)` Hz |
 | FILT (estado por voz) | `rf` `rh` `rb` `(x,hz,q)` dos polos resonante LP / HP / BP (saturado por dentro), `sl(x,r)` slew, `ds(x,hz)` sample & hold |
 | SAT | `th(x)` tanh, `at(x)` atan · 2/π |
 | SPACE (la línea de la parte) | `ks(x,n,g)` Karplus-Strong, `dl(x,ms,g)` comb corto (≤ 34 ms); una de las dos por parte |
@@ -620,7 +623,7 @@ ks((fix(t*(t>>5|t>>8)&255)/128-1)*((t&8191)<64),40,.995);}` (cuerda golpeada por
 
 | Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
-| RECIPE | FORM (CUSTOM, SONG, BEAT y las recetas) | RUN (TRIG / PLAY / FREE) | ROOT (−24…+24) | RATE (1/4X … 4X) |
+| RECIPE | FORM (CUSTOM, 1 … 20, BANK) | RUN (TRIG / PLAY / FREE) | ROOT (−24…+24) | RATE (1/4X … 4X) |
 | KNOBS | A | B | C | D |
 | GROOVE | DENSITY | SWING | COMPLEX | RANGE |
 | LAYERS | FORM B (una segunda receta) | BLEND (A … A+B … B) | KEYS (las teclas de FUNC) | SPEED (1/256X … 1X … 16X) |
@@ -632,7 +635,7 @@ ks((fix(t*(t>>5|t>>8)&255)/128-1)*((t&8191)<64),40,.995);}` (cuerda golpeada por
   barra. Está en **LAYERS** (KNOB 4) y se guarda con el proyecto.
 - **RUN PLAY** sigue a PLAY / STOP con una voz por pista: el teclado no duplica la pieza (usá ROOT para transponerla).
   **RUN TRIG** corre la función desde cada nota, para instrumentos y texturas; **FREE** corre sola, con su reloj.
-- **FORM** explora las dos composiciones (SONG, BEAT) y vuelve a tu código (**CUSTOM**). Cambiar FORM o de preset no
+- **FORM** recorre las recetas y vuelve a tu código (**CUSTOM**). Cambiar FORM o de preset no
   borra el texto CUSTOM.
 - **A–D** son controles del programa (0–100 %) y destinos de la matriz. Cada FORM les pone nombre (en las tarjetas, la
   matriz y el editor) y, con MENU > DISPLAY > HELP, una línea arriba que dice qué hace la perilla mientras la girás. En
@@ -640,29 +643,31 @@ ks((fix(t*(t>>5|t>>8)&255)/128-1)*((t&8191)<64),40,.995);}` (cuerda golpeada por
 
   | FORM | A | B | C | D |
   | --- | --- | --- | --- | --- |
-  | SONG | COLOR (voicing y color) | SNARE (cada 2 tiempos o cada 1) | HATS (2, 4 u 8 por tiempo) | STEPS (1, 2 o 4 notas por tiempo) |
-  | BEAT | COLOR (armónicos del bajo) | SNARE (cada 2 o cada 1) | HATS (2, 4 u 8) | KICK (3-3-2, en negras o cada 2) |
-  | GROWL | VOWEL | CHAOS (velocidad del Lorenz) | DRIVE | SEED |
-  | HALFTIME | DEPTH | RING | DRIVE | SEED |
-  | ACID | ENVMOD | RESO | ACCENT | SEED |
-  | REESE | DETUNE | TONE | DRIVE | SEED |
-  | HOUSE | CHORD | BASS | KICK | SEED |
-  | STRUM | COLOR | CHORD (menor, mayor, sus4) | RING (sostén de la cuerda) | SEED |
-  | JUST | BRIGHT | FM | DRIVE | SEED |
-  | PLUCK | SHAPE | TONE | DRIVE | SEED |
-  | PSY | ROLL | ACID | TWIST | SEED |
-  | DSTEP | WOBBLE | GROWL | SUB | SEED |
-  | DRUMS | HATS | SNARE | KICK | SEED |
-  | MELODY | LEAP | SPACE | SYNC | SEED |
-  | DUB | CHORD (acordes a contratiempo) | ECHO (repite cada 1/16, 1/8 o 3/16) | BASS (sub) | SEED |
-  | AMEN | HATS | CHOP (mezcla los tiempos del break) | SNARE | SEED (qué cortes) |
-  | TRANCE | TONE | GATE (largo de la nota del arpegio) | BASS (bajo a contratiempo) | SEED |
-  | AMBIENT | FM (brillo) | DRIFT (velocidad del movimiento) | SHINE (parcial agudo) | SEED (fases) |
-  | MINIMAL | BLIP (FM del blip) | HATS (a contratiempo) | DRIVE | SEED |
-  | JUNGLE | WOBBLE (volumen) | GROWL (FM del sub) | DRIVE | SEED |
+  | 1 | KICK | BODY | HATS | SEED |
+  | 2 | ENV | PWM | SUB | SEED |
+  | 3 | VIB | DECAY | BITS | SEED |
+  | 4 | ENV | KICK | PUMP | SEED |
+  | 5 | DECAY | BODY | HATS | SEED |
+  | 6 | ENV | PWM | SUB | SEED |
+  | 7 | ECHO | DECAY | DETUNE | SEED |
+  | 8 | SWELL | DECAY | DETUNE | SEED |
+  | 9 | HATS | SNARE | KICK | SEED |
+  | 10 | SWELL | HATS | KICK | SEED |
+  | 11 | ECHO | CUTOFF | CRUSH | SEED |
+  | 12 | CUTOFF | DETUNE | SUB | SEED |
+  | 13 | RATE | BUZZ | DRIVE | SEED |
+  | 14 | KICK | SNARE | HATS | SEED |
+  | 15 | PUMP | BASS | KICK | SEED |
+  | 16 | DECAY | TONE | LOW | SEED |
+  | 17 | CHORD | KICK | SWELL | SEED |
+  | 18 | ECHO | FM | BASS | SEED |
+  | 19 | BRIGHT | DECAY | KICK | SEED |
+  | 20 | CHORD | BASS | DECAY | SEED |
   | BANK | FORM A | FORM B | MORPH (de A a B) | DEF |
 
-  **SEED** elige qué notas de la tabla y qué ritmo (eu()) toca la receta: cada valor, otra pieza. **BANK** elige dos
+  **SEED** elige patrones y octavas de la receta: cada valor, otra pieza. Las recetas dibujan su batería desde `P` (no con
+  `kick() snare() hat()`): las secciones (INTRO, BREAK sin batería) y DENSITY actúan sobre un texto CUSTOM que las use; en
+  las recetas, sólo el CUT de la sección. **BANK** elige dos
   fórmulas de un banco curado de 45 (teclados, bajos, leads, texturas, batería, bytebeats), afinadas con el acorde de
   SCL › HARMONY (o la tónica de la escala).
 - **MOTION**: la fórmula mueve su estéreo y su timbre según lo que toca (sus golpes, su altura, sus cuatro compases).

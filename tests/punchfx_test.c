@@ -35,8 +35,8 @@ static const pq_eng_t PQE[] = {
     {"MATH USER  seed 7", ENGI_LOFI, 0, RW_USER, 0},   /* (v1.1b12, usergen.c: seed 64 is now a plain ramp, t*2|t>>8,
                                                          * on which BITS has nothing to take away) */
     {"MATH USER  seed 120", ENGI_LOFI, 3, RW_USER, 0},
-    {"FUNC SONG", ENGI_FUNC, 0, -1, 0},          /* (BYTE 0.17: FUNC its own engine; was MATH 12) */
-    {"FUNC BEAT", ENGI_FUNC, 1, -1, 0},
+    {"FUNC 7", ENGI_FUNC, 6, -1, 0},             /* (BYTE 0.17: FUNC its own engine; v1.2: chords, was SONG) */
+    {"FUNC 3", ENGI_FUNC, 2, -1, 0},             /* (v1.2: a lead line, was BEAT) */
     {"WAVE       INIT WAVE", ENGI_WAVE, 0, -1, 0},
     {"WAVE       SUB BASS", ENGI_WAVE, 4, -1, 0},
     {"WAVE       FM KEYS", ENGI_WAVE, 1, -1, 0},
@@ -310,7 +310,7 @@ int main(int argc, char **argv)
         }
     }
     {   /* GLO > PUNCH SEQ: a row holds the same bits (pfx.c psq_block): BITS, WOBBLE, HALF, CAOS from a row heard as
-         * their keys are (WAVE INIT, FUNC SONG, DRUM-W) */
+         * their keys are (WAVE INIT, FUNC 7, DRUM-W) */
         static const struct { uint32_t e; int fx; } R[] = {{8, 7}, {8, 3}, {6, 2}, {6, 13}, {11, 9}, {11, 13}};
         uint32_t r, rb = 0;
         for (r = 0; r < sizeof R / sizeof R[0]; r++) {

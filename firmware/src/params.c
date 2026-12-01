@@ -496,12 +496,10 @@ static int16_t param_store_def(uint32_t e, uint32_t id)
     return id == P_SGATE ? GATE_STORE_DEF : param_desc_of(e, id)->def;
 }
 
-/* a retired F_ENUM value kept as an alias (the sample engines' SET / SRC aliases left with them in JIANT; v1.1.1: FUNC's
- * FORM 18 and FORM B 18, AMBIENT, core.h FUNC_GONE). -> the value v stands for */
+/* a retired F_ENUM value kept as an alias (the sample engines' SET / SRC aliases left with them in JIANT): none now.
+ * -> the value v stands for */
 static int32_t enum_orig(const param_desc_t *d, int32_t v)   /* (filters2: MS20's 5, LP24 hot, eng_analog.c) */
 {
-    if ((d->names == N_FUNC_FORM || d->names == N_FUNC_FB) && v == (int32_t)FUNC_GONE)
-        return FUNC_GONE_TO;
     return d->names == N_FTYPE && v == FT_LP24H ? FT_LP24 : v;
 }
 static uint32_t as_mix(uint32_t h, const void *p, uint32_t n)   /* FNV-1a, continued (project.c autosave_sig; song_play.c snd_sig) */

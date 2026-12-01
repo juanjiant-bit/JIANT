@@ -180,6 +180,7 @@ static __attribute__((noinline)) uint32_t func_run(track_t *t, voice_t *v, const
                     e.u[FU_A + k] = c * 2u; e.u[FU_AF + k] = c * 65536u / 127u;
                 }
                 xm_env(&e, pb);
+                e.txt = pb->func & 2u ? (const char *)pb->pool : 0;   /* (v1.2) its own sx() sq() strings, not A's */
             } else if (f->mut & FM_NOTES) e.u[FU_D] ^= 0x5Au;
             for (k = 0; k < FA_N; k++) e.arr[k] = e.arr[k] ? e.arr[k] + a : 0;
             if (L && r1 != r0) e.arr[FA_BEAT] = PB + a;
