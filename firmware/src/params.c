@@ -181,6 +181,8 @@ static const param_desc_t TP[P_COUNT];
  * range (ui.c apply_preset_to, tests/hostsim.c) */
 _Static_assert(P_E0 <= 127, "preset_t.mod names a parameter in an int8_t");
 static const param_desc_t *track_desc(const track_t*,uint32_t);
+static const param_desc_t UG_DESC[2] __attribute__((section(".rodata.tape"))) = {   /* (v1.1b12) USER: SEED B, MUTA */
+    PD("SEED B", F_INT, 0, 191, 0), PD("MUTA", F_INT, 0, 127, 0)};
 static const param_desc_t HV_PG3[4];                    /* (eng_hive.c: HIVE's lists, by HV_ID) */
 static const uint8_t HV_ID[4];
 static void preset_mods(track_t *t, const preset_t *pr)
@@ -438,6 +440,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         return id == P_FKEY && 0 /* (BYTE: never) */ ? &FKEYA_DESC : m == 2u ? &FN_DESC[6] : m == 1u ? &FN_DESC[7] :
                &FN_DESC[id - P_FKEY];
     }
+    if (en == &ENG_LOFI && (id == P_UGB || id == P_UGM))   /* (v1.1b12) USER's SEED B, MUTA (usergen.c) */
+        return &UG_DESC[id == P_UGM];
     if (en == &ENG_FUNC && func_pdesc(id))            /* (funcplay) FUNC's GROOVE and LAYERS (core.h P_FDEN ..) */
         return func_pdesc(id);
     if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
@@ -996,6 +1000,8 @@ static const page_t PAGES[] = {
     {"TIME", FAM_EDIT, SC_TRACK, GR_NONE, {P_KEY, P_LRTRG, P_CAOS, 0xFF}},   /* (v1.1b11, as JIANT FM V10.8.77) MATH's SOUND
                                                          * after MOTION: TIME (LOCK KEY SYNC FIJO), RTRG (MORE's too), CAOS
                                                          * (JIANT BYTE: was the CAOS page, out of every chain) */
+    {"USER", FAM_EDIT, SC_TRACK, GR_NONE, {P_E2, P_UGB, P_E3, P_UGM}},   /* (v1.1b12) MATH WAVE USER's mixed seeds: SEED A
+                                                         * SEED B MEZCLA MUTA (usergen.c; ui.c page_visible) */
     {"GAIN", FAM_EDIT, SC_TRACK, GR_NONE, {P_KEY, P_E7, 0xFF, 0xFF}},   /* (JIANT BYTE) DRUM-X: GAIN and DRIVE, the kit's power */
     {"" /* MORPH */, FAM_EDIT, SC_TRACK, GR_MORPH_, {P_MORPH, P_DRIFT, 0xFF, 0xFF}},   /* (0.6.45) ANALOG PHASE LOFI: the wave morphs;
                                                          * (0.7.8) DRIFT: the voices wander */

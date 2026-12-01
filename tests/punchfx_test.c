@@ -32,7 +32,8 @@ static const pq_eng_t PQE[] = {
     {"MATH BYTE  BYTE TONE", ENGI_LOFI, 8, -1, 0},
     {"MATH FLOAT MATH KEYS", ENGI_LOFI, 3, -1, 0},
     {"MATH FLOAT MATH BASS", ENGI_LOFI, 4, -1, 0},
-    {"MATH USER  seed 64", ENGI_LOFI, 0, RW_USER, 0},
+    {"MATH USER  seed 7", ENGI_LOFI, 0, RW_USER, 0},   /* (v1.1b12, usergen.c: seed 64 is now a plain ramp, t*2|t>>8,
+                                                         * on which BITS has nothing to take away) */
     {"MATH USER  seed 120", ENGI_LOFI, 3, RW_USER, 0},
     {"FUNC SONG", ENGI_FUNC, 0, -1, 0},          /* (BYTE 0.17: FUNC its own engine; was MATH 12) */
     {"FUNC BEAT", ENGI_FUNC, 1, -1, 0},
@@ -68,7 +69,7 @@ static void pq_setup(const pq_eng_t *E)
         host_preset(t, E->eng, E->preset);
     if (E->mode == RW_USER) {
         t->p[P_E1] = RW_USER;
-        t->p[P_E2] = E->preset ? 120 : 64;
+        t->p[P_E2] = E->preset ? 120 : 7;
     }
     for (i = 0; i < 4u * NTRK; i++)                     /* (USER, FUNC: the main loop's compile) */
         math_poll_ws(&w);

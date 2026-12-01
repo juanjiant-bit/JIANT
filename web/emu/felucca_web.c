@@ -33,6 +33,7 @@
 #ifndef FELUCCA_VERSION
 #define FELUCCA_VERSION "WEB"
 #endif
+#define UG_FUNC 1                        /* (v1.1b12) FUNC USER (usergen_func.c) built here: web_user_piece (not in the device's image yet) */
 
 static uint8_t nor[0x100000];            /* the SPI NOR (erased: 0xFF) */
 /* (studio) JIANT Studio records the emulator's MIDI OUT (usb.c midi_out_event queues it without a USB host) */
@@ -992,6 +993,37 @@ EXPORT int32_t *web_play_state(void)
 
 /* FUNC text bridge: same compiler/storage as the instrument, never JS eval. */
 static char web_func_text[256];static uint32_t web_func_pos;
+/* (v1.1b12) USER (usergen.c): part `track` on MATH WAVE USER with SEED A, SEED B, MEZCLA, MUTA, its text served now
+ * (the main loop's math_poll) and given back; solo: the other tracks muted (usergen/emu_render.mjs's renders) */
+EXPORT const char *web_user_set(uint32_t track, uint32_t a, uint32_t b, uint32_t mez, uint32_t muta, uint32_t solo)
+{
+    uint32_t k;
+    track %= NTRK;
+    track_t *t = &trk[track];
+    song.sel = (uint8_t)track;
+    if (t->eng_req != ENGI_LOFI) set_engine_of(t, ENGI_LOFI);
+    t->p[P_E1] = RW_USER; lyr_set(track, "");
+    t->p[P_E2] = (int16_t)(a % 192u); t->p[P_E3] = (int16_t)(mez & 127u);
+    t->p[P_UGB] = (int16_t)(b % 192u); t->p[P_UGM] = (int16_t)(muta & 127u);
+    for (k = 0; solo && k < NTRK; k++) trk[k].p[P_MUTE] = (int16_t)(k != track);
+    math_hash[track] = 0;
+    math_poll();
+    return math_txt[track];
+}
+/* (v1.1b12) FUNC USER: the whole piece usergen_func.c makes from SEED A, SEED B, MEZCLA, MUTA (part `track`'s knobs),
+ * applied (T1.. its parts, the rest muted, the tempo): the parts' count; web_user_bpm its tempo */
+EXPORT uint32_t web_user_piece(uint32_t track, uint32_t a, uint32_t b, uint32_t mez, uint32_t muta)
+{
+    uint32_t k, n = 0;
+    track %= NTRK;
+    trk[track].p[P_E2] = (int16_t)(a % 192u); trk[track].p[P_E3] = (int16_t)(mez & 127u);
+    trk[track].p[P_UGB] = (int16_t)(b % 192u); trk[track].p[P_UGM] = (int16_t)(muta & 127u);
+    ug_piece_apply(track);
+    for (k = 0; k < NTRK; k++) { math_hash[k] = 0; n += !trk[k].p[P_MUTE]; }
+    math_poll();
+    return n;
+}
+EXPORT uint32_t web_user_bpm(void) { return (uint32_t)song.g[G_BPM]; }
 EXPORT char *web_func_buffer(void){return web_func_text;}
 EXPORT uint32_t web_func_error_pos(void){return web_func_pos;}
 EXPORT const char *web_func_get(uint32_t track){track%=NTRK;return math_func_text(&trk[track],lyr_get(track));}
