@@ -239,14 +239,14 @@ static int32_t spd_of(const track_t *t);
 static __attribute__((noinline)) void lofi_spd(const track_t *t, lofi_tm_t *m, uint32_t ti)
 {
     uint32_t sp = spd_q16(spd_of(t)), *f = &m->sb, k, d = ++spd_n * 0x9E3779B9u;
-    uint64_t y = ((uint64_t)ti * sp) >> 16;
+    uint64_t y = umul64(ti, sp) >> 16;                  /* (core.h's: no 64-bit multiply beside a load) */
     m->ti = y > 0x07FFFFFFu ? 0x07FFFFFFu : (uint32_t)y;
     for (k = 0; k < 6u; k++)                            /* sb sr, qb qr (not inc, not key); they wrap as t does */
         if (k - 2u > 1u)
-            f[k] = (uint32_t)(((uint64_t)f[k] * sp) >> 16);
+            f[k] = (uint32_t)(umul64(f[k], sp) >> 16);
     m->s2 = 0u - ((m->iw * m->sr) >> 16);
     if (m->inc || (sp < 65536u && !m->sy)) {           /* (LOCK's, a value's; LIBRE's slower, not SYNC's) */
-        y = (uint64_t)(m->inc ? m->inc : ((ti >> 8) * m->mul) >> 16) * sp;   /* (LIBRE's: its 1X step, as the render's) */
+        y = umul64(m->inc ? m->inc : ((ti >> 8) * m->mul) >> 16, sp);   /* (LIBRE's: its 1X step, as the render's) */
         m->inc = (uint32_t)((y + (d >> 16)) >> 16);    /* (a Weyl sequence's fraction: the steps evenly spread) */
         if (!m->inc)
             m->mul = 0;
@@ -1028,7 +1028,7 @@ static __attribute__((noinline)) void fn_speed(uint32_t*P,uint32_t n,uint32_t ac
                                                          * live; func_run's without it) */
 {
     uint32_t sp=spd_q16((int8_t)(act>>9));
-    if(act>>9&255u)for(uint32_t i=0;i<n;i++)P[i]=(uint32_t)(((uint64_t)P[i]*sp)>>16)&0x7fffffffu;
+    if(act>>9&255u)for(uint32_t i=0;i<n;i++)P[i]=(uint32_t)(umul64(P[i],sp)>>16)&0x7fffffffu;
     if(act&7u)fn_rate(P,P,n,(act&7u)^3u);
 }
 static uint32_t scale_mask(const track_t *t);          /* (seq.c) */
