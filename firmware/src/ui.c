@@ -1676,7 +1676,7 @@ static void set_engine_of(track_t *t, uint32_t ei)
     t->eng_req = (uint8_t)(ei % NENGINES);
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = e->edit[i].def;
-    apply_preset_to(t, 0);
+    apply_preset_to(t, e == &ENG_FUNC ? FUNC_BANK - 1u : 0u);   /* (v1.2: FUNC on FUSE) */
     fm1_irq_on();
     load_end(t);
 }

@@ -395,13 +395,8 @@ static void hud_func(const track_t *t, gq_work_t *w, int32_t x, int32_t y, int32
         uint32_t P = (pos & ~0x3FFFFu) + k * 16384u + 64u, d = 0;
         func_peek(&w->pg.p, u, P, (uint32_t)((uint64_t)P * bps >> 16), &pk);
         for (i = 0; i < 3u; i++) d |= ((pk.has >> i & 1u) && pk.age[i] < 1024u) << i;
-        if (form == 13u) for (i = 0; i < pk.neu; i++) d |= pk.eu[i] << i;   /* (DRUMS: its three eu() its kick, snare, hats) */
         st[0][k] = (uint8_t)(d & 1u ? 3u : d & 2u ? 2u : d & 4u ? 1u : 0u);
         for (i = 0; i < 2u; i++) st[1u + i][k] = pk.has & 32u << i ? (uint8_t)clamp((int32_t)pk.pn[i], 1, 127) : 0u;
-        if (!(pk.has & 96u) && (pk.has & 16u) && (0x80E68u >> form & 1u) && (!pk.neu || pk.eu[0]))   /* (GROWL ACID REESE
-                                                         * JUST PLUCK PSY MINIMAL: w * x, the table's pick a harmonic; the
-                                                         * first three's in BASS) */
-            st[2u - (0x68u >> form & 1u)][k] = (uint8_t)clamp((int32_t)pk.tab, 1, 127);
     }
     for (l = 0; l < 3u; l++) {
         static const uint8_t LC[3] = {1, 3, 4};         /* (FK_COL's: pink, cyan, green) */

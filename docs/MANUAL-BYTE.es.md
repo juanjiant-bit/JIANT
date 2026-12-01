@@ -54,8 +54,8 @@ Si vas a leer un solo capítulo, leé [Guardar y cargar](#14-guardar-y-cargar). 
 La v1.0 (2026-11-27) es la primera versión publicada de JIANT BYTE. Lo nuevo desde la última beta:
 
 - **FUNC es un motor propio**, con veintiún recetas (nuevas: **PSY**, **DSTEP**, **MELODY**, un **ACID** de 303 y
-  **BANK**, dos fórmulas de un banco curado de 45 con un MORPH entre ellas que siguen el acorde de HARMONY), **RATE**
-  (1/4X a 4X, en la grilla), una segunda receta (**LAYERS**, **LAYER B**), **MOTION** (la fórmula mueve su propio
+  **FUSE**, antes BANK: dos de una paleta de 65, recetas o fórmulas del banco, con un MORPH entre ellas), **RATE**
+  (1/4X a 4X, en la grilla), una receta encima (**EXTRA**, **LAYER**), **MOTION** (la fórmula mueve su propio
   estéreo y su timbre), **GROOVE** (DENSITY, SWING, COMPLEX, RANGE) y las **teclas**: secciones, fills, mutaciones
   **momentáneas** (NOTES, RHYTHM, SWAP, FREEZE: actúan mientras las mantenés y al soltar vuelve la fórmula como está
   escrita) y el **mapa de teclas** en pantalla mientras mantenés una. Las recetas suenan al mismo nivel y no hacen
@@ -580,7 +580,7 @@ C4. El generador pone SYNC en sus partes de MATH. CAOS sigue en las partes de WA
 FUNC es un motor propio (en la lista de motores, después de MATH; por dentro usa la misma máquina que MATH). Un proyecto
 viejo con una pista MATH en WAVE FUNC abre como FUNC, y un proyecto con FUNC se guarda de modo que un firmware anterior lo
 abre como antes. Cada preset es una receta (FORM) con sus perillas puestas: **1 … 20** (por número, desde v1.2b1) y
-**BANK**. Cada receta es una capa de las referencias del dueño (batería, bajo, lead, teclados); todas siguen el mismo
+**FUSE** (el FORM por defecto, antes BANK). Cada receta es una capa de las referencias del dueño (batería, bajo, lead, teclados); todas siguen el mismo
 ciclo de raíces de 4 compases (i–VI–III–VII sobre la nota de la parte) y el reloj `P`, así que dos cualesquiera suenan
 juntas en tono y tempo. D es la **SEED**: cambia patrones y octavas, nunca las raíces. Un proyecto de antes con FORM 1 … 20
 abre con la receta nueva de ese número.
@@ -623,16 +623,16 @@ ks((fix(t*(t>>5|t>>8)&255)/128-1)*((t&8191)<64),40,.995);}` (cuerda golpeada por
 
 | Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
-| RECIPE | FORM (CUSTOM, 1 … 20, BANK) | RUN (TRIG / PLAY / FREE) | ROOT (−24…+24) | RATE (1/4X … 4X) |
+| RECIPE | FORM (CUSTOM, 1 … 20, FUSE) | RUN (TRIG / PLAY / FREE) | ROOT (−24…+24) | RATE (1/4X … 4X) |
 | KNOBS | A | B | C | D |
 | GROOVE | DENSITY | SWING | COMPLEX | RANGE |
-| LAYERS | FORM B (una segunda receta) | BLEND (A … A+B … B) | KEYS (las teclas de FUNC) | SPEED (1/256X … 1X … 16X) |
+| EXTRA | LAYER (una receta encima) | L MIX (la parte … las dos … LAYER) | KEYS (las teclas de FUNC) | SPEED (1/256X … 1X … 16X) |
 | MOTION | STEREO | MOVE (NOTE, HIT, BAR, ALL) | TIMBRE | COLOR |
-| LAYER B | B GAIN | B TONE | B OCT | B RATE |
+| LAYER | L GAIN | L TONE | L OCT | L RATE |
 
 - **SPEED** multiplica el tiempo musical de la fórmula (`P`: las secciones, los fills, el GROOVE y el RATE sobre él)
   fuera de la grilla, de 1/256X a 16X; la altura, `t` y los segundos no cambian. Como RATE, tocando entra en la próxima
-  barra. Está en **LAYERS** (KNOB 4) y se guarda con el proyecto.
+  barra. Está en **EXTRA** (KNOB 4) y se guarda con el proyecto.
 - **RUN PLAY** sigue a PLAY / STOP con una voz por pista: el teclado no duplica la pieza (usá ROOT para transponerla).
   **RUN TRIG** corre la función desde cada nota, para instrumentos y texturas; **FREE** corre sola, con su reloj.
 - **FORM** recorre las recetas y vuelve a tu código (**CUSTOM**). Cambiar FORM o de preset no
@@ -663,13 +663,16 @@ ks((fix(t*(t>>5|t>>8)&255)/128-1)*((t&8191)<64),40,.995);}` (cuerda golpeada por
   | 18 | ECHO | FM | BASS | SEED |
   | 19 | BRIGHT | DECAY | KICK | SEED |
   | 20 | CHORD | BASS | DECAY | SEED |
-  | BANK | FORM A | FORM B | MORPH (de A a B) | DEF |
+  | FUSE | A (1 … 65) | B (1 … 65) | MORPH (de A a B) | DEF |
 
   **SEED** elige patrones y octavas de la receta: cada valor, otra pieza. Las recetas dibujan su batería desde `P` (no con
   `kick() snare() hat()`): las secciones (INTRO, BREAK sin batería) y DENSITY actúan sobre un texto CUSTOM que las use; en
-  las recetas, sólo el CUT de la sección. **BANK** elige dos
-  fórmulas de un banco curado de 45 (teclados, bajos, leads, texturas, batería, bytebeats), afinadas con el acorde de
-  SCL › HARMONY (o la tónica de la escala).
+  las recetas, sólo el CUT de la sección. **FUSE** (v1.2b1, antes BANK) elige A y B de una sola paleta de 1 a 65: 1 … 20
+  las recetas, 21 … 65 las 45 fórmulas del banco curado (teclados, bajos, leads, texturas, batería, bytebeats), afinadas
+  con el acorde de SCL › HARMONY (o la tónica de la escala); una receta en FUSE toca sobre la raíz de ese acorde en la
+  tonalidad de SCALE. MORPH va de A a B (en cada punta suena sólo una). Un proyecto viejo con BANK abre con las mismas
+  fórmulas (A y B pasan a 21 … 65). La LAYER (EXTRA) es un tercer sonido opcional con su propia mezcla (L MIX) y sigue
+  la tonalidad de SCALE y el acorde de HARMONY.
 - **MOTION**: la fórmula mueve su estéreo y su timbre según lo que toca (sus golpes, su altura, sus cuatro compases).
   Las mismas fuentes, **FN HIT**, **FN NOTE** y **FN BAR**, están en la matriz.
 - **Las teclas** (con KEYS en ON, la pista FUNC elegida, en RUN PLAY sonando o FREE): las blancas 1–5 **INTRO, GROOVE,

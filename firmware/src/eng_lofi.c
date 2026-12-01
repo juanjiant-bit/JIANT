@@ -849,8 +849,11 @@ static const char *func_form_text(int32_t f){if(f<1||f>=(int)FUNC_BANK)return 0;
 #define MATH_FUNC_DEFAULT func_form_text(1)      /* (the host tests' names) */
 #define MATH_FUNC_BEAT func_form_text(2)
 /* (funcbank) BANK's formula k (0 A, 1 B) of part t, into o (256 B); its number */
-static uint32_t func_bank_f(const track_t*t,uint32_t k){return (uint32_t)clamp(t->p[P_E2+k],0,FB_N-1u);}
-static void func_bank_text(const track_t*t,uint32_t k,char*o){fvm_bank_to(2u*FVM_NBYTE+func_bank_f(t,k),o);}
+/* (v1.2 FUSE) its FORM A, B: one palette, 1 .. 20 the recipes, 21 .. 65 the bank's formulas (FB_N) */
+#define FU_NP (FVM_NRECIPE+FB_N)
+_Static_assert(FU_NP==65u,"FUSE: 65 picks (params.c param_format F_STEPS: no STEP)");
+static uint32_t func_bank_f(const track_t*t,uint32_t k){return (uint32_t)clamp(t->p[P_E2+k],1,FU_NP);}
+static void func_bank_text(const track_t*t,uint32_t k,char*o){uint32_t f=func_bank_f(t,k);fvm_bank_to(f>FVM_NRECIPE?2u*FVM_NBYTE+f-FVM_NRECIPE-1u:FVM_RECIPE0+f-1u,o);}
 static const char *math_func_text(const track_t*t,const char*custom){
     const char*s=func_form_text(t->p[P_E7]);
     if(t->p[P_E7]==(int)FUNC_BANK){func_bank_text(t,0,fvm_tx);return fvm_tx;}   /* (funcbank: A's; the main loop's buffer) */
@@ -1024,6 +1027,7 @@ static __attribute__((noinline)) void fn_speed(uint32_t*P,uint32_t n,uint32_t ac
     if(act&7u)fn_rate(P,P,n,(act&7u)^3u);
 }
 static uint32_t scale_mask(const track_t *t);          /* (seq.c) */
+static int32_t func_key(const track_t *t);            /* (funcplay.c) */
 static uint32_t func_form(const track_t*t);
 static uint32_t func_lv(uint32_t f);
 /* (func-scale) the music calls onto part t's SCALE (fvm_music.c fu_scale): none for MAJ CHR (the recipes as written)
@@ -1046,6 +1050,8 @@ static __attribute__((noinline)) void lofi_func_render(track_t*t,voice_t*v,int32
     en.u[FU_NOTE]=(uint32_t)clamp((int32_t)v->note+(t->pfx_pit+pt_vp[(uint32_t)(t-trk)%NTRK]-pt_wob)/16,0,127);   /* (BYTE
                                                          * punchfx) OCT- / OCT+ and CAOS MAX's throw on n too: its notes
                                                          * are n's, not the voice's pitch (WOBBLE: in w, and P swayed) */
+    if(t->p[P_E7]>=1&&t->p[P_E7]<(int)FUNC_BANK)en.u[FU_NOTE]=(uint32_t)clamp((int32_t)en.u[FU_NOTE]+func_key(t),0,127);   /* (v1.2) a recipe
+                                                         * on the SCALE key (FUSE: func_bank_chord) */
     en.u[FU_VEL]=v->vel;en.u[FU_HZ]=(uint32_t)(((uint64_t)inc*FS)>>16);
     en.u[FU_BEAT]=lofi_sync(&rate)*8u;en.u[FU_STEP]=t->seq_idx;
     en.u[FU_BPS]=(uint32_t)FS*60u/(uint32_t)clamp(song.g[G_BPM],20,300);en.arr[FA_BEAT]=P;func_scl(t,&en);
@@ -1105,7 +1111,7 @@ static const char FUNC_KN_S[]="A\0""B\0""C\0""D\0"
     "ECHO\0""FM\0""BASS\0""\0"
     "BRIGHT\0""DECAY\0""KICK\0""\0"
     "CHORD\0""BASS\0""DECAY\0""\0"
-    "FORM A\0""FORM B\0""MORPH\0""DEF\0";
+    "A\0""B\0""MORPH\0""DEF\0";
 #define FUNC_TIPS_S_TEXT "CONTROL A, 0 TO 1\0""CONTROL B, 0 TO 1\0""CONTROL C, 0 TO 1\0""CONTROL D, 0 TO 1\0" \
     "THUD .. ZAP\0""SNARE NOISE .. TONE\0""HAT LEVEL\0""FLIPS HAT STEPS\0" \
     "FILTER ENV, DARK..OPEN\0""PULSE LAYER\0""HALF-SINE SUB\0""XOR WAVE FAMILY\0" \
@@ -1127,7 +1133,7 @@ static const char FUNC_KN_S[]="A\0""B\0""C\0""D\0"
     "ECHO TAP LEVEL\0""SINE .. GROWL\0""BASS LEVEL\0""ROTATES THE LEAD\0" \
     "HARMONIC COUNT\0""DECAY PER 16TH\0""KICK LEVEL\0""HARMONIC STEPS\0" \
     "CHORD LEVEL\0""BASS LEVEL\0""DECAY OVER THE BAR\0""BASS WAVE MASK\0" \
-    "THE FIRST FORMULA\0""THE SECOND FORMULA\0""FORM A .. FORM B\0""THE FORMULAS' A\0"
+    "1-20 RECIPE, 21-65 TONE\0""1-20 RECIPE, 21-65 TONE\0""A .. B\0""THE TONES' A\0"
 #include "text_z.h"
 static const char *fk_walk(const char*s,uint32_t n){while(n--)while(*s++){}return s;}
 static const char *func_kn(uint32_t f,uint32_t k){const char*s=fk_walk(FUNC_KN_S,(f%FUNC_NFORM)*4u+(k&3u));return *s?s:"SEED";}
@@ -1138,6 +1144,7 @@ static uint32_t func_form(const track_t*t){return t->p[P_E7]>=1&&t->p[P_E7]<(int
 static const uint8_t FUNC_LV[FUNC_NFORM]={128,201,93,182,65,255,76,89,221,174,116,100,91,64,255,82,105,153,62,172,140,128};   /*
                                                          * (funcbank: BANK's each formula's own, FB_LV) */
 static uint32_t func_lv(uint32_t f){return FUNC_LV[f%FUNC_NFORM];}
+static uint32_t fu_lv(uint32_t f){return f>FVM_NRECIPE?FB_LV[(f-FVM_NRECIPE-1u)%FB_N]:func_lv(f);}   /* (FUSE) a pick's level */
 /* layer B's BLEND gain g (funcplay.c func_run): its FORM's level over L (the louder layer's, applied after), B GAIN's
  * dB on it; 0 .. 65535 */
 static uint32_t func_brel(const track_t*t,uint32_t fb,uint32_t g,uint32_t L)
@@ -1157,11 +1164,11 @@ _Static_assert(FUNC_BANK==21u,"FUNC: FORM B's names (BANK not a layer: its own A
 /* (func-rate, the owner: "a RATE, on the tempo") the formula's time (P) times one of these: on the grid, never drifting */
 static const char *const N_FRATE[]={"1/4X","1/2X","2/3X","1X","3/2X","2X","4X",0};
 static const param_desc_t FUNC_PX[17]={{"DENSITY",F_BIPCT,-64,63,0,0},{"SWING",F_PCT,0,127,0,0},{"COMPLEX",F_PCTINV,0,127,127,0},
-    {"RANGE",F_BIPCT,-64,63,0,0},{"FORM B",F_ENUM,0,FUNC_BANK-1u,0,N_FUNC_FB},{"BLEND",F_PCT,0,127,64,0},
+    {"RANGE",F_BIPCT,-64,63,0,0},{"LAYER",F_ENUM,0,FUNC_BANK-1u,0,N_FUNC_FB},{"L MIX",F_PCT,0,127,64,0},
     {"KEYS",F_ENUM,0,1,0,N_FKEYS},{"STEREO",F_PCT,0,127,0,0},{"MOVE",F_ENUM,0,3,0,N_FMOVE},{"TIMBRE",F_PCT,0,127,0,0},
-    {"COLOR",F_PCT,0,127,0,0},{"RATE",F_ENUM,-3,3,0,N_FRATE+3},{"B GAIN",F_INT_DB,-12,6,0,0},{"B TONE",F_BIPCT,-64,63,0,0},
-    {"B OCT",F_INT,-2,2,0,0},{"B RATE",F_ENUM,-3,3,0,N_FRATE+3},{"SPEED",F_INT,-64,64,0,0}};
-static const char FUNC_PXT[] = "THIN .. FILL HITS\0ODD 1/16S LATER\0STRAIGHT..BROKEN\0NOTES 8VA DOWN..UP\0A SECOND RECIPE\0A .. A+B .. B\0SECTIONS, FILLS\0PAN BY THE FORMULA\0PAN: NOTE HIT BAR\0HITS MOVE CUT + A\0FOLD .. CRUSH\0TIME ON THE TEMPO\0UNDER A .. OVER\0DARK .. BRIGHT\0OCTAVES DOWN, UP\0B'S TIME\0OFF THE GRID";   /* (str_nth: a text each, no pointer each) */
+    {"COLOR",F_PCT,0,127,0,0},{"RATE",F_ENUM,-3,3,0,N_FRATE+3},{"L GAIN",F_INT_DB,-12,6,0,0},{"L TONE",F_BIPCT,-64,63,0,0},
+    {"L OCT",F_INT,-2,2,0,0},{"L RATE",F_ENUM,-3,3,0,N_FRATE+3},{"SPEED",F_INT,-64,64,0,0}};
+static const char FUNC_PXT[] = "THIN .. FILL HITS\0ODD 1/16S LATER\0STRAIGHT..BROKEN\0NOTES 8VA DOWN..UP\0A RECIPE ON TOP\0PART..BOTH..LAYER\0SECTIONS, FILLS\0PAN BY THE FORMULA\0PAN: NOTE HIT BAR\0HITS MOVE CUT + A\0FOLD .. CRUSH\0TIME ON THE TEMPO\0UNDER A .. OVER\0DARK .. BRIGHT\0OCTAVES DOWN, UP\0THE LAYER'S TIME\0OFF THE GRID";   /* (str_nth: a text each, no pointer each) */
 static const uint8_t FUNC_PID[5]={P_FDEN,P_FSWG,P_FCPX,P_FRNG,P_FFB};
 static const param_desc_t *func_pdesc(uint32_t id)    /* (params.c track_desc: a FUNC part's) */
 {
@@ -1199,12 +1206,11 @@ static const param_desc_t *func_knob(const track_t*t,uint32_t k)   /* part t's k
     param_desc_t*d=&fk_d[tr][k&3u];
     if(fk_f[tr][k&3u]!=f+1u){d->label=func_kn(f,k);fk_f[tr][k&3u]=(uint8_t)(f+1u);}
     d->fmt=F_PCT;d->max=127;d->def=(int16_t)(k<3u?64>>k:0);d->names=0;
-    if(f==FUNC_BANK){                                   /* (funcbank) FORM A, FORM B by name; MORPH 0; DEF 64 */
-        static const char *fb_nm[FB_N+1u] __attribute__((section(".bss.funcbank")));   /* (out of the merged statics:
-                                                         * their neighbours' offsets kept short, GEN's code its size) */
-        if(!fb_nm[0])for(uint32_t i=0;i<FB_N;i++)fb_nm[i]=fk_walk(FB_NAMES,i);   /* (not str_nth: the audio reaches this, the UI's -Oz keeps str_nth) */
-        if(k<2u){d->fmt=F_ENUM;d->max=FB_N-1u;d->names=fb_nm;}
-        d->def=(int16_t)(k==3u?64:k==1u?2:0);
+    d->min=0;
+    if(f==FUNC_BANK){                                   /* (v1.2 FUSE) A, B by number (1 .. 20 the recipes, 21 .. 65 the
+                                                         * bank's formulas); MORPH 0; DEF 64 */
+        if(k<2u){d->fmt=F_STEPS;d->min=1;d->max=FU_NP;}   /* (a pick's change dipped: voice.c) */
+        d->def=(int16_t)(k==3u?64:k==1u?23:k?0:21);
     }
     return d;
 }
@@ -1253,11 +1259,12 @@ static __attribute__((noinline)) void func_act(track_t *t)
     const int16_t *q = fp_kp[tr];
     fp_t *f = &fp_st[tr];
     uint32_t w = (uint32_t)((q[FK_RATE] + 3) ^ 3) | (uint32_t)((q[FK_BRATE] + 3) ^ 3) << 3 | (uint32_t)((q[FK_BOCT] + 2) ^ 2) << 6;
-    if (func_form(t) == FUNC_BANK) {                    /* (funcbank) BANK's B, as FORM B asks: (c1fault) the main
-                                                         * loop compiles it (fvm_serve), the voices faded into it */
+    if (func_form(t) == FUNC_BANK && func_bank_f(t, 1) > FVM_NRECIPE) {   /* (funcbank) FUSE's B, a bank formula: (c1fault)
+                                                         * the main loop compiles it (fvm_serve), the voices faded into it
+                                                         * (v1.2: a recipe, a slot of fp_b: func_b_poll) */
+        uint32_t fb = func_bank_f(t, 1) - FVM_NRECIPE - 1u;
         if (!wave_prg_b[tr].ins) fvm_prog_init(&wave_prg_b[tr], wave_ins_b[tr], 32u);
-        (void)fvm_want(NTRK + tr, &wave_prg_b[tr], &wave_id_b[tr], 0x8000u | func_bank_f(t, 1),
-                       FVM_ABANK(2u * FVM_NBYTE + func_bank_f(t, 1)), 1u | FVM_AFADE);
+        (void)fvm_want(NTRK + tr, &wave_prg_b[tr], &wave_id_b[tr], 0x8000u | fb, FVM_ABANK(2u * FVM_NBYTE + fb), 1u | FVM_AFADE);
     }
     w |= ((uint32_t)q[FK_SPEED] & 255u) << 9;           /* (v1.1b12 speed) as the RATEs */
     if (func_bar(t) && func_clock_begin >> 18 == func_clock_end >> 18) w = (w & 0x1C0u) | (f->act & ~0x1C0u);   /* (not yet) */
@@ -1437,7 +1444,7 @@ static const preset_t FUNC_PRESETS[] = {   /* (v1.2) the recipes 1 .. 20: number
     {"18", FU(18, 64, 64, 64, 0), {0, 0, 127, 24}, 0, TAG(LEAD), FX(0, 0, 20, 40)},
     {"19", FU(19, 40, 32, 26, 0), {0, 0, 127, 24}, 0, TAG(KEYS), FX(0, 0, 0, 10)},
     {"20", FU(20, 64, 64, 64, 0), {0, 0, 127, 24}, 0, TAG(KEYS), FX(0, 0, 0, 20)},
-    {"BANK", FU(21, 0, 2, 0, 64), {0, 0, 127, 24}, 0, TAG(PAD), FX(0, 0, 20, 30)},   /* (funcbank) PAD to SUPERSAW */
+    {"FUSE", FU(21, 21, 23, 0, 64), {0, 0, 127, 24}, 0, TAG(PAD), FX(0, 0, 20, 30)},   /* (v1.2 FUSE, was BANK) PAD to SUPERSAW */
 };
 #undef FU
 _Static_assert(NELEM(FUNC_PRESETS) == FUNC_NFORM - 1u, "FUNC: a preset for every FORM");
@@ -1449,7 +1456,7 @@ static const engine_t ENG_FUNC = {
         {"WAVE", F_ENUM, RW_FUNC, RW_FUNC, RW_FUNC, N_RWAVE},   /* (fixed: MATH's FUNC paths read it) */
         {"A", F_PCT, 0, 127, 64, 0}, {"B", F_PCT, 0, 127, 32, 0}, {"C", F_PCT, 0, 127, 16, 0}, {"D", F_PCT, 0, 127, 0, 0},
         {"ROOT", F_INT, -24, 24, 0, 0},
-        {"FORM", F_ENUM, 0, FUNC_NFORM - 1u, 1, N_FUNC_FORM},
+        {"FORM", F_ENUM, 0, FUNC_NFORM - 1u, FUNC_BANK, N_FUNC_FORM},   /* (v1.2: FUSE the default) */
     },
     .presets = FUNC_PRESETS,
     .npresets = NELEM(FUNC_PRESETS),

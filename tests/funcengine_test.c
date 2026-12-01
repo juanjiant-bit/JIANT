@@ -376,7 +376,7 @@ static void funcplay_checks(int argc, char **argv)
         fp_setup(1);
         TSEL->p[P_FDEN] = -20; TSEL->p[P_FSWG] = 40; TSEL->p[P_FFB] = 16; fp_kp[0][0] = 90; fp_kp[0][1] = 1;
         project_capture(pa);
-        assert(pa->fpx[0] == (128u | 4u) && pa->fbl[0] == 90u);
+        assert(pa->fpx[0] == (128u | 4u | 1u) && pa->fbl[0] == 90u);   /* (v1.2: bit 0, FUSE's numbers) */
         assert(proj_pack(&stored, pa) && proj_import(pb2, stored.raw, sizeof stored.raw) && pb2->fpx[0] == pa->fpx[0] && pb2->fbl[0] == 90u);
         fp_kp[0][0] = 64; fp_kp[0][1] = 0; TSEL->p[P_FDEN] = 0;
         assert(!project_restore_runtime(pb2));
@@ -385,8 +385,16 @@ static void funcplay_checks(int argc, char **argv)
         project_capture(pa); pa->fpx[0] = 0; pa->t[0].p[P_FFB] = 3; pa->t[0].p[P_FSWG] = 90;
         assert(proj_pack(&stored, pa) && proj_import(pb2, stored.raw, sizeof stored.raw) && !pb2->fpx[0]);
         assert(!project_restore_runtime(pb2) && TSEL->p[P_FFB] == 0 && TSEL->p[P_FSWG] == 0 && fp_kp[0][0] == 64 && !func_live(TSEL));
+        /* (v1.2) a BANK part of before (no bit 0): its A B (0 .. 44, the bank's) as FUSE's 21 .. 65; a v1.2 one as stored */
+        TSEL->p[P_E7] = (int16_t)FUNC_BANK; TSEL->p[P_E2] = 0; TSEL->p[P_E3] = 44;
+        project_capture(pa); pa->fpx[0] = 128u;
+        assert(proj_pack(&stored, pa) && proj_import(pb2, stored.raw, sizeof stored.raw) && !project_restore_runtime(pb2));
+        assert(TSEL->p[P_E2] == 21 && TSEL->p[P_E3] == 65);
+        project_capture(pa); assert(pa->fpx[0] & 1u);
+        assert(proj_pack(&stored, pa) && proj_import(pb2, stored.raw, sizeof stored.raw) && !project_restore_runtime(pb2));
+        assert(TSEL->p[P_E2] == 21 && TSEL->p[P_E3] == 65);
     }
-    puts("funcplay: GROOVE, BLEND and KEYS saved in the project and loaded; an old project as written PASS");
+    puts("funcplay: GROOVE, BLEND and KEYS saved in the project and loaded; an old project as written; an old BANK as FUSE PASS");
     /* 7 the keys: the selected FUNC part's alone, PLAY KEYS ON, running; OFF (or stopped) they are notes again */
     {
         int32_t x[CTL * 2];
@@ -408,7 +416,17 @@ static void funcplay_checks(int argc, char **argv)
     {
         fp_setup(1);
         assert(nav_put(SEC_EDIT, "GROOVE") && !strcmp(nav_page_name(), "GROOVE")); frame();
-        assert(nav_put(SEC_EDIT, "LAYERS") && !strcmp(nav_page_name(), "LAYERS")); frame();
+        assert(nav_put(SEC_EDIT, "EXTRA") && !strcmp(nav_page_name(), "EXTRA")); frame();   /* (v1.2: was LAYERS) */
+        assert(nav_put(SEC_EDIT, "LAYER") && !strcmp(nav_page_name(), "LAYER")); frame();   /* (v1.2: was LAYER B) */
+        {   /* (v1.2) no two of FUNC's knobs named alike: FUSE's A B MORPH DEF, the layer's LAYER L MIX L GAIN .. */
+            const char *nm[4 + NELEM(FUNC_PX)];
+            TSEL->p[P_E7] = (int16_t)FUNC_BANK;
+            for (k = 0; k < 4u; k++) nm[k] = track_desc(TSEL, P_E2 + k)->label;
+            for (k = 0; k < NELEM(FUNC_PX); k++) nm[4u + k] = FUNC_PX[k].label;
+            for (k = 0; k < NELEM(nm); k++) for (j = k + 1u; j < NELEM(nm); j++) assert(strcmp(nm[k], nm[j]));
+            assert(!strcmp(nm[0], "A") && !strcmp(nm[1], "B") && !strcmp(nm[2], "MORPH") && !strcmp(FUNC_PX[4].label, "LAYER"));
+            TSEL->p[P_E7] = 1;
+        }
         for (k = 0; k < 4u; k++) { int16_t *vp; const param_desc_t *dd = page_desc(cur_page(), k & 3u, &vp); (void)dd; }
         for (k = 0; k < NELEM(FUNC_PX); k++) assert(strlen(FUNC_PX[k].label) + 2u + strlen(str_nth(FUNC_PXT, k)) <= 26u && func_knob_tip(&FUNC_PX[k]));
         for (k = 0; k < 5u; k++) assert(track_desc(TSEL, FUNC_PID[k]) == &FUNC_PX[k]);
@@ -416,7 +434,7 @@ static void funcplay_checks(int argc, char **argv)
         select_engine(ENGI_LOFI); frame();
         assert(!nav_put(SEC_EDIT, "GROOVE") && !mod_dst_ok(TSEL, MD_FX1));
     }
-    puts("funcplay: GROOVE and LAYERS FUNC's own pages, named, a line of help each; the matrix's DENSITY .. BLEND PASS");
+    puts("funcplay: GROOVE EXTRA LAYER FUNC's own pages, named (no two knobs alike), a line of help each; the matrix's DENSITY .. L MIX PASS");
     if (argc > 1) {                                     /* the demos: INTRO -> BUILD -> DROP with a ROLL; DENSITY, SWING
                                                          * swept; AMEN + ACID */
         char path[300];
@@ -477,7 +495,7 @@ int main(int argc, char **argv)
 
     /* its pages: RECIPE (FORM RUN ROOT CUT) and KNOBS (A B C D by FORM), no other engine's EDIT; MATH not theirs */
     ui_power_on(); song.sel = 0; select_engine(ENGI_FUNC); frame();
-    assert(TSEL->eng_req == ENGI_FUNC && TSEL->p[P_E1] == RW_FUNC && TSEL->p[P_E7] == 1);
+    assert(TSEL->eng_req == ENGI_FUNC && TSEL->p[P_E1] == RW_FUNC && TSEL->p[P_E7] == (int)FUNC_BANK);   /* (v1.2: FUSE the default) */
     {
         uint32_t seen = 0, i;
         for (i = 0; i < NPAGES; i++) {
@@ -493,7 +511,7 @@ int main(int argc, char **argv)
         frame();
         for (f = 1; f < FUNC_NFORM; f++) {               /* the knobs by FORM's names, the cards' and the matrix's */
             TSEL->p[P_E7] = (int16_t)f;
-            for (k = 0; k < 4u; k++) assert(!strcmp(track_desc(TSEL, P_E2 + k)->label, func_kn(f, k)) && track_desc(TSEL, P_E2 + k)->max == (f == FUNC_BANK && k < 2u ? (int)FB_N - 1 : 127) &&
+            for (k = 0; k < 4u; k++) assert(!strcmp(track_desc(TSEL, P_E2 + k)->label, func_kn(f, k)) && track_desc(TSEL, P_E2 + k)->max == (f == FUNC_BANK && k < 2u ? (int)FU_NP : 127) &&
                                             !strcmp(func_knob_tip(track_desc(TSEL, P_E2 + k)), func_tip(f, k)));
             assert(!strcmp(track_desc(TSEL, P_E7)->label, "FORM") && !strcmp(track_desc(TSEL, P_E0)->label, "RUN"));
         }

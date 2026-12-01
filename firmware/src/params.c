@@ -777,7 +777,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
     case F_STEPS:                                     /* (0: OFF, C.LEN's) */
         if (!v) { str_cpy(val, "OFF", 6); break; }
         fmt_int(val, v);
-        *unit = "STEP";
+        if (d->max != 65) *unit = "STEP";             /* (v1.2: FUSE's A B, 1 .. 65, a number alone) */
         break;
     default:
         if (d->names) {                               /* F_INT with a 0-terminated name list: the range */
@@ -1169,10 +1169,10 @@ static const page_t PAGES[] = {
     /* (funcplay) FUNC's GROOVE (every recipe's DENSITY SWING COMPLEX RANGE) and LAYERS (a second recipe: FORM B, BLEND,
      * the keys'), its alone (ui.c page_visible) */
     {"GROOVE", FAM_EDIT, SC_TRACK, GR_NONE, {P_FDEN, P_FSWG, P_FCPX, P_FRNG}},
-    {"LAYERS", FAM_EDIT, SC_TRACK, GR_NONE, {P_FFB, ID_FP0, ID_FP0 + 1u, ID_FM0 + 9u}},   /* (v1.1b12 speed: KNOB 4 SPEED,
+    {"EXTRA", FAM_EDIT, SC_TRACK, GR_NONE, {P_FFB, ID_FP0, ID_FP0 + 1u, ID_FM0 + 9u}},   /* (v1.1b12 speed: KNOB 4 SPEED,
                                                          * free, on RATE's grid) */
     {"MOTION", FAM_EDIT, SC_TRACK, GR_NONE, {ID_FM0, ID_FM0 + 1u, ID_FM0 + 2u, ID_FM0 + 3u}},   /* (funcmotion) its alone */
-    {"LAYER B", FAM_EDIT, SC_TRACK, GR_NONE, {ID_FM0 + 5u, ID_FM0 + 6u, ID_FM0 + 7u, ID_FM0 + 8u}},   /* (func-rate) B's LEVEL
+    {"LAYER", FAM_EDIT, SC_TRACK, GR_NONE, {ID_FM0 + 5u, ID_FM0 + 6u, ID_FM0 + 7u, ID_FM0 + 8u}},   /* (func-rate) B's LEVEL
                                                          * TONE OCT RATE, its alone */
     {"OTT", FAM_FX, SC_TRACK, GR_NONE, {ID_OT0, ID_OT0 + 1u, ID_OT0 + 2u, ID_OT0 + 3u}},   /* (BYTE ott) the track's two-band
                                                          * up / down compressor (FX's TRACK, after AUTO PAN; last: the rows'

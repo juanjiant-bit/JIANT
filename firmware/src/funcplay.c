@@ -108,7 +108,8 @@ static __attribute__((noinline)) uint32_t func_run(track_t *t, voice_t *v, const
         for (sm = 0; te != ~0u && sm < n && P[sm] < te; sm++) {}
     }
     for (k = 0; k < 2u && fb; k++)                      /* layer B: its slot (func_b_poll) */
-        if (fp_b[k].tr == tr + 1u && fp_b[k].form == fb && fp_b[k].p.n && !(f->mute & 4u)) pb = &fp_b[k].p;
+        if (fp_b[k].tr == tr + 1u && fp_b[k].form == fb && fp_b[k].p.n && !(f->mute & 4u)) pb = &fp_b[k].p;   /* (v1.2:
+                                                         * FUSE's B, a recipe, may share it) */
     uint32_t la = func_lv(func_form(t)), lb = pb ? func_lv(fb) : 0u, lm = la;   /* (func-level) each its FORM's level,
                                                          * under the louder's while B sounds (after: lofi_func_render) */
     for (a = 0; a < n; a = b) {
@@ -186,7 +187,8 @@ static __attribute__((noinline)) uint32_t func_run(track_t *t, voice_t *v, const
             if (L && r1 != r0) e.arr[FA_BEAT] = PB + a;
             if (L && ob) e.arr[FA_W] = WB + a;
             e.fx = cx;
-            e.u[FU_NOTE] = (uint32_t)clamp((int32_t)e.u[FU_NOTE] + (hm_n && func_song(t) && !hm_rootkey(tr) ?
+            e.u[FU_NOTE] = (uint32_t)clamp((int32_t)e.u[FU_NOTE] + (L && (t->p[P_E7] < 1 || t->p[P_E7] >= (int)FUNC_BANK) ?
+                                           func_key(t) : 0) + (hm_n && func_song(t) && !hm_rootkey(tr) ?
                                            (!L && func_form(t) == FUNC_BANK ? 0 : hm_semi(t)) : f->semi), 0, 127);   /*
                                                          * (funcbank: BANK its own chord, func_bank_chord) */
             if (L && (pb->lib & 31u) > 1u && (pa->lib & 31u) <= 1u)   /* (Phase C) B with the library's state: the
@@ -264,13 +266,17 @@ static void func_gen_set(uint32_t tr, uint32_t s, int32_t dens)
 /* ---- the main loop's (engines.c math_poll_ws): layer B compiled into a slot of fp_b, published whole */
 static void func_b_poll(gq_work_t *w)
 {
-    uint32_t k = 0, tr, n;
-    for (tr = 0; tr < NTRK && k < 2u; tr++) {           /* (the first two FUNC parts with a B, in order) */
-        int32_t fb = trk[tr].p[P_FFB];
+    uint32_t k = 0, tr, n, j, fb;
+    for (tr = 0; tr < NTRK * 2u && k < 2u; tr++) {      /* (the first two asked, in order: each part's layer, then its
+                                                         * FUSE's B when a recipe (v1.2); the same recipe one slot) */
+        const track_t *t = &trk[tr >> 1];
         const char *s;
-        if (trk[tr].eng_req != ENGI_FUNC || fb <= 0 || fb >= (int32_t)FUNC_BANK) continue;
-        if (fp_b[k].tr != tr + 1u || fp_b[k].form != (uint32_t)fb) {
-            for (s = func_form_text(fb), n = 0; s[n]; n++) {}
+        if (t->eng_req != ENGI_FUNC) continue;
+        fb = tr & 1u ? (func_form(t) == FUNC_BANK && func_bank_f(t, 1) <= FVM_NRECIPE ? func_bank_f(t, 1) : 0u)
+                     : (uint32_t)clamp(t->p[P_FFB], 0, 20);
+        if (!fb || (k && fp_b[0].tr == (tr >> 1) + 1u && fp_b[0].form == fb)) continue;
+        if (fp_b[k].tr != (tr >> 1) + 1u || fp_b[k].form != fb) {
+            for (s = func_form_text((int32_t)fb), n = 0; s[n]; n++) {}
             if (fvm_compile(&w->cc, FVM_FULL(&w->pg), s, n, 0) || w->pg.p.nstate) continue;
             MATH_PUBLISH_LOCK();
             fp_b[k].tr = 0;
@@ -278,12 +284,23 @@ static void func_b_poll(gq_work_t *w)
             fp_b[k].p = w->pg.p;
             fp_b[k].p.ins = fp_bins[k];
             fp_b[k].form = (uint8_t)fb;
-            fp_b[k].tr = (uint8_t)(tr + 1u);
+            fp_b[k].tr = (uint8_t)((tr >> 1) + 1u);
             MATH_PUBLISH_UNLOCK();
         }
         k++;
     }
-    for (; k < 2u; k++) fp_b[k].tr = 0;                 /* (a slot let go) */
+    for (j = k; j < 2u; j++) fp_b[j].tr = 0;            /* (a slot let go) */
+}
+/* (v1.2) part tr's recipe fb in a slot of fp_b, else 0 */
+static const fvm_prog_t *fp_slot(uint32_t tr, uint32_t fb)
+{
+    for (uint32_t k = 0; k < 2u; k++) if (fp_b[k].tr == tr + 1u && fp_b[k].form == fb && fp_b[k].p.n) return &fp_b[k].p;
+    return 0;
+}
+/* (v1.2) a recipe on the SCALE key: its tonic over C while it runs by itself (no key played; FUSE: func_bank_chord's) */
+static int32_t func_key(const track_t *t)
+{
+    return (func_song(t) || func_free(t)) && !func_pitch[(uint32_t)(t - trk) % NTRK] ? clamp(t->p[P_ROOT], 0, 11) : 0;
 }
 
 /* ---- (funcbank) BANK: FORM 3's formulas (fvm_bank.c FB_*) on the chord. Their variables, made here a block at a time
@@ -320,7 +337,7 @@ static FB_SZ int32_t func_bank_chord(const track_t *t, int32_t n, int32_t *th, i
         *dg = hm_dg[i];
         r += n - 72;                                    /* (an octave under the key's: C2 .. ; ROOT, the keys' moves on it) */
     } else {                                            /* the root's own chord in the part's scale */
-        r = n - 24 + ((func_song(t) || func_free(t)) && !func_pitch[tr] ? clamp(t->p[P_ROOT], 0, 11) : 0);   /* (no
+        r = n - 24 + func_key(t);                       /* (no
                                                          * key: the key's tonic, as HARMONY's: C2 .. B2) */
         *th = fb_dia(t, r, 2);
         *fi = fb_dia(t, r, 4);
@@ -336,8 +353,9 @@ static FB_SZ void fb_setup(const track_t *t, const fvm_env_t *en, fvm_env_t *e, 
     uint32_t inc = pitch_inc((uint32_t)r * 16u) << VH_SH(), mo = en->u[FU_CF] << 14, h = (uint32_t)clamp(song.g[G_HLEN], 0, 4);
     *e = *en;
     d[0] = inc; d[1] = (uint32_t)(umul64(inc, FB_SEMI[th]) >> 12); d[2] = (uint32_t)(umul64(inc, FB_SEMI[fi]) >> 12); d[3] = inc + (inc >> 7);
-    g[0] = (fa == fb ? 32767 : sine_i(mo + (1u << 30))) * FB_LV[fa] >> 7;   /* (MORPH, equal power: cos, sin) */
-    g[1] = fa == fb || !hb ? 0 : sine_i(mo) * FB_LV[fb] >> 7;
+    g[0] = (fa == fb ? 32767 : sine_i(mo + (1u << 30))) * (int32_t)fu_lv(fa) >> 7;   /* (MORPH, equal power: cos, sin; each
+                                                         * at its level: FB_LV, a recipe's FUNC_LV) */
+    g[1] = fa == fb || !hb ? 0 : sine_i(mo) * (int32_t)fu_lv(fb) >> 7;
     e->u[FU_AF] = en->u[FU_DF];                         /* A: DEF */
     e->u[FU_A] = en->u[FU_D];
     e->u[FU_B] = (uint32_t)dg;
@@ -346,19 +364,41 @@ static FB_SZ void fb_setup(const track_t *t, const fvm_env_t *en, fvm_env_t *e, 
 }
 #define FB_ROW (FVM_DEPTH - 6u)                         /* (c1fault) a BANK formula's stack at most (FB_*: up to 6, ARP's;
                                                          * tests/c1stack_test.c) */
+/* (v1.2 FUSE) side k's recipe f into x for the run from sample a: its own time and arrays (en's), its preset's knobs, n
+ * the chord's root r on the SCALE key (C4 its octave), its state v->s[6 + k]; B's text and the library's words (as the
+ * layer's) */
+static FB_SZ void fu_renv(track_t *t, voice_t *v, const fvm_env_t *en, fvm_env_t *x, uint32_t k, uint32_t f,
+                          const fvm_prog_t *p, const fvm_prog_t *pa, uint32_t r, uint32_t a)
+{
+    uint32_t j;
+    *x = *en;
+    for (j = 0; j < FA_N; j++) x->arr[j] = x->arr[j] ? x->arr[j] + a : 0;
+    for (j = 0; j < 4u; j++) {
+        uint32_t c = (uint32_t)FUNC_PRESETS[f - 1u].e[2u + j] & 127u;
+        x->u[FU_A + j] = c * 2u; x->u[FU_AF + j] = c * 65536u / 127u;
+    }
+    x->u[FU_NOTE] = (uint32_t)clamp((int32_t)r + 24, 0, 127);
+    x->state = &v->s[6u + k];
+    if (k) {
+        x->txt = p->func & 2u ? (const char *)p->pool : 0;
+        xm_env(x, p);
+        if ((p->lib & 31u) > 1u && (pa->lib & 31u) <= 1u) func_lenv(t, v, p, x);
+    }
+}
 static __attribute__((noinline)) void func_bank_run(track_t *t, voice_t *v, const fvm_prog_t *pa, const fvm_env_t *en, uint32_t n, uint32_t *Y)
 {
-    uint32_t tr = (uint32_t)(t - trk) % NTRK, a, b, i, k, m, d[4], YB[FVM_BLK], fb = func_bank_f(t, 1);
+    uint32_t tr = (uint32_t)(t - trk) % NTRK, a, b, i, k, j, m, d[4], YB[FVM_BLK], fs[2] = {func_bank_f(t, 0), func_bank_f(t, 1)};
     uint32_t (*X)[FVM_BLK] = lofi_work[MC_CPU() & 1u].s.s + FB_ROW;   /* (c1fault) its variables in the machine's
                                                          * stack above the formulas' own (FB_ROW): 768 B less of core 1's */
-    uint32_t *ph = fb_ph[tr * NVOICE + (uint32_t)(v - t->v) % NVOICE];
+    uint32_t *ph = fb_ph[tr * NVOICE + (uint32_t)(v - t->v) % NVOICE], rc = (fs[0] <= FVM_NRECIPE) | (fs[1] <= FVM_NRECIPE) << 1;
     int32_t g[2];
-    const fvm_prog_t *pb = wave_id_b[tr] == (0x8000u | fb) && wave_prg_b[tr].n && wave_prg_b[tr].depth <= FB_ROW ? &wave_prg_b[tr] : 0,
-                     *pr[2] = {pa->depth <= FB_ROW ? pa : &fvm_mute, pb};
+    const fvm_prog_t *pb = fs[1] <= FVM_NRECIPE ? fp_slot(tr, fs[1]) :   /* (v1.2 FUSE: B a recipe, a slot of fp_b) */
+                           wave_id_b[tr] == (0x8000u | (fs[1] - FVM_NRECIPE - 1u)) && wave_prg_b[tr].n && wave_prg_b[tr].depth <= FB_ROW ? &wave_prg_b[tr] : 0,
+                     *pr[2] = {pa->depth <= FB_ROW || (rc & 1u) ? pa : &fvm_mute, pb};
     const uint32_t *P = en->arr[FA_BEAT];
-    fvm_env_t e;
+    fvm_env_t e, x;
     static const uint8_t ARR[6] = {FA_W, FA_XF, FA_IN, FA_X, FA_T, FA_TS};   /* w w3 w5 wd, t T */
-    fb_setup(t, en, &e, d, g, func_bank_f(t, 0), fb, pb != 0);
+    fb_setup(t, en, &e, d, g, fs[0], fs[1], pb != 0);
     for (k = 0; k < 6u; k++) e.arr[ARR[k]] = X[k];
     for (a = 0; a < n; a = b) {                         /* a run: one 1/16, FVM_BLK at most */
         uint32_t st = P[a] >> 14;
@@ -368,10 +408,13 @@ static __attribute__((noinline)) void func_bank_run(track_t *t, voice_t *v, cons
         for (i = 0; i < m; i++) { X[4][i] = P[a + i] >> 4; X[5][i] = (P[a + i] << 2) & 0xFFFFu; }
         e.arr[FA_BEAT] = P + a;
         e.u[FU_STEP] = st; e.u[FU_C] = st & 15u; e.u[FU_D] = st >> 4;
-        for (k = 0; k < 2u; k++) {                      /* A (its state v->s[6]), B (v->s[7]) */
+        for (j = 0; j < 2u; j++) {                      /* A (its state v->s[6]), B (v->s[7]); a formula's before a
+                                                         * recipe's (v1.2: which may run deeper than FB_ROW, over X) */
+            k = rc == 1u ? 1u - j : j;
             uint32_t *o = k ? YB : Y + a;
-            if (g[k]) { e.state = &v->s[6u + k]; lofi_run(pr[k], &e, &lofi_work[MC_CPU() & 1u], m, o); }
-            else memset(o, 0, m * sizeof *o);
+            if (!g[k]) { memset(o, 0, m * sizeof *o); continue; }
+            if (rc >> k & 1u) { fu_renv(t, v, en, &x, k, fs[k], pr[k], pa, e.u[FU_NOTE], a); lofi_run(pr[k], &x, &lofi_work[MC_CPU() & 1u], m, o); }
+            else { e.state = &v->s[6u + k]; lofi_run(pr[k], &e, &lofi_work[MC_CPU() & 1u], m, o); }
         }
         for (i = 0; i < m; i++)
             Y[a + i] = (uint32_t)((((int32_t)Y[a + i] >> 2) * g[0] + ((int32_t)YB[i] >> 2) * g[1]) >> 13);

@@ -16,13 +16,15 @@ static int fb_peak;                                     /* (funcplay.c func_bank
 #include <sys/mman.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#define FU_B0 (FVM_NRECIPE + 1u)
 static void setup(uint32_t fa, uint32_t fb, uint32_t morph, uint32_t def)
 {
     ui_power_on(); song.sel = 0; select_engine(ENGI_FUNC); frame();
     for (uint32_t k = 1; k < NTRK; k++) trk[k].p[P_MUTE] = 1;
     apply_preset_to(TSEL, FUNC_BANK - 1u); song.master_q12 = 4096;
     TSEL->p[P_DLY] = TSEL->p[P_REV] = TSEL->p[P_CHOR] = 0;
-    TSEL->p[P_E2] = (int16_t)fa; TSEL->p[P_E3] = (int16_t)fb; TSEL->p[P_E4] = (int16_t)morph; TSEL->p[P_E5] = (int16_t)def;
+    TSEL->p[P_E2] = (int16_t)(fa + FU_B0); TSEL->p[P_E3] = (int16_t)(fb + FU_B0);   /* (v1.2 FUSE: the bank's from 21) */
+    TSEL->p[P_E4] = (int16_t)morph; TSEL->p[P_E5] = (int16_t)def;
     song.g[G_BPM] = 120; song.g[G_HPROG] = 14; song.g[G_HLEN] = 2;   /* (50S: I vi IV V, a chord a bar) */
     math_poll(); frame(); math_poll();
     memset(fp_st, 0, sizeof fp_st);
@@ -234,7 +236,7 @@ int main(int argc, char **argv)
     for (f = 0; f < FB_N; f++) {
         uint32_t clip; double ce, cl, it, hm;
         setup(f, f, 0, 64);
-        assert(func_form(TSEL) == FUNC_BANK && TSEL->p[P_E2] == (int)f);
+        assert(func_form(TSEL) == FUNC_BANK && TSEL->p[P_E2] == (int)(f + FU_B0));
         fb_peak = 0;
         n = play();
         int32_t pk = peak(n, &clip);
@@ -349,11 +351,11 @@ int main(int argc, char **argv)
         /* the FORM's change: faded (math_fade) */
         setup(0, 2, 0, 64);
         transport_req = 1; render(FS / 2u / CTL, 0);
-        TSEL->p[P_E2] = 1; math_poll(); render(1, 0);
+        TSEL->p[P_E2] = 1 + FU_B0; math_poll(); render(1, 0);
         assert(math_fade[0] > 0u);
         render(FS / 4u / CTL, 0); assert(!math_fade[0]);
         TSEL->p[P_E4] = 64; render(FS / 4u / CTL, 0);   /* (B heard) */
-        TSEL->p[P_E3] = 5; render(2, 0);               /* (FORM B: a name's change, the part's voices dipped out
+        TSEL->p[P_E3] = 5 + FU_B0; render(2, 0);               /* (FORM B: a name's change, the part's voices dipped out
                                                          * and in on it, voice.c engine_block; compiled where it plays) */
         assert(TSEL->xf_on && TSEL->xf_dip);
         for (k = 0; k < 200u && wave_id_b[0] != (0x8000u | 5u); k++) render(1, 0);
@@ -361,6 +363,48 @@ int main(int argc, char **argv)
         transport_req = 2; render(FS / 4u / CTL, 0);
     }
     puts("funcbank: MORPH turned while it plays, no step; a FORM's change dipped and faded PASS");
+    /* (v1.2 FUSE) one palette: a recipe on either side (A the part's program, B a slot of fp_b), MORPH between; the
+     * recipes on the SCALE key (a recipe alone, the layer): the key D the same samples as C with ROOT +2 */
+    {
+        double l0, l1, l2;
+        static int32_t ra[FS * 2u];
+        setup(0, 0, 0, 64); TSEL->p[P_E2] = 7; TSEL->p[P_E4] = 0; math_poll(); frame(); math_poll();
+        n = play(); l0 = lufs(n);
+        TSEL->p[P_E4] = 127; n = play(); l1 = lufs(n);
+        setup(0, 0, 127, 64); TSEL->p[P_E3] = 7;
+        for (k = 0; k < 50u; k++) { math_poll(); frame(); }
+        assert(fp_slot(0, 7) && func_bank_f(TSEL, 1) == 7u);
+        n = play(); l2 = lufs(n);
+        printf("FUSE: A 7 (a recipe) alone %.1f LUFS, MORPH to B 21 %.1f; A 21 to B 7 %.1f\n", l0, l1, l2);
+        assert(l0 > -40.0 && l1 > -40.0 && l2 > -40.0);
+        for (k = 0; k < 2u; k++) {                       /* (0: FORM 7 alone; 1: CUSTOM, layer 7 at L MIX 127) */
+            uint32_t c;
+            double de[3] = {0, 0, 0}, en = 0;
+            for (c = 0; c < 3u; c++) {                   /* key D; key C, ROOT +2; key C */
+                int32_t x[CTL * 2]; uint32_t j, i;
+                setup(0, 0, 0, 64);
+                if (k) { lyr_set(0, "func{return 0;}"); TSEL->p[P_E7] = 0; func_neutral(TSEL); TSEL->p[P_FFB] = 7; fp_kp[0][0] = 127; }
+                else apply_preset_to(TSEL, 6u);
+                TSEL->p[P_DLY] = TSEL->p[P_REV] = TSEL->p[P_CHOR] = 0;
+                TSEL->p[P_ROOT] = (int16_t)(c ? 0 : 2); TSEL->p[P_E6] = (int16_t)(c == 1u ? 2 : 0);
+                for (j = 0; j < 50u; j++) { math_poll(); frame(); }
+                memset(fp_st, 0, sizeof fp_st); memset(TSEL->v, 0, sizeof TSEL->v); rng_state = 0x1234567u;
+                transport_req = 1;
+                for (j = 0; j < FS * 2u / CTL; j++) {
+                    mix_block(x, CTL);
+                    for (i = 0; i < CTL; i++) {
+                        double y = x[2u * i] + x[2u * i + 1u];
+                        if (c) de[c] += (y - ra[j * CTL + i]) * (y - ra[j * CTL + i]); else { ra[j * CTL + i] = (int32_t)y; en += y * y; }
+                    }
+                }
+                transport_req = 2; for (j = 0; j < FS / 4u / CTL; j++) mix_block(x, CTL);
+            }
+            printf("FUSE: %s on the key D against C with ROOT +2: %.1f%% apart (C as it was: %.0f%%)\n", k ? "the layer" : "a recipe",
+                   100 * de[1] / (en + 1), 100 * de[2] / (en + 1));
+            assert(en > 0 && de[1] < en * 0.02 && de[2] > en * 0.3);   /* (the voice's own note, its keytracking: a hair) */
+        }
+    }
+    puts("funcbank: FUSE's palette, a recipe either side; the recipes and the layer on the SCALE key PASS");
     puts("funcbank: all ok");
     return 0;
 }
