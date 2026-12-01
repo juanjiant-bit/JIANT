@@ -71,7 +71,7 @@ jobs:
         if: steps.tc.outcome == 'success'
         env:
           SOURCE_COMMIT: ${{ github.sha }}
-          FELUCCA_REPIN: "1"                 # (byte-cpu-light: the audio layout re-pinned for the new code)
+          # (clickfix) no FELUCCA_REPIN: tools/audio_layout.txt pins the sound at v1.1b9's addresses; a re-pin moved it 186 B (boot_bz)
           AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
           JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
         run: |

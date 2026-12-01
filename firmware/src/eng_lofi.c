@@ -181,8 +181,12 @@ static void lofi_time(const int16_t *p, lofi_tm_t *m, uint32_t fl)
     m->mul = lofi_motion(0);
     m->iw = ~0u;                                        /* (loopq: no window's start) */
     if (!mo && !tm) {                                   /* (LIBRE, KEY: MATH as ever, the renders' own step) */
-        if (kv < 0)                                     /* (v1.1b11) LOCK: the slow time at C4's pace */
-            m->inc = lofi_lock(fl, m->mul);
+        if (kv < 0) {                                   /* (v1.1b11) LOCK: the slow time at C4's pace */
+            uint32_t (*lk)(uint32_t, uint32_t) = lofi_lock;
+            FM1_OPAQUE(lk);                             /* (clickfix: lofi_lock past the sound's pinned code, out of
+                                                         * this RAM code's direct call's reach; once a block) */
+            m->inc = lk(fl, m->mul);
+        }
         return;
     }
     b = lofi_sync(&r);                                  /* (the song's: 8192 a beat) */
