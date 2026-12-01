@@ -1964,6 +1964,7 @@ typedef struct { uint8_t id, st, val, len; uint32_t pos; int16_t to; } ramp_t;
 static ramp_t rmp[NTRK] __attribute__((section(".bss.swarm")));   /* (out of the merged statics, as fx.c's djf) */
 #define RAMP_ONE (1u << 24)
 #define RAMP_BACK 1024u                             /* (~23 ms: the knob's value back without a click) */
+#define RAMP_SRC 0xFFu                              /* (id: a RAMP with no lock, the MOD source RAMP's; mod.c MS_RAMP) */
 /* -------------------------------------------------------- sequencer --- */
 static void fg_reset(void);                         /* (fugue.c) */
 static void seq_release(track_t*);
@@ -2306,6 +2307,14 @@ static int32_t ramp_curve(uint32_t c, int32_t x)
     default: return x;
     }
 }
+/* (FM's step-RAMP fix) the MOD source RAMP of track t (mod.c MS_RAMP), Q15: a lockless RAMP's value (ramp_run, in its
+ * `to`): 0 -> 1 along its step's CURVE over its LENGTH (FROM OPP: 1 -> 0), then back to 0 in RAMP_BACK samples; 0 with
+ * none running, and stopped */
+static int32_t ramp_src(const track_t *t)
+{
+    const ramp_t *r = &rmp[trk_index(t) % NTRK];
+    return r->id == RAMP_SRC && song.playing ? r->to : 0;
+}
 /* (V10.6v) RAMP on track t: s the step starting now (play: it plays; its RAMP launches the glide of the step's LOCK, the
  * first one, unless that glide still runs from this step: it goes on), 0 none; then n samples on: the value into its
  * parameter (motion.c's records and locks move it, this after them: the ramp's value wins), at its end the knob's back */
@@ -2314,55 +2323,68 @@ static __attribute__((noinline)) void ramp_run(track_t *t, const step_t *s, uint
     uint32_t ti = trk_index(t) % NTRK, k, id, u, b, st = t->seq_idx % NSTEP, bars;
     ramp_t *r = &rmp[ti];
     const motion_event_t *e;
-    int32_t from, to, v, base;
-    if (!motion_enabled(t)) {                       /* (its records off: so are its locks; motion_restore the values) */
-        r->id = 0;
-        return;
-    }
+    int32_t from, to, v, base, lo, hi;
+    uint32_t on = motion_enabled(t);                /* (its records off: so are its locks; motion_restore the values) */
     for (k = 0; s && play && k < 2u; k++) {
         uint32_t val = k ? s->carg2 : s->carg, l = s->clen[k];
         if (CO_ACT(k ? s->comp2 : s->comp) != CA_RAMP)
             continue;
-        if (!(e = motion_lock_at(t, st)))           /* (no lock: nothing) */
+        e = on ? motion_lock_at(t, st) : 0;
+        for (u = 0; !e && u < 12u; u += 3u)        /* (no lock, no MOD slot on RAMP: nothing, as before) */
+            if (t->p[P_M1SRC + u] == MS_RAMP && t->p[P_M1SRC + u + 1u] && t->p[P_M1SRC + u + 2u])
+                break;
+        if (u == 12u)
             break;
-        id = MOTION_ID(e) + 1u;
+        id = e ? MOTION_ID(e) + 1u : RAMP_SRC;      /* (no lock: the MOD source RAMP, mod.c ramp_src) */
         if (r->id == id && r->st == st &&           /* (running from here, more than half a step to go: on) */
             r->pos + RAMP_ONE / (2u * (val & CV_RAMP_BARS ? (l % 16u + 1u) << 4 : l + 1u)) < RAMP_ONE)
             break;
-        if (r->id && r->id != id)
+        if (r->id && r->id != id && r->id != RAMP_SRC)
             t->p[r->id - 1u] = motion_base[ti][r->id - 1u];   /* (another one: its knob's value back) */
         r->id = (uint8_t)id; r->st = (uint8_t)st; r->val = (uint8_t)val; r->len = (uint8_t)l;
-        r->pos = 0; r->to = MOTION_VAL(e);
+        r->pos = 0; r->to = e ? MOTION_VAL(e) : 0;
         break;
     }
-    if (!r->id)
+    if (!r->id || (!on && r->id != RAMP_SRC)) {
+        r->id = 0;
         return;
+    }
     id = r->id - 1u;
-    motion_active[ti][id / 32u] |= 1u << (id % 32u);   /* (a stop puts the knob's value back; seq_tick runs this after
-                                                     * each step's motion_step: its value over the lock's unlock) */
-    base = motion_base[ti][id];
-    to = r->to;
+    if (r->id == RAMP_SRC) {                        /* (no lock: the source's 0 .. 32767, into r->to) */
+        base = lo = 0;
+        hi = 32767;
+        to = CV_RAMP_OPP(r->val) ? 0 : hi;
+    } else {
+        const param_desc_t *d = param_desc_of(eng_idx(t->eng_req), id);
+        motion_active[ti][id / 32u] |= 1u << (id % 32u);   /* (a stop puts the knob's value back; seq_tick runs this
+                                                     * after each step's motion_step: its value over the lock's unlock) */
+        base = motion_base[ti][id];
+        to = r->to;
+        lo = d->min;
+        hi = d->max;
+    }
     b = r->pos - RAMP_ONE;
     if (r->pos < RAMP_ONE) {                        /* (on its way; the values between its ends: no fit) */
-        const param_desc_t *d = param_desc_of(eng_idx(t->eng_req), id);
         bars = (r->val & CV_RAMP_BARS) != 0u;
         u = div_samples(bars ? 2u : (uint32_t)t->p[P_SDIV]) * (bars ? (r->len % 16u + 1u) << 4 : r->len + 1u);
         r->pos += (n << 16) / ((u >> 8) | 1u);
         if (r->pos > RAMP_ONE)
             r->pos = RAMP_ONE;
-        from = CV_RAMP_OPP(r->val) ? (to >= (d->min + d->max) >> 1 ? d->min : d->max) : base;
+        from = CV_RAMP_OPP(r->val) ? (to >= (lo + hi) >> 1 ? lo : hi) : base;
         b = (uint32_t)ramp_curve(CV_RAMP_CURVE(r->val), (int32_t)(r->pos >> 9)) >> 5;
-    } else if (b >= RAMP_BACK) {                    /* (its end: the knob's) */
-        t->p[id] = (int16_t)base;
+    } else if (b >= RAMP_BACK) {                    /* (its end: the knob's; the source's 0) */
+        from = to = base;
         r->id = 0;
-        return;
     } else {                                        /* (then the knob's value back, RAMP_BACK samples) */
         r->pos += n;
         from = to;
         to = base;
     }
     v = from + ((to - from) * (int32_t)b >> 10);
-    t->p[id] = (int16_t)v;
+    if (id == RAMP_SRC - 1u)
+        r->to = (int16_t)v;
+    else
+        t->p[id] = (int16_t)v;
 }
 /* (called through a pointer: seq_tick is inlined in RAM code, out of a direct call's reach of the image's end) */
 static void (*const volatile RAMP_RUN)(track_t *, const step_t *, uint32_t, uint32_t) = ramp_run;

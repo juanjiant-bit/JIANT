@@ -1150,9 +1150,10 @@ static void comp_vname(const track_t *t, const step_t *s, uint32_t a, uint32_t v
         break;
     }
     case CA_RAMP: {                                    /* (V10.6v) FROM over its CURVE ("KNOB" "EXP"); no LOCK on the step:
-                                                         * NO LOCK (it does nothing) */
+                                                         * the MOD source RAMP, 0 -> 1 or (OPP) 1 -> 0 (mod.c MS_RAMP) */
         static const char CRV[] = "LIN\0" "EXP\0LOG\0S\0STEPS\0ZIGZAG";   /* (str_nth: a text each, no pointer each) */
-        str_cpy(lb, !motion_lock_at(t, (uint32_t)(s - t->step) % NSTEP) ? "NO LOCK" : CV_RAMP_OPP(v) ? "OPP" : "KNOB", 8);
+        str_cpy(lb, !motion_lock_at(t, (uint32_t)(s - t->step) % NSTEP) ? (CV_RAMP_OPP(v) ? "MOD 1>0" : "MOD 0>1") :
+                CV_RAMP_OPP(v) ? "OPP" : "KNOB", 8);
         str_cpy(val, str_nth(CRV, CV_RAMP_CURVE(v)), 8);
         break;
     }
