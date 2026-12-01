@@ -3131,6 +3131,10 @@ static __attribute__((noinline)) void mp_gains(const track_t *t, uint32_t ti, in
     if (mp_pan[ti] - pan < 64 && pan - mp_pan[ti] < 64) mp_pan[ti] = pan;
     g[4] = l0;
     g[5] = (mp_lvl[ti] - l0) >> CTL_LOG2;
+    if ((duck_g0 < 32767 || duck_g1 < 32767) && ENGINES[t->engine] != &ENG_DRUM && !((duck_sk >> ti) & 1u))   /* DUCK: the
+                                                         * kick's (v1.1b12: here, in the flash; a FUNC part with dk() its
+                                                         * own kick, not ducked) */
+        g[4] = duck_ramp(l0 >> 8, mp_lvl[ti] >> 8, &g[5]);
     p1 = mp_pan[ti];
     gl = 4096 - (p0 > 0 ? p0 >> 2 : 0); gr = 4096 + (p0 < 0 ? p0 >> 2 : 0);   /* (pan << 8: x64 is >> 2) */
     g[0] = gl;
@@ -3182,7 +3186,7 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
     }
     {
         uint32_t ti = (uint32_t)(t - trk) % NTRK;
-        int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127] << 8, pan = t->p[P_PAN] << 8, l0, lq, dl, gl, gr, dgl, dgr;
+        int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127] << 8, pan = t->p[P_PAN] << 8, lq, dl, gl, gr, dgl, dgr;
         if (t->p[P_APDEP] > 0)                          /* (0.6.9) AUTO PAN */
             pan = clamp(pan + autopan(t, ti, n), -(64 << 8), 63 << 8);
         {                                               /* (LEVEL and PAN glided, the pan's gains: mp_gains, in the flash) */
@@ -3190,7 +3194,7 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
             void (*f)(const track_t *, uint32_t, int32_t, int32_t, int32_t *) = mp_gains;
             FM1_OPAQUE(f);
             f(t, ti, lvl, pan, gg);
-            gl = gg[0]; dgl = gg[1]; gr = gg[2]; dgr = gg[3]; l0 = lq = gg[4]; dl = gg[5];
+            gl = gg[0]; dgl = gg[1]; gr = gg[2]; dgr = gg[3]; lq = gg[4]; dl = gg[5];
         }
         int32_t c = t->p[P_CHOR] * 258, d = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
         int32_t xmax = c > d ? c : d, *ol = c1 ? c1_mix.l : mix_l, *or_ = c1 ? c1_mix.r : mix_r;
@@ -3203,8 +3207,6 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
         int32_t pre[CTL];
         if (fx_stems)                                   /* (0.7.1) the part's stem: what it adds to the mix */
             stem_pre(pre, ol, or_, n);
-        if ((duck_g0 < 32767 || duck_g1 < 32767) && ENGINES[t->engine] != &ENG_DRUM)   /* DUCK: the kick's */
-            lq = duck_ramp(l0 >> 8, mp_lvl[ti] >> 8, &dl);
         track_dist(t, b, n);
         track_crush(t, b, n);                           /* (V10.7.33) CRUSH, the track's own */
         if (ott_on(ti)) {                               /* (BYTE ott) OTT, after it (in the flash, through a register) */

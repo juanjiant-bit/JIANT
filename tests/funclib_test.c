@@ -186,14 +186,14 @@ int main(int argc, char **argv)
 #else
 /* ---- the calls against the JS model */
 static const char *const NM[FL_N] = {"nw","sw","pl","ss","hm","fm","fo","cr","ev","du","pe","ag","hx","sq","sx","cd","hz",
-                                     "rf","rh","rb","sl","ds","th","at","ks","dl","wt","y","tw","fb","lg","lz","ca"};
+                                     "rf","rh","rb","sl","ds","th","at","ks","dl","wt","y","tw","fb","lg","lz","ca","dk"};
 /* each call's tolerance (raw Q16 units; hx, cd exact): the model's float against the device's fixed point (its sine
  * table, pitch_inc's sixteenths, the polynomials) */
 static const int32_t TOL[FL_N] = {
     /* nw */ 400, /* sw */ 2600, /* pl */ 2600, /* ss */ 2600, /* hm */ 400, /* fm */ 1600, /* fo */ 8, /* cr */ 24,
     /* ev */ 40, /* du */ 40, /* pe */ 40, /* ag */ 4, /* hx */ 0, /* sq */ 0, /* sx */ 0, /* cd */ 0, /* hz */ 200,
     /* rf */ 900, /* rh */ 900, /* rb */ 900, /* sl */ 4, /* ds */ 4, /* th */ 8, /* at */ 8, /* ks */ 900, /* dl */ 900,
-    /* wt */ 40, /* (B2: integer models, exact) */ 0, 0, 0, 0, 0, 0};
+    /* wt */ 40, /* (B2: integer models, exact) */ 0, 0, 0, 0, 0, 0, /* dk */ 0};
 static void calls_vs_model(void)
 {
     static char txt[64] = "xx" FLR_STR;
@@ -238,7 +238,7 @@ static void calls_vs_model(void)
         }
     }
     for (k = 0; k < FL_N; k++)
-        if (k != FL_Y)                               /* (y: the runner's, b2_checks) */
+        if (k != FL_Y && k != FL_DK)                 /* (y: the runner's, b2_checks; dk: dk_checks) */
         ok(n[k] && !bad[k], "%s against the JS model: %u values, the worst %.5f off (tolerance %.5f)", NM[k], n[k],
            worst[k] / 65536.0, TOL[k] / 65536.0);
     dw_have = 0;
@@ -588,6 +588,48 @@ static void b2_checks(void)
     }
 }
 
+/* ---- (DUCK from FUNC) dk(a): a kick of MASTER > DUCK at each new hit, its own part not ducked */
+static void dk_checks(void)
+{
+    static fvm_full_t f;
+    static int32_t y1[64 * FVM_BLK], l1[FL_ST];
+    static int16_t L1[FL_LINE];
+    int32_t g0[6], g1[6], g2[6];
+    uint32_t b, hits = 0;
+    ok(!compile_with("func{let z=dk(ag(0x8888,4));return sin(w)*ev(z,4,1);}", 1, &f) && (f.p.lib & FL_DUCK) &&
+       !compile_with("func{return sin(w)*dk(1);}", 1, &f) && (f.p.lib & FL_DUCK) &&
+       !compile_with("func{return sin(w)*ev(ag(0x8888,4),4,1);}", 1, &f) && !(f.p.lib & FL_DUCK),
+       "dk(): compiled, its program marked (FL_DUCK); a program without it not");
+    compile_with("func{return dk(fix(t&511)/512);}", 1, &f);   /* (an age starting again every 512 samples) */
+    {
+        fvm_env_t e; static fvm_scratch_t sc;
+        memset(&e, 0, sizeof e); memset(l1, 0, sizeof l1);
+        e.arr[FA_T] = b2T; e.ls = l1; e.line = L1;
+        for (b = 0; b < 64u; b++) {
+            b2_arrays(b, 0);
+            duck_hit = 0;
+            fvm_func_run(&f.p, &e, &sc, FVM_BLK, (uint32_t *)y1 + b * FVM_BLK);
+            hits += duck_hit;
+        }
+    }
+    ok(hits == 64u * FVM_BLK / 512u - 1u || hits == 64u * FVM_BLK / 512u, "a hit a new age: %u kicks in %u samples (one each 512)",
+       hits, 64u * FVM_BLK);
+    quiet_all();
+    func_part(0, "func{let z=dk(ag(0x8888,4));return sin(w)*ev(z,4,1);}");
+    func_part(1, "func{return sin(w)*.5;}");
+    ok((duck_sk & 3u) == 1u, "published: part 1 the kick's (duck_sk 0x%02x), part 2 ducked", duck_sk);
+    duck_g0 = duck_g1 = 8000;                        /* (DUCK down: as after a kick) */
+    mp_seen[0] = mp_seen[1] = mp_seen[2] = 0;
+    mp_gains(&trk[0], 0, 4096 << 8, 0, g0);
+    mp_gains(&trk[1], 1, 4096 << 8, 0, g1);
+    trk[2].engine = ENGI_DRUM;
+    mp_gains(&trk[2], 2, 4096 << 8, 0, g2);
+    ok(g0[4] == 4096 << 8 && g1[4] < (4096 << 8) / 3 && g2[4] == 4096 << 8, "DUCK: the dk() part and a DRUM part at their level, "
+       "the other ducked (%d / %d / %d)", g0[4] >> 8, g1[4] >> 8, g2[4] >> 8);
+    duck_g0 = duck_g1 = 32767;
+    quiet_all();
+}
+
 int main(void)
 {
     calls_vs_model();
@@ -597,6 +639,7 @@ int main(void)
     comb();
     back_compat();
     b2_checks();
+    dk_checks();
     printf("funclib: %s\n", fails ? "FAILED" : "all ok");
     return fails != 0;
 }

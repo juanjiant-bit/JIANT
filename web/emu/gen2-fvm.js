@@ -77,7 +77,9 @@ export const FVM = (() => {
     ["sx", "SF", 0], ["cd", "II", 0], ["hz", "F", 0], ["rf", "FFF", 2], ["rh", "FFF", 2], ["rb", "FFF", 2], ["sl", "FF", 1],
     ["ds", "FF", 2], ["th", "F", 0], ["at", "F", 0], ["ks", "FFF", 1], ["dl", "FFF", 1], ["wt", "IFF", 0],
     /* (B2) y (a name: the last result, the voice's word 15), tw fb lg lz (its fourth N: a number of the text, Q8.8) ca */
-    ["y", "", 0], ["tw", "F", 1, 1], ["fb", "FI", 0], ["lg", "F", 1], ["lz", "FFFN", 3], ["ca", "II", 2, 1]];
+    ["y", "", 0], ["tw", "F", 1, 1], ["fb", "FI", 0], ["lg", "F", 1], ["lz", "FFFN", 3], ["ca", "II", 2, 1],
+    /* (DUCK) dk(a): a, a kick of MASTER > DUCK at each new hit; its part not ducked */
+    ["dk", "F", 1]];
   const LIB_FULL = new Set(["y", "tw", "fb", "ca"]);   /* (fvm_lib.c flag 16: the full rate) */
   const libFind = (nm) => LIB.findIndex((x) => x[0] === nm);
   const FM = { STK: 0, IMM: 1, UNI: 2, ARR: 3, LOCAL: 4, STATE: 5 };

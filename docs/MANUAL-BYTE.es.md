@@ -563,7 +563,7 @@ fórmulas del instrumento. No es JavaScript. Para empezar, elegí el preset **SO
 entera) o arranca en cada nota (para instrumentos y texturas); cuatro perillas **A–D** son controles del programa y
 destinos de la matriz.
 
-**La librería de FUNC (v1.1b12).** Tu código puede usar 33 llamadas de sound design: osciladores sin aliasing, supersaw,
+**La librería de FUNC (v1.1b12).** Tu código puede usar 34 llamadas de sound design: osciladores sin aliasing, supersaw,
 FM, envolventes en beats, patrones hex y notas en texto, filtros resonantes, saturación, Karplus-Strong. En el
 **FORMULA EDITOR** del equipo, **KNOB 3** recorre la librería (su firma en la línea de ayuda) y **KNOB 4** escribe el
 nombre y el paréntesis en el cursor; en el editor del emulador está la lista con su ayuda, al lado del texto. Un programa
@@ -582,6 +582,7 @@ ds ks dl`) quedan mudas: comparten esa memoria.
 | FEEDBACK (B2) | `y` la salida anterior de la voz: `sin(w+y*2)` realimenta la fase, `rf(x,900+y*4000,.9)` el corte; con `y` el programa corre muestra a muestra · `tw(r)` un `t` propio de la voz que avanza `r` por muestra (INT; `tw(1+y)` tiempo realimentado) |
 | BITS (B2) | `fb(x,b)` `x` como float32 con sólo `b` bits de mantisa (0..23; 0: octavas): el ida y vuelta float→bits→float, en punto fijo el mismo resultado · `ca(r,x)` autómata celular elemental regla `r`: la celda `x&31` (0/1), una generación nueva cada 32 `x` (`ca(30,int(P*4))` ritmo, `ca(90,t>>5)` onda) |
 | CHAOS (B2) | `lg(r)` mapa logístico `x·r·(1−x)` por muestra (0..1; caos de 3.57 a 4) · `lz(s,a,b,c)` Lorenz por muestra (`s` velocidad, `a` σ, `b` ρ, `c` β un número del texto; da x/20): `lz(1,10,28,2.667)` |
+| DUCK | `dk(a)` devuelve `a` y, cada vez que la edad `a` vuelve a empezar (un golpe nuevo), dispara el **DUCK** de MASTER como el bombo de DRUM; su parte no se duckea (`x*dk(1)`: sólo eso). Bombo con ducking: `let z=dk(ag(0x8888,4));` y MASTER > DUCK / REL |
 
 **Dos velocidades (B2).** El compilador decide solo: un programa que lee los bits de `t` (lee `t` y usa `& | ^ << >> ~`)
 o que usa `y tw fb ca` corre a la velocidad completa (44.1 kHz, cada `t`, nada a medias); el resto de los programas con

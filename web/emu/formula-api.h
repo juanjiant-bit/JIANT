@@ -158,6 +158,13 @@ EXPORT uint32_t web_trk_engine(uint32_t track, int32_t e)
     }
     return t->eng_req;
 }
+EXPORT int32_t web_g_param(uint32_t id, int32_t v, uint32_t set)   /* (a song's global G_*: set 1 writes v, clamped) */
+{
+    if (id >= G_COUNT) return 0;
+    if (set) { song.g[id] = (int16_t)clamp(v, GP[id].min, GP[id].max); ui.force = 1; }
+    return song.g[id];
+}
+EXPORT uint32_t web_g_id(uint32_t k) { static const uint8_t ID[] = {G_CLIP, G_DUCK, G_DREL, P_GAIN}; return k < sizeof ID ? ID[k] : 0; }
 EXPORT uint32_t web_bpm(uint32_t v)
 {
     if (v) song.g[G_BPM] = (int16_t)clamp((int32_t)v, 40, 240);

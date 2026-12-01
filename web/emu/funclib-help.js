@@ -37,6 +37,7 @@ export const FUNCLIB = [
   { name: "lg", sig: "lg(r)", help: "mapa logístico x r (1 - x), un paso por muestra; 0..1 (r 3.57..4 caos)", fam: "CHAOS", state: 1, line: 0, cost: 30 },
   { name: "lz", sig: "lz(s,a,b,c)", help: "Lorenz integrado por muestra: s velocidad, a sigma, b rho, c beta (un número del texto); x / 20", fam: "CHAOS", state: 3, line: 0, cost: 90 },
   { name: "ca", sig: "ca(r,x)", help: "autómata celular elemental regla r (0..255): la celda x&31, una generación cada 32 x; 0 / 1", fam: "BITS", state: 2, line: 0, cost: 28 },
+  { name: "dk", sig: "dk(a)", help: "devuelve a; cada vez que la edad a vuelve a empezar (un golpe) dispara el DUCK de MASTER, como el bombo de DRUM; su parte no se duckea (dk(1): sólo eso)", fam: "SEQ", state: 1, line: 0, cost: 14 },
 ];
 // the owner's 'definitiva' (87 BPM): a part each, RUN PLAY (the delay and the reverb its space)
 export const FUNCLIB_EXAMPLES = [

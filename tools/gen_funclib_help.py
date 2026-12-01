@@ -16,7 +16,7 @@ OUT = ROOT / "web/emu/funclib-help.js"
 FAM = {"nw": "OSC", "sw": "OSC", "pl": "OSC", "ss": "OSC", "hm": "OSC", "fm": "OSC", "fo": "OSC", "cr": "OSC",
        "ev": "ENV", "du": "ENV", "pe": "ENV", "ag": "SEQ", "hx": "SEQ", "sq": "SEQ", "sx": "SEQ", "cd": "SEQ", "hz": "SEQ",
        "rf": "FILT", "rh": "FILT", "rb": "FILT", "sl": "FILT", "ds": "FILT", "th": "SAT", "at": "SAT", "ks": "SPACE",
-       "dl": "SPACE", "wt": "SMP", "y": "FEEDBACK", "tw": "FEEDBACK", "fb": "BITS", "ca": "BITS", "lg": "CHAOS", "lz": "CHAOS"}
+       "dl": "SPACE", "wt": "SMP", "y": "FEEDBACK", "tw": "FEEDBACK", "fb": "BITS", "ca": "BITS", "lg": "CHAOS", "lz": "CHAOS", "dk": "SEQ"}
 HELP = {"nw": "fase de la nota MIDI n, en vueltas (desde el t de la voz)", "sw": "sierra sin aliasing (polyBLEP)",
         "pl": "pulso, ancho d 0..1 (PWM)", "ss": "supersaw: 7 sierras a +-d semitonos, en una voz",
         "hm": "aditivo: k armónicos 1/j (hasta 32)", "fm": "FM de 2 operadores: sin(x + i sin(r x))", "fo": "wavefold, ganancia g",
@@ -34,10 +34,11 @@ HELP = {"nw": "fase de la nota MIDI n, en vueltas (desde el t de la voz)", "sw":
         "fb": "x como float32: se borran los 23-b bits bajos de su mantisa (b 0: sólo octavas); el glitch de bits",
         "lg": "mapa logístico x r (1 - x), un paso por muestra; 0..1 (r 3.57..4 caos)",
         "lz": "Lorenz integrado por muestra: s velocidad, a sigma, b rho, c beta (un número del texto); x / 20",
-        "ca": "autómata celular elemental regla r (0..255): la celda x&31, una generación cada 32 x; 0 / 1"}
+        "ca": "autómata celular elemental regla r (0..255): la celda x&31, una generación cada 32 x; 0 / 1",
+        "dk": "devuelve a; cada vez que la edad a vuelve a empezar (un golpe) dispara el DUCK de MASTER, como el bombo de DRUM; su parte no se duckea (dk(1): sólo eso)"}
 COST = {"nw": 35, "sw": 55, "pl": 75, "ss": 360, "hm": 30, "fm": 70, "fo": 32, "cr": 40, "ev": 45, "du": 40, "pe": 60,
         "ag": 40, "sq": 32, "sx": 30, "hx": 20, "cd": 24, "hz": 30, "rf": 55, "rh": 58, "rb": 58, "sl": 25, "ds": 30,
-        "th": 30, "at": 35, "ks": 60, "dl": 50, "wt": 45, "y": 220, "tw": 22, "fb": 30, "lg": 30, "lz": 90, "ca": 28}
+        "th": 30, "at": 35, "ks": 60, "dl": 50, "wt": 45, "y": 220, "tw": 22, "fb": 30, "lg": 30, "lz": 90, "ca": 28, "dk": 14}
 
 EXAMPLES = [  # the owner's 'definitiva' (87 BPM future funk), ported to the library: a part each, RUN PLAY
     ('DEF KICK', 'func{let z=ag(0x8888,4);return at(sin(39.5*z+670*pe(z,4.83,12))*ev(z,4.83,.5)*1.44)*1.3;}'),
@@ -54,7 +55,7 @@ def main():
     body = re.search(r'static const char NM_LIB\[\] = (.*?);\n', NAME, re.S).group(1)
     text = "".join(eval(s) for s in re.findall(r'"(?:[^"\\]|\\.)*"', body))   # (C's adjacent strings, ASCII escapes)
     helps = text.split("\0")
-    assert len(names) == len(helps) == 33, (len(names), len(helps))
+    assert len(names) == len(helps) == 34, (len(names), len(helps))
     rows = []
     for (a, b, ar, st, fl), sig in zip(names, helps):
         nm = a + b

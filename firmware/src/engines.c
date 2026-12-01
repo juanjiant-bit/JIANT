@@ -289,6 +289,7 @@ static void math_poll_ws(gq_work_t *w)
         uint32_t copy=k<63u?k:63u;memcpy(math_txt[tr],text,copy);math_txt[tr][copy]=0;math_ty[tr]=destination->ty;
         math_var[tr]=(uint8_t)var;math_seed[tr]=(int16_t)seed;math_band[tr]=(uint8_t)band;math_hash[tr]=(h|(lt[0]!=0));
         math_ver[tr]++;lofi_prg_id[tr]=(uint16_t)(0x400u|math_ver[tr]);
+        duck_sk=(uint8_t)((duck_sk&~(1u<<tr))|(uint32_t)!!(destination->lib&FL_DUCK)<<tr);   /* (dk(): fx.c's DUCK) */
         MATH_PUBLISH_UNLOCK();
         if(request&0x80000000u){used=1;auto_ms[tr]=budget_ms=fm1_ms;}
     }

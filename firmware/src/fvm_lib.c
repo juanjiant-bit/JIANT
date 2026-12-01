@@ -31,10 +31,12 @@
 #define FL_LINE 766u             /* the line (int16, after the voices' 512 B in the COMB line's 2 KB, 4-aligned) */
 #define FL_FULL 0x40u            /* (B2) fvm_prog_t lib: a FUNC at the full rate (t's bits read with a bit operator, or y
                                   * tw fb ca: voice.c vh_always), never at half */
+#define FL_DUCK 0x20u            /* .. dk() read: the part a kick of DUCK's (fx.c duck_sk: not ducked itself) */
 #define FL_YRUN 0x80u            /* .. y read: the program a sample at a time, its result kept in the voice's word 15 */
 enum { FL_NW, FL_SW, FL_PL, FL_SS, FL_HM, FL_FM, FL_FO, FL_CR, FL_EV, FL_DU, FL_PE, FL_AG, FL_HX, FL_SQ, FL_SX, FL_CD,
        FL_HZ, FL_RF, FL_RH, FL_RB, FL_SL, FL_DS, FL_TH, FL_AT, FL_KS, FL_DL, FL_WT,
-       FL_Y, FL_TW, FL_FB, FL_LG, FL_LZ, FL_CA, FL_N };   /* (B2: the owner's "errors are material" calls) */
+       FL_Y, FL_TW, FL_FB, FL_LG, FL_LZ, FL_CA,    /* (B2: the owner's "errors are material" calls) */
+       FL_DK, FL_N };                              /* (the kick's DUCK from a FUNC part) */
 /* each: its name, its arguments (two bits each, the first lowest: 1 FIX, 2 INT, 3 a string, lz's fourth a number written
  * in the text), its state words, its flags (1 reads t, 2 reads P, 4 its result INT, 8 the line, 16 the full rate: the
  * program runs at FS, never at half, fvm_prog_t full; 32 y: the program a sample at a time, its result kept) */
@@ -45,7 +47,12 @@ static const struct { char nm[2]; uint8_t ar, st, fl; } FVM_LIB[FL_N] = {
     {{'r','h'},21,2,0}, {{'r','b'},21,2,0}, {{'s','l'},5,1,0}, {{'d','s'},5,2,0}, {{'t','h'},1,0,0}, {{'a','t'},1,0,0},
     {{'k','s'},21,1,8}, {{'d','l'},21,1,8}, {{'w','t'},22,0,0},
     {{'y',0},0,1,48}, {{'t','w'},1,1,20}, {{'f','b'},9,0,16}, {{'l','g'},1,1,0}, {{'l','z'},213,3,0}, {{'c','a'},10,2,20},
+    {{'d','k'},1,1,0},
 };
+/* (DUCK from FUNC) dk(a): a, and a kick of MASTER > DUCK each time the age a starts again (a new hit: it falls), as a
+ * DRUM part's kick does (eng_drum.c); its part not ducked itself (fx.c duck_sk, set as its program is published) */
+static volatile uint8_t duck_hit;
+static uint8_t duck_sk __attribute__((section(".lowbuf")));   /* the parts a dk() kicks with: DUCK leaves them */
 static int fvm_lib_find(const char *s)                  /* the call named s (-1: none; y alone a single letter) */
 {
     if (!s[0] || (s[1] && s[2]))
@@ -349,6 +356,13 @@ static __attribute__((minsize)) int32_t fl_one(uint32_t id, uint32_t ua, uint32_
         r1 = B[i] * 65536 + (B[i + 1u] - B[i]) * (int32_t)pf;
         return (int32_t)((r0 + (((int64_t)(r1 - r0) * mf) >> 16)) / 127);
     }
+    case FL_DK:
+        if (st) {
+            if (a < st[0])
+                duck_hit = 1;
+            st[0] = a;
+        }
+        return a;
     case FL_Y:                                          /* the program's last result (fvm_func_run keeps it) */
         return st ? st[0] : 0;
     case FL_TW:                                         /* a time of the voice's own: a advances it a sample (Q8 kept) */

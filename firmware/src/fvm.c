@@ -1068,7 +1068,8 @@ static uint32_t fvm_compile(fvm_cc_t *c, fvm_prog_t *p, const char *src, uint32_
                 rt|=in->md==FM_ARR&&in->k==FA_T;
                 bo|=(in->op>=FO_AND&&in->op<=FO_SHR)||in->op==FO_NOT;
                 lf|=in->op==FO_LIB&&(FVM_LIB[in->k&63u].fl&16u);}
-            if((rt&&bo)||lf)p->lib|=FL_FULL;}
+            if((rt&&bo)||lf)p->lib|=FL_FULL;
+            for(uint32_t k=0;k<p->n;k++)if(p->ins[k].op==FO_LIB&&(p->ins[k].k&63u)==FL_DK)p->lib|=FL_DUCK;}
         p->life_fn=p->n;p->life_ft=FT_FIX;return FE_OK;
     }
     { /* Compiler-derived, stack-complete prefixes only. No state, tables or cross-track reads. */
