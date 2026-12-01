@@ -33,6 +33,18 @@ int main(void)
         raw_knob = 1; turn(EN_PRESET, 1); raw_knob = 0; frame();
         OK(cur_page()->fam == FAM_SEQ && ui.cursor == 1 && strstr(ui.msg, "STEP 2"), "PRESETS on SEQ: the next step (%s)", ui.msg);
     }
+    {   /* (v1.2, the owner) ALGORITHM from a synth's EDIT 1 to a DRUM-W track: its PLAY, not the synth's EDIT 1 kept
+         * (its knobs over the KIT lanes); and back: EDIT 1 */
+        eng(ENGI_WAVE); set_engine_of(&trk[1], ENGI_DRUM); song.sel = 0; frame();
+        ui.home = 1; press(B_EDIT); frames(20);
+        OK(str_eq(cur_page()->title, "EDIT 1"), "WAVE on EDIT 1 (%s)", cur_page()->title);
+        turn(EN_ALGO, 1); frames(20);
+        OK(song.sel == 1 && str_eq(cur_page()->title, "PLAY") && cur_page()->graph == GR_DXSND && str_eq(nav_page_name(), "PLAY"),
+           "ALGORITHM to DRUM-W: its PLAY (%s)", cur_page()->title);
+        go_title("MOVE"); frames(20);
+        turn(EN_ALGO, -1); frames(20);
+        OK(song.sel == 0 && str_eq(cur_page()->title, "EDIT 1"), "back to WAVE: EDIT 1 (%s)", cur_page()->title);
+    }
     printf("nav: %s\n", nt_bad ? "FAIL" : "all ok");
     return nt_bad != 0;
 }

@@ -751,7 +751,10 @@ static int page_visible(uint32_t i)
         uint32_t fp = PAGES[i].id[3] == ID_FM0 + 4u || PAGES[i].id[0] == P_E2;   /* (BYTE 0.17) FUNC's RECIPE and KNOBS */
         if (te == ENGI_FUNC || fp)                      /* (FUNC: its own two, no other's) */
             return te == ENGI_FUNC && fp;
-        if (te == ENGI_HIVE)                            /* (v1.1b9: HIVE its own two, above) */
+        if (te == ENGI_HIVE || te == ENGI_DRUM)         /* (v1.1b9: HIVE its own two, above; v1.2, the owner: DRUM-W
+                                                         * its own PLAY .. SEND, CE_DRM. A synth's EDIT 1 kept on a
+                                                         * track change was an orphan there, its knobs over the KIT
+                                                         * lanes; now ui_draw lands on PLAY) */
             return 0;
         if (PAGES[i].id[0] == P_E7)                     /* (FM6's EDIT 2, SLOT first: retired) */
             return 0;
