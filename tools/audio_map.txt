@@ -159,7 +159,7 @@ cm_one 894 text
 comp_any 22 text
 comp_arg 20 text comp_slot
 comp_col 60 text
-comp_columns 1552 text comp_arg comp_slot comp_view empty_column fmt_int hot_unit_column motion_lock_at motion_lock_get str_cat str_cpy str_len str_nth text_column tsel_p unit_column val_col
+comp_columns 1546 text comp_arg comp_slot comp_view empty_column fmt_int hot_unit_column motion_lock_at motion_lock_get str_cat str_cpy str_len str_nth text_column tsel_p unit_column val_col
 comp_knob 950 text comp_slot comp_view cond_at cond_idx motion_lock_at song_busy_say tsel_p ui_message
 comp_legacy 26 text
 comp_migrate 294 text cm_one
@@ -226,7 +226,7 @@ dhold 44 text dstep_tie
 dice_by 42 text rng
 dice_side 442 text being_lines cv_rect cv_text cv_text_in dk_feat dk_genome dk_vis_take enum_rank ratio_d step_on track_desc tsel_p
 dist_amp 314 text dist_shape
-dist_eq 752 text * fvm_run fvm_want memset
+dist_eq 752 text fvm_run fvm_want memset
 dist_fold 76 text
 dist_noise 788 text *! dist_eq
 dist_shape 368 text *!
@@ -1181,9 +1181,9 @@ mod_midi 54 text
 mod_param 68 text
 mod_src_turn 26 text
 mod_track_desc 70 hot_text ! eng_idx
-mod_tsrc 334 hot_text drift_noise fn_src kx_src life_src
+mod_tsrc 404 hot_text drift_noise fn_src kx_src life_src
 mod_voice 384 hot_text mod_voice_add
-mod_voice_add 132 hot_text
+mod_voice_add 136 hot_text
 mom_base 50 text
 mom_finish 54 text mom_ptr
 mom_keep 144 text
@@ -1489,7 +1489,7 @@ quiet_tail 120 text voice_held
 ramp 230 text
 ramp_curve 132 text
 ramp_draw_bt 202 bt comp_arg comp_slot cv_rect ramp_curve seq_col seq_steps
-ramp_run 506 text * div_samples eng_idx motion_enabled motion_lock_at param_desc_of ramp_curve
+ramp_run 634 text * div_samples eng_idx motion_enabled motion_lock_at param_desc_of ramp_curve
 ratio_d 44 text
 ratio_of 52 text
 rec_clear_auto 516 text chain_busy memset motion_guard motion_restore song_busy_say str_cat str_cpy str_len ui_message
@@ -1917,7 +1917,7 @@ vr_pick 68 text vr_rnd
 vr_rnd 24 text
 vx_draw 6212 text cv_line cv_line_t cv_pset0 cv_rect cv_text cv_text_in cv_text_on cv_text_r fk_txt fmt_int func_form func_free fvm_bank_to fvm_compile fvm_op1 fvm_op2 fvm_prog_init heat_col hud_hil hud_lane hud_tag math_func_text memcpy memset og_cos og_sin pk_board scope_at str_cat str_cpy str_len str_nth text_w trk_eng trk_engp ub_kit ub_run ux_mix vk_heat vx_hive
 vx_hive 430 text ! cur_page cv_line_t cv_rect heat_col
-wave_block 2060 hot_text * fvm_run memset ms_tick wf_comp wf_grid wf_line_busy wf_spec
+wave_block 2066 hot_text * fvm_run memset ms_tick wf_comp wf_grid wf_line_busy wf_spec
 wave_fpart 3372 text ! fl_fm fl_post isqrt32 memcpy memset wave_phw wave_prog wf_read wph_init wt_get xm_env
 wave_note_on 122 text *
 wave_part 1534 hot_text ! memset pt_time_x wave_phw wave_prog wph_init xm_env

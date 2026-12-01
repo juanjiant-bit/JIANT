@@ -1508,7 +1508,6 @@
 06759c @ scene_key
 067840 @ key_off
 0678de @ seq_anchor
-067a34 @ ramp_run
 067c2e @ pf_goff
 067c82 @ gfx_val
 067cc0 @ perf_gfx
