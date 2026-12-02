@@ -40,7 +40,7 @@ enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_FM6BANK 
  * the current song) at 0xD8000 / 0xD9000; 0xDA000..0xDBFFF free.
  * (V10.6p) songs 7 and 8 (8 songs before: their objects were OBJ_COUNT..OBJ_COUNT + 7, at 0xC8000..0xD7FFF) are gone:
  * that flash is reserved for the drum sample bank (FL_SAMPLES, 64 KiB), written by nothing yet; an older JIANT's song
- * objects there are only looked at once (song_main.c song_retired) */
+ * objects there are only looked at once (song_main.c song_retired, v1.2b2: retired) */
 #define FL_SAMPLES 0xC8000u                    /* (V10.6p) the drum sample bank's flash, reserved: 16 sectors */
 #define FL_SAMPLES_SIZE (16u * 4096u)
 #define OBJ_FM6VB 64u                          /* the voice bank's commit records (fm6_vbank.c; >= OBJ_COUNT, 31 with

@@ -43,7 +43,7 @@ typedef struct {
 typedef struct {                              /* the song index (flash: OBJ_SONGIDX) */
     uint32_t magic;
     uint8_t version, cur, rsv[2];             /* rsv[0]: no index yet (RAM only); (V10.6p) rsv[1]: songs 7, 8's
-                                              * retirement checked (song_main.c song_retired) */
+                                              * retirement checked (song_main.c song_retired, v1.2b2: retired) */
     chain_config_t rows[NSONG_IDX];           /* each song's rows (the current one's: chain_config, kept here) */
     scene_t scene[NSONG_IDX][CHAIN_ROWS];     /* (version 2, JIANT) their scenes; a version 1 index: none */
     uint32_t tsrc[NSONG_IDX][CHAIN_ROWS];     /* (version 3, add15) where each track plays from in the row: 3 bits a track,
