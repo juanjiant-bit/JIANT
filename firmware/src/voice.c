@@ -205,7 +205,7 @@ typedef struct {
                                                          * fn_pm's line live */
 } fnb_t;
 static fnb_t fnb[NTRK] __attribute__((section(".bss.fn")));   /* the block's, track_post's (the voices': the next block's) */
-#define FN_OK(t) (ENGINES[(t)->engine] != &ENG_DRUM && 1 /* (BYTE: always) */)
+#define FN_OK(t) (ENGINES[(t)->engine] != &ENG_DRUM && (t)->engine != ENGI_DRUMF)   /* (v1.2b2: DRUM-F's slots its lanes') */
 static inline int32_t fn_inv(const int16_t *p, uint32_t id) { return 127 - (p[id] & 127); }   /* (stored 0 .. 127) */
 static inline uint32_t fn_mode(const int16_t *p) { return 4u - (((uint32_t)p[P_FNMD] & 127u) * 5u >> 7); }   /* (as
                                                          * params.c FN_DESC names it) */
@@ -348,7 +348,7 @@ static __attribute__((noinline)) int32_t fn_voice(const track_t *t, int32_t p16,
 {
     const int16_t *p = t->p;
     const engine_t *e = ENGINES[t->engine];
-    if (e == &ENG_DRUM || 0 /* (BYTE: never) */)
+    if (e == &ENG_DRUM || e == &ENG_DRUMF)          /* (v1.2b2: DRUM-F's KEY slots its lanes') */
         return cut;
     if (((p[P_FDRV] & p[P_FKEY]) < 127 || KT_NOTE(p)) && !tf_on[ti])
         tf_on[ti] = 2;
@@ -1962,7 +1962,11 @@ static volatile uint8_t asleep_hit;                     /* (0.6.28) a note went 
 static uint8_t func_pitch[NTRK],func_seq;
 static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
 {
-    if(((func_song(t)&&song.playing)||func_free(t))&&func_seq!=2u){func_pitch[(uint32_t)(t-trk)%NTRK]=(uint8_t)note;return;}
+    if(((func_song(t)&&song.playing)||func_free(t))&&func_seq!=2u){
+        if(t->eng_req==ENGI_DRUMF){df_req[(uint32_t)(t-trk)%NTRK]|=(uint8_t)(1u<<(0xFFAA50u>>(note%12u*2u)&3u));return;}   /* (v1.2b2
+                                                         * DRUM-F: a step's, a key's note a lane's hit: C C# kick, D D#
+                                                         * snare, E .. G hat, the rest perc) */
+        func_pitch[(uint32_t)(t-trk)%NTRK]=(uint8_t)note;return;}
     uint32_t any = 0, i, mode = trk_vmode(t);
     if ((uint32_t)(t - trk) >= trk_live && !t->p[P_MUTE]) {
         asleep_hit = 1;                                 /* (0.6.28) a note for a track asleep: the UI says so */

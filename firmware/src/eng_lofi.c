@@ -858,6 +858,26 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
 #define MATH_FUNC_F18_TEXT "func{let i=P*2+d;let m=n+24+sx(\"07a5c7a3\",i);let o=n+24+sx(\"07a5c7a3\",i-.74);let q=n-24+sx(\"083a\",P/4);return (sin(nw(m)+cos(nw(m)/96)*.16)+sin(nw(o))*A)*(1-i%1)*.4+fm(q,1,B*.14)*(1-P/4%1)*C*1.9;}"
 #define MATH_FUNC_F19_TEXT "func{let k=int(P*4);let m=n-24+sx(\"083a\",P/4);let g=sx(\"64536465\",k+d)+A*2;return rf(sw(m),hz(m)*(2<<g),.75)*ev(P*4%1,1+B*3,2)+at(sin(28*(P%1)+300*pe(P%1,8,4))*2)*ev(P%1,1.5,2)*C;}"
 #define MATH_FUNC_F20_TEXT "func{let r=n+sx(\"083a\",P/4);let g=nw(r)%1;let h=nw(r+7)%1;let j=nw(r-36)*16;return ((g<.51)-abs(g-.5)/2+(h<.51)-abs(h-.5)/2-.77)*A*ev(P/4%1,1,1+C*6)+(hx(0xAFD3^d,int(j))-.5)*(1-P%1)*B;}"
+/* (v1.2b2) DRUM-F's factory recipes, its FORM 1 .. 16: one formula the kit, its four lanes kick() snare() hat() perc()
+ * each on a hex mask of 16 steps (ag: the age since the mask's last step, r steps a beat), A B C D their levels. Written
+ * for DRUM-F (its lanes' TUNE DECAY SWEEP do the sound); not compiled as they are: tools/gen_fvm_bank.py packs them
+ * (each DRUMF_Dnn_TEXT, in this order) after WAVE's (fvm_bank.c FVM_DRUMF0) */
+#define DRUMF_D01_TEXT "func{return kick(ag(0x8888,4))*A+snare(ag(0x0808,4))*B*.7+hat(ag(0x2222,4))*C*.6+perc(ag(0x0104,4))*D*.5;}"   /* HOUSE */
+#define DRUMF_D02_TEXT "func{return kick(ag(0x8888,4))*A+snare(ag(0x0080,4))*B*.4+hat(ag(0xAAAA,4))*C*.4+hat(ag(0x2222,4))*C*.3+perc(ag(0x1249,4))*D*.4;}"   /* TECHNO */
+#define DRUMF_D03_TEXT "func{return kick(ag(0x8212,4))*A+snare(ag(0x0808,4))*B*.8+hat(ag(0xAAAA,4))*C*.5+perc(ag(0x0441,4))*D*.5;}"   /* ELECTRO */
+#define DRUMF_D04_TEXT "func{return kick(ag(0xA020,4))*A+snare(ag(0x0809,4))*B*.8+hat(ag(0xAAAA,4))*C*.5+perc(ag(0x0104,4))*D*.4;}"   /* BREAKS */
+#define DRUMF_D05_TEXT "func{return kick(ag(0x8020,4))*A+snare(ag(0x0808,4))*B*.9+hat(ag(0xAAAA,4))*C*.45+perc(ag(0x2004,4))*D*.4;}"   /* DNB */
+#define DRUMF_D06_TEXT "func{return kick(ag(0x8420,4))*A+snare(ag(0x0A0F,4))*B*.7+hat(ag(0xBBBB,4))*C*.35+perc(ag(0x0110,4))*D*.5;}"   /* JUNGLE */
+#define DRUMF_D07_TEXT "func{return kick(ag(0x8020,4))*A+snare(ag(0x0080,4))*B*.9+hat(ag(0xAAAA,4))*C*.45+perc(ag(0x0808,4))*D*.35;}"   /* HALFTIME */
+#define DRUMF_D08_TEXT "func{return kick(ag(0x9292,4))*A+snare(ag(0x0808,4))*B*.7+hat(ag(0x5555,4))*C*.35+perc(ag(0x0020,4))*D*.5;}"   /* FOOTWORK */
+#define DRUMF_D09_TEXT "func{return kick(ag(0x8888,4))*A+snare(ag(0x0080,4))*B*.6+hat(ag(0x2222,4))*C*.5+perc(ag(0x1010,4))*D*.5;}"   /* STEPPERS */
+#define DRUMF_D10_TEXT "func{return kick(ag(0x8402,4))*A+snare(ag(0x0080,4))*B*.9+hat(ag(0xFFFF,8))*C*.3+hat(ag(0x0C00,16))*C*.3+perc(ag(0x0101,4))*D*.4;}"   /* TRAP */
+#define DRUMF_D11_TEXT "func{return kick(ag(0x8A21,4))*A+snare(ag(0x0864,4))*B*.7+hat(ag(0xD6B5,4))*C*.4+perc(ag(0x2492,6))*D*.5;}"   /* BROKEN */
+#define DRUMF_D12_TEXT "func{return kick(ag(0x8800,4))*A+snare(ag(0x0A0A,8))*B*.6+hat(ag(0xF0F0,16))*C*.3+perc(ag(0x8421,8))*D*.5;}"   /* GLITCH */
+#define DRUMF_D13_TEXT "func{return kick(ag(0x8888,4))*A+snare(ag(0x0808^hx(0x0F,int(P/4)%4)*0x0102,4))*B*.7+hat(ag(0x6DB6,4))*C*.4+perc(ag(0x0402,4))*D*.4;}"   /* SHIFT */
+#define DRUMF_D14_TEXT "func{return kick(ag(0x8888,4))*A+snare(ag(0x0080,4))*B*.6+hat(ag(0x2222,4))*C*.4+perc(ag(0x9249,4))*D*.6;}"   /* POLY 3:4 */
+#define DRUMF_D15_TEXT "func{return kick(ag(0x8080,4))*A+snare(ag(0x0808,4))*B*.6+hat(ag(0xAAAA,4))*C*.35+perc(ag(0x8421,4))*D*.6;}"   /* POLY 5:8 */
+#define DRUMF_D16_TEXT "func{return kick(ag(0x8000,4))*A*.8+hat(ag(0x0808,4))*C*.3+perc(ag(0x8410,2))*D*.5+snare(ag(0x0001,4))*B*.3;}"   /* PULSE */
 /* (v1.1b2, flash) the recipes above are not compiled as they are: tools/gen_fvm_bank.py packs their texts (each
  * MATH_FUNC_*_TEXT, in this order: FORM 1 ..) by pairs with the factory formulas (fvm_bank.c, FVM_NRECIPE of them after
  * BANK's); func_form_text unpacks one into the main loop's fvm_tx (as BANK's), 2.1 KB of the image back */
@@ -872,9 +892,10 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
 /* N_FUNC_RUN: core.h PNE (v1.1b7) */
 _Static_assert(FUNC_NFORM==22u,"FUNC: a name for every FORM (N_FUNC_FORM's 22)");
 static const engine_t ENG_FUNC;                         /* (BYTE 0.17) below: FUNC, an engine of its own */
+static const engine_t ENG_DRUMF;                        /* (v1.2b2) below: DRUM-F, FUNC's machine for drums */
 /* (BYTE 0.17) a part plays FUNC: the FUNC engine (its WAVE always FUNC; a MATH WAVE FUNC, a store's or the editor's, is
  * moved to it by the next math_poll: engines.c math_poll_ws). One compare: the RAM code's callers (seq.c, voice.c) */
-static inline __attribute__((always_inline)) int func_on(const track_t*t){return t->eng_req==ENGI_FUNC;}
+static inline __attribute__((always_inline)) int func_on(const track_t*t){return ENG_FN(t->eng_req);}   /* (v1.2b2: DRUM-F too) */
 static uint32_t func_clock_begin,func_clock_end;
 static uint8_t func_song_mask;
 /* (BYTE 0.16, the owner: "that PLAY starts the formula: set it explicitly; by default a key sounds it") RUN: NOTE (the
@@ -898,7 +919,10 @@ static const char *func_form_text(int32_t f){if(f<1||f>=(int)FUNC_BANK)return 0;
 _Static_assert(FU_NP==65u,"FUSE: 65 picks (params.c param_format F_STEPS: no STEP)");
 static uint32_t func_bank_f(const track_t*t,uint32_t k){return (uint32_t)clamp(t->p[P_E2+k],1,FU_NP);}
 static void func_bank_text(const track_t*t,uint32_t k,char*o){uint32_t f=func_bank_f(t,k);fvm_bank_to(f>FVM_NRECIPE?2u*FVM_NBYTE+f-FVM_NRECIPE-1u:FVM_RECIPE0+f-1u,o);}
+/* (v1.2b2) DRUM-F's FORM f's recipe (1 .. 16), unpacked into fvm_tx as FUNC's; 0 none (CUSTOM: the part's own text) */
+static const char *drumf_text(int32_t f){if(f<1||f>(int)FVM_NDRUMF)return 0;fvm_bank_to(FVM_DRUMF0+(uint32_t)f-1u,fvm_tx);return fvm_tx;}
 static const char *math_func_text(const track_t*t,const char*custom){
+    if(t->eng_req==ENGI_DRUMF){const char*d=drumf_text(t->p[P_E7]);return d?d:math_is_func(custom)?custom:drumf_text(1);}
     const char*s=func_form_text(t->p[P_E7]);
     if(t->p[P_E7]==(int)FUNC_BANK){func_bank_text(t,0,fvm_tx);return fvm_tx;}   /* (funcbank: A's; the main loop's buffer) */
     return s?s:math_is_func(custom)?custom:func_form_text(1);}
@@ -944,6 +968,11 @@ static fn_sg_t fn_sg[NTRK] __attribute__((section(".pool")));
 enum { FK_RATE = 6, FK_BLEV, FK_BTONE, FK_BOCT, FK_BRATE, FK_SPEED, FK_N };   /* (v1.1b12 speed) SPEED: the time's free
                                                          * factor on RATE's (spd_q16), the project's 'F' 'S' */
 static int16_t fp_kp[NTRK][FK_N] __attribute__((section(".pool")));
+/* (v1.2b2) DRUM-F: the lanes a step's or a pad's note hit (voice.c trk_note_on, funcplay.c func_apply), for the next
+ * block; there its P + 1 (funcplay.c func_run) */
+static uint8_t df_req[NTRK] __attribute__((section(".pool")));   /* the lanes a step or a pad hit, for the next block */
+static uint32_t df_hit[NTRK][4] __attribute__((section(".pool")));   /* .. its P + 1 there */
+
 static int32_t spd_of(const track_t *t) { return fp_kp[(uint32_t)(t - trk) % NTRK][FK_SPEED]; }   /* (v1.1b12 speed: MATH's
                                                          * too, the part's whatever its engine; ui.c apply_preset_to 1X) */
 typedef struct { fvm_prog_t p; uint8_t tr, form; } fpb_t;   /* layer B's program: two parts at once (the pool's room) */
@@ -1182,7 +1211,8 @@ static const char FUNC_KN_S[]="A\0""B\0""C\0""D\0"
 static const char *fk_walk(const char*s,uint32_t n){while(n--)while(*s++){}return s;}
 static const char *func_kn(uint32_t f,uint32_t k){const char*s=fk_walk(FUNC_KN_S,(f%FUNC_NFORM)*4u+(k&3u));return *s?s:"SEED";}
 static const char *func_tip(uint32_t f,uint32_t k){const char*s=fk_walk(FUNC_TIPS_S,(f%FUNC_NFORM)*4u+(k&3u));return *s?s:"PICKS NOTES + RHYTHM";}
-static uint32_t func_form(const track_t*t){return t->p[P_E7]>=1&&t->p[P_E7]<(int)FUNC_NFORM?(uint32_t)t->p[P_E7]:0u;}
+static uint32_t func_form(const track_t*t){return t->eng_req!=ENGI_DRUMF&&t->p[P_E7]>=1&&t->p[P_E7]<(int)FUNC_NFORM?(uint32_t)t->p[P_E7]:0u;}   /* (DRUM-F:
+                                                         * none of FUNC's: its level as written, its own recipes, knobs) */
 /* (func-level) each FORM's level (128 as written), measured: the recipes' loudness (K-weighted, 8 bars at their
  * preset, MOTION on) within 1.5 dB of the twenty's median (v1.2); on the formula's samples (lofi_func_render), layer B's at its own (func_brel) */
 static const uint8_t FUNC_LV[FUNC_NFORM]={128,201,93,182,65,255,76,89,221,174,116,100,91,64,255,82,105,153,62,172,140,128};   /*
@@ -1220,9 +1250,11 @@ static const param_desc_t *func_pdesc(uint32_t id)    /* (params.c track_desc: a
     for(k=0;k<5u;k++)if(FUNC_PID[k]==id)return &FUNC_PX[k];
     return 0;
 }
+static const param_desc_t DRUMF_PX[16];
 static const param_desc_t *func_view(uint32_t k,int16_t**valp)   /* (params.c page_desc: LAYERS' BLEND, KEYS; MOTION's) */
 {
     *valp=&fp_kp[song.sel%NTRK][k%FK_N];
+    if(k%FK_N==FK_BTONE&&trk[song.sel%NTRK].eng_req==ENGI_DRUMF)return &DRUMF_PX[15];   /* (v1.2b2 DRUM-F: ACCENT) */
     return &FUNC_PX[5u+k%FK_N];
 }
 /* (funcmotion) the FUNC presets' MOTION: STEREO MOVE TIMBRE COLOR a nibble each (x 8; MOVE as it is) */
@@ -1248,8 +1280,9 @@ static const param_desc_t *func_knob(const track_t*t,uint32_t k)   /* part t's k
 {
     uint32_t tr=(uint32_t)(t-trk)%NTRK,f=func_form(t);
     param_desc_t*d=&fk_d[tr][k&3u];
-    if(fk_f[tr][k&3u]!=f+1u){d->label=func_kn(f,k);fk_f[tr][k&3u]=(uint8_t)(f+1u);}
-    d->fmt=F_PCT;d->max=127;d->def=(int16_t)(k<3u?64>>k:0);d->names=0;
+    if(t->eng_req==ENGI_DRUMF)f=255u;                   /* (v1.2b2) DRUM-F: its lanes' levels */
+    if(fk_f[tr][k&3u]!=f+1u){d->label=f==255u?str_nth("KICK\0SNARE\0HAT\0PERC",k&3u):func_kn(f,k);fk_f[tr][k&3u]=(uint8_t)(f+1u);}
+    d->fmt=F_PCT;d->max=127;d->def=(int16_t)(f==255u?100:k<3u?64>>k:0);d->names=0;
     d->min=0;
     if(f==FUNC_BANK){                                   /* (v1.2 FUSE) A, B by number (1 .. 20 the recipes, 21 .. 65 the
                                                          * bank's formulas); MORPH 0; DEF 64 */
@@ -1263,10 +1296,11 @@ static const char *func_knob_tip(const param_desc_t*d){
     uintptr_t o=(uintptr_t)d-(uintptr_t)fk_d,q=(uintptr_t)d-(uintptr_t)FUNC_PX;
     if(q<sizeof FUNC_PX)return str_nth(FUNC_PXT, q/sizeof(param_desc_t));
     o/=sizeof(param_desc_t);
+    if(o<4u*NTRK&&trk[o/4u].eng_req==ENGI_DRUMF)return "THE LANE'S LEVEL";   /* (v1.2b2 DRUM-F) */
     return o<4u*NTRK?func_tip(func_form(&trk[o/4u]),o%4u):0;
 }
 /* (BYTE 0.17) FUNC's EDIT k: RUN ROOT FORM its own, A B C D by FORM (WAVE 0: edit[], FUNC alone) */
-static const param_desc_t *func_desc(const track_t*t,uint32_t k){return k-2u<4u?func_knob(t,k-2u):k-1u?&ENG_FUNC.edit[k&7u]:0;}
+static const param_desc_t *func_desc(const track_t*t,uint32_t k){return k-2u<4u?func_knob(t,k-2u):k-1u?&(t->eng_req==ENGI_DRUMF?&ENG_DRUMF:&ENG_FUNC)->edit[k&7u]:0;}
 /* (loopq) LOOP while TIME is SYNC: 1 .. 8 the song's divisions by name (params.c param_format), 9 .. 127 its % */
 static const char N_LOOPQ[] = "OFF\0" "4 BAR\0" "2 BAR\0" "1 BAR\0" "1/2\0" "1/4\0" "1/8\0" "1/16\0" "1/32";   /* (str_nth: a text each, no pointer each) */
 static const param_desc_t LOFI_LOOPQ = {"LOOP", F_PCT, 0, 127, 0, 0};
@@ -1511,4 +1545,79 @@ static const engine_t ENG_FUNC = {
     .keep = 0x31,
     .desc = func_desc,
 };
-#define ENG_IS_MATH(e) ((e) == &ENG_LOFI || (e) == &ENG_FUNC)   /* (BYTE 0.17) MATH's renderer: MATH or FUNC */
+/* (v1.2b2) DRUM-F, the owner's: "a drum machine of the formulas we have ... a skin of FUNC, a drum generator of functions,
+ * nothing melodic": FUNC's machine (its compiler, its runner, live play: sections, fills, mutations, GROOVE) on 16 drum
+ * recipes (DRUMF_Dnn_TEXT), one formula the kit in four lanes, KICK SNARE HAT PERC (fvm_music.c fdrum: each its TUNE
+ * DECAY SWEEP), A B C D their levels; GLITCH FILL HUMAN ACCENT (funcplay.c), COLOR MOTION's (FUNC's); a step's or a pad's note a lane's hit
+ * (voice.c trk_note_on: C kick, D snare, E..G hat, the rest perc). Its own pages (params.c PAGES: KICK SNARE HAT PERC,
+ * FEEL; GROOVE as FUNC's, RANGE its FILL). Stored as itself (engine 19) */
+#define DF(f, a, b, c, d) {5, RW_FUNC, a, b, c, d, 0, f}
+static const preset_t DRUMF_PRESETS[] = {   /* (its recipes 1 .. 16, named) */
+    {"HOUSE", DF(1, 110, 90, 80, 70), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 0, 10)},
+    {"TECHNO", DF(2, 115, 70, 90, 70), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 10, 15), MODS(P_LN2, 84, P_LN3, 40)},
+    {"ELECTRO", DF(3, 110, 100, 80, 80), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 0, 10), MODS(P_LN2, 100, P_LN6, 50)},
+    {"BREAKS", DF(4, 110, 110, 80, 60), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 0, 20)},
+    {"DNB", DF(5, 110, 110, 80, 60), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 0, 15), MODS(P_LN4, 4, P_LN5, 70)},
+    {"JUNGLE", DF(6, 105, 100, 80, 70), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 0, 20), MODS(P_LN4, 6, P_KEY, 50)},
+    {"HALFTIME", DF(7, 115, 110, 80, 60), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 0, 30), MODS(P_LN2, 104)},
+    {"FOOTWORK", DF(8, 110, 90, 80, 80), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 0, 10), MODS(P_LN2, 70, P_LN3, 70)},
+    {"STEPPERS", DF(9, 110, 80, 80, 80), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 30, 20), MODS(P_APROB, 104)},
+    {"TRAP", DF(10, 120, 100, 70, 60), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 0, 15), MODS(P_LN2, 118, P_LN1, -5, P_LN3, 30)},
+    {"BROKEN", DF(11, 110, 90, 80, 80), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 0, 15), MODS(P_AORDER, 30, P_KEY, 30)},
+    {"GLITCH", DF(12, 110, 90, 80, 80), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 10, 10), MODS(P_AORDER, 60, P_AHOLD, 40)},
+    {"SHIFT", DF(13, 110, 90, 80, 70), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 0, 15), MODS(P_FRNG, 50)},
+    {"POLY 3:4", DF(14, 110, 80, 80, 90), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 20, 15)},
+    {"POLY 5:8", DF(15, 110, 80, 80, 90), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 20, 15)},
+    {"PULSE", DF(16, 100, 60, 70, 90), {0, 0, 127, 24}, 0, TAG(DRUM), FX(0, 0, 30, 40), MODS(P_LN2, 110, P_APROB, 110)},
+};
+#undef DF
+static const engine_t ENG_DRUMF = {
+    .name = "DRUM-F",
+    .page_title = {"RECIPE", "KIT"},
+    .edit = {
+        {"RUN", F_ENUM, 4, 6, 5, N_FUNC_RUN},
+        {"WAVE", F_ENUM, RW_FUNC, RW_FUNC, RW_FUNC, N_RWAVE},   /* (fixed: FUNC's paths read it) */
+        {"KICK", F_PCT, 0, 127, 100, 0}, {"SNARE", F_PCT, 0, 127, 100, 0}, {"HAT", F_PCT, 0, 127, 100, 0},
+        {"PERC", F_PCT, 0, 127, 100, 0},
+        {"ROOT", F_INT, -24, 24, 0, 0},
+        {"FORM", F_INT, 0, FVM_NDRUMF, 1, 0},               /* (0: CUSTOM, the part's own text) */
+    },
+    .presets = DRUMF_PRESETS,
+    .npresets = NELEM(DRUMF_PRESETS),
+    .note_on = lofi_note_on,
+    .render = lofi_render,
+    .half = 1,
+    .knob = {P_E2, P_E3, P_E4, P_E5},
+    .keep = 0x31,
+    .desc = func_desc,
+};
+_Static_assert(NELEM(DRUMF_PRESETS) == FVM_NDRUMF, "DRUM-F: a preset a recipe");
+/* (v1.2b2) DRUM-F's own parameters in its part's slots a FUNC part never sounds by (each checked: what else reads it):
+ * P_LN1..P_LN6 (a kit's lane levels; a synth's FILTER 2 and KEY TRK: voice.c FN_OK and track_kt leave DRUM-F out, its
+ * pages hidden), ARP's RATE OCT GATE SWING PROB ORDER (the arpeggiator runs only with MODE on: DRUM-F's is OFF, its
+ * ARP pages hidden; GLITCH in its HOLD: arp_remove's early return and seq.c's HOLD release touch an empty arpeggio),
+ * FUNC's LAYER (P_KEY: DRUM-F has no layer B, func_b_poll FUNC's alone; MATH's TIME, lofi_time, BYTE's) and RANGE (q.rng
+ * 0 for DRUM-F); ACCENT in fp_kp's B TONE (layer B's, none here: saved with FUNC's 'F' 'X'). Its kit COLOR is MOTION's,
+ * FUNC's (fn_color_blk). SWING DENSITY COMPLEX FUNC's GROOVE's, as FUNC's */
+static const param_desc_t DRUMF_PX[16] = {
+    {"TUNE", F_INT, -24, 24, 0, 0}, {"DECAY", F_PCT, 0, 127, 90, 0}, {"SWEEP", F_PCT, 0, 127, 48, 0},
+    {"TUNE", F_INT, -24, 24, 0, 0}, {"DECAY", F_PCT, 0, 127, 81, 0}, {"SNAP", F_PCT, 0, 127, 77, 0},
+    {"TUNE", F_INT, -24, 24, 0, 0}, {"DECAY", F_PCT, 0, 127, 54, 0}, {"METAL", F_PCT, 0, 127, 40, 0},
+    {"TUNE", F_INT, -24, 24, 0, 0}, {"DECAY", F_PCT, 0, 127, 87, 0}, {"SWEEP", F_PCT, 0, 127, 40, 0},
+    {"GLITCH", F_PCT, 0, 127, 0, 0}, {"HUMAN", F_PCT, 0, 127, 0, 0},
+    {"FILL", F_PCT, 0, 127, 0, 0}, {"ACCENT", F_BIPCT, -64, 63, 0, 0}};   /* (ACCENT: fp_kp's B TONE, below) */
+static const uint8_t DRUMF_ID[15] = {P_LN1, P_LN2, P_LN3, P_LN4, P_LN5, P_LN6, P_ARATE, P_AOCT, P_AGATE, P_ASWING, P_APROB,
+                                     P_AORDER, P_AHOLD, P_KEY, P_FRNG};
+static const param_desc_t *drumf_pdesc(uint32_t id)    /* (params.c track_desc: a DRUM-F part's) */
+{
+    for (uint32_t k = 0; k < 15u; k++) if (DRUMF_ID[k] == id) return &DRUMF_PX[k];
+    return 0;
+}
+static void drumf_neutral(track_t *t)                  /* (ui.c set_engine_of, apply_preset_to: as its descriptors) */
+{
+    for (uint32_t k = 0; k < 15u; k++) t->p[DRUMF_ID[k]] = DRUMF_PX[k].def;
+    t->p[P_AMODE] = 0;                                  /* (the arpeggiator off: its slots DRUM-F's) */
+    fp_kp[(uint32_t)(t - trk) % NTRK][FK_BTONE] = 0;    /* (ACCENT: none) */
+}
+#define ENG_IS_MATH(e) ((e) == &ENG_LOFI || (e) == &ENG_FUNC || (e) == &ENG_DRUMF)   /* (BYTE 0.17) MATH's renderer: MATH, FUNC,
+                                                         * (v1.2b2) DRUM-F */

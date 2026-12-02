@@ -1213,7 +1213,7 @@ static int fk_map(const track_t *t, int32_t x, int32_t y, int32_t wd, int32_t ht
     y -= 20; ht += 20;
     cv_rect(x - 2, y, wd + 4, ht, T_BG);
     cv_text(x, y - AF_M_CAP_Y, &AF_M, s, FK_COL[g]);
-    cv_text(x + text_w(&AF_M, s) + 6, y - AF_M_CAP_Y, &AF_M, g == 5u ? "ROOT" : s + str_len(s) + 1u, T_TEXT);
+    cv_text(x + text_w(&AF_M, s) + 6, y - AF_M_CAP_Y, &AF_M, g == 5u && t->eng_req != ENGI_DRUMF ? "ROOT" : s + str_len(s) + 1u, T_TEXT);
     pk_board(x, y + 14, wd, ht - 15, (ht - 15) * 9 / 20, fk_kf, a, 0);
     return 1;
 }

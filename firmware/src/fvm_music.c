@@ -46,8 +46,39 @@ static __attribute__((noinline)) int fu_music(uint32_t kind,uint32_t*x,uint32_t*
         if(c->notes)o+=(int32_t)(0xC050700u>>(h>>24&3u)*8u&255u);*x+=(uint32_t)o;}
     return 0;
 }
+/* (v1.2b2) DRUM-F's lane l (0 kick 1 snare 2 hat 3 perc) at the hit's age (beats, Q16): its tune, length and sweep
+ * from the block (dfl_t), a step's or a pad's hit the newer, HUMAN's moment and level, ACCENT's beat; per sample
+ * a product's samples, one division (the kick's and the perc's sweep), no 64-bit one */
+static __attribute__((noinline)) uint32_t fdrum(uint32_t l,uint32_t age,const fvm_env_t*e,uint32_t i)
+{
+    const dfl_t*d=e->fx->dl;
+    uint32_t P=e->arr[FA_BEAT]?e->arr[FA_BEAT][i]:0u,s,h,g=128u,bps=e->u[FU_BPS]?e->u[FU_BPS]:FS/2u;
+    int32_t sig,noise,lin,env;
+    if(d->mute>>l&1u)return 0;
+    if(d->hit[l]&&P+1u-d->hit[l]<age)age=P+1u-d->hit[l];
+    if((int32_t)age<0)return 0;
+    s=(uint32_t)(umul64(age,bps)>>16);
+    if(s>=d->dur[l]+((uint32_t)d->hum<<2))return 0;   /* (most samples: the lane's hit over, nothing more worked) */
+    if(d->hum){uint32_t j;h=fvm_hash(((P-age)>>12)^l*0x9E3779B1u);j=(h&255u)*d->hum>>6;if(s<j)return 0;s-=j;
+        g-=(h>>8&63u)*d->hum>>8;}
+    if(d->acc!=64u)g=g*(uint32_t)(128+(((P-age)>>14&3u)?-1:1)*((int32_t)d->acc-64)/2)>>7;   /* (ACCENT: the beat's
+                                                         * hits up, the rest down; under 0 the other way) */
+    if(s>=d->dur[l])return 0;
+    lin=(int32_t)(((d->dur[l]-s)>>d->sh[l])*d->rcp[l]>>15);
+    env=lin*lin>>15;
+    if(s<32u)env=env*(int32_t)s>>5;
+    if(l==1u||l==2u||s<64u)noise=(int32_t)(fvm_hash((e->arr[FA_T]?e->arr[FA_T][i]:s)+l*977u)>>16)-32768;
+    else noise=0;
+    if(l==1u)sig=(noise*(int32_t)d->sw[1]>>7)+(sine_i(s*d->inc[1])*(int32_t)(128u-d->sw[1])>>7);
+    else if(l==2u){uint32_t a=s*d->inc[2];sig=(noise*(int32_t)(128u-d->sw[2])+(((a^(a+(a>>4)))>>31)?24576:-24576)*(int32_t)d->sw[2])>>7;}
+    else{uint32_t t=s<65535u?s:65535u,fr=(t<<16)/(t+(l?400u:900u));
+        sig=sine_i(s*d->inc[l]+fr*((uint32_t)d->sw[l]<<(l?10:12)));
+        if(l&&s<64u)sig+=noise>>2;}
+    return (uint32_t)(mulq15(sig,env*(int32_t)g>>7)*2);
+}
 static uint32_t fvm_music(uint32_t kind,uint32_t x,uint32_t y,uint32_t z,const fvm_env_t*e,uint32_t i)
 {
+    if(kind>=2u&&e->fx&&e->fx->dl)return fdrum(kind-2u,x,e,i);   /* (v1.2b2: DRUM-F's lanes) */
     uint32_t tick=e->arr[FA_T]?e->arr[FA_T][i]:0;
     int32_t age=(int32_t)(kind<2u?y:x),env,signal=0;
     if(kind==0u){env=fvm_music_env(age,65536u);signal=fvm_music_tone(e->u[FU_SCL]?fu_scale((int32_t)x,e):(int32_t)x,tick,(int32_t)z);}
@@ -60,7 +91,7 @@ static uint32_t fvm_music(uint32_t kind,uint32_t x,uint32_t y,uint32_t z,const f
                                                          * its tones the scale's: its own chords */
         signal=(fvm_music_tone(root,tick,0)+fvm_music_tone(r1,tick,0)+fvm_music_tone(r2,tick,0)+fvm_music_tone(r3,tick,0))/4;
     }else{
-        uint32_t duration=kind==2u?32768u:kind==3u?24576u:8192u;
+        uint32_t duration=kind==2u?32768u:kind==3u?24576u:kind==5u?16384u:8192u;   /* (v1.2b2 perc: a quarter beat) */
         env=fvm_music_env(age,duration);if(!env)return 0;
         uint32_t samples=(uint32_t)(((uint64_t)(uint32_t)age*(e->u[FU_BPS]?e->u[FU_BPS]:FS/2u))>>16);
         int32_t noise=(int32_t)(fvm_hash(tick+kind*977u)>>16)-32768;
@@ -72,6 +103,7 @@ static uint32_t fvm_music(uint32_t kind,uint32_t x,uint32_t y,uint32_t z,const f
             else phase+=(uint32_t)(((uint64_t)samples*0x300000000ull)/d);
             signal=sine_i(phase);}
         else if(kind==3u)signal=noise*3/5+sine_i(samples*pitch_inc(54u*16u))/3;
+        else if(kind==5u)signal=sine_i(samples*pitch_inc(45u*16u));   /* (v1.2b2) perc(): a tom at A2 */
         else signal=noise/2;
     }
     return (uint32_t)(mulq15(signal,env)*2);

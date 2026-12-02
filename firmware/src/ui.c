@@ -215,6 +215,11 @@ static void prefs_update(void)
         prefs_rev = 7u;
         settings_save();
     }
+    if (prefs_rev < 8u) {                              /* (v1.2b2) WHEEL's old stars: DRUM-F's row now (favorites.c) */
+        memset(favorites.factory[ENGI_WHEEL], 0, sizeof favorites.factory[ENGI_WHEEL]);
+        prefs_rev = 8u;
+        settings_save();
+    }
 }
 /* MENU > AUDIO CLICK, CLICK LEVEL, COUNT-IN (1.1, Discussion #131; click.c, seq.c): two bits each in another byte no
  * engine uses, saved with the settings: bits 0-1 CLICK (OFF REC ON), 2-3 CLICK LEVEL (stored 0 MID, 1 LOW, 2 HIGH),
@@ -710,7 +715,13 @@ static int page_visible(uint32_t i)
                                  (PAGES[i].fam == FAM_FX && PAGES[i].id[0] == G_CRATE)))
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
     if (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[1] == P_FSWG || PAGES[i].id[1] == ID_FP0 || PAGES[i].id[0] - ID_FM0 < 6u))   /* (funcplay) GROOVE, LAYERS; MOTION; LAYER B */
-        return te == ENGI_FUNC;
+        return PAGES[i].id[1] == P_FSWG || PAGES[i].id[0] == ID_FM0 ? ENG_FN(te) : te == ENGI_FUNC;   /* (v1.2b2 DRUM-F:
+                                                         * GROOVE, MOTION; its own below, no LAYERS) */
+    if (PAGES[i].fam == FAM_EDIT && ((PAGES[i].id[0] - P_E2 < 4u && (PAGES[i].id[1] == P_LN1 || PAGES[i].id[1] == P_LN4 ||
+                                     PAGES[i].id[1] == P_ARATE || PAGES[i].id[1] == P_ASWING)) || PAGES[i].id[0] == P_AHOLD))
+        return te == ENGI_DRUMF;                        /* (v1.2b2) DRUM-F's KICK SNARE HAT PERC, FEEL */
+    if (te == ENGI_DRUMF && PAGES[i].fam == FAM_ARP)
+        return 0;                                       /* (v1.2b2: DRUM-F's arpeggiator off, its slots its lanes') */
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
     if (PAGES[i].graph == GR_SWARM)                     /* (V10.6z6) FAR / NEAR: a SWARM track's */
         return te == ENGI_INPUT && TSEL->p[P_E0] == AIN_SW;
@@ -722,7 +733,7 @@ static int page_visible(uint32_t i)
         return te == ENGI_DRUM;              /* (codex/coherence: a synth's IMAGE on PLAY 2) */
     if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_LN0 && PAGES[i].id[0] <= P_LN7)   /* (filters2: FILTER 2, a
                                                          * synth's; filter2-mod: FILTER 3 KEY, VOICE's FILTER 2 no DEST) */
-        return PAGES[i].id[0] == P_LN0 || PAGES[i].id[0] == P_LN4 ? te == ENGI_DRUM : te != ENGI_DRUM &&
+        return PAGES[i].id[0] == P_LN0 || PAGES[i].id[0] == P_LN4 ? te == ENGI_DRUM : te != ENGI_DRUM && te != ENGI_DRUMF &&
                te != ENGI_INPUT && (PAGES[i].id[0] == P_FKEY || (te == ENGI_VOICE) == (PAGES[i].id[3] == 0xFFu));
     if (PAGES[i].graph == GR_FOCUS)                     /* (0.8.5) FOCUS: a synth's (FM6: OPERATOR, DRUM: SOUND; V10.54 not INPUT's) */
         return te != ENGI_DRUM && te != ENGI_INPUT;
@@ -749,8 +760,8 @@ static int page_visible(uint32_t i)
     {
         uint32_t a2 = PAGES[i].id[0] == P_E0 && PAGES[i].id[3] == P_E7, a3 = PAGES[i].id[0] == P_E0 && PAGES[i].id[1] == P_E7;
         uint32_t fp = PAGES[i].id[3] == ID_FM0 + 4u || PAGES[i].id[0] == P_E2;   /* (BYTE 0.17) FUNC's RECIPE and KNOBS */
-        if (te == ENGI_FUNC || fp)                      /* (FUNC: its own two, no other's) */
-            return te == ENGI_FUNC && fp;
+        if (ENG_FN(te) || fp)                           /* (FUNC: its own two, no other's; v1.2b2: DRUM-F's the same) */
+            return ENG_FN(te) && fp;
         if (te == ENGI_HIVE || te == ENGI_DRUM)         /* (v1.1b9: HIVE its own two, above; v1.2, the owner: DRUM-W
                                                          * its own PLAY .. SEND, CE_DRM. A synth's EDIT 1 kept on a
                                                          * track change was an orphan there, its knobs over the KIT
@@ -1640,6 +1651,11 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     if (e == &ENG_FUNC) {                               /* (funcplay) its GROOVE and LAYERS as written; (funcmotion) its MOTION */
         func_neutral(t);
         func_motion(t, pi);
+    }
+    if (e == &ENG_DRUMF) {                              /* (v1.2b2) DRUM-F: GROOVE as written, its lanes and FEEL at their
+                                                         * defaults (its preset's MODS after) */
+        func_neutral(t);
+        drumf_neutral(t);
     }
     if (0 /* (BYTE: never) */) {                          /* (0.8.5) VOICE's words: LANG, LYRIC (0: its vowels) */
         t->p[P_VLANG] = (int16_t)(e->presets[pi].xp & 3u);

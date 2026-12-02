@@ -70,11 +70,13 @@ static const engine_t *const ENGINES[NENGINES] RAM_RO(engines) = {
     &ENG_HIVE,                   /* 17: (BYTE 0.17) HIVE (eng_hive.c, at voice.c's end: its strings in the part's COMB line) */
     &ENG_FUNC,                   /* 18: (BYTE 0.17) FUNC (eng_lofi.c): MATH's renderer and program slot, WAVE always FUNC;
                                   * stored as MATH WAVE FUNC (project.c proj_func_in / out: old firmware loads it) */
+    &ENG_DRUMF,                  /* 19: (v1.2b2) DRUM-F (eng_lofi.c): FUNC's machine, drum recipes, four lanes; stored as itself
+                                  * (a firmware before plays it as WAVE: its ENG_LIVE has no 19) */
 };
 
 /* (JIANT BYTE) the engines that still sound: a retired one's number (a pattern's sound, GEN's pick, an old store) is
  * MATH's, so a part never goes silent and no page of the retired engine opens (ui.c trk_eng, the audio's eng_idx) */
-static const uint8_t ENG_LIVE[NENGINES] RAM_RO(eng_live) = {13, 1, 13, 3, 4, 13, 6, 3, 13, 9, 10, 13, 3, 13, 3, 3, 13, 17, 18};   /* (13: WAVE) */
+static const uint8_t ENG_LIVE[NENGINES] RAM_RO(eng_live) = {13, 1, 13, 3, 4, 13, 6, 3, 13, 9, 10, 13, 3, 13, 3, 3, 13, 17, 18, 19};   /* (13: WAVE) */
 /* a track's engine number as an index (the audio paths: a compare, cheaper than % NENGINES; a bad number: 0) */
 static inline uint32_t eng_idx(uint32_t e) { return ENG_LIVE[e < NENGINES ? e : 0u]; }
 
@@ -90,6 +92,7 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
     ENGI_LOFI,                   /* MATH (BYTE FLOAT USER) */
     ENGI_FUNC,                   /* (BYTE 0.17) FUNC: MATH's FUNC recipes, their own pages */
     ENGI_HIVE,                   /* (BYTE 0.17) HIVE */
+    ENGI_DRUMF,                  /* (v1.2b2) DRUM-F: appended */
     /* (JIANT BYTE) retired, their numbers MATH's or WAVE's (ENG_LIVE): WHEEL ADD FM6 PHASE STRING WEST ANIMAL */
 };
 /* (0.9.9) PROGRAM CHANGE n loads the n + 1-th sound of the PRESETS list in the order of 0.9.8 (ANIMAL last: 0.8.3's
@@ -100,6 +103,7 @@ static const uint8_t ENGINE_PC_ORDER[NENG_SHOWN] = {
     ENGI_WAVE,                   /* (JIANT BYTE) WAVE: after the rest */
     ENGI_HIVE,                   /* (BYTE 0.17) HIVE: appended */
     ENGI_FUNC,                   /* (BYTE 0.17) FUNC: appended */
+    ENGI_DRUMF,                  /* (v1.2b2) DRUM-F: appended */
 };
 
 /* the engines one can pick (engine 1 only with FELUCCA_FM4), in ENGINE_ORDER: eng_ok(e), the n-th of them
@@ -256,14 +260,15 @@ static void math_poll_ws(gq_work_t *w)
         uint32_t seed,band,h=0,k,var,request=math_request[tr],func=t->p[P_E1]==RW_FUNC,rc,lazy=0;char text[256];
         if(func&&t->eng_req==ENGI_LOFI){              /* (BYTE 0.17) MATH WAVE FUNC (a store's, the editor's): FUNC's */
             t->eng_req=ENGI_FUNC;t->preset=(uint8_t)(func_form(t)?func_form(t)-1u:0u);func_neutral(t);}
-        func=t->eng_req==ENGI_FUNC;
+        func=ENG_FN(t->eng_req);                       /* (v1.2b2: DRUM-F its recipes as FUNC's) */
         if(func)t->p[P_E1]=RW_FUNC;                    /* (its WAVE fixed: FUNC whatever wrote it) */
         else if(eng_idx(t->eng_req)!=ENGI_LOFI||t->p[P_E1]!=RW_USER)continue;
         if(func){if(t->p[P_E0]<4){t->p[P_E0]=5;t->p[P_SUS]=127;}
             k=func_form(t);                            /* (cpufix: a recipe's, BANK's: its number, not its text unpacked
                                                          * every pass, fvm_bank.c's block, the main loop's time: once
                                                          * when it compiles) */
-            if(k)lazy=k==FUNC_BANK?0x100u|func_bank_f(t,0):k;else lt=math_func_text(t,lt);}
+            if(t->eng_req==ENGI_DRUMF&&t->p[P_E7]>=1&&t->p[P_E7]<=(int)FVM_NDRUMF)lazy=0x200u|(uint32_t)t->p[P_E7];
+            else if(k)lazy=k==FUNC_BANK?0x100u|func_bank_f(t,0):k;else lt=math_func_text(t,lt);}
         if(!func&&math_is_func(lt))lt=""; /* keep FUNC text, generate a normal USER program */
         seed=(uint32_t)clamp(t->p[P_E2],0,191);var=(uint32_t)clamp(t->p[P_E3],0,127);
         /* A route removal is restored on the next UI frame; pending values are

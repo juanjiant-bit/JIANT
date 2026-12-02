@@ -259,17 +259,21 @@ static __attribute__((minsize)) int32_t fl_one(uint32_t id, uint32_t ua, uint32_
         }
         return ca->v > 0 ? (int32_t)(((uint64_t)(65536 - fl_pow(65536 - y, c + 65536)) << 16) / (uint32_t)ca->v) : 0;
     case FL_AG: {
-        uint32_t m = ua, L = m > 0xFFFFu ? 32u : 16u, st0;
+        uint32_t m = ua, L = m > 0xFFFFu ? 32u : 16u, st0, p0;
         int64_t pr;
         if (b <= 0)
             return 0;
         pr = ((int64_t)P * b) >> 16;
         st0 = (uint32_t)(pr >> 16) % L;
-        for (j = 0; j < L; j++)
-            if ((m >> (L - 1u - (st0 + L - j) % L)) & 1u) {
-                if (ca->k1 != ub) { ca->k1 = ub; ca->v = (int32_t)((1ull << 32) / (uint32_t)b); }
-                return (int32_t)((((int64_t)j << 16 | (pr & 0xFFFF)) * ca->v) >> 16);
-            }
+        p0 = L - 1u - st0;                              /* (v1.2b2, DRUM-F's cost) the steps back from st0 as bits up
+                                                         * from 0: the mask turned by p0, its lowest set bit the age's
+                                                         * steps (was a division a step looked at; the same ages) */
+        m = L == 32u ? (p0 ? m >> p0 | m << (32u - p0) : m) : ((m | m << 16) >> p0) & 0xFFFFu;
+        if (m) {
+            for (j = 0; !(m & 1u); j++) m >>= 1;
+            if (ca->k1 != ub) { ca->k1 = ub; ca->v = (int32_t)((1ull << 32) / (uint32_t)b); }
+            return (int32_t)((((int64_t)j << 16 | (pr & 0xFFFF)) * ca->v) >> 16);
+        }
         return 1000 << 16;
     }
     case FL_HX:

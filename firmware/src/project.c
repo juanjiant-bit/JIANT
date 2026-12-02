@@ -1470,13 +1470,13 @@ static void project_capture(project_t *p)
         memcpy(p->t[i].step, trk[i].step, sizeof trk[i].step);
         clay_pack(clay[i], p->clay[i]);
         memcpy(p->clay_rec[i], clay_rec[i], CLAY_RN);
-        p->fpx[i] = trk[i].eng_req == ENGI_FUNC ? (uint8_t)(129u | (fp_kp[i][1] ? 4u : 0u)) : 0u;   /* (funcplay; v1.2: bit 0,
+        p->fpx[i] = ENG_FN(trk[i].eng_req) ? (uint8_t)(129u | (fp_kp[i][1] ? 4u : 0u)) : 0u;   /* (funcplay; v1.2: bit 0,
                                                          * FUSE's numbers) */
         p->fbl[i] = (uint8_t)(fp_kp[i][0] & 127);
         for (uint32_t k = 0; k < 4u; k++)               /* (funcmotion; read by a FUNC part alone) */
             p->fmo[i][k] = (uint8_t)fp_kp[i][2u + k];
         for (uint32_t k = 0; k < 5u; k++)               /* (func-rate) */
-            p->fxr[i][k] = (int8_t)(trk[i].eng_req == ENGI_FUNC ? fp_kp[i][FK_RATE + k] : 0);
+            p->fxr[i][k] = (int8_t)(ENG_FN(trk[i].eng_req) ? fp_kp[i][FK_RATE + k] : 0);
         p->fsp[i] = (int8_t)fp_kp[i][FK_SPEED];        /* (v1.1b12 speed: FUNC's and MATH's; 0 else) */
         memset(p->fm6[i], 0, sizeof p->fm6[i]);         /* (BYTE: FM6 removed, the format's block empty) */
     }
@@ -1807,7 +1807,7 @@ static int project_restore_runtime(const project_t *input)
         for (uint32_t j = 0; j < 5u; j++)              /* (func-rate) in range (FUNC_PX) */
             fp_kp[k][FK_RATE + j] = (int16_t)clamp(p->fxr[k][j], FUNC_PX[11u + j].min, FUNC_PX[11u + j].max);
         fp_kp[k][FK_SPEED] = p->fsp[k];                  /* (v1.1b12 speed; spd_q16 keeps it in range) */
-        if (trk[k].eng_req == ENGI_FUNC && !(p->fpx[k] & 128u)) func_neutral(&trk[k]);
+        if (ENG_FN(trk[k].eng_req) && !(p->fpx[k] & 128u)) func_neutral(&trk[k]);   /* (v1.2b2: DRUM-F's too) */
         if (trk[k].p[P_E1] == RW_FUNC && trk[k].p[P_E7] == (int)FUNC_BANK && !(p->fpx[k] & 1u))   /* (v1.2) BANK's A B (0 ..
                                                          * 44) of before: FUSE's 21 .. 65 */
             for (uint32_t j = 0; j < 2u; j++) trk[k].p[P_E2 + j] = (int16_t)(clamp(trk[k].p[P_E2 + j], 0, 44) + FVM_NRECIPE + 1);

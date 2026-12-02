@@ -94,6 +94,7 @@ static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
                               NV("WSEQ", 0, 0, 1),   /* (waveframes) WAVE's */
                               NV("COLONY", 0, 0, 0),   /* (v1.1b9: HIVE's third; its fourth MOTION, FUNC's name) */
                               NV("GROOVE", 0, 0, 0), NV("EXTRA", 0, 0, 0), NV("LAYER", 0, 0, 0), NV("MOTION", 0, 0, 0),   /* (funcplay, funcmotion, func-rate) FUNC's */
+                              NV("KICK", 0, 0, 0), NV("SNARE", 0, 0, 0), NV("HAT", 0, 0, 0), NV("PERC", 0, 0, 0), NV("FEEL", 0, 0, 0),   /* (v1.2b2) DRUM-F's */
                               NV("FILTER", 0, 1, 1), NV("TONE", 0, 1, 1), NV("AUTO KNOBS", "FOCUS", 2, 2),
                               NV("VOICES", "PLAY", 3, 1), NV("MORE", 0, 3, 1), NV("VOICES 3", "MORE", 3, 1)};   /* (JIANT FM V10.7.60,
                                                          * normalized: SOUND TONE FOCUS PLAY, the engine's extras and the voices'

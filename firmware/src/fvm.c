@@ -75,7 +75,16 @@ typedef struct { fvm_prog_t p; fvm_ins_t ins[FVM_MAXINS]; } fvm_full_t;
  * note away .. +64 retriggers them each 1/16, by a hash of the step they started on), RANGE (-64 .. +64: that share of
  * the notes an octave down / up), NOTES (a mutation: an interval of 0 7 5 12 by the same hash), the parts muted (bit 0
  * the drums, bit 1 the notes). 0 (every host but FUNC's live path): the formula as written, bit for bit */
-typedef struct { int8_t dens, range; uint8_t mask, notes; uint32_t seed; } fu_cx_t;
+/* (v1.2b2) DRUM-F's lanes (KICK SNARE HAT PERC: kick() snare() hat() perc()), set once a block by funcplay.c func_run from
+ * the part's TUNE DECAY SWEEP, HUMAN ACCENT and its mutes: fvm_music.c fdrum plays them (0: FUNC's calls as ever) */
+typedef struct {
+    uint32_t inc[4];             /* the lane's pitch (pitch_inc: kick, snare's tone, hat's first square, perc) */
+    uint32_t dur[4], rcp[4];     /* its length in samples (2^8 .. 2^16) and (32767 << 15) / (dur >> sh) */
+    uint8_t sh[4], sw[4];        /* .. that shift; SWEEP (kick, perc) SNAP (snare) METAL (hat), 0 .. 127 */
+    uint32_t hit[4];             /* a step's or a pad's last hit on the lane: P + 1 (0: none) */
+    uint8_t mute, hum, acc, rsv; /* the lanes muted (a bit each), HUMAN (0 .. 127), ACCENT + 64 (0 .. 127) */
+} dfl_t;
+typedef struct { int8_t dens, range; uint8_t mask, notes; uint32_t seed; const dfl_t *dl; } fu_cx_t;
 typedef struct {
     const uint32_t *arr[FA_N];   /* per sample (only those in prog.uses need to be there) */
     uint32_t u[FU_N];            /* per block */
@@ -538,13 +547,14 @@ static const struct { char nm[5]; uint8_t kind, ty, ix; } FVM_VARS[] = {
                                                      * and fifth, the root a little sharp (FORM's own arrays: X, I, x elsewhere) */                    /* (JIANT BYTE) an effect's input (fx.c dist_eq) */                  /* (JIANT BYTE) the song's position in beats (a modifier's clock) */
 };
 enum { FC_SIN, FC_COS, FC_TRI, FC_SAW, FC_SQR, FC_ABS, FC_MIN, FC_MAX, FC_FLOOR, FC_INT, FC_FIX, FC_RND, FC_SAT,
-       FC_CLIP, FC_PH, FC_LP, FC_HP, FC_EU, FC_NOTE, FC_CHORD, FC_KICK, FC_SNARE, FC_HAT };
+       FC_CLIP, FC_PH, FC_LP, FC_HP, FC_EU, FC_NOTE, FC_CHORD, FC_KICK, FC_SNARE, FC_HAT, FC_PERC };
 static const struct { char nm[6]; uint8_t id, nargs; } FVM_CALLS[] = {
     {"sin", FC_SIN, 1}, {"cos", FC_COS, 1}, {"tri", FC_TRI, 1}, {"saw", FC_SAW, 1}, {"sqr", FC_SQR, 1},
     {"abs", FC_ABS, 1}, {"min", FC_MIN, 2}, {"max", FC_MAX, 2}, {"floor", FC_FLOOR, 1}, {"int", FC_INT, 1},
     {"fix", FC_FIX, 1}, {"rnd", FC_RND, 1}, {"sat", FC_SAT, 1}, {"clip", FC_CLIP, 1}, {"ph", FC_PH, 1},
     {"lp", FC_LP, 2}, {"hp", FC_HP, 2}, {"eu", FC_EU, 2},
     {"note", FC_NOTE, 3}, {"chord", FC_CHORD, 3}, {"kick", FC_KICK, 1}, {"snare", FC_SNARE, 1}, {"hat", FC_HAT, 1},
+    {"perc", FC_PERC, 1},                            /* (v1.2b2) a tuned hit (DRUM-F's fourth lane; a tom elsewhere) */
 };
 
 static uint32_t fvm_call(fvm_cc_t *c, uint32_t id, uint32_t *ar)

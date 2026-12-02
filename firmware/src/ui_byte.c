@@ -309,7 +309,7 @@ static void hud_wave(const track_t *t, gq_work_t *w, int32_t x, int32_t y, int32
  * on the UI's side (the work space's copy, as CENSUS): one sample, the sounds not made, what it asks for kept: kick()
  * snare() hat()'s age, eu()'s answer (the recipes' action), the first note()'s or chord()'s pitch, the first table's
  * pick. The audio is not looked into; the same text, the same knobs, the same P */
-typedef struct { uint32_t age[3], eu[3], note, tab, pn[2]; uint8_t neu, has; } fpeek_t;   /* (pn: a note begun, under the key
+typedef struct { uint32_t age[4], eu[3], note, tab, pn[2]; uint8_t neu, has; } fpeek_t;   /* (v1.2b2: age[3] perc's, has 128) */   /* (pn: a note begun, under the key
                                                          * and over it: has 32 64) */
 static void func_peek(const fvm_prog_t *p, const uint32_t *u, uint32_t P, uint32_t tq, fpeek_t *o)
 {
@@ -321,7 +321,23 @@ static void func_peek(const fvm_prog_t *p, const uint32_t *u, uint32_t P, uint32
         const fvm_ins_t *in = &p->ins[pc];
         uint32_t op = in->op, b = in->k, a;
         if (op == FO_SAVE) { local[b % 10u] = stack[--sp]; continue; }
-        if (op == FO_LIB) { if (sp < (in->sl & 3u) || sp + 1u - (in->sl & 3u) > FVM_DEPTH) return; sp -= (in->sl & 3u) - 1u; stack[sp - 1u] = 0; continue; }   /* (funclib) */
+        if (op == FO_LIB) {                             /* (funclib) */
+            uint32_t na = in->sl & 3u, id = in->k & 63u;
+            if (sp < na || sp + 1u - na > FVM_DEPTH) return;
+            if ((id == FL_AG || id == FL_HX) && na == 2u) {   /* (v1.2b2) a mask's age, its step: P's alone, as played */
+                uint32_t m = stack[sp - 2u], L = m > 0xFFFFu ? 32u : 16u, j = 0;   /* (fvm_lib.c fl_one's AG HX, its
+                                                         * answers: that copy in the sound's RAM code, out of reach here) */
+                int32_t r = (int32_t)stack[sp - 1u];
+                int64_t pr = ((int64_t)P * r) >> 16;
+                sp--;
+                if (id == FL_HX) { stack[sp - 1u] = ((m & 0xFFFFu) >> (15u - ((uint32_t)r & 15u))) & 1u; continue; }
+                if (r <= 0) { stack[sp - 1u] = 0; continue; }
+                for (a = (uint32_t)(pr >> 16) % L; j < L && !(m >> (L - 1u - (a + L - j) % L) & 1u); j++) {}
+                stack[sp - 1u] = j == L ? 1000u << 16 : (uint32_t)((((int64_t)j << 16 | (pr & 0xFFFF)) * (int32_t)((1ull << 32) / (uint32_t)r)) >> 16);
+                continue;
+            }
+            sp -= na - 1u; stack[sp - 1u] = 0; continue;
+        }
         if (in->md == FM_ARR) b = b < FA_N && ar[b] ? ar[b][0] : 0;
         else if (in->md == FM_UNI) b = u[b];
         else if (in->md == FM_LOCAL) b = local[b % 10u];
@@ -340,7 +356,7 @@ static void func_peek(const fvm_prog_t *p, const uint32_t *u, uint32_t P, uint32
                 sp -= 2u; if (!(o->has & 8u)) o->note = q; o->has |= 8u;
                 if (stack[sp] < 1024u && !(o->has & 32u << hb)) { o->pn[hb] = q; o->has |= (uint8_t)(32u << hb); }
             }
-            else { o->age[in->k - 2u] = a; o->has |= 1u << (in->k - 2u); }
+            else { o->age[(in->k - 2u) & 3u] = a; o->has |= (uint8_t)(in->k == 5u ? 128u : 1u << (in->k - 2u)); }
             stack[sp - 1u] = 0;
         } else if (op == FO_SEL) { uint32_t y = stack[--sp], x = stack[--sp]; stack[sp - 1u] = stack[sp - 1u] ? x : y; }
         else if (op == FO_TAB) { stack[sp - 1u] = p->pool[(in->k >> 8) + a % (in->k & 255u)]; if (!(o->has & 16u)) { o->tab = stack[sp - 1u]; o->has |= 16u; } }
@@ -361,6 +377,10 @@ static const char *fk_txt(uint32_t k, uint32_t *g)
     uint32_t c = CLAY_KMAP[k];                         /* (k < 27) */
     c = c < 12u ? c : c < 24u ? c - 4u : c - 12u;
     *g = (c >= 5u) + (c >= 9u) + (c >= 12u) + (c >= 17u) + (c >= 20u);
+    if (trk[song.sel % NTRK].eng_req == ENGI_DRUMF && (c == 12u || c >= 17u))   /* (v1.2b2) DRUM-F's: FLIP, its lanes'
+                                                         * mutes, the root's keys its pads */
+        return str_nth("FLIP\0NEW HITS, HELD\0KICK\0MUTE\0SNARE\0MUTE\0HAT\0MUTE\0KK\0PAD\0SN\0PAD\0HH\0PAD\0PC\0PAD",
+                       c == 12u ? 0u : 2u * (c < 20u ? c - 16u : 4u + (c - 20u) % 4u));
     return str_nth(FK_T, c * 2u);
 }
 /* ui_layer.c: the keyboard drawn, each key by a pk_kf_t (its fill; its name and ink); FUNC's keys on it */
@@ -375,9 +395,10 @@ static void hud_func(const track_t *t, gq_work_t *w, int32_t x, int32_t y, int32
 {
     uint32_t u[FU_N] = {0}, i, k, l, pos = 0, live = 0, tr = (uint32_t)(t - trk) % NTRK, cur,
              bps = (uint32_t)FS * 60u / (uint32_t)clamp(song.g[G_BPM], 20, 300);
-    uint32_t form = func_form(t);
-    int32_t cw = wd / 16, lh = (ht - 12) / 3;
-    uint8_t st[3][16];
+    uint32_t form = func_form(t), df = t->eng_req == ENGI_DRUMF, nl = 3u + df;   /* (v1.2b2 DRUM-F: four lanes, KICK
+                                                         * SNARE HAT PERC, each its hits) */
+    int32_t cw = wd / 16, lh = (ht - 12) / (int32_t)nl;
+    uint8_t st[4][16];
     fpeek_t pk;
     const fp_t *fs = &fp_st[tr];
     const int16_t *kp = fp_kp[tr];
@@ -395,22 +416,27 @@ static void hud_func(const track_t *t, gq_work_t *w, int32_t x, int32_t y, int32
         uint32_t P = (pos & ~0x3FFFFu) + k * 16384u + 64u, d = 0;
         func_peek(&w->pg.p, u, P, (uint32_t)((uint64_t)P * bps >> 16), &pk);
         for (i = 0; i < 3u; i++) d |= ((pk.has >> i & 1u) && pk.age[i] < 1024u) << i;
+        if (df) {
+            d |= ((pk.has & 128u) && pk.age[3] < 1024u) << 3;
+            for (i = 0; i < 4u; i++) st[i][k] = (uint8_t)(d >> i & 1u ? 3u : 0u);
+            continue;
+        }
         st[0][k] = (uint8_t)(d & 1u ? 3u : d & 2u ? 2u : d & 4u ? 1u : 0u);
         for (i = 0; i < 2u; i++) st[1u + i][k] = pk.has & 32u << i ? (uint8_t)clamp((int32_t)pk.pn[i], 1, 127) : 0u;
     }
-    for (l = 0; l < 3u; l++) {
-        static const uint8_t LC[3] = {1, 3, 4};         /* (FK_COL's: pink, cyan, green) */
+    for (l = 0; l < nl; l++) {
+        static const uint8_t LC[4] = {1, 3, 4, 0};      /* (FK_COL's: pink, cyan, green; DRUM-F's PERC yellow) */
         int32_t ly = y + (int32_t)l * lh, by = ly + 11, bh = lh - 13;
         uint32_t lo = 127, hi = 0;
-        uint16_t c = fs->mute >> (l > 0u) & 1u ? T_DIM : FK_COL[LC[l]];
-        cv_text_on(x, ly - AF_X_CAP_Y, &AF_X, str_nth("DRUMS\0BASS\0TOP", l), c, T_BG);
+        uint16_t c = (df ? l < 3u && (fs->mute >> l & 1u) : fs->mute >> (l > 0u) & 1u) ? T_DIM : FK_COL[LC[l]];
+        cv_text_on(x, ly - AF_X_CAP_Y, &AF_X, df ? str_nth("KICK\0SNARE\0HAT\0PERC", l) : str_nth("DRUMS\0BASS\0TOP", l), c, T_BG);
         cv_rect(x, by + bh, 16 * cw - 2, 1, T_DIM);
         for (k = 0; k < 16u; k++) if (st[l][k]) { lo = st[l][k] < lo ? st[l][k] : lo; hi = st[l][k] > hi ? st[l][k] : hi; }
         for (k = 0; k < 16u; k++) {
             int32_t v = st[l][k], h = 4, yb;
             uint16_t kc = ux_mix(c, T_BG, live ? (int32_t)((cur - k) & 15u) * 5 : 40);
             if (!v) continue;
-            if (!l) h = bh * v / 3, yb = by + bh - h;
+            if (!l || df) h = bh * v / 3, yb = by + bh - h;
             else yb = by + bh - 4 - (hi > lo ? (v - (int32_t)lo) * (bh - 4) / (int32_t)(hi - lo) : (bh - 4) / 2);
             cv_rect(x + (int32_t)k * cw, yb, cw - 2, h, kc);
         }
@@ -424,7 +450,7 @@ static void hud_func(const track_t *t, gq_work_t *w, int32_t x, int32_t y, int32
         x += hud_tag(x, ry, fs->fill % 5u ? str_nth(FK_T, fs->fill % 5u * 2u + 8u) : str_nth(FK_T, (sc ^ (sc < 2u)) * 2u), 0x0000,
                      fs->sec | fs->fill | fs->mut | fs->mute | fs->sreq ? HUD_YE : T_MID) + 4;
         str_cpy(m, "A ", 3); str_cpy(m + 2, N_FRATE[3 + clamp(kp[FK_RATE], -3, 3)], 6);
-        if (t->p[P_FFB] > 0) {                          /* (layer B on: its RATE) */
+        if (t->p[P_FFB] > 0 && !df) {                  /* (layer B on: its RATE; DRUM-F none) */
             str_cat(m, "  B ", 5); str_cat(m, N_FRATE[3 + clamp(kp[FK_BRATE], -3, 3)], 6);
         }
         cv_text_on(x, ry + 1 - AF_X_CAP_Y, &AF_X, m, T_TEXT, T_BG);

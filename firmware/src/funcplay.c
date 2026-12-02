@@ -32,10 +32,33 @@ static int func_live(const track_t *t)                 /* anything to do: else t
     uint32_t k, any = (uint32_t)(p[P_FDEN] | p[P_FRNG] | p[P_FSWG] | p[P_FFB] | (p[P_FCPX] ^ 127));
     for (k = 0; k < 10u; k++) any |= f[k];
     any |= fp_st[(uint32_t)(t - trk) % NTRK].mreq;     /* (a mutation pressed: on at the next 1/16) */
-    return any != 0;
+    return any != 0 || t->eng_req == ENGI_DRUMF;        /* (v1.2b2: DRUM-F's lanes always) */
 }
-/* the block's: COMPLEX's and RANGE's step (its pick), SWING's two slopes */
-typedef struct { uint32_t ck, co, rc, one, seed, S, r1, r2, cpx; int32_t ro, rng; } fp_q_t;
+/* (v1.2b2) DRUM-F: its lanes' TUNE DECAY SWEEP (KICK SNARE HAT PERC), and GLITCH HUMAN ACCENT, FILL: part
+ * parameters a FUNC part never sounds by (eng_lofi.c drumf_pdesc: the slots and why each is free) */
+static const uint8_t DF_ID[4][3] = {{P_LN1, P_LN2, P_LN3}, {P_LN4, P_LN5, P_LN6}, {P_ARATE, P_AOCT, P_AGATE},
+                                    {P_ASWING, P_APROB, P_AORDER}};
+/* the block's lanes (fvm_music.c fdrum): DECAY 0 .. 127 a length of 2^8 .. 2^16 samples (5.8 ms .. 1.5 s), its
+ * reciprocal once here, not a division a sample */
+static __attribute__((noinline)) void df_lanes(const track_t *t, const fp_t *f, dfl_t *d)
+{
+    static const uint8_t NOTE[4] = {33, 54, 103, 45};
+    uint32_t l, v, x, r;
+    for (l = 0; l < 4u; l++) {
+        const uint8_t *id = DF_ID[l];
+        v = (uint32_t)clamp(t->p[id[1]], 0, 127) * 128u / 127u;
+        x = (16u + (v & 15u)) << (8u + v / 16u) >> 4;
+        for (r = 0; x >> r >= 32768u; r++) {}
+        d->dur[l] = x; d->sh[l] = (uint8_t)r; d->rcp[l] = (32767u << 15) / (x >> r);
+        d->inc[l] = pitch_inc((uint32_t)clamp(NOTE[l] + t->p[id[0]], 0, 127) * 16u);
+        d->sw[l] = (uint8_t)clamp(t->p[id[2]], 0, 127);
+    }
+    d->mute = (uint8_t)((f->mute & 7u) | (f->sec % 5u == FS_INTRO ? 1u : f->sec % 5u == FS_BREAK ? 3u : 0u));
+    d->hum = (uint8_t)clamp(t->p[P_KEY], 0, 127);
+    d->acc = (uint8_t)(clamp(fp_kp[(uint32_t)(t - trk) % NTRK][FK_BTONE], -64, 63) + 64);   /* (64: none) */
+}
+/* the block's: COMPLEX's and RANGE's step (its pick), SWING's two slopes; (v1.2b2 DRUM-F) GLITCH, FILL */
+typedef struct { uint32_t ck, co, rc, one, seed, S, r1, r2, cpx; int32_t ro, rng; uint32_t glt, afl; } fp_q_t;
 /* real P r -> the formula's */
 static __attribute__((noinline)) uint32_t func_tp(const fp_t *f, fp_q_t *q, uint32_t r)
 {
@@ -46,6 +69,24 @@ static __attribute__((noinline)) uint32_t func_tp(const fp_t *f, fp_q_t *q, uint
         b0 = f->mut & FM_FREEZE ? (f->frz << 18) | (f->fs & 0x3FFFFu) : f->fs;
         x = f->fill == FF_ROLL ? (x & ~0x3FFFu) | (x & (d < 0x20000u ? 0x1FFFu : 0xFFFu)) : f->fill == FF_STUT ? b0 + (d & 0x7FFFu) :
             f->fill == FF_REV ? (b0 > d ? b0 - d : 0u) : b0 + 2u * d;
+    }
+    if (q->afl && !f->fill) {                          /* (v1.2b2 DRUM-F) FILL: the phrase's last beat (or two), a fill of
+                                                         * the bar's hash: ROLL STUT REV DBL as the held ones */
+        uint32_t bar = x >> 18, per = q->afl > 84u ? 1u : q->afl > 42u ? 2u : 4u, fs = (bar << 18) | (q->afl > 110u ? 0x20000u : 0x30000u);
+        if ((bar + 1u) % per == 0u && x >= fs) {
+            uint32_t k = fvm_hash(bar * 0x9E3779B1u ^ q->seed) & 3u;
+            d = x - fs;
+            x = k == 0u ? (x & ~0x3FFFu) | (x & (d < 0x8000u ? 0x1FFFu : 0xFFFu)) : k == 1u ? fs + (d & 0x7FFFu) :
+                k == 2u ? fs - d : fs + 2u * d;
+        }
+    }
+    if (q->glt) {                                       /* (v1.2b2 DRUM-F) GLITCH: a 1/16's hashed chance (the same every
+                                                         * 4 bars) of a repeat of its 1/32, a 1/64 ratchet, its reverse, the
+                                                         * 1/16 before again */
+        uint32_t h = fvm_hash((x >> 14 & 63u) * 0x2545F491u ^ q->seed ^ 0xD1Fu), o = x & 0x3FFFu, b0 = x & ~0x3FFFu;
+        if ((h & 127u) < q->glt)
+            x = (h >> 8 & 3u) == 0u ? b0 | (o & 0x1FFFu) : (h >> 8 & 3u) == 1u ? b0 | (o & 0xFFFu) :
+                (h >> 8 & 3u) == 2u ? b0 | (0x3FFFu - o) : b0 - 0x4000u + o;
     }
     if (f->mut & FM_RHYTHM) x = (x & ~0x3C000u) | ((x >> 14) * 5u & 15u) << 14;
     if ((f->mut & FM_SWAP) && q->one) x ^= 0x20000u;
@@ -77,11 +118,15 @@ static __attribute__((noinline)) uint32_t func_run(track_t *t, voice_t *v, const
     const fvm_prog_t *pb = 0;
     fp_q_t q;
     fu_cx_t cx[1];
+    dfl_t dl;
+    int df = t->eng_req == ENGI_DRUMF;                  /* (v1.2b2) DRUM-F: its lanes, no layer B */
+    if (df) { fb = 0; df_lanes(t, f, &dl); }
     fn_speed(P, n, f->act & ~7u);                       /* (v1.1b12 speed) SPEED: the sections, fills, groove on it too */
     if (P[0] + (1u << 18) < f->lastP) {                 /* (the time went back: PLAY again) the lines from here */
         f->qbar = f->fs = f->fe = f->fill = 0;
         f->sbar = f->frz = P[0] >> 18;
         f->mpf = 0; f->me = 0;                          /* (the mutations' lines from here too) */
+        memset(df_hit[tr], 0, sizeof df_hit[tr]);       /* (v1.2b2 DRUM-F: no hit from before) */
     }
     f->lastP = P[n - 1u];
     if (f->sreq | f->dreq) {                            /* a section, a root asked: at the next bar line */
@@ -141,14 +186,20 @@ static __attribute__((noinline)) uint32_t func_run(track_t *t, voice_t *v, const
         q.S = (uint32_t)clamp(t->p[P_FSWG], 0, 127) * 47u;
         q.r1 = (0x4000u << 16) / (0x4000u + q.S);
         q.r2 = (0x4000u << 16) / (0x4000u - q.S);
-        q.rng = clamp(t->p[P_FRNG], -64, 64);
+        q.rng = df ? 0 : clamp(t->p[P_FRNG], -64, 64);
         q.ck = q.rc = ~0u;
-        m = (sec == FS_INTRO || sec == FS_BREAK) | (f->mute & 3u);
+        m = df ? 0u : (sec == FS_INTRO || sec == FS_BREAK) | (f->mute & 3u);   /* (DRUM-F: its lanes' own, dl.mute) */
+        if (df) {
+            if (f->mut & FM_NOTES) q.seed ^= 0x5A5Au;   /* (FLIP: GLITCH's, FILL's, DENSITY's hashes anew while held) */
+            q.glt = (uint32_t)clamp(t->p[P_AHOLD], 0, 127);
+            q.afl = (uint32_t)clamp(t->p[P_FRNG], 0, 127);
+        }
         cx[0].dens = (int8_t)clamp(t->p[P_FDEN] + FS_DEN[sec] + f->gden + (int32_t)bars * 14, -64, 64);
         cx[0].range = (int8_t)q.rng;
         cx[0].notes = (uint8_t)(f->mut & FM_NOTES);
         cx[0].seed = q.seed;
         cx[0].mask = (uint8_t)m;
+        cx[0].dl = df ? &dl : 0;
         for (i = a; i < b; i++) {
             P[i] = func_tp(f, &q, P[i]);
             if (q.rng) {                                /* RANGE on w: the step's octave */
@@ -163,6 +214,12 @@ static __attribute__((noinline)) uint32_t func_run(track_t *t, voice_t *v, const
         if (pb && r1 != r0) fn_rate(P + a, PB + a, b - a, r1);   /* (func-rate) B on its own RATE, */
         if (pb && ob) for (i = a; i < b; i++) WB[i] = ob > 0 ? W[i] << ob : W[i] >> -ob;   /* its octaves */
         if (r0 != 3u) fn_rate(P + a, P + a, b - a, r0);   /* A on its own */
+        if (df) {                                       /* (v1.2b2 DRUM-F) a step's or a pad's hits: from here */
+            for (k = 0; k < 4u; k++)
+                if (df_req[tr] >> k & 1u) df_hit[tr][k] = P[a] + 1u;
+            df_req[tr] = 0;
+            memcpy(dl.hit, df_hit[tr], sizeof dl.hit);
+        }
         gp = v->ph[1] ? v->ph[1] - 1u : xx << 8;        /* (func-smooth) BLEND (Q8) gliding, an eighth a block */
         {   int32_t dx = (int32_t)(xx << 8) - (int32_t)gp; gp = dx >> 3 ? gp + (uint32_t)(dx >> 3) : xx << 8; v->ph[1] = gp + 1u; }
         g[0] = gp < 43u * 256u || !pb ? 32768u : ((127u << 8) - gp) * 387u >> 8;   /* BLEND: A full to a third, both 3/4
@@ -225,6 +282,8 @@ static void func_apply(uint32_t tr, uint32_t ev)
 {
     fp_t *f = &fp_st[tr];
     if (ev <= 5u) f->sreq = (uint8_t)ev;
+    else if (ev <= 12u && trk[tr].eng_req == ENGI_DRUMF) df_req[tr] |= (uint8_t)(1u << (ev - 6u) % 4u);   /* (v1.2b2 DRUM-F:
+                                                         * the root's keys its pads, KICK SNARE HAT PERC, KICK SNARE HAT) */
     else if (ev <= 12u) { f->dreq = (uint8_t)(ev - 5u); f->dsemi = (int8_t)clay_degree(&trk[tr], ev - 6u); }
     else if (ev == 17u) { f->mut = f->mute = f->mreq = f->mpf = 0; f->sreq = f->dreq = 1; f->dsemi = 0; }
     else if (ev <= 16u) func_mkey(tr, ev, 1);

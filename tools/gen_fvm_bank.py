@@ -108,6 +108,13 @@ def waves():
     assert [int(n) for n, _ in w] == list(range(16)), [n for n, _ in w]
     return [t for _, t in w]
 
+def drumf():
+    """(v1.2b2) DRUM-F's 16 recipes, eng_lofi.c's '#define DRUMF_Dnn_TEXT "..."' (not compiled), in its order"""
+    r = [(m.group(1), m.group(2).encode().decode("unicode_escape"))
+         for m in re.finditer(r'^#define DRUMF_D(\d\d)_TEXT "((?:[^"\\]|\\.)*)"', LOFI.read_text(), re.M)]
+    assert [int(n) for n, _ in r] == list(range(1, 17)), [n for n, _ in r]
+    return [t for _, t in r]
+
 def byte_forms():
     src = LOFI.read_text()
     start = src.index("uint32_t lofi_byte(")
@@ -266,6 +273,8 @@ def main():
         wav = waves()
         allf = [("B", s) for s in byte] + [("F", s) for s in FLOAT] + [("U", s) for (_, _, s) in FB] + [("R", s) for _, s in rec]
         allf += [("W", s) for s in wav]                     # (v1.2b2) WAVE's, after the recipes (FVM_WAVE0)
+        dfr = drumf()
+        allf += [("D", s) for s in dfr]                     # (v1.2b2) DRUM-F's, after WAVE's (FVM_DRUMF0)
         assert len(allf) < 255, "fvm_txi: 1 + a formula's number in a byte"
         assert all(re.fullmatch(r"[A-Z0-9 ]{1,9}", nm) for nm, _, _ in FB), "BANK's names: the S face's, 9 at most"
         allf_g[0] = allf
@@ -281,7 +290,7 @@ def main():
                 f"#define FVM_NRECIPE {len(rec)}u\n")
         f.write(f"#define FB_NPITCH {[n for n, _, _ in FB].index('KICK')}u            /* (the pitched first: keys, basses, leads, textures) */\n")
         f.write(f"#define FVM_WAVE0 {2 * len(byte) + len(FB) + len(rec)}u            /* (v1.2b2) WAVE's 16 (eng_wave.c WAVE_Wnn_TEXT) from here */\n"
-                f"#define FVM_NWAVE {len(wav)}u\n#define FVM_NTAIL {len(allf) - 2 * len(byte) - len(FB)}u           /* (the recipes and what follows them: the block's first) */\n")
+                f"#define FVM_NWAVE {len(wav)}u\n#define FVM_DRUMF0 {2 * len(byte) + len(FB) + len(rec) + len(wav)}u           /* (v1.2b2) DRUM-F's 16 recipes (eng_lofi.c DRUMF_Dnn_TEXT) from here */\n#define FVM_NDRUMF {len(dfr)}u\n#define FVM_NTAIL {len(allf) - 2 * len(byte) - len(FB)}u           /* (the recipes and what follows them: the block's first) */\n")
         f.write(f"#define FVM_NTEXT {len(allf)}u\n#define FVM_ZRAW {len(raw_b)}u\n#define FVM_ZW {ZW}u\n")
         f.write(f"/* (v1.1b12 flash diet) {len(allf)} texts, {len(raw_b)} B, each ended by its 0, packed to {len(z)} B as one\n"
                 f" * tools/bzblk.py block (boot_bz.h's format) whose matches reach {ZW} B back at most: fvm_bank_to unpacks it from\n"

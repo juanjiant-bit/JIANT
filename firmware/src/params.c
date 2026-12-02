@@ -80,7 +80,7 @@ static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", 
 #define PN_MDST "OFF\0" "PITCH\0" "CUT\0" "SHP\0" "AMP\0" "PAN\0" "DIST\0" "CHO\0" "DLY\0" "REV\0" "L.RATE\0" "L.PIT\0" "E1\0" "E2\0" "E3\0" "E4\0" "E5\0" "E6\0" "E7\0" "E8\0" "CLIP\0" "PNCH\0" "D.TIM\0" "D.FB\0" "D.TON\0" "D.MIX\0" "R.SIZ\0" "R.DMP\0" "C.RAT\0" "C.DEP\0" "F.CUT\0" "LEVEL\0" "LIFE\0" "M1 AMT\0" "M1 DEC\0" "M2 AMT\0" "M2 DEC\0" "M3 AMT\0" "M3 DEC\0" "GAIN\0" "M4 DEC\0" "DENS\0" "SWING\0" "CMPLX\0" "RANGE\0"   /* (funcplay) FUNC's GROOVE */   /* (BYTE 0.17: FORM's modulators, mod.c FORM_XDST) */   /* (0.7.0) the FX buses'
                                                          * globals (DELAY TIME FDBK TONE MIX, REVERB SIZE DAMP, CHORUS RATE
                                                          * DEPTH): mod.c macro_master, fx.c GFX() */
-#define PN_ENGNAME "ANALOG\0" "-\0" "PHASE\0" "MATH\0" "-\0" "VOICE\0" "-\0" "WHEEL\0" "STRING\0" "-\0" "DRUM\0" "WEST\0" "FM6\0" "ADD\0" "ANIMAL\0" "EXT\0" "FORM\0" "HIVE\0" "FUNC\0"   /* (JIANT: SAMPLE 4, GRAIN 8, SLICE 13 retired; 0.8.3 ANIMAL;
+#define PN_ENGNAME "ANALOG\0" "-\0" "PHASE\0" "MATH\0" "-\0" "VOICE\0" "-\0" "WHEEL\0" "STRING\0" "-\0" "DRUM\0" "WEST\0" "FM6\0" "ADD\0" "ANIMAL\0" "EXT\0" "FORM\0" "HIVE\0" "FUNC\0" "DRUM-F\0"   /* (JIANT: SAMPLE 4, GRAIN 8, SLICE 13 retired; 0.8.3 ANIMAL;
                                                          * 0.9.9-snd5 STRING ADD; V10.7.36 WEST, NOISE's 11) */
 #define PN_DKEYMODE "CLASSIC\0" "EXTENDED\0"
 #define PN_TRKS "4\0" "6\0"
@@ -134,7 +134,7 @@ static const char PNB[] = PN_DTIME PN_HPROG PN_LSYNC PN_AMODE PN_SCALE PN_DTYPE 
 #define N_APDIV_N 8u
 #define N_MSRC_N 33u
 #define N_MDST_N 45u
-#define N_ENGNAME_N 19u
+#define N_ENGNAME_N 20u
 #define N_HPROG_N 56u
 #define N_LWAVE_N 5u
 #define N_LWAVE6_N 6u
@@ -422,6 +422,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
     const engine_t *en = ENGINES[eng_idx(t->eng_req)];   /* (filters2: once) */
     if (id == MOT_DJF)                                /* (0.9.1) a DJ FILTER record (motion.c): the global's */
         return &GP[G_DJF];
+    if (en == &ENG_DRUMF && drumf_pdesc(id))          /* (v1.2b2) DRUM-F's lanes and FEEL, in slots of its own */
+        return drumf_pdesc(id);
     if (en == &ENG_HIVE) {                            /* (v1.1b9) its STRIKE TUNE TIME HOLD */
         uint32_t k;
         for (k = 0; k < 4u; k++)
@@ -451,7 +453,7 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         ab = *lofi_desc(t, 2u); ab.label = "ALGO B";
         return &ab;
     }
-    if (en == &ENG_FUNC && func_pdesc(id))            /* (funcplay) FUNC's GROOVE and LAYERS (core.h P_FDEN ..) */
+    if ((en == &ENG_FUNC || en == &ENG_DRUMF) && func_pdesc(id))   /* (funcplay) FUNC's GROOVE and LAYERS (core.h P_FDEN ..) */
         return func_pdesc(id);
     if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
         const engine_t *e = en;
@@ -492,7 +494,9 @@ static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
     if (id == P_GAIN && e == ENGI_FORM)                 /* (gainall) a FORM part's RATE B there (eng_form.c P_FRB), as stored */
         return &HUM_DESC[2];
-    if (e == ENGI_FUNC && func_pdesc(id))             /* (funcplay) DENSITY RANGE bipolar: a FUNC part's ranges */
+    if (e == ENGI_DRUMF && drumf_pdesc(id))           /* (v1.2b2) DRUM-F's own */
+        return drumf_pdesc(id);
+    if (ENG_FN(e) && func_pdesc(id))                  /* (funcplay) DENSITY RANGE bipolar: a FUNC part's ranges */
         return func_pdesc(id);
     return id >= P_E0 ? &ENGINES[e]->edit[id - P_E0] : &TP[id];
 }
@@ -1192,6 +1196,13 @@ static const page_t PAGES[] = {
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E5, P_E3, P_E7}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_HVTCH, P_E4, P_E6, P_HVHOLD}},
     {"MOTION", FAM_EDIT, SC_TRACK, GR_NONE, {P_LRATE, P_LD_SHP, P_LD_FLT, P_ED_FLT}},
+    /* (v1.2b2) DRUM-F's lanes, each its LEVEL (A B C D) TUNE DECAY SWEEP (SNAP, METAL), and FEEL: GLITCH HUMAN ACCENT COLOR
+     * (eng_lofi.c DRUMF_PX; ui.c page_visible: its alone), after the rows before (their indices kept) */
+    {"KICK", FAM_EDIT, SC_TRACK, GR_NONE, {P_E2, P_LN1, P_LN2, P_LN3}},
+    {"SNARE", FAM_EDIT, SC_TRACK, GR_NONE, {P_E3, P_LN4, P_LN5, P_LN6}},
+    {"HAT", FAM_EDIT, SC_TRACK, GR_NONE, {P_E4, P_ARATE, P_AOCT, P_AGATE}},
+    {"PERC", FAM_EDIT, SC_TRACK, GR_NONE, {P_E5, P_ASWING, P_APROB, P_AORDER}},
+    {"FEEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_AHOLD, P_KEY, ID_FM0 + 6u, ID_FM0 + 3u}},   /* (COLOR: MOTION's, the same) */
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
 #define STAGE_PAGE(pg) (FELUCCA_ENVX && (pg)->graph == GR_STAGE)   /* (V10.7.32: ENV > STAGE out, core.h) */

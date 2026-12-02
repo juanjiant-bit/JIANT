@@ -690,7 +690,7 @@ BTAPP_FN static int mod_dst_ok(const track_t *t, uint32_t d)
     if (d == MD_CUT) {
     }
     if (d == MD_SHP && e == ENGI_DRUM) return 0;
-    if (d >= MD_FX1) return e == ENGI_FUNC;              /* (funcplay) FUNC's GROOVE */
+    if (d >= MD_FX1) return ENG_FN(e);                   /* (funcplay) FUNC's GROOVE; (v1.2b2) DRUM-F's */
     if (d >= MD_X1) return d == MD_GAIN && e != ENGI_DRUM;   /* (FORM's own: retired, DRONE CLAY routes the matrix's;
                                                          * gainall: its RATE B's, a synth's GAIN) */
     if (d == MD_PITCH && e == ENGI_DRUM) return 0;
@@ -713,7 +713,7 @@ BTAPP_FN static int mod_dst_offer_bt(const track_t *t, uint32_t d)
  * packages retain the generic selector; never call an unmatched segment. */
 static int mod_dst_offer(const track_t *t, uint32_t d)
 {
-    return bt_hw_seg() ? mod_dst_offer_bt(t, d) : d < MD_X1 || (d >= MD_FX1 && d < MD_N && eng_idx(t->eng_req) == ENGI_FUNC);
+    return bt_hw_seg() ? mod_dst_offer_bt(t, d) : d < MD_X1 || (d >= MD_FX1 && d < MD_N && ENG_FN(eng_idx(t->eng_req)));
 }
 
 /* Bounded, clamped navigation. An old unavailable route survives until edited. */
@@ -747,15 +747,15 @@ BTAPP_FN static const char *mod_dst_name_bt(const track_t *t, int32_t v)
     if (v >= MD_X1) return track_desc(t, mod_param((uint32_t)v))->label;
     if (v == MD_CUT) {
         static const uint8_t CUT_ID[NENGINES] = {P_E4, P_FCUT, P_E2, P_FCUT, P_FCUT, P_E0, P_FCUT, P_FCUT,
-                                                P_FCUT, P_FCUT, P_FCUT, P_E2, P_E2, P_FCUT, P_FCUT, P_FCUT, P_FCUT, P_E5, P_FCUT};   /* (HIVE: BRIGHT; FUNC: the filter's) */
+                                                P_FCUT, P_FCUT, P_FCUT, P_E2, P_E2, P_FCUT, P_FCUT, P_FCUT, P_FCUT, P_E5, P_FCUT, P_FCUT};   /* (HIVE: BRIGHT; FUNC: the filter's) */
         if (e == ENGI_DRUM) return PN_AT(N_MDST, MD_FCUT);
         return track_desc(t, CUT_ID[e])->label;
     }
     if (v == MD_SHP) {
         static const uint8_t SHP_ID[NENGINES] = {P_MORPH, P_MORPH, P_E2, P_MORPH, P_MORPH, P_E4, P_MORPH, P_E6,
-                                                P_E2, P_MORPH, P_MORPH, P_E1, P_MORPH, P_E1, P_MORPH, P_MORPH, P_E3, P_E1, P_E3};   /* (BYTE:
+                                                P_E2, P_MORPH, P_MORPH, P_E1, P_MORPH, P_E1, P_MORPH, P_MORPH, P_E3, P_E1, P_E3, P_E3};   /* (BYTE:
                                                          * WAVE's 13 POS, eng_wave.c wave_part: SHAPE moves POS; was MIX; HIVE's 17 CROSS) */
-        k = e == ENGI_LOFI && t->p[P_E1] >= RW_BYTE ? P_E3 : SHP_ID[e];   /* (FUNC 18: B, as MATH's) */
+        k = e == ENGI_LOFI && t->p[P_E1] >= RW_BYTE ? P_E3 : SHP_ID[e];   /* (FUNC 18, DRUM-F 19: B, as MATH's) */
         return track_desc(t, k)->label;
     }
     return PN_AT(N_MDST, v);
