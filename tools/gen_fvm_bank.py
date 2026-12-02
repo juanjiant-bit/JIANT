@@ -26,6 +26,7 @@ import pathlib, re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LOFI = ROOT / "firmware/src/eng_lofi.c"
+WAVE = ROOT / "firmware/src/eng_wave.c"
 OUT = ROOT / "firmware/src/fvm_bank.c"
 
 E = "(1-(t&2047)/2048.)"
@@ -99,6 +100,13 @@ def recipes():
          for m in re.finditer(r'^#define MATH_FUNC_(\w+)_TEXT "((?:[^"\\]|\\.)*)"$', src, re.M)]
     assert len(r) == 20 and [n for n, _ in r] == [f"F{i:02d}" for i in range(1, 21)], [n for n, _ in r]   # (v1.2: by number)
     return r
+
+def waves():
+    """(v1.2b2, flash) WAVE's 16 formulas, eng_wave.c's '#define WAVE_Wnn_TEXT "..."' (not compiled), in its order"""
+    w = [(m.group(1), m.group(2).encode().decode("unicode_escape"))
+         for m in re.finditer(r'^#define WAVE_W(\d\d)_TEXT "((?:[^"\\]|\\.)*)"', WAVE.read_text(), re.M)]
+    assert [int(n) for n, _ in w] == list(range(16)), [n for n, _ in w]
+    return [t for _, t in w]
 
 def byte_forms():
     src = LOFI.read_text()
@@ -255,7 +263,10 @@ def main():
         # (partstate) one text, each formula ended by its 0: no pointer each (384 B of the image); (funcbank, flash) packed
         # by pairs (FVM_BPE), FUNC's BANK after BYTE's and FLOAT's
         rec = recipes()
+        wav = waves()
         allf = [("B", s) for s in byte] + [("F", s) for s in FLOAT] + [("U", s) for (_, _, s) in FB] + [("R", s) for _, s in rec]
+        allf += [("W", s) for s in wav]                     # (v1.2b2) WAVE's, after the recipes (FVM_WAVE0)
+        assert len(allf) < 255, "fvm_txi: 1 + a formula's number in a byte"
         assert all(re.fullmatch(r"[A-Z0-9 ]{1,9}", nm) for nm, _, _ in FB), "BANK's names: the S face's, 9 at most"
         allf_g[0] = allf
         nb2 = 2 * len(byte)                                  # (the recipes first, BANK's next: the main loop unpacks them
@@ -269,6 +280,8 @@ def main():
         f.write(f"#define FVM_RECIPE0 {2 * len(byte) + len(FB)}u           /* (v1.1b2) FUNC's FORM 1 .. recipes (eng_lofi.c MATH_FUNC_*_TEXT) from here */\n"
                 f"#define FVM_NRECIPE {len(rec)}u\n")
         f.write(f"#define FB_NPITCH {[n for n, _, _ in FB].index('KICK')}u            /* (the pitched first: keys, basses, leads, textures) */\n")
+        f.write(f"#define FVM_WAVE0 {2 * len(byte) + len(FB) + len(rec)}u            /* (v1.2b2) WAVE's 16 (eng_wave.c WAVE_Wnn_TEXT) from here */\n"
+                f"#define FVM_NWAVE {len(wav)}u\n#define FVM_NTAIL {len(allf) - 2 * len(byte) - len(FB)}u           /* (the recipes and what follows them: the block's first) */\n")
         f.write(f"#define FVM_NTEXT {len(allf)}u\n#define FVM_ZRAW {len(raw_b)}u\n#define FVM_ZW {ZW}u\n")
         f.write(f"/* (v1.1b12 flash diet) {len(allf)} texts, {len(raw_b)} B, each ended by its 0, packed to {len(z)} B as one\n"
                 f" * tools/bzblk.py block (boot_bz.h's format) whose matches reach {ZW} B back at most: fvm_bank_to unpacks it from\n"
@@ -295,8 +308,8 @@ def main():
                 "        return i;\n"
                 "    }\n"
                 "    fvm_txi = (uint8_t)(o == fvm_tx ? i + 1u : 0u);\n"
-                "    i = i >= FVM_RECIPE0 ? i - FVM_RECIPE0 : i >= 2u * FVM_NBYTE ? i - 2u * FVM_NBYTE + FVM_NRECIPE : i + FVM_NRECIPE + FB_N;\n"
-                "                                                /* (the block's order: the recipes, BANK's, BYTE's, FLOAT's) */\n"
+                "    i = i >= FVM_RECIPE0 ? i - FVM_RECIPE0 : i >= 2u * FVM_NBYTE ? i - 2u * FVM_NBYTE + FVM_NTAIL : i + FVM_NTAIL + FB_N;\n"
+                "                                                /* (the block's order: the recipes, WAVE's, BANK's, BYTE's, FLOAT's) */\n"
                 "    const uint8_t *s = FVM_BANK_Z;\n"
                 "    uint32_t bb = 0, bm = 0, b, n, last = 1, d = 0, k = 0, len = 0, c;\n"
                 "    int lit = 1;\n"

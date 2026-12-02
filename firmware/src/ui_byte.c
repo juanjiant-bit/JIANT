@@ -26,7 +26,7 @@ static const char *ub_text(const track_t *t, uint32_t *fix)
     uint32_t tr = (uint32_t)(t - trk) % NTRK;
     if (trk_engp(t) == &ENG_WAVE) {
         *fix = 1;
-        return WAVE_BANK[(uint32_t)clamp(p[P_E0], 0, 127) % WAVE_NF];
+        return wave_text((uint32_t)clamp(p[P_E0], 0, 127));
     }
     if (!ENG_IS_MATH(trk_engp(t)))
         return 0;

@@ -221,7 +221,7 @@ static __attribute__((noinline)) void fvm_serve(gq_work_t *w)
         if (!q.pg) continue;
         const char *s = q.src;
         uint32_t n = 0, bad;
-        if ((uintptr_t)s <= 2u * FVM_NBYTE + FB_N) { n = fvm_bank_to((uint32_t)(uintptr_t)s - 1u, fvm_tx); s = fvm_tx; }
+        if ((uintptr_t)s <= FVM_NTEXT) { n = fvm_bank_to((uint32_t)(uintptr_t)s - 1u, fvm_tx); s = fvm_tx; }   /* (v1.2b2: any of the bank's, WAVE's too) */
         else while (s[n]) n++;
         bad = fvm_compile(&w->cc, FVM_FULL(&w->pg), s, n, 0) || w->pg.p.nstate > (q.fl & 15u) ||
               ((q.fl & FVM_AFIX) && w->pg.p.ty != FT_FIX) || w->pg.p.n > q.pg->cap;

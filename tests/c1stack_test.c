@@ -81,7 +81,7 @@ static char tx[256];
 static const char *t_bank(uint32_t i) { fvm_bank_to(2u * FVM_NBYTE + i, tx); return tx; }
 static const char *t_byte(uint32_t i) { fvm_bank_to(i, tx); return tx; }
 static const char *t_float(uint32_t i) { fvm_bank_to(FVM_NBYTE + i, tx); return tx; }
-static const char *t_wave(uint32_t i) { return WAVE_BANK[i]; }
+static const char *t_wave(uint32_t i) { return wave_text(i); }
 static const char *t_deq(uint32_t i) { return DIST_EQ[i]; }
 static const char *t_mac(uint32_t i) { return MAC_FORMS[i]; }
 static const char *t_arp(uint32_t i) { return ARP_EQ[i]; }

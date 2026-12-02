@@ -128,7 +128,7 @@ static void dw_poll_ws(gq_work_t *w)
     if (f == 16u)
         return;
     {
-        const char *tx = WAVE_BANK[f];
+        const char *tx = wave_text(f);   /* (v1.2b2: the bank's, packed) */
         uint32_t n = 0, W[FVM_BLK], T[FVM_BLK] = {0}, y[FVM_BLK];
         fvm_env_t e = {{0}, {0}, w->st};
         while (tx[n]) n++;

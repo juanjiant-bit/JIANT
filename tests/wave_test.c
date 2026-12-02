@@ -193,7 +193,7 @@ int main(int argc, char **argv)
     fvm_prog_init(&pg, pgi, FVM_MAXINS);
     for (f = 0; f < WAVE_NF; f++) {
         fvm_err_t er;
-        const char *s = WAVE_BANK[f];
+        const char *s = wave_text(f);
         if (fvm_compile(&cc, &pg, s, (uint32_t)strlen(s), &er) || pg.ty != FT_FIX) {
             printf("wave: %s: error %u at %u (or not FIX)\n", PN_AT(N_WAVEF, f), er.code, er.pos);
             bad++;

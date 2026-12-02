@@ -4,7 +4,7 @@
  * a position through the table, a warp of the phase, unison, a sub), every piece of it an equation. The table is not
  * stored: each oscillator is a formula f(w, A) of the FVM (fvm.c), w the phase of the cycle in turns and A the
  * position POS (0 .. 1), run a block at a time; moving POS moves through the "frames" the formula draws.
- *   A      the first oscillator's formula (WAVE_BANK)       POS    the position (A in the formula), the matrix's SHAPE
+ *   A      the first oscillator's formula (WAVE_Wnn_TEXT)       POS    the position (A in the formula), the matrix's SHAPE
  *   WARP   the phase bent before the formula: OFF SYNC BEND MIRROR QUANT FM (B into A's phase)        AMT its amount
  *   B      the second oscillator's formula                   MIX    A .. B
  *   DETUNE 0 one voice; up three, spread around the note     SUB    a sine an octave down
@@ -20,26 +20,33 @@
 #define WF_NOFRAMES 0                                /* (tests: the one table at POS, as before frames) */
 #endif
 #define ENGI_WAVE 13u                                /* (the retired ADD's number: engines.c ENGINES[13]) */
-static const char *const WAVE_BANK[] = {
-    "sin(w)",                                        /* SINE */
-    "sin(w+sin(w*2)*A*2)",                           /* FM2: a 2:1 modulator, its index POS */
-    "sin(w+sin(w*(1+floor(A*7)))*A)",                /* FMR: the ratio and the index up with POS */
-    "tri(w*(1+A*7))",                                /* TRISY: a triangle synced up */
-    "saw(w)*(1-A)+sqr(w)*A",                         /* SAWSQ: saw into square */
-    "sat(sin(w)*(1+A*12))",                          /* DRIVE: a sine driven */
-    "sin(w)*sin(w*(2+floor(A*6)))",                  /* RING: ringed with a partial */
-    "sin(sin(w)*(1+A*4))",                           /* FOLD: folded */
-    "sin(w)+sin(w*3)*A/3+sin(w*5)*A/5+sin(w*7)*A/7", /* ODD: odd partials grown */
-    "(sqr(w)-sqr(w+A/2))/2",                         /* PULSE: its width POS */
-    "sin(floor(w*(4+A*28))/(4+A*28))",               /* STEP: a stepped sine, fewer steps down */
-    "fix((int(w*256)^int(A*255))&255)/128-1",        /* BITS: the phase's byte xor POS's */
-    "sin(w*(1+A*15))*(1-saw(w))/2",                  /* FORMT: a synced sine in a window */
-    "rnd(floor(w*(8+A*248)))",                       /* NOISE: a cycle of noise, finer up */
-    "sin(w)*(1-A)+tri(w*2)*A",                       /* SINTR: sine into a triangle an octave up */
-    "sat((sin(w)+sin(w*2+A))*(1+A*3))",              /* SATUR: two partials, phased, saturated */
-};
+/* (v1.2b2, flash) WAVE's 16 formulas: not compiled as they are; tools/gen_fvm_bank.py packs them (each WAVE_Wnn_TEXT, in
+ * this order) into the factory bank after FUNC's recipes (fvm_bank.c FVM_WAVE0): wave_text unpacks one into the main
+ * loop's buffer, the audio asks for its program by the bank's number (FVM_ABANK) as MATH's do */
+#define WAVE_W00_TEXT "sin(w)"   /* SINE */
+#define WAVE_W01_TEXT "sin(w+sin(w*2)*A*2)"   /* FM2: a 2:1 modulator, its index POS */
+#define WAVE_W02_TEXT "sin(w+sin(w*(1+floor(A*7)))*A)"   /* FMR: the ratio and the index up with POS */
+#define WAVE_W03_TEXT "tri(w*(1+A*7))"   /* TRISY: a triangle synced up */
+#define WAVE_W04_TEXT "saw(w)*(1-A)+sqr(w)*A"   /* SAWSQ: saw into square */
+#define WAVE_W05_TEXT "sat(sin(w)*(1+A*12))"   /* DRIVE: a sine driven */
+#define WAVE_W06_TEXT "sin(w)*sin(w*(2+floor(A*6)))"   /* RING: ringed with a partial */
+#define WAVE_W07_TEXT "sin(sin(w)*(1+A*4))"   /* FOLD: folded */
+#define WAVE_W08_TEXT "sin(w)+sin(w*3)*A/3+sin(w*5)*A/5+sin(w*7)*A/7"   /* ODD: odd partials grown */
+#define WAVE_W09_TEXT "(sqr(w)-sqr(w+A/2))/2"   /* PULSE: its width POS */
+#define WAVE_W10_TEXT "sin(floor(w*(4+A*28))/(4+A*28))"   /* STEP: a stepped sine, fewer steps down */
+#define WAVE_W11_TEXT "fix((int(w*256)^int(A*255))&255)/128-1"   /* BITS: the phase's byte xor POS's */
+#define WAVE_W12_TEXT "sin(w*(1+A*15))*(1-saw(w))/2"   /* FORMT: a synced sine in a window */
+#define WAVE_W13_TEXT "rnd(floor(w*(8+A*248)))"   /* NOISE: a cycle of noise, finer up */
+#define WAVE_W14_TEXT "sin(w)*(1-A)+tri(w*2)*A"   /* SINTR: sine into a triangle an octave up */
+#define WAVE_W15_TEXT "sat((sin(w)+sin(w*2+A))*(1+A*3))"   /* SATUR: two partials, phased, saturated */
+#define WAVE_NF FVM_NWAVE
+#define WB(k) FVM_ABANK(FVM_WAVE0 + k##u)
+static const char *const WAVE_BANK[WAVE_NF] = {WB(0), WB(1), WB(2), WB(3), WB(4), WB(5), WB(6), WB(7), WB(8), WB(9), WB(10),
+                                                WB(11), WB(12), WB(13), WB(14), WB(15)};   /* (the bank's numbers, as the
+                                                * audio asks for them: fvm_want; the table where the texts' pointers were) */
+#undef WB
+static const char *wave_text(uint32_t f) { fvm_bank_to(FVM_WAVE0 + f % WAVE_NF, fvm_tx); return fvm_tx; }   /* (the main loop's) */
 /* N_WAVEF: core.h PNE (v1.1b7) */
-#define WAVE_NF (sizeof WAVE_BANK / sizeof WAVE_BANK[0])
 _Static_assert(WAVE_NF == 16u, "WAVE: a name a formula (N_WAVEF's 16)");
 /* (waveframes) and the spectral warps, drawn into the frames (wf_spec: nothing a sample): SMEAR each harmonic's level
  * smeared into the ones above it, SKEW the harmonics pulled up (the spectrum stretched, its fundamental kept), SHEPARD the

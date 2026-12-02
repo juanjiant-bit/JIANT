@@ -268,7 +268,7 @@ int main(int argc, char **argv)
         CALLGRIND_ZERO_STATS;
         for (r = 0; r < 3u; r++)
             for (k = 0; k < WAVE_NF + FVM_NBYTE + FVM_NFLOAT; k++) {
-                const char *f = k < WAVE_NF ? WAVE_BANK[k] : k < WAVE_NF + FVM_NBYTE ? fvm_bank(0u, k - WAVE_NF)
+                const char *f = k < WAVE_NF ? wave_text(k) : k < WAVE_NF + FVM_NBYTE ? fvm_bank(0u, k - WAVE_NF)
                               : fvm_bank(1u, k - WAVE_NF - FVM_NBYTE);
                 fvm_err_t er;
                 CALLGRIND_TOGGLE_COLLECT;
