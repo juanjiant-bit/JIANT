@@ -106,8 +106,8 @@ static struct {
 } sec_stage __attribute__((section(".lowbuf")));
 /* Optional section extensions live in the pool; LOWBUF has no room for formula text. */
 static struct {
-    char text[8][DX_TEXT]; uint8_t form[8], snd[8], lay[8], mot[4], tone, hands;
-    int8_t fmod[8][DFM_N]; uint8_t voices[NTRK];
+    uint8_t snd[8], lay[8], mot[4], tone, hands;   /* (v1.2b2: DRUM-X's formula lanes' text, form, fmod gone) */
+    uint8_t voices[NTRK];
 } sec_extra __attribute__((section(".pool")));
 static uint8_t sec_stage_fit[NTRK] __attribute__((section(".pool")));   /* (0.6.78: app.ld LOWBUF) */
 /* (V10.6z8, a GENE user: "I change the instruments and at the end of the phrase they go back") a sound the player

@@ -58,7 +58,7 @@ static const char NM_LIB[] = "nw(n)\0sw(n)\0pl(n,d)\0ss(n,d)\0hm(n,k)\0fm(n,r,i)
 #define nm_lib nm.fpos                                 /* (the call KNOB 3 shows: the error's place's byte while there is none) */
 static int name_on(void) { return nm.kind != NK_NONE; }
 static int nm_formula(void){return nm.kind==NK_DX_FORM||nm.kind==NK_FUNC;}
-static uint32_t nm_len_max(void) { return nm.kind==NK_FUNC ? NM_MAX : nm.kind==NK_DX_FORM ? DX_TEXT-1u : NM_LEN; }
+static uint32_t nm_len_max(void) { return nm.kind==NK_FUNC ? NM_MAX : nm.kind==NK_DX_FORM ? 63u : NM_LEN; }
 static void name_close(void)
 {
     if (nm.kind)

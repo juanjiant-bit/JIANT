@@ -1698,13 +1698,6 @@ static __attribute__((noinline)) void gen_kit(track_t *t)
 {
     const gkit_t *k = &KIT[gs.g->kit];
     uint32_t l, i;
-    memcpy(dx_form, DX_FORM_DEF, sizeof dx_form);
-    memset(dx_fmod, 0, sizeof dx_fmod);
-    for (l=0;l<8;l++) {
-        dx_fmod[l][DFM_BEND]=(int8_t)(l==DV_KICK?gs.energy/10:gs.complex/4);
-        dx_fmod[l][DFM_CRUSH]=(int8_t)(gs.complex>70 && l>=DV_HATC?2:0);
-    }
-    memset(dx_text, 0, sizeof dx_text); memset(dx_fid, 0, sizeof dx_fid);
     for (l = 0; l < 8u; l++) {
         const dx_lane_t *D = &DX_KIT_DEF[l];
         dx_lane_t *L = &dx_kit[l];

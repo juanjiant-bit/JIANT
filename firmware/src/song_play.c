@@ -14,7 +14,6 @@ static uint32_t snd_sig(uint32_t k)
     const track_t *t = &trk[k];
     uint32_t h = 0, j;
     if (k >= NTRK) {
-        h=as_mix(h,dx_text,sizeof dx_text);h=as_mix(h,dx_form,sizeof dx_form);h=as_mix(h,dx_fmod,sizeof dx_fmod);
         h=as_mix(h,dx_snd,sizeof dx_snd);h=as_mix(h,dx_lay,sizeof dx_lay);
         return as_mix(h, dx_kit, sizeof dx_kit);
     }
@@ -82,8 +81,6 @@ static void sec_apply(void)
     motion = sec_stage.motion;
     if (!pst_keep(NTRK, m) && (m == PST_OVER || !snd_own(NTRK))) {
         pst_swap(dx_kit, sec_stage.dx, sizeof dx_kit);
-        memcpy(dx_text,sec_extra.text,sizeof dx_text);memcpy(dx_form,sec_extra.form,sizeof dx_form);
-        memcpy(dx_fmod,sec_extra.fmod,sizeof dx_fmod);memset(dx_fid,0,sizeof dx_fid);
         memcpy(dx_snd,sec_extra.snd,sizeof dx_snd);memcpy(dx_lay,sec_extra.lay,sizeof dx_lay);
         memcpy(dx_mot,sec_extra.mot,sizeof dx_mot);dx_tone=sec_extra.tone;dx_hands=sec_extra.hands&15u;dx_glue=sec_extra.hands>>4;
     }

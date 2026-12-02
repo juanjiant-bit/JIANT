@@ -122,7 +122,6 @@ typedef struct {
                                                 * block, 0 before */
     uint8_t dx_snd[8];                         /* (0.6.48) its sounds' SENDs (eng_drum.c): FUNC's 'D' 'S' block, 0 before */
     uint8_t dx_lay[8];                         /* (0.6.49) its sounds' LAYER, FEEDBK (drumx_voice.c): 'D' 'L', 0 before */
-    uint8_t dx_form[8];                        /* (JIANT BYTE) its sounds' formulas (drumx_voice.c dx_form): 'D' 'F', 0 before */
     dw_lane_t dw[8];                           /* (DRUM-W) its sounds' tables, scans, noises, ticks (drumx_voice.c dw_kit): 'D' 'W' */
     uint8_t voice_limit[NTRK];                 /* VL tail: per-track voice budget */
     uint8_t clay[NTRK][CLAY_NF];                  /* (BYTE) DRONE CLAY's settings (eng_form.c CL_*, clay.c clay_pack): 'C' 'L'
@@ -130,8 +129,6 @@ typedef struct {
                                                 * first layout's, clay_from_v1) */
     uint8_t clay_rec[NTRK][CLAY_RN];           /* (BYTE) its recorded loop (clay.c clay_rec): 'C' 'R', a block a track ON
                                                 * with one (none: empty) */
-    char dx_text[8][DX_TEXT];                 /* DU: editable bounded formula text per instrument */
-    int8_t dx_fmod[8][DFM_N];                 /* DQ tail extension: RATE/BEND/CRUSH, absent = exact bypass */
     uint8_t mac_form[4];                       /* (JIANT BYTE) the macros' equations (mod.c macro_f): 'M' 'F', 0 before */
     uint8_t fugue[NTRK][3][2];                 /* (0.6.52) SEQ > FUGUE's heads (fugue.c): RATE | DIR << 4, INTERVAL (int8);
                                                 * FUNC's 'F' 'G' block, none before */
@@ -282,6 +279,7 @@ static __attribute__((noinline)) uint32_t proj_ott_on(const project_t *q)
  * 0); b 0: only counted; the next pos. proj_get: such a block at b + pos within room into d; the next pos (none: pos) */
 #define PB(a, c) ((uint32_t)(a) | (uint32_t)(c) << 8)
 #define PB_ANY 2u
+static const uint8_t PROJ_Z[24];                        /* (v1.2b2) the retired blocks' zeros */
 static __attribute__((noinline)) uint32_t proj_blk(uint8_t *b, uint32_t pos, uint32_t t, const void *p, uint32_t n, uint32_t on)
 {
     if (on == PB_ANY)
@@ -657,7 +655,7 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->dx_snd, sizeof q->dx_snd, PB_ANY);   /* (0.6.48) the SENDs' block, when one is set */
     n = proj_blk(0, n, 0, q->dx_lay, sizeof q->dx_lay, PB_ANY);   /* (0.6.49) the LAYERs' */
     n += 2u + sizeof q->dw;                             /* (DRUM-W) the tables': always */
-    n += 2u + sizeof q->dx_form;                        /* (JIANT BYTE) the formulas': always (a kit of all-oscillator
+    n += 2u + 8u;                                       /* (JIANT BYTE) the formulas': always (a kit of all-oscillator
                                                          * lanes is a choice; absent reads as the floatbeat factory) */
     n = proj_blk(0, n, 0, q->mac_form, sizeof q->mac_form, PB_ANY);   /* (JIANT BYTE) the macros' equations' */
     n = proj_blk(0, n, 0, q->fugue, sizeof q->fugue, (uint32_t)proj_fg_used(q));   /* (0.6.52) FUGUE's */
@@ -681,9 +679,8 @@ static uint32_t proj_packed_size(const project_t *q)
         if (q->fit[t]) { n += 2u + NTRK; break; }
     n = proj_blk(0, n, 0, q->split, sizeof q->split, PB_ANY);
     n = proj_blk(0, n, 0, q->scpat, sizeof q->scpat, PB_ANY);
-    n += 2u + sizeof q->dx_fmod;
+    n += 2u + 24u;                                      /* (v1.2b2: DRUM-X's lanes' 'D' 'Q' and 'D' 'U', zeros) */
     n += 10u + 2u + NTRK;
-    for (i = 0; i < 8u; i++) n += str_len(q->dx_text[i]);
     n += proj_xm((project_t *)(uintptr_t)q, 0, 0, 0);   /* (V10.7.30) BALANCE, NOISE; (V10.7.33) CRUSH */
     n = proj_blk(0, n, 0, q->ott, sizeof q->ott, proj_ott_on(q));   /* (BYTE ott) */
     n = proj_blk(0, n, 0, q->gt, sizeof q->gt, PB_ANY) + 2u;   /* (v1.1b7) GATE; (v1.1b9) 'H' 'V' */
@@ -787,7 +784,8 @@ static int proj_pack(project_store_t *out, const project_t *q)
         b[pos++] = (uint8_t)(clamp(q->g[G_SLMODE + i], -64, 127) + 64);
     pos = proj_blk(b, pos, PB('D', 'S'), q->dx_snd, sizeof q->dx_snd, PB_ANY);   /* (0.6.48) the kit's SENDs, when one is set */
     pos = proj_blk(b, pos, PB('D', 'L'), q->dx_lay, sizeof q->dx_lay, PB_ANY);   /* (0.6.49) its LAYERs and FEEDBKs */
-    pos = proj_blk(b, pos, PB('D', 'F'), q->dx_form, sizeof q->dx_form, 1u);   /* (JIANT BYTE) its formula lanes */
+    pos = proj_blk(b, pos, PB('D', 'F'), PROJ_Z, 8u, 1u);   /* (JIANT BYTE) its formula lanes: (v1.2b2) none since DRUM-W,
+                                                         * zeros for the firmware before (it reads on past them) */
     pos = proj_blk(b, pos, PB('D', 'W'), q->dw, sizeof q->dw, 1u);   /* (DRUM-W) its tables */
     pos = proj_blk(b, pos, PB('M', 'F'), q->mac_form, sizeof q->mac_form, PB_ANY);   /* (JIANT BYTE) the macros' equations */
     pos = proj_blk(b, pos, PB('F', 'G'), q->fugue, sizeof q->fugue, (uint32_t)proj_fg_used(q));   /* (0.6.52) FUGUE's heads */
@@ -855,12 +853,8 @@ static int proj_pack(project_store_t *out, const project_t *q)
     pos = proj_blk(b, pos, PB('S', 'P'), q->scpat, sizeof q->scpat, PB_ANY);   /* (V10.6k) SCENE's patterns (the last) */
     pos += proj_xm((project_t *)(uintptr_t)q, b, pos, 0);   /* (V10.7.30) BALANCE, NOISE (firmware before: the last);
                                                          * (V10.7.33) CRUSH after them */
-    pos = proj_blk(b, pos, PB('D', 'Q'), q->dx_fmod, sizeof q->dx_fmod, 1u);
-    b[pos++] = 'D'; b[pos++] = 'U';
-    for (i = 0; i < 8u; i++) {
-        uint32_t n = str_len(q->dx_text[i]);
-        b[pos++] = (uint8_t)n; memcpy(b + pos, q->dx_text[i], n); pos += n;
-    }
+    pos = proj_blk(b, pos, PB('D', 'Q'), PROJ_Z, 24u, 1u);   /* (v1.2b2: DRUM-X's lanes' modifiers and texts, none) */
+    pos = proj_blk(b, pos, PB('D', 'U'), PROJ_Z, 8u, 1u);
     b[pos++] = 'V'; b[pos++] = 'L';
     for (i=0;i<NTRK;i++) b[pos++] = (uint8_t)clamp(q->voice_limit[i] ? q->voice_limit[i] : NVOICE,1,NVOICE);
     for (t = 0; t < NTRK; t++)                          /* (BYTE) DRONE CLAY, a track ON: after VL (before it, the reading
@@ -1109,10 +1103,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     memset(q->dx_lay, 0, sizeof q->dx_lay);
     pos = proj_get(q->dx_snd, b, pos, room, PB('D', 'S'), sizeof q->dx_snd);   /* (0.6.48) the kit's SENDs */
     pos = proj_get(q->dx_lay, b, pos, room, PB('D', 'L'), sizeof q->dx_lay);   /* (0.6.49) its LAYERs */
-    memcpy(q->dx_form, DX_FORM_DEF, sizeof q->dx_form); /* (absent: the floatbeat factory) */
-    pos = proj_get(q->dx_form, b, pos, room, PB('D', 'F'), sizeof q->dx_form);   /* (JIANT BYTE) its formulas */
-    for (i = 0; i < sizeof q->dx_form; i++)
-        if (q->dx_form[i] > DX_NFORM && q->dx_form[i] != DX_USER) q->dx_form[i] = 0;
+    if (proj_at(b, pos, room, 10u, PB('D', 'F'))) pos += 10u;   /* (JIANT BYTE) DRUM-X's formula lanes: (v1.2b2) gone, skipped */
     memcpy(q->dw, DW_DEF, sizeof q->dw);                /* (DRUM-W; absent: the factory kit's) */
     pos = proj_get(q->dw, b, pos, room, PB('D', 'W'), sizeof q->dw);
     for (i = 0; i < 8u; i++)                            /* (in range: a stored value never indexes past a name) */
@@ -1216,27 +1207,12 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     memset(q->scpat, 0, sizeof q->scpat);
     pos = proj_get(q->scpat, b, pos, room, PB('S', 'P'), sizeof q->scpat);   /* (V10.6k) */
     pos += proj_xm(q, b, pos, room);
-    memset(q->dx_fmod, 0, sizeof q->dx_fmod);
-    if (pos + 2u <= room && b[pos] == 'D' && b[pos + 1u] == 'Q') {
-        if (pos + 2u + sizeof q->dx_fmod > room) return 0;
-        memcpy(q->dx_fmod, b + pos + 2u, sizeof q->dx_fmod);
-        for (i = 0; i < 8u; i++) {
-            q->dx_fmod[i][DFM_RATE] = (int8_t)clamp(q->dx_fmod[i][DFM_RATE], -24, 24);
-            q->dx_fmod[i][DFM_BEND] = (int8_t)clamp(q->dx_fmod[i][DFM_BEND], 0, 127);
-            q->dx_fmod[i][DFM_CRUSH] = (int8_t)clamp(q->dx_fmod[i][DFM_CRUSH], 0, 12);
-        }
-    }
-    if (pos + 2u <= room && b[pos] == 'D' && b[pos + 1u] == 'Q') pos += 2u + sizeof q->dx_fmod;
-    memset(q->dx_text, 0, sizeof q->dx_text);
-    if (pos + 2u <= room && b[pos] == 'D' && b[pos + 1u] == 'U') {
+    if (proj_at(b, pos, room, 26u, PB('D', 'Q'))) pos += 26u;   /* (v1.2b2) DRUM-X's lanes' modifiers and texts: skipped */
+    if (proj_at(b, pos, room, 2u, PB('D', 'U'))) {
         pos += 2u;
         for (i = 0; i < 8u; i++) {
-            uint32_t n;
-            if (pos >= room) return 0;
-            n = b[pos++];
-            if (n >= DX_TEXT || pos + n > room) return 0;
-            memcpy(q->dx_text[i], b + pos, n); pos += n;
-            if (str_len(q->dx_text[i]) != n) return 0;
+            if (pos >= room || b[pos] >= 64u || pos + 1u + b[pos] > room) return 0;
+            pos += 1u + b[pos];
         }
     }
     memset(q->voice_limit, NVOICE, sizeof q->voice_limit);
@@ -1300,7 +1276,6 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     }
     (void)hvm;
     if (!dbf) q->dwt = DW_KTONE_DEF;                    /* (no 'D' 'B': the kit's TONE its default) */
-    for (i = 0; i < 8u; i++) if (q->dx_form[i] == DX_USER && !q->dx_text[i][0]) q->dx_form[i] = 0;
     proj_new_tracks(q, nt);                             /* (a FUNC of fewer tracks: the rest at power-on) */
     for (t = nt; t < NTRK; t++)
         memset(q->fm6[t], 0, FM6_PACKED);
@@ -1525,9 +1500,6 @@ static void project_capture(project_t *p)
     memcpy(p->dx_lay, dx_lay, sizeof p->dx_lay);        /* (0.6.49) */
     memcpy(p->dw, dw_kit, sizeof p->dw);                /* (DRUM-W) */
     p->dwt = dw_ktone;                                  /* (FEEDBK) its TONE */
-    memcpy(p->dx_text, dx_text, sizeof p->dx_text);
-    memcpy(p->dx_fmod, dx_fmod, sizeof p->dx_fmod);
-    memcpy(p->dx_form, dx_form, sizeof p->dx_form);     /* (JIANT BYTE) */
     memcpy(p->mac_form, macro_f, sizeof p->mac_form);   /* (JIANT BYTE) */
     {                                                   /* (0.6.52) FUGUE */
         uint32_t a, h;
@@ -1694,9 +1666,6 @@ static void sound_put(project_t *p, uint32_t k)
         memcpy(dx_lay, p->dx_lay, sizeof dx_lay);
         memcpy(dw_kit, p->dw, sizeof dw_kit);
         dw_ktone = (int8_t)clamp(p->dwt, -64, 63);
-        memcpy(dx_text, p->dx_text, sizeof dx_text); memset(dx_fid, 0, sizeof dx_fid);
-        memcpy(dx_fmod, p->dx_fmod, sizeof dx_fmod);
-        memcpy(dx_form, p->dx_form, sizeof dx_form);
     }
     fm1_irq_on();
     if (t == TSEL)
@@ -1772,9 +1741,6 @@ static int project_restore_runtime(const project_t *input)
     memcpy(dx_lay, p->dx_lay, sizeof dx_lay);           /* (0.6.49: its LAYERs) */
     memcpy(dw_kit, p->dw, sizeof dw_kit);               /* (DRUM-W) */
     dw_ktone = (int8_t)clamp(p->dwt, -64, 63);          /* (FEEDBK) its TONE */
-    memcpy(dx_text, p->dx_text, sizeof dx_text); memset(dx_fid, 0, sizeof dx_fid);
-    memcpy(dx_fmod, p->dx_fmod, sizeof dx_fmod);
-    memcpy(dx_form, p->dx_form, sizeof dx_form);        /* (JIANT BYTE: its formula lanes) */
     memcpy(macro_f, p->mac_form, sizeof macro_f);       /* (JIANT BYTE: its macros' equations) */
     fg_load(p);                                         /* (0.6.52: its FUGUE) */
     for (i = 0; i < 4u; i++)
@@ -1938,9 +1904,6 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     memcpy(dx_lay, DX_LAY_DEF, sizeof dx_lay);
     memcpy(dw_kit, DW_DEF, sizeof dw_kit);
     dw_ktone = DW_KTONE_DEF;
-    memset(dx_text, 0, sizeof dx_text); memset(dx_fid, 0, sizeof dx_fid);
-    memset(dx_fmod, 0, sizeof dx_fmod);
-    memcpy(dx_form, DX_FORM_DEF, sizeof dx_form);       /* (JIANT BYTE) every lane its floatbeat */
     memset(macro_f, 0, sizeof macro_f);                 /* (JIANT BYTE) every macro its knob */
     memset(fg_set, 0, sizeof fg_set);                   /* (0.6.52) no FUGUE */
     live_reset();                                       /* (p2) no LIVE modifier (seq_live.c) */

@@ -51,7 +51,6 @@ static uint32_t mid_hash(uint32_t md)                   /* 8 seeds of EXPLORE, R
         }
         for (i = 0; i < sizeof song.g; i++) h = (h ^ ((const uint8_t *)song.g)[i]) * 16777619u;
         for (i = 0; i < sizeof dx_kit; i++) h = (h ^ ((const uint8_t *)dx_kit)[i]) * 16777619u;
-        for (i = 0; i < sizeof dx_fmod; i++) h = (h ^ ((const uint8_t *)dx_fmod)[i]) * 16777619u;
     }
     return h;
 }
@@ -62,7 +61,10 @@ int main(void)
     ui_power_on();
     {   /* MOOD MID: the pieces of the generator before MOOD (c68c3aac), byte for byte; a change to the generator records
          * them again (GEN_MID=1) */
-        static const uint32_t MID[3] = {0x741965bfu, 0x064536cdu, 0xba68c751u};   /* (v1.2b1 recorded again, intended: GEN's
+        static const uint32_t MID[3] = {0x7e910fc3u, 0xe7e003feu, 0xfda11835u};   /* (v1.2b2 recorded again, intended:
+                                                         * DRUM-X's formula lanes' modifiers retired, no more hashed; without
+                                                         * them the pieces of before hash the same; was 0x741965bf 0x064536cd
+                                                         * 0xba68c751) (v1.2b1 recorded again, intended: GEN's
                                                          * retired genres out of RANDOM's draw and EXPLORE's families; HOUSE
                                                          * as it was; was 0x12724c0e 0x03d8a853) (v1.1b9 recorded again, intended: HIVE a
                                                          * pad or texture in about one song of four, gen.c gen_sound; was

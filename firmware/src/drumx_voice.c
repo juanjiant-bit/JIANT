@@ -348,25 +348,9 @@ static dx_lane_t dx_kit[8] __attribute__((section(".data.dx_kit")));            
  * stays out of the harmony); high nibble FEEDBK, the sound's own oscillator fed back (on top of TONE's, the kit's) */
 static uint8_t dx_lay[8] __attribute__((section(".data.dx_lay")));                                /* (V10.6o: no initializer; the power-on and a project set it: the
                                                           * factory kit's, DX_LAY_DEF) */
-/* (JIANT BYTE, phase 4) a formula lane: dx_form[lane] 0 the oscillator as DRUM-X's, 1..DX_NFORM a formula of DX_FORMS for
- * it (SOUND 3's MODE past its 32: ui_dx.c), its time from 0 at each hit: w the turns at the lane's pitch (PITCH, PMOD's
- * sweep on it), t 32 a turn, T the seconds since the hit, A COLOR (0 .. 1), v the hit's velocity. The rest of the lane as
- * ever: DECAY's envelope, the noise and its filter, MORPH between A and B, the SENDs, the group mutes. Stored in the
- * project's 'D' 'F' block (project.c), 0 before. Each lane's program compiled when its formula changes (dx_fprog) */
-static const char *const N_DXFORM[] = {"SINE", "SAT", "FM", "METAL", "BITS", "XOR", "NOISE", "CHIRP", "STEP", "RING",
-                                       "STUT", "FOLD", "CRUSH", "TONE2", "HAT", "BYTE",
-                                       "FKICK", "FSNR", "FCLAP", "FHAT", "FOHAT", "FTOM", "FRIM", "FCOW"};
-#define DX_NFORM (sizeof N_DXFORM / sizeof N_DXFORM[0])
-enum { DFM_RATE, DFM_BEND, DFM_CRUSH, DFM_N };
-/* Per-lane formula modifiers. Zero is an exact bypass, including old projects. */
-static int8_t dx_fmod[8][DFM_N];
-#define DX_USER 255u
-#define DX_TEXT 64u
-static char dx_text[8][DX_TEXT] __attribute__((section(".pool")));
-static uint8_t dx_form[8];                           /* (JIANT BYTE) 0, or 1 + the formula of DX_FORMS */
-/* (JIANT BYTE) the factory: every lane its floatbeat (KICK SNARE CLAP HATC HATO TOM RIM BELL: FKICK .. FCOW) */
-static const uint8_t DX_FORM_DEF[8] = {0};   /* (DRUM-W: none; its tables are the formulas) */
-static uint8_t dx_fid[8];                            /* the formula compiled in dx_fprg (0: none yet) */
+/* (v1.2b2, flash) DRUM-X's formula lanes (JIANT BYTE phase 4: dx_form, dx_text, dx_fmod), silent since DRUM-W, gone: a
+ * project's 'D' 'F' 'D' 'Q' 'D' 'U' blocks are skipped on loading and written as zeros (project.c); their RAM back (1 KB of the
+ * pool: dx_text, the section stage's copy) */
 #define DX_LAY_L(x) ((uint32_t)(x) & 15u)
 #define DX_LAY_FB(x) ((uint32_t)(x) >> 4)
 #define DX_TONE_BP(t) ((uint32_t)(t) & 15u)

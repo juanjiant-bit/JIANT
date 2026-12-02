@@ -693,9 +693,8 @@ static void web_rg_track(project_t *o, const project_t *n, uint32_t k)   /* trac
     if (dr) {                                           /* (a DRUM part: its kit, the project's one kit) */
         memcpy(o->dx, n->dx, sizeof o->dx); o->dx_mute = n->dx_mute; memcpy(o->dx_mot, n->dx_mot, sizeof o->dx_mot);
         o->dx_tone = n->dx_tone; o->dx_hands = n->dx_hands; memcpy(o->dx_snd, n->dx_snd, sizeof o->dx_snd);
-        memcpy(o->dx_lay, n->dx_lay, sizeof o->dx_lay); memcpy(o->dx_form, n->dx_form, sizeof o->dx_form);
-        memcpy(o->dw, n->dw, sizeof o->dw); memcpy(o->dx_text, n->dx_text, sizeof o->dx_text);
-        memcpy(o->dx_fmod, n->dx_fmod, sizeof o->dx_fmod); o->dwt = n->dwt;
+        memcpy(o->dx_lay, n->dx_lay, sizeof o->dx_lay);
+        memcpy(o->dw, n->dw, sizeof o->dw); o->dwt = n->dwt;
     }
     for (i = 0; i < m.count; i++)                       /* its motion records the new ones, the others' as they were */
         if (MOTION_TRK(&m.event[i]) != k) o->motion.event[c++] = m.event[i];
@@ -809,8 +808,7 @@ static void web_rs_part(project_t *S, const project_t *N, const project_t *O)
         memcpy(S->dx, N->dx, sizeof S->dx); memcpy(S->dx_mot, N->dx_mot, sizeof S->dx_mot);
         S->dx_tone = N->dx_tone; S->dx_hands = N->dx_hands;
         memcpy(S->dx_snd, N->dx_snd, sizeof S->dx_snd); memcpy(S->dx_lay, N->dx_lay, sizeof S->dx_lay);
-        memcpy(S->dx_form, N->dx_form, sizeof S->dx_form); memcpy(S->dw, N->dw, sizeof S->dw); S->dwt = N->dwt;
-        memcpy(S->dx_text, N->dx_text, sizeof S->dx_text); memcpy(S->dx_fmod, N->dx_fmod, sizeof S->dx_fmod);
+        memcpy(S->dw, N->dw, sizeof S->dw); S->dwt = N->dwt;
     }
     S->sum = proj_sum(S);
 }
@@ -882,11 +880,7 @@ EXPORT void web_test_heavy(void)
         }
     }
     host_drums(&trk[3]);
-    dx_kit_load(DX_NKIT);                              /* FLOAT KIT, all three modifiers in the native/WASM check */
-    str_cpy(dx_text[0], "sin(w+sin(w*2)*A*2)", DX_TEXT); dx_form[0] = DX_USER; dx_fid[0] = 0;
-    dx_fmod[0][DFM_RATE] = 12;
-    dx_fmod[1][DFM_BEND] = 90;
-    dx_fmod[2][DFM_CRUSH] = 8;
+    dx_kit_load(DX_NKIT);                              /* FLOAT KIT in the native/WASM check */
     trk[3].p[P_E5] = 96; trk[3].p[P_E6] = 80; /* formula MOD ENV + FOLD */
     trk[0].p[P_DTYPE] = 11; trk[0].p[P_DIST] = 48; trk[0].p[P_DTONE] = -32; dnz_v[0] = 36;
     perf_held |= PF_BIT(PF_ATK) | PF_BIT(PF_WOB); /* formula FOLD + phase warp */

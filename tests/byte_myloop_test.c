@@ -26,13 +26,12 @@ static void source(void){
   step_t*b=&trk[1].step[i];memset(b,0,sizeof *b);b->time=i%4?ST_REST:ST_NOTE;b->n=i%4?0:1;b->note[0]=36+i/4*2;b->vel=90+i;
  }
  trk[1].p[P_SSWING]=13;trk[1].p[P_SGATE]=73;voice_limit[1]=3;song.g[G_BPM]=129;song.g[G_SWING]=11;
- str_cpy(dx_text[0],"sin(w*1.5)",DX_TEXT);dx_form[0]=DX_USER;dx_fid[0]=0;dx_fmod[0][DFM_BEND]=27;
  motion_set_event(&trk[1],0,P_FCUT,80);motion_set_event(&trk[1],12,P_FCUT,110);
  life_v[LIFE_AMT]=0;project_capture(&original);
  gp.form=3;gp.genre=1;gp.seed=321;gp.energy=65;gp.complex=60;gp.human=GA_AUTO;gp.swing=GA_AUTO;
  for(unsigned k=0;k<GP_N;k++)gp.amt[k]=GA_AUTO;
 }
-static int same_loop(const project_t*p){return !memcmp(original.t,p->t,sizeof original.t)&&!memcmp(original.dx,p->dx,sizeof original.dx)&&!memcmp(original.dx_text,p->dx_text,sizeof original.dx_text)&&!memcmp(original.dx_fmod,p->dx_fmod,sizeof original.dx_fmod)&&!memcmp(&original.motion,&p->motion,sizeof original.motion)&&original.g[G_BPM]==p->g[G_BPM]&&original.g[G_SWING]==p->g[G_SWING]&&!memcmp(original.voice_limit,p->voice_limit,NTRK);}
+static int same_loop(const project_t*p){return !memcmp(original.t,p->t,sizeof original.t)&&!memcmp(original.dx,p->dx,sizeof original.dx)&&!memcmp(&original.motion,&p->motion,sizeof original.motion)&&original.g[G_BPM]==p->g[G_BPM]&&original.g[G_SWING]==p->g[G_SWING]&&!memcmp(original.voice_limit,p->voice_limit,NTRK);}
 int main(void){
  source();gen_go();printf("MY LOOP state: mode=%u sections=%u rows=%u message=%s / %s\n",live.mode,dice_secs,chain_config.count,ui.msg,ui.msg2);
  bad+=check("MY LOOP creates SONG with four real sections and multiple arrangement rows",live.mode&&dice_secs==15&&chain_config.count>=6);
@@ -46,7 +45,7 @@ int main(void){
  unsigned seen=0,transitions=0,last=99,expected=0;for(unsigned r=0;r<chain_config.count;r++)expected|=1u<<chain_config.row[r].slot;
  for(unsigned b=0;b<600;b++){
   if(chain.row!=last){last=chain.row;transitions++;seen|=1u<<live.cur;
-   if(live.cur==0){ok=dx_form[0]==DX_USER&&!strcmp(dx_text[0],"sin(w*1.5)")&&dx_fmod[0][DFM_BEND]==27&&voice_limit[1]==3;bad+=check("arrangement restores source formula/modifiers/voice limit on A",ok);}
+   if(live.cur==0){ok=voice_limit[1]==3;bad+=check("arrangement restores the source voice limit on A",ok);}
    if(transitions>1&&chain.row==0)break;
   }
   events_block(chain_bar());song_poll();
