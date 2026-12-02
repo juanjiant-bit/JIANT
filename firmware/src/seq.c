@@ -1095,9 +1095,13 @@ static uint8_t rec_at, rec_late;                        /* (0.8.5) the step (pla
  * step's end, the track's GATE (it reaches the next step: 0 at 120 and up, else 15/16). A legato (the next note down
  * before this one is up, rec_legato): held to it, and on LEGATO / UNISON with SLIDE, so it plays back as one envelope
  * gliding (GLIDE's time; 0: SLIDE's ~45 ms) as the keys played it; MONO and POLY retrigger, touching */
-static void rec_len(track_t *t, step_t *s, int32_t e, int32_t l)
+static __attribute__((noinline)) void rec_len(track_t *t, step_t *s, int32_t e, int32_t l)   /* (funcui: out of the
+                                                     * pinned sound, tools/audio_layout.txt) */
 {
     int32_t v = l > 0 ? (e * 16 + l / 2) / l : 16;
+    if (v < 16)                                     /* (funcui, the owner: quantized) toward the whole step (a short one: half
+                                                     * of it) by REC Q */
+        v += ((v >= 6 ? 16 : 8) - v) * clamp(t->p[P_HRQ], 0, 127) / 127;
     s->ctime = (uint8_t)((s->ctime & 7u) | (uint32_t)(v >= 16 ? (t->p[P_SGATE] >= 120 ? 0 : 15) : v < 1 ? 1 : v) << 3);
 }
 static __attribute__((noinline)) void rec_end(track_t *t)
@@ -2887,7 +2891,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
             t->arp_k = 0;
         }
     }
-    if (s->time == ST_REST || (!s->n && !s->hit)) {
+    if (s->time == ST_REST || (!s->n && (!s->hit || func_on(t)))) {   /* (funcui: a FUNC part's hits its own, funcplay.c) */
         seq_release(t);
         return;
     }
@@ -2944,7 +2948,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         uint32_t m2 = hm_ext(t, nn, m);
         for (; m < m2; m++) vv[m] = vv[0];
     }
-    for (i = 0; i < NLANE && !arp; i++)
+    for (i = 0; i < NLANE && !arp && !func_on(t); i++)
         if ((s->hit >> i) & 1u) {
             nn[m] = DRUM_LANE_NOTE[i];
             vv[m] = (uint8_t)((s->acc >> i) & 1u ? 127u : vel);

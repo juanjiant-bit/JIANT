@@ -446,7 +446,7 @@ Mientras mantenés un botón, las teclas y las perillas cambian de función y un
   grupos del kit (KICK, SNARE, HAT, PERC), **F4** TAP tempo, **G4** UNDO.
 - **SCL**: las teclas fijan la tónica.
 - **SEQ** (SEQ TOOLS): herramientas de la secuencia; **G5** CLR STEP.
-- **REC**: CLEAR, CLICK, REC Q.
+- **REC**: CLEAR, CLICK, UNDO, REC Q, **C4** QUANT.
 - **SAVE**: tocar y guardar partes en vivo (ver [ARRANGE](#tocar-partes-en-vivo-capa-save)); **C5** NAME.
 - **LFO** (MACRO): KNOB 1–4 son M1–M4; **F3** tira rutas de macro nuevas, **G3** las borra.
 - **FX**: los punch-in (ver [Tocar en vivo](#12-tocar-en-vivo)).
@@ -679,15 +679,25 @@ ks((fix(t*(t>>5|t>>8)&255)/128-1)*((t&8191)<64),40,.995);}` (cuerda golpeada por
   la tonalidad de SCALE y el acorde de HARMONY.
 - **MOTION**: la fórmula mueve su estéreo y su timbre según lo que toca (sus golpes, su altura, sus cuatro compases).
   Las mismas fuentes, **FN HIT**, **FN NOTE** y **FN BAR**, están en la matriz.
-- **Las teclas** (con KEYS en ON, la pista FUNC elegida, en RUN PLAY sonando o FREE): las blancas 1–5 **INTRO, GROOVE,
-  BUILD, DROP, BREAK** en el compás siguiente; las blancas 6–9 los fills **ROLL, STUTTER, REVERSE, DOUBLE** mientras las
-  mantenés; las negras 1–4 las mutaciones **NOTES, RHYTHM, SWAP, FREEZE**, también mientras las mantenés (al soltar, la
-  fórmula vuelve como está escrita); la negra 5 **RESET**; las negras 6–8 mutean. Mientras mantenés una tecla, la
-  pantalla muestra el **mapa de teclas**: cada tecla con su nombre, en el color de su grupo.
-- La página del motor muestra, debajo del código, la receta y su RUN, el compás que suena: los 16 pasos con el actual marcado, una fila por
-  cada tambor del programa (KICK, SNARE, HAT) y por cada ritmo eu() (ACT), la nota (NOTE, o TONE: el armónico que eligió
-  la tabla) y las cuatro perillas con su nombre.
-- **OCT+** en la página del motor abre el editor del programa; **OCT+** aplica, **OCT−** cancela. Un programa con error
+- **Las teclas** (con KEYS en ON, la pista FUNC elegida, en RUN PLAY sonando o FREE) son **golpes y modificadores**,
+  sin secciones. Las blancas **F3 … F4** son los golpes **1, 1+, 2, 2+, 3, 3+, 4, 4+**: el paso toca lo que la fórmula
+  toca en esa corchea del compás (en una receta de batería, 1 suele ser el bombo y 2 el redoblante). Las blancas **G4 … E5**
+  son los ratchets **x2 x3 x4 x5 x6 x8**: el paso en tantas partes, cada una desde su comienzo (tresillos y quintillos
+  dentro de un paso). Las negras modifican el paso: **ACC** (acento), **MUTE**, **SWAP** (A por B; con una capa, otro
+  tiempo de otro compás), **UP** / **DOWN** (una octava, como una cinta al doble o a la mitad), **STUT** (el paso
+  anterior), **REV** (al revés), **GLITCH** (sus granos mezclados). Todo se apila: dos golpes y un x3 dan seis partes,
+  1 2 1 2 1 2. Mantenida, una tecla suena en el acto. Con **OCT−** mantenido queda trabada (**LATCH**) hasta que la
+  volvés a tocar así; **OCT+** suelta todas las trabadas.
+- **Grabar** (REC armado, el transporte andando): cada golpe o modificador se graba **en un paso** (la grilla de 1/16 de
+  la fórmula, el LEN de la parte) y se suma a lo que ya tiene. Con REC Q en 100 % va al paso más cercano; en 0 %, al paso
+  donde cayó. Una tecla mantenida se graba en cada paso que pasa. **OCT+** mantenido mientras grabás borra los pasos
+  que pasa. Los pasos se guardan con el patrón: se copian, se borran y se deshacen como cualquier paso.
+- La página del motor muestra el paso que suena, el nivel medido de cada 1/16 del compás (con sus golpes), debajo los
+  eventos de cada paso (las 8 filas de golpes, el ratchet, los puntos de los modificadores), a la derecha MORPH o L MIX
+  entre A y B, y abajo la onda y lo que está actuando. Mientras mantenés una tecla, abajo aparece el teclado con lo que
+  hace cada una.
+- **OCT+** en la página del motor abre el editor del programa (con las teclas de FUNC tocando, OCT es de ellas: KEYS
+  en OFF o el transporte parado para editar); **OCT+** aplica, **OCT−** cancela. Un programa con error
   muestra el error y conserva el anterior. Editar una plantilla y aplicarla la convierte en CUSTOM. El emulador tiene
   además un editor de texto debajo del instrumento.
 
@@ -1141,7 +1151,9 @@ cada página dibuja lo suyo encima. **SEQ mantenido + PRESETS** mueve el paso; P
 Apretá **REC** (no en STEP con el transporte parado): la pista queda armada y arranca el transporte. Lo que tocás se
 graba en overdub, cuantizado a los pasos. Los movimientos de perilla en la pista elegida se graban como
 **automatización**. Se graba la duración de cada nota, el legato (como SLIDE en una pista LEG o UNI) y la velocidad.
-**REC Q** (TRACK, KNOB 4; 100 % de fábrica) cuantiza dónde empiezan las notas: en 0 % conserva tu timing. MENU › AUDIO
+**REC Q** (TRACK, KNOB 4; 100 % de fábrica) cuantiza dónde empiezan las notas y su duración (hacia el paso entero, o
+medio paso para las cortas): en 0 % conserva tu timing. **REC + C4** (**QUANT**) aplica REC Q después, a lo ya grabado
+en la pista (se deshace con UNDO). MENU › AUDIO
 tiene **CLICK**, **CLICK LEVEL** y **COUNT-IN**.
 
 ### Parameter locks y LOCKS

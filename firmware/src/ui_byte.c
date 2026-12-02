@@ -305,137 +305,71 @@ static void hud_wave(const track_t *t, gq_work_t *w, int32_t x, int32_t y, int32
     cv_text_on(rx, y + ht - 46 - AF_X_CAP_Y, &AF_X, "MIX", T_MID, T_BG);
     scope_at(rx, x + wd - rx, y + ht - 19, 12, T_TEXT);
 }
-/* (func-tame, the owner: "I want a bit more idea of what is going on") FUNC: its program read at a moment of the song,
- * on the UI's side (the work space's copy, as CENSUS): one sample, the sounds not made, what it asks for kept: kick()
- * snare() hat()'s age, eu()'s answer (the recipes' action), the first note()'s or chord()'s pitch, the first table's
- * pick. The audio is not looked into; the same text, the same knobs, the same P */
-typedef struct { uint32_t age[3], eu[3], note, tab, pn[2]; uint8_t neu, has; } fpeek_t;   /* (pn: a note begun, under the key
-                                                         * and over it: has 32 64) */
-static void func_peek(const fvm_prog_t *p, const uint32_t *u, uint32_t P, uint32_t tq, fpeek_t *o)
-{
-    uint32_t stack[FVM_DEPTH], local[10] = {0}, sp = 0, pc, zero = 0, T = (uint32_t)((uint64_t)tq * 65536u / FS);
-    const uint32_t *ar[FA_N] = {0};
-    ar[FA_T] = &tq; ar[FA_W] = &zero; ar[FA_TS] = &T; ar[FA_BEAT] = &P;
-    o->neu = 0; o->has = 0;
-    for (pc = 0; pc < p->n; pc++) {
-        const fvm_ins_t *in = &p->ins[pc];
-        uint32_t op = in->op, b = in->k, a;
-        if (op == FO_SAVE) { local[b % 10u] = stack[--sp]; continue; }
-        if (op == FO_LIB) { if (sp < (in->sl & 3u) || sp + 1u - (in->sl & 3u) > FVM_DEPTH) return; sp -= (in->sl & 3u) - 1u; stack[sp - 1u] = 0; continue; }   /* (funclib) */
-        if (in->md == FM_ARR) b = b < FA_N && ar[b] ? ar[b][0] : 0;
-        else if (in->md == FM_UNI) b = u[b];
-        else if (in->md == FM_LOCAL) b = local[b % 10u];
-        else if (in->md == FM_STATE) b = 0;
-        if (op == FO_PUSH) { if (sp < FVM_DEPTH) stack[sp++] = b; continue; }
-        if ((FO_ISBIN(op) || op == FO_LP || op == FO_HP) && in->md == FM_STK) b = stack[--sp];
-        if (!sp) return;
-        a = stack[sp - 1u];
-        if (FO_ISBIN(op)) {
-            stack[sp - 1u] = fvm_op2(op, a, b);
-            if (op == FO_EU && o->neu < 3u) o->eu[o->neu++] = stack[sp - 1u] & 1u;
-        } else if (FO_ISUN(op)) stack[sp - 1u] = fvm_op1(op, a);
-        else if (op == FO_MUSIC) {
-            if (in->k < 2u) {
-                uint32_t q = stack[sp - 3u], hb = q + 6u >= u[FU_NOTE];
-                sp -= 2u; if (!(o->has & 8u)) o->note = q; o->has |= 8u;
-                if (stack[sp] < 1024u && !(o->has & 32u << hb)) { o->pn[hb] = q; o->has |= (uint8_t)(32u << hb); }
-            }
-            else { o->age[in->k - 2u] = a; o->has |= 1u << (in->k - 2u); }
-            stack[sp - 1u] = 0;
-        } else if (op == FO_SEL) { uint32_t y = stack[--sp], x = stack[--sp]; stack[sp - 1u] = stack[sp - 1u] ? x : y; }
-        else if (op == FO_TAB) { stack[sp - 1u] = p->pool[(in->k >> 8) + a % (in->k & 255u)]; if (!(o->has & 16u)) { o->tab = stack[sp - 1u]; o->has |= 16u; } }
-        else if (op == FO_LP || op == FO_HP || op == FO_PH) stack[sp - 1u] = 0;
-    }
-}
-/* (funcplay, the owner's mock-up B, "the map on a touch") FUNC's keys (funcplay.c func_kb, by clay.c CLAY_KMAP): each
- * one's name and what it does (the fills and the mutations while held), in order (the whites 0..11, the blacks 16..23, the root's 32..38; 9..11 none) */
-static const char FK_T[] = "INTRO\0NO DRUMS\0GROOVE\0AS WRITTEN\0BUILD\0RISING\0DROP\0DENSER\0BREAK\0NO DRUMS\0"
-    "ROLL\0RATCHETS\0STUT\0REPEAT 1/8\0REV\0BACKWARDS\0DBL\0DOUBLE TIME\0\0\0\0\0\0\0"
-    "NOTES\0NEW WHILE HELD\0RHYTHM\0NEW WHILE HELD\0SWAP\0A FOR B WHILE HELD\0FREEZE\0BAR AGAIN, HELD\0RESET\0ALL BACK\0"
-    "DRUMS\0MUTE\0NOTES\0MUTE\0B\0MUTE\0I\0\0II\0\0III\0\0IV\0\0V\0\0VI\0\0VII";   /* (the root's: "ROOT", fk_map) */
-/* the groups' colours: sections, fills, (none), mutations, mutes, the root */
-static const uint16_t FK_COL[6] = {HUD_YE, 0xF9D6u, 0, 0x3E9Fu, 0x7FF3u, 0xA47Fu};
-/* key k's name (by CLAY_KMAP; its words after it), *g its group (ui_layer.c fk_kf, fk_map) */
+/* (funcui, the owner: "the keys hits and modifiers") FUNC's keys (funcplay.c FK_MAP): each code's name and what it does
+ * (0 none, 1 .. 8 the HITS, 9 .. 14 the ratchets, 15 .. 22 the MODS), a pair of texts each */
+static const char FK_T[] = "\0\0" "1\0HIT, BEAT 1\0" "1+\0HIT, 1 AND\0" "2\0HIT, BEAT 2\0" "2+\0HIT, 2 AND\0" "3\0HIT, BEAT 3\0"
+    "3+\0HIT, 3 AND\0" "4\0HIT, BEAT 4\0" "4+\0HIT, 4 AND\0" "X2\0STEP IN 2\0" "X3\0STEP IN 3\0" "X4\0STEP IN 4\0"
+    "X5\0STEP IN 5\0" "X6\0STEP IN 6\0" "X8\0STEP IN 8\0" "ACC\0ACCENT\0" "MUTE\0STEP SILENT\0" "SWAP\0A FOR B\0"
+    "UP\0OCTAVE UP\0" "DOWN\0OCTAVE DOWN\0" "STUT\0STEP BEFORE\0" "REV\0BACKWARDS\0" "GLITCH\0GRAINS SHUFFLED";
+/* the groups' colours: none, HITS, ratchets, ACC MUTE SWAP, UP DOWN, STUT REV GLITCH */
+static const uint16_t FK_COL[6] = {0x4208u, HUD_YE, 0xF9D6u, 0x7FF3u, 0xA47Fu, 0x3E9Fu};
+static uint32_t fk_grp(uint32_t c) { return !c ? 0u : c <= 8u ? 1u : c <= 14u ? 2u : c <= 17u ? 3u : c <= 19u ? 4u : 5u; }
+/* key k's name (its words after it), *g its group (ui_layer.c fk_kf, fk_map) */
 static const char *fk_txt(uint32_t k, uint32_t *g)
 {
-    uint32_t c = CLAY_KMAP[k];                         /* (k < 27) */
-    c = c < 12u ? c : c < 24u ? c - 4u : c - 12u;
-    *g = (c >= 5u) + (c >= 9u) + (c >= 12u) + (c >= 17u) + (c >= 20u);
+    uint32_t c = FK_MAP[k % 27u];
+    *g = fk_grp(c);
     return str_nth(FK_T, c * 2u);
 }
 /* ui_layer.c: the keyboard drawn, each key by a pk_kf_t (its fill; its name and ink); FUNC's keys on it */
 typedef uint16_t (*pk_kf_t)(uint32_t a, int blk, uint32_t i, char *nm, uint16_t *ink);
 static int fk_map(const track_t *t, int32_t x, int32_t y, int32_t wd, int32_t ht);
-/* (the owner's mock-up A, PARTITURA VIVA) the bar now in three lanes, DRUMS BASS TOP, from what the formula begins at
- * each of its 16 steps (func_peek): the hits as blocks (a kick whole, a snare two thirds, a hat a third), the notes at
- * their pitch (under the key: BASS); the step playing lit, the ones before it fading to the left (round the bar); a
- * lane muted (funcplay) dim. Under: the SECTION (or the FILL held; lit when anything is played on it), A's and B's
- * RATE, MOTION's STEREO where the pan is now (mod.c func_mod's) */
+/* (funcui) FUNC's panel, no sections: the head (the step, REC, LATCH), the selected part's level each 1/16 of the bar
+ * (funcplay.c fv: measured; the step playing lit, the ones before fading), under it the steps' events (the 8 HIT rows,
+ * the ratchet, the MODS' pips: what fs_ev reads; the bar's 16 of the part's LEN), MORPH or L MIX between A and B on the
+ * right; at the foot the waveform, or (a key held) the keys */
 static void hud_func(const track_t *t, gq_work_t *w, int32_t x, int32_t y, int32_t wd, int32_t ht, uint16_t tc)
 {
-    uint32_t u[FU_N] = {0}, i, k, l, pos = 0, live = 0, tr = (uint32_t)(t - trk) % NTRK, cur,
-             bps = (uint32_t)FS * 60u / (uint32_t)clamp(song.g[G_BPM], 20, 300);
-    uint32_t form = func_form(t);
-    int32_t cw = wd / 16, lh = (ht - 12) / 3;
-    uint8_t st[3][16];
-    fpeek_t pk;
-    const fp_t *fs = &fp_st[tr];
-    const int16_t *kp = fp_kp[tr];
-    char m[24];
-    (void)tc;
-    if (cw < 4 || fk_map(t, x, y, wd, ht)) return;      /* (funcplay) a key held: the keys' map */
-    for (k = 0; k < 4u; k++) { uint32_t a = (uint32_t)clamp(t->p[P_E2 + k], 0, 127); u[FU_A + k] = a * 2u; u[FU_AF + k] = a * 65536u / 127u; }
-    u[FU_NOTE] = (uint32_t)clamp(60 + t->p[P_E6], 0, 127); u[FU_VEL] = 100; u[FU_BPS] = bps;
-    if (func_bar(t)) { pos = func_clock_end; live = 1; }
-    else for (i = 0; i < NVOICE; i++)
-        if (t->v[i].active) { pos = (uint32_t)(((uint64_t)(uint32_t)t->v[i].s[2] << 16) / bps); u[FU_NOTE] = t->v[i].note; live = 1; }
-    pos &= 0x7fffffffu;
-    cur = pos >> 14 & 15u;
-    for (k = 0; k < 16u; k++) {                         /* a step's start (and a hair): what begins there */
-        uint32_t P = (pos & ~0x3FFFFu) + k * 16384u + 64u, d = 0;
-        func_peek(&w->pg.p, u, P, (uint32_t)((uint64_t)P * bps >> 16), &pk);
-        for (i = 0; i < 3u; i++) d |= ((pk.has >> i & 1u) && pk.age[i] < 1024u) << i;
-        st[0][k] = (uint8_t)(d & 1u ? 3u : d & 2u ? 2u : d & 4u ? 1u : 0u);
-        for (i = 0; i < 2u; i++) st[1u + i][k] = pk.has & 32u << i ? (uint8_t)clamp((int32_t)pk.pn[i], 1, 127) : 0u;
-    }
-    for (l = 0; l < 3u; l++) {
-        static const uint8_t LC[3] = {1, 3, 4};         /* (FK_COL's: pink, cyan, green) */
-        int32_t ly = y + (int32_t)l * lh, by = ly + 11, bh = lh - 13;
-        uint32_t lo = 127, hi = 0;
-        uint16_t c = fs->mute >> (l > 0u) & 1u ? T_DIM : FK_COL[LC[l]];
-        cv_text_on(x, ly - AF_X_CAP_Y, &AF_X, str_nth("DRUMS\0BASS\0TOP", l), c, T_BG);
-        cv_rect(x, by + bh, 16 * cw - 2, 1, T_DIM);
-        for (k = 0; k < 16u; k++) if (st[l][k]) { lo = st[l][k] < lo ? st[l][k] : lo; hi = st[l][k] > hi ? st[l][k] : hi; }
-        for (k = 0; k < 16u; k++) {
-            int32_t v = st[l][k], h = 4, yb;
-            uint16_t kc = ux_mix(c, T_BG, live ? (int32_t)((cur - k) & 15u) * 5 : 40);
-            if (!v) continue;
-            if (!l) h = bh * v / 3, yb = by + bh - h;
-            else yb = by + bh - 4 - (hi > lo ? (v - (int32_t)lo) * (bh - 4) / (int32_t)(hi - lo) : (bh - 4) / 2);
-            cv_rect(x + (int32_t)k * cw, yb, cw - 2, h, kc);
+    uint32_t tr = (uint32_t)(t - trk) % NTRK, len = fs_len(t), cur, base, k, j, e;
+    const fp_t *f = &fp_st[tr];
+    int32_t lay = t->p[P_FFB] > 0 || func_form(t) == FUNC_BANK, cw = (wd - 12 - (lay ? 10 : 0)) / 16, x0 = x + 12,
+            ly = y + 13, by = y + ht - 26, gy = by - 40, lh = gy - 3 - ly, hx;
+    char m[16];
+    (void)w; (void)tc;
+    if (cw < 4 || lh < 8)
+        return;
+    cur = (f->lastP >> 14) % len;
+    base = cur & ~15u;
+    str_cpy(m, "STEP ", 6); fmt_cat(m, (int32_t)cur + 1); str_cat(m, "/", 2); fmt_cat(m, (int32_t)len);
+    hx = cv_text_on(x, y + 1 - AF_X_CAP_Y, &AF_X, m, T_TEXT, T_BG) + 6;
+    if (rec_on(t)) hx += hud_tag(hx, y, "REC", 0x0000, 0xFC00u) + 3;
+    if (f->lat) hud_tag(hx, y, "LATCH", 0x0000, HUD_YE);
+    cv_text_on(x, gy + 1 - AF_X_CAP_Y, &AF_X, "H", HUD_YE, T_BG);
+    for (k = 0; k < 16u; k++) {
+        int32_t cx = x0 + (int32_t)k * cw, h = fv.tr == tr + 1u ? (int32_t)fv.lv[k] * lh / 255 : 0;
+        uint32_t s = base + k;
+        cv_rect(cx, ly + lh - h, cw - 2, h, ux_mix(FK_COL[2], T_BG, (int32_t)((cur - k) & 15u) * 5));   /* its level */
+        if (s >= len) continue;
+        e = fs_ev(&t->step[s]);                         /* its events: the HITS a row each, the ratchet's parts, the MODS */
+        cv_rect(cx, gy, cw - 2, 38, k % 4u ? 0x10A2u : 0x2124u);
+        for (j = 0; j < 8u; j++) {
+            cv_rect(cx + 1, gy + 1 + (int32_t)j * 3, cw - 4, 2, e >> j & 1u ? HUD_YE : 0x2945u);
+            if (e >> (8u + j) & 1u)
+                cv_rect(cx + 1 + (int32_t)(j & 3u) * 3, gy + 33 + (int32_t)(j >> 2) * 3, 2, 2, FK_COL[fk_grp(15u + j)]);
         }
-        if (live) cv_rect(x + (int32_t)cur * cw, by - 2, cw - 2, 1, T_TEXT);
-    }
-    {   /* the line under */
-        int32_t ry = y + ht - 11, bx = x + wd - 56, pan = t->p[P_PAN];
-        uint32_t sc = fs->sec % 5u;
-        const fn_sg_t *g = &fn_sg[tr];
-        int32_t h = g->v[0], z = g->v[1], b = g->v[2], q = (16384 + (h >> 1)) * (16384 + (z >> 1)) >> 15;
-        x += hud_tag(x, ry, fs->fill % 5u ? str_nth(FK_T, fs->fill % 5u * 2u + 8u) : str_nth(FK_T, (sc ^ (sc < 2u)) * 2u), 0x0000,
-                     fs->sec | fs->fill | fs->mut | fs->mute | fs->sreq ? HUD_YE : T_MID) + 4;
-        str_cpy(m, "A ", 3); str_cpy(m + 2, N_FRATE[3 + clamp(kp[FK_RATE], -3, 3)], 6);
-        if (t->p[P_FFB] > 0) {                          /* (layer B on: its RATE) */
-            str_cat(m, "  B ", 5); str_cat(m, N_FRATE[3 + clamp(kp[FK_BRATE], -3, 3)], 6);
+        if (e >> 16 & 7u) {
+            m[0] = (char)("12345688"[e >> 16 & 7u]); m[1] = 0;
+            cv_text_on(cx + (cw - 8) / 2, gy + 25 - AF_X_CAP_Y, &AF_X, m, FK_COL[2], 0x10A2u);
         }
-        cv_text_on(x, ry + 1 - AF_X_CAP_Y, &AF_X, m, T_TEXT, T_BG);
-        if (g->side) q = -q;                            /* (func_mod's offset, MOVE's way) */
-        q = kp[3] == 0 ? (z - g->line) * 4 : kp[3] == 1 ? q : kp[3] == 2 ? b : (q + b) >> 1;
-        if (kp[2]) pan += (q * kp[2] >> 7) * 127 >> 15;
-        cv_text_on(bx, ry + 1 - AF_X_CAP_Y, &AF_X, "L", T_TEXT, T_BG);
-        cv_text_r(bx + 56, ry + 1 - AF_X_CAP_Y, &AF_X, "R", T_TEXT, T_BG);
-        cv_rect(bx + 8, ry + 5, 40, 1, T_DIM);
-        cv_rect(bx + 8 + (clamp(pan, -64, 63) + 64) * 36 / 127, ry + 1, 4, 9, kp[2] ? HUD_YE : T_MID);
+        if (s == cur) cv_frame(cx - 1, gy - 1, cw, 40, T_TEXT);
     }
+    if (lay) {                                          /* A .. B: FUSE's MORPH, else the layer's L MIX */
+        int32_t bx = x + wd - 6, bh = gy + 38 - ly, pos = func_form(t) == FUNC_BANK ? t->p[P_E4] : fp_kp[tr][0];
+        cv_rect(bx + 2, ly, 2, bh, T_LINE);
+        cv_rect(bx, ly + clamp(pos, 0, 127) * (bh - 3) / 127, 6, 3, HUD_YE);
+    }
+    if (!fk_map(t, x, by, wd, ht - (by - y)))         /* a key held: the keys; else the waveform */
+        scope_at(x, wd, by + 12, 10, T_MID);
 }
 /* the panel at A {x, y, w, h} (px), en_home HOME's level (-1: the part's own): 0 when t plays no formula */
 static int ub_draw(const track_t *t, const int32_t *A, int32_t en_home)
@@ -458,6 +392,10 @@ static int ub_draw(const track_t *t, const int32_t *A, int32_t en_home)
         else
             ub_sprite(w, x + wd / 2 - px * 11 / 2, y + ht / 2 - px * 6 - bob, px, fr, bc, ec);
         cv_text_in(x, y + ht - 10 - AF_X_CAP_Y, wd, &AF_X, nm, bc, T_BG);
+        return 1;
+    }
+    if (t->p[P_E1] == RW_FUNC) {                        /* (funcui) FUNC: its panel whole (no code line) */
+        hud_func(t, w, x + 2, y + 2, wd - 4, ht - 2, TRK_COL[tr % 6u]);
         return 1;
     }
     {                                                   /* t now, the newest voice's, in hex (the time the formula reads) */
@@ -483,10 +421,7 @@ static int ub_draw(const track_t *t, const int32_t *A, int32_t en_home)
             uint32_t i, tt = 0, age = 0;
             for (i = 0; i < NVOICE; i++)
                 if (t->v[i].active && t->v[i].age >= age) { age = t->v[i].age; tt = (uint32_t)t->v[i].s[2]; }
-            if (t->p[P_E1] == RW_FUNC)                  /* (func-tame) FUNC: the bar, its lanes, the note, the knobs */
-                hud_func(t, w, x + 2, y + 20, wd - 4, ht - 20, tc);
-            else
-                hud_census(w, x + 2, y + 20, age ? tt : anim_fr * 64u, tc);
+            hud_census(w, x + 2, y + 20, age ? tt : anim_fr * 64u, tc);
         }
     }
     return 1;

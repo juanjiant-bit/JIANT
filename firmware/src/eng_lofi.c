@@ -902,26 +902,18 @@ static const char *math_func_text(const track_t*t,const char*custom){
     const char*s=func_form_text(t->p[P_E7]);
     if(t->p[P_E7]==(int)FUNC_BANK){func_bank_text(t,0,fvm_tx);return fvm_tx;}   /* (funcbank: A's; the main loop's buffer) */
     return s?s:math_is_func(custom)?custom:func_form_text(1);}
-/* (funcplay, the owner: "FUNC to play, not to listen to") FUNC played live (funcplay.c): its SECTION (GROOVE as written,
- * INTRO BUILD DROP BREAK: at the next bar line), a FILL held (ROLL STUTTER REVERSE DOUBLE: from the next 1/16 to the 1/16
- * after the key is let go), the mutations (NOTES RHYTHM SWAP FREEZE), the parts muted (bit 0 the drums, 1 the notes,
- * 2 layer B), the root's degree; what the panel and the render read. The keys (seq.c key_on) and GEN (func_gen_set) write
- * it; the pool's (zeroed: GROOVE, nothing held) */
-enum { FS_GROOVE, FS_INTRO, FS_BUILD, FS_DROP, FS_BREAK };
-enum { FF_ROLL = 1, FF_STUT, FF_REV, FF_DBL };
-enum { FM_NOTES = 1, FM_RHYTHM = 2, FM_SWAP = 4, FM_FREEZE = 8 };
+/* (funcplay) FUNC played live (funcplay.c): (funcui) the keys' HITS, MODS and ratchet, held and latched (the steps keep
+ * the recorded ones: funcplay.c fs_ev); what the render reads. The keys (seq.c key_on) write it; the pool's (zeroed:
+ * nothing held) */
 typedef struct {
-    uint8_t sec, sreq, dreq, fill, fkey, mut, mute;   /* (sreq dreq: + 1, 0 none; these and semi gden: live) */
-    int8_t semi, gden, dsemi, cut;      /* the root's semitones, GEN's density, the semitones asked, the block's CUT move */
-    uint8_t deg, mkey, mreq, mpf;       /* (momentary MUTATE) the mutations' keys held, pressed (not yet on), pending
-                                         * (1 on at ms, 2 off at mr); mut: those playing */
-    uint32_t qbar, sbar, fs, fe, frz, lastP;   /* bars, Q16 beats: the asked's line, the section's first, the fill's
-                                         * start and end (0 open), the bar frozen; the last P */
-    uint32_t ms, me, mr;                /* (momentary MUTATE) on at, held at least until, off at (Q16 beats) */
+    uint32_t held, lat;                 /* the keys held, latched (OCT-): a bit each, by FK_MAP's code - 1 (funcplay.c fk_ev) */
+    uint8_t rs, ev;                     /* (recording) the 1/16 last written; its steps hold events (funcplay.c func_tick) */
+    uint32_t lastP;                     /* the last P (its 1/16: the step the keys record onto) */
     uint32_t act;                       /* (func-rate) A's RATE + 3, B's << 3, B OCT + 2 << 6 as playing (fp_kp's: at
                                          * the bar playing, OCT at once), each xor its middle: 0 as written; (v1.1b12
-                                         * speed) SPEED's 8 bits << 9, as the RATEs (was a uint16_t and its padding) */
+                                         * speed) SPEED's 8 bits << 9, as the RATEs */
     int32_t bty;                        /* (func-rate) B TONE's pole */
+    uint8_t rsv[36];                    /* (funcui: the room the sections took, kept: the pool's symbols where they were) */
 } fp_t;
 static fp_t fp_st[NTRK] __attribute__((section(".pool")));
 /* (funcmotion, the owner: "FUNC to move its stereo and its timbre by the formula") the matrix's FN HIT FN NOTE FN BAR
@@ -988,6 +980,8 @@ static void func_arun(track_t*t,voice_t*v,const fvm_prog_t*pa,fvm_env_t*en,uint3
     else lofi_run(pa,en,&lofi_work[MC_CPU()&1u],n,Y);
 }
 static int func_live(const track_t*t);
+static void (*volatile fv_put_fp)(uint32_t tr,const uint32_t*Y,uint32_t n,uint32_t P) __attribute__((section(".eu_keep")));   /* (funcui: funcplay.c fv_put; the
+                                                         * RAM render's call to the flash through a pointer, as seq.c scene_fp) */
 static uint32_t math_music_cost(const track_t*t){
     if(t->p[P_E1]!=RW_FUNC)return 2u;
     const fvm_prog_t*p=lofi_slot((uint32_t)(t-trk)%NTRK);uint32_t cost=2;
@@ -1113,13 +1107,14 @@ static __attribute__((noinline)) void lofi_func_render(track_t*t,voice_t*v,int32
     int32_t lv=(int32_t)func_lv(func_form(t));          /* (func-level) the FORM's level, before the knee (with B: the
                                                          * louder one's, func_run) */
     if(func_live(t))lv=(int32_t)func_run(t,v,p,&en,n,Y,W,P);   /* (funcplay) its sections, fills, groove, layer B */
-    else{fn_speed(P,n,fp_st[(uint32_t)(t-trk)%NTRK].act);func_arun(t,v,p,&en,n,Y);}   /* (func-rate) A's RATE as playing;
+    else{fn_speed(P,n,fp_st[(uint32_t)(t-trk)%NTRK].act);fp_st[(uint32_t)(t-trk)%NTRK].lastP=P[n-1u];func_arun(t,v,p,&en,n,Y);}   /* (func-rate) A's RATE as playing;
                                                          * (v1.1b12 speed) its SPEED */
     int32_t y1=v->s[4],y2=v->s[5],kd=8192-(t->p[P_FRES]>50?t->p[P_FRES]:50)*7600/127;
     uint32_t tr=(uint32_t)(t-trk)%NTRK;
     fn_sg_t*g=&fn_sg[tr];const int16_t*k=fp_kp[tr];
     int32_t c=k[5]|k[4]?clamp(k[5]+(k[4]*(g->v[2]+g->v[0]-16384)>>16),1,127)<<8:0,c0=q?(int32_t)v->ph[2]:c;   /* (funcmotion)
                                                          * COLOR, TIMBRE's sway (Q8; func-smooth: from the block before's) */
+    if(v==&t->v[t->m_vi%NVOICE]&&fv_put_fp)fv_put_fp(tr,Y,n,fp_st[tr].lastP);   /* (funcui) the panel's meter, the selected part's */
     if(v==&t->v[t->m_vi%NVOICE]&&(k[2]|k[4]||fn_read(t)))fn_track(g,Y,n,P[0]);   /* (funcmotion) the sources: its latest
                                                          * voice's, when MOTION or a slot reads them (else no work) */
     if(c|c0)fn_color_blk(Y,n,c0,c);
@@ -1212,7 +1207,7 @@ static const param_desc_t FUNC_PX[17]={{"DENSITY",F_BIPCT,-64,63,0,0},{"SWING",F
     {"KEYS",F_ENUM,0,1,0,N_FKEYS},{"STEREO",F_PCT,0,127,0,0},{"MOVE",F_ENUM,0,3,0,N_FMOVE},{"TIMBRE",F_PCT,0,127,0,0},
     {"COLOR",F_PCT,0,127,0,0},{"RATE",F_ENUM,-3,3,0,N_FRATE+3},{"L GAIN",F_INT_DB,-12,6,0,0},{"L TONE",F_BIPCT,-64,63,0,0},
     {"L OCT",F_INT,-2,2,0,0},{"L RATE",F_ENUM,-3,3,0,N_FRATE+3},{"SPEED",F_INT,-64,64,0,0}};
-static const char FUNC_PXT[] = "THIN .. FILL HITS\0ODD 1/16S LATER\0STRAIGHT..BROKEN\0NOTES 8VA DOWN..UP\0A RECIPE ON TOP\0PART..BOTH..LAYER\0SECTIONS, FILLS\0PAN BY THE FORMULA\0PAN: NOTE HIT BAR\0HITS MOVE CUT + A\0FOLD .. CRUSH\0TIME ON THE TEMPO\0UNDER A .. OVER\0DARK .. BRIGHT\0OCTAVES DOWN, UP\0THE LAYER'S TIME\0OFF THE GRID";   /* (str_nth: a text each, no pointer each) */
+static const char FUNC_PXT[] = "THIN .. FILL HITS\0ODD 1/16S LATER\0STRAIGHT..BROKEN\0NOTES 8VA DOWN..UP\0A RECIPE ON TOP\0PART..BOTH..LAYER\0HITS AND MODIFIERS\0PAN BY THE FORMULA\0PAN: NOTE HIT BAR\0HITS MOVE CUT + A\0FOLD .. CRUSH\0TIME ON THE TEMPO\0UNDER A .. OVER\0DARK .. BRIGHT\0OCTAVES DOWN, UP\0THE LAYER'S TIME\0OFF THE GRID";   /* (str_nth: a text each, no pointer each) */
 static const uint8_t FUNC_PID[5]={P_FDEN,P_FSWG,P_FCPX,P_FRNG,P_FFB};
 static const param_desc_t *func_pdesc(uint32_t id)    /* (params.c track_desc: a FUNC part's) */
 {
@@ -1348,10 +1343,6 @@ static void lofi_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     vmod_t mg = *m;                                     /* (0.9.11) the engine's level: on the block's amplitude ramp */
     mg.amp0 = mulq15(m->amp0, LOFI_GAIN);
     mg.amp1 = mulq15(m->amp1, LOFI_GAIN);
-    if (p[P_E1] == RW_FUNC) {                           /* (funcplay) the root's degree, the section's CUT */
-        mg.pitch16 += fp_st[tr % NTRK].semi * 16;
-        mg.cutoff += fp_st[tr % NTRK].cut * 256;
-    }
     inc = pitch_inc(clamp(mg.pitch16, 0, 2047));       /* (the track's LFO in m->pitch16 already) */
     int32_t cw = (p[P_FCUT] << 8) + mg.cutoff + pt_cw;
     if (p[P_E1] == RW_FUNC) {                           /* (func-smooth) FUNC's cut (CUT, TIMBRE, a section's) glides: an

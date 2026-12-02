@@ -574,9 +574,29 @@ static void rec_set(uint32_t r, uint32_t v)
     rp_put(RL_F[r], v);
     lys.rp_dirty = 1;
 }
+/* (funcui) REC + C4: QUANT, the selected part's steps by REC Q (undone by UNDO): each note's MICRO toward its step, its
+ * length toward the whole step (a short one: half of it), as seq.c rec_len records them. (A FUNC part's keys sit on
+ * their steps already) */
+static __attribute__((noinline)) void rec_quant(void)
+{
+    track_t *t = TSEL;
+    int32_t q = clamp(t->p[P_HRQ], 0, 127), v, i;
+    undo_mark();
+    for (i = 0; i < NSTEP; i++) {
+        step_t *s = &t->step[i];
+        ST_MICRO_SET(s, ST_MICRO(s) * (127 - q) / 127);
+        v = (int32_t)CT_LEN(s);
+        if (v && v < 16 && s->time != ST_REST) {
+            v += ((v >= 6 ? 16 : 8) - v) * q / 127;
+            s->ctime = (uint8_t)((s->ctime & 7u) | (uint32_t)(v >= 16 ? 0 : v) << 3);
+        }
+    }
+    ui_message(q ? "QUANTIZED BY REC Q" : "REC Q IS 0%");
+}
 static void rec_key(uint32_t p)
 {
     uint32_t r = p - 1u, v;
+    if (p == 4u) { rec_quant(); return; }     /* C4: QUANT */
     if (p == 2u) { undo_ui(); return; }       /* A3: UNDO / REDO */
     if (p == 3u) {                         /* B3: hard quantization off / on */
         TSEL->p[P_HRQ] = TSEL->p[P_HRQ] ? 0 : 127;
@@ -772,7 +792,7 @@ static __attribute__((noinline)) void layer_key(uint32_t l, uint32_t k)
         else
             confirm_open(p == LY_INIT ? CF_INIT_SOUND : CF_RECALL_SOUND, song.sel);   /* (the dialog closes the layer) */
     } else if (l == LAYER_REC) {
-        if (!key_black(k) && p < 4u)
+        if (!key_black(k) && p < 5u)
             rec_key(p);
     } else if (l == LAYER_SEQ) {
         if (!key_black(k) && (p == TL_COPY || p == TL_PASTE))
@@ -1095,8 +1115,12 @@ static uint32_t ly_keyname(uint32_t l, int blk, uint32_t p, char *nm)
         return busy;
     }
     if (l == LAYER_REC) {
-        if (blk || p > 3u)
+        if (blk || p > 4u)
             return LS_OFF;
+        if (p == 4u) {                                  /* (funcui) C4 */
+            str_cpy(nm, "QUANT", 12);
+            return chain_busy() ? LS_DIM : LS_OFF;
+        }
         if (p >= 2u) {
             str_cpy(nm, p == 2u ? "UNDO" : TSEL->p[P_HRQ] ? "Q ON" : "Q OFF", 12);
             return p == 2u ? (!undo_ok || chain_busy() ? LS_DIM : LS_OFF) : !TSEL->p[P_HRQ] ? LS_SEL : LS_OFF;
@@ -1199,10 +1223,10 @@ static uint16_t fk_kf(uint32_t a, int blk, uint32_t i, char *nm, uint16_t *ink)
     c = FK_COL[g];
     *ink = blk ? T_TEXT : c;
     if (k + 1u == a) { *ink = 0x0000; return c; }       /* the key held: lit */
-    return g == 2u ? ux_mix(T_BG, T_TEXT, 7) : ux_mix(T_BG, c, blk ? 45 : 18);
+    return !g ? ux_mix(T_BG, T_TEXT, 7) : ux_mix(T_BG, c, blk ? 45 : 18);
 }
-/* ui_byte.c hud_func's, in its {x, y, wd, ht}: while a FUNC key is held, and 1 s after; over the formula's panel whole
- * (the owner: the keys as large as they can be), the name and its words a line on top */
+/* ui_byte.c hud_func's foot {x, y, wd, ht}: while a FUNC key is held, and 1 s after (funcui: the steps stay in view),
+ * the name and its words on a line, the keys under */
 static int fk_map(const track_t *t, int32_t x, int32_t y, int32_t wd, int32_t ht)
 {
     uint32_t a = fk_last, g;
@@ -1210,11 +1234,10 @@ static int fk_map(const track_t *t, int32_t x, int32_t y, int32_t wd, int32_t ht
     if (!a || (uint32_t)(t - trk) != song.sel % NTRK || (!kb_on[a - 1u] && fm1_ms - fk_ms >= 1000u))
         return 0;
     s = fk_txt(a - 1u, &g);
-    y -= 20; ht += 20;
     cv_rect(x - 2, y, wd + 4, ht, T_BG);
-    cv_text(x, y - AF_M_CAP_Y, &AF_M, s, FK_COL[g]);
-    cv_text(x + text_w(&AF_M, s) + 6, y - AF_M_CAP_Y, &AF_M, g == 5u ? "ROOT" : s + str_len(s) + 1u, T_TEXT);
-    pk_board(x, y + 14, wd, ht - 15, (ht - 15) * 9 / 20, fk_kf, a, 0);
+    cv_text_on(cv_text_on(x, y + 1 - AF_X_CAP_Y, &AF_X, *s ? s : "-", FK_COL[g], T_BG) + 4, y + 1 - AF_X_CAP_Y, &AF_X,
+               s + str_len(s) + 1u, T_TEXT, T_BG);
+    pk_board(x, y + 12, wd, ht - 12, (ht - 12) * 3 / 5, fk_kf, a, 0);
     return 1;
 }
 /* (V10.7.36, the owner: "larger, without the keys that do nothing") REC's and SAVE's map: only the white keys that act,
