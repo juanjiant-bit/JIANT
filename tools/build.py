@@ -114,7 +114,7 @@ def generate():
             [tools / "gen_help_z.py", FW / "src" / "clay.c", GEN / "clay_how.h"],   # (funcbank, flash) CLAY_HOW packed
             [tools / "gen_help_z.py", GEN / "text_z.h", FW / "src" / "ui_input.c", "KNOB_HINT", FW / "src" / "ui_input.c",
              "MSRC_FULL", FW / "src" / "ui_input.c", "MDST_FULL", FW / "src" / "eng_lofi.c", "FUNC_TIPS_S",
-             FW / "src" / "ui_draw.c", "HELP_S"]]   # (v1.1b1, VIS's room) the UI's longest texts packed the same way
+             FW / "src" / "ui_draw.c", "HELP_S", FW / "src" / "eng_lofi.c", "FUNC_PXT", FW / "src" / "ui_byte.c", "FK_T"]]   # (v1.1b1, VIS's room) the UI's longest texts packed the same way
     procs = [subprocess.Popen([sys.executable, *map(str, c)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True) for c in cmds]
     failed = []
@@ -517,6 +517,9 @@ def late_tables():
         txt = (FW / "src" / f).read_text()
         names |= set(re.findall(r"^static const [^=;(]*?\b(\w+)\s*\[", txt, flags=re.M))
         names |= set(re.findall(r"^static const engine_t (\w+) =", txt, flags=re.M))
+    for h in ("text_z.h", "clay_how.h"):               # (v1.2b2) the main loop's packed texts (gen_help_z.py): a new one too
+        if (GEN / h).exists():
+            names |= set(re.findall(r"^static const uint8_t (\w+_Z)\[", (GEN / h).read_text(), flags=re.M))
     return names
 
 
