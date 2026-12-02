@@ -76,13 +76,12 @@ typedef struct { fvm_prog_t p; fvm_ins_t ins[FVM_MAXINS]; } fvm_full_t;
  * the notes an octave down / up), NOTES (a mutation: an interval of 0 7 5 12 by the same hash), the parts muted (bit 0
  * the drums, bit 1 the notes). 0 (every host but FUNC's live path): the formula as written, bit for bit */
 /* (v1.2b2) DRUM-F's lanes (KICK SNARE HAT PERC: kick() snare() hat() perc()), set once a block by funcplay.c func_run from
- * the part's TUNE DECAY SWEEP, HUMAN ACCENT and its mutes: fvm_music.c fdrum plays them (0: FUNC's calls as ever) */
+ * the part's TUNE DECAY SWEEP, HUMAN ACCENT: fvm_music.c fdrum plays them (0: FUNC's calls as ever) */
 typedef struct {
     uint32_t inc[4];             /* the lane's pitch (pitch_inc: kick, snare's tone, hat's first square, perc) */
     uint32_t dur[4], rcp[4];     /* its length in samples (2^8 .. 2^16) and (32767 << 15) / (dur >> sh) */
     uint8_t sh[4], sw[4];        /* .. that shift; SWEEP (kick, perc) SNAP (snare) METAL (hat), 0 .. 127 */
-    uint32_t hit[4];             /* a step's or a pad's last hit on the lane: P + 1 (0: none) */
-    uint8_t mute, hum, acc, rsv; /* the lanes muted (a bit each), HUMAN (0 .. 127), ACCENT + 64 (0 .. 127) */
+    uint8_t hum, acc, rsv[2];    /* HUMAN (0 .. 127), ACCENT + 64 (0 .. 127) */
 } dfl_t;
 typedef struct { int8_t dens, range; uint8_t mask, notes; uint32_t seed; const dfl_t *dl; } fu_cx_t;
 typedef struct {

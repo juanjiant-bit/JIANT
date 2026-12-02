@@ -136,20 +136,6 @@ static double fp_rms(const int16_t *a, uint32_t from, uint32_t to)
     for (i = from; i < to; i++) e += (double)a[i] * a[i];
     return sqrt(e / (to > from ? to - from : 1u));
 }
-static uint32_t fp_at_blk, fp_ev, fp_key, fp_up_blk;
-static void fp_cb_ev(uint32_t j) { if (j == fp_at_blk) func_apply(0, fp_ev); }
-static void fp_cb_key(uint32_t j)                      /* a key down at fp_at_blk, up at fp_up_blk: the keyboard's way */
-{
-    if (j == fp_at_blk) fm1_in.notes = 1u << fp_key;
-    if (j == fp_up_blk) fm1_in.notes = 0;
-}
-static void fp_cb_two(uint32_t j)                      /* FREEZE (black 4) fp_at_blk .. fp_up_blk, ROLL (white 6) 12.6 .. 13.1 */
-{
-    uint32_t n = 0;
-    if (j >= fp_at_blk && j < fp_up_blk) n |= 1u << 8;
-    if (j >= fp_beat_blk(12.6) && j < fp_beat_blk(13.1)) n |= 1u << 9;
-    fm1_in.notes = n;
-}
 static void funcplay_checks(int argc, char **argv)
 {
     uint32_t j, d, k, f;
@@ -164,127 +150,171 @@ static void funcplay_checks(int argc, char **argv)
         assert(fp_kp[0][0] == 64 && !fp_kp[0][1]);
         assert(!func_live(TSEL));
         fp_run(3000, fa, 0);
-        fp_at_blk = 0; fp_ev = 1;                           /* (GROOVE asked at the start: the live path all along) */
-        fp_run(3000, fbuf, fp_cb_ev);
+        TSEL->p[P_SLEN] = 64; fs_put(&TSEL->step[63], FE_MUTE);   /* (funcui: an event on a step not reached yet: the
+                                                         * live path all along) */
+        func_tick(0);                                   /* (its steps looked at) */
+        assert(func_live(TSEL));
+        fp_run(3000, fbuf, 0);
+        fs_put(&TSEL->step[63], 0);
         d = fp_first_diff(fa, fbuf, FS * 3u);
         if (d < FS * 3u - CTL) fprintf(stderr, "FORM %u: the live path differs at %u (%d %d)\n", f, d, fa[d], fbuf[d]);
         assert(d >= FS * 3u - CTL);
     }
     puts("funcplay: every FORM at the middles: the old render, and the live path bit for bit PASS");
-    /* 2 a section lands on the bar line: INTRO asked in bar 2 changes nothing before bar 3's first sample */
-    for (f = 1; f < FUNC_NFORM; f += 3u) {
-        uint32_t b8;
-        fp_setup(f); fp_run(8000, fa, 0);
-        fp_at_blk = fp_beat_blk(5.3); fp_ev = 2;            /* (INTRO) */
-        fp_run(8000, fbuf, fp_cb_ev);
-        b8 = fp_beat_blk(8.0);
-        d = fp_first_diff(fa, fbuf, FS * 8u);
-        printf("FORM %2u INTRO asked at beat 5.3: first change at block %u (bar 3 in block %u)\n", f, d / CTL, b8);
-        assert(d / CTL >= b8 && d / CTL <= b8 + 12u && d < FS * 8u && fp_sh->st.sec == FS_INTRO);   /* (v1.2: the recipes
-                                                         * without drum calls, CUT alone moves them: its glide heard
-                                                         * within ~20 ms of the line) */
-        fp_run(8000, fa, fp_cb_ev);                         /* (the same again: deterministic) */
-        assert(fp_first_diff(fa, fbuf, FS * 8u) == FS * 8u);
-    }
-    /* INTRO and BREAK: the drums gone (AMEN, all drums: near silence), BUILD denser, DROP denser */
+    /* 2 (funcui) the keys' events on the formula's time (fe_tp): a HIT the bar's eighth, stacked hits and a ratchet
+     * in parts each from its start, STUT the step before, REV backwards, GLITCH inside the step; nothing: as it is */
     {
-        double r[5];
-        static const uint8_t EV[5] = {1, 2, 3, 4, 5};
-        for (k = 0; k < 5u; k++) {
-            if (!k) fp_amen();
-            fp_at_blk = 0; fp_ev = EV[k];
-            fp_run(6000, fa, fp_cb_ev);
-            r[k] = fp_rms(fa, FS * 2u + FS / 10u, FS * 6u);
+        uint32_t r, x, bar = 0x80000u, st = bar + 5u * 0x4000u, o, e;
+        for (o = 0; o < 0x4000u; o += 0x111u) assert(fe_tp(st + o, 0, 1) == st + o);
+        for (k = 0; k < 8u; k++)                        /* HIT k+1: what the formula plays on that eighth */
+            for (o = 0; o < 0x4000u; o += 0x333u) assert(fe_tp(st + o, 1u << k, 1) == bar + k * 0x8000u + o);
+        e = 1u | 4u | (2u << 16);                       /* hits 1 and 2, x3: six parts, 1 2 1 2 1 2, each from its start */
+        for (j = 0; j < 6u; j++) {
+            r = st + j * 0x4000u / 6u + 0x100u;
+            x = fe_tp(r, e, 1);
+            assert(x == bar + (j & 1u) * 0x10000u + 0x100u + (j * 0x4000u / 6u - j * (0x4000u / 6u)));
         }
-        printf("AMEN by section: GROOVE %.0f INTRO %.0f BUILD %.0f DROP %.0f BREAK %.0f\n", r[0], r[1], r[2], r[3], r[4]);
-        assert(r[1] < r[0] * 0.05 && r[4] < r[0] * 0.05 && r[3] > r[0] && r[2] > r[1]);
-    }
-    puts("funcplay: sections on the bar line, deterministic; INTRO / BREAK no drums, BUILD and DROP denser PASS");
-    /* 3 a fill held through the keys (white 6: ROLL): from the next 1/16, and back as written after the 1/16 past the
-     * key-up (the formula's time; the filter's memory a little longer) */
-    {
-        uint32_t s0, e0;
-        fp_amen(); fp_run(6000, fa, 0);
-        fp_key = 9; fp_at_blk = fp_beat_blk(4.1); fp_up_blk = fp_beat_blk(5.6);
-        fp_run(6000, fbuf, fp_cb_key);
-        s0 = fp_first_diff(fa, fbuf, FS * 6u) / CTL;
-        assert(s0 >= fp_beat_blk(4.25) && s0 < fp_beat_blk(5.75));
-        printf("ROLL: from beat %.4f to %.4f\n", fp_sh->st.fs / 65536.0, fp_sh->st.fe / 65536.0);
-        assert(fp_sh->st.fs == 0x44000u && fp_sh->st.fe == 0x5C000u);      /* (pressed at 4.1, up at 5.6: 4.25 .. 5.75) */
-        for (e0 = FS * 6u - 1u; e0 > 0 && fa[e0] == fbuf[e0]; e0--) {}
-        printf("ROLL held 4.1 .. 5.6: changed blocks %u .. %u (the 1/16s at 4.25: %u, 5.75: %u)\n", s0, e0 / CTL,
-               fp_beat_blk(4.25), fp_beat_blk(5.75));
-        assert(fp_sh->st.fill == 0 && !fp_sh->st.fkey);
-        {   /* after 5.75 + a beat: within a hair of as written */
-            uint32_t a0 = (fp_beat_blk(6.75) + 1u) * CTL, i; int32_t mx = 0;
-            for (i = a0; i < FS * 6u; i++) { int32_t q = fa[i] - fbuf[i]; if (q < 0) q = -q; if (q > mx) mx = q; }
-            printf("  after the release: the largest difference %d\n", mx);
-            assert(mx < 64);
+        for (k = 1; k <= 6u; k++) {                     /* each ratchet: its parts, each the step's start again */
+            uint32_t pr = FR_N(k), pl = 0x4000u / pr;
+            assert(pr == "\1\2\3\4\5\6\10"[k]);
+            for (j = 0; j < pr; j++) { x = fe_tp(st + j * 0x4000u / pr + 7u, k << 16, 1); assert(x >= st && x < st + pl); }
         }
-        /* each fill on the formula's time: grid-locked from its start, its time back after its end */
-        for (k = FF_ROLL; k <= FF_DBL; k++) {
-            fp_t ff; fp_q_t q;
-            memset(&ff, 0, sizeof ff); memset(&q, 0, sizeof q); q.ck = q.rc = ~0u;
-            ff.fill = (uint8_t)k; ff.fs = 0x40000u + 0x4000u; ff.fe = ff.fs + 0x10000u;
-            assert(func_tp(&ff, &q, ff.fs - 1u) == ff.fs - 1u && func_tp(&ff, &q, ff.fe) == ff.fe && func_tp(&ff, &q, ff.fe + 777u) == ff.fe + 777u);
-            assert(func_tp(&ff, &q, ff.fs) == ff.fs);
-            assert(func_tp(&ff, &q, ff.fs + 0xB000u) != ff.fs + 0xB000u);
+        assert(fe_tp(st + 0x123u, FE_STUT, 1) == st - 0x4000u + 0x123u);
+        assert(fe_tp(st + 0x123u, FE_REV, 1) == st + 0x3FFFu - 0x123u);
+        assert(fe_tp(st + 0x123u, FE_UP, 1) == st + 0x246u && fe_tp(st + 0x2123u, FE_DOWN, 1) == st + 0x1091u);
+        assert(fe_tp(st + 0x123u, FE_SWAP, 1) == ((st + 0x123u) ^ 0x90000u) && fe_tp(st + 0x123u, FE_SWAP, 0) == st + 0x123u);
+        for (o = 0, k = 0; o < 0x4000u; o += 0x80u) { x = fe_tp(st + o, FE_GLITCH, 1); assert(x >= st && x < st + 0x4000u && (x & 0x3FFu) == (o & 0x3FFu)); k += x != st + o; }
+        assert(k > 32u);
+        /* the events as the step keeps them: hits in hit, the MODS and the ratchet in lane modes 4 .. 7 */
+        {
+            step_t s0; memset(&s0, 0, sizeof s0); s0.lm[0] = 0x55u; s0.lm[1] = 0x0Au;
+            fs_put(&s0, 0x5A5u | 0x3u << 16 | FE_GLITCH | FE_ACC);
+            assert(fs_ev(&s0) == (0x5A5u | 0x3u << 16 | FE_GLITCH | FE_ACC) && s0.lm[0] == 0x55u && (s0.lm[1] & 15u) == 0x0Au);
         }
     }
-    puts("funcplay: a fill held on the keys: from the next 1/16, released at the 1/16 after, as written again PASS");
-    /* 3b (momentary MUTATE) a mutation held on the keys (blacks 1..4: NOTES RHYTHM SWAP FREEZE): from the next 1/16,
-     * at the 1/16 after the key is up as written again, nothing kept (the formula's state, its sound); a tap one 1/16;
-     * held with a fill: both */
+    puts("funcplay: HITS the bar's eighths, stacked with a ratchet in parts, STUT REV GLITCH on the time; kept in the step PASS");
+    /* 3 every key heard on every recipe (and FUSE, CUSTOM): its event on every step changes the sound */
     {
-        static const uint8_t MK[4] = {1, 3, 5, 8};      /* (CLAY_KMAP: 16 .. 19) */
-        uint32_t s0, e0, m, i;
-        int32_t mx;
+        static const uint8_t CODES[22] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22};
+        double worst = 1e9; uint32_t wf = 0, wc = 0, bad = 0;
         fp_stem = 1;
-        for (f = 10; f <= 16u; f += 6u) {              /* (v1.2: 10, its octaves by the 1/16 and the seed; AMEN, CUSTOM) */
-            if (f == 16u) fp_amen(); else fp_setup(f);
-            fp_run(12000, fa, 0);
-            for (m = 0; m < 4u; m++) {
-                fp_key = MK[m]; fp_at_blk = fp_beat_blk(6.1); fp_up_blk = fp_beat_blk(17.6);
-                fp_run(12000, fbuf, fp_cb_key);
-                s0 = fp_first_diff(fa, fbuf, FS * 12u) / CTL;
-                for (e0 = FS * 12u - 1u; e0 > 0 && fa[e0] == fbuf[e0]; e0--) {}
-                for (mx = 0, i = (fp_beat_blk(18.75) + 1u) * CTL; i < FS * 12u; i++) { int32_t q = fa[i] - fbuf[i]; if (q < 0) q = -q; if (q > mx) mx = q; }
-                printf("FORM %2u %s held 6.1 .. 17.6: on %.4f off %.4f; changed blocks %u .. %u (6.25: %u, 17.75: %u), after %d\n",
-                       f, "NOTES\0 RHYTHM\0SWAP\0  FREEZE" + 7u * m, fp_sh->st.ms / 65536.0, fp_sh->st.mr / 65536.0, s0,
-                       e0 / CTL, fp_beat_blk(6.25), fp_beat_blk(17.75), mx);
-                assert(fp_sh->st.ms == 0x64000u && fp_sh->st.mr == 0x11C000u);
-                assert(!fp_sh->st.mut && !fp_sh->st.mkey && !fp_sh->st.mreq && !fp_sh->st.mpf);
-                assert(s0 < FS * 12u / CTL && s0 >= fp_beat_blk(6.25) && s0 <= fp_beat_blk(17.75));
-                assert(e0 / CTL <= fp_beat_blk(18.75) && !mx);   /* (the part's own: as written, bit for bit) */
+        for (f = 1; f <= FUNC_NFORM; f++) {
+            if (f == FUNC_NFORM) fp_amen(); else fp_setup(f);
+            fp_run(1500, fa, 0);
+            for (k = 0; k < 22u; k++) {
+                uint32_t i, c = CODES[k];
+                double d = 0, e0 = 0;
+                for (i = 0; i < NSTEP; i++) fs_put(&TSEL->step[i], fk_ev(1u << (c - 1u)));
+                fp_run(1500, fbuf, 0);
+                for (i = 0; i < NSTEP; i++) fs_put(&TSEL->step[i], 0);
+                for (i = FS / 4u; i < FS * 3u / 2u; i++) { double q = (double)fa[i] - fbuf[i]; d += q * q; e0 += (double)fa[i] * fa[i]; }
+                d = 10.0 * log10(d / (e0 + 1.0) + 1e-12);
+                if (d < worst) { worst = d; wf = f; wc = c; }
+                if (d < -20.0) { printf("FORM %u key code %u: %.1f dB\n", f, c, d); bad++; }
             }
         }
-        /* a tap: one 1/16 (on 6.25, off 6.5) */
-        fp_amen(); fp_run(8000, fa, 0);
-        fp_key = 3; fp_at_blk = fp_beat_blk(6.1); fp_up_blk = fp_at_blk + 2u;
-        fp_run(8000, fbuf, fp_cb_key);
-        assert(fp_sh->st.ms == 0x64000u && fp_sh->st.mr == 0x68000u && !fp_sh->st.mut);
-        assert(fp_first_diff(fa, fbuf, FS * 8u) / CTL >= fp_beat_blk(6.25));
-    }
-    {   /* FREEZE held 6.1 .. 17.6 with ROLL held 12.6 .. 13.1: both, then as written */
-        int16_t *fz = mmap(0, FPN * 4u, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0), *rl = fz + FPN;   /* (the
-                                                         * children's: shared) */
-        uint32_t i, both = 0, d1, d2;
-        assert(fz != MAP_FAILED);
-        fp_amen(); fp_run(12000, fa, 0);
-        fp_key = 8; fp_at_blk = fp_beat_blk(6.1); fp_up_blk = fp_beat_blk(17.6); fp_run(12000, fz, fp_cb_key);
-        fp_key = 9; fp_at_blk = fp_beat_blk(12.6); fp_up_blk = fp_beat_blk(13.1); fp_run(12000, rl, fp_cb_key);
-        fp_at_blk = fp_beat_blk(6.1); fp_up_blk = fp_beat_blk(17.6); fp_run(12000, fbuf, fp_cb_two);
-        for (i = fp_beat_blk(12.75) * CTL; i < fp_beat_blk(13.25) * CTL; i++) both += fbuf[i] != fz[i] && fbuf[i] != rl[i];
-        d1 = fp_first_diff(fz, fbuf, FS * 12u) / CTL; d2 = fp_first_diff(rl, fbuf, FS * 12u) / CTL;
-        printf("FREEZE + ROLL: %u samples of 12.75 .. 13.25 neither's alone; off FREEZE's from block %u (12.75: %u), ROLL's from %u\n",
-               both, d1, fp_beat_blk(12.75), d2);
-        assert(both > 1000u && d1 >= fp_beat_blk(12.75) && d2 >= fp_beat_blk(6.25) && d2 < fp_beat_blk(12.75));
-        assert(!fp_sh->st.mut && !fp_sh->st.fill && !fp_sh->st.mkey && !fp_sh->st.fkey);
-        for (i = (fp_beat_blk(18.75) + 1u) * CTL; i < FS * 12u; i++) assert(fa[i] == fbuf[i]);   /* (as written again) */
-        munmap(fz, FPN * 4u);
         fp_stem = 0;
+        printf("every key on every recipe, FUSE and CUSTOM: the least change %.1f dB (FORM %u, code %u)\n", worst, wf, wc);
+        fflush(stdout);
+        assert(!bad);
     }
-    puts("funcplay: a mutation held on the keys: from the next 1/16, as written at the 1/16 after, with a fill both PASS");
+    puts("funcplay: every key's event heard on every recipe, FUSE and CUSTOM PASS");
+    /* 4 the keys: held live (at once, gone when let go), OCT- LATCH (kept until pressed so again), an OCT+ tap the
+     * latches off; the key map (FK_MAP: HITS on F3 .. F4, ratchets G4 .. E5, the MODS on the blacks) */
+    {
+        int32_t xb[CTL * 2];
+        static const uint8_t WH[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BL[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
+        for (k = 0; k < 8u; k++) assert(FK_MAP[WH[k]] == k + 1u);
+        for (k = 0; k < 6u; k++) assert(FK_MAP[WH[8u + k]] == 9u + k);
+        for (k = 0; k < 8u; k++) assert(FK_MAP[BL[k]] == 15u + k);
+        assert(!FK_MAP[WH[14]] && !FK_MAP[WH[15]] && !FK_MAP[BL[8]] && !FK_MAP[BL[9]] && !FK_MAP[BL[10]]);
+        for (k = 0; k < 27u; k++) { uint32_t g; const char *s = fk_txt(k, &g); assert(g < 6u && (!FK_MAP[k] || (*s && strlen(s) <= 6u))); }
+        fp_setup(1); fk_oct = 0;
+        for (j = 0; j < NSTEP; j++) fs_put(&TSEL->step[j], 0);
+        transport_req = 1; for (j = 0; j < 20u; j++) mix_block(xb, CTL);
+        fm1_in.notes = 1u << 0; mix_block(xb, CTL); assert(fk_ev(fp_st[0].held) == 1u);        /* F3: HIT 1, held */
+        fm1_in.notes |= 1u << 14; mix_block(xb, CTL); assert(fk_ev(fp_st[0].held) == (1u | 1u << 16));   /* G4: x2 */
+        fm1_in.notes |= 1u << 17; mix_block(xb, CTL); assert(fk_ev(fp_st[0].held) == (1u | 1u << 16 | FE_GLITCH));   /* A#4 */
+        fm1_in.notes = 0; mix_block(xb, CTL); assert(!fp_st[0].held);
+        fk_oct = 1;                                     /* OCT- held: LATCH */
+        fm1_in.notes = 1u << 8; mix_block(xb, CTL); fm1_in.notes = 0; mix_block(xb, CTL);   /* C#4: UP */
+        fm1_in.notes = 1u << 16; mix_block(xb, CTL); fm1_in.notes = 0; mix_block(xb, CTL);  /* A4: x3 */
+        assert(fk_ev(fp_st[0].lat) == (FE_UP | 2u << 16) && !fp_st[0].held);
+        assert(fp_ev(TSEL, &fp_st[0], 0x123456u) == (FE_UP | 2u << 16) && func_live(TSEL));
+        fm1_in.notes = 1u << 8; mix_block(xb, CTL); fm1_in.notes = 0; mix_block(xb, CTL);   /* again: off */
+        assert(fk_ev(fp_st[0].lat) == 2u << 16);
+        fk_oct = 0; func_unlatch(0); assert(!fp_st[0].lat);
+        /* the keys only the selected FUNC part's, KEYS ON, playing; else notes */
+        fp_kp[0][1] = 1; fm1_in.notes = 1u << 0; mix_block(xb, CTL); fm1_in.notes = 0; mix_block(xb, CTL);
+        assert(!fp_st[0].held); fp_kp[0][1] = 0;
+        transport_req = 2; for (j = 0; j < 40u; j++) mix_block(xb, CTL);
+        fm1_in.notes = 1u << 0; mix_block(xb, CTL); assert(!fp_st[0].held); fm1_in.notes = 0; mix_block(xb, CTL);
+        assert(!func_keys_live(TSEL));
+    }
+    puts("funcplay: the key map; held live, OCT- LATCH, an OCT+ tap off; the selected FUNC part's alone, playing PASS");
+    /* 5 recording: REC armed, playing: a key onto the step it falls in, the next one past REC Q's share (100 %: the
+     * nearest); held: every step it reaches; stacked (a ratchet in its place); OCT+ held: those steps cleared; heard
+     * from the steps when let go, saved with the project */
+    {
+        int32_t xb[CTL * 2];
+        uint32_t i, s0;
+        fp_setup(1); fk_oct = 0;
+        for (i = 0; i < NSTEP; i++) fs_put(&TSEL->step[i], 0);
+        song.rec = 1u; transport_req = 1; for (j = 0; j < 20u; j++) mix_block(xb, CTL);
+        assert(rec_on(TSEL));
+        /* the snap, by REC Q */
+        fp_st[0].lastP = 5u * 0x4000u + 0x2800u;        /* 0.625 of step 5 */
+        TSEL->p[P_HRQ] = 127; fs_rec(TSEL, &fp_st[0], 1u); assert(fs_ev(&TSEL->step[6]) == 1u && !fs_ev(&TSEL->step[5]));
+        TSEL->p[P_HRQ] = 0; fs_rec(TSEL, &fp_st[0], 2u); assert(fs_ev(&TSEL->step[5]) == 2u);
+        fp_st[0].lastP = 5u * 0x4000u + 0x1800u;        /* 0.375: the step itself at 100 % too */
+        TSEL->p[P_HRQ] = 127; fs_rec(TSEL, &fp_st[0], 4u); assert(fs_ev(&TSEL->step[5]) == 6u);
+        fs_rec(TSEL, &fp_st[0], 3u << 16); fs_rec(TSEL, &fp_st[0], 5u << 16); fs_rec(TSEL, &fp_st[0], FE_ACC);
+        assert(fs_ev(&TSEL->step[5]) == (6u | 5u << 16 | FE_ACC));   /* stacked; the ratchet replaced */
+        for (i = 0; i < NSTEP; i++) fs_put(&TSEL->step[i], 0);
+        /* held across steps: each one it reaches */
+        s0 = func_clock_end >> 14;
+        fm1_in.notes = 1u << 15;                         /* G#4: REV, held */
+        while ((func_clock_end >> 14) < s0 + 5u) mix_block(xb, CTL);
+        fm1_in.notes = 0; mix_block(xb, CTL);
+        for (i = s0 + 1u, k = 0; i < s0 + 5u; i++) k += (fs_ev(&TSEL->step[i % fs_len(TSEL)]) & FE_REV) != 0;
+        printf("REV held over 5 steps: written into %u of steps %u .. %u\n", k, s0 + 1u, s0 + 4u);
+        assert(k == 4u);
+        /* OCT+ held: the steps it reaches cleared */
+        s0 = func_clock_end >> 14;
+        fk_oct = 2;
+        while ((func_clock_end >> 14) < s0 + 4u) mix_block(xb, CTL);
+        fk_oct = 0;
+        for (i = s0 + 1u, k = 0; i < s0 + 4u; i++) k += fs_ev(&TSEL->step[i % fs_len(TSEL)]) != 0;
+        assert(!k);
+        song.rec = 0; transport_req = 2; for (j = 0; j < 40u; j++) mix_block(xb, CTL);
+        /* saved with the project, loaded: the steps' events as they were */
+        {
+            project_t *pa = &a, *pb2 = &b;
+            for (i = 0; i < NSTEP; i++) fs_put(&TSEL->step[i], 0);
+            fs_put(&TSEL->step[3], 0x81u | FE_UP | FE_MUTE | 6u << 16);
+            TSEL->step[3].note[0] = 60; TSEL->step[3].n = 1; TSEL->step[3].time = ST_NOTE;
+            project_capture(pa);
+            assert(proj_pack(&stored, pa) && proj_import(pb2, stored.raw, sizeof stored.raw));
+            assert(fs_ev(&pb2->t[0].step[3]) == (0x81u | FE_UP | FE_MUTE | 6u << 16) && pb2->t[0].step[3].note[0] == 60);
+        }
+    }
+    puts("funcplay: recorded onto the steps by REC Q's snap, held into each, stacked, OCT+ erased, saved with the project PASS");
+    /* 6 (funcui) a note's length recorded toward the step by REC Q (seq.c rec_len), REC + C4 QUANT the same afterwards */
+    {
+        step_t s0;
+        memset(&s0, 0, sizeof s0);
+        TSEL->p[P_SGATE] = 100;
+        TSEL->p[P_HRQ] = 0; rec_len(TSEL, &s0, 300, 1000); assert(CT_LEN(&s0) == 5u);
+        TSEL->p[P_HRQ] = 127; rec_len(TSEL, &s0, 400, 1000); assert(CT_LEN(&s0) == 15u);   /* 6/16: the whole step */
+        rec_len(TSEL, &s0, 200, 1000); assert(CT_LEN(&s0) == 8u);                        /* 3/16: half of it */
+        TSEL->p[P_HRQ] = 64; rec_len(TSEL, &s0, 200, 1000); assert(CT_LEN(&s0) > 3u && CT_LEN(&s0) < 8u);
+        memset(TSEL->step, 0, sizeof TSEL->step);
+        TSEL->step[2].time = ST_NOTE; TSEL->step[2].n = 1; TSEL->step[2].note[0] = 60;
+        TSEL->step[2].ctime = 3u << 3; ST_MICRO_SET(&TSEL->step[2], 20);
+        TSEL->p[P_HRQ] = 127; rec_quant();
+        assert(CT_LEN(&TSEL->step[2]) == 8u && ST_MICRO(&TSEL->step[2]) == 0);
+    }
+    puts("funcplay: a note's length toward the step by REC Q, recorded and by REC + C4 QUANT PASS");
     /* 4 the groove: SWING's odd 1/16 later, COMPLEX broken by its share, DENSITY thins / fills, RANGE octaves */
     {
         fp_t ff; fp_q_t q; uint32_t r, late = 0, moved, sw[3];
@@ -332,6 +362,7 @@ static void funcplay_checks(int argc, char **argv)
             fp_setup(1); fp_run(3000, fa, 0);
             TSEL->p[P_FSWG] = 100; fp_run(3000, fbuf, 0); assert(fp_first_diff(fa, fbuf, FS * 3u) < FS * 3u); TSEL->p[P_FSWG] = 0;
             TSEL->p[P_FCPX] = 20; fp_run(3000, fbuf, 0); assert(fp_first_diff(fa, fbuf, FS * 3u) < FS * 3u); TSEL->p[P_FCPX] = 127;
+            fp_custom("func{return note(48+sx(\"0347\",P*4),P*4%1,.5);}"); TSEL->p[P_FDEN] = 0; fp_run(3000, fa, 0);   /* (funcui: RANGE on the calls' notes; recipe 1 none) */
             TSEL->p[P_FRNG] = 50; fp_run(3000, fbuf, 0); assert(fp_first_diff(fa, fbuf, FS * 3u) < FS * 3u); TSEL->p[P_FRNG] = 0;
         }
     }
@@ -355,20 +386,19 @@ static void funcplay_checks(int argc, char **argv)
         rab = fp_rms(fbuf, FS / 2u, FS * 4u);
         printf("AMEN %.0f ACID %.0f AMEN+ACID (BLEND 50 %%) %.0f\n", ra, rb, rab);
         assert(rab > ra * 0.6 && rab > rb * 0.6);
-        /* B muted (black 8): A alone again, bit for bit */
+        /* B on: not A alone */
         fp_amen(); TSEL->p[P_FFB] = 17; math_poll();
         fp_run(2000, fbuf, 0);
         TSEL->p[P_FFB] = 0; fp_run(2000, fa, 0); assert(fp_first_diff(fa, fbuf, FS * 2u) < FS * 2u);
-        TSEL->p[P_FFB] = 17; fp_st[0].mute = 4u; fp_run(2000, fbuf, 0); fp_st[0].mute = 0;
-        d = fp_first_diff(fa, fbuf, FS * 2u);
-        assert(d >= FS * 2u - 256u);                    /* (2 s of blocks: 88000 samples) */
+        TSEL->p[P_FFB] = 17;
+
         /* a third part with B: no slot (two at once), its A alone */
         for (k = 1; k < 3u; k++) { set_engine_of(&trk[k], ENGI_FUNC); trk[k].eng_req = ENGI_FUNC; trk[k].p[P_FFB] = 3; }
         math_poll();
         assert(fp_b[0].tr == 1u && fp_b[1].tr == 2u);
         trk[1].p[P_FFB] = 0; math_poll(); assert(fp_b[1].tr == 3u);
     }
-    puts("funcplay: layer B blends (0 nothing, 127 B alone, between both), its mute, two slots PASS");
+    puts("funcplay: layer B blends (0 nothing, 127 B alone, between both), two slots PASS");
     /* 6 the project: a FUNC part's GROOVE (its slots), its BLEND and KEYS ('F' 'P'), saved and loaded; a project of
      * before (no 'F' 'P' block) as written whatever its slots held */
     {
@@ -381,7 +411,7 @@ static void funcplay_checks(int argc, char **argv)
         fp_kp[0][0] = 64; fp_kp[0][1] = 0; TSEL->p[P_FDEN] = 0;
         assert(!project_restore_runtime(pb2));
         assert(fp_kp[0][0] == 90 && fp_kp[0][1] == 1 && TSEL->p[P_FDEN] == -20 &&
-               TSEL->p[P_FSWG] == 40 && TSEL->p[P_FFB] == 16 && fp_st[0].sec == FS_GROOVE);
+               TSEL->p[P_FSWG] == 40 && TSEL->p[P_FFB] == 16 && !fp_st[0].held);
         project_capture(pa); pa->fpx[0] = 0; pa->t[0].p[P_FFB] = 3; pa->t[0].p[P_FSWG] = 90;
         assert(proj_pack(&stored, pa) && proj_import(pb2, stored.raw, sizeof stored.raw) && !pb2->fpx[0]);
         assert(!project_restore_runtime(pb2) && TSEL->p[P_FFB] == 0 && TSEL->p[P_FSWG] == 0 && fp_kp[0][0] == 64 && !func_live(TSEL));
@@ -395,23 +425,6 @@ static void funcplay_checks(int argc, char **argv)
         assert(TSEL->p[P_E2] == 21 && TSEL->p[P_E3] == 65);
     }
     puts("funcplay: GROOVE, BLEND and KEYS saved in the project and loaded; an old project as written; an old BANK as FUSE PASS");
-    /* 7 the keys: the selected FUNC part's alone, PLAY KEYS ON, running; OFF (or stopped) they are notes again */
-    {
-        int32_t x[CTL * 2];
-        fp_setup(1);
-        transport_req = 1; for (j = 0; j < 20u; j++) mix_block(x, CTL);
-        fm1_in.notes = 1u << 7; mix_block(x, CTL); fm1_in.notes = 0; mix_block(x, CTL);   /* (white 5: BREAK) */
-        assert(fp_st[0].sreq == 5u || fp_st[0].sec == FS_BREAK);
-        fp_kp[0][1] = 1; memset(fp_st, 0, sizeof fp_st);
-        fm1_in.notes = 1u << 7; mix_block(x, CTL); fm1_in.notes = 0; mix_block(x, CTL);
-        assert(!fp_st[0].sreq && fp_st[0].sec == FS_GROOVE);
-        fp_kp[0][1] = 0;
-        transport_req = 2; for (j = 0; j < 40u; j++) mix_block(x, CTL);
-        fm1_in.notes = 1u << 7; mix_block(x, CTL); fm1_in.notes = 0; mix_block(x, CTL);   /* (stopped: a note) */
-        assert(!fp_st[0].sreq);
-        func_gen_set(0, FS_DROP, 20); assert(fp_st[0].sreq == FS_DROP + 1u && fp_st[0].gden == 20);
-    }
-    puts("funcplay: the keys the selected FUNC part's (KEYS ON, playing), notes otherwise; GEN's hook PASS");
     /* 8 its pages: RECIPE KNOBS GROOVE LAYERS, FUNC's alone; the names, their help */
     {
         fp_setup(1);
@@ -439,19 +452,6 @@ static void funcplay_checks(int argc, char **argv)
                                                          * swept; AMEN + ACID */
         char path[300];
         int32_t x[CTL * 2]; uint32_t n, i, at;
-        /* HOUSE: INTRO two bars, BUILD four (asked in bar 2: from bar 3), a ROLL held over its last two beats, DROP four */
-        fp_setup(7); fp_st[0].sec = FS_INTRO;
-        n = FS * 20u / CTL; at = 0; transport_req = 1;
-        for (j = 0; j < n; j++) {
-            uint32_t P = func_clock_end;
-            if (P >= 0x70000u && !fp_st[0].sreq && fp_st[0].sec == FS_INTRO) func_apply(0, 3);
-            if (P >= 0x170000u && P < 0x178000u && fp_st[0].sec == FS_BUILD && !fp_st[0].sreq) func_apply(0, 4);
-            fp_st[0].fkey = P >= 0x160000u && P < 0x17C000u ? FF_ROLL : 0;
-            mix_block(x, CTL);
-            for (i = 0; i < CTL; i++) if (at < NELEM(dpcm) / 2u) { dpcm[2u * at] = (int16_t)clamp(x[2u * i], -32768, 32767); dpcm[2u * at + 1u] = (int16_t)clamp(x[2u * i + 1u], -32768, 32767); at++; }
-        }
-        transport_req = 2; for (j = 0; j < 40u; j++) mix_block(x, CTL);
-        snprintf(path, sizeof path, "%s/funcplay_house_intro_build_drop_roll.wav", argv[1]); wav(path, dpcm, at); printf("wrote %s\n", path);
         for (k = 0; k < 2u; k++) {                      /* DENSITY -64 .. +64, SWING 0 .. 100 %, over 16 s */
             fp_setup(k ? 1 : 16);
             n = FS * 16u / CTL; at = 0; transport_req = 1;

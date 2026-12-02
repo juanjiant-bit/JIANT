@@ -21,6 +21,7 @@ static struct { uint8_t seq, tr, kind, a, b, held; } clay_ke __attribute__((sect
 static uint32_t clay_b0[NTRK] __attribute__((section(".lowbuf"))), clay_pq[NTRK] __attribute__((section(".lowbuf")));   /* (a punch-in's restart: the time it began; what was held. v1.1b7: LOWBUF, their room in RAMTEXT FX > GATE's) */
 static uint32_t clay_rng __attribute__((section(".pool")));   /* (zeroed: clay_tick's noise) */
 /* (main.c, at power-on: RAMTEXT's room is not zeroed) */
+static void fv_boot(void);                              /* (funcui: funcplay.c) */
 static void clay_boot(void)
 {
     memset(clay_km, 0, sizeof clay_km); memset(clay_kr, 0, sizeof clay_kr); memset(&clay_ke, 0, sizeof clay_ke);
@@ -28,6 +29,7 @@ static void clay_boot(void)
     memset(clay_nn, 0, sizeof clay_nn); memset(clay_lr, 0, sizeof clay_lr);
     memset(clay_b0, 0, sizeof clay_b0); memset(clay_pq, 0, sizeof clay_pq);
     memset(clay_rec, 0, sizeof clay_rec);
+    fv_boot();
 }
 static void clay_stop(uint32_t tr)
 {
@@ -74,7 +76,7 @@ static void clay_hit_strike(uint32_t tr, track_t *t, uint32_t sh, uint32_t vel)
     } else if (t->p[P_SUS] < 96 && vel > st->rt)
         st->rt = (uint8_t)vel;
 }
-/* modulator m strikes its SHAPE (a euclid's, the loop's): a gesture held for its DECAY, then let go */
+/* modulator m strikes its SHAPE (a euclid's, the loop's): a gesture fading from it by its DECAY (eng_form.c clay_fade) */
 static void clay_strike(uint32_t tr, track_t *t, form_st_t *st, uint32_t m, uint32_t sh, uint32_t vel)
 {
     form_spawn(st, sh, m, vel, 0u, 64u + (uint32_t)clamp(clay[tr][CL_MF(m, 4u)], 0, 127) * 32u, 0u);

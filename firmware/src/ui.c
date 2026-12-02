@@ -1794,6 +1794,7 @@ static void track_defaults(track_t *t)
  * sound (power_sound_of), the sequencers empty (or TRK_DEF's pattern: none has one) */
 static void power_on_parts(void)
 {
+    fv_boot();                                          /* (funcui) FUNC's meter and its keys' modifiers (funcplay.c) */
     uint32_t i;
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
@@ -2178,7 +2179,7 @@ static uint32_t dx_pagen(const page_t *pg)            /* SOUND 1..3; (0.5.1) X-M
         return 4u;
     return pg->title[5] == ' ' ? (pg->title[6] == '4' ? 8u : (uint32_t)(pg->title[6] - '0')) : 1u;
 }
-static int func_formula_page(void) { return !ui.home && cur_page()->scope==SC_ENGINE && func_on(TSEL); }
+static int func_formula_page(void) { return !ui.home && cur_page()->scope==SC_ENGINE && func_on(TSEL) && !func_keys_live(TSEL); }   /* (funcui: OCT the keys' while they play) */
 #define dx_formula_page() 0                             /* (DRUM-W: DRUM-X's FORMULA page gone) */
 static void dx_knob(const page_t *pg, uint32_t k, int32_t s);
 static void dx_cards(const page_t *pg);

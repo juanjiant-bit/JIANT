@@ -47,15 +47,13 @@ static __attribute__((noinline)) int fu_music(uint32_t kind,uint32_t*x,uint32_t*
     return 0;
 }
 /* (v1.2b2) DRUM-F's lane l (0 kick 1 snare 2 hat 3 perc) at the hit's age (beats, Q16): its tune, length and sweep
- * from the block (dfl_t), a step's or a pad's hit the newer, HUMAN's moment and level, ACCENT's beat; per sample
+ * from the block (dfl_t), HUMAN's moment and level, ACCENT's beat; per sample
  * a product's samples, one division (the kick's and the perc's sweep), no 64-bit one */
 static __attribute__((noinline)) uint32_t fdrum(uint32_t l,uint32_t age,const fvm_env_t*e,uint32_t i)
 {
     const dfl_t*d=e->fx->dl;
     uint32_t P=e->arr[FA_BEAT]?e->arr[FA_BEAT][i]:0u,s,h,g=128u,bps=e->u[FU_BPS]?e->u[FU_BPS]:FS/2u;
     int32_t sig,noise,lin,env;
-    if(d->mute>>l&1u)return 0;
-    if(d->hit[l]&&P+1u-d->hit[l]<age)age=P+1u-d->hit[l];
     if((int32_t)age<0)return 0;
     s=(uint32_t)(umul64(age,bps)>>16);
     if(s>=d->dur[l]+((uint32_t)d->hum<<2))return 0;   /* (most samples: the lane's hit over, nothing more worked) */

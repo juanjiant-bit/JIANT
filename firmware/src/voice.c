@@ -1962,11 +1962,7 @@ static volatile uint8_t asleep_hit;                     /* (0.6.28) a note went 
 static uint8_t func_pitch[NTRK],func_seq;
 static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
 {
-    if(((func_song(t)&&song.playing)||func_free(t))&&func_seq!=2u){
-        if(t->eng_req==ENGI_DRUMF){df_req[(uint32_t)(t-trk)%NTRK]|=(uint8_t)(1u<<(0xFFAA50u>>(note%12u*2u)&3u));return;}   /* (v1.2b2
-                                                         * DRUM-F: a step's, a key's note a lane's hit: C C# kick, D D#
-                                                         * snare, E .. G hat, the rest perc) */
-        func_pitch[(uint32_t)(t-trk)%NTRK]=(uint8_t)note;return;}
+    if(((func_song(t)&&song.playing)||func_free(t))&&func_seq!=2u){func_pitch[(uint32_t)(t-trk)%NTRK]=(uint8_t)note;return;}
     uint32_t any = 0, i, mode = trk_vmode(t);
     if ((uint32_t)(t - trk) >= trk_live && !t->p[P_MUTE]) {
         asleep_hit = 1;                                 /* (0.6.28) a note for a track asleep: the UI says so */

@@ -209,6 +209,17 @@ static int clay_on(uint32_t tr) { return tr < NTRK && clay[tr][CL_ON]; }
 static uint32_t clay_sh(int32_t i) { uint32_t k = (uint32_t)clamp(i, 0, FORM_NSH - 1); return k < 12u ? k + 12u : k < 24u ? k - 12u : k; }
 static int32_t clay_sh_rank(uint32_t s) { return s < 12u ? (int32_t)s + 12 : s < 24u ? (int32_t)s - 12 : (int32_t)s; }
 static int clay_is_hit(const clay_t *c, uint32_t m) { return clay_sh(c[CL_MF(m, 1u)]) / 12u == FPG_HIT; }
+/* (claydec, the owner: "the decay of the modifiers isn't working") a gesture's envelope (Q15): held (a key down,
+ * latched) whole; struck (len: 64 + DECAY x 32, clay.c clay_strike) decaying from its strike in its RATE's steps, a
+ * half-life of 0.17 .. 11 (it was held 0.25 .. 16 steps first, past the next strike from ~25%: DECAY 50% and 100%
+ * alike); a key's let go, from then in beats by DECAY. Out of clay_tick: its pinned room is full */
+static __attribute__((noinline)) int32_t clay_fade(form_g_t*g,uint32_t tau,uint32_t clk,uint32_t dec)
+{
+ if(g->fl&3u)return 32767;
+ if(g->len)return form_fexp(tau*369u/g->len);
+ if(!g->rel)g->rel=clk|1u;
+ return form_fexp(((clk-g->rel)>>8)*369u/(64u+dec*32u));
+}
 /* every gesture alive, summed: what each modulator adds now (st->mv), the NOTEs' and the HITs' (o). Each its time in
  * its modulator's RATE's steps; a HIT's in sixteenths, whatever its RATE (a kick is a kick), DECAY its length */
 static void clay_eval(form_st_t*st,const clay_t*c,clay_out_t*o,uint32_t at)
@@ -232,8 +243,7 @@ static void clay_eval(form_st_t*st,const clay_t*c,clay_out_t*o,uint32_t at)
    if(A>o->ha){o->ha=A;o->hp=(int32_t)h->p1*16+(((int32_t)h->p0-(int32_t)h->p1)*16*(h->pr?form_fexp((th*h->pr)>>8):32767)>>15);}
    M[m]+=A;continue;}
   if(form_oneshot(sh)){if(tau>=2048u){g->fl=0;continue;}e=32767;}
-  else if((g->fl&3u)||(g->len&&tau<g->len))e=32767;
-  else{if(!g->rel)g->rel=st->clk|1u;uint32_t rt=(st->clk-g->rel)>>8,T=64u+(uint32_t)dec*32u;e=form_fexp(rt*369u/T);if(e<200){g->fl=0;continue;}}
+  else{e=clay_fade(g,tau,st->clk,(uint32_t)dec);if(e<200){g->fl=0;continue;}}
   int32_t a=e*gn>>15;
   if(pg==FPG_NOTE){
    int32_t sem;

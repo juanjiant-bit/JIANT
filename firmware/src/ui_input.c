@@ -2014,6 +2014,8 @@ static __attribute__((noinline)) void kx_frame(void)
 {
     uint32_t g, i = song.sel;
     kx_semi = XB_SEMI[(oct_xp ^ 2u) & 7u];
+    fk_oct = (uint8_t)(((fm1_in.buttons >> panel.btn[B_OCTDN]) & 1u) | ((fm1_in.buttons >> panel.btn[B_OCTUP]) & 1u) << 1);   /*
+                                                         * (funcui) FUNC's keys: OCT- LATCH, OCT+ ERASE */
     for (g = 0; g < 2u; g++)
         if (!((fm1_in.buttons >> panel.btn[g ? B_OCTUP : B_OCTDN]) & 1u))
             kx_g[g] = 0;
@@ -3227,6 +3229,11 @@ static void ui_input_frame(void)
                                                          * when let go (held with KNOB 4: EVERY, no mutation) */
                 else eu_hold = 0, eu_oct(b == B_OCTUP, cur_page()->id[0] == ID_EU0);   /* EUCLID's OCT- the anchor; MODES
                                                          * / MELODY: a new variation, the one before */
+                break;
+            }
+            if (func_keys_live(TSEL) && !ui.menu && !ui.confirm) {   /* (funcui) FUNC's keys live: OCT- LATCH, OCT+
+                                                         * ERASE (held, recording; funcplay.c), a tap the latches off */
+                if (b == B_OCTUP && !rec_on(TSEL)) func_unlatch(song.sel);
                 break;
             }
             if (b == B_OCTUP && !fm1_in.notes && !ui.home && !ui.menu && !ui.confirm) {

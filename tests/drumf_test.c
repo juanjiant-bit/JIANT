@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (v1.2b2) DRUM-F (eng_lofi.c ENG_DRUMF): FUNC's machine as a drum machine. Its number (19, appended: every stored engine
  * number as it was), its place in the picker, its pages; every recipe sounding, none clipping; each lane heard alone,
- * its level acting, TUNE DECAY SWEEP moving it; a step's note a lane's hit; its CPU against FUNC's (one voice each, the
+ * its level acting, TUNE DECAY SWEEP moving it; FUNC's KEYS' events on its steps; its CPU against FUNC's (one voice each, the
  * host's time); a project of it back as it was, and one of before (DRUM-X's formula lanes' blocks in it) loading as before.
  * With a directory as its argument: a WAV of each recipe there */
 #define UI_TEST_NO_MAIN 1
@@ -136,7 +136,7 @@ int main(int argc, char **argv)
         }
         dcheck(ok, "KICK SNARE HAT PERC each heard alone, its level (A B C D) acting");
     }
-    /* TUNE DECAY SWEEP move a lane; the mutes, HUMAN, ACCENT, COLOR, GLITCH, FILL move the kit */
+    /* TUNE DECAY SWEEP move a lane; HUMAN, ACCENT, COLOR, GLITCH, FILL move the kit */
     {
         static const struct { uint8_t lane, id; int16_t v; } MV[] = {{0, P_LN1, 12}, {0, P_LN2, 20}, {0, P_LN3, 120},
             {1, P_LN4, -12}, {1, P_LN5, 127}, {1, P_LN6, 0}, {2, P_ARATE, 12}, {2, P_AOCT, 120}, {2, P_AGATE, 127},
@@ -162,7 +162,7 @@ int main(int argc, char **argv)
         dcheck(ok, "each lane's TUNE DECAY SWEEP change its sound (none silent, none clipping)");
         ok = 1;
         static const uint8_t KN[4] = {P_AHOLD, P_KEY, 0, P_FRNG};
-        for (k = 0; k < 6u; k++) {
+        for (k = 0; k < 5u; k++) {
             double a1; int32_t p1; uint32_t j, h1 = 0, h2 = 0;
             setup(ENGI_DRUMF, 0);
             play(2000, &p1, &a1, 1);
@@ -170,37 +170,30 @@ int main(int argc, char **argv)
             setup(ENGI_DRUMF, 0);
             if (k == 2u) fp_kp[0][5] = 90;                 /* COLOR (MOTION's, FUNC's) */
             else if (k < 4u) TSEL->p[KN[k]] = 110;
-            else if (k == 4u) fp_kp[0][FK_BTONE] = 60;   /* ACCENT */
-            else fp_st[0].mute = 1;                       /* KICK muted */
+            else fp_kp[0][FK_BTONE] = 60;                 /* ACCENT */
             play(2000, &p1, &a1, 1);
             for (j = 0; j < FS * 2u; j++) h2 = h2 * 31u + (uint16_t)pcm[j];
             ok &= h1 != h2 && a1 > 50.0 && p1 < 32767;
         }
-        dcheck(ok, "GLITCH HUMAN COLOR FILL ACCENT and a lane's mute each change the kit");
+        dcheck(ok, "GLITCH HUMAN COLOR FILL ACCENT each change the kit");
     }
-    /* a step's note (or a key's): a lane's hit, where the formula has none */
+    /* FUNC's KEYS (funcui) on DRUM-F: a step's HITS, ratchet and MODS move its formula's time, its lanes with it */
     {
-        double q, s;
-        setup(ENGI_DRUMF, 15);                          /* PULSE: no snare but the last 1/16 */
-        for (k = 0; k < 4u; k++) TSEL->p[P_E2 + k] = (int16_t)(k == 1u ? 127 : 0);
-        math_poll(); frame();
-        play(1000, &pk, &q, 0);
-        setup(ENGI_DRUMF, 15);
-        for (k = 0; k < 4u; k++) TSEL->p[P_E2 + k] = (int16_t)(k == 1u ? 127 : 0);
-        math_poll(); frame();
-        {
-            int32_t o[CTL * 2]; double e = 0; uint32_t j, i, n = FS / CTL;
-            transport_req = 1;
-            for (j = 0; j < n; j++) {
-                if (j % (FS / 4u / CTL) == 2u) trk_note_on(TSEL, 38, 100);   /* D: the snare, every 1/4 s */
-                mix_block(o, CTL);
-                for (i = 0; i < CTL * 2u; i++) e += (double)o[i] * o[i];
-            }
-            s = sqrt(e / (n * CTL * 2.0));
-            transport_req = 2;
+        static const uint32_t EV[3] = {1u << 2, 3u << 16, FE_MUTE};   /* HIT "2" (the snare's beat), x4, MUTE */
+        double q, s[3];
+        for (k = 0; k < 4u; k++) {
+            uint32_t j;
+            setup(ENGI_DRUMF, 0);                       /* HOUSE, its SNARE alone (beats 2 and 4) */
+            for (j = 0; j < 4u; j++) TSEL->p[P_E2 + j] = (int16_t)(j == 1u ? 127 : 0);
+            TSEL->p[P_SLEN] = 16;
+            for (j = 0; j < 16u; j++) fs_put(&TSEL->step[j], k ? EV[k - 1u] : 0u);
+            math_poll(); frame();
+            play(2000, &pk, k ? &s[k - 1u] : &q, 0);
+            for (j = 0; j < 16u; j++) fs_put(&TSEL->step[j], 0u);
         }
-        printf("drumf:   snare lane: rms %.0f by the formula alone, %.0f with the notes\n", q, s);
-        dcheck(s > q * 2.0 + 100.0, "a step's / a key's D a snare hit (the grid adds hits on the formula's)");
+        printf("drumf:   snare lane: rms %.0f as written, %.0f HIT 2 on every step, %.0f x4, %.0f MUTE\n", q, s[0], s[1], s[2]);
+        dcheck(s[0] > q * 2.0 && fabs(s[1] - q) > q * 0.1 && s[2] < q * 0.1,
+               "the keys' events on its steps: a HIT, a ratchet, MUTE (FUNC KEYS: its lanes follow its time)");
     }
     /* CPU: one FUNC voice. Each recipe's 3 s of the mix (the part alone, no sends), the host's time, the least of five
      * taken in turn with FUNC's (the host's noise out of both alike), DRUM-F's heaviest against FUNC's heaviest. (Under
