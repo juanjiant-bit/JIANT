@@ -638,6 +638,50 @@ static void rec_drum(track_t *t, step_t *s, uint32_t note, uint32_t vel, int32_t
     step_set_lmode(s, l, m);
     t->seq_active = 1;
 }
+/* a recorded note into step s of a synth track (rec_note_at; Capture's notes: seq_capture.c): a step that holds notes
+ * gets it added (a chord of up to 4; when full, the last note is replaced); MONO / LEGATO / UNISON parts keep one note
+ * per step; a TIE or an empty step becomes a fresh one, at mic 64ths of the step off the grid */
+static void rec_put(track_t *t, step_t *s, uint32_t note, uint32_t vel, int32_t mic)
+{
+    uint32_t k;
+    if (s->time != ST_NOTE || !s->n || trk_vmode(t) != V_POLY) {
+        s->n = 0;                                   /* a fresh step */
+        s->flags = 0;
+        s->vel = 0;
+        s->lm[0] = s->lm[1] = s->lm[2] = 0;         /* (0.9.18: no note of it once) */
+        ST_MICRO_SET(s, mic);                       /* (0.6.88) its place off the grid (REC Q) */
+    }
+    for (k = 0; k < s->n && s->note[k] != note; k++)
+        ;
+    if (k == s->n) {
+        /* (0.9.18) a note added to a POLY step that repeats (RATCH, ECHO): once, as played, not rolled with the step's
+         * own notes (lm_once; 0.9.16's LM_ONCE for a kit's lanes) */
+        uint32_t rep = s->n && (step_ratchet(s) > 1u || s->comp == CP_ECHO || s->comp2 == CP_ECHO);
+        if (s->n < 4u)
+            s->n++;
+        s->note[s->n - 1u] = (uint8_t)note;
+        step_set_lmode(s, s->n - 1u, rep ? LM_ONCE : LM_NONE);
+    }
+    s->time = ST_NOTE;
+    if (vel > 110)
+        s->flags |= SF_ACCENT;
+    if (vel > s->vel)
+        s->vel = (uint8_t)vel;
+    t->seq_active = 1;
+}
+/* step s held over from the note before it: a TIE (rec_hold; Capture's held notes: seq_capture.c) */
+static void rec_tie(step_t *s)
+{
+    uint32_t k;
+    for (k = 0; k < 4u; k++)
+        s->note[k] = 0;
+    s->n = 0;
+    s->time = ST_TIE;
+    s->flags &= SF_MFINE;                           /* (0.9.1: MICRO kept whole, as its sixteenth in cwhen) */
+    s->vel = 0;
+    s->hit = s->acc = 0;
+    s->lm[0] = s->lm[1] = s->lm[2] = 0;
+}
 static uint8_t rec_at, rec_late;                        /* (0.8.5) the step (play index + 1) the last hit went into;
                                                          * 1: the next one (it was played late in the one before) */
 /* live recording: the note goes into the nearest step, as swung (the one playing, or
@@ -679,30 +723,7 @@ static void rec_note_at(track_t *t, uint32_t note, uint32_t vel)
         }
         return;
     }
-    if (s->time != ST_NOTE || !s->n || trk_vmode(t) != V_POLY) {
-        s->n = 0;                                   /* a fresh step */
-        s->flags = 0;
-        s->vel = 0;
-        s->lm[0] = s->lm[1] = s->lm[2] = 0;         /* (0.9.18: no note of it once) */
-        ST_MICRO_SET(s, mic);                       /* (0.6.88) its place off the grid (REC Q) */
-    }
-    for (k = 0; k < s->n && s->note[k] != note; k++)
-        ;
-    if (k == s->n) {
-        /* (0.9.18) a note added to a POLY step that repeats (RATCH, ECHO): once, as played, not rolled with the step's
-         * own notes (lm_once; 0.9.16's LM_ONCE for a kit's lanes) */
-        uint32_t rep = s->n && (step_ratchet(s) > 1u || s->comp == CP_ECHO || s->comp2 == CP_ECHO);
-        if (s->n < 4u)
-            s->n++;
-        s->note[s->n - 1u] = (uint8_t)note;
-        step_set_lmode(s, s->n - 1u, rep ? LM_ONCE : LM_NONE);
-    }
-    s->time = ST_NOTE;
-    if (vel > 110)
-        s->flags |= SF_ACCENT;
-    if (vel > s->vel)
-        s->vel = (uint8_t)vel;
-    t->seq_active = 1;
+    rec_put(t, s, note, vel, mic);
     if (next) {                                     /* it sounds now: the step must not trigger it again */
         if (t->rskip_idx != idx)
             t->rskip_n = 0;
@@ -725,7 +746,6 @@ static void rec_note_at(track_t *t, uint32_t note, uint32_t vel)
 static void rec_hold(track_t *t, uint32_t idx, uint32_t len)
 {
     step_t *s;
-    uint32_t k;
     if (!t->rh_n)
         return;
     if (!((song.rec >> trk_index(t)) & 1u) || t->rh_ties + 1u >= len) {
@@ -738,14 +758,7 @@ static void rec_hold(track_t *t, uint32_t idx, uint32_t len)
     t->rh_bak = *s;
     t->rh_last = (uint8_t)seq_src(t, idx);
     t->rh_ties++;
-    for (k = 0; k < 4u; k++)
-        s->note[k] = 0;
-    s->n = 0;
-    s->time = ST_TIE;
-    s->flags &= SF_MFINE;                           /* (0.9.1: MICRO kept whole, as its sixteenth in cwhen) */
-    s->vel = 0;
-    s->hit = s->acc = 0;
-    s->lm[0] = s->lm[1] = s->lm[2] = 0;
+    rec_tie(s);
 }
 
 /* (0.9.11) LIVE: a modified track records at its ghost's place (seq_live.c), where the step is in the written pattern */
@@ -801,6 +814,7 @@ static __attribute__((noinline)) void cin_keep(track_t *t, uint32_t note, uint32
 }
 
 static uint8_t in_norec;                            /* (0.6.84) input_on plays without recording (key_next) */
+#include "seq_capture.c"                            /* (fm1-lab) CAPTURE: what was played without REC, into the steps */
 static void input_on(track_t *t, uint32_t note, uint32_t vel)
 {
     last_note = (uint8_t)note;
@@ -813,6 +827,8 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
     if (rec_on(t) && !t->p[P_AMODE] && !in_norec)  /* (ARP on: arp_tick records its notes; 0.6.84: a key's chord was
                                                      * recorded whole when the key went down) */
         rec_note(t, note, vel);
+    else if (!rec_on(t))
+        cap_live(t, note, 1, vel);                  /* (not recorded: CAPTURE keeps it) */
     if (t->p[P_AMODE])
         arp_add(t, note);
     else
@@ -832,6 +848,8 @@ static void input_off(track_t *t, uint32_t note)
                 cin_up[i] |= (uint8_t)(1u << k);
     }
     rec_release(t, note);
+    if (!rec_on(t))
+        cap_live(t, note, 0, 0);
     arp_remove(t, note);                            /* both: the note may have started in the */
     trk_note_off(t, note);                          /* other mode (ARP switched while held) */
 }
@@ -2313,6 +2331,7 @@ static void events_block(uint32_t n)
 {
     uint32_t i, pr, fo, seq_n = n;
     uint32_t clock_mode = (uint32_t)song.g[G_CLOCK];
+    cap_block(n);                                   /* (CAPTURE's clock) */
     if (midi_clock.mode != clock_mode) {
         seq_stop();
         memset(&midi_clock, 0, sizeof midi_clock);
