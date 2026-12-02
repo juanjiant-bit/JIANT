@@ -76,7 +76,7 @@ static void clay_hit_strike(uint32_t tr, track_t *t, uint32_t sh, uint32_t vel)
     } else if (t->p[P_SUS] < 96 && vel > st->rt)
         st->rt = (uint8_t)vel;
 }
-/* modulator m strikes its SHAPE (a euclid's, the loop's): a gesture held for its DECAY, then let go */
+/* modulator m strikes its SHAPE (a euclid's, the loop's): a gesture fading from it by its DECAY (eng_form.c clay_fade) */
 static void clay_strike(uint32_t tr, track_t *t, form_st_t *st, uint32_t m, uint32_t sh, uint32_t vel)
 {
     form_spawn(st, sh, m, vel, 0u, 64u + (uint32_t)clamp(clay[tr][CL_MF(m, 4u)], 0, 127) * 32u, 0u);
