@@ -65,6 +65,29 @@ int main(int argc, char **argv)
         clay[0][CL_MF(0, 3u)] = 127; clay[0][CL_MF(0, 4u)] = 40; play(ya);
         OK(dlt(ya, yb) > 0.2, "a modulator on the sound's KNOB 1 moves it (%.3f of it)", dlt(ya, yb));
     }
+    {   /* (claydec, the owner: "the decay of the modifiers isn't working") DECAY, the struck gesture's fade: MOD 1 UP on
+         * CUTOFF, 1/16, EUCLID 1/4 (a strike each beat); what it adds at the gap's start and its end, DECAY 0 / 50 / 100%:
+         * 0 gone, then longer the higher (was: held 0.25 .. 16 of its RATE's steps first, past the next strike from
+         * ~25%: 50% and 100% alike, never fading) */
+        static const int D[3] = {0, 64, 127}; int ea[3], eb[3]; double sum[3];
+        for (unsigned d = 0; d < 3u; d++) {
+            setup(); mods_off(); song.g[G_BPM] = 120; memset(form_st[0].g, 0, sizeof form_st[0].g);
+            clay[0][CL_MF(0, 0u)] = 2; clay[0][CL_MF(0, 1u)] = 34; clay[0][CL_MF(0, 2u)] = 3; clay[0][CL_MF(0, 3u)] = 127;
+            clay[0][CL_MF(0, 4u)] = (int8_t)D[d]; clay[0][CL_MF(0, 5u)] = 2;
+            int32_t b[CTL * 2]; unsigned bk = FS / 2u / CTL; sum[d] = 0; ea[d] = eb[d] = 0;
+            transport_req = 1;
+            for (unsigned j = 0; j < 4u * bk + 2u; j++) {
+                mix_block(b, CTL);
+                if (j >= 3u * bk + 2u) sum[d] += form_st[0].mv[0];
+                if (j == 3u * bk + 2u + bk / 8u) ea[d] = form_st[0].mv[0];
+                if (j == 4u * bk) eb[d] = form_st[0].mv[0];
+            }
+            transport_req = 2; for (unsigned j = 0; j < 40u; j++) mix_block(b, CTL);
+        }
+        OK(eb[0] == 0 && eb[1] > 32 && eb[2] > eb[1] * 5 / 4 && eb[1] < ea[1] * 4 / 5 && eb[2] < ea[2] && sum[2] > sum[1] * 1.15 && sum[1] > sum[0] * 4,
+           "DECAY 0 / 50 / 100%%: the gesture after a strike %d %d %d, by the next %d %d %d (it fades, longer the higher)",
+           ea[0], ea[1], ea[2], eb[0], eb[1], eb[2]);
+    }
     {   /* a NOTE gesture: real notes on the voice */
         setup(); mods_off(); clay[0][CL_MF(1, 0u)] = 0; clay[0][CL_MF(1, 1u)] = 36; clay[0][CL_MF(1, 2u)] = 2;
         clay[0][CL_MF(1, 3u)] = 110; clay[0][CL_MF(1, 4u)] = 30; play(ya);

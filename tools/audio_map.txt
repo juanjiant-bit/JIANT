@@ -133,6 +133,7 @@ clamp 12 text
 clay_card_text 560 text clay_degree clay_desc gz_get str_cat str_cpy str_len str_nth
 clay_degree 76 text scale_mask
 clay_desc 750 text clay_names str_cpy str_len track_desc
+clay_fade 70 text form_fexp
 clay_hit_strike 126 text seq_note_off
 clay_is_hit 56 text
 clay_kb 572 text clay_degree clay_key clay_on func_free func_mkey func_song
@@ -148,7 +149,7 @@ clay_sh 36 text
 clay_step 90 text
 clay_strike 110 text clay_hit_strike form_spawn
 clay_tab 58 text str_len
-clay_tick 4364 text beat_samples clay_degree clay_is_hit clay_sh clay_step clay_strike div_samples form_fexp fvm_eu hm_rootkey hm_semi isqrt32 pt_time scale_snap seq_note_off seq_note_on umul64
+clay_tick 4320 text beat_samples clay_degree clay_fade clay_is_hit clay_sh clay_step clay_strike div_samples form_fexp fvm_eu hm_rootkey hm_semi isqrt32 pt_time scale_snap seq_note_off seq_note_on umul64
 clay_vk 54 text
 click_beat_len 12 text div_samples
 click_render 258 text
