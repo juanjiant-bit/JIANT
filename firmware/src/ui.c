@@ -2259,6 +2259,10 @@ static const char *act_name(uint32_t c)          /* column c's action (the foote
 
 /* the picked action would do something now (OCT+ breathes): another pattern, a used slot, stopped for
  * a flash write, steps to clear */
+static int track_clearable(const track_t *t)
+{
+    return !seq_is_empty(t) || motion_count(t) || clay_has_pattern(trk_index(t));
+}
 static int act_ready(void)
 {
     if (dx_formula_page() || func_formula_page()) return 1;
@@ -2271,7 +2275,7 @@ static int act_ready(void)
     if (cur_page()->graph == GR_TRACKGEN) return !chain_busy() && trackgen_ok(TSEL);
     if (cur_page()->graph == GR_TOOLS)                  /* one case per action: CLEAR PROJECT (stopped), CLEAR SEQ, INIT,
                                                          * DELETE ROW, CLEAR SONG, CPU TEST */
-        return !c ? !transport_busy() : !chain_busy() && (c == 1u ? !seq_is_empty(TSEL) || motion_count(TSEL) :
+        return !c ? !transport_busy() : !chain_busy() && (c == 1u ? track_clearable(TSEL) :
                                  c == 2u || c >= 5u ? 1 : c == 3u ? ui.song_row < chain_config.count : chain_config.count != 0u);
     if (SONG_PARTS(cur_page()))
         return project_used(ui.part & 3u);
@@ -2291,7 +2295,7 @@ static int act_ready(void)
     if (id == G_SAVE)
         return !song.playing;
     if (id == G_CLRSEQ)
-        return !seq_is_empty(TSEL);
+        return track_clearable(TSEL);
     return 1;
 }
 

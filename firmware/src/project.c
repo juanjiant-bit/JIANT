@@ -662,7 +662,7 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->mac_form, sizeof q->mac_form, PB_ANY);   /* (JIANT BYTE) the macros' equations' */
     n = proj_blk(0, n, 0, q->fugue, sizeof q->fugue, (uint32_t)proj_fg_used(q));   /* (0.6.52) FUGUE's */
     for (t = 0; t < NTRK; t++)                          /* (BYTE) DRONE CLAY's, its loop's */
-        if (q->clay[t][CL_ON]) {
+        if (q->clay[t][CL_ON] || q->clay[t][CL_OCT] == 1 || proj_clay_rec(q, t)) {
             n += 4u + CLAY_NF;
             if (proj_clay_rec(q, t)) n += 3u + CLAY_RN;
         }
@@ -866,7 +866,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
     for (t = 0; t < NTRK; t++)                          /* (BYTE) DRONE CLAY, a track ON: after VL (before it, the reading
                                                          * stops), its count of settings with it (a later one reads what it
                                                          * knows); then its recorded loop */
-        if (q->clay[t][CL_ON]) {
+        if (q->clay[t][CL_ON] || q->clay[t][CL_OCT] == 1 || proj_clay_rec(q, t)) {
             b[pos++] = 'C'; b[pos++] = 'L'; b[pos++] = (uint8_t)t; b[pos++] = (uint8_t)CLAY_NF;
             memcpy(b + pos, q->clay[t], CLAY_NF);
             pos += CLAY_NF;
