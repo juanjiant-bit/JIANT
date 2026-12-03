@@ -59,6 +59,7 @@ static int mkv_run(int write)
     int n;
     track_t *t = TSEL;
     MkvW w;
+    mkv_block();
     if (drum_track(t)) {
         motion_unguard(g);
         return MKVR_DRUM;

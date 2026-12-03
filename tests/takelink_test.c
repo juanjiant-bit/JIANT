@@ -66,11 +66,17 @@ static int test_takelink_roundtrip(void)
     bad += check("TAKELINK import writes notes into target track",
                  n == 6u && tnotes_in(&trk[2]) == 3u);
 
-    /* Corrupt token: two-pass validation must leave trk[3] untouched */
+    /* Corrupt token after valid prefix events: two-pass validation must leave trk[3] untouched */
+    tok[len - 1u] = '!';
+    n = cap_import_link(tok, len, &trk[3]);
+    bad += check("TAKELINK rejects tail-corrupted token without mutating track",
+                 n == 0u && tnotes_in(&trk[3]) == 0u && !trk[3].seq_active);
+
+    /* Corrupt header too */
     tok[0] = '!';
     n = cap_import_link(tok, len, &trk[3]);
-    bad += check("TAKELINK rejects corrupted token without mutating track",
-                 n == 0u && tnotes_in(&trk[3]) == 0u);
+    bad += check("TAKELINK rejects header-corrupted token without mutating track",
+                 n == 0u && tnotes_in(&trk[3]) == 0u && !trk[3].seq_active);
 
     return bad;
 }

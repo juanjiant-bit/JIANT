@@ -128,13 +128,18 @@ void markov_feed(Markov *m, uint32_t t, uint32_t beat, int note, int vel)
         if (dt < beat * 4u) {
             uint8_t bin = quantize_ioi(dt, beat);
             bump_row(m->pc[m->last_pc], MARKOV_PCS, pc);
-            bump_row(m->ioi[m->last_ioi], MARKOV_IOI, bin);
+            if (m->has_last >= 2u)
+                bump_row(m->ioi[m->last_ioi], MARKOV_IOI, bin);
             m->last_ioi = bin;
+            m->has_last = 2u;
+        } else {
+            m->has_last = 1u;
         }
+    } else {
+        m->has_last = 1u;
     }
     m->last_t = t;
     m->last_pc = pc;
-    m->has_last = 1;
 }
 
 int markov_reply(Markov *m, int seed_note, uint32_t beat, int count,

@@ -36,8 +36,8 @@ static int cap_here(track_t *t)
 /* a note played on track t, not recorded (input_on / input_off) */
 static void cap_live(track_t *t, uint32_t note, int on, uint32_t vel)
 {
-    if (t->p[P_AMODE] || in_norec || cin_left || chain.running)
-        return;                                         /* ARP: not yet; key_next; a count-in; a song */
+    if (t->p[P_AMODE] || cin_left || chain.running)
+        return;                                         /* ARP: not yet; a count-in; a song */
     cap_put(&cap, cap_clk, (int)note, on, (int)vel, (int)trk_index(t), song.playing ? cap_here(t) : -1);
 }
 
@@ -104,6 +104,8 @@ static step_t *cap_step(CapW *w, uint32_t u) { return &w->t->step[seq_src(w->t, 
 static void cap_tie_to(CapW *w, uint32_t u_end)         /* the steps the hold entered, up to u_end, become TIEs */
 {
     uint32_t u = w->hlast + 1u;
+    if (!w->playing && w->len && u_end >= w->len)
+        u_end = w->len - 1u;
     if (u <= w->hstart)
         u = w->hstart + 1u;
     for (; u <= u_end && w->hties + 1u < w->len; u++, w->hties++)
@@ -126,8 +128,11 @@ static void cap_emit(const CapEv *e, void *p)
         }
         w->tn = e->t;
         if (w->count) {
+            uint32_t eff;
             cap_where(w, e, &u, &f);
-            w->u_last = u;
+            eff = e->on ? (u + (f >= 32u ? 1u : 0u)) : (f >= 32u ? u : (u ? u - 1u : 0u));
+            if (eff > w->u_last)
+                w->u_last = eff;
         }
         return;
     }

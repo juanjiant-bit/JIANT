@@ -14,14 +14,17 @@ typedef struct {
     uint32_t t0;
     uint32_t beat;
     uint8_t has_t0;
+    uint8_t overflow;
 } TLinkCollect;
 
 static void tlink_collect_cb(const CapEv *e, void *p)
 {
     TLinkCollect *c = (TLinkCollect *)p;
     uint32_t dt_samp, tick;
-    if (c->n >= TLINK_MAX_EV)
+    if (c->n >= TLINK_MAX_EV) {
+        c->overflow = 1u;
         return;
+    }
     if (!c->has_t0) {
         c->t0 = e->t;
         c->has_t0 = 1u;
@@ -55,7 +58,7 @@ static uint32_t cap_export_link(char *out, uint32_t out_cap)
     c.beat = beat;
     cap_take(&cap, from, now, -1, 0, tlink_collect_cb, &c);
     motion_unguard(g);
-    if (!c.n)
+    if (!c.n || c.overflow)
         return 0u;
     len = tlink_encode((uint16_t)song.g[G_BPM], 96u, c.ev, c.n, out, out_cap);
     return len;
@@ -71,15 +74,14 @@ typedef struct {
 static void tlink_import_cb(const TLinkEv *e, void *p)
 {
     TLinkImport *im = (TLinkImport *)p;
-    uint32_t step_ticks, u;
+    uint64_t u64;
+    uint32_t u;
     if (!e->on || !im->tpqn)
         return;
-    step_ticks = im->tpqn / 4u;                         /* 1/16 step = quarter of a beat */
-    if (!step_ticks)
-        step_ticks = 1u;
-    u = e->t / step_ticks;
-    if (u >= im->len)
+    u64 = ((uint64_t)e->t * 4u) / (uint64_t)im->tpqn;
+    if (u64 >= im->len)
         return;
+    u = (uint32_t)u64;
     if (drum_track(im->t)) {
         uint8_t tc = dx_in_tch, ra = dx_in_rat;
         dx_in_tch = dx_in_rat = 0;
@@ -96,13 +98,14 @@ static void tlink_import_cb(const TLinkEv *e, void *p)
 static uint32_t cap_import_link(const char *tok, uint32_t tok_len, track_t *t)
 {
     uint16_t bpm = 0u, tpqn = 0u;
-    uint32_t n, g;
+    int n;
+    uint32_t g;
     TLinkImport im;
     if (!tok || !tok_len || !t)
         return 0u;
     /* Pass 1: validate entire token before mutating track */
     n = tlink_decode(tok, tok_len, &bpm, &tpqn, NULL, NULL);
-    if (!n || !tpqn)
+    if (n <= 0 || !tpqn)
         return 0u;
     /* Pass 2: decode into track steps */
     g = motion_guard();
@@ -111,8 +114,12 @@ static uint32_t cap_import_link(const char *tok, uint32_t tok_len, track_t *t)
     im.len = cap_len(t);
     im.tpqn = tpqn;
     n = tlink_decode(tok, tok_len, NULL, NULL, tlink_import_cb, &im);
+    if (n <= 0) {
+        motion_unguard(g);
+        return 0u;
+    }
     if (im.written)
         t->seq_active = 1;
     motion_unguard(g);
-    return n;
+    return (uint32_t)n;
 }
