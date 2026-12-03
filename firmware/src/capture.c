@@ -5,16 +5,19 @@
 void cap_clear(Cap *c) { c->n = c->taken = 0; }
 void cap_consume(Cap *c) { c->taken = c->n; }
 
+static uint16_t clamp_pos(int pos)
+{
+    return (uint16_t)(pos >= 0 && pos < (int)CAP_NOPOS ? pos : (int)CAP_NOPOS);
+}
+
 void cap_put(Cap *c, uint32_t t, int note, int on, int vel, int part, int pos)
 {
-    CapEv *e = &c->ev[c->n % CAP_N];
-    e->t = t;
-    e->pos = (uint16_t)(pos >= 0 && pos < (int)CAP_NOPOS ? pos : (int)CAP_NOPOS);
-    e->note = (uint8_t)(note & 127);
-    e->on = (uint8_t)(on ? 1 : 0);
-    e->vel = (uint8_t)(on ? (vel < 1 ? 1 : vel > 127 ? 127 : vel) : 0);
-    e->part = (uint8_t)part;
-    e->rsv[0] = e->rsv[1] = 0;
+    uint32_t slot = c->n % CAP_N;
+    c->t[slot] = t;
+    c->pos[slot] = clamp_pos(pos);
+    c->note[slot] = (uint8_t)(note & 127);
+    c->vel[slot] = (uint8_t)(on ? (vel < 1 ? 1 : vel > 127 ? 127 : vel) : 0);
+    c->part[slot] = (uint8_t)part;
     c->n++;
 }
 
@@ -33,21 +36,23 @@ int cap_phrase(const Cap *c, uint32_t gap, uint32_t *from)
     uint32_t held[4] = {0, 0, 0, 0}, i, quiet = 0;
     int nheld = 0, found = 0, ever = 0;
     for (i = first(c); i < c->n; i++) {
-        const CapEv *e = &c->ev[i % CAP_N];
-        if (e->on) {
-            if (!nheld && (!ever || e->t - quiet >= gap)) {
-                *from = e->t;
+        uint32_t slot = i % CAP_N;
+        uint8_t note = c->note[slot];
+        if (c->vel[slot]) {
+            if (!nheld && (!ever || c->t[slot] - quiet >= gap)) {
+                if (from)
+                    *from = c->t[slot];
                 found = 1;
             }
             ever = 1;
-            if (!HELD(held, e->note)) {
-                SET(held, e->note);
+            if (!HELD(held, note)) {
+                SET(held, note);
                 nheld++;
             }
-        } else if (HELD(held, e->note)) {
-            UNSET(held, e->note);
+        } else if (HELD(held, note)) {
+            UNSET(held, note);
             if (--nheld == 0)
-                quiet = e->t;
+                quiet = c->t[slot];
         }
     }
     return found;
@@ -58,44 +63,84 @@ int cap_take(const Cap *c, uint32_t from, uint32_t now, int pos_now, int need_po
 {
     uint32_t open[4] = {0, 0, 0, 0}, i;
     uint8_t part[128];                           /* each open note's part: its note-off at now carries it */
-    int n, notes = 0;
-    CapEv off;
+    int n, w, notes = 0, nopen = 0;
+    CapEv ev;
+    ev.rsv[0] = ev.rsv[1] = 0;
     for (i = first(c); i < c->n; i++) {
-        const CapEv *e = &c->ev[i % CAP_N];
-        if (e->t < from || (need_pos && e->pos == CAP_NOPOS))
+        uint32_t slot = i % CAP_N;
+        uint32_t t = c->t[slot];
+        uint16_t pos = c->pos[slot];
+        uint8_t note = c->note[slot], vel = c->vel[slot], p = c->part[slot];
+        if (t < from || (need_pos && pos == CAP_NOPOS))
             continue;
-        if (e->on) {
-            if (HELD(open, e->note)) {           /* (on again without an off between: the first ends here) */
-                off = *e;
-                off.on = off.vel = 0;
-                emit(&off, ctx);
+        if (vel) {
+            if (HELD(open, note)) {              /* (on again without an off between: the first ends here) */
+                if (emit) {
+                    ev.t = t;
+                    ev.pos = pos;
+                    ev.note = note;
+                    ev.on = ev.vel = 0;
+                    ev.part = part[note];
+                    emit(&ev, ctx);
+                }
+            } else {
+                SET(open, note);
+                nopen++;
             }
             notes++;
-            SET(open, e->note);
-            part[e->note] = e->part;
-            emit(e, ctx);
-        } else if (HELD(open, e->note)) {
-            UNSET(open, e->note);
-            emit(e, ctx);
+            part[note] = p;
+            if (emit) {
+                ev.t = t;
+                ev.pos = pos;
+                ev.note = note;
+                ev.on = 1;
+                ev.vel = vel;
+                ev.part = p;
+                emit(&ev, ctx);
+            }
+        } else if (HELD(open, note)) {
+            UNSET(open, note);
+            nopen--;
+            if (emit) {
+                ev.t = t;
+                ev.pos = pos;
+                ev.note = note;
+                ev.on = ev.vel = 0;
+                ev.part = p;
+                emit(&ev, ctx);
+            }
         }
     }
-    for (n = 0; n < 128; n++)                    /* still held: the note ends now */
-        if (HELD(open, n)) {
-            off.t = now;
-            off.pos = (uint16_t)(pos_now >= 0 && pos_now < (int)CAP_NOPOS ? pos_now : (int)CAP_NOPOS);
-            off.note = (uint8_t)n;
-            off.on = off.vel = 0;
-            off.part = part[n];
-            off.rsv[0] = off.rsv[1] = 0;
-            emit(&off, ctx);
+    if (nopen && emit) {                         /* still held: the note ends now */
+        ev.t = now;
+        ev.pos = clamp_pos(pos_now);
+        ev.on = ev.vel = 0;
+        for (w = 0; w < 4; w++) {
+            uint32_t mask = open[w];
+            if (!mask)
+                continue;
+            for (n = w << 5; mask; n++, mask >>= 1)
+                if (mask & 1u) {
+                    ev.note = (uint8_t)n;
+                    ev.part = part[n];
+                    emit(&ev, ctx);
+                }
         }
+    }
     return notes;
 }
 
 uint32_t cap_loop_len(uint32_t span, uint32_t bar, uint32_t max_bars)
 {
     uint32_t bars = 1;
-    while (bars < max_bars && bars * bar < span)
+    if (!bar || !max_bars)
+        return 0;
+    while (bars < max_bars && span > 0 && bars <= (span - 1u) / bar) {
+        if (bars > max_bars / 2u) {
+            bars = max_bars;
+            break;
+        }
         bars <<= 1;
-    return (bars < max_bars ? bars : max_bars) * bar;
+    }
+    return bars * bar;
 }

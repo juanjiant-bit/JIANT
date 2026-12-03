@@ -815,6 +815,8 @@ static __attribute__((noinline)) void cin_keep(track_t *t, uint32_t note, uint32
 
 static uint8_t in_norec;                            /* (0.6.84) input_on plays without recording (key_next) */
 #include "seq_capture.c"                            /* (fm1-lab) CAPTURE: what was played without REC, into the steps */
+#include "seq_markov.c"                             /* (fm1-lab) REPLY: Markov call-and-response from live playing */
+#include "seq_takelink.c"                           /* (fm1-lab) TAKELINK: compact Base64URL take export/import */
 static void input_on(track_t *t, uint32_t note, uint32_t vel)
 {
     last_note = (uint8_t)note;
@@ -827,8 +829,10 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
     if (rec_on(t) && !t->p[P_AMODE] && !in_norec)  /* (ARP on: arp_tick records its notes; 0.6.84: a key's chord was
                                                      * recorded whole when the key went down) */
         rec_note(t, note, vel);
-    else if (!rec_on(t))
+    else if (!rec_on(t)) {
         cap_live(t, note, 1, vel);                  /* (not recorded: CAPTURE keeps it) */
+        mkv_live(t, note, vel);                     /* (REPLY learns from it) */
+    }
     if (t->p[P_AMODE])
         arp_add(t, note);
     else
@@ -2332,6 +2336,7 @@ static void events_block(uint32_t n)
     uint32_t i, pr, fo, seq_n = n;
     uint32_t clock_mode = (uint32_t)song.g[G_CLOCK];
     cap_block(n);                                   /* (CAPTURE's clock) */
+    mkv_block();                                    /* (REPLY reset on project load) */
     if (midi_clock.mode != clock_mode) {
         seq_stop();
         memset(&midi_clock, 0, sizeof midi_clock);

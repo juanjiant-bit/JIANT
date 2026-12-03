@@ -8,7 +8,7 @@
 #pragma once
 #include <stdint.h>
 
-#define CAP_N 256                                /* events kept: 128 notes, 3 KB (the FM-1 has little RAM to spare) */
+#define CAP_N 256                                /* events kept: 128 notes, 2.25 KB (the FM-1 has little RAM to spare) */
 #define CAP_NOPOS 0xFFFFu
 
 typedef struct CapEv {
@@ -18,7 +18,11 @@ typedef struct CapEv {
 } CapEv;
 
 typedef struct Cap {
-    CapEv ev[CAP_N];
+    uint32_t t[CAP_N];                           /* SoA: 9 bytes/event, 4-byte aligned, no padding */
+    uint16_t pos[CAP_N];
+    uint8_t note[CAP_N];
+    uint8_t vel[CAP_N];                          /* 0: note-off, 1..127: note-on */
+    uint8_t part[CAP_N];
     uint32_t n;                                  /* events ever put; the last CAP_N are kept */
     uint32_t taken;                              /* events before this one were taken: not again */
 } Cap;

@@ -1761,6 +1761,7 @@ static int project_restore_runtime(const project_t *input)
     if (!proj_ok(input) || !proj_engines_ok(input)) return 1;
     if (p != input) memcpy(p, input, sizeof *p);
     cap_flush = 1;                                      /* (fm1-lab) CAPTURE: what was played before is not taken */
+    mkv_flush = 1;                                      /* (fm1-lab) REPLY: reset Markov model on project load */
     proj_drums_to_part(p);                              /* a RAM slot of firmware before 1.0 */
     proj_phys(p);                                       /* .. before PHYS lost DUST and DRUM */
     proj_fm4(p);                                        /* .. that had DIGITAL tracks */

@@ -9,7 +9,7 @@
  * The ring of notes is fm1-lab's portable module (capture.c, kept as it is there). Its side here: input_on / input_off
  * put each note not recorded (ISR); cap_run takes them out (the main loop, the interrupts held while it reads and writes:
  * motion_guard). A DRUM track's notes go in as plain hits (no TOUCH / RATCH: the octave they were played in is not kept).
- * Cost: idle, a test and a 12-byte store per note; the ring 3 KB. Included by seq.c. */
+ * Cost: idle, a test and compact SoA store per note; the ring 2.25 KB. Included by seq.c. */
 #include "capture.c"
 
 static Cap cap;                                         /* ISR: input_on / input_off; main loop: cap_run, guarded */
