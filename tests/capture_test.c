@@ -136,12 +136,127 @@ static int test_not(void)
     return bad;
 }
 
+typedef struct {
+    CapEv ev[8];
+    unsigned n;
+} CapLog;
+
+static void log_cap_event(const CapEv *ev, void *ctx)
+{
+    CapLog *log = ctx;
+    if (log->n < sizeof log->ev / sizeof log->ev[0])
+        log->ev[log->n] = *ev;
+    log->n++;
+}
+
+static int test_capture_pairing(void)
+{
+    Cap ring;
+    CapLog log = {0};
+    int bad = 0, n;
+
+    cap_clear(&ring);
+    cap_put(&ring, 1, 60, 1, 90, 0, -1);
+    cap_put(&ring, 2, 60, 0, 0, 0, 8);       /* orphan after filtering out the onset */
+    cap_put(&ring, 3, 60, 1, 0, 1, 16);
+    cap_put(&ring, 4, 60, 1, 90, 2, 24);     /* same pitch, different part */
+    cap_put(&ring, 5, 60, 1, 200, 2, 32);    /* retrigger on part 2 */
+    cap_put(&ring, 6, 60, 0, 0, 2, 40);
+    n = cap_take(&ring, 0, 7, 48, 1, log_cap_event, &log);
+    bad += check("CAPTURE filters notes without a loop position and skips orphan releases",
+                 n == 3 && log.n == 6 && log.ev[0].t == 3 && log.ev[0].on &&
+                 log.ev[0].part == 1 && log.ev[0].vel == 1);
+    bad += check("CAPTURE retrigger closes the same part before opening the next note",
+                 log.ev[1].on && log.ev[1].part == 2 &&
+                 !log.ev[2].on && log.ev[2].part == 2 && log.ev[2].note == 60 &&
+                 log.ev[2].t == 5 && log.ev[2].pos == 32 &&
+                 log.ev[3].on && log.ev[3].part == 2 && log.ev[3].vel == 127 &&
+                 !log.ev[4].on && log.ev[4].part == 2 && log.ev[4].t == 6);
+    bad += check("CAPTURE synthesizes a release at the playhead for the other part",
+                 !log.ev[5].on && log.ev[5].part == 1 && log.ev[5].note == 60 &&
+                 log.ev[5].t == 7 && log.ev[5].pos == 48);
+
+    cap_consume(&ring);
+    cap_put(&ring, 6, 67, 1, 80, 2, 41);
+    log.n = 0;
+    n = cap_take(&ring, 0, 7, 48, 1, log_cap_event, &log);
+    bad += check("CAPTURE keeps a new onset at the same tick as a consumed event",
+                 n == 1 && log.n == 2 && log.ev[0].on && log.ev[0].note == 67);
+    return bad;
+}
+
+static int test_capture_window(void)
+{
+    Cap ring;
+    uint32_t i, from = 0;
+    int bad = 0, found;
+
+    cap_clear(&ring);
+    for (i = 0; i < CAP_N / 2u + 1u; i++) {
+        cap_put(&ring, 2u * i, 60, 1, 96, 0, -1);
+        cap_put(&ring, 2u * i + 1u, 60, 0, 0, 0, -1);
+    }
+    found = cap_phrase(&ring, 10, &from);
+    bad += check("CAPTURE ring retains exactly its newest events after wrapping",
+                 found && from == 2 && cap_take(&ring, 0, CAP_N + 2u, -1, 0, NULL, NULL) == CAP_N / 2);
+    bad += check("CAPTURE timestamp cutoff excludes a note whose onset preceded the window",
+                 cap_take(&ring, 3, CAP_N + 2u, -1, 0, NULL, NULL) == CAP_N / 2 - 1);
+
+    cap_clear(&ring);
+    cap_put(&ring, 0, 60, 1, 96, 0, -1);
+    cap_put(&ring, 2, 60, 1, 96, 1, -1);
+    cap_put(&ring, 4, 60, 0, 0, 0, -1);
+    cap_put(&ring, 20, 64, 1, 96, 0, -1);
+    cap_put(&ring, 22, 64, 0, 0, 0, -1);
+    cap_put(&ring, 24, 60, 0, 0, 1, -1);
+    cap_put(&ring, 34, 67, 1, 96, 0, -1);
+    found = cap_phrase(&ring, 11, &from);
+    bad += check("CAPTURE silence begins only after all parts release", found && from == 0);
+    found = cap_phrase(&ring, 10, &from);
+    bad += check("CAPTURE starts a new phrase at exactly the silence threshold", found && from == 34);
+
+    bad += check("CAPTURE loop length doubles one step past a bar and clamps at the maximum",
+                 cap_loop_len(16, 16, 4) == 16 && cap_loop_len(17, 16, 4) == 32 &&
+                 cap_loop_len(UINT32_MAX, 16, 4) == 64 && cap_loop_len(1, 0, 4) == 0);
+    return bad;
+}
+
+static int test_rec_layer_indicators(void)
+{
+    uint32_t keys = (1u << key_at(0, 4)) | (1u << key_at(0, 5));  /* C4 and D4 */
+    uint32_t breath, lights, cap_state, reply_state;
+    char cap_name[12], reply_name[12];
+    int bad = 0;
+
+    csetup(0);
+    ui.layer = LAYER_REC;
+    cap_state = ly_keyname(LAYER_REC, 0, 4, cap_name);
+    reply_state = ly_keyname(LAYER_REC, 0, 5, reply_name);
+    lights = layer_leds(&breath);
+    bad += check("REC layer names CAPTURE and REPLY and both keys breathe when available",
+                 str_eq(cap_name, "CAPTURE") && str_eq(reply_name, "REPLY") &&
+                 cap_state == LS_OFF && reply_state == LS_OFF &&
+                 (breath & keys) == keys && !(lights & keys));
+
+    chain.running = 1;
+    cap_state = ly_keyname(LAYER_REC, 0, 4, cap_name);
+    reply_state = ly_keyname(LAYER_REC, 0, 5, reply_name);
+    lights = layer_leds(&breath);
+    bad += check("REC layer dims CAPTURE and REPLY and leaves their keys dark during a song",
+                 cap_state == LS_DIM && reply_state == LS_DIM && !((breath | lights) & keys));
+    chain.running = 0;
+    return bad;
+}
+
 int main(void)
 {
     int bad = 0;
     bad += test_playing();
     bad += test_stopped();
     bad += test_not();
+    bad += test_capture_pairing();
+    bad += test_capture_window();
+    bad += test_rec_layer_indicators();
     printf("capture: %s\n", bad ? "FAILED" : "ok");
     return bad ? 1 : 0;
 }
