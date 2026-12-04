@@ -127,8 +127,10 @@ typedef struct {
     uint8_t clay[NTRK][CLAY_NF];                  /* (BYTE) DRONE CLAY's settings (eng_form.c CL_*, clay.c clay_pack): 'C' 'L'
                                                 * after VL, a block a track ON (a project before it: all OFF; 'C' 'Y' the
                                                 * first layout's, clay_from_v1) */
-    uint8_t clay_rec[NTRK][CLAY_RN];           /* (BYTE) its recorded loop (clay.c clay_rec): 'C' 'R', a block a track ON
-                                                * with one (none: empty) */
+    uint32_t clay_ln[NTRK][4];                 /* (v1.2) its MODs' lines (clay.c clay_ln, the keys' recorded): 'C' 'K' after
+                                                * 'F' 'S', the last (an older firmware stops before it), when one is set;
+                                                * none: the EUCLIDs. A project before it: its recorded loop ('C' 'R') read
+                                                * into them */
     uint8_t mac_form[4];                       /* (JIANT BYTE) the macros' equations (mod.c macro_f): 'M' 'F', 0 before */
     uint8_t fugue[NTRK][3][2];                 /* (0.6.52) SEQ > FUGUE's heads (fugue.c): RATE | DIR << 4, INTERVAL (int8);
                                                 * FUNC's 'F' 'G' block, none before */
@@ -616,13 +618,6 @@ static uint32_t proj_bits(uint32_t m)
 }
 static const uint8_t PROJ_PSQ_DEF[PSQ_BYTES] = PSQ_DEF_BYTES;
 static int proj_psq_used(const project_t *q) { return memcmp(q->psq, PROJ_PSQ_DEF, PSQ_BYTES) != 0; }   /* (BYTE) PUNCH SEQ's block */
-static int proj_clay_rec(const project_t *q, uint32_t t)   /* (BYTE) DRONE CLAY's loop: its block, one recorded */
-{
-    uint32_t i;
-    for (i = 0; i < CLAY_RN; i++)
-        if (q->clay_rec[t][i]) return 1;
-    return 0;
-}
 static uint32_t proj_packed_size(const project_t *q)
 {
     uint32_t n = (proj_sc_used(q) ? 6u : 0u) + (q->g[G_DRTIM] ? 3u : 0u) + 68u + sizeof q->chain + 4u + q->motion.count * sizeof q->motion.event[0] + 2u + G_SL_N, t, i;
@@ -659,11 +654,9 @@ static uint32_t proj_packed_size(const project_t *q)
                                                          * lanes is a choice; absent reads as the floatbeat factory) */
     n = proj_blk(0, n, 0, q->mac_form, sizeof q->mac_form, PB_ANY);   /* (JIANT BYTE) the macros' equations' */
     n = proj_blk(0, n, 0, q->fugue, sizeof q->fugue, (uint32_t)proj_fg_used(q));   /* (0.6.52) FUGUE's */
-    for (t = 0; t < NTRK; t++)                          /* (BYTE) DRONE CLAY's, its loop's */
-        if (q->clay[t][CL_ON] || q->clay[t][CL_OCT] == 1 || proj_clay_rec(q, t)) {
+    for (t = 0; t < NTRK; t++)                          /* (BYTE) DRONE CLAY's */
+        if (q->clay[t][CL_ON] || q->clay[t][CL_OCT] == 1 || proj_any(q->clay_ln[t], sizeof q->clay_ln[t], 1u))
             n += 4u + CLAY_NF;
-            if (proj_clay_rec(q, t)) n += 3u + CLAY_RN;
-        }
     for (t = 0; t < NTRK; t++)                          /* (0.8.5) the lyrics' */
         if (proj_lyr_len(q->lyr[t]))
             n += 4u + proj_lyr_len(q->lyr[t]);
@@ -684,7 +677,8 @@ static uint32_t proj_packed_size(const project_t *q)
     n += proj_xm((project_t *)(uintptr_t)q, 0, 0, 0);   /* (V10.7.30) BALANCE, NOISE; (V10.7.33) CRUSH */
     n = proj_blk(0, n, 0, q->ott, sizeof q->ott, proj_ott_on(q));   /* (BYTE ott) */
     n = proj_blk(0, n, 0, q->gt, sizeof q->gt, PB_ANY) + 2u;   /* (v1.1b7) GATE; (v1.1b9) 'H' 'V' */
-    return proj_blk(0, n, 0, q->fsp, sizeof q->fsp, PB_ANY);   /* (v1.1b12 speed) */
+    n = proj_blk(0, n, 0, q->fsp, sizeof q->fsp, PB_ANY);   /* (v1.1b12 speed) */
+    return proj_blk(0, n, 0, q->clay_ln, sizeof q->clay_ln, PB_ANY);   /* (v1.2) DRONE CLAY's lines */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -859,16 +853,11 @@ static int proj_pack(project_store_t *out, const project_t *q)
     for (i=0;i<NTRK;i++) b[pos++] = (uint8_t)clamp(q->voice_limit[i] ? q->voice_limit[i] : NVOICE,1,NVOICE);
     for (t = 0; t < NTRK; t++)                          /* (BYTE) DRONE CLAY, a track ON: after VL (before it, the reading
                                                          * stops), its count of settings with it (a later one reads what it
-                                                         * knows); then its recorded loop */
-        if (q->clay[t][CL_ON] || q->clay[t][CL_OCT] == 1 || proj_clay_rec(q, t)) {
+                                                         * knows; v1.2: its lines 'C' 'K', the last) */
+        if (q->clay[t][CL_ON] || q->clay[t][CL_OCT] == 1 || proj_any(q->clay_ln[t], sizeof q->clay_ln[t], 1u)) {
             b[pos++] = 'C'; b[pos++] = 'L'; b[pos++] = (uint8_t)t; b[pos++] = (uint8_t)CLAY_NF;
             memcpy(b + pos, q->clay[t], CLAY_NF);
             pos += CLAY_NF;
-            if (proj_clay_rec(q, t)) {
-                b[pos++] = 'C'; b[pos++] = 'R'; b[pos++] = (uint8_t)t;
-                memcpy(b + pos, q->clay_rec[t], CLAY_RN);
-                pos += CLAY_RN;
-            }
         }
     pos = proj_blk(b, pos, PB('P', 'Q'), q->psq, PSQ_BYTES, (uint32_t)proj_psq_used(q));   /* (BYTE) PUNCH SEQ, after the CY
                                                          * blocks (before it, the reading stops: an older firmware loads the
@@ -901,6 +890,8 @@ static int proj_pack(project_store_t *out, const project_t *q)
     b[pos++] = 'H'; b[pos++] = 'V';                     /* (v1.1b9) HIVE's knobs the redesign's, always, after them (none:
                                                          * a project of before, its HIVE parts converted: eng_hive.c hv_migrate) */
     pos = proj_blk(b, pos, PB('F', 'S'), q->fsp, sizeof q->fsp, PB_ANY);   /* (v1.1b12 speed) FUNC's SPEED, after it */
+    pos = proj_blk(b, pos, PB('C', 'K'), q->clay_ln, sizeof q->clay_ln, PB_ANY);   /* (v1.2) DRONE CLAY's lines, after it (the
+                                                         * last: an older firmware stops before it) */
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1217,7 +1208,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     }
     memset(q->voice_limit, NVOICE, sizeof q->voice_limit);
     memset(q->clay, 0, sizeof q->clay);
-    memset(q->clay_rec, 0, sizeof q->clay_rec);
+    memset(q->clay_ln, 0, sizeof q->clay_ln);
     memset(q->fpx, 0, sizeof q->fpx);                   /* (funcplay) none: a FUNC part as written */
     memset(q->fbl, 64, sizeof q->fbl);
     memset(q->fmo, 0, sizeof q->fmo);
@@ -1235,8 +1226,13 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             if (tr >= NTRK || !len || at + len > room) return 0;
             if (k == 'Y')                               /* (the first layout's: skipped, v1.1b12) */
                 ;
-            else if (k == 'R')
-                memcpy(q->clay_rec[tr], b + at, CLAY_RN);
+            else if (k == 'R')                          /* (a recorded loop of before v1.2: each gesture a strike on
+                                                         * its MOD's line, at the step of its RATE where it was) */
+                for (i = 0; i < CLAY_RN; i++) {
+                    uint32_t e = b[at + i], m = (e - 8u) / 55u;
+                    if (e >= 8u && m < 4u)
+                        q->clay_ln[tr][m] |= 1u << (clay_step(i << 14, (uint32_t)clamp(q->clay[tr][CL_MF(m, 5u)], 0, CLAY_NRES - 1)) & 31u);
+                }
             else {                                      /* (a later one's more: left; fewer: the rest as a first one's) */
                 uint8_t d[CLAY_NF];
                 clay_pack(clay_v2_def, d);
@@ -1271,8 +1267,11 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         pos = proj_get(q->ott, b, pos, room, PB('O', 'T'), sizeof q->ott);   /* (BYTE ott) (else 0: OTT off) */
         pos = proj_get(q->gt, b, pos, room, PB('G', 'T'), sizeof q->gt);   /* (v1.1b7) GATE (else 0: off) */
         hvm = proj_at(b, pos, room, 2u, PB('H', 'V'));  /* (v1.1b9) HIVE's knobs of today (else converted, below) */
-        if (hvm)                                         /* (v1.1b12 speed) FUNC's SPEED (else 0: 1X) */
+        if (hvm) {                                       /* (v1.1b12 speed) FUNC's SPEED (else 0: 1X) */
             pos = proj_get(q->fsp, b, pos + 2u, room, PB('F', 'S'), sizeof q->fsp);
+            pos = proj_get(q->clay_ln, b, pos, room, PB('C', 'K'), sizeof q->clay_ln);   /* (v1.2) DRONE CLAY's lines (else:
+                                                         * as read from a loop of before, or none) */
+        }
     }
     (void)hvm;
     if (!dbf) q->dwt = DW_KTONE_DEF;                    /* (no 'D' 'B': the kit's TONE its default) */
@@ -1469,7 +1468,7 @@ static void project_capture(project_t *p)
         p->t[i].preset = trk[i].eng_req == ENGI_FUNC ? 12u : trk[i].preset;   /* MATH's FUNC SONG: proj_func_in) */
         memcpy(p->t[i].step, trk[i].step, sizeof trk[i].step);
         clay_pack(clay[i], p->clay[i]);
-        memcpy(p->clay_rec[i], clay_rec[i], CLAY_RN);
+        memcpy(p->clay_ln[i], clay_ln[i], sizeof clay_ln[i]);
         p->fpx[i] = ENG_FN(trk[i].eng_req) ? (uint8_t)(129u | (fp_kp[i][1] ? 4u : 0u)) : 0u;   /* (funcplay; v1.2: bit 0,
                                                          * FUSE's numbers) */
         p->fbl[i] = (uint8_t)(fp_kp[i][0] & 127);
@@ -1799,8 +1798,7 @@ static int project_restore_runtime(const project_t *input)
     }
     for (k = 0; k < NTRK; k++) {                        /* (BYTE) DRONE CLAY: the project's (a project before it: OFF) */
         clay_unpack(p->clay[k], clay[k]);
-        memcpy(clay_rec[k], p->clay_rec[k], CLAY_RN);
-        form_st[k].rk = 0;
+        memcpy(clay_ln[k], p->clay_ln[k], sizeof clay_ln[k]);
         memset(&fp_st[k], 0, sizeof fp_st[k]);           /* (funcplay) FUNC: GROOVE, nothing held; its own, or as written */
         fp_kp[k][0] = p->fbl[k]; fp_kp[k][1] = (int16_t)(p->fpx[k] >> 2 & 1u);
         for (uint32_t j = 0; j < 4u; j++) fp_kp[k][2u + j] = (int16_t)(p->fmo[k][j] & (j == 1u ? 3u : 127u));   /* (funcmotion) */
@@ -1878,7 +1876,7 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     life_defaults(); voice_limits_default();                                    /* (V10.7.34) LIFE as at power-on */
     ott_defaults();                                 /* (BYTE ott) OTT off */
     memset(clay, 0, sizeof clay);                       /* (BYTE) no DRONE CLAY */
-    memset(clay_rec, 0, sizeof clay_rec);
+    memset(clay_ln, 0, sizeof clay_ln);
     /* (funcplay) FUNC: nothing held */
     memset(fp_st, 0, sizeof fp_st);
     for (i = 0; i < 5u; i++) song.g[KEEP[i]] = kept[i];

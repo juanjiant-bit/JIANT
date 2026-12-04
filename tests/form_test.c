@@ -39,6 +39,21 @@ static void play(double *y)
 static double rms(const double *y) { double e = 0; for (unsigned i = 0; i < NS; i++) e += y[i] * y[i]; return sqrt(e / NS); }
 static double dlt(const double *a, const double *b) { double d = 0, e = 0; for (unsigned i = 0; i < NS; i++) d += (a[i] - b[i]) * (a[i] - b[i]), e += a[i] * a[i]; return sqrt(d / (e + 1e-12)); }
 static void mods_off(void) { for (unsigned m = 0; m < 4u; m++) clay[0][CL_MF(m, 3u)] = 0; }
+/* (v1.2) the gestures alive on MOD m: a key's (key 1), the line's or a euclid's (key 0), any (2) */
+static unsigned g_alive(unsigned m, int key)
+{
+    unsigned n = 0;
+    for (unsigned g = 0; g < FORM_G; g++)
+        n += (form_st[0].g[g].fl & 8u) && form_st[0].g[g].mod == m && (key == 2 || (form_st[0].g[g].key != 0) == key);
+    return n;
+}
+static unsigned key_notes(void)                         /* the track's notes sounding besides the drone */
+{
+    unsigned n = 0;
+    for (unsigned v = 0; v < NVOICE; v++) n += trk[0].v[v].active && trk[0].v[v].gate && trk[0].v[v].note != clay_dn[0];
+    return n;
+}
+static void blocks(unsigned n) { int32_t b[CTL * 2]; while (n--) mix_block(b, CTL); }
 int main(int argc, char **argv)
 {
     (void)argv; if (argc > 1) return 0;
@@ -105,19 +120,53 @@ int main(int argc, char **argv)
         int16_t *vp; const param_desc_t *d = clay_desc(TSEL, CL_MF(0, 1u), &vp);
         ok &= d && d->names && !strcmp(desc_nm(d, 0), "KICK");   /* (the owner: the HITS first) */
         OK(ok, "SEQ > DRONE CLAY: ON from blank its first sound, SHAPE's first a HIT (%s)", d && d->names ? desc_nm(d, 0) : "-");
+        /* (v1.2, the owner: "it always starts with a beat; it should start clean whenever it's activated") no EUCLID, no
+         * line: playing two bars strikes nothing */
+        unsigned eus = 0, struck = 0;
+        for (unsigned m = 0; m < 4u; m++) eus |= (unsigned)clay[song.sel][CL_MF(m, 2u)] | clay_ln[song.sel][m];
+        for (unsigned k = 1; k < NTRK; k++) trk[k].p[P_MUTE] = 1;
+        memset(form_st[song.sel].g, 0, sizeof form_st[song.sel].g);
+        transport_req = 1;
+        while (clk_n < 32u) { blocks(1); struck |= form_lit[song.sel]; for (unsigned g = 0; g < FORM_G; g++) struck |= form_st[song.sel].g[g].fl; }
+        transport_req = 2; blocks(40);
+        OK(!eus && !struck && clay[song.sel][CL_ON], "CLAY ON starts clean: no EUCLID, no line (%x), nothing struck in two bars (%x)", eus, struck);
     }
     {   /* stored and read back */
         static project_t q, r; static project_store_t st;
         setup(); clay[0][CL_SEED] = 77; clay[0][CL_MF(2, 0u)] = 15; clay[0][CL_PIT] = -19; clay[0][CL_MF(3, 5u)] = 22;
-        clay_rec[0][5] = 8u + 55u * 2u + 13u; clay_rec[0][31] = 3u;
+        clay_ln[0][2] = 0x80000011u;
         project_capture(&q);
         int ok = proj_pack(&st, &q) && proj_import(&r, st.raw, (int)sizeof st.raw);
         uint8_t pk[CLAY_NF]; clay_pack(clay[0], pk);
         for (unsigned f = 0; ok && f < CLAY_NF; f++) ok &= r.clay[0][f] == pk[f];
-        for (unsigned f = 0; ok && f < CLAY_RN; f++) ok &= r.clay_rec[0][f] == clay_rec[0][f];
-        ok &= !r.clay_rec[1][0];
+        ok &= r.clay_ln[0][2] == 0x80000011u && !r.clay_ln[0][0] && !r.clay_ln[1][2];
         ok &= !r.clay[1][CL_ON];
-        OK(ok, "the settings (PITCH -19, a RATE 1/20) and the recorded loop stored and read back");
+        int ck = 0; for (unsigned i = 68; i + 1u < sizeof st.raw; i++) ck |= st.raw[i] == 'C' && st.raw[i + 1u] == 'K';
+        OK(ok && ck, "the settings (PITCH -19, a RATE 1/20) and MOD 3's line ('C' 'K') stored and read back");
+        clay_ln[0][2] = 0;
+    }
+    {   /* (v1.2) a project of before: no 'C' 'K' (it loads, no line); its recorded loop ('C' 'R') read into the lines: a
+         * MOD 3 gesture at the 1/16 5 a strike on MOD 3's line (its RATE 1/16: step 5), a degree's (3) nothing */
+        static project_t q, r; static project_store_t st;
+        setup(); memset(clay_ln, 0, sizeof clay_ln); clay[0][CL_MF(2, 5u)] = 2; clay[0][CL_MF(1, 5u)] = 3;
+        project_capture(&q);
+        int ok = proj_pack(&st, &q), ck = 0;
+        for (unsigned i = 68; i + 1u < sizeof st.raw; i++) ck |= st.raw[i] == 'C' && st.raw[i + 1u] == 'K';
+        ok &= !ck && proj_import(&r, st.raw, (int)sizeof st.raw) && !proj_any(r.clay_ln, sizeof r.clay_ln, 1u) && r.clay[0][CL_ON];
+        OK(ok, "an older project without 'C' 'K' loads: DRONE CLAY's settings, no line");
+        unsigned at = 0;
+        for (unsigned i = 68; i + 4u + CLAY_NF < PROJC_PFX_OFF && !at; i++)
+            if (st.raw[i] == 'C' && st.raw[i + 1u] == 'L' && st.raw[i + 2u] == 0u && st.raw[i + 3u] == CLAY_NF) at = i + 4u + CLAY_NF;
+        ok = at != 0u;
+        if (ok) {
+            uint8_t blk[3u + CLAY_RN] = {'C', 'R', 0};
+            blk[3u + 5u] = 8u + 55u * 2u + 13u; blk[3u + 31u] = 3u; blk[3u + 8u] = 8u + 55u * 1u + 2u;
+            memmove(st.raw + at + sizeof blk, st.raw + at, PROJC_PFX_OFF - at - sizeof blk);
+            memcpy(st.raw + at, blk, sizeof blk);
+            uint32_t sum = proj_hash(st.raw, PROJ_STORE_SIZE - 4u); memcpy(st.raw + PROJ_STORE_SIZE - 4u, &sum, 4);
+            ok = proj_import(&r, st.raw, (int)sizeof st.raw) && r.clay_ln[0][2] == 1u << 5 && r.clay_ln[0][1] == 1u << 4 && !r.clay_ln[0][0] && !r.clay_ln[0][3];
+        }
+        OK(ok, "an older recorded loop ('C' 'R') read into the lines: MOD 3 %x, MOD 2 at 1/8 %x", r.clay_ln[0][2], r.clay_ln[0][1]);
     }
     {   /* a FORM part of an older project: WAVE (v1.1b12: its modulators no longer in DRONE CLAY) */
         static project_t q, r; static project_store_t st;
@@ -156,9 +205,9 @@ int main(int argc, char **argv)
     }
     {   /* PITCH: the drone up and down */
         int32_t b[CTL * 2]; unsigned up, dn;
-        setup(); mods_off(); clay_kr[0] = 0; trk[0].p[P_ROOT] = 0; clay[0][CL_PIT] = 12; transport_req = 1; for (unsigned j = 0; j < 100u; j++) mix_block(b, CTL); up = clay_dn[0];
+        setup(); mods_off(); trk[0].p[P_ROOT] = 0; clay[0][CL_PIT] = 12; transport_req = 1; for (unsigned j = 0; j < 100u; j++) mix_block(b, CTL); up = clay_dn[0];
         transport_req = 2; for (unsigned j = 0; j < 40u; j++) mix_block(b, CTL);
-        setup(); mods_off(); clay_kr[0] = 0; trk[0].p[P_ROOT] = 0; clay[0][CL_OCT] = 3; clay[0][CL_PIT] = -24; transport_req = 1; for (unsigned j = 0; j < 100u; j++) mix_block(b, CTL); dn = clay_dn[0];
+        setup(); mods_off(); trk[0].p[P_ROOT] = 0; clay[0][CL_OCT] = 3; clay[0][CL_PIT] = -24; transport_req = 1; for (unsigned j = 0; j < 100u; j++) mix_block(b, CTL); dn = clay_dn[0];
         transport_req = 2; for (unsigned j = 0; j < 40u; j++) mix_block(b, CTL);
         OK(up == 36u && dn == 24u, "PITCH +12: the drone C2 (%u); C3 at -24: C1 (%u)", up, dn);
     }
@@ -207,26 +256,24 @@ int main(int argc, char **argv)
         double d01 = 0, d02 = 0; for (unsigned i = 0; i < 64u; i++) d01 += fabs((double)vv[0][i] - vv[1][i]), d02 += fabs((double)vv[0][i] - vv[2][i]);
         OK(d01 > 64 * 3000.0 && d02 > 64 * 3000.0, "FM x1/2, x2, x7 move DEST each its own way (%.0f %.0f)", d01 / 64, d02 / 64);
     }
-    {   /* the keys: every white acts on every OCT page; the degrees on the track's scale; MOD scrolled on the page */
-        setup(); int ok = 1;
-        for (int oc = -2; oc <= 2; oc++) {
-            song.octave = oc;
-            for (unsigned k = 0; k < 27u; k++) {
-                if (CLAY_KMAP[k] >= 16u) continue;
-                memset(form_st[0].g, 0, sizeof form_st[0].g);
-                clay_kb(k, &trk[0], 1); clay_kb(k, &trk[0], 0);
-                unsigned alive = 0; for (unsigned g = 0; g < FORM_G; g++) alive |= form_st[0].g[g].fl & 8u;
-                if (!alive) { ok = 0; printf("  OCT %d key %u: nothing\n", oc, k); }
-            }
-        }
-        song.octave = 0;
-        OK(ok, "every white key strikes a gesture on every OCT page (-2 .. +2)");
-        trk[0].p[P_SCALE] = 1; int32_t maj = clay_degree(&trk[0], 2), maj6 = clay_degree(&trk[0], 6);
-        trk[0].p[P_SCALE] = 2; int32_t mn = clay_degree(&trk[0], 2);
-        trk[0].p[P_SCALE] = 5; int32_t pen = clay_degree(&trk[0], 5);
-        OK(maj == 4 && maj6 == 11 && mn == 3 && pen == 12, "the degree keys on the scale: MAJ 3rd %d, 7th %d; MIN 3rd %d; PEN 6th %d", maj, maj6, mn, pen);
+    {   /* (v1.2, JIANT FM V10.8.79's) KEYS ON: a key plays its note as any key and strikes the MOD the pages chose (its
+         * SHAPE, the key's velocity); OCT the octave; the card names it; MOD scrolled on the page */
+        setup(); mods_off(); song.octave = 0; clay_km[0] = 2; clay[0][CL_MF(2, 1u)] = 26; clay[0][CL_MF(2, 3u)] = 100;
+        unsigned w = white(2); char ta[24], tb[40];
+        transport_req = 1; blocks(40); memset(form_st[0].g, 0, sizeof form_st[0].g);
+        key_down(w); blocks(2);
+        unsigned g0 = 0, vel = 0;
+        for (unsigned g = 0; g < FORM_G; g++) if (form_st[0].g[g].fl & 8u) { g0 |= 1u << form_st[0].g[g].mod; if (form_st[0].g[g].sh == clay_sh(26)) vel = form_st[0].g[g].vel; }
+        unsigned notes = key_notes();
+        int ok = g0 == 4u && vel > 0u && notes >= 1u && clay_card_text(ta, tb) && !strncmp(ta, str_nth(FORM_SHAPE, clay_sh(26)), strlen(str_nth(FORM_SHAPE, clay_sh(26)))) && strstr(ta, "M3");
+        key_up(w); blocks(2);
+        ok &= !key_notes();
+        uint32_t n0 = kb_map(TSEL, w); song.octave = 1; ok &= kb_map(TSEL, w) == n0 + 12u; song.octave = 0;
+        transport_req = 2; blocks(40); clay_km[0] = 0;
+        OK(ok, "KEYS ON: a key plays its note (%u) and strikes MOD 3's SHAPE (mods %x, vel %u), the card '%s'; OCT the octave", notes, g0, vel, ta);
+        int ok2 = 1;
         ui_power_on(); go_home(); frame(); clay_defaults(clay[song.sel]);
-        ok = nav_put(SEC_SEQ, "CLAY MOD") && cur_page()->graph == GR_CLAY;
+        ok = ok2 && nav_put(SEC_SEQ, "CLAY MOD") && cur_page()->graph == GR_CLAY;
         turn(EN_K1, 1); frames(2); turn(EN_K1, 1); frames(2);
         int16_t was = clay[song.sel][CL_MF(2, 3u)], was0 = clay[song.sel][CL_MF(0, 3u)];
         turn(EN_K4, -3); frames(2);
@@ -276,23 +323,65 @@ int main(int argc, char **argv)
         clay_defaults(clay[song.sel]);
         OK(ok, "KEYS OFF: a key a note (%u), no gesture (%u), let go (%u); ON: a gesture (%u)", notes, alive, held, alive2);
     }
-    {   /* REC: the keys' gestures into the loop, played back round */
-        setup(); mods_off(); song.octave = 0; memset(clay_rec, 0, sizeof clay_rec); clay_km[0] = 0;
-        for (unsigned m = 0; m < 4u; m++) clay[0][CL_MF(m, 2u)] = 0;   /* (no euclid: the loop alone) */
-        clay[0][CL_MF(0, 3u)] = 100;
-        int32_t b[CTL * 2]; transport_req = 1; mix_block(b, CTL); mix_block(b, CTL);
-        while (clk_n < 5u) { mix_block(b, CTL); song.rec = 1u; }
+    {   /* (v1.2) REC: a key's strike set on the MOD's line at its step now; the line plays instead of its EUCLID (1/1:
+         * every step), once a round, never twice; EUCLID turned: the line gone, the euclid back */
+        setup(); mods_off(); song.octave = 0; memset(clay_ln, 0, sizeof clay_ln); clay_km[0] = 1;
+        clay[0][CL_MF(1, 3u)] = 100; clay[0][CL_MF(1, 1u)] = 0; clay[0][CL_MF(1, 2u)] = 2; clay[0][CL_MF(1, 5u)] = 2;   /* (KICK, 1/1, 1/16) */
+        unsigned w = white(0); char ta[24], tb[40];
+        transport_req = 1; blocks(2);
+        while (clk_n < 5u) blocks(1);
+        song.rec = 1u;
         int rok = rec_on(&trk[0]);
-        clay_kb(0, &trk[0], 1); mix_block(b, CTL); clay_kb(0, &trk[0], 0);   /* (key 0: white 1, KICK into MOD 1) */
-        unsigned at = 99; for (unsigned i = 0; i < CLAY_RN; i++) if (clay_rec[0][i]) at = i;
+        unsigned s0 = (unsigned)form_st[0].lastm[1] & 31u;
+        key_down(w); key_up(w);
         song.rec = 0;
-        unsigned hits = 0; uint32_t was = 0;
-        while (clk_n < at + 65u) {                      /* Two full returns to the recorded step. */
-            uint32_t ps = clk_n; mix_block(b, CTL);
-            if (clk_n != ps) { for (unsigned g = 0; g < FORM_G; g++) if ((form_st[0].g[g].fl & 8u) && form_st[0].g[g].t0 != was && !form_st[0].g[g].key && form_st[0].g[g].sh == S_KICK) { hits++; was = form_st[0].g[g].t0; } }
+        uint32_t ln = clay_ln[0][1];
+        int card = clay_card_text(ta, tb) && !strncmp(tb, "REC: ", 5) && strstr(ta, "M2");
+        unsigned hits = 0, dbl = 0, c0 = clk_n;
+        while (clk_n < c0 + 64u) {                      /* (two rounds of its 32 steps) */
+            int16_t l = form_st[0].lastm[1]; unsigned a0 = g_alive(1, 0); uint32_t t0s[FORM_G];
+            for (unsigned g = 0; g < FORM_G; g++) t0s[g] = form_st[0].g[g].t0;
+            blocks(1);
+            if (form_st[0].lastm[1] != l) {
+                unsigned nw = 0;
+                for (unsigned g = 0; g < FORM_G; g++) nw += (form_st[0].g[g].fl & 8u) && !form_st[0].g[g].key && form_st[0].g[g].mod == 1u && form_st[0].g[g].t0 != t0s[g];
+                hits += nw; dbl += nw > 1u; (void)a0;
+            }
         }
-        transport_req = 2; for (unsigned j = 0; j < 40u; j++) mix_block(b, CTL);
-        OK((at == 5u || at == 6u) && clay_rec[0][at] == 8u + S_KICK && hits == 2u, "REC (armed %d): a KICK key at step %u recorded (%u), played back each round (%u times in two)", rok, at, at < CLAY_RN ? clay_rec[0][at] : 0u, hits);
+        OK(rok && ln == 1u << s0 && card && hits == 2u && !dbl, "REC: the key set MOD 2's line at step %u (%x), the card says so; the line struck %u times in two rounds (its EUCLID 1/1 not heard)", s0, ln, hits);
+        clay_put(0, CL_MF(1, 2u), 2, 3);
+        OK(!clay_ln[0][1] && clay[0][CL_MF(1, 2u)] == 3, "EUCLID turned: MOD 2's line erased (%x), its EUCLID back", clay_ln[0][1]);
+        transport_req = 2; blocks(40);
+    }
+    {   /* (v1.2) not recording: a key strikes, no line; KEYS OFF: no strike */
+        setup(); mods_off(); memset(clay_ln, 0, sizeof clay_ln); clay_km[0] = 0;
+        transport_req = 1; blocks(200);
+        unsigned w = white(1);
+        key_down(w); key_up(w);
+        int ok = !proj_any(clay_ln, sizeof clay_ln, 1u) && g_alive(0, 1);
+        transport_req = 2; blocks(40);
+        OK(ok, "playing, not recording: the key strikes, no line written");
+    }
+    {   /* (v1.2) FUNC KEYS and DRONE CLAY: on a FUNC or DRUM-F part the keys are FUNC's, never CLAY's strikes (its EUCLIDs
+         * play on); on a WAVE part CLAY's */
+        static const uint32_t E[2] = {ENGI_FUNC, ENGI_DRUMF};
+        int ok = 1;
+        for (unsigned e = 0; e < 2u; e++) {
+            ui_power_on(); song.sel = 0; select_engine(E[e]); frame();
+            for (unsigned k = 1; k < NTRK; k++) trk[k].p[P_MUTE] = 1;
+            clay_defaults(clay[0]); clay[0][CL_ON] = 1; clay[0][CL_MF(0, 2u)] = 2; frames(4);
+            transport_req = 1; blocks(200);
+            song.rec = 1u;
+            memset(form_st[0].g, 0, sizeof form_st[0].g);
+            unsigned w = white(2);
+            key_down(w); blocks(1); key_up(w);
+            song.rec = 0;
+            ok &= !g_alive(0, 1) && !proj_any(clay_ln, sizeof clay_ln, 1u) && !clay_keys(TSEL);
+            blocks(200);
+            ok &= g_alive(0, 0) != 0u;              /* (its EUCLID: 1/1) */
+            transport_req = 2; blocks(40);
+        }
+        OK(ok, "FUNC and DRUM-F parts: the keys FUNC KEYS, no CLAY strike, no line; CLAY's EUCLID plays on");
     }
     /* (v1.1b12 flash diet) a first DRONE CLAY's block ('C' 'Y') is skipped, no longer converted: its check gone */
     {   /* (BYTE 0.17, the owner: "start at zero") power-on with RESTORE LAST OFF: a new project, not song 1's rows */
@@ -309,35 +398,43 @@ int main(int argc, char **argv)
         setup();
         track_defaults_steps(TSEL);
         clay[0][CL_RUN] = 1;
-        clay_rec[0][0] = 9;
+        clay_ln[0][3] = 9;
         song.octave = 0;
-        clay_key(TSEL, 1u, 100u, 1);
-        OK(clay_card_text(title, detail) && !strcmp(title, "MOD 1"), "MOD key names its modifier");
-        clay_key(TSEL, 0u, 100u, 1);
-        OK(clay_card_text(title, detail) && !strncmp(title, "KICK", 4), "white key names its trigger");
+        clay_km[0] = 0;
+        clay_kb(0u, TSEL, 1);
+        OK(clay_card_text(title, detail) && !strncmp(title, "KICK", 4), "a key's card names its MOD's shape");
         clay_tick(CTL);
         rec_clear();
         clay_tick(CTL);
         frame();
-        int clean = !clay_has_pattern(0) && !clay_dn[0] && !clay_nn[0] && !form_lit[0] && !clay_kr[0]
-                    && !clay_ke.kind && !form_st[0].hmod && !form_st[0].modes;
+        int clean = !clay_has_pattern(0) && !clay_dn[0] && !clay_nn[0] && !form_lit[0] && !clay_ke.kind && !proj_any(clay_ln, sizeof clay_ln, 1u);
         for (uint32_t i = 0; i < FORM_G; i++) clean &= !form_st[0].g[i].fl;
-        OK(clean, "CLEAR empties a Clay-only track including its recording and live gestures");
+        OK(clean, "CLEAR empties a Clay-only track including its lines and live gestures");
         project_capture(&saved);
         clean &= proj_pack(&packed, &saved) && proj_unpack_c(&restored, packed.raw);
         clay_unpack(restored.clay[0], clay[0]);
+        memcpy(clay_ln[0], restored.clay_ln[0], sizeof clay_ln[0]);
         clay_put(0, CL_ON, 0, 1);
-        for (uint32_t m = 0; m < 4; m++)
-            clean &= !clay[0][CL_MF(m, 2)] && !clay[0][CL_MF(m, 3)];
-        OK(clean, "CLEAR stays clean after save, reload and re-enable");
+        for (uint32_t m = 0; m < 4; m++)            /* (v1.2: re-enabled, its clean first sound: no EUCLID, no line) */
+            clean &= !clay[0][CL_MF(m, 2)] && !clay_ln[0][m];
+        OK(clean, "CLEAR stays clean after save, reload and re-enable (no EUCLID, no line)");
     }
-    {
-        setup();
+    {   /* (the owner's QUANT WHITE fix, as JIANT FM V10.8.79's) CLAY's KEYS on: a black key let through to key_on, the
+         * MOD struck; KEYS OFF: silent, nothing */
+        setup(); mods_off(); clay_km[0] = 3;
         TSEL->p[P_QUANT] = QN_WHITE;
-        OK(kb_map(TSEL, 1u) != KB_SILENT && kb_map(TSEL, 20u) != KB_SILENT,
-           "Clay receives modifier and degree black keys in QUANT WHITE");
+        unsigned k = 1;                                 /* (F#3) */
+        memset(form_st[0].g, 0, sizeof form_st[0].g);
+        int ok = kb_map(TSEL, k) != KB_SILENT;
+        key_down(k); blocks(3);
+        ok &= g_alive(3, 1) != 0u;
+        key_up(k); blocks(1);
         clay[0][CL_RUN] |= 2;
-        OK(kb_map(TSEL, 1u) == KB_SILENT, "QUANT WHITE still silences black keys with Clay keys off");
+        ok &= kb_map(TSEL, k) == KB_SILENT;
+        memset(form_st[0].g, 0, sizeof form_st[0].g);
+        key_down(k); blocks(1); key_up(k);
+        ok &= !g_alive(3, 1);
+        OK(ok, "QUANT WHITE: CLAY's KEYS let a black key through (the MOD struck); KEYS OFF it is silent");
     }
     printf("form: %s\n", ft_bad ? "FAIL" : "all ok");
     return ft_bad != 0;

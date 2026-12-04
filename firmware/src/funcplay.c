@@ -11,7 +11,7 @@
  *   LAYERS   a second recipe B (its preset's knobs) on the same P, BLEND between them (A .. both at 3/4 .. B), B
  *            muted by its key; two parts at once (fp_b)
  * (funcui, the owner: "the keys hits and modifiers, recorded as sequences, stacked on a step") the keys (seq.c key_on /
- * key_off: after DRONE CLAY's, the selected FUNC part's alone, KEYS ON and RUN PLAY playing or FREE; a layer button
+ * key_off: first, before DRONE CLAY's strike (clay.c clay_kb), the selected FUNC part's alone, KEYS ON and RUN PLAY playing or FREE; a layer button
  * held, SCENE, the DRUM grid first, as ever), FK_MAP:
  *   HITS     the whites F3 .. F4: 1 1+ 2 2+ 3 3+ 4 4+, the step plays what the formula plays at that eighth of the bar
  *            it is in (its time read there: the recipe's own drums, stabs, notes; any recipe, FUSE, CUSTOM)
@@ -314,7 +314,7 @@ static void fs_rec(track_t *t, fp_t *f, uint32_t e)
     if ((P & 0x3FFFu) >= 0x4000u - q * 0x2000u / 127u) s++;
     fs_or(t, s, e);
 }
-/* seq.c key_on / key_off (clay.c clay_kb, DRONE CLAY's first): op 1 down, 0 up; 1 if FUNC took the key; its up the one
+/* seq.c key_on / key_off (clay.c clay_kb: FUNC's first; a FUNC or DRUM-F part's keys never DRONE CLAY's): op 1 down, 0 up; 1 if FUNC took the key; its up the one
  * it took down */
 static int func_kb(uint32_t k, track_t *t, int op)
 {

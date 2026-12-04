@@ -687,7 +687,7 @@ static void web_rg_track(project_t *o, const project_t *n, uint32_t k)   /* trac
     memcpy(o->fm6[k], n->fm6[k], sizeof o->fm6[k]);
     o->dnz[k] = n->dnz[k]; o->cru[k] = n->cru[k]; o->life[LIFE_N + k] = n->life[LIFE_N + k];
     o->voice_limit[k] = n->voice_limit[k]; o->fit[k] = n->fit[k]; o->fpx[k] = n->fpx[k]; o->fbl[k] = n->fbl[k];
-    memcpy(o->clay[k], n->clay[k], sizeof o->clay[k]); memcpy(o->clay_rec[k], n->clay_rec[k], sizeof o->clay_rec[k]);
+    memcpy(o->clay[k], n->clay[k], sizeof o->clay[k]); memcpy(o->clay_ln[k], n->clay_ln[k], sizeof o->clay_ln[k]);
     memcpy(o->fugue[k], n->fugue[k], sizeof o->fugue[k]); memcpy(o->lyr[k], n->lyr[k], sizeof o->lyr[k]);
     memcpy(o->fmo[k], n->fmo[k], sizeof o->fmo[k]); memcpy(o->fxr[k], n->fxr[k], sizeof o->fxr[k]);
     if (dr) {                                           /* (a DRUM part: its kit, the project's one kit) */

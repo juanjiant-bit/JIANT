@@ -58,7 +58,7 @@ static volatile uint8_t keep_req; /* FM49: carry held notes while directly audit
 static volatile uint8_t panic_req;       /* bit per track: release every sounding note (preset / engine change) */
 static volatile uint8_t midi_hint;       /* MIDI IN played track n - 1, which is not the selected one (the UI says so) */
 
-static __attribute__((noinline)) uint32_t trk_index(const track_t *t) { return (uint32_t)(t - trk); }
+static uint32_t trk_index(const track_t *t) { return (uint32_t)(t - trk); }
 
 static uint32_t trk_midi_ch(uint32_t i) { return i % NTRK; }   /* MIDI channel 0..15 of track i (keys -> MIDI out) */
 
@@ -362,7 +362,8 @@ static uint32_t kb_map(const track_t *t, uint32_t k)
         uint32_t mask = scale_mask(t), i;
         int32_t count = 0, degree = DEGREE[n % 12], oct;
         if (degree < 0)
-            return clay_keys(t) ? (uint32_t)n : KB_SILENT;
+            return clay_keys(t) ? (uint32_t)n : KB_SILENT;   /* (the owner's fix, JIANT FM V10.8.79's: through to
+                                                   * DRONE CLAY's KEYS, a note that strikes its MOD) */
         /* C4 is the root. Walk scale degrees on successive white keys, including
          * below C4; scales with 5, 6, 8 or 12 notes still have no duplicated degrees. */
         degree += (n / 12 - 5) * 7;
@@ -1684,7 +1685,7 @@ static void key_next(uint32_t k, track_t *t)
     }
     kb_on[k]++;
 }
-static int clay_kb(uint32_t k, track_t *t, int op);   /* (clay.c: DRONE CLAY ON, the keys its gestures) */
+static int clay_kb(uint32_t k, track_t *t, int op);   /* (clay.c: FUNC KEYS first; DRONE CLAY ON, KEYS ON: a key strikes its MOD too) */
 static void key_on(uint32_t k, track_t *t)
 {
     if (clay_kb(k, t, 1))

@@ -129,7 +129,7 @@ def main(src, dst):
                   "mo_flush_of",
                   # (the clock fixes' room) a step's place from the transport's and its components (once a step), a
                   # key on DRONE CLAY (once a press or a release)
-                  "seq_anchor", "comp_run", "clay_key", "clay_kb"}
+                  "seq_anchor", "comp_run", "clay_kstrike", "clay_kb"}
     cold_ui = {"mod_dst_ok", "mod_dst_offer_bt", "mod_dst_name_bt", "gen_value", "gen_cards_bt", "gen_panel_bt",
                "song_remove_parts", "song_copy_section",
                "proj_unpack_bt", "about_load", "bt_prox_panel", "bt_prox_input",
@@ -193,7 +193,7 @@ def main(src, dst):
                   "crush_block",
                   # (funcmotion, flash) a key's press and release on DRONE CLAY's and FUNC's keys (their maps, their
                   # gestures: once a key), the buses' fault (once), the panic's flags (its work once a panic)
-                  "clay_key", "clay_kb", "func_kb", "func_apply", "fx_trip", "panic_block",
+                  "clay_kstrike", "clay_kb", "func_kb", "func_apply", "fx_trip", "panic_block",
                   # (v1.1b5, flash, as JIANT FM V10.8.71) a CLAY strike, the punch-ins let go, a FUGUE head's next step:
                   # once an event
                   "clay_strike", "pfx_end", "fg_next",
@@ -208,8 +208,8 @@ def main(src, dst):
                   # message queued, FUNC's bank chords and set-up, a lock, the newest voice, HIVE's layout, rates,
                   # notes and periods, a voice's load step and the shed's check, LIVE's queue and advance, FIT's
                   # samples, the HANDS' step
-                  "arp_step_on", "func_song_tick", "seq_ratchet", "kt_note", "clay_hit_strike", "clay_rec_put",
-                  "clay_step", "clay_degree", "form_spawn", "hm_pick", "hm_ivs", "hm_cls", "hm_shift", "hm_rootkey",
+                  "arp_step_on", "func_song_tick", "seq_ratchet", "kt_note", "clay_hit_strike", "clay_keys",
+                  "clay_step", "clay_kev", "form_spawn", "hm_pick", "hm_ivs", "hm_cls", "hm_shift", "hm_rootkey",
                   "hm_move", "hm_on", "ev_drop", "ev_ext_clock", "ev_midi_in", "ev_transport", "ev_clock_mode",
                   "midi_enqueue", "fb_setup", "func_bank_chord", "func_tp", "motion_param", "motion_lock_at", "dxp_step",
                   "trk_newest", "mn_set", "hv_layout", "hv_rerate", "hv_notes", "hv_periods", "hv_clear", "voices_load",

@@ -225,19 +225,19 @@ static __attribute__((noinline)) void graph_clay_lz(const track_t*t){
  cv_oy=0;form_scope_tr=(uint8_t)tr;
  if(clay_card_on()&&clay_ke.tr==tr){                 /* (the owner: what the key does) the last key's card, a moment */
   char a[24],b[40];int32_t y;
-  if(clay_ke.kind==1u){uint32_t sh=clay_ke.a%FORM_NSH;const char*h=str_nth(CLAY_HOW,sh),*p=h;char l[24];uint32_t n=0;
+  if(clay_ke.kind==1u||clay_ke.kind==2u){uint32_t sh=clay_ke.a%FORM_NSH;const char*h=str_nth(CLAY_HOW,sh),*p=h;char l[24];uint32_t n=0;
    cv_text_on(8,18-AF_L_CAP_Y,&AF_L,str_nth(FORM_SHAPE, sh),FT_YE,T_BG);
    clay_card_text(a,b);{const char*q=a;while(*q&&!(q[0]=='M'&&q[1]>='1'&&q[1]<='4'))q++;ft_tag(8,48,*q?q:"-",0x0000,tc);}
    while(*p&&*p!='|'&&n<23u)l[n++]=*p++;l[n]=0;cv_text(8,72-AF_M_CAP_Y,&AF_M,l,T_TEXT);
    if(*p=='|')cv_text(8,92-AF_M_CAP_Y,&AF_M,p+1,T_TEXT);
-   cv_text(8,116-AF_X_CAP_Y,&AF_X,clay_ke.held?"HELD":"LET GO",T_DIM);}
+   cv_text(8,116-AF_X_CAP_Y,&AF_X,clay_card_st(),T_DIM);}
   else if(clay_card_text(a,b)){cv_text_on(8,24-AF_L_CAP_Y,&AF_L,a,FT_YE,T_BG);
    y=60;{const char*p=b;char l[24];uint32_t n;while(*p){n=0;while(*p&&n<20u){l[n++]=*p++;if(p[-1]==' '&&n>14u)break;}l[n]=0;cv_text(8,y-AF_M_CAP_Y,&AF_M,l,T_TEXT);y+=20;}}}
   return;
  }
  if(hud_tick(0x20u|tr))
   for(m=0;m<4u;m++){hud_put(m,hud_x,(uint32_t)(clamp(clay_vk(tr,m)>>11,-8,7)+8));hud_put(4u+m,hud_x,((form_lit[tr]>>m)&1u)*15u);}
- {int32_t px=0,py=0,pk=16;ft_frame(1,22);ft_tag(1,6,clay_keys(t)?str_nth(CLAY_BANK,clamp(song.octave,-2,2)+2):"KEYS OFF",0x0000,tc);
+ {int32_t px=0,py=0,pk=16;ft_frame(1,22);{char kt[6]="KEY1";kt[3]=(char)(kt[3]+((uint32_t)clay_km[tr]&3u));ft_tag(1,6,clay_keys(t)?kt:"OUT",0x0000,tc);}
   for(i=0;i<64u;i++){int32_t v=form_scope[i]<0?-form_scope[i]:form_scope[i];if(v>pk)pk=v;}
   for(i=0;i<64u;i++){uint32_t j=(form_sc_i+i)&63u;int32_t x=32+(int32_t)i*205/63,y=20-form_scope[j]*18/pk;if(i)cv_line_t(px,py,x,y,c[CL_ON]?tc:T_DIM,1);px=x;py=y;}}
  for(m=0;m<4u;m++){

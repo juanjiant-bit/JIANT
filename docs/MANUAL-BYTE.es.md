@@ -94,7 +94,7 @@ La v1.0 (2026-11-27) es la primera versión publicada de JIANT BYTE. Lo nuevo de
 **FORM ya no es un motor: ahora es DRONE CLAY**, un secuenciador que puede tener cualquier pista. Prendés **CLAY** en
 **SEQ › DRONE CLAY** y la pista toca un drone muy grave con su propia voz, mientras cuatro moduladores (golpes, tablas,
 gestos, notas y FM, cada uno con su ritmo euclídeo) lo van modelando a través de cualquier perilla de su sonido. Con
-CLAY prendido las teclas son gestos y cada una muestra una tarjeta que dice qué hace. Ver
+CLAY prendido cada tecla toca su nota y golpea el MOD elegido (grabando, en su línea), con una tarjeta que dice qué hace. Ver
 [DRONE CLAY](#drone-clay-el-sonido-que-se-modela).
 
 **PUNCH SEQ** (GLO): cuatro filas de punch-in de 16 pasos que tocan solas con el transporte, sobre todas las pistas.
@@ -1202,8 +1202,9 @@ tecla](byte-drone-clay.png)
 
 1. Elegí una pista de WAVE o MATH (un pad o un bajo largo funcionan muy bien).
 2. **SEQ** y **SELECT** hasta **DRONE CLAY** (o tocá SEQ hasta el grupo **CLAY**).
-3. Girá **KNOB 1** a **ON**: la pista arranca con un primer sonido armado (un drone en C1 sostenido, un KICK sobre el
-   corte, un arpegio de notas, un triángulo lento y un hat sobre la forma). La pantalla dice **DRONE CLAY ON**.
+3. Girá **KNOB 1** a **ON**: la pista arranca limpia (v1.2), un drone en C1 sostenido y los cuatro moduladores listos
+   (un KICK sobre el corte, un arpegio de notas, un triángulo lento y un hat sobre la forma) pero sin EUCLID ni línea:
+   no golpean hasta que los toques con las teclas o les des un EUCLID. La pantalla dice **DRONE CLAY ON**.
 4. Apretá **PLAY**. En **RUN SONG** suena con el transporte; en **RUN FREE** suena siempre.
 
 **DRONE CLAY** (la página): **CLAY** lo prende; **DRONE** la nota del drone, de **C0** a **C3** sobre la tónica de la
@@ -1216,7 +1217,7 @@ con puntillo **1/32D … 1/2D**, los tresillos **1/32T … 1/2T** y al final las
 1/28** (cinco o siete por compás).
 
 **CLAY MOD** y **CLAY RHYTHM**: **KNOB 1** es **MOD**, el modulador que editan las otras perillas (1 a 4, se recorre
-como las secuencias; las negras MOD 1–4 del teclado eligen el mismo). **CLAY MOD**: DEST, SHAPE, AMOUNT. **CLAY RHYTHM**:
+como las secuencias; es también el que golpean las teclas). **CLAY MOD**: DEST, SHAPE, AMOUNT. **CLAY RHYTHM**:
 RATE (su propia resolución: cada modulador anda a la suya, no a la del drone), EUCLID, DECAY. **CLAY TIME**: **RUN**
 **SONG** o **FREE**, y **SEED**, la semilla de los FUSE.
 
@@ -1234,30 +1235,32 @@ Cada modulador tiene
   | **NOTES** | ARP UP, ARP DN, ARP UPDN, ARP RND, CHORD m, CHORD M, SUS4, m7, CLUSTER, +OCT, +5TH, GLIDE DN | notas de verdad en la voz, sobre la escala, dos octavas arriba del drone |
   | **FM** | FM x1/2, x1, x1.5, x2, x3, x5, x7 | una onda sobre el DEST a esa razón del paso (x7: siete veces por paso) |
 
-- **EUCLID**: cuándo golpea, en pasos de su RATE: **--** (solo las teclas y lo grabado), **FUSE** (dos euclídeos
+- **EUCLID**: cuándo golpea, en pasos de su RATE: **--** (solo las teclas y su línea), **FUSE** (dos euclídeos
   fundidos que cambian solos), **1/1** (cada paso) o un euclídeo fijo: primero los rectos (**1/4**, **3/8**, **5/16**…),
   después **5/12, 7/12** y al final los polirrítmicos (**2/5**, **3/7**…). Golpea en el primer paso de su ciclo, en fase
   con las otras pistas.
 - **AMOUNT**: cuánto. **DECAY**: cuánto dura el gesto (en un HIT, el largo del golpe).
 - **RATE**: su resolución.
 
-**Las teclas.** Con CLAY prendido, en una pista que no es de batería, **las teclas son gestos, no notas**, y tocan
-también con el transporte parado:
+**Las teclas** (v1.2, como JIANT FM V10.8.79). Con CLAY prendido y **KEYS ON** (CLAY TIME), **cada tecla toca su nota
+como siempre** (REC la graba en los pasos, OCT es la octava) **y además golpea el MOD elegido** en las páginas de CLAY:
+su SHAPE, con la velocidad de la tecla. No hay nada que memorizar: no hay bancos de gestos en OCT, ni teclas de MOD,
+LATCH, x2, /2, INV o grados del drone. Con **KEYS OFF** las teclas son solo notas. En **SCL › QUANT WHITE** las negras
+pasan mientras las KEYS de CLAY están prendidas (llegan a CLAY: el golpe).
 
-| Teclas | Qué hacen |
-| --- | --- |
-| Blancas **F3 … C5** | Lanzan una forma al modulador elegido; la velocidad es la cantidad, el aftertouch suma. **OCT** elige la familia: **0** HITS, **+1** TABLES, **+2** GESTURES, **−1** NOTES, **−2** FM (las siete, y las cinco blancas de arriba las primeras cinco invertidas) |
-| Negras **F# G# A#3, C#4** | **MOD 1–4**: tocada, elige el modulador; mantenida, las blancas van a ese mientras la tenés |
-| Negras **D#4, F#4, G#4, A#4** | Mientras las mantenés, los gestos siguientes: **LATCH** (quedan sonando), **x2** (más rápidos), **/2** (más lentos), **INV** (invertidos) |
-| Las últimas siete, **C#5 … G5** | El grado del drone en la escala de la pista (SCL › SCALE) |
+**Grabar: la línea de cada MOD.** Con **REC** armado y el transporte andando, el golpe de la tecla se escribe también en
+la **línea** de ese MOD: 32 pasos de su RATE, un golpe por paso, en el paso en que está ahora. Un MOD con línea toca su
+línea **en lugar de su EUCLID**; girar su **EUCLID** borra la línea y vuelve el euclídeo. **REC + F3**, **SEQ + REC**
+y CLEAR borran todo DRONE CLAY (ajustes y líneas); se guarda con el proyecto (un proyecto viejo carga su loop grabado
+como golpes en las líneas).
 
-**Grabar.** Con **REC** armado en la pista y el transporte andando, las blancas (el gesto, su modulador) y los grados
-del drone se graban en el **loop de DRONE CLAY**: dos compases de 1/16, en el paso más cercano, sobre lo que había. Suena en
-loop con el transporte. **REC + F3** (borrar la secuencia de la pista) y **SEQ + REC** también lo borran; se guarda con el
-proyecto.
+**Con FUNC KEYS.** En una pista **FUNC** o **DRUM-F** las teclas son siempre de FUNC KEYS (golpes, ratchets y
+modificadores en los pasos): DRONE CLAY no golpea con ellas, aunque sus EUCLID y sus líneas siguen sonando. En una
+pista de batería las teclas son sus pads.
 
 Cada tecla muestra una **tarjeta** por un momento: en las páginas de CLAY el panel muestra la forma grande, su
-modulador y su DEST y qué hace en palabras ("DEST UP, FALLS IN HALF A STEP"); en las otras páginas, un mensaje.
+modulador y su DEST y qué hace en palabras ("DEST UP, FALLS IN HALF A STEP"), y abajo **REC** (el golpe quedó en la
+línea), **LINE** (el MOD toca su línea) o **EUCLID**; en las otras páginas, un mensaje.
 
 **Con cualquier motor.** WAVE, MATH (BYTE, FLOAT, USER, FUNC) y DRUM-W. Con **RATE HOLD** el drone se sostiene aunque
 el sonido de la pista sea un pluck (su envolvente no decae mientras CLAY lo tiene); con un RATE se vuelve a tocar en cada
@@ -1684,7 +1687,7 @@ efecto, de **16 pasos** cada una. Las filas se pueden superponer.
 - **HOME › LIVE MIX**: FILTER, SPACE, DRIVE y DUCK sobre toda la mezcla.
 - **Las partes** desde la capa SAVE: F3–B3 en el compás siguiente, cadenas rápidas (ver
   [ARRANGE](#tocar-partes-en-vivo-capa-save)).
-- **DRONE CLAY**: con CLAY prendido las teclas son gestos (ver [DRONE CLAY](#drone-clay-el-sonido-que-se-modela)).
+- **DRONE CLAY**: con CLAY prendido cada tecla toca su nota y golpea el MOD elegido (ver [DRONE CLAY](#drone-clay-el-sonido-que-se-modela)).
 - **PUNCH SEQ** toca los punch-in solos mientras vos tocás otros encima.
 - **EDIT + KNOB** mueve una perilla de forma momentánea: vuelve al soltar EDIT.
 - **Las macros** enganchadas (LFO) para mover varias cosas con una perilla.
@@ -2029,8 +2032,8 @@ Cuando se calma, devuelve una voz cada medio segundo; LIFE vuelve unos 2 s despu
 
 ### Tocar
 
-- **Las teclas no tocan notas en una pista.** Tiene DRONE CLAY prendido: las teclas son sus gestos. Apagalo en SEQ ›
-  DRONE CLAY (KNOB 1 OFF) para tocar notas.
+- **Cada tecla mueve el sonido además de tocar la nota.** Tiene DRONE CLAY prendido con KEYS ON: cada tecla golpea el
+  MOD elegido. Ponelo en **KEYS OFF** (SEQ › CLAY TIME) para tocar solo notas.
 - **Elegí un acorde y no suena.** La página CHORD te dice por qué: una pista DRUM no toca acordes, y la voz tiene que
   estar en POLY (EDIT › PLAY).
 - **Un proyecto viejo tenía una pista FORM.** Carga como WAVE con sus moduladores en DRONE CLAY.

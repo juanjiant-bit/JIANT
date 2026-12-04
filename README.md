@@ -144,23 +144,26 @@ low drone on its own voice (C0 to C3 on the song's root, PITCH −24 to +36), he
   DEST, and a real drum hit in the track's own voice on any engine), **TABLES** (SINE, S&H, DRIFT, STAIRS, BOUNCE, CHAOS …), **GESTURES** (RAMPS, RISER, STUTTER, UP, DOWN …),
   **NOTES** (ARP UP, CHORD m, SUS4, +OCT, GLIDE DN …: real notes on the scale) and **FM** (x1/2 to x7).
 - **CLAY TIME**: RUN **SONG** follows PLAY, **FREE** runs always; the SEED; KEYS ON / OFF.
-- With **REC** armed and the transport running, the gestures and the drone's degrees are recorded into DRONE CLAY's
-  own two-bar loop.
 - It lives with the other sequencers: on a MONO or LEGATO track a step's or a key's note takes the voice and the drone
   comes back after.
+- Turned ON it starts **clean**: the drone and four modulators ready, no EUCLID, no line, so nothing strikes until you
+  do. **CLEAR** (REC + F3, SEQ + REC, the tools) erases DRONE CLAY whole: its settings and its lines.
 
-With CLAY ON, **the keys are gestures, not notes**:
+**The keys** (v1.2, as JIANT FM V10.8.79): with CLAY ON and **KEYS ON**, a key **plays its note like any key** (REC
+records it on the steps, OCT is the octave) **and strikes the MOD chosen on the CLAY pages**: its SHAPE, at the key's
+velocity. Nothing to memorise: no gesture banks on OCT, no MOD, LATCH, x2, /2, INV or degree keys. KEYS OFF: notes
+only. Under QUANT WHITE the black keys get through while CLAY's KEYS are on (they reach CLAY: the strike).
 
-| Keys | What they do |
-|---|---|
-| White keys F3 … C5 | Fire a shape into the chosen modulator (velocity is the amount). OCT picks the family: 0 HITS, +1 TABLES, +2 GESTURES, −1 NOTES, −2 FM |
-| Black keys F#3 … C#4 | **MOD 1–4**: tapped, choose the modulator; held, the whites go into it |
-| Black keys D#4 … A#4 | **LATCH**, **x2** (faster), **/2** (slower), **INV** (inverted), while held |
-| The last seven keys (C#5 … G5) | The drone's degree on the scale |
+**Recording a line**: with **REC** armed and the transport running, the strike is also written into that MOD's
+**line**: 32 steps of its RATE, one bit a step, at the step it is on. A MOD with a line plays the line **instead of its
+EUCLID**; turning its EUCLID erases the line. The lines are saved with the project (a project's old two-bar loop loads
+as strikes on the lines).
 
-Each key shows a **card** for a moment: the shape large, its modulator and DEST, and what it does in plain words
-("DEST UP, FALLS IN HALF A STEP"). The keys play while stopped too. DRONE CLAY is saved with the project. An older
-project with a FORM track loads it as WAVE with its modulators in DRONE CLAY.
+**With FUNC KEYS**: on a **FUNC** or **DRUM-F** track the keys are always FUNC KEYS (hits, ratchets and modifiers on
+the steps); CLAY's keys never strike there, while its EUCLIDs and lines play on. On a drum track the keys are its pads.
+
+Each strike shows a **card** for a moment: the shape, its modulator and DEST, what it does in plain words, and under
+it **REC** (the strike went on the line), **LINE** (the MOD plays its line) or **EUCLID**. DRONE CLAY is saved with the project. An older project with a FORM track loads it as WAVE.
 
 ![DRONE CLAY: the drone and the four modulators as telemetry traces, a modulator's page, and a key's
 card](docs/byte-drone-clay.png)
@@ -249,6 +252,29 @@ telemetry that moves with the sound. Each track has its own colour (1 yellow, 2 
 JIANT FM's palette is the default; MENU > DISPLAY > COLOR has C64, CONTRAST, AMIGA, CGA, GAMEBOY, ATARI and BYTE.
 
 ## Release notes
+
+### v1.2 (2026-12-04)
+
+Everything since v1.1.2, the betas v1.2b1 and v1.2b2 as one release.
+
+- **FUNC**: **FUSE** (two recipes or bank formulas fused, A and B from 1 .. 65), the layer on the SCALE key; a **new
+  palette**: the twenty recipes by number, 16 FLOAT and 16 BYTE bank formulas replaced.
+- **MATH MORPH**: BYTE and FLOAT morph between two algorithms (ALGO B, MORPH).
+- **DRUM-W**: **WT POS** (was FEEDBK) and the **SEND** page (BUS, AMOUNT, the kit's TONE).
+- **Step RAMP**: a step's RAMP works with no lock (a MOD source RAMP, JIANT FM's fix).
+- **DRUM-F**: a drum machine of the formulas, FUNC's machine on 16 drum recipes with KICK, SNARE, HAT and PERC lanes,
+  each its level, TUNE, DECAY and SWEEP; GLITCH, HUMAN, FILL, ACCENT.
+- **FUNC KEYS**: hits, ratchets and modifiers (ACC MUTE SWAP UP DOWN STUT REV GLITCH) played live and recorded onto the
+  steps, stacked; OCT- LATCH, OCT+ ERASE. **Quantize**: REC Q on recorded note lengths too, REC + C4 QUANT.
+- **DRONE CLAY**: **DECAY** fades a struck modulator again; **the keys redesigned** (as JIANT FM V10.8.79): a key plays
+  its note and strikes the selected MOD; REC writes the strike on that **MOD's line** (32 steps of its RATE), which plays
+  instead of its EUCLID (EUCLID turned erases it; saved as the project's 'C' 'K'); the gesture banks, the degree keys
+  and the MOD / LATCH / x2 / /2 / INV keys gone. CLAY ON starts clean (no preloaded beat) and CLEAR erases it whole
+  (v1.1.2's fix); the owner's QUANT WHITE and double-hit fixes kept.
+- **GEN**: the genres JAZZ, IDM AMBIENT, IDM WEIRD, KRAUT, NEO CLASSIC, ELECTRO METAL, DREAM POP and the 303's line cut
+  for flash.
+- **CPU and flash**: the Bluetooth segment built for size, WAVE's formulas and two tip tables packed, DRUM-X's
+  formula-lane leftovers gone, the songs 7-8 notice gone; DRONE CLAY's keys and loop code smaller.
 
 ### v1.1 (2026-12-01)
 
