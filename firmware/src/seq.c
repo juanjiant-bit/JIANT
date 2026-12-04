@@ -347,6 +347,7 @@ static int32_t scale_steps(const track_t *t, int32_t n, int32_t d)
     return n;
 }
 
+static int clay_keys(const track_t *t);
 static uint32_t kb_map(const track_t *t, uint32_t k)
 {
     static const int8_t DEGREE[12] = {0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6};
@@ -361,7 +362,7 @@ static uint32_t kb_map(const track_t *t, uint32_t k)
         uint32_t mask = scale_mask(t), i;
         int32_t count = 0, degree = DEGREE[n % 12], oct;
         if (degree < 0)
-            return KB_SILENT;
+            return clay_keys(t) ? (uint32_t)n : KB_SILENT;
         /* C4 is the root. Walk scale degrees on successive white keys, including
          * below C4; scales with 5, 6, 8 or 12 notes still have no duplicated degrees. */
         degree += (n / 12 - 5) * 7;

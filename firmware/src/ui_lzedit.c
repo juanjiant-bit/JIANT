@@ -237,7 +237,7 @@ static __attribute__((noinline)) void graph_clay_lz(const track_t*t){
  }
  if(hud_tick(0x20u|tr))
   for(m=0;m<4u;m++){hud_put(m,hud_x,(uint32_t)(clamp(clay_vk(tr,m)>>11,-8,7)+8));hud_put(4u+m,hud_x,((form_lit[tr]>>m)&1u)*15u);}
- {int32_t px=0,py=0,pk=16;ft_frame(1,22);ft_tag(1,6,"OUT",0x0000,tc);
+ {int32_t px=0,py=0,pk=16;ft_frame(1,22);ft_tag(1,6,clay_keys(t)?str_nth(CLAY_BANK,clamp(song.octave,-2,2)+2):"KEYS OFF",0x0000,tc);
   for(i=0;i<64u;i++){int32_t v=form_scope[i]<0?-form_scope[i]:form_scope[i];if(v>pk)pk=v;}
   for(i=0;i<64u;i++){uint32_t j=(form_sc_i+i)&63u;int32_t x=32+(int32_t)i*205/63,y=20-form_scope[j]*18/pk;if(i)cv_line_t(px,py,x,y,c[CL_ON]?tc:T_DIM,1);px=x;py=y;}}
  for(m=0;m<4u;m++){

@@ -137,21 +137,22 @@ clay_desc 750 text clay_names str_cpy str_len track_desc
 clay_has_pattern 84 text
 clay_hit_strike 126 text seq_note_off
 clay_is_hit 56 text
-clay_kb 572 text clay_degree clay_key clay_on func_free func_mkey func_song
+clay_kb 552 text clay_degree clay_key clay_keys clay_on func_free func_mkey func_song
 clay_kev 28 text
 clay_key 592 text clay_degree clay_hit_strike clay_kev clay_rec_put form_spawn
+clay_keys 54 text trk_index
 clay_mod 388 text clay_is_hit clay_off clay_vk mod_param mod_track_desc mod_voice_add
 clay_names 62 text clay_tab
 clay_off 112 hot_text mod_track_desc
-clay_on 30 text *
+clay_on 30 text
 clay_pack 46 text
-clay_rec_put 102 text div_samples rec_on
+clay_rec_put 104 text div_samples rec_on
 clay_sh 36 text
 clay_step 90 text
 clay_stop 122 text seq_note_off
 clay_strike 110 text clay_hit_strike form_spawn
 clay_tab 58 text str_len
-clay_tick 4398 text beat_samples clay_degree clay_is_hit clay_sh clay_step clay_stop clay_strike div_samples form_fexp fvm_eu hm_rootkey hm_semi isqrt32 memset pt_time scale_snap seq_note_off seq_note_on umul64
+clay_tick 4564 text beat_samples clay_degree clay_is_hit clay_sh clay_step clay_stop clay_strike div_samples form_fexp fvm_eu hm_rootkey hm_semi isqrt32 memset pt_time scale_snap seq_note_off seq_note_on umul64
 clay_vk 54 text
 click_beat_len 12 text div_samples
 click_render 258 text
@@ -805,7 +806,7 @@ gr_one 94 hot_text
 graph_adsr 1320 text cur_page cv_line_t cv_pset0 cv_rect cv_text cv_text_on heat_col memset param_format str_cat str_len text_w track_desc ux_mix
 graph_being_at 192 text being_lines bg_energy bg_excite bg_feat cur_page trk_eng
 graph_chord 1182 text chord_ivl chord_label chord_peek cv_rect cv_text cv_text_fit hud_tag memset param_format scale_mask str_cat str_cpy str_len
-graph_clay_lz 1768 text clay_card_text clay_desc clay_sh clay_vk cur_page cv_line_t cv_rect cv_text cv_text_on ft_frame ft_v gz_get hud_get hud_put hud_tag hud_tick str_cpy str_len str_nth text_w
+graph_clay_lz 1818 text clay_card_text clay_desc clay_keys clay_sh clay_vk cur_page cv_line_t cv_rect cv_text cv_text_on ft_frame ft_v gz_get hud_get hud_put hud_tag hud_tick str_cpy str_len str_nth text_w
 graph_euclid 864 text cv_rect cv_text cv_text_in eu_of graph_h og_cos og_sin step_accents_of step_lanes_of str_cpy str_nth
 graph_fx_lz 1482 text bg_sin cur_page cv_rect cv_rrect cv_text_on fmt_int fx_dots fx_level fx_mod_of fx_page fx_trk_k fxg_dist fxg_en fxg_label fxg_mod heat_col hud_tag lz_tile page_big page_desc page_visible param_format str_cat track_desc
 graph_grid 620 text bar_cells cv_frame cv_rect cv_text_on drum_lane_abbr lens_strip lz_note motion_lock_steps pr_follow_bar pr_split seq_src step_accents_of step_lanes_of step_ratchet trk_index tsel_p
@@ -946,7 +947,7 @@ input_on 222 text cin_keep rec_note rec_on trk_note_on tvel
 irq_save 6 text
 isqrt32 42 hot_text
 kb_lat 80 text
-kb_map 238 text ! eng_idx scale_mask scale_snap
+kb_map 254 text ! clay_keys eng_idx scale_mask scale_snap
 kc_w 22 text
 kern 78 text glyph_at
 key_black 28 text

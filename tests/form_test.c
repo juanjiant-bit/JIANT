@@ -264,7 +264,7 @@ int main(int argc, char **argv)
         unsigned at = 99; for (unsigned i = 0; i < CLAY_RN; i++) if (clay_rec[0][i]) at = i;
         song.rec = 0;
         unsigned hits = 0; uint32_t was = 0;
-        while (clk_n < 5u + 64u) {                      /* (two rounds more) */
+        while (clk_n < at + 65u) {                      /* Two full returns to the recorded step. */
             uint32_t ps = clk_n; mix_block(b, CTL);
             if (clk_n != ps) { for (unsigned g = 0; g < FORM_G; g++) if ((form_st[0].g[g].fl & 8u) && form_st[0].g[g].t0 != was && !form_st[0].g[g].key && form_st[0].g[g].sh == S_KICK) { hits++; was = form_st[0].g[g].t0; } }
         }
@@ -307,6 +307,14 @@ int main(int argc, char **argv)
         for (uint32_t m = 0; m < 4; m++)
             clean &= !clay[0][CL_MF(m, 2)] && !clay[0][CL_MF(m, 3)];
         OK(clean, "CLEAR stays clean after save, reload and re-enable");
+    }
+    {
+        setup();
+        TSEL->p[P_QUANT] = QN_WHITE;
+        OK(kb_map(TSEL, 1u) != KB_SILENT && kb_map(TSEL, 20u) != KB_SILENT,
+           "Clay receives modifier and degree black keys in QUANT WHITE");
+        clay[0][CL_RUN] |= 2;
+        OK(kb_map(TSEL, 1u) == KB_SILENT, "QUANT WHITE still silences black keys with Clay keys off");
     }
     printf("form: %s\n", ft_bad ? "FAIL" : "all ok");
     return ft_bad != 0;
