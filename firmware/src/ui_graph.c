@@ -1129,9 +1129,11 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
                                                       * scope, live while it sounds) */
         h ^= anim_fr / 2u * 2246822519u;
     if (pg->scope == SC_GLOBAL)                      /* (codex/anim) GLOBAL's pictures: the song's values (they were seen
-                                                      * a frame late, when the animation drew the panel again) */
-        for (i = 0; i < G_COUNT; i++)
-            h = (h ^ (uint32_t)song.g[i]) * 16777619u;
+                                                      * a frame late, when the animation drew the panel again); (eqfix)
+                                                      * FX > EQ's four bands too, outside song.g (params.c eq_v): its
+                                                      * curve stayed flat while they were turned in silence */
+        for (i = 0; i < G_COUNT + 4u; i++)
+            h = (h ^ (uint32_t)(i < G_COUNT ? song.g[i] : eq_v[i - G_COUNT])) * 16777619u;
     h ^= (uint32_t)TSEL->preset * 7u + (uint32_t)song.g[G_SLOT] * 13u + TSEL->user * 257u + up_gen * 7919u + ui.uslot * 104729u +
          ui.ppick * 1299709u;
     if (pg->graph == GR_MSEQ)                        /* (JIANT) the step picked, the one playing, the level now */
