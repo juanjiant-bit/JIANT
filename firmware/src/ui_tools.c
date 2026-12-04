@@ -145,6 +145,7 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
         static char cb[20];
         for (i = 0; i < len; i++)
             step_clear(&t->step[i]);
+        clay_clear(trk_index(t));
         latch_drop_req |= (uint8_t)(1u << trk_index(t));
         str_cpy(cb, "T1 CLEARED", sizeof cb);
         cb[1] = (char)('1' + trk_index(t));

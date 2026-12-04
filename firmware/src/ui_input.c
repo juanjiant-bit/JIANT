@@ -2685,7 +2685,7 @@ static void clay_card_poll(void)
             str_cpy(ui.msg2, b, sizeof ui.msg2);
         }
         ui.force = 1;
-    } else if (clay_cv && !clay_ke.held && fm1_ms - clay_cms >= 600u) {
+    } else if (clay_cv && (!clay_ke.kind || (!clay_ke.held && fm1_ms - clay_cms >= 600u))) {
         clay_cv = 0;
         ui.force = 1;
     } else if (clay_cv && clay_ke.held)
@@ -3090,13 +3090,13 @@ static void ui_input_frame(void)
                     uint32_t k;
                     for (k = 0; k < NTRK; k++) {
                         load_begin(&trk[k], LOAD_PAT);
+                        clay_clear(k);
                         track_defaults_steps(&trk[k]);
                         motion_clear(&trk[k]);
                         load_end(&trk[k]);
                         latch_drop_req |= (uint8_t)(1u << k);   /* (the held / latched notes: events_block) */
                     }
                     psq_clear();                        /* (BYTE) PUNCH SEQ's steps too */
-                    memset(clay_rec, 0, sizeof clay_rec);   /* (BYTE) DRONE CLAY's recorded loops */
                     ui_message("ALL CLEARED");
                 }
             } else if (kind == CF_INIT_SOUND) {         /* (DRUM: the factory DRUM-X kit too) */
@@ -3120,7 +3120,7 @@ static void ui_input_frame(void)
                 load_begin(t, LOAD_PAT);
                 track_defaults_steps(t);
                 load_end(t);
-                memset(clay_rec[ui.confirm_trk % NTRK], 0, CLAY_RN);   /* (BYTE) and DRONE CLAY's recorded loop */
+                clay_clear(trk_index(t));
                 latch_drop_req |= (uint8_t)(1u << (t - trk));   /* and the latched chord (events_block) */
                 if (kind == CF_CLEAR_TRK) {
                     char b[12] = "1 CLEARED";

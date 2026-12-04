@@ -156,9 +156,9 @@ int main(int argc, char **argv)
     }
     {   /* PITCH: the drone up and down */
         int32_t b[CTL * 2]; unsigned up, dn;
-        setup(); mods_off(); trk[0].p[P_ROOT] = 0; clay[0][CL_PIT] = 12; transport_req = 1; for (unsigned j = 0; j < 100u; j++) mix_block(b, CTL); up = clay_dn[0];
+        setup(); mods_off(); clay_kr[0] = 0; trk[0].p[P_ROOT] = 0; clay[0][CL_PIT] = 12; transport_req = 1; for (unsigned j = 0; j < 100u; j++) mix_block(b, CTL); up = clay_dn[0];
         transport_req = 2; for (unsigned j = 0; j < 40u; j++) mix_block(b, CTL);
-        setup(); mods_off(); trk[0].p[P_ROOT] = 0; clay[0][CL_OCT] = 3; clay[0][CL_PIT] = -24; transport_req = 1; for (unsigned j = 0; j < 100u; j++) mix_block(b, CTL); dn = clay_dn[0];
+        setup(); mods_off(); clay_kr[0] = 0; trk[0].p[P_ROOT] = 0; clay[0][CL_OCT] = 3; clay[0][CL_PIT] = -24; transport_req = 1; for (unsigned j = 0; j < 100u; j++) mix_block(b, CTL); dn = clay_dn[0];
         transport_req = 2; for (unsigned j = 0; j < 40u; j++) mix_block(b, CTL);
         OK(up == 36u && dn == 24u, "PITCH +12: the drone C2 (%u); C3 at -24: C1 (%u)", up, dn);
     }
@@ -301,6 +301,35 @@ int main(int argc, char **argv)
         chain_config_t empty; chain_defaults(&empty);
         OK(song_draft && proj_cur == PROJ_NO_SLOT && !memcmp(&chain_config, &empty, sizeof empty), "POWER-ON: a new project (draft), the saved songs untouched");
         song_draft = 0;
+    }
+    {
+        static project_t saved, restored;
+        static project_store_t packed;
+        char title[24], detail[40];
+        setup();
+        track_defaults_steps(TSEL);
+        clay[0][CL_RUN] = 1;
+        clay_rec[0][0] = 9;
+        song.octave = 0;
+        clay_key(TSEL, 1u, 100u, 1);
+        OK(clay_card_text(title, detail) && !strcmp(title, "MOD 1"), "MOD key names its modifier");
+        clay_key(TSEL, 0u, 100u, 1);
+        OK(clay_card_text(title, detail) && !strncmp(title, "KICK", 4), "white key names its trigger");
+        clay_tick(CTL);
+        rec_clear();
+        clay_tick(CTL);
+        frame();
+        int clean = !clay_has_pattern(0) && !clay_dn[0] && !clay_nn[0] && !form_lit[0] && !clay_kr[0]
+                    && !clay_ke.kind && !form_st[0].hmod && !form_st[0].modes;
+        for (uint32_t i = 0; i < FORM_G; i++) clean &= !form_st[0].g[i].fl;
+        OK(clean, "CLEAR empties a Clay-only track including its recording and live gestures");
+        project_capture(&saved);
+        clean &= proj_pack(&packed, &saved) && proj_unpack_c(&restored, packed.raw);
+        clay_unpack(restored.clay[0], clay[0]);
+        clay_put(0, CL_ON, 0, 1);
+        for (uint32_t m = 0; m < 4; m++)
+            clean &= !clay[0][CL_MF(m, 2)] && !clay[0][CL_MF(m, 3)];
+        OK(clean, "CLEAR stays clean after save, reload and re-enable");
     }
     printf("form: %s\n", ft_bad ? "FAIL" : "all ok");
     return ft_bad != 0;

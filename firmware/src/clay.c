@@ -11,6 +11,7 @@
  * track's ROOT, PITCH up or down) held, or struck again every RATE. Off, stopped, muted: its notes end. Included by
  * seq.c (its notes, the scale) */
 static void ui_message(const char *s);                  /* (ui.c) */
+static volatile uint8_t clay_reset_req[NTRK] __attribute__((section(".pool")));
 static uint32_t clay_free;                              /* (FREE stopped: its own beat, Q16) */
 /* (BYTE, the owner: the keys, as FORM's) the keys' state: the MOD chosen (the pages' MOD too), the drone's degree (a
  * root key's), the last key's event for its card (seq: changes per event; kind 1 a gesture, 2 a MOD, 3 a mode, 4 the
@@ -42,6 +43,26 @@ static void clay_stop(uint32_t tr)
     st->mv[0] = st->mv[1] = st->mv[2] = st->mv[3] = 0;
     st->hb.on = 0;
     form_lit[tr] = 0;
+}
+static int clay_has_pattern(uint32_t tr)
+{
+    for (uint32_t f = 0; f < CLAY_NF; f++)
+        if (clay[tr][f] && (f != CL_OCT || clay[tr][f] != 1)
+            && (f != CL_PIT || clay[tr][f] != -CL_PITB)) return 1;
+    for (uint32_t i = 0; i < CLAY_RN; i++)
+        if (clay_rec[tr][i]) return 1;
+    return 0;
+}
+static void clay_clear(uint32_t tr)
+{
+    if (!clay_has_pattern(tr)) return;
+    clay[tr][CL_ON] = 0;
+    memset(clay[tr], 0, CLAY_NF);
+    clay[tr][CL_OCT] = 1; /* Clean C1, distinct from a never-configured track. */
+    memset(clay_rec[tr], 0, CLAY_RN);
+    clay_km[tr] = 0;
+    if (clay_ke.tr == tr) clay_ke.kind = clay_ke.held = 0;
+    clay_reset_req[tr] = 1;
 }
 static int clay_klive(const form_st_t *st)            /* a key's gesture alive (the keys play while stopped too) */
 {
@@ -128,7 +149,7 @@ static __attribute__((noinline)) void clay_tick(uint32_t n)
                                                          * would only keep its free clock and the loops' place, so that
                                                          * alone (its lines of the flash not read every block) */
         const form_st_t *st = &form_st[tr];
-        if (clay[tr][CL_ON] || st->pt || clay_dn[tr] | clay_nn[tr] | st->pn | form_lit[tr] | st->hb.on)
+        if (clay_reset_req[tr] || clay[tr][CL_ON] || st->pt || clay_dn[tr] | clay_nn[tr] | st->pn | form_lit[tr] | st->hb.on)
             break;
     }
     if (tr == NTRK) {
@@ -150,6 +171,15 @@ static __attribute__((noinline)) void clay_tick(uint32_t n)
         form_st_t *st = &form_st[tr];
         uint32_t end = b, seed = (uint32_t)clamp(c[CL_SEED], 0, 127) * 977u + 1u, root, dn, drum = drum_track(t), duck = 0;
         clay_out_t o;
+        if (clay_reset_req[tr]) {
+            clay_stop(tr);
+            memset(st, 0, sizeof *st);
+            memset(st->lastm, -1, sizeof st->lastm);
+            st->rp = ~0u;
+            clay_b0[tr] = clay_pq[tr] = clay_lr[tr] = 0;
+            clay_kr[tr] = 0;
+            clay_reset_req[tr] = 0;
+        }
         if (st->pt && !--st->pt && st->pn) {   /* (a DRUM track's pad let go) */
             seq_note_off(t, st->pn);
             st->pn = 0;
@@ -367,7 +397,7 @@ static void clay_put(uint32_t tr, uint32_t f, int32_t was, int32_t v)
     if (f != CL_ON || !v || was)
         return;
     for (m = 0; m < 4u; m++) any |= clay[tr][CL_MF(m, 3u)] != 0;
-    if (!any)
+    if (!any && !clay[tr][CL_OCT])
         clay_defaults(clay[tr]);
     ui_message("DRONE CLAY ON");
 }
@@ -409,7 +439,8 @@ static void clay_key(track_t *t, uint32_t k, uint32_t vel, int on)
             clay_kr[tr] = (int8_t)clay_degree(t, c - 32u);
             clay_kev(tr, 4u, c - 32u, 0u, 1u);
             clay_rec_put(tr, t, 1u + c - 32u);
-        }
+        } else if (clay_ke.tr == tr && clay_ke.kind == 4u && clay_ke.a == c - 32u)
+            clay_ke.held = 0;
         return;
     }
     if (c >= 16u) {
@@ -426,7 +457,7 @@ static void clay_key(track_t *t, uint32_t k, uint32_t vel, int on)
         {
             uint8_t bit = (uint8_t)(1u << (b - 4u));
             if (on) st->modes |= bit; else st->modes &= (uint8_t)~bit;
-            if (on) clay_kev(tr, 3u, b - 4u, 1u, 1u);
+            clay_kev(tr, 3u, b - 4u, (uint32_t)on, (uint32_t)on);
         }
         return;
     }
@@ -435,7 +466,11 @@ static void clay_key(track_t *t, uint32_t k, uint32_t vel, int on)
                  m = st->hmod > 0 ? (uint32_t)st->hmod - 1u : (uint32_t)clay_km[tr] & 3u;
         /* (a review: at OCT -2 five whites did nothing) FM's seven, then the upper five its first five inverted */
         for (i = 0; i < FORM_G; i++)
-            if ((st->g[i].fl & 10u) == 10u && st->g[i].key == k + 1u) { st->g[i].fl &= (uint8_t)~3u; return; }   /* (a latched one: let go) */
+            if ((st->g[i].fl & 10u) == 10u && st->g[i].key == k + 1u) {
+                st->g[i].fl &= (uint8_t)~3u;
+                clay_kev(tr, 1u, st->g[i].sh, st->g[i].mod, 0u);
+                return;
+            }   /* (a latched one: let go) */
         i = form_spawn(st, sh, m, vel, 1u | ((st->modes & 1u) ? 2u : 0u), 0u, k + 1u);
         if (inv) st->g[i].fl |= 4u;
         if (sh / 12u == FPG_HIT) clay_hit_strike(tr, t, sh, vel);

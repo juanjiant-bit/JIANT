@@ -543,12 +543,13 @@ static void rec_clear(void)
         (void)song_busy_say();
         return;
     }
-    if (seq_is_empty(t) && !motion_count(t)) {
+    if (!track_clearable(t)) {
         ui_message("NOTHING TO CLEAR");
         return;
     }
     undo_mark();                                        /* (0.6.21) UNDO: GLO + G4 */
     load_begin(t, LOAD_PAT);
+    clay_clear(trk_index(t));
     track_defaults_steps(t);
     load_end(t);
     latch_drop_req |= (uint8_t)(1u << (t - trk));       /* (0.6.19) the latched chord too (events_block) */
@@ -932,7 +933,7 @@ static int glo_drums(void)                              /* a track plays DRUM: G
             return 1;
     return 0;
 }
-static int rec_clearable(void) { return !seq_is_empty(TSEL) || motion_count(TSEL) != 0u; }
+static int rec_clearable(void) { return track_clearable(TSEL); }
 static uint32_t layer_leds(uint32_t *br)
 {
     uint32_t k, m = 0, n = 0, l = ui.layer, held = perf_held | perf_latched, ok = perf_avail();
