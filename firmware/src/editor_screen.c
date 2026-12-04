@@ -152,7 +152,7 @@ static void scr_rows(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 /* SCREEN (78): op 0 query, 1 on (and the whole screen again), 2 keep it on, 3 the whole screen again, 4 off.
  * Reply: op, rc (0 ok, 1 an unknown op or no screen to mirror), on, width, height (2 x 7 bits each, LSB first).
  * (Built and sent here, not through ed_b / ed_send: no more uses of their statics, as above) */
-static int ed_screen_handle(uint32_t cmd, const uint8_t *a, uint32_t na)
+C2_IN static int ed_screen_handle(uint32_t cmd, const uint8_t *a, uint32_t na)
 {
     uint32_t op = na ? a[0] : 0u, bad = na > 1u || op > 4u || !SCR_HAS_LCD;
     if (cmd != ED_SCREEN)

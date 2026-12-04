@@ -21,7 +21,9 @@
 
 /* flash map (FL_DATA 0x97000..0xDFFFF, FL_GLOB 0xFC000.., FL_AUTO 0xE5000..0xE6FFF, FL_VBANK 0xE7000): settings 0xFC000, projects
  * 0x97000..0x9EFFF, 0xA0000..0xDBFFF free (Felucca's user sample slots: JIANT's songs, docs/TONIC-SONG-PLAN.md 4d;
- * V10.6p: 0xC8000..0xD7FFF the drum sample bank's, FL_SAMPLES),
+ * V10.6p: 0xC8000..0xD7FFF the drum sample bank's, FL_SAMPLES; v1.3b3: its first half 0xC8000..0xCFFFF the second code
+ * segment, written by the update loader only (seg2.c, hal FL_SEG2_*, cut out of FL_STORE_OK), its second half
+ * 0xD0000..0xD7FFF reserved for user wavetables, written by nothing yet),
  * user preset banks 0xDC000..0xDFFFF (upreset.c),
  * the user presets' FM6 patches (up_fm6.c, since 1.0.3): copy A 0x9F000, copy B 0xFE000; the autosave (project.c,
  * 1.2): A 0xE5000, B 0xE6000, above the OTA staging (0xE0000..0xE4FFF), in the margin the stock firmware's own update
@@ -49,6 +51,10 @@ enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_FM6BANK 
 _Static_assert(OBJ_FM6VB >= OBJ_COUNT, "the voice bank's record type is no object's");
 _Static_assert(0xA0000u + (OBJ_COUNT - OBJ_SONG1) * 2u * ST_SECTOR == FL_SAMPLES && FL_SAMPLES + FL_SAMPLES_SIZE == 0xD8000u,
                "the sample bank: songs 7, 8's sectors, up to the song index");
+#ifdef FL_SEG2_LO
+_Static_assert(FL_SEG2_LO == FL_SAMPLES && FL_SEG2_HI == FL_SAMPLES + FL_SAMPLES_SIZE / 2u,
+               "(v1.3b3) the second code segment: the reserve's first half, no storage object in it");
+#endif
 
 typedef struct {
     uint32_t magic;

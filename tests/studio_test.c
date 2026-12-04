@@ -307,6 +307,28 @@ static void special_ids(void)
     ott_v[3][OT_DEPTH] = 0; cru_v[5] = 0; eq_v[1] = 0;
 }
 
+/* (v1.3b3) the segments missing (core.h host_seg_gone, as a torn install or an older package leaves the second code
+ * segment): INFO says 'X' 2 and the backup still answers (the installer reads both); every other command, now in the
+ * second segment on the FM-1 (editor.c ed_command), gets no reply; back once they are there */
+static void seg_gone(void)
+{
+    uint8_t a[4] = {0, P_LEVEL, 0, 0};
+    uint32_t n, i;
+    host_seg_gone = 1;
+    n = request(ED_INFO, 0, 0);
+    for (i = 0; i + 3u < n && !(r[i] == 0x58 && r[i + 1] == 1 && r[i + 3] == 0x44); i++)
+        ;
+    ok("segments missing: INFO answers, 'X' 2", n > 20u && i + 3u < n && r[i + 2] == 2u);
+    ok("segments missing: BACKUP_LIST answers", request(ED_BACKUP_LIST, 0, 0) > 0u);
+    ok("segments missing: GET (the second segment's) no reply", !request(ED_GET, a, 2));
+    ok("segments missing: PING no reply", !request(ED_PING, 0, 0));
+    host_seg_gone = 0;
+    n = request(ED_INFO, 0, 0);
+    for (i = 0; i + 3u < n && !(r[i] == 0x58 && r[i + 1] == 1 && r[i + 3] == 0x44); i++)
+        ;
+    ok("segments there: 'X' 1, GET answers", i + 3u < n && r[i + 2] == 1u && request(ED_GET, a, 2) > 0u);
+}
+
 int main(void)
 {
     uint32_t n, i;
@@ -321,6 +343,7 @@ int main(void)
     song_rows();
     mod_amt();
     special_ids();
+    seg_gone();
     printf("studio: %s\n", bad ? "FAIL" : "all ok");
     return bad != 0;
 }

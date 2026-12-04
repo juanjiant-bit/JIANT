@@ -33,6 +33,9 @@ MEMORY
     NOINIT (rw)  : ORIGIN = 0x01C7C000, LENGTH = 0x3D50
     BTSEG  (rx)  : ORIGIN = 0x020E6000, LENGTH = 0x12000  /* (V10.12) flash 0xEA000..0xFBFFF (hal/fm1_flash.h FL_EXT_*): the
                                                            * Bluetooth segment, read in place through the plain XIP window */
+    C2SEG  (rx)  : ORIGIN = 0x020C4000, LENGTH = 0x8000   /* (v1.3b3) flash 0xC8000..0xCFFFF (hal/fm1_flash.h FL_SEG2_*): the
+                                                           * second code segment, run in place through the plain XIP
+                                                           * window as the Bluetooth segment */
     PACKED (r)   : ORIGIN = 0x02200000, LENGTH = 0x20000  /* (V10.6z5) the load images of .ram_text, .c1_text, .hot_text,
                                                            * .data as linked, never in flash: tools/build.py packs them
                                                            * (LZ4) into the image after .text (_etext), main.c fm1_cstart
@@ -48,11 +51,17 @@ SECTIONS
      * BTAPP_FN / BTAPP_RO: cold, read only once the segment checked) */
     .bt : { _bt_start = .; KEEP(*(.bt_head)) *bt_seg.o(.text .text.* .rodata .rodata.*)
           *(.btapp.text) *(.btapp.rodata) . = ALIGN(4); _bt_end = .; } > BTSEG
+    /* (v1.3b3) the second code segment (src/seg2.c): its header first (c2_head, filled by tools/build.py), then the app's
+     * cold main-loop code and constants kept there (core.h C2_FN / C2_IN / C2_RO), outside the app slot; written by the
+     * update loader from the package's c2.bin, called only once bt_hw_seg() said both segments are this build's. Here,
+     * before .text, so that no rule below takes its sections */
+    .c2 : { _c2_start = .; KEEP(*(.c2_head)) *(.c2.text) *(.c2.rodata) . = ALIGN(4); _c2_end = .; } > C2SEG
     /* (0.9.9-snd3) the code in tools/audio_layout.txt's order, each run of the sound at its recorded address (tools/build.py
      * writes build/layout.ld: the UI cannot move the sound; "cannot move location counter backwards" = the code before a
      * run grew: FELUCCA_REPIN=1), the tables (the sound's first), the merged constants (their small tables, then the
-     * strings), the UI's tables that filled no hole (.rodata.n.*), code not in the layout */
-    .text : { KEEP(*(.text.crt0)) *(.text) INCLUDE build/layout.ld *(.rodata) *(.rodata.cst*) *(.rodata.str*)
+     * strings), the UI's tables that filled no hole (.rodata.n.*), code not in the layout; (v1.3b3) build/layout_cst.ld:
+     * the merged constants no lower than recorded */
+    .text : { KEEP(*(.text.crt0)) *(.text) INCLUDE build/layout.ld *(.rodata) INCLUDE build/layout_cst.ld *(.rodata.cst*) *(.rodata.str*)
               *(SORT_BY_ALIGNMENT(.rodata.n.*)) *(.text*) *(.rodata*)
               . = ALIGN(4); _etext = .; } > XIP
     .ram_text : { _rt_start = .; KEEP(*(.ram_text*)) . = ALIGN(4); _rt_end = .; } > RAMTEXT AT > PACKED

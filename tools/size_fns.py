@@ -89,7 +89,7 @@ IR_REF = re.compile(r"@\"?([\w.]+)\"?")
 IR_GLOBAL = re.compile(r"^@\"?([\w.]+)\"? = [^\n]*", re.M)
 
 
-def isr_reach(ir, with_globals=False):
+def isr_reach(ir, with_globals=False, roots=ISR_ROOTS):
     """the functions an interrupt can run: ISR_ROOTS and, transitively, every function their bodies call or
     name (a pointer taken there counts as called), from the unoptimised IR (before inlining: a superset).
     (0.9.0) A global they name counts as its initialiser: a function in a table they read (an engine's hooks:
@@ -99,7 +99,7 @@ def isr_reach(ir, with_globals=False):
     fns = set(body)
     for m in IR_GLOBAL.finditer(ir):
         body.setdefault(m.group(1), m.group(0))
-    seen, todo = set(), [r for r in ISR_ROOTS if r in body]
+    seen, todo = set(), [r for r in roots if r in body]
     while todo:
         f = todo.pop()
         if f in seen:

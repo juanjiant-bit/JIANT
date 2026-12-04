@@ -261,7 +261,7 @@ static int gtriad_ok(const gch_t *c)                    /* major or minor (dimin
 }
 /* the quality as this degree of the mode takes it: a natural ninth only (never b9), no 11 over a major third, a 6
  * major, a fourth perfect, a fifth perfect; a coloured chord a triad or a seventh */
-static uint32_t gq_fix(const gch_t *c, uint32_t q)
+C2_IN static uint32_t gq_fix(const gch_t *c, uint32_t q)
 {
     if (c->alt) return q == Q_TRI || q == Q_SUS2 || q == Q_SUS4 || q == Q_POWER || q == Q_ADD9 ? (q == Q_POWER ? q : Q_TRI) : Q_7;
     if ((q == Q_7 || q == Q_9) && giv(c, 2) == 3 && giv(c, 6) == 11 && HXF(gs.hx) != HF_CINE)
@@ -314,7 +314,7 @@ BTAPP_FN static int gsplit(uint32_t j, uint32_t deg, uint32_t q, uint32_t f)   /
  * colours the genre takes (their own stream: the same plan every time for the same settings): the minor key's
  * dominant raised before its tonic (the leading tone), jazz's turnaround (ii V in the last chord), a secondary dominant
  * on the second half of the chord before its target, a major key's IV going minor before I */
-static void gplan(uint32_t rot)
+C2_IN static void gplan(uint32_t rot)
 {
     uint32_t j, n = gs.pn ? gs.pn : 1u, st = gs.cst ? gs.cst : 16u, at, fam = HXF(gs.hx), keep = gq;
     gseed(GS_PLAN);
@@ -890,7 +890,7 @@ BTAPP_FN static void gen_bass(track_t *t, uint32_t len)   /* (V10.7.36: the segm
 
 /* -------------------------------------------------------------------------------------------------- chords --- */
 /* the chord at step i voiced for a track (its own last voicing): the pads' rootless where jazz has the bass on the root */
-static uint32_t gchord_at(uint32_t i, int32_t lo, int32_t hi, int32_t *n, int32_t *prev, uint32_t *np, uint32_t mode, int rootless)
+C2_IN static uint32_t gchord_at(uint32_t i, int32_t lo, int32_t hi, int32_t *n, int32_t *prev, uint32_t *np, uint32_t mode, int rootless)
 {
     const gch_t *c = gchord(i);
     uint32_t q = c->q;
@@ -1137,7 +1137,7 @@ static int gl_clash(int32_t d, uint32_t at)              /* a minor ninth or a t
     uint32_t iv = (gpc(d) + 12u - gchord_root_pc(at)) % 12u;
     return (iv == 1u || iv == 6u) && !gl_ct(d, at);
 }
-static void gl_write(track_t *t, gline_t *L, uint32_t len, uint32_t legato)
+C2_IN static void gl_write(track_t *t, gline_t *L, uint32_t len, uint32_t legato)
 {
     uint32_t i;
     for (i = 0; i < L->k; i++) {                        /* no minor ninth, no tritone over the root: a step aside, a
@@ -1235,7 +1235,7 @@ enum { LB_M, LB_V, LB_R, LB_C, LB_REST };               /* a bar of the phrase: 
 /* (V10.6p) a riff as written (gen_tables.c BASS_ARCH's BA_RF1 ..): its codes the key's degrees from the tonic (R .. 9:
  * 0 .. 8, A -1, L -3, N 9, S -2), the tonic C4 .. B4 (the 808 cowbell's place), looped whatever the chords (the hook
  * over them, as the records: the 808 moves under it); an accent louder, a slide */
-static void gen_riff(track_t *t, uint32_t len, uint32_t ri)
+C2_IN static void gen_riff(track_t *t, uint32_t len, uint32_t ri)
 {
     const barch_t *a = &BASS_ARCH[ri];
     uint32_t i, alen = 16u * a->bars;
@@ -1585,7 +1585,7 @@ static void gen_formula_sound(track_t *t,uint32_t role)
         t->p[P_E7]=role==RL_BASS?48:0;t->p[P_CAOS]=role==RL_TEX?(int16_t)(complex/3):0;
     }
 }
-static __attribute__((noinline)) void gen_sound(track_t *t, uint32_t role, uint32_t ri)
+C2_IN static __attribute__((noinline)) void gen_sound(track_t *t, uint32_t role, uint32_t ri)
 {
     const grecipe_t *r = &RECIPE[ri];
     /* Native BYTE recipes, indexed by musical role, not retired FM preset
@@ -1694,7 +1694,7 @@ static __attribute__((noinline)) void gen_sound(track_t *t, uint32_t role, uint3
  * (KICK SNARE CLAP HATC HATO TOM RIM BELL: -12 0 -8 -6 -12 -14 -4 -6; the snare shortened below), a constant (not a
  * table: the pinned sound's .rodata stays where it is) */
 #define DX_SHORT(l) (2 * (int32_t)((0x32763406u >> (4u * (l))) & 15u))
-static __attribute__((noinline)) void gen_kit(track_t *t)
+C2_IN static __attribute__((noinline)) void gen_kit(track_t *t)
 {
     const gkit_t *k = &KIT[gs.g->kit];
     uint32_t l, i;
@@ -1882,7 +1882,7 @@ static __attribute__((noinline)) void gmix_more(track_t *t, uint32_t r)
  * shape with it (the bass: its filter alone); the part across the stereo over four bars or two (the bass in the middle);
  * a lead's and an arp's note its envelope on the shape too. gen_mix's last */
 static const uint8_t GFT[2][6] = {{FT_BP, 62, 78, 24, 56, 3}, {FT_HP, 30, 42, 0, 20, 0}};   /* (type, cut, res, level down) */
-static __attribute__((noinline)) void gen_evolve(track_t *t, uint32_t r)
+C2_IN static __attribute__((noinline)) void gen_evolve(track_t *t, uint32_t r)
 {
     uint32_t k = (uint32_t)(t - trk), j, lp = 0, w;
     int16_t *p = t->p;
@@ -1911,7 +1911,7 @@ static __attribute__((noinline)) void gen_evolve(track_t *t, uint32_t r)
     } else if (p[P_FTYPE] < FT_LP24H) p[P_FTYPE] = FT_LP;
 }
 /* the mix and the humanity of a role */
-static __attribute__((noinline)) void gen_mix(track_t *t, uint32_t r)
+C2_IN static __attribute__((noinline)) void gen_mix(track_t *t, uint32_t r)
 {
     const ggenre_t *g = gs.g;
     int32_t wet = (int32_t)g->wet + (gs.energy < 34 ? 20 : gs.energy > 66 ? -15 : 0), hum = (int32_t)(gs.human);
@@ -1996,7 +1996,7 @@ BTAPP_FN static void gen_role(track_t *t, uint32_t k, uint32_t len)   /* a track
  * later two octaves under; each note moved by the chord it lands on as the chord's root moves, down rather than up (a
  * chord tone stays one: the tonal answer, i's notes over V a fourth under, V's over i a fifth under), that chord's
  * alterations taken (the raised leading tone over V), a note off the mode taken as the degree under it */
-static void gfugue(void)
+C2_IN static void gfugue(void)
 {
     static const int8_t OF[2] = {0, -14};
     uint32_t ld = gs.trk_of[RL_LEAD], v, i, j, len;
@@ -2131,7 +2131,7 @@ static uint32_t gfree(const track_t *t, uint32_t i, uint32_t to)   /* its first 
     for (; i < to && (!dstarts(t, i) || comp_any(&t->step[i])); i++) {}
     return i;
 }
-static __attribute__((noinline)) void grich(uint32_t k)
+C2_IN static __attribute__((noinline)) void grich(uint32_t k)
 {
     uint32_t q0 = gq, f = gform(), e = (gs.energy + gs.complex) / 2u + (gx.on ? 25u : 0u), i, len, id;
     uint32_t bld = f == FM_CLUB && k == 2u, brk = k == (f == FM_CLUB ? 3u : 1u), mel = !bld && !brk && (f != FM_CLUB || k != 1u);
@@ -2201,7 +2201,7 @@ static const uint8_t PLAN_ROWS[] = {
 };
 static const uint8_t PLAN_OF[5] = {0, 9, 13, 21, 28};   /* the club's, PARTS', the arc's, FUGA's first rows (and the end) */
 /* a row: section s, its bars, the tracks muted (m: bit k), DRUM's groups out, where the tracks play from, their variation */
-static uint32_t grow(uint32_t r, uint32_t s, uint32_t bars, uint32_t m, uint32_t gm, uint32_t src, uint32_t var)
+C2_IN static uint32_t grow(uint32_t r, uint32_t s, uint32_t bars, uint32_t m, uint32_t gm, uint32_t src, uint32_t var)
 {
     scene_t *sc = &song_idx.scene[song_cur][r % CHAIN_ROWS];
     if (!bars || r >= CHAIN_ROWS || !((dice_secs >> s) & 1u)) return r;
@@ -2300,7 +2300,7 @@ static const uint8_t SONG_DM[] = {DM_REGG, DM_REGG2, DM_DEMBOW, DM_DEMB2, DM_PHO
                                   DM_TROCK};
 /* the plan in pb (GPL's rows), its count; fok: the rows whose fill may take a row of their own (the rows CHAIN_ROWS: the
  * fills into a break, a build, a drop first), bit 31 the intro without its kick */
-static __attribute__((noinline)) uint32_t gsong(uint8_t *pb, uint32_t plan, uint32_t lb, uint32_t dk, uint32_t *fok)
+C2_IN static __attribute__((noinline)) uint32_t gsong(uint8_t *pb, uint32_t plan, uint32_t lb, uint32_t dk, uint32_t *fok)
 {
     const ggenre_t *g = gs.g;
     const uint8_t *p = SONG_T;
@@ -2632,7 +2632,7 @@ static const uint8_t GX_DFAM[3][6] = {{DM_BOC, DM_CUMBIA, DM_REGG, DM_AMEN, DM_D
                                       {DM_DNB, DM_AMEN, DM_HARD, DM_HBASS, DM_METAL, DM_PHONK}};
 static const uint8_t *const GX_POOL[5] = {0, GX_BASS, GX_PADS, GX_ARPS, GX_LEADS};   /* (a role's recipes, GP_ order) */
 static const uint8_t GX_NPOOL[5] = {0, NELEM(GX_BASS), NELEM(GX_PADS), NELEM(GX_ARPS), NELEM(GX_LEADS)};
-static void gx_genre(ggenre_t *m)
+C2_IN static void gx_genre(ggenre_t *m)
 {   /* (V10.6n, the study's 6.2: "rare but musical") one or two oddities a piece (a 3:4 layer over a cycle of 48, an
      * exotic mode, an odd timbre on one role, an extreme tempo, the drums edited, a floating harmony, one track's
      * components or playhead), everything else coherent: the tempo's drums, a common mode, the recipes' engines */
@@ -2761,7 +2761,7 @@ BTAPP_FN static void gx_sound(track_t *t, uint32_t r)   /* (gen_make's, in the s
         t->p[P_LD_PIT] = 0;
 }
 /* the step components on the odd role's track (V10.6n: one track; a bass's never an arpeggio, a jump or a climb) */
-static __attribute__((noinline)) void gx_comps(void)
+C2_IN static __attribute__((noinline)) void gx_comps(void)
 {
     static const uint8_t EV[7] = {EV_1_2, EV_2_2, EV_1_3, EV_1_4, EV_3_4, EV_FIRST, EV_NOT1};
     uint32_t k = gs.trk_of[gx.orole % RL_N];
@@ -3565,7 +3565,7 @@ static uint32_t dsq_shape(const track_t *t, int16_t *v, uint32_t len)   /* the s
     }
     return h ^ len;
 }
-static const char *dice_seq(track_t *t)
+static __attribute__((noinline)) const char *dice_seq(track_t *t)   /* (v1.3b3: a gate, tools/build.py C2_GATES) */
 {
     static const char *const RN[RL_N] = {"SEQ DICED: DRUMS", "SEQ DICED: BASS", "SEQ DICED: PAD", "SEQ DICED: LEAD",
                                          "SEQ DICED: ARP", "SEQ DICED: TEXTURE"};
@@ -3896,7 +3896,7 @@ static uint32_t gen_rs_prep(uint32_t seed)
     rs_seed = (uint16_t)h;
     return any;
 }
-static void gen_rs_apply(void)
+C2_IN static void gen_rs_apply(void)
 {
     struct { __typeof__(gp) p; __typeof__(gs) s; ggenre_t g; __typeof__(gx) x; uint32_t q; } save = {gp, gs, gmut, gx, gq};
     uint32_t i, k;
@@ -3927,7 +3927,7 @@ static void gen_rs_apply(void)
 }
 static void rs_banner(void) { char b[8]; fmt_int(b, (int32_t)rs_seed); ui_say("RESOUND #", b); ui.force = 1; }
 /* GLO + A4: a new seed each press (the time's) */
-static void gen_resound_key(void)
+static __attribute__((noinline)) void gen_resound_key(void)   /* (v1.3b3: the gate of gen_rs_apply, tools/build.py C2_GATES) */
 {
     if (!bt_hw_seg()) { seg_missing(); return; }
     if (!gen_rs_prep(fm1_ms * 2654435761u >> 18)) { ui_message("NOTHING TO RESOUND"); return; }

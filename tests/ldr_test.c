@@ -86,7 +86,9 @@ static void ota_commit(const uint8_t *parm) { (void)parm; }
 static int ldr_fread(uint32_t off, void *p, uint32_t n) { memcpy(p, nor + off, n); return 0; }
 static int ldr_erase(uint32_t off)
 {
-    if (off < 0x4000u || off >= 0xFC000u || (off & 0xFFFu) || (off >= 0x97000u && off < 0xE0000u)) bad_range++;
+    if (off < 0x4000u || off >= 0xFC000u || (off & 0xFFFu) ||
+        (off >= 0x97000u && off < 0xE0000u && !(off >= 0xC8000u && off < 0xD0000u))) bad_range++;   /* (v1.3b3: but the
+                                                         * second code segment) */
     if (off < 0x4000u) { printf("ERASE IN THE HEAD %#x\n", off); exit(1); }
     erases++;
     memset(nor + off, 0xFF, 0x1000);
@@ -98,7 +100,8 @@ static int ldr_prog(uint32_t off, const void *p, uint32_t n)
     uint32_t i;
     if ((off < 0x4000u || off + n > 0x93000u) &&
         !(off >= 0xE8000u && off + n <= 0xE8F00u) &&            /* (V10.10: the stock VM sector put back but its record) */
-        !(off >= 0xEA000u && off + n <= 0xFC000u)) bad_range++;  /* (V10.12: the Bluetooth segment) */
+        !(off >= 0xEA000u && off + n <= 0xFC000u) &&             /* (V10.12: the Bluetooth segment) */
+        !(off >= 0xC8000u && off + n <= 0xD0000u)) bad_range++;  /* (v1.3b3: the second code segment) */
     if (((off & 0xFFu) + n) > 256u) bad_range++;
     for (i = 0; i < n; i++) nor[off + i] &= s[i];
     return 0;
@@ -139,8 +142,9 @@ static uint32_t flash_off(const uint8_t *lg)        /* flash.bin offset in the l
     return 0;
 }
 
-/* (V10.12) the "bt.bin" entry (type 200): its offset in the logical image and its length, 0 if none */
-static uint32_t bt_entry(const uint8_t *lg, uint32_t *len)
+/* (V10.12) the "bt.bin" entry (type 200): its offset in the logical image and its length, 0 if none; (v1.3b3) or
+ * another segment's ("c2.bin", type 201) */
+static uint32_t seg_entry(const uint8_t *lg, uint32_t *len, uint32_t type, const char *name)
 {
     uint8_t h[0x400];
     uint32_t i, n;
@@ -151,7 +155,7 @@ static uint32_t bt_entry(const uint8_t *lg, uint32_t *len)
     for (i = 0; i < n; i++) {
         uint8_t *e = h + 0x40 + i * 0x50u;
         ota_jl_enc(e, 0x50);
-        if (ota_rd16(e) == 200 && !memcmp(e + 0x40, "bt.bin", 7)) { *len = ota_rd32(e + 12); return ota_rd32(e + 8); }
+        if (ota_rd16(e) == type && !memcmp(e + 0x40, name, 7)) { *len = ota_rd32(e + 12); return ota_rd32(e + 8); }
     }
     return 0;
 }
@@ -191,15 +195,17 @@ int main(int argc, char **argv)
     size_t olen;
     static uint8_t user[0x1000], store[0x100000 - 0x93000];
     uint8_t *old, head[0x4000];
-    uint32_t ofo, nfo, i, bto, btl;
+    uint32_t ofo, nfo, i, bto, btl, c2o, c2l;
     int bad = 0, rc;
     if (argc < 3) { printf("usage: ldr_test OLD.fwsc NEW.fwsc [APP_SLOT]\n"); return 2; }
     old = load_logical(argv[1], &olen);
     logical = load_logical(argv[2], &logical_len);
     ofo = flash_off(old);
     nfo = flash_off(logical);
-    bto = bt_entry(logical, &btl);
-    printf("  new package: %s\n", bto ? "a Bluetooth segment (bt.bin)" : "no Bluetooth segment");
+    bto = seg_entry(logical, &btl, 200u, "bt.bin");
+    c2o = seg_entry(logical, &c2l, 201u, "c2.bin");
+    printf("  new package: %s, %s\n", bto ? "a Bluetooth segment (bt.bin)" : "no Bluetooth segment",
+           c2o ? "a second code segment (c2.bin)" : "no second code segment");
     /* device: OLD installed, plus a valid update record at 0xE4F00 (Felucca's step 1) and 0xE8F00 (the stock
      * firmware's, a first install from it); user sample data in Felucca's store that looks like a record */
     memset(nor, 0xFF, sizeof nor);
@@ -223,6 +229,19 @@ int main(int argc, char **argv)
             memset(store + 0xEA000 - 0x93000, 0xFF, (btl + 0xFFFu) & ~0xFFFu);
             memcpy(store + 0xEA000 - 0x93000, logical + bto, btl);
         }
+        if (c2o) {                                      /* (v1.3b3) the second one, the rest of its 32 KiB 0xFF (an
+                                                         * older JIANT's song 7 bytes there: gone); 0xD0000 on kept */
+            memset(store + 0xC8000 - 0x93000, 0xFF, 0x8000);
+            memcpy(store + 0xC8000 - 0x93000, logical + c2o, c2l);
+        }
+    }
+    if (c2o) {                                          /* (v1.3b3) a damaged second segment: refused, nothing erased */
+        logical[c2o + c2l / 2u] ^= 0x01;
+        erases = 0;
+        rc = ldr_session();
+        bad += check("damaged second code segment (c2.bin CRC) refused, nothing erased", rc == -18 && erases == 0);
+        logical[c2o + c2l / 2u] ^= 0x01;
+        requests = 0;
     }
     if (bto) {                                          /* a damaged segment: refused before anything is erased */
         logical[bto + btl / 2u] ^= 0x01;
@@ -262,6 +281,13 @@ int main(int argc, char **argv)
     if (bto)
         bad += check("Bluetooth segment at 0xEA000 == the package's bt.bin, then 0xFF to its sector's end",
                      !memcmp(nor + 0xEA000, logical + bto, btl) && nor[0xEA000 + ((btl + 0xFFFu) & ~0xFFFu) - 1u] == 0xFF);
+    if (c2o) {
+        for (i = 0xC8000u + c2l; i < 0xD0000u && nor[i] == 0xFF; i++) {}
+        bad += check("second code segment at 0xC8000 == the package's c2.bin, then 0xFF up to 0xD0000",
+                     !memcmp(nor + 0xC8000, logical + c2o, c2l) && i == 0xD0000u);
+        bad += check("[0xD0000, 0xD8000) (user wavetables, later) untouched",
+                     !memcmp(nor + 0xD0000, store + 0xD0000 - 0x93000, 0x8000));
+    }
     bad += app_area(argc > 3 ? (uint32_t)strtoul(argv[3], NULL, 0) : 0u);
     /* same package again: nothing to erase */
     erases = 0; requests = 0;

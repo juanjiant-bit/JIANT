@@ -1390,6 +1390,11 @@ installs once more when it reads 2 (web/fm1diag.js btPart). Firmware without the
 V10.7.21) tells it by `VEL` op 4's reply, 9 bytes without the segment (the keys' block is in it); older firmware does
 not tell.
 
+(BYTE v1.3b3) `s` covers the second code segment too (flash 0xC8000..0xCFFFF: the editor's commands but INFO and the
+backup's, GEN's generators): 1 when both segments are this build's, 2 when either is not; the device then says FLASH
+PART MISSING. Without them the firmware still answers INFO (1) and the backup and project library (65..67, 95..97),
+and nothing else, so the installer can always read the state and save a backup first.
+
 ## Screen mirror (78, 79)
 
 The editor shows the device's 240 x 240 screen, as big as the computer's or the phone's screen (`firmware/src/editor_screen.c`;
