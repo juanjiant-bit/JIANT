@@ -75,12 +75,15 @@ typedef struct { fvm_prog_t p; fvm_ins_t ins[FVM_MAXINS]; } fvm_full_t;
  * note away .. +64 retriggers them each 1/16, by a hash of the step they started on), RANGE (-64 .. +64: that share of
  * the notes an octave down / up), NOTES (a mutation: an interval of 0 7 5 12 by the same hash), the parts muted (bit 0
  * the drums, bit 1 the notes). 0 (every host but FUNC's live path): the formula as written, bit for bit */
-/* (v1.2b2) DRUM-F's lanes (KICK SNARE HAT PERC: kick() snare() hat() perc()), set once a block by funcplay.c func_run from
- * the part's TUNE DECAY SWEEP, HUMAN ACCENT: fvm_music.c fdrum plays them (0: FUNC's calls as ever) */
+/* (v1.2b2) DRUM-F's lanes, set once a block by funcplay.c func_run from the part's TUNE DECAY SWEEP, HUMAN ACCENT:
+ * fvm_music.c fdrum plays them (0: FUNC's calls as ever). (v1.3b1) eight sounds, as DRUM's lanes (KICK SNARE CLAP HATCL
+ * HATOP TOM RIM PERC), four the others' (CLAP the snare's, HATOP the hat's, TOM RIM the perc's); a formula's kick() snare()
+ * hat() perc() are 0 1 3 7 */
 typedef struct {
-    uint32_t inc[4];             /* the lane's pitch (pitch_inc: kick, snare's tone, hat's first square, perc) */
-    uint32_t dur[4], rcp[4];     /* its length in samples (2^8 .. 2^16) and (32767 << 15) / (dur >> sh) */
-    uint8_t sh[4], sw[4];        /* .. that shift; SWEEP (kick, perc) SNAP (snare) METAL (hat), 0 .. 127 */
+    uint32_t inc[8];             /* the sound's pitch (pitch_inc: kick, snare's tone, hat's first square, perc) */
+    uint32_t dur[8], rcp[8];     /* its length in samples (2^8 .. 2^18) and (32767 << 15) / (dur >> sh) */
+    uint32_t lim[8];             /* (v1.3b1) .. in beats (Q16), HUMAN's delay with it: funcplay.c df_run's early out */
+    uint8_t sh[8], sw[8];        /* .. that shift; SWEEP (kick, perc) SNAP (snare, clap) METAL (hats), 0 .. 127 */
     uint8_t hum, acc, rsv[2];    /* HUMAN (0 .. 127), ACCENT + 64 (0 .. 127) */
 } dfl_t;
 typedef struct { int8_t dens, range; uint8_t mask, notes; uint32_t seed; const dfl_t *dl; } fu_cx_t;

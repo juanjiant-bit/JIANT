@@ -690,6 +690,9 @@ BTAPP_FN static int mod_dst_ok(const track_t *t, uint32_t d)
     if (d == MD_CUT) {
     }
     if (d == MD_SHP && e == ENGI_DRUM) return 0;
+    if (e == ENGI_DRUMF && (d == MD_PITCH || d == MD_SHP || d == MD_VIB || d == MD_E1 + 7u))
+        return 0;                                       /* (v1.3b1) DRUM-F: no pitch, no shape, the kit not modulated (its
+                                                         * RUN WAVE ROOT unnamed: below) */
     if (d >= MD_FX1) return ENG_FN(e);                   /* (funcplay) FUNC's GROOVE; (v1.2b2) DRUM-F's */
     if (d >= MD_X1) return d == MD_GAIN && e != ENGI_DRUM;   /* (FORM's own: retired, DRONE CLAY routes the matrix's;
                                                          * gainall: its RATE B's, a synth's GAIN) */

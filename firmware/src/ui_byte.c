@@ -310,7 +310,8 @@ static void hud_wave(const track_t *t, gq_work_t *w, int32_t x, int32_t y, int32
 #define FK_T_TEXT "\000\000" "1\000HIT, BEAT 1\000" "1+\000HIT, 1 AND\000" "2\000HIT, BEAT 2\000" "2+\000HIT, 2 AND\000" "3\000HIT, BEAT 3\000"\
     "3+\000HIT, 3 AND\000" "4\000HIT, BEAT 4\000" "4+\000HIT, 4 AND\000" "X2\000STEP IN 2\000" "X3\000STEP IN 3\000" "X4\000STEP IN 4\000"\
     "X5\000STEP IN 5\000" "X6\000STEP IN 6\000" "X8\000STEP IN 8\000" "ACC\000ACCENT\000" "MUTE\000STEP SILENT\000" "SWAP\000A FOR B\000"\
-    "UP\000OCTAVE UP\000" "DOWN\000OCTAVE DOWN\000" "STUT\000STEP BEFORE\000" "REV\000BACKWARDS\000" "GLITCH\000GRAINS SHUFFLED"   /* (v1.2b2, flash: packed, text_z.h FK_T) */
+    "UP\000OCTAVE UP\000" "DOWN\000OCTAVE DOWN\000" "STUT\000STEP BEFORE\000" "REV\000BACKWARDS\000" "GLITCH\000GRAINS SHUFFLED\000"\
+    "\000\000" "\000\000" "CHAOS\000BREAKS"   /* (v1.2b2, flash: packed, text_z.h FK_T) */
 /* the groups' colours: none, HITS, ratchets, ACC MUTE SWAP, UP DOWN, STUT REV GLITCH */
 static const uint16_t FK_COL[6] = {0x4208u, HUD_YE, 0xF9D6u, 0x7FF3u, 0xA47Fu, 0x3E9Fu};
 static uint32_t fk_grp(uint32_t c) { return !c ? 0u : c <= 8u ? 1u : c <= 14u ? 2u : c <= 17u ? 3u : c <= 19u ? 4u : 5u; }
@@ -318,6 +319,11 @@ static uint32_t fk_grp(uint32_t c) { return !c ? 0u : c <= 8u ? 1u : c <= 14u ? 
 static const char *fk_txt(uint32_t k, uint32_t *g)
 {
     uint32_t c = FK_MAP[k % 27u];
+    if (TSEL->eng_req == ENGI_DRUMF) {                  /* (v1.3b1) DRUM-F's keys (eng_lofi.c DF_KMAP): its sounds by
+                                                         * their two letters (the accented a colour of their own) */
+        c = DF_KMAP[k % 27u];
+        if (c >= 0x40u) { *g = c & 8u ? 3u : 1u; return drum_lane_abbr(TSEL, c & 7u); }
+    }
     *g = fk_grp(c);
     return str_nth(FK_T, c * 2u);
 }

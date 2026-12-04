@@ -70,6 +70,163 @@ static double lane_rms(uint32_t lane, uint32_t level)   /* HOUSE, one lane up (i
     lane_pk = pk;
     return r;
 }
+/* (v1.3b1) the classic drum machine: its steps the pattern, the keys its sounds, the card, recording, the knobs */
+static uint32_t hsh(void) { uint32_t j, h = 0; for (j = 0; j < FS * 2u; j++) h = h * 31u + (uint16_t)pcm[j]; return h; }
+static void blocks(uint32_t n) { int32_t o[CTL * 2]; while (n--) mix_block(o, CTL); }
+static void key(uint32_t k, int down) { fm1_in.notes = down ? 1u << k : 0u; host_notes = fm1_in.notes; blocks(4); frame(); }
+static double after_key(uint32_t k)                    /* stopped: key k struck, the next 0.4 s's peak */
+{
+    int32_t o[CTL * 2], pk = 0;
+    key(k, 1);
+    for (uint32_t j = 0; j < FS * 2u / 5u / CTL; j++) { mix_block(o, CTL); for (uint32_t i = 0; i < CTL * 2u; i++) pk = abs(o[i]) > pk ? abs(o[i]) : pk; }
+    key(k, 0);
+    return pk;
+}
+/* the probe's control: a knob none of DRUM-F's reads (FUNC's DENSITY) at its maximum, the sound as it was */
+static int ctl_ok(const char *at)
+{
+    int32_t pk; double r; uint32_t hd, w;
+    for (w = 0; w < 3u; w++) { setup(ENGI_DRUMF, 0); play(2000, &pk, &r, 1); }
+    hd = hsh();
+    for (w = 0; w < 3u; w++) { setup(ENGI_DRUMF, 0); TSEL->p[P_FDEN] = 63; play(2000, &pk, &r, 1); }
+    printf("drumf:   ctl %s %s\n", at, hsh() == hd ? "same" : "MOVED");
+    return hsh() == hd;
+}
+static void drumf_v13(void)
+{
+    int32_t pk; double r, a0, a1;
+    uint32_t k, j, h0, ok, ctl = 0;
+    char a[24], b[40];
+    /* the steps are the pattern: none, silence; one kick, sound; each of the 8 sounds alone heard, each its own */
+    setup(ENGI_DRUMF, 0);
+    for (j = 0; j < NSTEP; j++) step_clear(&TSEL->step[j]);
+    play(2000, &pk, &r, 0);
+    ok = r < 2.0;
+    printf("drumf:   no steps: rms %.1f\n", r);
+    {
+        uint32_t hs[8];
+        for (k = 0; k < 8u; k++) {
+            setup(ENGI_DRUMF, 0);
+            for (j = 0; j < NSTEP; j++) step_clear(&TSEL->step[j]);
+            for (j = 0; j < 16u; j += 4u) grid_hit(TSEL, j, k, 1);
+            play(2000, &pk, &r, 1);
+            hs[k] = hsh();
+            ok &= r > 30.0 && pk < 32767;
+            for (j = 0; j < k; j++) if (hs[j] == hs[k]) { ok = 0; printf("drumf:   same %u %u\n", j, k); }
+            printf("drumf:   sound %u (%s) alone: rms %.0f\n", k, drum_lane_name(TSEL, k), r);
+        }
+    }
+    dcheck(ok, "the steps the pattern: none silent; each of its 8 sounds (DRUM's lanes) heard alone, each its own");
+    /* the keys: stopped, a white key sounds its sound (the voice its own), the upper row accented; the knobs follow it;
+     * the card says so; a black FUNC KEYS' */
+    setup(ENGI_DRUMF, 0);
+    for (j = 0; j < NSTEP; j++) step_clear(&TSEL->step[j]);
+    a0 = after_key(2);                                  /* G3: SNARE */
+    ok = a0 > 300.0 && fp_st[0].sel == 1u && clay_ke.kind == 5u && clay_card_text(a, b) && !strcmp(a, "SNARE") && !strcmp(b, "KNOBS: SNARE");
+    blocks(200);
+    a1 = after_key(16);                                 /* A4: SNARE accented */
+    ok &= a1 > a0 && clay_card_text(a, b) && !strcmp(a, "SNARE ACC");
+    (void)after_key(4);                                 /* A3: CLAP, the knobs SNARE's */
+    ok &= fp_st[0].sel == 2u && clay_card_text(a, b) && !strcmp(a, "CLAP") && !strcmp(b, "KNOBS: SNARE") &&
+          drumf_sound(TSEL, 2) == P_LN5;
+    printf("drumf:   keys: snare peak %.0f, accented %.0f\n", a0, a1);
+    dcheck(ok, "the keys: a white its sound (stopped too), the upper row accented, SOUND's knobs its own, the card");
+    /* recording: REC, playing, a sound key into its line (the accented its accent); a black's event onto the step */
+    setup(ENGI_DRUMF, 0);
+    for (j = 0; j < NSTEP; j++) step_clear(&TSEL->step[j]);
+    song.rec = 1; transport_req = 1; blocks(40); frame();
+    key(7, 1); key(7, 0);                               /* C4: HATOP */
+    blocks(400);
+    key(19, 1); key(19, 0);                             /* C5: HATCL accented */
+    blocks(100);
+    key(8, 1); blocks(200); key(8, 0);                  /* C#4: MUTE */
+    {
+        uint32_t ho = 0, hc = 0, ac = 0, mu = 0;
+        for (j = 0; j < NSTEP; j++) {
+            ho |= TSEL->step[j].hit >> 4 & 1u; hc |= TSEL->step[j].hit >> 3 & 1u; ac |= TSEL->step[j].acc >> 3 & 1u;
+            mu |= (ft_ev(TSEL, &TSEL->step[j]) & FE_MUTE) != 0u;
+        }
+        ok = ho && hc && ac && mu;
+        printf("drumf:   recorded: HATOP %u HATCL %u accented %u MUTE %u\n", ho, hc, ac, mu);
+    }
+    /* a knob turned recording: onto the step (motion), the sound the keys picked (SOUND: HATCL's DECAY, an ARP slot) */
+    for (j = 0; j < NPAGES && !(PAGES[j].id[0] == ID_DS0); j++) {}
+    ui.home = 0; ui.page = (uint8_t)j;
+    edit_param(2, 12);
+    {
+        uint32_t n = 0;
+        for (k = 0; k < motion.count; k++) n += MOTION_ID(&motion.event[k]) == P_AOCT;
+        ok &= n > 0u;
+        printf("drumf:   motion events of HATCL's DECAY: %u\n", n);
+    }
+    song.rec = 0; transport_req = 2; blocks(40);
+    motion_reset(TSEL);                                 /* (the runs after: no automation of this one) */
+    dcheck(ok, "recording: the keys into their lines (accent), a black's event, a SOUND knob onto the steps");
+    /* the dead knobs gone: VOICES, CHORD, the RECIPE's, MOTION not shown; ENV / LFO PITCH SHAPE and TRACK PITCH none;
+     * FOCUS without RUN WAVE ROOT KIT; the matrix without PITCH SHAPE L.PIT KIT */
+    setup(ENGI_DRUMF, 0);
+    ok = 1; h0 = 0;
+    for (j = 0; j < NPAGES; j++) {
+        if (!page_visible(j) || PAGES[j].scope == SC_GLOBAL) continue;
+        ok &= PAGES[j].id[0] != P_VOICE && PAGES[j].id[0] != P_CHRD && PAGES[j].id[0] != P_LRTRG && PAGES[j].id[0] != ID_VMAX &&
+              !(PAGES[j].fam == FAM_EDIT && PAGES[j].id[0] == ID_FM0);
+        for (k = 0; k < 4u; k++) {
+            int16_t *vp; uint32_t id = PAGES[j].id[k];
+            if (PAGES[j].scope == SC_TRACK && PAGES[j].fam != FAM_FX && (id == P_ED_PIT || id == P_ED_SHP || id == P_LD_PIT || id == P_LD_SHP || id == P_POFS))
+                ok &= !page_desc(&PAGES[j], k, &vp);
+        }
+        if (!ok) { printf("drumf:   page %u %s\n", j, PAGES[j].title); ok = 1; h0 = 1; }
+    }
+    if (h0 == 1u) ok = 0;
+    printf("drumf:   focus %d%d%d%d%d%d%d%d mod %d%d%d%d%d%d%d%d\n", focus_named(0), focus_named(1), focus_named(2), focus_named(3), focus_named(4), focus_named(5), focus_named(6), focus_named(7),
+           mod_dst_ok(TSEL, MD_PITCH), mod_dst_ok(TSEL, MD_SHP), mod_dst_ok(TSEL, MD_VIB), mod_dst_ok(TSEL, MD_E1 + 7u), mod_dst_ok(TSEL, MD_E1), mod_dst_ok(TSEL, MD_E1 + 6u), mod_dst_ok(TSEL, MD_E1 + 2u), mod_dst_ok(TSEL, MD_CUT));
+    for (k = 0; k < 8u; k++) { ui.focus = (uint8_t)k; ok &= focus_named(k) == (k >= 2u && k <= 5u); }
+    ok &= !mod_dst_ok(TSEL, MD_PITCH) && !mod_dst_ok(TSEL, MD_SHP) && !mod_dst_ok(TSEL, MD_VIB) && !mod_dst_ok(TSEL, MD_E1 + 7u) &&
+          !mod_dst_ok(TSEL, MD_E1) && !mod_dst_ok(TSEL, MD_E1 + 6u) && mod_dst_ok(TSEL, MD_E1 + 2u) && mod_dst_ok(TSEL, MD_CUT);
+    dcheck(ok, "its dead knobs gone (VOICES, CHORD, the recipe's ROOT RUN, MOTION, PITCH, SHAPE; FOCUS's, the matrix's)");
+    /* every knob of its pages changes the sound (min or max against its default; SOUND for each of the four), KIT a kit */
+    ok = 1;
+    for (uint32_t pass = 0; pass < 2u; pass++)        /* (FILTER last: its TYPE / RES leave the host's filter ringing) */
+    for (j = 0; j < NPAGES; j++) {
+        uint32_t own;
+        setup(ENGI_DRUMF, 0);
+        if (!page_visible(j) || PAGES[j].fam != FAM_EDIT || PAGES[j].graph == GR_FOCUS || (PAGES[j].id[0] == P_FTYPE) != pass) continue;
+        if (pass && !ctl) { ctl = 1; ok &= ctl_ok("DENSITY (FUNC's, no knob of DRUM-F's)"); }
+        own = PAGES[j].id[0] == ID_DS0 ? 4u : 1u;
+        for (uint32_t sel = 0; sel < own; sel++)
+            for (k = 0; k < 4u; k++) {
+                int16_t *vp; const param_desc_t *d; uint32_t hd, hm[2], m, w;
+                static const uint8_t SEL[4] = {0, 1, 3, 7};
+                setup(ENGI_DRUMF, 0); fp_st[0].sel = SEL[sel];
+                d = page_desc(&PAGES[j], k, &vp);
+                if (!d || !vp) continue;
+                if (vp == &TSEL->p[P_E7]) {             /* KIT: a load (ui_input.c edit_param) */
+                    for (w = 0; w < 3u; w++) { setup(ENGI_DRUMF, 0); play(2000, &pk, &r, 1); }
+                    hd = hsh();
+                    for (w = 0; w < 3u; w++) { setup(ENGI_DRUMF, 0); drumf_kit(TSEL, 10); play(2000, &pk, &r, 1); }
+                    ok &= hsh() != hd;
+                    continue;
+                }
+                for (w = 0; w < 3u; w++) { setup(ENGI_DRUMF, 0); fp_st[0].sel = SEL[sel]; play(2000, &pk, &r, 1); }
+                hd = hsh();                             /* (the third: the host's state as the runs before left it) */
+                {
+                    int16_t was = *vp;                  /* (a sequencer's knob outlives setup: put back after) */
+                    for (m = 0; m < 2u; m++) {
+                        for (w = 0; w < 3u; w++) {
+                            setup(ENGI_DRUMF, 0); fp_st[0].sel = SEL[sel];
+                            d = page_desc(&PAGES[j], k, &vp); *vp = (int16_t)(m ? d->max : d->min); math_poll(); frame();
+                            play(2000, &pk, &r, 1);
+                        }
+                        hm[m] = hsh();
+                    }
+                    *vp = was;
+                }
+                printf("drumf:   %-6s K%u %-7s %s\n", PAGES[j].title, k + 1u, d->label, hm[0] != hd || hm[1] != hd ? "moves" : "DEAD");
+                ok &= hm[0] != hd || hm[1] != hd;
+            }
+    }
+    dcheck(ok, "every knob on its pages (KIT SOUND x4 GROOVE BREAK FILTER MORE) changes the sound");
+}
 int main(int argc, char **argv)
 {
     uint32_t k;
@@ -83,14 +240,13 @@ int main(int argc, char **argv)
           ENGINE_ORDER[NENG_SHOWN - 1u] == ENGI_DRUMF && ENGINE_PC_ORDER[NENG_SHOWN - 1u] == ENGI_DRUMF && ENG_FN(ENGI_DRUMF) &&
           ENG_FN(ENGI_FUNC) && !ENG_FN(ENGI_LOFI) && ENG_IS_MATH(&ENG_DRUMF), "named, last in the picker, FUNC's renderer");
     {
-        int ok = ENG_DRUMF.npresets == FVM_NDRUMF;
+        int ok = ENG_DRUMF.npresets == DF_NKIT;
+        fvm_cc_t cc; fvm_full_t pg; fvm_err_t er;
         for (k = 0; k < ENG_DRUMF.npresets; k++) {
             const preset_t *p = &ENG_DRUMF.presets[k];
-            const char *s = drumf_text((int32_t)k + 1);
-            fvm_cc_t cc; fvm_full_t pg; fvm_err_t er;
-            ok &= p->e[1] == RW_FUNC && p->e[7] == (int)k + 1 && p->e[0] == 5 && PR_TAG(p) == PT_DRUM && s && strlen(s) <= 255u;
-            ok &= s && !fvm_compile(&cc, FVM_FULL(&pg), s, (uint32_t)strlen(s), &er) && pg.p.nstate <= LOFI_NSTATE && pg.p.func;
+            ok &= p->e[1] == RW_FUNC && p->e[7] == (int)k + 1 && p->e[0] == 5 && PR_TAG(p) == PT_DRUM;
         }
+        ok &= !fvm_compile(&cc, FVM_FULL(&pg), DRUMF_TEXT, (uint32_t)strlen(DRUMF_TEXT), &er) && pg.p.func;   /* (CUSTOM's) */
         for (k = 0; k < ENG_DRUMF.npresets; k++) {    /* (each preset's own values in its slots' ranges, its kit set) */
             const preset_t *p = &ENG_DRUMF.presets[k];
             for (const int8_t *m = p->mod; m && *m >= 0; m += 2) {
@@ -98,7 +254,7 @@ int main(int argc, char **argv)
                 ok &= d && m[1] >= d->min && m[1] <= d->max;
             }
         }
-        dcheck(ok, "16 presets, a recipe each (its text in the bank, compiled: a FUNC program, every lane call in it)");
+        dcheck(ok, "16 kits, a preset each (its sounds, its pattern); CUSTOM's formula compiles");
     }
     /* the slots: a DRUM-F part's own parameters where nothing else of it reads */
     {
@@ -117,8 +273,9 @@ int main(int argc, char **argv)
     {
         int ok = 1;
         char path[512];
-        for (k = 0; k < FVM_NDRUMF; k++) {
+        for (k = 0; k < DF_NKIT; k++) {
             setup(ENGI_DRUMF, k);
+            drumf_pat(TSEL, k + 1u);
             play(4000, &pk, &r, argc > 1);
             ok &= r > 400.0 && pk < 32767;
             printf("drumf:   %-9s rms %6.0f peak %5d\n", ENG_DRUMF.presets[k].name, r, pk);
@@ -177,24 +334,22 @@ int main(int argc, char **argv)
         }
         dcheck(ok, "GLITCH HUMAN COLOR FILL ACCENT each change the kit");
     }
-    /* FUNC's KEYS (funcui) on DRUM-F: a step's HITS, ratchet and MODS move its formula's time, its lanes with it */
+    /* (v1.3b1) FUNC KEYS' events on its steps (cnm: funcplay.c ft_put): a ratchet, MUTE; its sounds follow its time */
     {
-        static const uint32_t EV[3] = {1u << 2, 3u << 16, FE_MUTE};   /* HIT "2" (the snare's beat), x4, MUTE */
-        double q, s[3];
-        for (k = 0; k < 4u; k++) {
+        static const uint32_t EV[2] = {3u << 16, FE_MUTE};   /* x4, MUTE */
+        double q, s[2];
+        for (k = 0; k < 3u; k++) {
             uint32_t j;
             setup(ENGI_DRUMF, 0);                       /* HOUSE, its SNARE alone (beats 2 and 4) */
             for (j = 0; j < 4u; j++) TSEL->p[P_E2 + j] = (int16_t)(j == 1u ? 127 : 0);
-            TSEL->p[P_SLEN] = 16;
-            for (j = 0; j < 16u; j++) fs_put(&TSEL->step[j], k ? EV[k - 1u] : 0u);
+            for (j = 0; j < 16u; j++) ft_put(TSEL, &TSEL->step[j], k ? EV[k - 1u] : 0u);
             math_poll(); frame();
             play(2000, &pk, k ? &s[k - 1u] : &q, 0);
-            for (j = 0; j < 16u; j++) fs_put(&TSEL->step[j], 0u);
         }
-        printf("drumf:   snare lane: rms %.0f as written, %.0f HIT 2 on every step, %.0f x4, %.0f MUTE\n", q, s[0], s[1], s[2]);
-        dcheck(s[0] > q * 2.0 && fabs(s[1] - q) > q * 0.1 && s[2] < q * 0.1,
-               "the keys' events on its steps: a HIT, a ratchet, MUTE (FUNC KEYS: its lanes follow its time)");
+        printf("drumf:   snare lane: rms %.0f as written, %.0f x4, %.0f MUTE\n", q, s[0], s[1]);
+        dcheck(fabs(s[0] - q) > q * 0.1 && s[1] < q * 0.1 && q > 100.0, "the keys' events on its steps: a ratchet, MUTE (its sounds follow its time)");
     }
+    drumf_v13();
     /* CPU: one FUNC voice. Each recipe's 3 s of the mix (the part alone, no sends), the host's time, the least of five
      * taken in turn with FUNC's (the host's noise out of both alike), DRUM-F's heaviest against FUNC's heaviest. (Under
      * callgrind, v1.2b2: FUNC's heaviest 139 M instructions over the mix's own, DRUM-F's (TRAP) 137 M) */

@@ -440,6 +440,18 @@ static int clay_card_text(char *a, char *b)
             if (*p == '|' && n < 38u) { b[n++] = ' '; p++; while (*p && n < 39u) b[n++] = *p++; }
             b[n] = 0;
         }
+    } else if (clay_ke.kind == 5u) {                    /* (v1.3b1) DRUM-F's keys (funcplay.c func_kb): a sound, the
+                                                         * knobs it gives SOUND; a black, FUNC KEYS' words */
+        uint32_t c = clay_ke.a;
+        if (c >= 0x40u) {
+            str_cpy(a, drum_lane_name(t, c & 7u), 24);
+            if (c & 8u) str_cat(a, " ACC", 24 - str_len(a));
+            str_cpy(b, "KNOBS: ", 40);
+            str_cat(b, drum_lane_name(t, (0x77733110u >> (c & 7u) * 4u) & 7u), 40 - str_len(b));
+        } else {
+            str_cpy(a, str_nth(FK_T, c * 2u), 24);
+            str_cpy(b, str_nth(FK_T, c * 2u + 1u), 40);
+        }
     } else
         return 0;
     return 1;

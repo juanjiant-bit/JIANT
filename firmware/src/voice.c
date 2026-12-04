@@ -1960,8 +1960,11 @@ static volatile uint8_t asleep_hit;                     /* (0.6.28) a note went 
  * the formula's own (seq.c func_song_tick), stopped a key sounds it as NOTE; the keys and the track's steps (func_seq: seq_tick's, recorded as ever) its
  * pitch, the voice struck anew at each, the formula on where the song is; only the formula's own (func_seq 2) a voice */
 static uint8_t func_pitch[NTRK],func_seq;
+static int df_note(track_t *t, uint32_t note, uint32_t vel);   /* (funcplay.c) */
 static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
 {
+    if(t->eng_req==ENGI_DRUMF&&func_seq!=2u&&!t->p[P_MUTE]&&df_note(t,note,vel))return;   /* (v1.3b1) DRUM-F: a note strikes
+                                                         * its sound (its formula's own voice aside) */
     if(((func_song(t)&&song.playing)||func_free(t))&&func_seq!=2u){func_pitch[(uint32_t)(t-trk)%NTRK]=(uint8_t)note;return;}
     uint32_t any = 0, i, mode = trk_vmode(t);
     if ((uint32_t)(t - trk) >= trk_live && !t->p[P_MUTE]) {

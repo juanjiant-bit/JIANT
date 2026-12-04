@@ -206,8 +206,7 @@ static int drum_muted_t(const track_t *t, uint32_t note) { return dx_lane_muted(
 static const char *drum_lane_name(const track_t *t, uint32_t l)
 {
     static const char *const N[NLANE] = {"KICK", "SNARE", "CLAP", "HATCL", "HATOP", "TOM", "RIM", "BELL"};
-    (void)t;
-    return N[l & (NLANE - 1u)];
+    return (l & (NLANE - 1u)) == 7u && t && t->eng_req == ENGI_DRUMF ? "PERC" : N[l & (NLANE - 1u)];   /* (v1.3b1: DRUM-F's) */
 }
 /* .. in two letters, the drum machine way (the grid's lane column); (eumel, flash) one table for every lane list:
  * DRUM_AB[0] ALL (EUCLID's LANE), DRUM_AB + 1 the lanes (DX_LANE_ABBR, the image's, EUCLID's picture) */

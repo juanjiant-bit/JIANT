@@ -46,13 +46,14 @@ static __attribute__((noinline)) int fu_music(uint32_t kind,uint32_t*x,uint32_t*
         if(c->notes)o+=(int32_t)(0xC050700u>>(h>>24&3u)*8u&255u);*x+=(uint32_t)o;}
     return 0;
 }
-/* (v1.2b2) DRUM-F's lane l (0 kick 1 snare 2 hat 3 perc) at the hit's age (beats, Q16): its tune, length and sweep
- * from the block (dfl_t), HUMAN's moment and level, ACCENT's beat; per sample
- * a product's samples, one division (the kick's and the perc's sweep), no 64-bit one */
+/* (v1.2b2) DRUM-F's sound l (v1.3b1: 0 .. 7, DRUM's lanes) at the hit's age (beats, Q16): its tune, length and sweep
+ * from the block (dfl_t), HUMAN's moment and level, ACCENT's beat; per sample a product's samples, one division (the
+ * kick's and the perc's sweep), no 64-bit one. Its model by the sound: the kick's sine sweep, the snare's noise and tone
+ * (CLAP: the noise in three bursts), the hats' metal, the perc's tuned sweep (TOM RIM PERC) */
 static __attribute__((noinline)) uint32_t fdrum(uint32_t l,uint32_t age,const fvm_env_t*e,uint32_t i)
 {
     const dfl_t*d=e->fx->dl;
-    uint32_t P=e->arr[FA_BEAT]?e->arr[FA_BEAT][i]:0u,s,h,g=128u,bps=e->u[FU_BPS]?e->u[FU_BPS]:FS/2u;
+    uint32_t P=e->arr[FA_BEAT]?e->arr[FA_BEAT][i]:0u,s,h,g=128u,bps=e->u[FU_BPS]?e->u[FU_BPS]:FS/2u,m=l?l<3u?1u:l<5u?2u:3u:0u;
     int32_t sig,noise,lin,env;
     if((int32_t)age<0)return 0;
     s=(uint32_t)(umul64(age,bps)>>16);
@@ -65,18 +66,20 @@ static __attribute__((noinline)) uint32_t fdrum(uint32_t l,uint32_t age,const fv
     lin=(int32_t)(((d->dur[l]-s)>>d->sh[l])*d->rcp[l]>>15);
     env=lin*lin>>15;
     if(s<32u)env=env*(int32_t)s>>5;
-    if(l==1u||l==2u||s<64u)noise=(int32_t)(fvm_hash((e->arr[FA_T]?e->arr[FA_T][i]:s)+l*977u)>>16)-32768;
+    if(l==2u&&s<1800u&&s%600u>=300u)env>>=3;           /* (v1.3b1 CLAP: three bursts, ~7 ms apart) */
+    if(m==1u||m==2u||s<64u)noise=(int32_t)(fvm_hash((e->arr[FA_T]?e->arr[FA_T][i]:s)+l*977u)>>16)-32768;
     else noise=0;
-    if(l==1u)sig=(noise*(int32_t)d->sw[1]>>7)+(sine_i(s*d->inc[1])*(int32_t)(128u-d->sw[1])>>7);
-    else if(l==2u){uint32_t a=s*d->inc[2];sig=(noise*(int32_t)(128u-d->sw[2])+(((a^(a+(a>>4)))>>31)?24576:-24576)*(int32_t)d->sw[2])>>7;}
-    else{uint32_t t=s<65535u?s:65535u,fr=(t<<16)/(t+(l?400u:900u));
-        sig=sine_i(s*d->inc[l]+fr*((uint32_t)d->sw[l]<<(l?10:12)));
-        if(l&&s<64u)sig+=noise>>2;}
+    if(m==1u)sig=(noise*(int32_t)d->sw[l]>>7)+(sine_i(s*d->inc[l])*(int32_t)(128u-d->sw[l])>>7);
+    else if(m==2u){uint32_t a=s*d->inc[l];sig=(noise*(int32_t)(128u-d->sw[l])+(((a^(a+(a>>4)))>>31)?24576:-24576)*(int32_t)d->sw[l])>>7;}
+    else{uint32_t t=s<65535u?s:65535u,fr=(t<<16)/(t+(m?400u:900u));
+        sig=sine_i(s*d->inc[l]+fr*((uint32_t)d->sw[l]<<(m?10:12)));
+        if(m&&s<64u)sig+=noise>>2;}
     return (uint32_t)(mulq15(sig,env*(int32_t)g>>7)*2);
 }
 static uint32_t fvm_music(uint32_t kind,uint32_t x,uint32_t y,uint32_t z,const fvm_env_t*e,uint32_t i)
 {
-    if(kind>=2u&&e->fx&&e->fx->dl)return fdrum(kind-2u,x,e,i);   /* (v1.2b2: DRUM-F's lanes) */
+    if(kind>=2u&&e->fx&&e->fx->dl)return fdrum((1u<<(kind-2u))-1u,x,e,i);   /* (v1.2b2: DRUM-F's lanes; v1.3b1 kick() snare()
+                                                         * hat() perc() its sounds 0 1 3 7) */
     uint32_t tick=e->arr[FA_T]?e->arr[FA_T][i]:0;
     int32_t age=(int32_t)(kind<2u?y:x),env,signal=0;
     if(kind==0u){env=fvm_music_env(age,65536u);signal=fvm_music_tone(e->u[FU_SCL]?fu_scale((int32_t)x,e):(int32_t)x,tick,(int32_t)z);}

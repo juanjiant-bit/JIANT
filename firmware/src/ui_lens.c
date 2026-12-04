@@ -86,7 +86,7 @@ static const ng_t CG_HOME[] = {
 #endif
                                {"TIMELINE", "TIME"},
                                {"ARRANGE", "ARR"}, {"PARTS", 0}, {"GEN", 0}};
-static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
+static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0), NV("SOUND", 0, 0, 0),   /* (v1.3b1: DRUM-F's) */
                               NV("TIME", 0, 0, 0),   /* (v1.1b11) MATH's TIME RTRG CAOS, after MOTION (its EDIT 2) */
                               NV("USER", 0, 0, 0),   /* (v1.1b12) WAVE USER's seeds */
                               NV("MORPH", 0, 0, 0),   /* (v1.2) MATH BYTE / FLOAT's ALGO B, MORPH */
@@ -94,7 +94,7 @@ static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
                               NV("WSEQ", 0, 0, 1),   /* (waveframes) WAVE's */
                               NV("COLONY", 0, 0, 0),   /* (v1.1b9: HIVE's third; its fourth MOTION, FUNC's name) */
                               NV("GROOVE", 0, 0, 0), NV("EXTRA", 0, 0, 0), NV("LAYER", 0, 0, 0), NV("MOTION", 0, 0, 0),   /* (funcplay, funcmotion, func-rate) FUNC's */
-                              NV("KICK", 0, 0, 0), NV("SNARE", 0, 0, 0), NV("HAT", 0, 0, 0), NV("PERC", 0, 0, 0), NV("FEEL", 0, 0, 0),   /* (v1.2b2) DRUM-F's */
+                              NV("BREAK", 0, 0, 0),   /* (v1.3b1) DRUM-F's (its KIT SOUND: EDIT 1 2, GROOVE, MORE) */
                               NV("FILTER", 0, 1, 1), NV("TONE", 0, 1, 1), NV("AUTO KNOBS", "FOCUS", 2, 2),
                               NV("VOICES", "PLAY", 3, 1), NV("MORE", 0, 3, 1), NV("VOICES 3", "MORE", 3, 1)};   /* (JIANT FM V10.7.60,
                                                          * normalized: SOUND TONE FOCUS PLAY, the engine's extras and the voices'
@@ -512,7 +512,8 @@ static int nav_put(uint32_t sec, const char *nm)
 static int focus_named(uint32_t k)
 {
     const param_desc_t *d = track_desc(TSEL, P_E0 + (k & 7u));
-    return d && d->label && d->label[0] != '-' && d->max > d->min;
+    return d && d->label && d->label[0] != '-' && d->max > d->min && !((k & 7u) == 7u && TSEL->eng_req == ENGI_DRUMF);   /*
+                                                         * (v1.3b1: DRUM-F's KIT a load, not a level) */
 }
 static uint32_t focus_k(void)
 {

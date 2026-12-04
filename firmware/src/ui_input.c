@@ -665,7 +665,7 @@ static void trk_knob(uint32_t k, int32_t s)
 /* SEQ > STEP's piano roll (not the DRUM grid, whose white keys stay its steps): where step recording writes */
 static int roll_on(void)
 {
-    return !ui.home && !ui.menu && !ui.confirm && song.seq_mode && cur_page()->graph == GR_ROLL && !drum_track(TSEL);
+    return !ui.home && !ui.menu && !ui.confirm && song.seq_mode && cur_page()->graph == GR_ROLL && !kit_grid(TSEL);
 }
 
 /* REC tap on every page: arm / disarm recording on the selected track without navigating; arming while stopped
@@ -908,7 +908,7 @@ static uint64_t cp_held(void)
     uint32_t k, len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), keys = fm1_in.notes & ~kb_layer;
     uint64_t m = 0;
     if (!keys || ui.home || ui.menu || ui.confirm || name_on() || !song.seq_mode ||
-        cur_page()->graph != GR_ROLL || (!drum_track(t) && ((song.rec >> song.sel) & 1u)))
+        cur_page()->graph != GR_ROLL || (!kit_grid(t) && ((song.rec >> song.sel) & 1u)))
         return 0;
     for (k = 0; k < 27u; k++)
         if (((keys >> k) & 1u) && !key_black(k) && ui.bank * 16u + key_place(k) < len)
@@ -1131,11 +1131,11 @@ static __attribute__((noinline)) void step_edit(uint32_t slot, int32_t steps)
     uint32_t i;
     if (cur_page()->id[0] == 4u) {                      /* (0.6.81) SEQ > NOTE; (0.6.92) KNOB 4 MICRO, on a kit too */
         if (slot == 3u) micro_edit(steps);
-        else if (drum_track(TSEL)) { if (slot == 0u) cursor_set(ui.cursor + steps); else ui_message("A KIT: STEP + MICRO"); }
+        else if (kit_grid(TSEL)) { if (slot == 0u) cursor_set(ui.cursor + steps); else ui_message("A KIT: STEP + MICRO"); }
         else note_edit(slot, steps);
         return;
     }
-    if (drum_track(TSEL)) {
+    if (kit_grid(TSEL)) {
         grid_edit(slot, steps);
         return;
     }
@@ -1800,6 +1800,11 @@ sect:
             fit_ui_edit(TSEL, vp, (int16_t)v);
         else *vp = (int16_t)v;
         excite_turn(TSEL, vp, was);
+    }
+    if (vp == &TSEL->p[P_E7] && TSEL->eng_req == ENGI_DRUMF) {   /* (v1.3b1, the owner) DRUM-F's KIT: that kit's sounds,
+                                                         * the steps kept (PRESET: its pattern too) */
+        drumf_kit(TSEL, (uint32_t)v);
+        return;
     }
     if (vp >= sc_v && vp < sc_v + 4) {                  /* (V10.25) SCENE's SCENE TRACK ROLE; (V10.6j) PATTERN STYLE */
         sc_put((uint32_t)(vp - sc_v), v);

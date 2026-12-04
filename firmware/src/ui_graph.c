@@ -434,7 +434,7 @@ static void pat_range(const track_t *t, int32_t *plo, int32_t *phi)   /* the pat
 static void bar_cell(const track_t *t, uint32_t b, int32_t x, int32_t y, int32_t w, int32_t h, int32_t lo, int32_t hi,
                      uint16_t c)
 {
-    uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), i, l, dr = drum_track(t);
+    uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), i, l, dr = kit_grid(t);
     int sel = b == ui.bank;
     int32_t sw = w - 4, top = y + (h > 20 ? 14 : 3), nh = h - (h > 20 ? 17 : 5);
     uint16_t bg = T_RAISE, nc;
@@ -830,7 +830,7 @@ static void page_title(char *ti)
         str_cat(ti, " ", 4);
         fmt_frac(ti + str_len(ti), (int32_t)k, (int32_t)n);
     }
-    if (roll_view(pg) && !drum_track(t)) {          /* the piano roll: its tinted rows' scale ("C MIN") */
+    if (roll_view(pg) && !kit_grid(t)) {          /* the piano roll: its tinted rows' scale ("C MIN") */
         str_cpy(ti, N_NOTE[(uint32_t)t->p[P_ROOT] % 12u], 4);
         str_cat(ti, " ", 4);
         str_cat(ti, PN_AT(N_SCALE, clamp(t->p[P_SCALE], 0, (int32_t)N_SCALE_N - 1)), 8);
@@ -905,7 +905,7 @@ BTAPP_FN static void ramp_draw_bt(const track_t *t, uint32_t dr, int32_t top, ui
  * MUTATE a chip, the next mutation; TRACK the notes PITCH moves them to, MID outlines */
 static __attribute__((noinline)) void seq_overlay(const track_t *t, const page_t *pg)
 {
-    uint32_t dr = drum_track(t), len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), base = ui.bank * 16u, i, k;
+    uint32_t dr = kit_grid(t), len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), base = ui.bank * 16u, i, k;
     int32_t top = dr ? 19 : PR_Y0, bot = dr ? 19 + 8 * 15 - 1 : PR_Y0 + PR_ROWS * PR_RH, x, w;
     if (dr)
         pr_heads(t, top, bot, dr);
@@ -1309,7 +1309,7 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
             uint64_t lk = motion_lock_steps(trk_index(t));
             h = (h ^ (uint32_t)lk ^ (uint32_t)(lk >> 32) * 2654435761u) * 16777619u;
         }
-        if (rl && !drum_track(t)) {                  /* the roll: its view and the keys held */
+        if (rl && !kit_grid(t)) {                  /* the roll: its view and the keys held */
             pr_follow(t);
             h = (h ^ (proll.lo + 1u)) * 16777619u;
             h = (h ^ pr_held()) * 16777619u;
@@ -1914,7 +1914,7 @@ static void draw_graph(void)
             graph_locks(t);
         } else if (seq_roll_view(pg)) {                  /* (0.9.9-seq2b) every SEQ page: the roll (a kit: the grid), its marks */
             cv_oy = 0;
-            if (drum_track(t))
+            if (kit_grid(t))
                 graph_grid(t, c);
             else
                 graph_roll(t, c);
@@ -1952,7 +1952,7 @@ static void draw_graph(void)
             case GR_CHANCE:
             case GR_SHAPE:                               /* (0.6.85) STRETCH: the whole sequence, as the roll shows it */
                 cv_oy = 0;
-                if (drum_track(t))
+                if (kit_grid(t))
                     graph_grid(t, c);
                 else
                     graph_roll(t, c);

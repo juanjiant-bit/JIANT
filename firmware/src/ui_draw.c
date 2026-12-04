@@ -1779,7 +1779,7 @@ static void draw_columns(void)
         }
         return;
     }
-    if (cur_page()->scope == SC_STEP && drum_track(TSEL)) {   /* the grid: STEP LANE HIT ACC */
+    if (cur_page()->scope == SC_STEP && kit_grid(TSEL)) {   /* the grid: STEP LANE HIT ACC */
         const step_t *st = &seq_steps(TSEL)[ui.cursor];
         uint32_t b = 1u << ui.lane, on = (step_lanes_of(TSEL,st) & b) != 0u, ac = (step_accents_of(TSEL,st) & b) != 0u;
         char sn[8], sl[8];
@@ -1795,7 +1795,7 @@ static void draw_columns(void)
     if (cur_page()->scope == SC_STEP && cur_page()->id[0] == 4u) {   /* (0.6.81) SEQ > NOTE: FOCUS PITCH MOVE; (0.6.92) MICRO
                                                          * (the step off the grid, 0.6.88's TIMING; on a kit: STEP and MICRO) */
         const step_t *st = &seq_steps(TSEL)[ui.cursor];
-        uint32_t kit = drum_track(TSEL), on = st->time == ST_NOTE && (kit ? st->hit != 0u : st->n != 0u);
+        uint32_t kit = kit_grid(TSEL), on = st->time == ST_NOTE && (kit ? st->hit != 0u : st->n != 0u);
         uint32_t f = on && !kit && ui.pr_focus <= st->n ? ui.pr_focus : 0u;
         int32_t m = ST_MICRO(st);
         char fo[8], pn[8], sn[8], mo[10];

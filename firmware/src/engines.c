@@ -267,8 +267,7 @@ static void math_poll_ws(gq_work_t *w)
             k=func_form(t);                            /* (cpufix: a recipe's, BANK's: its number, not its text unpacked
                                                          * every pass, fvm_bank.c's block, the main loop's time: once
                                                          * when it compiles) */
-            if(t->eng_req==ENGI_DRUMF&&t->p[P_E7]>=1&&t->p[P_E7]<=(int)FVM_NDRUMF)lazy=0x200u|(uint32_t)t->p[P_E7];
-            else if(k)lazy=k==FUNC_BANK?0x100u|func_bank_f(t,0):k;else lt=math_func_text(t,lt);}
+            if(k)lazy=k==FUNC_BANK?0x100u|func_bank_f(t,0):k;else lt=math_func_text(t,lt);}
         if(!func&&math_is_func(lt))lt=""; /* keep FUNC text, generate a normal USER program */
         seed=(uint32_t)clamp(t->p[P_E2],0,191);var=(uint32_t)clamp(t->p[P_E3],0,127);
         /* A route removal is restored on the next UI frame; pending values are

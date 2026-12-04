@@ -715,13 +715,14 @@ static int page_visible(uint32_t i)
                                  (PAGES[i].fam == FAM_FX && PAGES[i].id[0] == G_CRATE)))
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
     if (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[1] == P_FSWG || PAGES[i].id[1] == ID_FP0 || PAGES[i].id[0] - ID_FM0 < 6u))   /* (funcplay) GROOVE, LAYERS; MOTION; LAYER B */
-        return PAGES[i].id[1] == P_FSWG || PAGES[i].id[0] == ID_FM0 ? ENG_FN(te) : te == ENGI_FUNC;   /* (v1.2b2 DRUM-F:
-                                                         * GROOVE, MOTION; its own below, no LAYERS) */
-    if (PAGES[i].fam == FAM_EDIT && ((PAGES[i].id[0] - P_E2 < 4u && (PAGES[i].id[1] == P_LN1 || PAGES[i].id[1] == P_LN4 ||
-                                     PAGES[i].id[1] == P_ARATE || PAGES[i].id[1] == P_ASWING)) || PAGES[i].id[0] == P_AHOLD))
-        return te == ENGI_DRUMF;                        /* (v1.2b2) DRUM-F's KICK SNARE HAT PERC, FEEL */
-    if (te == ENGI_DRUMF && PAGES[i].fam == FAM_ARP)
-        return 0;                                       /* (v1.2b2: DRUM-F's arpeggiator off, its slots its lanes') */
+        return te == ENGI_FUNC;                         /* (v1.3b1: DRUM-F its own, below) */
+    if (PAGES[i].fam == FAM_EDIT && ((PAGES[i].id[0] == P_E7 && PAGES[i].id[3] == P_KEY) || PAGES[i].id[0] == ID_DS0 ||
+                                     (PAGES[i].id[0] == P_FRNG && PAGES[i].id[1] == P_TCHAN) || PAGES[i].id[0] == P_AHOLD || (PAGES[i].id[0] == ID_CRU && PAGES[i].id[3] == P_GAIN)))
+        return te == ENGI_DRUMF;                        /* (v1.2b2) DRUM-F's own (v1.3b1: KIT SOUND GROOVE BREAK MORE) */
+    if (te == ENGI_DRUMF && (PAGES[i].fam == FAM_ARP || PAGES[i].fam == FAM_EDIT || PAGES[i].id[0] == P_CHRD) && PAGES[i].id[0] != P_FTYPE &&
+        PAGES[i].graph != GR_FOCUS)
+        return 0;                                       /* (v1.2b2: DRUM-F's arpeggiator off, its slots its lanes'; v1.3b1:
+                                                         * none of the others' EDIT pages but FILTER and FOCUS, no CHORD) */
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
     if (PAGES[i].graph == GR_SWARM)                     /* (V10.6z6) FAR / NEAR: a SWARM track's */
         return te == ENGI_INPUT && TSEL->p[P_E0] == AIN_SW;
@@ -977,7 +978,7 @@ static int lock_page_ok(uint32_t i)
         PAGES[i].graph == GR_MSEQ)
         return 0;
     for (k = 0; k < 4u; k++)
-        if (PAGES[i].id[k] != 0xFFu && motion_param(PAGES[i].id[k]))
+        if (PAGES[i].id[k] != 0xFFu && (motion_param(PAGES[i].id[k]) || PAGES[i].id[k] == ID_DS0))
             return 1;
     return 0;
 }
@@ -985,6 +986,7 @@ static uint32_t lock_id(uint32_t k)
 {
     uint32_t id = ui.plk_src && lock_page_ok(ui.plk_src - 1u) ? PAGES[ui.plk_src - 1u].id[k & 3u]
                                                                : trk_engp(TSEL)->knob[k & 3u];
+    if (id - ID_DS0 < 4u) id = drumf_sound(TSEL, id - ID_DS0);   /* (v1.3b1) DRUM-F's SOUND: the picked sound's */
     return id < P_COUNT && motion_param(id) ? id : 0xFFu;
 }
 
@@ -1238,7 +1240,7 @@ static void step_clear(step_t *st)
  * down / up. KNOB 1 STEP, 2 LANE, 3 HIT, 4 ACC edit the cursor step. A sound load never converts the
  * steps: the grid shows a step's notes on their lanes (eng_drum.c step_lanes) and an edit makes the lane its
  * own (grid_own). Live recording on a DRUM track writes hits (seq.c rec_note) */
-static int grid_on(void) { return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_ROLL && drum_track(TSEL); }   /* (STEP only: CHANCE is SC_STEP too) */
+static int grid_on(void) { return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_ROLL && kit_grid(TSEL); }   /* (v1.3b1: DRUM-F's too) */   /* (STEP only: CHANCE is SC_STEP too) */
 
 /* black key place p (seq.c key_place) held, 0 = not */
 static int black_held(uint32_t p)
@@ -1604,6 +1606,7 @@ static uint32_t preset_nth(const engine_t *e, uint32_t n)
 /* (eumel, flash) DIGITAL (engine 1, retired): its sounds load as every retired engine's (ANALOG's first: core.h
  * eng_gone, project.c proj_phys_gone, upreset.c, ui_input.c's settings), no longer through FM6 (retired in BYTE too) */
 static void set_engine_of(track_t *t, uint32_t ei);
+static void drumf_pat(track_t *t, uint32_t k);
 /* preset pi of the engine the track asked for: the sound only (not the steps, not param_kept) */
 static void apply_preset_to(track_t *t, uint32_t pi)
 {
@@ -1698,6 +1701,8 @@ static void set_engine_of(track_t *t, uint32_t ei)
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = e->edit[i].def;
     apply_preset_to(t, e == &ENG_FUNC ? FUNC_BANK - 1u : 0u);   /* (v1.2: FUNC on FUSE) */
+    if (e == &ENG_DRUMF && seq_is_empty(t))           /* (v1.3b1) DRUM-F on empty steps: its first kit's pattern */
+        drumf_pat(t, 1);
     fm1_irq_on();
     load_end(t);
 }
@@ -1711,9 +1716,35 @@ static uint32_t drum_elsewhere(const track_t *t)
             return k + 1u;
     return 0;
 }
+/* (v1.3b1, the owner: "PRESET loads sounds and pattern; KIT swaps sounds only") DRUM-F's kit k (1 .. 16) on part t: its
+ * levels, its sounds' knobs and FEEL as the preset's, nothing else of the part's (no voice let go: playing on) */
+static void drumf_kit(track_t *t, uint32_t k)
+{
+    const preset_t *pr = &ENG_DRUMF.presets[(k ? k - 1u : 0u) % ENG_DRUMF.npresets];
+    uint32_t i;
+    if (!k) return;
+    for (i = 2; i < 6u; i++) t->p[P_E0 + i] = (int16_t)pr->e[i];
+    drumf_neutral(t);
+    preset_mods(t, pr);
+}
+/* .. its pattern: the kit's 16 steps (eng_lofi.c DRUMF_EU), the rest empty, LEN 16 */
+static void load_grid16(track_t *t, const uint8_t *hit, const uint8_t *acc);
+static void drumf_pat(track_t *t, uint32_t k)
+{
+    uint8_t h[32] = {0};
+    uint32_t i, l;
+    for (l = 0; l < 4u; l++) {
+        uint32_t c = DRUMF_EU[(k ? k - 1u : 0u) % 16u][l], n = c & 15u;
+        for (i = 0; i < 16u; i++)                       /* (an euclid of 16, ui_euclid.c eu_hit's) */
+            h[i] |= (uint8_t)(((i + 16u - (c >> 4)) % 16u * n % 16u < n) << (0x7310u >> 4u * l & 15u));
+    }
+    load_grid16(t, h, h + 16);
+}
 static void apply_preset(uint32_t pi)                 /* the selected track's sound (browsing, the editor, PROGRAM CHANGE) */
 {
     apply_preset_to(TSEL, pi);
+    if (TSEL->eng_req == ENGI_DRUMF)                  /* (v1.3b1) DRUM-F: the kit's pattern too */
+        drumf_pat(TSEL, pi + 1u);
     if (trk_eng(TSEL) == ENGI_DRUM) {      /* (0.7.2) DRUM: the preset is a factory kit, into the section's kit
                                                        * (drumx_voice.c DX_KITS; a project load or an engine switch keeps the
                                                        * section's kit: apply_preset_to alone) */

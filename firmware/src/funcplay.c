@@ -56,10 +56,22 @@ static uint32_t fk_ev(uint32_t k)
     while (r) { c++; r >>= 1; }
     return (k & 0xFFu) | (k >> 6 & 0xFF00u) | c << 16;
 }
+/* (v1.3b1) DRUM-F's step: its hits and accents the sounds' (the DRUM grid's, seq.c plays them as DRUM-W's), the keys'
+ * MODS and ratchet in cnm (a component's N:M, none on a DRUM-F step) */
+static uint32_t ft_ev(const track_t *t, const step_t *s)
+{
+    return t->eng_req == ENGI_DRUMF ? (uint32_t)s->cnm[0] << 8 | (uint32_t)(s->cnm[1] & 7u) << 16 : fs_ev(s);
+}
+static void ft_put(const track_t *t, step_t *s, uint32_t e)
+{
+    if (t->eng_req != ENGI_DRUMF) { fs_put(s, e); return; }
+    s->cnm[0] = (uint8_t)(e >> 8);
+    s->cnm[1] = (uint8_t)(e >> 16);
+}
 /* the events at P on part t: its step's, the keys held and latched (a ratchet held over the step's) */
 static uint32_t fp_ev(const track_t *t, const fp_t *f, uint32_t P)
 {
-    uint32_t e = fs_ev(&t->step[(P >> 14) % fs_len(t)]), k = fk_ev(f->held | f->lat);
+    uint32_t e = ft_ev(t, &t->step[(P >> 14) % fs_len(t)]), k = fk_ev(f->held | f->lat);
     return k >> 16 ? (e & ~0x70000u) | k : e | k;
 }
 /* ---- the render's side (eng_lofi.c lofi_func_render) */
@@ -76,23 +88,82 @@ static int func_live(const track_t *t)                 /* anything to do: else t
  * ratchets and MODS move its formula's time as FUNC's (fe_tp): its lanes follow */
 static const uint8_t DF_ID[4][3] = {{P_LN1, P_LN2, P_LN3}, {P_LN4, P_LN5, P_LN6}, {P_ARATE, P_AOCT, P_AGATE},
                                     {P_ASWING, P_APROB, P_AORDER}};
-/* the block's lanes (fvm_music.c fdrum): DECAY 0 .. 127 a length of 2^8 .. 2^16 samples (5.8 ms .. 1.5 s), its
- * reciprocal once here, not a division a sample */
-static __attribute__((noinline)) void df_lanes(const track_t *t, dfl_t *d)
+/* the block's sounds (fvm_music.c fdrum): DECAY 0 .. 127 a length of 2^8 .. 2^16 samples (5.8 ms .. 1.5 s), its
+ * reciprocal once here, not a division a sample; (v1.3b1) eight, as DRUM's lanes: the four others their parent's knobs
+ * (DF_PAR) a little apart (CLAP all noise, shorter; HATOP four times as long; TOM a fifth down and longer; RIM an octave
+ * up, an eighth as long); lim each one's length in beats (df_run) at bps samples a beat */
+static const uint8_t DF_PAR[8] = {0, 1, 1, 2, 2, 3, 3, 3};
+static __attribute__((noinline)) void df_lanes(const track_t *t, dfl_t *d, uint32_t bps)
 {
     static const uint8_t NOTE[4] = {33, 54, 103, 45};
+    static const int8_t DN[8] = {0, 0, 0, 0, 0, -7, 12, 0};
+    static const uint8_t DS[8] = {3, 3, 2, 3, 5, 4, 0, 3};   /* (its length x 2^(DS - 3)) */
     uint32_t l, v, x, r;
-    for (l = 0; l < 4u; l++) {
-        const uint8_t *id = DF_ID[l];
-        v = (uint32_t)clamp(t->p[id[1]], 0, 127) * 128u / 127u;
-        x = (16u + (v & 15u)) << (8u + v / 16u) >> 4;
-        for (r = 0; x >> r >= 32768u; r++) {}
-        d->dur[l] = x; d->sh[l] = (uint8_t)r; d->rcp[l] = (32767u << 15) / (x >> r);
-        d->inc[l] = pitch_inc((uint32_t)clamp(NOTE[l] + t->p[id[0]], 0, 127) * 16u);
-        d->sw[l] = (uint8_t)clamp(t->p[id[2]], 0, 127);
-    }
     d->hum = (uint8_t)clamp(t->p[P_KEY], 0, 127);
     d->acc = (uint8_t)(clamp(fp_kp[(uint32_t)(t - trk) % NTRK][FK_BTONE], -64, 63) + 64);   /* (64: none) */
+    for (l = 0; l < 8u; l++) {
+        const uint8_t *id = DF_ID[DF_PAR[l]];
+        v = (uint32_t)clamp(t->p[id[1]], 0, 127) * 128u / 127u;
+        x = (16u + (v & 15u)) << (8u + v / 16u) >> 4;
+        x = x << DS[l] >> 3;
+        if (x < 256u) x = 256u;
+        for (r = 0; x >> r >= 32768u; r++) {}
+        d->dur[l] = x; d->sh[l] = (uint8_t)r; d->rcp[l] = (32767u << 15) / (x >> r);
+        d->lim[l] = ((x + ((uint32_t)d->hum << 2) + 1u) << 8) / (bps ? bps : FS / 2u) + 1u << 8;
+        d->inc[l] = pitch_inc((uint32_t)clamp(NOTE[DF_PAR[l]] + t->p[id[0]] + DN[l], 0, 127) * 16u);
+        d->sw[l] = (uint8_t)(l == 2u ? 127 : clamp(t->p[id[2]], 0, 127));
+    }
+}
+/* (v1.3b1, the owner's "a classic drum machine") DRUM-F's sounds struck (voice.c trk_note_on: the steps' hits as
+ * DRUM-W's, seq.c, their chance, modes, ratchets; the keys; MIDI, GM's): each plays from its strike (its P as played,
+ * fp_t lp) until its length is over, its age on P as the groove, the events and the fills bent it; a ratchet held or on
+ * the step, struck again each part. HATOP choked by HATCL */
+static const uint8_t DF_GAIN[8] = {128, 96, 84, 70, 60, 92, 72, 78};   /* (each sound in the kit, Q7) */
+static __attribute__((noinline)) void df_run(const track_t *t, const fvm_env_t *e, uint32_t n, uint32_t *Y)
+{
+    fp_t *f = &fp_st[(uint32_t)(t - trk) % NTRK];
+    const dfl_t *d = e->fx->dl;
+    const uint32_t *P = e->arr[FA_BEAT];
+    uint32_t i, l, g[8], r = e->u[FU_VEL] >> 16 & 7u, rm = r ? (0x4000u / FR_N(r)) : 0u;
+    for (l = 0; l < 8u; l++) {
+        if ((f->lpend & f->lon) >> l & 1u) f->lp[l] += P[0];      /* (struck since the block before: from this one's start) */
+        else if ((int32_t)(P[0] - f->lp[l]) < -0x4000) f->lon &= (uint8_t)~(1u << l);   /* (a strike of a run before: gone) */
+        g[l] = f->lon >> l & 1u ? DF_GAIN[l] * (uint32_t)clamp(t->p[P_E2 + DF_PAR[l]], 0, 127) * f->lvel[l] >> 7 : 0u;
+    }
+    f->lpend = 0;
+    for (i = 0; i < n; i++) {
+        uint32_t a3 = ~0u;
+        int32_t y = 0;
+        for (l = 0; l < 8u; l++) {
+            uint32_t age = P[i] - f->lp[l], gl = g[l];
+            if (!gl || (int32_t)age < 0) continue;
+            if (rm && age < 0x4000u) age %= rm;         /* (a ratchet: each part from its start) */
+            if (age >= d->lim[l] >> (f->lsh >> l & 1u)) continue;   /* (SHORT: half as long) */
+            if (l == 3u) a3 = age;
+            if (l == 4u && a3 < age) continue;          /* HATOP: a closed hat after it, gone */
+            y += (int32_t)fdrum(l, age, e, i) * (int32_t)gl >> 14;
+        }
+        Y[i] = (uint32_t)y;
+    }
+}
+/* voice.c trk_note_on: a note on DRUM-F part t (its formula's own voice aside): the sound it is (GM's, DRUM's lanes),
+ * struck now at vel (the step's TOUCH: SHORT, GHOST, FLAM a 1/64 late); stopped, the part's voice first, the sounds
+ * alone in it */
+static __attribute__((noinline, minsize)) int df_note(track_t *t, uint32_t note, uint32_t vel)
+{
+    fp_t *f = &fp_st[trk_index(t) % NTRK];
+    uint32_t l = drum_lane(note), tch = t->dtch, v = t->v[t->m_vi % NVOICE].active && t->v[t->m_vi % NVOICE].gate;
+    if (!v && !song.playing) { func_seq = 2; seq_note_on(t, 60, 110); func_seq = 0; }
+    f->lp[l] = tch == 3u ? 0x100u : 0u;                 /* (from the next block's P: df_run) */
+    f->lpend |= (uint8_t)(1u << l);
+    f->lvel[l] = (uint8_t)(tch == 2u ? vel * 2u / 5u : vel);
+    f->lsh = (uint8_t)(tch == 1u ? f->lsh | 1u << l : f->lsh & ~(1u << l));
+    f->lon |= (uint8_t)(1u << l);
+    if (!func_seq) {                                    /* (a key's, MIDI's: the knobs its sound's, its card) */
+        f->sel = (uint8_t)l;
+        clay_kev(trk_index(t), 5u, 0x40u | l | (vel > 126u ? 8u : 0u), 0u, 0u);
+    }
+    return 1;
 }
 /* the block's: COMPLEX's and RANGE's step (its pick), SWING's two slopes; the run's events; (v1.2b2 DRUM-F) GLITCH, FILL */
 typedef struct { uint32_t ck, co, rc, one, seed, S, r1, r2, cpx; int32_t ro, rng; uint32_t glt, afl; } fp_q_t;
@@ -175,7 +246,7 @@ static __attribute__((noinline)) uint32_t func_run(track_t *t, voice_t *v, const
     fu_cx_t cx[1];
     dfl_t dl;
     int df = t->eng_req == ENGI_DRUMF;                  /* (v1.2b2) DRUM-F: its lanes, no layer B */
-    if (df) { fb = 0; df_lanes(t, &dl); }
+    if (df) { fb = 0; df_lanes(t, &dl, en->u[FU_BPS]); }
     fn_speed(P, n, f->act & ~7u);                       /* (v1.1b12 speed) SPEED: the events and the groove on it too */
     f->lastP = P[n - 1u];
     for (k = 0; k < 2u && fb; k++)                      /* layer B: its slot (func_b_poll) */
@@ -199,7 +270,8 @@ static __attribute__((noinline)) uint32_t func_run(track_t *t, voice_t *v, const
         q.rng = df ? 0 : clamp(t->p[P_FRNG], -64, 64);
         q.ck = q.rc = ~0u;
         if (df) {
-            q.glt = (uint32_t)clamp(t->p[P_AHOLD], 0, 127);
+            q.glt = (f->held | f->lat) >> 24 & 1u ? 127u : (uint32_t)clamp(t->p[P_AHOLD], 0, 127);   /* (v1.3b1: CHAOS held,
+                                                         * all of it) */
             q.afl = (uint32_t)clamp(t->p[P_FRNG], 0, 127);
         }
         cx[0].dens = (int8_t)clamp(t->p[P_FDEN], -64, 64);
@@ -245,6 +317,7 @@ static __attribute__((noinline)) uint32_t func_run(track_t *t, voice_t *v, const
                 e.txt = pb->func & 2u ? (const char *)pb->pool : 0;   /* (v1.2) its own sx() sq() strings, not A's */
             }
             for (k = 0; k < FA_N; k++) e.arr[k] = e.arr[k] ? e.arr[k] + a : 0;
+            if (df) e.u[FU_VEL] = ev;                   /* (v1.3b1) DRUM-F: the run's events (df_run: its ratchet) */
             if (L && r1 != r0) e.arr[FA_BEAT] = PB + a;
             if (L && ob) e.arr[FA_W] = WB + a;
             e.fx = cx;
@@ -302,8 +375,8 @@ static int func_keys_live(const track_t *t)
 static void fs_or(track_t *t, uint32_t s, uint32_t e)
 {
     step_t *st = &t->step[s % fs_len(t)];
-    uint32_t o = fs_ev(st);
-    fs_put(st, e & 0x70000u ? (o & ~0x70000u) | e : o | e);
+    uint32_t o = ft_ev(t, st);
+    ft_put(t, st, e & 0x70000u ? (o & ~0x70000u) | e : o | e);
 }
 static void fs_rec(track_t *t, fp_t *f, uint32_t e)
 {
@@ -316,12 +389,24 @@ static void fs_rec(track_t *t, fp_t *f, uint32_t e)
 }
 /* seq.c key_on / key_off (clay.c clay_kb: FUNC's first; a FUNC or DRUM-F part's keys never DRONE CLAY's): op 1 down, 0 up; 1 if FUNC took the key; its up the one
  * it took down */
+static void clay_kev(uint32_t tr, uint32_t kind, uint32_t a, uint32_t b, uint32_t held);   /* (clay.c: the key's card) */
 static int func_kb(uint32_t k, track_t *t, int op)
 {
-    uint32_t tr = song.sel % NTRK, c = FK_MAP[k % 27u], b = c ? 1u << (c - 1u) : 0u;
+    uint32_t tr = song.sel % NTRK, df = t->eng_req == ENGI_DRUMF, c = (df ? DF_KMAP : FK_MAP)[k % 27u], b;
     fp_t *f = &fp_st[tr];
-    if (t != &trk[tr] || (op ? !func_keys_live(t) : !func_on(t) || kb_sn[k] != 0))
+    if (df && (song.grid || c >= 0x40u)) {              /* (v1.3b1) DRUM-F: a sound's key (the grid's black 1 .. 8)
+                                                         * plays its note (kb_map: its engine's; voice.c df_note), the
+                                                         * upper row accented */
+        if (op && c >= 0x48u && !song.grid) kb_velx[k] = 127u ^ 100u;
         return 0;
+    }
+    b = c ? 1u << (c - 1u) : 0u;
+    if (t != &trk[tr] || (op ? !func_keys_live(t) : !func_on(t) || kb_sn[k] != 0))
+        return (int)df;                                 /* (v1.3b1: DRUM-F's blacks stopped: nothing, no note) */
+    if (df) {                                           /* (v1.3b1) DRUM-F's blacks: FUNC KEYS' events; the card */
+        if (op) clay_kev(tr, 5u, c, 0u, 1u);
+        else if (clay_ke.kind == 5u) clay_ke.held = 0;
+    }
     kb_on[k] = (uint8_t)op;
     kb_sn[k] = 0;
     kb_trk[k] = (uint8_t)tr;                            /* (the expression keys: this part's, never a stale one) */
@@ -331,7 +416,7 @@ static int func_kb(uint32_t k, track_t *t, int op)
         return 1;
     if (op && (fk_oct & 1u)) f->lat ^= b;              /* LATCH: kept until pressed so again */
     else f->held = op ? f->held | b : f->held & ~b;
-    if (op) fs_rec(t, f, fk_ev(b));
+    if (op && c < 23u) fs_rec(t, f, fk_ev(b));
     f->rs = (uint8_t)(f->lastP >> 14);                  /* (held: from the next step on) */
     return 1;
 }
@@ -350,7 +435,7 @@ static __attribute__((noinline)) void func_tick(uint32_t tr)
         return;
     f->rs = (uint8_t)s;
     f->ev = 1u;
-    if (fk_oct & 2u) { fs_put(&t->step[s % fs_len(t)], 0); return; }
+    if (fk_oct & 2u) { ft_put(t, &t->step[s % fs_len(t)], 0); return; }
     if (f->held | f->lat) fs_or(t, s, fk_ev(f->held | f->lat));
 }
 /* (ui_input.c) an OCT+ tap: the latches off */

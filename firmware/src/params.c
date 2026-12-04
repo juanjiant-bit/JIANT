@@ -187,7 +187,7 @@ static const param_desc_t UG_DESC[2] __attribute__((section(".rodata.tape"))) = 
     PD("SEED B", F_INT, 0, 191, 0), PD("MUTA", F_INT, 0, 127, 0)};
 static const param_desc_t HV_PG3[4];                    /* (eng_hive.c: HIVE's lists, by HV_ID) */
 static const uint8_t HV_ID[4];
-static void preset_mods(track_t *t, const preset_t *pr)
+static __attribute__((noinline)) void preset_mods(track_t *t, const preset_t *pr)
 {
     const int8_t *m = pr->mod;
     for (; m && m[0] >= 0; m += 2)
@@ -899,6 +899,8 @@ static int16_t dnz_v[NTRK] __attribute__((section(".bss.tape")));
  * alone, in the middle: MIX 100 and the send whole, a vibrato. Kept with the project ('C' 'M', project.c; absent: 0) */
 #define ID_CMIX (ID_EQ0 + 4u)
 #define ID_FP0 0xE5u                                    /* (funcplay) FUNC's LAYERS: BLEND, KEYS (eng_lofi.c func_view) */
+#define ID_DS0 0xA0u                                    /* (v1.3b1) DRUM-F's SOUND: the sound a key picked, its four
+                                                         * (eng_lofi.c drumf_sound) */
 #define ID_FM0 0xB0u                                    /* (funcmotion) FUNC's MOTION: STEREO MOVE TIMBRE COLOR (fp_kp[2..5]);
                                                          * (func-rate) + 4 .. 8: RATE, B LEVEL TONE OCT RATE (fp_kp[6..10]) */
 static const param_desc_t CMIX_DESC __attribute__((section(".rodata.tape"))) = PD("MIX", F_PCT, 0, 100, 0);
@@ -1196,13 +1198,15 @@ static const page_t PAGES[] = {
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E5, P_E3, P_E7}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_HVTCH, P_E4, P_E6, P_HVHOLD}},
     {"MOTION", FAM_EDIT, SC_TRACK, GR_NONE, {P_LRATE, P_LD_SHP, P_LD_FLT, P_ED_FLT}},
-    /* (v1.2b2) DRUM-F's lanes, each its LEVEL (A B C D) TUNE DECAY SWEEP (SNAP, METAL), and FEEL: GLITCH HUMAN ACCENT COLOR
-     * (eng_lofi.c DRUMF_PX; ui.c page_visible: its alone), after the rows before (their indices kept) */
-    {"KICK", FAM_EDIT, SC_TRACK, GR_NONE, {P_E2, P_LN1, P_LN2, P_LN3}},
-    {"SNARE", FAM_EDIT, SC_TRACK, GR_NONE, {P_E3, P_LN4, P_LN5, P_LN6}},
-    {"HAT", FAM_EDIT, SC_TRACK, GR_NONE, {P_E4, P_ARATE, P_AOCT, P_AGATE}},
-    {"PERC", FAM_EDIT, SC_TRACK, GR_NONE, {P_E5, P_ASWING, P_APROB, P_AORDER}},
-    {"FEEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_AHOLD, P_KEY, ID_FM0 + 6u, ID_FM0 + 3u}},   /* (COLOR: MOTION's, the same) */
+    /* (v1.2b2) DRUM-F's own pages (ui.c page_visible: its alone), after the rows before (their indices kept); (v1.3b1, the
+     * owner's approved five) KIT (its engine's EDIT 1: the kit, the steps' DIV and SWING, HUMAN), SOUND (the sound a key
+     * picked, its LEVEL TUNE DECAY SWEEP / SNAP / METAL: eng_lofi.c drumf_sound), GROOVE (FILL, the steps' CHANCE, ACCENT, COLOR),
+     * BREAK (CHAOS, the formula's time broken: GLITCH's code; COMPLEX), MORE (CRUSH, GAIN: its PLAY tab) */
+    {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E7, P_SDIV, P_SSWING, P_KEY}},
+    {"SOUND", FAM_EDIT, SC_TRACK, GR_NONE, {ID_DS0, ID_DS0 + 1u, ID_DS0 + 2u, ID_DS0 + 3u}},
+    {"GROOVE", FAM_EDIT, SC_TRACK, GR_NONE, {P_FRNG, P_TCHAN, ID_FM0 + 6u, ID_FM0 + 3u}},   /* (ACCENT: B TONE's; COLOR: MOTION's) */
+    {"BREAK", FAM_EDIT, SC_TRACK, GR_NONE, {P_AHOLD, P_FCPX, 0xFF, 0xFF}},
+    {"MORE", FAM_EDIT, SC_TRACK, GR_NONE, {ID_CRU, 0xFF, 0xFF, P_GAIN}},
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
 #define STAGE_PAGE(pg) (FELUCCA_ENVX && (pg)->graph == GR_STAGE)   /* (V10.7.32: ENV > STAGE out, core.h) */
@@ -1320,6 +1324,13 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return func_view(id - (id < ID_FP0 ? ID_FM0 - 2u : ID_FP0), valp);
     if (id >= ID_CL0 && id <= ID_CL0 + CL_KEYS)          /* (BYTE) DRONE CLAY's (clay.c clay_page_desc) */
         return clay_page_desc(TSEL, id - ID_CL0, valp);
+    if (id - ID_DS0 < 4u)                               /* (v1.3b1) DRUM-F's SOUND: the picked sound's */
+        id = drumf_sound(TSEL, id - ID_DS0);
+    if (TSEL->eng_req == ENGI_DRUMF && (id == P_POFS || (id < 16u && (0xA0C0u >> id & 1u)))) {   /* (v1.3b1) DRUM-F: no
+                                                         * PITCH (ENV's, LFO's, the steps'), no SHAPE: none there */
+        *valp = 0;
+        return 0;
+    }
     *valp = &TSEL->p[id];
     if (id == P_APRATE && TSEL->p[P_APSYNC])         /* (0.6.9) AUTO PAN on the tempo: a division */
         return &AP_BEAT;
