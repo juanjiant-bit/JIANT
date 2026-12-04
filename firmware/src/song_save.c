@@ -31,11 +31,23 @@ BTAPP_FN static int song_copy_section(uint32_t section, uint32_t current, const 
     return proj_pack(&proj_wire, p) ? 1 : -1;
 }
 
-/* Saved index and one destination's metadata; the live draft keeps its own row data. */
+/* Saved index and one destination's metadata; the live draft keeps its own row data. (v1.2 studiofix) A draft with no
+ * whole index in the flash: none (BYTE powers on into a draft and writes nothing, so a new or erased device, or one
+ * coming from Felucca, never had one), an older version's (1..3: shorter) or an unreadable one. That refused every SAVE
+ * and DELETE with "SAVE INDEX ERROR", and nothing else ever wrote one. Now the index the device took at power-on
+ * (song_main.c song_index_load: the older one made version 4, or the defaults with song 1's rows from its section A),
+ * which a draft leaves as it was: its own rows are chain_config's. Never fails */
 static int song_saved_index(song_index_t *index)
 {
 #if FELUCCA_FLASH
-    if (song_draft) return st_load(OBJ_SONGIDX, index, sizeof *index) != sizeof *index || index->magic != SONG_MAGIC;
+    if (song_draft) {
+        if (st_load(OBJ_SONGIDX, index, sizeof *index) == (int)sizeof *index && index->magic == SONG_MAGIC) return 0;
+        memcpy(index, &song_idx, sizeof *index);
+        index->magic = SONG_MAGIC;
+        index->version = SONG_IDX_V;
+        index->rsv[0] = 0;
+        return 0;
+    }
 #endif
     memcpy(index, &song_idx, sizeof *index);
     index->rows[song_cur] = chain_config;

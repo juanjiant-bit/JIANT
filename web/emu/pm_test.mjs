@@ -39,6 +39,19 @@ const E = X.emuSideFromExports(emu, edServe, edVersion(emu), pmServe);
   const ld = await rejects(B.load(E, "project", 0)), xd = await rejects(B.exportItem(E, "project", 0));
   check(`.. LOAD refused (${ld && ld.code}: the piece kept), DOWNLOAD says empty (${xd && xd.code})`, ld && ld.code === "isOpen" && xd && xd.code === "empty");
 }
+{ /* (v1.2 studiofix) "when I try to save my projects I get an index error": BYTE boots into a draft and writes no song
+     index; on a flash that never held one, SAVE said SAVE INDEX ERROR and DELETE failed (rc 2). The firmware's own path
+     (song_save.c song_saved_index), no emulator workaround: a fresh device, DELETE first, then SAVE */
+  const fx = await boot(77), F = X.emuSideFromExports(fx, edServe, edVersion(fx), pmServe);
+  const nor = () => new Uint8Array(fx.memory.buffer, fx.web_nor(), fx.web_nor_size());
+  const noIdx = nor().subarray(0xD8000, 0xDA000).every((b) => b === 0xFF);
+  const del = await F.request([97, [2, 4, 0, 0]], { timeout: 2000 });
+  check(`a fresh flash (no song index${noIdx ? "" : "?"}), the boot draft: DELETE project 5 done (rc ${del[3]}; was 2)`, noIdx && del[3] === 0);
+  const sv = await rejects(B.save(F, "project", 2, "first"));
+  const FL = await B.list(F, "project");
+  check(`.. SAVE into project 3 (was SAVE INDEX ERROR): "${FL[2].name}" ${FL[2].detail}, the index in the flash`,
+    !sv && FL[2].used && FL[2].name === "FIRST" && !nor().subarray(0xD8000, 0xDA000).every((b) => b === 0xFF));
+}
 check(`the emulator answers INFO as ${edVersion(emu)}; PROJ_LIST lists 6 projects`, /BYTE/.test(edVersion(emu)) && (await B.list(E, "project")).length === 6);
 
 // ---------------------------------------------------------------------------------------------- projects

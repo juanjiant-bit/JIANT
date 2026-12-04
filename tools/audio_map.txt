@@ -406,7 +406,7 @@ ed_lm_ok 24 text
 ed_load_after 88 text ed_eng tsel_p
 ed_load_before 104 text ed_eng memcpy tsel_p
 ed_perf 380 text ed_b ed_begin ed_room ed_send ed_ui_push ed_vis_push
-ed_pj_copy 232 text ed_bk_song_obj memcpy project_used song_index_target song_saved_index st_load st_save
+ed_pj_copy 230 text ed_bk_song_obj memcpy project_used song_index_target song_saved_index st_load st_save
 ed_pj_handle 524 text bt_hw_seg ed_b ed_pj_copy ed_pj_name lib_scan project_rename song_erase_parts str_len transport_busy ui_message
 ed_pj_name 76 text ed_bk_song_obj proj_import proj_name_pack st_load st_save
 ed_resp 178 text og_cos
@@ -1703,7 +1703,7 @@ song_busy_say 26 text chain_busy ui_message
 song_copy_section 318 bt chain_defaults memcpy memset mom_base motion_djf_value proj_import proj_master_put proj_pack proj_sum str_len
 song_draft_begin 230 text bt_hw_seg memset seg_missing song_flush song_index_save transport_busy ui_message
 song_end_row 24 text
-song_erase_parts 904 text bt_hw_seg memcpy memset seg_missing song_index_target song_saved_index st_save system_init transport_busy ui_message
+song_erase_parts 888 text bt_hw_seg memcpy memset seg_missing song_index_target song_saved_index st_save system_init transport_busy ui_message
 song_flush 96 text proj_obj st_save
 song_idx_touch 32 text
 song_index_load 228 text chain_defaults chain_valid memset st_load
@@ -1715,8 +1715,8 @@ song_name 52 text project_name str_cpy
 song_pg 24 text
 song_poll 1036 text chain_defaults fmt_int memcmp memcpy memset proj_import proj_obj proj_pack project_capture project_restore_runtime pst_store snd_own song_idx_touch song_index_save song_stage sound_put st_save str_cpy transport_busy ui_message ui_say
 song_rec_toggle 90 text srec_stop ui_message
-song_save_as 892 text bt_hw_seg chain_defaults chain_valid fmt_int memcpy memset proj_err proj_pack project_capture row_src seg_missing song_copy_section song_index_target song_saved_index st_save transport_busy ui_message ui_say
-song_saved_index 118 text memcpy st_load
+song_save_as 902 text bt_hw_seg chain_defaults chain_valid fmt_int memcpy memset proj_err proj_pack project_capture row_src seg_missing song_copy_section song_index_target song_saved_index st_save transport_busy ui_message ui_say
+song_saved_index 128 text memcpy st_load
 song_select 302 text memcpy memset proj_fetch project_used section_load song_flush song_index_load song_index_save song_mode_restore song_name transport_busy ui_message ui_say
 song_stage 1854 text eng_live fit_valid memcpy memset param_desc_of param_fit proj_import proj_steps pst_store row_src row_var
 song_strip 578 text cv_frame cv_rect cv_text_on fmt_int lz_sec song_bars ux_mix
