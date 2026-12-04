@@ -52,7 +52,7 @@ int main(void)
     gp.genre = GEN_EXPLORE; gp.seed = 123; gp.energy = 85; gp.form = 0;
     gp.complex = 70; gp.swing = GA_AUTO; gp.human = 30;
     for (k = 0; k < GP_N; k++) gp.amt[k] = GA_AUTO;
-    life_v[LIFE_AMT] = 100;
+    life_v[LIFE_TIMBRE] = 100;
     gen_go();
     for (k = 0; k < 64u; k++) { mix_block(vo, CTL); math_poll(); dw_poll(); }
     song.g[G_RTYPE] = 4; song.g[G_DFDBK] = 70; song.g[G_DTIME] = DT_FREE + 40;

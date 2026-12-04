@@ -127,7 +127,7 @@ int main(int argc, char **argv)
         gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
         gen_go();
         if (getenv("BAL")) bal_v = (int16_t)atoi(getenv("BAL"));   /* (V10.7.30) BALANCE's AMOUNT (else as GEN left it) */
-        if (getenv("LIFE")) life_v[LIFE_AMT] = (int16_t)atoi(getenv("LIFE"));   /* (V10.7.34) LIFE (else as GEN left it) */
+        if (getenv("LIFE")) life_v[LIFE_TIMBRE] = (int16_t)atoi(getenv("LIFE"));   /* (V10.7.34) LIFE (else as GEN left it) */
         pd = gs.trk_of[RL_PAD];
         spell();
         printf("\n=== %s  seed %u  energy %u  form %s  %d BPM  swing %d\n", gs.g->name, seed, energy, form == 2u ? "SONG" : form ? "PARTS" : "LOOP",

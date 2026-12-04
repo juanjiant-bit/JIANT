@@ -11,7 +11,8 @@ static fvm_full_t recv,src;static fvm_cc_t cc;static fvm_scratch_t scratch;
 static void compile(fvm_full_t *p,const char*s){CHECK(!fvm_compile(&cc,FVM_FULL(p),s,strlen(s),0),s);}
 static void config(int amt,int numbers,int fragments,int link){
  memset(trk,0,sizeof trk);host_tracks_init();life_reset();memset(&MOD,0,sizeof MOD);rng_state=1234;trk_live=4;voice_limits_default();
- life_defaults();life_v[LIFE_AMT]=amt;life_v[LIFE_NUMBERS]=numbers;life_v[LIFE_FRAGMENTS]=fragments;life_v[LIFE_LINK]=link;
+ life_defaults();life_v[LIFE_TIMBRE]=amt;life_mix[0]=numbers;life_mix[1]=fragments;life_mix[2]=link;   /* (v1.3b6: the old LIFE
+                                                         * TIMBRE, its NUM FRAG LINK the exchange's balance) */
  for(unsigned k=0;k<NTRK;k++){trk[k].p[P_MUTE]=0;trk[k].p[P_LEVEL]=127;}
 }
 static double delta(const int32_t*a,const int32_t*b){double d=0,e=1;for(unsigned i=0;i<NS;i++){double x=(double)a[i]-b[i];d+=x*x;e+=(double)a[i]*a[i];}return sqrt(d/e);}

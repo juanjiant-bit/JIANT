@@ -110,8 +110,9 @@ typedef struct {
     int8_t ott[NTRK][OT_N];                    /* (BYTE ott) each track's OTT (params.c ott_v, every value within 0 .. 100):
                                                 * 'O' 'T' after 'D' 'B' when one differs from its default (proj_ott_on);
                                                 * all 0 (none read): the defaults, OTT off */
-    int8_t life[LIFE_N + NTRK];                  /* (V10.7.34) LIFE (params.c life_v) less its defaults (0: every project of
-                                                * before, LIFE on): 'X' 'L' (proj_xm) */
+    int8_t life[LIFE_N + NTRK];                  /* (V10.7.34) LIFE (params.c life_v) less its defaults (0: LIFE off); (v1.3b6)
+                                                * JIANT FM's FILTER TIMBRE STEREO FX, then the tracks': 'L' 'F' (the
+                                                * last); an older project's 'X' 'L' read into them (proj_xm) */
     uint8_t scene[4];                          /* (V10.31) SCL > SCENE: ON, then the six roles a nibble each (seq.c
                                                 * scn_on scn_role): FUNC's 'S' 'C' block after 'D' 'A', none before */
     uint8_t scpat[(NTRK + 1) / 2];                        /* (V10.6k) SCENE's BASS/LEAD PATTERN and DRUM STYLE (seq.c scn_pat), a
@@ -337,24 +338,20 @@ static __attribute__((noinline)) uint32_t proj_xm(project_t *q, const uint8_t *b
         }
         n += h + NTRK;
     }
-    /* (V10.7.34) LIFE: 'X' 'L' and its ten values (0 .. 100 a byte: HOME > LIFE's four, the tracks'), when one is not
-     * its default; the last (firmware before stops at it). Without it: the defaults (LIFE on) */
+    /* (V10.7.34) LIFE's 'X' 'L' and its ten values (0 .. 100 a byte: the old HOME > LIFE's LIFE NUM FRAG LINK, the
+     * tracks'), the last a project of before v1.3b6 has here; read, never written since (v1.3b6: JIANT FM's LIFE, its
+     * 'L' 'F' block at the file's end). The old LIFE was the formulas' exchange, TIMBRE's now: its amount TIMBRE (0 when
+     * its three were 0: it did nothing), FILTER STEREO FX 0 (they did not exist), each track's LIFE as it was; the
+     * exchange's balance (NUM FRAG LINK) the new one's, fixed */
     if (room) {
         if (pos + 2u + LIFE_N + NTRK <= room && b[pos] == 'X' && b[pos + 1u] == 'L') {
-            for (k = 0; k < LIFE_N + NTRK; k++)
-                q->life[k] = (int8_t)((b[pos + 2u + k] > 100u ? 100 : b[pos + 2u + k]) - life_def(k));
+            const uint8_t *o = b + pos + 2u;
+            q->life[LIFE_TIMBRE] = (int8_t)(o[1] | o[2] | o[3] ? (o[0] > 100u ? 100 : o[0]) : 0);
+            for (k = 0; k < NTRK; k++)
+                q->life[LIFE_N + k] = (int8_t)((o[LIFE_N + k] > 100u ? 100 : o[LIFE_N + k]) - LIFE_TDEF);
             pos += 2u + LIFE_N + NTRK;
         }
         return pos - start;
-    }
-    for (k = 0, x = 0; k < LIFE_N + NTRK; k++) x |= (uint32_t)(uint8_t)q->life[k];
-    if (x) {
-        if (b) {
-            b[pos + n] = 'X'; b[pos + n + 1u] = 'L';
-            for (k = 0; k < LIFE_N + NTRK; k++)
-                b[pos + n + 2u + k] = (uint8_t)(q->life[k] + life_def(k));
-        }
-        n += 2u + LIFE_N + NTRK;
     }
     return n;
 }
@@ -678,7 +675,8 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->ott, sizeof q->ott, proj_ott_on(q));   /* (BYTE ott) */
     n = proj_blk(0, n, 0, q->gt, sizeof q->gt, PB_ANY) + 2u;   /* (v1.1b7) GATE; (v1.1b9) 'H' 'V' */
     n = proj_blk(0, n, 0, q->fsp, sizeof q->fsp, PB_ANY);   /* (v1.1b12 speed) */
-    return proj_blk(0, n, 0, q->clay_ln, sizeof q->clay_ln, PB_ANY);   /* (v1.2) DRONE CLAY's lines */
+    n = proj_blk(0, n, 0, q->clay_ln, sizeof q->clay_ln, PB_ANY);   /* (v1.2) DRONE CLAY's lines */
+    return proj_blk(0, n, 0, q->life, sizeof q->life, PB_ANY);   /* (v1.3b6) LIFE's */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -890,8 +888,11 @@ static int proj_pack(project_store_t *out, const project_t *q)
     b[pos++] = 'H'; b[pos++] = 'V';                     /* (v1.1b9) HIVE's knobs the redesign's, always, after them (none:
                                                          * a project of before, its HIVE parts converted: eng_hive.c hv_migrate) */
     pos = proj_blk(b, pos, PB('F', 'S'), q->fsp, sizeof q->fsp, PB_ANY);   /* (v1.1b12 speed) FUNC's SPEED, after it */
-    pos = proj_blk(b, pos, PB('C', 'K'), q->clay_ln, sizeof q->clay_ln, PB_ANY);   /* (v1.2) DRONE CLAY's lines, after it (the
-                                                         * last: an older firmware stops before it) */
+    pos = proj_blk(b, pos, PB('C', 'K'), q->clay_ln, sizeof q->clay_ln, PB_ANY);   /* (v1.2) DRONE CLAY's lines, after it (an
+                                                         * older firmware stops before it) */
+    pos = proj_blk(b, pos, PB('L', 'F'), q->life, sizeof q->life, PB_ANY);   /* (v1.3b6) LIFE, JIANT FM's (params.c life_v
+                                                         * less its defaults), when one is not its default: the last (an
+                                                         * older firmware stops before it: LIFE off there) */
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1271,6 +1272,8 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             pos = proj_get(q->fsp, b, pos + 2u, room, PB('F', 'S'), sizeof q->fsp);
             pos = proj_get(q->clay_ln, b, pos, room, PB('C', 'K'), sizeof q->clay_ln);   /* (v1.2) DRONE CLAY's lines (else:
                                                          * as read from a loop of before, or none) */
+            pos = proj_get(q->life, b, pos, room, PB('L', 'F'), sizeof q->life);   /* (v1.3b6) LIFE (else: an old 'X' 'L'
+                                                         * read into it, proj_xm, or off) */
         }
     }
     (void)hvm;

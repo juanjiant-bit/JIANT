@@ -15,7 +15,7 @@
 static int c3_mc_run(void (*f)(uint32_t), uint32_t a);
 #define mc_run(f, a) c3_mc_run(f, a)
 #define mc_wait() 0
-#define HOST_LIFE LIFE_DEF
+#define HOST_LIFE 0
 #include "ui_test.c"
 #if __has_include(<valgrind/callgrind.h>)
 #include <valgrind/callgrind.h>
