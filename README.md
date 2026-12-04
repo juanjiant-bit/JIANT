@@ -253,6 +253,13 @@ JIANT FM's palette is the default; MENU > DISPLAY > COLOR has C64, CONTRAST, AMI
 
 ## Release notes
 
+### v1.2.1 (2026-12-04)
+
+- **Saving projects**: SAVE > PROJECT (and deleting a project) on a new or erased device, one coming from Felucca, or
+  one with an older JIANT's song index no longer says **SAVE INDEX ERROR**.
+- **FX > EQ**: the four bands' curve redraws as a band is turned while stopped.
+- **Emulator**: a test of the tap JIANT Studio's RECORD > emulator stems input uses.
+
 ### v1.2 (2026-12-04)
 
 Everything since v1.1.2, the betas v1.2b1 and v1.2b2 as one release.

@@ -156,6 +156,33 @@ c.render(600);
 check("a fresh instance with the kept sectors has it; one without does not",
       b.ex.web_test_user_preset(0) === 1 && c.ex.web_test_user_preset(0) === 0);
 
+{ // (eqfix) FX > EQ, its last page: the four bands' curve (ui_tech.c tech_eq) drawn, and drawn again as a band is
+  // turned in silence (graph_signature: eq_v is outside song.g; the curve stayed flat until the page was left)
+  const d = await device(null);
+  d.render(2900);
+  d.tap(B.FX);
+  d.turn(EN.SELECT, 24);                                     // (the last page: EQ; SELECT stops there)
+  d.render(400);
+  const curve = (x) => {                                     // column x: the curve's row (its topmost bright pixel, 100..200;
+    const fb = d.screen();                                   // the drift's dim dots and the knobs' marks not counted)
+    for (let y = 100; y <= 200; y++) {
+      const v = fb[y * 240 + x], w = (v & 255) << 8 | v >> 8;
+      if (Math.max((w >> 11 & 31) * 8, (w >> 5 & 63) * 4, (w & 31) * 8) >= 200) return y;
+    }
+    return -1;
+  };
+  const at = () => [curve(20), curve(200)];                  // (LOW's shelf, HIGH's)
+  const flat = at();
+  d.turn(EN.K1, 10);                                         // LOW +10 dB, nothing sounding
+  d.render(400);
+  const turned = at(), peak = d.peak;
+  d.turn(EN.SELECT, -1); d.render(300); d.turn(EN.SELECT, 1); d.render(400);
+  const fresh = at();                                        // (the page drawn anew: the curve as it should be)
+  check(`FX > EQ: the curve (rows ${flat}), LOW +10 in silence lifts its left (${turned}) as a fresh page (${fresh})`,
+        peak === 0 && flat[0] > 0 && flat[0] === flat[1] && turned[0] < turned[1] - 20 && turned[1] === flat[1] &&
+        turned[0] === fresh[0] && turned[1] === fresh[1]);
+}
+
 // ---- deterministic: the same gestures, the same samples
 async function song() {
   const d = await device(null);
@@ -186,5 +213,40 @@ for (let i = 0; i < 3; i++) {
 }
 const ratio = best / 1000, max = +(process.env.BENCH_MAX || 0.5);
 check(`1 s of the heavy song (WAVE FLOAT BYTE chords + FLOAT KIT) in ${best.toFixed(1)} ms: ${(ratio * 100).toFixed(1)} % of real time`, ratio < max);
+/* ---- (v1.2 studiofix) JIANT Studio's recorder, RECORD > "JIANT emulator · stems (8 channels)": index.html's jiantEmu.tap
+   asks the worklet for { type: "tap", on } and gets "tap-chunk"s { at, planes: T1..T6, FX L, FX R, midi }. JIANT FM's
+   published emulator has neither (its page has no tap, its worklet ignores the message), so Studio records nothing
+   there ("The published emulator does not give stems"). This page keeps the contract: the worklet run as the browser
+   runs it (its processor, the port mocked), a piece played, the chunks' parts sounding and summing to what is heard */
+{
+  const page = fs.readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  check("the page: jiantEmu.tap asks the worklet ({ type: \"tap\" }) and hands its \"tap-chunk\"s on",
+        /tap: \(f\) =>/.test(page) && /postMessage\(\{ type: "tap", on: true \}\)/.test(page) && /m\.type === "tap-chunk"\) tapListeners\.forEach/.test(page));
+  let Proc = null;
+  const posted = [];
+  globalThis.currentTime = 0;
+  globalThis.AudioWorkletProcessor = class { constructor() { this.port = { postMessage: (m) => posted.push(m), onmessage: null }; } };
+  globalThis.registerProcessor = (name, c) => { if (name === "felucca") Proc = c; };
+  await import("./worklet.js?studio-tap");
+  const w = new Proc();
+  await w.onMessage({ type: "load", wasm: bytes, sectors: {}, master: 1023 });
+  const ex = w.ex;
+  ex.web_gen(6, 11, 60, 0);                              // TECHNO, a LOOP, then PLAY
+  const out = [[new Float32Array(128), new Float32Array(128)]];
+  for (let k = 0; k < 40; k++) w.process([], out);
+  ex.web_play(1);
+  await w.onMessage({ type: "tap", on: true });
+  const mixL = [];
+  for (let k = 0; k < 44100 * 2 / 128; k++) { w.process([], out); mixL.push(...out[0][0]); }
+  await w.onMessage({ type: "tap", on: false });
+  const ack = posted.find((m) => m.type === "tap"), chunks = posted.filter((m) => m.type === "tap-chunk");
+  const n = chunks.reduce((s, c) => s + c.planes[0].length, 0);
+  const pk = (a) => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  const live = Array.from({ length: 8 }, (_, c) => Math.max(...chunks.map((ch) => pk(ch.planes[c]))));
+  check(`the worklet's tap: on (stems ${ack && ack.stems}), ${chunks.length} chunks of 8 planes, ${n} samples in order`,
+        ack && ack.on && ack.stems && chunks.length >= 15 && chunks.every((c, i) => c.planes.length === 8 && (!i || c.at === chunks[i - 1].at + chunks[i - 1].planes[0].length)));
+  check(`.. the parts sound (T1..T6 peaks ${live.slice(0, 6).map((v) => v.toFixed(2)).join(" ")}) while the piece plays`,
+        live.slice(0, 6).filter((v) => v > 0.01).length >= 2 && pk(mixL) > 0.01);
+}
 console.log(fails ? `emu: ${fails} FAILED` : "emu: all ok");
 process.exit(fails ? 1 : 0);

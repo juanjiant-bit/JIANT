@@ -500,6 +500,43 @@ int main(void)
         bad += check("playing: 3 (STOP first)", rep[3] == 3u);
         song.playing = 0;
     }
+    {   /* (v1.2 studiofix) a public comment: "when I try to save my projects I get an index error". BYTE powers on into a
+           draft (RESTORE LAST OFF) and writes nothing; a flash with no whole song index (a new or erased device, one from
+           Felucca, an older JIANT's shorter index) refused every SAVE and DELETE ("SAVE INDEX ERROR") */
+        static const uint8_t del[4] = {2, 4, 0, 0};
+        static song_index_t fi_, ix;
+        song_index_t *fi = &fi_;
+        char nm[PROJ_NAME_LEN + 1u];
+        for (int old = 0; old < 3; old++) {
+            reset();
+            ui_prefs &= (uint8_t)~PREF_RESTORE_ON;
+            if (old == 1) {                                  /* a version 3 index (before VAR: 1832 bytes), song 2 with rows */
+                memset(&ix, 0, sizeof ix);
+                ix.magic = SONG_MAGIC; ix.version = 3; ix.cur = 0;
+                for (uint32_t s = 0; s < NSONG_IDX; s++) chain_defaults(&ix.rows[s]);
+                ix.rows[1].count = 2; ix.rows[1].row[0] = (chain_row_t){1, 4}; ix.rows[1].row[1] = (chain_row_t){2, 8};
+                st_save(OBJ_SONGIDX, &ix, (uint32_t)__builtin_offsetof(song_index_t, tvar));
+            }
+            song_draft = 0;
+            song_index_load(); song_index_boot(); song_boot_blank();
+            trk[0].step[0] = (step_t){{60}, 1, ST_NOTE, 0, 96, 0, 0};
+            if (old == 2) {
+                call(ED_PROJ_OP, del, 4);
+                bad += check("a draft on a flash with no song index: PROJ_OP DELETE 5 is done (was rc 2)", rep_n == 4u && rep[3] == 0u);
+                continue;
+            }
+            int rc = song_save_as(2, "FRESH");
+            int n = st_load(OBJ_SONGIDX, fi, sizeof *fi);
+            bad += check(old ? "a draft on a flash with a version 3 index: SAVE > PROJECT 3 saves (was SAVE INDEX ERROR)"
+                             : "a draft on a flash with no song index: SAVE > PROJECT 3 saves (was SAVE INDEX ERROR)",
+                         song_draft && rc == 0 && lib_scan(2, nm) && !strcmp(nm, "FRESH"));
+            bad += check(old ? "  .. the index written whole (version 4), song 2's rows of before kept"
+                             : "  .. the index written whole (version 4), the other songs' rows the defaults",
+                         n == (int)sizeof *fi && fi->magic == SONG_MAGIC && fi->version == SONG_IDX_V &&
+                         (old ? fi->rows[1].count == 2u && fi->rows[1].row[1].slot == 2u && fi->rows[1].row[1].bars == 8u
+                              : fi->rows[1].count == 0u));
+        }
+    }
     printf("backup test %s\n", bad ? "FAILED" : "passed");
     return bad != 0;
 }
