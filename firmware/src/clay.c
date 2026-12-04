@@ -114,7 +114,7 @@ static void clay_rec_put(uint32_t tr, const track_t *t, uint32_t code)
         return;
     s = clk_n + (clk_pos * 2u >= p ? 1u : 0u);
     clay_rec[tr][s % CLAY_RN] = (uint8_t)code;
-    if (s != clk_n)                                     /* (ahead: played now, not again when the loop gets there) */
+    if (s != st->rp)                                   /* Monitored live. Skip playback if this step is still due. */
         st->rk = (uint8_t)(s % CLAY_RN + 1u);
 }
 /* the recorded loop on the transport's 1/16, two bars round */
@@ -212,7 +212,7 @@ static __attribute__((noinline)) void clay_tick(uint32_t n)
             if ((int16_t)s1 == st->lastm[k]) continue;
             st->lastm[k] = (int16_t)s1;
             form_lit[tr] = (uint8_t)(form_lit[tr] & ~(1u << k));
-            if (c[CL_MF(k, 3u)] > 0 && (c[CL_MF(k, 0u)] || clay_sh(c[CL_MF(k, 1u)]) / 12u == FPG_HIT || clay_sh(c[CL_MF(k, 1u)]) / 12u == FPG_NOTE) && form_hit(eu, k, s1, seed))   /* (AMOUNT 0, or
+            if (!(playing && ((st->rm >> k) & 1u)) && c[CL_MF(k, 3u)] > 0 && (c[CL_MF(k, 0u)] || clay_sh(c[CL_MF(k, 1u)]) / 12u == FPG_HIT || clay_sh(c[CL_MF(k, 1u)]) / 12u == FPG_NOTE) && form_hit(eu, k, s1, seed))   /* (AMOUNT 0, or
                                                          * no DEST but a HIT's or a NOTE's: nothing struck, the drone clean) */
                 clay_strike(tr, t, st, k, clay_sh(c[CL_MF(k, 1u)]), (s1 & 3u) ? 90u : 127u);
         }
@@ -423,6 +423,12 @@ static void clay_unpack(const uint8_t *b, clay_t *c)
  * LATCH x2 /2 INV; the last seven the drone's degree. Each a card (clay_card). REC armed, the transport playing: the
  * gestures and the degrees recorded into the loop (clay_rec_put) */
 static const uint8_t CLAY_KMAP[27] = {0, 16, 1, 17, 2, 18, 3, 4, 19, 5, 20, 6, 7, 21, 8, 22, 9, 23, 10, 11, 32, 33, 34, 35, 36, 37, 38};
+static const char CLAY_BANK[] = "FM\0NOTES\0HITS\0WAVES\0GESTURES";
+static int clay_keys(const track_t *t)
+{
+    uint32_t tr = trk_index(t);
+    return clay_on(tr) && !(clay[tr][CL_RUN] & 2) && !drum_track(t);
+}
 static const uint8_t CLAY_KPG[5] = {FPG_FM, FPG_NOTE, FPG_HIT, FPG_TAB, FPG_GES};   /* (OCT -2 .. +2) */
 static void clay_kev(uint32_t tr, uint32_t kind, uint32_t a, uint32_t b, uint32_t held)
 {
@@ -487,7 +493,7 @@ static void clay_key(track_t *t, uint32_t k, uint32_t vel, int on)
 static __attribute__((noinline)) int clay_kb(uint32_t k, track_t *t, int op)
 {
     uint32_t tr = (uint32_t)(t - trk) % NTRK;
-    if (!clay_on(tr) || drum_track(t) || (op ? (clay[tr][CL_RUN] & 2) != 0 : kb_sn[k] != 0))
+    if (op ? !clay_keys(t) : (!clay_on(tr) || drum_track(t) || kb_sn[k] != 0))
         return func_kb(k, t, op);                       /* (funcplay: then FUNC's, the selected FUNC part's) */
     if (op == 1) { clay_key(t, k, KB_VEL(k), 1); kb_on[k] = 1; kb_sn[k] = 0; }
     else { kb_on[k] = 0; clay_key(t, k, 0, 0); }
