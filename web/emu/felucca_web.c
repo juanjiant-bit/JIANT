@@ -36,6 +36,7 @@
 #define UG_FUNC 1                        /* (v1.1b12) FUNC USER (usergen_func.c) built here: web_user_piece (not in the device's image yet) */
 
 static uint8_t nor[0x100000];            /* the SPI NOR (erased: 0xFF) */
+#define WT_XIP(off) (nor + (off))        /* (v1.3b5) the user wavetables, read in place as through the FM-1's XIP window */
 /* (studio) JIANT Studio records the emulator's MIDI OUT (usb.c midi_out_event queues it without a USB host) */
 static unsigned char web_mo_tap;
 #define USB_MIDI_TAP web_mo_tap

@@ -46,6 +46,7 @@ static uint32_t host_tick_dflt;                 /* (V10.33) TIMER4's ticks (the 
 #undef memcpy
 #undef memcmp
 static struct { volatile uint32_t notes, buttons; } fm1_in;
+#define WT_HOST 1                       /* (v1.3b5) the user wavetables read from a simulated NOR (wt_play.c WT_XIP) */
 #include "../firmware/src/core.h"
 #include "../firmware/src/engines.c"
 /* (V10.6o) DRUM-X's kit has no initializer any more (the firmware's power-on sets it): the host starts with the factory

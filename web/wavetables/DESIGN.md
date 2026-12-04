@@ -552,3 +552,24 @@ is the error in harmonics 1..20 only, the part the ear hears as roughness on the
 8. **Device-side management:** a read-only list plus delete on the device (≈0.8 KB), or Studio only?
 9. **Command numbers 100-105:** confirm JIANT FM does not use them (98 and 99 were checked in the 1.5 notes; 100+ was
    not).
+
+## 7. Phases 2 and 3 as built (BYTE v1.3b5)
+
+- **Storage** (`firmware/src/wt_store.c`, second code segment): 8 slots U1..U8; a table's 4,096 B of codes in an
+  *allocated* sector of 0xD0000..0xD7FFF (a free one, least erased: the commit is the switch), its 256-byte .jwt header
+  in the A/B directory at 0xDA000 / 0xDB000 (commit record type 65, then 8 headers, `sec[8] gen[8] ers[8]`). Every
+  table's CRC checked at power-on (damaged: listed, not played). The update loader writes only 0xC8000..0xCFFFF and the
+  app slot: tables survive updates (`tests/ldr_test.c`).
+- **Protocol** 1.7: 101 WT_LIST, 102 WT_BEGIN, 103 WT_DATA, 104 WT_END, 105 WT_OP, 106 WT_GET (web/EDITOR_PROTOCOL.md,
+  `firmware/src/editor_wt.c`); the payload the whole .jwt record. Studio: `web/fm1backup.js` wt* helpers, the
+  converter's "Send to FM-1 / emulator" and its device list (GET, rename, move, delete); the emulator answers over the
+  channel `jiant-wt` (`web/emu/index.html`). The full backup file gains `wavetables` (version 1 kept).
+- **Playback** (`firmware/src/wt_play.c`): WAVE A = 16..23 (U1..U8); `wf_build` makes a whole RAM frame a block from the
+  stored table (`wt_uframe`, = wt-core.js userFrame bit for bit, `wt_grid` = userGrid); `wt_uread` reads the flash where
+  WAVE has no frames. A slot missing, damaged or not the table the project was saved with (project block 'W' 'T': the
+  ids) shows `U3 ?` and plays the formula of its number (A's value % 16, as the firmware always read it). DRUM-W rows
+  16..23 and `wt(16..23)` from the headers' DRUM-W rows (+1,056 B pool). GEN and SOUND DICE never pick a user table.
+- **Tests**: `tests/wavetable_test.c` (directory, slots, CRC, protocol, power cuts, wear, map), `tests/wavetable_play_test.c`
+  (WAVE frames, direct reader, fallback, names, dice, DRUM-W, wt(), project ids), `test_wt.mjs` (the firmware's
+  wt_play.c and WAVE on the host firmware against the JS preview), `web/test_backup.mjs` (tables in backups, old
+  backups), `web/emu/editor_emu_test.mjs` (round trips against the emulator's firmware).

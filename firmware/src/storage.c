@@ -23,7 +23,7 @@
  * 0x97000..0x9EFFF, 0xA0000..0xDBFFF free (Felucca's user sample slots: JIANT's songs, docs/TONIC-SONG-PLAN.md 4d;
  * V10.6p: 0xC8000..0xD7FFF the drum sample bank's, FL_SAMPLES; v1.3b3: its first half 0xC8000..0xCFFFF the second code
  * segment, written by the update loader only (seg2.c, hal FL_SEG2_*, cut out of FL_STORE_OK), its second half
- * 0xD0000..0xD7FFF reserved for user wavetables, written by nothing yet),
+ * 0xD0000..0xD7FFF (v1.3b5) the user wavetables' frames, 0xDA000 / 0xDB000 their directory: wt_store.c),
  * user preset banks 0xDC000..0xDFFFF (upreset.c),
  * the user presets' FM6 patches (up_fm6.c, since 1.0.3): copy A 0x9F000, copy B 0xFE000; the autosave (project.c,
  * 1.2): A 0xE5000, B 0xE6000, above the OTA staging (0xE0000..0xE4FFF), in the margin the stock firmware's own update

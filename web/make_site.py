@@ -130,6 +130,7 @@ def main(pkg, version, out, prev=None):
         wt.mkdir(parents=True, exist_ok=True)
         for f in ("index.html", "wt-core.js", "wt-ui.js"):
             shutil.copy(HERE / "wavetables" / f, wt / f)
+        shutil.copy(HERE / "fm1backup.js", wt / "fm1backup.js")   # (v1.3b5) the device's tables: fm1backup.js's wt* helpers
     for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt", "fm1backup.js"):
         if (HERE / f).exists():
             shutil.copy(HERE / f, ed / f)

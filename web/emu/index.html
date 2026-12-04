@@ -518,6 +518,34 @@ try {
     } else { midiHeld = 0; midiBind(); }
   };
 } catch (_) {}
+/* (v1.3b5) JIANT Studio's wavetable converter (webapp/wavetables/, another page of this site, open beside this one) lists,
+   sends, reads, renames, moves and deletes this emulator's user wavetables as an FM-1's: its editor requests (101..106,
+   web/EDITOR_PROTOCOL.md) come over the channel "jiant-wt" and go to the firmware's own editor.c through a port into the
+   worklet ("edport", as the panels'); the reply goes back with the request's id. The tables live in the emulator's flash,
+   kept in this browser with the projects (worklet.js STORE_AREAS). { type: "who" } -> { type: "emulator", on } */
+try {
+  const wt = new BroadcastChannel("jiant-wt");
+  const wait = new Map();
+  let port = null, portOf = null, seq = 0;
+  const edport = () => {
+    if (port && portOf === node) return port;
+    const ch = new MessageChannel();
+    node.port.postMessage({ type: "edport", port: ch.port2 }, [ch.port2]);
+    port = ch.port1; portOf = node;
+    port.onmessage = (e) => { const m = e.data || {}, w = wait.get(m.seq); if (w) { wait.delete(m.seq); w(m); } };
+    port.start();
+    return port;
+  };
+  wt.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.type === "who") { wt.postMessage({ type: "emulator", on: !!node }); return; }
+    if (m.type !== "req" || !Array.isArray(m.req)) return;
+    if (!node) { wt.postMessage({ type: "rep", id: m.id, error: "off" }); return; }
+    const s = ++seq;
+    wait.set(s, (r) => wt.postMessage({ type: "rep", id: m.id, reply: r.reply, error: r.error, version: r.version }));
+    edport().postMessage({ seq: s, req: m.req });
+  };
+} catch (_) {}
 async function midiOn() {
   if (!navigator.requestMIDIAccess) return;
   try {

@@ -313,6 +313,94 @@ int main(void) {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
+/* (phase 3) the firmware's own frame build (firmware/src/wt_play.c, built alone: WT_PURE) against the JS preview: its
+ * MULAW table, its grid (wave_block's for a user table), its frames from a stored table (codes and gains in place, as
+ * through the FM-1's XIP window); then, with the host tests' headers there (build/gen), WAVE itself: the firmware's
+ * engine built for the host (tests/wavetable_play_test.c dump) plays a .jwt made here, its RAM frames dumped */
+function firmware(ok) {
+  let cc = "cc";
+  try { execFileSync(cc, ["--version"], { stdio: "ignore" }); } catch { console.log("wt: the firmware's reader (no cc)".padEnd(64), "skip"); return; }
+  const play = readFileSync(join(HERE, "../../firmware/src/wt_play.c"), "utf8");
+  const mu = play.slice(play.indexOf("WT_MU[128] = {") + 14, play.indexOf("};", play.indexOf("WT_MU[128] = {"))).split(",").map((v) => +v);
+  ok(mu.length === 128 && mu.every((v, c) => v === C.LUT[1][c + 128] && -v === C.LUT[1][128 - c]) && C.LUT[1][0] === -32768,
+     "wt: the firmware's MULAW table = wt-core.js LUT[1]");
+  const dir = mkdtempSync(join(tmpdir(), "wtfw-"));
+  try {
+    writeFileSync(join(dir, "fw.c"), `#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#define WT_PURE 1
+static uint8_t nor[0x100000];
+#define WT_XIP(off) (nor + (off))
+#include "wt_play.c"
+static int rd(void *p, size_t n) { return fread(p, 1, n, stdin) == n; }
+int main(void) {
+  int32_t kind;
+  while (rd(&kind, 4)) {
+    if (kind == 0) {            /* the MULAW table: 128 int16 */
+      rd(wt_mu, sizeof wt_mu);
+    } else if (kind == 1) {     /* wt_grid: base lo hi nb -> na g0 gs */
+      int32_t b, lo, hi, nb, g0, gs, na; rd(&b, 4); rd(&lo, 4); rd(&hi, 4); rd(&nb, 4);
+      na = (int32_t)wt_grid(b, lo, hi, (uint32_t)nb, &g0, &gs); fwrite(&na, 4, 1, stdout); fwrite(&g0, 4, 1, stdout); fwrite(&gs, 4, 1, stdout);
+    } else {                    /* wt_uframe: a .jwt record (its size, its bytes), pq -> 128 */
+      static uint8_t r[256 + 4096]; int32_t n, pq; int16_t out[128];
+      rd(&n, 4); rd(r, (size_t)n); rd(&pq, 4);
+      memcpy(nor + 0xDA100u + 3u * 256u, r, 256); memcpy(nor + 0xD0000u + 5u * 4096u, r + 256, (size_t)n - 256u);
+      wt_m.dir = 0xDA100u; wt_m.sec[3] = 5; wt_m.nf[3] = r[5]; wt_m.enc[3] = r[9]; wt_m.gf[3] = (uint8_t)(r[8] >> 2 & 1u);
+      wt_uframe(3, pq, out); fwrite(out, 2, 128, stdout);
+    }
+  }
+  return 0;
+}
+`);
+    execFileSync(cc, ["-O1", "-std=c99", "-Wall", "-Wno-unused-function", "-I", join(HERE, "../../firmware/src"), "-o", join(dir, "fw"), join(dir, "fw.c")]);
+    const R = C.rng(11), ri = (lo, hi) => lo + Math.floor(R() * (hi - lo + 1));
+    const parts = [], i32 = (...v) => parts.push(Buffer.from(Int32Array.from(v).buffer));
+    i32(0); parts.push(Buffer.from(Int16Array.from(mu).buffer));
+    const grids = [];
+    for (let k = 0; k < 300; k++) {
+      const base = ri(0, 127) << 8, lo = k % 7 === 0 ? base : Math.max(0, base - ri(0, 127 << 8)), hi = k % 7 === 0 ? base : Math.min(127 << 8, base + ri(0, 127 << 8));
+      i32(1, base, lo, hi, 0); grids.push(C.userGrid(base, lo, hi));
+    }
+    const builds = [];
+    for (let k = 0; k < 160; k++) {
+      const enc = k & 1, nf = [1, 2, 5, 17, 32][k % 5], codes = Int8Array.from({ length: nf * 128 }, () => ri(-128, 127));
+      const gains = k % 4 === 0 ? null : Uint8Array.from({ length: nf }, () => ri(0, 255));
+      const jwt = C.makeJwt({ name: `T${k}`, frames: nf, enc, flags: gains ? C.FL_GAIN : 0, codes, gains, dw: new Int8Array(132) });
+      const t = C.parseJwt(jwt), pq = k % 9 === 0 ? (k % 2 ? 127 << 8 : 0) : ri(-300, (127 << 8) + 300);
+      i32(2, jwt.length); parts.push(Buffer.from(jwt)); i32(pq);
+      builds.push(C.userFrame(C.decodeTable(t), nf, pq));
+    }
+    const out = execFileSync(join(dir, "fw"), { input: Buffer.concat(parts), maxBuffer: 1 << 26 });
+    let o = 0, bad = 0;
+    for (const g of grids) { const na = out.readInt32LE(o), g0 = out.readInt32LE(o + 4), gs = out.readInt32LE(o + 8); o += 12; if (na !== g.na || g0 !== g.g0 || gs !== g.gs) bad++; }
+    ok(!bad, "wt: the firmware's user grid (wt_play.c wt_grid) = wt-core.js userGrid");
+    bad = 0;
+    for (const b of builds) { const c = new Int16Array(out.buffer.slice(out.byteOffset + o, out.byteOffset + o + 256)); o += 256; if (!c.every((v, i) => v === b[i])) bad++; }
+    ok(!bad && o === out.length, "wt: the firmware's frame build (wt_play.c wt_uframe, from a .jwt in place) = the JS preview's");
+    /* WAVE itself, as the host tests build the firmware */
+    const root = join(HERE, "../..");
+    let gen = true;
+    try { readFileSync(join(root, "build/gen/felucca_tables.h")); } catch { gen = false; }
+    if (!gen) { console.log("wt: WAVE playing a .jwt (no build/gen: the host tests' headers)".padEnd(64), "skip"); return; }
+    execFileSync(cc, ["-std=gnu99", "-O1", "-w", "-I", join(root, "build/gen"), "-I", join(root, "firmware/src"), "-I", join(root, "tests"),
+                      "-o", join(dir, "play"), join(root, "tests/wavetable_play_test.c"), "-lm"]);
+    const fr = Array.from({ length: 32 }, (_, j) => Float64Array.from({ length: 128 }, (_, i) =>
+      0.8 * (Math.sin(TAU * i / 128) * (1 - j / 31) + (j / 31) * Math.sin(TAU * 3 * i / 128 + j * 0.2) * 0.7)));
+    let all = 0, cases = 0;
+    for (const [enc, pos, lfo] of [[C.ENCODE_SMOOTH, 70, 0], [C.ENCODE_SMOOTH, 64, 50], [{ ...C.ENCODE_PLAIN, enc: C.ENC_MULAW }, 20, 30], [{ ...C.ENCODE_SMOOTH, enc: C.ENC_MULAW }, 127, 63]]) {
+      const e = C.encodeTable(fr, { ...enc, rnd: C.rng(5) });
+      const jwt = C.makeJwt({ name: "E2E", frames: 32, enc: e.enc, flags: e.flags, codes: e.codes, gains: e.gains, dw: C.drumRows(fr) });
+      writeFileSync(join(dir, "t.jwt"), jwt);
+      const d = JSON.parse(execFileSync(join(dir, "play"), ["dump", join(dir, "t.jwt"), String(pos), String(lfo)], { env: { ...process.env, FVM_NO_COST: "1" } }).toString());
+      const g = C.userGrid(d.base, d.lo, d.hi), F = C.buildGrid(C.decodeTable(C.parseJwt(jwt)), 32, g);
+      cases++;
+      all += d.use && d.na === g.na && d.g0 === g.g0 && d.gs === g.gs && d.frames.length === g.na * 128 && d.frames.every((v, i) => v === F[i]) ? 1 : 0;
+    }
+    ok(all === cases, `wt: WAVE playing a .jwt on the host firmware: its RAM frames = the JS preview's grid, bit for bit (${all}/${cases})`);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
 /* the preview's voice: a grid over a moving POS, the block ramp, the read: what a voice plays, sample for sample */
 function voice(ok) {
   const fr = Array.from({ length: 32 }, (_, j) => Float64Array.from({ length: 128 }, (_, i) => Math.sin(TAU * i / 128 + j * 0.1) * (0.5 + j / 62)));
@@ -336,7 +424,11 @@ function page(ok) {
   const en = keys("EN"), es = keys("ES"), used = [...new Set([...html.matchAll(/data-t="(\w+)"/g)].map((m) => m[1]))];
   ok(en.length > 80 && en.join() === es.join(), "wt: the page: every word in English and Spanish");
   ok(used.every((k) => en.includes(k)), "wt: the page: every data-t has its words");
-  ok(/disabled data-t="bSendFm"/.test(html) && /disabled data-t="bSendEmu"/.test(html), "wt: the page: send to FM-1 / emulator shown disabled (phase 2)");
+  const emu = readFileSync(join(HERE, "../emu/index.html"), "utf8"), site0 = readFileSync(join(HERE, "../make_site.py"), "utf8");
+  ok(/id="sendfm" data-t="bSendFm"/.test(html) && /id="sendemu" data-t="bSendEmu"/.test(html) && !/disabled data-t="bSend/.test(html) &&
+     ["wtList", "wtWrite", "wtRead", "wtOp"].every((f) => ui.includes(`BK.${f}(`)) && /new BroadcastChannel\("jiant-wt"\)/.test(ui) &&
+     /new BroadcastChannel\("jiant-wt"\)/.test(emu) && /edport/.test(emu.slice(emu.indexOf('"jiant-wt"'))) &&
+     /fm1backup\.js", wt \/ "fm1backup\.js"/.test(site0), "wt: the page: send to the FM-1 / the emulator, list, read, rename, move, delete (phase 2)");
   const site = readFileSync(join(HERE, "../make_site.py"), "utf8"), land = readFileSync(join(HERE, "../landing/index.html"), "utf8");
   ok(/"index.html", "wt-core.js", "wt-ui.js"/.test(site) && /href="webapp\/wavetables\/"/.test(land) &&
      /webapp\/wavetables\//.test(readFileSync(join(HERE, "../emu/index.html"), "utf8")), "wt: the page: published (make_site.py), linked from home and the emulator");
@@ -350,6 +442,7 @@ export async function wtTests(ok) {
   jwt(ok, res);
   wavs(ok);
   reader(ok);
+  firmware(ok);
   voice(ok);
 }
 

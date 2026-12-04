@@ -29,9 +29,10 @@ enum { ED_VIS_SONG = 98, ED_VIS_TICK };                              /* v6: song
 /* (V10.6z3) the protocol's version, INFO's tag 43 02 major minor: 1.0 the stability contract (web/EDITOR_PROTOCOL.md
  * "Stability contract"): from it on only additive changes; a minor for each addition, a major never (a break) */
 #define ED_PROTO_MAJOR 1u
-#define ED_PROTO_MINOR 6u   /* (V10.6z5) 1.1: VEL (81); (V10.6z6) 1.2: VEL ops 4, 5 (the keys' velocity); 1.3: INFO's 'X';
+#define ED_PROTO_MINOR 7u   /* (V10.6z5) 1.1: VEL (81); (V10.6z6) 1.2: VEL ops 4, 5 (the keys' velocity); 1.3: INFO's 'X';
                              * 1.4: the UI push (43, WATCH bit 5); 1.5: VIS_SONG, VIS_TICK (98, 99: WATCH bit 7);
-                             * (BYTE v1.1b2) 1.6: JIANT Studio's, INFO 44 01 caps (ED_STUDIO_CAPS) */
+                             * (BYTE v1.1b2) 1.6: JIANT Studio's, INFO 44 01 caps (ED_STUDIO_CAPS); (v1.3b5) 1.7: the user
+                             * wavetables, WT_LIST .. WT_GET (101..106, editor_wt.c), INFO's 'T' */
 /* (1.6) INFO 'D' 44 01 caps, a bit each: 0 the project library (PROJ_LIST / PROJ_NAME / PROJ_OP, 95..97); 1 the whole
  * step (STEP_GET / TRACK_STEP flag 2: MICRO, LEN, DIV, EVERY, the components); 2 SONG ops 4, 5 (a row's scene, its
  * tracks' sources and variations); 3 the MOD matrix's AMT -128..127 (DESC says it too); 4 (bigtext) the special ids
@@ -550,6 +551,7 @@ static int ed_flash_stop(void)
 
 #include "editor_preferences.c"
 #include "editor_backup.c"
+#include "editor_wt.c"              /* (v1.3b5) the user wavetables (101..106) */
 #include "editor_menu.c"
 #include "editor_screen.c"          /* the screen mirror (78, 79) */
 
@@ -660,6 +662,10 @@ static void ed_info(void)
     ed_b(0x44); ed_b(1); ed_b(ED_STUDIO_CAPS);   /* (1.6) 'D': JIANT Studio's additions (ED_STUDIO_CAPS) */
     ed_b(0x43); ed_b(2); ed_b(ED_PROTO_MAJOR); ed_b(ED_PROTO_MINOR);   /* (V10.6z3) 'C': the protocol's version (the
                                                      * stability contract); before 'Y', which the web editor reads last */
+#if FELUCCA_FLASH
+    ed_b(0x54); ed_b(2); ed_b(WT_NS); ed_b(WT_MAXF);   /* (v1.3b5, 1.7) 'T': the user wavetables (101..106): the slots,
+                                                     * the frames a table at most */
+#endif
     ed_b(0x59); ed_b(1); ed_b(LYR_LEN - 1u);   /* (JIANT 0.8.5) 'Y': LYRIC (cmd 39), a track's lyric, at most 63 bytes */
 }
 
@@ -671,6 +677,9 @@ C2_FN static void ed_command(uint32_t cmd, const uint8_t *a, uint32_t na)
     int16_t *vp;
     const param_desc_t *d;
     if (ed_ui_handle(cmd, a, na)) { ed_send(); return; }
+#if FELUCCA_FLASH
+    if (ed_wt_handle(cmd, a, na)) { ed_send(); return; }   /* (v1.3b5) the user wavetables */
+#endif
     if (ed_menu_handle(cmd, a, na)) { ed_send(); return; }
     if (ed_screen_handle(cmd, a, na)) return;          /* (it sends its own reply: editor_screen.c) */
     switch (cmd) {
@@ -1158,8 +1167,8 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     uint32_t na = n - 4u;
     if (!ed_args_ok(cmd, a, na))
         return;
-    if (cmd >= ED_BACKUP_LIST && cmd <= ED_BACKUP_PUT)
-        autosave_hold();                                /* (a transfer: no autosave meanwhile, project.c) */
+    if ((cmd >= ED_BACKUP_LIST && cmd <= ED_BACKUP_PUT) || (cmd >= ED_WT_LIST && cmd <= ED_WT_GET))
+        autosave_hold();                                /* (a transfer: no autosave meanwhile, project.c; v1.3b5: a table's) */
     ed_begin(cmd);
     if (cmd == ED_INFO) { ed_info(); ed_send(); return; }
     if (ed_backup_handle(cmd, a, na)) { ed_send(); return; }

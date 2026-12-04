@@ -116,6 +116,9 @@ fieldset:disabled { opacity:.45; }
 .play button.key { min-width:64px; touch-action:none; }
 .ok { font:11px var(--body); color:var(--ok); }
 .soon { font:11px var(--body); color:var(--warn); }
+.devwrap { margin-top:14px; border-top:2px solid var(--line); padding-top:10px; }
+.devwrap .pl { font:10px var(--disp); letter-spacing:.06em; color:var(--acc); }
+tr.bad td.nm { color:var(--warn); }
 
 .secs { font:10px var(--disp); color:var(--dim); display:flex; gap:3px; align-items:center; }
 .secs i { display:inline-block; width:14px; height:14px; border:2px solid var(--line); }
@@ -179,8 +182,9 @@ footer { padding:0 24px 28px; color:var(--dim); font-size:12px; max-width:1400px
   </div>
 </header>
 <div class="sub">
-  <span class="seg" role="group" aria-label="Send to"><button type="button" aria-pressed="true" disabled>FM-1</button><button type="button" aria-pressed="false" disabled data-t="tEmu">Emulator</button></span>
-  <span class="dev"><b class="led off"></b><span data-t="devSoon">Sending tables: coming in the next firmware</span></span>
+  <span class="seg" id="tgtseg" role="group" aria-label="Send to"><button type="button" data-v="fm1" aria-pressed="true">FM-1</button><button type="button" data-v="emu" aria-pressed="false" data-t="tEmu">Emulator</button></span>
+  <button type="button" id="devbtn" data-t="bConnect">Connect</button>
+  <span class="dev"><b class="led off" id="devled"></b><span id="devstat">Not connected</span></span>
   <span class="dev" id="libchip"></span>
 </div>
 
@@ -278,13 +282,18 @@ footer { padding:0 24px 28px; color:var(--dim); font-size:12px; max-width:1400px
     <div class="warn" data-t="slotWarn">Projects will name the slot: moving a table to another slot changes what projects that use it play. DRUM-W and wt() reach U1..U8.</div>
     <div class="row">
       <button type="button" class="pri" id="savebtn" data-t="bSave">Save to library</button>
-      <button type="button" id="sendfm" disabled data-t="bSendFm">Send to FM-1</button>
-      <button type="button" id="sendemu" disabled data-t="bSendEmu">Send to emulator</button>
+      <button type="button" id="sendfm" data-t="bSendFm">Send to FM-1</button>
+      <button type="button" id="sendemu" data-t="bSendEmu">Send to emulator</button>
       <button type="button" id="jwtbtn" data-t="bJwt">Export .jwt</button>
       <button type="button" id="wavbtn" data-t="bWav">Export .wav (Serum)</button>
     </div>
-    <p class="soon" data-t="sendSoon">Send to the FM-1 or the emulator: coming in the next firmware.</p>
     <p class="status" id="status" role="status"></p>
+    <div class="devwrap" id="devwrap" hidden>
+      <div class="row"><span class="pl" id="devtitle">ON THE FM-1</span><span class="secs" id="devsecs"></span>
+        <button type="button" id="devrefresh" data-t="bRefresh">Refresh</button></div>
+      <div class="tablewrap"><table class="slots"><thead><tr><th data-t="tSlot">Slot</th><th data-t="tName">Name</th><th class="fmt" data-t="tFormat">Format</th><th class="fmt" data-t="tUse">In use</th><th></th></tr></thead><tbody id="devslots"></tbody></table></div>
+      <p class="soon" data-t="devHint">Sending stops playback (a short gap while the flash is written). A slot a project uses: projects saved with another table there show "U3 ?" and play its formula.</p>
+    </div>
   </div></section>
 </main>
 <footer><span data-t="foot">JIANT BYTE · free software (GPL-3.0) for the M-VAVE FM-1</span> · <a href="https://github.com/juanjiant-bit/JIANT-BYTE">GitHub</a></footer>

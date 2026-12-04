@@ -47,7 +47,7 @@ static const char *const WAVE_BANK[WAVE_NF] = {WB(0), WB(1), WB(2), WB(3), WB(4)
 #undef WB
 static const char *wave_text(uint32_t f) { fvm_bank_to(FVM_WAVE0 + f % WAVE_NF, fvm_tx); return fvm_tx; }   /* (the main loop's) */
 /* N_WAVEF: core.h PNE (v1.1b7) */
-_Static_assert(WAVE_NF == 16u, "WAVE: a name a formula (N_WAVEF's 16)");
+_Static_assert(WAVE_NF == 16u && WT_U0 == WAVE_NF, "WAVE: a name a formula (N_WAVEF's 16), then the user tables (wt_play.c)");
 /* (waveframes) and the spectral warps, drawn into the frames (wf_spec: nothing a sample): SMEAR each harmonic's level
  * smeared into the ones above it, SKEW the harmonics pulled up (the spectrum stretched, its fundamental kept), SHEPARD the
  * eight frames an octave's climb (POS round and round: endless), DISPERSE each harmonic delayed by its square (a chirp a
@@ -337,7 +337,7 @@ static int wf_comp(uint32_t tr, uint32_t fa, uint32_t fb, uint32_t b)
 }
 /* a step of the frames' drawing: 32 points of a frame (A's at its POS, B's at 0 and 127, SHEPARD's base at AMT), or a
  * frame through its spectral warp; the programs compiled first (a step each) */
-static void wf_build(uint32_t tr, wf_t *f, uint32_t kind, uint32_t amt, lofi_work_t *wk)
+static void wf_build(uint32_t tr, wf_t *f, uint32_t kind, uint32_t amt, lofi_work_t *wk, uint32_t us)
 {
     int16_t *F = comb_buf[tr];
     uint32_t sh = kind == WW_SHEP, bf = f->bf, fa = f->key & 15u, fb = f->key >> 4 & 15u, slot, i;
@@ -353,13 +353,19 @@ static void wf_build(uint32_t tr, wf_t *f, uint32_t kind, uint32_t amt, lofi_wor
     slot = bf < f->na ? bf : 6u + bf - f->na;
     pq = sh ? (int32_t)amt << 8 : bf < f->na ? f->g0 + (int32_t)bf * f->gs : bf > f->na ? 127 << 8 : 0;
     if (f->bc < 4u) {
-        int32_t st[FVM_MAXSTATE] = {0};
-        uint32_t T[FVM_BLK] = {0}, W[FVM_BLK], y[FVM_BLK], k = f->bc * FVM_BLK;
-        fvm_env_t e = {{T, W, 0, 0, 0}, {0}, st};
-        e.u[FU_AF] = (uint32_t)clamp(pq, 0, 127 << 8) * 516u >> 8;   /* (POS's FIX, as wt_get's) */
-        for (i = 0; i < FVM_BLK; i++) W[i] = (k + i) * (65536u / WF_N);
-        fvm_run(bf < f->na ? lofi_slot(tr) : &wave_prg_b[tr], &e, &wk->s, FVM_BLK, y);
-        for (i = 0; i < FVM_BLK; i++) F[slot * WF_N + k + i] = (int16_t)clamp((int32_t)y[i] >> 1, -32768, 32767);
+        if (us && bf < f->na) {                      /* (v1.3b5) a user table's frame: whole, from the stored two round
+                                                      * pq (wt_play.c; nothing compiled, one step) */
+            WT_FAR(wt_uframe)(us - 1u, pq, F + slot * WF_N);
+            f->bc = 3u;
+        } else {
+            int32_t st[FVM_MAXSTATE] = {0};
+            uint32_t T[FVM_BLK] = {0}, W[FVM_BLK], y[FVM_BLK], k = f->bc * FVM_BLK;
+            fvm_env_t e = {{T, W, 0, 0, 0}, {0}, st};
+            e.u[FU_AF] = (uint32_t)clamp(pq, 0, 127 << 8) * 516u >> 8;   /* (POS's FIX, as wt_get's) */
+            for (i = 0; i < FVM_BLK; i++) W[i] = (k + i) * (65536u / WF_N);
+            fvm_run(bf < f->na ? lofi_slot(tr) : &wave_prg_b[tr], &e, &wk->s, FVM_BLK, y);
+            for (i = 0; i < FVM_BLK; i++) F[slot * WF_N + k + i] = (int16_t)clamp((int32_t)y[i] >> 1, -32768, 32767);
+        }
         if (++f->bc < 4u || (kind && !sh && bf < f->na))
             return;
     } else
@@ -449,6 +455,7 @@ static void wave_block(track_t *t)
     uint32_t tr = (uint32_t)(t - trk) % NTRK, fa = (uint32_t)p[P_E0] % WAVE_NF, fb = (uint32_t)p[P_E4] % WAVE_NF;
     uint32_t warp = (uint32_t)clamp(p[P_E2], 0, WW_DISP), amt = (uint32_t)clamp(p[P_E3], 0, 127);
     uint32_t kind = warp >= WW_SMEAR ? warp : 0u, sh = warp == WW_SHEP, seq = wf_frames(p) >> 1, key = 0, na, nb = 0;
+    uint32_t us = wt_ua(p);                          /* (v1.3b5) A a user table it may play (wt_play.c): 1 .. 8 */
     wf_t *f = &wf[tr];
     int32_t base = clamp(p[P_E1], 0, 127) << 8, lo = 0, hi = 0, g0 = 0, gs = 0;
     wt_go[tr] = 3u;
@@ -473,16 +480,15 @@ static void wave_block(track_t *t)
             nb = 2u;
         if (sh) {
             na = 8u, gs = 16 << 8;
-        } else if (!kind && WF_LIN(fa)) {
+        } else if (!kind && !us && WF_LIN(fa)) {
             na = fa ? 2u : 1u, gs = fa ? 127 << 8 : 0;
-        } else if (hi > lo) {                        /* (on the knob: its frame the old table's) */
-            na = nb ? 6u : 8u;
-            gs = (hi - lo) / (int32_t)(na - 2u) + 1;
-            g0 = base - (base - lo + gs - 1) / gs * gs;
-        } else
-            na = 1u, g0 = base;
-        key = 0x80000000u | fa | fb << 4 | nb << 8 | kind << 10 | (kind ? amt : 0u) << 14 | na << 21;
-        if (f->key == key && !sh && (kind || !WF_LIN(fa))) {   /* (the grid drawn still serves: no drawing when the
+        } else                                       /* (on the knob: its frame the old table's; v1.3b5: a user table's
+                                                      * grid the same, wt_play.c) */
+            na = wt_grid(base, lo, hi, nb, &g0, &gs);
+        key = 0x80000000u | fa | fb << 4 | nb << 8 | kind << 10 | (kind ? amt : 0u) << 14 | na << 21 | wt_ukey(us);
+        if ((f->key ^ key) >> 25 & 63u)              /* (v1.3b5) a user table in or out: no table of the formula kept */
+            wt_key[tr][0] = 0;
+        if (f->key == key && !sh && (kind || us || !WF_LIN(fa))) {   /* (the grid drawn still serves: no drawing when the
                                                          * knob moves a little; on the knob when nothing moves it) */
             int32_t a = f->g0, b = f->g0 + (f->na - 1) * f->gs;
             if (a <= lo && b >= hi && f->gs <= 2 * gs + 512 && (gs || (f->gs ? !((base - a) % f->gs) : base == a)))
@@ -492,7 +498,7 @@ static void wave_block(track_t *t)
             wf_grid(t, f, tr, key, g0, gs);
         if (!f->ok && fvm_warm_tok) {                /* (one step a block, one part's) */
             fvm_warm_tok = 0;
-            wf_build(tr, f, kind, amt, &lofi_work[MC_CPU() & 1u]);
+            wf_build(tr, f, kind, amt, &lofi_work[MC_CPU() & 1u], us);
         }
     } else
         f->key = f->ok = 0;
@@ -551,6 +557,7 @@ static __attribute__((noinline)) void wave_part(track_t *t, voice_t *v, int32_t 
     int32_t pos = clamp(p[P_E1] + ((m->shape - (64 << 8)) >> 8), 0, 127);   /* (the matrix's SHAPE moves POS) */
     uint32_t inc = pitch_inc(clamp(m->pitch16, 0, 2047)), need_b = mix || warp == WW_FM;
     uint32_t nu = p[P_MORPH] > 0 ? (p[P_MORPH] == 1 ? 1u : 3u) : det ? 3u : 1u;   /* (waveframes: the formula's three at most) */
+    uint32_t us = wt_ua(p);                          /* (v1.3b5) A a user table: read from the flash (no frames here) */
     const fvm_prog_t *pa, *pb;
     wph_t wq;
     uint32_t W[WAVE_CH], T[WAVE_CH], ya[WAVE_CH], yb[WAVE_CH];
@@ -601,7 +608,10 @@ static __attribute__((noinline)) void wave_part(track_t *t, voice_t *v, int32_t 
                         for (k = 0; k < c; k++)
                             W[o + k] = (W[o + k] + (uint32_t)(((int32_t)yb[o + k] * (int32_t)amt) >> 7)) & 0xFFFFu;
                 }
-                (u ? fvm_run : formula_run)(pa, &ea, &wk->s, c, ya + o);   /* (waveframes: the formula as written;
+                if (us)                              /* (v1.3b5: the flash's, its end past the low RAM code's reach) */
+                    WT_FAR(wt_uread)(us - 1u, W + o, posa + o, c, ya + o);
+                else
+                    (u ? fvm_run : formula_run)(pa, &ea, &wk->s, c, ya + o);   /* (waveframes: the formula as written;
                                                      * a table is wave_fpart's) */
                 PROF_ADD(PQ_WVM, q1);
             }
@@ -900,8 +910,9 @@ static void wave_render_x(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             lofi_work_t *wk = &lofi_work[MC_CPU() & 1u];
             fvm_env_t e = {{0, 0, 0, 0, 0}, {0}, &v->s[6]};
             const fvm_prog_t *pa = wave_prog(lofi_slot(tr), &lofi_prg_id[tr], fa, wk);
-            F = lofi_prg_id[tr] == 0x100u + fa ? wt_get(tr, tr, 0, pa, fa, (uint32_t)p1 >> 8, 1u, &e, wk) : 0;   /* (c1fault:
-                                                         * a table of the formula asked for only, fvm_serve's) */
+            F = lofi_prg_id[tr] == 0x100u + fa && !wt_ua(p) ? wt_get(tr, tr, 0, pa, fa, (uint32_t)p1 >> 8, 1u, &e, wk) : 0;   /* (c1fault:
+                                                         * a table of the formula asked for only, fvm_serve's; v1.3b5: a
+                                                         * user table's frames being drawn: read from the flash, wave_part) */
         }
         if (F) {
             int32_t d = ((p1 - p0) << 8) / (int32_t)n, q0 = (p0 << 8) + d, q1 = p1 << 8, k = n > 1u ? (int32_t)n - 1 : 1;
@@ -928,7 +939,7 @@ static const engine_t ENG_WAVE = {
     .name = "WAVE",
     .page_title = {"WAVE", "OSC B"},
     .edit = {
-        {"A", F_ENUM, 0, WAVE_NF - 1u, 0, N_WAVEF},
+        {"A", F_ENUM, 0, WAVE_NF + WT_NS - 1u, 0, N_WAVEF},   /* (v1.3b5) 16 .. 23 the user tables U1 .. U8 */
         {"POS", F_PCT, 0, 127, 0, 0},
         {"WARP", F_ENUM, 0, WW_DISP, 0, N_WARP},
         {"AMT", F_PCT, 0, 127, 0, 0},

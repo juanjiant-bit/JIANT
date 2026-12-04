@@ -1426,3 +1426,52 @@ the panel to the mirror as well, which sends it on as `SCREEN_DATA` pushes. Firm
   moves all the time draws fewer frames a second. The sound does not wait (it runs in its interrupt). A whole screen of
   the UI is about 0.1 byte a pixel (a 240 x 150 page ~4 KB; `tests/editor_test.c` prints it); a fill of the whole
   screen ~130 bytes.
+
+## 1.7: user wavetables (101-106; BYTE v1.3b5)
+
+Numbers agreed with JIANT FM: **101 WT_LIST, 102 WT_BEGIN, 103 WT_DATA, 104 WT_END, 105 WT_OP, 106 WT_GET**;
+107-110 reserved. INFO carries `54 02 nslot maxframes` (`T`: `54 02 08 20` on BYTE, after the `C` tag, before `Y`) when the device has them; a
+firmware without them sends no reply to 101..106. Writes stop the transport first (≈50 ms audio gap per erase, as a
+save); they run on the main loop only. Every request has one reply with the same command byte. Conventions as the full
+backup (65-67): bytes 7-bit, `u32` = five 7-bit groups LSB first (the last ≤ 15), `u14` = two 7-bit groups LSB first,
+binary = pack7 (a mask byte, then up to 7 bytes' low 7 bits), at most 256 decoded bytes a piece.
+
+**The record** (the payload of BEGIN/DATA and GET) is the whole `.jwt` file, byte for byte
+(`web/wavetables/wt-core.js` makeJwt / parseJwt): a 256-byte header, then `frames × 128` int8 codes:
+
+```
+0   'JWT1'        4   version 1   5 frames (1..32 on BYTE)   6 log2len 7   7 bits 8   8 flags (b2 gains on)   9 enc (0 LINEAR, 1 MULAW)
+12  name[12] ASCII 0x20..0x7E (space padded)    24 crc32 LE of bytes 32..end (the table's id)    28 data bytes LE (frames × 128)
+32  int8 dw[4][33] (DRUM-W / wt() rows)    164 u8 gain[64] (255 none)    228 reserved    256 frames × 128 int8 codes
+```
+
+A 32-frame table is 4,352 B: **it does not fit a 4 KiB sector, so the device stores it split**: the 4,096 B of codes
+in one sector of 0xD0000..0xD7FFF, the 256-byte header (name, flags, enc, gains, DRUM-W rows, its CRC = the id) in the
+slot's entry of the A/B directory (0xDA000 / 0xDB000). A directory copy is a storage.c commit record (32 B, type 65,
+written last) then its payload from offset 256: 8 × 256 B headers (zeros: empty), then `sec[8]` (the slot's data
+sector 0..7, 0xFF none), `gen[8]` (u16 LE, +1 at every change of the slot), `ers[8]` (u32 LE, each sector's erases):
+2,112 B, one sector. A new table is written into a *free* sector (the least erased) and becomes the slot's when the new
+directory copy is committed, so a power cut leaves the old table or the new one; only with all eight slots full is a
+slot rewritten in its own sector (that one table lost on a cut, listed damaged). Sectors are allocated, not fixed per
+slot: MOVE and RENAME rewrite the directory only. WT_GET rebuilds the record from the two parts; the device checks the
+CRC end to end on END (the record's announced CRC-32, and the header's own CRC of bytes 32..end) and at every
+power-on (a table whose codes fail it is "damaged": not played).
+
+rc everywhere: 0 done, 1 a bad request, 2 the record's CRC or header wrong (nothing changed), 3 playing (could not
+stop), 4 the flash failed, 5 stale (no transfer, 10 s quiet, a USB reset, or the staging RAM reused by a save or a
+backup: begin again), 6 an empty slot.
+
+| Cmd | Request | Reply |
+| --- | --- | --- |
+| 101 WT_LIST | (none) | `1`, rc, nslot (8), nsec (8), free sectors, then per slot 25 bytes: state (0 empty, 1 a table, 2 damaged), frames, bits, enc, flags, used (1: the music playing names it), gen `u14`, id `u32`, name 12 bytes |
+| 102 WT_BEGIN | slot, size `u32` (256 + frames × 128), crc `u32` (CRC-32 of the whole record) | slot, rc. Stops the transport, erases a free sector (allow 1 s). |
+| 103 WT_DATA | slot, offset `u32`, pack7 (1..256 bytes) | slot, rc, next offset `u32`. Pieces in order from 0; bytes 0..255 are staged (the header), the rest programmed as they come. |
+| 104 WT_END | slot [, 1: abort] | slot, rc, id `u32`. Checks both CRCs, commits the directory. Abort: rc 0, nothing committed. |
+| 105 WT_OP | op 0 DELETE: slot · op 1 RENAME: slot, name 12 bytes · op 2 MOVE: slot, to (swapped with what `to` holds) | op, rc |
+| 106 WT_GET | slot, offset `u32`, count `u14` (1..256) | slot, rc, offset `u32`, count `u14`, pack7. A piece lies within the header (0..255) or within the codes (256..). |
+
+The device just selects the slots (WAVE A = U1..U8 after the 16 formulas, DRUM-W TABLE A/B, FUNC's `wt(16..23)`);
+managing them is Studio's. A project stores the ids of the tables it plays ('W' 'T' block): a slot holding another
+table (or none) shows `U3 ?` and plays the formula of its number. The full backup (65-67) is unchanged; Studio's backup
+file adds a `wavetables` array (`{slot, name, id, size, data: base64 record}`) read with 101/106 and restored with
+102-104 (web/fm1backup.js).

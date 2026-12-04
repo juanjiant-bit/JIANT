@@ -337,8 +337,8 @@ int main(void)
     n = request(ED_INFO, 0, 0);
     for (i = 0; i + 3u < n && !(r[i] == 0x44 && r[i + 1] == 1 && r[i + 3] == 0x43); i++)
         ;
-    ok("INFO: 44 01 caps right before 43 02 01 06", i + 7u <= n && r[i + 2] == ED_STUDIO_CAPS && r[i + 4] == 2 &&
-       r[i + 5] == 1 && r[i + 6] == 6);
+    ok("INFO: 44 01 caps right before 43 02 01 07", i + 7u <= n && r[i + 2] == ED_STUDIO_CAPS && r[i + 4] == 2 &&
+       r[i + 5] == 1 && r[i + 6] == 7);
     whole_step();
     song_rows();
     mod_amt();

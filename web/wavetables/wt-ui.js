@@ -13,9 +13,17 @@ const $ = (id) => document.getElementById(id);
 /* ---------------------------------------------------------------------------------------------------- words --- */
 const EN = {
   nHome: "Home", nInstall: "Install", nEditor: "Editor", nScreen: "Screen", nEmu: "Emulator", nRec: "Record", nWt: "Wavetables",
-  nPorts: "Other devices", tEmu: "Emulator", devSoon: "Sending tables: coming in the next firmware",
+  nPorts: "Other devices", tEmu: "Emulator", bConnect: "Connect", devNone: "Not connected", bRefresh: "Refresh", tUse: "In use",
+  devHint: "Sending stops playback (a short gap while the flash is written). A slot a project uses: projects saved with another table there show \"U3 ?\" and play its formula.",
+  devFm1: "ON THE FM-1", devEmu: "IN THE EMULATOR", devOk: "{n} · {v}", devTalk: "Connecting…", devOld: "{v}: this firmware has no user wavetables (BYTE v1.3b5 or later)",
+  devNoMidi: "No MIDI with SysEx here: {e}", devNoFm1: "No FM-1 answered: connect it by USB (or pair it), then Connect.",
+  devNoEmu: "No emulator answered: open the emulator (Studio › Emulator) in another tab and switch it ON.", devEmuOff: "The emulator is open but OFF: switch it ON.",
+  sending: "Sending to {s}… {p}%", sent: "{n} is in {s} ({w}).", reading: "Reading {s}… {p}%", got: "{s} read from the {w}: loaded here.",
+  devDel: "Delete {s} ({n}) on the {w}?", devDeleted: "{s} deleted on the {w}.", devRenamed: "Renamed on the {w}.", devMoved: "Moved on the {w}.",
+  devRep: "{s} on the {w} holds {n}: replace it?", devInUse: "the music playing uses it", damaged: "DAMAGED", get: "GET", yes: "yes",
+  wFm1: "FM-1", wEmu: "emulator", devErr: "{w}: {e}",
   eyebrow: "WAV to wavetable, in this browser",
-  lede: "Turn any recording into a wavetable for WAVE, DRUM-W and FUNC's wt(). Nothing is uploaded to a server: the sound stays on this computer. Save your tables here, export them, and send them to the FM-1 when the next firmware arrives.",
+  lede: "Turn any recording into a wavetable for WAVE, DRUM-W and FUNC's wt(). Nothing is uploaded to a server: the sound stays on this computer. Save your tables here, export them, and send them to the FM-1 or the emulator (U1..U8).",
   hSource: "Source", bLoad: "Load WAV", bRec: "Record mic", bStop: "Stop", bImport: "Import table", bDemo: "Demo sound",
   srcHint: "also: Serum .wav (2048 frames), single-cycle .wav, .jwt. Or drop a file here.",
   sPitch: "Pitch", sPeriod: "Period", sClarity: "Clarity", sRegion: "Region", sCycles: "Cycles",
@@ -31,7 +39,6 @@ const EN = {
   hOut: "Name, slot, save", cName: "Name", cSlot: "Slot", tSlot: "Slot", tName: "Name", tFormat: "Format", tSize: "Size",
   slotWarn: "Projects will name the slot: moving a table to another slot changes what projects that use it play. DRUM-W and wt() reach U1..U8.",
   bSave: "Save to library", bSendFm: "Send to FM-1", bSendEmu: "Send to emulator", bJwt: "Export .jwt", bWav: "Export .wav (Serum)",
-  sendSoon: "Send to the FM-1 or the emulator: coming in the next firmware.",
   foot: "JIANT BYTE · free software (GPL-3.0) for the M-VAVE FM-1",
   frame: "FRAME", frameN: "FRAME {n} (NEIGHBOURS FAINT)", found: "{a} found, {b} taken", empty: "empty", free: "free", replace: "replace",
   lib: "LIBRARY {n} / 8 · IN THIS BROWSER", libMem: "LIBRARY {n} / 8 · THIS PAGE ONLY",
@@ -47,9 +54,17 @@ const EN = {
 };
 const ES = {
   nHome: "Inicio", nInstall: "Instalar", nEditor: "Editor", nScreen: "Pantalla", nEmu: "Emulador", nRec: "Grabar", nWt: "Wavetables",
-  nPorts: "Otros equipos", tEmu: "Emulador", devSoon: "Mandar tablas: llega en el próximo firmware",
+  nPorts: "Otros equipos", tEmu: "Emulador", bConnect: "Conectar", devNone: "Sin conectar", bRefresh: "Actualizar", tUse: "En uso",
+  devHint: "Mandar para la reproducción (un corte breve mientras se escribe la flash). Una ranura que usa un proyecto: los proyectos guardados con otra tabla ahí muestran \"U3 ?\" y tocan su fórmula.",
+  devFm1: "EN EL FM-1", devEmu: "EN EL EMULADOR", devOk: "{n} · {v}", devTalk: "Conectando…", devOld: "{v}: este firmware no tiene wavetables de usuario (BYTE v1.3b5 o posterior)",
+  devNoMidi: "No hay MIDI con SysEx acá: {e}", devNoFm1: "Ningún FM-1 respondió: conectalo por USB (o emparejalo) y tocá Conectar.",
+  devNoEmu: "Ningún emulador respondió: abrí el emulador (Studio › Emulador) en otra pestaña y encendelo.", devEmuOff: "El emulador está abierto pero APAGADO: encendelo.",
+  sending: "Mandando a {s}… {p}%", sent: "{n} está en {s} ({w}).", reading: "Leyendo {s}… {p}%", got: "{s} leída del {w}: cargada acá.",
+  devDel: "¿Borrar {s} ({n}) en el {w}?", devDeleted: "{s} borrada en el {w}.", devRenamed: "Nombre cambiado en el {w}.", devMoved: "Movida en el {w}.",
+  devRep: "{s} en el {w} tiene {n}: ¿reemplazarla?", devInUse: "la música que suena la usa", damaged: "DAÑADA", get: "TRAER", yes: "sí",
+  wFm1: "FM-1", wEmu: "emulador", devErr: "{w}: {e}",
   eyebrow: "De WAV a wavetable, en este navegador",
-  lede: "Convertí cualquier grabación en una wavetable para WAVE, DRUM-W y wt() de FUNC. No se sube nada a ningún servidor: el sonido se queda en esta compu. Guardá tus tablas acá, exportalas y mandalas al FM-1 cuando llegue el próximo firmware.",
+  lede: "Convertí cualquier grabación en una wavetable para WAVE, DRUM-W y wt() de FUNC. No se sube nada a ningún servidor: el sonido se queda en esta compu. Guardá tus tablas acá, exportalas y mandalas al FM-1 o al emulador (U1..U8).",
   hSource: "Fuente", bLoad: "Cargar WAV", bRec: "Grabar mic", bStop: "Parar", bImport: "Importar tabla", bDemo: "Sonido de prueba",
   srcHint: "también: .wav de Serum (cuadros de 2048), .wav de un ciclo, .jwt. O soltá un archivo acá.",
   sPitch: "Altura", sPeriod: "Período", sClarity: "Claridad", sRegion: "Región", sCycles: "Ciclos",
@@ -65,7 +80,6 @@ const ES = {
   hOut: "Nombre, ranura, guardar", cName: "Nombre", cSlot: "Ranura", tSlot: "Ranura", tName: "Nombre", tFormat: "Formato", tSize: "Tamaño",
   slotWarn: "Los proyectos nombran la ranura: mover una tabla a otra ranura cambia lo que suenan los proyectos que la usan. DRUM-W y wt() llegan a U1..U8.",
   bSave: "Guardar en la biblioteca", bSendFm: "Mandar al FM-1", bSendEmu: "Mandar al emulador", bJwt: "Exportar .jwt", bWav: "Exportar .wav (Serum)",
-  sendSoon: "Mandar al FM-1 o al emulador: llega en el próximo firmware.",
   foot: "JIANT BYTE · software libre (GPL-3.0) para el M-VAVE FM-1",
   frame: "CUADRO", frameN: "CUADRO {n} (VECINOS TENUES)", found: "{a} encontrados, {b} tomados", empty: "vacía", free: "libre", replace: "reemplazar",
   lib: "BIBLIOTECA {n} / 8 · EN ESTE NAVEGADOR", libMem: "BIBLIOTECA {n} / 8 · SOLO ESTA PÁGINA",
@@ -468,7 +482,7 @@ function renderSegs() {
 function renderAll() {
   renderSegs(); renderStats(); renderPos();
   drawOverview(); drawStack(); drawFrame(); drawRows();
-  renderLib();
+  renderLib(); renderDev();
 }
 function say(msg, err = false) { $("status").textContent = msg; $("status").classList.toggle("err", err); }
 
@@ -547,6 +561,120 @@ function download(bytes, name, type) {
   const a = document.createElement("a");
   a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/* ------------------------------------------------------------------------- the FM-1 and the emulator (v1.3b5) --- */
+/* the device's user wavetables (editor protocol 1.7, web/EDITOR_PROTOCOL.md: WT_LIST .. WT_GET) through fm1backup.js's
+ * helpers (wtList, wtWrite, wtRead, wtOp): the FM-1 over Web MIDI (transfer.js's connection: its port, its INFO, one
+ * request at a time), or the emulator open in another tab of this site (its channel "jiant-wt", emu/index.html) */
+const BK = await import("./fm1backup.js").catch(() => import("../fm1backup.js"));
+const D = { target: "fm1", side: null, list: null, busy: false, name: "", version: "", stat: ["devNone", {}], on: false };
+const where = () => t(D.target === "emu" ? "wEmu" : "wFm1");
+function emuSide(timeout = 5000) {
+  const ch = new BroadcastChannel("jiant-wt"), wait = new Map();
+  let id = 0;
+  ch.onmessage = (e) => { const m = e.data || {}, w = wait.get(m.id); if (m.type === "rep" && w) { wait.delete(m.id); clearTimeout(w.tm); w.done(m); } };
+  return {
+    kind: "emu",
+    close: () => ch.close(),
+    request: ([cmd, args], o = {}) => new Promise((res, rej) => {
+      const k = ++id, tm = setTimeout(() => { wait.delete(k); const e = new Error(t("devNoEmu")); e.timeout = true; rej(e); }, Math.max(o.timeout || 0, timeout));
+      wait.set(k, { tm, done: (m) => (m.reply ? res(m.reply) : rej(new Error(m.error === "off" ? t("devEmuOff") : m.error || t("devNoEmu")))) });
+      ch.postMessage({ type: "req", id: k, req: [cmd, ...args] });
+    }),
+  };
+}
+async function connect(target = D.target) {
+  if (D.side) { try { D.side.close?.(); } catch (_) {} }
+  D.side = null; D.list = null; D.target = target;
+  devSay("devTalk");
+  if (target === "emu") {
+    const side = emuSide();
+    const info = await side.request([1, []], { timeout: 3000 });
+    D.version = String.fromCharCode(...info.slice(0, Math.max(0, info.indexOf(0)))) || "WEB"; D.name = t("wEmu");
+    D.side = side;
+  } else {
+    let access;
+    try { access = await navigator.requestMIDIAccess({ sysex: true }); } catch (e) { throw new Error(t("devNoMidi", { e: e.message || e })); }
+    const X = await import("../../emu/transfer.js").catch(() => import("../emu/transfer.js"));
+    let c;
+    try { c = await X.sharedFM1(access, { fresh: true }); } catch (_) { throw new Error(t("devNoFm1")); }
+    D.side = c.side; D.version = c.info.version; D.name = c.name;
+  }
+  try { D.list = await BK.wtList(D.side.request); }
+  catch (e) { const s = D.side; D.side = null; try { s.close?.(); } catch (_) {} throw new Error(t("devOld", { v: D.version })); }
+  devSay("devOk", { n: D.name, v: D.version }, true);
+}
+async function devList() { D.list = await BK.wtList(D.side.request); renderDev(); }
+function devSay(k, v = {}, on = false) { D.stat = [k, v]; D.on = on; renderDev(); }
+async function devJob(fn) {
+  if (D.busy) return;
+  D.busy = true; renderDev();
+  try { await fn(); }
+  catch (e) { say(t("devErr", { w: where(), e: e.message || e }), true); if (!D.side) devSay("devNone"); }
+  finally { D.busy = false; renderDev(); }
+}
+async function ensure(target) {
+  if (!D.side || D.target !== target) await connect(target);
+}
+async function sendTo(target) {
+  const b = currentJwt();
+  if (!b) { say(t("nothing"), true); return; }
+  await devJob(async () => {
+    await ensure(target);
+    const s = `U${S.slot + 1}`, cur = D.list && D.list.slots[S.slot];
+    if (cur && cur.state && !confirm(t("devRep", { s, w: where(), n: cur.name || s }))) return;
+    let done = 0;
+    await BK.wtWrite(D.side.request, S.slot, b, (n) => { done += n; say(t("sending", { s, p: Math.round(done * 100 / b.length) })); });
+    await devList();
+    say(t("sent", { n: C.cleanName($("name").value) || "TABLE", s, w: where() }));
+  });
+}
+function renderDev() {
+  const box = $("devwrap"), l = D.list;
+  $("devstat").textContent = t(D.stat[0], D.stat[1]);
+  $("devled").className = "led" + (D.on && D.side ? "" : " off");
+  $("tgtseg").querySelectorAll("button").forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.v === D.target)); b.disabled = D.busy; });
+  for (const id of ["devbtn", "sendfm", "sendemu", "devrefresh"]) $(id).disabled = D.busy;
+  box.hidden = !D.side || !l;
+  if (box.hidden) return;
+  $("devtitle").textContent = t(D.target === "emu" ? "devEmu" : "devFm1");
+  $("devsecs").textContent = `${l.nsec - l.free} / ${l.nsec}`;
+  const tb = $("devslots");
+  tb.innerHTML = "";
+  for (const s of l.slots) {
+    const tr = document.createElement("tr"), u = `U${s.slot + 1}`;
+    tr.className = (s.state ? "used" : "empty") + (s.state === 2 ? " bad" : "") + (s.slot === S.slot ? " tgt" : "");
+    tr.innerHTML = `<td class="u">${u}</td><td class="nm"></td><td class="fmt dim"></td><td class="fmt dim"></td><td class="act"></td>`;
+    tr.querySelector(".nm").textContent = !s.state ? t("empty") : s.state === 2 ? `${s.name || u} · ${t("damaged")}` : s.name || u;
+    tr.querySelectorAll(".fmt")[0].textContent = s.state ? fmtOf({ frames: s.frames, bits: s.bits, flags: s.flags, enc: s.enc }) : "";
+    tr.querySelectorAll(".fmt")[1].textContent = s.used ? t("yes") : "";
+    if (s.used) tr.title = t("devInUse");
+    const act = tr.querySelector(".act");
+    const btn = (label, title, fn, cls = "") => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.title = title; b.disabled = D.busy; if (cls) b.className = cls; b.onclick = (ev) => { ev.stopPropagation(); fn(); }; act.append(b); return b; };
+    const other = (k) => l.slots[k];
+    btn("↑", t("up"), () => devJob(async () => { await BK.wtOp(D.side.request, "move", s.slot, s.slot - 1); if (S.slot === s.slot) S.slot--; await devList(); say(t("devMoved", { w: where() })); })).disabled = D.busy || s.slot === 0 || (!s.state && !other(s.slot - 1).state);
+    btn("↓", t("down"), () => devJob(async () => { await BK.wtOp(D.side.request, "move", s.slot, s.slot + 1); if (S.slot === s.slot) S.slot++; await devList(); say(t("devMoved", { w: where() })); })).disabled = D.busy || s.slot === l.nslot - 1 || (!s.state && !other(s.slot + 1).state);
+    if (s.state) {
+      btn(t("get"), t("get"), () => devJob(async () => {
+        let done = 0;
+        const r = await BK.wtRead(D.side.request, s.slot, (n) => { done += n; say(t("reading", { s: u, p: Math.round(done * 100 / (256 + s.frames * 128)) })); });
+        const j = C.parseJwt(r);
+        setJwt(j.name || u, j); S.src.chip = `${u} · ${t(D.target === "emu" ? "wEmu" : "wFm1")} · ` + S.src.chip;
+        $("name").value = j.name; renderAll(); say(t("got", { s: u, w: where() }));
+      })).disabled = D.busy || s.state !== 1;
+      btn(t("ren"), t("ren"), () => {
+        const nm = C.cleanName(prompt(t("askName"), s.name) || "");
+        if (nm) devJob(async () => { await BK.wtOp(D.side.request, "rename", s.slot, nm); await devList(); say(t("devRenamed", { w: where() })); });
+      });
+      btn(t("del"), t("del"), () => {
+        if (confirm(t("devDel", { s: u, n: s.name || u, w: where() })))
+          devJob(async () => { await BK.wtOp(D.side.request, "delete", s.slot); await devList(); say(t("devDeleted", { s: u, w: where() })); });
+      }, "del");
+    }
+    tr.onclick = () => { S.slot = s.slot; renderLib(); renderDev(); };
+    tb.append(tr);
+  }
 }
 
 /* ---------------------------------------------------------------------------------------- the preview synth --- */
@@ -723,6 +851,11 @@ function wire() {
     await libPut(S.slot, { name, jwt: b });
     say(t("saved", { s: `U${S.slot + 1}` })); renderLib();
   };
+  $("sendfm").onclick = () => sendTo("fm1");
+  $("sendemu").onclick = () => sendTo("emu");
+  $("devbtn").onclick = () => devJob(() => connect(D.target));
+  $("devrefresh").onclick = () => devJob(devList);
+  seg("tgtseg", (v) => { if (D.busy || v === D.target) return; if (D.side) { try { D.side.close?.(); } catch (_) {} } D.side = null; D.list = null; D.target = v; devSay("devNone"); });
   $("jwtbtn").onclick = () => { const b = currentJwt(); if (b) download(b, `${fileBase($("name").value)}.jwt`, "application/octet-stream"); else say(t("nothing"), true); };
   $("wavbtn").onclick = () => { if (!S.enc) { say(t("nothing"), true); return; } download(C.serumWav(S.enc.decoded, nfOf()), `${fileBase($("name").value)}.wav`, "audio/wav"); };
   let rz = 0;
