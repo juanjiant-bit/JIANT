@@ -22,6 +22,8 @@ static void ce_setup(const ce_eng_t *e, int pluck)
     if (pluck) { trk[0].p[P_SUS] = 0; trk[0].p[P_DEC] = 30; }
     clay_defaults(clay[0]); song.master_q12 = 4096; song.g[G_BPM] = 120; frames(8);
     for (unsigned m = 0; m < 4u; m++) { clay[0][CL_MF(m, 3u)] = 0; clay[0][CL_MF(m, 2u)] = 0; }
+    song.g[G_RSIZE] = 64;   /* (FM V10.8.81, v1.3b4) ROOM's tail about V10.8.80's at its SIZE 90 (the room grows with SIZE now: at 90 its tail filled the gaps between the hits and the zero crossings measured below) */
+    rev_clear(); fx.rm_ph = 0; for (unsigned m = 0; m < 4u; m++) fx.rm_m[m] = fx.rm_t[m] = 0;   /* (its noise: the same render twice the same) */
     rng_state = 0x1234567u; clay_rng = 1u; dx_mot_rng = 0x9E3779B9u; mod_seed = 0x2545F491u;               /* (the same render twice the same) */
 }
 static void ce_play(double *y)
@@ -100,7 +102,11 @@ int main(int argc, char **argv)
              * phase: DRONE and PITCH reach it as its note); SHAPE shown (WAVE: its POS, MATH: VAR, USER
              * and a kit none); 3 of the 8 knobs at least (a knob may be a choice that sounds alike in this sound: a
              * table's POS, WARP's AMT with WARP off, B with MIX 0) */
-            unsigned kn = 0; double th = 0.08 + 1.5 * fl;
+            unsigned kn = 0; double th = drum ? 0.05 + fl : 0.08 + 1.5 * fl;   /* (v1.3b4, FM V10.8.81's ROOM: a kit's own
+                                                         * chance, fl ~0.25, once over a small margin, not x1.5: the old
+                                                         * ROOM's colour had lifted DRUM-W's CUTOFF to 0.53, now 0.34, with
+                                                         * no reverb at all 0.23 against fl 0.16; the modulators reach it
+                                                         * as before, the measure is the reverb's) */
             for (unsigned d = 4; d < 12u; d++) kn += dd[d] > th;
             ok &= (drum || func || dd[0] > th) && dd[1] > th && dd[3] > th * (drum ? 0.6 : 0.75) && kn >= (func ? 2u : 3u);   /* (BYTE 0.17: FUNC's WAVE
                                                          * no knob, its SONG's drums after 8 beats: A and D. FM V10.8.40:
