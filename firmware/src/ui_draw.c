@@ -1104,7 +1104,7 @@ static const uint8_t HELP_K[] = {250, 251, 252, 253, 254, GR_BROWSE, GR_FOCUS, G
 #define HELP_S_TEXT "HOME+SELECT DICE  HOME+PRESETS BPM\0" \
     "HOME+PRESETS BPM  HOME+SELECT GEN\0" \
     "OCT+ A PIECE  OCT- BACK\0" \
-    "LIFE 0 STILL  LINES: WHO MOVES WHOM\0" \
+    "ALL 0 OFF  LINES: WHO MOVES WHOM\0" \
     "GLO+BLACK KEYS MUTE  GLO+WHITE SOLO\0" \
     "OCT+ LOAD  OCT- CLOSE  REC FAVORITE\0" \
     "PICK A KNOB AND WHAT MOVES IT\0" \
@@ -1218,7 +1218,7 @@ static __attribute__((noinline)) void draw_crumbs(int32_t y, uint16_t fg, uint16
     }
 }
 /* (bigtext, as JIANT FM V10.8.65 knob_line) the knob just turned said whole on the footer a moment, its page's name first:
- * "LFO RATE 1.24 HZ", "GLOBAL BPM 121 BPM", HOME > LIFE "LIFE NUM 65 %" (its label alone where it is the page's name;
+ * "LFO RATE 1.24 HZ", "GLOBAL BPM 121 BPM", HOME > LIFE "LIFE STEREO 40 %" (its label alone where it is the page's name;
  * the cards keep their short labels); not while a step is held, the menu or a dialog is open; 0: none */
 static __attribute__((noinline)) int knob_line(char *s)
 {
@@ -1377,11 +1377,12 @@ static void draw_columns(void)
         }
         return;
     }
-    if (home_life()) {                                  /* (V10.7.34) HOME's LIFE: LIFE PULSE COLOR LINK (life.c) */
+    if (home_life()) {                                  /* (V10.7.34) HOME's LIFE; (v1.3b6) JIANT FM's FILTER TIMBRE STEREO FX
+                                                         * (life.c), a knob at 0 dim (it does nothing) */
         for (c = 0; c < 4u; c++) {
             fmt_int(val, life_v[c]);
-            draw_column(c, LIFE_NM[c], val, "%", c && !life_v[LIFE_AMT] ? T_DIM : VAL(c), life_v[c] * 10,
-                        c == 0u ? ICON_MOD : c == 1u ? ICON_ENV : c == 2u ? ICON_CUTOFF : ICON_MIX);
+            draw_column(c, LIFE_NM[c], val, "%", !life_v[c] ? T_DIM : VAL(c), life_v[c] * 10,
+                        c == 0u ? ICON_CUTOFF : c == 1u ? ICON_SHAPE : c == 2u ? ICON_PAN : ICON_REVERB);
         }
         return;
     }

@@ -231,7 +231,7 @@ static void ui_power_on(void)
     life_defaults(); voice_limits_default();                              /* (V10.7.34) LIFE as main.c's power-on (LIFE=a: its amount) */
     ott_defaults();                                                   /* (BYTE ott) OTT off, as main.c's */
     fx_gt[0] = fx_gt[1] = 0;                                          /* (v1.1b7) GATE off, as the device's LOWBUF */
-    life_v[LIFE_AMT] = (int16_t)(getenv("LIFE") ? atoi(getenv("LIFE")) : HOST_LIFE);   /* (hostsim.c HOST_LIFE) */
+    life_v[LIFE_TIMBRE] = (int16_t)(getenv("LIFE") ? atoi(getenv("LIFE")) : HOST_LIFE);   /* (hostsim.c HOST_LIFE) */
     life_reset();
     load_depth++;
     for (i = 0; i < NTRK; i++) {
@@ -2178,7 +2178,7 @@ static int test_init_system(void)
         project_capture(&now);
         ok2 = !ui.confirm && msg_is("PROJECT CLEARED") && song.g[G_TUNE] == 5 && song.g[G_CLOCK] == 1;   /* (the setup stays) */
         now.g[G_TUNE] = ref.g[G_TUNE]; now.g[G_CLOCK] = ref.g[G_CLOCK]; now.sel = ref.sel; now.sum = ref.sum;
-        ok2 &= life_v[LIFE_AMT] == LIFE_DEF && life_v[LIFE_N] == LIFE_TDEF;   /* (V10.7.34) LIFE as the firmware's power-on */
+        ok2 &= life_v[LIFE_TIMBRE] == 0 && life_v[LIFE_N] == LIFE_TDEF;   /* (V10.7.34) LIFE as the firmware's power-on */
         memcpy(now.life, ref.life, sizeof now.life);            /* (.. the tests' power-on: HOST_LIFE 0) */
         for (k = 0; k < NTRK; k++) {                            /* (an empty step keeps its note value: a rest) */
             ok2 &= seq_is_empty(&trk[k]);
@@ -12225,21 +12225,21 @@ static int test_lz_home(void)
     press(B_HOME); frame();                                         /* a HOME tap on GEN: round to LIFE (V10.7.34) */
     ok &= !ui.confirm && ui.home && home_level() == 3u && home_life() && !home_macros() && lz_tab_lit(0) &&
           lz_crumb_is("HOME \xB7 LIFE \xB7 LIFE") && lz_count_is("1/10");
-    {   /* (V10.7.34) LIFE's four: LIFE FILTER PITCH FX (life.c), the macros and the sound untouched */
+    {   /* (V10.7.34) LIFE's four: (v1.3b6, JIANT FM's) FILTER TIMBRE STEREO FX (life.c), the macros and the sound untouched */
         int16_t l0[4], e = TSEL->p[ENGINES[TSEL->eng_req]->knob[0]];
         uint8_t m0[4];
         life_defaults(); voice_limits_default();                            /* (the firmware's power-on: LIFE on; the tests' HOST_LIFE 0) */
         memcpy(l0, life_v, sizeof l0);
         memcpy(m0, macro_v, sizeof m0);
-        ok &= l0[LIFE_AMT] == LIFE_DEF && !strncmp(ui.col[0], "LIFE|", 5) && !strncmp(ui.col[1], "FILTER|", 7) &&
-              !strncmp(ui.col[2], "PITCH|", 6) && !strncmp(ui.col[3], "FX|", 3);
+        ok &= !l0[LIFE_FILTER] && !l0[LIFE_TIMBRE] && !l0[LIFE_STEREO] && !l0[LIFE_FX] && !strncmp(ui.col[0], "FILTER|", 7) &&
+              !strncmp(ui.col[1], "TIMBRE|", 7) && !strncmp(ui.col[2], "STEREO|", 7) && !strncmp(ui.col[3], "FX|", 3);
         for (c = 0; c < 4u; c++) { turn(EN_K1 + c, 2); frame(); }
         for (c = 0; c < 4u; c++) ok &= life_v[c] == l0[c] + 2;
         turn(EN_K1, -300); frame();
-        ok &= life_v[LIFE_AMT] == 0 && strstr(ui.col[0], "|0|") != 0;
+        ok &= life_v[LIFE_FILTER] == 0 && strstr(ui.col[0], "|0|") != 0;
         ok &= !memcmp(m0, macro_v, sizeof m0) && TSEL->p[ENGINES[TSEL->eng_req]->knob[0]] == e;
         memcpy(life_v, l0, sizeof l0);
-        life_v[LIFE_AMT] = HOST_LIFE;
+        life_v[LIFE_TIMBRE] = HOST_LIFE;
     }
     turn(EN_SELECT, 1); frame();                                    /* SELECT right: MACROS */
     ok &= home_macros() && lz_count_is("2/10");

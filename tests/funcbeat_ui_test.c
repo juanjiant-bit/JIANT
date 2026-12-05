@@ -8,7 +8,7 @@ int main(void){
  ui_power_on();song.sel=0;select_engine(ENGI_FUNC);frame();int32_t out[2*CTL];for(unsigned j=0;j<16;j++)mix_block(out,CTL);
  TSEL->p[P_E7]=0;TSEL->p[P_E0]=4;lyr_set(0,program);math_poll();assert(lofi_prg[0].func&&lofi_prg[0].nstate==1);
  TSEL->p[P_SUS]=127;voice_limit[0]=1;trk_note_on(TSEL,60,110);
- life_v[0]=100;life_v[1]=65;life_v[2]=60;life_v[3]=40;
+ life_v[LIFE_TIMBRE]=100;
  life_formula_block(0);track_render(TSEL,out,CTL);assert(TSEL->v[0].s[6]==(int32_t)CTL*655);
  puts("funcui: LIFE donor capture does not advance live program state PASS");
  unsigned version=math_ver[0];TSEL->p[P_M1SRC]=MS_MODW;TSEL->p[P_M1AMT]=40;TSEL->mw=127;

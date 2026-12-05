@@ -201,7 +201,11 @@ BITS, MIR, SCR, LOOP 3 / 5 / 7, CAOS MAX, LIFE MAX), sixteen steps each; rows ca
 
 ## Everything else
 
-- **LIFE** (HOME): the formulas sounding at the same time trade numbers, waveform fragments and phase.
+- **LIFE** (HOME), JIANT FM's: the tracks move each other with their sound. **FILTER**, **TIMBRE**, **STEREO** and
+  **FX**, each 0-100 (all 0: off, bit for bit). The track before each one in the ring moves it most; a kit's hits push
+  one way, the other tracks' notes the other. TIMBRE is BYTE's formula exchange (numbers, waveform fragments and phase
+  between the notes sounding together) on MATH, FUNC, WAVE and DRUM-F, DRUM-W's COLOR and HIVE's shape. Each track's own
+  LIFE (EDIT > TONE) says how far it is moved. Projects from before v1.3b6 open with their LIFE as TIMBRE.
 - **Punch-ins** (FX held): repeats, reverse, tape stop, freeze, the formula-time effects (OCT, HALF, WOBBLE, REPEAT,
   STEP 8/16, BITS, MIRROR, SCRAMBLE), CAOS MAX, LIFE MAX, loops, GLITCH and COMB, heard on every engine.
 - **Effects**: per-track DIST (with formula types and a NOISE modulator), sends to DELAY, REVERB (ROOM, SPRING,

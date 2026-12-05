@@ -343,7 +343,7 @@ WAVE.
 
 ### Las páginas de HOME
 
-- **LIFE**: el intercambio de timbre entre fórmulas. Ver [LIFE](#5-life).
+- **LIFE**: las pistas se mueven entre sí (FILTER, TIMBRE, STEREO, FX). Ver [LIFE](#5-life).
 - **MACROS**: **KNOB 1–4** son las macros **M1–M4** del proyecto. La órbita de las pistas gira en el panel; al girar una macro,
   arriba se ve adónde va ("NO ROUTE" si no va a ningún lado: armala en LFO › MATRIX).
 - **LIVE MIX**: el osciloscopio de la mezcla y cuatro modificadores globales para tocar en vivo: **FILTER** (el DJ
@@ -933,9 +933,10 @@ Un proyecto o un sonido guardado con la v1.1b9 lleva una marca y abre tal cual.
 
 ## 5. LIFE
 
-LIFE hace que las fórmulas que suenan a la vez se intercambien timbre. No es un efecto encima de la mezcla: una voz toma
-números, formas de onda y fase de las otras voces que están sonando, y se transforma. Las fórmulas originales, los
-presets y los proyectos no se reescriben nunca.
+LIFE hace que **las pistas se muevan entre sí** con su sonido: cada pista cambia según lo que suenan las otras. Es el LIFE
+de **JIANT FM** (desde BYTE v1.3b6): cuatro perillas con nombres claros, todas en 0 de fábrica, y cada una se escucha
+sola. No es un efecto encima de la mezcla: mueve el filtro, el timbre, el paneo y los envíos de cada pista, bloque a
+bloque, y después los devuelve a como estaban. Los sonidos, los presets y los proyectos no se reescriben nunca.
 
 ### HOME › LIFE
 
@@ -943,55 +944,55 @@ Es la primera página de HOME (tocá HOME desde MACROS hasta dar la vuelta, o SE
 
 | Perilla | Control | Qué hace |
 | --- | --- | --- |
-| **KNOB 1** | **LIFE** | La profundidad, 0–100. **0 es apagado, bit por bit** (y no gasta CPU). La curva es progresiva: el recorrido bajo y medio es amplio para ajustar fino, el extremo queda al final. |
-| **KNOB 2** | **NUM** | Intercambia **números** de las fórmulas (y su VAR o su A) como coeficientes del segundo y tercer armónico, afinados a la nota que recibe. Nunca toca divisores, máscaras ni relojes. |
-| **KNOB 3** | **FRAG** | Intercambia **fragmentos**: formas de onda de banda limitada (hasta ocho armónicos, sin continua) de las otras voces, reconstruidas en la fase de la nota que recibe. |
-| **KNOB 4** | **LINK** | Deforma esa forma con la fase, los números y las envolventes de las otras voces: cuánto se enredan. |
+| **KNOB 1** | **FILTER** | El filtro de cada pista se mueve con las otras: las notas de las otras lo mueven en un sentido, los golpes de un kit (DRUM-W, DRUM-F) en el otro. Con el filtro abierto (como en casi todos los sonidos de BYTE) las otras notas lo cierran y los golpes lo abren; con el filtro cerrado, al revés. En MATH, FUNC, DRUM-F y HIVE es el filtro de las voces; en WAVE y DRUM-W, el CUTOFF de la pista. |
+| **KNOB 2** | **TIMBRE** | El timbre de cada pista se mueve con las otras. En las fórmulas (MATH, FUNC, WAVE, DRUM-F) es el **intercambio de fórmulas** de BYTE: una voz toma números, fragmentos de onda y fase (LINK) de las otras notas que suenan a la vez. En DRUM-W mueve el COLOR del kit; en HIVE, su forma. |
+| **KNOB 3** | **STEREO** | Cada pista se corre por el estéreo empujada por el sonido de sus vecinas (cuanto más fuerte suenan, más lejos), una para cada lado, balanceándose al ritmo que marca la anterior. En silencio vuelve a su PAN. |
+| **KNOB 4** | **FX** | Los envíos a la **REVERB** y al **DELAY** de cada pista respiran con las otras. |
 
-De fábrica: **LIFE 0, NUM 65, FRAG 60, LINK 40**. NUM, FRAG y LINK no hacen nada hasta que subís LIFE. Cuánto vale LIFE
-por dentro:
+**Todo en 0 es apagado, bit por bit**, y no gasta CPU. Hasta 60 cada perilla crece pareja; de 60 a 100 se curva y en 100
+llega a unas 2,5 veces más: **en 100 es extremo**. Al girar una perilla el pie de pantalla la dice entera, por ejemplo
+**LIFE STEREO 40 %**.
 
-| LIFE | Profundidad |
-| --- | --- |
-| 0 | apagado |
-| 25 | ~4 % |
-| 50 | ~19 % |
-| 75 | ~49 % |
-| 100 | 100 % |
+### Quién mueve a quién
 
-La pantalla muestra la órbita de las pistas que suenan y una línea entre cada par que se está intercambiando, más gruesa
-cuanto más.
+- Las pistas forman una **ronda** (las que no están muteadas, en orden; la última vuelve a la primera). A cada pista la
+  mueve sobre todo **la anterior** en la ronda (cuatro veces más que las demás); con dos pistas, cada una a la otra.
+- Los **golpes de un kit** (DRUM-W, DRUM-F) empujan en un sentido y las **notas** de las otras pistas en el otro.
+- Con **una sola pista sonando** no hay nadie que la mueva: FILTER, STEREO y FX no hacen nada. TIMBRE sí puede
+  intercambiar entre notas de la misma pista (un acorde).
+- Mute y solo sacan a la pista de la ronda.
 
-### Quién participa
-
-- **Todos los motores, en las dos direcciones**: MATH (BYTE y FLOAT), WAVE y DRUM-W. No hay un motor central ni
-  parejas fijas.
-- **Hacen falta notas superpuestas**: una voz sola no tiene con quién intercambiar. También se conectan dos notas de la
-  misma pista (un acorde).
-- Los golpes de DRUM-W cambian a las otras voces en sus primeros ~100 ms.
-- Mute, solo y las voces que terminaron dejan de participar. La profundidad no depende del volumen de la pista donante:
-  el LEVEL y las envolventes deciden qué notas participan, no cuánto.
+La pantalla dice **LIFE** en grande con **ON** u **OFF** debajo, y dibuja una línea de cada pista a la que mueve, más
+brillante y gruesa cuanto más fuerte suena la que mueve (las de TIMBRE, entre las notas que se están intercambiando). Arriba
+a la derecha, cuántas líneas hay.
 
 ### El LIFE de cada pista
 
-**EDIT › TONE, KNOB 3** es el LIFE propio de la pista, 0–100 % (100 de fábrica), por
-el de HOME. En 0 la pista queda afuera: ni recibe ni da. En la matriz, **LIFE** es una fuente (la respiración de la
-pista), **BEING** otra (su pulso en la página LIFE) y **LIFE** un destino (el LIFE de la pista, sumado).
+**EDIT › TONE, KNOB 3** es el LIFE propio de la pista, 0–100 % (100 de fábrica): cuánto la mueve LIFE (las cuatro
+perillas). En 0 la pista queda afuera: no la mueven (y en TIMBRE tampoco da). En la matriz, **LIFE** es una fuente (la
+respiración de la pista), **BEING** otra (su altura en la página LIFE) y **LIFE** un destino (el LIFE de la pista,
+sumado); DRONE CLAY también lo tiene como destino.
 
 ### Para escucharlo
 
-1. Hacé sonar dos sonidos distintos a la vez (un pad de WAVE sostenido mientras toca un bytebeat de MATH, por ejemplo).
-2. HOME › LIFE: **LIFE 50, NUM 65, FRAG 60, LINK 40**. Después subí LIFE a 75–100.
-3. Para oír solo el intercambio de formas: FRAG 100, NUM y LINK en 0, y recorré LIFE.
-4. Muteá la pista donante para escuchar qué aportaba.
+1. Hacé sonar dos o tres pistas a la vez: un kit, un bajo de MATH y un pad de WAVE, por ejemplo.
+2. HOME › LIFE: subí **FILTER** a 30–50. Los golpes del kit abren el filtro del bajo y el pad lo cierra.
+3. Subí **STEREO**: cada pista se va para un lado cuando las otras suenan.
+4. **TIMBRE** cambia las fórmulas que suenan juntas; **FX** hace respirar la reverb y el delay.
+5. Muteá una pista para escuchar qué aportaba.
 
 ### Lo que conviene saber
 
 - **El generador arranca siempre con LIFE en 0**, en todas sus formas (LOOP, PARTS, SONG, MY LOOP).
-- LIFE se guarda con el proyecto (los cuatro valores y el de cada pista).
-- **LIFE MAX** (FX mantenido + **A#4**) pone LIFE al 100 % mientras lo mantenés, sin guardarlo.
-- Con mucha carga, la protección le saca LIFE a todas las pistas menos a la elegida (con un deslizamiento) y se lo
-  devuelve unos 2 s después de que se calma. Ver [CPU y rendimiento](#17-cpu-y-rendimiento).
+- LIFE se guarda con el proyecto (las cuatro perillas y el LIFE de cada pista).
+- **Proyectos viejos** (hasta v1.3b3, el LIFE de antes: LIFE NUM FRAG LINK): su LIFE abre como **TIMBRE** (era el
+  intercambio de fórmulas), FILTER, STEREO y FX en 0, y el LIFE de cada pista como estaba. NUM, FRAG y LINK quedan en
+  su balance de fábrica (65, 60, 40); un proyecto con los tres en 0 (LIFE no hacía nada) abre apagado. Un firmware
+  anterior abre un proyecto nuevo con LIFE apagado.
+- **LIFE MAX** (FX mantenido + **A#4**) pone las cuatro al 100 % mientras lo mantenés (y el intercambio de TIMBRE con
+  NUM, FRAG y LINK al 100 %), sin guardarlo.
+- Con mucha carga, la protección le saca el intercambio de TIMBRE a todas las pistas menos a la elegida (con un
+  deslizamiento) y se lo devuelve unos 2 s después de que se calma. Ver [CPU y rendimiento](#17-cpu-y-rendimiento).
 
 ---
 
@@ -1646,7 +1647,7 @@ Probalo: hacé sonar un bytebeat de MATH, mantené FX y apretá B4 o E5.
 | **C#4 · D#4** | **REV ALL · DLY ALL**: todo a la reverb o al delay, el seco muteado |
 | **F#4** | **CAOS MAX**: todas las fórmulas de MATH y WAVE en CAOS 127 |
 | **G#4 · C#5 · D#5** | **LOOP 3 · LOOP 5 · LOOP 7**: cada pista repite sus últimos 3, 5 o 7 pasos |
-| **A#4** | **LIFE MAX**: LIFE al 100 % |
+| **A#4** | **LIFE MAX**: HOME › LIFE al 100 % (FILTER, TIMBRE, STEREO, FX) |
 | **F#5** | **GLITCH**: cortes, ratchets y escalones sobre las semicorcheas |
 
 **Las perillas con FX mantenido**: **KNOB 1** FILTER (pasabajos a la izquierda, pasaaltos a la derecha), **KNOB 2**
@@ -1994,7 +1995,7 @@ pronto, espera más: no bombea). Recién con todas las etapas puestas hace lo de
 | Qué hace | Qué se oye |
 | --- | --- |
 | Limita las voces a las que ya suenan: una nota nueva toma la voz de una cola | colas que se cortan antes |
-| LIFE se va, con un deslizamiento, de todas las pistas menos la elegida | las otras pistas vuelven a su timbre propio |
+| El TIMBRE de LIFE se va, con un deslizamiento, de todas las pistas menos la elegida | las otras pistas vuelven a su timbre propio |
 
 Cuando se calma, devuelve una voz cada medio segundo; LIFE vuelve unos 2 s después. **ABOUT** muestra la etapa
 (**GUARD**: la de ahora y la más honda).
@@ -2004,7 +2005,7 @@ Cuando se calma, devuelve una voz cada medio segundo; LIFE vuelve unos 2 s despu
 1. **TRACKS 4** (GLO › SYSTEM).
 2. **LOAD LITE** o **ECO**.
 3. Bajá **VOICES** en las pistas que no necesitan muchas (EDIT › MORE en WAVE: 1–8).
-4. Bajá **LIFE**, o poné el LIFE de las pistas que no lo necesitan en 0.
+4. Bajá **TIMBRE** en HOME › LIFE, o poné el LIFE de las pistas que no lo necesitan en 0.
 5. Una reverb más liviana (ROOM o SPRING en lugar de CLOUD o SHIMMER).
 6. Mirá **MENU › SYSTEM › ABOUT › AUDIO LOAD**: **LATE** son bloques de audio que llegaron tarde, **SHED** voces que la
    protección soltó. Una foto de esa pantalla ayuda cuando reportás un problema.
@@ -2038,8 +2039,8 @@ Cuando se calma, devuelve una voz cada medio segundo; LIFE vuelve unos 2 s despu
   estar en POLY (EDIT › PLAY).
 - **Un proyecto viejo tenía una pista FORM.** Carga como WAVE con sus moduladores en DRONE CLAY.
 - **Cambié la escala en una pista y cambió en todas.** Es así: la tonalidad es de la canción.
-- **LIFE no hace nada.** Hacen falta dos o más notas sonando a la vez, LIFE arriba de 0 y el LIFE de la pista arriba de
-  0. El generador lo deja en 0.
+- **LIFE no hace nada.** Hacen falta dos o más pistas sonando (o, para TIMBRE, notas a la vez), una perilla de
+  HOME › LIFE arriba de 0 y el LIFE de la pista arriba de 0. El generador lo deja en 0.
 - **T5 o T6 no suenan.** TRACKS está en 4: GLO › SYSTEM › TRACKS **6**.
 - **Las perillas mueven M1–M4 en lugar de la página.** Las macros están enganchadas: apretá **LFO**.
 - **SELECT no cambia el tempo.** El tempo es **GLO + SELECT** (o F4 TAP de la capa GLO, o GLOBAL › BPM).

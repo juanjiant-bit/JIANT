@@ -35,7 +35,7 @@ static uint32_t host_tick_dflt;                 /* (V10.33) TIMER4's ticks (the 
 #define HOST_BAL 0                  /* (byte-cpu-light: BALANCE off at power-on, as main.c) */
 #endif
 /* (V10.7.34) LIFE at the tests' power-on: 0, still (LIFE=a overrides): the tests of every other feature hear it as they
- * were written, bit for bit; the firmware's power-on is LIFE_DEF, and the tests about the default sound define it so
+ * were written, bit for bit; the firmware's power-on is LIFE off (0), and the tests about the default sound define it so
  * (regress.c: the golden renders; life_test.c) */
 #ifndef HOST_LIFE
 #define HOST_LIFE 0
@@ -70,7 +70,7 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 static void host_life(void)
 {
     life_defaults(); voice_limits_default();
-    life_v[LIFE_AMT] = (int16_t)(getenv("LIFE") ? atoi(getenv("LIFE")) : HOST_LIFE);
+    life_v[LIFE_TIMBRE] = (int16_t)(getenv("LIFE") ? atoi(getenv("LIFE")) : HOST_LIFE);
     life_reset();
 }
 

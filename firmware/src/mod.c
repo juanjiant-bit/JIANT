@@ -466,6 +466,7 @@ static __attribute__((noinline)) void func_mod(track_t *t, mod_t *mp, int32_t *o
         clay_off(t, mp, off, P_E2, x >> 8);
     }
 }
+static void (*const volatile LIFE_MOD)(track_t *, int32_t *) RAM_RO(life_mod) = life_mod;   /* (mod_begin's RAM copy: its reach) */
 static __attribute__((noinline)) int mod_begin(track_t *t)
 {
     mod_t *const mp = &MOD;                          /* (0.6.71) this core's */
@@ -479,7 +480,7 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     for (k = 0; k < NMSLOT; k++)
         if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k])
             break;
-    if (k == NMSLOT && !cl && !fm)
+    if (k == NMSLOT && !cl && !fm && !((life.rt >> tr) & 1u))   /* (v1.3b6) LIFE's routes on it (life.c life_master) */
         return 0;
     lfo = mulq15(t->lfo_val, t->lfo_fade);              /* (the LFO of the block before: track_render ticks it) */
     for (j = k; j < NMSLOT; j++)
@@ -538,6 +539,9 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
         clay_mod(t, mp, off, tr);
     if (fm)
         func_mod(t, mp, off, tr);
+    if ((life.rt >> tr) & 1u)                           /* (v1.3b6, JIANT FM's LIFE) FILTER TIMBRE STEREO FX: after the slots
+                                                         * (the matrix's LIFE on the track in mp->lof), in the flash */
+        LIFE_MOD(t, off);
     for (j = 0; j < mp->nk; j++) {
         uint32_t id = mp->kid[j];
         const param_desc_t *pd = mod_track_desc(t, id);

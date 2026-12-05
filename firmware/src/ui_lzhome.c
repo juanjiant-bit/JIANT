@@ -351,7 +351,13 @@ static void ob_sat(uint32_t c, int32_t x, int32_t y, int32_t bot)
 #endif
 /* (V10.7.34) and LIFE (lf 1; life.c): the beings where the sound has them (its swim: agitated loud, calm in silence; its
  * breath their size), and between them who moves whom, a line from the one that moves to the one moved, thicker as it moves
- * it more (its weight x its sound now), a dot near the one moved; LIFE 0: no lines, STILL */
+ * it more (its weight x its sound now), a dot near the one moved: (v1.3b6, JIANT FM's) the ring's (each track moved most by
+ * the one before it: FILTER STEREO FX), and TIMBRE's exchange between the notes sounding together; all 0: no lines, OFF.
+ * Its name large, ON / OFF under it, as FM's */
+static int32_t life_wt(uint32_t c, uint32_t j)        /* (v1.3b6) how much j moves c: the ring's or TIMBRE's exchange */
+{
+    return life.rt && life.prv[c] == j ? 8192 : life.w[c][j];
+}
 static void graph_eco(uint32_t lf)
 {
     uint32_t c, j, links = 0, still = ANIM_OFF() != 0;
@@ -385,12 +391,12 @@ static void graph_eco(uint32_t lf)
     for (c = 0, j = 1500; c < ECO_N * ECO_N && lf; c++)   /* (LIFE) the strongest link: the faint ones (a third of it) not
                                                          * drawn, the picture kept readable */
         if (c / ECO_N != c % ECO_N) {
-            int32_t st = (life.w[c / ECO_N][c % ECO_N] * life.en[c % ECO_N]) >> 15;
+            int32_t st = (life_wt(c / ECO_N, c % ECO_N) * life.en[c % ECO_N]) >> 15;
             j = st / 3 > (int32_t)j ? (uint32_t)(st / 3) : j;
         }
     for (c = 0, lo = (int32_t)j; c < ECO_N && lf && life.on; c++)   /* (LIFE) the lines first, under the beings */
         for (j = 0; j < ECO_N; j++) {
-            int32_t st = j == c || eco_off(c) || eco_off(j) ? 0 : (life.w[c][j] * life.en[j]) >> 15, k;
+            int32_t st = j == c || eco_off(c) || eco_off(j) ? 0 : (life_wt(c, j) * life.en[j]) >> 15, k;
             uint16_t col = ux_mix(T_THEME, T_ACCENT, st >> 7 < 100 ? st >> 7 : 100);
             if (st < lo)
                 continue;
@@ -419,10 +425,8 @@ static void graph_eco(uint32_t lf)
 #endif
             cv_text_in(px - 30, ny, 60, &AF_S, num, c == song.sel ? T_THEME : eco_off(c) ? T_DIM : T_TEXT, T_SURF);
     }
-    if (lf) {                                           /* (LIFE) its amount, the lines counted */
-        fmt_int(b, life_v[LIFE_AMT]);
-        str_cat(b, life_v[LIFE_AMT] ? "% LIFE" : "% STILL", 8);
-        page_big("LIFE", b);                            /* (bigtext, as JIANT FM V10.8.64) its name large, its state under */
+    if (lf) {                                           /* (LIFE) its state, the lines counted */
+        page_big("LIFE", life.on ? "ON" : "OFF");       /* (bigtext, as JIANT FM V10.8.64) its name large, its state under */
         fmt_int(b, (int32_t)links);
         str_cat(b, links == 1u ? " LINK" : " LINKS", 7);
     } else if (ui.hot_t && ui.hot_col < 4u) {           /* MACROS: a macro turned, where it goes ("M2 T1 CUT+40 T3 ..",

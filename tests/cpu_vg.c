@@ -30,7 +30,7 @@
  *   peak/VOICE.EN6 (0.9.0, last) six VOICE EN tracks starting a word in one block: that block's instructions, the worst
  *                  of 24 rounds (cpu_vg.py: not per sample) */
 #define UI_TEST_NO_MAIN
-#define HOST_LIFE LIFE_DEF              /* (V10.7.34: the CPU of the sound as it ships: LIFE on) */
+#define HOST_LIFE 0              /* (V10.7.34: the CPU of the sound as it ships: LIFE on) */
 #include "ui_test.c"
 #include <valgrind/callgrind.h>
 
@@ -169,14 +169,14 @@ int main(void)
         static const char *const FN[6] = {"eng/FORM.A", "eng/FORM.AB", "eng/FORM.A.life", "eng/FORM.AB.life", "eng/FORM.AB.tight",
                                           "eng/FORM.AB.drums"};   /* (BYTE 0.16: DRUMS LEVEL FUSION 127, KIT BIT: two drums a lane) */
         uint32_t k;
-        int16_t l0 = life_v[0];
+        int16_t l0 = life_v[LIFE_TIMBRE];
         vg_quiet();
         vg_part(0, ENGI_FORM, 0, 0);
         trk[0].p[P_E0] = 2; trk[0].p[P_E1] = 7; trk[0].p[P_E2] = (int16_t)(i & 1u ? 64 : 0);
         trk[0].p[P_E5] = 1; trk[0].p[P_E7] = 1;   /* (FORM 3: RATE x1, RUN SONG) */
         if (i == 4u) trk[0].p[P_E2] = 64;
         if (i == 5u) { trk[0].p[P_E2] = 64; trk[0].p[P_DETUNE] = 127; trk[0].p[P_MORPH] = 127; trk[0].p[P_CSTR] = 3; trk[0].p[P_DXIMG] = 2; }
-        if (i == 2u || i == 3u) life_v[0] = 100;
+        if (i == 2u || i == 3u) life_v[LIFE_TIMBRE] = 100;
         load_tight = i == 4u;                       /* (the overload guard tripped: one state) */
         transport_req = 1; ui_input();
         for (k = 0; k < 64u; k++)
@@ -184,7 +184,7 @@ int main(void)
         { uint32_t q, a = 0; for (q = 0; q < NVOICE; q++) a += trk[0].v[q].active; if (!a) printf("cpu_vg: %s silent\n", FN[i]); }
         vg_section(FN[i]);
         transport_req = 2; ui_input();
-        life_v[0] = l0;
+        life_v[LIFE_TIMBRE] = l0;
         load_tight = 0;
     }
     for (i = 0; i < 5u; i++) {
@@ -279,10 +279,13 @@ int main(void)
     vg_section("song/cputest.eq");
     eq_v[0] = eq_v[1] = eq_v[2] = eq_v[3] = 0;
     {   /* (JIANT BYTE) the same song with LIFE (formula_life.c: the formulas talking) at 50 and 100 */
-        int16_t l0 = life_v[0];
-        life_v[0] = 50; vg_section("song/cputest.life50");
-        life_v[0] = 100; vg_section("song/cputest.life100");
-        life_v[0] = l0;
+        int16_t l0 = life_v[LIFE_TIMBRE];
+        life_v[LIFE_TIMBRE] = 50; vg_section("song/cputest.life50");
+        life_v[LIFE_TIMBRE] = 100; vg_section("song/cputest.life100");
+        life_v[LIFE_FILTER] = life_v[LIFE_STEREO] = life_v[LIFE_FX] = 100;   /* (v1.3b6: JIANT FM's LIFE, its four at 100) */
+        vg_section("song/cputest.lifeall");
+        life_v[LIFE_FILTER] = life_v[LIFE_STEREO] = life_v[LIFE_FX] = 0;
+        life_v[LIFE_TIMBRE] = l0;
     }
     /* (byte-cpu-light) VPOL (voice.c, as JIANT FM V10.7.56): no voice taken, the half rate the relief, on the load the
      * device measures (audio.c load_half), which the host has not. .vpol: every voice asked for, at the full rate (what

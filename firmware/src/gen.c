@@ -3151,7 +3151,8 @@ BTAPP_FN static void gen_make(void)
 {
     const ggenre_t *g;
     uint32_t k, dr = NTRK, nlive = trk_live < NTRK ? trk_live : NTRK, nmel, drums, next, wet;
-    life_v[LIFE_AMT] = 0;                          /* every generated form, including FROM LOOP, starts dry */
+    memset(life_v, 0, LIFE_N * sizeof *life_v);    /* every generated form, including FROM LOOP, starts dry (v1.3b6: LIFE's
+                                                   * four 0, the tracks' own as they were) */
     if (gls.u) {
         dice_secs = 0; live.cur = -1;                  /* only newly stored sections count as this result */
         section_store(0);                             /* exact source loop, before added parts or arrangement edits */

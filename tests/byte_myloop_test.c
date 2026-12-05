@@ -27,7 +27,7 @@ static void source(void){
  }
  trk[1].p[P_SSWING]=13;trk[1].p[P_SGATE]=73;voice_limit[1]=3;song.g[G_BPM]=129;song.g[G_SWING]=11;
  motion_set_event(&trk[1],0,P_FCUT,80);motion_set_event(&trk[1],12,P_FCUT,110);
- life_v[LIFE_AMT]=0;project_capture(&original);
+ life_v[LIFE_TIMBRE]=0;project_capture(&original);
  gp.form=3;gp.genre=1;gp.seed=321;gp.energy=65;gp.complex=60;gp.human=GA_AUTO;gp.swing=GA_AUTO;
  for(unsigned k=0;k<GP_N;k++)gp.amt[k]=GA_AUTO;
 }

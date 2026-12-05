@@ -941,31 +941,29 @@ static const param_desc_t GATE_DESC[3] __attribute__((section(".rodata.tape"))) 
     PD("REV", F_INT, 0, 127, 0), PD("DLY", F_INT, 0, 127, 0), PD("GATE", F_INT, 0, 127, 0)};
 static int16_t fx_gt[2] __attribute__((aligned(4), section(".lowbuf")));   /* the reverb's, the delay's (the RAM is full) */
 static uint8_t eu_hold;                                  /* (ui_euclid.c's: OCT+ held) */
-/* (V10.7.34, the owner: "organic, self-modulating voices") LIFE (life.c): HOME > LIFE's four, LIFE NUMBERS FRAGMENTS LINK (0..100;
- * LIFE 0: every voice and track as before, bit for bit), then each track's LIFE (EDIT > VOICES 3 KNOB 2, ID_LIF; 0..100,
- * times the global one). Not song or track parameters (as BALANCE: no slot left): kept with the project ('X' 'L',
- * project.c proj_xm; a project without it, every one before V10.7.34: these defaults, LIFE off) */
+/* (V10.7.34) LIFE (life.c); (v1.3b6, the owner) JIANT FM's: HOME > LIFE's four, FILTER TIMBRE STEREO FX (0..100; all 0:
+ * every voice and track as before, bit for bit), then each track's LIFE (EDIT > VOICES 3 KNOB 2, ID_LIF; 0..100, how far
+ * LIFE moves it). Not song or track parameters (as BALANCE: no slot left): kept with the project ('L' 'F', project.c, the
+ * last; an older project's 'X' 'L' read into them, proj_xm; none: these defaults, LIFE off) */
 #define ID_VMAX 0xE7u                                   /* (eumel: was 0xF4, MODES' KNOB 1 = ID_EU0 + 4: page_desc took it as VOICES) */
 static int16_t voice_limit[NTRK] __attribute__((section(".pool")));
 static const param_desc_t VMAX_DESC = PD("VOICES", F_INT, 1, NVOICE, NVOICE);
 static void voice_limits_default(void) { uint32_t k; for (k=0;k<NTRK;k++) voice_limit[k]=NVOICE; }
 #define ID_LIF 0xEFu
-enum { LIFE_AMT, LIFE_NUMBERS, LIFE_FRAGMENTS, LIFE_LINK, LIFE_N };
-#ifndef LIFE_DEF
-#define LIFE_DEF 0
-#endif
-static const int8_t LIFE_DEFS[LIFE_N] = {LIFE_DEF, 65, 60, 40};
+enum { LIFE_FILTER, LIFE_TIMBRE, LIFE_STEREO, LIFE_FX, LIFE_N };
 #define LIFE_TDEF 100
 static const param_desc_t LIFE_DESC __attribute__((section(".rodata.tape"))) = PD("LIFE", F_PCT, 0, 100, LIFE_TDEF);   /* (the track's) */
-/* Formula LIFE: typed numbers, executable fragments and note intermodulation. Values retain the four-slot storage layout. */
-static const char *const LIFE_NM[LIFE_N] = {"LIFE", "NUM", "FRAG", "LINK"};
+static const char *const LIFE_NM[LIFE_N] = {"FILTER", "TIMBRE", "STEREO", "FX"};
 static int16_t life_v[LIFE_N + NTRK] __attribute__((section(".pool")));   /* (life_defaults at power-on: main.c) */
+static uint8_t life_mix[3] __attribute__((section(".pool")));   /* (life.c: TIMBRE's exchange balance, NUMBERS FRAGMENTS LINK) */
+static const int8_t LIFE_DEFS[LIFE_N] = {0, 0, 0, 0};   /* (JIANT FM's: LIFE off; its 4 B kept where the old ones were) */
 static int32_t life_def(uint32_t k) { return k < LIFE_N ? LIFE_DEFS[k] : LIFE_TDEF; }   /* (value k of life_v) */
 static void life_defaults(void)
 {
     uint32_t k;
     for (k = 0; k < LIFE_N + NTRK; k++)
         life_v[k] = (int16_t)life_def(k);
+    life_mix[0] = 65; life_mix[1] = 60; life_mix[2] = 40;   /* (the old HOME > LIFE's NUM FRAG LINK defaults) */
 }
 static uint8_t lfo_ph_mem[NTRK];
 static int lfo_mode_of(const track_t *t) { return t->p[P_LPHASE] < 0; }   /* 1 FREE */

@@ -75,7 +75,7 @@ static uint32_t old_render(void)
     static int32_t o[2u * CTL];
     uint32_t b, i, h = 2166136261u;
     old_steps();
-    life_v[LIFE_AMT] = 0;                               /* (V10.7.34: LIFE 0 for the render: bit for bit 0.9.0's) */
+    life_v[LIFE_TIMBRE] = 0;                               /* (V10.7.34: LIFE 0 for the render: bit for bit 0.9.0's) */
     transport_req = 1; ui_input();
     for (b = 0; b < 1800u; b++) {
         memset(o, 0, sizeof o);
