@@ -563,9 +563,9 @@ def order_after(ins):
     return names[:at] + move + names[at:]
 
 
-def layout_ld(rows, fills=None):
+def layout_ld(rows, fills=None, cst=True):
     """build/layout.ld: the code sections in the recorded order, each run of the sound at its address; fills: {run: [n
-    sections]} put in the hole before it"""
+    sections]} put in the hole before it; cst: the merged constants no lower than their 'c' rows (build/layout_cst.ld)"""
     out, k, late = [], 0, late_fns()
     for off, flag, name in rows:
         if flag == "@":
@@ -580,8 +580,20 @@ def layout_ld(rows, fills=None):
     # main-loop code leaving the slot (the second code segment) can shrink .rodata before them (a switch's lookup table
     # gone with its function), which would move them down; the bytes left become a hole. .rodata grown past it: the
     # layout check fails as before (FELUCCA_REPIN)
-    cst = [off for off, flag, _ in rows if flag == "c"]
+    cst = [off for off, flag, _ in rows if flag == "c" and cst]
     LAYOUT_CST.write_text(f". = MAX(., {min(cst):#x});\n" if cst else "\n")   # (as layout.ld's: from .text's start)
+
+
+def layout_rerecord(rows, probe):
+    """(FELUCCA_REPIN) the sound's tables ('r') and merged constants ('c') recorded anew where a probe link puts them once
+    the UI's tables ('n') have left .rodata; probe(): that link's objdump -t. (V10.14) the 'r' rows too: the compiler's
+    order may put a UI table before one of them (HALO_X / HALO_Y before FM1_KEYMAP), which then moved. (v1.3b8) Without
+    the 'c' rows' guard (layout_ld cst=False): those rows come from the first probe, the UI's tables still in .rodata,
+    ~33 KB higher; the guard kept the constants there and the final link with them, a hole before them (v1.3b7 put its
+    'c' rows right by hand)"""
+    layout_ld(rows, cst=False)
+    symt = sym_table(probe())    # (p1) the UI's tables not yet in the holes: in the larger region
+    layout_write([f"{(symt[n] - APP_XIP) if f in 'cr' and n in symt else o:06x} {f} {n}" for o, f, n in rows])
 
 
 def layout_fills(rows, symt, ins, aligns, reach=()):
@@ -783,11 +795,7 @@ def build_app():
             layout_record(mapt, syms, reach)
             rows = layout_read()          # (the merged constants' place once the UI's tables have left .rodata)
             compile_hot(rows)
-            layout_ld(rows)
-            symt = sym_table(link(probe=True)[1])   # (p1) the UI's tables not yet in the holes: in the larger region
-            # (V10.14) the sound's tables ('r') too, as they sit once the UI's have left .rodata: the compiler's order
-            # may put a UI table ('n') before one of them (V10.14: HALO_X / HALO_Y before FM1_KEYMAP), which then moved
-            layout_write([f"{(symt[n] - APP_XIP) if f in 'cr' and n in symt else o:06x} {f} {n}" for o, f, n in rows])
+            layout_rerecord(rows, lambda: link(probe=True)[1])
         rows = layout_read()
         aligns = compile_hot(rows)
         layout_room(rows, objs)

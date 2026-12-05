@@ -50,4 +50,6 @@ python3 tests/life_extreme_test.py
 python3 tests/funcsong_test.py
 python3 tests/font_pack_test.py
 python3 tests/text_spacing_test.py build/gen/ui_fonts.h
+python3 tests/layout_packing_test.py
+python3 tests/layout_repin_test.py     # (v1.3b8) FELUCCA_REPIN: the merged constants recorded without a hole before them
 echo "BYTE: all host checks passed (logs in $OUT)"
