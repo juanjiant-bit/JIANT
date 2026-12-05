@@ -721,6 +721,9 @@ static int page_visible(uint32_t i)
                                  (PAGES[i].fam == FAM_FX && PAGES[i].id[0] == G_CRATE)))
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
+    if (PAGES[i].fam == FAM_ARP || (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == P_AORDER || PAGES[i].id[0] == P_AHOLD)))
+        return (te == ENGI_ALIEN) != (PAGES[i].fam == FAM_ARP);   /* (v14h) CAPTURA, CAP EDIT: ALIEN's (its ARP slots
+                                                         * its captures'), the ARP's the others' */
     if (PAGES[i].graph == GR_SWARM)                     /* (V10.6z6) FAR / NEAR: a SWARM track's */
         return te == ENGI_INPUT && TSEL->p[P_E0] == AIN_SW;
     if (PAGES[i].graph == GR_LYRIC || PAGES[i].graph == GR_LYRSTEP)

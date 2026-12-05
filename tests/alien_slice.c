@@ -753,6 +753,78 @@ static void capseq(void)
     al_tp = 0;
     until(slclk + 1.5 * FS);
 }
+/* (v14h, the firmware's capture design) the same phrase driven by the engine itself: 4 captures RECorded with the gesture
+ * (OCT+ held + a white: eng_alien.c al_kb), then a 64-step pattern on the part, each pad a step's note (36 + the pad,
+ * SLICE) held by ties, its START SPEED TRANSP BEND as the step's p-locks (motion records: P_AHOLD P_AOCT P_ASWING P_AGATE
+ * on ALIEN), the transport playing: what the device does, no test hand on the engine */
+static void capseqe(void)
+{
+    static const uint8_t PADK[4] = {0, 2, 4, 6};        /* (the first four whites: W1 .. W4) */
+    static const struct { uint8_t pad, start; int8_t tp, bend, speed; uint8_t len; } SQ[] = {
+        {0, 0, 0, 0, 0, 8}, {1, 1, -5, 0, 0, 4}, {2, 0, 7, 0, 1, 4}, {0, 2, 0, -8, 0, 8},
+        {3, 0, -12, 0, -1, 8}, {1, 0, 0, 4, 0, 4}, {2, 3, 12, 0, 0, 4}, {0, 0, -7, 0, 0, 8},
+        {3, 1, 0, 0, 3, 4}, {1, 2, 5, -12, 0, 4}, {2, 0, 0, 0, -3, 4}, {0, 1, 12, -24, 0, 4},
+    };
+    uint16_t DIALS[4];
+    track_t *t = &trk[0];
+    uint32_t i, s = 0, j, nl = 0, d = 37;
+    clean();
+    select_engine(ENGI_ALIEN); frame();
+    t->p[P_MUTE] = 0; t->p[P_REV] = 30;
+    for (i = 0; i < 4u; d += 23u) {                      /* (four songs: stations of kind SONG or SUNG SONG at the knobs) */
+        al_gen_t g;
+        al_gen(&g, al_dkn(t) & ~255u | (d & 255u), 0);
+        if (g.kind == AK_MUSIC || g.kind == AK_VOXMUS) DIALS[i++] = (uint16_t)(d & 255u);
+    }
+    for (i = 0; i < 4u; i++) {                           /* REC: the radio at a dial, OCT+ held + a pad */
+        t->p[P_E0] = (int16_t)((int)DIALS[i] - 128);
+        math_poll(); until(slclk + (i ? 3.0 : 5.0) * FS);
+        al_octh = 2; al_kb(PADK[i], t, 1); until(slclk + 0.03 * FS); al_kb(PADK[i], t, 0); al_octh = 0;
+        fprintf(stderr, "REC W%u at %.2f s (dial %u)\n", key_place(PADK[i]) + 1u, slclk / FS, DIALS[i]);
+    }
+    for (i = 0; i < NELEM(SQ); i++) {                    /* the pattern: a pad a note, held by ties; its locks */
+        step_t *sp = &t->step[s];
+        sp->note[0] = (uint8_t)(36u + key_place(PADK[SQ[i].pad])); sp->n = 1; sp->time = ST_NOTE; sp->vel = 100;
+        for (j = 1; j < SQ[i].len; j++) { t->step[s + j].n = 0; t->step[s + j].time = ST_TIE; }
+        if (SQ[i].start) nl += !motion_set_lock(t, s, P_AHOLD, SQ[i].start);
+        if (SQ[i].speed) nl += !motion_set_lock(t, s, P_AOCT, (int16_t)(SQ[i].speed + 1));
+        if (SQ[i].tp) nl += !motion_set_lock(t, s, P_ASWING, SQ[i].tp);
+        if (SQ[i].bend) nl += !motion_set_lock(t, s, P_AGATE, (int16_t)(64 - SQ[i].bend));
+        s += SQ[i].len;
+    }
+    t->p[P_SLEN] = (int16_t)s; t->p[P_SGATE] = 120;
+    fprintf(stderr, "pattern: %u steps, %u p-locks (of the 64 motion records)\n", s, nl);
+    song.g[G_BPM] = 120;
+    until(slclk + 1.0 * FS);
+    seq_start();
+    for (j = 0; j < 2u * s; j++) {                       /* (the pattern twice) */
+        const al_rt_t *r = &al_rt[0];
+        until(slclk + FS * 60.0 / 120.0 / 4.0);
+        if (getenv("SL_CAPLOG") && r->rx)
+            fprintf(stderr, "step %2u cap %u W%u START %d SPEED %d TRANSP %+d BEND %+d: voices at %+d, steps %u\n", j % s, r->cap,
+                    r->sel + 1u, r->lv[0], r->lv[1] - 1, r->lv[2], 64 - r->lv[3], al_rx(r->rx - 1u).tpa, al_rx(r->rx - 1u).stp);
+        if (getenv("SL_CAPLOG") && r->rx) fprintf(stderr, "   kind %u lay %02x bass %u/%u lead %u ch %u\n", r->g.kind, al_rx(r->rx - 1u).lay, al_rx(r->rx - 1u).bass.inc, al_rx(r->rx - 1u).bass.stage, al_rx(r->rx - 1u).lead.inc, al_rx(r->rx - 1u).ch.inc[0]);
+    }
+    seq_stop();
+    until(slclk + 1.5 * FS);
+}
+/* (v14h) the capture pages and the panel's header, as the device draws them (PPM, 240 x 240): argv[3]'s directory */
+static void capscreens(const char *dir)
+{
+    track_t *t = &trk[0];
+    clean();
+    select_engine(ENGI_ALIEN); frame();
+    t->p[P_MUTE] = 0;                                    /* (104.7 MHZ: 875 + d = 1047) */
+    t->p[P_E0] = (int16_t)(1047 - 875 - 128);
+    math_poll(); blocks(400);
+    al_octh = 2; al_kb(0, t, 1); blocks(2); al_kb(0, t, 0); al_octh = 0; blocks(4);   /* REC W1 */
+    al_kb(0, t, 1); blocks(8); math_poll(); blocks(8);   /* W1 held */
+    t->p[P_ASWING] = 7; t->p[P_AOCT] = 2; t->p[P_AGATE] = 62; t->p[P_APROB] = 127 - (3 << 5 | 12); math_poll(); blocks(40);
+    nav_put(SEC_EDIT, "EDIT 1"); frame(); screen_save(dir, "alien_radio_header_A");
+    nav_put(SEC_EDIT, "CAPTURA"); frame(); screen_save(dir, "alien_captura");
+    nav_put(SEC_EDIT, "CAP EDIT"); frame(); screen_save(dir, "alien_cap_edit");
+    al_kb(0, t, 0); blocks(8);
+}
 int main(int argc, char **argv)
 {
     double sec;
@@ -773,6 +845,8 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "breakcore3")) breakcore3(sec);
     else if (!strcmp(argv[1], "capdemo")) capdemo(argc > 4 ? (uint32_t)atoi(argv[4]) : 200u);
     else if (!strcmp(argv[1], "capseq")) capseq();
+    else if (!strcmp(argv[1], "capseqe")) capseqe();
+    else if (!strcmp(argv[1], "capscreens")) { slf = fopen("/dev/null", "wb"); capscreens(argv[4]); }
     else if (!strcmp(argv[1], "r06")) ref06(sec, argc > 4 ? argv[4] : "kshbl");
     fclose(slf);
     return 0;

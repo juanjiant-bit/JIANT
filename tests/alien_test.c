@@ -13,6 +13,10 @@
  *     key-up, its FX sends and the mix's FX returns too (another part feeding the reverb), no click on the way down;
  *   - the project: the captures saved and loaded back byte for byte, a damaged one dropped; a project of v1.3 with FUNC
  *     and DRUM-F parts loads as ALIEN and plays;
+ *   - (v14h) the capture design: a v2 / v3 capture loads as v4 (its new bytes 0, the rest byte for byte: from the COMB
+ *     line and from a project); KEYS SLICE mono (the last key held sounds, the one under it back on release); OCT+ held
+ *     + a white REC, OCT- held + a white ERASE, OCT alone the octave; CAP EDIT's knobs into the capture played, its own
+ *     back on them when played; TRANSP heard; CHROM: the capture at the key's note; a step's note 36 + the capture;
  *   - CPU: an ALIEN part's block against a MATH BYTE part's (host time)
  *   cc -std=gnu99 -O2 -w -Ibuild/gen -Ifirmware/src -Itests tests/alien_test.c -lm -o build/alien */
 #define UI_TEST_NO_MAIN 1
@@ -192,7 +196,7 @@ int main(void)
         {
             char ca[24], cb[40];
             clay_card_text(ca, cb);
-            xcheck(!strncmp(ca, "CAPTURED 1", 10) && cb[0], "  its card: CAPTURED 1, the station");
+            xcheck(!strncmp(ca, "REC W1", 6) && cb[0], "  its card: REC W1, the station");
         }
         memcpy(&g1, al_cap(0, 0), sizeof g1);
         tune(d0 - 40); run(10, 0);
@@ -211,6 +215,90 @@ int main(void)
         xcheck(TSEL->p[P_REV] == 40 && TSEL->p[P_E6] == ENG_ALIEN.edit[6].def, "KEEP: the station's sends in the part (DENSITY kept)");
         key_down(key_at(1, 7)); math_poll(); key_up(key_at(1, 7));
         xcheck(TSEL->p[P_REV] == 10, "UNDO: the part as before KEEP");
+    }
+    /* (v14h) the capture design */
+    {
+        al_gen_t c, v, c2;
+        project_store_t st;
+        uint32_t w1 = white(0), w2 = white(1), w3 = white(2), kc;
+        int8_t o0;
+        char ca[24], cb[40];
+        alien_part();
+        al_gen(&c, kdn(77, 64, 40, 64, 40), 0);
+        xcheck(c.ver == 4u && !c.ctp && !c.cst && !c.csp && !c.csnd && !c.cbd && al_valid(&c), "a station of now: v4, its capture bytes 0");
+        v = c; v.ver = 3; v.ctp = 0x55; v.cst = 0x7A; v.csp = 3; v.csnd = 2; v.cbd = 61; v.sum = al_sum(&v);   /* (v1.4b3's
+                                                         * WORLD BIAS EVOLVE VREG DRIVE there) */
+        al_cap_put(0, 3, (const uint8_t *)&v);
+        xcheck(al_cap_get(0, 3) && !memcmp(al_cap(0, 3), &c, sizeof c), "a v3 capture loads as v4: its new bytes 0, the rest byte for byte");
+        v.ver = 2; v.fl2 = 0x13; v.sum = al_sum(&v);
+        c2 = c; c2.fl2 = 0; c2.sum = al_sum(&c2);
+        al_cap_put(0, 4, (const uint8_t *)&v);
+        xcheck(al_cap_get(0, 4) && !memcmp(al_cap(0, 4), &c2, sizeof c2), "a v2 capture loads as v4: its new bytes 0, its wobble byte cleared");
+        v.ver = 3; v.fl2 = c.fl2; v.sum = al_sum(&v);
+        al_caps_clear(0); memcpy(al_cap(0, 6), &v, sizeof v);   /* (a v3 capture in a project: as v1.4b3 saved it) */
+        project_capture(&proj_scratch);
+        xcheck(proj_pack(&st, &proj_scratch), "  a project with a v3 capture packs");
+        al_caps_clear(0);
+        xcheck(proj_import(&proj_scratch, &st, sizeof st) && !project_restore_runtime(&proj_scratch) && al_caps_mask(0) == 0x40u &&
+               !memcmp(al_cap(0, 6), &c, sizeof c), "  and loads it as v4 (its new bytes 0)");
+        v.ver = 5; v.sum = al_sum(&v);
+        al_cap_put(0, 7, (const uint8_t *)&v);
+        xcheck(!al_cap_get(0, 7), "a capture of a later version: dropped");
+        xcheck(TSEL->p[P_AORDER] == 0 && TSEL->p[P_AHOLD] == 0 && TSEL->p[P_AOCT] == 1 && TSEL->p[P_ASWING] == 0 &&
+               TSEL->p[P_AGATE] == 64 && TSEL->p[P_APROB] == 127, "  the capture knobs at the ARP's defaults: SLICE, START 0, x1, TRANSP 0, BEND 0, SEND OFF");
+        alien_part(); al_caps_clear(0);
+        key_down(w1); math_poll(); key_up(w1); math_poll();   /* (a tap on an empty white: captured) */
+        tune(TSEL->p[P_E0] + 9);
+        key_down(w2); math_poll(); key_up(w2); math_poll();
+        xcheck(al_caps_mask(0) == 3u, "W1 W2 captured (a tap each)");
+        key_down(w1); run(2, 0); math_poll();
+        key_down(w2); run(2, 0); math_poll();
+        xcheck(al_rt[0].cap && al_rt[0].sel == 1u, "SLICE, mono: W1 held, W2 pressed: W2 sounds");
+        key_up(w2); run(2, 0); math_poll();
+        xcheck(al_rt[0].cap && al_rt[0].sel == 0u, "  W2 let go: W1 (still held) again");
+        key_up(w1); run(20, 0); math_poll();
+        xcheck(!al_rt[0].cap, "  W1 let go: the radio back");
+        o0 = song.octave;
+        btn_down(B_OCTUP); frame(); key_down(w3); math_poll(); key_up(w3); math_poll(); btn_up(B_OCTUP); frame();
+        clay_card_text(ca, cb);
+        xcheck(al_cap_get(0, 2) && song.octave == o0 && !strncmp(ca, "REC W3", 6), "OCT+ held + W3: REC W3 (the octave as it was)");
+        btn_down(B_OCTDN); frame(); key_down(w3); math_poll(); key_up(w3); math_poll(); btn_up(B_OCTDN); frame();
+        clay_card_text(ca, cb);
+        xcheck(!al_cap_get(0, 2) && song.octave == o0 && !strncmp(ca, "BORRADO W3", 10) && al_caps_mask(0) == 3u, "OCT- held + W3: BORRADO W3, W1 W2 kept");
+        btn_down(B_OCTUP); frame();
+        k = song.octave == o0;
+        btn_up(B_OCTUP); frame();
+        xcheck(k && song.octave == o0 + 1, "OCT+ alone: the octave, on release (not on the press)");
+        btn_down(B_OCTDN); frame(); btn_up(B_OCTDN); frame();
+        xcheck(song.octave == o0, "  OCT- alone: back");
+        key_down(w1); run(2, 0); math_poll();
+        TSEL->p[P_ASWING] = 7; TSEL->p[P_AOCT] = 3; TSEL->p[P_AGATE] = 64; TSEL->p[P_APROB] = 127 - (3 << 5 | 10); math_poll();
+        run(8, 0);
+        xcheck(al_cap(0, 0)->ctp == 7u && (al_cap(0, 0)->csp & 15u) == 2u && al_cap(0, 0)->csnd == (3u << 5 | 10u) && al_valid(al_cap(0, 0)),
+               "CAP EDIT turned while W1 plays: TRANSP +7, SPEED x3/2, SEND REV 10 into capture 1");
+        xcheck(al_rx(al_rt[0].rx - 1u).tpa == 7, "  TRANSP +7 heard (the voices 7 semitones up)");
+        key_up(w1); run(20, 0); math_poll();
+        key_down(w2); run(2, 0); math_poll(); key_up(w2); run(20, 0); math_poll();
+        xcheck(TSEL->p[P_ASWING] == 0 && TSEL->p[P_AOCT] == 1 && TSEL->p[P_APROB] == 127, "W2 played: its own (none) on the knobs");
+        key_down(w1); run(2, 0); math_poll();
+        xcheck(TSEL->p[P_ASWING] == 7 && TSEL->p[P_AOCT] == 3 && TSEL->p[P_APROB] == 127 - (3 << 5 | 10), "W1 again: +7, x3/2, REV 10 back on the knobs");
+        key_up(w1); run(20, 0); math_poll();
+        TSEL->p[P_AORDER] = 1; math_poll();                 /* KEYS CHROM: the capture played last (W1) at the keys' notes */
+        kc = white(4);
+        key_down(kc); run(2, 0); math_poll(); run(4, 0);
+        xcheck(al_rt[0].cap && al_rt[0].sel == 0u && al_rt[0].kt == (int8_t)(kb_note[kc] - 60) &&
+               al_rx(al_rt[0].rx - 1u).tpa == 7 + al_rt[0].kt, "KEYS CHROM: a key plays W1 at its note (C4 + 0, its +7 on top)");
+        key_up(kc); run(20, 0); math_poll();
+        xcheck(!al_rt[0].cap && !al_rt[0].kt, "  let go: the radio back");
+        TSEL->p[P_AORDER] = 0;
+        trk_note_on(TSEL, 36u + 1u, 100); run(1, 0); math_poll(); run(2, 0);
+        xcheck(al_rt[0].cap && al_rt[0].sel == 1u && al_rt[0].sq == 1u, "a step's note 37 (36 + 1): W2 plays");
+        trk_note_off(TSEL, 37u); run(2, 0); math_poll(); run(20, 0);
+        xcheck(!al_rt[0].cap && !al_rt[0].sq, "  its note over: let go");
+        trk_note_on(TSEL, 36u + 9u, 100); run(1, 0); math_poll(); run(2, 0);
+        xcheck(!al_rt[0].cap, "  a step's note on an empty capture: nothing (as before)");
+        trk_note_off(TSEL, 45u); run(4, 0);
+        al_caps_clear(0);
     }
     /* captures played as samples: the same sound each press; let go: silence in 12 ms, sends and returns, no click */
     {

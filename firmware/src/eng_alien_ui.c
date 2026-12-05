@@ -4,6 +4,10 @@
 /* ---- the panel (EDIT, the whole panel: ui_engvis.c vx_draw, in the second code segment): the dial's strip (the
  * stations around it by kind, the needle), the station's style, key, tempo; the song's section and chord; the voice's
  * language and its syllable; SCALE: FOLLOW; the 16 captures (the one sounding lit) */
+#ifndef AL_HDR_B
+#define AL_HDR_B 0                                      /* (v14h, the owner's header) 0: A, "RADIO ALIEN 104.7" one line;
+                                                         * 1: B, the frequency under the name */
+#endif
 C2_FN static void al_draw(const track_t *t, const int32_t *A)
 {
     uint32_t tr = (uint32_t)(t - trk) % NTRK, k, d = (uint32_t)(t->p[P_E0] + 128) & 255u, c = (uint32_t)clamp(t->p[P_E1], 0, 127), v = (uint32_t)clamp(t->p[P_E3], 0, 127);
@@ -19,20 +23,26 @@ C2_FN static void al_draw(const track_t *t, const int32_t *A)
         cv_rect(bx, y + 30 - (int32_t)hh, 3, (int32_t)hh, AL_KIND_C[kk]);
     }
     cv_rect(cx, y + 4, 1, 28, 0xF800u);
-    fmt_fix(s, 875 + (int32_t)d, 1); str_cat(s, " MHZ", sizeof s - str_len(s));
-    cv_text(xx + 2, y + 34 - AF_X_CAP_Y, &AF_X, s, T_THEME);
+    str_cpy(s, "RADIO ALIEN ", sizeof s);
+    if (AL_HDR_B) { cv_text(xx + 2, y + 34 - AF_X_CAP_Y, &AF_X, s, T_THEME); s[0] = 0; }
+    fmt_fix(s + str_len(s), 875 + (int32_t)d, 1);
+    if (r->cap) {                                       /* (playing: the pad, its semitones) */
+        int32_t tp = r->lv[AC_TP] + r->kt;
+        str_cat(s, "  W", sizeof s - str_len(s)); fmt_cat(s, (int32_t)r->sel + 1);
+        if (tp) { str_cat(s, tp > 0 ? " +" : " ", sizeof s - str_len(s)); fmt_cat(s, tp); }
+    }
+    cv_text(xx + 2, y + 34 + AL_HDR_B * 12 - AF_X_CAP_Y, &AF_X, s, T_THEME);
     str_cpy(s, "SCALE: ", sizeof s);
     if ((scale_mask(t) & 0xFFFu) == 0xFFFu || !(scale_mask(t) & 0xFFFu)) str_cat(s, "SONG'S KEY", sizeof s - str_len(s));
     else {
         str_cat(s, "FOLLOW ", sizeof s - str_len(s)); str_cat(s, N_NOTE[clamp(t->p[P_ROOT], 0, 11)], sizeof s - str_len(s));
         str_cat(s, " ", sizeof s - str_len(s)); str_cat(s, desc_nm(&TP[P_SCALE], clamp(t->p[P_SCALE], 0, N_SCALE_N - 1)), sizeof s - str_len(s));
     }
-    cv_text_r(xx + w - 2, y + 34 - AF_X_CAP_Y, &AF_X, s, T_TEXT, T_BG);
+    if (!r->cap || AL_HDR_B) cv_text_r(xx + w - 2, y + 34 - AF_X_CAP_Y, &AF_X, s, T_TEXT, T_BG);   /* (a pad playing: the
+                                                         * header's, W1 +7) */
     if (!r->init) return;
-    yy = y + 48;
-    str_cpy(s, r->cap ? "CAPTURE " : "", sizeof s);
-    if (r->cap) { fmt_cat(s, (int32_t)r->sel + 1); str_cat(s, " \xB7 ", sizeof s - str_len(s)); }
-    str_cat(s, al_sty_name(g->sty), sizeof s - str_len(s));
+    yy = y + 48 + AL_HDR_B * 12;
+    str_cpy(s, al_sty_name(g->sty), sizeof s);
     str_cat(s, " \xB7 ", sizeof s - str_len(s)); str_cat(s, AL_KIND_N[g->kind % AK_N], sizeof s - str_len(s));
     cv_text(xx + 2, yy - AF_X_CAP_Y, &AF_X, s, AL_KIND_C[g->kind % AK_N]);
     if (x && x->on) {                                   /* the song: its key, tempo, section, the chord */

@@ -2006,6 +2006,12 @@ static __attribute__((noinline)) void oct_key(uint32_t b, uint32_t both)
     if (drum_track(TSEL) && !song.grid)         /* (0.8.5) the kit's octaves: what this one does */
         ui_message(drum_oct_label(TSEL,song.octave));
 }
+static __attribute__((noinline)) void al_oct_up(void)   /* (v14h) ALIEN's OCT let go: no white under it, the octave */
+{
+    if ((fm1_in.buttons >> panel.btn[B_OCTDN + al_octh - 1u]) & 1u) return;
+    if (!al_octu) oct_key(B_OCTDN + al_octh - 1u, (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]));
+    al_octh = 0;
+}
 /* a frame: OCT let go ends its gates; recording, the selected track's into its automation (motion.c) */
 static __attribute__((noinline)) void kx_frame(void)
 {
@@ -3250,6 +3256,10 @@ static void ui_input_frame(void)
                 break;
             }
 #endif
+            if (al_oct(b == B_OCTUP, (fm1_in.buttons & both) == both || ui.menu || ui.confirm))   /* (v14h) ALIEN:
+                                                         * held + a white REC / ERASE (eng_alien.c al_kb); alone, the
+                                                         * octave when let go */
+                break;
             oct_key(b, both);                           /* (V10.6z4: a note held, the expression keys) */
             break;
         }
@@ -3277,6 +3287,8 @@ static void ui_input_frame(void)
         eu_hold = 0;
         ui.force = 1;
     }
+    if (al_octh)
+        al_oct_up();
     b = ui.pg_down & ~fm1_in.buttons;
     ui.pg_down &= (uint16_t)~b;
     for (id = 0; b; id++, b >>= 1)

@@ -51,7 +51,11 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "u
               "eng_hive.c", "eng_form.c", "eng_alien.c", "alien_comp.c", "eng_alien_ui.c",   # (v1.4a2) ALIEN's main-loop side
               # (BYTE ott, flash: -736 B) the formulas' compiler and the bank's readers, the main loop's (fvm_serve; what
               # the audio runs, fvm_run and its ops, an interrupt reaches: -Os, isr_reach)
-              "fvm.c", "fvm_bank.c"]
+              "fvm.c", "fvm_bank.c",
+              # (v14h, flash for ALIEN's capture pages) the user wavetables' store and editor commands (included by
+              # project.c and editor.c, so missed until now), LIFE's and USER's main-loop side (what an interrupt reaches
+              # keeps -Os, as above)
+              "wt_store.c", "editor_wt.c", "life.c", "usergen.c"]
 ISR_ROOTS = ("fm1_alnk0_irq", "fm1_timer5_irq")      # hal/fm1_isr.S: the audio ISR, the key / LED scan (+ USB poll)
 DEF = re.compile(r"^(?:static|void|int|uint\w*|int\w*|const)\b[^;=(]*?\b([A-Za-z_]\w*)\s*\(", re.M)
 IR_DEF = re.compile(r"^(define [^\n]*?@\"?([\w.]+)\"?\([^\n]*\)(?: unnamed_addr| local_unnamed_addr)?)( #\d+[^\n]*\{)$",

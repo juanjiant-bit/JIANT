@@ -498,7 +498,7 @@ def late_fns():
              "ed_bk_r32", "set_engine", "step_lanes", "song_copy_section", "palette_from_stored",
              "proj_steps", "splash_sig", "up_name_ok", "song_idx_touch", "song_end_row", "draw_head", "graph_tracks", "graph_form_lz",
              "scr_rows",
-             "dx_knob", "project_save", "al_cap", "al_word", "ed_menu_save", "al_lv", "al_radio",   # (v14h) CURVE's page, its 'D' 'C', ALIEN's two words: past the sound
+             "dx_knob", "project_save", "al_cap", "al_word", "ed_menu_save", "al_lv", "al_radio", "al_kb", "al_card", "al_csync", "al_play", "al_let", "al_rec", "al_kind_at",   # (v14h) CURVE's page, its 'D' 'C', ALIEN's two words: past the sound
              "boot_bz"}   # (clickfix) boot/gz unpacker grew 186 B over boot_lz4 (flashfree): past the sound, not before its pins   # (FM V10.8.26) the screen mirror's row check: past the tables
     for f in LATE_SRC:
         names |= set(re.findall(r"^static [^;=()]*?\b(\w+)\((?![^)]*\)\s*;)", (FW / "src" / f).read_text(), flags=re.M))
@@ -985,6 +985,7 @@ C2_GATES = {
     "vx_draw": "ui_engvis.c: EXT's meters and SWARM's devices (vx_input, v1.3b7) after bt_hw_seg(), else none drawn",
     "al_poll": "eng_alien.c: (v1.4b2) a song's derived tables (alien_comp.c al_rx_prep) after bt_hw_seg()",
     "al_radio": "eng_alien.c: (v1.4b3) a station's song (alien_comp.c al_gen) after bt_hw_seg(), else a silent one",
+    "al_csync": "eng_alien.c: (v14h) the CAP EDIT knobs into a capture (al_p2g) after bt_hw_seg(), else not kept",
 }
 
 

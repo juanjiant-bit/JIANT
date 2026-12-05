@@ -202,7 +202,7 @@ C2_FN static void al_gen(al_gen_t *g, uint32_t kd, uint32_t songn)   /* (v1.4b3:
     const al_sty_t *S, *N;
     int32_t pos;
     memset(g, 0, sizeof *g);
-    g->dial = (uint8_t)dial; g->ver = AL_VER; g->wild = (uint8_t)w; g->world = (uint8_t)world; g->bias = (uint8_t)clim;
+    g->dial = (uint8_t)dial; g->ver = AL_VER; g->wild = (uint8_t)w; (void)clim;   /* (v4: WORLD and CLIMATE no longer kept: the capture's bytes) */
     g->songn = (uint8_t)songn;
     g->seed = al_h(dial * 2654435761u ^ 0x5EEDu);
     s = g->seed ^ (songn + 1u) * 0x9E3779B9u ^ w * 0x85EBCA77u;
@@ -303,10 +303,10 @@ C2_FN static void al_gen(al_gen_t *g, uint32_t kd, uint32_t songn)   /* (v1.4b3:
         g->vox = (uint8_t)(al_n(&s, 2) | (sing ? 6u : 0u) | (al_n(&s, 3) == 0u ? 8u : 0u));
         if (g->kind == AK_VOXMUS || g->kind == AK_MUSIC) g->kind = sing ? AK_VOXMUS : AK_MUSIC;
     }
-    g->vreg = (uint8_t)al_n(&s, 5);
+    (void)al_n(&s, 5);                                  /* (v4: the draw kept, the songs the same; its byte SEND's) */
     /* the tone, the sends */
     g->cut = (uint8_t)(g->fl & AF_WOB ? 100u + al_n(&s, 15) : 112u + al_n(&s, 15)); g->res = (uint8_t)al_n(&s, 20);
-    g->drive = (uint8_t)(g->fl & AF_HEAVY ? 40u + al_n(&s, 40) : al_n(&s, 10));
+    (void)(g->fl & AF_HEAVY ? al_n(&s, 40) : al_n(&s, 10));   /* (v4: its byte BEND's) */
     g->snd[0] = (uint8_t)clamp((int32_t)S->rev / 2 - 10 + (int32_t)al_n(&s, 20), 0, 80);
     g->snd[1] = (uint8_t)clamp((int32_t)S->dly / 2 - 10 + (int32_t)al_n(&s, 20), 0, 80);
     g->snd[2] = (uint8_t)(w > 60u || (g->fl & AF_WOB) ? al_n(&s, 30) : 0u);
