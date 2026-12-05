@@ -492,6 +492,17 @@
   .aedclk { display: grid; margin-right: auto; } .aedbars { font: 700 22px/1 var(--mono); color: var(--fg); letter-spacing: .04em; } .aedclk .aedclock { font-size: 13px; margin: 0; color: var(--hud); }
   .aedclip.midi { background: color-mix(in srgb, var(--c) 10%, #07130e); }
   @media (prefers-reduced-motion: reduce) { .aedbtn.aedrec.on { animation: none; } }
+  .aedloop { position: absolute; top: 0; height: 22px; background: color-mix(in srgb, var(--hud) 28%, transparent); border-left: 2px solid var(--hud); border-right: 2px solid var(--hud); pointer-events: none; z-index: 2; }
+  .aedauto { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; overflow: visible; }
+  .aedauto polyline { fill: none; stroke: #ffe14d; stroke-width: 2; } .aedauto circle { fill: #ffe14d; stroke: #000; stroke-width: 1.5; pointer-events: auto; cursor: grab; }
+  .aed.automode .aedclip { pointer-events: none; opacity: .75; } .aed.automode .aedlane { cursor: crosshair; }
+  .aedmixer { display: flex; gap: 6px; overflow-x: auto; padding: 8px; border: var(--border) solid var(--line); background: #08080e; }
+  .aedstrip { flex: 0 0 92px; display: grid; align-content: start; gap: 6px; justify-items: center; padding: 8px 6px; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--c); font: 11px var(--mono); }
+  .aedstrip b { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .aedstrip.master { border-top-color: #ffe14d; }
+  .aedmeter { width: 14px; height: 120px; background: #000; border: 1px solid var(--line); position: relative; overflow: hidden; }
+  .aedmeter i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(0deg, #5ee6a0, #ffe14d 70%, #ff4a5a); transition: height .06s; } .aedmeter i.clip { box-shadow: 0 -3px 0 #ff4a5a; }
+  .aedfader { width: 100px; transform: rotate(-90deg); margin: 44px 0; accent-color: var(--accent); }
+  .aedstrip input[type=range]:not(.aedfader) { width: 72px; accent-color: var(--accent); }
   .pegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   .pek { background: var(--field); border: var(--border) solid var(--line); padding: 8px 10px; display: grid; gap: 4px; }
   .pek label { font: 12px/1.2 var(--mono); color: var(--dim); display: flex; justify-content: space-between; gap: 6px; }

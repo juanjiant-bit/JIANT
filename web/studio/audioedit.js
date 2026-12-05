@@ -11,7 +11,7 @@ const DB = (g) => Math.pow(10, g / 20);
 export class AudioEditor {
   constructor(root, L, lib) {
     this.root = root; this.L = L; this.lib = lib;
-    this.tracks = []; this.sel = null; this.pps = 60; this.bpm = 120; this.snap = true; this.ph = 0;
+    this.tracks = []; this.sel = null; this.pps = 60; this.bpm = 120; this.snap = true; this.ph = 0; this.loop = { on: false, a: 0, b: 0 }; this.auto = false; this.mixOpen = false;
     this.undoS = []; this.redoS = []; this.ac = null; this.srcs = []; this.playing = false; this.t0 = 0; this.raf = 0; this.peaks = new Map();
     this.build();
   }
@@ -97,25 +97,32 @@ export class AudioEditor {
     B("✂ " + L.split, () => this.split(), "S"); B(L.dup, () => this.dup(), "D"); B(L.rev, () => this.reverse()); B(L.norm, () => this.normalize());
     B("⌫ " + L.del, () => this.del(), "Supr"); B("↶", () => this.undo(), "Ctrl+Z"); B("↷", () => this.redo(), "Ctrl+Shift+Z");
     B("−", () => { this.pps = Math.max(8, this.pps / 1.5); this.draw(); }); B("+", () => { this.pps = Math.min(600, this.pps * 1.5); this.draw(); });
+    const loopB = B(L.loop, () => { const l = this.loop; if (!(l.b > l.a)) { const c = this.selClip(); const bar = 240 / this.bpm; Object.assign(l, c ? { a: c.start, b: c.start + c.len } : { a: 0, b: bar * 4 }); } l.on = !l.on; loopB.setAttribute("aria-pressed", String(l.on)); this.draw(); }, "L");
+    loopB.setAttribute("aria-pressed", "false"); this.loopB = loopB;
+    const autoB = B(L.auto, () => { this.auto = !this.auto; autoB.setAttribute("aria-pressed", String(this.auto)); this.root.classList.toggle("automode", this.auto); this.draw(); this.say(this.auto ? L.autoHelp : ""); });
+    autoB.setAttribute("aria-pressed", "false");
+    const mixB = B(L.mixer, () => { this.mixOpen = !this.mixOpen; mixB.setAttribute("aria-pressed", String(this.mixOpen)); this.drawMixer(); });
+    mixB.setAttribute("aria-pressed", "false");
     this.met = false; const met = B(L.met, () => { this.met = !this.met; met.setAttribute("aria-pressed", String(this.met)); });
     met.setAttribute("aria-pressed", "false");
     const snap = B(L.snap + ": 1/16", () => { this.snap = !this.snap; snap.textContent = `${L.snap}: ${this.snap ? "1/16" : "—"}`; });
     const bpm = h("input"); bpm.type = "number"; bpm.min = 40; bpm.max = 240; bpm.value = this.bpm; bpm.className = "aedbpm"; bpm.setAttribute("aria-label", "BPM");
     bpm.onchange = () => { this.bpm = Math.max(40, Math.min(240, +bpm.value || 120)); this.draw(); }; tools.append(bpm, h("span", "aeddim", "BPM"));
     this.scroll = h("div", "aedscroll"); this.grid = h("div", "aedgrid"); this.scroll.append(this.grid);
-    this.insp = h("div", "aedinsp"); this.status = h("p", "aedstat"); this.foot = h("div", "aedfoot");
+    this.mixer = h("div", "aedmixer"); this.mixer.hidden = true; this.insp = h("div", "aedinsp"); this.status = h("p", "aedstat"); this.foot = h("div", "aedfoot");
     this.clock = h("b", "aedclock", "00:00.0"); this.bars = h("span", "aedbars", "1.1.1");
     const ex = (txt, f) => { const b = h("button", "btn", txt); b.type = "button"; b.onclick = f; return b; };
     const clk = h("div", "aedclk"); clk.append(this.bars, this.clock);
     this.foot.append(clk, ex(L.expMix, () => this.exportMix()), ex(L.expTracks, () => this.exportTracks()), ex(L.expMidi, () => this.exportMidi()));
     this.empty = h("p", "aeddim aedempty", L.empty);
-    this.root.append(tools, this.empty, this.scroll, this.insp, this.foot, this.status);
+    this.root.append(tools, this.empty, this.scroll, this.mixer, this.insp, this.foot, this.status);
     this.root.tabIndex = 0;
     this.root.addEventListener("keydown", (e) => {
       if (e.target.tagName === "INPUT") return;
       const k = e.key.toLowerCase();
       if (k === " ") { e.preventDefault(); this.playing ? this.stop() : this.play(); }
       else if (k === "r") this.lib.record && this.lib.record(this);
+      else if (k === "l") this.loopB.click();
       else if (k === "s") this.split(); else if (k === "d") this.dup(); else if (k === "delete" || k === "backspace") { e.preventDefault(); this.del(); }
       else if (k === "z" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.shiftKey ? this.redo() : this.undo(); }
     });
@@ -138,7 +145,12 @@ export class AudioEditor {
     const ruler = h("div", "aedruler"); ruler.style.width = `${W}px`; ruler.style.marginLeft = `${HEAD}px`;
     const barW = beat * 4 * this.pps, every = barW < 40 ? Math.ceil(40 / barW) : 1;
     for (let b = 0; b * beat * 4 < this.dur + 2; b += every) { const m = h("span", null, String(b + 1)); m.style.left = `${b * beat * 4 * this.pps}px`; ruler.append(m); }
-    ruler.onpointerdown = (e) => { const r = ruler.getBoundingClientRect(); this.ph = this.snapT((e.clientX - r.left) / this.pps); if (this.playing) { this.stop(); this.play(); } this.draw(); };
+    ruler.onpointerdown = (e) => {                                   // a click: the position; a drag: the loop's region
+      const r = ruler.getBoundingClientRect(), x0 = e.clientX, at = (x) => this.snapT((x - r.left) / this.pps); let moved = false;
+      const mv = (ev) => { if (Math.abs(ev.clientX - x0) < 5) return; moved = true; const a = at(x0), b = at(ev.clientX); Object.assign(this.loop, { a: Math.min(a, b), b: Math.max(a, b), on: true }); this.loopB.setAttribute("aria-pressed", "true"); this.drawLoop(); };
+      const up = (ev) => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); if (!moved) { this.ph = at(ev.clientX); if (this.playing) { this.stop(); this.play(); } } this.draw(); };
+      addEventListener("pointermove", mv); addEventListener("pointerup", up);
+    };
     this.grid.append(ruler);
     const solo = this.tracks.some((t) => t.solo);
     this.tracks.forEach((t, ti) => {
@@ -152,11 +164,69 @@ export class AudioEditor {
       if (t.mute || (solo && !t.solo)) row.classList.add("off");
       for (let b = 0; b * beat < this.dur + 2; b++) { const g = h("i", b % 4 ? "beat" : "bar"); g.style.left = `${b * beat * this.pps}px`; lane.append(g); }
       t.clips.forEach((c, ci) => lane.append(this.clipEl(t, ti, c, ci)));
-      lane.onpointerdown = (e) => { if (e.target !== lane) return; this.sel = null; const r = lane.getBoundingClientRect(); this.ph = this.snapT((e.clientX - r.left) / this.pps); this.draw(); };
+      lane.onpointerdown = (e) => {
+        const r = lane.getBoundingClientRect();
+        if (this.auto) { this.autoAdd(t, (e.clientX - r.left) / this.pps, (e.clientY - r.top) / r.height); return; }
+        if (e.target !== lane) return; this.sel = null; this.ph = this.snapT((e.clientX - r.left) / this.pps); this.draw();
+      };
+      if (t.auto && t.auto.length || this.auto) lane.append(this.autoSvg(t, W));
       row.append(head, lane); this.grid.append(row);
     });
+    this.loopEl = h("div", "aedloop"); this.grid.append(this.loopEl); this.drawLoop();
     this.phEl = h("div", "aedph"); this.phEl.style.left = `${HEAD + this.ph * this.pps}px`; this.grid.append(this.phEl);
-    this.clockSet(this.ph); this.drawInsp();
+    this.clockSet(this.ph); this.drawInsp(); if (this.mixOpen) this.drawMixer();
+  }
+  drawLoop() { const l = this.loop, e = this.loopEl; if (!e) return; e.hidden = !(l.on && l.b > l.a); e.style.left = `${110 + l.a * this.pps}px`; e.style.width = `${(l.b - l.a) * this.pps}px`; }
+  /* ---- volume automation: points {t, db} on a track, a line over its lane; in AUTO a tap adds one, a drag moves it, a
+     double tap removes it; played as a ramp under the track's level */
+  autoY(db, H) { return (1 - (db + 30) / 36) * H; }
+  autoAt(t, x) { const a = t.auto; if (!a || !a.length) return 0; if (x <= a[0].t) return a[0].db; for (let i = 1; i < a.length; i++) if (x <= a[i].t) { const p = a[i - 1], q = a[i]; return p.db + (q.db - p.db) * (x - p.t) / (q.t - p.t || 1); } return a[a.length - 1].db; }
+  autoAdd(t, x, fy) { this.push(); t.auto = (t.auto || []).concat({ t: Math.max(0, x), db: Math.round((6 - fy * 36) * 2) / 2 }).sort((a, b) => a.t - b.t); t.auto.forEach((p) => { p.db = Math.max(-30, Math.min(6, p.db)); }); this.draw(); }
+  autoSvg(t, W) {
+    const NS = "http://www.w3.org/2000/svg", H = 72, svg = document.createElementNS(NS, "svg"), a = t.auto || [];
+    svg.setAttribute("class", "aedauto"); svg.setAttribute("width", W); svg.setAttribute("height", H);
+    const pts = a.length ? [{ t: 0, db: a[0].db }, ...a, { t: this.dur + 2, db: a[a.length - 1].db }] : [{ t: 0, db: 0 }, { t: this.dur + 2, db: 0 }];
+    const pl = document.createElementNS(NS, "polyline"); pl.setAttribute("points", pts.map((p) => `${p.t * this.pps},${this.autoY(p.db, H)}`).join(" ")); svg.append(pl);
+    a.forEach((p, i) => {
+      const c = document.createElementNS(NS, "circle"); c.setAttribute("cx", p.t * this.pps); c.setAttribute("cy", this.autoY(p.db, H)); c.setAttribute("r", 5);
+      const ti = document.createElementNS(NS, "title"); ti.textContent = `${p.db} dB`; c.append(ti);
+      c.addEventListener("pointerdown", (e) => {
+        e.stopPropagation(); e.preventDefault(); if (e.detail >= 2) { this.push(); a.splice(i, 1); this.draw(); return; }
+        this.push(); const r = svg.getBoundingClientRect();
+        const mv = (ev) => { p.t = Math.max(0, (ev.clientX - r.left) / this.pps); p.db = Math.round(Math.max(-30, Math.min(6, 6 - (ev.clientY - r.top) / H * 36)) * 2) / 2; a.sort((x, y) => x.t - y.t); c.setAttribute("cx", p.t * this.pps); c.setAttribute("cy", this.autoY(p.db, H)); };
+        const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); this.draw(); };
+        addEventListener("pointermove", mv); addEventListener("pointerup", up);
+      });
+      svg.append(c);
+    });
+    return svg;
+  }
+  /* ---- the mixer: a strip a track (its meter, level, pan, mute, solo) and the master's meter */
+  drawMixer() {
+    const h = this.h; this.mixer.hidden = !this.mixOpen || !this.tracks.length; if (this.mixer.hidden) return;
+    this.mixer.replaceChildren(); this.meterEls = [];
+    const strip = (name, color, t) => {
+      const s = h("div", "aedstrip"), m = h("div", "aedmeter"), f = h("i"); m.append(f); s.style.setProperty("--c", color);
+      s.append(h("b", null, name), m); this.meterEls.push({ t, f });
+      if (t) {
+        const vol = h("input"), pan = h("input"), ms = h("div", "aedms"), M = h("button", null, "M"), S = h("button", null, "S"), vv = h("span", null, `${t.vol} dB`);
+        vol.type = "range"; vol.min = -30; vol.max = 6; vol.step = 0.5; vol.value = t.vol; vol.className = "aedfader"; vol.setAttribute("aria-label", `${t.name} dB`);
+        vol.oninput = () => { t.vol = +vol.value; vv.textContent = `${t.vol} dB`; this.remix(); };
+        pan.type = "range"; pan.min = -1; pan.max = 1; pan.step = 0.05; pan.value = t.pan || 0; pan.setAttribute("aria-label", `${t.name} pan`);
+        pan.oninput = () => { t.pan = +pan.value; this.remix(); };
+        M.type = S.type = "button"; M.setAttribute("aria-pressed", String(t.mute)); S.setAttribute("aria-pressed", String(t.solo));
+        M.onclick = () => { t.mute = !t.mute; this.draw(); this.remix(); }; S.onclick = () => { t.solo = !t.solo; this.draw(); this.remix(); };
+        ms.append(M, S); s.append(vol, vv, h("span", "aeddim", "PAN"), pan, ms);
+      } else s.classList.add("master");
+      this.mixer.append(s);
+    };
+    this.tracks.forEach((t) => strip(t.name, t.color, t));
+    strip("MASTER", "#ffe14d", null);
+  }
+  meters() {
+    if (!this.meterEls || !this.mixers) return;
+    const lv = (an) => { if (!an) return 0; const d = this.mbuf || (this.mbuf = new Float32Array(1024)); an.getFloatTimeDomainData(d); let m = 0; for (let i = 0; i < d.length; i += 4) m = Math.max(m, Math.abs(d[i])); return m; };
+    for (const e of this.meterEls) { const v = e.t ? lv((this.mixers.find((m) => m.t === e.t) || {}).an) : lv(this.masterAn); const db = v > 1e-5 ? 20 * Math.log10(v) : -60; e.f.style.height = `${Math.max(0, Math.min(100, (db + 60) / 60 * 100))}%`; e.f.classList.toggle("clip", v >= 0.99); }
   }
   clipEl(t, ti, c, ci) {
     const h = this.h, el = h("div", "aedclip" + (c.midi ? " midi" : "")), cv = h("canvas"), lb = h("span", null, c.midi ? `MIDI · ${c.notes.length}` : c.buf.name.split(" ").pop());
@@ -222,10 +292,16 @@ export class AudioEditor {
     return b;
   }
   schedule(ac, dest, from, when) {
-    const solo = this.tracks.some((t) => t.solo), out = [];
+    const solo = this.tracks.some((t) => t.solo), out = [], live = dest === ac.destination;
+    let bus = dest; if (live) { bus = ac.createGain(); this.masterAn = ac.createAnalyser(); this.masterAn.fftSize = 1024; bus.connect(this.masterAn); bus.connect(dest); }
     for (const t of this.tracks) {
-      const tg = ac.createGain(), pan = ac.createStereoPanner(); tg.gain.value = t.mute || (solo && !t.solo) ? 0 : DB(t.vol); pan.pan.value = t.pan || 0;
-      tg.connect(pan).connect(dest); out.push({ t, tg });
+      const tg = ac.createGain(), ag = ac.createGain(), pan = ac.createStereoPanner(); tg.gain.value = t.mute || (solo && !t.solo) ? 0 : DB(t.vol); pan.pan.value = t.pan || 0;
+      if (t.auto && t.auto.length) {                                   // the automation: the value now, then a ramp to each point ahead
+        ag.gain.setValueAtTime(DB(this.autoAt(t, from)), when);
+        for (const p of t.auto) if (p.t > from) ag.gain.linearRampToValueAtTime(DB(p.db), when + p.t - from);
+      }
+      tg.connect(ag).connect(pan).connect(bus); const o = { t, tg, pan }; out.push(o);
+      if (live) { o.an = ac.createAnalyser(); o.an.fftSize = 1024; pan.connect(o.an); }
       for (const c of t.clips) {
         const end = c.start + c.len; if (end <= from) continue;
         if (c.midi) {                                                 // a small synth: a triangle with a short envelope per note
@@ -246,7 +322,7 @@ export class AudioEditor {
         s.start(at, into); this.srcs.push(s);
       }
     }
-    if (this.met && dest === ac.destination) {                        // the metronome: a click each beat, louder on the bar
+    if (this.met && live) {                        // the metronome: a click each beat, louder on the bar
       const beat = 60 / this.bpm, first = Math.ceil(from / beat - 1e-6);
       for (let b = first; b * beat < this.dur + 8; b++) {
         const at = when + (b * beat - from), o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = b % 4 ? 1000 : 1600;
@@ -256,13 +332,20 @@ export class AudioEditor {
     return out;
   }
   play() {
-    const ac = this.ctx(); ac.resume(); this.srcs = []; this.mixers = this.schedule(ac, ac.destination, this.ph, ac.currentTime + 0.05);
-    this.playing = true; this.t0 = ac.currentTime + 0.05 - this.ph; this.playB.textContent = "❚❚";
-    const tick = () => { if (!this.playing) return; const p = ac.currentTime - this.t0; this.phEl.style.left = `${110 + p * this.pps}px`; this.clockSet(p); if (p > this.dur + 0.2) { this.stop(); return; } this.raf = requestAnimationFrame(tick); };
+    const ac = this.ctx(), l = this.loop, looping = () => l.on && l.b - l.a > 0.05; ac.resume();
+    if (looping() && (this.ph < l.a || this.ph >= l.b)) this.ph = l.a;
+    const go = (from) => { this.srcs = []; this.mixers = this.schedule(ac, ac.destination, from, ac.currentTime + 0.03); this.t0 = ac.currentTime + 0.03 - from; };
+    go(this.ph); this.playing = true; this.playB.textContent = "❚❚";
+    const tick = () => {
+      if (!this.playing) return; let p = ac.currentTime - this.t0;
+      if (looping() && p >= l.b) { for (const s of this.srcs) { try { s.stop(); } catch (_) {} } go(l.a); p = l.a; }   // the loop: back to its start
+      this.phEl.style.left = `${110 + p * this.pps}px`; this.clockSet(p); this.meters();
+      if (!looping() && p > this.dur + 0.2) { this.stop(); return; } this.raf = requestAnimationFrame(tick);
+    };
     tick();
   }
   stop() { if (!this.playing) return; this.ph = Math.max(0, this.ctx().currentTime - this.t0); for (const s of this.srcs) { try { s.stop(); } catch (_) {} } this.srcs = []; this.playing = false; this.playB.textContent = "▶"; cancelAnimationFrame(this.raf); this.draw(); }
-  remix() { if (!this.mixers) return; const solo = this.tracks.some((t) => t.solo); for (const m of this.mixers) m.tg.gain.value = m.t.mute || (solo && !m.t.solo) ? 0 : DB(m.t.vol); }
+  remix() { if (!this.mixers) return; const solo = this.tracks.some((t) => t.solo); for (const m of this.mixers) { m.tg.gain.value = m.t.mute || (solo && !m.t.solo) ? 0 : DB(m.t.vol); if (m.pan) m.pan.pan.value = m.t.pan || 0; } }
   async render(only) {
     const rate = 44100, n = Math.ceil(this.dur * rate) + 1, oc = new OfflineAudioContext(2, n, rate), keep = this.tracks;
     if (only) this.tracks = [{ ...only, mute: false, solo: false }];
