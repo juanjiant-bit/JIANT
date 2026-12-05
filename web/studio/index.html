@@ -484,6 +484,14 @@
   .aedfoot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .aedclock { font: 600 20px var(--mono); color: var(--hud); margin-right: auto; }
   .aedstat { margin: 0; min-height: 1.3em; color: var(--dim); font: 13px var(--mono); }
   @media (max-width: 640px) { .aedrow { grid-template-columns: 84px auto; } .aedhead input { display: none; } }
+  .aedtools { position: sticky; top: 0; z-index: 5; background: var(--panel); padding: 8px; margin: -8px -8px 0; border-bottom: 1px solid var(--line); }
+  .aedbtn.aedrec { color: #ff4a5a; border-color: #ff4a5a; background: none; font-size: 14px; } .aedbtn.aedrec.on { background: #ff4a5a; color: #000; animation: recblink 1s steps(2) infinite; }
+  @keyframes recblink { 50% { opacity: .55; } }
+  .aedbtn[aria-pressed="true"] { border-color: var(--hud); color: var(--hud); }
+  .aedtools .aedbtn:nth-child(2) { background: var(--hud); color: #000; border-color: var(--hud); } .aedbtn:first-child { background: none; }
+  .aedclk { display: grid; margin-right: auto; } .aedbars { font: 700 22px/1 var(--mono); color: var(--fg); letter-spacing: .04em; } .aedclk .aedclock { font-size: 13px; margin: 0; color: var(--hud); }
+  .aedclip.midi { background: color-mix(in srgb, var(--c) 10%, #07130e); }
+  @media (prefers-reduced-motion: reduce) { .aedbtn.aedrec.on { animation: none; } }
   .pegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   .pek { background: var(--field); border: var(--border) solid var(--line); padding: 8px 10px; display: grid; gap: 4px; }
   .pek label { font: 12px/1.2 var(--mono); color: var(--dim); display: flex; justify-content: space-between; gap: 6px; }

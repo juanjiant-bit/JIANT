@@ -86,15 +86,15 @@ export function zipStored(entries) {
   return out;
 }
 /* a Standard MIDI File (format 0, 480 ticks a quarter at 120 BPM: a tick is 1/960 s) of [{t: ms, data: [status, d1, d2]}] */
-export function midiFile(events, ppq = 480) {
-  const trk = [0x00, 0xFF, 0x51, 0x03, 0x07, 0xA1, 0x20];   // tempo 500000 us a quarter
+export function midiFile(events, ppq = 480, bpm = 120) {
+  const us = Math.round(60000000 / bpm), trk = [0x00, 0xFF, 0x51, 0x03, (us >> 16) & 255, (us >> 8) & 255, us & 255];   // the tempo (120: 500000 us a quarter)
   const vlq = (v) => { const b = [v & 127]; while ((v >>= 7)) b.unshift((v & 127) | 128); return b; };
   const len = (st) => ((st & 0xF0) === 0xC0 || (st & 0xF0) === 0xD0 ? 1 : 2);
   let last = 0;
   for (const e of [...events].sort((x, y) => x.t - y.t)) {
     const st = e.data[0];
     if (st < 0x80 || st >= 0xF0) continue;
-    const tick = Math.max(0, Math.round(e.t * ppq * 2 / 1000));
+    const tick = Math.max(0, Math.round(e.t * ppq * bpm / 60000));
     trk.push(...vlq(tick - last), st, ...e.data.slice(1, 1 + len(st)).map((b) => b & 127));
     last = tick;
   }
