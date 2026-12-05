@@ -86,7 +86,7 @@ static const uint16_t DW_RAT[DW_NRAT] = {2048, 4096, 5793, 6144, 8192, 11305, 12
 /* the factory kit's pads: KICK SNARE CLAP HAT C HAT O TOM RIM BELL
  *  {A, B, POS, B POS, STRUCT, RATIO, AMOUNT, ENV: ATK DEC AMT DEST, LFO: RATE SHAPE DEPTH DEST, VEL, NOISE, TICK, LEVEL} */
 #define DW_DEF_KIT { \
-    {1, 0, 0, 0, DWS_FM, 0, 24, 0, 14, 108, DWD_BAMT, 0, DWL_TRI, 64, DWD_POSA, 72, DWN_BROWN, DWT_CLICK, 40, 92},     /* KICK: a sine, a sub-octave FM struck that dies in the first beat */ \
+    {1, 0, 0, 0, DWS_MIX, 1, 0, 0, 14, 64, DWD_POSA, 0, DWL_TRI, 64, DWD_POSA, 72, DWN_BROWN, DWT_CLICK, 40, 92},     /* KICK: (v14h, the owner: "the kicks with FM sound bad") one oscillator, its pitch envelope (the lane's), the click: FM2's table, a sine at POS 0, its own harmonics up POS (one phase: no beating); was a sub-octave FM from B */ \
     {2, 13, 2, 60, DWS_MIX, 4, 50, 0, 40, 98, DWD_POS, 0, DWL_TRI, 64, DWD_POSA, 84, DWN_WHITE, DWT_BURST, 63, 70},   /* SNARE: FMR down, a NOISE cycle */ \
     {13, 11, 16, 60, DWS_RING, 5, 70, 0, 30, 88, DWD_POSA, 90, DWL_SH, 76, DWD_POSB, 64, DWN_PINK, DWT_OFF, 0, 110},  /* CLAP: NOISE ringed by BITS */ \
     {11, 13, 127, 100, DWS_RING, 10, 90, 0, 12, 48, DWD_POS, 0, DWL_TRI, 64, DWD_POSA, 90, DWN_VIOLET, DWT_HF, 47, 64},   /* HAT C: BITS x NOISE */ \
@@ -419,6 +419,7 @@ static struct { uint32_t p1, p2, inc, base, ns; int32_t be, we, wt, w1, w2, rw, 
  * level not cubed as the lane's NOISE is) and DRIVE (the kick into a hard clip, level kept), the kit's (the KICK page;
  * 0 0: the kick as before, bit for bit; the project's 'D' 'K') */
 static uint8_t dw_kck[2];
+static uint8_t dw_crv[4];                                /* (v14h) CURVE: SWEEP SNAP METAL CUBE (dw_law, below) */
 static void dw_kck_set(const uint8_t *k) { dw_kck[0] = k[0] & 127u; dw_kck[1] = k[1] & 127u; }
 static uint8_t dw_spt[2];
 static __attribute__((noinline)) void dw_snr_set(const uint8_t *s)                 /* (a project's, a kit's: in range; TUNE 0 the pad's pitch) */
@@ -446,7 +447,7 @@ static __attribute__((noinline)) void dw_snare(uint32_t pt, uint32_t ln, int hit
                 dw_sn[pt].rw = wl << 14;
                 dw_sn[pt].r1 = dw_sn[pt].r2 = 0;
             }
-            dw_sn[pt].ce = (int32_t)(dw_kck[0] * vel) << 9;   /* (its CLICK, as the hit's velocity) */
+            dw_sn[pt].ce = dw_crv[0] ? 0 : (int32_t)(dw_kck[0] * vel) << 9;   /* (v14h: SWEEP the kick: no second sine) */   /* (its CLICK, as the hit's velocity) */
             dw_sn[pt].nl = dw_sn[pt].n2 = 0;
             dw_sn[pt].ns = 0x85EBCA77u;
         }
@@ -496,6 +497,110 @@ static __attribute__((noinline)) void dw_snare(uint32_t pt, uint32_t ln, int hit
         y[i] = clamp(y[i] + o, -32767, 32767);
     }
     dw_sn[pt].ns = s;
+}
+/* (v14h, the owner: "as close to the references as possible, their techniques as they are") the CURVE page, the kit's
+ * (the project's 'D' 'C'; 0 0 0 0: every pad as before, bit for bit), each the reference's own law in place of the pad
+ * (its amount a crossfade from the pad to the law; the KICK's SWEEP the length):
+ *   SWEEP  the KICK one sine, its pitch hyperbolic: the pad's + 66.7 x the pad's / (1 + 1200 t) (45 Hz: 45 + 3000 / (1 +
+ *          1200 t)), its level (1 - t / L)^0.5, L 0 .. 290 ms (64: 143), into atan (1.2 x) / 1.2: one oscillator, no layer
+ *   SNAP   the SNARE: white noise less its resonant two-pole low-pass (a high-pass by subtraction, ~1.6 kHz), its level
+ *          (1-40t)^3/3 + (1-5t)^2 min(15t,1)^1.5, and a tone 100 + 200 (1-25t)^2 + 2000 (1-50t)^6 Hz, (1-10t)^2 x 1.7,
+ *          into the same atan
+ *   METAL  the HATS: six squares (400 270 261.5 185 152 102.5 Hz, free-running) and noise / 5, a high-pass (x less a
+ *          one-pole whose step is past 1) and a fifth of a resonant two-pole's band (~3.2 kHz), the reference's coefficients a sample, (1 - 5t / k)^6: the closed
+ *          hat k 1, the open 2 (twice as long and loud)
+ *   CUBE   MASTER > DUCK's law (fx.c duck_block): the gain min((t / R)^3, 1) from the kick, R 0 .. 508 ms (62: 250 ms)
+ * The laws at the full rate after the pad's (a sample a step, the envelopes every 8: one divide); the state a part's */
+static struct { uint32_t kph, kci, sph, sns, mph[6]; int32_t kn, ka, sn, sx, sy, sen, sei, sc, hn[2], h1[2], h2[2], h3[2], ha[2]; } dw_lw[NPART];
+static const uint16_t DW_MHZ[6] = {800, 540, 523, 370, 304, 205};
+static void dw_crv_set(const uint8_t *k) { uint32_t i; for (i = 0; i < 4u; i++) dw_crv[i] = k[i] & 127u; }
+static int dw_law_live(uint32_t pt, uint32_t ln)         /* (a law still sounding keeps its pad's voice) */
+{
+    return (!ln && dw_crv[0] && dw_lw[pt].kn < (int32_t)dw_crv[0] * 99) || (ln == 1u && dw_crv[1] && dw_lw[pt].sn < 8820) ||
+           ((ln == DV_HATC || ln == DV_HATO) && dw_crv[2] && dw_lw[pt].hn[ln & 1u] < 8820 * (1 + (ln == DV_HATO)));
+}
+static __attribute__((noinline)) void dw_law(uint32_t pt, uint32_t ln, int hit, int32_t p16, uint32_t vel, int32_t *y, uint32_t n)
+{
+    uint32_t i, m = ln ? dw_crv[ln < 2u ? 1u : 2u] : dw_crv[0] ? 127u : 0u, hk = ln & 1u, kk = 1u + (ln == DV_HATO);   /* (SWEEP
+                                                         * a length: the kick wholly the law) */
+    int32_t g = (int32_t)(m * vel) >> 2, r = 0;      /* (the law's level: m x vel, Q12; the pad's 127 - m) */
+    uint32_t (*sq)(uint32_t) = isqrt32;              /* (through registers: the RAM code's reach) */
+    int32_t (*at)(int32_t) = atan_clp;
+    FM1_OPAQUE(sq); FM1_OPAQUE(at);
+    if (!m) return;
+    if (hit) {
+        if (!ln) dw_lw[pt].kn = 0, dw_lw[pt].kph = 0, dw_lw[pt].kci = pitch_inc((uint32_t)clamp(p16, 0, 2047));
+        else if (ln == 1u) dw_lw[pt].sn = 0, dw_lw[pt].sx = dw_lw[pt].sy = 0, dw_lw[pt].sph = 0, dw_lw[pt].sns |= 1u;
+        else dw_lw[pt].hn[hk] = 0;
+    }
+    for (i = 0; i < n; i++) {
+        if (!ln) {                                       /* SWEEP */
+            int32_t kn = dw_lw[pt].kn, L = (int32_t)dw_crv[0] * 99;
+            if (kn >= L) { r = 0; }
+            else {
+                if (!(kn & 7)) {
+                    uint32_t b0 = pitch_inc((uint32_t)clamp(p16, 0, 2047));
+                    dw_lw[pt].kci = b0 + (b0 / (256u + 7u * (uint32_t)kn)) * 17067u;
+                    dw_lw[pt].ka = (int32_t)sq((uint32_t)(((L - kn) << 15) / L) << 15);   /* (1 - t / L)^0.5, Q15 */
+                }
+                dw_lw[pt].kph += dw_lw[pt].kci;
+                r = at((((sine_i(dw_lw[pt].kph) * dw_lw[pt].ka) >> 15) * 39322) >> 15);   /* (x 1.2) */
+                dw_lw[pt].kn = kn + 1;
+            }
+        } else if (ln == 1u) {                           /* SNAP */
+            int32_t sn = dw_lw[pt].sn, ns, d;
+            uint32_t s = dw_lw[pt].sns;
+            if (sn >= 8820) { r = 0; }
+            else {
+                if (!(sn & 7)) {                         /* the envelopes (Q15), the tone's step */
+                    int32_t e1 = 32768 - (sn << 15) / 1103, e2 = 32768 - (sn << 15) / 8820, u = sn >= 2940 ? 32768 : (sn << 15) / 2940;
+                    int32_t e6 = 32768 - (sn << 15) / 882, eb = 32768 - (sn << 15) / 1764, et = 32768 - (sn << 15) / 4410;
+                    e1 = e1 < 0 ? 0 : e1; e6 = e6 < 0 ? 0 : e6; eb = eb < 0 ? 0 : eb; et = et < 0 ? 0 : et;
+                    e1 = (((e1 * e1) >> 15) * e1) >> 15;
+                    e2 = (e2 * e2) >> 15;
+                    u = (u * (int32_t)sq((uint32_t)u << 15)) >> 15;
+                    dw_lw[pt].sen = e1 / 3 + ((e2 * u) >> 15);
+                    e6 = (e6 * e6) >> 15; e6 = (((e6 * e6) >> 15) * e6) >> 15;
+                    dw_lw[pt].sei = (int32_t)((uint32_t)(100 + ((200 * ((eb * eb) >> 15)) >> 15) + ((2000 * e6) >> 15)) * 97391u);
+                    dw_lw[pt].sc = (((et * et) >> 15) * 55706) >> 15;   /* (x 1.7) */
+                }
+                s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+                ns = (int32_t)(s >> 16) - 32768;         /* (2 random - 1) */
+                d = ns - dw_lw[pt].sx + ((4665 * (dw_lw[pt].sx - dw_lw[pt].sy)) >> 12);   /* (f 0.218, z 1.139: 48 kHz's 0.2, q 0.5) */
+                dw_lw[pt].sx += (7134 * d) >> 15;
+                dw_lw[pt].sy += (7134 * (dw_lw[pt].sx - dw_lw[pt].sy)) >> 15;
+                dw_lw[pt].sph += (uint32_t)dw_lw[pt].sei;
+                r = at((((ns - dw_lw[pt].sx) >> 1) * dw_lw[pt].sen >> 13) + ((sine_i(dw_lw[pt].sph) * dw_lw[pt].sc) >> 15));   /* (x 2) */
+                dw_lw[pt].sns = s;
+                dw_lw[pt].sn = sn + 1;
+            }
+        } else {                                         /* METAL (Q13 inside: the six at +-0.5 each) */
+            int32_t hn = dw_lw[pt].hn[hk], nn = 0, d, k;
+            uint32_t s = dw_lw[pt].sns | 1u;
+            for (k = 0; k < 6; k++) {
+                dw_lw[pt].mph[k] += DW_MHZ[k] * 48696u;
+                nn += (dw_lw[pt].mph[k] >> 31) ? 4096 : -4096;
+            }
+            s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+            dw_lw[pt].sns = s;
+            nn += ((int32_t)(s >> 18) - 8192) / 5;
+            d = nn - dw_lw[pt].h1[hk] + ((8061 * (dw_lw[pt].h1[hk] - dw_lw[pt].h2[hk])) >> 12);   /* (the reference's own a sample: f 0.45, z 1.97) */
+            dw_lw[pt].h1[hk] += (7378 * d) >> 14;
+            dw_lw[pt].h2[hk] += (7378 * (dw_lw[pt].h1[hk] - dw_lw[pt].h2[hk])) >> 14;
+            dw_lw[pt].h3[hk] += (22511 * (nn - dw_lw[pt].h3[hk])) >> 14;   /* (f 1.374: past 1, a high-pass) */
+            if (!(hn & 7)) {
+                int32_t e = 32768 - (hn << 15) / (8820 * (int32_t)kk);
+                e = e < 0 ? 0 : e;
+                e = (e * e) >> 15; e = (((e * e) >> 15) * e) >> 15;
+                dw_lw[pt].ha[hk] = (e * 4243 * (int32_t)kk) >> 15;   /* (x 2 x 0.37 x 1.4, Q12) */
+            }
+            r = hn < 8820 * (int32_t)kk ? clamp(((nn - dw_lw[pt].h3[hk] + (dw_lw[pt].h1[hk] - dw_lw[pt].h2[hk]) / 5) * dw_lw[pt].ha[hk]) >> 10, -65535, 65535) : 0;
+            dw_lw[pt].hn[hk] = hn + 1;
+        }
+        y[i] = clamp((m == 127u ? 0 : y[i] - (y[i] * (int32_t)m >> 7)) + ((r >> (ln < 2u ? 1 : 2)) * g >> 12), -32767, 32767);   /* (the law at 1.0
+                                                         * half the scale, a pad's level; the hats' a quarter, they peak at 2;
+                                                         * the pad's share 127 - m) */
+    }
 }
 static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *v, int32_t morph, int32_t tune16,
                                              int32_t dofs, int32_t cofs, int32_t nofs, int32_t warp, int32_t fm, int32_t *y,
@@ -710,6 +815,13 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
         y[nf - 1u] = y[nf - 2u];
     if(fl.on)fl_classic_capture(life_color,(ea1>en1?ea1:en1)>>15,og?dw_lcyc[MC_CPU()&1u]:0,og?FVM_BLK:0u);
     v->hl = y[nf - 1u];
+    if (dw_crv[0] | dw_crv[1] | dw_crv[2]) {          /* (v14h) CURVE's laws (none: as before); a choked open hat's gone */
+        if (v->choke && ln == DV_HATO) dw_lw[dw_spt[MC_CPU() & 1u] % NPART].hn[0] = 1 << 20;
+        void (*f)(uint32_t, uint32_t, int, int32_t, uint32_t, int32_t *, uint32_t) = dw_law;   /* (the flash's: through a
+                                                         * register, the RAM code's reach) */
+        FM1_OPAQUE(f);
+        f(dw_spt[MC_CPU() & 1u] % NPART, ln, hit, p16, v->sv ? v->sv : 127u, y, nf);
+    }
     if (((dw_snr[0] | dw_snr[2]) && ln < 2u) || (!ln && (dw_kck[0] | dw_kck[1]))) {   /* (the SNARE's body and wires, the
                                                          * kick's rattle, CLICK, DRIVE; none: as before) */
         dw_snare(dw_spt[MC_CPU() & 1u] % NPART, ln, hit, p16, v->sv ? v->sv : 127u, y, nf);
@@ -719,7 +831,8 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
     v->ep = ep1;
     v->inc = inc1;
     if (v->ea < (1 << 19) && v->en < (1 << 19) && !(ln == 1u && (dw_snr[0] | dw_snr[2]) &&
-        (dw_sn[dw_spt[MC_CPU() & 1u] % NPART].we > 1 << 14 || dw_sn[dw_spt[MC_CPU() & 1u] % NPART].be > 1 << 14))) {   /* -66 dB
+        (dw_sn[dw_spt[MC_CPU() & 1u] % NPART].we > 1 << 14 || dw_sn[dw_spt[MC_CPU() & 1u] % NPART].be > 1 << 14)) &&
+        !((dw_crv[0] | dw_crv[1] | dw_crv[2]) && dw_law_live(dw_spt[MC_CPU() & 1u] % NPART, ln))) {   /* -66 dB
                                                          * (0.6.14: was -84: a tail computed below hearing); the snare's
                                                          * layer rung out too */
         v->live = 0;

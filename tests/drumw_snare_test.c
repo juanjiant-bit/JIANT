@@ -18,7 +18,8 @@
 static uint8_t dw_snr[4];
 static void dw_snr_set(const uint8_t *s) { (void)s; }
 #endif
-#define DWS_GOLD 0xbc88d20du                           /* (DWS_HASH=1 on 5126dd8b, v1.4b1) */
+#define DWS_GOLD 0xfd40a569u                           /* (DWS_HASH=1 on 5126dd8b, v1.4b1: 0xbc88d20d; v14h: the factory
+                                                         * KICK pad one oscillator, no sub-octave FM: with the old pad, still 0xbc88d20d) */
 static int bad;
 static void xcheck(int ok, const char *what) { printf("drumw_snare: %-96s %s\n", what, ok ? "ok" : "FAIL"); bad += !ok; }
 #define NS (FS / 2u)

@@ -170,6 +170,8 @@ typedef struct {
     uint8_t mom, gl, rq, rpn, dens, stk;    /* the section's moment, the glitch now, lanes hit again at the half step, a repeat's left */
     uint8_t rps, rpl, crc, cr;   /* the repeat's start, its length; the crush's count, its amount */
     int32_t crh;                 /* .. the sample held */
+    uint32_t kage;               /* (v14h) samples since the kick (the long-note rule) */
+    int32_t chp;                 /* .. the chords' high-pass */
     struct { uint32_t ph, ph2, inc; int32_t benv, wenv, w1, w2; uint16_t dly, bv; } sn2;   /* the snare's body (two modes, a
                                                          * pitch drop) and wires (a band of noise the body drives) */
 } al_rx_t;
@@ -580,7 +582,7 @@ static AL_SZ void al_drum_hit(al_rx_t *x, uint32_t lane, uint32_t vel, const al_
     const uint16_t *K = AL_KIT[g->kit % 10u];
     al_dv_t *d;
     switch (lane) {
-    case 0: d = &x->dv[ADV_KICK]; d->ph = 0x40000000u; d->inc = (uint32_t)K[0] * 97391u; d->env2 = (int32_t)K[1] * 97391;
+    case 0: x->kage = 0; d = &x->dv[ADV_KICK]; d->ph = 0x40000000u; d->inc = (uint32_t)K[0] * 97391u; d->env2 = (int32_t)K[1] * 97391;
         if (AL_SNB[g->kit % 10u][4] && x->sn2.wenv < (int32_t)AL_SNB[g->kit % 10u][4] << 15) {   /* (the wires rattle with it) */
             x->sn2.wenv = (int32_t)AL_SNB[g->kit % 10u][4] << 15; x->dv[ADV_SNARE].on = 1;
         }
@@ -1168,6 +1170,33 @@ static int32_t al_walk(uint32_t seed, uint32_t t, uint32_t sh)
     int32_t u = (int32_t)((f * f * (3072u - 2u * f)) >> 20);   /* (0 .. 1023) */
     return a + ((b - a) * u >> 10);
 }
+/* (v14h, the owner's mix rule: "a long note over the whole mix is sidechained to the kick") a bass still held a quarter
+ * beat on: silence at the kick, back over half a beat (a square law: it pumps, the kick alone at its onset); chords
+ * still held: a distant pad (a high-pass at ~250 Hz, -6 dB) taken down 12 dB at the kick, back over three quarters of
+ * a beat. Each chunk's gains at its ends, ramped */
+static __attribute__((noinline)) int32_t al_kg(uint32_t a, uint32_t R, int32_t floor_)
+{
+    int32_t u = a >= R ? 32768 : (int32_t)((a << 15) / R);   /* (R under 2^17: a beat at 40 BPM) */
+    u = (u * u) >> 15;
+    return floor_ + (((32768 - floor_) * u) >> 15);
+}
+static __attribute__((noinline)) void al_long(al_rx_t *x, int32_t *B, int32_t *C, uint32_t n)
+{
+    uint32_t sp = ((1u << 24) / (x->inc | 1u)) * 4u, i, a = x->kage;   /* (a beat, samples) */
+    if (x->bass.gate > sp / 4u) {
+        int32_t g0 = al_kg(a, sp / 2u, 0), d = (al_kg(a + n, sp / 2u, 0) - g0) / (int32_t)n;
+        for (i = 0; i < n; i++, g0 += d) B[i] = ((B[i] >> 3) * (g0 >> 3)) >> 9;   /* (32 bits: no far call from seg2) */
+    }
+    if (x->ch.gate > sp / 4u) {
+        int32_t g0 = al_kg(a, sp * 3u / 4u, 8192), d = (al_kg(a + n, sp * 3u / 4u, 8192) - g0) / (int32_t)n, h = x->chp;
+        for (i = 0; i < n; i++, g0 += d) {
+            h += (C[i] - h) >> 5;                       /* (~220 Hz) */
+            C[i] = (((C[i] - h) >> 3) * (g0 >> 3)) >> 10;
+        }
+        x->chp = h;
+    }
+    x->kage = a + n < 1u << 30 ? a + n : a;
+}
 static __attribute__((noinline)) void al_song(al_rx_t *x, const al_gen_t *g, uint32_t kind, int32_t *o, uint32_t n, const int8_t (*w)[64], uint32_t tr)
 {
     const uint16_t *K = AL_KIT[g->kit % 10u];
@@ -1224,6 +1253,7 @@ static __attribute__((noinline)) void al_song(al_rx_t *x, const al_gen_t *g, uin
         al_cv_run(x, g, w[1], w[3], dm, dt, &fc, C + off, k);
         al_pv_run(&x->lead, w[2], &fl, 7, 13, 26000, 0, L + off, k);
         al_pv_run(&x->arp, w[3], 0, 4, 10, 6000, 0, L + off, k);
+        if (!(g->fl & AF_NODRUM)) al_long(x, B + off, C + off, k);   /* (v14h) the long-note rule */
         if (g->fl & AF_PUMP) {                          /* (the kick ducks the bass and the chords) */
             int32_t kd = x->dv[ADV_KICK].on ? x->dv[ADV_KICK].env >> 9 : 0;
             x->duck += (kd - x->duck) >> 2;

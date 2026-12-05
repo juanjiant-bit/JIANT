@@ -1405,7 +1405,7 @@ const BYTE_ENG_DEFS = (D, P) => ({
   13: { name: "WAVE", titles: ["WAVE", "OSC B"], edit: [
       D("A", 8, 0, 21, 0, ["SINE", "FM2", "FMR", "TRISY", "SAWSQ", "DRIVE", "RING", "FOLD", "ODD", "PULSE", "STEP", "BITS", "FORMT", "NOISE", "SINTR", "SATUR", "U1", "U2", "U3", "U4", "U5", "U6"]),
       D("POS", 1, 0, 127, 0),
-      D("WARP", 8, 0, 9, 0, ["OFF", "SYNC", "BEND", "MIRROR", "QUANT", "FM", "SMEAR", "SKEW", "SHEPRD", "DISPRS"]),
+      D("WARP", 8, 0, 11, 0, ["OFF", "SYNC", "BEND", "MIRROR", "QUANT", "FM", "SMEAR", "SKEW", "SHEPRD", "DISPRS", "XOR3", "OCT3"]),
       D("AMT", 1, 0, 127, 0),
       D("B", 8, 0, 15, 0, ["SINE", "FM2", "FMR", "TRISY", "SAWSQ", "DRIVE", "RING", "FOLD", "ODD", "PULSE", "STEP", "BITS", "FORMT", "NOISE", "SINTR", "SATUR"]),
       D("MIX", 1, 0, 127, 0),
@@ -1545,7 +1545,7 @@ const BYTE_TRK_DEF = [[13, 0, 0], [10, 5, 0], [13, 4, 0], [3, 3, 0], [13, 2, 0],
    and FX's (CE_FX): [group, page, scope (0 the track's, 1 global), four ids: a parameter, 128 + w a special id
    (TRACK_PARAM / DESC 2, INFO 44 bit 4), -1 none the protocol reaches] */
 const BYTE_EDIT_PAGES = {
-  10: [["PLAY", "PLAY", 0, [-1, -1, -1, -1]], ["PAD", "WAVE", 0, [-1, -1, -1, -1]], ["PAD", "SHAPE", 0, [-1, -1, -1, -1]], ["PAD", "MOVE", 0, [-1, -1, -1, -1]], ["PAD", "BODY", 0, [-1, -1, -1, -1]], ["PAD", "NOISE", 0, [-1, -1, -1, -1]], ["KIT", "COLOR", 0, [-1, -1, -1, -1]], ["KIT", "MIX", 0, [-1, -1, -1, -1]], ["KIT", "SEND", 0, [-1, -1, -1, -1]], ["KIT", "SNARE", 0, [-1, -1, -1, -1]], ["KIT", "KICK", 0, [-1, -1, -1, -1]]],
+  10: [["PLAY", "PLAY", 0, [-1, -1, -1, -1]], ["PAD", "WAVE", 0, [-1, -1, -1, -1]], ["PAD", "SHAPE", 0, [-1, -1, -1, -1]], ["PAD", "MOVE", 0, [-1, -1, -1, -1]], ["PAD", "BODY", 0, [-1, -1, -1, -1]], ["PAD", "NOISE", 0, [-1, -1, -1, -1]], ["KIT", "COLOR", 0, [-1, -1, -1, -1]], ["KIT", "MIX", 0, [-1, -1, -1, -1]], ["KIT", "SEND", 0, [-1, -1, -1, -1]], ["KIT", "SNARE", 0, [-1, -1, -1, -1]], ["KIT", "KICK", 0, [-1, -1, -1, -1]], ["KIT", "CURVE", 0, [-1, -1, -1, -1]]],
   13: [["SOUND", "WAVE", 0, [115, 116, 117, 118]], ["SOUND", "OSC B", 0, [119, 120, 121, 122]], ["SOUND", "UNISON", 0, [71, 74, 61, 121]], ["SOUND", "FRAMES", 0, [75, 94, 78, -1]], ["SOUND", "WSEQ", 0, [-1, -1, 93, 95]], ["TONE", "FILTER", 0, [112, 113, 114, 83]], ["TONE", "TONE", 0, [85, 238, 239, -1]], ["FOCUS", "FOCUS", 0, [-1, -1, -1, -1]], ["PLAY", "PLAY", 0, [37, 38, 44, 80]], ["PLAY", "MORE", 0, [-1, -1, -1, 68]]],
   3: [["SOUND", "FORMULA", 0, [115, 116, 117, 118]], ["SOUND", "MOTION", 0, [119, 120, 121, 122]], ["SOUND", "TIME", 0, [75, 61, 78, -1]], ["SOUND", "MORPH", 0, [117, 74, 71, -1]], ["TONE", "FILTER", 0, [112, 113, 114, 83]], ["TONE", "TONE", 0, [85, 238, 239, -1]], ["FOCUS", "FOCUS", 0, [-1, -1, -1, -1]], ["PLAY", "PLAY", 0, [37, 38, 44, 80]], ["PLAY", "MORE", 0, [61, 41, 44, 68]]],
   18: [["SOUND", "RADIO", 0, [115, 116, 117, 118]], ["SOUND", "SENAL", 0, [119, 120, 121, 122]], ["TONE", "FILTER", 0, [112, 113, 114, 83]], ["TONE", "TONE", 0, [85, 238, 239, -1]], ["FOCUS", "FOCUS", 0, [-1, -1, -1, -1]], ["PLAY", "PLAY", 0, [37, 38, 44, 80]], ["PLAY", "MORE", 0, [-1, -1, -1, 68]]],

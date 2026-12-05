@@ -148,6 +148,17 @@ static inline int32_t soft_knee(int32_t y, int32_t k)
     return y < 0 ? -a : a;
 }
 
+/* (v14h, the owner's formula references' clip) atan(1.2 x) / 1.2, x Q15: soft, never past +-1.31 (a polynomial atan
+ * under 1, pi/2 - atan(1/y) over it: 0.1 % off) */
+static __attribute__((noinline)) int32_t atan_clp(int32_t x)
+{
+    int32_t y = x + x / 5, a = y < 0 ? -y : y, r = a > 32768 ? (int32_t)((1u << 30) / (uint32_t)a) : a, f;
+    f = ((25736 * r) >> 15) + ((((r * (32768 - r)) >> 15) * (8018 + ((2173 * r) >> 15))) >> 15);
+    if (a > 32768) f = 51472 - f;
+    f = (f * 27307) >> 15;
+    return y < 0 ? -f : f;
+}
+
 /* phase increment of pitch16 (1/16 semitone) plus ct cents: whole 1/16 semitones from the table,
  * the rest (and fine, in 1/4096) as a factor (1 ct = 2.367 / 4096) */
 static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)

@@ -1008,10 +1008,13 @@ static int32_t duck_env, duck_g0 = 32767, duck_g1 = 32767, duck_e0, duck_e1;
  * the project's 'D' 'P' */
 static uint8_t duck_dp[NTRK];
 static uint8_t duck_att, duck_hold;
+static uint32_t duck_age = 1u << 30;                     /* (v14h) samples since the kick (CURVE's CUBE) */
 static __attribute__((noinline)) void duck_block(void)
 {
     int32_t dep = song.g[G_DUCK] * 31731 / 100, e;       /* (1 - 0.032: -30 dB at 100) */
+    duck_age += duck_age < 1u << 30 ? CTL : 0u;
     if (duck_hit) {
+        duck_age = 0;
         duck_hit = 0;
         duck_att = 1;
         duck_hold = (uint8_t)(1103u / CTL);              /* (25 ms in blocks) */
@@ -1031,6 +1034,13 @@ static __attribute__((noinline)) void duck_block(void)
         duck_env = (int32_t)(((uint32_t)duck_env * dx_fall(40000u + (uint32_t)song.g[G_DREL] * 5600u)) >> 16);
     }
     e = (duck_env * (65536 - duck_env)) >> 15;           /* 1 - (1 - env)^2 */
+    if (dw_crv[3]) {                                     /* (v14h) CURVE's CUBE: the gain min((t / R)^3, 1) (the owner's
+                                                         * references' sidechain, ref06: 64 t^3, R 250 ms) */
+        uint32_t R = dw_crv[3] * 176u;
+        dep = song.g[G_DUCK] * 32767 / 100;              /* (its depth to silence, as the reference's) */
+        int32_t x = duck_age >= R ? 32768 : (int32_t)((duck_age << 15) / R);
+        e = x >= 32768 ? 0 : 32767 - ((((x * x) >> 15) * x) >> 15);
+    }
     duck_e0 = duck_e1;
     duck_e1 = e > 32767 ? 32767 : e;
     duck_g1 = 32767 - mulq15(dep, duck_e1);

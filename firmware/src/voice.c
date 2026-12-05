@@ -831,12 +831,13 @@ static struct { volatile uint32_t peak, late, shed, rl; } load_diag;   /* (rl: t
  * at the doubled increment, voice_half's generic path), held and released voices alike; FORM at a quarter (11 kHz:
  * its states' energy under 1 kHz, the harsh ones low-passed). On the FM-1 the cost is about the samples rendered */
 static int vh_always(const track_t *t)               /* (a formula with state, USER's or FUNC's own oscillator or counter, at
-                                                         * the full rate: at half it would run at half its speed) */
+                                                         * the full rate: at half it would run at half its speed; v14h: WAVE's
+                                                         * XOR3 OCT3 laws too, their naive waves folded at 22 kHz) */
 {
     const engine_t *e = ENGINES[t->engine];
     const fvm_prog_t *p = &lofi_prg[(uint32_t)(t - trk) % NTRK];   /* (funclib B2: a FUNC reading t's bits or y tw fb ca,
                                                          * fvm_lib.c FL_FULL: at the full rate too) */
-    return e == &ENG_WAVE || (ENG_IS_MATH(e) && (t->p[P_E1] < RW_USER || !(p->nstate | (p->lib & FL_FULL))));
+    return (e == &ENG_WAVE && t->p[P_E2] <= WW_DISP) || (ENG_IS_MATH(e) && (t->p[P_E1] < RW_USER || !(p->nstate | (p->lib & FL_FULL))));
 }
 #define VH_ALWAYS(t) vh_always(t)
 #ifndef VPOL

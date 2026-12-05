@@ -53,7 +53,18 @@ _Static_assert(WAVE_NF == 16u && WT_U0 == WAVE_NF, "WAVE: a name a formula (N_WA
  * eight frames an octave's climb (POS round and round: endless), DISPERSE each harmonic delayed by its square (a chirp a
  * cycle, more up POS); AMT their depth (SHEPARD: where in A's formula) */
 /* N_WARP: core.h PNE (v1.1b7) */
-enum { WW_OFF, WW_SYNC, WW_BEND, WW_MIRROR, WW_QUANT, WW_FM, WW_SMEAR, WW_SKEW, WW_SHEP, WW_DISP };
+enum { WW_OFF, WW_SYNC, WW_BEND, WW_MIRROR, WW_QUANT, WW_FM, WW_SMEAR, WW_SKEW, WW_SHEP, WW_DISP, WW_XOR3, WW_OCT3 };
+/* (v14h, the owner: "as close to the references as possible, their techniques as they are") two WARPs that are whole
+ * voices, the references' own (ref06's bass and lead; A B MIX DETUNE SUB not used; the amplitude envelope, FILTER, the
+ * sends as ever):
+ *   XOR3  three phases, the note's and two at 0.98 / 1.02 of it alternating an octave up every two sixteenths (the song's
+ *         tempo); the first through a waveshaper, ((w - 0.75) mod 1 x 256) XOR 153 / 384 (AMT: another key than 153), into
+ *         a resonant two-pole low-pass (q 0.67) whose cutoff falls each sixteenth, 0.7 / (1 + 11 I) of 48 kHz (I: the
+ *         sixteenth's fraction), beside the shaped wave high-passed (~800 Hz); the other two pulses of width I / 5 through
+ *         the same low-pass; the level 1 / (1 + I) each sixteenth; a sub sin(pi w) - 0.5 x 2; atan (1.2 x) / 1.2, x 0.75
+ *   OCT3  a phase at the note with a vibrato (1.4 Hz, 1/80), its top three bits as squares an octave apart (the note, x2,
+ *         x4), the first falling 1 / (1 + 20 t), the others 1 / (2 + 15 t) and half that, x 0.6; DC blocked (a one-pole
+ *         at ~600 Hz taken off) */
 
 static const fvm_prog_t *wave_prog(fvm_prog_t *pg, uint16_t *id, uint32_t f, lofi_work_t *w)
 {
@@ -453,7 +464,7 @@ static void wave_block(track_t *t)
 {
     const int16_t *p = t->p;
     uint32_t tr = (uint32_t)(t - trk) % NTRK, fa = (uint32_t)p[P_E0] % WAVE_NF, fb = (uint32_t)p[P_E4] % WAVE_NF;
-    uint32_t warp = (uint32_t)clamp(p[P_E2], 0, WW_DISP), amt = (uint32_t)clamp(p[P_E3], 0, 127);
+    uint32_t warp = p[P_E2] > WW_DISP ? 0u : (uint32_t)clamp(p[P_E2], 0, WW_DISP), amt = (uint32_t)clamp(p[P_E3], 0, 127);
     uint32_t kind = warp >= WW_SMEAR ? warp : 0u, sh = warp == WW_SHEP, seq = wf_frames(p) >> 1, key = 0, na, nb = 0;
     uint32_t us = wt_ua(p);                          /* (v1.3b5) A a user table it may play (wt_play.c): 1 .. 8 */
     wf_t *f = &wf[tr];
@@ -530,7 +541,8 @@ static const param_desc_t WAVE_XDESC[4] = {   /* (params.c track_desc: a WAVE tr
     {"FRAMES", F_ENUM, 1, 4, 1, N_FRAMES}};
 static void wave_note_on(track_t *t, voice_t *v)
 {
-    uint32_t sp = t->p[P_MORPH] > 0 ? 0x9E3779B9u : 0u;   /* (VOICES set: the voices' phases apart, no coherent start) */
+    uint32_t sp = t->p[P_MORPH] > 0 && t->p[P_E2] <= WW_DISP ? 0x9E3779B9u : 0u;   /* (VOICES set: the voices' phases apart,
+                                                         * no coherent start; v14h: a law's state from 0) */
     v->ph[0] = 0;
     v->ph[1] = sp;
     v->ph[2] = sp * 2u;
@@ -889,9 +901,82 @@ static int32_t wf_map(const wf_t *f, int32_t q)      /* POS (Q16) -> A's frame (
 {
     return f->gs ? clamp((int32_t)(((int64_t)((q >> 8) - f->g0) * f->rq) >> 16), 0, (f->na - 1) << 12) : 0;
 }
+static __attribute__((noinline)) void wave_law(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    uint32_t i, hs = vh_sh_c[MC_CPU() & 1u], inc = pitch_inc(clamp(m->pitch16, 0, 2047)), oct = t->p[P_E2] == WW_OCT3;
+    uint32_t key = t->p[P_E3] > 0 ? (uint32_t)t->p[P_E3] * 2u : 153u;
+    uint32_t dI = (uint32_t)clamp(song.g[G_BPM], 20, 300) * 25363u / 1000u << hs;   /* (a sixteenth Q24: BPM 2^24 / (15 FS)) */
+    int32_t *s = v->s, f6 = 0, r7 = 0, z7 = 0;
+    int32_t (*at)(int32_t) = atan_clp;               /* (through a register: the RAM code's reach) */
+    FM1_OPAQUE(at);
+    for (i = 0; i < n; i++) {
+        int32_t y;
+        if (oct) {                                       /* OCT3: s0 the vibrato's phase, s1 the note's age, s2 the DC */
+            int32_t d = (int32_t)(inc / 80u), g;
+            uint32_t ph;
+            if (!(s[1] & (7 << hs))) {
+                uint32_t a = (uint32_t)s[1] < 1u << 20 ? (uint32_t)s[1] : 1u << 20;
+                s[3] = (int32_t)((1u << 30) / (32768u + ((a * 951u) >> 6)));
+                s[4] = (int32_t)((1u << 30) / (65536u + ((a * 713u) >> 6)));
+            }
+            s[0] = (int32_t)((uint32_t)s[0] + (139500u << hs));
+            v->ph[0] += inc + (uint32_t)(((d >> 9) * sine_i((uint32_t)s[0])) >> 6);
+            ph = v->ph[0];
+            g = ((ph >> 31) ? s[3] : 0) + ((ph >> 30 & 1u) ? s[4] : 0) + ((ph >> 29 & 1u) ? s[4] >> 1 : 0);
+            g = (g * 19661) >> 15;                       /* (x 0.6) */
+            s[2] += ((g - s[2]) * (2854 << hs)) >> 15;   /* (0.08 of 48 kHz) */
+            y = g - s[2];
+            s[1] += 1 << hs;
+        } else {                                         /* XOR3: s0 s1 the low-pass, s2 the high-pass's, s3 s4 the
+                                                          * pulses', s5 the sixteenth (Q24), s6 the DC blocker's */
+            uint32_t I = ((uint32_t)s[5] >> 9) & 0x7FFFu, j = ((uint32_t)s[5] >> 25) & 1u, p8, g1, w;
+            int32_t x, ba, z, f, tl, tr, pl, pr, c, d;
+            if (!(i & 7u)) {                             /* (every 8 samples: the cutoff, 1 / (1 + I)) */
+                f6 = (int32_t)((24966u << 15) / (32768u + 11u * I)) << hs;
+                if (f6 > 31000) f6 = 31000;
+                r7 = (int32_t)((1u << 30) / (32768u + I));
+                z7 = (int32_t)((2744u << 15) / (uint32_t)(32768 - f6)) + 2744;   /* (q + q / (1 - f), Q12) */
+            }
+            f = f6;
+            z = z7;
+            g1 = v->ph[0] += inc;
+            w = inc - inc / 50u;
+            v->ph[1] += j ? w << 1 : w;
+            w = inc + inc / 50u;
+            v->ph[2] += j ? w << 1 : w;
+            p8 = g1 >> 24;
+            x = ((int32_t)p8 - 192 + (p8 < 192u && (g1 & 0xFFFFFFu))) ^ (int32_t)key;
+            ba = (x * 21845) >> 8;                       /* (/ 384, Q15) */
+            d = clamp(ba - s[0] + ((z * (s[0] - s[1])) >> 12), -65535, 65535);
+            s[0] = clamp(s[0] + ((f * d) >> 15), -65535, 65535);
+            s[1] = clamp(s[1] + ((f * (s[0] - s[1])) >> 15), -65535, 65535);
+            s[2] += ((ba - s[2]) * (3565 << hs)) >> 15;  /* (0.1 of 48 kHz) */
+            w = (I * 6554u) >> 15;                       /* (the pulses' width I / 5) */
+            tl = (int32_t)(v->ph[1] >> 16) - 32768; tl = tl < 0 ? -tl : tl;
+            tr = (int32_t)(v->ph[2] >> 16) - 32768; tr = tr < 0 ? -tr : tr;
+            pl = (tl > (int32_t)w ? 0 : -32768) + (int32_t)w;
+            pr = (tr > (int32_t)w ? 0 : -32768) + (int32_t)w;
+            s[3] += (f * (pl - s[3])) >> 15;
+            s[4] += (f * (pr - s[4])) >> 15;
+            ba = ((ba - s[2] + s[0]) * r7) >> 15;
+            c = 2 * (sine_i(g1 >> 1) - 16384);
+            y = (at(c + ba + (((s[3] * 22938) >> 15) * r7 >> 15)) + at(c + ba + (((s[4] * 22938) >> 15) * r7 >> 15))) * 3 >> 3;
+            s[6] += ((y << 8) - s[6]) >> (10 - hs);     /* (its DC out, ~7 Hz: the sub's half sine is a quarter DC) */
+            y -= s[6] >> 8;
+            s[5] = (int32_t)((uint32_t)s[5] + dI);
+        }
+        out[i] += voice_amp(clamp(y, -32767, 32767), m, i);
+    }
+}
 static void wave_render_x(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
+    if (p[P_E2] > WW_DISP) {                         /* (v14h) a law (in the flash, through a register: the RAM code's reach) */
+        void (*f)(track_t *, voice_t *, int32_t *, uint32_t, const vmod_t *) = wave_law;
+        FM1_OPAQUE(f);
+        f(t, v, out, n, m);
+        return;
+    }
     uint32_t tr = (uint32_t)(t - trk) % NTRK, vi = tr * NVOICE + (uint32_t)(v - t->v) % NVOICE, o;
     uint32_t warp = (uint32_t)clamp(p[P_E2], 0, WW_DISP), fa = (uint32_t)p[P_E0] % WAVE_NF;
     wf_t *f = &wf[tr];
@@ -942,7 +1027,7 @@ static const engine_t ENG_WAVE = {
         {"A", F_ENUM, 0, WAVE_NF + WT_NU - 1u, 0, N_WAVEF},   /* (v1.3b5) 16 .. 21 the user tables U1 .. U6 (v1.4b3; was
                                                          * U8: a project's 22, 23 kept as it is, "U7 ?", its formula) */
         {"POS", F_PCT, 0, 127, 0, 0},
-        {"WARP", F_ENUM, 0, WW_DISP, 0, N_WARP},
+        {"WARP", F_ENUM, 0, WW_OCT3, 0, N_WARP},
         {"AMT", F_PCT, 0, 127, 0, 0},
         {"B", F_ENUM, 0, WAVE_NF - 1u, 0, N_WAVEF},
         {"MIX", F_PCT, 0, 127, 0, 0},

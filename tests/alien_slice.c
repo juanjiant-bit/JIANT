@@ -22,6 +22,9 @@ static void blocks(uint32_t n)
     for (k = 0; k < n; k++) {
         host_ticks += CTL * 24000000u / FS;
         if (!(k & 3u)) math_poll();
+        if (getenv("SL_NOLEV")) { lev_env = 0; lev_g = 32768; }
+        if (getenv("SL_DDBG2") && slclk > 44100 * 12 && slclk < 44100 * 12 + 44100 * 0.4 && !(k & 1u)) fprintf(stderr, "%.0f e1 %d env %d att %u hold %u age %u rel %d\n", slclk, duck_e1, duck_env, duck_att, duck_hold, duck_age, song.g[G_DREL]);
+        if (getenv("SL_DDBG") && slclk > 44100 * 4 && slclk < 44100 * 4 + 44100 * 0.3) fprintf(stderr, "%.0f g1 %d e1 %d age %u crv %d duck %d\n", slclk, duck_g1, duck_e1, duck_age, dw_crv[3], song.g[G_DUCK]);   /* (v14h: an element measured as it leaves its part) */
         mix_block(o, CTL);
         for (i = 0; i < 2u * CTL; i++) { int16_t s = (int16_t)clamp(o[i], -32768, 32767); fwrite(&s, 2, 1, slf); }
         slclk += CTL;
@@ -38,6 +41,7 @@ static void until(double at)
         uint32_t k, c = 0;
         for (k = 0; k < ncut; k++) c |= slclk >= cut_at[k] * FS && slclk < (cut_at[k] + cut_len[k]) * FS;
         song.master_q12 = c ? 0 : mgain;
+        if (getenv("SL_SOLO")) mix_skip = (uint8_t)(~(uint32_t)atoi(getenv("SL_SOLO")) & 63u);   /* (v14h: a part alone, the rest rendered, not mixed) */
         blocks(1);
     }
 }
@@ -55,6 +59,7 @@ static void clean(void)
     ui_power_on(); song.sel = 0;
     for (k = 0; k < NTRK; k++) { trk[k].p[P_MUTE] = 1; trk[k].p[P_REV] = trk[k].p[P_DLY] = trk[k].p[P_CHOR] = 0; }
     song.master_q12 = 4096; mgain = 4096; ncut = 0;
+    memset(dw_crv, 0, sizeof dw_crv);                    /* (v14h) no CURVE law unless a station sets one */
 }
 static void on(uint32_t k, int n, int v) { trk_note_on(&trk[k], n, v); }
 static void off(uint32_t k, int n) { trk_note_off(&trk[k], n); }
@@ -68,6 +73,7 @@ static const uint8_t AMEN[32] = {K | H, H, K | H, H, S | H, H, H, S | G,  H, S |
 static void drum(uint32_t m, int pit, int vs)
 {
     trk[0].pfx_pit = (int16_t)pit;
+    if ((m & K) && getenv("SL_KLOG")) fprintf(stderr, "K %.0f\n", slclk);
     if (m & K) { off(0, 36); on(0, 36, 118); if (k808) { off(k808 - 1u, 28); on(k808 - 1u, 28, 120); } }
     if (m & S) { off(0, 38); on(0, 38, clamp(112 + vs, 30, 127)); }
     if (m & G) { off(0, 38); on(0, 38, 46); }
@@ -174,7 +180,7 @@ static void choir(double sec, uint32_t dial)
 
 /* ======== v14e: the four stations rebuilt against the owner's references (alien_design/ref_analysis.md) ======== */
 static void pan(uint32_t k, int p) { trk[k].p[P_PAN] = (int16_t)p; }
-static void hit(uint32_t lane, int v) { static const uint8_t N[8] = {36, 38, 39, 42, 46, 45, 37, 56}; off(0, N[lane]); on(0, N[lane], clamp(v, 1, 127)); }
+static void hit(uint32_t lane, int v) { static const uint8_t N[8] = {36, 38, 39, 42, 46, 45, 37, 56}; if (!lane && getenv("SL_KLOG")) fprintf(stderr, "K %.0f\n", slclk); off(0, N[lane]); on(0, N[lane], clamp(v, 1, 127)); }
 static void note(uint32_t k, int *held, int n, int v) { if (*held >= 0) off(k, *held); if (n >= 0) on(k, n, v); *held = n; }
 
 /* (v14f) the kicks, as measured on the references (ref_analysis.md "Kicks"): DRUM-W's kick lane set per station;
@@ -187,7 +193,18 @@ static void kick_lane(int pitch, int pmod, int decay, int noise)
 }
 static int kclick[3] = {8, 0, 0}, kdrive[3] = {0, 80, 0};   /* (v14g: the KICK page's CLICK and DRIVE per station) */
 static void kick_kd(uint32_t w) { uint8_t k[2]; k[0] = (uint8_t)(getenv("SL_V14F") ? 0 : kclick[w]); k[1] = (uint8_t)(getenv("SL_V14F") ? 0 : kdrive[w]); dw_kck_set(k); }
-static void kick_breakcore(void) { kick_lane(12, 20, 70, 92); part(5, ENGI_WAVE, 11, 127, 0, 0, -1); k808 = 6; kick_kd(0); }
+static void kick_sweep(int pitch, int len, int drive)   /* (v14h) one swept sine (CURVE's SWEEP), no layer, no CLICK */
+{
+    uint8_t c[4] = {(uint8_t)len, 0, 0, 0}, k[2] = {0, (uint8_t)drive};
+    kick_lane(pitch, 0, 90, 0); dw_crv_set(c); dw_kck_set(k);
+}
+static void kick_breakcore(void)
+{
+    if (!getenv("SL_V14G")) { uint8_t k[2] = {0, 0}; kick_lane(8, 24, 100, 70); dw_kck_set(k); k808 = 0; return; }   /* (v14h: the pad
+                                                         * itself one sine now: long, low, its own click; no 808 layer, no CLICK
+                                                         * chirp: no second tone beating with it) */
+    kick_lane(12, 20, 70, 92); part(5, ENGI_WAVE, 11, 127, 0, 0, -1); k808 = 6; kick_kd(0);
+}
 static void kick_gabber(void) { kick_lane(10, 127, getenv("SL_V14F") ? 66 : 92, getenv("SL_V14F") ? 127 : 0); trk[0].p[P_DIST] = getenv("SL_V14F") ? 60 : 30; kick_kd(1); }
 static void kick_idm(void) { kick_lane(18, 30, 50, 110); kick_kd(2); }
 static void sidechain(int depth, int rel, uint32_t keep)   /* (the firmware's DUCK: G_DUCK G_DREL; keep: parts left alone) */
@@ -195,7 +212,7 @@ static void sidechain(int depth, int rel, uint32_t keep)   /* (the firmware's DU
     song.g[G_DUCK] = (int16_t)depth; song.g[G_DREL] = (int16_t)rel; duck_sk = (uint8_t)keep;
     memset(duck_dp, 0, sizeof duck_dp);
 }
-static void duck_parts(int rel, const int8_t *dp)        /* (v14g) each part's own depth (-1: none) */
+static void duck_parts(int rel, const int8_t *dp)        /* (v14g) each part's own depth (-1: none) */ /* (v14h, the long-note rule: a held sub 100, to silence at each kick) */
 {
     uint32_t k;
     if (getenv("SL_V14F")) return;
@@ -217,7 +234,7 @@ static void breakcore2(double sec)
     part(0, ENGI_DRUM, 8, 127, 12, 0, -1); trk[0].p[P_DXIMG] = 100;
     dx_snd[DV_SNARE] = (uint8_t)(3u << 6 | 22u);
     part(1, ENGI_WAVE, 4, 98, 0, 0, 40); trk[1].p[P_VOICE] = V_LEGATO; trk[1].p[P_GLIDE] = 18;   /* SUB BASS */
-    if (getenv("SL_V14E") == 0) { static const int8_t DP[6] = {-1, -1, 50, 50, 40, -1}; kick_breakcore(); sidechain(30, 10, 1u << 5); duck_parts(25, DP); }
+    if (getenv("SL_V14E") == 0) { static const int8_t DP[6] = {-1, 100, 50, 50, 40, -1}; kick_breakcore(); sidechain(30, 10, 1u << 5); duck_parts(25, DP); }
     part(2, ENGI_WAVE, 8, 38, 0, 0, 50); trk[2].p[P_VOICE] = V_LEGATO; trk[2].p[P_CHOR] = 40;   /* REESE */
     part(3, ENGI_WAVE, 14, 36, 80, 0, 56); pan(3, -40); trk[3].p[P_CHOR] = 60;   /* MORPH PAD */
     part(4, ENGI_WAVE, 7, 50, 60, 40, 70); pan(4, 25);                  /* FORMANT chops */
@@ -264,7 +281,7 @@ static void gabber2(double sec)
     clean();
     mgain = 1500;
     if (getenv("SL_V14E")) { part(0, ENGI_DRUM, 4, 104, 6, 0, 20); trk[0].p[P_DIST] = 80; }
-    else { static const int8_t DP[6] = {-1, 60, 40, -1, -1, -1}; part(0, ENGI_DRUM, 1, 116, 6, 0, 20); kick_gabber(); sidechain(40, 0, 0); duck_parts(15, DP); }
+    else { static const int8_t DP[6] = {-1, 60, 100, -1, -1, -1}; part(0, ENGI_DRUM, 1, 116, 6, 0, 20); kick_gabber(); sidechain(40, 0, 0); duck_parts(15, DP); }
     part(2, ENGI_WAVE, 4, 127, 0, 0, -1);                /* SUB BASS under the kick */
     if (getenv("SL_V14E")) for (l = 0; l < 2u; l++) { dx_kit[DV_KICK].a[DXP_DECAY] = dx_kit[DV_KICK].b[DXP_DECAY] = 96; dx_kit[DV_KICK].a[DXP_PITCH] = dx_kit[DV_KICK].b[DXP_PITCH] = 6; }
     part(1, ENGI_WAVE, 17, 84, 30, 0, 127); trk[1].p[P_VOICE] = V_LEGATO; trk[1].p[P_DIST] = 60;   /* SUPERSAW */
@@ -372,6 +389,293 @@ static void kicks(uint32_t which)
     }
 }
 
+/* ======== v14h: the formula references' techniques as the system's own (alien_design/formula_ref_analysis.md) ======== */
+/* ref06-style: 87 BPM, the reference's triggers (a 16th grid; the kick each beat, the hats on the three 16ths after it,
+ * the second one open, the snare on 2 and 4), its bass line and lead as notes; DRUM-W's CURVE (SWEEP SNAP METAL CUBE)
+ * and WAVE's XOR3 / OCT3 laws. el: k s h b l d (kick snare hat bass lead duck) */
+static const char R6B[] = "aaaaaaaaaaaaaaa6666666666668888833333333555555556666666666688888";
+static const char R6L[] = "aaaahaaff88dd6655555haaff88ddihaaaaahaaff88dd6655555h88aaaaaaaaa";
+static const char R6G[] = "0000110101010101000011010101011100001101010101010000110100000000";
+static int b36(char c) { return c <= '9' ? c - '0' : c - 'a' + 10; }
+static int r6_crv[4] = {64, 127, 127, 62};
+static void r6_env(void) { if (getenv("SL_CRV")) sscanf(getenv("SL_CRV"), "%d,%d,%d,%d", &r6_crv[0], &r6_crv[1], &r6_crv[2], &r6_crv[3]); }
+static void r6_kit(uint32_t k)                           /* part k: DRUM-W, its CURVE laws on, the pads' own off */
+{
+    dx_lane_t *L = &dx_kit[DV_KICK];
+    uint8_t c[4], z[4] = {0, 0, 0, 0};
+    uint32_t l;
+    part(k, ENGI_DRUM, 0, 120, 0, 0, 127);
+    L->a[DXP_PITCH] = L->b[DXP_PITCH] = 7; L->a[DXP_PMOD] = L->b[DXP_PMOD] = 0;   /* (45 Hz: the law's end) */
+    for (l = 0; l < 8u; l++) { dx_kit[l].a[DXP_DECAY] = dx_kit[l].b[DXP_DECAY] = l < 5u ? 90 : dx_kit[l].a[DXP_DECAY]; trk[k].p[P_LN0 + l] = l < 2u ? 64 : 90; }   /* (-12 / -6 dB: the reference's balance, under the master) */
+    r6_env();
+    for (l = 0; l < 4u; l++) c[l] = (uint8_t)r6_crv[l];
+    if (getenv("SL_KP")) L->a[DXP_PITCH] = L->b[DXP_PITCH] = (uint8_t)atoi(getenv("SL_KP"));
+    dw_snr_set(z); { uint8_t kk[2] = {0, (uint8_t)(getenv("SL_DRIVE") ? atoi(getenv("SL_DRIVE")) : 0)}; dw_kck_set(kk); }
+    dw_crv_set(c);
+    memset(dx_snd, 0, sizeof dx_snd); memset(dx_lay, 0, sizeof dx_lay);   /* (no pad's own send or layer: the reference's dry) */
+}
+static void ref06(double sec, const char *el)
+{
+    const double bpm = 87, st = FS * 60.0 / bpm / 4.0;
+    uint32_t s, total = (uint32_t)(sec * FS / st);
+    int hb = -1, hl = -1, dk = strchr(el, 'd') != 0;
+    clean();
+    song.g[G_BPM] = 87; song.g[G_TUNE] = 42; if (getenv("SL_DRY")) song.g[G_PUNCH] = song.g[G_CLIP] = 0;              /* (the reference's 379 Hz A: 0.415 of a semitone over ours) */
+    mgain = 4096;
+    r6_kit(0);
+    part(1, ENGI_WAVE, 0, 100, 0, 0, 127); trk[1].p[P_E2] = WW_XOR3; trk[1].p[P_E3] = 0;
+    trk[1].p[P_ATK] = 0; trk[1].p[P_DEC] = 127; trk[1].p[P_SUS] = 127; trk[1].p[P_REL] = 4; trk[1].p[P_VOICE] = V_MONO;
+    part(2, ENGI_WAVE, 0, 110, 0, 0, 127); trk[2].p[P_E2] = WW_OCT3; trk[2].p[P_E3] = 0;
+    trk[2].p[P_ATK] = 0; trk[2].p[P_DEC] = 127; trk[2].p[P_SUS] = 127; trk[2].p[P_REL] = 4; trk[2].p[P_VOICE] = V_LEGATO; trk[2].p[P_GLIDE] = 0; trk[1].p[P_GLIDE] = 0;
+    { uint32_t k; for (k = 1; k < 3u; k++) { { uint32_t q; for (q = 0; q < 12u; q++) trk[k].p[P_M1SRC + q] = 0; } trk[k].p[P_DRIFT] = 0; trk[k].p[P_LD_PIT] = 0; trk[k].p[P_ED_PIT] = 0; trk[k].p[P_ED_FLT] = 0; trk[k].p[P_LD_FLT] = 0; trk[k].p[P_LD_AMP] = 0; trk[k].p[P_DXIMG] = 0; } }
+    if (strchr(el, 'x')) {                               /* (the space: the lead into ROOM, DELAY, CHORUS; the 8-tap 4 MB line
+                                                          * of the reference is past the device) */
+        trk[2].p[P_REV] = 127; trk[2].p[P_DLY] = 90; trk[2].p[P_CHOR] = 80;
+        if (getenv("SL_SND")) { int a, b, c; sscanf(getenv("SL_SND"), "%d,%d,%d", &a, &b, &c); trk[2].p[P_REV] = (int16_t)a; trk[2].p[P_DLY] = (int16_t)b; trk[2].p[P_CHOR] = (int16_t)c; }
+    }
+    if (getenv("SL_LN") && *getenv("SL_LN")) { int a, b, c; sscanf(getenv("SL_LN"), "%d,%d,%d", &a, &b, &c); trk[0].p[P_LN0] = (int16_t)a; trk[0].p[P_LN1] = (int16_t)b; trk[0].p[P_LN3] = trk[0].p[P_LN4] = (int16_t)c; }
+    if (getenv("SL_LVL")) { int a, b, c; sscanf(getenv("SL_LVL"), "%d,%d,%d", &a, &b, &c); trk[0].p[P_LEVEL] = (int16_t)a; trk[1].p[P_LEVEL] = (int16_t)b; trk[2].p[P_LEVEL] = (int16_t)c; }
+    if (dk) { song.g[G_DUCK] = 100; song.g[G_DREL] = 0; duck_sk = 0; memset(duck_dp, 0, sizeof duck_dp); }
+    else { song.g[G_DUCK] = 0; dw_crv[3] = 0; }
+    if (!strchr(el, 'b') && !strchr(el, 'B')) trk[1].p[P_MUTE] = 1;
+    if (!strchr(el, 'l')) trk[2].p[P_MUTE] = 1;
+    for (s = 0; s < total; s++) {
+        uint32_t E = s, q = E & 3u;
+        until(s * st);
+        if (strchr(el, 'k') && q == 0u) hit(0, 127);
+        else if (dk && q == 0u) { trk[0].p[P_LN0] = 0; hit(0, 127); }   /* (the duck alone: a silent kick its key) */
+        if (strchr(el, 'h') && q) hit(q == 2u ? 4 : 3, 127);
+        if (strchr(el, 's') && (E & 7u) == 4u) hit(1, 127);
+        { int n = strchr(el, 'B') ? 28 : b36(R6B[E & 63u]) + 18;                 /* (the bass: a note a run of one letter, its 16ths its own) */
+          if (n != hb) note(1, &hb, n, 120); }
+        if (getenv("SL_DBG") && s == 41u) { uint32_t q; for (q = 0; q < 4u; q++) fprintf(stderr, "mod %u: src %d amt %d dst %d\n", q, trk[2].p[P_M1SRC + q * 3u], trk[2].p[P_M1AMT + q * 3u], trk[2].p[P_M1DST + q * 3u]); fprintf(stderr, "key %d glide %d\n", trk[2].p[P_KEY], trk[2].p[P_GLIDE]); }
+        if (getenv("SL_DBG") && s == 40u) fprintf(stderr, "punch %d clip %d glue %d tone %d\n", pnch_eff, clip_eff, dx_glue, dx_tone);
+        if (!(E & 1u)) {                                 /* (the lead: its pitch every 8th, struck again only on the gate) */
+            int n = b36(R6L[(E / 2u) & 63u]) + 54;
+            if (R6G[(E / 2u) & 63u] == '1') { note(2, &hl, -1, 0); note(2, &hl, n, 120); }
+            else if (hl >= 0 && n != hl) { on(2, n, 120); off(2, hl); hl = n; }   /* (legato: no new start) */
+        }
+        if (getenv("SL_DBG") && !(E & 1u) && E < 40u) { uint32_t q; for (q = 0; q < NVOICE; q++) if (trk[2].v[q].active) fprintf(stderr, "E%u n%d v%u note %u p16 %d cur %d gate %u\n", E, hl, q, trk[2].v[q].note, trk[2].v[q].pitch16, trk[2].v[q].pitch_cur, trk[2].v[q].gate); }
+    }
+    until(total * st);
+}
+/* (v14h, the owner: "the kicks with FM sound bad") every factory kit's kick, four hits each, 0.6 s apart, a second
+ * between kits (DRUM_PRESETS' order) */
+static void kitkicks(void)
+{
+    uint32_t k, h;
+    clean();
+    for (k = 0; k < NELEM(DRUM_PRESETS); k++) {
+        part(0, ENGI_DRUM, k, 116, 0, 0, 127);
+        memset(dx_snd, 0, sizeof dx_snd);
+        if (getenv("SL_SWEEP")) { uint8_t c[4] = {64, 0, 0, 0}; dw_crv_set(c); }
+        for (h = 0; h < 4u; h++) { until(slclk + 0.6 * FS); hit(0, 120); }
+        until(slclk + 1.0 * FS);
+    }
+}
+/* (v14h) an ALIEN station alone (its own composer): DIAL, AL_MUTE from SL_MUTE (1 drums 2 bass 4 chords 8 lead 16 voice) */
+static void alien(double sec, uint32_t dial)
+{
+    clean();
+    select_engine(ENGI_ALIEN); frame();
+    trk[0].p[P_MUTE] = 0;
+    trk[0].p[P_E0] = (int16_t)((int)dial - 128);
+    trk[0].p[P_REV] = 0; trk[0].p[P_DLY] = 0; trk[0].p[P_CHOR] = 0;
+    math_poll(); blocks(8);
+    als_mute = getenv("SL_MUTE") ? (unsigned)atoi(getenv("SL_MUTE")) : 0u;
+    until(sec * FS);
+}
+/* ======== v14h (the owner: "IDM very weak", "breakcore faster, many more cuts"): built from the ref06 ports ======== */
+/* a step's events, played in time order (micro-timing: ghosts and rolls off the grid) */
+typedef struct { double at; int8_t part, lane; int16_t n, v; } sev_t;
+static sev_t sq[96];
+static uint32_t nsq;
+static void sev(double at, int part, int lane, int n, int v) { if (nsq < 96u) { sq[nsq].at = at; sq[nsq].part = (int8_t)part; sq[nsq].lane = (int8_t)lane; sq[nsq].n = (int16_t)n; sq[nsq].v = (int16_t)v; nsq++; } }
+static int held3[NTRK][6];
+static void sev_play(void)
+{
+    uint32_t i, j;
+    for (i = 1; i < nsq; i++) for (j = i; j > 0 && sq[j].at < sq[j - 1].at; j--) { sev_t t = sq[j]; sq[j] = sq[j - 1]; sq[j - 1] = t; }
+    for (i = 0; i < nsq; i++) {
+        until(sq[i].at);
+        if (sq[i].lane >= 0) hit((uint32_t)sq[i].lane, sq[i].v);
+        else note((uint32_t)sq[i].part, &held3[sq[i].part][-1 - sq[i].lane], sq[i].n, sq[i].v);
+    }
+    nsq = 0;
+}
+static double rnd01(uint32_t h) { return (double)(hh(h) & 0xFFFFu) / 65536.0; }
+/* the ref06 kit: DRUM-W with CURVE's laws (one swept sine kick, the subtractive snare, the six-square hats) */
+static void kit06(uint32_t k, int kp, int sweep, int snap, int metal, int lvl)
+{
+    uint8_t c[4] = {(uint8_t)sweep, (uint8_t)snap, (uint8_t)metal, 0}, z[4] = {0, 0, 0, 0}, kk[2] = {0, 0};
+    uint32_t l;
+    part(k, ENGI_DRUM, 0, lvl, 0, 0, 127);
+    kick_lane(kp, 0, 90, 0);
+    for (l = 1; l < 5u; l++) dx_kit[l].a[DXP_DECAY] = dx_kit[l].b[DXP_DECAY] = 90;
+    trk[k].p[P_LN0] = 100; trk[k].p[P_LN1] = 96; trk[k].p[P_LN3] = trk[k].p[P_LN4] = 84;
+    dw_snr_set(z); dw_kck_set(kk); dw_crv_set(c);
+    memset(dx_snd, 0, sizeof dx_snd); memset(dx_lay, 0, sizeof dx_lay);
+}
+static void law_part(uint32_t k, int warp, int lvl, int rev, int dly, int pan_)   /* WAVE: XOR3 / OCT3 or a plain saw (warp 0) */
+{
+    uint32_t q;
+    part(k, ENGI_WAVE, 0, lvl, rev, dly, 127);
+    trk[k].p[P_E2] = (int16_t)warp; trk[k].p[P_E3] = 0;
+    trk[k].p[P_ATK] = 0; trk[k].p[P_DEC] = 127; trk[k].p[P_SUS] = 127; trk[k].p[P_REL] = 8; trk[k].p[P_GLIDE] = 0;
+    for (q = 0; q < 12u; q++) trk[k].p[P_M1SRC + q] = 0;
+    trk[k].p[P_DRIFT] = 0; trk[k].p[P_LD_PIT] = 0; trk[k].p[P_ED_PIT] = 0; trk[k].p[P_ED_FLT] = 0; trk[k].p[P_DXIMG] = 0;
+    pan(k, pan_);
+}
+static void pad_part(uint32_t k, int lvl, int cut_)   /* a detuned saw chord (ref02's), dark, far: ROOM, CHORUS */
+{
+    law_part(k, 0, lvl, 118, 30, 0);
+    trk[k].p[P_E0] = 4; trk[k].p[P_E1] = 0; trk[k].p[P_E6] = 45;   /* (SAWSQ at POS 0: a saw; three voices +-) */
+    trk[k].p[P_ATK] = 70; trk[k].p[P_REL] = 90; trk[k].p[P_FCUT] = (int16_t)cut_; trk[k].p[P_CHOR] = 70;
+    trk[k].p[P_VOICE] = V_POLY;
+}
+/* IDM: ~172 (16ths), A minor; ghosts, ratchets, long extended chords far away, a question and its answer, cuts, glitches
+ * under the drums. mask (SL_EL): k drums, p pads, c call-response, b bass, g cuts and glitches (all: "kpcbg") */
+static void idm3(double sec)
+{
+    static const int CH[4][5] = {{57, 60, 64, 67, 71}, {53, 57, 64, 67, 71}, {50, 57, 60, 64, 65}, {52, 57, 59, 62, 64}};   /* Am9 Fmaj9#11 Dm9 E7sus4 */
+    static const int SC[7] = {0, 2, 3, 5, 7, 8, 10};   /* A minor */
+    const char *el = getenv("SL_EL") ? getenv("SL_EL") : "kpcbg";
+    const double bpm = 172, st = FS * 60.0 / bpm / 4.0;
+    uint32_t s, total = (uint32_t)(sec * FS / st), k;
+    int dk = strchr(el, 'k') != 0, dp = strchr(el, 'p') != 0, dc = strchr(el, 'c') != 0, db = strchr(el, 'b') != 0, dg = strchr(el, 'g') != 0;
+    clean(); memset(held3, -1, sizeof held3); nsq = 0;
+    song.g[G_BPM] = 172 / 2;
+    mgain = getenv("SL_MG") ? atoi(getenv("SL_MG")) : 9000;
+    kit06(0, 16, 22, 120, 120, dk ? 118 : 0);
+    law_part(1, WW_XOR3, db ? 112 : 0, 0, 0, 0); trk[1].p[P_VOICE] = V_MONO;
+    pad_part(2, dp ? 52 : 0, 54); pan(2, -20);
+    law_part(3, WW_OCT3, dc ? 64 : 0, 70, 45, -35); trk[3].p[P_VOICE] = V_MONO;   /* the question: high, bit-octave squares */
+    law_part(4, 0, dc ? 62 : 0, 80, 55, 40); trk[4].p[P_E0] = 1; trk[4].p[P_E1] = 45; trk[4].p[P_VOICE] = V_MONO;   /* the answer: an FM2 bell, lower */
+    trk[4].p[P_DEC] = 70; trk[4].p[P_SUS] = 40;
+    { static const int8_t DP[6] = {-1, 75, 45, 30, 30, -1}; sidechain(0, 0, 0); duck_parts(40, DP); }   /* (the long-note rule: the
+                                                         * chords a far pad, ducked mildly, slowly; the bass hard) */
+    if (dg) for (s = 0; s < 80u; s++) if (hh(s * 977u + 5u) % 100u < 42u) {   /* the cuts: whole-mix stops at phrase edges */
+        double at = (s * 8u + 8u - (hh(s) % 3u)) * st / FS * 2.0 - 0.02;
+        cut(at, (1 + hh(s + 3u) % 4u) * st / FS);
+    }
+    for (s = 0; s < total; s++) {
+        uint32_t bar = s / 16u, b16 = s % 16u, ph = bar / 8u, sect = ph % 3u, h = hh(s * 2654435761u + 77u);
+        double t0 = s * st;
+        int dense = sect != 1u, rep = dg && (b16 >= 12u) && (hh(bar * 31u) % 4u == 0u);   /* (a beat repeat at the bar's end) */
+        if (dk && dense) {
+            uint32_t pat = rep ? (s - 4u) % 16u : b16;   /* (the repeat: the beat before, again) */
+            uint32_t hp = hh((s - b16 + pat) * 2654435761u + 77u);
+            static const uint8_t KP[16] = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0};
+            if (KP[pat] || (hp % 13u == 0u && pat % 2u == 0u)) sev(t0, 0, 0, 0, 118);
+            if (pat == 4u || pat == 12u) sev(t0, 0, 1, 0, rep ? 96 : 120);
+            else if (hp % 100u < 38u) sev(t0 + (rnd01(hp) - 0.3) * 0.009 * FS, 0, 1, 0, 14 + (int)(hp % 30u));   /* ghosts: quiet, late or early */
+            sev(t0 + (pat & 1u ? 0.004 * FS * rnd01(hp >> 3) : 0), 0, pat == 14u && hp % 3u == 0u ? 4 : 3, 0,
+                pat % 4u == 0u ? 70 : pat % 2u == 0u ? 46 : 24 + (int)(hp % 18u));   /* hats: the beat loud, the 16ths soft, a swing */
+            if (hp % 100u < 30u) sev(t0 + st / 2.0, 0, 3, 0, 18 + (int)(hp % 14u));   /* 32nd hats */
+            if (hp % 23u == 0u || (dg && b16 == 15u && bar % 2u)) {   /* ratchets: 64ths, rising or falling */
+                uint32_t j, r = hp % 3u ? 4u : 6u, ln = hp % 2u ? 1u : 3u;
+                for (j = 1; j < r; j++) sev(t0 + st * j / r, 0, (int)ln, 0, 20 + (int)(j * (hp % 2u ? 14u : 8u)));
+            }
+        } else if (dk && b16 % 4u == 0u) sev(t0, 0, 3, 0, 26);   /* (the quiet section: a hat ticking) */
+        if (db && b16 % 2u == 0u && dense) {             /* the bass: 8ths on the chord's root and fifth, rests, octaves */
+            uint32_t c = (bar / 2u) % 4u;
+            int n = CH[c][0] - 24 + ((h >> 5) % 4u == 0u ? 7 : 0) + ((h >> 9) % 5u == 0u ? 12 : 0);
+            sev(t0, 1, -1, (h % 5u) ? n : -1, 110);
+        } else if (db && !dense && b16 == 0u) sev(t0, 1, -1, -1, 0);
+        if (dp && s % 32u == 0u) {                       /* the chords: two bars each, long, far */
+            uint32_t c = (s / 32u) % 4u;
+            for (k = 0; k < 5u; k++) sev(t0 + k * 0.012 * FS, 2, -1 - (int)k, CH[c][k], 64);
+        }
+        if (dc && s % 32u == 0u) {                       /* the call (bar 1, high, open: ends off the tonic) and the answer
+                                                          * (bar 2, lower, a fourth down, home) */
+            uint32_t m = hh((s / 32u) * 131u + 9u), j;
+            static const uint8_t RH[4][6] = {{0, 3, 6, 8, 10, 12}, {0, 2, 4, 7, 10, 13}, {0, 3, 5, 8, 11, 12}, {0, 4, 6, 7, 10, 12}};
+            const uint8_t *r = RH[m % 4u];
+            int deg = 4 + (int)(m % 3u);
+            for (j = 0; j < 6u; j++) {
+                int dq = deg + (int)((m >> (j * 3u)) % 5u) - 2, dans;
+                if (j == 5u) dq = 1 + (int)(m % 2u) * 2;     /* (the question ends on the 2nd or the 4th) */
+                dans = j == 5u ? 0 : dq - 3;                 /* (the answer: the same shape a fourth lower, ending home) */
+                sev(t0 + r[j] * st, 3, -1, 69 + 12 * (dq / 7) + SC[(dq % 7 + 7) % 7], 110);
+                sev(t0 + (16u + r[j]) * st, 4, -1, 57 + 12 * ((dans + 70) / 7 - 10) + SC[((dans % 7) + 7) % 7], 100);
+            }
+            sev(t0 + 14.0 * st, 3, -1, -1, 0);
+            sev(t0 + 31.0 * st, 4, -1, -1, 0);
+        }
+        if (dg && h % 61u == 0u && dense) {              /* glitches under the drums: a crush burst on the drums, a stutter */
+            cru_v[0] = 60; sev_play(); until(t0 + st * 2.0); cru_v[0] = 0;
+        }
+        if (dg && dense && b16 == 8u && hh(bar * 7u + 1u) % 5u == 0u) {   /* a buffer-like stutter: the hit in 32nds, softer */
+            uint32_t j;
+            for (j = 0; j < 4u; j++) sev(t0 + j * st / 2.0, 0, 1, 0, 70 - (int)j * 12);
+        }
+        sev_play();
+    }
+    until(total * st + FS / 2);
+}
+/* BREAKCORE: ~190, G# minor; chopped amen re-sequenced every bar, snare rushes in 64ths, a sub moving (the long-note
+ * rule: to silence at the kick), many cuts: stops, gaps, beat repeats, a tape-stop drop, hard switches */
+static void breakcore3(double sec)
+{
+    static const int BL[16] = {32, 32, 39, 27, 35, 35, 30, 42, 32, 37, 44, 25, 35, 30, 39, 34};
+    const char *el = getenv("SL_EL") ? getenv("SL_EL") : "kbpg";
+    const double bpm = 190, st = FS * 60.0 / bpm / 4.0;
+    uint32_t s, total = (uint32_t)(sec * FS / st);
+    int dk = strchr(el, 'k') != 0, db = strchr(el, 'b') != 0, dp = strchr(el, 'p') != 0, dg = strchr(el, 'g') != 0;
+    clean(); memset(held3, -1, sizeof held3); nsq = 0; k808 = 0;
+    song.g[G_BPM] = 95;
+    mgain = 3600;
+    part(0, ENGI_DRUM, 8, dk ? 127 : 0, 10, 0, -1); trk[0].p[P_DXIMG] = 30;   /* BREAKS: its kick one sine now */
+    { uint8_t k[2] = {0, 0}, c[4] = {0, 110, 0, 0}; kick_lane(8, 24, 96, 70); dw_kck_set(k); dw_crv_set(c); }   /* (the snare: SNAP) */
+    law_part(1, WW_XOR3, db ? 100 : 0, 0, 0, 0); trk[1].p[P_VOICE] = V_MONO;
+    pad_part(2, dp ? 50 : 0, 52); pan(2, 30);
+    { static const int8_t DP[6] = {-1, 100, 50, -1, -1, -1}; sidechain(0, 0, 0); duck_parts(22, DP); }
+    if (dg) for (s = 0; s < 120u; s++) {                 /* the cuts: a stop at most phrase ends, gaps inside them */
+        uint32_t x = hh(s * 613u + 11u);
+        double at = (s + 1u) * 16u * st / FS;
+        if (x % 100u < 45u) cut(at - (1 + x % 4u) * st / FS, (1 + x % 4u) * st / FS);
+        if ((x >> 8) % 100u < 12u) cut(at - 8.0 * st / FS, (1 + (x >> 12) % 2u) * st / FS);
+    }
+    for (s = 0; s < total; s++) {
+        uint32_t bar = s / 16u, ph = s % 32u, b16 = s % 16u, sect = (bar / 4u) % 4u, h = hh(bar * 7919u + 3u), m = 0;
+        double t0 = s * st;
+        int pit = 0, vs = 0;
+        until(t0);
+        if (dg && sect == 2u && bar % 4u == 3u && b16 >= 8u) {   /* the tape-stop drop: the break slowing, pitch diving */
+            pit = -(int)(b16 - 7u) * 40; mgain = (uint16_t)(3600 - (b16 - 7u) * 400);
+            if (b16 % 2u) { m = AMEN[(ph - (b16 - 8u)) % 32u] & (K | S); drum(m, pit, -20); }
+            if (b16 == 15u) mgain = 3600;
+            goto bass;
+        }
+        if ((bar / 4u) % 6u == 5u) m = 0;               /* (a breakdown: the sub and the pad alone, quiet) */
+        else if (sect == 3u && bar % 2u) m = (b16 % 4u == 0u) ? K : (b16 % 4u == 2u ? H : 0);   /* (a hard switch: a half-time bar) */
+        else {
+            uint32_t sl = ph / 4u, src = (h >> ((sl * 3u) % 27u)) & 7u;   /* the re-sequenced slices, new every bar */
+            m = AMEN[(src * 4u + ph % 4u) % 32u];
+            if (dg && b16 >= 12u && (h & 3u) == 1u) m = AMEN[(src * 4u + (b16 - 4u) % 4u) % 32u];   /* a beat repeat */
+        }
+        if (b16 >= 12u && (h >> 4) % 3u == 0u) { m = S; vs = -60 + (int)(b16 - 12u) * 16; pit = ((int)b16 - 13) * 18; }   /* a snare rush */
+        if (m && dk) drum(m, pit, vs);
+        if (dk && b16 >= 12u && (h >> 4) % 3u == 0u) {   /* .. in 32nds and 64ths */
+            uint32_t j, r = b16 >= 14u ? 4u : 2u;
+            for (j = 1; j < r; j++) { until(t0 + st * j / r); drum(S, pit + (int)j * 6, vs + (int)j * 6); }
+        } else if (dk && (h >> 7) % 5u == 0u && b16 % 4u == 3u) { until(t0 + st / 2.0); drum(G, 0, 0); }
+        bass:
+        if (db && s % 4u == 0u) {                        /* the sub: a moving line, a note a beat, held */
+            int n = BL[(s / 8u) % 16u] - 12 * (BL[(s / 8u) % 16u] > 40) - 12 + (s % 8u == 4u && (h & 1u) ? 12 : 0);
+            static int hb3 = -1;
+            if (s == 0u) hb3 = -1;
+            note(1, &hb3, sect == 3u && bar % 2u ? -1 : n, 120);
+        }
+        if (dp && s % 64u == 0u) {
+            static const int PC[4][4] = {{56, 59, 63, 70}, {52, 56, 59, 66}, {54, 59, 63, 68}, {54, 58, 61, 68}};
+            uint32_t c = (s / 64u) % 4u, kk;
+            static int hp[4] = {-1, -1, -1, -1};
+            for (kk = 0; kk < 4u; kk++) note(2, &hp[kk], PC[c][kk], 60);
+        }
+    }
+    until(total * st + FS / 2);
+}
 int main(int argc, char **argv)
 {
     double sec;
@@ -386,6 +690,11 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "idm2")) idm2(sec);
     else if (!strcmp(argv[1], "drone2")) drone2(sec);
     else if (!strcmp(argv[1], "kicks")) kicks(argc > 4 ? (uint32_t)atoi(argv[4]) : 9u);
+    else if (!strcmp(argv[1], "kitkicks")) kitkicks();
+    else if (!strcmp(argv[1], "alien")) alien(sec, argc > 4 ? (uint32_t)atoi(argv[4]) : 64u);
+    else if (!strcmp(argv[1], "idm3")) idm3(sec);
+    else if (!strcmp(argv[1], "breakcore3")) breakcore3(sec);
+    else if (!strcmp(argv[1], "r06")) ref06(sec, argc > 4 ? argv[4] : "kshbl");
     fclose(slf);
     return 0;
 }

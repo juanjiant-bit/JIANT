@@ -250,7 +250,7 @@ static void dw_panel(void)
  *   SHAPE  PAD STRUCT AMOUNT RATIO                        COLOR  ATTACK FOLD GAIN CUTOFF (the kit's)
  *   MOVE   PAD ENV DECAY LFO                              MIX    PAD LEVEL STEREO METAL
  * BODY and NOISE edit the patch sounding: A with MORPH under the middle, B over it */
-enum { DWP_PLAY = 20, DWP_WAVE, DWP_SHAPE, DWP_MOVE, DWP_BODY, DWP_NOISE, DWP_COLOR, DWP_MIX, DWP_SEND, DWP_SNARE, DWP_KICK };
+enum { DWP_PLAY = 20, DWP_WAVE, DWP_SHAPE, DWP_MOVE, DWP_BODY, DWP_NOISE, DWP_COLOR, DWP_MIX, DWP_SEND, DWP_SNARE, DWP_KICK, DWP_CURVE };
 static uint8_t dw_dkp;                               /* (v14g) the KICK page's PART (whose DUCK depth) */
 static const char N_DWB[] = "OFF\0CHO\0DLY\0REV";   /* (v1.2 SEND) a pad's bus (eng_drum.c DXS_BUS) */
 static const uint8_t DW_TYPE[10][2] = {{DWN_WHITE, DXF_HP}, {DWN_WHITE, DXF_BP}, {DWN_WHITE, DXF_LP}, {DWN_PINK, DXF_BP}, {DWN_PINK, DXF_LP},
@@ -278,6 +278,10 @@ static void dw_knob(uint32_t pn, uint32_t k, int32_t s)
     if (pn == DWP_SNARE) {                              /* (v1.4b2) the SNARE's layer, the kit's: BODY TUNE WIRES LENGTH */
         int32_t x = k == 1u && !dw_snr[1] ? 64 : dw_snr[k & 3u];   /* (TUNE: 1 .. 127, 64 the pad's pitch; 0 stored: 64) */
         dw_snr[k & 3u] = (uint8_t)clamp(x + ac, k == 1u ? 1 : 0, 127);
+        return;
+    }
+    if (pn == DWP_CURVE) {                              /* (v14h) SWEEP SNAP METAL CUBE, the kit's */
+        dw_crv[k & 3u] = (uint8_t)clamp((int32_t)dw_crv[k & 3u] + ac, 0, 127);
         return;
     }
     if (pn == DWP_KICK) {                               /* (v14g) CLICK DRIVE, the kit's; PART and its DUCK (0: MASTER's) */
@@ -341,6 +345,15 @@ static void dw_cards(uint32_t pn)
             uint32_t id = (pn == DWP_PLAY ? DW_PL : DW_CO)[c];
             fmt_int(val, p[id]);
             hot_gauge_column(c, DW_LP(c + (pn == DWP_PLAY ? 0u : 4u)), val, p[id] * 1000 / 127);
+        }
+        return;
+    }
+    if (pn == DWP_CURVE) {                              /* (v14h) the references' laws (0: the pad's own, OFF) */
+        static const char NM[] = "SWEEP\0SNAP\0METAL\0CUBE";
+        uint32_t c;
+        for (c = 0; c < 4u; c++) {
+            fmt_int(val, dw_crv[c]);
+            gauge_column(c, str_nth(NM, c), dw_crv[c] ? val : "OFF", dw_crv[c] ? VAL(c) : T_DIM, dw_crv[c] * 1000 / 127);
         }
         return;
     }
@@ -684,7 +697,7 @@ static void dw_panel2(uint32_t pn)
     case DWP_BODY: dw_body_panel(L, v); break;
     case DWP_NOISE: dw_noise_panel(L, D, v); break;
     case DWP_COLOR: dw_color_panel(); break;
-    case DWP_MIX: case DWP_SEND: case DWP_KICK: dw_mix_panel(pn == DWP_SEND); break;
+    case DWP_MIX: case DWP_SEND: case DWP_KICK: case DWP_CURVE: dw_mix_panel(pn == DWP_SEND); break;
     case DWP_SNARE: {                                   /* (v1.4b2) the snare's head: its body's ring, its wires' fizz */
         uint32_t k, w = dw_snr[2], b = dw_snr[0], on = (dw_live[1] & 0x8000) != 0;
         cv_rect(6, 12, 228, 82, T_SURF);

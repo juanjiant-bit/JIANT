@@ -182,11 +182,12 @@ int main(void)
         dw_t_ok(ok, "no pad steps at a block's edge (its largest jump there %.2f of the peak, none over one inside)", wj);
     }
     {   /* (FEEDBK, was WAVE; v1.2: WT POS, was FEEDBK) 0 bit-exact against WAVE as it was at the kit's TONE: each pad's render hashed, its
-         * hashes those of the firmware before (v1.0) at WAVE 70 (the DRUM-W preset's), 64 and 100 (STRIKE 90, MORPH 20) */
+         * hashes those of the firmware before (v1.0) at WAVE 70 (the DRUM-W preset's), 64 and 100 (STRIKE 90, MORPH 20); (v14h)
+         * the KICK's its own since: one oscillator, no sub-octave FM (drumx_voice.c DW_DEF) */
         static const uint64_t GOLD[3][8] = {
-            {0x1365ebc00013f563ull, 0x687dab091a2ffba9ull, 0xa43281b45cddb997ull, 0x3d88187bd5d59bc9ull, 0xfd137a5b21a063fdull, 0x644a273f70e66fd9ull, 0xfc8267eaaa1b2775ull, 0x5a39b9a72730a0e1ull},
-            {0xf7194416eeb90dffull, 0x1f3ffc853588d785ull, 0x9c3ea76db7c8f5d5ull, 0x241b339a8e7cad87ull, 0x743b09652839fa7bull, 0x68fd0fee701a1759ull, 0x0df97f9f8d81f281ull, 0x80e49ad202ba7f93ull},
-            {0x6f73f6bd36740c41ull, 0xdfcc3e0817bd9309ull, 0xd2370bab116c4d8full, 0xd6867aad72ef840full, 0xc872175910909d3bull, 0xe69bda11e1d9f98dull, 0xa7c810f14fb23ff5ull, 0x9d06d68caa807489ull}
+            {0xfb63612c679dd88dull, 0x687dab091a2ffba9ull, 0xa43281b45cddb997ull, 0x3d88187bd5d59bc9ull, 0xfd137a5b21a063fdull, 0x644a273f70e66fd9ull, 0xfc8267eaaa1b2775ull, 0x5a39b9a72730a0e1ull},
+            {0x94b0f460db44995full, 0x1f3ffc853588d785ull, 0x9c3ea76db7c8f5d5ull, 0x241b339a8e7cad87ull, 0x743b09652839fa7bull, 0x68fd0fee701a1759ull, 0x0df97f9f8d81f281ull, 0x80e49ad202ba7f93ull},
+            {0x46a4d280bbe4aa87ull, 0xdfcc3e0817bd9309ull, 0xd2370bab116c4d8full, 0xd6867aad72ef840full, 0xc872175910909d3bull, 0xe69bda11e1d9f98dull, 0xa7c810f14fb23ff5ull, 0x9d06d68caa807489ull}
         };
         static const int W[3] = {70, 64, 100}, S[3] = {0, 0, 90}, M[3] = {64, 64, 20};
         static int32_t blk[CTL];
