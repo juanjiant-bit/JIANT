@@ -175,8 +175,8 @@ ok([0, 1, 2, 6].every((id) => target.objs.get(id).every((v, i) => v === objs.fin
       if (cmd < WT_CMD.LIST || cmd > WT_CMD.GET) return base([cmd, a], o);
       if (opt.old) { const e = new Error("timed out"); e.timeout = true; throw e; }
       if (cmd === WT_CMD.LIST) {
-        const out = [1, 0, 8, 8, 8 - wt.size];
-        for (let k = 0; k < 8; k++) {
+        const ns = opt.nslot || 8, out = [1, 0, ns, ns, ns - wt.size];
+        for (let k = 0; k < ns; k++) {
           const r = wt.get(k);
           out.push(r ? 1 : 0, r ? r[5] : 0, r ? 8 : 0, r ? r[9] : 0, r ? r[8] : 0, 0, 1, 0, ...bkU32(r ? wtRecordId(r) : 0),
                    ...Array.from({ length: 12 }, (_, i) => (r ? r[12 + i] : 0x20)));
@@ -221,6 +221,9 @@ ok([0, 1, 2, 6].every((id) => target.objs.get(id).every((v, i) => v === objs.fin
   const onOld = wtDevice([], [], { old: true }), r2 = await restoreBackup(onOld.request, wf);
   ok(JSON.stringify(r2.wavetablesNotRestored) === "[0,3,7]" && onOld.objs.has(0) && onOld.log.at(-1) === 0,
      "backup: onto firmware without wavetables: they are left out and said, the rest restored");
+  const on6 = wtDevice([], [], { nslot: 6 }), r6w = await restoreBackup(on6.request, wf);
+  ok(JSON.stringify(r6w.wavetablesNotRestored) === "[7]" && on6.wt.has(0) && on6.wt.has(3) && !on6.wt.has(7) && on6.log.at(-1) === 0,
+     "backup: onto a device with 6 slots (JIANT FM): U8 left out and said, U1 U4 and the rest restored");
   const fromOld = await captureBackup(wtDevice(objs, [], { old: true }).request, "BYTE v1.3b3");
   ok(fromOld.wavetables === undefined && readBackup(fromOld).objects.length === BACKUP_IDS.length,
      "backup: from firmware without wavetables: no \"wavetables\" (the file as before)");

@@ -260,10 +260,13 @@ export async function restoreBackup(request, file, onProgress = () => {}) {
    * file has none for are left as they are. A firmware without them: left out, said (wavetablesNotRestored) */
   let wavetablesNotRestored = [];
   if (tabs.length) {
-    let ok = true;
-    try { await wtList(request, { timeout: 1500, retries: 0 }); } catch (_) { ok = false; }
-    if (!ok) { wavetablesNotRestored = tabs.map((w) => w.slot); done += tabs.reduce((n, w) => n + w.size, 0); onProgress(done, total); }
-    else for (const w of tabs) await wtWrite(request, w.slot, w.bytes, (n) => { done += n; onProgress(done, total); });
+    let l = null;
+    try { l = await wtList(request, { timeout: 1500, retries: 0 }); } catch (_) { l = null; }
+    /* (v1.3b9) a device with fewer slots (JIANT FM: 6): the file's tables past its nslot are left out, said */
+    for (const w of tabs) {
+      if (!l || w.slot >= l.nslot) { wavetablesNotRestored.push(w.slot); done += w.size; onProgress(done, total); }
+      else await wtWrite(request, w.slot, w.bytes, (n) => { done += n; onProgress(done, total); });
+    }
   }
   // Restore live music last. Other objects commit individually; a disconnect can leave a partial restore.
   for (const o of [...archive.objects.slice(2), archive.objects[1], archive.objects[0]]) {
