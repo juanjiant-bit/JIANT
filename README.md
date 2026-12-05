@@ -258,6 +258,40 @@ JIANT FM's palette is the default; MENU > DISPLAY > COLOR has C64, CONTRAST, AMI
 
 ## Release notes
 
+### v1.3 (draft: the beta v1.3b8, being tested on the FM-1)
+
+Everything since v1.2.1, the betas v1.3b1 .. v1.3b7 as one release.
+
+- **DRUM-F** is a classic drum machine (v1.3b1): eight sounds (KICK SNARE CLAP HATCL HATOP TOM RIM PERC) on an 8-lane
+  step grid (SEQ > STEP), lane modes and chance, the keys its sounds (accented an octave up), REC writing hits, accents
+  and knob turns; its pages KIT, SOUND, GROOVE, BREAK, MORE.
+- **REVERB > ROOM** is JIANT FM's room (v1.3b4): a feedback network over the whole tank whose size glides with SIZE,
+  its lines moved by a smoothed noise (RATE: how often), two input allpasses, the send's lows out, always stereo. ROOM's
+  MOD knob is now **DIFF** (the same slot: an old project's MOD value is its DIFF). SHIMMER and CLOUD use the same tank.
+- **User wavetables** (v1.3b5): JIANT Studio's **WAVETABLES** converter turns a sound file into a table (32 frames of
+  128 points) and sends it to the FM-1 or the emulator. The FM-1 keeps eight, **U1 .. U8**, in their own flash (kept
+  across updates); Studio lists, renames, moves, deletes and reads them back, and a backup includes them. WAVE's A
+  plays them after the sixteen formulas, DRUM-W's TABLE A / B and FUNC's `wt(16 .. 23)` too. A project remembers which
+  tables it plays: one missing or replaced shows **"U3 ?"** and plays that number's formula. GEN and the dice never
+  pick one.
+- **LIFE** (HOME) is JIANT FM's (v1.3b6): **FILTER**, **TIMBRE**, **STEREO**, **FX**, 0 .. 100 each, all 0 off (bit for
+  bit). The tracks move each other with their sound; TIMBRE is the old LIFE (the formulas' exchange). Projects from
+  before open with their LIFE as TIMBRE.
+- **EXT is back** (v1.3b7), engine 15, last in the PRESETS list and in PROGRAM CHANGE's order: **AUDIO IN** (IN 1, IN 2,
+  1+2, STEREO from the USB audio input, THRU or KEYS, GAIN GATE WIDTH RING BITS RATE) and **SWARM** (the Bluetooth
+  devices around as a drone and a melody; EDIT > SWARM / SWARM 2). A project of 0.16 .. v1.3b3 whose part had engine 15
+  (MATH's then) plays it as EXT again. The emulator plays the microphone or line input, or a test signal, and
+  simulates a swarm.
+- **The second code segment** (v1.3b3): the editor protocol, GEN's generators, the wavetables' store and EXT's pages run
+  from flash 0xC8000 .. 0xCFFFF, out of the app slot; the update loader writes it, and the FM-1 checks it at power-on
+  (FLASH PART MISSING / REINSTALL when it is not the build's).
+- **Saving** (v1.3b2): SAVE > PROJECT and DELETE with no whole song index no more "SAVE INDEX ERROR"; FX > EQ's curve
+  redraws while stopped.
+- **Sound and CPU**: the sound's code stays at v1.3b3's addresses in the flash (the layout the owner's FM-1 was tested
+  with); only the few audio functions that changed and the new ones (EXT, ROOM's clocks, LIFE's ring) sit after the
+  tables. Projects add two blocks at the end, 'W' 'T' (the tables' ids) and 'L' 'F' (LIFE): an older firmware reads
+  the rest of the project and ignores them.
+
 ### v1.2.1 (2026-12-04)
 
 - **Saving projects**: SAVE > PROJECT (and deleting a project) on a new or erased device, one coming from Felucca, or
