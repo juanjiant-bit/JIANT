@@ -293,7 +293,7 @@ static int gprog_ok(const gprog_t *p)            /* (V10.6z4: gen_pick's only; V
     return 1;
 }
 /* chord j's second half another chord (the plan has room, the chord a bar at least, the new one a chord of the mode) */
-BTAPP_FN static int gsplit(uint32_t j, uint32_t deg, uint32_t q, uint32_t f)   /* (the segment's: gplan's callers asked
+C2_FN static int gsplit(uint32_t j, uint32_t deg, uint32_t q, uint32_t f)   /* (v1.4b2: the second segment, with gplan; its callers asked
                                                          * bt_hw_seg() first) */
 {
     gch_t c;
@@ -1722,6 +1722,10 @@ C2_IN static __attribute__((noinline)) void gen_kit(track_t *t)
         S->a[DXP_PMOD] = (uint8_t)clamp(S->a[DXP_PMOD] - pm, 0, 127); S->b[DXP_PMOD] = (uint8_t)clamp(S->b[DXP_PMOD] - pm, 0, 127);
         S->a[DXP_COLOR] = (uint8_t)clamp(S->a[DXP_COLOR] + cl, 0, 127); S->b[DXP_COLOR] = (uint8_t)clamp(S->b[DXP_COLOR] + cl, 0, 127);
         dx_lay[DV_SNARE] = (uint8_t)(DX_LAY_L(DX_LAY_DEF[DV_SNARE]) | ((uint32_t)grr(2, 4) << 4));   /* (gen2: FEEDBK 2..4, was 3..6) */
+        dw_snr[0] = (uint8_t)(20 + pm * 3);             /* (v1.4b2) its SNARE layer from the same dice (no new ones: */
+        dw_snr[1] = (uint8_t)(60 + cl);                 /*  the songs as they were): BODY 44..62, TUNE, WIRES 56..70 */
+        dw_snr[2] = (uint8_t)(30 + nz);
+        dw_snr[3] = (uint8_t)(18 + dc * 3);
     }
     {   /* (0.6.97) the snare and the clap into the reverb (the kit's space), the rim into the delay where the genre is
          * wet (dub, dub techno ..): the kit's own SENDs (eng_drum.c dx_snd) */
@@ -2044,7 +2048,7 @@ BTAPP_FN static void gen_post(void);   /* (v1.2b2, flash: in the segment; its ca
 /* (0.8.3) a section's harmony against A's: the loop started on its predominant (IV or VI, the same chords turned: B,
  * the break; D, the club's break and the arc's apex), a one-chord loop going to its subdominant and back; the chords
  * of the section's plan as rot says */
-BTAPP_FN static uint32_t gsec_rot(void)   /* (BYTE 0.17: gen_parts', in the segment with it) */
+C2_FN static uint32_t gsec_rot(void)   /* (BYTE 0.17: gen_parts'; v1.4b2: in the second segment, the Bluetooth one full) */
 {
     uint32_t k;
     if (gs.pn == 1u) {

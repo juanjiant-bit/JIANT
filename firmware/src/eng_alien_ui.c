@@ -6,7 +6,7 @@
  * language and its syllable; SCALE: FOLLOW; the 16 captures (the one sounding lit) */
 C2_FN static void al_draw(const track_t *t, const int32_t *A)
 {
-    uint32_t tr = (uint32_t)(t - trk) % NTRK, k, d = (uint32_t)(t->p[P_E0] + 128) & 255u, b = (uint32_t)clamp(t->p[P_E1], 0, 4);
+    uint32_t tr = (uint32_t)(t - trk) % NTRK, k, d = (uint32_t)(t->p[P_E0] + 128) & 255u, c = (uint32_t)clamp(t->p[P_E1], 0, 127), v = (uint32_t)clamp(t->p[P_E3], 0, 127);
     const al_rt_t *r = &al_rt[tr];
     const al_gen_t *g = &r->g;
     const al_rx_t *x = r->rx ? &al_rx(r->rx - 1u) : 0;
@@ -14,7 +14,7 @@ C2_FN static void al_draw(const track_t *t, const int32_t *A)
     char s[48];
     if (w < 120 || h < 90) return;
     for (k = 0; k < 41u; k++) {                         /* the strip: 41 stations, the needle in the middle */
-        uint32_t dd = (d + k - 20u) & 255u, kk = al_kind_at(dd, b), hh = 6u + al_h(dd * 7919u) % 18u;
+        uint32_t dd = (d + k - 20u) & 255u, kk = al_kind_at(dd, c, v), hh = 6u + al_h(dd * 7919u) % 18u;
         int32_t bx = cx - 100 + (int32_t)k * 5;
         cv_rect(bx, y + 30 - (int32_t)hh, 3, (int32_t)hh, AL_KIND_C[kk]);
     }

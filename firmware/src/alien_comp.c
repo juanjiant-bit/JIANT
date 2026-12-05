@@ -13,86 +13,108 @@
  * borrowed chords, polyrhythm, more MODs, the forms shuffled). */
 
 /* ALIEN's own drum maps (the styles GEN has none for), as GEN writes its: 8 lanes BD SD CP CH OH TM RS CB, 16 levels */
-enum { AM_ONEDROP = 100, AM_JAZZ, AM_BOSSA, AM_FOLK, AM_CHIP, AM_NONE = 0xFF };
-static const char *const AL_OWN_MAP[5][8] = {
+enum { AM_ONEDROP = 100, AM_JAZZ, AM_BOSSA, AM_FOLK, AM_CHIP, AM_GABBER, AM_NONE = 0xFF };
+static const char *const AL_OWN_MAP[6][8] = {
     {"........X.......", "", "", "7.5.7.5.7.5.7.5.", "..............6.", "", "........9.......", ""},
     {"3...3...3...3...", "....2..3....2.3.", "", "....7.......7...", "9...7.5.9...7.5.", "", "", ""},
     {"X..6X...X..6X...", "", "", "5353535353535353", "", "", "9..9..9...9..9..", ""},
     {"X.......X.....5.", "", "....8.......8...", "5.4.5.4.5.4.5.4.", "", "..........4.....", "", ""},
-    {"X.....6...X.....", "....X.......X...", "", "7.7.7.7.7.7.7.7.", "", "", "", "............5..."}};
+    {"X.....6...X.....", "....X.......X...", "", "7.7.7.7.7.7.7.7.", "", "", "", "............5..."},
+    {"X...X...X...X...", "", "....9.......9...", "6.8.6.8.6.8.6.8.", "..9...9...9...9.", "", "", ""}};
 /* the timbres: WAVE's formulas (eng_wave.c WAVE_Wnn_TEXT), drawn here at 64 points with their position A */
 enum { AT_SINE, AT_FM2, AT_FMR, AT_TRISY, AT_SAWSQ, AT_DRIVE, AT_RING, AT_FOLD, AT_ODD, AT_PULSE, AT_STEP, AT_BITS,
        AT_FORMT, AT_SINTR, AT_ORGAN, AT_EP, AT_N };
 enum { FO_POP, FO_CLUB, FO_HIPHOP, FO_AMB, FO_JAZZ, FO_LOOP, FO_DNB };
 typedef struct {
-    char nm[12];
+    char nm[13];
     uint8_t bpm, brange, swing, mode[3];
     uint8_t drum[2], kit, fill, dens;
     uint8_t bass[2], blo;
     uint8_t prog[3], cbars, comp, arp;
     uint8_t mel, form, tim[4];
     uint8_t rev, dly, vox, fl;
+    uint8_t meter, fl2, glit, mom;                      /* the bar (0: 16 steps), F2_*, the glitch, MOMENTS (MO_ bits) */
 } al_sty_t;
 /* modes: 0 MAJ 1 DOR 2 PHRY 3 LYD 4 MIX 5 MIN 6 LOC 7 HARM 8 MEL; kits: 0 909 1 808 2 SOFT 3 CLICK 4 INDUS 5 BREAKS 6 BRUSH
  * 7 CHIP; vox: % of its songs sung (the rest: a DJ now and then) */
 #define NO 0xFFu
+#define MB_AMB 1u
+#define MB_HARD 2u
+#define MB_GL 4u
+#define MB_CH 8u
 static const al_sty_t AL_STY[] = {
+    {"DEEP AMBIENT", 56, 14, 0, {3, 1, 5}, {NO, NO}, 2, FL_NONE, 0, {BA_PEDAL, BA_PEDAL}, 33, {PR_SUS, PR_ONE, PR_DREAM}, 4, CS_DRONE, AP_GLASS,
+     ML_SPARSE, FO_AMB, {AT_SINE, AT_ODD, AT_SINTR, AT_FM2}, 100, 60, 10, AF_NODRUM | AF_WOB, 0, F2_DMOD | F2_CHOIR, 0, MB_CH},
     {"AMBIENT", 72, 16, 0, {3, 0, 1}, {NO, NO}, 2, FL_NONE, 0, {BA_PEDAL, BA_PEDAL}, 36, {PR_DREAM, PR_PROG1, PR_SUS}, 4, CS_SWELL, AP_GLASS,
-     ML_SPARSE, FO_AMB, {AT_SINE, AT_ODD, AT_SINTR, AT_FM2}, 95, 50, 15, AF_NODRUM | AF_WOB},
+     ML_SPARSE, FO_AMB, {AT_SINE, AT_ODD, AT_SINTR, AT_FM2}, 95, 50, 15, AF_NODRUM | AF_WOB, 0, F2_DMOD | F2_CHOIR, 0, MB_CH},
     {"DRONE", 60, 12, 0, {1, 2, 5}, {NO, NO}, 2, FL_NONE, 0, {BA_PEDAL, BA_PEDAL}, 33, {PR_ONE, PR_SUS, PR_PHRY}, 4, CS_DRONE, NO,
-     ML_SPARSE, FO_AMB, {AT_SINE, AT_RING, AT_FOLD, AT_BITS}, 100, 40, 5, AF_NODRUM | AF_FORM},
+     ML_SPARSE, FO_AMB, {AT_SINE, AT_RING, AT_FOLD, AT_BITS}, 100, 40, 5, AF_NODRUM | AF_FORM, 0, F2_DMOD, 0, MB_CH},
+    {"CHANT", 62, 10, 0, {1, 2, 5}, {NO, NO}, 2, FL_NONE, 0, {BA_PEDAL, BA_PEDAL}, 33, {PR_ONE, PR_SUS, PR_PHRY}, 4, CS_DRONE, NO,
+     ML_SPARSE, FO_AMB, {AT_SINE, AT_RING, AT_FORMT, AT_SINE}, 100, 40, 70, AF_NODRUM, 0, F2_MONK | F2_DMOD, 0, MB_CH | MB_AMB},
     {"DREAM POP", 92, 14, 0, {0, 3, 4}, {DM_DREAM, DM_DREAM}, 2, FL_TOM, 70, {BA_ROCK8, BA_PUMP8}, 36, {PR_DREAM, PR_DREAM2, PR_50S}, 2, CS_HOLD, AP_UPDOWN,
-     ML_VOCAL, FO_POP, {AT_SAWSQ, AT_ODD, AT_SINTR, AT_PULSE}, 80, 45, 75, AF_WOB},
+     ML_VOCAL, FO_POP, {AT_SAWSQ, AT_ODD, AT_SINTR, AT_PULSE}, 80, 45, 75, AF_WOB, 0, F2_CHOIR, 0, MB_CH | MB_AMB},
     {"SYNTH POP", 116, 10, 0, {0, 5, 4}, {DM_SYN80, DM_SYN80}, 0, FL_ROLL, 85, {BA_PUMP8, BA_OCTBNC}, 36, {PR_50S, PR_FAM + 3, PR_AEOL}, 1, CS_PULSE, AP_UP,
-     ML_VOCAL, FO_POP, {AT_PULSE, AT_SAWSQ, AT_PULSE, AT_FMR}, 45, 35, 75, 0},
+     ML_VOCAL, FO_POP, {AT_PULSE, AT_SAWSQ, AT_PULSE, AT_FMR}, 45, 35, 75, 0, 0, F2_CHOIR, 0, MB_CH},
     {"DISCO", 118, 8, 10, {1, 4, 5}, {DM_HOUSE, DM_HOUSE}, 0, FL_ROLL, 95, {BA_OFFOCT, BA_BOUNCE}, 36, {PR_I_IV, PR_FAM + 2, PR_I_VI}, 1, CS_STAB, AP_BROKEN,
-     ML_HOOK, FO_POP, {AT_FM2, AT_ODD, AT_SAWSQ, AT_PULSE}, 40, 30, 50, AF_PUMP},
+     ML_HOOK, FO_POP, {AT_FM2, AT_ODD, AT_SAWSQ, AT_PULSE}, 40, 30, 50, AF_PUMP, 0, F2_CHOIR, 0, MB_AMB},
     {"HOUSE", 124, 6, 30, {1, 5, 0}, {DM_HOUSE, DM_HOUSE}, 0, FL_ROLL, 100, {BA_OFFBEAT, BA_BOUNCE}, 36, {PR_I_IV, PR_I_VI, PR_NSOUL}, 1, CS_STAB, AP_BROKEN,
-     ML_HOOK, FO_CLUB, {AT_FM2, AT_ORGAN, AT_SAWSQ, AT_PULSE}, 40, 30, 35, AF_PUMP},
+     ML_HOOK, FO_CLUB, {AT_FM2, AT_ORGAN, AT_SAWSQ, AT_PULSE}, 40, 30, 35, AF_PUMP, 0, F2_CHOIR, 0, MB_AMB},
     {"DEEP HOUSE", 121, 6, 35, {1, 5, 1}, {DM_DEEP, DM_DEEP}, 1, FL_DROP, 95, {BA_DEEPWALK, BA_OFFBEAT}, 36, {PR_I_IV, PR_JAZZ, PR_NSOUL}, 2, CS_STAB, AP_UPDOWN,
-     ML_SPARSE, FO_CLUB, {AT_SINE, AT_EP, AT_SINTR, AT_FM2}, 60, 50, 30, AF_PUMP},
+     ML_SPARSE, FO_CLUB, {AT_SINE, AT_EP, AT_SINTR, AT_FM2}, 60, 50, 30, AF_PUMP, 0, F2_DMOD, 0, MB_AMB | MB_CH},
     {"DUB", 74, 10, 30, {5, 1, 4}, {AM_ONEDROP, AM_ONEDROP}, 2, FL_TOM, 90, {BA_FIFTHS, BA_DEEPWALK}, 33, {PR_I_IV, PR_I_VII, PR_ONE}, 2, CS_SKANK, NO,
-     ML_SPARSE, FO_LOOP, {AT_SINE, AT_ORGAN, AT_PULSE, AT_FM2}, 60, 90, 20, 0},
+     ML_SPARSE, FO_LOOP, {AT_SINE, AT_ORGAN, AT_PULSE, AT_FM2}, 60, 90, 20, 0, 0, F2_DMOD, 1, MB_AMB},
     {"DUB TECHNO", 120, 6, 0, {5, 1, 5}, {DM_TECHNO, DM_TECHNO}, 3, FL_NONE, 95, {BA_MT1, BA_OFFBEAT}, 29, {PR_MSTAB, PR_I_IV, PR_ONE}, 4, CS_DUB, NO,
-     ML_NONE, FO_CLUB, {AT_SINE, AT_ODD, AT_SINE, AT_FM2}, 75, 85, 5, AF_PUMP},
+     ML_NONE, FO_CLUB, {AT_SINE, AT_ODD, AT_SINE, AT_FM2}, 75, 85, 5, AF_PUMP, 0, F2_DMOD, 0, MB_AMB},
     {"MINIMAL", 127, 4, 10, {5, 1, 5}, {DM_TECHNO, DM_TECHNO}, 3, FL_NONE, 100, {BA_MT1, BA_MT2}, 29, {PR_MSTAB, PR_MSTAB, PR_ONE}, 4, CS_STAB, AP_PULSE,
-     ML_NONE, FO_CLUB, {AT_SINE, AT_FMR, AT_TRISY, AT_PULSE}, 35, 40, 5, 0},
+     ML_NONE, FO_CLUB, {AT_SINE, AT_FMR, AT_TRISY, AT_PULSE}, 35, 40, 5, 0, 0, F2_EUCLID, 1, MB_GL},
     {"TECHNO", 132, 6, 0, {5, 2, 1}, {DM_TECHNO, DM_EBM4}, 4, FL_ROLL, 100, {BA_PSY, BA_ROLL16}, 33, {PR_ONE, PR_PHRY, PR_I_VII}, 4, CS_STAB, AP_PULSE,
-     ML_RIFF, FO_CLUB, {AT_FOLD, AT_DRIVE, AT_FMR, AT_PULSE}, 35, 30, 5, AF_PUMP},
+     ML_RIFF, FO_CLUB, {AT_FOLD, AT_DRIVE, AT_FMR, AT_PULSE}, 35, 30, 5, AF_PUMP, 0, F2_EUCLID, 1, MB_HARD | MB_GL},
     {"HARD TECHNO", 150, 10, 0, {2, 5, 7}, {DM_HARD, DM_HARD}, 4, FL_DROP, 100, {BA_PSY, BA_ROLL16}, 33, {PR_ONE, PR_PHRY, PR_I_VII}, 4, CS_STAB, AP_OCTAVES,
-     ML_RIFF, FO_CLUB, {AT_DRIVE, AT_DRIVE, AT_FOLD, AT_PULSE}, 25, 25, 5, AF_HEAVY},
+     ML_RIFF, FO_CLUB, {AT_DRIVE, AT_DRIVE, AT_FOLD, AT_PULSE}, 25, 25, 5, AF_HEAVY, 0, F2_GABBER, 1, MB_HARD},
+    {"GABBER", 192, 30, 0, {5, 2, 7}, {AM_GABBER, AM_GABBER}, 8, FL_KICK16, 100, {BA_PSY, BA_OFFBEAT}, 33, {PR_AEOL, PR_ANDAL, PR_ONE}, 2, CS_STAB, AP_OCTAVES,
+     ML_RIFF, FO_CLUB, {AT_DRIVE, AT_DRIVE, AT_FOLD, AT_PULSE}, 25, 15, 25, AF_HEAVY, 0, F2_GABBER | F2_CHOPS, 2, MB_HARD | MB_AMB},
     {"EBM", 124, 10, 0, {2, 5, 2}, {DM_EBM, DM_EBM2}, 4, FL_NONE, 100, {BA_NITZER1, BA_DAF}, 33, {PR_ONE, PR_PHRY, PR_I_VI}, 4, CS_STAB, AP_SEQ,
-     ML_RIFF, FO_LOOP, {AT_SAWSQ, AT_DRIVE, AT_SAWSQ, AT_PULSE}, 15, 25, 30, AF_HEAVY},
+     ML_RIFF, FO_LOOP, {AT_SAWSQ, AT_DRIVE, AT_SAWSQ, AT_PULSE}, 15, 25, 30, AF_HEAVY, 0, 0, 0, MB_HARD},
     {"ELECTRO", 130, 6, 0, {5, 2, 5}, {DM_ELECTRO, DM_ELECTRO}, 1, FL_TOM, 100, {BA_ROTHER, BA_SYNTHW}, 36, {PR_ELEC, PR_I_VII, PR_ELEC}, 1, CS_STAB, AP_OCTAVES,
-     ML_HOOK, FO_CLUB, {AT_PULSE, AT_SAWSQ, AT_PULSE, AT_BITS}, 25, 35, 40, 0},
+     ML_HOOK, FO_CLUB, {AT_PULSE, AT_SAWSQ, AT_PULSE, AT_BITS}, 25, 35, 40, 0, 0, F2_CHOPS, 1, MB_GL},
     {"BREAKBEAT", 132, 10, 6, {5, 1, 2}, {DM_BREAKS, DM_FUNKY}, 5, FL_LINEAR, 100, {BA_SEQ16, BA_JUNGLE}, 33, {PR_ONE, PR_I_IV, PR_I_VI}, 2, CS_STAB, AP_UPDOWN,
-     ML_HOOK, FO_LOOP, {AT_SAWSQ, AT_ODD, AT_FMR, AT_PULSE}, 40, 30, 20, 0},
+     ML_HOOK, FO_LOOP, {AT_SAWSQ, AT_ODD, AT_FMR, AT_PULSE}, 40, 30, 20, 0, 0, F2_CRUSH, 2, MB_GL | MB_HARD},
     {"DRUM & BASS", 174, 4, 0, {5, 1, 5}, {DM_DNB, DM_DNB}, 5, FL_LINEAR, 100, {BA_DNB, BA_JUNGLE}, 29, {PR_I_VI, PR_DEEP4, PR_MINOR4}, 2, CS_SPARSE, AP_BROKEN,
-     ML_SPARSE, FO_DNB, {AT_SINE, AT_ODD, AT_SINTR, AT_FM2}, 40, 40, 25, 0},
+     ML_SPARSE, FO_DNB, {AT_SINE, AT_ODD, AT_SINTR, AT_FM2}, 40, 40, 25, 0, 0, F2_DMOD, 1, MB_AMB | MB_GL | MB_HARD},
+    {"BREAKCORE", 182, 24, 0, {5, 1, 7}, {DM_AMEN, DM_THINK}, 9, FL_ROLL, 100, {BA_DNB, BA_WOBBLE}, 29, {PR_AEOL, PR_I_VI, PR_EPIC}, 2, CS_HOLD, AP_UPDOWN,
+     ML_HOOK, FO_DNB, {AT_SAWSQ, AT_ODD, AT_PULSE, AT_BITS}, 50, 30, 30, AF_HEAVY, 0, F2_CHOPS | F2_CRUSH | F2_GABBER, 7, MB_AMB | MB_HARD | MB_GL | MB_CH},
+    {"DRILL N BASS", 168, 16, 0, {1, 5, 0}, {DM_FUNKY, DM_AMEN}, 9, FL_LINEAR, 100, {BA_DNB, BA_JUNGLE}, 29, {PR_JAZZ2, PR_NSOUL, PR_DEEP4}, 2, CS_COMP, AP_CYCLE5,
+     ML_JAZZ, FO_DNB, {AT_SINE, AT_EP, AT_FMR, AT_BITS}, 40, 40, 10, 0, 0, F2_CRUSH | F2_EUCLID, 5, MB_GL | MB_AMB},
     {"IDM", 140, 30, 0, {5, 2, 1}, {DM_AMEN, DM_THINK}, 3, FL_ROLL, 90, {BA_ACID, BA_ANGULAR}, 33, {PR_MINOR4, PR_IDM2, PR_DEEPVI}, 2, CS_SPARSE, AP_CYCLE5,
-     ML_CHIP, FO_LOOP, {AT_FM2, AT_EP, AT_BITS, AT_STEP}, 45, 50, 10, AF_FORM},
+     ML_CHIP, FO_LOOP, {AT_FM2, AT_EP, AT_BITS, AT_STEP}, 45, 50, 10, AF_FORM, 0, F2_CHOPS | F2_CRUSH | F2_EUCLID, 4, MB_GL | MB_AMB},
+    {"GLITCH", 124, 50, 0, {5, 2, 6}, {DM_AMEN, DM_THINK}, 3, FL_ROLL, 95, {BA_ACID, BA_ANGULAR}, 33, {PR_MINOR4, PR_IDM1, PR_IDM2}, 2, CS_SPARSE, AP_CYCLE5,
+     ML_CHIP, FO_LOOP, {AT_FM2, AT_BITS, AT_STEP, AT_BITS}, 40, 50, 30, AF_FORM, 0, F2_CHOPS | F2_CRUSH | F2_EUCLID | F2_DRIFT, 6, MB_GL | MB_AMB | MB_HARD},
+    {"WEIRD BEAT", 112, 36, 10, {1, 2, 4}, {DM_BREAKS, DM_THINK}, 5, FL_LINEAR, 95, {BA_SEQ16, BA_ANGULAR}, 33, {PR_IDM2, PR_MINOR4, PR_PHRY}, 2, CS_BROKEN, AP_CYCLE3,
+     ML_HOOK, FO_LOOP, {AT_FMR, AT_PULSE, AT_TRISY, AT_BITS}, 40, 45, 30, 0, 14, F2_EUCLID | F2_DRIFT, 2, MB_GL | MB_AMB},
     {"CHIP", 140, 20, 0, {0, 5, 4}, {AM_CHIP, AM_CHIP}, 7, FL_ROLL, 100, {BA_OCTBNC, BA_SYNTHW}, 36, {PR_50S, PR_CYCLE, PR_AEOL}, 1, CS_PULSE, AP_UP,
-     ML_CHIP, FO_POP, {AT_PULSE, AT_PULSE, AT_PULSE, AT_STEP}, 15, 20, 10, AF_FORM},
+     ML_CHIP, FO_POP, {AT_PULSE, AT_PULSE, AT_PULSE, AT_STEP}, 15, 20, 10, AF_FORM, 0, F2_CRUSH, 2, MB_GL},
     {"HIP HOP", 88, 8, 40, {5, 1, 7}, {DM_BOOMBAP, DM_BOOMBAP}, 5, FL_HAT, 100, {BA_DUST, BA_DEEPWALK}, 33, {PR_NSOUL, PR_NSOUL2, PR_I_IV}, 2, CS_HOLD, NO,
-     ML_SPARSE, FO_HIPHOP, {AT_SINE, AT_EP, AT_SINTR, AT_FM2}, 30, 30, 60, 0},
+     ML_SPARSE, FO_HIPHOP, {AT_SINE, AT_EP, AT_SINTR, AT_FM2}, 30, 30, 60, 0, 0, F2_CHOPS, 1, MB_GL},
     {"LO-FI", 78, 8, 45, {1, 0, 5}, {DM_BOC, DM_BOC}, 2, FL_NONE, 90, {BA_DEEPWALK, BA_DUST}, 33, {PR_JZ + 3, PR_NSOUL, PR_TURN}, 2, CS_COMP, NO,
-     ML_SPARSE, FO_LOOP, {AT_SINE, AT_EP, AT_SINTR, AT_FM2}, 55, 40, 10, AF_WOB},
+     ML_SPARSE, FO_LOOP, {AT_SINE, AT_EP, AT_SINTR, AT_FM2}, 55, 40, 10, AF_WOB, 0, F2_DMOD | F2_CRUSH, 1, MB_AMB},
     {"JAZZ", 132, 30, 55, {0, 1, 0}, {AM_JAZZ, AM_JAZZ}, 6, FL_NONE, 100, {BA_WALK, BA_WALK2}, 31, {PR_TURN, PR_JAZZ, PR_JAZZ2}, 1, CS_CHARL, NO,
-     ML_JAZZ, FO_JAZZ, {AT_SINE, AT_EP, AT_FORMT, AT_FM2}, 40, 15, 30, AF_SW8},
+     ML_JAZZ, FO_JAZZ, {AT_SINE, AT_EP, AT_FORMT, AT_FM2}, 40, 15, 30, AF_SW8, 0, 0, 0, 0},
     {"BOSSA", 128, 12, 0, {0, 1, 3}, {AM_BOSSA, AM_BOSSA}, 6, FL_NONE, 100, {BA_BOSSA, BA_BOSSA}, 33, {PR_JAZZ, PR_JZ + 4, PR_I_II}, 2, CS_COMP, NO,
-     ML_VOCAL, FO_POP, {AT_SINE, AT_FM2, AT_FORMT, AT_TRISY}, 40, 20, 65, 0},
+     ML_VOCAL, FO_POP, {AT_SINE, AT_FM2, AT_FORMT, AT_TRISY}, 40, 20, 65, 0, 0, 0, 0, 0},
     {"FOLK", 96, 16, 10, {0, 4, 1}, {AM_FOLK, AM_FOLK}, 6, FL_NONE, 80, {BA_FIFTHS, BA_FIFTHS}, 36, {PR_CYCLE, PR_50S, PR_I_IV}, 2, CS_HOLD, AP_ALBERTI,
-     ML_VOCAL, FO_POP, {AT_SINE, AT_TRISY, AT_FORMT, AT_TRISY}, 45, 20, 85, 0},
+     ML_VOCAL, FO_POP, {AT_SINE, AT_TRISY, AT_FORMT, AT_TRISY}, 45, 20, 85, 0, 0, F2_CHOIR, 0, MB_CH},
     {"CUMBIA", 84, 8, 10, {5, 0, 5}, {DM_CUMBIA, DM_CUMB3}, 0, FL_ROLL, 100, {BA_CUMBIA, BA_CUMB3}, 33, {PR_CYCLE, PR_I_V, PR_I_IV}, 1, CS_SKANK, AP_ALBERTI,
-     ML_HOOK, FO_POP, {AT_FM2, AT_ORGAN, AT_ODD, AT_PULSE}, 35, 25, 60, 0},
+     ML_HOOK, FO_POP, {AT_FM2, AT_ORGAN, AT_ODD, AT_PULSE}, 35, 25, 60, 0, 0, F2_CHOIR, 0, 0},
     {"REGGAETON", 94, 4, 0, {5, 5, 2}, {DM_REGG, DM_REGG2}, 1, FL_HAT, 100, {BA_REGG, BA_RGTRES}, 29, {PR_AEOL, PR_I_VI, PR_EPIC}, 1, CS_HOLD, AP_BROKEN,
-     ML_VOCAL, FO_HIPHOP, {AT_SINE, AT_ODD, AT_PULSE, AT_PULSE}, 30, 25, 70, AF_HEAVY},
+     ML_VOCAL, FO_HIPHOP, {AT_SINE, AT_ODD, AT_PULSE, AT_PULSE}, 30, 25, 70, AF_HEAVY, 0, F2_CHOPS, 1, MB_GL},
     {"PHONK", 140, 14, 0, {2, 5, 2}, {DM_PHONK, DM_PHONK2}, 1, FL_HAT, 100, {BA_WOBBLE, BA_PH808}, 29, {PR_ONE, PR_I_VI, PR_PHRY}, 2, CS_SPARSE, AP_CHOP,
-     ML_RIFF, FO_HIPHOP, {AT_SINE, AT_ODD, AT_BITS, AT_STEP}, 30, 25, 35, AF_HEAVY | AF_FORM},
+     ML_RIFF, FO_HIPHOP, {AT_SINE, AT_ODD, AT_BITS, AT_STEP}, 30, 25, 35, AF_HEAVY | AF_FORM, 0, F2_CHOPS | F2_CRUSH, 2, MB_HARD | MB_GL},
     {"INDUSTRIAL", 118, 30, 0, {2, 6, 5}, {DM_METAL, DM_EBM3}, 4, FL_DROP, 95, {BA_PEDAL, BA_PSY}, 29, {PR_ONE, PR_PHRY, PR_ONE}, 4, CS_DRONE, NO,
-     ML_NONE, FO_LOOP, {AT_DRIVE, AT_RING, AT_BITS, AT_BITS}, 45, 35, 20, AF_HEAVY | AF_FORM},
+     ML_NONE, FO_LOOP, {AT_DRIVE, AT_RING, AT_BITS, AT_BITS}, 45, 35, 20, AF_HEAVY | AF_FORM, 0, F2_CRUSH | F2_DMOD, 2, MB_HARD | MB_AMB},
+    {"NOISE WALL", 100, 60, 0, {2, 6, 2}, {DM_METAL, DM_EBM3}, 4, FL_DROP, 90, {BA_PEDAL, BA_PSY}, 29, {PR_ONE, PR_PHRY, PR_ONE}, 4, CS_DRONE, NO,
+     ML_NONE, FO_LOOP, {AT_DRIVE, AT_RING, AT_BITS, AT_BITS}, 60, 50, 10, AF_HEAVY | AF_FORM, 0, F2_CRUSH | F2_DMOD, 4, MB_HARD | MB_AMB | MB_GL},
     {"FIELD RADIO", 90, 30, 0, {2, 6, 1}, {NO, NO}, 2, FL_NONE, 0, {BA_PEDAL, BA_PEDAL}, 33, {PR_ONE, PR_SUS, PR_ONE}, 4, CS_DRONE, NO,
-     ML_NONE, FO_AMB, {AT_SINE, AT_RING, AT_STEP, AT_BITS}, 70, 60, 5, AF_NODRUM | AF_FORM},
+     ML_NONE, FO_AMB, {AT_SINE, AT_RING, AT_STEP, AT_BITS}, 70, 60, 5, AF_NODRUM | AF_FORM, 0, F2_DMOD, 0, MB_AMB | MB_CH},
 };
 #undef NO
 #define AL_NSTY (sizeof AL_STY / sizeof AL_STY[0])
@@ -163,23 +185,42 @@ static uint32_t al_prog(uint8_t *o, uint32_t pr, uint32_t mode, uint32_t follow)
     return n;
 }
 /* the station: its song */
-static __attribute__((noinline)) void al_gen(al_gen_t *g, uint32_t dial, uint32_t bias, uint32_t wild, uint32_t world, uint32_t songn)
+/* a style's heat (CLIMATE's scale: 0 a drone .. 127 gabber): its tempo, its drums, how heavy, how glitched */
+static uint32_t al_heat(const al_sty_t *S)
 {
-    uint32_t s, k, w = wild & 127u, si, ns = (uint32_t)AL_NSTY, fo, fv, mel;
+    int32_t h = S->fl & AF_NODRUM ? 6 : ((int32_t)S->bpm - 70) / 2 + 20;
+    if (S->fl & AF_HEAVY) h += 22;
+    if (S->fl2 & F2_GABBER) h += 20;
+    return (uint32_t)clamp(h + (int32_t)S->glit * 3, 0, 127);
+}
+static __attribute__((noinline)) void al_gen(al_gen_t *g, uint32_t kd, uint32_t songn)
+{
+    uint32_t dial = kd & 255u, clim = (kd >> 8 & 63u) << 1, w = (kd >> 14 & 63u) << 1, vox = (kd >> 20 & 63u) << 1,
+             world = (kd >> 26 & 63u) << 1;
+    uint32_t s, k, si, ns = (uint32_t)AL_NSTY, fo, fv, mel;
     const al_sty_t *S, *N;
     int32_t pos;
     memset(g, 0, sizeof *g);
-    g->dial = (uint8_t)dial; g->ver = AL_VER; g->wild = (uint8_t)w; g->world = (uint8_t)world; g->bias = (uint8_t)bias;
+    g->dial = (uint8_t)dial; g->ver = AL_VER; g->wild = (uint8_t)w; g->world = (uint8_t)world; g->bias = (uint8_t)clim;
     g->songn = (uint8_t)songn;
     g->seed = al_h(dial * 2654435761u ^ 0x5EEDu);
     s = g->seed ^ (songn + 1u) * 0x9E3779B9u ^ w * 0x85EBCA77u;
-    g->kind = (uint8_t)al_kind_at(dial, bias);
+    g->kind = (uint8_t)al_kind_at(dial, clim, vox);
     /* the style: the dial's place on the ring; near a border, the next one's ways too; a later song drifts */
     pos = (int32_t)(dial * ns * 16u / 256u);
     si = (uint32_t)pos / 16u;
     if (songn && al_n(&s, 100) < 30u) si = (si + ns + (al_r(&s) & 1u ? 1u : ns - 1u)) % ns;
-    if (g->kind == AK_DRONE || g->kind == AK_DRNVOX) si = al_n(&s, 3) ? 0u : 1u;
+    if (g->kind == AK_DRONE || g->kind == AK_DRNVOX) si = al_n(&s, 4);   /* (deep ambient, ambient, drone, chant) */
     if (g->kind == AK_NOISE) si = al_n(&s, 4) ? ns - 1u : ns - 2u;
+    if ((clim > 64u ? clim - 64u : 64u - clim) > al_n(&s, 72)) {   /* CLIMATE: off its middle, the nearest style on the ring of
+                                                         * its heat (calm: ambient, drones; brutal: gabber, breakcore, noise) */
+        uint32_t d2, best = si, bd = 999u;
+        for (d2 = 0; d2 < ns; d2++) {
+            uint32_t c2 = (si + (d2 & 1u ? ns - (d2 + 1u) / 2u : d2 / 2u)) % ns, hd0 = al_heat(&AL_STY[c2]), hd = hd0 > clim ? hd0 - clim : clim - hd0;
+            if (hd + d2 * 2u < bd) { bd = hd + d2 * 2u; best = c2; }
+        }
+        si = best;
+    }
     S = &AL_STY[si % ns];
     N = &AL_STY[((pos & 15) < 8 ? si + ns - 1u : si + 1u) % ns];
     g->sty = (uint8_t)(si % ns);
@@ -218,7 +259,7 @@ static __attribute__((noinline)) void al_gen(al_gen_t *g, uint32_t dial, uint32_
     if (w > 70u && (g->fl & AF_NODRUM) == 0u && al_n(&s, 3) == 0u) g->fl |= AF_HALF;
     g->bass[0] = PICK(bass[0]); g->bass[1] = S->bass[1];
     g->blo = (uint8_t)(S->blo + al_n(&s, 6)); g->bgate = (uint8_t)(55u + al_n(&s, 40));
-    g->comp = S->comp; g->voicing = 0; g->arp = S->arp;
+    g->comp = S->comp; g->arp = S->arp;
     g->arate = (uint8_t)(g->arp != 0xFFu ? ARP[g->arp % AP_N].rate * (S->bpm > 120u ? 2u : 1u) : 0u);
     if (g->arate > 4u) g->arate = 4;
     /* the melody: the style's way, its motifs (two bars each: the verse's, the hook) and contours */
@@ -255,15 +296,16 @@ static __attribute__((noinline)) void al_gen(al_gen_t *g, uint32_t dial, uint32_
     g->lang[4] = (uint8_t)(world > 90u ? al_r(&s) & 2u : 0u);
     g->lang[5] = (uint8_t)al_n(&s, 4);
     {                                                   /* sung: a sung song's, or a song's by the style's share */
-        uint32_t sing = g->kind == AK_VOXMUS || (g->kind == AK_MUSIC && al_n(&s, 100) < S->vox);
-        if (g->mel != ML_VOCAL && g->mel != ML_HOOK && g->mel != ML_SPARSE && g->mel != ML_JAZZ) sing = 0;
+        uint32_t sing = g->kind == AK_VOXMUS || (g->kind == AK_MUSIC && al_n(&s, 100) < S->vox * vox / 64u);
+        if (g->mel != ML_VOCAL && g->mel != ML_HOOK && g->mel != ML_SPARSE && g->mel != ML_JAZZ) sing = vox > 110u && g->mel;
+        if (vox < 8u) sing = 0;
         g->vox = (uint8_t)(al_n(&s, 2) | (sing ? 6u : 0u) | (al_n(&s, 3) == 0u ? 8u : 0u));
         if (g->kind == AK_VOXMUS || g->kind == AK_MUSIC) g->kind = sing ? AK_VOXMUS : AK_MUSIC;
     }
     g->vreg = (uint8_t)al_n(&s, 5);
     /* the tone, the sends */
     g->cut = (uint8_t)(g->fl & AF_WOB ? 100u + al_n(&s, 15) : 112u + al_n(&s, 15)); g->res = (uint8_t)al_n(&s, 20);
-    g->drive = (uint8_t)(g->fl & AF_HEAVY ? 40u + al_n(&s, 40) : al_n(&s, 10)); g->wob = (uint8_t)(g->fl & AF_WOB ? 20u + al_n(&s, 40) : 0u);
+    g->drive = (uint8_t)(g->fl & AF_HEAVY ? 40u + al_n(&s, 40) : al_n(&s, 10));
     g->snd[0] = (uint8_t)clamp((int32_t)S->rev / 2 - 10 + (int32_t)al_n(&s, 20), 0, 80);
     g->snd[1] = (uint8_t)clamp((int32_t)S->dly / 2 - 10 + (int32_t)al_n(&s, 20), 0, 80);
     g->snd[2] = (uint8_t)(w > 60u || (g->fl & AF_WOB) ? al_n(&s, 30) : 0u);
@@ -278,6 +320,31 @@ static __attribute__((noinline)) void al_gen(al_gen_t *g, uint32_t dial, uint32_
     }
     g->mdst = (uint8_t)(al_n(&s, 3) ? AD_REV + al_n(&s, 2) : 0xFFu);
     for (k = 0; k < 8u; k++) g->mot[k >> 1] |= (uint8_t)(al_n(&s, 16) << ((k & 1u) * 4u));
+    /* the range: the bar (odd meters), the station's extras (choir, gabber, drone motion ..), its glitch, its MOMENTS
+     * (sections turned ambient, hard, glitch, choral: WILD more of them, and from any station now and then) */
+    {
+        static const uint8_t ODD[6] = {14, 20, 22, 10, 18, 12};
+        uint32_t st = (uint32_t)(S - AL_STY), odd = S->meter ? 100u : (S->nm[0] == 'G' && S->nm[1] == 'L') ? 50u : (S->nm[0] == 'I' && S->nm[1] == 'D') ? 25u :
+                      (S->nm[0] == 'J' && S->nm[1] == 'A') ? 20u : w > 90u ? 12u : 0u, mo = S->mom, k2;
+        g->meter = S->meter;
+        if (al_n(&s, 100) < odd) g->meter = (S->nm[0] == 'J' && S->nm[1] == 'A') ? 20u : ODD[al_n(&s, 6)];
+        if ((S->nm[0] == 'F' && S->nm[1] == 'O') && al_n(&s, 5) == 0u) g->meter = 12;   /* (a waltz) */
+        if (g->meter == 16u) g->meter = 0;
+        g->fl2 = (uint8_t)(S->fl2 | (w > 70u && al_n(&s, 3) == 0u ? (uint32_t)(1u << al_n(&s, 8)) & (F2_CHOPS | F2_CRUSH | F2_EUCLID | F2_DRIFT) : 0u));
+        g->hat |= (uint8_t)(clamp((int32_t)S->glit + (int32_t)(w / 32u) - 1 + (int32_t)al_n(&s, 2), 0, 7) << 1);
+        if (S->glit >= 3u || (g->fl2 & F2_EUCLID) || w > 80u)
+            if (al_n(&s, 2)) g->perc |= (uint8_t)((uint32_t)(9u + al_n(&s, 7)) << 3);   /* (the hats on their own cycle: 9 .. 15) */
+        if (al_n(&s, 128) < 10u + w / 3u) mo |= 1u << al_n(&s, 4);   /* (any station: a moment of another world) */
+        if (clim < 40u) mo = (mo & ~(uint32_t)MB_HARD) | MB_AMB;   /* (CLIMATE: calm turns ambient, brutal hard) */
+        if (clim > 96u) mo |= MB_HARD | (w > 48u ? MB_GL : 0u);
+        if (vox >= 100u) { mo |= MB_CH; g->fl2 |= F2_CHOIR; }   /* (VOICES at its top: choirs) */
+        if (vox < 8u) { mo &= ~(uint32_t)MB_CH; g->fl2 &= (uint8_t)~(F2_CHOIR | F2_MONK | F2_CHOPS); }
+        g->energy |= (uint8_t)((mo & 15u) << 3);
+        if (mo)
+            for (k2 = 1; k2 + 1u < g->nsec; k2++)
+                if (al_n(&s, 100) < 25u + w / 3u) g->form[k2] |= 0x80u;   /* (SE_V bit 1: this section a moment) */
+        (void)st;
+    }
     g->phr[0] = (uint8_t)al_r(&s); g->phr[1] = (uint8_t)al_r(&s);
     g->pos = 0;
     g->layer = 31;
@@ -288,36 +355,40 @@ static __attribute__((noinline)) void al_gen(al_gen_t *g, uint32_t dial, uint32_
 /* the receiver's tables from the genome (the main loop): the grooves' levels, the bass's archetypes, the arp, the
  * chords' figures, the timbres (into the part's WAVE table: eng_wave.c wt_tab, ALIEN's while the part is) */
 static uint32_t al_lv(char c) { return c == 'X' ? 10u : c >= '1' && c <= '9' ? (uint32_t)(c - '0') : 0u; }
-static int32_t al_tim(uint32_t f, uint32_t ph, int32_t A)   /* a WAVE formula at phase ph (a turn = 2^32), A Q15 */
+/* (v1.4b2) the sine through a pointer: the second segment's code reaches no RAM code by a call (sine_i's in RAM) */
+static int32_t (*volatile al_sinp)(uint32_t ph) = sine_i;
+C2_IN static int32_t al_tim(uint32_t f, uint32_t ph, int32_t A)   /* a WAVE formula at phase ph (a turn = 2^32), A Q15 */
 {
-    int32_t s = sine_i(ph), y = 0, k;
+    int32_t (*const sn)(uint32_t ph) = al_sinp;
+    int32_t s = sn(ph), y = 0, k;
     switch (f) {
     case AT_SINE: y = s; break;
-    case AT_FM2: y = sine_i(ph + (uint32_t)(sine_i(ph * 2u) * (A >> 3) * 4)); break;
-    case AT_FMR: y = sine_i(ph + (uint32_t)(sine_i(ph * (1u + (uint32_t)A * 7u / 32768u)) * (A >> 4) * 4)); break;
+    case AT_FM2: y = sn(ph + (uint32_t)(sn(ph * 2u) * (A >> 3) * 4)); break;
+    case AT_FMR: y = sn(ph + (uint32_t)(sn(ph * (1u + (uint32_t)A * 7u / 32768u)) * (A >> 4) * 4)); break;
     case AT_TRISY: y = osc_tri(ph * (1u + (uint32_t)A * 5u / 32768u)); break;
     case AT_SAWSQ: case AT_PULSE: case AT_ORGAN: case AT_EP: case AT_ODD:   /* (additive: 12 partials, no aliasing) */
         for (k = 1; k <= 12; k++) {
             int32_t a;
             if (f == AT_SAWSQ) a = (k & 1 ? 32768 : 32768 - A) / k;
-            else if (f == AT_PULSE) a = sine_i((uint32_t)k * (0x10000000u + (uint32_t)A * 0x6000u)) / k;
+            else if (f == AT_PULSE) a = sn((uint32_t)k * (0x10000000u + (uint32_t)A * 0x6000u)) / k;
             else if (f == AT_ORGAN) a = k == 1 ? 32768 : k == 2 ? 20000 : k == 3 ? 14000 : k == 4 ? 9000 : k == 6 ? 6000 : k == 8 ? 5000 : 0;
             else if (f == AT_EP) a = k == 1 ? 32768 : k == 2 ? 6000 + A / 8 : k == 3 ? 2500 : k == 7 ? A / 10 : 0;
             else a = k == 1 ? 32768 : k & 1 ? A / k : 0;
-            y += (sine_i(ph * (uint32_t)k) * a) >> 15;
+            y += (sn(ph * (uint32_t)k) * a) >> 15;
         }
         break;
     case AT_DRIVE: y = softclip(s * (1 + A / 2900)); break;
-    case AT_RING: y = (s * sine_i(ph * (2u + (uint32_t)A * 5u / 32768u))) >> 15; break;
-    case AT_FOLD: y = sine_i((uint32_t)(s * (1 + A / 8192)) << 15); break;
-    case AT_STEP: { uint32_t st = 4u + (uint32_t)A * 12u / 32768u; y = sine_i((ph / (0xFFFFFFFFu / st)) * (0xFFFFFFFFu / st)); break; }
+    case AT_RING: y = (s * sn(ph * (2u + (uint32_t)A * 5u / 32768u))) >> 15; break;
+    case AT_FOLD: y = sn((uint32_t)(s * (1 + A / 8192)) << 15); break;
+    case AT_STEP: { uint32_t st = 4u + (uint32_t)A * 12u / 32768u; y = sn((ph / (0xFFFFFFFFu / st)) * (0xFFFFFFFFu / st)); break; }
     case AT_BITS: y = ((int32_t)(((ph >> 24) ^ (uint32_t)(A >> 7)) & 255u) - 128) * 200; break;
-    case AT_FORMT: y = (sine_i(ph * (1u + (uint32_t)A * 9u / 32768u)) * (32767 - (int32_t)(ph >> 17))) >> 15; break;
+    case AT_FORMT: y = (sn(ph * (1u + (uint32_t)A * 9u / 32768u)) * (32767 - (int32_t)(ph >> 17))) >> 15; break;
     default: y = (s * (32767 - A) + osc_tri(ph * 2u) * A) >> 15; break;
     }
     return y;
 }
-static __attribute__((noinline)) void al_rx_prep(al_rx_t *x, const al_gen_t *g, uint32_t tr)
+C2_IN static __attribute__((noinline)) void al_rx_prep(al_rx_t *x, const al_gen_t *g, uint32_t tr)   /* (v1.4b2: the
+                                                         * second segment, 1.2 KB out of the slot; behind bt_hw_seg()) */
 {
     uint32_t k, l, i;
     for (k = 0; k < 2u; k++) {                          /* the grooves */
@@ -325,7 +396,7 @@ static __attribute__((noinline)) void al_rx_prep(al_rx_t *x, const al_gen_t *g, 
         for (l = 0; l < 8u; l++) {
             uint8_t v[8] = {0};
             if (m < (uint32_t)(sizeof DRUM_MAP_I / sizeof DRUM_MAP_I[0]) && DRUM_MAP_I[m][l]) memcpy(v, GM_LANE[DRUM_MAP_I[m][l]], 8);
-            else if (m >= AM_ONEDROP && m <= AM_CHIP) {
+            else if (m >= AM_ONEDROP && m <= AM_GABBER) {
                 const char *p = AL_OWN_MAP[m - AM_ONEDROP][l];
                 for (i = 0; i < 16u && p[i]; i++) v[i >> 1] |= (uint8_t)(al_lv(p[i]) << ((i & 1u) ? 0 : 4));
             }
@@ -371,6 +442,6 @@ static __attribute__((noinline)) void al_rx_prep(al_rx_t *x, const al_gen_t *g, 
     }
 }
 /* (eng_alien.c reaches them through these) */
-static void (*const al_gen_f)(al_gen_t *g, uint32_t dial, uint32_t bias, uint32_t wild, uint32_t world, uint32_t songn) = al_gen;
+static void (*const al_gen_f)(al_gen_t *g, uint32_t kd, uint32_t songn) = al_gen;
 static void (*const al_prep_f)(al_rx_t *x, const al_gen_t *g, uint32_t tr) = al_rx_prep;
 static const char *(*const al_sty_f)(uint32_t s) = al_sty_nm;

@@ -125,7 +125,7 @@ static void project(void)
     ui_power_on();
     ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
     part(0, ENGI_DRUM, 3, 104, "ATK=0 DEC=100 SUS=127 REL=100 REV=24 BLEND=1 FRAMES=0 MORPH=58 WAVE=54 DECAY=38 NOISE=59");
-    part(1, ENGI_ALIEN, 1, 104, "ATK=0 DEC=0 SUS=127 REL=24 DLY=30 REV=10 DIAL=-125 BIAS=2 WILD=80 STATIC=30 WORLD=60 CORRUPT=20 AIR=1");   /* (v1.4a1:
+    part(1, ENGI_ALIEN, 1, 104, "ATK=0 DEC=0 SUS=127 REL=24 DLY=30 REV=10 DIAL=-125 CLIMA=56 RAREZA=70 VOCES=108 MUNDO=60");   /* (v1.4b2: the knobs of now, BIAS VOICE+ as moved over) (v1.4a1:
                                                          * FUNC retired: ALIEN in its place, a VOICE over MUSIC station, the radio on) */
     part(2, ENGI_WAVE, 10, 0, "ATK=0 DEC=60 SUS=100 REL=15 DIST=25 DLY=20 POLY=LEG GLIDE=12 SRC1=ENV2 DEST1=V:POS AMT1=50 SRC2=ENV2 DEST2=T:F.CUT AMT2=40 DEC=76 REL=20 FRAMES=0 VEL=0 CUT=46 RES=100 A=TRISY POS=6 SUB=30");
     {   static const uint8_t ST[8][2] = {{1,60},{3,59},{5,59},{6,62},{9,59},{10,59},{14,64},{16,59}};

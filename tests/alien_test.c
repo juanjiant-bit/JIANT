@@ -71,14 +71,21 @@ static void alien_part(void)
 {
     ui_power_on(); song.sel = 0; select_engine(ENGI_ALIEN); frame();
     solo();
-    TSEL->p[P_E7] = 1;                                   /* AIR ON */
-    TSEL->p[P_E3] = 0;                                   /* (STATIC off: the measures clean) */
     math_poll(); run(4, 0);
 }
-static int32_t dial_of(uint32_t kind, uint32_t nth)     /* the dial at a station of kind (BIAS EVEN) */
+static uint32_t kdn(uint32_t d, uint32_t c, uint32_t w, uint32_t v, uint32_t wo)   /* (eng_alien.c al_dkn's packing) */
+{
+    return (d & 255u) | (c & 127u) >> 1 << 8 | (w & 127u) >> 1 << 14 | (v & 127u) >> 1 << 20 | (wo & 127u) >> 1 << 26;
+}
+static int32_t dial_of(uint32_t kind, uint32_t nth)     /* the dial at a station of kind (the part's knobs; its first song) */
 {
     uint32_t d;
-    for (d = 0; d < 256u; d++) if (al_kind_at(d, 0) == kind && !nth--) return (int32_t)d - 128;
+    al_gen_t g;
+    const int16_t *p = TSEL->p;
+    for (d = 0; d < 256u; d++) {
+        al_gen(&g, kdn(d, (uint32_t)p[P_E1], (uint32_t)p[P_E2], (uint32_t)p[P_E3], (uint32_t)p[P_E4]), 0);
+        if (g.kind == kind && !nth--) return (int32_t)d - 128;
+    }
     return 0;
 }
 static void tune(int32_t dial) { TSEL->p[P_E0] = (int16_t)dial; math_poll(); math_poll(); }
@@ -107,24 +114,26 @@ int main(void)
     {
         int same = 1, differ = 0, ok = 1, next = 0;
         for (d = 0; d < 256u; d++) {
-            al_gen(&a, d, d % 5u, (d * 7u) & 127u, (d * 13u) & 127u, 0);
-            al_gen(&b, d, d % 5u, (d * 7u) & 127u, (d * 13u) & 127u, 0);
+            uint32_t c = (d * 29u) & 127u, v = (d * 53u) & 127u;
+            al_gen(&a, kdn(d, c, (d * 7u) & 127u, v, (d * 13u) & 127u), 0);
+            al_gen(&b, kdn(d, c, (d * 7u) & 127u, v, (d * 13u) & 127u), 0);
             same &= !memcmp(&a, &b, sizeof a);
-            ok &= al_valid(&a) && a.nsec >= 4u && a.nsec <= 12u && a.bpm >= 50u && a.prn[0] >= 1u;
-            al_gen(&b, (d + 1u) & 255u, d % 5u, (d * 7u) & 127u, (d * 13u) & 127u, 0);
+            ok &= al_valid(&a) && a.nsec >= 4u && a.nsec <= 12u && a.bpm >= 50u && a.bpm <= 230u && a.prn[0] >= 1u;
+            al_gen(&b, kdn(d + 1u, c, (d * 7u) & 127u, v, (d * 13u) & 127u), 0);
             differ += memcmp(&a, &b, sizeof a) != 0;
-            al_gen(&b, d, d % 5u, (d * 7u) & 127u, (d * 13u) & 127u, 1);
+            al_gen(&b, kdn(d, c, (d * 7u) & 127u, v, (d * 13u) & 127u), 1);
             next += memcmp(&a.form, &b.form, sizeof a.form) != 0 || memcmp(&a.mrh, &b.mrh, sizeof a.mrh) != 0;
-            seen |= 1u << a.kind;
-            al_gen(&b, d, 0, 40, 40, 0);
+            al_gen(&b, kdn(d, 40, 32, 64, 40), 0);
+            seen |= 1u << b.kind;
+            al_gen(&b, kdn(d, 64, 32, 64, 40), 0);
             sty |= 1u << b.sty;
         }
         xcheck(same, "the same dial and knobs: the same 128 B song, bit for bit");
         xcheck(differ == 256, "another dial: another station");
         xcheck(next >= 250, "a station's next song: another form or motifs");
         xcheck(ok, "every station valid (version, checksum, a form of 4 .. 12 sections, a tempo, a progression)");
-        xcheck(seen == (1u << AK_N) - 1u, "every kind on the dial (SONG TALK FIELD AMBIENT SUNG SONG AMBIENT VOICE)");
-        printf("alien: %u styles of %u on the dial (BIAS EVEN)\n", (unsigned)__builtin_popcount(sty), (unsigned)AL_NSTY);
+        xcheck(seen == (1u << AK_N) - 1u, "every kind on the dial (CLIMATE 40, VOICES 64: SONG TALK FIELD AMBIENT SUNG SONG AMBIENT VOICE)");
+        printf("alien: %u styles of %u on the dial (CLIMATE 64)\n", (unsigned)__builtin_popcount(sty), (unsigned)AL_NSTY);
         xcheck(__builtin_popcount(sty) >= 24, "the styles' ring: nearly every style on the dial");
     }
     xcheck(ENGINES[ENGI_ALIEN] == &ENG_ALIEN && ENGINES[19] == &ENG_ALIEN && eng_idx(19) == ENGI_ALIEN && eng_ok(ENGI_ALIEN) &&
@@ -135,10 +144,11 @@ int main(void)
         double rms;
         char w[96];
         alien_part();
+        TSEL->p[P_E1] = 40;                              /* (CLIMATE calmer: AMBIENT VOICE on the dial too) */
         tune(dial_of(k, 0));
         run(300, 0);
         rms = run(1500, &pk);
-        snprintf(w, sizeof w, "%s sounds (AIR ON): rms %.0f, peak %d, bounded", AL_KIND_N[k], rms, pk);
+        snprintf(w, sizeof w, "%s sounds: rms %.0f, peak %d, bounded", AL_KIND_N[k], rms, pk);
         xcheck(al_rt[0].g.kind == k && rms > 150.0 && pk < 32767, w);
         xcheck(al_rt[0].pid == al_rt[0].want && lofi_prg_id[0] == al_rt[0].want && lofi_prg[0].n > 0,
                "  its formula voice compiled on the main loop, published to the part's slot");
@@ -195,10 +205,10 @@ int main(void)
         xcheck(al_cap_get(0, 1) != 0, "tap an empty W2: the station now captured there");
         key_down(key_at(1, 10)); key_down(w2); math_poll(); key_up(w2); key_up(key_at(1, 10)); math_poll();
         xcheck(!al_cap_get(0, 1) && al_cap_get(0, 0), "SHIFT + W2: cleared, W1 kept");
-        TSEL->p[P_REV] = 10; TSEL->p[P_E6] = 0;
+        TSEL->p[P_REV] = 10;
         al_rt[0].g.snd[0] = 30;
         key_down(key_at(1, 6)); math_poll(); key_up(key_at(1, 6));
-        xcheck(TSEL->p[P_REV] == 40 && TSEL->p[P_E6] == 1, "KEEP: the station's sends in the part (LAYER SOUND after)");
+        xcheck(TSEL->p[P_REV] == 40 && TSEL->p[P_E6] == ENG_ALIEN.edit[6].def, "KEEP: the station's sends in the part (DENSITY kept)");
         key_down(key_at(1, 7)); math_poll(); key_up(key_at(1, 7));
         xcheck(TSEL->p[P_REV] == 10, "UNDO: the part as before KEEP");
     }
@@ -208,7 +218,6 @@ int main(void)
         uint32_t w1 = white(0), i, j, nb = 400;
         int32_t dmax = 0, dpre = 0, after = 0, wet12 = 0, prev;
         alien_part();
-        TSEL->p[P_E7] = 0;                               /* (KEYS: only the capture sounds) */
         TSEL->p[P_REV] = 40; TSEL->p[P_DLY] = 30;
         if (getenv("AT_NOFX")) { TSEL->p[P_REV] = 0; TSEL->p[P_DLY] = 0; TSEL->p[P_CHOR] = 0; TSEL->p[P_E6] = 1; }
         trk[1].p[P_MUTE] = getenv("AT_M1") ? 1 : 0; trk[1].p[P_REV] = 60;      /* (another part feeding the reverb) */
@@ -250,7 +259,7 @@ int main(void)
         project_store_t st;
         al_gen_t c0, c5;
         alien_part();
-        al_gen(&c0, 33, 2, 90, 100, 0); al_gen(&c5, 200, 4, 5, 0, 3);
+        al_gen(&c0, kdn(33, 100, 90, 100, 0), 0); al_gen(&c5, kdn(200, 10, 5, 0, 3), 3);
         c5.pos = 0x21u; c5.sum = al_sum(&c5);
         al_cap_put(0, 0, (const uint8_t *)&c0); al_cap_put(0, 5, (const uint8_t *)&c5);
         project_capture(&proj_scratch);
@@ -282,13 +291,40 @@ int main(void)
         proj_scratch.t[1].engine = 19;
         xcheck(proj_pack(&st, &proj_scratch), "a v1.3 project with FUNC and DRUM-F parts");
         xcheck(proj_import(&proj_scratch, &st, sizeof st) && !project_restore_runtime(&proj_scratch), "  loads");
-        xcheck(trk[0].eng_req == ENGI_ALIEN && trk[1].eng_req == ENGI_ALIEN && trk[0].p[P_E7] == 1 && trk[1].p[P_E2] == 40,
+        xcheck(trk[0].eng_req == ENGI_ALIEN && trk[1].eng_req == ENGI_ALIEN && trk[0].p[P_E7] == ENG_ALIEN.edit[7].def && trk[1].p[P_E2] == ENG_ALIEN.edit[2].def,
                "  both parts ALIEN, at ALIEN's defaults");
         song.sel = 0; solo(); trk[1].p[P_MUTE] = 0; math_poll();
         run(400, 0);
         xcheck(run(800, &pk) > 100.0 && pk < 32767, "  and play (two radios at once)");
         trk[0].eng_req = ENGI_LOFI; trk[0].p[P_E1] = 8; math_poll();
         xcheck(trk[0].eng_req == ENGI_ALIEN, "a MATH WAVE FUNC arriving later (the editor): ALIEN");
+    }
+    /* (v1.4b2) the knobs' new set: a project of v1.4b1 (no 'A' 'L' 0x82 mark) has its old knobs moved over; one of now
+     * keeps them as they are */
+    {
+        project_store_t st;
+        uint8_t *raw = st.raw;
+        uint32_t i;
+        alien_part();
+        TSEL->p[P_E0] = 21; TSEL->p[P_E1] = 3; TSEL->p[P_E2] = 100; TSEL->p[P_E3] = 90; TSEL->p[P_E4] = 70;
+        TSEL->p[P_E5] = 40; TSEL->p[P_E6] = 1; TSEL->p[P_E7] = 1;   /* (DIAL BIAS WILD STATIC WORLD CORRUPT LAYER AIR) */
+        project_capture(&proj_scratch);
+        xcheck(proj_pack(&st, &proj_scratch), "a project with an ALIEN part packs");
+        for (i = 68; i + 5u < PROJ_STORE_SIZE; i++) if (raw[i] == 'A' && raw[i + 1] == 'L' && raw[i + 2] == 0x82u) break;
+        xcheck(i + 5u < PROJ_STORE_SIZE && !raw[i + 3] && !raw[i + 4], "  its knobs' mark ('A' 'L' 0x82 0 0)");
+        xcheck(proj_import(&proj_scratch, &st, sizeof st) && !project_restore_runtime(&proj_scratch) &&
+               trk[0].p[P_E1] == 3 && trk[0].p[P_E2] == 100 && trk[0].p[P_E3] == 90 && trk[0].p[P_E6] == 1 && trk[0].p[P_E7] == 1,
+               "  loads with its knobs as they are");
+        memmove(raw + i, raw + i + 5u, PROJ_STORE_SIZE - 4u - PROJ_NAME_LEN - (i + 5u));   /* (as v1.4b1 wrote it: no mark) */
+        { uint32_t sum = proj_hash(raw, PROJ_STORE_SIZE - 4u); memcpy(raw + PROJ_STORE_SIZE - 4u, &sum, 4); }
+        xcheck(proj_import(&proj_scratch, &st, sizeof st) && !project_restore_runtime(&proj_scratch), "a project of v1.4b1 (no mark) loads");
+        printf("alien: v1.4b1 knobs DIAL 21 BIAS 3 WILD 100 STATIC 90 WORLD 70 CORRUPT 40 LAYER 1 AIR 1 -> %d %d %d %d %d %d %d %d\n",
+               trk[0].p[P_E0], trk[0].p[P_E1], trk[0].p[P_E2], trk[0].p[P_E3], trk[0].p[P_E4], trk[0].p[P_E5], trk[0].p[P_E6], trk[0].p[P_E7]);
+        xcheck(trk[0].p[P_E0] == 21 && trk[0].p[P_E1] == 104 && trk[0].p[P_E2] == 95 && trk[0].p[P_E3] == 48 && trk[0].p[P_E4] == 70 &&
+               trk[0].p[P_E5] == 40 && trk[0].p[P_E6] == 80 && trk[0].p[P_E7] == 64,
+               "  BIAS ELECTRO -> CLIMATE 104 VOICES 48, WILD + CORRUPT -> WEIRD 95, LAYER -> DENSITY 80, AIR -> SPACE 64, STATIC dropped");
+        run(200, 0);
+        xcheck(run(400, &pk) > 100.0 && pk < 32767, "  and plays");
     }
     /* CPU: a part's block (a sung song, a talk station) against MATH's BYTE voice */
     {

@@ -119,6 +119,6 @@ for (const st of G.FUNC_STYLES) for (let s = 1; s <= 12; s++) {
   const t = G.funcProgram(s, st), v = G.funcVary(t, s, 0.4);
   if (!W.checkFormula(emu.ex, t).rc && !W.checkFormula(emu.ex, v).rc && t.length <= 255) okN++;
 }
-check(`func-gen.js: ${okN} of ${G.FUNC_STYLES.length * 12} programs and their variations compile`, okN >= G.FUNC_STYLES.length * 12 * 0.9);
+check(`func-gen.js: ${okN} of ${G.FUNC_STYLES.length * 12} programs compile (v1.4b2: FUNC's language off, fvm.c FVM_FUNC_ON 0: none)`, okN === 0);
 console.log(fails ? `formula: ${fails} FAILED` : "formula: all passed");
 process.exit(fails ? 1 : 0);

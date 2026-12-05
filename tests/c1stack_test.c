@@ -82,7 +82,7 @@ static const char *t_arp(uint32_t i) { return ARP_EQ[i]; }
 static const char *t_alien(uint32_t i)                  /* (v1.4a1) ALIEN's hybrids: every dial's text (main loop) */
 {
     al_gen_t g;
-    al_gen(&g, i, i % 5u, (i * 37u) & 127u, 40, i >> 3);
+    al_gen(&g, i | (i % 64u) << 8 | ((i * 37u) & 63u) << 14 | 32u << 20 | 20u << 26, i >> 3);
     static char sc[AL_SCRATCH];
     al_text(&g, tx, sizeof tx, sc);
     return tx;

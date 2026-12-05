@@ -407,6 +407,69 @@ static __attribute__((noinline)) int32_t dx_hands_step(dx_voice_t *v, uint32_t n
     *g1 = (int32_t)(mul64(*g1, 4096 + s) >> 12);
     return (int32_t)(mul64(gn, 4096 + s0) >> 12);
 }
+/* (v1.4b2, the owner: "a tonal body and the wires") the SNARE pad's layer, the kit's (dw_snr: BODY, its TUNE, 64 the
+ * pad's pitch, WIRES, their LENGTH; 0 0: none, the pad as before bit for bit; the project's 'D' 'Y'): the BODY two modes
+ * of the head (1 : 1.59) three semitones under the pad, falling from a few above in ~15 ms; the WIRES noise in a 3 .. 8 kHz band the body drives, ~2 ms
+ * late, longer; a kick struck rattles them a little. Its state a part's (the snare's one voice) */
+#define DW_SNR 1                                         /* (tests/drumw_snare.c) */
+static uint8_t dw_snr[4];
+static struct { uint32_t p1, p2, inc, base, ns; int32_t be, we, wt, w1, w2, rw, r1, r2; uint16_t dly; } dw_sn[NPART];
+static uint8_t dw_spt[2];
+static __attribute__((noinline)) void dw_snr_set(const uint8_t *s)                 /* (a project's, a kit's: in range; TUNE 0 the pad's pitch) */
+{
+    uint32_t k;
+    for (k = 0; k < 4u; k++) dw_snr[k] = s[k] & 127u;
+    memset(dw_sn, 0, sizeof dw_sn);                     /* (the rings let go: a hit sounds the same whatever came before) */
+}                                /* (the part rendering, a core each: eng_drum.c drum_render) */
+static __attribute__((noinline)) void dw_snare(uint32_t pt, uint32_t ln, int hit, int32_t p16, uint32_t vel, int32_t *y, uint32_t n)
+{
+    uint32_t i, s;
+    int32_t bl = dw_snr[0], wl = dw_snr[2], wd = 9 + dw_snr[3] / 32;
+    if (hit) {
+        if (ln == 1u) {
+            dw_sn[pt].base = pitch_inc((uint32_t)clamp(p16 - 48 + ((int32_t)(dw_snr[1] ? dw_snr[1] : 64u) - 64) * 4, 0, 2047));
+            dw_sn[pt].inc = dw_sn[pt].base + (dw_sn[pt].base >> 2);   /* (three or four semitones up, dropping) */
+            dw_sn[pt].p1 = dw_sn[pt].p2 = 0x40000000u;
+            dw_sn[pt].be = (int32_t)(vel * vel) << 9;    /* (a ghost: little body, its wires) */
+            dw_sn[pt].wt = (int32_t)(2u * vel - vel * vel / 127u) << 16;   /* (the wires: a ghost's more, the body its square) */
+            dw_sn[pt].dly = 88;
+            dw_sn[pt].w1 = dw_sn[pt].w2 = 0;
+            dw_sn[pt].ns = 0x9E3779B9u;
+        } else if (wl) {                                 /* (the kick: the wires rattle) */
+            dw_sn[pt].rw = wl << 14;
+            dw_sn[pt].r1 = dw_sn[pt].r2 = 0;
+            dw_sn[pt].ns = 0x85EBCA77u;
+        }
+    }
+    s = dw_sn[pt].ns | 1u;
+    for (i = 0; i < n; i++) {
+        int32_t ns, o = 0;
+        s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+        ns = (int32_t)(s >> 17) - 16384;
+        if (ln == 1u) {
+            int32_t be = dw_sn[pt].be, body, lo, hp;
+            dw_sn[pt].inc -= (dw_sn[pt].inc - dw_sn[pt].base) >> 9;
+            dw_sn[pt].p1 += dw_sn[pt].inc;
+            dw_sn[pt].p2 += dw_sn[pt].inc + (dw_sn[pt].inc >> 1) + (dw_sn[pt].inc >> 4) + (dw_sn[pt].inc >> 6);
+            body = (sine_i(dw_sn[pt].p1) + (sine_i(dw_sn[pt].p2) * (be >> 8) >> 16)) * (be >> 8) >> 15;
+            dw_sn[pt].be = be - (be >> 11);
+            if (dw_sn[pt].dly) dw_sn[pt].dly--;
+            else if (dw_sn[pt].wt > dw_sn[pt].we) dw_sn[pt].we += (dw_sn[pt].wt - dw_sn[pt].we) >> 6;
+            dw_sn[pt].wt -= dw_sn[pt].wt >> 11;
+            dw_sn[pt].we -= dw_sn[pt].we >> wd;
+            lo = dw_sn[pt].w1 + ((22700 * dw_sn[pt].w2) >> 15); hp = ns - lo - ((26000 * dw_sn[pt].w2) >> 15);
+            dw_sn[pt].w2 = clamp(dw_sn[pt].w2 + ((22700 * hp) >> 15), -65535, 65535); dw_sn[pt].w1 = clamp(lo, -65535, 65535);
+            o = (body * bl >> 7) + ((dw_sn[pt].w2 * (dw_sn[pt].we >> 8) >> 15) * wl >> 6);
+        } else if (dw_sn[pt].rw > 256) {
+            int32_t lo = dw_sn[pt].r1 + ((22700 * dw_sn[pt].r2) >> 15), hp = ns - lo - ((26000 * dw_sn[pt].r2) >> 15);
+            dw_sn[pt].r2 = clamp(dw_sn[pt].r2 + ((22700 * hp) >> 15), -65535, 65535); dw_sn[pt].r1 = clamp(lo, -65535, 65535);
+            o = dw_sn[pt].r2 * (dw_sn[pt].rw >> 8) >> 15;
+            dw_sn[pt].rw -= dw_sn[pt].rw >> 10;
+        }
+        y[i] = clamp(y[i] + o, -32767, 32767);
+    }
+    dw_sn[pt].ns = s;
+}
 static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *v, int32_t morph, int32_t tune16,
                                              int32_t dofs, int32_t cofs, int32_t nofs, int32_t warp, int32_t fm, int32_t *y,
                                              uint32_t n, int32_t scan)
@@ -460,6 +523,7 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
     ea0 = v->live ? v->ea : 1 << 30;                     /* (V10.6q) the block's start: a hit struck again while it rings
                                                           * rises from where it was over the block, its phases and
                                                           * filters as they were (a jump to 0 clicked: x35 a step) */
+    int hit = v->trig;
     if (v->trig) {                                       /* the hit: from the top */
         if (!v->live) {
             v->ph = v->ph2 = v->ph4 = 0;
@@ -619,11 +683,17 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
         y[nf - 1u] = y[nf - 2u];
     if(fl.on)fl_classic_capture(life_color,(ea1>en1?ea1:en1)>>15,og?dw_lcyc[MC_CPU()&1u]:0,og?FVM_BLK:0u);
     v->hl = y[nf - 1u];
+    if ((dw_snr[0] | dw_snr[2]) && ln < 2u) {           /* (the SNARE's body and wires, the kick's rattle; none: as before) */
+        dw_snare(dw_spt[MC_CPU() & 1u] % NPART, ln, hit, p16, v->sv ? v->sv : 127u, y, nf);
+    }
     v->ea = ea1;
     v->en = en1;
     v->ep = ep1;
     v->inc = inc1;
-    if (v->ea < (1 << 19) && v->en < (1 << 19)) {       /* -66 dB (0.6.14: was -84: a tail computed below hearing) */
+    if (v->ea < (1 << 19) && v->en < (1 << 19) && !(ln == 1u && (dw_snr[0] | dw_snr[2]) &&
+        (dw_sn[dw_spt[MC_CPU() & 1u] % NPART].we > 1 << 14 || dw_sn[dw_spt[MC_CPU() & 1u] % NPART].be > 1 << 14))) {   /* -66 dB
+                                                         * (0.6.14: was -84: a tail computed below hearing); the snare's
+                                                         * layer rung out too */
         v->live = 0;
         v->hl = 0;
     }

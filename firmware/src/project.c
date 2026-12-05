@@ -165,6 +165,9 @@ typedef struct {
     int8_t dwt;                                /* (FEEDBK) the DRUM-W kit's TONE (drumx_voice.c dw_ktone, -64..63): 'D' 'B'
                                                 * after 'V' 'S', always; absent (a project of before, its EDIT 3 WAVE):
                                                 * its DRUM part's WAVE - 64, that part's EDIT 3 (FEEDBK) 0 */
+    uint8_t dwy[4];                            /* (v1.4b2) the DRUM-W SNARE's layer (drumx_voice.c dw_snr: BODY TUNE WIRES
+                                                * LENGTH): 'D' 'Y' after the 'A' 'L's, when not all 0 (absent: 0, none, the
+                                                * snare as before; an older firmware stops before it) */
     uint32_t sum;
 } project_t;
 /* Serialized FUN7 keeps the retained cache's exact extent. Params are biased
@@ -466,10 +469,42 @@ static __attribute__((noinline)) void proj_func_in(project_t *q)
  * (proj_al_live), else copied from the store it was read from (proj_al_at, proj_al_n), and put back by the restore */
 static const uint8_t *proj_al_at;
 static uint16_t proj_al_n;
-static uint8_t proj_al_live;
+static uint8_t proj_al_live, proj_al_v2;
+/* (v1.4b2) the knobs' new set (RADIO: DIAL CLIMATE WEIRD VOICES, SIGNAL: WORLD DRIFT DENSITY SPACE): a project that has
+ * them starts its 'A' 'L' blocks with a mark ('A' 'L' 0x82 0 0: an older firmware stops there); one without, its ALIEN
+ * parts' knobs read as the old set (DIAL BIAS WILD STATIC WORLD CORRUPT LAYER AIR) and moved over */
+static uint32_t proj_al_mark(const project_t *q, uint8_t *b, uint32_t pos)
+{
+    uint32_t t;
+    for (t = 0; t < NTRK && q->t[t].engine != ENGI_ALIEN; t++) {}
+    if (t == NTRK) return pos;
+    if (b) { b[pos] = 'A'; b[pos + 1u] = 'L'; b[pos + 2u] = 0x82u; b[pos + 3u] = 0; b[pos + 4u] = 0; }
+    return pos + 5u;
+}
+static void proj_al_params(project_t *q)
+{
+    static const uint8_t CL[5] = {64, 72, 56, 104, 16}, VO[5] = {64, 36, 108, 48, 56};
+    uint32_t k, hit = 0;
+    if (proj_al_v2) return;
+    for (k = 0; k < NTRK; k++) {
+        int16_t *p = q->t[k].p;
+        int32_t bias, wild, corr, layer;
+        if (q->t[k].engine != ENGI_ALIEN) continue;
+        bias = clamp(p[P_E1], 0, 4); wild = clamp(p[P_E2], 0, 127); corr = clamp(p[P_E5], 0, 127); layer = p[P_E6];
+        p[P_E1] = CL[bias];
+        p[P_E2] = (int16_t)clamp(wild * 3 / 4 + corr / 2, 0, 127);
+        p[P_E3] = VO[bias];                             /* (STATIC gone: a radio's own now) */
+        p[P_E5] = 40;                                   /* DRIFT */
+        p[P_E6] = (int16_t)(layer ? 80 : 96);           /* DENSITY (was LAYER) */
+        p[P_E7] = 64;                                   /* SPACE (was AIR) */
+        hit = 1;
+    }
+    if (hit) q->sum = proj_sum(q);
+}
 static uint32_t proj_al_out(const project_t *q, uint8_t *b, uint32_t pos)   /* b 0: the bytes it takes */
 {
     uint32_t t, k, m;
+    pos = proj_al_mark(q, b, pos);
     if (!proj_al_live) {
         if (b && proj_al_n) memcpy(b + pos, proj_al_at, proj_al_n);
         return pos + proj_al_n;
@@ -485,7 +520,9 @@ static uint32_t proj_al_out(const project_t *q, uint8_t *b, uint32_t pos)   /* b
 }
 static uint32_t proj_al_in(const uint8_t *b, uint32_t pos, uint32_t room)   /* the blocks found, noted (not read) */
 {
-    uint32_t at = pos;
+    uint32_t at;
+    if (pos + 5u <= room && b[pos] == 'A' && b[pos + 1u] == 'L' && b[pos + 2u] == 0x82u) { proj_al_v2 = 1; pos += 5u; }
+    at = pos;
     while (pos + 5u <= room && b[pos] == 'A' && b[pos + 1u] == 'L' && b[pos + 2u] < NTRK) {
         uint32_t m = (uint32_t)b[pos + 3u] | (uint32_t)b[pos + 4u] << 8, c = 0;
         for (; m; m &= m - 1u) c++;
@@ -517,7 +554,7 @@ static void proj_al_restore(const project_t *q)        /* the restore: the store
 static int proj_import(project_t *q, const void *b, int n)
 {
     proj_sl_found = 0;
-    proj_al_live = 0; proj_al_at = 0; proj_al_n = 0;
+    proj_al_live = 0; proj_al_at = 0; proj_al_n = 0; proj_al_v2 = 0;
     if (!proj_import_any(q, b, n) || !proj_engines_ok(q))
         return 0;
     if (!proj_sl_found) {
@@ -525,6 +562,7 @@ static int proj_import(project_t *q, const void *b, int n)
         q->sum = proj_sum(q);
     }
     proj_phys_gone(q);
+    proj_al_params(q);                                  /* (v1.4b2) an older ALIEN's knobs: the new set */
     proj_func_in(q);
     return 1;
 }
@@ -738,7 +776,8 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->clay_ln, sizeof q->clay_ln, PB_ANY);   /* (v1.2) DRONE CLAY's lines */
     n = proj_blk(0, n, 0, q->wtid, sizeof q->wtid, PB_ANY);   /* (v1.3b5) the user wavetables' ids */
     n = proj_blk(0, n, 0, q->life, sizeof q->life, PB_ANY);   /* (v1.3b6) LIFE's */
-    return proj_al_out(q, 0, n);                       /* (v1.4a1) ALIEN's captures */
+    n = proj_al_out(q, 0, n);                           /* (v1.4a1) ALIEN's captures */
+    return proj_blk(0, n, 0, q->dwy, sizeof q->dwy, PB_ANY);   /* (v1.4b2) the SNARE's layer */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -957,7 +996,8 @@ static int proj_pack(project_store_t *out, const project_t *q)
     pos = proj_blk(b, pos, PB('L', 'F'), q->life, sizeof q->life, PB_ANY);   /* (v1.3b6) LIFE, JIANT FM's (params.c life_v
                                                          * less its defaults), when one is not its default (an older
                                                          * firmware stops before it: LIFE off there) */
-    pos = proj_al_out(q, b, pos);                       /* (v1.4a1) ALIEN's captures, the last */
+    pos = proj_al_out(q, b, pos);                       /* (v1.4a1) ALIEN's captures */
+    pos = proj_blk(b, pos, PB('D', 'Y'), q->dwy, sizeof q->dwy, PB_ANY);   /* (v1.4b2) DRUM-W's SNARE layer, the last */
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1158,6 +1198,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     }
     memset(q->dx_snd, 0, sizeof q->dx_snd);
     memset(q->dx_lay, 0, sizeof q->dx_lay);
+    memset(q->dwy, 0, sizeof q->dwy);                   /* (v1.4b2; 'D' 'Y' read at the end, if there) */
     pos = proj_get(q->dx_snd, b, pos, room, PB('D', 'S'), sizeof q->dx_snd);   /* (0.6.48) the kit's SENDs */
     pos = proj_get(q->dx_lay, b, pos, room, PB('D', 'L'), sizeof q->dx_lay);   /* (0.6.49) its LAYERs */
     if (proj_at(b, pos, room, 10u, PB('D', 'F'))) pos += 10u;   /* (JIANT BYTE) DRUM-X's formula lanes: (v1.2b2) gone, skipped */
@@ -1342,6 +1383,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             pos = proj_get(q->life, b, pos, room, PB('L', 'F'), sizeof q->life);   /* (v1.3b6) LIFE (else: an old 'X' 'L'
                                                          * read into it, proj_xm, or off) */
             pos = proj_al_in(b, pos, room);             /* (v1.4a1) ALIEN's captures: noted, put back by the restore */
+            pos = proj_get(q->dwy, b, pos, room, PB('D', 'Y'), sizeof q->dwy);   /* (v1.4b2) the SNARE's layer (else 0) */
         }
     }
     (void)hvm;
@@ -1591,6 +1633,7 @@ static void project_capture(project_t *p)
     memcpy(p->dx_lay, dx_lay, sizeof p->dx_lay);        /* (0.6.49) */
     memcpy(p->dw, dw_kit, sizeof p->dw);                /* (DRUM-W) */
     p->dwt = dw_ktone;                                  /* (FEEDBK) its TONE */
+    memcpy(p->dwy, dw_snr, sizeof p->dwy);              /* (v1.4b2) its SNARE's layer */
     wt_want_get(p->wtid);                               /* (v1.3b5) the user wavetables it plays: which ones */
     memcpy(p->mac_form, macro_f, sizeof p->mac_form);   /* (JIANT BYTE) */
     {                                                   /* (0.6.52) FUGUE */
@@ -1758,6 +1801,7 @@ static void sound_put(project_t *p, uint32_t k)
         memcpy(dx_lay, p->dx_lay, sizeof dx_lay);
         memcpy(dw_kit, p->dw, sizeof dw_kit);
         dw_ktone = (int8_t)clamp(p->dwt, -64, 63);
+        dw_snr_set(p->dwy);
     }
     fm1_irq_on();
     if (t == TSEL)
@@ -1833,6 +1877,7 @@ static int project_restore_runtime(const project_t *input)
     memcpy(dx_lay, p->dx_lay, sizeof dx_lay);           /* (0.6.49: its LAYERs) */
     memcpy(dw_kit, p->dw, sizeof dw_kit);               /* (DRUM-W) */
     dw_ktone = (int8_t)clamp(p->dwt, -64, 63);          /* (FEEDBK) its TONE */
+    dw_snr_set(p->dwy);                                 /* (v1.4b2) its SNARE's layer */
     wt_want_set(p->wtid);                               /* (v1.3b5) the user wavetables it was saved with ("U3 ?": another) */
     memcpy(macro_f, p->mac_form, sizeof macro_f);       /* (JIANT BYTE: its macros' equations) */
     fg_load(p);                                         /* (0.6.52: its FUGUE) */
@@ -1988,6 +2033,7 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     memcpy(dx_lay, DX_LAY_DEF, sizeof dx_lay);
     memcpy(dw_kit, DW_DEF, sizeof dw_kit);
     dw_ktone = DW_KTONE_DEF;
+    dw_snr_set(DX_KIT_SNR[0]);                          /* (v1.4b2) a new project: the factory kit's SNARE layer */
     memset(macro_f, 0, sizeof macro_f);                 /* (JIANT BYTE) every macro its knob */
     memset(fg_set, 0, sizeof fg_set);                   /* (0.6.52) no FUGUE */
     live_reset();                                       /* (p2) no LIVE modifier (seq_live.c) */

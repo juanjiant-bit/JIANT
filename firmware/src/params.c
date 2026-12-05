@@ -39,6 +39,7 @@ static const uint16_t DTIME_MS[N_DTIME_N - DT_FREE] = {5, 6, 7, 8, 9, 10, 11, 12
                                       , 2950
 #endif
                                       };
+static const char *al_word(uint32_t k, int32_t v);   /* (eng_alien.c) */
 #define PN_SCALE "CHR\0" "MAJ\0" "MIN\0" "DOR\0" "MIX\0" "PEN\0" "MPEN\0" "HARM\0" "PHRY\0" "LYD\0" "LOC\0" "MEL\0" "BLUES\0" "WHOLE\0" "DIMHW\0" "DIMWH\0"
 #define PN_ONOFF "OFF\0" "ON\0"
 /* N_DLYTYPE: core.h PNE (v1.1b7) */   /* (0.6.90) DLY 3 > TYPE; (V10.6g) REVERSE */
@@ -672,6 +673,11 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_fix(val, 875 + (v + 128), 1);
         return;
     }
+    if (d > &ENG_ALIEN.edit[0] && d < &ENG_ALIEN.edit[8]) {   /* (v1.4b2) ALIEN's other knobs: what each does now, a word */
+        str_cpy(val, al_word((uint32_t)(d - ENG_ALIEN.edit), v), 7);
+        fmt_named = 1;
+        return;
+    }
     if (d == &MATH_SPEED) {                             /* (v1.1b12 speed) 1/256 .. 1/8 .. .71 .. 1 .. 1.41 .. 16, X */
         uint32_t s = spd_q16(v), c = (s * 25u + 8192u) >> 14;   /* (x100) */
         if (v < 0 && (!(v & 7) || c < 10u)) {          /* (the octaves down, under 0.1: 1/N) */
@@ -1067,6 +1073,7 @@ static const page_t PAGES[] = {
     {"MIX", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},     /* .. PAD LEVEL STEREO METAL */
     {"SOUND 3", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (JIANT 0.4) MODE, the pitch modulation, DRIVE */
     {"SEND", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (v1.2, was SOUND 4) PAD BUS AMOUNT TONE */
+    {"SNARE", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},  /* (v1.4b2) the SNARE's layer: BODY TUNE WIRES LENGTH */
     {"LEVELS", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, P_LN3}},   /* DRUM only: the sounds' levels (was LANES) */
     {"LEVELS 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN4, P_LN5, P_LN6, P_LN7}},
     {"" /* OP1 ENV */, FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_REL}},

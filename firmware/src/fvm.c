@@ -204,13 +204,16 @@ static __attribute__((noinline)) void fvm_blk_op(uint32_t op, uint32_t *L, const
 #undef FVM_UNLOOP
     }
 }
+#ifndef FVM_FUNC_ON
+#define FVM_FUNC_ON 0   /* (flash audit) FUNC retired in v1.4a1: its language off */
+#endif
 #include "fvm_music.c"
 #include "fvm_lib.c"
 #include "fvm_func_run.c"
 static __attribute__((noinline)) void fvm_exec(const fvm_prog_t *p, const fvm_env_t *e, fvm_scratch_t *sc,
                                               uint32_t n, uint32_t *out, const fvm_patch_t *patch)
 {
-    if(p->func){if(!fvm_func_block(p,e,sc,n,out))fvm_func_run(p,e,sc,n,out);return;}
+    if(FVM_FUNC_ON&&p->func){if(!fvm_func_block(p,e,sc,n,out))fvm_func_run(p,e,sc,n,out);return;}
     uint32_t pc, sp = 0u, i, nn, injected[FVM_BLK];
     /* (byte-cpu-light) a slot made of numbers and uniforms alone (A's "1+A*7"): its first lane computed, the rest the
      * same; spread when it meets a sample's value or a filter. The same results, lane for lane (not with a patch) */
@@ -563,7 +566,7 @@ static uint32_t fvm_call(fvm_cc_t *c, uint32_t id, uint32_t *ar)
 {
     uint32_t a = ar[0], b = ar[1], fx = ND(a).ty == FT_FIX;
     if(id>=FC_NOTE){
-        if(!c->p->func){fvm_fail(c,FE_NAME);return 0;}
+        if(!(FVM_FUNC_ON&&c->p->func)){fvm_fail(c,FE_NAME);return 0;}
         c->p->uses|=1u<<FA_T;
         return fvm_new(c,NK_MUSIC,FO_MUSIC,FT_FIX,id<FC_KICK?fvm_toint(c,a):fvm_tofix(c,a),id<FC_KICK?fvm_tofix(c,b):0,id<FC_KICK?fvm_tofix(c,ar[2]):0,id-FC_NOTE);
     }
@@ -722,7 +725,7 @@ static uint32_t fvm_primary(fvm_cc_t *c)
                     break;
             if (k == NELEM(FVM_CALLS)) {
                 uint32_t fn;for(fn=0;fn<c->nfn;fn++)if(!fvm_cmp(c->fn[fn].name,nm))break;
-                if(fn==c->nfn){int L=c->p->func?fvm_lib_find(nm):-1;   /* (funclib: FUNC's) */
+                if(fn==c->nfn){int L=(FVM_FUNC_ON&&c->p->func)?fvm_lib_find(nm):-1;   /* (funclib: FUNC's) */
                     if(L>=0)return fvm_lib_call(c,(uint32_t)L);
                     c->i=s0;fvm_fail(c,FE_NAME);return 0;}
                 uint32_t arg=fvm_tofix(c,fvm_cond(c));
@@ -750,7 +753,7 @@ static uint32_t fvm_primary(fvm_cc_t *c)
         for(k=0;k<c->nb;k++)if(!fvm_cmp(c->binding[k].name,nm))
             return fvm_new(c,c->binding[k].kind,0,c->binding[k].ty,0,0,0,c->binding[k].slot);
         if(!fvm_cmp(nm,"sr"))return fvm_num(c,FT_INT,FS);
-        if(c->p->func&&!fvm_cmp(nm,"y"))return fvm_new(c,NK_LIB,FL_Y,FT_FIX,0,0,0,0);   /* (funclib B2: the last result) */
+        if(FVM_FUNC_ON&&c->p->func&&!fvm_cmp(nm,"y"))return fvm_new(c,NK_LIB,FL_Y,FT_FIX,0,0,0,0);   /* (funclib B2: the last result) */
         if (!fvm_cmp(nm, "PI"))
             return fvm_num(c, FT_FIX, 205887u);      /* (3.14159 in Q16) */
         for (k = 0; k < NELEM(FVM_VARS); k++)
@@ -1070,7 +1073,7 @@ static uint32_t fvm_compile1(fvm_cc_t *c, fvm_prog_t *p, const char *src, uint32
     if (c->i >= len) {
         c->err.code = FE_EMPTY;
     } else {
-        if(fvm_eat(c,"func")){
+        if(FVM_FUNC_ON&&fvm_eat(c,"func")){
             p->func=1;
             uint32_t nesting=0,unary=0,ternary=0;
             if(len>255u)fvm_fail(c,FE_LONG);
@@ -1101,7 +1104,7 @@ static uint32_t fvm_compile1(fvm_cc_t *c, fvm_prog_t *p, const char *src, uint32
         return c->err.code;
     }
     p->depth = (uint8_t)c->maxsp;
-    if(p->func){
+    if(FVM_FUNC_ON&&p->func){
         uint32_t voices=0;for(uint32_t k=0;k<p->n;k++)if(p->ins[k].op==FO_MUSIC)voices+=p->ins[k].k==1u?4u:1u;
         if(voices>8u){p->n=0;if(e){e->code=FE_LONG;e->pos=(uint16_t)len;}return FE_LONG;}
 #ifndef FM1_OPAQUE

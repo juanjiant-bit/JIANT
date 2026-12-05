@@ -40,7 +40,7 @@ import size_fns  # noqa: E402
 APP_XIP = 0x02000120                # app.bin offset 0 in the XIP map; the SPL jumps here
 APP_SLOT = fm1pkg_make.APP_SLOT
 LOADER_LOAD = 0x01C0A800
-POOL_END = 0x01C633C0            # (devcpu3: 34.5 KiB lower, gfx.c's canvas halved) (devcpu2: 7.5 KiB lower, usb.c rs_tab halved) (JIANT 0.6.78) app.ld: POOL's end, RAMTEXT's start (0.6.97, 0.7.0: up 4 KiB each; 0.9.9-beta4: 9 KiB lower;
+POOL_END = 0x01C653C0            # (devcpu3: 34.5 KiB lower, gfx.c's canvas halved) (devcpu2: 7.5 KiB lower, usb.c rs_tab halved) (JIANT 0.6.78) app.ld: POOL's end, RAMTEXT's start (0.6.97, 0.7.0: up 4 KiB each; 0.9.9-beta4: 9 KiB lower;
                                  # 0.9.9-stab: 1 KiB lower, the 320 MHz switch's RAM code)
 RAMTEXT_END = 0x01C76000         # .. RAMTEXT's end (the user stack's guard band)
 LOADER_NAME = b"usb_hid_ota.bin"    # the file name the SPL looks for
@@ -269,7 +269,6 @@ HOT_LO = (
     # DRUM-W (the owner's T2): its kit's render, body, modulators, envelopes, mix, sides, amp; DRUM-X's FX
     "drum_render", "dw_body", "dw_mods", "drum_env", "drum_mix", "drum_side_of", "drum_amp", "dx_run_fx", "kx_block",
     # (v1.4a1: FUNC retired, its render and acts gone) the formulas' block interpreter
-    "fvm_func_block",
     "fl_run", "fvm_blk_op", "fvm_op2", "fvm_want",   # (cpufix: func_desc lofi_desc, a value's change alone, in the flash)
     # WAVE's part (the GEN songs' WAVE parts on core 0)
     "wave_part")
@@ -282,11 +281,11 @@ HOT_FNS = HOT_FNS + HOT_LO + (     # (devcpu3) with the RAM code before (in reac
     # (cpufix) FUNC's library (v1.1b12) a block at a time, every voice's every block: its runners (the block one, its
     # calls with a state, the sample loop y's programs take), the calls' own code and helpers, the formula's way in, the
     # 64-bit products' helpers (core.h); was all in the flash (the FM-1: a FUNC part ~0.5 ms a block)
-    "fvm_run", "fvm_func_run", "fvm_func_sblk", "fvm_func_sop", "fvm_func_nloc", "fvm_lib_blk",
-    "fl_inc", "fl_incc", "fl_e2", "fl_pow", "fl_line", "fl_mq", "osc_saw", "blep",
+    # (v1.4b2, the flash audit: FUNC's language off, FVM_FUNC_ON 0: its runners, library and music calls out, 8.3 KB)
+    "fvm_run",
     "mul64", "umul64", "mul64_sh15",
-    "fvm_music", "fvm_music_env", "fvm_music_tone",   # (cpufix: what FUNC calls a sample at a time, every recipe's: the
-    "fvm_op1", "fu_music", "fu_eu", "fvm_eu", "sine_i")   # music calls, the operators, the groove's, the sine)
+    "fvm_op1", "fvm_eu", "sine_i",      # the operators, the groove's, the sine
+    "dw_snare")                         # (v1.4b2) DRUM-W's SNARE layer, a sample at a time beside dx_run_fx (770 B)
 # (v1.2b2) DRUM-F's lanes (fvm_music.c fdrum, 646 B) stay in the flash: the RAM code's room past .eu_keep's 2068 B was
 # ~300 B, and fdrum returns at once for a lane between its hits (the most of its calls)
 # (engopt) fx_rest out (432 B: it runs where the buses have nothing to do, its CPU not wanted) and dly_wow_adv (154 B,
@@ -697,6 +696,21 @@ def build_app():
             # nothing across sections), so they come out as they were, only in RAM (app.ld)
             tc("cc", *cf, "-S", "-emit-llvm", "-c", OUT / "felucca_size.ll", "-o", OUT / "felucca_opt.ll")
             ir, n = hot_sections((OUT / "felucca_opt.ll").read_text())
+            mv = os.environ.get("FELUCCA_C2_MOVE")   # (v1.4b2, the flash audit) cold functions given to the second
+            if mv:                                   # segment (tools/c2_movers.txt: all their callers there), up to
+                cap, tot, names = int(os.environ.get("FELUCCA_C2_MAX", "1000000")), 0, []   # FELUCCA_C2_MAX bytes
+                for ln in Path(mv).read_text().split("\n"):
+                    if ln.strip() and not ln.startswith("#"):
+                        nm, sz = ln.split()
+                        if tot + int(sz) <= cap:
+                            names.append(nm)
+                            tot += int(sz)
+                k = 0
+                if names:
+                    ir, k = re.subn(r"^(define [^\n]*?@(" + "|".join(names) + r")\([^\n]*?\))((?: unnamed_addr| local_unnamed_addr)?(?: #\d+)?)\s*\{$",
+                                    lambda m: m.group(0) if " section " in m.group(0) else f'{m.group(1)}{m.group(3)} section ".c2.text" {{',
+                                    ir, flags=re.M)
+                print(f"c2 move: {k} of {len(names)} functions ({tot} B) to the second segment", flush=True)
             if n != len(HOT_FNS):
                 raise SystemExit(f"hot RAM code: {n} of the {len(HOT_FNS)} functions found in the IR ({HOT_FNS})")
             hot_ir = ir
@@ -968,7 +982,7 @@ C2_GATES = {
     "sw_ui_knob": "ui_dx.c: EDIT > SWARM's knobs (sw_ui_knob_bt, v1.3b7) after bt_hw_seg()",
     "sw_ui_cards": "ui_dx.c: EDIT > SWARM's cards (sw_ui_cards_bt, v1.3b7) after bt_hw_seg()",
     "vx_draw": "ui_engvis.c: EXT's meters and SWARM's devices (vx_input, v1.3b7) after bt_hw_seg(), else none drawn",
-    "al_poll": "eng_alien.c: (v1.4a1) ALIEN's stations (al_gen) after bt_hw_seg(), else none made",
+    "al_poll": "eng_alien.c: (v1.4b2) a song's derived tables (alien_comp.c al_rx_prep) after bt_hw_seg()",
 }
 
 
@@ -1350,6 +1364,19 @@ def main():
     audio_map(syms, dis)
     hal_err = mmio_check()
     errors += hal_err
+    # (flash audit) the per-subsystem budgets and the reserves (tools/flash_budget.json): printed, enforced with
+    # FELUCCA_BUDGET=enforce (CI)
+    import flash_budget
+
+    def symv(name):
+        mm = re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M)
+        return int(mm.group(1), 16) if mm else 0
+    c2_len = (OUT / "c2.bin").stat().st_size if (OUT / "c2.bin").exists() else 0
+    b_err, b_notes = flash_budget.report(syms, len(img), APP_SLOT, c2_len, (OUT / "bt.bin").stat().st_size,
+                                         POOL_END - max(symv("_pool_end"), symv("_c1_stack_hi")),
+                                         98304 - (symv("_bss_end") - 0x01C08000), toolchain())
+    errors += b_err
+    notes += b_notes
     if not hal_err:
         notes.append("register access: hal/ only (src/, loader/ clean)")
     for n in notes:

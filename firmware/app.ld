@@ -20,8 +20,8 @@ MEMORY
     XIP    (rx)  : ORIGIN = 0x02000120, LENGTH = 0x8EA90   /* = tools/fm1pkg_make.py APP_SLOT (0.9.13: the region ends at 0x92FFE) */
     LOWBUF (rw)  : ORIGIN = 0x01C00000, LENGTH = 0x8000
     RAM    (rwx) : ORIGIN = 0x01C08000, LENGTH = 96K
-    POOL   (rw)  : ORIGIN = 0x01C20000, LENGTH = 0x433C0
-    RAMTEXT (rwx): ORIGIN = 0x01C633C0, LENGTH = 0x12C40  /* (devcpu3: 34.5 KiB lower, the UI's canvas halved, gfx.c
+    POOL   (rw)  : ORIGIN = 0x01C20000, LENGTH = 0x453C0
+    RAMTEXT (rwx): ORIGIN = 0x01C653C0, LENGTH = 0x10C40  /* (devcpu3: 34.5 KiB lower, the UI's canvas halved, gfx.c
                                                            * CV_MAX: more of the sound from the flash, tools/build.py
                                                            * HOT_LO) (devcpu2: 7.5 KiB lower, the USB resampler's table halved: the
                                                            * sound's per-block code from the flash) (BYTE 0.17: 1216 B up, then 256 B for FORM's keys, the sequencer out of the RAM code, the pool its FORM B programs) (0.6.97, 0.7.0: up 4 KiB each, the image grew: a call from here must
