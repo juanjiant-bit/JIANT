@@ -469,7 +469,8 @@ static void glane_rat(step_t *s, uint32_t l, uint32_t n)
  * each copy), the phrase's fourth bar most: a roll (the snare's or a hat's x2 / x4), a stutter (a step again one to three
  * times), a beat moved a step, half a bar reversed, the kick out for a beat (never the bar's one); the steps without the
  * kick or the snare a chance of their own; the phrase's last beat a roll of thirty-seconds (lv: 1 a little .. 3) */
-static __attribute__((noinline)) void gidm_edit(track_t *t, uint32_t len, uint32_t lv)
+C2_IN static __attribute__((noinline)) void gidm_edit(track_t *t, uint32_t len, uint32_t lv)   /* (v1.4b3: seg2, its callers
+                                                         * there: tools/c2_movers.txt) */
 {
     uint32_t b, i, j, k, nb = len / 16u;
     for (b = 0; b < nb; b++) {
@@ -695,7 +696,7 @@ static int32_t gbass_root(int32_t lo, const gch_t *c)   /* a chord's root as the
 /* (0.8.3) an archetype's degree over the chord as the plan has it, from its root as played: '3' its third (a
  * suspension's second or fourth), '5' its fifth, '7' its seventh, '2' '6' '9' the mode's steps over the root (a coloured
  * chord: its root, fifth, octave: never a step against its own altered tones) */
-static int32_t gbass_tone(const gch_t *c, int32_t root, char ch)
+C2_IN static int32_t gbass_tone(const gch_t *c, int32_t root, char ch)   /* (v1.4b3: seg2, as gidm_edit) */
 {
     int32_t s;
     switch (ch) {

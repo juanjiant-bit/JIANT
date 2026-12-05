@@ -1,16 +1,14 @@
 # (v1.4b2, the flash audit) cold functions whose callers are all in the second segment, with their sizes: tools/build.py
-# FELUCCA_C2_MOVE=tools/c2_movers.txt FELUCCA_C2_MAX=<bytes> moves them there (al_gen: only with the room for it)
-al_gen 2434
+# FELUCCA_C2_MOVE=tools/c2_movers.txt FELUCCA_C2_MAX=<bytes> moves them there (v1.4b3: al_gen al_prog al_rh gidm_edit gbass_tone moved, C2_IN /
+# C2_FN in the source; al_radio al_dkn have callers in the slot: not movers)
 gvoice 846
 uh_parse_uac 642
-gidm_edit 584
 ed_args_ok 506
 uh_parse_midi 394
 gen_formula_sound 388
 gba_vary 280
 gcolour 260
 ed_ui_push 244
-al_prog 228
 vis_state 224
 gmix_more 220
 hm_name 218
@@ -42,14 +40,12 @@ al_kind_at 88
 al_dkn 86
 gtriad_ok 84
 gnd 82
-gbass_tone 80
 dsounding 78
 gpickw 68
 vr_pick 68
 gtile 68
 gkick_of 66
 gci 66
-al_rh 66
 dsq_keep 64
 gl_clash 60
 vd_set 60

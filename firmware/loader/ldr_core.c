@@ -22,9 +22,10 @@
  *      [0xEA000, 0xEA000 + its length) (plain: the XIP window from 0x93000 up is unencrypted), the last sector's
  *      tail 0xFF; a package without one leaves the region as it is (the app then finds no segment of its build);
  *   3c. (v1.3b3) with a "c2.bin" entry (type 201): the second code segment, checked in 2b as the Bluetooth
- *      segment is and written the same way at [0xC8000, 0xD0000): the whole 32 KiB, its sectors past the segment's
- *      length 0xFF (an older JIANT's song 7 objects there go); [0xD0000, 0xD8000) and the rest of Felucca's store are
- *      never written; a package without one leaves the region as it is (the app then finds no segment of its build
+ *      segment is and written the same way at [0xC8000, 0xD2000) (v1.4b3; was 0xD0000): the whole 40 KiB, its
+ *      sectors past the segment's length 0xFF (an older JIANT's song 7 objects there go, and v1.3's user wavetables'
+ *      sectors 0 and 1, 0xD0000..0xD1FFF: the app drops what its directory named there at its first power-on,
+ *      wt_store.c wt_boot); [0xD2000, 0xD8000) and the rest of Felucca's store are never written; a package without one leaves the region as it is (the app then finds no segment of its build
  *      and keeps GEN, the editor and the rest behind bt_hw_seg() off);
  *   4. asks 0xF0000000 ("success"), then invalidates the update record (RAM
  *      and flash: 4K boundary - 256 between 0x93000 and 0xFC000, outside
@@ -52,7 +53,7 @@
 #define LDR_BT_MAGIC 0x3154424Au                /* "JBT1": its header's first word (firmware/bt/bt_seg.c bt_head) */
 #define LDR_BT_NSEC ((LDR_BT_HI - LDR_BT_LO) >> 12)
 #define LDR_C2_LO 0xC8000u                      /* (v1.3b3) the second code segment (hal/fm1_flash.h FL_SEG2_*) */
-#define LDR_C2_HI 0xD0000u
+#define LDR_C2_HI 0xD2000u                      /* (v1.4b3: 40 KiB, was 0xD0000) */
 #define LDR_C2_TYPE 201u                        /* its UFW entry, "c2.bin" */
 #define LDR_C2_MAGIC 0x3243424Au                /* "JBC2": its header's first word (src/seg2.c c2_head) */
 #define LDR_C2_NSEC ((LDR_C2_HI - LDR_C2_LO) >> 12)
@@ -250,7 +251,7 @@ static int ldr_session(void)
         done += 0x1000u;
         ldr_progress(done, total);
     }
-    /* 3c. (v1.3b3) the second code segment, all of its 32 KiB (past its length: erased, 0xFF), after the app */
+    /* 3c. (v1.3b3) the second code segment, all of its 40 KiB (past its length: erased, 0xFF), after the app */
     for (k = 0; c2_off && k < LDR_C2_HI - LDR_C2_LO; k += 0x1000u) {
         if ((rc = ldr_sector(LDR_C2_LO + k, c2_off + k, k >= c2_len ? 0u : c2_len - k > 0x1000u ? 0x1000u : c2_len - k,
                              csc[k >> 12], sec, cur)) != 0)

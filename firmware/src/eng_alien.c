@@ -1467,7 +1467,8 @@ static uint32_t al_dkn(const track_t *t)               /* the dial and the knobs
 }
 static void al_radio(al_rt_t *r, uint32_t kd, uint32_t songn)   /* the dial's station, its song songn */
 {
-    if (al_gen_f) al_gen_f(&r->g, kd, songn);
+    if (al_gen_f && bt_hw_seg()) al_gen_f(&r->g, kd, songn);   /* (v1.4b3: the second segment's, al_gen; missing: a
+                                                         * silent station, as without the composer) */
     else memset(&r->g, 0, sizeof r->g);
     r->sel = 0xFFu; r->cap = 0;
     r->want = (uint16_t)(0x800u | (++r->kw & 0x3FFu));

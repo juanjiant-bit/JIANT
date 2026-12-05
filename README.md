@@ -278,11 +278,12 @@ Everything since v1.2.1, the betas v1.3b1 .. v1.3b7 as one release.
   its lines moved by a smoothed noise (RATE: how often), two input allpasses, the send's lows out, always stereo. ROOM's
   MOD knob is now **DIFF** (the same slot: an old project's MOD value is its DIFF). SHIMMER and CLOUD use the same tank.
 - **User wavetables** (v1.3b5): JIANT Studio's **WAVETABLES** converter turns a sound file into a table (32 frames of
-  128 points) and sends it to the FM-1 or the emulator. The FM-1 keeps eight, **U1 .. U8**, in their own flash (kept
-  across updates); Studio lists, renames, moves, deletes and reads them back, and a backup includes them. WAVE's A
-  plays them after the sixteen formulas, DRUM-W's TABLE A / B and FUNC's `wt(16 .. 23)` too. A project remembers which
-  tables it plays: one missing or replaced shows **"U3 ?"** and plays that number's formula. GEN and the dice never
-  pick one.
+  128 points) and sends it to the FM-1 or the emulator. The FM-1 keeps six, **U1 .. U6** (v1.4b3, as JIANT FM; eight
+  before), in their own flash (kept across updates); Studio lists, renames, moves, deletes and reads them back, and a
+  backup includes them. WAVE's A plays them after the sixteen formulas, DRUM-W's TABLE A / B too. A project remembers
+  which tables it plays: one missing or replaced shows **"U3 ?"** and plays that number's formula. GEN and the dice
+  never pick one. Updating from v1.3b5 .. v1.4b2: U7 and U8, and a table that sat in the flash the bigger code segment
+  now takes, are let go (back up with Studio first: its library and the backup file keep the .jwt to send again).
 - **LIFE** (HOME) is JIANT FM's (v1.3b6): **FILTER**, **TIMBRE**, **STEREO**, **FX**, 0 .. 100 each, all 0 off (bit for
   bit). The tracks move each other with their sound; TIMBRE is the old LIFE (the formulas' exchange). Projects from
   before open with their LIFE as TIMBRE.
@@ -292,7 +293,7 @@ Everything since v1.2.1, the betas v1.3b1 .. v1.3b7 as one release.
   (MATH's then) plays it as EXT again. The emulator plays the microphone or line input, or a test signal, and
   simulates a swarm.
 - **The second code segment** (v1.3b3): the editor protocol, GEN's generators, the wavetables' store and EXT's pages run
-  from flash 0xC8000 .. 0xCFFFF, out of the app slot; the update loader writes it, and the FM-1 checks it at power-on
+  from flash 0xC8000 .. 0xCFFFF (v1.4b3: .. 0xD1FFF, 40 KB, with ALIEN's composer), out of the app slot; the update loader writes it, and the FM-1 checks it at power-on
   (FLASH PART MISSING / REINSTALL when it is not the build's).
 - **Saving** (v1.3b2): SAVE > PROJECT and DELETE with no whole song index no more "SAVE INDEX ERROR"; FX > EQ's curve
   redraws while stopped.

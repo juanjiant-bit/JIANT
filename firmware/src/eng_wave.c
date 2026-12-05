@@ -939,7 +939,8 @@ static const engine_t ENG_WAVE = {
     .name = "WAVE",
     .page_title = {"WAVE", "OSC B"},
     .edit = {
-        {"A", F_ENUM, 0, WAVE_NF + WT_NS - 1u, 0, N_WAVEF},   /* (v1.3b5) 16 .. 23 the user tables U1 .. U8 */
+        {"A", F_ENUM, 0, WAVE_NF + WT_NU - 1u, 0, N_WAVEF},   /* (v1.3b5) 16 .. 21 the user tables U1 .. U6 (v1.4b3; was
+                                                         * U8: a project's 22, 23 kept as it is, "U7 ?", its formula) */
         {"POS", F_PCT, 0, 127, 0, 0},
         {"WARP", F_ENUM, 0, WW_DISP, 0, N_WARP},
         {"AMT", F_PCT, 0, 127, 0, 0},

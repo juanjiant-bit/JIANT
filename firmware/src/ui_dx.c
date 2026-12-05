@@ -281,9 +281,9 @@ static void dw_knob(uint32_t pn, uint32_t k, int32_t s)
     }
     if (k == 0u) { dx_lane_turn(s); return; }           /* KNOB 1: the pad */
     switch (pn * 4u + k) {
-    case DWP_WAVE * 4u + 1u: D->ta = (uint8_t)clamp((int32_t)D->ta + st, 0, DW_NT - 1); break;
+    case DWP_WAVE * 4u + 1u: D->ta = (uint8_t)clamp((int32_t)D->ta + st, 0, DW_NTU - 1); break;
     case DWP_WAVE * 4u + 2u: D->pos = (uint8_t)clamp((int32_t)D->pos + ac, 0, 127); break;
-    case DWP_WAVE * 4u + 3u: D->tb = (uint8_t)clamp((int32_t)D->tb + st, 0, DW_NT - 1); break;
+    case DWP_WAVE * 4u + 3u: D->tb = (uint8_t)clamp((int32_t)D->tb + st, 0, DW_NTU - 1); break;
     case DWP_SHAPE * 4u + 1u: D->str = (uint8_t)clamp((int32_t)D->str + st, 0, DWS_N - 1); break;
     case DWP_SHAPE * 4u + 2u: D->bamt = (uint8_t)clamp((int32_t)D->bamt + ac, 0, 127); break;
     case DWP_SHAPE * 4u + 3u: D->ratio = (uint8_t)clamp((int32_t)D->ratio + st, 0, (int32_t)DW_NRAT - 1); break;
@@ -353,9 +353,9 @@ static void dw_cards(uint32_t pn)
     hot_gauge_column(0, "PAD", ln, (int32_t)(dx_ui_lane & 7u) * 1000 / 7);
     switch (pn) {
     case DWP_WAVE:
-        hot_gauge_column(1, "TABLE A", wt_tname(D->ta), (int32_t)D->ta * 1000 / (DW_NT - 1));
+        hot_gauge_column(1, "TABLE A", wt_tname(D->ta), (int32_t)(D->ta < DW_NTU ? D->ta : DW_NTU - 1u) * 1000 / (DW_NTU - 1));
         fmt_int(val, D->pos); hot_gauge_column(2, "POS", val, D->pos * 1000 / 127);
-        hot_gauge_column(3, "TABLE B", wt_tname(D->tb), (int32_t)D->tb * 1000 / (DW_NT - 1));
+        hot_gauge_column(3, "TABLE B", wt_tname(D->tb), (int32_t)(D->tb < DW_NTU ? D->tb : DW_NTU - 1u) * 1000 / (DW_NTU - 1));
         break;
     case DWP_SHAPE:
         hot_gauge_column(1, "STRUCT", str_nth(N_DWS, D->str % DWS_N), (int32_t)(D->str % DWS_N) * 250);

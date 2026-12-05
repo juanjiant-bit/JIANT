@@ -128,7 +128,7 @@ int main(void)
     }
     /* JIANT's songs: song 1 is the four project slots; songs 2..6 (20 objects; V10.6p: 2..8, 28, before) at
      * 0xA0000..0xC7FFF, the drum sample bank's reserve (FL_SAMPLES; v1.3b3: the second code segment 0xC8000..0xCFFFF,
-     * the user wavetables' 0xD0000..0xD7FFF) above them up to the index at 0xD8000 / 0xD9000;
+     * v1.4b3: ..0xD1FFF; the user wavetables' 0xD2000..0xD7FFF) above them up to the index at 0xD8000 / 0xD9000;
      * every object's pair apart from every other one's, all in the store below 0xE0000, none in the reserve */
     {
         uint32_t o, c, p, q, ok = OBJ_COUNT == OBJ_SONG1 + 20 && st_sector(OBJ_SONG1, 0) == 0xA0000u &&

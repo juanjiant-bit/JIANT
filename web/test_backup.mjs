@@ -188,7 +188,10 @@ ok([0, 1, 2, 6].every((id) => target.objs.get(id).every((v, i) => v === objs.fin
         if (!r) return [k, 6, ...bkU32(0), 0, 0];
         return [k, 0, ...bkU32(off), n & 127, n >> 7, ...bkPack(r.subarray(off, off + n))];
       }
-      if (cmd === WT_CMD.BEGIN) { x.k = a[0]; x.size = bkR32(a, 1); x.crc = bkR32(a, 6); x.b = []; return [a[0], 0]; }
+      if (cmd === WT_CMD.BEGIN) {
+        if (a[0] >= (opt.nslot || 8)) { d.log.push(`wt past ${a[0]}`); return [a[0], 1]; }   /* (as the firmware: rc 1) */
+        x.k = a[0]; x.size = bkR32(a, 1); x.crc = bkR32(a, 6); x.b = []; return [a[0], 0];
+      }
       if (cmd === WT_CMD.DATA) { const off = bkR32(a, 1), n = Math.min(256, x.size - off); x.b.push(...bkUnpack(a.slice(6), n)); return [a[0], 0, ...bkU32(off + n)]; }
       if (cmd === WT_CMD.END) {
         if (a[1] === 1) { d.log.push(`wt abort ${a[0]}`); return [a[0], 0, ...bkU32(0)]; }
@@ -224,6 +227,16 @@ ok([0, 1, 2, 6].every((id) => target.objs.get(id).every((v, i) => v === objs.fin
   const on6 = wtDevice([], [], { nslot: 6 }), r6w = await restoreBackup(on6.request, wf);
   ok(JSON.stringify(r6w.wavetablesNotRestored) === "[7]" && on6.wt.has(0) && on6.wt.has(3) && !on6.wt.has(7) && on6.log.at(-1) === 0,
      "backup: onto a device with 6 slots (JIANT FM): U8 left out and said, U1 U4 and the rest restored");
+  /* (BYTE v1.4b3) six slots: what it lists is what a backup holds; a file of an 8-slot device onto it: U7, U8 never sent */
+  const b6 = wtDevice(objs, [[0, T0], [5, T3]], { nslot: 6 }), f6 = await captureBackup(b6.request, "BYTE v1.4b2");
+  ok(f6.wavetables.map((w) => w.slot).join() === "0,5" && (await wtList(b6.request)).nslot === 6 &&
+     (await wtList(b6.request)).slots.length === 6, "backup: from a 6-slot BYTE (v1.4b3): its U1..U6 captured, nslot 6");
+  const t6 = wtDevice([], [[1, jwt(3)]], { nslot: 6 }), r6 = await restoreBackup(t6.request, wf);
+  ok(JSON.stringify(r6.wavetablesNotRestored) === "[7]" && !t6.log.some((x) => String(x).startsWith("wt past")) &&
+     t6.wt.get(0).every((v, i) => v === T0[i]) && t6.wt.get(3).every((v, i) => v === T3[i]) && t6.wt.has(1) && t6.log.at(-1) === 0,
+     "backup: an 8-slot file onto a 6-slot BYTE: U1 U4 restored, U8 said and never sent, U2 kept, the music after");
+  ok(await athrows(() => wtWrite(t6.request, 6, T0)) && t6.log.at(-1) === "wt past 6" && !t6.wt.has(6),
+     "wavetables: a write past the device's slots (U7 on 6) refused by it (rc 1), nothing stored");
   const fromOld = await captureBackup(wtDevice(objs, [], { old: true }).request, "BYTE v1.3b3");
   ok(fromOld.wavetables === undefined && readBackup(fromOld).objects.length === BACKUP_IDS.length,
      "backup: from firmware without wavetables: no \"wavetables\" (the file as before)");

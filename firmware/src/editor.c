@@ -663,8 +663,8 @@ static void ed_info(void)
     ed_b(0x43); ed_b(2); ed_b(ED_PROTO_MAJOR); ed_b(ED_PROTO_MINOR);   /* (V10.6z3) 'C': the protocol's version (the
                                                      * stability contract); before 'Y', which the web editor reads last */
 #if FELUCCA_FLASH
-    ed_b(0x54); ed_b(2); ed_b(WT_NS); ed_b(WT_MAXF);   /* (v1.3b5, 1.7) 'T': the user wavetables (101..106): the slots,
-                                                     * the frames a table at most */
+    ed_b(0x54); ed_b(2); ed_b(WT_NU); ed_b(WT_MAXF);   /* (v1.3b5, 1.7) 'T': the user wavetables (101..106): the slots
+                                                     * (v1.4b3: 6, as JIANT FM; was 8), the frames a table at most */
 #endif
     ed_b(0x59); ed_b(1); ed_b(LYR_LEN - 1u);   /* (JIANT 0.8.5) 'Y': LYRIC (cmd 39), a track's lyric, at most 63 bytes */
 }

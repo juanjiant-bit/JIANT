@@ -54,9 +54,10 @@ static inline void *fl_far(void *p) { void *volatile q = p; return q; }
 /* (v1.3b3) 0xC8000..0xCFFFF (32 KiB, the first half of the old songs 7-8 / drum sample bank reserve): the second code
  * segment (src/seg2.c, app.ld C2SEG), cold main-loop code run in place through the plain window as the Bluetooth
  * segment is; written only by the update loader (firmware/loader). The app never erases or programs it: it is cut out
- * of FL_STORE_OK below. 0xD0000..0xD7FFF: (v1.3b5) the user wavetables' frames (src/wt_store.c), in the store */
+ * of FL_STORE_OK below. (v1.4b3) 40 KiB, to 0xD1FFF: the user wavetables' first two sectors given to it (6 slots, was
+ * 8). 0xD2000..0xD7FFF: (v1.3b5) the user wavetables' frames (src/wt_store.c), in the store */
 #define FL_SEG2_LO      0x000C8000u
-#define FL_SEG2_HI      0x000D0000u
+#define FL_SEG2_HI      0x000D2000u
 /* [off, off + n) inside [lo, hi), without wrapping: off + n can overflow, and
  * the 1 MiB part ignores the high address bits, so a wrapped range lands low. */
 #define FL_IN(off, n, lo, hi) ((uint32_t)(off) >= (lo) && (uint32_t)(off) <= (hi) && \

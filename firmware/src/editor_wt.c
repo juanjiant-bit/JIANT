@@ -16,13 +16,13 @@ C2_IN static uint32_t ed_wt_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
     if (cmd < ED_WT_LIST || cmd > ED_WT_GET)
         return 0;
     if (cmd == ED_WT_LIST) {                             /* -> 1, rc, slots, sectors, free, then each slot (25 bytes) */
-        uint32_t used = 0, u = wt_used();
-        for (i = 0; i < WT_NS; i++)
-            if (wt_msec(i) < WT_NS) used++;
-        ed_b(1); ed_b(n ? 1u : rc); ed_b(WT_NS); ed_b(WT_NS); ed_b(WT_NS - used);
-        for (i = 0; i < WT_NS; i++) {
+        uint32_t used = 0, u = wt_used();                /* (v1.4b3: 6 slots, 6 sectors, as JIANT FM; was 8) */
+        for (i = 0; i < WT_NU; i++)
+            if (wt_live(i)) used++;
+        ed_b(1); ed_b(n ? 1u : rc); ed_b(WT_NU); ed_b(WT_NU); ed_b(WT_NU - used);
+        for (i = 0; i < WT_NU; i++) {
             const uint8_t *h = 0;
-            uint32_t s = wt_msec(i), j, st = s >= WT_NS ? 0u : (wt_m.has >> i & 1u) ? 1u : 2u;
+            uint32_t j, st = !wt_live(i) ? 0u : (wt_m.has >> i & 1u) ? 1u : 2u;
             if (st) (void)wt_record(i, 0, &h);
             ed_b(st);
             ed_b(st ? h[5] & 127u : 0u); ed_b(st ? h[7] & 127u : 0u); ed_b(st ? h[9] & 127u : 0u); ed_b(st ? h[8] & 127u : 0u);

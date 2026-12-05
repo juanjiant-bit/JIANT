@@ -61,6 +61,7 @@ typedef struct {                                         /* a hit */
 static uint32_t dx_pow2(uint32_t x);
 #define DW_N 32u                                         /* a frame's points (+1: the first again) */
 #define DW_NT 24u                                        /* (v1.3b5) tables: WAVE's 16 formulas, the user tables U1 .. U8 */
+#define DW_NTU (16u + WT_NU)                             /* (v1.4b3) .. the knob's: U1 .. U6 (a kit's U7, U8 kept, "U7 ?") */
 #define DW_FR 4u                                         /* frames a table, A = 0, 1/3, 2/3, 1 */
 typedef struct {
     uint8_t ta, tb, pos, bpos;                           /* A's table, B's; their places (0..127) */

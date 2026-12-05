@@ -33,7 +33,7 @@ MEMORY
     NOINIT (rw)  : ORIGIN = 0x01C7C000, LENGTH = 0x3D50
     BTSEG  (rx)  : ORIGIN = 0x020E6000, LENGTH = 0x12000  /* (V10.12) flash 0xEA000..0xFBFFF (hal/fm1_flash.h FL_EXT_*): the
                                                            * Bluetooth segment, read in place through the plain XIP window */
-    C2SEG  (rx)  : ORIGIN = 0x020C4000, LENGTH = 0x8000   /* (v1.3b3) flash 0xC8000..0xCFFFF (hal/fm1_flash.h FL_SEG2_*): the
+    C2SEG  (rx)  : ORIGIN = 0x020C4000, LENGTH = 0xA000   /* (v1.3b3) flash 0xC8000..0xD1FFF (hal/fm1_flash.h FL_SEG2_*; v1.4b3: 40 KiB, was 32): the
                                                            * second code segment, run in place through the plain XIP
                                                            * window as the Bluetooth segment */
     PACKED (r)   : ORIGIN = 0x02200000, LENGTH = 0x20000  /* (V10.6z5) the load images of .ram_text, .c1_text, .hot_text,

@@ -157,7 +157,7 @@ static const char *const AL_RH2[7][4] = {
     {"x.x.x.x.x.x.x...", "x.x.x.x.x.......", "xxx.x.x.x.......", "x.xxx.x.x......."}};
 static const int8_t AL_CONT[6][8] = {{0, 1, 2, 3, 2, 1, 0, -1}, {-2, -1, 0, 1, 2, 3, 3, 2}, {3, 2, 1, 0, -1, 0, -1, -2},
                                      {0, 2, 1, 3, 2, 1, 0, 1}, {2, 2, 1, 2, 2, 1, 0, 0}, {0, -1, 1, 0, 2, 1, 3, 2}};
-static uint32_t al_rh(const char *a, const char *b)     /* two bars as 32 bits (bit i: step i) */
+C2_IN static uint32_t al_rh(const char *a, const char *b)     /* two bars as 32 bits (bit i: step i) */
 {
     uint32_t m = 0, i;
     for (i = 0; i < 16u && a[i]; i++) m |= (uint32_t)(a[i] == 'x') << i;
@@ -166,7 +166,7 @@ static uint32_t al_rh(const char *a, const char *b)     /* two bars as 32 bits (
 }
 /* a progression of GEN's as the song's chords (degree | quality << 3 | alteration << 6), a chord the mode would make
  * diminished or augmented replaced by its relative a third down */
-static uint32_t al_prog(uint8_t *o, uint32_t pr, uint32_t mode, uint32_t follow)
+C2_IN static uint32_t al_prog(uint8_t *o, uint32_t pr, uint32_t mode, uint32_t follow)
 {
     const gprog_t *p = &PROG[pr % PR_N];
     uint32_t k, n = p->n ? p->n : 1u;
@@ -186,14 +186,15 @@ static uint32_t al_prog(uint8_t *o, uint32_t pr, uint32_t mode, uint32_t follow)
 }
 /* the station: its song */
 /* a style's heat (CLIMATE's scale: 0 a drone .. 127 gabber): its tempo, its drums, how heavy, how glitched */
-static uint32_t al_heat(const al_sty_t *S)
+C2_IN static uint32_t al_heat(const al_sty_t *S)
 {
     int32_t h = S->fl & AF_NODRUM ? 6 : ((int32_t)S->bpm - 70) / 2 + 20;
     if (S->fl & AF_HEAVY) h += 22;
     if (S->fl2 & F2_GABBER) h += 20;
     return (uint32_t)clamp(h + (int32_t)S->glit * 3, 0, 127);
 }
-static __attribute__((noinline)) void al_gen(al_gen_t *g, uint32_t kd, uint32_t songn)
+C2_FN static void al_gen(al_gen_t *g, uint32_t kd, uint32_t songn)   /* (v1.4b3: the second segment's, 2.4 KB out of the
+                                                         * slot; behind bt_hw_seg(): eng_alien.c al_radio) */
 {
     uint32_t dial = kd & 255u, clim = (kd >> 8 & 63u) << 1, w = (kd >> 14 & 63u) << 1, vox = (kd >> 20 & 63u) << 1,
              world = (kd >> 26 & 63u) << 1;

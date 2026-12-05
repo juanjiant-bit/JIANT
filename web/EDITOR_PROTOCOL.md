@@ -1390,7 +1390,7 @@ installs once more when it reads 2 (web/fm1diag.js btPart). Firmware without the
 V10.7.21) tells it by `VEL` op 4's reply, 9 bytes without the segment (the keys' block is in it); older firmware does
 not tell.
 
-(BYTE v1.3b3) `s` covers the second code segment too (flash 0xC8000..0xCFFFF: the editor's commands but INFO and the
+(BYTE v1.3b3) `s` covers the second code segment too (flash 0xC8000..0xCFFFF, 0xD1FFF from v1.4b3: the editor's commands but INFO and the
 backup's, GEN's generators): 1 when both segments are this build's, 2 when either is not; the device then says FLASH
 PART MISSING. Without them the firmware still answers INFO (1) and the backup and project library (65..67, 95..97),
 and nothing else, so the installer can always read the state and save a backup first.
@@ -1430,7 +1430,8 @@ the panel to the mirror as well, which sends it on as `SCREEN_DATA` pushes. Firm
 ## 1.7: user wavetables (101-106; BYTE v1.3b5)
 
 Numbers agreed with JIANT FM: **101 WT_LIST, 102 WT_BEGIN, 103 WT_DATA, 104 WT_END, 105 WT_OP, 106 WT_GET**;
-107-110 reserved. INFO carries `54 02 nslot maxframes` (`T`: `54 02 08 20` on BYTE, after the `C` tag, before `Y`) when the device has them; a
+107-110 reserved. INFO carries `54 02 nslot maxframes` (`T`: `54 02 06 20` on BYTE v1.4b3 on and on JIANT FM, `54 02 08 20` on
+BYTE v1.3b5 .. v1.4b2; after the `C` tag, before `Y`) when the device has them; a
 firmware without them sends no reply to 101..106. Writes stop the transport first (≈50 ms audio gap per erase, as a
 save); they run on the main loop only. Every request has one reply with the same command byte. Conventions as the full
 backup (65-67): bytes 7-bit, `u32` = five 7-bit groups LSB first (the last ≤ 15), `u14` = two 7-bit groups LSB first,
@@ -1446,12 +1447,15 @@ binary = pack7 (a mask byte, then up to 7 bytes' low 7 bits), at most 256 decode
 ```
 
 A 32-frame table is 4,352 B: **it does not fit a 4 KiB sector, so the device stores it split**: the 4,096 B of codes
-in one sector of 0xD0000..0xD7FFF, the 256-byte header (name, flags, enc, gains, DRUM-W rows, its CRC = the id) in the
+in one sector of 0xD0000..0xD7FFF (BYTE v1.4b3 on: 0xD2000..0xD7FFF, sectors 2..7; 0 and 1 are the second code segment's), the 256-byte header (name, flags, enc, gains, DRUM-W rows, its CRC = the id) in the
 slot's entry of the A/B directory (0xDA000 / 0xDB000). A directory copy is a storage.c commit record (32 B, type 65,
 written last) then its payload from offset 256: 8 × 256 B headers (zeros: empty), then `sec[8]` (the slot's data
 sector 0..7, 0xFF none), `gen[8]` (u16 LE, +1 at every change of the slot), `ers[8]` (u32 LE, each sector's erases):
-2,112 B, one sector. A new table is written into a *free* sector (the least erased) and becomes the slot's when the new
-directory copy is committed, so a power cut leaves the old table or the new one; only with all eight slots full is a
+2,112 B, one sector. The directory keeps these 8 entries on every firmware (its format); BYTE v1.4b3 on (6 slots) uses
+U1..U6 and sectors 2..7 only, and at its first power-on drops from the directory a table an older firmware left in U7, U8
+or in sector 0 or 1 (overwritten by the bigger code segment the update wrote: it cannot be moved). A new table is
+written into a *free* sector (the least erased) and becomes the slot's when the new
+directory copy is committed, so a power cut leaves the old table or the new one; only with all slots full is a
 slot rewritten in its own sector (that one table lost on a cut, listed damaged). Sectors are allocated, not fixed per
 slot: MOVE and RENAME rewrite the directory only. WT_GET rebuilds the record from the two parts; the device checks the
 CRC end to end on END (the record's announced CRC-32, and the header's own CRC of bytes 32..end) and at every
@@ -1463,15 +1467,17 @@ backup: begin again), 6 an empty slot.
 
 | Cmd | Request | Reply |
 | --- | --- | --- |
-| 101 WT_LIST | (none) | `1`, rc, nslot (8), nsec (8), free sectors, then per slot 25 bytes: state (0 empty, 1 a table, 2 damaged), frames, bits, enc, flags, used (1: the music playing names it), gen `u14`, id `u32`, name 12 bytes |
-| 102 WT_BEGIN | slot, size `u32` (256 + frames × 128), crc `u32` (CRC-32 of the whole record) | slot, rc. Stops the transport, erases a free sector (allow 1 s). |
+| 101 WT_LIST | (none) | `1`, rc, nslot (6; 8 on BYTE v1.3b5 .. v1.4b2), nsec (the same), free sectors, then per slot (nslot of them) 25 bytes: state (0 empty, 1 a table, 2 damaged), frames, bits, enc, flags, used (1: the music playing names it), gen `u14`, id `u32`, name 12 bytes |
+| 102 WT_BEGIN | slot, size `u32` (256 + frames × 128), crc `u32` (CRC-32 of the whole record) | slot, rc. Stops the transport, erases a free sector (allow 1 s). A slot past nslot: rc 1 (as for 105, 106). |
 | 103 WT_DATA | slot, offset `u32`, pack7 (1..256 bytes) | slot, rc, next offset `u32`. Pieces in order from 0; bytes 0..255 are staged (the header), the rest programmed as they come. |
 | 104 WT_END | slot [, 1: abort] | slot, rc, id `u32`. Checks both CRCs, commits the directory. Abort: rc 0, nothing committed. |
 | 105 WT_OP | op 0 DELETE: slot · op 1 RENAME: slot, name 12 bytes · op 2 MOVE: slot, to (swapped with what `to` holds) | op, rc |
 | 106 WT_GET | slot, offset `u32`, count `u14` (1..256) | slot, rc, offset `u32`, count `u14`, pack7. A piece lies within the header (0..255) or within the codes (256..). |
 
-The device just selects the slots (WAVE A = U1..U8 after the 16 formulas, DRUM-W TABLE A/B, FUNC's `wt(16..23)`);
-managing them is Studio's. A project stores the ids of the tables it plays ('W' 'T' block): a slot holding another
-table (or none) shows `U3 ?` and plays the formula of its number. The full backup (65-67) is unchanged; Studio's backup
+The device just selects the slots (WAVE A = U1..U6 after the 16 formulas, DRUM-W TABLE A/B, FUNC's `wt(16..21)`; U1..U8
+and 16..23 on BYTE v1.3b5 .. v1.4b2); managing them is Studio's, which reads nslot from WT_LIST (its own library keeps 8:
+a table there past the device's nslot is not sent, and a backup restore leaves those slots out and says so). A project
+stores the ids of the tables it plays ('W' 'T' block, 8 ids whatever nslot): a slot holding another table (or none, or
+past nslot: a project of before naming U7) shows `U3 ?` and plays the formula of its number. The full backup (65-67) is unchanged; Studio's backup
 file adds a `wavetables` array (`{slot, name, id, size, data: base64 record}`) read with 101/106 and restored with
 102-104 (web/fm1backup.js).

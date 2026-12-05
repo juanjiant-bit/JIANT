@@ -6,7 +6,8 @@
  *   reader       where WAVE has no frames (CAOS): the table read straight from the flash, sounding, its own sound
  *   missing      a slot empty, damaged or not the music's: "U3 ?", and the part plays its formula (U1 SINE, U3 FMR) bit
  *                for bit as A = that formula
- *   names        the value shows the table's name (6 characters), "U3 ?" missing; the editor's DESC U1 .. U8
+ *   names        the value shows the table's name (6 characters), "U3 ?" missing; the editor's DESC U1 .. U6 (v1.4b3;
+ *                a project's U7 / U8 of before: "U7 ?", its formula)
  *   dice         SOUND DICE never picks a user table (desc_rmax)
  *   DRUM-W, wt() the tables' DRUM-W rows taken into rows 16 .. 23 (dw_poll), played; one missing: its formula's row
  *   dump         wavetable_play_test dump FILE.jwt POS LFO: the part's frames as JSON, for web/wavetables/test_wt.mjs
@@ -154,7 +155,7 @@ int main(int argc, char **argv)
     tj_make(rec[3], "MU NOGAIN", 17, 4, 0, 1);
     put(0, rec[0], 5, 1);
     put(1, rec[1], 2, 7);
-    put(2, rec[2], 0, 3);
+    put(2, rec[2], 4, 3);
     put(3, rec[3], 7, 1);
     {   /* the decoder: LINEAR code x 256, MULAW's curve, the gain a multiply */
         int ok = wt_dec(127, 0, 256) == 32512 && wt_dec(-128, 0, 256) == -32768 && wt_dec(127, 1, 256) == 32512 &&
@@ -187,7 +188,7 @@ int main(int argc, char **argv)
         fresh(s_a, 2, 60, NB, B0);
         okw(!memcmp(A0, B0, NB * CTL * 4u), "U3 missing: the third formula (FMR), bit for bit");
         put(0, rec[0], 5, 2);
-        put(2, rec[2], 0, 4);
+        put(2, rec[2], 4, 4);
         wt_m.want[0] = wt_m.crc[0] ^ 1u;                 /* (the music saved with another table there) */
         wt_recalc();
         fresh(s_a, 16, 60, NB, A0);
@@ -225,8 +226,17 @@ int main(int argc, char **argv)
         a &= !strcmp(v, "U6 ?");
         param_format(d, 3, v, &u);
         a &= !strcmp(v, "TRISY");
-        okw(a && d->max == 23 && !strcmp(desc_nm(d, 18), "U3") && !strcmp(desc_nm(d, 15), "SATUR"),
-            "A: 0 .. 23, a user table its name (6 characters), \"U6 ?\" missing; the editor's U1 .. U8");
+        param_format(d, 22, v, &u);                      /* (v1.4b3) a project of v1.3's U7: kept, said missing */
+        a &= !strcmp(v, "U7 ?");
+        param_format(d, 23, v, &u);
+        a &= !strcmp(v, "U8 ?");
+        {
+            int16_t pp[P_COUNT] = {0};
+            pp[P_E0] = 22;
+            a &= wt_ua(pp) == 0u;                        /* (.. its formula, 22 % 16, plays) */
+        }
+        okw(a && d->max == 21 && !strcmp(desc_nm(d, 18), "U3") && !strcmp(desc_nm(d, 21), "U6") && !strcmp(desc_nm(d, 15), "SATUR"),
+            "A: 0 .. 21 (v1.4b3: U1 .. U6), a user table its name (6 characters), \"U6 ?\" missing, a project's U7 / U8 \"U7 ?\" (its formula)");
     }
     {   /* SOUND DICE never picks a user table */
         uint32_t hi = 0, seen = 0;

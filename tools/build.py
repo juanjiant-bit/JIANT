@@ -937,8 +937,8 @@ def bt_segment(img, symv):
 
 
 # (v1.3b3) the second code segment (src/seg2.c, app.ld C2SEG): what the update loader writes at 0xC8000 (the rest of
-# [0xC8000, 0xD0000) erased by it); 0xD0000 and up are never written (user wavetables, later)
-C2_BASE, C2_END, C2_HEAD, C2_MAGIC, C2_WANT = 0xC8000, 0xD0000, 32, 0x3243424A, 0x544E5743
+# [0xC8000, 0xD2000) erased by it; v1.4b3: 40 KiB, was 0xD0000); 0xD2000 and up are never written (user wavetables)
+C2_BASE, C2_END, C2_HEAD, C2_MAGIC, C2_WANT = 0xC8000, 0xD2000, 32, 0x3243424A, 0x544E5743
 
 
 def c2_segment(img, symv):
@@ -983,6 +983,7 @@ C2_GATES = {
     "sw_ui_cards": "ui_dx.c: EDIT > SWARM's cards (sw_ui_cards_bt, v1.3b7) after bt_hw_seg()",
     "vx_draw": "ui_engvis.c: EXT's meters and SWARM's devices (vx_input, v1.3b7) after bt_hw_seg(), else none drawn",
     "al_poll": "eng_alien.c: (v1.4b2) a song's derived tables (alien_comp.c al_rx_prep) after bt_hw_seg()",
+    "al_radio": "eng_alien.c: (v1.4b3) a station's song (alien_comp.c al_gen) after bt_hw_seg(), else a silent one",
 }
 
 

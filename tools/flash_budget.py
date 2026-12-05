@@ -116,7 +116,9 @@ def report(syms, img_len, app_slot, c2_len, bt_len, pool_spare, ram_left, tc):
                      f"{b.get('ram', '')}\n")
             lines.append(f"{name:24s} {u['flash']:8d} {b.get('flash', '-'):>8} {u['ramcode']:8d} "
                          f"{b.get('ramcode', '-'):>8} {u['ram']:7d} {b.get('ram', '-'):>7}{mark}")
-    free = {"slot": app_slot - img_len, "seg2": 0x8000 - c2_len if c2_len else None, "bt": 0x12000 - bt_len,
+    import fm1pkg_make                     # (v1.4b3: the second segment 40 KiB, fm1pkg_make.C2_END; was 32)
+    seg2 = fm1pkg_make.C2_END - fm1pkg_make.C2_BASE
+    free = {"slot": app_slot - img_len, "seg2": seg2 - c2_len if c2_len else None, "bt": 0x12000 - bt_len,
             "pool_spare": pool_spare, "ram": ram_left}
     for k, floor in cfg["reserves"].items():
         if free.get(k) is not None and free[k] < floor:

@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (v1.3b5) User wavetables, the sound's side: the tables JIANT Studio's converter made (web/wavetables, the .jwt record)
- * and sent to the FM-1 (wt_store.c, the editor's WT_* commands), played by WAVE (A = U1 .. U8, after the 16 formulas),
- * DRUM-W's pads (TABLE A / B = U1 .. U8) and FUNC's wt(16 .. 23).
+ * and sent to the FM-1 (wt_store.c, the editor's WT_* commands), played by WAVE (A = U1 .. U6, after the 16 formulas),
+ * DRUM-W's pads (TABLE A / B = U1 .. U6) and FUNC's wt(16 .. 21). (v1.4b3) Six slots, as JIANT FM (v1.3b5 .. v1.4b2:
+ * eight): the directory keeps its eight entries (its format, the projects' ids, DRUM-W's rows as they were), U7 and U8
+ * never hold a table any more, and a project naming one shows "U7 ?" and plays its formula, as a missing table does.
  *
- * Where they are (hal/fm1_flash.h): the frames of slot k in one 4 KiB sector of 0xD0000 .. 0xD7FFF (32 frames x 128
- * points, int8 codes), its 256-byte .jwt header (name, frame gains, encoding, the DRUM-W rows, the CRC-32) in the
+ * Where they are (hal/fm1_flash.h): the frames of slot k in one 4 KiB sector of 0xD2000 .. 0xD7FFF (sectors 2 .. 7 of
+ * 0xD0000: 0 and 1 the second code segment's since v1.4b3; 32 frames x 128 points, int8 codes), its 256-byte .jwt header (name, frame gains, encoding, the DRUM-W rows, the CRC-32) in the
  * directory (0xDA000 / 0xDB000, A/B: wt_store.c). Both read in place through the plain XIP window (as the Bluetooth
  * segment is), never copied: there is no RAM for a table. The mirror below (wt_m) says where; the main loop alone
  * changes it (wt_store.c), with the interrupts off and core 1 parked (irq_save), and never while a sector it names is
@@ -20,12 +22,14 @@
  * not the table the music was saved with (wt_m.ok) plays its formula: U3 the third formula (A's value 18 % 16, as the
  * code always read it), and says "U3 ?".
  * GEN and the randomisers never pick a user table (params.c desc_rmax). */
-#define WT_NS 8u                                         /* slots U1 .. U8 */
+#define WT_NS 8u                                         /* the directory's entries (its format: v1.3b5's U1 .. U8) */
+#define WT_NU 6u                                         /* (v1.4b3) the slots that hold a table: U1 .. U6 */
+#define WT_S0 2u                                         /* (v1.4b3) the first sector a table may take (0, 1: seg2's) */
 #define WT_U0 16u                                        /* WAVE A's first user value (after the 16 formulas) */
 #define WT_HDR 256u                                      /* a .jwt header: one flash page */
 #define WT_N 128u                                        /* points a frame (WAVE's WF_N) */
 #define WT_MAXF 32u                                      /* frames a table: one 4 KiB sector of int8 codes */
-#define WT_DATA 0xD0000u                                 /* the tables' sectors (8) */
+#define WT_DATA 0xD0000u                                 /* the tables' sectors (8 in the format; 2 .. 7 used: WT_S0) */
 #define WT_DIR 0xDA000u                                  /* the directory, A (B 0xDB000) */
 #define WT_META (WT_NS * WT_HDR)                         /* in its payload: the 8 headers, then sec[8] gen[8] ers[8] */
 #define WT_DIRLEN (WT_META + 64u)
@@ -117,12 +121,12 @@ static __attribute__((noinline)) void wt_uread(uint32_t k, const uint32_t *W, co
 }
 
 #ifndef WT_PURE                                          /* (web/wavetables/test_wt.mjs builds the reader above alone) */
-/* WAVE A's user table: its slot + 1 when part p's A names one it may play (1 .. 8), else 0 (a formula, or U_k missing:
+/* WAVE A's user table: its slot + 1 when part p's A names one it may play (1 .. 6), else 0 (a formula, or U_k missing:
  * the formula p[P_E0] % 16) */
 static inline __attribute__((always_inline)) uint32_t wt_ua(const int16_t *p)
 {
     uint32_t a = (uint32_t)p[P_E0] - WT_U0;
-    return a < WT_NS && (wt_m.ok >> a & 1u) ? a + 1u : 0u;
+    return a < WT_NU && (wt_m.ok >> a & 1u) ? a + 1u : 0u;
 }
 /* the frames' key bits of a user table (eng_wave.c wave_block: bits 25 .. 30, beside A B, the layout, the warp): which
  * slot and its generation, so a table rewritten is drawn again */
@@ -186,7 +190,7 @@ static void wt_name(uint32_t k, char *s)
 {
     uint32_t i, n = 0;
     s[0] = 0;
-    if (k >= WT_NS || !wt_m.dir || (!(wt_m.has >> k & 1u) && !(wt_m.bad >> k & 1u)))
+    if (k >= WT_NU || !wt_m.dir || (!(wt_m.has >> k & 1u) && !(wt_m.bad >> k & 1u)))
         return;
     for (i = 0; i < 12u; i++) {
         uint8_t c = WT_XIP(wt_m.dir + k * WT_HDR + 12u)[i];
@@ -202,15 +206,16 @@ static void wt_label(uint32_t k, char *val, uint32_t w)
     char nm[13];
     uint32_t i = 0;
     wt_name(k, nm);
-    if (k < WT_NS && (wt_m.ok >> k & 1u) && nm[0]) {
+    if (k < WT_NU && (wt_m.ok >> k & 1u) && nm[0]) {
         for (; nm[i] && i < w; i++) val[i] = nm[i];
         val[i] = 0;
         return;
     }
     val[0] = 'U'; val[1] = (char)('1' + k % WT_NS); val[2] = 0;
-    if (!(k < WT_NS && (wt_m.ok >> k & 1u)) && w >= 4u) val[2] = ' ', val[3] = '?', val[4] = 0;
+    if (!(k < WT_NU && (wt_m.ok >> k & 1u)) && w >= 4u) val[2] = ' ', val[3] = '?', val[4] = 0;
 }
-static const char WT_UNM[] = "U1\0U2\0U3\0U4\0U5\0U6\0U7\0U8";   /* (the editor's DESC: params.c desc_nm) */
+static const char WT_UNM[] = "U1\0U2\0U3\0U4\0U5\0U6\0U7\0U8";   /* (the editor's DESC: params.c desc_nm; U7 U8 a
+                                                         * project of v1.3's may name) */
 /* (DRUM-W's TABLE A / B, ui_dx.c) table v's name: a formula's, or a user table's (wt_label) */
 static const char *wt_tname(uint32_t v)
 {
@@ -224,6 +229,6 @@ static const char *wt_tname(uint32_t v)
  * play; *g its generation */
 static const int8_t *wt_dw_rows(uint32_t k)
 {
-    return k < WT_NS && (wt_m.ok >> k & 1u) ? (const int8_t *)WT_XIP(wt_m.dir + k * WT_HDR + WT_H_DW) : 0;
+    return k < WT_NU && (wt_m.ok >> k & 1u) ? (const int8_t *)WT_XIP(wt_m.dir + k * WT_HDR + WT_H_DW) : 0;
 }
 #endif

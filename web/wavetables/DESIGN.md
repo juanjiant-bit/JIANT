@@ -573,3 +573,38 @@ is the error in harmonics 1..20 only, the part the ear hears as roughness on the
   (WAVE frames, direct reader, fallback, names, dice, DRUM-W, wt(), project ids), `test_wt.mjs` (the firmware's
   wt_play.c and WAVE on the host firmware against the JS preview), `web/test_backup.mjs` (tables in backups, old
   backups), `web/emu/editor_emu_test.mjs` (round trips against the emulator's firmware).
+
+## 8. Six slots (BYTE v1.4b3)
+
+The owner: "Bajá las tablas a 6 como en FM". The user wavetables go from 8 slots to 6, as JIANT FM has, and the 8 KiB
+this frees (0xD0000-0xD1FFF, the old data sectors 0 and 1) go to the second code segment, which grows from 32 KiB to
+40 KiB (0xC8000-0xD1FFF; `app.ld` C2SEG, `hal/fm1_flash.h` FL_SEG2_HI, the loader's LDR_C2_HI, `tools/build.py` and
+`tools/fm1pkg_make.py` C2_END). The room holds ALIEN's composer (`al_gen`) again and a few of GEN's cold callees.
+
+- **Flash map**: code 0xC8000-0xD1FFF (loader range), tables 0xD2000-0xD7FFF (sectors 2..7), directory 0xDA000/0xDB000
+  unchanged. The app can never erase or program 0xD0000-0xD1FFF (FL_STORE_OK leaves the whole segment out).
+- **Directory format unchanged**: still 8 entries (`WT_NS`), so DRUM-W's rows, a project's 'W' 'T' ids and v1.3's
+  reader all stay as they were. Only U1..U6 (`WT_NU`) hold tables, only in sectors 2..7 (`WT_S0`). WT_LIST says
+  nslot 6, nsec 6 and lists 6 slots; INFO's 'T' is `54 02 06 20`. A request for U7/U8 gets rc 1.
+- **The update from v1.3 (v1.3b5 .. v1.4b2)**: the package's own loader writes the 40 KiB segment, sectors 0 and 1
+  included, *before* the new app ever runs. A table v1.3 kept in sector 0 or 1 is therefore already overwritten when
+  the new app first powers on; moving it there is impossible, and moving it inside the loader would mean the loader
+  writing the user store and the directory, which it has never been allowed to do (its window is the app slot, the
+  segment and the update records). So it is dropped, not moved. At the first power-on `wt_boot` drops from the
+  directory every entry that names sector 0 or 1 or that is U7/U8 (its sector 0xFF, its header zeroed, its generation
+  +1) in one A/B commit; U1..U6 in sectors 2..7 stay and play byte for byte. Nothing is read from sectors 0 and 1, ever.
+  A power cut during the drop leaves the old directory (the same tables play, since the scan ignores what is dropped)
+  and the next power-on drops again. A directory with nothing to drop is not written. The sectors U7/U8 used become
+  free for U1..U6. Studio keeps the .jwt files (its library, the backup file) to send the dropped tables again.
+- **Projects**: a project naming a dropped table (U2 in sector 0) or U7/U8 shows `U2 ?` / `U7 ?` and plays the formula
+  of its number, as with any missing table. WAVE A's knob and the editor stop at U6 (A 0..21); a stored 22/23 is kept
+  as it is. DRUM-W TABLE A/B's knob stops at U6 the same way.
+- **Downgrade to v1.3**: v1.3 reads the same 8-entry directory and finds tables only in U1..U6 and sectors 2..7; its
+  loader writes its 32 KiB segment and leaves 0xD0000-0xD1FFF (v1.4b3's segment tail) as is, which v1.3 sees as free
+  sectors it may erase and use. Updating again repeats the drop for whatever v1.3 put in sectors 0/1 or U7/U8.
+- **Studio**: reads nslot from WT_LIST; its library stays 8 slots; a library slot past the device's nslot is not sent
+  (it says so); a backup restore leaves the file's U7/U8 out and says which.
+- **Tests**: `tests/wavetable_test.c` (6 slots; the v1.3 directory with tables in sectors 0/1 and U7/U8 after the
+  loader's write: the drop, a power cut at each of its 11 writes, the dropped copy damaged, no write when nothing is to
+  drop), `tests/ldr_test.c` (the segment to 0xD2000, 0xD2000 on untouched, a c2.bin past 40 KiB refused),
+  `web/test_backup.mjs` (a 6-slot BYTE), `web/emu/editor_emu_test.mjs` (6 slots, U7/U8 refused, nothing at 0xD0000).

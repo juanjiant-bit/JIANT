@@ -429,6 +429,8 @@ function page(ok) {
      ["wtList", "wtWrite", "wtRead", "wtOp"].every((f) => ui.includes(`BK.${f}(`)) && /new BroadcastChannel\("jiant-wt"\)/.test(ui) &&
      /new BroadcastChannel\("jiant-wt"\)/.test(emu) && /edport/.test(emu.slice(emu.indexOf('"jiant-wt"'))) &&
      /fm1backup\.js", wt \/ "fm1backup\.js"/.test(site0), "wt: the page: send to the FM-1 / the emulator, list, read, rename, move, delete (phase 2)");
+  ok(/if \(D\.list && S\.slot >= D\.list\.nslot\) \{ say\(t\("devNoSlot"/.test(ui) && /U1\.\.U6/.test(html) && !/U1\.\.U8/.test(html),
+     "wt: the page: the device's slot count (BYTE v1.4b3: 6): a library slot past it (U7, U8) not sent, said; U1..U6 in the words");
   const site = readFileSync(join(HERE, "../make_site.py"), "utf8"), land = readFileSync(join(HERE, "../landing/index.html"), "utf8");
   ok(/"index.html", "wt-core.js", "wt-ui.js"/.test(site) && /href="webapp\/wavetables\/"/.test(land) &&
      /webapp\/wavetables\//.test(readFileSync(join(HERE, "../emu/index.html"), "utf8")), "wt: the page: published (make_site.py), linked from home and the emulator");

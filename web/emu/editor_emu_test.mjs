@@ -146,25 +146,32 @@ for (const e of E.BYTE_ENG_ORDER) {
   const e = C.encodeTable(frames, C.ENCODE_SMOOTH);
   const jwt = C.makeJwt({ name: "EMU VOWEL", frames: 32, enc: e.enc, flags: e.flags, codes: e.codes, gains: e.gains, dw: C.drumRows(frames) });
   const l0 = await BK.wtList(rq);
-  check("WT_LIST: 8 slots, 8 free sectors, all empty", l0.nslot === 8 && l0.free === 8 && l0.slots.every((s) => !s.state));
+  check("WT_LIST: 6 slots (v1.4b3, as JIANT FM), 6 free sectors, all empty", l0.nslot === 6 && l0.nsec === 6 && l0.free === 6 &&
+        l0.slots.length === 6 && l0.slots.every((s) => !s.state));
   const id = await BK.wtWrite(rq, 2, jwt);
   const l1 = await BK.wtList(rq);
   check("WT_BEGIN / DATA / END: a converter's table into U3, its id its CRC", id === C.parseJwt(jwt).crc && l1.slots[2].state === 1 &&
-        l1.slots[2].name === "EMU VOWEL" && l1.slots[2].frames === 32 && l1.free === 7);
+        l1.slots[2].name === "EMU VOWEL" && l1.slots[2].frames === 32 && l1.free === 5);
   const back = await BK.wtRead(rq, 2);
   check("WT_GET: the 4,352-byte record rebuilt byte for byte (header from the directory, codes from their sector)",
         back.length === 4352 && back.every((v, i) => v === jwt[i]));
   await BK.wtOp(rq, "rename", 2, "AH OH");
-  await BK.wtOp(rq, "move", 2, 6);
+  await BK.wtOp(rq, "move", 2, 5);
   const l2 = await BK.wtList(rq);
-  check("WT_OP: RENAME then MOVE U3 -> U7 (its id kept)", !l2.slots[2].state && l2.slots[6].name === "AH OH" && l2.slots[6].id === id);
+  check("WT_OP: RENAME then MOVE U3 -> U6 (its id kept)", !l2.slots[2].state && l2.slots[5].name === "AH OH" && l2.slots[5].id === id);
+  let rc7 = 0, rc8 = 0;
+  try { await BK.wtOp(rq, "move", 5, 6); } catch (err) { rc7 = err.rc || -1; }
+  try { await BK.wtWrite(rq, 7, jwt); } catch (err) { rc8 = err.rc || -1; }
+  check("U7 / U8 (v1.4b3): a MOVE there and a send refused (rc 1), U6 as it was", rc7 === 1 && rc8 === 1 &&
+        (await BK.wtList(rq)).slots[5].id === id);
   const bad = jwt.slice(); bad[300] ^= 1;
   let rc2 = 0;
   try { await BK.wtWrite(rq, 0, bad); } catch (err) { rc2 = err.rc || -1; }
   const nor = new Uint8Array(ex.memory.buffer, ex.web_nor(), ex.web_nor_size());
-  check("a record that fails its CRC is not sent; the emulator's flash holds the table at 0xD0000.. / 0xDA000", rc2 === -1 &&
-        nor.subarray(0xD0000, 0xD8000).some((v) => v !== 0xff) && nor.subarray(0xDA000, 0xDC000).some((v) => v !== 0xff));
-  await BK.wtOp(rq, "delete", 6);
+  check("a record that fails its CRC is not sent; the emulator's flash holds the table at 0xD2000.. / 0xDA000 (0xD0000 .. 0xD1FFF: seg2's)",
+        rc2 === -1 && nor.subarray(0xD2000, 0xD8000).some((v) => v !== 0xff) && nor.subarray(0xDA000, 0xDC000).some((v) => v !== 0xff) &&
+        nor.subarray(0xD0000, 0xD2000).every((v) => v === 0xff));
+  await BK.wtOp(rq, "delete", 5);
   check("WT_OP DELETE: empty again", (await BK.wtList(rq)).slots.every((s) => !s.state));
 }
 

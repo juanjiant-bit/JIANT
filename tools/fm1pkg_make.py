@@ -15,7 +15,7 @@ material in it:
   ota.bin    Felucca's own update loader (firmware/loader)
   bt.bin     (V10.12, optional) the Bluetooth segment, written by that loader at 0xEA000
   c2.bin     (v1.3b3, optional) the second code segment, written by that loader at 0xC8000 (all of
-             [0xC8000, 0xD0000): its sectors past the segment erased)
+             [0xC8000, 0xD2000): its sectors past the segment erased)
 
 The layout values (offsets, flags, descriptor addresses, header fields) are
 facts of the FM-1 flash layout and the SDK file formats.
@@ -178,9 +178,9 @@ def FM1_XIP(off):
 
 
 # (v1.3b3) the second code segment (src/seg2.c, app.ld C2SEG): a fourth entry, "c2.bin", written by the loader at flash
-# 0xC8000 (FL_SEG2_LO, plain as the Bluetooth segment), the rest of [0xC8000, 0xD0000) erased; never 0xD0000 and up
+# 0xC8000 (FL_SEG2_LO, plain as the Bluetooth segment), the rest of [0xC8000, 0xD2000) erased (v1.4b3: 40 KiB, was 0xD0000); never 0xD2000 and up
 C2_TYPE = 201
-C2_BASE, C2_END, C2_MAGIC = 0xC8000, 0xD0000, 0x3243424A
+C2_BASE, C2_END, C2_MAGIC = 0xC8000, 0xD2000, 0x3243424A
 
 
 def bt_check(bt, name="bt.bin", base=BT_BASE, end=BT_END, magic=BT_MAGIC):

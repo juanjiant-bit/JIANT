@@ -3,24 +3,35 @@
 /* (v1.3b5) User wavetables, the storage (FELUCCA_FLASH): the directory and the tables' sectors, written by the main loop
  * alone, for the editor's WT_* commands (editor_wt.c) with the transport stopped; read at power-on (wt_boot). Cold code:
  * the second code segment's (C2_IN / C2_FN; wt_boot's caller, persist_boot, a gate: tools/build.py C2_GATES).
- *   0xD0000 .. 0xD7FFF  8 sectors of frames, a table each (32 x 128 int8 codes at most: the .jwt record past its header)
+ *   0xD0000 .. 0xD7FFF  8 sectors of frames, a table each (32 x 128 int8 codes at most: the .jwt record past its header);
+ *                       (v1.4b3) sectors 2 .. 7 only (0xD2000 ..): 0 and 1 are the second code segment's now
  *   0xDA000 / 0xDB000   the directory, A/B: a commit record as storage.c's (type OBJ_WTDIR, not an st_load object),
  *                       then its payload (from offset 256): the 8 slots' .jwt headers (256 B each: 0 an empty slot), then
  *                       sec[8] (the slot's sector, 0xFF none), gen[8] (u16 LE, + 1 at each change of the slot), ers[8]
  *                       (u32 LE, each sector's erases: a new table goes into the free one erased least)
+ * (v1.4b3) Six slots, U1 .. U6, in sectors 2 .. 7 (WT_NU, WT_S0): the format stays v1.3b5's eight entries, so v1.3
+ * reads this directory as one with fewer tables (a downgrade needs nothing). What v1.3 left that this firmware cannot
+ * hold, a table in U7 or U8 or in sector 0 or 1, is dropped from the directory at the first power-on (wt_boot,
+ * wt_meta_get): the update loader has already written the bigger segment over sectors 0 and 1 by then (it runs before
+ * this app ever does), so a table there cannot be moved, only let go; its project shows "U3 ?" (Studio keeps the .jwt
+ * to send again). The drop is one directory commit, A/B as any: a power cut leaves the old directory, dropped again at
+ * the next power-on; nothing is read from sectors 0 and 1, ever.
  * The directory is the only truth: a sector no slot names is free, whatever it holds (an old song 7 / 8 of an older
  * JIANT, a table let go, a transfer cut short). A new table goes into a free sector and becomes the slot's only when the
  * new directory is committed (its record written last, as storage.c's): a power cut leaves the old table or the new one.
- * All 8 slots full, a slot's table rewritten is rewritten in its own sector: let go first (wt_m), a power cut loses that
+ * All 6 slots full, a slot's table rewritten is rewritten in its own sector: let go first (wt_m), a power cut loses that
  * one table (its .jwt is still in Studio), whose data then fails its CRC at power-on ("U3 ?"). */
 #define OBJ_WTDIR 65u                                    /* the directory's commit records (an object of none: st_load
                                                           * never takes it, nothing else writes 0xDA000 .. 0xDBFFF) */
 _Static_assert(OBJ_WTDIR >= OBJ_COUNT && OBJ_WTDIR != OBJ_FM6VB && WT_DIRLEN <= ST_PAYLOAD_MAX, "the tables' directory");
 _Static_assert(WT_DATA == FL_SAMPLES + FL_SAMPLES_SIZE / 2u && WT_DATA + WT_NS * ST_SECTOR == 0xD8000u &&
-               WT_DIR == 0xDA000u && WT_MAXF * WT_N == ST_SECTOR, "user wavetables: the reserve's second half, 0xDA000");
+               WT_NS - WT_S0 == WT_NU && WT_NU <= WT_NS && WT_DIR == 0xDA000u && WT_MAXF * WT_N == ST_SECTOR,
+               "user wavetables: the reserve's second half, 0xDA000; (v1.4b3) a sector for each of the six slots");
 #ifdef FL_STORE_OK
-_Static_assert(FL_STORE_OK(WT_DATA, WT_NS * ST_SECTOR) && FL_STORE_OK(WT_DIR, 2u * ST_SECTOR) &&
-               !FL_STORE_OK(WT_DATA - 1u, 2u), "the tables in the app's store, the second code segment out of it");
+_Static_assert(WT_DATA + WT_S0 * ST_SECTOR == FL_SEG2_HI && FL_STORE_OK(WT_DATA + WT_S0 * ST_SECTOR, WT_NU * ST_SECTOR) &&
+               FL_STORE_OK(WT_DIR, 2u * ST_SECTOR) && !FL_STORE_OK(WT_DATA + WT_S0 * ST_SECTOR - 1u, 2u) &&
+               !FL_STORE_OK(WT_DATA, 1u) && !FL_STORE_OK(WT_DATA + ST_SECTOR, 1u),
+               "the tables in the app's store, the second code segment (v1.4b3: their old sectors 0, 1) out of it");
 #endif
 #define WT_DIRSEC(c) (WT_DIR + (c) * ST_SECTOR)
 static struct {
@@ -35,6 +46,9 @@ C2_IN static const uint8_t *wt_meta(void) { return wt_x.dc < 2u ? WT_XIP(WT_DIRS
 C2_IN static uint32_t wt_msec(uint32_t k) { const uint8_t *m = wt_meta(); return m ? m[k] : 0xFFu; }
 C2_IN static uint32_t wt_mgen(uint32_t k) { const uint8_t *m = wt_meta(); return m ? (uint32_t)m[8u + 2u * k] | (uint32_t)m[9u + 2u * k] << 8 : 0u; }
 C2_IN static uint32_t wt_mers(uint32_t s) { const uint8_t *m = wt_meta(); return m ? wt_le32(m + 24u + 4u * s) : 0u; }
+/* (v1.4b3) a sector a table may be in (2 .. 7); slot k holds one this firmware keeps (U1 .. U6, in such a sector) */
+C2_IN static int wt_sok(uint32_t s) { return s >= WT_S0 && s < WT_NS; }
+C2_IN static int wt_live(uint32_t k) { return k < WT_NU && wt_sok(wt_msec(k)); }
 /* a .jwt header h fit for a slot, its frames d (0: through its sector s) of the CRC its header says: 1 */
 C2_IN static int wt_valid(const uint8_t *h, const uint8_t *d)
 {
@@ -60,10 +74,10 @@ C2_IN static void wt_scan(void)
     uint32_t k, f, dir = WT_DIRSEC(wt_x.dc) + ST_PAYLOAD_OFF;
     m.has = m.bad = 0;
     m.dir = 0;
-    for (k = 0; k < WT_NS && wt_x.dc < 2u; k++) {
+    for (k = 0; k < WT_NU && wt_x.dc < 2u; k++) {      /* (v1.4b3: U7, U8 and sectors 0, 1 never read) */
         uint32_t s = wt_msec(k);
         const uint8_t *h = WT_XIP(dir + k * WT_HDR);
-        if (s >= WT_NS)
+        if (!wt_sok(s))
             continue;
         wt_mirror_slot(&m, dir, k, s, wt_mgen(k), wt_valid(h, WT_XIP(WT_DATA + s * ST_SECTOR)));
     }
@@ -75,16 +89,6 @@ C2_IN static void wt_scan(void)
     wt_m = m;
     wt_recalc();
     irq_restore(f);
-}
-/* (power-on, persist_boot: the plain window set by bt_hw_seg) the newest valid directory, then the mirror */
-C2_FN static void wt_boot(void)
-{
-    st_hdr_t a, b;
-    int va = wt_dir_ok(0, &a) == 0, vb = wt_dir_ok(1, &b) == 0;
-    wt_x.dc = vb && (!va || (b.seq != a.seq && b.seq - a.seq < 0x80000000u)) ? 1u : va ? 0u : 2u;
-    wt_x.dseq = wt_x.dc == 1u ? b.seq : wt_x.dc == 0u ? a.seq : 0u;
-    wt_x.on = 0;
-    wt_scan();
 }
 /* the new directory into the copy that is not the current one: slot ka's header ea, kb's eb (RAM; 0: empty; ka, kb
  * 0xFF: none), the others as they are, the meta mt (64 B, RAM); its record last, read back; then the mirror. 0, or the
@@ -99,7 +103,7 @@ C2_IN static int wt_commit(uint32_t ka, const uint8_t *ea, uint32_t kb, const ui
         return rc;
     for (p = 0; p <= WT_NS; p++) {
         uint32_t n = p < WT_NS ? WT_HDR : WT_DIRLEN - WT_META;
-        const uint8_t *s = p == WT_NS ? mt : p == ka ? ea : p == kb ? eb : cur && wt_msec(p) < WT_NS ? cur + p * WT_HDR : 0;
+        const uint8_t *s = p == WT_NS ? mt : p == ka ? ea : p == kb ? eb : cur && wt_sok(mt[p]) ? cur + p * WT_HDR : 0;
         if (s) memcpy(st_buf, s, n); else memset(st_buf, 0, n);   /* (the driver wants RAM sources) */
         crc = st_crc32_add(crc, st_buf, n);
         if ((rc = st_prog(base + ST_PAYLOAD_OFF + p * WT_HDR, st_buf, n)) != 0)
@@ -122,22 +126,46 @@ C2_IN static int wt_commit(uint32_t ka, const uint8_t *ea, uint32_t kb, const ui
     wt_scan();
     return 0;
 }
-/* the meta as it is, into mt (64 B): sec, gen, ers */
-C2_IN static void wt_meta_get(uint8_t *mt)
+C2_IN static void wt_meta_gen(uint8_t *mt, uint32_t k)    /* slot k changed */
+{
+    uint32_t g = (uint32_t)mt[8u + 2u * k] | (uint32_t)mt[9u + 2u * k] << 8;
+    g = (g + 1u) & 0xFFFFu;
+    mt[8u + 2u * k] = (uint8_t)g; mt[9u + 2u * k] = (uint8_t)(g >> 8);
+}
+/* the meta as it is, into mt (64 B): sec, gen, ers; (v1.4b3) a slot this firmware cannot keep (U7, U8; sector 0 or 1:
+ * the second code segment's) let go in it (its sector 0xFF, its generation + 1, so its header is written as empty by
+ * the next commit, whichever it is): the entries let go */
+C2_IN static uint32_t wt_meta_get(uint8_t *mt)
 {
     const uint8_t *m = wt_meta();
+    uint32_t k, n = 0;
     if (m)
         memcpy(mt, m, 64u);
     else {
         memset(mt, 0, 64u);
         memset(mt, 0xFF, WT_NS);
     }
+    for (k = 0; k < WT_NS; k++)
+        if (mt[k] != 0xFFu && (k >= WT_NU || !wt_sok(mt[k]))) {
+            mt[k] = 0xFFu;
+            wt_meta_gen(mt, k);
+            n++;
+        }
+    return n;
 }
-C2_IN static void wt_meta_gen(uint8_t *mt, uint32_t k)    /* slot k changed */
+/* (power-on, persist_boot: the plain window set by bt_hw_seg) the newest valid directory, then the mirror; (v1.4b3)
+ * what v1.3 left in U7, U8 or sectors 0, 1 dropped from it (one commit; a power cut: the next power-on again) */
+C2_FN static void wt_boot(void)
 {
-    uint32_t g = (uint32_t)mt[8u + 2u * k] | (uint32_t)mt[9u + 2u * k] << 8;
-    g = (g + 1u) & 0xFFFFu;
-    mt[8u + 2u * k] = (uint8_t)g; mt[9u + 2u * k] = (uint8_t)(g >> 8);
+    st_hdr_t a, b;
+    uint8_t mt[64];
+    int va = wt_dir_ok(0, &a) == 0, vb = wt_dir_ok(1, &b) == 0;
+    wt_x.dc = vb && (!va || (b.seq != a.seq && b.seq - a.seq < 0x80000000u)) ? 1u : va ? 0u : 2u;
+    wt_x.dseq = wt_x.dc == 1u ? b.seq : wt_x.dc == 0u ? a.seq : 0u;
+    wt_x.on = 0;
+    if (wt_x.dc < 2u && wt_meta_get(mt) && !wt_commit(0xFFu, 0, 0xFFu, 0, mt))
+        return;                                          /* (wt_commit scanned the new one) */
+    wt_scan();
 }
 
 /* ---- a table in: begin (a sector erased), data (programmed as it comes, the header staged), end (checked, committed) */
@@ -145,18 +173,19 @@ C2_IN static void wt_meta_gen(uint8_t *mt, uint32_t k)    /* slot k changed */
 C2_IN static uint32_t wt_begin(uint32_t k, uint32_t size, uint32_t crc)
 {
     uint32_t s, best = WT_NS, used = 0, f;
-    if (k >= WT_NS || size <= WT_HDR || size > WT_HDR + WT_MAXF * WT_N || (size - WT_HDR) % WT_N)
+    if (k >= WT_NU || size <= WT_HDR || size > WT_HDR + WT_MAXF * WT_N || (size - WT_HDR) % WT_N)
         return 1;
-    for (s = 0; s < WT_NS; s++)
+    for (s = 0; s < WT_NS; s++)                          /* (every sector the directory names: one it still names for a
+                                                          * slot let go, its drop not committed, is not taken either) */
         if (wt_msec(s) < WT_NS)
             used |= 1u << wt_msec(s);
-    for (s = 0; s < WT_NS; s++)                          /* a free sector, the one erased least */
+    for (s = WT_S0; s < WT_NS; s++)                      /* a free sector (2 .. 7), the one erased least */
         if (!(used >> s & 1u) && (best == WT_NS || wt_mers(s) < wt_mers(best)))
             best = s;
     wt_x.inpl = best == WT_NS;
-    if (wt_x.inpl) {                                     /* (all eight full: the slot's own sector, let go first) */
+    if (wt_x.inpl) {                                     /* (all six full: the slot's own sector, let go first) */
         best = wt_msec(k);
-        if (best >= WT_NS)
+        if (!wt_sok(best))
             return 1;
         f = irq_save();
         wt_m.has = (uint8_t)(wt_m.has & ~(1u << k));
@@ -241,9 +270,9 @@ C2_IN static uint32_t wt_op(uint32_t op, uint32_t a, uint32_t b, const uint8_t *
     uint8_t mt[64], *ea = proj_wire_u.raw, *eb = proj_wire_u.raw + WT_HDR;
     const uint8_t *cur = wt_x.dc < 2u ? WT_XIP(WT_DIRSEC(wt_x.dc) + ST_PAYLOAD_OFF) : 0;
     uint32_t i;
-    if (op > 2u || a >= WT_NS || (op == 2u && (b >= WT_NS || b == a)))
+    if (op > 2u || a >= WT_NU || (op == 2u && (b >= WT_NU || b == a)))
         return 1;
-    if (wt_msec(a) >= WT_NS && (op < 2u || wt_msec(b) >= WT_NS))
+    if (!wt_live(a) && (op < 2u || !wt_live(b)))
         return 6;
     wt_x.on = 0;
     proj_wire_gen++;                                     /* (proj_wire's staging used: a backup's copy there stale) */
@@ -259,18 +288,18 @@ C2_IN static uint32_t wt_op(uint32_t op, uint32_t a, uint32_t b, const uint8_t *
             ea[12u + i] = name[i] >= 0x20u && name[i] <= 0x7Eu ? name[i] : ' ';
         return wt_commit(a, ea, 0xFFu, 0, mt) ? 4u : 0u;
     }
-    if (wt_msec(b) < WT_NS) memcpy(ea, cur + b * WT_HDR, WT_HDR);
-    if (wt_msec(a) < WT_NS) memcpy(eb, cur + a * WT_HDR, WT_HDR);
+    if (wt_live(b)) memcpy(ea, cur + b * WT_HDR, WT_HDR);
+    if (wt_live(a)) memcpy(eb, cur + a * WT_HDR, WT_HDR);
     i = mt[a]; mt[a] = mt[b]; mt[b] = (uint8_t)i;
     wt_meta_gen(mt, b);
-    return wt_commit(a, mt[a] < WT_NS ? ea : 0, b, mt[b] < WT_NS ? eb : 0, mt) ? 4u : 0u;
+    return wt_commit(a, wt_sok(mt[a]) ? ea : 0, b, wt_sok(mt[b]) ? eb : 0, mt) ? 4u : 0u;
 }
 /* slot k's record (header, then its frames) as stored: its size (0: none), p at byte off (in place) */
 C2_IN static uint32_t wt_record(uint32_t k, uint32_t off, const uint8_t **p)
 {
-    uint32_t s = k < WT_NS ? wt_msec(k) : 0xFFu, size;
+    uint32_t s = k < WT_NU ? wt_msec(k) : 0xFFu, size;
     const uint8_t *h;
-    if (s >= WT_NS)
+    if (!wt_sok(s))
         return 0;
     h = WT_XIP(WT_DIRSEC(wt_x.dc) + ST_PAYLOAD_OFF + k * WT_HDR);
     size = WT_HDR + (h[5] > WT_MAXF ? WT_MAXF : h[5]) * WT_N;
