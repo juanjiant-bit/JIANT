@@ -30,7 +30,7 @@ static const char *ub_text(const track_t *t, uint32_t *fix)
     }
     if (!ENG_IS_MATH(trk_engp(t)))
         return 0;
-    if(p[P_E1]==RW_FUNC){*fix=1;return math_func_text(t,lyr_txt[tr]);}
+    if(p[P_E1]==RW_FUNC)return 0;
     if (p[P_E1] >= RW_USER) {
         *fix = math_ty[tr] == FT_FIX;
         return math_txt[tr][0] ? math_txt[tr] : 0;
@@ -305,78 +305,8 @@ static void hud_wave(const track_t *t, gq_work_t *w, int32_t x, int32_t y, int32
     cv_text_on(rx, y + ht - 46 - AF_X_CAP_Y, &AF_X, "MIX", T_MID, T_BG);
     scope_at(rx, x + wd - rx, y + ht - 19, 12, T_TEXT);
 }
-/* (funcui, the owner: "the keys hits and modifiers") FUNC's keys (funcplay.c FK_MAP): each code's name and what it does
- * (0 none, 1 .. 8 the HITS, 9 .. 14 the ratchets, 15 .. 22 the MODS), a pair of texts each */
-#define FK_T_TEXT "\000\000" "1\000HIT, BEAT 1\000" "1+\000HIT, 1 AND\000" "2\000HIT, BEAT 2\000" "2+\000HIT, 2 AND\000" "3\000HIT, BEAT 3\000"\
-    "3+\000HIT, 3 AND\000" "4\000HIT, BEAT 4\000" "4+\000HIT, 4 AND\000" "X2\000STEP IN 2\000" "X3\000STEP IN 3\000" "X4\000STEP IN 4\000"\
-    "X5\000STEP IN 5\000" "X6\000STEP IN 6\000" "X8\000STEP IN 8\000" "ACC\000ACCENT\000" "MUTE\000STEP SILENT\000" "SWAP\000A FOR B\000"\
-    "UP\000OCTAVE UP\000" "DOWN\000OCTAVE DOWN\000" "STUT\000STEP BEFORE\000" "REV\000BACKWARDS\000" "GLITCH\000GRAINS SHUFFLED\000"\
-    "\000\000" "\000\000" "CHAOS\000BREAKS"   /* (v1.2b2, flash: packed, text_z.h FK_T) */
-/* the groups' colours: none, HITS, ratchets, ACC MUTE SWAP, UP DOWN, STUT REV GLITCH */
-static const uint16_t FK_COL[6] = {0x4208u, HUD_YE, 0xF9D6u, 0x7FF3u, 0xA47Fu, 0x3E9Fu};
-static uint32_t fk_grp(uint32_t c) { return !c ? 0u : c <= 8u ? 1u : c <= 14u ? 2u : c <= 17u ? 3u : c <= 19u ? 4u : 5u; }
-/* key k's name (its words after it), *g its group (ui_layer.c fk_kf, fk_map) */
-static const char *fk_txt(uint32_t k, uint32_t *g)
-{
-    uint32_t c = FK_MAP[k % 27u];
-    if (TSEL->eng_req == ENGI_DRUMF) {                  /* (v1.3b1) DRUM-F's keys (eng_lofi.c DF_KMAP): its sounds by
-                                                         * their two letters (the accented a colour of their own) */
-        c = DF_KMAP[k % 27u];
-        if (c >= 0x40u) { *g = c & 8u ? 3u : 1u; return drum_lane_abbr(TSEL, c & 7u); }
-    }
-    *g = fk_grp(c);
-    return str_nth(FK_T, c * 2u);
-}
-/* ui_layer.c: the keyboard drawn, each key by a pk_kf_t (its fill; its name and ink); FUNC's keys on it */
+/* ui_layer.c: the keyboard drawn, each key by a pk_kf_t (its fill; its name and ink) */
 typedef uint16_t (*pk_kf_t)(uint32_t a, int blk, uint32_t i, char *nm, uint16_t *ink);
-static int fk_map(const track_t *t, int32_t x, int32_t y, int32_t wd, int32_t ht);
-/* (funcui) FUNC's panel, no sections: the head (the step, REC, LATCH), the selected part's level each 1/16 of the bar
- * (funcplay.c fv: measured; the step playing lit, the ones before fading), under it the steps' events (the 8 HIT rows,
- * the ratchet, the MODS' pips: what fs_ev reads; the bar's 16 of the part's LEN), MORPH or L MIX between A and B on the
- * right; at the foot the waveform, or (a key held) the keys */
-static void hud_func(const track_t *t, gq_work_t *w, int32_t x, int32_t y, int32_t wd, int32_t ht, uint16_t tc)
-{
-    uint32_t tr = (uint32_t)(t - trk) % NTRK, len = fs_len(t), cur, base, k, j, e;
-    const fp_t *f = &fp_st[tr];
-    int32_t lay = (t->p[P_FFB] > 0 && t->eng_req != ENGI_DRUMF) || func_form(t) == FUNC_BANK, cw = (wd - 12 - (lay ? 10 : 0)) / 16, x0 = x + 12,
-            ly = y + 13, by = y + ht - 26, gy = by - 40, lh = gy - 3 - ly, hx;
-    char m[16];
-    (void)w; (void)tc;
-    if (cw < 4 || lh < 8)
-        return;
-    cur = (f->lastP >> 14) % len;
-    base = cur & ~15u;
-    str_cpy(m, "STEP ", 6); fmt_cat(m, (int32_t)cur + 1); str_cat(m, "/", 2); fmt_cat(m, (int32_t)len);
-    hx = cv_text_on(x, y + 1 - AF_X_CAP_Y, &AF_X, m, T_TEXT, T_BG) + 6;
-    if (rec_on(t)) hx += hud_tag(hx, y, "REC", 0x0000, 0xFC00u) + 3;
-    if (f->lat) hud_tag(hx, y, "LATCH", 0x0000, HUD_YE);
-    cv_text_on(x, gy + 1 - AF_X_CAP_Y, &AF_X, "H", HUD_YE, T_BG);
-    for (k = 0; k < 16u; k++) {
-        int32_t cx = x0 + (int32_t)k * cw, h = fv.tr == tr + 1u ? (int32_t)fv.lv[k] * lh / 255 : 0;
-        uint32_t s = base + k;
-        cv_rect(cx, ly + lh - h, cw - 2, h, ux_mix(FK_COL[2], T_BG, (int32_t)((cur - k) & 15u) * 5));   /* its level */
-        if (s >= len) continue;
-        e = fs_ev(&t->step[s]);                         /* its events: the HITS a row each, the ratchet's parts, the MODS */
-        cv_rect(cx, gy, cw - 2, 38, k % 4u ? 0x10A2u : 0x2124u);
-        for (j = 0; j < 8u; j++) {
-            cv_rect(cx + 1, gy + 1 + (int32_t)j * 3, cw - 4, 2, e >> j & 1u ? HUD_YE : 0x2945u);
-            if (e >> (8u + j) & 1u)
-                cv_rect(cx + 1 + (int32_t)(j & 3u) * 3, gy + 33 + (int32_t)(j >> 2) * 3, 2, 2, FK_COL[fk_grp(15u + j)]);
-        }
-        if (e >> 16 & 7u) {
-            m[0] = (char)("12345688"[e >> 16 & 7u]); m[1] = 0;
-            cv_text_on(cx + (cw - 8) / 2, gy + 25 - AF_X_CAP_Y, &AF_X, m, FK_COL[2], 0x10A2u);
-        }
-        if (s == cur) cv_frame(cx - 1, gy - 1, cw, 40, T_TEXT);
-    }
-    if (lay) {                                          /* A .. B: FUSE's MORPH, else the layer's L MIX */
-        int32_t bx = x + wd - 6, bh = gy + 38 - ly, pos = func_form(t) == FUNC_BANK ? t->p[P_E4] : fp_kp[tr][0];
-        cv_rect(bx + 2, ly, 2, bh, T_LINE);
-        cv_rect(bx, ly + clamp(pos, 0, 127) * (bh - 3) / 127, 6, 3, HUD_YE);
-    }
-    if (!fk_map(t, x, by, wd, ht - (by - y)))         /* a key held: the keys; else the waveform */
-        scope_at(x, wd, by + 12, 10, T_MID);
-}
 /* the panel at A {x, y, w, h} (px), en_home HOME's level (-1: the part's own): 0 when t plays no formula */
 static int ub_draw(const track_t *t, const int32_t *A, int32_t en_home)
 {
@@ -398,10 +328,6 @@ static int ub_draw(const track_t *t, const int32_t *A, int32_t en_home)
         else
             ub_sprite(w, x + wd / 2 - px * 11 / 2, y + ht / 2 - px * 6 - bob, px, fr, bc, ec);
         cv_text_in(x, y + ht - 10 - AF_X_CAP_Y, wd, &AF_X, nm, bc, T_BG);
-        return 1;
-    }
-    if (t->p[P_E1] == RW_FUNC) {                        /* (funcui) FUNC: its panel whole (no code line) */
-        hud_func(t, w, x + 2, y + 2, wd - 4, ht - 2, TRK_COL[tr % 6u]);
         return 1;
     }
     {                                                   /* t now, the newest voice's, in hex (the time the formula reads) */

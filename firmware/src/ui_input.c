@@ -3,9 +3,6 @@
  * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* Felucca UI input: LEDs, knobs and buttons, SEQ step entry, panel setup. */
 #include "ui_name.c"                                    /* NAME: naming user presets and projects */
-#if UG_FUNC
-#include "usergen_func.c"                                /* (v1.1b12) FUNC USER: a whole piece from the knobs */
-#endif
 /* (JIANT FM V10.7.60, normalized: the users' "I don't know what I turned") a knob's plain meaning in the header while it
  * turns (its card keeps the value), MENU > DISPLAY > HELP OFF silences it. One string: label, meaning, label, .. */
 #define KNOB_HINT_TEXT "CUT\0FILTER CUTOFF\0""RES\0FILTER RESONANCE\0""Q\0RESONANCE\0""DRIVE\0SATURATION\0""DIST\0DISTORTION\0""DLY\0DELAY SEND\0""REV\0REVERB SEND\0""CHORUS\0CHORUS SEND\0""ATK\0ATTACK TIME\0""DEC\0DECAY TIME\0""SUS\0SUSTAIN LEVEL\0""REL\0RELEASE TIME\0""GLIDE\0GLIDE TIME\0""UNISON\0DETUNED STACK\0""VOICES\0VOICE MODE\0""VEL\0VELOCITY AMOUNT\0""IMAGE\0STEREO WIDTH\0""LEN\0PATTERN LENGTH\0""DIV\0STEP SPEED\0""GATE\0NOTE LENGTH\0""CHANCE\0STEP PROBABILITY\0""HUMAN\0TIMING HUMANIZE\0""FEEDBK\0DELAY REPEATS\0""FB\0FEEDBACK\0""DAMP\0HIGH DAMPING\0""PRE\0PRE-DELAY\0""CLIP\0MASTER CLIPPER\0""PUNCH\0DRUM PUNCH\0""DUCK\0SIDECHAIN DUCK\0""WOW\0TAPE WOBBLE\0""ROOT\0SCALE ROOT\0""STRUM\0STRUM TIME\0""PROB\0PROBABILITY\0""FADE\0LFO FADE IN\0""SLEW\0SMOOTHING\0""SPREAD\0STEREO SPREAD\0""FOLD\0WAVEFOLDER\0""DUST\0CRACKLE NOISE\0""RTRG\0PHASE RESET\0""VAR\0FORMULA VARIANT\0""CAOS\0CHAOS AMOUNT\0""LIFE\0LIFE DEPTH\0""CRUSH\0BIT CRUSH\0""KEY TRK\0CUTOFF FOLLOWS KEY\0""WARP\0PHASE WARP MODE\0""FORM B\0STATE B\0""MORPH\0A TO B, BY TIMBRE\0""STYLE\0FUNCBEAT FLAVOUR\0""PROG\0CHORD PROGRESSION\0""LENGTH\0BARS A CHORD\0""CHORD\0CHORD TYPE\0""VOICING\0CHORD SPREAD\0""DEPTH\0HOW FAR\0""SPEED\0HOW FAST\0""HITS\0EUCLID HITS\0""SWING\0SWING AMOUNT\0" "KIT\0" "DRUM SOUND\0" "GROOVE\0" "DRUM PATTERN\0" "GL MODE\0GLIDE: RATE OR TIME\0""AMOUNT\0HOW MUCH\0""DEST\0WHAT IT MOVES\0""TUNE\0TUNING\0""AMT\0AMOUNT\0""SUB\0SUB OSCILLATOR\0""GAIN\0LEVEL BOOST, NO DISTORTION\0"
@@ -1801,11 +1798,6 @@ sect:
         else *vp = (int16_t)v;
         excite_turn(TSEL, vp, was);
     }
-    if (vp == &TSEL->p[P_E7] && TSEL->eng_req == ENGI_DRUMF) {   /* (v1.3b1, the owner) DRUM-F's KIT: that kit's sounds,
-                                                         * the steps kept (PRESET: its pattern too) */
-        drumf_kit(TSEL, (uint32_t)v);
-        return;
-    }
     if (vp >= sc_v && vp < sc_v + 4) {                  /* (V10.25) SCENE's SCENE TRACK ROLE; (V10.6j) PATTERN STYLE */
         sc_put((uint32_t)(vp - sc_v), v);
         return;
@@ -2019,8 +2011,6 @@ static __attribute__((noinline)) void kx_frame(void)
 {
     uint32_t g, i = song.sel;
     kx_semi = XB_SEMI[(oct_xp ^ 2u) & 7u];
-    fk_oct = (uint8_t)(((fm1_in.buttons >> panel.btn[B_OCTDN]) & 1u) | ((fm1_in.buttons >> panel.btn[B_OCTUP]) & 1u) << 1);   /*
-                                                         * (funcui) FUNC's keys: OCT- LATCH, OCT+ ERASE */
     for (g = 0; g < 2u; g++)
         if (!((fm1_in.buttons >> panel.btn[g ? B_OCTUP : B_OCTDN]) & 1u))
             kx_g[g] = 0;
@@ -3236,11 +3226,6 @@ static void ui_input_frame(void)
                                                          * / MELODY: a new variation, the one before */
                 break;
             }
-            if (func_keys_live(TSEL) && !ui.menu && !ui.confirm) {   /* (funcui) FUNC's keys live: OCT- LATCH, OCT+
-                                                         * ERASE (held, recording; funcplay.c), a tap the latches off */
-                if (b == B_OCTUP && !rec_on(TSEL)) func_unlatch(song.sel);
-                break;
-            }
             if (b == B_OCTUP && !fm1_in.notes && !ui.home && !ui.menu && !ui.confirm) {
                 const page_t *pg = cur_page();
                 if (pg->id[1] == P_UGB && pg->id[0] == P_E2) {   /* (v1.1b12) USER's page: OCT+ FIJAR, the
@@ -3400,7 +3385,7 @@ static void ui_input_frame(void)
         }
         if (!ui.home && !ui.menu && !ui.confirm) {      /* (JIANT FM V10.7.60) its meaning in the header */
             const param_desc_t *hd = page_desc(pg, k, &hv);
-            if (hd) knob_hint(hd->label, func_knob_tip(hd));
+            if (hd) knob_hint(hd->label, 0);
         }
         if (home_macros()) {                            /* (0.8.5) HOME's MACROS: M1..M4 */
             macro_turn(k, s, accel(EN_K1 + k, s, 127));   /* (JIANT BYTE: left past 0, an equation) */

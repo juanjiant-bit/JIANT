@@ -32,7 +32,7 @@ The **[emulator](https://juanjiant-bit.github.io/JIANT-BYTE/emu/)** runs the fir
 sound: the same code as the FM-1, the same screen, the same knobs. Press **Switch on** and play it with the computer
 keyboard, the mouse, a touch screen or a MIDI keyboard. It is the best place to learn JIANT BYTE before installing it.
 
-- Write and apply **FUNC** programs in a text box under the instrument.
+- Write and apply **MATH** formulas in a text box under the instrument.
 - Render a backup's song or section as **stems** (one WAV per track, in a ZIP).
 - Inside JIANT Studio, the web editor edits the emulator as if it were an FM-1, Studio records its stems and its MIDI
   OUT, and Studio's RADIO page drives its generator.
@@ -75,7 +75,7 @@ The engines, in the PRESETS list in this order (EXT last) (EDIT held + PRESETS j
 | **DRUM-W** | The drum kit: eight pads (BD SD CP CH OH TM RS CB), each one two wavetables A and B joined by a STRUCT (MIX, FM, RING, SYNC, FOLD), with its own envelope and LFO moving the position, a body (pitch, sweep, decay) and a filtered noise. The whole kit has FEEDBK (each pad fed back into its own table's phase: clean, warm, gritty, noise), MORPH, DECAY, STRIKE, ATTACK, FOLD, GAIN and CUTOFF. Twelve kits, from 909 CLUB and 808 BOOM to FLOAT KIT |
 | **WAVE** | A wavetable synth where each table is a formula: two oscillators A and B, each one of sixteen formula tables; POS sweeps the **FRAMES** the formula draws (read between eight frames a sample, smooth or stepped), **WARP** bends the phase (SYNC, BEND, MIRROR, QUANT, FM) or the spectrum (SMEAR, SKEW, SHEPARD, DISPERSE), **UNISON** up to seven voices (or in octaves, SHIMMER, or fifths, CHORD) with WIDTH and BLEND, **WSEQ** a sequence of frames, MIX and SUB. 29 presets, from SUB BASS and SUPERSAW to SHEPARD and PPG STEP |
 | **MATH** | Formulas as voices: **BYTE** (48 bytebeats), **FLOAT** (48 floatbeats) and **USER** (a formula of your own, or one the generator invents). With TIME on **SYNC**, **LOOP** is a musical division of the song's time (4 BAR to 1/32), on the bar |
-| **FUNC** | Small programs that play a whole part: twenty recipes by number (1 … 20: drums, basses, leads and keys on one root cycle, so any two fit together) and **BANK**, with named knobs, or your own code. Played live from the keys (see below) |
+| **ALIEN** | A radio you tune: every dial position a whole generated station (music, voices in invented languages, noise, drones), captured on the white keys (see below) |
 | **EXT** | (back in v1.3b7) An outside signal as a part. **AUDIO IN**: SOURCE IN 1, IN 2, 1+2 or STEREO takes the FM-1's USB audio input (MENU > SYSTEM > USB **IN+OUT** or **STEMS+IN** from a computer, or a class-compliant audio interface on the port with **HOST**) through the part's whole chain (FILTER, DIST, sends, the matrix); MODE **THRU** plays it all the time, **KEYS** only under a note, at its envelope (RING at the note's pitch: a trance gate, a ring modulator); GAIN, GATE, WIDTH, BITS, RATE; the matrix's **FOLLOW** source is its envelope. **SWARM** (SOURCE): the Bluetooth devices around (MENU > SYSTEM > BLUETOOTH **AIR**), each one a voice of a drone with its own timbre, plus a lead whose melody follows how near they are (PROX with a phone connected); with none around the FM-1's own clocks still play it. PLUCK FM MODE IMAGE DRIFT OCTAVE CHAOS, and EDIT > SWARM / SWARM 2: FAR and NEAR (RATE MOVE TONE NOISE MOD), morphed by the closeness. Twelve presets (IN 1 .. CRUSH IN, SWARM, SWARM PLUCK, SWARM CHOIR). The emulator plays your microphone or line input, or a test signal, and simulates a swarm (EXT: AUDIO IN and SWARM, under the panel) |
 | **HIVE** | A swarm of four strings you strike or bow (redesigned in v1.1b9): STRING (DECAY, the same at every pitch, past 100 SELF: they sustain themselves; TONE, STIFF, BITE inside the loop), TOUCH (STRIKE: PLUCK, GRIT, KNOCK, NOISE, FELT, PULSE, RAIN or NONE; a BOW; PLACE; HOLD), COLONY (TUNE, SWARM: detuned beats up to cross-modulated howls, BLOOM: an echo over them, TIME). Twelve presets, from DRONE QUINTA and KOTO to CHELO and LLUVIA |
 
@@ -94,31 +94,24 @@ factory formula. The same knobs always give the same formula.
 own. The filter's **KEY TRK** has a step past 100 %, **NOTE**: the cutoff on the semitone and the resonance's peak on
 the note played.
 
-### FUNC
+### ALIEN (v1.4a1)
 
-A FUNC part is a program in the instrument's formula language (local variables, state, small functions), compiled on
-the FM-1. Each recipe is a FORM with four knobs A–D named for what they do, and the recipes are level-matched and glide
-when you turn them (no clicks).
+A radio you tune. One continuous dial (DIAL, 87.5 to 113.0): every position is a station, and every station is a
+whole state made from its seed: its sound (**MUSIC**, a hybrid of MATH's bank formulas; **VOICE**, formant speech of
+nonsense words in an earthly-like or invented language; **NOISE**, static, numbers-station beeps, data bursts;
+**DRONE**; or a mixture, a voice over music or a drone with a voice), its filter and envelope, its sends, 2-4 MOD
+routes, 1-2 motion lanes and 16 steps with chance, ratchets, conditions, RAMP and degree locks.
 
-- **RECIPE**: FORM, RUN (TRIG from each note, PLAY with the transport, FREE), ROOT and **RATE** (1/4X to 4X, on the
-  grid). **LAYERS** adds a second recipe (FORM B, BLEND) and **LAYER B** its own GAIN, TONE, OCT and RATE.
-- **The library (v1.1b12)**: 37 sound-design calls for your own code — oscillators `nw sw pl ss hm fm fo cr`,
-  envelopes in beats `ev du pe`, sequencing `ag hx sq sx cd hz` (hex masks, notes written as text), resonant filters and
-  more `rf rh rb sl ds`, saturation `th at`, `ks` (Karplus-Strong) and `dl`, `wt` (DRUM-W's tables). Fixed point, at
-  22 kHz, their state in the part's COMB line (silent while its FILTER is COMB or METAL). On the device KNOB 3 / 4 of
-  the FORMULA EDITOR browse and insert them; the emulator's editor lists them with their help. Plus six where the
-  "errors" are the material: `y` (the voice's last output, for feedback into phase, cutoff or time), `tw` (a time of the
-  voice's own), `fb` (a float's mantissa bits cut: the float round trip), `lg` (logistic map), `lz` (Lorenz), `ca`
-  (elementary cellular automaton, rhythm or waveform). A program reading t's bits, or using y tw fb ca, runs at the full
-  rate (decided when it compiles); the rest at 22 kHz. `dk(a)` makes a FUNC kick drive MASTER > DUCK (its own part left alone). SWARM as a formula input: with BLUETOOTH AIR, `bt()` the nearest device's closeness, `bt(i)` device i's, `bn()` how many, `bh(i)` a number of each device's own (FUNC only; the emulator simulates a swarm).
-- **BANK**: two formulas of a curated bank of 45 (keys, basses, leads, textures, drums, bytebeats), FORM A and FORM B,
-  MORPH between them; they follow the chord of SCL > HARMONY.
-- **MOTION**: the formula moves its own stereo and timbre (sources FN HIT, FN NOTE, FN BAR, also in the matrix).
-- **GROOVE**: DENSITY, SWING, COMPLEX and RANGE, from outside the formula.
-- **The keys** (LAYERS > KEYS ON): whites INTRO GROOVE BUILD DROP BREAK at the next bar, the fills ROLL STUTTER REVERSE
-  DOUBLE while held; blacks the mutations **NOTES RHYTHM SWAP FREEZE**, momentary (on while held, the formula as
-  written when let go), RESET and three mutes. While a key is held the screen shows the **keys' map**: every key
-  named in its group's colour.
+- **TUNE**: DIAL, BIAS (EVEN, MUSIC+, VOICE+, NOISE+, DRONE+), WILD (tame to chaotic, always in musical ranges),
+  STATIC. **STATION**: WORLD (from earthly-like languages, Spanish-, Japanese-, Slavic-, Arabic-, Hindi-like and
+  more, to invented ones), CORRUPT, LAYER (what of the station applies on the part), AIR (ON: the radio always on).
+- **Harmony**: every pitched thing is a scale degree; with a SCALE it follows it (the AIR voice also SCL > HARMONY's
+  chord), with none it is chromatic. The panel says SCALE: FOLLOW.
+- **The keys**: the 16 whites are captures. Hold a white and turn DIAL to tune, release to capture (the whole 128 B
+  state, not a seed: a later firmware never changes it); tap to play it. SHIFT + white clears. The blacks: SEEK< SEEK>
+  BLEED CORRUPT FREEZE EVOLVE KEEP UNDO BIAS< BIAS> SHIFT.
+- **Layers, not overwrites**: a station plays on top of the part's own settings; **KEEP** bakes its sends, filter,
+  MOD routes and steps into the part, UNDO puts it back.
 
 ## The generator and the harmony
 
@@ -160,8 +153,7 @@ only. Under QUANT WHITE the black keys get through while CLAY's KEYS are on (the
 EUCLID**; turning its EUCLID erases the line. The lines are saved with the project (a project's old two-bar loop loads
 as strikes on the lines).
 
-**With FUNC KEYS**: on a **FUNC** or **DRUM-F** track the keys are always FUNC KEYS (hits, ratchets and modifiers on
-the steps); CLAY's keys never strike there, while its EUCLIDs and lines play on. On a drum track the keys are its pads.
+**On ALIEN**: the keys are always ALIEN's (captures and its actions); CLAY's keys never strike there, while its EUCLIDs and lines play on. On a drum track the keys are its pads.
 
 Each strike shows a **card** for a moment: the shape, its modulator and DEST, what it does in plain words, and under
 it **REC** (the strike went on the line), **LINE** (the MOD plays its line) or **EUCLID**. DRONE CLAY is saved with the project. An older project with a FORM track loads it as WAVE.
@@ -257,6 +249,12 @@ telemetry that moves with the sound. Each track has its own colour (1 yellow, 2 
 JIANT FM's palette is the default; MENU > DISPLAY > COLOR has C64, CONTRAST, AMIGA, CGA, GAMEBOY, ATARI and BYTE.
 
 ## Release notes
+
+### v1.4a1 (alpha, branch alien)
+
+- **ALIEN**, the generative radio (above), engine 18. Captures are saved with the project.
+- **FUNC and DRUM-F retired.** A project with a FUNC or DRUM-F part loads with that part as ALIEN (the rest of the
+  project as it was). The emulator's formula panel has no FUNC tab; `func{ }` programs are refused.
 
 ### v1.3 (draft: the beta v1.3b8, being tested on the FM-1)
 

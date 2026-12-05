@@ -10,14 +10,14 @@ static int ce_bad;
 #define NS (FS * 4u)
 static double ya[NS], yb[NS];
 typedef struct { const char *name; uint32_t eng; int mode; } ce_eng_t;
-static const ce_eng_t CE[] = {{"WAVE", ENGI_WAVE, -1}, {"MATH BYTE", ENGI_LOFI, RW_BYTE}, {"MATH FLOAT", ENGI_LOFI, RW_FLOAT},
-                              {"MATH USER", ENGI_LOFI, RW_USER}, {"FUNC", ENGI_FUNC, RW_FUNC}, {"DRUM-W", ENGI_DRUM, -1}};   /* (BYTE 0.17:
+static const ce_eng_t CE[] = {{"DRUM-W", ENGI_DRUM, -1}, {"WAVE", ENGI_WAVE, -1}, {"MATH BYTE", ENGI_LOFI, RW_BYTE},
+                              {"MATH FLOAT", ENGI_LOFI, RW_FLOAT}, {"MATH USER", ENGI_LOFI, RW_USER}};   /* (v1.4a1: FUNC retired; the
+                                                         * kit first, its reverb's noise floor measured from silence) */   /* (BYTE 0.17:
                                                          * FUNC its own engine; was MATH WAVE FUNC, its WAVE a knob) */
 static void ce_setup(const ce_eng_t *e, int pluck)
 {
     ui_power_on(); song.sel = 0; select_engine(e->eng); frame();
     if (e->mode >= 0) trk[0].p[P_E1] = (int16_t)e->mode;
-    if (e->eng == ENGI_FUNC) apply_preset_to(&trk[0], 6);   /* (FUNC: v1.2 recipe 7, chords on the note; 1, CUSTOM's default, a kit) */
     for (unsigned k = 1; k < NTRK; k++) trk[k].p[P_MUTE] = 1;
     if (pluck) { trk[0].p[P_SUS] = 0; trk[0].p[P_DEC] = 30; }
     clay_defaults(clay[0]); song.master_q12 = 4096; song.g[G_BPM] = 120; frames(8);

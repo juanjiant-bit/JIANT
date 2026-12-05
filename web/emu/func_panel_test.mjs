@@ -6,7 +6,8 @@
 // No browser: a DOM just big enough for the panel (elements, attributes, events), the worklet's processor behind a fake
 // port (as formula_test.mjs), a second one as the preview's, the editor protocol's side on the first (presets, projects).
 // The panel's seeds come from env.random, here a fixed series: every run the same.
-//   - every tab generates; every text (FUNC, BYTE, FLOAT, from GENERAR, the dice, VARIAR, MORPH, over many seeds and
+//   (v1.4a1: FUNC retired, its tab and checks gone)
+//   - every tab generates; every text (BYTE, FLOAT, from GENERAR, the dice, VARIAR, MORPH, over many seeds and
 //     CAOS) compiles in the firmware's fvm, within its limit (255 / MATH USER's 63), of its kind, MATH within 2 states
 //   - FUNC's section dice change only their section, a row's die only its row; FIJAR (a section, a part) holds through
 //     GENERAR; a locked section's die is off
@@ -123,22 +124,8 @@ for (const [k] of G.TABS) {
   check(`GENERAR on ${k}: ${seen.size} different, each ${G.ENGINES[k].limit ? "taken by the firmware as " + k + " within " + G.ENGINES[k].limit : "knobs in range"} ("${text().slice(0, 40)}…")`, ok && seen.size >= 5 && S.eng === k);
 }
 
-// 2: the generators over many seeds and CAOS, through the firmware's compiler: GENERAR's candidates, the dice, VARIAR, MORPH
+// 2: MATH's generators over many seeds and CAOS, through the firmware's compiler (v1.4a1: FUNC retired)
 {
-  let n = 0, ok = 0, bad = "", maxIns = 0, maxLen = 0;
-  let P = { ...G.funcDefaults(), caos: 0 }, prevP = null;
-  for (let seed = 1; seed <= (QUICK ? 40 : 120); seed++) {
-    P.caos = (seed * 37) % 101;
-    const b = GEN.generateFunc(P, seed * 7919 + 13, seed % 3 ? SECS : [SECS[seed % 4]], [], 12);
-    const outs = [b.P, GEN.varyFunc(b.P, (seed % 5) / 4, seed), ...(prevP ? [GEN.morphFunc(prevP, b.P, (seed % 7) / 6)] : [])];
-    for (const Q of outs) {
-      const f = GEN.fitFunc(Q), t = f.text, c = FVM.compile(t);
-      n++; maxIns = Math.max(maxIns, c.n); maxLen = Math.max(maxLen, t.length);
-      if (takes("FUNC", t) && !c.rc) ok++; else if (!bad) bad = t;
-    }
-    prevP = b.P; P = b.P;
-  }
-  check(`FUNC: ${ok} of ${n} programs (GENERAR, dice, VARIAR, MORPH) taken by the firmware (≤ ${maxIns} instr., ≤ ${maxLen} car.)${bad ? " (" + bad.slice(0, 40) + ")" : ""}`, ok === n && maxIns <= 64 && maxLen <= 255);
   for (const eng of ["BYTE", "FLOAT"]) {
     let n2 = 0, ok2 = 0, bad2 = "", prevG = null;
     const fams = G.FAMS[eng].map((f) => f[0]);
@@ -157,65 +144,8 @@ for (const [k] of G.TABS) {
   }
 }
 
-// 3: FUNC's dice and locks
-await tab("FUNC");
-for (const sec of SECS) {
-  const A = cur().params;
-  let changed = false, others = true;
-  for (let k = 0; k < 4 && !changed; k++) {
-    await press("data-dice", sec);
-    const B = cur().params;
-    changed = J(A[sec]) !== J(B[sec]);
-    others = SECS.filter((x) => x !== sec).every((x) => J(A[x]) === J(B[x])) && A.caos === B.caos && A.bpm === B.bpm && A.root === B.root;
-    if (!others) break;
-  }
-  check(`the die of ${sec.toUpperCase()} changes ${sec} and nothing else`, changed && others);
-}
+// 4: VARIAR (MATH; v1.4a1: FUNC retired, its tab gone)
 {
-  const diffs = (A, B) => { const d = []; for (const x of SECS) { if (x === "timbre") { for (const p of Object.keys(A.timbre)) for (const k of Object.keys(A.timbre[p])) if (A.timbre[p][k] !== B.timbre[p][k]) d.push(`timbre.${p}.${k}`); } else for (const k of Object.keys(A[x])) if (A[x][k] !== B[x][k]) d.push(`${x}.${k}`); } return d; };
-  let ok = true; const seen = [];
-  for (const [key, want] of [["melodia:escala", "melodia.escala"], ["ritmo:kick", "ritmo.kick"], ["armonia:prog", "armonia.prog"]]) {
-    const A = G.clone(cur().params); await press("data-rowdie", key); const d = diffs(A, cur().params); seen.push(d.join(",") || "none");
-    ok = ok && d.length === 1 && d[0] === want;
-  }
-  await press("data-part", "lead"); { const A = G.clone(cur().params); await press("data-rowdie", "timbre:tim"); const d = diffs(A, cur().params); seen.push(d.join(",")); ok = ok && d.length === 1 && d[0] === "timbre.lead.tim"; }
-  check(`a row's die changes only its row (${seen.join(" · ")})`, ok);
-}
-{
-  await press("data-lock", "ritmo"); await press("data-lock", "armonia");
-  const A = G.clone(cur().params); let held = true, moved = 0;
-  for (let k = 0; k < 4; k++) { await press("data-act", "gen"); const B = cur().params; held = held && J(A.ritmo) === J(B.ritmo) && J(A.armonia) === J(B.armonia); if (J(A.melodia) !== J(B.melodia) || J(A.timbre) !== J(B.timbre)) moved++; }
-  check(`FIJAR RITMO and ARMONÍA: four GENERAR later both the same, the rest moved (${moved} of 4)`, held && moved >= 3);
-  check(`a locked section's die is off (RITMO: ${q("data-dice", "ritmo").disabled})`, q("data-dice", "ritmo").disabled && !q("data-dice", "melodia").disabled);
-  await press("data-lock", "ritmo"); await press("data-lock", "armonia");
-  await press("data-part", "bajo"); await press("data-partlock", "bajo");
-  const bajo = J(cur().params.timbre.bajo); let same = true;
-  for (let k = 0; k < 3; k++) { await press("data-act", "gen"); same = same && J(cur().params.timbre.bajo) === bajo; }
-  const v0 = cur(); S.vary = 100; await press("data-act", "vary"); same = same && J(cur().params.timbre.bajo) === bajo;
-  check(`FIJAR PARTE (BAJO) holds through three GENERAR and a VARIAR 100 %; its term shows FIJO`, same && cur().params.partLocks.bajo && (!cur().terms.find((t) => t.slot === "bajo") || cur().terms.find((t) => t.slot === "bajo").locked) && v0 !== cur());
-  await press("data-partlock", "bajo");
-  /* a part's term FIJAR (the term card) is the part's lock; a definition's is its section's */
-  const voz = cur().terms.find((t) => t.kind === "voz"), def = cur().terms.find((t) => t.kind === "def" && t.sec !== "timbre");
-  q("data-slot", voz.slot).querySelector("[data-term=\"lock\"]").click(); await idle();
-  q("data-slot", def.slot).querySelector("[data-term=\"lock\"]").click(); await idle();
-  check(`FIJAR on the term ${voz.name} locks the part, on ${def.name} its section (${def.sec})`, !!cur().params.partLocks[voz.slot] && !!cur().params.locks[def.sec]);
-  q("data-slot", voz.slot).querySelector("[data-term=\"lock\"]").click(); await idle();
-  q("data-slot", def.slot).querySelector("[data-term=\"lock\"]").click(); await idle();
-  check(`.. and FIJAR again lets both go`, !cur().params.partLocks[voz.slot] && !cur().params.locks[def.sec]);
-}
-
-// 4: VARIAR (FUNC and MATH)
-{
-  const rows = (a, b) => { let n = 0; for (const x of ["ritmo", "melodia", "armonia"]) for (const k of Object.keys(a[x])) n += a[x][k] !== b[x][k]; for (const p of Object.keys(a.timbre)) for (const k of Object.keys(a.timbre[p])) n += a.timbre[p][k] !== b.timbre[p][k]; return n; };
-  await press("data-act", "gen");
-  const base = cur(), hh = S.hist.FUNC, out = {};
-  let comp = true;
-  for (const amt of [0, 10, 50, 100]) {
-    let tot = 0;
-    for (let i = 0; i < 6; i++) { hh.i = hh.list.indexOf(base); S.vary = amt; await press("data-act", "vary"); tot += rows(base.params, cur().params); comp = comp && takes("FUNC", text()); }
-    out[amt] = +(tot / 6).toFixed(1);
-  }
-  check(`VARIAR FUNC: rows changed at 0/10/50/100 %: ${out[0]}/${out[10]}/${out[50]}/${out[100]}; all taken by the firmware`, out[0] === 0 && out[10] < out[50] && out[50] < out[100] && comp);
   S.vary = 30;
   for (const eng of ["BYTE", "FLOAT"]) {
     await tab(eng); await press("data-act", "gen");
@@ -227,13 +157,6 @@ for (const sec of SECS) {
 
 // 5: MORPH (0 % A, 100 % B, the middle compiles)
 {
-  await tab("FUNC");
-  const M = F.morphOf("FUNC");
-  const res = {};
-  for (const m of [0, .5, 1]) { await F.morphAt(m); await idle(); res[m] = { P: G.clone(cur().params), t: text() }; }
-  const eqSec = (P, Q) => SECS.every((x) => J(P[x]) === J(Q[x]));
-  check(`MORPH FUNC: 0 % is A, 100 % is B, 50 % taken by the firmware and in between`, eqSec(res[0].P, M.A.params) && eqSec(res[1].P, M.B.params) && takes("FUNC", res[.5].t)
-    && !eqSec(res[.5].P, M.A.params) && !eqSec(res[.5].P, M.B.params) && res[0].t === G.textOf(M.A) && res[1].t === G.textOf(M.B));
   for (const eng of ["BYTE", "FLOAT"]) {
     await tab(eng);
     const Mm = F.morphOf(eng), out = [];
@@ -266,23 +189,9 @@ for (const eng of ["BYTE", "FLOAT"]) {
   await press("data-lock", "familia");
 }
 
-// 7: FUNC's budget: tiers, not parts left out
-{
-  let want = 0, dropped = 0, deg = 0, progs = 0;
-  const N = QUICK ? 40 : 200, r = series(777);
-  for (let i = 0; i < N; i++) {
-    const P = G.funcDefaults(); P.caos = Math.floor(r() * 101);
-    const b = GEN.generateFuncNovel(P, Math.floor(r() * 1e9), SECS, [], []);
-    want += GEN.PARTS.filter(([p]) => b.P.timbre[p].on).length; dropped += b.f.dropped.length; if (b.f.dropped.length) progs++; if (b.f.steps) deg++;
-  }
-  const rate = dropped / want;
-  check(`FUNC budget over ${N} GENERAR: ${(rate * 100).toFixed(2)} % of ${want} parts left out (${progs} programs), ${deg} went down a tier`, rate < .02);
-}
-
 // 8: "10 seguidos", the panel's own, ten runs a engine: all 45 pairs at 0.20 or more in at least 9 of 10
-for (const eng of ["FUNC", "BYTE", "FLOAT"]) {
+for (const eng of ["BYTE", "FLOAT"]) {
   await tab(eng);
-  if (eng === "FUNC") { await slide("CAOS", 30); }
   const runs = QUICK ? 3 : 10, mins = [];
   for (let k = 0; k < runs; k++) {
     S.recent[eng] = []; S.recentF[eng] = [];
@@ -319,13 +228,6 @@ await tab("WAVE");
   for (let n = 0; n < 4; n++) await press("data-act", "gen");
   check(`WAVE: TABLA A fijada (${G.WAVE_NAMES[A]}) survives four GENERAR`, cur().params.cfg.A === A && cur().terms.find((t) => t.slot === "A").locked);
 }
-await tab("FUNC");
-{
-  const def = cur().terms.find((t) => t.kind === "def");
-  q("data-slot", def.slot).querySelector("[data-term=\"mute\"]").click(); await idle();
-  check(`FUNC: ${def.name} (a definition) has no MUTE or SOLO`, q("data-slot", def.slot).querySelector("[data-term=\"mute\"]").disabled && q("data-slot", def.slot).querySelector("[data-term=\"solo\"]").disabled && !(S.ms.FUNC[def.slot] || {}).mute);
-}
-
 // 10: the history; favorites; both kept after a reload
 await tab("FLOAT");
 await press("data-act", "gen"); const t1 = text(), id1 = cur().id;
@@ -336,13 +238,11 @@ await press("data-act", "fwd");
 check(`history: forward again ("${text().slice(0, 30)}")`, text() === t2);
 await press("data-act", "star");
 check(`★: a favorite of FLOAT listed (${root.querySelectorAll("[data-fav]").length})`, root.querySelectorAll("[data-fav]").length >= 1);
-await tab("FUNC"); await press("data-act", "star"); await tab("FLOAT");
 await sleep(300);
 {
   const r2 = new El("details"), F2 = mountFunc(r2, { ...env, random: series(1) });
-  check(`a reload (localStorage): the tab, the history (${F2.state.hist.FLOAT.list.length}, FUNC ${F2.state.hist.FUNC.list.length}) and the favorites (${F2.state.favs.length}) come back`,
-    F2.state.eng === "FLOAT" && F2.state.hist.FLOAT.list.length === S.hist.FLOAT.list.length && F2.state.hist.FUNC.list.length === S.hist.FUNC.list.length && F2.state.favs.length === S.favs.length && G.textOf(F2.cur()) === t2
-    && G.textOf(F2.state.hist.FUNC.list[F2.state.hist.FUNC.i]) === G.textOf(S.hist.FUNC.list[S.hist.FUNC.i]));
+  check(`a reload (localStorage): the tab, the history (${F2.state.hist.FLOAT.list.length}) and the favorites (${F2.state.favs.length}) come back`,
+    F2.state.eng === "FLOAT" && F2.state.hist.FLOAT.list.length === S.hist.FLOAT.list.length && F2.state.favs.length === S.favs.length && G.textOf(F2.cur()) === t2);
   /* a broken store (or none that can be read): the panel opens with its examples */
   store.set("jiant-byte-gen-v3", "{not json");
   const r3 = new El("details"), F3 = mountFunc(r3, { ...env, random: series(2) });
@@ -355,19 +255,16 @@ await sleep(300);
   store.delete("jiant-byte-gen-v3");
   store.set("jiant-byte-gen-v1", JSON.stringify({ hist: { WAVE: S.hist.WAVE, FUNC: { list: [{ eng: "FUNC", terms: [], params: { style: "GROOVE" } }], i: 0 } }, favs: [], eng: "WAVE" }));
   const r5 = new El("details"), F5 = mountFunc(r5, { ...env, random: series(4) });
-  check(`the v1 store: WAVE's history comes back (${F5.state.hist.WAVE.list.length}), v1's FUNC does not (the example instead)`, F5.state.hist.WAVE.list.length === S.hist.WAVE.list.length && !!F5.state.hist.FUNC.list[0].params.timbre);
+  check(`the v1 store: WAVE's history comes back (${F5.state.hist.WAVE.list.length})`, F5.state.hist.WAVE.list.length === S.hist.WAVE.list.length);
   store.delete("jiant-byte-gen-v1");
   await sleep(300);
 }
 
 // 11: APLICAR lands on the right engine and mode
 const applyTo = async (k, track) => { await tab(k); await chooseTrack(track); await press("data-act", "apply"); await confirm(); return (await parts()).tracks[track]; };
-await tab("FUNC"); await press("data-opt", "RUN al aplicar:2"); await press("data-opt", "TÓNICA (la tecla n):3");
-let p = await applyTo("FUNC", 4);
+let p = await applyTo("BYTE", 4);
 const e0 = emu.ex.web_p_e0();
-check(`FUNC → T5: ${p.engineName} ${p.detail}, ROOT ${emu.ex.web_trk_param(4, e0 + 6, 0, 0)}, the text the generated one`, p.kind === 1 && p.run === 2 && /CUSTOM/.test(p.detail) && emu.ex.web_trk_param(4, e0 + 6, 0, 0) === 3 && p.text === G.textOf(cur()));
-p = await applyTo("BYTE", 4);
-check(`BYTE → T5 (was FUNC): MATH ${p.kindName}, its text "${p.text}"`, p.engineName === "MATH" && p.kind === 4 && !p.float && p.text === text());
+check(`BYTE → T5: MATH ${p.kindName}, its text "${p.text}"`, p.engineName === "MATH" && p.kind === 4 && !p.float && p.text === text());
 p = await applyTo("FLOAT", 3);
 check(`FLOAT → T4: MATH ${p.kindName} (${p.detail})`, p.engineName === "MATH" && p.kind === 4 && p.float === 1 && p.text === text());
 await tab("WAVE"); await press("data-opt", "VELOCIDAD:0.5");
@@ -397,46 +294,12 @@ await tab("BYTE");
   check(`GENERAR after a hand one: the generator again (${cur().fam})`, !cur().hand && !!cur().fam && takes("BYTE", text()));
 }
 
-// (v1.1b12) FUNC's library beside EDITAR's text: its 37 calls listed (B2: y tw fb lg lz ca; dk; SWARM: bt bn bh), a click writes the name and ( at the cursor, a
-// program using them compiled by the firmware and taken by hand
-await tab("FUNC");
-{
-  await press("data-act", "edit");
-  const ta = q("data-edit"), calls = root.querySelectorAll("[data-call]");
-  ta.value = "func{return *.5;}"; ta.selectionStart = ta.selectionEnd = 12;
-  q("data-call", "sw").click(); await idle();
-  check(`EDITAR FUNC: the library listed (${calls.length} calls), a click writes "sw(" at the cursor (${ta.value})`, calls.length === 37 && ta.value === "func{return sw(*.5;}");
-  const on = q("data-bt-sim"), hand = q("data-bt-hand"), info = q("data-bt-info");
-  on.checked = true; on.onchange(); await sleep(300);
-  const t1 = info.textContent;
-  hand.value = "100"; hand.oninput(); await sleep(300);
-  const t2 = info.textContent;
-  on.checked = false; on.onchange(); await sleep(300);
-  check(`EDITAR FUNC: the simulated Bluetooth swarm on (${t1}), the hand holding the first near (${t2}), off (${info.textContent})`,
-    /^[23] cerca/.test(t1) && /100 % \(mano\)/.test(t2) && /apagado/.test(info.textContent));
-  ta.value = "func{let z=ag(0x8888,4);return rf(sw(n+sx(\"0c07\",P*2)),900,.8)*du(z,4,3)*.5;}"; await press("data-act", "use");
-  check(`.. a program with the library's calls compiles in the firmware and is taken by hand`, cur().hand && text().startsWith("func{let z=ag("));
-}
-
 // 12: SOLO / MUTE: ESCUCHAR plays the firmware, the terms that sound; "aplicar lo que suena"
-await tab("FUNC");
-{
-  let k = 0; while (cur().terms.filter((t) => t.kind === "voz").length < 2 && k++ < 8) await press("data-act", "gen");
-  await press("data-act", "play");
-  check(`ESCUCHAR FUNC: the preview instance plays the program (level ${prev.level(22050).toFixed(4)})`, S.playing && prev.level(22050) > 0.001 && previews.some((m) => m.type === "gen-preview" && m.text === text() && m.mode === "FUNC"));
-  const vs = cur().terms.filter((t) => t.kind === "voz");
-  q("data-slot", vs[0].slot).querySelector("[data-term=\"solo\"]").click(); await idle(); await sleep(200);
-  const heard = G.textOf(cur(), G.actFn(cur().terms, S.ms.FUNC)), last = previews.filter((m) => m.type === "gen-preview" && m.text).pop();
-  check(`SOLO ${vs[0].name}: ESCUCHAR plays the program with that part alone (${heard.length} car.), the firmware takes it`, last && last.text === heard && !heard.includes(vs[1].d) && takes("FUNC", heard));
-  q("data-slot", vs[0].slot).querySelector("[data-term=\"solo\"]").click(); await idle();
-  q("data-slot", vs[1].slot).querySelector("[data-term=\"mute\"]").click(); await idle(); await sleep(200);
-  const heard2 = G.textOf(cur(), G.actFn(cur().terms, S.ms.FUNC)), last2 = previews.filter((m) => m.type === "gen-preview" && m.text).pop();
-  check(`MUTE ${vs[1].name}: ESCUCHAR plays the others`, last2 && last2.text === heard2 && !heard2.includes(vs[1].d) && heard2.includes(vs[0].d));
-  q("data-slot", vs[1].slot).querySelector("[data-term=\"mute\"]").click(); await idle();
-}
 await tab("BYTE");
 {
   let k = 0; await press("data-act", "gen"); while (cur().terms.filter((t) => t.kind === "voz").length < 2 && k++ < 10) await press("data-act", "gen");
+  await press("data-act", "play");
+  check(`ESCUCHAR BYTE: the preview instance plays the formula (level ${prev.level(22050).toFixed(4)})`, S.playing && prev.level(22050) > 0.001 && previews.some((m) => m.type === "gen-preview" && m.text === text()));
   const vs = cur().terms.filter((t) => t.kind === "voz");
   q("data-slot", vs[0].slot).querySelector("[data-term=\"solo\"]").click(); await idle(); await sleep(200);
   const heard = G.textOf(cur(), G.actFn(cur().terms, S.ms.BYTE)), last = previews.filter((m) => m.type === "gen-preview" && m.text).pop();
@@ -466,9 +329,6 @@ check(`ENVIAR is off on DRUM-W, saying why ("${q("data-act", "send").getAttribut
   await D.applyKnobsOnDevice(side, 0, k);
   const got = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => emu.ex.web_trk_param(0, e0 + i, 0, 0));
   check(`formula-dev applyKnobsOnDevice: T1 ${W.engineName(emu.ex.web_trk_engine(0, -1))}, its knobs over TRACK_PARAM ${got.join(",")}`, W.engineName(emu.ex.web_trk_engine(0, -1)) === "WAVE" && got.join() === k.e.join());
-  const ft = G.textOf(S.hist.FUNC.list[S.hist.FUNC.i]);
-  await D.applyOnDevice(side, 1, ft, 1, { root: -2 });
-  check(`formula-dev applyOnDevice FUNC (a v2 program) with ROOT -2: T2 FUNC, ROOT ${emu.ex.web_trk_param(1, e0 + 6, 0, 0)}`, emu.ex.web_trk_param(1, e0 + 6, 0, 0) === -2 && W.formulaOf(emu.ex, 1).text === ft);
   const bt = G.textOf(S.hist.BYTE.list[S.hist.BYTE.i]);
   await D.applyOnDevice(side, 2, bt, 0, {});
   check(`formula-dev applyOnDevice BYTE (a v2 family): T3 MATH USER "${W.formulaOf(emu.ex, 2).text}"`, W.formulaOf(emu.ex, 2).text === bt);
@@ -483,12 +343,6 @@ q("data-name").value = "GEN TEST"; await press("data-slot-n", "30"); await press
   const a = W.edServe(emu.ex, [16, 30, 1]), z = a.indexOf(0, 5), nm = String.fromCharCode(...a.slice(5, z));
   check(`GUARDAR WAVE → user preset U31 "${nm}" (engine ${a[4]}): "${S.lastToast}"`, a[3] === 1 && nm === "GEN TEST" && a[4] === 13);
 }
-await tab("FUNC"); await press("data-act", "save");
-check(`GUARDAR on FUNC: the project, with the caveat (presets keep no FUNC program)`, sheetOpen() && /proyecto/.test(root.all((c) => c.tagName === "H3")[0].textContent) && /FUNC: SAVE THE PROJECT/.test(root.all((c) => /gp-pan/.test(c.className))[0].textContent));
-await press("data-choice", "save");
-check(`.. saved: "${S.lastToast}"`, /Proyecto guardado/.test(S.lastToast));
-check(`.. and T${S.track + 1} plays the program saved`, (await parts()).tracks[S.track].text === text());
-
 check(`no errors or warnings logged by the panel (${warned.length})`, warned.length === 0);
 console.log(fails ? `gen panel: ${fails} FAILED` : "gen panel: all passed");
 process.exit(fails ? 1 : 0);

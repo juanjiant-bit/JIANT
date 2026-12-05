@@ -694,6 +694,7 @@ C2_FN static void vx_input(const track_t *t, const int32_t *A, int32_t en_home)
 }
 
 
+#include "eng_alien_ui.c"                       /* (v1.4a1) ALIEN's panel */
 typedef struct { const engine_t *e; void (*f)(const track_t *, const int32_t *, int32_t); } vxe_t;
 static const vxe_t VX_F[] = {{&ENG_HIVE, vx_hive}};   /* (BYTE, flash: MATH WAVE FUNC drawn by ub_draw before it: vx_lofi
                                                          * never reached, out of the segment) */   /* (JIANT BYTE:
@@ -708,6 +709,11 @@ static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h,
     if (trk_eng(t) == ENGI_DRUM) {                      /* (JIANT BYTE) the kit as eight beings (ui_byte.c) */
         (void)cx; (void)cy; (void)s;
         ub_kit(t, A, -1);
+    }
+    else if (e == &ENG_ALIEN) {                         /* (v1.4a1) ALIEN's radio (eng_alien.c al_draw, the second segment) */
+        if (!bt_hw_seg())
+            return 0;
+        al_draw(t, A);
     }
     else if (e == &ENG_INPUT) {                         /* (V10.54) the inputs' meters, SWARM's devices (v1.3b7) */
         if (!bt_hw_seg())

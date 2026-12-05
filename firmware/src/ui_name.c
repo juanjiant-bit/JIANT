@@ -103,7 +103,7 @@ static void name_open(uint32_t kind, uint32_t slot)
     nm.num = nm.key = nm.rep = nm.ferr = nm.fpos = 0;
     b[0] = 0;
     if(kind==NK_FUNC){
-        const char *text=math_func_text(&trk[slot%NTRK],lyr_get(slot));
+        const char *text=lyr_get(slot);
         str_cpy(nm.s,text,sizeof nm.s);nm.len=(uint8_t)str_len(nm.s);nm.cur=0;return;
     }
     if (kind == NK_SONG_SAVE) {

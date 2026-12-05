@@ -513,7 +513,7 @@ static int nav_put(uint32_t sec, const char *nm)
 static int focus_named(uint32_t k)
 {
     const param_desc_t *d = track_desc(TSEL, P_E0 + (k & 7u));
-    return d && d->label && d->label[0] != '-' && d->max > d->min && !((k & 7u) == 7u && TSEL->eng_req == ENGI_DRUMF);   /*
+    return d && d->label && d->label[0] != '-' && d->max > d->min;   /*
                                                          * (v1.3b1: DRUM-F's KIT a load, not a level) */
 }
 static uint32_t focus_k(void)

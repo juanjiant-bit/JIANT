@@ -467,20 +467,24 @@ static __attribute__((noinline)) void func_mod(track_t *t, mod_t *mp, int32_t *o
     }
 }
 static void (*const volatile LIFE_MOD)(track_t *, int32_t *) RAM_RO(life_mod) = life_mod;   /* (mod_begin's RAM copy: its reach) */
+static uint8_t al_on;                                   /* (v1.4a1) eng_alien.c: bit tr, part tr's station layers on it */
+static void al_mod(track_t *t, mod_t *mp, int32_t *off);   /* (eng_alien.c, in the flash) */
+static void (*const volatile AL_MOD)(track_t *, mod_t *, int32_t *) RAM_RO(al_mod_p) = al_mod;
 static __attribute__((noinline)) int mod_begin(track_t *t)
 {
     mod_t *const mp = &MOD;                          /* (0.6.71) this core's */
     const int16_t *p = t->p;
     int32_t lfo, off[NMSLOT + 9u];
     uint32_t k, j, tr = (uint32_t)(t - trk) % NTRK, cl = clay[tr][CL_ON] != 0,
-             fm = t->eng_req == ENGI_FUNC && (fp_kp[tr][2] | fp_kp[tr][4]);   /* (funcmotion) */
+             fm = 0;                                    /* (funcmotion: FUNC retired, v1.4a1) */
     mp->on = 0;
     math_request[(uint32_t)(t-trk)]=0;
     math_request_base[(uint32_t)(t-trk)]=(uint32_t)clamp(t->p[P_E2],0,191)|((uint32_t)clamp(t->p[P_E3],0,127)<<8);
     for (k = 0; k < NMSLOT; k++)
         if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k])
             break;
-    if (k == NMSLOT && !cl && !fm && !((life.rt >> tr) & 1u))   /* (v1.3b6) LIFE's routes on it (life.c life_master) */
+    if (k == NMSLOT && !cl && !fm && !(((life.rt | al_on) >> tr) & 1u))   /* (v1.3b6) LIFE's routes on it (life.c life_master);
+                                                         * (v1.4a1) an ALIEN station's layer */
         return 0;
     lfo = mulq15(t->lfo_val, t->lfo_fade);              /* (the LFO of the block before: track_render ticks it) */
     for (j = k; j < NMSLOT; j++)
@@ -539,6 +543,8 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
         clay_mod(t, mp, off, tr);
     if (fm)
         func_mod(t, mp, off, tr);
+    if ((al_on >> tr) & 1u)                             /* (v1.4a1) ALIEN's station: its sends and MOD on the part's */
+        AL_MOD(t, mp, off);
     if ((life.rt >> tr) & 1u)                           /* (v1.3b6, JIANT FM's LIFE) FILTER TIMBRE STEREO FX: after the slots
                                                          * (the matrix's LIFE on the track in mp->lof), in the flash */
         LIFE_MOD(t, off);
@@ -687,16 +693,13 @@ static int32_t mod_src_turn(int32_t was, int32_t v)
 }
 
 /* Selection policy only: stored IDs and DSP semantics never change here. */
-BTAPP_FN static int mod_dst_ok(const track_t *t, uint32_t d)
+static int mod_dst_ok(const track_t *t, uint32_t d)     /* (v1.4a1: out of the Bluetooth segment, its room) */
 {
     uint32_t e = eng_idx(t->eng_req), k;
     if (d >= MD_N) return 0;
     if (d == MD_CUT) {
     }
     if (d == MD_SHP && e == ENGI_DRUM) return 0;
-    if (e == ENGI_DRUMF && (d == MD_PITCH || d == MD_SHP || d == MD_VIB || d == MD_E1 + 7u))
-        return 0;                                       /* (v1.3b1) DRUM-F: no pitch, no shape, the kit not modulated (its
-                                                         * RUN WAVE ROOT unnamed: below) */
     if (d >= MD_FX1) return ENG_FN(e);                   /* (funcplay) FUNC's GROOVE; (v1.2b2) DRUM-F's */
     if (d >= MD_X1) return d == MD_GAIN && e != ENGI_DRUM;   /* (FORM's own: retired, DRONE CLAY routes the matrix's;
                                                          * gainall: its RATE B's, a synth's GAIN) */

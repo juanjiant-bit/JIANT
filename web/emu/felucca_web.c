@@ -33,7 +33,7 @@
 #ifndef FELUCCA_VERSION
 #define FELUCCA_VERSION "WEB"
 #endif
-#define UG_FUNC 1                        /* (v1.1b12) FUNC USER (usergen_func.c) built here: web_user_piece (not in the device's image yet) */
+
 
 static uint8_t nor[0x100000];            /* the SPI NOR (erased: 0xFF) */
 #define WT_XIP(off) (nor + (off))        /* (v1.3b5) the user wavetables, read in place as through the FM-1's XIP window */
@@ -1084,32 +1084,12 @@ EXPORT const char *web_user_set(uint32_t track, uint32_t a, uint32_t b, uint32_t
     math_poll();
     return math_txt[track];
 }
-/* (v1.1b12) FUNC USER: the whole piece usergen_func.c makes from SEED A, SEED B, MEZCLA, MUTA (part `track`'s knobs),
- * applied (T1.. its parts, the rest muted, the tempo): the parts' count; web_user_bpm its tempo */
-EXPORT uint32_t web_user_piece(uint32_t track, uint32_t a, uint32_t b, uint32_t mez, uint32_t muta)
-{
-    uint32_t k, n = 0;
-    track %= NTRK;
-    trk[track].p[P_E2] = (int16_t)(a % 192u); trk[track].p[P_E3] = (int16_t)(mez & 127u);
-    trk[track].p[P_UGB] = (int16_t)(b % 192u); trk[track].p[P_UGM] = (int16_t)(muta & 127u);
-    ug_piece_apply(track);
-    for (k = 0; k < NTRK; k++) { math_hash[k] = 0; n += !trk[k].p[P_MUTE]; }
-    math_poll();
-    return n;
-}
 EXPORT uint32_t web_user_bpm(void) { return (uint32_t)song.g[G_BPM]; }
 EXPORT char *web_func_buffer(void){return web_func_text;}
 EXPORT uint32_t web_func_error_pos(void){return web_func_pos;}
-EXPORT const char *web_func_get(uint32_t track){track%=NTRK;return math_func_text(&trk[track],lyr_get(track));}
-EXPORT uint32_t web_func_apply(uint32_t track){
-    if(track>=NTRK)return FE_ARGS;
-    web_func_text[255]=0;gq_work_t*w=proj_ws();fvm_err_t err={0,0};
-    uint32_t rc=fvm_compile(&w->cc,FVM_FULL(&w->pg),web_func_text,str_len(web_func_text),&err);
-    if(!rc&&(!w->pg.p.func||w->pg.p.nstate>2u)){rc=FE_STATE;err.pos=0;}
-    web_func_pos=err.pos;if(rc)return rc;
-    track_t*t=&trk[track];song.sel=(uint8_t)track;
-    if(t->eng_req!=ENGI_FUNC){set_engine_of(t,ENGI_FUNC);t->p[P_E0]=4;t->p[P_E2]=80;t->p[P_E3]=0;t->p[P_E4]=64;t->p[P_E5]=64;}   /* (BYTE 0.17: FUNC's own engine) */
-    t->p[P_E1]=RW_FUNC;t->p[P_E7]=0;lyr_set(track,web_func_text);math_hash[track]=0;math_poll();ui.force=1;return 0;
+EXPORT const char *web_func_get(uint32_t track){track%=NTRK;return lyr_get(track);}   /* (v1.4a1: FUNC retired: the part's own text) */
+EXPORT uint32_t web_func_apply(uint32_t track){       /* (v1.4a1) FUNC retired: a func{ } program has no engine to play it */
+    (void)track;web_func_pos=0;return FE_STATE;
 }
 
 /* RUN: mode 0 NOTE, 1 PLAY (the transport's), (func panel) 2 FREE (its own clock, a voice always: the panel's preview);

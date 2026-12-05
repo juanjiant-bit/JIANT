@@ -20,6 +20,7 @@
 #include "eng_input.c"          /* (V10.54) INPUT: the audio input on a track (engine 15) */
 #include "fm4_convert.c"        /* DIGITAL's tables, and its sounds -> FM6 */
 static const engine_t ENG_HIVE;          /* (BYTE 0.17) eng_hive.c, included at voice.c's end (the COMB line is its) */
+static const engine_t ENG_ALIEN;         /* (v1.4a1) eng_alien.c, included at seq.c's end (the COMB line holds its captures) */
 
 /* PHYS (engine 9): retired in TONIC (its 50 KB of voice state went to the song and the drums); SAMPLE (4), GRAIN (8) and
  * SLICE (13): retired in JIANT (core.h eng_gone). The numbers stay reserved, as DIGITAL's: the stores name engines by
@@ -71,15 +72,14 @@ static const engine_t *const ENGINES[NENGINES] RAM_RO(engines) = {
                                   * as MATH; v1.3b7 back, the owner) */
     &ENG_WAVE,                   /* 16: (BYTE) FORM retired (its composer is DRONE CLAY, a sequencer): plays as WAVE */
     &ENG_HIVE,                   /* 17: (BYTE 0.17) HIVE (eng_hive.c, at voice.c's end: its strings in the part's COMB line) */
-    &ENG_FUNC,                   /* 18: (BYTE 0.17) FUNC (eng_lofi.c): MATH's renderer and program slot, WAVE always FUNC;
-                                  * stored as MATH WAVE FUNC (project.c proj_func_in / out: old firmware loads it) */
-    &ENG_DRUMF,                  /* 19: (v1.2b2) DRUM-F (eng_lofi.c): FUNC's machine, drum recipes, four lanes; stored as itself
-                                  * (a firmware before plays it as WAVE: its ENG_LIVE has no 19) */
+    &ENG_ALIEN,                  /* 18: (v1.4a1) ALIEN, the generative radio (eng_alien.c), in FUNC's number (BYTE 0.17 ..
+                                  * v1.3: FUNC, retired; a FUNC part of before is ALIEN: eng_alien.c al_from_func) */
+    &ENG_ALIEN,                  /* 19: (v1.2b2 .. v1.3) DRUM-F, retired in v1.4a1: plays as ALIEN (ENG_LIVE 18) */
 };
 
 /* (JIANT BYTE) the engines that still sound: a retired one's number (a pattern's sound, GEN's pick, an old store) is
  * MATH's, so a part never goes silent and no page of the retired engine opens (ui.c trk_eng, the audio's eng_idx) */
-static const uint8_t ENG_LIVE[NENGINES] RAM_RO(eng_live) = {13, 1, 13, 3, 4, 13, 6, 3, 13, 9, 10, 13, 3, 13, 3, 15, 13, 17, 18, 19};   /* (13: WAVE) */
+static const uint8_t ENG_LIVE[NENGINES] RAM_RO(eng_live) = {13, 1, 13, 3, 4, 13, 6, 3, 13, 9, 10, 13, 3, 13, 3, 15, 13, 17, 18, 18};   /* (13: WAVE) */
 /* a track's engine number as an index (the audio paths: a compare, cheaper than % NENGINES; a bad number: 0) */
 static inline uint32_t eng_idx(uint32_t e) { return ENG_LIVE[e < NENGINES ? e : 0u]; }
 
@@ -93,9 +93,8 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
     ENGI_DRUM,                   /* DRUM (DRUM-X, its formula lanes) */
     ENGI_WAVE,                   /* (JIANT BYTE) WAVE */
     ENGI_LOFI,                   /* MATH (BYTE FLOAT USER) */
-    ENGI_FUNC,                   /* (BYTE 0.17) FUNC: MATH's FUNC recipes, their own pages */
+    ENGI_ALIEN,                  /* (v1.4a1) ALIEN, in FUNC's place (FUNC and DRUM-F retired into it) */
     ENGI_HIVE,                   /* (BYTE 0.17) HIVE */
-    ENGI_DRUMF,                  /* (v1.2b2) DRUM-F: appended */
     ENGI_INPUT,                  /* (v1.3b7) EXT: the audio input and SWARM, back (the owner) */
     /* (JIANT BYTE) retired, their numbers MATH's or WAVE's (ENG_LIVE): WHEEL ADD FM6 PHASE STRING WEST ANIMAL */
 };
@@ -106,8 +105,7 @@ static const uint8_t ENGINE_PC_ORDER[NENG_SHOWN] = {
     ENGI_LOFI, ENGI_DRUM,        /* (JIANT BYTE: every engine of JIANT FM's out but DRUM-X; MATH's place kept first) */
     ENGI_WAVE,                   /* (JIANT BYTE) WAVE: after the rest */
     ENGI_HIVE,                   /* (BYTE 0.17) HIVE: appended */
-    ENGI_FUNC,                   /* (BYTE 0.17) FUNC: appended */
-    ENGI_DRUMF,                  /* (v1.2b2) DRUM-F: appended */
+    ENGI_ALIEN,                  /* (v1.4a1) ALIEN: in FUNC's place (DRUM-F's gone) */
     ENGI_INPUT,                  /* (v1.3b7) EXT: appended */
 };
 
@@ -216,7 +214,8 @@ static uint32_t math_hash[NTRK];
 #define MATH_PUBLISH_LOCK() ((void)0)
 #define MATH_PUBLISH_UNLOCK() ((void)0)
 #endif
-static void func_b_poll(gq_work_t *w);                  /* (funcplay.c: FUNC's layer B) */
+static void al_poll(gq_work_t *w);                      /* (v1.4a1: eng_alien.c, the main loop's ALIEN work) */
+static void al_from_func(track_t *t);                   /* (v1.4a1: eng_alien.c, a FUNC / DRUM-F part as ALIEN) */
 /* (c1fault) what the audio asked for (eng_lofi.c fvm_want): each compiled here and published whole, the slot's id
  * last; a failure (or more states than its slot keeps) published silent, as the audio did. A request changed while
  * it compiled is taken at the next pass */
@@ -262,18 +261,12 @@ static void math_poll_ws(gq_work_t *w)
     for(uint32_t offset=0;offset<NTRK;offset++){
         uint32_t tr=(cursor+offset)%NTRK;
         track_t*t=&trk[tr];const char*lt=lyr_txt[tr];
-        uint32_t seed,band,h=0,k,var,request=math_request[tr],func=t->p[P_E1]==RW_FUNC,rc,lazy=0;char text[256];
-        if(func&&t->eng_req==ENGI_LOFI){              /* (BYTE 0.17) MATH WAVE FUNC (a store's, the editor's): FUNC's */
-            t->eng_req=ENGI_FUNC;t->preset=(uint8_t)(func_form(t)?func_form(t)-1u:0u);func_neutral(t);}
-        func=ENG_FN(t->eng_req);                       /* (v1.2b2: DRUM-F its recipes as FUNC's) */
-        if(func)t->p[P_E1]=RW_FUNC;                    /* (its WAVE fixed: FUNC whatever wrote it) */
-        else if(eng_idx(t->eng_req)!=ENGI_LOFI||t->p[P_E1]!=RW_USER)continue;
-        if(func){if(t->p[P_E0]<4){t->p[P_E0]=5;t->p[P_SUS]=127;}
-            k=func_form(t);                            /* (cpufix: a recipe's, BANK's: its number, not its text unpacked
-                                                         * every pass, fvm_bank.c's block, the main loop's time: once
-                                                         * when it compiles) */
-            if(k)lazy=k==FUNC_BANK?0x100u|func_bank_f(t,0):k;else lt=math_func_text(t,lt);}
-        if(!func&&math_is_func(lt))lt=""; /* keep FUNC text, generate a normal USER program */
+        uint32_t seed,band,h=0,k,var,request=math_request[tr],rc;char text[256];
+        if(t->p[P_E1]==RW_FUNC&&t->eng_req==ENGI_LOFI){   /* (v1.4a1) MATH WAVE FUNC (a store's, the editor's): FUNC
+                                                         * retired, the part ALIEN's (eng_alien.c al_from_func) */
+            al_from_func(t);continue;}
+        if(eng_idx(t->eng_req)!=ENGI_LOFI||t->p[P_E1]!=RW_USER)continue;
+        if(math_is_func(lt))lt=""; /* keep FUNC text, generate a normal USER program */
         seed=(uint32_t)clamp(t->p[P_E2],0,191);var=(uint32_t)clamp(t->p[P_E3],0,127);
         /* A route removal is restored on the next UI frame; pending values are
          * coalesced, not queued. The saved parameters/text are never rewritten. */
@@ -282,16 +275,13 @@ static void math_poll_ws(gq_work_t *w)
             (t->p[P_M1DST+k*3u]==PD_E1+2||t->p[P_M1DST+k*3u]==PD_E1+3))routed=1;
         if(!routed||math_request_base[tr]!=(seed|(var<<8)))request=0;
         if(request&0x80000000u){seed=request&255u;var=(request>>8)&127u;}
-        if(func){seed=var=request=0;}
         band=(uint32_t)clamp(t->p[P_CAOS],0,127)/43u;
-        if(func)band=255;
-        if(lazy)h=0x9E3779B9u*lazy;else for(k=0;lt[k]&&k<255u;k++)h=h*31u+(uint8_t)lt[k];
-        if(!func&&!lt[0])h=h*31u+(uint32_t)(uint16_t)t->p[P_UGB]*65537u+(uint16_t)t->p[P_UGM];   /* (v1.1b12) USER's knobs */
-        if(math_seed[tr]==(int16_t)seed&&math_band[tr]==band&&math_hash[tr]==(h|(lazy||lt[0]!=0))&&math_var[tr]==var&&(lofi_prg_id[tr]&0x400u))continue;
+        for(k=0;lt[k]&&k<255u;k++)h=h*31u+(uint8_t)lt[k];
+        if(!lt[0])h=h*31u+(uint32_t)(uint16_t)t->p[P_UGB]*65537u+(uint16_t)t->p[P_UGM];   /* (v1.1b12) USER's knobs */
+        if(math_seed[tr]==(int16_t)seed&&math_band[tr]==band&&math_hash[tr]==(h|(lt[0]!=0))&&math_var[tr]==var&&(lofi_prg_id[tr]&0x400u))continue;
         if((request&0x80000000u)&&(lofi_prg_id[tr]&0x400u)&&
             (used||(uint32_t)(fm1_ms-auto_ms[tr])<32u||(uint32_t)(fm1_ms-budget_ms)<16u))continue;
-        if(lazy)lt=math_func_text(t,lt);
-        if(lt[0]){for(k=0;lt[k]&&k<(func?255u:63u);k++)text[k]=lt[k];text[k]=0;}   /* (v1.1b12: as written, FIJAR's; fvm_move the editor's alone) */
+        if(lt[0]){for(k=0;lt[k]&&k<63u;k++)text[k]=lt[k];text[k]=0;}   /* (v1.1b12: as written, FIJAR's; fvm_move the editor's alone) */
         else{                                        /* (v1.1b12) USER: the mixed seeds (usergen.c; VAR is MEZCLA; the
                                                       * old generator's place), a sawtooth when nothing passes its judge */
             ug_kn_t kn;ug_knobs(tr,seed,var,&kn);
@@ -307,14 +297,14 @@ static void math_poll_ws(gq_work_t *w)
         memcpy(instructions,w->pg.ins,w->pg.p.n*sizeof *instructions);
         *destination=w->pg.p;destination->ins=instructions;destination->cap=FVM_MAXINS;
         uint32_t copy=k<63u?k:63u;memcpy(math_txt[tr],text,copy);math_txt[tr][copy]=0;math_ty[tr]=destination->ty;
-        math_var[tr]=(uint8_t)var;math_seed[tr]=(int16_t)seed;math_band[tr]=(uint8_t)band;math_hash[tr]=(h|(lazy||lt[0]!=0));
+        math_var[tr]=(uint8_t)var;math_seed[tr]=(int16_t)seed;math_band[tr]=(uint8_t)band;math_hash[tr]=(h|(lt[0]!=0));
         math_ver[tr]++;lofi_prg_id[tr]=(uint16_t)(0x400u|math_ver[tr]);
         duck_sk=(uint8_t)((duck_sk&~(1u<<tr))|(uint32_t)!!(destination->lib&FL_DUCK)<<tr);   /* (dk(): fx.c's DUCK) */
         MATH_PUBLISH_UNLOCK();
         if(request&0x80000000u){used=1;auto_ms[tr]=budget_ms=fm1_ms;}
     }
     cursor=(uint8_t)((cursor+1u)%NTRK); /* fair coalescing: <=31 rebuilds/s per track, <=62/s total */
-    func_b_poll(w);
+    al_poll(w);                                         /* (v1.4a1) ALIEN: its stations built, its music compiled */
     fvm_serve(w);
 }
 

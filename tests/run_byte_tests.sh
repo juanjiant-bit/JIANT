@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 OUT=build/byte-check
 mkdir -p "$OUT"
 python3 -c 'import tools.build as b; b.generate()' > "$OUT/generate.log"
-for test in fvm fvm_bank mathtime math_morph funclib harmony funcbeat funcbeat_ui func_music funcsong funcengine funcmotion funcsmooth funcbank drumf byte wave waveframes wave_click life_byte life_fm life_sound life_extreme byte_generation song_generator fuga drumw hive voice_limit euclid_mel byte_myloop byte_controls byte_automation form clay_engines image nav punchseq punchfx modnames step_ramp uipush chorus_mix dist_noise gain key_trk drift resync relief c1stack gen_radio part_state arp_grid gen_port cpu3 visgen loopq backup studio ott gate_fx boot_bz usergen swarm ext wavetable wavetable_play; do
+for test in fvm fvm_bank mathtime math_morph harmony func_music alien byte wave waveframes wave_click life_byte life_fm life_sound life_extreme byte_generation song_generator fuga drumw hive voice_limit euclid_mel byte_myloop byte_controls byte_automation form clay_engines image nav punchseq punchfx modnames step_ramp uipush chorus_mix dist_noise gain key_trk drift resync relief c1stack gen_radio part_state arp_grid gen_port cpu3 visgen loopq backup studio ott gate_fx boot_bz usergen swarm ext wavetable wavetable_play; do
     echo "BYTE: $test"
     # ui_test.c still contains unused helpers for retired FM engines. GCC 14+
     # diagnoses their declarations; they are eliminated from these host checks.
@@ -44,10 +44,8 @@ if command -v valgrind > /dev/null 2>&1; then   # (cpu3) the owner's project: ea
 else
     echo "BYTE: cpu3 timing skipped (no valgrind)"
 fi
-python3 tools/usergen_pack.py --check   # (v1.1b12) FUNC USER's packed templates as tools/usergen_func.txt makes them
 python3 tests/life_sound_test.py
 python3 tests/life_extreme_test.py
-python3 tests/funcsong_test.py
 python3 tests/font_pack_test.py
 python3 tests/text_spacing_test.py build/gen/ui_fonts.h
 python3 tests/layout_packing_test.py

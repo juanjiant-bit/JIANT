@@ -80,7 +80,7 @@ static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", 
 #define PN_MDST "OFF\0" "PITCH\0" "CUT\0" "SHP\0" "AMP\0" "PAN\0" "DIST\0" "CHO\0" "DLY\0" "REV\0" "L.RATE\0" "L.PIT\0" "E1\0" "E2\0" "E3\0" "E4\0" "E5\0" "E6\0" "E7\0" "E8\0" "CLIP\0" "PNCH\0" "D.TIM\0" "D.FB\0" "D.TON\0" "D.MIX\0" "R.SIZ\0" "R.DMP\0" "C.RAT\0" "C.DEP\0" "F.CUT\0" "LEVEL\0" "LIFE\0" "M1 AMT\0" "M1 DEC\0" "M2 AMT\0" "M2 DEC\0" "M3 AMT\0" "M3 DEC\0" "GAIN\0" "M4 DEC\0" "DENS\0" "SWING\0" "CMPLX\0" "RANGE\0"   /* (funcplay) FUNC's GROOVE */   /* (BYTE 0.17: FORM's modulators, mod.c FORM_XDST) */   /* (0.7.0) the FX buses'
                                                          * globals (DELAY TIME FDBK TONE MIX, REVERB SIZE DAMP, CHORUS RATE
                                                          * DEPTH): mod.c macro_master, fx.c GFX() */
-#define PN_ENGNAME "ANALOG\0" "-\0" "PHASE\0" "MATH\0" "-\0" "VOICE\0" "-\0" "WHEEL\0" "STRING\0" "-\0" "DRUM\0" "WEST\0" "FM6\0" "ADD\0" "ANIMAL\0" "EXT\0" "FORM\0" "HIVE\0" "FUNC\0" "DRUM-F\0"   /* (JIANT: SAMPLE 4, GRAIN 8, SLICE 13 retired; 0.8.3 ANIMAL;
+#define PN_ENGNAME "ANALOG\0" "-\0" "PHASE\0" "MATH\0" "-\0" "VOICE\0" "-\0" "WHEEL\0" "STRING\0" "-\0" "DRUM\0" "WEST\0" "FM6\0" "ADD\0" "ANIMAL\0" "EXT\0" "FORM\0" "HIVE\0" "ALIEN\0" "DRUM-F\0"   /* (JIANT: SAMPLE 4, GRAIN 8, SLICE 13 retired; 0.8.3 ANIMAL;
                                                          * 0.9.9-snd5 STRING ADD; V10.7.36 WEST, NOISE's 11) */
 #define PN_DKEYMODE "CLASSIC\0" "EXTENDED\0"
 #define PN_TRKS "4\0" "6\0"
@@ -367,7 +367,7 @@ static const param_desc_t GP[G_COUNT] = {
 };
 
 static const param_desc_t LOFI_RTRG = {"RTRG", F_ONOFF, 0, 1, 1, 0};
-#define MATH_SPEED (FUNC_PX[16])                        /* (v1.1b12 speed) SPEED (MATH's, FUNC's: fp_kp[FK_SPEED]) */   /* (0.6.12) P_LRTRG on a MATH track (V10.6d: ON its default) */
+#define MATH_SPEED MATH_SPEED_D                         /* (v1.1b12 speed) SPEED (MATH's: fp_kp[FK_SPEED]) */   /* (0.6.12) P_LRTRG on a MATH track (V10.6d: ON its default) */
 static const param_desc_t TRK_CHANCE = {"CHANCE", F_PCTINV, 0, 127, 0, 0};   /* (0.6.37) P_TCHAN: 0 = 100 % */
 static const param_desc_t MORPH_DESC = {"MORPH", F_PCT, 0, 127, 0, 0};   /* (0.6.45) P_MORPH */
 static const param_desc_t CLEN_DESC = {"C.LEN", F_STEPS, 0, 64, 0, 0};   /* (0.6.47) P_CLEN (funcmotion, flash: its 65 names
@@ -424,8 +424,6 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
     const engine_t *en = ENGINES[eng_idx(t->eng_req)];   /* (filters2: once) */
     if (id == MOT_DJF)                                /* (0.9.1) a DJ FILTER record (motion.c): the global's */
         return &GP[G_DJF];
-    if (en == &ENG_DRUMF && drumf_pdesc(id))          /* (v1.2b2) DRUM-F's lanes and FEEL, in slots of its own */
-        return drumf_pdesc(id);
     if (en == &ENG_HIVE) {                            /* (v1.1b9) its STRIKE TUNE TIME HOLD */
         uint32_t k;
         for (k = 0; k < 4u; k++)
@@ -455,8 +453,6 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         ab = *lofi_desc(t, 2u); ab.label = "ALGO B";
         return &ab;
     }
-    if ((en == &ENG_FUNC || en == &ENG_DRUMF) && func_pdesc(id))   /* (funcplay) FUNC's GROOVE and LAYERS (core.h P_FDEN ..) */
-        return func_pdesc(id);
     if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
         const engine_t *e = en;
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
@@ -496,10 +492,6 @@ static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
     if (id == P_GAIN && e == ENGI_FORM)                 /* (gainall) a FORM part's RATE B there (eng_form.c P_FRB), as stored */
         return &HUM_DESC[2];
-    if (e == ENGI_DRUMF && drumf_pdesc(id))           /* (v1.2b2) DRUM-F's own */
-        return drumf_pdesc(id);
-    if (ENG_FN(e) && func_pdesc(id))                  /* (funcplay) DENSITY RANGE bipolar: a FUNC part's ranges */
-        return func_pdesc(id);
     return id >= P_E0 ? &ENGINES[e]->edit[id - P_E0] : &TP[id];
 }
 /* (V10.6z4) the default a store (projects, user presets) leaves out or fills in: GATE's 50 % as every store before
@@ -674,6 +666,10 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
     if (d == &LOFI_LOOPQ && v <= 8) {                   /* (loopq) MATH's LOOP in SYNC: the song's division */
         str_cpy(val, str_nth(N_LOOPQ, v < 0 ? 0 : v), 6);
         fmt_named = 1;
+        return;
+    }
+    if (d == &ENG_ALIEN.edit[0]) {                      /* (v1.4a1) ALIEN's DIAL: 87.5 .. 113.0, its MHz */
+        fmt_fix(val, 875 + (v + 128), 1);
         return;
     }
     if (d == &MATH_SPEED) {                             /* (v1.1b12 speed) 1/256 .. 1/8 .. .71 .. 1 .. 1.41 .. 16, X */
@@ -1177,8 +1173,8 @@ static const page_t PAGES[] = {
     /* (BYTE 0.17) FUNC's EDIT 1 and EDIT 2 (ui.c page_visible: its alone, the others' not), named RECIPE and KNOBS (its
      * page_title, params.c PG_TI): FORM (rule 4: the page that picks picks with KNOB 1) RUN ROOT and the filter's
      * CUT; A B C D by FORM's names */
-    {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E7, P_E0, P_E6, ID_FM0 + 4u}},   /* (func-rate: RATE, was the FILTER's CUT) */
-    {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E2, P_E3, P_E4, P_E5}},
+    {"", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E7, P_E0, P_E6, 0xFF}},   /* (v1.4a1: FUNC retired, the rows kept untitled) */
+    {"", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E2, P_E3, P_E4, P_E5}},
     /* (waveframes) WAVE's: UNISON (VOICES WIDTH BLEND, DETUNE again), FRAMES (SMOOTH STEP, WSEQ; WSEQ's RATE; CAOS), WSEQ
      * (the STEP MOD lane as frames: the step, its FRAME, LEN, GLIDE) */
     {"UNISON", FAM_EDIT, SC_TRACK, GR_NONE, {P_MORPH, P_DXIMG, P_LRTRG, P_E6}},
@@ -1188,11 +1184,11 @@ static const page_t PAGES[] = {
                                                          * TIME (ui.c page_visible: its alone; hive2's TOUCH row) */
     /* (funcplay) FUNC's GROOVE (every recipe's DENSITY SWING COMPLEX RANGE) and LAYERS (a second recipe: FORM B, BLEND,
      * the keys'), its alone (ui.c page_visible) */
-    {"GROOVE", FAM_EDIT, SC_TRACK, GR_NONE, {P_FDEN, P_FSWG, P_FCPX, P_FRNG}},
-    {"EXTRA", FAM_EDIT, SC_TRACK, GR_NONE, {P_FFB, ID_FP0, ID_FP0 + 1u, ID_FM0 + 9u}},   /* (v1.1b12 speed: KNOB 4 SPEED,
+    {"", FAM_EDIT, SC_TRACK, GR_NONE, {P_FDEN, P_FSWG, P_FCPX, P_FRNG}},   /* (v1.4a1: FUNC retired, untitled) */
+    {"", FAM_EDIT, SC_TRACK, GR_NONE, {P_FFB, 0xFF, 0xFF, 0xFF}},   /* (v1.1b12 speed: KNOB 4 SPEED,
                                                          * free, on RATE's grid) */
-    {"MOTION", FAM_EDIT, SC_TRACK, GR_NONE, {ID_FM0, ID_FM0 + 1u, ID_FM0 + 2u, ID_FM0 + 3u}},   /* (funcmotion) its alone */
-    {"LAYER", FAM_EDIT, SC_TRACK, GR_NONE, {ID_FM0 + 5u, ID_FM0 + 6u, ID_FM0 + 7u, ID_FM0 + 8u}},   /* (func-rate) B's LEVEL
+    {"", FAM_EDIT, SC_TRACK, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (v1.4a1: FUNC's MOTION, LAYER B retired) */
+    {"", FAM_EDIT, SC_TRACK, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (func-rate) B's LEVEL
                                                          * TONE OCT RATE, its alone */
     {"OTT", FAM_FX, SC_TRACK, GR_NONE, {ID_OT0, ID_OT0 + 1u, ID_OT0 + 2u, ID_OT0 + 3u}},   /* (BYTE ott) the track's two-band
                                                          * up / down compressor (FX's TRACK, after AUTO PAN; last: the rows'
@@ -1203,15 +1199,6 @@ static const page_t PAGES[] = {
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E5, P_E3, P_E7}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_HVTCH, P_E4, P_E6, P_HVHOLD}},
     {"MOTION", FAM_EDIT, SC_TRACK, GR_NONE, {P_LRATE, P_LD_SHP, P_LD_FLT, P_ED_FLT}},
-    /* (v1.2b2) DRUM-F's own pages (ui.c page_visible: its alone), after the rows before (their indices kept); (v1.3b1, the
-     * owner's approved five) KIT (its engine's EDIT 1: the kit, the steps' DIV and SWING, HUMAN), SOUND (the sound a key
-     * picked, its LEVEL TUNE DECAY SWEEP / SNAP / METAL: eng_lofi.c drumf_sound), GROOVE (FILL, the steps' CHANCE, ACCENT, COLOR),
-     * BREAK (CHAOS, the formula's time broken: GLITCH's code; COMPLEX), MORE (CRUSH, GAIN: its PLAY tab) */
-    {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E7, P_SDIV, P_SSWING, P_KEY}},
-    {"SOUND", FAM_EDIT, SC_TRACK, GR_NONE, {ID_DS0, ID_DS0 + 1u, ID_DS0 + 2u, ID_DS0 + 3u}},
-    {"GROOVE", FAM_EDIT, SC_TRACK, GR_NONE, {P_FRNG, P_TCHAN, ID_FM0 + 6u, ID_FM0 + 3u}},   /* (ACCENT: B TONE's; COLOR: MOTION's) */
-    {"BREAK", FAM_EDIT, SC_TRACK, GR_NONE, {P_AHOLD, P_FCPX, 0xFF, 0xFF}},
-    {"MORE", FAM_EDIT, SC_TRACK, GR_NONE, {ID_CRU, 0xFF, 0xFF, P_GAIN}},
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
 #define STAGE_PAGE(pg) (FELUCCA_ENVX && (pg)->graph == GR_STAGE)   /* (V10.7.32: ENV > STAGE out, core.h) */
@@ -1327,18 +1314,13 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return eu_desc(id - ID_EU0, valp);
     if (id >= ID_SC0 && id < ID_SC0 + 4u)            /* (V10.25) SCENE's */
         return sc_desc(id - ID_SC0, valp);
-    if (id - ID_FP0 < 2u || id - ID_FM0 < 10u)            /* (funcplay) LAYERS' BLEND and KEYS (mod.c fp_kp); MOTION's;
-                                                         * (func-rate) RATE, LAYER B's */
-        return func_view(id - (id < ID_FP0 ? ID_FM0 - 2u : ID_FP0), valp);
+    if (id == ID_FM0 + 9u) {                            /* (v1.1b12 speed) MATH's SPEED (fp_kp's; FUNC's other views
+                                                         * retired with it, v1.4a1) */
+        *valp = &fp_kp[song.sel % NTRK][FK_SPEED];
+        return &MATH_SPEED;
+    }
     if (id >= ID_CL0 && id <= ID_CL0 + CL_KEYS)          /* (BYTE) DRONE CLAY's (clay.c clay_page_desc) */
         return clay_page_desc(TSEL, id - ID_CL0, valp);
-    if (id - ID_DS0 < 4u)                               /* (v1.3b1) DRUM-F's SOUND: the picked sound's */
-        id = drumf_sound(TSEL, id - ID_DS0);
-    if (TSEL->eng_req == ENGI_DRUMF && (id == P_POFS || (id < 16u && (0xA0C0u >> id & 1u)))) {   /* (v1.3b1) DRUM-F: no
-                                                         * PITCH (ENV's, LFO's, the steps'), no SHAPE: none there */
-        *valp = 0;
-        return 0;
-    }
     *valp = &TSEL->p[id];
     if (id == P_APRATE && TSEL->p[P_APSYNC])         /* (0.6.9) AUTO PAN on the tempo: a division */
         return &AP_BEAT;

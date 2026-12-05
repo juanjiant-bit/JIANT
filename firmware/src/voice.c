@@ -302,7 +302,8 @@ static __attribute__((noinline)) void fn_pm(uint32_t ti, int32_t *out, uint32_t 
     int16_t *b = comb_buf[ti];
     uint32_t w = comb_w[ti], i, ph = s->clk;
     int32_t dd, y;
-    if (trk[ti].engine == ENGI_HIVE) {                  /* (BYTE 0.17) the line is HIVE's strings: METAL dry */
+    if (trk[ti].engine == ENGI_HIVE || trk[ti].engine == ENGI_ALIEN) {   /* (BYTE 0.17) the line is HIVE's strings, (v1.4a1)
+                                                         * ALIEN's captures: METAL dry */
         fnb[ti].pmon = 0;
         return;
     }
@@ -348,7 +349,7 @@ static __attribute__((noinline)) int32_t fn_voice(const track_t *t, int32_t p16,
 {
     const int16_t *p = t->p;
     const engine_t *e = ENGINES[t->engine];
-    if (e == &ENG_DRUM || e == &ENG_DRUMF)          /* (v1.2b2: DRUM-F's KEY slots its lanes') */
+    if (e == &ENG_DRUM)
         return cut;
     if (((p[P_FDRV] & p[P_FKEY]) < 127 || KT_NOTE(p)) && !tf_on[ti])
         tf_on[ti] = 2;
@@ -479,7 +480,8 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
                                                          * ANALOG, whose own filter returned above but for LP24) */
     tsvf_t c;
     if (FT_IS_COMB(ft)) {
-        if (t->engine == ENGI_HIVE)                     /* (BYTE 0.17) HIVE's strings are this line (eng_hive.c): */
+        if (t->engine == ENGI_HIVE || t->engine == ENGI_ALIEN)   /* (BYTE 0.17) HIVE's strings are this line (eng_hive.c), (v1.4a1)
+                                                         * ALIEN's captures (eng_alien.c): */
             return;                                     /* its COMB dry, the strings the comb */
         if (!tf_cmb[ti]) {                              /* (0.6.81) in: its line cleared (the last time's, stale) */
             memset(comb_buf[ti], 0, sizeof comb_buf[ti]);
@@ -1960,11 +1962,8 @@ static volatile uint8_t asleep_hit;                     /* (0.6.28) a note went 
  * the formula's own (seq.c func_song_tick), stopped a key sounds it as NOTE; the keys and the track's steps (func_seq: seq_tick's, recorded as ever) its
  * pitch, the voice struck anew at each, the formula on where the song is; only the formula's own (func_seq 2) a voice */
 static uint8_t func_pitch[NTRK],func_seq;
-static int df_note(track_t *t, uint32_t note, uint32_t vel);   /* (funcplay.c) */
 static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
 {
-    if(t->eng_req==ENGI_DRUMF&&func_seq!=2u&&!t->p[P_MUTE]&&df_note(t,note,vel))return;   /* (v1.3b1) DRUM-F: a note strikes
-                                                         * its sound (its formula's own voice aside) */
     if(((func_song(t)&&song.playing)||func_free(t))&&func_seq!=2u){func_pitch[(uint32_t)(t-trk)%NTRK]=(uint8_t)note;return;}
     uint32_t any = 0, i, mode = trk_vmode(t);
     if ((uint32_t)(t - trk) >= trk_live && !t->p[P_MUTE]) {
@@ -2609,7 +2608,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 }
 
 /* (waveframes) eng_wave.c's frames: in the part's COMB line (comb_buf) while nothing else plays it (COMB, METAL, HIVE) */
-static int wf_line_busy(uint32_t tr) { return tf_cmb[tr] || fnb[tr].pmon || trk[tr].engine == ENGI_HIVE; }
+static int wf_line_busy(uint32_t tr) { return tf_cmb[tr] || fnb[tr].pmon || trk[tr].engine == ENGI_HIVE || trk[tr].engine == ENGI_ALIEN; }
 /* .. how far POS can move from base (Q8) this block: the LFO, ENV and the matrix's SHAPE, each at its whole depth (the
  * matrix on POS itself, DRONE CLAY, WSEQ: anywhere); 1 when MIX can move (the matrix or CLAY on it) */
 static int wf_span(const track_t *t, int32_t base, uint32_t full, int32_t *lo, int32_t *hi)

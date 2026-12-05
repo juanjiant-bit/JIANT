@@ -113,8 +113,8 @@ def generate():
              GEN / "dice_bars.h", GEN / "gen_bass.h"],   # (0.9.7)
             [tools / "gen_help_z.py", FW / "src" / "clay.c", GEN / "clay_how.h"],   # (funcbank, flash) CLAY_HOW packed
             [tools / "gen_help_z.py", GEN / "text_z.h", FW / "src" / "ui_input.c", "KNOB_HINT", FW / "src" / "ui_input.c",
-             "MSRC_FULL", FW / "src" / "ui_input.c", "MDST_FULL", FW / "src" / "eng_lofi.c", "FUNC_TIPS_S",
-             FW / "src" / "ui_draw.c", "HELP_S", FW / "src" / "eng_lofi.c", "FUNC_PXT", FW / "src" / "ui_byte.c", "FK_T"]]   # (v1.1b1, VIS's room) the UI's longest texts packed the same way
+             "MSRC_FULL", FW / "src" / "ui_input.c", "MDST_FULL",
+             FW / "src" / "ui_draw.c", "HELP_S"]]   # (v1.4a1: FUNC's tips, GROOVE's and its keys' words retired)   # (v1.1b1, VIS's room) the UI's longest texts packed the same way
     procs = [subprocess.Popen([sys.executable, *map(str, c)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True) for c in cmds]
     failed = []
@@ -244,7 +244,7 @@ HOT_FNS = ("mix_block", "mix_part_m0", "fx_run0",
            # (devcpu2) the leveler (every block, the master's), the matrix's KEYS shapes, DRUM-X's fall
            # (each nearly whole, every block): in the room of dist_shape (DIST AMP's only), fx_glide (core 1's) and
            # trackgen_ok
-           "lev_block", "kx_shape", "dx_fall", "math_music_cost",
+           "lev_block", "kx_shape", "dx_fall",
            # (devcpu2) a part's FILTER (tf_run), MATH's BYTE / FLOAT voice (lofi_render), the LFO's wave, core 1's parts
            # into the mix: in the room of the buses' rarer code above (core 1 has the time)
            "tf_run", "lofi_render", "lfo_wave", "mc_join",
@@ -268,8 +268,8 @@ HOT_LO = (
     "voice_half", "voice_soft", "mod_voice", "track_filter", "autopan", "part_gain",
     # DRUM-W (the owner's T2): its kit's render, body, modulators, envelopes, mix, sides, amp; DRUM-X's FX
     "drum_render", "dw_body", "dw_mods", "drum_env", "drum_mix", "drum_side_of", "drum_amp", "dx_run_fx", "kx_block",
-    # FUNC (the owner's T1): its render, its block, its descriptors and acts; the formulas' block interpreter
-    "lofi_func_render", "fvm_func_block", "func_act", "func_mod", "func_scl", "fn_track", "fn_color_blk",
+    # (v1.4a1: FUNC retired, its render and acts gone) the formulas' block interpreter
+    "fvm_func_block",
     "fl_run", "fvm_blk_op", "fvm_op2", "fvm_want",   # (cpufix: func_desc lofi_desc, a value's change alone, in the flash)
     # WAVE's part (the GEN songs' WAVE parts on core 0)
     "wave_part")
@@ -968,6 +968,7 @@ C2_GATES = {
     "sw_ui_knob": "ui_dx.c: EDIT > SWARM's knobs (sw_ui_knob_bt, v1.3b7) after bt_hw_seg()",
     "sw_ui_cards": "ui_dx.c: EDIT > SWARM's cards (sw_ui_cards_bt, v1.3b7) after bt_hw_seg()",
     "vx_draw": "ui_engvis.c: EXT's meters and SWARM's devices (vx_input, v1.3b7) after bt_hw_seg(), else none drawn",
+    "al_poll": "eng_alien.c: (v1.4a1) ALIEN's stations (al_gen) after bt_hw_seg(), else none made",
 }
 
 

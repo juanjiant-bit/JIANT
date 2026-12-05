@@ -330,9 +330,6 @@ static void test_defaults(void)
         good &= t->p[P_KEY] == LK_LOCK && t->p[P_LRTRG] == 1;
     }
     ok(good, "every MATH factory preset loads TIME LOCK (and RTRG ON, as before)");
-    set_engine_of(t, ENGI_FUNC);
-    apply_preset_to(t, 3);
-    ok(t->p[P_FFB] == 0, "a FUNC preset: its FORM B (TIME's slot) as written, 0");
     set_engine_of(t, ENGI_WAVE);
     apply_preset_to(t, 0);
     ok(t->p[P_KEY] >= 0, "a WAVE preset: its FRAMES (TIME's slot) its own (%d)", t->p[P_KEY]);
@@ -353,7 +350,7 @@ static void test_page(void)
     track_t *t = TSEL;
     const param_desc_t *d;
     uint32_t i, pg = NPAGES, vis[4] = {0}, e;
-    static const uint32_t ENG4[4] = {ENGI_LOFI, ENGI_WAVE, ENGI_FUNC, ENGI_DRUM};
+    static const uint32_t ENG4[4] = {ENGI_LOFI, ENGI_WAVE, ENGI_ALIEN, ENGI_DRUM};
     quiet_all();
     for (e = 0; e < 4u; e++) {
         set_engine_of(t, ENG4[e]);
@@ -361,7 +358,7 @@ static void test_page(void)
         for (i = 0; i < NPAGES; i++)
             if (PAGES[i].fam == FAM_EDIT && str_eq(PAGES[i].title, "TIME") && page_visible(i)) { vis[e] = 1; pg = i; }
     }
-    ok(vis[0] && !vis[1] && !vis[2] && !vis[3], "EDIT > TIME: MATH's alone (WAVE %u FUNC %u DRUM %u)", vis[1], vis[2], vis[3]);
+    ok(vis[0] && !vis[1] && !vis[2] && !vis[3], "EDIT > TIME: MATH's alone (WAVE %u ALIEN %u DRUM %u)", vis[1], vis[2], vis[3]);
     ok(pg < NPAGES && PAGES[pg].id[0] == P_KEY && PAGES[pg].id[1] == P_LRTRG && PAGES[pg].id[2] == P_CAOS,
        "EDIT > TIME: KNOB 1 TIME, KNOB 2 RTRG, KNOB 3 CAOS");
     set_engine_of(t, ENGI_LOFI);
@@ -381,11 +378,6 @@ static void test_page(void)
        str_eq(desc_nm(d, 1), "SYNC") && str_eq(desc_nm(d, 2), "FIJO"), "TIME: LOCK KEY SYNC FIJO (-1 .. 2), LOCK its default");
     d = track_desc(t, P_LRTRG);
     ok(str_eq(d->label, "RTRG") && d->max == 1, "RTRG: ON / OFF");
-    set_engine_of(t, ENGI_FUNC);                     /* (FUNC's RATE: a list of pointers from -3, named as before) */
-    t->engine = t->eng_req;
-    d = &FUNC_PX[11];
-    ok(str_eq(desc_nm(d, -3), "1/4X") && str_eq(desc_nm(d, 0), "1X") && str_eq(desc_nm(d, 3), "4X"),
-       "FUNC's RATE (from -3, a list of pointers): 1/4X .. 1X .. 4X as before");
     set_engine_of(t, ENGI_LOFI);
     t->engine = t->eng_req;
     go_title("TIME");
@@ -638,7 +630,7 @@ static void test_speed(void)
     for (k = 0; k < NELEM(LOFI_PRESETS); k++) { fp_kp[song.sel % NTRK][FK_SPEED] = 9; apply_preset_to(t, k); good &= fp_kp[song.sel % NTRK][FK_SPEED] == 0; }
     ok(good, "SPEED: every MATH factory preset at 1X");
     for (k = 0, good = 1; k < 6u; k++) {
-        param_format(&FUNC_PX[16], V[k], val, &unit);
+        param_format(&MATH_SPEED, V[k], val, &unit);
         good &= str_eq(val, N[k]) && str_eq(unit, "X");
         if (!str_eq(val, N[k])) printf("  SPEED %d: \"%s\"\n", V[k], val);
     }
@@ -647,7 +639,7 @@ static void test_speed(void)
         int16_t *vp = 0;
         uint32_t i, pg = NPAGES;
         for (i = 0; i < NPAGES; i++) if (str_eq(PAGES[i].title, "TIME")) pg = i;
-        ok(pg < NPAGES && page_desc(&PAGES[pg], 3, &vp) == &FUNC_PX[16] && vp == &fp_kp[song.sel % NTRK][FK_SPEED],
+        ok(pg < NPAGES && page_desc(&PAGES[pg], 3, &vp) == &MATH_SPEED && vp == &fp_kp[song.sel % NTRK][FK_SPEED],
            "EDIT > TIME's KNOB 4: SPEED, the part's (fp_kp)");
     }
     {   /* the slow time and t after 300 blocks: LOCK 2X twice, 1/2X half; KEY the same */
@@ -680,26 +672,16 @@ static void test_speed(void)
         ok(b.sb == 2u * a.sb && b.sr >= 2u * a.sr - 1u && b.sr <= 2u * a.sr + 1u && b.ti == 2000u && a.ti == 1000u,
            "SYNC at 2X: the song's place (%u) and its step twice; t's step twice", b.sb);
     }
-    {   /* FUNC: P times SPEED (fn_speed, act's bits 9..16), RATE's after it */
-        uint32_t P[4] = {0, 65536u, 131072u, 1u << 20}, Q[4];
-        memcpy(Q, P, sizeof Q);
-        fn_speed(Q, 4, ((uint32_t)(-8 & 255)) << 9);        /* (1/2X, RATE 1X: act's 0) */
-        ok(Q[1] == 32768u && Q[3] == 1u << 19, "FUNC SPEED 1/2X: its beat time half (%u)", Q[1]);
-        memcpy(Q, P, sizeof Q);
-        fn_speed(Q, 4, 16u << 9 | ((2u + 3u) ^ 3u));      /* (2X, RATE 2X: act's (2 + 3) ^ 3) */
-        ok(Q[1] == 4u * 65536u, "FUNC SPEED 2X on RATE 2X: x4 (%u)", Q[1]);
-    }
     {   /* FUNC's and MATH's SPEED kept in a project */
         quiet_all();
-        set_engine_of(&trk[3], ENGI_FUNC);
-        trk[3].engine = trk[3].eng_req;
+        math_part(3, 3, LK_LOCK, 0);                     /* (v1.4a1: FUNC retired: two MATH parts) */
         math_part(2, 3, LK_LOCK, 0);
         fp_kp[3][FK_SPEED] = -24;
         fp_kp[2][FK_SPEED] = 40;
         project_save(1);
         fp_kp[3][FK_SPEED] = fp_kp[2][FK_SPEED] = 0;
         project_load(1);
-        ok(fp_kp[3][FK_SPEED] == -24 && fp_kp[2][FK_SPEED] == 40, "FUNC's SPEED (1/8X) and MATH's (5.66X) kept in a project ('F' 'S')");
+        ok(fp_kp[3][FK_SPEED] == -24 && fp_kp[2][FK_SPEED] == 40, "two MATH parts' SPEED (1/8X, 5.66X) kept in a project ('F' 'S')");
         fp_kp[3][FK_SPEED] = fp_kp[2][FK_SPEED] = 0;
     }
 }

@@ -40,10 +40,7 @@ EXPORT int32_t *web_formula(uint32_t track)
     const char *s = 0;
     memset(o, 0, sizeof o);
     o[0] = t->eng_req; o[3] = -1; o[5] = -1;
-    if (func_on(t) || (ENG_IS_MATH(trk_engp(t)) && t->p[P_E1] == RW_FUNC)) {
-        s = math_func_text(t, lyr_get(tr));
-        o[1] = 1; o[2] = 1; o[3] = t->p[P_E0] == 6 ? 2 : t->p[P_E0] == 5 ? 1 : 0; o[4] = (int32_t)func_form(t); o[6] = 255;
-    } else if ((s = ub_text(t, &fix)) != 0) {
+    if ((s = ub_text(t, &fix)) != 0) {                  /* (v1.4a1: FUNC retired) */
         o[2] = (int32_t)fix;
         if (trk_engp(t) == &ENG_WAVE) o[1] = 5;
         else if (t->p[P_E1] >= RW_USER) { o[1] = 4; o[6] = 63; }
@@ -118,9 +115,9 @@ EXPORT uint32_t web_fvm_move(uint32_t seed, uint32_t v)
 EXPORT uint32_t web_fvm_bank(uint32_t flt, uint32_t i) { return web_fx_put(web_func_text, fvm_bank(flt != 0, i % FVM_NBYTE)); }
 EXPORT uint32_t web_func_form(uint32_t f)
 {
-    const char *s = func_form_text((int32_t)f);
-    web_fx_put(web_fx_text, f < FUNC_NFORM ? str_nth((const char *)N_FUNC_FORM, f) : "");   /* (v1.1b7: packed, core.h PNE) */
-    return s ? web_fx_put(web_func_text, s) : (web_func_text[0] = 0, 0u);
+    (void)f;                                            /* (v1.4a1: FUNC's recipes retired) */
+    web_fx_text[0] = 0;
+    return web_func_text[0] = 0, 0u;
 }
 /* (generator, func-ui.js) what WAVE and DRUM-W take instead of a text: their knobs and the kit's pads, with the
  * firmware's own state (no copy of it in the page)
@@ -142,9 +139,9 @@ EXPORT int32_t web_trk_param(uint32_t track, uint32_t id, int32_t v, uint32_t se
 {
     track_t *t = &trk[track % NTRK];
     if (id - ID_FM0 < 10u) {                            /* (v1.1b12 speed) a part's MOTION RATE LAYER B (FUNC's) and SPEED (FUNC's, MATH's: fp_kp) */
-        int16_t *vp;
-        const param_desc_t *d = func_view(id - ID_FM0 + 2u, &vp);
-        vp = &fp_kp[track % NTRK][id - ID_FM0 + 2u];
+        int16_t *vp = &fp_kp[track % NTRK][id - ID_FM0 + 2u];
+        const param_desc_t *d = &MATH_SPEED;           /* (v1.4a1: SPEED alone, FUNC's views retired) */
+        if (id != ID_FM0 + 9u) return 0;
         if (set) { *vp = (int16_t)clamp(v, d->min, d->max); ui.force = 1; }
         return *vp;
     }
