@@ -14,13 +14,13 @@ export function heat(v, a = 1) {
 }
 const rnd = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 export class Eyes {
-  constructor(W, H) {
+  constructor(W, H, seed = 7) {
     this.W = W; this.H = H; this.out = document.createElement("canvas"); this.out.width = W; this.out.height = H; this.g = this.out.getContext("2d");
     this.lv = new Float32Array(6); this.wind = 0; this.camX = 0; this.t = 0; this.last = 0; this.flash = 0; this.objs = []; this.sparks = [];
     this.R = 46; this.N = 22; this.pts = [];
     for (let i = 0; i < this.N; i++) { const a = i / this.N * Math.PI * 2, x = 200 + Math.cos(a) * this.R, y = 200 + Math.sin(a) * this.R; this.pts.push({ x, y, px: x, py: y }); }
     this.c = { x: 200, y: 200, px: 200, py: 200 };
-    const r = rnd(7); this.layers = [0.18, 0.32, 0.55, 0.8].map((d) => ({ d, trees: Array.from({ length: 22 }, (_, k) => ({ x: k * 180 / d * 0.55 + r() * 120, h: (90 + r() * 140) * (0.5 + d), seed: (r() * 1e9) | 0, ph: r() * 6 })) }));
+    const r = rnd(seed); this.layers = [0.18, 0.32, 0.55, 0.8].map((d) => ({ d, trees: Array.from({ length: 22 }, (_, k) => ({ x: k * 180 / d * 0.55 + r() * 120, h: (90 + r() * 140) * (0.5 + d), seed: (r() * 1e9) | 0, ph: r() * 6 })) }));
   }
   ground(x) { return this.H * 0.8 + Math.sin(x * 0.004) * 26 + Math.sin(x * 0.011 + 1.3) * 12; }
   input(t) {
