@@ -414,7 +414,12 @@ static __attribute__((noinline)) int32_t dx_hands_step(dx_voice_t *v, uint32_t n
  * late, longer; a kick struck rattles them a little. Its state a part's (the snare's one voice) */
 #define DW_SNR 1                                         /* (tests/drumw_snare.c) */
 static uint8_t dw_snr[4];
-static struct { uint32_t p1, p2, inc, base, ns; int32_t be, we, wt, w1, w2, rw, r1, r2; uint16_t dly; } dw_sn[NPART];
+static struct { uint32_t p1, p2, inc, base, ns; int32_t be, we, wt, w1, w2, rw, r1, r2, ce, nl, n2, ci; uint16_t dly; } dw_sn[NPART];
+/* (v14g, the owner's references: "attention to the kicks") the KICK's CLICK (a burst of high-passed noise, ~1.5 ms, its
+ * level not cubed as the lane's NOISE is) and DRIVE (the kick into a hard clip, level kept), the kit's (the KICK page;
+ * 0 0: the kick as before, bit for bit; the project's 'D' 'K') */
+static uint8_t dw_kck[2];
+static void dw_kck_set(const uint8_t *k) { dw_kck[0] = k[0] & 127u; dw_kck[1] = k[1] & 127u; }
 static uint8_t dw_spt[2];
 static __attribute__((noinline)) void dw_snr_set(const uint8_t *s)                 /* (a project's, a kit's: in range; TUNE 0 the pad's pitch) */
 {
@@ -425,7 +430,7 @@ static __attribute__((noinline)) void dw_snr_set(const uint8_t *s)              
 static __attribute__((noinline)) void dw_snare(uint32_t pt, uint32_t ln, int hit, int32_t p16, uint32_t vel, int32_t *y, uint32_t n)
 {
     uint32_t i, s;
-    int32_t bl = dw_snr[0], wl = dw_snr[2], wd = 9 + dw_snr[3] / 32;
+    int32_t bl = dw_snr[0], wl = dw_snr[2], wd = 9 + dw_snr[3] / 32, dr = ln ? 0 : dw_kck[1];
     if (hit) {
         if (ln == 1u) {
             dw_sn[pt].base = pitch_inc((uint32_t)clamp(p16 - 48 + ((int32_t)(dw_snr[1] ? dw_snr[1] : 64u) - 64) * 4, 0, 2047));
@@ -436,9 +441,13 @@ static __attribute__((noinline)) void dw_snare(uint32_t pt, uint32_t ln, int hit
             dw_sn[pt].dly = 88;
             dw_sn[pt].w1 = dw_sn[pt].w2 = 0;
             dw_sn[pt].ns = 0x9E3779B9u;
-        } else if (wl) {                                 /* (the kick: the wires rattle) */
-            dw_sn[pt].rw = wl << 14;
-            dw_sn[pt].r1 = dw_sn[pt].r2 = 0;
+        } else {
+            if (wl) {                                    /* (the kick: the wires rattle) */
+                dw_sn[pt].rw = wl << 14;
+                dw_sn[pt].r1 = dw_sn[pt].r2 = 0;
+            }
+            dw_sn[pt].ce = (int32_t)(dw_kck[0] * vel) << 9;   /* (its CLICK, as the hit's velocity) */
+            dw_sn[pt].nl = dw_sn[pt].n2 = 0;
             dw_sn[pt].ns = 0x85EBCA77u;
         }
     }
@@ -461,11 +470,28 @@ static __attribute__((noinline)) void dw_snare(uint32_t pt, uint32_t ln, int hit
             lo = dw_sn[pt].w1 + ((22700 * dw_sn[pt].w2) >> 15); hp = ns - lo - ((26000 * dw_sn[pt].w2) >> 15);
             dw_sn[pt].w2 = clamp(dw_sn[pt].w2 + ((22700 * hp) >> 15), -65535, 65535); dw_sn[pt].w1 = clamp(lo, -65535, 65535);
             o = (body * bl >> 7) + ((dw_sn[pt].w2 * (dw_sn[pt].we >> 8) >> 15) * wl >> 6);
-        } else if (dw_sn[pt].rw > 256) {
-            int32_t lo = dw_sn[pt].r1 + ((22700 * dw_sn[pt].r2) >> 15), hp = ns - lo - ((26000 * dw_sn[pt].r2) >> 15);
-            dw_sn[pt].r2 = clamp(dw_sn[pt].r2 + ((22700 * hp) >> 15), -65535, 65535); dw_sn[pt].r1 = clamp(lo, -65535, 65535);
-            o = dw_sn[pt].r2 * (dw_sn[pt].rw >> 8) >> 15;
-            dw_sn[pt].rw -= dw_sn[pt].rw >> 10;
+        } else {
+            if (dw_sn[pt].rw > 256) {
+                int32_t lo = dw_sn[pt].r1 + ((22700 * dw_sn[pt].r2) >> 15), hp = ns - lo - ((26000 * dw_sn[pt].r2) >> 15);
+                dw_sn[pt].r2 = clamp(dw_sn[pt].r2 + ((22700 * hp) >> 15), -65535, 65535); dw_sn[pt].r1 = clamp(lo, -65535, 65535);
+                o = dw_sn[pt].r2 * (dw_sn[pt].rw >> 8) >> 15;
+                dw_sn[pt].rw -= dw_sn[pt].rw >> 10;
+            }
+            if (dw_sn[pt].ce > 256) {                    /* the CLICK: a chirp, 45 + 3000 / (1 + 1200 t) Hz (the owner's
+                                                          * references' kick: kHz down to the body in ~50 ms), its
+                                                          * frequency every 8 samples (one divide), the phase in nl */
+                if (!(dw_sn[pt].n2 & 7))                 /* (Hz x 97391: the phase's step; 1 + 1200 t in Q8: 256 + 7 n) */
+                    dw_sn[pt].ci = (int32_t)(4382595u + (292173000u / (256u + 7u * (uint32_t)dw_sn[pt].n2)) * 256u);
+                dw_sn[pt].nl = (int32_t)((uint32_t)dw_sn[pt].nl + (uint32_t)dw_sn[pt].ci);
+                o += (sine_i((uint32_t)dw_sn[pt].nl) * (dw_sn[pt].ce >> 8)) >> 15;
+                dw_sn[pt].n2++;
+                dw_sn[pt].ce -= dw_sn[pt].ce >> 9;          /* (~12 ms) */
+            }
+        }
+        if (dr) {                                        /* DRIVE: into a hard clip, its level kept (x1 .. x9, then 0.73) */
+            int32_t z = clamp(((y[i] + o) * (64 + dr * 4)) >> 6, -18000, 18000);
+            y[i] = z + (z >> 2) + (z >> 3);
+            continue;
         }
         y[i] = clamp(y[i] + o, -32767, 32767);
     }
@@ -684,7 +710,8 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
         y[nf - 1u] = y[nf - 2u];
     if(fl.on)fl_classic_capture(life_color,(ea1>en1?ea1:en1)>>15,og?dw_lcyc[MC_CPU()&1u]:0,og?FVM_BLK:0u);
     v->hl = y[nf - 1u];
-    if ((dw_snr[0] | dw_snr[2]) && ln < 2u) {           /* (the SNARE's body and wires, the kick's rattle; none: as before) */
+    if (((dw_snr[0] | dw_snr[2]) && ln < 2u) || (!ln && (dw_kck[0] | dw_kck[1]))) {   /* (the SNARE's body and wires, the
+                                                         * kick's rattle, CLICK, DRIVE; none: as before) */
         dw_snare(dw_spt[MC_CPU() & 1u] % NPART, ln, hit, p16, v->sv ? v->sv : 127u, y, nf);
     }
     v->ea = ea1;

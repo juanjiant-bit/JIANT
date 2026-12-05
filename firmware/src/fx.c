@@ -1003,7 +1003,10 @@ static __attribute__((noinline)) void lev_block(uint32_t n)
  * DRUM down by up to 30 dB in ~2 ms, holds them there ~25 ms, and they come back with the release, shaped as a
  * sidechain pump (the gain follows 1 - (1 - env)^2: low for longer, then a quick rise). duck_g0 / duck_g1: the gain
  * (Q15) at the block's start and end, ramped by mix_part */
-static int32_t duck_env, duck_g0 = 32767, duck_g1 = 32767;
+static int32_t duck_env, duck_g0 = 32767, duck_g1 = 32767, duck_e0, duck_e1;
+/* (v14g) each part's own DUCK depth (0: MASTER's DUCK, as before; 1 .. 101: 0 .. 100 %), the kick's page (ui_dx.c),
+ * the project's 'D' 'P' */
+static uint8_t duck_dp[NTRK];
 static uint8_t duck_att, duck_hold;
 static __attribute__((noinline)) void duck_block(void)
 {
@@ -1028,7 +1031,9 @@ static __attribute__((noinline)) void duck_block(void)
         duck_env = (int32_t)(((uint32_t)duck_env * dx_fall(40000u + (uint32_t)song.g[G_DREL] * 5600u)) >> 16);
     }
     e = (duck_env * (65536 - duck_env)) >> 15;           /* 1 - (1 - env)^2 */
-    duck_g1 = 32767 - mulq15(dep, e > 32767 ? 32767 : e);
+    duck_e0 = duck_e1;
+    duck_e1 = e > 32767 ? 32767 : e;
+    duck_g1 = 32767 - mulq15(dep, duck_e1);
 }
 /* MENU > USB LEVEL FIXED (for #42: record over USB with the speaker turned down): the mix goes to master_out at the
  * full MASTER level, USB audio takes that (audio.c uac_tap), and only then does MASTER scale what the DAC gets
@@ -2965,10 +2970,16 @@ static __attribute__((noinline)) void uin_mix(int32_t *ol, int32_t *or_, int32_t
 }
 /* a part's level (Q12) over the block from l0 to l1, ducked: its start << 8, its step a sample in *dl (a block is
  * CTL: no divide) */
-static __attribute__((noinline)) int32_t duck_ramp(int32_t l0, int32_t l1, int32_t *dl)
+static __attribute__((noinline)) int32_t duck_ramp(int32_t l0, int32_t l1, int32_t *dl, uint32_t ti)
 {
-    int32_t a = ((l0 * (duck_g0 >> 3)) >> 12) << 8;
-    *dl = ((((l1 * (duck_g1 >> 3)) >> 12) << 8) - a) >> CTL_LOG2;
+    int32_t g0 = duck_g0, g1 = duck_g1, a;
+    if (duck_dp[ti]) {                                  /* (v14g) the part's own depth */
+        int32_t dep = ((int32_t)duck_dp[ti] - 1) * 31731 / 100;
+        g0 = 32767 - mulq15(dep, duck_e0);
+        g1 = 32767 - mulq15(dep, duck_e1);
+    }
+    a = ((l0 * (g0 >> 3)) >> 12) << 8;
+    *dl = ((((l1 * (g1 >> 3)) >> 12) << 8) - a) >> CTL_LOG2;
     return a;
 }
 /* (JIANT 0.6.8, the crackles turning LEVEL / PAN) each part's LEVEL (Q12 << 8) and PAN (-64..63 << 8) as the mix has
@@ -3126,10 +3137,10 @@ static __attribute__((noinline)) void mp_gains(const track_t *t, uint32_t ti, in
     if (mp_pan[ti] - pan < 64 && pan - mp_pan[ti] < 64) mp_pan[ti] = pan;
     g[4] = l0;
     g[5] = (mp_lvl[ti] - l0) >> CTL_LOG2;
-    if ((duck_g0 < 32767 || duck_g1 < 32767) && ENGINES[t->engine] != &ENG_DRUM && !((duck_sk >> ti) & 1u))   /* DUCK: the
+    if ((duck_g0 < 32767 || duck_g1 < 32767 || ((duck_e0 | duck_e1) && duck_dp[ti])) && ENGINES[t->engine] != &ENG_DRUM && !((duck_sk >> ti) & 1u))   /* DUCK: the
                                                          * kick's (v1.1b12: here, in the flash; a FUNC part with dk() its
                                                          * own kick, not ducked) */
-        g[4] = duck_ramp(l0 >> 8, mp_lvl[ti] >> 8, &g[5]);
+        g[4] = duck_ramp(l0 >> 8, mp_lvl[ti] >> 8, &g[5], ti);
     p1 = mp_pan[ti];
     gl = 4096 - (p0 > 0 ? p0 >> 2 : 0); gr = 4096 + (p0 < 0 ? p0 >> 2 : 0);   /* (pan << 8: x64 is >> 2) */
     g[0] = gl;

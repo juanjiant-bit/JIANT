@@ -176,7 +176,8 @@ typedef struct {
 typedef struct {                 /* (v1.4b2) a receiver's CHOIR: four glottal pulses through three shared formants (the .bss's,
                                   * out of the receivers: the pool's room) */
     uint32_t ph[4], inc[4];
-    int32_t lo[3], bp[3], env, tenv, y1;
+    int32_t lo[3], bp[3], env, tenv, y1, lp, lp2;
+    uint32_t vph;                /* (v14d) the vibrato's phase */
     int16_t F[3];
     uint8_t vow, n;
 } al_ch_t;
@@ -735,7 +736,8 @@ static void al_sg_render(al_rx_t *x, int32_t *o, uint32_t n)
 
 /* ---- the CHOIR: up to four voices (a glottal pulse each, a little detuned and wandering) through one vowel's three
  * formants (aah, ooh, eeh, om), a slow swell: the chorus's pad, a chant's root and fifth */
-static const int16_t AL_CHV[4][3] = {{780, 1250, 2600}, {350, 750, 2400}, {450, 1900, 2650}, {450, 800, 2500}};
+static const int16_t AL_CHV[4][3] = {{650, 1080, 2450}, {330, 640, 2300}, {270, 950, 2200}, {460, 800, 2350}};   /* (v14d: darker:
+                                                         * aah, ooh, mm, oh) */
 static AL_SZ void al_cho_set(al_rx_t *x, const al_gen_t *g, uint32_t on, uint32_t vow, uint32_t monk)
 {
     al_ch_t *const c = &AL_CH(x);
@@ -746,7 +748,7 @@ static AL_SZ void al_cho_set(al_rx_t *x, const al_gen_t *g, uint32_t on, uint32_
     for (k = 0; k < 4u; k++) {
         int32_t v = monk ? al_near(k & 1u ? 43 : 36, 1u << (x->croot + (k & 1u ? 7u : 0u)) % 12u, 0) + (k >> 1) * 12 : x->cv[k];
         if (!v) continue;
-        if (!monk) { while (v > 71) v -= 12; while (v < 50) v += 12; }
+        if (!monk) { while (v > 62) v -= 12; while (v < 43) v += 12; }   /* (v14d: lower, a choir's chest) */
         c->inc[n++] = pitch_inc((uint32_t)v * 16u) + (k * 29u + 11u) * 900u * (g->seed >> (k * 3u) & 3u);
     }
     c->n = (uint8_t)n;
@@ -768,24 +770,30 @@ static __attribute__((noinline)) void al_cho_render(al_rx_t *x, int32_t *o, uint
     }
     {                                                   /* each voice's own wander (a block's) */
         uint32_t w = x->steps * 7919u + (x->frac >> 22);
-        for (k = 0; k < 4u; k++) inc[k] = c->inc[k] + (c->inc[k] >> 12) * (uint32_t)(sine_i(w * (0x00A00000u + k * 0x00370000u)) + 32768) / 65536u;
+        int32_t vd = c->env > (24000 << 8) ? 1 : 0;            /* (v14d: a vibrato once the voices stand, ~5.5 Hz, +-12 cents) */
+        for (k = 0; k < 4u; k++) {
+            inc[k] = c->inc[k] + (c->inc[k] >> 12) * (uint32_t)(sine_i(w * (0x00A00000u + k * 0x00370000u)) + 32768) / 65536u;
+            if (vd) inc[k] = (uint32_t)((int32_t)inc[k] + (int32_t)(c->inc[k] >> 8) * (sine_i(c->vph + k * 0x29000000u) >> 6) / 512);
+        }
+        c->vph += n * (535000u + 9000u * (x->steps & 3u));
     }
     for (i = 0; i < n; i++) {
         int32_t s = 0, y;
-        g += (c->tenv - g) >> 13;                    /* (a choir swells in, fades out: ~0.2 s) */
+        g += ((c->tenv << 8) - g) >> 15;              /* (v14d: a choir swells in, fades out: ~0.7 s; env in Q23) */
         for (k = 0; k < c->n; k++) {
             uint32_t ph = c->ph[k] += inc[k];
             s += ph < 0x66666666u ? (32768 - sine_i(ph + (ph >> 2) + 0x40000000u)) >> 1 :
                  ph < 0x8F5C28F6u ? sine_i((ph - 0x66666666u) + ((ph - 0x66666666u) >> 1) + ((ph - 0x66666666u) >> 4) + 0x40000000u) : 0;
         }
-        y = (s >> 3) * (g >> 7) >> 8;
+        y = (s >> 3) * (g >> 15) >> 8;
+        c->lp += (y - c->lp) >> 2; c->lp2 += (c->lp - c->lp2) >> 2; y = c->lp2;   /* (v14d: the pulse's buzz off, ~1.5 kHz) */
         for (k = 0; k < 3u; k++) {
             int32_t lo = c->lo[k] + ((fq[k] * c->bp[k]) >> 15), hp = y - lo - ((fd[k] * c->bp[k]) >> 15);
             c->bp[k] = clamp(c->bp[k] + ((fq[k] * clamp(hp, -65535, 65535)) >> 15), -65535, 65535);
             c->lo[k] = clamp(lo, -65535, 65535);
             y = c->lo[k];
         }
-        o[i] += (y - c->y1) * 5;                     /* (the radiation's first difference) */
+        o[i] += y * 6 - c->y1 * 4;                       /* (v14d: a gentle radiation, not a first difference) */
         c->y1 = y;
     }
     c->env = g;

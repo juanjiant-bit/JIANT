@@ -151,20 +151,58 @@ int main(void)
             xcheck(p < p0 * 2.0 && !live, "all up: bounded, and the voice ends once the layer rang out");
         }
     }
+    {   /* (v14g) the KICK's CLICK and DRIVE */
+        double c0, c1, h0, h1;
+        uint8_t kk[2] = {0, 0};
+        static double yc[NS];
+        uint32_t i;
+        kit(); snr(0, 64, 0, 0); dw_kck_set(kk); hit(0, 60, yc); hit(0, 120, ya); h0 = band(ya, NS, 200, 2000);
+        kk[0] = 127; kit(); dw_kck_set(kk); hit(0, 60, ya);
+        for (i = 0, c0 = c1 = 0; i < FS / 80u; i++) { c0 += yc[i] * yc[i]; c1 += (ya[i] - yc[i]) * (ya[i] - yc[i]); }   /* (the click: what it adds) */
+        kk[0] = 0; kk[1] = 100; kit(); dw_kck_set(kk); hit(0, 120, ya); h1 = band(ya, NS, 200, 2000);
+        printf("drumw_snare: KICK CLICK 127: the added sound %+.1f dB against the kick in its first 12 ms; DRIVE 100: %+.1f dB at 200 Hz - 2 kHz\n", db(c1, c0), db(h1, h0));
+        xcheck(db(c1, c0) > -20.0, "KICK CLICK: a click added to the attack");
+        xcheck(db(h1, h0) > 3.0, "KICK DRIVE: the body's harmonics up (a hard clip)");
+        kk[1] = 0; dw_kck_set(kk);
+    }
+    {   /* (v14g) a part's own DUCK depth: 0 MASTER's (as before), set: that part ducked on its own */
+        static int32_t o[CTL * 2];
+        double e0 = 0, e1 = 0;
+        uint32_t b, i, r;
+        for (r = 0; r < 2u; r++) {
+            ui_power_on(); song.sel = 0; song.g[G_DUCK] = 0; memset(duck_dp, 0, sizeof duck_dp);
+            host_preset(&trk[1], ENGI_WAVE, 13); trk[1].p[P_MUTE] = 0; trk[1].p[P_SUS] = 127; trk[1].p[P_LEVEL] = 100;
+            song.master_q12 = 4096;
+            trk[1].p[P_REV] = trk[1].p[P_DLY] = trk[1].p[P_CHOR] = 0;
+            if (r) duck_dp[1] = 81;                      /* (80 %) */
+            trk_note_on(&trk[1], 60, 100);
+            for (b = 0; b < 300u; b++) { host_ticks += CTL * 24000000u / FS; if (!(b & 3u)) math_poll(); mix_block(o, CTL); }
+            duck_hit = 1;
+            for (b = 0; b < 20u; b++) { host_ticks += CTL * 24000000u / FS; mix_block(o, CTL); for (i = 0; i < 2u * CTL; i++) { if (r) e1 += (double)o[i] * o[i]; else e0 += (double)o[i] * o[i]; } }
+        }
+        printf("drumw_snare: a kick's DUCK on a pad: MASTER 0 %.0f, the part's own 80 %% %.0f (energy, 20 blocks)\n", e0, e1);
+        xcheck(e1 < e0 * 0.5, "a part's own DUCK depth ducks it with MASTER's DUCK at 0");
+        memset(duck_dp, 0, sizeof duck_dp);
+    }
     {   /* the project */
         project_store_t st;
         uint8_t *raw = st.raw;
         uint32_t i, at = 0;
         ui_power_on(); song.sel = 0;
-        xcheck(dw_snr[0] && dw_snr[2], "a new project: the factory kit's SNARE layer");
+        snr(0, 64, 0, 0); system_init();                 /* (a new project, as the device's power-on makes it) */
+        xcheck(dw_snr[0] && dw_snr[2] && !dw_kck[0] && !dw_kck[1], "a new project: the factory kit's SNARE layer, no KICK CLICK / DRIVE");
         snr(51, 70, 61, 33);
+        { uint8_t kk[2] = {90, 40}; dw_kck_set(kk); duck_dp[2] = 61; }
         project_capture(&proj_scratch); xcheck(proj_pack(&st, &proj_scratch), "a project with a SNARE layer packs");
         for (i = 68; i + 6u < PROJ_STORE_SIZE; i++) if (raw[i] == 'D' && raw[i + 1] == 'Y' && raw[i + 2] == 51 && raw[i + 3] == 70) at = i;
         xcheck(at != 0u, "  its 'D' 'Y' block");
-        snr(0, 64, 0, 0);
+        snr(0, 64, 0, 0); { uint8_t kz[2] = {0, 0}; dw_kck_set(kz); duck_dp[2] = 0; }
         xcheck(proj_import(&proj_scratch, &st, sizeof st) && !project_restore_runtime(&proj_scratch) &&
+               dw_kck[0] == 90 && dw_kck[1] == 40 && duck_dp[2] == 61 &&
                dw_snr[0] == 51 && dw_snr[1] == 70 && dw_snr[2] == 61 && dw_snr[3] == 33, "  loads back as it was");
-        memset(raw + at, 0, 6u);                         /* (a project of before: no block) */
+        for (i = 68; i + 4u < PROJ_STORE_SIZE; i++)    /* (a project of before: no 'D' 'Y', 'D' 'K', 'D' 'P') */
+            if (raw[i] == 'D' && (raw[i + 1] == 'K' || raw[i + 1] == 'P') && i > at) { memset(raw + i, 0, raw[i + 1] == 'K' ? 4u : 2u + NTRK); }
+        memset(raw + at, 0, 6u);
         { uint32_t sum = proj_hash(raw, PROJ_STORE_SIZE - 4u); memcpy(raw + PROJ_STORE_SIZE - 4u, &sum, 4); }
         xcheck(proj_import(&proj_scratch, &st, sizeof st) && !project_restore_runtime(&proj_scratch) && !dw_snr[0] && !dw_snr[2],
                "a project without it (of before): BODY 0 WIRES 0, its snare as it was");

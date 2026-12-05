@@ -165,6 +165,10 @@ typedef struct {
     int8_t dwt;                                /* (FEEDBK) the DRUM-W kit's TONE (drumx_voice.c dw_ktone, -64..63): 'D' 'B'
                                                 * after 'V' 'S', always; absent (a project of before, its EDIT 3 WAVE):
                                                 * its DRUM part's WAVE - 64, that part's EDIT 3 (FEEDBK) 0 */
+    uint8_t dwk[2];                            /* (v14g) the KICK's CLICK and DRIVE (drumx_voice.c dw_kck): 'D' 'K' after
+                                                * 'D' 'Y', when not 0 0 */
+    uint8_t ddp[NTRK];                         /* (v14g) each part's DUCK depth (fx.c duck_dp, 0 MASTER's): 'D' 'P' after
+                                                * 'D' 'K', when one is set */
     uint8_t dwy[4];                            /* (v1.4b2) the DRUM-W SNARE's layer (drumx_voice.c dw_snr: BODY TUNE WIRES
                                                 * LENGTH): 'D' 'Y' after the 'A' 'L's, when not all 0 (absent: 0, none, the
                                                 * snare as before; an older firmware stops before it) */
@@ -777,7 +781,9 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->wtid, sizeof q->wtid, PB_ANY);   /* (v1.3b5) the user wavetables' ids */
     n = proj_blk(0, n, 0, q->life, sizeof q->life, PB_ANY);   /* (v1.3b6) LIFE's */
     n = proj_al_out(q, 0, n);                           /* (v1.4a1) ALIEN's captures */
-    return proj_blk(0, n, 0, q->dwy, sizeof q->dwy, PB_ANY);   /* (v1.4b2) the SNARE's layer */
+    n = proj_blk(0, n, 0, q->dwy, sizeof q->dwy, PB_ANY);   /* (v1.4b2) the SNARE's layer */
+    n = proj_blk(0, n, 0, q->dwk, sizeof q->dwk, PB_ANY);   /* (v14g) the KICK's */
+    return proj_blk(0, n, 0, q->ddp, sizeof q->ddp, PB_ANY);   /* (v14g) the parts' DUCK depths */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -997,7 +1003,9 @@ static int proj_pack(project_store_t *out, const project_t *q)
                                                          * less its defaults), when one is not its default (an older
                                                          * firmware stops before it: LIFE off there) */
     pos = proj_al_out(q, b, pos);                       /* (v1.4a1) ALIEN's captures */
-    pos = proj_blk(b, pos, PB('D', 'Y'), q->dwy, sizeof q->dwy, PB_ANY);   /* (v1.4b2) DRUM-W's SNARE layer, the last */
+    pos = proj_blk(b, pos, PB('D', 'Y'), q->dwy, sizeof q->dwy, PB_ANY);   /* (v1.4b2) DRUM-W's SNARE layer */
+    pos = proj_blk(b, pos, PB('D', 'K'), q->dwk, sizeof q->dwk, PB_ANY);   /* (v14g) its KICK's CLICK DRIVE */
+    pos = proj_blk(b, pos, PB('D', 'P'), q->ddp, sizeof q->ddp, PB_ANY);   /* (v14g) the parts' DUCK depths, the last */
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1199,6 +1207,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     memset(q->dx_snd, 0, sizeof q->dx_snd);
     memset(q->dx_lay, 0, sizeof q->dx_lay);
     memset(q->dwy, 0, sizeof q->dwy);                   /* (v1.4b2; 'D' 'Y' read at the end, if there) */
+    memset(q->dwk, 0, sizeof q->dwk); memset(q->ddp, 0, sizeof q->ddp);
     pos = proj_get(q->dx_snd, b, pos, room, PB('D', 'S'), sizeof q->dx_snd);   /* (0.6.48) the kit's SENDs */
     pos = proj_get(q->dx_lay, b, pos, room, PB('D', 'L'), sizeof q->dx_lay);   /* (0.6.49) its LAYERs */
     if (proj_at(b, pos, room, 10u, PB('D', 'F'))) pos += 10u;   /* (JIANT BYTE) DRUM-X's formula lanes: (v1.2b2) gone, skipped */
@@ -1384,6 +1393,8 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
                                                          * read into it, proj_xm, or off) */
             pos = proj_al_in(b, pos, room);             /* (v1.4a1) ALIEN's captures: noted, put back by the restore */
             pos = proj_get(q->dwy, b, pos, room, PB('D', 'Y'), sizeof q->dwy);   /* (v1.4b2) the SNARE's layer (else 0) */
+            pos = proj_get(q->dwk, b, pos, room, PB('D', 'K'), sizeof q->dwk);   /* (v14g) the KICK's (else 0 0) */
+            pos = proj_get(q->ddp, b, pos, room, PB('D', 'P'), sizeof q->ddp);   /* (v14g) the DUCK depths (else MASTER's) */
         }
     }
     (void)hvm;
@@ -1634,6 +1645,8 @@ static void project_capture(project_t *p)
     memcpy(p->dw, dw_kit, sizeof p->dw);                /* (DRUM-W) */
     p->dwt = dw_ktone;                                  /* (FEEDBK) its TONE */
     memcpy(p->dwy, dw_snr, sizeof p->dwy);              /* (v1.4b2) its SNARE's layer */
+    memcpy(p->dwk, dw_kck, sizeof p->dwk);              /* (v14g) its KICK's */
+    memcpy(p->ddp, duck_dp, sizeof p->ddp);             /* (v14g) the DUCK depths */
     wt_want_get(p->wtid);                               /* (v1.3b5) the user wavetables it plays: which ones */
     memcpy(p->mac_form, macro_f, sizeof p->mac_form);   /* (JIANT BYTE) */
     {                                                   /* (0.6.52) FUGUE */
@@ -1802,6 +1815,7 @@ static void sound_put(project_t *p, uint32_t k)
         memcpy(dw_kit, p->dw, sizeof dw_kit);
         dw_ktone = (int8_t)clamp(p->dwt, -64, 63);
         dw_snr_set(p->dwy);
+        dw_kck_set(p->dwk);
     }
     fm1_irq_on();
     if (t == TSEL)
@@ -1878,6 +1892,8 @@ static int project_restore_runtime(const project_t *input)
     memcpy(dw_kit, p->dw, sizeof dw_kit);               /* (DRUM-W) */
     dw_ktone = (int8_t)clamp(p->dwt, -64, 63);          /* (FEEDBK) its TONE */
     dw_snr_set(p->dwy);                                 /* (v1.4b2) its SNARE's layer */
+    dw_kck_set(p->dwk);                                 /* (v14g) its KICK's */
+    for (uint32_t d = 0; d < NTRK; d++) duck_dp[d] = p->ddp[d] > 101u ? 101u : p->ddp[d];
     wt_want_set(p->wtid);                               /* (v1.3b5) the user wavetables it was saved with ("U3 ?": another) */
     memcpy(macro_f, p->mac_form, sizeof macro_f);       /* (JIANT BYTE: its macros' equations) */
     fg_load(p);                                         /* (0.6.52: its FUGUE) */
@@ -2034,6 +2050,7 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     memcpy(dw_kit, DW_DEF, sizeof dw_kit);
     dw_ktone = DW_KTONE_DEF;
     dw_snr_set(DX_KIT_SNR[0]);                          /* (v1.4b2) a new project: the factory kit's SNARE layer */
+    memset(dw_kck, 0, sizeof dw_kck); memset(duck_dp, 0, sizeof duck_dp);   /* (v14g) no CLICK DRIVE, MASTER's DUCK */
     memset(macro_f, 0, sizeof macro_f);                 /* (JIANT BYTE) every macro its knob */
     memset(fg_set, 0, sizeof fg_set);                   /* (0.6.52) no FUGUE */
     live_reset();                                       /* (p2) no LIVE modifier (seq_live.c) */
