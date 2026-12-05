@@ -234,7 +234,7 @@ HOT_FNS = ("mix_block", "mix_part_m0", "fx_run0",
            # WAVE's per-block frames and its render, the split, the buses' tone and ROOM MOD (CLOUD's), DRUM-W's
            # bus, MATH's time, the formulas' interpreter
            "voice_limit_apply", "wave_block", "mc_split", "tone_set",
-           "wave_render", "lofi_time", "wave_phw", "drum_bus", "rev_room_mod",
+           "wave_render", "lofi_time", "wave_phw", "drum_bus",   # (v1.3b4: rev_room_mod gone, FM V10.8.81's ROOM one kernel, rev_room)
            "fvm_exec", "wf_read", "dly_rd_q", "gr_one", "dly_drive", "dly_band",
            # (devcpu2) the matrix's block, every part's (its sources)
            "mod_begin", "mod_tsrc",

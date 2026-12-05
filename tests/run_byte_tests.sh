@@ -26,6 +26,16 @@ mkdir -p "$OUT/fx_demo"                     # (byte-cpu-light) REVERB TYPE: ROOM
 "${CC:-cc}" -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/reverb" tests/reverb_test.c -lm
 "$OUT/reverb" "$OUT/fx_demo" > "$OUT/reverb.log" 2>&1 || { cat "$OUT/reverb.log"; exit 1; }
 echo "BYTE: reverb ok"
+# (v1.3b4) JIANT FM V10.8.81's ROOM: its impulse responses (SIZE 0 .. 127, the tail longer with SIZE, stereo, ending
+# in exact 0) and the listening scenes (drums, snare, pluck, WIDE), rendered through this fx.c
+mkdir -p "$OUT/room_ir" "$OUT/room_demo"
+for t in ir rvdemo; do
+    "${CC:-cc}" -std=gnu99 -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/$t" "tests/$t.c" -lm
+done
+"$OUT/ir" "$OUT/room_ir" > "$OUT/ir.log" 2>&1 || { cat "$OUT/ir.log"; exit 1; }
+tail -n 1 "$OUT/ir.log"
+"$OUT/rvdemo" "$OUT/room_demo" > "$OUT/rvdemo.log" 2>&1 || { cat "$OUT/rvdemo.log"; exit 1; }
+echo "BYTE: ROOM scenes rendered ($OUT/room_demo)"
 if command -v valgrind > /dev/null 2>&1; then   # (cpu3) the owner's project: each core's block as the FM-1's time
     python3 tests/cpu3_test.py "$OUT/cpu3"
     python3 tests/cpu_lines_test.py            # (devcpu2) the lines model: the GEN song's worst block, a core each (VIS

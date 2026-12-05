@@ -44,7 +44,7 @@ int main(int argc,char **argv)
         }
         fx_run(CTL);
         h=hash_bytes(h,fx_wet,sizeof fx_wet);
-        h=hash_bytes(h,fx_sl,sizeof fx_sl); h=hash_bytes(h,fx_sr,sizeof fx_sr);
+        h=hash_bytes(h,fx_sl,sizeof fx_sl);
         h=hash_bytes(h,&fx,sizeof fx);
         h=hash_bytes(h,&rng_state,sizeof rng_state);
         h=hash_bytes(h,cl_g,sizeof cl_g); h=hash_bytes(h,shim_fb,sizeof shim_fb);   /* (cpu5: every model's clocks) */

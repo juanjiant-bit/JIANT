@@ -69,12 +69,12 @@ static void render(double amp, double drive, int32_t *ol, int32_t *or_, stats_t 
         for (i = 0; i < CTL; i++) {
             c[i] = d[i] = 0;
             r[i] = send_at(t + i, amp, drive);
-            fx_sl[i] = fx_sr[i] = 0;
+            fx_sl[i] = 0;
         }
         fx_buses(c, d, r, w, CTL);
         for (i = 0; i < CTL; i++) {
             ol[t + i] = w[i] + fx_sl[i];
-            or_[t + i] = w[i] + fx_sr[i];
+            or_[t + i] = w[i] - fx_sl[i];
             if (abs(ol[t + i]) > st->pk) st->pk = abs(ol[t + i]);
         }
         {
@@ -162,7 +162,7 @@ static double stab_n(int sz, int rate, int mod, uint32_t *clamps, uint32_t secs)
         for (i = 0; i < CTL; i++) {
             c[i] = d[i] = 0;
             r[i] = t + i < FS / 4u ? send_at(t + i, 12000, 1.0) : 0;
-            fx_sl[i] = fx_sr[i] = 0;
+            fx_sl[i] = 0;
         }
         c[0] = 1;                                        /* (the gate held open: the loop itself measured) */
         fx_buses(c, d, r, w, CTL);
