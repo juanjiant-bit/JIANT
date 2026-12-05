@@ -503,6 +503,18 @@
   .aedmeter i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(0deg, #5ee6a0, #ffe14d 70%, #ff4a5a); transition: height .06s; } .aedmeter i.clip { box-shadow: 0 -3px 0 #ff4a5a; }
   .aedfader { width: 100px; transform: rotate(-90deg); margin: 44px 0; accent-color: var(--accent); }
   .aedstrip input[type=range]:not(.aedfader) { width: 72px; accent-color: var(--accent); }
+  /* ---- the emulator's own bar: record, a song to stems or to audio, export, the editor; the heat palette */
+  .emubar { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin: 0 0 12px; }
+  .hb { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; align-content: center; padding: 6px 12px; min-height: 46px; flex: 0 0 auto; white-space: nowrap;
+    border: 2px solid transparent; background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--heat) border-box; color: var(--fg); }
+  .hb i { grid-row: 1 / 3; font-style: normal; font-size: 20px; background: var(--heat); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hb b { font: 700 12px/1.1 var(--display); letter-spacing: .06em; text-transform: uppercase; } .hb small { font: 11px var(--mono); color: var(--dim); }
+  .hb:hover, .hb:focus-visible { background: linear-gradient(color-mix(in srgb, var(--accent) 18%, var(--panel)), color-mix(in srgb, var(--accent) 18%, var(--panel))) padding-box, var(--heat) border-box; }
+  .hb:disabled, .hb[aria-disabled="true"] { opacity: .45; cursor: default; }
+  .hb.rec i { color: #ff4a5a; background: none; } .hb.rec.on { background: #ff4a5a; color: #000; border-color: #ff4a5a; } .hb.rec.on i, .hb.rec.on small { color: #000; }
+  .hb.sel { grid-template-columns: auto; cursor: default; } .hb.sel span { font: 10px var(--mono); color: var(--dim); letter-spacing: .1em; } .hb.sel select { width: auto; background: var(--field); color: var(--fg); border: 1px solid var(--line); padding: 2px 4px; font: 13px var(--mono); }
+  .ebstat { flex: 1 1 100%; margin: 0; min-height: 1.2em; font: 13px var(--mono); color: var(--dim); }
+  @media (max-width: 640px) { .hb { padding: 6px 10px; min-height: 44px; } .hb b { font-size: 11px; } }
   .pegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   .pek { background: var(--field); border: var(--border) solid var(--line); padding: 8px 10px; display: grid; gap: 4px; }
   .pek label { font: 12px/1.2 var(--mono); color: var(--dim); display: flex; justify-content: space-between; gap: 6px; }
@@ -1063,6 +1075,15 @@
   <!-- ======================================================================================= emulator -->
   <section class="view" id="v-emu" hidden>
     <div class="viewhead"><div><p class="eyebrow" data-t="vEmu"></p><h1 id="emutitle"></h1></div><div class="emuctl"><details class="emuopt" id="emuopt"><summary data-t="emuOpts"></summary><div class="emuctl"><label class="field" id="emuverbox" hidden><span data-t="emuVer"></span><select id="emuver"></select></label><label class="field" style="min-width:240px"><span data-t="emuMidi"></span><select id="emumidi"></select></label></div></details><button class="btn" id="emufull" type="button" data-t="scrFull"></button></div></div>
+    <div class="emubar" id="emubar">
+      <button class="hb rec" id="ebrec" type="button"><i>●</i><b data-t="ebRec"></b><small id="ebrect">00:00</small></button>
+      <label class="hb sel"><span data-t="ebSong"></span><select id="ebsong" aria-label="song"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option><option value="5">6</option><option value="live" data-t="stLive"></option></select></label>
+      <button class="hb" id="ebstems" type="button"><i>▤</i><b data-t="ebStems"></b></button>
+      <button class="hb" id="ebmix" type="button"><i>♪</i><b data-t="ebMix"></b></button>
+      <button class="hb" id="ebexport" type="button"><i>⇩</i><b data-t="ebExport"></b></button>
+      <button class="hb" id="ebeditor" type="button"><i>▥</i><b data-t="ebEditor"></b></button>
+      <p class="ebstat" id="ebstat" role="status"></p>
+    </div>
     <div class="framebox" id="emubox"><button class="btn emuexit" id="emuexit" type="button" data-t="scrExitFull"></button><iframe id="f-emu" title="Emulator" loading="lazy" allow="autoplay; midi; fullscreen"></iframe></div>
   </section>
 
