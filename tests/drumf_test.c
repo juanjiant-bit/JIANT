@@ -237,7 +237,7 @@ int main(int argc, char **argv)
           ENGINES[ENGI_FUNC] == &ENG_FUNC && ENGI_HIVE == 17u && ENGI_DRUM == 10u,
           "DRUM-F engine 19, appended (every stored number as it was)");
     dcheck(!strcmp(ENG_DRUMF.name, "DRUM-F") && !strcmp(PN_AT(N_ENGNAME, ENGI_DRUMF), "DRUM-F") && N_ENGNAME_N == NENGINES &&
-          ENGINE_ORDER[NENG_SHOWN - 1u] == ENGI_DRUMF && ENGINE_PC_ORDER[NENG_SHOWN - 1u] == ENGI_DRUMF && ENG_FN(ENGI_DRUMF) &&
+          ENGINE_ORDER[NENG_SHOWN - 2u] == ENGI_DRUMF && ENGINE_PC_ORDER[NENG_SHOWN - 2u] == ENGI_DRUMF && ENG_FN(ENGI_DRUMF) &&   /* (v1.3b7: EXT after) */
           ENG_FN(ENGI_FUNC) && !ENG_FN(ENGI_LOFI) && ENG_IS_MATH(&ENG_DRUMF), "named, last in the picker, FUNC's renderer");
     {
         int ok = ENG_DRUMF.npresets == DF_NKIT;

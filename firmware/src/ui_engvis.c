@@ -437,7 +437,7 @@ static void vx_body(const vxf_t *f, const vxb_t *g, int32_t r, int32_t ri, uint3
     if (ri) vx_blob(f, g, ri, 0, t, ni, hi);
 }
 /* text s centred on (x, its capitals' top y) Q4 px */
-static uint8_t vx_small;                                 /* (V10.8) LARGE's strip: the creatures small, no labels */
+static uint8_t vx_small SW_POOL;                                 /* (V10.8) LARGE's strip: the creatures small, no labels */
 
 /* --------------------------------------------------------------------------------------------- LOFI --- */
 /* ORGANISMO DE CIRCUITO */
@@ -605,6 +605,95 @@ static void vx_hive(const track_t *t, const int32_t *A, int32_t en_home)
     }
 }
 
+/* (V10.54) INPUT (v1.3b7: back, in the second code segment: vx_draw calls it behind bt_hw_seg()): the audio interface's two inputs as meters (lit: the ones SOURCE takes), GATE's level across them,
+ * between them FOLLOW (the matrix's source) and the gate's gain; the source over them */
+/* (SWARM) the swarm as it plays: each device heard a body at its side (its channel: L, both, R) and its note's height,
+ * its size its level, lit on each advertisement (its rhythm), turning on a small orbit at its own period (the
+ * clocks' polyrhythm seen), a line from the loudest to each other (the relation that detunes them); SWARM n above */
+C2_IN static int32_t vx_tri(uint32_t ph) { int32_t q = (int32_t)(ph >> 15) - 65536; return (q < 0 ? -q : q) - 32768; }   /* (a
+                                                         * triangle, -32768 .. 32767: the segment does not reach sine_i
+                                                         * in RAM) */
+C2_IN static void vx_swarm(const int32_t *A)
+{
+    uint32_t v, now = fm1_ticks(), n = 0, ref = SW_N, rlv = 0;
+    int32_t x0 = A[0] + 8, w = A[2] - 16, y0 = A[1] + 16, h = A[3] - 26, px[SW_N], py[SW_N], hl[SW_N];
+    char b[10];
+    if (w < 16 || h < 16)
+        return;
+    for (v = 0; v < 3u; v++)                             /* (the floor: L, both, R) */
+        cv_rect(x0 + (int32_t)(1u + 2u * v) * w / 6 - 3, y0 + h + 4, 7, 1, T_MID);
+    for (v = 0; v < SW_N; v++) {
+        const struct sw_dev *d = &sw[v];
+        uint32_t per = d->per | 1u, ph;
+        px[v] = -1;
+        if (!d->id || d->amp < 8)
+            continue;
+        n++;
+        ph = (uint32_t)(((uint64_t)((now - d->last) % per) << 32) / per);   /* (its own clock's phase) */
+        px[v] = x0 + w / 8 + d->pan * (w * 3 / 4) / 32767 + (vx_tri(ph) * 6 >> 15);   /* (its place: IMAGE's) */
+        py[v] = y0 + h - 4 - clamp((int32_t)d->nt - 24, 0, 108) * (h - 8) / 108 + (vx_tri(ph + 0x40000000u) * 4 >> 15);
+        hl[v] = clamp(((int32_t)d->lv - sw_lmin) * 255 / (int32_t)(((uint32_t)(sw_lmax - sw_lmin) & 127u) | 1u), 0, 255);
+        if (d->lv >= rlv)
+            rlv = d->lv, ref = v;
+    }
+    for (v = 0; v < SW_N && ref < SW_N; v++)              /* the relations: the loudest to each other */
+        if (px[v] >= 0 && v != ref)
+            cv_line(px[ref], py[ref], px[v], py[v], ux_mix(T_MID, vk_heat(hl[v]), 35));
+    for (v = 0; v < SW_N; v++) {
+        const struct sw_dev *d = &sw[v];
+        int32_t z;
+        int hit = d->acc > d->amp / 2;
+        if (px[v] < 0)
+            continue;
+        z = clamp(3 + d->amp * 6 / 14000, 3, 9);
+        cv_rect(px[v] - z / 2, py[v] - z / 2, z, z, hit ? T_TEXT : vk_heat(hl[v]));
+        if (hit)                                         /* (an advertisement now: its ring) */
+            cv_frame(px[v] - z / 2 - 3, py[v] - z / 2 - 3, z + 6, z + 6, vk_heat(hl[v]));
+    }
+    heat_bar(x0, y0 + h + 7, sm.mq * w >> 7, w, 2, T_THEME);   /* (V10.6z6) FAR .. NEAR: the morph, under the floor
+                                                         * (V10.7.7: cold to hot) */
+    if (!vx_small) {
+        str_cpy(b, "SWARM ", sizeof b);
+        fmt_int(b + 6, (int32_t)n);
+        cv_text(A[0] + A[2] / 2 - 3 * (int32_t)str_len(b), A[1] + 2 - AF_X_CAP_Y, &AF_X, b, T_THEME);
+    }
+}
+C2_FN static void vx_input(const track_t *t, const int32_t *A, int32_t en_home)
+{
+    if (t->p[P_E0] == AIN_SW) {                         /* (SWARM: the devices; the other SOURCEs: the meters below) */
+        vx_swarm(A);
+        return;
+    }
+    uint32_t src = (uint32_t)clamp(t->p[P_E0], 0, AIN_N - 1), k;
+    int32_t bw = A[2] / 7, bh = A[3] - 30, by = A[1] + 16, cx = A[0] + A[2] / 2, thr = clamp(t->p[P_E2], 0, 127);
+    int32_t lv = thr * thr * 2, gg = ain_gg[(uint32_t)(t - trk) % NTRK];
+    (void)en_home;
+    if (bw < 4 || bh < 16)
+        return;
+    if (!vx_small)
+        cv_text(cx - 3 * (int32_t)str_len(N_AIN_SRC[src]), A[1] + 2 - AF_X_CAP_Y, &AF_X, N_AIN_SRC[src], T_THEME);
+    for (k = 0; k < 2u; k++) {
+        int32_t x = k ? cx + bw : cx - 2 * bw, v = clamp(ain_pk[k] * 2, 0, 32767), hh = v * bh / 32767;
+        int on = src >= AIN_SUM || src == k;
+        cv_frame(x, by, bw, bh, T_MID);
+        cv_rect(x + 1, by + bh - hh, bw - 2, hh, on ? T_THEME : T_MID);
+        if (thr) {
+            int32_t gy = by + bh - clamp(lv * 2, 0, 32767) * bh / 32767;
+            cv_rect(x - 2, gy, bw + 4, 1, T_TEXT);
+        }
+        if (!vx_small)
+            cv_text(x + bw / 2 - 3, by + bh + 4 - AF_X_CAP_Y, &AF_X, k ? "2" : "1", on ? T_TEXT : T_MID);
+    }
+    {   /* FOLLOW: a thin column, the gate's gain a dot over it */
+        int32_t fh = mod_follow * bh / 32767;
+        cv_frame(cx - 2, by, 5, bh, T_MID);              /* (its frame, the input silent too) */
+        cv_rect(cx - 1, by + bh - fh, 3, fh, T_TEXT);
+        if (thr)
+            cv_rect(cx - 2, by - 6, 5, 3, gg > 16384 ? T_THEME : T_MID);
+    }
+}
+
+
 typedef struct { const engine_t *e; void (*f)(const track_t *, const int32_t *, int32_t); } vxe_t;
 static const vxe_t VX_F[] = {{&ENG_HIVE, vx_hive}};   /* (BYTE, flash: MATH WAVE FUNC drawn by ub_draw before it: vx_lofi
                                                          * never reached, out of the segment) */   /* (JIANT BYTE:
@@ -619,6 +708,11 @@ static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h,
     if (trk_eng(t) == ENGI_DRUM) {                      /* (JIANT BYTE) the kit as eight beings (ui_byte.c) */
         (void)cx; (void)cy; (void)s;
         ub_kit(t, A, -1);
+    }
+    else if (e == &ENG_INPUT) {                         /* (V10.54) the inputs' meters, SWARM's devices (v1.3b7) */
+        if (!bt_hw_seg())
+            return 0;
+        vx_input(t, A, en_home);
     }
     /* (JIANT BYTE: FM6 retired: its colony vx_fm6 gone) */
     else {                                               /* (0.9.9-snd5: the creatures drawn the same way, a table) */

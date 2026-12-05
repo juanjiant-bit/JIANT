@@ -39,6 +39,9 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
     else
         uin_on = 0;
 #endif
+#ifdef WEB_UIN_FILL
+    WEB_UIN_FILL(n);                                    /* (v1.3b7) the browser build: the page's audio input (EXT) */
+#endif
     mix_block(out, n);
 #ifdef WEB_STEM_TAP
     if (fx_stems)                                       /* (studio) the browser build: the stems as USB STEMS sends them */

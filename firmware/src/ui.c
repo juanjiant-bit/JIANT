@@ -1652,6 +1652,10 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         t->p[P_KEY] = LK_LOCK;                          /* its rhythm (a preset's MODS may say otherwise); (v1.1b12) SPEED 1X */
         fp_kp[trk_index(t)][FK_SPEED] = 0;
     }
+    if (e == &ENG_INPUT)                                /* (v1.3b7) SWARM's NEAR MOVE / TONE (eng_input.c SW_SLOT): the
+                                                         * slots' old default (WHEEL's ROTOR 127, MATH's KEY / CAOS 0 now),
+                                                         * so a preset reads the factory pair as every old project does */
+        t->p[P_WDUST] = t->p[P_WRDEP] = 127;
     if (e == &ENG_FUNC) {                               /* (funcplay) its GROOVE and LAYERS as written; (funcmotion) its MOTION */
         func_neutral(t);
         func_motion(t, pi);
@@ -2219,7 +2223,7 @@ static void dw_panel(void);
 static void dw_panel2(uint32_t pn);
 static void dx_kit3_knob(uint32_t k, int32_t s);      /* (0.6.54) KIT 3: TONE's BP, FEEDBK */
 static void sw_ui_knob(const page_t *pg, uint32_t k, int32_t s);   /* (V10.6z6) EDIT > SWARM, SWARM 2 */
-static void sw_ui_cards_bt(const page_t *pg);
+static void sw_ui_cards(const page_t *pg);
 #define SONG_TRK(pg) ((pg)->graph == GR_SONG && (pg)->title[0] == 'T')   /* (add15-beta5) TIMELINE (was ARRANGE 2) */
 #define SONG_PARTS(pg) ((pg)->graph == GR_SONG && (pg)->title[0] == 'P')   /* (V10.6o) PARTS */
 #define SONG_CLIPS(pg) ((pg)->graph == GR_SONG && (pg)->title[0] == 'C')   /* (V10.6s) CLIPS: (V10.7.32) PARTS' grid, the

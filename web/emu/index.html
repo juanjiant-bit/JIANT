@@ -132,6 +132,18 @@ footer small { font-size: 11px; opacity: .8; }
 <details class="stems" id="roll"><summary>SEQ · piano roll: every part of the project</summary></details>
 <details class="stems" id="pm"><summary>Project manager</summary></details>
 <details class="stems" id="xfer-box"><summary>BYTE ⇄ emulator: backups, everything at once</summary></details>
+<details class="stems" id="extin">
+  <summary>EXT: AUDIO IN and SWARM</summary>
+  <p>A part on the EXT engine plays an outside signal. On the FM-1 that is its USB audio input (MENU &gt; USB IN+OUT from a
+    computer, or an audio interface on the USB host port); here, your microphone or line input, or a test signal.
+    SOURCE SWARM plays the Bluetooth devices around (MENU &gt; SYSTEM &gt; BLUETOOTH AIR); here, a simulated swarm.</p>
+  <div class="row">
+    <label>Audio in <select id="extmode"><option value="0">off</option><option value="1">microphone / line in</option><option value="2">test signal</option></select></label>
+    <label><input type="checkbox" id="extbt"> simulated Bluetooth swarm</label>
+    <label>nearest <input type="range" id="exthand" min="-1" max="100" value="-1" aria-label="the first device's closeness (-1: it drifts)"></label>
+  </div>
+  <p id="extstatus" hidden></p>
+</details>
 <details class="stems" id="stems">
   <summary>Stems: a backup's song or section as separate WAV tracks (ZIP)</summary>
   <p>Back up the FM-1 from the editor or the installer ("Back up": a <code>JIANT-backup-….json</code> file), then load it here.
@@ -666,7 +678,8 @@ async function switchOn() {
     const [wasm] = await Promise.all([
       fetch("felucca.wasm", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(`felucca.wasm: ${r.status}`); return r.arrayBuffer(); }),
       ac.audioWorklet.addModule("worklet.js?v=" + Date.now())]);
-    node = new AudioWorkletNode(ac, "felucca", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+    node = new AudioWorkletNode(ac, "felucca", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });   /* (v1.3b7:
+                                                                   the input EXT's AUDIO IN, extInSet) */
     audio.ac = ac; audio.wasm = wasm.slice(0);                    // (func panel: the preview's own instance, later)
     /* (the owner: the emulator quiet at full volume next to the phone's other sound) the speakers' path only: +8 dB and a
      * limiter (the firmware's master peaks near -9 dBFS, as the device's DAC wants); the recording stream and stems as
@@ -725,6 +738,36 @@ async function switchOn() {
   }
 }
 document.getElementById("go").addEventListener("click", switchOn);
+/* (v1.3b7) EXT: AUDIO IN (the page's input into the worklet, or the firmware's test signal) and the simulated swarm */
+let extStream = null, extSrc = null;
+async function extInSet() {
+  const mode = +document.getElementById("extmode").value, st = document.getElementById("extstatus");
+  st.hidden = true;
+  if (!node || !audio.ac) { st.textContent = "Switch the emulator on first."; st.hidden = false; return; }
+  if (extSrc) { extSrc.disconnect(); extSrc = null; }
+  if (extStream) { extStream.getTracks().forEach((t) => t.stop()); extStream = null; }
+  if (mode === 1) {
+    try {
+      extStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } });
+      extSrc = audio.ac.createMediaStreamSource(extStream);
+      extSrc.connect(node);
+    } catch (err) {
+      st.textContent = "No audio input: " + (err && err.message || err) + ". The test signal still works.";
+      st.hidden = false;
+      document.getElementById("extmode").value = "0";
+      send({ type: "audio-in", mode: 0 });
+      return;
+    }
+  }
+  send({ type: "audio-in", mode });
+}
+function extBtSet() {
+  const on = document.getElementById("extbt").checked, h = +document.getElementById("exthand").value;
+  send({ type: "bt-sim", on, seed: 1, hand: h < 0 ? -1 : Math.round(h * 327.67) });
+}
+document.getElementById("extmode").addEventListener("change", extInSet);
+document.getElementById("extbt").addEventListener("change", extBtSet);
+document.getElementById("exthand").addEventListener("input", extBtSet);
 document.addEventListener("visibilitychange", () => send({ type: "visible", on: !document.hidden }));
 </script>
 </body>

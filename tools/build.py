@@ -944,6 +944,9 @@ C2_GATES = {
     "trackgen_make": "gen_track.c: TRACK GEN (trackgen_run) after bt_hw_seg(), else seg_missing()",
     "gen_resound_key": "gen.c: RESOUND (gen_rs_apply) after bt_hw_seg(), else seg_missing()",
     "dice_seq": "gen.c: SEQ DICE's GEN parts (gplan ...) after bt_hw_seg(), else SEG_MISS",
+    "sw_ui_knob": "ui_dx.c: EDIT > SWARM's knobs (sw_ui_knob_bt, v1.3b7) after bt_hw_seg()",
+    "sw_ui_cards": "ui_dx.c: EDIT > SWARM's cards (sw_ui_cards_bt, v1.3b7) after bt_hw_seg()",
+    "vx_draw": "ui_engvis.c: EXT's meters and SWARM's devices (vx_input, v1.3b7) after bt_hw_seg(), else none drawn",
 }
 
 

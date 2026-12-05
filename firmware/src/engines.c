@@ -43,8 +43,9 @@ static const engine_t ENG_GONE = {
     .render = phys_gone_render,
     .knob = {P_E0, P_E1, P_E2, P_E3},
 };
-/* (JIANT BYTE) INPUT (EXT and SWARM), ANALOG and VOICE retired: no slot holds them, so what compared a part's engine with
- * them (ENG_EXT_GONE, ENG_ANA_GONE, ENG_VOX_GONE until BYTE's flash audit) is folded to its constant at each site */
+/* (JIANT BYTE) ANALOG and VOICE retired: no slot holds them, so what compared a part's engine with them (ENG_ANA_GONE,
+ * ENG_VOX_GONE until BYTE's flash audit) is folded to its constant at each site. (v1.3b7) INPUT (EXT, SWARM) is back:
+ * its comparisons are &ENG_INPUT's again where the UI needs them; FILTER 2 / KEY TRK stay a part's, the input's too */
 #define ENGI_PHYS_TO 0u          /* the engine a retired engine's sound plays as: ANALOG (its first preset) */
 
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
@@ -65,7 +66,8 @@ static const engine_t *const ENGINES[NENGINES] RAM_RO(engines) = {
                                   * for the stores): plays as MATH */
     &ENG_WAVE,                   /* 13: (JIANT BYTE) WAVE (eng_wave.c), in the retired ADD's number */
     &ENG_LOFI,                   /* 14: (JIANT BYTE) ANIMAL retired: plays as MATH */
-    &ENG_LOFI,                   /* 15: (JIANT BYTE) INPUT (EXT, SWARM) retired: plays as MATH */
+    &ENG_INPUT,                  /* 15 (ENGI_INPUT, V10.54): EXT, the audio input and SWARM (BYTE 0.16 .. v1.3b3 retired, played
+                                  * as MATH; v1.3b7 back, the owner) */
     &ENG_WAVE,                   /* 16: (BYTE) FORM retired (its composer is DRONE CLAY, a sequencer): plays as WAVE */
     &ENG_HIVE,                   /* 17: (BYTE 0.17) HIVE (eng_hive.c, at voice.c's end: its strings in the part's COMB line) */
     &ENG_FUNC,                   /* 18: (BYTE 0.17) FUNC (eng_lofi.c): MATH's renderer and program slot, WAVE always FUNC;
@@ -76,7 +78,7 @@ static const engine_t *const ENGINES[NENGINES] RAM_RO(engines) = {
 
 /* (JIANT BYTE) the engines that still sound: a retired one's number (a pattern's sound, GEN's pick, an old store) is
  * MATH's, so a part never goes silent and no page of the retired engine opens (ui.c trk_eng, the audio's eng_idx) */
-static const uint8_t ENG_LIVE[NENGINES] RAM_RO(eng_live) = {13, 1, 13, 3, 4, 13, 6, 3, 13, 9, 10, 13, 3, 13, 3, 3, 13, 17, 18, 19};   /* (13: WAVE) */
+static const uint8_t ENG_LIVE[NENGINES] RAM_RO(eng_live) = {13, 1, 13, 3, 4, 13, 6, 3, 13, 9, 10, 13, 3, 13, 3, 15, 13, 17, 18, 19};   /* (13: WAVE) */
 /* a track's engine number as an index (the audio paths: a compare, cheaper than % NENGINES; a bad number: 0) */
 static inline uint32_t eng_idx(uint32_t e) { return ENG_LIVE[e < NENGINES ? e : 0u]; }
 
@@ -93,6 +95,7 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
     ENGI_FUNC,                   /* (BYTE 0.17) FUNC: MATH's FUNC recipes, their own pages */
     ENGI_HIVE,                   /* (BYTE 0.17) HIVE */
     ENGI_DRUMF,                  /* (v1.2b2) DRUM-F: appended */
+    ENGI_INPUT,                  /* (v1.3b7) EXT: the audio input and SWARM, back (the owner) */
     /* (JIANT BYTE) retired, their numbers MATH's or WAVE's (ENG_LIVE): WHEEL ADD FM6 PHASE STRING WEST ANIMAL */
 };
 /* (0.9.9) PROGRAM CHANGE n loads the n + 1-th sound of the PRESETS list in the order of 0.9.8 (ANIMAL last: 0.8.3's
@@ -104,6 +107,7 @@ static const uint8_t ENGINE_PC_ORDER[NENG_SHOWN] = {
     ENGI_HIVE,                   /* (BYTE 0.17) HIVE: appended */
     ENGI_FUNC,                   /* (BYTE 0.17) FUNC: appended */
     ENGI_DRUMF,                  /* (v1.2b2) DRUM-F: appended */
+    ENGI_INPUT,                  /* (v1.3b7) EXT: appended */
 };
 
 /* the engines one can pick (engine 1 only with FELUCCA_FM4), in ENGINE_ORDER: eng_ok(e), the n-th of them

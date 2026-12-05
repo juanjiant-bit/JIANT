@@ -431,7 +431,7 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
     }
     if (id == P_SIMG && en != &ENG_DRUM)              /* (V10.49) a synth's STEREO IMAGE (codex/coherence:
                                                          * PLAY 2's KNOB 4; EXT: none, its voice is one) */
-        return 0 /* (BYTE: never) */ ? &NONE_DESC : &SIMG_DESC;
+        return en == &ENG_INPUT ? &NONE_DESC : &SIMG_DESC;
     if (id == P_DKEYMODE && en == &ENG_DRUM) return &DKEYMODE_DESC;
     if (id == P_KEY && en == &ENG_DRUM) return &DRUM_GAIN_DESC;   /* (JIANT BYTE) the kit's GAIN, in TIME's place */
     if (en == &ENG_WAVE && (id == P_MORPH || id == P_DXIMG || id == P_LRTRG || id == P_KEY))   /* (waveframes) VOICES WIDTH
@@ -819,15 +819,15 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_
 #define GR_PATS (FELUCCA_PHRASES ? GR_PATS_ : 0x100u)
 #define GR_CHANCE (FELUCCA_PHRASES ? GR_CHANCE_ : 0x101u)
 /* (BYTE, flash) the retired engines' pages, never shown: FM6's OPERATOR, OP ENV, OPERATOR 2, VOICE's WORDS and LYRICS,
- * SWARM's two, GLO > COMP (removed). Their rows stay in PAGES (the indices), as MORPH's (GR_MORPH: page_visible hides
- * it); their graphs values no page's byte holds, so every test of them folds away with the code it guarded */
+ * GLO > COMP (removed; SWARM's two too from BYTE 0.16 to v1.3b3). Their rows stay in PAGES (the indices), as MORPH's
+ * (GR_MORPH: page_visible hides it); their graphs values no page's byte holds, so every test of them folds away with the code it guarded */
 #define GR_FMOP 0x102u
 #define GR_FMOP2 0x103u
 #define GR_FMENV 0x104u
 #define GR_LYRIC 0x105u
 #define GR_GCOMP 0x106u
 #define GR_LYRSTEP 0x107u
-#define GR_SWARM 0x108u
+#define GR_SWARM GR_SWARM_                       /* (v1.3b7: SWARM's two back, the owner) */
 /* (BYTE, as FM's deadcode) the rows without a title (page_visible): their graphs too, values no page's byte holds:
  * AUTOMATION's, MORPH's (WORDS LYRICS SWARM OPERATOR ..), LIVE's KEYS and RAILS */
 #define GR_MOTION 0x109u
@@ -963,8 +963,7 @@ static uint8_t lfo_ph_mem[NTRK];
 static int lfo_mode_of(const track_t *t) { return t->p[P_LPHASE] < 0; }   /* 1 FREE */
 /* (BYTE, as JIANT FM's deadcode) a page no chain shows keeps its row (the index, its ids for the section's masks), its
  * title empty: ui.c page_visible hides every page without one (AUTOMATION, SEQ's SONG, CLIPS, BALANCE, MORPH, ROTOR,
- * FM6's OPERATOR OP ENV OPERATOR 2 OP1..OP4 ENV OP LEVEL, PHRASES, CHANCE, LIVE's KEYS RAILS, VOICE's WORDS LYRICS,
- * SWARM SWARM 2) */
+ * FM6's OPERATOR OP ENV OPERATOR 2 OP1..OP4 ENV OP LEVEL, PHRASES, CHANCE, LIVE's KEYS RAILS, VOICE's WORDS LYRICS) */
 static const page_t PAGES[] = {
     {"ENV", FAM_ENV, SC_TRACK, GR_ADSR, {P_ATK, P_DEC, P_SUS, P_REL}},
     {"ENV DEST", FAM_ENV, SC_TRACK, GR_NONE, {P_ED_FLT, P_ED_PIT, P_ED_SHP, P_ELOOP}},   /* JIANT 0.4: LOOP */
@@ -1157,9 +1156,9 @@ static const page_t PAGES[] = {
     {"" /* CLIPS */, FAM_SAVE, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (V10.6s) tracks x parts: KNOB 1 the track, 2 the part,
                                                          * OCT+ the cell, OCT- the track stops, F3-B3 a part, REC the song
                                                          * (ui_lzsave.c graph_clips, song_main.c clip_launch) */
-    {"" /* SWARM */, FAM_EDIT, SC_TRACK, GR_MORPH_, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (V10.6z6) a SWARM track's FAR / NEAR: SIDE RATE MOVE
+    {"SWARM", FAM_EDIT, SC_TRACK, GR_SWARM_, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (V10.6z6) a SWARM track's FAR / NEAR: SIDE RATE MOVE
                                                          * TONE, (SWARM 2) SIDE NOISE MOD NOW (ui_dx.c sw_ui_*) */
-    {"" /* SWARM 2 */, FAM_EDIT, SC_TRACK, GR_MORPH_, {0xFF, 0xFF, 0xFF, 0xFF}},
+    {"SWARM 2", FAM_EDIT, SC_TRACK, GR_SWARM_, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (v1.3b7: back, SWARM's) */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E7}},   /* (V10.7.21) ANALOG's EDIT 1 (OSC): WAVE DETUNE MIX
                                                          * INT; its EDIT 2 gone (FILTER has TYPE CUT RES DRIVE), NOISE on
                                                          * FOCUS (ui.c page_visible) */

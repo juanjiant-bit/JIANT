@@ -121,10 +121,10 @@ static uint32_t dx_sig(void)
 
 /* (V10.6z6) EDIT > SWARM, SWARM 2 on a SWARM track (eng_input.c sw_sv): KNOB 1 SIDE (FAR / NEAR, as SOUND's A / B), then
  * the side's values: RATE MOVE TONE, NOISE MOD; SWARM 2's KNOB 4 NOW, where the morph is (0 FAR .. 128 NEAR), named by
- * what gives it (PROX, AIR, SELF: none). In the Bluetooth segment (its pages are a SWARM track's; without the segment
- * they show nothing and turn nothing) */
-static uint8_t sw_ui_side;
-static BTAPP_FN void sw_ui_knob_bt(const page_t *pg, uint32_t k, int32_t s)
+ * what gives it (PROX, AIR, SELF: none). In the second code segment (v1.3b7; was the Bluetooth segment's, now full):
+ * its pages are a SWARM track's; without the segments they show nothing and turn nothing (sw_ui_knob, sw_ui_cards) */
+static uint8_t sw_ui_side SW_POOL;
+C2_FN static void sw_ui_knob_bt(const page_t *pg, uint32_t k, int32_t s)
 {
     uint32_t q = pg->title[5] == ' ' ? 3u : 0u;
     if (k == 0u)
@@ -132,7 +132,7 @@ static BTAPP_FN void sw_ui_knob_bt(const page_t *pg, uint32_t k, int32_t s)
     else if (k + q - 1u < SWS_N)
         sw_sv_put(TSEL, sw_ui_side, k + q - 1u, sw_sv(TSEL, sw_ui_side, k + q - 1u) + accel(EN_K1 + k, s, 127));
 }
-static BTAPP_FN void sw_ui_cards_bt(const page_t *pg)
+C2_FN static void sw_ui_cards_bt(const page_t *pg)
 {
     static const char LB[] = "RATE\0MOVE\0TONE\0NOISE\0MOD\0SELF\0AIR\0PROX";   /* (str_nth: a text each, no pointer each) */
     uint32_t q = pg->title[5] == ' ' ? 3u : 0u, c, i;
@@ -145,7 +145,8 @@ static BTAPP_FN void sw_ui_cards_bt(const page_t *pg)
         hot_gauge_column(c, str_nth(LB, i < SWS_N ? i : 5u + sm.src % 3u), val, v * 1000 / 128);
     }
 }
-static void sw_ui_knob(const page_t *pg, uint32_t k, int32_t s) { if (bt_hw_seg()) sw_ui_knob_bt(pg, k, s); }
+static __attribute__((noinline)) void sw_ui_knob(const page_t *pg, uint32_t k, int32_t s) { if (bt_hw_seg()) sw_ui_knob_bt(pg, k, s); }
+static __attribute__((noinline)) void sw_ui_cards(const page_t *pg) { if (bt_hw_seg()) sw_ui_cards_bt(pg); }
 
 /* (DRUM-W) the panel of WAVE A .. NOISE: pad A's table as its four frames stacked in depth, the frame it plays now lit
  * where it is (the hit's place, live, or its POS at rest) and the SCAN's way under it; B's frame beside it with the
