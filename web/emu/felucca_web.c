@@ -968,6 +968,18 @@ EXPORT void web_test_ext(uint32_t p)
     ui.force = 1;
 }
 
+EXPORT const char *web_ui_page(void)                   /* (v14h tests) where the UI is: "title|home|part|engine|dx page" */
+{
+    static char b[48];
+    const page_t *pg = cur_page();
+    str_cpy(b, pg->title[0] ? pg->title : "-", 16); str_cat(b, "|", sizeof b - str_len(b));
+    fmt_cat(b, ui.home); str_cat(b, "|", sizeof b - str_len(b)); fmt_cat(b, (int32_t)song.sel);
+    str_cat(b, "|", sizeof b - str_len(b)); fmt_cat(b, (int32_t)trk[song.sel % NTRK].engine);
+    str_cat(b, "|", sizeof b - str_len(b)); fmt_cat(b, (int32_t)ui.page);
+    return b;
+}
+EXPORT uint8_t *web_dx_snd(void) { return dx_snd; }
+EXPORT uint8_t *web_dw_crv(void) { return dw_crv; }
 EXPORT uint16_t *web_screen(void) { return web_fb; }
 EXPORT uint32_t web_screen_draws(void) { return web_draws; }
 EXPORT uint32_t web_now_ms(void) { return fm1_ms; }
