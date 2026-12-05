@@ -273,6 +273,9 @@ HOT_LO = (
     "fl_run", "fvm_blk_op", "fvm_op2", "fvm_want",   # (cpufix: func_desc lofi_desc, a value's change alone, in the flash)
     # WAVE's part (the GEN songs' WAVE parts on core 0)
     "wave_part")
+# (v1.3b5) the user wavetables' audio code stays in the flash, as WAVE's frame drawing (wf_spec, wt_get): wt_uframe a frame
+# a block while a part's frames are drawn, wt_uread only where WAVE has no frames (CAOS, QUANT, COMB on the line); the RAM
+# code's room (~370 B past .eu_keep) went to WAVE's block, part and render and DRUM-W's frame, which branch to them
 HOT_FNS = HOT_FNS + HOT_LO + (     # (devcpu3) with the RAM code before (in reach of the flash's end: seq_anchor, HIVE):
     "step_samples",                     # a step's samples (the sequencer's clock)
     "lofi_slot", "wf_comp",             # an idle part's every block: MATH's slot, WAVE's frame (eng_idx: the segment calls it)
@@ -513,7 +516,9 @@ def late_tables():
     """the generator's own constant tables (gen.c, gen_tables.c): out of .rodata like the UI's recorded ones ('n'), so a
     new one never moves the sound's merged constants after .rodata"""
     names = set()
-    for f in ("gen.c", "gen_tables.c", "eng_string.c", "eng_add.c", "ui_engvis.c", "ui_vis.c", "vis_recipe.c"):   # (0.9.9-snd5: the two engines' own
+    for f in ("gen.c", "gen_tables.c", "eng_string.c", "eng_add.c", "ui_engvis.c", "ui_vis.c", "vis_recipe.c",
+              "wt_play.c", "wt_store.c", "editor_wt.c"):   # (v1.3b5: the user wavetables' main-loop tables: MULAW's,
+        # copied into RAM at power-on, the slots' names)   # (0.9.9-snd5: the two engines' own
         # tables and descriptors, the creatures' new ones: out of .rodata too, the sound's tables where they were)
         if not (FW / "src" / f).exists():            # (JIANT BYTE: retired engines' files gone)
             continue
@@ -944,6 +949,7 @@ C2_GATES = {
     "trackgen_make": "gen_track.c: TRACK GEN (trackgen_run) after bt_hw_seg(), else seg_missing()",
     "gen_resound_key": "gen.c: RESOUND (gen_rs_apply) after bt_hw_seg(), else seg_missing()",
     "dice_seq": "gen.c: SEQ DICE's GEN parts (gplan ...) after bt_hw_seg(), else SEG_MISS",
+    "wt_power_on": "project.c: (v1.3b5) the user wavetables' directory (wt_boot) after bt_hw_seg(), else none play",
 }
 
 

@@ -60,6 +60,7 @@ typedef struct {                                         /* a hit */
  * through DRUM-X's filter), a TICK on the attack, DRUM-X's envelopes, pitch envelope, A / B patches and their MORPH */
 static uint32_t dx_pow2(uint32_t x);
 #define DW_N 32u                                         /* a frame's points (+1: the first again) */
+#define DW_NT 24u                                        /* (v1.3b5) tables: WAVE's 16 formulas, the user tables U1 .. U8 */
 #define DW_FR 4u                                         /* frames a table, A = 0, 1/3, 2/3, 1 */
 typedef struct {
     uint8_t ta, tb, pos, bpos;                           /* A's table, B's; their places (0..127) */
@@ -106,21 +107,40 @@ static void dw_sane(dw_lane_t *d)                        /* (a stored pad in ran
     uint8_t *u = (uint8_t *)d;
     uint32_t k;
     for (k = 0; k < sizeof *d; k++) u[k] &= 127u;
-    d->ta &= 15u; d->tb &= 15u; d->str %= DWS_N; d->ratio %= DW_NRAT; d->edst %= DWD_N; d->ldst %= DWD_N; d->lshp %= DWL_N;
+    if (d->ta >= DW_NT) d->ta &= 15u;                    /* (v1.3b5: 16 .. 23 the user tables U1 .. U8) */
+    if (d->tb >= DW_NT) d->tb &= 15u;
+    d->str %= DWS_N; d->ratio %= DW_NRAT; d->edst %= DWD_N; d->ldst %= DWD_N; d->lshp %= DWL_N;
     if (d->noise > DWN_RESON) d->noise = 0;
     if (d->tick > DWT_CLICK) d->tick = 0;
 }
-static int8_t dw_tab[16][DW_FR][DW_N + 1u] __attribute__((section(".pool")));   /* (2.1 KB of the pool: every table of the bank) */
-static volatile uint16_t dw_have;                        /* bit f: table f drawn (dw_poll; 0 while it draws) */
+static int8_t dw_tab[DW_NT][DW_FR][DW_N + 1u] __attribute__((section(".pool")));   /* (2.1 KB of the pool: every table of the
+                                                          * bank; v1.3b5: + 1 KB, the user tables' rows, from their .jwt) */
+static volatile uint32_t dw_have;                        /* bit f: table f drawn (dw_poll; 0 while it draws); (v1.3b5) bit
+                                                          * 16 + k: U(k+1)'s rows taken (it may play), else its formula's */
+_Static_assert(DW_NT == WT_U0 + WT_NS && sizeof dw_tab[0] == 132u, "DRUM-W: the user tables' rows as the .jwt has them");
 static int32_t dw_lcyc[2][DW_N];                         /* (LIFE) each core's last pad cycle (dw_body) */
 static volatile uint16_t dw_live[8];                     /* (the panel) each pad's place now, 0 .. 768 (+ 1 << 15: sounding) */
 /* the main loop (project.c dw_poll): a table not drawn yet, the kit's first (one a call) */
 static void dw_poll_ws(gq_work_t *w)
 {
     uint32_t want = 0, l, k, f, i, j;
+    for (k = 0; k < WT_NS; k++) {                        /* (v1.3b5) the user tables' rows (wt_play.c), one a call: from
+                                                          * the flash as the converter made them (4 frames x 33 int8) */
+        const int8_t *r = wt_dw_rows(k);
+        uint32_t b = 1u << (WT_U0 + k);
+        if (!r) {                                        /* (missing, damaged, not the music's: its formula's row) */
+            dw_have &= ~b;
+            wt_m.dwg = (uint8_t)(wt_m.dwg & ~(1u << k));
+        } else if (!(dw_have & b) || !(wt_m.dwg >> k & 1u)) {
+            memcpy(dw_tab[WT_U0 + k], r, sizeof dw_tab[0]);
+            dw_have |= b;
+            wt_m.dwg = (uint8_t)(wt_m.dwg | 1u << k);
+            return;
+        }
+    }
     for (l = 0; l < 8u; l++)
         want |= 1u << (dw_kit[l].ta & 15u) | 1u << (dw_kit[l].tb & 15u);
-    want &= ~(uint32_t)dw_have;
+    want &= ~dw_have & 0xFFFFu;
     if (!want)
         want = 0xFFFFu & ~(uint32_t)dw_have;              /* (then the rest: a table browsed is there at once) */
     for (f = 0; f < 16u && !((want >> f) & 1u); f++)
@@ -133,7 +153,7 @@ static void dw_poll_ws(gq_work_t *w)
         fvm_env_t e = {{0}, {0}, w->st};
         while (tx[n]) n++;
         if (fvm_compile(&w->cc, FVM_FULL(&w->pg), tx, n, 0) || w->pg.p.nstate > 1u) {
-            dw_have |= (uint16_t)(1u << f);              /* (never: the bank compiles; a sine stays there) */
+            dw_have |= 1u << f;                          /* (never: the bank compiles; a sine stays there) */
             return;
         }
         e.arr[FA_T] = T; e.arr[FA_W] = W;
@@ -148,7 +168,7 @@ static void dw_poll_ws(gq_work_t *w)
             dw_tab[f][j][DW_N] = dw_tab[f][j][0];
         }
     }
-    dw_have |= (uint16_t)(1u << f);
+    dw_have |= 1u << f;
 }
 static uint32_t dw_time(uint32_t t) { return 64u + ((dx_pow2(t * 9u * 4096u / 127u) >> 8) * 22u >> 4); }   /* (half-rate samples:
                                                           * 3 ms .. ~0.9 s) */
@@ -207,6 +227,8 @@ static void dw_frame(int16_t *m, uint32_t f, int32_t sp)
 {
     uint32_t k, i = (uint32_t)sp >> 8, fr = (uint32_t)sp & 255u;
     const int8_t *a, *b;
+    if (f >= DW_NT || (f >= WT_U0 && !((dw_have >> f) & 1u)))
+        f &= 15u;                                        /* (v1.3b5) a user table missing: the formula of its number */
     if (!((dw_have >> f) & 1u)) {                        /* (not drawn yet, a ms after the power-on: a sine) */
         for (k = 0; k <= DW_N; k++)
             m[k] = (int16_t)((sine_i(k << 27) * 31) >> 5);
@@ -274,7 +296,7 @@ static __attribute__((noinline)) void dw_body(dx_voice_t *v, uint32_t ln, int32_
     sa = clamp((sa > top ? 2 * top - sa : sa) + mo[0], 0, top);
     sb = clamp((sb > top ? 2 * top - sb : sb) + mo[1], 0, top);
     dw_live[ln] = (uint16_t)(sa | 0x8000);
-    dw_frame(ma, D->ta & 15u, sa);
+    dw_frame(ma, D->ta, sa);
     if (fl.on)                                           /* (LIFE: the cycle playing, its FRAGMENT) */
         for (i = 0; i < DW_N; i++) dw_lcyc[MC_CPU() & 1u][i] = ma[i];
     st = (uint32_t)inc << 4;
@@ -286,7 +308,7 @@ static __attribute__((noinline)) void dw_body(dx_voice_t *v, uint32_t ln, int32_
         v->ph = ph;
         return;
     }
-    dw_frame(mb, D->tb & 15u, sb);
+    dw_frame(mb, D->tb, sb);
     stb = (uint32_t)(((uint64_t)st * rq) >> 12);         /* B at its RATIO, its step ramped as A's */
     dstb = ((int32_t)(((uint64_t)((uint32_t)(inc + dinc * (int32_t)n) << 4) * rq) >> 12) - (int32_t)stb) / (int32_t)n;
 #define DW_LOOP(BODY) \

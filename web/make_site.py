@@ -10,6 +10,7 @@
   webapp/installer/index.html index_pkg.html, self-contained (fm1pkg.js, fm1ota.js, metadata inlined)
   webapp/editor/index.html    editor.html (+ fukiai.ttf, FUKIAI-LICENSE.txt)
   webapp/vel/index.html       vel.html: the velocity diagnostic (V10.6z5, docs/VELOCITY_DIAG.es.md)
+  webapp/wavetables/          wavetables/: the user wavetable converter (index.html, wt-core.js, wt-ui.js)
   src/                        not touched
 
   web/make_site.py build/felucca-X.Y.fwsc X.Y OUT_DIR [PREV_DIR]
@@ -124,6 +125,12 @@ def main(pkg, version, out, prev=None):
     if (HERE / "vel.html").exists():                # (V10.6z5) the velocity diagnostic's page
         (out / "webapp" / "vel").mkdir(parents=True, exist_ok=True)
         shutil.copy(HERE / "vel.html", out / "webapp" / "vel" / "index.html")
+    if (HERE / "wavetables" / "index.html").exists():   # (wavetables) the converter: its page and its two modules
+        wt = out / "webapp" / "wavetables"
+        wt.mkdir(parents=True, exist_ok=True)
+        for f in ("index.html", "wt-core.js", "wt-ui.js"):
+            shutil.copy(HERE / "wavetables" / f, wt / f)
+        shutil.copy(HERE / "fm1backup.js", wt / "fm1backup.js")   # (v1.3b5) the device's tables: fm1backup.js's wt* helpers
     for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt", "fm1backup.js"):
         if (HERE / f).exists():
             shutil.copy(HERE / f, ed / f)

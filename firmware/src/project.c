@@ -131,6 +131,9 @@ typedef struct {
                                                 * 'F' 'S', the last (an older firmware stops before it), when one is set;
                                                 * none: the EUCLIDs. A project before it: its recorded loop ('C' 'R') read
                                                 * into them */
+    uint32_t wtid[WT_NS];                      /* (v1.3b5) the user wavetables it plays (wt_play.c): each one's id (its
+                                                * .jwt CRC-32) as saved, 0 none: 'W' 'T' after 'C' 'K', when one is set
+                                                * (an older firmware stops before it); a table not that one there: "U3 ?" */
     uint8_t mac_form[4];                       /* (JIANT BYTE) the macros' equations (mod.c macro_f): 'M' 'F', 0 before */
     uint8_t fugue[NTRK][3][2];                 /* (0.6.52) SEQ > FUGUE's heads (fugue.c): RATE | DIR << 4, INTERVAL (int8);
                                                 * FUNC's 'F' 'G' block, none before */
@@ -678,7 +681,8 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->ott, sizeof q->ott, proj_ott_on(q));   /* (BYTE ott) */
     n = proj_blk(0, n, 0, q->gt, sizeof q->gt, PB_ANY) + 2u;   /* (v1.1b7) GATE; (v1.1b9) 'H' 'V' */
     n = proj_blk(0, n, 0, q->fsp, sizeof q->fsp, PB_ANY);   /* (v1.1b12 speed) */
-    return proj_blk(0, n, 0, q->clay_ln, sizeof q->clay_ln, PB_ANY);   /* (v1.2) DRONE CLAY's lines */
+    n = proj_blk(0, n, 0, q->clay_ln, sizeof q->clay_ln, PB_ANY);   /* (v1.2) DRONE CLAY's lines */
+    return proj_blk(0, n, 0, q->wtid, sizeof q->wtid, PB_ANY);   /* (v1.3b5) the user wavetables' ids */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -892,6 +896,8 @@ static int proj_pack(project_store_t *out, const project_t *q)
     pos = proj_blk(b, pos, PB('F', 'S'), q->fsp, sizeof q->fsp, PB_ANY);   /* (v1.1b12 speed) FUNC's SPEED, after it */
     pos = proj_blk(b, pos, PB('C', 'K'), q->clay_ln, sizeof q->clay_ln, PB_ANY);   /* (v1.2) DRONE CLAY's lines, after it (the
                                                          * last: an older firmware stops before it) */
+    pos = proj_blk(b, pos, PB('W', 'T'), q->wtid, sizeof q->wtid, PB_ANY);   /* (v1.3b5) the user wavetables' ids, after it
+                                                         * (the last: an older firmware stops before it) */
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1271,6 +1277,8 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             pos = proj_get(q->fsp, b, pos + 2u, room, PB('F', 'S'), sizeof q->fsp);
             pos = proj_get(q->clay_ln, b, pos, room, PB('C', 'K'), sizeof q->clay_ln);   /* (v1.2) DRONE CLAY's lines (else:
                                                          * as read from a loop of before, or none) */
+            pos = proj_get(q->wtid, b, pos, room, PB('W', 'T'), sizeof q->wtid);   /* (v1.3b5) the user wavetables' ids
+                                                         * (else 0: whatever the slots hold) */
         }
     }
     (void)hvm;
@@ -1373,6 +1381,29 @@ static union {                               /* serialized main-loop work; no re
 } proj_wire_u __attribute__((section(".pool")));   /* (0.8.4: in the pool, was .bss; main loop only) */
 #define proj_wire (proj_wire_u.s)
 static uint8_t proj_wire_gen;                /* +1 whenever proj_wire is rewritten (a backup's runtime copy lives there) */
+/* (v1.3b5) the user wavetables the music playing names (wt_play.c): bit k U(k+1) as a WAVE part's A or a DRUM-W pad's table */
+static uint32_t wt_used(void)
+{
+    uint32_t t, u = 0, a;
+    for (t = 0; t < NTRK; t++)
+        if (eng_idx(trk[t].eng_req % NENGINES) == ENGI_WAVE && (a = (uint32_t)trk[t].p[P_E0] - WT_U0) < WT_NS)
+            u |= 1u << a;
+    for (t = 0; t < 8u; t++) {
+        if ((a = (uint32_t)dw_kit[t].ta - WT_U0) < WT_NS) u |= 1u << a;
+        if ((a = (uint32_t)dw_kit[t].tb - WT_U0) < WT_NS) u |= 1u << a;
+    }
+    return u;
+}
+#if FELUCCA_FLASH
+#include "wt_store.c"                        /* (v1.3b5) the user wavetables' directory and sectors (the main loop's) */
+/* (v1.3b5, power-on: persist_boot) the tables' directory read, once the second code segment (wt_store.c's) is this
+ * build's (tools/build.py C2_GATES); missing: no table plays ("U3 ?") */
+static __attribute__((noinline)) void wt_power_on(void)
+{
+    if (bt_hw_seg())
+        wt_boot();
+}
+#endif
 
 static void proj_steps(step_t *s)            /* a loaded sequence stays inside its fixed fields */
 {
@@ -1499,6 +1530,7 @@ static void project_capture(project_t *p)
     memcpy(p->dx_lay, dx_lay, sizeof p->dx_lay);        /* (0.6.49) */
     memcpy(p->dw, dw_kit, sizeof p->dw);                /* (DRUM-W) */
     p->dwt = dw_ktone;                                  /* (FEEDBK) its TONE */
+    wt_want_get(p->wtid);                               /* (v1.3b5) the user wavetables it plays: which ones */
     memcpy(p->mac_form, macro_f, sizeof p->mac_form);   /* (JIANT BYTE) */
     {                                                   /* (0.6.52) FUGUE */
         uint32_t a, h;
@@ -1740,6 +1772,7 @@ static int project_restore_runtime(const project_t *input)
     memcpy(dx_lay, p->dx_lay, sizeof dx_lay);           /* (0.6.49: its LAYERs) */
     memcpy(dw_kit, p->dw, sizeof dw_kit);               /* (DRUM-W) */
     dw_ktone = (int8_t)clamp(p->dwt, -64, 63);          /* (FEEDBK) its TONE */
+    wt_want_set(p->wtid);                               /* (v1.3b5) the user wavetables it was saved with ("U3 ?": another) */
     memcpy(macro_f, p->mac_form, sizeof macro_f);       /* (JIANT BYTE: its macros' equations) */
     fg_load(p);                                         /* (0.6.52: its FUGUE) */
     for (i = 0; i < 4u; i++)
@@ -2043,6 +2076,7 @@ static void persist_boot(void)                    /* before settings_init / pane
     }
     song_index_boot();                             /* the current song's rows */
     up_boot();                                     /* user presets */
+    wt_power_on();                                 /* (v1.3b5) the user wavetables */
 #endif
 }
 

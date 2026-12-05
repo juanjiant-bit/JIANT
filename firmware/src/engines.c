@@ -10,6 +10,7 @@
 #include "fvm_gen.c"         /* (JIANT BYTE) the equations' generator (MATH's USER) */
 #include "usergen.c"         /* (v1.1b12) USER's mixed seeds (MATH BYTE FLOAT; FUNC: usergen_func.c) */
 #include "filt.c"            /* (JIANT BYTE) the filter TYPEs (ANALOG retired) */
+#include "wt_play.c"          /* (v1.3b5) the user wavetables, the sound's side (WAVE, DRUM-W, wt()) */
 #include "eng_lofi.c"
 #include "eng_form.c"
 #include "eng_wave.c"            /* (JIANT BYTE) WAVE: a parametric wavetable of formulas (engine 13, ADD's) */

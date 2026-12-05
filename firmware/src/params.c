@@ -168,6 +168,8 @@ static const char PNB[] = PN_DTIME PN_HPROG PN_LSYNC PN_AMODE PN_SCALE PN_DTYPE 
 static __attribute__((noinline)) const char *desc_nm(const param_desc_t *d, int32_t i)
 {
     const char *p = (const char *)d->names;
+    if (d->names == N_WAVEF && (uint32_t)i - WT_U0 < WT_NS)   /* (v1.3b5) WAVE A's user tables, by slot */
+        return str_nth(WT_UNM, (unsigned)i - WT_U0);
     return (uintptr_t)p - (uintptr_t)PNB < sizeof PNB || (uintptr_t)p - (uintptr_t)PNE < sizeof PNE ?
            str_nth(p, (unsigned)(d->min < 0 ? i - d->min : i)) :   /* (v1.1b11: a packed list below 0, MATH's TIME from
                                                          * LOCK -1, named from its min; a pointer list's, FUNC's RATE, its
@@ -583,6 +585,8 @@ static const uint8_t DTIME_ORDER[N_DTIME_N] = {9, 8, 7, 6, DT_DOT + 2u, 0, DT_DO
 #endif
                                                  };   /* the divisions as DIV_ORDER,
                                                          * then the free times, short to long */
+/* (v1.3b5) the top of d's range a dice or a generator may pick: WAVE A's user tables never (a sound made on any FM-1) */
+static int32_t desc_rmax(const param_desc_t *d) { return d->names == N_WAVEF && d->max >= (int32_t)WT_U0 ? (int32_t)WT_U0 - 1 : d->max; }
 static const uint8_t *enum_order(const param_desc_t *d)
 {
     return d->names == N_DIV ? DIV_ORDER : d->names == N_SLDIV ? SLDIV_ORDER : d->names == N_DTIME ? DTIME_ORDER :
@@ -657,6 +661,10 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 {
     *unit = "";
     fmt_named = d->fmt == F_ENUM;
+    if (d->names == N_WAVEF && (uint32_t)v - WT_U0 < WT_NS) {   /* (v1.3b5) a user table: its name, "U3 ?" missing */
+        wt_label((uint32_t)v - WT_U0, val, 6u);
+        return;
+    }
     if (d == &GP[G_CLOCK] && v == 1) {                  /* (V10.37) CLOCK USB+BT on a card: USB, +BT as its unit */
         str_cpy(val, "USB", 6);
         *unit = "+BT";

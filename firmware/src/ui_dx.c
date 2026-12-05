@@ -207,17 +207,17 @@ static void dw_panel(void)
     int32_t se = D->edst == DWD_POSA || D->edst == DWD_POS ? clamp(p0 + ((int32_t)D->eamt - 64) * 12, 0, top) : p0;
     int32_t x0 = 8, y0 = 88, dx = 10, dy = 12, w = 104, a = 12;
     cv_text(6, 4 - AF_S_CAP_Y, &AF_S, DW_PAD(ln), T_ACCENT);
-    cv_text(60, 4 - AF_S_CAP_Y, &AF_S, PN_AT(N_WAVEF, D->ta & 15u), T_TEXT);
+    cv_text(60, 4 - AF_S_CAP_Y, &AF_S, wt_tname(D->ta), T_TEXT);
     for (k = DW_FR; k-- > 0;) {                          /* the frames, the far one first */
         int32_t ox = x0 + (int32_t)k * dx, oy = y0 - (int32_t)k * dy;
-        dw_frame(m, D->ta & 15u, (int32_t)k * 256);
+        dw_frame(m, D->ta, (int32_t)k * 256);
         dw_wave_line(m, ox, oy, w, a, ux_mix(T_BG, heat_col(60 + (int32_t)k * 40), 55), 1);   /* (thermal: the far frames hotter) */
     }
     {                                                    /* the ENV's way on POS, then where it plays */
         int32_t xa = x0 + p0 * dx / 256, ya = y0 - p0 * dy / 256, xb = x0 + se * dx / 256, yb = y0 - se * dy / 256;
         int32_t xs = x0 + sp * dx / 256, ys = y0 - sp * dy / 256;
         cv_line_t(xa + w + 6, ya, xb + w + 6, yb, ux_mix(T_BG, T_THEME, 50), 2);
-        dw_frame(m, D->ta & 15u, sp);
+        dw_frame(m, D->ta, sp);
         dw_wave_line(m, xs, ys, w, a + 2, heat_col(on ? 235 : 170), 2);
         cv_rect(xs + w + 4, ys - 2, 5, 5, heat_col(on ? 245 : 170));
     }
@@ -229,9 +229,9 @@ static void dw_panel(void)
     } else if (D->bamt) {                                /* B, at its place, by the STRUCT */
         int32_t bp = clamp(D->bpos * top / 127 + (on ? sp - p0 : 0), 0, top);
         cv_text(160, 22 - AF_S_CAP_Y, &AF_S, str_nth(N_DWS, D->str % DWS_N), T_ACCENT);
-        cv_text(160, 36 - AF_S_CAP_Y, &AF_S, PN_AT(N_WAVEF, D->tb & 15u), T_TEXT);
+        cv_text(160, 36 - AF_S_CAP_Y, &AF_S, wt_tname(D->tb), T_TEXT);
         cv_rect(160, 48, 74, 34, T_SURF);
-        dw_frame(m, D->tb & 15u, bp);
+        dw_frame(m, D->tb, bp);
         dw_wave_line(m, 165, 65, 64, 15 * D->bamt / 127 + 2, heat_col(90 + D->bamt), 1);
     } else
         cv_text(160, 36 - AF_S_CAP_Y, &AF_S, "B OFF", T_DIM);
@@ -275,9 +275,9 @@ static void dw_knob(uint32_t pn, uint32_t k, int32_t s)
     }
     if (k == 0u) { dx_lane_turn(s); return; }           /* KNOB 1: the pad */
     switch (pn * 4u + k) {
-    case DWP_WAVE * 4u + 1u: D->ta = (uint8_t)clamp((int32_t)D->ta + st, 0, 15); break;
+    case DWP_WAVE * 4u + 1u: D->ta = (uint8_t)clamp((int32_t)D->ta + st, 0, DW_NT - 1); break;
     case DWP_WAVE * 4u + 2u: D->pos = (uint8_t)clamp((int32_t)D->pos + ac, 0, 127); break;
-    case DWP_WAVE * 4u + 3u: D->tb = (uint8_t)clamp((int32_t)D->tb + st, 0, 15); break;
+    case DWP_WAVE * 4u + 3u: D->tb = (uint8_t)clamp((int32_t)D->tb + st, 0, DW_NT - 1); break;
     case DWP_SHAPE * 4u + 1u: D->str = (uint8_t)clamp((int32_t)D->str + st, 0, DWS_N - 1); break;
     case DWP_SHAPE * 4u + 2u: D->bamt = (uint8_t)clamp((int32_t)D->bamt + ac, 0, 127); break;
     case DWP_SHAPE * 4u + 3u: D->ratio = (uint8_t)clamp((int32_t)D->ratio + st, 0, (int32_t)DW_NRAT - 1); break;
@@ -336,9 +336,9 @@ static void dw_cards(uint32_t pn)
     hot_gauge_column(0, "PAD", ln, (int32_t)(dx_ui_lane & 7u) * 1000 / 7);
     switch (pn) {
     case DWP_WAVE:
-        hot_gauge_column(1, "TABLE A", PN_AT(N_WAVEF, D->ta & 15u), (int32_t)(D->ta & 15u) * 1000 / 15);
+        hot_gauge_column(1, "TABLE A", wt_tname(D->ta), (int32_t)D->ta * 1000 / (DW_NT - 1));
         fmt_int(val, D->pos); hot_gauge_column(2, "POS", val, D->pos * 1000 / 127);
-        hot_gauge_column(3, "TABLE B", PN_AT(N_WAVEF, D->tb & 15u), (int32_t)(D->tb & 15u) * 1000 / 15);
+        hot_gauge_column(3, "TABLE B", wt_tname(D->tb), (int32_t)D->tb * 1000 / (DW_NT - 1));
         break;
     case DWP_SHAPE:
         hot_gauge_column(1, "STRUCT", str_nth(N_DWS, D->str % DWS_N), (int32_t)(D->str % DWS_N) * 250);
@@ -381,7 +381,7 @@ static void dw_frame_now(uint32_t ln, int16_t *m)
 {
     const dw_lane_t *D = &dw_kit[ln];
     int32_t top = (int32_t)(DW_FR - 1u) * 256, lv = dw_live[ln];
-    dw_frame(m, D->ta & 15u, (lv & 0x8000) ? (lv & 0x7FFF) : D->pos * top / 127);
+    dw_frame(m, D->ta, (lv & 0x8000) ? (lv & 0x7FFF) : D->pos * top / 127);
 }
 /* (BYTE v1.1b6, the owner's mock-up drumw12.html G3X "ALAMBRE AZUL TERMICO") PLAY: the kit seen from the front in wire,
  * the whole page (ui.c dw_full): the KICK rings, SNARE and TOM wire drums, the HATs two discs (the open one lifts), RIM
@@ -562,7 +562,7 @@ static void dw_shape_box(const dw_lane_t *D, int32_t x, int32_t y)
     int32_t top = (int32_t)(DW_FR - 1u) * 256, g = D->bamt * 258, i, px = 0, py = 0;
     uint32_t rq = DW_RAT[D->ratio % DW_NRAT];
     dw_frame_now((uint32_t)(D - dw_kit), ma);
-    dw_frame(mb, D->tb & 15u, D->bpos * top / 127);
+    dw_frame(mb, D->tb, D->bpos * top / 127);
     cv_rect(x, y, 74, 64, T_SURF);
     for (i = 0; i <= 70; i++) {
         uint32_t ph = (uint32_t)i * (0xFFFFFFFFu / 70u), p2 = (uint32_t)(((uint64_t)ph * rq) >> 12);

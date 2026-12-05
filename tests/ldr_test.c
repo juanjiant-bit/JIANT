@@ -285,7 +285,7 @@ int main(int argc, char **argv)
         for (i = 0xC8000u + c2l; i < 0xD0000u && nor[i] == 0xFF; i++) {}
         bad += check("second code segment at 0xC8000 == the package's c2.bin, then 0xFF up to 0xD0000",
                      !memcmp(nor + 0xC8000, logical + c2o, c2l) && i == 0xD0000u);
-        bad += check("[0xD0000, 0xD8000) (user wavetables, later) untouched",
+        bad += check("[0xD0000, 0xD8000) (v1.3b5: the user wavetables; their directory 0xDA000 with the rest of the store) untouched",
                      !memcmp(nor + 0xD0000, store + 0xD0000 - 0x93000, 0x8000));
     }
     bad += app_area(argc > 3 ? (uint32_t)strtoul(argv[3], NULL, 0) : 0u);
