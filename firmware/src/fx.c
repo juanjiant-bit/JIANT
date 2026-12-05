@@ -40,8 +40,9 @@ static uint8_t room_used, dly_used; /* conservative zero-state certificates; nev
 #define RV_AP0 577u                                     /* the allpasses' lengths: 577, 1024 - 577 = 447 */
 static int16_t rev_comb[RV_RING + RV_APR] __attribute__((section(".pool")));
 static union {
-    int16_t ap[814];                     /* (ROOM's allpasses until V10.7.17, 556 + 441: with rev_comb the same 5934 samples) */
-    int32_t sp[814 / 2];
+    int16_t ap[88];                      /* (ROOM's allpasses until V10.7.17, 556 + 441, then 814 B; since in rev_comb's RV_APR.
+                                          * v1.3b8: SPRING's 4 x (SP_N + 1) states only, 1452 B of the pool back for EXT) */
+    int32_t sp[44];
 } rev_u __attribute__((section(".pool")));
 _Static_assert(RV_B1 == 919u && RV_B2 == 919u + 997u && RV_B3 == RV_B2 + 1061u && RV_B3 + 1119u == RV_RING, "ROOM's ring");
 #define RPRE_LEN 8192u                   /* (JIANT) the reverb's pre-delay line, at the full rate (16 KB of rev_x's 32): up to
@@ -122,7 +123,7 @@ static struct {
 #define SP_N_ECO 4u                      /* (0.6.70) .. on LOAD ECO: the chain was most of its cost (heavier than ROOM) */
 #define SP_A 2867                        /* their coefficient, Q12 (0.7: Q12 keeps (x - o) * a in 32 bits up to
                                           * |x - o| < 749000, far past any peak the chain reaches) */
-_Static_assert(sizeof rev_comb / 2u >= SP_LEN && sizeof rev_u.sp / 4u >= 4u * (SP_N + 1u), "SPRING in ROOM's buffers");
+_Static_assert(sizeof rev_comb / 2u >= SP_LEN && sizeof rev_u.sp / 4u == 4u * (SP_N + 1u), "SPRING in ROOM's buffers");
 
 /* DIST: low cut -> drive (1x..8x, exponential) -> asymmetric soft clip
  * (a little bias = even harmonics) -> tone low-pass that closes with drive ->

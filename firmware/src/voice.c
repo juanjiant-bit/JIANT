@@ -2586,7 +2586,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             nr++;
         }
     }
-    if (0 /* (BYTE: never) */)                                /* (V10.54) INPUT, PLAY THRU: the input (eng_input.c) */
+    if (e == &ENG_INPUT)                                /* (V10.54) INPUT, PLAY THRU: the input (eng_input.c; v1.3b7 back) */
         nr += AIN_THRU(t, out, n);                     /* (through a pointer: track_render runs from RAM too) */
     if (nr && e == &ENG_DRUM)                           /* (0.6.16) DRUM-X: DRV and the knee on the kit's sum */
         drum_bus(t, out, n);

@@ -10,7 +10,7 @@ JIANT BYTE está construido sobre JIANT FM (V10.7.37, a su vez un fork de Felucc
 SLOOP). De JIANT FM conserva la base: seis pistas, el secuenciador, las canciones, los efectos, MIDI, USB y el
 actualizador. Todo lo demás lo reemplaza por fórmulas: cada sonido, golpe, drone y punch-in es una fórmula del tiempo.
 Si venís de JIANT FM, el panel, la navegación, el secuenciador y el guardado te van a resultar conocidos; los motores
-son otros (no hay ANALOG, PHASE, FM6, VOICE, WHEEL, ANIMAL ni EXT).
+son otros (no hay ANALOG, PHASE, FM6, VOICE, WHEEL ni ANIMAL; EXT, la entrada de audio y SWARM, volvió en la v1.3b7).
 
 > **Antes de instalar**
 >
@@ -31,7 +31,7 @@ Si vas a leer un solo capítulo, leé [Guardar y cargar](#14-guardar-y-cargar). 
 1. [El panel](#1-el-panel)
 2. [La pantalla](#2-la-pantalla)
 3. [Páginas y capas](#3-páginas-y-capas)
-4. [Motores](#4-motores): [MATH](#41-math), [FUNC](#42-func-programas-que-componen), [WAVE](#43-wave), [DRUM-W](#44-drum-w), [las páginas comunes](#45-las-páginas-comunes), [HIVE](#46-hive)
+4. [Motores](#4-motores): [MATH](#41-math), [FUNC](#42-func-programas-que-componen), [WAVE](#43-wave), [DRUM-W](#44-drum-w), [las páginas comunes](#45-las-páginas-comunes), [HIVE](#46-hive), [EXT: AUDIO IN y SWARM](#47-ext-audio-in-y-swarm)
 5. [LIFE](#5-life)
 6. [El generador](#6-el-generador)
 7. [El secuenciador](#7-el-secuenciador) (con [DRONE CLAY](#drone-clay-el-sonido-que-se-modela))
@@ -465,6 +465,7 @@ MATH → FUNC → HIVE**, y de vuelta a DRUM-W. **EDIT mantenido + PRESETS** sal
 | **MATH** | Fórmulas como voces: BYTE (48 bytebeats), FLOAT (48 floatbeats) y USER (una fórmula propia o inventada por el generador). |
 | **FUNC** | Programas que componen: veintiún recetas (FORM) con sus perillas con nombre, o tu propio código. |
 | **HIVE** | Un enjambre de cuatro cuerdas que se pulsan o se frotan: plucks, campanas, arcos y drones que se sostienen solos. |
+| **EXT** | (v1.3b7, de vuelta) Una señal de afuera como pista: la entrada de audio USB (AUDIO IN) o los dispositivos Bluetooth de alrededor (SWARM). Va último en la lista. |
 
 Todos los motores de síntesis tienen **GAIN** (EDIT › MORE, KNOB 4): de 0 a +12 dB, limpio, antes del nivel y los
 efectos. DRUM-W tiene el suyo en COLOR.
@@ -928,6 +929,61 @@ valor), CROSS a SWARM (a la mitad), ECHO a BLOOM, BRIGHT a TONE (un poco más os
 existe), POS a PLACE, DRIVE a BITE (al 70 %, ahora dentro del lazo). TOUCH **BOW** y **SWELL** pasan a STRIKE NONE con
 BOW en 64 y 48; PAIR **BEAT** pasa a TUNE UNI con SWARM en 30 por lo menos. Una ruta de la matriz a BODY pasa a TONE.
 Un proyecto o un sonido guardado con la v1.1b9 lleva una marca y abre tal cual.
+
+### 4.7 EXT: AUDIO IN y SWARM
+
+EXT volvió en la v1.3b7 (de la 0.16 a la v1.3b3 no estaba: una pista EXT sonaba como MATH). Es el motor 15 de siempre:
+**un proyecto viejo con pistas EXT abre y suena como EXT**, con sus valores. Va último en PRESETS (después de DRUM-F) y
+en el orden de PROGRAM CHANGE (los números de los demás motores no cambian).
+
+**AUDIO IN.** El FM-1 no tiene entrada de línea analógica: su entrada es la de audio USB. Dos maneras:
+
+- **Desde una computadora**: MENU › SYSTEM › USB en **IN+OUT** (o **STEMS+IN**). Lo que la computadora reproduce hacia el
+  FM-1 entra por ahí (44,1 kHz estéreo).
+- **Una interfaz de audio** class-compliant en el puerto USB: MENU › SYSTEM › USB en **HOST** (la misma que sirve para un
+  teclado USB-MIDI). Una fuente de línea, un micrófono o un sinte entran por la interfaz.
+
+Sin una pista EXT, lo que entra por USB IN+OUT se mezcla en la última pista viva, como antes. Con una pista EXT la entrada
+va sólo a ella y pasa por toda su cadena: FILTER, DIST, LEVEL, PAN, los envíos, los mutes y la matriz.
+
+| Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+| --- | --- | --- | --- | --- |
+| EDIT 1 (INPUT) | SOURCE: IN 1, IN 2, 1+2, STEREO, SWARM | GAIN (64 = 0 dB, 127 = +12 dB) | GATE (una compuerta de ruido) | MODE: THRU / KEYS |
+| EDIT 2 (COLOR) | WIDTH (el ancho de STEREO) | RING (con KEYS: multiplica por un seno a la altura de la nota) | BITS | RATE (muestras retenidas: 1 .. 32) |
+
+- **THRU**: suena todo el tiempo. **KEYS**: sólo mientras suena una nota, con su envolvente (ATK DEC SUS REL); los pasos
+  del secuenciador la abren y la cierran: un trance gate. Dos pistas EXT pueden tomar IN 1 e IN 2 cada una.
+- La fuente **FOLLOW** de la matriz (LFO › MATRIX) es la envolvente de la entrada: la entrada puede abrir el filtro de
+  otra pista, mover un envío, etc.
+- En EDIT, la pantalla muestra los dos medidores de la entrada (encendidos los que toma SOURCE), la línea del GATE y
+  FOLLOW en el medio.
+- Presets: IN 1, IN 2, IN 1+2, STEREO IN, MIC GATE, SPACE IN, TRANCE GATE, RING IN, CRUSH IN.
+
+**SWARM** (SOURCE en SWARM). Un drone hecho del entorno: con MENU › SYSTEM › BLUETOOTH en **AIR** (el escáner), cada
+dispositivo que se oye alrededor (celulares, relojes, auriculares, computadoras) es una voz, ocho como mucho. Su nota sale
+de su dirección (en la ROOT / SCALE de la pista), su volumen de su señal, cada anuncio es un golpe en la grilla del tempo,
+y cada familia (Apple, Microsoft, Google / Samsung / relojes) tiene su timbre. Encima toca una **voz principal** cuya
+melodía sigue la cercanía: con un celular conectado en ON, PROX; si no, el dispositivo más cercano. Sin nadie alrededor
+suenan los relojes del propio FM-1: SWARM nunca queda mudo.
+
+| Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
+| --- | --- | --- | --- | --- |
+| EDIT 1 | SOURCE | PLUCK (0 drone .. golpe en cada anuncio) | FM (los bytes del dispositivo como modulador) | MODE: THRU / KEYS (las teclas lo transportan y lo abren) |
+| EDIT 2 | IMAGE (cada golpe en el panorama) | DRIFT (cada golpe dobla la altura) | OCTAVE (octavas; pasada la mitad, grados de la escala) | CHAOS (el techo de la modulación cruzada, el fold y el ring) |
+| SWARM | SIDE: FAR / NEAR | RATE (1/1 .. 1/32) | MOVE (pedal, vecinas, arpegio, saltos) | TONE |
+| SWARM 2 | SIDE | NOISE | MOD | NOW (dónde está la mezcla FAR .. NEAR, y quién la da: PROX, AIR o SELF) |
+
+FAR y NEAR son dos estados, como las A / B de un sonido: la cercanía los mezcla. Cuantos más dispositivos, más profunda la
+modulación (CHAOS es el techo). Presets: SWARM, SWARM PLUCK, SWARM CHOIR. SWARM y una entrada USB pueden sonar a la vez en
+dos pistas.
+
+**CPU.** Una pista EXT con la entrada en THRU cuesta ~1 % de un núcleo; SWARM con seis dispositivos ~13 % (nueve voces FM
+por muestra). Sin una pista EXT, nada de esto corre.
+
+**En el emulador**: abajo del panel, **EXT: AUDIO IN and SWARM**: el micrófono o la entrada de línea de la computadora
+(el navegador pide permiso), o una señal de prueba (un diente de sierra a la izquierda, una cuadrada a la derecha, un
+cuarto de segundo sí y uno no), y un enjambre Bluetooth simulado (tres dispositivos que se acercan y se alejan; el
+deslizador fija la cercanía del primero).
 
 ---
 

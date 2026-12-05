@@ -68,7 +68,7 @@ on both of the FM-1's cores.
 
 ## Engines
 
-Five engines, in the PRESETS list in this order (EDIT held + PRESETS jumps to the next engine):
+The engines, in the PRESETS list in this order (EXT last) (EDIT held + PRESETS jumps to the next engine):
 
 | Engine | What it is |
 |---|---|
@@ -76,6 +76,7 @@ Five engines, in the PRESETS list in this order (EDIT held + PRESETS jumps to th
 | **WAVE** | A wavetable synth where each table is a formula: two oscillators A and B, each one of sixteen formula tables; POS sweeps the **FRAMES** the formula draws (read between eight frames a sample, smooth or stepped), **WARP** bends the phase (SYNC, BEND, MIRROR, QUANT, FM) or the spectrum (SMEAR, SKEW, SHEPARD, DISPERSE), **UNISON** up to seven voices (or in octaves, SHIMMER, or fifths, CHORD) with WIDTH and BLEND, **WSEQ** a sequence of frames, MIX and SUB. 29 presets, from SUB BASS and SUPERSAW to SHEPARD and PPG STEP |
 | **MATH** | Formulas as voices: **BYTE** (48 bytebeats), **FLOAT** (48 floatbeats) and **USER** (a formula of your own, or one the generator invents). With TIME on **SYNC**, **LOOP** is a musical division of the song's time (4 BAR to 1/32), on the bar |
 | **FUNC** | Small programs that play a whole part: twenty recipes by number (1 … 20: drums, basses, leads and keys on one root cycle, so any two fit together) and **BANK**, with named knobs, or your own code. Played live from the keys (see below) |
+| **EXT** | (back in v1.3b7) An outside signal as a part. **AUDIO IN**: SOURCE IN 1, IN 2, 1+2 or STEREO takes the FM-1's USB audio input (MENU > SYSTEM > USB **IN+OUT** or **STEMS+IN** from a computer, or a class-compliant audio interface on the port with **HOST**) through the part's whole chain (FILTER, DIST, sends, the matrix); MODE **THRU** plays it all the time, **KEYS** only under a note, at its envelope (RING at the note's pitch: a trance gate, a ring modulator); GAIN, GATE, WIDTH, BITS, RATE; the matrix's **FOLLOW** source is its envelope. **SWARM** (SOURCE): the Bluetooth devices around (MENU > SYSTEM > BLUETOOTH **AIR**), each one a voice of a drone with its own timbre, plus a lead whose melody follows how near they are (PROX with a phone connected); with none around the FM-1's own clocks still play it. PLUCK FM MODE IMAGE DRIFT OCTAVE CHAOS, and EDIT > SWARM / SWARM 2: FAR and NEAR (RATE MOVE TONE NOISE MOD), morphed by the closeness. Twelve presets (IN 1 .. CRUSH IN, SWARM, SWARM PLUCK, SWARM CHOIR). The emulator plays your microphone or line input, or a test signal, and simulates a swarm (EXT: AUDIO IN and SWARM, under the panel) |
 | **HIVE** | A swarm of four strings you strike or bow (redesigned in v1.1b9): STRING (DECAY, the same at every pitch, past 100 SELF: they sustain themselves; TONE, STIFF, BITE inside the loop), TOUCH (STRIKE: PLUCK, GRIT, KNOCK, NOISE, FELT, PULSE, RAIN or NONE; a BOW; PLACE; HOLD), COLONY (TUNE, SWARM: detuned beats up to cross-modulated howls, BLOOM: an echo over them, TIME). Twelve presets, from DRONE QUINTA and KOTO to CHELO and LLUVIA |
 
 **CAOS** takes any MATH or WAVE formula from as written (0) to broken (127): stretches of time folded, jumped, fed

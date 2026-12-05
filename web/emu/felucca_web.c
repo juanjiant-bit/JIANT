@@ -83,6 +83,39 @@ static void web_stem_tap(uint32_t n)
     stem_w += n;
 }
 #define WEB_STEM_TAP(n) web_stem_tap(n)
+/* (v1.3b7) AUDIO IN for EXT (eng_input.c): what the device's USB audio input gives it (usb.c uac_in_fill, a block of
+ * uin_l / uin_r Q15, uin_on), here the page's microphone or line input (getUserMedia into the worklet's input:
+ * web_in_push) or a test signal: L a 110 Hz saw, R a 330 Hz square, -12 dB, a quarter second on, a quarter off (the
+ * GATE and FOLLOW have something to do). web_in_mode(0) off: uin_on 0, as no USB input */
+#define WIN_RING 4096u
+static int16_t win_ring[WIN_RING][2];
+static uint32_t win_w, win_r, win_n;
+static uint8_t win_mode;                                 /* 0 off, 1 the page's input, 2 the test signal */
+static float win_f[2][1024];
+static void web_uin_fill(uint32_t n)
+{
+    uint32_t i;
+    if (win_mode == 2u) {
+        for (i = 0; i < n; i++, win_n++) {
+            int32_t on = (win_n / 11025u) & 1u ? 0 : 1, s = (int32_t)(win_n % 401u * 65536u / 401u) - 32768;
+            uin_l[i] = on * s / 4;
+            uin_r[i] = on * (win_n % 134u < 67u ? 8191 : -8191);
+        }
+        uin_on = 1;
+        return;
+    }
+    if (win_mode != 1u || win_w - win_r < n) {          /* (none, or the page's input not here yet: as a USB input short
+                                                         * of frames, silent) */
+        uin_on = 0;
+        return;
+    }
+    for (i = 0; i < n; i++, win_r++) {
+        uin_l[i] = win_ring[win_r % WIN_RING][0];
+        uin_r[i] = win_ring[win_r % WIN_RING][1];
+    }
+    uin_on = 1;
+}
+#define WEB_UIN_FILL(n) web_uin_fill(n)
 #include "../../firmware/src/audio.c"
 
 /* ------------------------------------------------------------ the panel --- */
@@ -339,6 +372,8 @@ static void web_ms(void)
     fm1_ms++;
     if (web_bt_on && !(fm1_ms % 10u))                   /* (bt.c fl_bt_step's pace) */
         bt_sim(web_bt_seed, fm1_ms, web_bt_hand);
+    if (web_bt_on)                                      /* (v1.3b7) SWARM: their advertisements, as AIR's scan hears them */
+        bt_sim_adv(web_bt_seed, fm1_ms, web_bt_hand);
     web_ticks += 1000u * FM1_TICKS_PER_US;
     web_samples_due += FS;
     if (web_stems_on && !fx_stems)                        /* (studio) the stems on while Studio records them (the menu's */
@@ -426,6 +461,25 @@ EXPORT uint32_t web_nor_size(void) { return sizeof nor; }
 EXPORT void web_nor_erase(void) { memset(nor, 0xFF, sizeof nor); }
 EXPORT uint32_t web_flash_writes_count(void) { return web_flash_writes; }
 EXPORT void web_seed(uint32_t s) { web_seed_v = s; }
+/* (v1.3b7) AUDIO IN: the mode (0 off, 1 the page's input, 2 the test signal); the page's input: n frames (<= 1024) written
+ * into web_in_l / web_in_r, then web_in_push(n) before the render that plays them (kept within ~23 ms: the oldest
+ * dropped) */
+EXPORT void web_in_mode(uint32_t m) { win_mode = (uint8_t)(m < 3u ? m : 0u); win_r = win_w; }
+EXPORT float *web_in_l(void) { return win_f[0]; }
+EXPORT float *web_in_r(void) { return win_f[1]; }
+EXPORT void web_in_push(uint32_t n)
+{
+    uint32_t k, c;
+    if (n > 1024u)
+        n = 1024u;
+    for (k = 0; k < n; k++, win_w++)
+        for (c = 0; c < 2u; c++) {
+            float x = win_f[c][k] * 32767.0f;
+            win_ring[win_w % WIN_RING][c] = (int16_t)(x > 32767.0f ? 32767 : x < -32767.0f ? -32767 : (int32_t)x);
+        }
+    if (win_w - win_r > 1024u)
+        win_r = win_w - 1024u;
+}
 EXPORT void web_bt_sim(uint32_t on, uint32_t seed, int32_t hand)   /* (SWARM) the simulated swarm; off: no devices */
 {
     web_bt_on = on; web_bt_seed = seed; web_bt_hand = hand;
@@ -901,6 +955,18 @@ EXPORT void web_test_heavy(void)
 }
 
 EXPORT uint32_t web_test_user_preset(uint32_t i) { return (uint32_t)up_used(i); }
+/* (v1.3b7) SWARM: the devices around it hears now (eng_input.c sm.nd) */
+EXPORT uint32_t web_swarm_devices(void) { return sm.nd; }
+/* (v1.3b7) for the test (web/emu/emu_test.mjs): T1 an EXT part on preset p (0 IN 1 THRU, 9 SWARM), alone, no sends */
+EXPORT void web_test_ext(uint32_t p)
+{
+    uint32_t k;
+    host_preset(&trk[0], ENGI_INPUT, p);
+    trk[0].p[P_DLY] = trk[0].p[P_REV] = trk[0].p[P_CHOR] = 0;
+    for (k = 1; k < NTRK; k++)
+        trk[k].p[P_MUTE] = 1;
+    ui.force = 1;
+}
 
 EXPORT uint16_t *web_screen(void) { return web_fb; }
 EXPORT uint32_t web_screen_draws(void) { return web_draws; }

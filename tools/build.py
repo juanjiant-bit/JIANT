@@ -512,6 +512,13 @@ def vis_fns():
         re.findall(r"^static [^;=()]*?\b(\w+)\((?![^)]*\)\s*;)", (FW / "src" / "ui_vis.c").read_text(), flags=re.M))
 
 
+# (v1.3b8) tables new since v1.3b3's recorded layout that the compiler puts in .rodata among the sound's recorded ones
+# (EXT's, v1.3b7: eng_input.c, params.c, ui_dx.c): out of .rodata whatever their size (.rodata.n.*, as the UI's 'n'), so
+# the sound's tables ('r') and merged constants ('c') stay at v1.3b3's addresses, which the owner's FM-1 was tested with
+NEW_TABLES = {"ENG_INPUT", "N_AIN_SRC", "N_AIN_PLAY", "INPUT_PRESETS", "SW_FULL", "SW_DESC", "NONE_DESC", "AIN_SWARM",
+              "AIN_THRU", "SW_SINE", "SW_RT", "SW_SLOT", "SW_XM", "sw_prep.SELF_ID", "sw_step.SINW", "sw_ui_cards_bt.LB"}
+
+
 def late_tables():
     """the generator's own constant tables (gen.c, gen_tables.c): out of .rodata like the UI's recorded ones ('n'), so a
     new one never moves the sound's merged constants after .rodata"""
@@ -725,7 +732,7 @@ def build_app():
                              re.fullmatch(r"\[\d+ x i8\]", ty[1]) and ir_bytes(ty[1]) >= 24)
                 ui_string |= m[2] == "LOGO_BITE" and m[2] not in reach
                 ui_string |= m[2].startswith("AF_") and m[2].endswith(("_PACK", "_HC", "_KI", "_KP")) and m[2] not in reach
-                if not ui_string and (m.group(2) not in late or (ty and ir_bytes(ty[1]) in (4, 8, 16, 32))):   # (snd5: a struct's too)
+                if not ui_string and m.group(2) not in NEW_TABLES and (m.group(2) not in late or (ty and ir_bytes(ty[1]) in (4, 8, 16, 32))):   # (snd5: a struct's too)
                     return m.group(0)
             aligns[m.group(2)] = int(m.group(4))
             return f'{m.group(1)}, section ".rodata.n.{m.group(2)}"{m.group(3)}'
@@ -950,6 +957,9 @@ C2_GATES = {
     "gen_resound_key": "gen.c: RESOUND (gen_rs_apply) after bt_hw_seg(), else seg_missing()",
     "dice_seq": "gen.c: SEQ DICE's GEN parts (gplan ...) after bt_hw_seg(), else SEG_MISS",
     "wt_power_on": "project.c: (v1.3b5) the user wavetables' directory (wt_boot) after bt_hw_seg(), else none play",
+    "sw_ui_knob": "ui_dx.c: EDIT > SWARM's knobs (sw_ui_knob_bt, v1.3b7) after bt_hw_seg()",
+    "sw_ui_cards": "ui_dx.c: EDIT > SWARM's cards (sw_ui_cards_bt, v1.3b7) after bt_hw_seg()",
+    "vx_draw": "ui_engvis.c: EXT's meters and SWARM's devices (vx_input, v1.3b7) after bt_hw_seg(), else none drawn",
 }
 
 
