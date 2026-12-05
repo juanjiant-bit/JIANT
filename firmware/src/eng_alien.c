@@ -577,12 +577,20 @@ static const uint8_t AL_SNB[10][7] = {
     {95, 10, 70, 70, 6, 11, 110}, {130, 9, 80, 80, 8, 11, 85}, {105, 12, 100, 90, 10, 12, 60}, {150, 8, 30, 0, 0, 9, 100},
     {115, 9, 60, 40, 6, 10, 100}, {140, 9, 90, 80, 8, 11, 85}};
 static uint32_t al_rnd(uint32_t *s) { uint32_t v = *s; v ^= v << 13; v ^= v >> 17; v ^= v << 5; *s = v; return v; }
+/* (v14h prototype, the owner's capture TRANSPOSE, MUSIC: not in the UI yet) the tonal voices' semitones (bass, chords, lead,
+ * arp, choir, singer), the drums as they are but the kick's tune within +-5; 0: as before, bit for bit */
+static int8_t al_tp;
+static uint32_t al_tpk(uint32_t inc)                    /* (the kick's step, by up to +-5 semitones) */
+{
+    int32_t c = clamp(al_tp, -5, 5);
+    return c ? (inc >> 12) * (pitch_inc((uint32_t)(1024 + c * 16)) / (pitch_inc(1024u) >> 12)) : inc;
+}
 static AL_SZ void al_drum_hit(al_rx_t *x, uint32_t lane, uint32_t vel, const al_gen_t *g)
 {
     const uint16_t *K = AL_KIT[g->kit % 10u];
     al_dv_t *d;
     switch (lane) {
-    case 0: x->kage = 0; d = &x->dv[ADV_KICK]; d->ph = 0x40000000u; d->inc = (uint32_t)K[0] * 97391u; d->env2 = (int32_t)K[1] * 97391;
+    case 0: x->kage = 0; d = &x->dv[ADV_KICK]; d->ph = 0x40000000u; d->inc = al_tpk((uint32_t)K[0] * 97391u); d->env2 = (int32_t)al_tpk((uint32_t)K[1] * 97391u);
         if (AL_SNB[g->kit % 10u][4] && x->sn2.wenv < (int32_t)AL_SNB[g->kit % 10u][4] << 15) {   /* (the wires rattle with it) */
             x->sn2.wenv = (int32_t)AL_SNB[g->kit % 10u][4] << 15; x->dv[ADV_SNARE].on = 1;
         }
@@ -608,7 +616,7 @@ static AL_SZ void al_drum_hit(al_rx_t *x, uint32_t lane, uint32_t vel, const al_
 /* a pitched voice: note on (a glide when slide) */
 static AL_SZ void al_pv_on(al_pv_t *v, int32_t note, uint32_t vel, uint32_t gate, int slide)
 {
-    uint32_t inc = pitch_inc((uint32_t)clamp(note, 0, 127) * 16u);
+    uint32_t inc = pitch_inc((uint32_t)clamp(note + al_tp, 0, 127) * 16u);
     v->tinc = inc;
     if (!slide || !v->stage) v->inc = inc;
     if (!slide || !v->stage) { v->stage = 1; if (!v->env) v->ph = 0; }
@@ -618,7 +626,7 @@ static AL_SZ void al_cv_on(al_rx_t *x, uint32_t vel, uint32_t gate)
 {
     uint32_t k;
     for (k = 0; k < 4u; k++) {
-        x->ch.inc[k] = x->cv[k] ? pitch_inc((uint32_t)x->cv[k] * 16u) + (k * 37u - 55u) * 1200u : 0u;
+        x->ch.inc[k] = x->cv[k] ? pitch_inc((uint32_t)clamp(x->cv[k] + al_tp, 0, 127) * 16u) + (k * 37u - 55u) * 1200u : 0u;
     }
     x->ch.stage = 1; x->ch.gate = gate; x->ch.vel = (uint8_t)vel;
 }
@@ -639,6 +647,7 @@ static AL_SZ void al_sg_syl(al_rx_t *x, const al_gen_t *g, const uint8_t *s, uin
     k = blocks > used + 18u ? blocks - used : 18u;
     v->sd[v->vow] = (uint8_t)clamp((int32_t)k, 8, 255);
     v->ns = (uint8_t)n; v->cur = 0; v->tleft = v->sd[0]; v->age = 0;
+    p16 += al_tp * 16;                                  /* (v14h prototype: TRANSPOSE) */
     if (v->mode == 1u && (!v->av || v->p16 == 0)) v->p16 = (int16_t)(p16 - 10);   /* (from rest: a scoop from under) */
     v->pt16 = (int16_t)p16;
 }
@@ -751,7 +760,7 @@ static AL_SZ void al_cho_set(al_rx_t *x, const al_gen_t *g, uint32_t on, uint32_
         int32_t v = monk ? al_near(k & 1u ? 43 : 36, 1u << (x->croot + (k & 1u ? 7u : 0u)) % 12u, 0) + (k >> 1) * 12 : x->cv[k];
         if (!v) continue;
         if (!monk) { while (v > 62) v -= 12; while (v < 43) v += 12; }   /* (v14d: lower, a choir's chest) */
-        c->inc[n++] = pitch_inc((uint32_t)v * 16u) + (k * 29u + 11u) * 900u * (g->seed >> (k * 3u) & 3u);
+        c->inc[n++] = pitch_inc((uint32_t)clamp(v + al_tp, 0, 127) * 16u) + (k * 29u + 11u) * 900u * (g->seed >> (k * 3u) & 3u);
     }
     c->n = (uint8_t)n;
 }
@@ -1744,11 +1753,11 @@ static void al_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     if (r->fx & 4u) { if (x->stp & 3u && !x->fired) { x->stp &= (uint16_t)~3u; } }   /* FREEZE: the beat again */
     al_song(x, g, g->kind, S, n, (const int8_t (*)[64])(const void *)wt_tab[tr][0], tr);
     if (x->tex && lofi_prg_id[tr] == r->pid && lofi_prg[tr].n && !(AL_MUTE & 32u)) {   /* the formula voice: at the note, a sample a byte */
-        uint32_t T[CTL], Y[CTL], tq = (uint32_t)v->s[2], tinc = pitch_inc((uint32_t)clamp(x->texn * 16, 0, 2047)) >> 11;
+        uint32_t T[CTL], Y[CTL], tq = (uint32_t)v->s[2], tinc = pitch_inc((uint32_t)clamp((x->texn + al_tp) * 16, 0, 2047)) >> 11;
         int32_t y = v->s[4], lv = x->tex == 2u ? 64 : 22;
         fvm_env_t en = {{T, 0, 0, 0, 0}, {0}, &v->s[6]};
         for (i = 0; i < n; i++) { T[i] = tq >> 16; tq += tinc; }
-        en.u[FU_NOTE] = x->texn; en.u[FU_VEL] = 100;
+        en.u[FU_NOTE] = (uint32_t)clamp(x->texn + al_tp, 0, 127); en.u[FU_VEL] = 100;
         lofi_run(lofi_slot(tr), &en, &lofi_work[MC_CPU() & 1u], n, Y);
         for (i = 0; i < n; i++) {
             y += ((int32_t)((Y[i] & 255u) * 256u) - 32640 - y) >> 2;

@@ -676,6 +676,83 @@ static void breakcore3(double sec)
     }
     until(total * st + FS / 2);
 }
+/* (v14h, the owner's gesture, a prototype on the engine: the keys' path, no UI) the radio; OCT+ + pad 1 = REC (the
+ * capture taken at the press: a tap on an empty white); the pad played at 0 -12 -5 +7 +12 (MUSIC: al_tp), each let go
+ * (the choke, the radio back between); OCT- + pad = ERASE (SHIFT + white's path) */
+static void capdemo(uint32_t dial)
+{
+    static const int TP[5] = {0, -12, -5, 7, 12};
+    uint32_t i, tr = 0;
+    double at;
+    clean();
+    select_engine(ENGI_ALIEN); frame();
+    trk[0].p[P_MUTE] = 0; trk[0].p[P_E0] = (int16_t)((int)dial - 128);
+    trk[0].p[P_REV] = 30; trk[0].p[P_DLY] = 0; trk[0].p[P_CHOR] = 0;
+    math_poll(); blocks(8);
+    until(6.0 * FS);                                     /* the radio */
+    al_kb(0, &trk[tr], 1); until(slclk + 0.05 * FS); al_kb(0, &trk[tr], 0);   /* REC into pad 1 */
+    fprintf(stderr, "REC pad 1 at %.2f s\n", slclk / FS);
+    until(slclk + 2.0 * FS);
+    for (i = 0, at = slclk; i < 5u; i++) {
+        al_tp = (int8_t)TP[i];
+        al_kb(0, &trk[tr], 1);
+        fprintf(stderr, "PLAY pad 1 %+d at %.2f s\n", TP[i], slclk / FS);
+        until(slclk + 4.0 * FS);
+        al_kb(0, &trk[tr], 0);
+        until(slclk + 0.35 * FS);
+    }
+    al_tp = 0;
+    al_rt[tr].shift = 1; al_kb(0, &trk[tr], 1); until(slclk + 0.05 * FS); al_kb(0, &trk[tr], 0); al_rt[tr].shift = 0;   /* ERASE */
+    fprintf(stderr, "ERASE pad 1 at %.2f s\n", slclk / FS);
+    until(slclk + 3.0 * FS);
+    (void)at;
+}
+/* (v14h, the owner: "sequence ALIEN like any synth") 4 captures taken from the radio into pads 1-4, then a phrase: each
+ * step a pad with its START (bars into the capture), SPEED (the clock's rate), TRANSPOSE, BEND (semitones a 16th while
+ * held): the engine's own state, not audio */
+static void capseq(void)
+{
+    static const uint8_t PADK[4] = {0, 2, 4, 5};        /* (whites: C D E F) */
+    static const struct { uint8_t pad, start; int8_t tp, bend; uint16_t speed; uint8_t len; } SQ[] = {
+        {0, 0, 0, 0, 256, 8}, {1, 1, -5, 0, 256, 4}, {2, 0, 7, 0, 320, 4}, {0, 2, 0, -1, 256, 8},
+        {3, 0, -12, 0, 192, 8}, {1, 0, 0, 1, 256, 4}, {2, 3, 12, 0, 256, 4}, {0, 0, -7, 0, 256, 8},
+        {3, 1, 0, 0, 384, 4}, {1, 2, 5, -1, 256, 4}, {2, 0, 0, 0, 160, 8}, {0, 1, 12, -2, 256, 8},
+    };
+    static const uint16_t DIALS[4] = {200, 200, 90, 140};
+    const double st = FS * 60.0 / 120.0 / 4.0;
+    uint32_t i, tr = 0, j;
+    clean();
+    select_engine(ENGI_ALIEN); frame();
+    trk[0].p[P_MUTE] = 0; trk[0].p[P_REV] = 30;
+    for (i = 0; i < 4u; i++) {                           /* REC: the radio at a dial, a pad tapped (OCT+ + pad) */
+        trk[0].p[P_E0] = (int16_t)((int)DIALS[i] - 128);
+        math_poll(); until(slclk + (i ? 3.0 : 5.0) * FS);
+        al_kb(PADK[i], &trk[tr], 1); until(slclk + 0.03 * FS); al_kb(PADK[i], &trk[tr], 0);
+        fprintf(stderr, "REC pad %u at %.2f s (dial %u)\n", i + 1u, slclk / FS, DIALS[i]);
+    }
+    until(slclk + 1.0 * FS);
+    for (j = 0; j < 2u; j++)
+        for (i = 0; i < NELEM(SQ); i++) {
+            uint32_t k = key_place(PADK[SQ[i].pad]), s;
+            al_gen_t *c = al_cap(tr, k);
+            uint8_t pos0 = c->pos;
+            double t0 = slclk;
+            c->pos = (uint8_t)((pos0 & 0xF0u) | ((pos0 + SQ[i].start) & 15u));   /* START: bars in */
+            c->sum = al_sum(c);
+            al_tp = SQ[i].tp;
+            al_kb(PADK[SQ[i].pad], &trk[tr], 1);
+            for (s = 0; s < SQ[i].len; s++) {
+                until(t0 + (s + 1u) * st);
+                if (al_rt[tr].rx && !al_rt[tr].start && SQ[i].speed != 256u && s == 0u)   /* SPEED: the clock's rate */
+                    al_rx(al_rt[tr].rx - 1u).inc = al_rx(al_rt[tr].rx - 1u).inc * SQ[i].speed / 256u;
+                if (SQ[i].bend) al_tp = (int8_t)(al_tp + SQ[i].bend);   /* BEND: a semitone a 16th */
+            }
+            al_kb(PADK[SQ[i].pad], &trk[tr], 0);
+            c->pos = pos0; c->sum = al_sum(c);
+        }
+    al_tp = 0;
+    until(slclk + 1.5 * FS);
+}
 int main(int argc, char **argv)
 {
     double sec;
@@ -694,6 +771,8 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "alien")) alien(sec, argc > 4 ? (uint32_t)atoi(argv[4]) : 64u);
     else if (!strcmp(argv[1], "idm3")) idm3(sec);
     else if (!strcmp(argv[1], "breakcore3")) breakcore3(sec);
+    else if (!strcmp(argv[1], "capdemo")) capdemo(argc > 4 ? (uint32_t)atoi(argv[4]) : 200u);
+    else if (!strcmp(argv[1], "capseq")) capseq();
     else if (!strcmp(argv[1], "r06")) ref06(sec, argc > 4 ? argv[4] : "kshbl");
     fclose(slf);
     return 0;

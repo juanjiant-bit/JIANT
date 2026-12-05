@@ -22,10 +22,10 @@ al_cap_get 18 text al_cap al_valid
 al_cap_put 40 text al_cap al_valid memcpy memset
 al_cat 24 text str_len
 al_cho_render 1056 text
-al_cho_set 250 text al_near pitch_inc
+al_cho_set 266 text al_near pitch_inc
 al_chord 440 text al_pcd al_sec_prog
 al_compile 214 text ! fvm_compile fvm_prog_init memset str_len
-al_cv_on 82 text pitch_inc
+al_cv_on 88 text pitch_inc
 al_cv_run 488 text
 al_dkn 136 text
 al_dr_run 1012 text
@@ -54,7 +54,7 @@ al_pv_on 66 text pitch_inc
 al_pv_run 480 text
 al_r 26 text
 al_radio 60 text al_gen bt_hw_seg memset
-al_render 1874 text * al_hh al_song lofi_run lofi_sync memset
+al_render 1876 text * al_hh al_song lofi_run lofi_sync memset
 al_rh 66 c2
 al_rx_prep 1204 c2 ! al_lv clamp gz_get memcpy osc_tri softclip
 al_sec_prog 44 text
