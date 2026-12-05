@@ -1,124 +1,197 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
-/* (v1.4a1, the owner's approved design: "the ALIEN radio, a whole 128 B state") ALIEN, engine 18 (FUNC's number; FUNC
- * and DRUM-F retired into it): one continuous dial, a radio. Each dial position's seed (with BIAS, WILD and WORLD)
- * builds a whole STATION: its sound (MUSIC, a hybrid of MATH's bank formulas compiled on the main loop; VOICE, formant
- * speech of nonsense words in an earthly-like or invented language; NOISE, static, numbers-station beeps, data bursts;
- * DRONE; or a mixture: a voice over music, a drone with a voice bleeding in), its filter and envelope, its FX sends,
- * 2..4 MOD routes, 1..2 motion lanes and a 16-step pattern with components (chance, ratchet, conditions, RAMP, degree
- * locks). WILD runs it from tame to chaotic, always in musical ranges. All pitched material is in scale DEGREES: with a
- * SCALE (or SCL > HARMONY's chord on the AIR voice) it follows it; with none (CHR) it is chromatic. Noise stays unpitched.
+/* (v1.4a1, the owner's design; v1.4a2, the owner: "a radio of songs made by formulas, through as many states as it can")
+ * ALIEN, engine 18 (FUNC's number; FUNC and DRUM-F retired into it): one continuous dial, a radio. Each dial position is
+ * a STATION and a station plays SONGS: a style of 28 (ambient .. dub .. techno .. jazz .. folk .. field radio, a ring:
+ * neighbours related, far ones apart), a tempo, a key and mode (or the part's SCALE: SCALE FOLLOW), three functional
+ * progressions (verse, chorus, bridge: the bridge to the dominant, the chorus home), a form (intro, verses, choruses, a
+ * bridge or a break, builds, drops, an outro, phrases of 4 and 8 bars), an arrangement that builds and drops, a groove of
+ * its genre (GEN's drum maps and bass archetypes, gen_tables.c: the one song knowledge, alien_comp.c), a melody of motifs
+ * (call and response, sequenced on the chords, half and full cadences) played or SUNG (a formant singer: a glottal pulse,
+ * five formants, the language's syllables, vibrato, scoops) or a DJ / announcer TALKING (prosody, a broadcast's band).
+ * The timbres are formulas: WAVE's formulas drawn into the part's table (alien_comp.c al_tables), a MATH bank formula (a
+ * hybrid) playing the texture / lead (the part's MATH slot, compiled on the main loop). When a song ends the station plays
+ * its next one (the station's songs: its seed and a count).
  *
- * The keys: the 16 whites play the CAPTURES (hold a white + turn DIAL = tune, release = capture; tap = play), SHIFT +
- * white clears one. The blacks: SEEK< SEEK> BLEED CORRUPT FREEZE EVOLVE KEEP UNDO BIAS< BIAS> SHIFT.
+ * The keys: the 16 whites are CAPTURES, played as samples: a capture is the station's whole state (128 B, al_gen_t)
+ * AND where in the song it was taken (section, bar): pressed, it starts there from a clean state (every voice, phase,
+ * envelope and draw from the genome and the position: the same sound every press); released, it CHOKES: 3 ms to
+ * silence, its FX sends and the FX returns too (the owner: "silence in the sends is part of its sound"), the FX lines
+ * cleared in slices on the main loop (fx_choke). Hold a white + turn DIAL = tune, release = capture (an empty white:
+ * tapped, the station captured where it is). SHIFT + white clears one. The blacks: SEEK< SEEK> BLEED CORRUPT FREEZE
+ * EVOLVE (the station's next song) KEEP UNDO BIAS< BIAS> SHIFT.
  *
- * A capture is the station's whole state, 128 B (al_gen_t), not its seed: an update of the generator never changes an
- * old capture. The 16 of a part live in its COMB line (voice.c comb_buf: 2 KB, an ALIEN part's COMB and METAL dry, as
- * HIVE's) and in the project ('A' 'L', project.c). A capture LAYERS on the part: the part's own settings are the base,
- * the station adds its sends and MOD to them (mod.c mod_begin: al_mod, held only for the block), its filter and steps
- * inside its voice; KEEP bakes the layer into the part (undo: UNDO, the project's own undo).
- *
- * Where it runs: the station's generation, the phrases, the music's compile: the main loop (al_poll, from math_poll);
- * the audio only reads (al_block per part per block, al_render per voice); nothing is generated or compiled there. */
+ * Where it runs: composing (al_gen), the derived tables (al_rx_prep), the formula's compile: the main loop (al_poll);
+ * the audio plays a song from its genome: a step's events from tables, voices, the singer (al_song). Memory: the parts'
+ * states (al_rt, 6 x ~170 B) and two RECEIVERS (al_rx: the songs' voices; two ALIEN parts sound at once, a third waits) */
 
-#define AL_VER 1u                                       /* the generator's version (al_gen_t ver) */
+#define AL_SZ __attribute__((noinline, minsize))     /* (the step's and the main loop's work: small, not fast) */
+#define AL_VER 2u                                       /* the generator's version (al_gen_t ver) */
 #define AL_USED 0xA5u
 #define AL_NCAP 16u
-enum { AK_MUSIC, AK_VOICE, AK_NOISE, AK_DRONE, AK_VOXMUS, AK_DRNVOX, AK_N };
-#define AK_MUS(k) ((k) == AK_MUSIC || (k) == AK_VOXMUS)
+#define AL_NRX 2u                                       /* receivers: ALIEN parts sounding at once */
+enum { AK_MUSIC, AK_VOICE, AK_NOISE, AK_DRONE, AK_VOXMUS, AK_DRNVOX, AK_N };   /* song, talk, field radio, ambient, a sung
+                                                         * song, ambient with a voice */
 #define AK_VOX(k) ((k) == AK_VOICE || (k) == AK_VOXMUS || (k) == AK_DRNVOX)
-#define AK_DRN(k) ((k) == AK_DRONE || (k) == AK_DRNVOX)
 /* the station's MOD sources and destinations (its own, beside the part's matrix) */
 enum { AS_LFO, AS_TRI, AS_RND, AS_ENV, AS_STEP, AS_N };
 enum { AD_CUT, AD_PITCH, AD_LEVEL, AD_TIMBRE, AD_PAN, AD_REV, AD_DLY, AD_CORR, AD_N };
 /* LAYER bits: what of the station applies on the part */
 enum { AL_LSND = 1, AL_LFX = 2, AL_LMOD = 4, AL_LMOT = 8, AL_LSTP = 16 };
-typedef struct {                 /* a station, 128 B: a capture as stored (project 'A' 'L') */
-    uint32_t seed;               /* 0: the dial's seed */
-    uint8_t dial, ver, kind, flav;   /* 4: the dial (0..255), AL_VER, AK_*, the kind's flavour */
+/* a section: its type, bars (2 4 8 16), its variant */
+enum { SE_INTRO, SE_VERSE, SE_PRE, SE_CHORUS, SE_BRIDGE, SE_BREAK, SE_BUILD, SE_DROP, SE_SOLO, SE_OUTRO, SE_N };
+#define SE_T(b) ((b) & 15u)
+#define SE_BARS(b) (2u << (((b) >> 4) & 3u))
+#define SE_V(b) ((b) >> 6)
+/* the song's flags (al_gen_t fl) */
+#define AF_NODRUM 1u
+#define AF_HALF 2u                                      /* the drums in half time (a step an eighth) */
+#define AF_SW8 4u                                       /* swung eighths (jazz) */
+#define AF_PUMP 8u                                      /* the kick ducks the rest */
+#define AF_WOB 16u                                      /* tape wobble */
+#define AF_FORM 32u                                     /* the formula leads (chip, IDM, noise) */
+#define AF_HEAVY 64u                                    /* driven */
+#define AF_BED 128u                                     /* (TALK) the song a bed under the voice */
+typedef struct {                 /* a station's song, 128 B: a capture as stored (project 'A' 'L') */
+    uint32_t seed;               /* 0: the station's seed */
+    uint8_t dial, ver, kind, sty;    /* 4: the dial (0..255), AL_VER, AK_*, the style */
     uint8_t wild, world, bias, layer;   /* 8: the knobs it was made with; LAYER's bits at capture */
-    uint8_t evo, sum, used, rsv; /* 12: EVOLVE's count, the checksum (sum of bytes 16..127, ver), AL_USED */
-    uint8_t fa, fb, fc, op;      /* 16: MUSIC: bank formulas A B C (BYTE 0..47), the hybrid's operator */
-    uint8_t sh, wq, mlev, vlev;  /* 20: its shift, warp; the music's and the voice's levels */
-    uint8_t lang[6];             /* 24: the language: profile, mutation, F1 / F2 shift, quirks, rate */
-    int8_t vdeg, ddeg;           /* 30: the voice's and the drone's base degree */
-    uint8_t cut, res, atk, dec, envamt, drive;   /* 32: the station's filter and envelope */
-    uint8_t snd[3];              /* 38: REV DLY CHO sends (added to the part's) */
-    uint8_t nmod;                /* 41: MOD routes */
-    uint8_t mod[4][3];           /* 42: src | rate << 3, dst, amt (int8) */
-    uint8_t mdst[2];             /* 54: the motion lanes' destinations (0xFF: none) */
-    uint8_t mot[2][8];           /* 56: 16 values a lane, 4 bits each */
-    uint8_t st[16][3];           /* 72: steps: [0] on 1, acc 2, ratchet - 1 << 2 (2 bits), cond << 4 (3 bits), ramp 128;
-                                  * [1] chance 1..100; [2] lock (int8 degrees, -128 none) */
-    uint8_t phr[8];              /* 120: the phrases' seed (4), words, gap, contour, numbers */
+    uint8_t evo, sum, used, songn;   /* 12: EVOLVE's count, the checksum (bytes 16..127, ver), AL_USED, the song's number */
+    uint8_t bpm, swing, root, mode;  /* 16: tempo, swing (0..60 % of a step), the key (CHR: its own), AL_MD's mode */
+    uint8_t nsec, cbars, fl, energy; /* 20: sections, bars a chord (0: half a bar), AF_*, the song's energy 0..7 */
+    uint8_t form[12];            /* 24: the sections (SE_T | bars << 4 | variant << 6) */
+    uint8_t prn[3];              /* 36: the progressions' lengths (verse chorus bridge) */
+    uint8_t prog[3][4];          /* 39: chords: degree | quality << 3 (AL_QS) | alteration << 6 (1 MAJ 2 DOM 3 FLAT) */
+    uint8_t drum[2], kit, dens;  /* 51: the grooves (verse, chorus: GEN's maps or ALIEN's own), the kit, density */
+    uint8_t fill, ghost, hat, perc;  /* 55: the fill, ghost notes, the hats' accents, the percussion lanes kept */
+    uint8_t bass[2], blo, bgate; /* 59: the bass's archetypes (verse, chorus), its lowest note, gate */
+    uint8_t comp, voicing, arp, arate;   /* 63: the chords' play, voicing, the arp (0xFF none), its rate */
+    uint8_t mel, mreg, mgate, mvar;  /* 67: the melody's way, register, gate, variation */
+    uint8_t mrh[2][4];           /* 71: the motifs' rhythms, 32 steps (A the verse's, B the hook) */
+    uint8_t mct[2][4];           /* 79: their contours, 8 values of 4 bits (signed: chord tones up / down) */
+    uint8_t tim[4];              /* 87: timbres (WAVE's formulas): bass chords lead arp */
+    uint8_t tpos[4];             /* 91: each one's position (its A) */
+    uint8_t fa, fb, op, sh;      /* 95: the formula voice: bank formulas A B, the hybrid's way, its shift */
+    uint8_t lang[6];             /* 99: language profile, mutation (WORLD), F1 / F2 shift, quirks, rate */
+    uint8_t vox, vreg;           /* 105: the voice: bit 0 female, 1 sings verses, 2 sings choruses, 3 DJ, 4 rap; its pitch */
+    uint8_t cut, res, drive, wob;    /* 107: the station's tone */
+    uint8_t snd[3];              /* 111: REV DLY CHO sends */
+    uint8_t mod[3][2];           /* 114: MOD routes: src | dst << 3, amount (int8) */
+    uint8_t mdst, mot[4];        /* 120: a motion lane: its destination (0xFF none), 8 values of 4 bits */
+    uint8_t phr[2], pos;         /* 125: the lyrics' seed; where the capture starts (section << 4 | bar) */
 } al_gen_t;
 _Static_assert(sizeof(al_gen_t) == 128u, "a capture is 128 B");
 _Static_assert(AL_NCAP * sizeof(al_gen_t) <= sizeof comb_buf[0], "the captures in the part's COMB line");
-#define AL_NPH 24u
+
+/* ---- a receiver: one song playing (its clock, its voices, the singer) */
+typedef struct {                 /* a pitched voice: a wavetable through a low-pass */
+    uint32_t ph, inc, tinc;      /* phase, increment, glide's target */
+    int32_t env, ic1, ic2;       /* envelope Q24, the filter's state */
+    uint32_t gate;               /* samples held left */
+    uint8_t stage, vel, note, slide;
+} al_pv_t;
+typedef struct {                 /* the chords: four oscillators, one envelope */
+    uint32_t ph[4], inc[4];
+    int32_t env, ic1, ic2;
+    uint32_t gate;
+    uint8_t stage, vel, n, rsv;
+} al_cv_t;
+typedef struct {                 /* a drum */
+    uint32_t ph, inc;
+    int32_t env, env2, z1, z2;
+    uint16_t age;
+    uint8_t on, vel;
+} al_dv_t;
+enum { ADV_KICK, ADV_SNARE, ADV_CLAP, ADV_HAT, ADV_PERC, ADV_CRASH, ADV_N };
+typedef struct {                 /* the singer: a glottal pulse, five formants (state-variable filters), frication */
+    uint32_t gph, ginc;
+    int32_t lo[5], bp[5], flo, fbp, y1, tz;
+    int16_t fq[5], fd[5], ffq, ffd;   /* the formants' coefficients (Q15: 2 sin(pi F / FS), damping B / F) */
+    int16_t F[5], B[5];          /* the formants now (Hz), glided to the targets */
+    int16_t av, aa, af, tav, taa, taf;   /* voicing, aspiration, frication (Q15) and their targets */
+    int16_t ff, fbw;             /* the frication's band (Hz) */
+    int16_t p16, pt16;           /* the pitch now and its target (1/16 semitone) */
+    uint8_t seq[4], sd[4], ns, cur, ty, vow;   /* the syllable's phonemes and their lengths (blocks), which now */
+    uint16_t tleft, age, vb;     /* blocks of this phoneme left, of the note, the vibrato's phase */
+    uint8_t mode, sylk, open, stress;   /* 0 off, 1 sings, 2 talks; the syllable's count in the phrase */
+    uint16_t talkn, gap;         /* the talk's phrase number, the pause left (blocks) */
+    int16_t base16, decl;        /* the talk's pitch and its fall */
+    uint32_t nz;
+} al_sg_t;
+typedef struct {
+    /* the clock */
+    uint32_t frac, inc;          /* the step's fraction (Q24), a sample's */
+    uint32_t sw;                 /* the odd steps' swing (Q24) */
+    uint16_t stp, bar;           /* the step in the bar (0..15), the bar in the section */
+    uint8_t sec, fired, on, ended;   /* the section; the step's events fired; playing; the song over */
+    uint8_t occ[SE_N];           /* how many times each section type has played (variation) */
+    /* the harmony: the part's scale (or the song's mode), the chord now */
+    uint8_t lad[12], ln, lroot, follow;
+    uint16_t cmask, smask;       /* the chord's tones, the scale's (pitch classes) */
+    uint8_t croot, cv[4], ci;    /* its root (pc), the voiced chord (MIDI), its index */
+    /* derived from the genome (al_rx_prep, the main loop) */
+    uint8_t dl[2][8][8];         /* the grooves: 8 lanes, 16 levels (nibbles) */
+    uint8_t bp[2][32];           /* the bass's archetypes, two bars (note | flag << 4) */
+    int8_t ao[8];                /* the arp's order */
+    uint8_t an, agate;
+    uint16_t cfig[2];            /* the chords' figures (bit a step) */
+    uint8_t cgate, rsv;
+    /* the melody of this unit (two bars) */
+    uint8_t mn, mi, mon[16], mnt[16], mln[16];   /* notes: onset step (0..31), MIDI, length (steps) */
+    uint8_t mlast;               /* the last unit's last note */
+    int8_t vsh;                  /* the singer's octave over the melody */
+    uint16_t unit;               /* the unit's number in the section */
+    /* the voices */
+    al_dv_t dv[ADV_N];
+    al_pv_t bass, lead, arp;
+    al_cv_t ch;
+    al_sg_t sg;
+    int32_t duck, lvl, fade;     /* the pump, the song's level, the fade (Q15) */
+    uint32_t nz, steps;          /* noise, steps played since the start */
+    int32_t sic1, sic2, tic1, tic2;   /* the station's tone filter; the TALK bed's */
+    int32_t dc;                  /* the output's DC (a one-pole high-pass: a choke steps nothing) */
+    uint8_t lay;                 /* the roles playing this bar (AR_*) */
+    uint8_t tr;                  /* the part it plays (0xFF none) */
+    uint8_t tex, texn;           /* the formula voice on, its note */
+    uint16_t tun;                /* tuning: blocks of it left */
+} al_rx_t;
+enum { AR_KICK = 1, AR_SNARE = 2, AR_HAT = 4, AR_PERC = 8, AR_BASS = 16, AR_CHORD = 32, AR_LEAD = 64, AR_ARP = 128 };
 typedef struct {                 /* a part's ALIEN state (the pool's, zeroed at boot) */
     al_gen_t g;                  /* the station playing (the dial's, or a capture's copy) */
-    uint8_t ph[AL_NPH];          /* the phrase: phonemes (0x3F: a pause), the main loop's */
-    int8_t pp[AL_NPH];           /* .. each one's degree (intonation, tones) */
-    volatile uint8_t np, need;   /* its length; the audio asks the next one (the main loop clears it) */
-    uint8_t init, sel, hold, turned, shift, fx;   /* sel: the capture playing (0xFF the dial's); hold: 1 + the white held */
-    uint8_t phk, kw, gver, cur, air;  /* the phrase's number, the music's id counter, the station's version, the phoneme, AIR on */
-    uint8_t lstep, rn, ri, airn; /* steps: the last, the ratchet's hits, which */
-    int8_t lock, pdeg;           /* the step's lock, the syllable's degree */
-    uint16_t pt, gap, pid;       /* blocks into the phoneme, of pause left; the music program's id */
-    uint16_t want;               /* .. the one wanted */
-    int16_t f[3], av, an;        /* formants (Hz), voiced and noise amplitudes (Q15), glided a block at a time */
-    int16_t c1[3], c2[3], gn[3]; /* the formants' coefficients (Q14), the block's */
-    int32_t env, envt, gain;     /* the station's envelope (Q15), its target; the level (Q15) */
+    volatile uint8_t start;      /* the main loop: a program ready to start (1 the radio, 2 a capture) */
+    uint8_t init, sel, hold, turned, shift, fx, rx;   /* sel: the capture playing (0xFF the dial's); hold: 1 + the white held;
+                                                         * rx: its receiver + 1 */
+    uint8_t gver, kw, air, airn, cap, choke, evn, ev[4], tun;   /* cap: a capture sounding; choke: its choke's state */
+    uint16_t pid, want;          /* the formula program's id; the one wanted */
     int16_t mv[AD_N];            /* the MOD and motion on each destination this block (Q15) */
-    int32_t vs[2][8];            /* per voice: the formants' states (6), the filter's (2) */
-    uint8_t ev[4], evn;          /* the keys' events for the main loop */
-    uint32_t knobs;              /* the dial and knobs the station was made with */
+    int32_t env;                 /* the station's envelope (Q15) */
+    uint32_t knobs, rsteps;      /* the dial and knobs the station was made with; the radio's steps when a capture took over */
 } al_rt_t;
 static al_rt_t al_rt[NTRK] __attribute__((section(".pool")));
+static al_rx_t al_rx0;                                  /* (one in the .bss, one in the pool: the room each has) */
+static al_rx_t al_rx1 __attribute__((section(".pool")));
+static al_rx_t *const AL_RXP[AL_NRX] = {&al_rx0, &al_rx1};
+#define al_rx(i) (*AL_RXP[(i) % AL_NRX])
+/* the composer and the derived tables (alien_comp.c, after gen.c: GEN's tables), through pointers it defines: a build
+ * of the sound alone (a host test's, tests/hostsim.c) has none, its ALIEN parts silent */
+static void (*const al_gen_f)(al_gen_t *g, uint32_t dial, uint32_t bias, uint32_t wild, uint32_t world, uint32_t songn);
+static void (*const al_prep_f)(al_rx_t *x, const al_gen_t *g, uint32_t tr);
+static const char *(*const al_sty_f)(uint32_t s);
+static const char *al_sty_name(uint32_t s) { return al_sty_f ? al_sty_f(s) : ""; }
 
-/* ---- the language bank: phonemes as formant targets (F1 F2 in 10 Hz, F3 in 20 Hz; type, length) */
-enum { PHT_V, PHT_N, PHT_F, PHT_S };                        /* vowel, nasal / liquid / glide, fricative, stop */
-#define PH(f1, f2, f3, ty, vo, no, du) {(uint8_t)((f1) / 10), (uint8_t)((f2) / 10), (uint8_t)((f3) / 20), \
-                                        (uint8_t)((ty) | (vo) << 2 | (no) << 3 | (du) << 5)}
-static const uint8_t AL_PH[34][4] = {
-    PH(730, 1090, 2440, PHT_V, 1, 0, 5), PH(530, 1840, 2480, PHT_V, 1, 0, 5), PH(270, 2290, 3010, PHT_V, 1, 0, 4),
-    PH(570, 840, 2410, PHT_V, 1, 0, 5), PH(300, 870, 2240, PHT_V, 1, 0, 4), PH(500, 1500, 2500, PHT_V, 1, 0, 3),
-    PH(250, 1750, 2150, PHT_V, 1, 0, 4), PH(320, 1250, 2300, PHT_V, 1, 0, 4), PH(600, 1700, 2500, PHT_V, 1, 0, 5),
-    PH(640, 920, 2450, PHT_V, 1, 0, 5),
-    PH(280, 1000, 2200, PHT_N, 1, 0, 3), PH(280, 1600, 2600, PHT_N, 1, 0, 3), PH(280, 2100, 2700, PHT_N, 1, 0, 3),
-    PH(360, 1300, 2700, PHT_N, 1, 0, 2), PH(450, 1300, 1700, PHT_N, 1, 0, 1), PH(280, 2200, 3000, PHT_N, 1, 0, 2),
-    PH(300, 700, 2200, PHT_N, 1, 0, 2),
-    PH(400, 1800, 4500, PHT_F, 0, 3, 4), PH(400, 1800, 2700, PHT_F, 0, 3, 4), PH(400, 1100, 2400, PHT_F, 0, 1, 3),
-    PH(400, 1400, 2300, PHT_F, 0, 2, 3), PH(500, 1500, 2500, PHT_F, 0, 1, 2), PH(300, 1800, 4500, PHT_F, 1, 2, 3),
-    PH(300, 1100, 2400, PHT_F, 1, 1, 3),
-    PH(400, 800, 2200, PHT_S, 0, 3, 2), PH(400, 1700, 2600, PHT_S, 0, 3, 2), PH(400, 1900, 2300, PHT_S, 0, 3, 2),
-    PH(300, 800, 2200, PHT_S, 1, 2, 2), PH(300, 1700, 2600, PHT_S, 1, 2, 2), PH(300, 1900, 2300, PHT_S, 1, 2, 2),
-    PH(400, 900, 2300, PHT_S, 0, 3, 2), PH(700, 1100, 2500, PHT_F, 0, 2, 3), PH(400, 1700, 1900, PHT_S, 0, 3, 2),
-    PH(400, 2500, 4000, PHT_S, 0, 3, 1)};
-#undef PH
-/* their letters (romanised on the panel): a e i o u schwa y ... the click ! */
-static const char AL_PHN[] = "aeiouEyUeOmnNlrjwsSfxhzvptkbdgqHT!";
-#define AL_NV 10u                                       /* vowels 0..9, consonants 10.. */
-#define AL_PAUSE 0x3Fu
-/* the earthly-like profiles: vowel mask (10 bits), consonant mask (24 bits, phoneme 10 + i), shapes (bit 0 CV, 1 CVC,
- * 2 CCV, 3 V, 4 CVN), words' syllables min | max << 4, quirks (1 tones, 2 long vowels) */
-static const struct { uint16_t v; uint32_t c; uint8_t sh, wl, q; char nm[9]; } AL_LANG[8] = {
-    {0x01F, 0x0EB7DA5u, 0x0B, 0x32, 0, "SPANISH"}, {0x09F, 0x03C7DDBu, 0x19, 0x42, 2, "JAPANESE"},
-    {0x05F, 0x03FFFFFu, 0x07, 0x31, 0, "SLAVIC"},  {0x015, 0x1BB7EA7u, 0x02, 0x32, 2, "ARABIC"},
-    {0x03F, 0x05E7FA7u, 0x03, 0x32, 0, "HINDI"},   {0x07F, 0x0DE47B1u, 0x11, 0x21, 1, "MANDARIN"},
-    {0x01F, 0x0CB7FC7u, 0x09, 0x42, 0, "SWAHILI"}, {0x15F, 0x04B6EA3u, 0x03, 0x42, 2, "FINNISH"}};
-static const char *const AL_KIND_N[AK_N] = {"MUSIC", "VOICE", "NOISE", "DRONE", "VOICE/MUSIC", "DRONE/VOICE"};
+static const char *const AL_KIND_N[AK_N] = {"SONG", "TALK", "FIELD", "AMBIENT", "SUNG SONG", "AMBIENT VOICE"};
 static const uint16_t AL_KIND_C[AK_N] = {0xFE60u, 0xF8B6u, 0xA514u, 0x3E7Fu, 0xFB2Fu, 0x9C9Fu};   /* (the panel's colours) */
-/* the knobs' names */
+static const char *const AL_SEC_N[SE_N] = {"INTRO", "VERSE", "PRE", "CHORUS", "BRIDGE", "BREAK", "BUILD", "DROP", "SOLO", "OUTRO"};
 static const char *const AL_BIAS_N[] = {"EVEN", "MUSIC+", "VOICE+", "NOISE+", "DRONE+"};
 static const char *const AL_LAYER_N[] = {"ALL", "SOUND", "SND+FX", "SND+MD", "NO MOT", "NO STP", "FX+MOD", "STEPS"};
 static const uint8_t AL_LAYER_M[8] = {31, 1, 3, 5, 23, 15, 7, 17};
 static const char *const AL_AIR_N[] = {"KEYS", "ON"};
 
-/* ---- the deterministic generator (main loop): a station from (dial, BIAS, WILD, WORLD) */
+/* ---- hashes: every draw of the song a hash of the seed and the place (no state: a capture plays the same each time) */
 static uint32_t al_h(uint32_t x) { x ^= x >> 16; x *= 0x7FEB352Du; x ^= x >> 15; x *= 0x846CA68Bu; return x ^ (x >> 16); }
 static uint32_t al_r(uint32_t *s) { *s = *s * 1664525u + 1013904223u; return al_h(*s); }
 static uint32_t al_n(uint32_t *s, uint32_t n) { return n ? al_r(s) % n : 0u; }
+static uint32_t al_hh(uint32_t a, uint32_t b, uint32_t c) { return al_h(a ^ al_h(b * 0x9E3779B9u ^ c * 0x85EBCA77u)); }
 static uint8_t al_sum(const al_gen_t *g)
 {
     const uint8_t *b = (const uint8_t *)g;
@@ -130,139 +203,771 @@ static int al_valid(const al_gen_t *g) { return g->used == AL_USED && g->ver == 
 /* the kind at dial d for BIAS b (the panel's strip, SEEK: cheap) */
 static uint32_t al_kind_at(uint32_t d, uint32_t b)
 {
-    static const uint8_t W[5][AK_N] = {{40, 10, 18, 20, 7, 5}, {80, 5, 8, 10, 5, 2}, {10, 45, 5, 5, 20, 15},
-                                       {12, 5, 60, 10, 8, 5}, {10, 5, 8, 60, 2, 15}};
+    static const uint8_t W[5][AK_N] = {{48, 10, 8, 12, 17, 5}, {62, 4, 3, 8, 21, 2}, {14, 36, 6, 4, 30, 10},
+                                       {16, 8, 52, 10, 8, 6}, {10, 4, 6, 60, 4, 16}};
     uint32_t r = al_h(d * 2654435761u ^ 0xA11Eu) % 100u, k;
     for (k = 0; k + 1u < AK_N && r >= W[b % 5u][k]; k++) r -= W[b % 5u][k];
     return k;
 }
-C2_FN static void al_gen(al_gen_t *g, uint32_t dial, uint32_t bias, uint32_t wild, uint32_t world)   /* (the second segment:
-                                                         * al_poll calls it after bt_hw_seg()) */
+
+/* ---- the modes (the song's own key, with SCALE CHR) and the chords' qualities (degrees of a stack, -1 none) */
+static const uint8_t AL_MD[9][7] = {{0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 4, 6, 7, 9, 11},
+                                    {0, 2, 4, 5, 7, 9, 10}, {0, 2, 3, 5, 7, 8, 10}, {0, 1, 3, 5, 6, 8, 10}, {0, 2, 3, 5, 7, 8, 11},
+                                    {0, 2, 3, 5, 7, 9, 11}};
+static const char *const AL_MD_N[9] = {"MAJ", "DOR", "PHRY", "LYD", "MIX", "MIN", "LOC", "HARM", "MEL"};
+static const int8_t AL_QS[8][4] = {{0, 2, 4, -1}, {0, 2, 4, 6}, {0, 2, 4, 8}, {0, 2, 4, 8}, {0, 1, 4, -1}, {0, 3, 4, -1},
+                                   {0, 2, 4, 5}, {0, 2, 4, 10}};   /* TRI 7 9 ADD9 SUS2 SUS4 6 11 */
+static const char *const NN12[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+
+/* ---- the phonemes: formant targets after Klatt (1980), Stevens (1998), Quilis (Spanish), Hillenbrand et al. (1995),
+ * adult male, as JIANT's VOICE words had them (v0.9.8 .. 1.2, the owner's ears): F1 F2 F3 (Hz), the class, voicing,
+ * frication (a plosive's burst), its band (/50 Hz) and bandwidth (/50 Hz), length (ms: a plosive's closure), the
+ * formants' bandwidth x /16 */
+enum { PC_SIL, PC_VOW, PC_GLI, PC_LIQ, PC_TAP, PC_TRL, PC_NAS, PC_PLO, PC_FRI, PC_ASP, PC_AFF };
+enum { P_SIL, P_A, P_E, P_I, P_O, P_U, P_UJ, P_IH, P_EH, P_AE, P_AA, P_AO, P_UH, P_AH, P_ER, P_AX, P_Y, P_W, P_L, P_RT,
+       P_RR, P_RA, P_M, P_N, P_NY, P_NG, P_NM, P_P, P_T, P_K, P_B, P_D, P_G, P_F, P_S, P_SH, P_H, P_X, P_TH, P_V, P_Z,
+       P_ZH, P_DH, P_CH, P_TS, P_J, P_N_ };
+typedef struct { uint16_t f1, f2, f3; uint8_t cls, av, af, ff, fbw, dur, bwm; } al_ph_t;
+static const al_ph_t AL_PH[P_N_] = {
+    {0, 0, 0, PC_SIL, 0, 0, 0, 0, 50, 16},
+    {810, 1350, 2550, PC_VOW, 255, 0, 0, 0, 0, 16}, {510, 1880, 2600, PC_VOW, 255, 0, 0, 0, 0, 16},
+    {300, 2250, 3000, PC_VOW, 255, 0, 0, 0, 0, 16}, {540, 940, 2500, PC_VOW, 255, 0, 0, 0, 0, 16},
+    {330, 800, 2300, PC_VOW, 255, 0, 0, 0, 0, 16}, {350, 1250, 2350, PC_VOW, 255, 0, 0, 0, 0, 16},
+    {420, 2000, 2600, PC_VOW, 255, 0, 0, 0, 0, 16}, {610, 1820, 2620, PC_VOW, 255, 0, 0, 0, 0, 16},
+    {700, 1750, 2500, PC_VOW, 255, 0, 0, 0, 0, 16}, {780, 1150, 2500, PC_VOW, 255, 0, 0, 0, 0, 16},
+    {610, 900, 2500, PC_VOW, 255, 0, 0, 0, 0, 16}, {450, 1050, 2250, PC_VOW, 255, 0, 0, 0, 0, 16},
+    {680, 1250, 2500, PC_VOW, 255, 0, 0, 0, 0, 16}, {480, 1350, 1650, PC_VOW, 255, 0, 0, 0, 0, 16},
+    {500, 1450, 2450, PC_VOW, 240, 0, 0, 0, 0, 16},
+    {270, 2200, 3000, PC_GLI, 245, 0, 0, 0, 40, 16}, {300, 650, 2250, PC_GLI, 245, 0, 0, 0, 40, 16},
+    {360, 1100, 2700, PC_LIQ, 190, 0, 0, 0, 45, 20}, {400, 1600, 2450, PC_TAP, 255, 0, 0, 0, 26, 16},
+    {400, 1600, 2450, PC_TRL, 255, 0, 0, 0, 90, 16}, {400, 1100, 1650, PC_LIQ, 200, 0, 0, 0, 70, 18},
+    {250, 900, 2200, PC_NAS, 130, 0, 0, 0, 50, 40}, {250, 1750, 2600, PC_NAS, 130, 0, 0, 0, 45, 40},
+    {250, 2200, 2900, PC_NAS, 130, 0, 0, 0, 50, 40}, {270, 2200, 2700, PC_NAS, 130, 0, 0, 0, 45, 40},
+    {280, 1400, 2500, PC_NAS, 140, 0, 0, 0, 60, 40},
+    {250, 900, 2200, PC_PLO, 0, 150, 30, 60, 55, 16}, {250, 1750, 2700, PC_PLO, 0, 230, 86, 32, 50, 16},
+    {250, 1950, 2500, PC_PLO, 0, 230, 46, 16, 55, 16}, {250, 900, 2200, PC_PLO, 90, 80, 30, 60, 40, 16},
+    {250, 1750, 2700, PC_PLO, 90, 140, 86, 32, 35, 16}, {250, 1950, 2500, PC_PLO, 90, 140, 46, 16, 40, 16},
+    {300, 1000, 2300, PC_FRI, 0, 50, 140, 80, 80, 16}, {300, 1650, 2700, PC_FRI, 0, 78, 116, 32, 85, 16},
+    {300, 1900, 2500, PC_FRI, 0, 217, 54, 12, 90, 16}, {0, 0, 0, PC_ASP, 0, 150, 0, 0, 60, 16},
+    {300, 1300, 2400, PC_FRI, 0, 84, 32, 16, 75, 16}, {300, 1400, 2600, PC_FRI, 0, 34, 130, 90, 70, 16},
+    {300, 1000, 2300, PC_FRI, 180, 34, 140, 80, 60, 16}, {300, 1650, 2700, PC_FRI, 180, 60, 116, 32, 70, 16},
+    {300, 1900, 2500, PC_FRI, 180, 170, 54, 12, 70, 16}, {300, 1400, 2600, PC_FRI, 190, 20, 130, 90, 50, 16},
+    {250, 1900, 2500, PC_AFF, 0, 0, 0, 0, 45, 16}, {250, 1750, 2700, PC_AFF, 0, 0, 0, 0, 40, 16},
+    {250, 1900, 2500, PC_AFF, 50, 0, 0, 0, 35, 16}};
+/* their letters for the panel's lyric line */
+static const char *const AL_PHL[P_N_] = {" ", "a", "e", "i", "o", "u", "u", "i", "e", "ae", "a", "o", "u", "a", "er", "e",
+                                        "y", "w", "l", "r", "rr", "r", "m", "n", "ny", "ng", "n", "p", "t", "k", "b", "d",
+                                        "g", "f", "s", "sh", "h", "j", "th", "v", "z", "zh", "dh", "ch", "ts", "dj"};
+/* the earthly-like languages: vowels, onsets, codas, second consonants (clusters), shapes % (CV CVC V CCV), the
+ * aspiration after a voiceless stop (ms), quirks (1 tones, 2 long vowels, 4 prenasalised) */
+typedef struct { uint8_t v[7], c[16], cd[5], cl[3], sh[4], vot, q; char nm[9]; } al_lang_t;
+static const al_lang_t AL_LANG[8] = {
+    {{P_A, P_E, P_I, P_O, P_U, P_A, P_E}, {P_P, P_T, P_K, P_B, P_D, P_G, P_M, P_N, P_NY, P_L, P_RT, P_S, P_F, P_X, P_CH, P_Y},
+     {P_N, P_S, P_L, P_RT, P_N}, {P_RT, P_L, P_RT}, {62, 26, 7, 5}, 6, 0, "SPANISH"},
+    {{P_A, P_I, P_UJ, P_E, P_O, P_A, P_O}, {P_K, P_S, P_T, P_N, P_H, P_M, P_Y, P_RT, P_W, P_G, P_Z, P_D, P_B, P_SH, P_CH, P_TS},
+     {P_N, P_N, P_N, P_N, P_N}, {0, 0, 0}, {80, 6, 14, 0}, 20, 2, "JAPANESE"},
+    {{P_A, P_E, P_I, P_O, P_U, P_UJ, P_A}, {P_P, P_T, P_K, P_B, P_D, P_G, P_M, P_N, P_L, P_RR, P_S, P_Z, P_SH, P_ZH, P_X, P_V},
+     {P_K, P_T, P_S, P_L, P_X}, {P_RT, P_L, P_V}, {46, 32, 4, 18}, 10, 0, "SLAVIC"},
+    {{P_A, P_I, P_U, P_A, P_AA, P_I, P_A}, {P_B, P_T, P_TH, P_DH, P_D, P_K, P_H, P_X, P_SH, P_S, P_Z, P_F, P_M, P_N, P_L, P_RR},
+     {P_B, P_D, P_K, P_M, P_L}, {0, 0, 0}, {48, 46, 6, 0}, 15, 2, "ARABIC"},
+    {{P_A, P_AA, P_I, P_U, P_E, P_O, P_AX}, {P_P, P_T, P_K, P_B, P_D, P_G, P_M, P_N, P_L, P_RT, P_S, P_SH, P_H, P_CH, P_J, P_V},
+     {P_N, P_M, P_L, P_RT, P_N}, {P_RT, P_Y, P_V}, {58, 34, 4, 4}, 25, 0, "HINDI"},
+    {{P_A, P_AX, P_I, P_U, P_O, P_UJ, P_A}, {P_P, P_T, P_K, P_M, P_N, P_F, P_H, P_X, P_S, P_SH, P_TS, P_CH, P_L, P_Y, P_W, P_RA},
+     {P_N, P_NG, P_N, P_NG, P_N}, {0, 0, 0}, {58, 36, 6, 0}, 30, 1, "MANDARIN"},
+    {{P_A, P_E, P_I, P_O, P_U, P_A, P_I}, {P_P, P_T, P_K, P_B, P_D, P_G, P_M, P_N, P_NY, P_L, P_RT, P_S, P_SH, P_CH, P_J, P_W},
+     {0, 0, 0, 0, 0}, {0, 0, 0}, {86, 0, 10, 4}, 8, 4, "SWAHILI"},
+    {{P_A, P_E, P_I, P_O, P_U, P_AE, P_IH}, {P_P, P_T, P_K, P_H, P_M, P_N, P_L, P_RT, P_S, P_V, P_Y, P_D, P_T, P_K, P_L, P_M},
+     {P_N, P_T, P_S, P_L, P_RT}, {0, 0, 0}, {50, 42, 8, 0}, 10, 2, "FINNISH"}};
+/* a syllable of the station's language (onset, second onset, vowel, coda: P_*), from a hash: the same place, the same
+ * syllable (a chorus's lyric the same each time). WORLD: the inventories mixed, phonemes from anywhere */
+static AL_SZ void al_syl(const al_gen_t *g, uint32_t h, uint8_t *o)
 {
-    uint32_t s, k, w = wild & 127u, dens;
-    memset(g, 0, sizeof *g);
-    g->dial = (uint8_t)dial; g->ver = AL_VER; g->wild = (uint8_t)w; g->world = (uint8_t)world; g->bias = (uint8_t)bias;
-    g->seed = al_h(dial * 2654435761u ^ 0x5EEDu);
-    s = g->seed ^ w * 0x9E3779B9u;
-    g->kind = (uint8_t)al_kind_at(dial, bias);
-    g->flav = (uint8_t)al_n(&s, 4);
-    /* the sound: three bank formulas and the hybrid's way (its neighbours share A: turning is a gradual walk) */
-    g->fa = (uint8_t)(al_h(dial >> 2 ^ 0xF0u) % FVM_NBYTE);
-    g->fb = (uint8_t)(al_h(dial >> 2 ^ 0x0Fu) % FVM_NBYTE);
-    g->fc = (uint8_t)al_n(&s, FVM_NBYTE);
-    g->op = (uint8_t)(dial & 3u ? al_n(&s, w > 40u ? 8u : 5u) : 0u);
-    g->sh = (uint8_t)(1u + al_n(&s, 5)); g->wq = (uint8_t)al_n(&s, 4);
-    g->mlev = (uint8_t)(g->kind == AK_VOXMUS ? 60 : 110); g->vlev = (uint8_t)(g->kind == AK_DRNVOX ? 70 : 115);
-    g->lang[0] = (uint8_t)al_n(&s, 8);                  /* the profile */
-    g->lang[1] = (uint8_t)world;                        /* how far from it (WORLD) */
-    g->lang[2] = (uint8_t)(al_n(&s, 1u + world) - world / 2u + 128u);   /* F1 / F2 moved (x 4 Hz) */
-    g->lang[3] = (uint8_t)(al_n(&s, 1u + world * 2u) - world + 128u);
-    g->lang[4] = (uint8_t)(al_r(&s) & (world > 64u ? 15u : world > 32u ? 3u : 0u));   /* quirks: clicks whisper tones robot */
-    g->lang[5] = (uint8_t)(3u + al_n(&s, 3));           /* the rate */
-    g->vdeg = (int8_t)(al_n(&s, 5) - 2); g->ddeg = (int8_t)(al_n(&s, 3) - 7);
-    /* the filter and envelope: musical, WILD opens the ranges */
-    g->cut = (uint8_t)(64u + al_n(&s, 30u + w / 4u)); g->res = (uint8_t)al_n(&s, 20u + w / 2u);
-    if (AK_VOX(g->kind)) g->cut = (uint8_t)(g->cut / 4u + 96u);   /* (a voice: the formants heard, its filter open) */
-    g->atk = (uint8_t)al_n(&s, 4u + w / 16u); g->dec = (uint8_t)(20u + al_n(&s, 60));
-    g->envamt = (uint8_t)al_n(&s, 20u + w / 3u); g->drive = (uint8_t)al_n(&s, 1u + w / 2u);
-    /* the sends: one when tame, all three wild */
-    g->snd[0] = (uint8_t)(10u + al_n(&s, 40u + w / 4u));
-    g->snd[1] = (uint8_t)(w > 20u || al_n(&s, 2) ? al_n(&s, 20u + w / 3u) : 0u);
-    g->snd[2] = (uint8_t)(w > 60u ? al_n(&s, 10u + w / 3u) : 0u);
-    /* 2..4 MOD routes: their depth with WILD, pitch moves in degrees */
-    g->nmod = (uint8_t)(2u + (w * 3u) / 128u);
-    for (k = 0; k < 4u; k++) {
-        uint32_t d = al_n(&s, AD_N);
-        int32_t a = (int32_t)(8u + al_n(&s, 16u + w / 3u));
-        if (d == AD_PITCH) a = (int32_t)(1u + w / 50u) * 8;   /* (+-1 .. 3 degrees) */
-        if (al_r(&s) & 1u) a = -a;
-        g->mod[k][0] = (uint8_t)(al_n(&s, AS_N) | al_n(&s, 32) << 3);
-        g->mod[k][1] = (uint8_t)d;
-        g->mod[k][2] = (uint8_t)(k < g->nmod ? a : 0);
+    const al_lang_t *L = &AL_LANG[g->lang[0] & 7u];
+    uint32_t w = g->lang[1], r = h % 100u, shape = 0, k;
+    h = al_h(h);
+    for (k = 0; k < 4u && r >= L->sh[k]; k++) r -= L->sh[k];
+    shape = k < 4u ? k : 0u;
+    o[0] = o[1] = o[3] = 0;
+    o[2] = L->v[h % 7u];
+    if (shape != 2u) o[0] = L->c[(h >> 3) % 16u];
+    if (shape == 3u && L->cl[0]) { o[1] = L->cl[(h >> 8) % 3u]; if (!(AL_PH[o[0]].cls == PC_PLO || AL_PH[o[0]].cls == PC_FRI)) o[1] = 0; }
+    if ((L->q & 4u) && o[0] && (h >> 12) % 5u == 0u && AL_PH[o[0]].cls == PC_PLO && AL_PH[o[0]].av) {   /* (mb nd ng) */
+        o[1] = o[0]; o[0] = AL_PH[o[1]].f2 < 1200u ? P_M : AL_PH[o[1]].f2 < 1900u ? P_N : P_NG;
     }
-    /* 1..2 motion lanes: a walk of 16 values */
-    for (k = 0; k < 2u; k++) {
-        uint32_t i, v = 8u;
-        g->mdst[k] = (uint8_t)(k && w < 64u ? 0xFFu : al_n(&s, AD_N));
-        if (g->mdst[k] == AD_PITCH) g->mdst[k] = AD_CUT;
-        for (i = 0; i < 16u; i++) {
-            v = (uint32_t)clamp((int32_t)v + (int32_t)al_n(&s, 5u + w / 32u) - (int32_t)(2u + w / 64u), 0, 15);
-            g->mot[k][i >> 1] |= (uint8_t)(v << (i & 1u) * 4u);
-        }
+    if (shape == 1u && L->cd[0]) o[3] = L->cd[(h >> 16) % 5u];
+    if (w > 16u && (h >> 20) % 128u < w) {               /* WORLD: another world's phonemes */
+        uint32_t x = al_h(h ^ g->seed);
+        if (x & 1u) o[0] = (uint8_t)(P_Y + (x >> 3) % (P_J - P_Y + 1u));
+        if (x & 2u) o[2] = (uint8_t)(P_A + (x >> 9) % 15u);
+        if ((x & 12u) == 12u) o[3] = (uint8_t)(P_M + (x >> 13) % 4u);
+        if (o[1] && AL_PH[o[0]].cls != PC_PLO && AL_PH[o[0]].cls != PC_FRI) o[1] = 0;
     }
-    /* the steps: density by kind, components by WILD */
-    dens = g->kind == AK_DRONE || g->kind == AK_DRNVOX ? 25u : g->kind == AK_NOISE ? 45u : 60u;
-    for (k = 0; k < 16u; k++) {
-        uint32_t on = (k & 3u) == 0 || al_n(&s, 100) < dens, b = on;
-        if (on && al_n(&s, 100) < 20u + w / 4u) b |= 2u;                        /* accent */
-        if (on && al_n(&s, 128) < w / 2u) b |= (al_n(&s, 3) + 1u) << 2;          /* ratchet x2 .. x4 */
-        if (on && al_n(&s, 128) < w / 3u) b |= (1u + al_n(&s, 4)) << 4;        /* a condition */
-        if (on && al_n(&s, 128) < w / 4u) b |= 128u;                           /* RAMP */
-        g->st[k][0] = (uint8_t)b;
-        g->st[k][1] = (uint8_t)(w < 24u ? 100u : 100u - al_n(&s, 1u + w / 2u)); /* chance */
-        g->st[k][2] = (uint8_t)(on && al_n(&s, 128) < 16u + w / 2u ? (uint8_t)(int8_t)((int32_t)al_n(&s, 9) - 4) : 0x80u);
-    }
-    for (k = 0; k < 4u; k++) g->phr[k] = (uint8_t)(al_r(&s) >> 8);
-    g->phr[4] = (uint8_t)(2u + al_n(&s, 3)); g->phr[5] = (uint8_t)(g->kind == AK_VOICE ? 20u + al_n(&s, 60) : 120u + al_n(&s, 200));
-    g->phr[6] = (uint8_t)al_n(&s, 4);
-    g->layer = 31;
-    g->used = AL_USED;
-    g->sum = al_sum(g);
-}
-/* the language's invented name (its first syllables), for the panel */
-static void al_lang_name(const al_gen_t *g, char *o)
-{
-    uint32_t s = g->seed ^ 0x1A46u, n = 0, k;
-    for (k = 0; k < 3u; k++) {
-        o[n++] = (char)("PTKMNSLVRDGZBQ"[al_n(&s, 14)]);
-        o[n++] = (char)("AEIOUY"[al_n(&s, 6)]);
-    }
-    if (al_n(&s, 2)) o[n++] = (char)("NLQXR"[al_n(&s, 5)]);
-    o[n] = 0;
-}
-/* a phrase (main loop): words of the language's syllables, the intonation in degrees */
-static uint32_t al_pick(uint32_t *s, uint32_t mask, uint32_t base, uint32_t n, uint32_t wild)
-{
-    uint32_t k, c = 0, i;
-    if (al_n(s, 128) < wild / 2u) return base + al_n(s, n);   /* (WORLD: from anywhere) */
-    for (k = 0; k < n; k++) c += mask >> k & 1u;
-    i = al_n(s, c ? c : 1u);
-    for (k = 0; k < n; k++) if (mask >> k & 1u && !i--) return base + k;
-    return base;
-}
-static void al_phrase(al_rt_t *r)
-{
-    const al_gen_t *g = &r->g;
-    uint32_t s = (uint32_t)g->phr[0] | (uint32_t)g->phr[1] << 8 | (uint32_t)g->phr[2] << 16 | (uint32_t)g->phr[3] << 24;
-    uint32_t L = g->lang[0] & 7u, m = g->lang[1], nw, n = 0, w, syl = 0;
-    int32_t deg = 2 + (int32_t)(g->phr[6] & 1u);
-    s ^= (uint32_t)r->phk * 0x9E3779B9u ^ (uint32_t)g->evo * 0x85EBCA77u;
-    nw = 2u + al_n(&s, g->phr[4]);
-    for (w = 0; w < nw && n + 6u < AL_NPH; w++) {
-        uint32_t ns = (AL_LANG[L].wl & 15u) + al_n(&s, 1u + (AL_LANG[L].wl >> 4) - (AL_LANG[L].wl & 15u)), y;
-        for (y = 0; y < ns && n + 5u < AL_NPH; y++, syl++) {
-            uint32_t sh, k, t = AL_LANG[L].sh, q = AL_LANG[L].q | (g->lang[4] & 4u ? 1u : 0u);
-            for (k = 0, sh = 0; k < 5u; k++) if (t >> k & 1u && !al_n(&s, 2u)) sh = k;
-            if (!(t >> sh & 1u)) for (sh = 0; !(t >> sh & 1u) && sh < 4u; sh++) {}
-            if ((g->lang[4] & 1u) && !al_n(&s, 6)) { r->pp[n] = (int8_t)deg; r->ph[n++] = 33; }   /* (a click) */
-            if (sh != 3u) { r->pp[n] = (int8_t)deg; r->ph[n++] = (uint8_t)al_pick(&s, AL_LANG[L].c, AL_NV, 24, m); }
-            if (sh == 2u) { r->pp[n] = (int8_t)deg; r->ph[n++] = (uint8_t)(al_n(&s, 2) ? 14 : 13); }   /* (C + r / l) */
-            r->pp[n] = (int8_t)deg;
-            r->ph[n++] = (uint8_t)al_pick(&s, AL_LANG[L].v, 0, AL_NV, m) | (q & 2u && !al_n(&s, 3) ? 0x40u : 0u);
-            if (sh == 1u) { r->pp[n] = (int8_t)deg; r->ph[n++] = (uint8_t)al_pick(&s, AL_LANG[L].c, AL_NV, 24, m); }
-            if (sh == 4u) { r->pp[n] = (int8_t)deg; r->ph[n++] = 11; }
-            /* the contour: a statement falls, a question (contour 2) rises at the end, tones jump */
-            deg += q & 1u ? (int32_t)al_n(&s, 5) - 2 : (syl & 1u) ? -1 : 0;
-            deg = clamp(deg, -3, 5);
-        }
-        r->pp[n] = (int8_t)deg;
-        r->ph[n++] = AL_PAUSE;
-    }
-    if ((g->phr[6] & 3u) == 2u && n > 2u) r->pp[n - 2u] = (int8_t)(r->pp[n - 2u] + 3);
-    r->np = (uint8_t)n;
 }
 
-/* ---- the music: a hybrid of the bank's formulas as text (main loop), compiled, judged, published to the part's slot */
+/* ---- the harmony: the ladder (the part's scale, or the song's mode with CHR), a chord's tones as pitch classes */
+static uint32_t scale_mask(const track_t *t);
+static void al_ladder(al_rx_t *x, const track_t *t, const al_gen_t *g)
+{
+    uint32_t m = t ? scale_mask(t) & 0xFFFu : 0u, k, n = 0;
+    x->follow = (uint8_t)(m && m != 0xFFFu);
+    if (x->follow) {
+        for (k = 0; k < 12u; k++) if (m >> k & 1u) x->lad[n++] = (uint8_t)k;
+        x->lroot = (uint8_t)clamp(t->p[P_ROOT], 0, 11);
+    } else {
+        for (k = 0; k < 7u; k++) x->lad[k] = AL_MD[g->mode % 9u][k];
+        n = 7; x->lroot = (uint8_t)(g->root % 12u);
+    }
+    x->ln = (uint8_t)n;
+}
+static uint32_t al_pcd(const al_rx_t *x, int32_t d)     /* degree d's pitch class */
+{
+    int32_t n = x->ln, i = ((d % n) + n) % n;
+    return (x->lad[i] + x->lroot) % 12u;
+}
+/* the progression a section plays (0 verse, 1 chorus, 2 bridge) */
+static uint32_t al_sec_prog(uint32_t t)
+{
+    return t == SE_CHORUS || t == SE_DROP || t == SE_OUTRO ? 1u : t == SE_BRIDGE || t == SE_BREAK || t == SE_BUILD || t == SE_SOLO ? 2u : 0u;
+}
+/* the chord at (section, bar, step): its tones and the scale around it (an altered chord's tones in it) */
+static AL_SZ void al_chord(al_rx_t *x, const al_gen_t *g, uint32_t sec, uint32_t bar, uint32_t stp)
+{
+    uint32_t t = SE_T(g->form[sec % 12u]), p = al_sec_prog(t);
+    uint32_t n = g->prn[p] ? g->prn[p] : 1u, cb = g->cbars, ci, c, dr, q, al, k, m = 0, s = 0, bars = SE_BARS(g->form[sec % 12u]);
+    ci = cb ? (bar / cb) % n : (bar * 2u + (stp >= 8u)) % n;
+    c = g->prog[p][ci % 4u];
+    if ((t == SE_BRIDGE || t == SE_BUILD || t == SE_PRE) && bar + 1u >= bars && (cb <= 1u || stp >= 8u))
+        c = 4u | 1u << 6;                               /* (the bridge's and the build's last: the dominant, major) */
+    if (t == SE_OUTRO && bar + 1u >= bars) c = 0;       /* (the song ends home) */
+    dr = c & 7u; q = (c >> 3) & 7u; al = c >> 6;
+    if (!x->ln) return;
+    for (k = 0; k < (uint32_t)x->ln; k++) s |= 1u << ((x->lad[k] + x->lroot) % 12u);
+    for (k = 0; k < 4u; k++) if (AL_QS[q][k] >= 0) m |= 1u << al_pcd(x, (int32_t)dr + AL_QS[q][k]);
+    x->croot = (uint8_t)al_pcd(x, (int32_t)dr);
+    if (al && !x->follow) {                             /* (the song's own key: the alteration heard) */
+        uint32_t r = x->croot;
+        if (al == 3u) { r = (r + 11u) % 12u; m = 0; }   /* (a flat side's chord: bIII bVI bVII, major) */
+        m &= ~(1u << (r + 3u) % 12u);
+        m |= 1u << r | 1u << (r + 4u) % 12u | 1u << (r + 7u) % 12u;
+        if (al == 2u) m |= 1u << (r + 10u) % 12u;
+        s = (s & ~(1u << (r + 3u) % 12u) & ~(1u << (r + 11u) % 12u)) | m;
+        x->croot = (uint8_t)r;
+    }
+    x->cmask = (uint16_t)m; x->smask = (uint16_t)s; x->ci = (uint8_t)ci;
+}
+static int32_t al_near(int32_t n, uint32_t mask, int32_t dir)   /* the nearest note of mask from n (dir: 0 either, +1 up) */
+{
+    int32_t k;
+    if (!mask) return n;
+    for (k = 0; k < 12; k++) {
+        if (dir >= 0 && (mask >> (uint32_t)((n + k + 120) % 12) & 1u)) return n + k;
+        if (dir <= 0 && (mask >> (uint32_t)((n - k + 120) % 12) & 1u)) return n - k;
+    }
+    return n;
+}
+static int32_t al_step_in(int32_t n, uint32_t mask, int32_t k)   /* k notes of mask up (or down) from n */
+{
+    for (; k > 0; k--) n = al_near(n + 1, mask, 1);
+    for (; k < 0; k++) n = al_near(n - 1, mask, -1);
+    return n;
+}
+static AL_SZ void al_voice_chord(al_rx_t *x)                  /* the chord voiced near the last (the least motion) */
+{
+    uint32_t k, n = 0;
+    int32_t c = 0, v[4] = {0, 0, 0, 0};
+    for (k = 0; k < 4u; k++) c += x->cv[k] ? x->cv[k] : 63;
+    c /= 4;
+    for (k = 0; k < 12u && n < 4u; k++)
+        if (x->cmask >> ((x->croot + k) % 12u) & 1u) {
+            int32_t pc = (int32_t)((x->croot + k) % 12u), best = 60, bd = 99, j;
+            for (j = 0; j < 4; j++) {
+                int32_t cand = 48 + pc + 12 * j, ref = x->cv[n] ? x->cv[n] : c, d = cand > ref ? cand - ref : ref - cand;
+                if (cand < 53 || cand > 77) continue;
+                if (d < bd) { bd = d; best = cand; }
+            }
+            v[n++] = best;
+        }
+    for (k = 0; k < 4u; k++) x->cv[k] = (uint8_t)(k < n ? v[k] : 0);
+}
+
+/* ---- the song's arrangement: the roles a section's bar plays, its energy */
+enum { ML_NONE, ML_VOCAL, ML_HOOK, ML_RIFF, ML_SPARSE, ML_JAZZ, ML_CHIP };
+static const uint8_t AL_SEC_E[SE_N] = {2, 4, 5, 6, 3, 1, 5, 7, 5, 3};
+static uint32_t al_energy(const al_gen_t *g, uint32_t t) { return (uint32_t)clamp((int32_t)AL_SEC_E[t % SE_N] + (int32_t)g->energy - 4, 0, 7); }
+static AL_SZ uint32_t al_layers(const al_gen_t *g, uint32_t sec, uint32_t bar)
+{
+    uint32_t b = g->form[sec % 12u], t = SE_T(b), bars = SE_BARS(b), v = SE_V(b), m, club = g->comp == 2u || g->comp == 4u || g->comp == 11u;
+    const uint32_t DR = AR_KICK | AR_SNARE | AR_HAT | AR_PERC;
+    switch (t) {
+    case SE_INTRO:
+        if (g->fl & AF_NODRUM) m = AR_CHORD | (bar * 2u >= bars ? AR_ARP | AR_BASS : 0u);
+        else if (club || v & 1u) m = AR_KICK | AR_HAT | (bar * 2u >= bars ? AR_PERC | AR_BASS : 0u);
+        else m = AR_CHORD | AR_HAT | (bar * 2u >= bars ? AR_KICK | AR_BASS : 0u);
+        break;
+    case SE_VERSE: m = DR | AR_BASS | AR_CHORD | AR_LEAD; if (v & 1u) m &= ~(uint32_t)AR_PERC; break;
+    case SE_PRE: m = AR_SNARE | AR_HAT | AR_BASS | AR_CHORD | AR_ARP | AR_LEAD | (bar + 1u < bars ? AR_KICK : 0u); break;
+    case SE_CHORUS: case SE_DROP: m = 0xFFu; break;
+    case SE_BRIDGE: m = AR_HAT | AR_BASS | AR_CHORD | AR_LEAD | AR_ARP | (v & 1u ? AR_KICK | AR_SNARE : 0u); break;
+    case SE_BREAK: m = AR_CHORD | AR_ARP | (bar * 2u >= bars ? AR_LEAD : 0u); break;
+    case SE_BUILD: m = AR_SNARE | AR_HAT | AR_CHORD | AR_ARP | (bar * 2u < bars ? AR_KICK : 0u); break;
+    case SE_SOLO: m = DR | AR_BASS | AR_CHORD | AR_LEAD; break;
+    default:                                            /* the outro: the lead goes, then the drums thin, the end */
+        m = bar * 2u < bars ? DR | AR_BASS | AR_CHORD | AR_ARP : bar + 2u < bars ? AR_KICK | AR_HAT | AR_CHORD : AR_CHORD;
+        break;
+    }
+    if (g->fl & AF_NODRUM) m &= ~DR;
+    if (g->mel == ML_NONE) m &= ~(uint32_t)AR_LEAD;
+    if (g->arp == 0xFFu) m &= ~(uint32_t)AR_ARP;
+    return m;
+}
+
+/* ---- the melody: a unit of two bars (the motif, its answer), its notes worked out at the unit's start */
+static int8_t al_nib(const uint8_t *c, uint32_t i) { int32_t v = (c[(i >> 1) & 3u] >> ((i & 1u) * 4u)) & 15; return (int8_t)(v >= 8 ? v - 16 : v); }
+static AL_SZ void al_unit(al_rx_t *x, const al_gen_t *g, uint32_t sec, uint32_t unit)
+{
+    uint32_t b = g->form[sec % 12u], t = SE_T(b), bars = SE_BARS(b), nu = bars / 2u, M, rh, i, n = 0, resp, last, occ;
+    int32_t center, strong[16], prev = 0, pst = 0, pcv = 0;
+    x->mn = 0; x->mi = 0; x->unit = (uint16_t)unit;
+    if (!(al_layers(g, sec, unit * 2u) & AR_LEAD) && !(al_layers(g, sec, unit * 2u + 1u) & AR_LEAD)) return;
+    M = t == SE_CHORUS || t == SE_DROP || t == SE_OUTRO || (t == SE_INTRO && g->mel == ML_HOOK);
+    rh = (uint32_t)g->mrh[M][0] | (uint32_t)g->mrh[M][1] << 8 | (uint32_t)g->mrh[M][2] << 16 | (uint32_t)g->mrh[M][3] << 24;
+    resp = unit & 1u; last = unit + 1u >= nu; occ = x->occ[t % SE_N];
+    if (g->mel == ML_RIFF) rh = (rh & 0xFFFFu) | (rh & 0xFFFFu) << 16;   /* (a riff: one bar, again) */
+    if (resp) {                                         /* the answer: its first bar the call's, then a cadence: a note or
+                                                         * two and a long one */
+        uint32_t c2 = rh >> 16 & 0x00FFu, k, lastp = 16u;
+        if (!c2) c2 = 1u;
+        for (k = 0; k < 8u; k++) if (c2 >> k & 1u) lastp = 16u + k;
+        rh = (rh & 0xFFFFu) | (c2 & ((1u << (lastp - 16u + 1u)) - 1u) & 0x0F1u) << 16 | 1u << lastp;
+    }
+    if (t == SE_INTRO || t == SE_OUTRO || t == SE_BREAK) rh &= 0x01010101u * 0x11u;   /* (sparse there) */
+    if (g->mel == ML_SPARSE) rh &= 0x01010101u | (rh & 0x10001000u);
+    center = 57 + (int32_t)g->mreg + (M ? 3 : 0) + (t == SE_BRIDGE ? 2 : 0) + (t == SE_SOLO ? 5 : 0);
+    if (g->mel == ML_RIFF) center -= 12;
+    for (i = 0; i < 32u && n < 16u; i++) {
+        uint32_t len = 1, k, bar = unit * 2u + i / 16u, st;
+        int32_t c, note;
+        if (!(rh >> i & 1u)) continue;
+        for (k = i + 1u; k < 32u && !(rh >> k & 1u); k++) len++;
+        al_chord(x, g, sec, bar, i & 15u);
+        c = al_nib(g->mct[M], n % 8u + (t == SE_BRIDGE ? 3u : 0u));
+        if (t == SE_BRIDGE) c = -c;                     /* (the bridge: the verse's shape turned over) */
+        st = (i & 3u) == 0u || len >= 4u || n == 0u;
+        if (g->mel == ML_RIFF) note = al_step_in(al_near(center, 1u << x->croot | (x->cmask & (1u << (x->croot + 7u) % 12u)), 0), x->cmask, (int32_t)((uint32_t)c & 1u) * 2);
+        else if (g->mel == ML_CHIP) note = al_step_in(al_near(center, x->cmask, 0), x->cmask, c + (int32_t)(i & 3u));
+        else {                                          /* (each note from the one before by the contour's move: steps
+                                                         * and skips; the unit's first near the last unit's end) */
+            if (!n) note = al_near(x->mlast ? (x->mlast + center) / 2 : center, x->cmask, 0);
+            else note = al_step_in(al_near(pst, x->cmask, 0), x->cmask, clamp(c - pcv, g->wild > 80u ? -2 : -1, g->wild > 80u ? 2 : 1));
+            if (note > center + 9 || note < center - 8)   /* (out of the range: the other way) */
+                note = al_step_in(al_near(pst, x->cmask, 0), x->cmask, note > center ? -1 : 1);
+        }
+        pst = note; pcv = c;
+        if (resp && i >= 16u && !(rh >> (i + 1u) & 0xFFFFu)) {   /* the answer's last: a half cadence (2nd, 5th) or home */
+            uint32_t pc = last && (t == SE_CHORUS || t == SE_VERSE || t == SE_OUTRO || t == SE_DROP) ? x->lroot : al_pcd(x, occ & 1u ? 1 : 4);
+            if (!(x->cmask >> pc & 1u)) pc = x->croot;
+            note = al_near(prev ? prev : note, 1u << pc, 0);
+            len = 32u - i;
+        }
+        strong[n] = st ? note : -1;
+        x->mon[n] = (uint8_t)i; x->mnt[n] = (uint8_t)clamp(note, 24, 108); x->mln[n] = (uint8_t)len;
+        prev = note; n++;
+    }
+    for (i = 0; i < n; i++)                             /* the weak notes: steps between the strong ones (passing,
+                                                         * neighbour), a jazz line's chromatic approach */
+        if (strong[i] < 0) {
+            int32_t p = i ? x->mnt[i - 1u] : x->mnt[i], q = p, k;
+            for (k = (int32_t)i + 1; k < (int32_t)n; k++) if (strong[k] >= 0) { q = strong[k]; break; }
+            al_chord(x, g, sec, unit * 2u + x->mon[i] / 16u, x->mon[i] & 15u);
+            if (g->mel == ML_JAZZ && !x->follow && i + 1u < n && strong[i + 1u] >= 0 && q - p <= 4 && p - q <= 4) p = q - 1;
+            else if (q > p) p = al_near(p + 1, x->smask, 1);
+            else if (q < p) p = al_near(p - 1, x->smask, -1);
+            else p = al_near(p + 1, x->smask, 1);
+            if (occ && g->mvar && (al_hh(g->seed, sec * 64u + unit, i) & 127u) < g->mvar) p = al_near(p - 1, x->smask, -1);
+            x->mnt[i] = (uint8_t)clamp(p, 24, 108);
+        }
+    x->mn = (uint8_t)n;
+    if (n) x->mlast = x->mnt[n - 1u];
+    {                                                   /* the singer's octave: the unit's centre in its range */
+        int32_t sc = g->vox & 1u ? 67 : 55, d = sc - center;
+        x->vsh = (int8_t)(d >= 0 ? (d + 6) / 12 * 12 : -((-d + 5) / 12 * 12));
+    }
+}
+
+/* ---- the voices' sound */
+static const uint16_t AL_KIT[8][6] = {   /* kick: start Hz, end Hz, decay; snare: tone Hz, noise decay; hats' decay */
+    {170, 50, 9, 190, 7, 4}, {150, 45, 11, 180, 8, 4}, {130, 42, 12, 170, 9, 5}, {200, 55, 7, 240, 6, 3},
+    {180, 48, 10, 200, 9, 5}, {120, 50, 8, 160, 8, 6}, {160, 52, 9, 210, 7, 4}, {220, 60, 6, 300, 5, 3}};
+static int32_t al_wt_at(const int8_t *w, uint32_t ph)  /* a table of 64, read between its points */
+{
+    uint32_t i = ph >> 26, f = (ph >> 18) & 255u;
+    int32_t a = w[i], b = w[(i + 1u) & 63u];
+    return (a * 256 + (b - a) * (int32_t)f) ;      /* (Q15: +-127 x 256) */
+}
+static uint32_t al_rnd(uint32_t *s) { uint32_t v = *s; v ^= v << 13; v ^= v >> 17; v ^= v << 5; *s = v; return v; }
+static AL_SZ void al_drum_hit(al_rx_t *x, uint32_t lane, uint32_t vel, const al_gen_t *g)
+{
+    const uint16_t *K = AL_KIT[g->kit & 7u];
+    al_dv_t *d;
+    switch (lane) {
+    case 0: d = &x->dv[ADV_KICK]; d->ph = 0x40000000u; d->inc = (uint32_t)K[0] * 97391u; d->env2 = (int32_t)K[1] * 97391; break;
+    case 1: d = &x->dv[ADV_SNARE]; d->ph = 0; d->inc = (uint32_t)K[3] * 97391u; break;
+    case 2: d = &x->dv[ADV_CLAP]; break;
+    case 3: case 4: d = &x->dv[ADV_HAT]; d->env2 = lane == 4u ? 1 : 0; break;
+    case 8: d = &x->dv[ADV_CRASH]; break;
+    default:                                            /* toms, the rim, the cowbell */
+        d = &x->dv[ADV_PERC]; d->env2 = (int32_t)lane; d->ph = 0;
+        d->inc = lane == 5u ? (uint32_t)(90 + (vel & 3u) * 25) * 97391u : lane == 6u ? 1700u * 97391u : 540u * 97391u;
+        break;
+    }
+    d->env = 32767 << 8; d->vel = (uint8_t)vel; d->on = 1; d->age = 0;
+}
+/* a pitched voice: note on (a glide when slide) */
+static AL_SZ void al_pv_on(al_pv_t *v, int32_t note, uint32_t vel, uint32_t gate, int slide)
+{
+    uint32_t inc = pitch_inc((uint32_t)clamp(note, 0, 127) * 16u);
+    v->tinc = inc;
+    if (!slide || !v->stage) v->inc = inc;
+    if (!slide || !v->stage) { v->stage = 1; if (!v->env) v->ph = 0; }
+    v->gate = gate; v->vel = (uint8_t)vel; v->note = (uint8_t)note; v->slide = (uint8_t)slide;
+}
+static AL_SZ void al_cv_on(al_rx_t *x, uint32_t vel, uint32_t gate)
+{
+    uint32_t k;
+    for (k = 0; k < 4u; k++) {
+        x->ch.inc[k] = x->cv[k] ? pitch_inc((uint32_t)x->cv[k] * 16u) + (k * 37u - 55u) * 1200u : 0u;
+    }
+    x->ch.stage = 1; x->ch.gate = gate; x->ch.vel = (uint8_t)vel;
+}
+
+/* ---- the singer: a syllable on a note (sung), or the talk's next */
+static uint32_t al_ms(uint32_t ms) { return (ms * 11u) >> 4; }   /* ms -> blocks (64 samples: 1.45 ms) */
+static AL_SZ void al_sg_syl(al_rx_t *x, const al_gen_t *g, const uint8_t *s, uint32_t blocks, int32_t p16)
+{
+    al_sg_t *v = &x->sg;
+    uint32_t k, n = 0, used = 0, rate = 2u + (g->lang[5] & 1u);
+    for (k = 0; k < 4u; k++) {
+        uint32_t p = s[k], d;
+        if (!p) continue;
+        if (k == 2u) { v->seq[n] = (uint8_t)p; v->sd[n] = 0; v->vow = (uint8_t)n; n++; continue; }
+        d = al_ms(AL_PH[p].dur * (v->mode == 2u ? rate : 4u) / 4u + (AL_PH[p].cls == PC_PLO ? 10u + AL_LANG[g->lang[0] & 7u].vot : 0u));
+        v->seq[n] = (uint8_t)p; v->sd[n] = (uint8_t)clamp((int32_t)d, 4, 200); used += v->sd[n]; n++;
+    }
+    k = blocks > used + 18u ? blocks - used : 18u;
+    v->sd[v->vow] = (uint8_t)clamp((int32_t)k, 8, 255);
+    v->ns = (uint8_t)n; v->cur = 0; v->tleft = v->sd[0]; v->age = 0;
+    if (v->mode == 1u && (!v->av || v->p16 == 0)) v->p16 = (int16_t)(p16 - 10);   /* (from rest: a scoop from under) */
+    v->pt16 = (int16_t)p16;
+}
+static void al_sg_off(al_rx_t *x) { x->sg.tav = x->sg.taa = x->sg.taf = 0; x->sg.ns = 0; }
+/* once a block: the phoneme sounding, its targets, the formants glided, the coefficients */
+static __attribute__((noinline)) void al_sg_block(al_rx_t *x, const al_gen_t *g)
+{
+    al_sg_t *v = &x->sg;
+    int32_t F[5] = {500, 1500, 2500, 3400, 4400}, bw = 16, tav = 0, taa = 0, taf = 0, k, sp = 3, fem = g->vox & 1u;
+    if (v->ns && v->cur < v->ns) {
+        uint32_t p = v->seq[v->cur], cls = AL_PH[p].cls, el = v->sd[v->cur] - v->tleft, nx = v->cur + 1u < v->ns ? v->seq[v->cur + 1u] : 0u;
+        const al_ph_t *P = &AL_PH[p];
+        F[0] = P->f1; F[1] = P->f2; F[2] = P->f3; bw = P->bwm;
+        tav = P->av * 128; taa = 0; taf = 0;
+        v->ty = (uint8_t)cls;
+        if (cls == PC_ASP) { const al_ph_t *N = &AL_PH[nx ? nx : P_A]; F[0] = N->f1; F[1] = N->f2; F[2] = N->f3; taa = 6000; tav = 0; }
+        else if (cls == PC_PLO || cls == PC_AFF) {      /* closure (a voice bar), the burst, the aspiration */
+            uint32_t cl = al_ms(P->dur), bu = al_ms(cls == PC_AFF ? 60u : 9u);
+            if (el < cl) { tav = P->av * 40; }
+            else if (el < cl + bu) {
+                const al_ph_t *Q = cls == PC_AFF ? &AL_PH[p == P_CH ? P_SH : p == P_TS ? P_S : P_ZH] : P;
+                taf = (cls == PC_AFF ? Q->af : P->af) * 28; v->ff = (int16_t)((cls == PC_AFF ? Q->ff : P->ff) * 50); v->fbw = (int16_t)((cls == PC_AFF ? Q->fbw : P->fbw) * 50);
+                tav = P->av * 60; sp = 1;
+            } else { taa = P->av ? 0 : 4000; tav = P->av * 128; }
+        } else if (cls == PC_FRI) { taf = P->af * 30; v->ff = (int16_t)(P->ff * 50); v->fbw = (int16_t)(P->fbw * 50); tav = P->av * 70; }
+        else if (cls == PC_TAP || cls == PC_TRL) { uint32_t ph = el % 22u; tav = ph < 9u ? 7000 : 30000; }
+        else if (cls == PC_NAS) { tav = P->av * 120; }
+        else if (cls == PC_VOW) {
+            tav = 30000; taa = 1400;
+            if (v->mode == 2u && v->tleft < 10u) tav = tav * (int32_t)v->tleft / 10;   /* (talk: the vowel let go) */
+        }
+        if (cls == PC_VOW && (g->lang[2] != 128u || g->lang[3] != 128u)) {   /* (WORLD: the vowels moved) */
+            F[0] += ((int32_t)g->lang[2] - 128) * 3; F[1] += ((int32_t)g->lang[3] - 128) * 8;
+        }
+        if (v->tleft) v->tleft--;
+        if (!v->tleft && v->cur + 1u < v->ns) { v->cur++; v->tleft = v->sd[v->cur]; }
+        else if (!v->tleft) { tav = 0; taa = 0; taf = 0; v->ns = 0; }
+    }
+    if (g->lang[4] & 2u) { taa += tav / 2; tav = tav / 3; }   /* (whispered) */
+    v->tav = (int16_t)clamp(tav, 0, 32767); v->taa = (int16_t)clamp(taa, 0, 32767); v->taf = (int16_t)clamp(taf, 0, 32767);
+    v->av += (int16_t)((v->tav - v->av) >> sp); v->aa += (int16_t)((v->taa - v->aa) >> 2); v->af += (int16_t)((v->taf - v->af) >> 2);
+    for (k = 0; k < 5; k++) {
+        int32_t f = F[k] ? F[k] : v->F[k], b, q;
+        if (fem) f = f * (k < 3 ? 18 : 17) >> 4;        /* (a smaller tract: the formants up) */
+        if (k >= 3) f = k == 3 ? (fem ? 3900 : 3400) : (fem ? 4900 : 4400);
+        if (!v->F[k]) v->F[k] = (int16_t)f;
+        v->F[k] = (int16_t)(v->F[k] + ((f - v->F[k]) >> 2));
+        b = ((k == 0 ? 70 : k == 1 ? 90 : k == 2 ? 150 : k == 3 ? 250 : 300) * bw) >> 4;
+        v->fq[k] = (int16_t)clamp(sine_i((uint32_t)v->F[k] * 48695u) * 2, 0, 32000);
+        q = (b << 15) / (v->F[k] > 100 ? v->F[k] : 100);
+        v->fd[k] = (int16_t)clamp(q, 1500, 32767);
+    }
+    if (v->ff) {
+        v->ffq = (int16_t)clamp(sine_i((uint32_t)clamp(v->ff, 500, 7500) * 48695u) * 2, 0, 40000 > 32767 ? 32767 : 32767);
+        v->ffd = (int16_t)clamp((clamp(v->fbw, 300, 4000) << 15) / clamp(v->ff, 500, 7500), 3000, 32767);
+    }
+    /* the pitch: a glide to the note (legato ~12 ms), the vibrato on a held note, the talk's line */
+    v->p16 = (int16_t)(v->p16 + ((v->pt16 - v->p16) >> 3));
+    v->age++;
+    {
+        int32_t p = v->p16, vib = 0;
+        if (v->mode == 1u && v->age > 170u) { v->vb = (uint16_t)(v->vb + 1u); vib = sine_i((uint32_t)v->vb * 0x01000000u) * (int32_t)clamp(((int32_t)v->age - 170) / 2, 0, 5) >> 15; }
+        v->ginc = pitch_inc((uint32_t)clamp(p + vib, 0, 2047));
+        v->ginc += (uint32_t)((int32_t)(v->ginc >> 9) * (int32_t)((al_rnd(&v->nz) & 7u) - 3u) >> 2);   /* (jitter) */
+    }
+}
+/* the singer's samples into o (n) */
+static void al_sg_render(al_rx_t *x, int32_t *o, uint32_t n)
+{
+    al_sg_t *v = &x->sg;
+    uint32_t i, k;
+    if (!(v->av | v->aa | v->af) && !v->tav) return;
+    for (i = 0; i < n; i++) {
+        uint32_t ph = v->gph += v->ginc;
+        int32_t fl, nz = (int32_t)(al_rnd(&v->nz) >> 17) - 16384, s, y, out;
+        if (ph < 0x66666666u) fl = (32768 - sine_i(ph + (ph >> 2) + 0x40000000u)) >> 1;   /* opening: (1 - cos) / 2 */
+        else if (ph < 0x8F5C28F6u) fl = sine_i((uint32_t)((ph - 0x66666666u) + ((ph - 0x66666666u) >> 1) + ((ph - 0x66666666u) >> 4)) + 0x40000000u);   /* closing */
+        else fl = 0;
+        s = (fl * v->av >> 16) + ((nz * v->aa >> 15) * (ph < 0x8F5C28F6u ? 2 : 1) >> 2);
+        v->tz += (s - v->tz) >> 1;                       /* (a gentle tilt) */
+        y = v->tz >> 2;
+        for (k = 0; k < 5u; k++) {                       /* the cascade: five resonant low-passes */
+            int32_t lo = v->lo[k] + ((v->fq[k] * v->bp[k]) >> 15), hp = y - lo - ((v->fd[k] * v->bp[k]) >> 15), bp;
+            bp = v->bp[k] + ((v->fq[k] * clamp(hp, -65535, 65535)) >> 15);
+            v->bp[k] = clamp(bp, -65535, 65535); v->lo[k] = clamp(lo, -65535, 65535);
+            y = v->lo[k];
+        }
+        out = y - v->y1 + (v->y1 >> 4); v->y1 = y;       /* (the lips' radiation: a first difference) */
+        if (v->af) {                                     /* the frication: noise in its band */
+            int32_t lo = v->flo + ((v->ffq * v->fbp) >> 15), hp = nz - lo - ((v->ffd * v->fbp) >> 15);
+            v->fbp = clamp(v->fbp + ((v->ffq * hp) >> 15), -65535, 65535); v->flo = clamp(lo, -65535, 65535);
+            out += (v->fbp * v->af) >> 16;
+        }
+        o[i] += out * 20;                                 /* (the voice on top of the song: ~-3 dB of the mix) */
+    }
+}
+#ifndef AL_MUTE
+#define AL_MUTE 0u                              /* (tests: roles silenced, 1 drums 2 bass 4 chords 8 lead / arp 16 voice) */
+#endif
+#ifndef AL_TRACE
+#define AL_TRACE(x, r, a, b) ((void)0)        /* (tests/alien_song.c: every event, the proxies' input) */
+#endif
+
+/* ---- the talk: a DJ's phrase (syllables of the language, words, a statement's fall or a question's rise) */
+static AL_SZ void al_talk_next(al_rx_t *x, const al_gen_t *g)
+{
+    al_sg_t *v = &x->sg;
+    uint32_t h = al_hh(g->seed ^ 0x7A1Cu, v->talkn, v->sylk), nph = 7u + (al_hh(g->seed, v->talkn, 99u) % 9u), w;
+    uint8_t s[4];
+    int32_t p;
+    if (v->sylk >= nph) {                              /* the phrase's end: a pause, the next phrase */
+        v->sylk = 0; v->talkn++;
+        v->gap = (uint16_t)al_ms(180u + al_hh(g->seed, v->talkn, 7u) % 420u);
+        al_sg_off(x);
+        return;
+    }
+    al_syl(g, h, s);
+    AL_TRACE(x, 21u, s[2], s[0]);
+    w = al_hh(g->seed, v->talkn, v->sylk + 40u);
+    v->stress = (uint8_t)((w & 3u) == 0u || v->sylk == 0u);
+    /* the line: the phrase's pitch falls from its start (declination), a stress up, the last syllable falls (or rises:
+     * a question, one phrase in four) */
+    p = v->base16 - (int32_t)v->sylk * v->decl / (int32_t)nph + (v->stress ? 18 : 0) + (int32_t)(w >> 8 & 7u) - 3;
+    if (v->sylk + 1u == nph) p += (al_hh(g->seed, v->talkn, 5u) & 3u) == 0u ? 40 : -30;
+    if (AL_LANG[g->lang[0] & 7u].q & 1u) p += (int32_t)((w >> 12) % 5u) * 12 - 24;   /* (tones) */
+    al_sg_syl(x, g, s, al_ms((v->stress ? 130u : 85u) * (v->sylk + 1u == nph ? 3u : 2u) / 2u * (4u + (g->lang[5] & 1u)) / 4u) + 8u, p);
+    v->pt16 = (int16_t)p;
+    v->sylk++;
+}
+
+/* ---- a step: its events (drums, bass, chords, arp, the melody, the voice), all from the genome and the place */
+static AL_SZ void al_step_ev(al_rx_t *x, const al_gen_t *g, uint32_t kind)
+{
+    uint32_t sec = x->sec, bar = x->bar, stp = x->stp, b = g->form[sec % 12u], t = SE_T(b), bars = SE_BARS(b), e = al_energy(g, t);
+    uint32_t M = al_sec_prog(t) == 1u, lay, i, h, pos = (bar & 1u) * 16u + stp, spb = (uint32_t)(FS * 60u) / (g->bpm ? g->bpm : 120u) / 4u;
+    if (stp == 0u) {                                    /* a bar: the roles, the unit's melody */
+        x->lay = (uint8_t)al_layers(g, sec, bar);
+        if (!(bar & 1u)) al_unit(x, g, sec, bar / 2u);
+        if (bar == 0u && sec && e >= 4u && (x->lay & AR_KICK)) al_drum_hit(x, 8, 100, g);   /* (a section starts: the crash) */
+    }
+    lay = x->lay;
+    al_chord(x, g, sec, bar, stp);
+    AL_TRACE(x, 30u, x->croot, x->cmask | (uint32_t)x->smask << 16);
+    /* the drums: the groove's levels against the section's energy; fills at the phrases' ends; a build's roll */
+    if (lay & (AR_KICK | AR_SNARE | AR_HAT | AR_PERC)) {
+        uint32_t ds = g->fl & AF_HALF ? ((bar & 1u) * 16u + stp) / 2u : stp, half = !(g->fl & AF_HALF) || !(stp & 1u);
+        uint32_t thr = (uint32_t)clamp(11 - (int32_t)e - (int32_t)g->dens / 40, 2, 9), fill = 0, l;
+        h = al_hh(g->seed, sec * 256u + bar, stp);
+        if (g->fill && ((bar & 3u) == 3u || bar + 1u == bars) && stp >= (bar + 1u == bars ? 8u : 12u) && t != SE_BUILD &&
+            (bar + 1u == bars || (h >> 24) % 3u == 0u))
+            fill = g->fill;
+        if (t == SE_BUILD) {                            /* the roll: quarters, eighths, sixteenths, louder */
+            uint32_t q = bar * 4u / bars, every = q == 0u ? 4u : q == 1u ? 2u : 1u;
+            if (!(stp % every)) al_drum_hit(x, 1, 50u + (bar * 16u + stp) * 70u / (bars * 16u), g);
+            if (!(stp & 3u) && (lay & AR_KICK) && bar * 2u < bars) al_drum_hit(x, 0, 100, g);
+            if ((stp & 1u) && (lay & AR_HAT)) al_drum_hit(x, 3, 60, g);
+        } else if (half) {
+            for (l = 0; l < 8u; l++) {
+                uint32_t lv = (uint32_t)(x->dl[M][l][(ds >> 1) & 7u] >> ((ds & 1u) ? 0 : 4)) & 15u, role, vel;
+                if (!lv) continue;
+                role = l == 0u ? AR_KICK : l < 3u ? AR_SNARE : l < 5u ? AR_HAT : AR_PERC;
+                if (!(lay & role)) continue;
+                if (l >= 5u && !(g->perc >> (l - 5u) & 1u)) continue;
+                if (lv < 9u && lv < thr) continue;
+                if (lv <= 3u && (e < 5u || ((h >> (l * 3u)) & 7u) >= (uint32_t)g->ghost)) continue;
+                if (fill && l != 3u && l != 4u) continue;   /* (the fill takes the kit, the hats keep time) */
+                vel = 40u + lv * 8u;
+                if (l == 3u) vel = vel * (g->hat ? (stp & 1u ? 60u : stp & 2u ? 85u : 110u) : 100u) / 100u;
+                al_drum_hit(x, l, vel, g);
+                AL_TRACE(x, l, 0u, vel);
+            }
+            if (fill == 1u) al_drum_hit(x, 1, 60u + stp * 4u, g);   /* ROLL */
+            else if (fill == 2u && (stp & 1u) == 0u) al_drum_hit(x, 5, 80u + (15u - stp) / 2u * 4u + ((15u - stp) & 3u), g);   /* TOM */
+            else if (fill == 4u) { al_drum_hit(x, 3, 70, g); }   /* HAT */
+            else if (fill == 5u) al_drum_hit(x, stp & 1u ? 1u : stp & 2u ? 5u : 0u, 90, g);   /* LINEAR */
+            else if (fill == 6u) al_drum_hit(x, 0, 70u + stp * 3u, g);   /* KICK16 */
+        }
+    }
+    /* the bass: the archetype's step (its note over the chord, approaches to the next one) */
+    if ((lay & AR_BASS) && !(kind == AK_DRONE && (stp & 7u))) {
+        uint32_t c = x->bp[M][pos] & 15u, f = x->bp[M][pos] >> 4 & 3u, ln = 1, k;
+        int32_t root = al_near(g->blo, 1u << x->croot, 1), n = root;
+        if (stp == 0u && c <= 1u && x->ci != 0xFFu) c = 2u;   /* (the bar's first: the root, at least) */
+        if (c > 1u) {
+            for (k = pos + 1u; k < 32u && (x->bp[M][k] & 15u) == 1u; k++) ln++;
+            switch (c) {
+            case 4: n = al_near(root + 3, x->cmask, 1); break;
+            case 6: n = al_near(root + 7, x->cmask | (x->smask & (1u << (x->croot + 7u) % 12u)), 0); break;
+            case 8: n = al_near(root + 10, x->cmask, 0); if (n - root < 9) n = al_near(root + 10, x->smask, 0); break;
+            case 3: n = al_step_in(root, x->smask, 1); break;
+            case 5: n = al_step_in(root, x->smask, 3); break;
+            case 7: n = al_step_in(root, x->smask, 5); break;
+            case 9: n = root + 12; break;
+            case 10: n = al_step_in(root + 12, x->smask, 1); break;
+            case 12: n = root - 5; break;
+            case 11: case 13: case 14: {                /* approach the next chord: a semitone under, its root, a step */
+                al_rx_t y = *x;
+                uint32_t nb = stp >= 8u ? bar + 1u : bar, ns = stp >= 8u ? 0u : 8u;
+                if (nb >= bars) nb = 0;
+                al_chord(&y, g, sec, nb, ns);
+                n = al_near(root, 1u << y.croot, 0);
+                if (c == 11u) n = x->follow || y.croot == x->croot ? al_near(n - 1, x->smask, -1) : n - 1;
+                else if (c == 14u) n = al_near(root + (n > root ? 2 : -2), x->smask, 0);
+                break;
+            }
+            case 15: n = root; f = 3; ln = 1; break;
+            default: break;
+            }
+            AL_TRACE(x, 16u, n, x->bp[M][pos]);
+            al_pv_on(&x->bass, n, f == 3u ? 50u : f == 1u ? 120u : 96u, ln * spb * (f == 3u ? 30u : g->bgate) / 100u, f == 2u);
+        }
+    }
+    /* the chords: held, swelled, stabbed, skanked .. on the comp's figure; voiced at each change */
+    if (lay & AR_CHORD) {
+        uint32_t fig = x->cfig[M], on = fig ? fig >> stp & 1u : stp == 0u, chg = 0;
+        uint8_t was = x->ci;
+        (void)was;
+        if (stp == 0u || (g->cbars == 0u && stp == 8u)) { al_voice_chord(x); chg = 1; }
+        if (!fig && chg) on = 1;
+        if (kind == AK_DRONE && !(stp == 0u && !(bar & 1u))) on = 0;
+        if (on) AL_TRACE(x, 17u, x->cv[0] | x->cv[1] << 8, x->cv[2] | x->cv[3] << 8);
+        if (on) al_cv_on(x, t == SE_BREAK ? 70u : 96u, (fig ? x->cgate : (g->cbars ? g->cbars * 16u : 8u)) * spb);
+    } else x->ch.gate = 0;
+    /* the arp: the voiced chord in its order */
+    if ((lay & AR_ARP) && x->an && g->arate && !(stp % g->arate) && x->cv[0]) {
+        uint32_t k = (bar * 16u + stp) / g->arate % x->an;
+        int32_t o = x->ao[k], vv = x->cv[(uint32_t)o & 3u] ? x->cv[(uint32_t)o & 3u] : x->cv[0];
+        AL_TRACE(x, 18u, vv + 12 * (o >> 2) + 12, 0u);
+        al_pv_on(&x->arp, vv + 12 * (o >> 2) + 12, 80u + (stp == 0u) * 20u, spb * g->arate * x->agate / 100u, 0);
+    }
+    /* the melody: played (the lead's timbre, or the formula's), or sung */
+    for (i = 0; i < x->mn; i++)
+        if (x->mon[i] == pos) {
+            uint32_t gl = x->mln[i] * spb, sing = AK_VOX(kind) && kind != AK_VOICE && (g->vox & (t == SE_CHORUS || t == SE_DROP ? 4u : 2u)) &&
+                                                (t == SE_VERSE || t == SE_CHORUS || t == SE_DROP || t == SE_PRE);
+            if (sing) {
+                uint8_t s[4];
+                int32_t p = x->mnt[i] + x->vsh;
+                al_syl(g, al_hh(g->seed ^ ((uint32_t)g->phr[0] | (uint32_t)g->phr[1] << 8), sec * 0 + t * 64u + x->unit * 16u, i), s);
+                x->sg.mode = 1;
+                AL_TRACE(x, 20u, p, s[2] | s[0] << 8);
+                al_sg_syl(x, g, s, (gl * (x->mln[i] > 2u ? 92u : 80u) / 100u) / CTL, p * 16);
+            } else {
+                AL_TRACE(x, 19u, x->mnt[i], x->mln[i]);
+                al_pv_on(&x->lead, x->mnt[i], 100u, gl * g->mgate / 100u, g->mel == ML_VOCAL || g->mel == ML_JAZZ ? x->mln[i] <= 2u : 0);
+                x->texn = (uint8_t)x->mnt[i];
+            }
+        }
+    /* the formula voice: the texture in the quiet sections, the lead with AF_FORM */
+    x->tex = (uint8_t)((g->fl & AF_FORM) && (lay & AR_LEAD) ? 2u : t == SE_INTRO || t == SE_BREAK || t == SE_OUTRO || t == SE_BUILD || kind == AK_DRONE || kind == AK_NOISE ? 1u : 0u);
+    if (x->tex == 1u) x->texn = (uint8_t)al_near(48, 1u << x->croot, 0);
+}
+/* the clock: the next step (the bar, the section; the song's end) */
+static AL_SZ void al_advance(al_rx_t *x, const al_gen_t *g)
+{
+    x->steps++;
+    if (++x->stp < 16u) return;
+    x->stp = 0;
+    if (++x->bar < SE_BARS(g->form[x->sec % 12u])) return;
+    x->bar = 0;
+    x->occ[SE_T(g->form[x->sec % 12u]) % SE_N]++;
+    if (++x->sec >= g->nsec) { x->sec = 0; x->ended = 1; memset(x->occ, 0, sizeof x->occ); }
+}
+
+/* ---- the render: the song's voices into o (n samples, Q15 around +-20000), the events at their sample; each voice a
+ * run of samples between two events (one call a voice a run: the code small, the loop tight) */
+static __attribute__((noinline)) void al_dr_run(al_dv_t *d, uint32_t k, uint32_t *nz, const uint16_t *K, int32_t *o, uint32_t n)
+{
+    uint32_t i;
+    int32_t z1 = d->z1, z2 = d->z2, env = d->env, v = d->vel;
+    uint32_t ph = d->ph, inc = d->inc, s = *nz;
+    if (!d->on) return;
+    for (i = 0; i < n; i++) {
+        int32_t y, e = env >> 8, ns;
+        s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+        ns = (int32_t)(s >> 17) - 16384;
+        switch (k) {
+        case ADV_KICK:                                  /* a sine falling in pitch, a click */
+            ph += inc; inc -= (uint32_t)((int32_t)(inc - (uint32_t)d->env2) >> 8);
+            y = sine_i(ph) + (d->age + i < 40u ? ns >> 2 : 0);
+            env -= env >> (K[2] + 1u);
+            break;
+        case ADV_SNARE:                                 /* a tone and noise, the noise longer */
+            ph += inc; z1 += (ns - z1) >> 1;
+            y = (osc_tri(ph) * (e > 16000 ? e - 16000 : 0) >> 15) + ((ns - z1) * 3 >> 1);
+            env -= env >> (K[4] + 2u);
+            break;
+        case ADV_CLAP: {                                /* noise in a band, three quick hits then the tail */
+            int32_t lo = z1 + ((9000 * z2) >> 15), hp = ns - lo - ((12000 * z2) >> 15);
+            z2 = clamp(z2 + ((9000 * hp) >> 15), -65535, 65535); z1 = clamp(lo, -65535, 65535);
+            y = (d->age + i < 1300u && ((d->age + i) % 440u) > 330u) ? 0 : z2 * 2;
+            env -= env >> 10;
+            break;
+        }
+        case ADV_HAT:                                   /* noise high-passed, metal: three squares (the 808's) */
+            ph += 0x2D78A90u; z1 += (ns - z1) >> 1;
+            y = ((ns - z1) + ((int32_t)((ph >> 31) ^ ((ph * 3u) >> 31) ^ ((ph * 5u + 7u) >> 31)) * 6000 - 3000) / 2) * 3 / 2;
+            env -= env >> (d->env2 ? 12u : K[5] + 4u);
+            break;
+        case ADV_PERC:                                  /* a tom (a falling sine), the rim (a click), the cowbell */
+            ph += inc;
+            if (d->env2 == 5) { y = sine_i(ph); inc -= inc >> 11; env -= env >> 11; }
+            else if (d->env2 == 6) { y = sine_i(ph) / 2 + ns / 2; env -= env >> 7; }
+            else { z1 += (int32_t)(1400u * 97391u); y = ((int32_t)(ph >> 31) + (int32_t)((uint32_t)z1 >> 31)) * 9000 - 9000; env -= env >> 10; }
+            break;
+        default:                                        /* the crash: noise, long */
+            z1 += (ns - z1) >> 2; y = (ns - z1) / 2;
+            env -= env >> 13;
+            break;
+        }
+        o[i] += (y * e >> 15) * v >> 7;
+    }
+    d->age = (uint16_t)(d->age + n > 60000u ? 60000u : d->age + n);
+    d->z1 = z1; d->z2 = z2; d->env = env; d->ph = ph; d->inc = inc; *nz = s;
+    if (env < 40 << 8) d->on = 0;
+}
+/* a pitched voice: its table, its envelope (attack: a full ramp in 2^atk samples; decay to sus), a low-pass */
+static __attribute__((noinline)) void al_pv_run(al_pv_t *v, const int8_t *w, const tsvf_t *f, uint32_t atk, uint32_t dec,
+                                                int32_t sus, int32_t sub, int32_t *o, uint32_t n)
+{
+    uint32_t i;
+    if (!v->stage && v->env <= 0) return;
+    for (i = 0; i < n; i++) {
+        int32_t s;
+        if (v->inc != v->tinc) { int32_t dd = (int32_t)(v->tinc - v->inc) >> 7; v->inc += dd ? (uint32_t)dd : (uint32_t)(v->tinc - v->inc); }
+        v->ph += v->inc;
+        s = al_wt_at(w, v->ph);
+        if (sub) s = (s * 3 >> 2) + (sine_i(v->ph >> 1) * sub >> 15);
+        if (v->stage == 1u) { v->env += (int32_t)((32767u << 8) >> atk); if (v->env >= 32767 << 8) { v->env = 32767 << 8; v->stage = 2; } }
+        else if (v->stage == 2u) v->env -= (v->env - (sus << 8)) >> dec;
+        else v->env -= v->env >> 9;
+        if (v->gate) { if (!--v->gate) v->stage = 3; }
+        else if (v->stage == 1u || v->stage == 2u) v->stage = 3;
+        if (v->stage == 3u && v->env < 30 << 8) { v->env = 0; v->stage = 0; }
+        s = (s * (v->env >> 8) >> 15) * v->vel >> 7;
+        o[i] += f ? tsvf_lp(f, s, &v->ic1, &v->ic2) : s;
+    }
+}
+/* (the chords: CS_HOLD 0, CS_SWELL 1, CS_DRONE 8 slow: gen_tables.c) */
+static __attribute__((noinline)) void al_cv_run(al_rx_t *x, const al_gen_t *g, const int8_t *w, const tsvf_t *f, int32_t *o, uint32_t n)
+{
+    al_cv_t *c = &x->ch;
+    uint32_t i, j, slow = g->comp == 0u || g->comp == 1u || g->comp == 8u, at = slow ? 14u : 8u;
+    if (!c->stage && c->env <= 0) return;
+    for (i = 0; i < n; i++) {
+        int32_t s = 0;
+        for (j = 0; j < 4u; j++) if (c->inc[j]) { c->ph[j] += c->inc[j]; s += al_wt_at(w, c->ph[j]); }
+        if (c->stage == 1u) { c->env += (int32_t)((32767u << 8) >> at); if (c->env >= 32767 << 8) { c->env = 32767 << 8; c->stage = 2; } }
+        else if (c->stage == 2u) c->env -= (c->env - (20000 << 8)) >> 14;
+        else c->env -= c->env >> (slow ? 13 : 9);
+        if (c->gate && !--c->gate) c->stage = 3;
+        if (c->stage == 3u && c->env < 30 << 8) { c->env = 0; c->stage = 0; }
+        o[i] += tsvf_lp(f, (s >> 2) * (c->env >> 8) >> 15, &c->ic1, &c->ic2) * c->vel >> 7;
+    }
+}
+static __attribute__((noinline)) void al_song(al_rx_t *x, const al_gen_t *g, uint32_t kind, int32_t *o, uint32_t n, const int8_t (*w)[64], uint32_t tr)
+{
+    const uint16_t *K = AL_KIT[g->kit & 7u];
+    tsvf_t fb, fc, fl;
+    uint32_t i, off = 0, k;
+    int32_t S[CTL], D[CTL], B[CTL], C[CTL], L[CTL];
+    memset(S, 0, n * sizeof *S); memset(D, 0, n * sizeof *D); memset(B, 0, n * sizeof *B); memset(C, 0, n * sizeof *C); memset(L, 0, n * sizeof *L);
+    if (AK_VOX(kind) || x->sg.mode) {                   /* the voice, a block at a time */
+        if (kind == AK_VOICE || kind == AK_DRNVOX || (kind == AK_NOISE && (g->seed & 1u))) {
+            al_sg_t *v = &x->sg;
+            v->mode = 2;
+            if (!v->base16) { v->base16 = (int16_t)((g->vox & 1u ? 56 : 45) * 16 + (int32_t)(g->seed >> 9 & 31u) - 16); v->decl = 40; }
+            if (v->gap) v->gap--;
+            else if (!v->ns) al_talk_next(x, g);
+        }
+        al_sg_block(x, g);
+        al_sg_render(x, S, n);
+        if (kind == AK_VOICE || kind == AK_NOISE)          /* (a broadcast's band: 300 .. 3400 Hz) */
+            for (i = 0; i < n; i++) { x->tic1 += (S[i] - x->tic1) >> 5; x->tic2 += ((S[i] - x->tic1) - x->tic2) * 3 >> 3; S[i] = x->tic2 * 3 / 2; }
+    }
+    tsvf_coef(&fb, (40 << 8) + (x->bass.env >> 13) * 3 + ((int32_t)g->tpos[0] << 6), 30);
+    tsvf_coef(&fc, (70 << 8) + ((int32_t)g->tpos[1] << 6) + (x->ch.env >> 15) * 4, 10);
+    tsvf_coef(&fl, (84 << 8) + (x->lead.env >> 14), 20);
+    while (off < n) {                                   /* the clock: events at their sample (the odd steps swung) */
+        uint32_t evq = g->fl & AF_SW8 ? ((x->stp & 3u) == 2u ? x->sw : 0u) : (x->stp & 1u ? x->sw : 0u), tg;
+        if (!x->fired && x->frac >= evq) { x->fired = 1; al_step_ev(x, g, kind); continue; }
+        if (x->frac >= 1u << 24) { x->frac -= 1u << 24; x->fired = 0; al_advance(x, g); continue; }
+        tg = x->fired ? 1u << 24 : evq;
+        k = x->inc ? (tg - x->frac + x->inc - 1u) / x->inc : n - off;
+        if (k < 1u) k = 1;
+        if (k > n - off) k = n - off;
+        for (i = 0; i < ADV_N; i++) al_dr_run(&x->dv[i], i, &x->nz, K, D + off, k);
+        al_pv_run(&x->bass, w[0], &fb, 6, 12, 22000, 16000, B + off, k);
+        al_cv_run(x, g, w[1], &fc, C + off, k);
+        al_pv_run(&x->lead, w[2], &fl, 7, 13, 26000, 0, L + off, k);
+        al_pv_run(&x->arp, w[3], 0, 4, 10, 6000, 0, L + off, k);
+        if (g->fl & AF_PUMP) {                          /* (the kick ducks the bass and the chords) */
+            int32_t kd = x->dv[ADV_KICK].on ? x->dv[ADV_KICK].env >> 9 : 0;
+            x->duck += (kd - x->duck) >> 2;
+            for (i = off; i < off + k; i++) { B[i] = B[i] * (32767 - x->duck) >> 15; C[i] = C[i] * (32767 - x->duck) >> 15; }
+        }
+        x->frac += k * x->inc;
+        off += k;
+    }
+    for (i = 0; i < n; i++) {
+        int32_t d = D[i], b = B[i], c = C[i], l = L[i];
+        if (AL_MUTE) { if (AL_MUTE & 1u) d = 0; if (AL_MUTE & 2u) b = 0; if (AL_MUTE & 4u) c = 0; if (AL_MUTE & 8u) l = 0; if (AL_MUTE & 16u) S[i] = 0; }
+        {
+            int32_t m = (d * 3 >> 2) + b + (c * 3 >> 2) + (l * 3 >> 2);
+            if (kind == AK_VOICE) m >>= 2; else if (kind == AK_DRNVOX) m >>= 1;   /* (TALK: the song a bed under the voice) */
+            o[i] += S[i] + m;
+        }
+    }
+    (void)tr;
+}
+
+/* ---- the formula voice (the part's MATH slot: a hybrid of the bank's formulas, compiled on the main loop) */
 static uint32_t al_subst(char *o, uint32_t cap, const char *s, const char *with)   /* each lone `t` -> with */
 {
     uint32_t n = 0;
@@ -283,34 +988,22 @@ static void al_text(const al_gen_t *g, char *o, uint32_t cap, char *sc)   /* sc:
     char w[48];
     uint32_t op = g->op & 7u, n;
     n = fvm_bank_to(g->fa % FVM_NBYTE, A); A[n] = 0;
-    n = fvm_bank_to((op == 6u ? g->fc : g->fb) % FVM_NBYTE, B); B[n] = 0;
+    n = fvm_bank_to(g->fb % FVM_NBYTE, B); B[n] = 0;
     o[0] = 0;
     if (op == 0u || str_len(A) + str_len(B) + 16u >= cap) { str_cpy(o, A, cap); return; }
     if (op == 5u) {                                     /* a time warp */
-        str_cpy(w, "(t*", sizeof w); fmt_cat(w, 3 + (int32_t)g->wq); al_cat(w, sizeof w, ">>");
-        fmt_cat(w, 1 + (int32_t)(g->wq & 1u)); al_cat(w, sizeof w, ")");
+        str_cpy(w, "(t*", sizeof w); fmt_cat(w, 3 + (int32_t)(g->sh & 3u)); al_cat(w, sizeof w, ">>");
+        fmt_cat(w, 1 + (int32_t)(g->sh & 1u)); al_cat(w, sizeof w, ")");
         if (!al_subst(o, cap, A, w)) str_cpy(o, A, cap);
-        return;
-    }
-    if (op == 6u) {                                     /* t cross-fed by C */
-        if (str_len(A) * 2u + str_len(B) + 20u >= cap) { str_cpy(o, A, cap); return; }
-        str_cpy(w, "(t^((", sizeof w);
-        n = 0;
-        {
-            char *T = sc + 512;
-            str_cpy(T, w, 200); al_cat(T, 200, B); al_cat(T, 200, ")&");
-            fmt_cat(T, 8 << (g->wq & 3u)); al_cat(T, 200, "))");
-            if (!al_subst(o, cap, A, T)) str_cpy(o, A, cap);
-        }
         return;
     }
     al_cat(o, cap, "("); al_cat(o, cap, A); al_cat(o, cap, ")");
     al_cat(o, cap, op == 1u ? "^" : op == 2u ? "|" : op == 3u ? "+" : op == 4u ? "^" : "-");
     al_cat(o, cap, "(("); al_cat(o, cap, B); al_cat(o, cap, ")");
-    if (op == 2u || op == 4u) { al_cat(o, cap, ">>"); fmt_cat(o + str_len(o), (int32_t)g->sh); }
+    if (op == 2u || op == 4u) { al_cat(o, cap, ">>"); fmt_cat(o + str_len(o), (int32_t)(1u + g->sh % 5u)); }
     al_cat(o, cap, ")");
 }
-/* compile and judge the station's music into w (0: refused); the judge: some variety over a stretch of t */
+/* compile and judge into w (0: refused); the judge: some variety over a stretch of t */
 static int al_compile(gq_work_t *w, const char *s)
 {
     uint32_t T[32], Y[32], k, d = 0, a, b;
@@ -363,8 +1056,12 @@ static uint32_t al_caps_mask(uint32_t tr)
     return m;
 }
 
-/* ---- the keys (seq.c key_on / key_off through clay.c clay_kb): the selected ALIEN part's. A white: its capture chosen
- * (the note plays it: tap = play), the release the main loop's (capture); a black: an action, no note */
+/* ---- the FX choke (fx.c fx_choke_go): the returns to silence in 3 ms, the lines cleared, open again at the next press */
+static void fx_choke_go(void);
+static void fx_choke_open(void);
+
+/* ---- the keys (seq.c key_on / key_off through clay.c clay_kb): the selected ALIEN part's. A white: its capture played
+ * as a sample (held: it sounds; let go: it chokes), the release the main loop's (capture); a black: an action */
 enum { AE_SEEKD = 1, AE_SEEKU, AE_BLEED, AE_CORR, AE_FREEZE, AE_EVOLVE, AE_KEEP, AE_UNDO, AE_BIASD, AE_BIASU, AE_SHIFT };
 static const uint8_t AL_BK[27] = {0, AE_SEEKD, 0, AE_SEEKU, 0, AE_BLEED, 0, 0, AE_CORR, 0, AE_FREEZE, 0, 0, AE_EVOLVE, 0,
                                   AE_KEEP, 0, AE_UNDO, 0, 0, AE_BIASD, 0, AE_BIASU, 0, 0, AE_SHIFT, 0};
@@ -377,11 +1074,14 @@ static int al_kb(uint32_t k, track_t *t, int op)
     b = AL_BK[k];
     if (!b) {                                           /* a white */
         uint32_t wi = key_place(k);
-        if (op && r->shift) { if (r->evn < 4u) r->ev[r->evn++] = (uint8_t)(0x40u | wi); kb_on[k] = 1; return 1; }   /* (clear) */
+        kb_on[k] = (uint8_t)op; kb_sn[k] = 0;
+        if (op && r->shift) { if (r->evn < 4u) r->ev[r->evn++] = (uint8_t)(0x40u | wi); return 1; }   /* (clear) */
         if (op) { r->hold = (uint8_t)(wi + 1u); r->turned = 0; if (r->evn < 4u) r->ev[r->evn++] = (uint8_t)(0x20u | wi); }
-        else if (r->hold == wi + 1u && r->evn < 4u) r->ev[r->evn++] = (uint8_t)(0x30u | wi);
-        if (t->p[P_E7]) { kb_on[k] = (uint8_t)op; kb_sn[k] = 0; return 1; }   /* (AIR: the radio sounds, no note) */
-        return 0;
+        else if (r->hold == wi + 1u) {
+            if (r->cap) { r->choke = 1; fx_choke_go(); }   /* (the sample let go: silence now, its sends', the returns') */
+            if (r->evn < 4u) r->ev[r->evn++] = (uint8_t)(0x30u | wi);
+        }
+        return 1;
     }
     kb_on[k] = (uint8_t)op;
     kb_sn[k] = 0;
@@ -393,34 +1093,31 @@ static int al_kb(uint32_t k, track_t *t, int op)
     return 1;
 }
 /* the card: what the key did (clay.c clay_card_text) */
-static const char *const AL_ACT_N[] = {"", "SEEK <", "SEEK >", "BLEED", "CORRUPT", "FREEZE", "EVOLVE", "KEEP", "UNDO",
+static const char *const AL_ACT_N[] = {"", "SEEK <", "SEEK >", "BLEED", "CORRUPT", "FREEZE", "NEXT SONG", "KEEP", "UNDO",
                                       "BIAS <", "BIAS >", "SHIFT", "CAPTURED", "PLAY", "CLEARED", "EMPTY"};
 static int al_card(char *a, char *b)
 {
     const al_rt_t *r = &al_rt[clay_ke.tr % NTRK];
     uint32_t c = clay_ke.a % 16u;
-    char nm[10];
     str_cpy(a, AL_ACT_N[c], 24);
     if (c >= 12u) { str_cat(a, " ", 24 - str_len(a)); fmt_cat(a, (int32_t)clay_ke.b + 1); }
     if (c == 9u || c == 10u) { str_cat(a, " ", 24 - str_len(a)); str_cat(a, AL_BIAS_N[clamp(trk[clay_ke.tr % NTRK].p[P_E1], 0, 4)], 24 - str_len(a)); }
-    str_cpy(b, AL_KIND_N[r->g.kind % AK_N], 40);
-    if (AK_VOX(r->g.kind)) { al_lang_name(&r->g, nm); str_cat(b, " \xB7 ", 40 - str_len(b)); str_cat(b, nm, 40 - str_len(b)); }
+    str_cpy(b, al_sty_name(r->g.sty), 40);
+    str_cat(b, " \xB7 ", 40 - str_len(b)); str_cat(b, AL_KIND_N[r->g.kind % AK_N], 40 - str_len(b));
     if (c == 12u) str_cat(b, " \xB7 128 B", 40 - str_len(b));
     if (c == 7u) str_cpy(b, "THE LAYER BAKED IN THE PART", 40);
     return 1;
 }
 
-/* ---- KEEP: the station's layer baked into the part (sends, filter, MOD routes, steps); UNDO the project's undo */
-/* the project's undo (project.c; a build without it, a host test's: none) */
+/* ---- KEEP: the station's layer baked into the part (sends, tone, MOD routes); UNDO the project's undo */
 static void (*const al_undo_mark)(void);
 static int (*const al_undo_do)(void);
-static int32_t al_deg(const track_t *t, int32_t n, int32_t d) { return d ? clamp(scale_steps(t, n, d), 0, 127) : n; }
 static void al_keep(track_t *t, al_rt_t *r)
 {
     static const uint8_t MSRC[AS_N] = {MS_LFO, MS_LFO, MS_NOISE, MS_ENV, MS_STEP};
     static const uint8_t MDST[AD_N] = {MD_CUT, MD_PITCH, MD_AMP, MD_SHP, MD_PAN, MD_REV, MD_DLY, MD_E1 + 5u};
     const al_gen_t *g = &r->g;
-    uint32_t k, j = 0, lay = AL_LAYER_M[clamp(t->p[P_E6], 0, 7)] & g->layer;
+    uint32_t k, lay = AL_LAYER_M[clamp(t->p[P_E6], 0, 7)] & g->layer;
     if (al_undo_mark) al_undo_mark();
     MATH_PUBLISH_LOCK();
     if (lay & AL_LFX)
@@ -428,27 +1125,14 @@ static void al_keep(track_t *t, al_rt_t *r)
             (int16_t)clamp(t->p[P_REV - (k == 1u) - 2 * (k == 2u)] + g->snd[k], 0, 127);
     t->p[P_FCUT] = (int16_t)g->cut; t->p[P_FRES] = (int16_t)g->res;
     if (lay & AL_LMOD)
-        for (k = 0; k < g->nmod && k < 4u && j < 4u; k++) {
+        for (k = 0; k < 3u; k++) {
             uint32_t sl;
             for (sl = 0; sl < 4u && t->p[P_M1SRC + 3u * sl]; sl++) {}
-            if (sl == 4u || !g->mod[k][2]) continue;
-            t->p[P_M1SRC + 3u * sl] = MSRC[g->mod[k][0] % AS_N];
-            t->p[P_M1DST + 3u * sl] = MDST[g->mod[k][1] % AD_N];
-            t->p[P_M1AMT + 3u * sl] = (int16_t)(int8_t)g->mod[k][2];
-            j++;
+            if (sl == 4u || !g->mod[k][1]) continue;
+            t->p[P_M1SRC + 3u * sl] = MSRC[(g->mod[k][0] & 7u) % AS_N];
+            t->p[P_M1DST + 3u * sl] = MDST[(g->mod[k][0] >> 3) % AD_N];
+            t->p[P_M1AMT + 3u * sl] = (int16_t)(int8_t)g->mod[k][1];
         }
-    if (lay & AL_LSTP)
-        for (k = 0; k < 16u; k++) {
-            step_t *s = &t->step[k];
-            const uint8_t *q = g->st[k];
-            memset(s, 0, sizeof *s);
-            if (!(q[0] & 1u)) { s->time = ST_REST; continue; }
-            s->n = 1; s->time = ST_NOTE; s->vel = (uint8_t)(q[0] & 2u ? 120 : 96);
-            s->note[0] = (uint8_t)al_deg(t, 60 + clamp(t->p[P_ROOT], 0, 11), q[2] == 0x80u ? 0 : (int8_t)q[2]);
-            s->flags = (uint8_t)((q[0] & 2u ? SF_ACCENT : 0u) | (uint32_t)(q[0] >> 2 & 3u) << SF_RATCH_SH);
-            s->probability = (uint8_t)(q[1] >= 100u ? 0u : q[1]);
-        }
-    if (lay & AL_LSTP) t->p[P_SLEN] = 16;
     t->p[P_E6] = 1;                                     /* (LAYER SOUND: what is baked not doubled) */
     MATH_PUBLISH_UNLOCK();
 }
@@ -464,182 +1148,198 @@ static void al_from_func(track_t *t)                    /* a MATH WAVE FUNC (a s
     MATH_PUBLISH_UNLOCK();
 }
 static void al_from_func_p(int16_t *p) { for (uint32_t k = 0; k < 8u; k++) p[P_E0 + k] = ENG_ALIEN.edit[k].def; }
-static void al_take(uint32_t tr, al_rt_t *r)            /* the station now in r->g: its phrase from the start, its music */
+/* the tempo a song plays at: its own (the radio stopped), or the transport's, by half or double the nearer its own */
+static uint32_t al_bpm(const al_gen_t *g)
 {
-    r->gver++;
-    r->phk = 0;
-    al_phrase(r);
-    r->cur = 0; r->pt = 0; r->gap = 8; r->need = 0;
+    uint32_t b = g->bpm ? g->bpm : 120u, p;
+    if (!song.playing) return b;
+    p = (uint32_t)clamp(song.g[G_BPM], 20, 300);
+    if (p * 2u <= b + b / 3u) p *= 2u; else if (p >= b * 2u - b / 3u) p /= 2u;
+    return p;
+}
+/* a receiver set on the station in r->g, from its start (a capture: its place), every state clean */
+static void al_rx_start(uint32_t tr, al_rt_t *r, al_rx_t *x)
+{
+    const al_gen_t *g = &r->g;
+    uint32_t pos = r->cap ? g->pos : 0u, i;
+    memset(x, 0, sizeof *x);
+    x->tr = (uint8_t)tr;
+    if (al_prep_f) al_prep_f(x, g, tr);
+    al_ladder(x, &trk[tr], g);
+    x->sec = (uint8_t)((pos >> 4) % (g->nsec ? g->nsec : 1u));
+    x->bar = (uint16_t)((pos & 15u) % SE_BARS(g->form[x->sec]));
+    x->bar &= (uint16_t)~1u;                            /* (a unit's start: the motif whole) */
+    x->nz = g->seed | 1u; x->sg.nz = g->seed * 7u | 1u;
+    x->inc = al_bpm(g) * 25363u / 1000u;
+    x->sw = (uint32_t)g->swing * ((1u << 24) / 100u);
+    for (i = 0; i < 4u; i++) x->cv[i] = 0;
+    x->fade = 0;
+    memset(trk[tr].v[0].s, 0, sizeof trk[tr].v[0].s);   /* (the formula voice's clock, its state) */
+    x->on = 1;
+}
+static uint32_t al_dkn(const track_t *t)               /* the dial and the knobs that make the station */
+{
+    uint32_t d = (uint32_t)(t->p[P_E0] + 128) & 255u, b = (uint32_t)clamp(t->p[P_E1], 0, 4);
+    return d | b << 8 | (uint32_t)clamp(t->p[P_E2], 0, 127) << 11 | (uint32_t)clamp(t->p[P_E4], 0, 127) << 18;
+}
+static void al_radio(al_rt_t *r, uint32_t kd, uint32_t songn)   /* the dial's station, its song songn */
+{
+    if (al_gen_f) al_gen_f(&r->g, kd & 255u, kd >> 8 & 7u, kd >> 11 & 127u, kd >> 18 & 127u, songn);
+    else memset(&r->g, 0, sizeof r->g);
+    r->sel = 0xFFu; r->cap = 0;
     r->want = (uint16_t)(0x800u | (++r->kw & 0x3FFu));
-    (void)tr;
 }
 static __attribute__((noinline)) void al_poll(gq_work_t *w)
 {
     uint32_t tr;
-    if (!bt_hw_seg()) return;                           /* (the generator in the second segment: none without it) */
     for (tr = 0; tr < NTRK; tr++) {
         track_t *t = &trk[tr];
         al_rt_t *r = &al_rt[tr];
-        uint32_t d, b, wi, wo, kd, e, i;
-        if (t->eng_req != ENGI_ALIEN) { r->init = 0; continue; }
-        d = (uint32_t)(t->p[P_E0] + 128) & 255u; b = (uint32_t)clamp(t->p[P_E1], 0, 4);
-        wi = (uint32_t)clamp(t->p[P_E2], 0, 127); wo = (uint32_t)clamp(t->p[P_E4], 0, 127);
-        kd = d | b << 8 | wi << 11 | wo << 18;
+        al_rx_t *x;
+        uint32_t kd, e, i, want;
+        if (t->eng_req != ENGI_ALIEN) {
+            if (r->rx) { al_rx(r->rx - 1u).on = 0; al_rx(r->rx - 1u).tr = 0xFFu; }
+            r->init = 0; r->rx = 0;
+            continue;
+        }
+        kd = al_dkn(t);
         if (!r->init) {                                 /* (a part becoming ALIEN: its state from zero, the dial's station) */
             MATH_PUBLISH_LOCK();
             fvm_asks[NTRK + tr].pg = 0;
             MATH_PUBLISH_UNLOCK();
             memset(r, 0, sizeof *r);
-            r->init = 1; r->sel = 0xFFu;
-            al_gen(&r->g, d, b, wi, wo);
-            al_take(tr, r);
-            r->knobs = kd;                              /* (the knobs it was made with) */
+            r->init = 1;
+            al_radio(r, kd, 0);
+            r->knobs = kd; r->start = 1;
+            wt_key[tr][0] = 0; wt_bkey[tr][0] = 0;      /* (WAVE's table: ALIEN's timbres now, WAVE draws its own again) */
         }
         for (i = 0; i < r->evn && i < 4u; i++) {      /* the keys' events */
             e = r->ev[i];
             if (e >= 0x20u) {
                 uint32_t k = e & 15u;
                 if ((e & 0xF0u) == 0x40u) { al_cap_put(tr, k, 0); clay_kev(tr, 6u, 14u, k, 0u); if (r->sel == k) r->sel = 0xFFu; }
-                else if ((e & 0xF0u) == 0x20u) {       /* white down: its capture plays (a copy) */
-                    if (al_cap_get(tr, k)) { memcpy(&r->g, al_cap(tr, k), sizeof r->g); r->sel = (uint8_t)k; al_take(tr, r); }
-                } else {                                /* white up: tuned while held, or an empty slot: captured */
+                else if ((e & 0xF0u) == 0x20u) {       /* white down: its capture plays from its place (a sample) */
+                    if (al_cap_get(tr, k)) {
+                        if (!r->cap && r->rx) r->rsteps = al_rx(r->rx - 1u).steps;
+                        memcpy(&r->g, al_cap(tr, k), sizeof r->g);
+                        r->sel = (uint8_t)k; r->cap = 1; r->start = 2;
+                        r->want = (uint16_t)(0x800u | (++r->kw & 0x3FFu));
+                        clay_kev(tr, 6u, 13u, k, 1u);
+                    }
+                } else {                                /* white up: tuned while held, or an empty slot: captured where the
+                                                         * song is (its section and bar) */
                     if (r->turned || !al_cap_get(tr, k)) {
-                        r->g.layer = AL_LAYER_M[clamp(t->p[P_E6], 0, 7)];
-                        r->g.sum = al_sum(&r->g);
-                        al_cap_put(tr, k, (const uint8_t *)&r->g);
+                        al_gen_t c = r->g;
+                        if (r->rx) { const al_rx_t *y = &al_rx(r->rx - 1u); c.pos = (uint8_t)((y->sec & 15u) << 4 | (y->bar & 15u)); }
+                        c.layer = AL_LAYER_M[clamp(t->p[P_E6], 0, 7)];
+                        c.sum = al_sum(&c);
+                        al_cap_put(tr, k, (const uint8_t *)&c);
                         r->sel = (uint8_t)k;
                         clay_kev(tr, 6u, 12u, k, 0u);
-                    } else clay_kev(tr, 6u, 13u, k, 0u);
+                    }
+                    if (r->cap) {                       /* the sample let go (choked by al_kb): the radio back */
+                        r->cap = 0;
+                        al_radio(r, kd, r->g.songn);
+                        r->start = 1;
+                    }
                     r->hold = 0;
                 }
                 continue;
             }
             if (e == AE_SEEKD || e == AE_SEEKU) {       /* the next station of the kind BIAS favours (any, EVEN) */
-                uint32_t want = b ? (b == 1u ? AK_MUSIC : b == 2u ? AK_VOICE : b == 3u ? AK_NOISE : AK_DRONE) : 0xFFu, n;
+                uint32_t d = kd & 255u, b = kd >> 8 & 7u, want2 = b ? (b == 1u ? AK_MUSIC : b == 2u ? AK_VOICE : b == 3u ? AK_NOISE : AK_DRONE) : 0xFFu, n;
                 for (n = 1; n < 256u; n++) {
-                    uint32_t x = (d + (e == AE_SEEKU ? n : 256u - n)) & 255u, kk = al_kind_at(x, b);
-                    if (want == 0xFFu ? kk != r->g.kind : kk == want || (want == AK_VOICE && AK_VOX(kk))) { t->p[P_E0] = (int16_t)((int32_t)x - 128); break; }
+                    uint32_t xd = (d + (e == AE_SEEKU ? n : 256u - n)) & 255u, kk = al_kind_at(xd, b);
+                    if (want2 == 0xFFu ? kk != r->g.kind : kk == want2 || (want2 == AK_VOICE && AK_VOX(kk))) { t->p[P_E0] = (int16_t)((int32_t)xd - 128); break; }
                 }
-            } else if (e == AE_EVOLVE) { r->g.evo++; r->g.op = (uint8_t)((r->g.op + 1u) & 7u); r->g.sum = al_sum(&r->g); al_take(tr, r); }
+            } else if (e == AE_EVOLVE) { r->g.evo++; if (!r->cap) { al_radio(r, kd, (uint32_t)r->g.songn + 1u); r->start = 1; } }
             else if (e == AE_KEEP) al_keep(t, r);
             else if (e == AE_UNDO && al_undo_do) (void)al_undo_do();
             else if (e == AE_BIASD || e == AE_BIASU) t->p[P_E1] = (int16_t)clamp(t->p[P_E1] + (e == AE_BIASU ? 1 : -1), 0, 4);
         }
         r->evn = 0;
-        d = (uint32_t)(t->p[P_E0] + 128) & 255u; b = (uint32_t)clamp(t->p[P_E1], 0, 4);
-        kd = d | b << 8 | wi << 11 | wo << 18;
-        if (kd != r->knobs) {                           /* the dial turned (or a knob): back to the radio, a new
-                                                         * station; a white held: it is that key's to capture */
+        kd = al_dkn(t);
+        if (kd != r->knobs) {                           /* the dial turned (or a knob): the radio, a new station; a white
+                                                         * held: it is that key's to capture */
             if (r->hold) r->turned = 1;
-            r->sel = 0xFFu;
-            al_gen(&r->g, d, b, wi, wo);
-            al_take(tr, r);
+            al_radio(r, kd, 0);
+            r->start = 1; r->tun = 1;                   /* (tuned: between two stations, the band's noise; then the
+                                                         * station, where its song is by now) */
         }
         r->knobs = kd;
-        if (r->need) { r->phk++; al_phrase(r); r->need = 0; }
-        if (AK_MUS(r->g.kind) && (r->pid != r->want || lofi_prg_id[tr] != r->want)) al_music(w, tr);
+        /* a receiver: the part sounding wants one (two parts at once; a third waits) */
+        want = t->p[P_E7] || r->cap || t->v[0].active;
+        if (want && !r->rx)
+            for (i = 0; i < AL_NRX; i++)
+                if (al_rx(i).tr >= NTRK || al_rt[al_rx(i).tr].rx != i + 1u || trk[al_rx(i).tr].eng_req != ENGI_ALIEN) {
+                    memset(&al_rx(i), 0, sizeof al_rx(i)); al_rx(i).tr = (uint8_t)tr; r->rx = (uint8_t)(i + 1u); r->start = r->start ? r->start : 1u; break;
+                }
+        if (!r->rx) continue;
+        x = &al_rx(r->rx - 1u);
+        if (AK_VOX(r->g.kind) || (r->g.fl & AF_FORM) || 1) {   /* the formula voice */
+            if (r->pid != r->want || lofi_prg_id[tr] != r->want) al_music(w, tr);
+        }
+        if (r->start == 1u && !t->p[P_E7] && !(t->v[0].active && t->v[0].gate)) {   /* (KEYS: the radio waits for a note) */
+            if (x->on && r->choke != 2u && !r->choke) r->choke = 1;
+            if (r->choke == 2u) r->choke = 0;
+            continue;
+        }
+        if (r->start) {                                 /* a program to start: the one playing let go first (3 ms) */
+            if (x->on && r->choke != 2u) { if (!r->choke) r->choke = 1; continue; }
+            if (r->choke == 1u) continue;
+            r->choke = 0;
+            al_rx_start(tr, r, x);
+            if (r->tun) {                               /* (a radio's song already going: its place from the clock) */
+                uint32_t k2, n2 = (mns_clk * 7u + (r->g.seed >> 7)) % 1500u;
+                for (k2 = 0; k2 < n2 && !x->ended; k2++) al_advance(x, &r->g);
+                x->ended = 0; x->bar &= (uint16_t)~1u; x->stp = 0;
+                x->tun = 360u / (CTL / 16u);                 /* (~250 ms of tuning) */
+                r->tun = 0;
+            }
+            if (r->start == 2u) fx_choke_open();
+            else if (r->rsteps) {                       /* (the radio back: where it would be by now) */
+                uint32_t k;
+                for (k = 0; k < r->rsteps % 2048u && !x->ended; k++) al_advance(x, &r->g);
+                x->ended = 0; r->rsteps = 0;
+            }
+            r->start = 0;
+        }
+        if (x->ended && x->on) {                        /* the song over: the station's next (a capture: again) */
+            x->ended = 0;
+            if (!r->cap) { al_radio(r, kd, (uint32_t)r->g.songn + 1u); if (al_prep_f) al_prep_f(x, &r->g, tr); x->sec = 0; x->bar = 0; }
+        }
+        x->inc = al_bpm(&r->g) * 25363u / 1000u;
     }
 }
 
 /* ---- the audio: once a block a part (the engine's block hook), before its voices */
 static __attribute__((noinline)) void al_block(track_t *t)
 {
-    uint32_t tr = (uint32_t)(t - trk) % NTRK, k, lay, P, rate, stp;
+    uint32_t tr = (uint32_t)(t - trk) % NTRK, k, lay;
     al_rt_t *r = &al_rt[tr];
     const al_gen_t *g = &r->g;
-    int32_t src[AS_N], m[AD_N] = {0};
-    if (!r->init || g->used != AL_USED) { al_on &= (uint8_t)~(1u << tr); return; }
+    const al_rx_t *x = r->rx ? &al_rx(r->rx - 1u) : 0;
+    int32_t src[AS_N], m[AD_N] = {0}, ph;
+    if (!r->init || g->used != AL_USED || !x) { al_on &= (uint8_t)~(1u << tr); return; }
     lay = AL_LAYER_M[clamp(t->p[P_E6], 0, 7)] & (g->layer | AL_LSND);
-    P = lofi_sync(&rate);
-    stp = P >> 11 & 15u;
-    /* the steps: the station's envelope (a hit at each step that plays, its ratchets, chance, conditions, RAMP, lock) */
-    if ((lay & AL_LSTP) && song.playing) {
-        uint32_t bar = P >> 15, sub = P & 2047u;
-        if (stp != r->lstep) {
-            const uint8_t *q = g->st[stp];
-            uint32_t h = al_h(g->seed ^ (bar * 16u + stp) * 2654435761u), c = q[0] >> 4 & 7u, ok = q[0] & 1u;
-            r->lstep = (uint8_t)stp;
-            if (ok && q[1] < 100u && h % 100u >= q[1]) ok = 0;
-            if (c == 1u) ok &= !(bar & 1u); else if (c == 2u) ok &= bar & 1u; else if (c == 3u) ok &= !(bar & 3u);
-            else if (c == 4u) ok &= (bar & 3u) == 3u;
-            r->rn = (uint8_t)(ok ? (q[0] >> 2 & 3u) + 1u : 0u); r->ri = 0;
-            r->lock = (int8_t)(q[2] == 0x80u ? r->lock : (int8_t)q[2]);
-        }
-        if (r->ri < r->rn && sub >= r->ri * 2048u / r->rn) {   /* a hit (each ratchet's), RAMP: rising */
-            const uint8_t *q = g->st[stp];
-            int32_t v = q[0] & 2u ? 32767 : 24000;
-            if (q[0] & 128u) v = v * (int32_t)(r->ri + 1u) / (int32_t)r->rn;
-            r->envt = v; r->env = r->env > v / 4 ? r->env : v / 4; r->ri++;
-        }
-        r->envt -= mulq15(r->envt, (20 + (127 - g->dec) * 3) >> (AK_MUS(g->kind) || g->kind == AK_NOISE ? 0 : 1));
-        if (AK_VOX(g->kind) || AK_DRN(g->kind)) r->envt = r->envt > 9000 ? r->envt : 9000;   /* (a voice, a drone: never
-                                                         * gone between the hits, the radio on underneath) */
-        r->env += (r->envt - r->env) >> (1 + g->atk / 4);
-    } else {
-        r->lstep = 0xFF; r->envt = 32767;
-        r->env += (32767 - r->env) >> 3;
-        if (!(lay & AL_LSTP)) r->lock = 0;
-    }
-    /* the MOD routes and the motion lanes (their sources from the song's clock: no state) */
-    src[AS_LFO] = sine_i(mns_clk * (uint32_t)(1u + (g->mod[0][0] >> 3)) << 21);
-    src[AS_TRI] = osc_tri(mns_clk * (uint32_t)(1u + (g->mod[1][0] >> 3)) << 20);
-    src[AS_RND] = drift_noise(g->seed, mns_clk, 6u);
-    src[AS_ENV] = r->env;
-    src[AS_STEP] = (int32_t)stp * 4369 - 32767;
+    /* the MOD routes and the motion lane: their sources from the song's own clock (a capture: the same each press) */
+    ph = (int32_t)(x->steps * 16u + (x->frac >> 20));
+    src[AS_LFO] = sine_i((uint32_t)ph << 22);
+    src[AS_TRI] = osc_tri((uint32_t)ph << 21);
+    src[AS_RND] = (int32_t)(al_h(g->seed ^ x->steps >> 2) & 0xFFFFu) - 32768;
+    src[AS_ENV] = x->dv[ADV_KICK].env >> 8;
+    src[AS_STEP] = (int32_t)x->stp * 4369 - 32767;
     if (lay & AL_LMOD)
-        for (k = 0; k < 4u; k++) {
-            int32_t a = (int8_t)g->mod[k][2];
-            if (a) m[g->mod[k][1] % AD_N] += (src[g->mod[k][0] % AS_N] * a) >> 6;
+        for (k = 0; k < 3u; k++) {
+            int32_t a = (int8_t)g->mod[k][1];
+            if (a) m[(g->mod[k][0] >> 3) % AD_N] += (src[(g->mod[k][0] & 7u) % AS_N] * a) >> 6;
         }
-    if (lay & AL_LMOT)
-        for (k = 0; k < 2u; k++)
-            if (g->mdst[k] < AD_N) m[g->mdst[k]] += ((int32_t)(g->mot[k][stp >> 1] >> (stp & 1u) * 4u & 15u) - 8) * 3072;
+    if ((lay & AL_LMOT) && g->mdst < AD_N)
+        m[g->mdst] += ((int32_t)(g->mot[(x->stp >> 2) & 3u] >> ((x->stp >> 1) & 1u) * 4u & 15u) - 8) * 2048;
     for (k = 0; k < AD_N; k++) r->mv[k] = (int16_t)clamp(m[k], -32767, 32767);
     al_on = (uint8_t)((al_on & ~(1u << tr)) | (lay & (AL_LFX | AL_LMOD | AL_LMOT) ? 1u << tr : 0u));
-    r->gain = clamp(32767 + r->mv[AD_LEVEL] / 2, 0, 32767);
-    /* the voice: its phrase, a phoneme at a time, the formants glided (coarticulation); CORRUPT jitters them */
-    if (AK_VOX(g->kind)) {
-        uint32_t corr = (uint32_t)clamp(t->p[P_E5] + (r->fx & 2u ? 90 : 0) + r->mv[AD_CORR] / 400, 0, 127), p = AL_PAUSE, ty = 0;
-        int32_t tf[3] = {500, 1500, 2500}, tav = 0, tan_ = 0, sp;
-        if (r->gap) {
-            if (--r->gap == 0 && r->need) r->gap = 1;  /* (the next phrase not yet made) */
-        } else if (r->np) {
-            p = r->ph[r->cur % AL_NPH];
-            if (!(r->fx & 4u) && ++r->pt >= (uint32_t)((AL_PH[p & 63u][3] >> 5) + (p & 0x40u ? 4u : 1u)) * g->lang[5] * 4u / (p == AL_PAUSE ? 1u : 2u)) {
-                r->pt = 0;
-                if (++r->cur >= r->np) { r->cur = 0; r->gap = (uint16_t)(g->phr[5] * 6u); r->need = 1; }
-            }
-        }
-        if (p != AL_PAUSE && !r->gap) {
-            const uint8_t *q = AL_PH[p & 63u];
-            ty = q[3] & 3u;
-            tf[0] = q[0] * 10 + ((int32_t)g->lang[2] - 128) * 4 * (ty == PHT_V);
-            tf[1] = q[1] * 10 + ((int32_t)g->lang[3] - 128) * 4 * (ty == PHT_V);
-            tf[2] = q[2] * 20;
-            tav = q[3] & 4u ? (ty == PHT_V ? 26000 : ty == PHT_N ? 16000 : 9000) : 0;
-            tan_ = (int32_t)(q[3] >> 3 & 3u) * 6000;
-            if (ty == PHT_S && r->pt < 2u) tav = tan_ = 0;   /* (a stop: closed, then the burst) */
-            if (g->lang[4] & 2u) { tan_ += tav / 3; tav = tav / 3; }   /* (whispered) */
-            r->pdeg = (int8_t)(r->pp[r->cur % AL_NPH] + g->vdeg);
-        }
-        if (corr && (al_h(mns_clk ^ g->seed) & 127u) < corr) { tf[0] ^= 0x60; tf[1] ^= (int32_t)(al_h(mns_clk) & 0x3F0u); }
-        sp = ty == PHT_V ? 2 : 1;
-        for (k = 0; k < 3u; k++) {
-            int32_t f = clamp(tf[k] + (k ? r->mv[AD_TIMBRE] / 40 : 0), 150, 5200), r2, cw;
-            uint32_t inc;
-            r->f[k] = (int16_t)(r->f[k] + ((f - r->f[k]) >> sp));
-            inc = (uint32_t)r->f[k] * 97391u;             /* (2^32 / 44100: Hz to a phase step) */
-            cw = sine_i(inc + 0x40000000u);              /* cos */
-            r2 = 16384 - (int32_t)((70u + 40u * k) * 1167u >> 10);   /* r = 1 - pi B / FS (Q14), B 70 .. 150 Hz */
-            r->c1[k] = (int16_t)((r2 * cw) >> 14);                 /* 2 r cos (Q14: r Q14 x cos Q15 / 2^14) */
-            r->c2[k] = (int16_t)((r2 * r2) >> 14);                 /* r^2 */
-            r->gn[k] = (int16_t)((16384 - r2) * (k ? 2 : 3));
-        }
-        r->av = (int16_t)(r->av + ((tav - r->av) >> sp));
-        r->an = (int16_t)(r->an + ((tan_ - r->an) >> sp));
-    }
-    /* AIR: the radio always on (a voice of its own at the root, held), off: let go */
-    if (t->p[P_E7] && !t->p[P_MUTE]) {
+    /* the radio's note: held while the part sounds (AIR, or a capture playing) */
+    if ((t->p[P_E7] || r->cap) && !t->p[P_MUTE]) {
         uint32_t any = 0;
         for (k = 0; k < NVOICE; k++) any |= t->v[k].active && t->v[k].gate;
         if (!any) { r->airn = (uint8_t)(60 + clamp(t->p[P_ROOT], 0, 11)); r->air = 1; trk_note_on(t, r->airn, 100); }
@@ -673,129 +1373,98 @@ static void al_mod(track_t *t, mod_t *mp, int32_t *off)
     mp->cut += r->mv[AD_CUT] >> 3;
 }
 
-/* ---- a voice */
-static void al_note_on(track_t *t, voice_t *v)
-{
-    uint32_t tr = (uint32_t)(t - trk) % NTRK, vi = (uint32_t)(v - t->v) & 1u;
-    v->ph[0] = v->ph[1] = 0; v->ph[2] = 0x1234567u + (uint32_t)(v - t->v) * 977u;
-    memset(v->s, 0, sizeof v->s);
-    memset(al_rt[tr].vs[vi] + 0, 0, sizeof al_rt[tr].vs[vi]);
-}
-/* degree d over note n onto the part's scale (CHR: semitones), as a 1/16-semitone offset */
-static int32_t al_dp(const track_t *t, int32_t n, int32_t d) { return (al_deg(t, n, d) - n) * 16; }
+/* ---- the voice: the song (voice 0 plays the radio; ALIEN is one voice) */
+static void al_note_on(track_t *t, voice_t *v) { (void)t; v->ph[0] = v->ph[1] = 0; v->ph[2] = 0x1234567u; }
 static void al_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
-    uint32_t tr = (uint32_t)(t - trk) % NTRK, vi = (uint32_t)(v - t->v) & 1u, i, kind, vinc = 0, lf = v->ph[2] | 1u;
+    uint32_t tr = (uint32_t)(t - trk) % NTRK, i;
     al_rt_t *r = &al_rt[tr];
+    al_rx_t *x;
     const al_gen_t *g = &r->g;
-    int32_t *vs = r->vs[vi], base = v->note, p16 = m->pitch16, dp, ic1, ic2, st = clamp(t->p[P_E3], 0, 127), cw;
-    int32_t env = mulq15(r->env, r->gain), corr = clamp(t->p[P_E5] + (r->fx & 2u ? 90 : 0), 0, 127);
-    int32_t y = v->s[4], nz = v->s[5], Y[LOFI_N], dinc[3] = {0, 0, 0};
-    uint32_t ph1 = v->ph[1];
-    tsvf_t f;
-    if (!r->init || g->used != AL_USED || !n) return;
-    if (n > LOFI_N) n = LOFI_N;
-    kind = g->kind;
-    if (r->air && v->note == r->airn && hm_on(t)) base = hm_move(t, base, hm_shift(t));   /* (AIR: SCL > HARMONY's chord) */
-    dp = al_dp(t, base, r->lock + (r->mv[AD_PITCH] >> 13)) + (base - v->note) * 16;   /* (the lock, the MOD: degrees) */
-    cw = (g->cut << 8) + m->cutoff - (64 << 8) + (r->mv[AD_CUT] >> 2) + (((r->env * g->envamt) >> 15) << 8);
-    tsvf_coef(&f, clamp(cw, 20 << 8, 127 << 8), g->res);
-    ic1 = vs[6]; ic2 = vs[7];
-    /* MUSIC: the formula at the note's pitch (its t ~8 kHz at C4), a byte a sample, smoothed (FREEZE: its time held;
-     * CORRUPT: bits flipped now and then) */
-    if (AK_MUS(kind) && lofi_prg_id[tr] == r->pid && lofi_prg[tr].n) {
-        uint32_t T[LOFI_N], tq = (uint32_t)v->s[2], tinc = pitch_inc((uint32_t)clamp(p16 + dp, 0, 2047)) >> 11, x = 0;
+    int32_t S[CTL], st = clamp(t->p[P_E3], 0, 127), corr = clamp(t->p[P_E5] + (r->fx & 2u ? 90 : 0) + r->mv[AD_CORR] / 400, 0, 127);
+    if (!r->init || !r->rx || v != &t->v[0] || !n) return;
+    x = &al_rx(r->rx - 1u);
+    if (!x->on || x->tr != tr) return;
+    if (n > CTL) n = CTL;
+    memset(S, 0, n * sizeof *S);
+    if (song.playing && !(r->fx & 4u)) {               /* the transport playing: the song's steps on its grid (its tempo
+                                                         * half or double the transport's, al_bpm) */
+        uint32_t rate, P = lofi_sync(&rate), b = g->bpm ? g->bpm : 120u, pb = (uint32_t)clamp(song.g[G_BPM], 20, 300), ts, tf;
+        if (pb * 2u <= b + b / 3u) P <<= 1; else if (pb >= b * 2u - b / 3u) P >>= 1;
+        ts = (P >> 11) & 15u; tf = (P & 2047u) << 13;
+        if (ts != x->stp) { x->stp = (uint16_t)ts; x->fired = 0; }
+        x->frac = tf;
+    }
+    if (r->fx & 4u) { if (x->stp & 3u && !x->fired) { x->stp &= (uint16_t)~3u; } }   /* FREEZE: the beat again */
+    al_song(x, g, g->kind, S, n, (const int8_t (*)[64])(const void *)wt_tab[tr][0], tr);
+    if (x->tex && lofi_prg_id[tr] == r->pid && lofi_prg[tr].n && !(AL_MUTE & 32u)) {   /* the formula voice: at the note, a sample a byte */
+        uint32_t T[CTL], Y[CTL], tq = (uint32_t)v->s[2], tinc = pitch_inc((uint32_t)clamp(x->texn * 16, 0, 2047)) >> 11;
+        int32_t y = v->s[4], lv = x->tex == 2u ? 64 : 22;
         fvm_env_t en = {{T, 0, 0, 0, 0}, {0}, &v->s[6]};
-        if (r->fx & 4u) tinc = 0;
         for (i = 0; i < n; i++) { T[i] = tq >> 16; tq += tinc; }
-        if (corr && (al_h(tq >> 14 ^ g->seed) & 127u) < (uint32_t)corr) x = al_h(tq >> 13) & 0x8Fu;
-        en.u[FU_NOTE] = v->note; en.u[FU_VEL] = v->vel;
-        lofi_run(lofi_slot(tr), &en, &lofi_work[MC_CPU() & 1u], n, (uint32_t *)Y);
+        en.u[FU_NOTE] = x->texn; en.u[FU_VEL] = 100;
+        lofi_run(lofi_slot(tr), &en, &lofi_work[MC_CPU() & 1u], n, Y);
         for (i = 0; i < n; i++) {
-            y += ((int32_t)((((uint32_t)Y[i] ^ x) & 255u) * 256u) - 32640 - y) >> 1;
-            Y[i] = (y * g->mlev) >> 7;
+            y += ((int32_t)((Y[i] & 255u) * 256u) - 32640 - y) >> 2;
+            S[i] += (x->tex == 2u ? (y * (x->lead.env >> 9) >> 15) * 2 : y) * lv >> 7;
         }
-        v->s[2] = (int32_t)tq;
-    } else
-        memset(Y, 0, n * sizeof *Y);
-    if (AK_VOX(kind)) {                                 /* the syllable's degree over the step's */
-        int32_t q = r->pdeg && !(g->lang[4] & 8u) ? al_dp(t, base, r->pdeg + r->lock) - al_dp(t, base, r->lock) : 0;   /* (robot: flat) */
-        vinc = cents_inc(p16 + dp + q, 0, 0);
+        v->s[2] = (int32_t)tq; v->s[4] = y;
     }
-    if (AK_DRN(kind))                                   /* three voices on the scale's degrees: root, third / fourth, fifth */
-        for (i = 0; i < 3u; i++)
-            dinc[i] = (int32_t)pitch_inc((uint32_t)clamp(p16 + dp + al_dp(t, base, g->ddeg + (int32_t)(i ? i * 2u + (g->flav & 1u) - 1u : 7u)) +
-                                                         (int32_t)i * 2 + r->mv[AD_TIMBRE] / 4096, 0, 2047));
+    if (x->tun) {                                       /* tuning: the band's noise and a whistle sliding, the station in */
+        uint32_t tn = x->tun--, tot = 360u / (CTL / 16u);
+        for (i = 0; i < n; i++) {
+            uint32_t nz = al_rnd(&x->nz);
+            int32_t a = (int32_t)(tn * 32767u / tot);
+            x->sic1 += (((int32_t)(nz >> 17) - 16384) - x->sic1) >> 2;
+            S[i] = mulq15(S[i], 32767 - a) + mulq15(x->sic1 + (sine_i(x->sic2 += (int32_t)(tn * 9000u + 300000u)) >> 2), a / 2);
+        }
+    }
     for (i = 0; i < n; i++) {
-        int32_t s = Y[i];
-        if (AK_VOX(kind) && (r->av | r->an)) {          /* the voice: a glottal pulse and noise through three formants */
-            int32_t gl, ex, o = 0, k2;
-            ph1 += vinc;
-            gl = ph1 < 0xB0000000u ? (int32_t)(ph1 >> 20) - 1408 : -1408;
-            lf ^= lf << 13; lf ^= lf >> 17; lf ^= lf << 5;
-            ex = (gl * r->av + ((int32_t)(lf >> 21) - 1024) * r->an) >> 15;
-            for (k2 = 0; k2 < 3; k2++) {
-                int32_t y0 = (r->gn[k2] * ex + r->c1[k2] * vs[2 * k2] - r->c2[k2] * vs[2 * k2 + 1]) >> 14;
-                y0 = clamp(y0, -60000, 60000);
-                vs[2 * k2 + 1] = vs[2 * k2]; vs[2 * k2] = y0;
-                o += y0 >> k2;
-            }
-            s += (o * g->vlev) >> 4;
-        }
-        if (AK_DRN(kind)) {
-            uint32_t a = v->ph[0] += (uint32_t)dinc[0], b = (uint32_t)(v->s[0] += dinc[1]), c = (uint32_t)(v->s[1] += dinc[2]);
-            s += (osc_tri(a) + (osc_tri(b) >> 1) + (osc_tri(c) >> 1) + (((int32_t)(a >> 16) - 32768) >> 3)) >> 2;
-        }
-        if (kind == AK_NOISE) {
-            int32_t nn;
-            lf ^= lf << 13; lf ^= lf >> 17; lf ^= lf << 5;
-            nn = (int32_t)(lf >> 17) - 16384;
-            if ((g->flav & 3u) == 0u) { nz += (nn - nz) >> 2; s += nz + ((lf & 0xFFF0u) == 0u ? 20000 : 0); }   /* static */
-            else if ((g->flav & 3u) == 1u) {            /* numbers-station beeps on the scale's degrees */
-                v->ph[0] += (uint32_t)dinc[0] ? (uint32_t)dinc[0] : pitch_inc((uint32_t)clamp(p16 + dp + 192, 0, 2047));
-                s += ((al_h(mns_clk >> 5 ^ g->seed) & 1u) ? sine_i(v->ph[0]) >> 1 : 0) + (nn >> 4);
-            } else if ((g->flav & 3u) == 2u) {          /* data: frequency-shift bursts (unpitched) */
-                v->ph[0] += (lf >> 28 & 1u) ? 1u << 25 : 7u << 23;
-                s += (al_h(mns_clk >> 4 ^ g->seed) & 3u) ? (int32_t)(v->ph[0] >> 31) * 18000 - 9000 : nn >> 3;
-            } else {                                    /* a shortwave sweep */
-                v->ph[0] += (1u << 24) + ((mns_clk & 255u) << 18);
-                s += (sine_i(v->ph[0]) >> 2) + (nn >> 2);
-            }
-        }
+        int32_t s = S[i];
         if (st) {                                       /* STATIC: noise in the band, crackle; QSB fading */
-            lf ^= lf << 13; lf ^= lf >> 17; lf ^= lf << 5;
-            nz += (((int32_t)(lf >> 18) - 8192) - nz) >> 1;
-            s = mulq15(s, 32767 - st * 90 * ((sine_i(mns_clk << 22) >> 15) + 1)) + ((nz * st) >> 6) +
-                ((lf & 0xFFFE0u) == 0u ? st * 120 : 0);
+            uint32_t nz = al_rnd(&x->nz);
+            s = mulq15(s, 32767 - st * 60 * ((sine_i((uint32_t)(x->steps * 16u + (x->frac >> 20)) << 20) >> 15) + 1)) +
+                (((int32_t)(nz >> 18) - 8192) * st >> 6) + ((nz & 0xFFFE0u) == 0u ? st * 120 : 0);
         }
-        if (r->fx & 1u) s += sine_i(ph1 * 3u + (mns_clk << 24)) >> 3;   /* BLEED: the neighbour's whistle */
-        s = tsvf_lp(&f, s >> 1, &ic1, &ic2) << 1;
-        out[i] += voice_amp(soft_knee(mulq15(s, env), 16000), m, i);
+        if (corr && (al_h(x->steps * 7u + (x->frac >> 22) ^ g->seed) & 127u) < (uint32_t)corr) s = (s >> 9) << 9;   /* CORRUPT */
+        if (r->fx & 1u) s += sine_i((x->steps * 977u + i) * 0x03000000u) >> 3;   /* BLEED: the neighbour's whistle */
+        if (r->choke == 1u) {                           /* the choke: 3 ms to silence */
+            x->fade -= 32767 / 130 + 1;
+            if (x->fade <= 0) { x->fade = 0; }
+        } else if (x->fade < 32767) x->fade = x->fade + 32767 / 130 + 1 > 32767 ? 32767 : x->fade + 32767 / 130 + 1;
+        x->dc += (s * 256 - x->dc) >> 10;                /* (the DC out: ~7 Hz) */
+        s -= x->dc >> 8;
+        s = mulq15(s, x->fade);
+        out[i] += voice_amp(soft_knee(s, 22000), m, i);
     }
-    v->ph[1] = ph1; v->ph[2] = lf; v->s[4] = y; v->s[5] = nz; vs[6] = ic1; vs[7] = ic2;
+    if (r->choke == 1u && x->fade == 0) {               /* silent: every state cleared, the receiver idle */
+        uint8_t keep = x->tr;
+        memset(x, 0, sizeof *x); x->tr = keep;
+        r->choke = 2;
+    }
 }
 
 /* ---- the engine. EDIT 1 TUNE: DIAL (87.5 .. 113.0, params.c param_format) BIAS WILD STATIC; EDIT 2 STATION: WORLD
- * CORRUPT LAYER AIR (KEYS: the keys and steps play it; ON: the radio always on, a voice of its own at the root) */
+ * CORRUPT LAYER AIR (KEYS: the keys and steps play it; ON: the radio always on) */
 static const preset_t AL_PRESETS[] = {
     {"RADIO", {0, 0, 40, 25, 40, 0, 0, 1}, {0, 0, 127, 30}, 0, TAG(FX), FX(0, 0, 0, 0)},
     {"VOICES", {-40, 2, 30, 15, 20, 0, 0, 1}, {0, 0, 127, 30}, 0, TAG(VOX), FX(0, 0, 0, 0)},
     {"ALIENS", {77, 2, 60, 20, 120, 25, 0, 1}, {0, 0, 127, 30}, 0, TAG(VOX), FX(0, 0, 0, 0)},
-    {"MUSIC", {12, 1, 50, 0, 40, 0, 0, 0}, {0, 10, 110, 40}, 0, TAG(LEAD), FX(0, 0, 0, 0)},
+    {"MUSIC", {12, 1, 50, 0, 40, 0, 0, 1}, {0, 10, 110, 40}, 0, TAG(LEAD), FX(0, 0, 0, 0)},
     {"DRONES", {-90, 4, 20, 10, 40, 0, 1, 1}, {20, 0, 127, 60}, 0, TAG(PAD), FX(0, 0, 0, 0)},
     {"NUMBERS", {101, 3, 30, 35, 60, 10, 0, 1}, {0, 0, 127, 30}, 0, TAG(FX), FX(0, 0, 0, 0)},
     {"CHAOS", {55, 0, 127, 40, 100, 60, 0, 1}, {0, 0, 127, 30}, 0, TAG(FX), FX(0, 0, 0, 0)},
-    {"TAME", {-12, 1, 0, 0, 0, 0, 0, 0}, {0, 20, 100, 30}, 0, TAG(KEYS), FX(0, 0, 0, 0)},
+    {"TAME", {-12, 1, 0, 0, 0, 0, 0, 1}, {0, 20, 100, 30}, 0, TAG(KEYS), FX(0, 0, 0, 0)},
 };
 static const engine_t ENG_ALIEN = {
-    .poly = 2,                                          /* (the radio's voices: two, its CPU bounded) */
+    .poly = 1,                                          /* (the radio: one voice plays the whole song) */
     .name = "ALIEN",
     .page_title = {"TUNE", "STATION"},
     .edit = {
         {"DIAL", F_INT, -128, 127, 0, 0},
         {"BIAS", F_ENUM, 0, 4, 0, AL_BIAS_N},
         {"WILD", F_PCT, 0, 127, 40, 0},
-        {"STATIC", F_PCT, 0, 127, 20, 0},
+        {"STATIC", F_PCT, 0, 127, 10, 0},
         {"WORLD", F_PCT, 0, 127, 40, 0},
         {"CORRUPT", F_PCT, 0, 127, 0, 0},
         {"LAYER", F_ENUM, 0, 7, 0, AL_LAYER_N},
@@ -808,4 +1477,3 @@ static const engine_t ENG_ALIEN = {
     .block = al_block,
     .knob = {P_E0, P_E1, P_E2, P_E4},
 };
-

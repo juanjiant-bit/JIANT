@@ -2539,6 +2539,59 @@ static __attribute__((noinline)) int fx_rest(int32_t *wet, uint32_t n, uint32_t 
     dly_wow_adv(n, &wm, &dwm);
     return 1;
 }
+/* (v1.4a2) ALIEN's choke (eng_alien.c: a capture played as a sample, let go): the FX returns to silence in ~3 ms (the
+ * owner: "silence in the sends is part of its sound", every part's), then the lines cleared a slice a block (the buses not
+ * run meanwhile, as fx_rest clears them), then closed until the next capture starts (or a second has passed: the other
+ * parts' effects back), opened again in ~3 ms. 0 open, 1 closing, 2 clearing, 3 closed, 4 opening */
+static volatile uint8_t fxc_st;
+static uint8_t fxc_ph;
+static uint16_t fxc_wait;
+static int32_t fxc_g = 32767;
+static void fx_choke_go(void) { fxc_ph = 0; fxc_st = 1; }
+static void fx_choke_open(void) { if (fxc_st >= 2u) fxc_st = 4; }
+static __attribute__((noinline)) int fx_choke_run(uint32_t n)   /* (fx_run_t: the buses not run while 2 or 3) */
+{
+    uint32_t i, ph = fxc_ph;
+    if (fxc_st == 3u) {
+        if (++fxc_wait > (uint16_t)(FS / CTL)) fxc_st = 4;
+        for (i = 0; i < n; i++) fx_wet[i] = fx_sl[i] = 0;
+        return fxc_st == 3u;
+    }
+    if (fxc_st != 2u) return 0;
+    for (i = 0; i < n; i++) fx_wet[i] = fx_sl[i] = 0;
+    if (ph == 0u) {
+        rev_state_clear();
+        memset(cho_buf, 0, sizeof cho_buf);
+        memset(&dlo, 0, sizeof dlo);
+        fx.dt1 = fx.dt2 = fx.rt1 = fx.rt2 = 0;
+        fx.dly_lp = fx.dly_hp = fx.rf_lp = fx.cl_lp = fx.cl_half = 0;
+        fx.dl_xf = fx.dr_xf = 0;
+        cho_zeros = CHO_LEN;
+        fx.cho_ph = fx.dw_ph = fx.df_ph = fx.rm_ph = fx.sp_ph = fx.gr_ph = fx.sh_ph = 0;   /* (their clocks from 0: a
+                                                         * capture's tail the same each press) */
+        fx.dw_m = 0;
+        memset(fx.rm_m, 0, sizeof fx.rm_m); memset(fx.rm_t, 0, sizeof fx.rm_t);
+        fx.cl_next = 0;
+    } else if (ph <= 4u) dly_line_clear((ph - 1u) * (DLY_LEN / 4u), DLY_LEN / 4u);
+    else if (ph == 5u) { rev_line_clear(CL_LEN); dly_used = 0; }
+    fxc_ph = (uint8_t)(ph + 1u);
+    if (ph >= 5u) { fxc_st = 3; fxc_wait = 0; }
+    return 1;
+}
+static __attribute__((noinline)) void fx_choke_gain(uint32_t n)   /* (mix_block: the returns' gain, ramped) */
+{
+    uint32_t i;
+    int32_t g = fxc_g;
+    if (!fxc_st && g == 32767) return;
+    for (i = 0; i < n; i++) {
+        if (fxc_st == 1u) { g -= 253; if (g <= 0) { g = 0; fxc_st = 2; fxc_ph = 0; } }
+        else if (fxc_st == 4u || !fxc_st) { g += 253; if (g >= 32767) { g = 32767; fxc_st = 0; } }
+        else g = 0;
+        fx_wet[i] = ((fx_wet[i] >> 4) * (g >> 4)) >> 7;           /* (|x| < 2^21: 32 bits) */
+        fx_sl[i] = ((fx_sl[i] >> 4) * (g >> 4)) >> 7;
+    }
+    fxc_g = g;
+}
 /* (0.6.9) the chorus's side, 0 as before, - to mono, + ~2x; (FM V10.8.36) CHORUS MIX (params.c cho_mix, 0..100): towards
  * one voice (the other two taps' share 21845 .. 0) in the middle (the side .. 0, the glide's last steps taken: MIX 100
  * the middle alone). The side in the low 16 bits, the share in the high. In the flash (fx_buses: the RAM code's room) */
@@ -3526,7 +3579,8 @@ static inline __attribute__((always_inline)) void fx_run_t(uint32_t n)
     uint32_t i, t0 = MC_TICKS(), d;
     for (i = 0; i < n; i++)
         fx_sl[i] = 0;
-    fx_buses(fxq_c, fxq_d, fxq_r, fx_wet, n);
+    if (!fx_choke_run(n))                               /* (v1.4a2: ALIEN's choke clearing the lines) */
+        fx_buses(fxq_c, fxq_d, fxq_r, fx_wet, n);
     if (fx_insane(n))
         fx_bad = 1;                                     /* (mix_block: fx_trip) */
     d = MC_TICKS() - t0;
@@ -3695,6 +3749,7 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
                                                          * for track_crush's BITS test) */
     if (perf)
         perf_pre(mix_l, mix_r, sl_l, sl_r, send_d, send_r, n);   /* (THROW: the SLICER's bus too) */
+    fx_choke_gain(n);                                   /* (v1.4a2) ALIEN's choke: the returns to silence */
     for (i = 0; i < n; i++) {                           /* (0.6.75) the buses' return and sides (the block before's sends); */
         wet[i] = fx_wet[i];                             /* this block's sends for the next */
         mix_l[i] += fx_sl[i];
