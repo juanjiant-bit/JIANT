@@ -1768,6 +1768,8 @@ static int project_restore_runtime(const project_t *input)
     transport_req = 2;
     panic_req = (1u << NTRK) - 1u;
     fm1_irq_off();                                      /* the audio ISR must not see half a project */
+    cap_flush = 1;                                      /* (fm1-lab) CAPTURE: what was played before is not taken */
+    mkv_flush = 1;                                      /* (fm1-lab) REPLY: reset Markov model on project load */
     seq_stop();
     transport_req = 0;
     chain.ended = 0;                                    /* (a song stopped by this load: the load wins, song_poll keeps out) */
