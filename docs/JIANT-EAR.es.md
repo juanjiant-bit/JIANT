@@ -841,3 +841,11 @@ convierte a ADPCM/22 kHz/mono en el navegador. Es lento (~unos KB/s) pero sirve 
 - Arena de RAM para grabar: **48 KB** sin tocar la UI, **~80 KB** con el canvas reducido (≈ 3.7 s ADPCM 44.1 kHz),
   **~112 KB** con el delay corto.
 - Flash de código: se liberan **≥ 90 KB**, EAR usa **~75 KB**.
+
+### 0.9 Splash nuevo (beta 3e)
+
+La cóclea arranca enorme en el centro, girando, con seis anillos de sonido (los colores de las pistas) que salen de ella;
+después se achica hacia arriba con un rebote y se queda quieta. Debajo se escribe el nombre a pincel, en dos líneas grandes:
+«JIANT» en blanco y «EAR» en degradé naranja (letras propias, `SPL_G` en ui_draw.c: pocos puntos por trazo, curva
+Catmull-Rom, más grueso al bajar y afinado en las puntas). Al terminar, un último anillo blanco. La versión y «by Juan Jiant»
+en una línea al pie. Dura ~2,1 s (antes ~1,9). Imagen +856 B.

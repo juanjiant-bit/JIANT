@@ -1710,33 +1710,34 @@ static void draw_columns(void)
 }
 
 
-/* The power-on splash (main.c fm1_main, web/emu felucca_web.c; JIANT 0.5): (JIANT EAR) the logo a cochlea, a spiral
- * the pen writes from its mouth inwards, turning as it goes (spl_pt: computed, no points stored; was "jiant fm" in the
- * owner's pen, ui_signature.h), "JIANT EAR" under it once written. (V10.8.18, the owner's pick
- * "Seis hilos") 0 .. SPL_IN ms: the six tracks' threads (TRK_COL) come in from the screen's edges, curving, easing out,
- * onto the logo's first point; then the logo writes itself in the thermal scale (SPL_LOGO ms, the pen's tip white),
- * a white flash at its start fading (300 ms); then six dots in the tracks' colours one by one under it; the version and
- * "by Juan Jiant" under them from the first frame (V10.8.20). MENU > ANIM OFF: the last picture at once. The strokes are drawn smooth: each a
- * line through its points, an antialiased round pen ~4 px wide stamped along it a pixel apart (spl_seg, spl_disc:
- * the joins round; nothing new stored: the same points). In the saved palette (settings_init before it) */
-#define SPL_N 160                                   /* (JIANT EAR) the cochlea's points */
-#define SPL_CX 120                                  /* .. its centre on the screen */
-#define SPL_CY 90
-#define SPL_ROT 0x6000                              /* .. the turn it makes while written (of 0x10000), settling */
-#define SPL_IN 550u                                 /* ms: the threads come in */
-#define SPL_LOGO 800u                               /* .. the logo written */
-#define SPL_WRITE 1750u                             /* .. the dots and the lines in: the animation */
-#define SPL_HOLD 150u                               /* .. then still, before the UI (all: ~1.9 s) */
-#define SPL_SY 40                                   /* the logo's canvas on the screen (240 x SPL_LH) */
-#define SPL_LH 132
-#define SPL_TY 198                                  /* the two lines under it (the dots at 188) */
-static const char *const SPLASH_LINES[] = {FELUCCA_VERSION, "by Juan Jiant"};
-static uint8_t spl_anim, spl_clr;                   /* main.c: 1 = the splash animated (splash_write) */
+/* The power-on splash (main.c fm1_main, web/emu felucca_web.c; JIANT 0.5). (JIANT EAR, the owner: more alive, the name in
+ * an organic hand, everything big: the screen is small) The logo a cochlea, a spiral written from its mouth inwards
+ * (spl_pt: computed, no points stored), first huge over the whole screen, spinning, the six tracks' sound rings
+ * (TRK_COL) going out from its centre; then it shrinks onto the top with a bounce while it settles, and "JIANT" / "EAR"
+ * are written under it in a brush hand (SPL_G: a few points a stroke, Catmull-Rom between them; the pen thicker going
+ * down, tapered at the ends), big, two lines; a last ring from the cochlea when the name is done. The colours run along
+ * the cochlea while it moves, settling. The version and "by Juan Jiant" on one line at the foot from the first frame
+ * (V10.8.20). MENU > ANIM OFF: the last picture at once. The whole screen in two bands of 120 rows (the canvas holds
+ * 150), each drawing what falls in it (spl_disc skips the rest). In the saved palette (settings_init before it) */
+#define SPL_N 160                                   /* the cochlea's points */
+#define SPL_CX 120                                  /* .. its centre at the end, on the screen */
+#define SPL_CY 46
+#define SPL_ROT 0x20000                             /* .. the turns it makes before it rests (of 0x10000) */
+#define SPL_BIG 640u                                /* ms: the cochlea written, huge */
+#define SPL_MOVE 420u                               /* .. then onto the top (a bounce) */
+#define SPL_NAME0 820u                              /* .. the name written from here */
+#define SPL_NAME 760u                               /* .. in this long */
+#define SPL_WRITE 1900u                             /* the animation */
+#define SPL_HOLD 200u                               /* .. then still, before the UI (all: ~2.1 s) */
+#define SPL_TY 222                                  /* the version's line */
+#define SPL_NSC 25                                  /* the name: Q4 px a unit of SPL_G (1.56 px: the letters 50 px high) */
+static const char SPLASH_LINE[] = FELUCCA_VERSION "   by Juan Jiant";
+static uint8_t spl_anim;                            /* main.c: 1 = the splash animated (splash_write) */
 /* an antialiased disc: centre (cx, cy) and radius r in Q4 (1/16 px), c over the canvas at strength a (0..256) */
 static __attribute__((noinline)) void spl_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c, int32_t a)
 {
-    int32_t i, j, n = (r >> 4) + 2;
-    if (r < 4)
+    int32_t i, j, n = (r >> 4) + 2, y0 = (cy >> 4) + cv_oy;
+    if (r < 4 || a <= 0 || y0 + n < 0 || y0 - n >= (int32_t)cv_h)
         return;
     for (j = -n; j <= n; j++)
         for (i = -n; i <= n; i++) {
@@ -1745,98 +1746,161 @@ static __attribute__((noinline)) void spl_disc(int32_t cx, int32_t cy, int32_t r
             og_plot(x, y, c, k * a >> 8);
         }
 }
-/* (V10.8.20, the owner: the version always seen) the version and "by Juan Jiant" at canvas y, from the first frame */
-static __attribute__((noinline)) void spl_lines(int32_t y)
+/* the round pen from (x0, y0) to (x1, y1) (Q4), stamps about a third of its width apart (the joins round) */
+static __attribute__((noinline)) void spl_seg(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t r, uint16_t c, int32_t a)
 {
-    uint32_t k;
-    for (k = 0; k < 2u; k++)
-        cv_text_in(0, y + (int32_t)k * 16, 240, &AF_S, SPLASH_LINES[k], k ? T_DIM : T_MID, T_BG);
-}
-/* the round pen from (x0, y0) to (x1, y1) (Q4), a stamp a pixel (the joins round) */
-static __attribute__((noinline)) void spl_seg(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t r, uint16_t c)
-{
-    int32_t dx = x1 - x0, dy = y1 - y0, n = ((dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy) ? (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy)) / 16 + 1, s;
+    int32_t dx = x1 - x0, dy = y1 - y0, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy, st = r > 48 ? r / 3 : 16,
+            n = (ax > ay ? ax : ay) / st + 1, s;
     for (s = 1; s <= n; s++)
-        spl_disc(x0 + dx * s / n, y0 + dy * s / n, r, c, 256);
+        spl_disc(x0 + dx * s / n, y0 + dy * s / n, r, c, a);
 }
-/* (JIANT EAR) the cochlea's point i (0: its mouth, outside; SPL_N - 1 its centre), turned by rot (of 0x10000), Q4:
- * 2.6 turns, the radius from 46 px narrowing to 3 (faster near the centre: a shell's) */
-static void spl_pt(int32_t i, int32_t rot, int32_t *x, int32_t *y)
+/* the cochlea's point i (0: its mouth, outside; SPL_N - 1 its centre) turned by rot (of 0x10000), round (cx, cy) at
+ * size sc (Q8: 256 the logo's), Q4: 2.6 turns, the radius from 33 px narrowing to 2 (faster near the centre: a shell's) */
+static void spl_pt(int32_t i, int32_t rot, int32_t cx, int32_t cy, int32_t sc, int32_t *x, int32_t *y)
 {
-    int32_t u = SPL_N - 1 - i, r = 48 + 688 * u / (SPL_N - 1) * u / (SPL_N - 1) / 2 + 344 * u / (SPL_N - 1);
+    int32_t u = SPL_N - 1 - i, r = (34 + 492 * u / (SPL_N - 1) * u / (SPL_N - 1) / 2 + 246 * u / (SPL_N - 1)) * sc >> 8;
     uint32_t a = (uint32_t)(0xC000 + rot + i * (0x29999 / SPL_N)) & 0xFFFFu;   /* (0x29999: 2.6 turns) */
-    *x = SPL_CX * 16 + ((og_cos(a) * r) >> 15);
-    *y = SPL_CY * 16 + ((og_sin(a) * r) >> 15);
+    *x = cx + ((og_cos(a) * r) >> 15);
+    *y = cy + ((og_sin(a) * r) >> 15);
 }
-/* the six threads' edges (px; the screen's centre + 170 px at k * 60 + 23 degrees) */
-BTAPP_RO static const int16_t SPL_E[12] = {277, 186, 141, 289, -16, 222, -37, 54, 99, -49, 256, 18};
-/* the threads at ms (< SPL_IN; the screen in two bands): quadratics from the edges bowed 30 px aside, eased out onto
- * the logo's start (V10.8.35: in the image again, its edges still the Bluetooth segment's: without it, the screen dark that while) */
-static __attribute__((noinline)) void spl_threads(uint32_t ms)
+/* (JIANT EAR) the name's brush hand: per letter its advance, then its strokes (n points, x y each, units: 32 the
+ * capital's height, y down), 0 after the last stroke */
+static const int8_t SPL_G[] = {
+    /* J */ 27, 3, 2, 4, 14, 1, 27, 2,   6, 19, 3, 19, 17, 17, 27, 10, 32, 3, 29, 2, 23,   0,
+    /* I */ 13, 4, 10, 1, 10, 12, 9, 24, 6, 31,   0,
+    /* A */ 28, 7, 1, 31, 7, 18, 13, 5, 16, 1, 19, 6, 23, 19, 27, 31,   3, 5, 21, 15, 18, 26, 19,   0,
+    /* N */ 28, 7, 3, 31, 4, 15, 5, 2, 13, 15, 21, 29, 24, 15, 25, 1,   0,
+    /* T */ 28, 3, 1, 5, 14, 1, 28, 3,   3, 15, 2, 14, 17, 12, 31,   0,
+    /* E */ 25, 9, 23, 5, 14, 1, 6, 5, 7, 12, 15, 15, 7, 18, 3, 26, 12, 31, 24, 28,   0,
+    /* R */ 27, 3, 4, 31, 5, 15, 6, 2,   7, 5, 3, 16, 1, 23, 6, 18, 14, 7, 16, 16, 21, 26, 31,   0,
+};
+#define SPL_GJ 0                                    /* each letter's start in SPL_G */
+#define SPL_GI 22
+#define SPL_GA 33
+#define SPL_GN 57
+#define SPL_GT 74
+#define SPL_GE 90
+#define SPL_GR 111
+static const uint8_t SPL_W[2][6] = {{SPL_GJ, SPL_GI, SPL_GA, SPL_GN, SPL_GT, 0xFF}, {SPL_GE, SPL_GA, SPL_GR, 0xFF}};
+static const uint8_t SPL_WY[2] = {94, 152};         /* the two lines' tops */
+/* the name written up to sub-segment k (each stroke's point to point in 8): returns how many it has; the pen's tip in
+ * *tx, *ty (Q4) */
+static __attribute__((noinline)) int32_t spl_name(int32_t k, int32_t *tx, int32_t *ty)
 {
-    int32_t k, j, sx, sy, u = 256 - (int32_t)(ms * 256u / SPL_IN), e = 256 - u * u / 256 * u / 256;
-    spl_pt(0, SPL_ROT, &sx, &sy);                       /* (onto the cochlea's mouth) */
+    int32_t n = 0, w, l;
+    for (l = 0; l < 2; l++) {
+        const uint8_t *g;
+        int32_t x = 0, ox, oy = SPL_WY[l] * 16;
+        for (g = SPL_W[l]; *g != 0xFF; g++)
+            x += SPL_G[*g] + 3;
+        ox = 120 * 16 - (x - 3) * SPL_NSC / 2;
+        for (g = SPL_W[l]; *g != 0xFF; g++) {
+            const int8_t *p = &SPL_G[*g + 1];
+            while (*p) {
+                int32_t np = *p++, i, j, px = 0, py = 0;
+                for (i = 0; i + 1 < np; i++) {
+                    const int8_t *q0 = p + 2 * (i ? i - 1 : 0), *q1 = p + 2 * i, *q2 = p + 2 * (i + 1), *q3 = p + 2 * (i + 2 < np ? i + 2 : i + 1);
+                    for (j = 1; j <= 8; j++) {          /* Catmull-Rom, t = j / 8 */
+                        int32_t c[2], e;
+                        for (e = 0; e < 2; e++) {
+                            int32_t a0 = q0[e], a1 = q1[e], a2 = q2[e], a3 = q3[e];
+                            c[e] = (a1 * 1024 + (a2 - a0) * j * 64 + (2 * a0 - 5 * a1 + 4 * a2 - a3) * j * j * 8 +
+                                    (3 * a1 - a0 - 3 * a2 + a3) * j * j * j) * SPL_NSC / 1024;
+                        }
+                        c[0] += ox; c[1] += oy;
+                        if (j == 1 && !i) { px = ox + q1[0] * SPL_NSC; py = oy + q1[1] * SPL_NSC; }
+                        if (n >= k)
+                            return n;
+                        {                               /* the brush: tapered ends, thicker going down */
+                            int32_t t = (i * 8 + j) * 256 / ((np - 1) * 8), dy = c[1] - py;
+                            w = 22 + 30 * (t * (256 - t) >> 6) / 256 + (dy > 0 ? dy * 2 : 0);
+                            spl_seg(px, py, c[0], c[1], w > 64 ? 64 : w, l ? heat_col(96 + c[0] / 30) : T_TEXT, 256);
+                        }
+                        px = *tx = c[0]; py = *ty = c[1];
+                        n++;
+                    }
+                }
+                p += 2 * np;
+            }
+            ox += (SPL_G[*g] + 3) * SPL_NSC;
+        }
+    }
+    return n;
+}
+#define SPL_NAMEN 416                               /* spl_name's sub-segments (all) */
+/* one band of the splash at ms */
+static void spl_band(uint32_t ms)
+{
+    int32_t i, k, x0 = 0, y0 = 0, x, y, cx, cy, sc, rot, hue;
+    {                                                   /* where the cochlea is: huge in the middle, then onto the top
+                                                         * (eased out with an overshoot) */
+        int32_t e = ms < SPL_BIG ? 0 : ms >= SPL_BIG + SPL_MOVE ? 256 : (int32_t)(ms - SPL_BIG) * 256 / (int32_t)SPL_MOVE, b;
+        b = 256 - e;
+        b = 256 - (b * b >> 8) * b / 256;               /* (ease out) */
+        b += e < 256 ? (int32_t)(og_sin((uint32_t)e * 128u) * 30 >> 15) : 0;   /* (the bounce) */
+        cx = SPL_CX * 16;
+        cy = 120 * 16 + (SPL_CY - 120) * 16 * b / 256;
+        sc = 768 + (256 - 768) * b / 256;
+    }
+    {                                                   /* the turn, slowing to rest */
+        int32_t q = ms >= SPL_BIG + SPL_MOVE + 200u ? 0 : 256 - (int32_t)ms * 256 / (int32_t)(SPL_BIG + SPL_MOVE + 200u);
+        rot = SPL_ROT * (q * q >> 8) >> 8;
+        hue = ms >= SPL_WRITE ? 0 : (int32_t)(SPL_WRITE - ms) / 4;   /* (the colours running along it) */
+    }
+    for (k = 0; k < 6; k++) {                           /* the six tracks' rings out of it */
+        int32_t t = (int32_t)ms - k * 80, r, a;
+        if (t < 0 || t >= 600)
+            continue;
+        r = t * 3200 / 600;
+        a = 256 - t * 256 / 600;
+        for (i = 0; i <= 64; i++) {
+            x = cx + ((og_cos((uint32_t)i << 10) * r) >> 15);
+            y = cy + ((og_sin((uint32_t)i << 10) * r) >> 15);
+            if (i)
+                spl_seg(x0, y0, x, y, 36 - t / 30, TRK_COL[k], a);
+            x0 = x; y0 = y;
+        }
+    }
+    if (ms < 260u)                                      /* the flash at its start */
+        spl_disc(cx, cy, 40 + (int32_t)ms * 3, 0xFFFFu, (256 - (int32_t)ms * 256 / 260) * 3 / 4);
+    k = ms >= SPL_BIG ? SPL_N : SPL_N * (int32_t)ms / (int32_t)SPL_BIG;
+    for (i = 0; i < k; i++) {                           /* the cochlea up to point k, the pen thinner inwards */
+        spl_pt(i, rot, cx, cy, sc, &x, &y);
+        if (!i) { x0 = x; y0 = y; }
+        spl_seg(x0, y0, x, y, (36 - 22 * i / SPL_N) * sc >> 8, heat_col(24 + (i * 220 / SPL_N + hue) % 230), 256);
+        x0 = x; y0 = y;
+    }
+    if (k < SPL_N && k)                                 /* its pen's tip */
+        spl_disc(x0, y0, 40 * sc >> 8, T_TEXT, 256);
+    if (ms >= SPL_NAME0) {                              /* the name, written */
+        int32_t tx = 0, ty = 0, m = ms >= SPL_NAME0 + SPL_NAME ? SPL_NAMEN : SPL_NAMEN * (int32_t)(ms - SPL_NAME0) / (int32_t)SPL_NAME;
+        if (spl_name(m, &tx, &ty) < SPL_NAMEN && m)
+            spl_disc(tx, ty, 72, 0xFFFFu, 256);         /* (its pen's tip) */
+    }
+    if (ms >= SPL_NAME0 + SPL_NAME && ms < SPL_NAME0 + SPL_NAME + 400u) {   /* the last ring, the name done */
+        int32_t t = (int32_t)(ms - SPL_NAME0 - SPL_NAME), r = 600 + t * 4;
+        for (i = 0; i <= 64; i++) {
+            x = cx + ((og_cos((uint32_t)i << 10) * r) >> 15);
+            y = cy + ((og_sin((uint32_t)i << 10) * r) >> 15);
+            if (i)
+                spl_seg(x0, y0, x, y, 28, 0xFFFFu, 256 - t * 256 / 400);
+            x0 = x; y0 = y;
+        }
+    }
+}
+/* the splash at ms (>= SPL_WRITE: whole), in two bands */
+static void splash_at(uint32_t ms)
+{
+    int32_t j;
     for (j = 0; j < 2; j++) {
         cv_begin(240, 120, T_BG);
         cv_oy = -120 * j;
-        for (k = 0; k < 6; k++) {
-            int32_t ex = SPL_E[2 * k] * 16, ey = SPL_E[2 * k + 1] * 16, mx = ex + (sx - ex) * e / 256, my = ey + (sy - ey) * e / 256;
-            int32_t cx = (ex + mx) / 2 + (ey - 1920) * 3 / 17, cy = (ey + my) / 2 - (ex - 1920) * 3 / 17, t, x0 = ex, y0 = ey;
-            for (t = 0; t <= 16; t++) {
-                int32_t x = ((16 - t) * (16 - t) * ex + 2 * t * (16 - t) * cx + t * t * mx) / 256,
-                        y = ((16 - t) * (16 - t) * ey + 2 * t * (16 - t) * cy + t * t * my) / 256;
-                spl_seg(x0, y0, x, y, 13, TRK_COL[k]);
-                x0 = x; y0 = y;
-            }
-        }
+        spl_band(ms);
         cv_oy = 0;
         if (j)
-            spl_lines(SPL_TY - 120);
+            cv_text_in(0, SPL_TY - 120, 240, &AF_S, SPLASH_LINE, T_DIM, T_BG);
         cv_blit(0, (uint32_t)(120 * j));
     }
-}
-/* the splash at ms (>= SPL_WRITE: whole) */
-static void splash_at(uint32_t ms)
-{
-    int32_t i, k, x0 = 0, y0 = 0, sx, sy, rot;
-    if (ms < SPL_IN) {
-        if (bt_hw_seg())
-            spl_threads(ms);
-        return;
-    }
-    ms -= SPL_IN;
-    if (!spl_clr) {                                     /* (the threads' last picture away) */
-        spl_clr = 1;
-        lcd_fill(0, 0, 240, 240, T_BG);
-    }
-    cv_begin(240, SPL_LH, T_BG);                        /* the cochlea up to point k, turning as it is written */
-    cv_oy = -SPL_SY;
-    {
-        int32_t q = ms >= SPL_LOGO + 400u ? 0 : 256 - (int32_t)(ms * 256u / (SPL_LOGO + 400u));   /* (eased: it settles) */
-        rot = SPL_ROT * (q * q >> 8) >> 8;
-    }
-    spl_pt(0, SPL_ROT, &sx, &sy);
-    k = ms >= SPL_LOGO ? SPL_N : SPL_N * (int32_t)ms / (int32_t)SPL_LOGO;
-    for (i = 0; i < k; i++) {
-        int32_t x, y;
-        spl_pt(i, rot, &x, &y);
-        if (!i) { x0 = x; y0 = y; }
-        spl_seg(x0, y0, x, y, 30 - 18 * i / SPL_N, heat_col(24 + i * 220 / SPL_N));   /* (the pen thinner inwards) */
-        x0 = x; y0 = y;
-    }
-    if (k < SPL_N && k)                                 /* the pen's tip */
-        spl_disc(x0, y0, 36, T_TEXT, 256);
-    if (ms >= SPL_LOGO)                                 /* the name, once written */
-        cv_text_in(0, SPL_SY + 104, 240, &AF_L, "JIANT EAR", T_TEXT, T_BG);
-    if (ms < 300u)                                      /* the flash at its start */
-        spl_disc(sx, sy, 128 - (int32_t)ms * 2 / 5, 0xFFFFu, 256 - (int32_t)ms * 256 / 300);
-    cv_oy = 0;
-    cv_blit(0, SPL_SY);
-    cv_begin(240, 52, T_BG);                            /* the six dots, the lines */
-    for (k = 0; k < 6; k++)
-        spl_disc((70 + 20 * k) * 16 + 8, 8 * 16 + 8, clamp((int32_t)ms - 700 - k * 60, 0, 200) * 48 / 200, TRK_COL[k], 256);
-    spl_lines(SPL_TY - 180);
-    cv_blit(0, 180);
 }
 static void draw_splash(void)
 {
