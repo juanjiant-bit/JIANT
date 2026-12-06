@@ -911,3 +911,15 @@ página.
 - **GLO › SYSTEM › GLOBAL:** el tempo como una pelota grande que rebota con el pulso; SWING, CLOCK y TUNE al lado.
 - **Las demás páginas de valores** (SYSTEM, TOOLS, DIST, DELAY, SPACE, MASTER, DEST, ARP…): cuatro filas, cada una con
   el nombre, el valor y una píldora que se llena hasta él, con la pelota de la perilla en la punta.
+
+### 0.13 Todas las páginas con la estética jugada
+
+- SCL KEY: el teclado como pelotas (blancas abajo, negras arriba); las notas de la escala llenas con su nombre, la
+  tónica más grande en amarillo, la última nota tocada con un anillo punteado.
+- SCL PROG: los acordes como pelotas en fila, el que suena oscuro y levantado; SCENE: una fila por pista, la elegida en
+  una píldora.
+- SEQ EUCLID / FUGUE: el patrón en un anillo de puntos (FUGUE: las cabezas como pelotas de color); NOTE de una melodía:
+  las notas a su altura, unidas; los kits, la grilla de pasos.
+- LFO MOD SEQ: dieciséis píldoras que se llenan; ARRANGE: las partes y sus filas.
+- Cualquier otra página muestra sus cuatro valores como filas (nombre, valor, píldora con pelota): ya no queda ningún
+  gráfico del motor viejo.
