@@ -235,7 +235,13 @@ def main(src, dst):
                   "hm_ext", "hv_tone", "fx_gates", "rev_gated",
                   # .. WAVE's spectral warp of a frame and its FFT (a step of the frames' drawing, while they are drawn
                   # again after a change: eng_wave.c wf_build, never a sample)
-                  "wf_spec", "wf_fft"}
+                  "wf_spec", "wf_fft",
+                  # (v14i, flash for the new panels) more of the same: once a block or an event, no sample loop of their
+                  # own: a user table's name (UI), MATH's speed, HIVE's and LIFE's block set-up, the input's follower,
+                  # the DJ FILTER's and the delay bands' coefficients, the cloud's grains spawned, CLAY stopped, the
+                  # reverbs' and FUGUE's once-a-block work, the grain delay's step
+                  "wt_label", "lofi_spd", "hive_block", "life_mod", "ain_follow", "db_block", "djf_coef", "cl_spawn",
+                  "clay_stop", "spring_block", "room_block", "fugue_tick", "dly_grain_adv"}
     names, hit = ((size_names() | cold_ui) - isr) | input_size | event_size, set()
     def mark(m):
         if m.group(2) not in names:
