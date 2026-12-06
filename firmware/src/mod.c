@@ -322,7 +322,7 @@ static __attribute__((noinline)) void life_mod(track_t *t, int32_t *off)
 {
     static const uint8_t LD[LF_N] = {MD_CUT, MD_SHP, MD_PAN, MD_REV, MD_DLY};   /* (V10.8.64: STEREO, was PUMP's level) */
     mod_t *const mp = &MOD;
-    uint32_t q, j, ti = (uint32_t)(t - trk) % NTRK, e = t->engine;
+    uint32_t q, j, ti = (uint32_t)(t - trk) % NTRK;
     for (q = 0; q < LF_N; q++) {
         uint32_t d = LD[q], id;
         int32_t v = life_v[q < 3u ? q : 3u], a = v * 127 / 100 + (v > 60 ? ((v - 60) * (v - 60) * 39) >> 8 : 0),
@@ -331,20 +331,17 @@ static __attribute__((noinline)) void life_mod(track_t *t, int32_t *off)
         const param_desc_t *pd;
         if (!a || !x)
             continue;
-        if (d == MD_CUT && (e == ENGI_WHEEL || e == ENGI_DRUM || e == ENGI_STRING || e == ENGI_INPUT || e == ENGI_ANALOG))
-            d = MD_FCUT;                                /* (ANALOG: its CUTOFF, P_E4, a block's: lighter than a voice's) */
+        if (d == MD_CUT)                                /* (JIANT EAR) no engine has a voice CUTOFF: the part's FILTER */
+            d = MD_FCUT;
         if (d == MD_CUT) {
             mp->cut += (x * a) >> 7;
             continue;
         }
-        if (d == MD_SHP && e == ENGI_ANALOG)            /* (ANALOG: its DRIVE, a block's; its shape would take MORPH's
-                                                         * heavier loop) */
-            d = MD_E1 + 6u;
-        else if (d == MD_SHP) {
+        if (d == MD_SHP) {
             mp->shp += (x * a) >> 7;
             continue;
         }
-        id = d == MD_FCUT && e == ENGI_ANALOG ? P_E4 : mod_param(d);
+        id = mod_param(d);
         pd = mod_track_desc(t, id);
         for (j = 0; j < mp->nk && mp->kid[j] != id; j++)
             ;
@@ -362,7 +359,7 @@ static __attribute__((noinline)) void life_mod(track_t *t, int32_t *off)
         uint32_t d = pkr_d, id;
         int32_t a = pkr_a, x = pkr_v * 258;
         const param_desc_t *pd;
-        if (d == MD_CUT && (e == ENGI_WHEEL || e == ENGI_DRUM || e == ENGI_STRING || e == ENGI_INPUT)) d = MD_FCUT;
+        if (d == MD_CUT) d = MD_FCUT;                   /* (JIANT EAR: the part's FILTER, every engine) */
         if (d <= MD_AMP) {
             mp->amp |= d == MD_AMP;
             mod_voice_add(MS_M1, d, x, a, &mp->pit, &mp->cut, &mp->shp, &mp->gain);
@@ -429,7 +426,8 @@ static __attribute__((noinline)) void genv_mod(track_t *t, int32_t *off)
 /* (FM) a destination's knob: CUTOFF on the engines whose filter is the track's (as the matrix), ANALOG's its E5 */
 static uint32_t clay_param(const track_t *t, uint32_t d)
 {
-    return d == MD_FCUT && t->engine == ENGI_ANALOG ? P_E4 : mod_param(d);
+    (void)t;
+    return mod_param(d);
 }
 /* before a part's block (fx.c mix_part): the per-track offsets, the per-block destinations into t->p.
  * 0 = no slot active (then nothing changed) */
@@ -469,9 +467,8 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
         }
         if (!s || !d || !a || s >= MS_N || d >= MD_M1 || (d >= MD_CLIP && d < MD_MASTER_END))   /* (the master's: macro_master) */
             continue;
-        /* These engines have no voice-level CUT consumer: use their track filter. */
-        if (d == MD_CUT && (t->engine == ENGI_WHEEL || t->engine == ENGI_DRUM ||
-                            t->engine == ENGI_STRING || t->engine == ENGI_INPUT)) d = MD_FCUT;
+        /* (JIANT EAR) no engine has a voice-level CUT: every one the part's FILTER (SAMPLER's routes were silent) */
+        if (d == MD_CUT) d = MD_FCUT;
         if (d <= MD_AMP) {                              /* per voice */
             mp->amp |= d == MD_AMP;
             if (MS_VOICE(s)) {
@@ -484,7 +481,7 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
             continue;
         }
         {                                               /* per block: AMT 64 = the whole range */
-            uint32_t id = d == MD_FCUT && t->engine == ENGI_ANALOG ? P_E4 : mod_param(d);
+            uint32_t id = mod_param(d);
             const param_desc_t *pd = mod_track_desc(t, id);
             x = mod_tsrc(t, s, lfo);
             for (j = 0; j < mp->nk && mp->kid[j] != id; j++)

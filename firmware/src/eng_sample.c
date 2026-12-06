@@ -162,7 +162,7 @@ static void sample_render(struct track *t, voice_t *v, int32_t *out, uint32_t n,
         ev->pos[0] = pos;
         if (rem < 128u && mode != SM_LOOP && mode != SM_PING)   /* (the end: 128 frames to 0, no click) */
             x = x * (int32_t)rem >> 7;
-        x = ear_destroy(ev, ear_tone(ev, x, k), d);
+        x = ear_destroy(&ev->td, ear_tone(&ev->td, x, k), d);
         x = voice_amp(mulq15(x, g), m, i);
         if (ev->pan)
             ear_pan(out, i, x, ev->pan, off);

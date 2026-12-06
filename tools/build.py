@@ -860,6 +860,11 @@ def c2_check(syms, dis):
         if len(p) >= 5 and " F " in ln:
             sect[p[-1]] = p[-3]
     c2 = {n for n, s in sect.items() if s == ".c2"}
+    # (JIANT EAR) no second segment: its code in the Bluetooth one, between _c2bt_start and _c2bt_end (app.ld)
+    lim = {p[-1]: int(p[0], 16) for p in (ln.split() for ln in syms.splitlines()) if p and p[-1] in ("_c2bt_start", "_c2bt_end")}
+    if len(lim) == 2:
+        c2 |= {ln.split()[-1] for ln in syms.splitlines() if " F " in ln and len(ln.split()) >= 5
+               and lim["_c2bt_start"] <= int(ln.split()[0], 16) < lim["_c2bt_end"]}
     if not c2:
         return errors, notes
     ir_path = OUT / "felucca_size.ll"
@@ -932,7 +937,7 @@ def c2_check(syms, dis):
     stale = sorted(set(C2_GATES) - gates)
     if stale:
         notes.append(f"c2: C2_GATES entries that no longer call into the segment: {stale}")
-    size = sum(int(ln.split()[-2], 16) for ln in syms.splitlines() if " F " in ln and ln.split()[-3] == ".c2")
+    size = sum(int(ln.split()[-2], 16) for ln in syms.splitlines() if " F " in ln and ln.split()[-1] in c2)
     notes.append(f"c2: {len(c2)} functions ({size} B) in the second segment, none reached by an interrupt, core 1 or "
                  f"RAM code ({len(seen)} functions reached); {len(gates)} gates into it from the slot")
     return errors, notes
