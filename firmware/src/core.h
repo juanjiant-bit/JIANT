@@ -353,6 +353,7 @@ enum {                          /* global parameters */
     G_HPROG, G_HLEN, G_HEVO, G_HSKIP,   /* (V10.7.66, the owner) SCL > HARMONY: a progression every melodic sequence follows
                                  * (OFF, gen_tables.c PROG's), a chord's length (1/4 .. 4 BARS), EVOLVE (its substitutions,
                                  * %), the track that does not follow (NONE, T1..T6) (seq.c hm_shift; project.c: block 'HM') */
+    G_EBANK,                    /* (JIANT EAR) the factory samples' bank (smp.c smp_bank_pick; SAVE > TOOLS; project.c 'E' 'B') */
     G_COUNT
 };
 #define G_SL_N (G_SLP15 + 1 - G_SLMODE)     /* the SLICER's globals (stored together: project.c, song_chain.c) */

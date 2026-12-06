@@ -289,9 +289,10 @@ static void test_codec(void)
             ok &= smp[k].fr > 0 && smp[k].fr % SMP_BLK == 0 && smp[k].fr <= SMP_MAXFR && smp[k].sh < 3 &&
                   (smp[k].fmt == SMP_ULAW || smp[k].d[2] <= 88);
         check("slots: sixteen factory samples, whole blocks, < 65536 frames", ok);
-        for (ok = 1, k = 0; k < 8u; k++)
-            ok &= smp[k].fmt == SMP_ULAW;
-        check("slots: the kit (1..8) 8-bit mu-law", ok);
+        for (ok = 1, k = 0; k < EAR_NFACT; k++)      /* (TOM, PERC: ADPCM, for the room) */
+            if (k % SMP_N < 5u || k % SMP_N == 6u)
+                ok &= EAR_FACT[k].fmt == SMP_ULAW;
+        check("slots: every bank's hits (KICK..OHAT, RIM) 8-bit mu-law", ok);
         check("slots: the arena empty at power-on, LIVE the 17th", smp_top == 0 && smp[SMP_LIVE].fr == SMP_LIVE_BLK * 32u);
     }
 }
@@ -651,6 +652,32 @@ static void spec_dump(const char *path)
     fclose(f);
 }
 
+/* (the factory's BANKs) TOOLS > BANK swaps the slots that hold the factory's sounds, never a recorded one; the song
+ * keeps it (storage_test.c) */
+static void test_ebank(void)
+{
+    uint32_t k, ok = 1;
+    tracks_init();
+    memset(nor, 0xFF, sizeof nor);
+    smp_init();
+    song.g[G_EBANK] = 0;
+    smp_poll();
+    for (k = 0; k < SMP_N; k++)
+        ok &= smp[k].d == EAR_SMP + EAR_FACT[k].off;
+    check("ebank: bank 1 at power-on", ok && EAR_NBANK >= 2u);
+    rec_one(3, 1);
+    song.g[G_EBANK] = 1;
+    smp_poll();
+    for (ok = 1, k = 0; k < SMP_N; k++)
+        if (k != 3u)
+            ok &= smp[k].d == EAR_SMP + EAR_FACT[SMP_N + k].off && smp[k].fr == EAR_FACT[SMP_N + k].fr;
+    check("ebank: BANK 2: the factory's slots from bank 2", ok);
+    check("ebank: a recorded slot kept", smp[3].user && smp_in_arena(&smp[3]));
+    song.g[G_EBANK] = 0;
+    smp_poll();
+    check("ebank: back to bank 1", smp[0].d == EAR_SMP + EAR_FACT[0].off && smp[3].user);
+}
+
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : 0;
@@ -664,6 +691,7 @@ int main(int argc, char **argv)
     test_bank();
     test_song();
     test_shape();
+    test_ebank();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));
     printf("ear: %s\n", bad ? "FAILED" : "all ok");

@@ -655,6 +655,7 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->gt, sizeof q->gt);         /* (V10.8.44) GATE */
     n = proj_blk(0, n, 0, q->ott, sizeof q->ott);       /* (V10.8.71) OTT */
     n = proj_blk(0, proj_mu_blk(0, n), 0, q->cln, sizeof q->cln);   /* (V10.8.75) MATH USER; (V10.8.79) CLAY's lines */
+    n += q->g[G_EBANK] ? 3u : 0u;                       /* (JIANT EAR) the samples' BANK */
     return proj_blk(0, n, 0, q->ge, sizeof q->ge);      /* (V10.8.89) GLOBAL ENVELOPE */
 }
 static int proj_split_ok(const uint8_t *s)
@@ -858,7 +859,10 @@ static int proj_pack(project_store_t *out, const project_t *q)
                                                          * firmware stops before it) */
     pos = proj_mu_blk(b, pos);                          /* (V10.8.75) MATH USER's formulas (the last) */
     pos = proj_blk(b, pos, PB('C', 'K'), q->cln, sizeof q->cln);   /* (V10.8.79) DRONE CLAY's lines */
-    pos = proj_blk(b, pos, PB('G', 'E'), q->ge, sizeof q->ge);   /* (V10.8.89) GLOBAL ENVELOPE (the last) */
+    pos = proj_blk(b, pos, PB('G', 'E'), q->ge, sizeof q->ge);   /* (V10.8.89) GLOBAL ENVELOPE */
+    if (q->g[G_EBANK]) {                                /* (JIANT EAR) the samples' BANK, when not the first (the last) */
+        b[pos++] = 'E'; b[pos++] = 'B'; b[pos++] = (uint8_t)q->g[G_EBANK];
+    }
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1238,6 +1242,11 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     pos = proj_get(q->cln, b, pos, room, PB('C', 'K'), sizeof q->cln);
     memset(q->ge, 0, sizeof q->ge);                     /* (V10.8.89) GLOBAL ENVELOPE: as saved, else OFF */
     pos = proj_get(q->ge, b, pos, room, PB('G', 'E'), sizeof q->ge);
+    q->g[G_EBANK] = 0;                                  /* (JIANT EAR) the samples' BANK: as saved, else the first */
+    if (proj_at(b, pos, room, 3u, PB('E', 'B'))) {
+        q->g[G_EBANK] = (int16_t)(b[pos + 2u] < EAR_NBANK ? b[pos + 2u] : 0u);
+        pos += 3u;
+    }
     proj_new_tracks(q, nt);                             /* (a FUNC of fewer tracks: the rest at power-on) */
     for (t = nt; t < NTRK; t++)
         memset(q->fm6[t], 0, FM6_PACKED);

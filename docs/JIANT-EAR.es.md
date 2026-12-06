@@ -359,6 +359,62 @@ KIT, MORPH y SHAPE dibujan el espectro del sample del último pad tocado (`ui_lz
 - **Valores por pad:** hoy SHAPE vale para todo el kit; por pad necesita lugar en el proyecto (los bytes `dx[8]` sin uso son candidatos).
 - **TRANS desde otro slot** (el ataque de un sample sobre el cuerpo de otro): beta 2, junto al MORPH espectral.
 
+## 0.5 Bancos de fábrica con tus samples: HARD e IDM (2026-12-06)
+
+Los 16 slots de fábrica ya no son sintéticos: salen de tus referencias (`referencias.zip`: A01 drone ambient,
+A02 breakcore, A03 gabber, A04 IDM; 22.05 kHz). Hay **dos bancos de 16**, y se elige cuál suena:
+
+- **SAVE > TOOLS > BANK:** HARD / IDM. Cambia al instante los slots que tienen el sample de fábrica. Un slot
+  grabado (o guardado en el banco del usuario) **no se toca**.
+- **Se guarda con la canción:** cada song recuerda su BANK. Una song vieja, o una en HARD, no gasta bytes.
+
+| slot | HARD (gabber, breakcore) | IDM (idm, breakcore) |
+| --- | --- | --- |
+| 1-5 | KICK SNARE CLAP CHAT OHAT | KICK SNARE CLAP CHAT OHAT |
+| 6-8 | TOM RIM PERC | TOM RIM GLITCH |
+| 9-13 | STAB DRONE LEAD BASS BELL | KEYS PAD VOX BASS BELL |
+| 14-16 | AIR BREAK (un compás a 161 BPM) NOISE | AIR BREAK (un compás a 199 BPM) NOISE |
+
+### Cómo se procesaron
+
+- **Corte:** onsets por flujo espectral, 4 ms antes del golpe. Cada candidato (983) se describe por bandas,
+  centroide, planitud, pitch y ataque, y se elige el mejor por categoría (el más limpio antes del golpe siguiente).
+  Los tonales salen de ventanas de pitch estable, y su ROOT es el pitch medido. AIR se elige por energía después de un
+  pasa-altos. BREAK es un compás entero al tempo detectado.
+- **Para el espacio:** se recorta el silencio del principio, se limita el largo por categoría, fade de salida y pico a
+  -1 dB.
+  - Los golpes (KICK..OHAT, RIM) van en µ-law 8 bit a 22 kHz, por el ataque.
+  - TOM, PERC y los tonales van en ADPCM 4 bit a 22 kHz.
+  - DRONE, PAD, AIR, BASS y BREAK van en ADPCM a 11 kHz.
+  - Nada a 44 kHz: las fuentes son de 22 kHz.
+- **Total:** 32 slots, 153620 B (12 µ-law, 20 ADPCM). El peor error de codificación es -31.3 dBFS.
+- **Rehacerlos:**
+  - Las fuentes van en `assets/ear/bankN/KK.wav`.
+  - La lista va en `assets/ear/banks.txt`: `bank N NOMBRE`, y por slot `B K NOMBRE SH ROOT U|A`.
+  - `tools/gen_ear_samples.py` los codifica en el build. Si no hay `banks.txt`, vuelve el banco sintético.
+
+### Números (medidos, `./build.sh`)
+
+| | antes | con los 2 bancos |
+| --- | --- | --- |
+| imagen | 559472 B | 578184 B de 584336 (6152 B libres) |
+| RAM .data+.bss | 94844 B | 94876 B (+32: el banco elegido) |
+| pool spare | 8576 B | 8576 B |
+
+Un tercer banco no entra en la imagen sin sacar algo (ver la lista de aligeramiento).
+
+### Tests (`tests/ear_test.c test_ebank`)
+
+Comprueban:
+
+- el banco 1 al encender;
+- BANK 2 cambia los slots de fábrica;
+- el slot grabado se queda;
+- volver al banco 1;
+- que en todos los bancos los golpes (KICK..OHAT, RIM) estén en µ-law.
+
+La ida y vuelta de la song (`'E' 'B'`) se revisó a mano: `project_test` no compila en esta rama desde antes.
+
 ## 1. La idea en una línea
 
 Un FM-1 que **escucha**: graba por la entrada USB que ya existe (IN+OUT desde la compu o el teléfono, o una

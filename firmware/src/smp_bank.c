@@ -187,6 +187,7 @@ static void smp_poll(void)
     if (smp_rec_take())
         ui_message("REC DONE");
     spec_poll();                                        /* (the shaping's picture: a moment of its slot) */
+    smp_bank_pick((uint32_t)song.g[G_EBANK]);           /* (SAVE > TOOLS > BANK, or a song's own) */
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         const engine_t *e = ENGINES[eng_idx(t->eng_req)];

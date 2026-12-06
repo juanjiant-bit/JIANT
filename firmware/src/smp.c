@@ -190,18 +190,38 @@ static void senc_put(senc_t *e, int32_t x)
 }
 
 /* ------------------------------------------------------------------------------------------ the slots --- */
-static void smp_factory(uint32_t k)                     /* slot k as it came */
+/* (the factory's BANKs: EAR_NBANK sets of SMP_N, tools/gen_ear_samples.py; G_EBANK picks one, smp_bank_pick) */
+static uint8_t smp_fbank;                                /* the bank the factory's slots come from now */
+static void smp_factory(uint32_t k)                     /* slot k as it came (from the bank picked) */
 {
     smp_t *s = &smp[k];
-    s->d = EAR_SMP + EAR_FACT[k].off;
-    s->fr = EAR_FACT[k].fr;
-    s->sh = EAR_FACT[k].sh;
-    s->root = EAR_FACT[k].root;
-    s->fmt = EAR_FACT[k].fmt;
+    uint32_t f = (smp_fbank % EAR_NBANK) * SMP_N + k;
+    s->d = EAR_SMP + EAR_FACT[f].off;
+    s->fr = EAR_FACT[f].fr;
+    s->sh = EAR_FACT[f].sh;
+    s->root = EAR_FACT[f].root;
+    s->fmt = EAR_FACT[f].fmt;
     s->user = 0;
     s->saved = 0;
-    str_cpy(s->nm, EAR_FACT[k].nm, sizeof s->nm);
+    str_cpy(s->nm, EAR_FACT[f].nm, sizeof s->nm);
 }
+/* bank b's sounds into every slot that holds no recording (main loop; the audio's interrupt off around each slot, so a
+ * voice reads one sound or the other, never half of each) */
+static void smp_bank_pick(uint32_t b)
+{
+    uint32_t k;
+    b %= EAR_NBANK;
+    if (b == smp_fbank)
+        return;
+    smp_fbank = (uint8_t)b;
+    for (k = 0; k < SMP_N; k++)
+        if (!smp[k].user) {
+            fm1_irq_off();
+            smp_factory(k);
+            fm1_irq_on();
+        }
+}
+_Static_assert(EAR_NFACT == EAR_NBANK * SMP_N, "the factory: whole banks of SMP_N");
 static void smp_init(void)
 {
     uint32_t k;
