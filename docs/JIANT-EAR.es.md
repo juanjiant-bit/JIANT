@@ -882,3 +882,32 @@ sólo cuando cambia lo que muestran:
 Colores por sala: HOME y mezcla crema, EDIT cobalto, ENV rojo, LFO negro con verde, FX negro, SEQ amarillo, SCL
 verde, ARP lila, SAVE rosa, menú negro. La letra es Inter ExtraBold/Black redondeada (10 y 14 px). Ya no hay pie de
 página.
+
+### 0.12 Igual a la referencia; proyectos y sistema rediseñados
+
+- **HOME:** las pelotas de las pistas con las posiciones y tamaños de la maqueta, desde la fila 26 (sin pestañas). Las
+  perillas son la mezcla de la pista elegida: LEVEL, PAN, DELAY y SPACE.
+- **Perillas:** sólo el valor (sin unidades; «-4», «C» para el centro), en letra chica cuando tiene cuatro letras o
+  más; los nombres completos (ATTACK, DECAY, SUSTAIN, RELEASE, DELAY, SPACE, CHORUS).
+- **Pestañas:**
+  - SEQ: STEP, EUCLID, FUGUE, AUTO.
+  - FX: SENDS, DIST, DELAY, SPACE, MASTER.
+  - LFO: LFO, MOD, MOD SEQ.
+  - ENV: AMP, DEST.
+  - GLO: MIX, SENDS, SYSTEM.
+  - SAVE: PROJECT, SOUND, TOOLS.
+  - Todas las salas abren en su primera página.
+  - Salen de la navegación: PADS, BUSES, SLICER, PUNCH IN, AUTO PAN, OTT, STEP FX, LYRIC STEP y DRONE CLAY.
+- **FX › SENDS:** las perillas en el orden de la maqueta: DIST, DELAY, SPACE, CHORUS.
+- **EDIT con GRAIN:** sala amarilla.
+- **SAVE › PROJECT:**
+  - los ocho proyectos como pelotas sobre las columnas de las perillas, llenas si tienen música;
+  - debajo de cada uno, cuatro puntos para sus partes A–D;
+  - el proyecto abierto lleva un aro y el elegido un aro punteado.
+- **SAVE › PART SLOTS:**
+  - las cuatro partes A–D como pelotas grandes;
+  - debajo, el arreglo como píldoras del color de cada parte.
+- **SAVE › SOUND:** el preset elegido en grande y los 32 lugares como puntos. La biblioteca es una lista de píldoras.
+- **GLO › SYSTEM › GLOBAL:** el tempo como una pelota grande que rebota con el pulso; SWING, CLOCK y TUNE al lado.
+- **Las demás páginas de valores** (SYSTEM, TOOLS, DIST, DELAY, SPACE, MASTER, DEST, ARP…): cuatro filas, cada una con
+  el nombre, el valor y una píldora que se llena hasta él, con la pelota de la perilla en la punta.

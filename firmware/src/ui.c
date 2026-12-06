@@ -1944,6 +1944,10 @@ static const param_desc_t *home_param(uint32_t k, int16_t **vp)
         *vp = (home_vis() ? vis_v : life_v) + (k & 3u);
         return (home_vis() ? VIS_DESC : LIFE_DESC) + (k & 3u);
     }
+    if (!ui.hlv && !ui.hset[0]) {                      /* (JIANT EAR) TRACKS: the track's mix, as the mock-up's */
+        static const uint8_t MIX_ID[4] = {P_LEVEL, P_PAN, P_DLY, P_REV};
+        id = MIX_ID[k & 3u];
+    }
     *vp = &TSEL->p[id];
     return track_desc(TSEL, id);
 }

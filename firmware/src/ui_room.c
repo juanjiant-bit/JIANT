@@ -6,7 +6,7 @@
  * the ground, the text, the theme (values, curves, the balls) and the accent (the one active thing), the rest blended
  * as JIANT's were (gen_ui_palettes.py derive); a room changed: the whole screen drawn again. Flat colours: no thermal
  * ramp on the values (ui_graph.c heat_on). The tracks' six colours (ui.c TRK_COL) the look's too. */
-enum { RM_HOME, RM_EDIT, RM_ENV, RM_LFO, RM_FX, RM_SEQ, RM_SCL, RM_ARP, RM_GLO, RM_SAVE, RM_MENU, RM_N };
+enum { RM_HOME, RM_EDIT, RM_ENV, RM_LFO, RM_FX, RM_SEQ, RM_SCL, RM_ARP, RM_GLO, RM_SAVE, RM_MENU, RM_GRAIN, RM_GEN, RM_N };
 #define RM_CREAM 0xF77Bu                                /* #f2ecdc */
 #define RM_COBALT 0x19FFu                               /* #1f3cff */
 #define RM_RED 0xF9E5u                                  /* #ff3d2e */
@@ -30,6 +30,8 @@ static const uint16_t ROOM[RM_N][8] = {
     [RM_GLO] = {RM_CREAM, RM_BLACK, RM_BLACK, RM_COBALT,   RM_SKY, RM_BLACK, RM_BLACK, RM_BLACK},
     [RM_SAVE] = {RM_PINK, RM_BLACK, RM_BLACK, RM_COBALT,   RM_BLACK, RM_BLACK, RM_BLACK, RM_COBALT},
     [RM_MENU] = {RM_BLACK, RM_CREAM, RM_YEL, RM_PINK,      RM_YEL, RM_CREAM, RM_CREAM, RM_PINK},
+    [RM_GRAIN] = {RM_YEL, RM_BLACK, RM_BLACK, RM_RED,      RM_BLACK, RM_RED, RM_BLACK, RM_COBALT},   /* EDIT on a GRAIN track */
+    [RM_GEN] = {RM_PINK, RM_BLACK, RM_BLACK, RM_COBALT,    RM_BLACK, RM_BLACK, RM_BLACK, RM_CREAM},
 };
 static uint8_t room_now = 0xFF;
 static uint16_t room_k[4];
@@ -42,6 +44,8 @@ static uint32_t room_of(void)
         return RM_MENU;
     if (ui.home)
         return RM_HOME;
+    if (cur_page()->fam == FAM_EDIT && trk_engp(TSEL) == &ENG_GRAIN)
+        return RM_GRAIN;
     return FAM_ROOM[cur_page()->fam % FAM_COUNT];
 }
 static int room_light(void) { return room_now < RM_N && (ROOM[room_now][0] == RM_CREAM || ROOM[room_now][0] == RM_YEL ||
