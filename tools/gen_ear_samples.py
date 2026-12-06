@@ -8,10 +8,17 @@ tonal and textures (KEYS PAD VOX BASS BELL AIR BREAK METAL). Each is synthesized
 here), or read from assets/ear/NN.wav when that file exists (NN = 01..16; 16-bit PCM, mono or stereo, any rate: mixed to
 mono, resampled linearly to the slot's rate, cut to its length cap).
 
-The format (smp.c adp_*): IMA-ADPCM in blocks of 32 frames, 20 bytes a block (5 bits a frame): int16 the block's first
-frame exactly, uint8 the step index, a spare byte, then 31 nibbles (frame k -> k + 1, low nibble first). A block decodes
-on its own: any frame is at most 31 steps from its block's head, a reader jumps anywhere. A slot plays at FS >> sh
-(sh 0 44.1 kHz, 1 22.05 kHz, 2 11.025 kHz); its root is the MIDI note at which it plays as recorded.
+Two formats, a slot each (smp.c, docs/JIANT-EAR.es.md 0.2):
+- 'U' 8-bit mu-law (G.711, smp.c ulaw_*): a byte a frame, ~38 dB at any level; the kit and VOX (the noisy, bright sounds
+  IMA-ADPCM blurs most).
+- 'A' IMA-ADPCM in blocks of 32 frames, 20 bytes a block (5 bits a frame): int16 the block's first frame exactly, uint8
+  the step index, a spare byte, then 31 nibbles (frame k -> k + 1, low nibble first). A block decodes on its own: any
+  frame is at most 31 steps from its block's head. The encoder here searches: each block's starting step index among
+  a few (the decoder takes any), each nibble with a frame of lookahead (+2..9 dB over the plain greedy one, the decoder
+  the same).
+A slot plays at FS >> sh (sh 0 44.1 kHz, 1 22.05 kHz, 2 11.025 kHz); its root is the MIDI note at which it plays as
+recorded. The search is slow (~30 s): the header is kept while this file, the assets and EAR_SMP_SCALE stay the same
+(its .stamp beside it).
 """
 import math
 import random
@@ -49,27 +56,55 @@ def adp_step(pred, idx, n):
     return pred, idx
 
 
+def adp_block(x, b, idx, look):
+    """block b coded from step index idx: (the frames decoded, the index after, the squared error)"""
+    pred, out, err = x[b], [x[b]], 0
+    for k in range(1, BLK):
+        t, t2, best = x[b + k], x[b + k + 1] if look and k + 1 < BLK else None, None
+        for n in range(16):
+            p2, i2 = adp_step(pred, idx, n)
+            e = (p2 - t) ** 2
+            if t2 is not None:
+                e += min((adp_step(p2, i2, m)[0] - t2) ** 2 for m in range(16))
+            if best is None or e < best[0]:
+                best = (e, n, p2, i2)
+        _, n, pred, idx = best
+        out.append(n)
+        err += (pred - t) ** 2
+    return out, idx, err
+
+
 def adp_encode(x):
-    """frames (ints, a multiple of BLK long) -> the blocks; the encoder walks the decoder's own steps"""
+    """frames (ints, a multiple of BLK long) -> the blocks"""
     out = bytearray()
     idx = 0
     for b in range(0, len(x), BLK):
-        pred = x[b]
-        out += struct.pack("<hBB", pred, idx, 0)
-        nib = []
-        for k in range(1, BLK):
-            best = None
-            for n in range(16):                       # (exhaustive: the nibble that lands nearest, the index kept sane)
-                p2, i2 = adp_step(pred, idx, n)
-                e = abs(p2 - x[b + k])
-                if best is None or e < best[0]:
-                    best = (e, n, p2, i2)
-            _, n, pred, idx = best
-            nib.append(n)
-        nib.append(0)
+        d = sum(abs(x[b + k] - x[b + k - 1]) for k in range(1, BLK)) / (BLK - 1)
+        ideal = min(range(89), key=lambda i: abs(STEP[i] - d * 1.2)) if d else 0
+        cand = {idx, ideal, max(0, idx - 8), min(88, idx + 8)}
+        start = min(cand, key=lambda i: adp_block(x, b, i, False)[2])
+        nib, nidx, _ = adp_block(x, b, start, True)
+        out += struct.pack("<hBB", x[b], start, 0)
+        nib = nib[1:] + [0]
         for k in range(0, BLK, 2):
             out.append(nib[k] | nib[k + 1] << 4)
+        idx = nidx
     return bytes(out)
+
+
+# 8-bit mu-law, G.711 (smp.c ulaw_enc / EAR_ULAW)
+def ulaw_enc(x):
+    sign = 0x80 if x < 0 else 0
+    x = min(32635, -x if x < 0 else x) + 0x84
+    e = max(0, min(7, x.bit_length() - 8))
+    return ~(sign | e << 4 | (x >> (e + 3)) & 15) & 0xFF
+
+
+def ulaw_dec(u):
+    u = ~u & 0xFF
+    e, m = u >> 4 & 7, u & 15
+    x = ((m << 3) + 0x84 << e) - 0x84
+    return -x if u & 0x80 else x
 
 
 def adp_decode(d):
@@ -288,6 +323,9 @@ def s_metal(fs, n):
     return out
 
 
+ULAW = {"KICK", "SNARE", "CLAP", "CHAT", "OHAT", "TOM", "RIM", "COWB", "VOX"}   # (the rest: IMA-ADPCM)
+
+
 def mix_into(dst, src, at, g=1.0):
     for i, v in enumerate(src):
         if at + i < len(dst):
@@ -350,6 +388,15 @@ SCALE = float(__import__("os").environ.get("EAR_SMP_SCALE", "1"))   # (a lighter
 
 
 def main(path):
+    import hashlib
+    h = hashlib.sha256(Path(__file__).read_bytes() + str(SCALE).encode())
+    assets_dir = Path(__file__).resolve().parent.parent / "assets" / "ear"
+    for f in sorted(assets_dir.glob("*.wav")) if assets_dir.exists() else []:
+        h.update(f.name.encode() + f.read_bytes())
+    stamp = Path(str(path) + ".stamp")
+    if Path(path).exists() and stamp.exists() and stamp.read_text() == h.hexdigest():
+        print("ear samples: unchanged")
+        return
     assets = Path(__file__).resolve().parent.parent / "assets" / "ear"
     data = bytearray()
     rows = []
@@ -365,10 +412,11 @@ def main(path):
         fade = min(64, n)                             # (the last frames to 0: no click at the end)
         for k in range(fade):
             q[n - 1 - k] = q[n - 1 - k] * k // fade
-        enc = adp_encode(q)
-        dec = adp_decode(enc)
+        fmt = 1 if nm in ULAW else 0
+        enc = bytes(ulaw_enc(v) for v in q) if fmt else adp_encode(q)
+        dec = [ulaw_dec(u) for u in enc] if fmt else adp_decode(enc)
         err = math.sqrt(sum((a - b) ** 2 for a, b in zip(q, dec)) / n) / 32767
-        rows.append((len(data), n, sh, root, nm, err))
+        rows.append((len(data), n, sh, root, nm, err, fmt))
         data += enc
     L = ["/* generated by tools/gen_ear_samples.py: JIANT EAR's factory samples (smp.c) */", "#pragma once",
          "#include <stdint.h>", f"#define EAR_NFACT {len(rows)}u", f"#define EAR_SMP_BYTES {len(data)}u",
@@ -376,13 +424,20 @@ def main(path):
     for i in range(0, len(data), 24):
         L.append("    " + ",".join(str(b) for b in data[i:i + 24]) + ",")
     L.append("};")
-    L.append("static const struct { uint32_t off; uint16_t fr; uint8_t sh, root; char nm[8]; } EAR_FACT[EAR_NFACT] = {")
-    for off, n, sh, root, nm, _ in rows:
-        L.append(f'    {{{off}u, {n}u, {sh}u, {root}u, "{nm}"}},')
+    L.append("static const struct { uint32_t off; uint16_t fr; uint8_t sh, root, fmt; char nm[7]; } EAR_FACT[EAR_NFACT] = {")
+    for off, n, sh, root, nm, _, fmt in rows:
+        L.append(f'    {{{off}u, {n}u, {sh}u, {root}u, {fmt}u, "{nm}"}},')
+    L.append("};")
+    L.append("static const int16_t EAR_ULAW[256] = {")   # (smp.c: the mu-law byte -> the frame)
+    for i in range(0, 256, 16):
+        L.append("    " + ",".join(str(ulaw_dec(u)) for u in range(i, i + 16)) + ",")
     L.append("};")
     Path(path).write_text("\n".join(L) + "\n")
     worst = max(r[5] for r in rows)
-    print(f"ear samples: {len(rows)} slots, {len(data)} B of flash, worst ADPCM error {20 * math.log10(worst):.1f} dBFS")
+    nu = sum(r[6] for r in rows)
+    print(f"ear samples: {len(rows)} slots ({nu} mu-law, {len(rows) - nu} ADPCM), {len(data)} B of flash, "
+          f"worst error {20 * math.log10(worst):.1f} dBFS")
+    stamp.write_text(h.hexdigest())
 
 
 if __name__ == "__main__":

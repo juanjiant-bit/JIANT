@@ -15,8 +15,8 @@
  */
 #define ED_BK_SONG 40u                /* (JIANT) the first song section's id */
 static const uint8_t ED_BK_IDS[11 + NSONG * 4u] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
-    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63};
-_Static_assert(NSONG == 6u && sizeof(song_index_t) <= sizeof proj_wire_u.raw, "the songs' ids, the index staged");
+    40, 41, 42, 43};                  /* (JIANT EAR: one song, its sections; 44..63 refused as 64..71 are) */
+_Static_assert(NSONG == 1u && sizeof(song_index_t) <= sizeof proj_wire_u.raw, "the songs' ids, the index staged");
 static int proj_store_len(uint32_t len);
 /* the flash object of song s's section k (storage.c: song 1 the four project slots) */
 static uint32_t ed_bk_song_obj(uint32_t s, uint32_t k) { return s ? OBJ_SONG1 + (s - 1u) * 4u + k : OBJ_PROJECT0 + k; }

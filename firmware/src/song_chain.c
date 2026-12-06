@@ -23,8 +23,9 @@ static chain_config_t chain_config;           /* the current song's rows */
 #define dice_secs (chain_config.rsv[1])       /* (JIANT 0.6.81) the sections DICE ALL / GEN wrote (bit s); (gen6c) kept with
                                               * the song's rows in flash: after a power cycle GEN's FORM writes them again
                                               * (in RAM they were lost, and every section looked the player's) */
-#define NSONG 6u                              /* songs: four sections each (storage.c: where they are kept). (V10.6p) 8
-                                              * before: 7 and 8's flash is the drum sample bank's now (storage.c FL_SAMPLES) */
+#define NSONG 1u                              /* songs: four sections each (storage.c: where they are kept). (V10.6p) 8
+                                              * before: 7 and 8's flash is the drum sample bank's now (storage.c FL_SAMPLES).
+                                              * (JIANT EAR) one: songs 2..6's flash is the sample bank's (smp_bank.c) */
 #define NSONG_IDX 8u                          /* (V10.6p) the index's room, as before: its layout (flash, backups) kept;
                                               * rows 7, 8 unused, kept valid for an older firmware's restore */
 #define SONG_MODE_TAG 0xA0u                    /* chain.rsv[2]: saved LOOP/SONG mode, old files have zero */

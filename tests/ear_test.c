@@ -37,6 +37,44 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #include "../firmware/src/song_chain.c"
 #include "../firmware/src/seq.c"
 #include "../firmware/src/smp_rec.c"
+/* the flash bank (smp_bank.c) on a simulated NOR: erase to 0xFF, program ANDs, XIP reads it as it is */
+static uint8_t nor[0x100000];
+static uint8_t flash_ok = 1;
+static struct { uint8_t b[4096]; } proj_scratch;
+static uint32_t nor_erases;
+#define FL_STORE_OK(off, n) ((off) >= 0x97000u && (off) + (n) <= 0xE0000u)
+#define fm1_xip_ptr(off) ((const uint8_t *)nor + (off))
+static void fl_plain_window_init(void) {}
+static int st_erase(uint32_t off)
+{
+    if (off % 4096u || !FL_STORE_OK(off, 4096u)) return -8;
+    memset(nor + off, 0xFF, 4096u);
+    nor_erases++;
+    return 0;
+}
+static int st_prog(uint32_t off, const void *src, uint32_t n)
+{
+    const uint8_t *p = src;
+    uint32_t i;
+    if (!FL_STORE_OK(off, n)) return -8;
+    for (i = 0; i < n; i++) nor[off + i] &= p[i];
+    return 0;
+}
+static int st_read(uint32_t off, void *dst, uint32_t n) { memcpy(dst, nor + off, n); return 0; }
+static uint32_t st_crc32(const void *p, uint32_t n)
+{
+    const uint8_t *b = p;
+    uint32_t c = 0xFFFFFFFFu, k;
+    while (n--) {
+        c ^= *b++;
+        for (k = 0; k < 8u; k++) c = c >> 1 ^ (0xEDB88320u & -(c & 1u));
+    }
+    return ~c;
+}
+static void ui_message(const char *m) { (void)m; }
+#define FELUCCA_FLASH 1
+#include "../firmware/src/smp_bank.c"
+#undef FELUCCA_FLASH
 
 static int bad;
 static void check(const char *what, int ok)
@@ -190,8 +228,8 @@ static void silence(void)
 static void test_codec(void)
 {
     static uint8_t buf[64 * SMP_BB];
-    senc_t e = {buf, 0, 0, 0, 0};
-    smp_t s = {buf, 64 * SMP_BLK, 0, 60, 0, 0, "T"};
+    senc_t e = {buf, 0, 0, 0, 0, 0};
+    smp_t s = {.d = buf, .fr = 64 * SMP_BLK, .sh = 0, .root = 60, .fmt = SMP_ADPCM, .nm = "T"};
     srd_t r = {0};
     int32_t x[64 * SMP_BLK], worst = 0, worst_rand = 0;
     uint32_t i;
@@ -222,12 +260,35 @@ static void test_codec(void)
         int32_t a = srd_at(&q, &s, 100), b = srd_at(&q, &s, 101), m = srd_lerp(&q, &s, (100u << 16) | 0x8000u, 0);
         check("codec: srd_lerp halfway is the two frames' mean", abs(m - (a + b) / 2) <= 1);
     }
-    {   /* the factory slots: in range, whole blocks, their heads sane */
+    {   /* mu-law: a byte a frame, ~1/32 of the level at most off, read anywhere at once */
+        static uint8_t ub[64 * SMP_BLK];
+        senc_t eu = {ub, 0, 0, 0, 0, 1};
+        smp_t su = {.d = ub, .fr = 64 * SMP_BLK, .root = 60, .fmt = SMP_ULAW, .nm = "U"};
+        srd_t ru = {0};
+        int32_t wu = 0, rel = 0;
+        for (i = 0; i < 64u * SMP_BLK; i++)
+            senc_put(&eu, x[i]);
+        for (i = 0; i < 64u * SMP_BLK; i++) {
+            int32_t d = abs(srd_at(&ru, &su, (i * 7919u) % (64u * SMP_BLK)) - x[(i * 7919u) % (64u * SMP_BLK)]);
+            int32_t lv = abs(x[(i * 7919u) % (64u * SMP_BLK)]);
+            if (d > wu) wu = d;
+            if (d > 16 && d * 24 > lv) rel = 1;
+        }
+        printf("ear: mu-law worst %d\n", wu);
+        check("codec: mu-law: a byte a frame, back within 1/24 of the level, anywhere", eu.n == 64u * SMP_BLK && !rel && wu < 600);
+        check("codec: mu-law's EAR_ULAW is ulaw_enc's inverse", EAR_ULAW[ulaw_enc(1000)] > 960 && EAR_ULAW[ulaw_enc(1000)] < 1040 &&
+              EAR_ULAW[ulaw_enc(-30000)] < -29000 && abs(EAR_ULAW[ulaw_enc(0)]) <= 4);
+    }
+    {   /* the factory slots: in range, whole blocks, their heads sane; the kit 8-bit */
         uint32_t k, ok = 1;
         smp_init();
         for (k = 0; k < SMP_N; k++)
-            ok &= smp[k].fr > 0 && smp[k].fr % SMP_BLK == 0 && smp[k].fr <= SMP_MAXFR && smp[k].sh < 3 && smp[k].d[2] <= 88;
+            ok &= smp[k].fr > 0 && smp[k].fr % SMP_BLK == 0 && smp[k].fr <= SMP_MAXFR && smp[k].sh < 3 &&
+                  (smp[k].fmt == SMP_ULAW || smp[k].d[2] <= 88);
         check("slots: sixteen factory samples, whole blocks, < 65536 frames", ok);
+        for (ok = 1, k = 0; k < 8u; k++)
+            ok &= smp[k].fmt == SMP_ULAW;
+        check("slots: the kit (1..8) 8-bit mu-law", ok);
         check("slots: the arena empty at power-on, LIVE the 17th", smp_top == 0 && smp[SMP_LIVE].fr == SMP_LIVE_BLK * 32u);
     }
 }
@@ -281,9 +342,9 @@ static void test_rec(void)
     }
     check("rec: 1 bar at 120 BPM, 22 kHz: done in 2 s", srec.st == RQ_DONE);
     check("rec: the slot takes it", smp_rec_take() == 1u && smp[4].user && smp[4].sh == 1u);
-    check("rec: its length one bar (44100 frames at 22.05 kHz, whole blocks)",
-          smp[4].fr >= 44096u && smp[4].fr <= 44128u && smp[4].fr != fr0);
-    check("rec: the arena holds it", smp_top == top0 + smp[4].fr / SMP_BLK * SMP_BB);
+    check("rec: one bar at 22K 8B is 44 KB: cut to the arena (36 KB), whole blocks, and said so",
+          smp[4].fr == (SMP_ARENA & ~(SMP_BLK - 1u)) && srec_cut);
+    check("rec: 22K 8B: mu-law, the arena holds it a byte a frame", smp[4].fmt == SMP_ULAW && smp_top == top0 + smp[4].fr);
     {   /* the recording plays: the saw back from the SAMPLER */
         uint8_t n = 60;
         preset(&trk[1], ENGI_SAMPLE, 0);
@@ -316,6 +377,76 @@ static void test_rec(void)
     }
 }
 
+static void rec_one(uint32_t k, uint32_t rate)          /* a beat from the input into slot k */
+{
+    static int32_t o[2 * CTL];
+    uint32_t b;
+    smp_rec_arm(k, RS_IN, 0, rate, 0);
+    for (b = 0; b < FS / CTL && srec.st != RQ_DONE; b++) {
+        input_block(1);
+        mix_block(o, CTL);
+        smp_tap(o, CTL);
+    }
+    smp_rec_take();
+}
+static uint32_t slot_sum(uint32_t k)                    /* its frames, decoded, summed (a fingerprint) */
+{
+    srd_t r = {0};
+    uint32_t i, h = 0;
+    for (i = 0; i < smp[k].fr; i++)
+        h = h * 31u + (uint32_t)srd_at(&r, &smp[k], i);
+    return h;
+}
+static void test_bank(void)
+{
+    uint32_t h6, h9, h4;
+    tracks_init();
+    smp_init();
+    song.g[G_BPM] = 120;
+    preset(&trk[0], ENGI_INPUT, 0);
+    memset(nor, 0xFF, sizeof nor);
+    smp_bank_load();
+    check("bank: an empty flash: nothing loaded", !smp[4].user);
+    rec_one(4, 1);                                     /* 22K 8B */
+    rec_one(6, 4);                                     /* 22K 4B */
+    check("bank: 22K 4B: ADPCM, half the bytes of 8B", smp[6].fmt == SMP_ADPCM && smp[4].fmt == SMP_ULAW &&
+          smp_bytes(&smp[6]) * 3u < smp_bytes(&smp[4]) * 2u && smp[4].fr == smp[6].fr);
+    h4 = slot_sum(4);
+    h6 = slot_sum(6);
+    check("bank: SAVE", smp_bank_save() == 0);
+    check("bank: the saved slots play from the flash, the arena empty", smp[4].saved && smp[6].saved &&
+          smp[4].d == nor + SB_DATA && smp[6].d > smp[4].d && smp_top == 0 && !smp_in_arena(&smp[6]));
+    check("bank: their frames as recorded", slot_sum(4) == h4 && slot_sum(6) == h6);
+    rec_one(9, 0);                                     /* 44K 8B */
+    h9 = slot_sum(9);
+    smp_free(4);                                       /* RESET a saved one: the factory's at once */
+    check("bank: RESET of a saved slot: its factory sample back", !smp[4].user && smp[4].fmt == SMP_ULAW);
+    check("bank: SAVE again: RESET's slot dropped, the rest moved down", smp_bank_save() == 0 &&
+          smp[6].d == nor + SB_DATA && slot_sum(6) == h6 && slot_sum(9) == h9 && smp_top == 0);
+    smp_init();                                        /* power-on */
+    smp_bank_load();
+    check("bank: power-on: the saved slots back, as saved", smp[6].user && smp[9].user && !smp[4].user &&
+          slot_sum(6) == h6 && slot_sum(9) == h9 && smp[9].sh == 0u && smp[9].fmt == SMP_ULAW && smp[6].fmt == SMP_ADPCM);
+    nor[SB_DATA + 100u] ^= 0x55u;                      /* a bit gone bad: the bank refused */
+    smp_init();
+    smp_bank_load();
+    check("bank: a damaged bank: refused, the factory's", !smp[6].user && !smp[9].user);
+    {   /* full: what doesn't fit stays in the arena */
+        uint32_t k, ok = 1, h;
+        memset(nor, 0xFF, sizeof nor);
+        smp_init();
+        for (k = 0; k < 11u; k++) {                    /* a beat each at 44K 8B: 22080 B; ten fill the 220 KB */
+            rec_one(k, 0);
+            if (!smp[k].user || smp_bank_save()) ok = 0;
+        }
+        for (k = 0; k < 10u && ok; k++)
+            ok = smp[k].saved;
+        h = slot_sum(10);
+        check("bank: full: ten saved, the eleventh kept in the arena, intact", ok && smp[10].user && !smp[10].saved &&
+              smp_in_arena(&smp[10]) && smp[10].d == smp_arena && slot_sum(10) == h && sb_dir.len <= SB_SIZE);
+    }
+}
+
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : 0;
@@ -326,6 +457,7 @@ int main(int argc, char **argv)
     test_engine(dir, ENGI_GRAIN, TWO, 2, 2u * FS / CTL, 1);   /* (the input: LIVE's) */
     test_engine(dir, ENGI_INPUT, ONE, 1, 2u * FS / CTL, 1);
     test_rec();
+    test_bank();
     printf("ear: %s\n", bad ? "FAILED" : "all ok");
     return bad != 0;
 }

@@ -90,33 +90,48 @@ Esto se suma a los escenarios de §5.1.
 Cuatro motores, en el orden en que aparecen: **DRUM-S, SAMPLER, GRAIN, EXT**. Cada uno tiene 4 páginas de EDIT.
 EDIT 4 es la misma en los cuatro: **REC**.
 
-### Samples
+### Samples (formato revisado, ver §0.2)
 
-- **Formato:** IMA-ADPCM 4 bit en bloques de 32 muestras (20 B por bloque). Cada bloque se abre suelto, así que hay
-  acceso aleatorio. Cada slot tiene una frecuencia: 44.1, 22.05 u 11.025 kHz.
-- **16 slots de fábrica** (109 KB en la imagen, generados por `tools/gen_ear_samples.py`):
-  - 1–8, el kit: KICK SNARE CLAP CHAT OHAT TOM RIM COWB.
-  - 9–16: KEYS PAD VOX BASS BELL AIR BREAK METAL.
+- **Dos formatos, uno por slot:**
+  - **8 bit µ-law** (G.711): un byte por muestra, unos 38 dB de señal/ruido parejos y lectura directa de cualquier muestra.
+  - **ADPCM 4 bit:** bloques de 32 muestras (20 B), el doble de tiempo en los mismos bytes.
+- **Frecuencia por slot:** 44.1, 22.05 u 11.025 kHz.
+- **16 slots de fábrica** (135.6 KB en la imagen, `tools/gen_ear_samples.py`):
+  - 1–8, el kit, en **8 bit**: KICK SNARE CLAP CHAT OHAT TOM RIM COWB.
+  - 9–16: KEYS PAD BASS BELL AIR BREAK METAL en ADPCM, y VOX en 8 bit.
   - Un `assets/ear/NN.wav` reemplaza el slot NN.
-- **Arena de grabación:** 36 KB de RAM (≈ 1.6 s a 44.1 kHz, 3.3 s a 22 kHz, 6.6 s a 11 kHz).
-- **Ring vivo:** 10 240 muestras a 22.05 kHz (≈ 0.46 s). Es la fuente LIVE de GRAIN y de las voces de EXT.
+  - El ADPCM de fábrica sale de un codificador que busca (índice inicial por bloque y una muestra de anticipación): da entre 2 y 9 dB más que el simple, con el mismo decodificador. El resultado se guarda en caché (`.stamp`), así que tarda unos 15 s sólo cuando cambia algo.
+- **Arena de grabación:** 36 KB de RAM. Después de SAVE queda vacía otra vez.
+  - En 8 bit: 0.8 s a 44 kHz, 1.7 s a 22 kHz, 3.3 s a 11 kHz.
+  - En 4 bit: el doble.
+- **Ring vivo:** 10 240 muestras a 22.05 kHz (≈ 0.46 s) en ADPCM. Es la fuente LIVE de GRAIN y de las voces de EXT.
 
 ### REC (EDIT 4 de cualquier motor)
 
 - **SRC:** IN, MAIN o IN+MAIN. MAIN es el resample del main out.
 - **BARS:** de 1 BEAT a 8 BAR.
-- **RATE:** 44K, 22K u 11K.
+- **RATE:** 44K 8B, **22K 8B** (por defecto), 11K 8B, 44K 4B, 22K 4B, 11K 4B.
+  - Si lo pedido no entra en la arena se corta, con el aviso "CUT SHORT: TRY 4B OR 11K". Por ejemplo, 1 compás a 120 BPM en 22K 8B son 44 KB.
 - **DO:**
   - **REC:** con el secuenciador andando arranca en el compás siguiente; parado, arranca enseguida.
-  - **SAVE:** guarda la arena en el banco de flash. Sólo con el secuenciador parado, porque borrar flash silencia el
-    audio.
-  - **RESET:** devuelve el slot a su sample de fábrica y compacta la arena.
+  - **SAVE:** guarda las grabaciones en el banco de flash (sólo parado, porque borrar flash silencia el audio). Las guardadas pasan a sonar desde la flash y la arena se libera.
+  - **RESET:** vuelve el slot a su sample de fábrica. Si el slot ya estaba guardado, vuelve a aparecer al encender, salvo que se haga SAVE después.
 - **Slot destino:**
   - SAMPLER y GRAIN graban en su SLOT.
   - DRUM-S y EXT graban en su TARGET.
-  - Lo que se graba lo pueden tocar los otros motores.
-- **Banco en flash:** directorio en `0xD0000` y datos en `0xD1000..0xD7FFF` (28 KB), con CRC. Al encender se copia a
-  la arena. Nunca se reproduce desde flash, para no pasar por la caché XIP.
+- **Banco en flash** (`smp_bank.c`): `0xA0000..0xD7FFF`, **224 KB**.
+  - El directorio está en `0xA0000` y los datos en `0xA1000..` (220 KB): ≈ 10 s en 8 bit a 22 kHz, ≈ 16 s en 4 bit (5 bits reales por muestra).
+  - Los slots guardados se reproducen **directo desde la flash**, por la ventana XIP sin cifrar (de `0x93000` para arriba). Así lo hacen Sloop y el SAMPLE viejo de JIANT, y no gasta RAM.
+  - SAVE reescribe el banco:
+    - borra el directorio primero, así que un corte de luz deja el banco vacío, nunca roto;
+    - compacta los slots guardados hacia abajo, saltando los que se resetearon;
+    - agrega las grabaciones de la arena que entren, sector por sector;
+    - escribe el directorio al final, con CRC.
+  - Al encender, si el CRC no coincide, el banco se ignora.
+- **De dónde salió el lugar:**
+  - **EAR guarda una sola song** (sus 4 secciones son los 4 slots de proyecto): las songs 2 a 6 de JIANT FM eran `0xA0000..0xC7FFF`.
+  - Se apagó el **segundo segmento de código** (`FELUCCA_SEG2 0`): su código volvió a la app y su flash `0xC8000..0xCFFFF` es del banco. Las actualizaciones de EAR no traen `c2.bin`, así que el cargador no toca el banco.
+  - `0xD0000..0xD7FFF` eran las wavetables de usuario.
 
 ### Los cuatro motores
 
@@ -150,10 +165,10 @@ EDIT 4 es la misma en los cuatro: **REC**.
 
 | Región | Usado | Libre |
 | --- | ---: | ---: |
-| App (flash, XIP) | 528 320 B (incluye 109 KB de samples) | **56 016 B** |
+| App (flash, XIP) | 565 048 B (incluye 135.6 KB de samples y el código que era del segmento 2) | **19 288 B** |
 | RAM `.data+.bss` | 90 492 B | 7 812 B |
 | POOL (sobrante) | — | 8 576 B |
-| Segmento 2 (`0xC8000`) | 8 108 B | 24 660 B |
+| Banco de samples (flash) | — | **224 KB** (220 KB de datos) |
 
 **Costo:** la línea de delay bajó de 32 768 a 16 384 muestras (tiempo máximo: 0.37 s a tasa completa, 0.74 s a la mitad y 1.49 s a un cuarto), para dejar lugar a la
 arena.
@@ -166,10 +181,40 @@ cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/ear_test tests/ear_test.c -lm
 ```
 
 **Límites:**
-- El ADPCM es lo-fi.
-- La arena es chica.
-- SAVE guarda hasta 28 KB.
+- El ADPCM (lo tonal) es lo-fi.
+- La arena para grabar es de 36 KB.
+- EAR guarda una sola song.
 - Todavía no hay STATES ni subida de WAV desde Studio.
+
+## 0.2 Por qué 8 bit y 4 bit (comparación, 2026-12-06)
+
+**Qué hacen otros:**
+
+| Equipo | Formato | Memoria |
+| --- | --- | --- |
+| Sloop (el mismo FM-1) | IMA-ADPCM 4 bit, frecuencia por zona (22 kHz típico), leído directo de la flash | 4 slots de 80 KB (~7.4 s c/u a 22 kHz) |
+| Korg Volca Sample 2 | 16 bit, 31.25 kHz | 8 MB |
+| TE EP-133 K.O. II | 16 bit, 46 kHz | 64 MB |
+| TE PO-33 K.O. | 8 bit, 23.5 kHz (una sola fuente) | 40 s |
+
+Los equipos de 16 bit tienen megas. Con 1 MB de flash en total, la salida es comprimir, como las cajas de ritmo de los 80 con 8 bit logarítmico.
+
+**Medido sobre los samples de fábrica** (señal/ruido en dB):
+
+| Sample | ADPCM 4 (antes) | ADPCM 4 (codificador nuevo) | µ-law 8 bit |
+| --- | ---: | ---: | ---: |
+| hat cerrado | 11.5 | 17.1 | 37.9 |
+| snare | 15.9 | 20.3 | 37.8 |
+| VOX | 12.2 | 21.4 | 37.8 |
+| kick | 30.4 | 47.4 | 37.8 |
+| PAD | 22.6 | 30.9 | 37.7 |
+| KEYS | 40.4 | 41.5 | 37.9 |
+
+**Conclusión:**
+- El ADPCM ensucia lo ruidoso y brillante: hats, snares, voces.
+- El µ-law da ~38 dB parejos al doble de bytes. Por eso el kit va en 8 bit y lo tonal y largo en ADPCM.
+- 16 bit no se justifica: con el doble que 8 bit, el banco entero serían ~5 s a 22 kHz.
+- **Bloques de 64 muestras en el ADPCM:** se evaluó y se descartó. Ahorraría un 10 %, pero leer hacia atrás (REV, granos al revés) redecodifica desde la cabeza del bloque y duplicaría ese costo de CPU.
 
 ## 1. La idea en una línea
 

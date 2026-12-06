@@ -4,13 +4,15 @@
  *
  * SIXTEEN SLOTS, each a mono sample: the factory's (tools/gen_ear_samples.py, in the image: 1..8 the kit DRUM-S plays,
  * 9..16 tonal and textures) until something is recorded into it, then the recording (the RAM ARENA, smp_arena), until
- * RESET gives it back the factory's. SAVE writes the arena to the flash bank (smp_bank.c, 0xD1000..0xD7FFF), read back
- * into it at power-on: the recordings survive. A seventeenth, LIVE (SMP_LIVE), is a ring the input or the main out
+ * RESET gives it back the factory's. SAVE writes the recordings to the flash bank (smp_bank.c, 0xA0000..0xD7FFF, 224 KB),
+ * played from there in place (the plain XIP window) from then on, and at power-on: the recordings survive. A seventeenth, LIVE (SMP_LIVE), is a ring the input or the main out
  * runs through all the time something plays from it (GRAIN's LIVE, EXT's voices and FREEZE).
  *
- * THE FORMAT: IMA-ADPCM in blocks of 32 frames, 20 bytes a block (4 a header: the block's first frame exactly, the step
- * index; 31 nibbles), 5 bits a frame. A block decodes on its own: a reader goes anywhere in at most 31 steps from the
- * block's head (srd_at), forwards in one step a frame. A slot plays at FS >> sh (sh 0 44.1 kHz, 1 22.05, 2 11.025); its
+ * TWO FORMATS, a slot each (fmt): SMP_ULAW 8-bit mu-law (G.711: a byte a frame, ~38 dB at any level, any frame read
+ * at once: the kit, and REC's 8B rates) or SMP_ADPCM, IMA-ADPCM in blocks of 32 frames, 20 bytes a block (4 a header:
+ * the block's first frame exactly, the step index; 31 nibbles), 5 bits a frame: twice the time in the same bytes, 12..50
+ * dB (worst on noise: hats, snares, breath). A block decodes on its own: a reader goes anywhere in at most 31 steps from
+ * the block's head (srd_at), forwards in one step a frame. Both lengths are whole blocks of 32 frames. A slot plays at FS >> sh (sh 0 44.1 kHz, 1 22.05, 2 11.025); its
  * root is the note at which it plays as recorded. Positions are Q16 frames in 32 bits: a slot holds < 65536 frames.
  *
  * THE RECORDER (smp_rec_*): armed from a page (an engine's REC page: SRC BARS RATE, DO = REC), it waits for the next
@@ -24,6 +26,7 @@
 #define SMP_BLK 32u                  /* frames a block */
 #define SMP_BB 20u                   /* bytes a block */
 #define SMP_MAXFR 65504u             /* a slot's frames at most (whole blocks, < 65536) */
+enum { SMP_ADPCM, SMP_ULAW };        /* smp_t fmt */
 #ifndef SMP_ARENA
 #define SMP_ARENA 36860u             /* the RAM arena: 1843 blocks, 58976 frames (1.34 s at 44.1 kHz, 2.7 s at 22.05,
                                       * 5.3 s at 11.025): what the delay's line gave back (params.c DLY_LEN 16384) */
@@ -35,8 +38,9 @@ typedef struct {
     const uint8_t *d;                /* the blocks (the image's, or the arena's / the ring's) */
     uint16_t fr;                     /* frames (a multiple of 32; 0 = empty: silence) */
     uint8_t sh, root;                /* the rate FS >> sh; the note it plays as recorded at */
-    uint8_t user;                    /* 1 = a recording in the arena (else the factory's) */
-    uint8_t saved;                   /* 1 = as the flash bank has it */
+    uint8_t user;                    /* 1 = a recording (the arena's, or the flash bank's), else the factory's */
+    uint8_t saved;                   /* 1 = the flash bank's (d in it, through XIP) */
+    uint8_t fmt;                     /* SMP_ADPCM, SMP_ULAW */
     char nm[6];                      /* its name (the factory's, or "REC n") */
 } smp_t;
 static smp_t smp[SMP_N + 1u];
@@ -65,6 +69,17 @@ static inline __attribute__((always_inline)) void adp_dec(int32_t *pred, int32_t
     *idx = p < 0 ? 0 : p > 88 ? 88 : p;
 }
 
+/* mu-law: the byte of a frame (G.711; EAR_ULAW the way back) */
+static inline __attribute__((always_inline)) uint8_t ulaw_enc(int32_t x)
+{
+    uint32_t sign = 0, m, e = 0;
+    if (x < 0) { sign = 0x80u; x = -x; }
+    m = (uint32_t)(x > 32635 ? 32635 : x) + 0x84u;
+    while (e < 7u && m >> (e + 8u))
+        e++;
+    return (uint8_t)~(sign | e << 4 | (m >> (e + 3u) & 15u));
+}
+
 /* a reader: where it decoded up to (at: its frame, pred / idx there), and the last pair it read (ci, ca, cb) */
 typedef struct {
     uint16_t at, ci;
@@ -77,6 +92,8 @@ static int32_t srd_at(srd_t *r, const smp_t *s, uint32_t i)
     const uint8_t *b = s->d + (i >> 5) * SMP_BB;
     uint32_t a = r->at;
     int32_t p, x;
+    if (s->fmt == SMP_ULAW)
+        return EAR_ULAW[s->d[i]];
     if (!(r->ok & 1u) || i < a || (i ^ a) >= SMP_BLK) {   /* behind it, or another block: from the block's head */
         r->pred = (int16_t)(b[0] | b[1] << 8);
         r->idx = b[2];
@@ -101,6 +118,12 @@ static int32_t srd_lerp(srd_t *r, const smp_t *s, uint32_t pos, int ring)
     int32_t a, b;
     if (i >= s->fr)
         return 0;
+    if (s->fmt == SMP_ULAW) {                           /* (a byte a frame: no state) */
+        j = i + 1u < s->fr ? i + 1u : ring ? 0u : i;
+        a = EAR_ULAW[s->d[i]];
+        b = EAR_ULAW[s->d[j]];
+        return a + (((b - a) * (int32_t)((pos & 0xFFFFu) >> 1)) >> 15);
+    }
     if ((r->ok & 2u) && i == r->ci) {
         a = r->ca;
         b = r->cb;
@@ -124,16 +147,21 @@ static int32_t srd_lerp(srd_t *r, const smp_t *s, uint32_t pos, int ring)
     return a + (((b - a) * (int32_t)((pos & 0xFFFFu) >> 1)) >> 15);
 }
 
-/* an encoder: frames written (n), into blocks at d (wrap: a ring of that many blocks, 0 none) */
+/* an encoder: frames written (n), into blocks at d (wrap: a ring of that many blocks, 0 none); u: mu-law (no ring) */
 typedef struct {
     uint8_t *d;
     uint32_t n, wrap;
     int32_t pred, idx;
+    uint8_t u;
 } senc_t;
 static void senc_put(senc_t *e, int32_t x)
 {
     uint32_t k = e->n & (SMP_BLK - 1u), blk = e->n >> 5;
     uint8_t *b;
+    if (e->u) {
+        e->d[e->n++] = ulaw_enc(x);
+        return;
+    }
     if (e->wrap)
         blk %= e->wrap;
     b = e->d + blk * SMP_BB;
@@ -166,6 +194,7 @@ static void smp_factory(uint32_t k)                     /* slot k as it came */
     s->fr = EAR_FACT[k].fr;
     s->sh = EAR_FACT[k].sh;
     s->root = EAR_FACT[k].root;
+    s->fmt = EAR_FACT[k].fmt;
     s->user = 0;
     s->saved = 0;
     str_cpy(s->nm, EAR_FACT[k].nm, sizeof s->nm);
@@ -187,15 +216,24 @@ static const smp_t *smp_get(uint32_t k)                 /* (the engines: a slot 
     const smp_t *s = &smp[k <= SMP_LIVE ? k : 0u];
     return s->user && smp_busy ? 0 : s;
 }
-static uint32_t smp_bytes(const smp_t *s) { return (uint32_t)s->fr / SMP_BLK * SMP_BB; }
+static uint32_t smp_fbytes(uint32_t fr, uint32_t fmt) { return fmt == SMP_ULAW ? fr : fr / SMP_BLK * SMP_BB; }
+static uint32_t smp_bytes(const smp_t *s) { return smp_fbytes(s->fr, s->fmt); }
+static int smp_in_arena(const smp_t *s) { return s->user && s->d >= smp_arena && s->d < smp_arena + SMP_ARENA; }
 /* slot k's recording out of the arena (the ones after it moved down over it): the factory's back. Main loop, with
- * the audio's interrupt off around the move (a block of the ISR never sees half of it moved) */
+ * the audio's interrupt off around the move (a block of the ISR never sees half of it moved). The bank's (saved): the
+ * factory's back at once, the flash's copy dropped at the next SAVE (until then power-on brings it back) */
 static void smp_free(uint32_t k)
 {
     smp_t *s = &smp[k % SMP_N];
     uint32_t a, n, j;
     if (!s->user)
         return;
+    if (!smp_in_arena(s)) {
+        fm1_irq_off();
+        smp_factory(k % SMP_N);
+        fm1_irq_on();
+        return;
+    }
     a = (uint32_t)(s->d - smp_arena);
     n = smp_bytes(s);
     fm1_irq_off();
@@ -203,7 +241,7 @@ static void smp_free(uint32_t k)
     for (j = a; j + n < smp_top; j += 4u)               /* (down: a forward copy; whole blocks of 20 B, words) */
         *(uint32_t *)(void *)(smp_arena + j) = *(const uint32_t *)(const void *)(smp_arena + j + n);
     for (j = 0; j < SMP_N; j++)
-        if (smp[j].user && smp[j].d > s->d)
+        if (smp_in_arena(&smp[j]) && smp[j].d > s->d)
             smp[j].d -= n;
     smp_top -= n;
     smp_factory(k % SMP_N);
@@ -213,7 +251,7 @@ static void smp_free(uint32_t k)
 
 /* the live ring: written while something reads it (smp_live_want, set by the engines each block), held (FREEZE) while
  * smp_live_hold is */
-static senc_t slive = {smp_live_buf, 0, SMP_LIVE_BLK, 0, 0};
+static senc_t slive = {smp_live_buf, 0, SMP_LIVE_BLK, 0, 0, 0};
 static volatile uint8_t smp_live_want, smp_live_hold, smp_live_src;   /* src: 0 IN when it comes, else MST; 1 MST */
 static int32_t slive_acc;
 static uint8_t slive_ph;
