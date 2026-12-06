@@ -76,7 +76,7 @@ def main():
             vis.append((m.group(1), ir / max(1, int(m.group(2))), code(run), int(m.group(2))))
         elif trig.startswith("PAGE "):
             pages.append((trig[5:], ir / FRAMES, code(run)))
-    if not pages or not vis:
+    if not pages:
         sys.exit("vis_cost: no pages measured")
     hi = max(pages, key=lambda p: p[1])
     hc = max(pages, key=lambda p: p[2])
@@ -88,6 +88,13 @@ def main():
         bad += not ok
         print(f"vis_cost: VIS ({k}) a frame drawn ({n} of {FRAMES}): {i / 1000:.0f} k instructions ({i / hi[1] * 100:.0f} % of "
               f"the heaviest page's), {c} B of code ({c / hc[2] * 100:.0f} %)" + ("" if ok else "  OVER"))
+    if os.environ.get("VC_PAGES"):
+        for p in sorted(pages, key=lambda p: -p[1]):
+            print(f"vis_cost:   {p[0]}: {p[1] / 1000:.0f} k, {p[2]} B")
+    if not vis:
+        print("vis_cost: VIS retired (FELUCCA_VIS 0): the pages only")
+        shutil.rmtree(out, ignore_errors=True)
+        return 0
     print("vis_cost: " + ("FAILED: VIS's frame over the heaviest page's" if bad else
                           "VIS's frame within the heaviest page's (instructions and code)"))
     if os.environ.get("VC_KEEP"):

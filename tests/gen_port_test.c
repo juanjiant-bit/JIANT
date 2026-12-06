@@ -33,8 +33,10 @@ int main(void)
                      gi_v11(genre_of("IDM GLITCH") - 1u) == 13u && gi_v11(NGENRE) == 27u);
         bad += check("a random draw of a retired genre: the kept one before it", gi_pick(25u) == genre_of("BAILE FUNK") - 1u && gi_pick(14u) == genre_of("IDM GLITCH") - 1u && gi_pick(0u) == 0u && gi_pick(26u) == NGENRE - 1u);
     }
+#if FELUCCA_VIS                                         /* (v14i: VIS retired from the release; tests/visgen_test.c builds it) */
     vis_gen_set(1, NGENRE - 1u, 50); bad += check("VIS: HIP HOP stored as v1.1's 26", vis_id[2] == 27u);
     vis_gen_set(1, NGENRE, 50); bad += check("VIS: EXPLORE stored as none", vis_id[2] == VIS_GENRES + 1u);
+#endif
     {
         uint32_t rows = 0, same = 0, over = 0, still = 0, parts = 0, r, k, ft[8] = {0}, lp2 = 0, offz = 0;
         double mx = 0;

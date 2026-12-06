@@ -128,6 +128,11 @@ static __attribute__((noinline)) void gkick_of(const track_t *t, uint32_t len)  
     for (i = 0; i < len; i++) gs.kick |= (uint64_t)(t->step[i].time == ST_NOTE && (t->step[i].hit & 1u)) << i;
 }
 /* (v1.2b1) a random genre as v1.1 drew it (r over its 27): a retired one's draw the kept genre before it; its place now */
+#ifndef VIS_GENRES                                      /* (v14i: VIS retired, its recipe out; GEN's genres by v1.1's places
+                                                         * stay: vis_recipe.c's two, the same) */
+#define VIS_GONE (1u << 14 | 1u << 15 | 1u << 16 | 1u << 18 | 1u << 20 | 1u << 22 | 1u << 25)
+#define VIS_GENRES 27u
+#endif
 static __attribute__((noinline)) uint32_t gi_pick(uint32_t r)
 {
     uint32_t o = r % VIS_GENRES, n = 0, k;

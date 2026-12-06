@@ -87,7 +87,7 @@ La v1.0 (2026-11-27) es la primera versión publicada de JIANT BYTE. Lo nuevo de
 - **Web**: JIANT Studio (instalar, editar, la pantalla en grande, RADIO, grabar), el emulador que responde al editor
   entero, y un instalador más seguro (primero las advertencias, después tres pasos).
 - **Se fueron** FM6 y VOICE, que quedaban de JIANT FM. Los proyectos que los usaban cargan igual.
-- El **generador visual** (HOME › VIS) no está en esta versión: viene más adelante.
+- El **generador visual** (HOME › VIS) y el **salvapantallas** (MENÚ › PANTALLA › SAVER) no están en esta versión: su lugar en la memoria lo usan los paneles nuevos de ALIEN y HIVE. Los proyectos y ajustes guardados con ellos cargan igual (sus valores se ignoran).
 
 ### De las betas anteriores
 
