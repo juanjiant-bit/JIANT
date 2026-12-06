@@ -511,7 +511,7 @@ static __attribute__((noinline)) void dw_snare(uint32_t pt, uint32_t ln, int hit
  *          hat k 1, the open 2 (twice as long and loud)
  *   CUBE   MASTER > DUCK's law (fx.c duck_block): the gain min((t / R)^3, 1) from the kick, R 0 .. 508 ms (62: 250 ms)
  * The laws at the full rate after the pad's (a sample a step, the envelopes every 8: one divide); the state a part's */
-static struct { uint32_t kph, kci, sph, sns, mph[6]; int32_t kn, ka, sn, sx, sy, sen, sei, sc, hn[2], h1[2], h2[2], h3[2], ha[2]; } dw_lw[NPART];
+static struct { uint32_t kph, kci, sph, sns, mph[6], kr, kc; int32_t kn, ka, sn, sx, sy, sen, sei, sc, hn[2], h1[2], h2[2], h3[2], ha[2]; } dw_lw[NPART];
 static const uint16_t DW_MHZ[6] = {800, 540, 523, 370, 304, 205};
 static void dw_crv_set(const uint8_t *k) { uint32_t i; for (i = 0; i < 4u; i++) dw_crv[i] = k[i] & 127u; }
 static int dw_law_live(uint32_t pt, uint32_t ln)         /* (a law still sounding keeps its pad's voice) */
@@ -529,7 +529,12 @@ static __attribute__((noinline)) void dw_law(uint32_t pt, uint32_t ln, int hit, 
     FM1_OPAQUE(sq); FM1_OPAQUE(at);
     if (!m) return;
     if (hit) {
-        if (!ln) dw_lw[pt].kn = 0, dw_lw[pt].kph = 0, dw_lw[pt].kci = pitch_inc((uint32_t)clamp(p16, 0, 2047));
+        if (!ln) {                                       /* (v14i) PMOD 0: 1200 t, x 66.7 (as before); else the rate PMOD x 6 / 7 of
+                                                         * 1200 / s, the sweep's height x its square root, the level linear */
+            uint32_t r = (uint32_t)p16 >> 16;
+            dw_lw[pt].kr = r ? r : 42u; dw_lw[pt].kc = r ? 17067u * sq(r << 8) / 103u : 17067u;   /* (103: isqrt(42 << 8)) */
+            dw_lw[pt].kn = 0, dw_lw[pt].kph = 0, dw_lw[pt].kci = pitch_inc((uint32_t)clamp(p16 & 0xFFFF, 0, 2047));
+        }
         else if (ln == 1u) dw_lw[pt].sn = 0, dw_lw[pt].sx = dw_lw[pt].sy = 0, dw_lw[pt].sph = 0, dw_lw[pt].sns |= 1u;
         else dw_lw[pt].hn[hk] = 0;
     }
@@ -539,9 +544,9 @@ static __attribute__((noinline)) void dw_law(uint32_t pt, uint32_t ln, int hit, 
             if (kn >= L) { r = 0; }
             else {
                 if (!(kn & 7)) {
-                    uint32_t b0 = pitch_inc((uint32_t)clamp(p16, 0, 2047));
-                    dw_lw[pt].kci = b0 + (b0 / (256u + 7u * (uint32_t)kn)) * 17067u;
-                    dw_lw[pt].ka = (int32_t)sq((uint32_t)(((L - kn) << 15) / L) << 15);   /* (1 - t / L)^0.5, Q15 */
+                    uint32_t b0 = pitch_inc((uint32_t)clamp(p16 & 0xFFFF, 0, 2047)), a = (uint32_t)(((L - kn) << 15) / L);
+                    dw_lw[pt].kci = b0 + (b0 / (256u + dw_lw[pt].kr * (uint32_t)kn / 6u)) * dw_lw[pt].kc;
+                    dw_lw[pt].ka = dw_lw[pt].kr == 42u ? (int32_t)sq(a << 15) : (int32_t)a;   /* (1 - t / L)^0.5 (or linear), Q15 */
                 }
                 dw_lw[pt].kph += dw_lw[pt].kci;
                 r = at((((sine_i(dw_lw[pt].kph) * dw_lw[pt].ka) >> 15) * 39322) >> 15);   /* (x 1.2) */
@@ -820,7 +825,8 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
         void (*f)(uint32_t, uint32_t, int, int32_t, uint32_t, int32_t *, uint32_t) = dw_law;   /* (the flash's: through a
                                                          * register, the RAM code's reach) */
         FM1_OPAQUE(f);
-        f(dw_spt[MC_CPU() & 1u] % NPART, ln, hit, p16, v->sv ? v->sv : 127u, y, nf);
+        f(dw_spt[MC_CPU() & 1u] % NPART, ln, hit, p16 | (ln ? 0 : depth << 16), v->sv ? v->sv : 127u, y, nf);   /* (v14i: the
+                                                         * KICK's PMOD its SWEEP's rate, x6) */
     }
     if (((dw_snr[0] | dw_snr[2]) && ln < 2u) || (!ln && (dw_kck[0] | dw_kck[1]))) {   /* (the SNARE's body and wires, the
                                                          * kick's rattle, CLICK, DRIVE; none: as before) */

@@ -177,6 +177,8 @@ typedef struct {
     int32_t crh;                 /* .. the sample held */
     uint32_t kage;               /* (v14h) samples since the kick (the long-note rule) */
     uint32_t bage;               /* (v14h) samples since the start (BEND over a step) */
+    int32_t cg;                  /* (v14i) the cuts' gain (Q15) */
+    uint8_t cut;                 /* .. a cut's steps left */
     int8_t tpa;                  /* .. the semitones the voices sound at (TRANSP, BEND, CHROM) */
     int32_t chp;                 /* .. the chords' high-pass */
     struct { uint32_t ph, ph2, inc; int32_t benv, wenv, w1, w2; uint16_t dly, bv; } sn2;   /* the snare's body (two modes, a
@@ -949,6 +951,9 @@ static AL_SZ void al_step_ev(al_rx_t *x, const al_gen_t *g, uint32_t kind)
         if (bar == 0u && sec && e >= 4u && (x->lay & AR_KICK)) al_drum_hit(x, 8, 100, g);   /* (a section starts: the crash) */
     }
     lay = x->lay;
+    if (x->cut) { if (!--x->cut) fx_choke_open(); }     /* (v14i) the stations' cuts: GLITCH 4 / 1024 a step each, 2 .. 3 steps,
+                                                         * the FX returns with them (stopped dead, the lines cleared) */
+    else if ((g->fl2 & F2_CHOPS) && (al_hh(g->seed, (sec * 64u + bar) * 32u + stp, 0xC07u + x->occ[t]) & 1023u) < x->gl * 4u) { x->cut = (uint8_t)(2u + (stp & 1u)); fx_choke_go(); }
     al_chord(x, g, sec, bar, stp);
     AL_TRACE(x, 30u, x->croot, x->cmask | (uint32_t)x->smask << 16);
     /* the drums */
@@ -1074,8 +1079,8 @@ static __attribute__((noinline)) void al_dr_run(al_dv_t *d, uint32_t k, uint32_t
         case ADV_KICK:                                  /* a sine falling in pitch, a click */
             ph += inc; inc -= (uint32_t)((int32_t)(inc - (uint32_t)d->env2) >> 8);
             y = sine_i(ph) + (d->age + i < 40u ? ns >> 2 : 0);
-            if (drv) y = softclip(y * drv) * 3 / 4;     /* (gabber: the kick driven into a square) */
-            env -= env >> (K[2] + 1u);
+            if (drv & 255) y = softclip(y * (drv & 255)) * 3 / 4;   /* (gabber: the kick driven into a square) */
+            env -= env >> (K[2] + 1u + (uint32_t)(drv >> 8));   /* (v14i: a port's body, longer) */
             break;
         case ADV_SNARE:                                 /* a tone and noise, the noise longer */
             ph += inc; z1 += (ns - z1) >> 1;
@@ -1231,7 +1236,8 @@ static __attribute__((noinline)) void al_song(al_rx_t *x, const al_gen_t *g, uin
 {
     const uint16_t *K = AL_KIT[g->kit % 10u];
     tsvf_t fb, fc, fl;
-    uint32_t i, off = 0, k;
+    uint32_t i, off = 0, k, pt = g->fl2 & F2_CHOPS ? 2u : g->fl2 & F2_DMOD ? 1u : 0u;   /* (v14i: the ports: CHOPS' styles,
+                                                         * breakcore gabber IDM ..; DMOD's, the drones) */
     int32_t S[CTL], D[CTL], B[CTL], C[CTL], L[CTL], dm = -1, dt[4] = {0, 0, 0, 0}, sw = 32767;
     memset(S, 0, n * sizeof *S); memset(D, 0, n * sizeof *D); memset(B, 0, n * sizeof *B); memset(C, 0, n * sizeof *C); memset(L, 0, n * sizeof *L);
     if (AK_VOX(kind) || x->sg.mode) {                   /* the voice, a block at a time */
@@ -1278,8 +1284,8 @@ static __attribute__((noinline)) void al_song(al_rx_t *x, const al_gen_t *g, uin
         if (k > n - off) k = n - off;
         for (i = 0; i < ADV_N; i++)
             if (i == ADV_SNARE) al_sn_run(x, K, g->kit, D + off, k);
-            else al_dr_run(&x->dv[i], i, &x->nz, K, D + off, k, (g->fl2 & F2_GABBER) || x->mom == MO_HARD ? 5 : 0);
-        al_pv_run(&x->bass, w[0], &fb, 6, 12, 22000, 16000, B + off, k);
+            else al_dr_run(&x->dv[i], i, &x->nz, K, D + off, k, ((g->fl2 & F2_GABBER) || x->mom == MO_HARD ? 5 : 0) | (g->fl2 & F2_CHOPS ? (2u + (g->kit % 10u != 8u) + !(g->fl2 & F2_GABBER)) << 8 : 0));
+        al_pv_run(&x->bass, w[0], &fb, 6, 12, 22000, pt ? 30000 : 16000, B + off, k);   /* (v14i: the ports' sub up) */
         al_cv_run(x, g, w[1], w[3], dm, dt, &fc, C + off, k);
         al_pv_run(&x->lead, w[2], &fl, 7, 13, 26000, 0, L + off, k);
         al_pv_run(&x->arp, w[3], 0, 4, 10, 6000, 0, L + off, k);
@@ -1303,9 +1309,15 @@ static __attribute__((noinline)) void al_song(al_rx_t *x, const al_gen_t *g, uin
         int32_t d = D[i], b = B[i], c = C[i], l = L[i];
         if (AL_MUTE) { if (AL_MUTE & 1u) d = 0; if (AL_MUTE & 2u) b = 0; if (AL_MUTE & 4u) c = 0; if (AL_MUTE & 8u) l = 0; if (AL_MUTE & 16u) S[i] = 0; }
         {
-            int32_t m = (d * 3 >> 2) + b + (c * 3 >> 2) + (l * 3 >> 2);
+            int32_t m = pt == 2 ? d + (b << 1) + (c >> 2) + (l >> 2) : pt ? (d * 3 >> 2) + (b << 1) + (c >> 1) + (l * 3 >> 2) :
+                        (d * 3 >> 2) + b + (c * 3 >> 2) + (l * 3 >> 2);   /* (v14i: the ports' balance: the kick and the sub
+                                                         * up, the chords and leads down, as the approved stations) */
             if (kind == AK_VOICE) m >>= 2; else if (kind == AK_DRNVOX) m >>= 1;   /* (TALK: the song a bed under the voice) */
-            m += S[i];
+            m += pt == 2 ? S[i] >> 1 : S[i];
+            if (pt == 2) {                              /* (v14i) the stations' cuts: everything to silence for 2 .. 3 steps */
+                x->cg += x->cut ? -x->cg >> 5 : (32767 - x->cg) >> 6;
+                m = (m >> 3) * x->cg >> 12;
+            }
             if (x->cr) {                                /* (held a few samples, the low bits gone) */
                 if (++x->crc > (x->cr >> 1)) { x->crc = 0; x->crh = m & ~((1 << (4 + x->cr)) - 1); }
                 m = x->crh;
@@ -1867,6 +1879,7 @@ static AL_SZ void al_mod(track_t *t, mod_t *mp, int32_t *off)
         if (r->g.snd[2]) al_off(t, mp, off, P_CHOR, r->g.snd[2] * sp >> 6);
     }
     if (r->mv[AD_PAN]) al_off(t, mp, off, P_PAN, r->mv[AD_PAN] >> 9);
+    if (r->g.fl2 & F2_DMOD) al_off(t, mp, off, P_CHOR, 120);   /* (v14i) the drones wide (the approved drone's width) */
     {                                                   /* (v14h) the capture's SEND (DRUM-W's: BUS, AMOUNT) on the part's own */
         int32_t sn = r->cap ? 127 - r->lv[AC_SN] : 0, b = sn >> 5;
         if (b && (sn & 31)) al_off(t, mp, off, b == 1 ? P_CHOR : b == 2 ? P_DLY : P_REV, (sn & 31) * 4);   /* (x4: 0 .. 124) */
