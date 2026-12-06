@@ -23,7 +23,7 @@
 #define NENGINES 16              /* the stores' engine numbers 0..15 (engines.c ENGINES[], append-only; 0.8.3: 14 ANIMAL;
                                   * 0.9.9-snd5: STRING and ADD in the retired GRAIN's 8 and SLICE's 13; V10.54: 15 INPUT) */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
-#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - 2)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
+#define NENG_SHOWN 1u            /* (JIANT EAR) SAMPLE only. The engines one can pick: PRESETS, the EDIT layer, the editor,
                                                 * in the display order of engines.c ENGINE_ORDER (JIANT SAMPLE 4 and
                                                 * TRIO 6: retired; PHYS 9 is WAVE's now) */
 /* (JIANT 0.6.71) the second core (hal/fm1_multicore.h; fx.c mix_block hands it some synth tracks). MC_CPU(): the core
@@ -399,8 +399,7 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
  * set as DRUM first: drum_from_perc) */
 static inline int eng_gone(uint32_t e)
 {
-    return e == ENGI_SAMPLE || e == ENGI_TRIO;   /* (0.9.9-snd5: GRAIN's 8 and SLICE's 13 are STRING and ADD; 9, PHYS's,
-                                                  * WAVE's: eng_phys_old) */
+    return e != ENGI_SAMPLE;                     /* (JIANT EAR) every engine but SAMPLE: JIANT FM's, retired */
 }
 /* (WAVE) engine 9 was PHYS (retired in TONIC) and is WAVE now: a record stored before WAVE that names it is PHYS's, and
  * plays as ANALOG as before (a user preset of a layout before 4: upreset.c; a project of before PROJ_WAVE: project.c);

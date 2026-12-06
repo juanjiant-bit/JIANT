@@ -36,11 +36,9 @@ static __attribute__((noinline)) void graph_sound_lz(const track_t *t)
     /* (V10.7.15, the owner) no parameter list beside the being: the knobs' cards above say the same. SCOPE OFF (the
      * default): the creature (or the generic being) on the whole panel; SCOPE ON: the being left, the scope tall right */
     if (!ui_scope) {
-        if (!vx_draw(t, 4, 2, 232, (int32_t)cv_h - 4, -1))
-            graph_being_at(t, 120 * 16, ((int32_t)cv_h / 2) * 16, 34 * 16);
+        lvl_ring(120, (int32_t)cv_h / 2, 40, lvl_of((uint32_t)(t - trk)), trk_col((uint32_t)(t - trk)));   /* (JIANT EAR) */
     } else {
-        if (!vx_draw(t, 8, 14, 108, 112, -1))          /* (0.9.4 / 0.9.6: the engines' own creatures: ui_engvis.c) */
-            graph_being_at(t, 60 * 16, 68 * 16, 22 * 16);
+        lvl_ring(60, 68, 30, lvl_of((uint32_t)(t - trk)), trk_col((uint32_t)(t - trk)));
         cv_rect(0, 0, 4, (int32_t)cv_h, T_BG);
         cv_rect(116, 0, 60, (int32_t)cv_h, T_SURF);
         /* (V10.7.19, the owner: the users like the trace on the background) no tile behind the scope in any skin

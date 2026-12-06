@@ -27,11 +27,11 @@ static void lz_tile(int32_t x, int32_t y, int32_t w, int32_t h, int sel, uint16_
 static int32_t graph_ht = 100;
 #include "ui_organic.c"                              /* JIANT FM's organic line art (drawn by code) */
 #include "ui_gx.c"                                   /* (V10.8.53) the pictures' shared engine */
+#include "ui_level.c"                                /* (JIANT EAR) a track's level, drawn plain */
 static uint16_t heat_col(int32_t v);
 static uint16_t note_col(uint32_t n);                /* (V10.6i) ui_lzpage.c: a note's own colour */
 #include "ui_scene.c"                                /* (V10.25) SCL > SCENE: the multitimbral page */
 #include "ui_euclid.c"                               /* (V10.6) SEQ > EUCLID / MODES: the generator, its graph */
-#include "ui_fm6op.c"                                /* (0.6.10, from Felucca 1.5) EDIT > OPERATOR, OP ENV, OPERATOR 2 */
 static uint16_t heat_col(int32_t v);
 /* (0.9.5, as the 0.6.36) JIANT (thermal): a card's colour its value as heat (ratio 0..1000, -1 none); bipolar (its range
  * across 0): by the distance from the centre, cold in the middle */
@@ -65,8 +65,6 @@ static uint16_t heat_y(int32_t y, int32_t y0, int32_t y1, uint16_t c)
 {
     return y1 > y0 ? heat_col(24 + (y1 - y) * 232 / (y1 - y0)) : c;
 }
-#include "ui_being.c"                                /* (JIANT 0.5) the beings: the engine pages' creatures */
-#include "ui_engvis.c"                               /* (0.9.4) VOICE's head, ANIMAL's creature, DRUM-X's kit */
 
 /* Matches voice.c: attack is linear, decay and release are exponential
  * (env += (target - env) * k each tick, ~99 % after the set time). Time
@@ -198,81 +196,6 @@ static uint32_t vx_on_mask(const track_t *t)            /* (V10.49) the part's v
  * lyric's text from the word on (TEXT); at the right the vowel chart (F2 across, high to low; F1 down: the tongue's
  * place, as a sagittal head would show it) with the formants' dot, filled while voiced, ringed in noise; under it the
  * voicing and the noise */
-static void sing_up(char *d, const char *s, uint32_t n)
-{
-    uint32_t i;
-    for (i = 0; s[i] && i + 1u < n; i++)
-        d[i] = (char)(s[i] >= 'a' && s[i] <= 'z' ? s[i] - 32 : s[i]);
-    d[i] = 0;
-}
-static void graph_sing(const track_t *t)
-{
-    /* (0.8.7) in EDIT's lens (TONE . WORDS): no frame, the captions and chips in the 5 x 7 face as the lens panels'
-     * (ui_lzedit.c), the word in M; the vowel chart a square well at the right, the voicing and noise under it */
-    static const uint8_t VREF[5] = {PH_A, PH_E, PH_I, PH_O, PH_U};
-    const sing_t *s = sing_view(t);
-    uint32_t lang = (uint32_t)clamp(t->p[P_VLANG], 0, LG_N - 1), lyr = (uint32_t)clamp(t->p[P_VLYR], 0, LYR_N - 1), k;
-    int32_t x, cx0 = 152, cy0 = 4, cw = 80, ch = 84, nv, nn, lw = cx0 - 10 - PANEL_X0;
-    uint16_t bg = cv_bg;
-    char b[64];
-    if (!lang) {
-        cv_text_in(PANEL_X0, 44, PANEL_W, &AF_X, "LANG OFF", T_MID, bg);
-        return;
-    }
-    str_cpy(b, PN_AT(N_LANG, lang), sizeof b);
-    str_cat(b, " \xB7 ", 4);
-    str_cat(b, lyr == 0u && !lyr_get(trk_slot(t))[0] ? "W1" : PN_AT(N_LYRIC, lyr), 8);
-    if (lyr <= LYR_NW && (lyr || !lyr_get(trk_slot(t))[0])) {
-        str_cat(b, " \xB7 ", 4);
-        str_cat(b, PN_AT(N_THEME, (uint32_t)clamp(t->p[P_E1], 0, 127) >> 4), 8);
-    }
-    cv_clip_text(PANEL_X0, 6 - AF_X_CAP_Y, &AF_X, b, T_TEXT, bg, lw - 30);   /* the source */
-    fmt_int(b, s->nsy);
-    str_cat(b, " SYL", 5);
-    cv_text_r(cx0 - 10, 6 - AF_X_CAP_Y, &AF_X, b, T_DIM, bg);
-    sing_up(b, s->w[0] ? s->w : "-", sizeof b);          /* the word */
-    cv_free_text(PANEL_X0, 20, &AF_M, b, T_TEXT, bg, lw);
-    for (k = 0, x = PANEL_X0; k < s->np && k < SY_N; k++) {   /* its syllable's phonemes: chips */
-        int32_t w;
-        uint16_t f = k == s->i ? T_THEME : T_RAISE;
-        sing_up(b, PH_NAME[s->ph[k] % PH_COUNT], 4);
-        w = text_w(&AF_X, b) + 8;
-        if (x + w > cx0 - 10)
-            break;
-        cv_rect(x, 46, w, 13, f);
-        cv_text_in(x, 49 - AF_X_CAP_Y, w, &AF_X, b, k == s->i ? T_INK : k < s->i ? T_DIM : T_TEXT, f);
-        x += w + 2;
-    }
-    if (!lyr && lyr_get(trk_slot(t))[0]) {       /* the text from the word on */
-        sing_up(b, lyr_get(trk_slot(t)) + (s->to < LYR_LEN ? s->to : 0u), sizeof b);
-        cv_free_text(PANEL_X0, 68 - AF_X_CAP_Y, &AF_X, b, T_DIM, bg, lw);
-    }
-    /* the vowel chart: F2 2500 .. 600 Hz across, F1 250 .. 850 Hz down */
-    cv_rect(cx0, cy0, cw, ch, T_RAISE);
-    cv_rect(cx0 + 1, cy0 + 1, cw - 2, ch - 2, bg);
-    for (k = 0; k < 5u; k++) {
-        const phon_t *P = &PHON[VREF[k]];
-        int32_t vx = cx0 + 4 + clamp((2500 - P->f2) * (cw - 14) / 1900, 0, cw - 14);
-        int32_t vy = cy0 + 4 + clamp(((int32_t)P->f1 - 250) * (ch - 16) / 600, 0, ch - 16);
-        sing_up(b, PH_NAME[VREF[k]], 4);
-        cv_text(vx, vy - AF_X_CAP_Y, &AF_X, b, T_DIM);
-    }
-    nv = s->gv * 100 / 32767;
-    nn = (s->ga > s->gf ? s->ga : s->gf) * 100 / 32767;
-    {
-        int32_t dx = cx0 + 6 + clamp((2500 - s->f[1]) * (cw - 14) / 1900, 0, cw - 14);
-        int32_t dy = cy0 + 8 + clamp((s->f[0] - 250) * (ch - 16) / 600, 0, ch - 16);
-        uint16_t dc = nv > 8 ? T_THEME : nn > 8 ? T_ACCENT : T_DIM;   /* (plain squares: no cell for the lint) */
-        cv_rect(dx - 3, dy - 2, 7, 5, dc);
-        cv_rect(dx - 2, dy - 3, 5, 7, dc);
-    }
-    cv_text(cx0, 96 - AF_X_CAP_Y, &AF_X, "V", T_DIM);    /* the voicing, the noise */
-    cv_rect(cx0 + 10, 98, cw - 10, 3, T_RAISE);
-    cv_rect(cx0 + 10, 98, (cw - 10) * clamp(nv, 0, 100) / 100, 3, T_THEME);
-    cv_text(cx0, 108 - AF_X_CAP_Y, &AF_X, "N", T_DIM);
-    cv_rect(cx0 + 10, 110, cw - 10, 3, T_RAISE);
-    cv_rect(cx0 + 10, 110, (cw - 10) * clamp(nn, 0, 100) / 100, 3, T_ACCENT);
-}
 
 /* (V10.45) MORPH on ANALOG's PWM SYNC RING SAW3 PLS3: the wave itself over two cycles, as MORPH bends it (the user: it was
  * a ramp, MORPH's amount): PWM / PLS3 the pulses' width, SYNC the slave's ratio (1..4), RING the product of two
@@ -307,60 +230,6 @@ static BTAPP_FN void morph_wave(uint32_t mode, int32_t m)
     }
 }
 
-static __attribute__((noinline)) void graph_morph(const track_t *t)
-{
-    const int16_t *p = t->p;
-    uint32_t e = trk_eng(t), i, a0 = 0, a1 = 0;
-    int32_t px = 0, py = 0, pos, f;
-    const char *n0 = "", *n1 = "";
-    char b[24];
-    pd_t pa, pb;
-    if (ENGINES[e] == &ENG_PHASE) {
-        uint32_t dcw = (uint32_t)(p[P_E2] << 8) * 65535u / (127u << 8);
-        pos = (int32_t)(p[P_E0] & 7) * 256 + p[P_MORPH] * 768 / 127;
-        dcw = (dcw * 56000u) >> 16;
-        a0 = ((uint32_t)pos >> 8) & 7u; a1 = (a0 + 1u) & 7u;
-        pd_setup(&pa, a0, dcw); pd_setup(&pb, a1, dcw);
-        n0 = str_nth((const char *)N_PD_WAVE, a0); n1 = str_nth((const char *)N_PD_WAVE, a1);
-    } else {
-        if (p[P_E0] >= 4) {                             /* (0.6.81) PWM SYNC RING SAW3: the WAVE, what MORPH moves */
-            static const char WHAT[] = "PWM  WIDTH\0" "SYNC  RATIO\0" "RING  RATIO\0" "SAW3  SPREAD\0" "PLS3  WIDTH";   /* (V10.8.71: packed, str_nth) */
-            str_cpy(b, str_nth(WHAT, (unsigned)(clamp(p[P_E0] - 4, 0, 4))), sizeof b);
-            if (bt_hw_seg())                            /* (V10.45) the wave as MORPH bends it */
-                morph_wave((uint32_t)clamp(p[P_E0] - 4, 0, 4), p[P_MORPH]);
-            else {
-            cv_rect(PANEL_X0, 46, PANEL_W, 1, T_RAISE);
-            for (i = 0; i <= 110u; i++) {
-                int32_t x = PANEL_X0 + (int32_t)i * 2, y = 46 - (int32_t)((i * 34u * (uint32_t)p[P_MORPH]) / (110u * 127u)) + 17;
-                if (i) cv_line_t(px, py, x, y, heat_col(80 + (uint32_t)(46 - y + 34) * 2u), 2);
-                px = x; py = y;
-            }
-            }
-            cv_text(PANEL_X0 + 2, 90, &AF_S, b, T_MID);
-            return;
-        }
-        pos = clamp(p[P_E0] * 256 + p[P_MORPH] * 768 / 127, 0, 1536);
-        a0 = ((uint32_t)pos >> 8) & 3u; a1 = (a0 + 1u) & 3u;
-        n0 = str_nth((const char *)N_ANALOG_WAVE, a0); n1 = str_nth((const char *)N_ANALOG_WAVE, a1);
-    }
-    f = pos & 255;
-    cv_rect(PANEL_X0, 46, PANEL_W, 1, T_RAISE);
-    for (i = 0; i <= 110u; i++) {
-        uint32_t ph = (uint32_t)(i % 110u) * (0xFFFFFFFFu / 110u), inc = 0xFFFFFFFFu / 220u;
-        int32_t s, x = PANEL_X0 + (int32_t)i * 2, y;
-        if (ENGINES[e] == &ENG_PHASE) {
-            s = pd_wave(&pa, ph >> 16);
-            if (f) s += ((pd_wave(&pb, ph >> 16) - s) * f) >> 8;
-        } else
-            s = an_morph(pos, ph, inc);
-        y = 46 - s * 34 / 32768;
-        if (i) cv_line_t(px, py, x, y, heat_col(80 + (uint32_t)(46 - y + 34) * 2u), 2);
-        px = x; py = y;
-    }
-    str_cpy(b, n0, sizeof b);
-    if (f && a1 != a0) { str_cat(b, " > ", 4); str_cat(b, n1, 8); }
-    cv_text(PANEL_X0 + 2, 90, &AF_S, b, T_MID);
-}
 
 /* (0.8.5) the piano roll of the cursor's bar, as the approved mock-up (LENTE's BAR, under the bars' strip): its 16
  * steps as columns (0.9.9-seq2b: x 22 .. 230, 13 px, the keys at the left; was 4 .. 236), PR_ROWS semitone rows of PR_RH px (4), the
@@ -890,59 +759,6 @@ static void fm_bus(int32_t cl, int32_t cr, int32_t bus)
     cv_line(cr + 20, bus - 3, cr + 23, bus, T_MID); cv_line(cr + 20, bus + 3, cr + 23, bus, T_MID);
 }
 
-/* FM6's 32 algorithms as charts (0.9.6: as the colony, ui_engvis.c vx_fm6). FM6_CELL: per operator 1..6 its cell, the column in 24 px steps (bits 0..2) and
- * the row above the output bus (bits 4..5; row 0 = the carriers). The routes, the carriers and the feedback
- * operator are fm6_core.c's FM6_ALG itself (fm6_routes, fm6_car_ops, fm6_fb_op). ui_test.c checks the cells
- * against them (a modulator one row above what it modulates, the carriers on the bottom row and only they, one
- * operator per cell) and the routes against the 32 algorithms written out; ui_render.c lints every colony as drawn
- * (no two bichos overlapping, all inside the panel). The cells:
- * a search for the fewest and shortest bends, the operators numbered left to right. */
-static const uint8_t FM6_CELL[32][6] = {
-    {0x00, 0x10, 0x01, 0x11, 0x21, 0x31}, {0x00, 0x10, 0x02, 0x12, 0x22, 0x32}, {0x00, 0x10, 0x20, 0x01, 0x11, 0x21},
-    {0x00, 0x10, 0x20, 0x01, 0x11, 0x21}, {0x00, 0x10, 0x01, 0x11, 0x02, 0x12}, {0x00, 0x10, 0x01, 0x11, 0x02, 0x12},
-    {0x00, 0x10, 0x01, 0x11, 0x12, 0x22}, {0x00, 0x10, 0x01, 0x12, 0x11, 0x21}, {0x00, 0x10, 0x02, 0x12, 0x13, 0x23},
-    {0x00, 0x10, 0x20, 0x01, 0x11, 0x12}, {0x00, 0x10, 0x20, 0x01, 0x11, 0x12}, {0x00, 0x10, 0x03, 0x12, 0x13, 0x14},
-    {0x00, 0x10, 0x02, 0x11, 0x12, 0x13}, {0x00, 0x10, 0x01, 0x11, 0x20, 0x21}, {0x00, 0x10, 0x02, 0x12, 0x21, 0x22},
-    {0x01, 0x10, 0x11, 0x21, 0x12, 0x22}, {0x01, 0x12, 0x10, 0x20, 0x11, 0x21}, {0x01, 0x10, 0x12, 0x11, 0x21, 0x31},
-    {0x00, 0x10, 0x20, 0x01, 0x02, 0x11}, {0x00, 0x01, 0x10, 0x02, 0x12, 0x13}, {0x00, 0x01, 0x10, 0x02, 0x03, 0x12},
-    {0x00, 0x10, 0x01, 0x02, 0x03, 0x12}, {0x00, 0x01, 0x11, 0x02, 0x03, 0x12}, {0x00, 0x01, 0x02, 0x03, 0x04, 0x13},
-    {0x00, 0x01, 0x02, 0x03, 0x04, 0x13}, {0x00, 0x01, 0x11, 0x02, 0x12, 0x13}, {0x00, 0x01, 0x11, 0x03, 0x13, 0x14},
-    {0x00, 0x10, 0x01, 0x11, 0x21, 0x02}, {0x00, 0x01, 0x02, 0x12, 0x03, 0x13}, {0x00, 0x01, 0x02, 0x12, 0x22, 0x03},
-    {0x00, 0x01, 0x02, 0x03, 0x04, 0x14}, {0x00, 0x01, 0x02, 0x03, 0x04, 0x05}};
-/* algorithm a's routes: m[i] bit j: operator j + 1 modulates operator i + 1. FM6_ALG runs the operators sixth
- * first, each reading a bus (or none) and writing one (or adding to it): who wrote a bus modulates its reader */
-static void fm6_routes(uint32_t a, uint8_t *m)
-{
-    const uint8_t *f = FM6_ALG[a & 31u];
-    uint8_t bus[4] = {0, 0, 0, 0};
-    uint32_t k;
-    for (k = 0; k < 6u; k++) {
-        uint32_t op = 5u - k, in = (f[k] >> 4) & 3u, o = f[k] & 3u;
-        m[op] = in ? bus[in] : 0u;
-        bus[o] = (uint8_t)(((f[k] & FM6_OADD) ? bus[o] : 0u) | 1u << op);
-    }
-}
-/* the operator with feedback in algorithm a (0..5: operator 1..6) */
-static uint32_t fm6_fb_op(uint32_t a)
-{
-    uint32_t k;
-    for (k = 0; k < 5u && (FM6_ALG[a & 31u][5u - k] & 0xC0u) != 0xC0u; k++)
-        ;
-    return k;
-}
-/* the carriers of algorithm a: bit k operator k + 1 (fm6_carriers counts the sixth first) */
-static uint32_t fm6_car_ops(uint32_t a)
-{
-    uint32_t c = fm6_carriers(a), r = 0, k;
-    for (k = 0; k < 6u; k++)
-        r |= (c >> (5u - k) & 1u) << k;
-    return r;
-}
-/* the algorithm FM6 plays on track t (0..31): ALG, or the patch's at PAT */
-static uint32_t fm6_alg_of(const track_t *t)
-{
-    return t->p[P_E0] >= 1 && t->p[P_E0] <= 32 ? (uint32_t)t->p[P_E0] - 1u : fm6_patch[trk_slot(t)][FP_ALG] & 31u;
-}
 #if FELUCCA_FM4
 /* DIGITAL's eight algorithms as FM charts, read from src/eng_digital.c's switch (alg) (ui_test.c checks
  * these tables against it). FM_CELL: per operator 1..4 its grid cell, the column in 24 px steps (bits 0..2)
@@ -1092,30 +908,6 @@ static uint16_t heat_col(int32_t v)
     return ux_mix(H[k], H[k + 1], (v * 6 - k * 256) * 100 / 256);
 }
 
-/* DRUM (DRUM-X): the eight sounds as columns, each as high and as hot as its hit now (a muted one crossed); the MORPH
- * A .. B above. sel: the sound edited (EDIT > SOUND), its name in the theme colour; -1 none */
-static void graph_drum(const track_t *t, int32_t sel)
-{
-    const drum_lane_t *K = drum_kit_of(t);
-    int32_t morph = clamp(t->p[P_E0] + dx_mot_v, 0, 127), mx = 30 + morph * 180 / 127;   /* (0.5.1: X-MOD live) */
-    uint32_t l;
-    cv_rect(30, 12, 180, 1, T_LINE);
-    cv_rect(30, 11, mx - 30, 3, heat_col(morph * 2));
-    cv_text(12, 8, &AF_S, "A", morph < 64 ? T_THEME : T_DIM);
-    cv_text_r(226, 8, &AF_S, "B", morph >= 64 ? T_THEME : T_DIM, T_SURF);
-    for (l = 0; l < 8u; l++) {
-        int32_t x = 18 + (int32_t)l * 26, e = K && K[l].x.live ? K[l].x.ea >> 22 : 0, h = 4 + e * 66 / 256;
-        int muted = dx_lane_muted(l);
-        cv_rect(x, 94 - 70, 16, 70, T_SURF);
-        cv_rect(x + 7, 24, 2, 70, T_LINE);
-        if (!muted)
-            cv_rect(x, 94 - h, 16, h, e ? heat_col(e) : T_DIM);
-        else {
-            cv_rect(x + 2, 58, 12, 1, T_DIM);
-        }
-        cv_text_in(x - 4, 100, 24, &AF_S, drum_lane_abbr(t, l), sel == (int32_t)l ? T_THEME : muted ? T_DIM : T_MID, T_SURF);
-    }
-}
 
 static void graph_title(void)
 {
@@ -1379,7 +1171,6 @@ static void toast_pill(void)
 }
 static void sound_name(const track_t *t, char *b);   /* (ui_draw.c) */
 static void gen_panel(void);                         /* (0.8.5) gen.c: GEN in HOME's lens */
-static uint32_t gen_draw_sig(void);
 static __attribute__((noinline)) uint32_t graph_signature(void)
 {
     const page_t *pg = cur_page();
@@ -1387,9 +1178,6 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
     uint32_t h = 2166136261u, i;
     if (toast_on())                                  /* (0.8.5) the toast over the panel (0.9.5: a pill on the page) */
         h = str_hash(h ^ 0x70A57u, ui.msg);
-    if (ui.confirm == CF_DICE_ALL)                   /* (0.8.5) GEN: its settings, its page (0.9.0: MENU > LARGE's strip is
-                                                      * HOME's scope there: live) */
-        return h ^ gen_draw_sig() ^ (strip_kind() == SK_SCOPE ? anim_fr / 2u * 2654435761u : 0u);
     if (ui.home)                                     /* the beings: every other frame (0.9.9-beta4: of the animation's, anim_fr:
                                                       * held, or ANIM OFF, the band is not drawn again) */
         return h ^ (anim_fr / 2u) ^ (home_level() * 7u + home_set()) * 104729u;
@@ -1481,21 +1269,6 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
             h = (h ^ ((uint32_t)fg_set[ti][k].rate | (uint32_t)fg_set[ti][k].dir << 4 | (uint32_t)(uint8_t)fg_set[ti][k].ivl << 8 |
                       (song.playing ? (uint32_t)fg_head[ti][k].idx << 16 : 0u))) * 16777619u;
     }
-    if (pg->graph == GR_LYRIC || (pg->scope == SC_ENGINE && trk_engp(t) == &ENG_FORMANT &&
-                                  t->p[P_VLANG])) {   /* (0.8.5) the syllable, the phoneme, the formants, the gains */
-        const sing_t *s = sing_view(t);
-        h = (h ^ ((uint32_t)s->nsy << 16 | (uint32_t)s->i << 8 | (uint32_t)s->np)) * 16777619u;
-        h = (h ^ ((uint32_t)(s->f[0] >> 4) << 20 | (uint32_t)(s->f[1] >> 5) << 8 | (uint32_t)(s->gv >> 11) << 4 |
-                  (uint32_t)((s->ga | s->gf) >> 12))) * 16777619u;
-        h = (h ^ str_hash(lyr_gen[trk_slot(t)], s->w)) * 16777619u;
-    }
-    if (pg->fam == FAM_EDIT && trk_engp(t) == &ENG_INPUT)   /* (V10.54) INPUT: its meters live */
-        h = (h ^ ((uint32_t)(ain_pk[0] >> 10) | (uint32_t)(ain_pk[1] >> 10) << 6 | (uint32_t)(mod_follow >> 10) << 12 |
-                  (uint32_t)(ain_gg[trk_slot(t)] >> 12) << 18)) * 16777619u;
-    if (pg->fam == FAM_EDIT && trk_engp(t) == &ENG_INPUT && t->p[P_E0] == AIN_SW)   /* (SWARM: it moves every frame) */
-        h ^= anim_fr * 2654435761u;
-    if (pg->graph >= GR_FMOP && pg->graph <= GR_FMENV)   /* (0.9.6) FM6's operators: the colony lives, as the beings */
-        h ^= anim_fr / 2u * 2246822519u;
     if (pg->graph == GR_MORPH)                       /* (0.6.45) the wave, MORPH */
         h = (h ^ ((uint32_t)t->p[P_MORPH] << 16 | (uint32_t)t->p[P_E0] << 8 | (uint32_t)t->p[P_E1] |
                   (uint32_t)t->p[P_E2] << 24)) * 16777619u;
@@ -1522,18 +1295,6 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
         h = (h ^ ((uint32_t)cs->carg2 | (uint32_t)cs->cnm[0] << 8 | (uint32_t)cs->cnm[1] << 16 | comp_slot() << 24)) *
             16777619u;                                  /* (0.6.82) COMP 2; (seq2d) the N:Ms */
     }
-    if (pg->scope == SC_ENGINE && (trk_engp(t) == &ENG_WHEEL || trk_eng(t) == ENGI_FM6 ||
-                                   (FELUCCA_FM4 && trk_eng(t) == ENGI_DIGITAL)))
-        h ^= (ui.hot_t ? ui.hot_col + 1u : 0u) * 65537u;
-    if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_DRUM)
-        h ^= anim_fr * 2654435761u;                  /* DRUM-X: the specimen moves every frame (codex/anim: tick) */
-    if (pg->graph == GR_DXSND) h ^= anim_fr * 2654435761u ^ dx_sig();
-    if (pg->graph == GR_SWARM) h ^= anim_fr * 2654435761u;   /* (V10.6z6: the morph, live) */
-    if (pg->graph == GR_CLAY) h ^= clay_key_event ^ (uint32_t)(song.octave + 3) * 7919u;
-    if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_FM6)   /* the patch (PAT's algorithm, levels, FB) */
-        h ^= (fm6_pgen[trk_slot(t)] + 1u) * 2246822519u;
-    if (fop_page(pg->graph))                         /* (0.6.77) OPERATOR, OP ENV (track pages): the patch, the operator */
-        h = (h ^ ((fm6_pgen[trk_slot(t)] + 1u) * 2246822519u ^ (uint32_t)fop_op << 8 ^ fop_stg)) * 16777619u;
     if (save_on()) {                                 /* (0.8.5) SAVE's lens: the level, the library's scan, the being */
         lib_poll();
         h = (h ^ (save_level() + 1u) * 2654435761u ^ lib.next * 40503u ^ lib.gen) * 16777619u;
@@ -2002,18 +1763,6 @@ static __attribute__((noinline)) void panel_send(uint32_t y)
     dc_frame(ui.force);
     cv_blit_cells(0, y);
 }
-/* (V10.7.76, the owner) a DRUM-X sound's MATH formula as the hit plays it: one cycle at four moments of the hit (its
- * t 0, 2048, 4096, 6144), cold to hot, over each other */
-static __attribute__((noinline)) void dx_wave_draw(uint32_t fm)
-{
-    int32_t f, i, py = 0, mid = graph_ht / 2, aux;
-    for (f = 0; f < 4; f++)
-        for (i = 0, aux = 0; i < 64; i++) {
-            int32_t y = mid - ((lofi_float(fm - 1u, ((uint32_t)f << 11) + ((uint32_t)i >> 1), (uint32_t)i << 7, &aux) * (mid - 4)) >> 15);
-            if (i) cv_line_t(21 + i * 3, py, 24 + i * 3, y, heat_col(40 + f * 60), 2);
-            py = y;
-        }
-}
 static void draw_graph(void)
 {
     const page_t *pg = cur_page();
@@ -2054,28 +1803,13 @@ static void draw_graph(void)
         uint32_t k = strip_kind();
         cv_oy = k == SK_ADSR || k == SK_LFO ? 3 : 0;
         graph_ht = LG_H_GRAPH - 6;
-        if (k == SK_SCOPE) {                         /* (V10.8, testers: LARGE hid the animations) HOME: the tracks'
-                                                      * creatures in a row, the scope only if none has one */
-            uint32_t n = trk_live ? trk_live : 1u, i, w = 228u / n, any = 0;
-            vx_small = 1;
-            for (i = 0; i < n; i++)
-                any |= (uint32_t)vx_draw(&trk[i], 6 + (int32_t)(i * w), 2, (int32_t)w - 4, (int32_t)graph_ht - 4, -1);
-            vx_small = 0;
-            if (!any) graph_scope(c);
-        } else if (k == SK_ADSR) graph_adsr(t, c);
+        if (k == SK_SCOPE)
+            graph_scope(c);
+        else if (k == SK_ADSR) graph_adsr(t, c);
         else if (k == SK_LFO) graph_lfo(t, c);
-        else {
-            int ok;
-            vx_small = 1;
-            ok = pg->fam == FAM_EDIT && vx_draw(t, 8, 2, 224, (int32_t)graph_ht - 4, -1);   /* (V10.8) EDIT: the creature */
-            vx_small = 0;
-            if (!ok && pg->graph == GR_HARM) graph_harm();   /* (V10.7.70) HARMONY: its chords */
-            else if (!ok) graph_title();
-        }
+        else if (pg->graph == GR_HARM) graph_harm();   /* (V10.7.70) HARMONY: its chords */
+        else graph_title();
         graph_ht = 100;
-    } else if (ui.confirm == CF_DICE_ALL) {          /* (0.8.5) GEN, HOME's lens's last level (gen.c) */
-        cv_oy = 0;
-        gen_panel();
     } else if (ui.home) {
         cv_oy = 0;
         graph_home_lz();                             /* (0.8.5: HOME's lens, ECO / BEING; JIANT 0.5: the system's
@@ -2083,30 +1817,6 @@ static void draw_graph(void)
     } else if (pg->graph == GR_SCENE) {              /* (V10.25) SCL > SCENE: the six tracks' roles */
         cv_oy = 0;
         graph_scene();
-    } else if (pg->graph == GR_CLAY) {
-        cv_oy = 0;
-        uint32_t tr = trk_index(t), event = clay_key_event, m = (uint32_t)clay_km[tr] & 3u, ln;   /* (V10.8.79) the key's card:
-                                                         * its MOD's SHAPE, the MOD and its DEST; under it the MOD's line or
-                                                         * EUCLID, REC when the strike went on the line */
-        const char *title = pg->title;
-        char detail[24] = "MOD 1";
-        if (((event >> 10) & 7u) != tr || !event)
-            event = 0;
-        else {
-            int16_t *value;
-            const param_desc_t *d;
-            m = (event >> 8) & 3u;
-            title = str_nth(PNE, event & 127u);
-            d = clay_desc(t, CL_MF(m, 0), &value);
-            str_cat(detail, " > ", sizeof detail - str_len(detail));
-            str_cat(detail, d->names[clamp(*value, d->min, d->max)], sizeof detail - str_len(detail));
-        }
-        detail[4] = (char)('1' + m);
-        if (!clay_keys(t))
-            str_cpy(detail, "CLAY KEYS OFF", sizeof detail);
-        page_big(title, detail);
-        memcpy(&ln, clay[tr] + CL_LN + 4u * m, 4u);
-        cv_text(8, 47, &AF_X, event & 128u ? "REC" : ln ? "LINE" : "EUCLID", T_THEME);
     } else if (pg->graph == GR_HARM) {               /* (V10.7.70) SCL > HARMONY: the progression's chords */
         cv_oy = 0;
         graph_harm();
@@ -2139,9 +1849,6 @@ static void draw_graph(void)
         case GR_ADSR:
             graph_adsr(t, c);
             break;
-        case GR_MORPH:
-            graph_morph(t);
-            break;
         case GR_ROLL:
         case GR_TRACKGEN:
             cv_oy = 0;
@@ -2150,44 +1857,8 @@ static void draw_graph(void)
             else
                 graph_roll(t, c);
             break;
-        case GR_FMOP:                                /* (0.6.10) FM6's operators: (0.9.6) the colony (ui_engvis.c), the operator */
-        case GR_FMOP2:                               /* picked lit */
-            if (fop_ok()) vx_fm6_page(t, fop_op % 6u, pg->graph == GR_FMOP2);
-            break;
-        case GR_FMENV:                               /* .. its envelope, its bicho riding it */
-            if (fop_ok()) vx_fm6env(t);
-            break;
-        case GR_DXSND:                               /* EDIT > SOUND: the kit's lanes, the sound edited singled out */
-            cv_oy = 0;
-            if (str_eq(pg->title, "SOUND 3") && dx_fml[dx_ui_lane & 7u])   /* (V10.8.70: no read past a short title) */
-                dx_wave_draw(dx_fml[dx_ui_lane & 7u]);   /* (V10.7.76, the owner) SOUND 3, a formula: its wavetable */
-            else if (pg->title[0] == 'S')            /* (0.9.4) SOUND 1..4: the drum kit, the sound edited lit (ui_engvis.c) */
-                vx_kit_page(t, (int32_t)(dx_ui_lane & 7u));
-            else
-                graph_colony(t, dx_ui_lane);
-            break;
-        case GR_LYRIC:                               /* (0.8.5) EDIT > WORDS: what VOICE sings */
-            graph_sing(t);
-            break;
         default:
-            if (pg->scope == SC_ENGINE && trk_engp(t) == &ENG_FORMANT && t->p[P_VLANG]) {
-                graph_sing(t);                       /* (0.8.5) VOICE singing: its words on its pages */
-                break;
-            }
-            if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_DRUM) {   /* (0.8.5: WHEEL's and FM6's EDIT 1
-                                                      * and 2 their beings, as every synth's: EDIT's lens, SOUND) */
-                cv_oy = 0;
-                if (pg->id[0] == P_E0)               /* (0.9.4) KIT: the kit's beings (ui_engvis.c); KIT 2 the colony */
-                    vx_kit_page(t, -1);
-                else
-                    graph_colony(t, -1);
-            }
-#if FELUCCA_FM4
-            else if ((pg->scope == SC_ENGINE || pg->id[0] == P_FM1_LEVEL) && trk_eng(t) == ENGI_DIGITAL)
-                graph_fm(t, c);                      /* (OP LEVEL too: the levels on the chart) */
-#endif
-            else if (pg->scope == SC_ENGINE) { cv_oy = 0; graph_being(t); }   /* (JIANT 0.5: the being, was the scope) */
-            else {                                   /* the FX, DEST, VOICE, GLOBAL pages: their graphs (else the scope) */
+            {                                   /* the FX, DEST, VOICE, GLOBAL pages: their graphs (else the scope) */
                 cv_oy = 0;
                 if (!graph_tech(t, pg)) {             /* (V10.8.65, the owner: "cuánto se puede agrandar el nombre de lo
                                                       * que hace la página") no picture of its own: its name large, the

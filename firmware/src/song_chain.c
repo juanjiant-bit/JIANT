@@ -90,12 +90,10 @@ typedef struct {                      /* a track of a section, as the ISR puts i
     int16_t p[P_COUNT];
     uint8_t engine, preset;
     step_t step[NSTEP];
-    uint8_t fm6[FP_SIZE + 1u];        /* (unpacked: eng_fm6.c fm6_set_patch) */
 } sec_trk_t;
 static struct {
     sec_trk_t t[NTRK];
     motion_store_t motion;
-    dx_lane_t dx[8];                  /* the section's DRUM-X kit */
     uint16_t dx_mute;                 /* .. its mutes (groups, sounds) */
     uint8_t pfx_lane[32], pfx_ltgt;   /* .. its punch-in lane (pfx.c) */
     int16_t slg[G_SL_N];              /* .. (0.6.3) its SLICER (the globals G_SLMODE ..) */

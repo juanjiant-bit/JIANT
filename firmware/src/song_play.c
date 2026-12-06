@@ -15,11 +15,11 @@ static uint32_t snd_sig(uint32_t k)
     const track_t *t = &trk[k];
     uint32_t h = 0, j;
     if (k >= NTRK)
-        return as_mix(h, dx_kit, sizeof dx_kit);
+        return 0;                                     /* (EAR: no kit of its own) */
     for (j = 0; j < P_COUNT; j++)
-        if (!param_kept(j) && (j != P_E7 || t->eng_req != ENGI_FM6))
+        if (!param_kept(j))
             h = h * 31u + (uint16_t)t->p[j];
-    return as_mix(h + t->eng_req * 977u + t->preset, fm6_patch[k], FP_SIZE);
+    return h + t->eng_req * 977u + t->preset;
 }
 /* .. the player's: changed since the section before put it in */
 static uint32_t snd_own(uint32_t k)
@@ -46,8 +46,6 @@ static void sec_apply(void)
             t->eng_req = s->engine;
             t->preset = s->preset;
             t->user = 0;
-            memcpy(fm6_patch[i], s->fm6, FP_SIZE + 1u);
-            fm6_pgen[i]++;
         }
         t->seq_fit = sec_stage_fit[i];
         for (j = 0; j < P_COUNT; j++)
@@ -62,8 +60,6 @@ static void sec_apply(void)
         snd_h[i] = snd_sig(i);
     }
     motion = sec_stage.motion;
-    if (!snd_own(NTRK))
-        memcpy(dx_kit, sec_stage.dx, sizeof dx_kit);
     snd_h[NTRK] = snd_sig(NTRK);
     snd_seen = chain.running ? 0xFFu : 0u;
     dx_mute_set(sec_stage.dx_mute);

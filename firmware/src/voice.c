@@ -310,10 +310,8 @@ static __attribute__((noinline)) void track_filter(track_t *t, int32_t *out, uin
  * whole filter (track_filter). Its own function: the audio ISR's loop stays as it was */
 static __attribute__((noinline)) void track_post(track_t *t, const engine_t *e, int32_t *out, uint32_t n)
 {
-    if (e == &ENG_ANALOG)
-        track_filter(t, out, n, 1, t->p[P_E4], t->p[P_E5]);
-    else
-        track_filter(t, out, n, e == &ENG_LOFI, t->p[P_FCUT], t->p[P_FRES]);
+    (void)e;
+    track_filter(t, out, n, 0, t->p[P_FCUT], t->p[P_FRES]);
 }
 
 static uint32_t beat_samples(void);                     /* (fx.c) */
@@ -372,14 +370,11 @@ static void lfo_fade_restart(uint32_t mask)
  * ECO_VOICES between all (voice_cap), the load budget sooner (audio.c TIGHT_ON_ECO) */
 enum { LOAD_FULL, LOAD_LITE, LOAD_ECO };
 static volatile uint8_t sys_load;
-#define LITE_FM6_POLY 2u
 #define ECO_POLY 4u
 #define ECO_VOICES 6u            /* (0.6.70) LOAD ECO: the voices all parts share (NVOICE else) */
 static uint32_t trk_nvoice(const track_t *t)
 {
     uint32_t c = ENGINES[t->engine]->poly;
-    if (sys_load && t->engine == ENGI_FM6 && c > LITE_FM6_POLY)
-        c = LITE_FM6_POLY;
     if (sys_load == LOAD_ECO && !ENGINES[t->engine]->oneshot && (!c || c > ECO_POLY))
         c = ECO_POLY;
     return c && c < NVOICE ? c : NVOICE;
@@ -679,10 +674,10 @@ static void voice_kill(voice_t *v)                      /* fade out over ~6 ms (
 #define VPOL_TAILS (sys_load == LOAD_FULL && voice_headroom ? FULL_VOICES : NVOICE)   /* (V10.7.65) V10.6c's budget:
                                                          * past it the tails go first (quiet_tail_lv, voice_soft) */
 static uint8_t vpol_over;
-static int kit_faded(track_t *t, const voice_t *v)     /* (V10.7.65) a kit's hit under -18 dB (its lane's envelopes) */
+static int kit_faded(track_t *t, const voice_t *v)     /* (V10.7.65) a kit's hit under -18 dB: (EAR) DRUM-S's to say */
 {
-    const drum_lane_t *L = t->engine == ENGI_DRUM ? drum_lane_of(t, v) : 0;
-    return L && !L->x.trig && !L->fl && L->x.ea < (1 << 27) && L->x.en < (1 << 27);
+    (void)t; (void)v;
+    return 0;
 }
 static uint32_t quiet_tail_lv(track_t **pp, int32_t lv)
 {
@@ -807,7 +802,7 @@ static uint32_t load_victim(track_t *self, track_t **pp)
 static int32_t voice_lvl(const track_t *t, const voice_t *v)   /* (codex/voices) how loud a voice is, Q15: its amplitude;
                                                          * FM6 (its envelopes are the operators'): its last block's peak */
 {
-    return ENGINES[t->engine] == &ENG_FM6 ? v->s[0] : v->env_out;
+    return v->env_out;
 }
 /* (codex/voices) before a block's events (seq.c events_block: core 0, the other core idle), every fourth block (5.8 ms:
  * one pass over the voices, ~1 % of what the sequencer's block takes): the soft measures (see VSOFT) from here on. What
@@ -1103,19 +1098,6 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
     return voice_reuse(t, &t->v[best == np ? 0 : best]);
 }
 
-/* (VOICE) a glide sets out from where the voice sounds: the S-curve (eng_formant.c glide_sung) folded into pitch_cur (a
- * new note mid-glide: no jump) */
-static void glide_from(voice_t *v)
-{
-    v->pitch_cur = (glide_sung(v) + 128) >> 8;
-    v->gfrom = (int16_t)v->pitch_cur;
-}
-static __attribute__((noinline)) void glide_from_trk(const track_t *t, voice_t *v)   /* (a legato note, a chord glide) */
-{
-    if (ENGINES[t->engine % NENGINES] == &ENG_FORMANT)
-        glide_from(v);
-}
-
 /* glide: RATE = a fixed speed, TIME = the same time for any interval. (0.9.8) glide 2: VOICE singing words, a legato
  * note with GLIDE 0: a singer's ~60 ms */
 static void glide_set(track_t *t, voice_t *v, int glide)
@@ -1152,27 +1134,6 @@ static __attribute__((noinline)) uint32_t vel_sound(const track_t *t, const voic
         return v->vel;
     return (nv >= NVOICE ? s * 36u / 100u : nv > 1u ? s / 2u : s) == v->vel ? s : v->mvel;
 }
-/* (V10.8.75) MATH USER (math_user.c): at most MU_VOICES voices sound a formula of one's own at once, every track's
- * together; a new one past them takes the oldest of them out (faded, voice_kill), the CPU of a long formula bounded */
-static __attribute__((noinline)) void mu_cap(const voice_t *nv)
-{
-    uint32_t p, i, n = 0;
-    voice_t *old = 0;
-    for (p = 0; p < NPART; p++) {
-        if (trk[p].engine != ENGI_LOFI || trk[p].p[P_E2] >= 0)
-            continue;
-        for (i = 0; i < NVOICE; i++) {
-            voice_t *v = &trk[p].v[i];
-            if (v == nv || !v->active || v->stage == 4u)
-                continue;
-            n++;
-            if (!old || v->age < old->age)
-                old = v;
-        }
-    }
-    if (n >= MU_VOICES)
-        voice_kill(old);
-}
 static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int glide, uint32_t age)
 {
     const engine_t *e = ENGINES[t->engine];
@@ -1187,8 +1148,6 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     v->stage = 1;
     v->env2_st = 1;                                     /* (V10.22) ENV 2 from where it is */
     v->age = age;
-    if (e == &ENG_FORMANT)
-        glide_from(v);
     v->fin_d = 0;
     v->gacc = 0;
     v->pitch16 = ((int32_t)note + trk_trans(t)) * 16 + t->pfx_rpit;   /* (pfx.c RANDOM: 0 but while it is held) */
@@ -1202,8 +1161,6 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         v->env_out = 0;
     }                                                   /* sounding: the attack starts from the current level */
     e->note_on(t, v);
-    if (e == &ENG_LOFI && t->p[P_E2] < 0)               /* (V10.8.75) MATH USER: MU_VOICES at most */
-        mu_cap(v);
     if (sounding && !e->sampled) {                     /* retrigger / steal: keep phases and filter */
         v->ph[0] = ph0;                                 /* states (resetting them clicks) */
         v->ph[1] = ph1;
@@ -1220,8 +1177,6 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
             v->s[6] = s6;
         if (keep & 0x80u)
             v->s[7] = s7;
-        if (e == &ENG_LOFI && t->p[P_LRTRG] && t->p[P_E1] >= RW_BYTE)   /* (0.6.12) RTRG: BYTE's / FLOAT's time from 0 */
-            v->ph[0] = v->ph[1] = 0;
     }
 }
 
@@ -1235,7 +1190,7 @@ static void voice_begin(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
 {
     const engine_t *e = ENGINES[t->engine];
     uint32_t k = ev_off > CTL ? CTL : ev_off, age = ++vage, old = v->active && v->stage != 0 && v->stage != 4u;
-    vs_rnd = e == &ENG_FORMANT ? noise32(&formant_nz) : 0u;   /* (its RAND vowel: drawn here, on core 0) */
+    vs_rnd = 0u;
     if (e->whole)
         k = k >= CTL / 2u ? CTL : 0u;                   /* the nearer block edge (CTL: the next block's) */
     if (!k || !old) {                                   /* now, or a free slot: the voice as started (what reads it
@@ -1264,9 +1219,7 @@ static void voice_begin(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     v->pn_dpit = t->dpit;
     v->pn_dbend = t->dbend;
     v->pn_dbt = t->dbt;
-    v->pn_tch = (uint8_t)(dx_in_tch ? dx_in_tch : t->dtch);
-    if (e == &ENG_DRUM && drum_note_lane(t, note) == DV_KICK)
-        duck_hit = 1;                                   /* (DUCK: the kick's, as drum_note_on tells it; this block's) */
+    v->pn_tch = (uint8_t)t->dtch;
     v->active = 1;
     v->gate = 1;
     v->note = (uint8_t)note;
@@ -1371,14 +1324,14 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
         } else {                                            /* legato: new pitch, same envelope */
             v->fine = fine;
             v->note = (uint8_t)note;
-            glide_from_trk(t, v);
+            (void)0;
             v->pitch16 = ((int32_t)note + trk_trans(t)) * 16 + t->pfx_rpit;
             v->mvel = t->m_vel;
             v->mrnd = t->m_rnd;
             if (vel > v->vel && nv == 1u)
                 v->vel = (uint8_t)vel;
             /* (0.9.8) VOICE singing words: a legato note glides a little even with GLIDE 0 (a singer's ~60 ms) */
-            glide_set(t, v, glide ? glide : ENGINES[t->engine % NENGINES] == &ENG_FORMANT && t->p[P_VLANG] ? 2 : 0);
+            glide_set(t, v, glide);
         }
     }
     t->mono_note = (uint8_t)note;
@@ -1558,7 +1511,7 @@ static void engine_block(track_t *t)
             d = d ? d : &e->edit[i];
             /* (p1, main 0.9.17) a value with names: only a new name dips; VOICE's THEME and LOOP never (the words, not
              * the sound: a THEME swept dipped at every one of its values, a held note crackling) */
-            if (d->fmt == F_ENUM || (d->names && !(d >= FMT_WDESC && d < FMT_WDESC + 8) &&
+            if (d->fmt == F_ENUM || (d->names &&
                                      name_of(d, t->p[P_E0 + i], &k) != name_of(d, t->pe_old[i], &k)))
                 break;
             t->pe_old[i] = t->p[P_E0 + i];
@@ -1696,7 +1649,7 @@ static int32_t env_tick(track_t *t, voice_t *v, int32_t hurry)   /* (hurry: rel_
     case 3:
     {
         int32_t r = clamp(p[P_REL] + v->henv, 0, 127), c = 108 - 12 * hurry;   /* (codex/voices) hurried */
-        v->env -= mulq16(v->env, ENV_EXP[hurry && r > c && (v->env_out < HURRY_LVL || load_tight) ? c : r]);
+        v->env -= mulq16(v->env, ENV_EXP[hurry && r > c && (v->env_out < 3277 || load_tight) ? c : r]);
         if (v->env < (1 << 12)) {
             v->env = 0;
             v->stage = 0;
@@ -1757,7 +1710,7 @@ static __attribute__((noinline)) int32_t drum_env(track_t *t)
         uint32_t w;
         if (!v->active || (int16_t)((uint16_t)v->age - seen) <= 0)
             continue;
-        w = drum_note_lane(t, v->note) <= DV_CLAP ? v->vel : v->vel * 5u / 8u;
+        w = v->vel;
         if (w > pk) pk = w;
         if ((int16_t)((uint16_t)v->age - top) > 0) top = (uint16_t)v->age;
     }
@@ -1873,11 +1826,6 @@ static uint32_t voice_block(track_t *t, const engine_t *e, voice_t *v, int32_t *
     m.shape = (64 << 8) + ((c->lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
     if (MOD.on)                                     /* the modulation matrix (mod.c) */
         mod_voice(t, v, &m, fsum);
-    if (kt_v[c->ti] && (e == &ENG_ANALOG || e == &ENG_LOFI)) {   /* (V10.8.37) KEY TRK on a voice's own filter: its
-                                                         * whole cut (CUT, what moves it), ANALOG's own quarter out */
-        int32_t b = (e == &ENG_ANALOG ? p[P_E4] << 8 : p[P_FCUT] << 8);
-        m.cutoff = kt_cut(kt_v[c->ti], b + m.cutoff, v->pitch16) - b - (e == &ENG_ANALOG ? (v->pitch16 - 60 * 16) << 2 : 0);
-    }
     vo_off_c[MC_CPU() & 1u] = (uint8_t)off;
     {
         static const int8_t VP[8] = {-64, 64, -32, 32, -48, 48, -16, 16};
@@ -1889,7 +1837,7 @@ static uint32_t voice_block(track_t *t, const engine_t *e, voice_t *v, int32_t *
             memcpy(vb, out + off, n * sizeof *out);
         }
         vi += c->ti * NVOICE;
-        if (VH_ST(vh_c[vi]) && e->half && !off && !(e == &ENG_FORMANT && t->p[P_VLANG]))   /* (codex/voices) at half
+        if (VH_ST(vh_c[vi]) && e->half && !off)   /* (codex/voices) at half
                                                          * the rate (V10.7.57: VOICE's WORDS not yet: their level at half
                                                          * the rate up to 11 dB off, voices_probe SPEC=1 halfq) */
             voice_half(t, e, v, out, n, &m, vi);
@@ -1922,9 +1870,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     int32_t tune_fine = (song.g[G_TUNE] * 16 - tune * 100) * 2367 / 16000;   /* rest, in 1/4096 (1 ct = 2.367) */
     int32_t bend, bend16, bend_fine;
     uint32_t ti = (uint32_t)(t - trk);
-    if (ENGINES[eng_idx(t->eng_req)] == &ENG_DRUM) {
-        midi_bend_q8[ti] = midi_bend_target[ti] = 0;
-    } else {
+    {
         int32_t d = midi_bend_target[ti] - midi_bend_q8[ti];
         /* ~6 ms smoothing, with an exact landing (no permanent small offset); (ctl64: a quarter a block of 32, a half of 64) */
         midi_bend_q8[ti] += d > 0 ? (d < 4 ? d : (d + 3) / (128 / (int32_t)CTL)) : (d > -4 ? d : (d - 3) / (128 / (int32_t)CTL));
@@ -1955,10 +1901,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     }
     dx_xon = 0;                                         /* (0.6.48) a DRUM part's IMAGE and SENDs (eng_drum.c); (V10.49) a
                                                          * synth's IMAGE (its width: syn_img) */
-    drum_side_begin(t, n);
+    part_side_begin(t, n);
     if (e->block)                                       /* the engine's per-part work (WHEEL: bars, rotor) */
         e->block(t);
-    damt = e == &ENG_DRUM ? 0 : 127 - clamp(p[P_DRIFT], 0, 127);   /* (0.7.8) DRIFT, 127 stored = 0 % */
+    damt = 127 - clamp(p[P_DRIFT], 0, 127);   /* (0.7.8) DRIFT, 127 stored = 0 % */
     if (damt)
         drift_clk[ti]++;
     {
@@ -2004,13 +1950,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             nr++;
         }
     }
-    if (e == &ENG_INPUT)                                /* (V10.54) INPUT, PLAY THRU: the input (eng_input.c) */
-        nr += AIN_THRU(t, out, n);                     /* (through a pointer: track_render runs from RAM too) */
-    if (nr && e == &ENG_DRUM)                           /* (0.6.16) DRUM-X: DRV and the knee on the kit's sum */
-        drum_bus(t, out, n);
     if (nr && (t->p[P_FTYPE] || t->p[P_FCUT] < 127 || t->p[P_FRES] || tf_on[(uint32_t)(t - trk) % NTRK] ||
-               ((e == &ENG_WHEEL || e == &ENG_DRUM) && (t->p[P_LD_FLT] || t->p[P_ED_FLT])) ||   /* (0.6.81: their
-                                                         * only filter, for the LFO / ENV -> FILTER) */
                tf_xb[(uint32_t)(t - trk) % NTRK] || tf_cmb[(uint32_t)(t - trk) % NTRK]))
         /* (JIANT 0.5) the FILTER (track_post); 0.6.8: and a block more to leave the chain (track_filter's fade) */
         track_post(t, e, out, n);

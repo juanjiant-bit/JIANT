@@ -35,10 +35,7 @@ static void project_load(uint32_t slot);
 static int section_jump(uint32_t s);    /* (song_main.c: 0.6.80, channel 16's PROGRAM CHANGE) */
 static int song_select(uint32_t n);
 static void undo_mark(void);                    /* (0.6.21) project.c: the music before a change, */
-static int trackgen_ok(const track_t *t);
-static void trackgen_knob(uint32_t k,int32_t s);
-static void trackgen_cards(void);
-static void trackgen_make(uint32_t lo, uint32_t cnt);
+static int trackgen_ok(const track_t *t) { (void)t; return 0; }   /* (JIANT EAR: TRACK GEN gone with GEN, its page hidden) */
 static void system_init(void);                  /* (0.6.40) project.c: INIT SYSTEM */
 static int project_clear(void);                 /* (V10.7.22) project.c: CLEAR PROJECT */
 static int undo_do(void);                       /* .. back (and again: forward) */
@@ -657,42 +654,29 @@ static int page_visible(uint32_t i)
     if (sys_load == LOAD_ECO && ((PAGES[i].graph == GR_SLCR || PAGES[i].graph == GR_SLPIT) ||
                                  (PAGES[i].fam == FAM_FX && PAGES[i].id[0] == G_CRATE)))
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
-    if (PAGES[i].graph == GR_MORPH) {                   /* (0.6.45) MORPH: ANALOG's waves, PHASE (V10.6d: MATH none) */
-        uint32_t e = trk_eng(TSEL);
-        return e == ENGI_ANALOG || ENGINES[e] == &ENG_PHASE;   /* (0.6.81: every ANALOG WAVE) */
-    }
-    if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
-    if (PAGES[i].graph == GR_SWARM)                     /* (V10.6z6) FAR / NEAR: a SWARM track's */
-        return trk_eng(TSEL) == ENGI_INPUT && TSEL->p[P_E0] == AIN_SW;
-    if (PAGES[i].graph == GR_LYRIC || PAGES[i].graph == GR_LYRSTEP)
-        return trk_engp(TSEL) == &ENG_FORMANT;
-    if (PAGES[i].graph == GR_DXSND)                     /* (a kit's SOUND 1..4, X-MOD) */
-        return trk_eng(TSEL) == ENGI_DRUM;
+    if (PAGES[i].graph == GR_MORPH)                     /* (JIANT EAR) the engines' own pages gone: MORPH, SWARM, WORDS, */
+        return 0;                                       /* a kit's SOUND, OPERATOR, ROTOR, RETRIG */
+    if (PAGES[i].graph == GR_TRACKGEN) return 0;
+    if (PAGES[i].graph == GR_SWARM || PAGES[i].graph == GR_LYRIC || PAGES[i].graph == GR_LYRSTEP ||
+        PAGES[i].graph == GR_DXSND || (PAGES[i].graph >= GR_FMOP && PAGES[i].graph <= GR_FMENV))
+        return 0;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_VOICE && trk_eng(TSEL) == ENGI_DRUM)
         return 0;                                       /* (V10.7.63, the owner) PLAY not a kit's (POLY GLIDE PRIO): its
                                                          * KEY MAP on SOUND 4 */
     if (PAGES[i].graph == GR_FOCUS)                     /* (0.8.5) FOCUS: a synth's (FM6: OPERATOR, DRUM: SOUND; V10.54 not INPUT's) */
-        return trk_eng(TSEL) != ENGI_DRUM && trk_eng(TSEL) != ENGI_FM6 && trk_eng(TSEL) != ENGI_INPUT &&
-               !(FELUCCA_FM4 && trk_eng(TSEL) == ENGI_DIGITAL);
-    if (PAGES[i].graph >= GR_FMOP && PAGES[i].graph <= GR_FMENV)   /* (0.6.10) OPERATOR, OP ENV, OPERATOR 2: FM6's */
-        return trk_eng(TSEL) == ENGI_FM6;
-    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_WRDEP)   /* (0.7.8) ROTOR: WHEEL's */
-        return trk_engp(TSEL) == &ENG_WHEEL;
-    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_LRTRG && PAGES[i].title[0] == 'M')   /* (0.6.12) RETRIG: LOFI BYTE /
-                                                         * FLOAT's (V10.7.60: its MORE) */
-        return trk_engp(TSEL) == &ENG_LOFI && TSEL->p[P_E1] >= RW_BYTE;
+        return trk_eng(TSEL) != ENGI_DRUM;
+    if (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == P_WRDEP ||
+                                     (PAGES[i].id[0] == P_LRTRG && PAGES[i].title[0] == 'M')))
+        return 0;
     if (PAGES[i].scope == SC_ENGINE && PAGES[i].fam == FAM_EDIT)   /* (V10.7.21) ANALOG: its own EDIT 1 (INT in NOISE's
                                                          * place), no EDIT 2; every other engine EDIT 1 and EDIT 2 */
     {
         uint32_t a2 = PAGES[i].id[0] == P_E0 && PAGES[i].id[3] == P_E7, a3 = PAGES[i].id[0] == P_E0 && PAGES[i].id[1] == P_E7;
-        if (PAGES[i].id[0] == P_E7 || (trk_eng(TSEL) == ENGI_FM6 && PAGES[i].id[0] == P_E4))   /* (codex/coherence) FM6's
-                                                         * EDIT 2: SLOT first */
-            return (trk_eng(TSEL) == ENGI_FM6) == (PAGES[i].id[0] == P_E7);
-        if (trk_eng(TSEL) != ENGI_ANALOG) return !a2 && !a3;
-        return AN_OSC3(TSEL->p) ? a3 : a2;              /* (V10.7.22: SAW3 / PLS3, its three intervals on one page) */
+        if (PAGES[i].id[0] == P_E7) return 0;          /* (FM6's EDIT 2, SLOT first: gone) */
+        return !a2 && !a3;
     }
     if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] == P_FTYPE)   /* (JIANT 0.5) FILTER: ANALOG's, or the part's */
-        return (trk_eng(TSEL) == ENGI_ANALOG) == (PAGES[i].id[1] == P_E4);
+        return PAGES[i].id[1] != P_E4;
     return !(PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] >= P_FM1_ATK &&
              PAGES[i].id[0] <= P_FM4_LEVEL) || (FELUCCA_FM4 && trk_eng(TSEL) == ENGI_DIGITAL);
 }
@@ -1303,32 +1287,6 @@ static void cursor_fix(void)                           /* LEN got shorter: onto 
     if (ui.cursor >= (uint32_t)TSEL->p[P_SLEN])
         cursor_set(TSEL->p[P_SLEN] - 1);
 }
-/* Main-loop lyric selection. All phones/counters are temporary, the result is
- * an ordinary POS lock in the existing motion store, leaving both components. */
-static uint8_t lyric_word, lyric_syl=1;
-static __attribute__((noinline)) uint32_t lyric_pick(char *label)
-{
-    const char *txt=lyr_get(song.sel);
-    uint32_t p=0,a,b,mel,w=0,base=0,ns=0;
-    char word[20],nw[24];uint8_t ph[SW_MAX];
-    label[0]=0;
-    while(sy_tok(txt,p,&a,&b,&mel)) {
-        uint32_t i,m=0;
-        for(i=a;i<b&&m<19u;i++) word[m++]=txt[i];word[m]=0;
-        if(mel) ns=1;
-        else sy_word((uint32_t)clamp(TSEL->p[P_VLANG],1,LG_N-1),nw,
-                     sy_norm_lang((uint32_t)TSEL->p[P_VLANG],word,m,nw,sizeof nw),ph,&ns);
-        uint32_t na,nb,nmel;
-        if(w++>=lyric_word || !sy_tok(txt,b,&na,&nb,&nmel)) {
-            lyric_word=(uint8_t)(w-1u);
-            if(lyric_syl>ns) lyric_syl=(uint8_t)ns;
-            str_cpy(label,word,20);
-            return !lyric_syl?0u:(uint32_t)clamp((int32_t)(base+lyric_syl),1,127);
-        }
-        base+=ns;p=b;
-    }
-    return 0;
-}
 
 static void note_name(char *b, uint32_t n)
 {
@@ -1549,25 +1507,9 @@ static uint32_t preset_orig(const engine_t *e, uint32_t k) { (void)e; return k; 
 /* the presets of engine e that browsing shows before preset k (k = npresets: all of them) */
 /* (0.5.1) browsing order: LOFI's BYTE presets, then FLOAT's (appended in 0.5.1: the stored numbers stay), then the
  * rest; every other engine in its own order. preset_nth: the preset shown n-th */
-/* (V10.6i) ANIMAL: the instruments first (in tune, to play a song with), then the experiments and the creatures' calls,
- * then the bare voices (INIT: one mode each, nothing moving); the stored numbers stay (projects, PROGRAM CHANGE) */
-static const uint8_t ANIMAL_ORDER[] = {24, 25, 5, 27, 13, 15, 26, 12, 28, 6, 9,   /* to play */
-                                       3, 17, 16, 2, 0, 1, 4, 7, 10, 11, 14, 20, 21, 22, 23,   /* experiments, calls */
-                                       19, 8, 18};                                          /* INIT */
-_Static_assert(sizeof ANIMAL_ORDER == NELEM(ANIMAL_PRESETS), "ANIMAL's browsing order: every preset once");
-static const uint8_t *preset_order(const engine_t *e, uint32_t *n)
+static const uint8_t *preset_order(const engine_t *e, uint32_t *n)   /* (JIANT EAR: every engine its own order) */
 {
-    if (e == &ENG_LOFI) { *n = sizeof MATH_ORDER; return MATH_ORDER; }   /* (eng_lofi.c) */
-    if (e == &ENG_ANIMAL) { *n = sizeof ANIMAL_ORDER; return ANIMAL_ORDER; }
-    if (e == &ENG_ANALOG) { *n = sizeof ANALOG_ORDER; return ANALOG_ORDER; }
-    if (e == &ENG_FORMANT) { *n = sizeof VOICE_ORDER; return VOICE_ORDER; }
-    if (e == &ENG_STRING) { *n = sizeof STRING_ORDER; return STRING_ORDER; }
-    if (e == &ENG_ADD) { *n = sizeof ADD_ORDER; return ADD_ORDER; }
-    if (e == &ENG_PHASE) { *n = sizeof PHASE_ORDER; return PHASE_ORDER; }
-    if (e == &ENG_WEST) { *n = sizeof WEST_ORDER; return WEST_ORDER; }
-    if (e == &ENG_FM6) { *n = sizeof FM6_ORDER; return FM6_ORDER; }
-    if (e == &ENG_WHEEL) { *n = sizeof WHEEL_ORDER; return WHEEL_ORDER; }
-    if (e == &ENG_WAVE) { *n = sizeof WAVE_ORDER; return WAVE_ORDER; }
+    (void)e;
     *n = 0;
     return 0;
 }
@@ -1588,47 +1530,6 @@ static uint32_t preset_nth(const engine_t *e, uint32_t n)
 }
 #define preset_shown(e) (ENGINES[e]->npresets)
 
-#if !FELUCCA_FM4
-/* DIGITAL (engine 1, retired): t's sound = p, values as DIGITAL has them, converted to FM6 with a patch of its own
- * (fm4_convert.c). Every path that brings a DIGITAL sound into a track ends here: a track never keeps engine 1 */
-static void fm4_apply(track_t *t, int16_t *p)
-{
-    uint8_t v[FP_SIZE + 1u];
-    uint32_t pr = fm4_convert(p, v), tr = trk_index(t), f;
-    fm6_set_patch(tr, v);
-    f = motion_guard();                               /* the audio ISR sees the old sound or the new one */
-    memcpy(t->p, p, sizeof t->p);
-    t->eng_req = ENGI_FM6;
-    t->preset = (uint8_t)pr;
-    motion_unguard(f);
-    fm6_adopt(tr);                                    /* SLOT OWN: the converted patch is the track's own */
-}
-static void fm4_track(track_t *t)                     /* t holds a DIGITAL sound (engine 1): convert it */
-{
-    int16_t p[P_COUNT];
-    memcpy(p, t->p, sizeof p);
-    fm4_apply(t, p);
-}
-/* DIGITAL preset k (a stored preset number of engine 1: the editor's PRESET, SET G_ENGSEL, an old project's
- * power-on sound): its sound as a preset load sets it, converted. The sound only (not the steps, not param_kept) */
-static void fm4_load_preset(track_t *t, uint32_t k)
-{
-    int16_t p[P_COUNT];
-    uint32_t i;
-    load_begin(t, LOAD_SOUND);
-    panic_req |= (uint8_t)(1u << trk_index(t));
-    t->user = 0;
-    if (t == TSEL)
-        sync_reload = 1;
-    memcpy(p, t->p, sizeof p);
-    for (i = 0; i < P_E0; i++)
-        if (!param_kept(i))
-            p[i] = TP[i].def;
-    fm4_preset_values(p, k);
-    fm4_apply(t, p);
-    load_end(t);
-}
-#endif
 
 static void set_engine_of(track_t *t, uint32_t ei);
 /* preset pi of the engine the track asked for: the sound only (not the steps, not param_kept) */
@@ -1636,16 +1537,6 @@ static void apply_preset_to(track_t *t, uint32_t pi)
 {
     const engine_t *e = trk_engp(t);
     uint32_t i;
-#if !FELUCCA_FM4
-    if (trk_eng(t) == ENGI_DIGITAL) {
-        fm4_load_preset(t, pi);
-        return;
-    }
-#endif
-    if (trk_eng(t) == ENGI_SAMPLE && pi == SMP_SET_PERC) {   /* SAMPLE preset 4 was PERC (retired, a stored */
-        set_engine_of(t, ENGI_DRUM);                  /* number: the editor's PRESET, a favourite): DRUM's kit */
-        return;                                       /* (core.h drum_from_perc) */
-    }
     if (eng_gone(trk_eng(t))) {            /* PHYS SAMPLE GRAIN SLICE (retired, core.h): ANALOG's first */
         set_engine_of(t, ENGI_PHYS_TO);
         return;
@@ -1675,17 +1566,9 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     t->p[P_VOICE] = PR_MONO(&e->presets[pi]) ? V_LEGATO : V_POLY;   /* mono presets keep the legato feel */
     if (PR_TAG(&e->presets[pi]) == PT_BASS)           /* (VEL, the owner: a bass is better even) a bass's VEL 0 %: */
         t->p[P_TVEL] = 0;                             /* every note at 100, its ACCENTs still 127 */
-    if (e == &ENG_LOFI || e == &ENG_DRUM) {           /* (V10.6d) MATH: RTRG on, each note the formula from its start; */
-        t->p[P_LRTRG] = e == &ENG_DRUM ? km : 1;
-        t->p[P_MALGB] = e == &ENG_DRUM ? 127 : 0;     /* (byte-morph) MATH's ALGO B B01 (DRUM: TP's, as before) */
-        t->p[P_MTIME] = e == &ENG_LOFI;               /* (math-pitch) TIME LOCK (MT_LOCK): the note its pitch, not its
-                                                         * rhythm (DRUM's IMAGE: 0, as the loop above left it) */
-    }
-    if (e == &ENG_FORMANT) {                          /* (0.8.5) VOICE's words: LANG, LYRIC (0: its vowels) */
-        t->p[P_VLANG] = (int16_t)(e->presets[pi].xp & 3u);
-        t->p[P_VLYR] = (int16_t)(e->presets[pi].xp >> 2);
-        t->p[P_VCONS] = 127;                            /* (V10.6y) CONS 100 % (a DRUM part's lane level before) */
-    } else if (e->presets[pi].xp) {                   /* (V10.36) BREATHE: the LFO DRIFT, slow, on the filter */
+    if (e == &ENG_DRUM)                               /* (DRUM-S, a kit: its KEY MAP kept) */
+        t->p[P_LRTRG] = km;
+    if (e->presets[pi].xp) {                   /* (V10.36) BREATHE: the LFO DRIFT, slow, on the filter */
         uint32_t x = e->presets[pi].xp;
         t->p[P_LWAVE] = 5;
         t->p[P_LRATE] = (int16_t)(x & 0x80u ? -14 : -1);
@@ -1699,7 +1582,6 @@ static void apply_preset_to(track_t *t, uint32_t pi)
             t->p[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
         preset_mods(t, pr);                           /* (V10.6i) its movement: LFO, ENV 2, MOD, FILTER */
     }
-    fm6_track_loaded(t);                              /* FM6: the preset's patch (its SLOT) */
     load_end(t);
 }
 
@@ -1712,12 +1594,6 @@ static void set_engine_of(track_t *t, uint32_t ei)
     if (eng_gone(ei % NENGINES))                     /* PHYS SAMPLE GRAIN SLICE (retired, core.h): ANALOG */
         ei = ENGI_PHYS_TO;
     e = ENGINES[ei % NENGINES];
-#if !FELUCCA_FM4
-    if (ei % NENGINES == ENGI_DIGITAL) {             /* DIGITAL (retired): its first preset, as FM6 */
-        fm4_load_preset(t, 0);
-        return;
-    }
-#endif
     load_begin(t, LOAD_SOUND);
     fm1_irq_off();
     if (e == &ENG_DRUM)                               /* (V10.6r) DRUM-X: the EXTENDED key map (a kit's load keeps it) */
@@ -1746,9 +1622,7 @@ static void apply_preset(uint32_t pi)                 /* the selected track's so
                                                        * (drumx_voice.c DX_KITS; a project load or an engine switch keeps the
                                                        * section's kit: apply_preset_to alone) */
         uint32_t o = drum_elsewhere(TSEL);
-        if (!o)
-            dx_kit_load(pi % ENG_DRUM.npresets);
-        else {                                         /* (0.8.1, reported: browsing T5's sounds past the kits changed T4's
+        if (o) {                                         /* (0.8.1, reported: browsing T5's sounds past the kits changed T4's
                                                         * drums) the kit is shared: another track's stays as it is */
             static char m[16] = "KIT OF T? KEPT";
             m[8] = (char)('0' + o);
@@ -1784,7 +1658,6 @@ static void init_sound_of(track_t *t, uint32_t ei)
         t->p[ENVP[i]] = TP[ENVP[i]].def;
     for (i = 0; i < 4u; i++)
         t->p[P_DIST + i] = 0;
-    fm6_init_voice(t);
     vel_at_route(t);                          /* (V10.6z6) the keys' pressure audible */
     load_end(t);
 }
@@ -1796,8 +1669,6 @@ static void power_sound_of(track_t *t, uint32_t i)
     uint32_t k;
     init_sound_of(t, TRK_DEF[i % NPART][0]);
     apply_preset_to(t, TRK_DEF[i % NPART][1]);
-    if (TRK_DEF[i % NPART][0] == ENGI_DRUM)           /* (V10.6d) DRUM-X: its preset's kit too (ACOUSTIC's, soft) */
-        dx_kit_load(TRK_DEF[i % NPART][1]);
     for (k = 0; k < 4u; k++)
         t->p[P_DIST + k] = 0;
     vel_at_route(t);                          /* (V10.6z6) the keys' pressure audible on a new project's sounds */
@@ -1859,7 +1730,7 @@ static uint32_t preset_all_pos(uint32_t *total)          /* list index of the se
  * as LOFI's 18 (the chip presets' numbers onto MATH's voices), ANIMAL its first 24 (the 5 tonal ones appended are
  * reached by the list, not by a program number); the user presets after them as before */
 static const uint8_t LOFI_PC[18] = {0, 1, 2, 8, 9, 10, 11, 3, 4, 5, 6, 7, 5, 3, 4, 4, 3, 6};
-static uint32_t pc_shown(uint32_t e, int pc) { return !pc ? preset_shown(e) : e == ENGI_LOFI ? 18u : e == ENGI_ANIMAL ? 24u : e == ENGI_WEST ? WEST_PC : preset_shown(e); }
+static uint32_t pc_shown(uint32_t e, int pc) { (void)pc; return preset_shown(e); }
 static uint32_t preset_all_at_in(uint32_t n, uint32_t *k, const uint8_t *order)
 {
     uint32_t e, r;
@@ -2108,10 +1979,6 @@ static uint32_t dx_pagen(const page_t *pg)            /* SOUND 1..3; (0.5.1) X-M
         return 4u;
     return pg->title[5] == ' ' ? (pg->title[6] == '4' ? 8u : (uint32_t)(pg->title[6] - '0')) : 1u;
 }
-static void dx_knob(const page_t *pg, uint32_t k, int32_t s);
-static void dx_cards(const page_t *pg);
-static void sw_ui_knob(const page_t *pg, uint32_t k, int32_t s);   /* (V10.6z6) EDIT > SWARM, SWARM 2 */
-static void sw_ui_cards_bt(const page_t *pg);
 #define SONG_TRK(pg) ((void)(pg), 0)   /* (V10.8: TIMELINE gone, the song mode redesigned; was title T) */   /* (add15-beta5) TIMELINE (was ARRANGE 2) */
 #define SONG_PARTS(pg) ((void)(pg), 0)   /* (V10.8: PARTS gone; was title P) */   /* (V10.6o) PARTS */
 #define SONG_CLIPS(pg) ((pg)->graph == GR_SONG && (pg)->title[0] == 'J')   /* (V10.6s) CLIPS; (V10.8.2) JAM */
@@ -2190,7 +2057,7 @@ static const char *act_name(uint32_t c)          /* column c's action (the foote
  * a flash write, steps to clear */
 static int track_clearable(const track_t *t)
 {
-    return !seq_is_empty(t) || motion_count(t) || clay_has_pattern(trk_index(t));
+    return !seq_is_empty(t) || motion_count(t);
 }
 static int act_ready(void)
 {
@@ -2200,7 +2067,6 @@ static int act_ready(void)
     if (cur_page()->graph == GR_MOTION) return !chain_busy() && motion_count(TSEL);
     if (cur_page()->graph == GR_EVENTS) return ev_act_ready();
     if (cur_page()->graph == GR_LYRIC) return 1;
-    if (cur_page()->graph == GR_LYRSTEP) return !chain_busy() && lyr_get(song.sel)[0];
     if (cur_page()->graph == GR_TRACKGEN) return !chain_busy() && trackgen_ok(TSEL);
     if (cur_page()->graph == GR_TOOLS)                  /* one case per action: CLEAR PROJECT (stopped), CLEAR SEQ, INIT,
                                                          * DELETE ROW, CLEAR SONG, CPU TEST */

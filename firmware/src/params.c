@@ -349,19 +349,14 @@ static const param_desc_t GP[G_COUNT] = {
 };
 
 static const param_desc_t LOFI_RTRG = {"RESTART", F_ONOFF, 0, 1, 1, 0};   /* (0.6.12) P_LRTRG on a MATH track (V10.6d: ON its default) */
-static const param_desc_t LOFI_TIME = {"TIME", F_ENUM, 0, 2, 1, N_MTIME};   /* (math-pitch) MATH's P_MTIME (core.h) */
 static const param_desc_t TRK_CHANCE = {"CHANCE", F_PCTINV, 0, 127, 0, 0};   /* (0.6.37) P_TCHAN: 0 = 100 % */
-#define MORPH_DESC LOFI_FMRPH                            /* (0.6.45) P_MORPH: {"MORPH", F_PCT, 0, 127, 0} (byte-morph,
-                                                         * flash: FLOAT's MORPH's, the same) */
+static const param_desc_t MORPH_DESC = {"MORPH", F_PCT, 0, 127, 0, 0};   /* (0.6.45) P_MORPH */
 static const param_desc_t CLEN_DESC = {"C.LEN", F_ENUM, 0, 64, 0, N_CLEN};   /* (0.6.47) P_CLEN */
 static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* (0.6.48) P_DXIMG */
 /* (V10.6) SEQ > EUCLID / MODES' knobs (ui_euclid.c: ids ID_EU0 + EK_*, the views of the selected track's settings) */
 #define ID_EU0 0xF0u
 #define ID_SC0 0xE8u                                    /* (V10.25) SCL > SCENE's four (ui_scene.c sc_desc) */
 #define ID_MU0 0xE4u                                    /* (V10.16) SEQ > MUTATE's four (EK_U0 + 0..3) */
-#define ID_CL0 0xC0u                                    /* (V10.8.21) DRONE CLAY's settings (seq.c clay.c clay_desc: CL_*) */
-_Static_assert(ID_CL0 + CL_SEL <= 0xDFu && P_COUNT < ID_CL0, "DRONE CLAY's ids between the parameters and GAIN's");
-static const param_desc_t *clay_page_desc(const track_t *t, uint32_t f, int16_t **valp);   /* (seq.c clay.c) */
 static const param_desc_t *eu_desc(uint32_t k, int16_t **valp);
 static const param_desc_t *sc_desc(uint32_t k, int16_t **valp);   /* (V10.25) ui_scene.c */
 static const char *const N_CVOI[] = {"CLOSE", "LEAD", "OPEN", "+BASS", 0};
@@ -378,36 +373,23 @@ static const param_desc_t DRIFT_DESC = {"DRIFT", F_PCTINV, 0, 127, 127, 0};   /*
 static const param_desc_t TVEL_DESC = {"VEL", F_PCT, 0, 127, 127, 0};   /* (after V10.7.2) P_TVEL: 127 = 100 % (core.h) */
 static const param_desc_t WROT_DESC[2] = {               /* (0.7.8) WHEEL's ROTOR: P_WRDEP (127 = 100 %, as before), P_WDUST */
     {"DEPTH", F_PCT, 0, 127, 127, 0}, {"DUST", F_PCTINV, 0, 127, 127, 0}};
-static const param_desc_t VLANG_DESC = {"LANG", F_ENUM, 0, LG_N - 1, 0, N_LANG};   /* (0.8.5) VOICE's words: */
 /* (V10.8.72) N_DKEYMODE: core.h PNE (packed, str_nth) */
 static const param_desc_t DKEYMODE_DESC = {"KEY MAP",F_ENUM,0,9,1,N_DKEYMODE};   /* (V10.7.62: 2..9 named, the sound OCT -1
                                                          * plays up the keys, eng_drum.c drum_chrom; on PLAY's KNOB 4) */
 static const param_desc_t SIMG_DESC = {"IMAGE", F_PCTINV, 0, 127, 127, 0};   /* (V10.49) P_SIMG: 127 = 0 % */
 static const param_desc_t NONE_DESC = {"-", F_PCTINV, 0, 127, 127, 0};      /* (codex/coherence) EXT's P_SIMG: no card on PLAY 2,
                                                          * the range IMAGE's (an NRPN or a lock keeps its meaning) */
-static const param_desc_t VLYR_DESC = {"LYRIC", F_ENUM, 0, LYR_N - 1, 0, N_LYRIC};  /* P_VLANG, P_VLYR (sing.c) */
-static const param_desc_t VCONS_DESC = {"CONS", F_INT, 0, 127, 127, 0};   /* (V10.6y) P_VCONS: 127 = 100 % (core.h) */
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
-    if ((id == P_MTIME || id == P_MALGB || id == P_MMRPH) && ENGINES[eng_idx(t->eng_req)] == &ENG_LOFI)   /* (math-pitch)
-                                                         * MATH's TIME, in DRUM's IMAGE slot; (byte-morph) BYTE's ALGO B
-                                                         * and MORPH (core.h; FLOAT: its own, P_E0 P_E6) */
-        return id == P_MTIME ? &LOFI_TIME : t->p[P_E1] == RW_FLOAT ? &NONE_DESC : id == P_MALGB ? &LOFI_BALGB : &LOFI_FMRPH;
     if (id == MOT_DJF)                                /* (0.9.1) a DJ FILTER record (motion.c): the global's */
         return &GP[G_DJF];
-    if (id == P_SIMG && ENGINES[eng_idx(t->eng_req)] != &ENG_DRUM)   /* (V10.49) a synth's STEREO IMAGE (codex/coherence:
-                                                         * PLAY 2's KNOB 4; EXT: none, its voice is one) */
-        return ENGINES[eng_idx(t->eng_req)] == &ENG_INPUT ? &NONE_DESC : &SIMG_DESC;
-    if (id == P_DKEYMODE && ENGINES[eng_idx(t->eng_req)] == &ENG_DRUM) return &DKEYMODE_DESC;
-    if ((id == P_VLANG || id == P_VLYR || id == P_VCONS) && ENGINES[eng_idx(t->eng_req)] == &ENG_FORMANT)
-        return id == P_VLANG ? &VLANG_DESC : id == P_VLYR ? &VLYR_DESC : &VCONS_DESC;
+    if (id == P_SIMG)                                 /* (V10.49) a track's STEREO IMAGE */
+        return &SIMG_DESC;
     if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
         const engine_t *e = ENGINES[eng_idx(t->eng_req)];
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
         return d ? d : &e->edit[id - P_E0];
     }
-    if (id == P_LRTRG && ENGINES[eng_idx(t->eng_req)] == &ENG_LOFI)   /* (0.6.12) LOFI's RTRG in DIGITAL's slot */
-        return &LOFI_RTRG;
     if (id == P_TCHAN && !(FELUCCA_FM4 && t->eng_req % NENGINES == ENGI_DIGITAL))   /* (0.6.37) SHIFT's CHANCE */
         return &TRK_CHANCE;
     if (!(FELUCCA_FM4 && t->eng_req % NENGINES == ENGI_DIGITAL))   /* (0.6.43) MUTATE's four */
@@ -487,18 +469,14 @@ static int param_kept(uint32_t i)
  * loaded */
 static int32_t param_fit(const param_desc_t *d, int32_t v)
 {
-    if (d == &ENG_LOFI.edit[2] && v >= MU_ALGO && v <= 191)   /* (V10.8.75) MATH's ALGO: USER (a formula of one's own,
-                                                         * -4 .. -1) and B33 .. B48 (128 .. 191, the knob's) kept: the
-                                                         * stored range was edit[]'s 0 .. 127 (a load cut them to B32) */
-        return v;
     v = clamp(v, d->min, d->max);
-    return d->names == N_FM6_PATCH && v > (int32_t)FM6_OWN ? (int32_t)FM6_OWN : v;
+    return v;
 }
 
 /* v is a value a knob passes over: an alias, or one of FM6's bank slots without a voice */
 static int enum_skip(const param_desc_t *d, int32_t v)
 {
-    return enum_orig(d, v) != v || (d->names == N_FM6_PATCH && !fm6_slot_ok(v));
+    return enum_orig(d, v) != v;
 }
 /* a knob moved an F_ENUM from `from` to v: past any value it skips in that direction; with none left to the end, the
  * last one it does not skip on the way from `from` (else `from`) */
@@ -536,7 +514,6 @@ static int32_t enum_rank(const param_desc_t *d, int32_t v)   /* v's place in the
     const uint8_t *o = enum_order(d);
     int32_t r;
     if (d->fmt == F_PCTINV) return d->max + d->min - v;   /* (the gauge full at 0) */
-    if (d == &VCONS_DESC) return (int32_t)vcons_rank(v);   /* (V10.6y: its place, core.h) */
     for (r = 0; o && r < d->max - d->min; r++)
         if (o[r] == v - d->min)
             break;
@@ -564,8 +541,6 @@ static int32_t param_turn(const param_desc_t *d, int32_t v, int32_t steps)
     const uint8_t *o = enum_order(d);
     uint32_t k, i, w = (uint32_t)(d->max - d->min + 1);
     if (d->fmt == F_PCTINV) steps = -steps;         /* (right: more chance, less skipped) */
-    if (d == &VCONS_DESC)                           /* (V10.6y) CONS: over its places, 127 (100 %) at 32 */
-        return (clamp((int32_t)vcons_rank(v) + steps, 0, 127) + 95) & 127;
     if (o)
         return o[clamp(enum_rank(d, v) - d->min + steps, 0, d->max - d->min)] + d->min;
     if (d->fmt == F_INT && d->names && (i = name_of(d, v, &k), k < w)) {   /* (p1, main 0.9.16) a name a detent (VOICE's
@@ -608,7 +583,7 @@ static int32_t semi_snap(int32_t v)
  * the project ('G' 'E', project.c; absent: OFF) */
 #define ID_GE0 0xB4u                                    /* (past OTT's ids, under DRONE CLAY's) */
 #define GE_MAX 19
-_Static_assert(P_COUNT < ID_GE0 && ID_GE0 + 4u <= ID_CL0, "GLOBAL ENV's ids between the parameters and CLAY's");
+_Static_assert(P_COUNT < ID_GE0 && ID_GE0 + 4u <= 0xC0u, "GLOBAL ENV's ids past the parameters");
 #define ID_EQ0 0xE0u
 static const param_desc_t EQ_DESC[8] __attribute__((section(".rodata.tape"))) = {   /* (V10.8.89: GLOBAL ENVELOPE's after
                                                          * the EQ's, ENV's names and icons; flash: one table, one store) */
@@ -627,19 +602,9 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 {
     *unit = "";
     fmt_named = d->fmt == F_ENUM;
-    if (d == &FMT_WDESC[0] && v <= 0) {                 /* (0.8.5) VOICE's words: POS 0, each note the next */
-        str_cpy(val, "AUTO", 6);
-        fmt_named = 1;
-        return;
-    }
     if (d == &GP[G_CLOCK] && v == 1) {                  /* (V10.37) CLOCK USB+BT on a card: USB, +BT as its unit */
         str_cpy(val, "USB", 6);
         *unit = "+BT";
-        fmt_named = 1;
-        return;
-    }
-    if (d == &LOFI_LOOPQ && v <= 8) {                   /* (V10.8.66) MATH's LOOP in WAVE SYNC: the song's division */
-        str_cpy(val, str_nth(N_LOOPQ, (unsigned)(v < 0 ? 0 : v)), 6);
         fmt_named = 1;
         return;
     }
@@ -662,11 +627,6 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
             val[1] = '0';                               /* (x0.25: under 1 its 0) */
             fmt_fix(val + 1 + (v < 0), v > 0 ? (f * 100 + 32) >> 6 : (6400 + f / 2) / f, 2);
         }
-        return;
-    }
-    if (d == &VCONS_DESC) {                             /* (V10.6y) VOICE's CONS: 50 .. 400 % */
-        fmt_int(val, (int32_t)vcons_q6(v) * 100 / 64);
-        *unit = "%";
         return;
     }
     switch (d->fmt) {
@@ -748,7 +708,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         *unit = "st";
         break;
     case F_ENUM:
-        str_cpy(val, desc_nm(d, v < d->min ? d->min : v <= d->max ? v : d->names == N_WAVEF ? 0 : d->max), 6);   /* (WAVE:
+        str_cpy(val, desc_nm(d, v < d->min ? d->min : v <= d->max ? v : d->max), 6);   /* (WAVE:
                                                          * a U7 / U8 stored before plays SINE, shown so) */
         break;
     case F_BPM:
@@ -1076,10 +1036,10 @@ static const page_t PAGES[] = {
     /* (V10.8.27, BYTE's 1adbf0a6) DRONE CLAY: ON, the drone's OCT, its PITCH, its RATE; CLAY MOD and CLAY RHYTHM: KNOB 1
      * the MOD (1 .. 4), the others its DEST SHAPE AMOUNT, its RATE EUCLID DECAY (MOD 1's ids: clay.c clay_page_desc);
      * CLAY TIME: RUN SEED */
-    {"DRONE CLAY", FAM_SEQ, SC_TRACK, GR_CLAY, {ID_CL0 + CL_ON, ID_CL0 + CL_OCT, ID_CL0 + CL_PIT, ID_CL0 + CL_RATE}},
-    {"CLAY MOD", FAM_SEQ, SC_TRACK, GR_CLAY, {ID_CL0 + CL_SEL, ID_CL0 + CL_M0, ID_CL0 + CL_M0 + 1u, ID_CL0 + CL_M0 + 3u}},
-    {"CLAY RHYTHM", FAM_SEQ, SC_TRACK, GR_CLAY, {ID_CL0 + CL_SEL, ID_CL0 + CL_M0 + 5u, ID_CL0 + CL_M0 + 2u, ID_CL0 + CL_M0 + 4u}},
-    {"CLAY TIME", FAM_SEQ, SC_TRACK, GR_CLAY, {ID_CL0 + CL_RUN, ID_CL0 + CL_SEED, 0xFF, 0xFF}},
+    {"", FAM_SEQ, SC_TRACK, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (EAR) DRONE CLAY gone: its row kept */
+    {"", FAM_SEQ, SC_TRACK, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (EAR) DRONE CLAY gone: its row kept */
+    {"", FAM_SEQ, SC_TRACK, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (EAR) DRONE CLAY gone: its row kept */
+    {"", FAM_SEQ, SC_TRACK, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (EAR) DRONE CLAY gone: its row kept */
     {"OTT", FAM_FX, SC_TRACK, GR_NONE, {ID_OT0, ID_OT0 + 1u, ID_OT0 + 2u, ID_OT0 + 3u}},   /* (V10.8.71, BYTE's) the track's
                                                          * two-band up / down compressor (FX > TRACK's fourth, after AUTO
                                                          * PAN; last: the rows' indices kept) */
@@ -1139,8 +1099,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return 0;
     }
     if (id == ID_GAIN || (pg->scope == SC_ENGINE && pg->fam == FAM_EDIT &&
-                          ((id == P_E6 && ENGINES[eng_idx(TSEL->eng_req)] == &ENG_WHEEL) ||
-                           (eu_hold && slot == 3u && pg->id[0] == P_E0)))) {   /* (V10.8.38, the owner) every engine's
+                          (eu_hold && slot == 3u && pg->id[0] == P_E0))) {   /* (V10.8.38, the owner) every engine's
                                                          * EDIT 1, OCT+ held: KNOB 4 the track's GAIN (its card says so) */   /* (V10.7.64) GAIN: ANALOG's MORE, WHEEL's
                                                          * COLOR (DRIVE's place; their DRIVE off the panel, kept) */
         static const param_desc_t TGAIN_DESC = {"GAIN", F_INT, 0, 12, 0, 0};
@@ -1177,24 +1136,6 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         id - ID_GE0 < 4u)   /* (0.9.18) the LFO's MODE and PHASE;
                                                          * (snd8) the master's TAPE; (p9) its EQ */
         return page_desc_v(id, valp);
-    if (ENGINES[eng_idx(TSEL->eng_req)] == &ENG_DRUM && pg->fam == FAM_EDIT && pg->scope == SC_ENGINE &&
-        ((slot == 1u && (id == P_E1 || id == P_E5)) || (slot >= 2u && id >= P_E6))) {   /* (V10.7.63, the owner) a kit's
-                                                         * KIT  MORPH ATTACK TONE DECAY (TUNE off the panel, kept)
-                                                         * KIT 2 NOISE BODY GLUE GAIN (KIT 3, BUS, gone: its GLUE here; its
-                                                         * DRIVE off the panel: SENDS's DIST) */
-        static const param_desc_t GLUE_DESC = {"GLUE", F_INT, 0, 15, 0, 0};
-        if (id == P_E1) { *valp = &TSEL->p[P_E5]; return track_desc(TSEL, P_E5); }
-        if (id == P_E5) { *valp = &TSEL->p[P_E6]; return track_desc(TSEL, P_E6); }
-        if (id != P_E6) { *valp = 0; return 0; }        /* (V10.8.49, the owner: "two GAINs on DRUM-X") KIT 2's GAIN off
-                                                         * the panel: LEVEL's the one; a kit's stored gain still plays */
-        *valp = &dx_glue;
-        return &GLUE_DESC;
-    }
-    if (ENGINES[eng_idx(TSEL->eng_req)] == &ENG_DRUM && pg->fam == FAM_EDIT && slot == 3u && id == P_SIMG &&
-        pg->title[0] == 'F') {                          /* (V10.7.63) a kit's FILTER: its IMAGE (STEREO gone; DIST: SENDS's) */
-        *valp = &TSEL->p[P_DXIMG];
-        return &DXIMG_DESC;
-    }
     if (id == G_LOADP) {                              /* (0.6.30) the same */
         *valp = &load_ui;
         return &LOAD_DESC;
@@ -1223,8 +1164,6 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return eu_desc(id - ID_EU0, valp);
     if (id >= ID_SC0 && id < ID_SC0 + 4u)            /* (V10.25) SCENE's */
         return sc_desc(id - ID_SC0, valp);
-    if (id >= ID_CL0 && id <= ID_CL0 + CL_SEL)        /* (V10.8.21) DRONE CLAY's (seq.c clay.c clay_page_desc) */
-        return clay_page_desc(TSEL, id - ID_CL0, valp);
     if (id - ID_OT0 < OT_N) {                         /* (V10.8.71) FX > OTT's */
         *valp = &ott_v[song.sel % NTRK][id - ID_OT0];
         return &OTT_DESC[id - ID_OT0];

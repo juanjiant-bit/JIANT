@@ -234,7 +234,7 @@ static __attribute__((noinline)) int16_t *mom_vp(uint32_t k, const param_desc_t 
         if (FIT_PAGE(pg) || pg->scope == SC_STEP || pg->scope == SC_TRK || ((act_cols() >> k) & 1u) || g == GR_COMP ||
             g == GR_FUGUE || g == GR_DXSND || g == GR_SWARM || g == GR_FOCUS ||
             g == GR_EVENTS || g == GR_MOTION || g == GR_SONG || g == GR_BROWSE || g == GR_TOOLS || g == GR_SLOTS ||
-            g == GR_USER || 0 /* PHRASES gone */ || DX_KIT3(pg) || fop_page(g) ||
+            g == GR_USER || 0 /* PHRASES gone */ || DX_KIT3(pg) ||
             (k == 0u && (BAR_PAGE(pg) || g == GR_SLPIT || g == GR_MSEQ || g == GR_MOD)))
             return 0;
         *d = page_desc(pg, k, &vp);
@@ -516,7 +516,7 @@ static void se_knob(uint32_t k, int32_t d)
     (void)seq_sel(TSEL, &lo, &n, len);
     a = lo; b = lo + n - 1u;
     if (k == 2u) { act = (uint32_t)clamp((int32_t)act + d, 0, SE_N - 1); se_st = (int16_t)((se_st & 128) | act); se_md = SE[act].def; return; }
-    if (k == 3u) { se_md = (int16_t)clamp(se_md + d, SE[act].lo, act == SE_GEN ? (int32_t)NGENRE : SE[act].hi); return; }
+    if (k == 3u) { se_md = (int16_t)clamp(se_md + d, SE[act].lo, SE[act].hi); return; }
     if (se_st & 128) {                                  /* MOVE, WIDTH */
         if (!k) a = (uint32_t)clamp((int32_t)a + d, 0, (int32_t)(len - 1u - (b - a))), b = a + n - 1u;
         else b = (uint32_t)clamp((int32_t)b + d, (int32_t)a, (int32_t)len - 1);
@@ -542,9 +542,7 @@ static void undo_ui(void)
     if (chain_busy())
         ui_message("SONG PLAYS: STOP IT TO EDIT");
     else {
-        uint32_t g = gls.u && gls_sig == gls_hash();    /* (GEN's FROM LOOP: the loop as it was, in LOOP mode) */
         if (undo_do()) { ui_message("NOTHING TO UNDO"); return; }
-        if (g) { chain_config.count = 0; live.mode = 0; gls.u = 0; }
         if (ui.ly == LAYER_REC) song.rec = 0; /* keep the recovered take safe */
         ui_message("UNDONE (AGAIN: REDO)");
     }
@@ -565,7 +563,6 @@ static void rec_clear(void)
     }
     undo_mark();                                        /* (0.6.21) UNDO: GLO + G4 */
     load_begin(t, LOAD_PAT);
-    clay_clear(trk_index(t));
     track_defaults_steps(t);
     load_end(t);
     latch_drop_req |= (uint8_t)(1u << trk_slot(t));       /* (0.6.19) the latched chord too (events_block) */
@@ -769,8 +766,6 @@ static __attribute__((noinline)) void layer_key(uint32_t l, uint32_t k)
             glo_tap();
         } else if (p == GLO_UNDO) {
             undo_ui();
-        } else if (p == GLO_RESOUND) {
-            gen_resound_key();
         }
     } else if (l == LAYER_SCL) {
         TSEL->p[P_ROOT] = (int16_t)((k + 5u) % 12u);    /* the key's note name (F3 = F) */

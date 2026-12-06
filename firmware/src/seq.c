@@ -354,7 +354,6 @@ static int32_t scale_steps(const track_t *t, int32_t n, int32_t d)
     return n;
 }
 
-static int clay_keys(const track_t *t);
 static uint32_t kb_map(const track_t *t, uint32_t k)
 {
     static const int8_t DEGREE[12] = {0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6};
@@ -369,7 +368,7 @@ static uint32_t kb_map(const track_t *t, uint32_t k)
         uint32_t mask = scale_mask(t), i;
         int32_t count = 0, degree = DEGREE[n % 12], oct;
         if (degree < 0)
-            return clay_keys(t) ? (uint32_t)n : KB_SILENT;
+            return KB_SILENT;
         /* C4 is the root. Walk scale degrees on successive white keys, including
          * below C4; scales with 5, 6, 8 or 12 notes still have no duplicated degrees. */
         degree += (n / 12 - 5) * 7;
@@ -1613,10 +1612,8 @@ static void key_next(uint32_t k, track_t *t)
     }
     kb_on[k]++;
 }
-static void clay_kb(uint32_t k, track_t *t);   /* (clay.c, V10.8.79: DRONE CLAY ON, KEYS ON: the key strikes its MOD too) */
 static void key_on(uint32_t k, track_t *t)
 {
-    clay_kb(k, t);
     uint32_t n = chord_build(t, kb_note[k], kb_snd[k]), gap = n > 1u ? chord_gap(t) : 0u, i;
     kb_lt = key_latch(t) ? kb_lt | 1u << k : kb_lt & ~(1u << k);
     if (key_latch(t)) {                             /* LATCH: a new chord lets the last one go */
@@ -2904,7 +2901,7 @@ static void chord_glide(track_t *t, const uint8_t *nn, const uint8_t *vv, uint32
             int32_t d;
             if (mo_out[ti][o[i]]) { mo_send(0x80u | trk_midi_ch(ti), mo_out[ti][o[i]] - 1u, 0); mo_out[ti][o[i]] = 0; }
             v->note = n[i];
-            glide_from_trk(t, v);                       /* (0.9.8) VOICE's S-curve from where it sounds */
+            (void)0;
             v->pitch16 = ((int32_t)n[i] + tr) * 16 + t->pfx_rpit;
             d = v->pitch16 - v->pitch_cur;
             v->gstep = glide_q8(d, ticks);
@@ -2936,7 +2933,7 @@ static void chord_glide(track_t *t, const uint8_t *nn, const uint8_t *vv, uint32
                     }
         } else if (v) {                                 /* an old one left: to the nearest new note, fading out */
             int32_t d;
-            glide_from_trk(t, v);
+            (void)0;
             v->pitch16 = (cg_near(o[i], n, b, 0) + tr) * 16 + t->pfx_rpit;
             d = v->pitch16 - v->pitch_cur;
             v->gstep = glide_q8(d, ticks);
@@ -3304,7 +3301,6 @@ static __attribute__((noinline)) void seq_lane_rat(track_t *t, uint32_t period, 
 }
 
 #include "fugue.c"                                 /* (JIANT 0.6.52) SEQ > FUGUE: three more playheads a track */
-#include "clay.c"                                  /* (V10.8.21) JIANT BYTE's DRONE CLAY: its drone, its modulators a block */
 
 /* (p2, snd6's for 1/2 TEMPO) a track back in phase from a slower LIVE RATE (or 1/2 TEMPO): its PLAYHEADS on by the
  * samples they missed, silently (live_q) */

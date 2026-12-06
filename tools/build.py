@@ -107,11 +107,7 @@ def generate():
             [tools / "gen_aa_keycaps.py", GEN / "ui_keycaps.h"],
             [tools / "gen_ui_palettes.py", GEN / "ui_palettes.h"],
             [tools / "gen_ui_shapes.py", GEN / "ui_shapes.h"],
-            [tools / "gen_tables.py", GEN / "felucca_tables.h"],
-            [tools / "gen_lyrics.py", GEN / "felucca_lyrics.h"],   # (0.8.5) VOICE's words (sing.c)
-            [tools / "gen_fm6_patches.py", GEN / "felucca_fm6.h"],
-            [tools / "gen_drum_maps.py", FW / "src" / "gen_tables.c", FW / "src" / "song_dice.c", GEN / "gen_drum_maps.h",
-             GEN / "dice_bars.h", GEN / "gen_bass.h"]]   # (0.9.7)
+            [tools / "gen_tables.py", GEN / "felucca_tables.h"]]   # (JIANT EAR: VOICE's words, FM6's patches, GEN's maps gone)
     procs = [subprocess.Popen([sys.executable, *map(str, c)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True) for c in cmds]
     failed = []
@@ -209,7 +205,7 @@ HOT_LO = (
     "voice_block",
     # the matrix's block and a voice's routes, every part's; a part's FILTER (tf_run); the parts' split (mc_split) and
     # core 1's join; the DRUM parts' sides (DRUM-X's every block); the macros' master; the buses' tone; the leveler
-    "mod_begin", "mod_voice", "tf_run", "mc_split", "mc_join", "drum_side_begin", "macro_master", "tone_set",
+    "mod_begin", "mod_voice", "tf_run", "mc_split", "mc_join", "part_side_begin", "macro_master", "tone_set",
     "lev_block")
 HOT_FNS = HOT_FNS + HOT_LO
 
@@ -407,7 +403,7 @@ def layout_record(mapt, syms, reach):
 # (0.9.9-gen1) main-loop code placed after the sound (never in the holes before its pinned runs): the song generator's
 # functions (firmware/src/gen.c), so it can change size without moving the sound and without the UI's room before it.
 # Only UI code ('-' rows): they leave the recorded order and land with the code not in the layout, past the tables
-LATE_SRC = ("gen.c", "favorites.c", "gen_track.c")   # movable main-loop generators
+LATE_SRC = ("favorites.c",)   # movable main-loop code (JIANT EAR: GEN's gone)
 
 
 def late_fns():
@@ -431,14 +427,14 @@ def late_fns():
 
 # (WAVE) the files whose tables' compound literals (a preset's MODS) go out of .rodata with them: an engine added since
 # the layout was recorded (the older ones' literals sit among the sound's recorded tables, where they stay)
-LATE_LIT_FILES = ("eng_wave.c",)
+LATE_LIT_FILES = ("ui_tools.c",)   # (JIANT EAR: WAVE gone)
 
 
 def late_tables(files=None):
     """the generator's own constant tables (gen.c, gen_tables.c): out of .rodata like the UI's recorded ones ('n'), so a
     new one never moves the sound's merged constants after .rodata"""
     names = set()
-    for f in files or ("gen.c", "gen_tables.c", "eng_string.c", "eng_add.c", "eng_wave.c", "wave_tables.h", "editor_wt.c", "ui_engvis.c", "ui_tools.c"):   # (V10.8.52: SEQ EDIT's)   # (0.9.9-snd5: the two engines' own
+    for f in files or ("ui_tools.c",):   # (JIANT EAR: the engines', GEN's and the creatures' files gone)   # (V10.8.52: SEQ EDIT's)   # (0.9.9-snd5: the two engines' own
         # tables and descriptors, the creatures' new ones: out of .rodata too, the sound's tables where they were)
         txt = (FW / "src" / f).read_text()
         names |= set(re.findall(r"^static const [^=;(]*?\b(\w+)\s*\[", txt, flags=re.M))
@@ -849,9 +845,6 @@ def c2_segment(img, symv):
 C2_GATES = {
     "ed_handle": "editor.c: INFO and the backup in the slot, every other command (ed_command) after bt_hw_seg()",
     "ed_service": "editor.c: the pushes (ed_sync) after bt_hw_seg()",
-    "trackgen_make": "gen_track.c: TRACK GEN (trackgen_run) after bt_hw_seg(), else seg_missing()",
-    "gen_go": "gen.c: GEN (gen_make, gcpu_fit) after bt_hw_seg(), else seg_missing()",
-    "vx_draw": "ui_engvis.c: WAVE's figure (vx_wave) after bt_hw_seg(), else the being",
 }
 
 

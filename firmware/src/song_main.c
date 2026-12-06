@@ -169,8 +169,6 @@ static int song_stage(uint32_t s, uint32_t row)
             }
             if (clip_mix && clip_go[k] == CLIP_STOP)    /* (V10.6s) CLIPS' OCT-: the track stops */
                 d->p[P_MUTE] = 1;
-            fm6_unpack(p->fm6[k], d->fm6);
-            fm6_sanitize(d->fm6);
             on |= p->motion.on & (1u << k);
             if (e == ENGI_DRUM && sec != own)
                 dx_from = sec;
@@ -179,7 +177,6 @@ static int song_stage(uint32_t s, uint32_t row)
             if (srcs[MOTION_TRK(&p->motion.event[i]) % NTRK] == sec)
                 sec_stage.motion.event[n++] = p->motion.event[i];
         if (sec == dx_from) {
-            memcpy(sec_stage.dx, p->dx, sizeof sec_stage.dx);
             sec_stage.dx_mute = (uint16_t)(p->dx_mute & DXM_ALL);
         }
     }
@@ -921,8 +918,6 @@ static void song_poll(void)
     if (chain.applied) {
         chain.applied = 0;
         clip_seen();                                  /* (V10.6s) CLIPS: what sounds now */
-        for (k = 0; k < NTRK; k++)
-            fm6_adopt(k);                             /* (an FM6 track's SLOT: F n or OWN) */
         sync_reload = 1;
         ui.force = 1;
     }
@@ -960,12 +955,9 @@ static void song_poll(void)
             str_cpy(proj_name, name, PROJ_NAME_LEN + 1u);
             ui_message("SONG END");
             if (held && proj_import(&proj_scratch, &proj_wire, sizeof proj_wire)) {   /* (V10.7.6) then the held */
-                if (!(held >> NTRK & 1u))             /* sounds over it (engine, preset, sound, FM6 patch: sound_put; */
-                    memcpy(proj_scratch.dx, dx_kit, sizeof proj_scratch.dx);   /* the kit when held): nothing else lost */
                 for (k = 0; k < NTRK; k++)
                     if (held >> k & 1u)
                         sound_put(&proj_scratch, k);
-                memcpy(dx_kit, proj_scratch.dx, sizeof dx_kit);
                 snd_held = (uint8_t)held;             /* (PLAY again: still the player's) */
             }
         }

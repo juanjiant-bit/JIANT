@@ -1316,11 +1316,6 @@ static void draw_columns(void)
         }
         return;
     }
-    if (cur_page()->graph == GR_SWARM) {               /* (V10.6z6) EDIT > SWARM, SWARM 2 (ui_dx.c) */
-        if (bt_hw_seg())
-            sw_ui_cards_bt(cur_page());
-        return;
-    }
     if (cur_page()->graph == GR_FOCUS) {               /* (0.8.5) EDIT > FOCUS: PARAM, its value, SRC, AMT */
         uint32_t k = focus_k();
         int32_t j = focus_slot(k);
@@ -1338,10 +1333,6 @@ static void draw_columns(void)
             int16_t a = TSEL->p[P_M1AMT + 3u * (uint32_t)j];
             pf_column(3, "AMT", da, a, a ? VAL(3u) : T_DIM, ICON_NONE);
         }
-        return;
-    }
-    if (cur_page()->graph == GR_DXSND) {               /* EDIT > SOUND (ui_dx.c) */
-        dx_cards(cur_page());
         return;
     }
     if (SONG_PARTS(cur_page())) {                      /* (V10.6o) PARTS: PART, its ROW in the song, its loop's BARS, PLAY */
@@ -1545,15 +1536,6 @@ static void draw_columns(void)
         empty_column(3);
         return;
     }
-    if(cur_page()->graph==GR_LYRSTEP) {
-        char label[20];uint32_t pos=lyric_pick(label);
-        fmt_int(val,(int32_t)ui.cursor+1);hot_text_column(0,"STEP",val);
-        hot_text_column(1,"WORD",label[0]?label:"NO TEXT");
-        fmt_int(val,lyric_syl);hot_text_column(2,"SYLL",pos?val:"AUTO");
-        draw_act_column(3,"PLACE",T_THEME,ICON_AUTO);
-        return;
-    }
-    if(cur_page()->graph==GR_TRACKGEN) {trackgen_cards();return;}
     if (cur_page()->graph == GR_LIVE) {                 /* GLO > PADS (ui_pads.c) */
         pads_cards();
         return;
@@ -1622,21 +1604,6 @@ static void draw_columns(void)
         pf_column(1, "LEVEL", &TP[id], t->p[id], VAL(1u), ICON_LEVEL);
         pf_column(2, "LEN", &TP[P_MSLEN], t->p[P_MSLEN], VAL(2u), ICON_AUTO);
         pf_column(3, "SLEW", &TP[P_MSSLW], t->p[P_MSSLW], t->p[P_MSSLW] ? VAL(3u) : T_DIM, ICON_GLIDE);
-        return;
-    }
-    if (fop_page(cur_page()->graph)) {                   /* (0.6.10) FM6: OP, then three of its bytes (ui_fm6op.c) */
-        for (c = 0; c < 4u; c++) {
-            const char *lb, *u;
-            int32_t r;
-            uint32_t ic;
-            int on;
-            if (!fop_ok()) {                             /* (the engine changed before ui_draw left the page) */
-                empty_column(c);
-                continue;
-            }
-            on = fop_card(c, &lb, val, &u, &r, &ic);
-            draw_column(c, lb, val, u, on ? VAL(c) : T_DIM, r, ic);
-        }
         return;
     }
     if (cur_page()->graph == GR_MOD) {                   /* SLOT, then that slot's SRC DST AMT */
@@ -2080,7 +2047,6 @@ static void confirm_text(char *a, char *b)
         break;
     }
 }
-static void gen_cards(void);                            /* (0.8.5) gen.c: GEN in HOME's lens, its cards */
 /* (0.8.5) the dialogs as the approved mock-up (NOTICE . DICE . NAME): their tabs under the header, the breadcrumb at the
  * foot. NOTICE (the OCT- / OCT+ questions): a RAISE card under a THEME rule, "?" in the accent, the question, the detail,
  * two buttons (OCT- NO, OCT+ YES in the accent, underlined). DICE (KEEP DICED ...?): the part's cards, BEFORE and NOW
@@ -2225,6 +2191,7 @@ static void lz_frame_end(void)
     ui.force = 0;
 }
 static void ui_draw_page(uint32_t counting);
+static uint8_t saver_dark;                              /* (JIANT EAR) the saver drawn */
 static void ui_draw(void)
 {
     static uint8_t counting;
@@ -2236,37 +2203,20 @@ static void ui_draw(void)
     }
     if (!scr_frame())                                   /* MENU > SCREEN OFF: dark (or waking), nothing drawn */
         return;
-    if (scrn.st == SCR_VIS || home_vis()) {             /* (V10.8.56) MENU > SAVER: HOME > VISUAL's figure, the whole screen;
-                                                         * (V10.8.57) HOME > VISUAL too: a knob turned or OCT+'s banner a
-                                                         * line at the foot a moment */
-        uint32_t s, v = scrn.st == SCR_VIS;
-        if (vq.fr == anim_fr && !ui.force && !ui.hot_t && !ui.msg_t)   /* (V10.8.72) the animation still (FREEZE, ANIM
-                                                         * OFF: its clock stopped): the picture as it is, not drawn again. The
-                                                         * sound busy: every frame (the UI's own pace, ui.c UI_PACE), each
-                                                         * with less in it (vis_fig: its points, copies, layers), never a
-                                                         * frame left out (V10.8.67's: every other or third, by the
-                                                         * animation's ticks: uneven, choppy) */
+    if (scrn.st == SCR_VIS) {                           /* (V10.8.56) MENU > SAVER; (JIANT EAR: no figures) the screen dark,
+                                                         * drawn once */
+        uint32_t s;
+        if (saver_dark && !ui.force)
             return;
         for (s = 0; s < 2u; s++) {
             cv_begin(240, 120, T_BG);
-            if (bt_hw_seg())
-                vis_fig(120 * 16, (120 - (int32_t)s * 120) * 16, 104 * 16, vis_song() + (v ? fm1_ms / 30000u : 0u));   /* (the saver: another every 30 s) */
-            if (s && !v && (ui.hot_t || ui.msg_t)) {   /* (the knob: its name and value) */
-                char b[24];
-                const char *u;
-                int16_t *vp;
-                const param_desc_t *d = home_param(ui.hot_col & 3u, &vp);
-                str_cpy(b, d->label, 12);
-                b[str_len(b) + 1u] = 0;
-                b[str_len(b)] = ' ';
-                param_format(d, *vp, b + str_len(b), &u);
-                cv_text(6, 104, &AF_X, ui.msg_t ? ui.msg : b, 0xFFFF);
-            }
             cv_blit(0, s * 120u);
         }
-        ui.force = 0;                                   /* (V10.8.72: drawn whole; was left set, the still check never met) */
+        saver_dark = 1;
+        ui.force = 0;
         return;
     }
+    saver_dark = 0;
     anim_st.non = 1;                                     /* (codex/anim: the lens's entries worked out once, ui_lens.c) */
     anim_st.nkey = 0;
     ui_draw_page(counting);
@@ -2364,22 +2314,6 @@ static void ui_draw_body(uint32_t counting)
             ui.layer = 0;
         ui_timers();
         ui.force = 0;
-        return;
-    }
-    if (ui.confirm == CF_DICE_ALL) {                    /* (0.8.5) GEN: HOME's lens, its last level (0.9.2: under
-                                                         * a layer's map, a page as the others) */
-        if (ui.force)
-            draw_frame();
-        draw_head();
-        if (!bt_hw_seg()) {                             /* (V10.7.22) GEN's code is in the segment: what to do, not
-                                                         * HOME's cards left under its tabs */
-            if (ui.force)
-                seg_screen(0);
-        } else {
-            gen_cards();
-            draw_graph();
-        }
-        lz_frame_end();
         return;
     }
     if (!ui.home && !page_visible(ui.page)) {          /* an OP page of a track that is not DIGITAL (without

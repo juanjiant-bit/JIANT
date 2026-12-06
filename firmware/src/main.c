@@ -178,9 +178,7 @@ static void felucca_init(void)
         song.g[i] = GP[i].def;
     mx_defaults();                            /* (V10.7.59) the MACROS' routes */
     ott_defaults();                           /* (V10.8.71) OTT off */
-    sing_init();                              /* (0.9.0) VOICE's English generator words, resolved once (sing.c) */
     load_depth++;                             /* (the power-on loads: one outer load) */
-    fm6_init();                               /* every track's FM6 patch: the init voice */
     power_on_parts();                         /* (0.9.9: ui.c, TRK_DEF's sounds; the tests run it too) */
     load_depth--;
     song.sel = 0;
@@ -316,6 +314,9 @@ static __attribute__((noinline)) void boot_splash(void)
         master_poll();
     }
 }
+#if FELUCCA_BT
+static uint8_t seg_ok;                                  /* the cold segments are this build's (bt_hw_seg) */
+#endif
 static void fm1_main(void)
 {
     uint32_t said;
@@ -323,7 +324,6 @@ static void fm1_main(void)
 #if FELUCCA_OTA
     if (flash_ok) {
         ota_boot_cleanup();                             /* staging area left by an update */
-        wt_boot();                                      /* (WAVE, 1.7) the user wavetables checked (editor_wt.c) */
     }
 #endif
     settings_init();
@@ -339,9 +339,8 @@ static void fm1_main(void)
     fm1_adc_init();
     panel_init();
 #if FELUCCA_BT
-    ly_en_ok = (uint8_t)bt_hw_seg();                    /* (V10.15) the segment checked (the plain XIP window set: its
-                                                         * interrupts-off moment under the splash) before sing_init reads
-                                                         * VOICE's English dictionary there (sing.c) */
+    seg_ok = (uint8_t)bt_hw_seg();                      /* (V10.15) the segment checked (the plain XIP window set: its
+                                                         * interrupts-off moment under the splash) */
 #endif
     felucca_init();
     mf_on = 1;                                /* (V10.8.19: the output on ~100 ms after the DMA, faded in: master.c) */
@@ -393,7 +392,7 @@ static void fm1_main(void)
     else pw_crumb = 0;                         /* (V10.46) the UI is up: the supply setup went well */
     bt_boot(boot_clean);                       /* (V10.12) BLUETOOTH's boot guard (bt.c) */
 #if FELUCCA_BT
-    ui.segbox = (uint8_t)!ly_en_ok;            /* (V10.7.22) the segment missing: said over the screen (ui_draw.c) */
+    ui.segbox = (uint8_t)!seg_ok;            /* (V10.7.22) the segment missing: said over the screen (ui_draw.c) */
 #endif
 
     for (;;) {

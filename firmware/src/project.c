@@ -83,6 +83,17 @@
                                                 * one as before (3); engine 9 in a project below 4 is PHYS's, refused
                                                 * as it always was (proj_import) */
 #define PROJ_NAME_LEN 12u                      /* the name: FUN7 bytes PROJ_NAME_OFF.. (the reserved tail's end) */
+/* (JIANT EAR) the blocks of JIANT FM's engines in the format (FM6's patches, the DRUM-X kit and its X-MOD, VOICE's
+ * lyrics, DRONE CLAY, MATH USER): read as bytes and kept in project_t, so a project of JIANT FM opens here (its
+ * sequences, songs, effects; its tracks SAMPLE) and the layout's places stay where they are. Nothing plays them, and a
+ * project saved here writes no FM6 patch, no lyric, no CLAY, no formula, the kit's bytes as zeros */
+#define FM6_PACKED 128u
+#define LYR_LEN 64u
+#define CLAY_NF 30u
+#define CLAY_V1 26u
+#define MU_MAX 64u
+enum { XM_RATE, XM_DPTH, XM_SHPE, XM_RAND };
+typedef struct { uint8_t mode, a[5], b[5]; } dx_lane_t;
 typedef struct {                               /* one track */
     int16_t p[P_COUNT];
     uint8_t engine, preset;
@@ -318,22 +329,7 @@ static void proj_new_tracks(project_t *q, uint32_t from)
  * whatever format the project is: the conversion runs on every load, the stored record keeps what it holds until it
  * is saved again). Their motion events on the EDIT values or the OP ENV values go: DIGITAL's meanings do not carry
  * over to FM6's macros. Idempotent */
-static void proj_fm4(project_t *q)                    /* (V10.7.66: no conversion: FM6's first sound) */
-{
-#if !FELUCCA_FM4
-    uint32_t k, hit = 0;
-    for (k = 0; k < NTRK; k++)
-        if (q->t[k].engine == ENGI_DIGITAL) {
-            q->t[k].engine = ENGI_FM6;
-            q->t[k].preset = 0;
-            hit = 1;
-        }
-    if (hit)
-        q->sum = proj_sum(q);
-#else
-    (void)q;
-#endif
-}
+static void proj_fm4(project_t *q) { (void)q; }    /* (EAR: no engine to convert to) */
 
 /* tracks of a retired engine (PHYS 9 in TONIC; SAMPLE 4, GRAIN 8, SLICE 13 in JIANT: core.h eng_gone) -> ANALOG with its first preset's EDIT values
  * and envelope; the mix, the sends, the matrix and the steps stay. Their motion events on the EDIT values go (PHYS's
@@ -496,10 +492,7 @@ static uint32_t proj_step_size(const step_t *s)
     return 2u + nn + (x ? 1u + (x & 1u ? 2u : 0u) + (x & 2u ? 1u : 0u) + (x & 16u ? 2u : 0u) + (x & 32u ? 4u : 0u) +
                           (x & 64u ? 3u : 0u) + (x & 128u ? 4u : 0u) : 0u);
 }
-static int proj_fm_kept(const project_t *q, uint32_t t)
-{
-    return q->t[t].engine == ENGI_FM6 || memcmp(q->fm6[t], FM6_INIT, FM6_PACKED) != 0;
-}
+static int proj_fm_kept(const project_t *q, uint32_t t) { (void)q; (void)t; return 0; }   /* (EAR: no FM6 patch written) */
 static int16_t proj_pdef(uint32_t engine, uint32_t i) { return param_store_def(engine, i); }
 /* the bytes q takes as FUNC up to the tail (PROJC_PFX_OFF: the room); more than the room: PART FULL */
 static int proj_sc_used(const project_t *q) { return q->scene[0] || q->scene[1] || q->scene[2] || q->scene[3]; }   /* (V10.31) */
@@ -708,7 +701,6 @@ static int proj_pack(project_store_t *out, const project_t *q)
     proj_why = '8';
     if (!motion_valid(&q->motion) || P_COUNT > 127u) return 0;
     proj_why = '9';
-    if (!dx_kit_ok(q->dx)) return 0;
     if (proj_packed_size(q) > PROJC_PFX_OFF) { proj_full = 1; return 0; }
     memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
     memcpy(b + 8, q->g, G_NSTORE * 2u); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = P_COUNT;
@@ -971,7 +963,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             if (pos + FM6_PACKED > room) return 0;
             for (i = 0; i < FM6_PACKED; i++) q->fm6[t][i] = b[pos++] & 0x7Fu;
         } else {
-            memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);
+            memset(q->fm6[t], 0, FM6_PACKED);
         }
         for (i = 0; i < P_COUNT; i++) def[i] = proj_pdef(e, i);
         map = pos;
@@ -986,7 +978,6 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             values[i] = (int8_t)(b[pos++] - 64);        /* (V10.8.51: 192..255 are -128..-65, a matrix AMT's) */
         }
         params_by_count(q->t[t].p, values, np, def);
-        mu_algo_in(e, q->t[t].p);                       /* (V10.8.75) MATH's ALGO 128 .. 191 */
         if (b[65] != PROJ_VEL_MARK && e != ENGI_DIGITAL)   /* (V10.7.6) a FUNC of before VEL: its slot was MUTATE's */
             q->t[t].p[P_TVEL] = 127;                    /* config (127 - cfg), VEL 100 % (PROJ_VEL_MARK) */
         if (pos + 8u > room) return 0;
@@ -1222,9 +1213,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         if (!len || at + len > room) break;
         if (tr < NTRK && !y) {                          /* (V10.8.80: a first layout's 'C' 'Y', V10.8.21 .. 26, skipped:
                                                          * DRONE CLAY off, its conversion's room FX > EQ's picture) */
-            uint8_t d[CLAY_NF];
-            clay_pack(clay_v2_def, d);
-            for (i = 0; i < CLAY_NF; i++) q->clay[tr][i] = (uint8_t)((i < len ? b[at + i] : d[i]) & 127u);
+            for (i = 0; i < CLAY_NF; i++) q->clay[tr][i] = (uint8_t)(i < len ? b[at + i] & 127u : 0u);
         }
         pos = at + len;
     }
@@ -1243,8 +1232,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             uint32_t n = b[pos++];
             if (n > MU_MAX || pos + n > room)
                 break;
-            if (mu_check(b + pos, n))
-                memcpy(proj_mu[t], b + pos - 1u, 1u + n);
+            memcpy(proj_mu[t], b + pos - 1u, 1u + n);
             pos += n;
         }
     memset(q->cln, 0, sizeof q->cln);                   /* (V10.8.79) DRONE CLAY's lines: as saved, else none */
@@ -1253,13 +1241,12 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     pos = proj_get(q->ge, b, pos, room, PB('G', 'E'), sizeof q->ge);
     proj_new_tracks(q, nt);                             /* (a FUNC of fewer tracks: the rest at power-on) */
     for (t = nt; t < NTRK; t++)
-        memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);
+        memset(q->fm6[t], 0, FM6_PACKED);
     memcpy(q->pfx_lane, b + PROJC_PFX_OFF, sizeof q->pfx_lane);
     q->pfx_ltgt = b[PROJC_PFX_OFF + sizeof q->pfx_lane] > 2u ? 0u : b[PROJC_PFX_OFF + sizeof q->pfx_lane];
     for (i = 0; i < 4u; i++)
         q->macro[i] = b[PROJC_PFX_OFF + sizeof q->pfx_lane + 1u + i] & 127u;
     memcpy(q->dx, b + PROJC_DX_OFF, sizeof q->dx);
-    if (!dx_kit_ok(q->dx)) return 0;
     q->dx_mute = (uint16_t)((b[PROJC_DX_OFF + sizeof q->dx] & DXG_ALL) | b[PROJC_DX_OFF + sizeof q->dx + 1u] << 8);
     memcpy(q->dx_mot, b + PROJC_DX_OFF + sizeof q->dx + 3u, sizeof q->dx_mot);
     q->dx_tone = b[PROJC_DX_OFF + sizeof q->dx + 7u];
@@ -1378,17 +1365,12 @@ static __attribute__((noinline)) void proj_master_put(project_t *p)
     uint32_t k;
     proj_mx_put(p);                                     /* (V10.7.59) the MACROS' routes, song-wide as the master's */
     for (k = 0; k < 4u; k++) p->lf[k] = (uint8_t)clamp(life_v[k], 0, 100);   /* (V10.7.62) LIFE, the same */
-    p->dx_gain = (uint8_t)clamp(dx_gain, 0, 12);        /* (V10.7.63) the kit's GAIN, as the kit's TONE */
     for (k = 0; k < NTRK; k++) p->tgain[k] = (uint8_t)clamp(trk_gain[k], 0, 12);   /* (V10.7.64) */
     for (k = 0; k < NTRK; k++) p->dnz[k] = (uint8_t)clamp(dnz_v[k], 0, 127);   /* (V10.8.36) */
     p->dnz[NTRK] = (uint8_t)clamp(cho_mix, 0, 100);
     p->gt[0] = (uint8_t)clamp(fx_gt[0], 0, 127); p->gt[1] = (uint8_t)clamp(fx_gt[1], 0, 127);   /* (V10.8.44) */
     for (k = 0; k < NTRK; k++) ott_get(k, p->ott[k]);   /* (V10.8.71) OTT */
     memcpy(p->dnz + NTRK + 1u, kt_v, NTRK);             /* (V10.8.37) KEY TRK, a byte a track after them */
-    for (k = 0; k < NTRK; k++) {                        /* (V10.8.21) DRONE CLAY; (V10.8.79) its lines */
-        clay_pack(clay[k], p->clay[k]);
-        memcpy(p->cln[k], clay[k] + CL_LN, 16u);
-    }
     for (k = 0; k < 4u; k++) {
         p->eq[k] = (int8_t)eq_v[k];
         p->ge[k] = (int8_t)genv_v[k];                   /* (V10.8.89) GLOBAL ENVELOPE */
@@ -1417,13 +1399,9 @@ static void project_capture(project_t *p)
         p->t[i].engine = trk[i].eng_req;
         p->t[i].preset = trk[i].preset;
         memcpy(p->t[i].step, trk[i].step, sizeof trk[i].step);
-        fm6_pack(fm6_patch[i], p->fm6[i]);
-        if (p->t[i].engine == ENGI_WAVE) p->phys = PROJ_WAVE;
     }
     p->motion = motion;
-    memcpy(p->dx, dx_kit, sizeof p->dx);
     p->dx_mute = dx_mute;
-    memcpy(p->dx_mot, dx_mot, sizeof p->dx_mot);
     proj_master_put(p);                                 /* (V10.58) the master's EQ and TAPE */
     {                                                   /* (V10.31) SCENE */
         uint32_t i;
@@ -1433,11 +1411,6 @@ static void project_capture(project_t *p)
         memset(p->scpat, 0, sizeof p->scpat);
         for (i = 0; i < NTRK; i++) p->scpat[i / 2u] |= (uint8_t)((scn_pat[i] % SC_NPAT) << (4u * (i & 1u)));
     }
-    p->dx_tone = dx_tone;
-    p->dx_hands = (uint8_t)(dx_hands | dx_glue << 4);   /* (0.7.9; snd1: GLUE) */
-    memcpy(p->dx_snd, dx_snd, sizeof p->dx_snd);        /* (0.6.48) */
-    memcpy(p->dx_lay, dx_lay, sizeof p->dx_lay);        /* (0.6.49) */
-    memcpy(p->dx_fml, dx_fml, 8); memcpy(p->dx_fml + 8, dx_frt, 8);   /* (V10.7.74, V10.7.75) */
     {                                                   /* (0.6.52) FUGUE */
         uint32_t a, h;
         for (a = 0; a < NTRK; a++)
@@ -1451,10 +1424,6 @@ static void project_capture(project_t *p)
     memcpy(p->macro, macro_v, sizeof p->macro);
     memcpy(p->gl, glane, sizeof p->gl);                 /* (0.9.9-seq2f) the global lane */
     p->gmode = gl_mono;
-    for (i = 0; i < NTRK; i++)                          /* (0.8.5) VOICE's lyrics */
-        memcpy(p->lyr[i], lyr_get(i), LYR_LEN);
-    for (i = 0; i < NTRK; i++)                          /* (V10.8.75) MATH USER's formulas */
-        memcpy(proj_mu[i], mu_c[i], MU_MAX + 1u);
     motion_unguard(f);
     memcpy(p->name, proj_name, str_len(proj_name));
     p->sum = proj_sum(p);
@@ -1560,16 +1529,6 @@ static int project_recall_slot(void)
  * and sound (the parameters a sound load sets: not LEVEL PAN MUTE, the pattern's, the SLICER: param_kept), its FM6
  * patch; a DRUM track also the section's DRUM-X kit. The steps and the motion stay. 0 done, 1 nothing stored there */
 static void sound_put(project_t *p, uint32_t k);
-static __attribute__((noinline)) void dx_take(const project_t *p)   /* DRUM-X's TONE, HANDS, GLUE, SENDs and LAYERs
-                                                         * from a project (V10.7.39: one copy of what both loads did) */
-{
-    dx_tone = p->dx_tone;                               /* (0.6.36: its TONE) */
-    dx_hands = p->dx_hands & 15u;                       /* (0.7.9: its HANDS) */
-    dx_glue = p->dx_hands >> 4;                         /* (snd1: its GLUE) */
-    memcpy(dx_snd, p->dx_snd, sizeof dx_snd);           /* (0.6.48: its SENDs) */
-    memcpy(dx_lay, p->dx_lay, sizeof dx_lay);           /* (0.6.49: its LAYERs) */
-    memcpy(dx_fml, p->dx_fml, 8); memcpy(dx_frt, p->dx_fml + 8, 8);   /* (V10.7.74, V10.7.75) */
-}
 static __attribute__((noinline)) int project_recall_sound(uint32_t slot, uint32_t k)
 {
     project_t *p = &proj_scratch;
@@ -1602,17 +1561,6 @@ static void sound_put(project_t *p, uint32_t k)
     for (i = 0; i < P_COUNT; i++)
         if (!param_kept(i))
             t->p[i] = (int16_t)param_fit(param_desc_of(e, i), s->p[i]);
-    {
-        uint8_t v[FP_SIZE + 1u];
-        fm6_unpack(p->fm6[k % NTRK], v);
-        fm6_set_patch(k % NTRK, v);
-        fm6_adopt(k % NTRK);
-    }
-    if (e == ENGI_DRUM) {
-        memcpy(dx_kit, dx_kit_ok(p->dx) ? p->dx : DX_KIT_DEF, sizeof dx_kit);
-        memcpy(dx_mot, p->dx_mot, sizeof dx_mot);
-        dx_take(p);
-    }
     fm1_irq_on();
     if (t == TSEL)
         sync_reload = 1;
@@ -1651,9 +1599,7 @@ static int project_restore_runtime(const project_t *input)
     snd_held = snd_seen = 0;                            /* (V10.6z8: the sounds the sections' again) */
     memset(track_env, 0, sizeof track_env);
     for (i = 0; i < NTRK; i++) track_pk[i] = 0;
-    memcpy(dx_kit, dx_kit_ok(p->dx) ? p->dx : DX_KIT_DEF, sizeof dx_kit);   /* (the section's DRUM-X kit) */
     dx_mute_set(p->dx_mute);
-    memcpy(dx_mot, p->dx_mot, sizeof dx_mot);           /* (0.5.1: the kit's X-MOD) */
     {                                                   /* (V10.58) the master's EQ and TAPE, as stored (was set by the read) */
         uint32_t k;
         for (k = 0; k < 4u; k++) {
@@ -1663,18 +1609,12 @@ static int project_restore_runtime(const project_t *input)
         tape_v[0] = p->tp[0] > 100u ? 100 : p->tp[0]; tape_v[1] = p->tp[1] > 100u ? 100 : p->tp[1];
         proj_mx_get(p);                                 /* (V10.7.59) the MACROS' routes */
         for (k = 0; k < 4u; k++) life_v[k] = p->lf[k] > 100u ? 100 : p->lf[k];   /* (V10.7.62) LIFE */
-        dx_gain = p->dx_gain > 12u ? 12 : p->dx_gain;   /* (V10.7.63) the kit's GAIN */
         for (k = 0; k < NTRK; k++) trk_gain[k] = p->tgain[k] > 12u ? 12 : p->tgain[k];   /* (V10.7.64) */
         for (k = 0; k < NTRK; k++) dnz_v[k] = p->dnz[k] & 127;   /* (V10.8.36) */
         cho_mix = p->dnz[NTRK] > 100u ? 100 : p->dnz[NTRK];
         fx_gt[0] = p->gt[0]; fx_gt[1] = p->gt[1];       /* (V10.8.44) GATE */
         for (k = 0; k < NTRK; k++) ott_put(k, p->ott[k]);   /* (V10.8.71) OTT (a project without it: all 0, the defaults) */
         for (k = 0; k < NTRK; k++) kt_v[k] = p->dnz[NTRK + 1u + k] & 3u;   /* (V10.8.37) KEY TRK */
-        for (k = 0; k < NTRK; k++) {                    /* (V10.8.21) DRONE CLAY; (V10.8.79) its lines */
-            clay_unpack(p->clay[k], clay[k]);
-            memcpy(clay[k] + CL_LN, p->cln[k], 16u);
-        }
-        memset(clay_dn, 0, sizeof clay_dn); memset(clay_nn, 0, sizeof clay_nn);   /* (its notes: the load's all-off) */
     }
     {                                                   /* (V10.31) SCENE */
         uint32_t i;
@@ -1686,7 +1626,6 @@ static int project_restore_runtime(const project_t *input)
             scn_pat[i] = (uint8_t)((p->scpat[i / 2u] >> (4u * (i & 1u))) & 15u) % SC_NPAT;
         }
     }
-    dx_take(p);                                         /* (its TONE, HANDS, GLUE, SENDs, LAYERs) */
     fg_load(p);                                         /* (0.6.52: its FUGUE) */
     memcpy(pfx_lane, p->pfx_lane, sizeof pfx_lane);    /* (the section's punch-in lane) */
     pfx_ltgt = p->pfx_ltgt > 2u ? 0u : p->pfx_ltgt;
@@ -1695,14 +1634,6 @@ static int project_restore_runtime(const project_t *input)
     memcpy(glane, p->gl, sizeof glane);                 /* (0.9.9-seq2f) the global lane (none: an older project) */
     gl_mono = p->gmode & 1u;
     gl_touch();
-    for (k = 0; k < NTRK; k++)                          /* (V10.8.75) MATH USER's formulas (none: an older project) */
-        (void)mu_set(k, proj_mu[k] + 1, proj_mu[k][0]);
-    for (k = 0; k < NTRK; k++) {                        /* (0.8.5) VOICE's lyrics (none: an older project) */
-        char ly[LYR_LEN];
-        memcpy(ly, p->lyr[k], LYR_LEN);
-        ly[proj_lyr_len(ly)] = 0;
-        lyr_set(k, ly);
-    }
                                                         /* (the rows are the song's, not a section's: kept) */
     motion = p->motion;
     memset(motion_active, 0, sizeof motion_active);
@@ -1733,12 +1664,6 @@ static int project_restore_runtime(const project_t *input)
         t->preset = (uint8_t)(ENGINES[e]->npresets ? (s->preset >= PROJ_DEF_KEEP ? 0u : s->preset) % ENGINES[e]->npresets : 0u);
         memcpy(t->step, s->step, sizeof t->step);
         proj_steps(t->step);
-        {   /* the project's own FM6 patch, never reloaded from SLOT: F n if it is that factory patch, else OWN */
-            uint8_t v[FP_SIZE + 1u];
-            fm6_unpack(p->fm6[k], v);
-            fm6_set_patch(k, v);
-            fm6_adopt(k);
-        }
     }
     song.sel = (uint8_t)(p->sel < NTRK ? p->sel : 0u);
     if (!proj_lfo_keep)
@@ -1781,13 +1706,11 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     tape_v[0] = tape_v[1] = 0;                          /* (snd8) the master's TAPE out */
     memset(eq_v, 0, sizeof eq_v);                       /* (p9) its EQ flat; (V10.8.89) GLOBAL ENVELOPE OFF */
     life_v[0] = life_v[1] = life_v[2] = life_v[3] = 0;  /* (V10.7.62) LIFE off */
-    dx_gain = 0;                                        /* (V10.7.63) the kit's GAIN */
     memset(trk_gain, 0, sizeof trk_gain);               /* (V10.7.64) the tracks' GAIN */
     memset(kt_v, 0, sizeof kt_v);                       /* (V10.8.37) KEY TRK */
     memset(dnz_v, 0, sizeof dnz_v); cho_mix = 0;        /* (V10.8.36) DIST NOISE, CHORUS MIX */
     fx_gt[0] = fx_gt[1] = 0;                            /* (V10.8.44) GATE */
     ott_defaults();                                     /* (V10.8.71) OTT off */
-    memset(clay, 0, sizeof clay); memset(clay_b0, 0, sizeof clay_b0); memset(clay_pq, 0, sizeof clay_pq);   /* (V10.8.21) DRONE CLAY off */
     for (i = 0; i < 5u; i++) song.g[KEEP[i]] = kept[i];
     kept[0] = dice_secs;
     chain_defaults(&chain_config);
@@ -1800,25 +1723,14 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     for (i = 0; i < 4u; i++) macro_v[i] = 0;
     mx_defaults();                                      /* (V10.7.59) the MACROS' routes, the defaults */
     for (i = 0; i < NTRK; i++) trk[i].seq_fit = 0;
-    for (i = 0; i < NTRK; i++) lyr_set(i, "");          /* (0.8.5) no lyrics */
-    memset(mu_c, 0, sizeof mu_c);                       /* (V10.8.75) no formulas of one's own */
     memset(glane, 0, sizeof glane);                     /* (0.9.9-seq2f) no global component, POLY */
     gl_mono = 0;
     gl_touch();
-    memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
-    memset(dx_mot, 0, sizeof dx_mot);
     memset(split_cfg, 0, sizeof split_cfg);
     scn_on = 0; memset(scn_role, 0, sizeof scn_role); memset(scn_pat, 0, sizeof scn_pat);   /* (V10.31) SCENE */
-    dx_tone = 0;
-    dx_hands = 0;
-    dx_glue = 0;
-    memset(dx_snd, 0, sizeof dx_snd);
-    memcpy(dx_lay, DX_LAY_DEF, sizeof dx_lay);
-    memset(dx_fml, 0, sizeof dx_fml); memset(dx_frt, 0, sizeof dx_frt);   /* (V10.7.74, V10.7.75) */
     memset(fg_set, 0, sizeof fg_set);                   /* (0.6.52) no FUGUE */
     live_reset();                                       /* (p2) no LIVE modifier (seq_live.c) */
     dx_mute_set(0);
-    fm6_init();
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         motion_clear(t);
@@ -2137,7 +2049,6 @@ static uint32_t autosave_sig(void)
         h = as_mix(h, &t->eng_req, 1);
         h = as_mix(h, &t->preset, 1);
         h = as_mix(h, t->step, sizeof t->step);
-        h = as_mix(h, fm6_patch[i], sizeof fm6_patch[i]);
     }
     for (i = 0; i < G_COUNT; i++)
         if (i != G_SLOT && i != G_LOAD && i != G_SAVE) {
@@ -2146,7 +2057,6 @@ static uint32_t autosave_sig(void)
         }
     h = as_mix(h, &motion, sizeof motion);
     h = as_mix(h, &chain_config, sizeof chain_config);
-    h = as_mix(h, lyr_txt, sizeof lyr_txt);             /* (0.8.5) VOICE's lyrics */
     h = as_mix(h, glane, sizeof glane);                 /* (0.9.9-seq2f) the global lane */
     h = as_mix(h, &gl_mono, 1);
     h = as_mix(h, &scn_on, 1);
@@ -2155,7 +2065,6 @@ static uint32_t autosave_sig(void)
     h = as_mix(h, eq_v, sizeof eq_v);                   /* the master's EQ and TAPE (an EQ change alone: */
     h = as_mix(h, tape_v, sizeof tape_v);               /* autosaved, RESTORE LAST gives it back) */
     h = as_mix(h, life_v, sizeof life_v);               /* (V10.7.62) LIFE */
-    h = as_mix(h, &dx_gain, sizeof dx_gain);            /* (V10.7.63) the kit's GAIN */
     h = as_mix(h, trk_gain, sizeof trk_gain);           /* (V10.7.64) the tracks' GAIN */
     h = as_mix(h, kt_v, sizeof kt_v);                   /* (V10.8.37) KEY TRK */
     h = as_mix(h, dnz_v, sizeof dnz_v);                 /* (V10.8.36) DIST NOISE */

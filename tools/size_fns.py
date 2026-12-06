@@ -18,39 +18,18 @@ SRC = _ROOT / "firmware" / "src" if (_ROOT / "firmware" / "src").is_dir() else _
 # the UI, the stores, the editor and the console: main loop only, never called by sound code; and (1.1) every
 # other file without DSP: USB, MIDI, the sequencer, the drawing, the LCD, OTA, ... Of those, what an interrupt
 # reaches (ISR_ROOTS and everything they call or name, from the IR) keeps -Os (isr_reach)
-SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "ui_draw.c", "ui_menu.c", "ui_input.c",
-              "storage.c", "upreset.c", "project.c", "settings_persist.c",
-              "editor.c", "editor_preferences.c", "editor_backup.c", "editor_menu.c", "console.c",
-              "usb.c", "midi_uart.c", "midi_control.c", "midi_clock.c", "seq.c", "song_chain.c", "motion.c",
-              "panel.c", "lcd.c", "gfx.c", "ota.c", "ota_hw.c", "up_fm6.c", "params.c", "editor_fm6.c",
-              "ui_layer.c", "ui_name.c", "ui_events.c", "song_main.c", "main.c", "libc.c", "storage_hw.c", "engines.c", "fm4_convert.c",
-              # (0.9.0) the files the ones above include, missed until now (-16.7 KB): GEN, DICE, the lenses, the line
-              # art, the beings, the tech graphs, the tools, the FM6 bank and VOICE's words (its sound side, reached
-              # from the audio ISR through ENG[]'s hooks, keeps -Os: isr_reach follows globals)
-              "gen.c", "gen_tables.c", "song_dice.c", "ui_lens.c", "ui_organic.c", "ui_fm6op.c", "ui_being.c",
-              "ui_engvis.c", "ui_tech.c", "ui_lzsave.c", "ui_lzfx.c", "ui_lzhome.c", "ui_lzedit.c", "ui_lzpage.c", "ui_dx.c",
-              "ui_tools.c", "fm6_vbank.c", "sing.c",
-              # (0.9.7) the main-loop functions of the sound files (what the interrupts reach stays -Os, as above): the
-              # MASTER pot's boot and poll, FM6's patch store, the kit's names and grids, MOD's names, the PUNCH lane
-              "pfx.c", "master.c", "audio.c", "mod.c", "fx.c", "drumx_voice.c", "eng_drum.c", "eng_fm6.c",
-              # (V10.29) the files added since, and the other engines' main-loop side (as 0.9.7's: what the
-              # interrupts reach keeps -Os): EUCLID, SCENE, LIVE, MIDI LEARN, the song player, PERFORM, PLAYHEADS
-              "ui_euclid.c", "ui_scene.c", "seq_live.c", "midi_learn.c", "song_play.c", "perform.c",
-              "fugue.c", "slicer.c", "voice.c", "fm6_core.c", "eng_add.c", "eng_analog.c", "eng_animal.c",
-              "eng_digital.c", "eng_formant.c", "eng_lofi.c", "eng_west.c", "eng_phase.c", "eng_string.c",
-              "eng_wheel.c", "bt.c", "click.c",
-              # Whole-song SAVE is main-loop storage work, added after this list.
-              # As above, anything reached from an ISR remains at -Os.
-              "song_save.c", "eng_input.c", "usb_host.c", "gen_track.c", "gen_loop.c",
-              # (V10.6z6) the velocity diagnostic and the keys' velocity: their main-loop side (the scan's, -Os)
-              "vel_diag.c", "vel.c", "cpu_safe.c", "bt_hw.c", "sing_ext.c", "seq_fit.c",
-              # (V10.8.53) the pictures' shared engine, the screen mirror, the stopped notes' preview (main loop)
-              "ui_gx.c", "editor_screen.c", "seq_preview.c",
-              # (V10.8.71, as JIANT BYTE: flash for OTT) DRONE CLAY's pages and composer, their main-loop side (clay_tick,
-              # what the audio runs, an interrupt reaches: -Os, isr_reach)
-              "clay.c", "clay_form.c",
-              # (V10.8.75) MATH USER: its main-loop side (a formula checked and set; the machine an interrupt reaches: -Os)
-              "math_user.c"]
+SIZE_FILES = [  # (JIANT EAR) the main-loop files (what an interrupt reaches keeps -Os: isr_reach); the engines', GEN's,
+              # the creatures' and VOICE's gone; the kit's and the bus's shared code, SAMPLE, the plain level drawing added
+              "ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "ui_draw.c", "ui_menu.c", "ui_input.c",
+              "storage.c", "upreset.c", "project.c", "settings_persist.c", "editor.c", "editor_preferences.c", "editor_backup.c",
+              "editor_menu.c", "console.c", "usb.c", "midi_uart.c", "midi_control.c", "midi_clock.c", "seq.c", "song_chain.c",
+              "motion.c", "panel.c", "lcd.c", "gfx.c", "ota.c", "ota_hw.c", "params.c", "ui_layer.c", "ui_name.c", "ui_events.c",
+              "song_main.c", "main.c", "libc.c", "storage_hw.c", "engines.c", "ui_lens.c", "ui_organic.c", "ui_tech.c",
+              "ui_lzsave.c", "ui_lzfx.c", "ui_lzhome.c", "ui_lzedit.c", "ui_lzpage.c", "ui_tools.c", "pfx.c", "master.c",
+              "audio.c", "mod.c", "fx.c", "ui_euclid.c", "ui_scene.c", "seq_live.c", "midi_learn.c", "song_play.c", "perform.c",
+              "fugue.c", "slicer.c", "voice.c", "bt.c", "click.c", "song_save.c", "usb_host.c", "vel_diag.c", "vel.c",
+              "cpu_safe.c", "bt_hw.c", "seq_fit.c", "ui_gx.c", "editor_screen.c", "seq_preview.c", "kit.c", "bus.c",
+              "eng_sample.c", "ui_level.c"]
 ISR_ROOTS = ("fm1_alnk0_irq", "fm1_timer5_irq")      # hal/fm1_isr.S: the audio ISR, the key / LED scan (+ USB poll)
 DEF = re.compile(r"^(?:static|void|int|uint\w*|int\w*|const)\b[^;=(]*?\b([A-Za-z_]\w*)\s*\(", re.M)
 IR_DEF = re.compile(r"^(define [^\n]*?@\"?([\w.]+)\"?\([^\n]*\)(?: unnamed_addr| local_unnamed_addr)?)( #\d+[^\n]*\{)$",

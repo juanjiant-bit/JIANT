@@ -23,11 +23,7 @@ static uint32_t pd_of_fam(uint32_t f)
     return f == FAM_EDIT ? PD_EDIT : f == FAM_ENV ? PD_ENV : f == FAM_LFO ? PD_MOD : f == FAM_SCL || f == FAM_ARP ? PD_KEY :
            f == FAM_GLO || f == FAM_TRK ? PD_GLO : PD_N;
 }
-static uint32_t edit_kind(void)                          /* 0 a synth, 1 FM6, 2 DRUM, 3 DIGITAL (FELUCCA_FM4) */
-{
-    uint32_t e = trk_eng(TSEL);
-    return e == ENGI_FM6 ? 1u : e == ENGI_DRUM ? 2u : FELUCCA_FM4 && e == ENGI_DIGITAL ? 3u : 0u;
-}
+static uint32_t edit_kind(void) { return 0u; }          /* (JIANT EAR: one kind, SAMPLE's) */
 static int pd_on(void) { return !ui.home && !page_over && pd_of_fam(PAGES[ui.page].fam) < PD_N; }
 static uint32_t pd_cur(void) { return pd_of_fam(PAGES[ui.page].fam); }
 
@@ -46,16 +42,14 @@ typedef struct { const nv_t *e; const ng_t *g; uint8_t n, ng; } ch_t;
  * (the rows: part and bars), PARTS, CLIPS. PAGES' FAM_SAVE GR_SONG pages as they were (drawn and played as before);
  * HOME's tabs, breadcrumb and header (nav_sec). SAVE keeps saving and loading */
 enum { SV_LIB, SV_PROJ, SV_SOUND };
-#define HE_SONG 5u                                      /* CE_HOME: the song's first entry, */
-#define HE_GEN 8u                                       /* .. GENE 1's */
-static const nv_t CE_HOME[] = {NV(0, "ECOSYSTEM", 0, 0), NV(0, "LIFE", 0, 0), NV(0, "MACROS", 0, 0),   /* (V10.8.64, the owner:
+#define HE_SONG 4u                                      /* CE_HOME: the song's first entry, */
+#define HE_GEN 7u                                       /* .. its end (JIANT EAR: GENERATOR, VISUAL gone) */
+static const nv_t CE_HOME[] = {NV(0, "TRACKS", 0, 0), NV(0, "LIFE", 0, 0), NV(0, "MACROS", 0, 0),   /* (V10.8.64, the owner:
                                                          * "la página de macros en HOME con DICE, es clave") */
-                               NV(0, "BEING", 1, 1), NV(0, "VISUAL", 1, 1),
-                               NV("JAM", 0, 2, SV_PROJ), NV("TAKE", 0, 2, SV_PROJ), NV("ARRANGE", 0, 2, SV_PROJ),   /* (V10.8: JAM's CLIPS first;
-                                                         * TIMELINE, PARTS gone, the song mode's redesign) */
-                               NV(0, "GENERATOR 1", 3, 2), NV(0, "GENERATOR 2", 3, 2), NV(0, "GENERATOR 3", 3, 2),
-                               NV(0, "GENERATOR 4", 3, 2)};   /* (V10.8.11, the owner: the words whole where they fit) */
-static const ng_t CG_HOME[] = {{"ECOSYSTEM", "ECO"}, {"BEING", 0}, {"SONG", 0}, {"GENERATOR", "GENE"}};
+                               NV(0, "TRACK", 1, 1),
+                               NV("JAM", 0, 2, SV_PROJ), NV("TAKE", 0, 2, SV_PROJ), NV("ARRANGE", 0, 2, SV_PROJ)};   /* (V10.8: JAM's
+                                                         * CLIPS first; TIMELINE, PARTS gone, the song mode's redesign) */
+static const ng_t CG_HOME[] = {{"TRACKS", 0}, {"TRACK", 0}, {"SONG", 0}};
 static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0), NV("LEVEL", 0, 0, 0), NV("FILTER", 0, 1, 1), NV("WORDS", 0, 1, 1),
                               NV("SWARM", 0, 1, 1), NV("SWARM 2", 0, 1, 1), NV("FOCUS", 0, 2, 2), NV("MORE", 0, 3, 1), NV("PLAY", 0, 3, 1)};   /* (V10.7.80, the owner: MORE before PLAY) */   /* (V10.7.60:
                                                          * MORPH RETRIG ROTOR and PLAY 2 one MORE) */   /* (the
@@ -166,9 +160,9 @@ static uint32_t sec_of_fam(uint32_t f)
             return s;
     return SEC_HOME;
 }
-static int gen_on(void) { return ui.confirm == CF_DICE_ALL; }   /* GEN: HOME's last group (the generator's screen) */
+static int gen_on(void) { return 0; }                  /* (JIANT EAR: no GEN) */
 static int dlg_on(void) { return ui.confirm && ui.confirm != CF_DICE_ALL; }   /* a dialog over the page */
-static uint32_t gen_page(void);                         /* (gen.c) */
+static uint32_t gen_page(void) { return 0; }
 static int song_pg(uint32_t i) { return PAGES[i].graph == GR_SONG && PAGES[i].fam == FAM_SAVE; }   /* (V10.7.63) HOME's */
 static uint32_t nav_sec(void) { return ui.home || gen_on() || song_pg(ui.page) ? SEC_HOME : sec_of_fam(PAGES[ui.page].fam); }
 /* entry e of section sec: its PAGES index shown now (NPAGES: not on this track, LOAD ECO's, HOME's own) */
@@ -200,7 +194,7 @@ static uint32_t nav_cur(void)
     uint32_t sec = nav_sec(), key = nav_key(sec), e = nav_mem(key), k, pass, s;
     const ch_t *c = &CHAINS[key];
     if (sec == SEC_HOME && (ui.home || gen_on()))
-        return gen_on() ? HE_GEN + gen_page() : ui.hlv ? 3u + (ui.hset[1] & 1u) : (uint32_t)(ui.hset[0] > 2u ? 0u : ui.hset[0]);
+        return ui.hlv ? 3u : (uint32_t)(ui.hset[0] > 2u ? 0u : ui.hset[0]);
     if (sec == SEC_HOME) {                              /* (V10.7.63) a song page */
         for (k = HE_SONG; k < HE_GEN && nv_page(sec, k) != ui.page; k++) {}
         return k < HE_GEN ? k : HE_SONG;
@@ -236,7 +230,7 @@ static __attribute__((noinline)) int home_is(uint32_t l, uint32_t k) { return ui
                                                          /* (V10.8.71, as JIANT BYTE's home_hlv, flash: one for the three) */
 static int home_macros(void) { return home_is(0u, 2u); }   /* (V10.8.64) HOME > MACROS back: M1..M4, the FX layer's knobs' own */
 static int home_life(void) { return home_is(0u, 1u); }   /* (V10.7.62) LIFE */
-static int home_vis(void) { return home_is(1u, 1u); }   /* (V10.8.56) VISUAL */
+static int home_vis(void) { return 0; }                /* (JIANT EAR: VISUAL gone) */
 /* the entries shown now (on this track, at this LOAD), in order: their indices in v (NAV_MAX at most: the longest chain,
  * FX's 17 since snd8's TAPE, fits: ui_test checks every chain against it; snd8b's 17th page overran a 16 and crashed
  * FX); how many */
@@ -289,21 +283,9 @@ static void nav_go(uint32_t sec, uint32_t e, int outside)
     nav_mem_put(key, e);
     if (sec == SEC_HOME && c->e[e].t) {                 /* (V10.7.63) a song page: as any section's (below) */
     } else if (sec == SEC_HOME) {
-        if (e >= HE_GEN) {                              /* GEN: the generator's screen, HOME's last group */
-            if (!gen_on()) {
-                confirm_open(CF_DICE_ALL, song.sel);
-                gen_open();
-                if (!bt_hw_seg())                       /* (V10.7.10: GEN's code is in the Bluetooth segment) */
-                    seg_missing();
-            }
-            gen_page_put(e - HE_GEN);
-        } else {
-            if (gen_on())
-                ui.confirm = 0;
-            ui.hlv = (uint8_t)(e >= 3u);                /* (V10.8.64) ECO 0..2, BEING 3..4 */
-            ui.hset[e >= 3u] = (uint8_t)(e >= 3u ? e - 3u : e);
-            lz_hint_ms = fm1_ms;                        /* (V10.8.56: VISUAL's OCT+ said in the footer) */
-        }
+        ui.hlv = (uint8_t)(e >= 3u);                    /* (V10.8.64) TRACKS 0..2, TRACK 3 */
+        ui.hset[e >= 3u] = (uint8_t)(e >= 3u ? 0u : e);
+        lz_hint_ms = fm1_ms;
         if (!ui.home)
             go_home();
         ui.force = 1;

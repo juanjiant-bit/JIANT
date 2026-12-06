@@ -25,7 +25,7 @@
  * in place of the text, another each turn); OCT+ sets it (playing too: it is no flash write), OCT- cancels. */
 enum { NK_NONE, NK_USER_SAVE, NK_USER_RENAME, NK_PROJ_SAVE, NK_PROJ_RENAME, NK_LYRIC, NK_SONG_SAVE };
 #define NM_LEN 12u
-#define NM_MAX (LYR_LEN - 1u)                          /* the buffer: a lyric's length */
+#define NM_MAX 63u                                     /* the buffer: a lyric's length (VOICE's, gone in JIANT EAR: the room kept) */
 #define NM_TAP_MS 800u                                 /* multi-tap: the next letter within this */
 #define NM_REP_MS 450u                                 /* a held arrow / DELETE repeats after this, */
 #define NM_RATE_MS 90u                                 /* .. every this */
@@ -87,13 +87,6 @@ static void name_open(uint32_t kind, uint32_t slot)
     nm.slot = (uint8_t)slot;
     nm.num = nm.key = nm.rep = 0;
     b[0] = 0;
-    if (kind == NK_LYRIC) {                            /* (0.8.5) the track's lyric */
-        str_cpy(nm.ph, "TYPE A LYRIC", sizeof nm.ph);
-        str_cpy(nm.s, lyr_get(slot), sizeof nm.s);
-        nm.len = nm.cur = (uint8_t)str_len(nm.s);
-        ui.force = 1;
-        return;
-    }
     if (kind == NK_SONG_SAVE) {
         str_cpy(nm.ph, song_save_loop ? "LOOP" : "SONG", sizeof nm.ph);
         song_name(b);
@@ -209,10 +202,6 @@ static void nm_knob(uint32_t k, int32_t s)             /* KNOB 1 the cursor, KNO
     int32_t i, n = (int32_t)sizeof NM_SET - 1;
     nm_commit();
     if (k == 2u) {                                     /* (LYRIC) KNOB 3: the dice */
-        nm.dice = (uint8_t)(nm.dice + (s > 0 ? 1 : -1));
-        lyr_dice(&trk[nm.slot % NTRK], (uint32_t)clamp(trk[nm.slot % NTRK].p[P_VLANG], 0, LG_N - 1), nm.dice, nm.s,
-                 sizeof nm.s);
-        nm.len = nm.cur = (uint8_t)str_len(nm.s);
         return;
     }
     if (k == 0u) {
@@ -266,12 +255,6 @@ static void name_ok(uint32_t sure)
         a++;
     for (z -= a, b[z] = 0; z--;)
         b[z] = nm.s[a + z];
-    if (nm.kind == NK_LYRIC) {                         /* (0.8.5) RAM only: playing too */
-        lyr_set(nm.slot, b);
-        ui_message(b[0] ? "LYRIC SET" : "LYRIC CLEARED");
-        name_close();
-        return;
-    }
     if (transport_busy()) {
         ui_message("STOP TO SAVE");
         return;

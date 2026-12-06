@@ -933,7 +933,6 @@ static __attribute__((always_inline)) inline uint32_t seq_time(uint32_t n)
     }
     return n;
 }
-static void clay_tick(uint32_t n);                      /* (V10.8.21: seq.c clay.c) DRONE CLAY, a block */
 static __attribute__((always_inline)) inline uint32_t div_of(uint32_t quarter, uint32_t div)
 {
     return div < 6u ? quarter / DIV_DEN[div] : div < 10u ? quarter << (div - 5u) : quarter / DIV_DEN[div % 6u];
@@ -2758,7 +2757,7 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
     /* (0.7.5) USB IN+OUT: the host's audio came in on the last live track. (V10.56) Only in STEMS+IN now: on IN+OUT an app
      * that monitors what it records (KOALA) sent the FM-1's own output back, mixed in again: a digital feedback loop. The
      * input is heard where an INPUT track takes it (eng_input.c) */
-    int uin = uin_on && fx_stems == 2u && !ain_any && (uint32_t)(t - trk) + 1u == trk_live;
+    int uin = uin_on && fx_stems == 2u && (uint32_t)(t - trk) + 1u == trk_live;
     if (track_render(t, b, n))
         t->tail = (uint8_t)(512u / CTL);                /* blocks of DIST state to run out after the last voice */
     else if (!uin && (!t->tail || !t->p[P_DIST] || !--t->tail)) {
@@ -2872,46 +2871,6 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
     }
     if (MOD.on)
         mod_end(t);                                     /* the stored values back */
-}
-
-/* (JIANT 0.5.1) DRUM-X X-MOD's LFO, a block: its cycle RATE's bars or notes of the tempo, on the transport's grid while
- * it plays (ms_clock: in time with the bar), free while stopped; dx_mot_v (eng_drum.c) the MORPH offset, +-DPTH/2 */
-static uint32_t dx_mot_free, dx_mot_cyc;
-static int32_t dx_mot_sh;
-static __attribute__((noinline)) void dx_mot_block(uint32_t n)
-{
-    static const uint8_t Q8[9] = {0, 64, 32, 16, 8, 4, 2, 1, 1};   /* the cycle in 1/16 notes x 4 .. (1/32: half) */
-    uint32_t r = dx_mot[XM_RATE], len, pos, ph, cyc;
-    int32_t w;
-    dx_mot_free += n;
-    if (!r || r > 8u || !dx_mot[XM_DPTH]) {
-        dx_mot_v = 0;
-        return;
-    }
-    /* Both branches read the same block's tempo. Avoid the duplicated tempo
-     * conversion at the fastest rate, preserving its exact integer period. */
-    len = beat_samples();
-    len = r == 8u ? len / 8u : len * Q8[r] / 4u;       /* a quarter = 4 sixteenths */
-    if (len < 64u)
-        len = 64u;
-    pos = song.playing ? ms_clock : dx_mot_free;
-    cyc = pos / len;
-    ph = (uint32_t)(((uint64_t)(pos % len) << 32) / len);
-    switch (dx_mot[XM_SHPE]) {
-    case 1: w = ph < 0x80000000u ? (int32_t)(ph >> 15) - 32768 : 98303 - (int32_t)(ph >> 15); break;   /* TRI */
-    case 2: w = (int32_t)(ph >> 16) - 32768; break;                                                   /* SAW */
-    case 3: w = 32767 - (int32_t)(ph >> 16); break;                                                   /* RAMP */
-    case 4:                                                                                             /* S&H */
-        if (cyc != dx_mot_cyc) {
-            dx_mot_rng = dx_mot_rng * 1664525u + 1013904223u;
-            dx_mot_sh = (int32_t)(dx_mot_rng >> 16) - 32768;
-        }
-        w = dx_mot_sh;
-        break;
-    default: w = osc_sine(ph); break;                                                                  /* SINE */
-    }
-    dx_mot_cyc = cyc;
-    dx_mot_v = (w * dx_mot[XM_DPTH]) >> 16;             /* (+-DPTH / 2) */
 }
 
 /* (0.9.8) MENU > USB STEMS: the SLICER as mix_block runs it (with FX ON the returns into it first), traced (slicer.c
@@ -3116,18 +3075,6 @@ static int mc_rng_part(uint32_t i)
             return 1;
     return t->lfo_ph + LFO_INC[t->p[P_LRATE] & 127] < t->lfo_ph;
 }
-/* LANG OFF with BREATH exactly zero never consumes or writes breath noise.
- * Note-on RNG runs before dispatch. Fades and a live matrix destination that
- * could open BREATH remain grouped, regardless of the stored zero value. */
-static int mc_voice_noise(const track_t *t)
-{
-    uint32_t k;
-    if (t->p[P_VLANG] || t->p[P_E5] || t->xf_on) return 1;
-    for (k = 0; k < NMSLOT; k++)
-        if (t->p[P_M1SRC + 3u*k] && t->p[P_M1AMT + 3u*k] &&
-            t->p[P_M1DST + 3u*k] == MD_E1 + 5u) return 1;
-    return 0;
-}
 /* The greedy measured-cost split keeps dependency groups together: DRUM's kit, VOICE's breath noise, AUTO PAN's
  * random stream. Shared-rng LFOs follow the buses on core 1. As in SLOOP's units_split, ownership outranks cost. */
 static __attribute__((noinline)) uint32_t mc_split(uint32_t c1)   /* c1: what core 1 has already (0.6.75: the buses) */
@@ -3138,7 +3085,6 @@ static __attribute__((noinline)) uint32_t mc_split(uint32_t c1)   /* c1: what co
         uint32_t bit = 1u << i;
         unit[i] = bit; cost[i] = 0;
         if (ENGINES[t->engine] == &ENG_DRUM) dep[0] |= bit;
-        if (ENGINES[t->engine] == &ENG_FORMANT && mc_voice_noise(t)) dep[1] |= bit;
         if ((t->p[P_APDEP] && t->p[P_APWAVE] >= 4) || t->xf_on) dep[2] |= bit;
         if (mc_rng_part(i)) fixed |= bit;
         /* Parts put to sleep still fade: render that transition serially, including voice_kill's counters. */
@@ -3315,8 +3261,6 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
                                                          * the transport's grid (through tempo changes, an external clock) */
         ms_clock = clk_pos == CLK_START ? ms_clock + n : clk_n * div_samples(2) + clk_pos + n;
     macro_master();                                     /* CLIP / PNCH with the matrix (mod.c) */
-    clay_tick(n);                                       /* (V10.8.21, BYTE's) DRONE CLAY: its modulators, its drone (seq.c clay.c) */
-    dx_mot_block(n);                                    /* (0.5.1) DRUM-X X-MOD's LFO */
     master_begin();
     duck_block();
     perf = perf_begin(n);                               /* the FX hold layer at work (perform.c) */

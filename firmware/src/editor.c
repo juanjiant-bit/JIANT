@@ -419,8 +419,6 @@ static int ed_flash_stop(void)
 
 #include "editor_preferences.c"
 #include "editor_backup.c"
-#include "editor_wt.c"                 /* (WAVE, 1.7) the user wavetables (101..106), in the app slot */
-#include "editor_fm6.c"
 #include "editor_menu.c"
 #include "editor_screen.c"          /* the screen mirror (78, 79) */
 
@@ -507,14 +505,10 @@ static void ed_info(void)
     ed_b(0x55); ed_b(1); ed_b(ed_ui_caps());             /* tagged preferences v1: commands 34..38 */
     ed_b(0x4d); ed_b(1); ed_b(MOTION_MAX); ed_b(1); /* motion + chance v1 */
     ed_b(0x42); ed_b(1); ed_b(3); /* bounded full-backup read + restore */
-    ed_b(0x46); ed_b(1); ed_b(FM6_NFACTORY); ed_b(0);   /* FM6 patches: cmds 68..71 (no bank since 1.0.3) */
     ed_b(0x53); ed_b(1); ed_b(3);   /* live sync: bit 0 WATCH while on keeps the shadow, bit 1 no RELOAD echo */
-    ed_b(0x50); ed_b(1); ed_b(3);   /* FM6 patches v2: bit 0 no bank (SLOT F1..F8, 8 OWN), bit 1 user preset
-                                     * patches (FM6 target 3, backup id 9) */
     ed_b(0x4E); ed_b(1); ed_b(ED_MENU_N);   /* MENU settings: cmds 72, 73; the items MENU_DESC offers */
     ed_b(0x52); ed_b(1); ed_b(4);   /* RATCH: a step's ratchet (1..4 hits) after its chance */
     ed_b(0x4C); ed_b(1); ed_b(1);   /* 1.1 parameter locks: MOTION ops 5..7, the kinds after the records */
-    ed_b(0x56); ed_b(1); ed_b(FM6_NBANK);   /* (JIANT 0.6.11, Felucca 1.4.1) FM6's voice bank: cmds 74..77, SLOT 9..40 */
     ed_b(0x4A); ed_b(1); ed_b(1);   /* (JIANT 0.6.62) 'J': this is JIANT (the web installer writes over it, web/index_pkg.html) */
     ed_b(0x4F); ed_b(1); ed_b(LM_N);   /* (0.8.5) 'O': the DRUM-X octaves, a step's lane modes 0..6 after its ratchet */
     ed_b(0x58); ed_b(1); ed_b(bt_hw_seg() ? 1u : 2u);   /* (1.3) 'X': the Bluetooth segment (flash 0xEA000: GEN, the
@@ -522,14 +516,9 @@ static void ed_info(void)
                                                      * the editor's other commands, GEN): 1 both this build's, 2 either
                                                      * missing, torn or another build's (the web installer checks it
                                                      * after an update) */
-    ed_b(0x45); ed_b(2); ed_b(MU_MAX); ed_b(MU_DEPTH);   /* (V10.8.75, 1.5) 'E': FORMULA (100), MATH USER's formulas: its
-                                                     * bytes and its stack at most */
     ed_b(0x43); ed_b(2); ed_b(ED_PROTO_MAJOR); ed_b(ED_PROTO_MINOR);   /* (V10.6z3) 'C': the protocol's version (the
                                                      * stability contract); before 'Y', which the web editor reads last */
-    ed_b(0x54); ed_b(2); ed_b(WT_NSLOT); ed_b(WT_FMAX);   /* (WAVE, 1.7) 'T': WT_LIST .. WT_GET, the user wavetables:
-                                                     * its slots (6) and the frames a table holds at most (32); after
-                                                     * 'C', before 'Y' (BYTE's order) */
-    ed_b(0x59); ed_b(1); ed_b(LYR_LEN - 1u);   /* (JIANT 0.8.5) 'Y': LYRIC (cmd 39), a track's lyric, at most 63 bytes */
+    ed_b(0x59); ed_b(1); ed_b(0);   /* (JIANT 0.8.5) 'Y': LYRIC (cmd 39), a track's lyric: (JIANT EAR) none, 0 bytes */
 }
 
 /* every other command, in the second code segment (seg2.c): ed_handle calls it only once bt_hw_seg() said both
@@ -540,7 +529,6 @@ C2_FN static void ed_command(uint32_t cmd, const uint8_t *a, uint32_t na)
     int16_t *vp;
     const param_desc_t *d;
     if (ed_ui_handle(cmd, a, na)) { ed_send(); return; }
-    if (ed_fm6_handle(cmd, a, na)) { ed_send(); return; }
     if (ed_menu_handle(cmd, a, na)) { ed_send(); return; }
     if (ed_screen_handle(cmd, a, na)) return;          /* (it sends its own reply: editor_screen.c) */
     switch (cmd) {
@@ -637,11 +625,6 @@ C2_FN static void ed_command(uint32_t cmd, const uint8_t *a, uint32_t na)
         if (na < 2u || a[0] >= NENGINES)
             return;
         ed_load_before(&b);
-#if !FELUCCA_FM4
-        if (a[0] == ENGI_DIGITAL)                          /* a DIGITAL preset (retired): its sound, as FM6 */
-            fm4_load_preset(TSEL, a[1]);
-        else
-#endif
         {
             if (a[0] != TSEL->eng_req)
                 set_engine(a[0]);
@@ -893,22 +876,14 @@ C2_FN static void ed_command(uint32_t cmd, const uint8_t *a, uint32_t na)
         break;
     }
     case ED_LYRIC: {                                       /* (0.8.5) track [, ASCII .. 0] -> track, rc, the lyric */
-        char b[LYR_LEN];
-        uint32_t k = 0, rc = 0;
+        uint32_t rc = 0;
         if (!na || a[0] >= NTRK)
             return;
-        if (na > 1u) {
-            for (i = 1; i < na && a[i] && k + 1u < LYR_LEN; i++)
-                b[k++] = (char)(a[i] >= 32u && a[i] <= 126u ? a[i] : ' ');
-            b[k] = 0;
-            if (i < na && a[i] && k + 1u >= LYR_LEN)
-                rc = 1;                                    /* (longer: cut at 63) */
-            lyr_set(a[0], b);
-            ui.force = 1;
-        }
+        if (na > 1u)
+            rc = 1;                                        /* (JIANT EAR: no lyric, VOICE gone) */
         ed_b(a[0]);
         ed_b(rc);
-        ed_str(lyr_get(a[0]), LYR_LEN - 1u);
+        ed_str("", 1u);
         break;
     }
     case ED_SONG: {
@@ -936,22 +911,6 @@ C2_FN static void ed_command(uint32_t cmd, const uint8_t *a, uint32_t na)
         for (i = 0; i < chain_config.count; i++) {
             ed_b(chain_config.row[i].slot); ed_b(chain_config.row[i].bars);
         }
-        break;
-    }
-    case ED_FORMULA: {                                     /* (V10.8.75) track, op [, pack7 code] -> track, rc, len, pack7 */
-        uint8_t c[MU_MAX];
-        uint32_t rc = 0, n;
-        if (na < 2u || a[0] >= NTRK || a[1] > 2u)
-            return;
-        if (a[1]) {
-            n = a[1] == 1u ? ed_unpack7(a + 2, na - 2u, c, sizeof c) : 0u;
-            rc = (a[1] == 1u && !n) || mu_set(a[0], c, n);
-            ui.force = 1;
-        }
-        ed_b(a[0]);
-        ed_b(rc);
-        ed_b(mu_c[a[0]][0]);
-        ed_bk_pack(mu_c[a[0]] + 1, mu_c[a[0]][0]);
         break;
     }
     case ED_VM_READ: {
@@ -999,12 +958,11 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     uint32_t na = n - 4u;
     if (!ed_args_ok(cmd, a, na))
         return;
-    if ((cmd >= ED_BACKUP_LIST && cmd <= ED_BACKUP_PUT) || (cmd >= ED_WT_LIST && cmd <= ED_WT_GET))
+    if (cmd >= ED_BACKUP_LIST && cmd <= ED_BACKUP_PUT)
         autosave_hold();                                /* (a transfer: no autosave meanwhile, project.c; (WAVE) a table's) */
     ed_begin(cmd);
     if (cmd == ED_INFO) { ed_info(); ed_send(); return; }
     if (ed_backup_handle(cmd, a, na)) { ed_send(); return; }
-    if (ed_wt_handle(cmd, a, na)) { ed_send(); return; }   /* (WAVE, 1.7) */
     if (bt_hw_seg())                                    /* the rest: the second code segment's */
         ed_command(cmd, a, na);
 }

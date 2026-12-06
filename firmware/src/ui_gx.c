@@ -8,7 +8,7 @@
  *   gx_keys   oct octaves of keys from x (white keys sp apart, wh tall; the black ones 2/3 of them), col[r] the colour
  *             of semitone r (0: the key's own), lab[r] its word on it (0: none) */
 static uint16_t heat_col(int32_t v);
-static int32_t bg_sin(uint32_t a);
+static int32_t bg_sin(uint32_t a) { return sine_i(a << 16); }   /* Q15 (ui_being.c's, gone in JIANT EAR) */
 static void gx_col(int32_t x, int32_t yb, int32_t cw, int32_t h, int32_t v, uint16_t c)
 {
     int32_t r, nr = h / 6, on = clamp(v, 0, 1000) * nr / 1000;

@@ -460,17 +460,9 @@ static void lz_mini_being(uint32_t e, int32_t cx, int32_t cy, int32_t r, uint16_
 /* SOUND: the track's being (as an engine page's: its HOME knobs, alive with its sound), the track and its sound */
 static void lz_track_being(void)
 {
-    static uint32_t tm, f0;
     const track_t *t = TSEL;
-    const genome_t *g = &GENOME[EGEN[trk_eng(t)]];
-    int32_t en = bg_energy();
-    bfeat_t f;
     char b[20];
-    bg_feat(t, g, trk_engp(t)->knob, &f);
-    bg_excite(&f, en, 2);
-    if (en > 2) tm += (anim_fr - f0) * (uint32_t)(160 + en * 3);
-    f0 = anim_fr;
-    being_lines(g, &f, 42 * 16, 40 * 16, (8 * 16) * (256 + en / 3) / 256, en, tm);   /* (its spikes inside 4 .. 82) */
+    lvl_ring(42, 40, 30, lvl_of(song.sel), trk_col(song.sel % NTRK));   /* (JIANT EAR: its level ring, the being's place) */
     b[0] = 'T'; b[1] = (char)('1' + song.sel % NTRK); b[2] = 0;
     GFX_HOOK_ALIGN(4, 0, 82, 0, AL_H | AL_PASS, "sound track centred");
     cv_text_in(4, 85, 78, &AF_X, b, T_THEME, T_SURF);
@@ -488,7 +480,7 @@ static __attribute__((noinline)) void graph_sound(void)
         char b[13];
         cv_rect(x, y, 35, 15, bg);
         if (used) {
-            lz_mini_being(up_engine(k), x + 5, y + 7, 3, bg_col(150));
+            lz_mini_being(up_engine(k), x + 5, y + 7, 3, T_THEME);
             up_name(k, b);
             cv_clip_text(x + 10, y + CAP_IN(X, 15), &AF_X, b, T_TEXT, bg, 24);
         } else {
@@ -514,7 +506,7 @@ static __attribute__((noinline)) void graph_lz_presets(void)
         int sel = r == rc;
         char n[4];
         e = eng_vis(r);
-        lz_mini_being(e, 9, y + 7, 3, sel ? bg_col(230) : ux_mix(bg_col(120), T_SURF, 45));
+        lz_mini_being(e, 9, y + 7, 3, sel ? T_THEME : ux_mix(T_THEME, T_SURF, 45));
         cv_clip_text(21, y + CAP_IN(X, 14), &AF_X, ENGINES[e]->name, sel ? T_TEXT : T_DIM, T_SURF, 46);
         n[0] = 0; fmt_int(n, (int32_t)preset_shown(e));
         cv_text_r(82, y + CAP_IN(X, 14), &AF_X, n, sel ? T_MID : T_DIM, T_SURF);

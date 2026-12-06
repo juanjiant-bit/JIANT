@@ -67,12 +67,6 @@ enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY
  * macro_master sums every track's slots on them and fx.c reads the stored value plus that offset through GFX(k) in
  * place of song.g[] (no slot on a bus: the stored value, live for the UI's graphs and the host tests of a bus alone) */
 static const uint8_t GFX_ID[8] = {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX, G_RSIZE, G_RDAMP, G_CRATE, G_CDEPTH};
-/* (V10.8.21, JIANT BYTE's DRONE CLAY) its DEST knob -> the matrix's destination: every per-voice and per-track one but the
- * master's (FM: no LIFE destination; the macros M1..M4 not a track's to move) */
-static const uint8_t CLAY_MD[] = {MD_OFF, MD_PITCH, MD_FCUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY, MD_REV, MD_RATE,
-                                  MD_VIB, MD_E1, MD_E1 + 1, MD_E1 + 2, MD_E1 + 3, MD_E1 + 4, MD_E1 + 5, MD_E1 + 6, MD_E1 + 7,
-                                  MD_CUT, MD_LEVEL};   /* (CUTOFF: the part's filter, every engine's; VOICE CUT: a voice's own) */
-#define CLAY_ND ((int32_t)sizeof CLAY_MD)
 enum { GF_DTIME, GF_DFDBK, GF_DCOL, GF_DMIX, GF_RSIZE, GF_RDAMP, GF_CRATE, GF_CDEPTH };
 static volatile int16_t gfx_off[8];                      /* the matrix's offset on each (0: the stored value, as before) */
 static inline int32_t gfx_val(uint32_t k)
@@ -437,44 +431,6 @@ static uint32_t clay_param(const track_t *t, uint32_t d)
 {
     return d == MD_FCUT && t->engine == ENGI_ANALOG ? P_E4 : mod_param(d);
 }
-/* (V10.8.21, BYTE's; V10.8.27 its 1adbf0a6) DRONE CLAY's four: what each adds now on its DEST, as a slot of the whole
- * range (clay.c clay_tick; its AMOUNT in it); the HITs' bundle: the voice as a drum on any engine (its pitch and noise,
- * its level gated, the CUTOFF); a held drone held on any envelope */
-static __attribute__((noinline)) void clay_mod(mod_t *mp, const track_t *t, uint32_t tr, int32_t *off)
-{
-    const clay_hb_t *hb = &form_st[tr].hb;
-    uint32_t k;
-    if (hb->on) {
-        mp->pit += hb->pit;
-        mp->amp = 1u;
-        mp->gain = mulq15(mp->gain, hb->gain);
-        if (hb->cut)
-            clay_off(t, mp, off, clay_param(t, MD_FCUT), hb->cut);
-    }
-    if (!clay[tr][CL_RATE] && t->p[P_SUS] < 100)      /* (the owner: "any engine") a held drone held: a decaying envelope
-                                                         * (a pluck's, any engine's) sustains while it is (RATE: struck) */
-        clay_off(t, mp, off, P_SUS, (100 - t->p[P_SUS]) * 258);
-    for (k = 0; k < 4u; k++) {
-        uint32_t d = CLAY_MD[clamp(clay[tr][CL_MF(k, 0u)], 0, CLAY_ND - 1)], id;
-        int32_t x = clay_vk(tr, k);
-        if (!d || !x)
-            continue;
-        if (d == MD_CUT && (t->engine == ENGI_WHEEL || t->engine == ENGI_DRUM ||
-                            t->engine == ENGI_STRING || t->engine == ENGI_INPUT)) d = MD_FCUT;
-        if (d <= MD_AMP) {
-            if (clay_is_hit(clay[tr], k) && (d == MD_PITCH || d == MD_AMP))
-                continue;                               /* (a HIT's pitch and level: its bundle's) */
-            mp->amp |= d == MD_AMP;
-            mod_voice_add(MS_LFO, d, x, 64, &mp->pit, &mp->cut, &mp->shp, &mp->gain);
-            continue;
-        }
-        id = clay_param(t, d);
-        if (id != P_LRATE && 2 * (int32_t)t->p[id] > mod_track_desc(t, id)->max + mod_track_desc(t, id)->min)
-            x = -x;                                     /* (the owner: "a sensible depth") a knob over its middle moved down,
-                                                         * under it up: a one-sided shape always has room */
-        clay_off(t, mp, off, id, x);
-    }
-}
 /* before a part's block (fx.c mix_part): the per-track offsets, the per-block destinations into t->p.
  * 0 = no slot active (then nothing changed) */
 static __attribute__((noinline)) int mod_begin(track_t *t)
@@ -482,12 +438,12 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     mod_t *const mp = &MOD;                          /* (0.6.71) this core's */
     const int16_t *p = t->p;
     int32_t lfo, off[NMSLOT + MX_N + LF_N + 1u + 4u];
-    uint32_t k, j, n, tr = (uint32_t)(t - trk) % NTRK, cl = clay[tr][CL_ON] != 0;
+    uint32_t k, j, n;
     mp->on = 0;
     for (k = 0; k < NMSLOT; k++)
         if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k])
             break;
-    if (k == NMSLOT && !mx_trk && !life_on && !pkr_v && !cl && !GENV_ON)   /* (V10.8.89: GLOBAL ENV) */
+    if (k == NMSLOT && !mx_trk && !life_on && !pkr_v && !GENV_ON)   /* (V10.8.89: GLOBAL ENV) */
         return 0;
     lfo = mulq15(t->lfo_val, t->lfo_fade);              /* (the LFO of the block before: track_render ticks it) */
     for (j = k; j < NMSLOT; j++)
@@ -543,9 +499,6 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
                                                                                                * as before its in-time values) */
         }
     }
-    if (cl)                                             /* (V10.8.21, BYTE's) DRONE CLAY's four (out of mod_begin's
-                                                         * budget: its own function) */
-        clay_mod(mp, t, tr, off);
     if (life_on || pkr_v || GENV_ON)                    /* (V10.7.62) LIFE's routes; (V10.7.66) a punch-in key's; (V10.8.89)
                                                          * GLOBAL ENVELOPE's (genv_mod, life_mod first) */
         LIFE_MOD(t, off);
@@ -567,39 +520,6 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
 #ifndef FM1_ADDR                                     /* (hosts: hal/fm1_cc.h not included) */
 #define FM1_ADDR(p, g) ((p) = (const void *)&(g))
 #endif
-/* .. a route's: d (MD_*) its destination, a its amount: its depth on SHP (+ *dep), POS itself (*full) */
-static void wv_span_add(uint32_t d, int32_t a, int32_t *dep, uint32_t *full)
-{
-    *full |= a && d == MD_E1 + 1u;
-    *dep += a && d == MD_SHP ? (a < 0 ? -a : a) : 0;
-}
-static __attribute__((noinline)) void wv_span(const track_t *t, int32_t base, int32_t *lo, int32_t *hi)
-{
-    const int16_t *p = t->p;
-    const void *a;
-    const mx_t *r;
-    uint32_t k, full;
-    int32_t d = (p[P_LD_SHP] < 0 ? -p[P_LD_SHP] : p[P_LD_SHP]) + (p[P_ED_SHP] < 0 ? -p[P_ED_SHP] : p[P_ED_SHP]), v;
-    FM1_ADDR(a, clay);
-    full = ((const clay_t (*)[52])a)[(uint32_t)(t - trk) % NTRK][CL_ON] != 0;
-    for (k = 0; k < NMSLOT; k++)
-        if (p[P_M1SRC + 3u * k])
-            wv_span_add((uint32_t)p[P_M1DST + 3u * k], p[P_M1AMT + 3u * k], &d, &full);
-    FM1_ADDR(a, mx_r);                                /* the macros' routes */
-    r = (const mx_t *)a;
-    for (k = 0; k < MX_N; k++)
-        wv_span_add(r[k].d, r[k].a, &d, &full);
-    FM1_ADDR(a, pkr_d);                               /* the punch-in key's */
-    k = *(const uint8_t *)a;
-    FM1_ADDR(a, pkr_a);
-    wv_span_add(k, *(const int8_t *)a, &d, &full);
-    FM1_ADDR(a, life_v);                              /* LIFE's TIMBRE (life_mod: its amount, its curve past 60) */
-    v = ((const int16_t *)a)[1];
-    d += v <= 0 ? 0 : v * 127 / 100 + (v > 60 ? ((v - 60) * (v - 60) * 39) >> 8 : 0);
-    *lo = full ? 0 : clamp(base - (d << 8), 0, 127 << 8);
-    *hi = full ? 127 << 8 : clamp(base + (d << 8), 0, 127 << 8);
-}
-
 /* (V10.7.62) LIFE (params.c life_v: HOME > LIFE): each track moved by the others' sound of the block before, their
  * followers (track_env). Who moves whom: most the track before it in the ring of the tracks (two: each the other's), the
  * rest a quarter. A kit's hits close (negative), a voice's open (positive): life_x, the FILTER, TIMBRE and FX routes'
@@ -662,12 +582,10 @@ static void (*const volatile DLY_REV_SET)(void);         /* (fx.c: REVERSE's gra
 static __attribute__((noinline)) void macro_master(void)
 {
     int32_t off[MD_MASTER_END - MD_CLIP] = {0}, mm[4] = {0};
-    uint32_t i, k, any = 0, sw1 = 0;
+    uint32_t i, k;
     mns_clk++;
     for (k = 0; k < 4u; k++) macro_e[k] = (int16_t)clamp(macro_v[k] * 258 + macro_mm[k], 0, 32767);
     DLY_REV_SET();
-    if (ain_sw)                                         /* (SWARM: a track's SOURCE; its own block, a USB input too) */
-        AIN_SWARM(CTL);
     ain_follow();
     for (i = 0; i < NTRK; i++) {
         track_env[i] = (int16_t)follow_step(track_env[i], track_pk[i]);
@@ -676,9 +594,6 @@ static __attribute__((noinline)) void macro_master(void)
     track_follow_mask = 0;
     for (i = 0; i < trk_live; i++) {
         const track_t *t = &trk[i];
-        if (t->engine == ENGI_INPUT && t->p[P_E0] == AIN_SW && !sw1)
-            ain_tr = (uint8_t)i, sw1 = 1;               /* (SWARM: the first SWARM track's knobs and scale) */
-        any |= t->engine == ENGI_INPUT;
         for (k = 0; k < NMSLOT; k++) {
             uint32_t s = (uint32_t)t->p[P_M1SRC + 3u * k], d = (uint32_t)t->p[P_M1DST + 3u * k];
             int32_t a = t->p[P_M1AMT + 3u * k], v;
@@ -730,8 +645,6 @@ static __attribute__((noinline)) void macro_master(void)
         mx_trk = (uint8_t)tr;
     }
     life_block();                                       /* (V10.7.62) LIFE */
-    ain_any = (uint8_t)any;
-    ain_sw = (uint8_t)sw1;
     clip_eff = (int16_t)clamp(song.g[G_CLIP] + off[0], 0, 100);
     pnch_eff = (int16_t)clamp(song.g[G_PUNCH] + off[1], 0, 100);
     for (k = 0; k < 8u; k++)
@@ -812,37 +725,16 @@ static __attribute__((noinline)) void mod_midi(track_t *t, uint32_t st, uint32_t
 /* Selection policy only: stored IDs and DSP semantics never change here. */
 BTAPP_FN static int mod_dst_ok(const track_t *t, uint32_t d)
 {
-    uint32_t e = eng_idx(t->eng_req), k;
     if (d >= MD_N) return 0;
-    if (d >= MD_M1) return 1;                           /* (V10.8.7) the macros */
-    if (d == MD_CUT) {
-        if (e == ENGI_ADD || (e == ENGI_VOICE && t->p[P_VLANG])) return 0;
-        if (e == ENGI_ANIMAL) return t->p[P_E0] == AN_PULSE || t->p[P_E0] >= AN_WING;
-    }
-    if (d == MD_SHP && (e == ENGI_DRUM || e == ENGI_ANIMAL || e == ENGI_INPUT)) return 0;
-    if (d == MD_PITCH && e == ENGI_DRUM) return 0;
-    if (e == ENGI_INPUT && !t->p[P_E3] && (d == MD_PITCH || d == MD_AMP || d == MD_VIB)) return 0;
     if (d >= MD_E1 && d < MD_CLIP) {
-        const param_desc_t *pd = track_desc(t, P_E0 + (k = d - MD_E1));
+        const param_desc_t *pd = track_desc(t, P_E0 + (d - MD_E1));
         if (!pd->label || !pd->label[0] || pd->label[0] == '-' || pd->max - pd->min <= 1) return 0;
-        if (e == ENGI_FM6 && (k == 7u || k == 3u || k == 5u)) return 0;  /* SLOT requires a bank load, not a parameter offset. */
-        if (e == ENGI_LOFI && k == 1u) return 0;         /* (V10.8.62) MATH's WAVE (BYTE FLOAT SYNC): a list, as when it was two */
-        if (e == ENGI_STRING && k == 3u && t->p[P_E0] != SX_FDBK) return 0; /* POS is excitation-only. */
-        if (e == ENGI_WAVE && (k == 0u || k == 2u || k == 4u)) return 0;  /* WAVE's A WARP B: lists (a table, a warp) */
-        if (e == ENGI_INPUT && (k == 3u || (k == 5u && !t->p[P_E3]) || (k == 4u && (t->p[P_E0] != AIN_ST || t->p[P_E3])))) return 0;
     }
     return 1;
 }
 
 /* Hide exact aliases and composite legacy controls from new routes. */
-BTAPP_FN static int mod_dst_offer_bt(const track_t *t, uint32_t d)
-{
-    uint32_t e = eng_idx(t->eng_req);
-    if (!mod_dst_ok(t, d)) return 0;
-    if (d == MD_CUT && (e == ENGI_WHEEL || e == ENGI_DRUM || e == ENGI_STRING || e == ENGI_INPUT || e == ENGI_ANIMAL)) return 0;
-    if (d == MD_SHP && (e == ENGI_PHASE || e == ENGI_FM6 || (e == ENGI_STRING && t->p[P_E0] == SX_FDBK))) return 0;
-    return d != MD_FCUT || e != ENGI_ANALOG; /* ANALOG already offers its actual CUT parameter. */
-}
+BTAPP_FN static int mod_dst_offer_bt(const track_t *t, uint32_t d) { return mod_dst_ok(t, d); }
 
 /* UI policy lives in the existing checked cold-code bank. Incomplete old
  * packages retain the generic selector; never call an unmatched segment. */
@@ -867,32 +759,17 @@ static int32_t mod_dst_turn(const track_t *t, int32_t d, int32_t steps)
 
 static char mod_dst_scope(const track_t *t, uint32_t d)
 {
-    uint32_t e = eng_idx(t->eng_req);
+    (void)t;
     if ((d >= MD_CLIP && d < MD_MASTER_END) || d >= MD_M1) return 'M';
-    if (d && d <= MD_AMP && !(d == MD_CUT && (e == ENGI_WHEEL || e == ENGI_DRUM || e == ENGI_STRING || e == ENGI_INPUT))) return 'V';
+    if (d && d <= MD_AMP) return 'V';
     return 'T';
 }
 
 BTAPP_FN static const char *mod_dst_name_bt(const track_t *t, int32_t v)
 {
-    uint32_t e = eng_idx(t->eng_req), k;
     v = clamp(v, 0, MD_N - 1);
     if (!mod_dst_ok(t, (uint32_t)v)) return "N/A";
     if (v >= MD_E1 && v < MD_CLIP) return track_desc(t, P_E0 + (uint32_t)v - MD_E1)->label;
-    if (v == MD_CUT) {
-        static const uint8_t CUT_ID[NENGINES] = {P_E4, P_FCUT, P_E2, P_FCUT, P_FCUT, P_E0, P_FCUT, P_FCUT,
-                                                P_FCUT, P_FCUT, P_FCUT, P_E2, P_E2, P_FCUT, P_FCUT, P_FCUT};
-        if (e == ENGI_WHEEL || e == ENGI_DRUM || e == ENGI_STRING || e == ENGI_INPUT) return PN_AT(N_MDST, MD_FCUT);
-        return track_desc(t, CUT_ID[e])->label;
-    }
-    if (v == MD_SHP) {
-        static const uint8_t SHP_ID[NENGINES] = {P_MORPH, P_MORPH, P_E2, P_MORPH, P_MORPH, P_E4, P_MORPH, P_E6,
-                                                P_E2, P_E1, P_MORPH, P_E1, P_MORPH, P_E5, P_MORPH, P_MORPH};
-        if (e == ENGI_FM6) return "FB+MOD";
-        if (e == ENGI_STRING && t->p[P_E0] == SX_FDBK) return "BR+SIZE";
-        k = e == ENGI_LOFI && t->p[P_E1] >= RW_BYTE ? P_E3 : SHP_ID[e];
-        return track_desc(t, k)->label;
-    }
     return PN_AT(N_MDST, v);
 }
 

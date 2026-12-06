@@ -131,7 +131,7 @@ static uint32_t tl_fill(track_t *t, uint32_t len, uint32_t l)
  * last << 8, bit 15 on; step keys held on the roll set it too, ui_input.c sel_poll): any SEQ page can read it (seq_sel) */
 enum { SE_STRETCH, SE_SQUEEZE, SE_REPEAT, SE_NUDGE, SE_ROTATE, SE_SHIFT, SE_REVERSE, SE_DUP, SE_COPY, SE_PASTE, SE_CLEAR,
        SE_CAUTO, SE_CSTEP, SE_VEL, SE_NOTES, SE_HUMAN, SE_TRANSP, SE_OCT, SE_THIN, SE_INVERT, SE_STUT, SE_ARP, SE_MUTATE,
-       SE_GEN, SE_RAND, SE_N };   /* (V10.8.53, the owner) GENERATE in the selection (KNOB 4 the genre), RANDOM (its grid) */
+       SE_RAND, SE_N };   /* (V10.8.53, the owner) RANDOM (its grid); (JIANT EAR) GENERATE gone with GEN */
 typedef struct { char nm[9]; int8_t lo, hi, def; char f; } se_t;
 static const se_t SE[SE_N] = {
     {"STRETCH", 2, 4, 2, 'x'}, {"SQUEEZE", 2, 4, 2, '/'}, {"REPEAT", 2, 9, 2, 'x'}, {"NUDGE", -32, 31, 4, 'n'},
@@ -140,10 +140,10 @@ static const se_t SE[SE_N] = {
     {"CLR STEP", 0, 0, 0, 0}, {"VEL RND", 5, 100, 25, '%'}, {"NOTE RND", 1, 7, 2, 's'}, {"HUMANIZE", 1, 16, 4, 'n'},
     {"TRANSP", -12, 12, 1, 's'}, {"OCTAVE", -2, 2, 1, 's'}, {"THIN", 5, 100, 25, '%'},
     {"INVERT", 0, 0, 0, 0}, {"STUTTER", 2, 4, 2, 'x'}, {"ARP", 0, 3, 0, 'a'}, {"MUTATE", 5, 100, 25, '%'},
-    {"GEN", 0, 0, 0, 'g'}, {"RANDOM", 0, 3, 2, 'r'}};
-#define sel_of(k) (clay_sp[2u + (k) % NTRK])
-#define se_st (clay_sp[8])                              /* the ACTION | KNOB 1 / 2 MOVE and WIDTH << 7 */
-#define se_md (clay_sp[9])                              /* its amount */
+    {"RANDOM", 0, 3, 2, 'r'}};
+#define sel_of(k) (seq_sp[2u + (k) % NTRK])
+#define se_st (seq_sp[8])                              /* the ACTION | KNOB 1 / 2 MOVE and WIDTH << 7 */
+#define se_md (seq_sp[9])                              /* its amount */
 
 /* track t's steps selected (lo, n): bit 15, inside LEN; else the whole sequence (0, len). 1 = a selection */
 static int seq_sel(const track_t *t, uint32_t *lo, uint32_t *n, uint32_t len)
@@ -165,7 +165,6 @@ BTAPP_FN static void se_amt(uint32_t a, char *b)
     if (!f) str_cpy(b, "-", 4);
     else if (f == 'p') str_cpy(b, m ? "INSERT" : "OVER", 8);
     else if (f == 'a') str_cpy(b, m == 0 ? "UP" : m == 1 ? "DOWN" : m == 2 ? "UP+DN" : "RANDOM", 8);
-    else if (f == 'g') str_cpy(b, m > 0 ? GENRE[(uint32_t)(m - 1) % NGENRE].name : "ANY", 12);
     else if (f == 'r') str_cpy(b, m == 0 ? "1/4" : m == 1 ? "1/8" : m == 2 ? "1/16" : "1/32", 8);
     else if (a == SE_REPEAT && m > 8) str_cpy(b, "FILL", 8);
     else {
@@ -209,8 +208,8 @@ static __attribute__((noinline)) void se_do(uint32_t a, int32_t m)
     if (chain_busy()) { ui_message("SONG PLAYS: STOP IT TO EDIT"); return; }
     if (a == SE_CSTEP) { seq_clr_step(); return; }
     if (a >= SE_NOTES && a != SE_HUMAN && a != SE_THIN && a != SE_STUT && a < SE_MUTATE && dr) { ui_message("NOTES ONLY"); return; }
-    clay_sp[10] = (int16_t)((a + 1u) | (uint32_t)(uint8_t)m << 8);   /* (the UNDO key's words: the last action) */
-    clay_sp[11] = (int16_t)(lo | n << 6);
+    seq_sp[10] = (int16_t)((a + 1u) | (uint32_t)(uint8_t)m << 8);   /* (the UNDO key's words: the last action) */
+    seq_sp[11] = (int16_t)(lo | n << 6);
     if (a == SE_COPY || a == SE_DUP) {
         cp_add = cp_add_acc = 0;
         cp_copy((~(uint64_t)0 >> (NSTEP - n)) << lo);   /* ("COPY 5-8") */
@@ -232,22 +231,6 @@ static __attribute__((noinline)) void se_do(uint32_t a, int32_t m)
             t->p[P_SLEN] = (int16_t)nl;
         }
         cp_put(t, lo, 0);
-        return;
-    }
-    if (a == SE_GEN) {                                  /* (V10.8.53) the track's generator inside the selection: the genre
-                                                         * KNOB 4's, a new seed each time ("GEN TECHNO 5-8 #1791") */
-        tg_config_t *c = &tg_config[trk_index(t)];
-        c->genre = (uint8_t)m;
-        c->seed = (uint16_t)tl_rnd(10000u);
-        trackgen_make(lo, n);
-        str_cpy(b, "GEN ", sizeof b);
-        se_amt(a, b + 4);
-        str_cat(b, " ", 2);
-        cp_say(b, lo, n);
-        str_cpy(b, ui.msg, sizeof b - 6);
-        str_cat(b, " #", 3);
-        fmt_cat(b, c->seed);
-        ui_message(b);
         return;
     }
     undo_mark();                                        /* (one UNDO point each) */
@@ -348,7 +331,6 @@ static __attribute__((noinline)) void se_do(uint32_t a, int32_t m)
                                                 scale_steps(t, x->note[j], (int32_t)tl_rnd(2u * (uint32_t)m + 1u) - m), 0, 127);
         }
         if (a == SE_CLEAR && !sel) {
-            clay_clear(trk_index(t));
             latch_drop_req |= (uint8_t)(1u << trk_index(t));
         }   /* (its held notes end) */
         break;
@@ -368,14 +350,14 @@ static __attribute__((noinline)) void se_do(uint32_t a, int32_t m)
 static void se_undo(void)
 {
     char b[24];
-    uint32_t a = ((uint32_t)clay_sp[10] & 255u) - 1u, r = (uint16_t)clay_sp[11];
+    uint32_t a = ((uint32_t)seq_sp[10] & 255u) - 1u, r = (uint16_t)seq_sp[11];
     int16_t md = se_md;
     if (chain_busy() || undo_do()) { ui_message("NOTHING TO UNDO"); return; }
-    clay_sp[11] = (int16_t)(r ^ 0x8000u);
+    seq_sp[11] = (int16_t)(r ^ 0x8000u);
     if (a >= SE_N) { ui_message(r >> 15 ? "REDONE" : "UNDONE"); return; }
     str_cpy(b, r >> 15 ? "REDO " : "UNDO ", sizeof b);
     str_cpy(b + 5, SE[a].nm, sizeof b - 5);
-    se_md = (int16_t)(int8_t)(clay_sp[10] >> 8);
+    se_md = (int16_t)(int8_t)(seq_sp[10] >> 8);
     if (SE[a].f) { str_cat(b, " ", 2); se_amt(a, b + str_len(b)); }
     se_md = md;
     str_cat(b, " ", 2);
