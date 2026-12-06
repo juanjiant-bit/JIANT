@@ -454,6 +454,7 @@ EXPORT uint32_t web_midi_take(void)
     mo_r++;
     return p;
 }
+#include "notes-api.h"                                    /* (the song's MIDI) MIDI OUT ALL for stems.js's offline render */
 
 /* the flash: erased, then the page's saved sectors (web_nor), then boot */
 EXPORT uint8_t *web_nor(void) { return nor; }

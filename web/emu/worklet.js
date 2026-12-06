@@ -323,7 +323,7 @@ class Felucca extends AudioWorkletProcessor {
         const on = !!m.on && !!ex.web_stems;
         if (ex.web_stems) ex.web_stems(on ? 1 : 0);
         if (ex.web_midi_tap) ex.web_midi_tap(on ? 1 : 0);
-        this.tap = on ? { planes: Array.from({ length: 8 }, () => new Float32Array(4096)), n: 0, at: this.pos, midi: [] } : null;
+        this.tap = on ? { planes: Array.from({ length: 8 }, () => new Float32Array(4096)), mix: [new Float32Array(4096), new Float32Array(4096)], n: 0, at: this.pos, midi: [] } : null;
         this.port.postMessage({ type: "tap", on, stems: !!ex.web_stems });
       }
       else if (m.type === "sysex") {               // (studio) the web editor's frame (editor-api.h): its replies at once
@@ -481,18 +481,21 @@ class Felucca extends AudioWorkletProcessor {
     }
 
     /* (studio) a block's stems (web_stem_out: T1..T6, FX L, FX R) and the MIDI OUT packets it sent (each at its sample),
-       posted about every 93 ms: { at: the first sample's number, planes, midi: [{ at, data }] } */
+       posted about every 93 ms: { at: the first sample's number, planes, midi: [{ at, data }], mix: [L, R] (the output
+       as it plays, after the master: the emulator page's ● REC) } */
     tapBlock(ex, n) {
       const T = this.tap;
       for (let c = 0; c < 8; c++) T.planes[c].set(new Float32Array(ex.memory.buffer, ex.web_stem_out(c), n), T.n);
+      T.mix[0].set(new Float32Array(ex.memory.buffer, ex.web_out_l(), n), T.n);
+      T.mix[1].set(new Float32Array(ex.memory.buffer, ex.web_out_r(), n), T.n);
       for (let p; ex.web_midi_take && (p = ex.web_midi_take()) !== 0;) {
         const cin = p & 15, len = cin === 0xC || cin === 0xD ? 2 : cin >= 0x8 && cin <= 0xE ? 3 : cin === 0xF ? 1 : 0;
         if (len) T.midi.push({ at: this.pos, data: [(p >>> 8) & 255, (p >>> 16) & 255, (p >>> 24) & 255].slice(0, len) });
       }
       T.n += n;
       if (T.n + 128 > 4096) {
-        const planes = T.planes.map((pl) => pl.slice(0, T.n));
-        this.port.postMessage({ type: "tap-chunk", at: T.at, planes, midi: T.midi }, planes.map((pl) => pl.buffer));
+        const planes = T.planes.map((pl) => pl.slice(0, T.n)), mix = T.mix.map((pl) => pl.slice(0, T.n));
+        this.port.postMessage({ type: "tap-chunk", at: T.at, planes, midi: T.midi, mix }, [...planes, ...mix].map((pl) => pl.buffer));
         T.n = 0; T.at = this.pos + n; T.midi = [];
       }
     }
