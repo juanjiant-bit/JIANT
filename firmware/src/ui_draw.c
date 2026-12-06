@@ -1283,17 +1283,14 @@ static void pf_column(uint32_t c, const char *label, const param_desc_t *d, int3
     param_format(d, v, val, &unit);
     draw_column(c, label, val, unit, col, RATIO(d, v), icon);
 }
-static const char *const JAM_Q_N[6] = {"AT ONCE", "1/16", "1/8", "1/4", "1/2", "BAR"};   /* (V10.8) JAM's CAMBIO */
-/* (V10.8, the owner) SEQ > STEP's KNOB 1: the track's sequence A..D (JAM), the one asked for after it (in on CAMBIO's
- * step), else where the cursor is */
+/* SEQ > STEP's KNOB 1: the step (where the cursor is) of the pattern's LEN */
 static void jam_card(void)
 {
-    uint32_t k = song.sel % NTRK, g = clip_go[k];
-    char v[4] = "A", u[8];
-    v[0] = (char)('A' + jam_cur(k));
-    if (g - 1u < 4u) { u[0] = '>'; u[1] = (char)('A' + g - 1u); u[2] = 0; }
-    else { fmt_int(u, (int32_t)ui.cursor + 1); str_cat(u, "/", 2); fmt_cat(u, TSEL->p[P_SLEN]); }
-    hot_unit_column(0, "SEQ", v, u);
+    char v[4], u[8];
+    fmt_int(v, (int32_t)ui.cursor + 1);
+    str_cpy(u, "/", sizeof u);
+    fmt_cat(u, TSEL->p[P_SLEN]);
+    hot_unit_column(0, "STEP", v, u);
 }
 static void draw_columns(void)
 {
@@ -1335,52 +1332,8 @@ static void draw_columns(void)
         }
         return;
     }
-    if (SONG_PARTS(cur_page())) {                      /* (V10.6o) PARTS: PART, its ROW in the song, its loop's BARS, PLAY */
-        uint32_t s = ui.part & 3u, r = ui.song_row;
-        val[0] = (char)('A' + s); val[1] = 0;
-        hot_text_column(0, "PART", val);
-        if (r < chain_config.count && chain_config.row[r].slot == s) fmt_frac(val, (int32_t)r + 1, (int32_t)chain_config.count);
-        else str_cpy(val, "--", sizeof val);
-        text_column(1, "ROW", val, val[0] != '-' ? VAL(1u) : T_DIM);
-        if (song_bars(s)) fmt_int(val, (int32_t)song_bars(s));
-        else str_cpy(val, "--", sizeof val);
-        text_column(2, "BARS", val, T_DIM);
-        text_column(3, "PLAY", live.mode ? "SONG" : "PART", VAL(3u));
-        return;
-    }
-    if (SONG_CLIPS(cur_page())) {                      /* (V10.6s) CLIPS: TRACK, PART (the cell), SONG REC */
-        val[0] = 'T'; val[1] = (char)('1' + song.sel % NTRK); val[2] = 0;
-        hot_text_column(0, "TRACK", val);
-        val[0] = (char)('A' + (ui.part & 3u)); val[1] = 0;
-        text_column(1, "PART", val, sec_col(ui.part & 3u));
-        text_column(2, "SWITCH", JAM_Q_N[jam_q % 6u], VAL(2u));   /* (V10.8) */
-        text_column(3, "TAKE", live.srec == 2u || jam_tr & 8u ? "REC" : live.srec || jam_tr ? "ARM" : jam_lock ? "LOCK" : "FREE",
-                    live.srec || jam_tr ? T_ACCENT : jam_lock ? T_THEME : T_DIM);   /* (V10.8.2: LOCK's REC, one track) */   /* (V10.8) the JAM
-                                                         * take: REC (the REC key), LOCK (KNOB 4) */
-        return;
-    }
-    if (SONG_TAKE(cur_page())) {                       /* (V10.8.2) TAKE: the change (n/N), WHEN (bar.beat.16th), its
-                                                         * SEQ, the take's BARS */
-        uint32_t e = jam_end(), len = jam_len(), i = take_i < e ? take_i : 0u, p = JE_POS(live.jam[i]), s = JE_S(live.jam[i]);
-        char w[12];
-        if (!len) {
-            for (i = 0; i < 4u; i++) text_column(i, "TAKE", "--", T_DIM);
-            return;
-        }
-        fmt_frac(val, (int32_t)i + 1, (int32_t)e);
-        text_column(0, "CHANGE", val, VAL(0u));
-        fmt_int(w, (int32_t)(p >> 4) + 1);
-        e = str_len(w);
-        w[e] = '.'; w[e + 1u] = (char)('1' + (p >> 2 & 3u)); w[e + 2u] = '.'; w[e + 3u] = (char)('1' + (p & 3u)); w[e + 4u] = 0;
-        text_column(1, "WHEN", w, VAL(1u));
-        val[0] = (char)('A' + s); val[1] = 0;
-        text_column(2, "PART", val, sec_col(s));
-        fmt_int(w, (int32_t)(len >> 4));
-        text_column(3, "BARS", w, VAL(3u));
-        return;
-    }
-    if (SONG_TRK(cur_page())) {                        /* (V10.6o) TIMELINE: ROW, PART, BARS, the ALGORITHM track's VAR */
-        uint32_t row = ui.song_row < chain_config.count ? ui.song_row : chain_config.count - 1u, v;
+    if (SONG_TRK(cur_page())) {                        /* (JIANT EAR) ARRANGE 2: ROW, the track's PART, VAR, SLOT in it */
+        uint32_t row = ui.song_row < chain_config.count ? ui.song_row : chain_config.count - 1u, k = song.sel % NTRK, v, t;
         if (!chain_config.count) {
             hot_text_column(0, "ROW", "--");
             empty_column(1); empty_column(2); empty_column(3);
@@ -1388,13 +1341,16 @@ static void draw_columns(void)
         }
         fmt_frac(val, (int32_t)row + 1, (int32_t)chain_config.count);
         hot_text_column(0, "ROW", val);
-        val[0] = (char)('A' + (chain_config.row[row].slot & 3u)); val[1] = 0;
-        text_column(1, "PART", val, VAL(1u));
-        fmt_int(val, chain_config.row[row].bars);
-        text_column(2, "BARS", val, VAL(2u));
-        v = row_var(row, song.sel % NTRK);
-        val[0] = 'T'; val[1] = (char)('1' + song.sel % NTRK); str_cpy(val + 2, " VAR", 5);
-        text_column(3, val, str_nth(RV_NAME, v < RV_N ? v : 0), v ? VAL(3u) : T_DIM);
+        t = song_idx.tsrc[song_cur][row] >> (3u * k) & 7u;
+        val[0] = 'T'; val[1] = (char)('1' + k); val[2] = ' ';
+        str_cpy(val + 3, t && t <= PART_ALL + 1u ? str_nth(PART_NAME, t - 1u) : "ROW", sizeof val - 3u);
+        text_column(1, "PART", val, t ? VAL(1u) : T_DIM);
+        v = row_var(row, k);
+        text_column(2, "VAR", str_nth(RV_NAME, v < RV_N ? v : 0), v ? VAL(2u) : T_DIM);
+        t = row_slot(row, k);
+        if (t) fmt_int(val, (int32_t)t);
+        else str_cpy(val, "OWN", sizeof val);
+        text_column(3, "SLOT", val, t ? VAL(3u) : T_DIM);
         return;
     }
     if (cur_page()->graph == GR_SONG) {
@@ -1416,8 +1372,7 @@ static void draw_columns(void)
             fmt_frac(val, (int32_t)row + 1, (int32_t)chain_config.count);
         }
         hot_text_column(0, "ROW", val);
-        if (used) { val[0] = (char)('A' + chain_config.row[row].slot); val[1] = 0; }
-        else str_cpy(val, "--", sizeof val);
+        str_cpy(val, used ? str_nth(PART_NAME, chain_config.row[row].slot % (PART_ALL + 1u)) : "--", sizeof val);
         text_column(1, "PART", val, used ? VAL(1u) : T_DIM);
         if (used) fmt_int(val, chain_config.row[row].bars);
         else str_cpy(val, "--", sizeof val);

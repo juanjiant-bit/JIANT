@@ -3365,25 +3365,6 @@ static void seq_due(track_t *t, uint32_t n)
     }
 }
 
-/* (V10.8) JAM: a staged sequence goes in on this step (off samples into the block) if CAMBIO lets it */
-static __attribute__((noinline)) uint32_t jam_step(track_t *t, uint32_t n, uint32_t start, uint32_t len)
-{                                                       /* (out of the RAM code: tools/build.py keeps it by seq_step) */
-    static const uint8_t Q[6] = {1, 1, 2, 4, 8, 16};
-    uint32_t k = trk_index(t);
-    uint32_t g = gl_step_at(t->seq_pos >= n ? 0u : n - t->seq_pos);
-    if (!((jam_rdy >> k) & 1u) || !(jam_at[k] ? g + 1u >= jam_at[k] : start || !jam_q || g % Q[jam_q % 6u] == 0u))
-        return len;
-    jam_in(t, k);                                       /* (V10.8) JAM: the next sequence, the playhead where it was */
-    if (live.srec == 2u || ((jam_tr & 8u) && (jam_tr & 7u) == k + 1u)) {   /* REC: the change where it sounded */
-        uint32_t p = gl_step_at(t->seq_pos >= n ? 0u : n - t->seq_pos) - jam_t0;
-        if ((jam_tr & 8u) && p >= jam_tl) p -= jam_tl;  /* (V10.8.2: a track's round, past the take's start) */
-        jam_add(JAM_EV(p, k, clip_now[k] - 1u & 3u));
-    }
-    jam_at[k] = 0;
-    len = (uint32_t)t->p[P_SLEN];
-    t->seq_idx = (uint16_t)(t->seq_idx % (len ? len : 1u));
-    return len;
-}
 /* (V10.8.40, the owner: "after a pattern change, an edit, EUCLID, a variation, a track's start no longer lines up with
  * the others'; I stop and play again") a track's place from the transport's, every step it enters: the 1/16s since PLAY
  * (clk_n, clk_pos: click_tick's, a block behind here) less the track's origin (seq_org: PLAY, a song's section in,
@@ -3455,8 +3436,6 @@ static void seq_tick(track_t *t, uint32_t n)
             if (!lon) seq_anchor_fp(t, n, period, len, start);   /* (V10.8.40) .. as the transport has it */
         }
         t->jump_to = 0;
-        if (jam_rdy)
-            len = jam_step(t, n, start, len);           /* (V10.8) JAM */
         if (!t->seq_idx && !start && t->loops < 0xFFFFu)
             t->loops++;                                 /* (0.6.39) one more loop of the pattern (TRIG) */
         if (!lon)

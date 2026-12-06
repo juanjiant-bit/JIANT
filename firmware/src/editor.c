@@ -640,14 +640,14 @@ C2_FN static void ed_command(uint32_t cmd, const uint8_t *a, uint32_t na)
         if (na < 2u || a[0] > 2u || a[1] >= 4u)
             return;
         if (a[0] == 1u) {
-            if (ed_flash_stop() || project_save(a[1]))
+            if (ed_flash_stop() || song_save_as(a[1], 0))
                 return;                              /* the legacy reply has no failure bit: do not confirm a failed save */
         }
         else if (a[0] == 0u)
-            project_load(a[1] & 3u);
+            (void)song_select(a[1] & 3u);              /* (JIANT EAR: slot n is song n + 1) */
         ed_b(a[0]);
         ed_b(a[1] & 3u);
-        ed_b(project_used(a[1] & 3u));
+        { char nm[PROJ_NAME_LEN + 1u]; ed_b(lib_scan(a[1] & 3u, nm) & 1u); }
         break;
     case ED_NAMES:                                         /* preset names of an engine */
         if (na < 1u || a[0] >= NENGINES)

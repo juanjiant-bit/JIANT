@@ -216,24 +216,6 @@ static void nm_knob(uint32_t k, int32_t s)             /* KNOB 1 the cursor, KNO
     nm.s[nm.cur] = NM_SET[((i + s) % n + n) % n];
 }
 
-/* (loop save) KNOB 3 on a song save, the SCOPE: SONG, then LOOP into part A..D of the destination. From SONG: its next
- * free part (none free: the open project's part picked, else A; OCT+ then asks, name_ok) */
-static uint32_t nm_scope(int32_t s)
-{
-    char t[13];                                  /* (lib_scan: PROJ_NAME_LEN + 1) */
-    uint32_t m, k;
-    if (song_save_loop)
-        return (uint32_t)clamp((int32_t)song_save_loop + (s > 0 ? 1 : -1), 0, 4);
-    if (s < 0)
-        return 0;
-    m = lib_scan(nm.slot, t);
-    for (k = 0; k < 4u && ((m >> k) & 1u); k++)
-        ;
-    if (k < 4u)
-        return k + 1u;
-    return nm.slot == song_cur && !song_draft && song.g[G_SLOT] >= 1 && song.g[G_SLOT] <= 4 ? (uint32_t)song.g[G_SLOT] : 1u;
-}
-
 /* (loop save) a song save's destination holds music (its parts or its rows) */
 static int song_dest_used(uint32_t n)
 {
@@ -316,12 +298,6 @@ static void name_input(uint32_t notes, uint32_t oct)
     for (k = 0; k < (nm.kind == NK_LYRIC ? 3u : 2u); k++)
         if ((s = panel_enc(EN_K1 + k)) != 0)
             nm_knob(k, s);
-    if (nm.kind == NK_SONG_SAVE && (s = panel_enc(EN_K3)) != 0) {   /* (V10.7.20) KNOB 3: the whole SONG, or the LOOP alone
-                                                                      * (loop save: into one part, nm_scope) */
-        song_save_loop = (uint8_t)nm_scope(s);
-        str_cpy(nm.ph, song_save_loop ? "LOOP" : "SONG", sizeof nm.ph);
-        ui.force = 1;
-    }
     enc_drop();                                        /* the other knobs do nothing here */
     if (oct & 2u)
         name_ok(0);

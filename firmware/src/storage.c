@@ -36,30 +36,19 @@
  * commit record of the same kind (type OBJ_FM6VB, not an st_load object); a new bank is first staged in the
  * autosave's older copy (fm6_vbank.c). */
 enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_FM6BANK = OBJ_UPRESET0 + 2, OBJ_UPFM6,
-       OBJ_AUTOSAVE, OBJ_SONGIDX, OBJ_SONG1, OBJ_COUNT = OBJ_SONG1 + 5 * 4 };
-/* JIANT's songs (song_chain.c): song 1's four sections are the four project slots (OBJ_PROJECT0..3, 0x97000..), songs
- * 2..6 four objects each (OBJ_SONG1 + (song - 1) * 4 + section) at 0xA0000..0xC7FFF, the song index (the songs' rows,
- * the current song) at 0xD8000 / 0xD9000; 0xDA000..0xDBFFF free.
- * (V10.6p) songs 7 and 8 (8 songs before: their objects were OBJ_COUNT..OBJ_COUNT + 7, at 0xC8000..0xD7FFF) are gone:
- * that flash is reserved for the drum sample bank (FL_SAMPLES, 64 KiB), written by nothing yet; an older JIANT's song
- * objects there are only looked at once (song_main.c song_retired) */
-#define FL_SAMPLES 0xC8000u                    /* (V10.6p) the drum sample bank's flash, reserved: 16 sectors */
-#define FL_SAMPLES_SIZE (16u * 4096u)
-#ifndef OBJ_JAM
-#define OBJ_JAM 65u                            /* (V10.8) the songs' JAM takes: 0xDA000 / 0xDB000 (song_main.c jam_store) */
-#endif
-#define OBJ_FM6VB 64u                          /* the voice bank's commit records (fm6_vbank.c; >= OBJ_COUNT, 31 with
-                                                * the songs: st_load never takes one, no object takes its sector.
-                                                * Felucca's 32 was a song object here) */
+       OBJ_AUTOSAVE, OBJ_SONGIDX, OBJ_SONG1, OBJ_COUNT = OBJ_SONG1 + 4 };
+/* (JIANT EAR) the songs (song_chain.c): one object each, songs 1..4 OBJ_PROJECT0..3 (0x97000..0x9EFFF, the four project
+ * slots' sectors), songs 5..8 OBJ_SONG1..+3 at 0xA0000..0xA7FFF; the song index (the songs' rows) at 0xD8000 / 0xD9000.
+ * 0xA8000..0xD7FFF: the sample bank (smp_bank.c, 192 KiB); 0xDA000..0xDBFFF free (once the JAM takes) */
+#define FL_SAMPLES 0xA8000u                    /* the sample bank's flash (smp_bank.c SB_DIR) */
+#define FL_SAMPLES_SIZE (48u * 4096u)
+#define OBJ_FM6VB 64u                          /* the voice bank's commit records (fm6_vbank.c; >= OBJ_COUNT: st_load never
+                                                * takes one, no object takes its sector) */
 _Static_assert(OBJ_FM6VB >= OBJ_COUNT, "the voice bank's record type is no object's");
-#define OBJ_WTDIR 66u                          /* (WAVE, 1.7) the user wavetables' directory: 0xD6000 / 0xD7000 (editor_wt.c) */
-#define ST_OBJ_BAD(obj) ((obj) >= OBJ_COUNT && (obj) != OBJ_JAM && (obj) != OBJ_WTDIR)   /* no object of st_load's */
+#define ST_OBJ_BAD(obj) ((obj) >= OBJ_COUNT)   /* no object of st_load's */
 _Static_assert(0xA0000u + (OBJ_COUNT - OBJ_SONG1) * 2u * ST_SECTOR == FL_SAMPLES && FL_SAMPLES + FL_SAMPLES_SIZE == 0xD8000u,
-               "the sample bank: songs 7, 8's sectors, up to the song index");
-#ifdef FL_SEG2_LO
-_Static_assert(FL_SEG2_LO == FL_SAMPLES && FL_SEG2_HI == FL_SAMPLES + FL_SAMPLES_SIZE / 2u,
-               "(seg2) the second code segment: the reserve's first half, no storage object in it");
-#endif
+               "the sample bank: after songs 5..8, up to the song index");
+static uint32_t song_obj(uint32_t n) { return n < 4u ? OBJ_PROJECT0 + n : OBJ_SONG1 + (n - 4u); }   /* song n's object */
 
 typedef struct {
     uint32_t magic;
@@ -99,10 +88,6 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
         return 0xE5000u + copy * ST_SECTOR;
     if (obj == OBJ_SONGIDX)
         return 0xD8000u + copy * ST_SECTOR;
-    if (obj == OBJ_JAM)
-        return 0xDA000u + copy * ST_SECTOR;
-    if (obj == OBJ_WTDIR)
-        return 0xD6000u + copy * ST_SECTOR;
     if (obj >= OBJ_SONG1)
         return 0xA0000u + (obj - OBJ_SONG1) * 2u * ST_SECTOR + copy * ST_SECTOR;
     if (obj >= OBJ_UPRESET0)

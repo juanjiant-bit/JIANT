@@ -40,11 +40,6 @@
 #include "ui_tools.c"                                   /* SEQ TOOLS' actions */
 /* the song layer's actions (project.c: song_main.c) */
 static int section_jump(uint32_t s);
-static void section_store(uint32_t s);
-static void section_ask(uint32_t s);
-static void section_recall(void);
-static void quick_chain(const uint8_t *s, uint32_t n);
-static void song_rec_toggle(void);
 static int song_select(uint32_t n);
 static int project_used(uint32_t slot);
 enum { LK_HOLD, LK_SET };
@@ -82,7 +77,7 @@ static const khint_t MAC_LATCH_FOOT[3] = {{KC_K14, "M1-M4"}, {KC_SELECT, "DICE"}
 static struct {
     uint8_t l, oct;                    /* the layer open; OCT- / OCT+ pressed in a SET layer (bits) */
     uint8_t cook;                      /* SEQ: COOK pressed since it opened */
-    uint8_t qc[8], nqc;                /* SAVE: the sections tapped in this hold (two or more: a quick chain) */
+
     uint8_t song;                      /* SAVE: the song KNOB 1 picked (+ 1; 0 none): in when SAVE lets go */
     uint8_t rp_dirty;                  /* REC: a setting changed (settings_save when the layer lets go) */
     uint32_t solo;                     /* GLO: the keys held that solo */
@@ -359,11 +354,8 @@ static void fx_macro_back(void)
 }
 static __attribute__((noinline)) void layer_let_go(uint32_t quiet)
 {
-    if (ui.ly == LAYER_SAVE && lys.nqc >= 2u)           /* SAVE: two or more sections tapped: a quick chain */
-        quick_chain(lys.qc, lys.nqc);
     if (ui.ly == LAYER_SAVE && lys.song && lys.song - 1u != song_cur)   /* SAVE: KNOB 1 picked another song */
         (void)song_select(lys.song - 1u);
-    lys.nqc = 0;
     lys.song = 0;
     if (ui.ly == LAYER_FX && !perf_latch_on)
         fx_macro_back();
@@ -399,7 +391,6 @@ static __attribute__((noinline)) void layer_let_go(uint32_t quiet)
 static void layer_opened(uint32_t l)
 {
     lys.l = (uint8_t)l;
-    lys.nqc = 0;
     lys.song = 0;
 }
 
@@ -605,38 +596,23 @@ static void rec_key(uint32_t p)
     ui_say("CLICK ", rl_name(r, v));
 }
 
-/* SAVE, the song layer (song_chain.c): white key p. 1..4 (F3..B3) play section A..D (on the next bar; tapped in a row
- * in one hold: a quick chain, layer_let_go), 5..8 (C4..F4) store the music into A..D, 13 (D5) LOOP / SONG (what PLAY
- * plays), 14 (E5) SONG REC, 16 (G5) the SONG page */
+/* SAVE, the song layer (song_chain.c): white key p. 1..4 (F3..B3) every track to part A..D (on the next bar; the part
+ * playing again: ALL), 5 (C4) ALL (the whole patterns), 13 (D5) LOOP / SONG (what PLAY plays), 16 (G5) the ARRANGE page */
 #define SK_PLAY 0u                                       /* the song layer's keys (white key places) */
-#define SK_STORE 4u
+#define SK_STORE 4u                                      /* (JIANT EAR: ALL; was STORE A..D) */
 #define SK_MODE 12u
-#define SK_REC 13u
 #define SK_PAGE 15u
 #define SK_NAME 11u                                     /* (0.9.2) C5: NAME, the slot's rename (EDIT's until 0.9.1) */
 static void song_key(uint32_t p)
 {
     uint32_t k;
     if (p < SK_STORE) {
-        if (lys.nqc < sizeof lys.qc)
-            lys.qc[lys.nqc++] = (uint8_t)p;
-        if (lys.nqc == 1u)
-            (void)section_jump(p);                       /* (the first: at once, as a single tap) */
-        else {
-            char b[24] = "CHAIN";
-            for (k = 0; k < lys.nqc && k < 8u; k++) {
-                char c[3] = {' ', (char)('A' + lys.qc[k]), 0};
-                str_cat(b, c, sizeof b - str_len(b));
-            }
-            ui_message(b);
-        }
-    } else if (p < SK_STORE + 4u) {
-        section_ask(p - SK_STORE);
+        (void)section_jump(p);
+    } else if (p == SK_STORE) {
+        (void)section_jump(PART_ALL);
     } else if (p == SK_MODE) {
         live.mode ^= 1u;
         ui_message(live.mode ? "PLAY: THE SONG" : "PLAY: THE PART");
-    } else if (p == SK_REC) {
-        song_rec_toggle();
     } else if (p == SK_NAME) {                          /* (0.9.2) SAVE + C5: USER's slot, PROJECT's project or section */
         if (!ui.home && (cur_page()->graph == GR_USER || cur_page()->graph == GR_SLOTS))
             name_rename();
@@ -916,14 +892,10 @@ static uint32_t layer_oct(uint32_t pressed, uint32_t oct)
         fx_macro_back();
         ui_message("FX ALL OFF");
     }
-    if (lys.l == LAYER_SAVE && (mine & 2u)) {           /* SAVE + OCT+: STORE the music into the section playing */
-        if (live.cur < 0)
-            ui_message("PLAY A PART FIRST");
-        else
-            section_ask((uint32_t)live.cur);
-    }
-    if (lys.l == LAYER_SAVE && (mine & 1u))             /* SAVE + OCT-: RECALL it as it was stored */
-        section_recall();
+    if (lys.l == LAYER_SAVE && (mine & 2u))             /* SAVE + OCT+: the song saved (its music, its rows) */
+        (void)song_save_as(song_cur, 0);
+    if (lys.l == LAYER_SAVE && (mine & 1u))             /* SAVE + OCT-: ALL, the whole patterns */
+        (void)section_jump(PART_ALL);
     lys.oct &= (uint8_t)(((fm1_in.buttons >> dn) & 1u) | ((fm1_in.buttons >> up) & 1u) << 1);
     return oct & ~mine;
 }
@@ -970,9 +942,9 @@ static uint32_t layer_leds(uint32_t *br)
             can = b ? (p < NLANE && drum_track(TSEL)) || ((p == 8u || p == 9u) && !chain_busy()) :
                   !chain_busy() && (p < 8u || p > 10u || drum_track(TSEL)) && (p != 14u || clip.n);
         } else if (l == LAYER_SAVE && !b) {             /* the section playing lit, the saved ones and the */
-            on = (p < SK_STORE && live.cur == (int8_t)p) || (p == SK_REC && live.srec) ||   /* actions breathe */
+            on = (p < SK_STORE && live.cur == (int8_t)p) || (p == SK_STORE && live.cur < 0) ||   /* actions breathe */
                  (p == SK_MODE && live.mode);
-            can = p < SK_STORE ? project_used(p) : p < SK_STORE + 4u || p == SK_MODE || p == SK_REC || p == SK_PAGE;
+            can = p < SK_STORE ? project_used(p) : p == SK_STORE || p == SK_MODE || p == SK_PAGE;
         } else if (l == LAYER_REC && !b && p < 4u) {   /* the click on: lit, else it breathes; CLEAR: */
             on = (p == 1u && rp_get(RP_CLICK) != 0u) || (p == 3u && !TSEL->p[P_HRQ]);    /* something to clear, not while a song plays */
             can = p == 2u ? !chain_busy() && undo_ok : p ? 1u : !chain_busy() && rec_clearable();
@@ -1132,16 +1104,14 @@ static uint32_t ly_keyname(uint32_t l, int blk, uint32_t p, char *nm)
             nm[5] = (char)('A' + p);
             return !project_used(p) ? LS_DIM : live.req == (int8_t)p ? LS_WAIT : live.cur == (int8_t)p ? LS_SEL : LS_OFF;
         }
-        if (p < SK_STORE + 4u) {
-            str_cpy(nm, "SAVE A", 12);
-            nm[5] = (char)('A' + p - SK_STORE);
-            return (live.dirty >> (p - SK_STORE)) & 1u ? LS_WAIT : LS_OFF;
+        if (p == SK_STORE) {
+            str_cpy(nm, "PLAY ALL", 12);
+            return live.req == (int8_t)PART_ALL ? LS_WAIT : live.cur < 0 ? LS_SEL : LS_OFF;
         }
-        str_cpy(nm, p == SK_MODE ? (live.mode ? "SONG" : "PART") : p == SK_REC ? "SONG REC" : p == SK_PAGE ? "ARRANGE" :
-                    p == SK_NAME ? "NAME" : "", 12);
+        str_cpy(nm, p == SK_MODE ? (live.mode ? "SONG" : "PART") : p == SK_PAGE ? "ARRANGE" : p == SK_NAME ? "NAME" : "", 12);
         if (p == SK_NAME)
             return !ui.home && (cur_page()->graph == GR_USER || cur_page()->graph == GR_SLOTS) ? LS_OFF : LS_DIM;
-        return p == SK_MODE && live.mode ? LS_SEL : p == SK_REC ? (live.srec == 2u ? LS_HELD : live.srec ? LS_WAIT : LS_OFF) : LS_OFF;
+        return p == SK_MODE && live.mode ? LS_SEL : LS_OFF;
     }
     return LS_OFF;
 }
@@ -1466,10 +1436,10 @@ static __attribute__((noinline)) void layer_cards(uint32_t l)
         fmt_int(val, (int32_t)n + 1);
         draw_column(0, "SONG", val, n != song_cur ? "NEXT" : "", VAL(0u), (int32_t)(NSONG > 1u ? n * 1000u / (NSONG - 1u + (NSONG == 1u)) : 0u),
                     ICON_X_SONG);
-        val[0] = live.cur >= 0 ? (char)('A' + live.cur) : '-'; val[1] = 0;
+        str_cpy(val, live.cur >= 0 ? str_nth(PART_NAME, (uint32_t)live.cur) : "ALL", sizeof val);
         text_column(1, "PART", val, live.cur >= 0 ? VAL(1u) : T_DIM);
         hot_text_column(2, "PLAY", live.mode ? "SONG" : "PART");
-        text_column(3, "REC", live.srec == 2u ? "ON" : live.srec ? "ARM" : "OFF", live.srec ? VAL(3u) : T_DIM);
+        text_column(3, "SAVE", "OCT+", T_DIM);
     } else if (l == LAYER_REC) {                        /* CLICK, then empty cards */
         rec_columns();
     } else if (l == LAYER_EDIT) {                       /* (0.9.9-seq2f) ENG, No. (PRESETS), FAV (ui_draw.c) */
@@ -1593,13 +1563,9 @@ static __attribute__((noinline)) void layer_state(uint32_t l)
     } else if (l == LAYER_SAVE) {
         fmt_int(v, (int32_t)song_cur + 1);
         lst_chip("SONG", v, 1);
-        v[0] = live.cur >= 0 ? (char)('A' + live.cur) : '-'; v[1] = 0;
+        str_cpy(v, live.cur >= 0 ? str_nth(PART_NAME, (uint32_t)live.cur) : "ALL", sizeof v);
         lst_chip("PART", v, live.cur >= 0);
-        str_cpy(b, "CHAIN ", sizeof b);
-        for (k = 0; k < lys.nqc && k < 8u; k++) { char c[2] = {(char)('A' + lys.qc[k]), 0}; str_cat(b, c, sizeof b - str_len(b)); }
-        lst_chip(lys.nqc >= 2u ? b : "CHAIN -", 0, lys.nqc >= 2u);
         lst_chip(live.mode ? "SONG" : "PART", 0, 1);
-        lst_chip("SONG REC", live.srec == 2u ? "ON" : live.srec ? "ARM" : "OFF", live.srec != 0u);
         if (chain.running) {
             fmt_int(v, (int32_t)chain.row + 1);
             lst_chip("ROW", v, 1);
@@ -1652,8 +1618,8 @@ static __attribute__((noinline)) void draw_layer(void)
         sig += (uint32_t)ui_rec_prefs * 31u + (uint32_t)chain_busy() * 3u + (uint32_t)rec_clearable() * 5u + song.sel * 977u +
                (uint32_t)TSEL->p[P_HRQ] * 131u + (uint32_t)undo_ok * 4099u;
     else if (l == LAYER_SAVE)
-        sig += (uint32_t)(live.cur + 1) * 31u + (uint32_t)(live.req + 1) * 131u + live.srec * 7u + live.mode * 11u +
-               live.dirty * 977u + lys.nqc * 4099u + (chain.running ? chain.row * 13u + chain.remaining * 17u : 0u) +
+        sig += (uint32_t)(live.cur + 1) * 31u + (uint32_t)(live.req + 1) * 131u + live.mode * 11u +
+               (chain.running ? chain.row * 13u + chain.remaining * 17u : 0u) +
                (lys.song * 8u + song_cur) * 65537u;
     else if (l == LAYER_SEQ)
         sig += (uint32_t)drum_track(TSEL) * 31u + ui.lane * 5u + (uint32_t)chain_busy() * 3u + steps_hash(TSEL) * 131u + song.sel * 977u +

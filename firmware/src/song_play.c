@@ -2,86 +2,185 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  * Copyright (C) 2026 Andre Rezemini (SLOOP)
  * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
- * JIANT (FELUCCA TONIC): after SLOOP 2.4.1's arranger, live sections and SONG REC (isod89/sloop-fm1, GPL-3.0); the
- * SONG REC take (srec_finish, srec_add, srec_bar, srec_stop) follows SLOOP 2.4.1's seq.c; the start, stop and row
- * changes (chain_start, chain_stop, chain_tick, the tracks' restart in sec_apply) Felucca's song_chain.c. */
+ * JIANT (FELUCCA TONIC): after SLOOP 2.4.1's arranger and live sections (isod89/sloop-fm1, GPL-3.0); the start, stop
+ * and row changes (chain_start, chain_stop, chain_tick) Felucca's song_chain.c. (JIANT EAR) the light song: the rows
+ * play the project's parts as windows of its steps, nothing staged. */
 /* The song, the audio ISR's part (song_chain.c: what it is). Included at the end of seq.c. */
 static uint32_t chain_bar(void) { return 16u * div_samples(2); }        /* a 4/4 bar: 16 steps of 1/16 (DIV 2) */
 
-/* (V10.6z8) track k's sound as snd_held sees it (k NTRK: the DRUM-X kit); FM6's SLOT left out (song_poll's
- * fm6_adopt sets it after a section) */
-static uint32_t snd_sig(uint32_t k)
+/* ARRANGE 2's VAR: st's first len steps as the row plays them. The same row, the same variation: VAR 1..4 draw from
+ * a seed of the song, the row and the track, never rng(). (The ISR's: song_vtmp its copy) */
+static void row_vary(step_t *st, uint32_t len, int kit, uint32_t v, uint32_t seed)
+{
+    step_t *tmp = song_vtmp;
+    uint32_t i, h, n = len > NSTEP ? NSTEP : (len ? len : 1u), half = n / 2u ? n / 2u : 1u;
+    int32_t last = -1;
+    if (v == RV_NONE || v == RV_MUTE)
+        return;
+    memcpy(tmp, st, n * sizeof *st);
+    for (i = 0; i < n; i++) {
+        step_t s = tmp[i];
+        h = (seed ^ (i + 1u) * 2654435761u) * 2246822519u;
+        h ^= h >> 15;
+        switch (v) {
+        case RV_THIN:                                   /* the off-beats out (the 16ths between the 8ths) */
+            if (i & 1u) { s.time = ST_REST; s.n = 0; s.hit = s.acc = 0; }
+            break;
+        case RV_FILL:                                   /* the last beat: every step plays (a roll into the next row) */
+            if (i + 4u >= n) {
+                if (kit) { s.hit |= (uint8_t)((tmp[n - 1u].hit | 2u) & ~1u); s.time = ST_NOTE; }   /* (lane 1 and the last
+                                                         * step's, never the kick) */
+                else if (last >= 0 && s.time != ST_NOTE) { memset(&s, 0, sizeof s); s.n = 1; s.time = ST_NOTE; s.vel = 100; s.note[0] = (uint8_t)last; }
+            }
+            break;
+        case RV_HALF: s = tmp[i % half]; break;         /* the first half twice */
+        case RV_REV: s = tmp[n - 1u - i]; if (s.time == ST_TIE) s.time = ST_NOTE; break;
+        case RV_SHIFT: s = tmp[(i + n - (2u % n)) % n]; break;   /* an 8th late, round in LEN */
+        case RV_OCTU: case RV_OCTD:
+            if (!kit) for (uint32_t j = 0; j < s.n && j < 4u; j++) s.note[j] = (uint8_t)clamp(s.note[j] + (v == RV_OCTU ? 12 : -12), 0, 127);
+            break;
+        default: {                                      /* VAR 1..4: hits / notes moved, dropped, added */
+            uint32_t amt = 40u + 30u * (v - RV_MUT1);   /* (of 256) */
+            if (kit) {
+                for (uint32_t l = 1; l < NLANE; l++)
+                    if (((h >> (l * 3u)) & 255u) < amt / 2u) s.hit ^= (uint8_t)(1u << l);
+                s.acc &= s.hit;
+                s.time = s.hit || s.n ? ST_NOTE : ST_REST;
+            } else if (s.time == ST_NOTE && s.n) {
+                if ((i & 3u) && (h & 255u) < amt / 2u) { s.time = ST_REST; s.n = 0; }
+                else if (((h >> 8) & 255u) < amt / 2u)
+                    for (uint32_t j = 0; j < s.n && j < 4u; j++) s.note[j] = (uint8_t)clamp(s.note[j] + ((h >> 16) & 1u ? 12 : 7), 0, 127);
+            } else if (s.time == ST_REST && (i & 1u) && last >= 0 && (h & 255u) < amt / 3u) {
+                memset(&s, 0, sizeof s); s.n = 1; s.time = ST_NOTE; s.vel = 90; s.note[0] = (uint8_t)last;
+            }
+        } }
+        if (s.time == ST_NOTE && s.n) last = s.note[0];
+        st[i] = s;
+    }
+}
+
+/* ---- the base: the tracks as edited, while parts play (song_chain.c song_base) */
+static void song_base_begin(void)                     /* the tracks as they are become the base (none yet) */
+{
+    uint32_t k;
+    if (song_base.on)
+        return;
+    for (k = 0; k < NTRK; k++) {
+        memcpy(song_base.step[k], trk[k].step, sizeof song_base.step[k]);
+        song_base.slen[k] = trk[k].p[P_SLEN];
+        song_base.e0[k] = trk[k].p[P_E0];
+        song_base.mute[k] = (uint8_t)trk[k].p[P_MUTE];
+        song_base.part[k] = PART_ALL;
+        song_base.var[k] = RV_NONE;
+        song_base.ovr[k] = 0;
+    }
+    song_base.dxm = dx_mute;
+    song_base.on = 1;
+}
+/* the edits of what track k plays back into the base: a plain part's (no VAR) into its page, the whole pattern's whole;
+ * a varied one's are the variation's (let go). Its SLOT the track's own unless a row's is over it */
+static void part_put_back(uint32_t k)
 {
     const track_t *t = &trk[k];
-    uint32_t h = 0, j;
-    if (k >= NTRK)
-        return 0;                                     /* (EAR: no kit of its own) */
-    for (j = 0; j < P_COUNT; j++)
-        if (!param_kept(j))
-            h = h * 31u + (uint16_t)t->p[j];
-    return h + t->eng_req * 977u + t->preset;
-}
-/* .. the player's: changed since the section before put it in */
-static uint32_t snd_own(uint32_t k)
-{
-    if ((snd_seen >> k & 1u) && snd_sig(k) != snd_h[k])
-        snd_held |= (uint8_t)(1u << k);
-    return snd_held >> k & 1u;
-}
-/* the staged section in: every track from its step 0 (seq_tick: chain.carry samples into it) */
-static void sec_apply(void)
-{
-    uint32_t i, j, own;
-    if (!chain.running)
-        snd_held = snd_seen = 0;                      /* (a live jump, CLIPS: the parts as stored) */
-    for (i = 0; i < NTRK; i++) {
-        track_t *t = &trk[i];
-        const sec_trk_t *s = &sec_stage.t[i];
-        seq_release(t);
-        motion_restore(t);                            /* (the sound's own values, not the motion's: snd_own) */
-        own = snd_own(i);
-        if (!own) {
-            if (t->eng_req != s->engine)
-                panic_req |= (uint8_t)(1u << i);          /* (another engine: what the keys hold ends too) */
-            t->eng_req = s->engine;
-            t->preset = s->preset;
-            t->user = 0;
-        }
-        t->seq_fit = sec_stage_fit[i];
-        for (j = 0; j < P_COUNT; j++)
-            if (!own || param_kept(j))
-                t->p[j] = s->p[j];
-        memcpy(t->step, s->step, sizeof t->step);
-        t->seq_idx = (uint16_t)(t->p[P_SLEN] - 1);
-        t->seq_pos = 0x7FFFFFFFu;
-        t->ext = 0;
-        t->rh_n = t->rskip_n = 0;
-        t->rat_left = 0;
-        snd_h[i] = snd_sig(i);
+    uint32_t p = song_base.part[k];
+    if (!song_base.ovr[k])
+        song_base.e0[k] = t->p[P_E0];
+    if (song_base.var[k] != RV_NONE && song_base.var[k] != RV_MUTE)
+        return;
+    if (p >= PART_ALL || (uint32_t)song_base.slen[k] <= p * PART_STEPS) {   /* (the whole pattern played) */
+        memcpy(song_base.step[k], t->step, sizeof song_base.step[k]);
+        song_base.slen[k] = t->p[P_SLEN];
+        return;
     }
-    motion = sec_stage.motion;
-    snd_h[NTRK] = snd_sig(NTRK);
-    snd_seen = chain.running ? 0xFFu : 0u;
-    dx_mute_set(sec_stage.dx_mute);
-    memcpy(pfx_lane, sec_stage.pfx_lane, sizeof pfx_lane);
-    memcpy(&song.g[G_SLMODE], sec_stage.slg, sizeof sec_stage.slg);   /* (0.6.3) the SLICER's bus as the section has it */
-    pfx_ltgt = sec_stage.pfx_ltgt;
-    pfx_lph = 0;                                      /* (the lane from the section's start) */
-    memset(motion_active, 0, sizeof motion_active);
-    memset(motion_locked, 0, sizeof motion_locked);
-    motion_base_valid = 0;
-    live.cur = (int8_t)sec_stage.section;
-    sec_stage.ready = 0;
+    memcpy(&song_base.step[k][p * PART_STEPS], t->step, PART_STEPS * sizeof(step_t));
+}
+/* track k plays part `part` (0..3, PART_ALL) of the base, varied v, its SLOT `slot` (0 its own, else 1 + the value):
+ * from its step 0 (seq_tick: chain.carry samples into it) */
+static void part_win(uint32_t k, uint32_t part, uint32_t v, uint32_t slot, uint32_t seed)
+{
+    track_t *t = &trk[k];
+    uint32_t len, o = part * PART_STEPS, n;
+    part_put_back(k);
+    len = (uint32_t)clamp(song_base.slen[k], 1, NSTEP);
+    seq_release(t);
+    if (part < PART_ALL && len > o) {                 /* the page (its steps up to LEN) */
+        n = len - o < PART_STEPS ? len - o : PART_STEPS;
+        memcpy(t->step, &song_base.step[k][o], n * sizeof(step_t));
+    } else {                                          /* ALL, or LEN short of the page: the whole pattern */
+        n = len;
+        memcpy(t->step, song_base.step[k], sizeof t->step);
+        part = PART_ALL;
+    }
+    t->p[P_SLEN] = (int16_t)n;
+    if (v != RV_NONE && v != RV_MUTE)
+        row_vary(t->step, n, t->eng_req == ENGI_DRUM, v, seed);
+    if (slot && t->eng_req != ENGI_INPUT) {           /* (EXT: no slot of its own) */
+        t->p[P_E0] = (int16_t)param_fit(param_desc_of(t->eng_req, P_E0), (int32_t)slot - 1);
+        song_base.ovr[k] = 1;
+    } else if (song_base.ovr[k]) {
+        t->p[P_E0] = song_base.e0[k];
+        song_base.ovr[k] = 0;
+    }
+    song_base.part[k] = (uint8_t)part;
+    song_base.var[k] = (uint8_t)v;
+    t->seq_idx = (uint16_t)(n - 1u);
+    t->seq_pos = 0x7FFFFFFFu;
+    t->ext = 0;
+    t->rh_n = t->rskip_n = 0;
+    t->rat_left = 0;
+}
+/* the base back as the music (song_poll, IRQ off; the ISR, ALL live): every track its whole pattern as edited; mutes:
+ * the base's (the song's scenes undone) when `mutes` */
+static void song_base_end(uint32_t mutes)
+{
+    uint32_t k;
+    if (!song_base.on)
+        return;
+    for (k = 0; k < NTRK; k++) {
+        track_t *t = &trk[k];
+        part_put_back(k);
+        memcpy(t->step, song_base.step[k], sizeof t->step);
+        t->p[P_SLEN] = song_base.slen[k];
+        t->p[P_E0] = song_base.e0[k];
+        if (mutes)
+            t->p[P_MUTE] = song_base.mute[k];
+        if (t->seq_idx >= (uint32_t)t->p[P_SLEN])
+            t->seq_idx = (uint16_t)(t->p[P_SLEN] - 1);
+    }
+    if (mutes)
+        dx_mute_set(song_base.dxm);
+    song_base.on = 0;
+    live.cur = -1;
+}
+/* every track to part s (a live jump, 0..3; PART_ALL the base back), from its step 0 */
+static void part_all(uint32_t s)
+{
+    uint32_t k;
+    if (s >= PART_ALL) {
+        song_base_end(0);
+        for (k = 0; k < NTRK; k++) {
+            seq_release(&trk[k]);
+            trk[k].seq_idx = (uint16_t)(trk[k].p[P_SLEN] - 1);
+            trk[k].seq_pos = 0x7FFFFFFFu;
+            trk[k].ext = 0;
+        }
+    } else {
+        song_base_begin();
+        for (k = 0; k < NTRK; k++)
+            part_win(k, s, RV_NONE, 0, 0);
+        live.cur = (int8_t)s;
+    }
     chain.applied = 1;
 }
-/* (JIANT) the scene in effect onto what the section brought: its mutes; a row's own scene also the macros and the
- * punch-in effects (which nothing else sets) */
+
+/* (JIANT) the scene in effect onto the row: its mutes; a row's own scene also the macros and the punch-in effects
+ * (which nothing else sets) */
 static void scene_apply(uint32_t row)
 {
     const scene_t *s;
     uint32_t i;
-    if (chain.loop || row >= CHAIN_ROWS)
-        return;                                       /* (a quick chain: no scenes) */
+    if (row >= CHAIN_ROWS)
+        return;
     if (song_idx.scene[song_cur][row].on) {
         s = &song_idx.scene[song_cur][row];
         chain.scn = (uint8_t)(row + 1u);
@@ -92,50 +191,41 @@ static void scene_apply(uint32_t row)
     } else if (chain.scn) {
         s = &song_idx.scene[song_cur][chain.scn - 1u];
     } else {
+        for (i = 0; i < NTRK; i++)                    /* (no scene yet: the mutes as the song found them) */
+            trk[i].p[P_MUTE] = song_base.mute[i];
         return;
     }
     for (i = 0; i < NTRK; i++)
         trk[i].p[P_MUTE] = (int16_t)(i < 4u ? (s->mute >> i) & 1u : (s->on >> (i - 3u)) & 1u);
     dx_mute_set((uint16_t)((dx_mute & ~DXG_ALL) | ((s->mute >> 4) & DXG_ALL)));
 }
-static void chain_apply(void)                         /* a song row's section in */
+static void chain_apply(uint32_t r)                   /* the song's row r in */
 {
-    chain.row = sec_stage.row;
-    chain.remaining = chain.config.row[chain.row].bars;
-    sec_apply();
-    scene_apply(chain.row);
-    if (!chain.loop)                                  /* (add15-beta4) ARRANGE 2's MUTE: over the scene, for the row */
-        for (uint32_t k = 0; k < NTRK; k++)
-            if (row_var(chain.row, k) == RV_MUTE)
-                trk[k].p[P_MUTE] = 1;
-}
-
-/* (V10.8) REC: the JAM take (song_chain.c), from the bar line after REC: the tracks' sequences at its start, each
- * change after as it sounds (seq.c jam_step); REC again or STOP: its END on the next bar line */
-static void srec_bar(void)                            /* a bar ended (playing) */
-{
-    uint32_t k;
-    if (live.srec != 1u)
-        return;
-    live.srec = 2;
-    live.nrec = 0;
-    memset(live.jam, 0, sizeof live.jam);             /* (the old take's events gone) */
-    jam_t0 = gl_step_at(0);
-    for (k = 0; k < NTRK; k++)
-        jam_add(JAM_EV(0u, k, (clip_go[k] - 1u < 4u ? clip_go[k] : clip_now[k] - 1u < 4u ? clip_now[k] : 1u) - 1u));
-}
-static void srec_stop(void)                           /* REC again, or STOP: the take ends on its bar line */
-{
-    jam_tr = 0;                                       /* (V10.8.2) a track's round cut: the take as it was */
-    if (live.srec == 2u) {
-        uint32_t p = gl_step_at(0) - jam_t0;
-        live.jam[live.nrec < JAM_N ? live.nrec : JAM_N - 1u] = JAM_EV((p + 15u) & ~15u ? (p + 15u) & ~15u : 16u, 7u, 0u);
-        live.nrec = 0;
-        live.rec_done = 1;
+    uint32_t k, part = chain.config.row[r].slot;
+    chain.row = (uint8_t)r;
+    chain.remaining = chain.config.row[r].bars;
+    song_base_begin();
+    for (k = 0; k < NTRK; k++) {
+        uint32_t v = row_var(r, k);
+        part_win(k, row_src(r, k, part), v, row_slot(r, k),
+                 (song_cur + 1u) * 40503u ^ (r + 1u) * 104729u ^ (k + 1u) * 1299709u ^ v * 15485863u);
     }
-    live.srec = 0;
+    scene_apply(r);
+    for (k = 0; k < NTRK; k++)                        /* ARRANGE 2's MUTE: over the scene, for the row */
+        if (row_var(r, k) == RV_MUTE)
+            trk[k].p[P_MUTE] = 1;
+    live.cur = (int8_t)(part < PART_ALL ? (int32_t)part : -1);
+    chain.applied = 1;
 }
 
+static void chain_run(void)                           /* the song from chain.row0 */
+{
+    chain.rec = song.rec;
+    song.rec = 0;                                     /* a song plays, it does not record */
+    chain.running = 1;
+    chain.scn = 0;
+    chain_apply(chain.row0 < chain.config.count ? chain.row0 : 0u);
+}
 static void chain_start(void)                         /* (seq_start) */
 {
     chain.carry = 0;
@@ -145,13 +235,7 @@ static void chain_start(void)                         /* (seq_start) */
     if (!chain.armed)
         return;
     chain.armed = 0;
-    if (!sec_stage.ready || sec_stage.row >= CHAIN_ROWS)
-        return;                                       /* (cannot happen: chain_prepare staged its first row) */
-    chain.rec = song.rec;
-    song.rec = 0;                                     /* a song plays, it does not record */
-    chain.running = 1;
-    chain.scn = 0;
-    chain_apply();
+    chain_run();
 }
 static void chain_stop(void)                          /* (seq_stop) */
 {
@@ -159,13 +243,12 @@ static void chain_stop(void)                          /* (seq_stop) */
     chain.armed_bar = 0;
     chain.hold = 0;
     live.req = -1;
-    srec_stop();
     if (!chain.running)
         return;
     song.rec = chain.rec;
     chain.running = 0;
     scene_pfx = 0;                                    /* (a scene's punch-in effects end with the song) */
-    chain.ended = chain.kept;                         /* (a quick chain keeps nothing: what plays stays) */
+    chain.ended = 1;                                  /* (song_poll: the base back) */
 }
 static void chain_tick(uint32_t n)
 {
@@ -178,44 +261,38 @@ static void chain_tick(uint32_t n)
         return;
     chain.bar_pos -= bar;                             /* (a bar is longer than a block) */
     chain.carry = chain.bar_pos;
-    srec_bar();
+    if (chain.armed_bar) {                            /* the song (from a row) on this bar */
+        chain.armed_bar = 0;
+        if (!chain.running)
+            chain_run();
+        else
+            chain_apply(chain.row0 < chain.config.count ? chain.row0 : 0u);
+        return;
+    }
     if (chain.running) {
-        uint32_t next = chain.row + !chain.hold;      /* (V10.6o: held, the same row again) */
+        uint32_t next = chain.row + !chain.hold;      /* (held: the same row again) */
         if (chain.remaining > 1u) {
             chain.remaining--;
             return;
         }
         if (next >= chain.config.count) {
             uint32_t e = SONG_END(&chain.config);
-            if (!chain.loop && !(e == SONG_FOREVER || (e >= 2u && chain.pass + 1u < e))) {   /* the song's end */
+            if (!(e == SONG_FOREVER || (e >= 2u && chain.pass + 1u < e))) {   /* the song's end */
                 chain.fin = 1;
                 seq_stop();
                 return;
             }
-            if (sec_stage.ready && sec_stage.row == 0u && !chain.loop && chain.pass < 254u)
-                chain.pass++;                         /* (0.6.22: its END: once more round) */
-            next = 0;                                 /* (a quick chain: round again) */
+            if (chain.pass < 254u)
+                chain.pass++;                         /* (its END: once more round) */
+            next = 0;
         }
-        if (sec_stage.ready && sec_stage.row == next) {
-            chain_apply();                            /* (not staged yet: this row one bar more) */
-
-        }
+        chain_apply(next);
         return;
     }
-    if (chain.armed_bar && sec_stage.ready && sec_stage.row < CHAIN_ROWS) {   /* a quick chain (V10.6o: a song's row) from
-                                                         * this bar */
-        chain.armed_bar = 0;
-        chain.running = 1;
-        chain.rec = song.rec;
-        chain_apply();
-
-        return;
-    }
-    if (live.req >= 0 && sec_stage.ready && sec_stage.row == SEC_LIVE) {   /* a live jump */
+    if (live.req >= 0) {                              /* a live jump */
+        uint32_t s = (uint32_t)live.req;
         live.req = -1;
-        song.rec = 0;                                 /* (a take does not run on into another section) */
-        sec_apply();
-
+        song.rec = 0;                                 /* (a take does not run on into another part) */
+        part_all(s);
     }
 }
-
