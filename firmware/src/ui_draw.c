@@ -14,6 +14,12 @@ static uint64_t lock_held(void);                       /* parameter locks: the s
 static void name_draw(void);
 static void fill_around(const int16_t (*r)[4], uint32_t n);   /* (0.9.0) BG round a screen's strips */
 static uint8_t pl_rec;                                  /* (JIANT EAR) ui_play.c: the cards recorded, the bands drawn */
+static uint8_t pl_layer;                                /* (JIANT EAR) ui_play.c: a layer's header */
+static void pl_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c, int32_t a, int mul);
+static void pl_pill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint16_t under);
+static uint16_t pl_ink(uint16_t bg);
+static void pl_text_c(int32_t cx, int32_t cy, const aafont_t *f, int big, const char *s, uint16_t fg, uint16_t bg);
+#define PL_Q(v) ((int32_t)(v) * 16)
 static void pl_record(uint32_t c, const char *label, const char *val, const char *unit, int32_t ratio, int hot);
 static void play_top(void);
 static int play_mid(void);
@@ -2186,8 +2192,8 @@ static void draw_confirm(void)
     /* (0.9.5) NOTICE: its tabs, its card and the breadcrumb alone, the page live round them (ui_draw_page, dlg_holes; 0.9.0
      * .. 0.9.4: BG round them, the page gone) */
     ui.head_sig = ~0u;
-    dlg_tabs(dk ? 1u : 0u);
-    if (dk) {                                         /* DICE: the part, BEFORE / NOW, the question in a strip */
+    if (dk) {
+        dlg_tabs(1u);                                         /* DICE: the part, BEFORE / NOW, the question in a strip */
         static const char *const PART[4] = {"SOUND", "SEQ", "LFO", "FX"};
         uint32_t pk = (uint32_t)(ui.confirm - CF_DICE_SOUND) & 3u;
         dice_panel();
@@ -2206,28 +2212,29 @@ static void draw_confirm(void)
         dlg_crumb("DICE", drum_track(TSEL) && pk == 0u ? "KIT" : PART[pk]);
         return;
     }
-    cv_begin(212, 140, T_BG);                         /* NOTICE: the card */
+    cv_begin(212, 118, T_BG);                         /* NOTICE: (JIANT EAR) a round card of the text's colour */
     {
-    uint16_t cb = dlg_card(0, 0, 212, 140);
-    cv_text_on(12, 12 - AF_M_CAP_Y, &AF_M, "?", T_ACCENT, cb);
+    uint16_t cb = T_TEXT, ink = T_BG;
+    int lp = ui.confirm == CF_OVR_SONG && (ui.confirm_trk & 0x80u);   /* (loop save) LOOP TO PROJECT nB */
+    cv_rrect(0, 0, 212, 118, 28, cb, T_BG);
+    pl_disc(PL_Q(106), PL_Q(18), PL_Q(10), T_ACCENT, 256, 0);
+    pl_text_c(106, 18, &AF_M, 1, "?", pl_ink(T_ACCENT), T_ACCENT);
     if (text_w(tf, a) > 196)
         tf = &AF_S;
-    GFX_HOOK_ALIGN(0, 0, 212, 0, AL_H, "dialog question centred");
-    cv_text_in(0, 36, 212, tf, a, T_TEXT, cb);
+    cv_text_in(0, 36, 212, tf, a, ink, cb);
     if (b[0]) {
         char f[32];
         text_fit(f, sizeof f, b, &AF_S, 196);          /* a name: free text */
-        GFX_HOOK_ALIGN(0, 0, 212, 0, AL_H, "dialog detail centred");
-        cv_text_flags(ink_in(&AF_S, f, 212), 60, &AF_S, f, T_MID, cb, 8u | (f[str_len(f) - 1u] == ELLIPSIS));
+        cv_text_flags(ink_in(&AF_S, f, 212), 56, &AF_S, f, ux_mix(cb, ink, 65), cb, 8u | (f[str_len(f) - 1u] == ELLIPSIS));
     }
-    {
-        int lp = ui.confirm == CF_OVR_SONG && (ui.confirm_trk & 0x80u);   /* (loop save) LOOP TO PROJECT nB */
-        dlg_button(12, 92, 90, "OCT -", lp ? "CLEAR" : ui.confirm == CF_DICE_ALL ? "CANCEL" : "NO", 0, cb);
-        dlg_button(110, 92, 90, "OCT +", lp ? "KEEP" : "YES", 1, cb);
+    pl_pill(14, 76, 88, 30, ux_mix(cb, ink, 18), cb);   /* OCT- NO, OCT+ YES: pills */
+    pl_text_c(58, 86, &AF_S, 0, "OCT-", ux_mix(cb, ink, 55), ux_mix(cb, ink, 18));
+    pl_text_c(58, 98, &AF_S, 0, lp ? "CLEAR" : ui.confirm == CF_DICE_ALL ? "CANCEL" : "NO", ink, ux_mix(cb, ink, 18));
+    pl_pill(110, 76, 88, 30, T_ACCENT, cb);
+    pl_text_c(154, 86, &AF_S, 0, "OCT+", ux_mix(T_ACCENT, pl_ink(T_ACCENT), 60), T_ACCENT);
+    pl_text_c(154, 98, &AF_S, 0, lp ? "KEEP" : "YES", pl_ink(T_ACCENT), T_ACCENT);
     }
-    }
-    cv_blit(14, 66);
-    dlg_crumb("NOTICE", ui.confirm == CF_OVR_SONG && (ui.confirm_trk & 0x80u) ? "OTHER KEY CANCELS" : "CONFIRM");
+    cv_blit(14, 54);
 }
 
 
@@ -2309,9 +2316,9 @@ static __attribute__((noinline)) void ui_timers(void)   /* (V10.8.71, flash: one
 static void ui_draw_page(uint32_t counting)
 {
     if (dlg_notice()) {
-        const int16_t R[3][4] = {{0, LT_Y, 240, (int16_t)DLG_TAB_H}, {14, 66, 212, 140}, {0, LZ_FOOT_Y, 240, LZ_FOOT_H}};
+        const int16_t R[3][4] = {{0, LT_Y, 240, (int16_t)DLG_TAB_H}, {14, 54, 212, 118}, {0, LZ_FOOT_Y, 240, LZ_FOOT_H}};
         uint8_t f = ui.force;
-        scr_holes(R, 3);
+        scr_holes(R + 1, 1);                            /* (JIANT EAR) the card alone: the page's own header and balls round it */
         dlg_behind = 1;
         ui_draw_body(counting);
         dlg_behind = 0;
@@ -2370,7 +2377,9 @@ static void ui_draw_body(uint32_t counting)
             ui.layer = LAYER_MACRO;
         if (ui.force)
             draw_frame();
-        draw_head();
+        pl_layer = ui.layer;                            /* (JIANT EAR) the playful header, the cards as balls */
+        play_top();
+        pl_layer = 0;
         draw_layer();
         if (hm)
             ui.layer = 0;

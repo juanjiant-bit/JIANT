@@ -194,18 +194,24 @@ static const char *pl_room_word(void)
 }
 static int pl_trk_room(void) { return room_now == RM_ENV || room_now == RM_LFO || room_now == RM_SEQ || room_now == RM_SCL ||
                                       room_now == RM_ARP; }
-static int pl_home_tracks(void) { return ui.home && !ui.hlv && !ui.hset[0]; }
+static int pl_home_tracks(void) { return ui.home && !ui.hlv && !ui.hset[0] && !ui.menu && !pl_layer; }
+static uint32_t pl_menu_tabs(const char **nm, const char **tab, uint32_t *lv);   /* (ui_menu.c) */
+/* (pl_layer: a layer's header, its word, no tabs; ui_draw.c) */
 static void play_top(void)
 {
     static uint32_t drawn;
     char ttl[24], sub[24], bpm[8];
     const char *nm[8], *tab[8];
     uint8_t cnt[8];
-    uint32_t lv = 0, at = 0, n = lz_on() && !pl_home_tracks() ? tabs_now(nm, tab, cnt, &lv, &at) : 0u, k, sig, first = 0;
+    uint32_t lv = 0, at = 0, n = lz_on() && !pl_home_tracks() && !pl_layer ? tabs_now(nm, tab, cnt, &lv, &at) : 0u, k, sig, first = 0;
     uint16_t tc = trk_col(song.sel), mid = ux_mix(T_BG, T_TEXT, 60), pc = room_now == RM_LFO ? T_THEME : T_TEXT;
     int32_t x;
     sub[0] = 0;
-    if (room_now == RM_EDIT || room_now == RM_GRAIN) {   /* EDIT: the sound's name, the engine after it */
+    if (ui.menu == 1) n = pl_menu_tabs(nm, tab, &lv);  /* the menu: DISPLAY CONTROL AUDIO SYSTEM */
+    if (pl_layer) {                                     /* a layer: its name, HOLD (locked: LOCKED) */
+        str_cpy(ttl, str_nth("\0FX\0MIX\0SCALE\0SOUND\0SEQ\0REC\0SONG\0MACRO\0NAME", pl_layer < 10u ? pl_layer : 0u), sizeof ttl);
+        str_cpy(sub, pl_layer == 9u ? "OCT- CANCEL" : "HOLD", sizeof sub);
+    } else if (room_now == RM_EDIT || room_now == RM_GRAIN) {   /* EDIT: the sound's name, the engine after it */
         sound_name(TSEL, ttl);
         if (!ttl[0]) str_cpy(ttl, "EDIT", sizeof ttl);
         str_cpy(sub, trk_engp(TSEL)->name, sizeof sub);
@@ -221,7 +227,7 @@ static void play_top(void)
     if (ui.msg_t) str_cpy(sub, ui.msg, sizeof sub);    /* a message: where the sound's name was */
     fmt_int(bpm, song.g[G_BPM]);
     sig = str_hash(str_hash(str_hash(song.sel * 131u + room_now * 7u + ux.gen * 977u, ttl), sub), bpm) +
-          (uint32_t)song.playing * 3u + (song.rec != 0u) * 5u + lv * 40503u + n * 7919u;
+          (uint32_t)song.playing * 3u + (song.rec != 0u) * 5u + lv * 40503u + n * 7919u + pl_layer * 104729u;
     for (k = 0; k < n; k++) sig = (sig ^ str_hash(k, nm[k])) * 16777619u;
     if (!ui.force && sig == drawn) return;
     drawn = sig;
