@@ -16,9 +16,12 @@ export const PALETTES = {
   night: ["#0d1a1f", "#1d3436", "#4f6f62", "#c9e3b8"],
   bone: ["#000000", "#3b3b3b", "#7c7c7c", "#c9c9c9", "#ffffff"],
   ink: ["#000000", "#ffffff"],
+  cyan: ["#081a44", "#163a86", "#4f7cc0", "#b6d2ee", "#f4f9ff"],          // cyanotype
+  field: ["#0a0a07", "#2e2c18", "#7c6a30", "#d6bf62", "#fff6d2"],         // a microscope's dark field
+  scan: ["#03070a", "#0c2a30", "#277470", "#86dcc4", "#effff8"],          // a laser scan
   heat: ["#000000", "#1c0638", "#5a0f6e", "#a8205a", "#e0482c", "#f79a1e", "#ffe066", "#ffffff"],   // thermal: black to white through the iron glow
 };
-const SCENES = [["forest", "forest"], ["night", "night"], ["forest", "moss"], ["forest", "bone"], ["night", "ink"], ["forest", "heat"], ["night", "heat"], ["cave", "heat"], ["corridor", "bone"], ["corridor", "ink"], ["cave", "moss"], ["cave", "forest"], ["lines", "night"], ["lines", "ink"]];
+const SCENES = [["forest", "forest"], ["night", "night"], ["forest", "moss"], ["forest", "bone"], ["night", "ink"], ["forest", "heat"], ["night", "heat"], ["cave", "heat"], ["corridor", "bone"], ["corridor", "ink"], ["cave", "moss"], ["cave", "forest"], ["lines", "night"], ["lines", "ink"], ["cloud", "scan"], ["cloud", "heat"], ["micro", "field"], ["micro", "cyan"], ["trails", "heat"], ["trails", "ink"], ["block", "ink"], ["block", "cyan"]];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - 0.5);
 const hex = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 const rnd = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -44,6 +47,9 @@ export class Eyes {
     this.flies = Array.from({ length: 46 }, () => ({ x: r() * LW * 2, y: LH * (0.15 + r() * 0.7), z: 0.3 + r() * 2.6, vx: (r() - 0.5) * 0.3, vy: (r() - 0.5) * 0.1, vz: (r() - 0.5) * 0.01, ph: r() * 6.28, rate: 0.4 + r() * 1.4, glow: 0 }));
   }
   ground(x) {
+    if (this.scene === "micro" || this.scene === "trails") return LH * 0.94;
+    if (this.scene === "block") return LH * 0.9;
+    if (this.scene === "cloud") return LH * 0.82 + Math.sin(x * 0.01) * 3;
     if (this.scene === "corridor") return LH * 0.88;
     if (this.scene === "cave") return LH * 0.86 + Math.sin(x * 0.02) * 2;
     if (this.scene === "lines") return LH * 0.82 + Math.sin(x * 0.01) * 5;
@@ -114,7 +120,7 @@ export class Eyes {
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000) || 0.016; this.last = now; this.t += dt;
     this.step(dt);
     const g = this.g, lvl = Math.max(...this.lv), night = this.scene === "night", n = this.P.length;
-    if (this.scene === "corridor" || this.scene === "cave" || this.scene === "lines") this.backdrop(g, lvl, n); else {
+    if (["corridor", "cave", "lines", "cloud", "micro", "trails", "block"].includes(this.scene)) this.backdrop(g, lvl, n); else {
     // the sky: the light behind the layers (lighter where it comes from), a little more with the music
     const sky = g.createLinearGradient(0, 0, 0, LH);
     if (night) { sky.addColorStop(0, this.mix(0)); sky.addColorStop(1, this.mix(0.04 + lvl * 0.08)); }
@@ -170,8 +176,13 @@ export class Eyes {
     const pts = this.pts, cx = this.c.x, cy = this.c.y, sp = Math.min(1, Math.hypot(this.c.x - this.c.px, this.c.y - this.c.py) / 4);
     /* the being: in the dark a pale wisp with a halo that breathes, against the light a small dark shape with one pale
        point; never a face */
-    const glow = this.scene === "night" || this.scene === "lines", shape = () => { g.beginPath(); for (let i = 0; i <= this.N; i++) { const a = pts[i % this.N], b = pts[(i + 1) % this.N], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; i ? g.quadraticCurveTo(a.x, a.y, mx, my) : g.moveTo(mx, my); } };
-    if (glow) {
+    const glow = ["night", "lines", "trails", "block"].includes(this.scene), shape = () => { g.beginPath(); for (let i = 0; i <= this.N; i++) { const a = pts[i % this.N], b = pts[(i + 1) % this.N], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; i ? g.quadraticCurveTo(a.x, a.y, mx, my) : g.moveTo(mx, my); } };
+    if (this.scene === "cloud") {                                  // a cloud of points, like the scan around it
+      for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * this.R; g.fillStyle = this.col(n - 1 - (i % 2)); g.fillRect(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr), 1, 1); }
+    } else if (this.scene === "micro") {                           // a cell: a bright rim, a darker grain inside, cilia beating
+      shape(); g.fillStyle = this.col(1); g.fill(); g.strokeStyle = this.col(n - 1); g.lineWidth = 1; g.stroke();
+      for (let i = 0; i < this.N; i++) { const p = pts[i], a = Math.atan2(p.y - cy, p.x - cx) + Math.sin(this.t * 9 + i) * 0.4; g.fillStyle = this.col(n - 2); g.fillRect(Math.round(p.x + Math.cos(a) * 2), Math.round(p.y + Math.sin(a) * 2), 1, 1); }
+    } else if (glow) {
       const hr = this.R * (3 + this.flash * 2 + this.lv[0] * 2), hg = g.createRadialGradient(cx, cy, 1, cx, cy, hr); hg.addColorStop(0, this.mix(0.85)); hg.addColorStop(1, "rgba(0,0,0,0)");
       g.globalAlpha = 0.5; g.fillStyle = hg; g.fillRect(cx - hr, cy - hr, hr * 2, hr * 2); g.globalAlpha = 1;
       shape(); g.fillStyle = this.col(n - 1); g.fill();
@@ -219,6 +230,10 @@ export class Eyes {
      toward the light at its end; a terrain of ridge lines that the music lifts. The camera walks: their depth cycles */
   backdrop(g, lvl, n) {
     const t = this.t, walk = (this.camX * 0.02) % 1, M = 15;
+    if (this.scene === "cloud") return this.drawCloud(g, lvl, n);
+    if (this.scene === "micro") return this.drawMicro(g, lvl, n);
+    if (this.scene === "trails") return this.drawTrails(g, lvl, n);
+    if (this.scene === "block") return this.drawBlock(g, lvl, n);
     if (this.scene === "lines") {                                    // ridges back to front, each hiding what is behind it
       g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
       g.strokeStyle = this.col(n - 1); g.lineWidth = 1;
@@ -262,6 +277,100 @@ export class Eyes {
     }
     g.fillStyle = cave ? this.col(n - 1) : this.col(0); const E = rect(M); g.fillRect(E.x0, E.y0, E.x1 - E.x0, E.y1 - E.y0);   // the end: light, or dark
     g.fillStyle = this.col(0); g.fillRect(0, this.ground(0) + 1, LW, LH);                  // the floor the ball runs on
+  }
+  /* a laser scan: the world only as points, sampled from shapes (huts, a crane, trees, the ground's plane), denser near,
+     colder far; the points shiver with the highs, the scan sweeps on each kick */
+  drawCloud(g, lvl, n) {
+    g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
+    const r = rnd(4242 + Math.floor(this.camX / 400)), H0 = LH * 0.62;
+    if (!this.cloudPts || this.cloudKey !== Math.floor(this.camX / 400)) {
+      this.cloudKey = Math.floor(this.camX / 400); const P = [];
+      for (let k = 0; k < 9; k++) {                                 // shapes along the way: boxes (huts), poles, crowns
+        const x0 = k * 60 + r() * 30, z = 0.4 + r() * 1.6, w = 10 + r() * 30, h = 10 + r() * 40, kind = r();
+        for (let i = 0; i < 260; i++) {
+          let x, y;
+          if (kind < 0.45) { x = x0 + r() * w; y = -r() * h; if (r() < 0.5) x = r() < 0.5 ? x0 : x0 + w; }               // a box's faces and edges
+          else if (kind < 0.7) { x = x0 + w * 0.5 + (r() - 0.5) * 2; y = -r() * h * 1.6; if (r() < 0.3) { x = x0 + w * 0.5 + r() * w; y = -h * 1.4 - (x - x0 - w * 0.5) * 0.3; } }   // a pole, an arm (a crane)
+          else { const a = r() * 6.283, rr = Math.sqrt(r()); x = x0 + w * 0.5 + Math.cos(a) * rr * w * 0.6; y = -h * 0.8 + Math.sin(a) * rr * h * 0.5; }   // a crown
+          P.push({ x, y, z });
+        }
+      }
+      for (let i = 0; i < 900; i++) P.push({ x: r() * 600, y: 0, z: 0.25 + r() * 2.5, ground: true });   // the ground's plane
+      this.cloudPts = P;
+    }
+    const sweep = (this.t * 60 + this.flash * 120) % (LW + 60) - 30;
+    for (const p of this.cloudPts) {
+      const sx = ((p.x - this.camX * 0.5 / p.z) % 600 + 600) % 600 - 140, sy = H0 + (p.ground ? (1 / p.z) * 34 - 6 : p.y / p.z), j = (Math.random() - 0.5) * this.lv[4] * 2;
+      if (sx < 0 || sx > LW || sy < 0 || sy > LH) continue;
+      const near = Math.max(0, Math.min(1, 1 / p.z - 0.3)), lit = Math.abs(sx - sweep) < 10 ? 0.35 : 0;
+      if (Math.random() > 0.55 + near * 0.45) continue;               // sparser far
+      g.fillStyle = this.mix(Math.min(1, 0.2 + near * 0.6 + lit + lvl * 0.1)); g.fillRect(Math.round(sx + j), Math.round(sy), 1, 1);
+    }
+    const hz = g.createLinearGradient(0, H0 - 40, 0, H0 + 10); hz.addColorStop(0, "rgba(0,0,0,0)"); hz.addColorStop(1, this.mix(0.25)); g.globalAlpha = 0.25; g.fillStyle = hz; g.fillRect(0, H0 - 40, LW, 50); g.globalAlpha = 1;
+  }
+  /* dark field: cells with bright rims and beating cilia drifting in a fluid, specks and bubbles with halos, the focus
+     breathing with the low end */
+  drawMicro(g, lvl, n) {
+    g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
+    const bg = g.createRadialGradient(LW * 0.5, LH * 0.5, 10, LW * 0.5, LH * 0.5, LW * 0.6); bg.addColorStop(0, this.mix(0.22 + lvl * 0.1)); bg.addColorStop(1, this.mix(0.02)); g.fillStyle = bg; g.fillRect(0, 0, LW, LH);
+    if (!this.cells) { const r = rnd(777); this.cells = Array.from({ length: 7 }, () => ({ x: r() * LW, y: r() * LH, a: r() * 6.28, L: 24 + r() * 26, W: 8 + r() * 6, va: (r() - 0.5) * 0.004, v: 0.05 + r() * 0.12, ph: r() * 6 })); this.specks = Array.from({ length: 60 }, () => ({ x: r() * LW, y: r() * LH, s: r() < 0.2 ? 3 : 1, ph: r() * 6 })); }
+    for (const p of this.specks) { const x = ((p.x - this.camX * 0.15 + Math.sin(this.t * 0.3 + p.ph) * 3) % LW + LW) % LW, y = p.y + Math.cos(this.t * 0.25 + p.ph) * 2;
+      if (p.s > 1) { g.strokeStyle = this.col(n - 1); g.beginPath(); g.ellipse(x, y, 3, 2, 0, 0, Math.PI * 2); g.stroke(); g.fillStyle = this.col(n - 2); g.fillRect(Math.round(x) - 1, Math.round(y), 2, 1); }
+      else { g.fillStyle = this.col(2); g.fillRect(Math.round(x), Math.round(y), 1, 1); } }
+    for (const c of this.cells) {
+      c.a += c.va + this.lv[1] * 0.002; c.x += Math.cos(c.a) * c.v; c.y += Math.sin(c.a) * c.v;
+      const x = ((c.x - this.camX * 0.2) % (LW + 80) + LW + 80) % (LW + 80) - 40, y = ((c.y % LH) + LH) % LH, pulse = 1 + Math.sin(this.t * 2 + c.ph) * 0.03 + this.lv[0] * 0.05;
+      g.save(); g.translate(x, y); g.rotate(c.a);
+      g.fillStyle = this.mix(0.3); g.beginPath(); g.ellipse(0, 0, c.L * pulse, c.W * pulse, 0, 0, Math.PI * 2); g.fill();
+      const r = rnd(Math.floor(c.ph * 1000)); g.fillStyle = this.mix(0.45); for (let i = 0; i < 40; i++) { const u = (r() - 0.5) * 1.8, v = (r() - 0.5) * 1.6; if (u * u + v * v < 0.8) g.fillRect(u * c.L, v * c.W, 1, 1); }   // its grain
+      g.strokeStyle = this.col(n - 1); g.lineWidth = 1; g.beginPath(); g.ellipse(0, 0, c.L * pulse, c.W * pulse, 0, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = this.col(n - 2); for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283, ex = Math.cos(a) * c.L * pulse, ey = Math.sin(a) * c.W * pulse, b = a + Math.sin(this.t * 10 + i * 0.7) * 0.5; g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex + Math.cos(b) * 3, ey + Math.sin(b) * 3); g.stroke(); }   // cilia
+      g.restore();
+    }
+  }
+  /* long exposure: lights that move with the music leave their trails; the picture fades slowly; the light heats with speed */
+  drawTrails(g, lvl, n) {
+    if (!this.acc) { this.acc = document.createElement("canvas"); this.acc.width = LW; this.acc.height = LH; this.ag = this.acc.getContext("2d"); this.ag.fillStyle = this.col(0); this.ag.fillRect(0, 0, LW, LH);
+      const r = rnd(31); this.lights = Array.from({ length: 6 }, (_, i) => ({ x: r() * LW, y: r() * LH, px: 0, py: 0, f1: 0.3 + r(), f2: 0.2 + r(), ph: r() * 6, band: i % 3 })); }
+    const a = this.ag; a.globalAlpha = 0.06 + (1 - lvl) * 0.04; a.fillStyle = this.col(0); a.fillRect(0, 0, LW, LH); a.globalAlpha = 1;
+    for (const L of this.lights) {
+      L.px = L.x; L.py = L.y; const e = this.lv[L.band * 2] || 0, sp = 0.6 + e * 3 + this.flash * 2;
+      L.x = LW * 0.5 + Math.sin(this.t * L.f1 * sp * 0.6 + L.ph) * LW * 0.42 + Math.sin(this.t * 3.1 + L.ph) * e * 20;
+      L.y = LH * 0.5 + Math.sin(this.t * L.f2 * sp * 0.7 + L.ph * 2) * LH * 0.4 + Math.cos(this.t * 2.3 + L.ph) * e * 14;
+      if (!L.px && !L.py) continue;
+      const v = Math.min(1, Math.hypot(L.x - L.px, L.y - L.py) / 6);
+      a.strokeStyle = this.mix(0.5 + v * 0.5); a.lineWidth = 1 + e * 2; a.lineCap = "round"; a.beginPath(); a.moveTo(L.px, L.py); a.lineTo(L.x, L.y); a.stroke();
+      a.strokeStyle = this.mix(0.35); a.lineWidth = 1; a.setLineDash([1, 2]); a.beginPath(); a.moveTo(L.px + 3, L.py + 2); a.lineTo(L.x + 3, L.y + 2); a.stroke(); a.setLineDash([]);   // a dotted echo
+    }
+    g.drawImage(this.acc, 0, 0);
+  }
+  /* an isometric block of terrain in line, turning slowly: its surface ridges lifted by the music, its sides cut sheer */
+  drawBlock(g, lvl, n) {
+    g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
+    const S = 24, half = S / 2, cx = LW * 0.5, cy = LH * 0.5, rot = this.t * 0.08 + 0.6, cs = Math.cos(rot), sn = Math.sin(rot), k = 4.2, hgt = 38;
+    const rotd = (u, v) => [u * cs - v * sn, u * sn + v * cs];
+    const P = (u, v, h) => { const [x, y] = rotd(u, v); return [cx + (x - y) * k, cy + (x + y) * k * 0.5 - h]; };
+    const H = (u, v) => { const q = this.t * 0.2; return (Math.sin(u * 0.45 + q) * 0.6 + Math.sin(v * 0.6 - q * 0.7) * 0.5 + Math.sin((u + v) * 1.3) * 0.25 + Math.sin(u * 2.9 + v * 2.1) * 0.15) * (5 + lvl * 12) + 8; };
+    const C = [[-half, -half], [half, -half], [half, half], [-half, half]];
+    const edges = [0, 1, 2, 3].map((i) => [C[i], C[(i + 1) % 4]]);
+    const depth = ([[u0, v0], [u1, v1]]) => { const [x0, y0] = rotd(u0, v0), [x1, y1] = rotd(u1, v1); return x0 + y0 + x1 + y1; };
+    const front = edges.slice().sort((a, b) => depth(b) - depth(a)).slice(0, 2);
+    const line = (f, steps = 48) => { g.beginPath(); for (let i = 0; i <= steps; i++) { const [x, y] = f(i / steps); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); };
+    g.lineWidth = 1;
+    for (let j = -half; j <= half + 0.01; j += 1.5) {               // the surface: ridge lines across it, brighter where steep
+      let prev = null;
+      for (let i = -half; i <= half + 0.01; i += 0.75) {
+        const p = P(i, j, H(i, j));
+        if (prev) { const dh = Math.abs(p[1] - prev[1]); if (Math.random() > 0.05) { g.strokeStyle = this.mix(0.35 + Math.min(0.6, dh * 0.25) + lvl * 0.1); g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(p[0], p[1]); g.stroke(); } }
+        prev = p;
+      }
+    }
+    g.strokeStyle = this.col(n - 1);
+    for (const [[u0, v0], [u1, v1]] of edges) line((t2) => P(u0 + (u1 - u0) * t2, v0 + (v1 - v0) * t2, H(u0 + (u1 - u0) * t2, v0 + (v1 - v0) * t2)));   // the surface's rim
+    for (const [[u0, v0], [u1, v1]] of front) {                       // the two near sides: sheer, a ragged foot
+      line((t2) => P(u0 + (u1 - u0) * t2, v0 + (v1 - v0) * t2, -hgt + Math.sin((u0 + (u1 - u0) * t2) * 3 + (v0 + (v1 - v0) * t2) * 2) * 1.5));
+      for (const [u, v] of [[u0, v0], [u1, v1]]) { const [x, y] = P(u, v, H(u, v)), [x2, y2] = P(u, v, -hgt); g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); }
+    }
   }
   /* every pixel to the palette, an ordered (Bayer 4 x 4) dither between its steps: few colours, gradients as texture */
   quantize() {
