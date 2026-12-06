@@ -659,6 +659,25 @@ static int32_t semi_snap(int32_t v)
             best = C[i];
     return best;
 }
+/* (JIANT FM V10.8.89's, the owner: "a GLOBAL ENVELOPE page ... each ADSR stage at OFF leaves the tracks as they are and
+ * each one scales proportionally, the decay on every track for example") GLO > GLOBAL ENVELOPE: KNOB 1..4 ATK DEC SUS REL,
+ * -19 .. 19 each, 0 (the middle) OFF. Each step one of the times' own steps (ENV's knobs: 1 ms .. 10 s, x10000 over 127, so
+ * +k is every time x 10000^(k/127)): +19 x3.97, -19 x0.25, the same factor on every track whatever its own value; SUS its
+ * level times that factor (up to the top). Every track's ENV (the amplitude envelope of WAVE MATH FUNC DRUM-F HIVE EXT,
+ * ENV DEST through it, a kit's ENV) and a DRUM-W kit's hits' DECAY (P_E3, DECAY's steps x1.5: the kit's 9 octaves over
+ * 127); ENV 2 and the filters' and the pads' own envelopes as they are. Applied a block at a time in the matrix's place
+ * (mod.c genv_mod, mod_begin; life.c life_master's mask), put back after the part: no knob moves. Every knob OFF: nothing
+ * runs, the sound bit for bit. Kept with the project ('G' 'E', project.c; absent: OFF). In the pool (the RAM is full) */
+#define ID_GE0 0xA8u                                    /* (past DRUM-F SOUND's, under FUNC MOTION's) */
+#define GE_MAX 19
+static const param_desc_t GENV_DESC[4] __attribute__((section(".rodata.tape"))) = {
+    PD("ATK", F_INT, -GE_MAX, GE_MAX, 0), PD("DEC", F_INT, -GE_MAX, GE_MAX, 0), PD("SUS", F_INT, -GE_MAX, GE_MAX, 0),
+    PD("REL", F_INT, -GE_MAX, GE_MAX, 0)};
+static union { int16_t v[4]; uint32_t w[2]; } genv_s __attribute__((section(".pool")));
+#define genv_v genv_s.v
+#define GENV_ON (genv_s.w[0] | genv_s.w[1])            /* (a knob of GLOBAL ENVELOPE off its middle) */
+static const uint8_t GENV_F[GE_MAX + 1] __attribute__((section(".rodata.tape"))) =   /* 10000^(k/127), Q6 */
+    {64, 69, 74, 80, 86, 92, 99, 106, 114, 123, 132, 142, 153, 164, 177, 190, 204, 220, 236, 254};
 static void param_format(const param_desc_t *d, int32_t v, char *val, const char **unit)
 {
     *unit = "";
@@ -701,6 +720,17 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         } else
             fmt_fix(val, (int32_t)(c % 100u ? c : c / 100u), c % 100u ? 2 : 0);
         *unit = "X";
+        return;
+    }
+    if ((uint32_t)(d - GENV_DESC) < 4u) {              /* GLOBAL ENVELOPE: OFF, else its factor X0.25 .. X3.97 */
+        int32_t f = GENV_F[v < 0 ? -v : v];
+        fmt_named = 1;
+        str_cpy(val, "OFF", 6);
+        if (v) {
+            val[0] = 'X';
+            val[1] = '0';                               /* (X0.25: under 1 its 0) */
+            fmt_fix(val + 1 + (v < 0), v > 0 ? (f * 100 + 32) >> 6 : (6400 + f / 2) / f, 2);
+        }
         return;
     }
     if (d == &TP[P_LPHASE] && v < 0) {                  /* (0.6.51) the LFO's PHASE FREE */
@@ -1167,8 +1197,9 @@ static const page_t PAGES[] = {
     {"MODES", FAM_SEQ, SC_TRACK, GR_EUCLID, {ID_EU0 + 4u, ID_EU0 + 5u, ID_EU0 + 6u, ID_EU0 + 7u}},   /* (V10.6) the four
                                                          * modes' amounts */
     {"LFO 2", FAM_LFO, SC_TRACK, GR_LFO, {ID_LPHS, 0xFF, 0xFF, 0xFF}},   /* (0.9.18) PHASE: where TRIG starts (FREE: dimmed) */
-    {"" /* KEYS */, FAM_GLO, SC_GLOBAL, GR_LIVE_, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (p2, main 0.9.11) GLO > LIVE: the keys a board of
-                                                         * live modifiers (ui_live.c, seq_live.c) */
+    {"GLOBAL ENVELOPE", FAM_GLO, SC_GLOBAL, GR_NONE, {ID_GE0, ID_GE0 + 1u, ID_GE0 + 2u, ID_GE0 + 3u}},   /* (FM V10.8.89)
+                                                         * GLO > ENVELOPE, in KEYS' row (gone with FELUCCA_LIVE; the index
+                                                         * kept): (p2, main 0.9.11) GLO > LIVE's keys */
     {"" /* RAILS */, FAM_GLO, SC_GLOBAL, GR_LIVE_, {0xFF, 0xFF, 0xFF, 0xFF}},   /* .. the six sequences as rails, four knobs
                                                          * (codex/coherence: KEYS RAILS, were MANO RIELES) */
     {"TIMELINE", FAM_SAVE, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (add15) the song as lanes (was ARRANGE 2): a row's tracks, the section each
@@ -1269,6 +1300,10 @@ static __attribute__((noinline)) const param_desc_t *page_desc_v(uint32_t id, in
         *valp = &ott_v[tr][id - ID_OT0];
         return &OTT_DESC[id - ID_OT0];
     }
+    if (id - ID_GE0 < 4u) {                           /* (FM V10.8.89) GLO > GLOBAL ENVELOPE */
+        *valp = &genv_v[id - ID_GE0];
+        return &GENV_DESC[id - ID_GE0];
+    }
     if (id == ID_CMIX) {                              /* (FM V10.8.36) FX > CHORUS's MIX */
         *valp = &cho_mix;
         return &CMIX_DESC;
@@ -1311,7 +1346,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     if (eu_hold && slot == 3u && gate_pg(pg))         /* (v1.1b7, FM V10.8.44) REVERB / DELAY, OCT+ held: KNOB 4 the GATE */
         id = ID_GTR + 2u + (pg->id[0] == G_DTIME);
     if (id == ID_VMAX || (id >= ID_TAPE && id <= ID_LMODE) || (id >= ID_EQ0 && id <= ID_CMIX) || (id >= ID_BAL && id <= ID_LIF) ||
-        id - ID_OT0 < OT_N + 4u)                      /* (0.9.18) the LFO's MODE and PHASE; (v1.1b7) GATE;
+        id - ID_OT0 < OT_N + 4u || id - ID_GE0 < 4u)  /* (0.9.18) the LFO's MODE and PHASE; (v1.1b7) GATE; GLOBAL ENV;
                                                          * (snd8) the master's TAPE; (p9) its EQ */
         return page_desc_v(id, valp, song.sel % NTRK);
     if (id == G_LOADP) {                              /* (0.6.30) the same */

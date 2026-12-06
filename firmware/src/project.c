@@ -113,6 +113,9 @@ typedef struct {
     int8_t life[LIFE_N + NTRK];                  /* (V10.7.34) LIFE (params.c life_v) less its defaults (0: LIFE off); (v1.3b6)
                                                 * JIANT FM's FILTER TIMBRE STEREO FX, then the tracks': 'L' 'F' (the
                                                 * last); an older project's 'X' 'L' read into them (proj_xm) */
+    int8_t ge[4];                              /* (FM V10.8.89) GLO > GLOBAL ENVELOPE (params.c genv_v, -19 .. 19): 'G' 'E'
+                                                * after 'L' 'F' (the last: an older firmware stops before it), when one is
+                                                * off its middle; absent (every project of before): OFF */
     uint8_t scene[4];                          /* (V10.31) SCL > SCENE: ON, then the six roles a nibble each (seq.c
                                                 * scn_on scn_role): FUNC's 'S' 'C' block after 'D' 'A', none before */
     uint8_t scpat[(NTRK + 1) / 2];                        /* (V10.6k) SCENE's BASS/LEAD PATTERN and DRUM STYLE (seq.c scn_pat), a
@@ -786,7 +789,8 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->dwy, sizeof q->dwy, PB_ANY);   /* (v1.4b2) the SNARE's layer */
     n = proj_blk(0, n, 0, q->dwk, sizeof q->dwk, PB_ANY);   /* (v14g) the KICK's */
     n = proj_blk(0, n, 0, q->ddp, sizeof q->ddp, PB_ANY);   /* (v14g) the parts' DUCK depths */
-    return proj_blk(0, n, 0, q->dwc, sizeof q->dwc, PB_ANY);   /* (v14h) CURVE */
+    n = proj_blk(0, n, 0, q->dwc, sizeof q->dwc, PB_ANY);   /* (v14h) CURVE */
+    return proj_blk(0, n, 0, q->ge, sizeof q->ge, PB_ANY);   /* (FM V10.8.89) GLOBAL ENVELOPE's */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -1009,7 +1013,9 @@ static int proj_pack(project_store_t *out, const project_t *q)
     pos = proj_blk(b, pos, PB('D', 'Y'), q->dwy, sizeof q->dwy, PB_ANY);   /* (v1.4b2) DRUM-W's SNARE layer */
     pos = proj_blk(b, pos, PB('D', 'K'), q->dwk, sizeof q->dwk, PB_ANY);   /* (v14g) its KICK's CLICK DRIVE */
     pos = proj_blk(b, pos, PB('D', 'P'), q->ddp, sizeof q->ddp, PB_ANY);   /* (v14g) the parts' DUCK depths */
-    pos = proj_blk(b, pos, PB('D', 'C'), q->dwc, sizeof q->dwc, PB_ANY);   /* (v14h) CURVE, the last */
+    pos = proj_blk(b, pos, PB('D', 'C'), q->dwc, sizeof q->dwc, PB_ANY);   /* (v14h) CURVE */
+    pos = proj_blk(b, pos, PB('G', 'E'), q->ge, sizeof q->ge, PB_ANY);   /* (FM V10.8.89) GLOBAL ENVELOPE, when a knob is off
+                                                         * its middle: the last (an older firmware stops before it: OFF) */
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1400,6 +1406,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             pos = proj_get(q->dwk, b, pos, room, PB('D', 'K'), sizeof q->dwk);   /* (v14g) the KICK's (else 0 0) */
             pos = proj_get(q->ddp, b, pos, room, PB('D', 'P'), sizeof q->ddp);   /* (v14g) the DUCK depths (else MASTER's) */
             pos = proj_get(q->dwc, b, pos, room, PB('D', 'C'), sizeof q->dwc);   /* (v14h) CURVE (else 0: none) */
+            pos = proj_get(q->ge, b, pos, room, PB('G', 'E'), sizeof q->ge);   /* (FM V10.8.89) GLOBAL ENVELOPE (else OFF) */
         }
     }
     (void)hvm;
@@ -1584,7 +1591,10 @@ static void proj_fetch(uint32_t slot)
 static __attribute__((noinline)) void proj_master_put(project_t *p)
 {
     uint32_t k;
-    for (k = 0; k < 4u; k++) p->eq[k] = (int8_t)eq_v[k];
+    for (k = 0; k < 4u; k++) {
+        p->eq[k] = (int8_t)eq_v[k];
+        p->ge[k] = (int8_t)genv_v[k];                   /* (FM V10.8.89) GLOBAL ENVELOPE */
+    }
     p->tp[0] = (uint8_t)tape_v[0]; p->tp[1] = (uint8_t)tape_v[1];
     p->bal = (int8_t)(bal_v - BAL_DEF);                 /* (V10.7.30) BALANCE, the tracks' NOISE */
     memcpy(p->dnz, dnz_v, sizeof p->dnz);
@@ -1867,7 +1877,10 @@ static int project_restore_runtime(const project_t *input)
     memcpy(dx_mot, p->dx_mot, sizeof dx_mot);           /* (0.5.1: the kit's X-MOD) */
     {                                                   /* (V10.58) the master's EQ and TAPE, as stored (was set by the read) */
         uint32_t k;
-        for (k = 0; k < 4u; k++) eq_v[k] = clamp(p->eq[k], -12, 12);
+        for (k = 0; k < 4u; k++) {
+            eq_v[k] = clamp(p->eq[k], -12, 12);
+            genv_v[k] = (int16_t)clamp(p->ge[k], -GE_MAX, GE_MAX);   /* (FM V10.8.89) GLOBAL ENVELOPE (none: OFF) */
+        }
         tape_v[0] = p->tp[0] > 100u ? 100 : p->tp[0]; tape_v[1] = p->tp[1] > 100u ? 100 : p->tp[1];
         bal_v = 0;                                      /* (byte-cpu-light: BALANCE off at a load, as at power-on) */
         (void)p->bal;   /* (V10.7.30) BALANCE, NOISE */
@@ -2025,6 +2038,7 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     for (i = 0; i < G_COUNT; i++) song.g[i] = GP[i].def;
     tape_v[0] = tape_v[1] = 0;                          /* (snd8) the master's TAPE out */
     eq_v[0] = eq_v[1] = eq_v[2] = eq_v[3] = 0;          /* (p9) its EQ flat */
+    genv_s.w[0] = genv_s.w[1] = 0;                      /* (FM V10.8.89) GLOBAL ENVELOPE OFF */
     bal_v = 0;                                          /* (byte-cpu-light) BALANCE off, no NOISE */
     memset(dnz_v, 0, sizeof dnz_v);
     memset(cru_v, 0, sizeof cru_v);                     /* (V10.7.33) no CRUSH */
@@ -2345,6 +2359,7 @@ static uint32_t autosave_sig(void)
     h = as_mix(h, scn_role, sizeof scn_role);           /* (V10.31) SCENE */
     h = as_mix(h, scn_pat, sizeof scn_pat);
     h = as_mix(h, eq_v, sizeof eq_v);                   /* the master's EQ and TAPE (an EQ change alone: */
+    h = as_mix(h, genv_v, sizeof genv_v);               /* (FM V10.8.89) GLOBAL ENVELOPE */
     h = as_mix(h, tape_v, sizeof tape_v);               /* autosaved, RESTORE LAST gives it back) */
     h = as_mix(h, &bal_v, sizeof bal_v);                /* (V10.7.30) BALANCE, NOISE */
     h = as_mix(h, dnz_v, sizeof dnz_v);

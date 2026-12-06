@@ -201,7 +201,7 @@ Ese es todo el ciclo: **hacer música → guardarla en una parte → encadenar p
 | **ENV** | La sección ENV (ENV · ENV DEST · ENV 2). | — |
 | **SCL** | La sección SCL: SCALE → CHORD → SCENE. | Capa **SCL**: las teclas fijan la tónica. |
 | **ARP** | La sección ARP (ARP · ARP 2). | — |
-| **GLO** | La sección GLO: MIXER → PUNCH SEQ → SETUP. | Capa **GLO**: mutes, solos, tap tempo, **UNDO** (G4). Mantenido + SELECT: el tempo. |
+| **GLO** | La sección GLO: MIXER → PUNCH SEQ → SETUP → ENVELOPE. | Capa **GLO**: mutes, solos, tap tempo, **UNDO** (G4). Mantenido + SELECT: el tempo. |
 | **SAVE** | La sección SAVE: TOOLS → PROJECTS → PART SLOTS → USER → PRESETS. | Capa **SAVE**: tocar y guardar partes en vivo; **C5** NAME. |
 | **PLAY** | Arranca y para. | ~0,7 s: **PANIC**, corta todo el sonido. |
 | **REC** | Arma o desarma la grabación en la pista elegida. | Capa **REC**. Mantenido solo y soltado sin tocar nada más: **UNDO**. |
@@ -331,7 +331,7 @@ pista de batería, SLICER y CHORUS no con LOAD ECO); la cadena las saltea.
 | **EDIT** (DRUM-W) | **PLAY**: PLAY — **PAD**: WAVE · SHAPE · MOVE · BODY · NOISE — **KIT**: COLOR · MIX |
 | **SEQ** | **STEP**: STEP — **PATTERN**: LENGTH · RHYTHM · TRACK — **EUCLID**: EUCLID · MODES — **PLAYHEADS**: PLAYHEADS — **STRETCH**: STRETCH — **STEP COND**: STEP COND · COND 2 — **LOCKS**: LOCKS — **TRACK GEN**: TRACK GEN — **CLAY**: DRONE CLAY · CLAY MOD 1–4 · CLAY DECAY · CLAY TIME |
 | **FX** | **TRACK**: SENDS · DIST · AUTO PAN — **BUSES**: BUSES — **DELAY**: DELAY · DELAY 2 · DELAY 3 — **REVERB**: REVERB · REVERB 2 · GATE — **CHORUS**: CHORUS — **SLICER**: SLICER · SLICER IN · SLICER IN2 · SL PITCH — **MASTER**: MASTER · TAPE · EQ |
-| **GLO** | **MIXER**: MIXER · BUS SENDS — **PUNCH SEQ**: PUNCH SEQ — **SETUP**: GLOBAL · SYSTEM · PORTS |
+| **GLO** | **MIXER**: MIXER · BUS SENDS — **PUNCH SEQ**: PUNCH SEQ — **SETUP**: GLOBAL · SYSTEM · PORTS — **ENVELOPE**: GLOBAL ENVELOPE |
 | **ENV** | **ENV**: ENV · ENV DEST · ENV 2 |
 | **LFO** | **LFO**: LFO · LFO 2 · LFO DEST — **STEP MOD**: STEP MOD · STEP MOD 2 — **MATRIX**: MATRIX |
 | **SCL** | **SCALE**: SCL — **CHORD**: CHORD — **SCENE**: SCENE |
@@ -420,6 +420,7 @@ WAVE.
 | PUNCH SEQ | ROW | EFFECT | LEN | RES |
 | GLOBAL | BPM | G.SWING | CLOCK | TUNE |
 | SYSTEM | TRACKS | LOAD | ROUTE | CPU |
+| GLOBAL ENVELOPE | ATK | DEC | SUS | REL |
 
 **ARP** (por pista)
 
@@ -1737,6 +1738,26 @@ efecto, de **16 pasos** cada una. Las filas se pueden superponer.
   tecla en la capa FX. Una tecla que mantenés en vivo sigue sumando su efecto encima.
 - La página muestra cada fila con su efecto, sus pasos, el cabezal y abajo **NOW:** lo que está sonando.
 - Se guarda con el proyecto. **CLEAR ALL** y **CLEAR PROJECT** la vacían.
+
+### GLOBAL ENVELOPE: el envolvente de todas las pistas a la vez
+
+**GLO › GLOBAL ENVELOPE** (su propia pestaña, después de SETUP) estira o acorta cada etapa del envolvente de **todas las
+pistas** a la vez, en proporción: cada pista conserva su forma, todas cambian por el mismo factor.
+
+| Perilla | Qué hace |
+| --- | --- |
+| **KNOB 1** ATK | el ataque de todas las pistas |
+| **KNOB 2** DEC | el decay de todas las pistas, y el DECAY de los golpes de un kit DRUM-W |
+| **KNOB 3** SUS | el nivel de sustain de todas las pistas (multiplicado, hasta el máximo) |
+| **KNOB 4** REL | el release de todas las pistas |
+
+- En el medio, **OFF**: cada pista suena exactamente como está. Hacia la derecha estira hasta **X3.97**, hacia la
+  izquierda acorta hasta **X0.25**; cada paso es un paso de la perilla ENV de la pista, así el factor es el mismo en todas.
+- Actúa sobre la página **ENV** de cada pista (WAVE, MATH, FUNC, DRUM-F, HIVE, EXT; ENV DEST la sigue; el ENV de un kit) y
+  sobre el **DECAY** de los golpes de DRUM-W. No toca **ENV 2**, los envolventes propios de los pads de DRUM-W (MOD ENV)
+  ni los DECAY de las pistas de DRUM-F.
+- No mueve ninguna perilla: se aplica bloque a bloque, como la matriz de modulación.
+- Se guarda con el proyecto; un proyecto anterior y **CLEAR PROJECT** lo dejan en OFF.
 
 ### Mutes y solos
 

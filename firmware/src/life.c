@@ -17,10 +17,11 @@
 #define LIFE_SZ __attribute__((noinline, minsize))
 typedef struct { int32_t bx[NTRK],by[NTRK];uint32_t bclk[NTRK];
  int16_t en[NTRK],breath[NTRK],w[NTRK][NTRK];uint8_t dir[NTRK],fol,on,init;
- int16_t x[NTRK],p[NTRK],a[LIFE_N];uint16_t ph[NTRK];uint8_t prv[NTRK],rt,rk;   /* (v1.3b6, FM's) the ring's sources a
+ int16_t x[NTRK],p[NTRK],a[LIFE_N];uint16_t ph[NTRK];uint8_t prv[NTRK],rt,rk,mr;   /* (v1.3b6, FM's) the ring's sources a
                                                          * track (FILTER TIMBRE FX's, STEREO's), the four's depths (curved),
                                                          * STEREO's swing, the one before each (NTRK: none), the tracks LIFE's
-                                                         * routes act on (mod_begin), the ring's count */
+                                                         * routes act on, the ring's count; mr: mod_begin's mask, rt or
+                                                         * every track while GLOBAL ENVELOPE is on (life_master) */
 } life_t;
 static life_t life LIFE_POOL;
 /* (v1.3b6) params.c life_mix: the formulas' exchange balance under TIMBRE, NUMBERS FRAGMENTS LINK (the old HOME > LIFE's
@@ -127,6 +128,7 @@ static LIFE_SZ void life_master(void)
         if((mns_clk&7u)==i)life_swim(i,life.en[i]);
     }
     if(life.on){void (*f)(void)=life_ring;FM1_OPAQUE(f);f();}
+    life.mr=(uint8_t)(life.rt|(GENV_ON?0xFFu:0u));   /* (mod_begin's: LIFE's routes, or GLOBAL ENVELOPE on every track) */
 }
 /* After note events and performance mutes, before either render core starts. */
 static uint32_t fl_blk;
