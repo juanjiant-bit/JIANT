@@ -70,6 +70,12 @@ kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--rul
 footer { margin-top: 12px; font-size: 12px; }
 footer nav a { margin: 0 6px; }
 footer small { font-size: 11px; opacity: .8; }
+.vis { margin: 18px 0 0; }
+.vis-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.vis-hint { color: var(--dim); }
+#vis-cv { display: block; width: 100%; aspect-ratio: 16 / 9; margin-top: 12px; border-radius: 22px; background: #f2ecdc; }
+#vis-cv[hidden] { display: none; }
+#vis-cv:fullscreen { border-radius: 0; aspect-ratio: auto; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Silkscreen&amp;family=VT323&amp;display=swap">
 <style id="jiant-skin">
@@ -101,6 +107,14 @@ footer small { font-size: 11px; opacity: .8; }
 </div>
 
 
+<!-- (JIANT EAR) VISUALES: JIANT Studio's visualizer (radio-vis.js) in the playful look, fed by the six tracks' stems -->
+<section class="vis" id="vis">
+  <div class="vis-bar"><button id="vis-on" type="button">Visuales</button>
+    <button id="vis-full" type="button" hidden>Pantalla completa</button>
+    <span id="vis-hint" class="vis-hint">Seis criaturas, una por pista, que viven de lo que suena.</span></div>
+  <canvas id="vis-cv" hidden></canvas>
+</section>
+
 <p class="keys">
   <span><kbd>Z</kbd>–<kbd>'</kbd> <kbd>Q</kbd>–<kbd>O</kbd> keys</span>
   <span><kbd>1</kbd>–<kbd>=</kbd> FX … REC</span>
@@ -121,6 +135,28 @@ footer small { font-size: 11px; opacity: .8; }
 </footer>
 </main>
 
+<script type="module">
+/* (JIANT EAR) VISUALES: the emulator's stems (jiantEmu.tap, ~93 ms chunks) as six levels for the tank */
+import { Ecosystem, Levels } from "./radio-vis.js";
+{
+  const on = document.getElementById("vis-on"), full = document.getElementById("vis-full"), cv = document.getElementById("vis-cv"),
+        hint = document.getElementById("vis-hint");
+  let eco = null, untap = null, tries = 0;
+  const LV = new Levels(), feed = (m) => eco && eco.feed(LV.of(m.planes));   /* (each track against its own loudest) */
+  const hook = () => {
+    if (!eco || untap) return;
+    untap = window.jiantEmu && window.jiantEmu.tap ? window.jiantEmu.tap(feed) : null;
+    if (!untap) { hint.textContent = "Encendé el emulador (Switch on) y suenan las criaturas."; if (++tries < 600) setTimeout(hook, 500); }
+    else hint.textContent = "Tocá teclas o PLAY: cada pista mueve su criatura.";
+  };
+  on.addEventListener("click", () => {
+    if (eco) { eco.stop(); if (untap) untap(); untap = null; eco = null; cv.hidden = true; full.hidden = true; on.textContent = "Visuales"; return; }
+    cv.hidden = false; full.hidden = false; on.textContent = "Cerrar visuales";
+    eco = new Ecosystem(cv, "ear"); eco.start(); tries = 0; hook();
+  });
+  full.addEventListener("click", () => { (cv.requestFullscreen || cv.webkitRequestFullscreen || (() => {})).call(cv); });
+}
+</script>
 <script type="module">
 const NS = "http://www.w3.org/2000/svg";
 // panel.c's labels (bit = label) and encoder roles

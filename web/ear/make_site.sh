@@ -11,7 +11,7 @@ EMU_PREVIEW=0 sh web/emu/build.sh
 rm -rf build/ear_site
 python3 web/make_site.py build/felucca.fwsc "$V" build/ear_site
 mkdir -p build/ear_site/emu
-cp -r build/emu/index.html build/emu/worklet.js build/emu/stems.js build/emu/fm1backup.js build/emu/felucca.wasm build/emu/fonts build/ear_site/emu/
+cp -r build/emu/index.html build/emu/worklet.js build/emu/stems.js build/emu/radio-vis.js build/emu/fm1backup.js build/emu/felucca.wasm build/emu/fonts build/ear_site/emu/
 cp web/ear/index.html build/ear_site/index.html
 python3 web/ear/skin.py build/ear_site             # (the playful look on every page: web/ear/ear.css)
 echo "ear: build/ear_site ($V)"
