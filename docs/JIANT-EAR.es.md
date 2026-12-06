@@ -856,3 +856,29 @@ Misma estética que la UI nueva: fondo azul cobalto, la cóclea como una espiral
 (aparecen una por una, grandes y girando, y se transparentan al cruzarse), que después se achica hacia arriba con un
 rebote. El nombre aparece letra por letra en una letra redonda y gruesa («JIANT» crema, «EAR» amarillo) mientras una
 pelota rosa salta de letra en letra y termina como punto final. ~2,15 s.
+
+### 0.11 UI jugada (motor nuevo de dibujo)
+
+La pantalla se dibuja como la maqueta aprobada (firmware/src/ui_play.c, ui_room.c), en tres franjas que se redibujan
+sólo cuando cambia lo que muestran:
+
+- **Arriba (0–48):** el punto de la pista con su número, el nombre de la sala en letra gruesa, el sonido más claro al
+  lado y el tempo a la derecha (un triángulo si suena, un punto rojo si graba). Debajo, las pestañas: palabras, y la
+  abierta dentro de una píldora.
+- **Centro (48–176):** el objeto de cada sala:
+  - HOME, las seis pistas como pelotas de color (más grandes cuanto más fuerte suenan; la elegida con un aro punteado);
+  - EDIT del SAMPLER, la muestra en catorce óvalos;
+  - EDIT de GRAIN, la nube como trama de puntos;
+  - ENV, una loma con tres pelotas;
+  - LFO, un caño con una pelota que lo recorre y una píldora con el destino;
+  - FX, los envíos como formas (zigzag, pelotas, anillos, dos círculos);
+  - SEQ › STEP, los 16 pasos como puntos;
+  - la mezcla, píldoras con pelotas.
+  Las salas que todavía no tienen objeto propio muestran el gráfico de su página en el mismo lugar.
+- **Abajo (176–240):** las cuatro perillas como pelotas sobre las perillas físicas: el valor adentro, un satélite
+  que gira según el valor y el nombre debajo. La que estás tocando se agranda y cambia de color. Una acción (LOAD,
+  SAVE) es un aro.
+
+Colores por sala: HOME y mezcla crema, EDIT cobalto, ENV rojo, LFO negro con verde, FX negro, SEQ amarillo, SCL
+verde, ARP lila, SAVE rosa, menú negro. La letra es Inter ExtraBold/Black redondeada (10 y 14 px). Ya no hay pie de
+página.
