@@ -1233,9 +1233,10 @@ sound_put 218 text load_begin load_end param_desc_of param_fit param_kept proj_p
 sp_log 72 text
 spl_disc 188 text og_plot
 spl_lines 80 text cv_text_in
+spl_pt 90 text og_cos og_sin
 spl_seg 96 text spl_disc
-spl_threads 354 text cv_begin cv_blit spl_lines spl_seg
-splash_at 420 text bt_hw_seg cv_begin cv_blit heat_col scr_fill spl_disc spl_lines spl_seg spl_threads
+spl_threads 382 text cv_begin cv_blit spl_lines spl_pt spl_seg
+splash_at 510 text bt_hw_seg cv_begin cv_blit cv_text_in heat_col scr_fill spl_disc spl_lines spl_pt spl_seg spl_threads
 split_cut 30 text
 split_field 34 text cur_page
 split_track 24 text
