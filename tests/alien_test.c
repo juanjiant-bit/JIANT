@@ -26,6 +26,10 @@ static uint32_t at_sung, at_talk, at_secs;
 #define AL_TRACE(x, r, a, b) at_trace((x), (r), (a), (b))
 struct al_rx_s;
 static void at_trace(const void *x, uint32_t r, uint32_t a, uint32_t b);
+#include <string.h>
+static int32_t tap_l[64], tap_r[64];                    /* (tailfix: the master's input, fx.c HOST_MASTER_TAP: mix_l / mix_r
+                                                         * hold the DAC's bits after the master) */
+#define HOST_MASTER_TAP(n) do { memcpy(tap_l, mix_l, 4u * (n)); memcpy(tap_r, mix_r, 4u * (n)); } while (0)
 #include "ui_test.c"
 #include <math.h>
 #include <time.h>
@@ -317,17 +321,17 @@ int main(void)
             int32_t *p = k ? p2 : p1;
             if (getenv("AT_Z")) { tf_ic1[0] = tf_ic2[0] = 0; pl_g[0] = 0; memset(l24_s[0], 0, 16); dist_w[0] = 0; drift_clk[0] = 0; }
             key_down(w1);
-            for (i = 0; i < nb; i++) { one(); memcpy(p + i * CTL * 2, mix_l, CTL * 4); memcpy(p + i * CTL * 2 + CTL, mix_r, CTL * 4); }   /* (ALIEN's in the mix, before the master) */
-            prev = mix_l[CTL - 1];
+            for (i = 0; i < nb; i++) { one(); memcpy(p + i * CTL * 2, tap_l, CTL * 4); memcpy(p + i * CTL * 2 + CTL, tap_r, CTL * 4); }   /* (ALIEN's in the mix, before the master) */
+            prev = tap_l[CTL - 1];
             for (i = (nb - 14u) * CTL; i < nb * CTL; i++) { int32_t dd = abs(p[(i / CTL) * CTL * 2 + i % CTL] - p[((i - 1u) / CTL) * CTL * 2 + (i - 1u) % CTL]); dpre = dd > dpre ? dd : dpre; }
             key_up(w1);
             for (j = 0; j < 12u; j++) {                  /* 12 blocks: 17 ms */
                 one();
                 for (i = 0; i < CTL; i++) {
-                    int32_t s = mix_l[i], dd = abs(s - prev);
+                    int32_t s = tap_l[i], dd = abs(s - prev);
                     prev = s;
                     if (j < 3u) dmax = dd > dmax ? dd : dmax;
-                    if (j * CTL + i >= FS * 12u / 1000u) { after = abs(mix_l[i]) > after ? abs(mix_l[i]) : after; after = abs(mix_r[i]) > after ? abs(mix_r[i]) : after; }   /* (ALIEN's own: the mix before the master, whose DC tracker is everyone's) */
+                    if (j * CTL + i >= FS * 12u / 1000u) { after = abs(tap_l[i]) > after ? abs(tap_l[i]) : after; after = abs(tap_r[i]) > after ? abs(tap_r[i]) : after; }   /* (ALIEN's own: the mix before the master, whose DC tracker is everyone's) */
                 }
                 if (getenv("AT_DBG")) { int32_t mx = 0; for (i = 0; i < CTL; i++) mx = abs(blk[2 * i]) > mx ? abs(blk[2 * i]) : mx; printf("  blk %u max %d fade %d choke %u\n", j, mx, al_rx(0).fade, al_rt[0].choke); }
                 if (j * CTL >= FS * 12u / 1000u) for (i = 0; i < CTL; i++) { wet12 = abs(fx_wet[i]) > wet12 ? abs(fx_wet[i]) : wet12; wet12 = abs(fx_sl[i]) > wet12 ? abs(fx_sl[i]) : wet12; }
