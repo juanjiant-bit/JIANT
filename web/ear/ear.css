@@ -1,0 +1,107 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
+ * (JIANT EAR) the site's look, as the firmware's playful screens: flat colour fields, fat round type (Inter, SIL OFL 1.1,
+ * fonts/OFL-Inter.txt), balls and pills, no rules or shadows. make_site.sh puts it into every page (installer, editor,
+ * emulator, velocity) before </head>, the faces inlined (@BLACK@ @XBOLD@) */
+@font-face { font-family: "Inter EAR"; font-weight: 900; src: url(data:font/woff;base64,@BLACK@) format("woff"); font-display: swap; }
+@font-face { font-family: "Inter EAR"; font-weight: 800; src: url(data:font/woff;base64,@XBOLD@) format("woff"); font-display: swap; }
+:root, :root[data-theme], :root[data-skin] {
+  --e-cream: #f2ecdc; --e-ink: #111111; --e-cobalt: #1f3cff; --e-red: #ff3d2e; --e-yel: #ffd21a; --e-pink: #ff8fd8;
+  --e-green: #17b26a; --e-sky: #5cc8ff; --e-lilac: #b9a2ff;
+  --bg: var(--e-cream) !important; --fg: var(--e-ink) !important; --dim: #6f6a5f !important; --line: rgba(17, 17, 17, .16) !important;
+  --sk-body: "Inter EAR", system-ui, sans-serif; --sk-mono: ui-monospace, Menlo, monospace; --sk-panel: #fff8e6;
+  --sk-accent: var(--e-red); --sk-rs: 22px; --sk-b: 0px;
+  --ink: var(--e-ink); --acc: var(--e-red); --card: #fff8e6; --rule: rgba(17, 17, 17, .16);
+  color-scheme: light !important;
+}
+html, body { background: var(--e-cream) !important; color: var(--e-ink) !important; }
+body { font-family: "Inter EAR", system-ui, sans-serif !important; font-weight: 800 !important; letter-spacing: .005em; }
+body * { font-family: inherit; }
+.ic, .ic * { font-family: "Fukiai" !important; }
+kbd, code, pre { font-family: ui-monospace, Menlo, monospace !important; font-weight: 600; }
+h1, h2, h3, .jiant-wordmark { font-weight: 900 !important; text-transform: uppercase; letter-spacing: .01em; }
+h1 { font-size: 34px !important; line-height: 1.05 !important; margin: 0 0 14px !important; }
+h2 { border-bottom: 0 !important; font-size: 15px !important; margin: 18px 0 8px !important; }
+h2::before { content: ""; display: inline-block; width: .7em; height: .7em; border-radius: 50%; background: var(--e-red);
+             margin-right: .45em; vertical-align: -.02em; }
+a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+/* the six tracks' balls over every page */
+.ear-balls { display: flex; gap: 8px; justify-content: center; padding: 14px 0 0; }
+.ear-balls i { width: 18px; height: 18px; border-radius: 50%; display: block; mix-blend-mode: multiply; }
+.ear-balls i:nth-child(1) { background: var(--e-yel); } .ear-balls i:nth-child(2) { background: var(--e-red); }
+.ear-balls i:nth-child(3) { background: var(--e-pink); } .ear-balls i:nth-child(4) { background: var(--e-green); }
+.ear-balls i:nth-child(5) { background: var(--e-sky); } .ear-balls i:nth-child(6) { background: var(--e-lilac); }
+
+/* buttons: pills, black; the main ones red */
+button, .btn, input[type=button], input[type=submit] {
+  font: 800 14px/1.2 "Inter EAR", system-ui, sans-serif !important; background: var(--e-ink) !important; color: var(--e-cream) !important;
+  border: 0 !important; border-radius: 999px !important; padding: 9px 20px !important; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--e-red) !important; color: var(--e-ink) !important; }
+button:disabled { opacity: .3 !important; }
+button.lang, .lang { background: transparent !important; color: var(--dim) !important; padding: 4px 8px !important; text-decoration: none !important; }
+#go, #flash, #install, #first-stock, button.go, button.primary { background: var(--e-red) !important; color: var(--e-ink) !important;
+  font-size: 16px !important; padding: 13px 26px !important; }
+#go:hover, #flash:hover, #install:hover, #first-stock:hover { background: var(--e-ink) !important; color: var(--e-cream) !important; }
+
+/* fields: rounded, a thick line */
+select, input[type=text], input[type=number], input[type=search], textarea {
+  font: 800 13px/1.3 "Inter EAR", system-ui, sans-serif !important; color: var(--e-ink) !important; background: #fff8e6 !important;
+  border: 2px solid var(--e-ink) !important; border-radius: 12px !important; padding: 4px 9px !important; }
+input[type=range], input[type=checkbox], input[type=radio], progress { accent-color: var(--e-red) !important; }
+progress { height: 10px !important; border-radius: 99px; overflow: hidden; }
+
+/* panels: round cards without lines */
+details, fieldset, .list, .panel > .card, .strip, .start, #notice, div[style*="border:2px"], div[style*="border: 2px"] {
+  border-radius: 22px !important; }
+details, fieldset { background: #fff8e6 !important; border: 0 !important; padding: 12px 16px !important; margin: 10px 0 !important; }
+summary { font-weight: 900; cursor: pointer; }
+div[style*="#ec6e50"], div[style*="#EC6E50"] { border: 0 !important; background: var(--e-yel) !important; padding: 16px 18px !important; }
+p[style*="border-left"] { border-left: 0 !important; background: var(--e-pink); border-radius: 22px; padding: 12px 16px !important; }
+p[style*="#ec6e50"]:not([style*="border-left"]) { color: var(--e-red) !important; }
+p[style*="border-left"] { color: var(--e-ink) !important; }
+div[style*="#ec6e50"] .small, div[style*="#ec6e50"] p { color: rgba(17, 17, 17, .78) !important; }
+.jiant-wordmark { display: flex; gap: .3em; align-items: baseline; flex-wrap: wrap; }
+.jiant-wordmark a { text-decoration: none; }
+.device svg text { font-family: "Inter EAR", system-ui, sans-serif !important; font-weight: 900 !important; }
+.list { border: 2px solid var(--e-ink) !important; background: #fff8e6; }
+.list tr.sel td { background: var(--e-ink) !important; color: var(--e-cream) !important; }
+pre { background: #fff8e6; border-radius: 16px; padding: 10px 14px; }
+.small, .dim, .hint, footer { color: var(--dim) !important; }
+footer { font-weight: 800; }
+
+/* the editor: tabs as pills, the step grid as round cells, the mixer's strips as cards */
+.tabs { border-bottom: 0 !important; gap: 6px !important; }
+.tabs button { background: transparent !important; color: var(--dim) !important; padding: 6px 14px !important; }
+.tabs button[aria-selected="true"] { background: var(--e-ink) !important; color: var(--e-cream) !important; }
+.trackbar { border-bottom: 0 !important; }
+.top { background: var(--e-cream) !important; }
+.seg { gap: 4px; }
+.seg button, button.tog { background: transparent !important; color: var(--e-ink) !important; border: 2px solid var(--e-ink) !important;
+  padding: 4px 12px !important; }
+.seg button + button { border-left: 2px solid var(--e-ink) !important; }
+.seg button[aria-pressed="true"], button.tog[aria-pressed="true"] { background: var(--e-ink) !important; color: var(--e-cream) !important; }
+.grid button { background: #fff8e6 !important; color: var(--e-ink) !important; border: 0 !important; border-radius: 14px !important;
+  padding: 5px 6px !important; font-size: 10px !important; }
+.grid button.on { background: var(--e-ink) !important; color: var(--e-cream) !important; }
+.grid button.acc.on { background: var(--e-red) !important; color: var(--e-ink) !important; }
+.grid button.tie { outline: 2px dashed var(--e-ink); outline-offset: -3px; }
+.strip { border: 0 !important; background: #fff8e6; }
+.strip.sel { background: var(--e-yel) !important; box-shadow: none !important; }
+.strip .num { font-weight: 900 !important; }
+table th { color: var(--dim) !important; }
+
+/* the emulator: the page cream round the drawn FM-1 */
+.device canvas { border-radius: 6px; }
+.start { background: rgba(17, 17, 17, .55) !important; }
+.start p { color: var(--e-cream) !important; }
+kbd { background: #fff8e6 !important; border: 0 !important; border-radius: 8px; padding: 1px 6px !important; color: var(--e-ink) !important; }
+.keys { color: var(--dim) !important; }
+/* the drawn FM-1's buttons: pills ringed in their room's colour */
+.device rect.face.btn { rx: 20px; stroke-width: 3px; }
+.device rect.face.btn[data-n="FX"], .device rect.face.btn[data-n="LFO"] { stroke: var(--e-sky); }
+.device rect.face.btn[data-n="SCL"] { stroke: var(--e-green); } .device rect.face.btn[data-n="ENV"] { stroke: var(--e-red); }
+.device rect.face.btn[data-n="EDIT"] { stroke: var(--e-cobalt); } .device rect.face.btn[data-n="GLO"], .device rect.face.btn[data-n="HOME"] { stroke: var(--e-cream); }
+.device rect.face.btn[data-n="SAVE"] { stroke: var(--e-pink); } .device rect.face.btn[data-n="ARP"] { stroke: var(--e-lilac); }
+.device rect.face.btn[data-n="SEQ"] { stroke: var(--e-yel); } .device rect.face.btn[data-n="PLAY"] { stroke: var(--e-green); }
+.device rect.face.btn[data-n="REC"] { stroke: var(--e-red); }
