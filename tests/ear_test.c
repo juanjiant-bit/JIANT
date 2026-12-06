@@ -927,8 +927,10 @@ static void test_reverb(void)
     b3_note(ENGI_SAMPLE, "KEYS", sd[1], 1, 60, 2, old);
     b3_rtype = 0;
     ld = b2_lvl(dry, 0.6, 0.74); lw = b2_lvl(wet, 0.6, 0.74); lo = b2_lvl(old, 0.6, 0.74);
-    snprintf(what, sizeof what, "REVERB ROOM: the tail after the hit (%.5f dry, %.5f sent; TYPE 4 %.5f)", ld, lw, lo);
+    snprintf(what, sizeof what, "REVERB SPACE: the tail after the hit (%.5f dry, %.5f sent; TYPE 4 %.5f)", ld, lw, lo);
     check(what, lw > ld * 4 + 1e-4 && fabs(lo - lw) < lw * 0.05 + 1e-6);
+    check("REVERB: TYPE's one model named SPACE, the delay's TIME list in place (1/4 first)",
+          !strcmp(PN_AT(N_RTYPE, 0), "SPACE") && N_RTYPE_N == 1u && !strcmp(PN_AT(N_DTIME, 0), "1/4"));
 }
 static void test_osc(void)
 {

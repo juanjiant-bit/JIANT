@@ -37,7 +37,7 @@ static const char PNB[] =
     /* N_DTYPE (V10.8.72: BYTE's formulas appended) */ "SOFT\0" "HARD\0" "FOLD\0" "CRUSH\0" "RECT\0" "AMP\0" "RING\0" "STEPS\0" "XOR\0" "WOB\0" "SFOLD\0" "SAT\0"
     /* N_LWAVE6 (N_LWAVE its first five; V10.8.74) */ "SIN\0" "TRI\0" "SAW\0" "SQR\0" "S&H\0" "DRIFT\0"
     /* N_FTYPE (V10.8.74) */ "LP\0" "HP\0" "BP\0" "COMB\0" "COMB-\0"
-    /* N_RTYPE (V10.8.74) */ "ROOM\0" "SPRING\0" "SHIMR\0" "RESO\0" "CLOUD\0"
+    /* N_RTYPE (V10.8.74; JIANT EAR: SPACE, ROOM renamed, the one model; the rest unreachable, the length kept) */ "SPACE\0" "SPRNG\0" "SHIMR\0" "RESO\0" "CLOUD\0"
     /* N_DTIME (last: its length the delay line's) */ "1/4\0" "1/8\0" "1/16\0" "1/32\0" "8T\0" "16T\0" "1/2\0" "1/1\0" "2BAR\0" "4BAR\0" "5ms\0" "6ms\0" "7ms\0" "8ms\0" "9ms\0" "10ms\0" "11ms\0" "12ms\0" "13ms\0" "15ms\0" "17ms\0" "19ms\0" "21ms\0" "24ms\0" "27ms\0" "31ms\0" "35ms\0" "39ms\0" "44ms\0" "50ms\0" "56ms\0" "64ms\0" "72ms\0" "81ms\0" "91ms\0" "103ms\0" "116ms\0" "131ms\0" "148ms\0" "167ms\0" "189ms\0" "213ms\0" "241ms\0" "272ms\0" "307ms\0" "346ms\0" "391ms\0" "441ms\0" "498ms\0" "562ms\0" "634ms\0" "716ms\0" "808ms\0" "912ms\0" "1.03s\0" "1.16s\0" "1.31s\0" "1.48s\0"
                                       /* (0.8.4) past the line at the full rate (fx.c dly_lo): half rate to 2.97 s, then a quarter */
                                       "1.67s\0" "1.89s\0" "2.13s\0" "2.40s\0" "2.71s\0"

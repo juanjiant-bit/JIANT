@@ -587,9 +587,10 @@ EUCLID (con su generador de melodías), FUGUE y SCENE quedan como estaban. El lu
   de EXT (ahora solo TONE/DESTROY, `ear_td_t`) y los granos de GRAIN reservados para 8 voces (usa 4).
 - **Bug:** las rutas a CUT (matriz, LIFE, capa de FX) no hacían nada en SAMPLER. Ahora van al FILTER de la pista en los
   cuatro motores.
-- **Reverb: queda ROOM.** Salen SPRING, SHIMMER, RESO y CLOUD. Un proyecto viejo con cualquiera de ellas carga y suena
-  con ROOM; si PRE/DAMP tenían AIR, PITCH o FOLLOW, vuelven a los valores de ROOM. LOAD ECO, que usaba SPRING, ahora usa
-  ROOM. Se liberan 16 KB del pool (la línea de CLOUD).
+- **Reverb: queda una sola, SPACE** (la ROOM de antes, renombrada). Salen SPRING, SHIMMER, RESO y CLOUD. Un proyecto
+  viejo con cualquiera de ellas carga y suena con SPACE; si PRE/DAMP tenían AIR, PITCH o FOLLOW, vuelven a los valores de
+  SPACE. LOAD ECO, que usaba SPRING, ahora usa SPACE. Se liberan 16 KB del pool (la línea de CLOUD). Más adelante: hacer
+  SPACE más versátil.
 
 | | antes (beta 3a) | ahora |
 |---|---:|---:|
