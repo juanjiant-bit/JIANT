@@ -18,7 +18,7 @@ export const PALETTES = {
   ink: ["#000000", "#ffffff"],
   heat: ["#0b0b1e", "#3b3fa8", "#9d6bff", "#ff4a7a", "#ff8a1f", "#ffe14d"],
 };
-const SCENES = [["forest", "forest"], ["night", "night"], ["forest", "moss"], ["forest", "bone"], ["night", "ink"], ["forest", "heat"]];
+const SCENES = [["forest", "forest"], ["night", "night"], ["forest", "moss"], ["forest", "bone"], ["night", "ink"], ["forest", "heat"], ["corridor", "bone"], ["corridor", "ink"], ["cave", "moss"], ["cave", "forest"], ["lines", "night"], ["lines", "ink"]];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - 0.5);
 const hex = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 const rnd = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -40,7 +40,11 @@ export class Eyes {
     this.stars = Array.from({ length: 50 }, () => ({ x: r() * LW, y: r() * LH * 0.55, b: r() }));
     this.moon = { x: 30 + r() * 60, y: 18 + r() * 20 };
   }
-  ground(x) { return this.scene === "night" ? LH * 0.86 - Math.sin(x * 0.006) * 22 - Math.sin(x * 0.017 + 2) * 5 : LH * 0.84 + Math.sin(x * 0.012) * 6 + Math.sin(x * 0.031 + 1.3) * 3; }
+  ground(x) {
+    if (this.scene === "corridor") return LH * 0.88;
+    if (this.scene === "cave") return LH * 0.86 + Math.sin(x * 0.02) * 2;
+    if (this.scene === "lines") return LH * 0.82 + Math.sin(x * 0.01) * 5;
+    return this.scene === "night" ? LH * 0.86 - Math.sin(x * 0.006) * 22 - Math.sin(x * 0.017 + 2) * 5 : LH * 0.84 + Math.sin(x * 0.012) * 6 + Math.sin(x * 0.031 + 1.3) * 3; }
   input(t) {
     if (t.levels) for (let i = 0; i < 6; i++) this.lv[i] = Math.max(this.lv[i] * 0.6, t.levels[i] || 0);
     const h = t.hits | 0; if (!h) return;
@@ -97,6 +101,7 @@ export class Eyes {
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000) || 0.016; this.last = now; this.t += dt;
     this.step(dt);
     const g = this.g, lvl = Math.max(...this.lv), night = this.scene === "night", n = this.P.length;
+    if (this.scene === "corridor" || this.scene === "cave" || this.scene === "lines") this.backdrop(g, lvl, n); else {
     // the sky: the light behind the layers (lighter where it comes from), a little more with the music
     const sky = g.createLinearGradient(0, 0, 0, LH);
     if (night) { sky.addColorStop(0, this.mix(0)); sky.addColorStop(1, this.mix(0.04 + lvl * 0.08)); }
@@ -141,6 +146,7 @@ export class Eyes {
         const len = 3 + Math.abs((row * 7 + x) % 5) + Math.round(this.wind * 3); g.fillStyle = this.col(row % 3 ? n - 2 : n - 1); g.fillRect(Math.round(wx), Math.round(gy - Math.abs(Math.round(wx) % 3)), len, 1);
       }
     }
+    }
     g.save(); g.translate(-Math.round(this.camX), 0);
     // the circuit parts: flat silhouettes, lighter the faster
     for (const o of this.objs) {
@@ -160,7 +166,7 @@ export class Eyes {
     for (const s of this.sparks) { g.fillStyle = this.col(n - 1); g.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); }
     g.restore();
     // by day the canopy above: a dark ceiling with a ragged edge and hanging vines, two near trunks framing the view
-    if (!night) {
+    if (this.scene === "forest") {
       g.fillStyle = this.col(0); g.beginPath(); g.moveTo(0, 0);
       for (let x = 0; x <= LW; x += 4) { const wx = x + this.camX * 1.2; g.lineTo(x, 10 + Math.sin(wx * 0.05) * 6 + Math.sin(wx * 0.13) * 4 + (Math.sin(wx * 0.7) > 0.6 ? 6 : 0)); }
       g.lineTo(LW, 0); g.fill();
@@ -168,12 +174,59 @@ export class Eyes {
       for (let k = 0; k < 2; k++) { const x = ((k * 230 + 60 - this.camX * 1.6) % (LW + 160) + LW + 160) % (LW + 160) - 80; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 16, 0); g.lineTo(x + 22, LH); g.lineTo(x - 4, LH); g.fill(); }
     }
     // the grass in front: blades swaying with the wind, their tips lit on a hit
-    for (const b of this.grass) {
+    if (this.scene === "forest" || night || this.scene === "cave") for (const b of this.grass) {
       const x0 = ((b.x - this.camX * 1.3) % (LW + 20) + LW + 20) % (LW + 20) - 10, sw = Math.sin(this.t * 2 + b.ph) * (1 + this.wind * 6) + b.lean * 8;
       for (let j = 0; j < b.h; j++) { const f = j / b.h, x = Math.round(x0 + sw * f * f), y = LH - j; g.fillStyle = j > b.h - 3 && this.flash > 0.3 ? this.col(n - 1) : this.col(f > 0.6 ? 2 : 1); g.fillRect(x, y, 1, 1); }
     }
     this.quantize();
     this.og.imageSmoothingEnabled = false; this.og.drawImage(this.sm, 0, 0, this.W, this.H);
+  }
+  /* the scenes in perspective or in line: a corridor of doors and ceiling lamps going on and on; a cave of arches
+     toward the light at its end; a terrain of ridge lines that the music lifts. The camera walks: their depth cycles */
+  backdrop(g, lvl, n) {
+    const t = this.t, walk = (this.camX * 0.02) % 1, M = 15;
+    if (this.scene === "lines") {                                    // ridges back to front, each hiding what is behind it
+      g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
+      g.strokeStyle = this.col(n - 1); g.lineWidth = 1;
+      for (let gx = 0; gx < 4; gx++) for (let gy = 0; gy < 3; gy++) g.strokeRect(16 + gx * 22 + 0.5, 12 + gy * 22 + 0.5, 22, 22);   // a map's grid
+      const r = rnd(this.mapSeed || (this.mapSeed = 99));
+      for (let i = 0; i < 18; i++) {
+        const y0 = LH * 0.22 + i * 6.5, amp = (4 + i * 0.6) * (0.5 + lvl * 1.6), z = i / 18;
+        g.beginPath(); g.moveTo(-2, LH);
+        const pts = []; for (let x = -2; x <= LW + 2; x += 3) { const wx = x + this.camX * (0.3 + z); const c = Math.exp(-((x - LW * 0.55) ** 2) / (2 * (LW * 0.22) ** 2)); pts.push([x, y0 - c * amp * (Math.sin(wx * 0.05 + i) * 0.6 + Math.sin(wx * 0.013 + i * 1.7) + 1.2) - Math.abs(Math.sin(wx * 0.31 + i)) * c * 2]); }
+        for (const [x, y] of pts) g.lineTo(x, y); g.lineTo(LW + 2, LH); g.fillStyle = this.col(0); g.fill();
+        g.strokeStyle = this.col(z > 0.6 ? n - 1 : Math.max(1, n - 2)); g.beginPath(); pts.forEach(([x, y], k) => (k ? g.lineTo(x, y + 0.5) : g.moveTo(x, y + 0.5))); g.stroke();
+      }
+      g.strokeStyle = this.col(n - 1); g.beginPath(); for (let x = 0; x <= LW; x += 2) { const y = this.ground(x + this.camX); x ? g.lineTo(x, y + 0.5) : g.moveTo(x, y + 0.5); } g.stroke();
+      return;
+    }
+    const vx = LW / 2 + Math.sin(t * 0.3) * 6, vy = LH * (this.scene === "cave" ? 0.5 : 0.44), cave = this.scene === "cave", r = rnd(this.caveSeed || (this.caveSeed = 1234));
+    const jag = this.jag || (this.jag = Array.from({ length: M + 2 }, () => Array.from({ length: 8 }, () => r())));
+    const rect = (z) => { const s = 1 / (1 + z * 0.42); return { s, x0: vx - LW * 0.7 * s, x1: vx + LW * 0.7 * s, y0: vy - LH * 0.75 * s, y1: vy + LH * 0.62 * s }; };
+    for (let k = 0; k < M; k++) {                                   // near (large) to far (small), each drawn over the one before
+      const z = k - walk, R = rect(Math.max(0, z)), Rn = rect(Math.max(0, z + 1)), f = k / M;
+      const tone = cave ? 0.05 + f * 0.95 * (0.8 + lvl * 0.3) : 0.75 * (1 - f) * (k % 2 ? 0.85 : 1) + 0.05;
+      g.fillStyle = this.mix(tone);
+      if (cave) {                                                   // a ragged arch
+        const J = jag[(((k + Math.floor(this.camX * 0.02)) % (M + 2)) + M + 2) % (M + 2)], w = R.x1 - R.x0, h = R.y1 - R.y0;
+        g.beginPath(); g.moveTo(R.x0 + J[0] * w * 0.08, R.y1);
+        g.lineTo(R.x0 + J[1] * w * 0.06, R.y0 + h * 0.4); g.lineTo(R.x0 + w * (0.12 + J[2] * 0.08), R.y0 + J[3] * h * 0.08);
+        g.lineTo(R.x1 - w * (0.12 + J[4] * 0.08), R.y0 + J[5] * h * 0.08); g.lineTo(R.x1 - J[6] * w * 0.06, R.y0 + h * 0.4); g.lineTo(R.x1 - J[7] * w * 0.08, R.y1); g.fill();
+        g.fillStyle = this.mix(Math.max(0, tone - 0.15));             // stalactites from its top
+        for (let q = 0; q < 5; q++) { const sx = R.x0 + w * (0.2 + q * 0.15 + J[q] * 0.05), sh = h * (0.05 + J[(q + 3) % 8] * 0.1); g.beginPath(); g.moveTo(sx - w * 0.02, R.y0 + h * 0.06); g.lineTo(sx + w * 0.02, R.y0 + h * 0.06); g.lineTo(sx, R.y0 + h * 0.06 + sh); g.fill(); }
+      } else {
+        g.fillRect(R.x0, R.y0, R.x1 - R.x0, R.y1 - R.y0);
+        g.fillStyle = this.mix(Math.min(1, tone + 0.2));            // a door on each wall, a lamp on the ceiling
+        const dw = (R.x0 - Rn.x0) * -0.5, dh = (R.y1 - R.y0) * 0.45;
+        if (Math.abs(dw) > 1) { g.fillRect(R.x0 + (Rn.x0 - R.x0) * 0.3, R.y1 - dh - (R.y1 - Rn.y1) * 0.4, Math.max(1, (Rn.x0 - R.x0) * 0.35), dh); g.fillRect(R.x1 - (R.x1 - Rn.x1) * 0.65, R.y1 - dh - (R.y1 - Rn.y1) * 0.4, Math.max(1, (R.x1 - Rn.x1) * 0.35), dh); }
+        g.fillStyle = this.col(n - 1); const lx = vx, ly = R.y0 + (Rn.y0 - R.y0) * 0.5, lw = (R.x1 - R.x0) * 0.06 * (0.6 + this.flash * 0.8 + this.lv[3] * 0.5);
+        g.beginPath(); g.moveTo(lx - lw, ly); g.lineTo(lx, ly - lw * 0.4); g.lineTo(lx + lw, ly); g.lineTo(lx, ly + lw * 0.4); g.fill();
+        g.strokeStyle = this.mix(tone * 0.6); g.lineWidth = 1;          // the carpet's stripes toward the vanishing point
+        for (let q = -3; q <= 3; q++) { g.beginPath(); g.moveTo(vx + q * (R.x1 - R.x0) * 0.09, R.y1); g.lineTo(vx + q * (Rn.x1 - Rn.x0) * 0.09, Rn.y1); g.stroke(); }
+      }
+    }
+    g.fillStyle = cave ? this.col(n - 1) : this.col(0); const E = rect(M); g.fillRect(E.x0, E.y0, E.x1 - E.x0, E.y1 - E.y0);   // the end: light, or dark
+    g.fillStyle = this.col(0); g.fillRect(0, this.ground(0) + 1, LW, LH);                  // the floor the ball runs on
   }
   /* every pixel to the palette, an ordered (Bayer 4 x 4) dither between its steps: few colours, gradients as texture */
   quantize() {
