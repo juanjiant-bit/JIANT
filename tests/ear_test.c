@@ -43,6 +43,8 @@ static uint8_t flash_ok = 1;
 static struct { uint8_t b[4096]; } proj_scratch;
 static uint32_t nor_erases;
 #define FL_STORE_OK(off, n) ((off) >= 0x97000u && (off) + (n) <= 0xE0000u)
+#define FL_SAMPLES 0xA8000u              /* (storage.c's) */
+#define FL_SAMPLES_SIZE (48u * 4096u)
 #define fm1_xip_ptr(off) ((const uint8_t *)nor + (off))
 static void fl_plain_window_init(void) {}
 static int st_erase(uint32_t off)
@@ -342,8 +344,8 @@ static void test_rec(void)
     }
     check("rec: 1 bar at 120 BPM, 22 kHz: done in 2 s", srec.st == RQ_DONE);
     check("rec: the slot takes it", smp_rec_take() == 1u && smp[4].user && smp[4].sh == 1u);
-    check("rec: one bar at 22K 8B is 44 KB: cut to the arena (36 KB), whole blocks, and said so",
-          smp[4].fr == (SMP_ARENA & ~(SMP_BLK - 1u)) && srec_cut);
+    check("rec: one bar at 22K 8B is 44 KB: whole in the arena (50 KB), whole blocks",
+          smp[4].fr == ((22050u * 2u + SMP_BLK - 1u) & ~(SMP_BLK - 1u)) && !srec_cut && SMP_ARENA == 50940u);
     check("rec: 22K 8B: mu-law, the arena holds it a byte a frame", smp[4].fmt == SMP_ULAW && smp_top == top0 + smp[4].fr);
     {   /* the recording plays: the saw back from the SAMPLER */
         uint8_t n = 60;
@@ -435,16 +437,78 @@ static void test_bank(void)
         uint32_t k, ok = 1, h;
         memset(nor, 0xFF, sizeof nor);
         smp_init();
-        for (k = 0; k < 11u; k++) {                    /* a beat each at 44K 8B: 22080 B; ten fill the 220 KB */
+        for (k = 0; k < 9u; k++) {                     /* a beat each at 44K 8B: 22080 B; eight fill the 188 KB */
             rec_one(k, 0);
             if (!smp[k].user || smp_bank_save()) ok = 0;
         }
-        for (k = 0; k < 10u && ok; k++)
+        for (k = 0; k < 8u && ok; k++)
             ok = smp[k].saved;
-        h = slot_sum(10);
-        check("bank: full: ten saved, the eleventh kept in the arena, intact", ok && smp[10].user && !smp[10].saved &&
-              smp_in_arena(&smp[10]) && smp[10].d == smp_arena && slot_sum(10) == h && sb_dir.len <= SB_SIZE);
+        h = slot_sum(8);
+        check("bank: full: eight saved, the ninth kept in the arena, intact", ok && smp[8].user && !smp[8].saved &&
+              smp_in_arena(&smp[8]) && smp[8].d == smp_arena && slot_sum(8) == h && sb_dir.len <= SB_SIZE &&
+              SB_DIR == 0xA8000u && SB_SIZE == 188u * 1024u);
     }
+}
+
+/* (the light song, song_chain.c / song_play.c) a row plays part B as a window of the steps, its VAR and SLOT; an edit
+ * of a plain part goes back into its page; the song's end gives the base back */
+static void test_song(void)
+{
+    uint32_t i, bar;
+    int16_t e0;
+    tracks_init();
+    smp_init();
+    preset(&trk[0], ENGI_SAMPLE, 0);
+    preset(&trk[1], ENGI_SAMPLE, 0);
+    preset(&trk[2], ENGI_SAMPLE, 0);
+    for (i = 0; i < NSTEP; i++) {                       /* track 1: 64 steps, note i; track 2: 16 steps; track 3: 64 */
+        trk[0].step[i].time = trk[2].step[i].time = ST_NOTE;
+        trk[0].step[i].n = trk[2].step[i].n = 1;
+        trk[0].step[i].note[0] = trk[2].step[i].note[0] = (uint8_t)i;
+        trk[0].step[i].vel = trk[2].step[i].vel = 100;
+    }
+    trk[0].p[P_SLEN] = trk[2].p[P_SLEN] = 64;
+    trk[1].p[P_SLEN] = 16;
+    e0 = trk[1].p[P_E0];
+    song_cur = 0;
+    memset(&song_idx, 0, sizeof song_idx);
+    chain_defaults(&chain.config);
+    chain.config.count = 2;
+    chain.config.row[0] = (chain_row_t){1, 1};          /* B, a bar */
+    chain.config.row[1] = (chain_row_t){PART_ALL, 1};   /* ALL, a bar */
+    song_idx.tvar[0][0] = RV_REV << (4u * 2u);           /* row 1: track 3 REV */
+    song_idx.tslot[0][0][1] = 4;                         /* .. track 2 SLOT 3 */
+    song.g[G_BPM] = 120;
+    chain.row0 = 0;
+    chain.armed = 1;
+    song.playing = 1;
+    chain_start();
+    check("song: row 1 part B: the window of steps 17..32, LEN 16", song_base.on && chain.running &&
+          trk[0].p[P_SLEN] == 16 && trk[0].step[0].note[0] == 16 && trk[0].step[15].note[0] == 31);
+    check("song: a 16-step track plays its whole pattern under B; its SLOT the row's", trk[1].p[P_SLEN] == 16 &&
+          trk[1].p[P_E0] == 3 && song_base.ovr[1]);
+    check("song: VAR REV on track 3's window", trk[2].p[P_SLEN] == 16 && trk[2].step[0].note[0] == 31 &&
+          trk[2].step[15].note[0] == 16 && song_base.step[2][16].note[0] == 16);
+    trk[0].step[0].note[0] = 99;                         /* an edit while B plays plain */
+    trk[2].step[0].note[0] = 98;                         /* .. and on the varied one (let go) */
+    bar = chain_bar();
+    chain_tick(bar);
+    check("song: row 2 ALL: the whole patterns, the plain edit in its page, the varied one let go",
+          chain.row == 1u && trk[0].p[P_SLEN] == 64 && trk[0].step[16].note[0] == 99 && trk[0].step[0].note[0] == 0 &&
+          trk[2].step[16].note[0] == 16 && trk[1].p[P_E0] == e0);
+    chain_tick(bar);                                     /* the song's END (STOP) */
+    check("song: its end stops the transport", !song.playing && !chain.running && chain.ended && chain.fin);
+    song_base_end(1);
+    check("song: the base back as the music", !song_base.on && trk[0].p[P_SLEN] == 64 && trk[0].step[16].note[0] == 99 &&
+          trk[2].step[0].note[0] == 0 && trk[1].p[P_E0] == e0);
+    /* a live part: B, then the part again: ALL */
+    part_all(2);
+    check("song: live C: every track its page (a short one its whole)", song_base.on && live.cur == 2 &&
+          trk[0].step[0].note[0] == 32 && trk[1].p[P_SLEN] == 16);
+    part_all(PART_ALL);
+    check("song: ALL: the base back", !song_base.on && live.cur == -1 && trk[0].p[P_SLEN] == 64 &&
+          trk[0].step[32].note[0] == 32);
+    chain.ended = chain.fin = 0;
 }
 
 int main(int argc, char **argv)
@@ -458,6 +522,7 @@ int main(int argc, char **argv)
     test_engine(dir, ENGI_INPUT, ONE, 1, 2u * FS / CTL, 1);
     test_rec();
     test_bank();
+    test_song();
     printf("ear: %s\n", bad ? "FAILED" : "all ok");
     return bad != 0;
 }

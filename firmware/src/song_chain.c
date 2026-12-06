@@ -1,38 +1,44 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
- * JIANT (FELUCCA TONIC): the song as SLOOP 2.4.1 plays it (isod89/sloop-fm1, GPL-3.0: arranger.h, arranger_scene.c,
- * its live sections, quick chain and SONG REC), rebuilt on Felucca's sequencer. */
-/* The song (docs/TONIC-SONG-PLAN.md). Four sections A..D, the four saved projects: a section is the whole project, the
- * four tracks' sounds (engine, parameters, FM6 patch), the DRUM-X kit, their steps and the motion; the tempo and the
- * globals are the song's (not the sections'). Sections go in on the bar (a 4/4 bar of 16 1/16 steps at the tempo), every track from
- * its step 0, the remainder of the block carried.
- *   the song    up to CHAIN_ROWS rows, each a section and the bars it plays (1..CHAIN_BARS): PLAY on SONG (or anywhere
- *               in SONG mode) plays it from the top and keeps the music as it was (song_keep), which comes back when
- *               the song ends (its last row) or stops
- *   live        (the song layer, SAVE held: ui_layer.c) a section asked for while the loop plays goes in on the next
- *               bar (stopped: at once); the music can be stored into a section (RAM at once, flash once stopped) and
- *               the section playing brought back as it was stored (RECALL); a quick chain (two or more sections
- *               tapped in one hold) plays them in turn, each its longest pattern's bars, round and round; SONG REC
- *               writes the sections played and their bars into the song's rows
- *   main loop   decodes the section that goes in next into sec_stage (song_main.c); the ISR only swaps it in
- *               (song_play.c). A row whose section is not staged in time plays its section another bar
+ * JIANT (FELUCCA TONIC): the song's rows and scenes after SLOOP 2.4.1's arranger (isod89/sloop-fm1, GPL-3.0), on
+ * Felucca's sequencer. (JIANT EAR) rebuilt light: a song is one project, its rows only say how it plays. */
+/* THE LIGHT SONG (JIANT EAR, docs/JIANT-EAR.es.md 0.3).
+ *
+ * A song is ONE project (its sounds, every track's 64 steps, the motion, the globals) and up to CHAIN_ROWS rows. The
+ * project's four PARTS A..D are its tracks' four pages of 16 steps (the step editor's pages): a track playing part B
+ * plays its steps 17..32 round and round; a track whose LEN does not reach that page plays its whole pattern (a short
+ * loop goes on under every part). PART_ALL: the whole pattern, as edited.
+ *
+ *   a row        a part (A..D, ALL) and its bars (1..CHAIN_BARS); per track (ARRANGE 2): another part, a variation
+ *                (VAR: MUTE, THIN, FILL, HALF, REV, SHIFT, OCT+, OCT-, VAR 1..4: song_play.c row_vary) and a SLOT
+ *                (the sample, DRUM-S's kit: the engine's EDIT 1 first knob for the row; 0 the track's own); its scene
+ *                (the mutes, DRUM's groups, the macros, the punch-in effects as stored)
+ *   the song     PLAY on SONG plays the rows from the top; each row goes in on the bar line, every track from its
+ *                step 0; at the end (END: STOP, x2..x8, LOOP) the music is back as it was
+ *   live         (the song layer) a part asked for while playing goes in on the next bar (stopped: at once), every
+ *                track on its page of that part; ALL (the part playing asked again) the whole patterns back
+ *
+ * Nothing is copied whole: the tracks' steps as edited are kept in song_base (NOINIT, once the four project slots'),
+ * and what plays is their window of the part, varied (song_play.c part_apply, in the ISR on the bar line, nothing
+ * staged). An edit while a part plays plain (no VAR) goes back into its page when the part changes or the song ends;
+ * a varied part's edits are the variation's, let go. Saving takes song_base (song_main.c song_base_into). The motion's
+ * steps are the playhead's (a part plays its page's steps at 1..16: the automation of steps 1..16 with them).
+ * Each song is one flash object (storage.c: songs 1..4 the four project slots' objects, 5..8 OBJ_SONG1..+3) and
+ * its rows, scenes, parts, variations and slots in the index (OBJ_SONGIDX).
+ *
  * This file: the state and the rows; song_play.c (included at the end of seq.c): the ISR's part; song_main.c
  * (included by project.c): the main loop's. */
 static chain_config_t chain_config;           /* the current song's rows */
-#define dice_secs (chain_config.rsv[1])       /* (JIANT 0.6.81) the sections DICE ALL / GEN wrote (bit s); (gen6c) kept with
-                                              * the song's rows in flash: after a power cycle GEN's FORM writes them again
-                                              * (in RAM they were lost, and every section looked the player's) */
-#define NSONG 1u                              /* songs: four sections each (storage.c: where they are kept). (V10.6p) 8
-                                              * before: 7 and 8's flash is the drum sample bank's now (storage.c FL_SAMPLES).
-                                              * (JIANT EAR) one: songs 2..6's flash is the sample bank's (smp_bank.c) */
-#define NSONG_IDX 8u                          /* (V10.6p) the index's room, as before: its layout (flash, backups) kept;
-                                              * rows 7, 8 unused, kept valid for an older firmware's restore */
+#define dice_secs (chain_config.rsv[1])       /* (no generator in EAR: always 0, kept in the rows' layout) */
+#define NSONG 8u                              /* (JIANT EAR) songs, one object each (storage.c) */
+#define NSONG_IDX 8u
 #define SONG_MODE_TAG 0xA0u                    /* chain.rsv[2]: saved LOOP/SONG mode, old files have zero */
 #define SONG_MAGIC 0x474E4F53u                /* "SONG" */
-/* (JIANT) a row's scene: when the row goes in (a song, not a quick chain) the tracks' mutes, DRUM's group mutes, the
- * macros and the punch-in MIDI effects become what was stored; they stay through the rows after it that have none.
- * Stored by KNOB 4 on SONG (the state now) or by SONG REC (the state as each row began) */
+#define PART_ALL 4u                           /* a row's or a track's part: the whole pattern */
+#define PART_STEPS 16u                        /* a part: a page of the step editor */
+/* (JIANT) a row's scene: when the row goes in the tracks' mutes, DRUM's group mutes, the macros and the punch-in MIDI
+ * effects become what was stored; they stay through the rows after it that have none. Stored by KNOB 4 on SONG */
 typedef struct {
     uint8_t on;                               /* bit 0 = the row has one; (JIANT 0.6) bits 1, 2: T5, T6 muted */
     uint8_t mute;                             /* bits 0..3 T1..T4 muted, 4..7 DRUM's groups (DXG_*) */
@@ -41,24 +47,23 @@ typedef struct {
 } scene_t;
 typedef struct {                              /* the song index (flash: OBJ_SONGIDX) */
     uint32_t magic;
-    uint8_t version, cur, rsv[2];             /* rsv[0]: no index yet (RAM only); (V10.6p) rsv[1]: songs 7, 8's
-                                              * retirement checked (song_main.c song_retired) */
+    uint8_t version, cur, rsv[2];
     chain_config_t rows[NSONG_IDX];           /* each song's rows (the current one's: chain_config, kept here) */
-    scene_t scene[NSONG_IDX][CHAIN_ROWS];     /* (version 2, JIANT) their scenes; a version 1 index: none */
-    uint32_t tsrc[NSONG_IDX][CHAIN_ROWS];     /* (version 3, add15) where each track plays from in the row: 3 bits a track,
-                                              * 0 the row's section, 1..4 A..D (SAVE > ARRANGE 2); older: all 0 */
-    uint32_t tvar[NSONG_IDX][CHAIN_ROWS];     /* (version 4, add15-beta4) each track's variation in the row: 4 bits a track,
-                                              * RV_* (0 none); older: all 0 */
+    scene_t scene[NSONG_IDX][CHAIN_ROWS];     /* their scenes */
+    uint32_t tsrc[NSONG_IDX][CHAIN_ROWS];     /* each track's part in the row: 3 bits a track, 0 the row's, 1..5 A..D ALL */
+    uint32_t tvar[NSONG_IDX][CHAIN_ROWS];     /* each track's variation in the row: 4 bits a track, RV_* (0 none) */
+    uint8_t tslot[NSONG_IDX][CHAIN_ROWS][NTRK];   /* (version 5, JIANT EAR) each track's SLOT in the row: 0 its own, 1 + v */
 } song_index_t;
-#define SONG_IDX_V 4u
-/* (add15-beta4) a row's variation of a track (ARRANGE 2's VAR): what its steps become when the row goes in (song_main.c
- * row_vary), MUTE the track silent for the row */
+#define SONG_IDX_V 5u
+/* a row's variation of a track (ARRANGE 2's VAR): what its steps become while the row plays (song_play.c row_vary),
+ * MUTE the track silent for the row */
 enum { RV_NONE, RV_MUTE, RV_THIN, RV_FILL, RV_HALF, RV_REV, RV_SHIFT, RV_OCTU, RV_OCTD, RV_MUT1, RV_N = RV_MUT1 + 4 };
 static const char RV_NAME[] =   /* (V10.8.69: packed, str_nth) */
     "--\0" "MUTE\0" "THIN\0" "FILL\0" "HALF\0" "REV\0" "SHIFT\0" "OCT+\0" "OCT-\0" "VAR 1\0" "VAR 2\0"
     "VAR 3\0" "VAR 4";
+static const char PART_NAME[] = "A\0" "B\0" "C\0" "D\0" "ALL";   /* (str_nth: a part's name) */
 static void song_idx_touch(void);             /* song_main.c: the index changed, into flash soon */
-/* the state now as a scene (main loop: KNOB 4 on SONG; ISR: SONG REC) */
+/* the state now as a scene (main loop: KNOB 4 on SONG) */
 static void scene_capture(scene_t *s)
 {
     uint32_t i, m = dx_mute & DXG_ALL, on = 1u;
@@ -74,116 +79,54 @@ static void scene_capture(scene_t *s)
     memcpy(s->mac, macro_v, sizeof s->mac);
 }
 static song_index_t song_idx;
-static uint8_t song_draft;                    /* Generated workspace: never auto-written to project slots. */
-static uint8_t song_cur;                      /* the song whose sections proj_slot holds (0: the four project slots) */
-/* track k of the current song's row r: the section it plays (the row's own unless ARRANGE 2 gave it another) */
+static uint8_t song_cur;                      /* the song open (0..NSONG - 1) */
+static uint8_t song_draft;                    /* the music is no saved song's (GEN, CLEAR): SAVE says where it goes */
+/* track k of the current song's row r: the part it plays (the row's own unless ARRANGE 2 gave it another) */
 static uint32_t row_src(uint32_t r, uint32_t k, uint32_t s)
 {
     uint32_t v = r < CHAIN_ROWS ? song_idx.tsrc[song_cur][r] >> (3u * k) & 7u : 0u;
-    return v ? v - 1u : s & 3u;
+    return v && v <= PART_ALL + 1u ? v - 1u : s % (PART_ALL + 1u);
 }
 static uint32_t row_var(uint32_t r, uint32_t k)
 {
     return r < CHAIN_ROWS ? song_idx.tvar[song_cur][r] >> (4u * k) & 15u : 0u;
 }
-#define SEC_LIVE 0xFEu                /* sec_stage.row: a live jump (the song layer), not a song row */
-typedef struct {                      /* a track of a section, as the ISR puts it in */
-    int16_t p[P_COUNT];
-    uint8_t engine, preset;
-    step_t step[NSTEP];
-} sec_trk_t;
+static uint32_t row_slot(uint32_t r, uint32_t k)    /* 0 the track's own, else 1 + its EDIT 1 first value */
+{
+    return r < CHAIN_ROWS && k < NTRK ? song_idx.tslot[song_cur][r][k] : 0u;
+}
+/* the tracks as edited while a part or a song plays (song_play.c): NOINIT, set up when one begins */
 static struct {
-    sec_trk_t t[NTRK];
-    motion_store_t motion;
-    uint16_t dx_mute;                 /* .. its mutes (groups, sounds) */
-    uint8_t pfx_lane[32], pfx_ltgt;   /* .. its punch-in lane (pfx.c) */
-    int16_t slg[G_SL_N];              /* .. (0.6.3) its SLICER (the globals G_SLMODE ..) */
-    volatile uint8_t ready;           /* main: staged; ISR: taken (0) */
-    uint8_t row, section;             /* the song row it is for (SEC_LIVE: a live jump), the section (0..3) */
-    uint32_t src;                     /* (V10.6s) CLIPS: each track's part as a row's tsrc has it (SONG REC's rows) */
-} sec_stage __attribute__((section(".lowbuf")));
-static uint8_t sec_stage_fit[NTRK] __attribute__((section(".pool")));   /* (0.6.78: app.ld LOWBUF) */
-/* (V10.6z8, a GENE user: "I change the instruments and at the end of the phrase they go back") a sound the player
- * changed while a song or a quick chain plays is kept across its sections: bit k track k (its engine, preset, sound
- * parameters: not param_kept's, its FM6 patch), bit NTRK the DRUM-X kit. Seen at each section's change (song_play.c
- * sec_apply): the sound unlike what the section before put in (snd_h, snd_seen: valid) is the player's; the
- * sections still bring the steps, the pattern, the mix and the mutes. Let go by a throw (song_draft_begin), anything
- * loaded (project_restore_runtime), a live jump or CLIPS (sec_apply, no song), EDIT > RECALL (project_recall_sound) */
-static uint8_t snd_held __attribute__((section(".bss.snd"))), snd_seen __attribute__((section(".bss.snd")));   /* (its own
-                                              * section: out of the merged statics, whose reach every function pays) */
-static uint32_t snd_h[NTRK + 1u] __attribute__((section(".bss.snd")));
+    step_t step[NTRK][NSTEP];
+    int16_t slen[NTRK], e0[NTRK];             /* LEN, EDIT 1's first value (SLOT, KIT) */
+    uint8_t mute[NTRK];
+    uint8_t part[NTRK], var[NTRK], ovr[NTRK]; /* what plays: the part, its variation, a row's SLOT over e0 */
+    uint16_t dxm;                             /* DRUM's group mutes */
+    volatile uint8_t on;                      /* 1: the tracks play their parts, song_base is the music */
+} song_base __attribute__((section(".noinit")));
+static step_t song_vtmp[NSTEP] __attribute__((section(".lowbuf")));   /* (row_vary's copy, the ISR's) */
 static struct {
     chain_config_t config;
     volatile uint8_t armed, running, row, remaining;   /* remaining: the bars of the row still to play */
     volatile uint8_t ended;           /* ISR: the song ended or stopped (song_poll brings the music back) */
-    volatile uint8_t fin;             /* ISR: the song played to its END (not a STOP; gen.c RADIO: the next piece) */
-    volatile uint8_t applied;         /* ISR: a section went in (song_poll: the FM6 SLOTs, the screen) */
-    volatile uint8_t armed_bar;       /* a quick chain asked for while playing: it starts on the next bar */
-    uint8_t loop;                     /* the quick chain: round and round (a song stops at its end) */
-    volatile uint8_t pass;            /* (0.6.22) the song's times through so far (its END: chain_wraps) */
+    volatile uint8_t fin;             /* ISR: the song played to its END (not a STOP) */
+    volatile uint8_t applied;         /* ISR: a row or a part went in (song_poll: the screen) */
+    volatile uint8_t armed_bar;       /* the song from row `row0` on the next bar (chain_goto while playing) */
+    volatile uint8_t pass;            /* the song's times through so far (its END) */
+    uint8_t row0;                     /* the row it starts from */
     uint8_t scn;                      /* the row whose scene is in effect + 1 (0: none since the song began) */
-    uint8_t rec, kept;                /* kept: bit 0 snapshot valid; bits 1..3 original section + 1 (0 none) */
+    uint8_t rec;
     uint32_t carry;                   /* samples past the bar line at the end of the block: the first step's */
     uint32_t bar_pos;                 /* samples into the bar (while playing) */
-    uint8_t hold;                     /* (V10.6o) TIMELINE's PLAY: the row round and round (PLAY again: the song goes on) */
+    uint8_t hold;                     /* TIMELINE's PLAY: the row round and round (PLAY again: the song goes on) */
 } chain;
-/* (V10.6o) PARTS / TIMELINE: each section's tracks that play (steps, not muted: bit k), read with the sections' names
- * (ui_graph.c graph_project_used, song_main.c part_scan) */
+/* PARTS / TIMELINE: each part's tracks that play (steps, not muted: bit k) (song_main.c part_scan) */
 static union { uint8_t b[4]; uint32_t w; } part_play;
 static struct {
-    volatile int8_t req;              /* a section asked for (staged), in on the next bar; -1 none */
-    volatile int8_t cur;              /* the section playing: jumped to, loaded or stored; -1 none */
-    volatile uint8_t srec;            /* SONG REC: 0 off, 1 armed (from the next bar), 2 recording */
-    volatile uint8_t nrec;            /* .. its rows so far (the last one still growing) */
-    volatile uint8_t rec_done;        /* .. ISR: written, n rows (0xFF: nothing played); song_poll takes them */
-    uint16_t jam[80];                 /* (V10.8: SONG REC's rows' room) the JAM take: JAM_EV events, its END last */
-    uint8_t dirty;                    /* sections stored in RAM, not in flash yet (bit s) */
+    volatile int8_t req;              /* a part asked for (0..3, PART_ALL), in on the next bar; -1 none */
+    volatile int8_t cur;              /* the part playing (0..3); -1 the whole patterns */
     uint8_t mode;                     /* 1 SONG: PLAY plays the song; 0 LOOP */
 } live = {.req = -1, .cur = -1};
-
-/* (V10.6s) SAVE > CLIPS (song_main.c clip_launch): each track's part that sounds, 1..4 A..D, CLIP_STOP stopped, 0 not
- * known (the music is no part as stored), and the one asked for, in on the next bar (0 none). Main loop; derived, not
- * saved: what goes in sets them (song_poll clip_seen) */
-#define CLIP_STOP 5u
-static uint8_t clip_now[NTRK] __attribute__((section(".lowbuf"))), clip_go[NTRK] __attribute__((section(".lowbuf")));
-static uint8_t clip_mix __attribute__((section(".lowbuf")));   /* song_stage stages CLIPS' launch */
-/* (V10.8, the owner's song mode) JAM: each track its own sequence A..D (the parts' steps of that track), switched alone
- * with the playhead kept: the main loop stages the one asked for in sec_stage.t[k] (song_main.c jam_switch: what the
- * track played is put back into its part first, its edits kept), the ISR takes it on the step CAMBIO allows (seq.c
- * seq_tick: jam_due). jam_q CAMBIO: 0 AT ONCE, 1 1/16, 2 1/8, 3 1/4, 4 1/2, 5 BAR (MENU's byte: ui.c rp_apply) */
-#define JAM_N 80u
-#define JAM_EV(p, k, s) ((uint16_t)((((p) + 1u) << 5) | ((k) << 2) | (s)))
-#define JE_POS(e) (((uint32_t)(e) >> 5) - 1u)
-#define JE_K(e) (((uint32_t)(e) >> 2) & 7u)
-#define JE_S(e) ((uint32_t)(e) & 3u)
-static volatile uint8_t jam_rdy __attribute__((section(".lowbuf")));   /* bit k: track k's next sequence staged */
-static uint8_t jam_q __attribute__((section(".lowbuf")));
-static void jam_add(uint32_t e)                       /* (ISR) a change into the take; full: it ends there */
-{
-    if (live.nrec < JAM_N - 1u) live.jam[live.nrec++] = (uint16_t)e;
-}
-static void jam_in(track_t *t, uint32_t k)            /* (ISR, or stopped) the staged sequence in */
-{
-    memcpy(t->step, sec_stage.t[k].step, sizeof t->step);
-    t->p[P_SLEN] = sec_stage.t[k].p[P_SLEN];
-    clip_now[k] = clip_go[k];
-    clip_go[k] = 0;
-    jam_rdy &= (uint8_t)~(1u << k);
-}
-/* (V10.8, the owner's song mode) the JAM take (live.jam): each sequence change as it sounded, a 16th exact: (its 16th
- * from the take's start + 1) << 5 | track << 2 | sequence; track 7 the END (the take's length, whole bars); the take's
- * first six its tracks' sequences at 0. REC (live.srec: armed, recording) writes it from a bar line; LOCK plays it
- * round (song_main.c jam_poll stages each track's next change ahead, seq.c jam_step puts it in on its 16th) while the
- * player jams over it. Kept per song (storage.c OBJ_JAM) */
-static uint32_t jam_at[NTRK] __attribute__((section(".lowbuf")));   /* LOCK: the 16th + 1 a staged change is due (0: CAMBIO's) */
-static uint32_t jam_t0 __attribute__((section(".lowbuf")));          /* the take's first 16th (transport's) */
-static uint32_t jam_base __attribute__((section(".lowbuf")));        /* LOCK: this round's first 16th */
-static uint8_t jam_lock __attribute__((section(".lowbuf")));
-/* (V10.8.2) LOCK's REC: one track again for a round of the take (jam_tr: its k + 1, | 8 recording; its changes after
- * the take's END, jam_e, merged when the round ends: song_main.c jam_round_end), jam_r0 where the round began; jam_vos
- * bit k: the player's sequence over the take (drawn white, YOU); jam_undo: OCT- the take as stored */
-static uint8_t jam_tr, jam_e, jam_vos, jam_undo, take_i;   /* (take_i: TAKE's KNOB 1, song_main.c take_*) */
-static uint16_t jam_tl, jam_r0;
 
 static void song_mode_restore(void)
 {
@@ -204,8 +147,7 @@ static void chain_defaults(chain_config_t *c)
     for (i = 0; i < CHAIN_ROWS; i++)
         c->row[i].bars = 1;
 }
-/* (0.6.22) a song's END (rsv[0]): 0 it stops after once, 2..8 it plays that many times, SONG_FOREVER round and round.
- * The rows' rsv bytes were zero (older songs: once, as before) */
+/* (0.6.22) a song's END (rsv[0]): 0 it stops after once, 2..8 it plays that many times, SONG_FOREVER round and round */
 #define SONG_END(c) ((c)->rsv[0])
 #define SONG_FOREVER 255u
 static uint32_t song_end_step(uint32_t v, int32_t d)   /* ARRANGE's END: STOP x2 .. x8 LOOP */
@@ -220,9 +162,8 @@ static int chain_valid(const chain_config_t *c)
     if (c->count > CHAIN_ROWS)
         return 0;
     for (i = 0; i < c->count; i++)
-        if (c->row[i].slot >= 4u || !c->row[i].bars || c->row[i].bars > CHAIN_BARS)
+        if (c->row[i].slot > PART_ALL || !c->row[i].bars || c->row[i].bars > CHAIN_BARS)
             return 0;
     return 1;
 }
-static inline __attribute__((always_inline)) const step_t *seq_steps(const track_t *t) { return t->step; }   /* (a section's steps are the track's) */
-
+static inline __attribute__((always_inline)) const step_t *seq_steps(const track_t *t) { return t->step; }

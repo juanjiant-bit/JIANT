@@ -28,11 +28,13 @@
 #define SMP_MAXFR 65504u             /* a slot's frames at most (whole blocks, < 65536) */
 enum { SMP_ADPCM, SMP_ULAW };        /* smp_t fmt */
 #ifndef SMP_ARENA
-#define SMP_ARENA 36860u             /* the RAM arena: 1843 blocks, 58976 frames (1.34 s at 44.1 kHz, 2.7 s at 22.05,
-                                      * 5.3 s at 11.025): what the delay's line gave back (params.c DLY_LEN 16384) */
+#define SMP_ARENA 50940u             /* the RAM arena: 2547 blocks; 8-bit: 50940 frames (1.16 s at 44.1 kHz, 2.3 s at
+                                      * 22.05: a bar at 104 BPM, 4.6 s at 11.025); ADPCM twice. What the delay's line
+                                      * gave back (params.c DLY_LEN 16384) and (JIANT EAR, the light song) the project
+                                      * slots' RAM (song_chain.c) */
 #endif
 #define SMP_LIVE_BLK 320u            /* the live ring: 10240 frames at 22.05 kHz (0.46 s) */
-_Static_assert(SMP_ARENA % SMP_BB == 0u && SMP_ARENA / SMP_BB * SMP_BLK <= SMP_MAXFR + SMP_BLK, "the arena: whole blocks");
+_Static_assert(SMP_ARENA % SMP_BB == 0u, "the arena: whole blocks (a take: SMP_MAXFR at most, smp_rec_arm)");
 
 typedef struct {
     const uint8_t *d;                /* the blocks (the image's, or the arena's / the ring's) */
@@ -45,7 +47,8 @@ typedef struct {
 } smp_t;
 static smp_t smp[SMP_N + 1u];
 static uint8_t smp_arena[SMP_ARENA] __attribute__((section(".pool"), aligned(4)));
-static uint8_t smp_live_buf[SMP_LIVE_BLK * SMP_BB] __attribute__((section(".pool"), aligned(4)));
+static uint8_t smp_live_buf[SMP_LIVE_BLK * SMP_BB] __attribute__((section(".lowbuf"), aligned(4)));   /* (LOWBUF: the
+                                                         * arena's room in the pool) */
 static uint32_t smp_top;             /* the arena's bytes in use: the user slots' blocks, end to end */
 static volatile uint8_t smp_busy;    /* (the main loop moving the arena: the user slots silent meanwhile) */
 

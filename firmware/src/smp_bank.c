@@ -2,10 +2,10 @@
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (JIANT EAR) The recordings kept: the flash bank, and the REC pages' DO (smp.c, smp_rec.c, ear.c).
  *
- * THE BANK: 0xA0000..0xD7FFF, 224 KB: JIANT FM's songs 2..6 (EAR keeps one song, its four sections: song_chain.c NSONG),
- * its songs 7 and 8 / the second code segment (gone in EAR: FELUCCA_SEG2 0) and the user wavetables (WAVE is gone).
- * 0xA0000 its directory (each slot's place, length, rate, format, root and name; the data's CRC, its own), 0xA1000..
- * 0xD7FFF the data, 220 KB: ~10 s of 8-bit at 22 kHz, ~16 s of ADPCM (5 bits a frame). The slots it holds play from it IN PLACE, through
+ * THE BANK: 0xA8000..0xD7FFF, 192 KB (storage.c FL_SAMPLES: after the songs 5..8's objects; once JIANT FM's songs, the
+ * second code segment and the user wavetables, all gone in EAR). 0xA8000 its directory (each slot's place, length,
+ * rate, format, root and name; the data's CRC, its own), 0xA9000..0xD7FFF the data, 188 KB: ~8.7 s of 8-bit at 22 kHz,
+ * ~14 s of ADPCM (5 bits a frame). The slots it holds play from it IN PLACE, through
  * the plain XIP window (hal/fm1_flash.h fl_plain_window_init: 0x93000 up, as Sloop's samples and the old SAMPLE's): no
  * RAM spent on them, the arena free again for recording.
  *
@@ -18,11 +18,11 @@
  * DO (EDIT 4 > DO, any of EAR's engines): REC arms the recorder into the engine's slot (SAMPLER and GRAIN: SLOT, GRAIN
  * on LIVE the slot 16; DRUM-S and EXT: TARGET) from SRC, BARS long, at RATE; SAVE the bank; RESET the slot its factory
  * sample (a saved one: until power-on, unless SAVE follows). The knob goes back to "-" once done (smp_poll). */
-#define SB_DIR 0xA0000u
-#define SB_DATA 0xA1000u
-#define SB_END 0xD8000u
+#define SB_DIR FL_SAMPLES
+#define SB_DATA (FL_SAMPLES + 0x1000u)
+#define SB_END (FL_SAMPLES + FL_SAMPLES_SIZE)
 #define SB_SIZE (SB_END - SB_DATA)
-#define SB_MAGIC 0x32524145u                            /* "EAR2" */
+#define SB_MAGIC 0x33524145u                            /* "EAR3" (EAR2: the bank at 0xA0000) */
 typedef struct {
     uint32_t off;                                       /* in the data, bytes */
     uint16_t fr;

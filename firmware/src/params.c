@@ -1016,20 +1016,16 @@ static const page_t PAGES[] = {
     {"PADS", FAM_GLO, SC_GLOBAL, GR_LIVE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* GLO > PADS (ui_pads.c, seq_pads.c), LIVE's row; was KEYS: (p2, main 0.9.11) GLO > LIVE: the keys a board of
                                                          * live modifiers (ui_live.c, seq_live.c); (V10.7.58, the owner) shown as RAILS in GLO, the
                                                          * old RAILS page gone (the two were nearly the same) */
-    {"" /* TIMELINE */, FAM_SAVE, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (add15) the song as lanes (was ARRANGE 2): a row's tracks, the section each
-                                                         * plays from (song_chain.c row_src; ui_input.c song_trk_knob) */
+    {"ARRANGE 2", FAM_SAVE, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (JIANT EAR) the row's track (the one picked): its
+                                                         * PART, VAR and SLOT in the row (song_chain.c row_src row_var row_slot) */
     {"" /* MUTATE */, FAM_SEQ, SC_TRACK, GR_EUCLID, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (V10.8.37: out of the chain, its row kept: the index; EVERY on EUCLID, OCT+ held + KNOB 4) */
     {"ENV 2", FAM_ENV, SC_TRACK, GR_ADSR, {P_E2ATK, P_E2DEC, P_E2SUS, P_E2REL}},   /* (V10.22) a second ADSR, a MOD
                                                          * source (SRC ENV2) */   /* (V10.16) EUCLID's
                                                          * mutations on the bar: EVERY AMOUNT MODE WHAT */
     {"RHYTHM", FAM_SEQ, SC_TRACK, GR_STEPS, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (codex/coherence) SPAN FIT (seq_fit), KNOB 1 and 2;
                                                          * LEN and DIV on LENGTH only, the page before */
-    {"TAKE", FAM_SAVE, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (V10.8.2, was PARTS) the JAM take's changes: KNOB 1
-                                                         * one, 2 when, 3 its sequence, 4 the take's bars; OCT+ a new one,
-                                                         * OCT- out (ui_lzsave.c graph_clips, song_main.c take_*) */
-    {"JAM", FAM_SAVE, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (V10.6s) tracks x parts: KNOB 1 the track, 2 the part,
-                                                         * OCT+ the cell, OCT- the track stops, F3-B3 a part, REC the song
-                                                         * (ui_lzsave.c graph_clips, song_main.c clip_launch) */
+    {"" /* TAKE */, FAM_SAVE, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (JIANT EAR: JAM's take gone; the index kept) */
+    {"" /* JAM */, FAM_SAVE, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},    /* (JIANT EAR: CLIPS / JAM gone; the index kept) */
     {"SWARM", FAM_EDIT, SC_TRACK, GR_SWARM, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (V10.6z6) a SWARM track's FAR / NEAR: SIDE RATE MOVE
                                                          * TONE, (SWARM 2) SIDE NOISE MOD NOW (ui_dx.c sw_ui_*) */
     {"SWARM 2", FAM_EDIT, SC_TRACK, GR_SWARM, {0xFF, 0xFF, 0xFF, 0xFF}},

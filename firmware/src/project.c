@@ -204,7 +204,6 @@ _Static_assert(68u + PROJ_LT * (P_COUNT + 2u + NSTEP * 9u) + sizeof(chain_config
                "the punch-in lane after the serialized part");
 #define PROJ_DEF_SOUND 0xFFu                   /* preset byte: the track's power-on sound, no steps (format 1) */
 #define PROJ_DEF_KEEP 0xFEu                    /* .. DRUM's kit (once SAMPLE PERC), steps and the rest kept (old drums) */
-project_store_t proj_slot[4] __attribute__((section(".noinit")));
 
 static uint32_t proj_hash(const void *p, uint32_t n)   /* FNV-1a over n bytes */
 {
@@ -1288,19 +1287,10 @@ static char proj_name[PROJ_NAME_LEN + 1u]    /* the name of the music as it is n
 #define PROJ_NO_SLOT 0xFFu
 static uint8_t proj_cur = PROJ_NO_SLOT;      /* the slot the music was loaded from or last saved to (a rename of it
                                               * renames the music too); PROJ_NO_SLOT none (the editor's restore) */
-/* the flash object of section `slot` of the current song (storage.c: song 1 is the four project slots) */
-#if FELUCCA_FLASH
-static uint32_t proj_obj(uint32_t slot)
-{
-    return song_cur ? OBJ_SONG1 + (song_cur - 1u) * 4u + (slot & 3u) : OBJ_PROJECT0 + (slot & 3u);
-}
-#else
-#define proj_obj(slot) (slot)                /* (no flash: nothing stored) */
-#endif
 static union {                               /* serialized main-loop work; no retained expansion */
     project_store_t s;
     uint8_t raw[3840];                         /* (the staging of a backup object, up to a storage object: editor_backup.c) */
-} proj_wire_u __attribute__((section(".pool")));   /* (0.8.4: in the pool, was .bss; main loop only) */
+} proj_wire_u __attribute__((section(".lowbuf"), aligned(4)));   /* (main loop only: 0.8.4 the pool, was .bss; JIANT EAR LOWBUF) */
 #define proj_wire (proj_wire_u.s)
 static uint8_t proj_wire_gen;                /* +1 whenever proj_wire is rewritten (a backup's runtime copy lives there) */
 
@@ -1336,27 +1326,6 @@ static void proj_bound(project_t *q)
     q->sum = proj_sum(q);
 }
 
-#if FELUCCA_FLASH
-/* slot from flash into RAM (format 7, or format 6 / 5 / 4 / 3 / 2 / 1 converted) */
-static int proj_fetch(uint32_t slot)                   /* 1: an old project (left in flash as it is, untouched) */
-{
-    project_store_t *q = &proj_slot[slot & 3u];
-    int n;
-    proj_wire_gen++;
-    n = st_load(proj_obj(slot), &proj_wire, sizeof proj_wire);
-    if (!proj_import(&proj_scratch, &proj_wire, n)) {
-        memset(q->raw, 0, 4);                           /* (the RAM copy only: the flash object is never written) */
-        if (proj_sl_found == 2 || proj_old(&proj_wire, n))     /* (JIANT 0.1 .. 0.5's; V10.8.51: before V10.7) */
-            return ui_message("OLD PROJECT: OPEN IN STUDIO"), 1;
-    } else {
-        proj_bound(&proj_scratch);
-        if (!proj_pack(q, &proj_scratch))
-            memset(q->raw, 0, 4);
-    }
-    return 0;
-}
-#endif
-
 /* (V10.58) the master's EQ and TAPE playing -> p (no sum). project_capture; SAVE SONG AS (song_save.c
  * song_copy_section): every section stored with them, as the song's globals, so loading the project (its section A) or
  * changing section gives them back, whichever section was playing when it was saved */
@@ -1377,6 +1346,7 @@ static __attribute__((noinline)) void proj_master_put(project_t *p)
     }
     p->tp[0] = (uint8_t)tape_v[0]; p->tp[1] = (uint8_t)tape_v[1];
 }
+static void song_base_into(project_t *p);             /* song_main.c */
 static void project_capture(project_t *p)
 {
     uint32_t i;
@@ -1402,6 +1372,7 @@ static void project_capture(project_t *p)
     }
     p->motion = motion;
     p->dx_mute = dx_mute;
+    song_base_into(p);                                  /* (JIANT EAR) parts playing: the steps as edited */
     proj_master_put(p);                                 /* (V10.58) the master's EQ and TAPE */
     {                                                   /* (V10.31) SCENE */
         uint32_t i;
@@ -1443,87 +1414,48 @@ static __attribute__((noinline)) int proj_name_pack(project_t *p, const char *na
     if (!proj_pack(&proj_wire, p)) { proj_err(); return 0; }
     return 1;
 }
-static int project_save_as(uint32_t slot, const char *name)
-{
-    project_t *p = &proj_scratch;
-    if (transport_busy()) {                            /* a flash erase silences the audio and stalls the */
-        ui_message("STOP TO SAVE");                     /* sequencer (storage_hw.c): only while stopped */
-        return 1;
-    }
-    project_capture(p);
-    if (!proj_name_pack(p, name)) return 2;
-
-#if FELUCCA_FLASH
-    if (flash_ok && !song_draft && st_save(proj_obj(slot), &proj_wire, sizeof proj_wire)) {
-        ui_message("SAVE ERROR");
-        return 2;
-    }
-#endif
-    memcpy(&proj_slot[slot & 3u], &proj_wire, sizeof proj_wire);   /* (V10.7.39: one tail for both, as it was in each) */
-    proj_name_get(proj_name, (const uint8_t *)p->name);
-    proj_cur = (uint8_t)(slot & 3u);
-    live.cur = (int8_t)(slot & 3u);                     /* (0.6.12: the section playing, SAVE > PROJECT shows it) */
-#if FELUCCA_FLASH
-    if (flash_ok && !song_draft) {
-        live.dirty &= (uint8_t)~(1u << (slot & 3u));    /* (stored in flash now) */
-        ui_message("SAVED");
-        return 0;
-    }
-#endif
-    ui_message(song_draft ? "PART STORED IN DRAFT" : "SAVED (NO FLASH)");
-    return 0;
-}
+static int song_save_as(uint32_t target, const char *name);   /* song_save.c */
+static int song_fetch(uint32_t n);
+static uint8_t song_stored;                            /* the open song is in flash (song_has) */
+static int project_save_as(uint32_t slot, const char *name) { (void)slot; return song_save_as(song_cur, name); }
 static int project_save(uint32_t slot) { return project_save_as(slot, 0); }
 static void project_cur_name(char *b) { str_cpy(b, proj_name, PROJ_NAME_LEN + 1u); }   /* b: 13 bytes */
 
-/* slot's name -> b (PROJ_NAME_LEN + 1 bytes); 0 = an empty slot (b ""). Uses proj_scratch */
+/* (JIANT EAR: one project a song) the music's name -> b (PROJ_NAME_LEN + 1 bytes); 0 = none */
 static int project_name(uint32_t slot, char *b)
 {
-    b[0] = 0;
-    if (!proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t)))
-        return 0;
-    proj_name_get(b, (const uint8_t *)proj_scratch.name);
-    return 1;
+    (void)slot;
+    str_cpy(b, proj_name, PROJ_NAME_LEN + 1u);
+    return b[0] != 0;
 }
 
-/* a stored project renamed in place (nothing else of it changes; the music playing is not touched, but the slot
- * it was loaded from / saved to: its name is the new one, the next SAVE's prefill): 0 done, 1 refused (playing,
- * an empty slot), 2 failed (the slot as it was) */
+/* the open song renamed in flash (its music there; the music playing: the new name too): 0 done, 1 refused, 2 failed */
 static int project_rename(uint32_t slot, const char *name)
 {
     project_t *p = &proj_scratch;
+    (void)slot;
     if (transport_busy()) {
         ui_message("STOP TO SAVE");
         return 1;
     }
-    if (!proj_import(p, &proj_slot[slot & 3u], sizeof(project_store_t))) {
-        ui_message("EMPTY SLOT");
+    if (song_draft || song_fetch(song_cur)) {
+        ui_message("SAVE IT FIRST");
         return 1;
     }
     if (!proj_name_pack(p, name)) return 2;
 #if FELUCCA_FLASH
-    if (flash_ok && st_save(proj_obj(slot), &proj_wire, sizeof proj_wire)) {
+    if (flash_ok && st_save(song_obj(song_cur), &proj_wire, sizeof proj_wire)) {
         ui_message("SAVE ERROR");
         return 2;
     }
 #endif
-    memcpy(&proj_slot[slot & 3u], &proj_wire, sizeof proj_wire);
-    if (proj_cur == (slot & 3u))
-        proj_name_get(proj_name, (const uint8_t *)p->name);
-#if FELUCCA_FLASH
-    if (flash_ok) { ui_message("RENAMED"); return 0; }
-#endif
-    ui_message("RENAMED (NO FLASH)");
+    proj_name_get(proj_name, (const uint8_t *)p->name);
+    ui_message("RENAMED");
     return 0;
 }
 
-/* the section to RECALL from: the one playing (stored or jumped to), else the slot the music was loaded from or
- * saved to; -1 none (or that slot empty) */
-static int project_recall_slot(void)
-{
-    int s = live.cur >= 0 ? live.cur : proj_cur < 4u ? (int)proj_cur : -1;
-    return s >= 0 && project_used((uint32_t)s) ? s : -1;
-}
+/* RECALL's source: the open song as saved (0), -1 none */
+static int project_recall_slot(void) { return song_stored && !song_draft ? 0 : -1; }
 
 /* EDIT layer RECALL (JIANT): track k's sound as section slot stored it, the safe state to come back to: its engine
  * and sound (the parameters a sound load sets: not LEVEL PAN MUTE, the pattern's, the SLICER: param_kept), its FM6
@@ -1532,14 +1464,10 @@ static void sound_put(project_t *p, uint32_t k);
 static __attribute__((noinline)) int project_recall_sound(uint32_t slot, uint32_t k)
 {
     project_t *p = &proj_scratch;
-    if (slot > 3u || !proj_import(p, &proj_slot[slot], sizeof(project_store_t)) || !proj_ok(p) || !proj_engines_ok(p))
+    (void)slot;
+    if (song_draft || song_fetch(song_cur) || !proj_ok(p) || !proj_engines_ok(p))
         return 1;
     sound_put(p, k);
-    k = 1u << k | (uint32_t)(trk[k].eng_req == ENGI_DRUM) << NTRK;   /* (V10.6z8) the sections' sound again (a song: */
-    fm1_irq_off();                                      /* from the next section on) */
-    snd_held &= (uint8_t)~k;
-    snd_seen &= (uint8_t)~k;
-    fm1_irq_on();
     return 0;
 }
 /* track k's sound (engine, sound parameters, FM6 patch; DRUM: the DRUM-X kit) from project p; the rest plays on */
@@ -1596,7 +1524,8 @@ static int project_restore_runtime(const project_t *input)
     seq_stop();
     transport_req = 0;
     chain.ended = 0;                                    /* (a song stopped by this load: the load wins, song_poll keeps out) */
-    snd_held = snd_seen = 0;                            /* (V10.6z8: the sounds the sections' again) */
+    song_base.on = 0;                                   /* (JIANT EAR) the parts: the new music's whole patterns */
+    live.cur = live.req = -1;
     memset(track_env, 0, sizeof track_env);
     for (i = 0; i < NTRK; i++) track_pk[i] = 0;
     dx_mute_set(p->dx_mute);
@@ -1763,7 +1692,6 @@ static int project_clear(void)                          /* 0 done (the caller: G
     if (transport_busy()) { ui_message("STOP TO CLEAR"); return 1; }   /* (UNDO: marked by the dialog) */
     if (!song_draft && song_draft_begin()) return 1;   /* (it says why) */
     system_init();
-    memset(proj_slot, 0, sizeof proj_slot);             /* (a draft's sections too) */
     live.cur = -1;
     proj_cur = PROJ_NO_SLOT;
     ui.song_row = 0;
@@ -1781,17 +1709,6 @@ static int undo_do(void)                                /* 0: done */
 {
     char name[PROJ_NAME_LEN + 1u];
     uint8_t cur = proj_cur, play = song.playing;
-    if (undo_ok == 2u) {                                /* a SAVE: the part back (again: the save again) */
-        uint32_t s = undo_sv & 3u;
-        if (undo_sv >> 2 != (song_draft << 5 | song_cur))
-            return 1;
-        undo_st[1] = proj_slot[s];
-        proj_slot[s] = undo_st[0];
-        undo_st[0] = undo_st[1];
-        live.dirty |= (uint8_t)(1u << s);
-        proj_wire_gen++;
-        return 0;
-    }
     if (!undo_ok)
         return 1;
     gst_old = 0;                                        /* (ENTRY BUILD called off) */
@@ -1860,23 +1777,8 @@ static int undo_sound(uint32_t k)
     return 0;
 }
 
-static void project_load(uint32_t slot)
-{
-    int old = 0;
-#if FELUCCA_FLASH
-    if (flash_ok && !proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) old = proj_fetch(slot);
-#endif
-    if (!proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) {
-        ui_message(old || proj_sl_found == 2 ? "OLD PROJECT: OPEN IN STUDIO" : "EMPTY SLOT");   /* (V10.8.51: an old one:
-                                                         * from flash, or the RAM slot's) */
-        return;
-    }
-    proj_bound(&proj_scratch);                          /* a retained RAM slot of an older format: as from flash */
-    if (!project_restore_runtime(&proj_scratch)) {
-        proj_cur = (uint8_t)(slot & 3u);
-        live.cur = (int8_t)(slot & 3u);                 /* (0.6.12: the section playing) */
-    }
-}
+static int section_jump(uint32_t s);                   /* song_main.c */
+static void project_load(uint32_t slot) { (void)section_jump(slot & 3u); }   /* (JIANT EAR) a part: every track's page */
 
 /* settings + learned panel table: one flash object. The flash copy wins at
  * boot (the .noinit copies are garbage after a power-off). */
@@ -1914,63 +1816,50 @@ static void persist_boot(void)                    /* before settings_init / pane
             settings_jiant_once(&p);               /* (0.6.81: the saved copy without the mark: saved again later) */
         }                                          /* (none saved: the defaults; V10.7.23: no SKIN AIR to set) */
     }
-    song_index_load();                             /* the current song: whose sections fill the slots */
-    {   /* projects: fill empty RAM slots from flash, so the slot list is right after power-on */
-        uint32_t i;
-        for (i = 0; i < 4u; i++)
-            if (!proj_import(&proj_scratch, &proj_slot[i], sizeof(project_store_t)))
-                proj_fetch(i);
-    }
+    song_index_load();                             /* the songs' rows, the one open */
     song_index_boot();                             /* the current song's rows */
     up_boot();                                     /* user presets */
 #endif
 }
 
-static int project_used(uint32_t slot) { return proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t)); }
+static int part_used(uint32_t s);                     /* song_main.c */
+static int project_used(uint32_t slot) { return part_used(slot & 3u); }   /* (JIANT EAR) part slot has music */
 
-/* (V10.17) SAVE > PART SLOTS > ERASE: section slot of the open project (song) empty again, in RAM and in flash (both
- * copies' sectors erased: EMPTY, and the LIBRARY's chip dark); the music playing stays as it is. Stopped only (a flash
- * erase). 0 done */
+/* (V10.17) SAVE > PART SLOTS > ERASE: part slot's steps (every track's page) empty, in RAM (SAVE keeps it) */
 static int project_erase(uint32_t slot)
 {
     return song_erase_parts(song_cur, 1u << (slot & 3u));
 }
 
-/* (0.8.5) SAVE > LIBRARY: project n's sections stored (a bit each) and its section A's name (b, PROJ_NAME_LEN + 1),
- * from the flash: the newer valid header of each section's two copies, and the name's 12 bytes of section A's
- * payload (today's 3840-byte store; an older one: no name). No payload read, no CRC: a picture, not a load (reads of a
- * few bytes in st_read's short IRQ-off windows; the UI asks for one project a frame). The project open: its RAM copy */
+/* (0.8.5) SAVE > LIBRARY: song n stored (bit 0) and its name (b, PROJ_NAME_LEN + 1), from the flash: the newer valid
+ * header of its two copies and the name's 12 bytes of the payload. No payload read, no CRC: a picture, not a load */
 static uint32_t lib_scan(uint32_t n, char *b)
 {
-    uint32_t k, m = 0;
     b[0] = 0;
-    if (n == song_cur && !song_draft) {
-        for (k = 0; k < 4u; k++)
-            m |= (uint32_t)project_used(k) << k;
-        if (m & 1u)
-            (void)project_name(0, b);
-        return m;
-    }
 #if FELUCCA_FLASH
     if (!flash_ok || n >= NSONG)
         return 0;
-    for (k = 0; k < 4u; k++) {
-        uint32_t obj = n ? OBJ_SONG1 + (n - 1u) * 4u + k : OBJ_PROJECT0 + k;
+    {
+        uint32_t obj = song_obj(n), len;
         st_hdr_t ha, hb;
         int va = st_head(obj, 0, &ha) == 0, vb = st_head(obj, 1, &hb) == 0, c;
         if (!va && !vb)
-            continue;
-        m |= 1u << k;
+            return 0;
         c = vb && (!va || (hb.seq != ha.seq && hb.seq - ha.seq < 0x80000000u));
-        if (!(c ? hb.len : ha.len)) { m &= ~(1u << k); continue; }
-        if (!k && (c ? hb.len : ha.len) == PROJ_STORE_SIZE) {
+        len = c ? hb.len : ha.len;
+        if (!len)
+            return 0;
+        if (len == PROJ_STORE_SIZE) {
             uint8_t nm[PROJ_NAME_LEN];
             if (!st_read(st_sector(obj, (uint32_t)c) + ST_PAYLOAD_OFF + PROJ_NAME_OFF, nm, sizeof nm))
                 (void)proj_name_get(b, nm);
         }
+        return 1;
     }
+#else
+    (void)n;
+    return 0;
 #endif
-    return m;
 }
 static uint32_t lib_gen(void) { return proj_wire_gen + song_cur * 977u; }   /* (a project written, loaded, renamed; another open) */
 

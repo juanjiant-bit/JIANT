@@ -122,7 +122,7 @@ static void song_strip(int32_t y, int32_t h, uint32_t hl, int tl)
             if (song_idx.tsrc[song_cur][i] || song_idx.tvar[song_cur][i])
                 cv_rect(x, y + h - 4, w, 4, ux_mix(T_SURF, c, 50));
             if (w >= 12) {
-                b[0] = (char)('A' + sl); b[1] = 0;
+                b[0] = rw->slot >= PART_ALL ? '*' : (char)('A' + sl); b[1] = 0;
                 if (w >= 24) fmt_int(b + 1, rw->bars);
                 GFX_HOOK_ALIGN(0, y, 0, y + h - 4, AL_V | AL_PASS, "timeline block letter");
                 cv_text_on(x + 3, y + CAP_IN(X, h - 4), &AF_X, b, T_INK, c);
@@ -139,131 +139,6 @@ static void song_strip(int32_t y, int32_t h, uint32_t hl, int tl)
         played += chain_config.row[chain.row].bars - chain.remaining;
         cv_rect(4 + (int32_t)(played * 232u / t), y - 2, 1, h + 4, T_TEXT);
     }
-}
-/* (V10.6o, the owner's mock-up A) PARTS: the four sections as cards (2 x 2, their colours): the letter, the name (else
- * GENE's or PART), its bars in the song, its tracks that play (six marks); KNOB 1's ringed, the one looping a ring
- * pulsing; under them the song, the part's rows lit (the cursor's, OCT-'s, framed) */
-static void graph_parts(void)
-{
-    uint32_t s, k;
-    char b[24];
-    for (s = 0; s < 4u; s++) {
-        int32_t x = 4 + (int32_t)(s & 1u) * 118, y = 2 + (int32_t)(s >> 1) * 52;
-        int used = graph_project_used(s), loop = used && live.cur == (int8_t)s && song.playing && !chain.running;
-        uint16_t c = used ? sec_col(s) : T_RAISE, ink = used ? T_INK : T_DIM;
-        const char *nm = graph_project_name(s);
-        cv_rect(x, y, 114, 48, c);
-        b[0] = (char)('A' + s); b[1] = 0;
-        cv_text_on(x + 6, y + 4, &AF_M, b, ink, c);
-        if (used && song_bars(s)) {                       /* (its bars in the song) */
-            fmt_int(b, (int32_t)song_bars(s));
-            str_cat(b, " BARS", 6);
-            cv_text_r(x + 109, y + 5, &AF_X, b, ink, c);
-        }
-        cv_free_text(x + 6, y + 22, &AF_X, !used ? "EMPTY" : nm[0] ? nm : (dice_secs >> s) & 1u ? "GENE" : "PART", ink, c, 102);
-        for (k = 0; used && k < NTRK; k++)                /* the tracks that play in it */
-            cv_rect(x + 6 + (int32_t)k * 17, y + 37, 15, 5, (part_play.b[s] >> k) & 1u ? ink : ux_mix(c, T_INK, 30));
-        if (s == ui.part || loop) {
-            uint16_t rc = loop && (anim_fr / 8u) & 1u ? T_THEME : T_TEXT;
-            cv_frame(x - 2, y - 2, 118, 52, rc);
-            if (s == ui.part) cv_frame(x - 1, y - 1, 116, 50, rc);
-        }
-    }
-    if (chain_config.count)
-        song_strip(110, 10, ui.part & 3u, 0);
-    else
-        cv_text(4, 110, &AF_X, "NO SONG ROWS", T_DIM);
-}
-/* (V10.6s, the owner's mock-up C) CLIPS: the six tracks x the four parts, a cell a track's pattern in a part (its part's
- * colour calm where it plays there, grey where silent or the part empty); the part each track sounds framed in its
- * colour, the cell asked for (in on the next bar) framed dashed (a stop: the sounding frame dashed); the cell KNOB 1 / 2
- * pick ringed; SONG REC on the right */
-static void clip_dash(int32_t x, int32_t y, uint16_t c)   /* a cell's frame, dashed */
-{
-    int32_t i;
-    for (i = 0; i < 50; i += 4) {
-        cv_rect(x + i, y, 2, 2, c); cv_rect(x + i, y + 13, 2, 2, c);
-        if (i < 15) { cv_rect(x, y + i, 2, 2, c); cv_rect(x + 48, y + i, 2, 2, c); }
-    }
-}
-/* (V10.8, V10.8.2 the owner's mock-up D2) the JAM take: each track a lane, its sequences' colours as they sounded (REC:
- * as it grows), the player's over it in LOCK white till the take's next change there; LOCK: where it plays; sel: a
- * change ringed (TAKE) */
-static int jam_full(void) { return live.srec == 2u || jam_tr || (jam_lock && jam_len()); }
-static void jam_lanes(int32_t y, int32_t dy, int32_t h, int32_t sel)
-{
-    uint32_t len = jam_len(), k, i, x0, x1, xe = 236u, xp = 0, s, p, e, rel = 0, nx;
-    if (live.srec == 2u) {                              /* (REC: the take so far, a bar more) */
-        p = gl_step_at(0) - jam_t0;
-        len = (p / 16u + 1u) * 16u;
-        xe = 24u + p * 212u / len;
-    } else if (jam_lock && song.playing && len) {
-        rel = (gl_step_at(0) - jam_base) % len;
-        xp = 24u + rel * 212u / len;
-    }
-    if (!len) return;
-    for (k = 0; k < NTRK; k++, y += dy) {
-        for (x0 = 24, s = 0, nx = 0, i = 0; i < JAM_N && (e = live.jam[i]) && JE_K(e) != 7u; i++) {
-            if (JE_K(e) != k) continue;
-            p = JE_POS(e);
-            x1 = 24u + (p < len ? p : len) * 212u / len;
-            if (x1 > x0) cv_rect((int32_t)x0, y, (int32_t)(x1 - x0), h, sec_col(s));
-            if (!nx && p > rel) nx = x1;
-            if ((int32_t)i == sel) cv_frame((int32_t)x1 - 2, y - 2, 4, h + 4, T_TEXT);
-            x0 = x1; s = JE_S(e);
-        }
-        if (xe > x0) cv_rect((int32_t)x0, y, (int32_t)(xe - x0), h, sec_col(s));
-        if (xp && ((jam_vos >> k) & 1u)) {              /* (the player's, over the take: YOU, white to its next change) */
-            if (!nx || nx < xp) nx = 236u;
-            cv_rect((int32_t)xp, y, (int32_t)(nx - xp), h, T_TEXT);
-            if (h > 8) cv_text((int32_t)xp + 2, y + CAP_IN(X, h), &AF_X, "YOU", T_BG);
-        }
-    }
-    if (xp) cv_rect((int32_t)xp, y - dy * NTRK - 2, 1, dy * NTRK + 2, T_TEXT);
-}
-static void graph_clips(void)                           /* (V10.8.2) and TAKE: the take full screen, the change picked */
-{                                                       /* ringed, its track lit */
-    uint32_t s, k, i, tk = SONG_TAKE(cur_page()), full = tk || jam_full(), hi = song.sel;
-    char b[3] = "T1";
-    if (tk) { if (take_i >= jam_end()) take_i = 0; hi = JE_K(live.jam[take_i]); }
-    if (live.srec || jam_tr)
-        cv_text(4, 2, &AF_X, "REC", T_ACCENT);
-    for (k = 0; k < NTRK; k++) {
-        int32_t y = 13 + (int32_t)k * 18;
-        b[1] = (char)('1' + k);
-        cv_text(4, y + CAP_IN(X, 15), &AF_X, b, trk_col(k));   /* (V10.8.10: the track's colour; the one picked marked) */
-        if (k == hi) cv_rect(0, y + 2, 2, 11, trk_col(k));
-        for (s = 0; s < 4u && !full; s++) {
-            int32_t x = 24 + (int32_t)s * 53;
-            uint16_t c = sec_col(s);
-            int used = graph_project_used(s);
-            if (!k) {                                      /* (the parts' letters over them) */
-                char l[2] = {(char)('A' + s), 0};
-                cv_text(x + 22, 2, &AF_X, l, used ? c : T_DIM);
-            }
-            cv_rect(x, y, 50, 15, lz_sec(s, used && (part_play.b[s] >> k) & 1u, -1 + 2 * (used && (part_play.b[s] >> k) & 1u)));
-            if (clip_now[k] == s + 1u) {
-                if (clip_go[k] == CLIP_STOP) clip_dash(x, y, c);
-                else { cv_frame(x, y, 50, 15, c); cv_frame(x + 1, y + 1, 48, 13, c); }
-            } else if (clip_go[k] == s + 1u)
-                clip_dash(x, y, c);
-            if (k == song.sel && s == ui.part)
-                cv_frame(x - 2, y - 2, 54, 19, T_TEXT);
-        }
-    }
-    if (full) {
-        jam_lanes(13, 18, 15, tk ? (int32_t)take_i : -1);
-        if (tk && take_i < jam_end()) {                 /* (TAKE: the change's bar, its track's 16ths as they sound) */
-            uint32_t b = JE_POS(live.jam[take_i]) & ~15u, q, kk = JE_K(live.jam[take_i]);
-            for (q = 0; q < 16u; q++) {
-                for (s = 0, i = 0; i < JAM_N && live.jam[i] && JE_K(live.jam[i]) != 7u; i++)
-                    if (JE_K(live.jam[i]) == kk && JE_POS(live.jam[i]) <= b + q) s = JE_S(live.jam[i]);
-                cv_rect(24 + (int32_t)q * 13, 124, 12, 12, sec_col(s));
-                if (b + q == JE_POS(live.jam[take_i])) cv_frame(23 + (int32_t)q * 13, 123, 14, 14, T_TEXT);
-            }
-        }
-    } else if (jam_len())
-        jam_lanes(120, 3, 2, -1);
 }
 /* (V10.6o, the owner's mock-up B) TIMELINE: the song as blocks (the cursor's row framed), what plays; under it the row
  * opened: each track's bar (its own part's colour calm, another part's bright with FROM and its letter,
@@ -287,7 +162,7 @@ static __attribute__((noinline)) void graph_tl(void)
         return;
     }
     song_strip(3, 18, 4u, 1);
-    if (chain.running && !chain.loop) {
+    if (chain.running) {
         str_cpy(b, chain.hold ? "LOOP ROW " : "ROW ", sizeof b);
         fmt_cat(b, (int32_t)chain.row + 1);
     } else b[0] = 0;
@@ -296,9 +171,9 @@ static __attribute__((noinline)) void graph_tl(void)
     cv_text_r(236, 25, &AF_X, b, T_DIM, T_SURF);
     for (k = 0; k < NTRK; k++) {
         int32_t y = 38 + (int32_t)k * 14;
-        uint32_t sl = chain_config.row[r].slot & 3u, src = row_src(r, k, sl), v = row_var(r, k), mu = tl_muted(r, k);
-        uint32_t on = !mu && ((part_play.b[src] >> k) & 1u);
-        uint16_t c = src != sl ? sec_col(src) : lz_sec(src, 1, 1), ink = src != sl ? T_INK : T_TEXT;
+        uint32_t sl = chain_config.row[r].slot, src = row_src(r, k, sl), v = row_var(r, k), mu = tl_muted(r, k);
+        uint32_t on = !mu && (src >= PART_ALL || ((part_play.b[src] >> k) & 1u)), ts = row_slot(r, k);
+        uint16_t c = src != sl ? sec_col(src & 3u) : lz_sec(src & 3u, 1, 1), ink = src != sl ? T_INK : T_TEXT;
         b[0] = 'T'; b[1] = (char)('1' + k); b[2] = 0;
         GFX_HOOK_ALIGN(0, y, 0, y + 12, AL_V | AL_PASS, "timeline track row");
         cv_text(4, y + CAP_IN(X, 12), &AF_X, b, k == song.sel ? T_THEME : T_MID);
@@ -308,10 +183,10 @@ static __attribute__((noinline)) void graph_tl(void)
             cv_text(28, y + CAP_IN(X, 12), &AF_X, mu ? "MUTE" : "--", T_DIM);
         } else {
             cv_rect(24, y, 212, 12, c);
-            if (src != sl) {
-                str_cpy(b, "FROM  ", sizeof b); b[5] = (char)('A' + src);
-                cv_text_on(28, y + CAP_IN(X, 12), &AF_X, b, ink, c);
-            }
+            b[0] = 0;
+            if (src != sl) { str_cpy(b, "PART ", sizeof b); str_cat(b, str_nth(PART_NAME, src), sizeof b); }
+            if (ts) { str_cat(b, b[0] ? "  SLOT " : "SLOT ", sizeof b); fmt_cat(b, (int32_t)ts); }
+            if (b[0]) cv_text_on(28, y + CAP_IN(X, 12), &AF_X, b, ink, c);
         }
         if (v > RV_MUTE) {
             cv_rect(195, y + 1, 1, 10, T_SURF);
@@ -320,7 +195,7 @@ static __attribute__((noinline)) void graph_tl(void)
             cv_text_in(196, y + 1 + CAP_IN(X, 10), 39, &AF_X, str_nth(RV_NAME, v < RV_N ? v : 0), T_INK, T_ACCENT);
         }
     }
-    cv_text(4, 128, &AF_X, "KEYS: F3-D4 MUTE \xB7 F4-B4 FROM", T_MID);
+    cv_text(4, 128, &AF_X, "T: PART \xB7 VAR \xB7 SLOT (KNOBS 2-4)", T_MID);
 }
 /* (V10.8.14, the owner's "partitura viva") ARRANGE and GENE: the song as blocks as wide as their bars (32 bars at most
  * on the screen, round the playhead or the row picked), the parts' strip on top (the row picked, GENE the row playing,
@@ -554,8 +429,6 @@ static void graph_save_lz(const page_t *pg)
     uint32_t lv = save_level();
     if (pg->graph == GR_TOOLS) graph_lz_tools();
     else if (SONG_TRK(pg)) graph_tl();
-    else if (SONG_PARTS(pg)) graph_parts();
-    else if (SONG_CLIPS(pg) || SONG_TAKE(pg)) graph_clips();
     else if (pg->graph == GR_SONG) graph_score(0);   /* (V10.8.14: ARRANGE's partitura viva) */
     else if (pg->graph == GR_SLOTS) { if (lv == SV_PROJ) graph_proj(); else graph_lib(); }
     else if (pg->graph == GR_USER) graph_sound();

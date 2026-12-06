@@ -41,8 +41,6 @@ static int project_clear(void);                 /* (V10.7.22) project.c: CLEAR P
 static int undo_do(void);                       /* .. back (and again: forward) */
 static uint8_t undo_ok;                         /* (V10.8.52) 2: undo_st[0] is part undo_sv & 3's stored music before
                                                  * SAVE + C4 (bit 7 a draft, 2..6 the project) */
-static void section_store(uint32_t s);
-static void section_keep(uint32_t s);           /* (song_main.c) */
 static uint8_t undo_sv __attribute__((section(".pool"))), sv_ok __attribute__((section(".pool")));                  /* sv_ok: the parts said YES to (OVERWRITE A?) in this project */
 static int project_used(uint32_t slot);
 static int project_erase(uint32_t slot);       /* (V10.17) SAVE > PART SLOTS > ERASE */
@@ -255,8 +253,6 @@ static void rp_apply(void)                             /* the settings into clic
     sys_load = (uint8_t)(ui_load <= LOAD_ECO ? ui_load : LOAD_FULL);   /* (0.6.30) LOAD (voice.c) */
     trks_ui = trk_live == NTRK;                         /* (GLO > SYSTEM's TRACKS and LOAD show them) */
     load_ui = (int16_t)(LOAD_ECO - sys_load);
-    jam_q = (uint8_t)((((favorites.factory[15][31] >> 2) & 7u) ^ 1u) % 6u);   /* (V10.8) JAM's CAMBIO: bits 2..4 of
-                                                        * HELP's byte, 1/16 stored as 0 (older settings: 1/16) */
 }
 static void trks_put(uint32_t v)                       /* TRACKS: 0 four, 1 six */
 {
@@ -842,16 +838,6 @@ static int chain_busy(void) { return chain.running || chain.armed; }
 static uint32_t part_scan(uint32_t s);                 /* (V10.6o) song_main.c: PARTS / TIMELINE's picture, the song's way */
 static int chain_goto(uint32_t r, uint32_t hold);
 static void chain_cut(void);
-static int clip_launch(uint32_t k, uint32_t s);        /* (V10.6s) song_main.c: CLIPS' launches */
-static int jam_switch(uint32_t k, uint32_t s);         /* (V10.8) song_main.c: JAM, a track's sequence */
-static uint32_t jam_cur(uint32_t k);
-static uint32_t jam_len(void);
-static uint32_t jam_end(void);                          /* (V10.8.2) song_main.c: TAKE, a track's round undone */
-static void take_knob(uint32_t slot, int32_t steps);
-static void take_del(void);
-static void take_new(void);
-static void jam_undo_round(void);
-static void song_rec_toggle(void);
 static int section_jump(uint32_t s);
 /* (0.6.22) ARRANGE: the rows 0..count-1, + ADD (while there is room), then the song's END row */
 static uint32_t song_end_row(void) { return chain_config.count < CHAIN_ROWS ? chain_config.count + 1u : CHAIN_ROWS; }
@@ -1984,10 +1970,8 @@ static uint32_t dx_pagen(const page_t *pg)            /* SOUND 1..3; (0.5.1) X-M
         return 4u;
     return pg->title[5] == ' ' ? (pg->title[6] == '4' ? 8u : (uint32_t)(pg->title[6] - '0')) : 1u;
 }
-#define SONG_TRK(pg) ((void)(pg), 0)   /* (V10.8: TIMELINE gone, the song mode redesigned; was title T) */   /* (add15-beta5) TIMELINE (was ARRANGE 2) */
+#define SONG_TRK(pg) ((pg)->graph == GR_SONG && (pg)->title[0] == 'A' && (pg)->title[7] == ' ')   /* (JIANT EAR) ARRANGE 2 */   /* (add15-beta5) TIMELINE (was ARRANGE 2) */
 #define SONG_PARTS(pg) ((void)(pg), 0)   /* (V10.8: PARTS gone; was title P) */   /* (V10.6o) PARTS */
-#define SONG_CLIPS(pg) ((pg)->graph == GR_SONG && (pg)->title[0] == 'J')   /* (V10.6s) CLIPS; (V10.8.2) JAM */
-#define SONG_TAKE(pg) ((pg)->graph == GR_SONG && (pg)->title[0] == 'T' && (pg)->title[1] == 'A')   /* (V10.8.2) TAKE */
 #define DX_KIT3(pg) ((void)(pg), 0)   /* (KIT 3 gone, V10.7.63) */ //   /* (0.6.58) GR_DXIMG: KIT 3, or STEREO (IMAGE) */
 static uint32_t dx_sig(void);
 
@@ -2048,7 +2032,7 @@ static const char *act_name(uint32_t c)          /* column c's action (the foote
         return str_nth(actions, (unsigned)(c < 6u ? c : 5u));
     }
     if (cur_page()->graph == GR_SONG)                   /* (0.8.5) SAVE's lens: OCT+ adds a row (PLAY plays); PARTS: */
-        return SONG_PARTS(cur_page()) ? "LOOP" : SONG_CLIPS(cur_page()) ? "GO" : SONG_TAKE(cur_page()) ? "NEW" : "ADD";   /* the part loops; CLIPS: the cell */
+        return "ADD";
     if (0 /* PHRASES gone */)
         return "LOAD";
     if (cur_page()->graph == GR_USER)
@@ -2077,10 +2061,6 @@ static int act_ready(void)
                                                          * DELETE ROW, CLEAR SONG, CPU TEST */
         return !c ? !transport_busy() : !chain_busy() && (c == 1u ? track_clearable(TSEL) :
                                  c == 2u || c >= 5u ? 1 : c == 3u ? ui.song_row < chain_config.count : chain_config.count != 0u);
-    if (SONG_PARTS(cur_page()) || SONG_CLIPS(cur_page()))
-        return project_used(ui.part);
-    if (SONG_TAKE(cur_page()))
-        return jam_len() != 0u;
     if (cur_page()->graph == GR_SONG)
         return !chain_busy() && chain_config.count < CHAIN_ROWS;
     if (0 /* PHRASES gone */)

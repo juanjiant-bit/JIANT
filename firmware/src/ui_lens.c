@@ -43,12 +43,12 @@ typedef struct { const nv_t *e; const ng_t *g; uint8_t n, ng; } ch_t;
  * HOME's tabs, breadcrumb and header (nav_sec). SAVE keeps saving and loading */
 enum { SV_LIB, SV_PROJ, SV_SOUND };
 #define HE_SONG 4u                                      /* CE_HOME: the song's first entry, */
-#define HE_GEN 7u                                       /* .. its end (JIANT EAR: GENERATOR, VISUAL gone) */
+#define HE_GEN 6u                                       /* .. its end (JIANT EAR: GENERATOR, VISUAL gone) */
 static const nv_t CE_HOME[] = {NV(0, "TRACKS", 0, 0), NV(0, "LIFE", 0, 0), NV(0, "MACROS", 0, 0),   /* (V10.8.64, the owner:
                                                          * "la página de macros en HOME con DICE, es clave") */
                                NV(0, "TRACK", 1, 1),
-                               NV("JAM", 0, 2, SV_PROJ), NV("TAKE", 0, 2, SV_PROJ), NV("ARRANGE", 0, 2, SV_PROJ)};   /* (V10.8: JAM's
-                                                         * CLIPS first; TIMELINE, PARTS gone, the song mode's redesign) */
+                               NV("ARRANGE", 0, 2, SV_PROJ), NV("ARRANGE 2", 0, 2, SV_PROJ)};   /* (JIANT EAR) the light song: its
+                                                         * rows, then a row's tracks (JAM, TAKE gone) */
 static const ng_t CG_HOME[] = {{"TRACKS", 0}, {"TRACK", 0}, {"SONG", 0}};
 static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0), NV("EDIT 3", 0, 0, 0), NV("EDIT 4", 0, 0, 0),
                               NV("LEVEL", 0, 1, 0), NV("FILTER", 0, 1, 1), NV("FOCUS", 0, 2, 2),

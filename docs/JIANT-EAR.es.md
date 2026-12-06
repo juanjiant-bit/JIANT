@@ -101,8 +101,8 @@ EDIT 4 es la misma en los cuatro: **REC**.
   - 9–16: KEYS PAD BASS BELL AIR BREAK METAL en ADPCM, y VOX en 8 bit.
   - Un `assets/ear/NN.wav` reemplaza el slot NN.
   - El ADPCM de fábrica sale de un codificador que busca (índice inicial por bloque y una muestra de anticipación): da entre 2 y 9 dB más que el simple, con el mismo decodificador. El resultado se guarda en caché (`.stamp`), así que tarda unos 15 s sólo cuando cambia algo.
-- **Arena de grabación:** 36 KB de RAM. Después de SAVE queda vacía otra vez.
-  - En 8 bit: 0.8 s a 44 kHz, 1.7 s a 22 kHz, 3.3 s a 11 kHz.
+- **Arena de grabación:** 50 KB de RAM (50 940 B; eran 36 KB antes del song liviano, §0.3). Después de SAVE queda vacía otra vez.
+  - En 8 bit: 1.16 s a 44 kHz, 2.3 s a 22 kHz (un compás entero hasta ~104 BPM), 4.6 s a 11 kHz.
   - En 4 bit: el doble.
 - **Ring vivo:** 10 240 muestras a 22.05 kHz (≈ 0.46 s) en ADPCM. Es la fuente LIVE de GRAIN y de las voces de EXT.
 
@@ -111,7 +111,7 @@ EDIT 4 es la misma en los cuatro: **REC**.
 - **SRC:** IN, MAIN o IN+MAIN. MAIN es el resample del main out.
 - **BARS:** de 1 BEAT a 8 BAR.
 - **RATE:** 44K 8B, **22K 8B** (por defecto), 11K 8B, 44K 4B, 22K 4B, 11K 4B.
-  - Si lo pedido no entra en la arena se corta, con el aviso "CUT SHORT: TRY 4B OR 11K". Por ejemplo, 1 compás a 120 BPM en 22K 8B son 44 KB.
+  - Si lo pedido no entra en la arena se corta, con el aviso "CUT SHORT: TRY 4B OR 11K". Por ejemplo, 1 compás a 120 BPM en 22K 8B son 44 KB: ahora entra entero.
 - **DO:**
   - **REC:** con el secuenciador andando arranca en el compás siguiente; parado, arranca enseguida.
   - **SAVE:** guarda las grabaciones en el banco de flash (sólo parado, porque borrar flash silencia el audio). Las guardadas pasan a sonar desde la flash y la arena se libera.
@@ -119,8 +119,9 @@ EDIT 4 es la misma en los cuatro: **REC**.
 - **Slot destino:**
   - SAMPLER y GRAIN graban en su SLOT.
   - DRUM-S y EXT graban en su TARGET.
-- **Banco en flash** (`smp_bank.c`): `0xA0000..0xD7FFF`, **224 KB**.
-  - El directorio está en `0xA0000` y los datos en `0xA1000..` (220 KB): ≈ 10 s en 8 bit a 22 kHz, ≈ 16 s en 4 bit (5 bits reales por muestra).
+- **Banco en flash** (`smp_bank.c`): `0xA8000..0xD7FFF`, **192 KB** (antes del song liviano: `0xA0000..`, 224 KB; las songs 5–8 ocupan ahora `0xA0000..0xA7FFF`, §0.3).
+  - El directorio está en `0xA8000` y los datos en `0xA9000..` (188 KB): ≈ 8.7 s en 8 bit a 22 kHz, ≈ 14 s en 4 bit (5 bits reales por muestra).
+  - Un banco guardado por una versión anterior (en `0xA0000`) no se lee: la firma cambió a "EAR3".
   - Los slots guardados se reproducen **directo desde la flash**, por la ventana XIP sin cifrar (de `0x93000` para arriba). Así lo hacen Sloop y el SAMPLE viejo de JIANT, y no gasta RAM.
   - SAVE reescribe el banco:
     - borra el directorio primero, así que un corte de luz deja el banco vacío, nunca roto;
@@ -129,7 +130,7 @@ EDIT 4 es la misma en los cuatro: **REC**.
     - escribe el directorio al final, con CRC.
   - Al encender, si el CRC no coincide, el banco se ignora.
 - **De dónde salió el lugar:**
-  - **EAR guarda una sola song** (sus 4 secciones son los 4 slots de proyecto): las songs 2 a 6 de JIANT FM eran `0xA0000..0xC7FFF`.
+  - Las songs 2 a 6 de JIANT FM (4 objetos cada una) eran `0xA0000..0xC7FFF`. Con el song liviano cada song es un objeto: las 8 songs entran en los 4 slots de proyecto de siempre más 4 objetos nuevos (§0.3).
   - Se apagó el **segundo segmento de código** (`FELUCCA_SEG2 0`): su código volvió a la app y su flash `0xC8000..0xCFFFF` es del banco. Las actualizaciones de EAR no traen `c2.bin`, así que el cargador no toca el banco.
   - `0xD0000..0xD7FFF` eran las wavetables de usuario.
 
@@ -215,6 +216,58 @@ Los equipos de 16 bit tienen megas. Con 1 MB de flash en total, la salida es com
 - El µ-law da ~38 dB parejos al doble de bytes. Por eso el kit va en 8 bit y lo tonal y largo en ADPCM.
 - 16 bit no se justifica: con el doble que 8 bit, el banco entero serían ~5 s a 22 kHz.
 - **Bloques de 64 muestras en el ADPCM:** se evaluó y se descartó. Ahorraría un 10 %, pero leer hacia atrás (REV, granos al revés) redecodifica desde la cabeza del bloque y duplicaría ese costo de CPU.
+
+## 0.3 El song liviano (2026-12-06)
+
+**Pedido:** "un song mode liviano que pueda secuenciar mutes y variaciones de forma liviana pero versátil, y alivianar el resto del sistema". Elegido: 8 songs, banco de 192 KB, SLOT por fila, y sacar JAM, TAKE, CLIPS, la cadena rápida y SONG REC.
+
+### Qué es una song
+
+- **Una song es UN proyecto:** los sonidos, los 64 pasos de cada pista, la automatización, los globales, más hasta 16 filas.
+- **Las partes A–D son las cuatro páginas de 16 pasos** del editor de pasos. Una pista en la parte B toca sus pasos 17–32 en loop.
+  - Si el LEN de la pista no llega a esa página, toca su patrón entero (un loop corto sigue debajo de todas las partes).
+  - **ALL** es el patrón entero, como está editado.
+- **Una fila** (ARRANGE) tiene su parte (A, B, C, D o ALL), sus compases (1–64) y su escena (mutes, grupos del DRUM, macros, efectos punch-in; KNOB 4 la guarda).
+- **ARRANGE 2:** para la pista elegida, en la fila:
+  - **PART:** otra parte que la de la fila (ROW = la de la fila; A–D; ALL).
+  - **VAR:** MUTE, THIN, FILL, HALF, REV, SHIFT, OCT+, OCT-, VAR 1–4 (deterministas: misma fila, misma variación).
+  - **SLOT:** el sample (SAMPLER, GRAIN) o el kit (DRUM-S) para esa fila; OWN = el de la pista. EXT no tiene.
+- **END:** STOP, x2..x8, LOOP, como antes.
+
+### Cómo se toca
+
+- **PLAY en SONG:** las filas desde la elegida; cada una entra en la línea de compás, todas las pistas desde su paso 1.
+- **Capa SAVE (en vivo):** F3–B3 = partes A–D en el compás siguiente (parado: enseguida); la parte que ya suena otra vez, o C4, = ALL. OCT+ guarda la song; OCT- = ALL.
+- **Editar mientras suena una parte:** el editor muestra la parte en la página 1. Lo editado en una parte sin VAR vuelve a su página cuando cambia la parte o termina la song; lo editado sobre una parte con VAR es de la variación y se descarta. LEN no se edita mientras suena una parte.
+- **Al terminar o parar la song** la música vuelve a ser la de antes, con las ediciones de las partes sin VAR incluidas, y los mutes de antes (las escenas no quedan pegadas).
+- **Limitación:** la automatización sigue la posición del cabezal: en una parte, los pasos 1–16 de la automatización acompañan a los 16 pasos de la parte.
+
+### Cómo funciona (por qué es liviano)
+
+- **Nada se copia entero ni se pre-carga:** los pasos tal como se editaron quedan en `song_base` (NOINIT, 9.3 KB, en el lugar de los 4 slots de 15 KB). Lo que suena es la ventana de la parte, variada; la ISR la arma en la línea de compás (`song_play.c part_win`). Antes cada fila decodificaba un proyecto entero a un buffer de 11 KB en el main loop.
+- **Guardar** toma la base (`song_main.c song_base_into`), no la ventana.
+- **Flash:** cada song es un objeto. Songs 1–4 = los 4 slots de proyecto (`0x97000..0x9EFFF`), songs 5–8 = `0xA0000..0xA7FFF`. El índice (`0xD8000`) guarda filas, escenas, PART, VAR y ahora SLOT por pista (versión 5; las versiones 1–4 se leen con lo que les falta vacío).
+- **Copia de seguridad del editor web:** ids 2–5 = songs 1–4, ids 40–43 = songs 5–8.
+
+### Qué salió
+
+- **JAM** (secuencia por pista con su CAMBIO), **TAKE** (la toma de JAM), **CLIPS**, la **cadena rápida** (varias partes tocadas en una sola pulsación de SAVE), **SONG REC**, y STORE/RECALL de secciones (SAVE + C4..F4).
+- El guardado LOOP (KNOB 3 en NAME): con un objeto por song ya no tiene sentido.
+
+### Números (medidos, `./build.sh`)
+
+| | antes | ahora |
+| --- | ---: | ---: |
+| imagen (código + tablas) | 565 048 B | 556 400 B (−8.6 KB) |
+| NOINIT del song | 15 360 B (4 slots) | 9 268 B (`song_base`) |
+| arena de grabación | 36 860 B | 50 940 B |
+| banco de samples | 224 KB | 192 KB |
+| songs | 1 (4 secciones) | 8 |
+| pool libre | 8 576 B | 8 576 B |
+| LOWBUF | 31 644 B | 32 292 B de 32 768 |
+
+- Salieron `sec_stage` (11 KB), `song_keep` (3.8 KB) y lo de JAM/CLIPS. `smp_live_buf` (6.4 KB) y `proj_wire_u` (3.8 KB) pasaron a LOWBUF; todo eso fue a la arena.
+- Tests: `tests/ear_test.c` (song: ventana de parte, VAR, SLOT, devolución de ediciones, fin de song, parte en vivo y ALL; banco lleno: 8 tomas de 22 KB) y `tests/storage_test.c` (mapa de objetos).
 
 ## 1. La idea en una línea
 
