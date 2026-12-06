@@ -960,3 +960,12 @@ página.
   seguidos, con menos de 2 s entre sí, son un solo gesto). La maqueta decía PLAY/REC; se usó OCT+/OCT- porque
   PLAY y REC ya hacen andar y grabar en todas las páginas.
 - No se puede tirar mientras suena una song (lo avisa). Código: firmware/src/ui_gen.c; 2.4 KB de flash más.
+
+### 0.17 Fuera los gráficos heredados (48 KB libres)
+
+- Con la estética jugada cada página dibuja el objeto de su sala (ui_play.c play_mid), así que los gráficos viejos
+  de las páginas (ui_graph.c draw_graph: los de Felucca/JIANT, LENTE, las páginas que ya no están en ninguna cadena)
+  no se dibujaban nunca. Ya no se llaman y el compilador los deja afuera.
+- La imagen pasa de 581832 B a 535984 B: 48352 B libres (antes 2504), lugar para los samples y lo que viene.
+- Verificado: las 95 pantallas de los recorridos del emulador (salas, capas, menú, avisos, GEN) son idénticas
+  píxel por píxel antes y después.

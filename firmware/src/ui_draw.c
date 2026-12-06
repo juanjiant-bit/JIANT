@@ -2403,8 +2403,8 @@ static void ui_draw_body(uint32_t counting)
     felucca_dbg.stage = 4;
     play_top();
     felucca_dbg.stage = 5;
-    if (!play_mid())                                    /* the room's object, or the page's graph */
-        draw_graph();
+    (void)play_mid();                                   /* the room's object (JIANT EAR: every page has one; the old
+                                                         * graphs, ui_graph.c draw_graph, no longer drawn) */
     play_bot();
     ui_timers();
     felucca_dbg.stage = 6;
