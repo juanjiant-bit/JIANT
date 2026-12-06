@@ -1006,6 +1006,13 @@ static void capa2(const char *dir)                      /* (v14j: A2 XENOGLYPH, 
     fprintf(stderr, "static search %u\n", k); frame(); screen_save(dir, "alien_a2_static");
     t->p[P_E0] = (int16_t)(137 - 128); math_poll(); blocks(600); frame(); screen_save(dir, "alien_a2_breakcore");
 }
+static void caphome(const char *dir)                    /* (v14i: HOME's globe, the GEN song playing) */
+{
+    clean();
+    part(0, ENGI_HIVE, 4, 104, 70, 0, 90); part(1, ENGI_WAVE, 13, 100, 90, 0, 80);
+    on(0, 48, 110); on(1, 60, 100); blocks(200);
+    nav_put(SEC_HOME, "MACROS"); frame(); blocks(20); frame(); screen_save(dir, "home_globe");
+}
 static void caph2(const char *dir)                      /* (v14j: H2 FILAMENTS) */
 {
     clean();
@@ -1063,6 +1070,7 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "capscreens")) { slf = fopen("/dev/null", "wb"); capscreens(argv[4]); }
     else if (!strcmp(argv[1], "r06")) ref06(sec, argc > 4 ? argv[4] : "kshbl");
     else if (!strcmp(argv[1], "capa2")) { slf = fopen("/dev/null", "wb"); capa2(argv[4]); }
+    else if (!strcmp(argv[1], "caphome")) { slf = fopen("/dev/null", "wb"); caphome(argv[4]); }
     else if (!strcmp(argv[1], "caph2")) { slf = fopen("/dev/null", "wb"); caph2(argv[4]); }
     else if (!strcmp(argv[1], "wtest")) wtest(atoi(argv[4]), atoi(argv[5]));
     else if (!strcmp(argv[1], "r03ks")) ref03ks(sec);

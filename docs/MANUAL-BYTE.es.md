@@ -916,9 +916,15 @@ En HOME las cuatro perillas de HIVE son **DECAY, TONE, SWARM, BLOOM**.
   a mano. SHAPE mueve SWARM y FILTER (CUT) mueve TONE.
 
 Las ocho perillas son destinos de la matriz (DECAY, SWARM, BLOOM, STIFF, BOW, TONE, PLACE, BITE), sin saltos al
-moverlas. Cada página tiene su dibujo, vivo con el sonido: STRING los parciales (STIFF los estira, TONE los sostiene,
-BITE les da piso) y la caída de DECAY; TOUCH la cuerda vibrando en los parciales que PLACE golpea; COLONY y MOTION (y
-HOME, chico) las cuatro cuerdas vibrando tan fuerte como suena cada una, separándose con SWARM.
+moverlas. El panel muestra las cuatro cuerdas entre sus puentes, cada una con sus primeros 8 modos sumados y su nota
+al costado. Cada cuerda vibra tan fuerte como suena y brilla:
+- TONE sostiene los modos altos, PLACE apaga los que golpea en su nodo, BITE les da piso y recorta la onda, STIFF
+  estira sus velocidades.
+- El eco es una sombra que llega tarde.
+- PLACE es una línea que chispea en cada toque, y BOW es una barra con resina.
+- Abajo, los modos como lámparas.
+
+Es el mismo dibujo en todas las páginas, y en HOME aparece chico y sin textos.
 
 Presets: **DRONE QUINTA, VIDRIO, KOTO, CAMPANA, CHELO, COLMENA, AULLIDO, TANPURA, ABISMO, PLACA, SITAR, LLUVIA**. GEN
 usa HIVE en más o menos una de cada cuatro canciones, para un pad o una textura (VIDRIO, TANPURA o COLMENA según el
