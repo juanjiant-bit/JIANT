@@ -849,3 +849,10 @@ después se achica hacia arriba con un rebote y se queda quieta. Debajo se escri
 «JIANT» en blanco y «EAR» en degradé naranja (letras propias, `SPL_G` en ui_draw.c: pocos puntos por trazo, curva
 Catmull-Rom, más grueso al bajar y afinado en las puntas). Al terminar, un último anillo blanco. La versión y «by Juan Jiant»
 en una línea al pie. Dura ~2,1 s (antes ~1,9). Imagen +856 B.
+
+### 0.10 Splash jugado (beta 3f)
+
+Misma estética que la UI nueva: fondo azul cobalto, la cóclea como una espiral de pelotas en los colores de las pistas
+(aparecen una por una, grandes y girando, y se transparentan al cruzarse), que después se achica hacia arriba con un
+rebote. El nombre aparece letra por letra en una letra redonda y gruesa («JIANT» crema, «EAR» amarillo) mientras una
+pelota rosa salta de letra en letra y termina como punto final. ~2,15 s.
