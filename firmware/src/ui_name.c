@@ -347,11 +347,8 @@ static void nm_title(char *b)
  * the black keys' five functions; the breadcrumb at the foot (OCT- CANCEL). No icons */
 static void nm_card(uint32_t c, const char *l, const char *v, uint16_t vc)
 {
-    cv_begin(CARD_W, LZ_CARD_H, T_BG);
-    card_line(0, 0, CARD_W, LZ_CARD_H, 5, vc, 1);      /* (V10.7.23) no box: its line in the value's colour */
-    cv_text(5, CARD_XY - AF_X_CAP_Y + 1, &AF_X, l, T_MID);
-    cv_text(5, 17 - AF_M_CAP_Y, &AF_M, v, vc);
-    cv_blit((uint32_t)CARD_X(c), LZ_CARD_Y);
+    (void)vc;                                          /* (JIANT EAR) a ball of the room's (ui_play.c) */
+    pl_record(c, l, v, "", -1, c == 3u);
 }
 static void nm_draw_field(void)
 {
@@ -377,72 +374,51 @@ static __attribute__((noinline)) void nm_draw_panel(void)
     static const char FN[] = "F#\0" "G#\0" "A#\0" "C#\0" "D#";   /* (V10.8.71: packed, str_nth) */
     uint32_t i, empty = nm.len == 0u, w0 = nm.cur > NM_LEN - 1u ? nm.cur - (NM_LEN - 1u) : 0u;   /* (a lyric: the window) */
     char b[24];
-    cv_begin(240, LZ_GRAPH_H, T_BG);
-    cv_rect(4, 0, 232, LZ_GRAPH_H, T_SURF);
-    cv_bg = T_SURF;
+    cv_begin(240, PL_MID_H, T_BG);                    /* (JIANT EAR) round cells, pill keys, the room's colours */
+    cv_bg = T_BG;
     nm_title(b);
-    cv_text(10, 6 - AF_X_CAP_Y, &AF_X, b, T_THEME);
-    cv_text_r(230, 6 - AF_X_CAP_Y, &AF_X, nm.num ? "123" : "ABC", T_ACCENT, T_SURF);
+    text_fit(b, sizeof b, b, &AF_S, 180);
+    cv_text_on(12, PL_CAPY(S, 6), &AF_S, b, ux_mix(T_BG, T_TEXT, 60), T_BG);
+    cv_text_r(228, PL_CAPY(S, 6), &AF_S, nm.num ? "123" : "ABC", T_ACCENT, T_BG);
     for (i = 0; i < NM_LEN; i++) {                     /* the name: 12 cells */
         int32_t x = NM_CX(i);
         uint32_t q = i + w0;
         char c[2] = {empty ? nm.ph[i] : q < nm.len ? nm.s[q] : 0, 0};
-        uint16_t bg = T_RAISE, fg = empty ? T_DIM : T_TEXT;
-        if (q == nm.cur && nm.key) {                   /* the letter being cycled */
-            bg = T_THEME;
-            fg = T_INK;
+        uint16_t bg = ux_mix(T_BG, T_TEXT, 12), fg = empty ? ux_mix(T_BG, T_TEXT, 45) : T_TEXT;
+        if (q == nm.cur) {                             /* the letter being typed: the accent */
+            bg = nm.key ? T_THEME : T_ACCENT;
+            fg = pl_ink(bg);
         }
-        cv_rect(x, 16, 17, 24, bg);
-        if (q == nm.cur && !nm.key)                    /* the cursor: a bar under its cell */
-            cv_rect(x + 2, 36, 13, 2, T_ACCENT);
-        if (c[0] && c[0] != ' ') {
-            GFX_HOOK_ALIGN(x, 16, x + 17, 40, AL_HV, "name field letter in its cell");
-            cv_text_in(x, 16 + CAP_IN(M, 24), 17, &AF_M, c, fg, bg);
-        }
+        cv_rrect(x, 14, 17, 26, 8, bg, T_BG);
+        if (c[0] && c[0] != ' ')
+            cv_text_in(x, 14 + CAP_IN(M, 26), 17, &AF_M, c, fg, bg);
     }
-    if (nm.cur - w0 >= NM_LEN)                         /* full, the cursor past the end: a bar */
-        cv_rect(NM_CX(NM_LEN) - 1, 16, 2, 24, T_ACCENT);
     if (nm.key) {                                      /* the cycling key's characters: typed THEME, next ACCENT */
         const char *g = nm_group(nm.key - 1u);
         uint32_t n = str_len(g);
         for (i = 0; i < n; i++) {
-            int32_t x = 10 + 14 * (int32_t)i;
+            int32_t x = 18 + 15 * (int32_t)i;
             char c[2] = {g[i], 0};
             int typed = i == nm.tap, next = i == (nm.tap + 1u) % n;
-            uint16_t f = typed ? T_THEME : T_RAISE;
-            cv_rect(x, 45, 12, 12, f);
-            cv_text_in(x, 47 - AF_X_CAP_Y, 12, &AF_X, c, typed ? T_INK : next ? T_ACCENT : T_TEXT, f);
+            uint16_t f = typed ? T_THEME : next ? T_ACCENT : ux_mix(T_BG, T_TEXT, 14);
+            pl_disc(PL_Q(x), PL_Q(48), PL_Q(7), f, 256, 0);
+            pl_text_c(x, 48, &AF_S, 0, c, typed || next ? pl_ink(f) : T_TEXT, f);
         }
     }
-    GFX_HOOK_ALIGN(4, 0, 236, 0, AL_H | AL_CELLS | AL_N(8), "name keys' row in the panel");
-    for (i = 0; i < 16u; i++) {                        /* the white keys: the left octave, then the right one */
-        int32_t x = 9 + 28 * (int32_t)(i % 8u), y = i < 8u ? 62 : 84;
+    for (i = 0; i < 16u; i++) {                        /* the white keys: pills, the left octave, then the right one */
+        int32_t x = 9 + 28 * (int32_t)(i % 8u), y = i < 8u ? 58 : 80;
         int act = nm.key == i + 1u;
-        uint16_t f = act ? T_THEME : T_RAISE;
-        cv_rect(x, y, 26, 19, f);
-        GFX_HOOK_ALIGN(x, y, x + 26, y + 19, AL_HV, "name white key letters centred");
-        cv_text_in(x, y + CAP_IN(X, 19), 26, &AF_X, nm_group(i), act ? T_INK : T_TEXT, f);
+        uint16_t f = act ? T_THEME : ux_mix(T_BG, T_TEXT, 14);
+        pl_pill(x, y, 26, 19, f, T_BG);
+        cv_text_in(x, y + CAP_IN(S, 19), 26, &AF_S, nm_group(i), act ? pl_ink(f) : T_TEXT, f);
     }
-    for (i = 0; i < 5u; i++) {                         /* the black keys, by name */
-        int32_t x = 9 + 45 * (int32_t)i, y = 108;
-        if (!i)
-            GFX_HOOK_ALIGN(4, 0, 236, 0, AL_H | AL_CELLS | AL_N(5), "name keys' row in the panel");
-        cv_rect(x, y, 42, 28, T_KEY);
-        GFX_HOOK_ALIGN(x, 0, x + 42, 0, AL_H | AL_PASS, "name black key name / use centred across");
-        cv_text_in(x, y + 4 - AF_X_CAP_Y, 42, &AF_X, str_nth(FN, (unsigned)(i)), T_INK, T_KEY);
-        GFX_HOOK_ALIGN(x, 0, x + 42, 0, AL_H | AL_PASS, "name black key name / use centred across");
-        cv_text_in(x, y + 16 - AF_X_CAP_Y, 42, &AF_X, i == NB_LEFT ? "<" : i == NB_RIGHT ? ">" : i == NB_SPACE ? "SPACE" :
-                   i == NB_DEL ? "DEL" : nm.num ? "ABC" : "123", T_INK, T_KEY);
+    for (i = 0; i < 5u; i++) {                         /* the black keys, by name: fat pills of the text's colour */
+        int32_t x = 9 + 45 * (int32_t)i, y = 102;
+        pl_pill(x, y, 42, 24, T_TEXT, T_BG);
+        pl_text_c(x + 21, y + 12, &AF_S, 0, i == NB_LEFT ? "<" : i == NB_RIGHT ? ">" : i == NB_SPACE ? "SPACE" :
+                  i == NB_DEL ? "DEL" : nm.num ? "ABC" : "123", T_BG, T_TEXT);
     }
-    cv_blit(0, LZ_GRAPH_Y);
-}
-static void nm_draw_foot(void)
-{
-    cv_begin(240, LZ_FOOT_H, T_BG);
-    cv_text(6, CRUMB_Y, &AF_X, nm.kind == NK_LYRIC ? "K3 DICE \xB7 OCT- CANCEL" :   /* (0.8.5: playing too) */
-            transport_busy() ? "STOP TO SAVE" :
-            "OCT- CANCEL", T_DIM);
-    cv_blit(0, LZ_FOOT_Y);
+    cv_blit(0, PL_MID_Y);
 }
 static void name_draw(void)
 {
@@ -450,21 +426,17 @@ static void name_draw(void)
     uint32_t sig = fnv(fnv(2166136261u, st, sizeof st), nm.s, sizeof nm.s) + ux.gen * 7919u +
                    (uint32_t)transport_busy() * 104729u;
     if (ui.force) {
-        const int16_t R[7][4] = {{0, LT_Y, 240, (int16_t)DLG_TAB_H}, {CARD_X(0), LZ_CARD_Y, CARD_W, LZ_CARD_H},
-                                 {CARD_X(1), LZ_CARD_Y, CARD_W, LZ_CARD_H}, {CARD_X(2), LZ_CARD_Y, CARD_W, LZ_CARD_H},
-                                 {CARD_X(3), LZ_CARD_Y, CARD_W, LZ_CARD_H}, {0, LZ_GRAPH_Y, 240, LZ_GRAPH_H},
-                                 {0, LZ_FOOT_Y, 240, LZ_FOOT_H}};
-        fill_around(R, 7);                             /* (0.8.5: the lens's layout, the dialogs' tabs; 0.9.0: round its
-                                                        * strips, not under them too) */
-        dlg_tabs(2u);
+        draw_frame();
         nm.sig = ~sig;
     }
-    draw_head();
+    pl_layer = 9;                                      /* (JIANT EAR) the playful header: NAME */
+    play_top();
+    pl_layer = 0;
     if (sig != nm.sig) {
         nm.sig = sig;
         nm_draw_field();
+        play_bot();
         nm_draw_panel();
-        nm_draw_foot();
     }
     if (ui.msg_t && !--ui.msg_t && ui.msg2[0]) {
         str_cpy(ui.msg, ui.msg2, sizeof ui.msg);

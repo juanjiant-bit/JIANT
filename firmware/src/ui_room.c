@@ -42,6 +42,10 @@ static uint32_t room_of(void)
                                                 [FAM_ARP] = RM_ARP, [FAM_SEQ] = RM_SEQ, [FAM_TRK] = RM_GLO};
     if (ui.menu)
         return RM_MENU;
+    if (ui.layer) {                                     /* a layer: its own room */
+        static const uint8_t LR[LAYER_N] = {RM_HOME, RM_FX, RM_GLO, RM_SCL, RM_EDIT, RM_SEQ, RM_ENV, RM_SAVE, RM_HOME};
+        return LR[ui.layer % LAYER_N];
+    }
     if (ui.home)
         return RM_HOME;
     if (cur_page()->fam == FAM_EDIT && trk_engp(TSEL) == &ENG_GRAIN)

@@ -948,14 +948,13 @@ static void seq_col(uint32_t dr, uint32_t i, int32_t *x, int32_t *w)
 static __attribute__((noinline)) void hold_banner(const char *nm, uint32_t k, int rec)
 {
     char b[12];
-    int32_t y = (int32_t)graph_h() / 2 - 26;
-    cv_rrect(14, y, 212, 52, 8, T_RAISE, cv_bg);
-    cv_text_in(14, y + 6, 212, large_face_has(nm) ? &AF_L : &AF_M, nm, T_ACCENT, T_RAISE);
+    int32_t y = 64 - 28;                                /* (JIANT EAR) a fat pill of the text's colour, its words in the ground's */
+    cv_rrect(14, y, 212, 56, 28, T_TEXT, cv_bg);
+    cv_text_in(14, y + 9, 212, large_face_has(nm) ? &AF_L : &AF_M, nm, T_BG, T_TEXT);
     str_cpy(b, key_black(k) ? "BLACK " : "KEY ", sizeof b);
     fmt_cat(b, (int32_t)key_place(k) + 1);
-    cv_text_in(14, y + 36, rec ? 150 : 212, &AF_S, b, T_TEXT, T_RAISE);
-    if (rec)
-        cv_text_in(150, y + 36, 60, &AF_S, "REC", T_REC, T_RAISE);
+    if (rec) str_cat(b, "  REC", sizeof b);
+    cv_text_in(14, y + 36, 212, &AF_S, b, ux_mix(T_TEXT, T_BG, 60), T_TEXT);
 }
 static uint32_t sfx_k;                                  /* (V10.8.9) the key sfx_key is (sfx_keys) */
 static uint8_t fx_hk;                                   /* (V10.8.9) the FX layer's key held + 1 (ui_layer.c draw_layer) */

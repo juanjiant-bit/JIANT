@@ -268,20 +268,20 @@ static __attribute__((noinline)) void menu_panel(void)
         while (r0 && r0 + rows > ((n + 3u) & ~3u)) r0 -= 4u;
         for (r = r0; r < n && r < r0 + rows; r++) {
             uint32_t row = f + r, in = r / 4u == menu_set();
-            int32_t h = menu_large() ? 32 : 16, y = 2 + (int32_t)(r - r0) * (h + 1);
+            int32_t h = menu_large() ? 31 : 15, y = (int32_t)(r - r0) * (h + 1);
             const aafont_t *font = menu_large() ? &AF_M : &AF_S;
             int32_t ty = menu_large() ? CAP_IN(M, h) : CAP_IN(S, h);
-            uint16_t bg = in ? T_TINT : T_RAISE;
-            cv_rect(8, y, 224, h, bg);
-            if (row == ui.menu_sel)
-                cv_rect(8, y, 3, h, T_ACCENT);
-            GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row name centred up/down");
-            cv_text_on(16, y + ty, font, str_nth(MI_NAME, row), T_TEXT, bg);
+            int sel = row == ui.menu_sel;
+            uint16_t bg = sel ? T_TEXT : T_BG, ink = sel ? T_BG : in ? T_TEXT : ux_mix(T_BG, T_TEXT, 50);
+            if (sel) pl_pill(6, y, 228, h, T_TEXT, T_BG);   /* (JIANT EAR) the row picked a pill */
+            cv_text_on(16, y + ty, font, str_nth(MI_NAME, row), ink, bg);
             menu_val(row, v);
-            cv_text_r(in ? 216 : 226, y + ty, font, v, T_TEXT, bg);
+            cv_text_r(in ? 210 : 226, y + ty, font, v, sel ? T_BG : in ? T_THEME : ink, bg);
             if (in) {
                 char kn[2] = {(char)('1' + r % 4u), 0};
-                cv_text(220, y + 2 - AF_X_CAP_Y, &AF_X, kn, T_THEME);
+                uint16_t kc = room_k[r % 4u];
+                pl_disc(PL_Q(222), PL_Q(y) + PL_Q(h) / 2, PL_Q(6), kc, 256, 0);
+                pl_text_c(222, y + h / 2, &AF_S, 0, kn, pl_ink(kc), kc);
             }
         }
         return;
@@ -448,6 +448,13 @@ static __attribute__((noinline)) void bt_cal_tick(void)
 }
 static uint32_t bt_prox_sig(void) { return ui.menu == 3 ? (bpc.on ? (fm1_ms - bpc.t0) / 100u * 67u : 0u) + (uint32_t)mod_prox * 31u + bp.raw * 977u + bp.w4[0] * 13u + bp.w4[1] * 17u + bp.w4[2] * 19u + bp.w4[3] * 23u + bp.src * 29u + bp.have * 37u + bp.seen * 41u + (bt_hw_rxdiag() >> 4) * 43u + bp.conn * 5u + BT_CAL[0] * 3u + BT_CAL[1] * 7u + BT_TUNE[0] * 11u + BT_TUNE[1] * 53u + BT_TUNE[2] * 59u : 0u; }
 
+static uint32_t pl_menu_tabs(const char **nm, const char **tab, uint32_t *lv)
+{
+    uint32_t k;
+    for (k = 0; k < MTAB_COUNT && k < 8u; k++) nm[k] = MTAB_NAME[k], tab[k] = 0;
+    *lv = menu_tab();
+    return k;
+}
 static __attribute__((noinline)) void draw_menu(void)
 {
     uint32_t sig;
@@ -457,7 +464,8 @@ static __attribute__((noinline)) void draw_menu(void)
           (ui.menu == 2 ? ui.menu_scroll * 48611u : 0u) +
           (ui.menu == 2 ? (song.cpu_q8 >> 3) * 7741u + load_diag.peak * 3329u + load_diag.late * 1931u +
                           load_diag.shed * 2671u + (audio_halves / 64u) * 4657u : 0u);   /* (0.6.19) ABOUT's AUDIO LOAD: live (NOW in ~3 % steps) */
-    draw_head();                                      /* (0.8.5: the pages' header, "MENU . DISPLAY") */
+    if (ui.menu != 1) draw_head();                    /* (JIANT EAR: the tabs' page the playful header, below) */
+    else { if (ui.force) draw_frame(); play_top(); }
     if (!ui.force && sig == ui.menu_sig)
         return;
     ui.menu_sig = sig;
@@ -485,29 +493,17 @@ static __attribute__((noinline)) void draw_menu(void)
         cv_blit(0, H_HEAD + MENU_DOC_H);
         return;
     }
-    if (ui.force) {                                    /* (0.9.0) round its tabs, cards, panel and footer, not under them */
-        int16_t R[7][4] = {{0, LT_Y, 240, (int16_t)LT_H}, {0, (int16_t)menu_py(), 240, LZ_GRAPH_H},
-                           {0, (int16_t)foot_y(), 240, (int16_t)foot_h()}};
-        uint32_t c;
-        for (c = 0; c < 4u; c++) {
-            R[3u + c][0] = (int16_t)CARD_X(c);
-            R[3u + c][1] = (int16_t)card_y();
-            R[3u + c][2] = CARD_W;
-            R[3u + c][3] = (int16_t)card_h();
-        }
-        fill_around((const int16_t (*)[4])R, 7);
-    }
-    draw_tabs();
+    pl_rec = 1;
     menu_cards();
-    cv_begin(240, LZ_GRAPH_H, T_BG);
-    cv_rect(4, 0, 232, LZ_GRAPH_H, T_SURF);
-    cv_bg = T_SURF;
+    pl_rec = 0;
+    cv_begin(240, PL_MID_H, T_BG);
+    cv_bg = T_BG;
     if (ui.menu == 3)
         bt_prox_panel(&AF_X, &AF_M, &AF_S);            /* (V10.14) */
     else
         menu_panel();
-    cv_blit(0, menu_py());
-    draw_foot();
+    cv_blit(0, PL_MID_Y);
+    play_bot();
 }
 static void enc_drop(void)                             /* knob turns nobody takes */
 {

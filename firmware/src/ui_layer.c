@@ -1119,21 +1119,21 @@ static uint32_t ly_keyname(uint32_t l, int blk, uint32_t p, char *nm)
 static uint16_t pk_fill(uint32_t st, int blk, int n, uint16_t *ink)
 {
     *ink = st == LS_DIM ? T_DIM : blk ? T_TEXT : T_TEXT;
-    if (st == LS_HELD) { *ink = T_INK; return T_ACCENT; }
-    if (st == LS_SEL || st == LS_WAIT) { *ink = T_INK; return st == LS_WAIT ? ux_mix(T_RAISE, T_THEME, 55) : T_THEME; }
-    if (st == LS_MUTE) { *ink = T_INK; return T_KEY; }
+    if (st == LS_HELD) { *ink = pl_ink(T_ACCENT); return T_ACCENT; }
+    if (st == LS_SEL || st == LS_WAIT) { uint16_t f = st == LS_WAIT ? ux_mix(T_BG, T_THEME, 55) : T_THEME; *ink = pl_ink(f); return f; }
+    if (st == LS_MUTE) { *ink = T_BG; return T_TEXT; }
     if (!n)
         return blk ? T_BG : ux_mix(T_BG, T_TEXT, 7);
     return blk ? ux_mix(T_BG, T_THEME, 34) : ux_mix(T_BG, T_TEXT, 17);
 }
 static void ly_piano(uint32_t l)
 {
-    int32_t h = (int32_t)graph_h() - 6, y = 3, bh = 54, i;
+    int32_t h = PL_MID_H - 8, y = 4, bh = 56, i;
     char nm[12], nt[2] = {0, 0};
     for (i = 0; i < 16; i++) {                          /* the white keys */
         int32_t x0 = 4 + i * 232 / 16, w = 4 + (i + 1) * 232 / 16 - x0 - 1;
         uint16_t ink, fill = pk_fill(ly_keyname(l, 0, (uint32_t)i, nm), 0, nm[0] != 0, &ink);
-        cv_rect(x0, y, w, h, fill);
+        cv_rrect(x0, y, w - 1, h, (w - 1) / 2, fill, T_BG);
         if (nm[0])
             cv_text_up(x0 + HALF_UP(w - AF_X_CAP_H) - AF_X_CAP_Y, y + h - 14, &AF_X, nm, ink, fill, h - 14 - bh - 6);
         nt[0] = W_NOTE[i];                              /* (its note, the letter) */
@@ -1143,8 +1143,8 @@ static void ly_piano(uint32_t l)
     for (i = 0; i < 11; i++) {                          /* the black keys over them */
         int32_t x0 = 4 + PK_BLK[i] * 232 / 16 - 5;
         uint16_t ink, fill = pk_fill(ly_keyname(l, 1, (uint32_t)i, nm), 1, nm[0] != 0, &ink);
-        cv_rect(x0 - 1, y, 12, bh + 1, T_BG);
-        cv_rect(x0, y, 10, bh, fill);
+        cv_rrect(x0 - 2, y - 2, 14, bh + 4, 7, T_BG, T_BG);
+        cv_rrect(x0, y, 10, bh, 5, fill == T_BG ? ux_mix(T_BG, T_TEXT, 30) : fill, T_BG);
         if (nm[0])
             cv_text_up(x0 + HALF_UP(10 - AF_X_CAP_H) - AF_X_CAP_Y, y + bh - 4, &AF_X, nm, fill == T_BG ? T_DIM : ink, fill, bh - 8);
     }
@@ -1155,7 +1155,7 @@ static __attribute__((noinline)) void ly_fx_cells(void)
 {
     static const uint8_t BK[12] = {0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0};   /* (from F: the black ones) */
     uint32_t k, pass, n, m = 0, wi, bi;
-    int32_t ch = ((int32_t)graph_h() - 6) / 7;
+    int32_t ch = (PL_MID_H - 2) / 7;
     char nm[12];
     for (pass = 0; pass < 2u; pass++)                   /* the effects four a row, then the tracks' mutes a row of six */
         for (k = 0, n = 0, wi = 0, bi = 0; k < 27u; k++) {
@@ -1169,7 +1169,7 @@ static __attribute__((noinline)) void ly_fx_cells(void)
             w = pass ? 36 : 56;
             x = 4 + (int32_t)(n % (pass ? 6u : 4u)) * (w + 2);
             y = 3 + (pass ? 6 : (int32_t)(n / 4u)) * ch;
-            cv_rrect(x, y, w, ch - 2, 3, fill, T_SURF);
+            cv_rrect(x, y, w, ch - 2, (ch - 2) / 2, fill, T_BG);
             cv_text_in(x, y + (ch - 2) / 2 - 4, w, &AF_X, pass ? nm + 5 : nm, ink, fill);
             n++; m += !pass;
         }
@@ -1598,7 +1598,9 @@ static __attribute__((noinline)) void draw_layer(void)
         ly_keyname(LAYER_FX, key_black(fx_hk - 1u), key_place(fx_hk - 1u), nm);
         if (nm[0]) bn_set(nm, fx_hk - 1u, 2);
     }
+    pl_rec = 1;
     layer_cards(l);
+    pl_rec = 0;
     if (l == LAYER_FX)
     {
         uint32_t s;
@@ -1630,26 +1632,17 @@ static __attribute__((noinline)) void draw_layer(void)
                (uint32_t)drum_track(TSEL) * 11u + up_gen * 101u;
     if (ui.force || sig != ui.layer_sig) {
         ui.layer_sig = sig;
-        cv_begin(240, graph_h(), T_BG);
-        cv_rrect(4, 0, 232, (int32_t)graph_h(), 6, T_SURF, T_BG);
-        cv_bg = T_SURF;
+        cv_begin(240, PL_MID_H, T_BG);
+        cv_bg = T_BG;
         if (l == LAYER_FX && !pk.edit) ly_fx_cells();   /* (V10.7.77, the owner) FX: the effects as cells, as before 0.8.9 */
-        else if (l == LAYER_SEQ) {                      /* (V10.8.52) SEQ EDIT: the roll (the lanes), the steps selected */
-            uint32_t lo, n, i, dr = (uint32_t)drum_track(TSEL), on = (uint32_t)seq_sel(TSEL, &lo, &n, tl_len(TSEL));
-            int32_t x, w;
-            if (dr) graph_grid(TSEL, T_THEME); else graph_roll(TSEL, 0);
-            for (i = 0; on && i < 16u; i++)
-                if (ui.bank * 16u + i >= lo && ui.bank * 16u + i < lo + n) {
-                    seq_col(dr, i, &x, &w);
-                    cv_rect(x, 0, w + 1, 3, T_ACCENT);
-                }
+        else if (l == LAYER_SEQ) {                      /* (JIANT EAR) SEQ EDIT: the steps as balls */
+            if (drum_track(TSEL)) pm_step(); else pm_note();
         } else ly_piano(l);                               /* MAP: the keyboard (V10.7.66: KNOBS / STATE gone) */
         if (l == LAYER_FX && !pk.edit && bn_on(2))      /* (V10.8.9, the owner) the punch-in held, large (V10.8.13: */
             hold_banner(bn_nm, bn_k, pfx_rec_ok());     /* 0.6 s after the key, never a latch's) */
-        cv_blit(0, graph_y());
+        cv_blit(0, PL_MID_Y);
     }
-    draw_tabs();                                        /* (0.8.5: MAP . KNOBS . STATE, the breadcrumb) */
-    draw_foot();
+    play_bot();                                         /* (JIANT EAR) the cards as the room's balls */
 }
 
 static void tl_take(const track_t *t);                 /* (V10.8.8: GLO > LIVE, ui_live.c, gone; its prototypes stay) */

@@ -923,3 +923,13 @@ página.
 - LFO MOD SEQ: dieciséis píldoras que se llenan; ARRANGE: las partes y sus filas.
 - Cualquier otra página muestra sus cuatro valores como filas (nombre, valor, píldora con pelota): ya no queda ningún
   gráfico del motor viejo.
+
+### 0.14 Menú, capas, avisos y NAME redondeados
+
+- Las capas (mantener FX, SCL, EDIT, GLO, SAVE, REC) toman el color de su sala, la cabecera nueva ("FX HOLD"),
+  las teclas del mapa como píldoras y sus cuatro valores como pelotas; SEQ muestra los pasos como pelotas.
+- MENU: cabecera nueva con sus pestañas en píldoras, la fila elegida en una píldora, el número de perilla en una
+  pelota de su color, y las cuatro pelotas abajo.
+- El cartel de una tecla de FX mantenida: una píldora gorda. Los avisos (¿BORRAR?): una tarjeta redonda con
+  botones píldora (NO / SÍ en el acento), sobre la página viva.
+- NAME: celdas redondeadas, grupos de letras y teclas especiales en píldoras, las pelotas abajo.
