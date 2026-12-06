@@ -14,7 +14,7 @@ static uint32_t trk_eng(const track_t *t) { return t->eng_req % NENGINES; }   /*
 static const engine_t *trk_engp(const track_t *t) { return ENGINES[trk_eng(t)]; }   /* .. its engine's table */
 /* (V10.8.10, the owner; JIANT BYTE's the same) each track its colour, fixed (not the palette's): T1 yellow, T2 orange, T3
  * red, T4 magenta, T5 violet, T6 blue; ink on it black (T1..T4), white (T5, T6) */
-static const uint16_t TRK_COL[6] = {0xFE87u, 0xFC45u, 0xF9C7u, 0xF9D6u, 0xA2FFu, 0x3C7Fu};
+static const uint16_t TRK_COL[6] = {0xFE83u, 0xF9E5u, 0xFC7Bu, 0x158Du, 0x5E5Fu, 0xBD1Fu};   /* (JIANT EAR: the look's) */
 #define trk_col(k) TRK_COL[(k) % 6u]
 #define trk_ink(k) ((k) % 6u >= 4u ? 0xFFFFu : 0x0000u)
 #define HUD_YE 0xEF8Bu                                  /* (V10.8.15, JIANT BYTE's HUD: the cursor yellow, the tags' blue) */
@@ -313,8 +313,8 @@ static int32_t ratio_d(const param_desc_t *d, int32_t v) { return ratio_of(d->mi
 #define H_FOOT 38
 /* (0.8.5) the lens pages (LENTE: SEQ, SAVE, FX) laid out as the approved mock-up: the header's rule at 22, the level
  * tabs 26..38, the cards 42..79 (38 tall), the panel 84..223, the footer one line 225..239 (a breadcrumb) */
-#define LT_Y 26                       /* the level tabs (ui_draw.c draw_tabs): three, x 4 + 78 l, 76 wide */
-#define LT_H 13
+#define LT_Y 27                       /* the level tabs (ui_draw.c draw_tabs): three, x 4 + 78 l, 76 wide */
+#define LT_H 17
 #define LZ_CARD_Y 42
 #define LZ_CARD_H 38
 #define LZ_GRAPH_Y 84
@@ -327,6 +327,12 @@ static int32_t ratio_d(const param_desc_t *d, int32_t v) { return ratio_of(d->mi
 #define LG_CARD_H 104
 #define LG_Y_GRAPH 136
 #define LG_H_GRAPH 62
+/* (JIANT EAR) the rooms' layout (ui_room.c): the header 0..24, the pill tabs 27..44, the panel 48..176, the four balls
+ * 176..240 over the four knobs; no footer */
+#define RM_GRAPH_Y 48
+#define RM_GRAPH_H 128
+#define RM_CARD_Y 176
+#define RM_CARD_H 64
 #define LZ_LG_Y_GRAPH 150                 /* (0.8.5) .. under a lens's tabs: the tall cards 42..146, the strip 150..212 */
 
 /* (0.9.5 .. V10.8.17) the teaching hints (EUCLID's, MUTATE's, AUTOMATION's, PUNCH LANE's, each at most twice ever, counted in
@@ -588,7 +594,7 @@ static int name_on(void);                       /* (ui_name.c) */
 static uint32_t large_kind(void)
 {
     uint32_t g;
-    if (!(ui_prefs & PREF_LARGE))
+    if (1)                                              /* (JIANT EAR: the balls, one size) */
         return LK_OFF;
     if (ui.layer || ui.menu || name_on())               /* (SEQ's, SAVE's and FX's lenses kept their short cards until
                                                          * V10.7.18: tall now, as HOME's and EDIT's, but for their list and
@@ -604,18 +610,12 @@ static uint32_t large_kind(void)
 }
 /* the geometry of the page shown: the cards' height, the panel's top and height. (0.8.5) A lens page (lz_on): the
  * mock-up's (LZ_*), under its level tabs; a layer's map over it: the usual layout */
-static uint32_t card_y(void) { return lz_on() ? LZ_CARD_Y : Y_LABEL; }
+static uint32_t card_y(void) { return RM_CARD_Y; }
 static uint32_t foot_y(void) { return lz_on() ? LZ_FOOT_Y : Y_FOOT; }
 static uint32_t foot_h(void) { return lz_on() ? LZ_FOOT_H : H_FOOT; }
-static uint32_t card_h(void) { return large_kind() == LK_TALL ? LG_CARD_H : lz_on() ? LZ_CARD_H : CARD_H; }
-static uint32_t graph_y(void)
-{
-    return large_kind() == LK_TALL ? (lz_on() ? LZ_LG_Y_GRAPH : LG_Y_GRAPH) : lz_on() ? LZ_GRAPH_Y : Y_GRAPH;
-}
-static uint32_t graph_h(void)
-{
-    return large_kind() == LK_TALL ? LG_H_GRAPH : lz_on() ? LZ_GRAPH_H : H_GRAPH;
-}
+static uint32_t card_h(void) { return RM_CARD_H; }
+static uint32_t graph_y(void) { return lz_on() ? RM_GRAPH_Y : H_HEAD + 4u; }
+static uint32_t graph_h(void) { return RM_CARD_Y - graph_y(); }
 static int face_has(const aafont_t *f, const char *s)   /* every glyph of s in a sparse face (L; V, the figures') */
 {
     for (; *s; s++)
@@ -2105,3 +2105,4 @@ static void split_edit(uint32_t slot,int32_t steps)
     split_cfg[f]=(uint8_t)clamp(split_value(f)+steps,lo[f],hi[f]);
     ui.force=1;
 }
+#include "ui_room.c"                              /* (JIANT EAR) the rooms: the playful look's colours */

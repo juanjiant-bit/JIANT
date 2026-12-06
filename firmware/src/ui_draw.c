@@ -13,6 +13,11 @@ static int name_on(void);                              /* NAME (ui_name.c) */
 static uint64_t lock_held(void);                       /* parameter locks: the steps held on STEP (ui_input.c) */
 static void name_draw(void);
 static void fill_around(const int16_t (*r)[4], uint32_t n);   /* (0.9.0) BG round a screen's strips */
+static uint8_t pl_rec;                                  /* (JIANT EAR) ui_play.c: the cards recorded, the bands drawn */
+static void pl_record(uint32_t c, const char *label, const char *val, const char *unit, int32_t ratio, int hot);
+static void play_top(void);
+static int play_mid(void);
+static void play_bot(void);
 
 /* --------------------------------------------------------- drawing --- */
 #define COL_W CARD_W                                  /* a card: 57 x 44 at x 3 + 59 c, y 28 */
@@ -409,15 +414,7 @@ static void draw_head(void)
  * (0.8.5, the mock-up's skin) the cards RAISE boxes: no dividers between them (LINE: its rules) */
 static void draw_frame(void)
 {
-    uint32_t i, ch = card_h(), gy = graph_y(), gh = graph_h(), cy = card_y(), fy = foot_y();   /* (MENU > LARGE: tall
-                                                         * cards, a strip; 0.8.5 a lens page: the mock-up's) */
-    lcd_fill(0, H_HEAD, 240, cy - H_HEAD, T_BG);
-    lcd_fill(0, cy + ch, 240, gy - cy - ch, T_BG);
-    lcd_fill(0, gy + gh, 240, fy - gy - gh, T_BG);
-    lcd_fill(0, cy, (uint32_t)CARD_X(0), ch, T_BG);
-    for (i = 0; i < 4u; i++)                            /* right of each card */
-        lcd_fill((uint32_t)(CARD_X(i) + CARD_W), cy, i < 3u ? (uint32_t)(CARD_X(i + 1u) - CARD_X(i) - CARD_W) :
-                 240u - (uint32_t)(CARD_X(i) + CARD_W), ch, T_BG);
+    lcd_fill(0, H_HEAD, 240, 240u - H_HEAD, T_BG);      /* (JIANT EAR) the room's ground under the header */
 }
 
 /* MOTION on the cards (#63: values that move on their own): the selected track's motion-driven parameters
@@ -622,6 +619,14 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
 {
     card_bip = (uint8_t)(ratio >= 0 && ratio == ratio_last.r && ratio_last.bip);   /* (its ratio from RATIO: bipolar?) */
     ratio_last.bip = 0;
+    if (pl_rec) {                                       /* (JIANT EAR) a ball's (ui_play.c) */
+        pl_record(c, label, val, unit, ratio, c == ui.hot_col && ui.hot_t);
+        fmt_named = 0;
+        card_mot_next = 0;
+        card_arm_next = card_free_next = 0;
+        card_curve_next = 0;
+        return;
+    }
     if (ui.layer && c < 4u) {
         ly_card[c].r = (int16_t)ratio;
         ly_card[c].b = card_bip;
@@ -1158,6 +1163,8 @@ static __attribute__((noinline)) int knob_line(char *s)
 }
 static void draw_foot(void)
 {
+    if (1)                                              /* (JIANT EAR) no footer: the balls say what turned */
+        return;
     char s[48], ti[20], kl[48];
     int kon = knob_line(kl);
     const track_t *t = TSEL;
@@ -2250,6 +2257,7 @@ static void ui_draw(void)
 {
     static uint8_t counting;
     ui.frame++;
+    room_apply();                                       /* (JIANT EAR) the room's colours (ui_room.c) */
     anim_sync();                                        /* (codex/anim) the animation's clock, the detail (ui.c) */
     if (counting != (uint8_t)seq_counting()) {          /* a count-in began or ended: the page drawn again after it */
         counting = (uint8_t)seq_counting();
@@ -2380,22 +2388,17 @@ static void ui_draw_body(uint32_t counting)
     if (ui.force)
         draw_frame();
     felucca_dbg.stage = 3;
-    draw_head();
-    felucca_dbg.stage = 4;
+    pl_rec = 1;                                         /* (JIANT EAR) the cards recorded: the balls (ui_play.c) */
     draw_columns();
+    pl_rec = 0;
+    felucca_dbg.stage = 4;
+    play_top();
     felucca_dbg.stage = 5;
-    draw_graph();
+    if (!play_mid())                                    /* the room's object, or the page's graph */
+        draw_graph();
+    play_bot();
     ui_timers();
     felucca_dbg.stage = 6;
-    if (pf_on)                                          /* (0.6.61) the page's name for a moment; (0.6.64) over the
-                                                         * footer, which says the same: the header, the cards and
-                                                         * the graph stay in sight */
-        page_flash_draw();
-    if (!pf_on)                                         /* (its end: the footer back at once) */
-        draw_foot();
-    if (lz_on())                                        /* (0.8.5) a lens page: the level's tabs on top */
-        draw_tabs();
     ui.force = 0;
 }
-
-
+#include "ui_play.c"                                    /* (JIANT EAR) the playful UI engine */

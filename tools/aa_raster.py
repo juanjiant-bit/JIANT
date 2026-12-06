@@ -19,11 +19,12 @@ uneven (text_spacing_test.py measures it).
 import os
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 
 def open_font(spec, px):
     """spec = "path[#index][@wght]" (a .ttc takes the face index, a variable font the weight); '~' is expanded."""
+    spec, _, rnd = spec.partition("~")
     spec, _, wght = spec.partition("@")
     path, _, idx = spec.partition("#")
     path = os.path.expanduser(path)
@@ -32,6 +33,10 @@ def open_font(spec, px):
     f = ImageFont.truetype(path, px, index=int(idx) if idx else 0, layout_engine=ImageFont.Layout.RAQM)
     if wght:
         f.set_variation_by_axes([float(wght)])
+    f.ear_round = None
+    if rnd:                                    # (JIANT EAR) "~R/T": the corners rounded: blurred by R em, cut at T of 255
+        r, _, th = rnd.partition("/")
+        f.ear_round = (float(r) * px, int(th or 128))
     return f
 
 
@@ -51,6 +56,9 @@ def render_cell(font, ch, size, ox, oy, features=None, anchor="ls"):
     """one character drawn at (ox, oy) on a size x size L image (anchor: baseline-left by default)."""
     img = Image.new("L", size, 0)
     ImageDraw.Draw(img).text((ox, oy), ch, font=font, fill=255, anchor=anchor, features=features)
+    if getattr(font, "ear_round", None):
+        r, th = font.ear_round
+        img = img.filter(ImageFilter.GaussianBlur(r)).point(lambda v: 255 if v >= th else 0)
     return img
 
 
