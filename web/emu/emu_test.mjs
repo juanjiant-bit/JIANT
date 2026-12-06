@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+// Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
 // The browser build (build/emu/felucca.wasm, web/emu/felucca_web.c) in Node, as the worklet runs it. After X0X's
 // tests/host/emu_test.mjs (charlesvestal/fm1-x0x, GPL-3.0).
 //   node web/emu/emu_test.mjs build/emu/felucca.wasm [NATIVE.f32]
@@ -126,7 +127,10 @@ check("FX held: its button and the effects' keys breathe, none lit; let go: lock
 
 // ---- a user preset saved from the panel, kept across a fresh instance
 const w0 = a.ex.web_flash_writes_count();
-a.tap(B.SAVE);
+a.tap(B.SAVE); // PROJECTS (V10.7.63: the song's pages HOME's, SAVE saves and loads)
+a.tap(B.SAVE); // USER
+a.tap(B.HOME);
+a.tap(B.SAVE); // arm SAVE on USER
 a.tap(B.OCTUP);
 a.tap(B.OCTUP);
 a.render(200);

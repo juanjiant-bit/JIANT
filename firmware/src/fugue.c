@@ -1,5 +1,5 @@
-/* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (JIANT 0.6.52) FUGUE (SEQ > FUGUE), after the Fugue Machine: three more playheads on each track, reading the same
  * steps as the sequencer, each with its RATE (OFF, 1/4 .. x4 of the track's), its DIRECTION (FWD, REV, PING, RND) and
  * its INTERVAL (-14 .. +14 degrees of the scale; a kit keeps its lanes): canons, counterpoint, phasing out of one
@@ -7,7 +7,7 @@
  * chance roll; no components, locks or ratchets (those are the sequencer's). The settings are the section's (fg_set,
  * project.c FUNC 'F' 'G'); the heads start with the transport and stop with it. Cost: a few operations a block a head */
 #define FG_HEADS 3u
-#define FG_NRATE 10u
+#define FG_NRATE 12u                                    /* (V10.27: 1/8 1/16 appended, a tester's) */
 typedef struct {
     uint8_t rate, dir;                                   /* 0 OFF .. FG_NRATE - 1; FWD REV PING RND */
     int8_t ivl;                                          /* degrees, -14 .. 14 */
@@ -20,9 +20,11 @@ typedef struct {
 } fg_head_t;
 static fg_set_t fg_set[NTRK][FG_HEADS];
 static fg_head_t fg_head[NTRK][FG_HEADS];
-static const uint8_t FG_NUM[FG_NRATE] = {0, 1, 1, 1, 2, 1, 3, 2, 3, 4}, FG_DEN[FG_NRATE] = {1, 4, 3, 2, 3, 1, 2, 1, 1, 1};
-static const char *const N_FGRATE[FG_NRATE] = {"OFF", "1/4", "1/3", "1/2", "2/3", "x1", "3/2", "x2", "x3", "x4"};
-static const char *const N_FGDIR[4] = {"FWD", "REV", "PING", "RND"};
+static const uint8_t FG_NUM[FG_NRATE] = {0, 1, 1, 1, 2, 1, 3, 2, 3, 4, 1, 1}, FG_DEN[FG_NRATE] = {1, 4, 3, 2, 3, 1, 2, 1, 1, 1, 8, 16};
+static const char N_FGRATE[] = "OFF\0" "1/4\0" "1/3\0" "1/2\0" "2/3\0" "x1\0" "3/2\0" "x2\0" "x3\0" "x4\0" "1/8\0" "1/16";   /* (V10.8.74:
+                                                         * packed, str_nth) */
+static const uint8_t FG_ORD[FG_NRATE] = {0, 11, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9};   /* (the knob: OFF, slowest first) */
+static const char N_FGDIR[] = "FWD\0" "REV\0" "PING\0" "RND";   /* (V10.8.74: packed) */
 enum { FG_FWD, FG_REV, FG_PING, FG_RND };
 
 static int fg_on(uint32_t ti)
@@ -84,12 +86,14 @@ static void fg_play(track_t *t, fg_head_t *h, const fg_set_t *f, uint32_t i, uin
     c = trk_chance(t, s);
     if (c < 100u && rng() % 100u >= c)
         return;
-    vel = (s->flags & SF_ACCENT) ? 127u : (s->vel ? s->vel : 96u);
+    vel = STEP_VEL(t, s);                                /* (VEL: the sound's share) */
     for (k = 0; k < s->n && k < 4u && !kit; k++) {
         int32_t x = s->note[k] + t->p[P_POFS];
         if (f->ivl)
             x = scale_steps(t, x, f->ivl);
-        h->note[h->n++] = (uint8_t)strn_note(t, (uint32_t)clamp(x, 0, 127));   /* (ALL TR, TRANSPOSE: seq.c) */
+        if (song.g[G_STRN])
+            x = scale_steps(t, x, song.g[G_STRN]);
+        h->note[h->n++] = (uint8_t)clamp(x, 0, 127);
     }
     for (k = 0; k < NLANE && h->n < 4u; k++)             /* (a kit: its lanes, as the step has them) */
         if ((s->hit >> k) & 1u)
@@ -99,6 +103,7 @@ static void fg_play(track_t *t, fg_head_t *h, const fg_set_t *f, uint32_t i, uin
     h->off = (uint32_t)((uint64_t)steplen * (uint32_t)clamp(t->p[P_SGATE], 1, 127) / 128u);
     if (h->off < CTL)
         h->off = CTL;
+    h->off += ev_off;                                    /* (ctl64: from the step's sample) */
 }
 /* once a block a track (seq_tick, after the sequencer): each head on */
 static __attribute__((noinline)) void fugue_tick(track_t *t, uint32_t n, uint32_t period, uint32_t len)
@@ -108,25 +113,32 @@ static __attribute__((noinline)) void fugue_tick(track_t *t, uint32_t n, uint32_
         const fg_set_t *f = &fg_set[ti][k];
         fg_head_t *h = &fg_head[ti][k];
         uint32_t steplen, guard;
-        if (h->n) {
-            if (h->off <= n)
-                fg_release(t, h);
-            else
-                h->off -= n;
-        }
-        if (!f->rate || f->rate >= FG_NRATE || !len)
-            continue;
+        if (f->rate && f->rate < FG_NRATE && len) {
         steplen = (uint32_t)((uint64_t)period * FG_DEN[f->rate] / FG_NUM[f->rate]);
         if (steplen < CTL)
             steplen = CTL;
-        if (h->pos == 0x7FFFFFFFu)                       /* (the start: its first step now) */
-            h->pos = steplen;
-        else
-            h->pos += n;
-        for (guard = 0; h->pos >= steplen && guard < 4u; guard++) {
-            h->pos -= steplen;
+        if (h->pos == 0x7FFFFFFFu) {                     /* (the start: its first step now) */
+            h->pos = 0;
             h->idx = (uint16_t)fg_next(h, f->dir, len);
             fg_play(t, h, f, h->idx, steplen);
+        } else {
+            h->pos += n;
+            for (guard = 0; h->pos >= steplen && guard < 4u; guard++) {
+                h->pos -= steplen;
+                ev_at(h->pos >= n ? 0u : n - h->pos);    /* (ctl64) each step at its sample */
+                h->idx = (uint16_t)fg_next(h, f->dir, len);
+                fg_play(t, h, f, h->idx, steplen);
+                ev_off = 0;
+            }
+        }
+        }
+        if (h->n) {                                      /* (ctl64) the gate's end, after the step: from its sample */
+            if (h->off <= n) {
+                ev_at(h->off);
+                fg_release(t, h);
+                ev_off = 0;
+            } else
+                h->off -= n;
         }
     }
 }

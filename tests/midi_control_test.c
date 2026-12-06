@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
  * End-to-end channel input and external-clock tests using the real queues,
  * UART parser, ownership model, sequencer, voice renderer and UI source. */
 #define UI_TEST_NO_MAIN 1
@@ -9,7 +8,7 @@ static void midi_test_reset(void)
 {
     ui_power_on();
     memset(midi_ch, 0, sizeof midi_ch); memset(midi_sel_on, 0, sizeof midi_sel_on);
-    memset(midi_owners, 0, sizeof midi_owners); memset(midi_bend_q8, 0, sizeof midi_bend_q8);
+    memset(midi_owners, 0, sizeof midi_owners); memset(&midi_map, 0, sizeof midi_map); memset(split_cfg, 0, sizeof split_cfg); memset(midi_bend_q8, 0, sizeof midi_bend_q8);
     memset(midi_bend_target, 0, sizeof midi_bend_target); memset(&midi_clock, 0, sizeof midi_clock);
     memset(&um, 0, sizeof um); memset(midi_in_source, 0, sizeof midi_in_source);
     mi_r = mi_w = 0; midi_in_overflow = 0; midi_beat_samples = 0;
@@ -289,8 +288,8 @@ static int cc_map_test(void)
     };
     int bad = 0, ok = 1; uint32_t i, e; int16_t before[P_COUNT];
     midi_test_reset();
-    bad += check("power-on parts: ANALOG, FM6, LOFI, DRUM", trk[0].eng_req == 0u && trk[1].eng_req == ENGI_FM6 &&
-                 trk[2].eng_req == 3u && trk[3].eng_req == ENGI_DRUM);
+    bad += check("power-on parts: ANALOG, FM6, ANALOG (V10.6h: LOFI PULSE LD's), DRUM", trk[0].eng_req == 0u && trk[1].eng_req == ENGI_FM6 &&
+                 trk[2].eng_req == 0u && trk[3].eng_req == ENGI_DRUM);
     for (i = 0; i < NELEM(COMMON); i++) {
         queued(0xB0, COMMON[i].cc, 127, 1);
         ok &= trk[0].p[COMMON[i].id] == TP[COMMON[i].id].max;
@@ -357,9 +356,121 @@ static int cc_map_test(void)
     bad += check("not armed: the CC is the new value, no event", trk[0].p[P_E4] == 77 && motion.count == 1u);
     return bad;
 }
+/* (V10.33) the clock steady: in, a whole BPM held through jitter and Bluetooth's bursts; out, each pulse at its own time */
+static int clock_steady_test(void)
+{
+    int bad = 0, ok = 1;
+    uint32_t i, seed = 12345u, changes = 0, last = 0, ms0 = 5000u;
+    clock_setup(1);
+    clock_packet(1, 0xFA, ms0);
+    for (i = 1; i < 24u * 16u; i++) {               /* 104 BPM, every pulse +-3 ms off */
+        uint32_t t = ms0 + (i * 60000u) / (104u * 24u);
+        seed = seed * 1103515245u + 12345u;
+        t = t + (seed >> 16) % 7u - 3u;
+        clock_packet(1, 0xF8, t);
+        events_block(CTL);
+        if (i >= 48u) { ok &= song.g[G_BPM] == 104; changes += last && song.g[G_BPM] != (int16_t)last; }
+        last = (uint32_t)song.g[G_BPM];
+    }
+    bad += check("V10.33 clock in: 104 BPM with +-3 ms on every pulse reads 104, held (no 103 / 105)", ok && !changes);
+    clock_setup(1);
+    clock_packet(1, 0xFA, ms0);
+    for (i = 1, ok = 1; i < 24u * 16u; i++) {       /* Bluetooth: the pulses arrive in bursts, a connection event (15 ms) */
+        uint32_t t = ms0 + (i * 60000u) / (104u * 24u);
+        clock_packet(1, 0xF8, t - t % 15u + 15u);
+        events_block(CTL);
+        if (i >= 72u) ok &= song.g[G_BPM] == 104;
+    }
+    bad += check("V10.33 clock in: in 15 ms bursts (Bluetooth), still 104", ok);
+    for (i = 24u * 16u, ok = 0; i < 24u * 24u; i++) {   /* the master to 128: followed within a couple of beats */
+        uint32_t t = ms0 + (24u * 16u * 60000u) / (104u * 24u) + ((i - 24u * 16u) * 60000u) / (128u * 24u);
+        clock_packet(1, 0xF8, t);
+        events_block(CTL);
+        if (i >= 24u * 16u + 72u) ok = song.g[G_BPM] == 128;
+    }
+    bad += check("V10.33 clock in: a new tempo (104 -> 128) followed within three beats", ok);
+    {   /* out: MIDI OUT CLOCK at 104, each pulse's tick a 24th of a beat after the one before (to 1/40 ms) */
+        uint32_t n = 0, prev = 0, worst = 0, first = 0, lastd = 0;
+        double want = 24000000.0 * 60.0 / 104.0 / 24.0;
+        midi_test_reset(); song.g[G_CLOCK] = 0; song.g[G_BPM] = 104;
+        mo_lvl = mo_last = MO_CLOCK; usb.config = 1; mo_r = mo_w;
+        for (i = 0; i < 4000u; i++) {
+            host_ticks = (uint32_t)((double)i * CTL * 24000000.0 / FS);
+            events_block(CTL);
+            while (mo_r != mo_w) {
+                uint32_t pkt = midi_out_q[mo_r % MQ], d = midi_out_due[mo_r % MQ];
+                mo_r++;
+                if ((pkt >> 8 & 0xFFu) != 0xF8u) continue;
+                if (n) { uint32_t gap = d - prev, err = (uint32_t)(gap > want ? gap - want : want - gap); worst = err > worst ? err : worst; }
+                else first = d;
+                prev = lastd = d;
+                n++;
+            }
+        }
+        ok = n > 100u && worst <= 600u && fabs((double)(lastd - first) / (n - 1u) - want) < want * 0.0002;
+        printf("   (out: %u pulses, worst gap error %u ticks of %.0f, mean %.1f)\n", n, worst, want, (double)(lastd - first) / (n - 1u));
+        bad += check("V10.33 clock out: 104 BPM, every pulse at its time (within 25 us), the mean exact", ok);
+    }
+    return bad;
+}
+static int split_test(void)
+{
+    int bad = 0;
+    midi_test_reset();
+    bad += check("SPLIT defaults OFF", !split_cfg[0]);
+    split_cfg[0]=1; split_cfg[2]=0; split_cfg[3]=1; split_cfg[4]=(uint8_t)-1; split_cfg[5]=1;
+    split_cfg[6]=9; split_cfg[7]=60;
+    queued(0x99,48,100,1); queued(0x99,72,100,1);
+    bad += check("MIDI split: channel 10 reaches independent tracks and octaves", mn_get(9,48)==1 && mn_get(9,72)==2 && midi_note_held(&trk[0],36) && midi_note_held(&trk[1],84));
+    queued(0xB9,64,127,1); queued(0x89,48,0,1); queued(0x89,72,0,1);
+    bad += check("MIDI split: sustain holds both zones", (mn_get(9,48)&8) && (mn_get(9,72)&8));
+    split_cfg[0]=0; split_cfg[2]=3; split_cfg[3]=2; split_cfg[4]=2; split_cfg[5]=0;
+    queued(0xB9,64,0,1);
+    bad += check("MIDI split: original notes release after settings change and split OFF", !mn_get(9,48) && !mn_get(9,72) && !midi_note_held(&trk[0],36) && !midi_note_held(&trk[1],84));
+    split_cfg[0]=1; split_cfg[6]=0; split_cfg[2]=0; split_cfg[3]=1; split_cfg[4]=(uint8_t)-4; split_cfg[5]=4;
+    queued(0x90,0,100,1); queued(0x90,12,100,1); queued(0x90,127,100,1);
+    bad += check("MIDI split: clamped notes retain separate owners", midi_mapped(0,0,0)==0 && midi_mapped(0,12,0)==0 && midi_note_held(&trk[1],127));
+    queued(0x80,0,0,1);
+    bad += check("MIDI split: first duplicate release retains the other owner", mn_get(0,12) && midi_note_held(&trk[0],0));
+    queued(0xB0,123,0,1);
+    bad += check("MIDI split: CC123 releases both zones", !midi_note_held(&trk[0],0) && !midi_note_held(&trk[1],127));
+    queued(0x90,48,100,1); queued(0x90,72,100,1); queued(0xB0,120,0,1);
+    bad += check("MIDI split: CC120 clears both zones and ownership", !midi_owners[0] && !midi_owners[1] && !midi_note_held(&trk[0],0) && !midi_note_held(&trk[1],120));
+    split_cfg[4]=0; split_cfg[5]=0;
+    song.sel=2; midi_bend_target[2]=0;
+    queued(0xE0,127,127,1);
+    bad += check("MIDI split: bend reaches both configured zones, not an unrelated selected track", midi_bend_target[0]==512 && midi_bend_target[1]==512 && !midi_bend_target[2]);
+    queued(0xB0,1,91,1);queued(0xD0,73,0,1);
+    bad += check("MIDI split: wheel and aftertouch reach both zones only", trk[0].mw==91 && trk[1].mw==91 && trk[0].at==73 && trk[1].at==73 && !trk[2].mw && !trk[2].at);
+    midi_test_reset();
+    split_cfg[0]=1;split_cfg[3]=1;split_cfg[4]=split_cfg[5]=1;
+    for(uint32_t n=1;n<=100;n++) queued(0x90,n,100,1);
+    split_cfg[6]=1;
+    for(uint32_t n=1;n<=29;n++) queued(0x91,n,100,1);
+    bad += check("MIDI split: remap capacity refuses extra presses without corrupting owners", midi_map.n==128 && !mn_get(1,29));
+    queued(0x80,1,0,1);queued(0x91,29,100,1);
+    bad += check("MIDI split: a released remap is reused safely", midi_map.n==128 && mn_get(1,29));
+    queued(0xB0,123,0,1);queued(0xB1,123,0,1);
+    bad += check("MIDI split: all bounded remaps release after channel changes", !midi_map.n && !midi_owners[0] && !midi_owners[1]);
+    midi_test_reset();
+    split_cfg[0]=1;split_cfg[2]=0;split_cfg[3]=1;split_cfg[4]=(uint8_t)-1;split_cfg[5]=1;
+    scn_on=1; /* split has priority over SCENE for normal keyboard notes */
+    fm1_in.notes=(1u<<7)|(1u<<19); events_block(CTL);
+    bad += check("physical split: independent tracks, octaves, SCENE priority", kb_trk[7]==0 && kb_trk[19]==1 && kb_note[7]==48 && kb_note[19]==84 && !scn_keys);
+    split_cfg[2]=2; split_cfg[3]=3; split_cfg[4]=2; split_cfg[0]=0;
+    fm1_in.notes=0;events_block(CTL);
+    bad += check("physical split: changing split keeps original note-off ownership", !kb_on[7] && !kb_on[19]);
+    scn_on=0;
+    for(uint32_t i=0;i<NPAGES;i++) if(PAGES[i].graph==GR_SPLIT) {ui.home=0;ui.page=i;break;}
+    edit_param(0,1);edit_param(1,1);edit_param(2,1);edit_param(3,1);
+    bad += check("split page knobs configure ON, tracks and physical cut", split_cfg[0]==1 && split_cfg[2]==3 && split_cfg[3]==4 && split_cut(0)==14);
+    midi_test_reset();
+    return bad;
+}
 int main(void)
 {
-    int bad = controls_test() + sustain_test() + ownership_test() + clock_test(1) + clock_test(2) + clock_arp_and_boundaries() +
-              arp_ext_stop_test() + usb_burst_test() + route_test() + cc_map_test();
+    int bad = split_test() + controls_test() + sustain_test() + ownership_test() + clock_test(1) + clock_test(2) + clock_arp_and_boundaries() +
+              arp_ext_stop_test() + usb_burst_test() + route_test() + cc_map_test() + clock_steady_test();
     printf("%s\n", bad ? "MIDI CONTROL/CLOCK TEST FAILED" : "MIDI control/clock integration tests passed"); return bad != 0;
 }
+

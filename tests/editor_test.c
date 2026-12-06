@@ -8,12 +8,13 @@ static unsigned char host_flash[0x2000];                 /* fl_erase4k / fl_writ
 #define FELUCCA_FLASH 0
 #define FELUCCA_VERSION "TEST"
 #define FELUCCA_CDC 1                                    /* (as the firmware: MENU > USB SERIAL switches the console) */
+#define HOST_SEG_HOOK 1                                  /* core.h host_seg_gone: the segments missing (seg_gone) */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
 
 static uint32_t host_progress = 1, host_erases, host_writes;
-static uint8_t host_wire[1u << 20];   /* (the screen mirror's test: a whole screen of frames) */
+static uint8_t host_wire[4096];
 static uint32_t host_wire_n;
 static void host_drain(void)
 {
@@ -35,6 +36,8 @@ static void fm1_irq_off(void) {}
 static void fm1_irq_on(void) {}
 static int32_t fm1_enc_take(uint32_t e) { (void)e; return 0; }
 static void lcd_sync(void) {}
+static uint32_t fl_jedec_id;                    /* (V10.8.63: lcd.c, MENU > PANEL) */
+static void lcd_panel_apply(uint32_t b, uint32_t boot) { (void)b; (void)boot; }
 static void lcd_power(uint32_t s) { (void)s; }   /* (MENU > SCREEN OFF: lcd.c) */
 static void lcd_wake_now(void) {}
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
@@ -59,13 +62,55 @@ static int fl_write(uint32_t off, const void *p, uint32_t n)
 {
     memcpy(host_flash_ptr(off), p, n); host_writes++; return 0;
 }
-static int st_read(uint32_t off, void *p, uint32_t n) { (void)off; (void)p; (void)n; return -1; }
-static int st_prog(uint32_t off, const void *p, uint32_t n) { (void)off; (void)p; (void)n; return -1; }
-static int st_erase(uint32_t off) { (void)off; return -1; }
+/* (WAVE, 1.7) 0xD0000..0xD7FFF, the user wavetables (editor_wt.c): a NOR of its own (a program clears bits, an erase
+ * sets a sector's to 1); host_wt_cut erases and programs left before the power goes (-1 never; 0: each fails, nothing
+ * written, as the device stopped there: tests/wt_store_test.c then boots again; host_wt: hostsim.c, eng_wave.c reads
+ * it) */
+static int32_t host_wt_cut = -1;
+static uint32_t host_wt_ops;
+static int host_wt_in(uint32_t off, uint32_t n) { return off >= 0xD0000u && off < 0xD8000u && n <= 0xD8000u - off; }
+static int host_wt_go(void)
+{
+    if (!host_wt_cut) return 0;
+    if (host_wt_cut > 0) host_wt_cut--;
+    host_wt_ops++;
+    return 1;
+}
+static uint32_t irq_save(void) { return 0; }
+static void irq_restore(uint32_t f) { (void)f; }
+static int st_read(uint32_t off, void *p, uint32_t n)   /* (V10.10: the stock VM's 12 KB, a pattern; else none) */
+{
+    uint32_t i;
+    if (host_wt_in(off, n)) { memcpy(p, host_wt + (off - 0xD0000u), n); return 0; }
+    if (off < 0xE7000u || off + n > 0xEA000u) return -1;
+    for (i = 0; i < n; i++) ((uint8_t *)p)[i] = (uint8_t)((off + i) * 7u ^ (off + i) >> 8);
+    return 0;
+}
+static int st_prog(uint32_t off, const void *p, uint32_t n)
+{
+    uint32_t i;
+    if (!host_wt_in(off, n) || !host_wt_go()) return -1;
+    for (i = 0; i < n; i++) host_wt[off - 0xD0000u + i] &= ((const uint8_t *)p)[i];
+    return 0;
+}
+static int st_erase(uint32_t off)
+{
+    if (!host_wt_in(off, 4096u) || (off & 4095u) || !host_wt_go()) return -1;
+    memset(host_wt + (off - 0xD0000u), 0xFF, 4096u);
+    return 0;
+}
 #include "../firmware/src/storage.c"
-#define SCR_HAS_LCD 1                                    /* (the screen mirror: lcd.c's hook, called by screen_mirror) */
-static uint8_t scr_on;
 #include "../firmware/src/editor.c"
+/* (V10.8.33) the UI push (43) names the page through ui_lens.c, which asks these (gen_track.c, ui_name.c, gen.c: not
+ * in this harness): the plain answers */
+static int trackgen_ok(const track_t *t) { (void)t; return 0; }
+static int name_on(void) { return 0; }
+static uint32_t gen_page(void) { return 0; }
+/* (V10.40) editor.c calls ui_input.c's excite_turn (a WAVE / EXCITE whose knobs change meaning); ui_input.c is not
+ * part of this test: the knob's value is what the protocol tests check, not the panel's follow-up */
+#ifndef EDITOR_TEST_NO_MAIN                              /* (V10.7.2: the files built on this one stub it themselves) */
+static void excite_turn(track_t *t, const int16_t *vp, int32_t old) { (void)t; (void)vp; (void)old; }
+#endif
 
 static int check(const char *what, int ok)
 {
@@ -143,14 +188,14 @@ static int motion_locks(void)
     return bad;
 }
 
-/* (ports/) a big CPU's build answers with two more tags before 'Y' ('D' 1 board, 'H' 2 caps slots): host_power below */
-#define ED_TEST_HX (FELUCCA_HOST_POWER ? 7u : 0u)
 static int preferences(void)
 {
     int bad = 0;
     uint8_t a[4] = {0, 7, 0, 0};
     reset();
-    uint32_t n = request(ED_INFO, a, 0), n0 = n - 6u - ED_TEST_HX;   /* (0.8.5: the 'O' tag, the DRUM lane modes, then 'Y' last, LYRIC) */
+    uint32_t n = request(ED_INFO, a, 0), n0 = n - 13u;   /* (0.8.5: the 'O' tag, the DRUM lane modes, (1.3) 'X' the
+                                                          * Bluetooth segment, (1.0) 'C' the protocol's version, then
+                                                          * 'Y' last, LYRIC) */
     bad += check("INFO explicitly tags display capabilities after SONG without changing command 33",
         ED_SONG == 33 && ED_UI_STATE == 34 && ED_FAV_SET == 38 &&
         host_wire[n0 - 37] == CHAIN_ROWS && host_wire[n0 - 36] == 0x55 &&
@@ -162,18 +207,23 @@ static int preferences(void)
         host_wire[n0 - 23] == 0 &&                        /* (no bank since 1.0.3) */
         host_wire[n0 - 22] == 0x53 && host_wire[n0 - 21] == 1 && host_wire[n0 - 20] == 3 &&
         host_wire[n0 - 19] == 0x50 && host_wire[n0 - 18] == 1 && host_wire[n0 - 17] == 3 &&   /* FM6 v2: no bank, preset patches */
-        host_wire[n0 - 16] == 0x4E && host_wire[n0 - 15] == 1 && host_wire[n0 - 14] == 25 &&   /* MENU settings: 25 items (0.6.72: MIDI OUT; 0.8.9 SKIN; 0.9.7 SCOPE; 0.9.12 CPU, CPU CLOCK) */
+        host_wire[n0 - 16] == 0x4E && host_wire[n0 - 15] == 1 && host_wire[n0 - 14] == 33 &&   /* MENU settings: 33 items (V10.7.81 PRESETS; V10.7.60 HELP; V10.6z4 OCT BEND; 6ba2f5e VELOCITY,
+                                                                                             * VEL MIN, AFTERTOUCH, VEL LEARN); 26 (0.6.72: MIDI OUT; 0.8.9 SKIN; 0.9.7 SCOPE;
+                                                                                             * 0.9.9-stab CPU CLOCK; p1 CPU CORES, MIDI MAP) */
         host_wire[n0 - 13] == 0x52 && host_wire[n0 - 12] == 1 && host_wire[n0 - 11] == 4 &&   /* RATCH */
         host_wire[n0 - 10] == 0x4C && host_wire[n0 - 9] == 1 && host_wire[n0 - 8] == 1 &&   /* 1.1 parameter locks */
         host_wire[n0 - 7] == 0x56 && host_wire[n0 - 6] == 1 && host_wire[n0 - 5] == 32 &&   /* (0.6.11) FM6 voice bank */
         host_wire[n0 - 4] == 0x4A && host_wire[n0 - 3] == 1 && host_wire[n0 - 2] == 1 &&   /* (0.6.62) JIANT: the installer */
-        host_wire[n0 - 1] == 0x4F && host_wire[n0] == 1 && host_wire[n0 + 1] == LM_N &&   /* (0.8.5) DRUM lane modes */
+        host_wire[n - 14] == 0x4F && host_wire[n - 13] == 1 && host_wire[n - 12] == LM_N &&   /* (0.8.5) DRUM lane modes */
+        host_wire[n - 11] == 0x58 && host_wire[n - 10] == 1 && host_wire[n - 9] == 1 &&   /* (1.3) the segment: this build's */
+        host_wire[n - 8] == 0x43 && host_wire[n - 7] == 2 && host_wire[n - 6] == ED_PROTO_MAJOR &&   /* (1.0) 'C' */
         host_wire[n - 4] == 0x59 && host_wire[n - 3] == 1 && host_wire[n - 2] == LYR_LEN - 1u);   /* (0.8.5) LYRIC, 63 */
+    a[1] = 5;                                          /* (HUESO) */
     request(ED_UI_SET, a, 2);
     bad += check("UI_SET updates the actual palette and reports RAM-only saving",
-        host_wire[5] == 3 && settings.palette == 7 && T_BG == UI_PALETTES[7].bg);
+        host_wire[5] == 3 && settings.palette == 5 && T_BG == UI_PALETTES[5].c[0] && T_TEXT == UI_PALETTES[5].c[2]);
     a[1] = NPALETTES; request(ED_UI_SET, a, 2);
-    bad += check("out-of-range palette leaves the display unchanged", host_wire[5] == 1 && settings.palette == 7);
+    bad += check("out-of-range palette leaves the display unchanged", host_wire[5] == 1 && settings.palette == 5);
     a[0] = 1; a[1] = 1; request(ED_UI_SET, a, 2);
     bad += check("the retired font weight is not supported (rc 2), UI_STATE says 127",
         host_wire[5] == 2 && host_wire[8] == 9 && host_wire[10] == 127);
@@ -201,6 +251,27 @@ static int preferences(void)
 
 /* (0.8.5) LYRIC (39): a track's lyric, read and written; ASCII kept, control bytes as spaces, cut at 63 (rc 1); a
  * project's capture / restore carries it (the runtime's FUNC 'L' 'Y' block) */
+static int vm_read(void)
+{   /* (V10.10) VM_READ (80): 256 B of 0xE7000 + 256 x i as nibbles, i < 48 only; nothing else of the flash */
+    int bad = 0, ok = 1;
+    uint8_t a[2];
+    uint32_t n, k;
+    reset();
+    a[0] = 16;                                          /* 0xE8000 */
+    n = request(ED_VM_READ, a, 1);
+    ok = n == 5u + 1u + 512u + 1u && host_wire[4] == ED_VM_READ && host_wire[5] == 16u;
+    for (k = 0; ok && k < 256u; k++) {
+        uint32_t off = 0xE8000u + k;
+        ok &= (uint8_t)(host_wire[6 + 2 * k] << 4 | host_wire[7 + 2 * k]) == (uint8_t)(off * 7u ^ off >> 8);
+    }
+    a[0] = 48;
+    n = request(ED_VM_READ, a, 1);
+    ok &= n == 7u && host_wire[5] == 127u;              /* (past the area: refused) */
+    a[0] = 0; a[1] = 0;
+    ok &= request(ED_VM_READ, a, 2) == 7u && host_wire[5] == 127u;
+    bad += check("VM_READ: the stock VM 256 B at a time as nibbles, past 0xE9FFF refused", ok);
+    return bad;
+}
 static int lyric_protocol(void)
 {
     int bad = 0;
@@ -806,17 +877,17 @@ static uint32_t menu_set(uint32_t id, int32_t v)            /* -> rc; host_wire[
 static int menu_protocol(void)
 {
     static const char *const WANT[20][2] = {
-        {"COLOR", 0}, {"STYLE", "FLAT,LINE"}, {"LARGE", "OFF,ON"}, {"ANIMATION", "ON,OFF"}, {"LED GLOW", "OFF,LOW,HIGH,INVERT"},
-        {"HOLD TIME", "0.3 s,0.4 s,0.5 s,0.6 s"}, {"KNOB SPEEDUP", "ON,OFF"}, {"FX LATCH", "OFF,ON"}, {"BPM LOCK", "OFF,ON"},
-        {"SPEAKER EQ", "FLAT,LOWCUT,BASS+"}, {"USB LEVEL", "MASTER,FIXED,-6 dB,-12 dB,-18 dB,-24 dB"}, {"USB AUDIO", "CONSOLE,STEREO,STEMS,IN+OUT,STEMS+IN"},
+        {"COLOR", 0}, {"STYLE", "FLAT"} /* (retired with LINE: FLAT alone) */, {"LARGE", "OFF,ON"}, {"ANIM", "ON,OFF"}, {"LEDS", "OFF,DIM LO,DIM HI,INV"},
+        {"HOLD", "0.3 s,0.4 s,0.5 s,0.6 s"}, {"KNOB ACCEL", "ON,OFF"}, {"FX LATCH", "OFF,ON"}, {"BPM LOCK", "OFF,ON"},
+        {"SPEAKER EQ", "FLAT,LOWCUT,BASS+"}, {"USB LEVEL", "MASTER,FIXED,-6 dB,-12 dB,-18 dB,-24 dB"}, {"USB", "CONSOLE,STEREO,STEMS,IN+OUT,STEMS+IN"},
         {"CLICK", "OFF,REC,ON"}, {"CLICK LEVEL", "LOW,MID,HIGH"}, {"COUNT-IN", "OFF,1 BAR,2 BARS"},   /* (1.1: appended) */
         {"RESTORE LAST", "OFF,ON"}, {"SCALE LEDS", "OFF,ON"},                                        /* (1.2) */
-        {"SCREEN SLEEP", "NEVER,5 MIN,15 MIN,30 MIN,60 MIN"}, {"TRACKS", "4,6"},   /* (0.6.18) */
+        {"SCREEN OFF", "NEVER,5 MIN,15 MIN,30 MIN,60 MIN"}, {"TRACKS", "4,6"},   /* (0.6.18) */
         {"LOAD", "ECO,LITE,FULL"}};                                                                 /* (0.6.30) */
     static const int32_t DEF[20] = {-1, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 2};   /* (COLOR: the default palette) */
-    static const uint8_t TAB[20] = {0, 0, 0, 0, 0, 4, 4, 4, 1, 1, 3, 3, 1, 1, 1, 4, 0, 0, 1, 1};      /* (0.9.18) SCREEN AUDIO MIDI
-                                                         * USB SYSTEM (until 0.9.17 DISPLAY CONTROL AUDIO MIDI SYSTEM) */
-    static const char *const TABN[5] = {"SCREEN", "AUDIO", "MIDI", "USB", "SYSTEM"};
+    static const uint8_t TAB[20] = {0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 2, 2, 2, 3, 1, 0, 2, 2};      /* DISPLAY CONTROL AUDIO SYSTEM
+                                                         * (p1: LOAD, 19, in AUDIO) */
+    static const char *const TABN[4] = {"DISPLAY", "CONTROL", "AUDIO", "SYSTEM"};
     int bad = 0, ok = 1;
     uint32_t i, k, n;
     menu_item_t it;
@@ -846,35 +917,52 @@ static int menu_protocol(void)
     }
     if (jf) { fprintf(jf, "]\n"); fclose(jf); }
     bad += check("MENU_DESC: 18 items (1.0.4's 12 in the menu's order, then 1.1's CLICK, CLICK LEVEL, COUNT-IN, 1.2's RESTORE LAST, SCALE LEDS, SCREEN OFF), ids 0..17, names, defaults", ok);
-    bad += check("MENU_DESC (1.0.5): after the names each item's tab, index and name (0.9.18: SCREEN AUDIO MIDI USB SYSTEM)", ok);
+    bad += check("MENU_DESC (1.0.5): after the names each item's tab, index and name (DISPLAY CONTROL AUDIO SYSTEM)", ok);
     {   /* an older editor reads the names and stops: the tab is past them, nothing it reads moved */
         uint32_t m = menu_desc(4, &it), p = 14, q;
         for (q = 0; q < 1u + it.nnames; q++) { while (host_wire[p]) p++; p++; }   /* name, the names */
-        ok = m > 10u && host_wire[p] == 0 && !strcmp((const char *)host_wire + p + 1, "SCREEN") &&
-             p + 1u + 7u == m + 6u - 1u;
+        ok = m > 10u && host_wire[p] == 0 && !strcmp((const char *)host_wire + p + 1, "DISPLAY") &&
+             p + 1u + 8u == m + 6u - 1u;
         bad += check("MENU_DESC: the tab comes after every byte of the 1.0.4 reply (older editors ignore it)", ok);
     }
     ok = 1;
-    for (i = 0; i < 25u; i++) {
+    for (i = 0; i < 23u; i++) {
         menu_desc(i, &it);
         ok &= strcmp(it.name, "CALIBRATION") && strcmp(it.name, "ABOUT");
         if (i == 20u) ok &= !strcmp(it.name, "MIDI OUT") && it.id == 20;   /* (0.6.72) */
     }
     menu_desc(21, &it);
-    ok &= !strcmp(it.name, "SKIN") && it.id == 21 && it.tab == 0 && it.value == 1 && it.max == 2 &&   /* (0.8.9) DISPLAY; (0.9.7)
-                                                         * AIR first: COLORS (the tests' settings) at 1; 0.9.17: no BOTTOM */
-          !strcmp(it.names[0], "AIR") && !strcmp(it.names[1], "COLORS") && !strcmp(it.names[2], "HUD");
+    ok &= !strcmp(it.name, "SKIN") && it.id == 21 && it.tab == 0 && it.value == 0 && it.max == 0 &&   /* (0.8.9) DISPLAY;
+                                                         * retired V10.7.23: COLORS alone, as STYLE's FLAT */
+          !strcmp(it.names[0], "COLORS");
     menu_desc(22, &it);                                   /* (0.9.7) SCOPE, a row of DISPLAY: OFF (the default) ON */
     ok &= !strcmp(it.name, "SCOPE") && it.id == 22 && it.tab == 0 && it.value == 0 && it.max == 1 && !strcmp(it.names[0], "OFF") &&
           !strcmp(it.names[1], "ON");
-    menu_desc(23, &it);                                   /* (0.9.12) CPU, CPU CLOCK, rows of SYSTEM (tab 4 since MIDI) */
-    ok &= !strcmp(it.name, "CPU CORES") && it.id == 23 && it.tab == 4 && it.max == 1 && !strcmp(it.names[0], "1 CORE") &&
-          !strcmp(it.names[1], "2 CORES");
-    menu_desc(24, &it);
-    ok &= !strcmp(it.name, "CPU CLOCK") && it.id == 24 && it.tab == 4 && it.max == 1 && !strcmp(it.names[0], "360 MHZ") &&
-          !strcmp(it.names[1], "320 MHZ");
-    n = menu_desc(25, &it);
-    ok &= n == 2u && it.index == 25 && it.id == 127;
+    menu_desc(23, &it);                                   /* (0.9.9-stab) CPU CLOCK, a row of SYSTEM: 360 MHZ (the default) 320 MHZ,
+                                                           * id 24 as 0.9.12's (23, its CPU CORES, is not on this line) */
+    ok &= !strcmp(it.name, "CPU CLOCK") && it.id == 24 && it.tab == 3 && it.value == 0 && it.max == 1 &&
+          !strcmp(it.names[0], "360 MHZ") && !strcmp(it.names[1], "320 MHZ");
+    menu_desc(24, &it);                                   /* (p1, main 0.9.12) CPU CORES, a row of SYSTEM: 2 CORES (the default)
+                                                           * or 1 CORE, id 23 as main's */
+    ok &= !strcmp(it.name, "CPU CORES") && it.id == 23 && it.tab == 3 && it.value == 1 && it.max == 1 &&
+          !strcmp(it.names[0], "1 CORE") && !strcmp(it.names[1], "2 CORES");
+    menu_desc(25, &it);                                   /* (p1) MIDI MAP, a row of CONTROL: FACTORY (the default) CUSTOM ADD CUSTOM */
+    ok &= !strcmp(it.name, "MIDI MAP") && it.id == 25 && it.tab == 1 && it.value == 0 && it.max == 2 &&
+          !strcmp(it.names[0], "FACTORY") && !strcmp(it.names[1], "CUSTOM ADD") && !strcmp(it.names[2], "CUSTOM");
+    {   /* (V10.6z4) OCT BEND, AUDIO; (6ba2f5e, V10.6z7) VELOCITY VEL MIN AFTERTOUCH VEL LEARN, CONTROL: ids 26..30 */
+        static const char *const NM[5] = {"OCT BEND", "VELOCITY", "VEL MIN", "AFTERTOUCH", "VEL LEARN"};
+        uint32_t q;
+        for (q = 0; q < 5u; q++) {
+            menu_desc(26u + q, &it);
+            ok &= !strcmp(it.name, NM[q]) && it.id == 26u + q && it.tab == (q ? 1u : 2u);
+        }
+    }
+    menu_desc(31, &it);                                 /* (V10.7.60) HELP, DISPLAY: id 31 */
+    ok &= !strcmp(it.name, "HELP") && it.id == 31u && it.tab == 0u;
+    menu_desc(32, &it);                                 /* (V10.7.81) PRESETS SCROLL / MENU, DISPLAY: id 32 */
+    ok &= !strcmp(it.name, "PRESETS") && it.id == 32u && it.tab == 0u;
+    n = menu_desc(33, &it);
+    ok &= n == 2u && it.index == 33 && it.id == 127;
     n = menu_desc(127, &it);
     bad += check("MENU_DESC: no CALIBRATION / ABOUT; an index past the list answers index, 127 (no item)",
                  ok && n == 2u && it.index == 127 && it.id == 127);
@@ -889,8 +977,8 @@ static int menu_protocol(void)
     reset();
     ui.force = 0;
     ok = menu_set(0, 2) == 3 && host_wire[6] == 0 && ed_rv(host_wire + 7) == 2 && settings.palette == 2u &&
-         T_BG == UI_PALETTES[2].bg && ui.force;
-    ok &= menu_set(1, 1) == 3 && ui_style == ST_LINE;
+         T_BG == UI_PALETTES[2].c[0] && ui.force;
+    ok &= menu_set(1, 1) == 0 && host_wire[6] == 1 && ed_rv(host_wire + 7) == 0;   /* (STYLE, retired: FLAT whatever is asked) */
     ok &= menu_set(2, 1) == 3 && (ui_prefs & PREF_LARGE);
     ok &= menu_set(3, 1) == 3 && (ui_prefs & PREF_ANIM_OFF);
     ok &= menu_set(4, 0) == 3 && settings_leds == LEDS_OFF && menu_set(4, 1) == 3 && settings_leds == LEDS_DIM_LO;
@@ -910,13 +998,13 @@ static int menu_protocol(void)
     ok &= menu_set(18, 1) == 3 && (ui_rec_prefs & 0x80u);   /* TRACKS 6 (0.6.18; rp_apply: the next frame) */
     ok &= menu_set(19, 0) == 3 && ui_load == 2u && sys_load == LOAD_ECO;   /* LOAD ECO (0.6.30) */
     for (i = 0; i < 20u; i++) {                         /* MENU_DESC reads them back */
-        static const int32_t SET[20] = {2, 1, 1, 1, 1, 3, 1, 1, 1, 2, 1, 0, 2, 0, 2, 1, 1, 2, 1, 0};
+        static const int32_t SET[20] = {2, 0 /* (STYLE, retired: FLAT) */, 1, 1, 1, 3, 1, 1, 1, 2, 1, 0, 2, 0, 2, 1, 1, 2, 1, 0};
         menu_desc(i, &it);
         ok &= it.value == SET[i];
     }
     bad += check("MENU_SET: every setting applied as the menu does (palette, EQ, USB LEVEL, CLICK, COUNT-IN at once, RESTORE LAST, SCALE LEDS, SCREEN OFF), read back", ok);
     ok = menu_set(3, 0) == 3 && !(ui_prefs & PREF_ANIM_OFF) && (ui_prefs & PREF_LARGE) && menu_set(10, 0) == 3 &&
-         !fx_usb_fixed && menu_set(1, 0) == 3 && ui_style == ST_FLAT;
+         !fx_usb_fixed && menu_set(1, 0) == 0;
     bad += check("MENU_SET: a flag back to its default leaves the other flags", ok);
 
     /* clamping: the reply carries the device's value */
@@ -926,10 +1014,8 @@ static int menu_protocol(void)
     ok &= menu_set(5, 8191) == 3 && ed_rv(host_wire + 7) == 3 && settings_hold == 3u;
     ok &= menu_set(2, 7) == 3 && ed_rv(host_wire + 7) == 1 && (ui_prefs & PREF_LARGE);
     ok &= menu_set(14, 9) == 3 && ed_rv(host_wire + 7) == 2 && cin_bars == 2u;
-    ok &= menu_set(21, 2) == 3 && ed_rv(host_wire + 7) == 2 && ui_skin == SKIN_HUD;   /* (0.8.9) SKIN HUD (0.9.17: 2) */
-    ok &= menu_set(21, 9) == 3 && ed_rv(host_wire + 7) == 2 && ui_skin == SKIN_HUD;   /* (clamped) */
-    ok &= menu_set(21, 0) == 3 && ed_rv(host_wire + 7) == 0 && ui_skin == SKIN_AIR;   /* (0.9.7) AIR, the menu's first */
-    ok &= menu_set(21, 1) == 3 && ui_skin == SKIN_COLORS;
+    ok &= menu_set(21, 0) == 0 && host_wire[6] == 21 && ed_rv(host_wire + 7) == 0;   /* (SKIN, retired V10.7.23: COLORS */
+    ok &= menu_set(21, 1) == 0 && ed_rv(host_wire + 7) == 0 && !favorites.factory[15][20];   /* whatever is asked) */
     ok &= menu_set(12, -1) == 3 && ed_rv(host_wire + 7) == 0 && click_mode == CLICK_OFF;
     bad += check("MENU_SET: out-of-range values clamped, the reply says the value the device took", ok);
 
@@ -938,7 +1024,8 @@ static int menu_protocol(void)
         static uint8_t fav0[sizeof favorites], set0[sizeof settings];
         uint8_t hold0 = settings_hold, leds0 = settings_leds;
         memcpy(fav0, &favorites, sizeof favorites); memcpy(set0, &settings, sizeof settings);
-        ok = menu_set(25, 1) == 1 && host_wire[6] == 25 && ed_rv(host_wire + 7) == 1;
+        ok = menu_set(33, 1) == 1 && host_wire[6] == 33 && ed_rv(host_wire + 7) == 1;   /* (26..30 since V10.6z4 / z7; 31
+                                                         * HELP since V10.7.60) */
         ok &= menu_set(126, -3) == 1 && host_wire[6] == 126 && ed_rv(host_wire + 7) == -3;
         ok &= menu_set(127, 0) == 1 && host_wire[6] == 127;
         ok &= !memcmp(fav0, &favorites, sizeof favorites) && !memcmp(set0, &settings, sizeof settings) &&
@@ -987,54 +1074,6 @@ static int menu_protocol(void)
     return bad;
 }
 
-/* (ports/) the big CPUs' build (FELUCCA_HOST_POWER: run_tests.sh builds this file so too): INFO's 'D' (3, a
- * computer, until the host names itself) and 'H' (caps 15, 16 slots) just before 'Y'; the FM-1's INFO has neither (its
- * binary is unchanged). DESC names the values beyond EDIT by the selected track's engine: SAMPLE's TRIG page in the DRUM
- * lane levels' ids, GRAIN's QUANT / DAMP, DRUM-X's sample layer (SMORPH .. SLEVEL) */
-static int host_power(void)
-{
-    static uint8_t a[8];
-    uint32_t n, i, found = 0;
-    int bad = 0;
-    reset();
-    n = request(ED_INFO, a, 0);
-    for (i = 5; i + 3 < n; i++)
-        if (host_wire[i] == 0x44 && host_wire[i + 1] == 1 && host_wire[i + 3] == 0x48)
-            found = i;
-#if FELUCCA_HOST_POWER
-    bad += check("(ports/) INFO: 'D' 1 3 (a computer), 'H' 2 15 16 (SAMPLE GRAIN DRUM-X samples, 16 slots), then 'Y'",
-        found && found == n - 11u && host_wire[found + 2] == 3 && host_wire[found + 4] == 2 && host_wire[found + 5] == 15 &&
-        host_wire[found + 6] == SMP_NSLOT && host_wire[n - 4] == 0x59);
-    {
-        static const struct { uint32_t eng, id; const char *label; } want[] = {
-            {ENGI_SAMPLE, P_E0, "SLOT"}, {ENGI_SAMPLE, P_LN0, "TRIG"}, {ENGI_SAMPLE, P_LN4, "REC"},
-            {ENGI_GRAIN, P_E0, "SLOT"}, {ENGI_GRAIN, P_LN0, "TRAVEL"}, {ENGI_GRAIN, P_GXQUANT, "QUANT"},
-            {ENGI_GRAIN, P_GXDAMP, "DAMP"}, {ENGI_DRUM, P_DXSMORPH, "SMORPH"}, {ENGI_DRUM, P_DXSBLEND, "BLEND"},
-            {ENGI_DRUM, P_DXSSLOT, "SLOT"}, {ENGI_DRUM, P_DXSMAP, "MAP"}, {ENGI_DRUM, P_DXSLEVEL, "SLEVEL"},
-        };
-        uint32_t ok = 1;
-        for (i = 0; i < sizeof want / sizeof want[0]; i++) {
-            a[0] = 1; a[1] = G_ENGSEL; a[2] = (8192 + want[i].eng) & 127; a[3] = (8192 + want[i].eng) >> 7;
-            request(ED_SET, a, 4);
-            a[0] = 0; a[1] = (uint8_t)want[i].id;
-            request(ED_DESC, a, 2);
-            if (ed_eng(TSEL) != want[i].eng || strcmp((const char *)host_wire + 5 + 3 + 6, want[i].label)) {
-                printf("  DESC %u of engine %u: %s\n", (unsigned)want[i].id, (unsigned)want[i].eng, (const char *)host_wire + 5 + 3 + 6);
-                ok = 0;
-            }
-        }
-        bad += check("(ports/) DESC by the track's engine: SAMPLE TRIG REC, GRAIN TRAVEL QUANT DAMP, DRUM-X SMORPH..SLEVEL", ok);
-        a[0] = 0; a[1] = P_DXSSLOT;                     /* (the track is DRUM's now) SLOT 112..127: its names by value */
-        request(ED_DESC, a, 2);
-        bad += check("(ports/) DESC of DRUM-X's SLOT (112..127) names 1 .. 16 (by value, as the device shows them)",
-            !strcmp((const char *)host_wire + 20, "1") && !strcmp((const char *)host_wire + 22, "2"));
-    }
-#else
-    bad += check("FM-1: INFO has no 'D' / 'H' tag (its bytes as before)", !found);
-#endif
-    return bad;
-}
-
 /* DRUM is DRUM-X (JIANT 0.1: Felucca's kits retired): DESC of E0 names MRPH (KIT's slot), E4 NOIS (SNAP's), E6 unused;
  * a project of Felucca with KIT values loads them as MRPH */
 static int drum_kit_retired(void)
@@ -1069,125 +1108,43 @@ static int drum_kit_retired(void)
     return bad;
 }
 
-
-/* the screen mirror (78 SCREEN, 79 SCREEN_DATA, editor_screen.c): SCREEN's ops, and what scr_tap sends decoded back
- * (as editor.html scrDecode does) to the very pixels drawn: a fill, the canvas with text and cards, noise, a stride */
-static uint16_t scr_fb[240 * 240];
-static int scr_decode(const uint8_t *w, uint32_t n, uint32_t *frames, uint32_t *maxlen)
+#ifndef EDITOR_TEST_NO_MAIN                              /* (robust_test.c, fuzz_*.c: this file is their base) */
+#ifndef EDITOR_TEST_NO_MAIN
+/* the segments missing (core.h host_seg_gone, as a torn install or an older package leaves the second code segment):
+ * INFO says 'X' 2 and the backup and project library still answer (the installer reads them); every other command, in
+ * the second segment on the FM-1 (editor.c ed_command), gets no reply; back once they are there */
+static int seg_gone(void)
 {
-    uint32_t i = 0;
-    *frames = 0; *maxlen = 0;
-    while (i < n) {
-        uint32_t e = i, x, y, fw, fh, k, end, prev = 0, j;
-        uint16_t tab[64] = {0};
-        while (e < n && w[e] != 0xF7) e++;
-        if (e >= n || w[i] != 0xF0 || w[i + 4] != ED_SCREEN_DATA) return -1;
-        if (e - i + 1u > *maxlen) *maxlen = e - i + 1u;
-        (*frames)++;
-        x = w[i + 6] | w[i + 7] << 7; y = w[i + 8] | w[i + 9] << 7;
-        fw = w[i + 10] | w[i + 11] << 7; fh = w[i + 12] | w[i + 13] << 7;
-        k = w[i + 14] | w[i + 15] << 7 | (uint32_t)w[i + 16] << 14;
-        end = fw * fh;
-        if (x + fw > 240u || y + fh > 240u) return -2;
-        if (w[i + 5] != 0u) return -4;
-        for (j = i + 17u; j < e;) {
-            uint32_t t = w[j++], c, r = 1;
-            if (t < 0x40u) c = tab[t];
-            else if (t < 0x68u) { c = prev; r = t - 0x40u + 1u; }
-            else if (t < 0x70u) { c = prev; r = 41u + ((t & 7u) << 7 | w[j++]); }
-            else { c = (t & 15u) << 12 | w[j] << 5 | w[j + 1]; j += 2; tab[((c >> 11) * 3u + ((c >> 5) & 63u) * 5u + (c & 31u) * 7u) & 63u] = (uint16_t)c; }
-            prev = c;
-            while (r--) {
-                if (k >= end) return -3;
-                scr_fb[(y + k / fw) * 240u + x + k % fw] = (uint16_t)c;
-                k++;
-            }
-        }
-        i = e + 1u;
-    }
-    return 0;
-}
-static int screen_mirror(void)
-{
-    static uint16_t img[240 * 240];
-    uint8_t a[2];
-    uint32_t i, j, n, frames, maxlen, ok;
-    uint32_t seed = 12345u;
+    uint8_t a[4] = {0, P_LEVEL, 0, 0};
+    uint32_t n, i;
     int bad = 0;
     reset();
-    scr_on = 0; fm1_ms = 1000;
-    n = request(ED_SCREEN, a, 0);
-    bad += check("SCREEN query: op 0, rc 0, off, 240 x 240", n == 13u && host_wire[4] == ED_SCREEN && host_wire[5] == 0 &&
-        host_wire[6] == 0 && host_wire[7] == 0 && (host_wire[8] | host_wire[9] << 7) == 240u &&
-        (host_wire[10] | host_wire[11] << 7) == 240u);
-    host_wire_n = 0; scr_tap(0, 0, 240, 240, 0, 0, 0x1234u); host_drain();
-    bad += check("SCREEN off: nothing sent", host_wire_n == 0);
-    a[0] = 1; ui.force = 0;
-    request(ED_SCREEN, a, 1);
-    bad += check("SCREEN 1: on, the whole screen redrawn (ui.force)", scr_on && ui.force && host_wire[7] == 1);
-    ed_w.last_ms = fm1_ms;
-    memset(scr_fb, 0, sizeof scr_fb);
-    host_wire_n = 0; scr_tap(0, 0, 240, 240, 0, 0, 0xF81Fu); host_drain();
-    ok = !scr_decode(host_wire, host_wire_n, &frames, &maxlen) && frames == 1u && host_wire_n < 140u;
-    for (i = 0; i < 240u * 240u; i++) ok &= scr_fb[i] == 0xF81Fu;
-    bad += check("a fill of the whole screen: one small frame (a colour, its runs), the colour everywhere", ok);
-    /* the canvas as the UI draws it: cards, the three faces, in each palette */
-    for (j = 0; j < 3u; j++) {
-        palette_set(j);
-        cv_begin(240, 150, T_BG);
-        cv_rrect(8, 8, 108, 60, 6, T_SURF, T_BG);
-        cv_rrect(124, 8, 108, 60, 6, T_THEME, T_BG);
-        cv_text(14, 20, &AF_S, "CUTOFF 1.2 kHz", T_TEXT);
-        cv_text(14, 80, &AF_M, "ANALOG  A12 BASS", T_TEXT);
-        cv_text(14, 110, &AF_L, "120 BPM", T_ACCENT);
-        host_wire_n = 0; scr_tap(0, 45, 240, 150, cv_px, 240, 0); host_drain();
-        ok = !scr_decode(host_wire, host_wire_n, &frames, &maxlen) && maxlen <= 18u + SCR_CAP + 1u;
-        for (i = 0; i < 240u * 150u; i++)
-            ok &= scr_fb[45u * 240u + i] == (uint16_t)(cv_px[i] >> 8 | cv_px[i] << 8);
-        printf("editor:   palette %u: 240 x 150 canvas in %u frames, %u B (%.2f B a pixel)\n", (unsigned)j,
-               (unsigned)frames, (unsigned)host_wire_n, host_wire_n / (240.0 * 150.0));
-        bad += check("a canvas of cards and text decodes to its pixels, frames <= 0.5 KiB", ok);
-    }
-    /* noise (nothing repeats: every pixel in full) through a stride, inside the screen */
-    for (i = 0; i < 240u * 240u; i++) { seed = seed * 1664525u + 1013904223u; img[i] = (uint16_t)(seed >> 16); }
-    host_wire_n = 0; scr_tap(17, 3, 200, 237, img + 5, 240, 0); host_drain();
-    ok = !scr_decode(host_wire, host_wire_n, &frames, &maxlen) && maxlen <= 18u + SCR_CAP + 1u;
-    for (j = 0; j < 237u; j++)
-        for (i = 0; i < 200u; i++)
-            ok &= scr_fb[(3u + j) * 240u + 17u + i] == (uint16_t)(img[j * 240u + 5u + i] >> 8 | img[j * 240u + 5u + i] << 8);
-    bad += check("noise through a stride: every pixel, split in frames that start mid-row", ok && frames > 100u);
-    /* a long run: one colour across rows, past the longest run token */
-    for (i = 0; i < 240u * 240u; i++) img[i] = 0x3412u;
-    host_wire_n = 0; scr_tap(0, 0, 240, 240, img, 240, 0); host_drain();
-    ok = !scr_decode(host_wire, host_wire_n, &frames, &maxlen) && frames == 1u && host_wire_n < 150u;
-    for (i = 0; i < 240u * 240u; i++) ok &= scr_fb[i] == 0x1234u;
-    bad += check("one colour on a whole strip: runs across rows, one small frame", ok);
-    host_wire_n = 0; scr_tap(230, 0, 20, 1, img, 20, 0); host_drain();
-    bad += check("a strip past the panel's edge is not sent", host_wire_n == 0);
-    fm1_ms += SCR_IDLE_MS + 1u;
-    ed_service();                                                       /* (the main loop: no request came) */
-    host_wire_n = 0; scr_tap(0, 0, 10, 10, 0, 0, 0); host_drain();
-    bad += check("4 s without a request from the editor: off by itself, nothing sent", !scr_on && host_wire_n == 0);
-    a[0] = 1; request(ED_SCREEN, a, 1);
-    usb.config = 0;
-    host_wire_n = 0; scr_tap(0, 0, 240, 240, img, 240, 0); scr_tap(0, 0, 240, 240, img, 240, 0);
-    bad += check("nobody reads the port: off after the first frame that cannot go out", !scr_on && scr.lost == 1u);
-    usb.config = 1;
-    a[0] = 1; request(ED_SCREEN, a, 1);
-    a[0] = 4; request(ED_SCREEN, a, 1);
-    bad += check("SCREEN 4: off", !scr_on && host_wire[7] == 0);
-    a[0] = 9; request(ED_SCREEN, a, 1);
-    bad += check("SCREEN with an unknown op: rc 1, nothing changes", host_wire[6] == 1 && !scr_on);
+    host_seg_gone = 1;
+    n = request(ED_INFO, 0, 0);
+    for (i = 0; i + 3u < n && !(host_wire[i] == 0x58 && host_wire[i + 1] == 1 && host_wire[i + 3] == 0x45); i++)
+        ;
+    bad += check("segments missing: INFO answers, 'X' 2", n > 20u && i + 3u < n && host_wire[i + 2] == 2u);
+    bad += check("segments missing: BACKUP_LIST answers", request(ED_BACKUP_LIST, 0, 0) > 0u);
+    bad += check("segments missing: PROJ_LIST answers", request(ED_PROJ_LIST, 0, 0) > 0u);
+    bad += check("segments missing: GET (the second segment's) no reply", !request(ED_GET, a, 2));
+    bad += check("segments missing: PING no reply", !request(ED_PING, 0, 0));
+    host_seg_gone = 0;
+    n = request(ED_INFO, 0, 0);
+    for (i = 0; i + 3u < n && !(host_wire[i] == 0x58 && host_wire[i + 1] == 1 && host_wire[i + 3] == 0x45); i++)
+        ;
+    bad += check("segments there: 'X' 1, GET answers", i + 3u < n && host_wire[i + 2] == 1u && request(ED_GET, a, 2) > 0u);
     return bad;
 }
 
-#ifndef EDITOR_TEST_NO_MAIN                              /* (robust_test.c, fuzz_*.c: this file is their base) */
 int main(void)
 {
     int bad = preferences() + motion_locks() + framing() + uart_recovery() + steps() + stop_failures() + song_protocol() + malformed_saves() +
               fm6_patches() + user_preset_roundtrip() + live_sync() + usb_burst() + menu_protocol() + drum_kit_retired() +
-              lyric_protocol() + host_power() + screen_mirror();
+              lyric_protocol() + vm_read() + seg_gone();
     printf("%s\n", bad ? "EDITOR TEST FAILED" : "editor test passed");
     return bad != 0;
 }
+#endif
+
+
 #endif

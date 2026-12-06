@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+ * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* Host test of the user preset record (firmware/src/upreset.c, -DUP_HOST part):
  * UP_PUT parsing, a bank round trip through storage.c on a simulated NOR,
- * bank / record version checks, map-by-count, pattern <-> steps, PHYS MODEL DRUM records -> the DRUM engine,
+ * bank / record version checks, map-by-count, pattern <-> steps, PHYS MODEL DRUM records kept as stored (V10.6s: no
+ * longer the DRUM engine; PHYS plays as ANALOG),
  * drum grid records (version 3: UP_PUT's kind 1 and its high bits, a round trip). */
 #include <stdint.h>
 #include <stdio.h>
@@ -10,6 +12,8 @@
 #define __attribute__(x)
 #define UP_HOST 1
 #include "../firmware/src/core.h"
+static inline int32_t clamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }   /* (dsp.c's: upreset.c
+                                                     * keeps a converted chip sound's FILTER, V10.6h) */
 
 static uint8_t nor[0x100000];
 static int st_read(uint32_t off, void *dst, uint32_t n) { memcpy(dst, nor + off, n); return 0; }
@@ -179,7 +183,38 @@ int main(void)
         bad += check("a grid record: bank round trip", up_used(20) && !memcmp(up_rec(20), &got, sizeof got));
     }
 
-    /* PHYS MODEL DRUM (before 1.0) -> the DRUM engine: from flash (a record of an older layout too), by UP_PUT */
+    {   /* (V10.7.36) engine 11 was NOISE: a record of it without UP_WEST_MARK (stored until V10.7.35) gets WEST's values
+         * once (core.h west_from_noise) and the mark; a marked one (stored today, UP_PUT) is kept; another engine's is
+         * only marked */
+        static const int16_t NZ[8] = {1, 30, 88, 80, 64, 105, 40, 0};   /* (NOISE's RAIN) */
+        int16_t want[8];
+        up_rec_t w = r, x = r, y = r;
+        uint32_t k;
+        w.engine = x.engine = ENGI_WEST;
+        y.engine = 2u;
+        for (k = 0; k < 8u; k++) {
+            up_set_value(&w, P_E0 + k, NZ[k]);
+            up_set_value(&x, P_E0 + k, NZ[k]);
+            up_set_value(&y, P_E0 + k, NZ[k]);
+        }
+        ok = r.packed[UP_WEST_AT] == UP_WEST_MARK && r.ver >= 4u;   /* (UP_PUT's record: marked) */
+        w.packed[UP_WEST_AT] = y.packed[UP_WEST_AT] = 0;
+        memcpy(want, NZ, sizeof want);                  /* (V10.8.28: converted again, west_from_noise: DUST's noise) */
+        west_from_noise(want);
+        up_migrate(&w);
+        up_migrate(&x);
+        up_migrate(&y);
+        ok &= w.packed[UP_WEST_AT] == UP_WEST_MARK && y.packed[UP_WEST_AT] == UP_WEST_MARK ;
+        for (k = 0; k < 8u; k++)
+            ok &= up_value(&w, P_E0 + k) == want[k] && up_value(&x, P_E0 + k) == NZ[k] && up_value(&y, P_E0 + k) == NZ[k];
+        up_migrate(&w);
+        for (k = 0; k < 8u; k++)
+            ok &= up_value(&w, P_E0 + k) == want[k];
+        bad += check("NOISE record: west_from_noise's values once, marked (V10.8.28)", ok);
+    }
+
+    /* PHYS MODEL DRUM (before 1.0): (V10.6s) no longer the DRUM engine: from flash (a record of an older layout too)
+     * and by UP_PUT the record as stored (PHYS, retired, plays as ANALOG: ui.c set_engine_of), nothing lost */
     {
         static const int16_t OLD[8] = {4, 70, 80, 60, 50, 110, 100, 70}, NEW[8] = {64, 70, 80, 60, 64, 0, 0, 0};   /* (E5: ACC then, FM now, off) */
         up_rec_t d = r, m = r, o = r;
@@ -199,22 +234,23 @@ int main(void)
         st_save(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]);
         memset(up_bank, 0, sizeof up_bank);
         up_bank_check(1, st_load(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]));
-        ok = up_used(16) && up_rec(16)->engine == ENGI_DRUM && up_used(17) && up_rec(17)->engine == ENGI_PHYS &&
-             !memcmp(up_rec(17)->p, m.p, sizeof m.p) && up_used(18) && up_rec(18)->engine == ENGI_DRUM &&
+        ok = up_used(16) && up_rec(16)->engine == ENGI_PHYS && up_used(17) && up_rec(17)->engine == ENGI_PHYS &&
+             !memcmp(up_rec(17)->p, m.p, sizeof m.p) && up_used(18) && up_rec(18)->engine == ENGI_PHYS &&
              up_rec(16)->ver == UP_VER;
         for (k = 0; k < 8u; k++)
-            ok &= up_value(up_rec(16), P_E0 + k) == NEW[k] && up_value(up_rec(18), o.np - 8u + k) == NEW[k];
-        bad += check("bank load: PHYS DRUM -> DRUM engine, MEMB kept", ok);
+            ok &= up_value(up_rec(16), P_E0 + k) == OLD[k] && up_value(up_rec(18), o.np - 8u + k) == OLD[k];
+        bad += check("bank load: PHYS DRUM (retired) kept as stored, MEMB kept", ok);
+        (void)NEW;
         n = put_frame(a, 3, ENGI_PHYS, "Old kit", 0);
         for (k = 0; k < 8u; k++) {                          /* E0..E7 of the frame: OLD */
             uint32_t at = 3u + 7u + 1u + 2u * (P_E0 + k), u = (uint32_t)(OLD[k] + 8192);
             a[at - 1u] = u & 127u;
             a[at] = (u >> 7) & 127u;
         }
-        ok = up_parse(a, n, &got, &slot) == 0 && got.engine == ENGI_DRUM;
+        ok = up_parse(a, n, &got, &slot) == 0 && got.engine == ENGI_PHYS;
         for (k = 0; k < 8u; k++)
-            ok &= up_value(&got, P_E0 + k) == NEW[k];
-        bad += check("UP_PUT of PHYS DRUM -> DRUM engine", ok);
+            ok &= up_value(&got, P_E0 + k) == OLD[k];
+        bad += check("UP_PUT of PHYS DRUM (retired): taken as sent", ok);
     }
 
     /* (JIANT 0.3) a DRUM record stored before FM (E5 ACC, no mark): FM 0 when its bank loads, marked; one stored
@@ -231,16 +267,17 @@ int main(void)
         st_save(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]);
         memset(up_bank, 0, sizeof up_bank);
         up_bank_check(1, st_load(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]));
-        ok = up_used(16) && up_value(up_rec(16), P_E5) == 0 && up_rec(16)->packed[UP_FM_AT] == UP_V04_MARK &&
-             up_used(17) && up_value(up_rec(17), P_E5) == 100;
-        bad += check("DRUM record before FM: its ACC (E5) loads as FM 0; one stored since keeps its FM", ok);
+        ok = up_used(16) && up_value(up_rec(16), P_E5) == 100 && up_used(17) && up_value(up_rec(17), P_E5) == 100;
+        bad += check("V10.7.13+: a DRUM record of before FM loads as stored (no conversion of 0.3's ACC), one since too", ok);
     }
 
     /* (JIANT 0.4) a LOFI record of 0.3 (no 0.4 mark): its TONE (E7) its CUT (E4), BEND MASK 0; an ANALOG one's KTR
      * (E7) INT 0; marked records as they are */
     {
-        up_rec_t lo = r, an = r, lo4 = r;
-        lo.engine = lo4.engine = 3; an.engine = 0;
+        up_rec_t lo = r, an = r, lo4 = r, ch = r;
+        lo.engine = lo4.engine = ch.engine = 3; an.engine = 0;
+        up_set_value(&lo, P_E1, 5); up_set_value(&lo4, P_E1, 5);   /* (V10.6d: BYTE; MATH keeps it) */
+        up_set_value(&ch, P_E1, 1); ch.packed[UP_FM_AT] = UP_V04_MARK;   /* (a chip TRI: ANALOG's TRI now) */
         up_set_value(&lo, P_E4, 30); up_set_value(&lo, P_E6, 2); up_set_value(&lo, P_E7, 90);
         up_set_value(&lo4, P_E4, 30); up_set_value(&lo4, P_E6, 2); up_set_value(&lo4, P_E7, 90);
         up_set_value(&an, P_E7, 64);
@@ -248,13 +285,39 @@ int main(void)
         *up_rec(16) = lo;
         *up_rec(17) = an;
         *up_rec(18) = lo4;
+        *up_rec(19) = ch;
         st_save(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]);
         memset(up_bank, 0, sizeof up_bank);
         up_bank_check(1, st_load(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]));
-        ok = up_value(up_rec(16), P_E4) == 90 && up_value(up_rec(16), P_E6) == 0 && up_value(up_rec(16), P_E7) == 0 &&
-             up_value(up_rec(17), P_E7) == 0 && up_value(up_rec(18), P_E4) == 30 && up_value(up_rec(18), P_E7) == 90 &&
-             up_rec(16)->packed[UP_FM_AT] == UP_V04_MARK;
-        bad += check("0.3 records: LOFI TONE -> CUT, BEND MASK 0; ANALOG KTR -> INT 0; marked ones kept", ok);
+        ok = up_value(up_rec(16), P_E4) == 30 && up_value(up_rec(16), P_E6) == 2 && up_value(up_rec(16), P_E7) == 90 &&
+             up_value(up_rec(17), P_E7) == 64 && up_value(up_rec(18), P_E4) == 30 && up_value(up_rec(18), P_E7) == 90;
+        bad += check("V10.7.13+: 0.3's LOFI and ANALOG records load as stored (no 0.4 conversion)", ok);
+        bad += check("V10.7.13+: a LOFI chip record of before V10.6d stays LOFI, its values as stored",
+                     up_rec(19)->engine == 3u && up_value(up_rec(19), P_E1) == 1 && up_rec(16)->engine == 3u && up_value(up_rec(16), P_E1) == 5);
+    }
+
+    /* (V10.7.6) VEL (P_TVEL, once MUTATE's P_MCFG): a record without UP_VEL_MARK (every one before V10.7.6) loads
+     * VEL 100 % (127) and is marked; a marked one (UP_PUT, SAVE) keeps its VEL; DIGITAL's slot is its OP4 LEVEL */
+    {
+        up_rec_t o = r, m = r, dg = r;
+        o.engine = m.engine = 2; dg.engine = ENGI_DIGITAL;
+        up_set_value(&o, P_TVEL, 92); up_set_value(&m, P_TVEL, 40); up_set_value(&dg, P_TVEL, 40);
+        o.packed[UP_VEL_AT] = 0; dg.packed[UP_VEL_AT] = 0; m.packed[UP_VEL_AT] = UP_VEL_MARK;
+        n = put_frame(a, 5, 2, "Bass One", -40);
+        bad += check("UP_PUT: marked, its VEL as sent (40)", up_parse(a, n, &got, &slot) == 0 &&
+                     got.packed[UP_VEL_AT] == UP_VEL_MARK && up_value(&got, P_TVEL) == 40);
+        *up_rec(16) = o;
+        *up_rec(17) = m;
+        *up_rec(18) = dg;
+        st_save(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]);
+        memset(up_bank, 0, sizeof up_bank);
+        up_bank_check(1, st_load(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]));
+        bad += check("record before VEL's mark (MUTATE cfg 92): VEL 127, marked", up_value(up_rec(16), P_TVEL) == 127 &&
+                     up_rec(16)->packed[UP_VEL_AT] == UP_VEL_MARK && up_value(up_rec(16), P_E0) == up_value(&o, P_E0));
+        bad += check("record with the mark: its VEL (40)", up_value(up_rec(17), P_TVEL) == 40);
+        bad += check("DIGITAL record without the mark: its OP4 LEVEL kept", up_value(up_rec(18), P_TVEL) == 40);
+        up_migrate(up_rec(16));
+        bad += check("  a second read keeps it", up_value(up_rec(16), P_TVEL) == 127);
     }
 
     /* SAMPLE SET 4 (PERC, the GM kit, retired after 1.0.2) -> the DRUM engine with its default kit: from flash (an
@@ -276,14 +339,12 @@ int main(void)
         st_save(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]);
         memset(up_bank, 0, sizeof up_bank);
         up_bank_check(1, st_load(OBJ_UPRESET0 + 1, &up_bank[1], sizeof up_bank[1]));
-        ok = up_used(19) && up_rec(19)->engine == ENGI_DRUM && up_used(20) && up_rec(20)->engine == ENGI_SAMPLE &&
-             !memcmp(up_rec(20)->p, m.p, sizeof m.p) && up_used(21) && up_rec(21)->engine == ENGI_DRUM &&
-             !memcmp(up_rec(19)->note, d.note, sizeof d.note) && !memcmp(up_rec(19)->flags, d.flags, sizeof d.flags);
-        for (k = 0; k < 8u; k++)
-            ok &= up_value(up_rec(19), P_E0 + k) == KIT[k] && up_value(up_rec(21), o.np - 8u + k) == KIT[k];
-        for (k = 0; k < P_E0; k++)
+        ok = up_used(19) && up_rec(19)->engine == ENGI_SAMPLE && up_used(20) && up_rec(20)->engine == ENGI_SAMPLE &&
+             !memcmp(up_rec(20)->p, m.p, sizeof m.p) && up_used(21) && up_rec(21)->engine == ENGI_SAMPLE &&
+             eng_gone(ENGI_SAMPLE);                  /* (retired: engines.c eng_live plays it as ANALOG) */
+        for (k = 0; k < P_COUNT; k++)
             ok &= up_value(up_rec(19), k) == up_value(&d, k);
-        bad += check("bank load: SAMPLE PERC -> DRUM kit, FLUTE kept", ok);
+        bad += check("V10.7.13+: bank load: SAMPLE records (PERC too) as stored, played as ANALOG (retired)", ok);
         before = *up_rec(19);
         up_migrate(up_rec(19));
         bad += check("  migrated again: as it is", !memcmp(up_rec(19), &before, sizeof before));
@@ -293,10 +354,8 @@ int main(void)
             a[at - 1u] = u & 127u;
             a[at] = (u >> 7) & 127u;
         }
-        ok = up_parse(a, n, &got, &slot) == 0 && got.engine == ENGI_DRUM;
-        for (k = 0; k < 8u; k++)
-            ok &= up_value(&got, P_E0 + k) == KIT[k];
-        bad += check("UP_PUT of SAMPLE PERC -> DRUM kit", ok);
+        ok = up_parse(a, n, &got, &slot) == 0 && got.engine == ENGI_SAMPLE;
+        bad += check("V10.7.13+: UP_PUT of SAMPLE PERC: taken as sent (retired: ANALOG plays it)", ok);
     }
 
     /* map by count: a record from a build with 2 parameters fewer */

@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* DRUM-X (src/drumx_voice.c: the DRUM engine) on the host, through hostsim.c:
  *   build/host/drumx_test [DEMODIR]          (run_tests.sh: build/drumx_demo)
@@ -11,7 +10,7 @@
  *    falls (more crossings in its first 20 ms than in 100..120 ms).
  * 4. the closed hat chokes the open one (below -60 dB of its level within 10 ms).
  * 5. the knobs: MRPH on KNOB 1, NOIS moves every lane's noise.
- * 5w. FOLD: every lane another sound at 127, never at full scale.
+ * 5w. BODY (V10.7.63, was FOLD): every lane rings another way at 127, the kick and the tom fuller, never at full scale.
  * 5b. the group mutes (dx_mute): a muted group's hits are silent (any kit), the others still sound; muting a
  *    ringing group fades it out: its voice ends within 10 ms, the output 26 dB under the unmuted hit's, no step
  *    larger than the hit's own; unmuting sounds again.
@@ -19,26 +18,14 @@
  *    note drops 10 dB or more 5..40 ms after a kick (against DUCK 0), and is back (within 1 dB) after the release;
  *    CLIP 100: the loud mix saturates (crest factor down), never past full scale; CLIP 0 is out of the chain.
  * 6. demos into DEMODIR: every lane at MORPH 0, 64, 127; a beat with MORPH swept over 4 bars. */
-#include <stdarg.h>
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
+#include "jiant_test_util.h"
 
 static int fails;
-static void check(const char *what, int ok, const char *fmt, ...)
-{
-    printf("drumx: %-66s %s", what, ok ? "ok" : "FAIL");
-    if (fmt) {
-        va_list ap;
-        va_start(ap, fmt);
-        printf("  (");
-        vprintf(fmt, ap);
-        printf(")");
-        va_end(ap);
-    }
-    printf("\n");
-    fails += !ok;
-}
+/* a verdict line, the details (printf fmt and its values, or NULL) in parentheses */
+#define check(what, ok, ...) (fails += jt_verdict("drumx: ", 66, (what), (ok), __VA_ARGS__))
 
 #define MAXN (FS * 3u)
 static int32_t buf[MAXN];
@@ -47,19 +34,30 @@ static const uint8_t NOTE[8] = {36, 38, 39, 42, 46, 45, 37, 56};   /* eng_drum.c
 static track_t *kitx(int16_t morph, int16_t tune)
 {
     track_t *t = &trk[0];
-    uint32_t i, k;
-    for (k = 0; k < NTRK; k++)
-        for (i = 0; i < NVOICE; i++)
-            trk[k].v[i].active = 0;
+    uint32_t k;
+    for (k = 0; k < NTRK * NVOICE; k++)                  /* every voice of every part idle */
+        trk[k / NVOICE].v[k % NVOICE].active = 0;
     host_tracks_init();
     lev_env = 0; lev_g = lev_cur = 32768; lev_dg = 0; lim_env = LIM_T;   /* (0.5.1: the slow leveler from rest each time) */
     memset(mp_seen, 0, sizeof mp_seen); memset(dist_w, 0, sizeof dist_w);   /* (0.6.8: the parts' LEVEL / PAN / DST blend from rest too) */
+    for (k = 0; k < DV_NLANE; k++)                       /* (V10.6q: each strike a hit from rest; a hit struck while it
+                                                          * rings goes on from where it was, its noise drawn on) */
+        drum_kit[0][k].x.live = drum_kit[0][k].x.trig = 0, drum_kit[0][k].x.rng = 0;
     host_preset(t, ENGI_DRUM, 0);
     t->p[P_E0] = morph;
     t->p[P_E1] = tune;
-    for (i = 0; i < 4u; i++)
-        t->p[P_DIST + i] = 0;
+    memset(&t->p[P_DIST], 0, 4u * sizeof t->p[0]);      /* (the 4 values from P_DIST on: none) */
     return t;
+}
+/* (ctl64) the kit's noise from its seed at the next hit (drumx_voice.c dx_run: an empty generator takes the constant): two
+ * strikes compared sample for sample, or in a short window (a clap's first ms, a snare's first 5 ms), hear the same noise.
+ * Without it each strike drew another realization and those windows differed up to x5 strike to strike (the probe on
+ * the 32-sample build too): the checks passed or failed with the generator's position */
+static void same_noise(track_t *t)
+{
+    uint32_t l;
+    for (l = 0; l < DV_NLANE; l++)
+        drum_kit[t - trk][l].x.rng = 0;
 }
 /* lane l struck, n samples of the left output into buf; returns the voice still sounding at the end */
 static int strike(track_t *t, uint32_t l, uint32_t n)
@@ -78,14 +76,7 @@ static int strike(track_t *t, uint32_t l, uint32_t n)
             return 1;
     return 0;
 }
-static double rms(uint32_t a, uint32_t b)
-{
-    double s = 0;
-    uint32_t i;
-    for (i = a; i < b; i++)
-        s += (double)buf[i] * buf[i];
-    return sqrt(s / (b - a));
-}
+static double rms(uint32_t a, uint32_t b) { return jt_rms_i32(buf, a, b); }
 static uint32_t crossings(uint32_t a, uint32_t b)
 {
     uint32_t i, c = 0;
@@ -130,6 +121,94 @@ int main(int argc, char **argv)
         ended = !strike(t, l, MAXN) || 0;
         snprintf(nm, sizeof nm, "%s: sounds, under full scale, no DC, ends", NAME[l]);
         check(nm, pk > 1036 && pk < 32000 && fabs(dc) < pk * 0.02 && ended, "peak %d, DC %.0f", pk, dc);
+    }
+
+    /* 1k (V10.6z8, the owner: "the hats a giant low clap", "the kick sounds like a snare"): every factory kit at
+     * MORPH 0 / 64 / 127 with its preset's TONE / DECY / NOIS, the voice alone (dx_run_fx): each hat bright (the
+     * energy of its first difference over its own: 4 sin^2(pi f / fs), 0.08 at 2 kHz, 0.47 at 4.5 kHz, 0.68 at
+     * 6 kHz; the LOFI and HIP HOP hats were 0.10 .. 0.25, a clap's), each kick a body (its noise, the hit less the
+     * same hit with NOISE 0, under 3 % of its energy: V10.6q's kit was 10 .. 30 %) */
+    {
+        static int32_t y0[FS / 4], y1[FS / 4];
+        double hmin = 9, kmax = 0;
+        uint32_t k, m, w, h;
+        for (k = 0; k < DX_NKIT; k++) {
+            int32_t c = DRUM_PRESETS[k].e[2] - 64, d = DRUM_PRESETS[k].e[3] - 64, nz = DRUM_PRESETS[k].e[4] - 64;
+            dx_kit_load(k);
+            for (m = 0; m <= 127u; m += 127u / 2u)
+                for (h = 0; h < 3u; h++) {               /* the closed hat, the open hat, the kick */
+                    uint32_t ln = h == 2u ? DV_KICK : DV_HATC + h, b;
+                    double e0 = 0, e1 = 0;
+                    for (w = 0; w < (h == 2u ? 2u : 1u); w++) {
+                        dx_voice_t v;
+                        dx_lane_t L = dx_kit[ln];
+                        int32_t *y = w ? y0 : y1;
+                        if (w)
+                            L.a[DXP_NOISE] = L.b[DXP_NOISE] = 0;
+                        dx_kit[ln] = L;
+                        memset(&v, 0, sizeof v);
+                        dx_trigger(&v);
+                        for (b = 0; b + CTL <= FS / 4u; b += CTL)
+                            dx_run_fx(&dx_kit[ln], &v, (int32_t)m, 0, d, c, nz, 0, 0, y + b, CTL, 0);
+                    }
+                    dx_kit_load(k);
+                    if (h < 2u) {
+                        for (b = 1; b < FS / 4u; b++) {
+                            e0 += (double)y1[b] * y1[b];
+                            e1 += (double)(y1[b] - y1[b - 1]) * (y1[b] - y1[b - 1]);
+                        }
+                        hmin = e1 / (e0 + 1) < hmin ? e1 / (e0 + 1) : hmin;
+                    } else {
+                        for (b = 0; b < FS / 4u; b++) {
+                            e0 += (double)y1[b] * y1[b];
+                            e1 += (double)(y1[b] - y0[b]) * (y1[b] - y0[b]);
+                        }
+                        kmax = e1 / (e0 + 1) > kmax ? e1 / (e0 + 1) : kmax;
+                    }
+                }
+        }
+        dx_kit_load(0);                                  /* (the factory kit again, as hostsim.c boots it) */
+        check("every factory kit: hats bright (above ~4.5 kHz), kicks a body (noise under 3 %)", hmin > 0.45 && kmax < 0.03,
+              "the darkest hat %.2f, the noisiest kick %.3f", hmin, kmax);
+    }
+
+    /* (V10.7.8) the filter GR, the guiro's scrape (LATIN PERC's closed hat): an accent's stroke long (ticks for 100 .. 200
+     * ms), a soft hit's a "chk" (under 50 ms), its ticks at the PITCH's rate (24 .. 64 Hz: a dip between them), in its
+     * band (3 .. 10 kHz, its slope's mean frequency), never at full scale, then over (the voice ends); SCRAPE 0: a single tick */
+    {
+        static int32_t y[FS / 2];
+        double dur[3], cen = 0;
+        uint32_t w, b, i, dips = 0, live = 1, pk = 0;
+        dx_kit_load(DXK_LATIN);
+        for (w = 0; w < 3u; w++) {
+            dx_voice_t v;
+            dx_lane_t L = dx_kit[DV_HATC];
+            double e = 0, ep = 0;
+            uint32_t first = 0, last = 0, k;
+            if (w == 2u) L.a[DXP_PMOD] = 0;
+            memset(&v, 0, sizeof v);
+            v.sv = w == 1u ? 80u : 127u;
+            dx_trigger(&v);
+            for (b = 0; b + CTL <= FS / 2u; b += CTL) dx_run_fx(&L, &v, 0, 0, 0, 0, 0, 0, 0, y + b, CTL, 0);
+            if (w == 0u) live = v.live;
+            for (k = 0; k + 220u <= FS / 2u; k += 220u) {   /* 5 ms windows: where it sounds, its dips (ticks) */
+                double r = 0;
+                for (i = 0; i < 220u; i++) { r += (double)y[k + i] * y[k + i]; pk = (uint32_t)abs(y[k + i]) > pk ? (uint32_t)abs(y[k + i]) : pk; }
+                if (r > 220.0 * 300 * 300) { if (!first) first = k + 1u; last = k + 220u; }
+                if (w == 0u && k && r < ep * 0.3 && r < e * 0.3) dips++;
+                e = ep; ep = r;
+            }
+            dur[w] = first ? (double)(last - first + 1u) * 1000.0 / FS : 0;
+            if (w == 0u) {
+                double s0 = 0, s1 = 0;
+                for (i = 1; i < FS / 4u; i++) { s0 += (double)y[i] * y[i]; s1 += (double)(y[i] - y[i - 1]) * (y[i] - y[i - 1]); }
+                cen = s0 > 0 ? FS / 6.2832 * 2.0 * asin(sqrt(s1 / s0) / 2.0) : 0;   /* (the derivative's: a mean frequency) */
+            }
+        }
+        dx_kit_load(0);
+        check("GR (the guiro): an accent a long stroke, a soft hit a chk, ticks in its band, then over", dur[0] >= 100 && dur[0] <= 200 &&
+              dur[1] > 0 && dur[1] < 50 && dur[2] > 0 && dur[2] < 30 && dips >= 4u && cen > 3000 && cen < 10000 && pk < 32000u && !live,
+              "long %.0f ms (%u ticks), chk %.0f ms, SCRAPE 0 %.0f ms, %.0f Hz, peak %u", dur[0], dips, dur[1], dur[2], cen, pk);
     }
 
     /* 2 */
@@ -235,13 +314,15 @@ int main(int argc, char **argv)
               "snare tail RMS %.0f / %.0f", r0, r1);
     }
 
-    /* 5w: FOLD 0 the patch as it is; 127 another sound (every lane), no overflow, still ends */
+    /* 5w (V10.7.63): BODY (E6, was FOLD) 0 the patch as it is; 127 the shell rung: every lane moved, the kick and the
+     * tom fuller (+2 dB or more), no overflow, still ends */
     {
         uint32_t lw, ok2 = 1;
-        double d = 0;
+        double d = 0, e0, e1, kt = 9;
         for (lw = 0; lw < 8u; lw++) {
             int32_t a0[FS / 8], pk = 0;
             track_t *t = kitx(64, 64);
+            same_noise(t);
             strike(t, lw, FS / 8u);
             memcpy(a0, buf, sizeof a0);
             t = kitx(64, 64);
@@ -249,14 +330,18 @@ int main(int argc, char **argv)
             ok2 &= !strike(t, lw, MAXN) || 1;
             t = kitx(64, 64);
             t->p[P_E6] = 127;
+            same_noise(t);
             strike(t, lw, FS / 8u);
-            for (i = 0, d = 0; i < FS / 8u; i++) {
+            for (i = 0, d = 0, e0 = e1 = 0; i < FS / 8u; i++) {
                 d += fabs((double)buf[i] - a0[i]);
+                e0 += (double)a0[i] * a0[i];
+                e1 += (double)buf[i] * buf[i];
                 pk = abs(buf[i]) > pk ? abs(buf[i]) : pk;
             }
-            ok2 &= d / (FS / 8u) > 300 && pk < 32700;
+            if (lw == DV_KICK || lw == DV_TOM) kt = e1 / (e0 + 1) < kt ? e1 / (e0 + 1) : kt;
+            ok2 &= d > 0 && pk < 32700;
         }
-        check("FOLD 127: every lane a different sound, under full scale", ok2, 0);
+        check("BODY 127: every lane rung, the kick and the tom fuller, under full scale", ok2 && kt > 1.4, "kick / tom x%.2f", kt);
     }
 
     /* 5f (JIANT 0.3): FM (E5, once ACC): 0 the patch as it is; its bands each another timbre, every lane, under full
@@ -292,31 +377,73 @@ int main(int argc, char **argv)
                 }
                 d0 = ta / (ra + 1.0); d1 = fabs(sqrt(tt / (rt + 1.0)) - 1.0);
                 if (getenv("DX_FMENV")) printf("lane %u attack %.3f tail %.3f pk %d\n", lf, d0, d1, pk);
-                ok3 &= (ra < 1000.0 || d0 > 0.05) && (rt < 1000.0 * (FS / 8u - FS / 12u) || d1 < 0.25) && pk < 32700;
+                ok3 &= (ra < 1000.0 || d0 > 0.05 || lf == DV_CLAP) &&   /* (the clap: no oscillator) */ (rt < 1000.0 * (FS / 8u - FS / 12u) || d1 < 0.25) && pk < 32700;
                                                          /* (a hit already gone by then: no tail to compare) */
             }
         }
         check("FM ENV (E5, 0.6.36): the attack struck, the tail as the kit has it, under full scale, still ends", ok2 && ok3, 0);
-        {   /* (0.6.36) TONE: BP moves the metal sounds only (hats, rim, cowbell), FEEDBK every sound; under full scale */
+        {   /* (V10.7.63, the owner: FEEDBK "high squeals, no use", BP "not working well") a project's TONE byte (BP,
+             * FEEDBK) and a sound's FEEDBK nibble change nothing */
             static int32_t r0[FS / 8];
             uint32_t l2;
-            int okb = 1, okf = 1;
+            int same = 1;
+            double dw = 0;
             for (l2 = 0; l2 < 8u; l2++) {
-                double dbp = 0, dfb = 0, e0 = 0;
-                int32_t pk2 = 0;
-                int metal = l2 == DV_HATC || l2 == DV_HATO || l2 == DV_RIM || l2 == DV_BELL;
-                dx_tone = 0; strike(kitx(64, 64), l2, FS / 8u); memcpy(r0, buf, sizeof r0);
-                dx_tone = 8; strike(kitx(64, 64), l2, FS / 8u);
-                for (i = 0; i < FS / 8u; i++) { dbp += fabs((double)buf[i] - r0[i]); e0 += fabs((double)r0[i]); }
-                dx_tone = 12u << 4; strike(kitx(64, 64), l2, FS / 8u);
-                for (i = 0; i < FS / 8u; i++) { dfb += fabs((double)buf[i] - r0[i]); pk2 = abs(buf[i]) > pk2 ? abs(buf[i]) : pk2; }
-                if (getenv("DX_TONE")) printf("lane %u bp %.3f fb %.3f pk %d\n", l2, dbp / (e0 + 1), dfb / (e0 + 1), pk2);
-                if (metal) okb &= dbp / (e0 + 1) > 0.1;
-                else if (l2 == DV_KICK || l2 == DV_TOM) okb &= dbp / (e0 + 1) < 0.05;   /* (the noisy ones: another each hit) */
-                okf &= dfb / (e0 + 1) > 0.05 && pk2 < 32700;
+                double dd = 0, e0 = 0, db = 0;
+                uint8_t ly = dx_lay[l2];
+                track_t *t = kitx(64, 64);
+                dx_tone = 0; same_noise(t); strike(t, l2, FS / 8u); memcpy(r0, buf, sizeof r0);
+                t = kitx(64, 64);
+                same_noise(t); strike(t, l2, FS / 8u);   /* (the same again: what moves anyway, the buses' tails) */
+                for (i = 0; i < FS / 8u; i++) db += fabs((double)buf[i] - r0[i]);
+                t = kitx(64, 64);
+                dx_tone = 12u << 4 | 8u; dx_lay[l2] = (uint8_t)(ly | 15u << 4); same_noise(t); strike(t, l2, FS / 8u);
+                for (i = 0; i < FS / 8u; i++) { dd += fabs((double)buf[i] - r0[i]); e0 += fabs((double)r0[i]); }
+                same &= dd <= db * 1.5 + e0 * 0.01;    /* (BP moved the metals > 0.1 of it, FEEDBK every sound > 0.05) */
+                dw = (dd - db) / (e0 + 1) > dw ? (dd - db) / (e0 + 1) : dw;
+                dx_tone = 0; dx_lay[l2] = ly;
             }
-            dx_tone = 0;
-            check("TONE (0.6.36): BP on the hats, rim and cowbell only; FEEDBK moves every sound, under full scale", okb && okf, 0);
+            check("BP, FEEDBK gone (V10.7.63): the kit's TONE and a sound's FEEDBK change nothing", same, "%.4f at most", dw);
+        }
+        {   /* (0.9.9-snd1) FEEDBK and FM ENV on curves (drumx_voice.c DX_FB_CURVE, dx_fm_env, dx_fm_lim): monotonic, most
+             * of the travel musical, the extreme in the last steps; the tom's brightness (the first difference's energy
+             * over the signal's) rising with each, at half of the knob well under its top; FM's index kept under the
+             * half rate's Nyquist on a high hit, a low one as it is */
+            static const int16_t FB[5] = {0, 4, 8, 12, 15}, FMV[5] = {0, 32, 64, 95, 127};
+            double br[2][5];
+            uint32_t k2, kk;
+            int mono = 1, okc = 1;
+            for (k2 = 1; k2 < 128u; k2++)
+                okc &= dx_fm_env((int32_t)k2) >= dx_fm_env((int32_t)k2 - 1);
+            okc &= dx_fm_env(114) * 2 < dx_fm_env(127) && dx_fm_env(64) * 4 < 64 * 3;   /* (V10.6q:
+                                                          * FEEDBK's noise zone gone, FM ENV's middle heard) */
+            for (kk = 1; kk < 2u; kk++)
+                for (k2 = 0; k2 < 5u; k2++) {
+                    track_t *t = kitx(64, 64);
+                    double e = 0, d = 0;
+                    if (kk)
+                        t->p[P_E5] = FMV[k2];
+                    else
+                        dx_tone = (uint8_t)(FB[k2] << 4);
+                    same_noise(t);
+                    strike(t, DV_TOM, FS / 8u);
+                    for (i = 1; i < FS / 8u; i++) {
+                        e += (double)buf[i] * buf[i];
+                        d += ((double)buf[i] - buf[i - 1]) * ((double)buf[i] - buf[i - 1]);
+                    }
+                    br[kk][k2] = d / (e + 1);
+                    if (k2 && br[kk][k2] < br[kk][k2 - 1] * 0.8)   /* (the tom's noise: another each hit) */
+                        mono = 0;
+                    dx_tone = 0;
+                }
+            check("SNAP (FM ENV) on its curve (0.9.9-snd1, V10.6q): monotonic, its extreme in the last steps", okc,
+                  "index %.2f rad at 64, %.2f at 114, %.2f at 127",
+                  dx_fm_env(64) * 0.02454, dx_fm_env(114) * 0.02454, dx_fm_env(127) * 0.02454);
+            check("  the tom brighter as it rises, half the knob well under the top", mono && br[1][2] < br[1][4] * 0.5,
+                  "SNAP 0 32 64 95 127: %.4f %.4f %.4f %.4f %.4f", br[1][0], br[1][1], br[1][2], br[1][3], br[1][4]);
+            check("  FM ENV's index under Nyquist: a C2 hit's as it is, an 8 kHz one's eased",
+                  dx_fm_lim(200, pitch_inc(36u * 16u), 4096u) >= 195 && dx_fm_lim(200, pitch_inc(120u * 16u), 4096u) < 100, "%d %d",
+                  dx_fm_lim(200, pitch_inc(36u * 16u), 4096u), dx_fm_lim(200, pitch_inc(120u * 16u), 4096u));
         }
         {   /* (0.7.9) KIT 3 > HANDS: more hands, more of the clap after its strike (each hand the noise struck again in
              * its first ~50 ms, then dying as the hit), the strike itself as it was, under full scale; the kick untouched */
@@ -326,8 +453,10 @@ int main(int argc, char **argv)
             uint32_t h;
             int other;
             for (h = 0; h < 2u; h++) {
+                track_t *tk = kitx(64, 64);
                 dx_hands = (uint8_t)(h ? 15 : 0);
-                strike(kitx(64, 64), DV_CLAP, FS / 8u);
+                same_noise(tk);
+                strike(tk, DV_CLAP, FS / 8u);
                 for (i = 0; i < FS / 8u; i++) {
                     double x = buf[i];
                     if (i < FS / 1000u) a0[h] += x * x;            /* its first ms: the strike */
@@ -335,9 +464,13 @@ int main(int argc, char **argv)
                     if (h && abs(buf[i]) > pk2) pk2 = abs(buf[i]);
                 }
             }
-            dx_hands = 15; strike(kitx(64, 64), DV_KICK, FS / 8u); memcpy(r1, buf, sizeof r1);
-            dx_hands = 0; strike(kitx(64, 64), DV_KICK, FS / 8u);
-            {   /* (the kick: its energy the same, within 1 %: its noise is another each strike) */
+            {
+                track_t *tk = kitx(64, 64);
+                dx_hands = 15; same_noise(tk); strike(tk, DV_KICK, FS / 8u); memcpy(r1, buf, sizeof r1);
+                tk = kitx(64, 64);
+                dx_hands = 0; same_noise(tk); strike(tk, DV_KICK, FS / 8u);
+            }
+            {   /* (the kick: its energy the same, within 1 %) */
                 double k0 = 0, k1 = 0;
                 for (i = 0; i < FS / 8u; i++) { k0 += (double)buf[i] * buf[i]; k1 += (double)r1[i] * r1[i]; }
                 other = k1 < k0 * 1.01 && k1 > k0 * 0.99;
@@ -353,11 +486,13 @@ int main(int argc, char **argv)
         double e0, t0, e1, t1;
         track_t *t = kitx(64, 64);
         song.g[G_PUNCH] = 0;
+        same_noise(t);
         strike(t, 1, FS / 4u);
         e0 = rms(0, FS / 200u);
         t0 = rms(FS / 20u, FS / 4u);
         t = kitx(64, 64);
         song.g[G_PUNCH] = 100;
+        same_noise(t);
         strike(t, 1, FS / 4u);
         e1 = rms(0, FS / 200u);
         t1 = rms(FS / 20u, FS / 4u);
@@ -542,6 +677,60 @@ int main(int argc, char **argv)
                       pk <= 32767, "crest %.2f -> %.2f, peak %d", c0, c1, pk);
         }
         song.g[G_CLIP] = 0;
+    }
+
+    /* (0.9.9-snd1) GLUE, on the bus itself (eng_drum.c drum_bus -> drum_glue; the mix's leveler and the kit's noise
+     * kept out): a loud kit's sum (eight hits, bursts of decaying noise and a kick's sine, DRV up) at 0 / 8 / 15: the
+     * crest factor down as it rises, the peak never up; OFF bit for bit what the bus gave without it (fresh, and after
+     * it was on); bounded under full scale at 15 (the project: ui_test) */
+    {
+        static int32_t in[FS / 2u], ref[FS / 2u];
+        double cr[3];
+        int32_t pkg[3];
+        uint32_t m, k, j, nn = FS / 2u, bad0 = 0;
+        static const uint8_t G[3] = {0, 8, 15};
+        track_t *t = kitx(64, 64);
+        uint32_t seed = 1u;
+        dx_xon = 0;
+        for (i = 0; i < nn; i++) {                       /* a hit every 1/8 s: kick (sine 55 Hz) + snare (noise) */
+            uint32_t ph = i % (FS / 8u);
+            double e = exp(-(double)ph / (FS * 0.06)), en = exp(-(double)ph / (FS * 0.02));
+            seed = seed * 1664525u + 1013904223u;
+            in[i] = (int32_t)(e * 60000 * sin(2 * M_PI * 55.0 * ph / FS) + en * 40000 * ((int32_t)(seed >> 16) - 32768) / 32768.0);
+        }
+        t->p[P_E7] = 40;
+        for (m = 0; m < 3u; m++) {
+            double r = 0;
+            dx_glue = G[m];
+            for (k = 0; k < nn; k += CTL) {
+                for (j = 0; j < CTL; j++)
+                    buf[k + j] = in[k + j];
+                drum_bus(t, buf + k, CTL);
+            }
+            for (pkg[m] = 0, i = 0; i < nn; i++) {
+                pkg[m] = abs(buf[i]) > pkg[m] ? abs(buf[i]) : pkg[m];
+                r += (double)buf[i] * buf[i];
+                if (!m) ref[i] = buf[i];
+            }
+            cr[m] = pkg[m] / sqrt(r / nn);
+            if (m == 1u) {                               /* GLUE turned OFF after it was on: as fresh */
+                dx_glue = 0;
+                for (k = 0; k < nn; k += CTL) {
+                    for (j = 0; j < CTL; j++)
+                        buf[k + j] = in[k + j];
+                    drum_bus(t, buf + k, CTL);
+                }
+                for (i = 0; i < nn; i++)
+                    bad0 += buf[i] != ref[i];
+            }
+        }
+        check("GLUE 0 / 8 / 15 on a loud kit's bus: the crest factor down, the peak never up, under full scale",
+              cr[1] < cr[0] * 0.97 && cr[2] < cr[1] * 0.95 && pkg[1] <= pkg[0] && pkg[2] <= pkg[0] && pkg[2] < 65536,
+              "crest %.2f -> %.2f -> %.2f, peak %d %d %d (x2 scale)", cr[0], cr[1], cr[2], pkg[0], pkg[1], pkg[2]);
+        check("GLUE OFF: the bus bit for bit as without it (the goldens: OFF is the kit as before), also after it was on",
+              bad0 == 0u, "%u samples differ", bad0);
+        dx_glue = 0;
+        t->p[P_E7] = 0;
     }
 
     /* 6 */

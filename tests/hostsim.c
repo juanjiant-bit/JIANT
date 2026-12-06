@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+ * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* Host-side render of the FELUCCA DSP (engines, voices, FX, sequencer) to a WAV,
  * for debugging sound without hardware. Same sources as the firmware.
  *   tests/run_tests.sh builds it into build/host/;
@@ -22,6 +23,11 @@
 #define memset felucca_memset
 #define memcpy felucca_memcpy
 #define memcmp felucca_memcmp
+#if !defined(HOST_OWN_TICKS) && !defined(fm1_ticks)
+static uint32_t host_tick_dflt;                 /* (V10.33) TIMER4's ticks (the MIDI clock's pulses go at theirs): 0 here; a
+                                                 * test with its own fm1_ticks defines HOST_OWN_TICKS first */
+#define fm1_ticks() (host_tick_dflt)
+#endif
 #include "felucca_tables.h"
 #include "../firmware/src/libc.c"
 #undef memset
@@ -29,7 +35,18 @@
 #undef memcmp
 static struct { volatile uint32_t notes, buttons; } fm1_in;
 #include "../firmware/src/core.h"
+/* (WAVE, 1.7) the flash 0xD0000..0xD7FFF, the user wavetables: what eng_wave.c reads through XIP (editor_test.c writes
+ * it as a NOR) */
+static uint8_t host_wt[0x8000];
+#define WV_FLASH(off) ((const uint8_t *)host_wt + ((uint32_t)(off) - 0xD0000u))
 #include "../firmware/src/engines.c"
+/* (V10.6o) DRUM-X's kit has no initializer any more (the firmware's power-on sets it): the host starts with the factory
+ * kit as the firmware's tracks do, before any test runs (__attribute: __attribute__ is defined away above) */
+static void __attribute((constructor)) host_dx_kit_boot(void)
+{
+    memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
+    memcpy(dx_lay, DX_LAY_DEF, sizeof dx_lay);
+}
 #include "../firmware/src/params.c"
 #include "../firmware/src/mod.c"
 #include "../firmware/src/voice.c"
@@ -101,13 +118,14 @@ static void host_preset_values(track_t *t, uint32_t e, uint32_t pi, const preset
     t->p[P_SUS] = p->env[2];
     t->p[P_REL] = p->env[3];
     t->p[P_ED_FLT] = p->fenv;
-    t->p[P_VOICE] = PR_MONO(p) ? V_LEGATO : V_POLY;
+    t->p[P_VOICE] = PR_MONO(p) ? V_LEGATO : V_POLY;   /* (p1: bit 0; bits 1..4 the sound type) */
     if (ENGINES[e] == &ENG_FORMANT) {             /* (0.8.5) VOICE's words: LANG, LYRIC (ui.c apply_preset_to) */
         t->p[P_VLANG] = (int16_t)(p->xp & 3u);
         t->p[P_VLYR] = (int16_t)(p->xp >> 2);
     }
     for (i = 0; i < 4u; i++)
         t->p[P_DIST + i] = (int16_t)(p->fx[i] ? p->fx[i] - 1 : FX_DEF[i]);
+    preset_mods(t, p);                            /* (V10.6i) its movement (ui.c apply_preset_to) */
     fm6_track_loaded(t);                          /* FM6: the preset's patch (ui.c apply_preset_to) */
 }
 static void host_preset_req(track_t *t, uint32_t e, uint32_t pi)
@@ -425,7 +443,9 @@ static int steal_test(const char *dir)
                 trk_note_on(&trk[0], N1[i], 90);
         if (f == FS / 2u / CTL * CTL)
             trk_note_on(&trk[1], 74, 90);          /* 8: the budget is full */
-        if (ms >= 1000u && ms % 500u == 0u && f % (FS / 2u) < CTL && ms < 3500u) {
+        if (f % (FS / 2u) < CTL && f >= FS && f < 7u * FS / 2u) {   /* (ctl64: the half second inside this block,
+                                                     * whatever the block; ms % 500 == 0 missed it with blocks of 64) */
+            ms = f / (FS / 2u) * 500u;
             p = ms / 500u % 2u ? 1u : 2u;          /* parts 2, 3 in turn: each takes a voice */
             trk_note_on(&trk[p], 76u + ms / 250u, 90);
         }
@@ -592,8 +612,11 @@ static int rec_test(void)
     input_on(t1, 60, 100);
     rec_run_to(t1, 5, 30);
     input_off(t1, 60);
+    /* (V10.6z4, "lengths in LEN": the last TIE stays unless the note ends in its first 1/32, its LEN where the note
+     * ended, counted from where it was played (0.1 into step 2): 0.3 - 0.1 of step 5, 3/16; the older take there gives
+     * way. Was: released before the middle, step 5 put back) */
     ok_len = rec_step_is(t1, 2, ST_NOTE, 1, 60) && rec_step_is(t1, 3, ST_TIE, 0, 0) && rec_step_is(t1, 4, ST_TIE, 0, 0) &&
-             rec_step_is(t1, 5, ST_NOTE, 1, 48);
+             rec_step_is(t1, 5, ST_TIE, 0, 0) && CT_LEN(&t1->step[5]) == 3u;
     /* (b) released after 0.3 step: one step */
     rec_run_to(t1, 8, 5);
     input_on(t1, 62, 100);
@@ -650,7 +673,7 @@ static int rec_test(void)
     rec_run_to(t3, 14, 50);
     ok_mono = rec_step_is(t3, 10, ST_NOTE, 1, 60) && rec_step_is(t3, 11, ST_TIE, 0, 0) && rec_step_is(t3, 12, ST_NOTE, 1, 62) &&
               rec_step_is(t3, 13, ST_TIE, 0, 0) && t3->step[14].time != ST_TIE;
-    printf("tracks: recording lengths: held 3.3 steps -> NOTE TIE TIE (the 4th step put back) %s; 0.3 step -> one "
+    printf("tracks: recording lengths: held 3.3 steps -> NOTE TIE TIE TIE, the last its LEN 3/16 (V10.6z4) %s; 0.3 step -> one "
            "step %s; past the middle of the next -> NOTE TIE %s\n", ok_len ? "ok" : "FAIL", ok_short ? "ok" : "FAIL",
            ok_half ? "ok" : "FAIL");
     printf("tracks: recording lengths: a chord ties until its last key %s; capped at LEN 4 %s; MONO legato A..B -> "

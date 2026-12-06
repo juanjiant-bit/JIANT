@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+# Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
 """tools/fm1_install.py against a simulated FM-1 (no hardware, no mido).
 The fake device is the one in web/test_web.mjs: identity on the handshake,
 then "device asks, host answers" reads of the logical image. Run from the repo root:
@@ -209,7 +210,7 @@ def installs():
 
     # (0.9.12) the USB names over the versions: "Felucca" / "Felucca Update" (Felucca), "JIANT FM" / "JIANT Update"
     # (JIANT 0.7.0..0.9.11), "JIANT" / "JIANT Update" (0.9.12); what the device is comes from its identity, not the name
-    for name in ("JIANT", "JIANT FM", "Felucca", "2- JIANT", "MIDIIN2 (JIANT)"):
+    for name in ("FM-1", "JIANT", "JIANT FM", "Felucca", "2- JIANT", "MIDIIN2 (JIANT)"):
         dev = FakeFM1(image, identity="FM-1_900", name=name, loader_name="JIANT Update", after_name="JIANT")
         rc, out, err = cli([p, "--yes"], dev)
         ok(rc == 0 and dev.bad == 0 and dev.upgrades == 2 and "done: the FM-1 runs FM-1_900" in out,

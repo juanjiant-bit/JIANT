@@ -1,10 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+ * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* Serial console on the CDC-ACM function (FELUCCA_CDC=1): read-only
  * diagnostics. Runs in the main loop (cdc_task); usb_poll moves the bytes.
  * The baud rate is ignored. Nothing here writes memory or flash; `uboot`
  * does what the SysEx soft key does. */
 #define CON_LINE 64u
+#ifndef FELUCCA_CONSOLE_VERBOSE
+#define FELUCCA_CONSOLE_VERBOSE 1
+#endif
 
 static struct {
     char line[CON_LINE];
@@ -68,6 +72,7 @@ static void con_kx(const char *k, uint32_t v)
     con_puts("\r\n");
 }
 
+#if FELUCCA_CONSOLE_VERBOSE
 static uint32_t con_num(const char **p, int *ok)        /* decimal or 0x hex */
 {
     const char *s = *p;
@@ -93,6 +98,7 @@ static uint32_t con_num(const char **p, int *ok)        /* decimal or 0x hex */
     return v;
 }
 
+#endif
 static int con_word(const char **p, const char *w)       /* match a whole word */
 {
     const char *s = *p;
@@ -106,6 +112,7 @@ static int con_word(const char **p, const char *w)       /* match a whole word *
     return 1;
 }
 
+#if FELUCCA_CONSOLE_VERBOSE
 static void con_memr(const char *p)
 {
     int ok, ok2;
@@ -167,6 +174,7 @@ static void con_flr(const char *p)                  /* flash read over SPI (no X
 }
 #endif
 
+#endif /* verbose console */
 #if FELUCCA_UAC
 static void con_uac(void)                              /* USB audio input: stream state and glitches */
 {
@@ -204,10 +212,13 @@ static void con_status(void)
     con_kv("audio_max_us", (int32_t)felucca_dbg.max_us);
     con_kv("audio_late", (int32_t)felucca_dbg.late);
     con_kv("voices_shed", (int32_t)shed_count);
+    con_kv("guard_trips", (int32_t)guard_trips);        /* (cpu5) the averaged guard tripped (voice.c load_half) */
+    con_kv("load_avg_pct", (int32_t)(load_avg_q8 >> 8));   /* .. the render's share of a half, averaged (~93 ms) */
     con_kv("audio_lost", (int32_t)audio_lost);         /* (0.8.9) halves never rendered (a click each): a render > ~2 halves */
     con_kv("voices_given_up", (int32_t)voice_kills);    /* (0.8.9) events, one a voice: the three below */
     con_kv("voices_trimmed", (int32_t)voice_trims);     /* the load budget: a tail already under -50 dB, inaudible */
     con_kv("voices_stolen", (int32_t)(voice_kills - voice_trims - shed_count));   /* for a new note, the 8 all busy */
+    con_kv("load_steals", (int32_t)load_steals);        /* (cpu5) .. of them, the admission's: the prediction past LOAD_ADMIT */
     con_puts("cpu2 ");                                  /* (0.6.72) the second core (fx.c mc_status) */
     con_puts(mc_status());
     con_puts("\r\n");
@@ -266,10 +277,10 @@ static void con_dbg(void)
 #endif
 }
 
-#if !BOARD_SMK37                                     /* (the FM-1's scan statistics: none in hal/smk_input.h) */
 /* input scan (hal/fm1_input.h fm1_in_stat) since the last `inp`, then cleared: tick gaps (= LED
  * on-time of a column), per-column LED share in 1/1000, the tick cost, the dim pulse (its average width and the
  * bits of the 595 shift it spans), encoder transitions */
+#if FELUCCA_CONSOLE_VERBOSE
 static void con_inp(void)
 {
     static uint32_t t_last;
@@ -329,10 +340,16 @@ static void con_inp(void)
         fm1__unlock(k2);
     }
 }
-#endif
 
+#endif
 static void con_crash(void)
 {
+    char b[CRASH_LOG_N + 1u];
+    if (crash_log_get(b)) {                         /* (p1, main 0.9.12) the last one, kept in the settings */
+        con_puts("last ");
+        con_puts(b);
+        con_puts("\r\n");
+    }
     if (fm1_crash.magic != FM1_CRASH_MAGIC) {
         con_puts("no crash record\r\n");
         return;
@@ -348,6 +365,7 @@ static void con_crash(void)
     con_kv("early", (int32_t)fm1_crash.early);
 }
 
+#if FELUCCA_CONSOLE_VERBOSE
 static void con_params(void)
 {
     uint32_t i;
@@ -359,20 +377,41 @@ static void con_params(void)
     }
 }
 
+#endif
+/* (V10.6z5) the velocity diagnostic (vel_diag.c): `vel on [DRIVE 0..4] | off`; while on and the console open, each
+ * press ("vel C4 D412 P188 2.2MS") and each capture ("vel C4 pre ..", "vel C4 post ..", d: a driven reading) */
+static void con_vel(const char *p)
+{
+    (void)p;
+    con_puts(fm1_an.want ? "vel on, drive " : "vel off");
+    if (fm1_an.want)
+        con_dec(fm1_an.drive);
+    con_puts("  adc_timeouts ");
+    con_dec(fm1_an.timeouts);
+    con_puts("  master ");
+    con_dec(fm1_an.master);
+    con_puts("\r\n");
+}
+
 static void con_exec(const char *p)
 {
     if (con_word(&p, "help") || con_word(&p, "?"))
-        con_puts("status  dbg  inp  crash  params  memr ADDR [LEN]  flr OFF [LEN]  uboot yes\r\n");
+        con_puts("status  dbg  crash  vel on|off  uboot yes\r\n"
+#if FELUCCA_CONSOLE_VERBOSE
+                 "inp  params  memr ADDR [LEN]  flr OFF [LEN]\r\n"
+#endif
+        );
     else if (con_word(&p, "status"))
         con_status();
     else if (con_word(&p, "dbg"))
         con_dbg();
     else if (con_word(&p, "crash"))
         con_crash();
-#if !BOARD_SMK37
+    else if (con_word(&p, "vel"))
+        con_vel(p);
+#if FELUCCA_CONSOLE_VERBOSE
     else if (con_word(&p, "inp"))
         con_inp();
-#endif
     else if (con_word(&p, "params"))
         con_params();
     else if (con_word(&p, "memr"))
@@ -381,6 +420,7 @@ static void con_exec(const char *p)
     else if (con_word(&p, "flr"))
         con_flr(p);
 #endif
+#endif /* verbose console */
     else if (con_word(&p, "uboot")) {
         if (con_word(&p, "yes")) {
             con_puts("entering UBOOT\r\n");
@@ -426,3 +466,4 @@ static void cdc_task(void)                              /* main loop */
         }
     }
 }
+

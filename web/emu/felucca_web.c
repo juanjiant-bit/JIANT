@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+ * Copyright (C) 2026 Charles Vestal (X0X)
  * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
  * The design (the device clock driven by the audio the worklet asks for, the exports below, the saved
  * flash handed back before boot) follows X0X's browser build, web/emu/x0x_web.c of charlesvestal/fm1-x0x
@@ -38,30 +39,14 @@ static uint8_t nor[0x100000];            /* the SPI NOR (erased: 0xFF) */
 static unsigned char web_mo_tap;
 #define USB_MIDI_TAP web_mo_tap
 #define main hostsim_main
+#define HOST_OWN_TICKS 1                    /* (fm1_ticks below) */
 #include "../../tests/hostsim.c"
 #undef main
 
 /* ------------------------------------------------------------ the clock --- */
 #define FM1_TICKS_PER_US 24u             /* TIMER4: 24 MHz */
 static uint32_t web_ticks;
-#ifdef JIANT_REAL_LOAD
-/* (ports/core) the device clock with this computer's own time in it: between two milliseconds of audio it runs on with
- * the real microseconds spent since the last one began (jiant_host_us, ports/core), never backwards. The audio ISR's
- * load (audio.c shed_check: the render's ticks against a half's time) is then the real load of this CPU, and the load
- * governor and the overload guard act on it, as on the FM-1. Without it (the browser, the host tests) the clock is
- * the audio's alone and the load is always 0 */
-uint32_t jiant_host_us(void);
-static uint32_t web_real_at, web_tick_seen;
-static uint32_t fm1_ticks(void)
-{
-    uint32_t t = web_ticks + (jiant_host_us() - web_real_at) * FM1_TICKS_PER_US;
-    if ((int32_t)(t - web_tick_seen) > 0)
-        web_tick_seen = t;
-    return web_tick_seen;
-}
-#else
 static uint32_t fm1_ticks(void) { return web_ticks; }
-#endif
 
 /* ------------------------------------------------------ audio (ALNK0) --- */
 static uint32_t web_half;                /* the half the next render fills */
@@ -73,6 +58,7 @@ static void fm1_audio_ack_half(void) {}
 static void fm1_audio_init(int32_t *buf, uint32_t words, void (*isr)(void), uint32_t prio)
 { (void)buf; (void)words; (void)isr; (void)prio; }
 static void fm1_audio_stop(void) {}
+static void fm1_audio_unmute(void) {}   /* (V10.8.19: main.c's power-on only; here never called) */
 void isr_alnk0(void) {}
 /* (studio) the stems live, as MENU > USB STEMS sends them (fx.c stem_buf: the six parts mono, before the master;
  * stem_fx: the FX return L R), each sample at its place in the output (stem_ring by the sample's number), for JIANT
@@ -94,8 +80,11 @@ static void web_stem_tap(uint32_t n)
     }
     stem_w += n;
 }
-#define WEB_STEM_TAP(n) web_stem_tap(n)
+/* audio.c stays V23's byte for byte (the CI's check): the tap rides on its mix_block call (a function-like macro
+ * does not expand inside itself, so it still calls fx.c's) */
+#define mix_block(o, n) (mix_block(o, n), fx_stems ? web_stem_tap(n) : (void)0)
 #include "../../firmware/src/audio.c"
+#undef mix_block
 
 /* ------------------------------------------------------------ the panel --- */
 #define FM1_NCOL 11u
@@ -156,8 +145,6 @@ static void fm1_input_tick(void) {}
 static void fm1_wdt_feed(void) {}
 static void fm1_irq_off(void) {}
 static void fm1_irq_on(void) {}
-static int fm1_clk_320(void) { return 0; }                /* (0.9.12) the emulator: 360 MHz, one core */
-static uint32_t fm1_cnum(void) { return 0; }
 
 /* ----------------------------------------------------------- the screen --- */
 static uint16_t web_fb[240 * 240];       /* RGB565 as the panel gets it (high byte first) */
@@ -187,6 +174,8 @@ static void lcd_power(uint32_t s)              /* MENU > SCREEN OFF (lcd.c): off
         web_draws++;
     }
 }
+static uint32_t fl_jedec_id;                    /* (V10.8.63: MENU > DISPLAY > PANEL; the browser has no panel: A, no change) */
+static void lcd_panel_apply(uint32_t b, uint32_t boot) { (void)b; (void)boot; }
 static void lcd_wake_now(void) {}
 static void lcd_init(void) {}
 
@@ -240,7 +229,7 @@ static void fl_plain_window_init(void) {}
 #include "../../firmware/src/project.c"
 
 /* ------------------------------------------------- main.c and its HAL --- */
-typedef struct { uint32_t magic, count, vec, pc, emu, dbg, rets; } fm1_crash_t;
+typedef struct { uint32_t magic, count, vec, pc, emu, dbg, rets, sp, usp, ssp, other_pc, other, cnum, bus[8], app; } fm1_crash_t;   /* (0.9.9-stab: as hal/fm1_irq.h's) */
 #define FM1_CRASH_MAGIC 0x43525348u
 static fm1_crash_t fm1_crash;                     /* (none: main.c boot_leds runs the sweep) */
 static struct { uint8_t p3_rst, wdt_con; uint32_t rst_src; } fm1_boot;
@@ -251,6 +240,7 @@ uint32_t _pool_start[1], _pool_end[1], _rt_start[1], _rt_end[1], _rt_load[1];
 #define _hot_start _hot_end
 #define _low_start _low_end
 uint32_t _hot_end[1], _hot_load[1], _low_end[1];
+char _etext[1];                                   /* (V10.6z5: main.c unpacks the RAM code from there; nothing here) */
 static uint32_t web_master_adc = 700;   /* MASTER, 0..1023 as the ADC reads it */
 enum { FM1_ADC_BATT = 3, FM1_ADC_MASTER = 4 };
 static int32_t fm1_adc_read(uint32_t ch) { return ch == FM1_ADC_MASTER ? (int32_t)web_master_adc : 620; }
@@ -268,6 +258,9 @@ static void fm1_time_init(void) {}
 static void fm1_reset_reason(void) {}
 static void fm1_wdt_arm(uint32_t v) { (void)v; }
 static void fm1_mailbox_clear(void) {}
+static void fm1_rails_boot(void) {}                /* (0.9.9-stab: the core supplies, hal/fm1_sys.h; none here) */
+static uint8_t fm1_power_ready;                     /* (V10.11: the stock supply setup, hal/fm1_power.h; none here) */
+static int fm1_power_init(void) { return 1; }
 static void fm1_guard_enable(uint32_t m) { (void)m; }
 enum { FM1_GUARD_STACK = 1, FM1_GUARD_WRITE = 2, FM1_GUARD_BUS = 4, FM1_GUARD_PC = 8 };
 #if FELUCCA_CDC
@@ -341,9 +334,6 @@ static void web_ms(void)
 {
     fm1_ms++;
     web_ticks += 1000u * FM1_TICKS_PER_US;
-#ifdef JIANT_REAL_LOAD
-    web_real_at = jiant_host_us();
-#endif
     web_samples_due += FS;
     if (web_stems_on && !fx_stems)                        /* (studio) the stems on while Studio records them (the menu's */
         fx_stems = 1;                                     /* USB setting sets it back each frame) */
@@ -380,6 +370,8 @@ static void web_ms(void)
 #define EXPORT __attribute__((used, visibility("default")))
 #undef __attribute__
 
+static uint32_t web_gen_qn;                              /* (studio's RADIO page) its commands waiting, run below */
+static void web_gen_run(void);
 static float out_l[1024], out_r[1024];
 EXPORT float *web_out_l(void) { return out_l; }
 EXPORT float *web_out_r(void) { return out_r; }
@@ -389,6 +381,8 @@ EXPORT void web_render(uint32_t n)
     uint32_t k;
     if (n > 1024u)
         n = 1024u;
+    if (web_gen_qn)
+        web_gen_run();
     while (ring_w - ring_r < n)
         web_ms();
     for (k = 0; k < n; k++) {
@@ -536,6 +530,153 @@ EXPORT const char *web_gen_last(void) { return gp.last; }
 EXPORT uint32_t web_gen_count(void) { return NGENRE; }
 EXPORT const char *web_gen_name(uint32_t i) { return GENRE[i % NGENRE].name; }
 
+/* (studio, the RADIO page: votes on the pieces) GEN read and driven from the page, the emulator's alone (nothing here is
+ * in the FM-1's binary). Genres: an index 0..web_gen_count()-1 (web_gen_genre's names), -1 EXPLORE, -2 RANDOM */
+static uint32_t web_gen_n, web_gen_sig0;                /* a piece counted each time a throw's signature changes */
+static int32_t web_gen_q[8][2];
+static int32_t web_gen_mode(void) { return gp.genre == GEN_EXPLORE ? -1 : gp.genre ? (int32_t)((gp.genre - 1u) % NGENRE) : -2; }
+static void web_gen_count_piece(void) { if (gp.sig && gp.sig != web_gen_sig0) { web_gen_sig0 = gp.sig; web_gen_n++; } }
+/* o[0] RADIO, o[1] the genre SOUNDING (-1 an EXPLORE piece), o[2] its seed, o[3] MOOD -50..50, o[4] ENERGY 0..100, o[5] FORM
+ * (0 LOOP, 1 PARTS, 2 SONG, 3 MY LOOP), o[6] pieces made so far (0: none yet), o[7] playing, o[8] the genre asked (-1
+ * EXPLORE, -2 RANDOM, else the index): a static int32_t[9], read at once */
+static int32_t web_gen_o[9];
+EXPORT int32_t *web_gen_info(void)
+{
+    int32_t *o = web_gen_o;
+    web_gen_count_piece();
+    o[0] = grd.on;
+    o[1] = gs.gi < NGENRE ? (int32_t)gs.gi : -1;
+    o[2] = gp.seed;
+    o[3] = grd.mood;
+    o[4] = gp.energy;
+    o[5] = gp.form;
+    o[6] = (int32_t)web_gen_n;
+    o[7] = song.playing || chain_busy();
+    o[8] = web_gen_mode();
+    return o;
+}
+EXPORT const char *web_gen_genre(uint32_t i) { return i < NGENRE ? GENRE[i].name : 0; }
+/* 0 RADIO off / on (arg), 1 the next piece now (a new seed, made at once: playing, it goes on playing; RADIO's count
+ * too), 2 GENRE = arg, 3 MOOD = arg (-50..50), 4 PLAY (1) / STOP (0). Run at once (the worklet calls it between blocks); PLAY
+ * and STOP take effect on the next block */
+EXPORT void web_gen_cmd(uint32_t cmd, int32_t arg)
+{
+    if (web_gen_qn < 8u) { web_gen_q[web_gen_qn][0] = (int32_t)cmd; web_gen_q[web_gen_qn][1] = arg; web_gen_qn++; }
+    web_gen_run();                                      /* (between blocks, as web_gen: web_gen_info after it says it) */
+}
+static void web_gen_run(void)
+{
+    uint32_t k, n = web_gen_qn;
+    web_gen_qn = 0;
+    for (k = 0; k < n; k++) {
+        int32_t a = web_gen_q[k][1];
+        switch (web_gen_q[k][0]) {
+        case 0: grd.on = (uint8_t)(a != 0); break;
+        case 1:
+            gen_new_seed();
+            gen_wait = 0;                                   /* (playing or RADIO on: it plays; RADIO counts it) */
+            grd.go = (uint8_t)(grd.on || song.playing || chain_busy());
+            gen_go();
+            gsr.thrown = 0;
+            gp.sig = gen_sig();
+            break;
+        case 2: gp.genre = (uint8_t)(a == -1 ? GEN_EXPLORE : a < 0 ? 0u : 1u + (uint32_t)a % NGENRE); break;
+        case 3: grd.mood = (int8_t)(a < -50 ? -50 : a > 50 ? 50 : a); break;
+        case 4:
+            if (a && !song.playing && !transport_busy()) { if (chain_config.count && live.mode) chain_play_ui(); else transport_req = 1; }
+            else if (!a && (song.playing || chain_busy())) transport_req = 2;
+            break;
+        }
+    }
+    web_gen_count_piece();
+}
+
+/* (the owner, on the RADIO: "a song I like but not its sounds") RESOUND: every track's notes, steps, arrangement and
+ * song kept, new sounds for all of them at once, each by its role (a bass a bass's, the chords a chord's, the drums a
+ * kit), out of GEN's own picker (gen_sound, gen_kit, gen_mix, gen_fxs, gen_evolve) with a seed of its own. A GEN piece
+ * (a draft: its roles and its genre known): that genre's sounds (EXPLORE: EXPLORE's); a project of the player's: the roles
+ * by what each track plays (gls_role, FROM LOOP's), the genre a seed's among those whose tempo is near the song's. The
+ * four parts in proj_slot given the same new sounds (web_rs_part), so the song's next section brings them; nothing
+ * loaded, the music plays on; the staged next section dropped (song_poll stages it again). One UNDO point (GLO + G4:
+ * the playing part) and, from the page, web_gen_resound_undo: the parts and the music's sounds as they were.
+ *   web_gen_resound(seed): seed 0..9999; 0 = done, 1 = nothing to resound (no track with a part), 2 = could not pack.
+ *   web_gen_resound_seed(): the last seed applied (0xFFFFFFFF: none, or undone).
+ *   web_gen_resound_undo(): 0 = back as it was, 1 = nothing to undo (a new piece since, or none).
+ * The emulator's alone: nothing here is in the FM-1's binary. */
+#define WEB_RL_N (RL_TEX + 1u)                          /* (gen's RL_N: ui_layer.c, after it, has its own) */
+static project_store_t web_rs_bk[4];                    /* the parts before the last RESOUND */
+static uint8_t web_rs_ok;
+static uint32_t web_rs_last = 0xFFFFFFFFu, web_rs_sig;
+#define web_rs_role rs_role                             /* (V10.8.54: the roles, the genre and the picking are the
+                                                         * firmware's own, gen.c gen_rs_prep / gen_rs_apply: GLO + A4) */
+/* a stored part's sounds made the new ones (its steps, pattern, mutes kept): every track with a part its engine, preset,
+ * sound parameters (not param_kept's), FM6 patch, GAIN, KEY TRK; LEVEL and PAN the new ones where the part had the old
+ * ones (a part's own mix kept); the DRUM-X kit where a track plays drums */
+static project_t web_rs_old, web_rs_new;
+static void web_rs_part(project_t *S, const project_t *N, const project_t *O)
+{
+    uint32_t k, i, dr = 0;
+    for (k = 0; k < NTRK; k++) {
+        if (web_rs_role[k] >= WEB_RL_N) continue;
+        dr |= web_rs_role[k] == RL_DRUM;
+        for (i = 0; i < P_COUNT; i++)
+            if (!param_kept(i) || ((i == P_LEVEL || i == P_PAN) && S->t[k].p[i] == O->t[k].p[i])) S->t[k].p[i] = N->t[k].p[i];
+        S->t[k].engine = N->t[k].engine; S->t[k].preset = N->t[k].preset;
+        memcpy(S->fm6[k], N->fm6[k], sizeof S->fm6[k]);
+        S->tgain[k] = N->tgain[k]; S->dnz[NTRK + 1u + k] = N->dnz[NTRK + 1u + k];
+    }
+    if (dr) {
+        memcpy(S->dx, N->dx, sizeof S->dx); memcpy(S->dx_mot, N->dx_mot, sizeof S->dx_mot);
+        S->dx_tone = N->dx_tone; S->dx_hands = N->dx_hands;
+        memcpy(S->dx_snd, N->dx_snd, sizeof S->dx_snd); memcpy(S->dx_lay, N->dx_lay, sizeof S->dx_lay);
+        memcpy(S->dx_fml, N->dx_fml, sizeof S->dx_fml);
+    }
+}
+static void web_rs_parts(const project_t *N, const project_t *O)   /* the four stored parts (an empty one left) */
+{
+    uint32_t s;
+    for (s = 0; s < 4u; s++) {
+        if (!proj_import(&proj_scratch, &proj_slot[s], sizeof proj_slot[s])) continue;
+        web_rs_part(&proj_scratch, N, O);
+        if (proj_pack(&proj_wire, &proj_scratch)) { memcpy(&proj_slot[s], &proj_wire, sizeof proj_slot[s]); live.dirty |= (uint8_t)(1u << s); }
+    }
+    proj_wire_gen++;
+    fm1_irq_off(); sec_stage.ready = 0; snd_held = snd_seen = 0; fm1_irq_on();   /* (the next section staged with the old
+                                                         * sounds: staged again; no sound held as the player's) */
+}
+EXPORT uint32_t web_gen_resound_seed(void) { return web_rs_last; }
+EXPORT uint32_t web_gen_resound(uint32_t seed)
+{
+    if (!bt_hw_seg() || !gen_rs_prep(seed)) return 1;
+    undo_mark();                                        /* (GLO + G4: the part playing as it was) */
+    project_capture(&web_rs_old);
+    memcpy(web_rs_bk, proj_slot, sizeof proj_slot);
+    gen_rs_apply();
+    project_capture(&web_rs_new);
+    web_rs_parts(&web_rs_new, &web_rs_old);
+    web_rs_ok = 1; web_rs_last = rs_seed; web_rs_sig = gp.sig;
+    rs_banner();
+    return 0;
+}
+EXPORT uint32_t web_gen_resound_undo(void)
+{
+    uint32_t k;
+    if (!web_rs_ok || gp.sig != web_rs_sig) return 1;
+    memcpy(proj_slot, web_rs_bk, sizeof proj_slot);
+    live.dirty |= 15u; proj_wire_gen++;
+    for (k = 0; k < NTRK && k < trk_live; k++) {         /* the music playing: each track's sound as it was, it plays on */
+        if (web_rs_role[k] >= WEB_RL_N) continue;
+        sound_put(&web_rs_old, k);
+        trk[k].p[P_LEVEL] = web_rs_old.t[k].p[P_LEVEL]; trk[k].p[P_PAN] = web_rs_old.t[k].p[P_PAN];
+        trk_gain[k] = web_rs_old.tgain[k] > 12u ? 12 : web_rs_old.tgain[k];
+        kt_v[k] = web_rs_old.dnz[NTRK + 1u + k] & 3u;
+    }
+    fm1_irq_off(); sec_stage.ready = 0; snd_held = snd_seen = 0; fm1_irq_on();
+    web_rs_ok = 0; web_rs_last = 0xFFFFFFFFu;
+    ui_message("SOUNDS BACK"); ui.force = 1;
+    return 0;
+}
+
 /* for the test and the bench (web/emu/emu_test.mjs), a heavy song straight into the tracks (as hostsim's
  * renders set them): T1 FM6 PAD, T2 TRIO (its first preset; PHYS, retired in TONIC, was here), T3 VOICE CHOIR AAH (GRAIN, retired in JIANT, was here), 4-note chords on all 16
  * steps, held; T4 DRUM, kick snare and hats. PLAY is the page's (or the test's) to press */
@@ -641,6 +782,30 @@ EXPORT uint32_t web_bk_len(uint32_t id)   /* the object as it is now, into web_b
     }
     return 0;
 }
+/* (V10.8.51) Studio's converter: projects of before V10.7 are no longer read by the firmware (proj_import: OLD PROJECT:
+ * OPEN IN STUDIO); a build that still reads them (V10.8.50 and before) converts them through these two, without the UI.
+ *   web_proj_load(slot, len): the len bytes in web_bk_buf() (a project as a slot stores it, any format this build reads)
+ *     into section slot (0..3) of the current song, in RAM and flash, then loaded as LOAD does (project_load: it plays).
+ *     0 = done, 2 = not a project, 3 = too old for this build (OPEN IN STUDIO), 4 = flash error.
+ *   web_proj_save(): the project playing now, packed in this build's format (FUNC, PROJ_STORE_SIZE bytes) into
+ *     web_bk_buf(); its length, 0 = could not be packed. Send those bytes to the FM-1 as a slot (transfer.js). */
+EXPORT uint32_t web_proj_load(uint32_t slot, uint32_t len)
+{
+    uint8_t *raw = proj_wire_u.raw;
+    if (slot > 3u || len > sizeof proj_wire_u.raw) return 2;
+    if (!proj_import(&proj_scratch, raw, (int)len)) return proj_sl_found == 2 || proj_old(raw, (int)len) ? 3u : 2u;
+    proj_bound(&proj_scratch);
+    if (!proj_pack((project_store_t *)raw, &proj_scratch)) return 2;
+    memcpy(&proj_slot[slot], raw, sizeof proj_slot[0]);
+    if (st_save(proj_obj(slot), raw, sizeof(project_store_t))) return 4;
+    project_load(slot);
+    return 0;
+}
+EXPORT uint32_t web_proj_save(void)
+{
+    project_capture(&proj_scratch);
+    return proj_pack((project_store_t *)proj_wire_u.raw, &proj_scratch) ? (uint32_t)sizeof(project_store_t) : 0u;
+}
 EXPORT void web_mix_skip(uint32_t mask) { mix_skip = (uint8_t)mask; }
 EXPORT uint32_t web_song_select(uint32_t n) { return (uint32_t)song_switch(n, 1); }   /* 0 = done (stopped, n < 8) */
 EXPORT uint32_t web_song_cur(void) { return song_cur; }
@@ -657,8 +822,6 @@ EXPORT void web_play(uint32_t on) { transport_req = (uint8_t)(on ? 1u : 2u); }
 EXPORT uint32_t web_beat_samples(void) { return beat_samples(); }
 EXPORT uint32_t web_trk_live(void) { return trk_live; }
 
-
-#if FELUCCA_WEB_EDITOR                                   /* (studio) the whole web editor into this emulator: web/emu/build.sh's
-                                                          * felucca.wasm only (the ports' core has its own, jiant_core.c) */
+#if FELUCCA_WEB_EDITOR
 #include "editor-api.h"
 #endif

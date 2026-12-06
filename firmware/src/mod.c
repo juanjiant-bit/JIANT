@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
-/* Modulation matrix: per track four slots, each SRC -> DST by AMT (-64..63), added to the fixed
+/* Modulation matrix: per track four slots, each SRC -> DST by AMT (-128..127: 64 = 100 %, 127 = +198 %, -128 = -200 %; V10.8.51, was -64..63), added to the fixed
  * routings (ENV DEST, LFO DEST). Runs in the audio ISR (fx.c mix_part, voice.c track_render).
  *
  * Sources, Q15:
@@ -19,7 +19,7 @@
  * Destinations:
  *   per voice (vmod_t, like the fixed routings):
  *     PITCH  AMT 63 at a full source = +-11.8 semitones (as LFO DEST PIT)
- *     CUT    m->cutoff, SHP m->shape: AMT 63 = +-63 steps (as ENV DEST); the sums are clamped to what
+ *     CUT    m->cutoff, SHP m->shape: AMT 64 = +-64 steps (as ENV DEST; V10.8.51: 127 = +-127, the whole 0..127 from a unipolar source); the sums are clamped to what
  *            the fixed routings can reach, so the engines see no new range
  *     AMP    a gain <= 1: AMT > 0 the source opens it (AMT 64: silent at 0, full at 1), AMT < 0 closes it
  *            (bipolar sources as 0..1, as LFO DEST AMP); several AMP slots multiply
@@ -37,7 +37,21 @@
  * presets read and write t->p from the main loop, which the ISR preempts; TIMER5 only fills the MIDI rings),
  * and the engines read t->p as before. An engine reads its parameters in note_on (events_block) unmodulated.
  * Nothing active (every slot with SRC, DST or AMT at 0): no work, and the sound is bit-identical. */
-enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR, MS_M1, MS_STEP = MS_M1 + 4, MS_NOISE, MS_N };
+enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR, MS_M1, MS_STEP = MS_M1 + 4, MS_NOISE, MS_PROX, MS_ENV2,
+       MS_FOLLOW, MS_T1, MS_OCTUP = MS_T1 + NTRK, MS_OCTDN, MS_RAMP, MS_N };   /* (V10.54) FOLLOW: the audio input's envelope */
+/* (V10.6v) RAMP (core.h CV_RAMP_*, seq.c ramp_run): a track's one gliding parameter (the RAMP launched last): its id + 1 (0
+ * none), the step that launched it, VALUE, LENGTH - 1; how far, Q24 of the way (past RAMP_ONE: the knob's value coming
+ * back, in samples); the lock's value it goes to. (V10.8.78, the owner) id RAMP_MOD: a RAMP on a step without a lock, the
+ * matrix's source RAMP (MS_RAMP, kx_src): `to` its value, Q15, 0 -> 1 along its CURVE over its LENGTH (FROM OPP: 1 -> 0;
+ * END: BACK to 0, HOLD, PING), as a lock's value would glide */
+typedef struct { uint8_t id, st, val, len; uint32_t pos; int16_t to; uint8_t back; } ramp_t;   /* (back: BOUNCE on its
+                                                     * way back, V10.7.62) */
+static ramp_t rmp[NTRK] __attribute__((section(".bss.swarm")));   /* (out of the merged statics, as fx.c's djf; seq.c's) */
+#define RAMP_MOD 0xFFu
+/* (V10.7.22, the owner) OCT+ / OCT-: the expression keys as sources (seq.c kx_block), 0..1 / bipolar; a route from one on
+ * the track takes it off the pitch (OCT+ no bend, OCT- no pitch vibrato) */   /* (V10.22) ENV2: ENV > ENV 2, per voice */
+static volatile int16_t mod_prox;   /* (V10.14) PROX, the Bluetooth proximity: 0..32767 (bt.c bt_prox_step, the main loop; 0
+                                     * with Bluetooth off or no central connected) */
 static uint32_t div_samples(uint32_t div);   /* fx.c */
 #define CLK_START 0xFFFFFFFFu
 static uint32_t clk_pos = CLK_START, clk_step;  /* (seq.c click_tick) samples into the transport's 1/16 step, the step of
@@ -46,7 +60,9 @@ static uint32_t clk_n;                          /* (JIANT) .. the 1/16 steps sin
 static uint32_t ms_clock;        /* (JIANT) samples since PLAY on the transport's grid (fx.c mix_block; seq.c seq_start:
                                   * 0): MS_STEP's place */
 enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY, MD_REV, MD_RATE, MD_VIB, MD_E1,
-       MD_CLIP = MD_E1 + 8, MD_PNCH, MD_DTIME, MD_DFDBK, MD_DCOL, MD_DMIX, MD_RSIZE, MD_RDAMP, MD_CRATE, MD_CDEPTH, MD_N };
+       MD_CLIP = MD_E1 + 8, MD_PNCH, MD_DTIME, MD_DFDBK, MD_DCOL, MD_DMIX, MD_RSIZE, MD_RDAMP, MD_CRATE, MD_CDEPTH, MD_MASTER_END,
+       MD_FCUT = MD_MASTER_END, MD_LEVEL, MD_M1, MD_N = MD_M1 + 4 };   /* (V10.8.7, the owner) M1..M4 a track's slot
+                                                         * moves (macro_master: the macro's value, every route of it) */
 /* (0.7.0) the FX buses' globals as destinations (a mod sequence on the delay time ..): once an audio block
  * macro_master sums every track's slots on them and fx.c reads the stored value plus that offset through GFX(k) in
  * place of song.g[] (no slot on a bus: the stored value, live for the UI's graphs and the host tests of a bus alone) */
@@ -60,20 +76,68 @@ static inline int32_t gfx_val(uint32_t k)
 }
 #define GFX(k) gfx_val(k)
 static uint8_t macro_v[4];       /* (JIANT) the macros M1..M4, 0..127: the project's (project.c), LFO held turns them */
-_Static_assert(NELEM(N_MSRC) == MS_N && NELEM(N_MDST) == MD_N, "N_MSRC / N_MDST == MS_* / MD_*");
+static volatile uint8_t pkr_d, pkr_v;   /* (V10.7.66, the owner) a punch-in key's parameter: its destination (MD_*), its
+                                 * shape's value now (0..127, 0: none), on every track as a macro route would be */
+static volatile int8_t pkr_a;   /* .. its amount (AMT: 64 the whole range) */
+/* (V10.7.59, the owner) the MACROS' own matrix, beside the tracks' (their slots stay the sound's): MX_N routes, each a
+ * macro onto a destination of every track (the master's once) by an amount, as a slot with SRC M1..M4 would be on each
+ * track. Kept with the project (project.c 'M' 'X'); a new one (and one saved before) the defaults: M1 the tracks' filters
+ * closing, M2 the reverb's send, M3 the delay's, M4 the drive. A macro at 0 does nothing: the sound bit for bit */
+/* (MX_N, mx_t, mx_r: params.c, LFO > MACROS's) */
+/* (V10.7.62) LIFE's sources a track (life_block) and whether it runs */
+static int16_t life_x[NTRK] __attribute__((section(".bss.tape"))), life_p[NTRK] __attribute__((section(".bss.tape")));
+static uint8_t life_on __attribute__((section(".bss.tape")));
+static uint16_t life_ph[NTRK] __attribute__((section(".bss.tape")));   /* (V10.8.64) STEREO's swing */
+static uint32_t life_rk;   /* (its place in the ring: every other one the other way) */
+static uint8_t life_fol __attribute__((section(".bss.tape")));
+static int16_t macro_e[4];       /* (V10.8.7) M1..M4 as they act this block: the knob's value plus what the tracks' slots
+                                  * added the block before (macro_master, once a block, first) */
+static int16_t macro_mm[4];
+#define macro_eff(m) ((int32_t)macro_e[(m) & 3u])
+static uint16_t mx_on;
+static uint8_t mx_hi;            /* (V10.8.7) the last route acting + 1: mod_begin reads no further */            /* bit r: route r acts this block (macro_master: its destination, amount, macro not 0) */
+static uint8_t mx_trk;           /* .. one of them on a track's destination (mod_begin) */
+static void mx_defaults(void)
+{
+    static const mx_t D[4] = {{0, MD_CUT, -40}, {1, MD_REV, 48}, {2, MD_DLY, 48}, {3, MD_DIST, 40}};
+    uint32_t i;
+    for (i = 0; i < MX_N; i++) mx_r[i] = i < 4u ? D[i] : (mx_t){0, 0, 0};
+}
+_Static_assert(N_MSRC_N == MS_N && N_MDST_N == MD_N, "N_MSRC / N_MDST == MS_* / MD_*");
+_Static_assert(PS_LFO == MS_LFO && PS_ENV2 == MS_ENV2 && PS_NOISE == MS_NOISE && PS_MODW == MS_MODW && PS_RAND == MS_RAND &&
+               PD_VIB == MD_VIB && PD_E1 == MD_E1 && PD_FCUT == MD_FCUT && PD_LEVEL == MD_LEVEL && PD_REV == MD_REV,
+               "core.h PS_* / PD_* (a preset's MOD slots) == MS_* / MD_*");
+_Static_assert(LW_DRIFT == 5, "core.h LW_*: params.c N_LWAVE6");
 _Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M4AMT + 1 == P_FM1_ATK, "matrix slots: 3 ids each");
 #define NMSLOT 4u
-#define MS_VOICE(s) ((s) >= MS_ENV && (s) <= MS_RAND)             /* a value per voice */
+#define MS_VMASK ((1u << MS_ENV) | (1u << MS_VEL) | (1u << MS_KEY) | (1u << MS_RAND) | (1u << MS_ENV2))
+#define MS_VOICE(s) ((MS_VMASK >> ((s) & 31u)) & 1u)   /* a value per voice: ENV VEL KEY RAND, (V10.22) ENV2 */
 #define MS_BIPOLAR(s) ((s) == MS_LFO || (s) == MS_KEY || (s) == MS_RAND || (s) == MS_NOISE)
+
+_Static_assert(MS_N <= 32 && MD_N <= 36, "matrix UI bitsets hold all IDs");   /* (V10.8.7: M1..M4 past 32: no bitset of destinations reaches them; the editor protocol lists the first 32) */
 
 /* the track parameter of a per-block destination */
 static uint32_t mod_param(uint32_t d)
 {
     static const uint8_t ID[MD_E1] = {[MD_PAN] = P_PAN, [MD_DIST] = P_DIST, [MD_CHO] = P_CHOR, [MD_DLY] = P_DLY,
                                       [MD_REV] = P_REV, [MD_RATE] = P_LRATE, [MD_VIB] = P_LD_PIT};
+    if (d == MD_FCUT) return P_FCUT;
+    if (d == MD_LEVEL) return P_LEVEL;
     return d >= MD_E1 ? P_E0 + d - MD_E1 : ID[d];
 }
 
+/* The mode's parameter range, not its engine's generic fallback descriptor. */
+static const param_desc_t *mod_track_desc(const track_t *t, uint32_t id)
+{
+    if (id >= P_E0) {
+        const engine_t *e = ENGINES[eng_idx(t->engine)];
+        const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;
+        return d ? d : &e->edit[id - P_E0];
+    }
+    return &TP[id];
+}
+
+#define LF_N 5u                  /* (V10.7.62) LIFE's routes a track: FILTER TIMBRE PUMP, FX's reverb and delay sends */
 typedef struct {                 /* the part in mix_part (one at a time) */
     uint8_t on;                  /* a slot is active: track_render calls mod_voice */
     uint8_t amp;                 /* an AMP slot: the voice gain applies */
@@ -81,8 +145,9 @@ typedef struct {                 /* the part in mix_part (one at a time) */
     int32_t pit, cut, shp, gain; /* per voice, from the per-track sources (gain Q15) */
     uint8_t vsrc[NMSLOT], vdst[NMSLOT];
     int8_t vamt[NMSLOT];
-    uint8_t kid[NMSLOT];         /* per-block: the parameter, its stored value */
-    int16_t keep[NMSLOT];
+    uint8_t kid[NMSLOT + MX_N + LF_N + 1u + 4u];   /* per-block: the parameter, its stored value (V10.7.59: the MACROS' routes
+                                         * too; V10.7.62: LIFE's; V10.8.21: DRONE CLAY's four) */
+    int16_t keep[NMSLOT + MX_N + LF_N + 1u + 4u];
 } mod_t;
 static mod_t mod_c[2];                      /* (JIANT 0.6.71) one a core: each renders its own parts at once (fx.c mix_block) */
 #define MOD (mod_c[MC_CPU() & 1u])
@@ -113,10 +178,81 @@ static int32_t drift_noise(uint32_t seed, uint32_t clk, uint32_t lg)   /* (0.7.9
     return ya + (((yb - ya) * (int32_t)f) >> 8);
 }
 static uint32_t mns_clk;         /* (0.7.8) NOISE's clock: audio blocks (macro_master) */
+/* (V10.54) FOLLOW: the audio input's envelope (eng_input.c uin_l / uin_r, both inputs), 0..32767: its peak each block,
+ * up at once (half the way a block), down in ~50 ms; x2 (an input rarely peaks at full scale). ain_pk: each input's peak
+ * for the INPUT page's meters */
+/* Each renderer publishes one peak. macro_master consumes it after the previous
+ * job's join/csync and keeps the envelope immutable throughout the next block.
+ * Shared-cache hardware: one writer per track; no UI meter or audio buffer. */
+static int16_t track_env[NTRK];
+static volatile int16_t track_pk[NTRK];
+static uint8_t track_follow_mask;
+static int32_t follow_step(int32_t env, int32_t peak)
+{
+    return env + (peak > env ? (peak - env + 1) >> 1 : -((env - peak + 31) >> 5));
+}
+static int32_t mod_follow, ain_fol;
+static int16_t ain_pk[2];
+static __attribute__((noinline)) void ain_follow(void)
+{
+    int32_t pl = 0, pr = 0, pk;
+    uint32_t i;
+    if (uin_on)
+        for (i = 0; i < CTL; i++) {
+            int32_t a = uin_l[i] < 0 ? -uin_l[i] : uin_l[i], b = uin_r[i] < 0 ? -uin_r[i] : uin_r[i];
+            if (a > pl) pl = a;
+            if (b > pr) pr = b;
+        }
+    pk = pl > pr ? pl : pr;
+    ain_fol = follow_step(ain_fol, pk);
+    mod_follow = clamp(ain_fol * 2, 0, 32767);
+    ain_pk[0] = (int16_t)(pl > ain_pk[0] ? clamp(pl, 0, 32767) : ain_pk[0] - ((ain_pk[0] + 31) >> 5));
+    ain_pk[1] = (int16_t)(pr > ain_pk[1] ? clamp(pr, 0, 32767) : ain_pk[1] - ((ain_pk[1] + 31) >> 5));
+}
 
+/* (V10.6z4) the expression keys' ramps (seq.c kx_block, here for OCT+ / OCT- as sources) */
+#define KX_BSS __attribute__((section(".bss.kx")))   /* (out of the merged statics, as fx.c's djf: theirs keep their places) */
+static volatile uint8_t kx_semi KX_BSS;            /* the bend's range, semitones (0: OFF) */
+static uint16_t kx_amt[NTRK][2] KX_BSS, kx_ph[NTRK] KX_BSS;   /* the ramps (vibrato depth, bend: 0..65535), the vibrato's phase */
+/* (VEL, core.h P_TVEL) a velocity as track t's sound takes it: its distance from 100 scaled by VEL / 127 (127: as
+ * played; 0: 100). (V10.7.22) the matrix's VEL follows the velocity as played: seq.c tvel, vel_note; voice.c vel_sound */
+static inline uint32_t tvel_of(const track_t *t, uint32_t v)
+{
+    return FELUCCA_FM4 && t->eng_req % NENGINES == ENGI_DIGITAL ? v : (uint32_t)(100 + ((int32_t)v - 100) * t->p[P_TVEL] / 127);
+}
+static void vel_note(track_t *t, uint32_t vel);   /* (seq.c) */
+/* track i's bend (k 1: smoothstep of its ramp, Q12 0..4096) or vibrato's wave (k 0: a sine near enough, Q15) */
+static __attribute__((noinline)) int32_t kx_shape(uint32_t i, uint32_t k)
+{
+    int32_t x = (kx_amt[i][1] + 8) >> 4, q = (int16_t)kx_ph[i];
+    return k ? (x * x >> 12) * (3 * 4096 - 2 * x) >> 12 : q * (32768 - (q < 0 ? -q : q)) >> 13;
+}
+/* (V10.7.22) the sources: OCT+ the bend's curve, Q15 (OCT BEND OFF: 0), OCT- the vibrato, its depth faded in, bipolar;
+ * (V10.8.78) RAMP (rmp[], seq.c ramp_run).
+ * (Out of line, as kx_shape and kx_route: new code at the image's end, the sound's code where it was) */
+static __attribute__((noinline)) int32_t kx_src(const track_t *t, uint32_t s)
+{
+    uint32_t i = (uint32_t)(t - trk);
+    if (s == MS_RAMP)                                   /* (V10.8.78) the step component RAMP running (stopped: 0) */
+        return song.playing && rmp[i].id == RAMP_MOD ? rmp[i].to : 0;
+    return s == MS_OCTUP ? (kx_semi ? kx_shape(i, 1u) << 3 : 0) : kx_shape(i, 0u) * (kx_amt[i][0] >> 1) >> 15;
+}
+/* track i's slots routing OCT- (bit 0) / OCT+ (bit 1): those keys are off its pitch (seq.c kx_block) */
+static __attribute__((noinline)) uint32_t kx_route(uint32_t i)
+{
+    const int16_t *p = &trk[i].p[P_M1SRC];
+    uint32_t k, m = 0, s;
+    for (k = 0; k < 12u; k += 3u)
+        if ((s = (uint32_t)p[k] - MS_OCTUP) < 2u && p[k + 1u] && p[k + 2u])
+            m |= 2u >> s;
+    return m;
+}
 /* source s of the track: the per-track ones, the per-voice ones of the latest note-on */
 static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
 {
+    if (s >= MS_T1) return s < MS_OCTUP ? track_env[s - MS_T1] : kx_src(t, s);   /* (V10.7.22 OCT+ OCT-: the keys; V10.8.78
+                                                         * RAMP) */
+    if ((s == MS_ENV || s == MS_ENV2) && (t->m_vi >= NVOICE || !t->v[t->m_vi].active)) return 0;
     switch (s) {
     case MS_LFO:
         return lfo;
@@ -136,10 +272,12 @@ static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
         return (127 - t->ex_off) * 258;
     case MS_STEP:
         return t->ms_v;
+    case MS_PROX:                                       /* (V10.14) a hand near the antenna (bt.c) */
+        return mod_prox;
     case MS_NOISE:                                      /* (0.7.8) a random wander, a new point every ~46 ms, eased */
-        return drift_noise((uint32_t)(t - trk) * 7919u + 0x1234u, mns_clk, 6u);
+        return drift_noise((uint32_t)(t - trk) * 7919u + 0x1234u, mns_clk, 6u - (CTL_LOG2 - 5u));
     default:
-        return macro_v[(s - MS_M1) & 3u] * 258;
+        return s == MS_ENV2 ? t->m_env2 : s == MS_FOLLOW ? mod_follow : macro_eff(s - MS_M1);   /* (V10.22 ENV2: out of the switch's run) */
     }
 }
 
@@ -174,22 +312,138 @@ static __attribute__((noinline)) void ms_tick(track_t *t)
         t->ms_v = target;
         return;
     }
-    t->ms_v += ((target - t->ms_v) * (32767 / (1 + s * s / 8))) >> 15;   /* (a block's step: 1 / (1 + s^2 / 8)) */
+    t->ms_v += ((target - t->ms_v) * (32767 / (1 + s * s / (8 * (int32_t)CTL / 32)))) >> 15;   /* (a block of 32's step: 1 / (1 + s^2 / 8)) */
 }
 
+/* (V10.7.62) LIFE's routes on track t (mod_begin, once a part's block, LIFE on): FILTER and TIMBRE per voice (a filter
+ * the voices lack: the track's), PUMP the level, FX the reverb and delay sends; at 100 % twice a slot's full amount.
+ * Out of mod_begin's loop (and of the RAM code: a call through a pointer) */
+static __attribute__((noinline)) void life_mod(track_t *t, int32_t *off)
+{
+    static const uint8_t LD[LF_N] = {MD_CUT, MD_SHP, MD_PAN, MD_REV, MD_DLY};   /* (V10.8.64: STEREO, was PUMP's level) */
+    mod_t *const mp = &MOD;
+    uint32_t q, j, ti = (uint32_t)(t - trk) % NTRK, e = t->engine;
+    for (q = 0; q < LF_N; q++) {
+        uint32_t d = LD[q], id;
+        int32_t v = life_v[q < 3u ? q : 3u], a = v * 127 / 100 + (v > 60 ? ((v - 60) * (v - 60) * 39) >> 8 : 0),
+                x = q == 2u ? life_p[ti] : life_x[ti];   /* (V10.8.64, the owner: "todo en 100 mucho más extremo") as
+                                                         * before to 60, then curved: at 100 about 2.5 times */
+        const param_desc_t *pd;
+        if (!a || !x)
+            continue;
+        if (d == MD_CUT && (e == ENGI_WHEEL || e == ENGI_DRUM || e == ENGI_STRING || e == ENGI_INPUT || e == ENGI_ANALOG))
+            d = MD_FCUT;                                /* (ANALOG: its CUTOFF, P_E4, a block's: lighter than a voice's) */
+        if (d == MD_CUT) {
+            mp->cut += (x * a) >> 7;
+            continue;
+        }
+        if (d == MD_SHP && e == ENGI_ANALOG)            /* (ANALOG: its DRIVE, a block's; its shape would take MORPH's
+                                                         * heavier loop) */
+            d = MD_E1 + 6u;
+        else if (d == MD_SHP) {
+            mp->shp += (x * a) >> 7;
+            continue;
+        }
+        id = d == MD_FCUT && e == ENGI_ANALOG ? P_E4 : mod_param(d);
+        pd = mod_track_desc(t, id);
+        for (j = 0; j < mp->nk && mp->kid[j] != id; j++)
+            ;
+        if (j == mp->nk) {
+            mp->kid[j] = (uint8_t)id;
+            mp->keep[j] = t->p[id];
+            off[j] = 0;
+            mp->nk++;
+        }
+        off[j] += (((x * a) >> 6) * (pd->max - pd->min)) >> 15;
+    }
+    if (pkr_v && pkr_d && pkr_a && (pkr_d < MD_CLIP || pkr_d >= MD_MASTER_END)) {   /* (V10.7.66, the owner) a punch-in
+                                                         * key's parameter, as a macro route on every track (ui_layer.c
+                                                         * pk_mod_bt; the buses': macro_master) */
+        uint32_t d = pkr_d, id;
+        int32_t a = pkr_a, x = pkr_v * 258;
+        const param_desc_t *pd;
+        if (d == MD_CUT && (e == ENGI_WHEEL || e == ENGI_DRUM || e == ENGI_STRING || e == ENGI_INPUT)) d = MD_FCUT;
+        if (d <= MD_AMP) {
+            mp->amp |= d == MD_AMP;
+            mod_voice_add(MS_M1, d, x, a, &mp->pit, &mp->cut, &mp->shp, &mp->gain);
+            return;
+        }
+        if (d == MD_PAN && (ti & 1u)) a = -a;            /* (PAN: every other track the other way, the image spread) */
+        id = mod_param(d);
+        pd = mod_track_desc(t, id);
+        for (j = 0; j < mp->nk && mp->kid[j] != id; j++)
+            ;
+        if (j == mp->nk) {
+            mp->kid[j] = (uint8_t)id;
+            mp->keep[j] = t->p[id];
+            off[j] = 0;
+            mp->nk++;
+        }
+        off[j] += (((x * a) >> 6) * (pd->max - pd->min)) >> 15;
+    }
+}
+static void genv_mod(track_t *t, int32_t *off);
+static void (*const volatile LIFE_MOD)(track_t *, int32_t *) = genv_mod;   /* (mod_begin's RAM copy: its reach; V10.8.89:
+                                                         * genv_mod, life_mod first) */
+
+/* (BYTE's 1adbf0a6) a per-block destination id moved by x, Q15 of its range: its slot among the block's, kept to put back */
+static void clay_off(const track_t *t, mod_t *mp, int32_t *off, uint32_t id, int32_t x)
+{
+    const param_desc_t *pd = mod_track_desc(t, id);
+    uint32_t j;
+    for (j = 0; j < mp->nk && mp->kid[j] != id; j++)
+        ;
+    if (j == mp->nk) {
+        if (j >= sizeof mp->kid)                        /* (V10.8.27: the HITs' CUTOFF and the held SUS beside the four:
+                                                         * room for them only when the other slots leave it) */
+            return;
+        mp->kid[j] = (uint8_t)id;
+        mp->keep[j] = t->p[id];
+        off[j] = 0;
+        mp->nk++;
+    }
+    off[j] += (x * (id == P_LRATE ? 127 : pd->max - pd->min)) >> 15;
+}
+/* (V10.8.89) GLO > GLOBAL ENVELOPE (params.c genv_v) on track t, once a part's block while a knob is off its middle: ATK
+ * DEC REL each moved by its knob's steps (their times x 10000^(k/127)), SUS times that factor (GENV_F), and a kit's DECAY
+ * (P_E3: its hits') moved by DECAY's steps x1.5 (the kit's 9 octaves over 127 against ENV's 13.3: the same factor), added
+ * to what the slots move them by (clay_off: d steps of the 0..127 range, d * 258 + 1 above 0), put back by mod_end. A
+ * parameter with no room left among the block's stays as it is */
+static __attribute__((noinline)) void genv_mod(track_t *t, int32_t *off)
+{
+    uint32_t k;
+    life_mod(t, off);                                   /* (LIFE's and a punch-in key's routes; none on: nothing) */
+    if (!GENV_ON)
+        return;
+    for (k = 0; k < 5u; k++) {
+        int32_t g = genv_v[k & 3u], v = t->p[P_ATK + (k & 3u)], f = GENV_F[g < 0 ? -g : g], d = v + g;
+        if (k == 2u)
+            d = g > 0 ? (v * f + 32) >> 6 : (v * 64 + f / 2) / f;
+        d = clamp(d, 0, 127) - v;
+        if (k == 4u)
+            d = t->engine == ENGI_DRUM ? genv_v[1] + (genv_v[1] >> 1) : 0;
+        if (d)
+            clay_off(t, &MOD, off, k < 4u ? P_ATK + k : P_E3, d * 258 + (d > 0));
+    }
+}
+/* (FM) a destination's knob: CUTOFF on the engines whose filter is the track's (as the matrix), ANALOG's its E5 */
+static uint32_t clay_param(const track_t *t, uint32_t d)
+{
+    return d == MD_FCUT && t->engine == ENGI_ANALOG ? P_E4 : mod_param(d);
+}
 /* before a part's block (fx.c mix_part): the per-track offsets, the per-block destinations into t->p.
  * 0 = no slot active (then nothing changed) */
 static __attribute__((noinline)) int mod_begin(track_t *t)
 {
     mod_t *const mp = &MOD;                          /* (0.6.71) this core's */
     const int16_t *p = t->p;
-    int32_t lfo, off[NMSLOT];
-    uint32_t k, j;
+    int32_t lfo, off[NMSLOT + MX_N + LF_N + 1u + 4u];
+    uint32_t k, j, n;
     mp->on = 0;
     for (k = 0; k < NMSLOT; k++)
         if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k])
             break;
-    if (k == NMSLOT)
+    if (k == NMSLOT && !mx_trk && !life_on && !pkr_v && !GENV_ON)   /* (V10.8.89: GLOBAL ENV) */
         return 0;
     lfo = mulq15(t->lfo_val, t->lfo_fade);              /* (the LFO of the block before: track_render ticks it) */
     for (j = k; j < NMSLOT; j++)
@@ -202,11 +456,22 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     mp->nv = mp->nk = 0;
     mp->pit = mp->cut = mp->shp = 0;
     mp->gain = 32767;
-    for (; k < NMSLOT; k++) {
-        uint32_t s = (uint32_t)p[P_M1SRC + 3u * k], d = (uint32_t)p[P_M1DST + 3u * k];
-        int32_t a = p[P_M1AMT + 3u * k], x;
-        if (!s || !d || !a || s >= MS_N || d >= MD_CLIP)   /* (the master's: macro_master) */
+    for (n = NMSLOT + mx_hi; k < n; k++) {              /* the track's slots, then (V10.7.59) the MACROS' routes */
+        uint32_t s, d;
+        int32_t a, x;
+        if (k < NMSLOT) {
+            s = (uint32_t)p[P_M1SRC + 3u * k]; d = (uint32_t)p[P_M1DST + 3u * k]; a = p[P_M1AMT + 3u * k];
+        } else {
+            const mx_t *r = &mx_r[k - NMSLOT];
+            if (!((mx_on >> (k - NMSLOT)) & 1u))
+                continue;
+            s = MS_M1 + (r->m & 3u); d = r->d; a = r->a;
+        }
+        if (!s || !d || !a || s >= MS_N || d >= MD_M1 || (d >= MD_CLIP && d < MD_MASTER_END))   /* (the master's: macro_master) */
             continue;
+        /* These engines have no voice-level CUT consumer: use their track filter. */
+        if (d == MD_CUT && (t->engine == ENGI_WHEEL || t->engine == ENGI_DRUM ||
+                            t->engine == ENGI_STRING || t->engine == ENGI_INPUT)) d = MD_FCUT;
         if (d <= MD_AMP) {                              /* per voice */
             mp->amp |= d == MD_AMP;
             if (MS_VOICE(s)) {
@@ -219,8 +484,8 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
             continue;
         }
         {                                               /* per block: AMT 64 = the whole range */
-            uint32_t id = mod_param(d);
-            const param_desc_t *pd = id >= P_E0 ? &ENGINES[t->engine]->edit[id - P_E0] : &TP[id];
+            uint32_t id = d == MD_FCUT && t->engine == ENGI_ANALOG ? P_E4 : mod_param(d);
+            const param_desc_t *pd = mod_track_desc(t, id);
             x = mod_tsrc(t, s, lfo);
             for (j = 0; j < mp->nk && mp->kid[j] != id; j++)
                 ;
@@ -234,9 +499,12 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
                                                                                                * as before its in-time values) */
         }
     }
+    if (life_on || pkr_v || GENV_ON)                    /* (V10.7.62) LIFE's routes; (V10.7.66) a punch-in key's; (V10.8.89)
+                                                         * GLOBAL ENVELOPE's (genv_mod, life_mod first) */
+        LIFE_MOD(t, off);
     for (j = 0; j < mp->nk; j++) {
         uint32_t id = mp->kid[j];
-        const param_desc_t *pd = id >= P_E0 ? &ENGINES[t->engine]->edit[id - P_E0] : &TP[id];
+        const param_desc_t *pd = mod_track_desc(t, id);
         int32_t lo = pd->min, hi = pd->max;
         if (id == P_LRATE)                              /* (0.6.51) the LFO's RATE moved within its kind: free / in time */
             lo = mp->keep[j] < 0 ? lo : 0, hi = mp->keep[j] < 0 ? -1 : hi;
@@ -245,21 +513,95 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     return 1;
 }
 
+/* (WAVE, 1.7) eng_wave.c wv_user: how far POS (P_E1, Q8) can move from base on part t, BYTE's wf_span: the depths to
+ * the shape of the LFO, the envelope, each matrix slot, macro route and punch-in key on SHP and LIFE's TIMBRE, both ways;
+ * all of 0 .. 127 when something moves POS itself (a slot, a macro route or the punch-in key on E2) or CLAY plays the
+ * part. Its parameters only, not what they do now: a steady LFO keeps the range */
+#ifndef FM1_ADDR                                     /* (hosts: hal/fm1_cc.h not included) */
+#define FM1_ADDR(p, g) ((p) = (const void *)&(g))
+#endif
+/* (V10.7.62) LIFE (params.c life_v: HOME > LIFE): each track moved by the others' sound of the block before, their
+ * followers (track_env). Who moves whom: most the track before it in the ring of the tracks (two: each the other's), the
+ * rest a quarter. A kit's hits close (negative), a voice's open (positive): life_x, the FILTER, TIMBRE and FX routes'
+ * source (mod_begin). PUMP: a kit's hits (no kit sounding: the ring's) duck a synth's level, life_p (a kit is not pumped).
+ * Per block only: no voice or sample work of its own; every value is a matrix offset, restored after the part */
+static __attribute__((noinline)) void life_block(void)
+{
+    uint32_t i, j, r, n = trk_live < NTRK ? trk_live : NTRK, kit = 0, on = 0, prv[NTRK], last = NTRK;
+    life_on = (uint8_t)((life_v[0] | life_v[1] | life_v[2] | life_v[3]) != 0 && n > 1u);
+    life_fol = 0;
+    if (!life_on)
+        return;
+    for (i = 0; i < n; i++) {
+        prv[i] = NTRK;
+        kit |= (uint32_t)(trk[i].engine == ENGI_DRUM) << i;
+        on |= (uint32_t)!trk[i].p[P_MUTE] << i;         /* (the ring: the tracks not muted, in order) */
+    }
+    for (r = 0; r < 2u; r++)                            /* (each one's before it, round the ring: the last's the first's) */
+        for (i = 0; i < n; i++)
+            if ((on >> i) & 1u) {
+                if (last < NTRK) prv[i] = last;
+                last = i;
+            }
+    life_rk = 0;
+    for (i = 0; i < n; i++) {
+        int32_t x = 0, pk = 0, pr = 0;
+        if (!((on >> i) & 1u)) {
+            life_x[i] = life_p[i] = 0;
+            continue;
+        }
+        for (j = 0; j < n; j++) {
+            int32_t e = track_env[j], w = j == prv[i] ? 4 : 1;
+            if (j == i || !((on >> j) & 1u))
+                continue;
+            x += ((kit >> j) & 1u ? -e : e) * w;
+            if ((kit >> j) & 1u)
+                pk += e * w;
+            else
+                pr += e * w;
+        }
+        life_x[i] = (int16_t)clamp(x >> 1, -32767, 32767);   /* (x2 over the weights' 4: a follower seldom peaks full) */
+        {   /* (V10.8.64, the owner) STEREO (was PUMP): each track pushed across the stereo field by its neighbours' sound
+             * (the louder they play, the further), every other one in the ring the other way (two playing apart), swinging
+             * at a speed the track before it sets; quiet, back to its own PAN (the followers fall) */
+            int32_t push = clamp((pk + pr) >> 1, 0, 32767), tri;
+            life_ph[i] = (uint16_t)(life_ph[i] + 24u + ((uint32_t)track_env[prv[i] < NTRK ? prv[i] : i] >> 8));
+            tri = (int32_t)(life_ph[i] & 0x7FFFu) * 2 - 32767;
+            tri = life_ph[i] & 0x8000u ? -tri : tri;
+            life_p[i] = (int16_t)clamp((((life_rk & 1u) ? -16384 : 16384) + (tri >> 1)) * push >> 15, -32767, 32767);
+            life_rk++;
+        }
+    }
+    life_fol = (uint8_t)(on & ~track_follow_mask);      /* (the followers LIFE alone asks for: every 4th sample, fx.c) */
+    track_follow_mask |= (uint8_t)on;                   /* (every track's follower: the next block's) */
+}
+
 /* (JIANT) once an audio block, before the parts (fx.c): CLIP and PUNCH as the master plays them, the stored
  * values plus every track's slots on them (per-voice sources: the latest note-on's value; LFO: the block before) */
+static void (*const volatile DLY_REV_SET)(void);         /* (fx.c: REVERSE's grains, set from flash) */
 static __attribute__((noinline)) void macro_master(void)
 {
-    int32_t off[MD_N - MD_CLIP] = {0};
+    int32_t off[MD_MASTER_END - MD_CLIP] = {0}, mm[4] = {0};
     uint32_t i, k;
     mns_clk++;
+    for (k = 0; k < 4u; k++) macro_e[k] = (int16_t)clamp(macro_v[k] * 258 + macro_mm[k], 0, 32767);
+    DLY_REV_SET();
+    ain_follow();
     for (i = 0; i < NTRK; i++) {
+        track_env[i] = (int16_t)follow_step(track_env[i], track_pk[i]);
+        track_pk[i] = 0;
+    }
+    track_follow_mask = 0;
+    for (i = 0; i < trk_live; i++) {
         const track_t *t = &trk[i];
         for (k = 0; k < NMSLOT; k++) {
             uint32_t s = (uint32_t)t->p[P_M1SRC + 3u * k], d = (uint32_t)t->p[P_M1DST + 3u * k];
             int32_t a = t->p[P_M1AMT + 3u * k], v;
-            if (!s || !a || s >= MS_N || d < MD_CLIP || d >= MD_N)
-                continue;
+            if (!s || !a || s >= MS_N || !d || d >= MD_N) continue;
+            if (s - MS_T1 < NTRK) track_follow_mask |= (uint8_t)(1u << (s - MS_T1));
+            if ((d < MD_CLIP || d >= MD_MASTER_END) && d < MD_M1) continue;
             v = (mod_tsrc(t, s, mulq15(t->lfo_val, t->lfo_fade)) * a) >> 6;   /* Q15: AMT 64 at a full source = the range */
+            if (d >= MD_M1) { mm[d - MD_M1] += v; continue; }   /* (V10.8.7) a macro moved: every route of it */
             if (d <= MD_PNCH)
                 off[d - MD_CLIP] += (v * 100) >> 15;
             else {                                      /* (0.7.0) an FX bus global: its whole range */
@@ -270,6 +612,39 @@ static __attribute__((noinline)) void macro_master(void)
             }
         }
     }
+    for (k = 0; k < 4u; k++) macro_mm[k] = (int16_t)clamp(mm[k], -32767, 32767);
+    {   /* (V10.7.59) the MACROS' routes: which act; the master's destinations once (not a track's each) */
+        uint32_t on = 0, tr = 0, hi = 0;
+        for (k = 0; k < MX_N; k++) {
+            const mx_t *r = &mx_r[k];
+            uint32_t d = r->d;
+            int32_t v;
+            if (!d || d >= MD_M1 || !r->a || !macro_eff((uint32_t)r->m))
+                continue;
+            on |= 1u << k;
+            hi = k + 1u;
+            if (d < MD_CLIP || d >= MD_MASTER_END) {
+                tr = 1;
+                continue;
+            }
+            v = (macro_eff((uint32_t)r->m) * r->a) >> 6;
+            if (d <= MD_PNCH)
+                off[d - MD_CLIP] += (v * 100) >> 15;
+            else {
+                const param_desc_t *pd = &GP[GFX_ID[d - MD_DTIME]];
+                off[d - MD_CLIP] += (v * (d == MD_DTIME ? DT_FREE + 47 : pd->max - pd->min)) >> 15;
+            }
+        }
+        if (pkr_v && pkr_a && pkr_d >= MD_DTIME && pkr_d < MD_MASTER_END) {   /* (V10.7.66) a punch-in key on a bus */
+            const param_desc_t *pd = &GP[GFX_ID[pkr_d - MD_DTIME]];
+            int32_t v = (pkr_v * 258 * pkr_a) >> 6;
+            off[pkr_d - MD_CLIP] += (v * (pkr_d == MD_DTIME ? DT_FREE + 47 : pd->max - pd->min)) >> 15;
+        }
+        mx_on = (uint16_t)on;
+        mx_hi = (uint8_t)hi;
+        mx_trk = (uint8_t)tr;
+    }
+    life_block();                                       /* (V10.7.62) LIFE */
     clip_eff = (int16_t)clamp(song.g[G_CLIP] + off[0], 0, 100);
     pnch_eff = (int16_t)clamp(song.g[G_PUNCH] + off[1], 0, 100);
     for (k = 0; k < 8u; k++)
@@ -294,12 +669,21 @@ static __attribute__((noinline)) void mod_voice(track_t *t, voice_t *v, vmod_t *
     mod_t *const mp = &MOD;                          /* (0.6.71) this core's */
     int32_t pit = mp->pit, cut = mp->cut, shp = mp->shp, gain = mp->gain, env = m->envq15;
     uint32_t k;
-    if (v == &t->v[t->m_vi])
+    if (v == &t->v[t->m_vi]) {
         t->m_env = env;                                 /* ENV of the latest note, for per-block destinations */
-    for (k = 0; k < mp->nv; k++) {
-        uint32_t s = mp->vsrc[k];
-        int32_t x = s == MS_ENV ? env : s == MS_VEL ? v->mvel * 258 : s == MS_KEY ? mod_key(v->note) : v->mrnd;
-        mod_voice_add(s, mp->vdst[k], x, mp->vamt[k], &pit, &cut, &shp, &gain);
+        t->m_env2 = m->env2q15;                         /* (V10.22) and its ENV 2 */
+    }
+    {
+        int32_t xv[MS_ENV2 + 1];                               /* (V10.22) the per-voice sources by number, read in the loop */
+        xv[MS_ENV] = env;
+        xv[MS_VEL] = v->mvel * 258;
+        xv[MS_KEY] = mod_key(v->note);
+        xv[MS_RAND] = v->mrnd;
+        xv[MS_ENV2] = m->env2q15;
+        for (k = 0; k < mp->nv; k++) {
+            uint32_t s = mp->vsrc[k];
+            mod_voice_add(s, mp->vdst[k], xv[s], mp->vamt[k], &pit, &cut, &shp, &gain);
+        }
     }
     if (pit) {
         m->pitch16 = clamp(m->pitch16 + pit, 0, 2047);
@@ -318,7 +702,7 @@ static __attribute__((noinline)) void mod_voice(track_t *t, voice_t *v, vmod_t *
 /* a note-on of track t (voice.c trk_note_on): the per-voice sources of the latest note */
 static void mod_note(track_t *t, uint32_t note, uint32_t vel)
 {
-    t->m_vel = (uint8_t)vel;
+    vel_note(t, vel);                               /* (V10.7.22) m_vel: the velocity as played (VEL: the sound's share) */
     t->m_key = (uint8_t)note;
     t->m_rnd = mod_rand();
 }
@@ -338,15 +722,58 @@ static __attribute__((noinline)) void mod_midi(track_t *t, uint32_t st, uint32_t
     }
 }
 
-/* the name of destination value v for track t (UI, <= 5 characters): E1..E8 by the engine's labels (of the
- * engine the UI shows), "E5" for a parameter the engine does not use */
-static const char *mod_dst_name(const track_t *t, int32_t v)
+/* Selection policy only: stored IDs and DSP semantics never change here. */
+BTAPP_FN static int mod_dst_ok(const track_t *t, uint32_t d)
+{
+    if (d >= MD_N) return 0;
+    if (d >= MD_E1 && d < MD_CLIP) {
+        const param_desc_t *pd = track_desc(t, P_E0 + (d - MD_E1));
+        if (!pd->label || !pd->label[0] || pd->label[0] == '-' || pd->max - pd->min <= 1) return 0;
+    }
+    return 1;
+}
+
+/* Hide exact aliases and composite legacy controls from new routes. */
+BTAPP_FN static int mod_dst_offer_bt(const track_t *t, uint32_t d) { return mod_dst_ok(t, d); }
+
+/* UI policy lives in the existing checked cold-code bank. Incomplete old
+ * packages retain the generic selector; never call an unmatched segment. */
+static int mod_dst_offer(const track_t *t, uint32_t d)
+{
+    return bt_hw_seg() ? mod_dst_offer_bt(t, d) : d < MD_N;
+}
+
+/* Bounded, clamped navigation. An old unavailable route survives until edited. */
+static int32_t mod_dst_turn(const track_t *t, int32_t d, int32_t steps)
+{
+    int32_t dir = steps > 0 ? 1 : -1, v, n;
+    d = clamp(d, 0, MD_N - 1); steps = clamp(steps, -MD_N, MD_N);
+    n = steps > 0 ? steps : -steps;
+    while (n-- > 0) {
+        for (v = d + dir; v > 0 && v < MD_N - 1 && !mod_dst_offer(t, (uint32_t)v); v += dir) ;
+        if (v < 0 || v >= MD_N || !mod_dst_offer(t, (uint32_t)v)) break;
+        d = v;
+    }
+    return d;
+}
+
+static char mod_dst_scope(const track_t *t, uint32_t d)
+{
+    (void)t;
+    if ((d >= MD_CLIP && d < MD_MASTER_END) || d >= MD_M1) return 'M';
+    if (d && d <= MD_AMP) return 'V';
+    return 'T';
+}
+
+BTAPP_FN static const char *mod_dst_name_bt(const track_t *t, int32_t v)
 {
     v = clamp(v, 0, MD_N - 1);
-    if (v >= MD_E1 && v < MD_CLIP) {
-        const char *l = track_desc(t, P_E0 + (uint32_t)(v - MD_E1))->label;
-        if (l && l[0] && l[0] != '-')
-            return l;
-    }
-    return N_MDST[v];
+    if (!mod_dst_ok(t, (uint32_t)v)) return "N/A";
+    if (v >= MD_E1 && v < MD_CLIP) return track_desc(t, P_E0 + (uint32_t)v - MD_E1)->label;
+    return PN_AT(N_MDST, v);
+}
+
+static const char *mod_dst_name(const track_t *t, int32_t v)
+{
+    return bt_hw_seg() ? mod_dst_name_bt(t, v) : PN_AT(N_MDST, clamp(v, 0, MD_N - 1));
 }

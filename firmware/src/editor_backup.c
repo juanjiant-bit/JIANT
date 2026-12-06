@@ -10,11 +10,13 @@
  * (JIANT) Id 10 is the song index (song_chain.c: every song's rows and scenes), ids 40..71 every song's sections
  * (40 + 4 x song + section: the current song's from RAM, the others read from flash as they are asked for, into the
  * storage driver's own buffer: no RAM of their own). Ids 2..5 stay the current song's sections, as before.
+ * (V10.6p) 6 songs: ids 40..63 (35 objects; 43 with 8 songs before): an older archive's 64..71 are refused at begin
+ * (rc 1, nothing written: fm1backup.js skips them and says so); the index (10) keeps its 8 songs' room.
  */
 #define ED_BK_SONG 40u                /* (JIANT) the first song section's id */
 static const uint8_t ED_BK_IDS[11 + NSONG * 4u] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
-    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71};
-_Static_assert(NSONG == 8u && sizeof(song_index_t) <= sizeof proj_wire_u.raw, "the songs' ids, the index staged");
+    40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63};
+_Static_assert(NSONG == 6u && sizeof(song_index_t) <= sizeof proj_wire_u.raw, "the songs' ids, the index staged");
 static int proj_store_len(uint32_t len);
 /* the flash object of song s's section k (storage.c: song 1 the four project slots) */
 static uint32_t ed_bk_song_obj(uint32_t s, uint32_t k) { return s ? OBJ_SONG1 + (s - 1u) * 4u + k : OBJ_PROJECT0 + k; }
@@ -22,7 +24,7 @@ static uint32_t ed_bk_song_obj(uint32_t s, uint32_t k) { return s ? OBJ_SONG1 + 
 #define ED_BK_MAX ((uint32_t)sizeof proj_wire_u.raw)
 #define ED_BK_RAW (proj_wire_u.raw)  /* reuse the existing serialized main-loop scratch */
 static uint8_t ed_bk_buf[256];       /* a PUT's chunk, unpacked */
-_Static_assert(sizeof proj_wire_u.raw >= sizeof(upf_t) && sizeof proj_wire_u.raw >= sizeof(fm6_bank_t), "backup staging");
+_Static_assert(sizeof proj_wire_u.raw >= sizeof(song_index_t), "backup staging: the song index");
 static persist_t ed_bk_settings;
 static uint8_t ed_bk_valid, ed_bk_put, ed_bk_id, ed_bk_gen;
 static uint32_t ed_bk_len, ed_bk_crc, ed_bk_pos, ed_bk_ms, ed_bk_usb;
@@ -54,12 +56,9 @@ static const uint8_t *ed_bk_object(uint32_t id, uint32_t *len)
         if (up_bank[id - 6u].magic == UP_BANK_MAGIC) *len = sizeof up_bank[0];
         return (const uint8_t *)&up_bank[id - 6u];
     }
-    if (id == 8u)                                   /* the retired FM6 patch bank: always empty */
+    if (id == 8u || id == 9u)                       /* the retired FM6 patch bank, (JIANT EAR) the user presets' FM6
+                                                     * patches: always empty */
         return ED_BK_RAW;
-    if (id == 9u) {                                 /* the user presets' FM6 patches */
-        if (upf_valid(&upf)) *len = sizeof upf;
-        return (const uint8_t *)&upf;
-    }
     if (id == 10u) {                                /* (JIANT) the song index, the current rows in it */
         song_idx.rows[song_cur] = chain_config;
         *len = sizeof song_idx;
@@ -113,7 +112,7 @@ static int ed_bk_panel_valid(const panel_t *p)
     }
     return 1;
 }
-static uint32_t ed_bk_commit(void)
+static __attribute__((noinline)) uint32_t ed_bk_commit(void)
 {
     uint8_t *raw = ED_BK_RAW;
     uint32_t obj;
@@ -141,22 +140,24 @@ static uint32_t ed_bk_commit(void)
             p->rsize != sizeof(up_rec_t) || p->nslot != UP_PER_BANK)) return 2;
         /* Unknown record versions remain inert bytes, preserving future/older bank data. */
         obj = OBJ_UPRESET0 + ed_bk_id - 6u;
-    } else if (ed_bk_id == 8u) {                    /* an older archive's FM6 bank: into the restored user presets */
-        if (!ed_bk_len) return 0;
-        if (ed_bk_len != sizeof(fm6_bank_t) || !fm6_bank_valid((const fm6_bank_t *)raw)) return 2;
-        upf_migrate((const fm6_bank_t *)raw);
-        sync_reload = 1; ui.force = 1;
-        return upf_save() == 2 ? 4u : 0u;
-    } else if (ed_bk_id == 9u) {                    /* the user presets' FM6 patches (0: none) */
-        const upf_t *u = (const upf_t *)raw;
-        if (ed_bk_len && (ed_bk_len != sizeof *u || !upf_valid(u) || (u->used >> (UP_SLOTS - 1u) >> 1))) return 2;
-        if (ed_bk_len) memcpy(&upf, raw, sizeof upf); else upf_empty();
-        sync_reload = 1; ui.force = 1;
-        return upf_save() == 2 ? 4u : 0u;           /* (a failed write keeps the restored RAM copy) */
+    } else if (ed_bk_id == 8u || ed_bk_id == 9u) {  /* an archive's FM6 bank or user presets' FM6 patches (JIANT FM's):
+                                                     * ignored */
+        return 0;
     } else if (ed_bk_id == 10u) {                   /* (JIANT) the song index: rows and scenes; the current song stays */
         const song_index_t *p = (const song_index_t *)raw;
         uint32_t k;
-        if (ed_bk_len != sizeof *p || p->magic != SONG_MAGIC || p->version != 2u) return 2;
+        song_index_t *w = (song_index_t *)raw;
+        if (ed_bk_len == __builtin_offsetof(song_index_t, tsrc) && w->magic == SONG_MAGIC && w->version == 2u) {
+            memset(w->tsrc, 0, sizeof w->tsrc);       /* (add15: a backup from before ARRANGE 2: every track its row's) */
+            w->version = 3u;
+            ed_bk_len = __builtin_offsetof(song_index_t, tvar);
+        }
+        if (ed_bk_len == __builtin_offsetof(song_index_t, tvar) && w->magic == SONG_MAGIC && w->version == 3u) {
+            memset(w->tvar, 0, sizeof w->tvar);       /* (add15-beta4: from before VAR: no variations) */
+            w->version = SONG_IDX_V;
+            ed_bk_len = sizeof *w;
+        }
+        if (ed_bk_len != sizeof *p || p->magic != SONG_MAGIC || p->version != SONG_IDX_V) return 2;
         for (k = 0; k < NSONG; k++)
             if (!chain_valid(&p->rows[k])) return 2;
         obj = OBJ_SONGIDX;
@@ -216,7 +217,7 @@ static int proj_store_len(uint32_t len)
     return len == sizeof(project_store_t) || len == PROJ_STORE_VA || len == PROJ_STORE_V9 || len == PROJ_STORE_V8 ||
            len == PROJ_STORE_V7;
 }
-static uint32_t ed_bk_write(const uint8_t *a, uint32_t n)
+static __attribute__((noinline)) uint32_t ed_bk_write(const uint8_t *a, uint32_t n)
 {
     /* the arguments first: a malformed request never stops the transport */
     if (n < 2u || a[0] > 3u || (a[1] > 10u && (a[1] < ED_BK_SONG || a[1] >= ED_BK_SONG + NSONG * 4u))) return 1;
@@ -227,8 +228,8 @@ static uint32_t ed_bk_write(const uint8_t *a, uint32_t n)
             (a[1] == 1u && len != sizeof(persist_t)) ||
             (a[1] >= 2u && a[1] <= 5u && len && !proj_store_len(len)) ||
             ((a[1] == 6u || a[1] == 7u) && len && len != sizeof(up_bank_t)) ||
-            (a[1] == 8u && len && len != sizeof(fm6_bank_t)) || (a[1] == 9u && len && len != sizeof(upf_t)) ||
-            (a[1] == 10u && len != sizeof(song_index_t)) || (a[1] >= ED_BK_SONG && len && !proj_store_len(len))) return 1;
+            (a[1] == 10u && len != sizeof(song_index_t) && len != __builtin_offsetof(song_index_t, tsrc) &&
+             len != __builtin_offsetof(song_index_t, tvar)) || (a[1] >= ED_BK_SONG && len && !proj_store_len(len))) return 1;
         if (ed_flash_stop()) return 3;
         ed_bk_valid = 0; ed_bk_put = 1; ed_bk_id = a[1]; ed_bk_len = len; ed_bk_gen = ++proj_wire_gen;
         ed_bk_crc = ed_bk_r32(a + 7); ed_bk_pos = 0;
@@ -253,8 +254,88 @@ static uint32_t ed_bk_write(const uint8_t *a, uint32_t n)
     memcpy(ED_BK_RAW + ed_bk_pos, ed_bk_buf, count); ed_bk_pos += count;
     return 0;
 }
+/* (V10.8.54, Studio's project library; the owner: "renombrar cada parte y proyecto desde Studio en tiempo real y hacer
+ * management de proyectos desde el celular") three requests, stopped only for the writes:
+ *   95 PROJ_LIST  () -> rc 0, NSONG, per project: n, parts (bit k: A..D stored), flags (1 open, 2 a GEN draft), its
+ *                 name (section A's), 12 bytes 0-padded
+ *   96 PROJ_NAME  (n, part 0..3, ASCII .. up to 12) -> n, part, rc: the part's name (part A's: the project's), live
+ *   97 PROJ_OP    (op 0 COPY / 1 MOVE / 2 DELETE, from, to, force) -> op, from, to, rc: COPY / MOVE a whole project to
+ *                 another (not the open one); an occupied target only with force 1 (Studio backs it up first: BACKUP_GET)
+ * rc 0 done, 1 refused (a bad request, the open project as the target, an empty part), 2 the flash failed (as it was), 3
+ * playing (STOP first), 4 the target holds a project (force 0) */
+enum { ED_PROJ_LIST = 95, ED_PROJ_NAME, ED_PROJ_OP };
+#if FELUCCA_FLASH
+BTAPP_FN static uint32_t ed_pj_name(uint32_t s, uint32_t k, const char *nm)   /* a part of another project renamed */
+{
+    int n = st_load(ed_bk_song_obj(s, k), &proj_wire, sizeof proj_wire);
+    if (n <= 0 || !proj_import(&proj_scratch, &proj_wire, n)) return 1;
+    if (!proj_name_pack(&proj_scratch, nm)) return 2;
+    return st_save(ed_bk_song_obj(s, k), &proj_wire, sizeof proj_wire) ? 2u : 0u;
+}
+BTAPP_FN static uint32_t ed_pj_copy(uint32_t from, uint32_t to)   /* its four parts, then its rows in the index */
+{
+    song_index_t *index = (song_index_t *)proj_wire_u.raw;
+    for (uint32_t k = 0; k < 4u; k++) {
+        int n = from == song_cur ? (project_used(k) ? (int)sizeof proj_wire : 0) : st_load(ed_bk_song_obj(from, k), &proj_wire, sizeof proj_wire);
+        if (from == song_cur && n) memcpy(&proj_wire, &proj_slot[k], sizeof proj_wire);
+        if (st_save(ed_bk_song_obj(to, k), &proj_wire, n > 0 ? (uint32_t)n : 0u)) return 2;
+    }
+    if (song_saved_index(index)) return 2;
+    index->rows[to] = index->rows[from];
+    memcpy(index->scene[to], index->scene[from], sizeof index->scene[to]);
+    memcpy(index->tsrc[to], index->tsrc[from], sizeof index->tsrc[to]);
+    memcpy(index->tvar[to], index->tvar[from], sizeof index->tvar[to]);
+    if (st_save(OBJ_SONGIDX, index, sizeof *index)) return 2;
+    song_index_target(index, to);
+    return 0;
+}
+#endif
+static uint32_t ed_pj_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
+{
+    char nm[PROJ_NAME_LEN + 1u];
+    uint32_t rc = transport_busy() ? 3u : !bt_hw_seg() || !flash_ok ? 2u : 0u, s, k;
+    if (cmd == ED_PROJ_LIST) {
+        ed_b(0); ed_b(NSONG);
+        for (s = 0; s < NSONG; s++) {
+            uint32_t m = lib_scan(s, nm);
+            ed_b(s); ed_b(m); ed_b((s == song_cur) | (s == song_cur && song_draft) << 1);
+            for (k = 0; k < PROJ_NAME_LEN; k++) ed_b(k < str_len(nm) ? (uint8_t)nm[k] & 127u : 0u);
+        }
+        return 1;
+    }
+    if (cmd == ED_PROJ_NAME) {
+        s = n ? a[0] : 127u; k = n > 1u ? a[1] : 127u;
+        for (uint32_t i = 0; i < PROJ_NAME_LEN + 1u; i++) nm[i] = (char)(i + 2u < n && i < PROJ_NAME_LEN ? a[i + 2u] : 0);
+        if (!rc && (n < 2u || n > 14u || s >= NSONG || k > 3u)) rc = 1;
+        if (!rc) rc = s == song_cur ? (uint32_t)project_rename(k, nm) :
+#if FELUCCA_FLASH
+                      ed_pj_name(s, k, nm);
+#else
+                      1u;
+#endif
+        proj_wire_gen++;
+        ed_b(s); ed_b(k); ed_b(rc);
+        return 1;
+    }
+    if (cmd == ED_PROJ_OP) {
+        uint32_t op = n == 4u ? a[0] : 127u, from = n == 4u ? a[1] : 127u, to = n == 4u ? a[2] : 127u;
+        if (!rc && (op > 2u || from >= NSONG || (op < 2u && (to >= NSONG || to == from || to == song_cur || song_draft)) || (op == 1u && from == song_cur))) rc = 1;
+        if (!rc && op < 2u && !a[3] && lib_scan(to, nm)) rc = 4;
+#if FELUCCA_FLASH
+        if (!rc && op < 2u) rc = ed_pj_copy(from, to);
+#endif
+        if (!rc && op) rc = song_erase_parts(from, 0) ? 2u : 0u;
+        proj_wire_gen++;
+        ed_b(op); ed_b(from); ed_b(to); ed_b(rc);
+        if (!rc) ui_message(op == 2u ? "PROJECT DELETED" : op ? "PROJECT MOVED" : "PROJECT COPIED");
+        return 1;
+    }
+    return 0;
+}
 static int ed_backup_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
 {
+    if (cmd >= ED_PROJ_LIST && cmd <= ED_PROJ_OP)
+        return (int)ed_pj_handle(cmd, a, n);
     if (cmd == ED_BACKUP_LIST) {
         uint32_t rc = n ? 1u : ed_bk_capture();
         ed_b(1); ed_b(rc); ed_b(rc ? 0u : ED_BK_N);

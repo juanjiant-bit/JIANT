@@ -19,8 +19,12 @@
 #include <string.h>
 #define __attribute__(x)
 static void lcd_sync(void) {}
+static uint32_t fl_jedec_id;                    /* (V10.8.63: lcd.c, MENU > PANEL) */
+static void lcd_panel_apply(uint32_t b, uint32_t boot) { (void)b; (void)boot; }
 static void lcd_power(uint32_t s) { (void)s; }   /* (MENU > SCREEN OFF: lcd.c) */
 static void lcd_wake_now(void) {}
+static void lcd_fill(uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint16_t c)
+{ (void)x;(void)y;(void)w;(void)h;(void)c; }
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
 { (void)x; (void)y; (void)w; (void)h; (void)p; }
 #include "../firmware/src/gfx.c"
@@ -43,14 +47,9 @@ static uint16_t rv[16];
 static void ref_ramp(uint16_t fg, uint16_t bg)
 {
     static const uint8_t SH[3] = {11, 5, 0}, MK[3] = {31, 63, 31};
-    const uint8_t *cv = ux.light ? CURVE_LIGHT : CURVE_DARK;
+    const uint8_t *cv = CURVE_DARK;
     for (uint32_t a = 0; a < 16u; a++) {
         uint32_t out = 0;
-        if (ux.mono) {
-            int32_t x = bg >> 11, y = fg >> 11;
-            rv[a] = ux_gray((uint32_t)(x + (((y - x) * (int32_t)cv[a] + 128) >> 8)));
-            continue;
-        }
         for (uint32_t k = 0; k < 3u; k++) {
             int32_t x = (bg >> SH[k]) & MK[k], y = (fg >> SH[k]) & MK[k];
             out |= (uint32_t)(x + (((y - x) * (int32_t)cv[a] + 128) >> 8)) << SH[k];
@@ -78,8 +77,16 @@ static uint32_t ref_gi(const aafont_t *f, uint32_t ch)      /* the glyph's numbe
  * phase: offset - gh's (10 bits), bx + 1 (3), by (6), bw (7), bh (6) */
 static aag_t ref_entry(const aafont_t *f, uint32_t gi, uint32_t ph)
 {
+    if(!f->gp) {
+        const uint8_t *p=(const uint8_t*)f->gh+gi*5u;uint64_t v=0;
+        for(uint32_t k=0;k<5;k++) v|=(uint64_t)p[k]<<(8u*k);
+        aag_t g={(uint16_t)(v%4096u),(uint16_t)(v/4096u%512u),(int8_t)(v/2097152u%8u-1),
+                 (uint8_t)(v/16777216u%32u),(uint8_t)(v/536870912u%32u),(uint8_t)(v/17179869184ull%32u)};
+        return g;
+    }
     uint32_t v = f->gp[(gi << f->psh) + ph];
-    aag_t g = {(uint16_t)(f->gh[gi].off + v % 1024u), f->gh[gi].adv, (int8_t)((int)(v / 1024u % 8u) - 1),
+    const aagh_t *gh=f->gh;
+    aag_t g = {(uint16_t)(gh[gi].off + v % 1024u), gh[gi].adv, (int8_t)((int)(v / 1024u % 8u) - 1),
                (uint8_t)(v / 8192u % 64u), (uint8_t)(v / 524288u % 128u), (uint8_t)(v / 67108864u)};
     return g;
 }
@@ -144,7 +151,7 @@ static int32_t ref_text(int32_t x, int32_t y, const aafont_t *f, const char *s, 
         for (uint32_t gy = 0; gy < g->bh; gy++)
             for (uint32_t gx = 0; gx < g->bw; gx++, k++) {
                 uint32_t v = alpha[k];
-                int32_t px = x + (int32_t)floor(pos / 16.0) + g->bx + (int32_t)gx, py = y + g->by + (int32_t)gy;
+                int32_t px = x + (int32_t)floor(pos / 16.0) + g->bx + (int32_t)gx, py = y + g->by - f->rise + (int32_t)gy;
                 if (v && (uint32_t)px < W && (uint32_t)py < H) ref[py * W + px] = v == 15u ? fg : rv[v];
             }
         pen += g->adv;
@@ -155,12 +162,12 @@ static int32_t ref_text(int32_t x, int32_t y, const aafont_t *f, const char *s, 
 
 int main(void)
 {
-    const aafont_t *F[3] = {&AF_S, &AF_M, &AF_L};
+    const aafont_t *F[4] = {&AF_S, &AF_M, &AF_L, &AF_X};
     uint32_t n = 0, bad_px = 0, bad_pen = 0;
     for (uint32_t p = 0; p < NPALETTES; p++) {
         palette_set(p);
         for (uint32_t k = 0; k < 2u; k++)
-            for (uint32_t f = 0; f < 3u; f++)
+            for (uint32_t f = 0; f < 4u; f++)
                 for (uint32_t s = 0; s < NSTR; s++) {
                     uint16_t fg = k ? T_TEXT : T_THEME, bg = k ? T_BG : T_SURF;
                     int32_t e0, e1;
@@ -177,7 +184,7 @@ int main(void)
            n, bad_pen, bad_px, bad_pen || bad_px ? "FAIL" : "ok");
     {                                                     /* (0.9.0) every pair of codes: gfx.c's search = the scan */
         uint32_t bad_k = 0, nz = 0;
-        for (uint32_t f = 0; f < 3u; f++)
+        for (uint32_t f = 0; f < 4u; f++)
             for (uint32_t a = 0; a < 256u; a++)
                 for (uint32_t b = 0; b < 256u; b++) {
                     int32_t r = ref_kern(F[f], a, b);
@@ -209,3 +216,4 @@ int main(void)
     }
     return bad_pen || bad_px ? 1 : 0;
 }
+

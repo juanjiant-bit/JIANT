@@ -9,6 +9,86 @@ Documento base para arrancar JIANT EAR desde JIANT FM. Todo lo que dice de memor
 
 ---
 
+## 0. Estado: la base de EAR ya está armada (2026-12-06)
+
+Se sacaron **todos los motores** y **los dos generadores** (el de visuales y GEN). Queda lo estructural: los
+secuenciadores, los FX y las páginas generales del sistema (HOME, SAVE, EDIT). Compila con `./build.sh` y pasa todos
+los chequeos del build.
+
+**Sale:**
+- **Motores:** ANALOG, DIGITAL, PHASE, LOFI/MATH, FORMANT/VOICE (líricas y SING), WHEEL, DRUM-X, WEST, FM6 (núcleo,
+  banco, editor de operadores, conversión FM4), ANIMAL, STRING, ADD, INPUT, WAVE (y sus wavetables de usuario),
+  DRONE CLAY y MATH USER.
+- **Generadores:** GEN (generador de canciones, TRACK GEN, DICE de song, GENERATE de SEQ EDIT, RESOUND).
+- **Visuales:** los seres de HOME, las criaturas de los motores, HOME > VISUAL y las figuras del protector de
+  pantalla.
+
+**Queda:**
+- **Secuenciador y canciones:** secuenciador de 64 pasos, componentes, EUCLID, FUGUE, ARP, SCENE, songs, JAM, TAKE,
+  ARRANGE, PERFORM, PADS, SLICER y MSEQ.
+- **Sonido sin motores:** todos los FX, la matriz de modulación, LFOs, envolventes, MACROS y LIFE.
+- **Conexiones y sistema:** MIDI, USB audio (IN+OUT, STEMS, HOST), BLE MIDI, editor/Studio y actualizaciones.
+
+**Motores en EAR:** queda **uno solo, SAMPLE** (índice 4, el lugar que tenía el SAMPLE viejo). Ya tiene sus páginas:
+- EDIT 1 SAMPLE: SLOT, START, LENGTH, MODE.
+- EDIT 2 WARP: TUNE, FEEDBK, TONE, DESTROY.
+
+Por ahora **no suena**. Ahí van a entrar DRUM-S, GRAIN, SAMPLER y EXT.
+
+**Lo que se conservó:**
+- `ENG_DRUM` queda como **DRUM-S**, latente.
+- El mapa de carriles, octavas y mutes del kit (`kit.c`) se mantiene, igual que la grilla de batería del
+  secuenciador.
+- El bus compartido de los motores (filtros de voz, `part_side_begin`) se movió a `bus.c`.
+
+**Compatibilidad:** los proyectos de JIANT FM abren. Sus pistas pasan a SAMPLE y conservan secuencias, canciones,
+FX y automatización. Los bloques de FM6, kit, líricas, CLAY y fórmulas se leen y se descartan. El formato en flash
+no cambió.
+
+**HOME:**
+- ECOSYSTEM pasa a llamarse **TRACKS**: un anillo de nivel por pista, con su número, su motor y la etiqueta OTT.
+  LIFE y MACROS siguen igual.
+- BEING pasa a llamarse **TRACK**: el anillo grande de la pista, sus 4 knobs como órganos y el nombre del sonido.
+
+**Otras pantallas:**
+- SAVE y EDIT usan el mismo anillo.
+- El protector de pantalla queda en negro.
+
+### Memoria medida después de sacar todo
+
+| Región | JIANT FM V10.8.89 | Base EAR | Ganado |
+| --- | ---: | ---: | ---: |
+| App (flash, XIP), libre | 8 208 B | **183 068 B** | +174 860 B |
+| RAM `.data+.bss`, libre | 356 B | **26 740 B** | +26 384 B |
+| POOL, sobrante | 8 192 B | **19 072 B** | +10 880 B |
+| LOWBUF, libre | 100 B | 1 124 B | +1 024 B |
+| Código en RAM, libre | 3 164 B | 4 516 B | +1 352 B |
+| Segmento 2 (flash 0xC8000), usado | 32 688 B | **8 084 B** (2 de 8 sectores) | +24 604 B |
+| Segmento Bluetooth (flash 0xEA000), usado | 73 692 B | **48 192 B** (12 de 18 sectores) | +25 500 B |
+
+**Los 64 KB extra:**
+- `0xD0000..0xD7FFF` (32 KB) ya está libre: no hay wavetables de usuario.
+- El segmento 2 usa 8 KB. Si su código vuelve a la app (sobra lugar), quedan los **64 KB enteros** para el banco
+  de samples.
+
+**Flash de app:** quedan ~179 KB libres, contra los ~75 KB que pedía §5.3. Restando el código de los 4 motores y su
+UI (~45 KB), quedan **~130 KB para samples de fábrica** compilados en la imagen (kits de DRUM-X renderizados
+offline):
+- ~6 s en ADPCM 4 bit a 44.1 kHz.
+- ~12 s a 22.05 kHz.
+
+Esto se suma a los escenarios de §5.1.
+
+**RAM:**
+- Los ~26 KB de `.data+.bss` alcanzan para el estado de EAR (slots, voces, nubes de granos).
+- Los +10.9 KB del POOL se suman a la arena de grabación de §5.2.
+- `comb_buf` no se usa más; liberarlo es el próximo paso de la arena.
+
+**Pendiente:**
+- Los tests de host de `tests/` (goldens de audio y tests de motores) siguen apuntando a los motores viejos y se
+  rehacen con EAR.
+- El layout del audio (`tools/audio_layout.txt`) se volvió a grabar para esta base (`FELUCCA_REPIN=1`).
+
 ## 1. La idea en una línea
 
 Un FM-1 que **escucha**: graba por la entrada USB que ya existe (IN+OUT desde la compu o el teléfono, o una
@@ -141,6 +221,9 @@ Entra, con margen. El GENERADOR (~43 KB) se puede quedar (genera patrones para D
 **Se queda:** secuenciador, songs (1 con 4 secciones en el escenario B), perform, SLICER, FX (delay, reverbs,
 chorus, DIST, filtros), matriz de modulación, MIDI USB/TRS, USB audio (IN+OUT, STEMS, HOST), INPUT, DRUM-X (como
 cuerpo de DRUM-S), NOISE (barato, útil para resamplear), editor/Studio, actualizaciones.
+
+> (2026-12-06) Decidido después: salen **todos**, también DRUM-X e INPUT y los generadores (ver §0). La entrada
+> USB queda sólo como fuente de grabación; los kits de DRUM-X se renderizan offline como samples de fábrica.
 
 **Sale:** ANALOG, WEST, STRING, ADD, PHASE, WHEEL, LOFI, ANIMAL, WAVE, FM6, FORMANT/SING, CLAY. Un proyecto de JIANT
 FM que use uno de esos motores carga en EAR con ese track en SAMPLER vacío (mismo mecanismo que `eng_gone`).

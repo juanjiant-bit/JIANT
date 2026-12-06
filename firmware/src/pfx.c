@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* PFX (JIANT, FELUCCA-TONIC-SPEC.md fase 7): the punch-in MIDI effects of the FX layer. They act on the notes and
  * the sound of the tracks while their key is held (or latched: FX LATCH), never on what is stored: let go, all is
  * as it was. White keys after the audio ones (perform.c PF_*):
  *   D4 OCT-, E4 OCT+   every voice an octave down / up (both: none), at once, notes held too
- *   F4 1/2 TEMPO       the track's sequencer at half speed; let go, it is back where it would have been
+ *   F4 1/2 TEMPO       the track's sequencer at half speed; let go, it is back where it would have been (p2: LIVE's
+ *                      RATE /2, seq_live.c; the LOOPs a LIVE LOOP of the last N steps)
  *   G4 DEC-, A4 DEC+   short / long decays: a synth's DEC and REL, DRUM's DECY (DEC- wins); (JIANT 0.4) DEC- also
  *                      takes a synth's sustain to 0: the whole instrument plucks
  *   B4 C5              STUTTER 1/8, 1/16 (JIANT 0.4; were 1/16 1/32): the notes the track struck last together (a
@@ -18,13 +18,11 @@
  *                      (JIANT) the sequencer plays a step of its pattern at random now and then (seq.c seq_tick)
  * (JIANT) Quantized: an effect pressed while the transport runs goes in on the next 1/16 of the transport (clk_pos),
  * so a repeat starts on the grid; let go, at once. The lane records the presses as they were (to the nearest step).
- * Of the repeats (STUTTER, ARP) the fastest held plays. A#4 (black key 8) steps the tracks they act on: ALL,
- * SYN (the synths), DRM (DRUM tracks) (pfx_tgt; the layer's header says it).
+ * Of the repeats (STUTTER, ARP) the fastest held plays. (V10.7.59) They act on every track (A#4, which stepped ALL / SYN /
+ * DRM, is TAPE STOP's: pfx_tgt stays ALL; a lane saved with SYN or DRM keeps its tracks).
  * The punch-in lane (the automation): a section's 64 steps of 1/16 (4 bars, from the transport's start or the
- * section's), one effect a step (pfx_lane: a nibble, 0 none, 1..10 D4 .. F5; 0.9.14: 11..13 the sweeps FILTER CRUSH
- * THROW, 14 GLITCH, 15 TAPE STOP; the audio ones played by perform.c, pfx_lfx) and the tracks it acts on (pfx_ltgt).
- * Recording (REC armed, playing, not a song): the steps that pass while an effect is held get it (the lowest held;
- * not the REPEATs),
+ * section's), one effect a step (pfx_lane: a nibble, 0 none, 1..10 D4 .. F5) and the tracks it acts on (pfx_ltgt).
+ * Recording (REC armed, playing, not a song): the steps that pass while a MIDI effect is held get it (the lowest held),
  * with the tracks A#4 picked; G5 held erases them. Stopped, FX + G5 clears the lane. Played back with the held ones.
  * Saved with the section (project.c FUNA: the 33 spare bytes at PROJ_PFX_OFF), staged by the song (song_chain.c).
  * In the ISR: pfx_block before the events (what acts on each track, the repeats, the decays put in), pfx_end after
@@ -121,12 +119,12 @@ static __attribute__((noinline)) void pfx_fire(track_t *t, int arp)
 /* the values DEC- / DEC+ took out (pfx_end puts them back) */
 static int16_t pfx_keep[NTRK][4];   /* DEC, REL (DRUM: DECY); ATK; SUS (DEC-) */
 static uint32_t pfx_qon;            /* (JIANT) the effects in (quantized to the 1/16) */
+static volatile uint32_t pfx_lnow;  /* (V10.6z3) the effect the punch-in lane plays now (PF bit; the editor's PUNCH push) */
 
 static int pfx_rec_ok(void);          /* seq.c: REC armed, not a song playing */
 static uint8_t pfx_rh, pfx_rs0, pfx_rst, pfx_rold;   /* recording the lane: a press on, its first step, the step being
                                                       * written and what it held before */
-/* the lane's step s: 0 none, else the effect: 1..13 PF_OCTD + v - 1 (the MIDI ones, then the sweeps), 14 GLITCH, 15 TAPE */
-static uint32_t pfx_lane_v(uint32_t e) { return e >= PF_OCTD ? e - PF_OCTD + 1u : e + 11u; }
+/* the lane's step s: 0 none, else the effect (PF_OCTD + v - 1) */
 static uint32_t pfx_lane_at(uint32_t s) { return (pfx_lane[(s >> 1) & 31u] >> ((s & 1u) * 4u)) & 15u; }
 /* (0.6.99) FX > PUNCH: the lane's length in steps (1..64) and a step's samples (RES: 1/8, 1/16, 1/32 of the beat) */
 static uint32_t pfx_lane_len(void) { return (uint32_t)clamp(song.g[G_PFXLEN], 1, 64); }
@@ -147,7 +145,7 @@ static uint32_t pfx_rec_held;                           /* (0.6.28) the effects 
                                                          * lane (a latched one wrote itself on every step it passed) */
 static __attribute__((noinline)) void pfx_block(uint32_t n, uint32_t held)
 {
-    uint32_t k, b = beat_samples(), lane = 0, raw = pfx_rec_held, nw;
+    uint32_t k, b = beat_samples(), lane = 0, raw = held & pfx_rec_held, nw;
     pfx_blk++;
     pfx_qon &= held;                                    /* (JIANT) let go: at once; pressed: on the next 1/16 */
     nw = held & ~pfx_qon;
@@ -158,9 +156,12 @@ static __attribute__((noinline)) void pfx_block(uint32_t n, uint32_t held)
             pfx_qon |= nw;
     }
     held = pfx_qon;
+    if (pfx_clr && !(song.playing && pfx_rec_ok()))     /* (snd2) G5 CLR AUTO, not recording: the whole lane (only it: the
+                                                         * tracks' automation stays) */
+        memset(pfx_lane, 0, sizeof pfx_lane);
     if (song.playing && b >= 4u) {                      /* the lane: record, or play; (0.6.99) its LEN and RES */
         uint32_t s16 = pfx_lane_step(b), len = pfx_lane_len(), st = (pfx_lph / s16) % len, half = pfx_lph % s16 >= s16 / 2u;
-        uint32_t w = pfx_rec_ok() && (raw || pfx_clr) ? (raw ? pfx_lane_v((uint32_t)__builtin_ctz(raw)) : 0u) : 16u;
+        uint32_t w = pfx_rec_ok() && (raw || pfx_clr) ? (raw ? (uint32_t)__builtin_ctz(raw) - PF_OCTD + 1u : 0u) : 16u;
         pfx_lph += n;
         if (w < 16u) {                                  /* recording, to the nearest step: a press in a step's second */
             if (!pfx_rh) {                              /* half starts at the next one */
@@ -181,29 +182,38 @@ static __attribute__((noinline)) void pfx_block(uint32_t n, uint32_t held)
             if (pfx_rh && st == pfx_rst && !half && st != pfx_rs0)
                 pfx_lane_put(st, pfx_rold);             /* let go in a step's first half: that step as it was */
             pfx_rh = 0;
-            if ((k = pfx_lane_at(st)) != 0u)
-                lane = PF_BIT(k <= 13u ? PF_OCTD + k - 1u : k - 11u);
+            if ((k = pfx_lane_at(st)) != 0u && k <= 10u)
+                lane = PF_BIT(PF_OCTD + k - 1u);
         }
-    } else if (pfx_clr) {
-        memset(pfx_lane, 0, sizeof pfx_lane);
     }
-    pfx_lfx = lane & ~PF_MIDI;                          /* (0.9.14) the audio ones: perform.c, on the lane's step */
-    lane &= PF_MIDI;
+    pfx_lnow = lane;                                    /* (V10.6z3: the editor's PUNCH push) */
     if (!held && !pfx_any && !lane && !nw)
         return;
     pfx_any = 0;
     for (k = 0; k < NTRK; k++) {
         track_t *t = &trk[k];
         int drum = t->engine == ENGI_DRUM;
-        uint32_t on = (!pfx_tgt || (pfx_tgt == 1u) == !drum ? held : 0u) | (!pfx_ltgt || (pfx_ltgt == 1u) == !drum ? lane : 0u);
+        uint32_t on = ((!pfx_tgt || (pfx_tgt == 1u) == !drum ? held : 0u) & ~((drum ? pk.exd : pk.exs) & ~pk.mt[k])) |   /* (V10.7.65:
+                                                         * a key's TARGET) */
+                      (!pfx_ltgt || (pfx_ltgt == 1u) == !drum ? lane : 0u);
         uint32_t old = t->pfx, f, rep, per = 0;
         rep = on & (PF_BIT(PF_S16) | PF_BIT(PF_S8) | PF_BIT(PF_ARP));
         per = (rep & (PF_BIT(PF_S16) | PF_BIT(PF_ARP))) ? b / 4u : b / 2u;   /* (JIANT 0.4: 1/8, 1/16; ARP 1/16) */
         t->pfx_pit = (int16_t)(((on >> PF_OCTU) & 1u) * 192 - ((on >> PF_OCTD) & 1u) * 192);
+        uint32_t lpn = (on >> PF_LP3) & 1u ? 3u : 0u;   /* (snd2) LOOP 3 (V10.7.59: LOOP 5 / 7's keys are PITCH's) */
         f = ((on >> PF_RND) & 1u ? PFX_RND : 0u) | ((on >> PF_HALF) & 1u ? PFX_HALF : 0u) | (rep ? PFX_REP : 0u) |
-            (on & (PF_BIT(PF_DSHT) | PF_BIT(PF_DLNG)) ? PFX_DEC : 0u) | ((on >> PF_ATK) & 1u ? PFX_ATK : 0u);
-        /* (0.9.18) 1/2 TEMPO and RANDOM's steps are LIVE's RATE /2 and RND on the track while held (seq_live.c live_q,
-         * the next thing the sequencer does): let go, the track lands back on its ghost, in phase */
+            (on & (PF_BIT(PF_DSHT) | PF_BIT(PF_DLNG)) ? PFX_DEC : 0u) | ((on >> PF_ATK) & 1u ? PFX_ATK : 0u) |
+            (lpn && song.playing ? PFX_LOOP : 0u);
+        /* (p2) 1/2 TEMPO and LOOP are LIVE's RATE /2 and a LOOP (seq_live.c live_q): its ghost keeps where the track
+         * would be, let go it is back there */
+        if ((f & PFX_LOOP) && !(old & PFX_LOOP)) {      /* (snd2) LOOP N: the last N steps, the one playing the last of
+                                                         * them; its next step is the first again (not on the bar: a 3
+                                                         * or a 5 against the 4 of the bar) */
+            uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u;
+            t->pfx_lps = (uint16_t)(((uint32_t)t->seq_idx % len + lpn * len - (lpn - 1u)) % len);
+        }
+        if (lpn)
+            t->pfx_lpn = (uint8_t)lpn;
         if (rep && !(old & PFX_REP)) {
             t->pfx_si = 0;
             t->pfx_sc = per;                            /* (the first repeat now) */
@@ -212,9 +222,18 @@ static __attribute__((noinline)) void pfx_block(uint32_t n, uint32_t held)
         }
         t->pfx = (uint8_t)f;
         if (rep) {
+            uint32_t go;
             t->pfx_sc += n;
-            if (t->pfx_sc >= per) {
-                t->pfx_sc = t->pfx_sc - per < per ? t->pfx_sc - per : 0u;
+            if (song.playing && clk_pos != CLK_START) {   /* (V10.7.59) playing: on the transport's grid (a 1/8 on the
+                                                         * beat and its half, never a 1/16 off it; no drift of a period
+                                                         * counted in blocks: the owner's stumbles) */
+                uint32_t s16 = div_samples(2), pq = per >= s16 + s16 / 2u ? 2u : 1u, G = pq * s16;
+                uint32_t g = ((clk_n % pq) * s16 + clk_pos + n) % G;
+                go = !g || G - g < n;
+            } else
+                go = t->pfx_sc >= per;
+            if (go) {
+                t->pfx_sc = t->pfx_sc >= per && t->pfx_sc - per < per ? t->pfx_sc - per : 0u;
                 pfx_fire(t, rep == PF_BIT(PF_ARP));
             } else if (t->pfx_snn && t->pfx_sc >= per / 2u) {
                 pfx_hush(t);                            /* gated half */

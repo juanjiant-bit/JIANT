@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+ * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* Physical panel: which matrix button / encoder carries which printed label.
  * The matrix ids are known, the printed labels are not, so
  * the mapping is a table with a best guess, overridable by HARDWARE CALIBRATION
@@ -9,27 +10,11 @@
 enum { B_FX, B_SCL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC,
        B_OCTDN, B_OCTUP, NB };
 enum { EN_SELECT, EN_ALGO, EN_PRESET, EN_K1, EN_K2, EN_K3, EN_K4, NE };
-#if BOARD_SMK37
-/* (SMK-37, after Melodee's panel.c) HARDWARE CALIBRATION asks for each FM-1 function by the control that has it by
- * default (PANEL_DEFAULT): the printed button names, and K6..K8 for SELECT, ALGORITHM, PRESETS, K1..K4 for
- * KNOB 1..4 (K5 is MASTER, hal/smk_input.h) */
-static const char *const B_NAME[NB] = {"FX", "SCALE", "CHORD", "NOTE REPEAT", "PARA", "GLOBE", "PATCH", "BT",
-                                        "ARP", "SEQ", "SEQ PLAY", "SEQ REC", "OCTAVE-", "OCTAVE+"};
-static const char *const E_NAME[NE] = {"K6", "K7", "K8", "K1", "K2", "K3", "K4"};
-#define PANEL_MAGIC 0x504E5335u          /* "PNS5" (SMK-37): bump when PANEL_DEFAULT changes */
-#define PANEL_NBTN FM1_NBTN              /* the matrix's buttons (18) and encoders (8): hal/smk_input.h */
-#define PANEL_NENC FM1_NENC
-typedef uint32_t ui_btnmask_t;           /* a mask of button ids (0..17) */
-#else
-static const char *const B_NAME[NB] = {"FX", "SCL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE",
-                                        "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"};
-static const char *const E_NAME[NE] = {"SELECT", "ALGORITHM", "PRESETS", "KNOB 1", "KNOB 2",
-                                        "KNOB 3", "KNOB 4"};
+static const char B_NAME[] =   /* (V10.8.69: packed, str_nth) */
+    "FX\0" "SCL\0" "ENV\0" "LFO\0" "EDIT\0" "GLO\0" "HOME\0" "SAVE\0" "ARP\0" "SEQ\0" "PLAY\0" "REC\0" "OCT-\0" "OCT+";
+static const char E_NAME[] =   /* (V10.8.69: packed, str_nth) */
+    "SELECT\0" "ALGORITHM\0" "PRESETS\0" "KNOB 1\0" "KNOB 2\0" "KNOB 3\0" "KNOB 4";
 #define PANEL_MAGIC 0x50414E35u          /* "PAN5": bump when PANEL_DEFAULT changes */
-#define PANEL_NBTN 14u                   /* the FM-1's matrix: 14 buttons = NB, 7 encoders = NE */
-#define PANEL_NENC 7u
-typedef uint16_t ui_btnmask_t;
-#endif
 
 typedef struct {
     uint32_t magic;
@@ -39,36 +24,22 @@ typedef struct {
 } panel_t;
 panel_t panel __attribute__((section(".noinit")));
 
-#if BOARD_SMK37
-/* (SMK-37, Melodee's table; hal/smk_input.h's button ids, confirmed by Melodee on an Elite) the printed SMK label ->
- * the FM-1 function: FX = FX, SCALE = SCL, CHORD = ENV, NOTE REPEAT = LFO, PARA = EDIT, GLOBE = GLO, PATCH = HOME,
- * BT = SAVE, ARP and SEQ as printed, SEQ PLAY = PLAY, SEQ REC = REC, OCTAVE- / + = OCT- / OCT+. KNOB BANK, FADER BANK,
- * < and > are the SMK's own (ui_input.c smk_input_frame). Knobs: K1..K4 = KNOB 1..4, K5 = MASTER, K6 = SELECT,
- * K7 = ALGORITHM, K8 = PRESETS. HARDWARE CALIBRATION (OCTAVE- + OCTAVE+ at power-on) re-teaches all of it. */
-static const panel_t PANEL_DEFAULT = {
-    PANEL_MAGIC,
-    {14, 8, 9, 7, 13, 10, 12, 11, 6, 15, 16, 17, 4, 5},
-    {5, 6, 7, 0, 1, 2, 3},
-    {1, 1, 1, 1, 1, 1, 1},
-};
-#else
 static const panel_t PANEL_DEFAULT = {
     PANEL_MAGIC,
     {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1},   /* PLAY = 12, REC = 13 (measured on hardware) */
     {0, 1, 6, 2, 3, 4, 5},                           /* SELECT = enc 0, ALGORITHM = enc 1, PRESETS = enc 6 (printed labels) */
     {1, 1, 1, 1, 1, 1, 1},
 };
-#endif
 
 static void panel_init(void)                     /* also after a flash load: ids are used as array indexes and shifts */
 {
     uint32_t i, buttons = 0, encoders = 0, ok = panel.magic == PANEL_MAGIC;
     for (i = 0; ok && i < NB; i++) {
-        ok = panel.btn[i] < PANEL_NBTN && !(buttons & (1u << panel.btn[i]));   /* (FM-1: 14 = NB) */
+        ok = panel.btn[i] < NB && !(buttons & (1u << panel.btn[i]));
         if (ok) buttons |= 1u << panel.btn[i];
     }
     for (i = 0; ok && i < NE; i++) {
-        ok = panel.enc[i] < PANEL_NENC && !(encoders & (1u << panel.enc[i])) &&   /* (FM-1: 7 = NE) */
+        ok = panel.enc[i] < NE && !(encoders & (1u << panel.enc[i])) &&
              (panel.dir[i] == 1 || panel.dir[i] == -1);
         if (ok) encoders |= 1u << panel.enc[i];
     }
@@ -125,8 +96,7 @@ static int hold_stored_ok(uint32_t v) { return v <= 1u || (v & ~3u) == HOLD_TAG;
 #define LEDS_TAG 0x4C454400u                    /* "LED" */
 enum { LEDS_DIM, LEDS_INV, LEDS_OFF, LEDS_DIM_LO, LEDS_COUNT };
 static const uint8_t LEDS_MENU[LEDS_COUNT] = {LEDS_OFF, LEDS_DIM_LO, LEDS_DIM, LEDS_INV};
-static const char *const LEDS_NAME[LEDS_COUNT] = {"HIGH", "INVERT", "OFF", "LOW"};   /* (0.9.18 MENU > SCREEN > LEDS > LED GLOW;
-                                                         * until 0.9.17 DIM HI, INV, OFF, DIM LO) */
+static const char *const LEDS_NAME[LEDS_COUNT] = {"DIM HI", "INV", "OFF", "DIM LO"};
 static uint8_t settings_leds = LEDS_DIM;
 static uint32_t leds_from_stored(uint32_t v) { return (v & ~3u) == LEDS_TAG && (v & 3u) < LEDS_COUNT ? v & 3u : LEDS_DIM; }
 static uint32_t leds_to_stored(uint32_t old, uint32_t m)
@@ -152,7 +122,7 @@ static void settings_init(void)
     }
     if (settings.magic != SETTINGS_MAGIC || settings.palette >= NPALETTES) {
         settings.magic = SETTINGS_MAGIC;
-        settings.palette = UI_JIANT_INDEX;     /* JIANT FM (the default since JIANT 0.1; Felucca: GREY) */
+        settings.palette = UI_JIANT_INDEX;     /* JIANT FM (the default since JIANT 0.1) */
         settings.lowcut = 0;
         settings.zoom = 0;                     /* (retired: the LEDS setting, settings_persist.c) */
     }

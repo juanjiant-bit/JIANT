@@ -34,7 +34,7 @@ from gen_px_font import G as PXG  # noqa: E402  (the UI's 5 x 7 pixel face)
 
 LENS = R / 'firmware/src/ui_lens.c'
 FONT = R / 'assets/fonts/InterTight[wght].ttf'
-VERSION = re.search(r'FELUCCA_VERSION "(v[^"]+)"', (R / 'firmware/src/felucca.c').read_text()).group(1)
+VERSION = re.search(r'FELUCCA_VERSION "([vV][^"]+)"', (R / 'firmware/src/felucca.c').read_text()).group(1)
 
 # ------------------------------------------------------------------------------------------- the chains ---
 def parse():
@@ -88,18 +88,18 @@ L = {
          'LFO': ('MACROS M1–M4', 'LFO dice'), 'SCL': ('ROOT on the keys', 'walk this chain'), 'ARP': (None, 'walk this chain'),
          'SAVE': ('sections live · NAME', 'walk this chain')},
   notes={'HOME': 'GEN 1–3: PRESETS the genre, OCT+ makes the piece, OCT− back to ECO.',
-         'SEQ': 'PRESETS: the patterns (PHRASES). KNOB 1: all 64 steps on STEP (a fast turn several).',
+         'SEQ': 'PRESETS: the patterns (PHRASES). KNOB 1: all 64 steps on STEP, bar after bar.',
          'EDIT': 'TONE pages only where the engine has them: MORPH (ANALOG PHASE LOFI), RETRIG (LOFI), ROTOR (WHEEL), WORDS (VOICE). DRUM-X: KNOB 1 picks the kit\'s sound on SOUND.',
          'FX': 'CHORUS and SLICER are hidden with LOAD ECO; the chain skips them.',
-         'SAVE': 'From outside, USER and SECTIONS come with SAVE armed: SAVE · OCT+ · OCT+.',
+         'SAVE': 'From outside, USER and PART SLOTS come with SAVE armed: SAVE · OCT+ · OCT+.',
          'ARP': 'One group: ARP inside goes back to ARP.', 'SCL': 'KNOB 1 sets ROOT.',
-         'ENV': 'ALGORITHM picks the track on TRACKS.', 'GLO': 'LIVE: MANO plays the modifiers on the keys. MIXER KNOB 4: the DJ FILTER.',
+         'ENV': 'ALGORITHM picks the track on TRACKS.', 'GLO': 'MIXER KNOB 4: the DJ FILTER.',
          'LFO': 'KNOB 1: the slot on MOD, the step on MSEQ.'},
-  layers=[('HOME', 'the MENU: SCREEN · AUDIO · MIDI · USB · SYSTEM (SELECT the pages, ALGORITHM the tabs, KNOB 1–4 the settings)'),
+  layers=[('HOME', 'the MENU: DISPLAY · CONTROL · AUDIO · SYSTEM (SELECT the rows, ALGORITHM the tabs)'),
           ('EDIT', 'F3 INIT · G3 RECALL · DRUM: black keys 1–8 mute each sound'),
-          ('SEQ', 'F3 CLEAR · G3 REVERSE · A3/B3 SHIFT · C4 RANDOM · D4 COOK · E4 BEAT · F4 CLR AUTO · D5 REVERT · **G5 CLR STEP** · REC: CLEAR ALL'),
-          ('FX', 'punch-in: F3–A3 REPEAT · B3 GLITCH · C4 TAPE STOP · D4/E4 OCT · F4 ½ TEMPO · G4/A4 DEC · B4/C5 STUTTER · D5–F5 ATK+ ARP RANDOM · G#4 FREEZE · C#5 SHUFFLE · D#5 F#5 sweeps · knobs: macros (a glitcher held: its own)'),
-          ('GLO', 'black 1–6 MUTE · F3–D4 SOLO · E4 unmute all · F4 TAP · A4 FREEZE · B4 REVERT ALL · **G4 UNDO** · PLAY restart · knobs: LEVEL'),
+          ('SEQ', 'F3 CLEAR · G3 REVERSE · A3/B3 SHIFT · F4 CLR AUTO · G4–B4 LANE CLEAR / REVERSE / FILL · **G5 CLR STEP** · REC: CLEAR ALL'),
+          ('FX', 'punch-in: F3–A3 REPEAT · B3/C4 LPF/HPF · D4/E4 OCT · F4 ½ TEMPO · G4/A4 DEC · B4/C5 STUTTER · D5 ATK+ · E5 ARP · F5 RANDOM'),
+          ('GLO', 'black 1–6 MUTE · F3–D4 SOLO · E4 unmute all · F4 TAP · **G4 UNDO** · PLAY restart · knobs: LEVEL'),
           ('LFO', 'KNOB 1–4 = M1–M4, latched · F3 new routes · G3 clear'),
           ('SCL', 'any key sets the ROOT'),
           ('SAVE', 'F3–B3 play A–D · C4–F4 store A–D · **C5 NAME** · D5 LOOP/SONG · E5 SONG REC · G5 ARRANGE'),
@@ -110,7 +110,6 @@ L = {
           (['ENV·SCL·ARP·SAVE', 'SELECT'], 'walk that chain from anywhere'),
           (['ALGORITHM'], 'the track, always'),
           (['SEQ', 'G5'], 'CLR STEP: the step and its locks'),
-          (['STEP HELD', 'SELECT'], 'the EDIT page its knobs lock (SEQ › STEP)'),
           (['SAVE', 'C5'], 'NAME: rename the slot, section, project'),
           (['GLO', 'G4'], 'UNDO (again: redo)'),
           (['OCT−', 'OCT+'], 'back / do it (NO / YES)')]),
@@ -133,18 +132,18 @@ L = {
          'LFO': ('MACROS M1–M4', 'dados de LFO'), 'SCL': ('ROOT en las teclas', 'recorre esta cadena'),
          'ARP': (None, 'recorre esta cadena'), 'SAVE': ('secciones en vivo · NAME', 'recorre esta cadena')},
   notes={'HOME': 'GEN 1–3: PRESETS el género, OCT+ arma la pieza, OCT− vuelve a ECO.',
-         'SEQ': 'PRESETS: los patrones (PHRASES). KNOB 1: los 64 pasos en STEP (girado rápido, varios).',
+         'SEQ': 'PRESETS: los patrones (PHRASES). KNOB 1: los 64 pasos en STEP, compás tras compás.',
          'EDIT': 'Las páginas de TONE solo donde el motor las tiene: MORPH (ANALOG PHASE LOFI), RETRIG (LOFI), ROTOR (WHEEL), WORDS (VOICE). DRUM-X: KNOB 1 elige el sonido del kit en SOUND.',
          'FX': 'CHORUS y SLICER se ocultan con LOAD ECO; la cadena los saltea.',
-         'SAVE': 'Desde afuera, USER y SECTIONS llegan con SAVE elegido: SAVE · OCT+ · OCT+.',
+         'SAVE': 'Desde afuera, USER y PART SLOTS llegan con SAVE elegido: SAVE · OCT+ · OCT+.',
          'ARP': 'Un grupo: ARP adentro vuelve a ARP.', 'SCL': 'KNOB 1 fija ROOT.',
-         'ENV': 'ALGORITHM elige la pista en TRACKS.', 'GLO': 'LIVE: en MANO las teclas tocan los modificadores. MIXER KNOB 4: el DJ FILTER.',
+         'ENV': 'ALGORITHM elige la pista en TRACKS.', 'GLO': 'MIXER KNOB 4: el DJ FILTER.',
          'LFO': 'KNOB 1: el slot en MOD, el paso en MSEQ.'},
-  layers=[('HOME', 'el MENU: SCREEN · AUDIO · MIDI · USB · SYSTEM (SELECT las páginas, ALGORITHM las pestañas, KNOB 1–4 los ajustes)'),
+  layers=[('HOME', 'el MENU: DISPLAY · CONTROL · AUDIO · SYSTEM (SELECT las filas, ALGORITHM las pestañas)'),
           ('EDIT', 'F3 INIT · G3 RECALL · DRUM: negras 1–8 silencian cada sonido'),
-          ('SEQ', 'F3 CLEAR · G3 REVERSE · A3/B3 SHIFT · C4 RANDOM · D4 COOK · E4 BEAT · F4 CLR AUTO · D5 REVERT · **G5 CLR STEP** · REC: CLEAR ALL'),
-          ('FX', 'punch-in: F3–A3 REPEAT · B3 GLITCH · C4 TAPE STOP · D4/E4 OCT · F4 ½ TEMPO · G4/A4 DEC · B4/C5 STUTTER · D5–F5 ATK+ ARP RANDOM · G#4 FREEZE · C#5 SHUFFLE · D#5 F#5 barridos · perillas: macros (con un glitcher, las suyas)'),
-          ('GLO', 'negras 1–6 MUTE · F3–D4 SOLO · E4 desmutea todo · F4 TAP · A4 FREEZE · B4 REVERT ALL · **G4 UNDO** · PLAY reinicia · perillas: LEVEL'),
+          ('SEQ', 'F3 CLEAR · G3 REVERSE · A3/B3 SHIFT · F4 CLR AUTO · G4–B4 LANE CLEAR / REVERSE / FILL · **G5 CLR STEP** · REC: CLEAR ALL'),
+          ('FX', 'punch-in: F3–A3 REPEAT · B3/C4 LPF/HPF · D4/E4 OCT · F4 ½ TEMPO · G4/A4 DEC · B4/C5 STUTTER · D5 ATK+ · E5 ARP · F5 RANDOM'),
+          ('GLO', 'negras 1–6 MUTE · F3–D4 SOLO · E4 desmutea todo · F4 TAP · **G4 UNDO** · PLAY reinicia · perillas: LEVEL'),
           ('LFO', 'KNOB 1–4 = M1–M4, enganchadas · F3 rutas nuevas · G3 las borra'),
           ('SCL', 'cualquier tecla fija la ROOT'),
           ('SAVE', 'F3–B3 tocar A–D · C4–F4 guardar A–D · **C5 NAME** · D5 LOOP/SONG · E5 SONG REC · G5 ARRANGE'),
@@ -155,7 +154,6 @@ L = {
           (['ENV·SCL·ARP·SAVE', 'SELECT'], 'recorre esa cadena desde cualquier lado'),
           (['ALGORITHM'], 'la pista, siempre'),
           (['SEQ', 'G5'], 'CLR STEP: el paso y sus locks'),
-          (['PASO', 'SELECT'], 'la página EDIT que bloquean sus perillas (SEQ › STEP)'),
           (['SAVE', 'C5'], 'NAME: renombra slot, sección, proyecto'),
           (['GLO', 'G4'], 'UNDO (otra vez: redo)'),
           (['OCT−', 'OCT+'], 'atrás / hacerlo (NO / YES)')]),
@@ -166,7 +164,7 @@ COND = {('EDIT', 'MORPH'), ('EDIT', 'RETRIG'), ('EDIT', 'ROTOR'), ('EDIT', 'WORD
         ('FX', 'SL BUS'), ('FX', 'SL BUS 2'), ('FX', 'SL PITCH')}
 
 # the map's rows: the sections in each (EDIT: its three chains side by side) and their accent (KNOB 1..4 colours)
-ROWS = [['HOME', 'SEQ', 'SCL'], ['EDIT'], ['FX', 'GLO'], ['ENV', 'LFO', 'ARP', 'SAVE']]
+ROWS = [['HOME', 'SCL'], ['SEQ'], ['EDIT'], ['FX', 'GLO'], ['ENV', 'LFO', 'ARP', 'SAVE']]   # (0.9.9-seq2: SEQ's seven tabs on a row of their own)
 ACCENT = {'HOME': K[0], 'SEQ': K[2], 'SCL': K[3], 'EDIT': K[1], 'FX': K[3], 'GLO': K[0], 'ENV': K[1], 'LFO': K[2],
           'ARP': K[0], 'SAVE': K[1]}
 

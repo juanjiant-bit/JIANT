@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+ * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* SPEAKER EQ (fx.c master_out; MENU > SPEAKER EQ, #42): FLAT LOWCUT BASS+.
  *   the response: sines 40 Hz .. 8 kHz through master_out in each mode. FLAT passes them all (only the ~2 Hz DC
  *   blocker); LOWCUT cuts below ~110 Hz (12 dB/oct), BASS+ below ~220 Hz; both leave 1 kHz and up alone.
@@ -37,11 +38,11 @@ static double tone_db(uint32_t mode, double f)     /* gain of a -9 dB sine throu
     sb_lp1 = sb_lp2 = sb_lp3 = sb_lp4 = sb_env = sb_h1 = sb_h2 = sb_hl = 0;
     lim_env = LIM_T; lev_env = 0; lev_g = lev_cur = 32768; lev_dg = 0;
     for (i = 0; i < n; i++) {
-        int32_t l = (int32_t)(6000.0 * sin(2.0 * M_PI * f * i / FS)), r = l;
+        int32_t x = (int32_t)(6000.0 * sin(2.0 * M_PI * f * i / FS)), l = x * 4, r = l;   /* (master_out: Q17 in, V10.8.85) */
         if (i >= skip)
-            in += (double)l * l;
+            in += (double)x * x;
         master_out(&l, &r);
-        y[i] = l;
+        y[i] = l / 4;                                   /* (V10.8.87: Q17 out) */
     }
     for (out = 0, i = skip; i < n; i++)
         out += (double)y[i] * y[i];
@@ -81,8 +82,9 @@ int main(void)
         lc_l1 = lc_l2 = lc_r1 = lc_r2 = 0;
         lim_env = LIM_T; lev_env = 0; lev_g = lev_cur = 32768; lev_dg = 0;
         for (i = 0; i < FS; i++) {
-            int32_t l = i < FS / 2u ? (int32_t)(12000.0 * sin(2.0 * M_PI * 55.0 * i / FS)) : 0, r = l;
+            int32_t l = i < FS / 2u ? (int32_t)(12000.0 * sin(2.0 * M_PI * 55.0 * i / FS)) * 4 : 0, r = l;   /* (Q17) */
             master_out(&l, &r);
+            l /= 4;                                     /* (V10.8.87: Q17 out) */
             buf[mode][i] = l;
             if (mode == 2u) {
                 peak = l < 0 ? (-l > peak ? -l : peak) : (l > peak ? l : peak);

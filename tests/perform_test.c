@@ -3,8 +3,10 @@
  * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* Host test of the FX hold layer's effects (firmware/src/perform.c), same sources as the firmware (through
  * hostsim.c).   build/host/perform_test [DEMO_DIR]          (run_tests.sh: build/perform_demo)
- * 1. timing: REPEAT starts on the next 1/16 of the transport (sample exact) and ends when let go (the live
- *    signal back, bit for bit, after the 2.9 ms ramp); the sweeps start at once.
+ * 1. timing: REPEAT starts on the next beat of the transport (sample exact; V10.8.86, was the 1/16) and ends when let
+ *    go (the live signal back, bit for bit, after the 2.9 ms ramp); the filters start at once. On the beat (V10.8.86):
+ *    1/8 1/16 1/32 at three tempos, pressed early, mid and late in a beat, repeat the beat's first 1/8 1/16 1/32 in the
+ *    bar's phase; a roll (a shorter one held) switches on the 1/16 and a let go gives the one before back, both in phase.
  * 2. stereo: REPEAT keeps left and right apart (a silent right channel stays silent; each side follows its
  *    own input).
  * 3. a REPEAT too long for the loop (1/8 below 81 BPM) does nothing at all.
@@ -12,17 +14,12 @@
  * 5. the keys: a layer key plays nothing and sends no MIDI; a key held before FX stays a note; the white
  *    keys past the first 5 are the layer's too but do nothing.
  * 6. idle: nothing held, nothing ramping, the mix is bit-identical (and the goldens of regress.c too).
- * 7. no clicks, no overflow; the sweeps (FILTER CRUSH THROW) and the mutes do what they say.
+ * 7. no clicks, no overflow; the mutes do what they say (codex/djfx: the knob stages FILTER CRUSH THROW DEPTH gone).
  * 8. cost: instructions per sample of the song, idle and with every effect at once (proc_pid_rusage).
  * 9. the punch-in MIDI effects (pfx.c): OCT+ doubles a held note's frequency and lets it back; A#4 DRM leaves a synth
  *    alone; DEC- shortens a kick's tail (DECY back after the block); STUTTER 1/16 strikes a kick 4 times a beat;
  *    1/2 TEMPO slows the sequencer and, let go, puts it where it would have been; RANDOM moves some notes.
- * 10. (0.9.14) the sweeps: 2 bars dry to wet on an S curve, a beat back; GLITCH: the same slices at the same places
- *    of the transport (two bars), every kind of slice, no click (a 110 Hz sine), live back bit for bit; TAPE STOP:
- *    the pitch falling, silent after a beat, no click; the lane records and plays them.
- * Demos (WAV) into DEMO_DIR. TONIC removed REVERSE, FREEZE and OCT UP / DN (perform.c). */
-static unsigned pt_hushed;                         /* (0.9.17) blocks the silence path took (fx.c mix_silent) */
-#define HUSH_COUNT() (pt_hushed++)
+ * Demos (WAV) into DEMO_DIR. TONIC removed REVERSE, TAPE STOP, FREEZE and OCT UP / DN (perform.c). */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
@@ -38,7 +35,7 @@ static int check(const char *what, int ok)
 }
 
 /* ------------------------------------------------------ a test signal --- */
-#define NT (8u * 44100u)
+#define NT (6u * 44100u)
 static int32_t in_l[NT], in_r[NT], out_l[NT], out_r[NT];
 static void test_signal(double fl, double al, double fr, double ar)
 {
@@ -55,8 +52,7 @@ static void perf_reset(void)
     for (uint32_t m = 0; m < NTRK; m++) pf.mg[m] = 32768;
     perf_held = perf_act = 0;
     perf_kill = 0;
-    memset((void *)perf_m, 0, sizeof perf_m);
-    pfx_lfx = 0;
+    memset((void *)perf_k, 0, sizeof perf_k);
     perf_latched = 0;
     pfx_tgt = 0;
     pfx_any = 0;
@@ -66,7 +62,6 @@ static void perf_reset(void)
 /* the stage alone on the test signal: samples [t0, t1); ev: press (+e + 1) / let go (-(e + 1)) at block bt */
 typedef struct { uint32_t t; int e; } ev_t;
 static int busy_seen;
-static uint8_t blk_cru[NT / CTL + 1];              /* (0.9.17) a block in a GLITCH CRUSH slice (its steps are the crusher's) */
 static void run(uint32_t bpm, int playing, const ev_t *ev, uint32_t nev, uint32_t t1)
 {
     uint32_t t, k = 0;
@@ -85,15 +80,13 @@ static void run(uint32_t bpm, int playing, const ev_t *ev, uint32_t nev, uint32_
         memcpy(out_r + t, in_r + t, CTL * 4);
         clk_pos = t % div_samples(2);              /* (the transport's 1/16 at the block's start, as events_block leaves it) */
         clk_n = t / div_samples(2);
-        blk_cru[t / CTL] = pf.mode == BM_GLT && pf.u.g.a == GA_CRU;
         if (perf_begin(CTL)) {
             busy_seen = 1;
             perf_block(out_l + t, out_r + t, CTL);
         }
-        blk_cru[t / CTL] |= pf.mode == BM_GLT && pf.u.g.a == GA_CRU;
     }
 }
-#define P16 5512u                                  /* a 1/16 at 120 BPM */
+#define P16 5508u                                  /* a 1/16 at 120 BPM (V10.8.40: a beat 22032, a multiple of 24 samples) */
 static int same(uint32_t a, uint32_t b)            /* out == in on [a, b), both sides */
 {
     uint32_t t;
@@ -128,20 +121,20 @@ static int test_timing(void)
     int bad = 0;
     char what[160];
     test_signal(440, 12000, 277, 9000);
-    {   /* REPEAT 1/16: pressed mid-1/16, records the next 1/16, then loops it */
-        ev_t ev[] = {{992, PF_R16 + 1}, {20000, -(PF_R16 + 1)}};
+    {   /* REPEAT 1/16: pressed in the first beat's first 1/16, records the next beat's first 1/16, then loops it */
+        ev_t ev[] = {{992, PF_R16 + 1}, {40000, -(PF_R16 + 1)}};
         int32_t el, er, el2;
-        run(120, 1, ev, 2, 40000);
+        run(120, 1, ev, 2, 60000);
         shift_d = P16;
-        el = err_vs(2 * P16 + 160, 3 * P16 - 160, delayed, 0);
-        er = err_vs(2 * P16 + 160, 3 * P16 - 160, delayed, 1);
+        el = err_vs(5 * P16 + 160, 6 * P16 - 160, delayed, 0);
+        er = err_vs(5 * P16 + 160, 6 * P16 - 160, delayed, 1);
         shift_d = 2 * P16;
-        el2 = err_vs(3 * P16 + 160, 20000 - 160, delayed, 0);
-        snprintf(what, sizeof what, "REPEAT 1/16: live until the 1/16 after the press + one 1/16 (exact)");
-        bad += check(what, same(0, 2 * P16));
-        snprintf(what, sizeof what, "  then the 1/16 from that 1/16, looped (error L %d R %d, 2nd pass %d of 12000)", el, er, el2);
+        el2 = err_vs(6 * P16 + 160, 7 * P16 - 160, delayed, 0);
+        snprintf(what, sizeof what, "REPEAT 1/16: live until the beat after the press + one 1/16 (exact)");
+        bad += check(what, same(0, 5 * P16));
+        snprintf(what, sizeof what, "  then the beat's first 1/16, looped (error L %d R %d, 2nd pass %d of 12000)", el, er, el2);
         bad += check(what, el < 100 && er < 100 && el2 < 100);
-        bad += check("  let go: the live signal again after the ramp, bit for bit", same(20000 + 160, 40000));
+        bad += check("  let go: the live signal again after the ramp, bit for bit", same(40000 + 160, 60000));
         bad += check("  the buffer given back, nothing left running", !sl_lent && pf.mode == BM_NONE && !pf.busy);
     }
     {   /* stopped: at once */
@@ -149,10 +142,80 @@ static int test_timing(void)
         run(120, 0, ev, 1, 12000);
         bad += check("stopped: a 1/16 effect starts at once", (perf_act & PF_BIT(PF_R16)) && !same(992, 12000));
     }
-    {   /* the immediate ones: a sweep moves at once */
-        ev_t ev[] = {{992, PF_SCRU + 1}};
+    {   /* the immediate ones: FREEZE (V10.7.59, was LPF) at once, not on the 1/16 */
+        ev_t ev[] = {{992, PF_FRZ + 1}};
         run(120, 1, ev, 1, 3000);
-        bad += check("the CRUSH sweep starts at once (not on the 1/16)", same(0, 992) && !same(992, 3000));
+        bad += check("FREEZE starts at once (not on the 1/16)", !(PF_Q & PF_BIT(PF_FRZ)) && (perf_act & PF_BIT(PF_FRZ)));
+    }
+    return bad;
+}
+
+/* -------------------------------------------------- 1b. on the beat --- */
+/* out against the loop of len from the beat B, in[B + (t - B) % len], on [a, b) away (160) from each pass's ends (their
+ * 2.9 ms windows); the worst error */
+static int32_t beat_err(uint32_t B, uint32_t len, uint32_t a, uint32_t b)
+{
+    uint32_t t;
+    int32_t e = 0;
+    for (t = a; t < b; t++) {
+        uint32_t r = (t - B) % len, s = B + r;
+        int32_t d;
+        if (r < 160u || r + 160u >= len)
+            continue;
+        d = abs(out_l[t] - in_l[s]);
+        d = abs(out_r[t] - in_r[s]) > d ? abs(out_r[t] - in_r[s]) : d;
+        e = d > e ? d : e;
+    }
+    return e;
+}
+static int test_beat(void)
+{
+    static const uint32_t BPM[3] = {93, 120, 137};
+    static const char *const NM[3] = {"1/8", "1/16", "1/32"};
+    static const uint32_t AT[3] = {3, 50, 97};      /* the press: % into the second beat */
+    uint32_t b, e, k;
+    int bad = 0, fails = 0;
+    char what[200];
+    test_signal(440, 12000, 277, 9000);
+    for (b = 0; b < 3u; b++)
+        for (e = PF_R8; e <= PF_R32; e++)
+            for (k = 0; k < 3u; k++) {
+                uint32_t beat, len, t0, B, at;
+                int32_t err;
+                song.g[G_BPM] = (int16_t)BPM[b];
+                beat = beat_samples();
+                len = beat / PF_DEN[e];
+                at = beat + beat * AT[k] / 100u;
+                {
+                    ev_t ev[] = {{at, (int)e + 1}, {at + 3u * beat, -((int)e + 1)}};
+                    run(BPM[b], 1, ev, 2, at + 4u * beat);
+                }
+                t0 = (at + CTL - 1u) / CTL * CTL;     /* (the block the press is seen in) */
+                B = (t0 + beat - 1u) / beat * beat;   /* the next beat (or this one, on it) */
+                err = beat_err(B, len, B + len, at + 3u * beat);
+                snprintf(what, sizeof what, "on the beat: REPEAT %s at %u BPM pressed %u %% into a beat: live to the beat, then "
+                         "its first %s (error %d)", NM[e], BPM[b], AT[k], NM[e], err);
+                if (!(same(0, B) && !same(B, B + len + 160u) && err < 100)) {
+                    fails++;
+                    bad += check(what, 0);
+                }
+            }
+    snprintf(what, sizeof what, "on the beat: REPEAT 1/8 1/16 1/32 x 93 120 137 BPM x early, mid, late: the beat's slice, "
+             "in phase (%d of 27 off)", fails);
+    bad += check(what, !fails);
+    {   /* a roll: 1/8 on the beat, 1/16 pressed mid-1/16 (its switch on the 1/16, in phase), let go mid-1/16 (the 1/8
+         * back, in phase) */
+        uint32_t B = 2u * 4u * P16;
+        ev_t ev[] = {{4u * P16 + 2000u, PF_R8 + 1}, {B + 2u * P16 + 3000u, PF_R16 + 1}, {B + 6u * P16 + 2500u, -(PF_R16 + 1)},
+                     {B + 12u * P16, -(PF_R8 + 1)}};
+        int32_t e8, e16, eb;
+        run(120, 1, ev, 4, B + 13u * P16);
+        e8 = beat_err(B, 2u * P16, B + 2u * P16, B + 3u * P16);
+        e16 = beat_err(B, P16, B + 3u * P16 + 160u, B + 6u * P16 + 2496u);
+        eb = beat_err(B, 2u * P16, B + 6u * P16 + 2560u + 160u, B + 12u * P16);
+        snprintf(what, sizeof what, "  a roll: 1/8 on the beat, 1/16 from the next 1/16, the 1/8 back mid-1/16, all in "
+                 "phase (errors %d %d %d)", e8, e16, eb);
+        bad += check(what, same(0, B) && e8 < 100 && e16 < 100 && eb < 100);
     }
     return bad;
 }
@@ -196,18 +259,36 @@ static int test_too_long(void)
 {
     int bad = 0;
     ev_t ev[] = {{992, PF_R8 + 1}, {40000, -(PF_R8 + 1)}};
+    ev_t e72[] = {{992, PF_R8 + 1}, {100000, -(PF_R8 + 1)}};
     test_signal(440, 12000, 277, 9000);
-    run(72, 1, ev, 2, 50000);
-    bad += check("REPEAT 1/8 at 72 BPM (417 ms, the loop holds 371): nothing happens, bit for bit",
+    run(72, 1, e72, 2, 110000);
+    bad += check("REPEAT 1/8 at 72 BPM (417 ms, the loop holds 371 at 22 kHz): V10.59 plays it at 11 kHz (lo-fi)",
+                 !same(0, 100000) && (perf_avail() & PF_BIT(PF_R8)));
+    {   /* (V10.59) the 11 kHz loop repeats: a 1/8 later the same (a 440 Hz / 277 Hz pair: within the lo-fi's error) */
+        char what[160];
+        uint32_t L = div_samples(1), t, a0 = beat_samples() + L + 1000u;   /* (V10.8.40: the sequencer's 1/8, a beat a
+                                                         * multiple of 24 samples) (V10.8.86: recorded from the beat after
+                                                         * 992, played a 1/8 later: the input of a 1/8 before) */
+        double e = 0, p = 0;
+        for (t = a0; t < a0 + 4000u; t++) {
+            double d = (double)out_l[t] - in_l[t - L];
+            e += d * d;
+            p += (double)out_l[t] * out_l[t];
+        }
+        snprintf(what, sizeof what, "  .. a loop: a 1/8 later the same within %.1f %%", p > 0 ? 100.0 * sqrt(e / p) : 100.0);
+        bad += check(what, p > 0 && e < p * 0.01);
+    }
+    run(36, 1, ev, 2, 50000);
+    bad += check("REPEAT 1/8 at 36 BPM (833 ms, past 742 even at 11 kHz): nothing happens, bit for bit",
                  same(0, 50000) && !busy_seen && !sl_lent && !(perf_avail() & PF_BIT(PF_R8)));
     run(120, 1, ev, 2, 50000);
     bad += check("REPEAT 1/8 at 120 BPM (250 ms): it plays", !same(0, 40000) && (perf_avail() & PF_BIT(PF_R8)));
-    song.g[G_BPM] = 81;
-    bad += check("  REPEAT 1/8 fits from 81 BPM, 1/16 from 41",
+    song.g[G_BPM] = 41;
+    bad += check("  REPEAT 1/8 fits from 41 BPM, 1/16 from 21 (V10.59: below 81 / 41 at 11 kHz)",
                  (perf_avail() & PF_BIT(PF_R8)) &&
-                 (song.g[G_BPM] = 80, !(perf_avail() & PF_BIT(PF_R8))) &&
-                 (song.g[G_BPM] = 41, perf_avail() & PF_BIT(PF_R16)) &&
-                 (song.g[G_BPM] = 40, !(perf_avail() & PF_BIT(PF_R16))));
+                 (song.g[G_BPM] = 40, !(perf_avail() & PF_BIT(PF_R8))) &&
+                 (song.g[G_BPM] = 21, perf_avail() & PF_BIT(PF_R16)) &&
+                 (song.g[G_BPM] = 20, !(perf_avail() & PF_BIT(PF_R16))));
     {   /* a REPEAT held while the tempo slows past its fit stops cleanly */
         uint32_t t;
         int32_t mx = 0;
@@ -431,8 +512,8 @@ static int test_misc(void)
     char what[160];
     static const struct { const char *name; int e; uint32_t off; } C[] = {
         {"REPEAT 1/8", PF_R8, 30000}, {"REPEAT 1/16", PF_R16, 30000}, {"REPEAT 1/32", PF_R32, 30000},
-        {"GLITCH", PF_GLT, 170000}, {"TAPE STOP", PF_TAPE, 30000}, {"SHUFFLE", PF_SHUF, 220000},
-        {"FREEZE", PF_FRZ, 60000}};
+        {"REVERSE", PF_REV, 30000}, {"TAPE STOP", PF_TAPE, 60000}, {"PITCH UP", PF_PUP, 100000},
+        {"PITCH DOWN", PF_PDN, 100000}, {"STRETCH", PF_STR, 60000}};   /* (V10.7.59: were LPF HPF) */
     uint32_t c, t;
     int32_t own;
     test_signal(110, 16000, 110, 16000);
@@ -444,47 +525,66 @@ static int test_misc(void)
         run(133, 1, ev, 2, C[c].off + 9000);
         for (t = 1; t < C[c].off + 9000; t++) {
             int32_t d = abs(out_l[t] - out_l[t - 1]);
-            if (!blk_cru[t / CTL] && !blk_cru[(t - 1u) / CTL])
-                mx = d > mx ? d : mx;
+            mx = d > mx ? d : mx;
         }
-        snprintf(what, sizeof what, "no clicks: %s on a 110 Hz sine, in and out: largest step %d (sine %d)%s", C[c].name, mx, own,
-                 C[c].e == PF_GLT ? " (not in CRUSH)" : "");
+        snprintf(what, sizeof what, "no clicks: %s on a 110 Hz sine, in and out: largest step %d (sine %d)", C[c].name, mx, own);
         bad += check(what, mx <= 4 * own);
         bad += check("  back to the live signal, bit for bit", same(C[c].off + 3000, C[c].off + 9000));
     }
-    {   /* full scale in, no overflow */
+    {   /* full scale in, no overflow (V10.7.59: the LPF / HPF keys gone; KNOB 1's FILTER below) */
         for (t = 0; t < NT; t++) {                 /* full scale square waves, past Q15 */
             in_l[t] = (t / 37u) & 1u ? 120000 : -120000;
             in_r[t] = (t / 53u) & 1u ? 120000 : -120000;
         }
         {
-            ev_t e2[] = {{0, PF_SCRU + 1}, {0, PF_GLT + 1}, {90000, PF_R16 + 1}, {150000, PF_TAPE + 1}, {170000, PF_FRZ + 1},
-                         {190000, PF_SHUF + 1}};
-            perf_gp[GX_GLT][1] = 12;                /* (the repeats rising: up to 4x) */
-            run(120, 1, e2, 6, 200000);
-            perf_gp[GX_GLT][1] = 0;
-            snprintf(what, sizeof what, "4x full scale through the CRUSH sweep + GLITCH, REPEAT, TAPE, FREEZE, SHUFFLE: peak %d (no wrap)",
-                     peak(out_l, 0, 200000) > peak(out_r, 0, 200000) ? peak(out_l, 0, 200000) : peak(out_r, 0, 200000));
-            bad += check(what, peak(out_l, 0, 200000) < 300000 && peak(out_r, 0, 200000) < 300000);
+            ev_t e2[] = {{0, PF_R16 + 1}};
+            run(120, 1, e2, 1, 100000);
+            snprintf(what, sizeof what, "4x full scale through REPEAT: peak %d (no wrap)",
+                     peak(out_l, 0, 100000) > peak(out_r, 0, 100000) ? peak(out_l, 0, 100000) : peak(out_r, 0, 100000));
+            bad += check(what, peak(out_l, 0, 100000) < 300000 && peak(out_r, 0, 100000) < 300000);
         }
     }
-    {   /* THROW (its sweep): the dry mix into the delay and reverb sends after 2 bars */
-        static int32_t ml[CTL], mr[CTL], sd[CTL], sr[CTL], z[CTL];
-        uint32_t i;
+    {   /* (codex/djfx) KNOB 1's FILTER gone (FX + KNOB 1 is the master DJ FILTER, fx.c): perf_k[0] alone, the stage idle,
+         * the mix bit for bit */
+        int idle = 1;
+        test_signal(5000, 30000, 5000, 30000);
         host_tracks_init();
         perf_reset();
         song.g[G_BPM] = 120;
         song.playing = 1;
-        perf_press(PF_STHR, 1);
-        for (t = 0; t < 8u * 22050u + 1024u; t += CTL) {
+        perf_start();
+        perf_k[0] = -100;
+        for (t = 0; t < 20000u; t += CTL) {
+            memcpy(out_l + t, in_l + t, CTL * 4);
+            memcpy(out_r + t, in_r + t, CTL * 4);
+            if (perf_begin(CTL)) {
+                idle = 0;
+                perf_block(out_l + t, out_r + t, CTL);
+            }
+        }
+        perf_k[0] = 0;
+        bad += check("KNOB 1's old FILTER gone: perf_k[0] alone leaves the stage idle, the mix bit for bit",
+                     idle && !memcmp(out_l, in_l, 20000u * 4) && !memcmp(out_r, in_r, 20000u * 4));
+    }
+    {   /* (codex/djfx) THROW gone: with a mute held (the stage busy) perf_pre sends nothing of the dry mix */
+        static int32_t ml[CTL], mr[CTL], sd[CTL], sr[CTL], z[CTL];
+        uint32_t i;
+        int ran = 0;
+        host_tracks_init();
+        perf_reset();
+        song.playing = 1;
+        perf_press(PF_M1, 1);
+        for (t = 0; t < 1024u; t += CTL) {
             for (i = 0; i < CTL; i++)
                 ml[i] = mr[i] = 8000, sd[i] = sr[i] = 0;
-            if (perf_begin(CTL))
+            if (perf_begin(CTL)) {
+                ran = 1;
                 perf_pre(ml, mr, z, z, sd, sr, CTL);
+            }
         }
-        perf_press(PF_STHR, 0);
-        bad += check("THROW held 2 bars: the dry mix into both sends, full, the dry mix untouched",
-                     sd[CTL - 1] > 7900 && sr[CTL - 1] > 7900 && ml[CTL - 1] == 8000 && mr[CTL - 1] == 8000);
+        perf_press(PF_M1, 0);
+        bad += check("THROW gone: the stage busy (a mute), the sends and the dry mix untouched",
+                     ran && !sd[CTL - 1] && !sr[CTL - 1] && ml[CTL - 1] == 8000 && mr[CTL - 1] == 8000);
     }
     {
         int32_t o[2 * CTL];
@@ -526,7 +626,7 @@ static uint64_t instr_now(void)
 }
 static double cost_run(int on)
 {
-    static const int ALL[] = {PF_GLT, PF_SCRU, PF_STHR, PF_M1 + 2};
+    static const int ALL[] = {PF_R16, PF_FRZ, PF_M1 + 2};
     uint32_t f, k;
     uint64_t i0;
     int32_t o[2 * CTL];
@@ -557,7 +657,7 @@ static int test_cost(void)
         printf("perform: cost: no instruction counter on this host\n");
         return 0;
     }
-    snprintf(what, sizeof what, "cost: the song %.0f instructions / sample idle, %.0f with GLITCH+CRUSH+THROW+MUTE: +%.0f",
+    snprintf(what, sizeof what, "cost: the song %.0f instructions / sample idle, %.0f with REPEAT+FREEZE+MUTE: +%.0f",
              idle, on, on - idle);
     bad = check(what, on - idle < 400);
     printf("perform: cost: over the idle song: REPEAT 1/16 alone +%.0f (the layer's own stage)\n", rep - idle);
@@ -569,10 +669,8 @@ static void demo_at(uint32_t t)
 {
     static const struct { uint32_t t; int e; } D[] = {     /* press +(e + 1), let go -(e + 1) */
         {88192, PF_R8 + 1}, {110080, -(PF_R8 + 1)}, {110080, PF_R16 + 1}, {121088, PF_R32 + 1},
-        {126592, -(PF_R32 + 1)}, {132096, -(PF_R16 + 1)}, {132096, PF_GLT + 1}, {220288, -(PF_GLT + 1)},
-        {220288, PF_SHUF + 1}, {308480, -(PF_SHUF + 1)}, {330496, PF_TAPE + 1}, {352512, -(PF_TAPE + 1)},
-        {374528, PF_SCRU + 1}, {418560, -(PF_SCRU + 1)}, {440896, PF_M1 + 1}, {462848, -(PF_M1 + 1)},
-        {418560, PF_STHR + 1}, {440576, -(PF_STHR + 1)}};
+        {126592, -(PF_R32 + 1)}, {132096, -(PF_R16 + 1)}, {176384, PF_REV + 1}, {220480, -(PF_REV + 1)},
+        {264576, PF_TAPE + 1}, {308672, -(PF_TAPE + 1)}, {440896, PF_M1 + 1}, {462848, -(PF_M1 + 1)}};
     uint32_t i;
     for (i = 0; i < sizeof D / sizeof D[0]; i++)
         if (D[i].t == t)
@@ -592,17 +690,18 @@ static void demos(const char *dir)
     for (t = 0; t < NT - 4096u; t++)
         wav_put(f, song_l[t], song_r[t]);
     fclose(f);
-    printf("perform: demo %s (REPEAT 1/8, a 1/16 -> 1/32 roll, GLITCH, SHUFFLE, TAPE STOP, CRUSH, THROW, MUTE 1)\n", path);
+    printf("perform: demo %s (REPEAT 1/8, a 1/16 -> 1/32 roll, REVERSE, TAPE STOP, MUTE 1)\n", path);
 }
 
 /* ------------------------------------------------- 9. punch-in MIDI --- */
-static uint32_t zc(const int32_t *x, uint32_t a, uint32_t b)   /* zero crossings, low-passed (~350 Hz, 2 poles) */
+static uint32_t zc(const int32_t *x, uint32_t a, uint32_t b)   /* zero crossings, low-passed (2 poles; V10.7.17: half the
+                                                                * corner it was, the saw's own partials crossed too) */
 {
     uint32_t i, c = 0;
     int32_t y1 = 0, y2 = 0, p = 0;
     for (i = a; i < b; i++) {
-        y1 += (x[i] - y1) >> 5;
-        y2 += (y1 - y2) >> 5;
+        y1 += (x[i] - y1) >> 6;
+        y2 += (y1 - y2) >> 6;
         if (i > a + 400u)
             c += p < 0 && y2 >= 0;
         p = y2;
@@ -633,16 +732,17 @@ static int test_pfx(void)
     song_setup();
     for (i = 0; i < NTRK; i++) trk[i].p[P_DIST] = trk[i].p[P_CHOR] = trk[i].p[P_DLY] = trk[i].p[P_REV] = 0;
     host_preset(t1, 0, 1);
+    t1->p[P_CHOR] = t1->p[P_DLY] = t1->p[P_REV] = 0;   /* (V10.7.17: the preset's sends off too: a reverb's colour moved
+                                                         * the count, the dry one alone) */
+    for (i = P_LD_PIT; i <= P_LD_AMP; i++) t1->p[i] = 0;   /* (V10.6i: presets that move, the LFO and the matrix on the */
+    for (i = P_M1SRC; i <= P_M4AMT; i++) t1->p[i] = 0;     /* sound: a pitch counted by zero crossings must hold still) */
     trk_note_on(t1, 45, 100);
     pfx_render(4u * 44032u, 88064u, 132096u, PF_OCTU);   /* (its first second: the sound settles) */
     c0 = zc(song_l, 66048u, 88064u);
     c1 = zc(song_l, 110080u, 132096u);
     c2 = zc(song_l, 154112u, 176128u);
     bad += check("OCT+: a held note an octave up while held, back after", c1 > c0 * 1.7 && c1 < c0 * 2.3 &&
-                 c2 > c0 * 0.8 && c2 < c0 * 1.15 && !t1->pfx_pit);   /* (0.9.14: 0.8, was 0.85: the buses start
-                                                         * silent since they rest (fx.c fx_rest), the delay's echoes of the
-                                                         * attack in c0's window plain: 65 / 55; with the last test's residue
-                                                         * under them, 54 / 56) */
+                 c2 > c0 * 0.85 && c2 < c0 * 1.15 && !t1->pfx_pit);
     pfx_tgt = 2;
     pfx_render(2u * 44032u, 22016u, 88064u, PF_OCTU);
     c1 = zc(song_l, 44032u, 66048u);
@@ -879,559 +979,150 @@ static int test_pfx(void)
     return bad;
 }
 
-/* ------------------------------------- 10. sweeps, GLITCH, TAPE STOP --- */
-static void blocks(uint32_t t0, uint32_t t1)       /* perf_begin + perf_block on the test signal, as run() */
+/* (0.9.9-snd2) LOOP 3 / 5 / 7 (G#4, C#5, D#5): pressed while step 8 plays, the steps after are 6 7 8 6 7 8 .. (4 5 6 7 8 ..),
+ * not on the bar; every track its own last steps; let go, the sequencer where it would have been */
+static int loop_case(uint32_t e, uint32_t nn, const uint8_t *want, uint32_t nw)
 {
-    uint32_t t;
-    for (t = t0; t < t1; t += CTL) {
-        memcpy(out_l + t % NT, in_l + t % NT, CTL * 4);
-        memcpy(out_r + t % NT, in_r + t % NT, CTL * 4);
-        clk_pos = t % div_samples(2);
-        clk_n = t / div_samples(2);
-        if (perf_begin(CTL))
-            perf_block(out_l + t % NT, out_r + t % NT, CTL);
-    }
-}
-static void fresh(uint32_t bpm)
-{
-    host_tracks_init();
-    perf_reset();
-    song.g[G_BPM] = (int16_t)bpm;
-    song.playing = 1;
-    perf_start();
-}
-static int test_sweeps(void)
-{
-    int bad = 0, ok;
-    char what[200];
-    uint32_t bar = 4u * 22050u, t, k;
-    int32_t q, h, e, f;
-    test_signal(440, 12000, 277, 9000);
-    fresh(120);                                     /* (0.9.17: no FILTER sweep) the FILTER macro: the DJ FILTER's low-pass */
-    perf_m[3] = 50;
-    blocks(0, CTL);
-    ok = perf_djf == -32;
-    perf_m[3] = 100;
-    blocks(CTL, 2u * CTL);
-    ok &= perf_djf == -64;
-    perf_m[3] = 0;
-    blocks(2u * CTL, 3u * CTL);
-    ok &= !perf_djf;
-    bad += check("FILTER macro (the layer's one filter, 0.9.17): 50 % -> DJ FILTER -32, 100 % -> -64, off -> 0", ok);
-    (void)q; (void)h; (void)e; (void)f;
-    {   /* CRUSH: the bits and the rate fall as it rises; let go, a beat and the ramp later the input bit for bit */
-        ev_t ev[] = {{0, PF_SCRU + 1}, {2u * 88200u, -(PF_SCRU + 1)}};
-        int32_t e1, e2;
-        run(120, 1, ev, 2, 2u * 88200u + 30000u);
-        shift_d = 0;
-        e1 = err_vs(40000, 44000, delayed, 0);
-        e2 = err_vs(170000, 176000, delayed, 0);
-        snprintf(what, sizeof what, "CRUSH sweep: the error grows (%d half a bar in, %d after 2 bars); let go: dry after a beat", e1, e2);
-        bad += check(what, e1 < e2 && e2 > 1500 && same(2u * 88200u + 22050u + 2u * CTL, 2u * 88200u + 30000u) && !pf.busy);
-    }
-    /* GLITCH: the same slice at the same place of the transport whenever it is pressed; every kind; no click */
-    {
-        static uint8_t ga[2][64], seen[2][64];
-        static int32_t o1[NT];
-        uint32_t r, n[8] = {0}, agree = 1, both = 0;
-        for (r = 0; r < 2u; r++) {
-            fresh(120);
-            test_signal(440, 12000, 277, 9000);
-            for (t = 0; t < 48u * P16; t += CTL) {
-                if (t == (r ? 1234u * CTL : 992u))                 /* (steps 2 and 8) */
-                    perf_press(PF_GLT, 1);
-                blocks(t, t + CTL);
-                if (pf.mode == BM_GLT && pf.gs < 48u && pf.gs != (r ? 8u : 1u)) {   /* (its first: live, nothing before) */
-                    ga[r][pf.gs] = pf.u.g.a;
-                    seen[r][pf.gs] = 1;
-                }
-            }
-            if (!r)
-                memcpy(o1, out_l, sizeof o1);
-            perf_press(PF_GLT, 0);
-        }
-        for (k = 0; k < 48u; k++)
-            if (seen[0][k] && seen[1][k]) {
-                both++;
-                agree &= ga[0][k] == ga[1][k];
-            }
-        for (k = 2; k < 34u; k++) {
-            n[ga[0][k] % 8u]++;
-            agree &= ga[0][k] == ga[0][k + 32u] || k + 32u >= 48u;
-        }
-        snprintf(what, sizeof what, "GLITCH: pressed in step 1 or 8, the same slices at the same steps (%u compared), "
-                 "a 2-bar cycle; in 2 bars: live %u repeat %u reverse %u up %u down %u gate %u skip %u crush %u", both,
-                 n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7]);
-        bad += check(what, agree && both >= 36u && n[0] >= 8u && n[0] <= 22u && n[1] && n[1] + n[2] + n[3] + n[4] >= 6u &&
-                     n[5] + n[6] + n[7] >= 3u);
-        fresh(120);
-        test_signal(440, 12000, 277, 9000);
-        perf_press(PF_GLT, 1);
-        blocks(0, 992u);
-        perf_press(PF_GLT, 0);
-        perf_reset();
-        perf_start();
-        for (t = 0; t < 48u * P16; t += CTL) {
-            if (t == 992u)
-                perf_press(PF_GLT, 1);
-            blocks(t, t + CTL);
-        }
-        perf_press(PF_GLT, 0);
-        bad += check("  the same press twice: the same output, sample for sample", !memcmp(o1, out_l, 48u * P16 * 4u));
-        {   /* the downbeats mostly live; the slices' audio from the step before (a reverse is the last 1/16 backwards) */
-            uint32_t live4 = 0;
-            for (k = 4; k < 48u; k += 4u) live4 += ga[0][k] == GA_PASS;
-            bad += check("  the beats mostly left live (the groove)", live4 >= 7u);
-        }
-    }
-    {   /* TAPE STOP: the pitch falls over a beat, then silence; let go: live */
-        uint32_t c0, c1;
-        int32_t tail;
-        fresh(120);
-        test_signal(880, 12000, 880, 12000);
-        perf_press(PF_TAPE, 1);
-        blocks(0, 40000u);
-        c0 = zc(out_l, 5512u + 100u, 5512u + 5512u);
-        c1 = zc(out_l, 5512u + 11025u, 5512u + 16537u);
-        tail = peak(out_l, 5512u + 22050u + 256u, 40000u);
-        perf_press(PF_TAPE, 0);
-        blocks(40000u, 50000u);
-        snprintf(what, sizeof what, "TAPE STOP: the first eighth %u crossings, the third %u (slowing), silent after a beat (%d)",
-                 c0, c1, tail);
-        bad += check(what, c1 * 10u < c0 * 7u && c1 > 0u && tail < 300 && same(40000u + 256u, 50000u));
-    }
-    {   /* the lane: CRUSH held over steps 4..7 recorded, played back the next pass; GLITCH and TAPE too */
-        uint32_t s16, st, i, ok2 = 1, on5 = 0, on10 = 1;
-        int32_t o[2 * CTL];
-        song_setup();
-        memset(pfx_lane, 0, sizeof pfx_lane);
-        s16 = beat_samples() / 4u;
-        song.rec = 1;
-        transport_req = 1;
-        for (i = 0; i < 64u * s16; i += CTL) {
-            st = (i / s16) & 63u;
-            if (st == 4u && !(perf_held & PF_BIT(PF_SCRU))) perf_press(PF_SCRU, 1);
-            if (st == 8u && (perf_held & PF_BIT(PF_SCRU))) perf_press(PF_SCRU, 0);
-            if (st == 20u && !(perf_held & PF_BIT(PF_GLT))) perf_press(PF_GLT, 1);
-            if (st == 22u && (perf_held & PF_BIT(PF_GLT))) perf_press(PF_GLT, 0);
-            if (st == 30u && !(perf_held & PF_BIT(PF_TAPE))) perf_press(PF_TAPE, 1);
-            if (st == 31u && (perf_held & PF_BIT(PF_TAPE))) perf_press(PF_TAPE, 0);
-            mix_block(o, CTL);
-        }
-        song.rec = 0;
-        for (st = 0; st < 64u; st++)
-            ok2 &= pfx_lane_at(st) == (st >= 4u && st < 8u ? 12u : st >= 20u && st < 22u ? 14u : st == 30u ? 15u : 0u);
-        for (i = 64u * s16; i < 128u * s16; i += CTL) {
-            st = ((i - 64u * s16) / s16) & 63u;
-            mix_block(o, CTL);
-            if (st == 5u) on5 = (perf_act & PF_BIT(PF_SCRU)) && pf.sw[0];
-            if (st == 10u) on10 = (perf_act & PF_BIT(PF_SCRU)) != 0u;
-            if (st == 20u && i % s16 > 2u * CTL) ok2 &= pf.mode == BM_GLT;   /* (on the lane's own step) */
-            if (st == 30u && i % s16 > s16 / 2u) ok2 &= pf.mode == BM_TAPE;
-        }
-        transport_req = 2;
+    static int32_t o[2 * CTL];
+    uint8_t got[16];
+    uint32_t i, k = 0, last = 0xFFFFu, pressed = 0, t0 = 0, ok;
+    uint16_t i0, id;
+    uint32_t p0;
+    song_setup();
+    transport_req = 1;
+    for (i = 0; i < 8u * 22016u && k < nw; i += CTL) {
+        if (!pressed && trk[0].seq_idx == 8u && trk[0].seq_pos > 2000u) { perf_press(e, 1); pressed = 1; t0 = i; }
         mix_block(o, CTL);
-        memset(pfx_lane, 0, sizeof pfx_lane);
-        bad += check("punch-in lane (0.9.14): a sweep (CRUSH), GLITCH, TAPE STOP recorded (12, 14, 15), played back", ok2 && on5 && !on10);
+        if (pressed && trk[0].seq_idx != last && i > t0) got[k++] = (uint8_t)trk[0].seq_idx;
+        last = trk[0].seq_idx;
+    }
+    id = trk[3].seq_idx;                            /* (the drums too: the same window) */
+    perf_press(e, 0);
+    for (; i < 8u * 22016u; i += CTL)
+        mix_block(o, CTL);
+    transport_req = 2;
+    mix_block(o, CTL);
+    i0 = trk[0].seq_idx; p0 = trk[0].seq_pos;
+    song_setup();                                   /* (the reference: the same time without LOOP) */
+    song_render(8u * 22016u, 0);
+    ok = k == nw && !memcmp(got, want, nw) && id >= 8u - (nn - 1u) && id <= 8u;
+    printf("perform: LOOP %u: steps after the press", (unsigned)nn);
+    for (i = 0; i < k; i++) printf(" %u", got[i]);
+    printf("; let go: step %u (%u without it)\n", i0, trk[0].seq_idx);
+    return check(nn == 3u ? "LOOP 3: the last 3 steps again (6 7 8 6 7 8 ..), let go where it would have been"
+                 : nn == 5u ? "LOOP 5: the last 5 steps again (4 5 6 7 8 4 ..), let go where it would have been"
+                          : "LOOP 7: the last 7 steps again (2 .. 8 2 ..), let go where it would have been",
+                 ok && i0 == trk[0].seq_idx && p0 == trk[0].seq_pos);
+}
+static uint32_t zc_raw(const int32_t *x, uint32_t a, uint32_t b)   /* zero crossings, upwards */
+{
+    uint32_t c = 0;
+    for (a++; a < b; a++)
+        c += x[a - 1] < 0 && x[a] >= 0;
+    return c;
+}
+static int32_t max_step(const int32_t *x, uint32_t a, uint32_t b)
+{
+    int32_t m = 0;
+    for (a++; a < b; a++)
+        m = abs(x[a] - x[a - 1]) > m ? abs(x[a] - x[a - 1]) : m;
+    return m;
+}
+/* (V10.7.36's, back in V10.7.59) REVERSE, TAPE STOP, PITCH UP / DOWN; (V10.7.59) STRETCH */
+static int test_new(void)
+{
+    int bad = 0;
+    char what[200];
+    uint32_t t;
+    {   /* REVERSE: pressed mid-1/16, starts on the next; its first window records (live), then each 1/16 is the one
+         * before it backwards */
+        ev_t ev[] = {{992, PF_REV + 1}, {12u * P16 + 100u, -(PF_REV + 1)}};
+        int32_t e = 0, pk;
+        uint32_t w;
+        test_signal(110, 12000, 165, 9000);
+        run(120, 1, ev, 2, 14u * P16);
+        for (w = 2; w < 11u; w++)
+            for (t = (w + 1u) * P16 + 200u; t < (w + 2u) * P16 - 200u; t++) {
+                int32_t d = abs(out_l[t] - in_l[(w + 1u) * P16 - 3u - (t - (w + 1u) * P16)]);
+                e = d > e ? d : e;
+            }
+        pk = peak(out_l, 2u * P16, 12u * P16);
+        snprintf(what, sizeof what, "REVERSE: live until the next 1/16 and one more, then each 1/16 the one before backwards "
+                 "(error %d of 12000, peak %d)", e, pk);
+        bad += check(what, same(0, 2u * P16) && e < 400 && pk <= 12100);
+        bad += check("  let go: the live signal again after the ramp, bit for bit; the buffer given back",
+                     same(12u * P16 + 400u, 14u * P16) && !sl_lent && pf.mode == BM_NONE);
+    }
+    {   /* TAPE STOP: a beat (4 x 1/16 at 120) slowing (fewer crossings), then silence while held */
+        ev_t ev[] = {{P16, PF_TAPE + 1}, {12u * P16, -(PF_TAPE + 1)}};
+        uint32_t c0, c1, c2;
+        int32_t sil, pk;
+        test_signal(440, 12000, 440, 12000);
+        run(120, 1, ev, 2, 14u * P16);
+        c0 = zc_raw(out_l, 2u * P16 + 200u, 2u * P16 + 2200u);
+        c1 = zc_raw(out_l, 4u * P16 + 200u, 4u * P16 + 2200u);
+        c2 = zc_raw(in_l, 4u * P16 + 200u, 4u * P16 + 2200u);
+        sil = peak(out_l, 6u * P16 + 600u, 12u * P16);
+        pk = peak(out_l, 2u * P16, 12u * P16);
+        snprintf(what, sizeof what, "TAPE STOP: slower and lower (crossings %u -> %u, live %u), then silent while held "
+                 "(peak %d), bounded (%d)", c0, c1, c2, sil, pk);
+        bad += check(what, c1 < c0 * 3u / 4u && c0 > c2 * 3u / 4u && sil == 0 && pk <= 12100);
+        bad += check("  let go: the live signal again after the ramp, bit for bit", same(12u * P16 + 400u, 14u * P16));
+    }
+    {   /* PITCH UP / DOWN: at once; an octave up / down after a bar (about 2x / 0.5x the crossings), in time */
+        static const int E[2] = {PF_PUP, PF_PDN};
+        uint32_t j;
+        for (j = 0; j < 2u; j++) {
+            ev_t ev[] = {{992, E[j] + 1}, {28u * P16, -(E[j] + 1)}};
+            uint32_t c, c0;
+            int32_t pk, st;
+            test_signal(330, 12000, 330, 12000);
+            run(120, 1, ev, 2, 30u * P16);
+            c = zc_raw(out_l, 20u * P16, 27u * P16);
+            c0 = zc_raw(in_l, 20u * P16, 27u * P16);
+            pk = peak(out_l, 0, 28u * P16);
+            st = max_step(out_l, 0, 30u * P16);
+            snprintf(what, sizeof what, "PITCH %s: after a bar %u crossings for %u (x%.2f), peak %d, largest step %d",
+                     j ? "DOWN" : "UP", c, c0, (double)c / c0, pk, st);
+            bad += check(what, (j ? c > c0 * 4u / 10u && c < c0 * 6u / 10u : c > c0 * 18u / 10u && c < c0 * 22u / 10u) &&
+                         !same(992, 2u * P16) && pk <= 12500 && st < 3000);
+            bad += check("  let go: back with the ramp, bit for bit", same(28u * P16 + 400u, 30u * P16) && !sl_lent);
+        }
+    }
+    {   /* STRETCH: half a beat recorded (live meanwhile), then played back slower at its own pitch: as many crossings
+         * a second as the input (a 330 Hz sine: its pitch kept), not the live signal, bounded; let go, live again */
+        ev_t ev[] = {{P16, PF_STR + 1}, {20u * P16, -(PF_STR + 1)}};
+        uint32_t c, c0;
+        int32_t pk;
+        test_signal(330, 12000, 330, 12000);
+        run(120, 1, ev, 2, 22u * P16);
+        c = zc_raw(out_l, 8u * P16, 18u * P16);
+        c0 = zc_raw(in_l, 8u * P16, 18u * P16);
+        pk = peak(out_l, 0, 20u * P16);
+        snprintf(what, sizeof what, "STRETCH: after half a beat its own pitch (%u crossings for %u), bounded (peak %d)", c, c0, pk);
+        bad += check(what, c > c0 * 9u / 10u && c < c0 * 11u / 10u && same(0, 2u * P16) && pk <= 12500);
+        bad += check("  let go: the live signal again after the ramp, bit for bit; the buffer given back",
+                     same(20u * P16 + 400u, 22u * P16) && !sl_lent && pf.mode == BM_NONE);
     }
     return bad;
 }
-
-/* ----------------------------------------------- 11. the glitcher (0.9.17) --- */
-static void gp_reset(void)
+static int test_loops(void)
 {
-    static const int8_t D[4][4] = {{50, 0, 0, 1}, {0, 4, 0, 0}, {60, 2, 20, 1}, {50, 0, 30, 2}};
-    memcpy((void *)perf_gp, D, sizeof D);
-}
-static uint32_t xings(const int32_t *x, uint32_t a, uint32_t b)   /* rising zero crossings, with a +-400 hysteresis */
-{
-    uint32_t c = 0, up = x[a] > 0;
-    for (; a < b; a++)
-        if (!up && x[a] > 400) { up = 1; c++; }
-        else if (up && x[a] < -400) up = 0;
-    return c;
-}
-static void glide_signal(void)                     /* (SHUFFLE) a tone a 1/16 at 120 BPM, each another, phase on */
-{
-    double ph = 0;
-    uint32_t t;
-    for (t = 0; t < NT; t++) {
-        ph += 2 * M_PI * 220.0 * pow(2.0, (double)((t / P16) % 7u) * 2.0 / 12.0) / FS;
-        in_l[t] = (int32_t)lrint(11000 * sin(ph));
-        in_r[t] = (int32_t)lrint(9000 * sin(ph + 0.3));
-    }
-}
-static int test_glitcher(void)
-{
-    int bad = 0, ok;
-    char what[240];
-    uint32_t t, k, v;
-    /* ---- GLITCH */
-    gp_reset();
-    test_signal(440, 12000, 277, 9000);
-    perf_gp[GX_GLT][0] = 0;
-    fresh(120);
-    perf_press(PF_GLT, 1);
-    blocks(0, 40u * P16);
-    perf_press(PF_GLT, 0);
-    blocks(40u * P16, 41u * P16);
-    bad += check("GLITCH DENS 0: no 1/16 glitched, the input bit for bit", same(0, 41u * P16));
-    {
-        uint32_t pass = 0, n = 0;
-        perf_gp[GX_GLT][0] = 100;
-        fresh(120);
-        perf_press(PF_GLT, 1);
-        for (t = 0; t < 40u * P16; t += CTL) {
-            blocks(t, t + CTL);
-            if (pf.mode == BM_GLT && pf.gs >= 3u && pf.gph < CTL) {
-                n++;
-                pass += pf.u.g.a == GA_PASS;
-            }
-        }
-        perf_press(PF_GLT, 0);
-        snprintf(what, sizeof what, "GLITCH DENS 100: every 1/16 glitched once there is a 1/16 to read (%u of %u live)", pass, n);
-        bad += check(what, !pass && n >= 30u);
-    }
-    {
-        static uint8_t A[3][64];
-        static const int8_t VR[3] = {1, 2, 1};
-        memset(A, 0xFF, sizeof A);
-        for (v = 0; v < 3u; v++) {
-            gp_reset();
-            perf_gp[GX_GLT][3] = VR[v];
-            fresh(120);
-            perf_press(PF_GLT, 1);
-            for (t = 0; t < 40u * P16; t += CTL) {
-                blocks(t, t + CTL);
-                if (pf.mode == BM_GLT && pf.gs >= 3u && pf.gs < 64u && pf.gph < CTL)
-                    A[v][pf.gs] = pf.u.g.a;
-            }
-            perf_press(PF_GLT, 0);
-        }
-        bad += check("GLITCH VARI: VARI 2 another pattern, VARI 1 again the same one", !memcmp(A[0], A[2], 64) && memcmp(A[0], A[1], 64));
-    }
-    {   /* PITCH: a repeat's k-th segment k * PITCH semitones up (or down), two octaves at most */
-        int32_t r[2][4];
-        uint32_t i;
-        for (i = 0; i < 2u; i++) {
-            perf_gp[GX_GLT][1] = (int8_t)(i ? -12 : 12);
-            pf.u.g.a = GA_RPT;
-            pf.u.g.l = 1000;
-            pf.u.g.g0 = 20000;
-            for (k = 0; k < 4u; k++) {
-                pf.u.g.k = k;
-                perf_glt_seg();
-                r[i][k] = pf.u.g.rate;
-            }
-        }
-        snprintf(what, sizeof what, "GLITCH PITCH +12: the repeats at x%.2f x%.2f x%.2f x%.2f; -12: x%.2f x%.2f x%.2f x%.2f",
-                 r[0][0] / 65536.0, r[0][1] / 65536.0, r[0][2] / 65536.0, r[0][3] / 65536.0, r[1][0] / 65536.0,
-                 r[1][1] / 65536.0, r[1][2] / 65536.0, r[1][3] / 65536.0);
-        bad += check(what, r[0][0] == 65536 && r[0][1] == 131072 && r[0][2] == 262144 && r[0][3] == 262144 &&
-                     r[1][0] == 65536 && r[1][1] == 32768 && r[1][2] == 16384 && r[1][3] == 16384);
-        gp_reset();
-    }
-    {   /* every SIZE and PITCH on a full-scale input: bounded */
-        int32_t pk = 0;
-        for (t = 0; t < NT; t++) {
-            in_l[t] = (t / 37u) & 1u ? 120000 : -120000;
-            in_r[t] = (t / 53u) & 1u ? 120000 : -120000;
-        }
-        for (v = 0; v < 8u; v++) {
-            gp_reset();
-            perf_gp[GX_GLT][0] = 100;
-            perf_gp[GX_GLT][1] = (int8_t)(v & 1u ? 12 : -12);
-            perf_gp[GX_GLT][2] = (int8_t)(v / 2u);
-            fresh(120);
-            perf_press(PF_GLT, 1);
-            blocks(0, 24u * P16);
-            perf_press(PF_GLT, 0);
-            pk = peak(out_l, 0, 24u * P16) > pk ? peak(out_l, 0, 24u * P16) : pk;
-            pk = peak(out_r, 0, 24u * P16) > pk ? peak(out_r, 0, 24u * P16) : pk;
-        }
-        snprintf(what, sizeof what, "GLITCH every SIZE, PITCH +-12, DENS 100, 4x full scale in: peak %d (the input's 120000)", pk);
-        bad += check(what, pk <= 140000);
-        gp_reset();
-    }
-    /* ---- SHUFFLE */
-    test_signal(440, 12000, 277, 9000);
-    perf_gp[GX_SHUF][0] = 0;
-    fresh(120);
-    perf_press(PF_SHUF, 1);
-    blocks(0, 40u * P16);
-    perf_press(PF_SHUF, 0);
-    blocks(40u * P16, 41u * P16);
-    bad += check("SHUFFLE AMOUNT 0: nothing moved, the input bit for bit", same(0, 41u * P16));
-    {   /* AMOUNT 100, SPEED 0: each moved 1/16 is one of the bar's, as it was (ADPCM, mono): its SNR */
-        static uint8_t kd[2][64], kk[2][64];
-        static int32_t o1[NT];
-        double se = 0, sr = 0, wse = 0;
-        uint32_t r, moved = 0, beat = 0, far = 0, agree = 1, cmp = 0;
-        for (r = 0; r < 2u; r++) {
-            gp_reset();
-            perf_gp[GX_SHUF][0] = 100;
-            perf_gp[GX_SHUF][2] = 0;
-            glide_signal();
-            fresh(120);
-            memset(kd[r], 0xFF, 64);
-            for (t = 0; t < 52u * P16; t += CTL) {
-                if (t == (r ? (7u * P16 / CTL + 10u) * CTL : 992u))
-                    perf_press(PF_SHUF, 1);
-                blocks(t, t + CTL);
-                if (pf.mode == BM_SHUF && pf.gph < CTL && pf.gs < 64u) {
-                    kd[r][pf.gs] = pf.u.s.r[0].live ? 0xFEu : (uint8_t)((pf.gs - pf.u.s.j0) & 31u);
-                    kk[r][pf.gs] = pf.u.s.kind;
-                }
-            }
-            perf_press(PF_SHUF, 0);
-            if (!r)
-                memcpy(o1, out_l, sizeof o1);
-        }
-        for (k = 26u; k < 50u; k++) {               /* (both with a bar behind them) */
-            cmp++;
-            agree &= kd[0][k] == kd[1][k] && kk[0][k] == kk[1][k];
-        }
-        for (k = 18u; k < 50u; k++) {
-            uint32_t d = kd[0][k], a = k * P16 + 256u, b = (k + 1u) * P16 - 192u, lag;
-            if (d == 0xFEu || d == 0xFFu)
-                continue;
-            moved++;
-            beat += d % 4u == 0u;
-            far += d > 8u;
-            {   /* (the best of a few samples' lag: the coder's half rate and its reader's interpolation, ~4) */
-                double be = 0, bq = 1;
-                for (lag = 0; lag < 8u; lag++) {
-                    double e = 0, q = 0;
-                    for (t = a; t < b; t++) {
-                        double ref = (in_l[t - d * P16 - lag] + in_r[t - d * P16 - lag]) / 2.0, x = o1[t] - ref;
-                        e += x * x;
-                        q += ref * ref;
-                    }
-                    if (!lag || e / q < be / bq) {
-                        be = e;
-                        bq = q;
-                    }
-                }
-                se += be;
-                sr += bq;
-                wse = be / bq > wse ? be / bq : wse;   /* (the worst 1/16) */
-            }
-        }
-        snprintf(what, sizeof what, "SHUFFLE AMOUNT 100: %u of 32 1/16s moved (%u by whole beats, %u from past half a bar), "
-                 "each the bar's own 1/16 (SNR %.1f dB, the worst %.1f: mono 4-bit)", moved, beat, far, 10 * log10(sr / (se ? se : 1)),
-                 -10 * log10(wse ? wse : 1e-9));
-        bad += check(what, moved >= 20u && beat && far && 10 * log10(sr / (se ? se : 1)) > 28.0 && -10 * log10(wse ? wse : 1e-9) > 24.0);
-        snprintf(what, sizeof what, "  pressed on step 2 or 8: the same chunks once both have a bar (%u compared)", cmp);
-        bad += check(what, agree && cmp == 24u);
-    }
-    {   /* SPEED 100, every SIZE, 4x full scale: bounded; at 70 BPM too (less of the bar fits) */
-        int32_t pk = 0;
-        uint32_t kinds = 0;
-        for (t = 0; t < NT; t++) {
-            in_l[t] = (t / 37u) & 1u ? 120000 : -120000;
-            in_r[t] = (t / 53u) & 1u ? 120000 : -120000;
-        }
-        for (v = 0; v < 4u; v++) {
-            gp_reset();
-            perf_gp[GX_SHUF][0] = 100;
-            perf_gp[GX_SHUF][2] = 100;
-            perf_gp[GX_SHUF][1] = (int8_t)(v % 3u);
-            fresh(v == 3u ? 70 : 120);
-            perf_press(PF_SHUF, 1);
-            for (t = 0; t < 48u * P16; t += CTL) {
-                blocks(t, t + CTL);
-                kinds |= 1u << pf.u.s.kind;
-            }
-            perf_press(PF_SHUF, 0);
-            pk = peak(out_l, 0, 48u * P16) > pk ? peak(out_l, 0, 48u * P16) : pk;
-            pk = peak(out_r, 0, 48u * P16) > pk ? peak(out_r, 0, 48u * P16) : pk;
-        }
-        snprintf(what, sizeof what, "SHUFFLE SPEED 100 (half, double, stutter: %s), SIZE 1/4 1/8 1/16, 70 BPM: 4x full scale, peak %d",
-                 kinds == 15u ? "all" : "NOT ALL", pk);
-        bad += check(what, kinds == 15u && pk <= 140000);
-        gp_reset();
-    }
-    /* ---- FREEZE */
-    {
-        uint32_t f0, c0, c1;
-        int32_t pk, tail;
-        for (v = 0; v < 2u; v++) {
-            gp_reset();
-            perf_gp[GX_FRZ][2] = 0;                 /* (SPRAY 0: every grain at PITCH) */
-            perf_gp[GX_FRZ][1] = (int8_t)(v ? 12 : 0);
-            test_signal(440, 12000, 440, 12000);
-            fresh(120);
-            perf_press(PF_FRZ, 1);
-            for (t = 0; !pf.state && t < 40000u; t += CTL)
-                blocks(t, t + CTL);
-            f0 = t;
-            for (k = f0; k < NT; k++)
-                in_l[k] = in_r[k] = 0;              /* (the input silent once frozen) */
-            blocks(f0, f0 + 2u * 44100u);
-            if (!v)
-                c0 = xings(out_l, f0 + 4410u, f0 + 4410u + 44100u);
-            else
-                c1 = xings(out_l, f0 + 4410u, f0 + 4410u + 44100u);
-            pk = peak(out_l, f0 + 4410u, f0 + 2u * 44100u);
-            perf_press(PF_FRZ, 0);
-            blocks(f0 + 2u * 44100u, f0 + 2u * 44100u + 4096u);
-            tail = peak(out_l, f0 + 2u * 44100u + 512u, f0 + 2u * 44100u + 4096u);
-            if (!v) {
-                snprintf(what, sizeof what, "FREEZE: an eighth kept (%u samples), held as grains with the input silent: "
-                         "peak %d, %u crossings a second (440 Hz)", f0, pk, c0);
-                bad += check(what, f0 > 11025u && f0 < 11025u + 6000u && pk > 6000 && pk < 16000 && c0 > 400u && c0 < 480u);
-                bad += check("  let go: the (silent) input again", !tail && !pf.busy);
-            }
-        }
-        snprintf(what, sizeof what, "FREEZE PITCH +12: %u crossings a second (880 Hz)", c1);
-        bad += check(what, c1 > 820u && c1 < 940u);
-        pk = 0;                                     /* 4x full scale, DENS SPRAY 100, every SIZE, PITCH +12 */
-        for (t = 0; t < NT; t++) {
-            in_l[t] = (t / 37u) & 1u ? 120000 : -120000;
-            in_r[t] = (t / 53u) & 1u ? 120000 : -120000;
-        }
-        for (v = 0; v < 5u; v++) {
-            gp_reset();
-            perf_gp[GX_FRZ][0] = 100;
-            perf_gp[GX_FRZ][1] = 12;
-            perf_gp[GX_FRZ][2] = 100;
-            perf_gp[GX_FRZ][3] = (int8_t)v;
-            fresh(120);
-            perf_press(PF_FRZ, 1);
-            blocks(0, 60000u);
-            perf_press(PF_FRZ, 0);
-            pk = peak(out_l, 0, 60000u) > pk ? peak(out_l, 0, 60000u) : pk;
-        }
-        snprintf(what, sizeof what, "FREEZE every SIZE, DENS and SPRAY 100, PITCH +12, 4x full scale: peak %d", pk);
-        bad += check(what, pk <= 150000);
-        gp_reset();
-    }
-    /* ---- TAPE STOP: TIME, CURVE; the scratch */
-    {
-        int32_t pk[3], tl[3], mv, rest, mx = 0;
-        static const int8_t CV[3] = {0, -100, 100};
-        test_signal(880, 12000, 880, 12000);
-        for (v = 0; v < 3u; v++) {
-            gp_reset();
-            perf_gp[GX_TAPE][1] = 2;                /* (TIME 1/16: 5512 samples) */
-            perf_gp[GX_TAPE][2] = CV[v];
-            fresh(120);
-            perf_press(PF_TAPE, 1);
-            blocks(0, 2u * P16 + 512u);
-            pk[v] = peak(out_l, 0, P16 / 2u);
-            tl[v] = peak(out_l, P16 + 64u, 2u * P16 + 512u);
-            perf_press(PF_TAPE, 0);
-        }
-        snprintf(what, sizeof what, "TAPE STOP TIME 1/16: stopped within it, CURVE 0 / -100 / +100 (silent after: %d %d %d)",
-                 tl[0], tl[1], tl[2]);
-        bad += check(what, pk[0] > 8000 && !tl[0] && !tl[1] && !tl[2] && pf.state);
-        gp_reset();
-        fresh(120);                                 /* the scratch: KNOB 1 a detent every 8 blocks, on, back, then at rest */
-        test_signal(440, 12000, 440, 12000);
-        perf_press(PF_TAPE, 1);
-        blocks(0, 30000u);
-        ok = pf.mode == BM_TAPE && pf.state;
-        for (t = 30000u; t < 30000u + 512u * CTL; t += CTL) {
-            uint32_t b = (t - 30000u) / CTL;
-            if (b % 8u == 0u && b < 384u)
-                perf_scr += b < 192u ? 1u : (uint32_t)-1;
-            blocks(t, t + CTL);
-        }
-        mv = peak(out_l, 30000u, 30000u + 384u * CTL);
-        rest = peak(out_l, 30000u + 448u * CTL, 30000u + 512u * CTL);
-        for (t = 30001u; t < 30000u + 512u * CTL; t++)
-            mx = abs(out_l[t] - out_l[t - 1]) > mx ? abs(out_l[t] - out_l[t - 1]) : mx;
-        perf_press(PF_TAPE, 0);
-        snprintf(what, sizeof what, "TAPE stopped, KNOB 1 the hand: the record moves (peak %d), at rest silent (%d), "
-                 "no click (largest step %d)", mv, rest, mx);
-        bad += check(what, ok && mv > 3000 && rest < 64 && mx < 1500);
-        gp_reset();
-    }
-    /* ---- the knobs follow the glitcher whose key is down */
-    perf_reset();
-    perf_press(PF_GLT, 1);
-    ok = perf_gfocus() == PF_GLT;
-    perf_press(PF_FRZ, 1);
-    ok &= perf_gfocus() == PF_FRZ;
-    perf_press(PF_FRZ, 0);
-    ok &= perf_gfocus() == PF_GLT;
-    perf_press(PF_GLT, 0);
-    ok &= perf_gfocus() == PF_N;
-    perf_latch_on = 1;
-    perf_press(PF_SHUF, 1);
-    ok &= perf_gfocus() == PF_SHUF && perf_latched == PF_BIT(PF_SHUF);
-    perf_press(PF_SHUF, 0);
-    ok &= perf_gfocus() == PF_N && perf_latched == PF_BIT(PF_SHUF);
-    perf_press(PF_R16, 1);
-    ok &= perf_gfocus() == PF_N;
-    perf_press(PF_R16, 0);
-    perf_latch_on = 0;
-    perf_reset();
-    bad += check("the knobs: the glitcher whose key is down (the last pressed), FX LATCH too; REPEAT none", ok);
-    /* ---- the lane: SHUFFLE recorded (11, the FILTER sweep's), played back; FREEZE not */
-    {
-        uint32_t s16, st, i, ok2 = 1, on = 0;
-        int32_t o[2 * CTL];
-        song_setup();
-        memset(pfx_lane, 0, sizeof pfx_lane);
-        s16 = beat_samples() / 4u;
-        song.rec = 1;
-        transport_req = 1;
-        for (i = 0; i < 64u * s16; i += CTL) {
-            st = (i / s16) & 63u;
-            if (st == 40u && !(perf_held & PF_BIT(PF_SHUF))) perf_press(PF_SHUF, 1);
-            if (st == 44u && (perf_held & PF_BIT(PF_SHUF))) perf_press(PF_SHUF, 0);
-            if (st == 50u && !(perf_held & PF_BIT(PF_FRZ))) perf_press(PF_FRZ, 1);
-            if (st == 52u && (perf_held & PF_BIT(PF_FRZ))) perf_press(PF_FRZ, 0);
-            mix_block(o, CTL);
-        }
-        song.rec = 0;
-        for (st = 0; st < 64u; st++)
-            ok2 &= pfx_lane_at(st) == (st >= 40u && st < 44u ? 11u : 0u);
-        for (i = 64u * s16; i < 128u * s16; i += CTL) {
-            st = ((i - 64u * s16) / s16) & 63u;
-            mix_block(o, CTL);
-            if (st == 42u) on |= pf.mode == BM_SHUF;
-            if (st == 51u) ok2 &= pf.mode != BM_FRZ;
-        }
-        transport_req = 2;
-        mix_block(o, CTL);
-        memset(pfx_lane, 0, sizeof pfx_lane);
-        bad += check("punch-in lane (0.9.17): SHUFFLE recorded (11), played back on its steps; FREEZE not recorded", ok2 && on);
-    }
-    /* ---- at rest: once a glitcher is let go and stopped, the silence path again (0.9.16) */
-    {
-        int32_t o[2 * CTL];
-        uint32_t i, h0;
-        song_setup();
-        transport_req = 2;
-        for (i = 0, h0 = pt_hushed; i < 20u * FS && pt_hushed - h0 < 64u; i += CTL)   /* (every tail out first) */
-            mix_block(o, CTL);
-        ok = pt_hushed - h0 >= 64u;
-        for (v = 0; v < 4u; v++) {
-            static const uint8_t G[4] = {PF_GLT, PF_TAPE, PF_SHUF, PF_FRZ};
-            perf_press(G[v], 1);
-            for (i = 0; i < FS / 2u; i += CTL)
-                mix_block(o, CTL);
-            ok &= pf.mode != BM_NONE;
-            perf_press(G[v], 0);
-            for (i = 0; i < FS / 4u; i += CTL)
-                mix_block(o, CTL);
-            h0 = pt_hushed;
-            for (i = 0; i < FS / 10u; i += CTL)
-                mix_block(o, CTL);
-            ok &= pf.mode == BM_NONE && !pf.busy && !sl_lent && !perf_begin(CTL) && pt_hushed - h0 >= FS / 10u / CTL;
-        }
-        bad += check("at rest: each glitcher let go (stopped): the layer idle, the buffer back, the silence path every block", ok);
-    }
-    gp_reset();
+    static const uint8_t W3[9] = {6, 7, 8, 6, 7, 8, 6, 7, 8}, W5[10] = {4, 5, 6, 7, 8, 4, 5, 6, 7, 8};
+    static const uint8_t W7[14] = {2, 3, 4, 5, 6, 7, 8, 2, 3, 4, 5, 6, 7, 8};
+    int bad = 0;
+    bad += loop_case(PF_LP3, 3u, W3, 9u);
+    (void)W5; (void)W7;                                 /* (V10.7.59: LOOP 5 / 7's keys are PITCH's) */
     return bad;
 }
 
 int main(int argc, char **argv)
 {
     int bad = 0;
+    bad += test_loops();
+    bad += test_new();
     bad += test_timing();
+    bad += test_beat();
     bad += test_stereo();
     bad += test_too_long();
     bad += test_slicer();
@@ -1439,8 +1130,6 @@ int main(int argc, char **argv)
     bad += test_idle();
     bad += test_misc();
     bad += test_pfx();
-    bad += test_sweeps();
-    bad += test_glitcher();
     bad += test_cost();
     if (argc > 1)
         demos(argv[1]);

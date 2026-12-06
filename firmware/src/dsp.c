@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+ * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* Shared DSP building blocks for the Felucca engines (all fixed point).
  * Voice output convention: add sample * amp to out[], where a full-scale
  * oscillator at amp = 1.0 (Q15 32767) contributes VOICE_FS. */
@@ -113,7 +114,7 @@ static inline int32_t tsvf_lp(const tsvf_t *c, int32_t in, int32_t *ic1, int32_t
 /* amplitude ramp over the block. Blocks are always CTL long, so x / CTL is a
  * shift (rounded towards zero, as a division); the compiler at -Os keeps
  * even constant divisions as a hardware divide, once per sample and voice */
-#define CTL_LOG2 5
+#define CTL_LOG2 6
 #if (1 << CTL_LOG2) != CTL
 #error "CTL_LOG2 does not match CTL"
 #endif
@@ -124,10 +125,26 @@ static inline int32_t amp_at(const vmod_t *m, uint32_t i)
 }
 
 /* a voice's sample s (Q15) at the amplitude ramp's sample i, scaled to the voice level (VOICE_FS);
- * engines whose signal peaks near half scale add it << 1 */
+ * engines whose signal peaks near half scale add it << 1. (V10.8.88, the bitcrushed tail) One truncation, not two: the
+ * product s x amp (< 2^31) >> 9 then x VOICE_FS / 64 (375, < 2^31 again) >> 15, the same instructions (mulq15 twice
+ * dropped its 15 low bits in the middle: a second error ~0.7 LSB, the tail grainier by ~2 dB) */
+#if VOICE_FS % 64
+#error "voice_amp: VOICE_FS / 64 must be whole"
+#endif
 static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i)
 {
-    return mulq15(mulq15(s, amp_at(m, i)), VOICE_FS);
+    return (((s * amp_at(m, i)) >> 9) * (VOICE_FS >> 6)) >> 15;
+}
+/* (V10.8.88) hal/fm1_cc.h's fm1_pad2 where it is included (the device: before the engines), nothing on the hosts */
+#ifdef FM1_INLINE
+#define DSP_PAD2() fm1_pad2()
+#else
+#define DSP_PAD2() ((void)0)
+#endif
+/* (V10.8.88) voice_amp(s, m, i) << 1 with its low bit: x 2 in the last shift (DRUM's hits, eng_drum.c) */
+static inline int32_t voice_amp2(int32_t s, const vmod_t *m, uint32_t i)
+{
+    return (((s * amp_at(m, i)) >> 9) * (VOICE_FS >> 6)) >> 14;
 }
 
 /* linear up to k, then a soft knee: only the peaks above k saturate (|y| - k must stay < 2^30) */

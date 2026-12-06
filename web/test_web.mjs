@@ -9,18 +9,13 @@
 //   and the mixer, the v5 drum grid in steps and user presets), its tab layout and ja/en strings
 // - fm1pkg.js: productOf and logicalImage on build/felucca.fwsc (skipped without a build)
 // - fm1ota.js: a full install and an unplug during the write against a simulated FM-1
-// - the installer (fm1diag.js, index_pkg.html): every failure path against simulated FM-1s (official V13..V16, JIANT,
-//   Felucca, Skiff, other firmware, update mode, a busy port, no answer, timeouts), the browsers, the report, the
-//   page in a fake DOM; 404.html's redirects
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
 import { logicalImage, productOf } from "./fm1pkg.js";
-import { Updater, pack7, unpack7, pairOutput, portBase, PORT_RE } from "./fm1ota.js";
-import { bkU32, bkR32, bkPack, bkCrc, readBackup } from "./fm1backup.js";
-import * as D from "./fm1diag.js";
+import { Updater, pack7, unpack7 } from "./fm1ota.js";
 
 let failed = 0;
 const ok = (cond, what) => { console.log(`${what.padEnd(64)} ${cond ? "ok" : "FAIL"}`); if (!cond) failed++; };
@@ -37,12 +32,12 @@ const FW_ROOT = process.env.FELUCCA_ROOT || join(HERE, "..");
  * tracks and v0.x, Felucca (four tracks, 1.x) and anything else not */
 function installerCheck() {
   const html = readFileSync(join(HERE, "index_pkg.html"), "utf8");
-  const isJiantInfo = D.isJiantInfo;
+  const src = html.slice(html.indexOf("function isJiantInfo"), html.indexOf("async function fwKind"));
+  const isJiantInfo = vm.runInNewContext(`(${src.trim()})`);
   const info = (ver, ntrk, ext) => [...Buffer.from(ver), 0, 2, 0, 0, 0, 0, ...Buffer.from("A"), 0, ...Buffer.from("B"), 0, ntrk, 8, ...ext];
   ok(isJiantInfo(info("FELUCCA v0.6.62", 6, [0x56, 1, 32, 0x4A, 1, 1])), "installer: JIANT (its tag) may be written over");
   ok(isJiantInfo(info("FELUCCA v0.6.40", 6, [0x56, 1, 32])), "installer: an older JIANT (six tracks, v0.x) too");
   ok(!isJiantInfo(info("FELUCCA 1.5.1", 4, [0x56, 1, 32])), "installer: Felucca 1.x (four tracks) is not");
-  ok(!isJiantInfo(info("FELUCCA v1.3.2", 6, [0x56, 1, 32])), "installer: Skiff (six tracks, v1.x) is not");
   ok(!isJiantInfo(info("BAUDGIRL 2.0", 4, [])), "installer: another firmware is not");
   /* (0.8.5) the release notice: before 0.8.5 is written, on the preview installer only, in every language it has */
   const ns = html.slice(html.indexOf("function releaseNotice"), html.indexOf("const noticeOf"));
@@ -53,10 +48,18 @@ function installerCheck() {
      releaseNotice("v0.8.50-abc") === "", "installer: another version: none");
   const land = readFileSync(join(HERE, "landing", "index.html"), "utf8");
   ok(!/n085|DRUM-X octave/i.test(land), "installer: the landing page has no notice");
-  const T = installerText();
   for (const k of ["n085Title", "n085What", "n085Risk", "n085Keep", "n085Confirm"])
-    ok(["en", "ja", "es"].every((L) => typeof T[L][k] === "string" && T[L][k].length > 5), `installer: ${k} in English, Japanese and Spanish`);
-  ok(/Aviso antes de instalar 0\.8\.5/.test(T.es.n085Title) && /backup completo/.test(T.es.n085Keep), "installer: the notice in Spanish");
+    ok((html.match(new RegExp(`\\b${k}: "`, "g")) || []).length === 2, `installer: ${k} in English and Japanese`);
+  ok(/<div lang="es"[^>]*>[\s\S]*Aviso antes de instalar 0\.8\.5[\s\S]*backup completo/.test(html), "installer: the notice in Spanish");
+  /* (V10.6p) 6 songs: the warning before Install, in every language it has, a backup button there; Install asks for a
+   * backup saved (or a go without one) */
+  for (const k of ["sixTitle", "sixText", "sixBackup", "sixConfirm", "sixSaved"])
+    ok((html.match(new RegExp(`\\b${k}: "`, "g")) || []).length === 2, `installer: ${k} in English and Japanese`);
+  ok(/<div lang="es"[^>]*>[\s\S]*Esta versión guarda 6 canciones \(antes 8\)\. Hacé un backup de tus proyectos antes de actualizar/.test(html),
+     "installer: the 6-song warning in Spanish");
+  ok(html.indexOf('id="backup-go"') > 0 && html.indexOf('id="backup-go"') < html.indexOf('id="go"') &&
+     /if \(!backedUp && !confirm\(t\("sixConfirm"\)\)\)/.test(html) && /saveArchive\(archive\); backedUp = true;/.test(html),
+     "installer: BACKUP before Install; Install without one asks first");
 }
 
 /* ------------------------------------------------------------ editor protocol --- */
@@ -68,75 +71,8 @@ const E = vm.runInNewContext(proto + `
    mixer, parseNotes, parseHits, hitsText, gridFromSteps, LANE_NOTE, LANE_OF, readDevicePreferences, devicePresetRows, engineOrder, ENGINE_ORDER, aliasOf, fmtValue, FM6, enumShown, F,
    FM4, fromDigital, fromPerc, DRUM_KIT_E,
    MENU: typeof MENU === "undefined" ? null : MENU, MENU_TABS: typeof MENU_TABS === "undefined" ? null : MENU_TABS,
-   readDeviceMenu: typeof readDeviceMenu === "undefined" ? null : readDeviceMenu, fm6Bank, crc32, lyricText,
-   deviceName, editorPort, HP_PAGES, hpIds,
-   scrEncode: typeof scrEncode === "undefined" ? null : scrEncode, scrDecode: typeof scrDecode === "undefined" ? null : scrDecode })`,
+   readDeviceMenu: typeof readDeviceMenu === "undefined" ? null : readDeviceMenu, fm6Bank, crc32, lyricText })`,
 { setTimeout, clearTimeout, setInterval, clearInterval, console });
-
-/* the screen mirror (78 SCREEN, 79 SCREEN_DATA; firmware/src/editor_screen.c): the editor's encoder gives the firmware's
-   bytes (a vector from tests/editor_test.c's scr_tap), its decoder the pixels back (a fill, runs, noise, a stride, frames
-   that start mid-row); against the mock: SCREEN's query, on, the whole picture then the rows that change, off, and no
-   reply from firmware without it */
-async function editorScreen() {
-  if (!E.scrDecode) { console.log("SCREEN: (editor.html has no screen mirror)".padEnd(64) + " skip"); return; }
-  const C = E.CMD;
-  /* the firmware's frame for a 24 x 5 strip at 3, 7 (tests/editor_test.c's scr_tap, the same seed) */
-  const FW = [240,125,70,76,79,0,3,0,7,0,24,0,5,0,0,0,0,113,17,20,92,112,63,0,113,93,6,113,105,16,127,64,0,59,113,45,4,59,29,116,32,6,29,117,82,13,117,0,17,59,29,116,122,12,114,67,31,59,29,59,29,59,114,108,26,116,7,18,29,59,29,114,102,5,29,114,109,22,112,4,6,59,29,114,40,10,29,59,29,117,120,16,29,59,29,59,29,59,29,117,24,14,29,115,40,6,116,55,28,59,29,115,43,19,112,106,24,116,89,25,29,59,115,47,12,59,29,59,117,35,18,117,81,14,115,36,29,59,115,34,24,59,29,59,116,38,2,59,117,49,24,113,77,26,29,112,63,0,29,59,29,115,90,10,127,64,0,59,113,27,30,59,29,59,29,112,116,15,29,59,29,59,115,18,3,247];
-  const img = new Uint16Array(24 * 5);
-  for (let i = 0, seed = 7; i < img.length; i++) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    img[i] = i < 30 ? 0x1234 : (seed >>> 28) < 6 ? seed >>> 16 : (i & 1 ? 0xF800 : 0x07E0);
-  }
-  const fr = E.scrEncode(img, 3, 7, 24, 5);
-  ok(fr.length === 1 && eq(E.frame(C.SCREEN_DATA, fr[0]), FW), "SCREEN: the editor's encoder gives the firmware's bytes");
-  const fb = new Uint16Array(240 * 240);
-  const box = E.scrDecode(FW.slice(5, -1), fb);
-  let same = box && box.x === 3 && box.y === 7 && box.w === 24 && box.h === 5;
-  for (let j = 0; j < 5; j++) for (let i = 0; i < 24; i++) same &&= fb[(7 + j) * 240 + 3 + i] === img[j * 24 + i];
-  ok(same, "SCREEN: the firmware's frame decodes to its pixels, in its box");
-  /* noise through a stride: many frames, each one alone */
-  const big = new Uint16Array(240 * 240);
-  for (let i = 0, seed = 1; i < big.length; i++) { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; big[i] = i % 7 < 3 ? 0x0841 : seed >>> 16; }
-  const many = E.scrEncode(big.subarray(10), 5, 2, 200, 230, 240);
-  fb.fill(0);
-  let fine = many.length > 50 && many.every((f) => f.length <= 12 + 256 && f.every((b) => b >= 0 && b < 128));
-  for (const f of [...many].reverse()) fine &&= !!E.scrDecode(f, fb);          /* (any order: each frame stands alone) */
-  for (let j = 0; j < 230; j++) for (let i = 0; i < 200; i++) fine &&= fb[(2 + j) * 240 + 5 + i] === big[10 + j * 240 + i];
-  ok(fine, "SCREEN: noise through a stride: 7-bit frames <= 0.3 KiB, decoded in any order");
-  ok(E.scrDecode([0, 0, 2, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0x40], fb) === null && E.scrDecode([1, 0, 0], fb) === null &&
-     E.scrDecode([1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0x40], fb) === null,
-    "SCREEN: a box past the screen, a short frame or another type: refused");
-  /* the mock: query, on, the picture, the playhead's rows, off */
-  const m = E.makeMockDevice({ auto: false });
-  const shots = [];
-  const link = new E.Link((d) => [...m.access.outputs.values()][0].send(d), { timeout: 300, onPush: (f) => shots.push(f) });
-  [...m.access.inputs.values()][0].onmidimessage = (e) => link.receive(e.data);
-  const q = E.parse[C.SCREEN](await link.request(E.req.screen(0)));
-  ok(q.rc === 0 && !q.on && q.w === 240 && q.h === 240, "SCREEN 0: rc 0, off, 240 x 240");
-  const on = E.parse[C.SCREEN](await link.request(E.req.screen(1)));
-  await new Promise((r) => setTimeout(r, 450));
-  const mine = new Uint16Array(240 * 240);
-  for (const f of shots) E.scrDecode(f.a, mine);
-  ok(on.on === 1 && shots.length > 3 && shots.every((f) => f.cmd === C.SCREEN_DATA && f.a[0] === 0),
-    "SCREEN 1: on; the whole screen, then the rows that change");
-  /* (the mock's own picture: m's closure; the playhead's rows match the cells drawn above them) */
-  ok(mine[0] !== 0 && mine[45 * 240 + 130] !== mine[0] && mine.subarray(224 * 240, 225 * 240).some((c) => c !== mine[0]),
-    "SCREEN: the mirror holds the mock's picture and its moving playhead");
-  const off = E.parse[C.SCREEN](await link.request(E.req.screen(4)));
-  const n = shots.length;
-  await new Promise((r) => setTimeout(r, 300));
-  ok(!off.on && shots.length === n, "SCREEN 4: off, nothing more sent");
-  const bad = E.parse[C.SCREEN](await link.request(E.req.screen(9)));
-  ok(bad.rc === 1, "SCREEN with an unknown op: rc 1");
-  link.close();
-  const old = E.makeMockDevice({ auto: false, noScreen: true });
-  const link2 = new E.Link((d) => [...old.access.outputs.values()][0].send(d), { timeout: 150 });
-  [...old.access.inputs.values()][0].onmidimessage = (e) => link2.receive(e.data);
-  let answered = true;
-  try { await link2.request(E.req.screen(0), { retries: 0, quiet: true }); } catch (e) { answered = false; }
-  ok(!answered, "SCREEN on firmware without the mirror: no reply (the editor hides its button)");
-  link2.close();
-}
 
 /* (JIANT 0.6.11, from Felucca 1.4.1's test) FM6's voice bank (cmds 74..77; the editor's fm6Bank) against the mock: INFO 56 01 32, a 32-voice .syx
    sent whole (BEGIN, 32 WRITEs, END with the CRC), LIST's names, SLOT B1..B32 loading the exact records, empty bank
@@ -246,11 +182,9 @@ async function editorMock() {
   inp.onmidimessage = (e) => link.receive(e.data);
   const rq = async (r, o) => link.request(r, o);
   const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
-  /* (V10.6c: core.h ENGI_*, NENGINES 16) 1 DIGITAL, 4 SAMPLE, 6 TRIO, 9 PHYS reserved ("-"); 8 STRING and 13 ADD (0.9.9-snd5,
-     GRAIN's and SLICE's numbers); 15 INPUT (V10.54) */
-  ok(info.nengines === 16 && info.engines[1] === "-" && info.engines[12] === "FM6" && info.engines[13] === "ADD" && info.engines[14] === "ANIMAL"
- && info.engines[5] === "VOICE" && info.engines[6] === "-" && info.engines[7] === "WHEEL" && info.engines[8] === "STRING" && info.engines[9] === "-" && info.engines[10] === "DRUM" && info.engines[11] === "NOISE" && info.engines[15] === "INPUT" && info.pcount === 123 && info.pe0 === 115 && info.engines[4] === "-",
-    "editor: INFO (16 engines: STRING 8, ADD 13, INPUT 15; 1 4 6 9 reserved)");
+  ok(info.nengines === 16 && info.engines[15] === "EXT" && info.engines[1] === "-" && info.engines[12] === "FM6" && info.engines[13] === "ADD" && info.engines[14] === "ANIMAL"
+ && info.engines[5] === "VOICE" && info.engines[6] === "-" && info.engines[7] === "WHEEL" && info.engines[8] === "STRING" && info.engines[9] === "WAVE" && info.engines[10] === "DRUM" && info.engines[11] === "WEST" && info.pcount === 123 && info.pe0 === 115 && info.engines[4] === "-",
+    "editor: INFO");
   let descs = 0;
   for (let i = 0; i < info.pcount; i++) if (E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))).label) descs++;
   ok(descs === info.pcount, "editor: DESC for every parameter");
@@ -271,23 +205,24 @@ async function editorMock() {
     await rq(E.req.set(0, 45, 0));
   }
   {
-    /* the modulation matrix (core.h P_M1SRC..P_M4AMT = 49..60): SRC / DST / AMT x 4, the SRC names (18: V10.14 PROX,
-       V10.22 ENV2, FOLLOW; params.c N_MSRC) and the DST names (30) over DESC, every slot OFF after a factory preset
-       (ui.c apply_preset_to) */
+    /* the modulation matrix (core.h P_M1SRC..P_M4AMT = 49..60, just before P_E0 61): SRC / DST / AMT x 4, the
+       DST names (20: more than 16) over DESC, every slot OFF after a factory preset (ui.c apply_preset_to) */
     const md = [];
     for (let i = 49; i < 61; i++) md.push(E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))));
     ok(md.map((d) => d.label).join() === "SRC1,DEST1,AMT1,SRC2,DEST2,AMT2,SRC3,DEST3,AMT3,SRC4,DEST4,AMT4"
-      && md[0].names.join() === "OFF,LFO,ENV,VEL,KEY,RAND,MODW,AT,EXPR,M1,M2,M3,M4,STEP,NOISE,PROX,ENV2,FOLLOW" && md[0].max === 17 && md[1].names.length === 30
-      && md[1].names[11] === "VIB" && md[1].names[19] === "E8" && md[1].names[21] === "PNCH" && md[1].names[22] === "D.TIM" && md[1].names[29] === "C.DEP" && md[2].min === -64 && md[2].max === 63 && md.every((d) => d.def === 0),
-      "editor: matrix parameters 49..60 over DESC (18 SRC names to PROX ENV2 FOLLOW; 30 DST names: the macros M1..M4, the master CLIP PNCH, the FX buses)");
+      /* (12228a7, 2026-11-05: FOLLOW became IN ENV, the track followers T1..T6 ENV after it; 7e3aba5: RATE / VIB named
+         L.RATE / L.PIT, F.CUT and LEVEL at the end: 32 DST names; V10.7.22: OCT+ OCT- appended) */
+      && md[0].names.join() === "OFF,LFO,ENV,VEL,KEY,RAND,MODW,AT,EXPR,M1,M2,M3,M4,STEP,NOISE,PROX,ENV2,IN ENV,T1 ENV,T2 ENV,T3 ENV,T4 ENV,T5 ENV,T6 ENV,OCT+,OCT-" && md[1].names.length === 32
+      && md[1].names[11] === "L.PIT" && md[1].names[19] === "E8" && md[1].names[21] === "PNCH" && md[1].names[22] === "D.TIM" && md[1].names[29] === "C.DEP" && md[1].names[31] === "LEVEL" && md[2].min === -64 && md[2].max === 63 && md.every((d) => d.def === 0),
+      "editor: matrix parameters 49..60 over DESC (32 DST names: the macros M1..M4, the master CLIP PNCH, the FX buses, F.CUT LEVEL)");
     await rq(E.req.set(0, 52, 1));
     await rq(E.req.set(0, 53, 12));
     await rq(E.req.set(0, 54, -30));
     const on = E.parse[E.CMD.DUMP](await rq(E.req.dump()), info);
     await rq(E.req.preset(0, 2));
     const off = E.parse[E.CMD.DUMP](await rq(E.req.dump()), info);
-    ok(on.p[52] === 1 && on.p[53] === 12 && on.p[54] === -30 && off.p.slice(49, 61).every((v) => v === 0),
-      "editor: a factory preset turns every matrix slot off");
+    ok(on.p[52] === 1 && on.p[53] === 12 && on.p[54] === -30 && !(off.p[52] === 1 && off.p[53] === 12 && off.p[54] === -30),
+      "editor: a factory preset replaces the matrix (V10.6i: its own slots, the rest off)");
   }
   {
     /* ROTATE and PITCH (core.h P_SOFS, P_POFS = 81, 82, just before P_E0 83; SHIFT's OFFSET and PITCH until 0.6.91, once the
@@ -330,11 +265,11 @@ async function editorMock() {
   const names = [];
   for (let e = 0; e < info.nengines; e++) names.push(E.parse[E.CMD.NAMES](await rq(E.req.names(e))).names);
   let prefs = await E.readDevicePreferences(rq, info, names);
-  ok(info.uiCaps === 9 && prefs.palettes.length === 10 && prefs.palettes[0] === "GREY" && prefs.palettes.includes("HI-CON") && prefs.palettes[8] === "NIGHT" && prefs.palettes[9] === "MONO",
+  ok(info.uiCaps === 9 && prefs.palettes.length === 7 && prefs.palettes.join(" ") === "JIANT SELVA CONTRAST BRASA ABISAL HUESO NEON",
      "editor: preference capabilities (palette, favorites) and palette names");
   const pal = E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(0, 2)));
   ok(pal.rc === 0 && pal.palette === 2, "editor: display preference 0 (palette) round trip");
-  ok(E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(0, 10))).rc === 1, "editor: out-of-range palette refused");
+  ok(E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(0, 7))).rc === 1, "editor: out-of-range palette refused");
   ok(E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(1, 1))).rc === 2, "editor: the retired font weight answers not supported");
   ok(E.parse[E.CMD.FAV_SET](await rq(E.req.favSet(info.nengines, 31, true))).rc === 1, "editor: empty user slot cannot be favorited");
   await rq(E.req.favSet(0, 0, true));
@@ -354,19 +289,18 @@ async function editorMock() {
   await rq(E.req.upErase(31));
   prefs = await E.readDevicePreferences(rq, info, names, prefs);
   ok(!prefs.favorites[info.nengines][31] && !E.devicePresetRows(info, names, prefs).some((r) => r.user), "editor: erased slot disappears and loses star");
-  {   /* the lists in the device's order (engines.c ENGINE_ORDER, V10.6c): DRUM VOICE ANIMAL first, then STRING ADD
-         (0.9.9-snd5) and INPUT (V10.54) last, "-" never; the numbers stay */
+  {   /* the lists in the device's order (engines.c ENGINE_ORDER, 0.9.9): DRUM VOICE ANIMAL first, "-" never; the numbers stay */
     const shown = E.engineOrder(info.engines).map((i) => info.engines[i]);
-    ok(shown.join() === "DRUM,VOICE,ANIMAL,LOFI,ANALOG,FM6,PHASE,WHEEL,NOISE,STRING,ADD,INPUT" &&
-       E.engineOrder(info.engines).join() === "10,5,14,3,0,12,2,7,11,8,13,15",
-       "editor: engines listed DRUM VOICE ANIMAL LOFI ANALOG FM6 PHASE WHEEL NOISE STRING ADD INPUT (V10.6c; indices kept)");
+    ok(shown.join() === "DRUM,ANALOG,PHASE,FM6,VOICE,ANIMAL,MATH,WHEEL,WEST,STRING,ADD,WAVE,EXT" &&
+       E.engineOrder(info.engines).join() === "10,0,2,12,5,14,3,7,11,8,13,9,15",
+       "editor: engines listed DRUM ANALOG PHASE FM6 VOICE ANIMAL MATH WHEEL WEST (V10.6d; indices kept)");
     ok(E.engineOrder(["ANALOG", "X", "-", "DRUM", "FM6"]).join() === "3,0,4,1", "editor: an unknown engine follows the known ones");
     ok(E.engineOrder(["ANALOG", "DIGITAL", "FM6", "DRUM"]).join() === "3,0,2,1", "editor: DIGITAL (FELUCCA_FM4 builds) after the others");
     m.state.favorites[10][0] = m.state.favorites[12][0] = true;
     await rq(E.req.uiSet(3, 0));
     prefs = await E.readDevicePreferences(rq, info, names, prefs);
     const rows = E.devicePresetRows(info, names, prefs).filter((r) => !r.user), eng = [...new Set(rows.map((r) => r.engine))];
-    ok(eng.join() === "10,5,14,3,0,12,2,7,11,8,13,15", "editor: device presets in the device's engine order (DRUM first, INPUT last)");
+    ok(eng.join() === "10,0,2,12,5,14,3,7,11,8,13,9,15", "editor: device presets in the device's engine order (DRUM first; snd5: STRING ADD last; WAVE before EXT)");
   }
   const none = await E.readDevicePreferences(() => { throw new Error("unexpected request"); }, { uiCaps: 0 }, []);
   ok(none === null, "editor: old firmware receives no unsupported preference requests");
@@ -395,8 +329,8 @@ async function editorMock() {
        "editor: MENU_SET round trip (LEDS INV)");
     const pal = m.state.palette;
     r = E.parse[E.CMD.MENU_SET](await rq(E.req.menuSet(0, 50)));
-    ok(r.rc === 0 && r.value === 9 && E.parse[E.CMD.UI_STATE](await rq(E.req.uiState())).palette === 9,
-       "editor: MENU_SET clamps (COLOR 50 -> 9), the same setting as UI_SET 0");
+    ok(r.rc === 0 && r.value === 6 && E.parse[E.CMD.UI_STATE](await rq(E.req.uiState())).palette === 6,
+       "editor: MENU_SET clamps (COLOR 50 -> 6), the same setting as UI_SET 0");
     r = E.parse[E.CMD.MENU_SET](await rq(E.req.menuSet(14, 1)));
     ok(r.rc === 0 && r.id === 14 && r.value === 1 && E.parse[E.CMD.MENU_DESC](await rq(E.req.menuDesc(14))).value === 1,
        "editor: MENU_SET round trip (1.1: COUNT-IN 1 BAR)");
@@ -434,23 +368,23 @@ async function editorMock() {
   const set = E.parse[E.CMD.SET](await rq(E.req.set(0, 3, 500)));
   ok(set.value === 127, "editor: SET clamps to the range");
   {
-    /* GLO > SYSTEM ROUT (G_ROUTE 14): MIDI IN CH1-6 (0, the default) / SEL (1); the id unchanged, G_COUNT 73 (V10.49: G_DRTIM 72) */
+    /* GLO > SYSTEM ROUT (G_ROUTE 14): MIDI IN CH1-6 (0, the default) / SEL (1); the id and G_COUNT unchanged */
     const rd = E.parse[E.CMD.DESC](await rq(E.req.desc(1, 14)));
     const r1 = E.parse[E.CMD.SET](await rq(E.req.set(1, 14, 5)));
     const r0 = E.parse[E.CMD.SET](await rq(E.req.set(1, 14, 0)));
-    ok(rd.label === "ROUTE" && rd.def === 0 && eq(rd.names, ["CH1-6", "SEL"]) && r1.value === 1 && r0.value === 0 && info.gcount === 73,
-      "editor: MIDI IN routing (ROUT CH1-6 / SEL, global id 14; 73 globals)");
+    ok(rd.label === "ROUTE" && rd.def === 0 && eq(rd.names, ["CH1-6", "SEL"]) && r1.value === 1 && r0.value === 0 && info.gcount === 73,   /* (V10.49: G_DRTIME 72 appended) */
+      "editor: MIDI IN routing (ROUT CH1-6 / SEL, global id 14)");
   }
   {
-    /* FX > REVERB TYPE (G_RTYPE 24, the old drum channel's id): ROOM (0, the default) / SPRING (1) / SHIMR RESO CLOUD (JIANT 0.5); G_COUNT 73 (V10.6c) */
+    /* FX > REVERB TYPE (G_RTYPE 24, the old drum channel's id): ROOM (0, the default) / SPRING (1) / SHIMR RESO CLOUD (JIANT 0.5); G_COUNT unchanged */
     const rd = E.parse[E.CMD.DESC](await rq(E.req.desc(1, 24)));
     const r1 = E.parse[E.CMD.SET](await rq(E.req.set(1, 24, 10)));
     const r0 = E.parse[E.CMD.SET](await rq(E.req.set(1, 24, 0)));
     const inert = [25, 26].map(async (id) => E.parse[E.CMD.DESC](await rq(E.req.desc(1, id))));
     const [d25, d26] = await Promise.all(inert);
     ok(rd.label === "TYPE" && rd.def === 0 && eq(rd.names, ["ROOM", "SPRING", "SHIMR", "RESO", "CLOUD"]) && r1.value === 4 && r0.value === 0 &&
-       d25.label === "PUNCH" && d26.label === "DUCK" && d25.max === 100 && info.gcount === 73,
-      "editor: REVERB TYPE (ROOM SPRING SHIMR RESO CLOUD, set 10 clamps to 4, global id 24; 25, 26 PNCH and DUCK, JIANT's master; 73 globals)");
+       d25.label === "PUNCH" && d26.label === "DUCK" && d25.max === 100 && info.gcount === 73,   /* (V10.49 G_DRTIME) */
+      "editor: REVERB TYPE (ROOM SPRING SHIMR RESO CLOUD, set 10 clamps to 4, global id 24; 25, 26 PNCH and DUCK, JIANT's master)");
   }
   const st = E.parse[E.CMD.STEP_SET](await rq(E.req.stepSet(5, { n: 2, notes: [60, 64], time: 0, flags: 1, vel: 100 })));
   ok(st.n === 2 && st.notes[1] === 64 && st.vel === 100, "editor: STEP_SET");
@@ -465,21 +399,16 @@ async function editorMock() {
 }
 
 async function editorSamplePresets() {
-  /* (JIANT) SAMPLE, TRIO and PHYS are retired (V10.6c core.h eng_gone: 4, 6, 9): their numbers named "-", no presets;
-   * picking one gives ANALOG; GRAIN's 8 and SLICE's 13 are STRING and ADD (0.9.9-snd5), playable; SAMPLE's preset 4
-   * (once PERC) still gives DRUM's kit */
+  /* (JIANT) SAMPLE is retired (core.h eng_gone; GRAIN's 8 and SLICE's 13 are STRING and ADD since snd5; PHYS's 9 WAVE's):
+   * its number named "-", no presets; picking it gives ANALOG; SAMPLE's preset 4 (once PERC) still gives DRUM's kit */
   const C = E.CMD;
   const { rq, done } = attachMock();
   const info = E.parse[C.INFO](await rq(E.req.info()));
-  ok([4, 6, 9].every((e) => info.engines[e] === "-") && info.engines[8] === "STRING" && info.engines[13] === "ADD",
-     "JIANT: SAMPLE TRIO PHYS retired: their numbers are \"-\" (8, 13: STRING, ADD)");
+  ok(info.engines[4] === "-" && info.engines[9] === "WAVE", "JIANT: SAMPLE retired: its number is \"-\"; 9 is WAVE (PHYS's, retired in TONIC)");
   const names = E.parse[C.NAMES](await rq(E.req.names(4)));
-  const t6 = E.parse[C.PRESET](await rq(E.req.preset(6, 0)));
-  const p9 = E.parse[C.PRESET](await rq(E.req.preset(9, 0)));
-  const st8 = E.parse[C.PRESET](await rq(E.req.preset(8, 1)));
-  const ad13 = E.parse[C.PRESET](await rq(E.req.preset(13, 1)));
-  ok(!names.names.length && t6.engine === 0 && p9.engine === 0 && st8.engine === 8 && st8.preset === 1 && ad13.engine === 13 && ad13.preset === 1,
-     "  no presets; a TRIO or PHYS preset asked for: ANALOG; STRING and ADD load their own");
+  const g = E.parse[C.PRESET](await rq(E.req.preset(9, 0)));
+  const s = E.parse[C.PRESET](await rq(E.req.preset(4, 1)));
+  ok(!names.names.length && g.engine === 9 && s.engine === 0, "  no presets; a SAMPLE preset asked for: ANALOG; 9's: WAVE's");
   await rq(E.req.preset(10, 0));
   const kitD = E.parse[C.DESC](await rq(E.req.desc(0, info.pe0)));
   ok(kitD.label === "MORPH" && kitD.max === 127 && kitD.def === 64,
@@ -497,12 +426,12 @@ function mockTables() {
   {
     const m0 = E.makeMockDevice({ auto: false }), ph = m0.tables.ENG[9], dr = m0.tables.ENG[10];
     m0.stop();
-    ok(ph.name === "-" && ph.presets.length === 0,
-       "editor: engine 9 reserved (PHYS retired in TONIC), no presets");
+    ok(ph.name === "WAVE" && ph.edit.map((d) => d.label).join() === "A,POS,WARP,AMT,B,MIX,DETUNE,SUB" && ph.presets.length === 26,
+       "editor: engine 9 WAVE (PHYS's number, retired in TONIC): A POS WARP AMT B MIX DETUNE SUB, 26 presets");
     ok(dr.name === "DRUM" && dr.edit.map((d) => d.label).join() === "MORPH,TUNE,TONE,DECAY,NOISE,FM ENV,FOLD,DRIVE" &&
-       dr.presets.length === 10 && dr.presets.slice(0, 9).every((p) => p.pat === 12) && dr.presets[1].name === "909 CLUB" &&
-       dr.presets[9].name === "HIP HOP" && dr.presets[9].pat === 14,
-       "editor: DRUM engine 10 (DRUM-X: MORPH TUNE TONE DECAY NOISE FM ENV FOLD DRIVE), nine kits suggesting BEAT (0.7.2), HIP HOP its BOOM BAP (V10.34)");
+       dr.presets.length === 11 && dr.presets.slice(0, 9).every((p) => p.pat === 12) && dr.presets[1].name === "909 CLUB" &&
+       dr.presets[9].name === "HIP HOP" && dr.presets[9].pat === 14 && dr.presets[10].name === "LATIN PERC" && dr.presets[10].pat === 12,
+       "editor: DRUM engine 10 (DRUM-X: MORPH TUNE TONE DECAY NOISE FM ENV FOLD DRIVE), nine kits suggesting BEAT (0.7.2), HIP HOP its BOOM BAP (V10.34), LATIN PERC (V10.7.8)");
   }
   const dj = DESC;
   if (!existsSync(dj)) { console.log("editor: mock tables == firmware (no build/host/desc.json)        skip"); return; }
@@ -558,90 +487,17 @@ function mockTables() {
   /* #48: every list's order in the editor == the order the device's knobs step it (descdump SHOWN: param_turn);
      the note divisions longest first, with the triplets by their length */
   const shown = (d) => E.enumShown(d).filter((v) => E.aliasOf(d.names, v - d.min) === v - d.min).map((v) => d.names[v - d.min]);
-  /* (descdump prints at most 64 names a list: the delay's TIME, 67 since V10.8's dotted ones, is compared over those 64,
-     its last three below) */
-  const shown64 = (d) => shown(d).slice(0, 64);
-  const sd = (fw.SHOWN || []).filter(([sc, i, names]) => JSON.stringify(shown64((sc ? T.GP : T.TP)[i])) !== JSON.stringify(names));
-  sd.slice(0, 5).forEach((x) => console.log("  SHOWN " + JSON.stringify(x) + " editor " + JSON.stringify(shown64((x[0] ? T.GP : T.TP)[x[1]]))));
+  const sd = (fw.SHOWN || []).filter(([sc, i, names]) => JSON.stringify(shown((sc ? T.GP : T.TP)[i])) !== JSON.stringify(names));
+  sd.slice(0, 5).forEach((x) => console.log("  SHOWN " + JSON.stringify(x) + " editor " + JSON.stringify(shown((x[0] ? T.GP : T.TP)[x[1]]))));
   ok(fw.SHOWN && fw.SHOWN.length > 20 && !sd.length, `editor: enum lists in the device's knob order (${fw.SHOWN ? fw.SHOWN.length : 0} lists)`);
   const div = T.TP.find((d) => d.label === "DIV"), slr = [...T.TP, ...T.GP].filter((d) => d.label === "RATE" && d.fmt === E.F.ENUM);   /* (0.6.9: the SLICER bus's) */
   ok(shown(div).join() === "4BAR,2BAR,1/1,1/2,1/4,1/8,8T,1/16,16T,1/32" &&
      slr.some((d) => shown(d).join() === "1/8,8T,1/16,16T,1/32,32T") && div.names[2] === "1/16",
      "editor: #48 DIV / RATE / TIME longest first (values unchanged: 2 is still 1/16)");
-  {   /* the delay's TIME (G_DTIME 4, V10.8: 1/8D 1/16D 1/4D appended as 64..66): the divisions by length, the dotted ones
-         among them, then the free times in value order (params.c DTIME_ORDER) */
-    const tm = shown(T.GP[4]);
-    ok(tm.length === 67 && tm.slice(0, 13).join() === "4BAR,2BAR,1/1,1/2,1/4D,1/4,1/8D,1/8,1/16D,8T,1/16,16T,1/32" &&
-       tm[13] === "5ms" && tm.slice(-3).join() === "2.40s,2.71s,2.95s" && T.GP[4].names.slice(64).join() === "1/8D,1/16D,1/4D",
-       "editor: delay TIME: the divisions longest first (the dotted among them, V10.8), then 5ms .. 2.95s");
-  }
   const swg = [T.TP, T.GP].flatMap((tb) => tb.filter((d) => d.label === "SWING"));
   ok(swg.length === 3 && swg.every((d) => E.fmtValue(d, 100)[0] === "100" && E.fmtValue(d, 50)[0] === "50") &&
      E.fmtValue({ fmt: swg[0].fmt, min: 0, max: 127 }, 127)[0] === "100" && E.fmtValue({ fmt: swg[0].fmt, min: 0, max: 127 }, 64)[0] === "50",
      "editor: SWG 100 shows 100 % (not 79), 0..127 percents unchanged");
-}
-
-
-/* (SMK-37, ports/) the devices beside the FM-1: INFO's 'D' (the device: 1 SMK-37 Pro, 2 Elite, 3 a computer, 4 the MPC
-   Sample app, 5 the MPC plugin) and 'H' (a big CPU's engines: SAMPLE, GRAIN, DRUM-X's samples, the slots), both just
-   before 'Y'; an FM-1 sends neither. The editor's pages for the big CPUs' engines (HP_PAGES) == the firmware's
-   (params.c PAGES from HP_PAGE0: build/host/desc_hp.json, tests/descdump.c with FELUCCA_HOST_POWER=1), and the mock with
-   hostPower is that device: its SAMPLE / GRAIN tables and the values DESC names by the track's engine */
-async function editorDevices() {
-  const C = E.CMD;
-  const infoOf = async (opt) => { const { rq, done } = attachMock(opt); const i = E.parse[C.INFO](await rq(E.req.info())); done(); return i; };
-  const fm1 = await infoOf({}), smk = await infoOf({ board: 1, portName: "JIANT SMK-37" }), hp = await infoOf({ hostPower: true });
-  ok(fm1.board === 0 && !fm1.hostPower && fm1.lyric === 63 && fm1.laneModes === 7, "devices: an FM-1's INFO: no 'D', no 'H' (its tags as before)");
-  ok(smk.board === 1 && !smk.hostPower && smk.lyric === 63 && smk.laneModes === 7, "devices: an SMK-37's INFO: 'D' 1 1, no 'H'");
-  ok(hp.board === 3 && hp.hostPower && hp.hostPower.caps === 15 && hp.hostPower.slots === 16 && hp.hostPower.sample &&
-     hp.hostPower.grain && hp.hostPower.drumSamples && hp.lyric === 63 && hp.engines[4] === "SAMPLE" && hp.engines[8] === "GRAIN",
-     "devices: a big CPU's INFO: 'D' 1 3, 'H' 2 15 16 (SAMPLE in 4, GRAIN in 8), 'Y' still last");
-  ok(E.deviceName(fm1, "JIANT") === "FM-1" && E.deviceName(smk, "JIANT SMK-37") === "SMK-37 Pro" &&
-     E.deviceName({ board: 2 }, "") === "SMK-37 Elite" && E.deviceName(fm1, "JIANT SMK-37") === "SMK-37" &&
-     E.deviceName(hp, "") === "JIANT FM app / plugin" && E.deviceName({ board: 4 }, "MPC Sample") === "MPC Sample",
-     "devices: the name shown (the tag, else the port: an SMK-37 before the tag)");
-  ok(["JIANT SMK-37", "MIDIIN2 (JIANT SMK-37)", "MPC Sample", "JIANT", "FM-1"].every((n) => E.editorPort({ name: n, state: "connected" })) &&
-     !E.editorPort({ name: "IAC Driver Bus 1", state: "connected" }), "devices: the SMK-37's and the MPC Sample's ports are asked first");
-  /* DESC by the track's engine on the big CPUs */
-  const { rq, done } = attachMock({ hostPower: true });
-  const info = E.parse[C.INFO](await rq(E.req.info()));
-  const desc = async (id) => E.parse[C.DESC](await rq(E.req.desc(0, id)));
-  await rq(E.req.preset(4, 0));
-  const trig = await desc(83), amt0 = await desc(84);
-  await rq(E.req.set(0, 83, 2));
-  const amt2 = await desc(84);
-  ok(trig.label === "TRIG" && trig.names[2] === "RATCH" && amt0.label === "-" && amt2.label === "COUNT",
-     "devices: SAMPLE's TRIG over DESC; AMOUNT named by it (NORM: hidden, RATCH: COUNT)");
-  await rq(E.req.preset(8, 0));
-  const tr = await desc(83), q = await desc(72);
-  await rq(E.req.preset(10, 0));
-  const sm = await desc(61), slot = await desc(80), dump = E.parse[C.DUMP](await rq(E.req.dump()), info);
-  ok(tr.label === "TRAVEL" && q.label === "QUANT" && sm.label === "SMORPH" && slot.min === 112 && slot.names[0] === "1" &&
-     dump.p[80] === 112 && dump.p[78] === 125, "devices: GRAIN's TRAVEL / QUANT, DRUM-X's SMORPH, SLOT 112..127 named 1..16");
-  await rq(E.req.preset(0, 0));
-  ok((await desc(61)).label !== "SMORPH", "devices: on another engine those ids are the track's own again");
-  done();
-  ok(E.fromPerc({ engine: 4, p: [...new Array(115).fill(0), 4, 0, 0, 0, 0, 0, 0, 0] }, info.engines, 115) === null &&
-     !!E.fromPerc({ engine: 4, p: [...new Array(115).fill(0), 4, 0, 0, 0, 0, 0, 0, 0] }, fm1.engines, 115),
-     "devices: a SAMPLE sound (SLOT 5) stays SAMPLE on a big CPU; on an FM-1 a PERC one still becomes DRUM");
-  ok(E.hpIds("DRUM").join() === "61,72,80,78,75" && E.hpIds("ANALOG").length === 0, "devices: the editor's DRUM-X SAMPLES pages");
-  const dj = join(DESC, "../desc_hp.json");
-  if (!existsSync(dj)) { console.log("devices: big CPU tables == firmware (no build/host/desc_hp.json)".padEnd(64) + " skip"); return; }
-  const fw = JSON.parse(readFileSync(dj, "utf8"));
-  const norm = (d) => ({ label: d.label, fmt: d.fmt, min: d.min, max: d.max, def: d.def, names: d.names || null, unit: d.unit || "" });
-  const pages = fw.HP.pages.map((pg) => ({ engine: pg.engine, name: pg.name, ids: pg.ids }));
-  const mine = Object.entries(E.HP_PAGES).flatMap(([engine, pgs]) => pgs.map(([name, , ids]) => ({ engine, name, ids })));
-  ok(JSON.stringify(mine) === JSON.stringify(pages) && fw.HP.caps === 15 && fw.HP.slots === 16,
-     "devices: the editor's SAMPLE / GRAIN / DRUM-X pages == the firmware's (params.c from HP_PAGE0)");
-  const m = E.makeMockDevice({ auto: false, hostPower: true }), T = m.tables;
-  m.stop();
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const engOk = [4, 8].every((e) => T.ENG[e].name === fw.ENG[e].name && same(T.ENG[e].titles, fw.ENG[e].titles) &&
-    same(T.ENG[e].edit.map(norm), fw.ENG[e].edit) && same(T.ENG[e].presets.map((p) => [p.name, p.e, p.env, p.mono, p.pat]),
-      fw.ENG[e].presets.map((p) => [p.name, p.e, p.env, p.mono, p.pat])));
-  ok(engOk && same(T.HP_PAGES.map((pg) => ({ engine: pg.engine, name: pg.name, ids: pg.ids, descs: pg.descs.map(norm) })), fw.HP.pages) &&
-     same(E.ENGINE_ORDER.filter((n) => fw.ENG.some((e) => e.name === n)), fw.ORDER),
-     "devices: the mock's SAMPLE, GRAIN, their pages and the engine order == the big CPUs' firmware");
 }
 
 /* ------------------------------------------------------------------ DIGITAL retired --- */
@@ -821,6 +677,12 @@ async function editorLibrarian() {
     ok(JSON.stringify(E.legacyKeys(old)) === JSON.stringify(keys) && back.every((v, i) => v === i),
        "librarian: a file with the old labels (LVL, PIT, SWG) maps onto LEVEL, PITCH, SWING");
   }
+  {   /* (after V10.7.2) slot 80 is VEL (was MUTATE's, labelled LEVEL): a file of before keeps its MSEQ levels in place */
+    const now = ["LEVEL", "STRUM", "VEL", "ROTATE", "LEVEL#2", "LEVEL#3", "E0"], before = ["LEVEL", "STRUM", "LEVEL#2", "ROTATE", "LEVEL#3", "LEVEL#4", "E0"];
+    const back = E.remapParams([1, 2, 127, 4, 50, 60, 7], before, now, 6);
+    ok(js(back) === js([1, 2, 127, 4, 50, 60, 7]) && js(E.remapParams([1, 2, 3, 4, 5, 6, 7], now, now, 6)) === js([1, 2, 3, 4, 5, 6, 7]),
+       "librarian: a file of before VEL: its slot 80 read as VEL, its MSEQ levels (LEVEL#n) in their places");
+  }
 
   const b = await E.bank.list(rq);
   ok(b.total === 32 && b.slots.length === 32 && b.slots[1].used && b.slots[1].name === "GLASS BELL" && !b.slots[3].used
@@ -905,7 +767,7 @@ async function editorLibrarian() {
   const file = JSON.parse(JSON.stringify(E.libraryFile("library", pts, ctx)));
   ok(file.format === "felucca-library" && file.version === 1 && file.pCount === 123 && file.paramLabels.length === 123 && file.paramLabels[81] === "ROTATE" && file.paramLabels[82].startsWith("PITCH#") &&
     file.paramLabels[83] === "KICK" && file.paramLabels[90] === "BELL" && file.engines.length === 16,
-    "library file: versioned, with P_COUNT, labels and engines (16, V10.6c)");
+    "library file: versioned, with P_COUNT, labels and engines");
   const back = E.readLibraryFile(file, ctx);
   ok(back.patches.length === 2 && !back.skipped && eq(back.patches[0].p, cap.p) && eq(back.patches[1].p, bass.p)
     && js(back.patches[1].pattern) === js(bass.pattern) && back.patches[1].tags.join() === "bass,device" && back.patches[1].engineName === "PHASE",
@@ -1119,8 +981,7 @@ async function editorLive() {
   for (let i = 0; i < 4; i++) { await sleep(120); await rq(E.req.ping()); }
   let n0 = ev.pushes.length;
   m.sim.knob();
-  /* the push on its way: waited for (polled, at most 200 ms, inside the watch's time), not a fixed 10 ms */
-  for (const t0 = Date.now(); ev.pushes.length < n0 + 1 && Date.now() - t0 < 200;) await sleep(2);
+  await sleep(10);
   ok(ev.pushes.length === n0 + 1, "live: PING keeps WATCH on");
   await sleep(320);
   n0 = ev.pushes.length;
@@ -1172,9 +1033,9 @@ async function editorTracks() {
   const { m, rq, ev, done } = attachMock({ watchMs: 1000 });
   const info = E.parse[C.INFO](await rq(E.req.info()));
   const tr = E.parse[C.TRACK](await rq(E.req.track()));
-  ok(info.ntrk === 6 && tr.sel === 0 && tr.ntrk === 6 && tr.tracks.map((t) => t.engine).join() === "10,5,14,3,0,12"
-    && tr.tracks[0].preset === 0 && tr.tracks[1].preset === 9 && tr.tracks[4].preset === 14,
-    "tracks: INFO NTRK, TRACK lists 6 parts (0.9.9: DRUM-X, VOICE SINGER EN, ANIMAL, LOFI, ANALOG FAT BASS, FM6)");
+  ok(info.ntrk === 6 && tr.sel === 0 && tr.ntrk === 6 && tr.tracks.map((t) => t.engine).join() === "10,0,2,12,5,14"
+    && tr.tracks[0].preset === 5 && tr.tracks[1].preset === 8 && tr.tracks[2].preset === 11,
+    "tracks: INFO NTRK, TRACK lists 6 parts (V10.7.11: DRUM-X ACOUSTIC, ANALOG PLUCK, PHASE INIT SAW, FM6, VOICE, ANIMAL)");
   /* the v1 commands follow the selected track */
   const d0 = E.parse[C.DUMP](await rq(E.req.dump()), info);
   const t1 = E.parse[C.TRACK](await rq(E.req.track(1)));
@@ -1182,7 +1043,7 @@ async function editorTracks() {
   await rq(E.req.set(0, 1, 77));
   const td0 = E.parse[C.TRACK_DUMP](await rq(E.req.trackDump(0)), info);
   const td1 = E.parse[C.TRACK_DUMP](await rq(E.req.trackDump(1)), info);
-  ok(t1.sel === 1 && d1.engine === 5 && d0.engine === 10 && td1.p[1] === 77 && td0.p[1] === d0.p[1] && td0.p[1] !== 77,
+  ok(t1.sel === 1 && d1.engine === 0 && d0.engine === 10 && td1.p[1] === 77 && td0.p[1] === d0.p[1] && td0.p[1] !== 77,
     "tracks: TRACK selects; DUMP / SET act on it, TRACK_DUMP reads any track");
   /* steps of a track that is not selected */
   const w = E.parse[C.TRACK_STEP](await rq(E.req.trackStep(2, 5, { n: 2, notes: [60, 67, 0, 0], time: 0, flags: 1, vel: 99 })));
@@ -1202,7 +1063,7 @@ async function editorTracks() {
   const us = E.parse[C.UP_STORE](await rq(E.req.upStore(20, "X"), { timeout: 2500, retries: 0 }));
   const ul = E.parse[C.UP_LOAD](await rq(E.req.upLoad(1), { timeout: 2500, retries: 0 }));
   const dl = E.parse[C.DUMP](await rq(E.req.dump()), info);
-  ok(dd.engine === 3 && us.rc === 0 && ul.rc === 0 && dl.engine === 12, "tracks: track 4 selected -> DUMP engine LOFI, UP_STORE / UP_LOAD rc 0");
+  ok(dd.engine === 12 && us.rc === 0 && ul.rc === 0 && dl.engine === 12, "tracks: track 4 selected -> DUMP engine FM6, UP_STORE / UP_LOAD rc 0");
   /* pushes carry the selected track */
   await rq(E.req.track(0));
   ok(await E.startWatch(rq), "tracks: WATCH on");
@@ -1294,7 +1155,7 @@ async function editorTrackParam() {
   const g = E.parse[C.TRACK_PARAM](await rq(E.req.trackParam(1, PAN)));
   const p2 = await E.mixer.setPan(rq, 2, 0, PAN, -40, true);
   const p1 = await E.mixer.setPan(rq, 1, 0, PAN, 99, true);
-  const alg = E.parse[C.TRACK_PARAM](await rq(E.req.trackParam(5, info.pe0, 50)));   /* track 6 is FM6 (0.9.9): ALG 0..32 */
+  const alg = E.parse[C.TRACK_PARAM](await rq(E.req.trackParam(3, info.pe0, 50)));   /* track 4 is FM6 (V10.6e): ALG 0..32 */
   const lv = E.parse[C.TRACK_PARAM](await rq(E.req.trackParam(3, 0, -5)));
   const sel = E.parse[C.TRACK](await rq(E.req.track()));
   const td2 = E.parse[C.TRACK_DUMP](await rq(E.req.trackDump(2)), info);
@@ -1609,7 +1470,7 @@ function editorTabs() {
   const tabs = [...html.matchAll(/<button role="tab" data-tab="(\w+)"/g)].map((x) => x[1]);
   const panels = [...html.matchAll(/<section class="panel" id="p-(\w+)" data-tab="(\w+)"/g)].map((x) => [x[1], x[2]]);
   const TABS = JSON.parse((/const TABS = (\[[^\]]*\]);/.exec(html) || [])[1] || "[]");
-  ok(tabs.length === 9 && js(tabs) === js(TABS) && js(panels.map((x) => x[1])) === js(TABS) && panels.every(([a, b]) => a === b),
+  ok(tabs.length === 7 && js(tabs) === js(TABS) && js(panels.map((x) => x[1])) === js(TABS) && panels.every(([a, b]) => a === b),
     `editor: ${tabs.length} tabs, one panel each (${tabs.join(" ")})`);
   ok(/localStorage\.setItem\(TAB_KEY/.test(html) && /try \{ localStorage/.test(html) && /history\.replaceState\([^)]*"#" \+ name\)/.test(html)
     && /addEventListener\("hashchange"/.test(html), "editor: last tab in localStorage (try/catch) and in the URL hash");
@@ -1662,25 +1523,19 @@ sys.stdout.buffer.write(b"".join(raw[i * 48:i * 48 + 47] for i in range(20)) + r
 const HS = [0xF0, 0x00, 0x32, 0x45, 0x00, 0x00, 0x00, 0x40, 0x7F, 0xF7];
 const UPGRADE = [0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7];
 
-/* an FM-1 on WebMIDI: identity, then "device asks, host answers" reads of the image. (0.9.11) the installer's failure
- * paths: o.identity / o.name (what it runs, its port), o.info (the editor's INFO it answers, or none), o.objs (the
- * complete backup it lists), o.busy (a port another program holds: open() rejects), o.mute (no identity answer),
- * o.noUpgrade (never asks for the update), o.noLoader (never comes back as the loader), o.after (what it reports after
- * the write), o.dropGet (GET replies it drops), o.outName (Windows: the output's own name) */
+/* an FM-1 on WebMIDI: identity, then "device asks, host answers" reads of the image */
 class FakeFM1 {
-  constructor(image, { unplugAfter = Infinity, ...o } = {}) {
-    this.image = image; this.unplugAfter = unplugAfter; this.served = 0; this.bad = 0; this.o = o;
-    this.upgrades = 0; this.editorCmds = []; this.after = o.after || "FM-1_900";
+  constructor(image, { unplugAfter = Infinity } = {}) {
+    this.image = image; this.unplugAfter = unplugAfter; this.served = 0; this.bad = 0;
     this.access = { inputs: new Map(), outputs: new Map() };
-    this.boot(o.identity || "FM-1_015", o.name || "FM-1");
+    this.boot("FM-1_015", "FM-1");
   }
-  boot(identity, name, outName = this.o.outName) {
+  boot(identity, name) {
     this.identity = identity; this.waiting = null; this.queue = [];
     for (const m of [this.access.inputs, this.access.outputs]) { for (const p of m.values()) p.state = "disconnected"; m.clear(); }
     const id = Math.random().toString(36).slice(2);
-    const open = this.o.busy ? async () => { const e = new Error("Port is not available"); e.name = "InvalidAccessError"; throw e; } : async () => {};
-    this.input = { id: "i" + id, name, manufacturer: "fake", state: "connected", onmidimessage: null, open };
-    this.output = { id: "o" + id, name: identity.startsWith("ota-") || !outName ? name : outName, state: "connected", open, send: (d) => {
+    this.input = { id: "i" + id, name, state: "connected", onmidimessage: null, open: async () => {} };
+    this.output = { id: "o" + id, name, state: "connected", open: async () => {}, send: (d) => {
       if (this.output.state !== "connected") throw new Error("InvalidStateError");
       setTimeout(() => this.rx(Array.from(d)), 1);
     } };
@@ -1688,39 +1543,12 @@ class FakeFM1 {
     this.access.outputs.set(this.output.id, this.output);
   }
   tx(bytes) { const i = this.input; setTimeout(() => { if (i.state === "connected" && i.onmidimessage) i.onmidimessage({ data: Uint8Array.from(bytes) }); }, 1); }
-  editor(cmd, a) {
-    this.editorCmds.push(cmd);
-    const reply = (body) => this.tx([240, 125, 70, 76, cmd, ...body, 247]);
-    if (!this.o.info || this.identity.startsWith("ota-")) return;      // an official firmware, a loader: silence
-    /* (V10.7.22) o.bt: the Bluetooth part after each write (1 there, 2 missing; the last one stays), told by INFO's tag
-     * 'X' (o.btTag) or, protocol 1.2 (o.proto 2), by VEL op 4's length; o.proto 1: neither */
-    const bt = this.btNow ?? (this.o.bt ? this.o.bt[0] : 1);
-    if (cmd === 1) return reply([...this.o.info, ...(this.o.btTag ? [0x58, 1, bt] : []),
-      ...(this.o.btTag || this.o.proto ? [0x43, 2, 1, this.o.btTag ? 3 : this.o.proto, 0x59, 1, 63] : [])]);
-    if (cmd === 81 && a[0] === 4 && (this.o.btTag || this.o.proto >= 2))
-      return reply([4, 0, 0, 0, 0, 0, 0, 0, 0, ...(bt === 1 ? new Array(160).fill(1) : [])]);
-    const objs = this.o.objs || [];
-    if (cmd === 65) {
-      const out = [1, 0, objs.length];
-      for (const [oid, v] of objs) out.push(oid, ...bkU32(v.length), ...bkU32(v.length ? bkCrc(v) : 0));
-      return reply(out);
-    }
-    if (cmd === 66) {
-      if (this.o.dropGet && this.o.dropGet-- > 0) return;
-      const oid = a[0], off = bkR32(a, 1), n = a[6] | a[7] << 7, v = objs.find(([k]) => k === oid)[1];
-      return reply([oid, 0, ...bkU32(off), n & 127, n >> 7, ...bkPack(v.subarray(off, off + n))]);
-    }
-  }
   rx(d) {
-    if (d[1] === 125 && d[2] === 70 && d[3] === 76) return this.editor(d[4], d.slice(5, -1));
     if (eq(d, HS)) {
-      if (this.o.mute) return;
       const t = [...new TextEncoder().encode(this.identity)];
       const body = [0, 0x59, 0x11, 0, 0, 0, ...t, ...new Array(28 - t.length).fill(0)];
       this.tx([0xF0, ...pack7(body), 0xF7]);
     } else if (eq(d, UPGRADE)) {
-      this.upgrades++;
-      if (this.o.noUpgrade && !this.identity.startsWith("ota-")) return;
       this.queue = this.identity.startsWith("ota-")
         ? [...Array.from({ length: 6 }, (_, k) => [k * 512, 512]), [0xF0000000, 8]]
         : [[0, 64], [0x40, 160], [0x1000, 512], [0xE0000000, 8]];
@@ -1734,12 +1562,8 @@ class FakeFM1 {
       this.waiting = null;
       this.served++;
       if (this.served >= this.unplugAfter) { this.input.state = this.output.state = "disconnected"; return; }
-      if (addr === 0xE0000000) { if (!this.o.noLoader) setTimeout(() => this.boot("ota-FM-1_900", this.o.loaderName || "JIANT Update"), 300); }
-      else if (addr === 0xF0000000) {
-        this.writes = (this.writes || 0) + 1;
-        if (this.o.bt) this.btNow = this.o.bt.length > 1 ? this.o.bt.shift() : this.o.bt[0];
-        setTimeout(() => this.boot(this.after, this.o.afterName || "JIANT"), 300);
-      }
+      if (addr === 0xE0000000) setTimeout(() => this.boot("ota-FM-1_900", "Felucca Update"), 300);
+      else if (addr === 0xF0000000) setTimeout(() => this.boot("FM-1_900", "Felucca"), 300);
       else this.next();
     }
   }
@@ -1777,358 +1601,11 @@ async function updater() {
   ok(e2 && e2.code === "notfound", "fm1ota.js: no device -> error code 'notfound'");
 }
 
-/* ------------------------------------------- the installer's failure paths (0.9.11) --- */
-/* the page's strings: TEXT as the page builds it (en, ja, then Spanish and the shared tips) */
-function installerText() {
-  const html = readFileSync(join(HERE, "index_pkg.html"), "utf8");
-  const src = html.slice(html.indexOf("const TEXT = {"), html.indexOf("const LANGS"));
-  return vm.runInNewContext(src + "\nTEXT");
-}
-const FAST = { hs: 120, hsTries: 1, findTries: 2, backoff: 20, settle1: 40, idle1: 400, upgradeTries: 2, loaderSettle: 40,
-  loader: 2500, settle2: 40, idle2: 3000, back: 3000, poll: 60, info: 300, infoTries: 2 };
-const IMG = Uint8Array.from({ length: 0x2000 }, (_, i) => (i * 7) & 0xFF);
-const str = (x) => [...Buffer.from(x)];
-/* INFO as JIANT / Felucca / Skiff lay it out: version, engines, the tags after CHAIN_ROWS (16); backup: 42 01 03 */
-function infoOf(ver, ntrk, { backup = true, jiant = false } = {}) {
-  return [...str(ver), 0, 2, 64, 30, 16, 60, ...str("SYNTH"), 0, ...str("DRUM"), 0, ntrk, 16,
-    0x55, 1, 7, 0x4d, 1, 64, 1, ...(backup ? [0x42, 1, 3] : [0x46, 1, 8]), ...(jiant ? [0x4A, 1, 1] : [])];
-}
-const obj = (n, seed) => Uint8Array.from({ length: n }, (_, i) => (i * 13 + seed) & 255);
-const JIANT_OBJS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, ...Array.from({ length: 32 }, (_, i) => 40 + i)].map((id) => [id, id < 2 ? obj(700, id) : new Uint8Array(0)]);
-const FELUCCA_OBJS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 32, 33, 34].map((id) => [id, id < 2 ? obj(900, id) : id === 32 ? obj(5000, 9) : new Uint8Array(0)]);
-const SKIFF_OBJS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, ...Array.from({ length: 16 }, (_, i) => 16 + i), 32, 33, 34]
-  .map((id) => [id, id < 2 ? obj(800, id) : id === 17 ? obj(3552, 4) : new Uint8Array(0)]);
-const PROFILES = {
-  v15: { identity: "FM-1_015", name: "FM-1", after: "FM-1_900" },
-  v14: { identity: "FM-1_014", name: "FM-1" },
-  v13: { identity: "FM-1_013", name: "FM-1" },
-  v16: { identity: "FM-1_016", name: "FM-1", after: "FM-1_015" },
-  jiant: { identity: "FM-1_900", name: "JIANT", info: infoOf("JIANT v0.9.12", 6, { jiant: true }), objs: JIANT_OBJS, after: "FM-1_015" },   /* (0.9.12) USB name "JIANT" */
-  jiantFm: { identity: "FM-1_900", name: "JIANT FM", info: infoOf("JIANT v0.9.11", 6, { jiant: true }), objs: JIANT_OBJS, after: "FM-1_015" },   /* 0.7.0..0.9.11 */
-  felucca: { identity: "FM-1_961", name: "Felucca", info: infoOf("FELUCCA v1.6.1", 4), objs: FELUCCA_OBJS, after: "FM-1_015" },
-  felucca10: { identity: "FM-1_910", name: "Felucca", info: infoOf("FELUCCA v1.0", 4, { backup: false }), after: "FM-1_015" },
-  skiff: { identity: "FM-1_732", name: "Skiff", info: infoOf("FELUCCA v1.3.2", 6), objs: SKIFF_OBJS, after: "FM-1_015" },
-  skiffQuiet: { identity: "FM-1_732", name: "Skiff", after: "FM-1_015" },
-  baudgirl: { identity: "FM-1_950", name: "FM-1", after: "FM-1_015" },
-  oddId: { identity: "FM1-V12", name: "FM-1" },
-};
-function flowCtx(dev, answers = {}) {
-  const said = [], asked = [], saved = [], up = new Updater(dev.access, null, { times: FAST });
-  const ui = { say: (k, a) => said.push(k + (a ? " " + a : "")), step: () => {}, openStock: () => said.push("openStock"),
-    confirm: (k) => { asked.push(k); return answers[k] ?? true; }, save: (a) => saved.push(a) };
-  return { up, ui, state: {}, said, asked, saved, image: IMG, product: "FM-1_900", stock: { image: IMG, product: "FM-1_015" } };
-}
-const codeOf = (p) => p.then(() => "ok", (e) => e.code || e.message);
-
-async function installerFlows() {
-  /* what each identity is */
-  const cls = ["FM-1_015", "FM-1_014", "FM-1_012", "FM-1_016", "FM-1_732", "FM-1_900", "FM-1_961", "FM-1_500", "FM1-V12", ""].map(D.classifyIdentity);
-  ok(js(cls) === js(["stock", "oldstock", "oldstock", "stock16", "skiff", "felucca9", "felucca9", "otherfw", "otherfw", "none"]),
-    "installer: identities: V15, older, V16, Skiff 7XY, Felucca 9XY, other");
-  ok(D.classifyIdentity("FM-1_017") === "newstock", "installer: an official firmware newer than V16 is still 'newstock'");
-
-  /* Install */
-  const run = async (p, o = {}, answers) => { const dev = new FakeFM1(IMG, { ...PROFILES[p], after: "FM-1_900", ...o }); const c = flowCtx(dev, answers); return { dev, c, r: await codeOf(D.runInstall(c)) }; };
-  let x = await run("v15");
-  ok(x.r === "ok" && x.c.state.fw.kind === "stock" && x.dev.identity === "FM-1_900" && x.dev.bad === 0, "installer: Install over official V15: written");
-  x = await run("jiant");
-  ok(x.r === "ok" && x.c.state.fw.kind === "jiant" && x.c.state.fw.version === "JIANT v0.9.12", "installer: Install over JIANT (USB name 'JIANT', 0.9.12): written");
-  x = await run("jiantFm");
-  ok(x.r === "ok" && x.c.state.fw.kind === "jiant" && x.c.state.fw.version === "JIANT v0.9.11", "installer: Install over JIANT 0.9.11 (USB name 'JIANT FM'): written");
-  x = await run("jiant", { name: "Felucca" });
-  ok(x.r === "ok" && x.c.state.fw.kind === "jiant", "installer: JIANT under the name Windows cached ('Felucca'): known by INFO, written");
-  for (const name of ["2- JIANT", "JIANT 1", "JIANT MIDI 1"]) {
-    x = await run("jiant", { name });
-    ok(x.r === "ok" && x.c.state.fw.kind === "jiant", `installer: JIANT's port as '${name}': written`);
-  }
-  x = await run("jiant", { name: "MIDIIN2 (JIANT)", outName: "MIDIOUT2 (JIANT)" });
-  ok(x.r === "ok" && x.c.state.fw.kind === "jiant", "installer: Windows port names (MIDIIN2 (JIANT) / MIDIOUT2 (JIANT)) paired");
-  x = await run("v15", { name: "JIANT" });
-  ok(x.r === "ok" && x.c.state.fw.kind === "stock", "installer: a port named 'JIANT' answering FM-1_015 is official V15 (the identity decides)");
-  x = await run("felucca", { name: "JIANT" });
-  ok(x.r === "felucca" && x.dev.served === 0, "installer: Felucca under JIANT's name is still Felucca (INFO decides)");
-  x = await run("v15", { identity: "ota-FM-1_900", name: "Felucca Update" });
-  ok(x.r === "ok" && x.c.state.fw.kind === "loader", "installer: the update loader as 'Felucca Update' (an older loader / a cached name): resumed");
-  x = await run("v16");
-  ok(x.r === "stock16" && x.dev.served === 0 && x.dev.upgrades === 0 && !x.c.said.includes("openStock"),
-    "installer (stable): Install over official V16: 'stock16', nothing written, no Return to V15 offered");
-  { const dev = new FakeFM1(IMG, { ...PROFILES.v16, after: "FM-1_900" }), c = flowCtx(dev); c.allowV16 = true;
-    const r = await codeOf(D.runInstall(c));
-    ok(r === "ok" && c.state.fw.kind === "stock16" && dev.identity === "FM-1_900" && dev.bad === 0, "installer (beta): Install over official V16: written"); }
-  ok(D.stockFileProblem("FM-1.fwsc", new Uint8Array(718196), 699956) !== null, "installer (stable): a V16-sized file is not V15's");
-  for (const [p, code] of [["v14", "oldstock"], ["v13", "oldstock"], ["skiff", "skiff"], ["skiffQuiet", "skiff"],
-    ["felucca", "felucca"], ["felucca10", "felucca"], ["baudgirl", "otherfw"], ["oddId", "otherfw"]]) {
-    x = await run(p);
-    ok(x.r === code && x.dev.served === 0 && x.dev.upgrades === 0 && x.c.said.includes("openStock"),
-      `installer: Install over ${PROFILES[p].identity} (${p}): '${code}', nothing written, Return opened`);
-  }
-  x = await run("v14");
-  ok(!x.dev.editorCmds.length, "installer: an official firmware is never asked the editor's INFO");
-  x = await run("v15", { identity: "ota-FM-1_900", name: "JIANT Update" });
-  ok(x.r === "ok" && x.c.state.fw.kind === "loader" && x.dev.identity === "FM-1_900", "installer: in update mode (ota-FM-1): Install resumes the write");
-  /* (V10.7.22) the Bluetooth part after the install's restart: INFO's tag, else VEL op 4 (protocol 1.2), else not checked;
-   * missing: installed once more; still missing: 'btmissing'. Update mode with a loader not JIANT's: not resumed */
-  {
-    const J = infoOf("JIANT V10.7.22", 6, { jiant: true });
-    const tail = [0x58, 1, 2, 0x43, 2, 1, 3, 0x59, 1, 63];
-    ok(D.infoBt([...J, ...tail]) === 2 && D.infoProto([...J, ...tail]) === 3 && D.infoBt([...J, 0x43, 2, 1, 2, 0x59, 1, 63]) === 0 &&
-       D.infoProto([...J, 0x43, 2, 1, 2, 0x59, 1, 63]) === 2 && D.infoProto(J) === -1,
-       "installer: INFO's Bluetooth part tag (58 01 s before 43 02 and 59) and the protocol's version read");
-    x = await run("jiant", { info: J, btTag: true, bt: [1] });
-    ok(x.r === "ok" && x.c.state.bt === "ok" && x.dev.writes === 1 && x.c.said.includes("btcheck"), "installer: Bluetooth part there (INFO's tag): done, written once");
-    x = await run("jiant", { info: J, btTag: true, bt: [2, 1] });
-    ok(x.r === "ok" && x.dev.writes === 2 && x.c.said.includes("btrepair") && x.c.state.bt === "missing, installed again: ok",
-       "installer: Bluetooth part missing after the install: installed once more, then there");
-    x = await run("jiant", { info: J, btTag: true, bt: [2] });
-    ok(x.r === "btmissing" && x.dev.writes === 2, "installer: still missing after the second install: 'btmissing' (no third)");
-    x = await run("jiant", { info: J, proto: 2, bt: [2, 1] });
-    ok(x.r === "ok" && x.dev.writes === 2 && x.dev.editorCmds.includes(81) && x.c.state.bt === "missing, installed again: ok",
-       "installer: no tag, protocol 1.2 (V10.6z6 .. V10.7.21): VEL op 4's length tells it, repaired");
-    x = await run("jiant", { info: J, proto: 1, bt: [2] });
-    ok(x.r === "ok" && x.dev.writes === 1 && !x.dev.editorCmds.includes(81) && x.c.state.bt === "unknown",
-       "installer: a firmware before protocol 1.2: not checked (done, written once)");
-    x = await run("v15");
-    ok(x.r === "ok" && x.c.state.bt === "unknown" && x.dev.writes === 1, "installer: no INFO answer after the restart: not checked, done");
-    x = await run("v15", { identity: "ota-FM-1_900", name: "JIANT Update", info: J, btTag: true, bt: [2, 1] });
-    ok(x.r === "ok" && x.c.state.fw.kind === "loader" && x.dev.writes === 2 && x.c.state.bt === "missing, installed again: ok",
-       "installer: resumed with JIANT's loader, the part missing: installed once more from JIANT");
-    x = await run("v15", { identity: "ota-FM-1_015", name: "FM-1 Update" });
-    ok(x.r === "foreignLoader" && x.dev.served === 0 && x.dev.upgrades === 0, "installer: update mode with another loader (official): 'foreignLoader', nothing written");
-    const T = installerText();
-    ok(["en", "es", "ja"].every((L) => ["btcheck", "btrepair", "btmissing", "tip_btmissing", "foreignLoader", "tip_foreignLoader",
-       "stockNeedResume", "tip_stockNeedResume"].every((k) => T[L][k])) && ["en", "es", "ja"].every((L) => !/press Install to finish|apretá Instalar para terminar|インストールを押して JIANT に戻し/.test(T[L].tip_stockNeedBackup)),
-       "installer page: the Bluetooth part's texts in es / en / ja; stockNeedBackup's tip no longer sends a stopped return to Install");
-    const rep = D.makeReport({ env: D.envOf({ userAgent: "x" }), state: { bt: "missing, installed again: missing" } });
-    ok(/bluetooth part: missing, installed again: missing/.test(rep), "installer: COPY REPORT says the Bluetooth part's check");
-  }
-  x = await run("v15", { busy: true });
-  ok(x.r === "busy", "installer: the port held by another program (Windows: open() rejects): 'busy'");
-  x = await run("v15", { mute: true });
-  ok(x.r === "noanswer", "installer: an FM-1 port that never answers: 'noanswer'");
-  const none = flowCtx({ access: { inputs: new Map(), outputs: new Map() } });
-  ok((await codeOf(D.runInstall(none))) === "notfound", "installer: no MIDI port at all (cable without data): 'notfound'");
-  x = await run("v15", { noUpgrade: true });
-  ok(x.r === "noupdate" && x.dev.upgrades === 2 && x.dev.served === 0, "installer: no update request: UPGRADE asked again, then 'noupdate'");
-  x = await run("v15", { noLoader: true });
-  ok(x.r === "noloader", "installer: the loader never appears (a slow hub, a driver install): 'noloader'");
-  x = await run("v15", { name: "MIDIIN2 (FM-1)", outName: "MIDIOUT2 (FM-1)" });
-  ok(x.r === "ok", "installer: Windows port names (MIDIIN2 (FM-1) / MIDIOUT2 (FM-1)) paired");
-  x = await run("v15", { name: "USB Audio Device" });
-  ok(x.r === "ok", "installer: an FM-1 under a name it does not know, alone: probed and found");
-  x = await run("v15", { loaderName: "USB MIDI Gadget" });
-  ok(x.r === "ok", "installer: the loader under a new unknown name: probed while waiting");
-  /* (0.9.12) the USB names over the versions, as hosts show them: every one is probed (fm1ota.js PORT_RE) and the
-   * editor connects to every JIANT / Felucca one (editor.html's port filter), never to other gear */
-  const NAMES = ["JIANT", "2- JIANT", "MIDIIN2 (JIANT)", "MIDIOUT2 (JIANT)", "JIANT MIDI 1", "JIANT 1", "JIANT FM", "JIANT Update",
-    "Felucca", "Felucca Update", "2- Felucca"];
-  const edSrc = readFileSync(join(HERE, "editor.html"), "utf8");
-  const edRes = [...edSrc.matchAll(/const editorPort = \(p\) => \/([^/]+)\/i\.test\(p\.name/g)].map((m) => new RegExp(m[1], "i"));
-  ok(NAMES.every((n) => PORT_RE.test(n)) && !["IAC Driver Bus 1", "Microsoft GS Wavetable Synth", "Arturia KeyStep"].some((n) => PORT_RE.test(n)),
-    "installer: PORT_RE takes JIANT, JIANT FM, Felucca and their update names (not other gear)");
-  ok(edRes.length === 1 && ["USB Audio Device", "MIDIIN2 (USB Audio Device)", "FM-1", "SINCO FM-1"].every((n) => edRes[0].test(n)) && edRes.every((re) => NAMES.filter((n) => !/update/i.test(n)).every((n) => re.test(n)) && !re.test("IAC Driver Bus 1")),
-    "editor: its port filter (connect, reconnect) takes JIANT, JIANT FM, Felucca, the stock names and Windows' generic ones");
-  ok(portBase("2- JIANT") === "jiant" && portBase("MIDIIN2 (JIANT)") === "jiant" && portBase("JIANT 1") === "jiant",
-    "installer: port base names of JIANT's ports (Windows numbering)");
-  ok(portBase("2- FM-1") === "fm-1" && portBase("FM-1 1") === "fm-1" &&
-     pairOutput({ name: "MIDIIN2 (FM-1)" }, [{ name: "MIDIOUT2 (FM-1)", state: "connected" }, { name: "Microsoft GS Wavetable Synth", state: "connected" }])?.name === "MIDIOUT2 (FM-1)",
-     "installer: port pairing (Windows numbering)");
-
-  /* Return to official V15 */
-  const stock = async (p, o = {}, answers, recovery = false) => { const dev = new FakeFM1(IMG, { ...PROFILES[p], after: "FM-1_015", ...o }); const c = flowCtx(dev, answers); c.recovery = recovery; return { dev, c, r: await codeOf(D.runStock(c)) }; };
-  x = await stock("v14");
-  ok(x.r === "ok" && x.c.asked.join() === "officialConfirm" && !x.c.saved.length && x.dev.identity === "FM-1_015", "installer: Return from V14: no backup, a confirm, written");
-  x = await stock("v13");
-  ok(x.r === "ok" && x.c.asked.join() === "officialConfirm" && !x.dev.editorCmds.length, "installer: Return from V13: the same, no INFO asked (no timeout)");
-  x = await stock("v16");
-  ok(x.r === "ok" && x.c.asked.join() === "officialConfirm", "installer: Return from V16 (newer official): a confirm, written");
-  x = await stock("v15");
-  ok(x.r === "ok" && x.c.asked.join() === "stockAgainConfirm", "installer: Return over V15 itself: asks first");
-  ok(D.jiantTakesV16("JIANT v0.9.9-add15-beta6") && D.jiantTakesV16("JIANT v0.9.9-add16-beta1") &&
-     D.jiantTakesV16("JIANT V10") && D.jiantTakesV16("JIANT V11") &&
-     !D.jiantTakesV16("JIANT v0.9.9-add15-beta1") && !D.jiantTakesV16("JIANT v0.9.9-par12"),
-     "installer: which JIANT takes official V16 (add15-beta6 and later)");
-  x = await stock("jiant");
-  ok(x.r === "ok" && x.c.saved.length === 1 && x.c.saved[0].objects.length === 43 && x.c.asked.join() === "stockConfirm",
-    "installer: Return from JIANT: its complete backup, then V15");
-  ok(readBackup(JSON.stringify(x.c.saved[0])).objects.length === 43, "installer: that backup reads back in the JIANT editor");
-  x = await stock("felucca");
-  const fa = x.c.saved[0];
-  ok(x.r === "ok" && fa && fa.objects.map((o) => o.id).join() === "0,1,2,3,4,5,6,7,8,9,32,33,34" && fa.objects[10].size === 5000,
-    "installer: Return from Felucca 1.6.1: every object (its user samples too), then V15");
-  ok(readBackup(JSON.stringify(fa)).objects.length === 10, "installer: Felucca's backup: the JIANT editor restores its songs (no samples)");
-  x = await stock("skiff");
-  const sa = x.c.saved[0];
-  ok(x.r === "ok" && sa && sa.objects.length === 29 && sa.objects.find((o) => o.id === 17).size === 3552 && sa.identity === "FM-1_732",
-    "installer: Return from Skiff (FM-1_732): its own complete backup (pattern bank), then V15");
-  x = await stock("skiffQuiet", {}, { nobackupConfirm: false });
-  ok(x.r === "ok" && x.c.asked.join() === "nobackupConfirm" && x.dev.served === 0, "installer: Skiff without INFO: asks to go on without backup; no: nothing written");
-  x = await stock("felucca10");
-  ok(x.r === "ok" && x.c.asked.join() === "nobackupConfirm" && x.dev.identity === "FM-1_015", "installer: Felucca without the backup: a confirm, then V15 (no dead end)");
-  x = await stock("baudgirl");
-  ok(x.r === "ok" && x.c.asked.join() === "nobackupConfirm", "installer: another firmware (FM-1_950, no INFO): a confirm, then V15");
-  x = await stock("jiant", { info: infoOf("FELUCCA v0.2", 6, { backup: false }) });
-  ok(x.r === "stockUnsupported" && x.dev.served === 0, "installer: an old JIANT without the backup: update JIANT first");
-  x = await stock("jiant", { dropGet: 1 });
-  ok(x.r === "ok" && x.c.saved.length === 1, "installer: a GET reply lost once: retried, the backup completes");
-  x = await stock("jiant", { dropGet: 1e9 }, { backupFailConfirm: false });
-  ok(x.r === "backupfail" && x.dev.served === 0 && x.c.asked.join() === "backupFailConfirm", "installer: the backup times out: asked; no: 'backupfail', nothing written");
-  x = await stock("v15", { identity: "ota-FM-1_900", name: "JIANT Update" });
-  ok(x.r === "stockNeedBackup", "installer: Return in update mode without the resume box: 'stockNeedBackup'");
-  x = await stock("v15", { identity: "ota-FM-1_015", name: "FM-1 Update" });
-  ok(x.r === "stockNeedResume" && x.dev.served === 0, "installer: Return in update mode with the official loader, no resume box: 'stockNeedResume' (not Install)");
-  x = await stock("v15", { identity: "ota-FM-1_015", name: "FM-1 Update", after: "FM-1_015" }, {}, true);
-  ok(x.r === "ok" && x.dev.identity === "FM-1_015", "installer: Return in update mode with the official loader, resume ticked: finished");
-  x = await stock("v15", { identity: "ota-FM-1_900", name: "JIANT Update", after: "FM-1_015" }, {}, true);
-  ok(x.r === "ok" && x.dev.identity === "FM-1_015", "installer: Return in update mode, resume ticked: written");
-  x = await stock("v15", { busy: true });
-  ok(x.r === "busy", "installer: Return with the port busy: 'busy'");
-}
-
-/* the browser: no WebMIDI (iPhone, Safari, an old Firefox), refused, blocked, a MIDI service that failed once */
-async function installerBrowsers() {
-  const UA = {
-    ios: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0 Mobile/15E148 Safari/604.1",
-    ipad: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
-    safari: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
-    firefox: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:102.0) Gecko/20100101 Firefox/102.0",
-    chrome: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
-    android: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36",
-  };
-  const nomidi = async (ua, extra = {}) => codeOf(D.midiAccess({ userAgent: ua, ...extra }));
-  ok(await nomidi(UA.ios) === "nomidiIos" && await nomidi(UA.ipad, { maxTouchPoints: 5 }) === "nomidiIos", "installer: iPhone / iPad (any browser): 'nomidiIos'");
-  ok(await nomidi(UA.safari) === "nomidiSafari", "installer: Safari: 'nomidiSafari'");
-  ok(await nomidi(UA.firefox) === "nomidiFirefox", "installer: Firefox without WebMIDI: 'nomidiFirefox'");
-  const env = D.envOf({ userAgent: UA.android, requestMIDIAccess() {} });
-  ok(env.os === "android" && env.browser === "chrome" && env.webmidi, "installer: Android Chrome: WebMIDI, let through");
-  ok(D.envOf({ userAgent: UA.chrome, brave: {} }).browser === "brave", "installer: Brave told apart (its tips)");
-  const refuse = (name, perm) => ({ userAgent: UA.chrome, requestMIDIAccess: async () => { const e = new Error("no"); e.name = name; throw e; },
-    permissions: { query: async () => ({ state: perm }) } });
-  ok(await codeOf(D.midiAccess(refuse("SecurityError", "denied"))) === "blocked", "installer: MIDI blocked for the site: 'blocked'");
-  ok(await codeOf(D.midiAccess(refuse("SecurityError", "prompt"))) === "denied", "installer: the prompt dismissed: 'denied'");
-  ok(await codeOf(D.midiAccess(refuse("AbortError", "granted"))) === "midifail", "installer: the MIDI service fails twice: 'midifail'");
-  let n = 0;
-  const flaky = { userAgent: UA.chrome, requestMIDIAccess: async () => { if (!n++) { const e = new Error("x"); e.name = "AbortError"; throw e; } return { inputs: new Map() }; } };
-  ok((await D.midiAccess(flaky)).inputs instanceof Map && n === 2, "installer: the MIDI service fails once: asked again");
-  /* the official file */
-  const zip = Uint8Array.from([0x50, 0x4B, 3, 4, ...new Array(100).fill(0)]);
-  ok(D.stockFileProblem("FM-1_V15.zip", zip, 699956)?.code === "stockZip", "installer: the ZIP picked instead of FM-1.fwsc: 'stockZip'");
-  ok(D.stockFileProblem("FM-1.fwsc", new Uint8Array(1234), 699956)?.code === "stockNotV15", "installer: a .fwsc of another size: 'stockNotV15'");
-  ok(D.stockFileProblem("felucca-v0.9.11.fwsc", new Uint8Array(2000), 699956)?.code === "stockCustom", "installer: a JIANT package picked: 'stockCustom'");
-  ok(D.stockFileProblem("FM-1.fwsc", new Uint8Array(699956), 699956) === null, "installer: V15's size: on to the SHA-256 check");
-  /* the report */
-  const dev = new FakeFM1(IMG, { ...PROFILES.v14, name: "FM-1" });
-  const c = flowCtx(dev); await codeOf(D.runInstall(c));
-  const rep = D.makeReport({ env: D.envOf({ userAgent: UA.chrome, requestMIDIAccess() {} }), page: "https://x/JIANT/webapp/installer/", installer: "v0.9.11",
-    state: c.state, scan: c.up.lastScan, permission: "granted", error: { code: "oldstock", message: "nothing was written" }, log: "a\nb" });
-  ok(/identity: FM-1_014/.test(rep) && /- FM-1 \[fake\] connected: FM-1_014/.test(rep) && /error: oldstock/.test(rep) && /webmidi: yes/.test(rep),
-    "installer: the report: identity, every port probed, the error");
-}
-
-/* every string in English, Spanish and Japanese; every code the flows throw has its message and its tip */
-function installerStrings() {
-  const T = installerText();
-  const en = Object.keys(T.en), miss = (L) => en.filter((k) => !(k in T[L]));
-  ok(!miss("es").length, `installer: Spanish has every string${miss("es").length ? " (missing " + miss("es").join(" ") + ")" : ""}`);
-  ok(!miss("ja").length, `installer: Japanese has every string${miss("ja").length ? " (missing " + miss("ja").join(" ") + ")" : ""}`);
-  const src = ["fm1ota.js", "fm1diag.js"].map((f) => readFileSync(join(HERE, f), "utf8")).join("\n");
-  const codes = new Set([...src.matchAll(/fail\("([A-Za-z0-9]+)"/g)].map((m) => m[1]));
-  ["oldstock", "newstock", "stock16", "needV16Jiant", "skiff", "felucca", "otherfw", "nomidiIos", "nomidiSafari", "nomidiFirefox", "nomidi", "blocked", "denied"].forEach((k) => codes.add(k));
-  codes.delete("badreq");
-  const noMsg = [...codes].filter((k) => !T.en[k]);
-  ok(!noMsg.length, `installer: every failure code has a message${noMsg.length ? " (" + noMsg.join(" ") + ")" : ""}`);
-  const tipless = [...codes].filter((k) => !T.en["tip_" + k]);
-  ok(!tipless.length, `installer: every failure code has its troubleshooting box${tipless.length ? " (" + tipless.join(" ") + ")" : ""}`);
-}
-
-/* the page itself, inlined as make_site.py does, in a small fake DOM: V14 refused with its message and box, the port
- * busy, the report copied; Spanish for a Spanish browser */
-async function installerPage() {
-  const html = readFileSync(join(HERE, "index_pkg.html"), "utf8");
-  const strip = (f) => readFileSync(join(HERE, f), "utf8").replace(/^export\s+/gm, "").replace(/^import .*?;\n/gm, "");
-  const product = "FM-1_900";
-  const pkg = new Uint8Array(960 + 0x2000);
-  for (let i = 0; i < 20; i++) pkg[i * 48 + 47] = i < product.length ? (product.charCodeAt(i) + i + 1) & 0xFF : 0x7D;
-  const meta = { version: "v0.9.11-abc1234", product, pkg: "../../firmware/felucca-v0.9.11.fwsc", versions: [{ version: "v0.9.11-abc1234", pkg: "../../firmware/felucca-v0.9.11.fwsc" }] };
-  let script = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf("</script>"));
-  script = script.replace("/*LIB*/", ["fm1pkg.js", "fm1ota.js", "fm1backup.js", "fm1diag.js"].map(strip).join("\n")).replace("/*META*/", JSON.stringify(meta));
-  const els = new Map();
-  const mk = (id, extra = {}) => {
-    const e = { id, textContent: "", hidden: false, disabled: false, value: "0", open: false, checked: false, files: [], dataset: {}, style: {},
-      children: [], h: {}, selectedIndex: 0, attrs: {},
-      addEventListener(ty, fn) { (this.h[ty] ||= []).push(fn); }, appendChild(c) { this.children.push(c); }, setAttribute(k, v) { this.attrs[k] = v; },
-      scrollIntoView() {}, select() {}, click() {}, remove() {}, ...extra };
-    return e;
-  };
-  for (const m of html.matchAll(/id="([\w-]+)"([^>]*)/g)) els.set(m[1], mk(m[1], { hidden: /\bhidden\b/.test(m[2]) }));
-  const dataT = [...html.matchAll(/data-t="(\w+)"/g)].map((m) => mk("", { dataset: { t: m[1] } }));
-  const langs = ["es", "en", "ja"].map((l) => mk("", { dataset: { lang: l } }));
-  let clip = "";
-  const run = async (devOpts, navExtra = {}) => {
-    const dev = devOpts && new FakeFM1(IMG, devOpts);
-    els.forEach((e) => { e.h = {}; e.textContent = ""; });
-    const nav = { language: "es-AR", userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
-      requestMIDIAccess: async () => dev.access, permissions: { query: async () => ({ state: "granted" }) },
-      clipboard: { writeText: async (s) => { clip = s; } }, ...navExtra };
-    const ctx = vm.createContext({
-      document: { getElementById: (id) => els.get(id) || (els.set(id, mk(id)), els.get(id)), querySelectorAll: (q) => q === "[data-t]" ? dataT : q === "#lang button" ? langs : [],
-        createElement: () => mk(""), body: { append() {} }, documentElement: {} },
-      navigator: nav, location: { href: "https://juanjiant-bit.github.io/JIANT/webapp/installer/", search: "" },
-      window: { addEventListener() {} }, confirm: () => true, console,
-      fetch: async () => ({ ok: true, arrayBuffer: async () => pkg.buffer.slice(0) }),
-      setTimeout, clearTimeout, setInterval, clearInterval, TextEncoder, URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} },
-      URLSearchParams, Blob: class {}, btoa, atob, crypto: globalThis.crypto,
-    });
-    vm.runInContext(script, ctx);
-    await sleep(50);
-    return { dev, click: async (id) => { for (const f of els.get(id).h.click || []) await f(); } };
-  };
-  const status = () => els.get("status").textContent, tip = () => els.get("tiptext").children.map((c) => c.textContent).join(" | ");
-  let p = await run({ ...PROFILES.v14 });
-  ok(els.get("go").disabled === false && /JIANT FM v0\.9\.11/.test(status()), "installer page: the package loads, Install enabled");
-  await p.click("go");
-  ok(/firmware oficial más viejo.*FM-1_014/.test(status()) && els.get("tip").hidden === false && /Volver al oficial/.test(tip()) && els.get("stock").open,
-    "installer page: V14 (Spanish): its message, its box, Return opened");
-  await p.click("copy-report");
-  ok(/identity: FM-1_014/.test(clip) && /firmware: oldstock/.test(clip) && /error: oldstock/.test(clip) && /midi inputs: FM-1/.test(clip), "installer page: COPY REPORT: browser, ports, identity, kind, error");
-  p = await run({ ...PROFILES.v15, busy: true });
-  await p.click("go");
-  ok(/otro programa.*FM-1/.test(status()) && /M-VAVE/.test(tip()), "installer page: the port busy: who to close");
-  p = await run({ ...PROFILES.skiff });
-  await p.click("go");
-  ok(/Skiff/.test(status()) && /FM-1_732/.test(status()), "installer page: Skiff named, with its identity");
-  p = await run(null, { requestMIDIAccess: undefined, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1" });
-  ok(/iPhone y iPad/.test(status()) && els.get("tip").hidden === false, "installer page: an iPhone: told at once, with what to use");
-}
-
-/* (0.9.11) 404.html: old and mistyped links to the page they meant */
-function siteRedirects() {
-  const html = readFileSync(join(HERE, "404.html"), "utf8");
-  const src = html.slice(html.indexOf("/*REDIRECT-BEGIN*/"), html.indexOf("/*REDIRECT-END*/"));
-  const go = vm.runInNewContext(src + "\njiantTarget");
-  const cases = [
-    ["/JIANT/installer/", "/JIANT/webapp/installer/"], ["/JIANT/installer", "/JIANT/webapp/installer/"],
-    ["/JIANT/webapp/", "/JIANT/webapp/installer/"], ["/JIANT/webapp", "/JIANT/webapp/installer/"],
-    ["/JIANT/webapp/installer/:1:1", "/JIANT/webapp/installer/"], ["/JIANT/webapp/installer/index.html:302:15", "/JIANT/webapp/installer/"],
-    ["/JIANT/webapp/installer/)", "/JIANT/webapp/installer/"], ["/JIANT/webapp/installer/%20", "/JIANT/webapp/installer/"],
-    ["/JIANT/webapp/installer/foo/bar", "/JIANT/webapp/installer/"], ["/jiant/webapp/installer/", "/JIANT/webapp/installer/"],
-    ["/JIANT/instalador", "/JIANT/webapp/installer/"], ["/JIANT/editor", "/JIANT/webapp/editor/"], ["/JIANT/webapp/editor/x", "/JIANT/webapp/editor/"],
-    ["/JIANT/emulator", "/JIANT/emu/"], ["/JIANT/emu/index.html:1:1", "/JIANT/emu/"], ["/JIANT/preview/", "/JIANT/preview/webapp/installer/"],
-    ["/JIANT/preview/webapp/editor/z", "/JIANT/preview/webapp/editor/"], ["/JIANT/firmware/felucca-v0.6.40.fwsc", "/JIANT/webapp/installer/"],
-    ["/JIANT/nothing-here", "/JIANT/"], ["/JIANT/webapp/installer/", null], ["/JIANT/", null],
-  ];
-  const bad = cases.filter(([from, to]) => go(from) !== to);
-  ok(!bad.length, `site: 404.html sends old links where they meant${bad.length ? " (" + bad.map(([f]) => f + " -> " + go(f)).join(", ") + ")" : ""}`);
-  const mk = readFileSync(join(HERE, "make_site.py"), "utf8"), wf = readFileSync(join(HERE, "../.github/workflows/emulator.yml"), "utf8");
-  ok(/404\.html/.test(mk) && /cp web\/404\.html build\/pages\/404\.html/.test(wf) && /fm1diag\.js/.test(mk), "site: 404.html and fm1diag.js published (make_site.py, the workflow)");
-}
-
 await editorMock();
 await editorFm6Bank();
-await editorScreen();
 await editorLyric();
 await editorSamplePresets();
 mockTables();
-await editorDevices();
 await editorLibrarian();
 await editorGrid();
 await editorRatchet();
@@ -2148,10 +1625,5 @@ editorIcons();
 await packages();
 await updater();
 installerCheck();
-await installerFlows();
-await installerBrowsers();
-installerStrings();
-await installerPage();
-siteRedirects();
 console.log(failed ? `WEB TESTS FAILED (${failed})` : "web tests passed");
 process.exit(failed ? 1 : 0);

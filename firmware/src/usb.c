@@ -147,8 +147,15 @@ static struct {
 #define UI_STEP_MAX 650          /* the step's range: +-1 % of 65536 (a host clock far off: the ring re-primes) */
 static uint32_t ui_ring[UI_N] __attribute__((section(".pool")));   /* (2 KiB) */
 static volatile uint32_t ui_w, ui_r;
-static uint32_t ep4rx[UI_MAXF + 2u] __attribute__((aligned(4)));
+#define UI_MAXF_RX 50u           /* (V10.57) frames a packet taken at most: a 48 kHz interface on the host port sends 48 + 1 */
+static uint32_t ep4rx[UI_MAXF_RX + 2u] __attribute__((aligned(4)));
 static volatile uint8_t usb_duplex;                      /* the device presents the audio output too (usb_duplex_switch) */
+static volatile uint8_t uh_aud_on;                       /* (V10.53) USB > HOST: an audio interface's input plays into the
+                                                         * ring, as IN+OUT's host does (usb_host.c uh_poll) */
+static uint8_t uin_r48;                                  /* (V10.57) the host port's interface plays at 48 kHz: the reader's
+                                                         * step from 48,000 / 44,100 (usb_host.c uh_probe) */
+static volatile uint8_t uin_feed;                        /* (V10.53) usb_duplex | uh_aud_on, set where either changes: the
+                                                         * audio ISR tests one byte (its cost as before) */
 static struct {
     volatile uint8_t alt;        /* the output's streaming setting: 1 = the host plays to us */
     uint8_t go;                  /* the reader runs (primed: UI_TARGET frames were in hand) */
@@ -170,6 +177,8 @@ static struct {
 _Static_assert(RS_H >= UAC_FIR_N && (RS_H & (RS_H - 1u)) == 0 && UAC_FIR_N % 4u == 0u, "the history holds a window");
 static struct {
     int16_t l[2u * RS_H], r[2u * RS_H];   /* r right after l (the FIR loop reads both from one pointer) */
+    int16_t bl[2u * RS_H], br[2u * RS_H];   /* (V10.8.60) the same history newest first (br right after bl): phases
+                                             * 80 .. 159 read it forward with phase 159 - p's taps (rs_tab holds 80) */
     uint32_t w;                  /* input frames written */
     uint32_t ph;                 /* the next output's phase, 0..159 (its newest input frame: the next written) */
 #if FELUCCA_UAC_TONE
@@ -179,7 +188,10 @@ static struct {
 /* (0.8.9) all 160 phases in RAM (the pool, built from the 80 in the flash the first time the ring primes at 48 kHz):
  * one forward loop, no flash reads (the table no longer pushes the render's code out of the cache), and core 1 can
  * run it outside the audio ISR, with the flash off */
-static int32_t rs_tab[UAC_FIR_L][UAC_FIR_N] __attribute__((section(".pool")));   /* (15 KiB) */
+static int32_t rs_tab[UAC_FIR_L / 2u][UAC_FIR_N] __attribute__((section(".pool")));   /* (V10.8.60, JIANT BYTE's
+                                                         * devcpu2: 7.5 KiB, the 80 phases: phase 159 - p is phase p
+                                                         * backwards, uac_rs_run reads it so; the other 7.5 KiB the RAM
+                                                         * code's) */
 static uint32_t rs_in[HALF_FRAMES] __attribute__((section(".pool")));            /* a half (CORES 2) or a block, 16-bit L | R */
 static struct {
     uint8_t c1;                  /* this stream resamples on core 1, a half at a time (chosen when it primes) */
@@ -195,6 +207,7 @@ static struct {
 #define UAC_C1_RUN(f) fm1_mc_run(f, 0)
 #define UAC_C1_JOB() fm1_mc_box.job
 #define UAC_C1_DONE(j) fm1_mc_done(j)
+#define UAC_C1_WAIT() fm1_mc_wait()
 #define UAC_C1_TEXT __attribute__((section(".c1_text"), noinline, used))
 #endif
 #ifndef UAC_C1_LIVE              /* one core (host builds, FELUCCA_DUAL_CORE=0): every block resampled at once */
@@ -202,6 +215,7 @@ static struct {
 #define UAC_C1_RUN(f) 0
 #define UAC_C1_JOB() 0u
 #define UAC_C1_DONE(j) 1
+#define UAC_C1_WAIT() 0
 #endif
 #ifndef UAC_C1_TEXT
 #define UAC_C1_TEXT __attribute__((noinline))
@@ -244,6 +258,11 @@ static volatile uint32_t so_w, so_r;
 #define MQ 64u
 static uint32_t midi_in_q[MQ], midi_out_q[MQ];
 static uint32_t midi_in_ms[MQ];
+#ifndef fm1_ticks
+static uint32_t fm1_ticks(void);                     /* (hal/fm1_time.h; the host tests' own) */
+#endif
+static uint32_t midi_out_due[MQ];                     /* (V10.33) the TIMER4 tick a packet goes at (0: at once): the clock's
+                                                         * pulses at their own time, not the render's (ep1_tx holds them) */
 static uint8_t midi_in_source[MQ];                    /* 1 USB, 2 TRS */
 static volatile uint32_t fm1_ms;                    /* also declared by core.h; parser-only host tests */
 static volatile uint32_t mi_w, mi_r, mo_w, mo_r;
@@ -266,23 +285,32 @@ static int midi_enqueue(uint32_t pkt, uint32_t source)
     return 1;
 }
 
-#ifndef USB_MIDI_TAP
-#define USB_MIDI_TAP 0                              /* (studio) the browser build reads what MIDI OUT sends (felucca_web.c) */
+#if FELUCCA_BT
+#include "../bt/bt_midi.h"
+struct bt_oq bt_oq;                                     /* (V10.13) MIDI OUT over Bluetooth too (bt_seg.c takes it) */
 #endif
-static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
+#ifndef USB_MIDI_TAP
+#define USB_MIDI_TAP 0
+#endif
+static void midi_out_event_at(uint32_t pkt, uint32_t due)   /* from the audio ISR; due: fm1_ticks() it goes at, 0 now */
 {
     if ((usb.config || USB_MIDI_TAP) && mo_w - mo_r < MQ) {
         midi_out_q[mo_w % MQ] = pkt;
+        midi_out_due[mo_w % MQ] = due;
         RING_PUBLISH();
         mo_w++;
     }
+#if FELUCCA_BT
+    bt_oq_put_at(&bt_oq, pkt, due);                     /* (V10.13: while a central listens; else nothing) */
+#endif
 }
+static void midi_out_event(uint32_t pkt) { midi_out_event_at(pkt, 0); }
 
 /* ------------------------------------------------------- descriptors --- */
-/* Two functions: audio + MIDI (0 audio control, 1 MIDI streaming, 2 audio streaming with FELUCCA_UAC)
+/* Two functions: audio + MIDI (0 audio control, 1 MIDI streaming; with FELUCCA_UAC 1 audio streaming, 2 MIDI: V10.7.12)
  * and, with FELUCCA_CDC, the CDC-ACM console (communication + data). The endpoints never move:
  * EP1 MIDI, EP2 CDC notify, EP3 CDC data, EP4 audio.
- * bcdDevice: 3.00 MIDI, +0.10 the audio input (+0.20 since 1.1: 44.1 and 48 kHz, FELUCCA_UAC_48K), +0.01 CDC
+ * bcdDevice: 3.00 MIDI (4.xx with FELUCCA_UAC since V10.7.12, MIDI last), +0.10 the audio input (+0.20 since 1.1: 44.1 and 48 kHz, FELUCCA_UAC_48K), +0.01 CDC
  * (+0.02 per FELUCCA_USB_LAYOUT step, so a host never reuses what it learnt about another layout).
  * FELUCCA_USB_LAYOUT, how the CDC build presents itself (#67: macOS 13-15 attach Apple's CDC composite
  * driver to a misc / IAD device that has a CDC function, and their kernel audio driver then never
@@ -304,8 +332,10 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
  * (MediaCategories\{GUID}\Name) under a GUID made of VID, PID and this index only (ksmedia.h
  * INIT_USBAUDIO_PRODUCT_NAME), written the first time it sees the device and never again: every FM-1 that had
  * Felucca (1209:0001, index 2) kept showing "Felucca" in Live / Windows after JIANT's rename. A new index is a new
- * GUID, so the host reads the name again. Index 2 is no longer answered. Rename the product again: move it again. */
-#define USB_STR_PRODUCT 4u
+ * GUID, so the host reads the name again. Index 2 is no longer answered. Rename the product again: move it again.
+ * (2026-10-30) "FM-1" (was "JIANT", index 4): the apps made for the FM-1 (FM1 Swap, Firmware Hub, ...) look for its name,
+ * as Melodee's "Melodee FM-1"; on index 5, so Windows reads it afresh. */
+#define USB_STR_PRODUCT 5u
 #ifndef FELUCCA_USB_PID
 #define FELUCCA_USB_PID 0x0001   /* the update loader is 0x0002 */
 #endif
@@ -327,7 +357,7 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
 #if FELUCCA_UAC
 #define D_AC_CH(a, ch, cfg)                                                                          \
     9, 4, (a), 0, 0, 1, 1, 0, 0,                                                                     \
-    10, 0x24, 1, 0x00, 0x01, 31, 0, 2, (a) + 1, (a) + 2,   /* AC header 1.00: MIDI + audio streaming */ \
+    10, 0x24, 1, 0x00, 0x01, 31, 0, 2, (a) + 1, (a) + 2,   /* AC header 1.00: audio + MIDI streaming */ \
     12, 0x24, 2, 1, 0x03, 0x06, 0, (ch), (cfg), 0x00, 0, 0, /* input terminal 1: line, ch channels */    \
     9, 0x24, 3, 2, 0x01, 0x01, 0, 1, 0,                    /* output terminal 2: USB streaming, from 1 */
 #define D_AC(a) D_AC_CH(a, 2, 0x03)                            /* 2 ch (L R) */
@@ -361,7 +391,7 @@ _Static_assert(UAC_MAXP8 >= (45u + 1u) * 16u && UAC_MAXP10 >= (45u + 1u) * 20u &
 #define UIN_MAXP (UI_MAXF * 4u)
 #define D_AC_DUP_CH(a, ch, cfg)                                                                      \
     9, 4, (a), 0, 0, 1, 1, 0, 0,                                                                     \
-    11, 0x24, 1, 0x00, 0x01, 53, 0, 3, (a) + 1, (a) + 2, (a) + 3,   /* AC header: MIDI, input, output */ \
+    11, 0x24, 1, 0x00, 0x01, 53, 0, 3, (a) + 1, (a) + 2, (a) + 3,   /* AC header: input, output, MIDI */ \
     12, 0x24, 2, 1, 0x03, 0x06, 0, (ch), (cfg), 0x00, 0, 0, /* input terminal 1: line, L R (or the stems) */ \
     9, 0x24, 3, 2, 0x01, 0x01, 0, 1, 0,                    /* output terminal 2: USB streaming, from 1 */ \
     12, 0x24, 2, 3, 0x01, 0x01, 0, 2, 0x03, 0x00, 0, 0,    /* input terminal 3: USB streaming, L R */   \
@@ -389,15 +419,24 @@ _Static_assert(UAC_MAXP8 >= (45u + 1u) * 16u && UAC_MAXP10 >= (45u + 1u) * 20u &
     5, 0x25, 1, 1, 1,                                                                                \
     9, 5, 0x81, 2, 64, 0, 0, 0, 0,                                                                   \
     5, 0x25, 1, 1, 3,
-#define D_AUDIO(a) D_AC(a) D_MIDI((a) + 1) D_AS((a) + 2)   /* audio + MIDI from interface a */
+/* (V10.7.12) the MIDI streaming interface last (Felucca's felucca-bsp cd76d43, Skiff 2.2, Skiff #59 / PR #60): macOS 13-15's
+ * AppleUSBAudio (AUAConfigurationDictionary::parseConfigurationDescriptor) shows no USB audio device while the MIDI
+ * interface sits between the audio control and the audio streaming ones (MIDI still works); Linux and Windows take any
+ * order. 0 audio control, 1 audio streaming (2 the output's, IN+OUT / STEMS+IN), then MIDI; the AC header lists them so,
+ * MIDI last (it stays listed: Linux's snd-usb-audio makes a MIDI port only for a listed one) */
+#if FELUCCA_UAC
+#define D_AUDIO(a) D_AC(a) D_AS((a) + 1) D_MIDI((a) + 2)   /* audio + MIDI from interface a */
+#else
+#define D_AUDIO(a) D_AC(a) D_MIDI((a) + 1)
+#endif
 #define AUD_NIF (2 + FELUCCA_UAC)
 #define AUD_LEN (92 + (63 + FMT_LEN) * FELUCCA_UAC)
 #if FELUCCA_UAC
-#define D_AUDIO8(a) D_AC8(a) D_MIDI((a) + 1) D_AS8((a) + 2)   /* (0.7.1) the stems: 8 channels */
+#define D_AUDIO8(a) D_AC8(a) D_AS8((a) + 1) D_MIDI((a) + 2)   /* (0.7.1) the stems: 8 channels */
 #define AUD_LEN8 (92 + 63 + FMT_LEN8)
-#define D_AUDIO_DUP(a) D_AC_DUP(a) D_MIDI((a) + 1) D_AS((a) + 2) D_AS_OUT((a) + 3)   /* (0.7.5) in + out */
+#define D_AUDIO_DUP(a) D_AC_DUP(a) D_AS((a) + 1) D_AS_OUT((a) + 2) D_MIDI((a) + 3)   /* (0.7.5) in + out */
 #define AUD_LEN_DUP (92 + 63 + FMT_LEN + 22 + 52)
-#define D_AUDIO_STIN(a) D_AC_DUP_CH(a, 10, 0x00) D_MIDI((a) + 1) D_AS10((a) + 2) D_AS_OUT((a) + 3)   /* (0.8.0) */
+#define D_AUDIO_STIN(a) D_AC_DUP_CH(a, 10, 0x00) D_AS10((a) + 1) D_AS_OUT((a) + 2) D_MIDI((a) + 3)   /* (0.8.0) */
 #define AUD_LEN_STIN (92 + 63 + 11 + 22 + 52)
 #endif
 #define D_CDC(c)                                                                                     \
@@ -415,7 +454,7 @@ _Static_assert(UAC_MAXP8 >= (45u + 1u) * 16u && UAC_MAXP10 >= (45u + 1u) * 20u &
 #define BCD_LO(cdc) (0x10 * (FELUCCA_UAC + FELUCCA_UAC_48K) + ((cdc) ? 0x01 + 2 * FELUCCA_USB_LAYOUT : 0))
 #define D_DEV_LO(bcdusb, cls, sub, proto, lo)                                                        \
     18, 1, (bcdusb) & 0xFF, (bcdusb) >> 8, (cls), (sub), (proto), 64, 0x09, 0x12, FELUCCA_USB_PID & 0xFF, \
-    FELUCCA_USB_PID >> 8, (lo), 0x03, 1, USB_STR_PRODUCT, 0, 1
+    FELUCCA_USB_PID >> 8, (lo), 0x03 + FELUCCA_UAC, 1, USB_STR_PRODUCT, 0, 1
 #define D_DEV(bcdusb, cls, sub, proto, cdc) D_DEV_LO(bcdusb, cls, sub, proto, BCD_LO(cdc))
 
 /* without the console (FELUCCA_CDC=0, or usb_cdc_on = 0): class 0, no IAD, as a plain USB-MIDI / audio device */
@@ -484,21 +523,15 @@ static uint8_t usb_cdc_on = FELUCCA_CDC_DEFAULT != 0;      /* the console is pre
 #define USB_CDC_ON 0
 #define AUD_IF 0u
 #endif
-#define UAC_AS_IF (AUD_IF + 2u)
+#define UAC_AS_IF (AUD_IF + 1u)                           /* (V10.7.12: MIDI last) */
 static const uint8_t STR0[4] = {4, 3, 0x09, 0x04};
 static const uint8_t STR1[] = {22, 3, 'J', 0, 'u', 0, 'a', 0, 'n', 0, ' ', 0, 'J', 0, 'i', 0, 'a', 0, 'n', 0, 't', 0};   /* (0.7.0) the names JIANT's; the editor and the installer match /jiant|felucca/ */
 /* the product (USB_STR_PRODUCT): Windows names the MIDI port after it, macOS the device and its port; no interface
  * or jack has a name of its own (iInterface / iJack 0). 0.7.0..0.9.11: "JIANT FM" (index 2); Felucca: "Felucca" */
-#if BOARD_SMK37 && defined FELUCCA_LOADER   /* (SMK-37, after Melodee's usb.c) the device never reports as an FM-1's */
-static const uint8_t STR_PROD[] = {34, 3, 'J', 0, 'I', 0, 'A', 0, 'N', 0, 'T', 0, ' ', 0, 'S', 0, 'M', 0, 'K', 0, ' ', 0,
-                                   'U', 0, 'p', 0, 'd', 0, 'a', 0, 't', 0, 'e', 0};
-#elif BOARD_SMK37
-static const uint8_t STR_PROD[] = {26, 3, 'J', 0, 'I', 0, 'A', 0, 'N', 0, 'T', 0, ' ', 0, 'S', 0, 'M', 0, 'K', 0, '-', 0,
-                                   '3', 0, '7', 0};
-#elif defined FELUCCA_LOADER
-static const uint8_t STR_PROD[] = {26, 3, 'J', 0, 'I', 0, 'A', 0, 'N', 0, 'T', 0, ' ', 0, 'U', 0, 'p', 0, 'd', 0, 'a', 0, 't', 0, 'e', 0};
+#ifdef FELUCCA_LOADER
+static const uint8_t STR_PROD[] = {24, 3, 'F', 0, 'M', 0, '-', 0, '1', 0, ' ', 0, 'U', 0, 'p', 0, 'd', 0, 'a', 0, 't', 0, 'e', 0};
 #else
-static const uint8_t STR_PROD[] = {12, 3, 'J', 0, 'I', 0, 'A', 0, 'N', 0, 'T', 0};
+static const uint8_t STR_PROD[] = {10, 3, 'F', 0, 'M', 0, '-', 0, '1', 0};
 #endif
 
 static int get_desc(uint32_t wvalue, const uint8_t **d, uint16_t *l)
@@ -1142,8 +1175,11 @@ static void ep1_tx(void)
 #else
     while (mo_r != mo_w && n < 64u) {
 #endif
-        uint32_t pkt;
+        uint32_t pkt, due;
         RING_PUBLISH();                                 /* the audio ISR (producer) can preempt us: */
+        due = midi_out_due[mo_r % MQ];                  /* (V10.33) not its time yet: it and what follows wait */
+        if (due && (int32_t)(fm1_ticks() - due) < 0)
+            break;
         pkt = midi_out_q[mo_r % MQ];                    /* slot read strictly between the index checks */
         ep1tx[n] = (uint8_t)pkt;
         ep1tx[n + 1] = (uint8_t)(pkt >> 8);
@@ -1214,19 +1250,21 @@ static void uac_rs_init(void)                           /* the resampler from si
 {
     uint32_t i, p;
     for (i = 0; i < 2u * RS_H; i++)
-        rs.l[i] = rs.r[i] = 0;
+        rs.l[i] = rs.r[i] = rs.bl[i] = rs.br[i] = 0;
     rs.w = rs.ph = 0;
     if (rs_tab[0][UAC_FIR_N / 2u - 1u])                 /* (the pool is zeroed at boot) */
         return;
     for (i = 0; i < UAC_FIR_N; i++) {                   /* each tap along the phases: its differences summed back */
-        int32_t x = UAC_FIR0[0][i], a = UAC_FIR0[1][i], b = UAC_FIR0[2][i];
+        int32_t x = UAC_FIR0[0][i], a = UAC_FIR0[1][i], b = UAC_FIR0[2][i], c = UAC_FIR3S[i];
         for (p = 0; p < UAC_FIR_L / 2u; p++) {
-            rs_tab[p][i] = x;
-            rs_tab[UAC_FIR_L - 1u - p][UAC_FIR_N - 1u - i] = x;   /* (phase 159 - p: phase p backwards) */
+            rs_tab[p][i] = x;                           /* (phase 159 - p: phase p backwards, read so) */
             x += a;
             a += b;
-            if (p < UAC_FIR_L / 2u - 3u)
-                b += UAC_FIR3[i][p];
+            if (p < UAC_FIR_L / 2u - 3u) {
+                b += c;                                 /* (V10.6k: the third differences summed back from the fourth) */
+                if (p < UAC_FIR_L / 2u - 4u)
+                    c += UAC_FIR4[i][p];
+            }
         }
     }
 }
@@ -1296,32 +1334,35 @@ static inline int32_t uac_s16(int32_t v)
  * at it, phase ph's taps (rs_tab), Q30 into 64-bit sums, four taps a pass. Returns the frames written. (0.8.9) In RAM
  * and calling nothing: core 1 runs it outside the audio ISR (uac_rs_job), core 0 with one core; bit for bit the
  * resampler of 0.7 .. 0.8.8 */
+/* (0.9.9-stab) two taps' products, out of line in RAM beside it (core.h mul64: the pi32v2 fault beside 16-bit loads; the
+ * FIR's history is int16 and its taps Q30, so 32-bit products cannot do). The same sums bit for bit (uac_test) */
+static UAC_C1_TEXT int64_t uac_mac2(int32_t c0, int32_t x0, int32_t c1, int32_t x1) { return (int64_t)c0 * x0 + (int64_t)c1 * x1; }
 static UAC_C1_TEXT uint32_t uac_rs_run(const uint32_t *in, uint32_t n, uint32_t w)
 {
     uint32_t i, j, k = 0, h = rs.w, ph = rs.ph;
     if (ph >= UAC_FIR_L)                                /* (core 1 may misread a word: never past the table) */
         ph = 0;
     for (i = 0; i < n; i++) {
-        uint32_t f = in[i], s = h & (RS_H - 1u);
+        uint32_t f = in[i], s = h & (RS_H - 1u), qn = RS_H - 1u - s;
         rs.l[s] = rs.l[s + RS_H] = (int16_t)f;
         rs.r[s] = rs.r[s + RS_H] = (int16_t)(f >> 16);
+        rs.bl[qn] = rs.bl[qn + RS_H] = (int16_t)f;      /* (V10.8.60: newest first from qn) */
+        rs.br[qn] = rs.br[qn + RS_H] = (int16_t)(f >> 16);
         h++;
         s = (h - UAC_FIR_N) & (RS_H - 1u);              /* the window: oldest .. this frame */
         do {
-            const int16_t *x = &rs.l[s];                /* R: x[2 * RS_H] */
-            const int32_t *c = rs_tab[ph];
+            int b = ph >= UAC_FIR_L / 2u;               /* (V10.8.60) 80 .. 159: 159 - ph's taps on the history newest
+                                                         * first (the same products, the same sums) */
+            const int16_t *x = b ? &rs.bl[qn] : &rs.l[s];   /* R: x[2 * RS_H] */
+            const int32_t *c = rs_tab[b ? UAC_FIR_L - 1u - ph : ph];
             int64_t al = 0, ar = 0;
             int32_t yl, yr;
             for (j = UAC_FIR_N / 4u; j; j--, x += 4, c += 4) {
                 int32_t c0 = c[0], c1 = c[1], c2 = c[2], c3 = c[3];
-                al += (int64_t)c0 * x[0];
-                ar += (int64_t)c0 * x[2u * RS_H];
-                al += (int64_t)c1 * x[1];
-                ar += (int64_t)c1 * x[2u * RS_H + 1u];
-                al += (int64_t)c2 * x[2];
-                ar += (int64_t)c2 * x[2u * RS_H + 2u];
-                al += (int64_t)c3 * x[3];
-                ar += (int64_t)c3 * x[2u * RS_H + 3u];
+                al += uac_mac2(c0, x[0], c1, x[1]);
+                ar += uac_mac2(c0, x[2u * RS_H], c1, x[2u * RS_H + 1u]);
+                al += uac_mac2(c2, x[2], c3, x[3]);
+                ar += uac_mac2(c2, x[2u * RS_H + 2u], c3, x[2u * RS_H + 3u]);
             }
             yl = (int32_t)((al + (1 << (UAC_FIR_Q - 1))) >> UAC_FIR_Q);
             yr = (int32_t)((ar + (1 << (UAC_FIR_Q - 1))) >> UAC_FIR_Q);
@@ -1350,19 +1391,25 @@ static UAC_C1_TEXT void uac_rs_job(uint32_t a)          /* core 1: the half core
     (void)a;
     rq.k = uac_rs_run(rs_in, n <= HALF_FRAMES ? n : 0u, rq.w0);
 }
-/* core 1's half into the ring (its frames are written: only the index moves), if it is done. lost = 1 (a block of the
- * next half: mix_block has waited for core 1's job, queued behind this one): not done is core 1 given up mid-job: the
- * half dropped, the ring primed again */
-static void uac_collect(int lost)
+/* Publish core 1's half only after completion. The mix can skip its job (silent parts / buses), so its wait is not
+ * guaranteed. Before reusing rs_in, wait here if necessary; only a stopped core can relinquish an unfinished half. */
+static void uac_collect(int wait)
 {
-    uint32_t k = rq.k;
+    uint32_t k;
     if (!rq.busy)
         return;
+    if (!UAC_C1_DONE(rq.job) && UAC_C1_LIVE()) {
+        if (!wait)
+            return;
+        (void)UAC_C1_WAIT();                            /* bounded, stops core 1 on a fault / timeout (fm1_multicore.h) */
+        if (!UAC_C1_DONE(rq.job) && UAC_C1_LIVE())
+            return;                                    /* keep ownership if a backend did not finish or stop it */
+    }
     if (!UAC_C1_DONE(rq.job)) {
-        if (lost)
-            rq.busy = uac.go = 0;
+        rq.busy = uac.go = 0;                           /* core 1 stopped: the partial half is discarded */
         return;
     }
+    k = rq.k;                                          /* after DONE's publication barrier, never before it */
     rq.busy = 0;
     if (k <= UA_REND48 + 1u) {                          /* (a wrong word from core 1: the half dropped) */
         RING_PUBLISH();
@@ -1375,8 +1422,8 @@ static __attribute__((noinline)) void uac_tap48(const int32_t *out, uint32_t n)
 {
     uint32_t i, *d;
     if (rq.c1) {
-        uac_collect(1);                                 /* (done: mix_block waited for its job queued behind it) */
-        if (rq.nin + n > HALF_FRAMES)
+        uac_collect(1);                                 /* the mix may have skipped its core-1 job and wait */
+        if (rq.busy || !uac.go || rq.nin + n > HALF_FRAMES)
             return;
         d = &rs_in[rq.nin];
         rq.nin += n;
@@ -1464,21 +1511,28 @@ static __attribute__((noinline)) void uac_tap(const int32_t *out, uint32_t n)   
  * reference the host finds its latency against) */
 static __attribute__((noinline)) void uac_tap8(uint32_t n)
 {
-    uint32_t w = ua_w, i, k;
+    /* USB mode changes stop/re-enumerate the stream outside the audio IRQ.
+     * Snapshot it once: UA_FW reads volatile fx_stems, not a loop constant.
+     * Walk slots rather than recomputing the 409-frame modulo for each sample. */
+    uint32_t w = ua_w, i, k, fw = UA_FW;
+    uint32_t nf = fw == 5u ? UA_NF10 : UA_N;
+    uint32_t slot = fw == 5u ? w % UA_NF10 : w & (UA_N - 1u);
     if (!uac.feed)
         return;
-    if (UA_NF - (w - ua_r) < n) {
+    if (nf - (w - ua_r) < n) {
         uac.overruns++;
         return;
     }
     for (i = 0; i < n; i++) {
-        uint32_t *f = &ua_ring[ua_slot(w + i) * UA_FW];
+        if ((uint32_t)(w + i) == 0u) slot = 0;          /* preserve the free-running index's uint32 wrap */
+        uint32_t *f = &ua_ring[slot * fw];
         for (k = 0; k < 3u; k++)
             f[k] = (uint32_t)(uint16_t)uac_s16(stem_buf[2u * k][i]) | (uint32_t)(uint16_t)uac_s16(stem_buf[2u * k + 1u][i]) << 16;
         f[3] = (uint32_t)(uint16_t)uac_s16(stem_fx[0][i]) | (uint32_t)(uint16_t)uac_s16(stem_fx[1][i]) << 16;
-        if (UA_FW == 5u)
+        if (fw == 5u)
             f[4] = (uint32_t)(uint16_t)uac_s16(stem_buf[6][i]) |
                    (uint32_t)(uint16_t)(uin_on ? (int16_t)((uin_l[i] + uin_r[i]) >> 1) : 0) << 16;
+        if (++slot == nf) slot = 0;
     }
     RING_PUBLISH();
     ua_w = w + n;
@@ -1492,8 +1546,11 @@ static __attribute__((noinline)) void uac_tap8(uint32_t n)
 static __attribute__((noinline)) void uac_squeeze(uint32_t *d, uint32_t r, uint32_t n)
 {
     uint32_t i, j, fw = UA_FW, st = (16384u << 8) / (n + 1u), q = st;
+    uint32_t nf = fw == 5u ? UA_NF10 : UA_N;
+    uint32_t slot = fw == 5u ? r % UA_NF10 : r & (UA_N - 1u);
     for (i = 0; i < n; i++, q += st) {
-        const uint32_t *a = &ua_ring[ua_slot(r + i) * fw], *b = &ua_ring[ua_slot(r + i + 1u) * fw];
+        uint32_t next = (uint32_t)(r + i + 1u) == 0u || slot + 1u == nf ? 0u : slot + 1u;
+        const uint32_t *a = &ua_ring[slot * fw], *b = &ua_ring[next * fw];
         int32_t w = (int32_t)(q >> 8);                  /* (i + 1) / (n + 1), Q14 */
         for (j = 0; j < fw; j++) {
             int32_t al = (int16_t)a[j], ah = (int16_t)(a[j] >> 16);
@@ -1501,6 +1558,7 @@ static __attribute__((noinline)) void uac_squeeze(uint32_t *d, uint32_t r, uint3
             int32_t h = ah + ((((int32_t)(int16_t)(b[j] >> 16) - ah) * w + 8192) >> 14);
             d[i * fw + j] = (uint32_t)(uint16_t)l | (uint32_t)(uint16_t)h << 16;
         }
+        slot = next;
     }
 }
 
@@ -1508,7 +1566,8 @@ static __attribute__((noinline)) void uac_squeeze(uint32_t *d, uint32_t r, uint3
  * primed, silence. An empty ring repeats the last frame. Returns the frame count. */
 static uint32_t uac_packet(uint32_t *d)
 {
-    uint32_t n = 44u, r, fill, k, i, pad = UA_FW > 1u ? UA_PAD_STEMS : 0u, lo = UA_LO + pad, hi = UA_HI + pad;
+    uint32_t fw = UA_FW, n = 44u, r, fill, k, i;
+    uint32_t pad = fw > 1u ? UA_PAD_STEMS : 0u, lo = UA_LO + pad, hi = UA_HI + pad;
 #if FELUCCA_UAC_48K
     if (uac.r48) {                                      /* 48 frames a ms, no pattern */
         n = 48u;
@@ -1524,7 +1583,7 @@ static uint32_t uac_packet(uint32_t *d)
         }
     }
     if (!uac.go || uac.ring48 != uac.r48) {             /* not primed (at this rate) yet */
-        for (i = 0; i < n * UA_FW; i++)
+        for (i = 0; i < n * fw; i++)
             d[i] = 0;
         return n;
     }
@@ -1546,16 +1605,20 @@ static uint32_t uac_packet(uint32_t *d)
         ua_r = r + n + 1u;
         uac.pkts++;
         uac.frames += n;
-        for (i = 0; i < UA_FW; i++)
-            uac.last[i] = d[(n - 1u) * UA_FW + i];
+        for (i = 0; i < fw; i++)
+            uac.last[i] = d[(n - 1u) * fw + i];
         return n;
     }
     k = fill < n ? fill : n;
     {
-        uint32_t fw = UA_FW, j;
-        for (i = 0; i < k; i++)
+        uint32_t j, nf = fw == 5u ? UA_NF10 : UA_N;
+        uint32_t slot = fw == 5u ? r % UA_NF10 : r & (UA_N - 1u);
+        for (i = 0; i < k; i++) {
+            if ((uint32_t)(r + i) == 0u) slot = 0;
             for (j = 0; j < fw; j++)
-                d[i * fw + j] = ua_ring[ua_slot(r + i) * fw + j];
+                d[i * fw + j] = ua_ring[slot * fw + j];
+            if (++slot == nf) slot = 0;
+        }
         if (k < n) {
             uac.underruns++;
             uac.owe += n - k;
@@ -1611,10 +1674,10 @@ static __attribute__((noinline)) void ep4_tx(void)
         uac.stalls++;
     }
 }
-/* (0.9.12) a packet just queued is on its way: TxPktRdy stays set until the next IN token has taken it, >= ~0.9 ms
- * after the fill (the token after the one that took the last, then its time on the wire), so the first UAC_SKIP ticks
- * after a fill are not polled (their wait still counted): ~4 SIE round trips a ms instead of ~20, inside the render
- * too (TIMER5 nests in it) */
+/* (p1, main 0.9.12) a packet just queued is on its way: TxPktRdy stays set until the next IN token has taken it, >= ~0.9
+ * ms after the fill (the token after the one that took the last, then its time on the wire), so the first UAC_SKIP
+ * ticks after a fill are not polled (their wait still counted): ~4 SIE round trips a ms instead of ~10, inside the
+ * render too (TIMER5 nests in it) */
 #define UAC_SKIP 6u
 static inline void uac_service(void)                   /* (inline: the guard alone in the tick, nothing pushed) */
 {
@@ -1631,10 +1694,10 @@ static inline void uac_service(void)                   /* (inline: the guard alo
 static __attribute__((noinline)) void uin_take(const uint32_t *p, uint32_t n)   /* (not in the TIMER5 body: its copy loop) */
 {
     uint32_t w = ui_w, i, f = n / 4u;
-    if ((n & 3u) || f > UI_MAXF) {
+    if ((n & 3u) || f > UI_MAXF_RX) {
         uin.bad++;
-        if (f > UI_MAXF)
-            f = UI_MAXF;
+        if (f > UI_MAXF_RX)
+            f = UI_MAXF_RX;
     }
     if (UI_N - (w - ui_r) < f) {
         uin.overruns++;
@@ -1672,8 +1735,8 @@ static __attribute__((noinline)) void uin_rx(void)
 static __attribute__((noinline)) void uac_in_fill(uint32_t n)
 {
     uint32_t r = ui_r, fill = ui_w - r, i, need, ph = uin.ph;
-    int32_t step = uin.step, g = uin.g;
-    if (!uin.alt || !usb.config) {
+    int32_t step = uin.step, g = uin.g, base = uh_aud_on && uin_r48 ? 71331 : 65536;   /* (V10.57: 48 kHz in, 65536 x 48 / 44.1) */
+    if (!uh_aud_on && (!uin.alt || !usb.config)) {     /* (V10.53: or an audio interface on the host port) */
         uin.go = 0;
         uin_on = 0;
         return;
@@ -1692,7 +1755,7 @@ static __attribute__((noinline)) void uac_in_fill(uint32_t n)
         }
         uin.go = 1;
         ph = 0;
-        step = 65536;
+        step = base;
         g = 0;
         uin.fs = (int32_t)fill << 8;
     }
@@ -1712,9 +1775,14 @@ static __attribute__((noinline)) void uac_in_fill(uint32_t n)
         return;
     }
     for (i = 0; i < n; i++) {
-        uint32_t a = ui_ring[r & (UI_N - 1u)], b = ui_ring[(r + 1u) & (UI_N - 1u)], f = ph & 0xFFFFu;
+        uint32_t a = ui_ring[r & (UI_N - 1u)], b = ui_ring[(r + 1u) & (UI_N - 1u)], f = ph >> 1;
         int32_t al = (int16_t)a, ar = (int16_t)(a >> 16), bl = (int16_t)b, br = (int16_t)(b >> 16);
-        int32_t l = al + (((bl - al) * (int32_t)f) >> 16), rr = ar + (((br - ar) * (int32_t)f) >> 16);
+        /* Full-scale neighbours differ by up to 65535: multiplying by Q16 f
+         * overflows signed 32-bit above half phase, producing a 65536-LSB jump.
+         * Q15 phase keeps both products in int32, with < 2 LSB interpolation error
+         * and no 64-bit multiplies in the audio ISR. */
+        /* ph is kept in 0..65535 at every iteration; f is its Q15 fraction. */
+        int32_t l = al + (((bl - al) * (int32_t)f) >> 15), rr = ar + (((br - ar) * (int32_t)f) >> 15);
         if (g < 32767)
             g = g + 1024 < 32767 ? g + 1024 : 32767;    /* (a fade in over ~32 frames) */
         uin_l[i] = (l * g) >> 15;
@@ -1731,7 +1799,7 @@ static __attribute__((noinline)) void uac_in_fill(uint32_t n)
     uin.fs += (((int32_t)fill << 8) - uin.fs) >> 7;     /* (a block a ~0.7 ms: ~90 ms; the packets' saw tooth averaged) */
     {
         int32_t e = (uin.fs >> 8) - (int32_t)UI_TARGET;   /* more in hand than wanted: read faster */
-        step = 65536 + (e > UI_STEP_MAX ? UI_STEP_MAX : e < -UI_STEP_MAX ? -UI_STEP_MAX : e);
+        step = base + (e > UI_STEP_MAX ? UI_STEP_MAX : e < -UI_STEP_MAX ? -UI_STEP_MAX : e);
     }
     uin.ph = ph;
     uin.step = step;
@@ -1742,9 +1810,20 @@ static __attribute__((noinline)) void uac_in_fill(uint32_t n)
 #endif
 #endif
 
+#ifndef FELUCCA_USB_HOST
+#define FELUCCA_USB_HOST 0                              /* (the host tests: no host mode) */
+#endif
+#include "usb_host.c"                                   /* (V10.41) FELUCCA_USB_HOST: the port as a MIDI host (USB > HOST) */
+
 static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
 {
     uint32_t iu, it, ir;
+#if FELUCCA_USB_HOST
+    if (uh.run) {                                       /* a host: one IN endpoint, nothing of the device side */
+        uh_poll();
+        return;
+    }
+#endif
     if (!usb.up)
         return;
     if (fm1_usb_sof_take()) {                           /* SOF pending: NOT a reliable "host is there" */
@@ -1873,6 +1952,10 @@ static int usb_retry_due(uint32_t now_ms)              /* (apart: the host tests
     }
     if (usb.up || usb.detached || now_ms - t < 1000u)
         return 0;
+#if FELUCCA_USB_HOST
+    if (uh.on)                                          /* (the port is a host: uh_task's) */
+        return 0;
+#endif
     t = now_ms;
     return 1;
 }
@@ -1895,6 +1978,10 @@ static void usb_detach(void)
  * apply (the console off, the stems on) drop it once: the second finds it off */
 static __attribute__((unused)) void usb_replug(void)
 {
+#if FELUCCA_USB_HOST
+    if (uh.on)                                          /* (a device setting while a host: applied when HOST is off) */
+        return;
+#endif
     if (usb.up) {
         usb.up = 0;                                     /* usb_poll (TIMER5) stops before the SIE goes */
         RING_PUBLISH();
@@ -1942,5 +2029,7 @@ static __attribute__((unused)) void usb_duplex_switch(uint32_t on)
     uin.alt = 0;
     uin.gen++;
     usb_duplex = (uint8_t)on;
+    uin_feed = (uint8_t)(on | uh_aud_on);
 }
 #endif
+

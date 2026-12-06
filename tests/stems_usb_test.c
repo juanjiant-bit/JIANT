@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (0.9.8) MENU > USB STEMS / STEMS+IN over minutes: src/usb.c's 8- and 10-channel stream (uac_render_start, uac_tap8,
  * uac_packet) in the audio ISR's order against a simulated FM-1 and a host that reads it as the JIANT Stems app does
@@ -29,16 +28,18 @@
 #include <stdlib.h>
 #include <string.h>
 #ifndef HALF_FRAMES
-#error "-DHALF_FRAMES=n (src/core.h; run_tests.sh passes it)"
+#error "build with -DHALF_FRAMES= the value in firmware/src/core.h (as tests/run_tests.sh does)"
 #endif
-#define RING_PUBLISH() __asm__ volatile("" ::: "memory")
-#define FELUCCA_OTA 0
+#define FELUCCA_UAC 1                                   /* the firmware's USB audio and serial in, no OTA */
 #define FELUCCA_CDC 1
-#define FELUCCA_UAC 1
+#define FELUCCA_OTA 0
+#define RING_PUBLISH() __asm__ volatile("" ::: "memory") /* (one process: a compiler barrier is the ring's fence) */
 static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #pragma GCC diagnostic ignored "-Wint-to-pointer-cast"
-static uint8_t t_stems;                                  /* fx.c's fx_stems: 1 the 8 channels, 2 the 10 */
+static volatile uint8_t t_stems;                         /* match fx.c: the render must read the current USB mode */
+#ifndef UAC_STEMS
 #define UAC_STEMS() t_stems
+#endif
 #define UAC_STEMS_SRC 1
 static int32_t stem_buf[7][32], stem_fx[2][32];
 static int32_t uin_l[64], uin_r[64];
@@ -47,11 +48,8 @@ static volatile uint8_t uin_on;
 #include "../firmware/src/usb.c"
 
 static int fails;
-static void check(const char *what, int ok)
-{
-    printf("%-112s %s\n", what, ok ? "ok" : "FAIL");
-    fails += !ok;
-}
+#include "jiant_test_util.h"
+static void check(const char *what, int ok) { fails += jt_verdict("", 112, what, ok, NULL); }
 static uint32_t lcg = 0x13579BDu;
 static double rnd(void) { lcg = lcg * 1664525u + 1013904223u; return (lcg >> 8) / 16777216.0; }
 
@@ -279,7 +277,7 @@ static void reset(uint32_t ch, double ppm, uint32_t maxp)
     nch = ch;
     t_stems = ch == 10u ? 2u : 1u;
     usb_stems = 1;
-    usb_duplex = ch == 10u;
+    usb_duplex = ch == 10u; uin_feed = usb_duplex;
     usb.config = 1;
     uac_rate_set(44100);
     uac_stream(1);

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+ * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* FM-1 SPI NOR at runtime: erase / program / read. Used only when
  * FELUCCA_FLASH is 1.
  *
@@ -35,11 +36,6 @@ static inline void *fl_far(void *p) { void *volatile q = p; return q; }
 #define T4_CNT          REG32(0x10804u)            /* TIMER4, 24 MHz free-running */
 
 #define FL_XIP(off)     FM1_XIP(off)              /* fm1_xip.h */
-#if BOARD_SMK37
-/* (SMK-37) the SMK's map, its windows and its guards (FL_STORE_OK, FL_RANGE_OK, FL_PROTECTED, FL_GUARD) */
-#include "fm1_flash_map.h"
-#else
-#define FL_PLAIN_LO     0x00093000u                /* the plain XIP window: from the app area's end */
 #define FL_DATA_LO      0x00097000u                /* Felucca main store */
 #define FL_DATA_HI      0x000E0000u
 #define FL_GLOB_LO      0x000FC000u                /* Felucca superblock / globals */
@@ -50,20 +46,35 @@ static inline void *fl_far(void *p) { void *volatile q = p; return q; }
 #define FL_AUTO_HI      0x000E7000u                /* the OTA staging */
 #define FL_VBANK_LO     0x000E7000u                /* (JIANT 0.6.11, Felucca 1.4.1) the FM6 voice bank (fm6_vbank.c), */
 #define FL_VBANK_HI     0x000E8000u                /* the sector above (below the stock OTA's VM backup, 0xE8000) */
+/* (V10.11) 0xE8000..0xE9FFF the stock firmware's VM (the radio's RF trims, its BT address: kept, never written);
+ * 0xEA000..0xFBFFF (72 KiB) reserved for the Bluetooth segment (docs/BLE_FEASIBILITY.md: the BLE stack linked with
+ * JIANT, run from flash there). Nothing of the app writes either: they are outside FL_RANGE_OK below */
+#define FL_EXT_LO       0x000EA000u
+#define FL_EXT_HI       0x000FC000u
+/* (seg2) 0xC8000..0xCFFFF (32 KiB, the first half of the old songs 7-8 / drum sample bank reserve): the second code
+ * segment (src/seg2.c, app.ld C2SEG), cold main-loop code run in place through the plain window as the Bluetooth
+ * segment is; written only by the update loader (firmware/loader). The app never erases or programs it: it is cut out
+ * of FL_STORE_OK below. 0xD0000..0xD7FFF: the user wavetables (src/editor_wt.c, storage.c OBJ_WTDIR) */
+#define FL_SEG2_LO      0x000C8000u
+#define FL_SEG2_HI      0x000D0000u
 /* [off, off + n) inside [lo, hi), without wrapping: off + n can overflow, and
  * the 1 MiB part ignores the high address bits, so a wrapped range lands low. */
 #define FL_IN(off, n, lo, hi) ((uint32_t)(off) >= (lo) && (uint32_t)(off) <= (hi) && \
                                (uint32_t)(n) <= (hi) - (uint32_t)(off))
 /* Felucca's own store (projects, songs; settings; the autosave) */
-#define FL_STORE_OK(off, n) (FL_IN(off, n, FL_DATA_LO, FL_DATA_HI) || FL_IN(off, n, FL_GLOB_LO, FL_GLOB_HI) || \
-                             FL_IN(off, n, FL_AUTO_LO, FL_VBANK_HI))   /* (the autosave and the FM6 voice bank) */
+#define FL_STORE_OK(off, n) (FL_IN(off, n, FL_DATA_LO, FL_SEG2_LO) || FL_IN(off, n, FL_SEG2_HI, FL_DATA_HI) || \
+                             FL_IN(off, n, FL_GLOB_LO, FL_GLOB_HI) || \
+                             FL_IN(off, n, FL_AUTO_LO, FL_VBANK_HI))   /* (the autosave and the FM6 voice bank; seg2:
+                                                         * the store but the second code segment, FL_SEG2_*) */
 /* Where the RAM driver may erase / program. The app build allows only its own
  * data regions; the update loader (firmware/loader) defines its own window. */
 #ifndef FL_RANGE_OK
 #define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_IN(off, n, FL_OTA_LO, FL_OTA_HI))
+/* (seg2) the app can never erase or program its second code segment, nor a range across its edges */
+_Static_assert(!FL_RANGE_OK(FL_SEG2_LO, 1u) && !FL_RANGE_OK(FL_SEG2_HI - 1u, 1u) && !FL_RANGE_OK(FL_SEG2_LO - 0x1000u, 0x2000u) &&
+               !FL_RANGE_OK(FL_SEG2_HI - 0x1000u, 0x2000u) && FL_RANGE_OK(FL_SEG2_LO - 0x1000u, 0x1000u) &&
+               FL_RANGE_OK(FL_SEG2_HI, 0x1000u), "the app's flash window must leave out the second code segment");
 #endif
-#define FL_GUARD(off, n) FL_RANGE_OK(off, n)       /* (the SMK's adds FL_PROTECTED: fm1_flash_map.h) */
-#endif /* BOARD_SMK37 */
 
 typedef struct { uint32_t sfc_con, spi_con; } fl_saved_t;
 
@@ -155,7 +166,7 @@ RAMINL int fl_wait_ready(uint32_t max_us, uint32_t *took_us)
 
 /* ---- entry points: IRQs OFF, args/buffers in RAM ---- */
 
-static RAMFN uint32_t fl_jedec_ram(void)                 /* expect 0x856014 */
+static RAMFN uint32_t fl_jedec_ram(void)                 /* 0x856014 (Puya) or 0xB36014 (late 2026 units) */
 {
     fl_saved_t s; uint32_t id;
     if (fl_enter(&s)) return 0;
@@ -178,7 +189,7 @@ static RAMFN uint32_t fl_status_ram(void)                /* SR1 | SR2 << 8 */
 static RAMFN int fl_erase4k_ram(uint32_t off, uint32_t *took_us)
 {
     fl_saved_t s; int rc;
-    if (!FL_GUARD(off, 0x1000u) || (off & 0xFFFu))
+    if (!FL_RANGE_OK(off, 0x1000u) || (off & 0xFFFu))
         return -1;
     if (fl_enter(&s)) return -2;
     fl_wren();
@@ -195,7 +206,7 @@ static RAMFN int fl_erase4k_ram(uint32_t off, uint32_t *took_us)
 static RAMFN int fl_prog_ram(uint32_t off, const uint8_t *src, uint32_t n, uint32_t *took_us)
 {
     fl_saved_t s; int rc; uint32_t i;
-    if (!FL_GUARD(off, n) ||
+    if (!FL_RANGE_OK(off, n) ||
         n == 0 || n > 256u || ((off & 0xFFu) + n) > 256u) return -1;    /* one page, no wrap */
     if (fl_enter(&s)) return -2;
     fl_wren();
@@ -229,16 +240,16 @@ static RAMFN int fl_read_ram(uint32_t off, uint8_t *dst, uint32_t n)   /* 0x0B f
 static void fl_plain_window_init(void)
 {
     SFCENC_CON &= (uint8_t)~2u;
-    SFCENC_UNENC_L = FL_XIP(FL_PLAIN_LO);         /* 0x0208F000 (the SMK's: 0x02099000) */
+    SFCENC_UNENC_L = FL_XIP(0x93000u);            /* 0x0208F000 */
     SFCENC_UNENC_H = 0x07FFFFFFu;
     SFCENC_CON |= 2u;
     __asm__ volatile("cli" ::: "memory");
-    fl_inval(FL_PLAIN_LO, 0x100000u - FL_PLAIN_LO);   /* drop any decrypted lines */
+    fl_inval(0x93000u, 0x100000u - 0x93000u);     /* drop any decrypted lines */
     __asm__ volatile("csync\n\tsti" ::: "memory");
 }
 
 #ifndef FL_PARK
-#define FL_PARK()                                 /* (0.9.12) the app: the second core out of its work (fm1_mc_park) */
+#define FL_PARK()                                 /* (0.9.9-stab) the app: the second core out of its work (fm1_mc_park) */
 #endif
 static inline uint32_t irq_save(void) { __asm__ volatile("cli" ::: "memory"); FL_PARK(); return 0; }
 static inline void irq_restore(uint32_t f) { (void)f; __asm__ volatile("csync\n\tsti" ::: "memory"); }

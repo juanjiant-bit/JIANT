@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
- * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
-/* Felucca menu (HOME held): its rows in tabs (1.0.5: DISPLAY CONTROL AUDIO SYSTEM; JIANT 0.9.12: MIDI before SYSTEM;
- * ALGORITHM between them, PRESETS within one; no scrolling), the rows in menu_items.c (the settings, shared with the editor's MENU_DESC / MENU_SET).
+ * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
+/* Felucca menu (HOME held): its rows in tabs (1.0.5: DISPLAY CONTROL AUDIO SYSTEM; ALGORITHM between them, PRESETS
+ * within one; no scrolling), the rows in menu_items.c (the settings, shared with the editor's MENU_DESC / MENU_SET).
  * No BACK row: HOME closes it (ui_input.c). The two-valued rows are bits of ui_prefs (MENU_FLAGS). PRESETS scrolls from
  * ABOUT through all credits (OCT- back to the tabs). ui.menu: 1 the tabs, 2 information. */
 /* ------------------------------------------------------------ menu --- */
@@ -30,61 +30,77 @@ static void draw_about_qr(int32_t x, int32_t y)
 
 /* All notices are in flash. Wrap at the font's actual width, without dropping URL
  * characters; the same layout computes the scroll limit and draws clipped bands.
- * Mixed case here (long text); S throughout, the title in L. */
+ * Mixed case here (long text); S throughout, the title in L.
+ * (V10.13) THE PROJECT, CREDITS and LICENSES are texts in the Bluetooth segment (bt.c BTAPP_RO: the app slot is full),
+ * read once it is this build's (bt_hw_seg); without it ABOUT shows the rest. Each line: a kind octet (1 + colour (0
+ * text, 1 theme, 2 mid) + 3 x the gap before it / 4 px), its text, a zero; a zero ends the list. The URLs without
+ * "https://" (as they were shown) */
 #define MENU_DOC_H 196                                /* the document: screen rows 24..220 */
-enum { MC_TEXT, MC_TITLE, MC_URL };
-typedef struct { const char *text; uint8_t kind; } menu_credit_t;
-static const menu_credit_t MENU_CREDITS[] = {
-    {"FELUCCA", MC_TITLE},                   /* (0.9.12) the base; MIDI LEARN from its 1.5 (midi_learn.c) */
-    {"Leo Kuroshita, Hugelton Instruments: the firmware JIANT builds on, MIDI LEARN: GPL-3.0", MC_TEXT},
-    {"https://github.com/hugelton/Felucca", MC_URL},
-    {"", MC_TEXT},
-    {"SKIFF", MC_TITLE},                     /* (0.9.12) designs after it: 12 voices on two cores, the sound types */
-    {"illuminus5: 12 voices with two cores, sound types: GPL-3.0", MC_TEXT},
-    {"https://github.com/illuminus5/skiff", MC_URL},
-    {"", MC_TEXT},
-    {"SOUNDS + FONTS", MC_TITLE},
-    {"CrispyZebra (PHASE waveforms), the DRUM voices, the Sample Pack: GPL-3.0", MC_TEXT},
-    {"Fukiai icon font: MIT", MC_TEXT},
-    {"", MC_TEXT},
-    {"DUAL CORE", MC_TITLE},                 /* (JIANT 0.6.71) hal/fm1_multicore.h */
-    {"Melodee (keremimo), fm1-x0x (Charles Vestal): GPL-3.0", MC_TEXT},
-    {"https://github.com/keremimo/melodee", MC_URL},
-    {"https://github.com/charlesvestal/fm1-x0x", MC_URL},
-    {"", MC_TEXT},
-    {"TESTING, CPU", MC_TITLE},              /* (JIANT 0.6.79) on a real FM-1: the load, the dual core, the RAM code */
-    {"praztalfractal", MC_TEXT},
-    {"https://github.com/gospodindilly-ops", MC_URL},
-    {"", MC_TEXT},
-    {"KLATTSCH", MC_TITLE},
-    {"Tony Gies / MIT", MC_TEXT},
-    {"https://github.com/tgies/klattsch", MC_URL},
-    {"", MC_TEXT},
-    {"DEXED + MSFA", MC_TITLE},
-    {"Pascal Gauthier, Google Inc.", MC_TEXT},
-    {"msfa: Apache-2.0, Dexed: GPL-3.0", MC_TEXT},
-    {"https://github.com/asb2m10/dexed", MC_URL},
-    {"", MC_TEXT},
-    {"INTER TIGHT", MC_TITLE},
-    {"The Inter Project Authors", MC_TEXT},
-    {"SIL Open Font License 1.1", MC_TEXT},
-    {"https://github.com/rsms/inter-tight", MC_URL},
-    {"", MC_TEXT},
-    {"VSCO-2 CE + VCSL", MC_TITLE},
-    {"Versilian Studios / CC0 1.0", MC_TEXT},
-    {"https://github.com/sgossner/VSCO-2-CE", MC_URL},
-    {"https://github.com/sgossner/VCSL", MC_URL},
-    {"", MC_TEXT},
-    {"VOICE", MC_TITLE},
-    {"Dennis H. Klatt (1980)", MC_TEXT},
-    {"https://doi.org/10.1121/1.383940", MC_URL},
-    {"Hillenbrand, Getty, Clark and Wheeler (1995)", MC_TEXT},
-    {"https://doi.org/10.1121/1.411872", MC_URL},
-    {"", MC_TEXT},
-    {"CMU DICT", MC_TITLE},                  /* (JIANT 0.8.5) VOICE's English words (sing.c) */
-    {"Carnegie Mellon University / BSD-2-Clause", MC_TEXT},
-    {"https://github.com/cmusphinx/cmudict", MC_URL},
-};
+#ifdef ABOUT_NOTICE_TEXT
+static const char ABOUT_PROJECT[] BTAPP_RO =
+    "\002THE PROJECT\0"
+    "\001Made in Argentina by Juan Jiant, visual artist and musician, a dad of two: an independent project, free for everyone.\0"
+    "\004Manual, emulator, installer, editor:\0"
+    "\003juanjiant-bit.github.io/JIANT\0"
+    "\003Videos: youtube.com/@JUANJIANT\0"
+    "\004Support the work:\0"
+    "\003ko-fi.com/juanjiant\0"
+    "\003cafecito.app/juanjiant (Argentina)\0"
+    "\004Free software, GPL-3.0-only: the full notices and the sources it builds on travel with the source.\0";
+static const char ABOUT_CREDITS[] BTAPP_RO =
+    "\002CREDITS\0"
+    "\010SOUNDS + FONTS\0"
+    "\001CrispyZebra (PHASE waveforms), the DRUM voices, the Sample Pack: GPL-3.0\0"
+    "\001Fukiai icon font: MIT\0"
+    "\010DUAL CORE\0"                                /* (JIANT 0.6.71) hal/fm1_multicore.h */
+    "\001Melodee (keremimo), fm1-x0x (Charles Vestal): GPL-3.0\0"
+    "\003github.com/keremimo/melodee\0"
+    "\003github.com/charlesvestal/fm1-x0x\0"
+    "\010BLUETOOTH\0"                                /* (V10.12) firmware/bt: the stack, the radio drivers */
+    "\001Optimist BLE stack, Henri David: GPL-3.0 / MPL-2.0; radio: Melodee, felucca-bsp, JieLi: Apache-2.0\0"
+    "\003github.com/w0ts/optimist\0"
+    "\010TESTING, CPU\0"                             /* (JIANT 0.6.79) on a real FM-1: the load, the dual core, the RAM code */
+    "\001praztalfractal\0"
+    "\003github.com/gospodindilly-ops\0"
+    "\010KLATTSCH\0"
+    "\001Tony Gies / MIT\0"
+    "\003github.com/tgies/klattsch\0"
+    "\010DEXED + MSFA\0"
+    "\001Pascal Gauthier, Google Inc.\0"
+    "\001msfa: Apache-2.0, Dexed: GPL-3.0\0"
+    "\003github.com/asb2m10/dexed\0"
+    "\010INTER TIGHT\0"
+    "\001The Inter Project Authors\0"
+    "\001SIL Open Font License 1.1\0"
+    "\003github.com/rsms/inter-tight\0"
+    "\010VSCO-2 CE + VCSL\0"
+    "\001Versilian Studios / CC0 1.0\0"
+    "\003github.com/sgossner/VSCO-2-CE\0"
+    "\003github.com/sgossner/VCSL\0"
+    "\010VOICE\0"
+    "\001Dennis H. Klatt (1980)\0"
+    "\003doi.org/10.1121/1.383940\0"
+    "\001Hillenbrand, Getty, Clark and Wheeler (1995)\0"
+    "\003doi.org/10.1121/1.411872\0"
+    "\010CMU DICT\0"                                 /* (JIANT 0.8.5) VOICE's English words (sing.c) */
+    "\001Carnegie Mellon University / BSD-2-Clause\0"
+    "\003github.com/cmusphinx/cmudict\0"
+    "\013LICENSES + SOURCE\0"
+    "\001DRUM + own samples: GPL-3.0-only\0"
+    "\001Fonts and icons: their licences travel with the source and the release files.\0"
+    "\001NO WARRANTY\0"
+    "\007Full notices in source:\0"
+    "\003github.com/juanjiant-bit/JIANT\0";
+#endif
+#include "about_notices.h"
+
+/* Generation proves acyclic pairs, depth <=12 and the document size. */
+static char *about_byte(char *d,char *end,uint32_t c)
+{
+    if(c<128u) {if(d<end) *d++=(char)c;}
+    else {d=about_byte(d,end,ABOUT_PAIRS[c-128u][0]);d=about_byte(d,end,ABOUT_PAIRS[c-128u][1]);}
+    return d;
+}
 
 static int32_t menu_text(const char *s, int32_t y, uint16_t col, int draw)
 {
@@ -96,9 +112,10 @@ static int32_t menu_text(const char *s, int32_t y, uint16_t col, int draw)
             uint32_t c = (uint8_t)s[n];
             line[n] = s[n];
             line[n + 1u] = 0;
-            pen += (prev ? kern(&AF_S, prev, c) : 0) + AF_S.gh[glyph(&AF_S, c) >> AF_S.psh].adv;
+            pen += (prev ? kern(&AF_S, prev, c) : 0) + font_advance(&AF_S,glyph(&AF_S,c));
             prev = c;
-            if ((pen + 8) >> 4 > 226)
+            if (pen >= 227 * 16 - 8)                     /* (pen + 8) >> 4 > 226; (0.9.9-snd4) 2 phases of S made this
+                                                            function 2 B longer and its hole before the sound has none */
                 break;
             if (s[n] == ' ')
                 space = n;
@@ -116,120 +133,26 @@ static int32_t menu_text(const char *s, int32_t y, uint16_t col, int draw)
     return y;
 }
 
-/* (0.9.14) SAVE > TOOLS 6 CPU TEST measured: its song played 10 s or more, its mean AUDIO LOAD from 2 s on kept in the
- * settings with the cores it ran on (cpt_res %, cpt_cores; 0 = not run): ABOUT, PROFILE, and GEN's EXPLORE budget
- * (gen.c gc_dev: the host's model holds the song at ~63 % of a half with two cores, ~77 % with one) */
-#define cpt_res (favorites.factory[15][16])              /* (bytes no engine uses: engine 15) */
-#define cpt_cores (favorites.factory[15][15])
-#define cpt_arm (prf.cpt_arm)                            /* the CPU TEST song built, TRACKS 6 (song_dice.c cpu_test_song) */
-static __attribute__((noinline)) void cpt_poll(void)    /* (ui_input: every pass) */
+static int32_t menu_lines(const uint8_t *packed, int32_t y, int draw)
 {
-    uint32_t t = fm1_ms - prf.cpt_ms;
-    if (!cpt_arm)
-        return;
-    if (song.playing) {
-        if (!prf.cpt_ms)
-            prf.cpt_ms = fm1_ms | 1u;
-        else if (t > 2000u)
-            prf.cpt_sum += song.cpu_q8, prf.cpt_n++;
-        return;
+    char text[ABOUT_MAX],*d=text;
+    if (!bt_hw_seg())
+        return y;
+    uint32_t n=packed[0]|(uint32_t)packed[1]<<8;
+    for(uint32_t i=0;i<n;i++) d=about_byte(d,text+sizeof text-1u,packed[2u+i]);
+    *d=0;
+    const char *s=text;
+    for (; *s; s += str_len(s) + 1u) {
+        uint32_t k = (uint8_t)*s - 1u, c = k % 3u;
+        y = menu_text(s + 1, y + 4 * (int32_t)(k / 3u), c == 1u ? T_THEME : c == 2u ? T_MID : T_TEXT, draw);
     }
-    if (prf.cpt_ms && t > 12000u && prf.cpt_n) {       /* stopped after 10 s of it: kept */
-        cpt_res = (uint8_t)clamp((int32_t)(prf.cpt_sum / prf.cpt_n * 100u >> 8), 1, 250);
-        cpt_cores = (uint8_t)(mc_two() ? 2u : 1u);
-        settings_save();
-    }
-    cpt_arm = (uint8_t)!prf.cpt_ms;                      /* (played and stopped: done either way) */
-    prf.cpt_ms = prf.cpt_sum = prf.cpt_n = 0;
-}
-static void cpt_line(char *b)                            /* "CPU TEST 98 % (2 CORES)", "CPU TEST: TOOLS 6" */
-{
-    str_cpy(b, cpt_res ? "CPU TEST " : "CPU TEST: SAVE > TOOLS 6", 40);
-    if (cpt_res) {
-        fmt_int(b + 9, cpt_res);
-        str_cpy(b + str_len(b), cpt_cores == 1u ? " % (1 CORE)" : " % (2 CORES)", 14);
-    }
+    return y;
 }
 
-/* (0.9.14) MENU > ABOUT > PROFILE (OCT+ on ABOUT): where the audio's time went (prof.c), in % of a block (725 us; the
- * load meter's halves are 4 of them): the last second playing, its mean and its worst block, then the same for the last
- * second stopped (grey). SELECT scrolls, OCT- back to ABOUT. The rows: the sequencer, each part (its engine; C1: mostly
- * on the second core), the buses (of them the reverb, the rest the delay and chorus), core 0 waiting for core 1, the FX
- * layer to CLIP, the master, USB and the output, core 1 busy, TIMER5 within the render, the whole half (= AUDIO LOAD);
- * then (means only) TIMER5 in all, the audio interrupt's latest start (us), the late halves, the blocks the buses
- * rested (%), the UI's frames */
-enum { PRV_DC = PRF_N, PRV_T5, PRV_LAT, PRV_LATE, PRV_REST, PRV_FPS };
-static int prf_val(const prf_win_t *w, uint32_t k, uint32_t mx, int32_t *v)   /* 1: tenths, 2: whole, 0: none */
-{
-    uint32_t bt = w->blocks * (PRF_BLK / 8u) / 125u + 1u, x;   /* (a second's ticks / 1000: no 64-bit divide) */
-    if (k < PRF_N) {
-        *v = (int32_t)(mx ? w->max[k] * (k >= PRF_NB ? 250u : 1000u) / PRF_BLK : w->sum[k] / bt);
-        return 1;
-    }
-    if (mx)
-        return 0;
-    x = k == PRV_DC ? w->sum[PRF_FX] - w->sum[PRF_REV] : k == PRV_T5 ? w->t5 : k == PRV_LAT ? w->lat / 24u :
-        k == PRV_LATE ? w->late : k == PRV_REST ? w->fxrest * 100u / (w->blocks + 1u) : w->frames;
-    *v = (int32_t)(k <= PRV_T5 ? x / bt : x);
-    return k <= PRV_T5 ? 1 : 2;
-}
-static int32_t prf_row(int32_t y, int draw, const char *name, uint32_t k)
-{
-    uint32_t c;
-    if (draw && y + AF_S.h > 0 && y < MENU_DOC_H) {
-        cv_text(6, y, &AF_S, name, T_TEXT);
-        for (c = 0; c < 4u; c++) {
-            char b[12];
-            int32_t v = 0;
-            int f = (prf_have >> (1u - c / 2u)) & 1u ? prf_val(&prf_win[1u - c / 2u], k, c & 1u, &v) : 0;
-            b[0] = '0';                                  /* ("0.5", not ".5") */
-            if (f) fmt_fix(b + (f == 1 && v < 10), v, f == 1); else str_cpy(b, "-", 2);
-            cv_text_r(136 + (int32_t)c * 31, y, &AF_S, b, c / 2u ? T_MID : T_TEXT, T_BG);
-        }
-    }
-    return y + 18;
-}
-static int32_t prof_document(int32_t y, int draw)
-{
-    static const char *const NM[] = {"SEQUENCER", "FX BUSES", "REVERB ", "DELAY+CHORUS", "CORE 0 WAITS", "FX LAYER..CLIP",
-                                     "MASTER", "USB+OUTPUT", "CORE 1 BUSY", "TIMER5 IN IT", "WHOLE HALF", "TIMER5 ALL",
-                                     "IRQ LATE US", "LATE HALVES", "FX REST %", "UI FRAMES"};
-    static const uint8_t KS[] = {PRF_SEQ, PRF_FX, PRF_REV, PRV_DC, PRF_WAIT, PRF_POST, PRF_MST, PRF_IO, PRF_C1, PRF_IRQ,
-                                 PRF_HALF, PRV_T5, PRV_LAT, PRV_LATE, PRV_REST, PRV_FPS};
-    const prf_win_t *w = &prf_win[prf_have >> 1];
-    char b[40];
-    uint32_t k, i;
-    y = menu_text("% OF A BLOCK: PLAY AVG MAX, STOP AVG MAX", y + 4, T_THEME, draw);
-    for (i = 0; i < NELEM(KS); i++) {
-        str_cpy(b, NM[i], sizeof b);
-        if (KS[i] == PRF_REV)
-            str_cpy(b + 7, N_RTYPE[REV_LITE[LOAD_EFF() % 3u][clamp(song.g[G_RTYPE], 0, 4)]], 8);
-        y = prf_row(y, draw, b, KS[i]);
-        for (k = 0; !i && k < NPART; k++) {             /* (the parts after the sequencer; C1: mostly on core 1) */
-            b[0] = 'T'; b[1] = (char)('1' + k); b[2] = ' ';
-            str_cpy(b + 3, k < trk_live ? ENGINES[trk[k].engine]->name : "-", 10);
-            if (w->c1[k] * 2u > w->blocks && w->blocks)
-                str_cpy(b + str_len(b), " C1", 4);
-            y = prf_row(y, draw, b, PRF_T1 + k);
-        }
-    }
-    str_cpy(b, "VOICES ", sizeof b);
-    fmt_int(b + 7, (int32_t)voices_busy());
-    str_cpy(b + str_len(b), " CAP ", 6);
-    fmt_int(b + str_len(b), (int32_t)voice_cap());
-    str_cpy(b + str_len(b), LOAD_EFF() == LOAD_ECO ? " ECO" : LOAD_EFF() ? " LITE" : " FULL", 6);
-    y = menu_text(b, y + 4, T_TEXT, draw);
-    y = menu_text(cpu_status(), y, T_TEXT, draw);
-    cpt_line(b);
-    y = menu_text(b, y, T_TEXT, draw);
-    return menu_text(FELUCCA_VERSION, y, T_MID, draw) + 4;
-}
-
+/* (0.6.17) the audio's load since power-on (voice.c load_diag): to tell what happened when it clicked. (V10.13) In the
+ * segment (bt.c BTAPP_FN): without it ABOUT goes on with the CPU lines */
 static int32_t menu_document(int32_t y, int draw)
 {
-    uint32_t i;
-    if (ui.menu == 3)
-        return prof_document(y, draw);
     if (draw) {
         cv_text(6, y + 2, &AF_L, "JIANT FM", T_THEME);
         cv_text(6, y + 38, &AF_S, "Firmware for the MVAVE FM-1", T_TEXT);
@@ -243,54 +166,13 @@ static int32_t menu_document(int32_t y, int draw)
         cv_text(6, y + 174, &AF_S, "/JIANT", T_MID);
         draw_about_qr(158, y + 122);
     }
-    y = menu_text("THE PROJECT", y + 216, T_THEME, draw);
-    y = menu_text("Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)", y, T_TEXT, draw);   /* (0.9.12) */
-    y = menu_text("Made in Argentina by Juan Jiant, visual artist and musician, a dad of two: an independent project, free for everyone.", y, T_TEXT, draw);
-    y = menu_text("Manual, emulator, installer, editor:", y + 4, T_TEXT, draw);
-    y = menu_text("juanjiant-bit.github.io/JIANT", y, T_MID, draw);
-    y = menu_text("Videos: youtube.com/@JUANJIANT", y, T_MID, draw);
-    y = menu_text("Support the work:", y + 4, T_TEXT, draw);
-    y = menu_text("ko-fi.com/juanjiant", y, T_MID, draw);
-    y = menu_text("cafecito.app/juanjiant (Argentina)", y, T_MID, draw);
-    y = menu_text("Free software, GPL-3.0-only: the full notices and the sources it builds on travel with the source.", y + 4, T_TEXT, draw);
-    y -= 216;
-    {   /* (0.6.17) the audio's load since power-on (voice.c load_diag): to tell what happened when it clicked */
-        char b[40], n[12];
-        y = menu_text("AUDIO LOAD", y + 216, T_THEME, draw);
-        str_cpy(b, "NOW ", sizeof b); fmt_int(n, (int32_t)((song.cpu_q8 * 100u) >> 8)); str_cpy(b + str_len(b), n, 8);
-        str_cpy(b + str_len(b), "%  PEAK ", 10); fmt_int(n, (int32_t)load_diag.peak); str_cpy(b + str_len(b), n, 8);
-        str_cpy(b + str_len(b), "%", 2);
-        y = menu_text(b, y, T_TEXT, draw);
-        str_cpy(b, "LATE ", sizeof b); fmt_int(n, (int32_t)load_diag.late); str_cpy(b + str_len(b), n, 12);
-        str_cpy(b + str_len(b), "  SHED ", 8); fmt_int(n, (int32_t)load_diag.shed); str_cpy(b + str_len(b), n, 12);
-        y = menu_text(b, y, T_TEXT, draw);
-        y = menu_text(cpu_status(), y, T_TEXT, draw);   /* (0.6.71) the second core (fx.c; 0.9.12: cpu_safe.c) */
-        y = menu_text(cpu_is_320() ? "CPU 320 MHZ" : "CPU 360 MHZ", y, T_TEXT, draw);   /* (0.9.12) the clock now */
-        cpt_line(b);                                    /* (0.9.14) */
-        y = menu_text(b, y, T_TEXT, draw);
-        y = menu_text("OCT+: PROFILE", y, T_MID, draw);
-    }
-    {   /* (0.9.12) the last crash kept (cpu_safe.c crash_log; MANUAL: Troubleshooting) */
-        char b[CRASH_LOG_N + 1u];
+    y = menu_lines(ABOUT_PROJECT_PACK, y + 216, draw);
+    {   /* (V10.8.46, the owner: only the CPU's lines were to go) the last crash, kept across power-off (cpu_safe.c) */
+        char b[40];
         y = menu_text("LAST CRASH", y + 4, T_THEME, draw);
-        y = menu_text(crash_log_get(b) ? b : "NONE", y, T_TEXT, draw) - 216 + 8;
+        y = menu_text(crash_log_get(b) ? b : "NONE", y, T_TEXT, draw);
     }
-    y = menu_text("CREDITS", y + 216, T_THEME, draw) + 8;
-    for (i = 0; i < NELEM(MENU_CREDITS); i++) {
-        const menu_credit_t *c = &MENU_CREDITS[i];
-        const char *text = c->text;
-        /* Display host/path once; the full source URL stays in the flash table. */
-        if (c->kind == MC_URL && str_len(text) >= 8u && !memcmp(text, "https://", 8))
-            text += 8;
-        if (!text[0]) y += 8;
-        else y = menu_text(text, y, c->kind == MC_TITLE ? T_THEME : c->kind == MC_URL ? T_MID : T_TEXT, draw);
-    }
-    y = menu_text("LICENSES + SOURCE", y + 12, T_THEME, draw);
-    y = menu_text("DRUM + own samples: GPL-3.0-only", y, T_TEXT, draw);
-    y = menu_text("Fonts and icons: their licences travel with the source and the release files.", y, T_TEXT, draw);
-    y = menu_text("NO WARRANTY", y, T_TEXT, draw);
-    y = menu_text("Full notices in source:", y + 8, T_TEXT, draw);
-    y = menu_text("github.com/juanjiant-bit/JIANT", y, T_MID, draw);
+    y = menu_lines(ABOUT_CREDITS_PACK, y + 8, draw);
     return y + 4;
 }
 static int32_t menu_scroll_max(void)
@@ -299,191 +181,287 @@ static int32_t menu_scroll_max(void)
     return h > MENU_DOC_H ? h - MENU_DOC_H : 0;
 }
 
-/* (0.9.18) The MENU's settings as the rest of the system's pages (until 0.9.17 a list of rows, any knob the row's value,
- * SELECT a row): the header "MENU . SCREEN", the tabs the groups (SCREEN AUDIO MIDI USB SYSTEM, a dot a page), the
- * page's four settings as the four cards (KNOB n the card n's value, each value in its heat as every card's), the panel
- * their rows (the knob's number, the full name, the value, one plain line on what it does: the value's own where the
- * values differ in kind), the footer MENU . TAB . page n/9 (MENU . page where the page is named as its tab). SELECT walks the pages (no wrap), ALGORITHM jumps to the next
- * / previous tab's first page, PRESETS does nothing (rule 3). The last setting turned (ui.menu_sel, a row) is framed in
- * the panel; OCT+ / OCT- step it too (the LEDs breathe where it can go). An action (LEARN CLEAR, CALIBRATION, ABOUT):
- * its knob arms it (its card TINT, OCT+ its value, as every action card), OCT+ does it. Messages: the toast pill. The
- * drawing redone whole on a change (menu_sig) */
-static uint32_t menu_page(void) { return menu_page_of(ui.menu_sel % MI_COUNT); }
-static uint32_t menu_tab(void) { return MPAGE[menu_page()].tab; }
-static uint32_t menu_pos(uint32_t row)                 /* a value's place in the menu's steps (ON / OFF rows: ON up) */
+/* (0.8.5) The menu as a lens, as the approved mock-up (MENU . TAB . ROW; SELECT zooms, ui.mlv): the header "MENU .
+ * DISPLAY" (draw_head), the level tabs, four cards, a panel, the breadcrumb.
+ *   cards  the selected row's four (ROWS 1-4 / ROWS 5-6 of its tab: TAB's two sets, the set following the row); ROW:
+ *          TAB, ROW k/n, the row's value
+ *   panel  MENU: the four tabs as tiles, each with its rows and their values (the tab shown framed); TAB: the tab's rows
+ *          (the set's tinted with their knob's number, the selected one striped in the accent); ROW: the row's values as
+ *          chips (the one set framed; COLOR: each palette's colours, live)
+ * The knobs, ALGORITHM, PRESETS, OCT-/+ as before (V10.27: KNOB k its card's row; OCT-/+ the selected row's value; PRESETS its row, on MENU
+ * the tab). The drawing redone whole on a change (menu_sig) */
+/* (V10.58) the panel's top: under the cards (COLORS, AIR), or, BOTTOM and HUD (their cards at the foot), right under the
+ * tabs (the panel at COLORS' place covered BOTTOM's and HUD's cards and left a blank band over it) */
+static uint32_t menu_py(void) { return LZ_GRAPH_Y; }
+static int menu_large(void) { return (ui_prefs & PREF_LARGE) != 0u; }
+static uint32_t menu_tab(void) { return MI_TAB[ui.menu_sel % MI_COUNT]; }
+static uint32_t menu_set(void) { return (ui.menu_sel - mtab_first(menu_tab())) / 4u; }   /* ROWS 1-4: 0, 5-6: 1 */
+static void menu_val(uint32_t row, char *b)          /* the row's value as it reads ("0.4 s"; OCT+ rows: "OPEN") */
 {
-    const menu_flag_t *f = menu_flag(row);
-    uint32_t v = menu_get(row);
-    return f && str_eq(f->name[0], "ON") ? !v : v;
+    str_cpy(b, row >= MI_VALUES ? "OPEN" : row == MI_HOLD ? HOLD_N[settings_hold % 4u] : menu_vname(row, menu_get(row)), 16);
 }
-static int32_t menu_ratio(uint32_t row)               /* a card's gauge and heat, 0..1000; -1 none */
-{
-    uint32_t n = menu_n(row);
-    return menu_valued(row) && n > 1u ? (int32_t)(menu_pos(row) * 1000u / (n - 1u)) : -1;
-}
-static void menu_val(uint32_t row, char *b)          /* the row's value as it reads ("0.4 s"; LEARN CLEAR "3 CC") */
-{
-    if (row == MI_LCLEAR) {                            /* (0.9.12) LEARN CLEAR: how many CCs are learned, "NONE" */
-        uint32_t n = ml_count();
-        str_cpy(b, "NONE", 16);
-        if (n) {
-            fmt_int(b, (int32_t)n);
-            str_cpy(b + str_len(b), " CC", 4);
-        }
-        return;
-    }
-    str_cpy(b, menu_valued(row) ? menu_vname(row, menu_get(row)) : "", 16);
-}
-static const char *menu_short(uint32_t row)          /* a card's label: a whole word of the row's name (8 characters) */
+static const char *menu_short(uint32_t row)          /* a card's label: the row's name, or its short form */
 {
     static const struct { uint8_t row; char s[9]; } SH[] = {
-        {MI_LOWCUT, "SPEAKER"}, {MI_CPU, "CORES"}, {MI_CLKLVL, "LEVEL"}, {MI_USB, "LEVEL"}, {MI_SERIAL, "USB AUD"},
-        {MI_ANIM, "ANIMATE"}, {MI_SCROFF, "SLEEP"}, {MI_HOLD, "HOLD"}, {MI_ACCEL, "SPEEDUP"}, {MI_SCLLED, "SCALE"},
-        {MI_RESTORE, "RESTORE"}, {MI_CLOCK, "CPU MHZ"}, {MI_PANEL, "CALIB"}, {MI_LCLEAR, "CLEAR"}};   /* (no two alike on a
-                                                         * page: tests/ui_test.c) */
+        {MI_SCROFF, "SCR OFF"}, {MI_ACCEL, "ACCEL"}, {MI_BPMLOCK, "BPM LK"}, {MI_SCLLED, "SCL LEDS"}, {MI_LOWCUT, "SPK EQ"}, {MI_USB, "USB LVL"},
+        {MI_CLKLVL, "CLICK LV"}, {MI_RESTORE, "RESTORE"}, {MI_CPU, "CORES"}, {MI_CLOCK, "CPU MHZ"}, {MI_BT, "BT"}, {MI_PANEL, "CALIBR"},
+        {MI_AT, "AFTERT"}, {MI_VLEARN, "V.LEARN"}};
     uint32_t k;
     for (k = 0; k < NELEM(SH); k++)
         if (SH[k].row == row)
             return SH[k].s;
-    return MI_NAME[row];
-}
-/* the panel's line under a row: what it does, in plain words; a value's own (v) where the values differ in kind */
-static const struct { uint8_t row, v; const char *s; } MI_HELP[] = {
-    {MI_COLOR, 255, "THE SCREEN'S COLOURS"},
-    {MI_SKIN, 0, "VALUES ON TOP, THE PICTURE BELOW"},
-    {MI_SKIN, 1, "CARDS AND A PANEL, AS 0.6"},
-    {MI_SKIN, 2, "PICTURE FULL, VALUES AT THE FOOT"},
-    {MI_STYLE, 255, "FILLED CARDS, OR LINES"},
-    {MI_LARGE, 255, "BIG LABELS AND VALUES"},
-    {MI_SCOPE, 255, "EDIT PAGES: A SCOPE BY THE BEING"},
-    {MI_ANIM, 255, "OFF: VALUES SNAP, NOTHING ROLLS"},
-    {MI_LEDS, 255, "HOW IDLE KEYS AND BUTTONS GLOW"},
-    {MI_SCROFF, 255, "SCREEN DARK AFTER THIS LONG IDLE"},
-    {MI_LOWCUT, 255, "EQ FOR THE BUILT-IN SPEAKER"},
-    {MI_TRACKS, 0, "T5 AND T6 ASLEEP, LESS CPU"},
-    {MI_TRACKS, 1, "ALL SIX TRACKS PLAY"},
-    {MI_LOAD, 0, "LIGHTEST: NO SLICER, NO CHORUS"},
-    {MI_LOAD, 1, "LIGHTER REVERBS AND DELAY"},
-    {MI_LOAD, 2, "EVERYTHING AS SET"},
-    {MI_CPU, 255, "2 CORES: MORE VOICES (RESTART)"},
-    {MI_CLICK, 0, "NO METRONOME"},
-    {MI_CLICK, 1, "METRONOME WHILE RECORDING"},
-    {MI_CLICK, 2, "METRONOME WHILE PLAYING"},
-    {MI_CLKLVL, 255, "THE METRONOME'S VOLUME"},
-    {MI_COUNTIN, 255, "BARS BEFORE RECORDING STARTS"},
-    {MI_BPMLOCK, 255, "DICE ALL KEEPS THE TEMPO"},
-    {MI_MIDIOUT, 0, "USB MIDI OUT: THE KEYS' NOTES"},
-    {MI_MIDIOUT, 1, "THE KEYS + CLOCK, START, STOP"},
-    {MI_MIDIOUT, 2, "EVERY NOTE PLAYED + CLOCK"},
-    {MI_MIDIOUT, 3, "NOTHING GOES OUT"},
-    {MI_LEARN, 255, "ON: TURN A KNOB, THEN SEND A CC"},
-    {MI_LCLEAR, 255, "OCT+ FORGETS EVERY LEARNED CC"},
-    {MI_SERIAL, 0, "STEREO + THE SERIAL CONSOLE"},
-    {MI_SERIAL, 1, "STEREO AND MIDI ONLY (MACOS)"},
-    {MI_SERIAL, 2, "8 CHANNELS: EVERY TRACK + FX"},
-    {MI_SERIAL, 3, "STEREO BOTH WAYS"},
-    {MI_SERIAL, 4, "THE STEMS + THE COMPUTER'S AUDIO"},
-    {MI_USB, 0, "USB FOLLOWS THE MASTER KNOB"},
-    {MI_USB, 255, "USB AT A FIXED LEVEL"},
-    {MI_HOLD, 255, "HOLD THIS LONG FOR ITS LAYER"},
-    {MI_ACCEL, 255, "FAST TURNS TAKE BIGGER STEPS"},
-    {MI_LATCH, 255, "PUNCH-IN FX STAY ON WHEN LET GO"},
-    {MI_SCLLED, 255, "THE KEYS OF THE SCALE GLOW"},
-    {MI_RESTORE, 255, "ON: THE LAST SESSION AT POWER-ON"},
-    {MI_CLOCK, 255, "320 MHZ IF IT CRASHES (RESTART)"},
-    {MI_PANEL, 255, "OCT+: TEACH EACH BUTTON AND KNOB"},
-    {MI_ABOUT, 255, "OCT+: VERSION, LOAD, CREDITS"},
-};
-static const char *menu_help(uint32_t row)
-{
-    uint32_t k, v = menu_valued(row) ? menu_get(row) : 255u;
-    for (k = 0; k < NELEM(MI_HELP); k++)
-        if (MI_HELP[k].row == row && (MI_HELP[k].v == v || MI_HELP[k].v == 255u))
-            return MI_HELP[k].s;
-    return "";
-}
-static uint16_t menu_vcol(uint32_t c, uint32_t row)   /* a value's colour, as its card's (knob_col, the heat) */
-{
-    int32_t r = menu_ratio(row);
-    uint16_t k = knob_col(c, r, 0);
-    return r < 0 ? T_MID : heat_on(r) ? ux_mix(k, T_TEXT, 20) : k;
+    return str_nth(MI_NAME, row);
 }
 static void menu_cards(void)
 {
-    uint32_t p = menu_page(), c, r;
+    uint32_t t = menu_tab(), f = mtab_first(t), n = mtab_rows(t), c, r;
     char v[16];
+    if (ui.mlv == 2u) {
+        char k[8];
+        fmt_frac(k, (int32_t)(ui.menu_sel - f) + 1, (int32_t)n);
+        gauge_column(0, "TAB", MTAB_NAME[t], T_TEXT, (int32_t)t * 1000 / 3);
+        gauge_column(1, "ROW", k, T_TEXT, (int32_t)(ui.menu_sel - f) * 1000 / (int32_t)(n > 1u ? n - 1u : 1u));
+        menu_val(ui.menu_sel, v);
+        gauge_column(2, menu_short(ui.menu_sel), v, T_TEXT, ui.menu_sel < MI_VALUES && menu_n(ui.menu_sel) > 1u ?
+                    (int32_t)menu_get(ui.menu_sel) * 1000 / (int32_t)(menu_n(ui.menu_sel) - 1u) : -1);
+        text_column(3, "", "", T_DIM);
+        return;
+    }
     for (c = 0; c < 4u; c++) {
-        r = MPAGE[p].row[c];
-        if (r == MI_NONE) {
-            draw_column(c, "", "", "", T_DIM, -1, ICON_NONE);
+        r = f + menu_set() * 4u + c;
+        if (r >= f + n) {
+            text_column(c, "", "", T_DIM);
             continue;
         }
         menu_val(r, v);
-        if (!menu_valued(r)) {                         /* an action: armed by its knob (TINT, OCT+ its value) */
-            int arm = r == ui.menu_sel;
-            card_arm_next = (uint8_t)arm;
-            draw_column(c, menu_short(r), arm ? "OCT+" : v, "", arm ? (r == MI_LCLEAR && !ml_count() ? T_DIM : T_TEXT) : T_MID,
-                        -1, ICON_NONE);
-            continue;
-        }
-        draw_column(c, menu_short(r), v, "", VAL(c), menu_ratio(r), ICON_NONE);
+        if (r == MI_COLOR && text_w(&AF_S, v) > COL_W - 8)   /* (CONTRAST, wider than a card: CONTR; whole in the rows) */
+            v[5] = 0;
+        gauge_column(c, menu_short(r), v, r == ui.menu_sel ? T_ACCENT : T_TEXT, r < MI_VALUES && menu_n(r) > 1u ?
+                    (int32_t)menu_get(r) * 1000 / (int32_t)(menu_n(r) - 1u) : -1);
     }
 }
-#define MROW_H 34                                      /* a row of the panel: 32 px and a gap; four in 136 */
-static void menu_panel(void)
+static __attribute__((noinline)) void menu_panel(void)
 {
-    uint32_t p = menu_page(), c, r;
-    char v[16], kn[2] = {0, 0};
-    for (c = 0; c < 4u; c++) {
-        int32_t y = 2 + (int32_t)c * MROW_H;
-        int sel;
-        uint16_t bg;
-        r = MPAGE[p].row[c];
-        if (r == MI_NONE)
-            continue;
-        sel = r == ui.menu_sel;
-        bg = sel ? T_TINT : T_RAISE;
-        cv_rect(8, y, 224, MROW_H - 2, bg);
-        if (sel)
-            cv_rect(8, y, 3, MROW_H - 2, T_ACCENT);
-        kn[0] = (char)('1' + c);
-        GFX_HOOK_ALIGN(0, y + 3, 0, y + 16, AL_V, "menu row name centred up/down");
-        cv_text(16, y + 3 + CAP_IN(X, 13), &AF_X, kn, T_THEME);
-        GFX_HOOK_ALIGN(0, y + 3, 0, y + 16, AL_V, "menu row name centred up/down");
-        cv_text_on(26, y + 3 + CAP_IN(S, 13), &AF_S, MI_NAME[r], sel ? T_TEXT : T_MID, bg);
-        menu_val(r, v);
-        if (v[0]) {
-            GFX_HOOK_ALIGN(0, y + 3, 0, y + 16, AL_V, "menu row name centred up/down");
-            cv_text_r(226, y + 3 + CAP_IN(S, 13), &AF_S, v, menu_vcol(c, r), bg);
+    uint32_t t = menu_tab(), f = mtab_first(t), n = mtab_rows(t), k, r;
+    char v[16];
+    if (ui.mlv == 0u) {                                /* MENU: the four tabs as tiles, each its name and how many rows
+                                                        * it holds (it listed every row and value, 7 px apart; the tiles
+                                                        * only show in the slide between tabs) */
+        for (k = 0; k < MTAB_COUNT; k++) {
+            int32_t x = 4 + (int32_t)(k & 1u) * 117, y = 2 + (int32_t)(k >> 1) * 70;
+            uint16_t bg = T_RAISE;
+            lz_tile(x, y, 115, 66, k == t, T_THEME);
+            GFX_HOOK_ALIGN(x, 0, x + 115, 0, AL_H, "menu tab tile name centred");
+            cv_text_in(x, y + 14, 115, &AF_M, MTAB_NAME[k], k == t ? T_THEME : T_TEXT, bg);
+            fmt_int(v, (int32_t)mtab_rows(k));
+            str_cat(v, " ROWS", 8);
+            cv_text_in(x, y + 40 - AF_X_CAP_Y, 115, &AF_X, v, T_MID, bg);
         }
-        cv_free_text(26, y + 20 - AF_X_CAP_Y, &AF_X, menu_help(r), T_DIM, bg, 202);
+        return;
+    }
+    if (ui.mlv == 1u) {                                /* TAB: its rows, eight at most: from the knobs' set (CONTROL's
+                                                        * twelve: the eight round it), 17 apart in the labels' face.
+                                                        * (The tab's name and "ALGO: TAB . SELECT: ROW" stood over them:
+                                                        * the tabs and the breadcrumb say both) */
+        uint32_t r0 = menu_set() * 4u;
+        uint32_t rows = menu_large() ? 4u : 8u;
+        while (r0 && r0 + rows > ((n + 3u) & ~3u)) r0 -= 4u;
+        for (r = r0; r < n && r < r0 + rows; r++) {
+            uint32_t row = f + r, in = r / 4u == menu_set();
+            int32_t h = menu_large() ? 32 : 16, y = 2 + (int32_t)(r - r0) * (h + 1);
+            const aafont_t *font = menu_large() ? &AF_M : &AF_S;
+            int32_t ty = menu_large() ? CAP_IN(M, h) : CAP_IN(S, h);
+            uint16_t bg = in ? T_TINT : T_RAISE;
+            cv_rect(8, y, 224, h, bg);
+            if (row == ui.menu_sel)
+                cv_rect(8, y, 3, h, T_ACCENT);
+            GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row name centred up/down");
+            cv_text_on(16, y + ty, font, str_nth(MI_NAME, row), T_TEXT, bg);
+            menu_val(row, v);
+            cv_text_r(in ? 216 : 226, y + ty, font, v, T_TEXT, bg);
+            if (in) {
+                char kn[2] = {(char)('1' + r % 4u), 0};
+                cv_text(220, y + 2 - AF_X_CAP_Y, &AF_X, kn, T_THEME);
+            }
+        }
+        return;
+    }
+    {   /* ROW: the row's values as chips (COLOR: each palette's colours) */
+        uint32_t row = ui.menu_sel, nv = row < MI_VALUES ? menu_n(row) : 0u, cur = nv ? menu_get(row) : 0u;
+        char b[32];
+        str_cpy(b, MTAB_NAME[t], 32);
+        str_cat(b, " > ", 32 - str_len(b));
+        str_cat(b, str_nth(MI_NAME, row), 32 - str_len(b));
+        cv_text(10, 6 - AF_X_CAP_Y, &AF_X, b, T_THEME);
+        if (!nv)
+            return;
+        for (k = 0; k < nv && k < 18u; k++) {
+            int32_t x = 8 + (int32_t)(k % 3u) * 75, y = 16 + (int32_t)(k / 3u) * 20;
+            uint16_t bg = k == cur ? T_TINT : T_RAISE;
+            cv_rect(x, y, 72, 18, bg);
+            if (k == cur) {
+                cv_rect(x, y, 72, 1, T_ACCENT); cv_rect(x, y + 17, 72, 1, T_ACCENT);
+                cv_rect(x, y, 1, 18, T_ACCENT); cv_rect(x + 71, y, 1, 18, T_ACCENT);
+            }
+            cv_clip_text(x + 4, y + 6 - AF_X_CAP_Y, &AF_X, row == MI_HOLD ? HOLD_N[k % 4u] : menu_vname(row, k),
+                         k == cur ? T_TEXT : T_MID, bg, row == MI_COLOR ? 48 : 63);   /* (COLOR: CONTRAST whole, 47 px) */
+            if (row == MI_COLOR) {                     /* (the palette's THEME and ACCENT) */
+                uint32_t q;
+                for (q = 0; q < 2u; q++) {
+                    cv_rect(x + 54 + (int32_t)q * 8, y + 5, 7, 8, UI_PALETTES[k % NPALETTES].c[3u + q]);
+                }
+            }
+        }
     }
 }
-static void draw_menu(void)
+/* (V10.14) MENU > SYSTEM > BLUETOOTH, OCT+ while ON and running (ui.menu 3): PROX's page in the panel, its texts and
+ * code in the segment (bt.c BTAPP_*; it opens only with the radio running: the segment checked). A meter of PROX, the
+ * level and the last RSSI word (hex), the two points; OCT- stores FAR (the hand away), OCT+ NEAR (the hand on the back
+ * over the antenna, top left); SELECT or ALGORITHM back to the rows, HOME closes the menu (saved there, menu_close) */
+#define BPC_MS 2500u
+static struct { uint32_t t0, ts; uint8_t on, n, v[64]; } bpc __attribute__((section(".bss.bpc")));   /* (V10.6z8) a point
+                                                         * being taken (bt_cal_tick): 1 FAR 2 NEAR, its samples */
+/* (the texts one after the other, each after the one before's NUL: BPS(i) the i-th; no row padded to the longest) */
+static const char BP_P[] BTAPP_RO = "BLUETOOTH \xB7 PROX\0""SELECT: BACK\0""NOT CONNECTED\0""NOT CALIBRATED\0""OCT-  FAR: PHONE AWAY\0"
+                                     "OCT+  NEAR: PHONE ON THE\0""FM-1, TOP LEFT (ANTENNA)\0""PROX FAR SET\0""PROX NEAR SET\0""LEVEL \0"
+                                     "   RAW \0""FAR \0""   NEAR \0""%\0""K1 MIN \0""%  K2 MAX \0""%  K3 SPD ";
+static const uint8_t BP_O[17] BTAPP_RO = {0, 17, 30, 44, 59, 81, 106, 131, 144, 158, 165, 173, 178, 187, 189, 197, 208};
+#define BPS(i) (BP_P + BP_O[i])
+BTAPP_FN static void bt_prox_panel(const aafont_t *fx, const aafont_t *fm, const aafont_t *fs)   /* (the fonts
+                                                                                                  * from the app: V10.14) */
+{
+    char b[40];
+    uint32_t k;
+    int32_t p = mod_prox;
+    cv_text(10, 6 - AF_X_CAP_Y, fx, BPS(0), T_THEME);
+    cv_text_r(228, 6 - AF_X_CAP_Y, fx, BPS(1), T_DIM, T_SURF);
+    cv_rect(10, 18, 220, 14, T_RAISE);
+    heat_bar(10, 18, p * 220 / 32767, 220, 14, T_ACCENT);   /* (V10.7.7: cold to hot, the thermal palette) */
+    fmt_int(b, p * 100 / 32767);
+    str_cat(b, BPS(13), 2);
+    cv_text(10, 40 - AF_M_CAP_Y, fm, b, T_TEXT);
+    if (bp.conn && bp.have) {
+        str_cpy(b, BPS(9), sizeof b);
+        fmt_fix(b + str_len(b), bp.lvl * 10 / 256, 1);
+        str_cat(b, BPS(10), 10);
+        for (k = 0; k < 4u; k++)
+            b[str_len(b) + 1u] = 0, b[str_len(b)] = "0123456789ABCDEF"[bp.raw >> (12u - 4u * k) & 15u];
+        b[str_len(b) + 3u] = 0;                         /* (V10.18) the reading used: "R" its word, its kind */
+        k = str_len(b);
+        b[k] = ' '; b[k + 1u] = (char)('0' + bp.src / 3u); b[k + 2u] = "WLH"[bp.src % 3u];
+    } else
+        str_cpy(b, BPS(2), sizeof b);
+    cv_text(10, 64 - AF_S_CAP_Y, fs, b, T_TEXT);
+    {                                                   /* (V10.19) the link as seen: the radio's link, the RSSI hook's
+                                                         * packets, the good packets received (16 bits each) */
+        uint32_t d = bt_hw_rxdiag();
+        str_cpy(b, bt_hw_status() & 1u ? "L1 " : "L0 ", sizeof b);
+        fmt_frac(b + str_len(b), (int32_t)(d & 0xFFFFu), (int32_t)(d >> 16));
+        cv_text_r(228, 64 - AF_X_CAP_Y, fx, b, T_DIM, T_SURF);
+    }
+    if (bp.conn && bp.have) {                           /* (V10.18) the four words, to read off the screen */
+        for (k = 0; k < 16u; k++)
+            b[k + k / 4u] = "0123456789ABCDEF"[bp.w4[k / 4u] >> (12u - 4u * (k & 3u)) & 15u];
+        b[4] = b[9] = b[14] = ' '; b[19] = 0;
+        cv_text_r(228, 44 - AF_X_CAP_Y, fx, b, T_DIM, T_SURF);
+    }
+    if (bpc.on) {                                       /* (V10.6z8) a point being taken: how far */
+        str_cpy(b, bpc.on > 1u ? "HOLD STILL: NEAR " : "HOLD STILL: FAR ", sizeof b);
+        fmt_cat(b, (int32_t)((fm1_ms - bpc.t0) * 100u / BPC_MS));
+        str_cat(b, BPS(13), 2);
+    } else if (BT_CAL[0] != BT_CAL[1]) {
+        str_cpy(b, BPS(11), sizeof b);
+        fmt_fix(b + str_len(b), BT_CAL[0] * 5, 1);
+        str_cat(b, BPS(12), 10);
+        fmt_fix(b + str_len(b), BT_CAL[1] * 5, 1);
+    } else
+        str_cpy(b, BPS(3), sizeof b);
+    cv_text(10, 82 - AF_S_CAP_Y, fs, b, T_MID);
+    for (k = 0; k < 3u; k++)
+        cv_text(10, 95 + 11 * (int32_t)k - AF_X_CAP_Y, fx, BPS(4u + k), T_DIM);   /* (9 px capitals: 11 apart) */
+    str_cpy(b, BPS(14), sizeof b);                     /* (V10.61) KNOB 1 MIN, KNOB 2 MAX, KNOB 3 SPEED */
+    fmt_cat(b, BT_MIN());
+    str_cat(b, BPS(15), 16);
+    fmt_cat(b, BT_MAX() < BT_MIN() + 10 ? BT_MIN() + 10 : BT_MAX());
+    str_cat(b, BPS(16), 16);
+    fmt_cat(b, (int32_t)BT_SPEED() + 1);
+    cv_text(10, 129 - AF_S_CAP_Y, fs, b, T_TEXT);       /* (inside the panel: it stood at 136, cut at the foot) */
+}
+static __attribute__((noinline)) void bt_prox_input(uint32_t up, uint32_t dn)   /* (V10.6z8: out of the full segment) */
+{
+    int32_t z = 0, v = 0, w = 0;
+    if (panel_enc(EN_SELECT) || panel_enc(EN_ALGO)) {
+        ui.menu = 1;
+        ui.force = 1;
+    } else if ((z = panel_enc(EN_K1)) != 0 || (v = panel_enc(EN_K2)) != 0 || (w = panel_enc(EN_K3)) != 0) {
+        /* (V10.61) MIN, MAX, SPEED (saved with the settings, as FAR / NEAR) */
+        BT_TUNE[0] = (uint8_t)clamp(BT_MIN() / 5 + z, 0, 18);
+        BT_TUNE[1] = (uint8_t)clamp((100 - BT_MAX()) / 5 - v, 0, 18);   /* (clockwise: MAX up) */
+        BT_TUNE[2] = (uint8_t)clamp((int32_t)BT_SPEED() + w, 0, 4);
+        ui.force = 1;
+    } else if (up || dn) {
+        if (!bp.conn || !bp.have) {
+            ui_message(BPS(2));
+            return;
+        }
+        bpc.on = (uint8_t)(up + 1u);                    /* (V10.6z8: ~2.5 s of it, bt_cal_tick) */
+        bpc.n = 0;
+        bpc.t0 = bpc.ts = fm1_ms;
+        ui_message("HOLD STILL...");
+        ui.force = 1;
+    }
+}
+/* (V10.6z8, a Discord user: "near / far jump chaotically") a point stored is the median of BPC_MS of the level (a
+ * sample every 40 ms: an advertisement's RSSI is noisy, one reading was a lottery), not the reading of the press.
+ * menu_input runs it each frame while PROX's page is up (away longer: dropped) */
+static __attribute__((noinline)) void bt_cal_tick(void)
+{
+    uint32_t i, j, n, k = bpc.on - 1u;
+    uint8_t x;
+    if (!bpc.on)
+        return;
+    if (fm1_ms - bpc.t0 >= BPC_MS + 1000u) {
+        bpc.on = 0;
+        return;
+    }
+    if (bp.conn && bp.have && fm1_ms - bpc.ts >= 40u && bpc.n < sizeof bpc.v) {
+        bpc.ts = fm1_ms;
+        bpc.v[bpc.n++] = (uint8_t)clamp((bp.lvl + 64) >> 7, 0, 252);
+    }
+    if (fm1_ms - bpc.t0 < BPC_MS)
+        return;
+    bpc.on = 0;
+    ui.force = 1;
+    if (!(n = bpc.n)) {
+        ui_message(BPS(2));
+        return;
+    }
+    for (i = 1; i < n; i++)                             /* (sorted: its middle) */
+        for (j = i; j && bpc.v[j - 1u] > bpc.v[j]; j--)
+            x = bpc.v[j], bpc.v[j] = bpc.v[j - 1u], bpc.v[j - 1u] = x;
+    BT_CAL[k] = bpc.v[n / 2u];
+    if (BT_CAL[0] && BT_CAL[1] && (BT_CAL[0] > BT_CAL[1] ? BT_CAL[0] - BT_CAL[1] : BT_CAL[1] - BT_CAL[0]) < 8u) {
+        ui_message("FAR AND NEAR TOO CLOSE");           /* (V10.20) under 4 levels apart: noise, not distance */
+        return;
+    }
+    ui_message(BPS(7u + k));
+}
+static uint32_t bt_prox_sig(void) { return ui.menu == 3 ? (bpc.on ? (fm1_ms - bpc.t0) / 100u * 67u : 0u) + (uint32_t)mod_prox * 31u + bp.raw * 977u + bp.w4[0] * 13u + bp.w4[1] * 17u + bp.w4[2] * 19u + bp.w4[3] * 23u + bp.src * 29u + bp.have * 37u + bp.seen * 41u + (bt_hw_rxdiag() >> 4) * 43u + bp.conn * 5u + BT_CAL[0] * 3u + BT_CAL[1] * 7u + BT_TUNE[0] * 11u + BT_TUNE[1] * 53u + BT_TUNE[2] * 59u : 0u; }
+
+static __attribute__((noinline)) void draw_menu(void)
 {
     uint32_t sig;
-    if (ui.menu == 1) {                                /* (the message's and the knob's timers: the page path's lz_frame_end) */
-        if (ui.msg_t && !--ui.msg_t && ui.msg2[0]) {
-            str_cpy(ui.msg, ui.msg2, sizeof ui.msg);
-            ui.msg2[0] = 0;
-            ui.msg_t = 60;
-        }
-        if (ui.hot_t)
-            ui.hot_t--;
-    }
     sig = ui.menu * 7u + ui.menu_sel * 131u + settings.palette * 1009u + settings.lowcut * 7919u + settings_hold * 3511u +
-          settings_leds * 6151u + ui_prefs * 4099u + ui_style * 257u + ui_skin * 1543u + song.rec * 65537u + song.sel * 13u +
-          ui_rec_prefs * 92821u + ui_scr * 131071u + (ui.hot_t ? ui.hot_col + 1u : 0u) * 0x9E3779B1u +
-          (ui.menu == 1 && ui.msg_t ? str_hash(0x70A57u, ui.msg) : 0u) + ml_count() * 977u + ml.on * 3u + usb_out * 61u +
-          midi_out_mode * 89u + cpu_cfg * 197u + ui_load * 433u + ui_scope * 71u +
-          (ui.menu >= 2 ? ui.menu_scroll * 48611u : 0u) + (ui.menu == 3 ? prf_seq * 2971u + 1u : 0u) +
+          settings_leds * 6151u + ui_prefs * 4099u + song.rec * 65537u + song.sel * 13u +
+          ui_rec_prefs * 92821u + ui_scr * 131071u + ui.mlv * 0x9E3779B1u + bt_hw_status() * 40961u + bt_up * 77u + bt_prox_sig() +   /* (#157: SCREEN OFF's value redraws its row) */
+          (ui.menu == 2 ? ui.menu_scroll * 48611u : 0u) +
           (ui.menu == 2 ? (song.cpu_q8 >> 3) * 7741u + load_diag.peak * 3329u + load_diag.late * 1931u +
-                          load_diag.shed * 2671u : 0u);   /* (0.6.19) ABOUT's AUDIO LOAD: live (NOW in ~3 % steps) */
-    draw_head();                                      /* (0.8.5: the pages' header, "MENU . SCREEN") */
+                          load_diag.shed * 2671u + (audio_halves / 64u) * 4657u : 0u);   /* (0.6.19) ABOUT's AUDIO LOAD: live (NOW in ~3 % steps) */
+    draw_head();                                      /* (0.8.5: the pages' header, "MENU . DISPLAY") */
     if (!ui.force && sig == ui.menu_sig)
         return;
     ui.menu_sig = sig;
-    if (ui.menu >= 2) {
+    if (ui.menu == 2) {
         uint32_t pass;
         int32_t scroll = ui.menu_scroll, max = menu_scroll_max();
         int32_t thumb = MENU_DOC_H * MENU_DOC_H / (max + MENU_DOC_H);
@@ -508,7 +486,7 @@ static void draw_menu(void)
         return;
     }
     if (ui.force) {                                    /* (0.9.0) round its tabs, cards, panel and footer, not under them */
-        int16_t R[7][4] = {{0, LT_Y, 240, (int16_t)(lz_low() ? LB_TAB_H : LT_H)}, {0, (int16_t)graph_y(), 240, (int16_t)graph_h()},
+        int16_t R[7][4] = {{0, LT_Y, 240, (int16_t)LT_H}, {0, (int16_t)menu_py(), 240, LZ_GRAPH_H},
                            {0, (int16_t)foot_y(), 240, (int16_t)foot_h()}};
         uint32_t c;
         for (c = 0; c < 4u; c++) {
@@ -521,17 +499,14 @@ static void draw_menu(void)
     }
     draw_tabs();
     menu_cards();
-    cv_begin(240, graph_h(), T_BG);                    /* (the panel as draw_graph's: COLORS its box, AIR / HUD none) */
-    if (!lz_low())
-        cv_rrect(4, 0, 232, (int32_t)graph_h(), 6, T_SURF, T_BG);
+    cv_begin(240, LZ_GRAPH_H, T_BG);
+    cv_rect(4, 0, 232, LZ_GRAPH_H, T_SURF);
     cv_bg = T_SURF;
-    menu_panel();
-    cv_oy = 0;
-    if (ui.msg_t && ui.msg[0])                         /* a message: the toast pill, as on every page */
-        toast_pill();
+    if (ui.menu == 3)
+        bt_prox_panel(&AF_X, &AF_M, &AF_S);            /* (V10.14) */
     else
-        toast_at[0] = toast_at[2] = 0;
-    cv_blit(0, graph_y());
+        menu_panel();
+    cv_blit(0, menu_py());
     draw_foot();
 }
 static void enc_drop(void)                             /* knob turns nobody takes */
@@ -543,75 +518,75 @@ static void enc_drop(void)                             /* knob turns nobody take
 
 static void menu_close(void)
 {
+    ml_menu_closed();                                  /* (p1) MENU > CONTROL > LEARN armed, or CLEAR ALL */
     settings_save();                                   /* palette / panel table, if changed */
     ui.menu = 0;
     ui.force = 1;
     go_home();
 }
 
-/* (0.9.18) SELECT: the next / previous page (no wrap), its first setting; ALGORITHM: the next / previous tab's first
- * page; KNOB n: the page's setting n (menu_items.c menu_step; an action: armed right, back to the page's first setting
- * left); OCT+ / OCT-: the last setting turned a step (an action: OCT+ does it); PRESETS nothing (rule 3). In ABOUT SELECT
- * scrolls, OCT- goes back. HOME closes it, from ABOUT too (ui_input.c). (0.9.2 .. 0.9.17: SELECT every row, any knob the
- * row's value; until 0.9.1 SELECT zoomed MENU . TAB . ROW, PRESETS the row, ALGORITHM the tab round.) */
-static void menu_page_go(uint32_t p)
+/* (0.9.2) the menu: SELECT walks every row, tab after tab (DISPLAY CONTROL AUDIO SYSTEM, no wrap), ALGORITHM jumps to
+ * the next / previous tab's first row (no wrap), PRESETS does nothing (rule 3: no presets here), any of KNOB 1..4 or
+ * OCT+ / OCT- change a value (menu_items.c menu_step), OCT+ opens CALIBRATION / ABOUT (OCT- nothing there); in ABOUT
+ * SELECT scrolls, OCT- goes back. HOME closes it, from ABOUT too (ui_input.c). (Until 0.9.1: SELECT zoomed MENU . TAB .
+ * ROW, PRESETS the row, ALGORITHM the tab round.) */
+static void menu_tab_go(int32_t s)                     /* ALGORITHM: the next / previous tab, its first row */
 {
-    if (p >= MP_COUNT || p == menu_page())
-        return;
-    ui.menu_sel = MPAGE[p].row[0];
-    ui.hot_t = 0;
+    int32_t t = clamp((int32_t)menu_tab() + s, 0, MTAB_COUNT - 1);   /* (a tab a detent) */
+    ui.menu_sel = (uint8_t)mtab_first((uint32_t)t);
 }
 static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_taps */
 {
     int32_t s;
     uint32_t k, up = (oct >> 1) & 1u, dn = oct & 1u;
-    if (ui.menu >= 2) {                                /* ABOUT: SELECT scrolls (bounded), OCT- back to the tabs; (0.9.14)
-                                                         * OCT+ PROFILE (its OCT- back to ABOUT) */
+    if (ui.menu == 3) {                                /* (V10.14) PROX's page (only opened with the radio running) */
+        if (bt_up == BT_RUN) {
+            bt_prox_input(up, dn);
+            bt_cal_tick();
+        } else
+            ui.menu = 1;
+        enc_drop();
+        return;
+    }
+    if (ui.menu == 2) {                                /* ABOUT: SELECT scrolls (bounded), OCT- back to the tabs */
         if (dn)
-            ui.menu = (uint8_t)(ui.menu - 1), ui.menu_scroll = 0, ui.force = 1;
-        else if (up && ui.menu == 2) {
-            if (!prf_on)
-                memset(&prf_cur, 0, sizeof prf_cur);
-            ui.menu = 3, ui.menu_scroll = 0, prf_on = 1, ui.force = 1;
-        }
+            ui.menu = 1, ui.force = 1;
         else if ((s = panel_enc(EN_SELECT)) != 0)
             ui.menu_scroll = (uint16_t)clamp((int32_t)ui.menu_scroll + clamp(s, -128, 128) * 18, 0, menu_scroll_max());
         enc_drop();
         return;
     }
-    ui.mlv = 1;
-    if ((s = panel_enc(EN_SELECT)) != 0)                /* SELECT: the pages, one a detent */
-        menu_page_go((uint32_t)clamp((int32_t)menu_page() + s, 0, MP_COUNT - 1));
-    if ((s = panel_enc(EN_ALGO)) != 0)                 /* ALGORITHM: a tab a detent, its first page */
-        menu_page_go(mtab_page((uint32_t)clamp((int32_t)menu_tab() + s, 0, MTAB_COUNT - 1)));
-    for (k = 0; k < 4u; k++) {                         /* KNOB n: the page's setting n */
-        uint32_t r = MPAGE[menu_page()].row[k];
-        if ((s = panel_enc(EN_K1 + k)) == 0 || r == MI_NONE)
-            continue;
-        ui.hot_col = (uint8_t)k;
-        ui.hot_t = 40;
-        if (menu_valued(r)) {
+    if ((s = panel_enc(EN_SELECT)) != 0)                /* (0.9.2) SELECT: every row, one a detent */
+        ui.menu_sel = (uint8_t)clamp((int32_t)ui.menu_sel + s, 0, MI_COUNT - 1);
+    ui.mlv = 1;                                         /* (the tab's rows) */
+    if ((s = panel_enc(EN_ALGO)) != 0)
+        menu_tab_go(s);
+    for (s = 0, k = 0; k < 4u; k++) {                  /* (V10.27, a tester) KNOB k its card's row, as the cards and the */
+        int32_t sk = panel_enc(EN_K1 + k);              /* rows' numbers show (was: any knob the selected row) */
+        uint32_t t = menu_tab(), r = mtab_first(t) + menu_set() * 4u + k;
+        if (!sk) continue;
+        if (r < mtab_first(t) + mtab_rows(t) && r < MI_VALUES) {
             ui.menu_sel = (uint8_t)r;
-            menu_put(r, menu_step(r, s));
-        } else
-            ui.menu_sel = (uint8_t)(s > 0 ? r : MPAGE[menu_page()].row[0]);   /* (an action: armed, or let go) */
+            menu_put(r, menu_step(r, sk));
+            ui.force = 1;
+        }
     }
-    if (menu_valued(ui.menu_sel)) {
-        /* OCT+ the next value, OCT- the previous, of the setting turned last; COLOR previews the palette, STYLE is drawn
-         * so from the next frame (FX LATCH: the latched effects are off while the menu is up) */
-        s = (int32_t)up - (int32_t)dn;
+    if (ui.menu_sel == MI_BT && up && bt_prox_ok()) {  /* (V10.14) BLUETOOTH ON: OCT+ opens PROX's page */
+        ui.menu = 3;
+        ui.force = 1;
+    } else if (ui.menu_sel < MI_VALUES) {
+        /* a step (OCT+ the next value, OCT- the previous); COLOR previews the palette, STYLE is drawn so from the next
+         * frame (FX LATCH: the latched effects are off while the menu is up) */
+        s += (int32_t)up - (int32_t)dn;
         if (s)
             menu_put(ui.menu_sel, menu_step(ui.menu_sel, s));
     } else if (up) {
-        if (ui.menu_sel == MI_LCLEAR) {                 /* (0.9.12) LEARN CLEAR: every learned CC (no dialog: LEARN again
-                                                         * brings one back) */
-            ui_message(ml_clear_all() ? "LEARN CLEARED" : "NOTHING LEARNED");
-            ui.force = 1;
-        } else if (ui.menu_sel == MI_PANEL) {
+        if (ui.menu_sel == MI_PANEL) {
             panel_setup();
             scrn.idle = fm1_ms;                         /* (SCREEN OFF: its own loop had the input) */
             ui.force = 1;
-        } else {                                       /* MI_ABOUT */
+        } else {                                       /* MI_ABOUT (codex/coherence: INIT SYSTEM gone: SAVE > TOOLS >
+                                                         * CLEAR PROJECT, the one place) */
             ui.menu = 2;
             ui.menu_scroll = 0;
             ui.force = 1;
@@ -619,3 +594,5 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
     }
     enc_drop();                                        /* swallow the rest while the menu is up */
 }
+
+

@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
- * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
+ * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* RATCH, a step's ratchet (core.h SF_RATCH, seq.c seq_step / seq_ratchet), on the real sequencer, project, user
  * preset and UI sources (with the stubs of tests/ui_test.c):
  *   PLAY       x1..x4: that many note-ons in one pass of the step, in equal parts of it, each retriggered after its
  *              gate; chords and the DRUM grid's hits repeat whole; x1 slides and ties out as before, x2..x4 never;
  *              the chance is rolled once per pass for all its parts; swing; STOP and an edit to fewer end them.
  *   PROJECTS   FUN8 round trip of x1..x4 (bit 7 of the velocity and chance bytes), an x1 project packs those bytes
- *              as before, FUN7 / FUN6 images load x1.
+ *              as before, FUN7 images load x1 (FUN6: retired, V10.6s, refused).
  *   PRESETS    a user preset's note pattern keeps it (flags 8 | 16, UP_PUT too); a drum grid record has no room: x1.
  *   UI         SEQ > CHANCE KNOB 3 (RATCH x1..x4, clamped, the cursor step; dimmed on a REST, a TIE, an empty
  *              step); the piano roll and the DRUM grid draw a ratcheted step in its parts, the roll no slide line
@@ -55,229 +55,99 @@ static uint32_t run(track_t *t, uint32_t blocks, uint32_t *at, uint32_t nat, uin
 /* blocks in `passes` passes of a one-step loop, the last block before the next pass left out */
 static uint32_t passes(const track_t *t, uint32_t n) { return n * step_len(t, 0) / CTL - 1u; }
 
-/* (0.9.18) an 8-step loop on track 1: step 0 NOTE 60 at RATCH hits (flags), the rest empty; the transport started */
-static track_t *spill_trk(uint32_t hits, uint32_t flags)
-{
-    track_t *t = one_step(hits, flags);
-    uint32_t i;
-    t->p[P_SLEN] = 8;
-    for (i = 1; i < 8u; i++)
-        t->step[i] = (step_t){{0}, 0, ST_REST};
-    seq_start();
-    return t;
-}
-/* note-ons over `steps` steps of t (its note and velocity each: nt, vl) */
-static uint32_t run_nv(track_t *t, uint32_t steps, uint32_t *at, uint8_t *nt, uint8_t *vl, uint32_t max)
-{
-    uint32_t b, n = 0, k, blocks = steps * step_len(t, 0) / CTL - 1u;
-    for (b = 0; b < blocks; b++) {
-        uint32_t v0 = vage;
-        seq_tick(t, CTL);
-        for (; v0 < vage; v0++, n++)
-            for (k = 0; k < NVOICE && n < max; k++)
-                if (t->v[k].age == v0 + 1u) {
-                    if (at) at[n] = b * CTL;
-                    if (nt) nt[n] = t->v[k].note;
-                    if (vl) vl[n] = t->v[k].vel;
-                }
-    }
-    return n;
-}
 static int play(void)
 {
     int bad = 0, ok = 1;
-    uint32_t h, n, at[40], len, k;
-    uint8_t nt[40], vl[40];
+    uint32_t h, n, at[8], rel, len;
     track_t *t;
-    for (h = 1; h <= 4u; h++) {                       /* a synth: h hits, 4 steps / h apart, spilling */
-        t = spill_trk(h, 0);
+    for (h = 1; h <= 4u; h++) {
+        t = one_step(h, 0);
+        rel = 0;
+        n = run(t, passes(t, 1), at, 8, &rel);
         len = step_len(t, 0);
-        n = run_nv(t, 8, at, 0, 0, 40);
-        ok &= n == h;
-        for (k = 0; k < n && k < 8u; k++) {
-            int32_t d = (int32_t)at[k] - (int32_t)(k * (len * 4u / h));
+        ok &= n == h && rel >= h - 1u;
+        for (uint32_t k = 0; k < n && k < 8u; k++) {   /* part k at k / h of the step, to the block */
+            int32_t d = (int32_t)at[k] - (int32_t)(k * (len / h));
             ok &= d > -(int32_t)CTL && d <= (int32_t)CTL;
         }
-        if (n != h) printf("ui:   RATCH x%u: %u note-ons in 8 steps\n", h, n);
+        if (n != h)
+            printf("ui:   RATCH x%u: %u note-ons in one pass\n", h, n);
     }
-    bad += check("RATCH x1..x4 (0.9.18): that many note-ons, 4 steps / n apart from the step's start (spilling)", ok);
-    t = spill_trk(4, 0);
-    bad += check("  x4 over 8 passes of 8 steps: 32 note-ons", run_nv(t, 64, 0, 0, 0, 0) == 32u);
-    t = spill_trk(3, 0);
+    bad += check("RATCH x1..x4: that many note-ons in a pass, in equal parts, each ended by its gate", ok);
+    t = one_step(4, 0);
+    bad += check("  x4 over 8 passes: 32 note-ons", run(t, passes(t, 8), 0, 0, 0) == 32u);
+    t = one_step(3, 0);
     t->p[P_VOICE] = V_POLY;
     t->step[0].n = 3; t->step[0].note[1] = 64; t->step[0].note[2] = 67;
-    bad += check("  a chord of 3 at x3: 9 note-ons", run_nv(t, 8, 0, 0, 0, 0) == 9u);
-    t = spill_trk(1, SF_SLIDE);
+    bad += check("  a chord of 3 at x3: 9 note-ons", run(t, passes(t, 1), 0, 0, 0) == 9u);
+    t = one_step(1, SF_SLIDE);
     run(t, 4, 0, 0, 0);
     ok = t->seq_hold == 1u;
-    t = spill_trk(2, SF_SLIDE);
-    run(t, step_len(t, 0) / CTL - 2u, 0, 0, 0);
-    bad += check("  x1 slides out as before; x2 never", ok && !t->seq_hold);
-    t = spill_trk(4, 0);
+    t = one_step(2, SF_SLIDE);
+    run(t, passes(t, 1), 0, 0, 0);
+    bad += check("  x1 slides out as before; x2 never (its last part ends at its gate)", ok && !t->seq_hold && !t->seq_n);
+    t = one_step(4, 0);
+    t->p[P_SLEN] = 2;
     t->step[1] = (step_t){{0}, 0, ST_TIE};
     seq_start();
-    run(t, step_len(t, 0) / CTL + step_len(t, 1) / CTL / 2u, 0, 0, 0);
-    bad += check("  nor ties out: a TIE after a ratcheted step holds nothing of the step's own", !t->seq_n);
+    run(t, step_len(t, 0) / CTL + step_len(t, 1) / CTL - 1u, 0, 0, 0);
+    bad += check("  nor ties out: a TIE after a ratcheted step holds nothing", !t->seq_n);
 
-    t = spill_trk(4, 0);                              /* the rule: another step's own note */
-    t->p[P_VOICE] = V_POLY;
-    t->step[2] = (step_t){{60}, 1, ST_NOTE, 0, 100};
-    n = run_nv(t, 8, 0, 0, 0, 40);
-    ok = n == 4u;                                     /* (0, 1, step 2's own (the spilled one left out), 3) */
-    t = spill_trk(4, 0);
-    t->p[P_VOICE] = V_POLY;
-    t->step[2] = (step_t){{64}, 1, ST_NOTE, 0, 100};
-    ok &= run_nv(t, 8, 0, 0, 0, 40) == 5u;            /* (another note: both) */
-    t = spill_trk(4, 0);
-    t->p[P_VOICE] = V_MONO;
-    t->step[2] = (step_t){{64}, 1, ST_NOTE, 0, 100};
-    n = run_nv(t, 8, 0, 0, 0, 40);
-    ok &= n == 3u;                                    /* (MONO: step 2's note cuts the rest) */
-    if (!ok) printf("  rule: mono %u\n", n);
-    bad += check("  a spilled hit on a step with the same note: left out; another note on POLY: both; MONO: cut", ok);
-
-    {   /* (0.9.18) a POLY note recorded into a ratcheted synth step: once, live and on the passes after, not rolled
-         * with the step's own (lm slot LM_ONCE); into a plain step: no mark */
-        uint32_t n60 = 0, n64 = 0;
-        t = spill_trk(2, 0);
-        t->p[P_VOICE] = V_POLY;
-        run(t, 2, 0, 0, 0);                           /* (early in step 1) */
-        rec_note(t, 64, 100);
-        rec_release(t, 64);
-        ok = t->step[0].n == 2u && t->step[0].note[1] == 64u && step_lm_raw(&t->step[0], 1u) == LM_ONCE &&
-             step_lm_raw(&t->step[0], 0u) == LM_NONE;
-        seq_start();
-        n = run_nv(t, 8, 0, nt, 0, 40);
-        for (k = 0; k < n; k++) { n60 += nt[k] == 60u; n64 += nt[k] == 64u; }
-        ok &= n60 == 2u && n64 == 1u;
-        t = spill_trk(1, 0);
-        t->p[P_VOICE] = V_POLY;
-        run(t, 2, 0, 0, 0);
-        rec_note(t, 64, 100);
-        rec_release(t, 64);
-        ok &= t->step[0].n == 2u && !step_lm_any(&t->step[0]);
-        bad += check("  a POLY note recorded into an x2 step: once (60 x2, 64 x1); into an x1 step: no mark", ok);
-    }
-
-    t = spill_trk(3, 0);                              /* the DRUM grid: hits of BD (accented) and CH */
+    t = one_step(4, 0);                               /* the DRUM grid: hits of BD (accented) and CH */
     set_engine_of(t, ENGI_DRUM);
     t->engine = t->eng_req;
     t->step[0] = (step_t){{0}, 0, ST_NOTE, 0, 100, 1u << DV_KICK | 1u << DV_HATC, 1u << DV_KICK};
     step_set_ratchet(&t->step[0], 3);
     seq_start();
-    len = step_len(t, 0);
-    n = run_nv(t, 8, at, nt, vl, 40);
-    ok = n == 6u && at[5] >= len * 4u / 3u - CTL && at[5] < len * 2u;   /* (x3 over 2 steps: 0, 2/3, 4/3) */
-    for (k = 0; k < n; k++)
-        ok &= nt[k] != DRUM_LANE_NOTE[DV_KICK] || vl[k] == 127u;
-    bad += check("  DRUM grid: BD + CH at x3, 6 hits over 2 steps (a kit's x 2), BD accented", ok);
-    t->step[1] = (step_t){{0}, 0, ST_NOTE, 0, 100, 1u << DV_KICK};
-    seq_start();
-    bad += check("  .. a step after it with its own BD: the BD spilled there left out", run_nv(t, 8, 0, 0, 0, 40) == 6u);
-    t->step[1] = (step_t){{0}, 0, ST_REST};
+    n = run(t, passes(t, 1), 0, 0, 0);
+    ok = 0;
+    for (h = 0; h < NVOICE; h++)
+        ok |= t->v[h].note == DRUM_LANE_NOTE[DV_KICK] && t->v[h].vel == 127u;
+    bad += check("  DRUM grid: BD + CH at x3, 6 hits, BD accented", n == 6u && ok);
     step_set_chance(&t->step[0], 0);
     seq_start();
-    bad += check("  chance 0: no hit plays", run_nv(t, 16, 0, 0, 0, 40) == 0u);
+    bad += check("  chance 0: no part plays", run(t, passes(t, 2), 0, 0, 0) == 0u);
 
-    t = spill_trk(4, 0);                              /* chance: one roll for all four hits */
+    t = one_step(4, 0);                               /* chance: one roll for all four parts */
     step_set_chance(&t->step[0], 50);
-    {
-        uint32_t heard = 0, odd = 0, p;
-        for (p = 0; p < 200u; p++) {
-            n = run_nv(t, 8, 0, 0, 0, 0);
-            odd += n != 0u && n != 4u;
-            heard += n;
+    {   /* a pass starts where the step's position wraps (seq_pos below a block) */
+        uint32_t heard = 0, p = 0, odd = 0, v0;
+        n = 0;
+        while (p < 400u) {
+            v0 = vage;
+            seq_tick(t, CTL);
+            if (t->seq_pos < CTL) {                  /* (this block started a pass: count the one before) */
+                odd += p && n != 0u && n != 4u;
+                heard += p ? n : 0u;
+                p++;
+                n = 0;
+            }
+            n += vage - v0;
         }
-        bad += check("  chance 50 % at x4: each pass all 4 hits or none, about half", !odd && heard > 4u * 70u &&
-                     heard < 4u * 130u);
+        bad += check("  chance 50 % at x4: each pass all 4 parts or none, about half", !odd && heard > 4u * 140u &&
+                     heard < 4u * 260u);
     }
-    {   /* FADE, RISE, the pitch steps */
-        static const uint8_t SH[3] = {0, CP_ECHO_RISE, CP_ECHO_EVEN};
-        for (k = 0; k < 3u; k++) {
-            t = spill_trk(1, 0);
-            t->step[0].comp = CP_ECHO; t->step[0].carg = (uint8_t)(2u | SH[k]);   /* x4 */
-            seq_start();
-            n = run_nv(t, 8, 0, 0, vl, 40);
-            ok = n == 4u && (k == 0u ? vl[0] > vl[1] && vl[1] > vl[2] && vl[2] > vl[3] :
-                             k == 1u ? vl[0] < vl[1] && vl[1] < vl[2] && vl[2] < vl[3] : vl[0] == vl[3]);
-            bad += check(k == 0u ? "  RATCH x4 FADE: each hit softer" : k == 1u ? "  RATCH x4 RISE: each louder" :
-                         "  RATCH x4 FLAT: all at the step's level", ok);
-        }
-        t = spill_trk(1, 0);
-        t->p[P_ROOT] = 0; t->p[P_SCALE] = 1;          /* (C major) */
-        t->step[0].comp = CP_ECHO; t->step[0].carg = (uint8_t)(2u | CP_ECHO_EVEN | RP_UP << 4);
-        seq_start();
-        n = run_nv(t, 8, 0, nt, 0, 40);
-        ok = n == 4u && nt[0] == 60u && nt[1] == 62u && nt[2] == 64u && nt[3] == 65u;
-        t = spill_trk(1, 0);
-        t->step[0].comp = CP_ECHO; t->step[0].carg = (uint8_t)(2u | CP_ECHO_EVEN | RP_OCT << 4);
-        seq_start();
-        n = run_nv(t, 8, 0, nt, 0, 40);
-        ok &= n == 4u && nt[0] == 60u && nt[1] == 72u && nt[2] == 60u && nt[3] == 72u;
-        bad += check("  RATCH's pitch step: +1 DEG 60 62 64 65; +OCT 60 72 60 72", ok);
-    }
-    t = spill_trk(4, 0);
-    run(t, 2, 0, 0, 0);
-    ok = t->sp_left == 3u;
-    seq_stop();
-    bad += check("  STOP: no hit left", ok && !t->sp_left && !t->sp_pm && !t->seq_n);
-    seq_stop();
-    return bad;
-}
 
-/* (0.9.18) SEQ > COMP marks on the roll and the grid (ui_graph.c seq_overlay): the step the component goes on framed
- * THEME with a tab at its foot, following KNOB 1 at once; the steps with the same component a 3 px ACCENT bar on top
- * (a RATCH of the flags the same as an ECHO), another component a 1 px MID one; a JUMP's step framed ACCENT, following
- * KNOB 3 */
-static uint16_t gpx(int32_t x, int32_t y) { return swap16(host_screen[(uint32_t)(y + (int32_t)graph_y()) * 240u + (uint32_t)x]); }
-static int comp_marks(void)
-{
-    int bad = 0, ok, dr;
-    uint32_t i;
-    track_t *t;
-    for (dr = 0; dr < 2; dr++) {
-        int32_t x, w, top, bot, y;
-        ui_power_on();
-        song.sel = dr ? 3u : 0u;
-        t = TSEL;
-        if (dr) { set_engine_of(t, ENGI_DRUM); t->engine = t->eng_req; }
-        track_defaults_steps(t);
-        t->p[P_SLEN] = 16;
-        for (i = 0; i < 16u; i++)
-            t->step[i] = dr ? (step_t){{0}, 0, ST_NOTE, 0, 100, 1u << DV_HATC} : (step_t){{(uint8_t)(52u + i)}, 1, ST_NOTE, 0, 100};
-        t->step[2].comp = CP_ECHO; t->step[2].carg = 1;
-        step_set_ratchet(&t->step[7], 3);
-        t->step[12].comp = CP_ECHO;
-        t->step[4].comp = CP_RAND; t->step[4].carg = 2;
-        go_page(GR_COMP);
-        cursor_set(12);
-        ui.force = 1; frame();
-        top = dr ? 19 : PR_Y0; bot = dr ? 19 + 8 * 15 - 1 : PR_Y0 + PR_ROWS * PR_RH;
-        y = (top + bot) / 2;
-        seq_col((uint32_t)dr, 12, &x, &w);
-        ok = gpx(x - 1, y) == T_THEME && gpx(x + w + 1, y) == T_THEME && gpx(x + w / 2, bot - 2) == T_THEME;
-        seq_col((uint32_t)dr, 2, &x, &w);
-        ok &= gpx(x + w / 2, top - 2) == T_ACCENT && gpx(x - 1, y) != T_THEME;
-        seq_col((uint32_t)dr, 7, &x, &w);
-        ok &= gpx(x + w / 2, top - 2) == T_ACCENT;
-        seq_col((uint32_t)dr, 4, &x, &w);
-        ok &= gpx(x + w / 2, top - 2) == T_MID && gpx(x + w / 2, top - 3) != T_ACCENT;
-        turn(EN_K1, 1); frame();                          /* KNOB 1: the frame on step 14 at once */
-        seq_col((uint32_t)dr, 13, &x, &w);
-        ok &= ui.cursor == 13u && gpx(x - 1, y) == T_THEME;
-        seq_col((uint32_t)dr, 12, &x, &w);
-        ok &= gpx(x - 1, y) != T_THEME;
-        t->step[13].comp = CP_JUMP; t->step[13].carg = 5;   /* a JUMP to step 6, then KNOB 3 to step 7 */
-        ui.force = 1; frame();
-        seq_col((uint32_t)dr, 5, &x, &w);
-        ok &= gpx(x + 1, y) == T_ACCENT;
-        turn(EN_K3, 1); frame();
-        ok &= CP_JTO(t->step[13].carg) == 6u && gpx(x + 1, y) != T_ACCENT;
-        seq_col((uint32_t)dr, 6, &x, &w);
-        ok &= gpx(x + 1, y) == T_ACCENT;
-        bad += check(dr ? "  .. the same on a kit's grid" :
-                     "SEQ > COMP marks: the step framed THEME (live with KNOB 1), the same component ACCENT, another MID, JUMP's step ACCENT", ok);
-    }
+    t = one_step(2, 0);                               /* swing: a step's parts stay inside its swung length */
+    t->p[P_SLEN] = 2;
+    t->p[P_SSWING] = SWING_MAX;
+    t->step[1] = t->step[0];
+    seq_start();
+    n = run(t, (step_len(t, 0) + step_len(t, 1)) / CTL - 1u, at, 8, 0);
+    bad += check("  SWING 100: x2 on a long and a short step, 4 note-ons, the short step's within it",
+                 n == 4u && at[1] < step_len(t, 0) && at[2] >= step_len(t, 0) - CTL &&
+                 at[3] - at[2] <= step_len(t, 1) / 2u + CTL);
+
+    t = one_step(4, 0);
+    run(t, 2, 0, 0, 0);
+    ok = t->rat_left == 3u;
+    seq_stop();
+    bad += check("  STOP: no part left", ok && !t->rat_left && !t->seq_n);
+    t = one_step(4, 0);
+    run(t, 2, 0, 0, 0);
+    step_set_ratchet(&t->step[0], 1);
+    bad += check("  an edit to x1 while it plays ends the parts", run(t, passes(t, 1) - 2u, 0, 0, 0) == 0u && !t->rat_left);
+    seq_stop();
     return bad;
 }
 
@@ -326,13 +196,10 @@ static int projects(void)
         memcpy(old.raw, &magic, 4); memcpy(old.raw + 4, &size, 4);
         memset(old.raw + PROJ_STORE_V7 - 4u - PROJ_NAME_LEN, 0, PROJ_NAME_LEN);
         sum = proj_hash(old.raw, PROJ_STORE_V7 - 4u); memcpy(old.raw + PROJ_STORE_V7 - 4u, &sum, 4);
-        ok = proj_import(&fun7, &old, PROJ_STORE_V7);
-        for (k = 0; ok && k < PROJ_LT; k++)
-            for (i = 0; i < NSTEP; i++)
-                ok &= step_ratchet(&fun7.t[k].step[i]) == 1u;
-        bad += check("  FUN7 of before: every step x1", ok && fun7.t[0].step[1].flags == SF_ACCENT);
+        bad += check("  FUN7 of before: refused (V10.7.13+: JIANT 0.1 .. 0.5's formats not read)",
+                     !proj_import(&fun7, &old, PROJ_STORE_V7) && proj_old(&old, PROJ_STORE_V7));
     }
-    {   /* FUN6 (10-byte steps): only accent and slide come over, x1 */
+    {   /* FUN6 (10-byte steps): (V10.6s) retired, refused */
         project_v6_t v6;
         memset(&v6, 0, sizeof v6);
         v6.magic = PROJ_MAGIC_V6; v6.size = sizeof v6; v6.parts = NPART; v6.phys = PROJ_PHYS;
@@ -343,8 +210,7 @@ static int projects(void)
             v6.t[k].step[0] = (step10_t){{60}, 1, ST_NOTE, 0xFBu, 100, 0, 0};   /* (stray high bits) */
         }
         v6.sum = proj_hash(&v6, sizeof v6 - 4u);
-        bad += check("  FUN6: x1, accent and slide kept", proj_import(&after, &v6, sizeof v6) &&
-                     step_ratchet(&after.t[0].step[0]) == 1u && after.t[0].step[0].flags == (SF_ACCENT | SF_SLIDE));
+        bad += check("  FUN6 (retired): refused", !proj_import(&after, &v6, sizeof v6));
     }
     ui_power_on();                                   /* a real save and load */
     step_set_ratchet(&trk[1].step[7], 3);
@@ -432,6 +298,8 @@ static int screens(void)
     bad += check("SEQ > CHANCE KNOB 3: RATCH of the cursor step, x1..x4", ok && step_ratchet(&t->step[0]) == 1u &&
                  step_chance(&t->step[0]) == 100u);
     {                                                /* RATCH dimmed where it does nothing: REST, TIE, empty */
+        settings.palette = 1u; palette_set(1u);      /* (SELVA: a card's value TEXT or its knob's colour; JIANT's is its heat) */
+#define VAL_PX() (card_px(2, T_TEXT) + card_px(2, T_K(2)))
         uint32_t dim[4], thm[4], k;
         static const step_t kind[4] = {
             {{60}, 1, ST_NOTE, 0, 100}, {{0}, 0, ST_REST, 0, 0}, {{0}, 0, ST_TIE, 0, 0}, {{0}, 0, ST_NOTE, 0, 0}};
@@ -439,12 +307,12 @@ static int screens(void)
             t->step[0] = kind[k];
             step_set_ratchet(&t->step[0], 2);
             memset(host_screen, 0, sizeof host_screen); ui.force = 1; ui_draw();
-            dim[k] = card_px(2, T_DIM); thm[k] = card_px(2, T_TEXT);   /* (0.8.5: a value TEXT) */
+            dim[k] = card_px(2, T_DIM); thm[k] = VAL_PX();
         }
         t->step[0] = kind[3]; t->step[0].hit = 1u;   /* a NOTE step of lane hits only: it plays */
         step_set_ratchet(&t->step[0], 2);
         memset(host_screen, 0, sizeof host_screen); ui.force = 1; ui_draw();
-        ok = card_px(2, T_DIM) == dim[0] && card_px(2, T_TEXT) == thm[0];
+        ok = card_px(2, T_DIM) == dim[0] && VAL_PX() == thm[0];
         for (k = 1; k < 4u; k++)
             ok &= dim[k] > dim[0] && thm[k] < thm[0];
         bad += check("  RATCH shows dimmed on a REST, a TIE or an empty step (a note or a hit: not)", ok);
@@ -460,10 +328,18 @@ static int screens(void)
     go_page(GR_ROLL); ui.cursor = 8; ui.bank = 0;
     memset(host_screen, 0, sizeof host_screen); ui.force = 1; ui_draw();
     y = graph_y() + (uint32_t)pr_row_y(60) + 1u;
-    x = (uint32_t)PR_CX(1);                          /* (0.8.5: columns 14 / 15 px, the bar a px in: x2 at x + 1 .. 6, 8 .. 13) */
-    ok = pr_is_bar(x + 2u, y) && pr_is_bar(x + 10u, y) && !pr_is_bar(x + 7u, y);
-    x = (uint32_t)PR_CX(3);
-    bad += check("  the piano roll draws an x2 step in two parts (x1 whole)", ok && pr_is_bar(x + 7u, y));
+    {   /* (V10.54: the bars' runs counted across the column, whatever its width: 13 px since 0.9.9-seq2b) */
+        uint32_t c, runs[2] = {0, 0};
+        for (c = 0; c < 2u; c++) {
+            uint32_t x0 = (uint32_t)PR_CX(c ? 3 : 1), x1 = (uint32_t)PR_CX(c ? 4 : 2), on = 0;
+            for (x = x0; x < x1; x++) {
+                uint32_t b = (uint32_t)pr_is_bar(x, y);
+                runs[c] += b && !on;
+                on = b;
+            }
+        }
+        bad += check("  the piano roll draws an x2 step in two parts (x1 whole)", runs[0] == 2u && runs[1] == 1u);
+    }
     t->step[4] = (step_t){{64}, 1, ST_NOTE, 0, 100};   /* SLIDE into a note: the line, but not from x2 */
     t->step[3].flags = SF_SLIDE;
     t->step[1].flags |= SF_SLIDE;                     /* (x2 kept) */
@@ -500,143 +376,6 @@ static uint32_t run_notes(track_t *t, uint32_t blocks, uint8_t *nt, uint32_t max
     }
     return n;
 }
-static int components(void)
-{
-    int bad = 0, ok;
-    uint8_t nt[32];
-    uint32_t n;
-    track_t *t;
-    project_store_t st;
-    /* (0.9.18) ARP: the step's notes one at a time at its RATE (a note value), in its ORDER, over RANGE octaves (one
-     * note: itself and RANGE octaves up), the step and its TIEs at least once through, spilling over the steps after */
-    {
-        uint32_t at[16];
-        uint8_t vl[16];
-        t = spill_trk(1, 0);                              /* (DIV 1/16: a step a sixteenth) */
-        t->p[P_VOICE] = V_POLY;
-        t->step[0] = (step_t){{67, 60, 64}, 3, ST_NOTE, 0, 100};
-        t->step[0].comp = CP_ARPN; t->step[0].carg = CP_ARG(0u, 5u, 0u);   /* UP 1/16 */
-        seq_start();
-        n = run_nv(t, 8, at, nt, vl, 16);
-        ok = n == 3u && nt[0] == 60u && nt[1] == 64u && nt[2] == 67u && at[1] >= step_len(t, 0) - CTL &&
-             at[1] <= step_len(t, 0) + CTL && at[2] >= 2u * step_len(t, 0) - CTL;
-        bad += check("ARP UP 1/16 over a chord: 60 64 67 a step each, spilling over the empty steps", ok);
-        t = spill_trk(1, 0);
-        t->p[P_SLEN] = 16;
-        t->p[P_VOICE] = V_POLY;
-        for (n = 8; n < 16u; n++) t->step[n] = (step_t){{0}, 0, ST_REST};
-        t->step[0] = (step_t){{60, 64, 67}, 3, ST_NOTE, 0, 100};
-        t->step[0].comp = CP_ARPN; t->step[0].carg = CP_ARG(1u, 6u, 1u);   /* DOWN 1/8, two octaves */
-        seq_start();
-        n = run_nv(t, 16, at, nt, 0, 16);
-        ok = n == 6u && nt[0] == 79u && nt[1] == 76u && nt[2] == 72u && nt[5] == 60u &&
-             at[1] >= 2u * step_len(t, 0) - CTL && at[1] <= 2u * step_len(t, 0) + CTL;
-        bad += check("ARP DOWN 1/8 over two octaves: 79 76 72 67 64 60, two steps apart", ok);
-        t = spill_trk(1, 0);
-        t->step[0].comp = CP_ARPN; t->step[0].carg = CP_ARG(0u, 5u, 1u);   /* one note, UP 2 OCT */
-        seq_start();
-        n = run_nv(t, 8, 0, nt, 0, 16);
-        bad += check("ARP of one note, 2 OCT: itself and two octaves up (60 72 84)", n == 3u && nt[0] == 60u &&
-                     nt[1] == 72u && nt[2] == 84u);
-        t = spill_trk(1, 0);
-        t->p[P_VOICE] = V_POLY;
-        t->step[0] = (step_t){{60, 64, 67}, 3, ST_NOTE, 0, 100};
-        t->step[0].comp = CP_ARPN; t->step[0].carg = CP_ARG(0u, 5u, 0u);
-        for (n = 1; n < 5u; n++) t->step[n] = (step_t){{0}, 0, ST_TIE};
-        seq_start();
-        n = run_nv(t, 8, 0, nt, 0, 16);
-        bad += check("  over 4 TIEs: on through the step and its TIEs (60 64 67 60 64)", n == 5u && nt[3] == 60u &&
-                     nt[4] == 64u);
-        t = spill_trk(1, 0);
-        t->p[P_SLEN] = 4;
-        t->p[P_VOICE] = V_POLY;
-        t->step[0] = (step_t){{60, 64, 67}, 3, ST_NOTE, 0, 100};
-        t->step[0].comp = CP_ARPN; t->step[0].carg = CP_ARG(0u, 5u, 0u);
-        ST_EVERY_SET(&t->step[0], EV_1_2);
-        seq_start();
-        n = run_nv(t, 8, at, nt, 0, 16);                  /* (lap 1 the arpeggio, lap 2 the chord at once) */
-        ok = n == 6u && at[1] > at[0] + CTL && at[3] == at[4] && at[4] == at[5];
-        bad += check("  ARP 1:2: the arpeggio on the odd laps, the chord as written on the others", ok);
-        t = spill_trk(1, 0);
-        t->p[P_VOICE] = V_MONO;
-        t->step[0] = (step_t){{60, 64, 67}, 3, ST_NOTE, 0, 100};
-        t->step[0].comp = CP_ARPN; t->step[0].carg = CP_ARG(0u, 6u, 0u);   /* 1/8: 60 64 67 on 0 2 4 */
-        t->step[3] = (step_t){{50}, 1, ST_NOTE, 0, 100};
-        seq_start();
-        n = run_nv(t, 8, 0, nt, 0, 16);
-        bad += check("  MONO: a note after it cuts the rest (60 64, then 50)", n == 3u && nt[0] == 60u && nt[1] == 64u &&
-                     nt[2] == 50u);
-    }
-    /* SEQ: the pattern's melody in its order (67 60 64; NOTES would sort it), a note of it a lap */
-    t = one_step(1, 0);
-    t->p[P_SLEN] = 3;
-    t->step[0] = (step_t){{67}, 1, ST_NOTE, 0, 100};
-    t->step[0].comp = CP_ARPQ; t->step[0].carg = CP_ARG(0u, 2u, 0u);
-    t->step[1] = (step_t){{60}, 1, ST_NOTE, 0, 100};
-    t->step[2] = (step_t){{64}, 1, ST_NOTE, 0, 100};
-    seq_start();
-    n = run_notes(t, 4u * 3u * step_len(t, 0) / CTL - 1u, nt, sizeof nt);
-    bad += check("ARP SEQ: the melody a lap at a time: 67 60 64 | 60 60 64 | 64 60 64 | 67 60 64", n == 12u &&
-                 nt[0] == 67u && nt[1] == 60u && nt[2] == 64u && nt[3] == 60u && nt[6] == 64u && nt[9] == 67u &&
-                 nt[10] == 60u && nt[11] == 64u);
-    /* TRIG: the loops it plays on (a one-step loop: a loop a pass) */
-    {
-        static const uint8_t COND[4] = {0, 1, 10, 11}, WANT[4] = {2, 2, 1, 3};   /* 1:2 2:2 FIRST NOT FIRST, 4 loops */
-        uint32_t k;
-        ok = 1;
-        for (k = 0; k < 4u; k++) {
-            t = one_step(1, 0);
-            t->step[0].comp = CP_TRIG; t->step[0].carg = COND[k];
-            n = run_notes(t, passes(t, 4), nt, sizeof nt);
-            ok &= n == WANT[k];
-        }
-        bad += check("TRIG over 4 loops: 1:2 twice, 2:2 twice, FIRST once, NOT FIRST three times", ok);
-    }
-    /* a project keeps them (FUNC: x bit 16, two bytes), an old step none */
-    ui_power_on();
-    trk[0].step[3] = (step_t){{60, 64}, 2, ST_NOTE, 0, 100};
-    trk[0].step[3].comp = CP_ARPN; trk[0].step[3].carg = CP_ARG(2u, 6u, 2u);
-    trk[1].step[0] = (step_t){{50}, 1, ST_NOTE, 0, 100};
-    trk[1].step[0].comp = CP_TRIG; trk[1].step[0].carg = 7;
-    project_capture(&proj_scratch);
-    ok = proj_pack(&st, &proj_scratch);
-    trk[0].step[3].comp = trk[1].step[0].comp = 0;
-    ok &= proj_import(&proj_scratch, &st, sizeof st) && !project_restore_runtime(&proj_scratch);
-    ok &= trk[0].step[3].comp == CP_ARPN && trk[0].step[3].carg == CP_ARG(2u, 6u, 2u) && trk[1].step[0].comp == CP_TRIG &&
-          trk[1].step[0].carg == 7u && !trk[0].step[2].comp;
-    bad += check("a project keeps the components (FUNC round trip)", ok);
-    /* SEQ > COMP: K2 the TYPE, K3 / K4 its values; OFF / CHANCE / RATCH take a component away */
-    ui_power_on();
-    t = TSEL;
-    t->step[0] = (step_t){{60, 64, 67}, 3, ST_NOTE, 0, 100};
-    go_page(GR_COMP); frame();
-    ok = str_eq(cur_page()->title, "COMP") && comp_view() == COMP_OFF;
-    turn(EN_K2, 3);                                       /* OFF CHANCE RATCH ARP */
-    ok &= t->step[0].comp == CP_ARPN && t->step[0].carg == CP_ARG(0u, 5u, 0u);
-    turn(EN_K3, 4); turn(EN_K3, 1); turn(EN_K4, 1);       /* (0.6.92) KNOB 3 ORDER x RANGE: DOWN over two octaves; (0.9.18)
-                                                           * KNOB 4 RATE x the laps: 1/16 -> 1/32 */
-    frame();
-    ok &= CP_ORD(t->step[0].carg) == 1u && CP_RATE(t->step[0].carg) == 0u && CP_RNG(t->step[0].carg) == 1u &&
-          !strncmp(ui.col[3], "RATE|1/32", 9);         /* (the label as it plays: 1/32) */
-    turn(EN_K4, 1); turn(EN_K4, 1); frame();           /* (1/32 1/16 1/8: a detent a value) */
-    ok &= CP_RATE(t->step[0].carg) == 6u && !strncmp(ui.col[3], "RATE|1/8", 8);
-    turn(EN_K4, -1); turn(EN_K4, -1);
-    turn(EN_K4, 4);                                       /* (.. 1/4 1:2: the step's EVERY) */
-    ok &= CP_RATE(t->step[0].carg) == 7u && ST_EVERY(&t->step[0]) == EV_1_2;
-    turn(EN_K4, -4);
-    ok &= ST_EVERY(&t->step[0]) == EV_ALWAYS;
-    turn(EN_K2, 1);                                       /* SEQ: the values kept */
-    ok &= t->step[0].comp == CP_ARPQ && CP_ORD(t->step[0].carg) == 1u;
-    turn(EN_K2, 4); turn(EN_K2, 4); turn(EN_K2, 1); turn(EN_K3, 4); turn(EN_K3, 1);   /* TRIG 1:2 .. 2:4 */
-    ok &= t->step[0].comp == CP_TRIG && t->step[0].carg == 5u;
-    turn(EN_K2, -4); turn(EN_K2, -4); turn(EN_K2, -4); turn(EN_K3, -40);   /* CHANCE 60 %: the TRIG gone */
-    ok &= !t->step[0].comp && step_chance(&t->step[0]) == 60u && comp_view() == COMP_CHANCE;
-    turn(EN_K1, 1); frame();
-    ok &= ui.cursor == 1u && comp_view() == COMP_OFF;
-    bad += check("SEQ > COMP: TYPE, ORDER x RANGE, RATE x laps, TRIG's condition, CHANCE takes the component away", ok);
-    return bad;
-}
-
 /* (0.6.42) the second set: a pattern of LEN len with the notes nts (0: a REST), run for `steps` steps */
 static track_t *pat(uint32_t len, const uint8_t *nts)
 {
@@ -654,205 +393,6 @@ static uint32_t run_steps(track_t *t, uint32_t steps, uint8_t *nt, uint32_t max)
 {
     return run_notes(t, steps * step_len(t, 0) / CTL - 1u, nt, max);
 }
-static int components2(void)
-{
-    int bad = 0, ok;
-    uint8_t nt[64];
-    uint32_t n, i, k;
-    track_t *t;
-    {   /* RAND 1 degree: 59 60 62 only, more than one of them */
-        static const uint8_t P1[1] = {60};
-        uint32_t seen = 0;
-        t = pat(1, P1); t->step[0].comp = CP_RAND; t->step[0].carg = 1;
-        n = run_steps(t, 40, nt, sizeof nt);
-        ok = n == 40u;
-        for (i = 0; i < n; i++) { ok &= nt[i] == 59u || nt[i] == 60u || nt[i] == 62u; seen |= 1u << (nt[i] - 59u); }
-        bad += check("RAND 1: the note a degree up / down at random (C major: 59 60 62)", ok && seen != 1u && seen != 2u && seen != 8u);
-    }
-    {   /* (0.9.18) OCT (CP_CLIMB): an octave a lap, up to its range, then round: UP 2 OCT 60 72 84 60 ..; DOWN 1 */
-        static const uint8_t P1[1] = {60};
-        t = pat(1, P1); t->step[0].comp = CP_CLIMB; t->step[0].carg = CP_WARG(0u, 0u, 1u);
-        n = run_steps(t, 4, nt, sizeof nt);
-        ok = n == 4u && nt[0] == 60u && nt[1] == 72u && nt[2] == 84u && nt[3] == 60u;
-        t = pat(1, P1); t->step[0].comp = CP_CLIMB; t->step[0].carg = CP_WARG(0u, 1u, 0u);
-        n = run_steps(t, 4, nt, sizeof nt);
-        ok &= n == 4u && nt[0] == 60u && nt[1] == 48u && nt[2] == 60u && nt[3] == 48u;
-        bad += check("OCT: an octave a lap up to its range and round (60 72 84 60); DOWN 1 (60 48 60 48)", ok);
-    }
-    {   /* (0.6.98) WALK UP 3 degrees every loop: 60 62 64 65 60 .. (C major); DOWN; UP-DN 3 every 2 loops: 60 60 62 62
-         * 64 64 65 65 64 64 62 62 60 ..; CLIMB UP 1 octave every loop: 60 72 60 72; RND: inside the range, the same
-         * each time round; WALK and CLIMB stacked (COMP, COMP 2) add up; a kit ignores them */
-        static const uint8_t P1[1] = {60};
-        t = pat(1, P1); t->step[0].comp = CP_WALK; t->step[0].carg = CP_WARG(0u, 0u, 0u);
-        n = run_steps(t, 9, nt, sizeof nt);
-        ok = n == 9u && nt[0] == 60u && nt[1] == 62u && nt[2] == 64u && nt[3] == 65u && nt[4] == 60u && nt[8] == 60u;
-        t = pat(1, P1); t->step[0].comp = CP_WALK; t->step[0].carg = CP_WARG(0u, 1u, 0u);
-        n = run_steps(t, 4, nt, sizeof nt);
-        ok &= n == 4u && nt[0] == 60u && nt[1] == 59u && nt[2] == 57u && nt[3] == 55u;
-        t = pat(1, P1); t->step[0].comp = CP_WALK; t->step[0].carg = CP_WARG(1u, 2u, 0u);
-        n = run_steps(t, 14, nt, sizeof nt);
-        ok &= n == 14u && nt[0] == 60u && nt[1] == 60u && nt[2] == 62u && nt[3] == 62u && nt[6] == 65u && nt[7] == 65u && nt[8] == 64u &&
-              nt[10] == 62u && nt[12] == 60u;
-        if (!ok) printf("  walk: %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n", nt[0], nt[1], nt[2], nt[3], nt[4], nt[5], nt[6], nt[7], nt[8], nt[9], nt[10], nt[11], nt[12], nt[13]);
-        bad += check("WALK: UP 3 degrees a loop and round, DOWN, UP-DN 3 every 2 loops (there and back)", ok);
-        t = pat(1, P1); t->step[0].comp = CP_CLIMB; t->step[0].carg = CP_WARG(0u, 0u, 0u);
-        n = run_steps(t, 4, nt, sizeof nt);
-        ok = n == 4u && nt[0] == 60u && nt[1] == 72u && nt[2] == 60u && nt[3] == 72u;
-        t = pat(1, P1); t->step[0].comp = CP_WALK; t->step[0].carg = CP_WARG(0u, 3u, 1u);
-        n = run_steps(t, 12, nt, sizeof nt);
-        ok &= n == 12u;
-        for (i = 0; i < 12u; i++) ok &= nt[i] >= 60u && nt[i] <= 69u;
-        { uint32_t same = 1; for (i = 1; i < 12u; i++) same &= nt[i] == nt[0]; ok &= !same; }
-        if (!ok) printf("  climb / rnd: %u %u %u %u %u %u\n", nt[0], nt[1], nt[2], nt[3], nt[4], nt[5]);
-        t = pat(1, P1); t->step[0].comp = CP_WALK; t->step[0].carg = CP_WARG(0u, 0u, 0u);
-        t->step[0].comp2 = CP_CLIMB; t->step[0].carg2 = CP_WARG(1u, 0u, 0u);
-        n = run_steps(t, 4, nt, sizeof nt);
-        ok &= n == 4u && nt[0] == 60u && nt[1] == 62u && nt[2] == 76u && nt[3] == 77u;
-        if (!ok) printf("  stacked: %u %u %u %u\n", nt[0], nt[1], nt[2], nt[3]);
-        bad += check("OCT (CLIMB): an octave a loop and back; WALK RND inside its range, moving; WALK + OCT stacked add up", ok);
-    }
-    {   /* (0.6.52) FUGUE: head 2 at x2, +2 degrees: two notes a step, a third up the scale; head 2 REV x1: the pattern
-         * backwards beside it; OFF: as before */
-        static const uint8_t P4[4] = {60, 62, 64, 65};
-        uint32_t c67 = 0, c69 = 0;
-        t = pat(4, P4);
-        t->p[P_VOICE] = V_POLY;                           /* (the heads beside the sequencer: voices of their own) */
-        fg_set[0][0] = (fg_set_t){7, 0, 2};
-        seq_start();
-        n = run_steps(t, 4, nt, sizeof nt);
-        for (i = 0; i < n; i++) { c67 += nt[i] == 67u; c69 += nt[i] == 69u; }
-        ok = n == 11u && c67 == 2u && c69 == 2u;       /* (12 notes: on step 3 both play 64, one voice) */
-        t = pat(4, P4);
-        t->p[P_VOICE] = V_POLY;
-        fg_set[0][0] = (fg_set_t){5, 1, 0};
-        seq_start();
-        n = run_steps(t, 4, nt, sizeof nt);
-        ok &= n == 8u && nt[0] == 60u && nt[1] == 65u && nt[2] == 62u && nt[3] == 64u && nt[4] == 64u && nt[5] == 62u &&
-              nt[6] == 65u && nt[7] == 60u;
-        memset(fg_set, 0, sizeof fg_set);
-        t = pat(4, P4);
-        n = run_steps(t, 4, nt, sizeof nt);
-        ok &= n == 4u;
-        seq_stop();
-        bad += check("FUGUE: a head x2 +2 degrees plays twice as many a third up; REV the pattern backwards; OFF as before", ok);
-    }
-    {   /* TONAL +2 on step 1: it and the rest of the loop two degrees up, the next loop from its start again */
-        static const uint8_t P2[3] = {60, 64, 67};
-        t = pat(3, P2); t->step[1].comp = CP_TONAL; t->step[1].carg = 9;
-        n = run_steps(t, 6, nt, sizeof nt);
-        bad += check("TONAL +2 on step 2: 60 67 71 | 60 67 71", n == 6u && nt[0] == 60u && nt[1] == 67u && nt[2] == 71u &&
-                     nt[3] == 60u && nt[4] == 67u && nt[5] == 71u);
-    }
-    {   /* BEND +12: the voice from 60 towards 72 over the step */
-        static const uint8_t P1[1] = {60};
-        t = pat(1, P1); t->step[0].comp = CP_BEND; t->step[0].carg = 24;
-        run_notes(t, 2, nt, sizeof nt);
-        ok = 0;
-        for (k = 0; k < NVOICE; k++)
-            if (t->v[k].active && t->v[k].note == 60u)
-                ok = t->v[k].pitch16 == 72 * 16 && t->v[k].pitch_cur < 72 * 16 && t->v[k].gstep > 0;
-        bad += check("BEND +12: the note glides to 72 over the step", ok);
-    }
-    {   /* ECHO x3 (0.9.18: RATCH x3 FADE): three note-ons, each softer, spilling over the empty steps after it */
-        static const uint8_t P4[4] = {60, 0, 0, 0};
-        uint32_t b, v0, vel[8], nv = 0;
-        t = pat(4, P4); t->step[0].comp = CP_ECHO; t->step[0].carg = 1;
-        for (b = 0; b + 1u < 4u * step_len(t, 0) / CTL; b++) {
-            v0 = vage;
-            seq_tick(t, CTL);
-            for (k = 0; k < NVOICE; k++)
-                if (t->v[k].age > v0 && nv < 8u) vel[nv++] = t->v[k].vel;
-        }
-        bad += check("ECHO x3: three, each softer", nv == 3u && vel[0] > vel[1] && vel[1] > vel[2]);
-    }
-    {   /* PULSE: on every empty step after it; every 2 */
-        static const uint8_t P4[4] = {60, 0, 0, 0};
-        t = pat(4, P4); t->step[0].comp = CP_PULSE; t->step[0].carg = 0;
-        n = run_steps(t, 4, nt, sizeof nt);
-        ok = n == 4u && nt[0] == 60u && nt[3] == 60u;
-        t = pat(4, P4); t->step[0].comp = CP_PULSE; t->step[0].carg = 1;
-        n = run_steps(t, 4, nt, sizeof nt);
-        bad += check("PULSE: the note again on each empty step after it; EVERY 2: every other", ok && n == 2u);
-    }
-    {   /* JUMP: step 2 then step 1 again; REV on step 3: 1 2 3 2 | 1 2 3 2 */
-        static const uint8_t P4[4] = {60, 62, 64, 65};
-        t = pat(4, P4); t->step[1].comp = CP_JUMP; t->step[1].carg = 0;
-        n = run_steps(t, 4, nt, sizeof nt);
-        ok = n == 4u && nt[0] == 60u && nt[1] == 62u && nt[2] == 60u && nt[3] == 62u;
-        t = pat(4, P4); t->step[2].comp = CP_REV;
-        n = run_steps(t, 8, nt, sizeof nt);
-        ok &= n == 8u && nt[0] == 60u && nt[1] == 62u && nt[2] == 64u && nt[3] == 62u && nt[4] == 60u && nt[6] == 64u;
-        bad += check("JUMP to step 1 from step 2: 60 62 60 62; REV on step 3: 60 62 64 62 60 62 64 ..", ok);
-    }
-    {   /* (0.6.62) TIMES: JUMP x1 on step 2 to step 1: 60 62 60 62 64 65 | 60 62 60 62 64 65; x2: two turns; 1:2: once,
-         * every other pass; REV x1 on step 3: 60 62 64 62 60 62 64 65 | (the pass over) */
-        static const uint8_t P4[4] = {60, 62, 64, 65};
-        static const uint8_t X1[12] = {60, 62, 60, 62, 64, 65, 60, 62, 60, 62, 64, 65};
-        static const uint8_t X2[8] = {60, 62, 60, 62, 60, 62, 64, 65};
-        static const uint8_t AL[10] = {60, 62, 60, 62, 64, 65, 60, 62, 64, 65};
-        static const uint8_t RV[9] = {60, 62, 64, 62, 60, 62, 64, 65, 60};
-        uint32_t i;
-        t = pat(4, P4); t->step[1].comp = CP_JUMP; t->step[1].carg = 0 | 1u << 6;
-        n = run_steps(t, 12, nt, sizeof nt);
-        ok = n == 12u;
-        for (i = 0; i < 12u; i++) ok &= nt[i] == X1[i];
-        t = pat(4, P4); t->step[1].comp = CP_JUMP; t->step[1].carg = 0 | 2u << 6;
-        n = run_steps(t, 8, nt, sizeof nt);
-        ok &= n == 8u;
-        for (i = 0; i < 8u; i++) ok &= nt[i] == X2[i];
-        t = pat(4, P4); t->step[1].comp = CP_JUMP; t->step[1].carg = 0 | 3u << 6;
-        n = run_steps(t, 10, nt, sizeof nt);
-        ok &= n == 10u;
-        for (i = 0; i < 10u; i++) ok &= nt[i] == AL[i];
-        t = pat(4, P4); t->step[2].comp = CP_REV; t->step[2].carg = 1;
-        n = run_steps(t, 9, nt, sizeof nt);
-        ok &= n == 9u;
-        for (i = 0; i < 9u; i++) ok &= nt[i] == RV[i];
-        bad += check("TIMES: JUMP x1 / x2 turn the track once / twice a pass, 1:2 once every other pass; REV x1 once", ok);
-    }
-    {   /* FILL: silent unless FX is held */
-        static const uint8_t P1[1] = {60};
-        t = pat(1, P1); t->step[0].comp = CP_FILL;
-        seq_fill = 0;
-        n = run_steps(t, 2, nt, sizeof nt);
-        ok = n == 0u;
-        seq_fill = 1;
-        n = run_steps(t, 2, nt, sizeof nt);
-        seq_fill = 0;
-        bad += check("FILL: only while FX is held", ok && n == 2u);
-    }
-    {   /* KILL: the long note before it gone, its own on */
-        static const uint8_t P2[2] = {48, 67};
-        uint32_t old = 0, mine = 0;
-        int32_t o[2u * CTL];
-        t = pat(2, P2); t->p[P_REL] = 127; t->p[P_SGATE] = 30; t->step[1].comp = CP_KILL;
-        for (k = 1; k < NTRK; k++) trk[k].p[P_MUTE] = 1;
-        for (i = 0; i < step_len(t, 0) / CTL + 30u; i++) mix_block(o, CTL);   /* (step 2 and its fade) */
-        for (k = 0; k < NVOICE; k++) { old |= t->v[k].active && t->v[k].note == 48u; mine |= t->v[k].active && t->v[k].note == 67u; }
-        bad += check("KILL: what sounded (a long release) cut, its own note on", !old && mine);
-    }
-    {   /* SEQ > COMP: KNOB 2 to the new TYPES, KNOB 3 their value (JUMP: any step) */
-        ui_power_on();
-        t = TSEL;
-        t->step[0] = (step_t){{60}, 1, ST_NOTE, 0, 100};
-        go_page(GR_COMP); frame();
-        turn(EN_K2, 4); turn(EN_K2, 4);                   /* .. RAND (0.9.18: the list by family) */
-        ok = t->step[0].comp == CP_RAND && t->step[0].carg == 2u;
-        turn(EN_K2, 3);                                   /* .. JUMP */
-        turn(EN_K3, 9);
-        ok &= t->step[0].comp == CP_JUMP && t->step[0].carg == 9u;
-        turn(EN_K4, 1); frame();                          /* (0.6.92) EVERY 1:2, the step kept */
-        ok &= ST_EVERY(&t->step[0]) == EV_1_2 && CP_JTO(t->step[0].carg) == 9u && strstr(ui.col[3], "1:2") != 0;
-        turn(EN_K3, -2);
-        ok &= ST_EVERY(&t->step[0]) == EV_1_2 && CP_JTO(t->step[0].carg) == 7u;
-        turn(EN_K2, 4);                                   /* KILL */
-        ok &= t->step[0].comp == CP_KILL && comp_view() == COMP_KILL;
-        bad += check("SEQ > COMP: RAND .. KILL on KNOB 2, JUMP's step on KNOB 3, EVERY on KNOB 4", ok);
-    }
-    return bad;
-}
-
-
 /* (0.6.82) two components a step, WHEN, DIV, LEN */
 static uint32_t onsets(track_t *t, uint32_t *at, uint32_t max)   /* one step: the blocks its note-ons start on */
 {
@@ -865,66 +405,20 @@ static uint32_t onsets(track_t *t, uint32_t *at, uint32_t max)   /* one step: th
     }
     return n;
 }
-static int components3(void)
+/* (0.6.82) a step's RATCH DIV and LEN (ctime; seq2d: the components are tests/comp_test.c) */
+static int ratch_div_len(void)
 {
     int bad = 0, ok;
     uint8_t nt[64];
     uint32_t n, at[8], nb;
     track_t *t;
-    project_store_t st;
     static const uint8_t P1[1] = {60};
-    /* WHEN: TONAL +7 (an octave of C major) on odd loops (1:2): 72 60 72 60; on even (2:2): 60 72 ..; SKIP: never */
-    t = pat(1, P1); t->step[0].comp = CP_TONAL; t->step[0].carg = 14; ST_EVERY_SET(&t->step[0], EV_1_2);
-    n = run_steps(t, 4, nt, sizeof nt);
-    ok = n == 4u && nt[0] == 72u && nt[1] == 60u && nt[2] == 72u && nt[3] == 60u;
-    t = pat(1, P1); t->step[0].comp = CP_TONAL; t->step[0].carg = 14; ST_EVERY_SET(&t->step[0], EV_2_2);
-    n = run_steps(t, 4, nt, sizeof nt);
-    ok &= n == 4u && nt[0] == 60u && nt[1] == 72u && nt[2] == 60u && nt[3] == 72u;
-    t = pat(1, P1); t->step[0].comp = CP_TONAL; t->step[0].carg = 14; ST_EVERY_SET(&t->step[0], EV_SKIP);
-    n = run_steps(t, 3, nt, sizeof nt);
-    ok &= n == 3u && nt[0] == 60u && nt[1] == 60u && nt[2] == 60u;
-    bad += check("EVERY: TONAL on 1:2 loops, on 2:2 loops, SKIP never", ok);
-    /* two components: ECHO x2 and TONAL +7: both, two hits an octave up; EVERY the step's: both held back */
-    {
-        static const uint8_t P4[4] = {60, 0, 0, 0};
-        t = pat(4, P4); t->step[0].comp = CP_ECHO; t->step[0].carg = 0; t->step[0].comp2 = CP_TONAL; t->step[0].carg2 = 14;
-        n = run_steps(t, 4, nt, sizeof nt);
-        ok = n == 2u && nt[0] == 72u && nt[1] == 72u;
-        t = pat(4, P4); t->step[0].comp = CP_ECHO; t->step[0].carg = 0; t->step[0].comp2 = CP_TONAL; t->step[0].carg2 = 14;
-        ST_EVERY_SET(&t->step[0], EV_2_2);                /* (0.6.92: EVERY is the step's: both on the even loops) */
-        n = run_steps(t, 8, nt, sizeof nt);
-        ok &= n == 3u && nt[0] == 60u && nt[1] == 72u && nt[2] == 72u;
-        bad += check("two components a step: ECHO x2 + TONAL together; EVERY 2:2 holds both back on the odd loops", ok);
-    }
-    /* the one that silences wins: TONAL and TRIG FIRST: the octave on the first loop, then nothing */
-    t = pat(1, P1); t->step[0].comp = CP_TONAL; t->step[0].carg = 14; t->step[0].comp2 = CP_TRIG; t->step[0].carg2 = 10;
-    n = run_steps(t, 3, nt, sizeof nt);
-    ok = n == 1u && nt[0] == 72u;
-    ST_EVERY_SET(&t->step[0], EV_SKIP);                   /* (both skipped: it plays, as written) */
-    seq_start();
-    n = run_steps(t, 3, nt, sizeof nt);
-    ok &= n == 3u && nt[0] == 60u;
-    bad += check("a TRIG beside a TONAL: the TRIG keeps it silent (FIRST: one loop only); EVERY SKIP: every loop, as written", ok);
-    /* DIV (0.9.18, spilling): ECHO x3 at 1/4 a step x 4 apart; shared out: 4/3 of a step; RATCH x4 at 1/2 two steps
-     * apart; ECHO x8 half a step apart */
-    nb = step_len(pat(1, P1), 0);
-    {
-        uint32_t a2[16];
-        t = spill_trk(1, 0); t->step[0].comp = CP_ECHO; t->step[0].carg = 1; t->step[0].ctime = 3;
-        n = run_nv(t, 8, a2, 0, 0, 16);
-        ok = n == 3u && a2[1] + CTL >= nb && a2[1] <= nb + CTL && a2[2] + CTL >= 2u * nb && a2[2] <= 2u * nb + CTL;
-        t = spill_trk(1, 0); t->step[0].comp = CP_ECHO; t->step[0].carg = 1;
-        n = run_nv(t, 8, a2, 0, 0, 16);
-        ok &= n == 3u && a2[1] + CTL >= nb * 4u / 3u && a2[1] <= nb * 4u / 3u + CTL;
-        t = spill_trk(4, 0); t->step[0].ctime = 1;
-        n = run_nv(t, 8, a2, 0, 0, 16);
-        ok &= n == 4u && a2[3] + CTL >= 6u * nb && a2[3] <= 6u * nb + CTL;
-        t = spill_trk(1, 0); t->step[0].comp = CP_ECHO; t->step[0].carg = 6;   /* (x8) */
-        n = run_nv(t, 8, a2, 0, 0, 16);
-        ok &= n == 8u && a2[7] + CTL >= nb * 7u / 2u && a2[7] <= nb * 7u / 2u + CTL;
-        bad += check("DIV: ECHO x3 at 1/4 a step apart (x 4); shared out 4/3 of a step; RATCH x4 at 1/2 two steps; ECHO x8", ok);
-    }
+    /* DIV: RATCH x4 at 1/2: two */
     nb = step_len(pat(1, P1), 0) / CTL;
+    t = pat(1, P1); step_set_ratchet(&t->step[0], 4); t->step[0].ctime = 1;
+    n = onsets(t, at, 8);
+    ok = n == 2u;
+    bad += check("DIV: RATCH x4 at 1/2 plays two", ok);
     /* LEN 4/16: the note off by half the step (the track's GATE holds it longer) */
     t = pat(1, P1); t->p[P_SGATE] = 120; t->step[0].ctime = 4u << 3;
     run_notes(t, nb / 2u, nt, sizeof nt);
@@ -933,63 +427,6 @@ static int components3(void)
     run_notes(t, nb / 2u, nt, sizeof nt);
     ok &= t->seq_n == 1u;
     bad += check("LEN 4/16: the note's gate a quarter step (GATE 120 holds it on)", ok);
-    /* a project keeps them (FUNC) */
-    t = pat(1, P1); t->step[0].comp2 = CP_REV; t->step[0].carg2 = 2; t->step[0].cwhen = 0xBu; t->step[0].ctime = 0x5Cu;
-    project_capture(&proj_scratch);
-    ok = proj_pack(&st, &proj_scratch);
-    t->step[0].comp2 = t->step[0].carg2 = t->step[0].cwhen = t->step[0].ctime = 0;
-    ok &= proj_import(&proj_scratch, &st, sizeof st) && !project_restore_runtime(&proj_scratch);
-    ok &= t->step[0].comp2 == CP_REV && t->step[0].carg2 == 2u && t->step[0].cwhen == 0xBu && t->step[0].ctime == 0x5Cu;
-    bad += check("a project keeps the second component, WHEN, DIV and LEN (FUNC round trip)", ok);
-    /* on a drum kit: OCT tunes the hit an octave up a lap; ARP over BD + SD plays them in turn; BEND bends it */
-    {
-        uint32_t kick = DRUM_LANE_NOTE[DV_KICK], snr = DRUM_LANE_NOTE[DV_SNARE];
-        int32_t base = DRUM_GM[drum_gm_ix(kick)][1];
-        t = one_step(1, 0);
-        set_engine_of(t, ENGI_DRUM);
-        t->engine = t->eng_req;
-        t->step[0] = (step_t){{0}, 0, ST_NOTE, 0, 100, 1u << DV_KICK, 0};
-        t->step[0].comp = CP_CLIMB; t->step[0].carg = CP_WARG(0u, 0u, 0u);
-        seq_start();
-        n = run_notes(t, passes(t, 1) + 3u, nt, sizeof nt);   /* (the second lap) */
-        ok = drum_kit[0][DV_KICK].st == base + 12 && t->dpit == 0;
-        if (!ok) printf("  kit oct: n %u loops %u st %d len %d sl %u pos %u idx %u\n", n, t->loops, drum_kit[0][DV_KICK].st, t->p[P_SLEN], step_len(t, 0), t->seq_pos, t->seq_idx);
-        t->step[0].comp = CP_BEND; t->step[0].carg = 0;       /* (-12) */
-        seq_start();
-        run_notes(t, 2, nt, sizeof nt);
-        ok &= drum_kit[0][DV_KICK].st == base && drum_kit[0][DV_KICK].bd == -12 * 16 && drum_kit[0][DV_KICK].bs > 0;
-        t->p[P_SLEN] = 4;
-        t->step[0] = (step_t){{0}, 0, ST_NOTE, 0, 100, 1u << DV_KICK | 1u << DV_SNARE, 0};
-        t->step[0].comp = CP_ARPN; t->step[0].carg = CP_ARG(0u, 5u, 0u);   /* (1/16: a sound a step) */
-        for (n = 1; n < 4u; n++) t->step[n] = (step_t){{0}, 0, ST_REST};
-        seq_start();
-        n = run_notes(t, 8u * step_len(t, 0) / CTL - 1u, nt, sizeof nt);
-        ok &= n == 4u && nt[0] == kick && nt[1] == snr && nt[2] == kick && nt[3] == snr;
-        if (!ok) printf("  kit: n %u %u %u %u %u st %d base %d\n", n, nt[0], nt[1], nt[2], nt[3], drum_kit[0][DV_KICK].st, base);
-        bad += check("on a drum kit: OCT tunes the hit, BEND bends it, ARP NOTES plays its sounds in turn", ok);
-    }
-    /* SEQ > COMP 2: its knobs; (0.6.92) KNOB 4 EVERY there, RATE (DIV) on COMP for an ECHO */
-    ui_power_on();
-    t = TSEL;
-    t->step[0] = (step_t){{60, 64, 67}, 3, ST_NOTE, 0, 100};
-    go_page(GR_COMP); frame();
-    ui.page++; page_entered(); frame();
-    ok = str_eq(cur_page()->title, "COMP 2") && comp_slot() == 1u && comp_view() == COMP_OFF;
-    turn(EN_K2, 1);                                       /* OFF -> RATCH (no CHANCE here: an ECHO, x2 FLAT) */
-    ok &= t->step[0].comp2 == CP_ECHO && t->step[0].carg2 == CP_ECHO_EVEN && !t->step[0].comp;
-    turn(EN_K2, 1);                                       /* .. ARP */
-    ok &= t->step[0].comp2 == CP_ARPN;
-    turn(EN_K2, 4); turn(EN_K2, 1);                       /* .. RAND */
-    ok &= t->step[0].comp2 == CP_RAND;
-    turn(EN_K4, 1); turn(EN_K4, 1); turn(EN_K4, 1);       /* EVERY: 1:2 2:2 1:3 */
-    ok &= ST_EVERY(&t->step[0]) == EV_1_3 && strstr(ui.col[3], "1:3") != 0;
-    ui.page--; page_entered(); frame();
-    ok &= str_eq(cur_page()->title, "COMP") && comp_slot() == 0u;
-    turn(EN_K2, 2); turn(EN_K3, 4);                       /* OFF CHANCE RATCH: x5 FLAT, an ECHO on the first */
-    ok &= t->step[0].comp == CP_ECHO && t->step[0].carg == (CP_ECHO_EVEN | 3u);
-    turn(EN_K4, 1); turn(EN_K4, 1); turn(EN_K4, 1);       /* RATE: a step/4 (DIV) */
-    ok &= CT_DIV(&t->step[0]) == 3u && strstr(ui.col[3], "1/16") != 0;   /* (4 over a synth's 4 steps: one apart) */
-    bad += check("SEQ > COMP 2: a second component (RATCH, ARP, RAND), EVERY 1:3 on KNOB 4; COMP: RATCH x5, its RATE 1/16 (as it plays: a step apart)", ok);
     return bad;
 }
 
@@ -1005,6 +442,9 @@ static int human(void)
         uint32_t len = step_len(t, 0), b, n = 0, lo = 999999, hi = 0, vlo = 127, vhi = 0, cmax = len / 3u, early = 0;
         uint32_t cap = FS * 40u / 1000u < cmax ? FS * 40u / 1000u : cmax, apart = 0, lo_b = 0;   /* (0.6.92: 40 ms) */
         if (pass == 2u) { t->p[P_VOICE] = V_POLY; t->step[0].n = 3; t->step[0].note[1] = 64; t->step[0].note[2] = 67; }
+        t->p[P_GLIDE] = 0;                              /* (the power-on sound's GLIDE, V10.6d: POLY + GLIDE slides the
+                                                         * chord into the next step's on the same voices, seq.c chord_auto:
+                                                         * no note-on to count) */
         t->p[P_HVEL] = pass ? 0 : 127;                  /* (100 %, 0 %) */
         t->p[P_HTIM] = pass ? 0 : 127;
         uint32_t st = 0;
@@ -1128,9 +568,36 @@ static int timing(void)
     return bad;
 }
 
+/* (p1, main 0.9.18) a POLY note recorded into a ratcheted synth step: once, live and on the passes after, not rolled with
+ * the step's own (its lm slot LM_ONCE); into a plain step: no mark */
+static int poly_once(void)
+{
+    uint32_t n60 = 0, n64 = 0, n, k;
+    uint8_t nt[32];
+    int ok;
+    track_t *t = one_step(2, 0);
+    t->p[P_VOICE] = V_POLY;
+    run(t, 2, 0, 0, 0);                                   /* (early in the step) */
+    rec_note(t, 64, 100);
+    rec_release(t, 64);
+    ok = t->step[0].n == 2u && t->step[0].note[1] == 64u && step_lm_raw(&t->step[0], 1u) == LM_ONCE &&
+         step_lm_raw(&t->step[0], 0u) == LM_NONE;
+    seq_start();
+    n = run_notes(t, passes(t, 1), nt, sizeof nt);
+    for (k = 0; k < n; k++) { n60 += nt[k] == 60u; n64 += nt[k] == 64u; }
+    if (n60 != 2u || n64 != 1u) printf("ui:   POLY overdub into x2: 60 x%u, 64 x%u\n", n60, n64);
+    ok &= n60 == 2u && n64 == 1u;
+    t = one_step(1, 0);
+    t->p[P_VOICE] = V_POLY;
+    run(t, 2, 0, 0, 0);
+    rec_note(t, 64, 100);
+    rec_release(t, 64);
+    ok &= t->step[0].n == 2u && !step_lm_any(&t->step[0]);
+    return check("  a POLY note recorded into an x2 step: once (60 x2, 64 x1); into an x1 step: no mark", ok);
+}
 int main(void)
 {
-    int bad = play() + comp_marks() + projects() + presets() + screens() + components() + components2() + components3() + human() + timing();
+    int bad = play() + poly_once() + projects() + presets() + screens() + ratch_div_len() + human() + timing();
     printf("%s\n", bad ? "RATCHET TEST FAILED" : "ratchet tests passed");
     return bad != 0;
 }

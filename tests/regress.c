@@ -356,7 +356,8 @@ static void job_cpu(const job_t *j)
             click_req = 2;                              /* idle_click: the metronome sounding all the time */
         mix_block(last_out, CTL);
         if (j->e == 0xFE)
-            click_render(last_out, CTL);                /* (audio.c audio_block: after the master) */
+            (click_render)(last_out, CTL);              /* (audio.c audio_block: after the master; the
+                                                         * function itself, not fx.c's macro: dac_block) */
     }
     R.ns = (double)(now_ns() - t0) / (nb * CTL);
     R.ipc = i0 ? (double)(instr_now() - i0) / (nb * CTL) : 0;
@@ -565,65 +566,6 @@ static int chk_retrigger_budget(char *msg, uint32_t n)
     snprintf(msg, n, "same-note retrigger and full local-cap replacement before the fade: at most %u voices, "
              "both MONO parts kept, all released", worst);
     return !bad;
-}
-
-/* (JIANT 0.9.12) the second core's voices: VOICES_2CORE (12) shared while it takes parts (here mc_host: its jobs run at
- * once), NVOICE (8) with one core (REC at power-on: mc_off; or given up mid-session: from the next note), LOAD ECO's
- * six either way; a part still at most NVOICE of its own, the bass of a full POLY part kept when its own are taken */
-static uint32_t budget_fill(void)
-{
-    static const uint8_t NOTES[8] = {40, 43, 47, 50, 53, 57, 60, 64};
-    uint32_t p, i, worst = 0;
-    host_tracks_init();
-    for (p = 0; p < NPART; p++) {
-        memset(trk[p].v, 0, sizeof trk[p].v);
-        host_preset(&trk[p], 0, 0);
-        trk[p].p[P_VOICE] = V_POLY;
-        trk[p].p[P_AMODE] = 0;
-        trk[p].p[P_SUS] = 127;
-    }
-    for (p = 0; p < 4u; p++)                            /* 4 parts x 5 notes held: 20 asked for */
-        for (i = 0; i < 5u; i++) {
-            trk_note_on(&trk[p], NOTES[(i + p) % 8u] + 12u * (p & 1u), 100);
-            blk();
-            worst = voices_busy() > worst ? voices_busy() : worst;
-        }
-    return worst;
-}
-static int chk_budget_2core(char *msg, uint32_t n)
-{
-    uint32_t two, one, eco, off, lost, own = 1, p, k;
-    mc_host = 1;
-    two = budget_fill();
-    for (p = 0; p < 4u; p++) {                          /* each part kept a voice; none past NVOICE */
-        uint32_t c = 0;
-        for (k = 0; k < NVOICE; k++)
-            c += trk[p].v[k].active && trk[p].v[k].stage != 4u;
-        own &= c >= 1u && c <= NVOICE;
-    }
-    trk_note_on(&trk[0], 72, 100);                      /* (lost mid-session: no voice added from the next note) */
-    blk();
-    mc_host = 0;
-    k = voices_busy();
-    trk_note_on(&trk[1], 74, 100);
-    blk();
-    lost = voices_busy() <= k && k == VOICES_2CORE;
-    one = budget_fill();
-    mc_host = 1;
-    mc_off = 1;
-    off = budget_fill();
-    mc_off = 0;
-    sys_load = LOAD_ECO;
-    eco = budget_fill();
-    sys_load = LOAD_FULL;
-    mc_host = 0;
-    for (p = 0; p < NPART; p++)
-        trk_all_off(&trk[p]);
-    for (k = 0; k < 4u * FS / CTL && !parts_free(); k++)
-        blk();
-    snprintf(msg, n, "two cores: %u voices at most (budget %u), one: %u, REC at power-on: %u, LOAD ECO: %u; each part its "
-             "own <= %u; core 1 given up: no voice added", two, VOICES_2CORE, one, off, eco, NVOICE);
-    return two == VOICES_2CORE && one == NVOICE && off == NVOICE && eco == 6u && own && lost && parts_free();
 }
 
 /* Voices held before a mode change must remain reclaimable except for the lead. */
@@ -1055,6 +997,63 @@ static void slug(char *d, const char *s, size_t n)
 #define MAXJ 512
 static job_t J[MAXJ];
 static uint32_t nj;
+/* (V10.7.56) the checks of the shared budget of before (it is LOAD ECO's still): run with VPOL off */
+#define LEGACY(f) static int legacy_##f(char *m, uint32_t n) { int r; vpol_on = 0; r = f(m, n); vpol_on = VPOL; return r; }
+LEGACY(chk_budget) LEGACY(chk_retrigger_budget) LEGACY(chk_mode_budget) LEGACY(chk_cap_mode_budget)
+LEGACY(chk_steal_fade) LEGACY(chk_keep_mono) LEGACY(chk_keep_legato) LEGACY(chk_keep_unison)
+/* (V10.7.56) VPOL: no voice taken from another part: a chord part (its sequence's chords) holds four-note chords, three
+ * single lines play random notes; the chord's notes and each line's last note always sound, a line at most 2 voices,
+ * all free after the note-offs */
+static int chk_vpol(char *msg, uint32_t n)
+{
+    static const uint8_t CH[4][4] = {{48, 52, 55, 59}, {45, 48, 52, 55}, {41, 45, 48, 52}, {43, 47, 50, 53}};
+    uint32_t p, k, i, lost = 0, over = 0, c = 0, last[NPART] = {0}, ok;
+    host_tracks_init();
+    for (p = 0; p < NPART; p++) {
+        host_preset(&trk[p], p == 3u ? ENGI_FM6 : ENGI_ANALOG, p ? 0u : 1u);
+        trk[p].p[P_VOICE] = V_POLY;
+        trk[p].p[P_AMODE] = 0;
+        trk[p].p[P_SUS] = 100;
+        trk[p].p[P_REL] = 70;
+    }
+    trk[0].step[0].time = ST_NOTE; trk[0].step[0].n = 4;
+    song.sel = 3;
+    vpol_chord = 0xFF;
+    vpol_scan();
+    for (k = 0; k < 6u * FS / CTL; k++) {
+        if (k % 80u == 0u) {
+            for (i = 0; i < 4u; i++) trk_note_off(&trk[0], CH[c][i]);
+            c = (c + 1u) & 3u;
+            for (i = 0; i < 4u; i++) trk_note_on(&trk[0], CH[c][i], 90);
+        }
+        if (k % 6u == 0u)
+            for (p = 1; p < 3u; p++) {
+                if (last[p]) trk_note_off(&trk[p], last[p]);
+                last[p] = 48u + rnd(36);
+                trk_note_on(&trk[p], last[p], 80);
+            }
+        blk();
+        for (p = 0; p < 3u; p++) {
+            uint32_t held = 0, act = 0, found = 0;
+            for (i = 0; i < NVOICE; i++) {
+                const voice_t *v = &trk[p].v[i];
+                act += v->active && v->stage != 4u;
+                held += v->active && v->gate && v->stage != 4u;
+                found |= v->active && v->gate && v->note == last[p];
+            }
+            if (p == 0u ? held < 4u : !found) lost++;
+            if (p && act > VPOL_LINE) over++;
+        }
+    }
+    for (i = 0; i < 4u; i++) trk_note_off(&trk[0], CH[c][i]);
+    for (p = 1; p < 3u; p++) if (last[p]) trk_note_off(&trk[p], last[p]);
+    rel_at = fpos;
+    finish();
+    ok = !lost && !over && vpol_chord == 0u && R.free_s >= 0;
+    snprintf(msg, n, "the chord part (its sequence's) and two single lines: notes lost %u blocks, a line over %u voices %u blocks, "
+             "the chord part %d, all free %.2f s after the note-offs", lost, VPOL_LINE, over, vpol_chord, R.free_s);
+    return ok;
+}
 static job_t *add(uint32_t kind, const char *name)
 {
     job_t *j = &J[nj++];
@@ -1134,18 +1133,18 @@ int main(int argc, char **argv)
 
     /* 4: the voice checks */
     k0 = nj;
-    add(J_CHECK, "voices: budget of 8 across 4 parts")->check = chk_budget;
-    add(J_CHECK, "voices: 12 with the second core, 8 with one (0.9.12)")->check = chk_budget_2core;
-    add(J_CHECK, "voices: reuse before the stolen tail fades")->check = chk_retrigger_budget;
-    add(J_CHECK, "voices: budget after a live mode change")->check = chk_mode_budget;
-    add(J_CHECK, "voices: budget after voice mode changes")->check = chk_cap_mode_budget;
+    add(J_CHECK, "voices: budget of 8 across 4 parts")->check = legacy_chk_budget;
+    add(J_CHECK, "voices: reuse before the stolen tail fades")->check = legacy_chk_retrigger_budget;
+    add(J_CHECK, "voices: budget after a live mode change")->check = legacy_chk_mode_budget;
+    add(J_CHECK, "voices: budget after voice mode changes")->check = legacy_chk_cap_mode_budget;
     add(J_CHECK, "voices: note-offs after live voice mode changes")->check = chk_mode_release;
-    add(J_CHECK, "voices: a stolen voice fades")->check = chk_steal_fade;
+    add(J_CHECK, "voices: a stolen voice fades")->check = legacy_chk_steal_fade;
     add(J_CHECK, "voices: a bass note given up does not click (0.6.74)")->check = chk_kill_bass;
-    add(J_CHECK, "voices: MONO keeps its note")->check = chk_keep_mono;
-    add(J_CHECK, "voices: LEGATO keeps its note")->check = chk_keep_legato;
-    add(J_CHECK, "voices: UNISON keeps its note")->check = chk_keep_unison;
+    add(J_CHECK, "voices: MONO keeps its note")->check = legacy_chk_keep_mono;
+    add(J_CHECK, "voices: LEGATO keeps its note")->check = legacy_chk_keep_legato;
+    add(J_CHECK, "voices: UNISON keeps its note")->check = legacy_chk_keep_unison;
     add(J_CHECK, "voices: VOICE engine cap")->check = chk_voice_cap;
+    add(J_CHECK, "voices: no voice taken from another part (V10.7.56)")->check = chk_vpol;
     add(J_CHECK, "routing: no hanging notes")->check = chk_hang;
     run_jobs(J, nj, jobs_at_once);
 
@@ -1199,6 +1198,10 @@ int main(int argc, char **argv)
         const res_t *r = &j->r;
         const char *want = kv_get(gold, ng, j->name);
         char hs[24], why[256] = "";
+        /* (V10.7.6) EXT: its input presets have no signal on the host (no peak to ask for); SWARM plays by itself
+         * (V10.6d: the drone of the surroundings, no note needed), so it is not silent at the end */
+        int ext = j->kind == J_PRESET && j->e == ENGI_INPUT && ENGINES[j->e]->npresets,
+            swarm = ext && ENGINES[j->e]->presets[j->pi % ENGINES[j->e]->npresets].e[0] == AIN_SW;
         snprintf(hs, sizeof hs, "%016llx", (unsigned long long)r->hash);
         if (j->crashed) {
             printf("regress: CRASH  %s\n", j->name);
@@ -1218,18 +1221,18 @@ int main(int argc, char **argv)
             snprintf(why + strlen(why), sizeof why - strlen(why), " %u samples >= %d;", r->near, LIM_NEAR);
         if (fabs(r->dc) > LIM_DC)
             snprintf(why + strlen(why), sizeof why - strlen(why), " DC %.1f (limit %d);", r->dc, LIM_DC);
-        if (r->peak < LIM_PEAK_MIN)
+        if (r->peak < LIM_PEAK_MIN && (!ext || swarm))
             snprintf(why + strlen(why), sizeof why - strlen(why), " peak %d (min %d);", r->peak, LIM_PEAK_MIN);
         if (r->free_s < 0)
             snprintf(why + strlen(why), sizeof why - strlen(why), " voices not free %d s after the note-offs;", FREE_CAP_S);
-        if (abs(r->tail_dc) > LIM_TAIL_DC)
+        if (abs(r->tail_dc) > LIM_TAIL_DC && !swarm)
             snprintf(why + strlen(why), sizeof why - strlen(why), " DC %d left at the end (limit %d);", r->tail_dc,
                      LIM_TAIL_DC);
-        if (r->tail_peak > LIM_TAIL)
+        if (r->tail_peak > LIM_TAIL && !swarm)
             snprintf(why + strlen(why), sizeof why - strlen(why), " not silent at the end: peak %d (limit %d);",
                      r->tail_peak, LIM_TAIL);
-        if (r->vmax > NVOICE)
-            snprintf(why + strlen(why), sizeof why - strlen(why), " %u voices (budget %u);", r->vmax, NVOICE);
+        if (r->vmax > voice_cap0())
+            snprintf(why + strlen(why), sizeof why - strlen(why), " %u voices (budget %u);", r->vmax, voice_cap0());
         if (why[0]) {
             printf("regress: HEALTH FAIL  %s:%s\n", j->name, why);
             h_fail++;

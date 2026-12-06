@@ -5,11 +5,17 @@ Felucca is free software, licensed under the GNU General Public License, version
 bundled or ported parts keep their own licences; they are listed below, and their licence
 texts are in `LICENSES/`.
 
-Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
-Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) — JIANT FM, the fork of Felucca in this tree: its own files
-and its modifications. A file's header says which: "Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)" where the
-file is mostly JIANT's, "Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)" where it is mostly Felucca's
-and JIANT changed it; Felucca's line stays wherever it was. The licence is the same: GPL-3.0-only.
+Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments (Felucca)
+Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) (JIANT FM: modifications and new files)
+
+Each source file names its own authors in its header: a file that holds Felucca's code keeps
+Leo Kuroshita's notice (with "Portions Copyright ... Juan Jiant" where JIANT changed it); a file
+written new for JIANT FM names Juan Jiant only. Code of another GPL-3.0 FM-1 project that remains in a
+file adds its author's line: Andre Rezemini (SLOOP) in `firmware/src/song_play.c` (SONG REC) and
+`firmware/hal/fm1_core1_stop.h`; Charles Vestal for X0X in `web/emu/felucca_web.c`, `worklet.js` and
+`index.html`, and for Velo in `firmware/hal/fm1_adc.h`. Where only a design was followed (SLOOP's song in
+`song_main.c` and `song_chain.c`, Velo's findings in `vel.c`, X0X's in the rest of `web/emu/`), the
+header credits it without a copyright line.
 
 ## What is GPL-3.0-only
 
@@ -23,7 +29,7 @@ Every file in this tree that carries an `SPDX-License-Identifier: GPL-3.0-only` 
   (by JIANT's author, under GPL-3.0-only like the rest of JIANT)
 
 One source file is a port and keeps the licence of its original: `firmware/src/fm6_core.c`
-(msfa, Apache-2.0). The firmware built with it is GPL-3.0-only as a whole. (The PHYS engine, ported
+(msfa, Apache-2.0). The Bluetooth files (below, "Radio") keep their own headers too. The firmware built with it is GPL-3.0-only as a whole. (The PHYS engine, ported
 from DaisySP and Rings, MIT, was removed in FELUCCA TONIC.)
 
 You may use, study, change and share Felucca under the GPL. If you distribute Felucca, or
@@ -41,7 +47,7 @@ All by Hügelton Instruments (Leo Kuroshita), in this tree:
 | The DRUM voices and kit | GPL-3.0-only | `firmware/src/drum_voice.c`, `firmware/src/eng_drum.c` |
 | The Hügelton Sample Pack: Felucca's drum sounds, made by `tools/gen_waves.py` (not CC0; JIANT builds none of them in: SLICE, which played its BREAK, is retired) | GPL-3.0-only | `tools/gen_waves.py` |
 | The Fukiai icon font (<https://github.com/hugelton/Fukiai>): the firmware's icons (rasterised at build time by `tools/gen_aa_icons.py`) and the web editor's | MIT | `web/fukiai.ttf`, `LICENSES/MIT-Fukiai.txt`, `web/FUKIAI-LICENSE.txt` |
-| fm1-clk320-probe by curist (<https://github.com/curist/fm1-clk320-probe>): the switch from the FM-1's 360 MHz to JieLi's rated 320 MHz behind MENU > SYSTEM > CPU CLOCK (JIANT 0.9.12; the check of the clock registers and the switch), unchanged; its sequence after the JieLi AC79 SDK's `sys_clock_update` (Apache-2.0) | MIT | `firmware/hal/fm1_clk320.h`, `LICENSES/MIT-fm1-clk320.txt` |
+| fm1-clk320-probe by curist (<https://github.com/curist/fm1-clk320-probe>): the switch from the FM-1's 360 MHz to JieLi's rated 320 MHz behind MENU > SYSTEM > CPU CLOCK (JIANT 0.9.9-stab, as 0.9.12; the check of the clock registers and the switch), unchanged; its sequence after the JieLi AC79 SDK's `sys_clock_update` (Apache-2.0) | MIT | `firmware/hal/fm1_clk320.h`, `LICENSES/MIT-fm1-clk320.txt` |
 
 ## Third-party material
 
@@ -53,11 +59,13 @@ All by Hügelton Instruments (Leo Kuroshita), in this tree:
 | msfa by Google Inc. and Pascal Gauthier, from Dexed (<https://github.com/asb2m10/dexed>): the FM6 engine's synthesis, ported to integer C (Dexed itself is GPL-3.0; only msfa is used; the FM6 factory patches are Felucca's own) | Apache-2.0 | `firmware/src/fm6_core.c`, `LICENSES/Apache-2.0-msfa.txt` |
 | klattsch by Tony Gies (<https://github.com/tgies/klattsch>): design reference for the VOICE engine; no code copied. Formant data from Klatt (1980) / Hillenbrand et al. (1995) | MIT (klattsch) | credit only |
 | The CMU Pronouncing Dictionary (cmudict 0.7b, <https://github.com/cmusphinx/cmudict>) by Carnegie Mellon University: VOICE's English words (JIANT 0.8.5), a subset of ~2100 common words with their pronunciations, packed into the firmware at build time (`tools/gen_lyrics.py`) | BSD-2-Clause | `tools/lyrics/en_dict.txt` (the notice in its header), `LICENSES/BSD-2-Clause-CMUdict.txt` |
-| X0X by charlesvestal (<https://github.com/charlesvestal/fm1-x0x>), a Felucca fork: the design of the browser emulator (the worklet, the device clock driven by its audio, the exports); its files credit it in their headers | GPL-3.0 | `web/emu/` |
+| X0X by charlesvestal (<https://github.com/charlesvestal/fm1-x0x>), a Felucca fork: the design of the browser emulator (the worklet, the device clock driven by its audio, the exports) and parts of its page, worklet and audio ring as Felucca ported them (Copyright Charles Vestal in those three files' headers); its files credit it in their headers | GPL-3.0 | `web/emu/` |
 | DotGothic16 font by The DotGothic16 Project Authors (<https://github.com/fontworks-fonts/DotGothic16>): the browser emulator's knob labels, served with its page (cut to printable ASCII; the font declares no Reserved Font Name) | SIL OFL 1.1 | `web/emu/fonts/DotGothic16-subset.woff`, `LICENSES/OFL-DotGothic16.txt` (also `web/emu/fonts/OFL.txt`) |
+| Optimist's Bluetooth LE stack by Henri David (hdavid, <https://github.com/w0ts/optimist>), the hardware-tested copy in fm1-base by Charles Vestal (<https://github.com/charlesvestal/fm1-base>, `bt/ble` at 4039a8b, with its UBSan fix): JIANT's Bluetooth (V10.12), unchanged but for one hook (V10.14: `ble_hw_wl82.c` hands each good packet's RSSI word to `BLE_HW_RX_RSSI` when defined) and (V10.32) its pairing's key made again instead of kept (`BLE_LTK_DERIVE`: `ble_smp.c` `ble_smp_ltk_of`, used by `ble_smp.c` and `ble_host.c`), with its `ble_aes.c` from the same copy; (V10.35) its scanner, the central level 3 (`ble_scan.c`, `ble_ll_central.c`, `ble_hw_wl82_central.c`, `ble_central.c`, `ble_gattc.c`, `ble_smp_init.c` from the same copy; one hook more: `ble_hw_wl82_central.c` hands each good advertising packet's RSSI to `BLE_HW_RX_RSSI`, for AIR); used under the GPL-3.0-only option of its dual licence, headers kept; (V10.13) the host test of its BLE-MIDI codec from the same copy (`tests/bt/ble_midi_test.c`, include path only changed) | GPL-3.0-only OR MPL-2.0 | `firmware/bt/ble/`, `tests/ble_midi_test.c`, `LICENSES/MPL-2.0.txt` |
+| Melodee by Kerem Kilic (Ellic Studio, <https://github.com/keremimo/melodee>, 1.6.0-rc.7, 022bab7): the radio drivers as Melodee carries them (Optimist's, with Melodee's iterative start-up replay and pool placement), and the model of the integration (the radio started on demand with the audio quiet, IRQ 45 / 29 at priority 2 below the audio, the live calibration's constants); `hal/fm1_power.h` (V10.11); (V10.41) the USB MIDI host (`usb_host.c`, input only, the main loop's side in the Bluetooth segment; `usb_host_desc.h` unchanged; `fm1_usb_host_attach` / `fm1_usb_line` in `hal/fm1_usb.h`), retaining the USB host enumeration and input contributed to Melodee by recursivefieldinstruments | GPL-3.0-only | `firmware/hal/fm1_ble.h`, `firmware/hal/fm1_ble_rf.h` (JIANT: one include renamed), `firmware/hal/fm1_power.h`, `firmware/src/usb_host.c`, `firmware/src/usb_host_desc.h` |
+| The radio's own calibration, JieLi's (the AC79 SDK's `wl_rf_common.a`) rewritten in C by Charles Vestal for felucca-bsp (<https://github.com/jmarianski/felucca-bsp>, `chip/`, b0b2428) | Apache-2.0 | `firmware/hal/fm1_rf_cal.h`, `LICENSES/Apache-2.0.txt` |
+| The radio's start-up values captured from M-VAVE's V15 (published under Apache-2.0 in fm1_open) and JieLi's SDK, as Optimist and felucca-bsp carry them | Apache-2.0 | `firmware/hal/ble_rf_tables_v15.h`, `LICENSES/Apache-2.0.txt` |
 | JieLi AC79 SDK by JieLi Technology: three of its files go into every `.fwsc` package (below); none are in this tree | Apache-2.0 | `LICENSES/Apache-2.0.txt` |
-| Skiff by illuminus5 (<https://github.com/illuminus5/skiff>), a Felucca fork: the designs of JIANT 0.9.12's 12 voices with the second core and the factory presets' sound types (written anew; no code copied) | GPL-3.0-only | credit only (`firmware/src/voice.c`, `firmware/src/core.h`) |
-| MIDI LEARN from Felucca 1.5 by Leo Kuroshita (Hügelton Instruments), ported and modified for JIANT 0.9.12 | GPL-3.0-only | `firmware/src/midi_learn.c`, `firmware/src/midi_control.c` |
 
 On the device, HOME held > ABOUT opens the information screen; turning PRESETS scrolls on into
 CREDITS, a short list of these authors, licences and source URLs.
@@ -105,4 +113,9 @@ by those owners.
 
 ## Radio
 
-Felucca never enables the Bluetooth / Wi-Fi radio of the hardware.
+Felucca never enables the Bluetooth / Wi-Fi radio of the hardware. JIANT FM (V10.12) does, only when MENU > SYSTEM >
+BLUETOOTH is ON (the default is OFF): a Bluetooth LE MIDI peripheral on Optimist's own stack, no JieLi library. Its
+code is a segment of its own at flash 0xEA000 (`firmware/bt/`), linked with the app; the package carries it as a third
+entry, `bt.bin`. The stack's files are offered by their author under GPL-3.0-only OR MPL-2.0; JIANT, and every package
+built from it, is GPL-3.0-only as a whole (the Apache-2.0 radio files above are one-way compatible with it, as
+`fm6_core.c`).

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+ * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* Felucca 1.1.5: SEQ > AUTO LIST, the selected track's parameter locks and automation events as a list (the page after
  * AUTOMATION; included by ui.c). A row: its kind (LOCK / AUTO), its step, its parameter, its value; in the order of
  * the steps, then of the parameters; the last row is + ADD LOCK.
@@ -23,8 +24,8 @@ static int ev_id_ok(const track_t *t, uint32_t id)
     const param_desc_t *d;
     if (id == MOT_DJF)                                  /* (0.9.1) the DJ FILTER's records: listed (GLO > MIXER records them) */
         return 1;
-    if (id >= P_COUNT || !motion_param(id) || (id >= P_FM1_ATK && id <= P_FM4_LEVEL && id != P_TCHAN && id != P_MORPH && id != P_DXIMG &&
-                                                              id != P_HVEL && id != P_HTIM && id != P_HGAT && id != P_HRQ))
+    if (id >= P_COUNT || !motion_param(id) || (id >= P_FM1_ATK && id <= P_FM4_LEVEL && id != P_TCHAN && id != P_MORPH && id != P_CLEN && id != P_DXIMG &&
+                                                              id != P_HVEL && id != P_HTIM && id != P_HGAT && id != P_HRQ && id != P_TVEL))
         return 0;
     if (id >= P_LN0 && id <= P_LN7)
         return drum_track(t);
@@ -37,7 +38,7 @@ static void ev_name(const track_t *t, uint32_t id, char *b)
 {
     const char *pre = id >= P_ATK && id <= P_ED_SHP ? "ENV " : id >= P_LRATE && id <= P_LD_AMP ? "LFO " : "";
     str_cpy(b, pre, 12);
-    str_cpy(b + str_len(b), id == P_LEVEL ? "LEVEL" : id == P_GLIDE ? "GLIDE" : track_desc(t, id)->label, 12 - str_len(b));
+    str_cat(b, id == P_LEVEL ? "LEVEL" : id == P_GLIDE ? "GLIDE" : track_desc(t, id)->label, 12 - str_len(b));
 }
 /* the next parameter after id in direction dir (+1 / -1) that is free on track t's step (a record there: skipped);
  * id itself when there is none */
@@ -107,12 +108,12 @@ static int ev_busy(void)
 {
     if (!chain_busy())
         return 0;
-    ui_message("STOP TO EDIT");
+    ui_message("SONG PLAYS: STOP IT TO EDIT");
     return 1;
 }
 
 /* KNOB slot turned s on AUTO LIST */
-static void ev_knob(uint32_t slot, int32_t s)
+static __attribute__((noinline)) void ev_knob(uint32_t slot, int32_t s)
 {
     track_t *t = TSEL;
     uint8_t idx[MOTION_MAX];

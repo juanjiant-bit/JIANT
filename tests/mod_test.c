@@ -84,7 +84,7 @@ static void fresh(uint32_t e, uint32_t pi)        /* the boot state (no FX tails
     memset(dly_buf, 0, sizeof dly_buf);
     memset(cho_buf, 0, sizeof cho_buf);
     memset(rev_comb, 0, sizeof rev_comb);
-    memset(rev_ap, 0, sizeof rev_ap);
+    memset(&rev_u, 0, sizeof rev_u);
     memset(&fx, 0, sizeof fx);
     memset(fxq_c, 0, sizeof fxq_c); memset(fxq_d, 0, sizeof fxq_d); memset(fxq_r, 0, sizeof fxq_r);   /* (0.6.75: the buses' queued sends) */
     lim_env = LIM_T; lev_env = 0; lev_g = lev_cur = 32768; lev_dg = 0;
@@ -97,6 +97,9 @@ static void fresh(uint32_t e, uint32_t pi)        /* the boot state (no FX tails
     host_tracks_init();
     for (k = 0; k < NPART; k++)
         host_preset(&trk[k], k ? 0u : e, k ? 0u : pi);
+    for (k = 0; k < 12u; k++)                        /* (V10.6i: a factory preset may fill MOD slots; the tests start from
+                                                      * none, as before) */
+        trk[0].p[P_M1SRC + k] = 0;
     song.sel = 0;
     hash = 0xCBF29CE484222325ull;
 }
@@ -259,6 +262,71 @@ static void test_math(void)
     check("KEY below C4 negative, VEL 1 -> AMP almost closed", m.cutoff == -((12 * 512 * 63) >> 7) && m.amp1 < 600);
     mod_end(t);
 
+    /* (V10.8.51, the owner: "the MOD MATRIX does not open the parameters fully at 100; past 100, a big move with a little")
+     * AMT -128..127: 64 (100 %) a full source sweeps the destination's whole range, 127 (+198 %) twice, clamped at its
+     * limits (never round); a project's AMT 63 / -64 (the old ends) as they were */
+    {
+        const param_desc_t *da = &TP[P_M1AMT];
+        char vb[12]; const char *un;
+        fresh(0, 0);
+        lfo_at(t, 32767);
+        slot(t, 0, MS_LFO, MD_CUT, 64);
+        mod_begin(t);
+        check("AMT range -128..127; LFO -> VOICE CUT 100 %: +-64 steps (the LFO sweeps 128: the whole 0..127)",
+              da->min == -128 && da->max == 127 && MOD.cut / 256 == 63);
+        mod_end(t);
+        slot(t, 0, MS_LFO, MD_CUT, 127);
+        mod_begin(t);
+        check("  +198 %: +-127 steps (a unipolar source: the whole 0..127)", MOD.cut / 256 == 126);
+        mod_end(t);
+        param_format(da, 127, vb, &un);
+        check("  AMT 127 reads +198 %, -128 -200 %", str_eq(vb, "+198"));
+        param_format(da, -128, vb, &un);
+        check("  (-200)", str_eq(vb, "-200"));
+        t->p[P_REV] = 0;
+        t->mw = 127;
+        slot(t, 0, MS_MODW, MD_REV, 64);
+        mod_begin(t);
+        check("MODW -> REV 100 %: a full wheel from 0 to the top (126 of 127: the wheel's 127 a hair under 1)", t->p[P_REV] >= 126);
+        mod_end(t);
+        t->mw = 64;
+        mod_begin(t);
+        check("  half the wheel: half way (63)", t->p[P_REV] == 63);
+        mod_end(t);
+        slot(t, 0, MS_MODW, MD_REV, 127);
+        mod_begin(t);
+        check("  AMT +198 %: half the wheel reaches the top (x2)", t->p[P_REV] == 125 || t->p[P_REV] == 126);
+        mod_end(t);
+        t->mw = 32;
+        mod_begin(t);
+        check("  a quarter of the wheel: half way (x2 of 100 %'s 31)", t->p[P_REV] == 62 || t->p[P_REV] == 63);
+        mod_end(t);
+        t->mw = 127;
+        mod_begin(t);
+        check("  a full wheel: clamped at 127 (no wraparound)", t->p[P_REV] == 127);
+        mod_end(t);
+        t->p[P_REV] = 100;
+        slot(t, 0, MS_MODW, MD_REV, -128);
+        mod_begin(t);
+        check("  AMT -200 %: clamped at 0", t->p[P_REV] == 0);
+        mod_end(t);
+        check("  restored after the block", t->p[P_REV] == 100);
+        t->p[P_PAN] = 0;
+        slot(t, 0, MS_MODW, MD_PAN, 64);
+        mod_begin(t);
+        check("MODW -> PAN 100 %: from the middle to the right end (+63)", t->p[P_PAN] == 63);
+        mod_end(t);
+        slot(t, 0, MS_LFO, MD_PITCH, 64);
+        lfo_at(t, 32767);
+        mod_begin(t);
+        check("LFO -> PITCH 100 %: +12 semitones (192 sixteenths), as before", MOD.pit == 191 || MOD.pit == 192);
+        mod_end(t);
+        slot(t, 0, MS_LFO, MD_PITCH, 127);
+        mod_begin(t);
+        check("  +198 %: about two octaves", MOD.pit >= 378 && MOD.pit <= 381);
+        mod_end(t);
+        slot(t, 0, MS_OFF, MD_OFF, 0);
+    }
     /* clamping of the per-voice sums */
     fresh(0, 0);
     lfo_at(t, 32767);
@@ -337,7 +405,7 @@ static void test_math(void)
     mod_end(t);
     check("the engine parameters restored", t->p[P_E0 + k_pw] == 100 && t->p[P_E0 + 1] == 0);
     check("DST names: E1..E8 by the engine's labels", str_eq(mod_dst_name(t, MD_E1 + (int32_t)k_pw), "DRIVE") &&
-                                                          str_eq(mod_dst_name(t, MD_CUT), "CUT"));
+                                                          str_eq(mod_dst_name(t, MD_CUT), "F.CUT"));
 
     /* per-voice sources on a per-block destination: the latest note-on */
     fresh(0, 0);
@@ -565,9 +633,10 @@ static int demos(const char *dir)
         fclose(f);
         n++;
     }
-    /* MODW -> VIB: LOFI WAVE LEAD, the mod wheel (CC1) rises over 4 s: vibrato from none to deep */
-    e = eng_by_name("LOFI");
-    fresh(e, preset_by_name(e, "WAVE LEAD"));
+    /* MODW -> VIB: ANALOG SAW LEAD (V10.6d: was LOFI WAVE LEAD, gone with its chips), the mod wheel (CC1) rises over
+     * 4 s: vibrato from none to deep */
+    e = eng_by_name("ANALOG");
+    fresh(e, preset_by_name(e, "SAW LEAD"));
     t->p[P_LRATE] = 70;
     t->p[P_LD_PIT] = 0;
     t->p[P_LFADE] = 0;
@@ -667,7 +736,44 @@ static void test_jiant_078(void)
     fresh(ea, 0);
     trk[0].p[P_M1SRC] = MS_NOISE; trk[0].p[P_M1DST] = MD_CUT; trk[0].p[P_M1AMT] = 40;
     h = phrase();
-    check("0.7.8: the NOISE source moves the filter (its own sound)", h != a0 && MS_NOISE == 14 && MS_N == 15);
+    check("0.7.8: the NOISE source moves the filter (its own sound)", h != a0 && MS_NOISE == 14 && MS_N > MS_NOISE);
+    fresh(ea, 0);
+    trk[0].p[P_M1SRC] = MS_PROX; trk[0].p[P_M1DST] = MD_CUT; trk[0].p[P_M1AMT] = 40;
+    mod_prox = 0;
+    h = phrase();
+    mod_prox = 32767;
+    check("V10.14: PROX on CUT: 1 (a hand on the antenna) sounds other than 0 (Bluetooth off, no central)",
+          phrase() != h && MS_PROX == 15);
+    mod_prox = 0;
+    {   /* (V10.22) ENV 2: SRC ENV2 on CUT sounds its own; its ADSR shapes it (a slow ATK other than a fast one); the
+         * envelope rises with a note and falls after it */
+        uint64_t hf, hs;
+        uint32_t b;
+        int32_t up, top = 0, down;
+        fresh(ea, 0);
+        trk[0].p[P_M1SRC] = MS_ENV2; trk[0].p[P_M1DST] = MD_CUT; trk[0].p[P_M1AMT] = 60;
+        trk[0].p[P_E2ATK] = 0; trk[0].p[P_E2DEC] = 60; trk[0].p[P_E2SUS] = 30; trk[0].p[P_E2REL] = 40;
+        hf = phrase();
+        fresh(ea, 0);
+        trk[0].p[P_M1SRC] = MS_ENV2; trk[0].p[P_M1DST] = MD_CUT; trk[0].p[P_M1AMT] = 60;
+        trk[0].p[P_E2ATK] = 100; trk[0].p[P_E2DEC] = 60; trk[0].p[P_E2SUS] = 30; trk[0].p[P_E2REL] = 40;
+        hs = phrase();
+        check("V10.22: ENV2 on CUT sounds its own, its ATK shapes it", hf != a0 && hs != hf && MS_ENV2 == 16 && MS_N > MS_ENV2);
+        fresh(ea, 0);
+        trk[0].p[P_M1SRC] = MS_ENV2; trk[0].p[P_M1DST] = MD_CUT; trk[0].p[P_M1AMT] = 60;
+        trk[0].p[P_E2ATK] = 40; trk[0].p[P_E2DEC] = 60; trk[0].p[P_E2SUS] = 64; trk[0].p[P_E2REL] = 40;
+        trk_note_on(&trk[0], 60, 100);
+        blocks(2);
+        up = trk[0].m_env2;
+        for (b = 0; b < FS / 4u / CTL; b++) { blocks(1); if (trk[0].m_env2 > top) top = trk[0].m_env2; }
+        trk_note_off(&trk[0], 60);
+        blocks(FS / 2u / CTL);
+        down = trk[0].m_env2;
+        check("V10.22: ENV2 rises with the note, to the top, then down after it", up < top && top > 30000 && down < top / 4);
+        check("V10.22: ANALOG WAVE PLS3 sounds its own (not PWM's, not SAW3's), SHAPE's width moves it",
+              phrase_on(ea, P_E0, 8) != phrase_on(ea, P_E0, 4) && phrase_on(ea, P_E0, 8) != phrase_on(ea, P_E0, 7) &&
+              phrase_on(ea, P_E0, 8) != a0);
+    }
 }
 
 /* (JIANT) the new sound: DIST TYPE (each type its own sound, SOFT as before), the modulation sequence (STEP), the
@@ -1036,10 +1142,10 @@ static double lo_render(int16_t wave, int16_t cut, int16_t bend, int16_t mask, i
 static void test_lofi_tone(void)
 {
     static int32_t a[FS / 4], c[FS / 4];
-    double open = lo_render(0, 127, 0, 0, a, FS / 4u), shut = lo_render(0, 40, 0, 0, c, FS / 4u), db = 0, dm = 0, dbb = 0;
+    double open = lo_render(5, 127, 0, 0, a, FS / 4u), shut = lo_render(5, 40, 0, 0, c, FS / 4u), db = 0, dm = 0, dbb = 0;
     uint32_t i, w;
     for (w = 0; w < 2u; w++) {
-        int16_t wave = w ? 5 : 0;
+        int16_t wave = w ? 5 : 6;                       /* (V10.6d MATH: FLOAT and BYTE; MASK's slot is BYTE's LOOP) */
         lo_render(wave, 127, 0, 0, a, FS / 4u);
         lo_render(wave, 127, 90, 0, c, FS / 4u);
         for (i = 0; i < FS / 4u; i++) *(w ? &dbb : &db) += fabs((double)c[i] - a[i]);
@@ -1048,8 +1154,8 @@ static void test_lofi_tone(void)
             for (i = 0; i < FS / 4u; i++) dm += fabs((double)c[i] - a[i]);
         }
     }
-    printf("mod:   (LOFI slope open %.3g, CUT 40 %.3g; BEND on PLS %.3g, on BYTE %.3g; MASK on BYTE %.3g)\n", open, shut, db, dbb, dm);
-    check("LOFI CUT darkens (less slope); BEND changes a pulse and BYTE; MASK changes BYTE",
+    printf("mod:   (MATH slope open %.3g, CUT 40 %.3g; BEND on FLOAT %.3g, on BYTE %.3g; LOOP on BYTE %.3g)\n", open, shut, db, dbb, dm);
+    check("MATH CUT darkens (less slope); BEND changes FLOAT and BYTE; LOOP changes BYTE",
           shut < open * 0.5 && db > 1e6 && dbb > 1e6 && dm > 1e6);
     {
         uint32_t c0, c1;
@@ -1168,9 +1274,13 @@ static void test_jiant_fx(void)
     }
     fresh(0, 0);
     trk[0].p[P_DLY] = 110; trk[0].p[P_CHOR] = 0; song.g[G_WIDTH] = 0;
+    for (k = 0; k < NPART; k++) trk[k].p[P_REV] = 0;    /* (V10.8.81: the delay alone; ROOM stereo always, its own WIDE) */
+    lc_l1 = lc_l2 = lc_r1 = lc_r2 = dc_l = dc_r = dce_l = dce_r = 0;   /* (and the master's low cut and DC block from 0: L and R
+                                                      * apart after the stereo reverb's tail before) */
     h0 = phrase_lr(&d0);
     fresh(0, 0);
     trk[0].p[P_DLY] = 110; trk[0].p[P_CHOR] = 0; song.g[G_WIDTH] = 127;
+    for (k = 0; k < NPART; k++) trk[k].p[P_REV] = 0;
     h1 = phrase_lr(&d1);
     check("WIDTH 0: the delay mono (left = right, to a rounding); 127: left and right apart",
           d0 <= 4 && d1 > 1000 && h0 != h1);   /* (0.6.75: one sample 1 apart, the master's rounding of L and R) */
@@ -1257,3 +1367,4 @@ int main(int argc, char **argv)
     printf("%s\n", bad ? "MOD MATRIX TEST FAILED" : "mod matrix test passed");
     return bad != 0;
 }
+

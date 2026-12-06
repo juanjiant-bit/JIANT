@@ -4,6 +4,7 @@
 /* The real audio ISR with a simulated DMA and clock: overload must free work
  * within one block without cutting another part's lead or bass. */
 #define main hostsim_main
+#define HOST_OWN_TICKS 1                    /* (fm1_ticks below) */
 #include "hostsim.c"
 #undef main
 
@@ -17,6 +18,8 @@ static uint8_t fm1_audio_pending(void) { return host_pending; }
 static void fm1_audio_ack_aux(uint8_t p) { (void)p; }
 static uint32_t fm1_audio_free_half(void) { return host_dma_advanced && host_half_reads++ > 0u; }
 static void fm1_audio_ack_half(void) { host_acks++; }
+static uint32_t host_unmutes;
+static void fm1_audio_unmute(void) { host_unmutes++; }   /* (V10.8.19: the output enable, main.c's power-on) */
 static void fm1_audio_init(int32_t *b, uint32_t n, void (*isr)(void), uint32_t p)
 { (void)b; (void)n; (void)isr; (void)p; }
 void isr_alnk0(void) {}
@@ -49,9 +52,10 @@ static void fresh(void)
     for (p = 0; p < NPART; p++) host_preset(&trk[p], 0, 0);
     memset(&felucca_dbg, 0, sizeof felucca_dbg);
     audio_cpu_rem = audio_halves = audio_max_us = 0;
-    shed_req = 0; shed_count = 0; shed_over = 0;
+    shed_req = 0; shed_count = 0;
     audio_last_half = 2u; audio_lost = 0;
-    load_tight = 0; tight_calm = 0; memset((void *)&load_diag, 0, sizeof load_diag);
+    load_tight = 0; voice_headroom = poly_calm = 0; memset((void *)&load_diag, 0, sizeof load_diag);
+    load_avg_q8 = load_all_q8 = load_pred_q8 = 0; guard_run = guard_cap = 0; guard_calm = guard_trips = 0;
     host_clock = host_us = host_half_reads = host_dma_advanced = host_acks = host_nest = 0;
     host_pending = FM1_AUDIO_HALF;
     transport_req = panic_req = 0;
@@ -86,12 +90,18 @@ static void overload(void)
 
     fresh();
     host_preset(&trk[0], ENGI_DRUM, 0);
-    trk_note_on(&trk[0], 36, 100); trk_note_on(&trk[0], 38, 100);
-    lead = held(&trk[0], 36); extra = held(&trk[0], 38);
+    trk_note_on(&trk[0], 36, 100); trk_note_on(&trk[0], 42, 100);   /* (V10.7.21: KICK SNARE CLAP never shed: a hat is) */
+    lead = held(&trk[0], 36); extra = held(&trk[0], 42);
     shed_voice();
     for (i = 0; i < 6u; i++) mix_block(out, CTL);
-    check("overload frees a held one-shot drum without waiting for its decay (faded over ~4 ms)",
+    check("overload frees a held one-shot drum (a hat) without waiting for its decay (faded over ~4 ms)",
           lead && extra && lead->active && !extra->active && voices_busy() == 1u);
+    fresh();
+    host_preset(&trk[0], ENGI_DRUM, 0);
+    trk_note_on(&trk[0], 36, 100); trk_note_on(&trk[0], 38, 100); trk_note_on(&trk[0], 39, 100);
+    shed_voice(); shed_voice(); shed_voice();
+    for (i = 0; i < 6u; i++) mix_block(out, CTL);
+    check("V10.7.21: overload never sheds KICK SNARE CLAP", voices_busy() == 3u);
 
     fresh();
     trk[0].p[P_VOICE] = V_UNISON;
@@ -127,17 +137,21 @@ static void dma(void)
     host_pending = FM1_AUDIO_HALF;
     host_us = 5000;
     fm1_alnk0_irq();
-    check("one slow half records elapsed load, tightens the budget, does not shed yet (0.6.19: two in a row again)",
-          host_acks == 1u && !shed_req && felucca_dbg.last_us == 5000u && !felucca_dbg.late && load_tight &&
+    check("one slow half records elapsed load, neither tightens the budget nor sheds (cpu5: one spike is no overload)",
+          host_acks == 1u && !shed_req && felucca_dbg.last_us == 5000u && !felucca_dbg.late && !load_tight &&
           load_diag.peak >= 80u);
     fm1_alnk0_irq();
-    check("a second slow half in a row requests shedding", host_acks == 2u && shed_req);
-    shed_req = 0;
+    check("a second slow half in a row: still nothing", host_acks == 2u && !shed_req && !load_tight);
+    fm1_alnk0_irq();
+    check("the third in a row trips the guard (GUARD_RUN), no voice shed: nothing came late",
+          host_acks == 3u && !shed_req && load_tight && guard_trips == 1u && guard_cap == GUARD_MIN);
     host_half_reads = 0; host_dma_advanced = 1; host_us = 100;
     fm1_alnk0_irq();
-    check("DMA advancing during a render is counted once", host_acks == 3u && felucca_dbg.late == 1u && !felucca_dbg.in_audio && !shed_req);
+    check("DMA advancing during a render is counted once, and is the last resort: a voice shed",
+          host_acks == 4u && felucca_dbg.late == 1u && !felucca_dbg.in_audio && shed_req);
+    shed_req = 0;
     check("(0.8.9) the half is acknowledged before it renders: a flip during a late render stays pending",
-          host_acks_at_start == host_acks && host_acks_at_start == 3u);
+          host_acks_at_start == host_acks && host_acks_at_start == 4u);
     {   /* the free half alternates: none lost; the same half twice in a row: the one between was never rendered */
         uint32_t lost0 = audio_lost;
         host_dma_advanced = 0;                         /* (free half 0 each time) */
@@ -147,12 +161,32 @@ static void dma(void)
     fresh();
     expected = HALF_FRAMES * 1000000u / FS;            /* the half's deadline in us */
     host_us = expected * 90u / 100u; host_nest = expected * 30u / 100u;   /* the render 60 %, TIMER5 nested 30 % */
-    fm1_alnk0_irq(); fm1_alnk0_irq();
-    check("TIMER5 nested in the render counts toward the deadline", shed_req && felucca_dbg.last_us == host_us - host_nest);
-    fresh();
+    for (i = 0; i < 64u; i++) fm1_alnk0_irq();
+    check("TIMER5 nested in the render counts toward the deadline (the extra voices), not toward the guard",
+          !shed_req && !load_tight && felucca_dbg.last_us == host_us - host_nest &&
+          load_all_q8 > (HEAD_OFF << 8) && load_avg_q8 < (GUARD_OFF << 8));
+    fresh(); host_nest = 0;
     host_us = 5000;
     fm1_alnk0_irq(); host_us = 100; fm1_alnk0_irq(); host_us = 5000; fm1_alnk0_irq();
-    check("a lone slow half between fast ones does not shed (0.6.19: a spike is not an overload)", !shed_req);
+    check("a lone slow half between fast ones does not shed (0.6.19: a spike is not an overload)", !shed_req && !load_tight);
+    fresh();                                           /* (cpu5) the averaged guard: a 95 % spike in a 70 % song is nothing */
+    host_us = expected * 70u / 100u;
+    for (i = 0; i < 256u; i++) fm1_alnk0_irq();
+    host_us = expected * 95u / 100u; fm1_alnk0_irq();
+    host_us = expected * 70u / 100u;
+    for (i = 0; i < 256u; i++) fm1_alnk0_irq();
+    check("guard: a song at 70 % with one 95 % half never trips (average 70, no run of 3)",
+          !load_tight && !guard_trips && !shed_req && load_avg_q8 / 256u >= 68u && load_avg_q8 / 256u <= 71u);
+    host_us = expected * 88u / 100u;                   /* .. at 88 % it does, on the average (no half past 92) */
+    for (i = 0; i < 256u && !load_tight; i++) fm1_alnk0_irq();
+    check("guard: the average past 85 % trips it (88 % halves, none past 92)", load_tight && guard_trips == 1u && i > 8u);
+    host_us = expected * 75u / 100u;                   /* .. and 75 % is not calm enough to let go */
+    for (i = 0; i < GUARD_STEP * 3u; i++) fm1_alnk0_irq();
+    check("guard: at 75 % it holds (calm is under 70)", load_tight);
+    host_us = expected * 50u / 100u;
+    for (i = 0; i < GUARD_STEP * (NVOICE - GUARD_MIN + 2u) && load_tight; i++) fm1_alnk0_irq();
+    check("guard: under 70 % it lets go a voice every half second, then clears",
+          !load_tight && !guard_cap && i >= GUARD_STEP * (NVOICE - GUARD_MIN) && !shed_req);
     fresh();
     host_us = 580;
     for (i = 0; i < 512u; i++) fm1_alnk0_irq();
@@ -161,7 +195,7 @@ static void dma(void)
 }
 /* MENU > USB LEVEL (fx.c fx_usb_fixed, audio.c audio_block): MASTER (default) as before, USB = the DAC's signal and
  * follows the knob; FIXED: USB at the full level whatever MASTER is (MASTER 0: USB still plays, the DAC is silent),
- * the DAC exactly USB scaled by MASTER */
+ * the DAC USB scaled by MASTER (V10.8.87: to one Q15 LSB, the DAC finer) */
 static double block_rms(const int32_t *b, uint32_t n)
 {
     double s = 0;
@@ -169,6 +203,7 @@ static double block_rms(const int32_t *b, uint32_t n)
     for (i = 0; i < 2u * n; i++) s += (double)b[i] * b[i];
     return sqrt(s / (2.0 * n));
 }
+static uint32_t dac_fine[2];                           /* (V10.8.87) DAC words with bits under Q15 << 7: MASTER, FIXED */
 static double usb_run(uint32_t fixed, uint32_t master, int dac_is_tap_scaled_ok[1], double *dac_rms)
 {
     int32_t out[2 * 32];
@@ -186,7 +221,9 @@ static double usb_run(uint32_t fixed, uint32_t master, int dac_is_tap_scaled_ok[
         audio_block(out, 32);
         for (i = 0; i < 64u; i++) {
             int32_t want = fixed ? ((host_tap[i] * (int32_t)master) >> 12) << OUT_SHIFT : host_tap[i] << OUT_SHIFT;
-            if (out[i] != want) dac_is_tap_scaled_ok[0] = 0;
+            if (abs(out[i] - want) > 1 << OUT_SHIFT) dac_is_tap_scaled_ok[0] = 0;
+            if (out[i] & ((1 << OUT_SHIFT) - 1)) dac_fine[fixed != 0u]++;   /* (V10.8.87: the DAC's Q17, finer
+                                                         * than USB's Q15: within one of its LSB) */
         }
         if (b >= 100u) { usb += block_rms(host_tap, 32); dac += block_rms(out, 32) / (1 << OUT_SHIFT); }
     }
@@ -227,25 +264,168 @@ static void uin_run(int32_t level, int32_t pan, int mute, int32_t rev, int on, d
     uin_on = 0;
     *lr = sqrt(l / 9600.0); *rr = sqrt(r / 9600.0); *wr = sqrt(w / 9600.0);
 }
+/* (V10.54) the INPUT engine: track 2 takes the input (preset k: 0 IN 1, 1 IN 2, 2 1+2, 3 STEREO; play: KEYS), IN 1 a
+ * sine on the left, IN 2 silent; the last track's USB IN+OUT mix steps aside */
+static void ain_run(uint32_t k, int keys, double *lr, double *rr)
+{
+    int32_t out[2 * 32];
+    uint32_t b, i, t, ph = 0;
+    double l = 0, r = 0;
+    fresh();
+    lim_env = LIM_T; lev_env = 0; lev_g = lev_cur = 32768; lev_dg = 0; dc_l = dc_r = dce_l = dce_r = 0;
+    song.master_q12 = 4096;
+    for (t = 0; t < NTRK; t++) trk[t].p[P_DIST] = trk[t].p[P_CHOR] = trk[t].p[P_DLY] = trk[t].p[P_REV] = 0;
+    host_preset(&trk[1], ENGI_INPUT, k);
+    trk[1].p[P_E3] = (int16_t)keys;
+    trk[1].p[P_LEVEL] = 100; trk[1].p[P_PAN] = 0;
+    trk[1].p[P_CHOR] = trk[1].p[P_DLY] = trk[1].p[P_REV] = 0;
+    for (b = 0; b < 400u; b++) {
+        for (i = 0; i < 32u; i++, ph++) {
+            uin_l[i] = (int32_t)(8000.0 * sin(2.0 * M_PI * 440.0 * ph / 44100.0));
+            uin_r[i] = 0;
+        }
+        uin_on = 1;
+        audio_block(out, 32);
+        if (b >= 100u)
+            for (i = 0; i < 32u; i++) {
+                l += (double)(out[2u * i] >> OUT_SHIFT) * (out[2u * i] >> OUT_SHIFT);
+                r += (double)(out[2u * i + 1u] >> OUT_SHIFT) * (out[2u * i + 1u] >> OUT_SHIFT);
+            }
+    }
+    uin_on = 0;
+    *lr = sqrt(l / 9600.0); *rr = sqrt(r / 9600.0);
+}
+/* (SWARM) devices heard around (bt_air_tap, as the radio's interrupt calls it) play on an INPUT track with no USB
+ * input: three devices at their own intervals, then none (they fade) */
+static void sw_pkt(uint32_t dev, uint32_t lv, uint32_t ch)
+{
+    uint8_t p[30];
+    uint32_t i;
+    p[0] = 0x00; p[1] = 28;
+    for (i = 2; i < 30u; i++) p[i] = (uint8_t)(dev * 41u + i * (dev + 3u) * 17u);
+    bt_air_tap(p, 30, lv | lv << 8, ch);
+}
+static FILE *sw_wav;                                     /* (SWARM_WAV=path: the run as 16-bit stereo, to listen) */
+static void sw_run(uint32_t blocks, int pkts, double *rms, double *lr)
+{
+    int32_t out[2 * CTL];
+    uint32_t b, i;
+    double e = 0, el = 0, er = 0;
+    host_us = 0;
+    for (b = 0; b < blocks; b++) {
+        host_clock += CTL * 24000000u / 44100u;
+        if (pkts && b % 70u == 0u) sw_pkt(1, 30, 37);
+        if (pkts && b % 110u == 3u) sw_pkt(2, 20, 38);  /* (~160 ms) */
+        if (pkts && b % 250u == 7u) sw_pkt(3, 10, 39);  /* (~360 ms) */
+        uin_on = 0;                                     /* (no USB input: audio.c) */
+        audio_block(out, CTL);
+        for (i = 0; i < CTL; i++) {
+            double l = out[2u * i] >> OUT_SHIFT, r = out[2u * i + 1u] >> OUT_SHIFT;
+            e += l * l; el += l * l; er += r * r;
+            if (sw_wav) { int16_t o2[2] = {(int16_t)(out[2u * i] >> 8), (int16_t)(out[2u * i + 1u] >> 8)}; fwrite(o2, 2, 2, sw_wav); }
+        }
+    }
+    *rms = sqrt(e / (blocks * (double)CTL));
+    *lr = er > 0 ? 10.0 * log10(el / er) : 99.0;
+}
+static void swarm_input(void)
+{
+    double a, q, lr, q2, f0;
+    uint32_t t, v, n = 0;
+    fresh();
+    lim_env = LIM_T; lev_env = 0; lev_g = lev_cur = 32768; lev_dg = 0; dc_l = dc_r = dce_l = dce_r = 0;
+    song.master_q12 = 4096;
+    for (t = 0; t < NTRK; t++) trk[t].p[P_DIST] = trk[t].p[P_CHOR] = trk[t].p[P_DLY] = trk[t].p[P_REV] = 0;
+    host_preset(&trk[1], ENGI_INPUT, getenv("SWARM_PRESET") ? (uint32_t)atoi(getenv("SWARM_PRESET")) : 9u);   /* (SWARM) */
+    check("INPUT: SWARM is a SOURCE, its own knobs (PLUCK FM PLAY IMAGE DRIFT OCTAVE CHAOS)", trk[1].p[P_E0] == AIN_SW &&
+          str_eq(ENG_INPUT.desc(&trk[1], 1)->label, "PLUCK") && str_eq(ENG_INPUT.desc(&trk[1], 7)->label, "CHAOS") &&
+          !ENG_INPUT.desc(&trk[0], 1));
+    trk[1].p[P_LEVEL] = 100;
+    trk[1].p[P_CHOR] = trk[1].p[P_DLY] = trk[1].p[P_REV] = 0;
+    if (getenv("SWARM_WAV")) sw_wav = fopen(getenv("SWARM_WAV"), "wb");
+    sw_run(2000, 1, &a, &lr);
+    for (v = 0; v < SW_N; v++) n += sw[v].id != 0 && sw[v].per > 0;
+    printf("audio: SWARM: %.0f with three devices (%u voices timed, L/R %.1f dB), ", a, n, lr);
+    if (sw_wav) sw_run(4000, 1, &q, &lr), sw_run(3000, 0, &q, &lr), fclose(sw_wav), sw_wav = 0;
+    sw_run(16000, 0, &q, &lr);
+    sw_run(2000, 0, &q2, &lr);
+    for (v = n = 0; v < SW_N; v++) n += sw[v].id != 0;
+    printf("%.1f with none around (%u voices: the FM-1's own)\n", q2, n);
+    check("INPUT: SWARM: three devices heard are three voices on an INPUT track, each its own period", a > 200.0);
+    check("INPUT: SWARM: none around, it still plays (the FM-1's own clocks), the devices gone", q2 > 20.0 && n == 1u);
+    {   /* OCTAVE: each hit of a device an octave up, round */
+        struct sw_dev *d = &sw[0];
+        uint32_t o[4], k;
+        trk[1].p[P_E6] = 63;                            /* (V10.6v: OCTAVE's first half, 4 octaves) */
+        for (k = 0; k < 4u; k++) { uint8_t p8[30] = {0, 28, 9, 9, 9, 9, 9, 9}; bt_air_tap(p8, 30, 40, 38); for (v = 0; v < SW_N && sw[v].id != (((9u | 9u << 8 | 9u << 16 | 9u << 24) ^ (9u << 5 | 9u << 13)) | 1u); v++) {} d = &sw[v % SW_N]; uin_on = 0; { int32_t out[2 * CTL]; uint32_t w = 0; do audio_block(out, CTL); while (d->hit && ++w < 3000u); } o[k] = d->oct; }   /* (V10.6z6: a hit on the grid's next step) */
+        check("INPUT: SWARM OCTAVE: each hit of a device an octave up, round", o[1] == (o[0] + 1u) % 4u && o[2] == (o[1] + 1u) % 4u);
+        trk[1].p[P_E6] = 0;
+    }
+    (void)f0;
+    {   /* SOURCE chooses: SWARM stays SWARM with USB audio coming in; another INPUT track takes the USB input */
+        int32_t out[2 * CTL];
+        uint32_t i, k;
+        double e2 = 0, e1 = 0;
+        sw_run(300, 1, &a, &lr);
+        host_preset(&trk[2], ENGI_INPUT, 0);            /* (IN 1) */
+        trk[2].p[P_LEVEL] = 100; trk[2].p[P_CHOR] = trk[2].p[P_DLY] = trk[2].p[P_REV] = 0;
+        fx_stems = 1;
+        for (k = 0; k < 200u; k++) {
+            for (i = 0; i < CTL; i++) uin_l[i] = uin_r[i] = (int32_t)(6000.0 * sin(0.05 * (k * CTL + i)));
+            uin_on = 1;                                 /* (uac_in_fill: a computer, a phone or an interface) */
+            host_clock += CTL * 24000000u / 44100u;
+            audio_block(out, CTL);
+            if (k >= 100u) for (i = 0; i < CTL; i++) { e1 += (double)stem_buf[1][i] * stem_buf[1][i]; e2 += (double)stem_buf[2][i] * stem_buf[2][i]; }
+        }
+        printf("audio: SWARM with USB audio in: SWARM track %.0f, IN 1 track %.0f (stems)\n", sqrt(e1 / 6400.0), sqrt(e2 / 6400.0));
+        check("INPUT: SOURCE SWARM and a USB input on another track play together (SWARM is not cancelled)",
+              sw_on && e1 > 6400.0 * 100.0 && e2 > 6400.0 * 100.0);
+        uin_on = 0;
+        trk[2].p[P_E0] = AIN_IN1;
+        fx_stems = 0;
+    }
+    trk[1].p[P_E0] = AIN_IN1;
+}
+static void input_engine(void)
+{
+    double l, r, l1, r1;
+    ain_run(0, 0, &l, &r);
+    printf("audio: INPUT IN 1: L %.0f R %.0f\n", l, r);
+    check("INPUT: SOURCE IN 1 plays the left input on its track, centred", l > 500.0 && fabs(20.0 * log10(l / r)) < 0.2);
+    check("INPUT: FOLLOW (the matrix's source) follows the input", mod_follow > 4000);
+    ain_run(1, 0, &l1, &r1);
+    check("INPUT: SOURCE IN 2 (silent here): nothing, the last track's USB IN+OUT mix stepped aside", l1 < 1.0 && r1 < 1.0);
+    ain_run(2, 0, &l1, &r1);
+    check("INPUT: SOURCE 1+2: the sum, centred", fabs(20.0 * log10(l1 / l)) < 0.3 && fabs(20.0 * log10(l1 / r1)) < 0.2);
+    ain_run(3, 0, &l1, &r1);
+    printf("audio: INPUT STEREO: L %.0f R %.0f\n", l1, r1);
+    check("INPUT: SOURCE STEREO keeps the image: the left input on the left only", l1 > 500.0 && r1 < l1 * 0.03);
+    ain_run(0, 1, &l1, &r1);
+    check("INPUT: PLAY KEYS with no note: silent", l1 < 1.0 && r1 < 1.0);
+}
 static void usb_in(void)
 {
     double l, r, w, l0, r0, w0;
+    uin_run(100, 0, 0, 0, 1, &l0, &r0, &w0);           /* (V10.56) IN+OUT: no track takes it (an app monitoring its
+                                                         * recording sent the FM-1's output back: a feedback loop) */
+    check("USB IN+OUT: the host's audio not mixed by itself (an INPUT track takes it): no feedback loop", l0 < 1.0 && r0 < 1.0);
+    fx_stems = 2;                                       /* (STEMS+IN keeps the last track's mix, below) */
     uin_run(100, 0, 0, 0, 1, &l, &r, &w);
     printf("audio: USB IN on the last track: L %.0f R %.0f wet %.0f\n", l, r, w);
-    check("USB IN+OUT: the host's audio sounds through the last live track (both sides, centred), no send: no wet",
+    check("USB STEMS+IN: the host's audio sounds through the last live track (both sides, centred), no send: no wet",
           l > 500.0 && fabs(20.0 * log10(l / r)) < 0.1 && w == 0.0);
     uin_run(100, 0, 0, 0, 0, &l0, &r0, &w0);
-    check("USB IN+OUT: nothing when no audio comes in (uin_on clear)", l0 < 1.0 && r0 < 1.0);
+    check("USB STEMS+IN: nothing when no audio comes in (uin_on clear)", l0 < 1.0 && r0 < 1.0);
     uin_run(100, 0, 1, 0, 1, &l0, &r0, &w0);
-    check("USB IN+OUT: the track's MUTE silences it", l0 < 1.0 && r0 < 1.0);
+    check("USB STEMS+IN: the track's MUTE silences it", l0 < 1.0 && r0 < 1.0);
     uin_run(0, 0, 0, 0, 1, &l0, &r0, &w0);             /* (twice: the master's DC block settles after the run before) */
     uin_run(0, 0, 0, 0, 1, &l0, &r0, &w0);
-    check("USB IN+OUT: the track's LEVEL 0 silences it", l0 < 1.0 && r0 < 1.0);
+    check("USB STEMS+IN: the track's LEVEL 0 silences it", l0 < 1.0 && r0 < 1.0);
     uin_run(100, -64, 0, 0, 1, &l0, &r0, &w0);
-    check("USB IN+OUT: PAN full left: the right side out", l0 > 500.0 && r0 < l0 * 0.02);
+    check("USB STEMS+IN: PAN full left: the right side out", l0 > 500.0 && r0 < l0 * 0.02);
     uin_run(100, 0, 0, 127, 1, &l0, &r0, &w0);
     printf("audio: USB IN with REVERB 127: wet %.0f\n", w0);
-    check("USB IN+OUT: the track's REVERB send takes it into the reverb", w0 > 100.0);
+    check("USB STEMS+IN: the track's REVERB send takes it into the reverb", w0 > 100.0);
     {   /* (0.8.0) STEMS+IN (fx_stems 2): the host's audio in a stem of its own, not in the last track's; IN+OUT with
          * the 8 stems (fx_stems 1): in the track's, as before */
         double ms = 0, ts = 0;
@@ -258,7 +438,7 @@ static void usb_in(void)
         uin_run(100, 0, 0, 0, 1, &l0, &r0, &w0);
         ms = ts = 0;
         for (i = 0; i < 32u; i++) { ms += fabs((double)stem_buf[NPART][i]); ts += fabs((double)stem_buf[t][i]); }
-        check("USB IN+OUT with the 8 stems: the host's audio in the last track's stem (as 0.7.5)", ts > 32.0 * 1000.0 && ms == 0.0);
+        check("USB IN+OUT with the 8 stems: the host's audio in no stem (V10.56: an INPUT track takes it)", ts < 32.0 && ms == 0.0);
         fx_stems = 0;
     }
 }
@@ -275,8 +455,11 @@ static void usb_level(void)
           ok_full && ok_quiet && ok_off && u_full > 1000.0 && u_quiet < u_full * 0.5 && u_off == 0.0);
     check("USB LEVEL FIXED: USB at the full level whatever MASTER is (within 0.1 dB), MASTER 0 too",
           fabs(20.0 * log10(u_fixed / u_full)) < 0.1 && fabs(20.0 * log10(u_fixed0 / u_full)) < 0.1);
-    check("USB LEVEL FIXED: the DAC gets exactly USB scaled by MASTER (MASTER 0: silent, 1/4: -12 dB)",
+    check("USB LEVEL FIXED: the DAC gets USB scaled by MASTER (MASTER 0: silent, 1/4: -12 dB)",
           ok_fixed && ok_fixed0 && d_fixed0 == 0.0 && fabs(20.0 * log10(d_fixed / u_fixed) + 12.04) < 0.2);
+    printf("audio: DAC words finer than Q15 << 7: MASTER %u, FIXED %u\n", dac_fine[0], dac_fine[1]);
+    check("V10.8.87: the DAC gets the master's Q17 (its two bits under Q15 in the 24-bit words); FIXED: USB's Q15 scaled",
+          dac_fine[0] > 10000u && dac_fine[1] == 0u);
 }
 
 /* #137: keys pressed under the splash. main.c: master_boot before audio_init (the pot's level from the first block),
@@ -324,6 +507,27 @@ static double boot_run(int32_t pot, int boot, uint32_t *splash_peak, uint32_t *f
     fm1_in.notes = 0;
     return r / 340.0;
 }
+/* (V10.8.19, the power-on pop) main.c's order: the level 0 and the output (PC6) off until the DMA has played ~100 ms
+ * of zeros, then the output on and the level faded in from 0 to the knob's over 128 ms; the emulator's (mf_on 0) as before */
+static void power_on_pop(void)
+{
+    uint32_t q0, q1, q2, full;
+    host_pot = 900; host_unmutes = 0; audio_halves = 0;
+    mf_on = 1; mf_t0 = 0;
+    master_boot();
+    full = master_of_pot(900);
+    q0 = song.master_q12;
+    audio_halves = MF_HALVES - 1u; master_poll();
+    check("power-on: the level 0 and the output off before ~100 ms of zeros", q0 == 0u && song.master_q12 == 0u && host_unmutes == 0u);
+    audio_halves = MF_HALVES; master_poll();
+    check("  the output on once the DMA has played them (once), the level still 0", host_unmutes == 1u && mf_t0 && song.master_q12 == 0u);
+    fm1_ms += 64u; master_poll(); q1 = song.master_q12;
+    fm1_ms += 70u; master_poll(); q2 = song.master_q12; master_poll();
+    check("  then faded in (half way at 64 ms, the knob's at 128 ms, then as before)",
+          q1 > full / 3u && q1 < full * 2u / 3u && q2 == full && !mf_on && host_unmutes == 1u);
+    mf_on = 0; master_boot();
+    check("  without mf_on (the emulator, the tests): the knob's level at once", song.master_q12 == full);
+}
 static void boot_keys(void)
 {
     uint32_t peak, peak0, peak_old, m, m0, m_old, busy, busy0, busy_old, ref_m, b;
@@ -353,48 +557,103 @@ static void boot_keys(void)
           ref > 100.0 && fabs(quiet - ref) < 1e-9 && silent == 0.0);
 }
 
-/* (0.9.13) the load governor: over the budget, a voice less every 3 halves (0.9.14: was 6) down to 4; (0.9.14) past 75 %
- * a voice less every half, at 4 and still past it 8 halves LOAD LITE; a shed two less; two sheds in a second, LOAD LITE
- * of its own (CLOUD as ROOM); 0.5 s calm a voice back, 5 s calm LITE off; the MENU's LOAD first */
-static void governor(void)
+/* Admission changes the total budget, never the per-engine slots or the
+ * overload guard. Six two-note parts expose the old global-eight restriction. */
+static void polyphony_headroom(void)
 {
-    uint32_t i, c0, c1, c2, lite, cap_lo, h1, h2;
-    gov_cap = 16u; gov_lite = 0; gov_hot = gov_calm = gov_win = gov_lcalm = 0; gov_sheds = gov_floor = 0;
-    c0 = voice_cap();
-    for (i = 0; i < 12u; i++) gov_tick(1, 0, 0, 0);
-    c1 = gov_cap;
-    for (i = 0; i < 200u; i++) gov_tick(1, 0, 0, 0);
-    cap_lo = gov_cap;
-    gov_tick(1, 0, 0, 1); gov_tick(1, 0, 0, 0); gov_tick(1, 0, 0, 1);
-    lite = gov_lite;
-    check("governor: over the budget, a voice less every 3 halves (12 halves: 4), down to 4", c1 == 8u && cap_lo == 4u && !gov_floor);
-    check("  two sheds in a second: LOAD LITE of its own (the sound's LOAD; the MENU's stays FULL)",
-          lite == LOAD_LITE && LOAD_EFF() == LOAD_LITE && sys_load == LOAD_FULL);
-    for (i = 0; i < 172u * 3u; i++) gov_tick(0, 0, 1, 0);
-    c2 = gov_cap;
-    for (i = 0; i < 1720u; i++) gov_tick(0, 0, 1, 0);
-    check("  calm: a voice back every 0.5 s, LITE off after 5 s, the cap back to the full",
-          c2 == 7u && !gov_lite && voice_cap() == c0);
-    gov_tick(0, 0, 0, 1);
-    check("  one shed alone: two voices less (12 -> 10), no LITE", gov_cap == 10u && !gov_lite);
-    gov_cap = 16u; gov_lite = 0; gov_hot = gov_calm = gov_win = gov_lcalm = 0; gov_sheds = gov_floor = 0;
-    for (i = 0; i < 4u; i++) gov_tick(1, 1, 0, 0);
-    h1 = gov_cap;
-    for (i = 0; i < 4u + 7u; i++) gov_tick(1, 1, 0, 0);
-    h2 = gov_lite;
-    gov_tick(1, 1, 0, 0);
-    check("  (0.9.14) past 75 %: a voice less every half (4 halves: 12 -> 8); at 4 and still past it 8 halves, LITE",
-          h1 == 8u && gov_cap == 4u && !h2 && gov_lite == LOAD_LITE);
-    gov_cap = 16u; gov_lite = 0; gov_hot = gov_calm = gov_win = gov_lcalm = 0; gov_sheds = gov_floor = 0;
+    uint32_t k, i, kills, gates = 0;
+    int32_t out[2 * CTL];
+    fresh(); mc_host = 1; mc_off = 0; sys_load = LOAD_FULL;
+    check("polyphony: starts with the conservative eight-voice budget", voice_cap() == 8);
+    for (i = 0; i < 15; i++) shed_check(HALF_TICKS * 40u / 100u);
+    check("polyphony: one short calm interval cannot expand admission", voice_cap() == 8);
+    shed_check(HALF_TICKS * 40u / 100u);
+    check("polyphony: 16 calm halves on two cores admit 12 shared voices", voice_cap() == 12);
+    for (k = 0; k < NPART; k++) {
+        host_preset(&trk[k], k & 1 ? ENGI_VOICE : ENGI_FM6, 0);
+        trk[k].p[P_VOICE] = V_POLY; trk[k].p[P_SUS] = 127;
+        trk_note_on(&trk[k], 48, 100); trk_note_on(&trk[k], 55, 100);
+    }
+    kills = voice_kills;
+    check("polyphony: six FM6/VOICE parts keep both notes (12 voices)", voices_busy() == 12);
+    for (i = 0; i < 128; i++) mix_block(out, CTL);
+    for (k = 0; k < NPART; k++)
+        for (i = 0; i < NVOICE; i++) gates += trk[k].v[i].active && trk[k].v[i].gate;
+    check("polyphony: rendering retains all 12 gates without stealing", gates == 12 && voice_kills == kills);
+    for (i = 0; i < 96; i++) shed_check(HALF_TICKS * 70u / 100u);
+    check("polyphony: higher measured load (70 % on average) closes extra admission without killing held notes",
+          voice_cap() == 8 && voices_busy() == 12 && voice_kills == kills && !load_tight);
+    voice_headroom = poly_calm = 0;
+    for (i = 0; i < 64; i++) { t5_nested_ticks = HALF_TICKS * 60u / 100u; shed_check(HALF_TICKS * 70u / 100u); }
+    check("polyphony: nested IRQ load cannot open extra admission", voice_cap() == 8 && !load_tight);
+    t5_nested_ticks = 0; sys_load = LOAD_LITE;
+    for (i = 0; i < 32; i++) shed_check(0);
+    check("polyphony: LITE stays at eight", voice_cap() == 8);
+    sys_load = LOAD_ECO;
+    for (i = 0; i < 32; i++) shed_check(0);
+    check("polyphony: ECO stays at six", voice_cap() == 6);
+    sys_load = LOAD_FULL; mc_host = 0;
+    for (i = 0; i < 32; i++) shed_check(0);
+    check("polyphony: single-core fallback stays at eight", voice_cap() == 8);
+    fresh(); mc_host = 1; mc_off = 1;
+    for (i = 0; i < 32; i++) shed_check(0);
+    check("polyphony: disabled second core cannot open extra admission", voice_cap() == 8);
+    mc_host = mc_off = 0; sys_load = LOAD_FULL; fresh();
+}
+
+/* A drum's MIDI key-up is not the end of its sound: its one-shot envelope
+ * still owns a live hit. Reproduce loss with DRUM-X plus three synth tracks. */
+static void drum_budget(void)
+{
+    uint32_t p, i;
+    voice_t *kick, *hat;
+    int32_t out[2*CTL];
+    fresh(); host_preset(&trk[0], ENGI_DRUM, 0);
+    trk_note_on(&trk[0], 36, 100); trk_note_off(&trk[0], 36);
+    for(p=1;p<4;p++) {
+        host_preset(&trk[p],p&1?ENGI_FM6:ENGI_VOICE,0);
+        trk[p].p[P_VOICE]=V_MONO; trk_note_on(&trk[p],60+p,100);
+    }
+    for(i=0;i<8;i++) mix_block(out,CTL);
+    kick=held(&trk[0],36); shed_voice();
+    check("DRUM-X + 3 tracks: overload cannot shed the last live hit just because its key is up",
+          kick && kick->active && kick->stage!=4 && shed_count==0);
+
+    fresh(); host_preset(&trk[0], ENGI_DRUM, 0);
+    trk_note_on(&trk[0],36,100); trk_note_off(&trk[0],36);
+    voice_trims=0; load_tight=1; trk[1].p[P_VOICE]=V_MONO; trk_note_on(&trk[1],60,100);
+    kick=held(&trk[0],36);
+    check("DRUM-X: an unrendered pending hit is not a quiet release tail",kick && kick->stage!=4 && voice_trims==0);
+
+    fresh(); host_preset(&trk[0], ENGI_DRUM, 0);
+    trk_note_on(&trk[0],36,100); trk_note_off(&trk[0],36);
+    for(p=1;p<4;p++) {
+        host_preset(&trk[p],p&1?ENGI_FM6:ENGI_VOICE,0);
+        trk[p].p[P_VOICE]=V_POLY;
+        trk_note_on(&trk[p],48+p,100); trk_note_off(&trk[p],48+p);
+        trk_note_on(&trk[p],60+p,100);
+    }
+    trk_note_on(&trk[1],67,100); /* eight admitted voices, including released synth tails */
+    kick=held(&trk[0],36); trk_note_on(&trk[0],42,100); hat=held(&trk[0],42);
+    check("DRUM-X: new hat at capacity retains the kick and takes a released synth tail",
+          kick && kick->active && kick->note==36 && kick->stage!=4 && hat && hat!=kick && voices_busy()==8);
+    fresh();
 }
 
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
+    vpol_on = 0;                                        /* (V10.7.56) the guard's and the shared budget's checks: LOAD ECO's
+                                                         * budget as before (VPOL: regress chk_vpol, voices_probe stress) */
     usb_level();
+    power_on_pop();
     boot_keys();
-    overload(); dma(); governor();
+    overload(); dma();
+    input_engine();
+    swarm_input();
     usb_in();                                          /* (last: its reverb tail would reach the tests after it) */
+    polyphony_headroom();
+    drum_budget();
     printf(bad ? "audio: %d FAILED\n" : "audio: all passed\n", bad);
     return bad != 0;
 }

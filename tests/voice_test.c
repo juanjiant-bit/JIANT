@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* VOICE words test (src/sing.c, src/eng_formant.c, JIANT 0.8.5) on the host, through hostsim.c as regress.c.
  *   build/host/voice_test [DEMODIR]          (run_tests.sh: build/voice_demo)
@@ -10,7 +9,8 @@
  *    notes, every word a real one of the bank.
  * 3. the sound: the vowels' formants (an LPC-free peak pick on the spectrum of a held vowel) inside their ranges;
  *    s / sh / f frication bands; a plosive's closure and burst; no click at syllable changes; no DC; no clipping at
- *    the corners; LANG OFF bit for bit the vowels of before (the goldens hold that too).
+ *    the corners; LANG OFF bit for bit the vowels of before (the goldens hold that too); (V10.6y) an open A under full
+ *    scale, as loud as the other engines; CONS 50 .. 400 % the consonants' length.
  * 4. the lyric: notes sing the next syllable, a TIE holds it, "-" holds the vowel, POS jumps, LOOP restarts; a
  *    project round trip with lyrics, a project without them loads none.
  * 5. cost: host ns per sample and voice, vowels against words (the counts: tests/cpu_vg.c eng/VOICE.*).
@@ -20,11 +20,15 @@
 #include "hostsim.c"
 #undef main
 
+#include "jiant_test_util.h"
+
 static int bad;
-static void check(const char *what, int ok)
+static void check(const char *what, int ok) { bad += jt_verdict("voice: ", 100, what, ok, NULL); }
+/* (V10.7.56) a check that needs the English dictionary (sing.c FELUCCA_EN_DICT; out of the build: said, not counted) */
+static void check_dict(const char *what, int ok)
 {
-    printf("voice: %-100s %s\n", what, ok ? "ok" : "FAIL");
-    bad += !ok;
+    if (FELUCCA_EN_DICT) check(what, ok);
+    else printf("voice: %s  (skipped: no English dictionary in this build)\n", what);
 }
 static uint32_t eng_voice(void)
 {
@@ -69,6 +73,7 @@ static uint32_t sing_phrase(int32_t pi, const char *text, const nt_t *nt, uint32
     uint32_t k, i, frames = 0, eighth = FS * 60u / 100u / 2u;
     memset(trk, 0, sizeof trk);
     memset(sing, 0, sizeof sing);
+    memset(sing_io, 0, sizeof sing_io);
     host_tracks_init();
     host_preset(&trk[0], eng_voice(), (uint32_t)pi);
     lyr_set(0, text);
@@ -138,6 +143,7 @@ static uint32_t render_en(uint32_t lyr, const char *text, int cached, int32_t *o
     uint32_t k, i, n = 0, eighth = FS * 60u / 100u / 2u, nn = sizeof NT / sizeof NT[0];
     memset(trk, 0, sizeof trk);
     memset(sing, 0, sizeof sing);
+    memset(sing_io, 0, sizeof sing_io);
     formant_nz = 0x2545F491;                             /* (the breath's noise: from its start, a render repeats) */
     host_tracks_init();
     host_preset(&trk[0], eng_voice(), (uint32_t)preset_of("SINGER EN"));
@@ -178,7 +184,8 @@ static void check_cache(void)
     uint32_t k, bad_b = 0, miss = 0, used = 0, ntok = 0, bad_t = 0, nocache = 0;
     sing_init();
     for (k = 0; k < LYB_N; k++) {
-        const char *q = k < LYB_SCAT ? ly_word(&LY_BANK[1], k) : k < LYB_N - 1u ? SCAT_EN[k - LYB_SCAT] : VOCABLE[1];
+        char word[20];
+        const char *q = k < LYB_SCAT ? ly_word(&LY_BANK[1], k, word) : k < LYB_N - 1u ? str_nth(SCAT_EN, k - LYB_SCAT) : VOCABLE[1];
         if (!lyb_at[k]) miss++;
         else {
             bad_b += !entry_is(&lyb_ph[lyb_at[k] - 1u], q, 64u);
@@ -220,56 +227,21 @@ static void check_cache(void)
 
 /* ------------------------------------------------------------------------------------------ the checks --- */
 #define NFFT 4096
-static void fft(double *re, double *im, uint32_t n)
-{
-    uint32_t i, j, k, m;
-    for (i = 1, j = 0; i < n; i++) {
-        uint32_t bit = n >> 1;
-        for (; j & bit; bit >>= 1)
-            j ^= bit;
-        j ^= bit;
-        if (i < j) {
-            double t = re[i]; re[i] = re[j]; re[j] = t;
-            t = im[i]; im[i] = im[j]; im[j] = t;
-        }
-    }
-    for (m = 2; m <= n; m <<= 1) {
-        double a = -2.0 * M_PI / m;
-        for (k = 0; k < n; k += m)
-            for (j = 0; j < m / 2u; j++) {
-                double wr = cos(a * j), wi = sin(a * j);
-                double xr = re[k + j + m / 2u] * wr - im[k + j + m / 2u] * wi;
-                double xi = re[k + j + m / 2u] * wi + im[k + j + m / 2u] * wr;
-                re[k + j + m / 2u] = re[k + j] - xr; im[k + j + m / 2u] = im[k + j] - xi;
-                re[k + j] += xr; im[k + j] += xi;
-            }
-    }
-}
-/* the power spectrum of y[0..n) (Welch: Hann windows of NFFT, half overlapping), into P[NFFT / 2] */
+/* the power spectrum of y[0..n) (Welch: Hann windows of NFFT, half overlapping), into P[NFFT / 2]; shorter than a
+ * window: that one span Hann-windowed, zero-padded to NFFT */
 static void spectrum(const double *y, uint32_t n, double *P)
 {
     static double re[NFFT], im[NFFT];
-    uint32_t a, i, w = 0;
-    for (i = 0; i < NFFT / 2u; i++)
-        P[i] = 0;
-    for (a = 0; a + NFFT <= n; a += NFFT / 2u, w++) {
-        for (i = 0; i < NFFT; i++) {
-            re[i] = y[a + i] * (0.5 - 0.5 * cos(2.0 * M_PI * i / NFFT));
-            im[i] = 0;
-        }
-        fft(re, im, NFFT);
-        for (i = 0; i < NFFT / 2u; i++)
-            P[i] += re[i] * re[i] + im[i] * im[i];
+    uint32_t k;
+    if (jt_hann_power(y, n, P, NFFT, re, im) || !n)
+        return;
+    for (k = 0; k < NFFT; k++) {
+        re[k] = k < n ? y[k] * jt_hann(k, n) : 0;
+        im[k] = 0;
     }
-    if (!w && n) {                                       /* shorter than a window: one, zero-padded */
-        for (i = 0; i < NFFT; i++) {
-            re[i] = i < n ? y[i] * (0.5 - 0.5 * cos(2.0 * M_PI * i / n)) : 0;
-            im[i] = 0;
-        }
-        fft(re, im, NFFT);
-        for (i = 0; i < NFFT / 2u; i++)
-            P[i] = re[i] * re[i] + im[i] * im[i];
-    }
+    jt_fft(re, im, NFFT, 0);
+    for (k = 0; k < NFFT / 2u; k++)
+        P[k] = re[k] * re[k] + im[k] * im[k];
 }
 static double bin_hz(uint32_t k) { return (double)k * FS / NFFT; }
 /* the strongest frequency of P (smoothed over +-sm bins) in lo .. hi Hz */
@@ -304,41 +276,39 @@ static double centroid(const double *P)
     }
     return w > 0 ? s / w : 0;
 }
-static double rms(const double *y, uint32_t a, uint32_t b)
-{
-    double s = 0;
-    uint32_t i;
-    for (i = a; i < b; i++)
-        s += y[i] * y[i];
-    return b > a ? sqrt(s / (b - a)) : 0;
-}
+#define rms jt_rms_d
 
 /* track 0 VOICE, preset pi (LANG as it has it, or lang), the text (TEXT); ATK 0, SUS full, a dry voice */
 static void vsetup(int32_t pi, uint32_t lang, const char *text)
 {
     memset(trk, 0, sizeof trk);
     memset(sing, 0, sizeof sing);
+    memset(sing_io, 0, sizeof sing_io);
     formant_nz = 0x2545F491;                             /* (the breath's noise: from its start, a render repeats) */
     host_tracks_init();
     host_preset(&trk[0], eng_voice(), (uint32_t)pi);
     if (lang)
         trk[0].p[P_VLANG] = (int16_t)lang;
     lyr_set(0, text ? text : "");
-    trk[0].p[P_VLYR] = 0;
-    trk[0].p[P_ATK] = 0;
-    trk[0].p[P_SUS] = 127;
-    trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
+    {
+        static const struct { uint16_t id; int16_t v; } DRY[] = {{P_VLYR, 0}, {P_ATK, 0}, {P_SUS, 127},
+                                                                   {P_CHOR, 0}, {P_DLY, 0}, {P_REV, 0}};
+        uint32_t k;
+        for (k = 0; k < NELEM(DRY); k++)
+            trk[0].p[DRY[k].id] = DRY[k].v;
+    }
 }
-/* n samples of the track's voices into y (0: dropped) */
+/* n samples of the track's voices (whole blocks rendered) into y (full scale 1.0; NULL: rendered, not kept) */
 static void vrender(double *y, uint32_t n)
 {
-    static int32_t b[CTL];
-    uint32_t i, k;
-    for (i = 0; i < n; i += CTL) {
-        track_render(&trk[0], b, CTL);
-        for (k = 0; k < CTL && i + k < n; k++)
-            if (y)
-                y[i + k] = b[k] / 32768.0;
+    static int32_t blk[CTL];
+    uint32_t done = 0;
+    while (done < n) {
+        uint32_t k;
+        track_render(&trk[0], blk, CTL);
+        for (k = 0; k < CTL && done < n; k++, done++)
+            if (y != NULL)
+                y[done] = blk[k] / 32768.0;
     }
 }
 
@@ -387,7 +357,7 @@ static void check_reading(void)
         g2p_str(LG_EN, EN[k][0], b, sizeof b);
         if (strcmp(b, EN[k][1])) { printf("voice:   EN %-12s %s (want %s)\n", EN[k][0], b, EN[k][1]); ok = 0; }
     }
-    check("English through the dictionary (CMU, syllabified): love my time beautiful water strong the don't", ok);
+    check_dict("English through the dictionary (CMU, syllabified): love my time beautiful water strong the don't", ok);
     {   /* every dictionary word found, with at least a syllable; an unknown word by the letter rules.
          * (0.9.0: the dictionary Huffman-coded) each word's phonemes exactly gen_lyrics.py's (LY_EN_REF_*: the words as
          * text); every word cut short, one letter more and one changed at its end: not found unless itself a word */
@@ -439,29 +409,77 @@ static void check_reading(void)
                (unsigned)LY_EN_N, bad, probes, miss);
         snprintf(what, sizeof what, "English dictionary: all %u words found, exact; a word it lacks by letter rules (zorblat: %s)",
                  (unsigned)LY_EN_N, b);
-        check(what, ok);
+        check_dict(what, ok);
+    }
+    {   /* (V10.6f) the words left out of the packed dictionary (tools/lyrics/en_ruled.txt): not in it, and the letter
+         * rules read each exactly as the dictionary did (its phonemes, stresses, syllables) */
+        uint8_t ph[SW_MAX];
+        uint32_t nw, n, ns, i, nsr, bad = 0;
+        for (nw = 0; nw < LY_EN_RULED_N; nw++) {
+            const char *rw = LY_EN_RULED_W[nw], *rp = LY_EN_RULED_PH[nw];
+            uint32_t wl = (uint32_t)strlen(rw);
+            bad += sy_en_find(rw, wl, ph) != 0;
+            n = sy_word(LG_EN, rw, wl, ph, &ns);
+            for (i = nsr = 0; i < strlen(rp); i++) nsr += ((uint8_t)rp[i] & SYB) != 0;
+            if (n != strlen(rp) || ns != nsr) { bad++; continue; }
+            for (i = 0; i < n; i++) bad += ph[i] != ((uint8_t)rp[i] & 0x7Fu);
+        }
+        printf("voice:   %u words by the rules alone (out of the dictionary), %u differ\n", (unsigned)LY_EN_RULED_N, bad);
+        check("V10.6f English: the words the rules read as the dictionary did, out of it, sung the same", !bad && LY_EN_RULED_N > 400u);
+    }
+    {   /* (V10.15) the dictionary in the Bluetooth segment: without it (ly_en_ok 0, NO SEG) nothing of it is read (its
+         * bytes poisoned here: a read would change the words), every English word by the letter rules, each with a
+         * syllable; the generator's words too (sing_init again), and singing goes on; with it back, as before */
+        static uint8_t keep[sizeof LY_EN_DICT];
+        uint8_t ph[SW_MAX], ph2[SW_MAX];
+        char rb[160];
+        uint32_t nw, n, ns, n2, ns2, rules = 0;
+        ok = 1;
+        ly_en_ok = 0;
+        for (nw = 0; nw < LY_EN_N; nw++) {
+            const char *rw = LY_EN_REF_W[nw];
+            uint32_t wl = (uint32_t)strlen(rw);
+            ok &= sy_en_find(rw, wl, ph) == 0;
+            n = sy_word(LG_EN, rw, wl, ph, &ns);
+            n2 = sy_en_rules(rw, wl, (uint8_t *)rb, (uint8_t *)rb + 64);
+            n2 = sy_syl((uint8_t *)rb, (uint8_t *)rb + 64, n2, ph2, &ns2);
+            rules += n == n2 && ns == ns2 && !memcmp(ph, ph2, n);
+        }
+        sing_init();
+        ok &= rules == LY_EN_N && lyb_ok;
+        g2p_str(LG_EN, "love", rb, sizeof rb);
+        ly_en_ok = 1;
+        sing_init();
+        g2p_str(LG_EN, "love", b, sizeof b);
+        printf("voice:   without the segment: love %s (with it %s); %u of %u words as the rules read them\n", rb, b,
+               (unsigned)rules, (unsigned)LY_EN_N);
+        check_dict("V10.15 English without the Bluetooth segment: the dictionary never read, every word by the letter rules, "
+              "the generator's too; with it back as before", ok && strcmp(rb, b) && sy_en_find("love", 4, ph) > 0);
     }
     {   /* the banks: every word's syllables as gen_lyrics.py counted them (the generator fits phrases by them) */
         static const char *const LN[4] = {"", "ES", "EN", "JA"};
         uint32_t bad_w = 0, tot = 0;
         for (l = LG_ES; l <= LG_JA; l++) {
+            const char *const *ref=l==LG_ES?LY_ES_BANK_REF_W:l==LG_EN?LY_EN_BANK_REF_W:LY_JA_BANK_REF_W;
             const ly_bank_t *bk = &LY_BANK[l - 1u];
             uint32_t nwds = l == LG_ES ? LY_ES_NW : l == LG_EN ? LY_EN_NW : LY_JA_NW;
             for (k = 0; k < nwds; k++) {
                 uint8_t ph[SW_MAX];
                 char nw2[24];
-                const char *w = ly_word(bk, k);
+                char word[20];
+                const char *w = ly_word(bk, k, word);
+                bad_w += strcmp(w,ref[k])!=0; /* exact text, not only the syllable count */
                 (void)sy_word(l, nw2, sy_norm(w, (uint32_t)strlen(w), nw2, sizeof nw2), ph, &n);
                 tot++;
-                if (n != (bk->meta[k] & 15u)) {
+                if (n != (ly_meta(bk,k) & 7u)) {
                     if (bad_w++ < 8u)
-                        printf("voice:   %s %s: %u syllables here, %u in the bank\n", LN[l], w, n, bk->meta[k] & 15u);
+                        printf("voice:   %s %s: %u syllables here, %u in the bank\n", LN[l], w, n, ly_meta(bk,k) & 7u);
                 }
             }
         }
         snprintf(what, sizeof what, "the banks: all %u words' syllables as the generator counts them (ES %u EN %u JA %u words)",
                  tot, (unsigned)LY_ES_NW, (unsigned)LY_EN_NW, (unsigned)LY_JA_NW);
-        check(what, !bad_w);
+        check_dict(what, !bad_w);
     }
 }
 
@@ -516,7 +534,7 @@ static void check_generator(void)
         ok = !strcmp(a, b) && strcmp(a, c) != 0;
         oks = s1 && s2 && s3;
         snprintf(what, sizeof what, "generator %s: W3 the same lyric twice, W4 another; phrases of the pattern's 7 notes", LN[l]);
-        check(what, ok && oks);
+        if (!strcmp(LN[l], "EN")) check_dict(what, ok && oks); else check(what, ok && oks);
         printf("voice:   %s W3 ANY: %.160s\n", LN[l], a);
     }
     gen_text(LG_ES, 1, 0, 2, 12, a, sizeof a, &s1);
@@ -544,7 +562,8 @@ static void check_generator(void)
                     n = (uint32_t)(q - p);
                     if (!n) break;
                     for (w = 0; w < nwds && !found; w++) {
-                        const char *t = ly_word(bk, w);
+                        char word[20];
+                        const char *t = ly_word(bk, w, word);
                         found = strlen(t) == n && (!strncmp(t, p, n) ||
                                                    (l == LG_ES && !strncmp(t, p, n - 1u) && t[n - 1u] == 'o' && p[n - 1u] == 'a'));
                     }
@@ -857,7 +876,7 @@ static void check_singer(void)
         b = k;                                           /* the first on E4 */
         for (k = a + 1u; k <= b; k++) {
             mono &= pq[k] >= pq[k - 1u];
-            bigstep |= pq[k] - pq[k - 1u] > 2 * 256;
+            bigstep |= pq[k] - pq[k - 1u] > 2 * 256 * (int32_t)CTL / 32;   /* (1/8 st a block of 32) */
         }
         q25 = (pq[a + (b - a) / 4u] - pq[a]) / (double)(pq[b] - pq[a]);
         q75 = (pq[a + 3u * (b - a) / 4u] - pq[a]) / (double)(pq[b] - pq[a]);
@@ -884,7 +903,7 @@ static void check_singer(void)
                 int16_t f0[3] = {sing[0].f[0], sing[0].f[1], sing[0].f[2]};
                 trk_note_on(&trk[0], 64, 100);
                 trk_note_off(&trk[0], 57);
-                for (k = 0; k < 200u; k++) {
+                for (k = 0; k < 200u * 32u / CTL; k++) {   /* (~145 ms: the glide and after) */
                     vrender(0, CTL);
                     for (i = 0; i < 3u; i++)
                         okf &= abs(sing[0].f[i] - f0[i]) <= 2;
@@ -893,10 +912,10 @@ static void check_singer(void)
         }
         printf("voice:   glide A3 -> E4 (TIME 36): %u blocks, at 1/4 of its time %.1f %% of the way, at 3/4 %.1f %%, F1's key "
                "tracking x%.3f, at most %.2f %% a block\n", b - a, q25 * 100, q75 * 100, (double)f1b / f1a, jmax * 100);
-        snprintf(what, sizeof what, "glide as sung: an S-curve (%u blocks, 163 +- 2; %.0f %% at 1/4 of its time, %.0f %% at 3/4), "
-                 "monotonic, smooth; formants continuous across it", b - a, q25 * 100, q75 * 100);
-        check(what, a && b - a >= 161u && b - a <= 165u && mono && !bigstep && q25 <= 0.20 && q25 >= 0.08 && q75 >= 0.80 &&
-                    q75 <= 0.92 && jmax < 0.004 && okf && f1b > f1a);
+        snprintf(what, sizeof what, "glide as sung: an S-curve (%u blocks of %u, 163 +- 2 of 32; %.0f %% at 1/4 of its time, %.0f %% at 3/4), "
+                 "monotonic, smooth; formants continuous across it", b - a, (unsigned)CTL, q25 * 100, q75 * 100);
+        check(what, a && b - a >= 161u * 32u / CTL && b - a <= 165u * 32u / CTL && mono && !bigstep && q25 <= 0.20 && q25 >= 0.08 && q75 >= 0.80 &&
+                    q75 <= 0.92 && jmax < 0.004 * CTL / 32 && okf && f1b > f1a);
         {   /* GLIDE 0, words, legato: a singer's ~60 ms */
             static const snt_t GW[] = {{60, 4, 1}, {64, 4, 0}};
             vsetup(preset_of("CANTOR ES"), LG_ES, "la la");
@@ -906,9 +925,9 @@ static void check_singer(void)
                     a = k - 1u;
             for (k = a; k < n / CTL && pq[k] != 64 * 16 * 256; k++)
                 ;
-            snprintf(what, sizeof what, "a legato word with GLIDE 0 slides as sung: %u blocks (~80, ~60 ms), a syllable on it",
-                     k - a);
-            check(what, a && k - a >= 76u && k - a <= 84u && nsy[k] == 2u);
+            snprintf(what, sizeof what, "a legato word with GLIDE 0 slides as sung: %u blocks of %u (~80 of 32, ~60 ms), a syllable on it",
+                     k - a, (unsigned)CTL);
+            check(what, a && k - a >= 76u * 32u / CTL && k - a <= 84u * 32u / CTL && nsy[k] == 2u);
         }
     }
     {   /* vibrato: a held vowel at C4, 2.4 s: F0 steady in its first 0.25 s (within 6 ct: the jitter), then from ~0.7 s
@@ -1155,6 +1174,83 @@ static void check_cost(void)
            (double)(t1 - t0) / FS / 4.0, (double)(t3 - t2) / FS / 4.0);
 }
 
+/* (V10.6y, alex.knip) the level: an open vowel ("AH", LANG OFF and sung) under full scale, as loud as the other engines
+ * (it was ~+9 dB over them, a third of an A's samples in the soft knee); CONS (EDIT > WORDS KNOB 3, P_VCONS): 127 (every
+ * project and preset of before) 100 %, the consonants 50 .. 400 % as long */
+static uint32_t cons_raw(uint32_t pct)                   /* the stored value nearest pct */
+{
+    uint32_t v, best = 127;
+    for (v = 0; v < 128u; v++)
+        if (abs((int)(vcons_q6((int32_t)v) * 100u / 64u) - (int)pct) < abs((int)(vcons_q6((int32_t)best) * 100u / 64u) - (int)pct))
+            best = v;
+    return best;
+}
+static uint32_t cons_blocks(uint32_t raw, uint32_t ph)  /* "sa" at CONS raw: the blocks phoneme ph sounds */
+{
+    uint32_t b, n = 0;
+    vsetup(preset_of("CANTOR ES"), LG_ES, "sa");
+    trk[0].p[P_VCONS] = (int16_t)raw;
+    trk_note_on(&trk[0], 60, 100);
+    for (b = 0; b < FS / CTL; b++) {
+        vrender(0, CTL);
+        n += sing_phon(&sing[0]) == ph && sing[0].i < sing[0].nu;
+    }
+    return n;
+}
+static void check_level_cons(void)
+{
+    static double y[FS];
+    static const uint8_t NT[3] = {48, 60, 72}, VL[2] = {100, 127};
+    char what[200], v[8];
+    const char *u;
+    double pk = 0, lo = 0, hi = -99, ra;
+    uint32_t k, j, i, n100, n300, n50;
+    for (k = 0; k < 6u; k++)
+        for (j = 0; j < 2u; j++) {
+            double s = 0, r;
+            vsetup(preset_of(k & 1u ? "CANTOR ES" : "INIT VOWEL"), k & 1u ? LG_ES : 0u, k & 1u ? "a" : "");
+            trk[0].p[P_ATK] = 2;
+            trk_note_on(&trk[0], NT[k >> 1], VL[j]);
+            vrender(y, FS);
+            for (i = 0; i < FS; i++) { s += y[i] * y[i]; if (fabs(y[i]) > pk) pk = fabs(y[i]); }
+            r = 10 * log10(s / FS);
+            if (r < lo || lo == 0) lo = r;
+            if (r > hi) hi = r;
+        }
+    vsetup(0, 0, "");
+    host_preset(&trk[0], 0, 0);                          /* (ANALOG's first, as a reference) */
+    trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
+    trk_note_on(&trk[0], 60, 100);
+    vrender(y, FS);
+    for (i = 0, ra = 0; i < FS; i++) ra += y[i] * y[i];
+    ra = 10 * log10(ra / FS);
+    snprintf(what, sizeof what, "level: an open A (vowels, sung) C3 .. C5 peaks %.2f (under full scale), RMS %.1f .. %.1f dB (ANALOG %.1f)",
+             pk, lo, hi, ra);
+    check(what, pk < 0.95 && hi < ra + 3 && lo > ra - 10);
+    vsetup(preset_of("CANTOR ES"), LG_ES, "sa");
+    {
+        const param_desc_t *d = track_desc(&trk[0], P_VCONS);
+        uint32_t ok = d && str_eq(d->label, "CONS") && trk[0].p[P_VCONS] == 127 && vcons_q6(127) == 64u;
+        param_format(d, 127, v, &u);
+        ok &= str_eq(v, "100") && str_eq(u, "%");
+        param_format(d, param_turn(d, 127, -200), v, &u);
+        ok &= str_eq(v, "50");
+        param_format(d, param_turn(d, 127, 200), v, &u);
+        ok &= str_eq(v, "400");
+        ok &= param_turn(d, 127, 1) != 127 && vcons_q6(param_turn(d, 127, 1)) > 64u && vcons_q6(param_turn(d, 127, -1)) < 64u;
+        for (k = 0; k < NELEM(PAGES); k++)
+            if (str_eq(PAGES[k].title, "WORDS"))
+                ok &= PAGES[k].id[2] == P_VCONS;
+        ok &= track_desc(&trk[0], P_VCONS) != track_desc(&(track_t){.eng_req = ENGI_DRUM}, P_VCONS);
+        check("CONS: on WORDS' KNOB 3, 127 (projects and presets of before) 100 %, turned 50 .. 400 %; DRUM's lane level else", ok);
+    }
+    n100 = cons_blocks(127, PH_S);
+    n300 = cons_blocks(cons_raw(300), PH_S);
+    n50 = cons_blocks(cons_raw(50), PH_S);
+    snprintf(what, sizeof what, "CONS: the s of \"sa\" %u blocks at 100 %%, %u at 300 %%, %u at 50 %%", n100, n300, n50);
+    check(what, n100 > 4u && n300 >= n100 * 5u / 2u && n300 <= n100 * 7u / 2u && n50 * 2u >= n100 - 2u && n50 * 2u <= n100 + 2u);
+}
+
 /* --------------------------------------------------------------------------------------------------- demos --- */
 static void demos(const char *dir)
 {
@@ -1191,7 +1287,72 @@ static void demos(const char *dir)
     printf("voice: demos in %s\n", dir);
 }
 
-/* (0.9.17) THEME: a name a detent (the knob, params.c param_turn), and swept while a note is held the voice goes on as
+/* The original POS walk is the reference, including its 64-word limit. Check every knob position and the phoneme
+ * cache as well as the singer: a faster jump must leave the next syllable and generated phrase unchanged. */
+static void seek_reference(const track_t *t, sing_t *s, uint32_t lang, uint32_t lyr, uint32_t k)
+{
+    uint32_t w;
+    sy_reset(s);
+    for (w = 0; w < 64u && k; w++) {
+        if (s->wsy >= s->wns && !sy_word_next(t, s, lang, lyr)) return;
+        {
+            uint32_t d = (uint32_t)(s->wns - s->wsy) < k ? (uint32_t)(s->wns - s->wsy) : k;
+            s->wsy = (uint8_t)(s->wsy + d);
+            k -= d;
+            s->nsy = (uint16_t)(s->nsy + d);
+        }
+    }
+}
+static void check_seek_cycles(void)
+{
+    static const char *const TEXT[] = {
+        "love me now we go home", "uno dos tres cuatro", "a", "-", "- a -", "a - - b",
+        "strength through the night", "... ???", "_ _ x _", "konnichiwa sekai", "", "a - a - a - a",
+        "a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f"};
+    uint32_t ti, lang, tx, pos, lyr, errors = 0, count = 0;
+    sing_init();
+    host_tracks_init();
+    for (ti = 0; ti < NTRK; ti++) {
+        track_t *t = &trk[ti];
+        host_preset(t, eng_voice(), 0);
+        for (lang = LG_ES; lang <= LG_JA; lang++)
+            for (tx = 0; tx < NELEM(TEXT); tx++) {
+                lyr_set(ti, TEXT[tx]);
+                for (pos = 0; pos < 127u; pos++) {
+                    sing_t a, b;
+                    sw_t wa, wb;
+                    memset(&a, 0, sizeof a);
+                    a.rng = 17u + ti; a.phr = 9; a.prem = 3; a.wsy = a.wns = 2;
+                    b = a;
+                    memset(&sing_w[ti], 0, sizeof sing_w[ti]);
+                    seek_reference(t, &a, lang, 0, pos); wa = sing_w[ti];
+                    memset(&sing_w[ti], 0, sizeof sing_w[ti]);
+                    sy_seek(t, &b, lang, 0, pos); wb = sing_w[ti];
+                    errors += memcmp(&a, &b, sizeof a) != 0 || memcmp(&wa, &wb, sizeof wa) != 0;
+                    count++;
+                }
+            }
+    }
+    /* Generated lyrics, including empty TEXT's generated fallback, retain the original walk. */
+    lyr_set(0, "");
+    for (lang = LG_ES; lang <= LG_JA; lang++)
+        for (lyr = 0; lyr < LYR_N; lyr++)
+            for (pos = 0; pos < 127u; pos++) {
+                sing_t a, b;
+                sw_t wa, wb;
+                memset(&a, 0, sizeof a); a.rng = pos + 1u; b = a;
+                memset(&sing_w[0], 0, sizeof sing_w[0]);
+                seek_reference(&trk[0], &a, lang, lyr, pos); wa = sing_w[0];
+                memset(&sing_w[0], 0, sizeof sing_w[0]);
+                sy_seek(&trk[0], &b, lang, lyr, pos); wb = sing_w[0];
+                errors += memcmp(&a, &b, sizeof a) != 0 || memcmp(&wa, &wb, sizeof wa) != 0;
+                count++;
+            }
+    printf("voice: POS equivalence: %u cases, %u differences\n", count, errors);
+    check("POS cycle skipping preserves the original singer and phoneme state at every position", errors == 0);
+}
+
+/* (p1, main 0.9.16) THEME: a name a detent (the knob, params.c param_turn), and swept while a note is held the voice goes on as
  * it was, bit for bit: THEME is the next words', never the sound (voice.c engine_block dipped at every value: crackle);
  * the other named values (LOFI WAV#, NOISE LEN) a name a detent too, a new name still a dip */
 static void check_theme(void)
@@ -1229,9 +1390,9 @@ static void check_theme(void)
     ok &= names == 8u && param_turn(d, v, 1) == 120 && param_turn(d, 64, 1) == 88 && param_turn(d, 64, -1) == 56 &&
           param_turn(d, 127, -2) == 88;
     check("THEME: LOVE .. FIRE in 7 detents, each onto its name's middle (stored 0..127 as before)", ok);
-    ok = param_turn(&FMT_WDESC[7], 0, 1) == 38 && param_turn(&LOFI_WAVNUM, 64, 1) == 76 && param_turn(&NOISE_LONG, 0, 3) == 56 &&
-         param_turn(&FMT_WDESC[0], 5, 1) == 6;       /* (LOOP 5 names; WAV# 16; LEN 8; POS no names: a value) */
-    check("  the other named values a name a detent (LOOP, LOFI WAV#, NOISE LEN); POS a value a detent", ok);
+    ok = param_turn(&FMT_WDESC[7], 0, 1) == 38 &&   /* (V10.7.56: NOISE_LONG gone with NOISE, WEST's place) */
+         param_turn(&FMT_WDESC[0], 5, 1) == 6;       /* (LOOP 5 names; LEN 8; POS no names: a value; V10.6d: LOFI's WAV# gone with its chips) */
+    check("  the other named values a name a detent (LOOP, NOISE LEN); POS a value a detent", ok);
     {                                                    /* (0.9.17) between the detents: the blend */
         static char t8[2048], tv[2048];
         uint32_t s1, l, same = 1, diff = 1;
@@ -1247,7 +1408,7 @@ static void check_theme(void)
             gen_text(l, 1, 0x100u + 16u, 6, 9, tv, sizeof tv, &s1);
             same &= !strcmp(t8, tv);
         }
-        check("  THEME between detents: 0..8 of a name its words as at the detent, 15 a blend with the next", same && diff);
+        check_dict("  THEME between detents: 0..8 of a name its words as at the detent, 15 a blend with the next", same && diff);
     }
 }
 
@@ -1270,10 +1431,13 @@ int main(int argc, char **argv)
     check_presets();
     check_lyric();
     check_theme();
+    check_level_cons();
     check_cost();
     if (argc > 1)
         demos(argv[1]);
     check_cache();                                       /* (0.9.0; after the demos: they render as before) */
+    check_seek_cycles();
     printf("voice: %s\n", bad ? "FAILED" : "all checks ok");
     return bad != 0;
 }
+

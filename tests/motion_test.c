@@ -43,7 +43,8 @@ static int motion_recording(void)
 static int motion_capacity(void)
 {
     int bad = 0; ui_power_on();
-    for (uint32_t i = 0; i < MOTION_MAX; i++) bad += motion_set_event(&trk[0], i, P_REV, (int16_t)i);
+    for (uint32_t i = 0; i < MOTION_MAX; i++) bad += motion_set_event(&trk[0], i, P_REV, (int16_t)(i & 1u ? 100 : i / 2u));   /* (V10.5: a
+        * zigzag, nothing to thin: a straight line would have made room) */
     motion_store_t saved = motion;
     bad += check("full event pool refuses append without overwriting earlier events", motion_set_event(&trk[1], 0, P_REV, 90) == 2 &&
         !memcmp(&motion, &saved, sizeof saved));
@@ -101,10 +102,10 @@ static int compact_project(void)
         for (uint32_t j = 0; j < NSTEP; j++) memcpy(&old.t[k].step[j], &before.t[k].step[j], sizeof(step10_t));
     }
     old.chain = before.chain; old.sum = proj_hash(&old, sizeof old - 4u);
-    bad += check("real FUN6 disk image migrates with FM defaults/100% chance/no motion", proj_import(&after, &old, sizeof old) &&
-        after.t[0].p[P_E0] == before.t[0].p[P_E0] && after.t[0].p[P_ED_FLT] == -50 &&
-        after.t[0].p[P_FM1_LEVEL] == 127 && !after.motion.count && step_chance(&after.t[0].step[3]) == 100u);
-    bad += check("migrated FUN6 can be written as fixed-size FUN7", proj_pack(&packed, &after));
+    memset(&after, 0x5A, sizeof after);
+    bad += check("real FUN6 disk image (retired, V10.6s) is refused, the slot untouched", !proj_import(&after, &old, sizeof old) &&
+        ((const uint8_t *)&after)[0] == 0x5Au && ((const uint8_t *)&after)[sizeof after - 1u] == 0x5Au);
+    bad += check("the project itself is written as fixed-size FUNC", proj_pack(&packed, &before));
     project_save(1); motion_clear(t); t->p[P_FM1_LEVEL] = 127; step_set_chance(&t->step[3], 100);
     project_load(1);
     bad += check("actual project save/load restores motion, chance and operator settings", motion_count(t) == 1u &&
@@ -149,37 +150,14 @@ static int fun7_89(void)
     m.event[0] = (motion_event_t){3, P_REV, 90};
     m.event[1] = (motion_event_t){5, 81, 40};                      /* its P_E0 (81) */
     m.event[2] = (motion_event_t){6, 61, 20};                      /* FM OP1 ATK: 61 then and now */
-    pack_fun7_89(&old, &before, &m);
-    ok = proj_import(&after, &old, sizeof old);
-    for (k = 0; ok && k < PROJ_LT; k++) {
-        {
-            int16_t e[8];                                          /* (DRUM's E5, ACC then, FM now: 0; LOFI's and ANALOG's */
-            for (i = 0; i < 8u; i++) e[i] = before.t[k].p[P_E0 + i];   /* E values as 0.4's: core.h sound_v04) */
-            sound_v04(before.t[k].engine, e);
-            for (i = 0; i < 8u; i++)
-                ok &= after.t[k].p[P_E0 + i] == (i == 5u && trk[k].engine == ENGI_DRUM ? 0 : e[i]);
-        }
-        for (i = 0; i < 81u; i++) ok &= after.t[k].p[i] == before.t[k].p[i];
-        ok &= after.t[k].p[P_SOFS] == 0 && after.t[k].p[P_POFS] == 0;
-        for (i = P_LN0; i <= P_LN7; i++) ok &= after.t[k].p[i] == 127;
-    }
-    bad += check("89 parameters: E0..E7 at P_E0.., the SHIFT offsets 0, lanes 100 %, the rest in place", ok &&
-        after.t[0].p[P_FM1_ATK] == 33 && !memcmp(after.t[0].step, before.t[0].step, sizeof before.t[0].step));
-    bad += check("  its motion: E0 (81) -> P_E0, REV and FM OP1 ATK (61) kept",
-        after.motion.count == 3u && after.motion.event[0].param == P_REV && after.motion.event[1].param == P_E0 &&
-        after.motion.event[1].value == 40 && after.motion.event[2].param == P_FM1_ATK);
-    bad += check("  written again (P_COUNT parameters): the same project", proj_pack(&old, &after) && old.raw[66] == P_COUNT &&
-        proj_import(&before, &old, sizeof old) && !memcmp(&before, &after, sizeof before));
-    pack_fun7_89(&old, &before, &m);                                /* SONG: a slot of the old firmware */
-    memcpy(&proj_slot[2], &old, sizeof old);
+    pack_fun7_89(&old, &before, &m);                                /* (V10.7.13+: JIANT 0.1 .. 0.5's formats not read) */
+    bad += check("89 parameters (a FUNB of JIANT 0.5): refused, known as old (V10.7.13+)", !proj_import(&after, &old, sizeof old) &&
+        proj_old(&old, sizeof old));
+    memcpy(&proj_slot[2], &old, sizeof old);                        /* SONG: such a slot is no section (nothing staged) */
     chain_config.count = 1; chain_config.row[0] = (chain_row_t){2, 1};
-    ok = chain_prepare() == 0;
-    bad += check("  SONG: an 89-parameter slot's motion plays at today's ids (E0 at P_E0)", ok &&
-        sec_stage.motion.count == 3u && sec_stage.motion.event[1].param == P_E0);
-    seq_stop(); chain_config.count = 0; chain.armed = 0;
-    m.event[1].param = 82;                                          /* (any id P_E0 .. P_E7 of then moves up) */
-    pack_fun7_89(&old, &before, &m);
-    bad += check("  E1 (82) -> P_E1", proj_import(&after, &old, sizeof old) && after.motion.event[1].param == P_E1);
+    bad += check("  SONG: a row of such a slot: not played (its section empty)", chain_prepare() != 0);
+    seq_stop(); chain_config.count = 0; chain.armed = 0; memset(proj_slot[2].raw, 0, 4);
+    (void)after; (void)i; (void)k; (void)ok;
     return bad;
 }
 static int loads_and_song(void)
@@ -286,13 +264,13 @@ static int arp_new_modes(void)
     track_t *t;
     ui_power_on();
     t = &trk[0];
-    ok = TP[P_AMODE].max == 15 && str_eq(TP[P_AMODE].names[15], "TRNS") && str_eq(TP[P_AMODE].names[6], "REPEAT") && str_eq(TP[P_AMODE].names[7], "DNUP") &&
-         str_eq(TP[P_AMODE].names[8], "UP+8") && str_eq(TP[P_AMODE].names[9], "CONV") &&
-         str_eq(TP[P_AMODE].names[10], "DIVG") && str_eq(TP[P_AMODE].names[11], "PINKY") &&
-         str_eq(TP[P_AMODE].names[12], "THUMB") && str_eq(TP[P_AMODE].names[13], "WALK") &&
-         str_eq(TP[P_AMODE].names[14], "CHORD");
+    ok = TP[P_AMODE].max == 15 && str_eq(desc_nm(&TP[P_AMODE], 15), "TRNS") && str_eq(desc_nm(&TP[P_AMODE], 6), "REPEAT") && str_eq(desc_nm(&TP[P_AMODE], 7), "DNUP") &&
+         str_eq(desc_nm(&TP[P_AMODE], 8), "UP+8") && str_eq(desc_nm(&TP[P_AMODE], 9), "CONV") &&
+         str_eq(desc_nm(&TP[P_AMODE], 10), "DIVG") && str_eq(desc_nm(&TP[P_AMODE], 11), "PINKY") &&
+         str_eq(desc_nm(&TP[P_AMODE], 12), "THUMB") && str_eq(desc_nm(&TP[P_AMODE], 13), "WALK") &&
+         str_eq(desc_nm(&TP[P_AMODE], 14), "CHORD");
     for (i = 0; i <= 15u; i++)
-        ok &= strlen(TP[P_AMODE].names[i]) <= 6u;
+        ok &= strlen(desc_nm(&TP[P_AMODE], i)) <= 6u;
     bad += check("ARP modes: OFF..REPEAT keep their numbers, DNUP UP+8 CONV DIVG PINKY THUMB WALK CHORD TRNS appended (<= 6 chars)", ok);
     /* the modes before 1.2 play as they did */
     arp_fresh(t, AM_UP, 1, CEG, 3);   ok = arp_plays(t, (const uint8_t[]){60, 64, 67, 60}, 4);
@@ -523,7 +501,7 @@ static int lock_playback(void)
     }
     bad += check("  CHANCE 50 %: the lock applies exactly when the step's notes play", ok);
     seq_stop();
-    t = lock_track(0);                                   /* RATCH x3: the lock on the step's own hit */
+    t = lock_track(0);                                   /* RATCH x3: the lock over all its parts */
     motion_set_lock(t, 2, P_REV, 100);
     step_set_ratchet(&t->step[2], 3);
     seq_start(); seq_tick(t, CTL);
@@ -534,9 +512,7 @@ static int lock_playback(void)
             ok &= t->p[P_REV] == 100;
             seq_tick(t, CTL);
         }
-        /* (0.9.18) x3 spills over 4 steps (4/3 of a step apart): the step's own hit with its lock; a spilled hit
-         * plays with the lock of the step it falls in */
-        bad += check("  RATCH x3: its hit in the step with the lock, back at the next step", ok && vage - v0 >= 1u &&
+        bad += check("  RATCH x3: its 3 parts all with the lock, back at the next step", ok && vage - v0 >= 3u &&
             t->p[P_REV] == 20);
     }
     seq_stop();
@@ -672,15 +648,16 @@ static int lock_ui(void)
     lk_down(k4);
     press(B_EDIT);
     lk_up(k4);
-    bad += check("a step held + [EDIT]: its locks go, the step and the others' locks stay", motion_lock_count(t) == 2u &&
-        !motion_lock_get(t, 4, P_E0, &v) && motion_lock_get(t, 0, P_E3, &v) && (t->step[4].hit & 1u) &&
-        str_eq(ui.msg, "LOCKS CLEARED"));
+    bad += check("(V10.8.50) a step held + [EDIT]: the step cleared (its hits, its locks), the others' locks stay",
+        motion_lock_count(t) == 2u && !motion_lock_get(t, 4, P_E0, &v) && motion_lock_get(t, 0, P_E3, &v) &&
+        !(t->step[4].hit & 1u) && str_eq(ui.msg, "CLEAR 5"));
     bad += check("the steps with a lock (the grid marks them): step 1", motion_lock_steps(3) == 1u);
     open_family(FAM_FX);                                 /* the lock's knobs: the sound page shown last */
     open_family(FAM_SEQ);
     frame();
-    bad += check("from FX: the knobs lock DIST CHO DLY REV", lock_id(0) == P_DIST && lock_id(3) == P_REV);
-    lk_down(k4); turn(EN_K4, 5); lk_up(k4);
+    bad += check("from FX: the knobs lock CHO DLY REV (codex/coherence: SENDS the sends only)",
+                 lock_id(0) == P_CHOR && lock_id(2) == P_REV && lock_id(3) == 0xFFu);
+    lk_down(k4); turn(EN_K3, 5); lk_up(k4);
     bad += check("  step 5 gets a REV lock", motion_lock_get(t, 4, P_REV, &v) && v == t->p[P_REV] + 5);
     go_page(GR_MOTION);
     frame();
@@ -747,11 +724,8 @@ static int lock_undo(void)
     lk_down(k4);
     press(B_EDIT);
     lk_up(k4);
-    bad += check("  a step held + [EDIT] clears it", !motion_lock_count(t) && str_eq(ui.msg, "LOCKS CLEARED"));
-    lk_down(k4);
-    press(B_EDIT);
-    lk_up(k4);
-    bad += check("  again: NO LOCKS", !motion_lock_count(t) && str_eq(ui.msg, "NO LOCKS"));
+    bad += check("  a step held + [EDIT] clears it (V10.8.50: the step with its locks)", !motion_lock_count(t) &&
+        str_eq(ui.msg, "CLEAR 5"));
     return bad;
 }
 /* 1.1.5: SEQ > AUTO LIST (ui_events.c) */
@@ -818,7 +792,7 @@ static int auto_list(void)
     v = motion.event[0].value;
     chain.running = 1;
     turn(EN_K4, 1);
-    bad += check("  a song playing: STOP TO EDIT", motion.event[0].value == v && str_eq(ui.msg, "STOP TO EDIT"));
+    bad += check("  a song playing: STOP TO EDIT", motion.event[0].value == v && str_eq(ui.msg, "SONG PLAYS: STOP IT TO EDIT"));
     chain.running = 0;
     for (i = 0; motion.count < MOTION_MAX; i++)          /* the 64 used (track 2) */
         motion_set_event(&trk[1], i % NSTEP, i < NSTEP ? P_REV : P_DLY, 10);
@@ -828,7 +802,7 @@ static int auto_list(void)
         str_eq(ui.msg, "AUTOMATION FULL") && !act_ready());
     motion_clear(&trk[1]);
     for (i = 0; i < P_COUNT; i++)                        /* names: an id each, none of DIGITAL's, lanes on DRUM only */
-        if (ev_id_ok(t, i) && ((i >= P_FM1_ATK && i <= P_FM4_LEVEL && i != P_TCHAN && i != P_MORPH && i != P_DXIMG && i != P_HVEL && i != P_HTIM && i != P_HGAT && i != P_HRQ) || (i >= P_LN0 && i <= P_LN7) ||
+        if (ev_id_ok(t, i) && ((i >= P_FM1_ATK && i <= P_FM4_LEVEL && i != P_TCHAN && i != P_MORPH && i != P_CLEN && i != P_DXIMG && i != P_HVEL && i != P_HTIM && i != P_HGAT && i != P_HRQ && i != P_TVEL) || (i >= P_LN0 && i <= P_LN7) ||
                                !motion_param(i)))       /* (0.6.37: SHIFT's CHANCE in DIGITAL's OP1 DEC slot) */
             break;
     bad += check("  KNOB 3's list: what motion records and the sound has (no OP ENV, no DRUM lanes off DRUM)", i == P_COUNT &&
@@ -875,9 +849,75 @@ static int seq_shift(void)
     bad += check("  OFS and PIT are automatable", motion_param(P_SOFS) && motion_param(P_POFS));
     return bad;
 }
+/* (V10.5) thinning: a knob's curve kept within 1/32 of the range in as few records as it takes, RAMPs between them */
+static int16_t thin_v[NSTEP];
+static void thin_play(track_t *t)
+{
+    for (uint32_t s = 0; s < NSTEP; s++) { motion_step(t, s, &motion, 1); thin_v[s] = t->p[P_REV]; }
+}
+static int thin_close(const int16_t *want, int32_t tol)
+{
+    for (uint32_t s = 0; s < NSTEP; s++) if (thin_v[s] - want[s] > tol || want[s] - thin_v[s] > tol) { printf("  step %u: %d, wanted %d\n", s, thin_v[s], want[s]); return 0; }
+    return 1;
+}
+static int motion_thinning(void)
+{
+    int bad = 0, ok = 1;
+    int16_t want[NSTEP];
+    track_t *t = &trk[0];
+    uint32_t s;
+    int16_t v;
+    ui_power_on();
+    for (v = -64; v <= 127; v++) { motion_event_t e; motion_at(&e, 5u << 6 | 3u, v); ok &= !MOTION_RAMP(&e) && MOTION_VAL(&e) == v && MOTION_TRK(&e) == 5u; }
+    bad += check("V10.5 a record written as before is a hold (RAMP clear), every value and track", ok);
+    motion_clear(t);
+    for (s = 0; s < NSTEP; s++) { want[s] = (int16_t)(s * 2u); motion_set_event(t, s, P_REV, want[s]); }
+    thin_play(t);
+    ok = thin_close(want, 0);
+    (void)motion_thin(1u);
+    thin_play(t);
+    bad += check("V10.5 a sweep of 64 records: 2, a RAMP, and it plays within 1/32 of the range", ok && motion_count(t) == 2u &&
+                 thin_close(want, 127 / 32));
+    motion_clear(t);
+    for (s = 0; s < NSTEP; s++) { want[s] = (int16_t)(s < 32u ? 20u + s * 3u : 20u + (63u - s) * 3u); motion_set_event(t, s, P_REV, want[s]); }
+    (void)motion_thin(1u);
+    thin_play(t);
+    bad += check("V10.5 up then down: 3 or 4 records, the shape kept", motion_count(t) <= 4u && thin_close(want, 127 / 32));
+    motion_clear(t);
+    for (s = 0; s < NSTEP; s++) { want[s] = (int16_t)(s < 16u || s >= 48u ? 10 : 100); motion_set_event(t, s, P_REV, want[s]); }
+    (void)motion_thin(1u);
+    thin_play(t);
+    bad += check("V10.5 jumps stay jumps (holds, no ramp across them); 64 records down to 3", motion_count(t) == 3u &&
+                 thin_close(want, 0));
+    motion_clear(t);
+    for (s = 0; s < NSTEP; s++) { want[s] = (int16_t)(60 + (s % 3u) - 1); motion_set_event(t, s, P_REV, want[s]); }
+    (void)motion_set_lock(t, 9, P_REV, 120);
+    (void)motion_thin(1u);
+    bad += check("V10.5 a knob held still (jitter of 1): 1 record, and a lock is never thinned",
+                 motion_count(t) == 2u && motion_lock_count(t) == 1u);
+    motion_clear(t);
+    song.playing = 1;
+    for (s = 0; s < 58u; s++) motion_set_event(t, s, P_REV, (int16_t)s);
+    motion_recd = 1u;
+    frame();
+    ok = motion_count(t) == 2u && !motion_recd && !motion_set_event(&trk[1], 0, P_REV, 90);
+    song.playing = 0;
+    bad += check("V10.5 recording near the 64 (over 56): thinned while it plays, room again (no AUTOMATION FULL)", ok && !motion_full &&
+                 motion_count(&trk[1]) == 1u);
+    motion_clear(t); motion_clear(&trk[1]);
+    song.rec = 1; song.sel = 0; seq_start(); seq_tick(t, CTL);
+    motion_capture(t, P_REV, 50); t->seq_idx = 5; motion_capture(t, P_REV, 51); t->seq_idx = 9; motion_capture(t, P_REV, 50);
+    ok = (motion_recd & 1u) != 0u;
+    seq_stop(); song.rec = 0;
+    ok &= motion_count(t) == 3u;
+    frame();
+    bad += check("V10.5 recorded then stopped: the recording thinned once (a knob held: 3 records, 1)", ok && !motion_recd && motion_count(t) == 1u);
+    motion_clear(t);
+    return bad;
+}
 int main(void)
 {
-    int bad = motion_recording() + motion_capacity() + probability_playback() + compact_project() + fun7_89() + loads_and_song() + repeat_mode();
+    int bad = motion_recording() + motion_capacity() + motion_thinning() + probability_playback() + compact_project() + fun7_89() + loads_and_song() + repeat_mode();
     bad += arp_new_modes() + seq_shift() + song_scenes();
     bad += lock_playback() + lock_edit() + lock_project() + lock_ui() + lock_undo() + auto_list();
     printf("%s\n", bad ? "MOTION TEST FAILED" : "motion/chance/compact storage tests passed"); return bad != 0;

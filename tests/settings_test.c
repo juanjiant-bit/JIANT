@@ -13,6 +13,8 @@ static uint8_t fx_lowcut;
 static void fm1_led_key(unsigned k, int on) { (void)k; (void)on; }
 static int fm1_enc_take(unsigned k) { (void)k; return 0; }
 static void lcd_sync(void) {}
+static uint32_t fl_jedec_id;                    /* (V10.8.63: lcd.c, MENU > PANEL) */
+static void lcd_panel_apply(uint32_t b, uint32_t boot) { (void)b; (void)boot; }
 static void lcd_power(uint32_t s) { (void)s; }   /* (MENU > SCREEN OFF: lcd.c) */
 static void lcd_wake_now(void) {}
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
@@ -23,12 +25,16 @@ static void settings_save(void) {}
 #if __has_include("../firmware/src/favorites.c")
 #include "../firmware/src/favorites.c"
 #endif
+static struct { uint8_t cal; } vs = {1};          /* (V10.6z6 / 6ba2f5e: settings_import reads the keys' calibration
+                                                   * again: vel_kb.h's vk_cal; without it this test no longer built
+                                                   * and run_tests.sh, set -e, stopped here, before 56 more suites) */
+#define vk_cal (vs.cal)
 #include "../firmware/src/settings_persist.c"
 int main(void)
 {
     persist_t original = {0}, p;
     original.magic = PERSIST_MAGIC;
-    original.palette = 4; original.bold = original.lowcut = original.zoom = 1;   /* old id 4: MONO, now GREY */
+    original.palette = 4; original.bold = original.lowcut = original.zoom = 1;   /* old id 4: MONO, now HUESO (5) */
     original.panel = PANEL_DEFAULT; original.panel.enc[0] = 3;
     original.favorites.factory[8][0] = 1;
     original.favorites.user = 1u << 31; original.favorites.filter = 1;
@@ -44,23 +50,36 @@ int main(void)
     assert(settings.palette == 5u);
     p = original;
     assert(settings_import(&p, sizeof p) == 1); settings_init();
-    assert(settings.palette == UI_GREY_INDEX && fx_lowcut && settings.zoom && panel.enc[0] == 3);
-    assert(p.palette == palette_to_stored(UI_GREY_INDEX));        /* migrated in place */
-    {   /* every old id maps to a palette; tagged ids round trip; anything else is GREY */
+    assert(settings.palette == 5u && fx_lowcut && settings.zoom && panel.enc[0] == 3);
+    assert(p.palette == palette_to_stored(5u));                   /* migrated in place */
+    {   /* every old id maps to a palette; tagged ids round trip; anything else is JIANT */
         persist_t q = original;
+        enum { JIANT, SELVA, CONTRAST, BRASA, ABISAL, HUESO, NEON };
+        /* the firmware up to V10.7.18 saved UI_PAL_TAG + its index: GREY GREEN AMBER ICE VIOLET ROSE PAPER HI-CON NIGHT
+         * MONO JIANT -> the nearest of the family */
+        static const uint8_t V10[11] = {HUESO, SELVA, BRASA, ABISAL, JIANT, BRASA, CONTRAST, CONTRAST, HUESO, HUESO, JIANT};
+        /* and what that firmware reads these settings as (its index; NEON: an id it does not know, its fallback) */
+        static const uint8_t AS[7] = {10, 1, 7, 2, 3, 0, 11};
+        assert(!strcmp(UI_PALETTES[HUESO].name, "HUESO") && !strcmp(UI_PALETTES[NEON].name, "NEON") && UI_JIANT_INDEX == JIANT);
         for (uint32_t i = 0; i < 20u; i++) assert(palette_from_stored(i) < NPALETTES);
-        assert(palette_from_stored(13) == 6u && palette_from_stored(11) == 7u && palette_from_stored(19) == 7u);
-        for (uint32_t i = 0; i < NPALETTES; i++) assert(palette_from_stored(palette_to_stored(i)) == i);
-        assert(palette_from_stored(40) == UI_GREY_INDEX && !palette_stored_ok(40) && palette_stored_ok(3));
-        /* 1.0.2: the old MONO keeps its id as GREY (a saved MONO looks the same); the new black and white MONO is
-         * appended, a new id */
-        assert(palette_from_stored(UI_PAL_TAG + 0u) == UI_GREY_INDEX && !strcmp(UI_PALETTES[UI_GREY_INDEX].name, "GREY"));
-        assert(UI_BW_INDEX == NPALETTES - 2u && UI_JIANT_INDEX == NPALETTES - 1u && !strcmp(UI_PALETTES[UI_BW_INDEX].name, "MONO") &&
-               palette_from_stored(UI_PAL_TAG + UI_BW_INDEX) == UI_BW_INDEX && palette_stored_ok(UI_PAL_TAG + UI_BW_INDEX));
+        assert(palette_from_stored(13) == CONTRAST && palette_from_stored(11) == CONTRAST && palette_from_stored(19) == CONTRAST &&
+               palette_from_stored(0) == SELVA && palette_from_stored(1) == BRASA && palette_from_stored(5) == JIANT);
+        for (uint32_t i = 0; i < NPALETTES; i++)
+            assert(palette_from_stored(palette_to_stored(i)) == i && palette_to_stored(i) == UI_PAL_TAG + AS[i] &&
+                   palette_stored_ok(palette_to_stored(i)));
+        for (uint32_t i = 0; i < 11u; i++)
+            assert(palette_from_stored(UI_PAL_TAG + i) == V10[i] && palette_stored_ok(UI_PAL_TAG + i));
+        for (uint32_t i = 0; i < 300u; i++)               /* never an index out of the table, whatever was saved */
+            assert(palette_from_stored(i) < NPALETTES && palette_from_stored(0xFFFFFF00u + i) < NPALETTES);
+        assert(palette_from_stored(40) == UI_JIANT_INDEX && !palette_stored_ok(40) && palette_stored_ok(3) &&
+               palette_from_stored(UI_PAL_TAG + 12u) == UI_JIANT_INDEX && !palette_stored_ok(UI_PAL_TAG + 12u) &&
+               !palette_stored_ok(UI_PAL_TAG - 1u));
+        q.palette = UI_PAL_TAG + 9u;                      /* a saved MONO: HUESO, rewritten as HUESO's id */
+        assert(settings_import(&q, sizeof q) == 1 && settings.palette == HUESO && q.palette == UI_PAL_TAG + 0u);
         q.palette = palette_to_stored(5);
         assert(settings_import(&q, sizeof q) == 1 && settings.palette == 5u);
         settings.magic = SETTINGS_MAGIC_OLD; settings.palette = 13; settings_init();   /* retained SET3 */
-        assert(settings.magic == SETTINGS_MAGIC && settings.palette == 6u);
+        assert(settings.magic == SETTINGS_MAGIC && settings.palette == 2u);
         p = original; assert(settings_import(&p, sizeof p) == 1); settings_init();
     }
 #ifdef FELUCCA_FAVORITES
@@ -85,13 +104,11 @@ int main(void)
     assert(settings_import(&p, sizeof p - sizeof p.favorites) == 2);
     assert(p.bold == 1 && !p.favorites.user && !p.favorites.filter);
     settings_export(&p); assert(p.bold == 1); /* favorites-only preserves PER3 font */
-    p = original; p.magic = 0x50455232u;
-    assert(settings_import(&p, sizeof p - sizeof p.favorites - sizeof p.bold) == 2);
-    assert(!p.bold && !p.favorites.user && settings.zoom && panel.enc[0] == 3);
+    p = original; p.magic = 0x50455232u;                   /* (V10.8.59) PER2 and PER1 no longer read */
+    assert(settings_import(&p, sizeof p - sizeof p.favorites - sizeof p.bold) == 0);
     p = original; p.magic = 0x50455231u;
     memcpy((uint8_t *)&p + 8, &PANEL_DEFAULT, sizeof(panel_t));
-    assert(settings_import(&p, 8 + sizeof(panel_t)) == 2);
-    assert(!p.bold && !p.zoom && !p.lowcut && !p.favorites.user && panel.magic == PANEL_MAGIC);
+    assert(settings_import(&p, 8 + sizeof(panel_t)) == 0);
     {   /* HOLD: in the retired bold field; older records (bold 0 / 1) are 0.4 s, and stay as saved */
         p = original; p.bold = 0;
         assert(settings_import(&p, sizeof p) == 1 && settings_hold == HOLD_DEF && HOLD_MS[settings_hold] == 400u);
@@ -106,10 +123,6 @@ int main(void)
         settings_export(&p);
         assert(p.bold == 0u && settings_import(&p, sizeof p) == 1 && settings_hold == HOLD_DEF);
         assert(!hold_stored_ok(2u) && !hold_stored_ok(HOLD_TAG + 4u) && hold_stored_ok(HOLD_TAG | 2u));
-        p = original; p.magic = 0x50455231u;
-        memcpy((uint8_t *)&p + 8, &PANEL_DEFAULT, sizeof(panel_t));
-        settings_hold = 2;
-        assert(settings_import(&p, 8 + sizeof(panel_t)) == 2 && settings_hold == HOLD_DEF);
     }
     {   /* LEDS: in the retired zoom field; older records (zoom 0 / 1) are DIM, and stay as saved; idempotent */
         persist_t q;
@@ -147,10 +160,6 @@ int main(void)
             settings_export(&p);
             assert(p.zoom == 0u);
         }
-        p = original; p.magic = 0x50455231u;           /* PER1: no zoom field, DIM */
-        memcpy((uint8_t *)&p + 8, &PANEL_DEFAULT, sizeof(panel_t));
-        settings_leds = LEDS_INV;
-        assert(settings_import(&p, 8 + sizeof(panel_t)) == 2 && settings_leds == LEDS_DIM);
     }
 #ifdef FELUCCA_FAVORITES
     {   /* 1.1 CLICK / CLICK LEVEL / COUNT-IN (ui.c ui_rec_prefs, favorites.factory[15][28]): 0 in every older record
@@ -170,22 +179,6 @@ int main(void)
         }
         p = original; assert(settings_import(&p, sizeof p) == 1);
     }
-    {   /* (0.9.12) MENU > SYSTEM > CPU / CPU CLOCK (cpu_safe.c cpu_cfg, favorites.factory[15][17]): 0 in every older
-         * record (2 CORES, 360 MHZ); 0..7 kept and exported; past that back to 0; the crash record's row (13) as saved */
-        persist_t q;
-        uint32_t b;
-        p = original; p.magic = 0x50455233u;
-        assert(settings_import(&p, sizeof p - sizeof p.favorites) == 2 && favorites.factory[15][17] == 0u);
-        for (b = 0; b < 256u; b++) {
-            p = original; p.favorites.factory[15][17] = (uint8_t)b;
-            memset(p.favorites.factory[13], 'A' + (int)(b % 26u), 32);
-            assert(settings_import(&p, sizeof p) == 1 && favorites.factory[15][17] == (b <= 127u ? b : 0u));
-            settings_export(&q); assert(q.favorites.factory[15][17] == (b <= 127u ? b : 0u) &&
-                                        !memcmp(q.favorites.factory[13], p.favorites.factory[13], 32));
-        }
-        p = original; assert(settings_import(&p, sizeof p) == 1);
-        printf("settings: CPU / CPU CLOCK byte kept, unknown values back to 2 CORES 360 MHZ; the crash row kept   ok\n");
-    }
     {   /* 1.2 RESTORE LAST (ui.c PREF_RESTORE_OFF, bit 7 of MENU's flags, favorites.factory[15][30]): clear in every
          * older record = ON; set = OFF, kept as saved with the other flags */
         persist_t q;
@@ -199,5 +192,5 @@ int main(void)
 #endif
     assert(settings_import(&p, 3) == 0 && settings_import(&p, -1) == 0);
     assert(settings_import(&p, sizeof p - 1) == 0);
-    puts("Settings: PER1/PER2/PER3 migration, palette ids, calibration, HOLD, LEDS, CLICK / COUNT-IN and independent feature preservation passed.");
+    puts("Settings: PER3 migration (PER1/PER2 refused), palette ids, calibration, HOLD, LEDS, CLICK / COUNT-IN and independent feature preservation passed.");
 }

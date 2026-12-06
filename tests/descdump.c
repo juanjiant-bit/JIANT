@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+ * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* The firmware's parameter and engine tables as JSON, from the same sources (through hostsim.c):
  * TP, GP, every engine's page titles, EDIT descriptors and presets, their display order, the factory patterns, the
  * power-on sounds and the protocol constants. web/test_web.mjs compares the editor's mock device
@@ -35,20 +36,21 @@ static void js_desc(const param_desc_t *d)
     int32_t i;
     printf("{\"label\":");
     js_str(d->label);
-    printf(",\"fmt\":%d,\"min\":%d,\"max\":%d,\"def\":%d,\"names\":", d->fmt, d->min, d->max, d->def);
+    printf(",\"fmt\":%d,\"min\":%d,\"max\":%d,\"def\":%d,\"names\":", (int)desc_fmt(d), d->min, d->max, d->def);
     if (d->fmt == F_ENUM && d->names) {
         putchar('[');
         for (i = 0; i <= d->max - d->min; i++) {
             if (i)
                 putchar(',');
-            js_str(d->names[FELUCCA_HOST_POWER ? d->min + i : i]);   /* (ports/: as editor.c's DESC) */
+            js_str(desc_nm(d, d->min + i));   /* (as editor.c ED_DESC and param_format: names[] by the value itself;
+                                             * names[i] read MATH's WAVE 5..6 as "-", "-") */
         }
         putchar(']');
     } else {
         printf("null");
     }
     printf(",\"unit\":");
-    js_str(d->unit ? d->unit : "");
+    js_str(desc_unit(d) ? desc_unit(d) : "");
     putchar('}');
 }
 
@@ -99,7 +101,7 @@ int main(void)
             printf(",\"env\":");
             js_ints(v, 4);
             printf(",\"xp\":%u", (unsigned)p->xp);   /* (0.8.5) VOICE: LANG | LYRIC << 2 */
-            printf(",\"mono\":%d,\"tag\":%u,\"pat\":%d}", (int)PR_MONO(p), (unsigned)PR_TAG(p), p->pat);   /* (0.9.12: the type, PT_*) */
+            printf(",\"mono\":%d,\"pat\":%d}", p->mono & 1, p->pat);
         }
         printf("]}");
     }
@@ -150,7 +152,7 @@ int main(void)
         js_ints(v, 4);
         for (i = 0; i < 4u; i++)
             v[i] = p->fx[i];
-        printf(",\"fenv\":%d,\"mono\":%d,\"fx\":", p->fenv, (int)PR_MONO(p));
+        printf(",\"fenv\":%d,\"mono\":%d,\"fx\":", p->fenv, p->mono & 1);
         js_ints(v, 4);
         printf(",\"pat\":%d}", p->pat);
     }
@@ -227,52 +229,23 @@ int main(void)
             int32_t v = d->def, n;
             if (d->fmt != F_ENUM || !d->names || d->max <= d->min)
                 continue;
-            for (n = 0; n < 64; n++)
+            /* (G_DTIME's names grew past 64 (the ms times): a cap of 64 left a trailing comma, desc.json no JSON, and
+             * test_web.mjs stopped there; the whole range now, a comma between names) */
+            for (n = 0; n < d->max - d->min + 1; n++)
                 v = param_turn(d, v, -1);
             printf("%s[%d,%d,[", e++ ? "," : "", k < (uint32_t)P_E0 ? 0 : 1, k < (uint32_t)P_E0 ? (int)k : (int)(k - P_E0));
-            for (n = 0; n < 64; n++) {
+            for (n = 0; n < d->max - d->min + 1; n++) {
                 int32_t w = param_turn(d, v, 1);
-                js_str(d->names[v - d->min]);
+                if (n)
+                    putchar(',');
+                js_str(desc_nm(d, v));
                 if (w == v)
                     break;
-                putchar(',');
                 v = w;
             }
             printf("]]");
         }
     }
-    printf("]");
-#if FELUCCA_HOST_POWER
-    /* (ports/, built with -DFELUCCA_HOST_POWER=1 into desc_hp.json) the big CPUs' pages beyond EDIT 1 / 2 (params.c
-     * PAGES from HP_PAGE0, ui.c page_visible): each with its engine, ids and the descriptors DESC sends for them on a
-     * track of that engine at its first preset (editor.c ed_tdesc: engines.c hp_xdesc) */
-    printf(",\n\"HP\":{\"caps\":%u,\"slots\":%u,\"pages\":[", 15u, (unsigned)SMP_NSLOT);
-    for (k = HP_PAGE0; k < NPAGES; k++) {
-        uint32_t en = k < HP_PAGE0 + 2u ? ENGI_SAMPLE : k < HP_PAGE0 + 5u ? ENGI_GRAIN : ENGI_DRUM;
-        track_t *t = &trk[0];
-        for (i = 0; i < P_COUNT; i++)
-            t->p[i] = param_desc_of(en, i)->def;
-        host_preset_values(t, en, 0, &ENGINES[en]->presets[0]);
-        hp_preset_x(t, ENGINES[en], 0);
-        t->engine = t->eng_req;
-        printf("%s\n {\"engine\":", k > HP_PAGE0 ? "," : "");
-        js_str(ENGINES[en]->name);
-        printf(",\"name\":");
-        js_str(PAGES[k].title);
-        printf(",\"ids\":[");
-        for (i = 0, e = 0; i < 4u; i++)
-            if (PAGES[k].id[i] != 0xFFu)
-                printf("%s%u", e++ ? "," : "", (unsigned)PAGES[k].id[i]);
-        printf("],\"descs\":[");
-        for (i = 0, e = 0; i < 4u; i++)
-            if (PAGES[k].id[i] != 0xFFu) {
-                printf("%s", e++ ? "," : "");
-                js_desc(hp_xdesc(t, PAGES[k].id[i]));
-            }
-        printf("]}");
-    }
-    printf("]}");
-#endif
-    printf("}\n");
+    printf("]}\n");
     return 0;
 }

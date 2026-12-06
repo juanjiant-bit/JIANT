@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (0.9.1) the master DJ FILTER (src/fx.c djf_block, G_DJF: GLO > MIXER KNOB 4) through the real sources (ui_test.c's).
  *   build/host/djf_test
@@ -27,7 +26,10 @@ static void ck(const char *what, int ok)
 }
 
 /* ---- 1. centred: the render whose hash 0.9.0's sources give (the same code, built against them) ---- */
-#define DJF_CENTRE_090 0x8b898fe6u
+#define DJF_CENTRE_090 0x7d5c5967u   /* (V10.7.17: 0xa884ede6 before ROOM's network, the mix's reverb; V10.7.6: 0x643f7d41 before FM6 BELL's REL 5, its tail in the mix; 2026-11-09 bug review: 0xe800cf98 until the sounds since V10.55 (presets that
+                                         * move V10.6i, levelled V10.6t, DRUM-X V10.6q / z9, V10.7's mix, VEL); the
+                                         * check that matters, djf_block never ran, below. V10.54: the factory sounds and the master since V10.42; 0.9.9 ctl64: the mix in blocks of 64; the point is the filter centred leaves it
+                                         * untouched, checked against the same build's render) */
 static int32_t centre_peak;
 static uint32_t centre_render(void)
 {
@@ -218,7 +220,7 @@ static void test_automation(void)
     t = &trk[0];
     song.sel = 0;
     song.g[G_DJF] = 5;                                  /* the knob before */
-    open_family(FAM_TRK);
+    go_title("KEYS");                                   /* (V10.45: LIVE > MANO KNOB 4; MIXER's is BPM since V10.37) */
     song.rec = 1;
     seq_start();
     seq_tick(t, CTL);                                   /* step 1 */

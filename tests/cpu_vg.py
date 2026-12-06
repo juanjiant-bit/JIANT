@@ -10,7 +10,12 @@ tolerance is small: a section more than TOL over its baseline fails; one far und
 import glob, os, re, subprocess, sys, tempfile
 
 TOL = 0.08                                    # +8 %: a real change, never noise
-SAMPLES = 256 * 32                            # cpu_vg.c NB blocks of CTL samples
+def ctl():                                    # (0.9.9 ctl64) CTL from the generated tables (64; 32 before)
+    try:
+        return int(re.search(r"^#define CTL (\d+)", open("build/gen/felucca_tables.h").read(), re.M).group(1))
+    except (OSError, AttributeError):
+        return 64
+SAMPLES = 256 * ctl()                         # cpu_vg.c NB blocks of CTL samples
 
 binary = sys.argv[1]
 base_path = sys.argv[2] if len(sys.argv) > 2 else "tests/cpu_baseline_vg.txt"
@@ -21,7 +26,7 @@ r = subprocess.run(["valgrind", "--tool=callgrind", "--collect-atstart=yes", "--
 if r.returncode:
     print("cpu_vg: the run failed\n" + r.stderr[-2000:])
     sys.exit(1)
-now, fx_n = {}, {}
+now = {}
 for f in glob.glob(prefix + "*"):
     txt = open(f, errors="replace").read()
     m = re.search(r"^desc: Trigger: Client Request: (\S+)", txt, re.M)
@@ -29,10 +34,6 @@ for f in glob.glob(prefix + "*"):
     if m and t and m.group(1).startswith("peak/"):    # (0.9.0) one block each: the worst of its rounds (.rNN)
         k = re.sub(r"\.r\d+$", "", m.group(1))
         now[k] = max(now.get(k, 0), int(t.group(1)))
-    elif m and t and m.group(1).startswith("fx/"):    # (0.9.17) rounds of NB blocks (.rNN): their mean
-        k = re.sub(r"\.r\d+$", "", m.group(1))
-        fx_n[k] = fx_n.get(k, 0) + 1
-        now[k] = now.get(k, 0) + (int(t.group(1)) / SAMPLES - now.get(k, 0)) / fx_n[k]
     elif m and t:
         now[m.group(1)] = int(t.group(1)) / SAMPLES
 if not now:

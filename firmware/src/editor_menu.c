@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+ * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* MENU's settings for the editor (EDITOR_PROTOCOL.md "MENU settings"): MENU_DESC describes one, MENU_SET sets one;
  * INFO 4E 01 count. The editor builds its settings from these; the values, names and the apply path are the menu's
  * own (menu_items.c), so the two cannot differ. CALIBRATION and ABOUT are not offered (no value). 1.0.5: each reply
- * ends with the row's MENU tab (mi_tab: its index and name; 0.9.18: SCREEN AUDIO MIDI USB SYSTEM), so the editor can group
- * the settings as the device does.
+ * ends with the row's MENU tab (MI_TAB: its index and name), so the editor can group the settings as the device does.
  * ED_MENU: {row, id}, the 1.0.4 settings in the menu's order, then the later ones as they came (1.1: CLICK, CLICK LEVEL,
  * COUNT-IN, rows of AUDIO; 1.2: RESTORE LAST, SYSTEM; SCALE LEDS, CONTROL; 1.1.5: SCREEN OFF, DISPLAY): an index keeps its
  * setting too, so an older editor lists what it knew where it was (the
@@ -13,19 +13,28 @@
 enum { ED_MENU_DESC = 72, ED_MENU_SET };
 enum { EDM_ENUM, EDM_INT };                            /* kind: names follow; or a unit (none yet) */
 static const uint8_t ED_MENU[][2] = {
-    {MI_COLOR, 0}, {MI_STYLE, 1}, {MI_LARGE, 2}, {MI_ANIM, 3}, {MI_LEDS, 4}, {MI_HOLD, 5}, {MI_ACCEL, 6},
+    {MI_COLOR, 0}, {MI_COUNT, 1} /* (STYLE, retired with LINE: FLAT, its one value; the index and the id stay) */, {MI_LARGE, 2}, {MI_ANIM, 3}, {MI_LEDS, 4}, {MI_HOLD, 5}, {MI_ACCEL, 6},
     {MI_LATCH, 7}, {MI_BPMLOCK, 8}, {MI_LOWCUT, 9}, {MI_USB, 10}, {MI_SERIAL, 11},
     {MI_CLICK, 12}, {MI_CLKLVL, 13}, {MI_COUNTIN, 14},
     {MI_RESTORE, 15},                                  /* 1.2 (Discussion #130), a row of SYSTEM */
     {MI_SCLLED, 16},                                   /* 1.2 (Discussion #127), a row of CONTROL */
     {MI_SCROFF, 17},                                   /* 1.1.5, a row of DISPLAY */
     {MI_TRACKS, 18},                                   /* (JIANT 0.6.18) TRACKS 4 / 6, a row of AUDIO */
-    {MI_LOAD, 19},                                     /* (JIANT 0.6.30) LOAD ECO / LITE / FULL, SYSTEM (0.9.12: AUDIO) */
-    {MI_MIDIOUT, 20},                                  /* (JIANT 0.6.72) MIDI OUT KEYS / CLOCK / ALL / OFF, CONTROL (0.9.12: MIDI) */
-    {MI_SKIN, 21},                                     /* (JIANT 0.8.9) SKIN COLORS / BOTTOM / HUD (0.9.7: AIR COLORS BOTTOM
-                                                        * HUD; 0.9.17: AIR COLORS HUD), a row of DISPLAY */
+    {MI_LOAD, 19},                                     /* (JIANT 0.6.30) LOAD ECO / LITE / FULL, a row of SYSTEM (p1: AUDIO) */
+    {MI_MIDIOUT, 20},                                  /* (JIANT 0.6.72) MIDI OUT KEYS / CLOCK / ALL / OFF, CONTROL */
+    {MI_COUNT, 21},                                    /* (JIANT 0.8.9) SKIN, a row of DISPLAY; retired V10.7.23: COLORS, its
+                                                        * one value (the index and the id stay) */
     {MI_SCOPE, 22},                                    /* (0.9.7) SCOPE OFF / ON, a row of DISPLAY */
-    {MI_CPU, 23}, {MI_CLOCK, 24},                      /* (0.9.12) CPU 1 CORE / 2 CORES, CPU CLOCK 360 / 320 MHZ, SYSTEM */
+    {MI_CLOCK, 24},                                    /* (0.9.9-stab) CPU CLOCK 360 / 320 MHZ, a row of SYSTEM (24 as 0.9.12's) */
+    {MI_CPU, 23},                                      /* (p1, main 0.9.12) CPU CORES 2 / 1, a row of SYSTEM (23 as main's) */
+    {MI_MIDIMAP, 25},                                  /* (p1) MIDI MAP FACTORY / CUSTOM ADD / CUSTOM, a row of CONTROL (LEARN,
+                                                        * the device's own gesture, is not offered) */
+    {MI_OCTBEND, 26},                                  /* (V10.6z4) OCT BEND OFF / 1 .. 12 ST, a row of AUDIO */
+    {MI_VEL, 27}, {MI_VELMIN, 28}, {MI_AT, 29}, {MI_VLEARN, 30},
+    {MI_HELP, 31}, {MI_PRSCR, 32},
+    {MI_LCD, 34},                                      /* (V10.8.63) PANEL AUTO / A / B, DISPLAY (lcd.c) */
+    {MI_SAVER, 33},                                    /* (V10.8.56) SAVER OFF / 1 / 3 / 5 / 10 MIN, DISPLAY */                     /* (V10.7.81) PRESETS SCROLL / MENU, DISPLAY */                                     /* (V10.7.60) HELP OFF / ON, a row of DISPLAY */   /* (V10.6z6) VELOCITY, VEL MIN, AFTERTOUCH, VEL LEARN,
+                                                        * rows of CONTROL (vel.c) */
 };
 #define ED_MENU_N NELEM(ED_MENU)
 
@@ -46,7 +55,7 @@ static uint32_t ed_menu_save(void)
 #endif
 }
 
-static int ed_menu_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
+C2_IN static int ed_menu_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
 {
     uint32_t i, row, k;
     int32_t v;
@@ -58,17 +67,25 @@ static int ed_menu_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
             return 1;
         }
         row = ED_MENU[a[0]][0];
+        if (row == MI_COUNT) {                         /* STYLE, SKIN (retired): FLAT, COLORS alone, so an editor of before
+                                                        * lists them there */
+            int sk = ED_MENU[a[0]][1] == 21u;
+            ed_b(ED_MENU[a[0]][1]); ed_b(EDM_ENUM); ed_v(0); ed_v(0); ed_v(0);
+            ed_str(sk ? "SKIN" : "STYLE", 12); ed_str(sk ? "COLORS" : "FLAT", 12);
+            ed_b(MTAB_DISPLAY); ed_str(MTAB_NAME[MTAB_DISPLAY], 12);
+            return 1;
+        }
         k = menu_n(row);
         ed_b(ED_MENU[a[0]][1]);
         ed_b(EDM_ENUM);
         ed_v((int32_t)menu_get(row));
         ed_v(0);
         ed_v((int32_t)k - 1);
-        ed_str(MI_NAME[row], 12);
+        ed_str(str_nth(MI_NAME, row), 12);
         for (i = 0; i < k; i++)
             ed_str(menu_vname(row, i), 12);
-        ed_b(mi_tab(row));                             /* (after the names: an older editor stops before it) */
-        ed_str(MTAB_NAME[mi_tab(row)], 12);
+        ed_b(MI_TAB[row]);                             /* (after the names: an older editor stops before it) */
+        ed_str(MTAB_NAME[MI_TAB[row]], 12);
         return 1;
     }
     if (cmd != ED_MENU_SET)
@@ -82,6 +99,10 @@ static int ed_menu_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
         return 1;
     }
     row = ED_MENU[i][0];
+    if (row == MI_COUNT) {                             /* STYLE, SKIN (retired): FLAT, COLORS, whatever is asked */
+        ed_b(0); ed_b(a[0]); ed_v(0);
+        return 1;
+    }
     menu_put(row, (uint32_t)clamp(v, 0, (int32_t)menu_n(row) - 1));
     if (row == MI_SERIAL)
         menu_serial_at = fm1_ms | 1u;                  /* (applied 200 ms after this reply: usb_serial_apply) */

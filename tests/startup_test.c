@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* Native emulator boot: includes main.c's real felucca_init, not just the storage loader. */
 /* (JIANT 0.6.84) by @workeffortwaste (pull request #134, the ARRANGE power-off bug): it fails without main.c's
@@ -15,15 +14,17 @@ static int startup_case(int saved, int restore, int noprefs)
     web_nor_erase();
     memset(&want, 0, sizeof want);
     want.magic = SONG_MAGIC;
-    want.version = 2;
+    want.version = SONG_IDX_V;
     want.cur = saved ? 2u : 0u;
-    for (i = 0; i < NSONG; i++) chain_defaults(&want.rows[i]);
+    for (i = 0; i < NSONG_IDX; i++) chain_defaults(&want.rows[i]);   /* (V10.6p: the index keeps 8 songs' room) */
     if (saved) {
         want.rows[2].count = 2;
         want.rows[2].row[0] = (chain_row_t){0, 3};
         want.rows[2].row[1] = (chain_row_t){1, 7};
         SONG_END(&want.rows[2]) = 3;
         want.scene[2][0] = (scene_t){1, 2, 4, {11, 22, 33, 44}};
+        want.tsrc[2][1] = 3u << 9;                     /* (add15) ARRANGE 2: T4 from C, kept through boot */
+        want.tvar[2][1] = RV_FILL << 12;                /* (beta4) T4 FILL */
         want.rows[0].count = 1;
         want.rows[0].row[0] = (chain_row_t){3, 9};
         if (st_save(OBJ_SONGIDX, &want, sizeof want)) return 1;
@@ -34,15 +35,16 @@ static int startup_case(int saved, int restore, int noprefs)
     if (!noprefs && st_save(OBJ_SETTINGS, &prefs, sizeof prefs)) return 1;
 
     web_boot();
-    if (noprefs) {                                     /* (0.9.7) no settings saved: new settings, SKIN AIR, SCOPE OFF */
-        int okf = ui_skin == SKIN_AIR, i2;
-        for (i2 = 0; i2 < 2000; i2++) web_render(128);   /* (past the splash: the skin applied) */
-        okf &= ux.skin == SKIN_AIR && ui_skin == SKIN_AIR && ui_scope == 0u;
-        printf("startup: empty flash, no settings: SKIN AIR, SCOPE OFF (new settings) %s\n", okf ? "ok" : "FAIL");
+    if (noprefs) {                                     /* (0.9.7) no settings saved: new settings, SCOPE OFF (V10.7.23: the
+                                                        * SKIN byte 0, COLORS the one skin) */
+        int okf = 1, i2;
+        for (i2 = 0; i2 < 2000; i2++) web_render(128);   /* (past the splash) */
+        okf &= !favorites.factory[15][20] && ui_scope == 0u;
+        printf("startup: empty flash, no settings: SCOPE OFF, the retired SKIN byte 0 (new settings) %s\n", okf ? "ok" : "FAIL");
         return !okf;
     }
-    if (ui_skin != SKIN_COLORS || ui_scope) {          /* (0.9.7) settings saved before AIR: their skin (0, COLORS) kept, SCOPE OFF */
-        printf("startup: saved settings keep their SKIN (COLORS), SCOPE OFF: FAIL\n");
+    if (favorites.factory[15][20] || ui_scope) {       /* (0.9.7) settings saved before: the SKIN byte 0, SCOPE OFF */
+        printf("startup: saved settings: the SKIN byte 0 (COLORS), SCOPE OFF: FAIL\n");
         return 1;
     }
     ok = song_cur == want.cur && !memcmp(&chain_config, &want.rows[want.cur], sizeof chain_config);
@@ -50,11 +52,13 @@ static int startup_case(int saved, int restore, int noprefs)
     ok &= !memcmp(song_idx.scene, want.scene, sizeof want.scene);
     /* Advance beyond the splash and the arrangement's two-second automatic save. */
     for (i = 0; i < 2000u; i++) web_render(128);
+    /* (2432580, 2026-11-04, SAVE SONG AS: song_poll stamps the song's PLAY mode into its rows' rsv[2], SONG_MODE_TAG;
+     * an index from before has 0 there, so it is written once, the rows, bars, END and scenes as they were. An empty
+     * flash gets the default index so, tag and all) */
+    want.rows[want.cur].rsv[2] = (uint8_t)(SONG_MODE_TAG | (live.mode ? 1u : 0u));
+    want.rsv[1] = 1;                                   /* (V10.6p: songs 7, 8's retirement checked, written with it) */
     ok &= !memcmp(&chain_config, &want.rows[want.cur], sizeof chain_config);
-    if (saved)
-        ok &= st_load(OBJ_SONGIDX, &got, sizeof got) == (int)sizeof got && !memcmp(&got, &want, sizeof got);
-    else
-        ok &= st_load(OBJ_SONGIDX, &got, sizeof got) < 0;
+    ok &= st_load(OBJ_SONGIDX, &got, sizeof got) == (int)sizeof got && !memcmp(&got, &want, sizeof got);
     printf("startup: %s, RESTORE LAST %s: rows, bars, END, scenes and flash %s\n",
            saved ? "saved project 3" : "empty flash", restore ? "ON" : "OFF", ok ? "ok" : "FAIL");
     return !ok;

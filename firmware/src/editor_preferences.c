@@ -2,10 +2,11 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Optional device preferences, advertised in INFO. No preset format changes. The font weight
  * (ED_UI_FONT) is gone: one weight; UI_SET of it answers rc 2 (not supported), UI_STATE 127. */
-enum { ED_UI_PALETTE = 1, ED_UI_FONT = 2, ED_UI_MONITOR = 4, ED_UI_FAVORITES = 8 };
+enum { ED_UI_PALETTE = 1, ED_UI_FONT = 2, ED_UI_MONITOR = 4, ED_UI_FAVORITES = 8, ED_UI_SPECIAL = 16 };   /* (1.4: SPECIAL,
+                                                         * a track's special ids: editor.c ed_ott) */
 static uint32_t ed_ui_caps(void)
 {
-    uint32_t caps = ED_UI_PALETTE;
+    uint32_t caps = ED_UI_PALETTE | ED_UI_SPECIAL;
 #ifdef FELUCCA_MONITOR
     caps |= ED_UI_MONITOR;
 #endif
@@ -14,11 +15,11 @@ static uint32_t ed_ui_caps(void)
 #endif
     return caps;
 }
-static void ed_u28(uint32_t n)
+C2_IN static void ed_u28(uint32_t n)
 {
     for (uint32_t i = 0; i < 4; i++) ed_b((n >> (i * 7)) & 127u);
 }
-static void ed_ui_state(void)
+C2_IN static void ed_ui_state(void)
 {
     uint32_t sig = 0;
     ed_b(ed_ui_caps());
@@ -44,7 +45,7 @@ static void ed_ui_state(void)
  * but not saved (absent flash or a failed write); rc 4 means queued until STOP.
  * Repeated unchanged writes
  * do not wear flash. */
-static uint32_t ed_ui_save(void)
+C2_IN static uint32_t ed_ui_save(void)
 {
     settings_save();
 #if FELUCCA_FLASH
@@ -62,7 +63,7 @@ static uint32_t ed_ui_save(void)
     return 3;
 #endif
 }
-static uint32_t ed_ui_set(const uint8_t *a, uint32_t n)
+C2_IN static uint32_t ed_ui_set(const uint8_t *a, uint32_t n)
 {
     if (n != 2u || a[0] > 3u) return 1;
     if (!(ed_ui_caps() & (1u << a[0]))) return 2;
@@ -79,13 +80,13 @@ static uint32_t ed_ui_set(const uint8_t *a, uint32_t n)
 #endif
 #ifdef FELUCCA_FAVORITES
     case 3:
-        favorites.filter = a[1]; list_type = 0; break;   /* (0.9.12: FAV or ALL, no type) */
+        favorites.filter = a[1]; break;
 #endif
     }
     ui.force = 1;
     return ed_ui_save();
 }
-static int ed_ui_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
+C2_IN static int ed_ui_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
 {
     switch (cmd) {
     case ED_UI_STATE:

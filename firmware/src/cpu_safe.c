@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
+/* (p1: main 0.9.12 / 0.9.13's, on seq-v2: the crash record in PHYS's retired favourites row, 9; seq-v2's own crash
+ * screen and ABOUT lines kept) */
 /* (JIANT 0.9.12) Safe by default. Some FM-1s crash now and then with both cores at work (the second core's misreads:
  * hal/fm1_multicore.h), and JieLi rates the chip for 320 MHz where the boot stage runs it at 360. So:
  *   MENU > SYSTEM > CPU        2 CORES (the default, as 0.6.71 .. 0.9.11) or 1 CORE. A crash or a hang (the watchdog)
@@ -9,7 +11,7 @@
  *   MENU > SYSTEM > CPU CLOCK  360 MHZ (the default) or 320 MHZ, switched at boot before the audio and the second core
  *                              (main.c, hal/fm1_clk320.h: curist's, MIT); from the next power-on (a soft reset keeps the
  *                              PLL)
- *   the last crash             kept in the settings record (crash_log: SLICE's retired favourites row, 32 bytes), so a
+ *   the last crash             kept in the settings record (crash_log: PHYS's retired favourites row, 32 bytes), so a
  *                              power-off does not lose it: MENU > ABOUT shows it; the editor's backup carries it (the
  *                              settings record, EDITOR_PROTOCOL.md). tools/crash_decode.py reads its numbers
  * The settings byte: favorites.factory[15][17] (a byte no engine uses), 0 in every older record = 2 CORES, 360 MHZ */
@@ -24,7 +26,11 @@ enum { CPU_1CORE = 1u, CPU_AUTO = 2u, CPU_320 = 4u, CPU_WAIT = 8u | 16u, CPU_GOO
 enum { CR_2C = 1u, CR_WDT = 4u, CR_320 = 8u };
 /* the record: 32 characters, as MENU > ABOUT shows them, "IL01 2C 0.9.12 0201ABCD 0201ABCD": the short code and the
  * vector (crash_code; WDFF a hang), how many cores ran, the firmware, PC, RETS (a hang: the main loop's stage and page) */
-#define CRASH_LOG ((char *)favorites.factory[13])   /* (13: SLICE's, retired; nothing reads its stars) */
+/* (p1) its constant tables in a section of their own, after the code: in .rodata (or merged with the small
+ * constants) they would move the sound's constants after them (tools/audio_layout.txt 'c' rows) */
+#define CPU_RO __attribute__((section(".rodata.cpusafe")))
+#define CRASH_LOG ((char *)favorites.factory[9])    /* (p1: 9, PHYS's, retired: its sounds load as ANALOG, nothing reads
+                                                     * its stars; main's 13, SLICE's, is ADD's in seq-v2) */
 #define CRASH_LOG_N 32u
 
 #if FELUCCA_DUAL_CORE
@@ -47,8 +53,8 @@ static char *hex8(char *b, uint32_t v)          /* 8 hex digits and a 0; the end
  * MMU, BU the bus: an unmapped address), WD a hang, ?? none */
 static void crash_code(char *b, uint32_t emu, uint32_t dbg, uint32_t flags)
 {
-    static const char C[] = "MAILDZSTPCWRMMBU??WD";
-    static const uint32_t M[4] = {(1u << 10) | (1u << 12), (1u << 2) | (1u << 11) | (1u << 13),
+    static const char C[] CPU_RO = "MAILDZSTPCWRMMBU??WD";
+    static const uint32_t M[4] CPU_RO = {(1u << 10) | (1u << 12), (1u << 2) | (1u << 11) | (1u << 13),
                                   (1u << 1) | (1u << 3) | (15u << 6), (3u << 4) | (63u << 16)};
     uint32_t k = 0;
     if (flags & CR_WDT)
@@ -89,41 +95,32 @@ static int crash_log_get(char *b)
 {
     memcpy(b, CRASH_LOG, CRASH_LOG_N);
     b[CRASH_LOG_N] = 0;
-    return b[4] == ' ' && b[6] == 'C' && b[7] == ' ' && b[0] >= '?' && b[0] <= 'Z';
+    return b[4] == ' ' && (b[5] == '1' || b[5] == '2') && b[6] == 'C' && b[7] == ' ' && b[0] >= '?' && b[0] <= 'Z';
 }
 
-/* the boot's CPU setting after the last run: a crash or a hang while both cores ran turns 2 CORES off; (0.9.13) for
- * three power-ons, then both cores again (cpu_retry: a crash in 0.9.12 left a unit on one core for good, every song past
- * four tracks over its CPU); a crash again after that retry: for good (until MENU > SYSTEM > CPU) */
+/* the boot's CPU setting after the last run. (p2b) A crash never turns 2 CORES off any more: on seq-v2 the crashes were
+ * the firmware's own (FX's nav_list), and one core halves the sound's room (0.9.12's fallback left units on one core,
+ * clicking, where snd8f kept both). A crash is logged (ABOUT); the second core given up while it plays is this power-on
+ * only (fm1_mc_bar, as 0.6.71 .. snd8f); 1 CORE stays MENU > SYSTEM > CORES's, set by hand. An old fallback (CPU_AUTO)
+ * is undone: both cores again */
 static uint32_t cpu_after(uint32_t cfg, uint32_t crash_flags)
 {
-    if (cfg & CPU_1CORE || !(crash_flags & CR_2C))
-        return cfg;
-    return (cfg & ~(uint32_t)CPU_WAIT) | CPU_1CORE | CPU_AUTO | (cfg & CPU_TRIED ? CPU_GOOD : 0u);
+    (void)crash_flags;
+    if (cfg & CPU_AUTO)
+        cfg &= ~(uint32_t)CPU_1CORE;
+    return cfg & ~(uint32_t)(CPU_AUTO | CPU_WAIT | CPU_GOOD | CPU_TRIED);
 }
-/* a power-on with no crash before it: one on one core after a crash counted, the third gives both cores back */
-static uint32_t cpu_retry(uint32_t cfg)
-{
-    uint32_t w = (cfg & CPU_WAIT) >> 3;
-    if ((cfg & (CPU_1CORE | CPU_AUTO | CPU_GOOD)) != (CPU_1CORE | CPU_AUTO))
-        return cfg;
-    if (w < 2u)
-        return (cfg & ~(uint32_t)CPU_WAIT) | (w + 1u) << 3;
-    return (cfg & ~(uint32_t)(CPU_WAIT | CPU_1CORE | CPU_AUTO)) | CPU_TRIED;
-}
+static uint32_t cpu_retry(uint32_t cfg) { return cpu_after(cfg, 0); }
 
-/* 2 CORES off for good (cpu_after), saved, and said: why, then where to set it back (main.c: after a crash at boot, the
- * second core given up while it plays) */
+/* the second core given up while it plays: said, one core until the power-off (main.c) */
 static __attribute__((noinline)) void cpu_off(const char *why)
 {
-    cpu_cfg = (uint8_t)cpu_after(cpu_cfg, CR_2C);
-    settings_save();
     ui_message(why);
-    str_cpy(ui.msg2, "MENU > SYSTEM > CORES", sizeof ui.msg2);   /* (0.9.18: CPU CORES, was CPU) */
+    str_cpy(ui.msg2, "UNTIL SWITCHED OFF", sizeof ui.msg2);
 }
 
-static const char CPU_APPLY[] = "SWITCH OFF AND ON TO APPLY";
-static const char *const CPU_N[2][2] = {{"1 CORE", "2 CORES"}, {"360 MHZ", "320 MHZ"}};
+static const char CPU_APPLY[] CPU_RO = "SWITCH OFF AND ON TO APPLY";
+static const char *const CPU_N[2][2] CPU_RO = {{"1 CORE", "2 CORES"}, {"360 MHZ", "320 MHZ"}};
 /* MENU > SYSTEM > CPU (clock 0) / CPU CLOCK (clock 1): the value as the menu steps it */
 static uint32_t cpu_get(uint32_t clock) { return clock ? (cpu_cfg & CPU_320) != 0u : !(cpu_cfg & CPU_1CORE); }
 static void cpu_put(uint32_t clock, uint32_t v)   /* (from the next start: main.c) */

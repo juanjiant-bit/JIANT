@@ -18,6 +18,8 @@ static void fm1_irq_off(void)
 }
 static void fm1_irq_on(void) {}
 static void lcd_sync(void) {}
+static uint32_t fl_jedec_id;                    /* (V10.8.63: lcd.c, MENU > PANEL) */
+static void lcd_panel_apply(uint32_t b, uint32_t boot) { (void)b; (void)boot; }
 static void lcd_power(uint32_t s) { (void)s; }   /* (MENU > SCREEN OFF: lcd.c) */
 static void lcd_wake_now(void) {}
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
@@ -58,6 +60,7 @@ static void fl_plain_window_init(void) {}
 #include "../firmware/src/storage.c"
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"
+#include "legacy_proj.h"                        /* (V10.6s) FUN5, retired: refused */
 
 enum { ED_UI_STATE = 34, ED_UI_SET, ED_UI_PALETTES, ED_FAV_GET, ED_FAV_SET };
 static uint8_t ed_rep[64];                        /* the reply's bytes (MENU_SET) */
@@ -77,6 +80,7 @@ static int check(const char *what, int ok)
 
 static void reset(void)
 {
+    song_draft = song_save_loop = 0;
     memset(nor, 0xFF, sizeof nor);
     memset(&song, 0, sizeof song);
     memset(trk, 0, sizeof trk);
@@ -101,9 +105,12 @@ static void reset(void)
     irq_start_race = irq_races = 0;
 }
 
-/* ---- 1.0.3: the retired FM6 bank's patches move into the user presets on the first boot (up_fm6.c) ---- */
+/* ---- 1.0.3 retired the FM6 bank (OBJ_FM6BANK) and moved its patches into the user presets once; (V10.6s) that move
+ * is retired too (up_fm6.c): a 1.0.2 flash boots with the bank left alone and nothing written, the presets on a B slot
+ * the init voice (SLOT OWN), the F ones their factory patch; the patches object works as ever ---- */
 static uint8_t mig_pre[0x100000];
-static fm6_bank_t mig_bank;
+static struct { uint32_t magic; uint16_t ver, nslot; uint32_t used, rsv; uint8_t v[27][FM6_PACKED]; } mig_bank;   /* (1.0's) */
+_Static_assert(sizeof mig_bank == sizeof(fm6_bank_t), "the retired bank's size");
 
 static void mig_rec(up_bank_t *b, uint32_t i, uint32_t engine, int16_t slot, char tag)
 {
@@ -132,7 +139,7 @@ static void mig_setup(void)
     st_save(OBJ_UPRESET0, &b[0], sizeof b[0]);
     st_save(OBJ_UPRESET0 + 1, &b[1], sizeof b[1]);
     memset(&mig_bank, 0, sizeof mig_bank);
-    mig_bank.magic = FM6_BANK_MAGIC; mig_bank.ver = 1; mig_bank.nslot = FM6_BANK_N; mig_bank.used = 1u | 1u << 2;
+    mig_bank.magic = 0x42364D46u; mig_bank.ver = 1; mig_bank.nslot = 27; mig_bank.used = 1u | 1u << 2;
     memcpy(mig_bank.v[2], FM6_FACTORY[4], FM6_PACKED); memcpy(mig_bank.v[2] + 118, "OLD BANK 1", 10);
     st_save(OBJ_FM6BANK, &mig_bank, sizeof mig_bank);   /* A: an older bank */
     memcpy(mig_bank.v[0], FM6_FACTORY[6], FM6_PACKED); memcpy(mig_bank.v[0] + 118, "NEW B1    ", 10);
@@ -147,80 +154,46 @@ static void mig_boot(void)                               /* a power-on: RAM lost
     up_boot();
 }
 
-/* the presets play what 1.0.2 played: slot 1 the newest B3, 18 B1, 2 F2, 3 init (an empty B5), DRUM none */
-static int mig_ok(void)
+/* no preset has a patch of its own (nothing moved) */
+static int mig_none(void)
 {
     uint8_t pk[FM6_PACKED];
-    return !upf_get(0, pk) && !memcmp(pk + 118, "NEW B3    ", 10) && !upf_get(17, pk) &&
-           !memcmp(pk + 118, "NEW B1    ", 10) && upf_get(1, pk) && upf_get(2, pk) && upf_get(3, pk);
+    return upf_valid(&upf) && upf_get(0, pk) && upf_get(17, pk) && upf_get(1, pk) && upf_get(2, pk) && upf_get(3, pk);
 }
 
 static int mig_test(void)
 {
-    int bad = 0, ok = 1;
-    uint32_t cut, before, cuts = 0;
+    int bad = 0;
+    uint32_t before;
     uint8_t pk[FM6_PACKED];
-    upf_t got;
     reset();
     mig_setup();
     memcpy(mig_pre, nor, sizeof nor);
+    before = erases;
     mig_boot();
-    bad += check("FM6 bank -> user presets: B slots get the bank's newest patches", mig_ok());
-    bad += check("  .. written into A (the bank's older copy); the bank's newest copy (B) still whole",
-                 st_load(OBJ_UPFM6, &got, sizeof got) == (int)sizeof got && !memcmp(&got, &upf, sizeof got) &&
-                     ((st_hdr_t *)(nor + 0x9F000))->type == OBJ_UPFM6 && st_load(OBJ_FM6BANK, &mig_bank, sizeof mig_bank) > 0 &&
-                     !memcmp(mig_bank.v[0] + 118, "NEW B1", 6));
+    bad += check("1.0.2 flash with an FM6 bank (V10.6s: its move retired): nothing moved, nothing written",
+                 mig_none() && erases == before && !memcmp(mig_pre, nor, sizeof nor));
     up_load(0);
-    bad += check("  .. UP_LOAD 1 plays the bank's B3, SLOT OWN", !memcmp(fm6_patch[song.sel] + FP_NAME, "NEW B3    ", 10) &&
-                 TSEL->p[P_E7] == FM6_OWN);
+    bad += check("  .. UP_LOAD 1 (stored SLOT B3) plays the init voice, SLOT OWN",
+                 !memcmp(fm6_patch[song.sel] + FP_NAME, "INIT VOICE", 10) && TSEL->p[P_E7] == FM6_OWN);
     up_load(1);
     bad += check("  .. UP_LOAD 2 (F2) plays F2, SLOT F2", !memcmp(fm6_patch[song.sel] + FP_NAME, FM6_FACTORY[1] + 118, 10) &&
                  TSEL->p[P_E7] == 1);
-    up_load(2);
-    bad += check("  .. UP_LOAD 3 (an empty B5) plays the init voice, as before",
-                 !memcmp(fm6_patch[song.sel] + FP_NAME, "INIT VOICE", 10) && TSEL->p[P_E7] == FM6_OWN);
-    before = erases;
-    mig_boot();
-    bad += check("  .. the next boot: done (no write), the same patches", mig_ok() && erases == before);
-    /* a power cut at every write step of the migration: the next boot ends with the same result */
-    for (cut = 0; cut < 64u && ok; cut++) {
-        memcpy(nor, mig_pre, sizeof nor);
-        fail_after = (int)cut;
-        mig_boot();                                      /* (writes stop at the cut: the rest fails) */
-        if (fail_after > 0) break;                       /* (this boot finished before the cut) */
-        fail_after = -1;
-        cuts++;
-        mig_boot();
-        ok &= mig_ok() && st_load(OBJ_UPFM6, &got, sizeof got) == (int)sizeof got;
-    }
-    memcpy(nor, mig_pre, sizeof nor);
-    erase_error = 1;
-    mig_boot();                                          /* a cut before the erase */
-    erase_error = 0;
-    mig_boot();
-    ok &= mig_ok();
-    bad += check("a power cut at any step of the migration loses nothing (the next boot redoes it)", ok && cuts >= 10u);
-    /* after it: a preset save writes the other sector (the bank's last copy); a cut there keeps the first copy */
-    memcpy(nor, mig_pre, sizeof nor);
-    fail_after = -1;
-    mig_boot();
     trk[song.sel].eng_req = ENGI_FM6;
     fm6_load_slot(song.sel, 3);
     fail_after = (int)((sizeof(up_bank_t) + 255u) / 256u + 1u + 3u);   /* the preset bank's write passes, the patches' fails */
     up_store(20, "CUT");
     fail_after = -1;
     mig_boot();
-    bad += check("a cut while a preset's patch is written: the others kept, that preset without one",
-                 mig_ok() && upf_get(20, pk));
+    bad += check("a cut while a preset's patch is written: that preset without one", upf_get(20, pk));
     up_store(20, "SAVED");
     mig_boot();
-    bad += check("saved again: its patch, and the bank's sectors now both hold the patches object",
-                 mig_ok() && !upf_get(20, pk) && !memcmp(pk + 118, FM6_FACTORY[3] + 118, 10) &&
-                     ((st_hdr_t *)(nor + 0x9F000))->type == OBJ_UPFM6 && ((st_hdr_t *)(nor + 0xFE000))->type == OBJ_UPFM6);
+    bad += check("saved again: its patch over a boot, the others none",
+                 !upf_get(20, pk) && !memcmp(pk + 118, FM6_FACTORY[3] + 118, 10) && mig_none());
     memset(nor, 0xFF, sizeof nor);                        /* a device that never had a bank: nothing written */
     before = erases;
     mig_boot();
-    bad += check("no bank: nothing to move, nothing written", erases == before && upf_valid(&upf));
+    bad += check("no bank: nothing written", erases == before && upf_valid(&upf));
     return bad;
 }
 
@@ -501,6 +474,43 @@ static int songs_test(void)
     return bad;
 }
 
+
+#include "song_save_cases.h"
+#include "fit_storage_cases.h"
+#include "voice_user_cases.h"
+#include "split_storage_cases.h"
+#include "eq_save_cases.h"
+
+#ifndef PERSISTENCE_TEST_NO_MAIN
+/* (V10.8.51) a project of before V10.7 in flash (the old GM drum part, before 1.0): LOAD shows OLD PROJECT: OPEN IN
+ * STUDIO (not EMPTY SLOT), nothing erased or written, the flash object byte for byte as it was, the music as it was */
+static int old_project_test(void)
+{
+    static project_store_t st, back;
+    int ok;
+    uint32_t e0, len0;
+    reset();
+    song_cur = 0;
+    trk[0].p[P_SLEN] = 6;
+    project_capture(&proj_scratch);
+    proj_scratch.t[3].preset = PROJ_DEF_KEEP;
+    proj_scratch.sum = proj_sum(&proj_scratch);
+    ok = proj_pack(&st, &proj_scratch) && !st_save(proj_obj(2), &st, sizeof st);
+    memset(&proj_slot[2], 0, sizeof proj_slot[2]);
+    e0 = erases; len0 = trk[0].p[P_SLEN];
+    project_load(2);
+    ok &= str_eq(ui.msg, "OLD PROJECT: OPEN IN STUDIO") && erases == e0 && trk[0].p[P_SLEN] == (int)len0 &&
+          st_load(proj_obj(2), &back, sizeof back) == (int)sizeof back && !memcmp(&st, &back, sizeof st);
+    project_load(2);                                    /* (again: the same, still untouched) */
+    ok &= str_eq(ui.msg, "OLD PROJECT: OPEN IN STUDIO") && erases == e0 &&
+          st_load(proj_obj(2), &back, sizeof back) == (int)sizeof back && !memcmp(&st, &back, sizeof st);
+    memset(&proj_slot[3], 0, sizeof proj_slot[3]);
+    project_load(3);
+    ok &= str_eq(ui.msg, "EMPTY SLOT");
+    return check("V10.8.51: an old project in flash: LOAD says OLD PROJECT: OPEN IN STUDIO, the slot never erased or "
+                 "written, the music kept; an empty slot still EMPTY SLOT", ok);
+}
+
 int main(void)
 {
     int bad = 0, ok;
@@ -510,6 +520,7 @@ int main(void)
     project_v5_t v5;
     up_bank_t bank;
     up_rec_t r;
+    bad += old_project_test();
     reset();
     settings_init();
     {
@@ -685,7 +696,9 @@ int main(void)
         proj_slot[0] = old;
         st_save(OBJ_PROJECT0, &proj_slot[0], sizeof proj_slot[0]);
     }
-    {   /* an older format (FUN5) with values FUN7 cannot pack still loads, bounded */
+    {   /* (V10.6s) an older format (FUN5, retired) with values FUN7 cannot pack: refused, the slot empty, the tracks
+         * as they were; the parameter ranges all fit FUN7's byte */
+        step_t keep;
         uint32_t i;
         memset(&v5, 0, sizeof v5);
         v5.magic = PROJ_MAGIC_V5;
@@ -701,15 +714,18 @@ int main(void)
         v5.sum = proj_hash(&v5, sizeof v5 - 4u);
         st_save(OBJ_PROJECT0 + 3u, &v5, sizeof v5);
         memset(proj_slot[3].raw, 0, 4);
+        keep = trk[0].step[0];
+        ui.msg[0] = 0;
         project_load(3);
-        bad += check("FUN5 load bounds steps and masks lane accents", trk[0].step[0].n == 4u &&
-                      trk[0].step[0].time == ST_REST && trk[0].step[0].note[0] == 127u &&
-                      !trk[0].step[0].note[1] && trk[0].step[0].acc == 5u && project_used(3));
-        bad += check("FUN5 load clamps a parameter into its range", trk[0].p[P_LEVEL] == TP[P_LEVEL].max);
+        bad += check("FUN5 (retired) in flash: refused, EMPTY SLOT, the steps kept", !project_used(3) &&
+                      !strcmp(ui.msg, "EMPTY SLOT") && !memcmp(&trk[0].step[0], &keep, sizeof keep));
+        trk[0].step[0] = (step_t){{60, 64, 0, 0}, 2, ST_NOTE, 0, 96, 0, 0};
+        bad += check("  .. a save there stores today's format", project_save(3) == 0 && project_used(3));
         for (i = 0; i < P_COUNT; i++) {
             uint32_t e;
             for (e = 0; e < NENGINES; e++)
-                if (param_desc_of(e, i)->min < -64 || param_desc_of(e, i)->max > 127) {
+                if (param_desc_of(e, i)->min < (i == P_M1AMT || i == P_M2AMT || i == P_M3AMT || i == P_M4AMT ? -128 : -64) ||
+                    param_desc_of(e, i)->max > 127) {   /* (V10.8.51: a matrix AMT -128..127, its byte 192..255 the negatives) */
                     printf("param %u engine %u: range %d..%d does not fit FUN7's byte\n", i, e,
                            param_desc_of(e, i)->min, param_desc_of(e, i)->max);
                     bad++;
@@ -721,6 +737,79 @@ int main(void)
     bad += check("SONG sources use the same step bounds", chain_prepare() == 0 &&
                   !memcmp(&sec_stage.t[0].step[0], &trk[0].step[0], sizeof(step_t)));
     seq_stop();
+    transport_req = 0;
+    {                                                          /* (add15) ARRANGE 2: a row's tracks from other sections */
+        uint8_t na, nb;
+        trk[0].step[0].time = trk[2].step[0].time = ST_NOTE;   /* (notes that sound: no FUN5 load before this now) */
+        trk[0].step[0].note[0] = 40; trk[2].step[0].note[0] = 41;
+        project_save(0);
+        trk[0].step[0].note[0] = 50; trk[2].step[0].note[0] = 51;
+        project_save(1);
+        na = trk[0].step[0].note[0];
+        chain_config.count = 1;
+        chain_config.row[0] = (chain_row_t){0, 1};
+        song_idx.tsrc[song_cur][0] = 2u << 6;                    /* T3 from B, the rest the row's A */
+        ok = chain_prepare() == 0 && sec_stage.t[0].step[0].note[0] == 40 && sec_stage.t[2].step[0].note[0] == 51 &&
+             sec_stage.section == 0u;
+        seq_stop();
+        transport_req = 0;
+        song_idx.tsrc[song_cur][0] = 0;
+        nb = (uint8_t)(chain_prepare() == 0 && sec_stage.t[2].step[0].note[0] == 41);
+        seq_stop();
+        transport_req = 0;
+        bad += check("ARRANGE 2: a track plays another section's, the rest the row's", ok && nb && na == 50);
+        {                                                      /* (beta4) VAR: THIN, MUTE, REV, a seeded VAR the same twice */
+            uint32_t i, thin = 1, rev, same;
+            static step_t a1[NSTEP];
+            for (i = 0; i < 16u; i++) { trk[1].step[i].time = ST_NOTE; trk[1].step[i].n = 1; trk[1].step[i].note[0] = (uint8_t)(48 + i); }
+            trk[1].p[P_SLEN] = 16;
+            project_save(0);
+            chain_config.count = 1; chain_config.row[0] = (chain_row_t){0, 1};
+            song_idx.tvar[song_cur][0] = RV_THIN << 4 | RV_MUTE << 8;   /* T2 THIN, T3 MUTE */
+            ok = chain_prepare() == 0;
+            for (i = 0; i < 16u; i++) thin &= (i & 1u) ? sec_stage.t[1].step[i].time == ST_REST : sec_stage.t[1].step[i].note[0] == 48 + i;
+            ok &= thin && sec_stage.t[2].p[P_MUTE] == 1;
+            seq_stop(); transport_req = 0;
+            song_idx.tvar[song_cur][0] = RV_REV << 4;
+            rev = chain_prepare() == 0 && sec_stage.t[1].step[0].note[0] == 63 && sec_stage.t[1].step[15].note[0] == 48;
+            seq_stop(); transport_req = 0;
+            song_idx.tvar[song_cur][0] = (RV_MUT1 + 2u) << 4;
+            same = chain_prepare() == 0;
+            memcpy(a1, sec_stage.t[1].step, sizeof a1);
+            seq_stop(); transport_req = 0;
+            same &= chain_prepare() == 0 && !memcmp(a1, sec_stage.t[1].step, sizeof a1);
+            seq_stop(); transport_req = 0;
+            song_idx.tvar[song_cur][0] = 0;
+            bad += check("ARRANGE 2 VAR: THIN the off-beats out, MUTE, REV backwards, VAR 3 the same each time", ok && rev && same);
+        }
+    }
+    {                                                          /* (add15) a version 2 index in flash (1328 bytes) */
+        static song_index_t v2;
+        v2 = song_idx;
+        v2.magic = SONG_MAGIC; v2.version = 2; v2.cur = 0; v2.scene[1][3].on = 1; v2.scene[1][3].mac[0] = 77;
+        st_save(OBJ_SONGIDX, &v2, __builtin_offsetof(song_index_t, tsrc));
+        song_idx.tsrc[1][3] = 0x12345u;
+        song_index_load();
+        bad += check("ARRANGE 2: a version 2 song index loads as 3, its scenes kept, every track its row's",
+                     song_idx.version == SONG_IDX_V && song_idx.scene[1][3].mac[0] == 77 && !song_idx.tsrc[1][3]);
+    }
+    {   /* (V10.6p) 6 songs: an older JIANT's index on song 8, songs 7 and 8 stored (their commit records in the sample
+         * bank's reserve): it loads, the current song song 6, the rows of 1..6 kept; said once, the reserve never written */
+        static song_index_t v8;
+        static uint8_t keep[FL_SAMPLES_SIZE];
+        st_hdr_t h = {ST_MAGIC, OBJ_COUNT + 5u, 1u, 1u, 0u, 0u, {0, 0}, 0u};
+        v8 = song_idx;
+        v8.magic = SONG_MAGIC; v8.version = SONG_IDX_V; v8.cur = 7; v8.rsv[1] = 0;
+        v8.rows[4].count = 1; v8.rows[4].row[0] = (chain_row_t){2, 5};
+        v8.rows[7].count = 1; v8.rows[7].row[0] = (chain_row_t){3, 9};
+        ok = st_save(OBJ_SONGIDX, &v8, sizeof v8) == 0;
+        song_index_load();
+        ok &= song_cur == NSONG - 1u && song_idx.cur == NSONG - 1u && song_idx.rows[4].count == 1u &&
+              song_idx.rows[4].row[0].bars == 5u && !song_idx.rsv[1];
+        /* (V10.7.66) songs 7-8's notice retired (song_retired gone): only the index's move is checked */
+        bad += check("6 songs: an index on song 8 loads on song 6", ok);
+        song_cur = 0; song_idx.cur = 0;
+    }
     transport_req = 0;
     memset(&r, 0, sizeof r);
     r.used = UP_USED;
@@ -779,6 +868,40 @@ int main(void)
     bad += mig_test();
     bad += autosave_test();
     bad += songs_test();
+    bad += song_save_test();
+    bad += fit_storage_test();
+    bad += voice_user_test();
+    bad += split_storage_test();
+    bad += eq_save_test();
+    {
+        static project_store_t follow_store;
+        song.playing = 0; transport_req = 0; chain.armed = chain.running = 0;
+        trk[0].p[P_M1SRC] = MS_T1 + NTRK - 1;
+        trk[0].p[P_M1DST] = MD_LEVEL;
+        trk[0].p[P_M1AMT] = -64;
+        project_capture(&proj_scratch);
+        ok = proj_pack(&follow_store, &proj_scratch) &&
+             proj_import(&proj_scratch, &follow_store, sizeof follow_store) &&
+             proj_scratch.t[0].p[P_M1SRC] == MS_T1 + NTRK - 1 &&
+             proj_scratch.t[0].p[P_M1DST] == MD_LEVEL && proj_scratch.t[0].p[P_M1AMT] == -64;
+        bad += check("new follower and LEVEL IDs round-trip in the existing project format", ok);
+    }
+    {                                               /* (V10.7.22) OCT+ / OCT- appended: the ids before them as stored */
+        static project_store_t oct_store;
+        static const int16_t SL[4][3] = {{MS_OCTUP, MD_CUT, 63}, {MS_OCTDN, MD_LEVEL, -20}, {MS_FOLLOW, MD_PAN, 5}, {MS_MODW, MD_CUT, 9}};
+        uint32_t k;
+        for (k = 0; k < 12u; k++)
+            trk[1].p[P_M1SRC + k] = SL[k / 3u][k % 3u];
+        project_capture(&proj_scratch);
+        ok = MS_MODW == 6 && MS_FOLLOW == 17 && MS_T1 + NTRK - 1 == 23 && MS_OCTUP == 24 && MS_OCTDN == 25 &&
+             proj_pack(&oct_store, &proj_scratch) && proj_import(&proj_scratch, &oct_store, sizeof oct_store);
+        for (k = 0; k < 12u; k++)
+            ok = ok && proj_scratch.t[1].p[P_M1SRC + k] == SL[k / 3u][k % 3u];
+        bad += check("V10.7.22: OCT+ / OCT- (24, 25) round-trip, the sources before them keep their numbers", ok);
+    }
     printf("%s\n", bad ? "PERSISTENCE TEST FAILED" : "persistence test passed");
     return bad != 0;
 }
+
+
+#endif

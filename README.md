@@ -1,42 +1,23 @@
 # JIANT FM
 
-**A bio-generative, morphable, evolving instrument for the M-VAVE FM-1** — living tracks that move each other, sounds that morph, music that evolves as you play. · *Bio-generativo, morfeable, evolutivo.*
+**Bio-synthetic operating system for the M-VAVE FM-1** — synthesis, sequencing, mutation, performance.
 
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
-
-**▶ [Emulator](https://juanjiant-bit.github.io/JIANT/emu/)** · **[Installer](https://juanjiant-bit.github.io/JIANT/webapp/installer/)** · **[Editor](https://juanjiant-bit.github.io/JIANT/webapp/editor/)** · **[JIANT Studio](https://juanjiant-bit.github.io/JIANT/studio/)** · **[What's new](https://juanjiant-bit.github.io/JIANT/docs/guide/whats-new-v10.8.21.html)** · **[DRONE CLAY](https://juanjiant-bit.github.io/JIANT/docs/guide/drone-clay.html)** · **[Manual](https://juanjiant-bit.github.io/JIANT/docs/guide/manual.html)** · **[Manual ES](https://juanjiant-bit.github.io/JIANT/docs/guide/manual.es.html)**
+[![Emulator](https://img.shields.io/badge/try%20it-in%20the%20browser-ff7a00.svg)](https://juanjiant-bit.github.io/JIANT/emu/)
 
 ![JIANT FM: the signature and screens of the firmware](docs/jiant-hero.png)
 
 JIANT FM is a free, alternative firmware for the **M-VAVE FM-1**, made for playing live and building whole songs
-without a computer: six tracks, eleven synthesis engines plus one for external signals, a 64-step sequencer with
-step components you can play live, a song mode you perform and record, a generator, DRONE CLAY and effects, all
-inside the little keyboard. It is a fork of [Felucca](https://github.com/hugelton/Felucca) 1.1.5.1 by Hügelton
-Instruments (GPL-3.0) and takes its song system from [SLOOP](https://github.com/isod89/sloop-fm1).
+without a computer: six tracks, eleven synthesis engines plus one for external signals, a 64-step sequencer, songs,
+a generator and effects, all inside the little keyboard. It is a fork of [Felucca](https://github.com/hugelton/Felucca)
+1.1.5.1 by Hügelton Instruments (GPL-3.0) and takes its song system from [SLOOP](https://github.com/isod89/sloop-fm1).
 
-> **Current public release: V10.8.82** (not a beta). **Back up your projects before updating**: save a complete
-> backup with the editor or the installer first. If something doesn't work for you, V10.8.76 is still offered in the
-> installer (classic), as are V10.8.78, V10.8.79 and V10.8.81.
+**▶ [Try it in the browser](https://juanjiant-bit.github.io/JIANT/emu/)** · **[Install](https://juanjiant-bit.github.io/JIANT/webapp/installer/)** · **[Interactive manual](https://juanjiant-bit.github.io/JIANT/manual/)** · **[Web editor](https://juanjiant-bit.github.io/JIANT/webapp/editor/)** · **[Manual EN](docs/MANUAL.md) · [ES](docs/MANUAL.es.md)**
 
-## ▶ [JIANT Studio](https://juanjiant-bit.github.io/JIANT/studio/): everything in one page
+The emulator runs the same code as the FM-1, with sound, played with the computer keyboard or the mouse. The installer
+always offers the current public version first, and the earlier ones under it.
 
-One page for **JIANT FM and JIANT BYTE**, from a computer or an Android phone (Chrome or Edge, the FM-1 on USB; on a
-phone, its USB-C port with an OTG cable). It finds the FM-1, says which firmware it runs and takes that firmware's
-look. Up top you choose what you work with: **the FM-1 over USB, or the emulator**.
-
-[![JIANT Studio: connect, install, use it](docs/studio.png)](https://juanjiant-bit.github.io/JIANT/studio/)
-
-| Tab | What it does |
-| --- | --- |
-| **Install** | JIANT FM or JIANT BYTE, with a backup first. While it writes, every other JIANT tab (the editor, the emulator, the screen) lets the FM-1 go and waits, so nothing else talks to it mid-install. |
-| **Editor** | Sounds, steps, tracks, projects and backups. It connects by itself to the FM-1 Studio found; with the target on Emulator it edits the FM-1 in the browser (with the next emulator build). |
-| **Screen** | The FM-1's screen as big as yours, straight to full screen: on a phone it fills the width upright and the height on its side. Needs firmware with the screen mirror (coming in the next release); the emulator's screen works now. |
-| **Emulator** | JIANT FM or JIANT BYTE in the browser, with sound; play it from a MIDI keyboard and choose which input. |
-| **Record** | The master or the stems as WAV: from the FM-1's USB audio (stereo, or in USB > STEMS the six tracks and the effects apart, as a ZIP) or from the emulator. What you play comes out as a MIDI file too. |
-| **Other devices** | JIANT FM on the SMK-37, the MPC Sample, the MPC standalones and, coming soon (for sale), as VST3 / AU / LV2 / app and the MPC plugin. |
-
-English and Spanish. To look around without an FM-1: **[Studio with a simulated FM-1](https://juanjiant-bit.github.io/JIANT/studio/?mock=1)**.
-Its code: [`web/studio`](web/studio) (run it locally with `python3 web/studio/dev_server.py`).
+## This release: V10.7.23
 
 ### Installing
 
@@ -60,11 +41,218 @@ Open the **[web installer](https://juanjiant-bit.github.io/JIANT/webapp/installe
 JIANT has no user samples: Felucca's user samples (USR1–3) are lost on install. Keep your WAV files. Use it at your own
 risk: it is a custom firmware.
 
-## Engines and features
+### What's new since V10.6c
+
+- **Songs**: SAVE opens on the song, **TIMELINE** (the song as blocks, each row opened track by track: mutes, FROM
+  another part, a variation), **PARTS** (the four parts as cards, one loops with OCT+) and **CLIPS** (six tracks × four
+  parts, launched on the next bar; REC writes the rows). A sound you change while the song plays stays. A whole song or
+  just its loop is saved on **PROJECTS** (SONG / LOOP on the NAME screen's KNOB 3).
+- **DRUM-X**: a quality pass, a classic CMOS cowbell, the **EXTENDED** key map (real fills on OCT+1, every sound
+  chromatic on OCT−1), the punchy kicks back. **SCENE DRUM GEN**: SCL › SCENE's drum role plays a kit generated for the
+  genre.
+- **GENE**, the generator, plays the owner's curated genres: CUMBIA, EBM, BAILE FUNK, PHONK, HIP HOP (trap, drill,
+  pluggnb, boom bap or lofi), JAZZ at every tempo, TECHNO ROCK (rock or synth 80s) and more.
+- **Key velocity and aftertouch** on the FM-1's own keys (F3..C5, each key calibrated as you play; after Charles
+  Vestal's *Velo*): MENU › CONTROL › VELOCITY, VEL MIN, AFTERTOUCH, VEL LEARN, and a live view at
+  [webapp/vel](https://juanjiant-bit.github.io/JIANT/webapp/vel/).
+- **Expression keys**: a note held + OCT− fades in a vibrato, + OCT+ bends it (MENU › AUDIO › OCT BEND).
+- **REC keeps the feel** (lengths, legato, velocity); **GATE 100 %** for new tracks; step component **RAMP** (a lock
+  glides there over steps or bars) replaces JUMP.
+- **SWARM** (EXT's Bluetooth instrument) plays a melody from how near you are, with a FAR / NEAR morph and CHAOS.
+- The **thermal palette** everywhere: the piano roll coloured by pitch class.
+- *(next version)* **Seven palettes, all JIANT's own**: MENU › DISPLAY › COLOR offers JIANT (unchanged, the default),
+  SELVA, CONTRAST, BRASA, ABISAL, HUESO and NEON, each with the thermal ramp on beings, notes and bars and its own four
+  knob colours on the cards (JIANT: each value's heat, as before). The
+  ten palettes inherited from Felucca are gone; a saved one lands on the nearest of the family.
+- *(next version)* **Two skins**: MENU › DISPLAY › SKIN is AIR or COLORS; BOTTOM and HUD are gone (a saved one loads
+  as COLORS).
+- *(next version)* **No STYLE row**: FLAT is the one style, LINE is gone (a saved LINE loads as FLAT).
+- *(next version)* **Bigger small letters**: names, tabs, the header's words and the breadcrumb with 9 px capitals
+  (Chakra Petch; the 5 × 7 pixel face is gone), five tabs at a time, eight menu rows at a time.
+- *(next version)* **Bigger values**: a card's number in 14 px figures (was 11), rolling as before; MENU › LARGE's tall
+  cards on SEQ's, SAVE's and FX's pages too.
+- *(next version)* **COLORS without the panel box**: the picture sits on the background, as in AIR (cards and tiles as
+  before).
+- **VOICE** no longer clips on open vowels; WORDS › CONS sets the consonants' length.
+- **NRPN** for every automatable parameter ([docs/NRPN.md](docs/NRPN.md)); the editor protocol is a versioned
+  contract, 1.2 ([web/EDITOR_PROTOCOL.md](web/EDITOR_PROTOCOL.md)).
+- The newer FM-1 flash chip is supported, and the second core starts only on the stock power settings.
+
+Every detail: the [Changelog](#changelog) and the manual's
+[What's new in this version](docs/MANUAL.md#whats-new-in-this-version).
+
+### What's in it
+
+- **Engines**: DRUM-X (synthesized drums with a morph between two sides), ANALOG, FM6 (six operators, 32 algorithms,
+  DX7 banks), PHASE, MATH (bytebeat and floatbeat), VOICE (sings words in Spanish, English and Japanese), WHEEL, NOISE,
+  ANIMAL (birds, insects and frogs from physical models), STRING (a plucked, struck or bowed string, and guitar
+  feedback), ADD (additive) and EXT (the USB audio input, or SWARM). No samples.
+- **Sequencer**: 64 steps a track, piano roll and drum grid, step components, EUCLID and MODES, MUTATE, PLAYHEADS,
+  STRETCH, parameter locks and automation, copy and paste.
+- **Songs**: 6 songs × 4 parts, up to 16 rows each, scenes, SONG REC, TIMELINE · PARTS · CLIPS, and GENE, which writes
+  a whole song idea from a genre, or in EXPLORE breaking every rule.
+- **Performance**: GLO › LIVE (the six sequences as a live board), punch-in effects, a DJ filter, macros.
+- **Connections**: USB MIDI and audio (the FM-1 is a sound card: stems for every track, the computer's audio back in),
+  MIDI over the TRS jack, Bluetooth MIDI and PROX (how near a phone is, as a modulation), USB HOST (a USB-MIDI keyboard
+  straight in, experimental).
+
+> 🫶 If you resonate with my work, consider supporting me on **[Ko-fi](https://ko-fi.com/juanjiant)** (in Argentina:
+> **[Cafecito](https://cafecito.app/juanjiant)**). Thanks for all the good energy, hope you enjoy this little beast ✨🎹
+
+## Reporting a crash
+
+If the FM-1 crashes, the red screen stays **10 seconds** and names the core, the VEC, PC and SP, and the bus master
+that wrote or read where it should not. **Take a photo of it**, then power on and open **MENU › ABOUT**, which keeps
+the CRASH line until power-off. Report both, with the version you installed, in a
+[GitHub issue](https://github.com/juanjiant-bit/JIANT/issues/new/choose).
+
+## Navigation
+
+Ten buttons, ten sections, and the same six rules in every one of them (0.9.2). The map shows every section, its
+groups (the tabs on the screen) and its pages in the order SELECT walks them, with the held layers and the combos.
+Click it to open it full size ([SVG](docs/navigation-map.svg), zoomable · [en español](docs/navigation-map.es.svg)).
+
+[![JIANT FM navigation map: every section, its groups and its pages in chain order, the six rules, the held layers and the combos](docs/navigation-map.png)](docs/navigation-map.svg)
+
+1. **SELECT walks the pages**: one chain per section, a page a detent, stopping at the first and the last.
+2. **The section's button: in, or on**: from elsewhere, the page you left there; inside, the first page of the next
+   group (round). FX › DLY 2 → REVERB; EDIT › FILTER → FOCUS.
+3. **PRESETS loads presets**: the track's sounds everywhere, the patterns in SEQ, the genre in GEN; never a page, a
+   track or a module.
+4. **KNOB 1 picks**: the step, the bar, the slot, the stage, the operator, the kit's sound. The track is always
+   **ALGORITHM**'s.
+5. **Hold = the layer**: a button held puts its shortcuts on the keys and knobs (SEQ + G5 CLR STEP, SAVE + C5 NAME,
+   GLO + G4 UNDO …). Held + SELECT: **HOME** GEN, **EDIT / SEQ / LFO / FX** their dice, **GLO** the tempo,
+   **ENV / SCL / ARP / SAVE** walk their chain.
+6. **The screen says where**: on top the section's groups as tabs (a dot a page), at the foot
+   **SECTION · GROUP · page** and **n/N**: **FX · DELAY · DLY 2  6/16**.
+
+The whole chapter: [the manual, § 3](docs/MANUAL.md#3-pages-and-layers) ·
+[el manual, § 3](docs/MANUAL.es.md#3-páginas-y-capas). The map is generated from the firmware's own chain tables
+(`firmware/src/ui_lens.c`) by `tools/gen_nav_map.py`.
+
+## Manual
+
+What changed in each version: the **[Changelog](#changelog)**, at the end of this page.
+
+The full user manual, every page, layer and setting, with a careful chapter on saving: **[English](docs/MANUAL.md)** ·
+**[Español](docs/MANUAL.es.md)**.
+
+**[The interactive manual](https://juanjiant-bit.github.io/JIANT/manual/)** (Spanish and English): the FM-1 drawn
+with every control (touch one: what it does alone, held and in combination, with the firmware's real screen), every
+command searchable, step-by-step recipes, the navigation map and what's new by version. Its source is
+`web/manual` on `main` (the chains and screens from the firmware, `tools/gen_manual.py`).
+
+## Cheat sheets
+
+Two printable sheets with everything on the device. Click an image to open it full size, or download the PDF.
+
+| Controls | Sound · FX · Mod |
+| --- | --- |
+| [![JIANT FM cheat sheet: controls](docs/cheatsheet-controls.png)](docs/cheatsheet-controls.png) | [![JIANT FM cheat sheet: sound, effects and modulation](docs/cheatsheet-sound.png)](docs/cheatsheet-sound.png) |
+| Every knob and button, the layers with their key maps (FX, GLO, SAVE, EDIT, LFO, SCL, SEQ, REC), the combos and every page's four knobs. **[PDF](docs/cheatsheet-controls.pdf)** | The twelve engines' EDIT pages (STRING and ADD included), FILTER, VOICE, ENV, LFO, the MOD matrix, MSEQ, macros, the sequencer, scales and ARP, songs, and every effect: DIST, the SLICER bus, delay, the five reverbs, the master, TAPE and the 4-band EQ. **[PDF](docs/cheatsheet-sound.pdf)** |
+
+## The idea
+
+A pocket synthesizer shouldn't feel like a menu. JIANT starts from a simple question: what if the device behaved
+less like a tool and more like an organism?
+
+That's why everything in JIANT is alive and visible. The screen works like a **thermal camera**: colour isn't
+decoration, it's intensity. Cold is cyan and violet, hot is red, orange, yellow and white. A high parameter burns; a
+sounding voice glows; silence cools down. Each engine is a **being**, a protozoan drawn in lines whose shape comes
+from what you're playing: open the filter and it grows spines, raise the resonance and its membrane vibrates, detune
+the oscillators and its nuclei drift apart. HOME is an **ecosystem**: six creatures, one per track, breathing with
+their own audio. You don't need to read numbers to know what's going on; you can see it.
+
+At the same time, what is technical is shown as technical. The LFO runs at its rate, the envelope shows where the
+voice is, the distortion draws its transfer curve, the delay its echoes, the reverb its response. The organic invites
+you to play; the technical lets you understand what you did.
+
+The second idea is that **randomness is an invitation, not an accident**. Every session starts with macros rolled
+towards what your sounds have; HOME + SELECT writes a whole piece, EDIT + SELECT dices the sound; macro dice only land on what is playing.
+The system pushes you to move things and always leaves you near something that works: the dice start from factory
+presets and vary around them, never from nothing.
+
+The third is that **everything is playable and everything is recordable**. Effects are played on the keys and land
+in an automation lane; knobs record their movement; songs are built from bars and scenes, and recorded while you
+play them. The synthesis engines run in real time on a chip designed for something else.
+
+And the last one is a discipline: **lightweight**. Every graphic is a handful of lines, every effect fits in the
+audio CPU budget, the signature shown at power-on is 428 bytes. An instrument that feels big inside a small device.
+
+## The system
+
+### Both cores (dual core)
+
+*Since 0.6.71, experimental.* The FM-1's chip (JieLi AC791N) has **two processor cores**; Felucca and JIANT up to
+0.6.70 used one, which ran everything: the sound, the screen, the keys. Now the second one helps with the sound:
+
+- **How the work is shared.** Every 0.7 ms block, the tracks are split between the two cores by how long each took to
+  render over the last blocks (timed as they play, since 0.6.73). While the first core renders its tracks, the second
+  renders the others into buffers of its own; then they are added together and go through the master on the first
+  core. The drum tracks go together, on one core or the other. Since 0.6.75 the second core also runs the effect
+  buses (chorus, delay, reverb), on the sends of the block before (0.7 ms later, inaudible), so they no longer wait.
+- **The same sound.** The sum is exactly the one-core sum: a test plays a whole six-track song both ways and checks
+  that the output is identical, bit for bit.
+- **More room.** With the second core doing part of the synth work, the load meter stays lower: more tracks, voices,
+  FM6 and heavy reverbs before the clicks and the cut notes start. LOAD LITE / ECO are still there for the heaviest
+  songs. **12 voices** (0.9.12, after [Skiff](https://github.com/illuminus5/skiff)): while the second core plays, the
+  tracks share 12 voices instead of 8 (each still at most 8; ECO 6); with one core, 8 as before.
+- **Units that cannot run it.** On some FM-1s the second core now and then reads a word of memory wrong, more often
+  under load (found by the Melodee and fm1-x0x developers). JIANT guards against it: every job carries a check word,
+  and if the second core reads a wrong one, faults or does not answer in time, it is **stopped at once and the first
+  core plays every track again**, with no crash (at most one 0.7 ms block of those tracks is lost). Since 0.6.76 the
+  effects' output is checked too: far out of range, the block is muted, their lines cleared and the second core stopped
+  the same way. Such a unit
+  then stays on one core **until it is switched off**, and so does any unit after a crash while both cores ran.
+- **What it says.** MENU > SYSTEM > ABOUT, under AUDIO LOAD: **CORES 2**, or **CORES 1** with the reason: REC AT POWER-ON,
+  BAD READ, NO ANSWER, FAULT, SINCE A FAULT (an earlier one this power-on), NO START.
+- **One core on purpose.** Hold **REC** while switching the FM-1 on: that session plays on one core, as before.
+- **Credits.** How to start the second core safely on the FM-1 and the guard against misreads come from
+  [Melodee](https://github.com/keremimo/melodee) (keremimo) and [fm1-x0x](https://github.com/charlesvestal/fm1-x0x)
+  (Charles Vestal), both GPL-3.0; JIANT's version is in `firmware/hal/fm1_multicore.h`.
+
+### A living screen
+
+![HOME, ARRANGE, SEQ › NOTE off the grid, FX › DELAY, the DRUM-X kit and VOICE's WORDS in the COLORS skin](docs/jiant-screens.png)
+
+*HOME with its six beings, the song in ARRANGE, SEQ › NOTE with a note 13/64 late, the delay, the DRUM-X colony and
+VOICE singing its lyric, in the COLORS skin, exactly as the firmware draws them (the renders of `tests/ui_render.c`).*
+
+- **Thermal palette**: values, curves, steps, hits and notes are coloured by intensity (cyan → blue → violet → red →
+  orange → yellow → white). Selection is violet and active is orange; on JIANT each card's value and gauge are its
+  amount's heat (0.9.5, as 0.6), the other palettes give each knob a colour of their own.
+- **Skins** (MENU › DISPLAY › SKIN): **AIR** (0.9.7, the default of new settings: floating words on
+  every page, the knob row on top under the tabs, the middle free, HOME's beings over the whole screen) and **COLORS**
+  (near-black rounded cards on top). Every skin wears the **LENTE** layout (0.8.5): the
+  section's groups as tabs on top (a dot a page), the breadcrumb **SECTION · GROUP · page n/N** at the foot. Values
+  in [Inter Tight](https://github.com/rsms/inter-tight) SemiBold, names, tabs, the breadcrumb and small captions
+  in [Chakra Petch](https://github.com/m4rc1e/Chakra-Petch).
+- **HOME, the ecosystem**: one being per track (its species from its engine, its shape from its four knobs). Each one
+  heats up, swells and moves with its own audio; the selected track is drawn bigger; muted ones go dark; in silence
+  they all stay still. (0.9.7) Each wears a little face: its eyes shut on a hit, its mouth opens with its level;
+  muted, it sleeps.
+- **Engine pages**: each engine draws its own creature (0.9.4 / 0.9.6, [below](#v096)): VOICE a singing head, ANIMAL
+  a bird / insect / mammal, DRUM-X its kit of little beings, ANALOG a cell, FM6 a colony of operators, WHEEL tube worms,
+  NOISE a swarm, PHASE a snail, MATH (LOFI) a caterpillar. (Before: the sound's being drawn in isotherms, four contours of
+  the same body, cold edge, hot core, as HOME's ecosystem still shows them.) The being's knobs read as what they are: **CUT** grows spines (more harmonics, spikier), **RES** makes the membrane vibrate,
+  **DTN/SPRD** splits two nuclei, **NOIS/RAND/CRSH** frays the edge, **WAVE** changes the lobes.
+- **DRUM-X, the colony**: one being per kit sound, each with its own shape (round kick, spiky snare, fringed hats,
+  clustered clap, star-shaped cowbell) that swells and heats up when it hits (KIT 2, KIT 3, X-MOD); on KIT, SOUND 1–4
+  and HOME (0.9.4) **the kit as little beings** with eyes and mouths that squash and shout with every hit.
+- **Live technical graphs**: LFO (the wave runs at its rate, with playhead and current value), ENV (a dot travels the
+  curve with the sounding voice), DIST (transfer curve by TYPE and TONE response), DLY and DLY 2 (the echoes, L and
+  R), REVERB and REVERB 2 (the impulse response, stereo, drawn per model), CHORUS (the three modulated lines), AUTOPAN (the swing across the stereo field), MASTER
+  (clipper curve, PUNCH shape, how much DUCK pulls down), ENV/LFO DEST (bipolar columns under each knob, lit by what
+  they send), VOICE (one cell per voice and the glide curve), GLOBAL (the bar in thermal columns with swing, clock and
+  tuning).
+- **Load meter**: five small bars next to the battery showing the current audio load.
+- **Power-on**: the "jiant fm" logo (V10.6l) is written in the owner's own stroke order in thermal colours (MENU › DISPLAY › ANIM OFF: it shows
+  up whole).
 
 ### Engines
 Eleven synthesis engines and one for external signals, in the order PRESETS shows them (V10.6e; the first six are the
-tracks at power-on, a band in tune): **DRUM-X, ANALOG, PHASE, FM6, VOICE, ANIMAL**, then **MATH, WHEEL, WEST, STRING,
+tracks at power-on, a band in tune): **DRUM-X, ANALOG, PHASE, FM6, VOICE, ANIMAL**, then **MATH, WHEEL, NOISE, STRING,
 ADD** and **EXT** (the USB audio input, or SWARM: a melody out of the Bluetooth around, from how near you are).
 - **ANALOG**: two oscillators with **INT** (an interval of ±24 semitones: fifths, octaves) and DTN; besides SAW, SQR,
   TRI, SIN and PWM it has **SYNC**, **RING**, **SAW3** and **PLS3** (three saws, three pulses, osc 3 its own INT 3). Its filter is per voice.
@@ -92,7 +280,7 @@ ADD** and **EXT** (the USB audio input, or SWARM: a melody out of the Bluetooth 
 - **ADD** (0.9.9-snd5): additive. MODE picks the spectrum (HARM ODD WIDE BELL BAR DRUM PRIME FIFTH SUB PLATE), MORPH
   moves between spectra, BRIGHT and PARTIAL how many partials, SHIFT stretches them, COMB carves notches, DECAY lets
   the highs die first and MOTION sweeps the spectrum.
-- **VOICE** (formants, after klattsch), **WHEEL** (drawbar organ) and **WEST** (a west-coast voice: folders and a low-pass gate).
+- **VOICE** (formants, after klattsch), **WHEEL** (drawbar organ) and **NOISE** (coloured and metallic noise).
   **VOICE sings words** (0.8.5): LANG ES / EN / JA, each note the next syllable of a lyric you type (on the device or
   from the web editor) or of phrases the dice puts together from each language's word bank; POS and LOOP automate it.
 - **ANIMAL** (0.8.3): animal calls from physical models: a source that oscillates or strikes exciting a resonator,
@@ -108,119 +296,95 @@ ADD** and **EXT** (the USB audio input, or SWARM: a melody out of the Bluetooth 
   filter, with DRV; on MATH it's per voice too (its CUT and RES are the ones on this page); on the others it's a filter
   on the track that follows the LFO and the envelope (LFO/ENV DEST FLT), and its DRV is the track's DIST.
 
-### Features
+### DRUM-X: synthesized drums with morph
+An 8-sound kit (BD SD CP CH OH TM RS CB) generated in real time, Microtonic style.
+- Each sound has two sides, **A** and **B**; **MORPH** (KNOB 1) moves between them.
+- **FOLD** runs each sound's oscillator through a wavefolder after its envelope: the hit starts bright and the tail
+  returns to the clean wave. **FM** changes the timbre with harmonic FM in 8 bands; plus TUNE, TONE, DECAY, NOISE and
+  DRV.
+- **EDIT > SOUND 1–4** (one sound each, KNOB 1 picks it): SIDE, PITCH, PMOD; DECAY, NOISE, COLOR; **MODE**,
+  **PM.TYPE** (how the pitch moves: DECAY, LONG like the 808, NOISE, SINE), DRIVE; **LAYER**, **FEEDBK** and a
+  per-hit **SEND**.
+- **The kit in every octave** (0.8.5): the keys play the kit on the same keys at every OCT; above the centre a key
+  **ratchets** in time (x2, x4, x8), below it plays **SHORT**, **GHOST** or **FLAM**, each sound its own on each step,
+  and live recording keeps exactly what you played. MIDI drum notes outside 35–81 trigger the same variations.
+- **Group mutes** (KICK, SNARE, HAT, PERC) with GLO held and **per-sound mutes** with EDIT held.
+- **EDIT > X-MOD** (0.5.1): a tempo-synced LFO on MORPH and RAND, which gives every hit its own MORPH and tune.
+- Nine kits as the DRUM engine's presets (DRUM-X, 909 CLUB, 808 BOOM, LOFI DUST …); EDIT + SELECT rolls a new kit
+- **Keys** (V10.6r, EDIT › KIT 4 KEY MAP **EXTENDED**, the default): OCT+1 plays real **fills**, OCT−1 the kick and tom
+  (or any one sound) **chromatically**, OCT−2 the FX kit; CLASSIC keeps the octaves above. The cowbell is a classic CMOS
+  one (V10.6q); the kicks punch as before V10.6q (V10.6z9).
 
-- **Sequencer**: 64 steps a track, piano roll and drum grid, step components (two per step) you can also **play live
-  and record on SEQ › STEP FX**, EUCLID and MODES, PLAYHEADS, parameter locks and automation, copy and paste.
-- **DRONE CLAY** (SEQ › CLAY): a per-track sequencer with a low drone and four modulators (shapes, euclidean, gestures)
-  that move any parameter of the track.
-- **Song mode**: **JAM** (switch every track's sequence A–D live), **TAKE** (record it and edit its changes), **LOCK**
-  (play over the take: **YOU**), **ARRANGE**, and the **GENERATOR**, which writes a whole song idea from a genre.
-- **Performance**: punch-in effects on the keys, macros with up to 16 routes (and as MOD destinations), a DJ filter,
-  LIFE (tracks modulating each other).
-- **Screen**: each track in its own colour with a TRACK / ENGINE bar, HUD-style effect pages, big banners for held keys
-  and hints that tell you what to do.
-- **Connections**: USB MIDI and audio (the FM-1 is a sound card: stems for every track, the computer's audio back in),
-  MIDI over the TRS jack, Bluetooth MIDI and PROX, USB HOST (experimental).
+### Dice: the system invites you to move everything
+- A button held + **SELECT** rolls that part's dice (0.9.2: SELECT alone walks the pages). **EDIT + SELECT rolls the
+  track's sound dice**: a synth loads one of its factory presets at random and moves each engine parameter up to a
+  quarter of its range; DRUM-X rolls the A and B sides of each sound around the factory kit. **SEQ / LFO / FX +
+  SELECT** dice the sequence, the LFO, the effects, each shown **BEFORE** and **NOW** to keep or cancel; **GLO +
+  SELECT** is the tempo. **HOME + SELECT** opens
+  **GENE** (GEN until V10.6m), the song generator (since 0.6.91; HOME's last three pages since 0.9.2): it starts on **EXPLORE** (0.8.6: no
+  genre, every rule broken: odd metres, exotic modes, any engine on any role; at power-on and NEW PROJECT, V10.8:
+  after that it keeps the genre you picked), then RANDOM or one of the owner's genres (V10.6n: minimal and hard techno,
+  house, cumbia, reggaeton, dembow, EBM, phonk, baile funk, hip hop, jazz, techno rock, IDM …), a seed, an energy, a form (a loop, parts, a club song); how much drums,
+  bass, chords, arp and lead; complexity, swing, how human. **OCT+** writes the piece from them (OCT+ again: a new
+  seed; a knob turned and OCT+: the same piece with that one thing changed), **OCT−** is done. Every piece has one
+  key, written to the SCALE page (and the CHORD page set to its chords: the keys play along in key), drums from the
+  genre's priority map, a bass archetype written against the kick, a functional or modal progression with cadences
+  voiced and led voice by voice, a lead composed from a motif in periods and sentences, a sound recipe a role, the
+  genre's kit and space (see v0.6.91, v0.8.3).
+- **UNDO: GLO held + G4** takes back the last big change (DICE ALL, a sound diced, a clear, INIT, RECALL, a pattern or
+  project loaded); pressing it again goes forward (redo). G4 breathes when there is something to undo.
+- **Macros M1–M4** (LFO held; they stay latched when released until you press LFO again): every session starts with
+  two random routes per track towards what its sound has. With the macros open, **F3** rolls new routes, only on
+  the tracks that are playing; G3 clears them (LFO + SELECT rolls the track's LFO). They can be assigned by hand in MOD (SRC M1…M4) and are saved
+  with the project.
 
-## What's new in V10.8.72
+### Punch-in FX: effects you play and record
 
-- **SEQ EDIT** (SEQ held): select steps, pick an ACTION (STRETCH, SQUEEZE, REPEAT, NUDGE, TRANSP, INVERT, STUTTER, ARP,
-  MUTATE, GEN, RANDOM…) and OCT+ does it; F#5 undoes / redoes. It replaces the SEQ TOOLS key map.
-- **FX › OTT** on every track (a two-band compressor from JIANT BYTE: DEPTH, TIME, UP/DN, X-OVER); the generator puts
-  it on the electronic genres' drums, bass and sometimes the lead. Six new **DIST TYPE**s from JIANT BYTE's formulas:
-  RING, STEPS, XOR, WOB, SFOLD, SAT.
-- **RESOUND** (GLO + A4): new sounds for the whole song, the notes kept. **SAVE asks** before overwriting a part, and
-  GLO + G4 undoes it.
-- **HOME › MACROS** back (HOME + SELECT dices them), **LIFE STEREO** (was PUMP), **HOME › VISUAL** and **MENU › SAVER**,
-  **MATH WAVE SYNC** with a LOOP locked to the bar, **MENU › DISPLAY › PANEL** for the late-2026 units' screen.
-- The generator takes JIANT BYTE's song plans and per-section automation; less CPU; USB MIDI HOST takes more keyboards.
-- Before updating: projects from before V10.7 open in JIANT Studio (the FM-1 says OLD PROJECT: OPEN IN STUDIO), LIFE PUMP
-  opens as STEREO. Details and compatibility notes: [CHANGELOG.md](CHANGELOG.md).
+> *In the 0.9.1x line (installer: 0.9.17), not yet in 0.9.9-beta4a:* the sweeps, TAPE STOP, the performance macros and recorded FX lanes below (0.9.15-0.9.17).
+With FX held the keys become effects that act while hel…8050 tokens truncated…er a pattern of another
+  length they drift across the notes (polymeter, as the OP-Z's). The COMP page marks the lane and where it is.
+  Automatable. Costs nothing on the audio: a copy of the step once per step.
 
-## What's new in V10.8.23
+### Making a song (sections, TIMELINE, ARRANGE)
 
-- **V10.8.24:** the emulator talks to the web editor and JIANT Studio: edit the emulator from the editor, record its output, pick its MIDI input. Firmware as V10.8.23.
-- **V10.8.23:** screen mirror for the web editor / JIANT Studio (see the FM-1's screen live in the browser); MOD MATRIX shows routes with full names while you turn SRC/DEST (V10.8.22); the STEP FX hint no longer covers the steps.
+- **Sections**: make a loop, hold **SAVE** + **C4** to store it as section **A** (D4–F4: B–D; it works while playing
+  and goes to flash when you stop). Change it and store B, C, D. SAVE + F3–B3 plays a section on the next bar.
+- **TIMELINE** (V10.6o; SAVE opens on it at power-on): the song as blocks. **OCT+** adds a copy of the row picked;
+  KNOB 1 the row, KNOB 2 its section, KNOB 3 its bars, KNOB 4 the **VAR** of the ALGORITHM track (MUTE, THIN, FILL,
+  HALF, REV, SHIFT, OCT±, VAR 1–4); F3–D4 mute T1–T6 in the row, F4–B4 make the track play another section (**FROM**).
+  PLAY loops the row; PLAY again lets the song go on.
+- **PARTS** (V10.6o): the four parts as cards, OCT+ loops one, OCT− back to the song. **CLIPS** (V10.6s): six tracks ×
+  four parts, a cell launched on the next bar; with REC each launch becomes a row.
+- **ARRANGE** (SELECT right from TIMELINE, or SAVE + G5): KNOB 2 on **END** picks STOP,
+  x2–x8 or LOOP; KNOB 4 right stores a **scene** (mutes, macros) in the row.
+- **Play**: PLAY on ARRANGE plays the song from the top; elsewhere SAVE + D5 (SONG mode) first.
+  **OCT−** on a row asks **DELETE SONG ROW?** (OCT+ deletes). **SAVE + E5 (SONG REC)** writes the sections you play
+  live into the rows instead.
+- Step by step: [the manual, § 7](docs/MANUAL.md#your-first-song-step-by-step) ·
+  [el manual, § 7](docs/MANUAL.es.md#tu-primer-tema-paso-a-paso).
 
-## What's new in V10.8.21
+### EUCLID
 
-Song mode (JAM · TAKE · LOCK), live STEP FX, DRONE CLAY, track colours, macros as destinations, redesigned effects,
-MIXER, ENV, LFO, FOCUS, ARRANGE, GENERATOR, KEY and CHORD pages, the "Six threads" power-on and no more power-on click.
-Removed to make room: GLO › LIVE, STRETCH, MUTATE, the sequence dice, GLOBAL COMP, ENV › TRACKS (old projects still open).
+- **SEQ › EUCLID** (V10.6) writes the selected track's pattern as a euclidean rhythm, live; **MODES** (the next page)
+  adds to it.
+- **Drums**: LANE (KNOB 4) starts on **ALL**, where KNOB 1 **DENSITY** (1–8) writes a whole kit, with KNOB 2 STEPS and
+  KNOB 3 ROTATE. Pick a lane (BD SD CP CH OH TM RS CB) to change that sound alone. MODES: ACCENT, GHOST, RATCHET, VARY.
+- **Melodic**: KNOB 1 HITS (exactly that many notes), STEPS, ROTATE, KNOB 4 VARY; the notes stay in the SCL key, or in
+  the key the other tracks play (else a new one). MODES: MOTION, HARMONY, OCTAVE, SLIDE.
+- **VARY** (V10.16): above 0 the pattern is four turns of the cycle, A A' A'' B, each varied anew (HITS exact in
+  each); a melody answers its own motif.
+- **SEQ › MUTATE** (V10.16, the page after MODES): EVERY (OFF, 1–16 bars), AMOUNT, MODE (ORBIT round the anchor,
+  DRIFT walking on, PULSE mutation and anchor by turns), WHAT (GROOVE, RHYTHM, FEEL, ALL). It mutates on the bar while
+  playing; OCT+ mutates now, OCT− returns to the anchor (what you dialled).
+- **OCT+** a new variation, **OCT−** the one before; **GLO + G4** (or REC held alone and let go) undoes.
+- In one minute: [the manual](docs/MANUAL.md#euclid-and-modes-v106) ·
+  [el manual](docs/MANUAL.es.md#euclid-y-modes-v106).
 
-| | English | Español |
-| --- | --- | --- |
-| **What's new in V10.8.21** · **Lo nuevo** | [Read online](https://juanjiant-bit.github.io/JIANT/docs/guide/whats-new-v10.8.21.html) · [Download](https://github.com/juanjiant-bit/JIANT/raw/main/docs/guide/whats-new-v10.8.21.html) | [Ver online](https://juanjiant-bit.github.io/JIANT/docs/guide/whats-new-v10.8.21.es.html) · [Descargar](https://github.com/juanjiant-bit/JIANT/raw/main/docs/guide/whats-new-v10.8.21.es.html) |
-| **DRONE CLAY** · concept and guide · **concepto y guía** | [Read online](https://juanjiant-bit.github.io/JIANT/docs/guide/drone-clay.html) · [Download](https://github.com/juanjiant-bit/JIANT/raw/main/docs/guide/drone-clay.html) | [Ver online](https://juanjiant-bit.github.io/JIANT/docs/guide/drone-clay.es.html) · [Descargar](https://github.com/juanjiant-bit/JIANT/raw/main/docs/guide/drone-clay.es.html) |
-| **First steps** · **Primeros pasos** (for beginners · para empezar) | [Read](docs/FIRST-STEPS.md) | [Leer](docs/FIRST-STEPS.es.md) |
-| **MIDI guide** · **Guía MIDI** (keyboards, CCs, clock, a Circuit Tracks recipe · teclados, CC, clock, una receta con el Circuit Tracks) | [Read](docs/MIDI.md) | [Leer](docs/MIDI.es.md) |
-| **Full manual** · **Manual completo** (with the essential commands) | [Read online](https://juanjiant-bit.github.io/JIANT/docs/guide/manual.html) · [Download](https://github.com/juanjiant-bit/JIANT/raw/main/docs/guide/manual.html) | [Ver online](https://juanjiant-bit.github.io/JIANT/docs/guide/manual.es.html) · [Descargar](https://github.com/juanjiant-bit/JIANT/raw/main/docs/guide/manual.es.html) |
+### Bluetooth
 
-Each page is a single file: downloaded, it works offline. Also: the **[interactive manual](https://juanjiant-bit.github.io/JIANT/manual/)**,
-the manual in Markdown **[EN](docs/MANUAL.md) · [ES](docs/MANUAL.es.md)**, and the **[Changelog](#changelog)**.
-
-## Cheat sheets
-
-Two printable sheets with everything on the device. Click an image to open it full size, or download the PDF.
-
-| Controls | Sound · FX · Mod |
-| --- | --- |
-| [![JIANT FM cheat sheet: controls](docs/cheatsheet-controls.png)](docs/cheatsheet-controls.png) | [![JIANT FM cheat sheet: sound, effects and modulation](docs/cheatsheet-sound.png)](docs/cheatsheet-sound.png) |
-| Every knob and button, the layers with their key maps (FX, GLO, SAVE, EDIT, LFO, SCL, SEQ, REC), the combos and every page's four knobs. **[PDF](docs/cheatsheet-controls.pdf)** | The twelve engines' EDIT pages (STRING and ADD included), FILTER, VOICE, ENV, LFO, the MOD matrix, MSEQ, macros, the sequencer, scales and ARP, songs, and every effect: DIST, the SLICER bus, delay, the five reverbs, the master, TAPE and the 4-band EQ. **[PDF](docs/cheatsheet-sound.pdf)** |
-
-## Navigation
-
-Ten buttons, ten sections, and the same six rules in every one of them (0.9.2). The map shows every section, its
-groups (the tabs on the screen) and its pages in the order SELECT walks them, with the held layers and the combos.
-Click it to open it full size ([SVG](docs/navigation-map.svg), zoomable · [en español](docs/navigation-map.es.svg)).
-
-[![JIANT FM navigation map: every section, its groups and its pages in chain order, the six rules, the held layers and the combos](docs/navigation-map.png)](docs/navigation-map.svg)
-
-1. **SELECT walks the pages**: one chain per section, a page a detent, stopping at the first and the last.
-2. **The section's button: in, or on**: from elsewhere, the page you left there; inside, the first page of the next
-   group (round). FX › DLY 2 → REVERB; EDIT › FILTER → FOCUS.
-3. **PRESETS loads presets**: the track's sounds everywhere, the patterns in SEQ, the genre in GEN; never a page, a
-   track or a module.
-4. **KNOB 1 picks**: the step, the bar, the slot, the stage, the operator, the kit's sound. The track is always
-   **ALGORITHM**'s.
-5. **Hold = the layer**: a button held puts its shortcuts on the keys and knobs (SEQ + G5 CLR STEP, SAVE + C5 NAME,
-   GLO + G4 UNDO …). Held + SELECT: **HOME** GEN, **EDIT / LFO / FX** their dice, **GLO** the tempo,
-   **ENV / SCL / ARP / SAVE** walk their chain.
-6. **The screen says where**: on top the section's groups as tabs (a dot a page), at the foot
-   **SECTION · GROUP · page** and **n/N**: **FX · DELAY · DLY 2  6/16**.
-
-The whole chapter: [the manual, § 3](docs/MANUAL.md#3-pages-and-layers) ·
-[el manual, § 3](docs/MANUAL.es.md#3-páginas-y-capas). The map is generated from the firmware's own chain tables
-(`firmware/src/ui_lens.c`) by `tools/gen_nav_map.py`.
-
-## Coming soon
-
-- **PUNCH SEQ**: a punch-in sequencer (four rows, sixteen steps, on OCT+), replacing PUNCH LANE.
-- **DRONE CLAY keys**: play DRONE CLAY's gestures from the keys, with a card that says what each one does.
-
-> **New: JIANT FM beyond the FM-1 (preview).** The same firmware on the **Akai MPC Sample** (free, GPL-3.0, looking for
-> testers) and soon the **M-VAVE SMK-37**; the **plugins** (MPC standalones, VST3 / AU / LV2 / standalone) are **coming
-> soon, for sale**. On these bigger CPUs it adds a **SAMPLE** engine, a **GRAIN** engine and **DRUM-X with samples**.
-> **▶ [Try every device in the browser](https://juanjiant-bit.github.io/JIANT/emu/devices.html)** ·
-> **[Downloads (pre-release)](https://github.com/juanjiant-bit/JIANT/releases)** · **[How it works](https://github.com/juanjiant-bit/JIANT/blob/main/ports/README.md)**
->
-> | Device | Install | Emulator | Editor |
-> | --- | --- | --- | --- |
-> | **M-VAVE FM-1** | [Web installer](https://juanjiant-bit.github.io/JIANT/webapp/installer/) | [FM-1 emulator](https://juanjiant-bit.github.io/JIANT/emu/index.html) | [Web editor](https://juanjiant-bit.github.io/JIANT/webapp/editor/) |
-> | **M-VAVE SMK-37** | not yet: [build from source](https://github.com/juanjiant-bit/JIANT/blob/main/docs/SMK37.md) | [SMK-37 panel](https://juanjiant-bit.github.io/JIANT/emu/devices.html#smk37) | [Web editor](https://juanjiant-bit.github.io/JIANT/webapp/editor/) |
-> | **Akai MPC Sample** | [Download](https://github.com/juanjiant-bit/JIANT/releases) (the zip for the microSD card) · [how to install](https://github.com/juanjiant-bit/JIANT/blob/main/ports/mpc-sample/README.md) | [MPC panel](https://juanjiant-bit.github.io/JIANT/emu/devices.html#mpc) | coming |
-> | **Plugins** (MPC standalones, VST3 / AU / LV2 / standalone) | Coming soon, for sale | | |
-
-## Reporting a crash
-
-If the FM-1 crashes, the red screen stays **10 seconds** and names the core, the VEC, PC and SP, and the bus master
-that wrote or read where it should not. **Take a photo of it**, then power on and open **MENU › ABOUT**, which keeps
-the CRASH line until power-off. Report both, with the version you installed, on the JIANT Discord server
-(GitHub issues are closed).
-
-> 🫶 If you resonate with my work, consider supporting me on **[Ko-fi](https://ko-fi.com/juanjiant)** (in Argentina:
-> **[Cafecito](https://cafecito.app/juanjiant)**). Thanks for all the good energy, hope you enjoy this little beast ✨🎹
+- **MIDI by Bluetooth** (V10.13): MENU › SYSTEM › BLUETOOTH ON, connect from an app (**JIANT FM-1**): notes, CC, clock in;
+  MIDI OUT to the app. **PROX** (V10.14–V10.20): how close the **phone** is, as a modulation source (the BLUETOOTH row › OCT+:
+  phone away OCT− FAR, phone on the FM-1 OCT+ NEAR; then SRC PROX on a MOD slot). See the manual, § 14.
 
 ## Building and testing
 
@@ -318,261 +482,6 @@ same license.
 ## Changelog
 
 Every update is listed here, newest first. (Since 0.6.80 at the end of the page: what the synth does comes first.)
-
-### V10.8.72 — public (2026-11-28)
-- Everything since V10.8.48: SEQ EDIT, FX › OTT, DIST's formula TYPEs, RESOUND, SAVE's OVERWRITE? with its UNDO, HOME › MACROS, LIFE STEREO, HOME › VISUAL and SAVER, MATH WAVE SYNC, PANEL, the generator from JIANT BYTE, Studio's project library. Details: [CHANGELOG.md](CHANGELOG.md).
-
-### V10.8.49 – V10.8.71 — betas (2026-11-26 … 11-28)
-- See V10.8.72 above and [CHANGELOG.md](CHANGELOG.md).
-
-### V10.8.21 — public (2026-11-23)
-- Everything since V10.7.81: song mode (JAM, TAKE, LOCK, YOU), step components played and recorded on STEP FX, DRONE CLAY, the TRACK / ENGINE bar and track colours, macros as destinations, the redesigned FX / MIXER / ENV / LFO / FOCUS / ARRANGE / SCL screens, the boot and no click at power-on. Details: [CHANGELOG.md](CHANGELOG.md).
-
-### V10.8.2 – V10.8.20 — betas (2026-11-21 … 11-23)
-- See V10.8.21 above and [CHANGELOG.md](CHANGELOG.md).
-
-### V10.8.0 – V10.8.1 — betas (2026-11-21)
-- **The song mode redesigned** (JAM): each track its sequences A–D, chosen on SEQ › STEP's KNOB 1 (the cursor moves
-  with PRESETS) and switched alone when **CAMBIO** says (AT ONCE, 1/16, 1/8, 1/4, 1/2, BAR; CLIPS' KNOB 3), the
-  playhead kept; **REC** records the take a 16th exact, **LOCK** (CLIPS' KNOB 4) plays it round. TIMELINE and PARTS
-  are gone.
-
-### V10.7.81 — public (2026-11-21)
-- Everything since V10.7.58: DRUM-X MATH formulas and kits, MATH MORPH, the punch-in editor and the FX layer's named
-  cells, SCL › HARMONY, EUCLID ROLE, GENE's fused seeds and genres, FOCUS in heat, MENU › PRESETS SCROLL / MENU.
-  Details: [CHANGELOG.md](CHANGELOG.md).
-
-### V10.7.64 – V10.7.80 — betas (2026-11-20 … 11-21)
-- See V10.7.81 above and [CHANGELOG.md](CHANGELOG.md).
-
-### V10.7.63 — beta (2026-11-20)
-- **DRUM-X in 8 pages**: KIT (MORPH ATTACK TONE DECAY; ATTACK is FM ENV, TUNE off the panel), KIT 2 (NOISE BODY GLUE
-  GAIN), SOUND (PITCH DECAY LEVEL), SOUND 2 (NOISE COLOR PMOD; HANDS on the clap, SCRAPE on the guiro), SOUND 3 (WAVE,
-  FILTER LP / BP / HP / GUIRO with or without SNAP, P.ENV), SOUND 4 (SIDE SEND KEY MAP), CROSS MOD, FILTER (with IMAGE).
-  **BODY** replaces FOLD: the shell's resonator tuned to each sound. **GAIN** 0..+12 dB, clean. FEEDBACK and the bus BP
-  are gone from the sound; BUS, PLAY, LEVELS and STEREO from the panel; LAYER and TUNE kept where a kit has them.
-- **GENE**: DUBSTEP, SHOEGAZE, METALCORE; each genre its FX style (GRIT FUZZ GROWL METAL LOFI WARM).
-- **Chord sets** on SCL › CHORD: POP JAZZ SOUL DREAM QUART.
-- **SCENE's LEADER**: OFF, KEYS or a track (T1–T6) whose notes lead the roles; GEN out of SCENE.
-- **The song on HOME** (SONG: TIMELINE ARRANGE PARTS CLIPS); SAVE saves and loads.
-- GLO › SYSTEM shows the oscilloscope; KIT 4 gone (KEY MAP on SOUND 4).
-
-### V10.7.62 — beta (2026-11-19)
-- **LIFE** (HOME › LIFE): the tracks move each other (FILTER TIMBRE PUMP FX, a block late, ~1 % of the CPU).
-- RAMP's END: BACK, HOLD, PING. SEQ › STEP FX: OCT− clears the track's step components. FX + OCT+: **DICE**. The
-  matrix's STEP source is MSEQ.
-
-### V10.7.59 – V10.7.61 — betas (2026-11-19)
-- EDIT redesigned: the engine's pages by their names, its extras and UNISON on one MORE page; a knob's meaning in the
-  header (MENU › HELP); PRESETS a bar at a time on SEQ; IMAGE on PLAY and on a mono part.
-- FX › SENDS with DIST again; GLO LIVE one page, KEYS as RAILS; punch-ins REVERSE FREEZE TAPE STOP PITCH UP / DOWN
-  STRETCH; the FX layer's knobs the MACROS; step component FILL in LOCK's place.
-
-### V10.7.58 — public (2026-11-19)
-- STRING, WEST and VOICE (vowels) go to half rate when the CPU runs short, decided when a note starts; ROOM with MOD /
-  WIDE and CLOUD at 22 kHz. Details: [CHANGELOG.md](CHANGELOG.md).
-
-### V10.7.56 — public (2026-11-19)
-- Back on V10.7.23's base with WEST: no track takes another's notes; when the CPU runs short the voices go to half
-  rate instead of being cut; ROOM at 22 kHz. Details: [CHANGELOG.md](CHANGELOG.md).
-
-### V10.7.46 — public (2026-11-17)
-- Count nested input/USB time in the overload guard, voice admission, recovery and UI throttling, so the system does not reopen its CPU budget while the audio deadline remains under pressure.
-- Preserve core-1 mailbox ownership until a pending USB resampler completes; mixing uses the existing serial fallback when needed.
-- No generator recipe, preset or project-format change. [Tests and limitations](web/V46_AUDIO_AUDIT.md).
-
-### V10.7.45 — public (2026-11-17)
-- **LIFE out of the system for now** (the owner): it could crash and raised the CPU a lot for little audible change.
-  HOME has no LIFE page and nothing of it runs in the audio; a project that stored it opens as before. The A#4 punch-in
-  (was LIFE MAX) plays DLY ALL (layout 1), LPF (layout 2) or REV ALL (layout 3); a key set to LIFE MAX goes back to
-  its layout's effect. LIFE comes back reworked in a later beta.
-- **Steps copied and pasted with OCT** (a user, Eugen): step keys held + **OCT+** copy them (one, a range, the bar),
-  a held step + **OCT−** pastes there; the octave does not move. REC on a held step still pastes.
-- **A held step + SELECT walks the lock pages again** (0.9.12's): the pages its KNOB 1–4 lock, "LOCK · page".
-- Crash reports go to the JIANT Discord (GitHub issues are closed).
-
-### V10.7.44 — public (2026-11-17)
-- **Punch-in FX you choose** (Discord users): hold **FX**, hold a key and turn **SELECT**: any of today's effects,
-  MUTE T1–T6, LOCK, DEC−/DEC+, LPF/HPF or nothing. **Three layouts** on **FX + OCT+**, kept at power-off; the default
-  brings T1–T4 MUTE back, FREEZE on G4, REV ALL on D#4.
-- **FX FILTER snaps open:** a quick turn towards the centre (or across it) opens the filter at once.
-- **GLITCH as before V10.7.36** (ratchets, reverse, octaves, gates, skips, a milder crush), lighter on the CPU.
-- **DRUM-X voices:** EDIT › VOICES 2 › VOICES also limits a kit's voices (kick, snare and clap never cut).
-- **HOME › TRACKS lighter:** it redraws only what changes and slows down under a high load.
-
-### V10.7.43 — beta (2026-11-15)
-- **PRESETS as before V10.7.33** (the owner): turning **PRESETS** loads the next / previous sound of the track's
-  engine at once, round within the engine, its name shown, the page staying as it is; **EDIT + PRESETS** jumps to the
-  next / previous engine; a held note or the playing sequencer goes on in each sound. The list is still there:
-  **SAVE held + PRESETS** opens it over the page (or SAVE › PRESETS): every move loads the sound picked (lit), OCT+
-  closes, **OCT−** puts back the sounds the list found; UNDO brings back the sound before a browse.
-- **Clean releases** (the owner: "a little bitcrush in the releases"): the tails of DRUM-X hits and of plucks no longer
-  step down in a soft grain. The mix kept dropping its low bits (before the master, before each track's LEVEL, in
-  MASTER's product, in BALANCE's bands); now they are kept, and the master's 3 bits under 16-bit reach the 24-bit DAC.
-  A tail's step 3.6 → 1.3 dry and 1.1 → 0.35 in a project (tests/release_clean_test.c). Loud sounds are unchanged
-  (a few LSB). Renders: renders/v43-release (LEEME.txt).
-- **LIFE is one knob: the tracks FM each other.** HOME › LIFE KNOB 1 (0–100 %): each sounding track phase-modulates
-  the next in the ring (two tracks: a duet), at audio rate, on every engine (a kit moves, it is never moved); one pair up
-  to 50 %, two above. A logarithmic curve: subtle at the bottom (~1 % of the depth at 25), extreme noise at 100. LIFE
-  moves no pitch, filter or send and drives no parameter. Gone: REACH / X-FM / SWIM, each track's LIFE, the matrix's
-  LIFE and BEING sources and LIFE destination (a project with them loads fine, those routes off). LIFE 0 is bit for bit
-  the sound without LIFE.
-- **BALANCE removed** (FX › BALANCE). A project that stored it loads fine and ignores it.
-- **EROSION minimal**: two MODEs, **NOISE** (a random gliding at RATE, on the cutoff) and **METAL** (a sine at a RATIO of
-  the note, on the pitch, as FM); no DEST. The old SOFT / STEP / BREAK / DUST play as NOISE. At NOISE 0 it costs nothing.
-- **CPU**: CPU TEST 3075 → 2836 instructions a sample (−7.8 %; V10.7.23: 2864); CPU TEST on 6 tracks 2966. CLOUD's
-  grains read and aged in one pass (bit for bit). Renders: renders/v43-life, renders/v43-release (LEEME.txt).
-- **PANIC (PLAY held) silences the FX too** (a user: "all tracks muted and noise I can't stop"): besides every voice
-  and note, the reverb (CLOUD frozen at SIZE 100 % included), the delay (its loop at 100 % too) and the chorus are
-  cleared at once, and a held or latched punch-in (FREEZE …) is let go. Its message then shows the fresh start:
-  **EMPTY SONG: SAVE>TOOLS CLEAR**.
-- **Punch-in FX you choose** (Discord users): hold **FX**, hold a key and turn **SELECT**: that key plays the next /
-  previous effect (today's, plus the ones gone in V10.7.36: MUTE T1–T6, LOCK, DEC− / DEC+, LPF / HPF, or none). Three
-  layouts, **FX + OCT+** steps 1 → 2 → 3: 1 the new default (foalma: FREEZE on G4 where WOBBLE was, T1–T4 MUTE back on
-  F#3 G#3 A#3 C#4, REV ALL one key over on D#4, the rest as before), 2 V10.7.36's, 3 the one before V10.7.36 (LPF HPF,
-  DEC− DEC+, six mutes, G5 LOCK). Kept in the system settings (older settings: the defaults); the FX map shows each
-  key's effect. DEC and LPF / HPF are not written to the punch-in lane.
-- **FX › FILTER snaps open** (KNOB 1 with FX): a quick turn towards the centre, or one across it, opens the filter
-  fully at once (bypass) for a fast transition; a slow turn still steps.
-- **GLITCH as before V10.7.36** (the users: more musical): ratchets of a 1/16 or 1/32 (no 1/64), the 1/16 reversed,
-  an octave up or down, gates, CD skips and a milder crush, in the 2-bar groove of before; V10.7.36's ROLL and
-  tape-stop slivers are gone. Cheaper: no division a sample, the window's gain only on its edges.
-- **A kit's VOICES** (DRUM-X): EDIT › VOICES 2 › VOICES (KNOB 4, as on a synth) caps the kit's hits at 1–8 to cut
-  the load; AUTO (the default) is as before. KICK, SNARE and CLAP stay protected: the kit gives up its other hits
-  first. A project of V10.7.37–42 with an EROSION DEST loads AUTO.
-- **HOME › TRACKS lighter**: it was drawn every other frame while playing; now a lane's change (its playhead, its
-  level's band) draws it and only what changed goes to the screen; under a high audio load at most every 4th tick.
-  67 → 43 draws in 2 s playing (32 under load), a draw ~60 µs on the host.
-- Tests: GEN's CPU check (tests/gen_cpu.c) measures each piece against the FM-1's budget (the old CPU TEST, 3083
-  instructions a sample), not against today's cheaper CPU TEST (2836): it failed at 101.8 % only because CPU TEST got
-  lighter; now the heaviest of 116 pieces is at 93.9 % of the budget.
-
-### V10.7.42 (2026-11-15)
-- **CPU: silence back to half the cost of V10.7.23, the rest of the margin found** (docs/CPU_HISTORY.md). Every version
-  since V10.7.23 was measured: the +7.7 % of CPU TEST is all BALANCE, on since V10.7.33 (+3.3 %), and LIFE (+4.2 %); nothing runs
-  per sample for a feature that is off. Now a silent block skips the master (idle 326 → 181 instructions a sample, V10.7.23:
-  296). LIFE's followers are lighter, and FREEZE no longer divides every sample. The sound is bit for bit the same.
-- **FREEZE let go: the tracks back at the full rate.** Since V10.7.41 they stayed at half the rate after a FREEZE, until
-  the next punch-in.
-
-### V10.7.41 (2026-11-15)
-- **WEST with RES high no longer breaks on the peaks**: past RES ~43 the gate's input is lowered with its resonance
-  (x0.25 at 127), so its ring stays inside the gate's arithmetic (it wrapped around: a crack on every peak). Below RES 43
-  nothing changes; of the factory sounds only WIND, RAIN, HISS PAD, BONGO and RUBBER BASS (RES high) change.
-- **FREEZE lighter**: while it holds, the tracks under it (not heard) play at half the sample rate where they can.
-
-### V10.7.40 — beta (2026-11-15)
-- **FM6 never reaches a glitch**: under a heavy load the dearest part's held voices (FM6 first: it costs 60 % at half the
-  rate) go to half the sample rate as soon as the load stays past **75 %** (ECO: 55 %), no longer only after the guard
-  trips at 85 %; they come back at the full rate under 55 %. With a light load nothing changes: full quality.
-
-### V10.7.39 — beta (2026-11-15)
-- **A track's voices, set by hand**: EDIT › VOICES 2 is now **UNISON · VEL · IMAGE · VOICES**. **VOICES** (KNOB 4) caps
-  how many of the 8 shared voices a track may hold (AUTO, as before, or 1 to 8; POLY, DRONE and the UNISON stack), and
-  the page shows **ALL n/8**, every track's voices against the 8, so the whole system's polyphony is set on purpose
-  instead of overloading. Old projects open on AUTO.
-- **GEN keeps its songs within the FM-1's CPU**: at full ENERGY and amounts some pieces (two FM6 parts, the CLOUD reverb,
-  EXPLORE) cost up to 23 % more than SAVE › TOOLS › CPU TEST's song and glitched near 90 % CPU; GEN now estimates each
-  piece's cost as it makes it and, only when it is over, makes it again with FM6 on one track (then none) and SHIMR in
-  CLOUD's place, the steps and the mix as they were (TRACKS 4: ~2 % of the pieces at the default settings change, ~8 %
-  at full; `tests/gen_cpu.c` measures every genre against CPU TEST in `run_tests.sh`).
-- **MIDI BASE CH** (MENU › SYSTEM, 1–11, default 1): track *n* listens and sends on channel BASE + *n* − 1, so two
-  FM-1s share one MIDI bus (one on 1, the other on 7). Kept with the settings; older settings load as 1.
-- **Bluetooth MIDI hardened** after a crash report with a BLE keyboard: a dense packet of aftertouch, bend or a CC
-  (up to 240 messages in one) no longer overflows MIDI IN and drops every held note (poly pressure, which nothing
-  plays, is ignored; repeats of one controller keep their last value), and a Bluetooth link lost with notes held
-  lets them go. A VOICE track whose LANG changed mid-phrase no longer reads past its word template.
-
-### V10.7.38 — beta (2026-11-15)
-- **WEST drawn as its circuit** on EDIT: the two sine cores, the folder and the vactrol gate, each moving with its knob.
-- **FILTER 2 is now EROSION** on every synth, and **DRUM-X** has it too: its pages go from fifteen to **twelve** (the drum
-  VOICES page is gone). The kit's sound was reviewed: velocity brightens only the accents (above 100), and the kit's
-  DECAY ranges from a fifth to five times each sound's own.
-- **ALLOC is automatic**: VOICES 2 is now **UNISON · VEL · IMAGE**.
-- **MATH › RETRIG › TIME** (KNOB 2): **NOTE** (as before, each note restarts the formula's time) or a tempo rate,
-  1/1 to 1/32 and the triplets 1/4T 1/8T 1/16T, so the formula's slow time follows the transport across notes.
-- **PROX** (the Bluetooth proximity control): **SLEW** 0–100 % (how slowly it follows: 30 ms to 770 ms to reach 90 %) and
-  **SENS** 0–7 (up to ×4.5 around the middle), on KNOB 3 and KNOB 4 of its page.
-- **The emulator talks to the FM-1**: SEND TO FM-1, GET FROM FM-1, DOWNLOAD BACKUP and IMPORT BACKUP move the projects
-  between the emulator and the keyboard over USB MIDI.
-
-### V10.7.37 — beta (2026-11-15)
-- **WEST remade, with Buchla and Serge character.** Its low-pass gate is a **vactrol** model (an LED lighting a light-dependent resistor): a quick but not instant attack and a slow, nonlinear decay, fast at first then a long tail that lasts longer as it darkens, so a short strike rings like a struck bongo and long DECAYs sustain. The cores go from sine (Buchla) to triangle (Serge), folded smoothly; the presets revoiced.
-- **FREEZE holds the audio itself:** the last moment of the mix sustained as a seamless drone (overlapping crossfaded grains) while held, instead of freezing the reverb.
-
-### V10.7.36 — beta (2026-11-15)
-- **WEST COAST replaces NOISE** (engine 11, the same PROGRAM CHANGE numbers): a sine core, FM from a second sine, a **wavefolder** and a **low-pass gate** (filter and VCA on one vactrol-like envelope: a fast strike, a late close). EDIT 1 **FOLD · SYMM · MOD · RATIO**, EDIT 2 **GATE · DECAY · RES · DUST**. Velocity folds more and opens the gate. 20 presets (plucks, BONGO, MARIMBA, bells, GAMELAN, folded basses, leads, drones) and NOISE's eight remade with DUST at their old numbers. A project or user sound with NOISE opens as WEST in a DUST patch (NOISE's TRK, DRIFT and CRUSH have no match).
-- **FX punch-ins redesigned** (hold FX, press a key): **B3 REVERSE, C4 TAPE STOP, G4 WOBBLE, A4 DLY 1/16, G5 COMB; F#3 PITCH UP, G#3 PITCH DN, A#3 FREEZE, C#4 REV ALL, D#4 DLY ALL (full wet), F#4 RING, A#4 LIFE MAX**, and a new **GLITCH** (ratchets to 1/64, rolls, reverse, octave slices, dropouts, CD skips, crush bursts, tape-stop slivers, on a 4-bar phrase). The repeats, OCT±, 1/2 TEMPO, STUT, ATK+, ARP, RANDOM and LOOP 3/5/7 stay. Gone: the LPF/HPF keys (FX + KNOB 1 FILTER stays), MUTE T1–T6 (mute lives on GLO), the TRK ALL/SYN/DRM selector (the note effects act on every track), DEC−/DEC+, and the CLR AUTO key: the lane is cleared only with **REC + FX** or **FX + PRESETS, KNOB 4 CLEAR**.
-- **HOME:** LIFE · MACROS · **LIVE MIX** · TRACKS · TIMELINE · ARRANGE · PARTS · GEN. **HOME + SELECT on MACROS** dices the macros (elsewhere it opens GEN).
-- **SAVE:** TOOLS · PROJECTS · **PART SLOTS** · USER · PRESETS.
-- **EDIT held** draws no map: its knobs are MOMENTARY on the page you see, its keys work as before.
-- **MENU:** four large rows a page.
-- **REC and SAVE held:** only the keys that act, as large tiles, with a line saying what the layer is for.
-
-### V10.7.35 — beta (2026-11-14)
-- **SELECT on HOME › MACROS turns the page** like everywhere: SELECT alone reaches LIVE MIX. The macros' dice: **HOME + SELECT on MACROS** (elsewhere HOME + SELECT opens GEN, as before).
-- **EDIT, the sound first:** EDIT 1 · EDIT 2 · the engine's page (MORPH, ROTOR, WORDS…) · FILTER · FILTER 2 · **TONE** · VOICES · VOICES 2 · AUTO KNOBS last. TONE gathers what had a page of one or two knobs: **KEY TRK** (was FILTER 3's KEY: how much the filter follows the note), **CRUSH**, **LIFE**. FM6: its operators before the filter. A kit and EXT keep CRUSH and LIFE on VOICES 3.
-- **LIFE past 25 % keeps growing, up to x4 at 100 %:** the tracks' pull on each other's filter, pitch (a sag up to ~2 semitones) and sends, each voice's wander, bloom and breath. LIFE 0 and 25 sound as before.
-- **PRESETS' list** in larger letters (fewer names a screen).
-
-### V10.7.34 — beta (2026-11-14), with V10.7.33
-- **HOME › LIFE**, HOME's first page: every voice breathes on its own (a few cents, its filter, its level), a held note has an arc, and the tracks move each other before the effects (a kit ducks the others' filters, a pad opens them, at the top of PITCH a cross-FM between tracks). **KNOB 1 LIFE** (0: the still synth, exactly as before), **2 FILTER**, **3 PITCH**, **4 FX**. The screen: one being per track, a line from each track to the one it moves. On by default (25 %).
-- Each track's own LIFE: **EDIT › VOICES 3, KNOB 2**. In the MOD matrix: sources **LIFE** and **BEING**, destination **LIFE**.
-- **HOME › TRACKS**, after MACROS: every track as a lane (its pattern in the notes' heat, the playheads, a glow as it sounds). **KNOB 1** the track, **2–4** LEVEL PAN REV; **GLO + black key** mutes, **GLO + white key** held solos.
-- HOME's order: **LIFE · MACROS · TRACKS · TIMELINE · ARRANGE · PARTS · LIVE MIX · GEN**. Power-on still opens on MACROS.
-- **DRONE** (EDIT › VOICES, POLY = DRONE): notes keep sounding after the key; the same note again lets it go, MUTE lets them all go, the held notes' keys stay lit. ARP's HOLD is the arp's only (the old key latch opens as DRONE).
-- **VOICE sings phonemes:** the editor turns lyrics into phonemes (English from a dictionary in the editor, Spanish by rule); the device keeps no dictionary. Each language its vowels.
-- **BALANCE** (the master's dynamic EQ) and **DIST NOISE** back. **CRUSH** has its own page: EDIT › VOICES 3, DIST on or off.
-- **UI:** PRESETS opens a list on its first turn (knobs: track, engine, favourites, user); SEQ + PRESETS moves the step; BPM on MACROS (HOME + PRESETS anywhere); global SWING on MIXER; **HELP** with HOME + OCT+ (a line saying what the page's keys do); SELECT on MACROS rolls the macros' dice (V10.7.35: it turns the page); FOCUS is **AUTO KNOBS**; pages renamed (EDIT's PLAY is VOICES, SCOPE is LIVE MIX).
-- **FX automation is said as it records:** holding an FX with REC armed and playing shows **REC FX AUTOM — REC+FX: CLEAR** (REC + FX clears the FX automation and the punch-in lane; FX + PRESETS, KNOB 4, the lane alone). (A tester's request.)
-
-### V10.7.32 — beta (2026-11-14)
-- **HOME is the song.** HOME's pages: MACROS, TIMELINE, ARRANGE, PARTS, SCOPE, GENE. The song left SAVE.
-- **PARTS is one grid** (PARTS and CLIPS together): tracks by parts A–D. A column's head plays the whole part (OCT+ loops it, OCT− plays the song from it); a cell plays that track only (OCT− stops the track). REC is SONG REC.
-- **SAVE only saves and loads:** TOOLS · PROJECTS · USER · PRESETS · PART SLOTS (last).
-- **LOCKS** (was AUTOMATION and AUTO LIST): on top whether they play and how many; below every record, marked **LOCK** (a step held and a knob turned) or **REC** (recorded with REC), edited as before.
-- **Punch-in where you play it:** hold FX and the recorded lane runs along the bottom with its playhead; the layer switches its knobs to LEN · RES · CLEAR. The held layer's footer says **FX KNOBS** (was MACROS). FX > PUNCH IN left the FX chain.
-- **Gone:** GLO > KEY SPLIT, ENV > STAGE and ENV > TRACKS (projects that used them still load).
-- **FX > SENDS** draws DIST's bar again beside CHOR, DLY and REV.
-- Still out for room: the master BALANCE and DIST NOISE.
-
-### V10.7.31 — beta (2026-11-14)
-- **FILTER 2 modulates, it never replaces.** NOISE is the depth (0: the sound untouched; 100: the cutoff about ±3.5 octaves). MODE is the movement: **SOFT** glides, **STEP** jumps, **METAL** moves the cutoff at audio rate in tune with the note (RATE becomes RATIO: x0.5 .. x4 and the bell ratios x1.41, x2.76), **BREAK** jumps in time (RATE becomes DIV: 1/8 .. 1/32), **DUST** sparks. **DEST** sends it to the filter, the pitch or both (FILT · F75 · MIX · P75 · PITCH; on PITCH, METAL is an FM in tune). **KEY** moved to its own page, FILTER 3.
-- **F.NOISE**, the same modulator as a MOD matrix source, with its own amount (it runs even with NOISE at 0): send it to PITCH or anywhere.
-- **LP24 with more power** when DRIVE is up: up to x6 into the clip, the level kept when you close the filter or raise RES, and it self-oscillates near the top of RES while the part plays. At DRIVE 0 it is the LP24 it was.
-- V10.7.30 projects that used METAL, BREAK or DUST load with the same values and sound different (they modulate now).
-
-### V10.7.30 — beta (2026-11-13)
-- **Filters: one LP24 with range.** MS20 is gone: projects that used it open with LP24 set as close as it gets. LP24 gains **DRIVE** (clean to aggressive). A new **FILTER 2** page: **KEY** (keyboard tracking), a **noise modulator** on the cutoff (from grit to broken) and **textures** (metallic, broken, noise).
-- **Distortions fixed.** **CRUSH** no longer leaves a pedal note at its reduction rate (the rate jitters, a smoother hold). **FOLD** folds smoothly and progressively instead of harshly. **AMP** loses its boxy mid peak.
-- **GEN uses more of the synth**: per section and genre, the sequencer's own tools (ramps, stutters and conditions on fills, automation into drops, FX throws at phrase ends, chord stabs where the genre has them), and the chords leave room for the bass and lead.
-- **GLOBAL opens on MIXER**: KEYS and RAILS are gone (the DJ FILTER is on HOME > SCOPE). A TRACKS page on HOME comes in a later beta.
-- Not in this image (built, back in the next beta when there is room): the master **BALANCE** and DIST **NOISE**.
-
-### V10.7.29 — beta (2026-11-13)
-- **STRING FEEDBACK: GAIN is the amount.** The feedback holds from GAIN 1 (it used to need ~64), louder and stronger the higher, up to +6 dB past 64, with a soft limiter after the amp's cab so no bloom spikes. The same in the lows and the highs: within ~2 dB from C2 to C7 (C6 and up used to die). FEEDBACK, SHOEGAZE, SQUEAL and EBOW sustain at their own GAIN now.
-- **GEN: darker drums.** Every throw's drum TONE starts 13 lower (a third of the seeds 25 lower), where you used to turn it down by hand.
-
-### V10.7.28 — beta (2026-11-13)
-- **GEN FORM PARTS: a structure per seed too.** PARTS still gave one fixed plan; it now throws its structure from the same templates as SONG (by the genre's family, optional sections, ENERGY), every row at half its length for a shorter piece.
-
-### V10.7.27 — beta (2026-11-13)
-- **STRING: the electric guitar into an amp.** FDBK is now a picked string, a pickup, a tube that sags on loud notes and a speaker cab, its feedback held at its level (it never runs away). GAIN is how close you stand to the amp, SPEAKR the harmonic it blooms into (the note, its octave, its twelfth), BLOOM the swell, DIST the tube's drive. In FEEDBACK the mod wheel walks you toward the amp. Letting go mutes the string (palm mutes); in LEGATO hammer-ons, pull-offs and bends keep the feedback in tune.
-- **STRING: a real bow.** BOW grips the string and lets it slip, in tune from C2 to C7, with a little rosin and a body that follows the register (violin high, cello low). New presets **VIOLIN, VIOLA, CELLO** (aftertouch the bow's pressure, mod wheel the vibrato); BOWED plays all three by register. PROGRAM CHANGE keeps its numbers.
-
-### V10.7.26 — beta (2026-11-13)
-- **GEN FORM SONG: a structure per seed.** It used to be one fixed plan for every genre. Now each seed picks from templates of the genre's family (club: classic, DJ, drop after drop, groove; song: verse, pre-chorus, chorus, bridge; hip hop: hook and verse; arc: ambient, IDM, kraut; FUGA), with optional sections (a second break and drop, a bridge, a last chorus again, an intro without the kick) and lengths of 4 to 32 bars; ENERGY gives longer drops and more of them, or longer intros and breaks; every song 2–5 minutes. The same seed still makes the same song; LOOP, PARTS and MY LOOP unchanged.
-
-### V10.7.25 — beta (2026-11-13)
-- **VOICE like a singer**, after a real voice measured: pitch that is never still, notes that enter slightly off and settle, legato landings with a small overshoot, vibrato (~5.6 Hz) only on long notes and growing in, notes that swell and fade, phrases that fall, creaky phrase ends.
-- **Consonants**: N, M, Ñ a quiet nasal murmur; Spanish R a tap and RR a trill; English r a dark glide.
-- **Fix**: a MONO VOICE note retriggered by the sequencer (GATE 127, ties) lost a syllable; it sings each one now.
-
-### V10.7.24 — beta (2026-11-13)
-- **HOME is two pages, then GENE**: **MACROS** (M1–M4 over the six beings; a turned macro shows where it goes) and **SCOPE** (the scope big, and four knobs on the whole mix: **FILTER** the DJ filter, **SPACE** the delay's mix and the reverb's size together, **DRIVE** the master's clipper, **DUCK** the kick's pumping). ECO, BEING and ROUTES are gone; the sound's knobs are on EDIT.
-- **VOICE sings on the step**: with the sequencer the consonants start early so the vowel lands on the step (no negative MICRO needed: set it back to 0 on old VOICE steps); live keys and MIDI squeeze the consonants so the vowel comes within ~10–20 ms. Smoother formant glides and syllable joins (a click after a burst fixed), a source that follows the level (breathier when soft), a small pitch scoop into each syllable, a smooth fry at phrase ends.
-- **FX › SENDS** is DIST · CHORUS · DLY · REV again; FX › DIST is TYPE · TONE.
-- **White text everywhere**: every label, name, crumb, tab, hint, menu and list row is white (the palette's TEXT) for the most contrast; grey is kept only where it means a state (empty, off, unavailable, muted).
 
 ### V10.7.23 — beta (2026-11-13)
 - **Cards outlined, no grey box**: every knob card sits on the background, its shape drawn as a thin line in its value's colour (the knob just turned: 2 px); labels in grey.

@@ -3,9 +3,10 @@
  * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* The reverb bus's two models (src/fx.c: REVERB TYPE, G_RTYPE) on the Mac, through hostsim.c as regress.c.
  *   build/host/reverb_test [DEMODIR]          (run_tests.sh: build/fx_demo)
- * 1. ROOM bit-identical: fx_buses against a copy of the buses as they were before SPRING (chorus, delay and the
- *    4-comb room in one loop), on noise sends with SIZE / DAMP / the delay and chorus settings changing, sample
- *    for sample. (The goldens of regress.c, all rendered with ROOM, say the same for the whole mix.)
+ * 1. ROOM bit-identical: fx_buses against a copy of the buses written out plainly (chorus, delay and the room in one
+ *    loop: V10.7.17's 4-line network, before it the 4 combs), on noise sends with SIZE / DAMP / the delay and chorus
+ *    settings changing, sample for sample. (The goldens of regress.c, most rendered with ROOM, say the same for the
+ *    whole mix.)
  * 2. SPRING decay: the impulse response's RT60 (Schroeder integral, -5 .. -35 dB) rises with SIZE, within
  *    0.15 .. 1 s at SIZE 0 and 2 .. 6 s at 127.
  * 3. SPRING dispersion: the group delay of the first arrival rises with frequency (1 .. 5 kHz, each band later
@@ -26,6 +27,11 @@
  *    and of the whole bus stage (fx_buses), with the device estimate (1.7 % per 100, drum_test's ratio).
  * 8. (JIANT 0.3) the GRAIN delay's PITCH (an octave up / down) and SPRY (bounded with feedback), the reverb's FILT
  *    and WIDE, MOD's depth (~5.7 ms), DUCK's depth and hold.
+ * 9. PRE: a plain delay at the full rate, no alias (src/fx.c: the half-rate line folded the send's highs down).
+ * 10. (V10.7.17) ROOM smooth: its impulse response's echo density (normalised, Abel & Huang: 1 a Gaussian tail; the
+ *    combs gave ~0.57) at least 0.85 over 0.1 .. 0.5 s; its decay (T30) within 12 % of the combs' at SIZE 0 .. 115;
+ *    and the tail's end clean: after bursts of noise, a low and a high sine (SIZE 0 .. 127, DAMP 0 .. 127) every line
+ *    and state exactly 0 within 28 s (no DC left by the roundings, no limit cycle: no buzz).
  * Demos (WAV) into DEMODIR: a drum pattern and a pluck through SPRING, the drums through ROOM to compare. */
 #define main hostsim_main
 #include "hostsim.c"
@@ -60,13 +66,14 @@ static int32_t noise(int32_t amp)
 }
 
 /* ------------------------------------------------- the buses before SPRING --- */
-static int16_t ref_dly[DLY_LEN], ref_cho[CHO_LEN], ref_comb[1116 + 1188 + 1277 + 1356], ref_ap[556 + 441];
+static int16_t ref_dly[DLY_LEN], ref_cho[CHO_LEN], ref_ring[4096], ref_ap[1024];
 static struct {
     uint32_t dly_w, cho_w, cho_ph;
     int32_t dly_lp, dly_hp, wm;          /* (0.6.86) the loop's low cut; the tape's drift (Q8) */
     uint32_t wph, fph;
-    uint16_t comb_i[4], ap_i[2];
-    int32_t comb_lp[4];
+    uint32_t w;                          /* (V10.7.17) ROOM: the ring's write count */
+    int32_t comb_lp[4], rprev, rnext;    /* (V10.7.56: ROOM at half the rate, its last output and the next) */
+    uint32_t ph; int32_t f, m[4], hp; uint16_t t[4];   /* (V10.8.81) ROOM: the noise, SIZE's room, the lines' offsets, the send's low cut */
     uint32_t dl_now, dl_old, dl_xf;      /* (0.6.81) TIME's crossfade; DEPTH and MIX gliding (fx.c) */
     int32_t cd, dm;
 } rf;
@@ -88,6 +95,24 @@ static void ref_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_
     int32_t dcd = fx_glide(rf.cd, cdepth, n), ddm = fx_glide(rf.dm, dmix, n);
     if (!rf.dl_now) { rf.dl_now = dl; rf.cd = cdepth; rf.dm = dmix; }   /* (the first block: fx.primed) */
     if (!rf.dl_xf && dl != rf.dl_now) { rf.dl_old = rf.dl_now; rf.dl_now = dl; rf.dl_xf = DXF_LEN; }
+    int32_t cr[3], cdr[3] = {0, 0, 0};                          /* (0.9.9-snd2: the chorus's LFO a segment, fx.c) */
+    uint32_t clg = song.g[G_CRATE] < 64 ? 6u : song.g[G_CRATE] < 96 ? 4u : song.g[G_CRATE] < 120 ? 3u : 2u;
+    cho_lfo(rf.cho_ph, rf.cd, cr);
+    /* (V10.8.81) ROOM's block: SIZE's room glided (a step a block), the lines' ends B and output taps M, each line's
+     * offset towards its noise's target (a new one now and then: a random number under RATE's share) */
+    static const uint32_t BF[4] = {919, 1916, 2977, 4080}, TAP[4] = {0x69, 0x6B, 0x4A, 0x8D};
+    uint32_t B[4], M[4];
+    int32_t m1[4], dm[4], depth = 1024 + song.g[G_RMOD] * song.g[G_RMOD] / 2, f = 128 + song.g[G_RSIZE];
+    rf.f = rf.f < 128 ? f : rf.f + (f > rf.f) - (f < rf.f);
+    for (k = 0; k < 4u; k++) {
+        uint32_t b0 = k ? B[k - 1u] : 0u;
+        B[k] = BF[k] * (uint32_t)rf.f / 256u;
+        M[k] = b0 + (B[k] - b0) * TAP[k] / 256u;
+        rf.ph = rf.ph * 1664525u + 1013904223u;
+        if ((rf.ph >> 24) < 2u + (uint32_t)song.g[G_RRATE] / 4u) rf.t[k] = (uint16_t)(((rf.ph >> 8) & 0xFFFFu) * (uint32_t)depth >> 16);
+        m1[k] = rf.m[k] + (int32_t)floor((rf.t[k] - rf.m[k]) / 32.0);
+        dm[k] = (m1[k] - rf.m[k]) / (int32_t)(CTL / 2u);
+    }
     for (i = 0; i < n; i++) {
         int32_t y = 0, x, r, a;
         rf.cd += dcd; rf.dm += ddm;
@@ -95,7 +120,13 @@ static void ref_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_
         rf.cho_ph += cinc;
         {                                                       /* (0.5.1: the chorus is the ensemble, its middle) */
             int32_t sd;
-            y += cho_ens(ref_cho, rf.cho_w, rf.cho_ph, rf.cd, &sd);
+            if (!(i & ((1u << clg) - 1u))) {
+                int32_t ce[3];
+                cho_lfo(rf.cho_ph - cinc + (cinc << clg), rf.cd - dcd + dcd * (1 << clg), ce);
+                for (k = 0; k < 3u; k++) cdr[k] = (ce[k] - cr[k]) >> clg;
+            }
+            for (k = 0; k < 3u; k++) cr[k] += cdr[k];
+            y += cho_ens(ref_cho, rf.cho_w, cr, &sd, 21845);
             (void)r;
         }
         rf.cho_w++;
@@ -111,33 +142,49 @@ static void ref_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_
         ref_dly[rf.dly_w & (DLY_LEN - 1u)] = (int16_t)dly_sat((dly_in[i] >> 1) + mulq15(clamp(x - ((rf.dly_hp + 128) >> 8), -32767, 32767), fb));
         rf.dly_w++;
         y += mulq15(x << 1, rf.dm);
-        a = 0;
-        {
-            int16_t *c = ref_comb;
-            int32_t in = mulq15(rev_in[i], 2580);
-            for (k = 0; k < 4u; k++) {
-                int32_t o = c[rf.comb_i[k]];
-                rf.comb_lp[k] = o + mulq15(rf.comb_lp[k] - o, 32767 - damp);
-                c[rf.comb_i[k]] = (int16_t)clamp(in + mulq15(rf.comb_lp[k], size), -32768, 32767);
-                if (++rf.comb_i[k] >= REV_COMB[k])
-                    rf.comb_i[k] = 0;
-                a += o;
-                c += REV_COMB[k];
+        if (!(i & 1u)) {   /* (V10.7.56) ROOM at half the rate, (V10.8.81) its one kernel: the send through two allpasses
+                            * (142, 114: the diffusion), the 4-line network SIZE's room long, each line read its offset
+                            * nearer (between two samples), DAMP's pole squared; out the even lines against the odd ones
+                            * and two taps inside the lines; the pair's last sample its output, the first the mean with
+                            * the one before (fx.c rev_room), written out here as plainly as it reads */
+            int32_t in = ((rev_in[i] + rev_in[i + 1u]) * 870 + 16384) >> 15, l[4], s = 0, g = (32768 - (((32768 - size) * 28500) >> 15)) >> 1;
+            int32_t dk = song.g[G_RDAMP] * 166, o0, o1, yv;
+            dk = (dk * dk + 16384) >> 15;
+            in -= (int32_t)floor((rf.hp + 128) / 256.0);       /* (V10.8.81: the send's lows out) */
+            rf.hp += in * 4;
+            rf.w--;
+            o0 = ref_ap[(rf.w + 142u) & 255u];
+            o1 = ref_ap[rf.w & 255u];
+            ref_ap[rf.w & 255u] = (int16_t)clamp(in + o0 / 2, -32768, 32767);
+            yv = o0 - in;
+            ref_ap[(rf.w + 142u) & 255u] = (int16_t)clamp(yv + o1 / 2, -32768, 32767);
+            in = o1 - yv;
+            for (k = 0; k < 4u; k++) {                          /* each line's oldest sample, its offset nearer */
+                uint32_t j0;
+                int32_t o, d, ra, rb;
+                rf.m[k] += dm[k];
+                j0 = rf.w + B[k] - ((uint32_t)rf.m[k] >> 8);
+                ra = ref_ring[j0 & 4095u];
+                rb = ref_ring[(j0 - 1u) & 4095u];
+                o = ra + (int32_t)floor((rb - ra) * (rf.m[k] & 255) / 256.0);
+                d = rf.comb_lp[k] - o;                           /* (its damping: rounded; within 1, o) */
+                l[k] = rf.comb_lp[k] = abs(d) <= 1 ? o : o + (int32_t)floor(d * (double)dk / 32768.0 + 0.5);
+                s += l[k];
             }
-            c = ref_ap;
-            for (k = 0; k < 2u; k++) {
-                int32_t o = c[rf.ap_i[k]];
-                int32_t v = a + (o >> 1);
-                c[rf.ap_i[k]] = (int16_t)clamp(v, -32768, 32767);
-                a = o - a;
-                if (++rf.ap_i[k] >= REV_AP[k])
-                    rf.ap_i[k] = 0;
-                c += REV_AP[k];
+            for (k = 0; k < 4u; k++) {                          /* the Householder mix, SIZE's gain (rounded), the send */
+                int32_t v = (int32_t)floor((double)(2 * l[k] - s) * g / 32768.0 + 0.5) + (k & 1u ? -in : in);
+                ref_ring[(rf.w + (k ? B[k - 1u] : 0u)) & 4095u] = (int16_t)clamp(v, -32768, 32767);
             }
+            a = l[0] - l[1] + l[2] - l[3] + ref_ring[(rf.w + M[0]) & 4095u] - ref_ring[(rf.w + M[2]) & 4095u];
+            rf.rnext = a;
+            a = (rf.rprev + a) / 2;                             /* (towards zero) */
+        } else {
+            a = rf.rprev = rf.rnext;
         }
         y += a;
         wet[i] = y;
     }
+    for (k = 0; k < 4u; k++) rf.m[k] = m1[k];
 }
 
 static void test_room_identical(void)
@@ -145,6 +192,10 @@ static void test_room_identical(void)
     static int32_t c[CTL], d[CTL], r[CTL], w0[CTL], w1[CTL];
     uint32_t b, i, diff = 0, nb = 30u * FS / CTL;
     host_tracks_init();
+    rf.ph = fx.rm_ph;                                           /* (V10.8.81: ROOM's noise from where the bus's is) */
+    for (i = 0; i < 4u; i++) { rf.m[i] = fx.rm_m[i]; rf.t[i] = fx.rm_t[i]; }
+    rf.f = fx.rv_f;
+    rf.hp = fx.rv_hp;
     for (b = 0; b < nb; b++) {
         if (b % 700u == 0u) {                                   /* the settings move now and then */
             song.g[G_RSIZE] = (int16_t)((uint32_t)noise(1 << 30) % 128u);
@@ -165,7 +216,7 @@ static void test_room_identical(void)
             diff += w0[i] != w1[i];
         }
     }
-    check("ROOM: the buses bit for bit as before SPRING (30 s of noise sends, settings changing)", !diff && !fx.rtype);
+    check("ROOM: the buses bit for bit as the reference (V10.8.81's network; 30 s of noise sends, settings changing)", !diff && !fx.rtype);
 }
 
 /* ------------------------------------------------------------- SPRING --- */
@@ -197,7 +248,7 @@ static void spring_run(const int32_t *x, uint32_t len, uint32_t n)
 }
 static double rt60(const int32_t *h, uint32_t n)       /* Schroeder: -5 .. -35 dB, x2 */
 {
-    static double e[IRN];
+    static double e[30u * FS];
     double s = 0, t5 = -1, t35 = -1;
     uint32_t i;
     for (i = n; i-- > 0;) {
@@ -298,7 +349,7 @@ static void test_spring(void)
                 if (m)
                     rev_spring(in, o, CTL);
                 else
-                    rev_room(in, o, CTL);
+                    rev_room(in, o, CTL, 0);
                 for (i = 0; i < CTL; i++)
                     *(m ? &es : &er) += (double)o[i] * o[i];
             }
@@ -408,11 +459,11 @@ static void test_dly_feedback(void)
         song.g[G_DPING] = 1; song.g[G_DTYPE] = 0; song.g[G_WIDTH] = 0;
         dl = delay_samples();
         for (b = 0; b < 9u * dl / CTL; b++) {
-            for (i = 0; i < CTL; i++) { c[i] = r[i] = 0; d[i] = b * CTL + i < 64u ? 40000 : 0; fx_sl[i] = fx_sr[i] = 0; }
+            for (i = 0; i < CTL; i++) { c[i] = r[i] = 0; d[i] = b * CTL + i < 64u ? 40000 : 0; fx_sl[i] = 0; }
             fx_buses(c, d, r, w, CTL);
             for (i = 0; i < CTL; i++) {
                 uint32_t t = b * CTL + i;
-                int32_t L = w[i] + fx_sl[i], R = w[i] + fx_sr[i];
+                int32_t L = w[i] + fx_sl[i], R = w[i] - fx_sl[i];
                 k = (t + dl / 2u) / dl;                 /* (repeat k, around k * TIME) */
                 if (k > 0u && k < 8u) { if (abs(L) > sl[k]) sl[k] = abs(L); if (abs(R) > sr[k]) sr[k] = abs(R); }
             }
@@ -559,7 +610,7 @@ static double cost_of(int what)              /* 0 rev_room, 1 rev_spring, 2 fx_b
         else if (what)
             rev_spring(r, w, CTL);
         else
-            rev_room(r, w, CTL);
+            rev_room(r, w, CTL, 0);
     }
     return i0 ? (double)(instr_now() - i0) / (nb * CTL) : 0;
 }
@@ -640,11 +691,11 @@ static void jrun(int32_t (*d)(uint32_t), int32_t (*r)(uint32_t), uint32_t n, dou
             c[i] = 0;
             dd[i] = d ? d(t + i) : 0;
             rr[i] = r ? r(t + i) : 0;
-            fx_sl[i] = fx_sr[i] = 0;
+            fx_sl[i] = 0;
         }
         fx_buses(c, dd, rr, jw + t, CTL);
         for (i = 0; i < CTL; i++)
-            *side += (double)(fx_sl[i] - fx_sr[i]) * (fx_sl[i] - fx_sr[i]);
+            *side += 4.0 * fx_sl[i] * fx_sl[i];
     }
 }
 static int32_t sine500(uint32_t t) { return (int32_t)(40000.0 * sin(2.0 * M_PI * 500.0 * t / FS)); }
@@ -722,7 +773,7 @@ static void test_jiant(void)
         song.g[G_DMIX] = 0;
         song.g[G_RWIDE] = 0;
         jrun(0, burst, FS, &side);
-        check("reverb WIDE: ROOM 127 a side (left and right apart), 0 none", sd > band_e(0, FS) * 0.05 && side == 0);
+        check("reverb WIDE: ROOM a side always (V10.8.81), 127 more of it", side > band_e(0, FS) * 0.02 && sd > side * 1.5);
     }
     jreset();
     song.g[G_DMIX] = 0;
@@ -731,22 +782,23 @@ static void test_jiant(void)
     song.g[G_RWIDE] = 127;
     jrun(0, burst, FS, &side);
     check("reverb WIDE: SPRING 127 a side too", side > 0);
-    /* MOD: the combs' read offsets swing up to ~5.7 ms at 127 (0.25 .. 1.3 ms before 0.3), no step between samples */
+    /* (V10.8.81) ROOM's DIFF (G_RMOD): the lines' noise swings ~4 samples at half the rate at 0 (always: the diffusion),
+     * ~35 at 127 */
     {
         uint32_t b, mx[2] = {0, 0}, kk;
         for (kk = 0; kk < 2u; kk++) {
             jreset();
             song.g[G_DMIX] = 0;
-            song.g[G_RMOD] = (int16_t)(kk ? 127 : 16);
+            song.g[G_RMOD] = (int16_t)(kk ? 127 : 0);
             song.g[G_RRATE] = 127;
             for (b = 0; b < 4u * FS / CTL; b++) {
-                static int32_t z[CTL], w[CTL];
-                rev_room_mod(z, w, CTL, 0);
+                room_clock(CTL);
                 mx[kk] = (uint32_t)fx.rm_m[0] > mx[kk] ? (uint32_t)fx.rm_m[0] : mx[kk];
             }
         }
-        printf("reverb:   (MOD: the offset's swing 16: %u, 127: %u samples)\n", mx[0] >> 8, mx[1] >> 8);
-        check("reverb MOD: 127 swings the combs ~5.7 ms (240 samples or more), 16 a few", mx[1] >> 8 >= 240u && mx[0] >> 8 < 8u);
+        printf("reverb:   (DIFF: the offset's swing 0: %u, 127: %u samples at half the rate)\n", mx[0] >> 8, mx[1] >> 8);
+        check("reverb DIFF: 0 swings the lines a few samples (2 .. 4 at 22 kHz), 127 25 or more",
+              mx[1] >> 8 >= 25u && mx[0] >> 8 >= 2u && mx[0] >> 8 <= 4u);
     }
     /* DUCK 100: the gain down past -26 dB within 3 ms, held there at 20 ms, back up after the release */
     {
@@ -758,13 +810,13 @@ static void test_jiant(void)
         duck_env = 0;
         duck_g1 = 32767;
         duck_hit = 1;
-        for (b = 0; b < 4u; b++)
+        for (b = 0; b < 4u * 32u / CTL; b++)             /* (the moments in blocks of 32: 3 ms, 20 ms, 0.4 s) */
             duck_block();
         g3 = duck_g1;
-        for (; b < 28u; b++)
+        for (; b < 28u * 32u / CTL; b++)
             duck_block();
         g20 = duck_g1;
-        for (; b < 600u; b++)
+        for (; b < 600u * 32u / CTL; b++)
             duck_block();
         gend = duck_g1;
         check("DUCK 100: below -26 dB in 3 ms, still there at 20 ms (the hold), back to unity after the release",
@@ -891,7 +943,7 @@ static void test_trip(void)
     mix_block(o, CTL);
     kept = mc_host;
     for (i = 0; i < CTL; i++)
-        quiet &= fx_wet[i] == 0 && fx_sl[i] == 0 && fx_sr[i] == 0;
+        quiet &= fx_wet[i] == 0 && fx_sl[i] == 0;
     for (i = 0; i < DLY_LEN; i++)
         quiet &= dly_buf[i] == 0;
     for (i = 0; i < sizeof rev_comb / 2u; i++)
@@ -904,9 +956,122 @@ static void test_trip(void)
           fx_trips == t0 + 1u && !kept && quiet);
     song.g[G_RMOD] = song.g[G_RWIDE] = 0;
 }
+/* PRE: a plain delay of the send at the full rate (it was at half rate, without a filter, up to V10.7.15: a 12
+ * kHz send came back as a 10 kHz alias, louder than itself): ROOM's output with PRE 20 silent for its first 800 samples,
+ * then as loud as PRE 0's (within 4.5 dB, a tone through moving lines beats: no alias, which came back louder; V10.8.81: not sample for sample, the lines' noise runs on its
+ * own clock, not the send's) */
+static int32_t tone12k(uint32_t t) { return (int32_t)(40000.0 * sin(2.0 * M_PI * 12000.0 * t / FS)); }
+static void test_pre(void)
+{
+    static int32_t ref[FS];
+    double side, e = 0, r = 0, early = 0;
+    uint32_t i;
+    jreset();
+    jrun(0, tone12k, FS, &side);
+    memcpy(ref, jw, sizeof ref);
+    jreset();
+    song.g[G_RPRE] = 20;
+    jrun(0, tone12k, FS, &side);
+    for (i = 0; i < 780u; i++) early += (double)jw[i] * jw[i];
+    for (i = FS / 4u; i < FS - CTL; i++) {
+        e += (double)jw[i] * jw[i];
+        r += (double)ref[i - 800u] * ref[i - 800u];
+    }
+    char what[160];
+    snprintf(what, sizeof what, "PRE 20 on ROOM: silent its first 800 samples, then PRE 0's level, no alias (12 kHz: %+.1f dB)",
+             10.0 * log10(e / r + 1e-30));
+    check(what, r > 0 && early == 0 && fabs(10.0 * log10(e / r)) < 4.5);
+    song.g[G_RPRE] = 0;
+}
+/* (V10.7.17) ROOM: echo density, decay, a clean end */
+static double ned_at(const int32_t *h, uint32_t c)      /* the normalised echo density, a 1024-sample window at c */
+{
+    uint32_t k, cnt = 0;
+    double s = 0;
+    for (k = c - 512u; k < c + 512u; k++) s += (double)h[k] * h[k];
+    s = sqrt(s / 1024);
+    for (k = c - 512u; k < c + 512u; k++) cnt += fabs((double)h[k]) > s;
+    return cnt / 1024.0 / 0.3173;                       /* (erfc(1 / sqrt 2): a Gaussian's share past its sigma) */
+}
+#define RLN (40u * FS / CTL * CTL)   /* (V10.8.81: SIZE 127's room, its bass ~30 s) */
+static int32_t rir[RLN];
+static void room_run(const int32_t *x, uint32_t len, uint32_t n, int32_t size, int32_t damp)
+{
+    static int32_t in[CTL];
+    uint32_t t, i;
+    host_tracks_init();
+    song.g[G_RSIZE] = (int16_t)size; song.g[G_RDAMP] = (int16_t)damp; song.g[G_RMOD] = song.g[G_RWIDE] = 0;
+    rev_clear();
+    fx.rtype = 0;
+    for (t = 0; t < n; t += CTL) {
+        for (i = 0; i < CTL; i++) {
+            in[i] = t + i < len ? x[t + i] : 0;
+            rir[t + i] = 0;
+        }
+        rev_room(in, rir + t, CTL, 0);
+    }
+}
+static int room_silent(void)
+{
+    uint32_t i;
+    for (i = 0; i < sizeof rev_comb / 2u; i++) if (rev_comb[i]) return 0;
+    for (i = 0; i < 4u; i++) if (fx.comb_lp[i]) return 0;
+    return 1;
+}
+static void test_room_smooth(void)
+{
+    static const int32_t SZ[3] = {0, 90, 127}, DM[3] = {0, 60, 127};
+    static const double T30_COMBS[4] = {0.60, 1.10, 1.75, 4.40};   /* (the 4 combs' without their roundings' DC,
+                                                                     * SIZE 0 64 90 115, DAMP 60) */
+    static int32_t x[2u * FS];
+    char what[200];
+    double d = 0, t[4];
+    uint32_t i, k, j, nd = 0, dirty = 0, dt = 1;
+    int32_t worst = 0;
+    x[0] = 60000;
+    room_run(x, 1, IRN, 90, 60);
+    x[0] = 0;
+    for (i = FS / 10u; i < FS / 2u; i += 256u, nd++) d += ned_at(rir, i);
+    d /= nd;
+    snprintf(what, sizeof what, "ROOM: echo density 0.1-0.5 s %.2f (1: as dense as noise; the combs ~0.57), at 60 ms %.2f", d,
+             ned_at(rir, FS * 6u / 100u));
+    check(what, d >= 0.85);
+    for (k = 0; k < 4u; k++) {                         /* (from a burst's end: an impulse's deep tail is a few LSB) */
+        for (i = 0; i < FS / 4u; i++)
+            x[i] = noise(60000);
+        room_run(x, FS / 4u, IRN, k == 3u ? 115 : k == 2u ? 90 : k ? 64 : 0, 60);
+        t[k] = rt60(rir + FS / 4u, IRN - FS / 4u);
+        dt &= k ? t[k] > T30_COMBS[k] && t[k] > t[k - 1u] * 1.3 && t[k] < 10.0 : fabs(t[k] / T30_COMBS[k] - 1) <= 0.12;
+    }   /* (V10.8.81) SIZE 0 the combs' room and decay; above it the room grows (its lines up to twice as long): longer */
+    snprintf(what, sizeof what, "  its decay: SIZE 0 as the combs', then longer, rising: T30 %.2f %.2f %.2f %.2f s (SIZE 0 64 90 115; the combs %.2f %.2f %.2f %.2f)",
+             t[0], t[1], t[2], t[3], T30_COMBS[0], T30_COMBS[1], T30_COMBS[2], T30_COMBS[3]);
+    check(what, dt);
+    for (j = 0; j < 3u; j++)
+        for (k = 0; k < 3u; k++)
+            for (i = 0; i < 3u; i++) {
+                uint32_t n = 0, last = 0;
+                for (n = 0; n < 2u * FS; n++)
+                    x[n] = j == 0u ? noise(90000) : (int32_t)(60000 * sin(2 * M_PI * (j == 1u ? 110.0 : 3100.0) * n / FS));
+                room_run(x, FS / 2u, RLN, SZ[k], DM[i]);
+                for (n = 0; n < RLN; n++)
+                    if (rir[n]) last = n;
+                if (!room_silent() || last + FS > RLN) {
+                    dirty++;
+                    worst = (int32_t)last > worst ? (int32_t)last : worst;
+                }
+            }
+    x[0] = 0;
+    snprintf(what, sizeof what, "  its tail's end: 27 bursts (noise, 110 Hz, 3.1 kHz; SIZE 0 90 127, DAMP 0 60 127): all 0 within %u s: %u",
+             RLN / FS - 1u, 27u - dirty);
+    check(what, !dirty);
+    rev_clear();
+    song.g[G_RSIZE] = GP[G_RSIZE].def; song.g[G_RDAMP] = GP[G_RDAMP].def;
+}
 int main(int argc, char **argv)
 {
     test_room_identical();
+    test_room_smooth();
+    test_pre();
     test_spring();
     test_clear();
     test_switch();

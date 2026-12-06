@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (0.9.1) MICRO in 64ths of a step (core.h ST_MICRO: the sixteenth in cwhen, the 64ths above it in flags' SF_MFINE), live
  * recording off the grid (seq.c rec_note, REC Q), its playback (seq_tick: late by a queue, early by the step before
@@ -36,8 +35,18 @@ static uint32_t mfnv(uint32_t h, const void *p, uint32_t n)
 }
 
 /* ---- 2. a project of before: the steps' MICRO set as 0.9.0 stored it (cwhen's bits 4-7, sixteenths) ---- */
-#define MICRO_OLD_090 0xd5c5b5c5u
-#define MICRO_PACK_090 0x55f3c173u
+#define MICRO_OLD_090 0x8fa24449u   /* (V10.8.88: 0x65cc1f00 before the mix's bits kept (voice_amp one truncation,
+                                         * mix_part's LEVEL on the part whole and rounded, DRUM's hits x2 with their low bit); V10.8.87: 0xc48234ca before the master's Q15 out rounded from its Q17 (the
+                                         * soft clip's step interpolated whole, its top a plain clamp): a last bit; V10.8.85: 0xc56108c1 before the master's Q17 (its last bits, the limiter's
+                                         * release as it was) and DRUM's noise filter rounded (a tom's DC gone); V10.8.81: 0x7dc7b323 before ROOM's new kernel (the whole ring, input diffusion, noise-moved lines, the send's lows out); V10.8.40: 0x58422cca before the tempo's exact grid, a beat a multiple of 24 samples and the sequencer's time (fx.c seq_time): the steps a few samples elsewhere; V10.8.37: 0xcc6ae3e1 before the factory sounds' retouch, the kit's RAND -> TONE and the sends; V10.7.56: 0x91835b33 before ROOM at half the rate and VPOL; V10.7.17: 0x6377849c before ROOM's network, the mix's reverb; 2026-11-09 bug review: 0xe7ee65d3 until the sounds and defaults since V10.6
+                                         * (GATE 100 % for new tracks V10.6z4, the levelled presets V10.6t, V10.7's mix):
+                                         * the steps' places, checked below, as before. 0.9.9 ctl64: the render in blocks of 64 differs from 0.9.0's bit for bit
+                                         * (the notes at their samples, the fades); was 0xd5c5b5c5: the steps' places as read
+                                         * from the project are unchanged, the second check below. Then 0x249e3fdc, rewritten
+                                         * by 0.9.9-snd2's chorus (da051a3: 0xd8795d59) and gen6e's notes in a release
+                                         * (b587793), the goldens they rewrote; the steps' places as before) */
+#define MICRO_PACK_090 0x9b84e723u           /* (V10.8.37: 0xd49924b3 before the factory sounds' retouch, a kit's MOD route in its sound; V10.7.6: 0x49120182 before FUNC's VEL mark, byte 65 'V'; was 0x55f3c173: the project's defaults since, e.g. GATE 100 % (V10.6z4);
+                                         * still no 'M' 'F' block and every MICRO read back x 4, below) */
 static void old_steps(void)
 {
     static const int8_t M16[8] = {0, 3, -2, 7, -8, 1, -5, 4};
@@ -115,16 +124,24 @@ static void test_micro_value(void)
 
 static void test_micro_old(void)
 {
-    project_store_t st;
+    project_store_t st = {0};
     project_t q, r;
-    uint32_t h = old_render(), hp, k, i, ok = 1;
+    uint32_t h = old_render(), hp, sum, k, i, ok = 1;
     char what[120];
     snprintf(what, sizeof what, "a project of before (MICRO in sixteenths, early and late, a kit, swing): sample for sample 0.9.0's (%08x)", h);
     ck(what, h == MICRO_OLD_090 && old_peak > 2000);
     hp = old_pack(&st, &q);
-    snprintf(what, sizeof what, "  saved: 0.9.0's bytes (%08x), no 'M' 'F'", hp);
+    ck("  saved: WEST format marker at byte 64; current image imports with its original checksum",
+       hp != 0 && st.raw[64] == 3u && proj_import(&r, &st, sizeof st));
+    /* This fixture uses ANALOG and DRUM. Reconstruct the pre-WEST wire image by changing its
+     * single format marker and the checksum covering it, then compare every byte to the old golden. */
+    st.raw[64] = 2u;
+    sum = proj_hash(st.raw, sizeof st.raw - 4u);
+    memcpy(st.raw + sizeof st.raw - 4u, &sum, sizeof sum);
+    hp = mfnv(2166136261u, st.raw, sizeof st.raw);
+    snprintf(what, sizeof what, "  saved with the pre-WEST marker: historical project bytes (%08x), no 'M' 'F'", hp);
     ck(what, hp == MICRO_PACK_090);
-    ok = proj_import(&r, &st, sizeof st);
+    ok = proj_import(&r, &st, sizeof st) && r.phys == 3u;
     for (k = 0; k < 3u; k++)
         for (i = 0; i < 16u; i++)
             ok &= ST_MICRO(&r.t[k].step[i]) == 4 * ((int32_t)(int8_t)q.t[k].step[i].cwhen >> 4) && !(r.t[k].step[i].flags & SF_MFINE);
@@ -162,6 +179,8 @@ static void rec_play(int32_t bpm, int32_t div, int32_t sw, int32_t hrq, int32_t 
     for (i = 0; i < NSTEP; i++) step_clear(&t->step[i]);
     t->p[P_SLEN] = 8; t->p[P_SDIV] = (int16_t)div; t->p[P_SSWING] = (int16_t)sw; song.g[G_SWING] = 0;
     t->p[P_HRQ] = (int16_t)hrq; t->p[P_VOICE] = V_POLY; t->p[P_SGATE] = 40;
+    t->p[P_GLIDE] = 0;                                  /* (track 1's power-on sound since V10.6d glides: POLY + GLIDE slides each
+                                                         * step into the next on the same voice, seq.c chord_auto; no new note-on) */
     song.g[G_BPM] = (int16_t)bpm;
     seq_start();
     song.rec = 1;
@@ -189,10 +208,15 @@ static void rec_play(int32_t bpm, int32_t div, int32_t sw, int32_t hrq, int32_t 
         v0 = vage;
         seq_tick(t, 1);
         for (; v0 < vage; v0++)
-            for (k = 0; k < NVOICE; k++)
-                if (t->v[k].active && t->v[k].age == v0 + 1u && t->v[k].note >= 61 && t->v[k].note <= 66 &&
-                    at[t->v[k].note - 61] == -1000000)
-                    at[t->v[k].note - 61] = (int32_t)now - (int32_t)gridp(t, (uint32_t)(t->v[k].note - 60));
+            for (k = 0; k < NVOICE; k++) {
+                /* (voice.c voice_begin, ctl64: a note on a voice still sounding (the last one's release) is kept in
+                 * pn_* until track_render, which this sample-by-sample run never calls: read the kept start too; the
+                 * note was asked for here either way. Without it only the first note was ever seen) */
+                const voice_t *v = &t->v[k];
+                uint32_t nt = v->age == v0 + 1u ? v->note : (v->pn_flags & PN_START) && v->pn_age == v0 + 1u ? v->pn_note : 0u;
+                if (v->active && nt >= 61 && nt <= 66 && at[nt - 61] == -1000000)
+                    at[nt - 61] = (int32_t)now - (int32_t)gridp(t, nt - 60u);
+            }
         now++;
     }
     seq_stop();

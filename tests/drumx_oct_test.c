@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (JIANT 0.8.5) DRUM-X OCTAVES (eng_drum.c DXO_*, seq.c dxo_*): the kit in every octave of the keys, on the real
  * sequencer, MIDI, project and UI sources (with the stubs of tests/ui_test.c):
@@ -9,20 +8,18 @@
  *              step / n apart) and playing (on the sequencer's RATCH grid); the release ends it.
  *   DOWN       OCT -1 SHORT (half the length, its level), -2 GHOST (short, darker, under 55 % of the level), -3 FLAM (a
  *              soft grace hit, the hit itself ~20 ms later at its level): measured on the engine's output.
- *   REC        real-time recording, playing: an upper octave writes the hit and its lane's x4 (0.9.18: x 2 the live
- *              rate, as a lane's xN spills two steps; was the step's RATCH x2 / x4, x8: ECHO x8
+ *   REC        real-time recording, playing: an upper octave writes the hit and the step's RATCH x2 / x4 (x8: ECHO x8
  *              EVEN), in each step it is held into (an early release puts the last one back); the pass after plays the
  *              very hits that were heard (each at the same sample, to the block); a lower one writes the hit and the
  *              step's TOUCH, played back with it (the same length and level as live); MIDI the same; FUNC round trip.
  *   MIDI       35..81 the GM map as before; 82.. ratchet bands, ..34 TOUCH bands (by pitch class), note-offs end them.
  *   UI         OCT on a DRUM track says what the octave does; SEQ > COMP shows a recorded TOUCH step, ECHO's EVEN kept
  *              by its knob.
- *   ONCE       (0.9.16) REC at OCT 0 over a RATCH / ECHO step (DICE, GEN): the key's new hit struck once, live and played
- *              back (LM_ONCE), the step's own hits still x2..x4; FUNC keeps it.
  * Built and run by tests/run_tests.sh. */
 #define UI_TEST_NO_MAIN 1
 #define PROJ_FUNB_WRITER 1                               /* (an older format to load: FUNB, as JIANT 0.2 .. 0.5 wrote it) */
 #include "ui_test.c"
+#include "jiant_test_util.h"
 
 #define KICK_KEY 7u                                     /* the first C: the kick (36) at OCT 0 */
 static track_t *dt;
@@ -39,6 +36,7 @@ static track_t *drum_setup(void)
     dt = &trk[3];
     set_engine_of(dt, ENGI_DRUM);
     dt->engine = dt->eng_req;
+    dt->p[P_DKEYMODE] = 0;                              /* (V10.6r: EXTENDED by default; these are CLASSIC's octaves) */
     song.sel = 3;
     song.octave = 0;
     song.rec = 0;
@@ -52,15 +50,21 @@ static track_t *drum_setup(void)
     events_block(CTL);                                  /* (the sound load's panic, as the ISR takes it) */
     return dt;
 }
-static uint32_t step_len(uint32_t idx) { return step_samples(dt, div_samples((uint32_t)dt->p[P_SDIV]), idx); }
+static uint32_t step_len(uint32_t idx)                 /* step idx of track dt in samples, at its SDIV */
+{
+    uint32_t per_div = div_samples((uint32_t)dt->p[P_SDIV]);
+    return step_samples(dt, per_div, idx);
+}
 static uint32_t now_s;                                  /* samples since the test's clock started */
 /* nb blocks of the ISR's events (keys, MIDI, the sequencer, the held octaves); at[]: the sample of each hit */
 static uint32_t run_b(uint32_t nb, uint32_t *at, uint32_t nat, uint32_t *nh)
 {
     uint32_t b, v0;
+    static int32_t o[2u * CTL];
     for (b = 0; b < nb; b++) {
         v0 = vage;
-        events_block(CTL);
+        mix_block(o, CTL);                              /* (0.9.9 ctl64: the parts rendered too: a hit inside the block
+                                                         * starts its lane in the render, voice.c track_render) */
         for (; v0 < vage; v0++) {
             if (at && *nh < nat)
                 at[*nh] = now_s;
@@ -272,14 +276,7 @@ static double rms_of(uint32_t a, uint32_t b)
         w += (double)abuf[i] * abuf[i];
     return sqrt(w / (b - a));
 }
-static int32_t peak(uint32_t a, uint32_t b)
-{
-    int32_t p = 0;
-    uint32_t i;
-    for (i = a; i < b; i++)
-        p = abs(abuf[i]) > p ? abs(abuf[i]) : p;
-    return p;
-}
+static int32_t peak(uint32_t a, uint32_t b) { return jt_peak_i32(abuf, a, b); }
 static int down(void)
 {
     int bad = 0, ok = 1, okg = 1, okf = 1;
@@ -299,12 +296,13 @@ static int down(void)
                 r0 = rms_of(0, 5u * ms);
         }
         ok &= len[1] < len[0] * 3u / 4u && len[1] > len[0] / 5u && pk[1] * 10 > pk[0] * 8;
-        okg &= len[2] < len[0] * 3u / 4u && pk[2] * 100 < pk[0] * 55 && br[2] < br[1] * 0.97;
+        okg &= len[2] < len[0] * 3u / 4u && pk[2] * 100 < pk[0] * 55 && br[2] < br[1] * (l ? 0.97 : 1.0);   /* (V10.6z8:
+                                                         * the kick a clean sine again, no noise to darken: no brighter) */
         strike_dmp(NOTE[l], 3);                         /* FLAM: the grace hit, the hit ~20 ms on */
         g0 = rms_of(0, 5u * ms);                        /* (the first 5 ms of each, RMS) */
         g1 = rms_of(at, at + 5u * ms);
         okf &= g0 < g1 * 0.65 && g1 > r0 * 0.65 && hit_len(AN) > len[0] && at > 18u * ms && at < 23u * ms;
-        printf("ui:   note %u: length %u %u %u %u samples, peak %d %d %d, brightness %.4f %.4f %.4f; FLAM grace %.0f, hit %.0f (plain %.0f)\n",
+        printf("ui:   note %u: length %u %u %u %u samples, peak %d %d %d, brightness %.6f %.6f %.6f; FLAM grace %.0f, hit %.0f (plain %.0f)\n",
                NOTE[l], len[0], len[1], len[2], len[3], pk[0], pk[1], pk[2], br[0], br[1], br[2], g0, g1, r0);
     }
     bad += check("TOUCH SHORT: under 3/4 of the length, the same level, every lane", ok);
@@ -327,12 +325,11 @@ static int down(void)
 }
 
 /* real-time recording, upper octave: held over steps 2..4, what plays back the pass after is what was heard */
-static int rec_up(void)
+static int oct_rec_up(void)
 {
     int bad = 0, ok = 1;
     uint32_t live[32], back[32], nl = 0, nb = 0, k, s2, loop, o;
-    static const uint8_t R[4] = {1, 1, 1, 4};   /* the lane's mode (0.9.13: was 1 2 4 8; 0.9.17: 1 1 2 4; 0.9.18: x4, two
-                                                 * hits a step spilling half a step apart, as +3 plays x2 a step live) */
+    static const uint8_t R[4] = {1, 1, 1, 2};   /* the lane's hits a step (0.9.13: was 1 2 4 8; 0.9.17: 1 1 2 4) */
     for (o = 1; o <= 3u; o++) {
         drum_setup();
         song.octave = (int32_t)o;
@@ -363,8 +360,7 @@ static int rec_up(void)
         nb = 0;
         while (!(dt->seq_idx == 5u))                      /* the next pass, steps 3..5 */
             run_b(1, back, 32, &nb);
-        ok &= nl == (o == 1u ? 2u : o == 3u ? 6u : 3u) && nb >= nl && nb <= nl + 1u;   /* (+3: the last step's x4 spills
-                                                         * on: a hit on step 6, after) */
+        ok &= nl == (o == 1u ? 2u : 3u * R[o]) && nb == nl;
         for (k = 0; k < nl && k < nb && k < 32u; k++) {
             int32_t d = (int32_t)(back[k] - loop) - (int32_t)live[k];   /* (the press: a block late, as heard) */
             ok &= d >= -(int32_t)CTL && d <= (int32_t)CTL;
@@ -373,7 +369,7 @@ static int rec_up(void)
         if (!ok) printf("ui:   REC OCT +%u: %u hits live, %u played back\n", o, nl, nb);
         seq_stop();
     }
-    bad += check("REC OCT +1 / +2 / +3: the kick (every other step / each / each) and the KICK lane's none / none / x4 (the step x1); played back as heard", ok);
+    bad += check("REC OCT +1 / +2 / +3: the kick (every other step / each / each) and the KICK lane's none / none / x2 (the step x1); played back as heard", ok);
     /* an early release in a step it was held into puts that step back */
     drum_setup();
     song.octave = 3;                                    /* (x2; 0.9.13: OCT +2, 0.9.17: +3) */
@@ -387,7 +383,7 @@ static int rec_up(void)
         run_b(1, 0, 0, &nb);
     key_upk(KICK_KEY);
     run_b(2, 0, 0, &nb);
-    ok = step_lmode(&dt->step[2], DV_KICK) == LM_X4 && dt->step[2].hit == 1u << DV_KICK && !dt->step[3].hit &&
+    ok = step_lmode(&dt->step[2], DV_KICK) == LM_X2 && dt->step[2].hit == 1u << DV_KICK && !dt->step[3].hit &&
          !step_lm_any(&dt->step[3]) && !dxo_n[3];
     seq_stop();
     bad += check("  let go early in the next step: that step back as it was (one step recorded)", ok);
@@ -405,15 +401,14 @@ static int rec_up(void)
         run_b(1, 0, 0, &nl);
     key_upk(KICK_KEY);
     run_b(4, 0, 0, &nl);
-    ok = dt->step[7].hit == 1u << DV_KICK && step_lmode(&dt->step[7], DV_KICK) == LM_X4 && !dt->step[6].hit && !dt->step[8].hit &&
-         nl == 3u;                                      /* (0.9.18: 2 while held, the x4's third spilled onto step 9) */
-    if (!ok) printf("  late: nl %u lm %u h6 %u h8 %u\n", nl, step_lmode(&dt->step[7], DV_KICK), dt->step[6].hit, dt->step[8].hit);
+    ok = dt->step[7].hit == 1u << DV_KICK && step_lmode(&dt->step[7], DV_KICK) == LM_X2 && !dt->step[6].hit && !dt->step[8].hit &&
+         nl == 2u;
     seq_stop();
-    bad += check("  pressed late in a step: into the next (x4), 2 hits heard, then its spill on the step after", ok);
+    bad += check("  pressed late in a step: into the next (x2), 2 hits heard, as it plays back", ok);
     return bad;
 }
 
-static int rec_down(void)
+static int oct_rec_down(void)
 {
     int bad = 0, ok = 1;
     uint32_t d, nb, len0, len1;
@@ -505,36 +500,34 @@ static int per_lane(void)
     run_c(1);
     ok = lane(DV_KICK)->dm == 0u && lane(DV_SNARE)->dm == 2u && lane(DV_HATC)->dm == 0u;
     run_c(step_len(0) / CTL - 1u);                      /* (the rest of the pass) */
-    ok &= cnt[36] == 1u && cnt[38] == 1u && cnt[42] == 2u;   /* (0.9.18: x4 half a step apart, its 3rd and 4th on the
-                                                         * next pass, which has its own hat: left out) */
+    ok &= cnt[36] == 1u && cnt[38] == 1u && cnt[42] == 4u;
     run_c(step_len(0) * 3u / CTL);                      /* three more passes */
-    ok &= cnt[36] == 4u && cnt[38] == 4u && cnt[42] == 8u && lane(DV_KICK)->dm == 0u && lane(DV_SNARE)->dm == 2u;
+    ok &= cnt[36] == 4u && cnt[38] == 4u && cnt[42] == 16u && lane(DV_KICK)->dm == 0u && lane(DV_SNARE)->dm == 2u;
     if (!ok) printf("ui:   per lane: kick %u snare %u hat %u\n", cnt[36], cnt[38], cnt[42]);
     seq_stop();
-    bad += check("per sound: kick plain + closed hat x4 + snare GHOST on one step: 1 + 2 + 1 a pass, the kick not damped", ok);
-    /* the step's own RATCH x2 repeats it all: a kit's x2 a step on (0.9.18), onto the empty step after it */
+    bad += check("per sound: kick plain + closed hat x4 + snare GHOST on one step: 1 + 4 + 1 a pass, the kick not damped", ok);
+    /* the step's own RATCH x2 still repeats it all, the hat's x4 on top of the first part */
     drum_setup();
-    dt->p[P_SLEN] = 2;
+    dt->p[P_SLEN] = 1;
     dt->step[0] = (step_t){{0}, 0, ST_NOTE, 0, 100, 1u << DV_KICK};
-    dt->step[1] = (step_t){{0}, 0, ST_REST};
     step_set_ratchet(&dt->step[0], 2);
     seq_start();
     memset(cnt, 0, sizeof cnt);
-    run_c(2u * step_len(0) / CTL);
+    run_c(step_len(0) / CTL);
     seq_stop();
     bad += check("  a step's RATCH x2 as before (lanes without a mode)", cnt[36] == 2u);
-    /* (0.9.18) a lane's own x4 on a step with RATCH x2: the lane's mode wins (4 hats, not 4 + the step's repeat); the
-     * kick, plain, x2 with the step */
+    /* (p1, main 0.9.18) a lane's own x4 on a step with RATCH x2: the lane's mode wins (4 hats, not 4 + the step's
+     * repeat); the kick, plain, x2 with the step */
     drum_setup();
-    dt->p[P_SLEN] = 4;
+    dt->p[P_SLEN] = 1;
     dt->step[0] = (step_t){{0}, 0, ST_NOTE, 0, 100, 1u << DV_KICK | 1u << DV_HATC};
-    for (nb = 1; nb < 4u; nb++) dt->step[nb] = (step_t){{0}, 0, ST_REST};
     step_set_ratchet(&dt->step[0], 2);
     step_set_lmode(&dt->step[0], DV_HATC, LM_X4);
     seq_start();
     memset(cnt, 0, sizeof cnt);
-    run_c(4u * step_len(0) / CTL);
+    run_c(step_len(0) / CTL);
     seq_stop();
+    if (cnt[36] != 2u || cnt[42] != 4u) printf("  lane x4 on RATCH x2: kick %u hat %u\n", cnt[36], cnt[42]);
     bad += check("  a lane's x4 on a RATCH x2 step: the lane's 4 (no repeats of repeats), the kick x2", cnt[36] == 2u &&
                  cnt[42] == 4u);
     /* recorded live: the kick at OCT 0 and the closed hat at OCT +2 into the same step, then the snare at OCT -2 */
@@ -560,7 +553,7 @@ static int per_lane(void)
     {
         const step_t *s = &dt->step[4];
         ok = s->hit == (1u << DV_KICK | 1u << DV_HATC | 1u << DV_SNARE) && step_lmode(s, DV_KICK) == LM_NONE &&
-             step_lmode(s, DV_HATC) == LM_X4 && step_lmode(s, DV_SNARE) == LM_GHOST && step_ratchet(s) == 1u && !s->comp;
+             step_lmode(s, DV_HATC) == LM_X2 && step_lmode(s, DV_SNARE) == LM_GHOST && step_ratchet(s) == 1u && !s->comp;
     }
     while (dt->seq_idx != 3u)                           /* the next pass: step 5 plays them each its own way */
         run_b(1, 0, 0, &nb);
@@ -616,11 +609,8 @@ static int per_lane(void)
         dt = &trk[3];
         trk[0].step[3] = (step_t){{36}, 1, ST_NOTE, 0, 100, 1u << DV_SNARE};
         project_capture(&before);
-        proj_pack_vb(&a, &before);
-        ok = proj_import(&after, &a, sizeof a) && after.t[0].step[3].hit == 1u << DV_SNARE && !step_lm_any(&after.t[0].step[3]);
-        for (nb = 0; nb < NSTEP; nb++)
-            ok &= !step_lm_any(&after.t[0].step[nb]) && !step_lm_any(&after.t[3].step[nb]);
-        bad += check("  an older project (FUNB) loads with no lane modes, its hits as they were", ok);
+        proj_pack_vb(&a, &before);                      /* (V10.7.13+: FUNB, JIANT 0.5's, no longer read) */
+        bad += check("  an older project (FUNB): refused (V10.7.13+)", !proj_import(&after, &a, sizeof a) && proj_old(&a, sizeof a));
     }
     return bad;
 }
@@ -688,7 +678,7 @@ static int midi(void)
     mev(0x80, 26, 0);
     run_b(2, 0, 0, &nb);
     seq_stop();
-    ok = dt->step[3].hit == 1u << DV_HATC && step_lmode(&dt->step[3], DV_HATC) == LM_X4 && !dt->step[4].hit &&
+    ok = dt->step[3].hit == 1u << DV_HATC && step_lmode(&dt->step[3], DV_HATC) == LM_X2 && !dt->step[4].hit &&
          dt->step[5].hit == 1u << DV_SNARE && step_lmode(&dt->step[5], DV_SNARE) == LM_SHORT && !dt->step[5].comp;
     bad += check("MIDI REC: 114 the closed hat x2, 26 the snare SHORT, each into its step", ok);
     {   /* FUNC round trip */
@@ -696,7 +686,7 @@ static int midi(void)
         project_store_t packed;
         project_capture(&before);
         ok = proj_pack(&packed, &before) && proj_import(&after, &packed, sizeof packed) &&
-             step_lmode(&after.t[3].step[3], DV_HATC) == LM_X4 && step_lmode(&after.t[3].step[5], DV_SNARE) == LM_SHORT &&
+             step_lmode(&after.t[3].step[3], DV_HATC) == LM_X2 && step_lmode(&after.t[3].step[5], DV_SNARE) == LM_SHORT &&
              after.t[3].step[5].hit == 1u << DV_SNARE && !memcmp(&before, &after, sizeof before);
         bad += check("  the recorded steps (the hat x2, the snare SHORT) through a project save and load, every byte", ok);
     }
@@ -726,36 +716,36 @@ static int ui_part(void)
     bad += check("OCT on a DRUM track: REPEAT 1/2, REPEAT, RATCHET x2, SHORT, GHOST, FLAM", ok);
     song.octave = 0;
     dt->step[2] = (step_t){{0}, 0, ST_NOTE, 0, 100, 1u << DV_KICK};
-    dt->step[2].comp = CP_TOUCH;
+    dt->step[2].comp = CO_MAKE(CA_SOUND, CC_ALWAYS);   /* (seq2d: TOUCH is SOUND, a component v2) */
     dt->step[2].carg = 2;
-    step_norm(&dt->step[2], 1u);                        /* (0.9.18) TOUCH: the mode of the step's lanes (as a load does) */
     go_page(GR_COMP);
     cursor_set(2);
     frame();
-    ok = comp_view() == COMP_OFF && !dt->step[2].comp && step_lmode(&dt->step[2], DV_KICK) == LM_FLAM;
-    if (!ok) printf("  touch: view %u comp %u lm %u\n", comp_view(), dt->step[2].comp, step_lmode(&dt->step[2], DV_KICK));
-    bad += check("a TOUCH step (0.9.18): FLAM on its lanes, no component", ok);
+    ok = comp_view() == CA_SOUND && strstr(ui.col[3], "FLAM") != 0;
+    bad += check("SEQ > COMP: a TOUCH step shows SOUND FLAM", ok);
     dt->step[3] = (step_t){{0}, 0, ST_NOTE, 0, 100, 1u << DV_KICK};
-    dt->step[3].comp = CP_ECHO;
-    dt->step[3].carg = CP_ECHO_EVEN | 6u;
+    dt->step[3].comp = CO_MAKE(CA_RATCH, CC_ALWAYS);
+    dt->step[3].carg = 6u;                              /* x8 FLAT (0.8.5's ECHO x8 EVEN) */
     cursor_set(3);
     frame();
-    comp_knob(2, -1);
-    ok = comp_view() == COMP_RATCH && dt->step[3].carg == (CP_ECHO_EVEN | 5u);
+    comp_knob(3, -3);
+    ok = comp_view() == CA_RATCH && dt->step[3].carg == 5u;
     {
-        rat_t rt;
-        comp_knob(2, 1);
-        ok &= dt->step[3].carg == (CP_ECHO_EVEN | 6u) && step_rat(dt, &dt->step[3], 1000u, &rt) == 8u;
+        uint32_t dv;
+        comp_knob(3, 3);
+        ok &= dt->step[3].carg == 6u;
+        comp_run(dt, &dt->step[3], 16u);
+        ok &= step_parts(dt, &dt->step[3], &dv) == 8u;
+        dt->csp_n = 0;
     }
-    bad += check("SEQ > COMP: an ECHO x8 EVEN shows RATCH x8 FLAT; KNOB 3 keeps it FLAT", ok);
+    bad += check("SEQ > COMP: a RATCHET x8 FLAT, KNOB 4 x7 and back; it plays eight parts", ok);
     return bad;
 }
 
-
-/* (0.9.16) finger drumming at OCT 0, recording over a beat with RATCH / ECHO steps (DICE and GEN write x2..x4 on hats,
- * fills): Danil's "random rolls". A key's hit on a lane the step did not play is struck once, live and on every pass
- * after (LM_ONCE), not x3 with the step's repeats; the step's own hits still roll; FUNC keeps it, a project of before
- * plays as it did */
+/* (p1, main 0.9.16) finger drumming at OCT 0, recording over a beat with steps that repeat (RATCH, DICE and GEN's
+ * x2..x4; seq-v2's RATCHET component, a span of one, the global lane's): Danil's "random rolls". A key's hit on a lane
+ * the step did not play is struck once, live and on every pass after (LM_ONCE), not xN with the step's repeats; the
+ * step's own hits still roll; FUNC keeps it */
 static uint32_t lane_n[NLANE], lane_age[NVOICE];
 static void lanes_b(uint32_t nb)                         /* nb blocks, the hits of each lane counted */
 {
@@ -774,75 +764,95 @@ static void lanes_until(uint32_t idx, uint32_t from)   /* to play index idx, fro
     while (!(dt->seq_idx == idx && dt->seq_pos >= from && dt->seq_pos < 0x7FFFFFFFu))
         lanes_b(1);
 }
+/* the hat on step 3 repeating r times by way w: 0 its RATCH, 1 its RATCHET component, 2 step 2's RATCHET over LENGTH 2,
+ * 3 the global lane's RATCHET on track 4 */
+static void hat_rolls(uint32_t w, uint32_t r)
+{
+    dt->step[2] = (step_t){{0}, 0, ST_NOTE, 0, 100, 1u << DV_HATC};
+    if (w == 0u) {
+        step_set_ratchet(&dt->step[2], r);
+    } else if (w == 1u) {
+        dt->step[2].comp = CO_MAKE(CA_RATCH, CC_ALWAYS);
+        dt->step[2].carg = (uint8_t)(r - 2u);
+    } else if (w == 2u) {
+        dt->step[1].comp = CO_MAKE(CA_RATCH, CC_ALWAYS);
+        dt->step[1].carg = (uint8_t)(r - 2u);
+        dt->step[1].clen[0] = 1;                          /* (LENGTH 2: steps 2 and 3) */
+    } else {
+        uint32_t g;
+        memset(glane, 0, sizeof glane);
+        for (g = 0; g < GL_N; g++) {
+            glane[g].comp = CO_MAKE(CA_RATCH, CC_ALWAYS);
+            glane[g].val = (uint8_t)(r - 2u);
+            glane[g].mask = 1u << 3;
+        }
+        gl_touch();
+    }
+}
 static int rec_ratch(void)
 {
+    static const char *const WAY[4] = {"RATCH", "a RATCHET", "a RATCHET's span", "the global lane's RATCHET"};
     int bad = 0, ok, late;
-    uint32_t r;
-    for (late = 0; late < 2; late++)
-        for (r = 2; r <= 4u; r++) {
-            uint32_t sl, at = late ? 1u : 2u;
-            drum_setup();
-            dt->step[2] = (step_t){{0}, 0, ST_NOTE, 0, 100, 1u << DV_HATC};
-            step_set_ratchet(&dt->step[2], r);
-            song.rec = 1u << 3;
-            seq_start();
-            sl = step_len(2);
-            lanes_until(at, late ? sl * 3u / 4u : sl / 8u);   /* early in step 3, or late in step 2 (into step 3) */
-            memset(lane_n, 0, sizeof lane_n);
-            key_dn(KICK_KEY);
-            lanes_b(4);
-            key_upk(KICK_KEY);
-            lanes_until(4, 0);   /* (0.9.18: a kit's repeats spill over 2 steps) */
-            ok = lane_n[DV_KICK] == 1u && lane_n[DV_HATC] == r - (late ? 0u : 1u) && dt->step[2].hit == (1u << DV_HATC | 1u << DV_KICK) &&
-                 step_ratchet(&dt->step[2]) == r && step_lm_raw(&dt->step[2], DV_KICK) == LM_ONCE &&
-                 step_lmode(&dt->step[2], DV_KICK) == LM_NONE;
-            memset(lane_n, 0, sizeof lane_n);             /* the next pass: once, the hats x r */
-            lanes_until(1, 0);
-            lanes_until(4, 0);   /* (0.9.18: a kit's repeats spill over 2 steps) */
-            ok &= lane_n[DV_KICK] == 1u && lane_n[DV_HATC] == r;
-            memset(lane_n, 0, sizeof lane_n);             /* played there again: the recorded one and the key's, once each */
-            lanes_until(2, sl / 8u);
-            key_dn(KICK_KEY);
-            lanes_b(4);
-            key_upk(KICK_KEY);
-            lanes_until(4, 0);   /* (0.9.18: a kit's repeats spill over 2 steps) */
-            ok &= lane_n[DV_KICK] == 2u && step_lm_raw(&dt->step[2], DV_KICK) == LM_ONCE;
-            memset(lane_n, 0, sizeof lane_n);             /* a hat played into its own step: it rolls with it, as before */
-            lanes_until(2, sl / 8u);
-            fm1_in.notes |= 1u << 13;                     /* (key 13: 42, the closed hat) */
-            lanes_b(4);
-            fm1_in.notes &= ~(1u << 13);
-            lanes_until(4, 0);   /* (0.9.18: a kit's repeats spill over 2 steps) */
-            ok &= drum_lane(29u + 13u) == DV_HATC && step_lmode(&dt->step[2], DV_HATC) == LM_NONE &&
-                  step_lm_raw(&dt->step[2], DV_HATC) == LM_NONE;
-            seq_stop();
-            bad += check(late ? "REC at OCT 0 late into a RATCH step: the new hit once (live, after), the step's x2..x4"
-                              : "REC at OCT 0 into a RATCH x2..x4 step: the new hit once (live, after), the step's x2..x4",
-                         ok);
-        }
-    {   /* an ECHO step the same; a step without repeats as before (no mode) */
+    uint32_t r, w;
+    for (w = 0; w < 3u; w++)                         /* (V10.8.21: the global lane's gone) */
+        for (late = 0; late < 2; late++)
+            for (r = 2; r <= 4u; r++) {
+                uint32_t sl, at = late ? 1u : 2u, hats;
+                char what[160];
+                drum_setup();
+                hat_rolls(w, r);
+                song.rec = 1u << 3;
+                seq_start();
+                sl = step_len(2);
+                lanes_until(at, late ? sl * 3u / 4u : sl / 8u);   /* early in step 3, or late in step 2 (into step 3) */
+                memset(lane_n, 0, sizeof lane_n);
+                key_dn(KICK_KEY);
+                lanes_b(4);
+                key_upk(KICK_KEY);
+                lanes_until(3, 0);
+                hats = lane_n[DV_HATC];
+                ok = lane_n[DV_KICK] == 1u && hats == r - (late ? 0u : 1u) &&
+                     dt->step[2].hit == (1u << DV_HATC | 1u << DV_KICK) && step_lm_raw(&dt->step[2], DV_KICK) == LM_ONCE &&
+                     step_lmode(&dt->step[2], DV_KICK) == LM_NONE;
+                memset(lane_n, 0, sizeof lane_n);             /* the next pass: once, the hats x r */
+                lanes_until(1, 0);
+                lanes_until(3, 0);
+                ok &= lane_n[DV_KICK] == 1u && lane_n[DV_HATC] == r;
+                memset(lane_n, 0, sizeof lane_n);             /* played there again: the recorded one and the key's */
+                lanes_until(2, sl / 8u);
+                key_dn(KICK_KEY);
+                lanes_b(4);
+                key_upk(KICK_KEY);
+                lanes_until(3, 0);
+                ok &= lane_n[DV_KICK] == 2u && step_lm_raw(&dt->step[2], DV_KICK) == LM_ONCE;
+                memset(lane_n, 0, sizeof lane_n);             /* a hat played into its own step: it rolls with it */
+                lanes_until(2, sl / 8u);
+                fm1_in.notes |= 1u << 13;                     /* (key 13: 42, the closed hat) */
+                lanes_b(4);
+                fm1_in.notes &= ~(1u << 13);
+                lanes_until(3, 0);
+                ok &= drum_lane(29u + 13u) == DV_HATC && step_lm_raw(&dt->step[2], DV_HATC) == LM_NONE;
+                seq_stop();
+                memset(glane, 0, sizeof glane);
+                gl_touch();
+                if (!ok) printf("  %s x%u%s: hats %u\n", WAY[w], r, late ? " late" : "", hats);
+                snprintf(what, sizeof what, "REC at OCT 0 %sinto %s x%u: the new hit once (live, after)",
+                         late ? "late " : "", WAY[w], r);
+                bad += check(what, ok);
+            }
+    {   /* a step without repeats as before (no mode) */
         drum_setup();
-        dt->step[2] = (step_t){{0}, 0, ST_NOTE, 0, 100, 1u << DV_HATC};
-        dt->step[2].comp = CP_ECHO;
-        dt->step[2].carg = 1;                             /* (x3) */
         dt->step[5] = (step_t){{0}, 0, ST_NOTE, 0, 100, 1u << DV_HATC};
         song.rec = 1u << 3;
         seq_start();
-        lanes_until(2, step_len(2) / 8u);
-        memset(lane_n, 0, sizeof lane_n);
-        key_dn(KICK_KEY);
-        lanes_b(4);
-        key_upk(KICK_KEY);
-        lanes_until(4, 0);   /* (0.9.18: a kit's repeats spill over 2 steps) */
-        ok = lane_n[DV_KICK] == 1u && lane_n[DV_HATC] == 2u && step_lm_raw(&dt->step[2], DV_KICK) == LM_ONCE;
         lanes_until(5, step_len(5) / 8u);
         key_dn(KICK_KEY);
         lanes_b(4);
         key_upk(KICK_KEY);
         lanes_b(4);
-        ok &= !step_lm_any(&dt->step[5]) && dt->step[5].hit == (1u << DV_HATC | 1u << DV_KICK);
+        ok = !step_lm_any(&dt->step[5]) && dt->step[5].hit == (1u << DV_HATC | 1u << DV_KICK);
         seq_stop();
-        bad += check("REC at OCT 0 into an ECHO step: once; into a plain step: no lane mode, as before", ok);
+        bad += check("REC at OCT 0 into a plain step: no lane mode, as before", ok);
     }
     {   /* FUNC keeps it; read as none by the rest (and by a firmware before: the hit rolls with the step, as it did) */
         project_t before, after;
@@ -856,14 +866,15 @@ static int rec_ratch(void)
     return bad;
 }
 
+#ifndef DRUM_OCT_NO_MAIN
 int main(void)
 {
     int bad = 0;
     bad += centre();
     bad += up();
     bad += down();
-    bad += rec_up();
-    bad += rec_down();
+    bad += oct_rec_up();
+    bad += oct_rec_down();
     bad += midi();
     bad += per_lane();
     bad += ui_part();
@@ -875,3 +886,5 @@ int main(void)
     printf("drumx octaves: all ok\n");
     return 0;
 }
+#endif
+

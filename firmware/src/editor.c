@@ -19,20 +19,26 @@ enum { ED_INFO = 1, ED_GET, ED_SET, ED_DUMP, ED_DESC, ED_STEP_GET, ED_STEP_SET, 
        ED_TRACK_PARAM, ED_TRACK_CHANGED, ED_SONG,
        ED_UI_STATE, ED_UI_SET, ED_UI_PALETTES, ED_FAV_GET, ED_FAV_SET,
        ED_LYRIC,                                                                /* (JIANT 0.8.5) VOICE's lyric */
+       ED_TRANSPORT, ED_PUNCH, ED_MUTATE, ED_UI,                                /* (1.0) pushes: WATCH bits 2..5 (UI V10.8.33) */
        ED_MOTION = 64, ED_BACKUP_LIST, ED_BACKUP_GET, ED_BACKUP_PUT };                              /* v6: song chain */
-
-/* (SMK-37, ports/) INFO's 'D' tag: which device answers, so the editor can say so (an FM-1 sends no tag: its
- * binary stays as it was). 1 SMK-37 Pro, 2 SMK-37 Elite, 3 a computer (a plugin, the standalone app), 4 the MPC Sample
- * app, 5 the MPC plugin; the core's host names itself (ports/core jiant_editor_host). 'H' (big CPUs only): bit 0
- * SAMPLE (engine 4), bit 1 GRAIN (engine 8), bit 2 DRUM-X's sample layer, bit 3 the values beyond EDIT's eight that
- * DESC names by the track's engine (engines.c hp_xdesc) */
-#if BOARD_SMK37
-#define ED_BOARD (SMK_MODEL[7] == 'E' ? 2u : 1u)
-#elif FELUCCA_HOST_POWER
-static uint8_t ed_board = 3u;
-#define ED_BOARD ed_board
-#endif
-#define ED_HP_CAPS 15u
+/* (V10.6z3) the protocol's version, INFO's tag 43 02 major minor: 1.0 the stability contract (web/EDITOR_PROTOCOL.md
+ * "Stability contract"): from it on only additive changes; a minor for each addition, a major never (a break) */
+#define ED_PROTO_MAJOR 1u
+#define ED_PROTO_MINOR 7u   /* (V10.6z5) 1.1: VEL (81); (V10.6z6) 1.2: VEL ops 4, 5 (the keys' velocity); 1.3: INFO's 'X';
+                              * (V10.8.71) 1.4: a track's special ids (ed_ott; INFO's UI caps bit 4); (V10.8.75) 1.5:
+                              * FORMULA (100), MATH USER's formulas (INFO's 'E'); (V10.8.54) Studio's project library
+                              * (95..97: BYTE's 1.6); (WAVE) 1.7: the user wavetables (101..106, editor_wt.c; INFO's 'T') */
+enum { ED_VM_READ = 80 };   /* (V10.10) read-only: 256 B of the stock VM (0xE7000 + 256 x a[0], a[0] < 48: the radio's
+                              * RF trims and BT address, web/btcheck.html); reply: a[0], then 256 x (hi nibble, lo nibble) */
+/* (V10.6z5, 1.1) the velocity diagnostic (vel_diag.c, web/vel.html): op 0 status, 1 on (drive 0..4), 2 off, 3 the next
+ * press or capture; the reply: op, on, drive, lost, ADC timeouts, MASTER (v14 each), then for op 3 kind (0 nothing,
+ * 1 a press: key, touch -> press 1/10 ms, lowest pulled-up, lowest driven; 2 a capture: key, count, count x the
+ * readings | 1024 driven), v14 each, -1 none */
+enum { ED_VEL = 81 };
+/* (V10.8.75, 1.5) MATH USER (math_user.c): a track's formula. track, op: 0 the query, 1 set (pack7 of its bytes after
+ * op), 2 clear. Reply: track, rc (0 done, 1 refused: not a formula this machine runs, the track's as it was), its
+ * length, pack7 of its bytes */
+enum { ED_FORMULA = 100 };
 
 static uint8_t ed_out[600];
 static uint32_t ed_n;
@@ -51,12 +57,26 @@ static void ed_b(uint32_t v)
     if (ed_n < sizeof ed_out - 1u)
         ed_out[ed_n++] = (uint8_t)(v & 0x7Fu);
 }
-static void ed_v(int32_t v)
+C2_IN static void ed_v(int32_t v)
 {
     uint32_t u = (uint32_t)(clamp(v, -8192, 8191) + 8192);
     ed_b(u);
     ed_b(u >> 7);
 }
+#ifdef VD_NK
+/* (V10.6z6, 1.2) VEL ops 4 / 5's tail: the keys' velocity settings, the strikes, each key's last strike, calibration and
+ * pressure (web/EDITOR_PROTOCOL.md) */
+C2_IN static void ed_vel_live(void)
+{
+    uint32_t i;
+    ed_b(vs.curve); ed_b(vs.min); ed_b(vs.atr); ed_b(vs.learn); ed_b(vk_mean ? vk_mean : 100u);
+    ed_b(vs.rn); ed_b(vs.last);
+    for (i = 0; i < VK_NK; i++) {
+        ed_b(vk[i].vel); ed_v(vs.vd[i]); ed_v(vs.ref[i][0] >> 4); ed_v(vs.ref[i][1] >> 4);
+        ed_v(vs.ref[i][2] >> 4); ed_b(vk[i].at);
+    }
+}
+#endif
 static void ed_str(const char *s, uint32_t max)   /* ASCII, 0-terminated */
 {
     uint32_t i;
@@ -87,7 +107,7 @@ static uint32_t ed_unpack7(const uint8_t *a, uint32_t na, uint8_t *out, uint32_t
     return na ? 0u : n;
 }
 /* the engine byte of DUMP / RELOAD / TRACK */
-static uint32_t ed_eng(const track_t *t) { return trk_eng(t); }
+C2_IN static uint32_t ed_eng(const track_t *t) { return trk_eng(t); }
 
 /* ---- live sync (v2): while the editor WATCHes, device-side changes are pushed.
  * Shadows of the selected track's p[] + song.g[] and of its steps are kept in step
@@ -103,6 +123,11 @@ static const uint8_t ED_TIDS[3] = {P_LEVEL, P_PAN, P_MUTE};
 static struct {
     uint8_t on, eng, preset, sel;
     uint8_t v4;                                          /* WATCH bit 1: TRACK_CHANGED pushes too */
+    uint8_t ext;                                         /* (1.0) WATCH bits 2..5: TRANSPORT, PUNCH, MUTATE, UI pushes */
+    uint16_t uih;                                        /* (V10.8.33) UI: the section, layer and page last said (a hash) */
+    uint8_t tp_play, tp_beat, ptgt;                      /* .. what they last said */
+    uint32_t punch;
+    uint8_t mut[NTRK];
     uint32_t pos, last_ms, run_ms, resets;
     int16_t v[ED_NV];                                    /* TSEL->p[], then song.g[] */
     uint16_t t[ED_NV];                                   /* ms (low 16 bits) of the last push */
@@ -112,14 +137,14 @@ static struct {
     uint32_t tpos;
 } ed_w;
 
-static int16_t *ed_val(uint32_t i) { return i < P_COUNT ? &TSEL->p[i] : &song.g[i - P_COUNT]; }
-static uint32_t ed_step_sig(const step_t *s)
+C2_IN static int16_t *ed_val(uint32_t i) { return i < P_COUNT ? &TSEL->p[i] : &song.g[i - P_COUNT]; }
+C2_IN static uint32_t ed_step_sig(const step_t *s)
 {
     return ((uint32_t)s->note[0] | (uint32_t)s->note[1] << 7 | (uint32_t)s->note[2] << 14 | (uint32_t)s->note[3] << 21) ^
            ((uint32_t)s->n << 28) ^ ((uint32_t)s->time * 0x9E3779B1u) ^ ((uint32_t)s->flags * 0x85EBCA6Bu) ^
            ((uint32_t)s->vel * 0xC2B2AE35u) ^ ((uint32_t)(s->hit | s->acc << 8) * 0x27D4EB2Fu) ^ ((uint32_t)s->probability * 0x165667B1u);
 }
-static void ed_shadow(void)                              /* the editor is in sync */
+C2_IN static void ed_shadow(void)                        /* the editor is in sync */
 {
     uint32_t i;
     for (i = 0; i < ED_NV; i++)
@@ -137,14 +162,14 @@ static void ed_shadow(void)                              /* the editor is in syn
  * the reply, so the shadow takes the load (engine, preset, the parameters it changed) and no RELOAD echoes back
  * (INFO 53 01 bit 1). A RELOAD already due before it (a load or selection on the device) still goes out. */
 typedef struct { int16_t p[P_COUNT]; uint8_t eng, preset, due; } ed_load_t;
-static void ed_load_before(ed_load_t *b)
+C2_IN static void ed_load_before(ed_load_t *b)
 {
     memcpy(b->p, TSEL->p, sizeof b->p);
     b->eng = (uint8_t)ed_eng(TSEL);
     b->preset = TSEL->preset;
     b->due = sync_reload || b->eng != ed_w.eng || b->preset != ed_w.preset || song.sel != ed_w.sel;
 }
-static void ed_load_after(const ed_load_t *b)
+C2_IN static void ed_load_after(const ed_load_t *b)
 {
     uint32_t i;
     if (!ed_w.on || b->due)
@@ -157,7 +182,7 @@ static void ed_load_after(const ed_load_t *b)
             ed_w.v[i] = TSEL->p[i];
 }
 static int ed_room(void) { return so_w - so_r + 8u <= SXQ / 2u; }
-static void ed_known(uint32_t k, uint32_t id)            /* the editor's own change of trk[k].p[id]: no push */
+C2_IN static void ed_known(uint32_t k, uint32_t id)      /* the editor's own change of trk[k].p[id]: no push */
 {
     uint32_t j;
     if (k == song.sel) {
@@ -169,7 +194,70 @@ static void ed_known(uint32_t k, uint32_t id)            /* the editor's own cha
             ed_w.tv[k * 3u + j] = trk[k].p[id];
 }
 
-static void ed_sync(void)                                /* main loop */
+/* (1.0) WATCH bits 2..4: the transport (on PLAY / STOP and each beat while playing), the punch-in effects running (held,
+ * latched, a scene's, the lane's) and each EUCLID MUTATE. 0: no room in the SysEx ring (the rest waits) */
+C2_IN static __attribute__((noinline)) int ed_perf(uint32_t *n)
+{
+    uint32_t i, play = song.playing != 0, m = perf_kill ? 0u : (perf_held | perf_latched | scene_pfx | pfx_lnow) & (PF_BIT(PF_N) - 1u);
+    if ((ed_w.ext & 1u) && (play != ed_w.tp_play || (play && beat_n != ed_w.tp_beat))) {
+        if (!ed_room())
+            return 0;
+        ed_w.tp_play = (uint8_t)play;
+        ed_w.tp_beat = (uint8_t)beat_n;
+        ed_begin(ED_TRANSPORT);
+        ed_b(play);
+        ed_b(beat_n);
+        ed_b(bar_n);
+        ed_b(bar_n >> 7);
+        ed_send();
+        (*n)++;
+    }
+    if ((ed_w.ext & 2u) && (m != ed_w.punch || pfx_tgt != ed_w.ptgt)) {
+        if (!ed_room())
+            return 0;
+        ed_w.punch = m;
+        ed_w.ptgt = pfx_tgt;
+        ed_begin(ED_PUNCH);
+        for (i = 0; i < 4u; i++)
+            ed_b(m >> (7u * i));
+        ed_b(pfx_tgt);
+        ed_send();
+        (*n)++;
+    }
+    if (ed_w.ext & 8u) {                                 /* (V10.8.33) UI (43): section, the page as shown, the layer */
+        const char *pg = lz_on() && lz_fam() == LZ_MENU ? "MENU" : nav_page_name();
+        uint32_t sec = nav_sec(), h = sec * 31u + ui.layer;
+        for (i = 0; pg[i] && i < 16u; i++)
+            h = h * 33u + (uint8_t)pg[i];
+        if ((uint16_t)h != ed_w.uih) {
+            if (!ed_room())
+                return 0;
+            ed_w.uih = (uint16_t)h;
+            ed_begin(ED_UI);
+            ed_b(sec);
+            for (i = 0; pg[i] && i < 16u; i++)
+                ed_b((uint8_t)pg[i] < 32u || (uint8_t)pg[i] > 126u ? 32u : (uint8_t)pg[i]);
+            ed_b(0);
+            ed_b(ui.layer);
+            ed_send();
+            (*n)++;
+        }
+    }
+    for (i = 0; (ed_w.ext & 4u) && i < NTRK; i++)
+        if (mut_n[i] != ed_w.mut[i]) {
+            if (!ed_room())
+                return 0;
+            ed_w.mut[i] = mut_n[i];
+            ed_begin(ED_MUTATE);
+            ed_b(i);
+            ed_b(mut_n[i]);
+            ed_send();
+            (*n)++;
+        }
+    return 1;
+}
+
+C2_FN static void ed_sync(void)                          /* main loop (in the second code segment) */
 {
     uint32_t i, n = 0, now = fm1_ms;
     if (!ed_w.on || now - ed_w.run_ms < 5u)
@@ -190,6 +278,8 @@ static void ed_sync(void)                                /* main loop */
         ed_send();
         return;
     }
+    if (ed_w.ext && !ed_perf(&n))
+        return;
     for (i = 0; i < NSTEP && n < ED_PUSH_MAX; i++) {
         uint32_t h = ed_step_sig(&seq_steps(TSEL)[i]);
         if (h == ed_w.st[i])
@@ -241,19 +331,11 @@ static void ed_sync(void)                                /* main loop */
 
 /* descriptor of parameter id of track t: the engine parameters of the engine it asked for
  * (t->engine follows in the audio ISR, after a short fade) */
-static const param_desc_t *ed_tdesc(const track_t *t, uint32_t id)
-{
-#if FELUCCA_HOST_POWER
-    /* (ports/) SAMPLE's and GRAIN's values beyond EDIT, DRUM-X's sample layer: in other engines' slots, named by the
-     * track's engine (engines.c hp_xdesc), so DESC, SET's clamp and TRACK_PARAM take them as the device's pages do */
-    const param_desc_t *x = id < P_COUNT ? hp_xdesc(t, id) : 0;
-    if (x)
-        return x;
-#endif
-    return param_desc_of(trk_eng(t), id);
-}
+static void excite_turn(track_t *t, const int16_t *vp, int32_t old);   /* (ui_input.c) */
+C2_IN static const param_desc_t *ed_tdesc(const track_t *t, uint32_t id) { return track_desc(t, id); }   /* (V10.40: the mode's
+                                                         * own, as the panel: ANALOG SAW3's INT 3, STRING FDBK's knobs) */
 /* descriptor and value slot of (scope, id): scope 0 = the selected track, 1 = global */
-static const param_desc_t *ed_desc(uint32_t scope, uint32_t id, int16_t **vp)
+C2_IN static const param_desc_t *ed_desc(uint32_t scope, uint32_t id, int16_t **vp)
 {
     if (scope == 0 && id < P_COUNT) {
         *vp = &TSEL->p[id];
@@ -266,11 +348,23 @@ static const param_desc_t *ed_desc(uint32_t scope, uint32_t id, int16_t **vp)
     return 0;
 }
 
+/* (V10.8.71, 1.4, as JIANT BYTE's) a track's special ids, past the parameters: P_COUNT + 0 .. 3 its FX > OTT's DEPTH
+ * TIME UP/DN X-OVER (params.c ott_v; BYTE's 0xD0 .. 0xD3 are not 7-bit bytes here, and FM's 0x50 .. 0x53 are its
+ * parameters): TRACK_PARAM (31) reads and sets them on any track, DESC (5) describes them (scope 0); INFO's UI caps bit 4
+ * says so. GET / SET, DUMP and the pushes keep to the parameters (their shadows) */
+C2_IN static const param_desc_t *ed_ott(uint32_t t, uint32_t id, int16_t **vp)
+{
+    if (t >= NTRK || id - P_COUNT >= OT_N)
+        return 0;
+    *vp = &ott_v[t][id - P_COUNT];
+    return &OTT_DESC[id - P_COUNT];
+}
+_Static_assert(P_COUNT + OT_N <= 127u, "the special ids: 7-bit bytes");
 /* a step as STEP_SET / TRACK_STEP send it (na bytes): n, 4 notes, time, flags, vel, then (v5) the lane hits
  * and their accents: hit & 127, acc & 127, bit 7 of each (bit 0 hit, bit 1 acc), (v7) the chance, (RATCH, INFO
  * 52 01) the hits 1..4; each value made valid. 8 bytes (an editor of before the grid): the hits stay; without
  * the chance or the ratchet the step keeps its own (flags carry accent and slide only) */
-static void ed_step_put(step_t *st, const uint8_t *a, uint32_t na)
+C2_IN static void ed_step_put(step_t *st, const uint8_t *a, uint32_t na)
 {
     uint32_t i;
     st->n = (uint8_t)(a[0] > 4u ? 4u : a[0]);
@@ -290,7 +384,7 @@ static void ed_step_put(step_t *st, const uint8_t *a, uint32_t na)
             step_set_lmode(st, i, a[13 + i] < LM_N ? a[13 + i] : LM_NONE);
     ui.force = 1;
 }
-static void ed_step_reply(const step_t *st, int lanes)   /* the same 13 bytes; (0.8.5) then the 8 lanes' modes, when the
+C2_IN static void ed_step_reply(const step_t *st, int lanes)   /* the same 13 bytes; (0.8.5) then the 8 lanes' modes, when the
                                                          * request asked for them (a write with them, a read with its
                                                          * flag 1): every reply of before as it was */
 {
@@ -325,14 +419,13 @@ static int ed_flash_stop(void)
 
 #include "editor_preferences.c"
 #include "editor_backup.c"
-#include "editor_fm6.c"
 #include "editor_menu.c"
 #include "editor_screen.c"          /* the screen mirror (78, 79) */
 
 /* MOTION's reply: the records of track k as (step, id, v14), a lock's id without its MOTION_LOCK bit (a 7-bit SysEx
  * byte); kinds (1.1: the ops 5..7): then one byte per record, in the same order, 0 automation, 1 lock. The query and
  * the ops 1..4 reply as before 1.1 (an editor of before reads a lock as an automation event) */
-static void ed_motion_reply(uint32_t k, uint32_t rc, uint32_t kinds)
+C2_IN static void ed_motion_reply(uint32_t k, uint32_t rc, uint32_t kinds)
 {
     track_t *t = &trk[k];
     uint32_t i;
@@ -353,7 +446,7 @@ static int ed_lm_ok(const uint8_t *a)                  /* (0.8.5) eight lane mod
         if (a[i] >= LM_N) return 0;
     return 1;
 }
-static int ed_args_ok(uint32_t cmd, const uint8_t *a, uint32_t n)
+static __attribute__((noinline)) int ed_args_ok(uint32_t cmd, const uint8_t *a, uint32_t n)
 {
     switch (cmd) {
     case ED_INFO: case ED_DUMP: case ED_PING:
@@ -394,23 +487,48 @@ static int ed_args_ok(uint32_t cmd, const uint8_t *a, uint32_t n)
     }
 }
 
-static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0 and F7 */
+/* INFO in the app slot, with the full backup (editor_backup.c): the web installer reads them (the 'X' tag, the backup
+ * before an update) whether or not the second code segment is there */
+static void ed_info(void)
 {
-    if (n < 4u)
-        return;
-    uint32_t cmd = f[3], i;
-    const uint8_t *a = f + 4;
-    uint32_t na = n - 4u;
+    uint32_t i;
+    ed_str("JIANT " FELUCCA_VERSION, 24);   /* (0.7.0: was "FELUCCA v..": the web tools take both) */
+    ed_b(NENGINES);
+    ed_b(P_COUNT);
+    ed_b(G_COUNT);
+    ed_b(NSTEP);
+    ed_b(P_E0);
+    for (i = 0; i < NENGINES; i++)
+        ed_str(ENGINES[i]->name, 8);
+    ed_b(NTRK);                                       /* v3 */
+    ed_b(CHAIN_ROWS);                                  /* v6 */
+    ed_b(0x55); ed_b(1); ed_b(ed_ui_caps());             /* tagged preferences v1: commands 34..38 */
+    ed_b(0x4d); ed_b(1); ed_b(MOTION_MAX); ed_b(1); /* motion + chance v1 */
+    ed_b(0x42); ed_b(1); ed_b(3); /* bounded full-backup read + restore */
+    ed_b(0x53); ed_b(1); ed_b(3);   /* live sync: bit 0 WATCH while on keeps the shadow, bit 1 no RELOAD echo */
+    ed_b(0x4E); ed_b(1); ed_b(ED_MENU_N);   /* MENU settings: cmds 72, 73; the items MENU_DESC offers */
+    ed_b(0x52); ed_b(1); ed_b(4);   /* RATCH: a step's ratchet (1..4 hits) after its chance */
+    ed_b(0x4C); ed_b(1); ed_b(1);   /* 1.1 parameter locks: MOTION ops 5..7, the kinds after the records */
+    ed_b(0x4A); ed_b(1); ed_b(1);   /* (JIANT 0.6.62) 'J': this is JIANT (the web installer writes over it, web/index_pkg.html) */
+    ed_b(0x4F); ed_b(1); ed_b(LM_N);   /* (0.8.5) 'O': the DRUM-X octaves, a step's lane modes 0..6 after its ratchet */
+    ed_b(0x58); ed_b(1); ed_b(bt_hw_seg() ? 1u : 2u);   /* (1.3) 'X': the Bluetooth segment (flash 0xEA000: GEN, the
+                                                     * songs' saving, ...) and the second code segment (flash 0xC8000:
+                                                     * the editor's other commands, GEN): 1 both this build's, 2 either
+                                                     * missing, torn or another build's (the web installer checks it
+                                                     * after an update) */
+    ed_b(0x43); ed_b(2); ed_b(ED_PROTO_MAJOR); ed_b(ED_PROTO_MINOR);   /* (V10.6z3) 'C': the protocol's version (the
+                                                     * stability contract); before 'Y', which the web editor reads last */
+    ed_b(0x59); ed_b(1); ed_b(0);   /* (JIANT 0.8.5) 'Y': LYRIC (cmd 39), a track's lyric: (JIANT EAR) none, 0 bytes */
+}
+
+/* every other command, in the second code segment (seg2.c): ed_handle calls it only once bt_hw_seg() said both
+ * segments are this build's; without them the editor gets no reply but INFO's and the backup's */
+C2_FN static void ed_command(uint32_t cmd, const uint8_t *a, uint32_t na)
+{
+    uint32_t i;
     int16_t *vp;
     const param_desc_t *d;
-    if (!ed_args_ok(cmd, a, na))
-        return;
-    if (cmd >= ED_BACKUP_LIST && cmd <= ED_BACKUP_PUT)
-        autosave_hold();                                /* (a transfer: no autosave meanwhile, project.c) */
-    ed_begin(cmd);
     if (ed_ui_handle(cmd, a, na)) { ed_send(); return; }
-    if (ed_backup_handle(cmd, a, na)) { ed_send(); return; }
-    if (ed_fm6_handle(cmd, a, na)) { ed_send(); return; }
     if (ed_menu_handle(cmd, a, na)) { ed_send(); return; }
     if (ed_screen_handle(cmd, a, na)) return;          /* (it sends its own reply: editor_screen.c) */
     switch (cmd) {
@@ -432,39 +550,6 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_motion_reply(a[0], rc, na > 1u && a[1] >= 5u);
         break;
     }
-    case ED_INFO:
-        ed_str("JIANT " FELUCCA_VERSION, 24);   /* (0.7.0: was "FELUCCA v..": the web tools take both) */
-        ed_b(NENGINES);
-        ed_b(P_COUNT);
-        ed_b(G_COUNT);
-        ed_b(NSTEP);
-        ed_b(P_E0);
-        for (i = 0; i < NENGINES; i++)
-            ed_str(ENGINES[i]->name, 8);
-        ed_b(NTRK);                                       /* v3 */
-        ed_b(CHAIN_ROWS);                                  /* v6 */
-        ed_b(0x55); ed_b(1); ed_b(ed_ui_caps());             /* tagged preferences v1: commands 34..38 */
-        ed_b(0x4d); ed_b(1); ed_b(MOTION_MAX); ed_b(1); /* motion + chance v1 */
-        ed_b(0x42); ed_b(1); ed_b(3); /* bounded full-backup read + restore */
-        ed_b(0x46); ed_b(1); ed_b(FM6_NFACTORY); ed_b(0);   /* FM6 patches: cmds 68..71 (no bank since 1.0.3) */
-        ed_b(0x53); ed_b(1); ed_b(3);   /* live sync: bit 0 WATCH while on keeps the shadow, bit 1 no RELOAD echo */
-        ed_b(0x50); ed_b(1); ed_b(3);   /* FM6 patches v2: bit 0 no bank (SLOT F1..F8, 8 OWN), bit 1 user preset
-                                         * patches (FM6 target 3, backup id 9) */
-        ed_b(0x4E); ed_b(1); ed_b(ED_MENU_N);   /* MENU settings: cmds 72, 73; the items MENU_DESC offers */
-        ed_b(0x52); ed_b(1); ed_b(4);   /* RATCH: a step's ratchet (1..4 hits) after its chance */
-        ed_b(0x4C); ed_b(1); ed_b(1);   /* 1.1 parameter locks: MOTION ops 5..7, the kinds after the records */
-        ed_b(0x56); ed_b(1); ed_b(FM6_NBANK);   /* (JIANT 0.6.11, Felucca 1.4.1) FM6's voice bank: cmds 74..77, SLOT 9..40 */
-        ed_b(0x4A); ed_b(1); ed_b(1);   /* (JIANT 0.6.62) 'J': this is JIANT (the web installer writes over it, web/index_pkg.html) */
-        ed_b(0x4F); ed_b(1); ed_b(LM_N);   /* (0.8.5) 'O': the DRUM-X octaves, a step's lane modes 0..6 after its ratchet */
-#if BOARD_SMK37 || FELUCCA_HOST_POWER
-        ed_b(0x44); ed_b(1); ed_b(ED_BOARD);   /* 'D': the device answering (no tag: an FM-1); EDITOR_PROTOCOL.md "Device" */
-#endif
-#if FELUCCA_HOST_POWER
-        ed_b(0x48); ed_b(2); ed_b(ED_HP_CAPS); ed_b(SMP_NSLOT);   /* 'H': a big CPU's engines (ports/): SAMPLE, GRAIN, DRUM-X's
-                                                                     * samples and their values beyond EDIT; the slots */
-#endif
-        ed_b(0x59); ed_b(1); ed_b(LYR_LEN - 1u);   /* (JIANT 0.8.5) 'Y': LYRIC (cmd 39), a track's lyric, at most 63 bytes */
-        break;
     case ED_GET:
     case ED_SET:
         if (na < 2u || !(d = ed_desc(a[0], a[1], &vp)))
@@ -479,9 +564,12 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
             } else if (a[0] == 1 && a[1] == G_DJF) {     /* (0.9.1) the DJ FILTER: recorded as its knob is */
                 motion_djf_set(TSEL, (int16_t)clamp(ed_rv(a + 2), d->min, d->max));
             } else if (d->max > d->min) {
+                int32_t was = *vp;
                 *vp = (int16_t)enum_orig(d, clamp(ed_rv(a + 2), d->min, d->max));
-                if (a[0] == 0)
+                if (a[0] == 0) {
                     (void)motion_capture(TSEL, a[1], *vp);
+                    excite_turn(TSEL, vp, was);         /* (V10.40) a WAVE / EXCITE whose knobs change meaning, as the panel */
+                }
             }
             ui.force = 1;
             ed_w.v[a[0] ? P_COUNT + a[1] : a[1]] = *vp;   /* the editor's own change: no push */
@@ -501,23 +589,22 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
             ed_v(song.g[i]);
         break;
     case ED_DESC:
-        if (na < 2u || !(d = ed_desc(a[0], a[1], &vp)))
+        if (na < 2u || !((d = ed_desc(a[0], a[1], &vp)) || (!a[0] && (d = ed_ott(song.sel, a[1], &vp)))))
             return;
         ed_b(a[0]);
         ed_b(a[1]);
-        ed_b(d->fmt);
+        ed_b(desc_fmt(d));
         ed_v(d->min);
         ed_v(d->max);
         ed_v(d->def);
         ed_str(d->label, 8);
-        ed_str(d->unit, 8);
+        ed_str(desc_unit(d), 8);
         if (d->fmt == F_ENUM && d->names)                  /* up to 32 (0.7.0: the matrix DST has 30; was 24) */
-            for (i = 0; i <= (uint32_t)(d->max - d->min) && i < 32u; i++)
-#if FELUCCA_HOST_POWER
-                ed_str(d->names[d->min + (int32_t)i], 8);   /* (ports/) names by value, as param_format: DRUM-X's SLOT 112.. */
-#else
-                ed_str(d->names[i], 8);
-#endif
+            for (i = 0; i <= (uint32_t)(d->max - d->min) && i < 32u; i++) {
+                int dst = d->names == N_MDST, show = dst && (mod_dst_offer(TSEL, i) || i == (uint32_t)*vp);
+                if (show && i) { ed_b(mod_dst_scope(TSEL, i)); ed_b(':'); }
+                ed_str(dst ? (show ? mod_dst_name(TSEL, (int32_t)i) : PN_AT(N_MDST, 0)) : desc_nm(d, d->min + (int32_t)i), show && i ? 6u : 8u);
+            }
         break;
     case ED_STEP_GET:
     case ED_STEP_SET: {
@@ -538,11 +625,6 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         if (na < 2u || a[0] >= NENGINES)
             return;
         ed_load_before(&b);
-#if !FELUCCA_FM4
-        if (a[0] == ENGI_DIGITAL)                          /* a DIGITAL preset (retired): its sound, as FM6 */
-            fm4_load_preset(TSEL, a[1]);
-        else
-#endif
         {
             if (a[0] != TSEL->eng_req)
                 set_engine(a[0]);
@@ -687,13 +769,22 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         keep = ed_w.on && ed_w.resets == usb.resets && (a[0] & 1u);   /* already watching: the changes not yet */
         ed_w.on = a[0] & 1u;                                          /* pushed stay pending (INFO 53 01 bit 0) */
         ed_w.v4 = (uint8_t)(ed_w.on && (a[0] & 2u));     /* v4: also TRACK_CHANGED; the reply says it is known */
+        i = ed_w.on ? (a[0] >> 2) & 15u : 0u;            /* (1.0) bits 2..5: TRANSPORT, PUNCH, MUTATE, UI */
+        if (i & ~(keep ? ed_w.ext : 0u)) {               /* newly asked for: the state as it is goes out first; MUTATEs
+                                                          * from now on */
+            ed_w.tp_play = ed_w.ptgt = 0xFF;
+            ed_w.punch = ~0u;
+            ed_w.uih ^= 0x5A5Au;                         /* (UI: the page as it is goes out) */
+            memcpy(ed_w.mut, mut_n, sizeof ed_w.mut);
+        }
+        ed_w.ext = (uint8_t)i;
         ed_w.resets = usb.resets;
         if (ed_w.on && !keep)
             ed_shadow();
         else if (keep && ed_w.v4 && !v4was)
             for (i = 0; i < ED_NT; i++)                    /* TRACK_CHANGED newly asked for: from the mix as it is */
                 ed_w.tv[i] = trk[i / 3u].p[ED_TIDS[i % 3u]];
-        ed_b(ed_w.on | ed_w.v4 << 1);
+        ed_b(ed_w.on | ed_w.v4 << 1 | ed_w.ext << 2);
         break;
     }
     case ED_PING:
@@ -759,39 +850,40 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     }
     case ED_TRACK_PARAM: {                                 /* track, id [, v14] -> track, id, v14 */
         track_t *t;
-        if (na < 2u || a[0] >= NTRK || a[1] >= P_COUNT)
+        uint32_t sp;
+        if (na < 2u || a[0] >= NTRK)
             return;
         t = &trk[a[0]];
-        d = ed_tdesc(t, a[1]);
+        sp = (d = ed_ott(a[0], a[1], &vp)) != 0;          /* (1.4) a special id */
+        if (!sp) {
+            if (a[1] >= P_COUNT)
+                return;
+            d = ed_tdesc(t, a[1]);
+            vp = &t->p[a[1]];
+        }
         if (na >= 4u && !(chain_busy() && a[1] >= P_SLEN && a[1] <= P_SGATE)) {
             if (d->max > d->min)                           /* as SET: clamped; a fixed value stays */
-                t->p[a[1]] = (int16_t)enum_orig(d, clamp(ed_rv(a + 2), d->min, d->max));
-            (void)motion_capture(t, a[1], t->p[a[1]]);
-            ed_known(a[0], a[1]);
+                *vp = (int16_t)enum_orig(d, clamp(ed_rv(a + 2), d->min, d->max));
+            if (!sp) {
+                (void)motion_capture(t, a[1], *vp);
+                ed_known(a[0], a[1]);
+            }
             ui.force = 1;
         }
         ed_b(a[0]);
         ed_b(a[1]);
-        ed_v(t->p[a[1]]);
+        ed_v(*vp);
         break;
     }
     case ED_LYRIC: {                                       /* (0.8.5) track [, ASCII .. 0] -> track, rc, the lyric */
-        char b[LYR_LEN];
-        uint32_t k = 0, rc = 0;
+        uint32_t rc = 0;
         if (!na || a[0] >= NTRK)
             return;
-        if (na > 1u) {
-            for (i = 1; i < na && a[i] && k + 1u < LYR_LEN; i++)
-                b[k++] = (char)(a[i] >= 32u && a[i] <= 126u ? a[i] : ' ');
-            b[k] = 0;
-            if (i < na && a[i] && k + 1u >= LYR_LEN)
-                rc = 1;                                    /* (longer: cut at 63) */
-            lyr_set(a[0], b);
-            ui.force = 1;
-        }
+        if (na > 1u)
+            rc = 1;                                        /* (JIANT EAR: no lyric, VOICE gone) */
         ed_b(a[0]);
         ed_b(rc);
-        ed_str(lyr_get(a[0]), LYR_LEN - 1u);
+        ed_str("", 1u);
         break;
     }
     case ED_SONG: {
@@ -821,10 +913,58 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         }
         break;
     }
+    case ED_VM_READ: {
+        static uint8_t b[256];
+        if (na != 1u || a[0] >= 48u || !flash_ok || st_read(0xE7000u + a[0] * 256u, b, 256)) {
+            ed_b(127);                                  /* (refused: past the area, or no flash) */
+            break;
+        }
+        ed_b(a[0]);
+        for (i = 0; i < 256u; i++) { ed_b(b[i] >> 4); ed_b(b[i] & 15u); }
+        break;
+    }
+#ifdef VD_NK
+    case ED_VEL: {                                  /* (V10.8.45, the owner: the diagnostic out) op 1 2 3 answer as
+                                                     * ever with the diagnostic off and nothing to read (web/vel.html
+                                                     * shows no presses); 0 4 5: the keys' velocity as it was */
+        if (!na || a[0] > 5u)
+            return;
+        if (a[0] == 5u)
+            vk_cal = 2;                             /* (1.2) the calibration's seeds back (vel.c vel_poll) */
+        ed_b(a[0]); ed_b(0); ed_b(fm1_an.drive);
+        ed_v(0); ed_v(fm1_an.timeouts); ed_v(fm1_an.master);
+        if (a[0] >= 4u) {                           /* (1.2) the keys' velocity (in the Bluetooth segment: cold) */
+            if (bt_hw_seg())
+                ed_vel_live();
+            break;
+        }
+        if (a[0] == 3u)
+            ed_b(0);
+        break;
+    }
+#endif
     default:
         return;
     }
     ed_send();
+}
+
+static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0 and F7 */
+{
+    if (n < 4u)
+        return;
+    uint32_t cmd = f[3];
+    const uint8_t *a = f + 4;
+    uint32_t na = n - 4u;
+    if (!ed_args_ok(cmd, a, na))
+        return;
+    if (cmd >= ED_BACKUP_LIST && cmd <= ED_BACKUP_PUT)
+        autosave_hold();                                /* (a transfer: no autosave meanwhile, project.c; (WAVE) a table's) */
+    ed_begin(cmd);
+    if (cmd == ED_INFO) { ed_info(); ed_send(); return; }
+    if (ed_backup_handle(cmd, a, na)) { ed_send(); return; }
+    if (bt_hw_seg())                                    /* the rest: the second code segment's */
+        ed_command(cmd, a, na);
 }
 
 /* main loop: editor frames first; anything else stays for ota_service() */
@@ -832,7 +972,8 @@ static void ed_service(void)
 {
     const uint8_t *p;
     uint32_t n;
-    ed_sync();                                             /* v2 pushes (while watched) */
+    if (bt_hw_seg())                                       /* (in the second code segment) */
+        ed_sync();                                         /* v2 pushes (while watched) */
 #if SCR_HAS_LCD
     if (scr_on && fm1_ms - ed_w.last_ms > SCR_IDLE_MS)
         scr_on = 0;                                        /* the screen mirror: the editor went quiet (editor_screen.c) */
@@ -854,3 +995,4 @@ static void ed_service(void)
         ed_handle(f, k);
     }
 }
+

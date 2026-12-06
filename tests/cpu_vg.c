@@ -1,5 +1,5 @@
-/* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (JIANT 0.6.83) CPU cost on any host with valgrind: the instruction counts of the audio path, counted by callgrind
  * (the same on every run: exact, unlike the time), section by section, for tests/cpu_vg.py to compare with
  * tests/cpu_baseline_vg.txt. The proc_pid_rusage counts of regress / reverb_test / mod_test exist on the Mac only;
@@ -10,27 +10,28 @@
  *   eng/<ENGINE>   one part, 8 notes held (VOICE: 4), the engine's heaviest preset (hostsim.c's list)
  *   eng/ANIMAL.<MODE>  (0.8.3) ANIMAL's five sources at their heaviest: 8 notes, no gaps (GROUP HOLD), every option on
  *   rev/<TYPE>     a pad soaked in the reverb, each REVERB TYPE (ROOM SPRING SHIMR RESO CLOUD)
- *   dly/<RATE>     (0.8.4) a pad into the delay, its line at the full rate, half, a quarter (fx.c dly_lo)
- *   mix/full       six parts: four ANALOG / FM6 chords, drums, every FX on
- *   mix/v12        (0.9.12) the second core's 12 voices: six ANALOG / FM6 chords (24 notes held), every FX on, 12 sounding,
- *                  CORES 2 (mc_host): both cores' instructions; mix/v12.c0 core 0's alone (core 1's jobs not counted:
- *                  what the audio ISR waits on); mix/v12.one the same scene on one core (8 sounding)
+ *   dly/<RATE>     (0.8.4) a pad into the delay, its line at the full rate, half, a quarter (fx.c dly_lo); (snd2)
+ *                  .drive: DRIVE 100 (codex/djfx: .throw gone with THROW)
+ *   cho/pad        (snd2) a pad into the chorus only, RATE 40 (.fast: 127)
+ *   mix/full       six parts: four ANALOG / FM6 chords, drums, every FX on; (snd2) .repeat / .glitch: the FX layer's
+ *                  REPEAT 1/16 / GLITCH held on it
  *   seq/plain      the sequencer: six tracks of chords / hits on every step at 200 BPM
- *   seq/heavy      .. with two step components on each (ARP SEQ / ECHO x8, RAND / OCT), DIV, LEN, chord glides
- *   seqtick/plain  (0.9.11) the sequencer alone (events_block, no render): seq/plain's six tracks
+ *   seq/heavy      .. with two step components on each (ARP / RATCHET x8, RANDOM / OCT+ at 75 %), DIV, LEN, chord glides
+ *   seqtick/plain  (p2, main 0.9.11) the sequencer alone (events_block, no render): seq/plain's six tracks
  *   seqtick/live   .. every track under GLO > LIVE's modifiers (seq_live.c: x2, a LOOP of 4, REV, THIN 30 %, GIRO +1)
  *   song/cputest   SAVE > TOOLS 6 CPU TEST's song (song_dice.c cpu_test_song), playing: what the device is measured on
  *   song/cputest.djf  (0.9.1) .. with the master DJ FILTER on (GLO > MIXER KNOB 4 at -24, a low-pass): its cost on top
- *   fx/<EFFECT>    (0.9.17) the CPU TEST song with an FX layer buffer effect held (REPEAT 1/16, GLITCH, TAPE STOP, its
- *                  SCRATCH, SHUFFLE, FREEZE; .max at their heaviest knobs): the mean of its rounds (cpu_vg.py)
- *   idle/stopped   (0.9.16) that song stopped and every tail out: the audio at rest (both cores' work)
+ *   song/cputest.eq   (p9) .. with the master's EQ on (FX > EQ, the four bands 6 -3 3 -6 dB): its cost on top
+ *   song/cputest.life (V10.7.62) .. with LIFE's four knobs at 100: the tracks moving each other, its cost on top
+ *   mix/idle       (0.9.9 ctl64) nothing sounding, stopped: the fixed cost of a block (the events, the split, the buses,
+ *                  the buffers, the master)
+ *   seq/mono4      (0.9.9 ctl64) four MONO tracks (ANALOG FM6 VOICE WHEEL) at 1/16, 150 BPM, one note a step, each
+ *                  cutting the one before (GATE past the step: a legato retrigger each step), dry
  *   peak/VOICE.EN6 (0.9.0, last) six VOICE EN tracks starting a word in one block: that block's instructions, the worst
  *                  of 24 rounds (cpu_vg.py: not per sample) */
-#include <valgrind/callgrind.h>
-static int vg_c0;                                   /* (0.9.12) mix/v12.c0: core 1's jobs not counted (fx.c mc_run) */
-#define MC_HOST_JOB() do { if (vg_c0) CALLGRIND_TOGGLE_COLLECT; } while (0)
 #define UI_TEST_NO_MAIN
 #include "ui_test.c"
+#include <valgrind/callgrind.h>
 
 #define NB 256u                                     /* blocks a section (8192 samples) */
 static int32_t vo[2 * CTL];
@@ -78,6 +79,30 @@ static void vg_part(uint32_t k, uint32_t e, uint32_t pr, uint32_t notes)
     for (i = 0; i < notes && i < 8u; i++)
         trk_note_on(t, e == ENGI_DRUM ? DRUM_LANE_NOTE[i] : N[i], 100);
 }
+static void vg_mono4(void)                          /* (0.9.9 ctl64) four MONO tracks cutting each other's notes */
+{
+    static const uint8_t EN[4] = {ENGI_ANALOG, ENGI_FM6, ENGI_VOICE, ENGI_WHEEL};
+    uint32_t k, i;
+    ui_power_on();
+    for (k = 0; k < NTRK; k++) {
+        track_t *t = &trk[k];
+        if (k >= 4u) { t->p[P_MUTE] = 1; continue; }
+        set_engine_of(t, EN[k]);
+        apply_preset_to(t, 0);
+        t->engine = t->eng_req;
+        t->p[P_VOICE] = V_MONO; t->p[P_SLEN] = 16; t->p[P_SGATE] = 127; t->p[P_SDIV] = 2;
+        t->p[P_MUTE] = 0; t->p[P_CHOR] = t->p[P_DLY] = t->p[P_REV] = 0;
+        for (i = 0; i < 16u; i++) {
+            step_t *st = &t->step[i];
+            memset(st, 0, sizeof *st);
+            st->time = ST_NOTE; st->vel = 100; st->n = 1;
+            st->note[0] = (uint8_t)(36 + 12 * k + (i * 5u + k) % 12u);
+            if (i & 1u) ST_MICRO_SET(st, (int32_t)((i * 7u) % 23u) - 11);   /* (off the grid: the starts inside blocks) */
+        }
+    }
+    song.g[G_BPM] = 150;
+    transport_req = 1; ui_input();
+}
 static void vg_seq(int heavy)
 {
     uint32_t k, i;
@@ -99,9 +124,9 @@ static void vg_seq(int heavy)
                 s->note[2] = (uint8_t)(55 + i % 12); s->note[3] = (uint8_t)(59 + i % 12);
             }
             if (heavy) {
-                s->comp = i % 3u == 0u ? CP_ARPQ : CP_ECHO;
-                s->carg = s->comp == CP_ARPQ ? CP_ARG(3u, 4u, 3u) : 6u;
-                s->comp2 = i % 2u ? CP_RAND : CP_OCT; s->carg2 = i % 2u ? 7u : 5u;
+                s->comp = CO_MAKE(i % 3u == 0u ? CA_ARP : CA_RATCH, CC_ALWAYS);   /* (seq2d: components v2) */
+                s->carg = i % 3u == 0u ? CP_ARG(3u, 4u, 3u) : 6u;
+                s->comp2 = CO_MAKE(i % 2u ? CA_RAND : CA_OCTU, CC_P75); s->carg2 = i % 2u ? 6u : 0u;
                 s->ctime = 5u | (6u << 3);
             }
         }
@@ -113,7 +138,8 @@ int main(void)
 {
     static const struct { const char *eng, *pre; uint32_t notes; } E[] = {
         {"ANALOG", "FAT BASS", 8}, {"PHASE", "STRING", 8}, {"LOFI", "BYTE BENT", 8}, {"VOICE", "WOW BASS", 4},
-        {"WHEEL", "ROCK DRIVE", 8}, {"DRUM", "", 8}, {"NOISE", "METAL", 8}, {"FM6", "BRASS", 8}, {"ANIMAL", "ROAR", 8}};
+        {"WHEEL", "ROCK DRIVE", 8}, {"DRUM", "", 8}, {"WEST", "METAL", 8}, {"FM6", "BRASS", 8}, {"ANIMAL", "ROAR", 8},
+        {"WAVE", "FORMANT", 8}};                        /* (WAVE: its heaviest, B mixed, three voices a note) */
     static const int16_t AM[AN_NMODE][8] = {           /* (0.8.3) ANIMAL's modes, every option on, no gaps */
         {AN_CMOS, 127, 127, 64, 63, 127, 0, 40}, {AN_PULSE, 127, 127, 26, 63, 127, 0, 22},
         {AN_WHSTL, 127, 127, 40, 63, 127, 0, 22}, {AN_WING, 127, 127, 64, 63, 127, 0, 22},
@@ -150,6 +176,20 @@ int main(void)
         snprintf(name, sizeof name, "eng/ANIMAL.%s", N_ANIMAL_MODE[i]);
         vg_section(name);
     }
+    for (i = 0; i < 2u; i++) {                          /* (V10.7.36) WEST's heaviest corners; (V10.7.37) every stage on with
+                                                         * the core sounding (DUST 72: the impulses, the core whole; past 96
+                                                         * the core is not run), FM and AM, the sine core; the triangle's */
+        static const int16_t WC[2][8] = {{127, 127, 127, 15, 64, 127, 127, 72}, {127, 127, 127, 31, 64, 127, 127, 60}};
+        uint32_t k;
+        vg_quiet();
+        vg_part(0, ENGI_WEST, 0, 0);
+        for (k = 0; k < 8u; k++)
+            trk[0].p[P_E0 + k] = WC[i][k];
+        for (k = 0; k < 8u; k++)
+            trk_note_on(&trk[0], 48 + 4 * k, 100);
+        snprintf(name, sizeof name, "eng/WEST.%s", i ? "TRI" : "HEAVY");
+        vg_section(name);
+    }
     for (i = 0; i < 2u; i++) {                          /* (0.8.5) VOICE singing words (sing.c): 4 voices, a lyric */
         for (e = 0; e < NENGINES && ENGINES[e] != &ENG_FORMANT; e++)
             ;
@@ -168,6 +208,22 @@ int main(void)
         snprintf(name, sizeof name, "rev/%s", RT[i]);
         vg_section(name);
     }
+    for (i = 0; i < 2u; i++) {                          /* (V10.7.58) ROOM and CLOUD with MOD and WIDE: their network
+                                                         * modulated (rev_room_mod, at half the rate since V10.7.58) */
+        vg_quiet();
+        song.g[G_RTYPE] = (int16_t)(i ? 4 : 0);
+        song.g[G_RMOD] = 40;
+        song.g[G_RWIDE] = 64;
+        vg_part(0, ENGI_ANALOG, 0, 4);
+        trk[0].p[P_REV] = 127;
+        vg_section(i ? "rev/CLOUD.MW" : "rev/ROOM.MW");
+        song.g[G_RMOD] = song.g[G_RWIDE] = 0;
+    }
+    vg_quiet();                                         /* (V10.7.56) the same pad dry: the reverbs' own cost against it */
+    song.g[G_RTYPE] = 0;
+    vg_part(0, ENGI_ANALOG, 0, 4);
+    trk[0].p[P_REV] = 0;
+    vg_section("rev/dry");
     for (i = 0; i < 3u; i++) {                          /* (0.8.4) the delay's line at each rate (fx.c dly_lo): 634 ms
                                                          * full, 1.03 s half, 2.13 s a quarter (DLY_LEN 32768) */
         static const char *const DN[3] = {"dly/full", "dly/half", "dly/quarter"};
@@ -178,6 +234,25 @@ int main(void)
         trk[0].p[P_DLY] = 127;
         vg_section(DN[i]);
     }
+    for (i = 0; i < 2u; i++) {                          /* (0.9.9-snd2) .. with DRIVE 100 (the loop's soft clip) */
+        static const char *const DN[2] = {"dly/full.drive", "dly/half.drive"};
+        static const uint8_t DT[2] = {DT_FREE + 40, DT_FREE + 44};
+        vg_quiet();
+        song.g[G_DTIME] = DT[i]; song.g[G_DFDBK] = 70; song.g[G_DMOD] = 20; song.g[G_DDRV] = 100;
+        vg_part(0, ENGI_ANALOG, 0, 4);
+        trk[0].p[P_DLY] = 127;
+        vg_section(DN[i]);
+        song.g[G_DDRV] = 0;
+    }
+    vg_quiet();                                         /* (snd2) a pad into the chorus only (its LFO a segment: fx.c
+                                                         * cho_lfo), at the default RATE and at RATE 127 */
+    vg_part(0, ENGI_ANALOG, 0, 4);
+    trk[0].p[P_CHOR] = 127;
+    vg_section("cho/pad");
+    song.g[G_CRATE] = 127;
+    vg_section("cho/pad.fast");
+    song.g[G_CRATE] = 40;
+    trk[0].p[P_CHOR] = 0;
     vg_quiet();
     for (i = 0; i < 4u; i++) {
         vg_part(i, i == 1u ? ENGI_FM6 : ENGI_ANALOG, 0, 4);
@@ -186,32 +261,16 @@ int main(void)
     vg_part(5, ENGI_DRUM, 0, 4);
     song.g[G_RTYPE] = 4;
     vg_section("mix/full");
-    for (e = 0; e < 3u; e++) {                          /* (0.9.12) twelve voices on two cores; the scene on one */
-        static const char *const VN[3] = {"mix/v12.one", "mix/v12", "mix/v12.c0"};
-        uint32_t k, nv = 0, live = trk_live;
-        vg_quiet();
-        trk_live = NTRK;
-        mc_host = e != 0u;
-        for (i = 0; i < NPART; i++) {
-            vg_part(i, i & 1u ? ENGI_FM6 : ENGI_ANALOG, 0, 4);
-            trk[i].p[P_DLY] = 60; trk[i].p[P_REV] = 60; trk[i].p[P_CHOR] = 60; trk[i].p[P_DIST] = 40;
-        }
-        song.g[G_RTYPE] = 4;
-        vg_c0 = e == 2u;
-        vg_section(VN[e]);
-        vg_c0 = 0;
-        for (i = 0; i < NPART; i++)
-            for (k = 0; k < NVOICE; k++)
-                nv += trk[i].v[k].active && trk[i].v[k].stage != 4u;
-        mc_host = 0;
-        trk_live = live;
-        if (nv != (e ? 12u : 8u)) { printf("cpu_vg: %s: %u voices sounding\n", VN[e], nv); return 1; }
-    }
+    perf_held = PF_BIT(PF_R16);                         /* (snd2) the FX layer's buffer: REPEAT 1/16, then STRETCH, on it */
+    vg_section("mix/full.repeat");
+    perf_held = PF_BIT(PF_STR);
+    vg_section("mix/full.stretch");                      /* (V10.7.59: STRETCH where GLITCH was) */
+    perf_held = 0;
     vg_seq(0);
     vg_section("seq/plain");
     vg_seq(1);
     vg_section("seq/heavy");
-    {   /* (0.9.11) the sequencer alone, plain and under LIVE's modifiers on every track */
+    {   /* (p2, main 0.9.11) the sequencer alone, plain and under LIVE's modifiers on every track */
         uint32_t b, k, r;
         for (r = 0; r < 2u; r++) {
             vg_seq(0);
@@ -228,6 +287,7 @@ int main(void)
                 events_block(CTL);
             CALLGRIND_DUMP_STATS_AT(r ? "seqtick/live" : "seqtick/plain");
             CALLGRIND_STOP_INSTRUMENTATION;
+            memset(&lv, 0, sizeof lv);
         }
     }
     ui_power_on();
@@ -237,59 +297,38 @@ int main(void)
     song.g[G_DJF] = -24;                                /* (0.9.1) the same song through the DJ FILTER (a low-pass, ~1.4 kHz) */
     vg_section("song/cputest.djf");
     song.g[G_DJF] = 0;
-    {   /* (0.9.17) fx/<EFFECT>: the same song with an FX layer buffer effect held, rounds of NB blocks (cpu_vg.py: their
-         * mean): REPEAT 1/16 (for scale), the glitcher at its defaults and at its heaviest (.max) */
-        static const struct { const char *n; uint8_t e, rounds, k, v; uint16_t pre; } FXS[] = {
-            {"fx/R16", PF_R16, 4, 0, 0, 64}, {"fx/GLITCH", PF_GLT, 8, 0, 0, 64},
-            {"fx/GLITCH.max", PF_GLT, 8, 0, 100, 64}, {"fx/TAPE", PF_TAPE, 1, 0, 0, 8},
-            {"fx/SCRATCH", PF_TAPE, 4, 1, 0, 1200}, {"fx/SHUFFLE", PF_SHUF, 8, 0, 0, 900},
-            {"fx/SHUFFLE.max", PF_SHUF, 8, 0, 100, 900}, {"fx/FREEZE", PF_FRZ, 4, 0, 0, 400},
-            {"fx/FREEZE.max", PF_FRZ, 4, 0, 100, 400}};
-        uint32_t f, r, b;
-        for (f = 0; f < sizeof FXS / sizeof FXS[0]; f++) {
-            if (FXS[f].v) {                             /* (.max: GLITCH DENS 100 PITCH +12 TINY; SHUFFLE AMOUNT and SPEED
-                                                         * 100; FREEZE DENS 100 (4 grains) SPRAY 100 PITCH +12) */
-                perf_gp[GX_GLT][0] = 100; perf_gp[GX_GLT][1] = 12; perf_gp[GX_GLT][2] = 3;
-                perf_gp[GX_SHUF][0] = 100; perf_gp[GX_SHUF][2] = 100;
-                perf_gp[GX_FRZ][0] = 100; perf_gp[GX_FRZ][1] = 12; perf_gp[GX_FRZ][2] = 100;
-            }
-            perf_press(FXS[f].e, 1);
-            for (b = 0; b < FXS[f].pre; b++)
-                mix_block(vo, CTL);
-            for (r = 0; r < FXS[f].rounds; r++) {
-                CALLGRIND_ZERO_STATS;
-                CALLGRIND_START_INSTRUMENTATION;
-                for (b = 0; b < NB; b++) {
-                    if (FXS[f].k && b % 4u == 0u)   /* (SCRATCH: KNOB 1 a detent every 4 blocks, on and back) */
-                        perf_scr += (b / 64u) & 1u ? (uint32_t)-1 : 1u;
-                    mix_block(vo, CTL);
-                }
-                snprintf(name, sizeof name, "%s.r%02u", FXS[f].n, r);
-                CALLGRIND_DUMP_STATS_AT(name);
-                CALLGRIND_STOP_INSTRUMENTATION;
-            }
-            perf_press(FXS[f].e, 0);
-            for (b = 0; b < 64u; b++)
-                mix_block(vo, CTL);
-            if (pf.mode != BM_NONE) { printf("cpu_vg: %s: the effect still on after it was let go\n", FXS[f].n); return 1; }
-            perf_gp[GX_GLT][0] = 50; perf_gp[GX_GLT][1] = 0; perf_gp[GX_GLT][2] = 0;
-            perf_gp[GX_SHUF][0] = 60; perf_gp[GX_SHUF][2] = 20;
-            perf_gp[GX_FRZ][0] = 50; perf_gp[GX_FRZ][1] = 0; perf_gp[GX_FRZ][2] = 30;
-        }
-    }
-    {   /* (0.9.16) idle/stopped: the CPU TEST song stopped, 20 s on (every tail out): the audio at rest, both cores'
-         * work (the silence path, fx.c mix_hush: the events, the LFOs, the engines' block work; 0.9.14: ~500) */
+    eq_v[0] = 6; eq_v[1] = -3; eq_v[2] = 3; eq_v[3] = -6;   /* (p9) .. through the master's EQ, every band off 0 */
+    vg_section("song/cputest.eq");
+    eq_v[0] = eq_v[1] = eq_v[2] = eq_v[3] = 0;
+    life_v[0] = life_v[1] = life_v[2] = life_v[3] = 100;   /* (V10.7.62) .. with LIFE at its fullest (HOME > LIFE) */
+    vg_section("song/cputest.life");
+    life_v[0] = life_v[1] = life_v[2] = life_v[3] = 0;
+    {   /* (cpu5) the idle floor: mix/idle the power-on state 2 s on, nothing played (the buses never excited: cpu4's
+         * certificates); mix/idle.tail after a chord into CLOUD, the delay and the chorus has rung out and the buses'
+         * gate has shut (fx.c fx_rest), 6 s after the keys went up (the delay's FEEDBK holds the gate ~4 s) */
         uint32_t b;
-        song.master_q12 = 4096;
-        transport_req = 2; ui_input();
-        mc_host = 1;
-        for (b = 0; b < 28000u; b++) {
-            if (b % 32u == 0u) { ui_input(); host_ticks += 20000u; fm1_ms += 20u; }
+        ui_power_on();
+        for (b = 0; b < 3000u; b++)
             mix_block(vo, CTL);
+        vg_section("mix/idle");
+        ui_power_on();
+        song.g[G_RTYPE] = 4; song.g[G_DFDBK] = 60;
+        for (i = 0; i < 4u; i++) {                      /* (ANALOG: FM6's preset 0 never ends its release: sends on) */
+            vg_part(i, ENGI_ANALOG, 0, 3);
+            trk[i].p[P_DLY] = 60; trk[i].p[P_REV] = 60; trk[i].p[P_CHOR] = 60; trk[i].p[P_REL] = 40;
         }
-        vg_section("idle/stopped");
-        mc_host = 0;
+        for (b = 0; b < 400u; b++)
+            mix_block(vo, CTL);
+        for (i = 0; i < 4u; i++)
+            trk_all_off(&trk[i]);
+        for (b = 0; b < (uint32_t)FS * 6u / CTL; b++)
+            mix_block(vo, CTL);
+        vg_section("mix/idle.tail");
     }
+    transport_req = 2; ui_input();
+    vg_quiet();
+    vg_mono4();                                         /* (ctl64) four MONO tracks cutting each other's notes */
+    vg_section("seq/mono4");
     {   /* (0.9.0) peak/VOICE.EN6: six VOICE EN tracks starting a word in the same block (TEXT of one-syllable words on
          * three, W1 W9 S3 on the others), 24 times: the instructions of that one block, the worst of them */
         static const char *const TX[3] = {"love me now we go home", "strength through the night", "stay and fly so high"};

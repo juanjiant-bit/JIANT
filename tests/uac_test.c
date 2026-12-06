@@ -104,10 +104,11 @@ static void test_stems(void)
  * held near UI_TARGET (no underrun or overrun once settled), a 1 kHz sine through it within -40 dB of a pure one at
  * its real frequency; the host stopping (a fade out from the last frame, primed again when it comes back), alt 0 */
 static int32_t dup_smin, dup_smax;
+static int dup_src48;                                /* (V10.57) dup_run: the source at 48 kHz (USB > HOST) */
 static double dup_run(double fd, uint32_t secs, uint32_t *under, uint32_t *over, int32_t *fmin, int32_t *fmax,
                       double *snr, int32_t *jump, int gap)
 {
-    static uint32_t pk[UI_MAXF];
+    static uint32_t pk[UI_MAXF_RX];
     double th = 0, t = 0, tp = 0, tb = 0, f0 = 1000.0;
     uint32_t acc = 0, blocks = 0, i, n0 = 0;
     int32_t prev = 0;
@@ -123,7 +124,8 @@ static double dup_run(double fd, uint32_t secs, uint32_t *under, uint32_t *over,
             uint32_t f = 44u;
             acc += 100u;
             if (acc >= 1000u) { acc -= 1000u; f = 45u; }
-            for (i = 0; i < f; i++, th += 1.0 / 44100.0) {
+            if (dup_src48) f = 48u;                     /* (V10.57) an interface at 48 kHz on the host port */
+            for (i = 0; i < f; i++, th += 1.0 / (dup_src48 ? 48000.0 : 44100.0)) {
                 int16_t l = (int16_t)lrint(20000.0 * sin(2.0 * M_PI * f0 * th)), r = (int16_t)lrint(10000.0 * sin(2.0 * M_PI * f0 * th));
                 pk[i] = (uint32_t)(uint16_t)l | (uint32_t)(uint16_t)r << 16;
             }
@@ -184,7 +186,7 @@ static void test_duplex(void)
     int ac_ok = 0, it3 = 0, ot4 = 0, asg = 0, fmt = 0, ep = 0, cs_total = 0, in_ac = 0, ac_wt = 0;
     int32_t fmin, fmax, jump;
     double snr;
-    usb_duplex = 1;
+    usb_duplex = 1; uin_feed = usb_duplex;
     get_desc(0x0200, &d, &l);
     check("in+out: the configuration is the duplex one, its length as declared, 4 interfaces",
           d == CFG_DESC_DUP && l == sizeof CFG_DESC_DUP && le16(d + 2) == l && d[4] == 4);
@@ -227,10 +229,20 @@ static void test_duplex(void)
         uac_in_fill(32u);
         check("in+out: a new stream drops what the last one left in the ring (only the reader moves its index)", ui_r == ui_w && !uin_on && !uin.go);
     }
+    {   /* (V10.57) USB > HOST: an interface at 48 kHz, read at the I2S clock from a step of 48 / 44.1 (no 44,100 to set) */
+        uin.alt = 0;
+        uh_aud_on = 1; uin_r48 = 1; dup_src48 = 1;
+        dup_run(44117.6, 12, &under, &over, &fmin, &fmax, &snr, &jump, 0);
+        printf("  48 kHz on the host port: fill %d..%d, step %d..%d, SNR %.1f dB, largest step %d\n", fmin, fmax, dup_smin, dup_smax, snr, jump);
+        check("host 48 kHz: settled, no underrun or overrun, the step about 48 / 44.1 (71331)",
+              !under && !over && fmin > 40 && fmax < (int32_t)UI_N - 64 && uin.step > 71331 - 700 && uin.step < 71331 + 700);
+        check("host 48 kHz: a 1 kHz sine comes out a 1 kHz sine (within -40 dB), no click", snr > 40.0 && jump < 4000);
+        uh_aud_on = 0; uin_r48 = 0; dup_src48 = 0;
+    }
     uin.alt = 0;
     uac_in_fill(32u);
     check("in+out: alt 0: nothing in the mix", !uin_on && !uin.go);
-    usb_duplex = 0;
+    usb_duplex = 0; uin_feed = usb_duplex;
     get_desc(0x0200, &d, &l);
     check("in+out off: the configuration as before", d != CFG_DESC_DUP);
     usb.config = 0;
@@ -248,8 +260,8 @@ static void test_descriptors(void)
     char name[96];
 
     check("device descriptor: 18 bytes, type 1, EP0 64", DEV_DESC[0] == 18 && DEV_DESC[1] == 1 && DEV_DESC[7] == 64);
-    check("bcdDevice bumped for the audio input at 44.1 / 48 kHz (x.2x)", (DEV_DESC[12] & 0xF0u) == 0x20u &&
-          DEV_DESC[13] == 3);
+    check("bcdDevice bumped for the audio input at 44.1 / 48 kHz (x.2x), 4.xx with MIDI last (V10.7.12)",
+          (DEV_DESC[12] & 0xF0u) == 0x20u && DEV_DESC[13] == 4);
     check(T_CDC ? "device class misc / IAD (EF 02 01)" : "device class 0 (per interface)",
           T_CDC ? DEV_DESC[4] == 0xEF && DEV_DESC[5] == 2 && DEV_DESC[6] == 1 : DEV_DESC[4] == 0);
     check("configuration: type 2, wTotalLength = the bytes sent", c[1] == 2 && total == n);
@@ -763,6 +775,8 @@ static double rnd_x(int64_t i, void *ctx)                 /* input frame i: nois
 
 /* (0.8.9) the 0.7 .. 0.8.8 resampler (uac_tap48's loop: 80 phases, 80..159 read backwards; the table's 80 phases
  * checked exactly above), the one the 160-phase RAM table and the four-tap loop must equal bit for bit */
+/* (V10.8.60) the table holds phases 0 .. 79; 159 - p is p backwards */
+#define RS_TAB(ph, j) ((ph) < UAC_FIR_L / 2u ? rs_tab[ph][j] : rs_tab[UAC_FIR_L - 1u - (ph)][UAC_FIR_N - 1u - (j)])
 static int16_t old_l[64], old_r[64];
 static uint32_t old_w, old_ph;
 static uint32_t old_block(const int32_t *in, uint32_t n, int32_t *l, int32_t *r)
@@ -777,7 +791,7 @@ static uint32_t old_block(const int32_t *in, uint32_t n, int32_t *l, int32_t *r)
         do {
             int64_t al = 0, ar = 0;
             for (j = 0; j < UAC_FIR_N; j++) {
-                int32_t c = ph < UAC_FIR_L / 2u ? rs_tab[ph][j] : rs_tab[UAC_FIR_L - 1u - ph][UAC_FIR_N - 1u - j];
+                int32_t c = RS_TAB(ph, j);
                 al += (int64_t)c * old_l[s + j];
                 ar += (int64_t)c * old_r[s + j];
             }
@@ -811,11 +825,11 @@ static void test_resampler(void)
             int64_t t = 0;
             for (k = 0; k < UAC_FIR_N; k++) {
                 double want = H[i + RL * (RN - 1u - k)] * (1 << 30);
-                t += rs_tab[i][k];
-                if (fabs(rs_tab[i][k] - want) > 2e-5 * (1 << 30))
+                t += RS_TAB(i, k);
+                if (fabs(RS_TAB(i, k) - want) > 2e-5 * (1 << 30))
                     tab_ok = 0;
                 if (i < UAC_FIR_L / 2u)
-                    chk += (uint64_t)(i * UAC_FIR_N + k + 1u) * (uint64_t)(int64_t)rs_tab[i][k];
+                    chk += (uint64_t)(i * UAC_FIR_N + k + 1u) * (uint64_t)(int64_t)RS_TAB(i, k);
             }
             sum_ok &= t == (int64_t)1 << 30;
         }
@@ -1056,7 +1070,7 @@ static void test_ring48(void)
 static void test_stems_in(void)
 {
     const uint8_t *d; uint16_t l; uint32_t off, i, n, it_ok = 0, fmt_ok = 0, epi = 0, epo = 0, nif = 0, pk[UA_MAXF * UA_W];
-    t_stems = 2; usb_stems = 1; usb_duplex = 1;
+    t_stems = 2; usb_stems = 1; usb_duplex = 1; uin_feed = usb_duplex;
     get_desc(0x0200, &d, &l);
     check("stems+in: the 10-channel configuration with the output, its length as declared, 4 interfaces",
           d == CFG_DESC_STIN && l == sizeof CFG_DESC_STIN && le16(d + 2) == l && d[4] == 4);
@@ -1106,11 +1120,36 @@ static void test_stems_in(void)
         }
         check("stems+in: the 409-frame ring round 18 times: every frame once and in order", !bad && want > 7000u && !uac.overruns);
     }
-    t_stems = 0; usb_stems = 0; usb_duplex = 0;
+    t_stems = 0; usb_stems = 0; usb_duplex = 0; uin_feed = usb_duplex;
     get_desc(0x0200, &d, &l);
     check("stems+in off: the configuration as before", d != CFG_DESC_STIN && d != CFG_DESC_PLAIN8);
     memset(&uac, 0, sizeof uac);
     ua_r = ua_w = 0;
+}
+
+static void test_duplex_full_scale(void)
+{
+    static const int16_t pairs[][2]={{-32768,32767},{32767,-32768},{-30000,30000},{30000,-30000},{-20000,20000},{20000,-20000}};
+    unsigned k,f,bad=0,maxerr=0;
+    for(k=0;k<sizeof pairs/sizeof pairs[0];k++) for(f=0;f<65536;f++){
+        memset(&uin,0,sizeof uin);usb.config=1;uin.alt=1;uin.go=1;uin.g=32767;uin.step=65536;uin.ph=f;
+        ui_r=0;ui_w=UI_TARGET;
+        ui_ring[0]=(uint16_t)pairs[k][0]|(uint32_t)(uint16_t)pairs[k][1]<<16;
+        ui_ring[1]=(uint16_t)pairs[k][1]|(uint32_t)(uint16_t)pairs[k][0]<<16;
+        uac_in_fill(1);
+        int32_t a=pairs[k][0],b=pairs[k][1];
+        int32_t exact=a+(int32_t)(((int64_t)(b-a)*f)>>16);
+        exact=(exact*32767)>>15;
+        unsigned err=(unsigned)abs(uin_l[0]-exact);
+        int32_t right=b+(int32_t)(((int64_t)(a-b)*f)>>16);
+        right=(right*32767)>>15;
+        unsigned er=(unsigned)abs(uin_r[0]-right);
+        if(er>err)err=er;
+        if(err>maxerr)maxerr=err;
+        if(err>1){if(bad<3)printf("FAIL a=%d b=%d fraction=%u output=%d expected=%d\n",a,b,f,uin_l[0],exact);bad++;}
+    }
+    printf("INPUT full-scale interpolation: %u wrong samples, max error %u LSB\n",bad,maxerr);
+    check("input: full-scale interpolation stays within 1 LSB on both channels", bad==0);
 }
 
 int main(void)
@@ -1119,6 +1158,7 @@ int main(void)
     test_descriptors();
     test_stems();
     test_duplex();
+    test_duplex_full_scale();
     test_stems_in();
     test_ring();
     test_rate();
@@ -1127,3 +1167,4 @@ int main(void)
     printf(fails ? "UAC TEST FAILED (%d)\n" : "uac: all ok\n", fails);
     return fails != 0;
 }
+
