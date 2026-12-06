@@ -1104,7 +1104,7 @@ static const uint8_t HELP_K[] = {250, 251, 252, 253, 254, GR_BROWSE, GR_FOCUS, G
 #define HELP_S_TEXT "HOME+SELECT DICE  HOME+PRESETS BPM\0" \
     "HOME+PRESETS BPM  HOME+SELECT GEN\0" \
     "OCT+ A PIECE  OCT- BACK\0" \
-    "ALL 0 OFF  LINES: WHO MOVES WHOM\0" \
+    "LIFE 0 STILL  LINES: WHO MOVES WHOM\0" \
     "GLO+BLACK KEYS MUTE  GLO+WHITE SOLO\0" \
     "OCT+ LOAD  OCT- CLOSE  REC FAVORITE\0" \
     "PICK A KNOB AND WHAT MOVES IT\0" \
@@ -1218,7 +1218,7 @@ static __attribute__((noinline)) void draw_crumbs(int32_t y, uint16_t fg, uint16
     }
 }
 /* (bigtext, as JIANT FM V10.8.65 knob_line) the knob just turned said whole on the footer a moment, its page's name first:
- * "LFO RATE 1.24 HZ", "GLOBAL BPM 121 BPM", HOME > LIFE "LIFE STEREO 40 %" (its label alone where it is the page's name;
+ * "LFO RATE 1.24 HZ", "GLOBAL BPM 121 BPM", HOME > LIFE "LIFE NUM 65 %" (its label alone where it is the page's name;
  * the cards keep their short labels); not while a step is held, the menu or a dialog is open; 0: none */
 static __attribute__((noinline)) int knob_line(char *s)
 {
@@ -1377,12 +1377,11 @@ static void draw_columns(void)
         }
         return;
     }
-    if (home_life()) {                                  /* (V10.7.34) HOME's LIFE; (v1.3b6) JIANT FM's FILTER TIMBRE STEREO FX
-                                                         * (life.c), a knob at 0 dim (it does nothing) */
+    if (home_life()) {                                  /* (V10.7.34) HOME's LIFE: LIFE PULSE COLOR LINK (life.c) */
         for (c = 0; c < 4u; c++) {
             fmt_int(val, life_v[c]);
-            draw_column(c, LIFE_NM[c], val, "%", !life_v[c] ? T_DIM : VAL(c), life_v[c] * 10,
-                        c == 0u ? ICON_CUTOFF : c == 1u ? ICON_SHAPE : c == 2u ? ICON_PAN : ICON_REVERB);
+            draw_column(c, LIFE_NM[c], val, "%", c && !life_v[LIFE_AMT] ? T_DIM : VAL(c), life_v[c] * 10,
+                        c == 0u ? ICON_MOD : c == 1u ? ICON_ENV : c == 2u ? ICON_CUTOFF : ICON_MIX);
         }
         return;
     }
@@ -1419,7 +1418,8 @@ static void draw_columns(void)
         return;
     }
     if (cur_page()->graph == GR_SWARM) {               /* (V10.6z6) EDIT > SWARM, SWARM 2 (ui_dx.c) */
-        sw_ui_cards(cur_page());                       /* (behind bt_hw_seg(): the second segment's) */
+        if (bt_hw_seg())
+            sw_ui_cards_bt(cur_page());
         return;
     }
     if (cur_page()->graph == GR_FOCUS) {               /* (0.8.5) EDIT > FOCUS: PARAM, its value, SRC, AMT */
@@ -1779,7 +1779,7 @@ static void draw_columns(void)
         }
         return;
     }
-    if (cur_page()->scope == SC_STEP && kit_grid(TSEL)) {   /* the grid: STEP LANE HIT ACC */
+    if (cur_page()->scope == SC_STEP && drum_track(TSEL)) {   /* the grid: STEP LANE HIT ACC */
         const step_t *st = &seq_steps(TSEL)[ui.cursor];
         uint32_t b = 1u << ui.lane, on = (step_lanes_of(TSEL,st) & b) != 0u, ac = (step_accents_of(TSEL,st) & b) != 0u;
         char sn[8], sl[8];
@@ -1795,7 +1795,7 @@ static void draw_columns(void)
     if (cur_page()->scope == SC_STEP && cur_page()->id[0] == 4u) {   /* (0.6.81) SEQ > NOTE: FOCUS PITCH MOVE; (0.6.92) MICRO
                                                          * (the step off the grid, 0.6.88's TIMING; on a kit: STEP and MICRO) */
         const step_t *st = &seq_steps(TSEL)[ui.cursor];
-        uint32_t kit = kit_grid(TSEL), on = st->time == ST_NOTE && (kit ? st->hit != 0u : st->n != 0u);
+        uint32_t kit = drum_track(TSEL), on = st->time == ST_NOTE && (kit ? st->hit != 0u : st->n != 0u);
         uint32_t f = on && !kit && ui.pr_focus <= st->n ? ui.pr_focus : 0u;
         int32_t m = ST_MICRO(st);
         char fo[8], pn[8], sn[8], mo[10];

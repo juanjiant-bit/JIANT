@@ -272,7 +272,7 @@ static void eco_water(int32_t bot, uint32_t still)       /* the cytoplasm: granu
  * meridians; the far side faint), each track a satellite on its own orbit (inclined its own way), running with its
  * sound (eco.tm), its size its level; the orbit dotted, its last stretch a trail in the track's colour; a leader to its
  * tag (its number, its engine, in its colour); the selected one bracketed; muted, dim */
-#define OB_BL 0x7EDFu                                 /* (v14i, the owner: the blue too dark on black: a light sky-cyan, more contrast) */
+#define OB_BL 0x29FFu
 static int32_t ob_cx, ob_cy, ob_r;
 static uint32_t ob_rot;
 static int ob_pt(uint32_t la, uint32_t lo, int32_t *x, int32_t *y)   /* a point of the sphere (turns): 1 on the near side */
@@ -301,13 +301,13 @@ static void ob_sphere(int32_t bot, uint32_t still)
     for (k = 0; k < 5u; k++)                            /* the latitudes: -60 .. 60 */
         for (i = 0; i <= 24u; i++) {
             f = ob_pt((uint32_t)((int32_t)k - 2) * 5461u, i * 2731u, &x, &y);
-            if (i) cv_line(px, py, x, y, ux_mix(T_BG, OB_BL, f && pf ? 92 : 40));
+            if (i) cv_line(px, py, x, y, ux_mix(T_BG, OB_BL, f && pf ? 75 : 28));
             px = x; py = y; pf = f;
         }
     for (k = 0; k < 6u; k++)                            /* the meridians */
         for (i = 0; i <= 24u; i++) {
             f = ob_pt(i * 2731u, k * 5461u, &x, &y);
-            if (i) cv_line(px, py, x, y, ux_mix(T_BG, OB_BL, f && pf ? 80 : 32));
+            if (i) cv_line(px, py, x, y, ux_mix(T_BG, OB_BL, f && pf ? 60 : 22));
             px = x; py = y; pf = f;
         }
     for (i = 0; i < 48u; i += 2) {                      /* its rim, dotted */
@@ -351,13 +351,7 @@ static void ob_sat(uint32_t c, int32_t x, int32_t y, int32_t bot)
 #endif
 /* (V10.7.34) and LIFE (lf 1; life.c): the beings where the sound has them (its swim: agitated loud, calm in silence; its
  * breath their size), and between them who moves whom, a line from the one that moves to the one moved, thicker as it moves
- * it more (its weight x its sound now), a dot near the one moved: (v1.3b6, JIANT FM's) the ring's (each track moved most by
- * the one before it: FILTER STEREO FX), and TIMBRE's exchange between the notes sounding together; all 0: no lines, OFF.
- * Its name large, ON / OFF under it, as FM's */
-static int32_t life_wt(uint32_t c, uint32_t j)        /* (v1.3b6) how much j moves c: the ring's or TIMBRE's exchange */
-{
-    return life.rt && life.prv[c] == j ? 8192 : life.w[c][j];
-}
+ * it more (its weight x its sound now), a dot near the one moved; LIFE 0: no lines, STILL */
 static void graph_eco(uint32_t lf)
 {
     uint32_t c, j, links = 0, still = ANIM_OFF() != 0;
@@ -391,12 +385,12 @@ static void graph_eco(uint32_t lf)
     for (c = 0, j = 1500; c < ECO_N * ECO_N && lf; c++)   /* (LIFE) the strongest link: the faint ones (a third of it) not
                                                          * drawn, the picture kept readable */
         if (c / ECO_N != c % ECO_N) {
-            int32_t st = (life_wt(c / ECO_N, c % ECO_N) * life.en[c % ECO_N]) >> 15;
+            int32_t st = (life.w[c / ECO_N][c % ECO_N] * life.en[c % ECO_N]) >> 15;
             j = st / 3 > (int32_t)j ? (uint32_t)(st / 3) : j;
         }
     for (c = 0, lo = (int32_t)j; c < ECO_N && lf && life.on; c++)   /* (LIFE) the lines first, under the beings */
         for (j = 0; j < ECO_N; j++) {
-            int32_t st = j == c || eco_off(c) || eco_off(j) ? 0 : (life_wt(c, j) * life.en[j]) >> 15, k;
+            int32_t st = j == c || eco_off(c) || eco_off(j) ? 0 : (life.w[c][j] * life.en[j]) >> 15, k;
             uint16_t col = ux_mix(T_THEME, T_ACCENT, st >> 7 < 100 ? st >> 7 : 100);
             if (st < lo)
                 continue;
@@ -425,8 +419,10 @@ static void graph_eco(uint32_t lf)
 #endif
             cv_text_in(px - 30, ny, 60, &AF_S, num, c == song.sel ? T_THEME : eco_off(c) ? T_DIM : T_TEXT, T_SURF);
     }
-    if (lf) {                                           /* (LIFE) its state, the lines counted */
-        page_big("LIFE", life.on ? "ON" : "OFF");       /* (bigtext, as JIANT FM V10.8.64) its name large, its state under */
+    if (lf) {                                           /* (LIFE) its amount, the lines counted */
+        fmt_int(b, life_v[LIFE_AMT]);
+        str_cat(b, life_v[LIFE_AMT] ? "% LIFE" : "% STILL", 8);
+        page_big("LIFE", b);                            /* (bigtext, as JIANT FM V10.8.64) its name large, its state under */
         fmt_int(b, (int32_t)links);
         str_cat(b, links == 1u ? " LINK" : " LINKS", 7);
     } else if (ui.hot_t && ui.hot_col < 4u) {           /* MACROS: a macro turned, where it goes ("M2 T1 CUT+40 T3 ..",
@@ -514,42 +510,6 @@ static __attribute__((noinline)) void graph_tracks(void)
 }
 /* (V10.7.24) HOME's panel: MACROS the beings (graph_eco), SCOPE the mix's oscilloscope over the whole panel (ui_graph.c
  * graph_scope, as hot as it is loud); (V10.7.34) LIFE graph_eco's, TRACKS its lanes */
-#if !FELUCCA_VIS
-/* (v14j, the owner) HOME > EYES, in VIS's place: three of BYTE's own pictures in turn, a new one every 2 bars while the
- * song plays (every ~8 s stopped): HOME's globe (the tracks its satellites, each as loud as it sounds), WAVE's squares
- * (CENSUS: the first MATH part's formula, else one of the bank's, its time running faster the louder the tracks) and
- * WAVE's orbit (PHASE ORBIT: the first WAVE part's, else one of its tables), both in the heat of the tracks' levels. The knobs: SCOPE's. The main loop's; 2 B of RAM */
-static uint8_t ey_bar, ey_ls;
-static void graph_eyes(void)
-{
-    uint32_t c, lv = 0, fix, src;
-    int32_t bot = eco_bot(), x, y;
-    const track_t *tw = trk;
-    const char *sm = 0, *sw = 0;
-    gq_work_t *w = ub_ws();
-    (void)eco_step();                                   /* (the tracks' levels and orbits, once a frame, as MACROS') */
-    if (song.playing) {                                 /* (a bar: the 1/16 click count wrapped) */
-        ey_bar = (uint8_t)(ey_bar + (clk_step < ey_ls));
-        ey_ls = (uint8_t)clk_step;
-    }
-    src = (song.playing ? ey_bar >> 1 : anim_fr >> 9) % 3u;
-    for (c = 0; c < trk_live; c++) {                    /* (the tracks' levels; the first MATH formula, the first WAVE) */
-        const track_t *t = &trk[c];
-        lv += eco_off(c) ? 0u : (uint32_t)track_env[c] >> 7;
-        if (!sm && ENG_IS_MATH(trk_engp(t))) sm = ub_text(t, &fix);
-        if (!sw && trk_engp(t) == &ENG_WAVE && (sw = ub_text(t, &fix)) != 0) tw = t;
-    }
-    lv = lv > 256u ? 256u : lv;
-    if (src && ub_compile(w, src == 1u ? (sm ? sm : fvm_bank(0, 3u)) : sw ? sw : wave_text(40))) {
-        uint16_t col = heat_col(60 + (int32_t)lv * 190 / 256);
-        if (src == 1u) hud_census(w, 4, bot / 2 - 48, anim_fr * (16u + lv), col);
-        else hud_wave(tw, w, 4, 2, 232, bot, col);
-        return;
-    }
-    ob_sphere(bot, 0);                                  /* (the globe, its satellites) */
-    for (c = 0; c < ECO_N; c++) { ob_orbit(c, ob_ang(c), &x, &y); ob_sat(c, x, y, bot); }
-}
-#endif
 static void graph_home_lz(void)
 {
     if (home_vis())
@@ -558,10 +518,6 @@ static void graph_home_lz(void)
         graph_scope(ACC);
     else if (home_level() == 4u)
         graph_tracks();
-#if !FELUCCA_VIS
-    else if (home_level() == 5u)
-        graph_eyes();                                   /* (v14j) EYES */
-#endif
     else
         graph_eco(home_level() == 3u);
 }

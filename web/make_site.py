@@ -10,11 +10,9 @@
   webapp/installer/index.html index_pkg.html, self-contained (fm1pkg.js, fm1ota.js, metadata inlined)
   webapp/editor/index.html    editor.html (+ fukiai.ttf, FUKIAI-LICENSE.txt)
   webapp/vel/index.html       vel.html: the velocity diagnostic (V10.6z5, docs/VELOCITY_DIAG.es.md)
-  webapp/wavetables/          wavetables/: the user wavetable converter (index.html, wt-core.js, wt-ui.js)
   src/                        not touched
 
   web/make_site.py build/felucca-X.Y.fwsc X.Y OUT_DIR [PREV_DIR]
-  web/make_site.py --add-prev PKG VERSION PREV_DIR      (v1.4: a pinned earlier version the live site lacks, into PREV_DIR)
 
 PREV_DIR (JIANT 0.6.46): what web/fetch_prev.py downloaded from the live site, its firmware/versions.json and its
 packages: up to KEEP_OLD earlier versions (the newest build of each) stay installable next to the current one
@@ -35,9 +33,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 BLOCKS, BLK, KEEP = 20, 0x30, 0x2F
 KEEP_OLD = 5
-# (v1.4) versions offered always, whatever KEEP_OLD (their base, base_of): v1.3, the last with FUNC and DRUM-F (built by the
-# workflow from origin/v13's last commit, its version string "BYTE v1.3", and added with --add-prev while the site lacks it)
-PINNED = ("BYTE v1.3",)
 SAFE = re.compile(r"(?:felucca|JIANT-B1T3)-[A-Za-z0-9.-]+\.fwsc")   # (v1.0, the owner: JIANT-B1T3-v1.0-<sha>; older felucca-* kept)
 
 
@@ -60,7 +55,7 @@ def base_of(version):
 def earlier(prev, version, product):
     """[(entry, file)]: PREV_DIR's versions, newest first, one per version, not this one, at most KEEP_OLD, each
     package there and with this device's identity"""
-    out, pin, seen = [], [], {base_of(version)}
+    out, seen = [], {base_of(version)}
     try:
         listed = json.loads((prev / "versions.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -73,27 +68,10 @@ def earlier(prev, version, product):
         if product_of(src.read_bytes()) != product:
             continue
         seen.add(base_of(v))
-        if base_of(v) in PINNED:
-            pin.append(({"version": v, "file": f}, src))
-        elif len(out) < KEEP_OLD:
-            out.append(({"version": v, "file": f}, src))
-    return out + pin
-
-
-def add_prev(pkg, version, prev):
-    """(v1.4) PREV_DIR gets pkg as an earlier version (a pinned one the live site lacks): its file and versions.json's entry"""
-    pkg, prev = Path(pkg), Path(prev)
-    prev.mkdir(parents=True, exist_ok=True)
-    name = f"JIANT-B1T3-{re.sub(r'^BYTE-', '', re.sub(r'[^A-Za-z0-9.-]', '-', version))}.fwsc"
-    shutil.copy(pkg, prev / name)
-    try:
-        listed = json.loads((prev / "versions.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        listed = []
-    listed = [e for e in listed if isinstance(e, dict) and base_of(str(e.get("version", ""))) != base_of(version)]
-    listed.append({"version": version, "file": name})
-    (prev / "versions.json").write_text(json.dumps(listed, indent=1) + "\n", encoding="utf-8")
-    print(f"site: {prev}: {name} added as {version}")
+        out.append(({"version": v, "file": f}, src))
+        if len(out) >= KEEP_OLD:
+            break
+    return out
 
 
 def main(pkg, version, out, prev=None):
@@ -146,12 +124,6 @@ def main(pkg, version, out, prev=None):
     if (HERE / "vel.html").exists():                # (V10.6z5) the velocity diagnostic's page
         (out / "webapp" / "vel").mkdir(parents=True, exist_ok=True)
         shutil.copy(HERE / "vel.html", out / "webapp" / "vel" / "index.html")
-    if (HERE / "wavetables" / "index.html").exists():   # (wavetables) the converter: its page and its two modules
-        wt = out / "webapp" / "wavetables"
-        wt.mkdir(parents=True, exist_ok=True)
-        for f in ("index.html", "wt-core.js", "wt-ui.js"):
-            shutil.copy(HERE / "wavetables" / f, wt / f)
-        shutil.copy(HERE / "fm1backup.js", wt / "fm1backup.js")   # (v1.3b5) the device's tables: fm1backup.js's wt* helpers
     for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt", "fm1backup.js"):
         if (HERE / f).exists():
             shutil.copy(HERE / f, ed / f)
@@ -164,8 +136,6 @@ def main(pkg, version, out, prev=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 5 and sys.argv[1] == "--add-prev":
-        sys.exit(add_prev(*sys.argv[2:5]))
     if len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
     main(*sys.argv[1:5])

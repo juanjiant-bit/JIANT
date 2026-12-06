@@ -3,6 +3,9 @@
  * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* Felucca UI input: LEDs, knobs and buttons, SEQ step entry, panel setup. */
 #include "ui_name.c"                                    /* NAME: naming user presets and projects */
+#if UG_FUNC
+#include "usergen_func.c"                                /* (v1.1b12) FUNC USER: a whole piece from the knobs */
+#endif
 /* (JIANT FM V10.7.60, normalized: the users' "I don't know what I turned") a knob's plain meaning in the header while it
  * turns (its card keeps the value), MENU > DISPLAY > HELP OFF silences it. One string: label, meaning, label, .. */
 #define KNOB_HINT_TEXT "CUT\0FILTER CUTOFF\0""RES\0FILTER RESONANCE\0""Q\0RESONANCE\0""DRIVE\0SATURATION\0""DIST\0DISTORTION\0""DLY\0DELAY SEND\0""REV\0REVERB SEND\0""CHORUS\0CHORUS SEND\0""ATK\0ATTACK TIME\0""DEC\0DECAY TIME\0""SUS\0SUSTAIN LEVEL\0""REL\0RELEASE TIME\0""GLIDE\0GLIDE TIME\0""UNISON\0DETUNED STACK\0""VOICES\0VOICE MODE\0""VEL\0VELOCITY AMOUNT\0""IMAGE\0STEREO WIDTH\0""LEN\0PATTERN LENGTH\0""DIV\0STEP SPEED\0""GATE\0NOTE LENGTH\0""CHANCE\0STEP PROBABILITY\0""HUMAN\0TIMING HUMANIZE\0""FEEDBK\0DELAY REPEATS\0""FB\0FEEDBACK\0""DAMP\0HIGH DAMPING\0""PRE\0PRE-DELAY\0""CLIP\0MASTER CLIPPER\0""PUNCH\0DRUM PUNCH\0""DUCK\0SIDECHAIN DUCK\0""WOW\0TAPE WOBBLE\0""ROOT\0SCALE ROOT\0""STRUM\0STRUM TIME\0""PROB\0PROBABILITY\0""FADE\0LFO FADE IN\0""SLEW\0SMOOTHING\0""SPREAD\0STEREO SPREAD\0""FOLD\0WAVEFOLDER\0""DUST\0CRACKLE NOISE\0""RTRG\0PHASE RESET\0""VAR\0FORMULA VARIANT\0""CAOS\0CHAOS AMOUNT\0""LIFE\0LIFE DEPTH\0""CRUSH\0BIT CRUSH\0""KEY TRK\0CUTOFF FOLLOWS KEY\0""WARP\0PHASE WARP MODE\0""FORM B\0STATE B\0""MORPH\0A TO B, BY TIMBRE\0""STYLE\0FUNCBEAT FLAVOUR\0""PROG\0CHORD PROGRESSION\0""LENGTH\0BARS A CHORD\0""CHORD\0CHORD TYPE\0""VOICING\0CHORD SPREAD\0""DEPTH\0HOW FAR\0""SPEED\0HOW FAST\0""HITS\0EUCLID HITS\0""SWING\0SWING AMOUNT\0" "KIT\0" "DRUM SOUND\0" "GROOVE\0" "DRUM PATTERN\0" "GL MODE\0GLIDE: RATE OR TIME\0""AMOUNT\0HOW MUCH\0""DEST\0WHAT IT MOVES\0""TUNE\0TUNING\0""AMT\0AMOUNT\0""SUB\0SUB OSCILLATOR\0""GAIN\0LEVEL BOOST, NO DISTORTION\0"
@@ -662,7 +665,7 @@ static void trk_knob(uint32_t k, int32_t s)
 /* SEQ > STEP's piano roll (not the DRUM grid, whose white keys stay its steps): where step recording writes */
 static int roll_on(void)
 {
-    return !ui.home && !ui.menu && !ui.confirm && song.seq_mode && cur_page()->graph == GR_ROLL && !kit_grid(TSEL);
+    return !ui.home && !ui.menu && !ui.confirm && song.seq_mode && cur_page()->graph == GR_ROLL && !drum_track(TSEL);
 }
 
 /* REC tap on every page: arm / disarm recording on the selected track without navigating; arming while stopped
@@ -905,7 +908,7 @@ static uint64_t cp_held(void)
     uint32_t k, len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), keys = fm1_in.notes & ~kb_layer;
     uint64_t m = 0;
     if (!keys || ui.home || ui.menu || ui.confirm || name_on() || !song.seq_mode ||
-        cur_page()->graph != GR_ROLL || (!kit_grid(t) && ((song.rec >> song.sel) & 1u)))
+        cur_page()->graph != GR_ROLL || (!drum_track(t) && ((song.rec >> song.sel) & 1u)))
         return 0;
     for (k = 0; k < 27u; k++)
         if (((keys >> k) & 1u) && !key_black(k) && ui.bank * 16u + key_place(k) < len)
@@ -1128,11 +1131,11 @@ static __attribute__((noinline)) void step_edit(uint32_t slot, int32_t steps)
     uint32_t i;
     if (cur_page()->id[0] == 4u) {                      /* (0.6.81) SEQ > NOTE; (0.6.92) KNOB 4 MICRO, on a kit too */
         if (slot == 3u) micro_edit(steps);
-        else if (kit_grid(TSEL)) { if (slot == 0u) cursor_set(ui.cursor + steps); else ui_message("A KIT: STEP + MICRO"); }
+        else if (drum_track(TSEL)) { if (slot == 0u) cursor_set(ui.cursor + steps); else ui_message("A KIT: STEP + MICRO"); }
         else note_edit(slot, steps);
         return;
     }
-    if (kit_grid(TSEL)) {
+    if (drum_track(TSEL)) {
         grid_edit(slot, steps);
         return;
     }
@@ -2006,17 +2009,13 @@ static __attribute__((noinline)) void oct_key(uint32_t b, uint32_t both)
     if (drum_track(TSEL) && !song.grid)         /* (0.8.5) the kit's octaves: what this one does */
         ui_message(drum_oct_label(TSEL,song.octave));
 }
-static __attribute__((noinline)) void al_oct_up(void)   /* (v14h) ALIEN's OCT let go: no white under it, the octave */
-{
-    if ((fm1_in.buttons >> panel.btn[B_OCTDN + al_octh - 1u]) & 1u) return;
-    if (!al_octu) oct_key(B_OCTDN + al_octh - 1u, (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]));
-    al_octh = 0;
-}
 /* a frame: OCT let go ends its gates; recording, the selected track's into its automation (motion.c) */
 static __attribute__((noinline)) void kx_frame(void)
 {
     uint32_t g, i = song.sel;
     kx_semi = XB_SEMI[(oct_xp ^ 2u) & 7u];
+    fk_oct = (uint8_t)(((fm1_in.buttons >> panel.btn[B_OCTDN]) & 1u) | ((fm1_in.buttons >> panel.btn[B_OCTUP]) & 1u) << 1);   /*
+                                                         * (funcui) FUNC's keys: OCT- LATCH, OCT+ ERASE */
     for (g = 0; g < 2u; g++)
         if (!((fm1_in.buttons >> panel.btn[g ? B_OCTUP : B_OCTDN]) & 1u))
             kx_g[g] = 0;
@@ -2324,7 +2323,7 @@ static void sound_dice_of(track_t *t, int quiet)
         if (!d->label || d->label[0] == '-' || d->max <= d->min)
             continue;
         if (d->fmt == F_ENUM)
-            t->p[P_E0 + i] = (int16_t)(rng() % 3u ? t->p[P_E0 + i] : d->min + (int32_t)(rng() % (uint32_t)(desc_rmax(d) - d->min + 1)));
+            t->p[P_E0 + i] = (int16_t)(rng() % 3u ? t->p[P_E0 + i] : d->min + (int32_t)(rng() % (uint32_t)(d->max - d->min + 1)));
         else if (d->fmt == F_SEMI)                      /* (V10.38) an interval: 0, 4th, 5th, octave, up or down */
             t->p[P_E0 + i] = (int16_t)semi_pick(rng(), d->min, d->max);
         else
@@ -2530,7 +2529,6 @@ static void macro_dice(uint32_t mode);
 static int16_t sl_root = -1, sl_scale, sl_quant;      /* (scale_link: the song's scale) */
 #include "song_dice.c"                             /* (0.6.26) DICE ALL: a song-idea generator */
 #include "gen.c"                                   /* (0.6.91) GEN: the song generator and its screen (HOME + SELECT) */
-#include "alien_comp.c"                            /* (v1.4a2) ALIEN's composer: GEN's song knowledge, ALIEN's styles */
 
 /* HOME / REC / SAVE: tap on release, hold 0.7 s fires once. t0 = press time | 1,
  * bit 1 = fired (or swallowed: then the release is no tap either) */
@@ -3233,6 +3231,11 @@ static void ui_input_frame(void)
                                                          * / MELODY: a new variation, the one before */
                 break;
             }
+            if (func_keys_live(TSEL) && !ui.menu && !ui.confirm) {   /* (funcui) FUNC's keys live: OCT- LATCH, OCT+
+                                                         * ERASE (held, recording; funcplay.c), a tap the latches off */
+                if (b == B_OCTUP && !rec_on(TSEL)) func_unlatch(song.sel);
+                break;
+            }
             if (b == B_OCTUP && !fm1_in.notes && !ui.home && !ui.menu && !ui.confirm) {
                 const page_t *pg = cur_page();
                 if (pg->id[1] == P_UGB && pg->id[0] == P_E2) {   /* (v1.1b12) USER's page: OCT+ FIJAR, the
@@ -3256,10 +3259,6 @@ static void ui_input_frame(void)
                 break;
             }
 #endif
-            if (al_oct(b == B_OCTUP, (fm1_in.buttons & both) == both || ui.menu || ui.confirm))   /* (v14h) ALIEN:
-                                                         * held + a white REC / ERASE (eng_alien.c al_kb); alone, the
-                                                         * octave when let go */
-                break;
             oct_key(b, both);                           /* (V10.6z4: a note held, the expression keys) */
             break;
         }
@@ -3287,8 +3286,6 @@ static void ui_input_frame(void)
         eu_hold = 0;
         ui.force = 1;
     }
-    if (al_octh)
-        al_oct_up();
     b = ui.pg_down & ~fm1_in.buttons;
     ui.pg_down &= (uint16_t)~b;
     for (id = 0; b; id++, b >>= 1)
@@ -3398,11 +3395,11 @@ static void ui_input_frame(void)
         }
         if (!ui.home && !ui.menu && !ui.confirm) {      /* (JIANT FM V10.7.60) its meaning in the header */
             const param_desc_t *hd = page_desc(pg, k, &hv);
-            if (hd) knob_hint(hd->label, 0);
+            if (hd) knob_hint(hd->label, func_knob_tip(hd));
         }
         if (home_macros()) {                            /* (0.8.5) HOME's MACROS: M1..M4 */
             macro_turn(k, s, accel(EN_K1 + k, s, 127));   /* (JIANT BYTE: left past 0, an equation) */
-        } else if (home_life()) {                       /* (V10.7.34) HOME's LIFE: FILTER TIMBRE STEREO FX (life.c) */
+        } else if (home_life()) {                       /* (V10.7.34) HOME's LIFE: LIFE FILTER PITCH FX (life.c) */
             life_v[k & 3u] = (int16_t)clamp(life_v[k & 3u] + accel(EN_K1 + k, s, 100), 0, 100);
         } else if (home_tracks()) {                     /* (V10.7.34) HOME > TRACKS: the track, its LEVEL PAN REV */
             trk_knob(k, s);

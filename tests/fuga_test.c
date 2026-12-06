@@ -6,7 +6,7 @@ for(unsigned six=0;six<2;six++)for(unsigned seed=37;seed<=38;seed++){
  ui_power_on();if(six)ui_rec_prefs|=PREF_SIX>>8;else ui_rec_prefs&=~(PREF_SIX>>8);rp_apply();
  gp.genre=g+1;gp.seed=seed;gp.energy=60;gp.form=2;gp.complex=60;gp.human=0;gp.swing=GA_AUTO;for(unsigned k=0;k<GP_N;k++)gp.amt[k]=GA_AUTO;
  gen_go();bad+=check("FUGA initial subject belongs to an active melodic track",gs.trk_of[RL_LEAD]<trk_live&&!drum_track(&trk[gs.trk_of[RL_LEAD]]));
- bad+=check("generated LIFE stays zero",life_v[LIFE_TIMBRE]==0);
+ bad+=check("generated LIFE stays zero",life_v[LIFE_AMT]==0);
  nav_put(SEC_HOME,"GEN 1");frame();press(B_PLAY);song.master_q12=4096;
  int32_t out[2*CTL];unsigned peak=0,rowPeak[CHAIN_ROWS]={0},seen=0;double rowE[CHAIN_ROWS]={0},rowN[CHAIN_ROWS]={0};
  unsigned bars=1;for(unsigned r=0;r<chain_config.count;r++)bars+=chain_config.row[r].bars;

@@ -1214,6 +1214,33 @@ static void ly_piano(uint32_t l)
 {
     pk_board(4, 3, 232, (int32_t)graph_h() - 6, 54, ly_kf, l, 1);
 }
+/* fk_map's keys (a: the one held, 1 + k): the key k of white i (F G A B C D E from F3) or of the black left of it,
+ * named, in its group's colour; the held one lit */
+static uint16_t fk_kf(uint32_t a, int blk, uint32_t i, char *nm, uint16_t *ink)
+{
+    uint32_t w = blk ? PK_BLK[i] : i, k = w / 7u * 12u + (uint32_t)"\0\2\4\6\7\11\13"[w % 7u] - (uint32_t)blk, g;
+    uint16_t c;
+    str_cpy(nm, fk_txt(k, &g), 7);
+    c = FK_COL[g];
+    *ink = blk ? T_TEXT : c;
+    if (k + 1u == a) { *ink = 0x0000; return c; }       /* the key held: lit */
+    return !g ? ux_mix(T_BG, T_TEXT, 7) : ux_mix(T_BG, c, blk ? 45 : 18);
+}
+/* ui_byte.c hud_func's foot {x, y, wd, ht}: while a FUNC key is held, and 1 s after (funcui: the steps stay in view),
+ * the name and its words on a line, the keys under */
+static int fk_map(const track_t *t, int32_t x, int32_t y, int32_t wd, int32_t ht)
+{
+    uint32_t a = fk_last, g;
+    const char *s;
+    if (!a || (uint32_t)(t - trk) != song.sel % NTRK || (!kb_on[a - 1u] && fm1_ms - fk_ms >= 1000u))
+        return 0;
+    s = fk_txt(a - 1u, &g);
+    cv_rect(x - 2, y, wd + 4, ht, T_BG);
+    cv_text_on(cv_text_on(x, y + 1 - AF_X_CAP_Y, &AF_X, *s ? s : "-", FK_COL[g], T_BG) + 4, y + 1 - AF_X_CAP_Y, &AF_X,
+               s + str_len(s) + 1u, T_TEXT, T_BG);
+    pk_board(x, y + 12, wd, ht - 12, (ht - 12) * 3 / 5, fk_kf, a, 0);
+    return 1;
+}
 /* (V10.7.36, the owner: "larger, without the keys that do nothing") REC's and SAVE's map: only the white keys that act,
  * as large tiles, each its key (note and octave) and what it does; a line on top says what the layer is for */
 static __attribute__((noinline)) void ly_tiles(uint32_t l)

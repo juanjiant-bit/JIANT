@@ -40,9 +40,8 @@ static uint8_t room_used, dly_used; /* conservative zero-state certificates; nev
 #define RV_AP0 577u                                     /* the allpasses' lengths: 577, 1024 - 577 = 447 */
 static int16_t rev_comb[RV_RING + RV_APR] __attribute__((section(".pool")));
 static union {
-    int16_t ap[88];                      /* (ROOM's allpasses until V10.7.17, 556 + 441, then 814 B; since in rev_comb's RV_APR.
-                                          * v1.3b8: SPRING's 4 x (SP_N + 1) states only, 1452 B of the pool back for EXT) */
-    int32_t sp[44];
+    int16_t ap[814];                     /* (ROOM's allpasses until V10.7.17, 556 + 441: with rev_comb the same 5934 samples) */
+    int32_t sp[814 / 2];
 } rev_u __attribute__((section(".pool")));
 _Static_assert(RV_B1 == 919u && RV_B2 == 919u + 997u && RV_B3 == RV_B2 + 1061u && RV_B3 + 1119u == RV_RING, "ROOM's ring");
 #define RPRE_LEN 8192u                   /* (JIANT) the reverb's pre-delay line, at the full rate (16 KB of rev_x's 32): up to
@@ -86,9 +85,7 @@ static struct {
     int32_t dt1, dt2, rt1, rt2;          /* .. (0.6.86) the resonant TONE (delay loop) and FILT (reverb input) filters */
     int32_t cd_cur, cw_cur, dm_cur;      /* .. the chorus's DEPTH, its side's width, the delay's MIX as they are (glide) */
     uint16_t rv_w;                       /* (V10.7.17) ROOM's ring's write count (down by one a sample) */
-    int32_t comb_lp[4], rvh_prev, rvh_side, rv_f, rv_hp;   /* (V10.7.56: ROOM at half the rate, its last output; FM V10.8.81:
-                                                         * SIZE's room glided, Q8, the send's high-pass, Q8) */
-    uint16_t rm_t[4];                    /* ROOM: each line's offset's target (the noise) */
+    int32_t comb_lp[4], rvh_prev, rvh_side;   /* (V10.7.56: ROOM at half the rate, its last output) */
     uint8_t rtype;                       /* the reverb model running (G_RTYPE: 0 ROOM, 1 SPRING, 0.5: 2 SHIMMER 3 RESO 4 CLOUD) */
     uint32_t sh_w, sh_ph;                /* (JIANT 0.5) SHIMMER: its line's write count, the grains' phase (Q16, 0.6.12) */
     int32_t rs_lp[4];                    /* .. RESO: the combs' loop low-passes */
@@ -123,7 +120,7 @@ static struct {
 #define SP_N_ECO 4u                      /* (0.6.70) .. on LOAD ECO: the chain was most of its cost (heavier than ROOM) */
 #define SP_A 2867                        /* their coefficient, Q12 (0.7: Q12 keeps (x - o) * a in 32 bits up to
                                           * |x - o| < 749000, far past any peak the chain reaches) */
-_Static_assert(sizeof rev_comb / 2u >= SP_LEN && sizeof rev_u.sp / 4u == 4u * (SP_N + 1u), "SPRING in ROOM's buffers");
+_Static_assert(sizeof rev_comb / 2u >= SP_LEN && sizeof rev_u.sp / 4u >= 4u * (SP_N + 1u), "SPRING in ROOM's buffers");
 
 /* DIST: low cut -> drive (1x..8x, exponential) -> asymmetric soft clip
  * (a little bias = even harmonics) -> tone low-pass that closes with drive ->
@@ -603,7 +600,7 @@ static inline __attribute__((always_inline)) int ott_on(uint32_t ti) { return ot
 /* master: peak limiter in front of the soft clipper. Fast attack (~0.1 ms),
  * ~150 ms release, threshold where tanh is still nearly linear, so chords
  * get quieter instead of crushed. */
-#define LIM_T 72000                     /* (tailfix, the tail: in the master's Q17; 18000 at Q15) */
+#define LIM_T 18000
 static int32_t lim_env = LIM_T;
 /* (JIANT) CLIP (G_CLIP 0..100): the mix driven x1 .. x4 into the soft clip ahead of the limiter, its level kept near
  * -4 dBFS (as DRUM's DRV); 0: out of the chain. Set each block (master_begin) */
@@ -611,15 +608,10 @@ static int32_t clip_g, clip_mk;
 /* the mix (dry + wet, before the MASTER knob: the same saturation at any volume) through CLIP, in place; wet
  * cleared (it is in the mix now). Its own loop, only while CLIP is on: the ISR's master loop stays as it was */
 static int32_t mix_l[CTL], mix_r[CTL], wet[CTL];
-/* (tailfix, as JIANT FM V10.8.87) what the DAC gets past out's Q15: the master's Q17 minus out's, x 32 (the 24-bit
- * words: audio.c adds it to out << 7), in mix_l / mix_r once the master has read them (master_run; the next block's
- * start zeroes them). 0 with USB LEVEL FIXED (MASTER after the master: usb_fixed_dac on out's Q15, as before) */
-#define dac_l mix_l
-#define dac_r mix_r
 /* (JIANT 0.6.75) the buses run a block behind, on the second core when there is one (mix_block): what they give, kept
  * apart until the next block's mix takes it: their sides (the chorus's, the delay's, the reverbs' WIDE: left and right
  * as they were added to mix_l / mix_r), their return; the sends they work on (the block before's); their scratch */
-static int32_t fx_sl[CTL], fx_wet[CTL], fxq_c[CTL], fxq_d[CTL], fxq_r[CTL], fx_tmp[CTL];
+static int32_t fx_sl[CTL], fx_sr[CTL], fx_wet[CTL], fxq_c[CTL], fxq_d[CTL], fxq_r[CTL], fx_tmp[CTL];
 static __attribute__((noinline)) void clip_block(uint32_t n)
 {
     uint32_t i;
@@ -1008,18 +1000,12 @@ static __attribute__((noinline)) void lev_block(uint32_t n)
  * DRUM down by up to 30 dB in ~2 ms, holds them there ~25 ms, and they come back with the release, shaped as a
  * sidechain pump (the gain follows 1 - (1 - env)^2: low for longer, then a quick rise). duck_g0 / duck_g1: the gain
  * (Q15) at the block's start and end, ramped by mix_part */
-static int32_t duck_env, duck_g0 = 32767, duck_g1 = 32767, duck_e0, duck_e1;
-/* (v14g) each part's own DUCK depth (0: MASTER's DUCK, as before; 1 .. 101: 0 .. 100 %), the kick's page (ui_dx.c),
- * the project's 'D' 'P' */
-static uint8_t duck_dp[NTRK];
+static int32_t duck_env, duck_g0 = 32767, duck_g1 = 32767;
 static uint8_t duck_att, duck_hold;
-static uint32_t duck_age = 1u << 30;                     /* (v14h) samples since the kick (CURVE's CUBE) */
 static __attribute__((noinline)) void duck_block(void)
 {
     int32_t dep = song.g[G_DUCK] * 31731 / 100, e;       /* (1 - 0.032: -30 dB at 100) */
-    duck_age += duck_age < 1u << 30 ? CTL : 0u;
     if (duck_hit) {
-        duck_age = 0;
         duck_hit = 0;
         duck_att = 1;
         duck_hold = (uint8_t)(1103u / CTL);              /* (25 ms in blocks) */
@@ -1039,16 +1025,7 @@ static __attribute__((noinline)) void duck_block(void)
         duck_env = (int32_t)(((uint32_t)duck_env * dx_fall(40000u + (uint32_t)song.g[G_DREL] * 5600u)) >> 16);
     }
     e = (duck_env * (65536 - duck_env)) >> 15;           /* 1 - (1 - env)^2 */
-    if (dw_crv[3]) {                                     /* (v14h) CURVE's CUBE: the gain min((t / R)^3, 1) (the owner's
-                                                         * references' sidechain, ref06: 64 t^3, R 250 ms) */
-        uint32_t R = dw_crv[3] * 176u;
-        dep = song.g[G_DUCK] * 32767 / 100;              /* (its depth to silence, as the reference's) */
-        int32_t x = duck_age >= R ? 32768 : (int32_t)((duck_age << 15) / R);
-        e = x >= 32768 ? 0 : 32767 - ((((x * x) >> 15) * x) >> 15);
-    }
-    duck_e0 = duck_e1;
-    duck_e1 = e > 32767 ? 32767 : e;
-    duck_g1 = 32767 - mulq15(dep, duck_e1);
+    duck_g1 = 32767 - mulq15(dep, e > 32767 ? 32767 : e);
 }
 /* MENU > USB LEVEL FIXED (for #42: record over USB with the speaker turned down): the mix goes to master_out at the
  * full MASTER level, USB audio takes that (audio.c uac_tap), and only then does MASTER scale what the DAC gets
@@ -1122,18 +1099,6 @@ static inline int32_t spk_bass(int32_t m)
     return sb_hl * 3;
 }
 
-/* (tailfix, as JIANT FM V10.8.85 / V10.8.87; the owner's FM: "a tail extremely bitcrushed but faint, down to the
- * silence") the soft clip on the master's Q17: dsp.c softclip's curve, its step's ten bits interpolated whole, out in
- * Q17 too (the DAC takes 24 bits); the top a clamp (the table's last step's top, T[256] x 4 at most) */
-static inline int32_t softclip17(int32_t x)
-{
-    int32_t a = x < 0 ? -x : x, i, y, s = x >> 31;
-    if (a > 262143)
-        a = 262143;
-    i = a >> 10;
-    y = TANH_Q15[i] * 4 + (((TANH_Q15[i + 1] - TANH_Q15[i]) * (a & 1023)) >> 8);
-    return (y ^ s) - s;
-}
 /* (byte-cpu-light) the master's chain over a block: its state in registers the block through (was a call a sample,
  * every state loaded and stored each time; fx_lowcut, volatile, read once), the same arithmetic. pre: the level from
  * mix_l / mix_r + wet x mg (mix_block), else mix_l / mix_r as they are (perf_master) */
@@ -1141,29 +1106,26 @@ static __attribute__((noinline)) void master_run(int32_t *out, uint32_t n, int32
 {
     uint32_t i, lc = fx_lowcut, sh = lc == 2u ? 5u : 6u;
     int32_t dl = dc_l, dr = dc_r, el = dce_l, er = dce_r, lv = lev_cur, ldg = lev_dg, le = lim_env;
-    mg >>= 2;                                           /* (tailfix: Q10, the mix's two low bits kept: no >> 2 before it) */
     for (i = 0; i < n; i++) {
         int32_t l, r, al, ar, a, e, d;
-        if (pre) {                                      /* (tailfix) the chain in Q17 from the MASTER level on (was Q15:
-                                                         * the mix's >> 2 and the Q15 between, the tail in steps of 4) */
-            l = ((mix_l[i] + wet[i]) * mg) >> 8;
-            r = ((mix_r[i] + wet[i]) * mg) >> 8;
+        if (pre) {
+            l = (((mix_l[i] + wet[i]) >> 2) * mg) >> 10;
+            r = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
         } else {
-            l = mix_l[i] * 4;                           /* (perf_master: the FX layer's effects at Q15) */
-            r = mix_r[i] * 4;
+            l = mix_l[i];
+            r = mix_r[i];
         }
-        e = (l << 6) - dl + el; d = e >> 12; el = e - (d << 12); dl += d; l -= dl >> 6;   /* dc_block (tailfix: on Q17, */
-        e = (r << 6) - dr + er; d = e >> 12; er = e - (d << 12); dr += d; r -= dr >> 6;   /* its 1/4 LSB of Q15 unrounded) */
+        e = (l << 6) - dl + el; d = e >> 12; el = e - (d << 12); dl += d; l -= (dl + 32) >> 6;   /* dc_block */
+        e = (r << 6) - dr + er; d = e >> 12; er = e - (d << 12); dr += d; r -= (dr + 32) >> 6;
         if (lc) {                                       /* two one-pole high-passes, error feedback as dc_block (the */
-            int32_t b = lc == 2u ? spk_bass((l + r) >> 3) * 4 : 0;   /* rounded step stopped at |x - lc| < 32: an offset;
-                                                         * BASS+ at Q15) */
+            int32_t b = lc == 2u ? spk_bass((l + r) >> 1) : 0;   /* rounded step stopped at |x - lc| < 32: an offset) */
             l = lowcut1(l, &lc_l1, &lce[0], sh);
             l = lowcut1(l, &lc_l2, &lce[1], sh) + b;
             r = lowcut1(r, &lc_r1, &lce[2], sh);
             r = lowcut1(r, &lc_r2, &lce[3], sh) + b;
         }
-        l = (clamp(l, -1048575, 1048575) * (lv >> 5)) >> 10;   /* (JIANT 0.5) the leveler's gain (lev_block) */
-        r = (clamp(r, -1048575, 1048575) * (lv >> 5)) >> 10;
+        l = (clamp(l, -262143, 262143) * (lv >> 4)) >> 11;   /* (JIANT 0.5) the leveler's gain (lev_block) */
+        r = (clamp(r, -262143, 262143) * (lv >> 4)) >> 11;
         lv += ldg;
         al = l < 0 ? -l : l;
         ar = r < 0 ? -r : r;
@@ -1171,37 +1133,16 @@ static __attribute__((noinline)) void master_run(int32_t *out, uint32_t n, int32
         if (a > le)
             le += (a - le) >> 2;
         else if (le > LIM_T)
-            le -= ((le - LIM_T + 8192) >> 13) << 2;    /* (0.5.1: ~45 ms back, was ~90; tailfix: Q17, Q15's steps of
-                                                         * (d >> 11) + 1 kept: a finer step let it back ~2x as fast) */
+            le -= ((le - LIM_T) >> 11) + 1;             /* (0.5.1: ~45 ms back, was ~90) */
         if (le > LIM_T) {
             int32_t g = (int32_t)(((uint32_t)LIM_T << 15) / (uint32_t)le);   /* < 32768 */
-            l = ((l >> 5) * g) >> 10;                   /* >> 5 first: |l| may be far above Q17 */
-            r = ((r >> 5) * g) >> 10;
+            l = ((l >> 4) * g) >> 11;                   /* >> 4 first: |l| may be far above Q15 */
+            r = ((r >> 4) * g) >> 11;
         }
-        l = softclip17(l);
-        r = softclip17(r);
-        out[2u * i] = (l + 2) >> 2;                     /* (tailfix: out Q15, rounded: USB's, the scope's, the tests'; */
-        out[2u * i + 1u] = (r + 2) >> 2;                /* the DAC's two bits more, dac_l: audio.c) */
-        dac_l[i] = l * 32 - out[2u * i] * 128;
-        dac_r[i] = r * 32 - out[2u * i + 1u] * 128;
+        out[2u * i] = softclip(l);
+        out[2u * i + 1u] = softclip(r);
     }
     dc_l = dl; dc_r = dr; dce_l = el; dce_r = er; lev_cur = lv; lim_env = le;
-    if (fx_usb_fixed)                                   /* (MASTER after the master, on out's Q15: usb_fixed_dac) */
-        for (i = 0; i < n; i++)
-            dac_l[i] = dac_r[i] = 0;
-}
-/* (tailfix, as JIANT FM V10.8.87; the owner's FM: "a tail extremely bitcrushed but faint, down to the silence") The
- * DAC's words. ALNK0 runs 24-bit words (hal/fm1_audio.h); the DAC got audio.c's out << 7 (OUT_SHIFT): Q15, its 7 low
- * bits zero, rounded after the MASTER knob (digital, before the master): a tail with MASTER down fell to silence in a
- * few coarse steps. Now the master's Q17 reaches it: out << 7 plus dac_l (master_run). Called by audio.c's
- * audio_block after the click (on out's Q15, as before); in RAM (tools/build.py HOT_FNS): the ISR's loop was this */
-static __attribute__((noinline)) void dac_block(int32_t *out, uint32_t n)
-{
-    uint32_t i;
-    for (i = 0; i < n; i++) {
-        out[2u * i] = out[2u * i] * (1 << 7) + dac_l[i];   /* (audio.c OUT_SHIFT) */
-        out[2u * i + 1u] = out[2u * i + 1u] * (1 << 7) + dac_r[i];
-    }
 }
 static inline void master_out(int32_t *l, int32_t *r)   /* a sample of it (tests/speaker_test.c; mix_l[0] / mix_r[0]) */
 {
@@ -1504,7 +1445,7 @@ static uint32_t delay_samples(void)
  * SIZE 0 .. 127); and halved (Q14: the network's products in 32 bits) */
 #define RV_KG 28500                                     /* (0.87, Q15) */
 #define RV_KD 166                                       /* DAMP's low-pass x 0.83 (200 before): the same darkening a second */
-#define RV_IN 1740                                      /* the send in, Q15 (FM V10.8.81: 2120 x 0.82, the side added: a channel's level as before) */
+#define RV_IN 2120                                      /* the send in, Q15 (2580 x 0.82: the tail's level as the combs') */
 static inline __attribute__((always_inline)) int32_t rev_size(void)   /* (inlined: the RAM code's reach) */
 {
     int32_t g = GFX(GF_RSIZE);
@@ -1517,19 +1458,30 @@ static inline __attribute__((always_inline)) int32_t rev_size(void)   /* (inline
  * LFOs' phases, SIZE's glide, CLOUD's grain scheduler and its random numbers) is advanced, so that the first input
  * finds every state as the full kernel would have left it: bit for bit the same from there on (tests/empty_fx_test.c).
  * After any input, normal rendering remains enabled for the whole tail (cpu4: ROOM alone; cpu5: every model) */
-static void room_clock(uint32_t n);                    /* (below: ROOM's block, its clocks alone) */
-static void (*volatile ROOM_CLOCK)(uint32_t) = room_clock;   /* (from flash: the RAM code through a register; BYTE: in .data, not
-                                                         * .rodata: the sound's recorded tables where they were) */
+static void room_clock(uint32_t n)                      /* ROOM's ring's write count, n samples on */
+{
+    fx.rv_w = (uint16_t)(fx.rv_w - n);
+}
 static __attribute__((noinline)) int room_zero(const int32_t *in, uint32_t n)
 {
     uint32_t i;
     if (room_used) return 0;
     for (i = 0; i < n; i++) if (in[i]) { room_used = 1; return 0; }
-    ROOM_CLOCK(n);
+    room_clock(n / 2u);                                 /* (V10.7.56: ROOM at half the rate) */
     return 1;
 }
-/* (V10.8.81) ROOM's DIFF (G_RMOD): how far the lines move, Q8 samples at half the rate: 4 .. ~35 */
-#define RM_DEPTH() (1024 + (song.g[G_RTYPE] ? 0 : song.g[G_RMOD] * song.g[G_RMOD] / 2))   /* (MOD is the others' own) */
+/* (V10.7.58) ROOM's MOD depth, Q8 samples at half the rate: 0.125 .. 126 (~5.7 ms, as before) */
+#define RM_DEPTH() (song.g[G_RMOD] ? 32 + song.g[G_RMOD] * song.g[G_RMOD] * 2 : 0)
+/* ROOM with MOD / WIDE (rev_room_mod) at rest: its LFO's phase on, the lines' offsets where the block's end puts them */
+static void room_mod_clock(uint32_t n)
+{
+    uint32_t k;
+    int32_t depth = RM_DEPTH();
+    fx.rm_ph += LFO_INC[song.g[G_RRATE] & 127];
+    for (k = 0; k < 4u; k++)
+        fx.rm_m[k] = (int32_t)(((uint32_t)(osc_sine(fx.rm_ph + k * 0x40000000u) + 32768) * (uint32_t)depth) >> 16);
+    room_clock(n / 2u);                                 /* (V10.7.58: at half the rate too) */
+}
 
 /* ROOM (G_RTYPE 0), V10.7.17: a feedback delay network (was 4 parallel combs, Freeverb's: a tail of few echoes, its
  * ringing metallic, echo density ~0.6 against ~1 now). The send into four lines (signs + - + -), each line's return
@@ -1541,7 +1493,7 @@ static __attribute__((noinline)) int room_zero(const int32_t *in, uint32_t n)
  * ~-63 dB; mixed into the other lines a residue does not hold), DAMP's low-pass rounded but taking its target within
  * 1 (its pole, up to 0.64, held a 1 for ever): the tail ends in exact 0 (tests/reverb_test.c: noise and sines, every
  * corner of SIZE and DAMP); its error against itself in floating point 17 .. 30 dB under the combs'.
- * Added to out (FM V10.8.81: MOD / WIDE in the one kernel, rev_room) */
+ * Added to out (WIDE / MOD: rev_room_mod) */
 #define RV_HALF(o) (((o) - ((o) >> 31)) >> 1)            /* o / 2 rounded towards zero */
 #define RV_Q(p) (((p) + 16384) >> 15)                   /* (the gain's product rounded: see above) */
 /* DAMP's low-pass, l towards o by (32768 - dk) / 32768 of the way, rounded; within 1 of o it takes o (its pole up to
@@ -1554,97 +1506,128 @@ static __attribute__((noinline)) int room_zero(const int32_t *in, uint32_t n)
         L = o_ + r_;                                                                                               \
     }
 static inline int32_t rv_st(int32_t v) { return clamp(v, -32768, 32767); }
-/* ROOM, one kernel (MOD, WIDE and SIZE's room in it): the send through two short allpasses (the diffusion: a hit
- * becomes a cloud before the room), into the 4-line network of up to RV_RING (lines 919 997 1061 1119 at half the rate:
- * 42 .. 51 ms) scaled by SIZE (fx.rv_f, Q8 128 .. 255: the room grows with the tail), each line read MOD's offset
- * nearer; out: lines 1 + 3 against 2 + 4, the side lines 1 + 2 against 3 + 4 (WIDE 0: half as much, 127: all; the two
- * sides then of different lines) */
-#define RVD_RING 256u
-#define RVD_AP 142u
-/* ROOM's block, from flash (the RAM code's room): SIZE's room glided (fx.rv_f), the lines' ends B and output taps M,
- * each line's offset (its noise: a random target now and then, RATE how often, glided to: no period, no ring) where
- * the block ends (m1) and its step a pair (dm) */
-static __attribute__((noinline)) void room_block(uint32_t *B, uint32_t *M, int32_t *m1, int32_t *dm)
+/* (V10.7.56, the owner: "stable and lighter") ROOM at half the rate, always: the send's pairs averaged into the network
+ * at 22 kHz, its lines and allpasses half as long (the same times: 460 498 531 560, 288 / 224), DAMP's pole squared (the
+ * same darkening a second), SIZE's gain a pass as it was (the passes as long in time: the decay the same), and each
+ * output sample the last of its pair, the first the mean with the one before. What is lost: the tail above 11 kHz */
+#define RVH_B1 460u
+#define RVH_B2 958u
+#define RVH_B3 1489u
+#define RVH_AP 288u
+#define RVH_APR 512u
+#define RVH_RING 2048u                                  /* (the fourth line: the ring's rest, 2048 - 1489 = 559) */
+static __attribute__((noinline)) void rev_room(const int32_t *rev_in, int32_t *out, uint32_t n)
 {
-    uint32_t k, f = 128u + (uint32_t)GFX(GF_RSIZE), depth = (uint32_t)RM_DEPTH();
-    fx.rv_f = fx.rv_f < 128 ? (int32_t)f : fx.rv_f + clamp((int32_t)f - fx.rv_f, -1, 1);
-    for (k = 0; k < 4u; k++) {
-        uint32_t b0 = k ? B[k - 1u] : 0u;
-        uint32_t bf = ((k & 2u ? RV_B3 | (RV_RING - 16u) << 16 : RV_B1 | RV_B2 << 16) >> (16u * (k & 1u))) & 0xFFFFu;   /* (FM's
-                                                         * RV_BF {RV_B1, RV_B2, RV_B3, RV_RING - 16}; BYTE: immediates, no
-                                                         * new table before the sound's recorded ones) */
-        B[k] = (bf * (uint32_t)fx.rv_f) >> 8;
-        M[k] = b0 + (((B[k] - b0) * (0x8D4A6B69u >> (8u * k) & 255u)) >> 8);
-        fx.rm_ph = fx.rm_ph * 1664525u + 1013904223u;
-        if ((fx.rm_ph >> 24) < 2u + (uint32_t)song.g[G_RRATE] / 4u) fx.rm_t[k] = (uint16_t)(((fx.rm_ph >> 8) & 0xFFFFu) * depth >> 16);
-        if ((uint32_t)fx.rm_m[k] > 0xFFFFu) fx.rm_m[k] = 0;
-        m1[k] = fx.rm_m[k] + ((fx.rm_t[k] - fx.rm_m[k]) >> 5);
-        dm[k] = (m1[k] - fx.rm_m[k]) / (int32_t)(CTL / 2u);
-    }
-}
-/* ROOM at rest (no sound in, none in it): its block's clocks as the kernel moves them (tests/empty_fx_test.c) */
-static void room_clock(uint32_t n)
-{
-    uint32_t B[4], M[4], k;
-    int32_t m1[4], dm[4];
-    room_block(B, M, m1, dm);
-    for (k = 0; k < 4u; k++) fx.rm_m[k] = m1[k];
-    fx.rv_w = (uint16_t)(fx.rv_w - n / 2u);
-}
-static __attribute__((noinline)) void rev_room(const int32_t *rev_in, int32_t *out, uint32_t n, int32_t wd)
-{
-    uint32_t i, k, w, B[4], M[4];
-    int32_t g, dk, m1[4], dm[4], pv, ps;
-    int16_t *R = rev_comb, *A = rev_comb + RV_RING;
     if (room_zero(rev_in, n)) return;
-    w = fx.rv_w; g = rev_size(); dk = GFX(GF_RDAMP) * RV_KD; pv = fx.rvh_prev; ps = fx.rvh_side;
+    uint32_t i, w = fx.rv_w;
+    int32_t g = rev_size(), dk = GFX(GF_RDAMP) * RV_KD, pv = fx.rvh_prev;
+    int32_t l0 = fx.comb_lp[0], l1 = fx.comb_lp[1], l2 = fx.comb_lp[2], l3 = fx.comb_lp[3];
+    int16_t *R = rev_comb, *A = rev_comb + RV_RING;
     dk = (dk * dk + 16384) >> 15;
-    {
-        void (*f)(uint32_t *, uint32_t *, int32_t *, int32_t *) = room_block;   /* (from flash, through a register) */
-        FM1_OPAQUE(f);
-        f(B, M, m1, dm);
+#define RV_LP RV_DAMP
+    for (i = 0; i + 1u < n; i += 2u) {
+        uint32_t a0 = --w & (RVH_RING - 1u), a1 = (w + RVH_B1) & (RVH_RING - 1u), a2 = (w + RVH_B2) & (RVH_RING - 1u);
+        uint32_t a3 = (w + RVH_B3) & (RVH_RING - 1u), p0 = w & (RVH_APR - 1u), p1 = (w + RVH_AP) & (RVH_APR - 1u);
+        int32_t in = ((rev_in[i] + rev_in[i + 1u]) * (RV_IN / 2) + 16384) >> 15, s, y, o0, o1;
+        RV_LP(l0, R[a1])
+        RV_LP(l1, R[a2])
+        RV_LP(l2, R[a3])
+        RV_LP(l3, R[a0])
+        s = l0 + l2;
+        y = l1 + l3;
+        R[a0] = (int16_t)rv_st(in + RV_Q((2 * l0 - s - y) * g));
+        R[a1] = (int16_t)rv_st(RV_Q((2 * l1 - s - y) * g) - in);
+        R[a2] = (int16_t)rv_st(in + RV_Q((2 * l2 - s - y) * g));
+        R[a3] = (int16_t)rv_st(RV_Q((2 * l3 - s - y) * g) - in);
+        s -= y;
+        o0 = A[p1];
+        o1 = A[p0];
+        A[p0] = (int16_t)rv_st(s + RV_HALF(o0));
+        y = o0 - s;
+        A[p1] = (int16_t)rv_st(y + RV_HALF(o1));
+        y = o1 - y;
+        out[i] += RV_HALF(pv + y);
+        out[i + 1u] += pv = y;
     }
-    wd = 32 + (wd >> 2);                                /* (the side: WIDE 0 as loud as the mid, 127 ~5 dB over) */
-    {   /* (the lines' states in locals) */
-        int32_t q[4], l[4], hp = fx.rv_hp;
-        for (k = 0; k < 4u; k++) { q[k] = fx.rm_m[k]; l[k] = fx.comb_lp[k]; }
+#undef RV_LP
+    fx.rvh_prev = pv;
+    fx.rv_w = (uint16_t)w;
+    fx.comb_lp[0] = l0; fx.comb_lp[1] = l1; fx.comb_lp[2] = l2; fx.comb_lp[3] = l3;
+}
+
+/* (JIANT) ROOM with its lines modulated (G_RMOD > 0): each line read up to ~5.7 ms nearer (between samples, the
+ * depth square law, the offset ramped sample by sample: no steps), by a slow sine of G_RRATE a quarter apart per
+ * line: the resonances drift and detune, the ringing smears into a chorused, wide tail. WIDE wd (0.3): lines 1, 2
+ * against 3, 4 as a side (left +, right -) into mix_l / mix_r. Its own loop: with MOD and WIDE 0 the plain one runs
+ * (MOD 0 here: offsets 0, the plain one's sound, bit for bit) */
+static __attribute__((noinline)) void rev_room_mod(const int32_t *rev_in, int32_t *out, uint32_t n, int32_t wd)
+{   /* (V10.7.58) at half the rate as rev_room: its lines (RVH_*), DAMP's pole squared, the offsets in its samples (the
+     * depth halved: the same time), each pair's send averaged in, its output and its side the last of the pair, the
+     * first the mean with the one before (the full rate's network from flash was CLOUD's dearest part) */
+    static const uint16_t RV_BH[4] = {RVH_B1, RVH_B2, RVH_B3, RVH_RING};   /* (each line's read: its base + its length) */
+    uint32_t i, k, w = fx.rv_w;
+    int32_t g = rev_size(), dk = GFX(GF_RDAMP) * RV_KD, m1[4], dm[4], pv = fx.rvh_prev, ps = fx.rvh_side;
+    int32_t depth = RM_DEPTH();
+    int16_t *R = rev_comb, *A = rev_comb + RV_RING;
+    dk = (dk * dk + 16384) >> 15;
+    fx.rm_ph += LFO_INC[song.g[G_RRATE] & 127];
+    for (k = 0; k < 4u; k++) {
+        m1[k] = (int32_t)(((uint32_t)(osc_sine(fx.rm_ph + k * 0x40000000u) + 32768) * (uint32_t)depth) >> 16);
+        if ((uint32_t)fx.rm_m[k] > 0xFFFFu)             /* (0.6.76) past any depth (252 Q8): a wrong word would read */
+            fx.rm_m[k] = m1[k];                         /* far outside the lines; from the new offset */
+        dm[k] = (m1[k] - fx.rm_m[k]) / (int32_t)(CTL / 2u);   /* (Q8, per pair) */
+    }
+    {   /* (engopt) the four lines unrolled, their low-passes and offsets in registers: bit for bit the loop over k */
+        int32_t l0 = fx.comb_lp[0], l1 = fx.comb_lp[1], l2 = fx.comb_lp[2], l3 = fx.comb_lp[3];
+        int32_t q0 = fx.rm_m[0], q1 = fx.rm_m[1], q2 = fx.rm_m[2], q3 = fx.rm_m[3];
+#define RM_TAP(L, Q, K)                                                                                            \
+    {                                                                                                              \
+        uint32_t j0 = w + RV_BH[K] - ((uint32_t)(Q += dm[K]) >> 8);   /* (a shorter delay: nearer the write) */      \
+        int32_t a = R[j0 & (RVH_RING - 1u)], b = R[(j0 - 1u) & (RVH_RING - 1u)];                                   \
+        RV_DAMP(L, a + (((b - a) * (Q & 255)) >> 8))                                                               \
+    }
         for (i = 0; i + 1u < n; i += 2u) {
-            int32_t in = ((rev_in[i] + rev_in[i + 1u]) * (RV_IN / 2) + 16384) >> 15, s = 0, sd, y, o0, o1;
-            in -= (hp + 128) >> 8;                          /* (V10.8.81) the send's lows out (~55 Hz: no DC, no mud ringing on) */
-            hp += in * 4;                                   /* (its state Q8, rounded: at rest within 1/2, in 0 exactly) */
+            int32_t in = ((rev_in[i] + rev_in[i + 1u]) * (RV_IN / 2) + 16384) >> 15, s, y, o0, o1;
+            uint32_t p0, p1;
             w--;
-            o0 = A[(w + RVD_AP) & (RVD_RING - 1u)];
-            o1 = A[w & (RVD_RING - 1u)];
-            A[w & (RVD_RING - 1u)] = (int16_t)rv_st(in + RV_HALF(o0));
-            y = o0 - in;
-            A[(w + RVD_AP) & (RVD_RING - 1u)] = (int16_t)rv_st(y + RV_HALF(o1));
-            in = o1 - y;
-            for (k = 0; k < 4u; k++) {
-                uint32_t j = w + B[k] - ((uint32_t)(q[k] += dm[k]) >> 8);
-                int32_t a = R[j & (RV_RING - 1u)], b = R[(j - 1u) & (RV_RING - 1u)], L = l[k];
-                RV_DAMP(L, a + (((b - a) * (q[k] & 255)) >> 8))
-                s += l[k] = L;
+            RM_TAP(l0, q0, 0)
+            RM_TAP(l1, q1, 1)
+            RM_TAP(l2, q2, 2)
+            RM_TAP(l3, q3, 3)
+            s = l0 + l1 + l2 + l3;
+            R[w & (RVH_RING - 1u)] = (int16_t)rv_st(RV_Q((2 * l0 - s) * g) + in);
+            R[(w + RVH_B1) & (RVH_RING - 1u)] = (int16_t)rv_st(RV_Q((2 * l1 - s) * g) - in);
+            R[(w + RVH_B2) & (RVH_RING - 1u)] = (int16_t)rv_st(RV_Q((2 * l2 - s) * g) + in);
+            R[(w + RVH_B3) & (RVH_RING - 1u)] = (int16_t)rv_st(RV_Q((2 * l3 - s) * g) - in);
+            if (wd) {                                   /* (the side: lines 1, 2 against 3, 4) */
+                int32_t sd = ((l0 + l1 - l2 - l3) * wd) >> 7;
+                y = RV_HALF(ps + sd);
+                fx_sl[i] += y;
+                fx_sr[i] -= y;
+                fx_sl[i + 1u] += sd;
+                fx_sr[i + 1u] -= sd;
+                ps = sd;
             }
-            for (k = 0; k < 4u; k++) {
-                int32_t v = RV_Q((2 * l[k] - s) * g);
-                R[(w + (k ? B[k - 1u] : 0u)) & (RV_RING - 1u)] = (int16_t)rv_st(k & 1u ? v - in : v + in);
-            }
-            y = l[0] - l[1] + l[2] - l[3] + R[(w + M[0]) & (RV_RING - 1u)] - R[(w + M[2]) & (RV_RING - 1u)];
-            sd = ((l[0] + l[1] - l[2] - l[3] + R[(w + M[1]) & (RV_RING - 1u)] - R[(w + M[3]) & (RV_RING - 1u)]) * wd) >> 5;
-            o0 = RV_HALF(ps + sd);
-            fx_sl[i] += o0;
-            fx_sl[i + 1u] += sd;
-            ps = sd;
+            s = l0 - l1 + l2 - l3;
+            p0 = w & (RVH_APR - 1u);
+            p1 = (w + RVH_AP) & (RVH_APR - 1u);
+            o0 = A[p1];
+            o1 = A[p0];
+            A[p0] = (int16_t)rv_st(s + RV_HALF(o0));
+            y = o0 - s;
+            A[p1] = (int16_t)rv_st(y + RV_HALF(o1));
+            y = o1 - y;
             out[i] += RV_HALF(pv + y);
             out[i + 1u] += pv = y;
         }
-        for (k = 0; k < 4u; k++) fx.comb_lp[k] = l[k];
-        fx.rv_hp = hp;
+#undef RM_TAP
+        fx.comb_lp[0] = l0; fx.comb_lp[1] = l1; fx.comb_lp[2] = l2; fx.comb_lp[3] = l3;
     }
     fx.rvh_prev = pv;
     fx.rvh_side = ps;
     fx.rv_w = (uint16_t)w;
-    for (k = 0; k < 4u; k++) fx.rm_m[k] = m1[k];
+    for (k = 0; k < 4u; k++)
+        fx.rm_m[k] = m1[k];                             /* (exact at the block's end) */
 }
 
 /* (0.6.70) SPRING's chain shortened / lengthened (LOAD): the stages coming back start silent, not with what they held */
@@ -1718,6 +1701,7 @@ static __attribute__((noinline)) void rev_spring_side(uint32_t n, int32_t wd)
     for (i = 0; i < n; i++, wp++) {
         int32_t sd = ((ln[(wp - L3) & SP_MASK] - ln[(wp - (L >> 2)) & SP_MASK]) * 3 * wd) >> 7;
         fx_sl[i] += sd;
+        fx_sr[i] -= sd;
     }
 }
 
@@ -1751,8 +1735,7 @@ static int32_t rev_air(void)
 static int32_t sh_tlp;                                  /* (0.6.12) SHIMMER's tone: AIR's low-pass / its shelf */
 static __attribute__((noinline)) void rev_shimmer(const int32_t *rev_in, int32_t *out, uint32_t n)
 {
-    int32_t in[CTL], t[CTL], amt = song.g[G_RMOD] * 190 * 128 / (fx.rv_f < 128 ? 128 : fx.rv_f);   /* Q15: up to ~0.74, less
-                                                         * as SIZE grows ROOM's lines (FM V10.8.81: the loop's gain as it was) */
+    int32_t in[CTL], t[CTL], amt = song.g[G_RMOD] * 190;   /* Q15: up to ~0.74 */
     int32_t air = rev_air(), st = clamp(12 + air, -12, 24), tk = air < 0 ? 32767 + air * 1150 : 9000;
     int32_t step = (int32_t)semi_q16(st) - 65536;       /* (the delay changes by 1 - speed a sample, Q16) */
     uint32_t i;
@@ -1760,7 +1743,7 @@ static __attribute__((noinline)) void rev_shimmer(const int32_t *rev_in, int32_t
         in[i] = rev_in[i] + mulq15(shim_fb[i], amt);
         t[i] = 0;
     }
-    rev_room(in, t, n, song.g[G_RWIDE]);
+    rev_room(in, t, n);
     {   /* (engopt) the line's clocks and AIR's state in registers, the two grains unrolled, AIR's shelf / 3 a product (the
          * divide instruction a sample on the FM-1): bit for bit as before */
         uint32_t sw = fx.sh_w, sp = fx.sh_ph;
@@ -1956,7 +1939,10 @@ static void cloud_clock(uint32_t n)
         if (!(i & 1u))
             cl_age();
     }
-    ROOM_CLOCK(n);
+    if (song.g[G_RMOD] || wd)
+        room_mod_clock(n);
+    else
+        room_clock(n / 2u);                             /* (V10.7.58: rev_room's half rate, as its kernel moves it) */
 }
 static __attribute__((noinline)) void rev_cloud(const int32_t *rev_in, int32_t *out, uint32_t n)
 {
@@ -2034,9 +2020,17 @@ static __attribute__((noinline)) void rev_cloud(const int32_t *rev_in, int32_t *
         if (wd) {                                        /* the grains' own place, left and right (a side) */
             int32_t sd = ((l - r) * wd) >> 9;
             fx_sl[i] += sd;
+            fx_sr[i] -= sd;
         }
     }
-    rev_room(g, t, n, wd * 2);                           /* (its side x2 as well: the network at half the level) */
+    if (song.g[G_RMOD] || wd)
+    {   /* (its side x2 as well: the network at half the level; V10.7.56: from flash, through a register) */
+        void (*f)(const int32_t *, int32_t *, uint32_t, int32_t) = rev_room_mod;
+        FM1_OPAQUE(f);
+        f(g, t, n, wd * 2);
+    }
+    else
+        rev_room(g, t, n);
     for (i = 0; i < n; i++) {
         out[i] += t[i] * 2 + ((g[i] - (rev_in[i] >> 3)) >> 1);   /* the bloom (FM V10.8.36: x2, was x3, the send in it
                                                          * too), the grains themselves under it (without the send) */
@@ -2056,7 +2050,7 @@ static __attribute__((noinline)) int rev_idle(uint32_t ty, const int32_t *rev_in
         fx.sp_w = (uint16_t)(fx.sp_w + n);
         break;
     case 2:                                             /* SHIMMER: ROOM's clocks, its grains' phase, its line's */
-        ROOM_CLOCK(n);
+        room_clock(n / 2u);
         fx.sh_ph += (uint32_t)((int32_t)semi_q16(clamp(12 + rev_air(), -12, 24)) - 65536) * n;
         fx.sh_w += n;
         break;
@@ -2068,7 +2062,8 @@ static __attribute__((noinline)) int rev_idle(uint32_t ty, const int32_t *rev_in
         cloud_clock(n);
         break;
     default:
-        ROOM_CLOCK(n);
+        if (song.g[G_RMOD] || song.g[G_RWIDE]) room_mod_clock(n);
+        else room_clock(n / 2u);
         break;
     }
     return 1;
@@ -2091,7 +2086,12 @@ static void rev_run(uint32_t ty, const int32_t *rev_in, int32_t *out, uint32_t n
     case 3: rev_reso(rev_in, out, n); break;
     case 4: rev_cloud(rev_in, out, n); break;
     default:
-        rev_room(rev_in, out, n, song.g[G_RWIDE]);
+        if (song.g[G_RMOD] || song.g[G_RWIDE]) {        /* (V10.7.56: from flash, through a register) */
+            void (*f)(const int32_t *, int32_t *, uint32_t, int32_t) = rev_room_mod;
+            FM1_OPAQUE(f);
+            f(rev_in, out, n, song.g[G_RWIDE]);
+        }
+        else rev_room(rev_in, out, n);
         break;
     }
 }
@@ -2107,7 +2107,7 @@ static void rev_state_clear(void)
         rev_u.ap[i] = 0;
     for (i = 0; i < 4u; i++)
         fx.comb_lp[i] = fx.rs_lp[i] = 0;
-    fx.rvh_prev = fx.rvh_side = fx.rv_hp = 0;
+    fx.rvh_prev = fx.rvh_side = 0;
     fx.sp_lp = fx.sp_hp = fx.sp_he = 0;
     for (i = 0; i < CTL; i++)                           /* (JIANT 0.5) SHIMMER's feedback, CLOUD's grains */
         shim_fb[i] = 0;
@@ -2595,59 +2595,6 @@ static __attribute__((noinline)) int fx_rest(int32_t *wet, uint32_t n, uint32_t 
     dly_wow_adv(n, &wm, &dwm);
     return 1;
 }
-/* (v1.4a2) ALIEN's choke (eng_alien.c: a capture played as a sample, let go): the FX returns to silence in ~3 ms (the
- * owner: "silence in the sends is part of its sound", every part's), then the lines cleared a slice a block (the buses not
- * run meanwhile, as fx_rest clears them), then closed until the next capture starts (or a second has passed: the other
- * parts' effects back), opened again in ~3 ms. 0 open, 1 closing, 2 clearing, 3 closed, 4 opening */
-static volatile uint8_t fxc_st;
-static uint8_t fxc_ph;
-static uint16_t fxc_wait;
-static int32_t fxc_g = 32767;
-static void fx_choke_go(void) { fxc_ph = 0; fxc_st = 1; }
-static void fx_choke_open(void) { if (fxc_st >= 2u) fxc_st = 4; }
-static __attribute__((noinline)) int fx_choke_run(uint32_t n)   /* (fx_run_t: the buses not run while 2 or 3) */
-{
-    uint32_t i, ph = fxc_ph;
-    if (fxc_st == 3u) {
-        if (++fxc_wait > (uint16_t)(FS / CTL)) fxc_st = 4;
-        for (i = 0; i < n; i++) fx_wet[i] = fx_sl[i] = 0;
-        return fxc_st == 3u;
-    }
-    if (fxc_st != 2u) return 0;
-    for (i = 0; i < n; i++) fx_wet[i] = fx_sl[i] = 0;
-    if (ph == 0u) {
-        rev_state_clear();
-        memset(cho_buf, 0, sizeof cho_buf);
-        memset(&dlo, 0, sizeof dlo);
-        fx.dt1 = fx.dt2 = fx.rt1 = fx.rt2 = 0;
-        fx.dly_lp = fx.dly_hp = fx.rf_lp = fx.cl_lp = fx.cl_half = 0;
-        fx.dl_xf = fx.dr_xf = 0;
-        cho_zeros = CHO_LEN;
-        fx.cho_ph = fx.dw_ph = fx.df_ph = fx.rm_ph = fx.sp_ph = fx.gr_ph = fx.sh_ph = 0;   /* (their clocks from 0: a
-                                                         * capture's tail the same each press) */
-        fx.dw_m = 0;
-        memset(fx.rm_m, 0, sizeof fx.rm_m); memset(fx.rm_t, 0, sizeof fx.rm_t);
-        fx.cl_next = 0;
-    } else if (ph <= 4u) dly_line_clear((ph - 1u) * (DLY_LEN / 4u), DLY_LEN / 4u);
-    else if (ph == 5u) { rev_line_clear(CL_LEN); dly_used = 0; }
-    fxc_ph = (uint8_t)(ph + 1u);
-    if (ph >= 5u) { fxc_st = 3; fxc_wait = 0; }
-    return 1;
-}
-static __attribute__((noinline)) void fx_choke_gain(uint32_t n)   /* (mix_block: the returns' gain, ramped) */
-{
-    uint32_t i;
-    int32_t g = fxc_g;
-    if (!fxc_st && g == 32767) return;
-    for (i = 0; i < n; i++) {
-        if (fxc_st == 1u) { g -= 253; if (g <= 0) { g = 0; fxc_st = 2; fxc_ph = 0; } }
-        else if (fxc_st == 4u || !fxc_st) { g += 253; if (g >= 32767) { g = 32767; fxc_st = 0; } }
-        else g = 0;
-        fx_wet[i] = ((fx_wet[i] >> 4) * (g >> 4)) >> 7;           /* (|x| < 2^21: 32 bits) */
-        fx_sl[i] = ((fx_sl[i] >> 4) * (g >> 4)) >> 7;
-    }
-    fxc_g = g;
-}
 /* (0.6.9) the chorus's side, 0 as before, - to mono, + ~2x; (FM V10.8.36) CHORUS MIX (params.c cho_mix, 0..100): towards
  * one voice (the other two taps' share 21845 .. 0) in the middle (the side .. 0, the glide's last steps taken: MIX 100
  * the middle alone). The side in the low 16 bits, the share in the high. In the flash (fx_buses: the RAM code's room) */
@@ -2708,10 +2655,11 @@ static __attribute__((noinline)) void rev_gated(uint32_t rt, const int32_t *rev_
     for (i = 0; i < n; i++) { dlo_x[i] = wet[i]; dlo_xr[i] = fx_sl[i]; }
     run(rt, rev_in, wet, n);
     d = (g1 - g) / (int32_t)n;
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < n; i++) {                           /* (fx_sr is -fx_sl: fx_run_t, fx_insane) */
         g += d;
         wet[i] = dlo_x[i] + mulq16(wet[i] - dlo_x[i], (uint32_t)g);
         fx_sl[i] = dlo_xr[i] + mulq16(fx_sl[i] - dlo_xr[i], (uint32_t)g);
+        fx_sr[i] = -fx_sl[i];
     }
 }
 static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
@@ -2938,6 +2886,7 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
             if (fxg_g < 32767)                          /* (0.6.14: gated as the rest, fx_gate) */
                 side = mulq15(side, fxg_g);
             fx_sl[i] += side;
+            fx_sr[i] -= side;
         }
     }
     rt = (uint32_t)song.g[G_RTYPE] <= 4u ? song.g[G_RTYPE] : 0;
@@ -3021,16 +2970,10 @@ static __attribute__((noinline)) void uin_mix(int32_t *ol, int32_t *or_, int32_t
 }
 /* a part's level (Q12) over the block from l0 to l1, ducked: its start << 8, its step a sample in *dl (a block is
  * CTL: no divide) */
-static __attribute__((noinline)) int32_t duck_ramp(int32_t l0, int32_t l1, int32_t *dl, uint32_t ti)
+static __attribute__((noinline)) int32_t duck_ramp(int32_t l0, int32_t l1, int32_t *dl)
 {
-    int32_t g0 = duck_g0, g1 = duck_g1, a;
-    if (duck_dp[ti]) {                                  /* (v14g) the part's own depth */
-        int32_t dep = ((int32_t)duck_dp[ti] - 1) * 31731 / 100;
-        g0 = 32767 - mulq15(dep, duck_e0);
-        g1 = 32767 - mulq15(dep, duck_e1);
-    }
-    a = ((l0 * (g0 >> 3)) >> 12) << 8;
-    *dl = ((((l1 * (g1 >> 3)) >> 12) << 8) - a) >> CTL_LOG2;
+    int32_t a = ((l0 * (duck_g0 >> 3)) >> 12) << 8;
+    *dl = ((((l1 * (duck_g1 >> 3)) >> 12) << 8) - a) >> CTL_LOG2;
     return a;
 }
 /* (JIANT 0.6.8, the crackles turning LEVEL / PAN) each part's LEVEL (Q12 << 8) and PAN (-64..63 << 8) as the mix has
@@ -3188,10 +3131,10 @@ static __attribute__((noinline)) void mp_gains(const track_t *t, uint32_t ti, in
     if (mp_pan[ti] - pan < 64 && pan - mp_pan[ti] < 64) mp_pan[ti] = pan;
     g[4] = l0;
     g[5] = (mp_lvl[ti] - l0) >> CTL_LOG2;
-    if ((duck_g0 < 32767 || duck_g1 < 32767 || ((duck_e0 | duck_e1) && duck_dp[ti])) && ENGINES[t->engine] != &ENG_DRUM && !((duck_sk >> ti) & 1u))   /* DUCK: the
+    if ((duck_g0 < 32767 || duck_g1 < 32767) && ENGINES[t->engine] != &ENG_DRUM && !((duck_sk >> ti) & 1u))   /* DUCK: the
                                                          * kick's (v1.1b12: here, in the flash; a FUNC part with dk() its
                                                          * own kick, not ducked) */
-        g[4] = duck_ramp(l0 >> 8, mp_lvl[ti] >> 8, &g[5], ti);
+        g[4] = duck_ramp(l0 >> 8, mp_lvl[ti] >> 8, &g[5]);
     p1 = mp_pan[ti];
     gl = 4096 - (p0 > 0 ? p0 >> 2 : 0); gr = 4096 + (p0 < 0 ? p0 >> 2 : 0);   /* (pan << 8: x64 is >> 2) */
     g[0] = gl;
@@ -3290,10 +3233,7 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
         }
         if ((track_follow_mask >> ti) & 1u) TRACK_FOLLOW(t, b, n);
         for (i = 0; i < n; i++, lq += dl, gl += dgl, gr += dgr) {
-            int32_t x = (b[i] * (lq >> 10) + 512) >> 10, a = x < 0 ? -x : x;   /* (tailfix, as JIANT FM V10.8.88) the
-                                                         * LEVEL Q10 on the part whole, rounded: 8 loud voices fit as with
-                                                         * the pre-shift (b >> 2, LEVEL Q12) it replaces, which dropped the
-                                                         * part's two low bits and floored: the tail in steps of up to 4 */
+            int32_t x = ((b[i] >> 2) * (lq >> 8)) >> 10, a = x < 0 ? -x : x;   /* pre-shift: 8 loud voices */
             int32_t xs = clamp(x, -xmax, xmax);         /* sends: mulq15 would overflow */
             if (a > pk)
                 pk = a;
@@ -3425,7 +3365,7 @@ static __attribute__((noinline)) void stem_fx_block(uint32_t n)
             wr += sl_r[i];
         }
         stem_fx[0][i] = wl + fx_sl[i];
-        stem_fx[1][i] = wr - fx_sl[i];
+        stem_fx[1][i] = wr + fx_sr[i];
     }
 }
 /* the master with the FX layer's effects between its level and master_out (perform.c) */
@@ -3433,11 +3373,10 @@ static __attribute__((noinline)) void perf_master(int32_t *out, uint32_t n)
 {
     uint32_t i;
     int32_t mg = fx_usb_fixed ? MASTER_FULL : (int32_t)song.master_q12;   /* (USB LEVEL FIXED: MASTER after) */
-    for (i = 0; i < n; i++) {                           /* (tailfix: the MASTER level Q10 on the mix whole, as master_run) */
-        mix_l[i] = ((mix_l[i] + wet[i]) * (mg >> 2)) >> 10;
-        mix_r[i] = ((mix_r[i] + wet[i]) * (mg >> 2)) >> 10;
+    for (i = 0; i < n; i++) {
+        mix_l[i] = (((mix_l[i] + wet[i]) >> 2) * mg) >> 10;
+        mix_r[i] = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
     }
-    DSP_PAD2();                                         /* (tailfix: the recorded size, tools/audio_layout.txt) */
     perf_block(mix_l, mix_r, n);
     master_run(out, n, mg, 0);
 }
@@ -3624,7 +3563,7 @@ static __attribute__((noinline)) uint32_t mc_split(uint32_t c1)   /* c1: what co
     return mask;
 }
 /* (0.6.75) the buses, a block behind: on the sends of the block before (fxq_*), their return into fx_wet, their sides
- * into fx_sl (the right's: its negative); mix_block puts them in the mix. On core 1 while core 0 renders its parts (mc_job), else on core
+ * into fx_sl / fx_sr; mix_block puts them in the mix. On core 1 while core 0 renders its parts (mc_job), else on core
  * 0 at the same place: the same sound either way (a block, 0.7 ms, later than before 0.6.75: inaudible) */
 /* (0.6.76) out of range: the buses' return or side past FX_SANE, 2^20. The most they reach: ~45000 at any setting,
  * ~290000 with any word of their state (fx) wrong (their lines are 16-bit and clamped: nothing grows through the
@@ -3636,7 +3575,7 @@ static uint32_t fx_trips;                                /* (console status: fx_
 static int fx_insane(uint32_t n)
 {
     uint32_t i, m = 0;
-    for (i = 0; i < n; i++)                             /* (the right side: -fx_sl) */
+    for (i = 0; i < n; i++)                             /* (fx_sr is -fx_sl) */
         m |= ((uint32_t)fx_wet[i] + FX_SANE) | ((uint32_t)fx_sl[i] + FX_SANE);
     return m >= 2u * FX_SANE;
 }
@@ -3644,9 +3583,8 @@ static inline __attribute__((always_inline)) void fx_run_t(uint32_t n)
 {
     uint32_t i, t0 = MC_TICKS(), d;
     for (i = 0; i < n; i++)
-        fx_sl[i] = 0;
-    if (!fx_choke_run(n))                               /* (v1.4a2: ALIEN's choke clearing the lines) */
-        fx_buses(fxq_c, fxq_d, fxq_r, fx_wet, n);
+        fx_sl[i] = fx_sr[i] = 0;
+    fx_buses(fxq_c, fxq_d, fxq_r, fx_wet, n);
     if (fx_insane(n))
         fx_bad = 1;                                     /* (mix_block: fx_trip) */
     d = MC_TICKS() - t0;
@@ -3695,7 +3633,7 @@ static __attribute__((noinline)) void fx_trip(uint32_t c1, uint32_t n)
 {
     uint32_t i;
     for (i = 0; i < n; i++)
-        fx_wet[i] = fx_sl[i] = 0;
+        fx_wet[i] = fx_sl[i] = fx_sr[i] = 0;
     for (i = 0; i < CTL; i++)
         fxq_c[i] = fxq_d[i] = fxq_r[i] = 0;
     for (i = 0; i < DLY_LEN; i++)
@@ -3804,7 +3742,7 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
             for (i = 0; i < NPART; i++)
                 if ((c1m >> i) & 1u) track_pk[i] = 0;
             for (i = 0; i < n; i++)
-                fx_wet[i] = fx_sl[i] = 0;
+                fx_wet[i] = fx_sl[i] = fx_sr[i] = 0;
         }
     }
     if (fx_bad)
@@ -3815,11 +3753,10 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
                                                          * for track_crush's BITS test) */
     if (perf)
         perf_pre(mix_l, mix_r, sl_l, sl_r, send_d, send_r, n);   /* (THROW: the SLICER's bus too) */
-    fx_choke_gain(n);                                   /* (v1.4a2) ALIEN's choke: the returns to silence */
     for (i = 0; i < n; i++) {                           /* (0.6.75) the buses' return and sides (the block before's sends); */
         wet[i] = fx_wet[i];                             /* this block's sends for the next */
         mix_l[i] += fx_sl[i];
-        mix_r[i] -= fx_sl[i];                          /* (FM V10.8.81: the right side minus the left's, always) */
+        mix_r[i] += fx_sr[i];
         fxq_c[i] = send_c[i];
         fxq_d[i] = send_d[i];
         fxq_r[i] = send_r[i];
@@ -3857,10 +3794,6 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
     if (clip_g)
         clip_block(n);
     lev_block(n);                                       /* (JIANT 0.5) the leveler: the loudness held */
-#ifdef HOST_MASTER_TAP
-    HOST_MASTER_TAP(n);                                 /* (tailfix, the hosts' tests: the master's input, mix_l + wet,
-                                                         * before master_run leaves the DAC's bits in mix_l) */
-#endif
     if (perf) {
         perf_master(out, n);
         return;

@@ -24,7 +24,7 @@ emcc ${EMU_OPT:--O2} -ffp-contract=off -std=gnu99 -w ${EMU_CFLAGS:-} \
 SOURCE_COMMIT=${SOURCE_COMMIT:-$(git rev-parse HEAD)}
 export SOURCE_COMMIT
 sed -e "s/@COMMIT@/$(printf %.7s "$SOURCE_COMMIT")/g" -e "s/@VERSION@/$VERSION/g" -e "s/@PREVIEW@/$PREVIEW/g" web/emu/index.html > build/emu/index.html
-cp web/emu/worklet.js web/emu/stems.js web/emu/emu-bar.js web/fm1backup.js build/emu/   # (emu-bar.js: the record / export bar)
+cp web/emu/worklet.js web/emu/stems.js web/fm1backup.js build/emu/
 # (pm) the project manager (pm*.js, transfer*.js: JIANT FM's, with BYTE's adapter pm-byte.js)
 cp web/emu/pm.js web/emu/pm-ui.js web/emu/pm-byte.js web/emu/transfer.js web/emu/transfer-ui.js build/emu/
 # (func panel, piano roll) the HUD panels (gen2-*.js: the generator v2, its fvm port)

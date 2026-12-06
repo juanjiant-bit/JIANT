@@ -18,12 +18,6 @@
 #define BAL_DEF 0                       /* (V10.7.30) its projects load BALANCE off too */
 #define HOST_BAL 0                      /* (V10.7.30) the master's BALANCE off: the stems sum to the mix before the master's EQ */
 #define UI_TEST_NO_MAIN 1
-/* (tailfix) the master's input as mix_block hands it to the master (fx.c HOST_MASTER_TAP): mix_l / mix_r hold the DAC's
- * bits under Q15 after it */
-#include <stdint.h>
-#include <string.h>
-static int32_t tap_l[64], tap_r[64];                    /* (CTL) */
-#define HOST_MASTER_TAP(n) do { memcpy(tap_l, mix_l, 4u * (n)); memcpy(tap_r, mix_r, 4u * (n)); } while (0)
 #include "ui_test.c"
 #include <sys/mman.h>
 #include <sys/wait.h>
@@ -50,7 +44,7 @@ static void song_from(uint32_t seed, uint32_t load)
     gen_go();
     song.g[G_DJF] = 0;                                   /* (the sum is checked before the master: these off) */
     song.g[G_CLIP] = 0;
-    life_v[LIFE_TIMBRE] = 0;                                /* (V10.7.34: LIFE's tracks move each other: a stem is its solo
+    life_v[LIFE_AMT] = 0;                                /* (V10.7.34: LIFE's tracks move each other: a stem is its solo
                                                           * render with LIFE 0; GEN's project brings LIFE's default) */
 }
 
@@ -82,7 +76,7 @@ static void play(int32_t (*d)[NCH], uint32_t nb, uint32_t skip, uint32_t cores, 
         if (!clip_g && !djf.mode && !skip) {             /* the mix as the buses hear it: mix_l + wet (master_out's input) */
             uint32_t bad = 0;
             for (i = 0; i < CTL; i++) {
-                int32_t s = 0, m = tap_l[i] + tap_r[i] + 2 * wet[i], e;
+                int32_t s = 0, m = mix_l[i] + mix_r[i] + 2 * wet[i], e;
                 for (k = 0; k < NPART; k++)
                     s += 2 * stem_buf[k][i];
                 s += stem_fx[0][i] + stem_fx[1][i];

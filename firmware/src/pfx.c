@@ -9,8 +9,7 @@ static uint32_t pfx_blk;              /* blocks: the notes of one block were str
 static uint32_t pfx_seed = 0x9E3779B9u;
 static struct { int16_t caos[NTRK]; uint8_t on; } pfx_caos;   /* (JIANT BYTE) CAOS MAX: the parts' CAOS, kept a block */
 static struct { int16_t keep[4]; uint8_t on; } pfx_life __attribute__((section(".pool")));   /* (V10.7.36) LIFE MAX: the
-                                                         * user's LIFE FILTER TIMBRE STEREO FX while it holds them at 100
-                                                         * (v1.3b6; the formulas' exchange at its full balance: life.c) */
+                                                         * user's LIFE FILTER PITCH FX while it holds them at 100 */
 
 /* (0.6.72) a repeat holds the track: trk_note_on drops its notes (seq.c MIDI OUT sends none of them either) */
 static int pfx_holds(const track_t *t) { return !pfx_in && (t->pfx & PFX_REP); }

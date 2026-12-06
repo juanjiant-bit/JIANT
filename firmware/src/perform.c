@@ -27,7 +27,7 @@
  *         F#4       (JIANT BYTE) CAOS MAX: every formula part (MATH, WAVE) at CAOS 127 while held (pfx.c: put back
  *                   after each block, never saved, as LIFE MAX); was RING (the master ring-modulated)
  *         G#4 C#5 D#5 LOOP 3 / 5 / 7 (pfx.c, seq.c seq_tick): every track its last 3 / 5 / 7 steps again, on the 1/16
- *         A#4       LIFE MAX: HOME > LIFE at 100 % (FILTER TIMBRE STEREO FX) while held (pfx.c: put back after each block,
+ *         A#4       LIFE MAX: HOME > LIFE at 100 % (LIFE FILTER PITCH FX) while held (pfx.c: put back after each block,
  *                   never saved)
  *         F#5       GLITCH: the master cut on the transport's 1/16s (ratchets, reversed and octave slices, dropouts,
  *                   crush bursts, tape-stop slivers; perf_glt_step)

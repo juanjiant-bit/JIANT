@@ -77,13 +77,13 @@ static void drun(src_t src, uint32_t t0, uint32_t len)
         for (i = 0; i < CTL; i++) {
             c[i] = r[i] = 0;
             d[i] = src(t + i);
-            fx_sl[i] = 0;
+            fx_sl[i] = fx_sr[i] = 0;
         }
         fx_buses(c, d, r, w, CTL);
         for (i = 0; i < CTL; i++)
             if (t + i < NMAX) {
                 L[t + i] = w[i] + fx_sl[i];
-                R[t + i] = w[i] - fx_sl[i];
+                R[t + i] = w[i] + fx_sr[i];
             }
     }
     g_now = t;
@@ -795,7 +795,7 @@ static double cho_diff(int32_t rate, int32_t depth)
     fx.cho_w = 0; fx.cho_ph = 0;
     for (t = 0; t < FS; t += CTL) {
         uint32_t cinc = LFO_INC[rate] / CTL;
-        for (i = 0; i < CTL; i++) { c[i] = saw_src(t + i) / 2; d[i] = r[i] = 0; fx_sl[i] = 0; }
+        for (i = 0; i < CTL; i++) { c[i] = saw_src(t + i) / 2; d[i] = r[i] = 0; fx_sl[i] = fx_sr[i] = 0; }
         if (!t) { fx.primed = 0; }
         fx_buses(c, d, r, w, CTL);
         cdcur = fx.cd_cur;

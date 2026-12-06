@@ -34,16 +34,16 @@ static void run(int bus, int gate, int cont, int32_t *o)
             if (cont || b < 60u) x = (int32_t)(rnd >> 18) - 8192;   /* a burst of noise: 43 ms (or for ever) */
             fxq_c[i] = 0; fxq_d[i] = bus ? x : 0; fxq_r[i] = bus ? 0 : x;
         }
-        memset(fx_sl, 0, sizeof fx_sl);
+        memset(fx_sl, 0, sizeof fx_sl); memset(fx_sr, 0, sizeof fx_sr);
         fx_run(CTL);
-        for (i = 0; i < CTL; i++) o[b * CTL + i] = fx_wet[i] + fx_sl[i] - 3 * fx_sl[i];   /* (v1.3b4: fx_sr gone, the right side -fx_sl) */
+        for (i = 0; i < CTL; i++) o[b * CTL + i] = fx_wet[i] + fx_sl[i] + 3 * fx_sr[i];
     }
     _exit(0);
 }
 static double rms(const int32_t *a, uint32_t from, uint32_t to) { double e = 0; for (uint32_t i = from; i < to; i++) e += (double)a[i] * a[i]; return sqrt(e / (to - from) + 1e-9); }
 static uint32_t gt_hash(const int32_t *a, uint32_t n) { uint32_t h = 2166136261u; for (uint32_t i = 0; i < n; i++) h = (h ^ (uint32_t)a[i]) * 16777619u; return h; }
 /* v1.1b6's output of run(bus, -, cont) (bus REVERB / DELAY, cont 0 / 1): GATE_GOLD=1 prints them */
-static const uint32_t GOLD[4] = {0xab6c3feau, 0x7b62ffa5u, 0x87dfd0cbu, 0x117f5886u};   /* (v1.3b4: the REVERB's two FM V10.8.81's ROOM; were 0xdeebe836 0x16b238a8; the DELAY's as before) */
+static const uint32_t GOLD[4] = {0xdeebe836u, 0x16b238a8u, 0x87dfd0cbu, 0x117f5886u};
 int main(void)
 {
     int fails = 0, bus;

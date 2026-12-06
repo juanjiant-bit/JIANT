@@ -54,8 +54,11 @@ enum { SV_LIB, SV_PROJ, SV_SOUND };
  * (ui.hlv 2), its group */
 /* (V10.7.36, the owner) LIVE MIX right after MACROS */
 /* (visgen) VIS after TRACKS: the song's visual (ui_vis.c), HOME's own screen (ui.hlv 4) */
-/* (v14j: FELUCCA_VIS 0: EYES in VIS's place, ui_lzhome.c graph_eyes) */
+#if FELUCCA_VIS
 enum { HE_LIFE = FELUCCA_LIFE - 1, HE_MACROS, HE_SCOPE, HE_TRACKS, HE_VIS, HE_TIMELINE, HE_ARRANGE, HE_PARTS, HE_GEN };
+#else
+enum { HE_LIFE = FELUCCA_LIFE - 1, HE_MACROS, HE_SCOPE, HE_TRACKS, HE_TIMELINE, HE_ARRANGE, HE_PARTS, HE_GEN };
+#endif
 static const nv_t CE_HOME[] = {
 #if FELUCCA_LIFE
                                NV(0, "LIFE", 0, 0),
@@ -68,11 +71,10 @@ static const nv_t CE_HOME[] = {
                                NV(0, "GEN 1", FELUCCA_LIFE ? 8 : 7, 2), NV(0, "GEN 2", FELUCCA_LIFE ? 8 : 7, 2),
                                NV(0, "GEN 3", FELUCCA_LIFE ? 8 : 7, 2), NV(0, "GEN 4", FELUCCA_LIFE ? 8 : 7, 2)};
 #else
-                               NV(0, "TRACKS", FELUCCA_LIFE ? 3 : 2, 3), NV(0, "EYES", FELUCCA_LIFE ? 4 : 3, 5),
-                               NV("TIMELINE", 0, FELUCCA_LIFE ? 5 : 4, SV_PROJ),
-                               NV("ARRANGE", 0, FELUCCA_LIFE ? 6 : 5, SV_PROJ), NV("PARTS", 0, FELUCCA_LIFE ? 7 : 6, SV_PROJ),
-                               NV(0, "GEN 1", FELUCCA_LIFE ? 8 : 7, 2), NV(0, "GEN 2", FELUCCA_LIFE ? 8 : 7, 2),
-                               NV(0, "GEN 3", FELUCCA_LIFE ? 8 : 7, 2), NV(0, "GEN 4", FELUCCA_LIFE ? 8 : 7, 2)};
+                               NV(0, "TRACKS", FELUCCA_LIFE ? 3 : 2, 3), NV("TIMELINE", 0, FELUCCA_LIFE ? 4 : 3, SV_PROJ),
+                               NV("ARRANGE", 0, FELUCCA_LIFE ? 5 : 4, SV_PROJ), NV("PARTS", 0, FELUCCA_LIFE ? 6 : 5, SV_PROJ),
+                               NV(0, "GEN 1", FELUCCA_LIFE ? 7 : 6, 2), NV(0, "GEN 2", FELUCCA_LIFE ? 7 : 6, 2),
+                               NV(0, "GEN 3", FELUCCA_LIFE ? 7 : 6, 2), NV(0, "GEN 4", FELUCCA_LIFE ? 7 : 6, 2)};
 #endif
 static const ng_t CG_HOME[] = {
 #if FELUCCA_LIFE
@@ -81,22 +83,18 @@ static const ng_t CG_HOME[] = {
                                {"MACROS", "MACRO"}, {"LIVE MIX", "LIVE"}, {"TRACKS", "TRK"},
 #if FELUCCA_VIS
                                {"VIS", 0},
-#else
-                               {"EYES", 0},
 #endif
                                {"TIMELINE", "TIME"},
                                {"ARRANGE", "ARR"}, {"PARTS", 0}, {"GEN", 0}};
-static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0), NV("SOUND", 0, 0, 0),   /* (v1.3b1: DRUM-F's) */
+static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
                               NV("TIME", 0, 0, 0),   /* (v1.1b11) MATH's TIME RTRG CAOS, after MOTION (its EDIT 2) */
                               NV("USER", 0, 0, 0),   /* (v1.1b12) WAVE USER's seeds */
                               NV("MORPH", 0, 0, 0),   /* (v1.2) MATH BYTE / FLOAT's ALGO B, MORPH */
-                              NV("CAPTURA", 0, 0, 0), NV("CAP EDIT", 0, 0, 0),   /* (v14h) ALIEN's captures */
                               NV("UNISON", 0, 0, 1), NV("FRAMES", 0, 0, 1),
                               NV("WSEQ", 0, 0, 1),   /* (waveframes) WAVE's */
                               NV("COLONY", 0, 0, 0),   /* (v1.1b9: HIVE's third; its fourth MOTION, FUNC's name) */
                               NV("GROOVE", 0, 0, 0), NV("EXTRA", 0, 0, 0), NV("LAYER", 0, 0, 0), NV("MOTION", 0, 0, 0),   /* (funcplay, funcmotion, func-rate) FUNC's */
-                              NV("BREAK", 0, 0, 0),   /* (v1.3b1) DRUM-F's (its KIT SOUND: EDIT 1 2, GROOVE, MORE) */
-                              NV("SWARM", 0, 0, 1), NV("SWARM 2", 0, 0, 1),   /* (v1.3b7) EXT SWARM's FAR / NEAR, back */
+                              NV("KICK", 0, 0, 0), NV("SNARE", 0, 0, 0), NV("HAT", 0, 0, 0), NV("PERC", 0, 0, 0), NV("FEEL", 0, 0, 0),   /* (v1.2b2) DRUM-F's */
                               NV("FILTER", 0, 1, 1), NV("TONE", 0, 1, 1), NV("AUTO KNOBS", "FOCUS", 2, 2),
                               NV("VOICES", "PLAY", 3, 1), NV("MORE", 0, 3, 1), NV("VOICES 3", "MORE", 3, 1)};   /* (JIANT FM V10.7.60,
                                                          * normalized: SOUND TONE FOCUS PLAY, the engine's extras and the voices'
@@ -107,7 +105,7 @@ static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0), NV("
                                                          * PLAY, was VOICE (the engine's name too); STEREO's IMAGE on PLAY 2) */
 static const ng_t CG_SYN[] = {{"SOUND", 0}, {"TONE", 0}, {"FOCUS", 0}, {"PLAY", 0}};
 static const nv_t CE_DRM[] = {NV("PLAY", 0, 0, 2), NV("WAVE", 0, 1, 2), NV("SHAPE", 0, 1, 2), NV("MOVE", 0, 1, 2), NV("BODY", 0, 1, 2),
-                              NV("NOISE", 0, 1, 2), NV("COLOR", 0, 2, 2), NV("MIX", 0, 2, 2), NV("SEND", 0, 2, 2), NV("SNARE", 0, 2, 2), NV("KICK", 0, 2, 2), NV("CURVE", 0, 2, 2)};   /* (DRUM-W: its own eight; the kit's
+                              NV("NOISE", 0, 1, 2), NV("COLOR", 0, 2, 2), NV("MIX", 0, 2, 2), NV("SEND", 0, 2, 2)};   /* (DRUM-W: its own eight; the kit's
                                                          * old pages, LEVELS, VOICES, KIT LFO, out of the way) */
 static const ng_t CG_DRM[] = {{"PLAY", 0}, {"PAD", 0}, {"KIT", 0}};
 enum { LV_PAT, LV_BAR, LV_STEP, LV_N };                 /* SEQ's pictures: the bars, the roll, the step large */
@@ -146,7 +144,6 @@ static const nv_t CE_GLO[] = {NV("KEYS", 0, 0, 0), NV("RAILS", 0, 0, 0), NV("MIX
 #if FELUCCA_SPLIT
                               , NV("KEY SPLIT", 0, 3, 2), NV("KEY SPLIT 2", 0, 3, 2)
 #endif
-                              , NV("GLOBAL ENVELOPE", 0, 4, 1)
                              };
 #else
 static const nv_t CE_GLO[] = {NV("MIXER", 0, 0, 0), NV("BUS SENDS", 0, 0, 0),
@@ -156,8 +153,6 @@ static const nv_t CE_GLO[] = {NV("MIXER", 0, 0, 0), NV("BUS SENDS", 0, 0, 0),
 #if FELUCCA_SPLIT
                               , NV("KEY SPLIT", 0, 2, 2), NV("KEY SPLIT 2", 0, 2, 2)   /* (V10.7.32: out, core.h) */
 #endif
-                              , NV("GLOBAL ENVELOPE", 0, 3, 1)   /* (FM V10.8.89) every track's ENV scaled: a tab of its own
-                                                         * after SETUP */
                              };
 #endif   /* (V10.37) the performing pages first, the
                                                          * settings (GLOBAL, SYSTEM) last */   /* (p2) LIVE first (ui_live.c) */
@@ -165,7 +160,7 @@ static const ng_t CG_GLO[] = {
 #if FELUCCA_LIVE
                                {"LIVE", 0},
 #endif
-                               {"MIXER", "MIX"}, {"PUNCH SEQ", "PUNCH"}, {"SETUP", 0}, {"ENVELOPE", "ENV"}};   /* (codex/coherence: SETUP, the
+                               {"MIXER", "MIX"}, {"PUNCH SEQ", "PUNCH"}, {"SETUP", 0}};   /* (codex/coherence: SETUP, the
                                                          * settings in one group: GLOBAL, SYSTEM, SYSTEM 2, KEY SPLIT) */   /* (five tabs of 44 px in the labels' face) */
 static const nv_t CE_ENV[] = {NV("ENV", 0, 0, 1), NV("ENV DEST", 0, 0, 1), NV("ENV 2", 0, 0, 1)
 #if FELUCCA_ENVX
@@ -265,7 +260,9 @@ static uint32_t home_cur(void)
         return HE_GEN + gen_page();
     if (ui.home)
         return FELUCCA_LIFE && ui.hlv == 2u ? (uint32_t)HE_LIFE : ui.hlv == 3u ? HE_TRACKS :
-               ui.hlv == 4u ? HE_VIS :                  /* (VIS, or EYES) */
+#if FELUCCA_VIS
+               ui.hlv == 4u ? HE_VIS :
+#endif
                ui.hlv == 1u ? HE_SCOPE : HE_MACROS;
     for (k = HE_TIMELINE; k < HE_GEN && !str_eq(PAGES[ui.page].title, CE_HOME[k].t); k++) {}
     return k < HE_GEN ? k : HE_ARRANGE;
@@ -381,7 +378,9 @@ static void nav_go(uint32_t sec, uint32_t e, int outside)
             if (gen_on())
                 ui.confirm = 0;
             ui.hlv = (uint8_t)(FELUCCA_LIFE && e == HE_LIFE ? 2u : e == HE_TRACKS ? 3u :
-                              e == HE_VIS ? 4u :   /* (VIS, or EYES) */
+#if FELUCCA_VIS
+                              e == HE_VIS ? 4u :
+#endif
                               e == HE_SCOPE);   /* (0 MACROS, 1 SCOPE, 2 LIFE, 3 TRACKS, 4 VIS) */
         }
         if (!ui.home)
@@ -513,8 +512,7 @@ static int nav_put(uint32_t sec, const char *nm)
 static int focus_named(uint32_t k)
 {
     const param_desc_t *d = track_desc(TSEL, P_E0 + (k & 7u));
-    return d && d->label && d->label[0] != '-' && d->max > d->min;   /*
-                                                         * (v1.3b1: DRUM-F's KIT a load, not a level) */
+    return d && d->label && d->label[0] != '-' && d->max > d->min;
 }
 static uint32_t focus_k(void)
 {

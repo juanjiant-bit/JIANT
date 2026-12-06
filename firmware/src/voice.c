@@ -302,8 +302,7 @@ static __attribute__((noinline)) void fn_pm(uint32_t ti, int32_t *out, uint32_t 
     int16_t *b = comb_buf[ti];
     uint32_t w = comb_w[ti], i, ph = s->clk;
     int32_t dd, y;
-    if (trk[ti].engine == ENGI_HIVE || trk[ti].engine == ENGI_ALIEN) {   /* (BYTE 0.17) the line is HIVE's strings, (v1.4a1)
-                                                         * ALIEN's captures: METAL dry */
+    if (trk[ti].engine == ENGI_HIVE) {                  /* (BYTE 0.17) the line is HIVE's strings: METAL dry */
         fnb[ti].pmon = 0;
         return;
     }
@@ -349,7 +348,7 @@ static __attribute__((noinline)) int32_t fn_voice(const track_t *t, int32_t p16,
 {
     const int16_t *p = t->p;
     const engine_t *e = ENGINES[t->engine];
-    if (e == &ENG_DRUM)
+    if (e == &ENG_DRUM || e == &ENG_DRUMF)          /* (v1.2b2: DRUM-F's KEY slots its lanes') */
         return cut;
     if (((p[P_FDRV] & p[P_FKEY]) < 127 || KT_NOTE(p)) && !tf_on[ti])
         tf_on[ti] = 2;
@@ -480,8 +479,7 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
                                                          * ANALOG, whose own filter returned above but for LP24) */
     tsvf_t c;
     if (FT_IS_COMB(ft)) {
-        if (t->engine == ENGI_HIVE || t->engine == ENGI_ALIEN)   /* (BYTE 0.17) HIVE's strings are this line (eng_hive.c), (v1.4a1)
-                                                         * ALIEN's captures (eng_alien.c): */
+        if (t->engine == ENGI_HIVE)                     /* (BYTE 0.17) HIVE's strings are this line (eng_hive.c): */
             return;                                     /* its COMB dry, the strings the comb */
         if (!tf_cmb[ti]) {                              /* (0.6.81) in: its line cleared (the last time's, stale) */
             memset(comb_buf[ti], 0, sizeof comb_buf[ti]);
@@ -831,13 +829,12 @@ static struct { volatile uint32_t peak, late, shed, rl; } load_diag;   /* (rl: t
  * at the doubled increment, voice_half's generic path), held and released voices alike; FORM at a quarter (11 kHz:
  * its states' energy under 1 kHz, the harsh ones low-passed). On the FM-1 the cost is about the samples rendered */
 static int vh_always(const track_t *t)               /* (a formula with state, USER's or FUNC's own oscillator or counter, at
-                                                         * the full rate: at half it would run at half its speed; v14h: WAVE's
-                                                         * XOR3 OCT3 laws too, their naive waves folded at 22 kHz) */
+                                                         * the full rate: at half it would run at half its speed) */
 {
     const engine_t *e = ENGINES[t->engine];
     const fvm_prog_t *p = &lofi_prg[(uint32_t)(t - trk) % NTRK];   /* (funclib B2: a FUNC reading t's bits or y tw fb ca,
                                                          * fvm_lib.c FL_FULL: at the full rate too) */
-    return (e == &ENG_WAVE && t->p[P_E2] <= WW_DISP) || (ENG_IS_MATH(e) && (t->p[P_E1] < RW_USER || !(p->nstate | (p->lib & FL_FULL))));
+    return e == &ENG_WAVE || (ENG_IS_MATH(e) && (t->p[P_E1] < RW_USER || !(p->nstate | (p->lib & FL_FULL))));
 }
 #define VH_ALWAYS(t) vh_always(t)
 #ifndef VPOL
@@ -2586,7 +2583,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             nr++;
         }
     }
-    if (e == &ENG_INPUT)                                /* (V10.54) INPUT, PLAY THRU: the input (eng_input.c; v1.3b7 back) */
+    if (0 /* (BYTE: never) */)                                /* (V10.54) INPUT, PLAY THRU: the input (eng_input.c) */
         nr += AIN_THRU(t, out, n);                     /* (through a pointer: track_render runs from RAM too) */
     if (nr && e == &ENG_DRUM)                           /* (0.6.16) DRUM-X: DRV and the knee on the kit's sum */
         drum_bus(t, out, n);
@@ -2609,7 +2606,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 }
 
 /* (waveframes) eng_wave.c's frames: in the part's COMB line (comb_buf) while nothing else plays it (COMB, METAL, HIVE) */
-static int wf_line_busy(uint32_t tr) { return tf_cmb[tr] || fnb[tr].pmon || trk[tr].engine == ENGI_HIVE || trk[tr].engine == ENGI_ALIEN; }
+static int wf_line_busy(uint32_t tr) { return tf_cmb[tr] || fnb[tr].pmon || trk[tr].engine == ENGI_HIVE; }
 /* .. how far POS can move from base (Q8) this block: the LFO, ENV and the matrix's SHAPE, each at its whole depth (the
  * matrix on POS itself, DRONE CLAY, WSEQ: anywhere); 1 when MIX can move (the matrix or CLAY on it) */
 static int wf_span(const track_t *t, int32_t base, uint32_t full, int32_t *lo, int32_t *hi)

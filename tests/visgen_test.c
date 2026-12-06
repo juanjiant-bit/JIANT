@@ -246,7 +246,7 @@ static void web_levels(void)
     web_play(0);
     run_ms(300);
     nav_go(SEC_HOME, HE_MACROS, 0);
-    life_v[LIFE_TIMBRE] = 0;
+    life_v[LIFE_AMT] = 0;
     web_gen_cmd(4, 1);                                  /* (Studio's gen(4, 1): PLAY, taken by the next UI pass) */
     run_ms(30);
     o = web_vis_info();

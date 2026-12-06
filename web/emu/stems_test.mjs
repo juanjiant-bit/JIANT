@@ -53,10 +53,10 @@ check(`the generator's piece: the live music, the song index and sections (${bk.
   const dev = await deviceFromBackup(bytes, bk);
   check("a fresh device takes the objects; the song has the rows", dev.ex.web_song_rows() === bk.rows);
   const out = await renderStems(bytes, bk, { mode: "loop", bars: 2, tail: 1 });
-  const wavs = out.files.filter((f) => f.name.endsWith(".wav")), names = wavs.map((f) => f.name);   // (and the MIDI: midi_test.mjs)
+  const names = out.files.map((f) => f.name);
   const mixLen = (out.files.find((f) => f.name === "MIX.wav").data.length - 44) / 4;
   check(`loop: MIX and the sounding parts' stems (${names.join(" ")}), ${out.seconds.toFixed(2)} s`,
-        names.includes("MIX.wav") && names.length >= 2 && wavs.every((f) => (f.data.length - 44) / 4 === mixLen) && mixLen > 2 * 4 * 44100 / 2);
+        names.includes("MIX.wav") && names.length >= 2 && out.files.every((f) => (f.data.length - 44) / 4 === mixLen) && mixLen > 2 * 4 * 44100 / 2);
   check("loop: a ZIP of them", out.zip.length > out.files.reduce((n, f) => n + f.data.length, 0) && new DataView(out.zip.buffer).getUint32(0, true) === 0x04034B50);
   const d2 = await deviceFromBackup(bytes, bk), all = renderPass(d2, 63, { mode: "loop", bars: 1, tail: 0.2 });
   check("every part left out: silence", peak(all.l) === 0 && peak(all.r) === 0);

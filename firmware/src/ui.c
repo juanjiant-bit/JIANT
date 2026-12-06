@@ -220,12 +220,6 @@ static void prefs_update(void)
         prefs_rev = 8u;
         settings_save();
     }
-    if (prefs_rev < 9u) {                              /* (v1.4a1) FUNC's and DRUM-F's old stars: ALIEN's row (FM6's) now */
-        memset(favorites.factory[ENGI_FM6], 0, sizeof favorites.factory[ENGI_FM6]);
-        memset(favorites.factory[ENGI_WHEEL], 0, sizeof favorites.factory[ENGI_WHEEL]);
-        prefs_rev = 9u;
-        settings_save();
-    }
 }
 /* MENU > AUDIO CLICK, CLICK LEVEL, COUNT-IN (1.1, Discussion #131; click.c, seq.c): two bits each in another byte no
  * engine uses, saved with the settings: bits 0-1 CLICK (OFF REC ON), 2-3 CLICK LEVEL (stored 0 MID, 1 LOW, 2 HIGH),
@@ -720,10 +714,15 @@ static int page_visible(uint32_t i)
     if (sys_load == LOAD_ECO && ((PAGES[i].graph == GR_SLCR || PAGES[i].graph == GR_SLPIT) ||
                                  (PAGES[i].fam == FAM_FX && PAGES[i].id[0] == G_CRATE)))
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
+    if (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[1] == P_FSWG || PAGES[i].id[1] == ID_FP0 || PAGES[i].id[0] - ID_FM0 < 6u))   /* (funcplay) GROOVE, LAYERS; MOTION; LAYER B */
+        return PAGES[i].id[1] == P_FSWG || PAGES[i].id[0] == ID_FM0 ? ENG_FN(te) : te == ENGI_FUNC;   /* (v1.2b2 DRUM-F:
+                                                         * GROOVE, MOTION; its own below, no LAYERS) */
+    if (PAGES[i].fam == FAM_EDIT && ((PAGES[i].id[0] - P_E2 < 4u && (PAGES[i].id[1] == P_LN1 || PAGES[i].id[1] == P_LN4 ||
+                                     PAGES[i].id[1] == P_ARATE || PAGES[i].id[1] == P_ASWING)) || PAGES[i].id[0] == P_AHOLD))
+        return te == ENGI_DRUMF;                        /* (v1.2b2) DRUM-F's KICK SNARE HAT PERC, FEEL */
+    if (te == ENGI_DRUMF && PAGES[i].fam == FAM_ARP)
+        return 0;                                       /* (v1.2b2: DRUM-F's arpeggiator off, its slots its lanes') */
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
-    if (PAGES[i].fam == FAM_ARP || (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == P_AORDER || PAGES[i].id[0] == P_AHOLD)))
-        return (te == ENGI_ALIEN) != (PAGES[i].fam == FAM_ARP);   /* (v14h) CAPTURA, CAP EDIT: ALIEN's (its ARP slots
-                                                         * its captures'), the ARP's the others' */
     if (PAGES[i].graph == GR_SWARM)                     /* (V10.6z6) FAR / NEAR: a SWARM track's */
         return te == ENGI_INPUT && TSEL->p[P_E0] == AIN_SW;
     if (PAGES[i].graph == GR_LYRIC || PAGES[i].graph == GR_LYRSTEP)
@@ -734,7 +733,7 @@ static int page_visible(uint32_t i)
         return te == ENGI_DRUM;              /* (codex/coherence: a synth's IMAGE on PLAY 2) */
     if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_LN0 && PAGES[i].id[0] <= P_LN7)   /* (filters2: FILTER 2, a
                                                          * synth's; filter2-mod: FILTER 3 KEY, VOICE's FILTER 2 no DEST) */
-        return PAGES[i].id[0] == P_LN0 || PAGES[i].id[0] == P_LN4 ? te == ENGI_DRUM : te != ENGI_DRUM &&
+        return PAGES[i].id[0] == P_LN0 || PAGES[i].id[0] == P_LN4 ? te == ENGI_DRUM : te != ENGI_DRUM && te != ENGI_DRUMF &&
                te != ENGI_INPUT && (PAGES[i].id[0] == P_FKEY || (te == ENGI_VOICE) == (PAGES[i].id[3] == 0xFFu));
     if (PAGES[i].graph == GR_FOCUS)                     /* (0.8.5) FOCUS: a synth's (FM6: OPERATOR, DRUM: SOUND; V10.54 not INPUT's) */
         return te != ENGI_DRUM && te != ENGI_INPUT;
@@ -760,6 +759,9 @@ static int page_visible(uint32_t i)
                                                          * place), no EDIT 2; every other engine EDIT 1 and EDIT 2 */
     {
         uint32_t a2 = PAGES[i].id[0] == P_E0 && PAGES[i].id[3] == P_E7, a3 = PAGES[i].id[0] == P_E0 && PAGES[i].id[1] == P_E7;
+        uint32_t fp = PAGES[i].id[3] == ID_FM0 + 4u || PAGES[i].id[0] == P_E2;   /* (BYTE 0.17) FUNC's RECIPE and KNOBS */
+        if (ENG_FN(te) || fp)                           /* (FUNC: its own two, no other's; v1.2b2: DRUM-F's the same) */
+            return ENG_FN(te) && fp;
         if (te == ENGI_HIVE || te == ENGI_DRUM)         /* (v1.1b9: HIVE its own two, above; v1.2, the owner: DRUM-W
                                                          * its own PLAY .. SEND, CE_DRM. A synth's EDIT 1 kept on a
                                                          * track change was an orphan there, its knobs over the KIT
@@ -905,9 +907,8 @@ static __attribute__((noinline)) int song_busy_say(void)
     return 1;
 }
 /* (V10.7.10, users read "NO SEG" as nothing) the Bluetooth segment (flash 0xEA000: Bluetooth, GEN, the songs' saving,
- * USB HOST, ..., bt_hw.c) missing or another build's: what to do, in two messages (the header's width). (v1.3b3) Or the
- * second code segment (flash 0xC8000, seg2.c: the editor's commands, GEN's generators): "FLASH PART" for either */
-#define SEG_MISS "FLASH PART MISSING"
+ * USB HOST, ..., bt_hw.c) missing or another build's: what to do, in two messages (the header's width) */
+#define SEG_MISS "BLUETOOTH PART MISSING"
 static void seg_missing(void)
 {
     ui_say(SEG_MISS, "");
@@ -1237,7 +1238,7 @@ static void step_clear(step_t *st)
  * down / up. KNOB 1 STEP, 2 LANE, 3 HIT, 4 ACC edit the cursor step. A sound load never converts the
  * steps: the grid shows a step's notes on their lanes (eng_drum.c step_lanes) and an edit makes the lane its
  * own (grid_own). Live recording on a DRUM track writes hits (seq.c rec_note) */
-static int grid_on(void) { return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_ROLL && kit_grid(TSEL); }   /* (v1.3b1: DRUM-F's too) */   /* (STEP only: CHANCE is SC_STEP too) */
+static int grid_on(void) { return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_ROLL && drum_track(TSEL); }   /* (STEP only: CHANCE is SC_STEP too) */
 
 /* black key place p (seq.c key_place) held, 0 = not */
 static int black_held(uint32_t p)
@@ -1647,10 +1648,15 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         t->p[P_KEY] = LK_LOCK;                          /* its rhythm (a preset's MODS may say otherwise); (v1.1b12) SPEED 1X */
         fp_kp[trk_index(t)][FK_SPEED] = 0;
     }
-    if (e == &ENG_INPUT)                                /* (v1.3b7) SWARM's NEAR MOVE / TONE (eng_input.c SW_SLOT): the
-                                                         * slots' old default (WHEEL's ROTOR 127, MATH's KEY / CAOS 0 now),
-                                                         * so a preset reads the factory pair as every old project does */
-        t->p[P_WDUST] = t->p[P_WRDEP] = 127;
+    if (e == &ENG_FUNC) {                               /* (funcplay) its GROOVE and LAYERS as written; (funcmotion) its MOTION */
+        func_neutral(t);
+        func_motion(t, pi);
+    }
+    if (e == &ENG_DRUMF) {                              /* (v1.2b2) DRUM-F: GROOVE as written, its lanes and FEEL at their
+                                                         * defaults (its preset's MODS after) */
+        func_neutral(t);
+        drumf_neutral(t);
+    }
     if (0 /* (BYTE: never) */) {                          /* (0.8.5) VOICE's words: LANG, LYRIC (0: its vowels) */
         t->p[P_VLANG] = (int16_t)(e->presets[pi].xp & 3u);
         t->p[P_VLYR] = (int16_t)(e->presets[pi].xp >> 2);
@@ -1691,7 +1697,7 @@ static void set_engine_of(track_t *t, uint32_t ei)
     t->eng_req = (uint8_t)(ei % NENGINES);
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = e->edit[i].def;
-    apply_preset_to(t, 0u);
+    apply_preset_to(t, e == &ENG_FUNC ? FUNC_BANK - 1u : 0u);   /* (v1.2: FUNC on FUSE) */
     fm1_irq_on();
     load_end(t);
 }
@@ -1788,6 +1794,7 @@ static void track_defaults(track_t *t)
  * sound (power_sound_of), the sequencers empty (or TRK_DEF's pattern: none has one) */
 static void power_on_parts(void)
 {
+    fv_boot();                                          /* (funcui) FUNC's meter and its keys' modifiers (funcplay.c) */
     uint32_t i;
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
@@ -2164,15 +2171,15 @@ static uint32_t dx_pagen(const page_t *pg)            /* SOUND 1..3; (0.5.1) X-M
 {
     if (pg->title[0] == 'F') return pg->title[4] == ' ' ? 10u : 9u;
     {                                                 /* (DRUM-W, its own pages: ui_dx.c DWP_*) */
-        static const char *const T[12] = {"PLAY", "WAVE", "SHAPE", "MOVE", "BODY", "NOISE", "COLOR", "MIX", "SEND", "SNARE", "KICK", "CURVE"};
+        static const char *const T[9] = {"PLAY", "WAVE", "SHAPE", "MOVE", "BODY", "NOISE", "COLOR", "MIX", "SEND"};
         uint32_t k;
-        for (k = 0; k < 12u; k++) if (str_eq(pg->title, T[k])) return 20u + k;
+        for (k = 0; k < 9u; k++) if (str_eq(pg->title, T[k])) return 20u + k;
     }
     if (pg->title[0] == 'K')                          /* (V10.7.33: KIT LFO, was X-MOD) */
         return 4u;
     return pg->title[5] == ' ' ? (pg->title[6] == '4' ? 8u : (uint32_t)(pg->title[6] - '0')) : 1u;
 }
-static int func_formula_page(void) { return 0; }   /* (funcui: OCT the keys' while they play) */
+static int func_formula_page(void) { return !ui.home && cur_page()->scope==SC_ENGINE && func_on(TSEL) && !func_keys_live(TSEL); }   /* (funcui: OCT the keys' while they play) */
 #define dx_formula_page() 0                             /* (DRUM-W: DRUM-X's FORMULA page gone) */
 static void dx_knob(const page_t *pg, uint32_t k, int32_t s);
 static void dx_cards(const page_t *pg);
@@ -2180,7 +2187,7 @@ static void dw_panel(void);
 static void dw_panel2(uint32_t pn);
 static void dx_kit3_knob(uint32_t k, int32_t s);      /* (0.6.54) KIT 3: TONE's BP, FEEDBK */
 static void sw_ui_knob(const page_t *pg, uint32_t k, int32_t s);   /* (V10.6z6) EDIT > SWARM, SWARM 2 */
-static void sw_ui_cards(const page_t *pg);
+static void sw_ui_cards_bt(const page_t *pg);
 #define SONG_TRK(pg) ((pg)->graph == GR_SONG && (pg)->title[0] == 'T')   /* (add15-beta5) TIMELINE (was ARRANGE 2) */
 #define SONG_PARTS(pg) ((pg)->graph == GR_SONG && (pg)->title[0] == 'P')   /* (V10.6o) PARTS */
 #define SONG_CLIPS(pg) ((pg)->graph == GR_SONG && (pg)->title[0] == 'C')   /* (V10.6s) CLIPS: (V10.7.32) PARTS' grid, the

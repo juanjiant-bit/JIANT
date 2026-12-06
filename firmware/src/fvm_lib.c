@@ -74,8 +74,8 @@ static int fvm_lib_find(const char *s)                  /* the call named s (-1:
     return -1;
 }
 /* DRUM-W's tables (drumx_voice.c: the same declaration, drawn by its main loop's dw_poll; not drawn yet, a sine) */
-static int8_t dw_tab[24][4][33] __attribute__((section(".pool")));   /* (v1.3b5: 16 .. 23 the user tables, wt_play.c) */
-static volatile uint32_t dw_have;
+static int8_t dw_tab[16][4][33] __attribute__((section(".pool")));
+static volatile uint16_t dw_have;
 
 /* ---- the arithmetic: log2, 2^x (Q16, polynomials to 2e-6), x^c, tanh, atan */
 static inline int64_t clamp64(int64_t v, int64_t lo, int64_t hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -355,8 +355,7 @@ static __attribute__((minsize)) int32_t fl_one(uint32_t id, uint32_t ua, uint32_
         y = (int32_t)clamp64(((int64_t)b * (sr * 65536u / 1000u)) >> 16, 1 << 16, (FL_LINE - 2u) << 16);
         return fl_line(e, st, a, y, c, 0);
     case FL_WT: {
-        uint32_t tb = ua - 16u < 8u && ((dw_have >> ua) & 1u) ? ua : ua & 15u, f, i, pf;   /* (v1.3b5: wt(16 .. 23) U1 .. U8;
-                                                         * one missing: the formula of its number) */
+        uint32_t tb = ua & 15u, f, i, pf;
         int32_t mm = clamp(c, 0, 65536) * 3, r0, r1, mf;
         const int8_t *A, *B;
         if (!((dw_have >> tb) & 1u))

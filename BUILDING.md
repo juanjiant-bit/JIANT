@@ -6,7 +6,7 @@ The build makes three files in `build/`:
 | --- | --- |
 | `felucca.bin` | the firmware app |
 | `loader/ota.bin` | the update loader |
-| `felucca.fwsc` | the installable package (app + loader, and the two code segments the loader writes outside the app slot: `bt.bin` at flash 0xEA000, `c2.bin` at 0xC8000) |
+| `felucca.fwsc` | the installable package (app + loader) |
 
 ## Prerequisites (macOS)
 

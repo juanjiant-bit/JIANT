@@ -9,8 +9,8 @@ int main(int argc,char **argv)
     web_nor_erase();web_boot();
     for(unsigned n=0;n<FS;n+=128)web_render(128);
     web_test_heavy();perf_held=0;
-    life_v[LIFE_FILTER]=life_v[LIFE_TIMBRE]=life_v[LIFE_STEREO]=life_v[LIFE_FX]=(int16_t)clamp(atoi(argv[1]),0,100);
-    life_mix[0]=65;life_mix[1]=60;life_mix[2]=40;
+    life_v[LIFE_AMT]=clamp(atoi(argv[1]),0,100);
+    life_v[LIFE_NUMBERS]=65;life_v[LIFE_FRAGMENTS]=60;life_v[LIFE_LINK]=40;
     web_buttons(1u<<B_PLAY);web_render(128);web_buttons(0);
     FILE *f=fopen(argv[2],"wb");if(!f)return 2;
     wav_hdr(f,FS*8);

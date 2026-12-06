@@ -13,7 +13,7 @@
 static int cl_mc_run(void (*f)(uint32_t), uint32_t a);
 #define mc_run(f, a) cl_mc_run(f, a)
 #define mc_wait() 0
-#define HOST_LIFE 0
+#define HOST_LIFE LIFE_DEF
 volatile int cl_mark, cl_c1, cl_ex, cl_part[8];
 #define CPU_LINES_PART(i, v) (cl_part[(i) & 7u] = (v))
 #define CPU_LINES_EX(v) (cl_ex = (v))
@@ -128,8 +128,7 @@ static void project(void)
                                                          * that part alone, its own cost (CL_VERB) */
         part(0, ENGI_HIVE, (uint32_t)atoi(getenv("CL_HIVE")), "");
     else                                                /* (v1.2: FORM 18 the new palette's recipe 18, its knobs) */
-        part(0, ENGI_ALIEN, 1, "DIAL=-125 BIAS=2 WILD=80 STATIC=30 WORLD=60 CORRUPT=20 AIR=1 CHORUS=50 DLY=30 REV=70 ATK=0 DEC=0 SUS=127");   /* (v1.4a1:
-                                                         * FUNC retired: ALIEN in its place) */
+        part(0, ENGI_FUNC, 18, "FORM=18 RUN=8 CHORUS=50 DLY=30 REV=70 CUT=100 ECHO=34 FM=40 BASS=28 ATK=0 DEC=0 SUS=127");
     /* (T2: DRUM-W's third knob, WAVE when the project was recorded, is FEEDBK since BYTE 0.16, WT POS since v1.2: the same slot, E3, its
      * route and its value; WAVE alone is now the LFO's) */
     part(1, ENGI_DRUM, 6, "SRC1=M2 DEST1=T:WT_POS AMT1=36 SRC2=M4 DEST2=T:DLY AMT2=55 MORPH=56 WT_POS=56 DECAY=62 DEC=100 SUS=127 REL=100");
@@ -178,7 +177,7 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
         grd.mood = GS[gi].m;
         gp.complex = 70; gp.swing = GA_AUTO; gp.human = 30;
         for (k = 0; k < GP_N; k++) gp.amt[k] = GA_AUTO;
-        life_v[LIFE_TIMBRE] = 100;
+        life_v[LIFE_AMT] = 100;
         gen_go();
         for (k = 0; k < 64u; k++) { mix_block(vo, CTL); math_poll(); dw_poll(); }
         if (mask == 0x101u) { song.g[G_RTYPE] = 4; song.g[G_DFDBK] = 70; song.g[G_DTIME] = DT_FREE + 40;

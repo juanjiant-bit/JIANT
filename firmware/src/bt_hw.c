@@ -29,19 +29,12 @@ static int bt_seg_ok(void)
  * before felucca_init, under the splash: the window's set-up has the interrupts off a moment; V10.13 bt.c bt_boot, after
  * it, finds it done), before anything reads it (VOICE's English dictionary, MENU > ABOUT's texts: bt.c BTAPP_RO) or calls
  * it */
-/* (v1.3b3) and the second code segment (seg2.c, flash 0xC8000) with it: both are one install, written by the same
- * loader from the same package, and the app's code in either (GEN's, the editor's, ...) calls into the other, so every
- * check of bt_hw_seg() before such code covers both. 3: the Bluetooth segment this build's, the second one not */
-static uint8_t bt_seg_st;                              /* 0 not checked, 1 this build's, 2 not, 3 the second one not */
+static uint8_t bt_seg_st;                              /* 0 not checked, 1 this build's, 2 not */
 static int bt_hw_seg(void)
 {
     if (!bt_seg_st) {
         fl_plain_window_init();
-#if FELUCCA_SEG2
-        bt_seg_st = !bt_seg_ok() ? 2u : !c2_seg_ok() ? 3u : 1u;
-#else
         bt_seg_st = bt_seg_ok() ? 1u : 2u;
-#endif
     }
     return bt_seg_st == 1u;
 }

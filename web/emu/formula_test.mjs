@@ -44,11 +44,13 @@ const phone = "func{let x=sin(w) * A;\r\nreturn x–B*“01”[0]*0+x…;}";
 check(`asciiFormula: smart quotes, en dash, NBSP, CR LF, ellipsis -> "${normalize(phone)}"`, normalize(phone) === 'func{let x=sin(w) * A; return x-B*"01"[0]*0+x...;}');
 
 r = await emu.ask({ type: "func-apply", track: 1, text: "func{return sin(w)*A;}", run: 0 });
-check(`func-apply: FUNC retired (v1.4a1), a func{ } refused (${r.error || "no error"})`, !r.applied && !!r.error);
+check(`func-apply to T2: applied, NOTE (${r.error || "no error"})`, r.applied && !r.error && r.run === 0);
+r = await emu.ask({ type: "func-get", track: 1 });
+check(`func-get T2 reads it back, its kind FUNC`, r.text === "func{return sin(w)*A;}" && r.kind === 1);
 r = await emu.ask({ type: "func-apply", track: 1, text: "func{return sin(w)*A;", run: 0 });
 check(`a broken formula: "${r.error}", nothing applied, the text kept`, !r.applied && /Syntax|Empty|at/.test(r.error) && r.pos >= 0);
-r = await emu.ask({ type: "formula-apply", track: 1, text: "t*(“1”[0]&7)" });
-check(`smart quotes from a phone applied as ASCII quotes (${r.error || "ok"})`, r.applied && r.text.includes('"1"'));
+r = await emu.ask({ type: "func-apply", track: 1, text: "func{return “hi”[0]*0+sin(w)*A;}", run: 1 });
+check(`smart quotes from a phone applied as ASCII quotes (${r.error || "ok"})`, r.applied && r.text.includes('"hi"'));
 r = await emu.ask({ type: "formula-apply", track: 2, text: "t*(t>>5|t>>8)" });
 check(`MATH USER into T3: applied (${r.error || "ok"}), kind ${r.kindName}`, r.applied && r.kind === 4);
 r = await emu.ask({ type: "formula-apply", track: 2, text: "t*(t>>5|t>>8)+t*(t>>5|t>>8)+t*(t>>5|t>>8)+t*(t>>5|t>>8)+t*(t>>5|t>>8)" });
@@ -64,12 +66,13 @@ check(`formula-gen vary (fvm_move 20): "${r.text}"`, typeof r.text === "string" 
 r = await emu.ask({ type: "formula-gen", engine: "bank", float: 1, index: 5 });
 check(`formula-gen bank FLOAT 6: "${r.text}"`, r.text && !r.error);
 r = await emu.ask({ type: "formula-gen", engine: "form", index: 5 });
-check(`formula-gen FUNC FORM 5: none (FUNC's recipes retired)`, !r.text);
+check(`formula-gen FUNC FORM 5 "${r.name}": ${r.text.length} characters`, r.name && r.text.startsWith("func"));
 
 // heard: the emulator's part, and the preview alone (a second processor: nothing of the first touched)
 const prev = await proc({ preview: true });
 r = await prev.ask({ type: "preview", text: "func{return sin(w)*.8;}", note: 60 });
-check(`the preview instance refuses a func{ } (FUNC retired): "${r.error}"`, !!r.error);
+const lv = prev.level(44100);
+check(`the preview instance plays a FUNC formula alone (FREE): RMS ${lv.toFixed(4)} (${r.error || "ok"})`, !r.error && lv > 0.003);
 r = await prev.ask({ type: "preview", text: "t*(t>>5|t>>8)", note: 60 });
 const lb = prev.level(44100);
 check(`.. and a MATH bytebeat (a held note): RMS ${lb.toFixed(4)} (${r.error || "ok"})`, !r.error && lb > 0.003);
@@ -77,13 +80,13 @@ await prev.ask({ type: "preview", stop: true });
 const ls = prev.level(44100 / 2);
 check(`.. stopped: RMS ${ls.toFixed(5)}`, ls < 0.002);
 r = await emu.ask({ type: "func-get", track: 1 });
-check("the emulator's T2 untouched by the preview", r.text.includes('"1"'));
+check("the emulator's T2 untouched by the preview", r.text.includes('"hi"'));
 // onto a device over the editor protocol (formula-dev.js, the real BYTE's path), here the emulator's own answers
 const D = await import("./formula-dev.js");
 const side = { request: async ([c, a]) => W.edServe(emu.ex, [c, ...a]) };
-let d, f, refused = false;
-try { await D.applyOnDevice(side, 3, "func{return note(n,P%1,A)*.7;}", 1); } catch (_) { refused = true; }
-check(`over the protocol: a func{ } refused before any command (FUNC retired)`, refused);
+let d = await D.applyOnDevice(side, 3, "func{return note(n,P%1,A)*.7;}", 1);
+let f = W.formulaOf(emu.ex, 3);
+check(`over the protocol: T4 (was ${f.engineName}) a func{}: FUNC, PLAY, the text (${d.text.length} ch.)`, f.kind === 1 && f.run === 1 && f.text === "func{return note(n,P%1,A)*.7;}");
 d = await D.applyOnDevice(side, 4, "(t>>4|t>>7)*t");
 f = W.formulaOf(emu.ex, 4);
 emu.run(88200); f = W.formulaOf(emu.ex, 4);   // (the main loop compiles it within a moment)
@@ -119,6 +122,6 @@ for (const st of G.FUNC_STYLES) for (let s = 1; s <= 12; s++) {
   const t = G.funcProgram(s, st), v = G.funcVary(t, s, 0.4);
   if (!W.checkFormula(emu.ex, t).rc && !W.checkFormula(emu.ex, v).rc && t.length <= 255) okN++;
 }
-check(`func-gen.js: ${okN} of ${G.FUNC_STYLES.length * 12} programs compile (v1.4b2: FUNC's language off, fvm.c FVM_FUNC_ON 0: none)`, okN === 0);
+check(`func-gen.js: ${okN} of ${G.FUNC_STYLES.length * 12} programs and their variations compile`, okN >= G.FUNC_STYLES.length * 12 * 0.9);
 console.log(fails ? `formula: ${fails} FAILED` : "formula: all passed");
 process.exit(fails ? 1 : 0);

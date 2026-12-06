@@ -37,7 +37,7 @@ if not per:
     print("cpu3: no blocks measured")
     sys.exit(1)
 bad = 0
-NAMES = {"0b": "T1 DRUM-W + T2 ALIEN + T4 MATH", "0f": "  + T3 WAVE", "1b": "  + T5 WAVE", "2b": "  + T6 MATH"}
+NAMES = {"0b": "T1 DRUM-W + T2 FUNC + T4 MATH", "0f": "  + T3 WAVE", "1b": "  + T5 WAVE", "2b": "  + T6 MATH"}
 for mask in sorted({k[0] for k in per}):
     row = []
     for core in (0, 1):

@@ -7,7 +7,7 @@
  *   valgrind --tool=callgrind --collect-atstart=no engopt_vg SCEN - perblock
  *                                        a dump a block (tools: tests/engopt_vg.py) */
 #define UI_TEST_NO_MAIN
-#define HOST_LIFE 0
+#define HOST_LIFE LIFE_DEF
 #include "ui_test.c"
 #include <valgrind/callgrind.h>
 

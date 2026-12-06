@@ -466,62 +466,20 @@ static __attribute__((noinline)) void func_mod(track_t *t, mod_t *mp, int32_t *o
         clay_off(t, mp, off, P_E2, x >> 8);
     }
 }
-/* (JIANT FM V10.8.89's) GLO > GLOBAL ENVELOPE (params.c genv_v) on track t, once a part's block while a knob is off its
- * middle (life.mr: life_master's mask, LIFE's routes or this): ATK DEC REL each moved by its knob's steps (their times x
- * 10000^(k/127)), SUS times that factor (GENV_F), and a DRUM-W kit's DECAY (P_E3: its hits') moved by DECAY's steps x1.5
- * (the kit's 9 octaves over 127 against ENV's 13.3: the same factor), added to what the slots move them by, put back by
- * mod_end. A parameter with no room left among the block's stays as it is. In the flash, as life_mod */
-static __attribute__((noinline, minsize)) void genv_mod(track_t *t, int32_t *off)
-{
-    mod_t *const mp = &MOD;
-    uint32_t k, j, id;
-    if ((life.rt >> ((uint32_t)(t - trk) % NTRK)) & 1u)
-        life_mod(t, off);                               /* (LIFE's routes on it, as before) */
-    if (!GENV_ON)
-        return;
-    for (k = 0; k < 5u; k++) {
-        int32_t g = genv_v[k & 3u], v = t->p[P_ATK + (k & 3u)], f = GENV_F[g < 0 ? -g : g], d = v + g;
-        if (k == 2u)
-            d = g > 0 ? (v * f + 32) >> 6 : (v * 64 + f / 2) / f;
-        d = clamp(d, 0, 127) - v;
-        if (k == 4u)
-            d = t->engine == ENGI_DRUM ? genv_v[1] + (genv_v[1] >> 1) : 0;
-        if (!d)
-            continue;
-        id = k < 4u ? P_ATK + k : P_E3;
-        for (j = 0; j < mp->nk && mp->kid[j] != id; j++)
-            ;
-        if (j == mp->nk) {
-            if (j >= sizeof mp->kid)                    /* (no room left: as it is) */
-                continue;
-            mp->kid[j] = (uint8_t)id;
-            mp->keep[j] = t->p[id];
-            off[j] = 0;
-            mp->nk++;
-        }
-        off[j] += d;                                    /* (each a 0..127 knob: its steps) */
-    }
-}
-static void (*const volatile LIFE_MOD)(track_t *, int32_t *) RAM_RO(life_mod) = genv_mod;   /* (mod_begin's RAM copy: its
-                                                         * reach; GLOBAL ENVELOPE's, life_mod first) */
-static uint8_t al_on;                                   /* (v1.4a1) eng_alien.c: bit tr, part tr's station layers on it */
-static void al_mod(track_t *t, mod_t *mp, int32_t *off);   /* (eng_alien.c, in the flash) */
-static void (*const volatile AL_MOD)(track_t *, mod_t *, int32_t *) RAM_RO(al_mod_p) = al_mod;
 static __attribute__((noinline)) int mod_begin(track_t *t)
 {
     mod_t *const mp = &MOD;                          /* (0.6.71) this core's */
     const int16_t *p = t->p;
     int32_t lfo, off[NMSLOT + 9u];
     uint32_t k, j, tr = (uint32_t)(t - trk) % NTRK, cl = clay[tr][CL_ON] != 0,
-             fm = 0;                                    /* (funcmotion: FUNC retired, v1.4a1) */
+             fm = t->eng_req == ENGI_FUNC && (fp_kp[tr][2] | fp_kp[tr][4]);   /* (funcmotion) */
     mp->on = 0;
     math_request[(uint32_t)(t-trk)]=0;
     math_request_base[(uint32_t)(t-trk)]=(uint32_t)clamp(t->p[P_E2],0,191)|((uint32_t)clamp(t->p[P_E3],0,127)<<8);
     for (k = 0; k < NMSLOT; k++)
         if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k])
             break;
-    if (k == NMSLOT && !cl && !fm && !(((life.mr | al_on) >> tr) & 1u))   /* (v1.3b6) LIFE's routes on it (life.c life_master);
-                                                         * GLOBAL ENVELOPE on (life.mr: every track); (v1.4a1) an ALIEN station's layer */
+    if (k == NMSLOT && !cl && !fm)
         return 0;
     lfo = mulq15(t->lfo_val, t->lfo_fade);              /* (the LFO of the block before: track_render ticks it) */
     for (j = k; j < NMSLOT; j++)
@@ -580,11 +538,6 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
         clay_mod(t, mp, off, tr);
     if (fm)
         func_mod(t, mp, off, tr);
-    if ((al_on >> tr) & 1u)                             /* (v1.4a1) ALIEN's station: its sends and MOD on the part's */
-        AL_MOD(t, mp, off);
-    if ((life.mr >> tr) & 1u)                           /* (v1.3b6, JIANT FM's LIFE) FILTER TIMBRE STEREO FX: after the slots
-                                                         * (the matrix's LIFE on the track in mp->lof), in the flash */
-        LIFE_MOD(t, off);
     for (j = 0; j < mp->nk; j++) {
         uint32_t id = mp->kid[j];
         const param_desc_t *pd = mod_track_desc(t, id);
@@ -730,7 +683,7 @@ static int32_t mod_src_turn(int32_t was, int32_t v)
 }
 
 /* Selection policy only: stored IDs and DSP semantics never change here. */
-static int mod_dst_ok(const track_t *t, uint32_t d)     /* (v1.4a1: out of the Bluetooth segment, its room) */
+BTAPP_FN static int mod_dst_ok(const track_t *t, uint32_t d)
 {
     uint32_t e = eng_idx(t->eng_req), k;
     if (d >= MD_N) return 0;

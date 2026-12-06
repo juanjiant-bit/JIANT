@@ -30,7 +30,6 @@ static void sw_fresh(uint32_t chaos)
 {
     host_tracks_init();
     host_preset(&trk[1], ENGI_INPUT, 9u);                /* SWARM */
-    trk[1].p[P_WDUST] = trk[1].p[P_WRDEP] = 127;         /* (v1.3b7: as ui.c apply_preset_to sets them for EXT) */
     trk[1].p[P_E7] = (int16_t)chaos;
     memset(sw, 0, sizeof sw);
     memset(&sm, 0, sizeof sm);
@@ -105,8 +104,6 @@ static void tests(void)
         sw_fresh(0);
         for (k = 0; k < SWS_N; k++) ok &= sw_sv(&trk[1], 0, k) == FAR[k] && sw_sv(&trk[1], 1, k) == NEAR[k];
         for (k = 0; k < SWS_N; k++) ok &= TP[SW_SLOT[0][k]].def == 127 && trk[1].p[SW_SLOT[0][k]] == TP[SW_SLOT[0][k]].def;
-        trk[1].p[P_WDUST] = -1;                          /* (v1.3b7: MATH's KEY LOCK, -1, reads as 127) */
-        ok &= sw_sv(&trk[1], 1, 1) == NEAR[1];
         trk[1].p[P_LN6] = trk[1].p[P_WDUST] = trk[1].p[P_WRDEP] = 127; trk[1].p[P_DXIMG] = trk[1].p[P_LRTRG] = 0;
         for (k = 0; k < SWS_N; k++) ok &= sw_sv(&trk[1], 1, k) == NEAR[k];
         for (k = 0; k < SWS_N; k++) for (v = -5; v < 140; v++) {
@@ -235,9 +232,8 @@ static void tests(void)
         blocks(10);
         pkt(1, 30, 38);
         for (d = 0; w < 1500u && (!(d = dev_of(1)) || d->hit); w++) blocks(1);
-        printf("swarm:   a packet at block 10, its hit at block %u (1/1 = %u samples)\n", 9u + w, beat_samples() * 4u);
-        check("a device's hit waits for the grid's next step (1/1 here: up to 2 s)", d && !d->hit &&
-              9u + w == (beat_samples() * 4u + CTL - 1u) / CTL);   /* (v1.3b7: the exact clock's beat, v1.1) */
+        printf("swarm:   a packet at block 10, its hit at block %u (1/1 = 1378.1 blocks)\n", 9u + w);
+        check("a device's hit waits for the grid's next step (1/1 here: up to 2 s)", d && !d->hit && 9u + w == 1379u);
     }
     {   /* OCTAVE's second half: each hit the next degree of the scale (D minor), over 2..8 degrees, round */
         static const uint8_t OC[3] = {64, 80, 127}, RN[3] = {2, 3, 8};

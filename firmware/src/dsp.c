@@ -132,27 +132,10 @@ static inline int32_t amp_at(const vmod_t *m, uint32_t i)
 }
 
 /* a voice's sample s (Q15) at the amplitude ramp's sample i, scaled to the voice level (VOICE_FS);
- * engines whose signal peaks near half scale add it << 1. (tailfix, as JIANT FM V10.8.88: the bitcrushed tail) One
- * truncation, not two: the product s x amp (< 2^31, as mulq15's was) >> 9, then x VOICE_FS / 64 (375) >> 15, the same
- * instructions (mulq15 twice dropped its 15 low bits in the middle: a second error ~0.7 LSB, the tail ~2 dB grainier) */
-#if VOICE_FS % 64
-#error "voice_amp: VOICE_FS / 64 must be whole"
-#endif
+ * engines whose signal peaks near half scale add it << 1 */
 static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i)
 {
-    return (((s * amp_at(m, i)) >> 9) * (VOICE_FS >> 6)) >> 15;
-}
-/* (tailfix) hal/fm1_cc.h's fm1_pad2 where it is included (the device), nothing on the hosts: a pinned function kept at
- * its recorded size (tools/audio_layout.txt), out of its loops */
-#ifdef FM1_INLINE
-#define DSP_PAD2() fm1_pad2()
-#else
-#define DSP_PAD2() ((void)0)
-#endif
-/* (tailfix, as JIANT FM V10.8.88) voice_amp(s, m, i) << 1 with its low bit: x 2 in the last shift (DRUM-W's hits) */
-static inline int32_t voice_amp2(int32_t s, const vmod_t *m, uint32_t i)
-{
-    return (((s * amp_at(m, i)) >> 9) * (VOICE_FS >> 6)) >> 14;
+    return mulq15(mulq15(s, amp_at(m, i)), VOICE_FS);
 }
 
 /* linear up to k, then a soft knee: only the peaks above k saturate (|y| - k must stay < 2^30) */
@@ -163,17 +146,6 @@ static inline int32_t soft_knee(int32_t y, int32_t k)
         return y;
     a = k + (softclip((a - k) * 2) >> 1);
     return y < 0 ? -a : a;
-}
-
-/* (v14h, the owner's formula references' clip) atan(1.2 x) / 1.2, x Q15: soft, never past +-1.31 (a polynomial atan
- * under 1, pi/2 - atan(1/y) over it: 0.1 % off) */
-static __attribute__((noinline)) int32_t atan_clp(int32_t x)
-{
-    int32_t y = x + x / 5, a = y < 0 ? -y : y, r = a > 32768 ? (int32_t)((1u << 30) / (uint32_t)a) : a, f;
-    f = ((25736 * r) >> 15) + ((((r * (32768 - r)) >> 15) * (8018 + ((2173 * r) >> 15))) >> 15);
-    if (a > 32768) f = 51472 - f;
-    f = (f * 27307) >> 15;
-    return y < 0 ? -f : f;
 }
 
 /* phase increment of pitch16 (1/16 semitone) plus ct cents: whole 1/16 semitones from the table,

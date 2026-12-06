@@ -29,13 +29,13 @@ BTAPP_FN static void trackgen_cards_bt(void)
 }
 static void trackgen_knob(uint32_t k,int32_t s) {if(bt_hw_seg()) trackgen_knob_bt(k,s);}
 static void trackgen_cards(void) {if(bt_hw_seg()) trackgen_cards_bt();}
-/* (v1.3b3) the generator itself in the second code segment (seg2.c); trackgen_make below checks the segments first */
-C2_FN static void trackgen_run(void)
+static __attribute__((noinline)) void trackgen_make(void)
 {
     track_t *t=TSEL;uint32_t k=trk_index(t),i,j,n,len,f;
     const tg_config_t *c=&tg_config[k];
     struct { __typeof__(gp) p; __typeof__(gs) s; ggenre_t g; __typeof__(gx) x; uint32_t q; }
         save={gp,gs,gmut,gx,gq};
+    if(!bt_hw_seg()) {seg_missing();return;}   /* (V10.6y: gen.c gen_pick in the segment) */
     track_t temp;
     _Static_assert(sizeof temp+sizeof save<8192,"track generator main-stack budget (15.75 KiB stack)");
     if(!trackgen_ok(t)||chain_busy()) {ui_message("STOP SONG TO EDIT");return;}
@@ -88,11 +88,6 @@ C2_FN static void trackgen_run(void)
     t->arp_from=t->cv_on=t->csp_n=t->jump_to=t->rev=0;t->seq_active=1;
     motion_unguard(f);
     ui_message("TRACK GENERATED");ui.force=1;
-}
-static __attribute__((noinline)) void trackgen_make(void)
-{
-    if(!bt_hw_seg()) {seg_missing();return;}   /* (V10.6y: gen.c gen_pick in the segment; v1.3b3: trackgen_run in the second) */
-    trackgen_run();
 }
 /* (V10.6m) GEN chosen (or its role): the generator writes the track a line, a bass or a lead of the last GENE's genre
  * (any, after EXPLORE or none), in the track's key, 2 bars at least (gen_track.c, undoable); played by the sequence */

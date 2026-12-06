@@ -63,8 +63,6 @@ static uint32_t trk_index(const track_t *t) { return (uint32_t)(t - trk); }
 static uint32_t trk_midi_ch(uint32_t i) { return i % NTRK; }   /* MIDI channel 0..15 of track i (keys -> MIDI out) */
 
 static int drum_track(const track_t *t) { return t->eng_req == ENGI_DRUM; }
-static int kit_grid(const track_t *t) { return drum_track(t) || t->eng_req == ENGI_DRUMF; }   /* (v1.3b1) SEQ > STEP the DRUM grid:
-                                                         * DRUM's, DRUM-F's */
 
 /* (JIANT 0.6.72) MENU > CONTROL > MIDI OUT (ui.c midi_out_mode, over USB): KEYS (as ever: the keys' notes), CLOCK (and
  * the clock, 24 a beat, with START / STOP while the tempo is the FM-1's own), ALL (and every note the FM-1 plays: the
@@ -1167,7 +1165,7 @@ static void rec_note_at(track_t *t, uint32_t note, uint32_t vel)
         mic = (off * 64 + (off < 0 ? -l / 2 : l / 2)) / (l ? l : 1);   /* (0.9.1: 64ths of the step, rounded; was 16ths) */
         mic = clamp((mic * q + (mic < 0 ? -63 : 63)) / 127, MICRO_MIN, MICRO_MAX);   /* (REC Q's share of it, rounded) */
     }
-    if (kit_grid(t)) {                              /* DRUM (v1.3b1, DRUM-F): into the grid, no holds (hits) */
+    if (drum_track(t)) {                            /* DRUM: into the grid, no holds (hits) */
         rec_drum(t, s, note, vel, mic);
         rec_at = (uint8_t)(idx + 1u);
         rec_late = (uint8_t)next;
@@ -2895,8 +2893,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
             t->arp_k = 0;
         }
     }
-    if (s->time == ST_REST || (!s->n && (!s->hit || (func_on(t) && !kit)))) {   /* (funcui: a FUNC part's hits its own,
-                                                     * funcplay.c; v1.3b1: DRUM-F's its sounds') */
+    if (s->time == ST_REST || (!s->n && (!s->hit || func_on(t)))) {   /* (funcui: a FUNC part's hits its own, funcplay.c) */
         seq_release(t);
         return;
     }
@@ -2953,7 +2950,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         uint32_t m2 = hm_ext(t, nn, m);
         for (; m < m2; m++) vv[m] = vv[0];
     }
-    for (i = 0; i < NLANE && !arp && (!func_on(t) || kit); i++)
+    for (i = 0; i < NLANE && !arp && !func_on(t); i++)
         if ((s->hit >> i) & 1u) {
             nn[m] = DRUM_LANE_NOTE[i];
             vv[m] = (uint8_t)((s->acc >> i) & 1u ? 127u : vel);
@@ -3234,6 +3231,26 @@ static void seq_due(track_t *t, uint32_t n)
     }
 }
 
+static uint8_t fs_sn,fs_sh,fs_s0;
+static __attribute__((noinline)) void func_seq_end(track_t*t){func_seq=0;t->seq_n=fs_sn;t->seq_hold=fs_sh;t->seq_notes[0]=fs_s0;t->ss_n=t->ss_i;}
+static __attribute__((noinline)) int func_song_tick(track_t*t)
+{
+    uint32_t bit=1u<<trk_index(t);
+    int fr=func_free(t);
+    if((func_song_mask&bit)&&!func_song(t)&&!fr){seq_release(t);func_song_mask&=(uint8_t)~bit;}
+    if(func_song(t)||fr){
+        if(song.playing||fr){                           /* (FREE: always, its own clock) */
+            uint32_t fp=func_pitch[trk_index(t)%NTRK],root=(uint32_t)clamp((fp?(int32_t)fp:60)+t->p[P_E6],24,96),active=0;
+            if(t->seq_n&&t->seq_notes[0]!=root)seq_release(t);
+            for(uint32_t k=0;k<NVOICE;k++)active|=t->v[k].active&&t->v[k].gate&&t->v[k].note==root;
+            if(!active&&!t->xp_n&&!t->p[P_MUTE]&&trk_index(t)<trk_live){func_seq=2;seq_note_on(t,root,110);func_seq=0;t->seq_notes[0]=(uint8_t)root;t->seq_n=1;t->seq_hold=1;}
+            func_song_mask|=(uint8_t)bit;if(fr)t->seq_idx=(uint16_t)((lofi_sync(&active)>>11)%(uint32_t)clamp(t->p[P_SLEN],1,256));
+            if(!fr){fs_sn=t->seq_n;fs_sh=t->seq_hold;fs_s0=t->seq_notes[0];t->seq_n=0;t->seq_hold=0;func_seq=1;return 2;}   /* PLAY: the steps, the formula's pitch; its voice's notes kept */
+        }
+        return 1;
+    }
+    return 0;
+}
 /* (FM V10.8.40, the owner: "after a pattern change, an edit, EUCLID, a variation, a track's start no longer lines up
  * with the others'") a track's place from the transport's, every step it enters: the 1/16s since PLAY (clk_n, clk_pos)
  * less the track's origin (seq_org: PLAY, a song's section in, RESYNC's bar), over its DIV: the step (k mod LEN) and
@@ -3270,7 +3287,10 @@ static void (*const volatile seq_anchor_fp)(track_t *, uint32_t, uint32_t, uint3
 static void seq_tick_body(track_t *t, uint32_t n);
 static void seq_tick(track_t *t, uint32_t n)
 {
-    seq_tick_body(t,n);                                 /* (v1.4a1: FUNC's own clock, func_song_tick, retired) */
+    int own=0;
+    if(((func_song_mask&(1u<<trk_index(t)))||func_song(t)||func_free(t))&&(own=func_song_tick(t))==1)return;
+    seq_tick_body(t,n);
+    if(own)func_seq_end(t);
 }
 static __attribute__((noinline)) void seq_tick_body(track_t *t, uint32_t n)
 {
@@ -3663,4 +3683,4 @@ static void events_block(uint32_t n)
 
 #include "song_play.c"                           /* the song: the ISR's part (song_chain.c) */
 #include "clay.c"                                 /* (BYTE) DRONE CLAY: FORM's composer, a track's sequencer */
-#include "eng_alien.c"                            /* (v1.4a1) ALIEN, the generative radio (FUNC and DRUM-F, funcplay.c, retired into it) */
+#include "funcplay.c"                             /* (funcplay) FUNC played live: its keys, its loop, layer B */

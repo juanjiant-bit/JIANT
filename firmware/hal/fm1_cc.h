@@ -13,11 +13,3 @@
  * register, never as a direct call (JIANT 0.9.9-snd8: RAM code reaching a function in the flash past the tables, out of
  * a direct call's reach) */
 #define FM1_OPAQUE(v) __asm__("" : "+r"(v))
-/* fm1_pad2(): two bytes of code on the device (one nop, one cycle), nothing on the hosts: a pinned function of the sound
- * kept at its recorded size after a change, so what follows it stays where tools/audio_layout.txt has it (tailfix, as
- * JIANT FM V10.8.87) */
-#if defined(__clang__) && !defined(__EMSCRIPTEN__) && !defined(__x86_64__) && !defined(__aarch64__) && !defined(__i386__)
-FM1_INLINE void fm1_pad2(void) { __asm__ volatile("nop"); }
-#else
-FM1_INLINE void fm1_pad2(void) {}
-#endif

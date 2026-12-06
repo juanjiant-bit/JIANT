@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (cpu3, the owner: "con 3 pistas ya se explota la CPU") the owner's project as JIANT Studio's analysis gives it, rebuilt
- * by name (T1 DRUM-W 808 BOOM, T2 ALIEN VOICE/MUSIC (v1.4a1, was FUNC), T3 WAVE LEG with its steps, T4 MATH FLOAT ALGO 108, T5 WAVE SAW PAD, T6
+ * by name (T1 DRUM-W 808 BOOM, T2 FUNC MINIMAL, T3 WAVE LEG with its steps, T4 MATH FLOAT ALGO 108, T5 WAVE SAW PAD, T6
  * MATH LEG): the analysis names a MATH part's routes and every part's P_LRTRG / P_KEY with WAVE's labels (BLEND=1:
  * MATH's RTRG ON, DRUM-W's KEY MAP EXTENDED; FRAMES=0: MATH's TIME 0, DRUM-W's GAIN 0; T:A a MATH part's E1, CHIP).
  * Played as he plays it: the transport running, three parts (T1 T2 T4) and each of T3 T5 T6 with them, chords every
@@ -15,7 +15,7 @@
 static int c3_mc_run(void (*f)(uint32_t), uint32_t a);
 #define mc_run(f, a) c3_mc_run(f, a)
 #define mc_wait() 0
-#define HOST_LIFE 0
+#define HOST_LIFE LIFE_DEF
 #include "ui_test.c"
 #if __has_include(<valgrind/callgrind.h>)
 #include <valgrind/callgrind.h>
@@ -125,8 +125,7 @@ static void project(void)
     ui_power_on();
     ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
     part(0, ENGI_DRUM, 3, 104, "ATK=0 DEC=100 SUS=127 REL=100 REV=24 BLEND=1 FRAMES=0 MORPH=58 WAVE=54 DECAY=38 NOISE=59");
-    part(1, ENGI_ALIEN, 1, 104, "ATK=0 DEC=0 SUS=127 REL=24 DLY=30 REV=10 DIAL=-125 CLIMA=56 RAREZA=70 VOCES=108 MUNDO=60");   /* (v1.4b2: the knobs of now, BIAS VOICE+ as moved over) (v1.4a1:
-                                                         * FUNC retired: ALIEN in its place, a VOICE over MUSIC station, the radio on) */
+    part(1, ENGI_FUNC, 19, 104, "ATK=0 DEC=0 SUS=127 REL=24 DLY=30 REV=10 BLEND=1 FRAMES=0 BRIGHT=70 DECAY=80 KICK=40 FORM=19");   /* (v1.2: recipe 19, was MINIMAL) */
     part(2, ENGI_WAVE, 10, 0, "ATK=0 DEC=60 SUS=100 REL=15 DIST=25 DLY=20 POLY=LEG GLIDE=12 SRC1=ENV2 DEST1=V:POS AMT1=50 SRC2=ENV2 DEST2=T:F.CUT AMT2=40 DEC=76 REL=20 FRAMES=0 VEL=0 CUT=46 RES=100 A=TRISY POS=6 SUB=30");
     {   static const uint8_t ST[8][2] = {{1,60},{3,59},{5,59},{6,62},{9,59},{10,59},{14,64},{16,59}};
         track_t *t = &trk[2];

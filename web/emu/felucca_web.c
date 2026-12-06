@@ -33,10 +33,9 @@
 #ifndef FELUCCA_VERSION
 #define FELUCCA_VERSION "WEB"
 #endif
-
+#define UG_FUNC 1                        /* (v1.1b12) FUNC USER (usergen_func.c) built here: web_user_piece (not in the device's image yet) */
 
 static uint8_t nor[0x100000];            /* the SPI NOR (erased: 0xFF) */
-#define WT_XIP(off) (nor + (off))        /* (v1.3b5) the user wavetables, read in place as through the FM-1's XIP window */
 /* (studio) JIANT Studio records the emulator's MIDI OUT (usb.c midi_out_event queues it without a USB host) */
 static unsigned char web_mo_tap;
 #define USB_MIDI_TAP web_mo_tap
@@ -83,39 +82,6 @@ static void web_stem_tap(uint32_t n)
     stem_w += n;
 }
 #define WEB_STEM_TAP(n) web_stem_tap(n)
-/* (v1.3b7) AUDIO IN for EXT (eng_input.c): what the device's USB audio input gives it (usb.c uac_in_fill, a block of
- * uin_l / uin_r Q15, uin_on), here the page's microphone or line input (getUserMedia into the worklet's input:
- * web_in_push) or a test signal: L a 110 Hz saw, R a 330 Hz square, -12 dB, a quarter second on, a quarter off (the
- * GATE and FOLLOW have something to do). web_in_mode(0) off: uin_on 0, as no USB input */
-#define WIN_RING 4096u
-static int16_t win_ring[WIN_RING][2];
-static uint32_t win_w, win_r, win_n;
-static uint8_t win_mode;                                 /* 0 off, 1 the page's input, 2 the test signal */
-static float win_f[2][1024];
-static void web_uin_fill(uint32_t n)
-{
-    uint32_t i;
-    if (win_mode == 2u) {
-        for (i = 0; i < n; i++, win_n++) {
-            int32_t on = (win_n / 11025u) & 1u ? 0 : 1, s = (int32_t)(win_n % 401u * 65536u / 401u) - 32768;
-            uin_l[i] = on * s / 4;
-            uin_r[i] = on * (win_n % 134u < 67u ? 8191 : -8191);
-        }
-        uin_on = 1;
-        return;
-    }
-    if (win_mode != 1u || win_w - win_r < n) {          /* (none, or the page's input not here yet: as a USB input short
-                                                         * of frames, silent) */
-        uin_on = 0;
-        return;
-    }
-    for (i = 0; i < n; i++, win_r++) {
-        uin_l[i] = win_ring[win_r % WIN_RING][0];
-        uin_r[i] = win_ring[win_r % WIN_RING][1];
-    }
-    uin_on = 1;
-}
-#define WEB_UIN_FILL(n) web_uin_fill(n)
 #include "../../firmware/src/audio.c"
 
 /* ------------------------------------------------------------ the panel --- */
@@ -372,8 +338,6 @@ static void web_ms(void)
     fm1_ms++;
     if (web_bt_on && !(fm1_ms % 10u))                   /* (bt.c fl_bt_step's pace) */
         bt_sim(web_bt_seed, fm1_ms, web_bt_hand);
-    if (web_bt_on)                                      /* (v1.3b7) SWARM: their advertisements, as AIR's scan hears them */
-        bt_sim_adv(web_bt_seed, fm1_ms, web_bt_hand);
     web_ticks += 1000u * FM1_TICKS_PER_US;
     web_samples_due += FS;
     if (web_stems_on && !fx_stems)                        /* (studio) the stems on while Studio records them (the menu's */
@@ -454,7 +418,6 @@ EXPORT uint32_t web_midi_take(void)
     mo_r++;
     return p;
 }
-#include "notes-api.h"                                    /* (the song's MIDI) MIDI OUT ALL for stems.js's offline render */
 
 /* the flash: erased, then the page's saved sectors (web_nor), then boot */
 EXPORT uint8_t *web_nor(void) { return nor; }
@@ -462,25 +425,6 @@ EXPORT uint32_t web_nor_size(void) { return sizeof nor; }
 EXPORT void web_nor_erase(void) { memset(nor, 0xFF, sizeof nor); }
 EXPORT uint32_t web_flash_writes_count(void) { return web_flash_writes; }
 EXPORT void web_seed(uint32_t s) { web_seed_v = s; }
-/* (v1.3b7) AUDIO IN: the mode (0 off, 1 the page's input, 2 the test signal); the page's input: n frames (<= 1024) written
- * into web_in_l / web_in_r, then web_in_push(n) before the render that plays them (kept within ~23 ms: the oldest
- * dropped) */
-EXPORT void web_in_mode(uint32_t m) { win_mode = (uint8_t)(m < 3u ? m : 0u); win_r = win_w; }
-EXPORT float *web_in_l(void) { return win_f[0]; }
-EXPORT float *web_in_r(void) { return win_f[1]; }
-EXPORT void web_in_push(uint32_t n)
-{
-    uint32_t k, c;
-    if (n > 1024u)
-        n = 1024u;
-    for (k = 0; k < n; k++, win_w++)
-        for (c = 0; c < 2u; c++) {
-            float x = win_f[c][k] * 32767.0f;
-            win_ring[win_w % WIN_RING][c] = (int16_t)(x > 32767.0f ? 32767 : x < -32767.0f ? -32767 : (int32_t)x);
-        }
-    if (win_w - win_r > 1024u)
-        win_r = win_w - 1024u;
-}
 EXPORT void web_bt_sim(uint32_t on, uint32_t seed, int32_t hand)   /* (SWARM) the simulated swarm; off: no devices */
 {
     web_bt_on = on; web_bt_seed = seed; web_bt_hand = hand;
@@ -940,8 +884,7 @@ EXPORT void web_test_heavy(void)
     trk[3].p[P_E5] = 96; trk[3].p[P_E6] = 80; /* formula MOD ENV + FOLD */
     trk[0].p[P_DTYPE] = 11; trk[0].p[P_DIST] = 48; trk[0].p[P_DTONE] = -32; dnz_v[0] = 36;
     perf_held |= PF_BIT(PF_ATK) | PF_BIT(PF_WOB); /* formula FOLD + phase warp */
-    life_v[LIFE_FILTER] = life_v[LIFE_TIMBRE] = life_v[LIFE_STEREO] = life_v[LIFE_FX] = 100;   /* (v1.3b6: LIFE MAX's four) */
-    life_mix[0] = life_mix[1] = life_mix[2] = 100;
+    life_v[LIFE_AMT] = life_v[LIFE_NUMBERS] = life_v[LIFE_FRAGMENTS] = life_v[LIFE_LINK] = 100;
     for (i = 0; i < 16u; i++) {
         uint8_t n[4];
         uint32_t k = 0;
@@ -956,31 +899,7 @@ EXPORT void web_test_heavy(void)
 }
 
 EXPORT uint32_t web_test_user_preset(uint32_t i) { return (uint32_t)up_used(i); }
-/* (v1.3b7) SWARM: the devices around it hears now (eng_input.c sm.nd) */
-EXPORT uint32_t web_swarm_devices(void) { return sm.nd; }
-/* (v1.3b7) for the test (web/emu/emu_test.mjs): T1 an EXT part on preset p (0 IN 1 THRU, 9 SWARM), alone, no sends */
-EXPORT void web_test_ext(uint32_t p)
-{
-    uint32_t k;
-    host_preset(&trk[0], ENGI_INPUT, p);
-    trk[0].p[P_DLY] = trk[0].p[P_REV] = trk[0].p[P_CHOR] = 0;
-    for (k = 1; k < NTRK; k++)
-        trk[k].p[P_MUTE] = 1;
-    ui.force = 1;
-}
 
-EXPORT const char *web_ui_page(void)                   /* (v14h tests) where the UI is: "title|home|part|engine|dx page" */
-{
-    static char b[48];
-    const page_t *pg = cur_page();
-    str_cpy(b, pg->title[0] ? pg->title : "-", 16); str_cat(b, "|", sizeof b - str_len(b));
-    fmt_cat(b, ui.home); str_cat(b, "|", sizeof b - str_len(b)); fmt_cat(b, (int32_t)song.sel);
-    str_cat(b, "|", sizeof b - str_len(b)); fmt_cat(b, (int32_t)trk[song.sel % NTRK].engine);
-    str_cat(b, "|", sizeof b - str_len(b)); fmt_cat(b, (int32_t)ui.page);
-    return b;
-}
-EXPORT uint8_t *web_dx_snd(void) { return dx_snd; }
-EXPORT uint8_t *web_dw_crv(void) { return dw_crv; }
 EXPORT uint16_t *web_screen(void) { return web_fb; }
 EXPORT uint32_t web_screen_draws(void) { return web_draws; }
 EXPORT uint32_t web_now_ms(void) { return fm1_ms; }
@@ -1097,12 +1016,32 @@ EXPORT const char *web_user_set(uint32_t track, uint32_t a, uint32_t b, uint32_t
     math_poll();
     return math_txt[track];
 }
+/* (v1.1b12) FUNC USER: the whole piece usergen_func.c makes from SEED A, SEED B, MEZCLA, MUTA (part `track`'s knobs),
+ * applied (T1.. its parts, the rest muted, the tempo): the parts' count; web_user_bpm its tempo */
+EXPORT uint32_t web_user_piece(uint32_t track, uint32_t a, uint32_t b, uint32_t mez, uint32_t muta)
+{
+    uint32_t k, n = 0;
+    track %= NTRK;
+    trk[track].p[P_E2] = (int16_t)(a % 192u); trk[track].p[P_E3] = (int16_t)(mez & 127u);
+    trk[track].p[P_UGB] = (int16_t)(b % 192u); trk[track].p[P_UGM] = (int16_t)(muta & 127u);
+    ug_piece_apply(track);
+    for (k = 0; k < NTRK; k++) { math_hash[k] = 0; n += !trk[k].p[P_MUTE]; }
+    math_poll();
+    return n;
+}
 EXPORT uint32_t web_user_bpm(void) { return (uint32_t)song.g[G_BPM]; }
 EXPORT char *web_func_buffer(void){return web_func_text;}
 EXPORT uint32_t web_func_error_pos(void){return web_func_pos;}
-EXPORT const char *web_func_get(uint32_t track){track%=NTRK;return lyr_get(track);}   /* (v1.4a1: FUNC retired: the part's own text) */
-EXPORT uint32_t web_func_apply(uint32_t track){       /* (v1.4a1) FUNC retired: a func{ } program has no engine to play it */
-    (void)track;web_func_pos=0;return FE_STATE;
+EXPORT const char *web_func_get(uint32_t track){track%=NTRK;return math_func_text(&trk[track],lyr_get(track));}
+EXPORT uint32_t web_func_apply(uint32_t track){
+    if(track>=NTRK)return FE_ARGS;
+    web_func_text[255]=0;gq_work_t*w=proj_ws();fvm_err_t err={0,0};
+    uint32_t rc=fvm_compile(&w->cc,FVM_FULL(&w->pg),web_func_text,str_len(web_func_text),&err);
+    if(!rc&&(!w->pg.p.func||w->pg.p.nstate>2u)){rc=FE_STATE;err.pos=0;}
+    web_func_pos=err.pos;if(rc)return rc;
+    track_t*t=&trk[track];song.sel=(uint8_t)track;
+    if(t->eng_req!=ENGI_FUNC){set_engine_of(t,ENGI_FUNC);t->p[P_E0]=4;t->p[P_E2]=80;t->p[P_E3]=0;t->p[P_E4]=64;t->p[P_E5]=64;}   /* (BYTE 0.17: FUNC's own engine) */
+    t->p[P_E1]=RW_FUNC;t->p[P_E7]=0;lyr_set(track,web_func_text);math_hash[track]=0;math_poll();ui.force=1;return 0;
 }
 
 /* RUN: mode 0 NOTE, 1 PLAY (the transport's), (func panel) 2 FREE (its own clock, a voice always: the panel's preview);

@@ -121,10 +121,10 @@ static uint32_t dx_sig(void)
 
 /* (V10.6z6) EDIT > SWARM, SWARM 2 on a SWARM track (eng_input.c sw_sv): KNOB 1 SIDE (FAR / NEAR, as SOUND's A / B), then
  * the side's values: RATE MOVE TONE, NOISE MOD; SWARM 2's KNOB 4 NOW, where the morph is (0 FAR .. 128 NEAR), named by
- * what gives it (PROX, AIR, SELF: none). In the second code segment (v1.3b7; was the Bluetooth segment's, now full):
- * its pages are a SWARM track's; without the segments they show nothing and turn nothing (sw_ui_knob, sw_ui_cards) */
-static uint8_t sw_ui_side SW_POOL;
-C2_FN static void sw_ui_knob_bt(const page_t *pg, uint32_t k, int32_t s)
+ * what gives it (PROX, AIR, SELF: none). In the Bluetooth segment (its pages are a SWARM track's; without the segment
+ * they show nothing and turn nothing) */
+static uint8_t sw_ui_side;
+static BTAPP_FN void sw_ui_knob_bt(const page_t *pg, uint32_t k, int32_t s)
 {
     uint32_t q = pg->title[5] == ' ' ? 3u : 0u;
     if (k == 0u)
@@ -132,7 +132,7 @@ C2_FN static void sw_ui_knob_bt(const page_t *pg, uint32_t k, int32_t s)
     else if (k + q - 1u < SWS_N)
         sw_sv_put(TSEL, sw_ui_side, k + q - 1u, sw_sv(TSEL, sw_ui_side, k + q - 1u) + accel(EN_K1 + k, s, 127));
 }
-C2_FN static void sw_ui_cards_bt(const page_t *pg)
+static BTAPP_FN void sw_ui_cards_bt(const page_t *pg)
 {
     static const char LB[] = "RATE\0MOVE\0TONE\0NOISE\0MOD\0SELF\0AIR\0PROX";   /* (str_nth: a text each, no pointer each) */
     uint32_t q = pg->title[5] == ' ' ? 3u : 0u, c, i;
@@ -145,8 +145,7 @@ C2_FN static void sw_ui_cards_bt(const page_t *pg)
         hot_gauge_column(c, str_nth(LB, i < SWS_N ? i : 5u + sm.src % 3u), val, v * 1000 / 128);
     }
 }
-static __attribute__((noinline)) void sw_ui_knob(const page_t *pg, uint32_t k, int32_t s) { if (bt_hw_seg()) sw_ui_knob_bt(pg, k, s); }
-static __attribute__((noinline)) void sw_ui_cards(const page_t *pg) { if (bt_hw_seg()) sw_ui_cards_bt(pg); }
+static void sw_ui_knob(const page_t *pg, uint32_t k, int32_t s) { if (bt_hw_seg()) sw_ui_knob_bt(pg, k, s); }
 
 /* (DRUM-W) the panel of WAVE A .. NOISE: pad A's table as its four frames stacked in depth, the frame it plays now lit
  * where it is (the hit's place, live, or its POS at rest) and the SCAN's way under it; B's frame beside it with the
@@ -208,17 +207,17 @@ static void dw_panel(void)
     int32_t se = D->edst == DWD_POSA || D->edst == DWD_POS ? clamp(p0 + ((int32_t)D->eamt - 64) * 12, 0, top) : p0;
     int32_t x0 = 8, y0 = 88, dx = 10, dy = 12, w = 104, a = 12;
     cv_text(6, 4 - AF_S_CAP_Y, &AF_S, DW_PAD(ln), T_ACCENT);
-    cv_text(60, 4 - AF_S_CAP_Y, &AF_S, wt_tname(D->ta), T_TEXT);
+    cv_text(60, 4 - AF_S_CAP_Y, &AF_S, PN_AT(N_WAVEF, D->ta & 15u), T_TEXT);
     for (k = DW_FR; k-- > 0;) {                          /* the frames, the far one first */
         int32_t ox = x0 + (int32_t)k * dx, oy = y0 - (int32_t)k * dy;
-        dw_frame(m, D->ta, (int32_t)k * 256);
+        dw_frame(m, D->ta & 15u, (int32_t)k * 256);
         dw_wave_line(m, ox, oy, w, a, ux_mix(T_BG, heat_col(60 + (int32_t)k * 40), 55), 1);   /* (thermal: the far frames hotter) */
     }
     {                                                    /* the ENV's way on POS, then where it plays */
         int32_t xa = x0 + p0 * dx / 256, ya = y0 - p0 * dy / 256, xb = x0 + se * dx / 256, yb = y0 - se * dy / 256;
         int32_t xs = x0 + sp * dx / 256, ys = y0 - sp * dy / 256;
         cv_line_t(xa + w + 6, ya, xb + w + 6, yb, ux_mix(T_BG, T_THEME, 50), 2);
-        dw_frame(m, D->ta, sp);
+        dw_frame(m, D->ta & 15u, sp);
         dw_wave_line(m, xs, ys, w, a + 2, heat_col(on ? 235 : 170), 2);
         cv_rect(xs + w + 4, ys - 2, 5, 5, heat_col(on ? 245 : 170));
     }
@@ -230,9 +229,9 @@ static void dw_panel(void)
     } else if (D->bamt) {                                /* B, at its place, by the STRUCT */
         int32_t bp = clamp(D->bpos * top / 127 + (on ? sp - p0 : 0), 0, top);
         cv_text(160, 22 - AF_S_CAP_Y, &AF_S, str_nth(N_DWS, D->str % DWS_N), T_ACCENT);
-        cv_text(160, 36 - AF_S_CAP_Y, &AF_S, wt_tname(D->tb), T_TEXT);
+        cv_text(160, 36 - AF_S_CAP_Y, &AF_S, PN_AT(N_WAVEF, D->tb & 15u), T_TEXT);
         cv_rect(160, 48, 74, 34, T_SURF);
-        dw_frame(m, D->tb, bp);
+        dw_frame(m, D->tb & 15u, bp);
         dw_wave_line(m, 165, 65, 64, 15 * D->bamt / 127 + 2, heat_col(90 + D->bamt), 1);
     } else
         cv_text(160, 36 - AF_S_CAP_Y, &AF_S, "B OFF", T_DIM);
@@ -250,8 +249,7 @@ static void dw_panel(void)
  *   SHAPE  PAD STRUCT AMOUNT RATIO                        COLOR  ATTACK FOLD GAIN CUTOFF (the kit's)
  *   MOVE   PAD ENV DECAY LFO                              MIX    PAD LEVEL STEREO METAL
  * BODY and NOISE edit the patch sounding: A with MORPH under the middle, B over it */
-enum { DWP_PLAY = 20, DWP_WAVE, DWP_SHAPE, DWP_MOVE, DWP_BODY, DWP_NOISE, DWP_COLOR, DWP_MIX, DWP_SEND, DWP_SNARE, DWP_KICK, DWP_CURVE };
-static uint8_t dw_dkp;                               /* (v14g) the KICK page's PART (whose DUCK depth) */
+enum { DWP_PLAY = 20, DWP_WAVE, DWP_SHAPE, DWP_MOVE, DWP_BODY, DWP_NOISE, DWP_COLOR, DWP_MIX, DWP_SEND };
 static const char N_DWB[] = "OFF\0CHO\0DLY\0REV";   /* (v1.2 SEND) a pad's bus (eng_drum.c DXS_BUS) */
 static const uint8_t DW_TYPE[10][2] = {{DWN_WHITE, DXF_HP}, {DWN_WHITE, DXF_BP}, {DWN_WHITE, DXF_LP}, {DWN_PINK, DXF_BP}, {DWN_PINK, DXF_LP},
                                        {DWN_BROWN, DXF_LP}, {DWN_VIOLET, DXF_HP}, {DWN_VIOLET, DXF_BP}, {DWN_RESON, DXF_BP}, {DWN_RESON, DXF_HP}};
@@ -275,26 +273,11 @@ static void dw_knob(uint32_t pn, uint32_t k, int32_t s)
         p[id] = (int16_t)clamp(p[id] + ac, 0, 127);
         return;
     }
-    if (pn == DWP_SNARE) {                              /* (v1.4b2) the SNARE's layer, the kit's: BODY TUNE WIRES LENGTH */
-        int32_t x = k == 1u && !dw_snr[1] ? 64 : dw_snr[k & 3u];   /* (TUNE: 1 .. 127, 64 the pad's pitch; 0 stored: 64) */
-        dw_snr[k & 3u] = (uint8_t)clamp(x + ac, k == 1u ? 1 : 0, 127);
-        return;
-    }
-    if (pn == DWP_CURVE) {                              /* (v14h) SWEEP SNAP METAL CUBE, the kit's */
-        dw_crv[k & 3u] = (uint8_t)clamp((int32_t)dw_crv[k & 3u] + ac, 0, 127);
-        return;
-    }
-    if (pn == DWP_KICK) {                               /* (v14g) CLICK DRIVE, the kit's; PART and its DUCK (0: MASTER's) */
-        if (k < 2u) dw_kck[k] = (uint8_t)clamp((int32_t)dw_kck[k] + ac, 0, 127);
-        else if (k == 2u) dw_dkp = (uint8_t)clamp((int32_t)dw_dkp + st, 0, NTRK - 1);
-        else duck_dp[dw_dkp % NTRK] = (uint8_t)clamp((int32_t)duck_dp[dw_dkp % NTRK] + ac, 0, 101);
-        return;
-    }
     if (k == 0u) { dx_lane_turn(s); return; }           /* KNOB 1: the pad */
     switch (pn * 4u + k) {
-    case DWP_WAVE * 4u + 1u: D->ta = (uint8_t)clamp((int32_t)D->ta + st, 0, DW_NTU - 1); break;
+    case DWP_WAVE * 4u + 1u: D->ta = (uint8_t)clamp((int32_t)D->ta + st, 0, 15); break;
     case DWP_WAVE * 4u + 2u: D->pos = (uint8_t)clamp((int32_t)D->pos + ac, 0, 127); break;
-    case DWP_WAVE * 4u + 3u: D->tb = (uint8_t)clamp((int32_t)D->tb + st, 0, DW_NTU - 1); break;
+    case DWP_WAVE * 4u + 3u: D->tb = (uint8_t)clamp((int32_t)D->tb + st, 0, 15); break;
     case DWP_SHAPE * 4u + 1u: D->str = (uint8_t)clamp((int32_t)D->str + st, 0, DWS_N - 1); break;
     case DWP_SHAPE * 4u + 2u: D->bamt = (uint8_t)clamp((int32_t)D->bamt + ac, 0, 127); break;
     case DWP_SHAPE * 4u + 3u: D->ratio = (uint8_t)clamp((int32_t)D->ratio + st, 0, (int32_t)DW_NRAT - 1); break;
@@ -348,42 +331,14 @@ static void dw_cards(uint32_t pn)
         }
         return;
     }
-    if (pn == DWP_CURVE) {                              /* (v14h) the references' laws (0: the pad's own, OFF) */
-        static const char NM[] = "SWEEP\0SNAP\0METAL\0CUBE";
-        uint32_t c;
-        for (c = 0; c < 4u; c++) {
-            fmt_int(val, dw_crv[c]);
-            gauge_column(c, str_nth(NM, c), dw_crv[c] ? val : "OFF", dw_crv[c] ? VAL(c) : T_DIM, dw_crv[c] * 1000 / 127);
-        }
-        return;
-    }
-    if (pn == DWP_KICK) {                               /* (v14g) CLICK DRIVE PART DUCK */
-        uint32_t d = duck_dp[dw_dkp % NTRK];
-        fmt_int(val, dw_kck[0]); gauge_column(0, "CLICK", dw_kck[0] ? val : "OFF", dw_kck[0] ? VAL(0u) : T_DIM, dw_kck[0] * 1000 / 127);
-        fmt_int(val, dw_kck[1]); gauge_column(1, "DRIVE", dw_kck[1] ? val : "OFF", dw_kck[1] ? VAL(1u) : T_DIM, dw_kck[1] * 1000 / 127);
-        val[0] = 'T'; val[1] = (char)('1' + dw_dkp % NTRK); val[2] = 0; hot_gauge_column(2, "PART", val, (int32_t)(dw_dkp % NTRK) * 200);
-        fmt_int(val, (int32_t)d - 1); gauge_column(3, "DUCK", d ? val : "MASTER", d ? VAL(3u) : T_DIM, d ? ((int32_t)d - 1) * 10 : 0);
-        return;
-    }
-    if (pn == DWP_SNARE) {                              /* (v1.4b2) BODY TUNE WIRES LENGTH (0 0: the pad as it was) */
-        uint32_t c;
-        for (c = 0; c < 4u; c++) {
-            int32_t x = dw_snr[c];
-            if (c == 1u) x = (x ? x : 64) - 64;
-            fmt_int(val, x);
-            gauge_column(c, str_nth("BODY\0TUNE\0WIRES\0LENGTH", c), (c & 1u) || dw_snr[c] ? val : "OFF",
-                         (c & 1u) || dw_snr[c] ? VAL(c) : T_DIM, (c == 1u ? x + 64 : x) * 1000 / 127);
-        }
-        return;
-    }
     str_cpy(ln, DX_LANE_ABBR[dx_ui_lane & 7u], sizeof ln);
     if (sd) { ln[2] = ' '; ln[3] = dw_side() ? 'B' : 'A'; ln[4] = 0; }   /* (BODY, NOISE: the patch edited) */
     hot_gauge_column(0, "PAD", ln, (int32_t)(dx_ui_lane & 7u) * 1000 / 7);
     switch (pn) {
     case DWP_WAVE:
-        hot_gauge_column(1, "TABLE A", wt_tname(D->ta), (int32_t)(D->ta < DW_NTU ? D->ta : DW_NTU - 1u) * 1000 / (DW_NTU - 1));
+        hot_gauge_column(1, "TABLE A", PN_AT(N_WAVEF, D->ta & 15u), (int32_t)(D->ta & 15u) * 1000 / 15);
         fmt_int(val, D->pos); hot_gauge_column(2, "POS", val, D->pos * 1000 / 127);
-        hot_gauge_column(3, "TABLE B", wt_tname(D->tb), (int32_t)(D->tb < DW_NTU ? D->tb : DW_NTU - 1u) * 1000 / (DW_NTU - 1));
+        hot_gauge_column(3, "TABLE B", PN_AT(N_WAVEF, D->tb & 15u), (int32_t)(D->tb & 15u) * 1000 / 15);
         break;
     case DWP_SHAPE:
         hot_gauge_column(1, "STRUCT", str_nth(N_DWS, D->str % DWS_N), (int32_t)(D->str % DWS_N) * 250);
@@ -426,7 +381,7 @@ static void dw_frame_now(uint32_t ln, int16_t *m)
 {
     const dw_lane_t *D = &dw_kit[ln];
     int32_t top = (int32_t)(DW_FR - 1u) * 256, lv = dw_live[ln];
-    dw_frame(m, D->ta, (lv & 0x8000) ? (lv & 0x7FFF) : D->pos * top / 127);
+    dw_frame(m, D->ta & 15u, (lv & 0x8000) ? (lv & 0x7FFF) : D->pos * top / 127);
 }
 /* (BYTE v1.1b6, the owner's mock-up drumw12.html G3X "ALAMBRE AZUL TERMICO") PLAY: the kit seen from the front in wire,
  * the whole page (ui.c dw_full): the KICK rings, SNARE and TOM wire drums, the HATs two discs (the open one lifts), RIM
@@ -607,7 +562,7 @@ static void dw_shape_box(const dw_lane_t *D, int32_t x, int32_t y)
     int32_t top = (int32_t)(DW_FR - 1u) * 256, g = D->bamt * 258, i, px = 0, py = 0;
     uint32_t rq = DW_RAT[D->ratio % DW_NRAT];
     dw_frame_now((uint32_t)(D - dw_kit), ma);
-    dw_frame(mb, D->tb, D->bpos * top / 127);
+    dw_frame(mb, D->tb & 15u, D->bpos * top / 127);
     cv_rect(x, y, 74, 64, T_SURF);
     for (i = 0; i <= 70; i++) {
         uint32_t ph = (uint32_t)i * (0xFFFFFFFFu / 70u), p2 = (uint32_t)(((uint64_t)ph * rq) >> 12);
@@ -697,17 +652,7 @@ static void dw_panel2(uint32_t pn)
     case DWP_BODY: dw_body_panel(L, v); break;
     case DWP_NOISE: dw_noise_panel(L, D, v); break;
     case DWP_COLOR: dw_color_panel(); break;
-    case DWP_MIX: case DWP_SEND: case DWP_KICK: case DWP_CURVE: dw_mix_panel(pn == DWP_SEND); break;
-    case DWP_SNARE: {                                   /* (v1.4b2) the snare's head: its body's ring, its wires' fizz */
-        uint32_t k, w = dw_snr[2], b = dw_snr[0], on = (dw_live[1] & 0x8000) != 0;
-        cv_rect(6, 12, 228, 82, T_SURF);
-        for (k = 0; k < 16u; k++) {
-            int32_t hb = (int32_t)(b * (16u - k) * (16u - k) / 410u), hw = (int32_t)(w * (16u - k / 2u) / 26u);
-            cv_rect(10 + (int32_t)k * 7, 92 - hb, 5, hb, heat_col(on ? 240 : 150));
-            cv_rect(122 + (int32_t)k * 7, 92 - hw, 5, hw, ux_mix(T_SURF, T_THEME, on ? 100 : 70));
-        }
-        break;
-    }
+    case DWP_MIX: case DWP_SEND: dw_mix_panel(pn == DWP_SEND); break;
     default:
         dw_panel();                                     /* WAVE SHAPE MOVE: the table in depth */
         if (pn == DWP_SHAPE) { cv_rect(160, 14, 76, 84, T_BG); cv_text(160, 22 - AF_S_CAP_Y, &AF_S, str_nth(N_DWS, D->str % DWS_N), heat_col(220)); dw_shape_box(D, 160, 32); }

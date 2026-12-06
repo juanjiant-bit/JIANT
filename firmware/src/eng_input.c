@@ -16,19 +16,12 @@
  * The FOLLOW source of the matrix (mod.c MS_FOLLOW) is the input's envelope, whatever track takes it. */
 static int32_t uin_l[CTL], uin_r[CTL];                  /* (0.7.5) the input's block (usb.c uac_in_fill; was in fx.c) */
 static volatile uint8_t uin_on;
-/* (v1.3b7) EXT's and SWARM's state in the pool (POOL, zeroed at boot): RAM .data+.bss had ~200 B to spare, the pool
- * ~10 KB; and in sections of their own, out of the merged statics the sound's code reads (as fx.c's djf: theirs keep
- * their offsets, the pinned code its size). The two with a value at boot in .data, a section of its own too */
-#define SW_POOL __attribute__((section(".pool.swarm")))
-#define SW_DATA __attribute__((section(".data.swarm")))
-static int32_t sw_l[CTL] SW_POOL, sw_r[CTL] SW_POOL;    /* (SWARM) its own block, beside the input's (both can play) */
-static uint8_t sw_on SW_POOL;
+static int32_t sw_l[CTL], sw_r[CTL];                    /* (SWARM) its own block, beside the input's (both can play) */
+static uint8_t sw_on;
 enum { AIN_IN1, AIN_IN2, AIN_SUM, AIN_ST, AIN_SW, AIN_N };   /* (SWARM: the drone of the surroundings) */
-static const char *const N_AIN_SRC[] = {"IN 1", "IN 2", "1+2", "STEREO", "SWARM"};
-static const char *const N_AIN_PLAY[] = {"THRU", "KEYS"};
 static const int16_t SW_FULL[P_COUNT] = {[P_E4] = 127};   /* (SWARM's fill: WIDTH whole, DIST none) */
-static int16_t ain_gg[NTRK] SW_POOL;                     /* GATE's gain now, Q15 */
-static uint8_t ain_upd[NTRK] SW_POOL;                    /* this block's GATE not yet stepped (ain_block) */
+static int16_t ain_gg[NTRK];                             /* GATE's gain now, Q15 */
+static uint8_t ain_upd[NTRK];                            /* this block's GATE not yet stepped (ain_block) */
 static uint8_t ain_any;                                  /* a track is INPUT (mod.c macro_master, once a block) */
 
 /* the source of track t, block of n, into out (mono; STEREO: the mid, its sides into dx_sl / dx_sr at WIDTH when
@@ -128,13 +121,14 @@ static struct sw_dev {
                                                           * (Q7); tone (255 open); RSSI's movement; its swell; CHAOS's
                                                           * ratio (0xFF its own) */
     int8_t w[8];                                         /* its bytes: the FM modulator */
-} sw[SW_V] SW_POOL;                                      /* (V10.6v: its own section, out of the merged statics the
-                                                          * USB's interrupt code reads, as fx.c's djf; v1.3b7 the pool) */
-static int32_t sw_lmin SW_DATA = 127, sw_lmax SW_POOL, sw_prev SW_POOL;
-static uint32_t sw_tick SW_POOL, sw_rnd SW_DATA = 0x9E3779B9u;
-static int8_t sw_key SW_POOL;                            /* KEYS: the transpose */
-static uint8_t ain_tr SW_POOL, ain_sw SW_POOL;           /* the first SWARM (else INPUT) track; a track is SWARM */
-static int16_t sw_ko[4] SW_POOL, sw_kt[4] SW_POOL;       /* .. PLUCK FM IMAGE DRIFT's offsets (Q8), where they go */
+} sw[SW_V] __attribute__((section(".bss.swarm")));      /* (V10.6v: its own section, out of the merged statics the
+                                                          * USB's interrupt code reads, as fx.c's djf) */
+static int32_t sw_lmin = 127, sw_lmax, sw_prev;
+static uint32_t sw_tick, sw_rnd = 0x9E3779B9u;
+static int8_t sw_key;                                    /* KEYS: the transpose */
+static uint8_t ain_tr, ain_sw;                           /* the first SWARM (else INPUT) track; a track is SWARM */
+static int16_t sw_ko[4] __attribute__((section(".bss.swarm"))), sw_kt[4] __attribute__((section(".bss.swarm")));   /* .. PLUCK
+                                                          * FM IMAGE DRIFT's offsets (Q8), where they go */
 static const uint8_t SW_RT[6][2] = {{1, 0}, {2, 0}, {3, 0}, {4, 0}, {0, 1}, {1, 1}};   /* x1 x2 x3 x4 x0.5 x1.5 */
 static BTAPP_RO const uint8_t SW_FAM[4][4] = {                  /* a family's shape, FM ratios (two of SW_RT), depth, tone */
     {0, 0, 0, 0},                                        /* (any: its bytes alone) */
@@ -184,10 +178,9 @@ static struct {
     uint8_t arp, src, nd, mq, ak, ash, md, ri;           /* the arpeggio's place; 0 none 1 AIR 2 PROX; the devices; the
                                                           * morph (0 FAR .. 128 NEAR); the lead's decay, attack (shifts);
                                                           * the depth; RATE's place (0 1/1 .. 5 1/32) */
-} sm SW_POOL;
-static volatile int16_t sw_pxv SW_POOL, sw_pxf SW_POOL, sw_pxn SW_POOL;   /* (bt.c bt_sw_prox) PROX's closeness; its FAR /
-                                                         * NEAR points (Q8) */
-static volatile uint8_t sw_pxon SW_POOL;                 /* .. a central's link gives it */
+} sm __attribute__((section(".bss.swarm")));
+static volatile int16_t sw_pxv, sw_pxf, sw_pxn;          /* (bt.c bt_sw_prox) PROX's closeness; its FAR / NEAR points (Q8) */
+static volatile uint8_t sw_pxon;                         /* .. a central's link gives it */
 static uint32_t ms_clock;                                /* (mod.c: the transport's samples) */
 static uint32_t beat_samples(void);                      /* fx.c */
 static uint32_t scale_mask(const track_t *t);            /* seq.c */
@@ -336,21 +329,20 @@ static void sw_heard(const uint8_t *p, uint32_t n, uint32_t lv, uint32_t ch, uin
     d->hit = 1;
 }
 #ifndef FELUCCA_SWARM
-#define FELUCCA_SWARM 1                                 /* (v1.3b7, the owner: back) SWARM's synth (BYTE 0.16 .. v1.3b3: 0,
-                                                         * INPUT retired, ~4.5 KB of flash) */
+#define FELUCCA_SWARM 0                                 /* (BYTE 0.16) INPUT retired (it plays as MATH): SWARM's synth out, ~4.5 KB of flash */
 #endif
 void bt_air_tap(const uint8_t *p, uint32_t n, uint32_t w, uint32_t ch)   /* the BLE RX interrupt */
 {
+#if FELUCCA_SWARM                                       /* (BYTE, flash: SWARM out, no voice hears the devices; the
+                                                         * segment still calls here) */
+    if (n >= 8u)
+        sw_heard(p, n, (w & 63u) + (w >> 8 & 63u), ch, fm1_ticks());
+#else                                                   /* (SWARM as a formula input: fvm_lib.c fl_tap, its slot by the
+                                                         * address, sw_heard's hash) */
     uint32_t id, i, k = 0, o = 0, ms = (uint16_t)fm1_ms;
+    (void)ch;
     if (n < 8u)
         return;
-#if FELUCCA_SWARM                                       /* (SWARM's voices: only while a part plays SWARM, mod.c ain_sw) */
-    if (ain_sw)
-        sw_heard(p, n, (w & 63u) + (w >> 8 & 63u), ch, fm1_ticks());
-#else
-    (void)ch;
-#endif
-    /* (SWARM as a formula input: fvm_lib.c fl_tap, its slot by the address, sw_heard's hash) */
     id = ((uint32_t)p[2] | (uint32_t)p[3] << 8 | (uint32_t)p[4] << 16 | (uint32_t)p[5] << 24) ^ ((uint32_t)p[6] << 5 | (uint32_t)p[7] << 13) ^ (p[0] & 15u) << 28;
     id |= 1u;
     for (i = 0; i < FL_BTN; i++) {
@@ -361,10 +353,8 @@ void bt_air_tap(const uint8_t *p, uint32_t n, uint32_t w, uint32_t ch)   /* the 
     fl_tap.id[k] = id;
     fl_tap.ms[k] = (uint16_t)ms;
     fl_tap.lv[k] = (uint8_t)((w & 63u) + (w >> 8 & 63u));
+#endif
 }
-/* (v1.3b7) the sine through a pointer for sw_prep (built for size, it calls sine_i, which is in RAM: from past the
- * sound's tables, where the restored code is placed, out of a direct call's reach) */
-static int32_t (*const volatile SW_SINE)(uint32_t) = sine_i;
 /* (V10.6z6) a block's values of every voice, for ain_swarm's samples (sw_prep: once a block, built for size) */
 struct sw_blk {
     int32_t gl[SW_V], gr[SW_V], a0[SW_V], da[SW_V], fe[SW_V], kq[SW_V], fv[SW_V], nz[SW_V], slf, xm, rm;
@@ -439,7 +429,7 @@ static __attribute__((noinline)) uint32_t sw_prep(struct sw_blk *b, uint32_t n)
                                                           * TONE NOISE MOD as the morph has them */
             lv = mp[SWS_TONE];
             sm.lph += 6233u * (uint32_t)(48 + md) << 4;  /* (~0.8 .. 2.8 Hz, up to a semitone) */
-            det = (SW_SINE(sm.lph) * (md >> 3)) >> 15;
+            det = (osc_sine(sm.lph) * (md >> 3)) >> 15;
             tgt = sm.sus;
             dk = sm.ak;
             sh = tgt + d->acc > d->amp ? sm.ash : sm.ak > 4u ? sm.ak - 2u : 2u;
@@ -553,13 +543,7 @@ static __attribute__((noinline)) void ain_swarm(uint32_t n)
 static void (*const volatile AIN_SWARM)(uint32_t) = ain_swarm;   /* (mod.c macro_master: RAM code) */
 #endif
 /* SWARM's knobs on the INPUT pages (the stored values the same slots, 0..127; PLAY as it is) */
-static const param_desc_t SW_DESC[8] = {
-    {"SOURCE", F_ENUM, 0, AIN_N - 1, AIN_IN1, N_AIN_SRC}, {"PLUCK", F_PCT, 0, 127, 0, 0}, {"FM", F_PCT, 0, 127, 0, 0},
-    {"MODE", F_ENUM, 0, 1, 0, N_AIN_PLAY}, {"IMAGE", F_PCT, 0, 127, 0, 0}, {"DRIFT", F_PCT, 0, 127, 0, 0},
-    {"OCTAVE", F_PCT, 0, 127, 0, 0}, {"CHAOS", F_PCT, 0, 127, 0, 0}};   /* (V10.6v: CHAOS in SELF's place) */
-static const param_desc_t *input_desc(const track_t *t, uint32_t k) { return t->p[P_E0] == AIN_SW && k < 8u ? &SW_DESC[k] : 0; }
 
-static void ain_block(struct track *t) { ain_upd[(uint32_t)(t - trk) % NTRK] = 1; }
 
 /* THRU (voice.c track_render, after the voices): the input into the part, 1 = it sounds */
 static __attribute__((noinline)) uint32_t ain_thru(track_t *t, int32_t *out, uint32_t n)
@@ -573,69 +557,5 @@ static __attribute__((noinline)) uint32_t ain_thru(track_t *t, int32_t *out, uin
 /* (called through a pointer: track_render is inlined in RAM code, out of a direct call's reach of the image's end) */
 static uint32_t (*const volatile AIN_THRU)(track_t *, int32_t *, uint32_t) = ain_thru;
 
-static void ain_note_on(struct track *t, voice_t *v)
-{
-    v->ph[0] = 0;
-    if (t->p[P_E0] == AIN_SW)                            /* (SWARM, KEYS: the key transposes the swarm, C4 as it is) */
-        sw_key = (int8_t)clamp((int32_t)v->note - 60, -36, 36);
-}
-/* KEYS: a note's voice plays the input at its envelope, RING at its pitch */
-static void ain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
-{
-    int32_t b[CTL], ring = t->p[P_E0] == AIN_SW ? 0 : clamp(t->p[P_E5], 0, 127) * 258;
-    uint32_t i, ph = v->ph[0];
-    if (!t->p[P_E3] || !(t->p[P_E0] == AIN_SW ? sw_on : uin_on) || n > CTL)
-        return;
-    ain_fill(t, b, n, 0);
-    for (i = 0; i < n; i++) {
-        int32_t x = b[i];
-        if (ring) {
-            x += mulq15(mulq15(x, osc_sine(ph)) - x, ring);
-            ph += m->inc;
-        }
-        out[i] += mulq15(x, amp_at(m, i));
-    }
-    v->ph[0] = ph;
-}
 
-static const preset_t INPUT_PRESETS[] = {
-    {"IN 1", {AIN_IN1, 64, 0, 0, 127, 0, 0, 0}, {0, 64, 127, 20}, 0, TAG(FX) | 1, FX(0, 0, 0, 0)},
-    {"IN 2", {AIN_IN2, 64, 0, 0, 127, 0, 0, 0}, {0, 64, 127, 20}, 0, TAG(FX) | 1, FX(0, 0, 0, 0)},
-    {"IN 1+2", {AIN_SUM, 64, 0, 0, 127, 0, 0, 0}, {0, 64, 127, 20}, 0, TAG(FX) | 1, FX(0, 0, 0, 0)},
-    {"STEREO IN", {AIN_ST, 64, 0, 0, 127, 0, 0, 0}, {0, 64, 127, 20}, 0, TAG(FX) | 1, FX(0, 0, 0, 0)},
-    {"MIC GATE", {AIN_IN1, 80, 24, 0, 127, 0, 0, 0}, {0, 64, 127, 20}, 0, TAG(VOX) | 1, FX(0, 0, 15, 25)},
-    {"SPACE IN", {AIN_ST, 64, 0, 0, 127, 0, 0, 0}, {0, 64, 127, 20}, 0, TAG(PAD) | 1, FX(0, 30, 35, 60)},
-    {"TRANCE GATE", {AIN_ST, 64, 0, 1, 127, 0, 0, 0}, {0, 40, 0, 10}, 0, TAG(FX) | 1, FX(0, 0, 20, 20)},
-    {"RING IN", {AIN_IN1, 64, 0, 1, 127, 90, 0, 0}, {0, 64, 127, 30}, 0, TAG(FX) | 1, FX(0, 0, 20, 30)},
-    {"CRUSH IN", {AIN_SUM, 72, 0, 0, 127, 0, 90, 60}, {0, 64, 127, 20}, 0, TAG(FX) | 1, FX(10, 0, 0, 15)},
-    /* (SWARM) SOURCE PLUCK FM PLAY IMAGE DRIFT OCTAVE CHAOS (V10.6v: OCTAVE's octaves in its first half, CHAOS SELF's x2;
-     * V10.6z6: CHAOS the ceiling of the depth the proximity and the devices give, FAR / NEAR the factory pair) */
-    {"SWARM", {AIN_SW, 0, 20, 0, 40, 20, 0, 100}, {0, 64, 127, 20}, 0, TAG(PAD) | 1, FX(0, 30, 35, 60)},
-    {"SWARM PLUCK", {AIN_SW, 110, 50, 0, 90, 40, 20, 70}, {0, 64, 127, 20}, 0, TAG(PLUCK) | 1, FX(0, 20, 40, 50)},
-    {"SWARM CHOIR", {AIN_SW, 20, 0, 0, 60, 60, 15, 90}, {0, 64, 127, 20}, 0, TAG(PAD) | 1, FX(0, 50, 25, 80)},
-};
 
-/* (v1.3b7, the owner: AUDIO IN and SWARM back) engine 15 again: what BYTE 0.16 .. v1.3b3 played as MATH (ENG_LIVE)
- * plays as itself, the stored values as they were */
-static const engine_t ENG_INPUT = {
-    .name = "EXT",                                   /* (V10.6d: EXT, external signals: the audio input and SWARM) */
-    .page_title = {"INPUT", "COLOR"},
-    .edit = {
-        {"SOURCE", F_ENUM, 0, AIN_N - 1, AIN_IN1, N_AIN_SRC},
-        {"GAIN", F_INT, 0, 127, 64, 0},
-        {"GATE", F_PCT, 0, 127, 0, 0},
-        {"MODE", F_ENUM, 0, 1, 0, N_AIN_PLAY},          /* (codex/coherence: THRU / KEYS, was PLAY: EDIT > PLAY is the group) */
-        {"WIDTH", F_PCT, 0, 127, 127, 0},
-        {"RING", F_PCT, 0, 127, 0, 0},
-        {"BITS", F_PCT, 0, 127, 0, 0},
-        {"RATE", F_PCT, 0, 127, 0, 0},
-    },
-    .presets = INPUT_PRESETS,
-    .npresets = NELEM(INPUT_PRESETS),
-    .poly = 1,
-    .note_on = ain_note_on,
-    .render = ain_render,
-    .block = ain_block,
-    .knob = {P_E0, P_E1, P_E2, P_E3},
-    .desc = input_desc,
-};

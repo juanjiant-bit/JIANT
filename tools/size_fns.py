@@ -48,14 +48,10 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "u
               # text (ui_byte.c math_text.c), the editor's screen, the formula inventor and compiler (fvm_gen.c,
               # fvm_func_compile.c: the audio's compiles stay -Os, isr_reach), DRONE CLAY's pages, WAVE's, HIVE's, FORM's
               "ui_byte.c", "math_text.c", "editor_screen.c", "fvm_gen.c", "fvm_func_compile.c", "clay.c", "eng_wave.c",
-              "eng_hive.c", "eng_form.c", "eng_alien.c", "alien_comp.c", "eng_alien_ui.c",   # (v1.4a2) ALIEN's main-loop side
+              "eng_hive.c", "eng_form.c",
               # (BYTE ott, flash: -736 B) the formulas' compiler and the bank's readers, the main loop's (fvm_serve; what
               # the audio runs, fvm_run and its ops, an interrupt reaches: -Os, isr_reach)
-              "fvm.c", "fvm_bank.c",
-              # (v14h, flash for ALIEN's capture pages) the user wavetables' store and editor commands (included by
-              # project.c and editor.c, so missed until now), LIFE's and USER's main-loop side (what an interrupt reaches
-              # keeps -Os, as above)
-              "wt_store.c", "editor_wt.c", "life.c", "usergen.c"]
+              "fvm.c", "fvm_bank.c"]
 ISR_ROOTS = ("fm1_alnk0_irq", "fm1_timer5_irq")      # hal/fm1_isr.S: the audio ISR, the key / LED scan (+ USB poll)
 DEF = re.compile(r"^(?:static|void|int|uint\w*|int\w*|const)\b[^;=(]*?\b([A-Za-z_]\w*)\s*\(", re.M)
 IR_DEF = re.compile(r"^(define [^\n]*?@\"?([\w.]+)\"?\([^\n]*\)(?: unnamed_addr| local_unnamed_addr)?)( #\d+[^\n]*\{)$",
@@ -93,7 +89,7 @@ IR_REF = re.compile(r"@\"?([\w.]+)\"?")
 IR_GLOBAL = re.compile(r"^@\"?([\w.]+)\"? = [^\n]*", re.M)
 
 
-def isr_reach(ir, with_globals=False, roots=ISR_ROOTS):
+def isr_reach(ir, with_globals=False):
     """the functions an interrupt can run: ISR_ROOTS and, transitively, every function their bodies call or
     name (a pointer taken there counts as called), from the unoptimised IR (before inlining: a superset).
     (0.9.0) A global they name counts as its initialiser: a function in a table they read (an engine's hooks:
@@ -103,7 +99,7 @@ def isr_reach(ir, with_globals=False, roots=ISR_ROOTS):
     fns = set(body)
     for m in IR_GLOBAL.finditer(ir):
         body.setdefault(m.group(1), m.group(0))
-    seen, todo = set(), [r for r in roots if r in body]
+    seen, todo = set(), [r for r in ISR_ROOTS if r in body]
     while todo:
         f = todo.pop()
         if f in seen:
@@ -235,13 +231,7 @@ def main(src, dst):
                   "hm_ext", "hv_tone", "fx_gates", "rev_gated",
                   # .. WAVE's spectral warp of a frame and its FFT (a step of the frames' drawing, while they are drawn
                   # again after a change: eng_wave.c wf_build, never a sample)
-                  "wf_spec", "wf_fft",
-                  # (v14i, flash for the new panels) more of the same: once a block or an event, no sample loop of their
-                  # own: a user table's name (UI), MATH's speed, HIVE's and LIFE's block set-up, the input's follower,
-                  # the DJ FILTER's and the delay bands' coefficients, the cloud's grains spawned, CLAY stopped, the
-                  # reverbs' and FUGUE's once-a-block work, the grain delay's step
-                  "wt_label", "lofi_spd", "hive_block", "life_mod", "ain_follow", "db_block", "djf_coef", "cl_spawn",
-                  "clay_stop", "spring_block", "room_block", "fugue_tick", "dly_grain_adv"}
+                  "wf_spec", "wf_fft"}
     names, hit = ((size_names() | cold_ui) - isr) | input_size | event_size, set()
     def mark(m):
         if m.group(2) not in names:

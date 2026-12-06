@@ -14,8 +14,6 @@ material in it:
              with the chip key
   ota.bin    Felucca's own update loader (firmware/loader)
   bt.bin     (V10.12, optional) the Bluetooth segment, written by that loader at 0xEA000
-  c2.bin     (v1.3b3, optional) the second code segment, written by that loader at 0xC8000 (all of
-             [0xC8000, 0xD2000): its sectors past the segment erased)
 
 The layout values (offsets, flags, descriptor addresses, header fields) are
 facts of the FM-1 flash layout and the SDK file formats.
@@ -24,7 +22,7 @@ The three SDK files (uboot.boot, cfg_tool.bin, eq_cfg_hw.bin) are Apache-2.0, no
 ship LICENSES/Apache-2.0.txt with every package (LICENSING.md; make_site.py and
 build.py --release do).
 
-  fm1pkg_make.py APP.bin OTA.bin OUT.fwsc [--product FM-1_9XY] [--key 0x980F] [--bt bt.bin] [--c2 c2.bin]
+  fm1pkg_make.py APP.bin OTA.bin OUT.fwsc [--product FM-1_9XY] [--key 0x980F] [--bt bt.bin]
 """
 import argparse
 import os
@@ -177,37 +175,24 @@ def FM1_XIP(off):
     return 0x02000000 + off - 0x4000
 
 
-# (v1.3b3) the second code segment (src/seg2.c, app.ld C2SEG): a fourth entry, "c2.bin", written by the loader at flash
-# 0xC8000 (FL_SEG2_LO, plain as the Bluetooth segment), the rest of [0xC8000, 0xD2000) erased (v1.4b3: 40 KiB, was 0xD0000); never 0xD2000 and up
-C2_TYPE = 201
-C2_BASE, C2_END, C2_MAGIC = 0xC8000, 0xD2000, 0x3243424A
-
-
-def bt_check(bt, name="bt.bin", base=BT_BASE, end=BT_END, magic=BT_MAGIC):
+def bt_check(bt):
     """the segment as the loader writes it: its header, its size, and no 4K-256 slot that reads as an update record"""
-    if len(bt) <= 32 or struct.unpack_from("<I", bt)[0] != magic or len(bt) > end - base:
-        raise SystemExit(f"{name}: {len(bt)} B, not a segment for [{base:#x}, {end:#x})")
+    if len(bt) <= 32 or struct.unpack_from("<I", bt)[0] != BT_MAGIC or len(bt) > BT_END - BT_BASE:
+        raise SystemExit(f"bt.bin: {len(bt)} B, not a segment for [{BT_BASE:#x}, {BT_END:#x})")
     if struct.unpack_from("<I", bt, 4)[0] != len(bt) - 32:
-        raise SystemExit(f"{name}: the header's length is not the payload's")
+        raise SystemExit("bt.bin: the header's length is not the payload's")
     f = bt + b"\xFF" * (-len(bt) % 0x1000)
     for s in range(0x1000, len(f) + 1, 0x1000):
         r = f[s - 0x100:s - 0x100 + 80]
         if r[6] == 0x41 and r[7] == 0x54 and (r[0] | r[1]) and struct.unpack_from("<H", r)[0] == crc16(r[2:80]):
-            raise SystemExit(f"{name} has an update-record look-alike at {base + s - 0x100:#x}")
+            raise SystemExit(f"bt.bin has an update-record look-alike at {BT_BASE + s - 0x100:#x}")
 
 
-def c2_check(c2):
-    bt_check(c2, "c2.bin", C2_BASE, C2_END, C2_MAGIC)
-
-
-def ufw(flash, ota, product, bt=None, c2=None):
+def ufw(flash, ota, product, bt=None):
     files = [(0, "flash.bin", flash), (100, "ota.bin", ota)]
     if bt:
         bt_check(bt)
         files.append((BT_TYPE, "bt.bin", bt))
-    if c2:
-        c2_check(c2)
-        files.append((C2_TYPE, "c2.bin", c2))
     off, ents, data = 0x400, [], bytearray()
     for i, (typ, name, d) in enumerate(files):
         off = (off + 0xFF) & ~0xFF
@@ -255,12 +240,10 @@ def main():
     ap.add_argument("--key", type=lambda s: int(s, 0), default=KEY)
     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")
     ap.add_argument("--bt", type=Path, help="the Bluetooth segment (build/bt.bin), a third entry")
-    ap.add_argument("--c2", type=Path, help="the second code segment (build/c2.bin), a fourth entry")
     a = ap.parse_args()
     global SDK
     SDK = a.sdk
-    pkg = ufw(flash_image(a.app.read_bytes(), a.key), a.ota.read_bytes(), a.product, a.bt.read_bytes() if a.bt else None,
-              a.c2.read_bytes() if a.c2 else None)
+    pkg = ufw(flash_image(a.app.read_bytes(), a.key), a.ota.read_bytes(), a.product, a.bt.read_bytes() if a.bt else None)
     a.out.write_bytes(pkg)
     print(f"package {a.out}: {len(pkg)} B, identity {a.product}, chip key {a.key:#06x}")
 

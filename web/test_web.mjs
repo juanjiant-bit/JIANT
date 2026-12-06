@@ -9,7 +9,6 @@
 //   and the mixer, the v5 drum grid in steps and user presets), its tab layout and ja/en strings
 // - fm1pkg.js: productOf and logicalImage on build/felucca.fwsc (skipped without a build)
 // - fm1ota.js: a full install and an unplug during the write against a simulated FM-1
-// - wavetables/: the user wavetable converter (wt-core.js; wavetables/test_wt.mjs)
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -17,7 +16,6 @@ import { join } from "node:path";
 import vm from "node:vm";
 import { logicalImage, productOf } from "./fm1pkg.js";
 import { Updater, pack7, unpack7 } from "./fm1ota.js";
-import { wtTests } from "./wavetables/test_wt.mjs";
 
 let failed = 0;
 const ok = (cond, what) => { console.log(`${what.padEnd(64)} ${cond ? "ok" : "FAIL"}`); if (!cond) failed++; };
@@ -174,9 +172,9 @@ async function editorMock() {
   inp.onmidimessage = (e) => link.receive(e.data);
   const rq = async (r, o) => link.request(r, o);
   const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
-  /* (JIANT BYTE) 20 numbers: DRUM 10, WAVE 13, MATH 3, HIVE 17, ALIEN 18 (v1.4a1, FUNC's; DRUM-F's 19 plays as it), EXT 15 (back in v1.3b7); the retired ones (FORM's 16 too) named as the
+  /* (JIANT BYTE) 20 numbers: DRUM 10, WAVE 13, MATH 3, HIVE 17, FUNC 18 (BYTE 0.17), DRUM-F 19 (v1.2b2); the retired ones (FORM's 16 too) named as the
      engine they play as (engines.c ENGINES[], ENG_LIVE), the reserved ones "-" */
-  ok(info.nengines === 20 && info.engines.join() === "WAVE,-,WAVE,MATH,-,WAVE,-,MATH,WAVE,-,DRUM-W,WAVE,MATH,WAVE,MATH,EXT,WAVE,HIVE,ALIEN,ALIEN"
+  ok(info.nengines === 20 && info.engines.join() === "WAVE,-,WAVE,MATH,-,WAVE,-,MATH,WAVE,-,DRUM-W,WAVE,MATH,WAVE,MATH,MATH,WAVE,HIVE,FUNC,DRUM-F"
  && info.pcount === 123 && info.pe0 === 115, "editor: INFO");
   let descs = 0;
   for (let i = 0; i < info.pcount; i++) if (E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))).label) descs++;
@@ -286,15 +284,15 @@ async function editorMock() {
   {   /* the lists in the device's order (engines.c ENGINE_ORDER, JIANT BYTE): DRUM WAVE MATH FUNC HIVE (v1.2b2: DRUM-F), each once (at its own
          number, not a retired one that plays as it), "-" never; the numbers stay */
     const shown = E.engineOrder(info.engines).map((i) => info.engines[i]);
-    ok(shown.join() === "DRUM-W,WAVE,MATH,ALIEN,HIVE,EXT" && E.engineOrder(info.engines).join() === "10,13,3,18,17,15",
-       "editor: engines listed DRUM WAVE MATH ALIEN HIVE EXT (JIANT BYTE; indices kept; v1.4a1: ALIEN in FUNC's place)");
+    ok(shown.join() === "DRUM-W,WAVE,MATH,FUNC,HIVE,DRUM-F" && E.engineOrder(info.engines).join() === "10,13,3,18,17,19",
+       "editor: engines listed DRUM WAVE MATH FUNC HIVE DRUM-F (JIANT BYTE; indices kept)");
     ok(E.engineOrder(["ANALOG", "X", "-", "DRUM", "FM6"]).join() === "3,0,4,1", "editor: an unknown engine follows the known ones");
     ok(E.engineOrder(["ANALOG", "DIGITAL", "FM6", "DRUM"]).join() === "3,0,2,1", "editor: DIGITAL (FELUCCA_FM4 builds) after the others");
     m.state.favorites[10][0] = m.state.favorites[3][0] = true;
     await rq(E.req.uiSet(3, 0));
     prefs = await E.readDevicePreferences(rq, info, names, prefs);
     const rows = E.devicePresetRows(info, names, prefs).filter((r) => !r.user), eng = [...new Set(rows.map((r) => r.engine))];
-    ok(eng.join() === "10,13,3,18,17,15", "editor: device presets in the device's engine order (DRUM WAVE MATH ALIEN HIVE EXT)");
+    ok(eng.join() === "10,13,3,18,17,19", "editor: device presets in the device's engine order (DRUM WAVE MATH FUNC HIVE DRUM-F)");
   }
   const none = await E.readDevicePreferences(() => { throw new Error("unexpected request"); }, { uiCaps: 0 }, []);
   ok(none === null, "editor: old firmware receives no unsupported preference requests");
@@ -1356,6 +1354,5 @@ editorIcons();
 await packages();
 await updater();
 installerCheck();
-await wtTests(ok);                     // (wavetables) the converter: web/wavetables/test_wt.mjs
 console.log(failed ? `WEB TESTS FAILED (${failed})` : "web tests passed");
 process.exit(failed ? 1 : 0);

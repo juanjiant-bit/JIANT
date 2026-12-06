@@ -11,7 +11,7 @@ static void make_byte_song(uint32_t genre, uint32_t seed, uint32_t form)
     gp.energy = 60; gp.form = (uint8_t)form;
     gp.complex = 70; gp.swing = GA_AUTO; gp.human = 30;
     for (uint32_t k = 0; k < GP_N; k++) gp.amt[k] = GA_AUTO;
-    life_v[LIFE_TIMBRE] = 100;
+    life_v[LIFE_AMT] = 100;
     gen_go();
 }
 
@@ -37,7 +37,7 @@ int main(void)
         uint32_t previous = 0;
         for (uint32_t seed = 1; seed <= 3u; seed++) {
             make_byte_song(genre, seed * 37u, 0);
-            life_off &= life_v[LIFE_TIMBRE] == 0;
+            life_off &= life_v[LIFE_AMT] == 0;
             uint32_t hash = byte_song_hash();
             if (seed > 1u) varied &= hash != previous;
             previous = hash;
@@ -71,7 +71,7 @@ int main(void)
             songs++;
         }
     }
-    for (uint32_t f = 1; f <= 3; f++) { make_byte_song(1, 37, f); life_off &= life_v[LIFE_TIMBRE] == 0; }
+    for (uint32_t f = 1; f <= 3; f++) { make_byte_song(1, 37, f); life_off &= life_v[LIFE_AMT] == 0; }
     bad += check("BYTE GEN: LIFE starts at zero in LOOP, PARTS, SONG and FROM LOOP", life_off);
     bad += check("BYTE GEN: all genres and seeds use only DRUM / MATH / WAVE", native);
     bad += check("BYTE GEN: both melodic engines, bytebeats and floatbeats are selected",

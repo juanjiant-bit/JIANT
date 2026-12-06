@@ -57,7 +57,7 @@ static uint32_t ed_menu_save(void)
 #endif
 }
 
-C2_IN static int ed_menu_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
+static int ed_menu_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
 {
     uint32_t i, row, k;
     int32_t v;
