@@ -283,7 +283,7 @@ static void play_top(void)
 static uint32_t pl_mid_sig;
 static uint32_t pl_mid_kind;
 enum { PM_NONE, PM_HOME, PM_SAMPLE, PM_GRAIN, PM_ENV, PM_LFO, PM_FX, PM_STEP, PM_MIX, PM_ROWS, PM_TEMPO, PM_LIB, PM_PARTS,
-       PM_USER, PM_PRESETS, PM_SCALE, PM_HARM, PM_SCENE, PM_RING, PM_NOTE, PM_MSEQ };
+       PM_USER, PM_PRESETS, PM_SCALE, PM_HARM, PM_SCENE, PM_RING, PM_NOTE, PM_MSEQ, PM_GEN };
 static uint32_t pl_kind(void)
 {
     const page_t *pg = cur_page();
@@ -302,6 +302,7 @@ static uint32_t pl_kind(void)
     case GR_SCALE: return PM_SCALE;
     case GR_HARM: return PM_HARM;
     case GR_SCENE: return PM_SCENE;
+    case GR_GEN: return PM_GEN;
     case GR_EUCLID: case GR_FUGUE: return PM_RING;
     case GR_MSEQ: return PM_MSEQ;
     case GR_SONG: return PM_PARTS;
@@ -758,6 +759,29 @@ static void pm_scene(void)
     }
     pl_text_c(208, 40, &AF_S, 0, scn_on ? "ON" : "OFF", scn_on ? T_THEME : pl_faint(50), T_BG);
 }
+/* SEQ GEN: the dice, black with pink pips (its face the seed's), shaken a moment after a throw; the six tracks' balls
+ * round it, a track thrown full, one asleep faint */
+static void pm_gen(void)
+{
+    static const int8_t PIP[7][6] = {{0}, {4}, {0, 8}, {0, 4, 8}, {0, 2, 6, 8}, {0, 2, 4, 6, 8}, {0, 2, 3, 5, 6, 8}};
+    uint32_t i, f = (uint32_t)gn_v[3] % 6u + 1u, sh = gn_t0 && fm1_ms - gn_t0 < 360u ? 360u - (fm1_ms - gn_t0) : 0u;
+    int32_t dx = sh ? (int32_t)(og_sin(fm1_ms * 900u) * (int32_t)sh / 32768 / 40) : 0, dy = sh ? -(int32_t)sh / 30 : 0;
+    char d[2] = {0, 0};
+    cv_rrect(84 + dx, 22 + dy, 72, 72, 18, RM_BLACK, T_BG);
+    cv_rect(100 + dx, 22 + dy, 40, 72, RM_BLACK);           /* (the rounded square's middle column, whole) */
+    for (i = 0; i < f; i++) {
+        uint32_t p = (uint32_t)PIP[f][i];
+        pl_disc(PL_Q(120 + dx + ((int32_t)(p % 3u) - 1) * 21), PL_Q(58 + dy + ((int32_t)(p / 3u) - 1) * 21), PL_Q(7), RM_PINK, 256, 0);
+    }
+    for (i = 0; i < NTRK; i++) {
+        int32_t x = i < 3u ? 36 : 204, y = 24 + (int32_t)(i % 3u) * 34;
+        uint16_t c = i < trk_live ? TRK_COL[i] : pl_faint(25);
+        d[0] = (char)('1' + i);
+        pl_disc(PL_Q(x), PL_Q(y), PL_Q(13), c, 256, 1);
+        pl_text_c(x, y, &AF_S, 0, d, RM_BLACK, c);
+    }
+    pl_text_c(120, 114, &AF_S, 0, "OCT+ ROLL   OCT- UNDO", T_TEXT, T_BG);
+}
 /* SEQ EUCLID / FUGUE: the pattern round a ring, the steps with a note full, the one playing the accent; FUGUE's heads
  * as coloured balls on their steps; in the middle the hits over the steps */
 static void pm_ring(void)
@@ -845,6 +869,7 @@ static uint32_t pm_sig(uint32_t kind)
     case PM_SCALE: h += (uint32_t)last_note * 7u + scale_mask(t) * 131u + (uint32_t)t->p[P_ROOT]; break;
     case PM_HARM: h += (hm_now() + 1u) * 40503u * song.playing + (uint32_t)song.g[G_HPROG] * 977u + hm_n * 131u; break;
     case PM_SCENE: h += scn_on * 7u + sc_trk * 131u; for (k = 0; k < NTRK; k++) h = h * 7u + scn_role[k]; break;
+    case PM_GEN: h += (uint32_t)gn_v[3] * 7u + trk_live * 131u + (gn_t0 && fm1_ms - gn_t0 < 400u ? ui.frame : 0u); break;
     case PM_RING: h += steps_sig(t) + (song.playing ? seq_src(t, t->seq_idx) * 13u + ui.frame / 2u : 0u); break;
     case PM_MSEQ: h += ms_ui_step * 7u; for (k = 0; k < 16u; k++) h = h * 33u + (uint32_t)t->p[P_MS0 + k]; break;
     case PM_NOTE:
@@ -905,6 +930,7 @@ static int play_mid(void)
     case PM_HARM: pm_harm(); break;
     case PM_SCENE: pm_scene(); break;
     case PM_RING: pm_ring(); break;
+    case PM_GEN: pm_gen(); break;
     case PM_NOTE: pm_note(); break;
     case PM_MSEQ: pm_mseq(); break;
     default: break;

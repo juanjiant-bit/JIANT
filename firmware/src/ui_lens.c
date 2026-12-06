@@ -81,9 +81,9 @@ enum { LV_PAT, LV_BAR, LV_STEP, LV_N };                 /* SEQ's pictures: the b
 static const nv_t CE_SEQ[] = {NV("STEP", 0, 0, LV_BAR), NV("NOTE", 0, 0, LV_BAR), NV("PATTERN", "LENGTH", 0, LV_PAT),
                               NV("RHYTHM", 0, 0, LV_PAT), NV("TRACK", 0, 0, LV_PAT),
                               NV("EUCLID", 0, 1, LV_PAT), NV("MODES", 0, 1, LV_PAT), NV("PLAYHEADS", "FUGUE", 2, LV_PAT),
-                              NV("AUTOMATION", 0, 3, LV_BAR), NV("AUTO LIST", 0, 3, LV_BAR)};   /* (JIANT EAR, the playful look:
+                              NV("AUTOMATION", 0, 3, LV_BAR), NV("AUTO LIST", 0, 3, LV_BAR), NV("GEN", 0, 4, LV_PAT)};   /* (JIANT EAR, the playful look:
                                                          * STEP EUCLID FUGUE AUTO; STEP FX, LYRIC, CLAY out of the chain) */   /* (V10.8.21: BYTE's DRONE CLAY) */   /* (V10.8.20: STRETCH gone) */
-static const ng_t CG_SEQ[] = {{"STEP", 0}, {"EUCLID", 0}, {"FUGUE", 0}, {"AUTO", 0}};   /* (V10.7.59: STEP FX, was COMP) */   /* (codex/coherence: PATTERN, was LENGTH: its
+static const ng_t CG_SEQ[] = {{"STEP", 0}, {"EUCLID", 0}, {"FUGUE", 0}, {"AUTO", 0}, {"GEN", 0}};   /* (V10.7.59: STEP FX, was COMP) */   /* (codex/coherence: PATTERN, was LENGTH: its
                                                          * LENGTH RHYTHM TRACK; TRACK GEN, was GENERATE) */
 enum { FXL_TRACK, FXL_BUSES, FXL_EFFECT };
 static const nv_t CE_FX[] = {NV("FX", "SENDS", 0, FXL_TRACK), NV("CHORUS", 0, 0, FXL_EFFECT), NV("DIST", 0, 1, FXL_TRACK),

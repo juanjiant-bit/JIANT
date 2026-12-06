@@ -1576,6 +1576,10 @@ sect:
         else *vp = (int16_t)v;
         excite_turn(TSEL, vp, was);
     }
+    if (vp >= gn_v && vp < gn_v + 4) {                  /* (JIANT EAR) GEN: the setting, thrown again */
+        gn_put_knob((uint32_t)(vp - gn_v), v);
+        return;
+    }
     if (vp >= sc_v && vp < sc_v + 4) {                  /* (V10.25) SCENE's SCENE TRACK ROLE; (V10.6j) PATTERN STYLE */
         sc_put((uint32_t)(vp - sc_v), v);
         return;
@@ -2786,6 +2790,11 @@ static void ui_input_frame(void)
                 else if (b == B_OCTUP) ui_message("SOUND KEPT");
                 else ui_message(undo_sound(song.sel) ? "NOTHING BEFORE" : "SOUND BEFORE");
                 br_armed = 0;
+                break;
+            }
+            if (!ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_GEN) {   /* (JIANT EAR) GEN: OCT+ another
+                                                         * throw, OCT- what was before it */
+                if (b == B_OCTUP) gn_roll(); else undo_ui();
                 break;
             }
             if (!ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_SCENE) {   /* (V10.26) SCENE: OCT+ dices
