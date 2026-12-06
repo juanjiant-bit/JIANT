@@ -710,7 +710,7 @@ midi_clock_pulse 492 text beat_samples mck_reset
 midi_clock_transport 110 text mck_reset motion_begin seq_stop
 midi_control 432 text arp_silence latch_release midi_cc_map midi_channel midi_expression_channel midi_learned midi_note_event midi_silence_track midi_targets midi_track ml_map mn_get trk_all_off
 midi_enqueue 96 text
-midi_event 302 text * midi_channel midi_targets midi_track mod_midi trk_index
+midi_event 302 text midi_channel midi_targets midi_track mod_midi trk_index
 midi_expression 64 text trk_index
 midi_expression_channel 50 text midi_channel midi_expression midi_targets
 midi_forget_track 138 text midi_mapped mn_get mn_set

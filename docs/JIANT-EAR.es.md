@@ -359,45 +359,85 @@ KIT, MORPH y SHAPE dibujan el espectro del sample del último pad tocado (`ui_lz
 - **Valores por pad:** hoy SHAPE vale para todo el kit; por pad necesita lugar en el proyecto (los bytes `dx[8]` sin uso son candidatos).
 - **TRANS desde otro slot** (el ataque de un sample sobre el cuerpo de otro): beta 2, junto al MORPH espectral.
 
-## 0.5 Bancos de fábrica con tus samples: HARD e IDM (2026-12-06)
+## 0.5 Bancos de fábrica con tus samples: VIVO y DURO (2026-12-06)
 
-Los 16 slots de fábrica ya no son sintéticos: salen de tus referencias (`referencias.zip`: A01 drone ambient,
-A02 breakcore, A03 gabber, A04 IDM; 22.05 kHz). Hay **dos bancos de 16**, y se elige cuál suena:
+Los 16 slots de fábrica salen de tu material, no de síntesis. Hay **dos bancos de 16**.
 
-- **SAVE > TOOLS > BANK:** HARD / IDM. Cambia al instante los slots que tienen el sample de fábrica. Un slot
-  grabado (o guardado en el banco del usuario) **no se toca**.
-- **Se guarda con la canción:** cada song recuerda su BANK. Una song vieja, o una en HARD, no gasta bytes.
+**Los mismos papeles en los mismos slots en los dos bancos.** KICK es siempre el 1, BASS el 12, LOOP el 15, etc. Así un
+patrón o un preset funciona igual con cualquiera de los dos: es lo que los hace portables.
 
-| slot | HARD (gabber, breakcore) | IDM (idm, breakcore) |
-| --- | --- | --- |
-| 1-5 | KICK SNARE CLAP CHAT OHAT | KICK SNARE CLAP CHAT OHAT |
-| 6-8 | TOM RIM PERC | TOM RIM GLITCH |
-| 9-13 | STAB DRONE LEAD BASS BELL | KEYS PAD VOX BASS BELL |
-| 14-16 | AIR BREAK (un compás a 161 BPM) NOISE | AIR BREAK (un compás a 199 BPM) NOISE |
+- **SAVE > TOOLS > BANK:** VIVO / DURO. Cambia al instante los slots que tienen el sample de fábrica. Un slot grabado (o
+  guardado en el banco del usuario) **no se toca**.
+- **Se guarda con la canción:** cada song recuerda su BANK. Una song vieja, o una en VIVO, no gasta bytes.
+
+| slot | papel | VIVO (lo tocado) | DURO (lo máquina) |
+| --- | --- | --- | --- |
+| 1 | KICK | bombo MPC60 (nordelta) | bombo gabber (referencias) |
+| 2 | SNARE | valve snare | caja breakcore (referencias) |
+| 3 | CLAP | golpe de caja (nordelta) | caja de Mashin productora |
+| 4 | CHAT | hats (samples) | hat de Mashin |
+| 5 | OHAT | hat semi abierto | hat abierto de Mashin |
+| 6 | TOM | teponaztli | tom de Mashin |
+| 7 | RIM | click (nordelta) | click de Mashin |
+| 8 | PERC | tambo | percusión IDM (referencias) |
+| 9 | KEYS | nota de piano | stab de Mashin |
+| 10 | PAD | pad del casio (11k) | el drone (referencias, 11k) |
+| 11 | LEAD | guitarra con chorus | synth de nordelta |
+| 12 | BASS | bajo del casio (11k) | bajo de Mashin (11k) |
+| 13 | BELL | nota sintética | nota de Mashin |
+| 14 | AIR | ruido del casio (11k) | aire del drone (11k) |
+| 15 | LOOP | batería del casio, 2 tiempos a 129 BPM (11k) | breakcore, 2 tiempos a 161 BPM (11k) |
+| 16 | FX | textura (banco samples) | ráfaga de ruido de Mashin |
+
+### Qué había en los links y qué se usó
+
+- **Usados:**
+  - referencias.zip (gabber, breakcore, IDM, drone);
+  - samples / samples-1, que son el mismo kit a 22k y a 44k (se usó el de 44k);
+  - banco samples;
+  - piano samples;
+  - Mashin productora samples;
+  - loop-casio stems.
+- **Usados del todo:**
+  - loop-nordelta: 9 stems de 2 minutos (bombo MPC60, caja, hats, synth, arpegio);
+  - loops-piano: el mismo material en tres largos (se usó el más corto).
+- **No son audio:**
+  - jiant_design_pack (el diseño visual);
+  - midi packs (15578 MIDI);
+  - yuy0 orden (el proyecto BYT3).
 
 ### Cómo se procesaron
 
-- **Corte:** onsets por flujo espectral, 4 ms antes del golpe. Cada candidato (983) se describe por bandas,
-  centroide, planitud, pitch y ataque, y se elige el mejor por categoría (el más limpio antes del golpe siguiente).
-  Los tonales salen de ventanas de pitch estable, y su ROOT es el pitch medido. AIR se elige por energía después de un
-  pasa-altos. BREAK es un compás entero al tempo detectado.
-- **Para el espacio:** se recorta el silencio del principio, se limita el largo por categoría, fade de salida y pico a
-  -1 dB.
-  - Los golpes (KICK..OHAT, RIM) van en µ-law 8 bit a 22 kHz, por el ataque.
-  - TOM, PERC y los tonales van en ADPCM 4 bit a 22 kHz.
-  - DRONE, PAD, AIR, BASS y BREAK van en ADPCM a 11 kHz.
-  - Nada a 44 kHz: las fuentes son de 22 kHz.
-- **Total:** 32 slots, 153620 B (12 µ-law, 20 ADPCM). El peor error de codificación es -31.3 dBFS.
-- **Rehacerlos:**
-  - Las fuentes van en `assets/ear/bankN/KK.wav`.
-  - La lista va en `assets/ear/banks.txt`: `bank N NOMBRE`, y por slot `B K NOMBRE SH ROOT U|A`.
-  - `tools/gen_ear_samples.py` los codifica en el build. Si no hay `banks.txt`, vuelve el banco sintético.
+1. **Corte:**
+   - Todo se pasó a 22.05 kHz mono.
+   - Se cortaron onsets por flujo espectral (2474 candidatos nuevos, más los 983 de las referencias).
+   - Un sample corto entra también entero.
+   - Cada candidato se describe por bandas, centroide, pitch y ataque.
+   - Se eligió por categoría, mirando la hoja de espectrogramas (los hats sin graves, los golpes limpios antes del
+     siguiente).
+2. **Afinado:** cada slot tonal (KEYS, PAD, LEAD, BASS, BELL, TOM) se remuestrea a su semitono más cercano (hasta 41
+   cents de corrección), y su ROOT es esa nota. Así todos quedan afinados entre sí.
+3. **Volumen:**
+   - Los golpes, con el pico a -1 dB.
+   - Los tonales a -14 dBFS RMS, los pads a -16 y los aires a -18, y nunca con el pico por encima de -1 dB.
+   - Así ningún slot tapa a otro al cambiar de banco.
+4. **Para el espacio:**
+   - Se recorta el silencio al principio y al final, con fades.
+   - Los golpes (KICK..OHAT, RIM) van en µ-law 8 bit a 22 kHz, por el ataque.
+   - TOM, PERC, FX y los tonales van en ADPCM 4 bit a 22 kHz.
+   - PAD, BASS, AIR y LOOP van en ADPCM a 11 kHz.
+   - Los ADPCM se acortaron juntos hasta entrar en 150 KB, salvo los LOOP, que mantienen sus tiempos enteros.
+5. **Total:** 32 slots, 153600 B (12 µ-law, 20 ADPCM). El peor error de codificación es -31.8 dBFS.
+6. **Rehacerlos:**
+   - Las fuentes procesadas van en `assets/ear/bankN/KK.wav`.
+   - La lista va en `assets/ear/banks.txt`: `bank N NOMBRE`, y por slot `B K NOMBRE SH ROOT U|A  # de dónde salió`.
+   - `tools/gen_ear_samples.py` los codifica en el build. Si no hay `banks.txt`, vuelve el banco sintético.
 
 ### Números (medidos, `./build.sh`)
 
 | | antes | con los 2 bancos |
 | --- | --- | --- |
-| imagen | 559472 B | 578184 B de 584336 (6152 B libres) |
+| imagen | 559472 B | 578168 B de 584336 (6168 B libres) |
 | RAM .data+.bss | 94844 B | 94876 B (+32: el banco elegido) |
 | pool spare | 8576 B | 8576 B |
 
@@ -412,6 +452,9 @@ Comprueban:
 - el slot grabado se queda;
 - volver al banco 1;
 - que en todos los bancos los golpes (KICK..OHAT, RIM) estén en µ-law.
+
+Todos los presets de los motores suenan con los dos bancos. CHOP del SAMPLER corta el slot 15: por eso el LOOP tiene que
+ser denso, y el ritmo de teponaztli quedó afuera.
 
 La ida y vuelta de la song (`'E' 'B'`) se revisó a mano: `project_test` no compila en esta rama desde antes.
 
