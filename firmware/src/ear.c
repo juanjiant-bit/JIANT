@@ -49,15 +49,18 @@ static int32_t ear_x(const track_t *t, const param_desc_t *xd, uint32_t k)
 }
 
 /* --------------------------------------------------------------------------------------- a voice's state --- */
+typedef struct {                     /* TONE's and DESTROY's state (EXT's THRU: one a side, no voice) */
+    int32_t lp, hp;                  /* TONE's states */
+    int32_t hold;                    /* DESTROY's held sample (GRAIN: its next grain's countdown / phase) .. */
+    uint16_t hcnt;                   /* .. and its count */
+} ear_td_t;
 typedef struct {
     srd_t r[2];                      /* the readers: A, and B (DRUM-S's MORPH, EXT's second head) */
     uint32_t pos[2];                 /* Q16 frames */
     uint16_t lo, hi;                 /* the region it plays, frames [lo, hi) */
     uint8_t slot[2];                 /* the slots A and B */
     uint8_t mode, dir, done, lane;   /* SAMPLER's MODE; the way it goes (0 forwards); 1 = over (done()); DRUM-S's lane */
-    int32_t lp, hp;                  /* TONE's states */
-    int32_t hold;                    /* DESTROY's held sample .. */
-    uint16_t hcnt;                   /* .. and its count */
+    ear_td_t td;                     /* TONE, DESTROY */
     int16_t pan;                     /* -64 .. 64 */
     int32_t env;                     /* DRUM-S: the hit's decay, Q24; EXT: its crossfade */
     uint32_t inc;                    /* the last block's increment (Q16 frames a sample) */
@@ -138,7 +141,7 @@ static int32_t ear_tone_k(int32_t tone)
     }
     return 60 + d * d * 6;
 }
-static inline int32_t ear_tone(ear_v_t *ev, int32_t x, int32_t k)
+static inline int32_t ear_tone(ear_td_t *ev, int32_t x, int32_t k)
 {
     if (k < 0) {
         ev->lp += ((x - ev->lp) * -k) >> 15;
@@ -151,7 +154,7 @@ static inline int32_t ear_tone(ear_v_t *ev, int32_t x, int32_t k)
     return x;
 }
 /* DESTROY (0..127): fewer bits and a lower rate as it goes up (16 bits -> 4, every sample -> every 9th) */
-static inline int32_t ear_destroy(ear_v_t *ev, int32_t x, int32_t d)
+static inline int32_t ear_destroy(ear_td_t *ev, int32_t x, int32_t d)
 {
     uint32_t hn;
     int32_t mask;

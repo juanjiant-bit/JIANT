@@ -95,16 +95,16 @@ static inline int32_t svf_mode(const tsvf_t *c, int32_t in, int32_t *ic1, int32_
  * grit at the block rate, like a downsampling) and clicks on the side a sound leaned to. A core renders its parts one
  * after another, so one set a core is enough */
 typedef struct {
-    int32_t sl[CTL], sr[CTL], sb[3][CTL];                /* what each side gives up; each bus's feed */
+    int32_t sl[CTL], sr[CTL];                            /* what each side gives up (JIANT EAR: the per-bus feed gone,
+                                                         * DRUM-X's) */
     int8_t lpan[DV_NLANE];                               /* this block's pans, -64 (left) .. 64, at its end */
     int8_t lpan0[DV_NLANE];                              /* (0.6.81) .. and at its start: each ramped across the block */
-    uint8_t xon;                                         /* this part's render: bit 0 the image, bits 1..3 a bus fed */
+    uint8_t xon;                                         /* this part's render: bit 0 the image */
 } dx_core_t;
 static dx_core_t dx_core[2];
 #define DXC (dx_core[MC_CPU() & 1u])
 #define dx_sl (DXC.sl)
 #define dx_sr (DXC.sr)
-#define dx_sb (DXC.sb)
 #define dx_lpan (DXC.lpan)
 #define dx_lpan0 (DXC.lpan0)
 #define dx_xon (DXC.xon)

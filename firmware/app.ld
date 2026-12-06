@@ -49,7 +49,10 @@ SECTIONS
      * the app's. No initialised data (tools/build.py). (V10.13) then the app's own code and constants kept there (src/bt.c
      * BTAPP_FN / BTAPP_RO: cold, read only once the segment checked) */
     .bt : { _bt_start = .; KEEP(*(.bt_head)) *bt_seg.o(.text .text.* .rodata .rodata.*)
-          *(.btapp.text) *(.btapp.rodata) . = ALIGN(4); _bt_end = .; } > BTSEG
+          *(.btapp.text) *(.btapp.rodata) . = ALIGN(4);
+          _c2bt_start = .; *(.btapp.c2.text) _c2bt_end = .; *(.btapp.c2.rodata) . = ALIGN(4); _bt_end = .; } > BTSEG
+    /* (JIANT EAR) with no second segment, its code (core.h C2_FN / C2_IN / C2_RO: the editor's) here instead, between
+     * _c2bt_start and _c2bt_end: tools/build.py c2_check polices it as the second segment's (gates, interrupts) */
     /* (seg2) the second code segment (src/seg2.c): its header first (c2_head, filled by tools/build.py), then the app's
      * cold main-loop code and constants kept there (core.h C2_FN / C2_IN / C2_RO), outside the app slot; written by the
      * update loader from the package's c2.bin, called only once bt_hw_seg() said both segments are this build's. Here,

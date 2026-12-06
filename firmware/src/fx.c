@@ -2646,12 +2646,11 @@ static __attribute__((noinline)) int32_t autopan(const track_t *t, uint32_t ti, 
  * each side gives up (at the part's LEVEL ramp lq and PAN gains gl gr, as that loop), each bus fed by its sounds; pm0 ..
  * pm1 the FX layer's mute over the block (perform.c perf_mute: 32768 open) */
 static __attribute__((noinline)) void drum_mix(int32_t *ol, int32_t *or_, uint32_t n, int32_t lq, int32_t dl, int32_t gl,
-                                               int32_t dgl, int32_t gr, int32_t dgr, int32_t pm0, int32_t pm1,
-                                               int32_t *const sd[3])   /* (0.6.71: this core's sends) */
+                                               int32_t dgl, int32_t gr, int32_t dgr, int32_t pm0, int32_t pm1)
 {
-    uint32_t i, b, on = dx_xon;
+    uint32_t i, on = dx_xon;
     int32_t dpm = (pm1 - pm0) / (int32_t)(n ? n : 1u), mute = pm0 != 32768 || pm1 != 32768;
-    int32_t *sl = dx_sl, *sr = dx_sr, (*sb)[CTL] = dx_sb;   /* (0.7.8: this core's) */
+    int32_t *sl = dx_sl, *sr = dx_sr;                   /* (0.7.8: this core's) */
     if (n > CTL)
         n = CTL;
     if (mute)                                           /* (the FX layer's mute: on what is taken and sent too) */
@@ -2659,9 +2658,6 @@ static __attribute__((noinline)) void drum_mix(int32_t *ol, int32_t *or_, uint32
             uint32_t g = (uint32_t)(pm0 + dpm * (int32_t)i) << 1;
             sl[i] = mulq16(sl[i], g);
             sr[i] = mulq16(sr[i], g);
-            sb[0][i] = mulq16(sb[0][i], g);
-            sb[1][i] = mulq16(sb[1][i], g);
-            sb[2][i] = mulq16(sb[2][i], g);
         }
     if (on & 1u) {                                      /* what each side gives up, at the part's LEVEL and PAN */
         int32_t q = lq, l = gl, r = gr;
@@ -2670,13 +2666,6 @@ static __attribute__((noinline)) void drum_mix(int32_t *ol, int32_t *or_, uint32
             or_[i] -= ((((sr[i] >> 2) * (q >> 8)) >> 10) * r) >> 12;
         }
     }
-    for (b = 0; b < 3u; b++)                            /* each bus its sounds' */
-        if ((on >> (b + 1u)) & 1u) {
-            const int32_t *x = sb[b];
-            int32_t *d = sd[b], q = lq;
-            for (i = 0; i < n; i++, q += dl)
-                d[i] += ((x[i] >> 2) * (q >> 8)) >> 10;
-        }
 }
 
 /* A requested track follower: one peak scan, never another engine render.
@@ -2829,10 +2818,7 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
         }
         int32_t lq0 = lq, gl0 = gl, gr0 = gr;           /* (0.7.5: uin_mix, the same ramps) */
         if (dx_xon)                                     /* (0.6.48) IMAGE, SENDs: from the same ramps as below (V10.49: a synth's IMAGE too) */
-        {
-            int32_t *const sx[3] = {sc, sd, sr};
-            drum_mix(ol, or_, n, lq, dl, gl, dgl, gr, dgr, pm0, pm1, sx);
-        }
+            drum_mix(ol, or_, n, lq, dl, gl, dgl, gr, dgr, pm0, pm1);
         if ((track_follow_mask >> ti) & 1u) TRACK_FOLLOW(t, b, n);
         for (i = 0; i < n; i++, lq += dl, gl += dgl, gr += dgr) {
             int32_t x = (b[i] * (lq >> 10) + 512) >> 10, a = x < 0 ? -x : x;   /* (V10.8.88) the LEVEL Q10 on the

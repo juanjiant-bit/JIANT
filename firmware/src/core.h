@@ -1110,6 +1110,11 @@ static int bt_hw_seg(void) { return 1; }                /* (the host: everything
 #define C2_FN __attribute__((section(".c2.text"), noinline))
 #define C2_IN __attribute__((section(".c2.text")))
 #define C2_RO __attribute__((section(".c2.rodata")))
+#elif FELUCCA_BT                                         /* (JIANT EAR) no second segment: the Bluetooth one holds it,
+                                                         * behind the same bt_hw_seg() (app.ld _c2bt_start .. _c2bt_end) */
+#define C2_FN __attribute__((section(".btapp.c2.text"), noinline))
+#define C2_IN __attribute__((section(".btapp.c2.text")))
+#define C2_RO __attribute__((section(".btapp.c2.rodata")))
 #else
 #define C2_FN
 #define C2_IN

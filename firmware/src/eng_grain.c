@@ -73,8 +73,10 @@ typedef struct {
     uint8_t on;
     srd_t r;
 } grain_t;
-static grain_t ear_gr[NTRK][NVOICE][GR_N];
-#define GRS(T_, V_) (ear_gr[(uint32_t)((T_) - trk) % NTRK][(uint32_t)((V_) - (T_)->v) % NVOICE])
+#define GR_NV 4u                                        /* GRAIN's voices (.poly: trk_nvoice never gives it more) */
+static grain_t ear_gr[NTRK][GR_NV][GR_N];
+#define GR_VI(T_, V_) ((uint32_t)((V_) - (T_)->v))
+#define GRS(T_, V_) (ear_gr[(uint32_t)((T_) - trk) % NTRK][GR_VI(T_, V_) % GR_NV])
 static uint32_t gr_live_w[2];                           /* the ring's write count this block (each core) */
 
 static uint32_t grain_slot(const track_t *t) { return (uint32_t)clamp(t->p[P_E0], 0, 16); }
@@ -85,11 +87,15 @@ static void grain_note_on(struct track *t, voice_t *v)
     const smp_t *s = smp_get(grain_slot(t));
     uint32_t k;
     memset(ev, 0, sizeof *ev);
+    if (GR_VI(t, v) >= GR_NV) {                         /* (never: a voice past GRAIN's four has no grains) */
+        ev->done = 1;
+        return;
+    }
     for (k = 0; k < GR_N; k++)
         g[k].on = 0;
     ev->slot[0] = (uint8_t)grain_slot(t);
     ev->pos[0] = s && s->fr ? (uint32_t)clamp(t->p[P_E1], 0, 127) * s->fr / 128u << 16 : 0u;
-    ev->hold = -1;                                      /* (the next grain: at once; OSC: its phase about to wrap) */
+    ev->td.hold = -1;                                      /* (the next grain: at once; OSC: its phase about to wrap) */
     ear_last_note[(uint32_t)(t - trk) % NTRK] = v->note;
 }
 
@@ -118,6 +124,10 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
     uint32_t fr, F, base, travel, len, every, win, osc = (uint32_t)ear_x(t, GRAIN_X, GX_PLAY) == GP_OSC, oinc = m->inc;
     int32_t spray, spread, det, rev, gain;
     int live = sl == SMP_LIVE;
+    if (GR_VI(t, v) >= GR_NV) {
+        ev->done = 1;
+        return;
+    }
     if (!s || !s->fr)
         return;
     fr = s->fr;
@@ -196,8 +206,8 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
         grain_t *g = 0;
         if (osc) {                                      /* OSC: a period's phase, its wrap the next grain (none free:
                                                          * the oldest gives way) */
-            uint32_t ph = (uint32_t)ev->hold, q = ph + oinc;
-            ev->hold = (int32_t)q;
+            uint32_t ph = (uint32_t)ev->td.hold, q = ph + oinc;
+            ev->td.hold = (int32_t)q;
             if (q < ph) {
                 uint32_t old = 0;
                 for (k = 0; k < GR_N && !g; k++)
@@ -209,7 +219,7 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
                 if (!g)
                     g = &gs[old];
             }
-        } else if (ev->hold <= 0)                       /* a grain due: a free one (none: it waits for one to end, a
+        } else if (ev->td.hold <= 0)                       /* a grain due: a free one (none: it waits for one to end, a
                                                          * window never cut short) */
             for (k = 0; k < GR_N && !g; k++)
                 if (!gs[k].on)
@@ -217,7 +227,7 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
         if (g) {
             uint32_t r = ear_rand(ti), pos, j, iv;
             if (!osc)
-                ev->hold = (int32_t)every;
+                ev->td.hold = (int32_t)every;
             if (live) {
                 uint32_t back = ev->pos[0] >> 16, w = gr_live_w[MC_CPU() & 1u];
                 back += (uint32_t)spray * spray * (r & 1023u) / 16129u * 4u;
@@ -248,8 +258,8 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
             g->r.ok = 0;
             g->on = 1;
         }
-        if (!osc && ev->hold > 0)
-            ev->hold--;
+        if (!osc && ev->td.hold > 0)
+            ev->td.hold--;
         for (k = 0; k < GR_N; k++) {
             grain_t *gg = &gs[k];
             int32_t x;
@@ -298,7 +308,7 @@ static const engine_t ENG_GRAIN = {
     .presets = GRAIN_PRESETS,
     .npresets = sizeof GRAIN_PRESETS / sizeof GRAIN_PRESETS[0],
     .knob = {P_E1, P_E2, P_E3, P_E4},
-    .poly = 4,
+    .poly = GR_NV,
     .sampled = 1,
     .note_on = grain_note_on,
     .render = grain_render,

@@ -32,7 +32,7 @@ static const preset_t EXT_PRESETS[] = {
      MODS(P_LN2, 40)},
 };
 
-static ear_v_t ext_thru[NTRK][2];                       /* the THRU's TONE and DESTROY, left and right */
+static ear_td_t ext_thru[NTRK][2];                       /* the THRU's TONE and DESTROY, left and right */
 static uint32_t ext_w[2];                               /* the ring's frame written up to, this block (each core) */
 
 static void ext_note_on(struct track *t, voice_t *v)
@@ -74,7 +74,7 @@ static void ext_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, co
         fa = ((la - D) >> 8) * 512u / (W >> 8);        /* 0 .. 512: A's triangle, B's the other half */
         fa = fa < 256u ? fa : 512u - fa;
         x = (xa * (int32_t)fa + xb * (int32_t)(256u - fa)) >> 8;
-        x = ear_destroy(ev, ear_tone(ev, x, k), d);
+        x = ear_destroy(&ev->td, ear_tone(&ev->td, x, k), d);
         x = voice_amp(mulq15(x, lvl), m, i);
         if (ev->pan)
             ear_pan(out, i, x, ev->pan, off);

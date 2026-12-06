@@ -85,8 +85,8 @@ static void drums_note_on(struct track *t, voice_t *v)
     ev->pan = (int16_t)(DS_PAN[l] * (int32_t)sp / 100);   /* (|DS_PAN| <= 40: within 64 at 127) */
     ev->env = 1 << 24;
     ev->tenv = 32767;
-    ev->hold = 0;
-    ev->hcnt = 0;
+    ev->td.hold = 0;
+    ev->td.hcnt = 0;
     ev->dir = (uint8_t)(st + 64);                       /* (the lane's semitones, kept for the render) */
     ev->tsl = (uint8_t)ear_x(t, DRUMS_X, EX_TSRC);
     ev->cg = 4096;
@@ -285,7 +285,7 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
             x = x > 24000 ? 24000 + ((x - 24000) >> 3) : x < -24000 ? -24000 + ((x + 24000) >> 3) : x;
             x = clamp(x, -32767, 32767);
         }
-        x = ear_destroy(ev, ear_tone(ev, x, k), d);
+        x = ear_destroy(&ev->td, ear_tone(&ev->td, x, k), d);
         x = mulq15(x, mulq15(mulq15(g, ev->vg), e >> 9));
         x = voice_amp(x, m, i);
         if (ev->pan)
