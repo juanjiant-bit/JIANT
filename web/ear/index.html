@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JIANT EAR beta</title>
+<style>
+/* VOICE: a test bench for one instrument, quiet and direct
+   IDEA: the FM-1's own panel: a dark slab, orange accents
+   PICTURE: the cochlea spiral of the splash
+   COLOUR/TYPE: near-black, warm white, the firmware's orange #ec6e50; system sans
+   LAYOUT: one column, two big buttons, thumbs first */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ec,#111);--ink:light-dark(#151515,#eee);--dim:light-dark(#6b6660,#9a958f);--acc:#ec6e50;--card:light-dark(#fff,#1b1b1b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:28px 18px 40px}
+svg{display:block;width:150px;height:150px;margin:0 auto 6px}
+h1{font-size:36px;line-height:1.05;margin:0;text-align:center;letter-spacing:.02em}
+.sub{text-align:center;color:var(--dim);margin:6px 0 26px}
+a.go{display:block;background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:16px 18px;margin:0 0 14px;color:inherit;text-decoration:none}
+a.go b{display:block;font-size:20px;color:var(--acc)}
+a.go:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+h2{font-size:17px;margin:26px 0 6px}
+ul{padding-left:20px;margin:0}li{margin:4px 0}
+.small{font-size:14px;color:var(--dim)}
+</style>
+</head>
+<body>
+<main>
+  <svg viewBox="-60 -60 120 120" aria-hidden="true"><path id="sp" fill="none" stroke="#ec6e50" stroke-width="3" stroke-linecap="round"/></svg>
+  <h1>JIANT EAR</h1>
+  <p class="sub">Firmware de samples para el M-VAVE FM-1 · beta de prueba</p>
+
+  <a class="go" href="emu/"><b>Emulador</b>El mismo código del firmware corriendo en el navegador. Tocá la pantalla para activar el sonido.</a>
+  <a class="go" href="webapp/installer/"><b>Instalador</b>Instala esta beta en el FM-1 por USB (Chrome en Android o en la compu, con el cable OTG).</a>
+
+  <h2>Para probar en el celu</h2>
+  <ul>
+    <li>Emulador: cualquier navegador moderno. Girá el celu en horizontal para ver el panel más grande.</li>
+    <li>Instalador: Chrome en Android con el FM-1 por cable USB-OTG. Pide permiso de MIDI (SysEx): aceptalo. En iPhone no hay Web MIDI, así que no puede instalar.</li>
+    <li>Antes de instalar hacé un backup si tenés proyectos que quieras guardar.</li>
+  </ul>
+  <h2>Qué trae esta beta</h2>
+  <ul>
+    <li>DRUM-S, SAMPLER (con XFADE en el loop), GRAIN (con modo OSC) y EXT.</li>
+    <li>EUCLID, FUGUE y SCENE, como antes.</li>
+    <li>Una sola reverb: SPACE.</li>
+  </ul>
+  <p class="small">GPL-3.0 · Juan Jiant · basado en Felucca (Leo Kuroshita, Hügelton Instruments). Usalo bajo tu responsabilidad.</p>
+</main>
+<script>
+{
+  let d = "";
+  for (let i = 0; i <= 160; i++) {
+    const t = i / 160, a = t * Math.PI * 5.2, r = 4 + 50 * t;
+    d += (i ? "L" : "M") + (Math.cos(a) * r).toFixed(1) + " " + (Math.sin(a) * r).toFixed(1);
+  }
+  document.getElementById("sp").setAttribute("d", d);
+}
+</script>
+</body>
+</html>

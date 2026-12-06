@@ -38,10 +38,10 @@ static uint8_t nor[0x100000];            /* the SPI NOR (erased: 0xFF) */
 /* (studio) JIANT Studio records the emulator's MIDI OUT (usb.c midi_out_event queues it without a USB host) */
 static unsigned char web_mo_tap;
 #define USB_MIDI_TAP web_mo_tap
-#define main hostsim_main
-#define HOST_OWN_TICKS 1                    /* (fm1_ticks below) */
-#include "../../tests/hostsim.c"
-#undef main
+static uint32_t fm1_ticks(void);
+static void fm1_irq_off(void) {}
+static void fm1_irq_on(void) {}
+#include "ear_host.c"                       /* (JIANT EAR: was tests/hostsim.c) */
 
 /* ------------------------------------------------------------ the clock --- */
 #define FM1_TICKS_PER_US 24u             /* TIMER4: 24 MHz */
@@ -143,8 +143,6 @@ static int32_t fm1_enc_take(uint32_t e) { int32_t s = web_enc_steps[e % 7u]; web
 static void fm1_input_init(void) {}
 static void fm1_input_tick(void) {}
 static void fm1_wdt_feed(void) {}
-static void fm1_irq_off(void) {}
-static void fm1_irq_on(void) {}
 
 /* ----------------------------------------------------------- the screen --- */
 static uint16_t web_fb[240 * 240];       /* RGB565 as the panel gets it (high byte first) */
@@ -193,6 +191,8 @@ static void lcd_init(void) {}
 /* ------------------------------------------------------------ the flash --- */
 static uint32_t web_flash_writes;
 static uint8_t flash_ok;
+#define FL_STORE_OK(off, n) ((uint32_t)(off) >= 0x97000u && (uint32_t)(off) + (n) <= 0x100000u)
+#define fm1_xip_ptr(off) ((const uint8_t *)nor + (off))
 static int st_read(uint32_t off, void *dst, uint32_t n)
 {
     if (off >= sizeof nor || n > sizeof nor - off)
@@ -227,6 +227,7 @@ static void fl_plain_window_init(void) {}
 #include "../../firmware/src/storage.c"
 #include "../../firmware/src/upreset.c"
 #include "../../firmware/src/project.c"
+#include "../../firmware/src/smp_bank.c"   /* (JIANT EAR) the recordings in the flash */
 
 /* ------------------------------------------------- main.c and its HAL --- */
 typedef struct { uint32_t magic, count, vec, pc, emu, dbg, rets, sp, usp, ssp, other_pc, other, cnum, bus[8], app; } fm1_crash_t;   /* (0.9.9-stab: as hal/fm1_irq.h's) */
@@ -286,6 +287,7 @@ static uint32_t web_seed_v = 1u;          /* (JIANT 0.4) the page's random seed 
 static void web_power_on(void)
 {
     persist_boot();
+    smp_init();                           /* main.c (JIANT EAR): the sample slots */
     settings_init();
     prefs_update();                       /* main.c (JIANT 0.6.44): FX LATCH ON by default (0.6.58: here too) */
     usb_serial_apply();
@@ -297,6 +299,7 @@ static void web_power_on(void)
     fm1_input_init();
     fm1_adc_init();
     panel_init();
+    smp_bank_load();                      /* main.c (JIANT EAR): the recordings kept in the flash */
     felucca_init();
     master_boot();                        /* main.c (#137): the pot's level from the first block */
     kb_boot_hold = 1;                     /* main.c (#137): the keys silent under the splash */
@@ -320,6 +323,7 @@ static void web_frame(void)
     settings_poll();
     autosave_poll();
     song_poll();
+    smp_poll();                           /* main.c (JIANT EAR): the REC pages' DO */
     ui_leds();
     ui_draw();
 }
@@ -514,175 +518,26 @@ EXPORT uint8_t *web_anim_levels(void)
     return lv;
 }
 
-/* (0.6.91) the song generator from the page or a bench (web/emu/gen_bench.mjs): a genre (0 RANDOM, 1 + the genre's
- * index, 0.8.6: web_gen_count() + 1 EXPLORE), a seed 0..9999, an energy 0..100, a form (0 LOOP, 1 PARTS, 2 SONG); the
- * piece's name after */
-EXPORT void web_gen(uint32_t genre, uint32_t seed, uint32_t energy, uint32_t form)
-{
-    gp.genre = (uint8_t)(genre % (NGENRE + 2u));
-    gp.seed = (uint16_t)(seed % 10000u);
-    gp.energy = (uint8_t)(energy > 100u ? 100u : energy);
-    gp.form = (uint8_t)(form % 3u);
-    gen_go();
-    gp.sig = gen_sig();
-}
-EXPORT const char *web_gen_last(void) { return gp.last; }
-EXPORT uint32_t web_gen_count(void) { return NGENRE; }
-EXPORT const char *web_gen_name(uint32_t i) { return GENRE[i % NGENRE].name; }
-
-/* (studio, the RADIO page: votes on the pieces) GEN read and driven from the page, the emulator's alone (nothing here is
- * in the FM-1's binary). Genres: an index 0..web_gen_count()-1 (web_gen_genre's names), -1 EXPLORE, -2 RANDOM */
-static uint32_t web_gen_n, web_gen_sig0;                /* a piece counted each time a throw's signature changes */
-static int32_t web_gen_q[8][2];
-static int32_t web_gen_mode(void) { return gp.genre == GEN_EXPLORE ? -1 : gp.genre ? (int32_t)((gp.genre - 1u) % NGENRE) : -2; }
-static void web_gen_count_piece(void) { if (gp.sig && gp.sig != web_gen_sig0) { web_gen_sig0 = gp.sig; web_gen_n++; } }
-/* o[0] RADIO, o[1] the genre SOUNDING (-1 an EXPLORE piece), o[2] its seed, o[3] MOOD -50..50, o[4] ENERGY 0..100, o[5] FORM
- * (0 LOOP, 1 PARTS, 2 SONG, 3 MY LOOP), o[6] pieces made so far (0: none yet), o[7] playing, o[8] the genre asked (-1
- * EXPLORE, -2 RANDOM, else the index): a static int32_t[9], read at once */
+/* (JIANT EAR) no song generator (GEN, RADIO, RESOUND were JIANT FM's): the page's calls answer "nothing" */
+EXPORT void web_gen(uint32_t genre, uint32_t seed, uint32_t energy, uint32_t form) { (void)genre; (void)seed; (void)energy; (void)form; }
+EXPORT const char *web_gen_last(void) { return ""; }
+EXPORT uint32_t web_gen_count(void) { return 0; }
+EXPORT const char *web_gen_name(uint32_t i) { (void)i; return ""; }
 static int32_t web_gen_o[9];
-EXPORT int32_t *web_gen_info(void)
-{
-    int32_t *o = web_gen_o;
-    web_gen_count_piece();
-    o[0] = grd.on;
-    o[1] = gs.gi < NGENRE ? (int32_t)gs.gi : -1;
-    o[2] = gp.seed;
-    o[3] = grd.mood;
-    o[4] = gp.energy;
-    o[5] = gp.form;
-    o[6] = (int32_t)web_gen_n;
-    o[7] = song.playing || chain_busy();
-    o[8] = web_gen_mode();
-    return o;
-}
-EXPORT const char *web_gen_genre(uint32_t i) { return i < NGENRE ? GENRE[i].name : 0; }
-/* 0 RADIO off / on (arg), 1 the next piece now (a new seed, made at once: playing, it goes on playing; RADIO's count
- * too), 2 GENRE = arg, 3 MOOD = arg (-50..50), 4 PLAY (1) / STOP (0). Run at once (the worklet calls it between blocks); PLAY
- * and STOP take effect on the next block */
-EXPORT void web_gen_cmd(uint32_t cmd, int32_t arg)
-{
-    if (web_gen_qn < 8u) { web_gen_q[web_gen_qn][0] = (int32_t)cmd; web_gen_q[web_gen_qn][1] = arg; web_gen_qn++; }
-    web_gen_run();                                      /* (between blocks, as web_gen: web_gen_info after it says it) */
-}
-static void web_gen_run(void)
-{
-    uint32_t k, n = web_gen_qn;
-    web_gen_qn = 0;
-    for (k = 0; k < n; k++) {
-        int32_t a = web_gen_q[k][1];
-        switch (web_gen_q[k][0]) {
-        case 0: grd.on = (uint8_t)(a != 0); break;
-        case 1:
-            gen_new_seed();
-            gen_wait = 0;                                   /* (playing or RADIO on: it plays; RADIO counts it) */
-            grd.go = (uint8_t)(grd.on || song.playing || chain_busy());
-            gen_go();
-            gsr.thrown = 0;
-            gp.sig = gen_sig();
-            break;
-        case 2: gp.genre = (uint8_t)(a == -1 ? GEN_EXPLORE : a < 0 ? 0u : 1u + (uint32_t)a % NGENRE); break;
-        case 3: grd.mood = (int8_t)(a < -50 ? -50 : a > 50 ? 50 : a); break;
-        case 4:
-            if (a && !song.playing && !transport_busy()) { if (chain_config.count && live.mode) chain_play_ui(); else transport_req = 1; }
-            else if (!a && (song.playing || chain_busy())) transport_req = 2;
-            break;
-        }
-    }
-    web_gen_count_piece();
-}
-
-/* (the owner, on the RADIO: "a song I like but not its sounds") RESOUND: every track's notes, steps, arrangement and
- * song kept, new sounds for all of them at once, each by its role (a bass a bass's, the chords a chord's, the drums a
- * kit), out of GEN's own picker (gen_sound, gen_kit, gen_mix, gen_fxs, gen_evolve) with a seed of its own. A GEN piece
- * (a draft: its roles and its genre known): that genre's sounds (EXPLORE: EXPLORE's); a project of the player's: the roles
- * by what each track plays (gls_role, FROM LOOP's), the genre a seed's among those whose tempo is near the song's. The
- * four parts in proj_slot given the same new sounds (web_rs_part), so the song's next section brings them; nothing
- * loaded, the music plays on; the staged next section dropped (song_poll stages it again). One UNDO point (GLO + G4:
- * the playing part) and, from the page, web_gen_resound_undo: the parts and the music's sounds as they were.
- *   web_gen_resound(seed): seed 0..9999; 0 = done, 1 = nothing to resound (no track with a part), 2 = could not pack.
- *   web_gen_resound_seed(): the last seed applied (0xFFFFFFFF: none, or undone).
- *   web_gen_resound_undo(): 0 = back as it was, 1 = nothing to undo (a new piece since, or none).
- * The emulator's alone: nothing here is in the FM-1's binary. */
-#define WEB_RL_N (RL_TEX + 1u)                          /* (gen's RL_N: ui_layer.c, after it, has its own) */
-static project_store_t web_rs_bk[4];                    /* the parts before the last RESOUND */
-static uint8_t web_rs_ok;
-static uint32_t web_rs_last = 0xFFFFFFFFu, web_rs_sig;
-#define web_rs_role rs_role                             /* (V10.8.54: the roles, the genre and the picking are the
-                                                         * firmware's own, gen.c gen_rs_prep / gen_rs_apply: GLO + A4) */
-/* a stored part's sounds made the new ones (its steps, pattern, mutes kept): every track with a part its engine, preset,
- * sound parameters (not param_kept's), FM6 patch, GAIN, KEY TRK; LEVEL and PAN the new ones where the part had the old
- * ones (a part's own mix kept); the DRUM-X kit where a track plays drums */
-static project_t web_rs_old, web_rs_new;
-static void web_rs_part(project_t *S, const project_t *N, const project_t *O)
-{
-    uint32_t k, i, dr = 0;
-    for (k = 0; k < NTRK; k++) {
-        if (web_rs_role[k] >= WEB_RL_N) continue;
-        dr |= web_rs_role[k] == RL_DRUM;
-        for (i = 0; i < P_COUNT; i++)
-            if (!param_kept(i) || ((i == P_LEVEL || i == P_PAN) && S->t[k].p[i] == O->t[k].p[i])) S->t[k].p[i] = N->t[k].p[i];
-        S->t[k].engine = N->t[k].engine; S->t[k].preset = N->t[k].preset;
-        memcpy(S->fm6[k], N->fm6[k], sizeof S->fm6[k]);
-        S->tgain[k] = N->tgain[k]; S->dnz[NTRK + 1u + k] = N->dnz[NTRK + 1u + k];
-    }
-    if (dr) {
-        memcpy(S->dx, N->dx, sizeof S->dx); memcpy(S->dx_mot, N->dx_mot, sizeof S->dx_mot);
-        S->dx_tone = N->dx_tone; S->dx_hands = N->dx_hands;
-        memcpy(S->dx_snd, N->dx_snd, sizeof S->dx_snd); memcpy(S->dx_lay, N->dx_lay, sizeof S->dx_lay);
-        memcpy(S->dx_fml, N->dx_fml, sizeof S->dx_fml);
-    }
-}
-static void web_rs_parts(const project_t *N, const project_t *O)   /* the four stored parts (an empty one left) */
-{
-    uint32_t s;
-    for (s = 0; s < 4u; s++) {
-        if (!proj_import(&proj_scratch, &proj_slot[s], sizeof proj_slot[s])) continue;
-        web_rs_part(&proj_scratch, N, O);
-        if (proj_pack(&proj_wire, &proj_scratch)) { memcpy(&proj_slot[s], &proj_wire, sizeof proj_slot[s]); live.dirty |= (uint8_t)(1u << s); }
-    }
-    proj_wire_gen++;
-    fm1_irq_off(); sec_stage.ready = 0; snd_held = snd_seen = 0; fm1_irq_on();   /* (the next section staged with the old
-                                                         * sounds: staged again; no sound held as the player's) */
-}
-EXPORT uint32_t web_gen_resound_seed(void) { return web_rs_last; }
-EXPORT uint32_t web_gen_resound(uint32_t seed)
-{
-    if (!bt_hw_seg() || !gen_rs_prep(seed)) return 1;
-    undo_mark();                                        /* (GLO + G4: the part playing as it was) */
-    project_capture(&web_rs_old);
-    memcpy(web_rs_bk, proj_slot, sizeof proj_slot);
-    gen_rs_apply();
-    project_capture(&web_rs_new);
-    web_rs_parts(&web_rs_new, &web_rs_old);
-    web_rs_ok = 1; web_rs_last = rs_seed; web_rs_sig = gp.sig;
-    rs_banner();
-    return 0;
-}
-EXPORT uint32_t web_gen_resound_undo(void)
-{
-    uint32_t k;
-    if (!web_rs_ok || gp.sig != web_rs_sig) return 1;
-    memcpy(proj_slot, web_rs_bk, sizeof proj_slot);
-    live.dirty |= 15u; proj_wire_gen++;
-    for (k = 0; k < NTRK && k < trk_live; k++) {         /* the music playing: each track's sound as it was, it plays on */
-        if (web_rs_role[k] >= WEB_RL_N) continue;
-        sound_put(&web_rs_old, k);
-        trk[k].p[P_LEVEL] = web_rs_old.t[k].p[P_LEVEL]; trk[k].p[P_PAN] = web_rs_old.t[k].p[P_PAN];
-        trk_gain[k] = web_rs_old.tgain[k] > 12u ? 12 : web_rs_old.tgain[k];
-        kt_v[k] = web_rs_old.dnz[NTRK + 1u + k] & 3u;
-    }
-    fm1_irq_off(); sec_stage.ready = 0; snd_held = snd_seen = 0; fm1_irq_on();
-    web_rs_ok = 0; web_rs_last = 0xFFFFFFFFu;
-    ui_message("SOUNDS BACK"); ui.force = 1;
-    return 0;
-}
+EXPORT int32_t *web_gen_info(void) { web_gen_o[1] = -1; web_gen_o[7] = song.playing; return web_gen_o; }
+EXPORT const char *web_gen_genre(uint32_t i) { (void)i; return 0; }
+EXPORT void web_gen_cmd(uint32_t cmd, int32_t arg) { if (cmd == 4u) transport_req = (uint8_t)(arg ? 1u : 2u); }
+static void web_gen_run(void) {}
+EXPORT uint32_t web_gen_resound_seed(void) { return 0xFFFFFFFFu; }
+EXPORT uint32_t web_gen_resound(uint32_t seed) { (void)seed; return 1; }
+EXPORT uint32_t web_gen_resound_undo(void) { return 1; }
 
 /* for the test and the bench (web/emu/emu_test.mjs), a heavy song straight into the tracks (as hostsim's
  * renders set them): T1 FM6 PAD, T2 TRIO (its first preset; PHYS, retired in TONIC, was here), T3 VOICE CHOIR AAH (GRAIN, retired in JIANT, was here), 4-note chords on all 16
  * steps, held; T4 DRUM, kick snare and hats. PLAY is the page's (or the test's) to press */
 EXPORT void web_test_heavy(void)
 {
-    static const uint8_t ENG[3][2] = {{12, 4}, {6, 0}, {5, 0}};   /* (JIANT: VOICE CHOIR where GRAIN was) */
+    static const uint8_t ENG[3][2] = {{ENGI_SAMPLE, 3}, {ENGI_GRAIN, 0}, {ENGI_SAMPLE, 0}};   /* (JIANT EAR) */
     static const uint8_t CH[4][4] = {{48, 55, 60, 64}, {45, 52, 57, 60}, {41, 48, 53, 57}, {43, 50, 55, 59}};
     uint32_t p, i;
     for (p = 0; p < 3u; p++) {
@@ -729,77 +584,32 @@ EXPORT uint32_t web_bk_put(uint32_t id, uint32_t len)   /* the bytes in web_bk_b
 {
     uint8_t *raw = proj_wire_u.raw;
     if (len > sizeof proj_wire_u.raw) return 2;
-    if (id == 0u || (id >= 40u && id < 40u + NSONG * 4u)) {   /* the live music; song s's section k (song 1: the slots) */
-        uint32_t s = (id - 40u) / 4u, k = (id - 40u) % 4u;
+    if (id == 0u) {                                    /* the live music (JIANT EAR: the songs' storage is the firmware's own) */
         if (!len) return 0;
         if (!proj_import(&proj_scratch, raw, (int)len)) return 2;
         proj_bound(&proj_scratch);
-        if (id == 0u) return project_restore_runtime(&proj_scratch) ? 2u : 0u;
-        if (!proj_pack((project_store_t *)raw, &proj_scratch)) return 2;
-        if (!s)                                        /* song 1's sections live in RAM too (the slots) */
-            memcpy(&proj_slot[k], raw, sizeof proj_slot[0]);
-        return st_save(s ? OBJ_SONG1 + (s - 1u) * 4u + k : OBJ_PROJECT0 + k, raw, sizeof(project_store_t)) ? 4u : 0u;
-    }
-    if (id == 10u) {                                   /* the song index: the rows and scenes, into RAM too */
-        if (len != sizeof song_idx || ((const song_index_t *)raw)->magic != SONG_MAGIC) return 2;
-        memcpy(&song_idx, raw, sizeof song_idx);
-        song_idx.cur = 0;
-        chain_config = song_idx.rows[song_cur];        /* (the rows now, as editor_backup.c) */
-        return st_save(OBJ_SONGIDX, raw, len) ? 4u : 0u;
+        return project_restore_runtime(&proj_scratch) ? 2u : 0u;
     }
     if (id == 6u || id == 7u) return !len ? 0u : st_save(OBJ_UPRESET0 + id - 6u, raw, len) ? 4u : 0u;   /* user presets */
-    if (id == 9u) {                                    /* their FM6 patches */
-        if (!len) return 0;
-        if (len != sizeof upf || !upf_valid((const upf_t *)raw)) return 2;
-        memcpy(&upf, raw, sizeof upf);
-        return upf_save() == 2 ? 4u : 0u;
-    }
-    return id == 1u || id == 8u || (id >= 2u && id <= 5u) ? 0u : 1u;   /* (settings, the retired bank, the current song's
-                                                         * sections: the songs' ids carry them) */
+    return 1;
 }
 EXPORT uint32_t web_bk_len(uint32_t id)   /* the object as it is now, into web_bk_buf(): its length, 0 none */
 {
-    uint8_t *raw = proj_wire_u.raw;
     if (id == 0u) {                                    /* the live music, packed as a section is stored */
         project_capture(&proj_scratch);
-        return proj_pack((project_store_t *)raw, &proj_scratch) ? (uint32_t)sizeof(project_store_t) : 0u;
-    }
-    if (id == 10u) {                                   /* the index with this song's rows as they are now (song_flush) */
-        song_idx.rows[song_cur] = chain_config;
-        memcpy(raw, &song_idx, sizeof song_idx);
-        return (uint32_t)sizeof song_idx;
-    }
-    if (id >= 40u && id < 40u + NSONG * 4u) {
-        uint32_t s = (id - 40u) / 4u, k = (id - 40u) % 4u;
-        int n;
-        if (!s) {                                      /* song 1's sections: the RAM slots (as editor_backup.c ids 2..5) */
-            if (!project_used(k)) return 0;
-            memcpy(raw, &proj_slot[k], sizeof proj_slot[0]);
-            return (uint32_t)sizeof proj_slot[0];
-        }
-        n = st_load(OBJ_SONG1 + (s - 1u) * 4u + k, raw, (uint32_t)sizeof proj_wire_u.raw);
-        return n > 0 ? (uint32_t)n : 0u;
+        return proj_pack((project_store_t *)proj_wire_u.raw, &proj_scratch) ? (uint32_t)sizeof(project_store_t) : 0u;
     }
     return 0;
 }
-/* (V10.8.51) Studio's converter: projects of before V10.7 are no longer read by the firmware (proj_import: OLD PROJECT:
- * OPEN IN STUDIO); a build that still reads them (V10.8.50 and before) converts them through these two, without the UI.
- *   web_proj_load(slot, len): the len bytes in web_bk_buf() (a project as a slot stores it, any format this build reads)
- *     into section slot (0..3) of the current song, in RAM and flash, then loaded as LOAD does (project_load: it plays).
- *     0 = done, 2 = not a project, 3 = too old for this build (OPEN IN STUDIO), 4 = flash error.
- *   web_proj_save(): the project playing now, packed in this build's format (FUNC, PROJ_STORE_SIZE bytes) into
- *     web_bk_buf(); its length, 0 = could not be packed. Send those bytes to the FM-1 as a slot (transfer.js). */
+/* Studio's converter: the len bytes in web_bk_buf() (a project) loaded as the live music (slot: unused in EAR);
+ * web_proj_save(): the music playing now, packed, into web_bk_buf() */
 EXPORT uint32_t web_proj_load(uint32_t slot, uint32_t len)
 {
-    uint8_t *raw = proj_wire_u.raw;
-    if (slot > 3u || len > sizeof proj_wire_u.raw) return 2;
-    if (!proj_import(&proj_scratch, raw, (int)len)) return proj_sl_found == 2 || proj_old(raw, (int)len) ? 3u : 2u;
+    (void)slot;
+    if (len > sizeof proj_wire_u.raw) return 2;
+    if (!proj_import(&proj_scratch, proj_wire_u.raw, (int)len)) return 2;
     proj_bound(&proj_scratch);
-    if (!proj_pack((project_store_t *)raw, &proj_scratch)) return 2;
-    memcpy(&proj_slot[slot], raw, sizeof proj_slot[0]);
-    if (st_save(proj_obj(slot), raw, sizeof(project_store_t))) return 4;
-    project_load(slot);
-    return 0;
+    return project_restore_runtime(&proj_scratch) ? 2u : 0u;
 }
 EXPORT uint32_t web_proj_save(void)
 {
