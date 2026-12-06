@@ -1,0 +1,245 @@
+# JIANT EAR — firmware basado en samples para el FM-1
+
+Documento base para arrancar JIANT EAR desde JIANT FM. Todo lo que dice de memoria sale de **compilar la base real**
+(no de estimaciones de memoria): `codex/v66-clean` @ `69068d4` = **V10.8.89 beta** (GLOBAL ENVELOPE), con
+`./build.sh` y el toolchain JieLi, el 2026-12-06.
+
+> Ojo: `main` tiene la fuente vieja (v0.9.18). La base de JIANT FM que se publica está en `codex/v66-clean`.
+> JIANT EAR tiene que salir de ahí (`git switch -c ear/base origin/codex/v66-clean`).
+
+---
+
+## 1. La idea en una línea
+
+Un FM-1 que **escucha**: graba por la entrada USB que ya existe (IN+OUT desde la compu o el teléfono, o una
+interfaz en HOST), graba su propio main out y sus pistas, y todo lo que suena son samples: **DRUM-S**, **GRAIN**,
+**SAMPLER** y la entrada externa procesada y re-sampleada adentro del FM-1.
+
+## 2. Lo que la base ya trae (y se reutiliza)
+
+| Pieza | Dónde | Para EAR |
+| --- | --- | --- |
+| Entrada USB IN+OUT (UAC1 estéreo 16 bit, 44.1/48 kHz) | `usb.c` `uac_in_fill`, ring `ui_ring` | fuente de grabación |
+| Interfaz de audio USB en HOST (UM2, UCA, OP-Z a 48k) | `usb_host.c`, `uh_aud_on` | fuente de grabación |
+| Motor INPUT (IN1/IN2/1+2/STEREO, GATE, BITS, RATE, KEYS, RING) | `eng_input.c` | motor 4 (procesamiento externo) |
+| MOD SRC FOLLOW (envolvente de la entrada) | `mod.c MS_FOLLOW` | modulación por la entrada |
+| Stems por USB (las 6 pistas + FX aparte) | `usb.c` STEMS | fuentes de resampleo T1..T6 |
+| DRUM-X (8 carriles sintetizados, A/B + MORPH, X-MOD) | `eng_drum.c`, `drumx_voice.c` | cuerpo sintético de DRUM-S |
+| SLICER STUT (graba 371 ms del bus y repite) | `slicer.c`, `sl_buf` 32 KB | se fusiona con el buffer de EAR |
+| Secuenciador 64 pasos, componentes, songs, perform, FX | todo | se mantiene igual |
+| **Implementación de referencia de los 3 motores de sample** (float, CPU grande) | `smp_slots.c`, `eng_sample.c`, `eng_grain.c`, `drum_smp.c` (rama `main`, `FELUCCA_HOST_POWER`, usados por el plugin JUCE y el MPC) | se portan a punto fijo para el FM-1 |
+
+Esto último es clave: **los parámetros, modos y comportamiento de SAMPLE, GRAIN y la capa de samples de DRUM-X ya
+están diseñados y probados** en los ports (`ports/juce-plugin`, `ports/mpc-sample`). EAR no los inventa: los
+baja al FM-1 (enteros/Q15, buffers chicos, lectura de flash).
+
+## 3. Memoria hoy (V10.8.89, medida)
+
+Salida de `tools/build.py` de la base:
+
+| Región | Usado | Total | Libre |
+| --- | ---: | ---: | ---: |
+| App (flash, XIP) | 576 128 B | 584 336 B | **8 208 B** |
+| RAM principal `.data+.bss` | 97 948 B | 98 304 B | **356 B** |
+| POOL (buffers grandes) | 294 376 B | — | **8 192 B** (el mínimo que exige el build) |
+| LOWBUF | 32 668 B | 32 768 B | 100 B |
+| Código en RAM | 39 332 B | 42 496 B | 3 164 B |
+| Segmento 2 de código (flash 0xC8000) | 32 688 B | 32 768 B | 80 B |
+| Segmento Bluetooth (flash 0xEA000) | 73 692 B | 73 728 B | 36 B |
+
+**JIANT FM está lleno.** EAR no entra encima de FM: tiene que **sacar motores de síntesis** para hacer lugar.
+
+Lo más grande del POOL hoy: canvas de gráficos `cv_px` 72 000 B · línea de delay 65 536 B · reverb CLOUD/SHIMMER
+32 768 B · SLICER `sl_buf` 32 768 B · `proj_scratch` 13 020 B · `comb_buf` (STRING/WAVE) 12 288 B · combs de reverb
+10 240 B · ring USB 8 192 B · tabla del resampler USB 7 680 B.
+
+## 4. Los 64 KB extra
+
+Son **los 64 KiB de flash `0xC8000..0xD7FFF` (`FL_SAMPLES`)**, reservados desde V10.6p para *"el banco de samples
+de la batería"* (los sectores de las songs 7 y 8). Nunca se llegaron a usar para samples:
+
+- `0xC8000..0xCFFFF` (32 KB): hoy es el **segundo segmento de código** (`seg2.c`, 38 funciones frías de la UI).
+- `0xD0000..0xD7FFF` (32 KB): hoy son las **wavetables de usuario** del motor WAVE (`editor_wt.c`, `OBJ_WTDIR`).
+
+En EAR se recuperan los dos: WAVE no está, y esas 32 KB de código vuelven a la app (hay lugar al sacar motores,
+ver §6). Resultado: **un banco de samples de 64 KB, exacto, alineado a 16 sectores**, que ya está fuera de los
+objetos de proyecto (`storage.c` lo tiene asegurado con `_Static_assert`).
+
+Se **leen en el lugar** por la ventana XIP plana (como hacía el SAMPLE viejo con sus 123 KB): reproducir desde
+flash no gasta RAM.
+
+## 5. Espacio para samples
+
+### 5.1 Flash (samples guardados)
+
+| Escenario | Qué se libera | Bytes |
+| --- | --- | ---: |
+| **A. Base** | el banco de 64 KB | 65 536 |
+| **B. Recomendado** | A + las songs 2..6 (`0xA0000..0xC7FFF`): EAR guarda **1 song** (sus 4 secciones son los 4 slots de proyecto) | 229 376 |
+| **C. Máximo** | B + segmento Bluetooth (`0xEA000..0xFBFFF`, se pierde BLE MIDI / SWARM / AIR) | 303 104 |
+
+Segundos de audio **mono** (estéreo: la mitad):
+
+| Formato | B/s | A · 64 KB | B · 224 KB | C · 296 KB |
+| --- | ---: | ---: | ---: | ---: |
+| PCM 16 bit · 44.1 kHz | 88 200 | 0.74 s | 2.6 s | 3.4 s |
+| PCM 16 bit · 22.05 kHz | 44 100 | 1.5 s | 5.2 s | 6.9 s |
+| **IMA-ADPCM 4 bit · 44.1 kHz** | 22 050 | **3.0 s** | **10.4 s** | **13.7 s** |
+| IMA-ADPCM 4 bit · 22.05 kHz | 11 025 | 5.9 s | 20.8 s | 27.5 s |
+
+Propuesta: **ADPCM 4 bit por bloques de 256 muestras** (cada bloque lleva su predictor y su índice, 4 bytes →
++1.6 %). Decodificar cuesta unas pocas instrucciones por muestra y cada bloque se puede abrir suelto, así que hay
+acceso aleatorio para slices y granos. Para golpes cortos (kicks, hats), PCM 16 bit a 44.1 kHz es opción por slot.
+
+Con el escenario B y ADPCM 44.1 kHz: **10 s de samples guardados** = un kit de 8 golpes de ~0.4 s + 6 s para loops,
+texturas y GRAIN.
+
+### 5.2 RAM (grabar, resamplear, granular en vivo)
+
+Grabar **no puede ir directo a flash**: borrar un sector tarda decenas de ms con las interrupciones apagadas y el
+audio en silencio (`storage_hw.c st_erase → audio_silence`). Entonces EAR graba en una **ARENA de RAM** y después
+**guarda** a flash como se guarda un proyecto (un silencio corto, a pedido: ~1 s para 64 KB).
+
+De dónde sale la arena (POOL):
+
+| Fuente | Bytes |
+| --- | ---: |
+| `sl_buf` del SLICER (se fusiona: el SLICER la pide prestada, como ya hace `perform.c`) | 32 768 |
+| `comb_buf` (STRING y WAVE no están) | 12 288 |
+| `upf` (patches FM6 de usuario) | 3 728 |
+| líricas/SING (`lyb_ph`, `lyc`, `lyb_at`, `lyr_txt`) | 4 366 |
+| **Arena básica** | **~48 KB** |
+| canvas `cv_px` de 240×150 a 240×80 (la UI de EAR es de forma de onda, no necesita 150 filas) | +33 600 → **~80 KB** |
+| modo "FX CORTO": la línea de delay de 64 KB a 32 KB (tiempos máximos a la mitad) | +32 768 → **~112 KB** |
+
+| Arena | PCM 44.1k | PCM 22.05k | ADPCM 44.1k | ADPCM 22.05k |
+| --- | ---: | ---: | ---: | ---: |
+| 48 KB | 0.56 s | 1.1 s | 2.2 s | 4.5 s |
+| **80 KB** | 0.93 s | 1.9 s | **3.7 s** | 7.4 s |
+| 112 KB | 1.3 s | 2.6 s | 5.2 s | 10.4 s |
+
+RAM principal: al sacar FM6, WHEEL, FORMANT/SING (`fm6_note` 6.5 KB, `drw_v`+`drw_t` 5.1 KB, `fm6_eff`,
+`fm6_bus_c`, `fm6_patch`, `fm6_own`, `form_st`, `sing`...) quedan **~17 KB** para el estado de EAR (tabla de slots,
+voces de sampler, nubes de granos, carriles de DRUM-S).
+
+### 5.3 Flash de código
+
+Sacar ANALOG, WEST, STRING, ADD, PHASE, WHEEL, LOFI, ANIMAL, WAVE (+tablas), FM6 (+editor, banco), FORMANT/SING,
+CLAY libera **~90 KB como mínimo** (lo que se puede atribuir por símbolo; las tablas de presets dan más). Contra eso:
+
+| EAR necesita | aprox. |
+| --- | ---: |
+| las 32 KB de `seg2` que vuelven a la app | 32 KB |
+| SAMPLER + GRAIN + DRUM-S + slots/arena/ADPCM/grabador | ~25 KB |
+| UI: forma de onda, recorte, slices, browser de slots | ~15–20 KB |
+| **Total** | **~75 KB** |
+
+Entra, con margen. El GENERADOR (~43 KB) se puede quedar (genera patrones para DRUM-S) o salir si hace falta lugar.
+
+## 6. Qué se queda y qué sale
+
+**Se queda:** secuenciador, songs (1 con 4 secciones en el escenario B), perform, SLICER, FX (delay, reverbs,
+chorus, DIST, filtros), matriz de modulación, MIDI USB/TRS, USB audio (IN+OUT, STEMS, HOST), INPUT, DRUM-X (como
+cuerpo de DRUM-S), NOISE (barato, útil para resamplear), editor/Studio, actualizaciones.
+
+**Sale:** ANALOG, WEST, STRING, ADD, PHASE, WHEEL, LOFI, ANIMAL, WAVE, FM6, FORMANT/SING, CLAY. Un proyecto de JIANT
+FM que use uno de esos motores carga en EAR con ese track en SAMPLER vacío (mismo mecanismo que `eng_gone`).
+
+## 7. Los cuatro motores
+
+### 7.1 DRUM-S — batería de samples (resample, feedback, morph, kit)
+
+Base: `drum_smp.c` (la capa de samples de DRUM-X de los ports) + DRUM-X.
+
+- **Kit**: 8 carriles (KICK SNARE CLAP HAT CL HAT OP TOM RIM BELL), cada uno un slot o un slice de un slot. MAP:
+  SLOTS / LANES (un slot cortado en 8) / KEYS (cortado en 16, mapa GM).
+- **MORPH** sintético ↔ sample por carril (SMORPH) y modos BLEND: XFADE, S>B (transitorio sintético sobre cuerpo
+  sampleado), B>S, FOLW (el sample sigue la envolvente del sintetizador), RING. Además **A/B de samples**: cada
+  carril con dos samples y MORPH entre ellos (como las dos patches de DRUM-X).
+- **RESAMPLE**: "convertir DRUM-X en una batería a samples". RENDER KIT renderiza cada carril sintetizado (con su
+  MORPH, X-MOD, FOLD, DRV) a un sample en la arena; el kit queda 100 % sampleado y se guarda en el banco. También
+  resamplear el bus de la batería con sus FX.
+- **FEEDBACK**: un comb afinado a la nota dentro del carril (FEEDBK/TONE, como SAMPLE) y **DESTROY**: la salida del
+  carril vuelve a escribir sobre la copia de trabajo en la arena (cada golpe lo gasta; el original en flash no se
+  toca).
+- Velocity layer (slot + 8 con velocidad ≥ 100), choke de hats, CHANCE, ratchets y TOUCH del secuenciador como hoy.
+
+### 7.2 GRAIN — síntesis granular completa
+
+Base: `eng_grain.c`.
+
+- Fuente: un slot, **IN** (la entrada USB en vivo) o **MST** (el main out: delay granular y freeze de lo que suena),
+  sobre un ring vivo en la arena.
+- POS, SCAN (bipolar), SIZE 5–500 ms, DENSITY 1–200/s, SPRAY, SPREAD (detune aleatorio, QUANT oct/5ª), REVERSE.
+- **Recorridos** (TRAVEL): FWD, REV, PING, RAND, STRETCH (time-stretch con la altura de la tecla), FREEZE, KEY (la
+  nota elige el lugar), REGION.
+- **Estéreo**: WIDTH (paneo por grano), y modulación estéreo: LFO/ENV/matriz sobre POS, SIZE, DENSITY, WIDTH; un
+  modo que desfasa la modulación entre L y R.
+- FEEDBACK con SHIMMER (+OCT, +5TH, −OCT, +2OCT) y DAMP; ventanas HANN, TRI, FLAT, PERC, SWELL.
+- Límites del FM-1: **una nube por track, 24–32 granos compartidos** entre sus voces (el port tiene 48 por voz,
+  impagable acá); los granos leen **de RAM** (ver §8); la línea de feedback de 0.5 s a 22 kHz se comparte con la
+  arena.
+
+### 7.3 SAMPLER — teclas, estados y resample del main out
+
+Base: `eng_sample.c`.
+
+- Teclas: cromático desde C4 (TUNE ±24) o **un slice por tecla** (SLICES 2..64), o un slot por tecla.
+- Modos ONE, GATE, LOOP, PING, REV, SLICE, SCRUB, TAPE; TRIG NORM, CHOKE, RATCH, RAND, ROUND (round robin), VEL,
+  LEGATO, CHANCE.
+- **REC**: OFF / IN / MST / T1..T6 × 1, 2, 4, 8 compases o H (hasta soltar). Armado, graba desde el compás
+  siguiente a la arena y el slot pasa a tocar eso. **Resample del main out** = REC MST.
+- **Estados**: un STATE guarda los parámetros de los 6 tracks + qué slot/región toca cada uno (no el audio: el audio
+  va al banco). 8 estados por proyecto, recall en las teclas en PERFORM (cuantizado al compás), y se guardan con el
+  proyecto.
+
+### 7.4 EXT — procesamiento externo y resampleo dentro del FM-1
+
+Base: INPUT (`eng_input.c`), que ya existe.
+
+- La entrada USB pasa por la cadena completa del track (FILTER, DIST, sends, matriz, SLICER) y por los FX.
+- **RESAMPLE IN**: REC desde la entrada **procesada** (post track) o cruda, al compás, a un slot → ese slot se toca
+  en SAMPLER, GRAIN o como carril de DRUM-S.
+- Loop de resampleo: tocar un slot por EXT/FX y volver a grabarlo encima (con DESTROY/feedback) — la "degradación"
+  como herramienta.
+- FOLLOW como fuente de modulación (ya existe): la entrada mueve el granulador o el MORPH de la batería.
+
+## 8. Restricciones del hardware que definen el diseño
+
+1. **Escribir flash silencia el audio.** Grabación siempre a RAM; GUARDAR a flash es una acción explícita (como
+   guardar un proyecto), con un silencio corto. El banco usa sectores A/B o un directorio con registro de commit, como
+   los objetos de `storage.c`, para que un corte de luz no rompa los samples.
+2. **La flash se lee por la misma caché que el código (XIP).** Una voz de sampler leyendo en orden está bien; 32
+   granos saltando por la flash ensucian la caché de instrucciones y la CPU de todo el sonido sube. Por eso GRAIN lee
+   de RAM: copia la región del slot a la arena al elegirlo (o usa el ring vivo).
+3. **El POOL tiene que conservar 8 KB libres** (`tools/build.py` falla si no). La arena se dimensiona para eso.
+4. **Resampleo de USB a 48 kHz** ya lo hace el segundo núcleo (`uac_rs_run`); la arena graba a 44.1 kHz siempre.
+5. **Desgaste de flash**: 100 000 borrados por sector; guardar a pedido (nunca autoguardado del audio) lo deja lejos.
+
+## 9. Transferir samples desde la compu
+
+Además de grabar por USB audio, se puede subir WAV desde JIANT Studio por el mismo canal de SysEx que usa el editor
+(el protocolo de transferencia ya existe para proyectos y wavetables: `editor_wt.c`, `web/emu/transfer.js`). Studio
+convierte a ADPCM/22 kHz/mono en el navegador. Es lento (~unos KB/s) pero sirve para kits.
+
+## 10. Plan de trabajo
+
+1. **Rama `ear/base`** desde `codex/v66-clean`. Identidad nueva (nombre, versión `EAR 0.1`, splash). Compila igual.
+2. **Hacer lugar**: sacar los motores de §6, volver `seg2` a la app, quitar WAVE y sus wavetables, songs 2..6 fuera.
+   Golden y CPU tests reescritos para lo que queda. Medir de nuevo.
+3. **Banco y arena**: `ear_bank.c` (directorio de slots en flash `0xC8000..`, ADPCM, guardado A/B), `ear_arena.c`
+   (RAM, grabador, ring vivo). Tests de host contra la NOR simulada (como `storage_test.c`).
+4. **SAMPLER** portado a punto fijo + REC (IN, MST, T1..T6) + estados.
+5. **DRUM-S**: capa de samples + RENDER KIT + A/B MORPH + FEEDBACK/DESTROY.
+6. **GRAIN** con nube compartida, recorridos y estéreo.
+7. **EXT**: RESAMPLE IN y el loop de degradación.
+8. UI de forma de onda (canvas 240×80), emulador web (`web/emu`) con la arena y un banco simulado, Studio para subir
+   samples.
+
+## 11. Números para recordar
+
+- **64 KB** propios de samples en flash (`0xC8000`), **224 KB** si EAR guarda una sola song, **296 KB** sin Bluetooth.
+- En ADPCM 44.1 kHz mono: **3 s / 10.4 s / 13.7 s**.
+- Arena de RAM para grabar: **48 KB** sin tocar la UI, **~80 KB** con el canvas reducido (≈ 3.7 s ADPCM 44.1 kHz),
+  **~112 KB** con el delay corto.
+- Flash de código: se liberan **≥ 90 KB**, EAR usa **~75 KB**.
