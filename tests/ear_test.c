@@ -822,6 +822,7 @@ static void test_ebank(void)
 
 /* (beta 3) a note of engine e's preset named pn, dry, into o (left, /32768): set (id, value pairs) over it, off at off_blk */
 #define B3N (FS * 3u / 4u)
+static int16_t b3_rtype;                                /* (test_reverb) G_RTYPE set after tracks_init */
 static void b3_note(uint32_t e, const char *pn, const int16_t (*set)[2], uint32_t ns, uint8_t note, uint32_t off_blk,
                     double *o)
 {
@@ -838,6 +839,7 @@ static void b3_note(uint32_t e, const char *pn, const int16_t (*set)[2], uint32_
         trk[0].p[P_DIST + i] = 0;
     for (i = 0; i < ns; i++)
         trk[0].p[set[i][0]] = set[i][1];
+    song.g[G_RTYPE] = b3_rtype;
     for (b = 0; n < B3N; b++) {
         if (b == 0)
             trk_note_on(&trk[0], note, 110);
@@ -909,6 +911,24 @@ static double b3_centroid(const double *a, double from, double to)
         den += p;
     }
     return num / (den + 1e-30);
+}
+
+/* (JIANT EAR) the reverb, ROOM alone: a hit sent to it rings on after it (an old project's SPRING / CLOUD: ROOM too) */
+static void test_reverb(void)
+{
+    static double dry[B3N], wet[B3N], old[B3N];
+    const int16_t sd[2][2] = {{P_REV, 0}, {P_REV, 100}};
+    char what[160];
+    double ld, lw, lo;
+    b3_note(ENGI_SAMPLE, "KEYS", sd[0], 1, 60, 2, dry);
+    b3_note(ENGI_SAMPLE, "KEYS", sd[1], 1, 60, 2, wet);
+    b3_rtype = 4;                                       /* (CLOUD, as an old project would hold it, past the knob: the
+                                                         * audio plays ROOM) */
+    b3_note(ENGI_SAMPLE, "KEYS", sd[1], 1, 60, 2, old);
+    b3_rtype = 0;
+    ld = b2_lvl(dry, 0.6, 0.74); lw = b2_lvl(wet, 0.6, 0.74); lo = b2_lvl(old, 0.6, 0.74);
+    snprintf(what, sizeof what, "REVERB ROOM: the tail after the hit (%.5f dry, %.5f sent; TYPE 4 %.5f)", ld, lw, lo);
+    check(what, lw > ld * 4 + 1e-4 && fabs(lo - lw) < lw * 0.05 + 1e-6);
 }
 static void test_osc(void)
 {
@@ -1001,6 +1021,7 @@ int main(int argc, char **argv)
     test_shape();
     test_shape2();
     test_osc();
+    test_reverb();
     test_ebank();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));

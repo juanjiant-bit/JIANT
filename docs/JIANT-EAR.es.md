@@ -576,6 +576,28 @@ Sin parámetros nuevos de pista: PLAY, FORMANT y XFADE reusan slots de extras (E
 
 **Sigue:** SHAPE/TEXTURE en SAMPLER y GRAIN, y GRAIN morph entre dos slots. Ambos necesitan que elijas qué alivianar.
 
+## 0.8 Lugar sin sacar workflow: lo heredado de JIANT FM (2026-12-06)
+
+EUCLID (con su generador de melodías), FUGUE y SCENE quedan como estaban. El lugar sale de lo que EAR arrastraba de FM.
+
+- **Editor web a la memoria del Bluetooth:** el código frío del editor (lo que antes iba al segundo segmento, apagado en
+  EAR) vive en la zona de flash del Bluetooth, detrás del mismo chequeo `bt_hw_seg()`. El build sigue verificando que
+  solo se llame detrás de ese chequeo (`tools/build.py c2_check`, entre `_c2bt_start` y `_c2bt_end`). 8 KB de imagen.
+- **RAM que no se usaba (7 KB):** el envío por bus de DRUM-X en `dx_core`, el estado de voz completo de la entrada THRU
+  de EXT (ahora solo TONE/DESTROY, `ear_td_t`) y los granos de GRAIN reservados para 8 voces (usa 4).
+- **Bug:** las rutas a CUT (matriz, LIFE, capa de FX) no hacían nada en SAMPLER. Ahora van al FILTER de la pista en los
+  cuatro motores.
+- **Reverb: queda ROOM.** Salen SPRING, SHIMMER, RESO y CLOUD. Un proyecto viejo con cualquiera de ellas carga y suena
+  con ROOM; si PRE/DAMP tenían AIR, PITCH o FOLLOW, vuelven a los valores de ROOM. LOAD ECO, que usaba SPRING, ahora usa
+  ROOM. Se liberan 16 KB del pool (la línea de CLOUD).
+
+| | antes (beta 3a) | ahora |
+|---|---:|---:|
+| Imagen libre | 4.3 KB | 20.6 KB |
+| RAM principal libre | 1.7 KB | 9.3 KB |
+| Pool sobrante | 8.6 KB | 26.6 KB |
+| Código en RAM libre | 4.6 KB | 7.7 KB |
+
 ## 1. La idea en una línea
 
 Un FM-1 que **escucha**: graba por la entrada USB que ya existe (IN+OUT desde la compu o el teléfono, o una
