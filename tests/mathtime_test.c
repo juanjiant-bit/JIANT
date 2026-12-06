@@ -25,6 +25,26 @@
 #include "ui_test.c"
 #ifndef MT_GEN
 #include "mathtime_old.h"
+/* (tailfix) the renders' last bit: dsp.c voice_amp one truncation, not two (as JIANT FM V10.8.88). The renders of
+ * mathtime_old.h's v1.1b10 sounds now differ from v1.1b10's by at most 2 LSB (rms 0.6 LSB, -101 dBFS; the mean +0.36:
+ * the double truncation's bias down gone), so their hashes are these; mathtime_old.h's (generated, not edited) the
+ * renders before it */
+static const uint32_t MT_G4_TF[MT_NPRE] = {
+    0x2CE610EFu, 0x8CEA396Bu, 0x94A4DAE8u, 0x2849C84Au, 0x294B4A16u, 0xA84E27E9u, 0xA092DD89u, 0x9C7442E1u,
+    0x3881C6D5u, 0x727E940Du, 0x5D8804DFu, 0xB92F3719u};
+static const uint32_t MT_G4M_TF[MT_NPRE] = {
+    0x6DD77A10u, 0x32B7A1BBu, 0x5F22C15Eu, 0x27C12AFEu, 0xE8ED5C35u, 0x37FA1214u, 0x2A998DBEu, 0x10C6EFD2u,
+    0x0987F556u, 0x727E940Du, 0x136E58FCu, 0x75FB0253u};
+static const uint32_t MT_C4_TF[MT_NPRE] = {
+    0x1D1F3C97u, 0xEF2CB7D9u, 0xAA6CE912u, 0xF89E0E22u, 0x046A0C34u, 0xF3C36045u, 0x21B6A8EBu, 0x17FA8949u,
+    0xE58D2FA6u, 0xAB1E3779u, 0x6B1694C0u, 0xF5C4D8B6u};
+static const uint32_t MT_PROJ_H_TF[6] = {0xBB563E7Cu, 0xA8F38B9Au, 0xC5F5BF81u, 0xF6F727D9u, 0x0CC4E271u, 0x3B1A8EAEu};
+static const uint32_t MT_UP_H_TF[2] = {0x59A8AC29u, 0xB4E98958u};
+#define MT_G4 MT_G4_TF
+#define MT_G4M MT_G4M_TF
+#define MT_C4 MT_C4_TF
+#define MT_PROJ_H MT_PROJ_H_TF
+#define MT_UP_H MT_UP_H_TF
 #endif
 
 static int fails;

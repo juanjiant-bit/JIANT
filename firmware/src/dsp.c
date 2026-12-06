@@ -132,10 +132,27 @@ static inline int32_t amp_at(const vmod_t *m, uint32_t i)
 }
 
 /* a voice's sample s (Q15) at the amplitude ramp's sample i, scaled to the voice level (VOICE_FS);
- * engines whose signal peaks near half scale add it << 1 */
+ * engines whose signal peaks near half scale add it << 1. (tailfix, as JIANT FM V10.8.88: the bitcrushed tail) One
+ * truncation, not two: the product s x amp (< 2^31, as mulq15's was) >> 9, then x VOICE_FS / 64 (375) >> 15, the same
+ * instructions (mulq15 twice dropped its 15 low bits in the middle: a second error ~0.7 LSB, the tail ~2 dB grainier) */
+#if VOICE_FS % 64
+#error "voice_amp: VOICE_FS / 64 must be whole"
+#endif
 static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i)
 {
-    return mulq15(mulq15(s, amp_at(m, i)), VOICE_FS);
+    return (((s * amp_at(m, i)) >> 9) * (VOICE_FS >> 6)) >> 15;
+}
+/* (tailfix) hal/fm1_cc.h's fm1_pad2 where it is included (the device), nothing on the hosts: a pinned function kept at
+ * its recorded size (tools/audio_layout.txt), out of its loops */
+#ifdef FM1_INLINE
+#define DSP_PAD2() fm1_pad2()
+#else
+#define DSP_PAD2() ((void)0)
+#endif
+/* (tailfix, as JIANT FM V10.8.88) voice_amp(s, m, i) << 1 with its low bit: x 2 in the last shift (DRUM-W's hits) */
+static inline int32_t voice_amp2(int32_t s, const vmod_t *m, uint32_t i)
+{
+    return (((s * amp_at(m, i)) >> 9) * (VOICE_FS >> 6)) >> 14;
 }
 
 /* linear up to k, then a soft knee: only the peaks above k saturate (|y| - k must stay < 2^30) */

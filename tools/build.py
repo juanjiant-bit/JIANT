@@ -210,6 +210,7 @@ HOT_FNS = ("mix_block", "mix_part_m0", "fx_run0",
            # (BYTE 0.16, CPU) the master chain, a block a call (master_run; was master_out, a sample a call): one copy,
            # called from mix_block and perf_master (inlined in both, RAMTEXT overflowed by 672 B)
            "master_run",
+           "dac_block",                 # (tailfix) the DAC's 24-bit words with the master's Q17 (audio.c's loop was it)
            # (devcpu) the small helpers the audio runs every block, each nearly whole (a cache line of the flash, ~1 us
            # on the FM-1, for every 32 bytes it runs: what the device's time goes by, not the instructions), and the
            # parts' per-block code: the buses' (the chorus's LFO, the delay's wow, glide, tone), the matrix's, a part's

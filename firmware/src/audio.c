@@ -60,10 +60,8 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
     for (i = 1; i < n; i += 2u)                         /* the HOME scope: the music, before the click */
         scope_buf[scope_w++ & (SCOPE_N - 1u)] = (int16_t)out[2u * i];
     click_render(out, n);                               /* the metronome (click.c): the DAC only, not USB */
-    for (i = 0; i < n; i++) {
-        out[2u * i] *= 1 << OUT_SHIFT;
-        out[2u * i + 1u] *= 1 << OUT_SHIFT;
-    }
+    dac_block(out, n);                                  /* (tailfix) the 24-bit words (fx.c: in RAM, its loop was here) */
+    DSP_PAD2();                                         /* (fm1_alnk0_irq at its recorded size, tools/audio_layout.txt) */
 }
 
 /* Overload, the last resort: a half that came late (the DMA moved on while it rendered: a click) fades one voice over

@@ -888,7 +888,8 @@ static __attribute__((noinline)) void wave_fpart(track_t *t, voice_t *v, int32_t
             }
             out[i] += voice_amp(soft_knee(s >> 1, 16000) << 1, m, i + o0);
             if (dl && x < CTL) {                     /* (WIDTH: what each side gives up, as IMAGE's) */
-                int32_t a = amp_at(m, i + o0), l = mulq15(mulq15(sl[i], a), VOICE_FS), r = mulq15(mulq15(sr[i], a), VOICE_FS);
+                int32_t a = amp_at(m, i + o0), l = (((sl[i] * a) >> 9) * (VOICE_FS >> 6)) >> 15,
+                        r = (((sr[i] * a) >> 9) * (VOICE_FS >> 6)) >> 15;   /* (tailfix: one truncation, as voice_amp) */
                 dl[x] += l, dr[x] += r;
                 if (hs) dl[x + 1u] += l, dr[x + 1u] += r;
             }

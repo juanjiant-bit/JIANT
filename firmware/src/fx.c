@@ -603,7 +603,7 @@ static inline __attribute__((always_inline)) int ott_on(uint32_t ti) { return ot
 /* master: peak limiter in front of the soft clipper. Fast attack (~0.1 ms),
  * ~150 ms release, threshold where tanh is still nearly linear, so chords
  * get quieter instead of crushed. */
-#define LIM_T 18000
+#define LIM_T 72000                     /* (tailfix, the tail: in the master's Q17; 18000 at Q15) */
 static int32_t lim_env = LIM_T;
 /* (JIANT) CLIP (G_CLIP 0..100): the mix driven x1 .. x4 into the soft clip ahead of the limiter, its level kept near
  * -4 dBFS (as DRUM's DRV); 0: out of the chain. Set each block (master_begin) */
@@ -611,6 +611,11 @@ static int32_t clip_g, clip_mk;
 /* the mix (dry + wet, before the MASTER knob: the same saturation at any volume) through CLIP, in place; wet
  * cleared (it is in the mix now). Its own loop, only while CLIP is on: the ISR's master loop stays as it was */
 static int32_t mix_l[CTL], mix_r[CTL], wet[CTL];
+/* (tailfix, as JIANT FM V10.8.87) what the DAC gets past out's Q15: the master's Q17 minus out's, x 32 (the 24-bit
+ * words: audio.c adds it to out << 7), in mix_l / mix_r once the master has read them (master_run; the next block's
+ * start zeroes them). 0 with USB LEVEL FIXED (MASTER after the master: usb_fixed_dac on out's Q15, as before) */
+#define dac_l mix_l
+#define dac_r mix_r
 /* (JIANT 0.6.75) the buses run a block behind, on the second core when there is one (mix_block): what they give, kept
  * apart until the next block's mix takes it: their sides (the chorus's, the delay's, the reverbs' WIDE: left and right
  * as they were added to mix_l / mix_r), their return; the sends they work on (the block before's); their scratch */
@@ -1117,6 +1122,18 @@ static inline int32_t spk_bass(int32_t m)
     return sb_hl * 3;
 }
 
+/* (tailfix, as JIANT FM V10.8.85 / V10.8.87; the owner's FM: "a tail extremely bitcrushed but faint, down to the
+ * silence") the soft clip on the master's Q17: dsp.c softclip's curve, its step's ten bits interpolated whole, out in
+ * Q17 too (the DAC takes 24 bits); the top a clamp (the table's last step's top, T[256] x 4 at most) */
+static inline int32_t softclip17(int32_t x)
+{
+    int32_t a = x < 0 ? -x : x, i, y, s = x >> 31;
+    if (a > 262143)
+        a = 262143;
+    i = a >> 10;
+    y = TANH_Q15[i] * 4 + (((TANH_Q15[i + 1] - TANH_Q15[i]) * (a & 1023)) >> 8);
+    return (y ^ s) - s;
+}
 /* (byte-cpu-light) the master's chain over a block: its state in registers the block through (was a call a sample,
  * every state loaded and stored each time; fx_lowcut, volatile, read once), the same arithmetic. pre: the level from
  * mix_l / mix_r + wet x mg (mix_block), else mix_l / mix_r as they are (perf_master) */
@@ -1124,26 +1141,29 @@ static __attribute__((noinline)) void master_run(int32_t *out, uint32_t n, int32
 {
     uint32_t i, lc = fx_lowcut, sh = lc == 2u ? 5u : 6u;
     int32_t dl = dc_l, dr = dc_r, el = dce_l, er = dce_r, lv = lev_cur, ldg = lev_dg, le = lim_env;
+    mg >>= 2;                                           /* (tailfix: Q10, the mix's two low bits kept: no >> 2 before it) */
     for (i = 0; i < n; i++) {
         int32_t l, r, al, ar, a, e, d;
-        if (pre) {
-            l = (((mix_l[i] + wet[i]) >> 2) * mg) >> 10;
-            r = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
+        if (pre) {                                      /* (tailfix) the chain in Q17 from the MASTER level on (was Q15:
+                                                         * the mix's >> 2 and the Q15 between, the tail in steps of 4) */
+            l = ((mix_l[i] + wet[i]) * mg) >> 8;
+            r = ((mix_r[i] + wet[i]) * mg) >> 8;
         } else {
-            l = mix_l[i];
-            r = mix_r[i];
+            l = mix_l[i] * 4;                           /* (perf_master: the FX layer's effects at Q15) */
+            r = mix_r[i] * 4;
         }
-        e = (l << 6) - dl + el; d = e >> 12; el = e - (d << 12); dl += d; l -= (dl + 32) >> 6;   /* dc_block */
-        e = (r << 6) - dr + er; d = e >> 12; er = e - (d << 12); dr += d; r -= (dr + 32) >> 6;
+        e = (l << 6) - dl + el; d = e >> 12; el = e - (d << 12); dl += d; l -= dl >> 6;   /* dc_block (tailfix: on Q17, */
+        e = (r << 6) - dr + er; d = e >> 12; er = e - (d << 12); dr += d; r -= dr >> 6;   /* its 1/4 LSB of Q15 unrounded) */
         if (lc) {                                       /* two one-pole high-passes, error feedback as dc_block (the */
-            int32_t b = lc == 2u ? spk_bass((l + r) >> 1) : 0;   /* rounded step stopped at |x - lc| < 32: an offset) */
+            int32_t b = lc == 2u ? spk_bass((l + r) >> 3) * 4 : 0;   /* rounded step stopped at |x - lc| < 32: an offset;
+                                                         * BASS+ at Q15) */
             l = lowcut1(l, &lc_l1, &lce[0], sh);
             l = lowcut1(l, &lc_l2, &lce[1], sh) + b;
             r = lowcut1(r, &lc_r1, &lce[2], sh);
             r = lowcut1(r, &lc_r2, &lce[3], sh) + b;
         }
-        l = (clamp(l, -262143, 262143) * (lv >> 4)) >> 11;   /* (JIANT 0.5) the leveler's gain (lev_block) */
-        r = (clamp(r, -262143, 262143) * (lv >> 4)) >> 11;
+        l = (clamp(l, -1048575, 1048575) * (lv >> 5)) >> 10;   /* (JIANT 0.5) the leveler's gain (lev_block) */
+        r = (clamp(r, -1048575, 1048575) * (lv >> 5)) >> 10;
         lv += ldg;
         al = l < 0 ? -l : l;
         ar = r < 0 ? -r : r;
@@ -1151,16 +1171,37 @@ static __attribute__((noinline)) void master_run(int32_t *out, uint32_t n, int32
         if (a > le)
             le += (a - le) >> 2;
         else if (le > LIM_T)
-            le -= ((le - LIM_T) >> 11) + 1;             /* (0.5.1: ~45 ms back, was ~90) */
+            le -= ((le - LIM_T + 8192) >> 13) << 2;    /* (0.5.1: ~45 ms back, was ~90; tailfix: Q17, Q15's steps of
+                                                         * (d >> 11) + 1 kept: a finer step let it back ~2x as fast) */
         if (le > LIM_T) {
             int32_t g = (int32_t)(((uint32_t)LIM_T << 15) / (uint32_t)le);   /* < 32768 */
-            l = ((l >> 4) * g) >> 11;                   /* >> 4 first: |l| may be far above Q15 */
-            r = ((r >> 4) * g) >> 11;
+            l = ((l >> 5) * g) >> 10;                   /* >> 5 first: |l| may be far above Q17 */
+            r = ((r >> 5) * g) >> 10;
         }
-        out[2u * i] = softclip(l);
-        out[2u * i + 1u] = softclip(r);
+        l = softclip17(l);
+        r = softclip17(r);
+        out[2u * i] = (l + 2) >> 2;                     /* (tailfix: out Q15, rounded: USB's, the scope's, the tests'; */
+        out[2u * i + 1u] = (r + 2) >> 2;                /* the DAC's two bits more, dac_l: audio.c) */
+        dac_l[i] = l * 32 - out[2u * i] * 128;
+        dac_r[i] = r * 32 - out[2u * i + 1u] * 128;
     }
     dc_l = dl; dc_r = dr; dce_l = el; dce_r = er; lev_cur = lv; lim_env = le;
+    if (fx_usb_fixed)                                   /* (MASTER after the master, on out's Q15: usb_fixed_dac) */
+        for (i = 0; i < n; i++)
+            dac_l[i] = dac_r[i] = 0;
+}
+/* (tailfix, as JIANT FM V10.8.87; the owner's FM: "a tail extremely bitcrushed but faint, down to the silence") The
+ * DAC's words. ALNK0 runs 24-bit words (hal/fm1_audio.h); the DAC got audio.c's out << 7 (OUT_SHIFT): Q15, its 7 low
+ * bits zero, rounded after the MASTER knob (digital, before the master): a tail with MASTER down fell to silence in a
+ * few coarse steps. Now the master's Q17 reaches it: out << 7 plus dac_l (master_run). Called by audio.c's
+ * audio_block after the click (on out's Q15, as before); in RAM (tools/build.py HOT_FNS): the ISR's loop was this */
+static __attribute__((noinline)) void dac_block(int32_t *out, uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        out[2u * i] = out[2u * i] * (1 << 7) + dac_l[i];   /* (audio.c OUT_SHIFT) */
+        out[2u * i + 1u] = out[2u * i + 1u] * (1 << 7) + dac_r[i];
+    }
 }
 static inline void master_out(int32_t *l, int32_t *r)   /* a sample of it (tests/speaker_test.c; mix_l[0] / mix_r[0]) */
 {
@@ -3249,7 +3290,10 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
         }
         if ((track_follow_mask >> ti) & 1u) TRACK_FOLLOW(t, b, n);
         for (i = 0; i < n; i++, lq += dl, gl += dgl, gr += dgr) {
-            int32_t x = ((b[i] >> 2) * (lq >> 8)) >> 10, a = x < 0 ? -x : x;   /* pre-shift: 8 loud voices */
+            int32_t x = (b[i] * (lq >> 10) + 512) >> 10, a = x < 0 ? -x : x;   /* (tailfix, as JIANT FM V10.8.88) the
+                                                         * LEVEL Q10 on the part whole, rounded: 8 loud voices fit as with
+                                                         * the pre-shift (b >> 2, LEVEL Q12) it replaces, which dropped the
+                                                         * part's two low bits and floored: the tail in steps of up to 4 */
             int32_t xs = clamp(x, -xmax, xmax);         /* sends: mulq15 would overflow */
             if (a > pk)
                 pk = a;
@@ -3389,10 +3433,11 @@ static __attribute__((noinline)) void perf_master(int32_t *out, uint32_t n)
 {
     uint32_t i;
     int32_t mg = fx_usb_fixed ? MASTER_FULL : (int32_t)song.master_q12;   /* (USB LEVEL FIXED: MASTER after) */
-    for (i = 0; i < n; i++) {
-        mix_l[i] = (((mix_l[i] + wet[i]) >> 2) * mg) >> 10;
-        mix_r[i] = (((mix_r[i] + wet[i]) >> 2) * mg) >> 10;
+    for (i = 0; i < n; i++) {                           /* (tailfix: the MASTER level Q10 on the mix whole, as master_run) */
+        mix_l[i] = ((mix_l[i] + wet[i]) * (mg >> 2)) >> 10;
+        mix_r[i] = ((mix_r[i] + wet[i]) * (mg >> 2)) >> 10;
     }
+    DSP_PAD2();                                         /* (tailfix: the recorded size, tools/audio_layout.txt) */
     perf_block(mix_l, mix_r, n);
     master_run(out, n, mg, 0);
 }
@@ -3812,6 +3857,10 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
     if (clip_g)
         clip_block(n);
     lev_block(n);                                       /* (JIANT 0.5) the leveler: the loudness held */
+#ifdef HOST_MASTER_TAP
+    HOST_MASTER_TAP(n);                                 /* (tailfix, the hosts' tests: the master's input, mix_l + wet,
+                                                         * before master_run leaves the DAC's bits in mix_l) */
+#endif
     if (perf) {
         perf_master(out, n);
         return;

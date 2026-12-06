@@ -507,8 +507,9 @@ static __attribute__((noinline)) void drum_side_ramp(int32_t *sl, int32_t *sr, i
 {
     uint32_t i;
     int32_t gl = g[0] << CTL_LOG2, dgl = g[1] - g[0], gr = g[2] << CTL_LOG2, dgr = g[3] - g[2];   /* (Q6 + CTL_LOG2) */
+    DSP_PAD2();                                         /* (tailfix: voice_amp2, an instruction less: the recorded size) */
     for (i = 0; i < n; i++, gl += dgl, gr += dgr) {
-        int32_t s = y[i], o = voice_amp(s + (s >> 2), m, i) << 1;
+        int32_t s = y[i], o = voice_amp2(s + (s >> 2), m, i);   /* (tailfix: x2 with its low bit) */
         out[i] += o;
         sl[i] += (o * gl) >> (6 + CTL_LOG2);
         sr[i] += (o * gr) >> (6 + CTL_LOG2);
@@ -627,7 +628,7 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     }
     for (i = 0; i < n; i++) {                            /* x1.25 */
         int32_t s = y[i];
-        out[i] += voice_amp(s + (s >> 2), m, i) << 1;
+        out[i] += voice_amp2(s + (s >> 2), m, i);      /* (tailfix: x2 with its low bit, dsp.c) */
     }
 }
 
@@ -648,7 +649,9 @@ static __attribute__((noinline)) void drum_bus(const track_t *t, int32_t *out, u
     for (i = 0; i < n; i++) {
         int32_t s0 = out[i] >> 1, s = gn == 4096 ? s0 : ((clamp(s0, -131071, 131071) >> 2) * gn) >> 10, y;
         y = soft_knee(clamp(s, -131071, 131071), 24000);
-        out[i] = y << 1;
+        if (y != s0)                                    /* (tailfix, as JIANT FM V10.8.88: the curve flat, the sum as it
+                                                         * is, its low bit the hits' own now, voice_amp2; y << 1 dropped it) */
+            out[i] = y << 1;
         if (side && y != s0) {
             if ((s0 > 256 || s0 < -256) && !(i & 3u))
                 k = clamp((y << 12) / s0, 0, 16384);   /* (y within +-41000: y << 12 fits 32 bits) */

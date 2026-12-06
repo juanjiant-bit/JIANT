@@ -48,7 +48,7 @@ al_layers_ 370 text al_moment
 al_let 52 text al_radio fx_choke_go
 al_long 188 text al_kg
 al_lv 26 text
-al_mod 318 text * al_off
+al_mod 318 text al_off
 al_moment 106 text al_hh
 al_mq 18 text
 al_n 24 text al_r
@@ -328,6 +328,7 @@ cv_text_in 44 text cv_text_on ink_in
 cv_text_on 20 text cv_text_flags
 cv_text_r 48 text cv_text_on text_w
 cv_txt_note 96 text
+dac_block 50 hot_text
 db_block 186 text db_coef
 db_coef 24 text
 dbg_boot 78 text memset
@@ -373,7 +374,7 @@ dly_line_clear 50 text
 dly_lo 1578 text dly_band dly_drive dly_grain dly_grain_adv dly_rd_q hb_dec hb_int
 dly_rate 502 hot_text dly_line_clear
 dly_rd_q 118 hot_text
-dly_rev_set 104 hot_text *
+dly_rev_set 104 hot_text
 dly_wow_adv 220 hot_text
 draw_act_column 86 text act_col act_ready
 draw_column 3698 text card_h card_line card_y cv_begin cv_blit cv_keycap cv_pset0 cv_rect cv_rrect cv_text_fit cv_text_in cv_text_on djf_cut face_has gauge_bar gauge_col heat_col heat_on ink_w kc_w knob_col large_kind ly_drawn lz_on roll_note roll_text str_cat str_cpy str_eq str_hash str_len text_w tsel_p ux_mix
@@ -395,7 +396,7 @@ drift_noise 102 hot_text
 drone_let 8 text
 drone_let_f 56 text * voice_off_at
 drum_amp 68 hot_text * drum_lane_of
-drum_bus 530 hot_text drum_glue
+drum_bus 518 hot_text drum_glue
 drum_chrom 8 text
 drum_elsewhere 54 text trk_eng
 drum_env 430 hot_text drum_note_lane
@@ -416,7 +417,7 @@ drum_note_on 508 text * drum_chrom drum_fx_id drum_gm_ix drum_kit_of drum_note_l
 drum_oct_base 18 text
 drum_oct_note 104 text drum_oct_base
 drum_oct_of 50 text
-drum_render 1342 hot_text * drum_lane_of drum_side_of drum_side_ramp dx_lane_muted dx_run_fx punch_gain
+drum_render 1340 hot_text * drum_lane_of drum_side_of drum_side_ramp dx_lane_muted dx_run_fx punch_gain
 drum_side_begin 624 hot_text dx_img_k dx_img_pan
 drum_side_of 194 hot_text
 drum_side_ramp 178 text
@@ -460,7 +461,7 @@ dx_mot_block 250 text beat_samples sine_i
 dx_mute_set 20 text
 dx_pagen 82 text str_eq
 dx_pow2 48 hot_text
-dx_run_fx 4456 hot_text ! dw_body dw_mods dw_snare dx_fall dx_hands_step dx_pow2 fl_project
+dx_run_fx 4452 hot_text ! dw_body dw_mods dw_snare dx_fall dx_hands_step dx_pow2 fl_project
 dx_tau 28 text dx_pow2
 dxo_hit 36 text dxp_fire trk_note_on
 dxo_off 254 text div_samples memcpy rec_on seq_src step_samples
@@ -620,7 +621,7 @@ fm1__p33_op 72 text fm1__p33_xfer
 fm1__p33_xfer 46 text
 fm1__sr_bits 50 text
 fm1_adc_read 154 text
-fm1_alnk0_irq 528 text click_render load_late mix_block shed_check shed_voice uac_in_fill uac_render_end uac_render_start uac_tap uac_tap8 usb_fixed_dac
+fm1_alnk0_irq 528 text click_render dac_block load_late mix_block shed_check shed_voice uac_in_fill uac_render_end uac_render_start uac_tap uac_tap8 usb_fixed_dac
 fm1_bbp 80 bt
 fm1_bbp_win_rd 40 bt fm1_bbp
 fm1_bbp_win_wr 42 bt fm1_bbp
@@ -1197,7 +1198,7 @@ macro_routes 334 text fmt_cat mod_dst_name str_cat str_cpy str_len text_w
 macro_turn 82 text
 master_begin 124 hot_text
 master_poll 160 text fm1_adc_read
-master_run 912 hot_text
+master_run 956 hot_text
 math_poll 3758 text al_poll eng_idx fvm_compile fvm_hash fvm_prog_init fvm_run fvm_serve lofi_slot memcpy memset ug_a ug_btim ug_c ug_d ug_genome ug_st ug_wrap ug_xs
 mc_job 130 hot_text * fx_run0 mix_part_m0
 mc_join 154 hot_text
@@ -1254,7 +1255,7 @@ mir_flush_run 50 text mir_put
 mir_frame 166 text mir_flush_run mir_put ota_wire_send
 mir_put 26 text
 mix_block 2702 hot_text ! arp_off arp_silence arp_step_on beat_samples chain_bar_end cin_block cin_record clay_tick clip_block div_samples djf_block duck_block dx_mot_block dxo_tick engine_switch ev_clock_mode ev_drop ev_ext_clock ev_midi_in ev_transport fm1_mc_hold fx_choke_gain fx_run0 fx_trip key_next keyboard_change latch_release lev_block live_q lofi_sync mac_tick macro_master master_begin master_run mc_join mc_lost mc_split midi_route_ch14 mix_part_m0 mo_block mo_flush_of name_of perf_begin perf_master perf_pre pfx_block pfx_end pfx_hush seq_tick_body seq_time slicer_bus slicer_fx slicer_on stem_slicer_bus voice_soft
-mix_part_m0 4176 hot_text ! autopan beat_samples dist_amp dist_eq dist_shape drum_bus drum_mix drum_side_begin lfo_wave mod_begin mod_end perf_mute slicer_on stem_post stem_pre track_post uin_mix voice_block voice_start_rec
+mix_part_m0 4178 hot_text ! autopan beat_samples dist_amp dist_eq dist_shape drum_bus drum_mix drum_side_begin lfo_wave mod_begin mod_end perf_mute slicer_on stem_post stem_pre track_post uin_mix voice_block voice_start_rec
 mix_spread 216 text *
 ml_code 12 text
 ml_free_cc 60 text
@@ -1653,7 +1654,7 @@ scale_mask 32 text
 scale_snap 52 text scale_mask
 scale_steps 112 text scale_mask scale_snap
 scene_capture 90 text
-scene_key 676 text * input_off input_on kb_map midi_local_held mo_key mo_koff mo_kon rec_note rec_on scn_notes
+scene_key 676 text input_off input_on kb_map midi_local_held mo_key mo_koff mo_kon rec_note rec_on scn_notes
 scn_notes 284 text chord_build_mode
 scope_at 256 text cv_rect scope_lod scope_seg
 scope_lod 110 text scope_seg
@@ -1862,7 +1863,7 @@ track_defaults 26 text
 track_defaults_steps 108 text chain_busy motion_reset step_clear
 track_desc 472 text ! eng_idx lofi_desc memcpy
 track_filter 536 hot_text tf_run
-track_follow_peak 312 text *
+track_follow_peak 312 text
 track_post 202 hot_text fn_drive fn_pm fn_tick part_gain track_filter
 track_select 84 text page_flash
 track_step 44 text
