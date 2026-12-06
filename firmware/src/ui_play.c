@@ -277,11 +277,11 @@ static void play_top(void)
 static uint32_t pl_mid_sig;
 static uint32_t pl_mid_kind;
 enum { PM_NONE, PM_HOME, PM_SAMPLE, PM_GRAIN, PM_ENV, PM_LFO, PM_FX, PM_STEP, PM_MIX, PM_ROWS, PM_TEMPO, PM_LIB, PM_PARTS,
-       PM_USER, PM_PRESETS };
+       PM_USER, PM_PRESETS, PM_SCALE, PM_HARM, PM_SCENE, PM_RING, PM_NOTE, PM_MSEQ };
 static uint32_t pl_kind(void)
 {
     const page_t *pg = cur_page();
-    if (ui.home) return pl_home_tracks() ? PM_HOME : PM_NONE;
+    if (pl_home_tracks()) return PM_HOME;
     if (pg->fam == FAM_EDIT && str_eq(pg->title, "EDIT 1")) {
         const engine_t *e = trk_engp(TSEL);
         if (e == &ENG_SAMPLE) return PM_SAMPLE;
@@ -291,14 +291,21 @@ static uint32_t pl_kind(void)
     case GR_ADSR: return pg->fam == FAM_ENV ? PM_ENV : PM_ROWS;
     case GR_LFO: return PM_LFO;
     case GR_FX: return PM_FX;
-    case GR_ROLL: return str_eq(pg->title, "STEP") ? PM_STEP : PM_NONE;
+    case GR_ROLL: case GR_STEPS: case GR_COMP: case GR_MOTION: case GR_EVENTS:
+        return str_eq(pg->title, "STEP") || drum_track(TSEL) ? PM_STEP : PM_NOTE;
+    case GR_SCALE: return PM_SCALE;
+    case GR_HARM: return PM_HARM;
+    case GR_SCENE: return PM_SCENE;
+    case GR_EUCLID: case GR_FUGUE: return PM_RING;
+    case GR_MSEQ: return PM_MSEQ;
+    case GR_SONG: return PM_PARTS;
     case GR_TRK: return PM_MIX;
     case GR_SLOTS: return save_level() == SV_PROJ ? PM_PARTS : PM_LIB;
     case GR_USER: return PM_USER;
     case GR_BROWSE: return PM_PRESETS;
     case GR_TOOLS: case GR_ARP: return PM_ROWS;
     case GR_NONE: return str_eq(pg->title, "GLOBAL") ? PM_TEMPO : PM_ROWS;
-    default: return PM_NONE;
+    default: return PM_ROWS;
     }
 }
 static int32_t pl_r(uint32_t c) { return pl_card[c & 3u].r < 0 ? 0 : pl_card[c & 3u].r; }   /* a card's 0..1000 */
@@ -668,6 +675,153 @@ static void pm_presets(void)
             cv_text_r(220, PL_CAPY(S, y + 11), &AF_S, ENGINES[e]->name, sel ? T_BG : pl_faint(45), sel ? T_TEXT : T_BG);
     }
 }
+/* SCL KEY: an octave as balls, the white keys below, the black above between them; the scale's notes full (their name
+ * in them), ROOT larger in the theme's colour, the rest a faint ring; the last note played a ring of dashes; the key's
+ * name on top */
+static void pm_scale(void)
+{
+    static const uint8_t WK[7] = {0, 2, 4, 5, 7, 9, 11}, BK[5] = {1, 3, 6, 8, 10}, BX[5] = {0, 1, 3, 4, 5};
+    const track_t *t = TSEL;
+    uint32_t mask = scale_mask(t) & 0xFFFu, rt = (uint32_t)clamp(t->p[P_ROOT], 0, 11), i;
+    const char *u = "";
+    char b[32];
+    str_cpy(b, NOTE_NM(rt), 4);
+    str_cat(b, " ", 2);
+    if (bt_hw_seg()) str_cat(b, SCL_LONG[(uint32_t)t->p[P_SCALE] % NELEM(SCL_LONG)], 30 - str_len(b));
+    else param_format(&TP[P_SCALE], t->p[P_SCALE], b + str_len(b), &u);
+    text_fit(b, sizeof b, b, &AF_M, 216);
+    cv_text_on(12, PL_CAPY(M, 10), &AF_M, b, T_TEXT, T_BG);
+    for (i = 0; i < 12u; i++) {
+        uint32_t k, n = i, in, root;
+        int32_t x, y, r;
+        uint16_t c;
+        if (i < 7u) { n = WK[i]; x = 25 + (int32_t)i * 32; y = 100; r = 15; }
+        else { k = i - 7u; n = BK[k]; x = 41 + (int32_t)BX[k] * 32; y = 60; r = 13; }
+        in = (mask >> ((n + 12u - rt) % 12u)) & 1u;
+        root = n == rt;
+        if (root) r += 3;
+        c = root ? T_THEME : T_TEXT;
+        if (in) pl_disc(PL_Q(x), PL_Q(y), PL_Q(r), c, 256, 0);
+        else pl_ring(PL_Q(x), PL_Q(y), PL_Q(r - 2), 32, pl_faint(35), 256);
+        if (last_note % 12u == n) pl_dashes(PL_Q(x), PL_Q(y), PL_Q(r + 5));
+        if (in) pl_text_c(x, y, &AF_S, 0, NOTE_NM(n), pl_ink(c), c);
+    }
+}
+/* SCL PROG: the progression's chords as balls in a row, each its name and degree, the one playing dark and lifted;
+ * under them where the progression is, a pill filling */
+static void pm_harm(void)
+{
+    static const uint16_t HC[4] = {RM_YEL, RM_PINK, RM_CREAM, RM_SKY};
+    const track_t *t = trk;
+    uint32_t i, m, np = 0, off = !song.g[G_HPROG] || !hm_n, n = off ? 4u : hm_n, now = song.playing && !off ? hm_now() : 9u;
+    uint8_t pc[12];
+    char b[8];
+    while (t < trk + trk_live - 1 && drum_track(t)) t++;
+    m = scale_mask(t);
+    if (__builtin_popcount(m & 0xFFFu) != 7) m = 0xAB5u;
+    for (i = 0; i < 12u; i++) if ((m >> i) & 1u) pc[np++] = (uint8_t)i;
+    for (i = 0; i < n; i++) {
+        int32_t x = 120 + ((int32_t)i * 2 - (int32_t)n + 1) * 28, y = i == now ? 48 : 56;
+        uint32_t d = off ? i : (uint32_t)hm_dg[i] % 7u;
+        uint16_t c = off ? pl_faint(20) : i == now ? T_TEXT : HC[i & 3u];
+        pl_disc(PL_Q(x), PL_Q(y), PL_Q(25), c, 256, 0);
+        if (off) str_cpy(b, "-", 2); else chord_nm(b, pc, d, (uint32_t)t->p[P_ROOT]);
+        pl_text_c(x, y - 4, &AF_M, 1, b, pl_ink(c), c);
+        if (!off) pl_text_c(x, y + 12, &AF_S, 0, RN7[d], pl_ink(c), c);
+    }
+    pl_pill(16, 100, 208, 8, pl_faint(18), T_BG);
+    if (now < n) pl_pill(16, 100, 208 * (int32_t)(now + 1u) / (int32_t)n, 8, T_THEME, pl_faint(18));
+    if (off) pl_text_c(120, 116, &AF_S, 0, "PROG OFF", pl_faint(60), T_BG);
+}
+/* SCL SCENE: a row a track, its ball, its role (KEEP faint), the track picked in a pill */
+static void pm_scene(void)
+{
+    uint32_t i;
+    for (i = 0; i < NTRK; i++) {
+        const track_t *t = &trk[i];
+        int32_t y = 12 + (int32_t)i * 21;
+        uint32_t r = drum_track(t) && scn_role[i] != SC_DRUM ? SC_KEEP : scn_role[i];
+        const char *rn = scn_on == 8u ? "PRESS" : scn_on >= 2u && i == scn_on - 2u ? "LEADS" : drum_track(t) && r == SC_KEEP ? "KIT" : SC_ROLE[r];
+        uint16_t c = i < trk_live ? TRK_COL[i] : pl_faint(20), ink = r == SC_KEEP ? pl_faint(50) : T_TEXT, bg = T_BG;
+        char d[2] = {(char)('1' + i), 0};
+        if (i == sc_trk) { pl_pill(30, y - 10, 150, 20, T_TEXT, T_BG); bg = T_TEXT; ink = T_BG; }
+        pl_disc(PL_Q(16), PL_Q(y), PL_Q(9), c, 256, 0);
+        if (c == T_BG) pl_ring(PL_Q(16), PL_Q(y), PL_Q(9), 24, T_TEXT, 256);
+        pl_text_c(16, y, &AF_S, 0, d, c == T_BG ? T_TEXT : RM_BLACK, c);
+        cv_text_on(42, PL_CAPY(M, y), &AF_M, rn, ink, bg);
+    }
+    pl_text_c(208, 40, &AF_S, 0, scn_on ? "ON" : "OFF", scn_on ? T_THEME : pl_faint(50), T_BG);
+}
+/* SEQ EUCLID / FUGUE: the pattern round a ring, the steps with a note full, the one playing the accent; FUGUE's heads
+ * as coloured balls on their steps; in the middle the hits over the steps */
+static void pm_ring(void)
+{
+    static const uint16_t HC[3] = {RM_RED, RM_COBALT, RM_PINK};
+    const track_t *t = TSEL;
+    uint32_t i, len = (uint32_t)clamp(t->p[P_SLEN], 1, 32), hits = 0, pl = song.playing ? seq_src(t, t->seq_idx) % len : 0xFFFFu;
+    uint32_t ti = song.sel % NTRK;
+    int32_t rr = 50;
+    char b[12];
+    for (i = 0; i < len; i++) {
+        const step_t *s = &t->step[i];
+        uint32_t a = 49152u + i * 65536u / len;
+        int32_t x = PL_Q(120) + og_cos(a) * PL_Q(rr) / 32768, y = PL_Q(62) + og_sin(a) * PL_Q(rr) / 32768;
+        int has = s->time == ST_NOTE && (s->n || s->hit);
+        hits += (uint32_t)has;
+        if (i == pl) pl_disc(x, y, PL_Q(9), RM_RED, 256, 0);
+        else if (has) pl_disc(x, y, PL_Q(len > 20u ? 5 : 7), T_TEXT, 256, 0);
+        else pl_ring(x, y, PL_Q(4), 28, pl_faint(40), 256);
+    }
+    if (cur_page()->graph == GR_FUGUE)
+        for (i = 0; i < FG_HEADS; i++) {
+            uint32_t a;
+            if (!fg_set[ti][i].rate) continue;
+            a = 49152u + (song.playing ? fg_head[ti][i].idx % len : i * len / 3u) * 65536u / len;
+            pl_disc(PL_Q(120) + og_cos(a) * PL_Q(rr - 16 - 8 * (int32_t)i) / 32768, PL_Q(62) + og_sin(a) * PL_Q(rr - 16 - 8 * (int32_t)i) / 32768,
+                    PL_Q(6), HC[i], 256, 0);
+        }
+    fmt_int(b, (int32_t)hits);
+    str_cat(b, "/", 2);
+    fmt_int(b + str_len(b), (int32_t)len);
+    pl_text_c(120, 62, &AF_M, 1, b, T_TEXT, T_BG);
+}
+/* SEQ NOTE (a melody): the bank's sixteen steps as balls at their pitch, joined, the step picked red */
+static void pm_note(void)
+{
+    const track_t *t = TSEL;
+    uint32_t i, base = (uint32_t)ui.bank * 16u, pl = song.playing ? seq_src(t, t->seq_idx) : 0xFFFFu;
+    int32_t lo = 127, hi = 0, px = -1, py = 0;
+    for (i = 0; i < 16u; i++) {
+        const step_t *s = &t->step[(base + i) % NSTEP];
+        if (s->time == ST_NOTE && s->n) { if (s->note[0] < lo) lo = s->note[0]; if (s->note[0] > hi) hi = s->note[0]; }
+    }
+    if (hi < lo) { lo = 60; hi = 72; }
+    if (hi - lo < 12) { lo -= (12 - (hi - lo)) / 2; hi = lo + 12; }
+    for (i = 0; i < 16u; i++) {
+        const step_t *s = &t->step[(base + i) % NSTEP];
+        int32_t x = 12 + (int32_t)i * 72 / 5, y;
+        int has = s->time == ST_NOTE && s->n, cur = base + i == ui.cursor;
+        if (base + i == pl) pl_pill(x - 6, 4, 12, 120, pl_faint(12), T_BG);
+        if (!has) { pl_disc(PL_Q(x), PL_Q(116), PL_Q(2), pl_faint(35), 256, 0); if (cur) pl_ring(PL_Q(x), PL_Q(116), PL_Q(7), 32, RM_RED, 256); continue; }
+        y = 108 - (s->note[0] - lo) * 92 / (hi - lo);
+        if (px >= 0) pl_seg(PL_Q(px), PL_Q(py), PL_Q(x), PL_Q(y), 16, pl_faint(30));
+        pl_disc(PL_Q(x), PL_Q(y), PL_Q(cur ? 8 : 6), cur ? RM_RED : T_TEXT, 256, 0);
+        px = x; py = y;
+    }
+}
+/* LFO MSEQ: sixteen pills filling with the levels, past LEN faint, the step picked capped with the accent's ball */
+static void pm_mseq(void)
+{
+    const track_t *t = TSEL;
+    uint32_t i, len = t->p[P_MSLEN] > 0 ? (uint32_t)t->p[P_MSLEN] : 1u;
+    for (i = 0; i < 16u; i++) {
+        int32_t x = 9 + (int32_t)i * 14, h = 6 + t->p[P_MS0 + i] * 100 / 127;
+        uint16_t c = i >= len ? pl_faint(25) : T_THEME;
+        pl_pill(x, 8, 10, 108, pl_faint(10), T_BG);
+        pl_pill(x, 116 - h, 10, h, c, pl_faint(10));
+        if (i == ms_ui_step) pl_disc(PL_Q(x + 5), PL_Q(116 - h), PL_Q(7), T_ACCENT, 256, 0);
+    }
+}
 /* the object's signature: what it shows (it is drawn again when that changes) */
 static uint32_t pm_sig(uint32_t kind)
 {
@@ -682,11 +836,17 @@ static uint32_t pm_sig(uint32_t kind)
     case PM_SAMPLE: h += (uint32_t)t->p[P_E0] * 7u + (uint32_t)t->p[P_E1] * 131u + (uint32_t)t->p[P_E2] * 1031u; break;
     case PM_GRAIN: h += (uint32_t)t->p[P_E4] * 7u + (uint32_t)t->p[P_E2] * 131u + (uint32_t)t->p[P_E3] * 1031u + (song.playing ? ui.frame / 4u : 0u); break;
     case PM_LFO: h += (t->lfo_ph >> 25) + (uint32_t)t->p[P_LD_PIT] + (uint32_t)t->p[P_LD_FLT] * 3u + (uint32_t)t->p[P_LD_SHP] * 5u + (uint32_t)t->p[P_LD_AMP] * 7u; break;
+    case PM_SCALE: h += (uint32_t)last_note * 7u + scale_mask(t) * 131u + (uint32_t)t->p[P_ROOT]; break;
+    case PM_HARM: h += (hm_now() + 1u) * 40503u * song.playing + (uint32_t)song.g[G_HPROG] * 977u + hm_n * 131u; break;
+    case PM_SCENE: h += scn_on * 7u + sc_trk * 131u; for (k = 0; k < NTRK; k++) h = h * 7u + scn_role[k]; break;
+    case PM_RING: h += steps_sig(t) + (song.playing ? seq_src(t, t->seq_idx) * 13u + ui.frame / 2u : 0u); break;
+    case PM_MSEQ: h += ms_ui_step * 7u; for (k = 0; k < 16u; k++) h = h * 33u + (uint32_t)t->p[P_MS0 + k]; break;
+    case PM_NOTE:
     case PM_STEP:
         h += ui.cursor * 7919u + ui.bank * 31u + (song.playing ? seq_src(t, t->seq_idx) * 13u : 0u) + (uint32_t)t->p[P_SLEN];
         for (k = 0; k < 16u; k++) {
             const step_t *s = &t->step[(ui.bank * 16u + k) % NSTEP];
-            h = h * 33u + s->time * 5u + s->n + s->hit * 7u + s->flags + s->acc + s->probability * 3u;
+            h = h * 33u + s->note[0] * 11u + s->time * 5u + s->n + s->hit * 7u + s->flags + s->acc + s->probability * 3u;
         }
         break;
     case PM_TEMPO: h += song.playing ? fm1_ms / 40u : 0u; break;
@@ -735,6 +895,12 @@ static int play_mid(void)
     case PM_PARTS: pm_parts(); break;
     case PM_USER: pm_user(); break;
     case PM_PRESETS: pm_presets(); break;
+    case PM_SCALE: pm_scale(); break;
+    case PM_HARM: pm_harm(); break;
+    case PM_SCENE: pm_scene(); break;
+    case PM_RING: pm_ring(); break;
+    case PM_NOTE: pm_note(); break;
+    case PM_MSEQ: pm_mseq(); break;
     default: break;
     }
     cv_blit(0, kind == PM_HOME ? PL_HOME_Y : PL_MID_Y);

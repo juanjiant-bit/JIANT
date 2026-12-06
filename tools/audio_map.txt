@@ -990,7 +990,7 @@ pl_ring 164 text og_plot pl_isqrt
 pl_row 528 text cv_rrect cv_text_flags cv_text_r pl_ball pl_disc pl_text_c text_fit text_w ux_mix
 pl_seg 108 text pl_disc
 pl_text_c 78 text cv_text_flags text_run
-play_mid 8216 text cv_begin cv_blit cv_rect cv_rrect cv_text_flags cv_text_r fmt_cat fmt_fix graph_project_used lfo_wave nav_lv og_plot pl_ball pl_cards_sig pl_dashes pl_disc pl_ease pl_oval pl_px pl_ring pl_row pl_seg pl_text_c preset_at preset_pos song_bars sound_name str_cat str_cpy text_fit text_run text_w up_name up_used ux_mix
+play_mid 11904 text bt_hw_seg cv_begin cv_blit cv_rect cv_rrect cv_text_flags cv_text_r fmt_cat fmt_fix graph_project_used lfo_wave nav_lv og_plot param_format pl_ball pl_cards_sig pl_dashes pl_disc pl_ease pl_oval pl_px pl_ring pl_row pl_seg pl_text_c preset_at preset_pos song_bars sound_name str_cat str_cpy str_nth text_fit text_run text_w up_name up_used ux_mix
 power_sound_of 64 text apply_preset_to init_sound_of
 pr_bars 254 text lz_note pr_note pr_row_y pr_split
 pr_follow 474 text pr_geom pr_note pr_src
