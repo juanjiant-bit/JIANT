@@ -876,7 +876,7 @@ static const page_t PAGES[] = {
                                                          * own matrix (mod.c mx_r), beside the tracks' */
     {"MSEQ", FAM_LFO, SC_TRACK, GR_MSEQ, {0xFF, P_MS0, P_MSLEN, P_MSSLW}},   /* JIANT: KNOB 1 the step (ms_ui_step) */
     {"MSEQ 2", FAM_LFO, SC_TRACK, GR_NONE, {P_MSDIV, 0xFF, 0xFF, 0xFF}},
-    {"FX", FAM_FX, SC_TRACK, GR_FX, {P_CHOR, P_DLY, P_REV, P_DIST}},   /* (codex/coherence) SENDS: the sends; (V10.7.58,
+    {"FX", FAM_FX, SC_TRACK, GR_FX, {P_DIST, P_DLY, P_REV, P_CHOR}},   /* (JIANT EAR: DIST DELAY SPACE CHORUS, the mock-up's) */   /* (codex/coherence) SENDS: the sends; (V10.7.58,
                                                          * the owner) DIST back on KNOB 4 (and on its own page) */
     {"MASTER", FAM_FX, SC_GLOBAL, GR_NONE, {G_CLIP, G_PUNCH, G_DUCK, G_DREL}},   /* JIANT: clipper, drum bus, ducking;
                                                          * (0.7.6) FX's second page, at hand (was after SL PITCH) */

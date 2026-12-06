@@ -78,50 +78,38 @@ enum { LV_PAT, LV_BAR, LV_STEP, LV_N };                 /* SEQ's pictures: the b
 /* (0.9.9-seq2, the approved mock-up) SEQ's chain in seven tabs: STEP . LENGTH (the PATTERN page, then TRACK) . MUTATE .
  * PLAYHEADS . STRETCH . COMP (COMP 2 after it, by SELECT as before) . AUTO (AUTOMATION, AUTO LIST). BAR and NOTE stay pages
  * (code puts them) but out of the chain, until the step held opens its own (the mock-up's slice 5) */
-static const nv_t CE_SEQ[] = {NV("STEP", 0, 0, LV_BAR), NV("NOTE", 0, 0, LV_BAR),   /* (V10.8.38, the owner: NOTE back, FOCUS PITCH MOVE MICRO) */
-                              NV("PATTERN", "LENGTH", 1, LV_PAT), NV("RHYTHM", 0, 1, LV_PAT), NV("TRACK", 0, 1, LV_PAT),
-                              NV("EUCLID", 0, 2, LV_PAT), NV("MODES", 0, 2, LV_PAT),   /* (V10.8.37: MUTATE's page gone, EVERY a tag on EUCLID) */
-                              NV("PLAYHEADS", 0, 3, LV_PAT),
-                              NV("COMP", "STEP FX", 4, LV_STEP), NV("COMP 2", "STEP FX 2", 4, LV_STEP), NV("AUTOMATION", 0, 5, LV_BAR),
-                              NV("AUTO LIST", 0, 5, LV_BAR), NV("LYRIC STEP",0,5,LV_BAR),NV("TRACK GEN",0,6,LV_BAR),
-                              NV("DRONE CLAY", 0, 7, LV_PAT), NV("CLAY MOD", 0, 7, LV_PAT), NV("CLAY RHYTHM", 0, 7, LV_PAT),
-                              NV("CLAY TIME", 0, 7, LV_PAT)};   /* (V10.8.21: BYTE's DRONE CLAY) */   /* (V10.8.20: STRETCH gone) */
-static const ng_t CG_SEQ[] = {{"STEP", 0}, {"PATTERN", "PAT"}, {"EUCLID", "EUCL"}, {"PLAYHEADS", "HEAD"},
-                              {"STEP FX", "SFX"}, {"AUTO", 0}, {"TRACK GEN", "GEN"}, {"DRONE CLAY", "CLAY"}};   /* (V10.7.59: STEP FX, was COMP) */   /* (codex/coherence: PATTERN, was LENGTH: its
+static const nv_t CE_SEQ[] = {NV("STEP", 0, 0, LV_BAR), NV("NOTE", 0, 0, LV_BAR), NV("PATTERN", "LENGTH", 0, LV_PAT),
+                              NV("RHYTHM", 0, 0, LV_PAT), NV("TRACK", 0, 0, LV_PAT),
+                              NV("EUCLID", 0, 1, LV_PAT), NV("MODES", 0, 1, LV_PAT), NV("PLAYHEADS", "FUGUE", 2, LV_PAT),
+                              NV("AUTOMATION", 0, 3, LV_BAR), NV("AUTO LIST", 0, 3, LV_BAR)};   /* (JIANT EAR, the playful look:
+                                                         * STEP EUCLID FUGUE AUTO; STEP FX, LYRIC, CLAY out of the chain) */   /* (V10.8.21: BYTE's DRONE CLAY) */   /* (V10.8.20: STRETCH gone) */
+static const ng_t CG_SEQ[] = {{"STEP", 0}, {"EUCLID", 0}, {"FUGUE", 0}, {"AUTO", 0}};   /* (V10.7.59: STEP FX, was COMP) */   /* (codex/coherence: PATTERN, was LENGTH: its
                                                          * LENGTH RHYTHM TRACK; TRACK GEN, was GENERATE) */
 enum { FXL_TRACK, FXL_BUSES, FXL_EFFECT };
-static const nv_t CE_FX[] = {NV("FX", "SENDS", 0, FXL_TRACK), NV("DIST", 0, 0, FXL_TRACK), NV("AUTO PAN", 0, 0, FXL_TRACK),
-                             NV("OTT", 0, 0, FXL_TRACK),   /* (V10.8.71, JIANT BYTE's) */
-                             NV("BUSES", 0, 1, FXL_BUSES), NV("DLY", 0, 2, FXL_EFFECT), NV("DLY 2", 0, 2, FXL_EFFECT),
-                             NV("DLY 3", 0, 2, FXL_EFFECT), NV("REVERB", 0, 3, FXL_EFFECT), NV("REVERB 2", 0, 3, FXL_EFFECT),
-                             NV("GATE", 0, 3, FXL_EFFECT),   /* (V10.8.74) the reverb's and the delay's */
-                             NV("CHORUS", 0, 4, FXL_EFFECT), NV("SLICER", 0, 5, FXL_EFFECT), NV("SL BUS", 0, 5, FXL_EFFECT),
-                             NV("SL BUS 2", 0, 5, FXL_EFFECT), NV("SL PITCH", 0, 5, FXL_EFFECT), NV("PUNCH IN", 0, 6, FXL_EFFECT), NV("MACROS", 0, 6, FXL_EFFECT),
-                             NV("MASTER", 0, 7, FXL_EFFECT), NV("TAPE", 0, 7, FXL_EFFECT),
-                             NV("EQ", 0, 7, FXL_EFFECT)};   /* (p9: the master's EQ) */   /* (0.9.9-snd2: MASTER last, the
+static const nv_t CE_FX[] = {NV("FX", "SENDS", 0, FXL_TRACK), NV("CHORUS", 0, 0, FXL_EFFECT), NV("DIST", 0, 1, FXL_TRACK),
+                             NV("DLY", "DELAY", 2, FXL_EFFECT), NV("DLY 2", "DELAY 2", 2, FXL_EFFECT), NV("DLY 3", "DELAY 3", 2, FXL_EFFECT),
+                             NV("REVERB", "SPACE", 3, FXL_EFFECT), NV("REVERB 2", "SPACE 2", 3, FXL_EFFECT), NV("GATE", 0, 3, FXL_EFFECT),
+                             NV("MASTER", 0, 4, FXL_EFFECT), NV("EQ", 0, 4, FXL_EFFECT), NV("TAPE", 0, 4, FXL_EFFECT)};   /* (JIANT EAR:
+                                                         * SENDS DIST DELAY SPACE MASTER; the buses, the slicer, punch-in,
+                                                         * auto pan, OTT out of the chain) */   /* (p9: the master's EQ) */   /* (0.9.9-snd2: MASTER last, the
                                                          * end of the chain; snd8: its TAPE) */
-static const ng_t CG_FX[] = {{"TRACK", "TRK"}, {"BUSES", "BUS"}, {"DELAY", "DLY"}, {"REVERB", "REV"}, {"CHORUS", "CHO"},
-                             {"SLICER", "SLC"}, {"PUNCH IN", "PCH"}, {"MASTER", "MST"}};
-static const nv_t CE_GLO[] = {NV("PADS", 0, 0, 0),   /* GLO > PADS: the performing page first, where LIVE was (p2); GLO
-                                                         * still opens on MIXER (NAV_DEF) */
-                              NV("MIXER", 0, 1, 0), NV("SENDS", 0, 1, 0),   /* (V10.8.3, the owner: LIVE's KEYS RAILS gone for the
-                                                         * song mode's flash; JAM plays the sequences live) */
-                              NV("GLOBAL", 0, 2, 1),   /* (V10.8.21, the owner: G.COMP gone for DRONE CLAY's flash) */
-                              NV("SYSTEM", 0, 2, 2), NV("KEY SPLIT", 0, 2, 2), NV("KEY SPLIT 2", 0, 2, 2),
-                              NV("GLOBAL ENVELOPE", 0, 3, 1)};   /* (V10.8.89, the owner) every track's ENV scaled: a tab of
+static const ng_t CG_FX[] = {{"SENDS", 0}, {"DIST", 0}, {"DELAY", 0}, {"SPACE", 0}, {"MASTER", "MST"}};
+static const nv_t CE_GLO[] = {NV("MIXER", "MIX", 0, 0), NV("SENDS", 0, 1, 0),
+                              NV("GLOBAL", 0, 2, 1), NV("SYSTEM", 0, 2, 2), NV("KEY SPLIT", 0, 2, 2), NV("KEY SPLIT 2", 0, 2, 2),
+                              NV("GLOBAL ENVELOPE", 0, 2, 1)};   /* (JIANT EAR: the mix, its sends, the system; PADS out) */   /* (V10.8.89, the owner) every track's ENV scaled: a tab of
                                                          * its own after SETUP (SETUP a GLO tap from MIXER as before) */   /* (V10.37) the performing pages first, the
                                                          * settings (GLOBAL, SYSTEM) last */   /* (0.9.9-seq2f) the global lane; (p2) LIVE first
                                                          * (ui_live.c) */
-static const ng_t CG_GLO[] = {{"PADS", 0}, {"MIXER", "MIX"}, {"SETUP", 0}, {"ENVELOPE", "ENV"}};   /* (codex/coherence: SETUP, the
+static const ng_t CG_GLO[] = {{"MIX", 0}, {"SENDS", 0}, {"SYSTEM", 0}};   /* (codex/coherence: SETUP, the
                                                          * settings in one group: GLOBAL, SYSTEM, SYSTEM 2, KEY SPLIT) */   /* (five tabs of 44 px in the labels' face) */
-static const nv_t CE_ENV[] = {NV("ENV", 0, 0, 1), NV("ENV DEST", 0, 0, 1), NV("ENV 2", 0, 0, 1)};   /* (V10.8.35, the owner: STAGE gone) */   /* (V10.8.16, the owner: TRACKS, the six
+static const nv_t CE_ENV[] = {NV("ENV", 0, 0, 1), NV("ENV 2", 0, 0, 1), NV("ENV DEST", 0, 1, 1)};   /* (V10.8.35, the owner: STAGE gone) */   /* (V10.8.16, the owner: TRACKS, the six
                                                          * envelopes together, gone for ENV's layers' room) */   /* (V10.22: ENV 2) (codex/coherence) the track's pages first;
                                                          * TRACKS, the six tracks' envelopes at a glance (ENV's knobs), last
                                                          * (TRACKS DEST, ENV DEST's twin, gone) */
-static const ng_t CG_ENV[] = {{"ENV", 0}};
-static const nv_t CE_LFO[] = {NV("MOD", 0, 0, 0), NV("LFO", 0, 1, 1), NV("LFO 2", 0, 1, 1), NV("LFO DEST", 0, 1, 1),
+static const ng_t CG_ENV[] = {{"AMP", 0}, {"DEST", 0}};
+static const nv_t CE_LFO[] = {NV("LFO", 0, 0, 1), NV("LFO 2", 0, 0, 1), NV("LFO DEST", 0, 0, 1), NV("MOD", 0, 1, 0),
                               NV("MSEQ", "MOD SEQ", 2, 2), NV("MSEQ 2", "MOD SEQ 2", 2, 2)};   /* (0.9.18: LFO 2, PHASE) */
-static const ng_t CG_LFO[] = {{"MODULATION", "MOD"}, {"LFO", 0}, {"MOD SEQUENCE", "MOD SEQ"}};   /* (V10.7.59: MOD SEQ) */
+static const ng_t CG_LFO[] = {{"LFO", 0}, {"MOD", 0}, {"MOD SEQ", 0}};   /* (V10.7.59: MOD SEQ) */
 static const nv_t CE_SCL[] = {NV("SCL", "KEY", 0, 0),   /* (codex/coherence: KEY, its group's name) */
                                NV("CHORD", 0, 1, 1), NV("HARMONY", 0, 2, 1), NV("SCENE", 0, 3, 2)};   /* (V10.25 SCENE;
                                                          * V10.7.66 HARMONY) */
@@ -134,10 +122,9 @@ static const ng_t CG_ARP[] = {{"ARP", 0}};
  * clears it), TOOLS one SELECT to the left, or a SAVE tap from SOUND (round) */
 /* (codex/coherence) one name for the song's parts A-D (PART); SONG the four pages that edit and play its rows and parts
  * together (ARRANGE next to TIMELINE), PROJECT what is stored: PART SLOTS (was SECTIONS, in SONG) and PROJECTS */
-static const nv_t CE_SAVE[] = {NV("TOOLS", 0, 0, SV_LIB),   /* (V10.7.63: the song's pages HOME's) */
-                               NV("PROJECT", "PART SLOTS", 1, SV_PROJ), NV("PROJECT", "PROJECTS", 1, SV_LIB),
-                               NV("USER", 0, 2, SV_SOUND), NV("PRESETS", 0, 2, SV_SOUND)};
-static const ng_t CG_SAVE[] = {{"TOOLS", 0}, {"PROJECT", 0}, {"SOUND", 0}};
+static const nv_t CE_SAVE[] = {NV("PROJECT", "PROJECTS", 0, SV_LIB), NV("PROJECT", "PART SLOTS", 0, SV_PROJ),
+                               NV("USER", "PRESETS", 1, SV_SOUND), NV("PRESETS", "LIBRARY", 1, SV_SOUND), NV("TOOLS", 0, 2, SV_LIB)};
+static const ng_t CG_SAVE[] = {{"PROJECT", 0}, {"SOUND", 0}, {"TOOLS", 0}};
 #define CH(e, g) {e, g, (uint8_t)NELEM(e), (uint8_t)NELEM(g)}
 #define NAV_KEYS (SEC_N + 3u)                           /* the sections' memories: EDIT's synth one, then FM6 DRUM DIGITAL */
 static const ch_t CHAINS[NAV_KEYS] = {CH(CE_HOME, CG_HOME), CH(CE_SYN, CG_SYN), CH(CE_SEQ, CG_SEQ), CH(CE_FX, CG_FX),
@@ -149,7 +136,8 @@ static const ch_t CHAINS[NAV_KEYS] = {CH(CE_HOME, CG_HOME), CH(CE_SYN, CG_SYN), 
 };
 /* the page each opens on at power-on (the mock-up's): SEQ its STEP, ENV its ENV, LFO its LFO, (p2) GLO its MIXER (LIVE's
  * pages before it: a GLO tap inside, rule 2), (V10.7.22) SAVE its TIMELINE (TOOLS before it); ui.nmem holds it ^ this */
-static const uint8_t NAV_DEF[NAV_KEYS] = {0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 0, 0, 0};   /* (GLO > PADS: GLO MIXER 1) */   /* (V10.8.3: GLO MIXER 0, LIVE gone) */   /* (V10.7.66: LFO its LFO, MACROS gone to FX) */   /* (V10.7.63: SAVE its PROJECTS) */   /* (V10.7.59: LFO its LFO, after MACROS) */   /* (V10.7.58: GLO MIXER 1, RAILS gone) */
+static const uint8_t NAV_DEF[NAV_KEYS] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};   /* (JIANT EAR: every room
+                                                         * opens on its first page) */   /* (GLO > PADS: GLO MIXER 1) */   /* (V10.8.3: GLO MIXER 0, LIVE gone) */   /* (V10.7.66: LFO its LFO, MACROS gone to FX) */   /* (V10.7.63: SAVE its PROJECTS) */   /* (V10.7.59: LFO its LFO, after MACROS) */   /* (V10.7.58: GLO MIXER 1, RAILS gone) */
 static uint32_t nav_key(uint32_t sec) { uint32_t k = sec == SEC_EDIT ? edit_kind() : 0u; return k ? SEC_N - 1u + k : sec; }
 static const ch_t *nav_ch(uint32_t sec) { return &CHAINS[nav_key(sec)]; }
 static uint32_t nav_mem(uint32_t key) { return (uint32_t)(ui.nmem[key] ^ NAV_DEF[key]); }
