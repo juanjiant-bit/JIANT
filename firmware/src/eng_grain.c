@@ -1,0 +1,257 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
+/* (JIANT EAR) GRAIN, engine 8 (ENGI_GRAIN, the number GRAIN had in Felucca): granular synthesis on a slot or on what
+ * comes in (SLOT LIVE: smp.c's ring, the USB input when it brings audio, else the main out).
+ *
+ * Each voice a cloud of up to GR_N grains, at the key's pitch from the slot's root. A grain starts every 1 / DENSITY
+ * at the voice's place in the sample plus SPRAY at random, SIZE long (10 .. 550 ms), in a WINDOW (HANN TRI PERC
+ * SWELL), at a place of its own in the stereo field (SPREAD: each grain left or right at random, the cloud's width),
+ * DETUNE off the pitch at random (past 3/4 some an octave up: a shimmer), backwards at REVERSE's odds. The place
+ * TRAVELs: FWD and REV across REGION from POS at SPEED (127: as fast as the sample was recorded: time kept, pitch the
+ * key's), PING back and forth, RAND a new place each grain, FREEZE still at POS (LIVE: the ring held). On LIVE, POS is
+ * how far back from now (the input's last half second).
+ *
+ * EDIT 1 CLOUD   SLOT, POS, SIZE, DENSITY         EDIT 2 SPRAY  SPRAY, SPREAD, DETUNE, REVERSE
+ * EDIT 3 TRAVEL  TRAVEL, SPEED, REGION, WINDOW    EDIT 4 REC    SRC, BARS, RATE, DO */
+static const char *const N_GR_TRAVEL[] = {"FWD", "REV", "PING", "RAND", "FREEZE", 0};
+enum { GT_FWD, GT_REV, GT_PING, GT_RAND, GT_FREEZE };
+static const char *const N_GR_WIN[] = {"HANN", "TRI", "PERC", "SWELL", 0};
+enum { GW_HANN, GW_TRI, GW_PERC, GW_SWELL };
+static const param_desc_t GRAIN_X[8] = {
+    {"TRAVEL", F_ENUM, 0, 4, GT_FWD, N_GR_TRAVEL},
+    {"SPEED", F_PCT, 0, 127, 20, 0},
+    {"REGION", F_PCT, 0, 127, 64, 0},
+    {"WINDOW", F_ENUM, 0, 3, GW_HANN, N_GR_WIN},
+    EAR_REC_PAGE,
+};
+
+static const preset_t GRAIN_PRESETS[] = {
+    {.name = "CLOUD", .e = {9, 30, 70, 80, 30, 90, 10, 0}, .env = {60, 64, 127, 80}, FX(0, 30, 20, 70), .mono = TAG(PAD),
+     PAT(5)},
+    {.name = "SHIMMER", .e = {12, 10, 60, 90, 20, 127, 110, 0}, .env = {40, 64, 127, 90}, FX(0, 40, 30, 80),
+     .mono = TAG(PAD), PAT(5)},
+    {.name = "FREEZE", .e = {10, 50, 80, 90, 45, 80, 6, 0}, .env = {30, 64, 127, 70}, FX(0, 20, 20, 60), .mono = TAG(VOX),
+     MODS(P_LN1, GT_FREEZE)},
+    {.name = "STRETCH", .e = {8, 0, 64, 70, 6, 60, 0, 0}, .env = {10, 64, 127, 60}, FX(0, 20, 20, 50), .mono = TAG(KEYS),
+     MODS(P_LN1, GT_FWD, P_LN2, 50, P_LN3, 127)},
+    {.name = "SCAN", .e = {14, 0, 40, 100, 4, 70, 0, 0}, .env = {0, 64, 127, 40}, FX(0, 10, 30, 40), .mono = TAG(FX),
+     MODS(P_LN1, GT_PING, P_LN2, 90, P_LN3, 127, P_LN4, GW_TRI)},
+    {.name = "SCATTER", .e = {13, 40, 30, 110, 100, 127, 30, 40}, .env = {20, 64, 127, 70}, FX(0, 20, 40, 60),
+     .mono = TAG(FX), MODS(P_LN1, GT_RAND, P_LN4, GW_PERC)},
+    {.name = "LIVE", .e = {16, 40, 60, 80, 20, 90, 0, 0}, .env = {20, 64, 127, 60}, FX(0, 20, 20, 60), .mono = TAG(FX),
+     MODS(P_LN1, GT_FWD, P_LN2, 0)},
+};
+
+#define GR_N 6u                                         /* grains a voice (more asked: DENSITY waits for one to end) */
+typedef struct {
+    uint32_t pos;                    /* Q16 frames */
+    int32_t inc;                     /* Q16 frames a sample (< 0 backwards) */
+    uint16_t age, len;               /* samples */
+    int8_t pan;
+    uint8_t on;
+    srd_t r;
+} grain_t;
+static grain_t ear_gr[NTRK][NVOICE][GR_N];
+#define GRS(T_, V_) (ear_gr[(uint32_t)((T_) - trk) % NTRK][(uint32_t)((V_) - (T_)->v) % NVOICE])
+static uint32_t gr_live_w[2];                           /* the ring's write count this block (each core) */
+
+static uint32_t grain_slot(const track_t *t) { return (uint32_t)clamp(t->p[P_E0], 0, 16); }
+static void grain_note_on(struct track *t, voice_t *v)
+{
+    ear_v_t *ev = EV(t, v);
+    grain_t *g = GRS(t, v);
+    const smp_t *s = smp_get(grain_slot(t));
+    uint32_t k;
+    memset(ev, 0, sizeof *ev);
+    for (k = 0; k < GR_N; k++)
+        g[k].on = 0;
+    ev->slot[0] = (uint8_t)grain_slot(t);
+    ev->pos[0] = s && s->fr ? (uint32_t)clamp(t->p[P_E1], 0, 127) * s->fr / 128u << 16 : 0u;
+    ev->hold = 0;                                       /* (the next grain: at once) */
+    ear_last_note[(uint32_t)(t - trk) % NTRK] = v->note;
+}
+
+/* the window at age of len, Q15 (a: the grain's phase 0 .. 512) */
+static inline int32_t gr_win(uint32_t w, uint32_t age, uint32_t len)
+{
+    uint32_t a = age * 512u / len;
+    int32_t s;
+    if (a > 512u)
+        a = 512u;
+    switch (w) {
+    case GW_TRI: return (int32_t)(a < 256u ? a : 512u - a) << 7;
+    case GW_PERC: return a < 32u ? (int32_t)a << 10 : (int32_t)((512u - a) * 32767u / 480u);   /* (fast up, down slow) */
+    case GW_SWELL: return a > 480u ? (int32_t)(512u - a) << 10 : (int32_t)(a * 32767u / 480u);
+    default: s = SINE[a]; return (s * s) >> 15;
+    }
+}
+
+static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    ear_v_t *ev = EV(t, v);
+    grain_t *gs = GRS(t, v);
+    const int16_t *p = t->p;
+    uint32_t sl = ev->slot[0], ti = (uint32_t)(t - trk) % NTRK, i, k, off = ear_off();
+    const smp_t *s = smp_get(sl);
+    uint32_t fr, F, base, travel, len, every, win;
+    int32_t spray, spread, det, rev, gain;
+    int live = sl == SMP_LIVE;
+    if (!s || !s->fr)
+        return;
+    fr = s->fr;
+    F = fr << 16;
+    base = ear_rate(m->inc, s, 0);
+    travel = (uint32_t)ear_x(t, GRAIN_X, 0);
+    win = (uint32_t)ear_x(t, GRAIN_X, 3);
+    {
+        int32_t sz = clamp(p[P_E2], 0, 127), dn = clamp(p[P_E3], 0, 127);
+        len = 441u + 441u * (uint32_t)(sz * sz) / 300u;   /* 10 .. 550 ms */
+        if (len > 65000u) len = 65000u;
+        every = FS / (2u + (uint32_t)(dn * dn) / 80u); /* 2 .. 203 grains a second */
+        if (every < 32u) every = 32u;
+        {   /* (the overlap: grains at random places add as its square root; the cloud about as loud at any DENSITY) */
+            uint32_t ov = len * 16u / every, r = 1;
+            if (ov > GR_N * 16u)
+                ov = GR_N * 16u;
+            while (r * r < ov)
+                r++;
+            gain = 30000 * 8 / (8 + (int32_t)r * 2);
+        }
+    }
+    spray = clamp(p[P_E4], 0, 127);
+    spread = clamp(p[P_E5], 0, 127);
+    det = clamp(p[P_E6], 0, 127);
+    rev = clamp(p[P_E7], 0, 127);
+    /* the voice's place: travel (a block at a time) */
+    {
+        uint32_t lo = (uint32_t)clamp(p[P_E1], 0, 127) * fr / 128u, w = ((uint32_t)ear_x(t, GRAIN_X, 2) * (fr - lo)) / 127u;
+        uint32_t sp = (uint32_t)ear_x(t, GRAIN_X, 1), mv = ((sp * sp * 65536u / 16129u) * n) >> s->sh;   /* Q16 frames a
+                                                         * block: 127 as fast as it was recorded */
+        if (w < 64u) w = 64u;
+        if (live) {                                     /* LIVE: POS is how far back, the ring moving under it */
+            ev->pos[0] = (uint32_t)(512u + (uint32_t)clamp(p[P_E1], 0, 127) * (fr - 2048u) / 127u) << 16;
+        } else if (travel == GT_FREEZE || !sp) {
+            ev->pos[0] = lo << 16;
+        } else if (travel != GT_RAND) {
+            uint32_t pos = ev->pos[0], L = lo << 16, H = (lo + w) << 16;
+            if (H > F) H = F;
+            if (pos < L || pos >= H) pos = L;
+            if (travel == GT_FWD || (travel == GT_PING && !ev->dir)) {
+                pos += mv;
+                if (pos >= H) {
+                    if (travel == GT_PING) { pos = H - 65536u; ev->dir = 1; }
+                    else pos = L + (pos - H) % (H - L);
+                }
+            } else {
+                if (pos < L + mv) {
+                    if (travel == GT_PING) { pos = L; ev->dir = 0; }
+                    else pos = H - 65536u;
+                } else
+                    pos -= mv;
+            }
+            ev->pos[0] = pos;
+        }
+        ev->lo = (uint16_t)lo;
+        ev->hi = (uint16_t)(lo + w > fr ? fr : lo + w);
+    }
+    if (live) {
+        smp_live_want = 1;
+        if (travel == GT_FREEZE)
+            smp_live_hold = 1;
+    }
+    for (i = 0; i < n; i++) {
+        int32_t acc = 0;
+        grain_t *g = 0;
+        if (ev->hold <= 0)                              /* a grain due: a free one (none: it waits for one to end, a
+                                                         * window never cut short) */
+            for (k = 0; k < GR_N && !g; k++)
+                if (!gs[k].on)
+                    g = &gs[k];
+        if (g) {
+            uint32_t r = ear_rand(ti), pos, j, iv;
+            ev->hold = (int32_t)every;
+            if (live) {
+                uint32_t back = ev->pos[0] >> 16, w = gr_live_w[MC_CPU() & 1u];
+                back += (uint32_t)spray * spray * (r & 1023u) / 16129u * 4u;
+                if (back > fr - 256u) back = fr - 256u;
+                pos = ((w + fr - back % fr) % fr) << 16;
+            } else if (travel == GT_RAND) {
+                pos = ((uint32_t)ev->lo + (r >> 8) % ((uint32_t)ev->hi - ev->lo + 1u)) << 16;
+            } else {
+                int32_t j2 = (int32_t)((r >> 10) & 4095u) - 2048, span = (int32_t)(fr >> 1) * spray / 127 * spray / 127;
+                int32_t f0 = (int32_t)(ev->pos[0] >> 16) + j2 * span / 2048;
+                f0 %= (int32_t)fr;
+                pos = (uint32_t)(f0 < 0 ? f0 + (int32_t)fr : f0) << 16;
+            }
+            iv = base;
+            if (det) {                                  /* DETUNE: up to a semitone either way; past 96 an octave up */
+                int32_t a = det * 30, dj = (int32_t)((r >> 3) % (uint32_t)(2 * a + 1)) - a;
+                iv = (uint32_t)((int32_t)iv + (((int32_t)(iv >> 4) * dj) >> 12));
+                if (det > 96 && (r & 3u) == 0u)
+                    iv <<= 1;
+            }
+            if (iv > (8u << 16)) iv = 8u << 16;
+            g->inc = (rev && (uint32_t)((r >> 20) & 127u) < (uint32_t)rev) ? -(int32_t)iv : (int32_t)iv;
+            g->pos = pos;
+            g->len = (uint16_t)len;
+            g->age = 0;
+            j = (r >> 24) & 127u;
+            g->pan = (int8_t)(((int32_t)j - 64) * spread / 127);
+            g->r.ok = 0;
+            g->on = 1;
+        }
+        if (ev->hold > 0)
+            ev->hold--;
+        for (k = 0; k < GR_N; k++) {
+            grain_t *gg = &gs[k];
+            int32_t x;
+            uint32_t q;
+            if (!gg->on)
+                continue;
+            x = srd_lerp(&gg->r, s, gg->pos, 1);
+            x = mulq15(x, gr_win(win, gg->age, gg->len));
+            q = gg->pos + (uint32_t)gg->inc;
+            if (gg->inc > 0 && q >= F) q -= F;
+            else if (gg->inc < 0 && gg->pos < (uint32_t)-gg->inc) q += F;
+            gg->pos = q;
+            if (++gg->age >= gg->len)
+                gg->on = 0;
+            x = voice_amp(mulq15(x, gain), m, i);
+            if (gg->pan)
+                ear_pan(out, i, x, gg->pan, off);
+            else
+                acc += x;
+        }
+        out[i] += acc;
+    }
+}
+static void grain_block(struct track *t)
+{
+    gr_live_w[MC_CPU() & 1u] = smp_live_w() % smp[SMP_LIVE].fr;
+    if (clamp(t->p[P_E5], 0, 127))
+        ear_sides();
+}
+
+static const engine_t ENG_GRAIN = {
+    .name = "GRAIN",
+    .page_title = {"CLOUD", "SPRAY", "TRAVEL", "REC"},
+    .edit = {
+        {"SLOT", F_ENUM, 0, 16, 9, N_EAR_SLOT},
+        {"POS", F_PCT, 0, 127, 0, 0},
+        {"SIZE", F_PCT, 0, 127, 64, 0},
+        {"DENSITY", F_PCT, 0, 127, 80, 0},
+        {"SPRAY", F_PCT, 0, 127, 20, 0},
+        {"SPREAD", F_PCT, 0, 127, 80, 0},
+        {"DETUNE", F_PCT, 0, 127, 0, 0},
+        {"REVERSE", F_PCT, 0, 127, 0, 0},
+    },
+    .xd = GRAIN_X,
+    .presets = GRAIN_PRESETS,
+    .npresets = sizeof GRAIN_PRESETS / sizeof GRAIN_PRESETS[0],
+    .knob = {P_E1, P_E2, P_E3, P_E4},
+    .poly = 4,
+    .sampled = 1,
+    .note_on = grain_note_on,
+    .render = grain_render,
+    .block = grain_block,
+};

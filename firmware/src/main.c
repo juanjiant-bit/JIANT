@@ -321,6 +321,8 @@ static void fm1_main(void)
 {
     uint32_t said;
     persist_boot();
+    smp_init();                                         /* (JIANT EAR) the sample slots, the recordings kept (smp_bank.c) */
+    smp_bank_load();
 #if FELUCCA_OTA
     if (flash_ok) {
         ota_boot_cleanup();                             /* staging area left by an update */
@@ -495,6 +497,7 @@ static void fm1_main(void)
         bt_tick();                                    /* (V10.12) BLUETOOTH ON saved: the radio, once stopped (bt.c) */
         autosave_poll();                              /* (1.2) the music, stopped and idle: project.c */
         song_poll();                                  /* the song: the next section staged, the music back after it */
+        smp_poll();                                   /* (JIANT EAR) the REC pages' DO, a recording done (smp_bank.c) */
         felucca_dbg.stage = 2;
         ui_leds();
         ui_hold_poll();                               /* (0.9.9-beta4) playing past 60 % of the render: the UI slow, past

@@ -23,7 +23,7 @@
 #define NENGINES 16              /* the stores' engine numbers 0..15 (engines.c ENGINES[], append-only; 0.8.3: 14 ANIMAL;
                                   * 0.9.9-snd5: STRING and ADD in the retired GRAIN's 8 and SLICE's 13; V10.54: 15 INPUT) */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
-#define NENG_SHOWN 1u            /* (JIANT EAR) SAMPLE only. The engines one can pick: PRESETS, the EDIT layer, the editor,
+#define NENG_SHOWN 4u            /* (JIANT EAR) DRUM-S SAMPLER GRAIN EXT. The engines one can pick: PRESETS, the EDIT layer, the editor,
                                                 * in the display order of engines.c ENGINE_ORDER (JIANT SAMPLE 4 and
                                                 * TRIO 6: retired; PHYS 9 is WAVE's now) */
 /* (JIANT 0.6.71) the second core (hal/fm1_multicore.h; fx.c mix_block hands it some synth tracks). MC_CPU(): the core
@@ -399,7 +399,8 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
  * set as DRUM first: drum_from_perc) */
 static inline int eng_gone(uint32_t e)
 {
-    return e != ENGI_SAMPLE;                     /* (JIANT EAR) every engine but SAMPLE: JIANT FM's, retired */
+    return e != ENGI_SAMPLE && e != ENGI_GRAIN && e != ENGI_DRUM && e != ENGI_INPUT;   /* (JIANT EAR) every engine but
+                                                 * EAR's four (SAMPLER GRAIN DRUM-S EXT): JIANT FM's, retired */
 }
 /* (WAVE) engine 9 was PHYS (retired in TONIC) and is WAVE now: a record stored before WAVE that names it is PHYS's, and
  * plays as ANALOG as before (a user preset of a layout before 4: upreset.c; a project of before PROJ_WAVE: project.c);
@@ -600,8 +601,11 @@ enum { PT_NONE, PT_BASS, PT_LEAD, PT_PAD, PT_KEYS, PT_PLUCK, PT_BELL, PT_VOX, PT
 struct track;
 typedef struct {                 /* an engine (engines.c ENGINES[]; the eng_*.c files) */
     const char *name;            /* "ANALOG" (PRESETS, the editor) */
-    const char *page_title[2];   /* EDIT 1 and EDIT 2 */
+    const char *page_title[4];   /* EDIT 1 and EDIT 2; (JIANT EAR) EDIT 3 and EDIT 4 (xd's) */
     param_desc_t edit[8];        /* P_E0..P_E7 */
+    /* (JIANT EAR) optional: EDIT 3 and EDIT 4, eight more parameters in slots no engine of EAR had (ear.c EAR_X: P_LN1..
+     * P_LN6, P_WRDEP, P_WDUST), their descriptors (params.c track_desc), their defaults set with the engine (ui.c) */
+    const param_desc_t *xd;
     const preset_t *presets;
     uint8_t npresets;
     uint8_t knob[4];             /* HOME: the four parameters on KNOB 1..4 */
@@ -637,6 +641,9 @@ typedef struct {                 /* an engine (engines.c ENGINES[]; the eng_*.c 
      * (then the scale keyboard of seq.c kb_map) */
     int32_t (*keys)(const struct track *t, uint32_t k);
     int (*done)(struct track *t, voice_t *v);
+    /* (JIANT EAR) optional: once per block and part after its voices, before its FILTER (voice.c track_render), also
+     * with no voice sounding: the part's own processing (the FEEDBK comb, EXT's input); 1 = it put sound in out */
+    uint32_t (*post)(struct track *t, int32_t *out, uint32_t n);
 } engine_t;
 
 /* ------------------------------------------------- tracks, the song --- */

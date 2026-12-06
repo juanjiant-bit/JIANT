@@ -111,6 +111,7 @@ static void vel_tick(void);              /* (V10.7.10) a press's wait bounded in
 #endif
 #include "song_chain.c"
 #include "seq.c"
+#include "smp_rec.c"               /* (JIANT EAR) the samples' recorder: the tempo, the clock (audio.c smp_tap) */
 #include "audio.c"
 
 /* -------------------------------------------------------------- UI --- */
@@ -136,6 +137,7 @@ static void vel_tick(void);              /* (V10.7.10) a press's wait bounded in
 #include "storage_hw.c"
 #include "storage.c"
 #endif
+#include "smp_bank.c"              /* (JIANT EAR) the recordings kept in the flash; the REC pages' DO */
 #include "upreset.c"             /* user presets (RAM mirror; flash with FELUCCA_FLASH) */
 #include "project.c"
 #if FELUCCA_OTA

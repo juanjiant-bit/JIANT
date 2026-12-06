@@ -141,7 +141,7 @@ static const char N_LSYNC[] = "4BAR\0" "2BAR\0" "1BAR\0" "1/2\0" "1/4\0" "1/8D\0
 /* (0.8.4) the delay's line (fx.c dly_buf): DLY_LEN samples of int16, the one constant of its size. 32768 (64 KB): the full
  * rate to 0.74 s, half to 1.49 s, a quarter to 2.97 s; 65536 (128 KB): 1.49 / 2.97 / 5.94 s */
 #ifndef DLY_LEN
-#define DLY_LEN 32768u
+#define DLY_LEN 16384u                  /* (JIANT EAR) 32 KB: the other 32 KB the samples' RAM arena (smp.c) */
 #endif
 #define DT_DOT (DLY_LEN >= 65536u ? 70u : 64u)          /* the first dotted one */
 typedef char dt_dot_ok[N_DTIME_N == DT_DOT + 3u ? 1 : -1];
@@ -389,6 +389,14 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         const engine_t *e = ENGINES[eng_idx(t->eng_req)];
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
         return d ? d : &e->edit[id - P_E0];
+    }
+    {   /* (JIANT EAR) EDIT 3 / EDIT 4: the engine's extras (ear.c EAR_X) */
+        const engine_t *e = ENGINES[eng_idx(t->eng_req)];
+        uint32_t k;
+        if (e->xd)
+            for (k = 0; k < 8u; k++)
+                if (EAR_X[k] == id)
+                    return &e->xd[k];
     }
     if (id == P_TCHAN && !(FELUCCA_FM4 && t->eng_req % NENGINES == ENGI_DIGITAL))   /* (0.6.37) SHIFT's CHANCE */
         return &TRK_CHANCE;
@@ -1043,11 +1051,23 @@ static const page_t PAGES[] = {
     {"OTT", FAM_FX, SC_TRACK, GR_NONE, {ID_OT0, ID_OT0 + 1u, ID_OT0 + 2u, ID_OT0 + 3u}},   /* (V10.8.71, BYTE's) the track's
                                                          * two-band up / down compressor (FX > TRACK's fourth, after AUTO
                                                          * PAN; last: the rows' indices kept) */
+    /* (JIANT EAR) EDIT 3 and EDIT 4: an engine's extras (engine_t.xd; titled by engine_t.page_title[2], [3]) */
+    {"EDIT 3", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN1, P_LN2, P_LN3, P_LN4}},
+    {"EDIT 4", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN5, P_LN6, P_WRDEP, P_WDUST}},
 };
 #define SPLIT_PAGE(pg) ((uint32_t)((pg)->graph - GR_SPLIT) < 2u)
 #define FIT_PAGE(pg) ((pg)->graph == GR_STEPS && (pg)->id[1] == 0xFFu)   /* RHYTHM (BAR: KNOB 2 LEN) */
 #define BAR_PAGE(pg) 0                                   /* (V10.8.38, the owner) SEQ > BAR gone (its row kept: the index) */
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
+/* (JIANT EAR) the engine's name for its page pg (EDIT 1..4: page_title[0..3]), 0 none */
+static const char *eng_page_title(const engine_t *e, const page_t *pg)
+{
+    if (pg->scope == SC_ENGINE)
+        return e->page_title[pg->id[0] != P_E0];
+    if (pg->fam == FAM_EDIT && (pg->id[0] == P_LN1 || pg->id[0] == P_LN5))
+        return e->page_title[pg->id[0] == P_LN1 ? 2 : 3];
+    return 0;
+}
 static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..3) KNOB 2..4 edit */
 static uint8_t ms_ui_step;       /* (JIANT) the MSEQ page: the step (0..15) KNOB 2 edits */
 static const param_desc_t RESO_PITCH = PD("PITCH", F_INT, 0, 14, 0);   /* (0.6.5) RESO: the chord's steps up the scale (G_RPRE) */
