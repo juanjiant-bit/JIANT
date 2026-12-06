@@ -602,7 +602,8 @@ enum { PT_NONE, PT_BASS, PT_LEAD, PT_PAD, PT_KEYS, PT_PLUCK, PT_BELL, PT_VOX, PT
 struct track;
 typedef struct {                 /* an engine (engines.c ENGINES[]; the eng_*.c files) */
     const char *name;            /* "ANALOG" (PRESETS, the editor) */
-    const char *page_title[5];   /* EDIT 1 and EDIT 2; (JIANT EAR) EDIT 3 and EDIT 4 (xd's), EDIT 5 (SHAPE: xd[8..]) */
+    const char *page_title[6];   /* EDIT 1 and EDIT 2; (JIANT EAR) EDIT 3 and EDIT 4 (xd's), EDIT 5 (SHAPE: xd[8..]),
+                                  * EDIT 6 (TEXTURE: xd[12..]) */
     param_desc_t edit[8];        /* P_E0..P_E7 */
     /* (JIANT EAR) optional: EDIT 3 and EDIT 4, eight more parameters in slots no engine of EAR had (ear.c EAR_X: P_LN1..
      * P_LN6, P_WRDEP, P_WDUST), their descriptors (params.c track_desc), their defaults set with the engine (ui.c) */
