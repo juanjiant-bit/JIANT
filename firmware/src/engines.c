@@ -7,11 +7,17 @@
 /* (JIANT EAR) no synthesis engine: every track plays samples. The engines of JIANT FM (ANALOG, PHASE, MATH, VOICE,
  * WHEEL, STRING, WAVE, DRUM-X, WEST, FM6, ADD, ANIMAL, INPUT) are gone; their numbers stay reserved (the stores name
  * engines by index and the table is append-only) and a sound of theirs that arrives -- a project of JIANT FM, a user
- * preset, the editor -- plays as SAMPLE (eng_live). SAMPLE (engine 4, the number JIANT's first SAMPLE left reserved) is
- * the place of EAR's engines: DRUM-S, GRAIN, SAMPLER and EXT (docs/JIANT-EAR.es.md); for now it is silent. */
+ * preset, the editor -- plays as SAMPLER (eng_live). EAR's four (docs/JIANT-EAR.es.md) take numbers their kind had:
+ * SAMPLER 4 (SAMPLE's), GRAIN 8 (GRAIN's), DRUM-S 10 (DRUM-X's: the kit's pages and grid, kit.c), EXT 15 (INPUT's). They
+ * play smp.c's slots; ear.c is what they share. */
 #include "kit.c"                /* (EAR) the kit's sequencer side: lanes, grid, mutes (DRUM-S's) */
 #include "bus.c"                /* (EAR) the parts' shared chain: FILTER types, sides, the input block */
+#include "smp.c"                /* (EAR) the sample store: the slots, the codec, the live ring */
+#include "ear.c"                /* (EAR) what the four engines share */
 #include "eng_sample.c"
+#include "eng_drums.c"
+#include "eng_grain.c"
+#include "eng_ext.c"
 
 static void eng_gone_note_on(struct track *t, voice_t *v) { (void)t; (void)v; }
 static void eng_gone_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -31,23 +37,17 @@ static const engine_t ENG_GONE = {
     .knob = {P_E0, P_E1, P_E2, P_E3},
 };
 #define ENGI_PHYS_TO ENGI_SAMPLE  /* the engine a retired engine's sound plays as */
-/* DRUM-S's place: engine 10 (ENGI_DRUM, DRUM-X's number; kit.c). Not in the table yet, so every path of a kit (its
- * pages, the grid's sound, the group mutes on the sound) is dormant until DRUM-S fills it */
-static const engine_t ENG_DRUM = {
-    .name = "DRUM-S",
-    .page_title = {"KIT", "KIT 2"},
-    .note_on = eng_gone_note_on,
-    .render = eng_gone_render,
-    .oneshot = 1,
-    .knob = {P_E0, P_E1, P_E2, P_E3},
-};
 
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
 static const engine_t *const ENGINES[NENGINES] = {
     &ENG_GONE, &ENG_GONE, &ENG_GONE, &ENG_GONE,
-    &ENG_SAMPLE,                 /* 4 (ENGI_SAMPLE) */
-    &ENG_GONE, &ENG_GONE, &ENG_GONE, &ENG_GONE, &ENG_GONE, &ENG_GONE, &ENG_GONE, &ENG_GONE, &ENG_GONE, &ENG_GONE,
+    &ENG_SAMPLE,                 /* 4 (ENGI_SAMPLE): SAMPLER */
+    &ENG_GONE, &ENG_GONE, &ENG_GONE,
+    &ENG_GRAIN,                  /* 8 (ENGI_GRAIN) */
     &ENG_GONE,
+    &ENG_DRUM,                   /* 10 (ENGI_DRUM): DRUM-S */
+    &ENG_GONE, &ENG_GONE, &ENG_GONE, &ENG_GONE,
+    &ENG_EXT,                    /* 15 (ENGI_INPUT): EXT */
 };
 
 /* cold voice weights for admission and core assignment, until the part has a measured render time */
@@ -57,14 +57,14 @@ static inline uint32_t eng_voice_weight(const engine_t *e) { (void)e; return 2u;
 static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES ? e : 0u; }
 
 /* the order the engines are shown in (PRESETS, the EDIT layer's keys, the editor's list) and PROGRAM CHANGE's */
-static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {ENGI_SAMPLE};
-static const uint8_t ENGINE_PC_ORDER[NENG_SHOWN] = {ENGI_SAMPLE};
+static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {ENGI_DRUM, ENGI_SAMPLE, ENGI_GRAIN, ENGI_INPUT};
+static const uint8_t ENGINE_PC_ORDER[NENG_SHOWN] = {ENGI_DRUM, ENGI_SAMPLE, ENGI_GRAIN, ENGI_INPUT};
 
 /* the engines one can pick, in ENGINE_ORDER: eng_ok(e), the n-th of them eng_vis(n), e's place among them eng_rank(e),
  * the next / previous one eng_step(e, dir) (wraps) */
-static int eng_ok(uint32_t e) { return e == ENGI_SAMPLE; }
-/* the engine a stored engine number plays on: SAMPLE, whatever it was */
-static uint32_t eng_live(uint32_t e) { (void)e; return ENGI_SAMPLE; }
+static int eng_ok(uint32_t e) { return e < NENGINES && !eng_gone(e); }
+/* the engine a stored engine number plays on: its own if EAR has it, else SAMPLER */
+static uint32_t eng_live(uint32_t e) { return eng_ok(e) ? e : ENGI_SAMPLE; }
 static uint32_t eng_vis(uint32_t n) { return ENGINE_ORDER[n % NENG_SHOWN]; }
 static uint32_t eng_rank(uint32_t e)
 {
@@ -126,9 +126,10 @@ static const struct {
 #define NPATTERNS (sizeof PATTERNS / sizeof PATTERNS[0])
 
 /* the parts at power-on, INIT SYSTEM and NEW PROJECT (engine, preset, PATTERNS[n - 1] in the sequencer, 0 = empty):
- * every track SAMPLE, its first sound. TRK_OLD: what an old project's tracks it had no room for load as (project.c) */
-static const uint8_t TRK_DEF[NPART][3] = {{ENGI_SAMPLE, 0, 0}, {ENGI_SAMPLE, 0, 0}, {ENGI_SAMPLE, 0, 0},
-                                          {ENGI_SAMPLE, 0, 0}, {ENGI_SAMPLE, 0, 0}, {ENGI_SAMPLE, 0, 0}};
+ * (JIANT EAR) a kit with its beat, a sampled bass, keys, a granular pad, a chop, the outside world. TRK_OLD: what an old
+ * project's tracks it had no room for load as (project.c) */
+static const uint8_t TRK_DEF[NPART][3] = {{ENGI_DRUM, 0, 12}, {ENGI_SAMPLE, 3, 2}, {ENGI_SAMPLE, 0, 6},
+                                          {ENGI_GRAIN, 0, 0}, {ENGI_SAMPLE, 5, 0}, {ENGI_INPUT, 0, 0}};
 static const uint8_t TRK_OLD[NPART][3] = {{ENGI_SAMPLE, 0, 0}, {ENGI_SAMPLE, 0, 0}, {ENGI_SAMPLE, 0, 0},
                                           {ENGI_SAMPLE, 0, 0}, {ENGI_SAMPLE, 0, 0}, {ENGI_SAMPLE, 0, 0}};
 static uint32_t trk_old_engine(uint32_t i) { return TRK_OLD[i % NPART][0]; }

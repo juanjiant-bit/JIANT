@@ -27,8 +27,8 @@ static int ev_id_ok(const track_t *t, uint32_t id)
     if (id >= P_COUNT || !motion_param(id) || (id >= P_FM1_ATK && id <= P_FM4_LEVEL && id != P_TCHAN && id != P_MORPH && id != P_CLEN && id != P_DXIMG &&
                                                               id != P_HVEL && id != P_HTIM && id != P_HGAT && id != P_HRQ && id != P_TVEL))
         return 0;
-    if (id >= P_LN0 && id <= P_LN7)
-        return drum_track(t);
+    if (id >= P_LN0 && id <= P_LN7)                    /* (JIANT EAR) EDIT 3's slots: the engine's extras */
+        return ENGINES[eng_idx(t->eng_req)]->xd && id >= P_LN1 && id <= P_LN6;
     d = track_desc(t, id);
     return d && d->label && d->label[0] && d->label[0] != '-' && d->max > d->min;
 }

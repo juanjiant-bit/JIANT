@@ -107,7 +107,8 @@ def generate():
             [tools / "gen_aa_keycaps.py", GEN / "ui_keycaps.h"],
             [tools / "gen_ui_palettes.py", GEN / "ui_palettes.h"],
             [tools / "gen_ui_shapes.py", GEN / "ui_shapes.h"],
-            [tools / "gen_tables.py", GEN / "felucca_tables.h"]]   # (JIANT EAR: VOICE's words, FM6's patches, GEN's maps gone)
+            [tools / "gen_tables.py", GEN / "felucca_tables.h"],
+            [tools / "gen_ear_samples.py", GEN / "ear_samples.h"]]   # (JIANT EAR) the factory samples (smp.c)   # (JIANT EAR: VOICE's words, FM6's patches, GEN's maps gone)
     procs = [subprocess.Popen([sys.executable, *map(str, c)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True) for c in cmds]
     failed = []

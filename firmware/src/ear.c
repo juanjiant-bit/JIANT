@@ -1,0 +1,184 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
+/* (JIANT EAR) What EAR's four engines share (SAMPLER eng_sample.c, DRUM-S eng_drums.c, GRAIN eng_grain.c, EXT
+ * eng_ext.c): a voice's sample state, the pitch from a slot's root, TONE and DESTROY on a voice, the FEEDBK comb on the
+ * part (engine_t.post), and the pages EDIT 3 / EDIT 4 (engine_t.xd: eight more parameters in slots no engine of EAR
+ * had: P_LN1..P_LN6, P_WRDEP, P_WDUST; params.c track_desc, ui.c ear_x_defaults). EDIT 4 is REC on every one of them:
+ * SRC BARS RATE DO (smp_rec.c, smp_bank.c smp_poll). */
+
+/* the extras' slots, EDIT 3 then EDIT 4 */
+static const uint8_t EAR_X[8] = {P_LN1, P_LN2, P_LN3, P_LN4, P_LN5, P_LN6, P_WRDEP, P_WDUST};
+#define EX_SRC 4u
+#define EX_BARS 5u
+#define EX_RATE 6u
+#define EX_DO 7u
+enum { DO_NONE, DO_REC, DO_SAVE, DO_RESET };
+static const char *const N_EAR_ONOFF[] = {"OFF", "ON", 0};
+static const char *const N_REC_SRC[] = {"IN", "MAIN", "IN+MAIN", 0};
+static const char *const N_REC_BARS[] = {"1 BEAT", "2 BEAT", "1 BAR", "2 BAR", "4 BAR", "8 BAR", 0};
+static const char *const N_REC_RATE[] = {"44K", "22K", "11K", 0};
+static const char *const N_REC_DO[] = {"-", "REC", "SAVE", "RESET", 0};
+static const char *const N_EAR_SLOT[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
+                                         "15", "16", "LIVE", 0};
+#define EAR_REC_PAGE \
+    {"SRC", F_ENUM, 0, 2, 1, N_REC_SRC}, {"BARS", F_ENUM, 0, 5, 2, N_REC_BARS}, \
+    {"RATE", F_ENUM, 0, 2, 1, N_REC_RATE}, {"DO", F_ENUM, 0, 3, 0, N_REC_DO}
+
+/* an extra's value on t, in its range (a value stored by another engine, or JIANT FM's 127: clamped) */
+static int32_t ear_x(const track_t *t, const param_desc_t *xd, uint32_t k)
+{
+    return clamp(t->p[EAR_X[k & 7u]], xd[k & 7u].min, xd[k & 7u].max);
+}
+
+/* --------------------------------------------------------------------------------------- a voice's state --- */
+typedef struct {
+    srd_t r[2];                      /* the readers: A, and B (DRUM-S's MORPH, EXT's second head) */
+    uint32_t pos[2];                 /* Q16 frames */
+    uint16_t lo, hi;                 /* the region it plays, frames [lo, hi) */
+    uint8_t slot[2];                 /* the slots A and B */
+    uint8_t mode, dir, done, lane;   /* SAMPLER's MODE; the way it goes (0 forwards); 1 = over (done()); DRUM-S's lane */
+    int32_t lp, hp;                  /* TONE's states */
+    int32_t hold;                    /* DESTROY's held sample .. */
+    uint16_t hcnt;                   /* .. and its count */
+    int16_t pan;                     /* -64 .. 64 */
+    int32_t env;                     /* DRUM-S: the hit's decay, Q24; EXT: its crossfade */
+    uint32_t inc;                    /* the last block's increment (Q16 frames a sample) */
+} ear_v_t;
+static ear_v_t ear_v[NTRK][NVOICE];
+#define EV(T_, V_) (&ear_v[(uint32_t)((T_) - trk) % NTRK][(uint32_t)((V_) - (T_)->v) % NVOICE])
+static uint8_t ear_last_note[NTRK];                     /* the part's last note: FEEDBK's pitch */
+static uint32_t ear_rnd[NTRK] = {0x1234567u, 0x2345671u, 0x3456712u, 0x4567123u, 0x5671234u, 0x6712345u};
+static uint32_t ear_rand(uint32_t ti)                   /* xorshift, the part's own (either core) */
+{
+    uint32_t x = ear_rnd[ti % NTRK];
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    ear_rnd[ti % NTRK] = x;
+    return x;
+}
+
+/* Q16 frames a sample for a voice at increment inc (vmod_t.inc: the note's pitch, the bend, the glide in it) on slot s
+ * tuned st semitones: 1.0 at the slot's root, at its own rate (FS >> sh) */
+static uint32_t ear_rate(uint32_t inc, const smp_t *s, int32_t st)
+{
+    int32_t p = ((int32_t)s->root - st) * 16;
+    uint32_t r = pitch_inc((uint32_t)clamp(p, 0, 127 * 16)) >> 12, q;
+    if (!r)
+        r = 1;
+    q = (inc / r) << 4;
+    q >>= s->sh;                                        /* (FS >> sh: its frames go by slower) */
+    return q > (16u << 16) ? 16u << 16 : q;
+}
+/* .. from semitones off the root alone (DRUM-S: its lanes, no keyboard pitch) */
+static uint32_t ear_rate_st(const smp_t *s, int32_t st16)
+{
+    uint32_t q = (pitch_inc((uint32_t)clamp(60 * 16 + st16, 0, 127 * 16)) / (pitch_inc(60u * 16u) >> 12)) << 4;
+    q >>= s->sh;
+    return q > (16u << 16) ? 16u << 16 : q;
+}
+
+/* TONE (0..127, 64 flat): below a low-pass darker as it goes down, above a high-pass brighter as it goes up; the
+ * coefficient once a block */
+static int32_t ear_tone_k(int32_t tone)
+{
+    int32_t d = tone - 64;
+    if (!d)
+        return 0;
+    if (d < 0) {
+        d = 64 + d;                                     /* 0 .. 63 */
+        return -(400 + d * d * 8);                      /* (< 0: the low-pass's) */
+    }
+    return 60 + d * d * 6;
+}
+static inline int32_t ear_tone(ear_v_t *ev, int32_t x, int32_t k)
+{
+    if (k < 0) {
+        ev->lp += ((x - ev->lp) * -k) >> 15;
+        return ev->lp;
+    }
+    if (k > 0) {
+        ev->hp += ((x - ev->hp) * k) >> 15;
+        return x - ev->hp;
+    }
+    return x;
+}
+/* DESTROY (0..127): fewer bits and a lower rate as it goes up (16 bits -> 4, every sample -> every 9th) */
+static inline int32_t ear_destroy(ear_v_t *ev, int32_t x, int32_t d)
+{
+    uint32_t hn;
+    int32_t mask;
+    if (!d)
+        return x;
+    hn = 1u + (uint32_t)d / 16u;
+    mask = ~((1 << (d / 11)) - 1);
+    if (++ev->hcnt >= hn) {
+        ev->hcnt = 0;
+        ev->hold = x & mask;
+    }
+    return ev->hold;
+}
+
+/* ------------------------------------------------------------------------------ FEEDBK: the part's comb --- */
+/* A comb on the part's sum tuned to its last note (an octave up until it fits the line): the sample resonates at the
+ * key's pitch, feeding back into itself; FEEDBK 0 off. engine_t.post: after the voices, before the part's FILTER; keeps
+ * the part rendering while it rings (its tail) */
+#define EAR_CMB 512u
+static int16_t ear_cmb[NTRK][EAR_CMB];
+static uint16_t ear_cmb_w[NTRK];
+static uint8_t ear_cmb_tail[NTRK];
+static uint32_t ear_comb(track_t *t, int32_t *out, uint32_t n, int32_t fb, uint32_t live)
+{
+    uint32_t ti = (uint32_t)(t - trk) % NTRK, i, d, w = ear_cmb_w[ti];
+    int16_t *ln = ear_cmb[ti];
+    int32_t g;
+    if (!fb) {
+        if (ear_cmb_tail[ti]) {                         /* (off: the line cleared once) */
+            for (i = 0; i < EAR_CMB; i++)
+                ln[i] = 0;
+            ear_cmb_tail[ti] = 0;
+        }
+        return 0;
+    }
+    if (live)
+        ear_cmb_tail[ti] = 255;
+    else if (ear_cmb_tail[ti])
+        ear_cmb_tail[ti]--;
+    else
+        return 0;
+    d = 0xFFFFFFFFu / (pitch_inc((uint32_t)ear_last_note[ti] * 16u) | 1u);   /* (the period: 2^32 / the increment) */
+    while (d >= EAR_CMB)
+        d >>= 1;
+    if (d < 8u)
+        d = 8u;
+    g = 20000 + fb * 100;                               /* 0.61 .. 0.99 */
+    for (i = 0; i < n; i++) {
+        int32_t y = out[i] + ((ln[(w - d) & (EAR_CMB - 1u)] * g) >> 15);
+        y = clamp(y, -32767, 32767);
+        ln[w & (EAR_CMB - 1u)] = (int16_t)y;
+        out[i] = y;
+        w++;
+    }
+    ear_cmb_w[ti] = (uint16_t)w;
+    return 1;
+}
+
+/* the stereo sides on for this part's block (dx_sl / dx_sr: what each side gives up; bus.c), cleared if no IMAGE did */
+static void ear_sides(void)
+{
+    uint32_t j;
+    if (dx_xon & 1u)
+        return;
+    dx_xon |= 1u;
+    for (j = 0; j < CTL; j++)
+        dx_sl[j] = dx_sr[j] = 0;
+}
+/* x panned p (-64 left .. 64 right) on top of what out[i] holds: the sum takes x, the other side gives it up */
+static inline void ear_pan(int32_t *out, uint32_t i, int32_t x, int32_t p, uint32_t off)
+{
+    out[i] += x;
+    if (p > 0)
+        dx_sl[off + i] += (x * p) >> 6;
+    else if (p < 0)
+        dx_sr[off + i] += (x * -p) >> 6;
+}
+/* (voice.c: render's out is the part's buffer from the voice's sample: where in the block it starts) */
+static inline uint32_t ear_off(void) { return vo_off_c[MC_CPU() & 1u]; }

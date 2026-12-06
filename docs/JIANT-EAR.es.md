@@ -29,11 +29,7 @@ los chequeos del build.
 - **Sonido sin motores:** todos los FX, la matriz de modulación, LFOs, envolventes, MACROS y LIFE.
 - **Conexiones y sistema:** MIDI, USB audio (IN+OUT, STEMS, HOST), BLE MIDI, editor/Studio y actualizaciones.
 
-**Motores en EAR:** queda **uno solo, SAMPLE** (índice 4, el lugar que tenía el SAMPLE viejo). Ya tiene sus páginas:
-- EDIT 1 SAMPLE: SLOT, START, LENGTH, MODE.
-- EDIT 2 WARP: TUNE, FEEDBK, TONE, DESTROY.
-
-Por ahora **no suena**. Ahí van a entrar DRUM-S, GRAIN, SAMPLER y EXT.
+**Motores en EAR:** los cuatro nuevos ya están construidos y suenan (ver §0.1).
 
 **Lo que se conservó:**
 - `ENG_DRUM` queda como **DRUM-S**, latente.
@@ -88,6 +84,92 @@ Esto se suma a los escenarios de §5.1.
 - Los tests de host de `tests/` (goldens de audio y tests de motores) siguen apuntando a los motores viejos y se
   rehacen con EAR.
 - El layout del audio (`tools/audio_layout.txt`) se volvió a grabar para esta base (`FELUCCA_REPIN=1`).
+
+## 0.1 Los motores nuevos (2026-12-06)
+
+Cuatro motores, en el orden en que aparecen: **DRUM-S, SAMPLER, GRAIN, EXT**. Cada uno tiene 4 páginas de EDIT.
+EDIT 4 es la misma en los cuatro: **REC**.
+
+### Samples
+
+- **Formato:** IMA-ADPCM 4 bit en bloques de 32 muestras (20 B por bloque). Cada bloque se abre suelto, así que hay
+  acceso aleatorio. Cada slot tiene una frecuencia: 44.1, 22.05 u 11.025 kHz.
+- **16 slots de fábrica** (109 KB en la imagen, generados por `tools/gen_ear_samples.py`):
+  - 1–8, el kit: KICK SNARE CLAP CHAT OHAT TOM RIM COWB.
+  - 9–16: KEYS PAD VOX BASS BELL AIR BREAK METAL.
+  - Un `assets/ear/NN.wav` reemplaza el slot NN.
+- **Arena de grabación:** 36 KB de RAM (≈ 1.6 s a 44.1 kHz, 3.3 s a 22 kHz, 6.6 s a 11 kHz).
+- **Ring vivo:** 10 240 muestras a 22.05 kHz (≈ 0.46 s). Es la fuente LIVE de GRAIN y de las voces de EXT.
+
+### REC (EDIT 4 de cualquier motor)
+
+- **SRC:** IN, MAIN o IN+MAIN. MAIN es el resample del main out.
+- **BARS:** de 1 BEAT a 8 BAR.
+- **RATE:** 44K, 22K u 11K.
+- **DO:**
+  - **REC:** con el secuenciador andando arranca en el compás siguiente; parado, arranca enseguida.
+  - **SAVE:** guarda la arena en el banco de flash. Sólo con el secuenciador parado, porque borrar flash silencia el
+    audio.
+  - **RESET:** devuelve el slot a su sample de fábrica y compacta la arena.
+- **Slot destino:**
+  - SAMPLER y GRAIN graban en su SLOT.
+  - DRUM-S y EXT graban en su TARGET.
+  - Lo que se graba lo pueden tocar los otros motores.
+- **Banco en flash:** directorio en `0xD0000` y datos en `0xD1000..0xD7FFF` (28 KB), con CRC. Al encender se copia a
+  la arena. Nunca se reproduce desde flash, para no pasar por la caché XIP.
+
+### Los cuatro motores
+
+- **DRUM-S** (batería de samples):
+  - EDIT 1: KIT (A = slots 1–8 / B = 9–16), TUNE, DECAY, TONE.
+  - EDIT 2: MORPH, BLEND (XFADE, LAYER, RING, VEL), DRIVE, FEEDBK.
+  - EDIT 3: SPREAD, CHOKE (el hat cerrado corta al abierto), DESTROY, TARGET.
+  - Los carriles y el mapa GM del secuenciador de batería son los de siempre.
+  - Presets: KIT, TIGHT, MORPH, RING, VEL, CRUSH, METAL.
+- **SAMPLER:**
+  - EDIT 1: SLOT, START, LENGTH, MODE (ONE, GATE, LOOP, PING, REV, SLICE).
+  - EDIT 2: TUNE ±24, FEEDBK (comb afinado a la nota), TONE, DESTROY.
+  - EDIT 3: KEYS (PITCH, FIXED, SLOTS), SLICES, SPREAD, CHOKE.
+  - Presets: KEYS, PAD, VOX, BASS, BELL, CHOP, LOFI, RESO, RESAMPLE.
+- **GRAIN** (granular estéreo):
+  - EDIT 1: SLOT (1–16 o LIVE), POS, SIZE, DENSITY.
+  - EDIT 2: SPRAY, SPREAD (paneo por grano), DETUNE, REVERSE.
+  - EDIT 3: TRAVEL (FWD, REV, PING, RAND, FREEZE), SPEED, REGION, WINDOW (HANN, TRI, PERC, SWELL).
+  - 6 granos por voz, 4 voces.
+  - Presets: CLOUD, SHIMMER, FREEZE, STRETCH, SCAN, SCATTER, LIVE.
+- **EXT** (la entrada USB procesada adentro del FM-1):
+  - EDIT 1: THRU, GAIN, FREEZE, WIDTH.
+  - EDIT 2: FEEDBK, TONE, DESTROY, VOICES.
+  - EDIT 3: SIZE, DELAY, KEYS, TARGET.
+  - Las teclas tocan la entrada afinada a la nota: dos cabezas sobre el ring vivo. FREEZE congela el ring.
+  - Presets: THRU, HARMONY, OCTAVER, FREEZE, RESO, CRUSH, WIDE.
+
+**Pistas por defecto:** DRUM-S, SAMPLER BASS, SAMPLER, GRAIN, SAMPLER y EXT.
+
+### Memoria con los motores (medida, `./build.sh`)
+
+| Región | Usado | Libre |
+| --- | ---: | ---: |
+| App (flash, XIP) | 528 320 B (incluye 109 KB de samples) | **56 016 B** |
+| RAM `.data+.bss` | 90 492 B | 7 812 B |
+| POOL (sobrante) | — | 8 576 B |
+| Segmento 2 (`0xC8000`) | 8 108 B | 24 660 B |
+
+**Costo:** la línea de delay bajó de 32 768 a 16 384 muestras (tiempo máximo: 0.37 s a tasa completa, 0.74 s a la mitad y 1.49 s a un cuarto), para dejar lugar a la
+arena.
+
+**Test de host:** `tests/ear_test.c` prueba el códec, los slots, todos los presets de los cuatro motores y el
+grabador. Para correrlo:
+
+```
+cc -O1 -w -Ibuild/gen -Ifirmware/src -o build/host/ear_test tests/ear_test.c -lm && build/host/ear_test [DIR_WAV]
+```
+
+**Límites:**
+- El ADPCM es lo-fi.
+- La arena es chica.
+- SAVE guarda hasta 28 KB.
+- Todavía no hay STATES ni subida de WAV desde Studio.
 
 ## 1. La idea en una línea
 

@@ -40,6 +40,8 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
         uin_on = 0;
 #endif
     mix_block(out, n);
+    smp_tap(out, n);                                    /* (JIANT EAR) the recorder and the live ring: the input, the
+                                                         * main out (smp_rec.c) */
 #if FELUCCA_UAC
 #ifdef UAC_TAP8
     if (fx_stems)                                       /* (0.7.1) MENU > USB STEMS: 8 channels (fx.c stem_buf) */

@@ -1,0 +1,187 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
+/* (JIANT EAR) DRUM-S, engine 10 (ENGI_DRUM, DRUM-X's number: every page of the kit comes back with it, kit.c): a kit of
+ * samples. Its eight lanes (KICK SNARE CLAP CHAT OHAT TOM RIM COWB, kit.c DV_*) play eight slots: KIT A the slots
+ * 1..8, B 9..16; MORPH takes each lane towards the same lane of the other kit (BLEND: XFADE across, LAYER the other one
+ * added, RING the two multiplied, VEL the hit's velocity picks: soft A, hard B). The keys and the grid play the GM map as
+ * DRUM-X did (kit.c drum_note_lane; the KEY MAP's chromatic octave too). Each hit its own decay (DECAY, 127 the whole
+ * sample), TUNE the kit's; a closed hat chokes the open one (CHOKE). Recording a lane: TARGET the slot, the REC page.
+ *
+ * EDIT 1 KIT    KIT, TUNE, DECAY, TONE          EDIT 2 MORPH  MORPH, BLEND, DRIVE, FEEDBK
+ * EDIT 3 KIT 2  SPREAD, CHOKE, DESTROY, TARGET  EDIT 4 REC    SRC, BARS, RATE, DO */
+static const char *const N_DS_KIT[] = {"A 1-8", "B 9-16", 0};
+static const char *const N_DS_BLEND[] = {"XFADE", "LAYER", "RING", "VEL", 0};
+enum { DB_XFADE, DB_LAYER, DB_RING, DB_VEL };
+static const param_desc_t DRUMS_X[8] = {
+    {"SPREAD", F_PCT, 0, 127, 64, 0},
+    {"CHOKE", F_ENUM, 0, 1, 1, N_EAR_ONOFF},
+    {"DESTROY", F_PCT, 0, 127, 0, 0},
+    {"TARGET", F_ENUM, 0, 15, 0, N_EAR_SLOT},
+    EAR_REC_PAGE,
+};
+static const int8_t DS_PAN[DV_NLANE] = {0, 4, -18, 26, 34, -30, -22, 40};   /* the kit's places, at SPREAD 100 % */
+
+static const preset_t DRUMS_PRESETS[] = {
+    {.name = "KIT", .e = {0, 0, 127, 0, 0, DB_XFADE, 0, 0}, .env = {0, 64, 127, 64}, FX(0, 0, 4, 16), .mono = TAG(DRUM),
+     PAT(12)},
+    {.name = "TIGHT", .e = {0, 0, 70, 8, 0, DB_XFADE, 20, 0}, .env = {0, 64, 127, 64}, FX(8, 0, 0, 8), .mono = TAG(DRUM),
+     PAT(14)},
+    {.name = "MORPH", .e = {0, 0, 127, 0, 48, DB_XFADE, 0, 0}, .env = {0, 64, 127, 64}, FX(0, 10, 10, 24),
+     .mono = TAG(DRUM), PAT(12)},
+    {.name = "RING", .e = {0, 0, 110, 0, 80, DB_RING, 30, 0}, .env = {0, 64, 127, 64}, FX(0, 0, 10, 20),
+     .mono = TAG(DRUM), PAT(14)},
+    {.name = "VEL", .e = {0, 0, 127, 0, 64, DB_VEL, 0, 0}, .env = {0, 64, 127, 64}, FX(0, 0, 4, 16), .mono = TAG(DRUM),
+     PAT(12)},
+    {.name = "CRUSH", .e = {0, -3, 100, -10, 0, DB_XFADE, 60, 0}, .env = {0, 64, 127, 64}, FX(20, 0, 0, 10),
+     .mono = TAG(DRUM), PAT(14), MODS(P_LN3, 70)},
+    {.name = "METAL", .e = {0, 0, 127, 0, 0, DB_XFADE, 0, 70}, .env = {0, 64, 127, 64}, FX(0, 0, 20, 30),
+     .mono = TAG(DRUM), PAT(12)},
+};
+
+/* a note's lane and its semitones from the lane's pitch (kit.c: the GM map, the extended key map's octave) */
+static uint32_t drums_lane(const track_t *t, uint32_t note, int32_t *st)
+{
+    uint32_t l = drum_note_lane(t, note);
+    if (drum_ext(t) && note < 27u)
+        *st = drum_chrom(t) >= 0 ? (int32_t)note - 13 : note < 13u ? (int32_t)note - 6 : (int32_t)note - 20;
+    else if (drum_ext(t) && drum_fx_id(note))
+        *st = 0;
+    else
+        *st = DRUM_GM[drum_gm_ix(note)][1];
+    return l & 7u;
+}
+static void drums_note_on(struct track *t, voice_t *v)
+{
+    ear_v_t *ev = EV(t, v);
+    const int16_t *p = t->p;
+    int32_t st = 0;
+    uint32_t l = drums_lane(t, v->note, &st), kit = (uint32_t)clamp(p[P_E0], 0, 1), sp = (uint32_t)ear_x(t, DRUMS_X, 0);
+    memset(ev, 0, sizeof *ev);
+    ev->lane = (uint8_t)l;
+    ev->slot[0] = (uint8_t)(kit * 8u + l);
+    ev->slot[1] = (uint8_t)((kit ^ 1u) * 8u + l);
+    ev->pan = (int16_t)(DS_PAN[l] * (int32_t)sp / 100);   /* (|DS_PAN| <= 40: within 64 at 127) */
+    ev->env = 1 << 24;
+    ev->hold = 0;
+    ev->hcnt = 0;
+    ev->dir = (uint8_t)(st + 64);                       /* (the lane's semitones, kept for the render) */
+    ear_last_note[(uint32_t)(t - trk) % NTRK] = v->note;
+    if (l == DV_HATC && ear_x(t, DRUMS_X, 1)) {         /* CHOKE: the open hat stops (fast, no click) */
+        uint32_t k;
+        for (k = 0; k < NVOICE; k++)
+            if (&t->v[k] != v && t->v[k].active && EV(t, &t->v[k])->lane == DV_HATO)
+                EV(t, &t->v[k])->mode = 1;
+    }
+}
+
+static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    ear_v_t *ev = EV(t, v);
+    const int16_t *p = t->p;
+    const smp_t *a = smp_get(ev->slot[0]), *b = smp_get(ev->slot[1]);
+    uint32_t i, ia, ib, ha, hb, blend = (uint32_t)clamp(p[P_E5], 0, 3), off = ear_off();
+    int32_t st16 = ((int32_t)ev->dir - 64 + clamp(p[P_E1], -24, 24)) * 16 + m->pitch16 - v->note * 16;
+    int32_t mo = clamp(p[P_E4], 0, 127) * 258, k, d, drv = clamp(p[P_E6], 0, 127), g = v->vel * 258, dec, e = ev->env;
+    int32_t de = 0;
+    if (ev->done)
+        return;
+    if (blend == DB_VEL)                                /* (VEL: the velocity picks, MORPH how far it goes) */
+        mo = mo * v->vel / 127;
+    if (!a || !a->fr)
+        mo = 32767;
+    if (!b || !b->fr)
+        mo = 0;
+    if ((!a || !a->fr) && (!b || !b->fr)) {
+        ev->done = 1;
+        return;
+    }
+    ia = a && a->fr ? ear_rate_st(a, st16) : 0u;
+    ib = b && b->fr ? ear_rate_st(b, st16) : 0u;
+    ha = a ? (uint32_t)a->fr << 16 : 0u;
+    hb = b ? (uint32_t)b->fr << 16 : 0u;
+    {   /* DECAY: the hit's own, a ramp across the block (127: none; the choke: fast) */
+        int32_t dc = clamp(p[P_E2], 0, 127), r;
+        if (ev->mode)
+            r = 12000;
+        else if (dc >= 127)
+            r = 0;
+        else
+            r = 65536 / (1 + dc * dc / 24);
+        dec = ((e >> 8) * (r >> 1)) >> 7;              /* (e Q24 x r Q16, in 32 bits) */
+        de = -dec / (int32_t)n;
+    }
+    k = ear_tone_k(clamp(p[P_E3], -64, 63) + 64);
+    d = ear_x(t, DRUMS_X, 2);
+    for (i = 0; i < n; i++) {
+        int32_t xa = 0, xb = 0, x;
+        if (mo < 32767 && ev->pos[0] < ha) {
+            xa = srd_lerp(&ev->r[0], a, ev->pos[0], 0);
+            ev->pos[0] += ia;
+        }
+        if (mo && ev->pos[1] < hb) {
+            xb = srd_lerp(&ev->r[1], b, ev->pos[1], 0);
+            ev->pos[1] += ib;
+        }
+        switch (blend) {
+        case DB_LAYER: x = xa + mulq15(xb, mo); break;
+        case DB_RING: x = xa + mulq15(mulq15(xa, xb) * 2 - xa, mo); break;
+        default: x = xa + mulq15(xb - xa, mo); break;
+        }
+        if (drv) {                                      /* DRIVE: up to x 8 into a soft clip */
+            x = x * (8 + drv) >> 3;
+            x = x > 24000 ? 24000 + ((x - 24000) >> 3) : x < -24000 ? -24000 + ((x + 24000) >> 3) : x;
+            x = clamp(x, -32767, 32767);
+        }
+        x = ear_destroy(ev, ear_tone(ev, x, k), d);
+        x = mulq15(x, mulq15(g, e >> 9));
+        x = voice_amp(x, m, i);
+        if (ev->pan)
+            ear_pan(out, i, x, ev->pan, off);
+        else
+            out[i] += x;
+        e += de;
+    }
+    ev->env = e > 0 ? e : 0;
+    if (ev->env < (1 << 13) || ((mo >= 32767 || ev->pos[0] >= ha) && (!mo || ev->pos[1] >= hb)))
+        ev->done = 1;
+}
+static int drums_done(struct track *t, voice_t *v) { return EV(t, v)->done; }
+static void drums_block(struct track *t)
+{
+    if (ear_x(t, DRUMS_X, 0))
+        ear_sides();
+}
+static uint32_t drums_post(struct track *t, int32_t *out, uint32_t n)
+{
+    uint32_t k, live = 0;
+    for (k = 0; k < NVOICE; k++)
+        live |= t->v[k].active;
+    return ear_comb(t, out, n, clamp(t->p[P_E7], 0, 127), live);
+}
+
+static const engine_t ENG_DRUM = {
+    .name = "DRUM-S",
+    .page_title = {"KIT", "MORPH", "KIT 2", "REC"},
+    .edit = {
+        {"KIT", F_ENUM, 0, 1, 0, N_DS_KIT},
+        {"TUNE", F_SEMI, -24, 24, 0, 0},
+        {"DECAY", F_PCT, 0, 127, 127, 0},
+        {"TONE", F_BIPCT, -64, 63, 0, 0},
+        {"MORPH", F_PCT, 0, 127, 0, 0},
+        {"BLEND", F_ENUM, 0, 3, 0, N_DS_BLEND},
+        {"DRIVE", F_PCT, 0, 127, 0, 0},
+        {"FEEDBK", F_PCT, 0, 127, 0, 0},
+    },
+    .xd = DRUMS_X,
+    .presets = DRUMS_PRESETS,
+    .npresets = sizeof DRUMS_PRESETS / sizeof DRUMS_PRESETS[0],
+    .knob = {P_E1, P_E2, P_E3, P_E4},
+    .sampled = 1,
+    .oneshot = 1,
+    .ownenv = 1,
+    .note_on = drums_note_on,
+    .render = drums_render,
+    .done = drums_done,
+    .block = drums_block,
+    .post = drums_post,
+};

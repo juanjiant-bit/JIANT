@@ -1,0 +1,122 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
+/* (JIANT EAR) smp.c's recorder (after seq.c: the tempo, the transport's clock; audio.c calls smp_tap) */
+/* ---------------------------------------------------------------------------------------- the recorder --- */
+enum { RS_IN, RS_MST, RS_BOTH };                        /* SRC */
+enum { RQ_OFF, RQ_WAIT, RQ_REC, RQ_DONE };              /* the recorder's state */
+static struct {
+    volatile uint8_t st;
+    uint8_t slot, src, sh, ph, trk;
+    int32_t acc;
+    uint32_t want;                                      /* frames to record */
+    senc_t e;
+} srec;
+static uint32_t srec_pk;                                /* the recording's peak (the REC page's meter) */
+/* (audio.c audio_block, after the mix: out = the main out, interleaved Q15, before the click) */
+static void smp_tap(const int32_t *out, uint32_t n)
+{
+    uint32_t i;
+    if (smp_live_want && !smp_live_hold) {
+        int in = uin_on && !smp_live_src;
+        for (i = 0; i < n; i++) {
+            int32_t x = in ? (uin_l[i] + uin_r[i]) >> 1 : (out[2u * i] + out[2u * i + 1u]) >> 1;
+            slive_acc += x;
+            if (++slive_ph >= 2u) {                     /* (22.05 kHz: the mean of two) */
+                senc_put(&slive, slive_acc >> 1);
+                slive_acc = 0;
+                slive_ph = 0;
+            }
+        }
+    }
+    smp_live_want = 0;
+    if (srec.st == RQ_WAIT) {                           /* the next bar's first block (stopped: at once) */
+        if (song.playing && !(clk_pos != CLK_START && (clk_step & 15u) == 0u && clk_pos < n))
+            return;
+        srec.st = RQ_REC;
+    }
+    if (srec.st != RQ_REC)
+        return;
+    for (i = 0; i < n && srec.e.n < srec.want; i++) {
+        int32_t x = srec.src == RS_MST ? (out[2u * i] + out[2u * i + 1u]) >> 1 : uin_on ? (uin_l[i] + uin_r[i]) >> 1 : 0;
+        if (srec.src == RS_BOTH)
+            x = (x + ((out[2u * i] + out[2u * i + 1u]) >> 1)) >> 1;
+        srec.acc += x;
+        if (++srec.ph >= 1u << srec.sh) {
+            int32_t y = srec.acc >> srec.sh, a = y < 0 ? -y : y;
+            if ((uint32_t)a > srec_pk)
+                srec_pk = (uint32_t)a;
+            senc_put(&srec.e, y);
+            srec.acc = 0;
+            srec.ph = 0;
+        }
+    }
+    if (srec.e.n >= srec.want)
+        srec.st = RQ_DONE;
+}
+
+/* arm: slot k, from src, bars of the tempo (0 a beat .. 5 8 bars), at FS >> sh. The slot's old recording goes first
+ * (the factory's plays until the new one is done). Main loop */
+static const uint8_t SREC_BEATS[6] = {1, 2, 4, 8, 16, 32};
+static void smp_rec_arm(uint32_t k, uint32_t src, uint32_t bars, uint32_t sh, uint32_t trk)
+{
+    uint32_t cap, want;
+    k %= SMP_N;
+    srec.st = RQ_OFF;
+    smp_free(k);
+    cap = (SMP_ARENA - smp_top) / SMP_BB * SMP_BLK;
+    want = (beat_real() * SREC_BEATS[bars % 6u]) >> (sh % 3u);
+    want = (want + SMP_BLK - 1u) & ~(SMP_BLK - 1u);
+    if (want > cap) want = cap;
+    if (want > SMP_MAXFR) want = SMP_MAXFR;
+    srec.slot = (uint8_t)k;
+    srec.src = (uint8_t)(src % 3u);
+    srec.sh = (uint8_t)(sh % 3u);
+    srec.trk = (uint8_t)trk;
+    srec.ph = 0;
+    srec.acc = 0;
+    srec.want = want;
+    srec.e.d = smp_arena + smp_top;
+    srec.e.n = 0;
+    srec.e.wrap = 0;
+    srec.e.idx = 24;                                    /* (a mid step: a steep start overloads less) */
+    srec_pk = 0;
+    if (want)
+        srec.st = RQ_WAIT;
+}
+/* the recording done: the slot plays it (main loop). Its name "REC" and the slot's number */
+static uint32_t smp_rec_take(void)
+{
+    smp_t *s;
+    uint32_t fr;
+    if (srec.st != RQ_DONE)
+        return 0;
+    fr = srec.e.n & ~(SMP_BLK - 1u);
+    s = &smp[srec.slot];
+    srec.st = RQ_OFF;
+    if (!fr)
+        return 0;
+    fm1_irq_off();
+    s->d = srec.e.d;
+    s->fr = (uint16_t)fr;
+    s->sh = srec.sh;
+    s->root = 60;
+    s->user = 1;
+    s->saved = 0;
+    s->nm[0] = 'R'; s->nm[1] = 'E'; s->nm[2] = 'C';
+    s->nm[3] = (char)('0' + (srec.slot + 1u) / 10u);
+    s->nm[4] = (char)('0' + (srec.slot + 1u) % 10u);
+    s->nm[5] = 0;
+    smp_top += fr / SMP_BLK * SMP_BB;
+    fm1_irq_on();
+    return 1;
+}
+static int smp_rec_busy(uint32_t k) { return srec.st != RQ_OFF && srec.slot == k % SMP_N; }   /* (the pages: REC ..) */
+static uint32_t smp_rec_pct(void)                       /* how far the recording is, % (0 waiting) */
+{
+    return srec.st == RQ_REC && srec.want ? srec.e.n * 100u / srec.want : 0u;
+}
+static uint32_t smp_free_frames(uint32_t sh)            /* what the arena still takes at FS >> sh, frames */
+{
+    (void)sh;
+    return (SMP_ARENA - smp_top) / SMP_BB * SMP_BLK;
+}

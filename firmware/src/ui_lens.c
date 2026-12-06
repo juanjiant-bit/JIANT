@@ -50,8 +50,9 @@ static const nv_t CE_HOME[] = {NV(0, "TRACKS", 0, 0), NV(0, "LIFE", 0, 0), NV(0,
                                NV("JAM", 0, 2, SV_PROJ), NV("TAKE", 0, 2, SV_PROJ), NV("ARRANGE", 0, 2, SV_PROJ)};   /* (V10.8: JAM's
                                                          * CLIPS first; TIMELINE, PARTS gone, the song mode's redesign) */
 static const ng_t CG_HOME[] = {{"TRACKS", 0}, {"TRACK", 0}, {"SONG", 0}};
-static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0), NV("LEVEL", 0, 0, 0), NV("FILTER", 0, 1, 1), NV("WORDS", 0, 1, 1),
-                              NV("SWARM", 0, 1, 1), NV("SWARM 2", 0, 1, 1), NV("FOCUS", 0, 2, 2), NV("MORE", 0, 3, 1), NV("PLAY", 0, 3, 1)};   /* (V10.7.80, the owner: MORE before PLAY) */   /* (V10.7.60:
+static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0), NV("EDIT 3", 0, 0, 0), NV("EDIT 4", 0, 0, 0),
+                              NV("LEVEL", 0, 1, 0), NV("FILTER", 0, 1, 1), NV("FOCUS", 0, 2, 2),
+                              NV("PLAY", 0, 3, 1)};   /* (JIANT EAR) the engine's four pages (EDIT 4: REC), then the part's */   /* (V10.7.80, the owner: MORE before PLAY) */   /* (V10.7.60:
                                                          * MORPH RETRIG ROTOR and PLAY 2 one MORE) */   /* (the
                                                          * voices' pages last, after the sound's (the user); codex/coherence:
                                                          * PLAY, was VOICE (the engine's name too); STEREO's IMAGE on PLAY 2) */
@@ -389,8 +390,8 @@ static __attribute__((noinline)) const char *nav_page_name(void)
     str_cpy(b, v->nm ? v->nm : v->t, 24);
     if (sec == SEC_SEQ && b[0] == 'M' && b[1] == 'O' && !drum_track(TSEL))   /* (V10.8.35) MODES a melodic track's MELODY */
         return "MELODY";
-    if (sec == SEC_EDIT && v->g == 0u && !v->nm && PAGES[ui.page].scope == SC_ENGINE) {   /* (EDIT 1 . OSC) */
-        const char *pt = trk_engp(TSEL)->page_title[PAGES[ui.page].id[0] != P_E0];
+    if (sec == SEC_EDIT && !v->nm && eng_page_title(trk_engp(TSEL), &PAGES[ui.page])) {   /* (EDIT 1 . OSC; EAR: 1..4) */
+        const char *pt = eng_page_title(trk_engp(TSEL), &PAGES[ui.page]);
         if (trk_eng(TSEL) == ENGI_ANALOG)              /* (codex/coherence) EDIT . OSC: ANALOG has no EDIT 2 */
             b[4] = 0;
         if (pt && pt[0] && pt[0] != '-')                /* (V10.7.60, the owner: the engine's page by its own name, OSC
