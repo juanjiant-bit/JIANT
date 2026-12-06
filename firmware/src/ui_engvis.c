@@ -542,7 +542,7 @@ static VX_SEG void vx_lofi(const track_t *t, const int32_t *A, int32_t en_home)
 /* (v14j, H2 FILAMENTS: gfx_design's) HIVE (eng_hive.c): the four strings themselves between their bridges, each the
  * first 8 modes summed (TONE keeps the high ones, PLACE notches the ones struck at their node, BITE lifts the floor and
  * clips the swing, STIFF stretches the modes' rates), its swing its level as heard, glowing; the echo a late shadow;
- * PLACE where the strike lands, sparking on the touch; BOW a bar; the modes as lamps under them. Every page and HOME's
+ * PLACE where the strike lands, a spark on the touch; BOW a bar; the modes as lamps under them. Every page and HOME's
  * small one (no labels). No RAM: hv_st_t's levels, the touch's age, the knobs and the clock */
 static __attribute__((noinline)) void hv2_amps(const int16_t *p, const hv_st_t *s, uint32_t k, int32_t *a)   /* string k's
                                                           * 8 modes, Q8 of its swing */
@@ -593,10 +593,7 @@ static void vx_hive(const track_t *t, const int32_t *A, int32_t en_home)
         if (e > 12) hv2_line(t->p, am, k, x0, x1, y + 3, (e > 256 ? 256 : e) * 5 / 16, anim_fr - 8u, ux_mix(T_BG, c, 35), 0);   /* (the echo) */
         hv2_line(t->p, am, k, x0, x1, y, big ? 12 : 6, anim_fr, c, 1);
         if (hit > 0)                                     /* (the touch: a spark at PLACE) */
-            for (n = 0; n < 8u; n++) {
-                uint32_t g = n * 8192u + anim_fr * 600u;
-                og_line_a(px << 4, y << 4, (px << 4) + og_cos(g) * (3 + 12 * hit / 256) / 2048, (y << 4) + og_sin(g) * (3 + 12 * hit / 256) / 2048, heat_col(200 + hit * 56 / 256), 256);
-            }
+            og_node(px << 4, y << 4, 1 + hit / 64, heat_col(200 + hit * 56 / 256));
         if (!big) continue;
         cv_rect(x1 + 4, y - 10 * lv / 256, 3, 20 * lv / 256 + 1, c);   /* (its level) */
         n = (uint32_t)((s->n1 ? s->n1 : 60) * 100 + C[k] + 50) / 100u;
@@ -605,10 +602,9 @@ static void vx_hive(const track_t *t, const int32_t *A, int32_t en_home)
         for (n = 0; n < 8u; n++)                         /* (its modes as lamps) */
             cv_rect(A[0] + 30 + (int32_t)n * 6 + (int32_t)k * 52, A[1] + A[3] - 8, 4, 4, am[n] > 8 ? heat_col(40 + am[n] * 216 / 256) : T_LINE);
     }
-    if (clamp(t->p[P_E4], 0, 127) > 4) {                 /* BOW: a bar, rosin */
+    if (clamp(t->p[P_E4], 0, 127) > 4) {                 /* BOW: a bar */
         int32_t bx = x0 + (x1 - x0) * 82 / 100 + (og_sin(anim_fr * 140u) * 6 >> 15);
         cv_rect(bx - 2, y0 - 12, 4, dy * 3 + 24, 0x41E5u);
-        for (n = 0; n < 16u; n++) { uint32_t h = (n * 31u + anim_fr / 3u) * 2654435761u >> 16; cv_rect(bx - 7 + (int32_t)(h % 15u), y0 - 10 + (int32_t)(h >> 4) % (dy * 3 + 20), 1, 1, 0xDE52u); }
     }
     if (!big) return;
     str_cpy(b, "PLACE ", sizeof b); fmt_cat(b, (61 + clamp(t->p[P_E6], 0, 127) * 447 / 127) * 100 / 1024);

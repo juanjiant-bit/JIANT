@@ -1012,6 +1012,23 @@ static void caphome(const char *dir)                    /* (v14i: HOME's globe, 
     part(0, ENGI_HIVE, 4, 104, 70, 0, 90); part(1, ENGI_WAVE, 13, 100, 90, 0, 80);
     on(0, 48, 110); on(1, 60, 100); blocks(200);
     nav_put(SEC_HOME, "MACROS"); frame(); blocks(20); frame(); screen_save(dir, "home_globe");
+    {                                                   /* (v14j) EYES: each source in turn, a new one every 2 bars */
+        uint32_t k, n = 0, seen = 0, last = 9;
+        nav_put(SEC_HOME, "EYES"); transport_req = 1; ui_input(); frame();
+        for (k = 0; k < 6000u && n < 3u; k++) {
+            uint32_t s2;
+            blocks(4); frame();
+            s2 = ey_bar >> 1 & 0xFFu;
+            s2 %= 3u;
+            if (s2 != last && !(seen >> s2 & 1u)) {
+                char nm[24]; snprintf(nm, sizeof nm, "home_eyes_%u", s2); screen_save(dir, nm);
+                fprintf(stderr, "eyes: source %u at bar %u (step %u)\n", s2, ey_bar, clk_step);
+                seen |= 1u << s2; n++;
+            }
+            last = s2;
+        }
+        fprintf(stderr, "eyes: %u sources seen\n", n);
+    }
 }
 static void caph2(const char *dir)                      /* (v14j: H2 FILAMENTS) */
 {

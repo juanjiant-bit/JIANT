@@ -48,6 +48,9 @@ static void page(const char *kind, uint32_t sec)          /* (kind: VIS's, else 
     }
     if (kind) snprintf(nm, sizeof nm, "VIS %s %u", kind, drawn);
     else snprintf(nm, sizeof nm, "PAGE %u %s %s", song.sel, str_nth(SEC_NAME, sec), nav_page_name());
+#if !FELUCCA_VIS
+    if (sec == SEC_HOME && str_eq(nav_page_name(), "EYES")) snprintf(nm, sizeof nm, "PAGE %u HOME EYES %u", song.sel, (ey_bar >> 1) % 3u);   /* (v14j) */
+#endif
     CALLGRIND_DUMP_STATS_AT(nm);
 }
 int main(void)
@@ -80,6 +83,14 @@ int main(void)
                 page(0, s);
             }
         }
+#if !FELUCCA_VIS
+    for (k = 0; k < 3u; k++) {                          /* (v14j) HOME > EYES: each of its three pictures */
+        song.sel = 0;
+        nav_go(SEC_HOME, HE_VIS, 0);
+        ey_bar = (uint8_t)(2u * k); ey_ls = 0;
+        page(0, SEC_HOME);
+    }
+#endif
     for (k = 0; k < 2u; k++) {                          /* (v14j) ALIEN's and HIVE's panels (A2, H2), part 1 playing */
         song.sel = 0;
         nav_go(SEC_EDIT, 0, 0);

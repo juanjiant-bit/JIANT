@@ -514,6 +514,42 @@ static __attribute__((noinline)) void graph_tracks(void)
 }
 /* (V10.7.24) HOME's panel: MACROS the beings (graph_eco), SCOPE the mix's oscilloscope over the whole panel (ui_graph.c
  * graph_scope, as hot as it is loud); (V10.7.34) LIFE graph_eco's, TRACKS its lanes */
+#if !FELUCCA_VIS
+/* (v14j, the owner) HOME > EYES, in VIS's place: three of BYTE's own pictures in turn, a new one every 2 bars while the
+ * song plays (every ~8 s stopped): HOME's globe (the tracks its satellites, each as loud as it sounds), WAVE's squares
+ * (CENSUS: the first MATH part's formula, else one of the bank's, its time running faster the louder the tracks) and
+ * WAVE's orbit (PHASE ORBIT: the first WAVE part's, else one of its tables), both in the heat of the tracks' levels. The knobs: SCOPE's. The main loop's; 2 B of RAM */
+static uint8_t ey_bar, ey_ls;
+static void graph_eyes(void)
+{
+    uint32_t c, lv = 0, fix, src;
+    int32_t bot = eco_bot(), x, y;
+    const track_t *tw = trk;
+    const char *sm = 0, *sw = 0;
+    gq_work_t *w = ub_ws();
+    (void)eco_step();                                   /* (the tracks' levels and orbits, once a frame, as MACROS') */
+    if (song.playing) {                                 /* (a bar: the 1/16 click count wrapped) */
+        ey_bar = (uint8_t)(ey_bar + (clk_step < ey_ls));
+        ey_ls = (uint8_t)clk_step;
+    }
+    src = (song.playing ? ey_bar >> 1 : anim_fr >> 9) % 3u;
+    for (c = 0; c < trk_live; c++) {                    /* (the tracks' levels; the first MATH formula, the first WAVE) */
+        const track_t *t = &trk[c];
+        lv += eco_off(c) ? 0u : (uint32_t)track_env[c] >> 7;
+        if (!sm && ENG_IS_MATH(trk_engp(t))) sm = ub_text(t, &fix);
+        if (!sw && trk_engp(t) == &ENG_WAVE && (sw = ub_text(t, &fix)) != 0) tw = t;
+    }
+    lv = lv > 256u ? 256u : lv;
+    if (src && ub_compile(w, src == 1u ? (sm ? sm : fvm_bank(0, 3u)) : sw ? sw : wave_text(40))) {
+        uint16_t col = heat_col(60 + (int32_t)lv * 190 / 256);
+        if (src == 1u) hud_census(w, 4, bot / 2 - 48, anim_fr * (16u + lv), col);
+        else hud_wave(tw, w, 4, 2, 232, bot, col);
+        return;
+    }
+    ob_sphere(bot, 0);                                  /* (the globe, its satellites) */
+    for (c = 0; c < ECO_N; c++) { ob_orbit(c, ob_ang(c), &x, &y); ob_sat(c, x, y, bot); }
+}
+#endif
 static void graph_home_lz(void)
 {
     if (home_vis())
@@ -522,6 +558,10 @@ static void graph_home_lz(void)
         graph_scope(ACC);
     else if (home_level() == 4u)
         graph_tracks();
+#if !FELUCCA_VIS
+    else if (home_level() == 5u)
+        graph_eyes();                                   /* (v14j) EYES */
+#endif
     else
         graph_eco(home_level() == 3u);
 }
