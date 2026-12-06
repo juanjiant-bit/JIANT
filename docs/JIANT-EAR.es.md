@@ -592,6 +592,11 @@ EUCLID (con su generador de melodías), FUGUE y SCENE quedan como estaban. El lu
   SPACE. LOAD ECO, que usaba SPRING, ahora usa SPACE. Se liberan 16 KB del pool (la línea de CLOUD). Más adelante: hacer
   SPACE más versátil.
 
+- **Arranque:** en lugar de la firma "jiant fm", la pluma dibuja una cóclea (espiral calculada, sin puntos guardados) que
+  gira mientras se escribe, y abajo "JIANT EAR". ABOUT también dice JIANT EAR.
+- **Los 16 KB de pool que dejó CLOUD quedan reservados para SPACE** (reflexiones, pre-delay más largo o una segunda
+  línea), no para la arena de grabación: ahí serían solo ~0.37 s más.
+
 | | antes (beta 3a) | ahora |
 |---|---:|---:|
 | Imagen libre | 4.3 KB | 20.6 KB |
