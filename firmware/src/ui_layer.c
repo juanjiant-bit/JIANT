@@ -1464,7 +1464,7 @@ static __attribute__((noinline)) void layer_cards(uint32_t l)
     } else if (l == LAYER_SAVE) {                       /* the section, LOOP / SONG, SONG REC, the song row */
         uint32_t n = lys.song ? lys.song - 1u : song_cur;
         fmt_int(val, (int32_t)n + 1);
-        draw_column(0, "SONG", val, n != song_cur ? "NEXT" : "", VAL(0u), (int32_t)(n * 1000u / (NSONG - 1u)),
+        draw_column(0, "SONG", val, n != song_cur ? "NEXT" : "", VAL(0u), (int32_t)(NSONG > 1u ? n * 1000u / (NSONG - 1u + (NSONG == 1u)) : 0u),
                     ICON_X_SONG);
         val[0] = live.cur >= 0 ? (char)('A' + live.cur) : '-'; val[1] = 0;
         text_column(1, "PART", val, live.cur >= 0 ? VAL(1u) : T_DIM);

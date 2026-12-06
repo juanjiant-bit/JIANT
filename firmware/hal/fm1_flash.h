@@ -62,18 +62,25 @@ static inline void *fl_far(void *p) { void *volatile q = p; return q; }
 #define FL_IN(off, n, lo, hi) ((uint32_t)(off) >= (lo) && (uint32_t)(off) <= (hi) && \
                                (uint32_t)(n) <= (hi) - (uint32_t)(off))
 /* Felucca's own store (projects, songs; settings; the autosave) */
+#if defined(FELUCCA_SEG2) && !FELUCCA_SEG2               /* (JIANT EAR: no second segment, its flash the store's) */
+#define FL_STORE_OK(off, n) (FL_IN(off, n, FL_DATA_LO, FL_DATA_HI) || FL_IN(off, n, FL_GLOB_LO, FL_GLOB_HI) || \
+                             FL_IN(off, n, FL_AUTO_LO, FL_VBANK_HI))
+#else
 #define FL_STORE_OK(off, n) (FL_IN(off, n, FL_DATA_LO, FL_SEG2_LO) || FL_IN(off, n, FL_SEG2_HI, FL_DATA_HI) || \
                              FL_IN(off, n, FL_GLOB_LO, FL_GLOB_HI) || \
                              FL_IN(off, n, FL_AUTO_LO, FL_VBANK_HI))   /* (the autosave and the FM6 voice bank; seg2:
                                                          * the store but the second code segment, FL_SEG2_*) */
+#endif
 /* Where the RAM driver may erase / program. The app build allows only its own
  * data regions; the update loader (firmware/loader) defines its own window. */
 #ifndef FL_RANGE_OK
 #define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_IN(off, n, FL_OTA_LO, FL_OTA_HI))
 /* (seg2) the app can never erase or program its second code segment, nor a range across its edges */
+#if !(defined(FELUCCA_SEG2) && !FELUCCA_SEG2)
 _Static_assert(!FL_RANGE_OK(FL_SEG2_LO, 1u) && !FL_RANGE_OK(FL_SEG2_HI - 1u, 1u) && !FL_RANGE_OK(FL_SEG2_LO - 0x1000u, 0x2000u) &&
                !FL_RANGE_OK(FL_SEG2_HI - 0x1000u, 0x2000u) && FL_RANGE_OK(FL_SEG2_LO - 0x1000u, 0x1000u) &&
                FL_RANGE_OK(FL_SEG2_HI, 0x1000u), "the app's flash window must leave out the second code segment");
+#endif
 #endif
 
 typedef struct { uint32_t sfc_con, spi_con; } fl_saved_t;

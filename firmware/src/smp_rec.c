@@ -12,6 +12,7 @@ static struct {
     senc_t e;
 } srec;
 static uint32_t srec_pk;                                /* the recording's peak (the REC page's meter) */
+static uint8_t srec_cut;                                /* the last arm: shorter than BARS (the arena, or 65536 frames) */
 /* (audio.c audio_block, after the mix: out = the main out, interleaved Q15, before the click) */
 static void smp_tap(const int32_t *out, uint32_t n)
 {
@@ -54,18 +55,25 @@ static void smp_tap(const int32_t *out, uint32_t n)
         srec.st = RQ_DONE;
 }
 
-/* arm: slot k, from src, bars of the tempo (0 a beat .. 5 8 bars), at FS >> sh. The slot's old recording goes first
- * (the factory's plays until the new one is done). Main loop */
+/* arm: slot k, from src, bars of the tempo (0 a beat .. 5 8 bars), at rate (the REC page's RATE: 0..2 44K 22K 11K in
+ * 8-bit mu-law, 3..5 the same in 4-bit ADPCM: twice as long). The slot's old recording goes first (the factory's plays
+ * until the new one is done). Main loop */
 static const uint8_t SREC_BEATS[6] = {1, 2, 4, 8, 16, 32};
-static void smp_rec_arm(uint32_t k, uint32_t src, uint32_t bars, uint32_t sh, uint32_t trk)
+static uint32_t smp_free_frames(uint32_t rate)          /* what the arena still takes at that RATE, frames */
 {
-    uint32_t cap, want;
+    uint32_t b = SMP_ARENA - smp_top;
+    return (rate % 6u < 3u ? b : b / SMP_BB * SMP_BLK) & ~(SMP_BLK - 1u);
+}
+static void smp_rec_arm(uint32_t k, uint32_t src, uint32_t bars, uint32_t rate, uint32_t trk)
+{
+    uint32_t cap, want, sh = rate % 3u;
     k %= SMP_N;
     srec.st = RQ_OFF;
     smp_free(k);
-    cap = (SMP_ARENA - smp_top) / SMP_BB * SMP_BLK;
+    cap = smp_free_frames(rate);
     want = (beat_real() * SREC_BEATS[bars % 6u]) >> (sh % 3u);
     want = (want + SMP_BLK - 1u) & ~(SMP_BLK - 1u);
+    srec_cut = want > cap || want > SMP_MAXFR;
     if (want > cap) want = cap;
     if (want > SMP_MAXFR) want = SMP_MAXFR;
     srec.slot = (uint8_t)k;
@@ -78,6 +86,7 @@ static void smp_rec_arm(uint32_t k, uint32_t src, uint32_t bars, uint32_t sh, ui
     srec.e.d = smp_arena + smp_top;
     srec.e.n = 0;
     srec.e.wrap = 0;
+    srec.e.u = rate % 6u < 3u;
     srec.e.idx = 24;                                    /* (a mid step: a steep start overloads less) */
     srec_pk = 0;
     if (want)
@@ -99,6 +108,7 @@ static uint32_t smp_rec_take(void)
     s->d = srec.e.d;
     s->fr = (uint16_t)fr;
     s->sh = srec.sh;
+    s->fmt = srec.e.u ? SMP_ULAW : SMP_ADPCM;
     s->root = 60;
     s->user = 1;
     s->saved = 0;
@@ -106,7 +116,7 @@ static uint32_t smp_rec_take(void)
     s->nm[3] = (char)('0' + (srec.slot + 1u) / 10u);
     s->nm[4] = (char)('0' + (srec.slot + 1u) % 10u);
     s->nm[5] = 0;
-    smp_top += fr / SMP_BLK * SMP_BB;
+    smp_top += smp_fbytes(fr, s->fmt);
     fm1_irq_on();
     return 1;
 }
@@ -114,9 +124,4 @@ static int smp_rec_busy(uint32_t k) { return srec.st != RQ_OFF && srec.slot == k
 static uint32_t smp_rec_pct(void)                       /* how far the recording is, % (0 waiting) */
 {
     return srec.st == RQ_REC && srec.want ? srec.e.n * 100u / srec.want : 0u;
-}
-static uint32_t smp_free_frames(uint32_t sh)            /* what the arena still takes at FS >> sh, frames */
-{
-    (void)sh;
-    return (SMP_ARENA - smp_top) / SMP_BB * SMP_BLK;
 }

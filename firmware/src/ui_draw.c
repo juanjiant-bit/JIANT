@@ -1568,7 +1568,7 @@ static void draw_columns(void)
             draw_act_column(2, "ERASE", used ? T_THEME : T_DIM, ICON_AUTO);   /* (V10.17; the name: the card) */
         } else {
             fmt_int(val, (int32_t)song_save_target + 1);
-            hot_gauge_column(0, "PROJECT", val, (int32_t)song_save_target * 1000 / (int32_t)(NSONG - 1u));
+            hot_gauge_column(0, "PROJECT", val, NSONG > 1u ? (int32_t)song_save_target * 1000 / (int32_t)(NSONG - 1u + (NSONG == 1u)) : 0);
             draw_act_column(2, "ERASE", T_THEME, ICON_AUTO);
         }
         draw_act_column(1, save_level() == SV_PROJ ? "PLAY/EDIT" : "LOAD", used || (save_level() == SV_LIB && (song_draft || song_save_target != song_cur)) ? T_THEME : T_DIM, ICON_AUTO);

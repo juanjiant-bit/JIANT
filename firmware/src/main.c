@@ -321,8 +321,7 @@ static void fm1_main(void)
 {
     uint32_t said;
     persist_boot();
-    smp_init();                                         /* (JIANT EAR) the sample slots, the recordings kept (smp_bank.c) */
-    smp_bank_load();
+    smp_init();                                         /* (JIANT EAR) the sample slots */
 #if FELUCCA_OTA
     if (flash_ok) {
         ota_boot_cleanup();                             /* staging area left by an update */
@@ -344,6 +343,8 @@ static void fm1_main(void)
     seg_ok = (uint8_t)bt_hw_seg();                      /* (V10.15) the segment checked (the plain XIP window set: its
                                                          * interrupts-off moment under the splash) */
 #endif
+    smp_bank_load();                                    /* (JIANT EAR) the recordings kept, played in place: after the
+                                                         * plain XIP window's set-up (smp_bank.c) */
     felucca_init();
     mf_on = 1;                                /* (V10.8.19: the output on ~100 ms after the DMA, faded in: master.c) */
     master_boot();

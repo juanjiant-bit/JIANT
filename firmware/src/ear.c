@@ -16,13 +16,13 @@ enum { DO_NONE, DO_REC, DO_SAVE, DO_RESET };
 static const char *const N_EAR_ONOFF[] = {"OFF", "ON", 0};
 static const char *const N_REC_SRC[] = {"IN", "MAIN", "IN+MAIN", 0};
 static const char *const N_REC_BARS[] = {"1 BEAT", "2 BEAT", "1 BAR", "2 BAR", "4 BAR", "8 BAR", 0};
-static const char *const N_REC_RATE[] = {"44K", "22K", "11K", 0};
+static const char *const N_REC_RATE[] = {"44K 8B", "22K 8B", "11K 8B", "44K 4B", "22K 4B", "11K 4B", 0};   /* (smp_rec.c: 8-bit mu-law, 4-bit ADPCM twice as long) */
 static const char *const N_REC_DO[] = {"-", "REC", "SAVE", "RESET", 0};
 static const char *const N_EAR_SLOT[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
                                          "15", "16", "LIVE", 0};
 #define EAR_REC_PAGE \
     {"SRC", F_ENUM, 0, 2, 1, N_REC_SRC}, {"BARS", F_ENUM, 0, 5, 2, N_REC_BARS}, \
-    {"RATE", F_ENUM, 0, 2, 1, N_REC_RATE}, {"DO", F_ENUM, 0, 3, 0, N_REC_DO}
+    {"RATE", F_ENUM, 0, 5, 1, N_REC_RATE}, {"DO", F_ENUM, 0, 3, 0, N_REC_DO}
 
 /* an extra's value on t, in its range (a value stored by another engine, or JIANT FM's 127: clamped) */
 static int32_t ear_x(const track_t *t, const param_desc_t *xd, uint32_t k)

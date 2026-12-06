@@ -2,26 +2,33 @@
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (JIANT EAR) The recordings kept: the flash bank, and the REC pages' DO (smp.c, smp_rec.c, ear.c).
  *
- * THE BANK: 0xD0000..0xD7FFF (the user wavetables' 32 KB in JIANT FM: WAVE is gone), above the second code segment
- * (0xC8000..0xCFFFF, the update loader's, untouched). 0xD0000 its directory (each slot's place, length, rate, root and
- * name, a CRC of the data), 0xD1000..0xD7FFF the data: the arena's recordings as they are in RAM, end to end, up to
- * 28 KB (a slot that does not fit whole stays unsaved, in RAM, until a RESET makes room). SAVE writes it (stopped only:
- * the audio is silent while a sector erases); power-on reads it back into the arena (smp_bank_load: never played from
- * the flash itself, which reads through the decryption outside the plain window, hal/fm1_xip.h).
+ * THE BANK: 0xA0000..0xD7FFF, 224 KB: JIANT FM's songs 2..6 (EAR keeps one song, its four sections: song_chain.c NSONG),
+ * its songs 7 and 8 / the second code segment (gone in EAR: FELUCCA_SEG2 0) and the user wavetables (WAVE is gone).
+ * 0xA0000 its directory (each slot's place, length, rate, format, root and name; the data's CRC, its own), 0xA1000..
+ * 0xD7FFF the data, 220 KB: ~10 s of 8-bit at 22 kHz, ~16 s of ADPCM (5 bits a frame). The slots it holds play from it IN PLACE, through
+ * the plain XIP window (hal/fm1_flash.h fl_plain_window_init: 0x93000 up, as Sloop's samples and the old SAMPLE's): no
+ * RAM spent on them, the arena free again for recording.
+ *
+ * SAVE (stopped only: the audio is silent while a sector erases) writes the bank anew: the directory erased first (a
+ * power cut meanwhile: an empty bank, never a wrong one), then the slots it keeps (the bank's own, end to end, moved
+ * down over the ones RESET left, in their order; then the arena's recordings, as many as fit), a sector at a time
+ * through a 4 KB bounce (proj_scratch: main-loop work, never the audio's), then the directory. The arena's recordings
+ * saved move to the bank (their slots play from the flash), the arena empties.
  *
  * DO (EDIT 4 > DO, any of EAR's engines): REC arms the recorder into the engine's slot (SAMPLER and GRAIN: SLOT, GRAIN
  * on LIVE the slot 16; DRUM-S and EXT: TARGET) from SRC, BARS long, at RATE; SAVE the bank; RESET the slot its factory
- * sample. The knob goes back to "-" once done (smp_poll, the main loop). */
-#define SB_DIR 0xD0000u
-#define SB_DATA 0xD1000u
-#define SB_SIZE (7u * 4096u)
-#define SB_MAGIC 0x53524145u                            /* "EARS" */
+ * sample (a saved one: until power-on, unless SAVE follows). The knob goes back to "-" once done (smp_poll). */
+#define SB_DIR 0xA0000u
+#define SB_DATA 0xA1000u
+#define SB_END 0xD8000u
+#define SB_SIZE (SB_END - SB_DATA)
+#define SB_MAGIC 0x32524145u                            /* "EAR2" */
 typedef struct {
     uint32_t off;                                       /* in the data, bytes */
     uint16_t fr;
     uint8_t sh, root;
     char nm[6];
-    uint8_t used, rsv;
+    uint8_t used, fmt;
 } sb_ent_t;
 typedef struct {
     uint32_t magic, len, crc, dcrc;                     /* the data's length and CRC; the directory's CRC (dcrc 0 in it) */
@@ -31,83 +38,131 @@ _Static_assert(sizeof(sb_ent_t) == 16u && sizeof(sb_dir_t) == 16u + 16u * SMP_N,
 static sb_dir_t sb_dir;
 
 #if FELUCCA_FLASH
-_Static_assert(FL_STORE_OK(SB_DIR, 0x8000u), "the sample bank: inside the store's flash, outside the code");
+_Static_assert(FL_STORE_OK(SB_DIR, SB_END - SB_DIR), "the sample bank: inside the store's flash, outside the code");
+_Static_assert(SB_DIR >= 0x93000u, "the sample bank: in the plain XIP window");
+_Static_assert(sizeof proj_scratch >= 4096u, "the bank's bounce: a sector");
 static uint32_t sb_crc(void)
 {
-    uint32_t c;
     sb_dir.dcrc = 0;
-    c = st_crc32(&sb_dir, sizeof sb_dir);
-    return c;
+    return st_crc32(&sb_dir, sizeof sb_dir);
 }
-/* the arena's recordings -> the flash (main loop, stopped). 0 done */
+/* the recordings -> the bank (main loop, stopped). 0 done */
 static int smp_bank_save(void)
 {
-    uint32_t k, len = 0, a, rc = 0;
+    const uint8_t *src[SMP_N];
+    uint32_t k, len = 0, a, rc = 0, pass;
+    uint8_t *bb = (uint8_t *)(void *)&proj_scratch;
     memset(&sb_dir, 0, sizeof sb_dir);
-    for (k = 0; k < SMP_N; k++) {                       /* the slots that fit whole */
-        smp_t *s = &smp[k];
-        uint32_t o, b;
-        if (!s->user)
-            continue;
-        o = (uint32_t)(s->d - smp_arena);
-        b = smp_bytes(s);
-        if (o + b > SB_SIZE)
-            continue;
-        sb_dir.e[k].off = o;
-        sb_dir.e[k].fr = s->fr;
-        sb_dir.e[k].sh = s->sh;
-        sb_dir.e[k].root = s->root;
-        memcpy(sb_dir.e[k].nm, s->nm, sizeof sb_dir.e[k].nm);
-        sb_dir.e[k].used = 1;
-        if (o + b > len)
-            len = o + b;
+    for (pass = 0; pass < 2u; pass++) {                 /* the bank's own first (in their order: they only move down),
+                                                         * then the arena's */
+        for (;;) {
+            uint32_t best = SMP_N;
+            for (k = 0; k < SMP_N; k++) {
+                const smp_t *s = &smp[k];
+                if (!s->user || sb_dir.e[k].used || (pass ? !smp_in_arena(s) : smp_in_arena(s)))
+                    continue;
+                if (best == SMP_N || s->d < smp[best].d)
+                    best = k;
+            }
+            if (best == SMP_N)
+                break;
+            k = best;
+            sb_dir.e[k].used = 2;                       /* (2: looked at; 1: kept) */
+            if (len + smp_bytes(&smp[k]) > SB_SIZE)
+                continue;                               /* (doesn't fit: stays in the arena, unsaved) */
+            src[k] = smp[k].d;
+            sb_dir.e[k].off = len;
+            sb_dir.e[k].fr = smp[k].fr;
+            sb_dir.e[k].sh = smp[k].sh;
+            sb_dir.e[k].fmt = smp[k].fmt;
+            sb_dir.e[k].root = smp[k].root;
+            memcpy(sb_dir.e[k].nm, smp[k].nm, sizeof sb_dir.e[k].nm);
+            sb_dir.e[k].used = 1;
+            len += smp_bytes(&smp[k]);
+        }
+    }
+    smp_busy = 1;                                       /* (the user slots silent while their bytes move) */
+    if (st_erase(SB_DIR))
+        rc = 1;
+    for (a = 0; a < len && !rc; a += 4096u) {           /* the data, a sector at a time */
+        uint32_t n = len - a < 4096u ? len - a : 4096u;
+        for (k = 0; k < SMP_N; k++) {                   /* the sector's bytes from where they are now */
+            uint32_t o = sb_dir.e[k].off, b = sb_dir.e[k].used == 1u ? smp_fbytes(sb_dir.e[k].fr, sb_dir.e[k].fmt) : 0u;
+            uint32_t lo = o > a ? o : a, hi = o + b < a + n ? o + b : a + n, j;
+            for (j = lo; j < hi; j++)                   /* (a moved slot reads at or above where it goes: unwritten) */
+                bb[j - a] = src[k][j - o];
+        }
+        rc = (uint32_t)st_erase(SB_DATA + a);
+        if (!rc)
+            rc = (uint32_t)st_prog(SB_DATA + a, bb, n);
     }
     sb_dir.magic = SB_MAGIC;
     sb_dir.len = len;
-    sb_dir.crc = st_crc32(smp_arena, len);
-    for (a = 0; a < len && !rc; a += 4096u) {           /* the data, a sector at a time */
-        uint32_t n = len - a < 4096u ? len - a : 4096u;
-        rc = (uint32_t)st_erase(SB_DATA + a);
-        if (!rc)
-            rc = (uint32_t)st_prog(SB_DATA + a, smp_arena + a, n);
-    }
-    if (rc)
-        return (int)rc;
-    sb_dir.dcrc = sb_crc();
-    if (st_erase(SB_DIR) || st_prog(SB_DIR, &sb_dir, sizeof sb_dir))
-        return -1;
+    sb_dir.crc = st_crc32(fm1_xip_ptr(SB_DATA), len);
     for (k = 0; k < SMP_N; k++)
-        smp[k].saved = sb_dir.e[k].used;
-    return 0;
+        if (sb_dir.e[k].used != 1u)
+            memset(&sb_dir.e[k], 0, sizeof sb_dir.e[k]);
+    if (!rc) {
+        sb_dir.dcrc = sb_crc();
+        rc = st_prog(SB_DIR, &sb_dir, sizeof sb_dir) ? 1u : 0u;
+    }
+    fm1_irq_off();
+    if (!rc) {
+        uint32_t top = 0;
+        for (k = 0; k < SMP_N; k++) {                   /* the saved ones play from the bank */
+            if (!sb_dir.e[k].used)
+                continue;
+            smp[k].d = fm1_xip_ptr(SB_DATA + sb_dir.e[k].off);
+            smp[k].saved = 1;
+        }
+        for (k = 0; k < SMP_N; k++)                     /* the arena: what didn't fit, moved down */
+            if (smp_in_arena(&smp[k])) {
+                uint32_t b = smp_bytes(&smp[k]), j, o = (uint32_t)(smp[k].d - smp_arena);
+                for (j = 0; j < b; j += 4u)             /* (down, or in place: a forward copy of words) */
+                    *(uint32_t *)(void *)(smp_arena + top + j) = *(const uint32_t *)(const void *)(smp_arena + o + j);
+                smp[k].d = smp_arena + top;
+                top += b;
+            }
+        smp_top = top;
+    } else {
+        for (k = 0; k < SMP_N; k++)                     /* (the bank's own are gone: the factory's back) */
+            if (smp[k].user && !smp_in_arena(&smp[k]))
+                smp_factory(k);
+    }
+    smp_busy = 0;
+    fm1_irq_on();
+    return (int)rc;
 }
-/* power-on: the bank into the arena, its slots on it */
+/* power-on: the bank's slots, played from it */
 static void smp_bank_load(void)
 {
     uint32_t k, c;
-    if (!flash_ok || st_read(SB_DIR, &sb_dir, sizeof sb_dir) || sb_dir.magic != SB_MAGIC || sb_dir.len > SB_SIZE ||
-        sb_dir.len > SMP_ARENA)
+    if (!flash_ok)
+        return;
+#if !FELUCCA_BT
+    fl_plain_window_init();                             /* (with Bluetooth: bt_hw_seg did, before) */
+#endif
+    if (st_read(SB_DIR, &sb_dir, sizeof sb_dir) || sb_dir.magic != SB_MAGIC || sb_dir.len > SB_SIZE)
         return;
     c = sb_dir.dcrc;
-    if (sb_crc() != c)
-        return;
-    if (st_read(SB_DATA, smp_arena, sb_dir.len) || st_crc32(smp_arena, sb_dir.len) != sb_dir.crc)
+    if (sb_crc() != c || st_crc32(fm1_xip_ptr(SB_DATA), sb_dir.len) != sb_dir.crc)
         return;
     for (k = 0; k < SMP_N; k++) {
         const sb_ent_t *e = &sb_dir.e[k];
         smp_t *s = &smp[k];
-        if (!e->used || !e->fr || e->fr > SMP_MAXFR || e->fr % SMP_BLK || e->off + (uint32_t)e->fr / SMP_BLK * SMP_BB >
-            sb_dir.len)
+        if (!e->used || !e->fr || e->fr > SMP_MAXFR || e->fr % SMP_BLK || e->fmt > SMP_ULAW || e->off % 4u ||
+            e->off + smp_fbytes(e->fr, e->fmt) > sb_dir.len)
             continue;
-        s->d = smp_arena + e->off;
+        s->d = fm1_xip_ptr(SB_DATA + e->off);
         s->fr = e->fr;
         s->sh = (uint8_t)(e->sh % 3u);
+        s->fmt = e->fmt;
         s->root = e->root;
         s->user = 1;
         s->saved = 1;
         memcpy(s->nm, e->nm, sizeof s->nm);
         s->nm[sizeof s->nm - 1u] = 0;
     }
-    smp_top = sb_dir.len;
 }
 #else
 static int smp_bank_save(void) { return -1; }
@@ -148,7 +203,8 @@ static void smp_poll(void)
         case DO_REC:
             smp_rec_arm(ear_target(t), (uint32_t)ear_x(t, e->xd, EX_SRC), (uint32_t)ear_x(t, e->xd, EX_BARS),
                         (uint32_t)ear_x(t, e->xd, EX_RATE), i);
-            ui_message(srec.st == RQ_OFF ? "NO ROOM: RESET A SLOT" : song.playing ? "REC AT NEXT BAR" : "RECORDING");
+            ui_message(srec.st == RQ_OFF ? "NO ROOM: SAVE OR RESET" : srec_cut ? "CUT SHORT: TRY 4B OR 11K" :
+                       song.playing ? "REC AT NEXT BAR" : "RECORDING");
             break;
         case DO_SAVE:
             if (song.playing || srec.st != RQ_OFF)

@@ -58,7 +58,9 @@
 #error "FELUCCA_BT needs FELUCCA_FLASH"
 #endif
 #ifndef FELUCCA_SEG2
-#define FELUCCA_SEG2 FELUCCA_BT  /* (seg2) the second code segment, flash 0xC8000 (src/seg2.c): cold code out of the slot */
+#define FELUCCA_SEG2 0           /* (seg2) the second code segment, flash 0xC8000 (src/seg2.c): cold code out of the slot.
+                                  * (JIANT EAR) off: its code fits the app slot again, its flash is the sample bank's
+                                  * (smp_bank.c) */
 #endif
 #if FELUCCA_SEG2 && !FELUCCA_BT
 #error "FELUCCA_SEG2 needs FELUCCA_BT (bt_hw.c bt_hw_seg checks both segments)"
@@ -137,9 +139,10 @@ static void vel_tick(void);              /* (V10.7.10) a press's wait bounded in
 #include "storage_hw.c"
 #include "storage.c"
 #endif
-#include "smp_bank.c"              /* (JIANT EAR) the recordings kept in the flash; the REC pages' DO */
 #include "upreset.c"             /* user presets (RAM mirror; flash with FELUCCA_FLASH) */
 #include "project.c"
+#include "smp_bank.c"              /* (JIANT EAR) the recordings kept in the flash; the REC pages' DO (after
+                                   * project.c: proj_scratch its bounce) */
 #if FELUCCA_OTA
 #include "ota.c"
 #include "ota_hw.c"
