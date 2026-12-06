@@ -1,142 +1,189 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-// JIANT EYES: a 2D world with physics, driven by the music. An organic ball (a soft body: a ring of masses on springs
-// around a pressure) rolls through a forest seen in depth (parallax layers); each kick makes it jump, each snare drops
-// objects (parts: transistors, capacitors, chips) that it hits and that bounce, the hats throw sparks, the levels move
-// the wind. Everything is drawn in a thermal palette that measures something: the ball's skin and the objects by their
-// speed, the trees and the ground by their distance, the sky by the overall level. Input: { levels[6] 0..1, hits
-// (bit 0 kick, 1 snare, 2 hat, 3 other), root } as Studio's visuals get it (the emulator, the FM-1, MIDI, any audio).
-//   const e = new Eyes(W, H); e.input(t); e.frame(now, { mix, def, react }); ctx.drawImage(e.out, 0, 0)
-const HEAT = [[8, 8, 26], [24, 30, 96], [59, 108, 255], [157, 107, 255], [255, 74, 122], [255, 138, 31], [255, 225, 77], [255, 250, 230]];
-export function heat(v, a = 1) {
-  v = Math.max(0, Math.min(0.999, v)) * (HEAT.length - 1); const i = Math.floor(v), f = v - i, p = HEAT[i], q = HEAT[i + 1];
-  return `rgba(${(p[0] + (q[0] - p[0]) * f) | 0},${(p[1] + (q[1] - p[1]) * f) | 0},${(p[2] + (q[2] - p[2]) * f) | 0},${a})`;
-}
+// JIANT EYES: a small world with physics, driven by the music, drawn as pixel art. Depth and weather with few means:
+// a low resolution (320 x 180, scaled up without smoothing), a palette of four to six colours, flat silhouettes in
+// layers (no volume: only position and layer), the far ones lighter in the fog, light and mist as ordered dither. An
+// organic ball (a soft body: a ring of masses on springs) runs through it: each kick makes it jump, each snare drops
+// circuit parts that it hits, the hats throw sparks, the levels are the wind in the grass and the trees. The palette
+// still measures: the lighter, the faster (the ball, the parts) or the nearer to the light.
+// Input: { levels[6] 0..1, hits (bit 0 kick, 1 snare, 2 hat, 3 other) } as Studio's visuals get it.
+//   const e = new Eyes(W, H, seed); e.input(t); e.frame(now, { mix, def, react }); ctx.drawImage(e.out, 0, 0)
+const LW = 320, LH = 180;
+/* the palettes, dark to light (the scenes pick one by the seed) */
+export const PALETTES = {
+  forest: ["#0b140d", "#1d3b22", "#3f6e35", "#86b552", "#e4f3b2"],
+  moss: ["#2a2830", "#3d4b5c", "#5e7a5c", "#a8ad7e", "#efecd2"],
+  night: ["#0d1a1f", "#1d3436", "#4f6f62", "#c9e3b8"],
+  bone: ["#000000", "#3b3b3b", "#7c7c7c", "#c9c9c9", "#ffffff"],
+  ink: ["#000000", "#ffffff"],
+  heat: ["#0b0b1e", "#3b3fa8", "#9d6bff", "#ff4a7a", "#ff8a1f", "#ffe14d"],
+};
+const SCENES = [["forest", "forest"], ["night", "night"], ["forest", "moss"], ["forest", "bone"], ["night", "ink"], ["forest", "heat"]];
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - 0.5);
+const hex = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 const rnd = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
+/* the old export: a colour of the heat palette by v 0..1 */
+export function heat(v, a = 1) { const P = PALETTES.heat.map(hex), i = Math.max(0, Math.min(P.length - 1, Math.round(v * (P.length - 1)))); return `rgba(${P[i][0]},${P[i][1]},${P[i][2]},${a})`; }
 export class Eyes {
   constructor(W, H, seed = 7) {
-    this.W = W; this.H = H; this.out = document.createElement("canvas"); this.out.width = W; this.out.height = H; this.g = this.out.getContext("2d");
+    this.W = W; this.H = H; this.out = document.createElement("canvas"); this.out.width = W; this.out.height = H; this.og = this.out.getContext("2d");
+    this.sm = document.createElement("canvas"); this.sm.width = LW; this.sm.height = LH; this.g = this.sm.getContext("2d", { willReadFrequently: true });
+    const r = rnd(((Math.imul(seed || 7, 2654435761) >>> 0) % 2147483646) + 1); r(); r(); const sc = SCENES[Math.floor(r() * SCENES.length)];
+    this.scene = sc[0]; this.palName = sc[1]; this.P = PALETTES[sc[1]]; this.PR = this.P.map(hex); this.r = r;
     this.lv = new Float32Array(6); this.wind = 0; this.camX = 0; this.t = 0; this.last = 0; this.flash = 0; this.objs = []; this.sparks = [];
-    this.R = 46; this.N = 22; this.pts = [];
-    for (let i = 0; i < this.N; i++) { const a = i / this.N * Math.PI * 2, x = 200 + Math.cos(a) * this.R, y = 200 + Math.sin(a) * this.R; this.pts.push({ x, y, px: x, py: y }); }
-    this.c = { x: 200, y: 200, px: 200, py: 200 };
-    const r = rnd(seed); this.layers = [0.18, 0.32, 0.55, 0.8].map((d) => ({ d, trees: Array.from({ length: 22 }, (_, k) => ({ x: k * 180 / d * 0.55 + r() * 120, h: (90 + r() * 140) * (0.5 + d), seed: (r() * 1e9) | 0, ph: r() * 6 })) }));
+    this.R = 9; this.N = 16; this.pts = [];
+    for (let i = 0; i < this.N; i++) { const a = i / this.N * Math.PI * 2, x = 60 + Math.cos(a) * this.R, y = 80 + Math.sin(a) * this.R; this.pts.push({ x, y, px: x, py: y }); }
+    this.c = { x: 60, y: 80, px: 60, py: 80 };
+    /* the layers, far (d small) to near: trees (a trunk, a crown of blobs) or, at night, pines; a stretch of ground */
+    this.layers = [0.15, 0.3, 0.5, 0.75].map((d) => ({ d, items: Array.from({ length: 14 }, (_, k) => ({ x: k * 34 / (0.4 + d) + r() * 30, h: (40 + r() * 50) * (0.55 + d * 0.7), w: 2 + d * 4 + r() * 2, lean: (r() - 0.5) * 0.25, seed: (r() * 1e9) | 0, ph: r() * 6 })) }));
+    this.grass = Array.from({ length: 70 }, () => ({ x: r() * LW, h: 8 + r() * 22, ph: r() * 6, lean: 0.2 + r() * 0.5 }));
+    this.stars = Array.from({ length: 50 }, () => ({ x: r() * LW, y: r() * LH * 0.55, b: r() }));
+    this.moon = { x: 30 + r() * 60, y: 18 + r() * 20 };
   }
-  ground(x) { return this.H * 0.8 + Math.sin(x * 0.004) * 26 + Math.sin(x * 0.011 + 1.3) * 12; }
+  ground(x) { return this.scene === "night" ? LH * 0.86 - Math.sin(x * 0.006) * 22 - Math.sin(x * 0.017 + 2) * 5 : LH * 0.84 + Math.sin(x * 0.012) * 6 + Math.sin(x * 0.031 + 1.3) * 3; }
   input(t) {
     if (t.levels) for (let i = 0; i < 6; i++) this.lv[i] = Math.max(this.lv[i] * 0.6, t.levels[i] || 0);
     const h = t.hits | 0; if (!h) return;
     const k = this.react ?? 0.6;
     if (h & 1) {                                                   // a kick: a jump (its speed set, not added: it never flies off)
-      const f = (5 + 8 * (this.lv[0] || 0.6)) * (0.5 + k), onGround = this.c.y > this.ground(this.c.x) - this.R * 1.6, up = onGround ? f : f * 0.35;
-      for (const p of [...this.pts, this.c]) { const vy = p.y - p.py; p.py = p.y - Math.min(vy, -up); p.px -= 0.8; }
+      const f = (1.8 + 2.6 * (this.lv[0] || 0.6)) * (0.5 + k), onGround = this.c.y > this.ground(this.c.x) - this.R * 1.6, up = onGround ? f : f * 0.35;
+      for (const p of [...this.pts, this.c]) { const vy = p.y - p.py; p.py = p.y - Math.min(vy, -up); p.px -= 0.25; }
       this.flash = 1;
     }
-    if (h & 2) this.spawn(1 + Math.floor((this.mix ?? 0.5) * 3));
-    if (h & 4) for (let i = 0; i < 6; i++) { const p = this.pts[(Math.random() * this.N) | 0]; this.sparks.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 9, vy: -Math.random() * 7, life: 1 }); }
+    if (h & 2) this.spawn(1 + Math.floor((this.mixK ?? 0.5) * 3));
+    if (h & 4) for (let i = 0; i < 5; i++) { const p = this.pts[(Math.random() * this.N) | 0]; this.sparks.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2.5, life: 1 }); }
     if (h & 8) this.wind += 0.6;
   }
   spawn(n) {
     for (let i = 0; i < n; i++) {
-      const kind = (Math.random() * 3) | 0, s = 12 + Math.random() * 16;
-      this.objs.push({ kind, x: this.c.x + 120 + Math.random() * this.W * 0.6, y: -40 - Math.random() * 120, vx: -1 - Math.random() * 2, vy: 0, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.2, s, life: 9 });
+      const s = 3 + Math.random() * 4;
+      this.objs.push({ kind: (Math.random() * 3) | 0, x: this.c.x + 30 + Math.random() * LW * 0.6, y: -10 - Math.random() * 40, vx: -0.3 - Math.random() * 0.6, vy: 0, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.15, s, life: 9 });
     }
-    if (this.objs.length > 40) this.objs.splice(0, this.objs.length - 40);
+    if (this.objs.length > 30) this.objs.splice(0, this.objs.length - 30);
   }
+  spring(a, b, L, k) { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - L) / d * 0.5 * k; a.x += dx * f; a.y += dy * f; b.x -= dx * f; b.y -= dy * f; }
   step(dt) {
-    const G = 0.55, soft = 0.35 + (1 - (this.def ?? 0.5)) * 0.6, drift = 1.4 + this.lv[1] * 3;
-    // the ball: verlet, springs to its neighbours and its centre, a pressure keeping its area
-    const all = [...this.pts, this.c];
+    const G = 0.16, soft = 0.35 + (1 - (this.def ?? 0.5)) * 0.6, drift = 0.35 + this.lv[1] * 0.8, all = [...this.pts, this.c];
     for (const p of all) { const vx = (p.x - p.px) * 0.995, vy = (p.y - p.py) * 0.995; p.px = p.x; p.py = p.y; p.x += vx + drift * 0.02; p.y += vy + G; }
     for (let it = 0; it < 4; it++) {
-      for (let i = 0; i < this.N; i++) {
-        const a = this.pts[i], b = this.pts[(i + 1) % this.N], L = 2 * this.R * Math.sin(Math.PI / this.N);
-        this.spring(a, b, L, soft); this.spring(a, this.c, this.R, soft * 0.5);
+      for (let i = 0; i < this.N; i++) { const a = this.pts[i], b = this.pts[(i + 1) % this.N]; this.spring(a, b, 2 * this.R * Math.sin(Math.PI / this.N), soft); this.spring(a, this.c, this.R, soft * 0.5); }
+      for (const p of all) {
+        if (p.y < this.R) { p.y = this.R; p.py = Math.min(p.py, p.y); }   // (the sky's ceiling)
+        const gy = this.ground(p.x); if (p.y > gy) { const vy = p.y - p.py; p.y = gy; p.py = gy + vy * 0.55; p.px = p.x - (p.x - p.px) * 0.9; }
       }
-      for (const p of all) { if (p.y < this.R) { p.y = this.R; p.py = Math.min(p.py, p.y); }   // (the sky's ceiling)
-        const gy = this.ground(p.x); if (p.y > gy) { const vy = p.y - p.py; p.y = gy; p.py = gy + vy * 0.55; p.px = p.x - (p.x - p.px) * 0.9; } }
     }
-    // the camera follows, a little behind
-    this.camX += (this.c.x - this.W * 0.35 - this.camX) * 0.08;
-    // the objects: falling, bouncing on the ground and off the ball's skin
+    this.camX += (this.c.x - LW * 0.33 - this.camX) * 0.08;
     for (const o of this.objs) {
-      o.vy += G * 0.8; o.x += o.vx; o.y += o.vy; o.a += o.va; o.life -= dt;
-      const gy = this.ground(o.x) - o.s * 0.5; if (o.y > gy) { o.y = gy; o.vy *= -0.45; o.vx *= 0.92; o.va *= 0.9; }
+      o.vy += 0.14; o.x += o.vx; o.y += o.vy; o.a += o.va; o.life -= dt;
+      const gy = this.ground(o.x) - o.s * 0.5; if (o.y > gy) { o.y = gy; o.vy *= -0.45; o.vx *= 0.9; o.va *= 0.9; }
       const dx = o.x - this.c.x, dy = o.y - this.c.y, d = Math.hypot(dx, dy), m = this.R + o.s * 0.6;
       if (d < m && d > 0.01) {
-        const nx = dx / d, ny = dy / d, push = (m - d);
-        o.x += nx * push; o.y += ny * push; const vn = o.vx * nx + o.vy * ny; if (vn < 0) { o.vx -= 1.6 * vn * nx; o.vy -= 1.6 * vn * ny; } o.va += (Math.random() - 0.5) * 0.3;
-        for (const p of this.pts) { const qx = p.x - o.x, qy = p.y - o.y, qd = Math.hypot(qx, qy); if (qd < o.s) { p.x += qx / (qd || 1) * (o.s - qd) * 0.5; p.y += qy / (qd || 1) * (o.s - qd) * 0.5; } }   // a dent in the skin
+        const nx = dx / d, ny = dy / d; o.x += nx * (m - d); o.y += ny * (m - d); const vn = o.vx * nx + o.vy * ny; if (vn < 0) { o.vx -= 1.6 * vn * nx; o.vy -= 1.6 * vn * ny; }
+        for (const p of this.pts) { const qx = p.x - o.x, qy = p.y - o.y, qd = Math.hypot(qx, qy); if (qd < o.s) { p.x += qx / (qd || 1) * (o.s - qd) * 0.5; p.y += qy / (qd || 1) * (o.s - qd) * 0.5; } }   // a dent
       }
     }
-    this.objs = this.objs.filter((o) => o.life > 0 && o.x > this.camX - 200);
-    for (const s of this.sparks) { s.vy += 0.25; s.x += s.vx; s.y += s.vy; s.life -= dt * 1.6; }
+    this.objs = this.objs.filter((o) => o.life > 0 && o.x > this.camX - 60);
+    for (const s of this.sparks) { s.vy += 0.08; s.x += s.vx; s.y += s.vy; s.life -= dt * 1.5; }
     this.sparks = this.sparks.filter((s) => s.life > 0);
     this.wind = this.wind * 0.97 + this.lv[2] * 0.05; this.flash *= 0.9;
     for (let i = 0; i < 6; i++) this.lv[i] *= 0.96;
+    if (this.c.x > 1e6) { const d = this.c.x - 300; for (const p of all) { p.x -= d; p.px -= d; } this.camX -= d; for (const o of this.objs) o.x -= d; }
   }
-  spring(a, b, L, k) { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - L) / d * 0.5 * k; a.x += dx * f; a.y += dy * f; b.x -= dx * f; b.y -= dy * f; }
-  tree(g, x, y, h, depth, seed, sway) {                            // a fractal tree: its branches by depth, the wind bending them
-    const r = rnd(seed); g.lineCap = "round";
-    const br = (x0, y0, len, ang, w, lvl) => {
-      const bend = sway * (5 - lvl) * 0.04, x1 = x0 + Math.cos(ang + bend) * len, y1 = y0 + Math.sin(ang + bend) * len;
-      g.strokeStyle = heat(0.12 + depth * 0.55 + lvl * 0.03, 0.35 + depth * 0.6); g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-      if (lvl < 5 && len > 6) { const n = 2 + (r() < 0.4 ? 1 : 0); for (let k = 0; k < n; k++) br(x1, y1, len * (0.62 + r() * 0.15), ang + (k - (n - 1) / 2) * (0.45 + r() * 0.25), w * 0.66, lvl + 1); }
-    };
-    br(x, y, h * 0.32, -Math.PI / 2, Math.max(1, h * 0.05), 0);
-  }
+  col(i) { const P = this.P; return P[Math.max(0, Math.min(P.length - 1, Math.round(i)))]; }
+  /* a colour between palette steps (0..1, dark to light): the dither makes it out of the two around it */
+  mix(v) { const P = this.PR, x = Math.max(0, Math.min(1, v)) * (P.length - 1), i = Math.floor(x), f = x - i, a = P[i], b = P[Math.min(P.length - 1, i + 1)]; return `rgb(${a[0] + (b[0] - a[0]) * f},${a[1] + (b[1] - a[1]) * f},${a[2] + (b[2] - a[2]) * f})`; }
   frame(now, K = {}) {
-    this.mix = K.mix ?? 0.5; this.def = K.def ?? 0.5; this.react = K.react ?? 0.6;
+    this.def = K.def ?? 0.5; this.react = K.react ?? 0.6; this.mixK = K.mix ?? 0.5;
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000) || 0.016; this.last = now; this.t += dt;
     this.step(dt);
-    const g = this.g, W = this.W, H = this.H, lvl = Math.max(...this.lv);
-    // the sky: the overall level as temperature, a trail of the frame before (afterimage)
-    const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, heat(0.04 + lvl * 0.25 + this.flash * 0.15, 0.55)); sky.addColorStop(1, heat(0.12 + lvl * 0.2, 0.55));
-    g.fillStyle = sky; g.fillRect(0, 0, W, H);
-    // the forest, far to near: each layer slower than the camera (parallax), colder and dimmer when far
+    const g = this.g, lvl = Math.max(...this.lv), night = this.scene === "night", n = this.P.length;
+    // the sky: the light behind the layers (lighter where it comes from), a little more with the music
+    const sky = g.createLinearGradient(0, 0, 0, LH);
+    if (night) { sky.addColorStop(0, this.mix(0)); sky.addColorStop(1, this.mix(0.04 + lvl * 0.08)); }
+    else { sky.addColorStop(0, this.mix(0.55 + lvl * 0.2 + this.flash * 0.1)); sky.addColorStop(1, this.mix(0.35)); }
+    g.fillStyle = sky; g.fillRect(0, 0, LW, LH);
+    if (night) {                                                    // stars that twinkle with the highs, a moon with its craters
+      for (const s of this.stars) if (s.b > 0.35 - this.lv[4] * 0.3) { g.fillStyle = this.col(n - 1 - (s.b < 0.6 ? 1 : 0)); g.fillRect(((s.x - this.camX * 0.02) % LW + LW) % LW | 0, s.y | 0, 1, 1); }
+      g.fillStyle = this.col(n - 1); g.beginPath(); g.arc(this.moon.x, this.moon.y, 6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = this.col(n - 2); g.fillRect(this.moon.x - 2, this.moon.y - 2, 2, 2); g.fillRect(this.moon.x + 1, this.moon.y + 1, 2, 1);
+    } else {                                                        // shafts of light through the canopy (dithered)
+      g.globalAlpha = 0.25 + lvl * 0.25;
+      for (let k = 0; k < 4; k++) { const x0 = ((k * 97 - this.camX * 0.1) % (LW + 80) + LW + 80) % (LW + 80) - 40; g.fillStyle = this.col(n - 1); g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + 14, 0); g.lineTo(x0 + 46, LH); g.lineTo(x0 + 22, LH); g.fill(); }
+      g.globalAlpha = 1;
+    }
+    // the layers, far to near: each one slower than the camera, lighter in the fog the farther it is
     for (const L of this.layers) {
-      const off = this.camX * L.d, span = 22 * 180 / L.d * 0.55;
-      g.fillStyle = heat(0.05 + L.d * 0.12, 0.35 + L.d * 0.4);
-      g.beginPath(); g.moveTo(0, H);
-      for (let x = 0; x <= W; x += 16) g.lineTo(x, H * (0.62 + (1 - L.d) * -0.12) + Math.sin((x + off) * 0.006 * (1 + L.d)) * 18 * L.d + 40 * L.d);
-      g.lineTo(W, H); g.fill();
-      for (const tr of L.trees) {
-        let x = ((tr.x - off) % span + span) % span - 60; if (x > W + 60) continue;
-        const base = H * (0.62 + (1 - L.d) * -0.12) + 40 * L.d;
-        this.tree(g, x, base + 4, tr.h, L.d, tr.seed, Math.sin(this.t * (1.2 + L.d) + tr.ph) * (0.6 + this.wind * 3) * (0.4 + L.d));
+      const off = this.camX * L.d, span = 14 * 34 / (0.4 + L.d), shade = night ? 0.18 + L.d * 0.5 : 0.18 + (1 - L.d) * 0.5;
+      const base = (x) => this.ground(x + off) - 16 * (1 - L.d) - (night ? 30 * (1 - L.d) : 10 * (1 - L.d));
+      g.fillStyle = this.mix(shade);
+      g.beginPath(); g.moveTo(0, LH); for (let x = 0; x <= LW; x += 4) g.lineTo(x, base(x)); g.lineTo(LW, LH); g.fill();
+      for (const it of L.items) {
+        const x = ((it.x - off) % span + span) % span - 20; if (x > LW + 20) continue;
+        const y = base(x), sway = Math.sin(this.t * (1 + L.d) + it.ph) * (0.6 + this.wind * 4) * L.d;
+        if (night) {                                                // a pine: stacked triangles, a thin trunk
+          g.fillRect(x | 0, (y - it.h * 0.2) | 0, 1, (it.h * 0.2) | 0);
+          for (let s = 0; s < 5; s++) { const yy = y - it.h * (0.15 + s * 0.17), w = (it.h * 0.22) * (1 - s * 0.16); g.beginPath(); g.moveTo(x - w + sway * s, yy); g.lineTo(x + w + sway * s, yy); g.lineTo(x + sway * (s + 1), yy - it.h * 0.24); g.fill(); }
+        } else {                                                    // a tree: a leaning trunk, a crown of blobs, branches as lines
+          const tx = x + it.lean * it.h + sway * 2; g.beginPath(); g.moveTo(x - it.w / 2, y + 2); g.lineTo(x + it.w / 2, y + 2); g.lineTo(tx + it.w * 0.3, y - it.h); g.lineTo(tx - it.w * 0.3, y - it.h); g.fill();
+          const rr = rnd(it.seed); for (let b = 0; b < 6; b++) { g.beginPath(); g.arc(tx + (rr() - 0.5) * it.h * 0.6 + sway * 3, y - it.h - rr() * it.h * 0.35, it.h * (0.12 + rr() * 0.12), 0, Math.PI * 2); g.fill(); }
+        }
+      }
+      // mist between this layer and the next: a band of the lighter colour (dithered by the quantizer)
+      if (!night && L.d < 0.7) { const mg = g.createLinearGradient(0, LH * 0.45, 0, LH); mg.addColorStop(0, "rgba(0,0,0,0)"); mg.addColorStop(1, this.mix(night ? 0.3 : 0.7)); g.globalAlpha = 0.18; g.fillStyle = mg; g.fillRect(0, 0, LW, LH); g.globalAlpha = 1; }
+    }
+    // the ground the ball runs on: the darkest; at night a hill lit in hatches that run with the wind
+    g.fillStyle = this.col(0); g.beginPath(); g.moveTo(0, LH); for (let x = 0; x <= LW; x += 2) g.lineTo(x, this.ground(x + this.camX)); g.lineTo(LW, LH); g.fill();
+    if (night) {
+      g.fillStyle = this.col(n - 1);
+      for (let x = 0; x < LW; x += 2) g.fillRect(x, Math.round(this.ground(x + this.camX)), 2, 1);
+      for (let row = 0; row < 14; row++) for (let x = -20; x < LW; x += 9) {
+        const wx = x + ((row * 37 + Math.floor(this.camX * 1.1)) % 9), gy = this.ground(wx + this.camX) + 4 + row * 5; if (gy > LH) continue;
+        const len = 3 + Math.abs((row * 7 + x) % 5) + Math.round(this.wind * 3); g.fillStyle = this.col(row % 3 ? n - 2 : n - 1); g.fillRect(Math.round(wx), Math.round(gy - Math.abs(Math.round(wx) % 3)), len, 1);
       }
     }
-    // the ground the ball runs on: near, warm by its closeness
-    g.fillStyle = heat(0.22, 0.95); g.beginPath(); g.moveTo(0, H);
-    for (let x = 0; x <= W; x += 8) g.lineTo(x, this.ground(x + this.camX)); g.lineTo(W, H); g.fill();
-    g.strokeStyle = heat(0.45 + lvl * 0.3, 0.8); g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= W; x += 8) { const y = this.ground(x + this.camX); x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
-    g.save(); g.translate(-this.camX, 0);
-    // the objects: parts of a circuit, hot as they fly
+    g.save(); g.translate(-Math.round(this.camX), 0);
+    // the circuit parts: flat silhouettes, lighter the faster
     for (const o of this.objs) {
-      const sp = Math.min(1, Math.hypot(o.vx, o.vy) / 14);
-      g.save(); g.translate(o.x, o.y); g.rotate(o.a); g.fillStyle = heat(0.35 + sp * 0.6, Math.min(1, o.life)); g.strokeStyle = heat(0.9, Math.min(1, o.life)); g.lineWidth = 1.5;
-      if (o.kind === 0) { g.fillRect(-o.s * 0.5, -o.s * 0.35, o.s, o.s * 0.7); for (const lx of [-0.3, 0, 0.3]) { g.beginPath(); g.moveTo(lx * o.s, o.s * 0.35); g.lineTo(lx * o.s, o.s * 0.8); g.stroke(); } }   // a transistor
-      else if (o.kind === 1) { g.beginPath(); g.arc(0, 0, o.s * 0.42, 0, Math.PI * 2); g.fill(); g.beginPath(); g.moveTo(-o.s * 0.15, o.s * 0.4); g.lineTo(-o.s * 0.15, o.s * 0.9); g.moveTo(o.s * 0.15, o.s * 0.4); g.lineTo(o.s * 0.15, o.s * 0.9); g.stroke(); }   // a capacitor
-      else { g.fillRect(-o.s * 0.6, -o.s * 0.4, o.s * 1.2, o.s * 0.8); for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(k * o.s * 0.22, -o.s * 0.4); g.lineTo(k * o.s * 0.22, -o.s * 0.6); g.moveTo(k * o.s * 0.22, o.s * 0.4); g.lineTo(k * o.s * 0.22, o.s * 0.6); g.stroke(); } }   // a chip
+      const sp = Math.min(1, Math.hypot(o.vx, o.vy) / 4); g.fillStyle = this.col(1 + sp * (n - 2)); g.save(); g.translate(Math.round(o.x), Math.round(o.y)); g.rotate(Math.round(o.a * 4) / 4);
+      if (o.kind === 0) { g.fillRect(-o.s / 2, -o.s / 3, o.s, o.s * 0.66); for (const lx of [-0.3, 0, 0.3]) g.fillRect(lx * o.s, o.s / 3, 1, o.s * 0.5); }
+      else if (o.kind === 1) { g.beginPath(); g.arc(0, 0, o.s * 0.42, 0, Math.PI * 2); g.fill(); g.fillRect(-1, o.s * 0.4, 1, o.s * 0.5); g.fillRect(1, o.s * 0.4, 1, o.s * 0.5); }
+      else { g.fillRect(-o.s * 0.6, -o.s * 0.4, o.s * 1.2, o.s * 0.8); for (let k = -2; k <= 2; k++) { g.fillRect(k * o.s * 0.22, -o.s * 0.6, 1, o.s * 0.2); g.fillRect(k * o.s * 0.22, o.s * 0.4, 1, o.s * 0.2); } }
       g.restore();
     }
-    // the ball: its skin, each point coloured by its speed; a glow by the kick
-    const pts = this.pts, cx = this.c.x, cy = this.c.y;
-    const glow = g.createRadialGradient(cx, cy, 4, cx, cy, this.R * 2.2); glow.addColorStop(0, heat(0.85, 0.35 + this.flash * 0.4)); glow.addColorStop(1, heat(0.5, 0));
-    g.fillStyle = glow; g.beginPath(); g.arc(cx, cy, this.R * 2.2, 0, Math.PI * 2); g.fill();
-    g.beginPath();
+    // the ball: one flat shape, lighter the faster it goes (and on a kick); its eyes
+    const pts = this.pts, cx = this.c.x, cy = this.c.y, sp = Math.min(1, Math.hypot(this.c.x - this.c.px, this.c.y - this.c.py) / 4);
+    g.fillStyle = this.col(Math.max(n - 2, Math.round(n - 2 + (sp * 0.6 + this.flash * 0.6)))); g.beginPath();   // (always among the lightest: it reads on any layer)
     for (let i = 0; i <= this.N; i++) { const a = pts[i % this.N], b = pts[(i + 1) % this.N], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; i ? g.quadraticCurveTo(a.x, a.y, mx, my) : g.moveTo(mx, my); }
-    const fill = g.createRadialGradient(cx - this.R * 0.3, cy - this.R * 0.4, 2, cx, cy, this.R * 1.2);
-    const sp = Math.min(1, Math.hypot(this.c.x - this.c.px, this.c.y - this.c.py) / 12);
-    fill.addColorStop(0, heat(0.75 + sp * 0.25)); fill.addColorStop(1, heat(0.4 + sp * 0.4)); g.fillStyle = fill; g.fill();
-    for (let i = 0; i < this.N; i++) { const p = pts[i], v = Math.min(1, Math.hypot(p.x - p.px, p.y - p.py) / 10); g.fillStyle = heat(0.55 + v * 0.45); g.beginPath(); g.arc(p.x, p.y, 2.5 + v * 3, 0, Math.PI * 2); g.fill(); }
-    // its eyes, looking where it goes
+    g.fill();
     const vx = this.c.x - this.c.px, vy = this.c.y - this.c.py;
-    for (const s of [-1, 1]) { const ex = cx + s * this.R * 0.32 + vx * 0.6, ey = cy - this.R * 0.2 + vy * 0.6; g.fillStyle = "#fff"; g.beginPath(); g.ellipse(ex, ey, 8, 10 - this.flash * 5, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = "#0b0b1e"; g.beginPath(); g.arc(ex + vx * 0.4, ey + vy * 0.4, 4, 0, Math.PI * 2); g.fill(); }
-    for (const s of this.sparks) { g.fillStyle = heat(0.7 + s.life * 0.3, s.life); g.fillRect(s.x, s.y, 3, 3); }
+    for (const s of [-1, 1]) { const ex = Math.round(cx + s * 3 + vx), ey = Math.round(cy - 2 + vy * 0.5); g.fillStyle = this.col(n - 1); g.fillRect(ex - 1, ey - 1 + (this.flash > 0.5 ? 1 : 0), 3, this.flash > 0.5 ? 2 : 3); g.fillStyle = this.col(0); g.fillRect(ex + Math.sign(vx), ey, 1, 1); }
+    for (const s of this.sparks) { g.fillStyle = this.col(n - 1); g.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); }
     g.restore();
-    // keep the world from running away: the ball's x resets far out, everything with it
-    if (this.c.x > 1e6) { const d = this.c.x - 1000; for (const p of [...this.pts, this.c]) { p.x -= d; p.px -= d; } this.camX -= d; for (const o of this.objs) o.x -= d; }
+    // by day the canopy above: a dark ceiling with a ragged edge and hanging vines, two near trunks framing the view
+    if (!night) {
+      g.fillStyle = this.col(0); g.beginPath(); g.moveTo(0, 0);
+      for (let x = 0; x <= LW; x += 4) { const wx = x + this.camX * 1.2; g.lineTo(x, 10 + Math.sin(wx * 0.05) * 6 + Math.sin(wx * 0.13) * 4 + (Math.sin(wx * 0.7) > 0.6 ? 6 : 0)); }
+      g.lineTo(LW, 0); g.fill();
+      for (let k = 0; k < 9; k++) { const x = ((k * 41 - this.camX * 1.2) % (LW + 40) + LW + 40) % (LW + 40) - 20, len = 10 + ((k * 13) % 22), sw = Math.sin(this.t * 1.5 + k) * (1 + this.wind * 4); for (let j = 0; j < len; j++) g.fillRect(Math.round(x + sw * j / len), 12 + j, 1, 1); }
+      for (let k = 0; k < 2; k++) { const x = ((k * 230 + 60 - this.camX * 1.6) % (LW + 160) + LW + 160) % (LW + 160) - 80; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 16, 0); g.lineTo(x + 22, LH); g.lineTo(x - 4, LH); g.fill(); }
+    }
+    // the grass in front: blades swaying with the wind, their tips lit on a hit
+    for (const b of this.grass) {
+      const x0 = ((b.x - this.camX * 1.3) % (LW + 20) + LW + 20) % (LW + 20) - 10, sw = Math.sin(this.t * 2 + b.ph) * (1 + this.wind * 6) + b.lean * 8;
+      for (let j = 0; j < b.h; j++) { const f = j / b.h, x = Math.round(x0 + sw * f * f), y = LH - j; g.fillStyle = j > b.h - 3 && this.flash > 0.3 ? this.col(n - 1) : this.col(f > 0.6 ? 2 : 1); g.fillRect(x, y, 1, 1); }
+    }
+    this.quantize();
+    this.og.imageSmoothingEnabled = false; this.og.drawImage(this.sm, 0, 0, this.W, this.H);
+  }
+  /* every pixel to the palette, an ordered (Bayer 4 x 4) dither between its steps: few colours, gradients as texture */
+  quantize() {
+    const im = this.g.getImageData(0, 0, LW, LH), d = im.data, P = this.PR, n = P.length, spread = 255 / (n - 1) * 0.9;
+    for (let y = 0, i = 0; y < LH; y++) for (let x = 0; x < LW; x++, i += 4) {
+      const o = BAYER[(y & 3) * 4 + (x & 3)] * spread, r = d[i] + o, gg = d[i + 1] + o, b = d[i + 2] + o;
+      let best = 0, bd = 1e9; for (let k = 0; k < n; k++) { const c = P[k], dd = (c[0] - r) ** 2 + (c[1] - gg) ** 2 + (c[2] - b) ** 2; if (dd < bd) { bd = dd; best = k; } }
+      d[i] = P[best][0]; d[i + 1] = P[best][1]; d[i + 2] = P[best][2]; d[i + 3] = 255;
+    }
+    this.g.putImageData(im, 0, 0);
   }
 }
 /* any audio (a microphone, the FM-1 over USB, an interface): three bands and their onsets as the visuals' input */
