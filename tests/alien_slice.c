@@ -478,7 +478,7 @@ static void ref06(double sec, const char *el)
  * firmware). el: the elements (ref01: a arp + its echo, b bass, h hat, k kick, s snare; ref02: m mel, c chords, b bass,
  * k kick, h hat, s snare, d its half-time duck) ======== */
 static const char R1A[] = "6DIK6DIL6DIK4BGI29EG29EG29EG4BGI", R1B[] = "IILLBBEG";
-static int r1l[6] = {100, 127, 127, 56, 76, 75}, r1h = 3, r1v[12] = {110, 127, 100, 50, 6, 7, 90, 40, 2, 0, 8, 127};          /* (SL_R1: tuning knobs, the analysis') */
+static int r1kpm = 20, r1l[6] = {100, 127, 127, 56, 76, 75}, r1h = 3, r1v[12] = {110, 127, 100, 50, 6, 7, 90, 40, 2, 0, 6, 127};          /* (SL_R1: tuning knobs, the analysis') */
 static void ref01(double sec, const char *el)
 {
     const double st = FS * 16384.0 / 1.45 / 48000.0 / 2.0;   /* (a 16th: the reference's half step, 127.4 BPM) */
@@ -489,7 +489,8 @@ static void ref01(double sec, const char *el)
     song.g[G_BPM] = 127; song.g[G_TUNE] = getenv("SL_T0") ? 0 : -12;   /* (its A 218.5 Hz) */
     mgain = 4096; if (getenv("SL_DRY")) song.g[G_PUNCH] = song.g[G_CLIP] = 0;
     if (!getenv("SL_NOKIT")) kit06(0, 0, r1v[2], r1v[9], 0, 120);   /* kick: CURVE SWEEP (the cube-root chirp's family) */
-    { dx_lane_t *L = &dx_kit[DV_KICK]; L->a[DXP_PITCH] = L->b[DXP_PITCH] = (uint8_t)r1v[10]; L->a[DXP_DECAY] = L->b[DXP_DECAY] = 110; }
+    { dx_lane_t *L = &dx_kit[DV_KICK]; L->a[DXP_PITCH] = L->b[DXP_PITCH] = (uint8_t)r1v[10]; L->a[DXP_DECAY] = L->b[DXP_DECAY] = 110;
+      L->a[DXP_PMOD] = L->b[DXP_PMOD] = (uint8_t)(getenv("SL_KPM") ? atoi(getenv("SL_KPM")) : r1kpm); }
     { int hl = 3, hn = 30, hc = 64; if (getenv("SL_HAT")) sscanf(getenv("SL_HAT"), "%d,%d,%d", &hl, &hn, &hc); r1h = hl;
       dx_kit[hl].a[DXP_DECAY] = dx_kit[hl].b[DXP_DECAY] = (uint8_t)r1v[7]; dx_kit[hl].a[DXP_NOISE] = dx_kit[hl].b[DXP_NOISE] = (uint8_t)hn; dx_kit[hl].a[DXP_COLOR] = dx_kit[hl].b[DXP_COLOR] = (uint8_t)hc; }   /* hat: noise, a 16th's (1 - x)^4 */
     dx_kit[r1v[5]].a[DXP_DECAY] = dx_kit[r1v[5]].b[DXP_DECAY] = (uint8_t)r1v[6];   /* snare: the glitch's noise, two 8ths */
@@ -528,7 +529,7 @@ static void ref01(double sec, const char *el)
 /* ref02: 120 BPM, C minor; its time in 8ths (T). Kick a quarter, the hats each 8th, the snare beats 2 and 4 every other
  * bar; the mel, chords and bass ducked half-time ((the 8th's phase)^2 on the even 8ths: the CUBE law, per part); every
  * tonal part into two delays a channel of different lengths (DELAY's R TIME), the drums dry */
-static int r2l[8] = {120, 127, 84, 108, 0, 80, 100, 62};  /* (SL_R2: kit, mel, chords, bass levels; kick DRIVE; .. ; CUBE) */
+static int r2kpm = 40, r2l[8] = {120, 127, 84, 108, 0, 80, 100, 62};  /* (SL_R2: kit, mel, chords, bass levels; kick DRIVE; .. ; CUBE) */
 static void ref02(double sec, const char *el)
 {
     static const int MEL[16] = {-1, 12, -1, 15, -1, 12, -1, 17, -1, 12, -1, 19, -1, 12, -1, 22};   /* (-1: G, 7 or 8) */
@@ -542,6 +543,7 @@ static void ref02(double sec, const char *el)
     dx_kit[1].a[DXP_DECAY] = dx_kit[1].b[DXP_DECAY] = (uint8_t)r2l[6];
     trk[0].p[P_LN3] = trk[0].p[P_LN4] = 127;                     /* SWEEP (1000 -> 50 Hz), SNAP, METAL: the reference's own laws */
     { uint8_t kk[2] = {0, (uint8_t)r2l[4]}; dw_kck_set(kk); }   /* (tan(sin): a hard clip) */
+    dx_kit[DV_KICK].a[DXP_PMOD] = dx_kit[DV_KICK].b[DXP_PMOD] = (uint8_t)(getenv("SL_KPM") ? atoi(getenv("SL_KPM")) : r2kpm);
     law_part(1, 11, r2l[1], 40, 110, 0);                   /* mel: BITS (its saw crushed to 17 steps), the taps a delay */
     trk[1].p[P_E0] = 11; trk[1].p[P_E1] = 64; trk[1].p[P_E2] = 0; trk[1].p[P_DEC] = 70; trk[1].p[P_SUS] = 40; trk[1].p[P_REL] = 50;
     trk[1].p[P_FCUT] = 100; trk[1].p[P_FRES] = 60; trk[1].p[P_DIST] = 40; trk[1].p[P_VOICE] = V_MONO;
@@ -631,8 +633,15 @@ static void alien(double sec, uint32_t dial)
     trk[0].p[P_MUTE] = 0;
     trk[0].p[P_E0] = (int16_t)((int)dial - 128);
     trk[0].p[P_REV] = 0; trk[0].p[P_DLY] = 0; trk[0].p[P_CHOR] = 0;
+    if (getenv("SL_ACH")) trk[0].p[P_CHOR] = (int16_t)atoi(getenv("SL_ACH"));
+    trk[0].p[P_E5] = 0;                                  /* (DRIFT 0: the station's song again, no zap: one style measured) */
     math_poll(); blocks(8);
     als_mute = getenv("SL_MUTE") ? (unsigned)atoi(getenv("SL_MUTE")) : 0u;
+    if (getenv("SL_ALOG")) {                             /* (analysis: the station's flags, its cuts) */
+        double t; uint32_t cuts = 0, pc = 0;
+        for (t = 0; t < sec; t += 0.01) { until(t * FS); if (al_rt[0].rx) { const al_rx_t *x = &al_rx(al_rt[0].rx - 1u); cuts += x->cut && !pc; pc = x->cut; } }
+        fprintf(stderr, "sty %s fl2 %02x hat %u gl %u cuts %u\n", al_sty_name(al_rt[0].g.sty), al_rt[0].g.fl2, al_rt[0].g.hat, al_rt[0].rx ? al_rx(al_rt[0].rx - 1u).gl : 0, cuts);
+    }
     until(sec * FS);
 }
 /* ======== v14h (the owner: "IDM very weak", "breakcore faster, many more cuts"): built from the ref06 ports ======== */
@@ -975,6 +984,39 @@ static void capscreens(const char *dir)
     nav_put(SEC_EDIT, "CAP EDIT"); frame(); screen_save(dir, "alien_cap_edit");
     al_kb(0, t, 0); blocks(8);
 }
+static void capa2(const char *dir)                      /* (v14j: A2 XENOGLYPH, sung, STATIC) */
+{
+    track_t *t = &trk[0];
+    uint32_t k;
+    clean();
+    select_engine(ENGI_ALIEN); frame();
+    t->p[P_MUTE] = 0; t->p[P_E0] = (int16_t)(59 - 128); t->p[P_E3] = 100;
+    math_poll(); blocks(400);
+    for (k = 0; k < 20000u; k++) {
+        const al_rx_t *x = al_rt[0].rx ? &al_rx(al_rt[0].rx - 1u) : 0;
+        blocks(1);
+        if (x && x->sg.av > 6000 && x->sg.ns >= 2u) break;
+    }
+    nav_put(SEC_EDIT, "EDIT 1"); frame(); screen_save(dir, "alien_a2_sung");
+    for (k = 0; k < 400000u; k++) {
+        const al_rx_t *x = al_rt[0].rx ? &al_rx(al_rt[0].rx - 1u) : 0;
+        blocks(1);
+        if (x && x->stk == 2u && (x->steps & 31u) == 15u && (al_hh(al_rt[0].g.seed, x->steps >> 5, 0x57A7u) >> 8 & 63u) > 30u) break;
+    }
+    fprintf(stderr, "static search %u\n", k); frame(); screen_save(dir, "alien_a2_static");
+    t->p[P_E0] = (int16_t)(137 - 128); math_poll(); blocks(600); frame(); screen_save(dir, "alien_a2_breakcore");
+}
+static void caph2(const char *dir)                      /* (v14j: H2 FILAMENTS) */
+{
+    clean();
+    part(0, ENGI_HIVE, 4, 104, 70, 0, 90);
+    select_engine(ENGI_HIVE); frame();
+    on(0, 48, 110); blocks(300); on(0, 55, 100); blocks(12);
+    nav_put(SEC_EDIT, "COLONY"); frame(); screen_save(dir, "hive_h2_colony");
+    blocks(30); nav_put(SEC_EDIT, "STRING"); frame(); screen_save(dir, "hive_h2_string");
+    trk[0].p[P_E4] = 90; trk[0].p[P_E7] = 100; on(0, 60, 127); blocks(6);
+    nav_put(SEC_EDIT, "TOUCH"); frame(); screen_save(dir, "hive_h2_touch");
+}
 static void wtest(int n, int e0)                         /* (analysis: one WAVE note, its spectrum) */
 {
     clean();
@@ -986,6 +1028,16 @@ static void wtest(int n, int e0)                         /* (analysis: one WAVE 
     if (getenv("SL_BPM")) song.g[G_BPM] = 127;
     if (getenv("SL_RT")) { int h = -1; double at; for (at = 0; at < 4.0; at += 0.2354) { until(at * FS); note(1, &h, n + (getenv("SL_RT")[0] == '2' ? ((int)(at / 0.2354) & 1) * 7 : 0), 110); } note(1, &h, -1, 0); until(4.5 * FS); return; }
     on(1, n, 110); until(4.0 * FS); off(1, n); until(4.5 * FS);
+}
+static void findsty(void)                               /* (analysis: each dial's style and kind at ALIEN's default knobs) */
+{
+    uint32_t d;
+    clean(); select_engine(ENGI_ALIEN); frame();
+    for (d = 0; d < 256u; d++) {
+        al_gen_t g;
+        al_gen(&g, (al_dkn(&trk[0]) & ~255u) | d, 0);
+        printf("%u %s %s %u\n", d, al_sty_name(g.sty), AL_KIND_N[g.kind % AK_N], g.bpm);
+    }
 }
 int main(int argc, char **argv)
 {
@@ -1010,8 +1062,11 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "capseqe")) capseqe();
     else if (!strcmp(argv[1], "capscreens")) { slf = fopen("/dev/null", "wb"); capscreens(argv[4]); }
     else if (!strcmp(argv[1], "r06")) ref06(sec, argc > 4 ? argv[4] : "kshbl");
+    else if (!strcmp(argv[1], "capa2")) { slf = fopen("/dev/null", "wb"); capa2(argv[4]); }
+    else if (!strcmp(argv[1], "caph2")) { slf = fopen("/dev/null", "wb"); caph2(argv[4]); }
     else if (!strcmp(argv[1], "wtest")) wtest(atoi(argv[4]), atoi(argv[5]));
     else if (!strcmp(argv[1], "r03ks")) ref03ks(sec);
+    else if (!strcmp(argv[1], "findsty")) findsty();
     else if (!strcmp(argv[1], "r01")) ref01(sec, argc > 4 ? argv[4] : "abhks");
     else if (!strcmp(argv[1], "r02")) ref02(sec, argc > 4 ? argv[4] : "mcbkhsd");
     fclose(slf);
