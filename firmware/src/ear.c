@@ -35,6 +35,8 @@ static const char *const N_REC_RATE[] = {"44K 8B", "22K 8B", "11K 8B", "44K 4B",
 static const char *const N_REC_DO[] = {"-", "REC", "SAVE", "RESET", 0};
 static const char *const N_EAR_SLOT[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
                                          "15", "16", "LIVE", 0};
+/* (an EDIT 5 knob an engine leaves empty: no card, the slot as every part holds it: 127, P_XPR's none, DRIFT's 0 %) */
+#define EAR_X_NONE {"-", F_PCTINV, 0, 127, 127, 0}
 #define EAR_REC_PAGE \
     {"SRC", F_ENUM, 0, 2, 1, N_REC_SRC}, {"BARS", F_ENUM, 0, 5, 2, N_REC_BARS}, \
     {"RATE", F_ENUM, 0, 5, 1, N_REC_RATE}, {"DO", F_ENUM, 0, 3, 0, N_REC_DO}

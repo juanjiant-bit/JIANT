@@ -12,18 +12,33 @@
  * how far back from now (the input's last half second).
  *
  * EDIT 1 CLOUD   SLOT, POS, SIZE, DENSITY         EDIT 2 SPRAY  SPRAY, SPREAD, DETUNE, REVERSE
- * EDIT 3 TRAVEL  TRAVEL, SPEED, REGION, WINDOW    EDIT 4 REC    SRC, BARS, RATE, DO */
+ * EDIT 3 TRAVEL  TRAVEL, SPEED, REGION, WINDOW    EDIT 4 REC    SRC, BARS, RATE, DO
+ * EDIT 5 OSC     PLAY, FORMANT
+ *
+ * PLAY OSC (docs/JIANT-EAR.es.md 0.7): the cloud becomes an oscillator. A grain starts on every period of the key's
+ * pitch (a phase, exact: no rounding to a sample), at the voice's place, SIZE 1 .. 6 periods long (1: a pulse with gaps,
+ * buzzy; 2 and up smooth, the grains overlapping), each reading the sample at its own rate (FORMANT, +-2 octaves from
+ * as recorded): the pitch the key's, the colour the sample's at that place. POS, TRAVEL, SPEED and REGION scan it as a
+ * wavetable; SPRAY roughens it, DETUNE the formant per grain, REVERSE some grains backwards, SPREAD the field. DENSITY
+ * is the cloud's alone. */
 static const char *const N_GR_TRAVEL[] = {"FWD", "REV", "PING", "RAND", "FREEZE", 0};
 enum { GT_FWD, GT_REV, GT_PING, GT_RAND, GT_FREEZE };
 static const char *const N_GR_WIN[] = {"HANN", "TRI", "PERC", "SWELL", 0};
 enum { GW_HANN, GW_TRI, GW_PERC, GW_SWELL };
-static const param_desc_t GRAIN_X[8] = {
+static const char *const N_GR_PLAY[] = {"CLOUD", "OSC", 0};
+enum { GP_CLOUD, GP_OSC };
+static const param_desc_t GRAIN_X[12] = {
     {"TRAVEL", F_ENUM, 0, 4, GT_FWD, N_GR_TRAVEL},
     {"SPEED", F_PCT, 0, 127, 20, 0},
     {"REGION", F_PCT, 0, 127, 64, 0},
     {"WINDOW", F_ENUM, 0, 3, GW_HANN, N_GR_WIN},
     EAR_REC_PAGE,
+    {"PLAY", F_ENUM, 0, 1, GP_CLOUD, N_GR_PLAY},
+    {"FORMANT", F_SEMI, -24, 24, 0, 0},
+    EAR_X_NONE, EAR_X_NONE,
 };
+#define GX_PLAY 8u
+#define GX_FORM 9u
 
 static const preset_t GRAIN_PRESETS[] = {
     {.name = "CLOUD", .e = {9, 30, 70, 80, 30, 90, 10, 0}, .env = {60, 64, 127, 80}, FX(0, 30, 20, 70), .mono = TAG(PAD),
@@ -40,6 +55,13 @@ static const preset_t GRAIN_PRESETS[] = {
      .mono = TAG(FX), MODS(P_LN1, GT_RAND, P_LN4, GW_PERC)},
     {.name = "LIVE", .e = {16, 40, 60, 80, 20, 90, 0, 0}, .env = {20, 64, 127, 60}, FX(0, 20, 20, 60), .mono = TAG(FX),
      MODS(P_LN1, GT_FWD, P_LN2, 0)},
+    /* (PLAY OSC) a sample as an oscillator: POS the wave, SIZE how smooth */
+    {.name = "OSC", .e = {9, 40, 20, 80, 0, 30, 0, 0}, .env = {4, 64, 127, 40}, FX(0, 10, 20, 30), .mono = TAG(KEYS),
+     MODS(P_LN1, GT_FREEZE, P_MORPH, GP_OSC)},
+    {.name = "SCANWAV", .e = {11, 10, 30, 80, 4, 50, 0, 0}, .env = {10, 64, 127, 50}, FX(0, 20, 20, 50), .mono = TAG(PAD),
+     MODS(P_LN1, GT_PING, P_LN2, 12, P_LN3, 100, P_MORPH, GP_OSC)},
+    {.name = "VOXSYN", .e = {9, 60, 10, 80, 10, 20, 0, 0}, .env = {6, 64, 127, 30}, FX(0, 10, 10, 30), .mono = 1 | TAG(LEAD),
+     MODS(P_LN1, GT_FREEZE, P_MORPH, GP_OSC, P_DXIMG, 5)},
 };
 
 #define GR_N 6u                                         /* grains a voice (more asked: DENSITY waits for one to end) */
@@ -67,7 +89,7 @@ static void grain_note_on(struct track *t, voice_t *v)
         g[k].on = 0;
     ev->slot[0] = (uint8_t)grain_slot(t);
     ev->pos[0] = s && s->fr ? (uint32_t)clamp(t->p[P_E1], 0, 127) * s->fr / 128u << 16 : 0u;
-    ev->hold = 0;                                       /* (the next grain: at once) */
+    ev->hold = -1;                                      /* (the next grain: at once; OSC: its phase about to wrap) */
     ear_last_note[(uint32_t)(t - trk) % NTRK] = v->note;
 }
 
@@ -93,7 +115,7 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
     const int16_t *p = t->p;
     uint32_t sl = ev->slot[0], ti = (uint32_t)(t - trk) % NTRK, i, k, off = ear_off();
     const smp_t *s = smp_get(sl);
-    uint32_t fr, F, base, travel, len, every, win;
+    uint32_t fr, F, base, travel, len, every, win, osc = (uint32_t)ear_x(t, GRAIN_X, GX_PLAY) == GP_OSC, oinc = m->inc;
     int32_t spray, spread, det, rev, gain;
     int live = sl == SMP_LIVE;
     if (!s || !s->fr)
@@ -109,6 +131,16 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
         if (len > 65000u) len = 65000u;
         every = FS / (2u + (uint32_t)(dn * dn) / 80u); /* 2 .. 203 grains a second */
         if (every < 32u) every = 32u;
+        if (osc) {                                      /* OSC: a grain a period, SIZE 1 .. 6 periods; at the
+                                                         * formant's rate (as recorded, TUNE's key not in it) */
+            uint32_t per = 0xFFFFFFFFu / (oinc | 1u), np = 1u + (uint32_t)sz * 5u / 127u;
+            len = per * np;
+            if (len > 65000u) len = 65000u;
+            if (len < 8u) len = 8u;
+            base = (uint32_t)(umul64(65536u >> s->sh, ear_ratio(ear_x(t, GRAIN_X, GX_FORM) * 16)) >> 16);
+            gain = 65536 / (int32_t)(np + 1u);          /* (the windows overlapping np deep, in phase: they add) */
+            if (gain > 30000) gain = 30000;
+        } else
         {   /* (the overlap: grains at random places add as its square root; the cloud about as loud at any DENSITY) */
             uint32_t ov = len * 16u / every, r = 1;
             if (ov > GR_N * 16u)
@@ -162,14 +194,30 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
     for (i = 0; i < n; i++) {
         int32_t acc = 0;
         grain_t *g = 0;
-        if (ev->hold <= 0)                              /* a grain due: a free one (none: it waits for one to end, a
+        if (osc) {                                      /* OSC: a period's phase, its wrap the next grain (none free:
+                                                         * the oldest gives way) */
+            uint32_t ph = (uint32_t)ev->hold, q = ph + oinc;
+            ev->hold = (int32_t)q;
+            if (q < ph) {
+                uint32_t old = 0;
+                for (k = 0; k < GR_N && !g; k++)
+                    if (!gs[k].on)
+                        g = &gs[k];
+                for (k = 0; k < GR_N && !g; k++)
+                    if (gs[k].age >= gs[old].age)
+                        old = k;
+                if (!g)
+                    g = &gs[old];
+            }
+        } else if (ev->hold <= 0)                       /* a grain due: a free one (none: it waits for one to end, a
                                                          * window never cut short) */
             for (k = 0; k < GR_N && !g; k++)
                 if (!gs[k].on)
                     g = &gs[k];
         if (g) {
             uint32_t r = ear_rand(ti), pos, j, iv;
-            ev->hold = (int32_t)every;
+            if (!osc)
+                ev->hold = (int32_t)every;
             if (live) {
                 uint32_t back = ev->pos[0] >> 16, w = gr_live_w[MC_CPU() & 1u];
                 back += (uint32_t)spray * spray * (r & 1023u) / 16129u * 4u;
@@ -200,7 +248,7 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
             g->r.ok = 0;
             g->on = 1;
         }
-        if (ev->hold > 0)
+        if (!osc && ev->hold > 0)
             ev->hold--;
         for (k = 0; k < GR_N; k++) {
             grain_t *gg = &gs[k];
@@ -234,7 +282,7 @@ static void grain_block(struct track *t)
 
 static const engine_t ENG_GRAIN = {
     .name = "GRAIN",
-    .page_title = {"CLOUD", "SPRAY", "TRAVEL", "REC"},
+    .page_title = {"CLOUD", "SPRAY", "TRAVEL", "REC", "OSC"},
     .edit = {
         {"SLOT", F_ENUM, 0, 16, 9, N_EAR_SLOT},
         {"POS", F_PCT, 0, 127, 0, 0},
@@ -246,6 +294,7 @@ static const engine_t ENG_GRAIN = {
         {"REVERSE", F_PCT, 0, 127, 0, 0},
     },
     .xd = GRAIN_X,
+    .nx = 12,
     .presets = GRAIN_PRESETS,
     .npresets = sizeof GRAIN_PRESETS / sizeof GRAIN_PRESETS[0],
     .knob = {P_E1, P_E2, P_E3, P_E4},

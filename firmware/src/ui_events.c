@@ -29,8 +29,8 @@ static int ev_id_ok(const track_t *t, uint32_t id)
                                                               !(id == P_DRIFT && ear_nx(ENGINES[eng_idx(t->eng_req)]) > EX_TSRC)))
         return 0;
     if (id >= P_LN0 && id <= P_LN7)                    /* (JIANT EAR) EDIT 3's slots: the engine's extras */
-        return ENGINES[eng_idx(t->eng_req)]->xd && ((id >= P_LN1 && id <= P_LN6) ||
-                                                    (id == P_LN7 && ear_nx(ENGINES[eng_idx(t->eng_req)]) > EX_TRANS));
+        if (!ENGINES[eng_idx(t->eng_req)]->xd || id == P_LN0 || (id == P_LN7 && ear_nx(ENGINES[eng_idx(t->eng_req)]) <= EX_TRANS))
+            return 0;                                   /* (else its name: an EDIT 5 knob left empty, "-", none) */
     d = track_desc(t, id);
     return d && d->label && d->label[0] && d->label[0] != '-' && d->max > d->min;
 }

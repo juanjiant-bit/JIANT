@@ -162,13 +162,13 @@ static void wav_close(FILE *f, uint32_t frames)
 }
 
 /* a test signal into the USB input (EXT, the recorder's IN): a 220 Hz saw, a little louder on the left */
-static uint32_t in_ph;
+static uint32_t in_ph, in_sine;
 static void input_block(int on)
 {
     uint32_t i;
     uin_on = (uint8_t)on;
     for (i = 0; i < CTL; i++) {
-        int32_t s = (int32_t)(in_ph >> 17) - 16384;
+        int32_t s = in_sine ? SINE[in_ph >> 22] / 2 : (int32_t)(in_ph >> 17) - 16384;
         in_ph += (uint32_t)(220.0 / FS * 4294967296.0);
         uin_l[i] = on ? s * 3 / 4 : 0;
         uin_r[i] = on ? s / 2 : 0;
@@ -819,6 +819,173 @@ static void test_ebank(void)
     check("ebank: back to bank 1", smp[0].d == EAR_SMP + EAR_FACT[0].off && smp[3].user);
 }
 
+
+/* (beta 3) a note of engine e's preset named pn, dry, into o (left, /32768): set (id, value pairs) over it, off at off_blk */
+#define B3N (FS * 3u / 4u)
+static void b3_note(uint32_t e, const char *pn, const int16_t (*set)[2], uint32_t ns, uint8_t note, uint32_t off_blk,
+                    double *o)
+{
+    static int32_t buf[2 * CTL];
+    const engine_t *en = ENGINES[e];
+    uint32_t b, i, n = 0, pi = 0;
+    for (i = 0; i < en->npresets; i++)
+        if (!strcmp(en->presets[i].name, pn))
+            pi = i;
+    tracks_init();
+    smp_init();
+    preset(&trk[0], e, pi);
+    for (i = 0; i < 4u; i++)
+        trk[0].p[P_DIST + i] = 0;
+    for (i = 0; i < ns; i++)
+        trk[0].p[set[i][0]] = set[i][1];
+    for (b = 0; n < B3N; b++) {
+        if (b == 0)
+            trk_note_on(&trk[0], note, 110);
+        if (b == off_blk)
+            trk_note_off(&trk[0], note);
+        input_block(0);
+        mix_block(buf, CTL);
+        for (i = 0; i < CTL && n < B3N; i++, n++)
+            o[n] = buf[2 * i] / 32768.0;
+    }
+    silence();
+}
+/* the period, frames, of a over [from, to) s: the lag (lo .. hi) of the normalised autocorrelation's best peak */
+static double b3_period(const double *a, double from, double to, uint32_t lo, uint32_t hi)
+{
+    uint32_t i0 = (uint32_t)(from * FS), i1 = (uint32_t)(to * FS), L, i;
+    double best = -2, bl = 0, r[2048];
+    for (L = lo; L <= hi && L < 2048u; L++) {
+        double xy = 0, xx = 0, yy = 0;
+        for (i = i0; i + L < i1; i++) {
+            xy += a[i] * a[i + L];
+            xx += a[i] * a[i];
+            yy += a[i + L] * a[i + L];
+        }
+        r[L] = xy / sqrt(xx * yy + 1e-30);
+    }
+    for (L = lo + 1; L < hi && L < 2047u; L++)          /* (the first peak near the best: not its multiples) */
+        if (r[L] > r[L - 1] && r[L] >= r[L + 1] && r[L] > best + 0.02) {
+            if (best > 0.5 && r[L] < best + 0.1)
+                continue;
+            best = r[L];
+            bl = L;
+        }
+    return bl;
+}
+/* the mean |x[n] - x[n-1]| over the frames of the loudest 1 % (the clicks) against the mean, of a over [from, to) s */
+static double b3_click(const double *a, double from, double to)
+{
+    uint32_t i0 = (uint32_t)(from * FS), i1 = (uint32_t)(to * FS), i, n = i1 - i0, h[1000] = {0}, k, top = 0;
+    double mx = 1e-9, m = 0, t = 0;
+    for (i = i0 + 1; i < i1; i++) {
+        double d = fabs(a[i] - a[i - 1]);
+        m += d;
+        if (d > mx) mx = d;
+    }
+    for (i = i0 + 1; i < i1; i++)
+        h[(uint32_t)(fabs(a[i] - a[i - 1]) / mx * 999)]++;
+    for (k = 999; top < n / 100u; k--) top += h[k];
+    for (i = i0 + 1; i < i1; i++) {
+        double d = fabs(a[i] - a[i - 1]);
+        if ((uint32_t)(d / mx * 999) >= k) t += d;
+    }
+    return (t / top) / (m / n);
+}
+/* the spectrum's centroid, Hz, of a over [from, to) s (a DFT at 64 bins to 8 kHz) */
+static double b3_centroid(const double *a, double from, double to)
+{
+    uint32_t i0 = (uint32_t)(from * FS), i1 = (uint32_t)(to * FS), i, k;
+    double num = 0, den = 0;
+    for (k = 1; k <= 64u; k++) {
+        double f = k * 125.0, re = 0, im = 0, p;
+        for (i = i0; i < i1; i++) {
+            double w = 0.5 - 0.5 * cos(2 * M_PI * (i - i0) / (i1 - i0));
+            re += a[i] * w * cos(2 * M_PI * f * i / FS);
+            im += a[i] * w * sin(2 * M_PI * f * i / FS);
+        }
+        p = re * re + im * im;
+        num += f * p;
+        den += p;
+    }
+    return num / (den + 1e-30);
+}
+static void test_osc(void)
+{
+    static double c3[B3N], c4[B3N], c5[B3N], fu[B3N], cl[B3N], l0[B3N], l1[B3N];
+    const int16_t P_PL = EAR_X[8], P_FO = EAR_X[9];
+    const int16_t fup[1][2] = {{P_FO, 12}}, cld[1][2] = {{P_PL, 0}};
+    const int16_t x0[3][2] = {{P_E0 + 1, 40}, {P_E0 + 2, 12}, {EAR_X[8], 0}},
+                  x1[3][2] = {{P_E0 + 1, 40}, {P_E0 + 2, 12}, {EAR_X[8], 127}};
+    double p3, p4, p5, pu, k0, k1, cc4, ccu;
+    char what[160];
+    b3_note(ENGI_GRAIN, "OSC", 0, 0, 48, 1000, c3);
+    b3_note(ENGI_GRAIN, "OSC", 0, 0, 60, 1000, c4);
+    b3_note(ENGI_GRAIN, "OSC", 0, 0, 72, 1000, c5);
+    b3_note(ENGI_GRAIN, "OSC", fup, 1, 60, 1000, fu);
+    b3_note(ENGI_GRAIN, "OSC", cld, 1, 60, 1000, cl);
+    p3 = b3_period(c3, 0.2, 0.5, 40, 1500);
+    p4 = b3_period(c4, 0.2, 0.5, 40, 1500);
+    p5 = b3_period(c5, 0.2, 0.5, 40, 1500);
+    pu = b3_period(fu, 0.2, 0.5, 40, 1500);
+    snprintf(what, sizeof what, "GRAIN OSC: the key's pitch (C3 C4 C5: %.1f %.1f %.1f frames, C4 %.1f)", p3, p4, p5,
+             FS / 261.63);
+    check(what, fabs(p4 - FS / 261.63) < 3 && fabs(p3 / p4 - 2) < 0.06 && fabs(p4 / p5 - 2) < 0.06);
+    cc4 = b3_centroid(c4, 0.2, 0.5);
+    ccu = b3_centroid(fu, 0.2, 0.5);
+    snprintf(what, sizeof what, "GRAIN OSC: FORMANT +12 the colour up (%.0f -> %.0f Hz), the pitch kept (%.1f)", cc4, ccu, pu);
+    check(what, ccu > cc4 * 1.25 && fabs(pu - p4) < 3);
+    snprintf(what, sizeof what, "GRAIN OSC: PLAY CLOUD the cloud again (rms %.3f)", b2_lvl(cl, 0.2, 0.5));
+    check(what, b2_lvl(cl, 0.2, 0.5) > 0.003 && b2_lvl(c4, 0.2, 0.5) > 0.01);
+    {   /* (a sine recorded into slot 10: any jump the loop's) */
+        static int32_t buf[2 * CTL];
+        double *o[2] = {l0, l1};
+        uint32_t r, b, i, n;
+        for (r = 0; r < 2u; r++) {
+            tracks_init();
+            smp_init();
+            in_sine = 1;
+            rec_one(9, 0);
+            in_sine = 0;
+            preset(&trk[0], ENGI_SAMPLE, 1);
+            for (i = 0; i < 4u; i++)
+                trk[0].p[P_DIST + i] = 0;
+            for (i = 0; i < 3u; i++)
+                trk[0].p[(r ? x1 : x0)[i][0]] = (r ? x1 : x0)[i][1];
+            trk[0].p[P_E0] = 9;
+            trk[0].p[P_E4] = 0;
+            trk[0].p[P_E6] = 0;
+            trk[0].p[P_E7] = 0;
+            for (b = 0, n = 0; n < B3N; b++) {
+                if (b == 0)
+                    trk_note_on(&trk[0], 60, 110);
+                input_block(0);
+                mix_block(buf, CTL);
+                for (i = 0; i < CTL && n < B3N; i++, n++)
+                    o[r][n] = buf[2 * i] / 32768.0;
+            }
+            silence();
+        }
+    }
+    {   /* the worst second difference against the mean: a jump stands out of a sine's */
+        double *o[2] = {l0, l1}, w[2];
+        uint32_t r, i;
+        for (r = 0; r < 2u; r++) {
+            double mx = 0, m = 0;
+            for (i = (uint32_t)(0.15 * FS); i < B3N - 1u; i++) {
+                double d = fabs(o[r][i + 1] - 2 * o[r][i] + o[r][i - 1]);
+                m += d;
+                if (d > mx) mx = d;
+            }
+            w[r] = mx / (m / (B3N - 1u - (uint32_t)(0.15 * FS)));
+        }
+        k0 = w[0];
+        k1 = w[1];
+    }
+    snprintf(what, sizeof what, "SAMPLER LOOP: XFADE the loop's click gone (its worst step %.1fx the mean -> %.1fx)", k0, k1);
+    check(what, k0 > 20 && k1 < k0 / 8 && b2_lvl(l1, 0.15, 0.7) > b2_lvl(l0, 0.15, 0.7) * 0.6);
+}
+
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : 0;
@@ -833,6 +1000,7 @@ int main(int argc, char **argv)
     test_song();
     test_shape();
     test_shape2();
+    test_osc();
     test_ebank();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));

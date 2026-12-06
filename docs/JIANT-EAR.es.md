@@ -527,6 +527,55 @@ Sigue el plan de §0.4. Todo vale para el kit entero, se automatiza, se modula y
 - **Beta 3:** lo mismo en SAMPLER (tonal).
 - **Valores por pad:** hoy todo vale para el kit entero.
 
+## 0.7 Sacarle más a pocos samples, beta 3a: GRAIN OSC y XFADE en SAMPLER (2026-12-06)
+
+Con pocos samples en el equipo, la idea es que un mismo sample pueda dar sonidos muy distintos. Esta beta agrega
+dos herramientas para eso.
+
+### GRAIN: PLAY OSC (EDIT 5 "OSC": PLAY, FORMANT)
+
+En modo OSC, la nube de granos funciona como un oscilador:
+
+- **Altura:** arranca un grano en cada período de la nota tocada, con la fase exacta. La altura es siempre la de la
+  tecla, sin importar qué sample se use.
+- **SIZE:** cada grano dura de 1 a 6 períodos. Con 1 es un pulso con huecos y suena "buzz". Con 2 o más los granos se
+  superponen y suena liso.
+- **FORMANT:** la velocidad a la que cada grano lee el sample, en ±24 semitonos. Cambia el color (el formante) pero no
+  la altura.
+- **POS, TRAVEL, SPEED y REGION:** recorren el sample como si fuera un wavetable. Así un loop de batería, una voz o un
+  pad se vuelven un sinte afinado.
+- **SPRAY, DETUNE, REVERSE y SPREAD:** ensucian el sonido grano por grano.
+
+Presets nuevos:
+
+- **OSC:** un PAD congelado.
+- **SCANWAV:** recorre el PAD de ida y vuelta.
+- **VOXSYN:** mono, con FORMANT en +5.
+
+### SAMPLER: XFADE (EDIT 5 "LOOP")
+
+En MODE LOOP, el final del loop se funde con su comienzo (equal power), hasta la mitad de la región. Así cualquier
+pedazo de un sample loopea sin click:
+
+- **Primera vuelta:** suena desde START.
+- **Vueltas siguientes:** arrancan en START + el largo del fundido, porque esa parte ya sonó dentro del fundido.
+
+El default es 20 (≈ 8 % de la región).
+
+### Medido (tests/ear_test.c test_osc)
+
+- **Altura en OSC:** períodos de 337, 169 y 84 frames en C3, C4 y C5. El teórico de C4 es 168.6.
+- **FORMANT +12:** el centroide espectral sube de 495 a 2838 Hz y el período no cambia (169).
+- **XFADE:** con un seno grabado por la entrada y una región corta en LOOP, el peor salto (segunda diferencia sobre
+  la media) baja de 112× sin XFADE a 4.8× con XFADE 127.
+- **Presets:** los 10 de GRAIN y los 8 de SAMPLER suenan, no clipean y sus voces terminan.
+
+Sin parámetros nuevos de pista: PLAY, FORMANT y XFADE reusan slots de extras (EAR_X 8 y 9), igual que la beta 2.
+
+**Imagen:** 580300 B de 584336 (quedan 4036 B). La RAM no cambia (96556 B de 98304).
+
+**Sigue:** SHAPE/TEXTURE en SAMPLER y GRAIN, y GRAIN morph entre dos slots. Ambos necesitan que elijas qué alivianar.
+
 ## 1. La idea en una línea
 
 Un FM-1 que **escucha**: graba por la entrada USB que ya existe (IN+OUT desde la compu o el teléfono, o una

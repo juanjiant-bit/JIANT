@@ -4,6 +4,11 @@
  *
  * EDIT 1 SAMPLE  SLOT, START, LENGTH, MODE      EDIT 2 WARP  TUNE, FEEDBK, TONE, DESTROY
  * EDIT 3 KEYS    KEYS, SLICES, SPREAD, CHOKE    EDIT 4 REC   SRC, BARS, RATE, DO
+ * EDIT 5 LOOP    XFADE
+ *
+ * XFADE (LOOP, docs/JIANT-EAR.es.md 0.7): the loop's end crossfades into its start (up to half the region, equal
+ * gain), so any piece loops without a click: the first time round from START; after it, from START + the fade (what
+ * the fade already played), the end fading into the start's first frames each time round.
  *
  * MODE: ONE plays the region to its end (the key let go or not), GATE while held, LOOP and PING (back and forth) while
  * held, REV backwards to its start, SLICE: the region cut in SLICES, each key its slice (C4 the first). KEYS: PITCH the
@@ -15,13 +20,16 @@ static const char *const N_SMP_MODE[] = {"ONE", "GATE", "LOOP", "PING", "REV", "
 enum { SM_ONE, SM_GATE, SM_LOOP, SM_PING, SM_REV, SM_SLICE };
 static const char *const N_SMP_KEYS[] = {"PITCH", "FIXED", "SLOTS", 0};
 enum { SK_PITCH, SK_FIXED, SK_SLOTS };
-static const param_desc_t SAMPLE_X[8] = {
+static const param_desc_t SAMPLE_X[12] = {
     {"KEYS", F_ENUM, 0, 2, 0, N_SMP_KEYS},
     {"SLICES", F_INT, 2, 16, 8, 0},
     {"SPREAD", F_PCT, 0, 127, 0, 0},
     {"CHOKE", F_ENUM, 0, 1, 0, N_EAR_ONOFF},
     EAR_REC_PAGE,
+    {"XFADE", F_PCT, 0, 127, 20, 0},
+    EAR_X_NONE, EAR_X_NONE, EAR_X_NONE,
 };
+#define SX_XFADE 8u
 
 static const preset_t SAMPLE_PRESETS[] = {
     {.name = "KEYS", .e = {8, 0, 127, SM_GATE, 0, 0, 0, 0}, .env = {0, 64, 127, 40}, FX(0, 10, 16, 30), .mono = TAG(KEYS)},
@@ -96,7 +104,7 @@ static void sample_render(struct track *t, voice_t *v, int32_t *out, uint32_t n,
     ear_v_t *ev = EV(t, v);
     const smp_t *s = smp_get(ev->slot[0]);
     const int16_t *p = t->p;
-    uint32_t i, inc, keys, lo, hi, mode = ev->mode, off = ear_off();
+    uint32_t i, inc, keys, lo, hi, mode = ev->mode, off = ear_off(), xz, xr, xl;
     int32_t k, d, g = v->vel * 258, tune = clamp(p[P_E4], -24, 24);
     if (!s || ev->done || ev->hi > s->fr) {
         ev->done = 1;
@@ -109,14 +117,26 @@ static void sample_render(struct track *t, voice_t *v, int32_t *out, uint32_t n,
     d = clamp(p[P_E7], 0, 127);
     lo = (uint32_t)ev->lo << 16;
     hi = (uint32_t)ev->hi << 16;
+    {   /* XFADE (LOOP): xf frames at the end fade into the start's first xf; the loop from lo + xf after the first time */
+        uint32_t xf = mode == SM_LOOP ? (uint32_t)ear_x(t, SAMPLE_X, SX_XFADE) * ((uint32_t)ev->hi - ev->lo) / 254u : 0u;
+        xz = xf >= 16u ? hi - (xf << 16) : hi;
+        xr = xf >= 16u ? 0x7FFFFFFFu / xf : 0u;          /* (2^31 / xf: a frame's step of the fade, Q31) */
+        xl = xf >= 16u ? xf << 16 : 0u;
+    }
     for (i = 0; i < n; i++) {
         uint32_t pos = ev->pos[0], rem;
         int32_t x = srd_lerp(&ev->r[0], s, pos, 0);
+        if (pos >= xz && !ev->dir) {                    /* XFADE: the start under the end, equal gain */
+            uint32_t f = pos - xz, a = (uint32_t)(umul64(f, xr) >> 39);    /* (f / xl, 0 .. 256: a quarter of SINE) */
+            int32_t y = srd_lerp(&ev->r[1], s, lo + f, 0);
+            if (a > 256u) a = 256u;
+            x = mulq15(y, SINE[a]) + mulq15(x, SINE[256u - a]);   /* (sin, cos: equal power) */
+        }
         if (!ev->dir) {
             pos += inc;
             if (pos >= hi) {
                 if (mode == SM_LOOP)
-                    pos = lo + (pos - hi) % (hi - lo);
+                    pos = lo + xl + (pos - hi) % (hi - lo - xl);
                 else if (mode == SM_PING) {
                     pos = hi - 65536u - (pos - hi) % (hi - lo);
                     ev->dir = 1;
@@ -180,7 +200,7 @@ static uint32_t sample_post(struct track *t, int32_t *out, uint32_t n)
 
 static const engine_t ENG_SAMPLE = {
     .name = "SAMPLER",
-    .page_title = {"SAMPLE", "WARP", "KEYS", "REC"},
+    .page_title = {"SAMPLE", "WARP", "KEYS", "REC", "LOOP"},
     .edit = {
         {"SLOT", F_ENUM, 0, 15, 8, N_EAR_SLOT},
         {"START", F_PCT, 0, 127, 0, 0},
@@ -192,6 +212,7 @@ static const engine_t ENG_SAMPLE = {
         {"DESTROY", F_PCT, 0, 127, 0, 0},
     },
     .xd = SAMPLE_X,
+    .nx = 12,
     .presets = SAMPLE_PRESETS,
     .npresets = sizeof SAMPLE_PRESETS / sizeof SAMPLE_PRESETS[0],
     .knob = {P_E0, P_E1, P_E2, P_E6},
