@@ -19,9 +19,11 @@ export const PALETTES = {
   cyan: ["#081a44", "#163a86", "#4f7cc0", "#b6d2ee", "#f4f9ff"],          // cyanotype
   field: ["#0a0a07", "#2e2c18", "#7c6a30", "#d6bf62", "#fff6d2"],         // a microscope's dark field
   scan: ["#03070a", "#0c2a30", "#277470", "#86dcc4", "#effff8"],          // a laser scan
+  byte: ["#000000", "#2a0a14", "#7a1424", "#e8361c", "#ff8a1a", "#ffd25a", "#fff1d0"],   // JIANT BYTE's screen: black, embers, orange, a white core
+  bytev: ["#000000", "#140a2e", "#4a2a8a", "#a77bff", "#ff7a1a", "#ffe8c0"],             // with its violet
   heat: ["#000000", "#1c0638", "#5a0f6e", "#a8205a", "#e0482c", "#f79a1e", "#ffe066", "#ffffff"],   // thermal: black to white through the iron glow
 };
-const SCENES = [["forest", "forest"], ["night", "night"], ["forest", "moss"], ["forest", "bone"], ["night", "ink"], ["forest", "heat"], ["night", "heat"], ["cave", "heat"], ["corridor", "bone"], ["corridor", "ink"], ["cave", "moss"], ["cave", "forest"], ["lines", "night"], ["lines", "ink"], ["cloud", "scan"], ["cloud", "heat"], ["micro", "field"], ["micro", "cyan"], ["trails", "heat"], ["trails", "ink"], ["block", "ink"], ["block", "cyan"]];
+const SCENES = [["forest", "forest"], ["night", "night"], ["forest", "moss"], ["forest", "bone"], ["night", "ink"], ["forest", "heat"], ["night", "heat"], ["cave", "heat"], ["corridor", "bone"], ["corridor", "ink"], ["cave", "moss"], ["cave", "forest"], ["lines", "night"], ["lines", "ink"], ["cloud", "scan"], ["cloud", "heat"], ["micro", "field"], ["micro", "cyan"], ["trails", "heat"], ["trails", "ink"], ["block", "ink"], ["block", "cyan"], ["radar", "byte"], ["tunnel", "byte"], ["tunnel", "bytev"], ["life", "byte"], ["life", "bytev"], ["scope", "byte"], ["orbit", "bytev"], ["orbit", "byte"]];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - 0.5);
 const hex = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 const rnd = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -47,7 +49,8 @@ export class Eyes {
     this.flies = Array.from({ length: 46 }, () => ({ x: r() * LW * 2, y: LH * (0.15 + r() * 0.7), z: 0.3 + r() * 2.6, vx: (r() - 0.5) * 0.3, vy: (r() - 0.5) * 0.1, vz: (r() - 0.5) * 0.01, ph: r() * 6.28, rate: 0.4 + r() * 1.4, glow: 0 }));
   }
   ground(x) {
-    if (this.scene === "micro" || this.scene === "trails") return LH * 0.94;
+    if (["micro", "trails", "radar", "tunnel", "scope", "orbit"].includes(this.scene)) return LH * 0.94;
+    if (this.scene === "life") return LH * 0.9;
     if (this.scene === "block") return LH * 0.9;
     if (this.scene === "cloud") return LH * 0.82 + Math.sin(x * 0.01) * 3;
     if (this.scene === "corridor") return LH * 0.88;
@@ -121,7 +124,7 @@ export class Eyes {
     this.step(dt);
     this.bob = Math.sin(this.t * 0.45) * 3 + Math.sin(this.t * 0.17) * 2;   // the eye breathing: near things move more
     const g = this.g, lvl = Math.max(...this.lv), night = this.scene === "night", n = this.P.length;
-    if (["corridor", "cave", "lines", "cloud", "micro", "trails", "block"].includes(this.scene)) this.backdrop(g, lvl, n); else {
+    if (["corridor", "cave", "lines", "cloud", "micro", "trails", "block", "radar", "tunnel", "life", "scope", "orbit"].includes(this.scene)) this.backdrop(g, lvl, n); else {
     // the sky: the light behind the layers (lighter where it comes from), a little more with the music
     const sky = g.createLinearGradient(0, 0, 0, LH);
     if (night) { sky.addColorStop(0, this.mix(0)); sky.addColorStop(1, this.mix(0.04 + lvl * 0.08)); }
@@ -179,7 +182,7 @@ export class Eyes {
     const pts = this.pts, cx = this.c.x, cy = this.c.y, sp = Math.min(1, Math.hypot(this.c.x - this.c.px, this.c.y - this.c.py) / 4);
     /* the being: in the dark a pale wisp with a halo that breathes, against the light a small dark shape with one pale
        point; never a face */
-    const glow = ["night", "lines", "trails", "block"].includes(this.scene), shape = () => { g.beginPath(); for (let i = 0; i <= this.N; i++) { const a = pts[i % this.N], b = pts[(i + 1) % this.N], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; i ? g.quadraticCurveTo(a.x, a.y, mx, my) : g.moveTo(mx, my); } };
+    const glow = ["night", "lines", "trails", "block", "radar", "tunnel", "life", "scope", "orbit"].includes(this.scene), shape = () => { g.beginPath(); for (let i = 0; i <= this.N; i++) { const a = pts[i % this.N], b = pts[(i + 1) % this.N], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; i ? g.quadraticCurveTo(a.x, a.y, mx, my) : g.moveTo(mx, my); } };
     if (this.scene === "cloud") {                                  // a cloud of points, like the scan around it
       for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * this.R; g.fillStyle = this.col(n - 1 - (i % 2)); g.fillRect(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr), 1, 1); }
     } else if (this.scene === "micro") {                           // a cell: a bright rim, a darker grain inside, cilia beating
@@ -245,6 +248,11 @@ export class Eyes {
     if (this.scene === "micro") return this.drawMicro(g, lvl, n);
     if (this.scene === "trails") return this.drawTrails(g, lvl, n);
     if (this.scene === "block") return this.drawBlock(g, lvl, n);
+    if (this.scene === "radar") return this.drawRadar(g, lvl, n);
+    if (this.scene === "tunnel") return this.drawTunnel(g, lvl, n);
+    if (this.scene === "life") return this.drawLife(g, lvl, n);
+    if (this.scene === "scope") return this.drawScope(g, lvl, n);
+    if (this.scene === "orbit") return this.drawOrbit(g, lvl, n);
     if (this.scene === "lines") {                                    // ridges back to front, each hiding what is behind it
       g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
       g.strokeStyle = this.col(n - 1); g.lineWidth = 1;
@@ -388,6 +396,79 @@ export class Eyes {
       line((t2) => P(u0 + (u1 - u0) * t2, v0 + (v1 - v0) * t2, -hgt + Math.sin((u0 + (u1 - u0) * t2) * 3 + (v0 + (v1 - v0) * t2) * 2) * 1.5));
       for (const [u, v] of [[u0, v0], [u1, v1]]) { const [x, y] = P(u, v, H(u, v)), [x2, y2] = P(u, v, -hgt); g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); }
     }
+  }
+  /* ---- JIANT BYTE's own screens, in depth: RADAR, TUNNEL, LIFE, the formula SCOPE and ORBIT, in its embers palette */
+  hud(g, n) {                                                       // the frame BYTE draws: corner brackets, a header line, ticks
+    g.fillStyle = this.col(n - 3);
+    for (const [x, y, dx, dy] of [[4, 4, 1, 1], [LW - 5, 4, -1, 1], [4, LH - 5, 1, -1], [LW - 5, LH - 5, -1, -1]]) { g.fillRect(x, y, 10 * dx || 1, 1); g.fillRect(x, y, 1, 10 * dy || 1); if (dx < 0) g.fillRect(x - 9, y, 10, 1); if (dy < 0) g.fillRect(x, y - 9, 1, 10); }
+    for (let x = 20; x < LW - 20; x += 8) g.fillRect(x, 8, 1, x % 32 === 20 ? 3 : 1);
+    const lv = this.lv; for (let i = 0; i < 6; i++) { g.fillStyle = this.col(Math.min(n - 1, 2 + Math.round(lv[i] * (n - 3)))); g.fillRect(LW - 46 + i * 6, LH - 10 - Math.round(lv[i] * 14), 4, Math.max(1, Math.round(lv[i] * 14))); }   // the six tracks' levels
+  }
+  drawRadar(g, lvl, n) {                                             // a radar seen from low: its rings an ellipse in perspective, the sweep, blips on the hits
+    g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
+    const cx = LW / 2, cy = LH * 0.58 + this.bob * 0.4, ang = this.t * (0.9 + lvl * 1.5);
+    this.blips = (this.blips || []).filter((b) => (b.life -= 0.01) > 0); if (this.flash > 0.95 || Math.random() < this.lv[3] * 0.05) this.blips.push({ a: ang, r: 0.2 + Math.random() * 0.8, life: 1 });
+    for (let k = 1; k <= 7; k++) { const R = k / 7; g.strokeStyle = this.mix(0.15 + R * 0.25); g.lineWidth = 1; g.beginPath(); g.ellipse(cx, cy, R * LW * 0.46, R * LH * 0.24, 0, 0, Math.PI * 2); g.stroke(); }
+    for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283; g.strokeStyle = this.mix(0.15); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * LW * 0.46, cy + Math.sin(a) * LH * 0.24); g.stroke(); }
+    for (let w = 0; w < 26; w++) { const a = ang - w * 0.03; g.strokeStyle = this.mix(Math.max(0, 0.85 - w * 0.03)); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * LW * 0.46, cy + Math.sin(a) * LH * 0.24); g.stroke(); }   // the sweep and its afterglow
+    for (const b of this.blips) { const x = cx + Math.cos(b.a) * b.r * LW * 0.46, y = cy + Math.sin(b.a) * b.r * LH * 0.24, h = (1 - b.r) * 24 + 4; g.fillStyle = this.mix(0.4 + b.life * 0.6); g.fillRect(Math.round(x), Math.round(y - h * b.life), 1, Math.round(h * b.life)); g.fillRect(Math.round(x) - 1, Math.round(y), 3, 1); }   // a blip rises off the plane
+    this.hud(g, n);
+  }
+  drawTunnel(g, lvl, n) {                                            // BYTE's tunnel: rings rushing at the eye, turning with the levels, the near ones hot
+    g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
+    const cx = LW / 2 + Math.sin(this.t * 0.5) * 18, cy = LH / 2 + Math.cos(this.t * 0.37) * 10 + this.bob, spd = 0.25 + lvl * 0.9 + this.flash * 0.6;
+    this.tz = ((this.tz || 0) + spd * 0.016) % 1;
+    for (let k = 24; k >= 1; k--) {
+      const z = k - this.tz * 1, s = 1 / (z * 0.18 + 0.05), sides = 6 + (k % 3 === 0 ? 2 : 0), rot = this.t * 0.3 + k * 0.08 * (1 + this.lv[1]);
+      const R = Math.min(LW, 18 * s), heat2 = Math.min(1, 0.08 + 1.6 / z);
+      g.strokeStyle = this.mix(heat2); g.lineWidth = z < 3 ? 2 : 1; g.beginPath();
+      for (let i = 0; i <= sides; i++) { const a = rot + i / sides * 6.283; const x = cx + Math.cos(a) * R * 1.4, y = cy + Math.sin(a) * R; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.stroke();
+      if (k % 2 === 0) for (let i = 0; i < sides; i++) { const a = rot + i / sides * 6.283; g.fillStyle = this.mix(Math.min(1, heat2 + 0.2)); g.fillRect(Math.round(cx + Math.cos(a) * R * 1.4), Math.round(cy + Math.sin(a) * R), 1, 1); }
+    }
+    g.fillStyle = this.col(n - 1); g.fillRect(Math.round(cx) - 1, Math.round(cy) - 1, 2, 2);   // the vanishing point, white hot
+    this.hud(g, n);
+  }
+  drawLife(g, lvl, n) {                                              // LIFE on a floor in perspective: cells born on the hits, their heat their age
+    const W2 = 48, H2 = 30;
+    if (!this.lifeG) { this.lifeG = new Float32Array(W2 * H2); for (let i = 0; i < W2 * H2; i++) this.lifeG[i] = Math.random() < 0.25 ? 1 : 0; this.lifeAt = 0; }
+    const G = this.lifeG;
+    if (this.t - this.lifeAt > 0.18 - lvl * 0.08) {                  // a generation each step of the music's pace
+      this.lifeAt = this.t; const nx = new Float32Array(W2 * H2);
+      for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) { let c = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) c += G[((y + dy + H2) % H2) * W2 + (x + dx + W2) % W2] > 0.5 ? 1 : 0; const al = G[y * W2 + x] > 0.5; nx[y * W2 + x] = (al && (c === 2 || c === 3)) || (!al && c === 3) ? (al ? Math.min(1, G[y * W2 + x] + 0.1) : 0.6) : G[y * W2 + x] * 0.5; }
+      if (this.flash > 0.9) { const cx0 = (Math.random() * W2) | 0, cy0 = (Math.random() * H2) | 0; for (const [dx, dy] of [[0, 0], [1, 0], [2, 0], [2, -1], [1, -2]]) nx[((cy0 + dy + H2) % H2) * W2 + (cx0 + dx) % W2] = 1; }   // a kick seeds a glider
+      this.lifeG = nx;
+    }
+    g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
+    const hz = LH * 0.18 + this.bob * 0.3, rowY = (y) => hz + Math.pow(y / H2, 1.6) * (LH - hz - 4), Lg = this.lifeG;
+    for (let y = 0; y < H2; y++) {
+      const y0 = rowY(y), y1 = rowY(y + 1), sc = (y + 1) / H2, w = LW * (0.35 + sc * 0.8), x0 = LW / 2 - w / 2;
+      for (let x = 0; x < W2; x++) { const v = Lg[y * W2 + x]; if (v < 0.08) continue; g.fillStyle = this.mix(Math.min(1, v * (0.35 + sc * 0.65))); g.fillRect(Math.round(x0 + x / W2 * w), Math.round(y0), Math.max(1, Math.round(w / W2) - 1), Math.max(1, Math.round(y1 - y0) - 1)); }
+    }
+    this.hud(g, n);
+  }
+  drawScope(g, lvl, n) {                                             // the formula's oscilloscope: bytebeats drawn as traces receding into the dark
+    g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
+    const F = [(t) => t * (t >> 5 | t >> 8), (t) => t * ((t >> 9 | t >> 13) & 25 & t >> 6), (t) => (t * 5 & t >> 7) | (t * 3 & t >> 10), (t) => t * (t >> 11 & t >> 8 & 123 & t >> 3)];
+    const f = F[Math.floor(this.t / 6) % F.length], T = Math.floor(this.t * 8000);
+    for (let k = 11; k >= 0; k--) {
+      const z = 1.5 + k * 0.45, y0 = LH * 0.42 + (k - 2) * 6 / z * 3 + this.bob / z, amp = (LH * 0.32) / z, w = LW / z * 1.3, x0 = LW / 2 - w / 2, t0 = T - k * 900;
+      g.strokeStyle = this.mix(Math.min(1, 1.3 / z + lvl * 0.2)); g.lineWidth = k === 0 ? 2 : 1; g.beginPath();
+      for (let i = 0; i <= 120; i++) { const v = ((f(t0 + i * 4) & 255) / 255 - 0.5) * amp; const x = x0 + i / 120 * w, y = y0 - v; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.stroke();
+    }
+    this.hud(g, n);
+  }
+  drawOrbit(g, lvl, n) {                                             // ORBIT: bodies on tilted ellipses around a core, sorted by depth, near ones big and hot
+    g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
+    if (!this.orb) { const r = rnd(5150); this.orb = Array.from({ length: 70 }, () => ({ R: 20 + r() * 110, a: r() * 6.283, sp: (0.2 + r() * 0.8) * (r() < 0.5 ? 1 : -1), tilt: (r() - 0.5) * 1.2, band: (r() * 6) | 0 })); }
+    const cx = LW / 2, cy = LH / 2 + this.bob, P = [];
+    for (const o of this.orb) { o.a += o.sp * 0.01 * (1 + this.lv[o.band] * 3); const x = Math.cos(o.a) * o.R, z = Math.sin(o.a) * o.R, y = z * Math.sin(o.tilt) * 0.9 + x * Math.sin(o.tilt) * 0.35, d = 1 + z / 160; P.push({ x: cx + x / d, y: cy + y * 0.6 / d, d, o }); }
+    g.strokeStyle = this.mix(0.12); for (const R of [40, 80, 120]) { g.beginPath(); g.ellipse(cx, cy, R, R * 0.22, 0, 0, Math.PI * 2); g.stroke(); }
+    P.sort((a, b) => b.d - a.d);
+    for (const p of P) { if (p.d < 1.02 && p.d > 0.98) continue; const near = Math.max(0, 1.4 - p.d), s = near > 0.55 ? 3 : near > 0.3 ? 2 : 1; g.fillStyle = this.mix(Math.min(1, 0.2 + near * 0.7 + this.lv[p.o.band] * 0.3)); g.fillRect(Math.round(p.x), Math.round(p.y), s, s); }
+    const cr = 6 + this.lv[0] * 6 + this.flash * 4, cg = g.createRadialGradient(cx, cy, 0, cx, cy, cr * 2.5); cg.addColorStop(0, this.mix(1)); cg.addColorStop(0.4, this.mix(0.7)); cg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = cg; g.fillRect(cx - cr * 2.5, cy - cr * 2.5, cr * 5, cr * 5);
+    this.hud(g, n);
   }
   /* every pixel to the palette, an ordered (Bayer 4 x 4) dither between its steps: few colours, gradients as texture */
   quantize() {
