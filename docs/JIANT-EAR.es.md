@@ -957,6 +957,6 @@ página.
 - Perillas: STYLE (BOOM HOUSE TECHNO BREAK DUB AFRO), DENS, SWING (queda en el SWING de cada pista), SEED. Girar una
   vuelve a tirar con lo nuevo (misma semilla: misma tirada).
 - OCT+ otra tirada (semilla nueva); OCT- deshace: vuelve a lo que había antes de empezar a tirar (los cambios
-  seguidos, con menos de 2 s entre sí, son un solo gesto). El maqueta decía PLAY/REC; se usó OCT+/OCT- porque
+  seguidos, con menos de 2 s entre sí, son un solo gesto). La maqueta decía PLAY/REC; se usó OCT+/OCT- porque
   PLAY y REC ya hacen andar y grabar en todas las páginas.
 - No se puede tirar mientras suena una song (lo avisa). Código: firmware/src/ui_gen.c; 2.4 KB de flash más.
