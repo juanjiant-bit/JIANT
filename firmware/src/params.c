@@ -1051,8 +1051,12 @@ static const page_t PAGES[] = {
     /* (JIANT EAR) EDIT 3 and EDIT 4: an engine's extras (engine_t.xd; titled by engine_t.page_title[2], [3]) */
     {"EDIT 3", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN1, P_LN2, P_LN3, P_LN4}},
     {"EDIT 4", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN5, P_LN6, P_WRDEP, P_WDUST}},
-    {"EDIT 5", FAM_EDIT, SC_TRACK, GR_NONE, {P_MORPH, P_DXIMG, P_LN7, 0xFF}},   /* (EAR, shaping beta 1) SHAPE: STRETCH
-                                                         * SHIFT TRANS (engine_t.nx 11; MORE's P_MORPH page: GR_MORPH) */
+    {"EDIT 5", FAM_EDIT, SC_TRACK, GR_NONE, {P_MORPH, P_DXIMG, P_LN7, P_DRIFT}},   /* (EAR, shaping beta 1) SHAPE: STRETCH
+                                                         * SHIFT TRANS, (beta 2) T.SRC (engine_t.nx; MORE's P_MORPH page: GR_MORPH) */
+    {"EDIT 6", FAM_EDIT, SC_TRACK, GR_NONE, {P_ED_PIT, P_ED_SHP, P_ELOOP, P_ED_FLT}},   /* (EAR, shaping beta 2) TEXTURE:
+                                                         * CONTRAST DENSITY VARIA in ENV DEST's PITCH SHAPE LOOP (nothing on
+                                                         * DRUM-S: its own envelope, ear.c EAR_X), its FILTER (the kit's ENV on
+                                                         * the part's filter) the fourth; ENV DEST gone on DRUM-S (ui.c) */
 };
 #define SPLIT_PAGE(pg) ((uint32_t)((pg)->graph - GR_SPLIT) < 2u)
 #define FIT_PAGE(pg) ((pg)->graph == GR_STEPS && (pg)->id[1] == 0xFFu)   /* RHYTHM (BAR: KNOB 2 LEN) */
@@ -1067,6 +1071,8 @@ static const char *eng_page_title(const engine_t *e, const page_t *pg)
         return e->page_title[pg->id[0] == P_LN1 ? 2 : 3];
     if (pg->fam == FAM_EDIT && pg->id[0] == P_MORPH && pg->graph == GR_NONE && ear_nx(e) > 8u)
         return e->page_title[4];
+    if (pg->fam == FAM_EDIT && pg->id[0] == P_ED_PIT && ear_nx(e) > 12u)
+        return e->page_title[5];
     return 0;
 }
 static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..3) KNOB 2..4 edit */

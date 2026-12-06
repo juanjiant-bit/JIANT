@@ -9,14 +9,24 @@
  *
  * EDIT 1 KIT    KIT, TUNE, DECAY, TONE          EDIT 2 MORPH  MORPH, BLEND, DRIVE, FEEDBK
  * EDIT 3 KIT 2  SPREAD, CHOKE, DESTROY, TARGET  EDIT 4 REC    SRC, BARS, RATE, DO
- * EDIT 5 SHAPE  STRETCH, SHIFT, TRANS
+ * EDIT 5 SHAPE  STRETCH, SHIFT, TRANS, T.SRC   EDIT 6 TEXTURE  CONTRAST, DENSITY, VARIA
  *
  * SHAPE (the shaping's beta 1, docs/JIANT-EAR.es.md 0.4): the hit's first 10 ms (its transient) as recorded, then its
  * body in grains: STRETCH its time (x 0.25 .. x 4) and SHIFT its pitch (+-24 semitones) apart, TUNE both as before;
- * TRANS the transient over the body (the body down to x 0.25) or under it (the hit swells in). Both 0: the samples read as before, nothing more */
+ * TRANS the transient over the body (the body down to x 0.25) or under it (the hit swells in). Both 0: the samples read as before, nothing more.
+ *
+ * (beta 2, docs/JIANT-EAR.es.md 0.6) T.SRC: the first 10 ms from another slot, fading into the hit's own body (a kick's
+ * click on a pad). BLEND SPEC: MORPH takes B band by band, the lows first (200 Hz, 1 kHz, 5 kHz apart: at 25 % B's
+ * lows under A's top, at 100 % B). CONTRAST: up, the quiet parts of each hit down (to the level cubed: tighter,
+ * gated); down, they come up (up to x 8, never over the hit's loudest: the tail held). DENSITY: the grains' length (up: 512 .. 128 frames, a dense
+ * cloud; down: 2048, smeared) and the grains on with a scatter even with STRETCH and SHIFT at 0. VARIA: each hit its
+ * own pitch (+- 1 semitone) and level (down to -6 dB), the grains scattered; up, anew every hit; down, the same on
+ * each step every time round (the step, the lane, the part: a fixed variation) */
 static const char *const N_DS_KIT[] = {"A 1-8", "B 9-16", 0};
-static const char *const N_DS_BLEND[] = {"XFADE", "LAYER", "RING", "VEL", 0};
-enum { DB_XFADE, DB_LAYER, DB_RING, DB_VEL };
+static const char *const N_DS_BLEND[] = {"XFADE", "LAYER", "RING", "VEL", "SPEC", 0};
+enum { DB_XFADE, DB_LAYER, DB_RING, DB_VEL, DB_SPEC };
+static const char *const N_DS_TSRC[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
+                                        "14", "15", "16", 0};
 static const param_desc_t DRUMS_X[EAR_NX] = {
     {"SPREAD", F_PCT, 0, 127, 64, 0},
     {"CHOKE", F_ENUM, 0, 1, 1, N_EAR_ONOFF},
@@ -26,6 +36,10 @@ static const param_desc_t DRUMS_X[EAR_NX] = {
     {"STRETCH", F_BIPCT, -64, 63, 0, 0},
     {"SHIFT", F_SEMI, -24, 24, 0, 0},
     {"TRANS", F_BIPCT, -64, 63, 0, 0},
+    {"T.SRC", F_ENUM, 0, 16, 0, N_DS_TSRC},
+    {"CONTRAST", F_BIPCT, -64, 63, 0, 0},
+    {"DENSITY", F_BIPCT, -64, 63, 0, 0},
+    {"VARIA", F_BIPCT, -64, 63, 0, 0},
 };
 static const int8_t DS_PAN[DV_NLANE] = {0, 4, -18, 26, 34, -30, -22, 40};   /* the kit's places, at SPREAD 100 % */
 
@@ -74,6 +88,23 @@ static void drums_note_on(struct track *t, voice_t *v)
     ev->hold = 0;
     ev->hcnt = 0;
     ev->dir = (uint8_t)(st + 64);                       /* (the lane's semitones, kept for the render) */
+    ev->tsl = (uint8_t)ear_x(t, DRUMS_X, EX_TSRC);
+    ev->cg = 4096;
+    ev->vg = 32767;
+    {   /* VARIA: this hit's pitch and level; down, from the step, the lane and the part alone (each time round the same) */
+        int32_t va = ear_x(t, DRUMS_X, EX_VARIA), a = va < 0 ? -va : va;
+        uint32_t ti = (uint32_t)(t - trk) % NTRK, r;
+        if (a) {
+            if (va > 0)
+                r = ear_rand(ti);
+            else {
+                r = (ti * 0x9E3779B9u) ^ (l * 0x85EBCA6Bu) ^ ((uint32_t)t->seq_idx * 0xC2B2AE35u) ^ 0x27D4EB2Fu;
+                r ^= r >> 15; r *= 0x2C1B3C6Du; r ^= r >> 12; r *= 0x297A2D39u; r ^= r >> 15;
+            }
+            ev->vst = (int16_t)((((int32_t)(r & 511u) - 256) * a) >> 10);   /* (+- 16: a semitone at 64) */
+            ev->vg = (uint16_t)(32767 - ((int32_t)((r >> 9) & 1023u) * a >> 2));   /* (down to x 0.5) */
+        }
+    }
     ear_last_note[(uint32_t)(t - trk) % NTRK] = v->note;
     if (l == DV_HATC && ear_x(t, DRUMS_X, 1)) {         /* CHOKE: the open hat stops (fast, no click) */
         uint32_t k;
@@ -107,11 +138,15 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
     ear_v_t *ev = EV(t, v);
     const int16_t *p = t->p;
     const smp_t *a = smp_get(ev->slot[0]), *b = smp_get(ev->slot[1]);
-    uint32_t i, ia, ib, ha, hb, blend = (uint32_t)clamp(p[P_E5], 0, 3), off = ear_off();
+    uint32_t i, ia, ib, ha, hb, blend = (uint32_t)clamp(p[P_E5], 0, 4), off = ear_off();
     uint32_t sr, st, ra = 0, rb = 0, tra = 0, trb = 0, shape;
-    int32_t st16 = ((int32_t)ev->dir - 64 + clamp(p[P_E1], -24, 24)) * 16 + m->pitch16 - v->note * 16;
+    int32_t st16 = ((int32_t)ev->dir - 64 + clamp(p[P_E1], -24, 24)) * 16 + m->pitch16 - v->note * 16 + ev->vst;
     int32_t mo = clamp(p[P_E4], 0, 127) * 258, k, d, drv = clamp(p[P_E6], 0, 127), g = v->vel * 258, dec, e = ev->env;
     int32_t de = 0, tr = ear_x(t, DRUMS_X, EX_TRANS);
+    int32_t ct = ear_x(t, DRUMS_X, EX_CONTR), dn = ear_x(t, DRUMS_X, EX_DENS), va = ear_x(t, DRUMS_X, EX_VARIA);
+    int32_t cg = ev->cg, cgd = 0, sw[4] = {0, 0, 0, 0};
+    uint32_t gl = 1024u, gk = 64u, spray = 0, it = 0;
+    const smp_t *ts = ev->tsl && ev->age < EAR_ATT ? smp_get((uint32_t)ev->tsl - 1u) : 0;
     if (ev->done)
         return;
     if (blend == DB_VEL)                                /* (VEL: the velocity picks, MORPH how far it goes) */
@@ -128,9 +163,14 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
     ib = b && b->fr ? ear_rate_st(b, st16) : 0u;
     ha = a ? (uint32_t)a->fr << 16 : 0u;
     hb = b ? (uint32_t)b->fr << 16 : 0u;
-    {   /* SHAPE: the grains' read rate (TUNE x SHIFT) and the time's (TUNE / STRETCH), once a block */
+    {   /* SHAPE: the grains' read rate (TUNE x SHIFT) and the time's (TUNE / STRETCH), once a block; DENSITY their
+         * length (a power of two: the two triangles still 1 together) and, with VARIA, their scatter */
         int32_t sh = ear_x(t, DRUMS_X, EX_SHIFT), sx = ear_x(t, DRUMS_X, EX_STRETCH);
-        shape = sh || sx;
+        uint32_t ad = (uint32_t)(dn < 0 ? -dn : dn), av = (uint32_t)(va < 0 ? -va : va);
+        shape = sh || sx || dn;
+        gl = dn >= 48 ? 128u : dn >= 24 ? 256u : dn >= 6 ? 512u : dn > -24 ? 1024u : 2048u;
+        gk = 65536u / gl;
+        spray = (ad > av * 2u ? ad / 2u : av) * gl / 64u;   /* (frames: up to the grain's length) */
         if (shape) {
             sr = ear_ratio(sh * 16);
             st = ear_ratio(sx * -6);                    /* (x 4 longer at 63 .. x 4 shorter at -64) */
@@ -154,6 +194,29 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
     }
     k = ear_tone_k(clamp(p[P_E3], -64, 63) + 64);
     d = ear_x(t, DRUMS_X, 2);
+    if (ct) {   /* CONTRAST: the gain from the hit's level against its loudest, ramped across the block */
+        uint32_t cf = (uint32_t)ev->cf > 65535u ? 65535u : (uint32_t)ev->cf;
+        int32_t r = ev->cm > 0 ? (int32_t)((cf << 15) / (uint32_t)ev->cm) : 32768, gq;
+        r = r > 32768 ? 32768 : r;
+        if (ct > 0)                                     /* (63: the level cubed, the quiet parts gone) */
+            gq = (r * (32768 - ct * (32768 - r) / 63)) >> 15;
+        else {                                          /* (-64: up to x 8, never over the hit's loudest) */
+            gq = 32768 + -ct * (32768 - r) * 7 / 64;
+            if (r > 4096 && gq > (int32_t)(0x40000000u / (uint32_t)r))
+                gq = (int32_t)(0x40000000u / (uint32_t)r);
+        }
+        cgd = ((gq >> 3) - cg) / (int32_t)n;
+    } else
+        cg = 4096;
+    if (blend == DB_SPEC) {   /* SPEC: each band's share of B, the lows first */
+        uint32_t b;
+        for (b = 0; b < 4u; b++)
+            sw[b] = clamp(mo * 4 - (int32_t)b * 32768, 0, 32767);
+    }
+    if (ts && ts->fr)                                   /* T.SRC: its rate as the hit's */
+        it = ear_rate_st(ts, st16);
+    else
+        ts = 0;
     for (i = 0; i < n; i++) {
         int32_t xa = 0, xb = 0, x, w0 = 0;
         uint32_t gr = ev->gon;
@@ -161,36 +224,59 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
                                                          * peak (no seam), the second from nothing */
             ev->gp[0][0] = ev->gp[0][1] = ev->pos[0];
             ev->gp[1][0] = ev->gp[1][1] = ev->pos[1];
-            ev->gph = EAR_G / 2u;
+            memset(ev->g, 0, sizeof ev->g);             /* (g[0]: T.SRC's until now) */
+            ev->gph = (uint16_t)(gl / 2u);
             ev->gon = 1;
             gr = 1;
         }
         if (gr) {
             uint32_t ph = ev->gph;
-            w0 = (int32_t)(ph < EAR_G / 2u ? ph : EAR_G - ph) << 6;   /* (the two triangles: always 1 together) */
+            if (ph >= gl)                               /* (DENSITY shortened them: this one ends) */
+                ph = ev->gph = 0;
+            w0 = (int32_t)((ph < gl / 2u ? ph : gl - ph) * gk);   /* (the two triangles: always 1 together) */
         }
         if (mo < 32767 && ev->pos[0] < ha)
             xa = ds_read(ev, 0, a, ia, gr, ra, tra, w0);
         if (mo && ev->pos[1] < hb)
             xb = ds_read(ev, 1, b, ib, gr, rb, trb, w0);
-        if (gr) {                                       /* a grain at its end begins again where the time is */
-            uint32_t ph = (ev->gph + 1u) & (EAR_G - 1u);
-            ev->gph = (uint16_t)ph;
-            if (!ph) {
-                ev->gp[0][0] = ev->pos[0];
-                ev->gp[1][0] = ev->pos[1];
-            } else if (ph == EAR_G / 2u) {
-                ev->gp[0][1] = ev->pos[0];
-                ev->gp[1][1] = ev->pos[1];
+        if (gr) {                                       /* a grain at its end begins again where the time is (VARIA,
+                                                         * DENSITY: up to `spray` frames before it) */
+            uint32_t ph = ev->gph + 1u, j = ph >= gl ? 0u : ph == gl / 2u ? 1u : 2u;
+            ev->gph = (uint16_t)(ph >= gl ? 0u : ph);
+            if (j < 2u) {
+                uint32_t o = spray ? (ear_rand((uint32_t)(t - trk) % NTRK) % (spray + 1u)) << 16 : 0u;
+                ev->gp[0][j] = ev->pos[0] - (o < ev->pos[0] ? o : ev->pos[0]);
+                ev->gp[1][j] = ev->pos[1] - (o < ev->pos[1] ? o : ev->pos[1]);
             }
         }
-        if (ev->age < 0xFFFFu)
-            ev->age++;
         switch (blend) {
         case DB_LAYER: x = xa + mulq15(xb, mo); break;
         case DB_RING: x = xa + mulq15(mulq15(xa, xb) * 2 - xa, mo); break;
+        case DB_SPEC: {                                 /* B - A in four bands, each its share */
+            int32_t df = xb - xa, *s = ev->xs;
+            s[0] += ((df - s[0]) * 922) >> 15;          /* (200 Hz, 1 kHz, 5 kHz at 44.1k: 1 - e^(-2 pi f / FS), Q15) */
+            s[1] += ((df - s[1]) * 4349) >> 15;
+            s[2] += ((df - s[2]) * 16698) >> 15;
+            x = xa + mulq15(s[0], sw[0]) + mulq15(s[1] - s[0], sw[1]) + mulq15(s[2] - s[1], sw[2]) + mulq15(df - s[2], sw[3]);
+            break;
+        }
         default: x = xa + mulq15(xb - xa, mo); break;
         }
+        if (ts && ev->age <= EAR_ATT) {                 /* T.SRC: the other slot's first 10 ms, the hit's own fading in */
+            int32_t xt = ev->gp[0][1] < ((uint32_t)ts->fr << 16) ? srd_lerp(&ev->g[0], ts, ev->gp[0][1], 0) : 0;
+            ev->gp[0][1] += it;
+            x = xt + (((x - xt) * (int32_t)ev->age * 74) >> 15);   /* (74: 32768 / 441) */
+        }
+        if (ct) {                                       /* CONTRAST: the level followed (fast up, ~12 ms down) */
+            int32_t a = x < 0 ? -x : x;
+            ev->cf += (a - ev->cf) >> (a > ev->cf ? 2 : 9);
+            if (ev->cf > ev->cm)
+                ev->cm = ev->cf;
+            x = (x * cg) >> 12;
+            cg += cgd;
+        }
+        if (ev->age < 0xFFFFu)
+            ev->age++;
         if (tr)                                         /* TRANS: the transient over the body, or under it */
             x = ear_trans(x, tr, ev->tenv);
         ev->tenv -= ev->tenv >> 8;                      /* (~6 ms) */
@@ -200,7 +286,7 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
             x = clamp(x, -32767, 32767);
         }
         x = ear_destroy(ev, ear_tone(ev, x, k), d);
-        x = mulq15(x, mulq15(g, e >> 9));
+        x = mulq15(x, mulq15(mulq15(g, ev->vg), e >> 9));
         x = voice_amp(x, m, i);
         if (ev->pan)
             ear_pan(out, i, x, ev->pan, off);
@@ -209,6 +295,7 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
         e += de;
     }
     ev->env = e > 0 ? e : 0;
+    ev->cg = (int16_t)cg;
     if (ev->env < (1 << 13) || ((mo >= 32767 || ev->pos[0] >= ha) && (!mo || ev->pos[1] >= hb)))
         ev->done = 1;
 }
@@ -228,14 +315,14 @@ static uint32_t drums_post(struct track *t, int32_t *out, uint32_t n)
 
 static const engine_t ENG_DRUM = {
     .name = "DRUM-S",
-    .page_title = {"KIT", "MORPH", "KIT 2", "REC", "SHAPE"},
+    .page_title = {"KIT", "MORPH", "KIT 2", "REC", "SHAPE", "TEXTURE"},
     .edit = {
         {"KIT", F_ENUM, 0, 1, 0, N_DS_KIT},
         {"TUNE", F_SEMI, -24, 24, 0, 0},
         {"DECAY", F_PCT, 0, 127, 127, 0},
         {"TONE", F_BIPCT, -64, 63, 0, 0},
         {"MORPH", F_PCT, 0, 127, 0, 0},
-        {"BLEND", F_ENUM, 0, 3, 0, N_DS_BLEND},
+        {"BLEND", F_ENUM, 0, 4, 0, N_DS_BLEND},
         {"DRIVE", F_PCT, 0, 127, 0, 0},
         {"FEEDBK", F_PCT, 0, 127, 0, 0},
     },

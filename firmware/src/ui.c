@@ -663,6 +663,10 @@ static int page_visible(uint32_t i)
         return trk_engp(TSEL)->xd != 0;                 /* (JIANT EAR) EDIT 3, EDIT 4: an engine's extras */
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_MORPH && PAGES[i].graph == GR_NONE)
         return ear_nx(trk_engp(TSEL)) > 8u;             /* (JIANT EAR) EDIT 5: SHAPE */
+    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_ED_PIT)
+        return ear_nx(trk_engp(TSEL)) > 12u;            /* (JIANT EAR) EDIT 6: TEXTURE */
+    if (PAGES[i].fam == FAM_ENV && PAGES[i].id[0] == P_ED_FLT)
+        return ear_nx(trk_engp(TSEL)) <= 12u;           /* (JIANT EAR) ENV DEST: its slots TEXTURE's on DRUM-S */
     if (PAGES[i].graph == GR_FOCUS)                     /* (0.8.5) FOCUS: a synth's (FM6: OPERATOR, DRUM: SOUND; V10.54 not INPUT's) */
         return trk_eng(TSEL) != ENGI_DRUM;
     if (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == P_WRDEP ||

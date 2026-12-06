@@ -9,12 +9,19 @@
 /* the extras' slots, EDIT 3 then EDIT 4, then (beta 1 of the shaping, engine_t.nx 11) EDIT 5 SHAPE: slots no engine of
  * EAR reads otherwise (MORPH's, a kit's IMAGE's, the eighth lane level: a value out of the range there, 127 on a part
  * from before, goes to the default, smp_bank.c smp_poll) */
-#define EAR_NX 11u
+#define EAR_NX 15u
 static const uint8_t EAR_X[EAR_NX] = {P_LN1, P_LN2, P_LN3, P_LN4, P_LN5, P_LN6, P_WRDEP, P_WDUST, P_MORPH, P_DXIMG,
-                                      P_LN7};
+                                      P_LN7, P_DRIFT, P_ED_PIT, P_ED_SHP, P_ELOOP};   /* ((beta 2) DRIFT: ANALOG's, gone
+                                      * in EAR, voice.c reads it on no EAR engine; ENV DEST's PITCH SHAPE LOOP: nothing on
+                                      * DRUM-S (its own envelope: m.envq15 0, the ADSR held at full), its page gone there,
+                                      * back to 0 leaving it (ui.c)) */
 #define EX_STRETCH 8u
 #define EX_SHIFT 9u
 #define EX_TRANS 10u
+#define EX_TSRC 11u                  /* (beta 2) the transient from another slot (0 OFF, 1..16) */
+#define EX_CONTR 12u                 /* .. TEXTURE: CONTRAST, DENSITY, VARIA */
+#define EX_DENS 13u
+#define EX_VARIA 14u
 static uint32_t ear_nx(const engine_t *e) { return !e->xd ? 0u : e->nx ? e->nx : 8u; }
 #define EX_SRC 4u
 #define EX_BARS 5u
@@ -60,6 +67,14 @@ typedef struct {
     uint16_t age;                    /* samples since the hit (up to EAR_ATT: its transient, played as it is) */
     uint8_t gon;                     /* 1 = the grains run */
     int32_t tenv;                    /* TRANS: the transient's envelope, Q15 from the hit */
+    /* (shaping beta 2) */
+    int32_t xs[3];                   /* BLEND SPEC: the low-passes (200 Hz, 1 kHz, 5 kHz) on B - A */
+    int32_t cf, cm;                  /* CONTRAST: the hit's level (a follower) and its loudest so far */
+    int16_t cg;                      /* .. the gain it reached (Q12) */
+    int16_t vst;                     /* VARIA: this hit's pitch (1/16 semitones) .. */
+    uint16_t vg;                     /* .. and level (Q15) */
+    uint8_t tsl;                     /* T.SRC: 1 + the slot the transient comes from (0: its own; it reads through g[0] at
+                                      * gp[0][1], free until the grains begin) */
 } ear_v_t;
 #define EAR_G 1024u                  /* a grain: 23 ms */
 #define EAR_ATT 441u                 /* the transient: the hit's first 10 ms, neither stretched nor shifted */

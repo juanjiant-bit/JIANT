@@ -274,7 +274,7 @@ Los equipos de 16 bit tienen megas. Con 1 MB de flash en total, la salida es com
 **Pedido:** la base de todo como en Visco: "poder deformar samples, resamplearlos, estirarlos, modularlos, morphearlos desde el espectro sonoro, transients". Plan aprobado en tres betas, dentro de DRUM-S (kit) y SAMPLER (tonal), sin un quinto motor:
 
 - **Beta 1 (esta):** STRETCH, SHIFT y TRANS en DRUM-S, más el espectrograma en relieve.
-- **Beta 2:** CONTRAST, DENSITY, MORPH A↔B espectral, VARIA/SEED.
+- **Beta 2:** CONTRAST, DENSITY, MORPH A↔B espectral, VARIA/SEED (hecho: §0.6).
 - **Beta 3:** lo mismo en SAMPLER (tonal), pulido, y los samples del usuario como kit de fábrica.
 
 ### Qué hay: la página EDIT 5 SHAPE
@@ -457,6 +457,75 @@ Todos los presets de los motores suenan con los dos bancos. CHOP del SAMPLER cor
 ser denso, y el ritmo de teponaztli quedó afuera.
 
 La ida y vuelta de la song (`'E' 'B'`) se revisó a mano: `project_test` no compila en esta rama desde antes.
+
+## 0.6 Deformar samples, beta 2: T.SRC, SPEC y TEXTURE en DRUM-S (2026-12-06)
+
+Sigue el plan de §0.4. Todo vale para el kit entero, se automatiza, se modula y se guarda con el proyecto, como SHAPE.
+
+### Qué hay
+
+| dónde | perilla | rango | qué hace |
+| --- | --- | --- | --- |
+| EDIT 5 SHAPE, 4ª | **T.SRC** | OFF, 1..16 | Los primeros 10 ms salen de otro slot, y el cuerpo propio del golpe entra en fundido (el click de un bombo sobre un pad, el golpe de una caja sobre un tom). Usa la afinación del golpe. |
+| EDIT 2 MORPH, BLEND | **SPEC** | (5º modo) | MORPH pasa de A a B banda por banda, primero los graves (cortes en 200 Hz, 1 kHz y 5 kHz). Al 25 % los graves ya son de B y los agudos siguen siendo de A; al 100 % es B. |
+| EDIT 6 TEXTURE, 1ª | **CONTRAST** | −64..63 | Arriba: las partes bajas de cada golpe bajan (en 63 el nivel va al cubo: seco, con gate). Abajo: suben, hasta ×8, sin pasar nunca el pico del golpe (la cola se sostiene). |
+| EDIT 6 TEXTURE, 2ª | **DENSITY** | −64..63 | El largo de los granos: arriba 512, 256 y 128 muestras (una nube densa); abajo 2048 (borroso). Prende los granos con un poco de dispersión aunque STRETCH y SHIFT estén en 0. |
+| EDIT 6 TEXTURE, 3ª | **VARIA** | −64..63 | Cada golpe con su propia altura (± 1 semitono) y su nivel (hasta −6 dB), y los granos dispersos. Arriba: cambia en cada golpe. **Abajo: queda fija por paso**, así que cada paso del patrón tiene su variación y suena igual en cada vuelta (es la "semilla"). |
+| EDIT 6 TEXTURE, 4ª | FILTER | −64..63 | El ENV del kit sobre el filtro de la parte: el mismo control que ENV DEST › FILTER, que en DRUM-S vive acá. |
+
+### Dónde se guardan (no había lugar para parámetros nuevos)
+
+- **El límite:** la lista de parámetros de pista está en su máximo (123), porque los ids de OTT van justo después y los ids
+  tienen 7 bits. No se podían agregar parámetros.
+- **Lo que se reusó:**
+  - **T.SRC** usa el lugar de DRIFT, que era de ANALOG y no existe en EAR. `voice.c` no lo lee en ningún motor de EAR.
+  - **CONTRAST, DENSITY y VARIA** usan los lugares de ENV DEST › PITCH, SHAPE y LOOP. En DRUM-S no hacían nada, porque
+    tiene envolvente propia. Por eso en DRUM-S la página ENV DEST se esconde y su FILTER pasa a TEXTURE.
+- **Al cargar otro motor o preset,** esos lugares vuelven a 0 como siempre. Un proyecto viejo los tiene en 0 (o 127 en
+  DRIFT, que queda fuera de rango y va a OFF), así que suena igual que antes.
+
+### Cómo funciona (`eng_drums.c`)
+
+- **T.SRC:** lee el otro slot con el lector del segundo grano, que no se usa hasta que terminan los 10 ms del ataque.
+  Cruza linealmente del ataque prestado al golpe propio.
+- **SPEC:** filtra la diferencia B − A con tres pasabajos de un polo, una sola vez, no A y B por separado. Cada banda
+  recibe su parte de MORPH.
+- **CONTRAST:** un seguidor de nivel por voz (sube rápido y baja en unos 12 ms) contra el máximo del golpe. La ganancia
+  se calcula una vez por bloque y se rampa, sin divisiones por muestra.
+- **DENSITY:** los granos tienen largos en potencias de dos, así las dos ventanas triangulares siguen sumando 1.
+- **VARIA hacia abajo:** un hash del paso que suena, el carril y la parte; no usa el azar del motor.
+
+### Números (medidos, `./build.sh`)
+
+| | beta 1 + bancos | beta 2 |
+| --- | ---: | ---: |
+| imagen | 578 168 B | 579 568 B de 584 336 (4 768 B libres) |
+| RAM .data+.bss | 94 876 B | 96 556 B de 98 304 (+1.7 KB: 36 B más por voz × 48) |
+| pool libre | 8 576 B | 8 576 B |
+| una voz con todo encendido (SPEC con MORPH 50 %, CONTRAST, DENSITY, VARIA, T.SRC, STRETCH) | 1× | ~3.3× en la PC (una proporción: leer A y B ya duplica, como XFADE) |
+
+### Tests (`tests/ear_test.c test_shape2`)
+
+| prueba | resultado |
+| --- | --- |
+| T.SRC 3 sobre el bombo | los primeros 3 ms son del clap (error 0.0007 contra 0.0063 del bombo); el cuerpo es el del bombo (0.2 %) |
+| SPEC al 25 % | bajo 120 Hz es B (error 0.0016 contra 0.025 de A); sobre 6 kHz es A |
+| CONTRAST | cola / ataque: 0.59 → 0.29 (63), 1.03 (−64) |
+| DENSITY 63 | el cuerpo cambia (12 % de su energía), el nivel se mantiene, el ataque queda igual |
+| VARIA | +63: dos golpes distintos; −64: el mismo paso igual, otro paso distinto |
+
+### Para probar en el FM-1
+
+- **T.SRC:** en una pista DRUM-S, SHAPE › T.SRC en 3 (el CLAP del banco) y tocar el KICK.
+- **SPEC:** MORPH › BLEND en SPEC y mover MORPH despacio: se oye cómo cambian primero los graves.
+- **VARIA:** TEXTURE › VARIA en −40 con un patrón de hats: cada paso tiene su carácter, y se repite en cada vuelta.
+- **Qué me sirve saber:** si hay cortes de audio con varias pistas DRUM-S y todo encendido. La CPU es lo que no puedo
+  medir acá.
+
+### Pendiente
+
+- **Beta 3:** lo mismo en SAMPLER (tonal).
+- **Valores por pad:** hoy todo vale para el kit entero.
 
 ## 1. La idea en una línea
 

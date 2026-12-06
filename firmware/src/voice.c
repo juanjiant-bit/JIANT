@@ -1904,7 +1904,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     part_side_begin(t, n);
     if (e->block)                                       /* the engine's per-part work (WHEEL: bars, rotor) */
         e->block(t);
-    damt = 127 - clamp(p[P_DRIFT], 0, 127);   /* (0.7.8) DRIFT, 127 stored = 0 % */
+    damt = e->xd ? 0 : 127 - clamp(p[P_DRIFT], 0, 127);   /* (0.7.8) DRIFT, 127 stored = 0 %; (JIANT EAR) none: its slot
+                                                         * DRUM-S's T.SRC */
     if (damt)
         drift_clk[ti]++;
     {

@@ -654,6 +654,147 @@ static void spec_dump(const char *path)
 
 /* (the factory's BANKs) TOOLS > BANK swaps the slots that hold the factory's sounds, never a recorded one; the song
  * keeps it (storage_test.c) */
+/* (shaping beta 2) a hit of DRUM-S rendered dry into o (left, /32768), its parameters from set (id, value pairs) */
+#define B2N (FS / 2u)
+static void b2_hit(const int16_t (*set)[2], uint32_t ns, uint8_t note, uint16_t step, double *o)
+{
+    static int32_t buf[2 * CTL];
+    uint32_t b, i, n = 0;
+    tracks_init();
+    smp_init();
+    preset(&trk[0], ENGI_DRUM, 0);
+    for (i = 0; i < 4u; i++)
+        trk[0].p[P_DIST + i] = 0;
+    trk[0].p[EAR_X[0]] = 0;                             /* (SPREAD 0: every lane in the middle) */
+    for (i = 0; i < ns; i++)
+        trk[0].p[set[i][0]] = set[i][1];
+    trk[0].seq_idx = step;
+    for (b = 0; n < B2N; b++) {
+        if (b == 0)
+            trk_note_on(&trk[0], note, 110);
+        if (b == 10)
+            trk_note_off(&trk[0], note);
+        input_block(0);
+        mix_block(buf, CTL);
+        for (i = 0; i < CTL && n < B2N; i++, n++)
+            o[n] = buf[2 * i] / 32768.0;
+    }
+    silence();
+}
+/* the mean square of a - b over [from, to) seconds, after a one-pole (lp: its Hz, 0 none; hp: the rest above it) */
+static double b2_err(const double *a, const double *b, double from, double to, double lp, double hp)
+{
+    double ka = lp ? 1 - exp(-2 * M_PI * lp / FS) : 0, kh = hp ? 1 - exp(-2 * M_PI * hp / FS) : 0, la = 0, lb = 0, ha = 0,
+           hb = 0, e = 0;
+    uint32_t i, i0 = (uint32_t)(from * FS), i1 = (uint32_t)(to * FS);
+    for (i = 0; i < i1 && i < B2N; i++) {
+        double x = a[i], y = b[i];
+        if (lp) { la += (x - la) * ka; lb += (y - lb) * ka; x = la; y = lb; }
+        if (hp) { ha += (x - ha) * kh; hb += (y - hb) * kh; x -= ha; y -= hb; }
+        if (i >= i0)
+            e += (x - y) * (x - y);
+    }
+    return e / (i1 - i0);
+}
+static double b2_lvl(const double *a, double from, double to)
+{
+    double e = 0;
+    uint32_t i;
+    for (i = (uint32_t)(from * FS); i < (uint32_t)(to * FS); i++)
+        e += a[i] * a[i];
+    return sqrt(e / ((to - from) * FS));
+}
+static void test_shape2(void)
+{
+    static double kick[B2N], clap[B2N], ts[B2N], A[B2N], B[B2N], sp[B2N], c0[B2N], cu[B2N], cd[B2N], dn[B2N],
+                  v1[B2N], v2[B2N], f1[B2N], f2[B2N], f3[B2N];
+    const int16_t P_TS = EAR_X[EX_TSRC], P_CT = EAR_X[EX_CONTR], P_DN = EAR_X[EX_DENS], P_VA = EAR_X[EX_VARIA];
+    char what[160];
+    {   /* T.SRC: the kick with the clap's (slot 3) first 10 ms */
+        const int16_t s[1][2] = {{P_TS, 3}};
+        double e1, e2, eb;
+        b2_hit(0, 0, 36, 0, kick);
+        b2_hit(0, 0, 39, 0, clap);
+        b2_hit(s, 1, 36, 0, ts);
+        e1 = b2_err(ts, clap, 0, 0.003, 0, 0); e2 = b2_err(ts, kick, 0, 0.003, 0, 0);
+        eb = b2_err(ts, kick, 0.02, 0.3, 0, 0) / (b2_lvl(kick, 0.02, 0.3) * b2_lvl(kick, 0.02, 0.3) + 1e-12);
+        snprintf(what, sizeof what, "T.SRC 3: the first 3 ms the clap's (err %.2g against the kick's %.2g), the body the kick's (%.1g)",
+                 e1, e2, eb);
+        check(what, e1 * 4 < e2 && eb < 0.01);   /* (the master's dynamics: a trace of the other attack) */
+    }
+    {   /* BLEND SPEC at MORPH 25 %: B's lows, A's highs (kit A slot 1 KICK, B slot 9) */
+        const int16_t sa[2][2] = {{P_E4, 0}, {P_E5, 4}}, sb[2][2] = {{P_E4, 127}, {P_E5, 0}}, ss[2][2] = {{P_E4, 34}, {P_E5, 4}};
+        double la, lb, ha, hb;
+        b2_hit(sa, 2, 36, 0, A);
+        b2_hit(sb, 2, 36, 0, B);
+        b2_hit(ss, 2, 36, 0, sp);
+        la = b2_err(sp, A, 0.01, 0.4, 120, 0); lb = b2_err(sp, B, 0.01, 0.4, 120, 0);
+        ha = b2_err(sp, A, 0.01, 0.4, 0, 6000); hb = b2_err(sp, B, 0.01, 0.4, 0, 6000);
+        snprintf(what, sizeof what, "BLEND SPEC 25 %%: under 120 Hz B's (err %.2g vs A %.2g), over 6 kHz A's (%.2g vs B %.2g)", lb, la, ha, hb);
+        check(what, lb * 3 < la && ha * 3 < hb);
+    }
+    {   /* CONTRAST: the tail against the attack */
+        const int16_t su[1][2] = {{P_CT, 63}}, sd[1][2] = {{P_CT, -64}};
+        double r0, ru, rd;
+        b2_hit(0, 0, 36, 0, c0);
+        b2_hit(su, 1, 36, 0, cu);
+        b2_hit(sd, 1, 36, 0, cd);
+        r0 = b2_lvl(c0, 0.15, 0.35) / b2_lvl(c0, 0, 0.02);
+        ru = b2_lvl(cu, 0.15, 0.35) / b2_lvl(cu, 0, 0.02);
+        rd = b2_lvl(cd, 0.15, 0.35) / b2_lvl(cd, 0, 0.02);
+        snprintf(what, sizeof what, "CONTRAST: the tail over the attack x%.3f -> x%.3f (63), x%.3f (-64)", r0, ru, rd);
+        check(what, ru < r0 * 0.7 && rd > r0 * 1.5);
+    }
+    {   /* DENSITY alone: grains on (the body other than the plain one), the same length, in range */
+        const int16_t s[1][2] = {{P_DN, 63}};
+        double eb, l0, l1;
+        b2_hit(s, 1, 36, 0, dn);
+        eb = b2_err(dn, c0, 0.02, 0.3, 0, 0) / (b2_lvl(c0, 0.02, 0.3) * b2_lvl(c0, 0.02, 0.3) + 1e-12);
+        l0 = b2_lvl(c0, 0.02, 0.3); l1 = b2_lvl(dn, 0.02, 0.3);
+        snprintf(what, sizeof what, "DENSITY 63: the body in grains (%.2f of its energy changed), its level kept (%.3f, %.3f)", eb, l0, l1);
+        check(what, eb > 0.01 && l1 > l0 * 0.5 && l1 < l0 * 1.6 && b2_err(dn, c0, 0, 0.009, 0, 0) < eb * 1e-3);
+    }
+    {   /* VARIA: up, anew each hit; down, each step its own and the same every time round */
+        const int16_t su[1][2] = {{P_VA, 63}}, sd[1][2] = {{P_VA, -64}};
+        double d12, d33, d34;
+        b2_hit(su, 1, 36, 3, v1);
+        b2_hit(su, 1, 36, 3, v2);
+        b2_hit(sd, 1, 36, 3, f1);
+        b2_hit(sd, 1, 36, 3, f2);
+        b2_hit(sd, 1, 36, 4, f3);
+        d12 = b2_err(v1, v2, 0, 0.3, 0, 0); d33 = b2_err(f1, f2, 0, 0.3, 0, 0); d34 = b2_err(f1, f3, 0, 0.3, 0, 0);
+        snprintf(what, sizeof what, "VARIA: +63 two hits differ (%.2g); -64 the same step alike (%.2g), another step not (%.2g)", d12, d33, d34);
+        check(what, d12 > d33 * 100 && d34 > d33 * 100);
+    }
+    {   /* the voice's cost with all of it on (SPEC, CONTRAST, DENSITY, VARIA, T.SRC, STRETCH) against plain (host) */
+        static int32_t o[CTL];
+        vmod_t m = {0};
+        double c[2];
+        uint32_t k, r, b;
+        for (k = 0; k < 2u; k++) {
+            clock_t c0;
+            tracks_init();
+            smp_init();
+            preset(&trk[0], ENGI_DRUM, 0);
+            if (k) {
+                trk[0].p[P_E4] = 64; trk[0].p[P_E5] = 4; trk[0].p[P_CT] = 40; trk[0].p[P_DN] = 30;
+                trk[0].p[P_VA] = 30; trk[0].p[P_TS] = 3; trk[0].p[EAR_X[EX_STRETCH]] = 40;
+            }
+            m.amp0 = m.amp1 = 32767;
+            c0 = clock();
+            for (r = 0; r < 400u; r++) {
+                trk[0].v[0].note = 36;
+                trk[0].v[0].vel = 110;
+                drums_note_on(&trk[0], &trk[0].v[0]);
+                for (b = 0; b < 300u; b++)
+                    drums_render(&trk[0], &trk[0].v[0], o, CTL, &m);
+            }
+            c[k] = (double)(clock() - c0);
+        }
+        printf("shape2: a voice with everything on / plain: x%.2f (host)\n", c[1] / c[0]);
+    }
+}
+
 static void test_ebank(void)
 {
     uint32_t k, ok = 1;
@@ -691,6 +832,7 @@ int main(int argc, char **argv)
     test_bank();
     test_song();
     test_shape();
+    test_shape2();
     test_ebank();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));
