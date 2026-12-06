@@ -48,6 +48,8 @@ static uint32_t room_of(void)
     }
     if (ui.home)
         return RM_HOME;
+    if (cur_page()->graph == GR_GEN)
+        return RM_GEN;
     if (cur_page()->fam == FAM_EDIT && trk_engp(TSEL) == &ENG_GRAIN)
         return RM_GRAIN;
     return FAM_ROOM[cur_page()->fam % FAM_COUNT];

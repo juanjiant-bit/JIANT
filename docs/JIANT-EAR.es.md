@@ -946,3 +946,17 @@ página.
   traído con una piel "ear": tanque crema, líneas y puntos en tinta, cada criatura pelotas planas del color de su
   pista multiplicadas, etiquetas en píldoras, niveles como pelotas y la energía en una línea cobalto. Lo alimentan
   los stems del emulador (jiantEmu.tap); botón de pantalla completa.
+
+### 0.16 GEN: el dado (SEQ > GEN)
+
+- La quinta pestaña de SEQ, en una sala rosa: un dado negro con puntos rosas y las seis pistas alrededor.
+- Una tirada escribe dos compases (32 pasos) en todas las pistas vivas: la batería sale de la plantilla del estilo
+  (lo fijo siempre, lo probable según DENS, un redoble al final), y las pistas melódicas por orden hacen BAJO (sobre
+  el bombo), ACORDES (tríadas, la pista pasa a POLY) y MELODÍA (un paseo sobre el acorde); la de más allá, otra
+  melodía una octava arriba. Todo en la tonalidad de cada pista (ROOT, SCALE; cromática: menor natural).
+- Perillas: STYLE (BOOM HOUSE TECHNO BREAK DUB AFRO), DENS, SWING (queda en el SWING de cada pista), SEED. Girar una
+  vuelve a tirar con lo nuevo (misma semilla: misma tirada).
+- OCT+ otra tirada (semilla nueva); OCT- deshace: vuelve a lo que había antes de empezar a tirar (los cambios
+  seguidos, con menos de 2 s entre sí, son un solo gesto). El maqueta decía PLAY/REC; se usó OCT+/OCT- porque
+  PLAY y REC ya hacen andar y grabar en todas las páginas.
+- No se puede tirar mientras suena una song (lo avisa). Código: firmware/src/ui_gen.c; 2.4 KB de flash más.
