@@ -933,3 +933,12 @@ página.
 - El cartel de una tecla de FX mantenida: una píldora gorda. Los avisos (¿BORRAR?): una tarjeta redonda con
   botones píldora (NO / SÍ en el acento), sobre la página viva.
 - NAME: celdas redondeadas, grupos de letras y teclas especiales en píldoras, las pelotas abajo.
+
+### 0.15 El sitio con la estética jugada
+
+- Portada, emulador, instalador y editor comparten web/ear/ear.css (lo mete web/ear/skin.py al armar el sitio):
+  fondo crema, letra Inter (OFL, embebida), botones píldora, tarjetas redondas de colores planos, las seis pelotas de
+  las pistas arriba de cada página.
+- Portada nueva: una tarjeta de color por lugar (EMULADOR amarillo, INSTALADOR cobalto, EDITOR rosa).
+- Emulador: los botones del FM-1 dibujado como píldoras con el aro del color de su sala.
+- Editor: pestañas píldora, la grilla de pasos en celdas redondas, la mezcla en tarjetas; se llama JIANT EAR EDITOR.
