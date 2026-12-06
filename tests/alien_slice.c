@@ -14,6 +14,10 @@ static unsigned als_mute;
 #include <math.h>
 
 static FILE *slf;
+static void kit06(uint32_t k, int kp, int sweep, int snap, int metal, int lvl);
+static void law_part(uint32_t k, int warp, int lvl, int rev, int dly, int pan_);
+static void pad_part(uint32_t k, int lvl, int cut_);
+
 static double slclk;                                       /* samples rendered */
 static void blocks(uint32_t n)
 {
@@ -358,6 +362,17 @@ static void drone2(double sec)
     part(3, ENGI_WAVE, 4, 110, 10, 0, -1);                /* SUB BASS */
     part(4, ENGI_WAVE, 7, 56, 120, 60, 72); pan(4, -30);   /* FORMANT, far */
     for (k = 0; k < NTRK; k++) trk[k].p[P_SUS] = 127;
+    if (!getenv("SL_V14H")) {                              /* (v14i, the owner: the drone's width) ref02's: every tonal part into
+                                                         * a delay whose right echo is half the left's, fed back, and the
+                                                         * chorus wide (L / R corr 0.39, the reference 0.29, v14h 0.88); a sine
+                                                         * an octave under the chord all along (its 60 - 150 Hz) */
+        int dv[6] = {60, 70, 63, 1, 70, 100};
+        if (getenv("SL_DW")) sscanf(getenv("SL_DW"), "%d,%d,%d,%d,%d,%d", &dv[0], &dv[1], &dv[2], &dv[3], &dv[4], &dv[5]);
+        for (k = 0; k < 5u; k++) { trk[k].p[P_DLY] = (int16_t)(k == 3u ? 0 : dv[0]); trk[k].p[P_CHOR] = (int16_t)(k == 3u ? 0 : dv[1]); }
+        song.g[G_CSTER] = (int16_t)dv[2]; song.g[G_DRTIM] = (int16_t)dv[3]; song.g[G_DFDBK] = (int16_t)dv[4]; song.g[G_DTIME] = 0; song.g[G_DMIX] = (int16_t)dv[5];
+        law_part(3, 0, getenv("SL_SUBL") ? atoi(getenv("SL_SUBL")) : 70, 0, 0, 0);   /* (the sub a sine, wide its partner) */
+        { trk[3].p[P_E0] = 0; trk[3].p[P_SUS] = 127; trk[3].p[P_ATK] = 60; trk[3].p[P_REL] = 90; }
+    }
     cut(4.4, 0.25); cut(6.4, 0.5); cut(8.1, 0.7); cut(38.8, 0.8); cut(39.9, 0.4); cut(48.4, 0.3); cut(49.9, 0.6);
     for (c = 0, at = 0; at < sec - 3.0; c++, at += 8.0) {
         uint32_t i = c % 4u;
@@ -365,7 +380,7 @@ static void drone2(double sec)
         note(0, &hc, at < 40.0 ? CH[i][0] - 12 : -1, 92);
         note(1, &hq, CH[i][1] - 12, 90);
         for (k = 0; k < 4u; k++) note(2, &hp[k], CH[i][k] + (at >= 40.0 ? 12 : 0), 60);
-        note(3, &hs, at >= 40.0 ? 28 : -1, 110);
+        note(3, &hs, at >= 40.0 || !getenv("SL_V14H") ? (at >= 40.0 ? 28 : CH[i][0] - (getenv("SL_SUBO") ? atoi(getenv("SL_SUBO")) : 12)) : -1, 110);
         if (c % 2u == 1u) { until((at + 3.0) * FS); on(4, CH[i][2] + 12, 60); until((at + 5.5) * FS); off(4, CH[i][2] + 12); }
     }
     until(sec * FS);
@@ -396,7 +411,7 @@ static void kicks(uint32_t which)
 static const char R6B[] = "aaaaaaaaaaaaaaa6666666666668888833333333555555556666666666688888";
 static const char R6L[] = "aaaahaaff88dd6655555haaff88ddihaaaaahaaff88dd6655555h88aaaaaaaaa";
 static const char R6G[] = "0000110101010101000011010101011100001101010101010000110100000000";
-static int b36(char c) { return c <= '9' ? c - '0' : c - 'a' + 10; }
+static int b36(char c) { return c <= '9' ? c - '0' : (c | 32) - 'a' + 10; }
 static int r6_crv[4] = {64, 127, 127, 62};
 static void r6_env(void) { if (getenv("SL_CRV")) sscanf(getenv("SL_CRV"), "%d,%d,%d,%d", &r6_crv[0], &r6_crv[1], &r6_crv[2], &r6_crv[3]); }
 static void r6_kit(uint32_t k)                           /* part k: DRUM-W, its CURVE laws on, the pads' own off */
@@ -458,6 +473,141 @@ static void ref06(double sec, const char *el)
         if (getenv("SL_DBG") && !(E & 1u) && E < 40u) { uint32_t q; for (q = 0; q < NVOICE; q++) if (trk[2].v[q].active) fprintf(stderr, "E%u n%d v%u note %u p16 %d cur %d gate %u\n", E, hl, q, trk[2].v[q].note, trk[2].v[q].pitch16, trk[2].v[q].pitch_cur, trk[2].v[q].gate); }
     }
     until(total * st);
+}
+/* ======== v14i: ref01 and ref02 ported element by element (their techniques, our engines; nothing of theirs in the
+ * firmware). el: the elements (ref01: a arp + its echo, b bass, h hat, k kick, s snare; ref02: m mel, c chords, b bass,
+ * k kick, h hat, s snare, d its half-time duck) ======== */
+static const char R1A[] = "6DIK6DIL6DIK4BGI29EG29EG29EG4BGI", R1B[] = "IILLBBEG";
+static int r1l[6] = {100, 127, 127, 56, 76, 75}, r1h = 3, r1v[12] = {110, 127, 100, 50, 6, 7, 90, 40, 2, 0, 8, 127};          /* (SL_R1: tuning knobs, the analysis') */
+static void ref01(double sec, const char *el)
+{
+    const double st = FS * 16384.0 / 1.45 / 48000.0 / 2.0;   /* (a 16th: the reference's half step, 127.4 BPM) */
+    uint32_t s, total = (uint32_t)(sec * FS / st);
+    int ha = -1, hb = -1;
+    if (getenv("SL_R1")) sscanf(getenv("SL_R1"), "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", &r1v[0], &r1v[1], &r1v[2], &r1v[3], &r1v[4], &r1v[5], &r1v[6], &r1v[7], &r1v[8], &r1v[9], &r1v[10], &r1v[11]);
+    clean();
+    song.g[G_BPM] = 127; song.g[G_TUNE] = getenv("SL_T0") ? 0 : -12;   /* (its A 218.5 Hz) */
+    mgain = 4096; if (getenv("SL_DRY")) song.g[G_PUNCH] = song.g[G_CLIP] = 0;
+    if (!getenv("SL_NOKIT")) kit06(0, 0, r1v[2], r1v[9], 0, 120);   /* kick: CURVE SWEEP (the cube-root chirp's family) */
+    { dx_lane_t *L = &dx_kit[DV_KICK]; L->a[DXP_PITCH] = L->b[DXP_PITCH] = (uint8_t)r1v[10]; L->a[DXP_DECAY] = L->b[DXP_DECAY] = 110; }
+    { int hl = 3, hn = 30, hc = 64; if (getenv("SL_HAT")) sscanf(getenv("SL_HAT"), "%d,%d,%d", &hl, &hn, &hc); r1h = hl;
+      dx_kit[hl].a[DXP_DECAY] = dx_kit[hl].b[DXP_DECAY] = (uint8_t)r1v[7]; dx_kit[hl].a[DXP_NOISE] = dx_kit[hl].b[DXP_NOISE] = (uint8_t)hn; dx_kit[hl].a[DXP_COLOR] = dx_kit[hl].b[DXP_COLOR] = (uint8_t)hc; }   /* hat: noise, a 16th's (1 - x)^4 */
+    dx_kit[r1v[5]].a[DXP_DECAY] = dx_kit[r1v[5]].b[DXP_DECAY] = (uint8_t)r1v[6];   /* snare: the glitch's noise, two 8ths */
+    trk[0].p[P_LN0] = 110; trk[0].p[P_LN1] = 60; trk[0].p[P_LN3] = 70;
+    law_part(1, 0, 104, 0, getenv("SL_NODLY") ? 0 : 90, 0);   /* arp: two saws +-0.5 % (its stereo detune), the echo a dotted 8th */
+    trk[1].p[P_E0] = 4; trk[1].p[P_E1] = 0; trk[1].p[P_E6] = (int16_t)r1v[4]; trk[1].p[P_MORPH] = (int16_t)r1v[8]; trk[1].p[P_DXIMG] = 127;
+    trk[1].p[P_DEC] = (int16_t)r1v[0]; trk[1].p[P_SUS] = 0; trk[1].p[P_REL] = 30; trk[1].p[P_FCUT] = (int16_t)r1v[1]; trk[1].p[P_VOICE] = V_MONO;
+    song.g[G_DTIME] = 45; song.g[G_DFDBK] = 58; song.g[G_DMIX] = 127; song.g[G_DCOLOR] = 64; song.g[G_DTYPE] = 1;   /* (346 ms; its 1/2 1/3 1/4 taps) */
+    law_part(2, 0, 112, 0, 0, 0);                          /* bass: the saw an octave and a sub, swelling over the beat (a duck to
+                                                         * silence, its recovery the whole beat), chopped each 16th */
+    trk[2].p[P_E0] = 4; trk[2].p[P_E1] = 0; trk[2].p[P_E6] = 6; trk[2].p[P_E7] = (int16_t)r1v[11]; trk[2].p[P_FCUT] = 127; trk[2].p[P_VOICE] = V_MONO;
+    trk[2].p[P_LRATE] = -10; trk[2].p[P_LWAVE] = 2; trk[2].p[P_LD_AMP] = (int16_t)r1v[3];
+    { int8_t dp[NTRK] = {-1, -1, 100, -1, -1, -1}; duck_parts(r1l[5], dp); }
+    dw_crv[3] = 0;
+    if (getenv("SL_LV")) sscanf(getenv("SL_LV"), "%d,%d,%d,%d,%d,%d", &r1l[0], &r1l[1], &r1l[2], &r1l[3], &r1l[4], &r1l[5]);
+    trk[1].p[P_LEVEL] = (int16_t)r1l[0]; trk[2].p[P_LEVEL] = (int16_t)r1l[1]; trk[0].p[P_LN0] = (int16_t)r1l[2];
+    trk[0].p[P_LN0 + r1h] = (int16_t)r1l[3]; trk[0].p[P_LN0 + r1v[5]] = (int16_t)r1l[4];
+    if (getenv("SL_LV")) duck_parts(r1l[5], (const int8_t[NTRK]){-1, -1, 100, -1, -1, -1});
+    if (!strchr(el, 'a')) trk[1].p[P_MUTE] = 1;
+    if (!strchr(el, 'b')) trk[2].p[P_MUTE] = 1;
+    for (s = 0; s < total; s++) {
+        uint32_t step = s / 2u, half = s & 1u;
+        until(s * st);
+        if (!half && !(step & 1u) && strchr(el, 'k')) hit(0, 127);
+        else if (!half && !(step & 1u) && !getenv("SL_NOKEY")) { trk[0].p[P_LN0] = 0; hit(0, 127); }   /* (the duck's key, silent) */
+        if (strchr(el, 'h')) hit((uint32_t)r1h, 110);
+        if (!half && (step & 3u) == 2u && strchr(el, 's')) hit((uint32_t)r1v[5], 100);
+        if (!half) {
+            int n = b36(R1A[step % 32u]) + 51;
+            note(1, &ha, n, (step >> 5) & 1u ? 127 : 110);
+            if (!(step & 3u)) note(2, &hb, b36(R1B[(step / 4u) & 7u]) + 27, 120);
+        }
+    }
+    until(total * st);
+}
+/* ref02: 120 BPM, C minor; its time in 8ths (T). Kick a quarter, the hats each 8th, the snare beats 2 and 4 every other
+ * bar; the mel, chords and bass ducked half-time ((the 8th's phase)^2 on the even 8ths: the CUBE law, per part); every
+ * tonal part into two delays a channel of different lengths (DELAY's R TIME), the drums dry */
+static int r2l[8] = {120, 127, 84, 108, 0, 80, 100, 62};  /* (SL_R2: kit, mel, chords, bass levels; kick DRIVE; .. ; CUBE) */
+static void ref02(double sec, const char *el)
+{
+    static const int MEL[16] = {-1, 12, -1, 15, -1, 12, -1, 17, -1, 12, -1, 19, -1, 12, -1, 22};   /* (-1: G, 7 or 8) */
+    const double st = FS * 60.0 / 120.0 / 4.0;
+    uint32_t s, total = (uint32_t)(sec * FS / st), k;
+    int hm = -1, hb = -1, hc[7] = {-1, -1, -1, -1, -1, -1, -1};
+    if (getenv("SL_R2")) sscanf(getenv("SL_R2"), "%d,%d,%d,%d,%d,%d,%d,%d", &r2l[0], &r2l[1], &r2l[2], &r2l[3], &r2l[4], &r2l[5], &r2l[6], &r2l[7]);
+    clean();
+    song.g[G_BPM] = 120; mgain = 4096; if (getenv("SL_DRY")) song.g[G_PUNCH] = song.g[G_CLIP] = 0;
+    kit06(0, 7, 90, r2l[5], 127, r2l[0]);
+    dx_kit[1].a[DXP_DECAY] = dx_kit[1].b[DXP_DECAY] = (uint8_t)r2l[6];
+    trk[0].p[P_LN3] = trk[0].p[P_LN4] = 127;                     /* SWEEP (1000 -> 50 Hz), SNAP, METAL: the reference's own laws */
+    { uint8_t kk[2] = {0, (uint8_t)r2l[4]}; dw_kck_set(kk); }   /* (tan(sin): a hard clip) */
+    law_part(1, 11, r2l[1], 40, 110, 0);                   /* mel: BITS (its saw crushed to 17 steps), the taps a delay */
+    trk[1].p[P_E0] = 11; trk[1].p[P_E1] = 64; trk[1].p[P_E2] = 0; trk[1].p[P_DEC] = 70; trk[1].p[P_SUS] = 40; trk[1].p[P_REL] = 50;
+    trk[1].p[P_FCUT] = 100; trk[1].p[P_FRES] = 60; trk[1].p[P_DIST] = 40; trk[1].p[P_VOICE] = V_MONO;
+    pad_part(2, r2l[2], 110);                               /* chords: detuned saws (and sines: the table's POS), dark */
+    trk[2].p[P_REV] = 40; trk[2].p[P_DLY] = 100; trk[2].p[P_FRES] = 50; trk[2].p[P_DIST] = 40;
+    law_part(3, 0, r2l[3], 0, 90, 0);                      /* bass: two saws (C1, C2 detuned), a resonant low-pass */
+    trk[3].p[P_E0] = 4; trk[3].p[P_E1] = 0; trk[3].p[P_E6] = 8; trk[3].p[P_E7] = 127; trk[3].p[P_FCUT] = 70; trk[3].p[P_FRES] = 80;
+    trk[3].p[P_DIST] = 50; trk[3].p[P_VOICE] = V_MONO;
+    song.g[G_DTIME] = 0; song.g[G_DFDBK] = 70; song.g[G_DMIX] = 110; song.g[G_DRTIM] = 4; song.g[G_DTYPE] = 0;   /* (1/4, the right x4/3) */
+    { int8_t dp[NTRK] = {-1, 100, 100, 100, -1, -1}; duck_parts(30, dp); }
+    dw_crv[3] = (uint8_t)r2l[7];
+    for (k = 1; k < 4u; k++) { trk[k].p[P_DLY] = 127; trk[k].p[P_CHOR] = 127; }   /* (the width: the right echo half the
+                                                         * left's, the chorus wide: L / R corr 0.25, the reference's 0.16) */
+    song.g[G_CSTER] = 63; song.g[G_DRTIM] = 1; song.g[G_DFDBK] = 80;
+    if (getenv("SL_WD")) {                                 /* (analysis: the width's knobs) */
+        int dl, ch, ping, cst, rt, fb; sscanf(getenv("SL_WD"), "%d,%d,%d,%d,%d,%d", &dl, &ch, &ping, &cst, &rt, &fb);
+        for (k = 1; k < 4u; k++) { trk[k].p[P_DLY] = (int16_t)dl; trk[k].p[P_CHOR] = (int16_t)ch; }
+        song.g[G_DPING] = (int16_t)ping; song.g[G_CSTER] = (int16_t)cst; song.g[G_DRTIM] = (int16_t)rt; song.g[G_DFDBK] = (int16_t)fb;
+    }
+    if (!strchr(el, 'm')) trk[1].p[P_MUTE] = 1;
+    if (!strchr(el, 'c')) trk[2].p[P_MUTE] = 1;
+    if (!strchr(el, 'b')) trk[3].p[P_MUTE] = 1;
+    if (!strchr(el, 'd')) { memset(duck_dp, 0, sizeof duck_dp); dw_crv[3] = 0; }
+    for (s = 0; s < total; s++) {
+        uint32_t T = s / 2u, half = s & 1u, G = (T >> 4) & 1u ? 8u : 7u;
+        until(s * st);
+        if (!half && !(T & 1u)) { if (strchr(el, 'k')) hit(0, 127); else { trk[0].p[P_LN0] = 0; hit(0, 127); } }
+        if (!half && strchr(el, 'h')) hit(3, 120);
+        if (!half && (T & 3u) == 2u && strchr(el, 's')) hit(1, 120);
+        if (!half) {
+            int n = MEL[T & 15u] < 0 ? (int)G : MEL[T & 15u];
+            note(1, &hm, 48 + n, 110);
+        }
+        if (!half && !(T & 15u)) {                         /* (every two bars: the bass, the chord) */
+            static const int CT[4] = {3, 3, 5, 7};
+            int r = (T >> 4) & 1u ? 8 : 12;
+            note(3, &hb, 24 + r, 120);
+            for (k = 0; k < 7u; k++) {                    /* (G1 C2 Eb2 under, G2 C3 Eb3, G3 C4 Eb4: its 7 + 2 voices) */
+                static const int V[7] = {-1, 36, -2, -13, 48, -14, 60};
+                int v = V[k] == -1 ? 19 + (int)G : V[k] == -2 ? 36 + CT[(T >> 2) & 3u] : V[k] == -13 ? 31 + (int)G : V[k] == -14 ? 48 + CT[(T >> 2) & 3u] : V[k];
+                note(2, &hc[k], v, 80);
+            }
+        }
+    }
+    until(total * st);
+}
+/* ref03 (a batch): its plucked strings (a noise burst averaged round a short line, a second apart, four strings, one an
+ * octave down every 4 s) into two cross-fed lines of R/2 and R/3: HIVE's KOTO strings, DELAY 1/2 s with the right 2/3 */
+static int r3v[6] = {1, 100, 40, 25, 100, 0};
+static void ref03ks(double sec)
+{
+    uint32_t s, k;
+    int hs[4] = {-1, -1, -1, -1};
+    if (getenv("SL_R3")) sscanf(getenv("SL_R3"), "%d,%d,%d,%d,%d,%d", &r3v[0], &r3v[1], &r3v[2], &r3v[3], &r3v[4], &r3v[5]);
+    clean();
+    song.g[G_BPM] = 120; mgain = 4096; song.g[G_TUNE] = 30;
+    for (k = 0; k < 4u; k++) { part(k, ENGI_HIVE, (uint32_t)r3v[0], k == 3u ? 70 : r3v[1], 0, r3v[2], -1); trk[k].p[P_SUS] = 127; }
+    song.g[G_DTIME] = 6; song.g[G_DRTIM] = 2; song.g[G_DFDBK] = r3v[3]; song.g[G_DMIX] = r3v[4]; song.g[G_DPING] = (int16_t)r3v[5];   /* (1/2: 1 s .. at 120: R/2; x2/3) */
+    song.g[G_DTIME] = 47; song.g[G_DRTIM] = 2;            /* (441 ms ~ R/2, the right x2/3 ~ R/3) */
+    for (s = 0; s < (uint32_t)sec * 3u; s++) {             /* (a third of a second a tick: string 0 1 2 in turn) */
+        uint32_t q = s % 3u, sec4 = s / 12u;
+        until(s * FS / 3.0);
+        note(q, &hs[q], (q == 0u ? (sec4 & 1u ? 62 : 60) : q == 1u ? 70 : 63) - 12, 110);
+        if (!(s % 12u)) note(3, &hs[3], (sec4 % 3u == 0u ? 48 : sec4 % 3u == 1u ? 45 : 42) - 12, 100);
+    }
+    until(sec * FS);
 }
 /* (v14h, the owner: "the kicks with FM sound bad") every factory kit's kick, four hits each, 0.6 s apart, a second
  * between kits (DRUM_PRESETS' order) */
@@ -825,6 +975,18 @@ static void capscreens(const char *dir)
     nav_put(SEC_EDIT, "CAP EDIT"); frame(); screen_save(dir, "alien_cap_edit");
     al_kb(0, t, 0); blocks(8);
 }
+static void wtest(int n, int e0)                         /* (analysis: one WAVE note, its spectrum) */
+{
+    clean();
+    law_part(1, 0, 104, 0, 0, 0);
+    trk[1].p[P_E0] = (int16_t)e0; trk[1].p[P_E1] = 0; trk[1].p[P_VOICE] = V_MONO;
+    if (getenv("SL_WP")) { int a, b; sscanf(getenv("SL_WP"), "%d,%d", &a, &b); trk[1].p[a] = (int16_t)b; }
+    if (getenv("SL_A1")) { int q = atoi(getenv("SL_A1")); if (q & 1) { trk[1].p[P_DEC] = 64; trk[1].p[P_SUS] = 0; trk[1].p[P_REL] = 30; } if (q & 2) trk[1].p[P_DXIMG] = 127; if (q & 4) trk[1].p[P_E6] = 12; if (q & 8) trk[1].p[P_FCUT] = 127; }
+    if (getenv("SL_DK")) { int8_t dp[NTRK] = {-1, -1, 100, -1, -1, -1}; duck_parts(100, dp); }
+    if (getenv("SL_BPM")) song.g[G_BPM] = 127;
+    if (getenv("SL_RT")) { int h = -1; double at; for (at = 0; at < 4.0; at += 0.2354) { until(at * FS); note(1, &h, n + (getenv("SL_RT")[0] == '2' ? ((int)(at / 0.2354) & 1) * 7 : 0), 110); } note(1, &h, -1, 0); until(4.5 * FS); return; }
+    on(1, n, 110); until(4.0 * FS); off(1, n); until(4.5 * FS);
+}
 int main(int argc, char **argv)
 {
     double sec;
@@ -848,6 +1010,10 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "capseqe")) capseqe();
     else if (!strcmp(argv[1], "capscreens")) { slf = fopen("/dev/null", "wb"); capscreens(argv[4]); }
     else if (!strcmp(argv[1], "r06")) ref06(sec, argc > 4 ? argv[4] : "kshbl");
+    else if (!strcmp(argv[1], "wtest")) wtest(atoi(argv[4]), atoi(argv[5]));
+    else if (!strcmp(argv[1], "r03ks")) ref03ks(sec);
+    else if (!strcmp(argv[1], "r01")) ref01(sec, argc > 4 ? argv[4] : "abhks");
+    else if (!strcmp(argv[1], "r02")) ref02(sec, argc > 4 ? argv[4] : "mcbkhsd");
     fclose(slf);
     return 0;
 }
