@@ -38,7 +38,7 @@ export class Eyes {
     for (let i = 0; i < this.N; i++) { const a = i / this.N * Math.PI * 2, x = 60 + Math.cos(a) * this.R, y = 80 + Math.sin(a) * this.R; this.pts.push({ x, y, px: x, py: y }); }
     this.c = { x: 60, y: 80, px: 60, py: 80 };
     /* the layers, far (d small) to near: trees (a trunk, a crown of blobs) or, at night, pines; a stretch of ground */
-    this.layers = [0.15, 0.3, 0.5, 0.75].map((d) => ({ d, items: Array.from({ length: 14 }, (_, k) => ({ x: k * 34 / (0.4 + d) + r() * 30, h: (40 + r() * 50) * (0.55 + d * 0.7), w: 2 + d * 4 + r() * 2, lean: (r() - 0.5) * 0.25, seed: (r() * 1e9) | 0, ph: r() * 6 })) }));
+    this.layers = [0.06, 0.12, 0.2, 0.3, 0.42, 0.56, 0.75].map((d) => ({ d, items: Array.from({ length: 14 }, (_, k) => ({ x: k * 34 / (0.4 + d) + r() * 30, h: (40 + r() * 50) * (0.55 + d * 0.7), w: 2 + d * 4 + r() * 2, lean: (r() - 0.5) * 0.25, seed: (r() * 1e9) | 0, ph: r() * 6 })) }));
     this.grass = Array.from({ length: 70 }, () => ({ x: r() * LW, h: 8 + r() * 22, ph: r() * 6, lean: 0.2 + r() * 0.5 }));
     this.stars = Array.from({ length: 50 }, () => ({ x: r() * LW, y: r() * LH * 0.55, b: r() }));
     this.moon = { x: 30 + r() * 60, y: 18 + r() * 20 };
@@ -119,6 +119,7 @@ export class Eyes {
     this.def = K.def ?? 0.5; this.react = K.react ?? 0.6; this.mixK = K.mix ?? 0.5;
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000) || 0.016; this.last = now; this.t += dt;
     this.step(dt);
+    this.bob = Math.sin(this.t * 0.45) * 3 + Math.sin(this.t * 0.17) * 2;   // the eye breathing: near things move more
     const g = this.g, lvl = Math.max(...this.lv), night = this.scene === "night", n = this.P.length;
     if (["corridor", "cave", "lines", "cloud", "micro", "trails", "block"].includes(this.scene)) this.backdrop(g, lvl, n); else {
     // the sky: the light behind the layers (lighter where it comes from), a little more with the music
@@ -138,9 +139,11 @@ export class Eyes {
     // the layers, far to near: each one slower than the camera, lighter in the fog the farther it is
     for (const L of this.layers) {
       const off = this.camX * L.d, span = 14 * 34 / (0.4 + L.d), shade = night ? 0.18 + L.d * 0.5 : 0.18 + (1 - L.d) * 0.5;
-      const base = (x) => this.ground(x + off) - 16 * (1 - L.d) - (night ? 30 * (1 - L.d) : 10 * (1 - L.d));
+      const bob = this.bob * L.d, base = (x) => this.ground(x + off) - 16 * (1 - L.d) - (night ? 30 * (1 - L.d) : 10 * (1 - L.d)) + bob;
+      if (L.d < 0.1 && !L.ridge) L.ridge = true;                    // (the farthest: a mountain ridge, not trees)
       g.fillStyle = this.mix(shade);
       g.beginPath(); g.moveTo(0, LH); for (let x = 0; x <= LW; x += 4) g.lineTo(x, base(x)); g.lineTo(LW, LH); g.fill();
+      if (L.ridge) { g.beginPath(); g.moveTo(0, LH); for (let x = 0; x <= LW; x += 3) { const wx = x + off; g.lineTo(x, base(x) - 26 - Math.abs(Math.sin(wx * 0.011)) * 30 - Math.abs(Math.sin(wx * 0.037 + 1)) * 10); } g.lineTo(LW, LH); g.fill(); continue; }
       for (const it of L.items) {
         const x = ((it.x - off) % span + span) % span - 20; if (x > LW + 20) continue;
         const y = base(x), sway = Math.sin(this.t * (1 + L.d) + it.ph) * (0.6 + this.wind * 4) * L.d;
@@ -200,6 +203,14 @@ export class Eyes {
       g.lineTo(LW, 0); g.fill();
       for (let k = 0; k < 9; k++) { const x = ((k * 41 - this.camX * 1.2) % (LW + 40) + LW + 40) % (LW + 40) - 20, len = 10 + ((k * 13) % 22), sw = Math.sin(this.t * 1.5 + k) * (1 + this.wind * 4); for (let j = 0; j < len; j++) g.fillRect(Math.round(x + sw * j / len), 12 + j, 1, 1); }
       for (let k = 0; k < 2; k++) { const x = ((k * 230 + 60 - this.camX * 1.6) % (LW + 160) + LW + 160) % (LW + 160) - 80; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 16, 0); g.lineTo(x + 22, LH); g.lineTo(x - 4, LH); g.fill(); }
+    }
+    // the nearest: dark fronds at the bottom corners, faster than everything (the eye is among them)
+    if (this.scene === "forest" || night || this.scene === "cave") {
+      g.fillStyle = this.col(0);
+      for (let k = 0; k < 3; k++) {
+        const x0 = ((k * 170 + 40 - this.camX * 2.2) % (LW + 200) + LW + 200) % (LW + 200) - 100, y0 = LH + 6 - this.bob * 1.6, sw = Math.sin(this.t * 0.9 + k) * (2 + this.wind * 8);
+        for (let f = 0; f < 7; f++) { const a = -Math.PI / 2 + (f - 3) * 0.32 + sw * 0.02, L2 = 40 + (f % 3) * 16; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + Math.cos(a) * L2 * 0.6 + sw, y0 + Math.sin(a) * L2 * 0.6, x0 + Math.cos(a + 0.3) * L2 + sw * 1.5, y0 + Math.sin(a + 0.3) * L2); g.lineTo(x0 + Math.cos(a + 0.36) * L2 * 0.9 + sw * 1.4, y0 + Math.sin(a + 0.36) * L2 * 0.9); g.quadraticCurveTo(x0 + Math.cos(a + 0.1) * L2 * 0.5, y0 + Math.sin(a + 0.1) * L2 * 0.5, x0 + 3, y0); g.fill(); }
+      }
     }
     // the grass in front: blades swaying with the wind, their tips lit on a hit
     if (this.scene === "forest" || night || this.scene === "cave") for (const b of this.grass) {
@@ -304,7 +315,7 @@ export class Eyes {
       if (sx < 0 || sx > LW || sy < 0 || sy > LH) continue;
       const near = Math.max(0, Math.min(1, 1 / p.z - 0.3)), lit = Math.abs(sx - sweep) < 10 ? 0.35 : 0;
       if (Math.random() > 0.55 + near * 0.45) continue;               // sparser far
-      g.fillStyle = this.mix(Math.min(1, 0.2 + near * 0.6 + lit + lvl * 0.1)); g.fillRect(Math.round(sx + j), Math.round(sy), 1, 1);
+      g.fillStyle = this.mix(Math.min(1, 0.2 + near * 0.6 + lit + lvl * 0.1)); const ps = p.z < 0.55 ? 2 : 1; g.fillRect(Math.round(sx + j), Math.round(sy + this.bob * near), ps, ps);
     }
     const hz = g.createLinearGradient(0, H0 - 40, 0, H0 + 10); hz.addColorStop(0, "rgba(0,0,0,0)"); hz.addColorStop(1, this.mix(0.25)); g.globalAlpha = 0.25; g.fillStyle = hz; g.fillRect(0, H0 - 40, LW, 50); g.globalAlpha = 1;
   }
@@ -313,14 +324,15 @@ export class Eyes {
   drawMicro(g, lvl, n) {
     g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
     const bg = g.createRadialGradient(LW * 0.5, LH * 0.5, 10, LW * 0.5, LH * 0.5, LW * 0.6); bg.addColorStop(0, this.mix(0.22 + lvl * 0.1)); bg.addColorStop(1, this.mix(0.02)); g.fillStyle = bg; g.fillRect(0, 0, LW, LH);
-    if (!this.cells) { const r = rnd(777); this.cells = Array.from({ length: 7 }, () => ({ x: r() * LW, y: r() * LH, a: r() * 6.28, L: 24 + r() * 26, W: 8 + r() * 6, va: (r() - 0.5) * 0.004, v: 0.05 + r() * 0.12, ph: r() * 6 })); this.specks = Array.from({ length: 60 }, () => ({ x: r() * LW, y: r() * LH, s: r() < 0.2 ? 3 : 1, ph: r() * 6 })); }
+    if (!this.cells) { const r = rnd(777); this.cells = Array.from({ length: 12 }, () => ({ x: r() * LW, y: r() * LH, z: 0.45 + r() * 1.6, a: r() * 6.28, L: 24 + r() * 26, W: 8 + r() * 6, va: (r() - 0.5) * 0.004, v: 0.05 + r() * 0.12, ph: r() * 6 })).sort((a, b) => b.z - a.z); this.specks = Array.from({ length: 60 }, () => ({ x: r() * LW, y: r() * LH, s: r() < 0.2 ? 3 : 1, ph: r() * 6 })); }
     for (const p of this.specks) { const x = ((p.x - this.camX * 0.15 + Math.sin(this.t * 0.3 + p.ph) * 3) % LW + LW) % LW, y = p.y + Math.cos(this.t * 0.25 + p.ph) * 2;
       if (p.s > 1) { g.strokeStyle = this.col(n - 1); g.beginPath(); g.ellipse(x, y, 3, 2, 0, 0, Math.PI * 2); g.stroke(); g.fillStyle = this.col(n - 2); g.fillRect(Math.round(x) - 1, Math.round(y), 2, 1); }
       else { g.fillStyle = this.col(2); g.fillRect(Math.round(x), Math.round(y), 1, 1); } }
     for (const c of this.cells) {
       c.a += c.va + this.lv[1] * 0.002; c.x += Math.cos(c.a) * c.v; c.y += Math.sin(c.a) * c.v;
-      const x = ((c.x - this.camX * 0.2) % (LW + 80) + LW + 80) % (LW + 80) - 40, y = ((c.y % LH) + LH) % LH, pulse = 1 + Math.sin(this.t * 2 + c.ph) * 0.03 + this.lv[0] * 0.05;
-      g.save(); g.translate(x, y); g.rotate(c.a);
+      const sc = 1 / c.z, far = c.z > 1.2, W2 = LW + 160 * sc, x = ((c.x - this.camX * 0.2 * sc) % W2 + W2) % W2 - 80 * sc, y = ((c.y % LH) + LH) % LH + this.bob * sc, pulse = (1 + Math.sin(this.t * 2 + c.ph) * 0.03 + this.lv[0] * 0.05) * sc;
+      g.save(); g.translate(x, y); g.rotate(c.a); g.globalAlpha = far ? 0.45 : 1;
+      if (far) { g.strokeStyle = this.mix(0.4); g.lineWidth = 1; g.beginPath(); g.ellipse(0, 0, c.L * pulse, c.W * pulse, 0, 0, Math.PI * 2); g.stroke(); g.restore(); g.globalAlpha = 1; continue; }   // out of focus: a faint rim
       g.fillStyle = this.mix(0.3); g.beginPath(); g.ellipse(0, 0, c.L * pulse, c.W * pulse, 0, 0, Math.PI * 2); g.fill();
       const r = rnd(Math.floor(c.ph * 1000)); g.fillStyle = this.mix(0.45); for (let i = 0; i < 40; i++) { const u = (r() - 0.5) * 1.8, v = (r() - 0.5) * 1.6; if (u * u + v * v < 0.8) g.fillRect(u * c.L, v * c.W, 1, 1); }   // its grain
       g.strokeStyle = this.col(n - 1); g.lineWidth = 1; g.beginPath(); g.ellipse(0, 0, c.L * pulse, c.W * pulse, 0, 0, Math.PI * 2); g.stroke();
@@ -331,15 +343,16 @@ export class Eyes {
   /* long exposure: lights that move with the music leave their trails; the picture fades slowly; the light heats with speed */
   drawTrails(g, lvl, n) {
     if (!this.acc) { this.acc = document.createElement("canvas"); this.acc.width = LW; this.acc.height = LH; this.ag = this.acc.getContext("2d"); this.ag.fillStyle = this.col(0); this.ag.fillRect(0, 0, LW, LH);
-      const r = rnd(31); this.lights = Array.from({ length: 6 }, (_, i) => ({ x: r() * LW, y: r() * LH, px: 0, py: 0, f1: 0.3 + r(), f2: 0.2 + r(), ph: r() * 6, band: i % 3 })); }
+      const r = rnd(31); this.lights = Array.from({ length: 9 }, (_, i) => ({ x: r() * LW, y: r() * LH, px: 0, py: 0, f1: 0.3 + r(), f2: 0.2 + r(), ph: r() * 6, band: i % 3, z: 0.5 + r() * 2 })); }
     const a = this.ag; a.globalAlpha = 0.06 + (1 - lvl) * 0.04; a.fillStyle = this.col(0); a.fillRect(0, 0, LW, LH); a.globalAlpha = 1;
     for (const L of this.lights) {
       L.px = L.x; L.py = L.y; const e = this.lv[L.band * 2] || 0, sp = 0.6 + e * 3 + this.flash * 2;
-      L.x = LW * 0.5 + Math.sin(this.t * L.f1 * sp * 0.6 + L.ph) * LW * 0.42 + Math.sin(this.t * 3.1 + L.ph) * e * 20;
-      L.y = LH * 0.5 + Math.sin(this.t * L.f2 * sp * 0.7 + L.ph * 2) * LH * 0.4 + Math.cos(this.t * 2.3 + L.ph) * e * 14;
+      const zs = 1 / L.z;                                           // its distance: the nearer, the wider its path and its line
+      L.x = LW * 0.5 + (Math.sin(this.t * L.f1 * sp * 0.6 + L.ph) * LW * 0.42 + Math.sin(this.t * 3.1 + L.ph) * e * 20) * Math.min(1.4, zs);
+      L.y = LH * 0.5 + (Math.sin(this.t * L.f2 * sp * 0.7 + L.ph * 2) * LH * 0.4 + Math.cos(this.t * 2.3 + L.ph) * e * 14) * Math.min(1.4, zs) + this.bob * zs;
       if (!L.px && !L.py) continue;
       const v = Math.min(1, Math.hypot(L.x - L.px, L.y - L.py) / 6);
-      a.strokeStyle = this.mix(0.5 + v * 0.5); a.lineWidth = 1 + e * 2; a.lineCap = "round"; a.beginPath(); a.moveTo(L.px, L.py); a.lineTo(L.x, L.y); a.stroke();
+      a.strokeStyle = this.mix(Math.min(1, (0.3 + v * 0.5) * Math.min(1.3, 1 / L.z) + 0.1)); a.lineWidth = Math.max(1, (1 + e * 2) / L.z); a.lineCap = "round"; a.beginPath(); a.moveTo(L.px, L.py); a.lineTo(L.x, L.y); a.stroke();
       a.strokeStyle = this.mix(0.35); a.lineWidth = 1; a.setLineDash([1, 2]); a.beginPath(); a.moveTo(L.px + 3, L.py + 2); a.lineTo(L.x + 3, L.y + 2); a.stroke(); a.setLineDash([]);   // a dotted echo
     }
     g.drawImage(this.acc, 0, 0);
@@ -347,7 +360,11 @@ export class Eyes {
   /* an isometric block of terrain in line, turning slowly: its surface ridges lifted by the music, its sides cut sheer */
   drawBlock(g, lvl, n) {
     g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
-    const S = 24, half = S / 2, cx = LW * 0.5, cy = LH * 0.5, rot = this.t * 0.08 + 0.6, cs = Math.cos(rot), sn = Math.sin(rot), k = 4.2, hgt = 38;
+    for (let r2 = 1; r2 < 12; r2++) {                               // a floor of dots receding to the horizon
+      const z = r2 * r2 * 0.6 + 4, y = LH * 0.62 + 260 / z + this.bob * 0.3; if (y > LH) continue;
+      g.fillStyle = this.mix(Math.min(0.6, 0.12 + 3 / z)); for (let x = (this.t * 4 / z) % (40 / z * 4); x < LW; x += 160 / z + 2) g.fillRect(Math.round(x), Math.round(y), 1, 1);
+    }
+    const S = 24, half = S / 2, cx = LW * 0.5, cy = LH * 0.5 + this.bob * 0.6, rot = this.t * 0.08 + 0.6, cs = Math.cos(rot), sn = Math.sin(rot), k = 4.2, hgt = 38;
     const rotd = (u, v) => [u * cs - v * sn, u * sn + v * cs];
     const P = (u, v, h) => { const [x, y] = rotd(u, v); return [cx + (x - y) * k, cy + (x + y) * k * 0.5 - h]; };
     const H = (u, v) => { const q = this.t * 0.2; return (Math.sin(u * 0.45 + q) * 0.6 + Math.sin(v * 0.6 - q * 0.7) * 0.5 + Math.sin((u + v) * 1.3) * 0.25 + Math.sin(u * 2.9 + v * 2.1) * 0.15) * (5 + lvl * 12) + 8; };
