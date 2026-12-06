@@ -942,3 +942,7 @@ página.
 - Portada nueva: una tarjeta de color por lugar (EMULADOR amarillo, INSTALADOR cobalto, EDITOR rosa).
 - Emulador: los botones del FM-1 dibujado como píldoras con el aro del color de su sala.
 - Editor: pestañas píldora, la grilla de pasos en celdas redondas, la mezcla en tarjetas; se llama JIANT EAR EDITOR.
+- VISUALES (en el emulador): el visualizador de JIANT Studio (radio-vis.js, sus seis criaturas, una por pista)
+  traído con una piel "ear": tanque crema, líneas y puntos en tinta, cada criatura pelotas planas del color de su
+  pista multiplicadas, etiquetas en píldoras, niveles como pelotas y la energía en una línea cobalto. Lo alimentan
+  los stems del emulador (jiantEmu.tap); botón de pantalla completa.
