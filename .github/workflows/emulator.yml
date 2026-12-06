@@ -86,6 +86,15 @@ jobs:
           python3 tools/build.py
           V=$(ver .)
           python3 web/fetch_prev.py "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}" build/prev || true
+          # (v1.4) v1.3, the last with FUNC and DRUM-F, offered always (make_site.py PINNED): built once from origin/v13's
+          # last commit (v1.3b8 as "BYTE v1.3") while the live site lacks it
+          if ! grep -q '"BYTE v1.3-' build/prev/versions.json 2>/dev/null; then
+            V13=d8565478ad2e07fbfd011c468591f95f40b3ef9a
+            git fetch --depth 1 origin "$V13" && git worktree add build/v13 "$V13" &&
+            sed -i 's/^#define FELUCCA_VERSION "BYTE v1.3b8"/#define FELUCCA_VERSION "BYTE v1.3"/' build/v13/firmware/src/felucca.c &&
+            (cd build/v13 && python3 tools/build.py) &&
+            python3 web/make_site.py --add-prev build/v13/build/felucca.fwsc "BYTE v1.3-${V13::7}" build/prev || echo "v1.3 not added"
+          fi
           python3 web/make_site.py build/felucca.fwsc "${V:-dev}-${GITHUB_SHA::7}" build/site build/prev
           cp -r build/site/webapp build/site/firmware build/emu/
       # (JIANT 0.7.9) the stems app's phase-0 probe (android/probe), next to the installer: app/jiant-probe.apk

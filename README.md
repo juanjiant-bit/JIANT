@@ -94,7 +94,7 @@ factory formula. The same knobs always give the same formula.
 own. The filter's **KEY TRK** has a step past 100 %, **NOTE**: the cutoff on the semitone and the resonance's peak on
 the note played.
 
-### ALIEN (v1.4a1)
+### ALIEN (v1.4)
 
 A radio you tune, of songs made by formulas. One continuous dial (DIAL, 87.5 to 113.0): every position is a station,
 and a station plays **songs**: a style from a ring of 28 (ambient, drone, dream pop, synth pop, disco, house, deep
@@ -111,18 +111,19 @@ chip, IDM and noise. When a song ends the station plays its next one.
   taps, vibrato, scoops) sings the melody's syllables in an earthly-like language (Spanish-, Japanese-, Slavic-,
   Arabic-, Hindi-, Mandarin-, Swahili-, Finnish-like) or, with WORLD up, an invented one; TALK stations have a DJ
   speaking (phrases, stresses, questions) through a broadcast's band over the song.
-- **TUNE**: DIAL, BIAS (EVEN, MUSIC+, VOICE+, NOISE+, DRONE+), WILD (tame to chaotic: modes, forms, borrowed
-  colours), STATIC. **STATION**: WORLD, CORRUPT, LAYER (what of the station applies on the part), AIR (ON: the radio
-  always on; KEYS: a note plays it). Turning the dial tunes through the band's noise into the next station, its song
-  already going.
+- **The knobs** (named in Spanish on the device), each value a word: **RADIO** DIAL, CLIMA (CALMO .. BRUTAL), RAREZA
+  (NORMAL .. ALIEN), VOCES (NUNCA .. COROS); **SENAL** MUNDO (TIERRA .. ALIEN: the languages), DERIVA (the radio changes
+  station on its own), DENSIDAD, ESPACIO. STATIC is the radio's own: now and then the signal fades, drops out or a
+  neighbour bleeds in.
 - **Harmony**: with a SCALE the songs follow it (SCALE: FOLLOW); with CHR each song has its own key.
-- **The keys**: the 16 whites are **captures, played as samples**: a capture is the song and its place (section and
-  bar), 128 B. Press: it plays from there, the same sound every time. Release: it **chokes** (3 ms to silence, its
-  sends and the FX returns with it, the effects' lines cleared). Hold a white and turn DIAL to tune, release to capture;
-  tap an empty white to capture the station where it is. SHIFT + white clears. The blacks: SEEK< SEEK> BLEED CORRUPT
-  FREEZE NEXT SONG KEEP UNDO BIAS< BIAS> SHIFT.
-- **Layers, not overwrites**: a station plays on top of the part's own settings; **KEEP** bakes its sends, filter and
-  MOD routes into the part, UNDO puts it back.
+- **Captures**: the 16 whites, **played as samples**: a capture is the song and its place (section and bar), 128 B,
+  saved with the project. Press: it plays from there, the same sound every time. Release: it **chokes** (3 ms, its
+  sends and the FX returns with it). **OCT+ held + a white** records what plays into it, **OCT- held + a white** erases
+  it. **CAPTURA / CAP EDIT**: SPEED (x1/2 .. x2), BEND, TRANSP, SEND, START and KEYS (**SLICE**: a white its capture;
+  **CHROM**: every key plays the chosen capture, chromatic); on the sequencer a white is a step's note. The blacks:
+  SEEK< SEEK> BLEED CORRUPT FREEZE NEXT SONG KEEP UNDO CALMAR AGITAR SHIFT.
+- **The panel**: a dial of sigils (the 28 styles on a ring the beat and STATIC warp), the syllable sung written in the
+  station's own script, the parts as moons, the captures as their stations' sigils, "RADIO ALIEN 104.7" over it.
 
 ## The generator and the harmony
 
@@ -261,13 +262,31 @@ JIANT FM's palette is the default; MENU > DISPLAY > COLOR has C64, CONTRAST, AMI
 
 ## Release notes
 
-### v1.4a1 (alpha, branch alien)
+### v1.4 (2026-12-06)
 
-- **ALIEN**, the generative radio (above), engine 18. Captures are saved with the project.
+Everything since v1.3 (the betas v1.4a1 .. v1.4b3) as one release.
+
+- **ALIEN**, the generative radio (above), engine 18, in FUNC's place. Captures are saved with the project.
 - **FUNC and DRUM-F retired.** A project with a FUNC or DRUM-F part loads with that part as ALIEN (the rest of the
-  project as it was). The emulator's formula panel has no FUNC tab; `func{ }` programs are refused.
+  project as it was). The emulator's formula panel has no FUNC tab; `func{ }` programs are refused. v1.3, the last
+  version with them, stays in the installer's list.
+- **DRUM-W**: SNARE (BODY TUNE WIRES LENGTH), KICK (CLICK DRIVE, each part's DUCK) and CURVE (SWEEP SNAP METAL CUBE: the
+  references' laws; on the KICK, PMOD is SWEEP's rate) pages; at 0 every pad sounds as before.
+- **WAVE**: the WARPs **XOR3** and **OCT3**, whole voices of the references.
+- **GLO > GLOBAL ENVELOPE** (JIANT FM V10.8.89's): every track's ENV stages scaled at once, ALIEN's too; saved with the
+  project ('G' 'E', the last block: an older firmware reads OFF).
+- **Tails** (JIANT FM V10.8.85 / .87 / .88): the master runs in Q17 and the DAC gets its low bits; voices truncate once;
+  sounds fade to silence without the bit-crushed tail.
+- **HOME > EYES** in VIS's place: the globe, MATH's squares and WAVE's phase orbit in turn, a new one every 2 bars, in
+  the heat of the tracks' levels. **VIS and MENU > SAVER are retired** (FELUCCA_VIS 0): their flash holds the new ALIEN
+  and HIVE panels and EYES; settings and projects that stored them load the same.
+- **HIVE**'s panel: the four strings with their 8 modes summed, the echo's shadow, PLACE and BOW drawn.
+- **HOME's globe** a lighter blue, more contrast on black.
+- **User wavetables**: six slots, U1 .. U6 (v1.4b3, as JIANT FM).
+- **Emulator**: the song's MIDI from the offline render (a file per track, or the song with a track per part) and a
+  record / export bar (WAV, STEMS, MIDI, the project).
 
-### v1.3 (draft: the beta v1.3b8, being tested on the FM-1)
+### v1.3 (2026-12-05: the beta v1.3b8; the installer keeps offering it, the last version with FUNC and DRUM-F)
 
 Everything since v1.2.1, the betas v1.3b1 .. v1.3b7 as one release.
 
