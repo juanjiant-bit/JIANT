@@ -1,2 +1,3 @@
 # versions taken back: the installers no longer offer them (web/fetch_prev.py)
 0.6.59   # the organic boxes, reverted in 0.6.60
+BYTE v1.4-9424aaa   # crashed at boot on devices (MA-01, a 2-aligned pool object read as words); fixed in v1.4.2
