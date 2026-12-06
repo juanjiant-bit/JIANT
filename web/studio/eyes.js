@@ -16,9 +16,9 @@ export const PALETTES = {
   night: ["#0d1a1f", "#1d3436", "#4f6f62", "#c9e3b8"],
   bone: ["#000000", "#3b3b3b", "#7c7c7c", "#c9c9c9", "#ffffff"],
   ink: ["#000000", "#ffffff"],
-  heat: ["#0b0b1e", "#3b3fa8", "#9d6bff", "#ff4a7a", "#ff8a1f", "#ffe14d"],
+  heat: ["#000000", "#1c0638", "#5a0f6e", "#a8205a", "#e0482c", "#f79a1e", "#ffe066", "#ffffff"],   // thermal: black to white through the iron glow
 };
-const SCENES = [["forest", "forest"], ["night", "night"], ["forest", "moss"], ["forest", "bone"], ["night", "ink"], ["forest", "heat"], ["corridor", "bone"], ["corridor", "ink"], ["cave", "moss"], ["cave", "forest"], ["lines", "night"], ["lines", "ink"]];
+const SCENES = [["forest", "forest"], ["night", "night"], ["forest", "moss"], ["forest", "bone"], ["night", "ink"], ["forest", "heat"], ["night", "heat"], ["cave", "heat"], ["corridor", "bone"], ["corridor", "ink"], ["cave", "moss"], ["cave", "forest"], ["lines", "night"], ["lines", "ink"]];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - 0.5);
 const hex = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 const rnd = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -39,6 +39,9 @@ export class Eyes {
     this.grass = Array.from({ length: 70 }, () => ({ x: r() * LW, h: 8 + r() * 22, ph: r() * 6, lean: 0.2 + r() * 0.5 }));
     this.stars = Array.from({ length: 50 }, () => ({ x: r() * LW, y: r() * LH * 0.55, b: r() }));
     this.moon = { x: 30 + r() * 60, y: 18 + r() * 20 };
+    /* fireflies: points in depth (z 0.25 near .. 3 far), wandering, coming and going toward the eye; each one's glow on and
+       off at its own pace, lit together by the music */
+    this.flies = Array.from({ length: 46 }, () => ({ x: r() * LW * 2, y: LH * (0.15 + r() * 0.7), z: 0.3 + r() * 2.6, vx: (r() - 0.5) * 0.3, vy: (r() - 0.5) * 0.1, vz: (r() - 0.5) * 0.01, ph: r() * 6.28, rate: 0.4 + r() * 1.4, glow: 0 }));
   }
   ground(x) {
     if (this.scene === "corridor") return LH * 0.88;
@@ -57,6 +60,8 @@ export class Eyes {
     if (h & 2) { this.dim = 1; if (Math.random() < 0.35 + (this.mixK ?? 0.5) * 0.4) this.spawn(1); }   // a snare: the lights falter, now and then a stone falls
     if (h & 4) for (let i = 0; i < 2; i++) this.sparks.push({ x: this.camX + Math.random() * LW, y: LH * (0.2 + Math.random() * 0.5), vx: (Math.random() - 0.5) * 0.15, vy: -0.03 - Math.random() * 0.05, life: 3 + Math.random() * 3 });   // a hat: a mote of dust
     if (h & 8) this.wind += 0.6;
+    if (h & 1) for (const f of this.flies) if (f.z < 1.2 && Math.random() < 0.5) f.glow = 1;          // a kick lights the near ones
+    if (h & 4) for (let i = 0; i < 4; i++) this.flies[(Math.random() * this.flies.length) | 0].glow = 1;   // a hat, a few anywhere
   }
   spawn(n) {
     for (let i = 0; i < n; i++) {
@@ -90,6 +95,14 @@ export class Eyes {
     for (const s of this.sparks) { s.x += s.vx + Math.sin(this.t + s.y) * 0.05; s.y += s.vy; s.life -= dt; }
     this.sparks = this.sparks.filter((s) => s.life > 0);
     this.wind = this.wind * 0.97 + this.lv[2] * 0.05; this.flash *= 0.9;
+    for (const f of this.flies) {                                    // a slow wander; toward the eye and away again
+      f.vx += (Math.random() - 0.5) * 0.02; f.vy += (Math.random() - 0.5) * 0.015; f.vz += (Math.random() - 0.5) * 0.0015;
+      f.vx *= 0.98; f.vy *= 0.97; f.vz *= 0.99; f.x += f.vx; f.y += f.vy; f.z += f.vz;
+      if (f.z < 0.25 || f.z > 3) f.vz = -f.vz * 0.8, f.z = Math.max(0.25, Math.min(3, f.z));
+      if (f.y < LH * 0.1 || f.y > LH * 0.85) f.vy = -f.vy;
+      const sx = (f.x - this.camX / f.z); if (sx < -40) f.x += LW + 80; else if (sx > LW + 40) f.x -= LW + 80;
+      f.glow = Math.max(f.glow * 0.94, Math.max(0, Math.sin(this.t * f.rate + f.ph)) ** 6 * (0.5 + this.lv[1] * 0.6));
+    }
     for (let i = 0; i < 6; i++) this.lv[i] *= 0.96;
     if (this.c.x > 1e6) { const d = this.c.x - 300; for (const p of all) { p.x -= d; p.px -= d; } this.camX -= d; for (const o of this.objs) o.x -= d; }
   }
@@ -189,6 +202,16 @@ export class Eyes {
     g.globalAlpha = Math.max(0, Math.min(0.85, (1 - this.light) * 0.9 + this.dim * 0.5)); g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
     const vg = g.createRadialGradient(LW / 2, LH * 0.55, LH * 0.35, LW / 2, LH * 0.55, LW * 0.62); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, this.col(0)); g.globalAlpha = 0.85; g.fillStyle = vg; g.fillRect(0, 0, LW, LH);
     g.globalAlpha = 1;
+    // the fireflies, far to near: the nearer the bigger and brighter (and blurred into a halo); their glow in the
+    // palette's heat, black to white; drawn over the dark, as light is
+    for (const f of [...this.flies].sort((a, b) => b.z - a.z)) {
+      if (f.glow < 0.05) continue;
+      const sx = f.x - this.camX / f.z, sy = LH * 0.5 + (f.y - LH * 0.5) / Math.max(0.6, f.z * 0.8), k = f.glow / f.z, hr = 1.5 + 5 / f.z;
+      if (sx < -10 || sx > LW + 10) continue;
+      const hg = g.createRadialGradient(sx, sy, 0, sx, sy, hr); hg.addColorStop(0, this.mix(Math.min(1, 0.45 + k * 0.6))); hg.addColorStop(1, "rgba(0,0,0,0)");
+      g.globalAlpha = Math.min(1, 0.25 + k * 0.6); g.fillStyle = hg; g.fillRect(sx - hr, sy - hr, hr * 2, hr * 2);
+      g.globalAlpha = 1; g.fillStyle = this.mix(Math.min(1, 0.6 + k * 0.5)); const d = f.z < 0.6 ? 2 : 1; g.fillRect(Math.round(sx), Math.round(sy), d, d);
+    }
     this.quantize();
     this.og.imageSmoothingEnabled = false; this.og.drawImage(this.sm, 0, 0, this.W, this.H);
   }
