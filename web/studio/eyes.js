@@ -23,17 +23,19 @@ export const PALETTES = {
   bytev: ["#000000", "#140a2e", "#4a2a8a", "#a77bff", "#ff7a1a", "#ffe8c0"],             // with its violet
   heat: ["#000000", "#1c0638", "#5a0f6e", "#a8205a", "#e0482c", "#f79a1e", "#ffe066", "#ffffff"],   // thermal: black to white through the iron glow
 };
-const SCENES = [["forest", "forest"], ["night", "night"], ["forest", "moss"], ["forest", "bone"], ["night", "ink"], ["forest", "heat"], ["night", "heat"], ["cave", "heat"], ["corridor", "bone"], ["corridor", "ink"], ["cave", "moss"], ["cave", "forest"], ["lines", "night"], ["lines", "ink"], ["cloud", "scan"], ["cloud", "heat"], ["micro", "field"], ["micro", "cyan"], ["trails", "heat"], ["trails", "ink"], ["block", "ink"], ["block", "cyan"], ["radar", "byte"], ["tunnel", "byte"], ["tunnel", "bytev"], ["life", "byte"], ["life", "bytev"], ["scope", "byte"], ["orbit", "bytev"], ["orbit", "byte"]];
+const SCENES = [["forest", "forest"], ["night", "night"], ["forest", "moss"], ["forest", "bone"], ["night", "ink"], ["forest", "heat"], ["night", "heat"], ["cave", "heat"], ["corridor", "bone"], ["corridor", "ink"], ["cave", "moss"], ["cave", "forest"], ["lines", "night"], ["lines", "ink"], ["cloud", "scan"], ["cloud", "heat"], ["micro", "field"], ["micro", "cyan"], ["trails", "heat"], ["trails", "ink"], ["block", "ink"], ["block", "cyan"], ["radar", "byte"], ["tunnel", "byte"], ["tunnel", "bytev"], ["life", "byte"], ["life", "bytev"], ["scope", "byte"], ["orbit", "bytev"], ["orbit", "byte"], ["fecho", "byte"], ["fecho", "heat"], ["fpoints", "scan"], ["fpoints", "bytev"], ["fcut", "bone"], ["fcut", "byte"], ["fslit", "heat"], ["fslit", "ink"]];
+export { SCENES };
+export const FW_SCENES = ["fecho", "fpoints", "fcut", "fslit"];   // made of the firmware's own screen
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - 0.5);
 const hex = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 const rnd = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 /* the old export: a colour of the heat palette by v 0..1 */
 export function heat(v, a = 1) { const P = PALETTES.heat.map(hex), i = Math.max(0, Math.min(P.length - 1, Math.round(v * (P.length - 1)))); return `rgba(${P[i][0]},${P[i][1]},${P[i][2]},${a})`; }
 export class Eyes {
-  constructor(W, H, seed = 7) {
+  constructor(W, H, seed = 7, pick = -1) {
     this.W = W; this.H = H; this.out = document.createElement("canvas"); this.out.width = W; this.out.height = H; this.og = this.out.getContext("2d");
     this.sm = document.createElement("canvas"); this.sm.width = LW; this.sm.height = LH; this.g = this.sm.getContext("2d", { willReadFrequently: true });
-    const r = rnd(((Math.imul(seed || 7, 2654435761) >>> 0) % 2147483646) + 1); r(); r(); const sc = SCENES[Math.floor(r() * SCENES.length)];
+    const r = rnd(((Math.imul(seed || 7, 2654435761) >>> 0) % 2147483646) + 1); r(); r(); const sc = SCENES[pick >= 0 && pick < SCENES.length ? pick : Math.floor(r() * SCENES.length)];
     this.scene = sc[0]; this.palName = sc[1]; this.P = PALETTES[sc[1]]; this.PR = this.P.map(hex); this.r = r;
     this.lv = new Float32Array(6); this.wind = 0; this.camX = 0; this.t = 0; this.last = 0; this.flash = 0; this.objs = []; this.sparks = [];
     this.R = 5; this.N = 14; this.pts = []; this.light = 0.6;
@@ -49,7 +51,7 @@ export class Eyes {
     this.flies = Array.from({ length: 46 }, () => ({ x: r() * LW * 2, y: LH * (0.15 + r() * 0.7), z: 0.3 + r() * 2.6, vx: (r() - 0.5) * 0.3, vy: (r() - 0.5) * 0.1, vz: (r() - 0.5) * 0.01, ph: r() * 6.28, rate: 0.4 + r() * 1.4, glow: 0 }));
   }
   ground(x) {
-    if (["micro", "trails", "radar", "tunnel", "scope", "orbit"].includes(this.scene)) return LH * 0.94;
+    if (["micro", "trails", "radar", "tunnel", "scope", "orbit", "fecho", "fpoints", "fcut", "fslit"].includes(this.scene)) return LH * 0.94;
     if (this.scene === "life") return LH * 0.9;
     if (this.scene === "block") return LH * 0.9;
     if (this.scene === "cloud") return LH * 0.82 + Math.sin(x * 0.01) * 3;
@@ -124,7 +126,7 @@ export class Eyes {
     this.step(dt);
     this.bob = Math.sin(this.t * 0.45) * 3 + Math.sin(this.t * 0.17) * 2;   // the eye breathing: near things move more
     const g = this.g, lvl = Math.max(...this.lv), night = this.scene === "night", n = this.P.length;
-    if (["corridor", "cave", "lines", "cloud", "micro", "trails", "block", "radar", "tunnel", "life", "scope", "orbit"].includes(this.scene)) this.backdrop(g, lvl, n); else {
+    if (["corridor", "cave", "lines", "cloud", "micro", "trails", "block", "radar", "tunnel", "life", "scope", "orbit", "fecho", "fpoints", "fcut", "fslit"].includes(this.scene)) this.backdrop(g, lvl, n); else {
     // the sky: the light behind the layers (lighter where it comes from), a little more with the music
     const sky = g.createLinearGradient(0, 0, 0, LH);
     if (night) { sky.addColorStop(0, this.mix(0)); sky.addColorStop(1, this.mix(0.04 + lvl * 0.08)); }
@@ -182,7 +184,7 @@ export class Eyes {
     const pts = this.pts, cx = this.c.x, cy = this.c.y, sp = Math.min(1, Math.hypot(this.c.x - this.c.px, this.c.y - this.c.py) / 4);
     /* the being: in the dark a pale wisp with a halo that breathes, against the light a small dark shape with one pale
        point; never a face */
-    const glow = ["night", "lines", "trails", "block", "radar", "tunnel", "life", "scope", "orbit"].includes(this.scene), shape = () => { g.beginPath(); for (let i = 0; i <= this.N; i++) { const a = pts[i % this.N], b = pts[(i + 1) % this.N], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; i ? g.quadraticCurveTo(a.x, a.y, mx, my) : g.moveTo(mx, my); } };
+    const glow = ["night", "lines", "trails", "block", "radar", "tunnel", "life", "scope", "orbit", "fecho", "fpoints", "fcut", "fslit"].includes(this.scene), shape = () => { g.beginPath(); for (let i = 0; i <= this.N; i++) { const a = pts[i % this.N], b = pts[(i + 1) % this.N], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; i ? g.quadraticCurveTo(a.x, a.y, mx, my) : g.moveTo(mx, my); } };
     if (this.scene === "cloud") {                                  // a cloud of points, like the scan around it
       for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * this.R; g.fillStyle = this.col(n - 1 - (i % 2)); g.fillRect(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr), 1, 1); }
     } else if (this.scene === "micro") {                           // a cell: a bright rim, a darker grain inside, cilia beating
@@ -253,6 +255,7 @@ export class Eyes {
     if (this.scene === "life") return this.drawLife(g, lvl, n);
     if (this.scene === "scope") return this.drawScope(g, lvl, n);
     if (this.scene === "orbit") return this.drawOrbit(g, lvl, n);
+    if (FW_SCENES.includes(this.scene)) return this.drawFw(g, lvl, n);
     if (this.scene === "lines") {                                    // ridges back to front, each hiding what is behind it
       g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
       g.strokeStyle = this.col(n - 1); g.lineWidth = 1;
@@ -469,6 +472,49 @@ export class Eyes {
     for (const p of P) { if (p.d < 1.02 && p.d > 0.98) continue; const near = Math.max(0, 1.4 - p.d), s = near > 0.55 ? 3 : near > 0.3 ? 2 : 1; g.fillStyle = this.mix(Math.min(1, 0.2 + near * 0.7 + this.lv[p.o.band] * 0.3)); g.fillRect(Math.round(p.x), Math.round(p.y), s, s); }
     const cr = 6 + this.lv[0] * 6 + this.flash * 4, cg = g.createRadialGradient(cx, cy, 0, cx, cy, cr * 2.5); cg.addColorStop(0, this.mix(1)); cg.addColorStop(0.4, this.mix(0.7)); cg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = cg; g.fillRect(cx - cr * 2.5, cy - cr * 2.5, cr * 5, cr * 5);
     this.hud(g, n);
+  }
+  /* ---- the firmware's own screen as matter: e.screen = () => a canvas (the emulator's, or the FM-1's live screen); each
+     frame it is read small (96 x 96, its brightness) and kept for a while (48 frames), and the scenes rebuild it:
+     ECHO its past frames receding into a tunnel, POINTS its pixels as a cloud lifted by their brightness, CUT its drawing
+     cut by brightness into layers at different depths, SLIT a slit-scan where each column is another moment */
+  grab() {
+    const c = this.screen && this.screen(); if (!c || !c.width) return false;
+    const S = 96; if (!this.fwc) { this.fwc = document.createElement("canvas"); this.fwc.width = this.fwc.height = S; this.fwg = this.fwc.getContext("2d", { willReadFrequently: true }); this.hist = []; }
+    try { this.fwg.drawImage(c, 0, 0, S, S); } catch (_) { return false; }
+    const d = this.fwg.getImageData(0, 0, S, S).data, L = new Float32Array(S * S);
+    for (let i = 0; i < S * S; i++) L[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.55 + d[i * 4 + 2] * 0.15) / 255;
+    this.hist.unshift(L); if (this.hist.length > 48) this.hist.pop();
+    return true;
+  }
+  drawFw(g, lvl, n) {
+    g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
+    if (!this.grab()) {                                             // no screen yet: a line that says where it comes from
+      g.fillStyle = this.col(n - 2); const t = "SCREEN: EMULATOR OR LIVE SCREEN"; for (let i = 0; i < t.length; i++) if (t[i] !== " ") g.fillRect(LW / 2 - t.length * 2 + i * 4, LH / 2, 3, 1 + ((i + Math.floor(this.t * 4)) % 3 === 0 ? 1 : 0));
+      return;
+    }
+    const S = 96, H = this.hist, cx = LW / 2, cy = LH / 2 + this.bob;
+    if (this.scene === "fecho") {                                   // the past frames, farther and dimmer the older
+      for (let k = Math.min(H.length - 1, 22); k >= 0; k -= (k > 8 ? 2 : 1)) {
+        const z = 1 + k * 0.28, size = 150 / z, x0 = cx - size / 2 + Math.sin(this.t * 0.5 + k * 0.3) * k * 1.5, y0 = cy - size / 2 + Math.cos(this.t * 0.4 + k * 0.2) * k, L = H[k], step = Math.max(1, Math.round(S / size)), px = size / S * step;
+        for (let y = 0; y < S; y += step) for (let x = 0; x < S; x += step) { const v = L[y * S + x]; if (v < 0.12) continue; g.fillStyle = this.mix(Math.min(1, v * (1.25 / z) + (k === 0 ? this.flash * 0.2 : 0))); g.fillRect(x0 + x * size / S, y0 + y * size / S, Math.max(1, px), Math.max(1, px)); }
+        g.strokeStyle = this.mix(0.25 / z + 0.05); g.strokeRect(Math.round(x0) + 0.5, Math.round(y0) + 0.5, Math.round(size), Math.round(size));
+      }
+    } else if (this.scene === "fpoints") {                         // a cloud: each bright pixel a point, lifted toward the eye by its brightness
+      const L = H[0], rot = this.t * 0.25, cs = Math.cos(rot), sn = Math.sin(rot), P = [];
+      for (let y = 0; y < S; y += 2) for (let x = 0; x < S; x += 2) { const v = L[y * S + x]; if (v < 0.15) continue; const u = (x - S / 2) / S, w = (y - S / 2) / S, h = v * (0.35 + this.lv[0] * 0.5); const X = u * cs - h * sn, Z = u * sn + h * cs + 1.6; P.push([X, w, Z, v]); }
+      P.sort((a, b) => b[2] - a[2]);
+      for (const [X, Y, Z, v] of P) { const sx = cx + X / Z * 230, sy = cy + Y / Z * 230, s2 = Z < 1.45 ? 2 : 1; g.fillStyle = this.mix(Math.min(1, v * (1.6 / Z))); g.fillRect(Math.round(sx), Math.round(sy), s2, s2); }
+    } else if (this.scene === "fcut") {                            // its drawing cut into bands of brightness, each band a layer at its own depth
+      const L = H[0], bands = 4;
+      for (let b = 0; b < bands; b++) {
+        const z = 1.6 - b * 0.3, size = 150 / z, sway = Math.sin(this.t * 0.5) * (b + 1) * 3 + this.bob * b * 0.5, x0 = cx - size / 2 + sway, y0 = cy - size / 2 + Math.cos(this.t * 0.35) * b * 2, lo = b / bands, hi = (b + 1) / bands;
+        g.fillStyle = this.mix(0.15 + b * 0.25 + (b === bands - 1 ? this.flash * 0.15 : 0));
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const v = L[y * S + x]; if (v > lo + 0.05 && v <= hi + 0.05) g.fillRect(x0 + x * size / S, y0 + y * size / S, Math.ceil(size / S), Math.ceil(size / S)); }
+      }
+    } else {                                                        // the slit-scan: column x shows the frame from x/2 frames ago
+      const size = 160, x0 = cx - size * 0.85, y0 = cy - size / 2;
+      for (let x = 0; x < S; x++) { const L = H[Math.min(H.length - 1, Math.floor((x / S) * H.length * (0.6 + lvl * 0.4)))]; for (let y = 0; y < S; y++) { const v = L[y * S + x]; if (v < 0.12) continue; g.fillStyle = this.mix(Math.min(1, v)); g.fillRect(x0 + x * size / S * 1.7, y0 + y * size / S, Math.ceil(size / S * 1.7), Math.ceil(size / S)); } }
+    }
   }
   /* every pixel to the palette, an ordered (Bayer 4 x 4) dither between its steps: few colours, gradients as texture */
   quantize() {
