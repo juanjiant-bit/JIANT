@@ -601,7 +601,7 @@ enum { PT_NONE, PT_BASS, PT_LEAD, PT_PAD, PT_KEYS, PT_PLUCK, PT_BELL, PT_VOX, PT
 struct track;
 typedef struct {                 /* an engine (engines.c ENGINES[]; the eng_*.c files) */
     const char *name;            /* "ANALOG" (PRESETS, the editor) */
-    const char *page_title[4];   /* EDIT 1 and EDIT 2; (JIANT EAR) EDIT 3 and EDIT 4 (xd's) */
+    const char *page_title[5];   /* EDIT 1 and EDIT 2; (JIANT EAR) EDIT 3 and EDIT 4 (xd's), EDIT 5 (SHAPE: xd[8..]) */
     param_desc_t edit[8];        /* P_E0..P_E7 */
     /* (JIANT EAR) optional: EDIT 3 and EDIT 4, eight more parameters in slots no engine of EAR had (ear.c EAR_X: P_LN1..
      * P_LN6, P_WRDEP, P_WDUST), their descriptors (params.c track_desc), their defaults set with the engine (ui.c) */
@@ -626,6 +626,7 @@ typedef struct {                 /* an engine (engines.c ENGINES[]; the eng_*.c 
      * doubled and its filter an octave up (vmod_t: inc, pitch16, cutoff), any number of samples; 2 = it sees CTL / 2
      * samples and does it itself (FM6); 0 = no */
     uint8_t half;
+    uint8_t nx;                  /* (JIANT EAR) xd's extras: 0 = 8 (EDIT 3, EDIT 4), 11 with EDIT 5 (ear.c EAR_X) */
     /* (V10.7.21: these three bytes beside the others, in their padding: 8 B less an engine) */
     void (*note_on)(struct track *t, voice_t *v);
     void (*render)(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m);

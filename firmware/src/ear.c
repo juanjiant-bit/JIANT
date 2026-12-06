@@ -6,8 +6,16 @@
  * had: P_LN1..P_LN6, P_WRDEP, P_WDUST; params.c track_desc, ui.c ear_x_defaults). EDIT 4 is REC on every one of them:
  * SRC BARS RATE DO (smp_rec.c, smp_bank.c smp_poll). */
 
-/* the extras' slots, EDIT 3 then EDIT 4 */
-static const uint8_t EAR_X[8] = {P_LN1, P_LN2, P_LN3, P_LN4, P_LN5, P_LN6, P_WRDEP, P_WDUST};
+/* the extras' slots, EDIT 3 then EDIT 4, then (beta 1 of the shaping, engine_t.nx 11) EDIT 5 SHAPE: slots no engine of
+ * EAR reads otherwise (MORPH's, a kit's IMAGE's, the eighth lane level: a value out of the range there, 127 on a part
+ * from before, goes to the default, smp_bank.c smp_poll) */
+#define EAR_NX 11u
+static const uint8_t EAR_X[EAR_NX] = {P_LN1, P_LN2, P_LN3, P_LN4, P_LN5, P_LN6, P_WRDEP, P_WDUST, P_MORPH, P_DXIMG,
+                                      P_LN7};
+#define EX_STRETCH 8u
+#define EX_SHIFT 9u
+#define EX_TRANS 10u
+static uint32_t ear_nx(const engine_t *e) { return !e->xd ? 0u : e->nx ? e->nx : 8u; }
 #define EX_SRC 4u
 #define EX_BARS 5u
 #define EX_RATE 6u
@@ -27,7 +35,8 @@ static const char *const N_EAR_SLOT[] = {"1", "2", "3", "4", "5", "6", "7", "8",
 /* an extra's value on t, in its range (a value stored by another engine, or JIANT FM's 127: clamped) */
 static int32_t ear_x(const track_t *t, const param_desc_t *xd, uint32_t k)
 {
-    return clamp(t->p[EAR_X[k & 7u]], xd[k & 7u].min, xd[k & 7u].max);
+    k = k < EAR_NX ? k : 0u;
+    return clamp(t->p[EAR_X[k]], xd[k].min, xd[k].max);
 }
 
 /* --------------------------------------------------------------------------------------- a voice's state --- */
@@ -43,7 +52,30 @@ typedef struct {
     int16_t pan;                     /* -64 .. 64 */
     int32_t env;                     /* DRUM-S: the hit's decay, Q24; EXT: its crossfade */
     uint32_t inc;                    /* the last block's increment (Q16 frames a sample) */
+    /* (shaping beta 1, DRUM-S's SHAPE) STRETCH and SHIFT: two grains a kit, half a grain apart; pos[] then the time
+     * the hit has reached in its sample, the grains reading from where it was when each began */
+    srd_t g[2];                      /* the second grain's readers (A, B; the first's: r[]) */
+    uint32_t gp[2][2];               /* [kit][grain]: the grains' positions, Q16 frames */
+    uint16_t gph;                    /* the first grain's phase (0 .. EAR_G - 1) */
+    uint16_t age;                    /* samples since the hit (up to EAR_ATT: its transient, played as it is) */
+    uint8_t gon;                     /* 1 = the grains run */
+    int32_t tenv;                    /* TRANS: the transient's envelope, Q15 from the hit */
 } ear_v_t;
+#define EAR_G 1024u                  /* a grain: 23 ms */
+#define EAR_ATT 441u                 /* the transient: the hit's first 10 ms, neither stretched nor shifted */
+/* 2^(st16 / 192), Q16 (st16 in 1/16 semitones, +-60 semitones at most) */
+static uint32_t ear_ratio(int32_t st16)
+{
+    return (pitch_inc((uint32_t)clamp(60 * 16 + st16, 0, 127 * 16)) / (pitch_inc(60u * 16u) >> 12)) << 4;
+}
+/* TRANS (-64 .. 63) on x, the hit's transient envelope e (Q15 from the hit, ~6 ms): up, the body under the transient
+ * down (x 0.25 at 63: a hot sample has no room over it, the contrast is what is heard); down, the transient itself
+ * (-64: from nothing, the hit swells in). Never louder than x */
+static inline int32_t ear_trans(int32_t x, int32_t tr, int32_t e)
+{
+    int32_t g = tr > 0 ? 4096 - ((tr * 49 * ((32767 - e) >> 3)) >> 12) : 4096 - ((-tr * 64 * (e >> 3)) >> 12);
+    return (x * g) >> 12;
+}
 static ear_v_t ear_v[NTRK][NVOICE];
 #define EV(T_, V_) (&ear_v[(uint32_t)((T_) - trk) % NTRK][(uint32_t)((V_) - (T_)->v) % NVOICE])
 static uint8_t ear_last_note[NTRK];                     /* the part's last note: FEEDBK's pitch */

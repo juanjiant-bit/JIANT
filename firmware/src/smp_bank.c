@@ -186,13 +186,14 @@ static void smp_poll(void)
     uint32_t i, k;
     if (smp_rec_take())
         ui_message("REC DONE");
+    spec_poll();                                        /* (the shaping's picture: a moment of its slot) */
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         const engine_t *e = ENGINES[eng_idx(t->eng_req)];
         int32_t d;
         if (!e->xd)
             continue;
-        for (k = 0; k < 8u; k++)                        /* (a value another engine left: in range, the pages' names) */
+        for (k = 0; k < ear_nx(e); k++)                 /* (a value another engine left: in range, the pages' names) */
             if (t->p[EAR_X[k]] < e->xd[k].min || t->p[EAR_X[k]] > e->xd[k].max)
                 t->p[EAR_X[k]] = e->xd[k].def;
         d = t->p[EAR_X[EX_DO]];

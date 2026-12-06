@@ -269,6 +269,96 @@ Los equipos de 16 bit tienen megas. Con 1 MB de flash en total, la salida es com
 - Salieron `sec_stage` (11 KB), `song_keep` (3.8 KB) y lo de JAM/CLIPS. `smp_live_buf` (6.4 KB) y `proj_wire_u` (3.8 KB) pasaron a LOWBUF; todo eso fue a la arena.
 - Tests: `tests/ear_test.c` (song: ventana de parte, VAR, SLOT, devolución de ediciones, fin de song, parte en vivo y ALL; banco lleno: 8 tomas de 22 KB) y `tests/storage_test.c` (mapa de objetos).
 
+## 0.4 Deformar samples, beta 1: SHAPE en DRUM-S (2026-12-06)
+
+**Pedido:** la base de todo como en Visco: "poder deformar samples, resamplearlos, estirarlos, modularlos, morphearlos desde el espectro sonoro, transients". Plan aprobado en tres betas, dentro de DRUM-S (kit) y SAMPLER (tonal), sin un quinto motor:
+
+- **Beta 1 (esta):** STRETCH, SHIFT y TRANS en DRUM-S, más el espectrograma en relieve.
+- **Beta 2:** CONTRAST, DENSITY, MORPH A↔B espectral, VARIA/SEED.
+- **Beta 3:** lo mismo en SAMPLER (tonal), pulido, y los samples del usuario como kit de fábrica.
+
+### Qué hay: la página EDIT 5 SHAPE
+
+DRUM-S tiene una página nueva, **SHAPE**, entre MORPH y KIT 2. Las tres perillas valen para todo el kit, se pueden automatizar y modular (son parámetros de la pista) y se guardan con el proyecto.
+
+| perilla | rango | qué hace |
+| --- | --- | --- |
+| **STRETCH** | −64..63 | El largo del cuerpo sin cambiar la altura: ×0.25 (−64) a ×4 (63); 0 = como está. |
+| **SHIFT** | −24..+24 semitonos | La altura del cuerpo sin cambiar el largo. TUNE sigue siendo el resampleo de siempre (altura y largo juntos). |
+| **TRANS** | −64..63 | Arriba: el cuerpo baja debajo del transitorio (hasta ×0.25), así que el ataque se despega. Abajo: el transitorio baja (−64: el golpe entra en fade). Nunca sube el volumen por encima del sample, así no satura. |
+
+- **El transitorio se respeta.** Los primeros 10 ms de cada golpe suenan tal como están grabados. STRETCH y SHIFT sólo actúan sobre el cuerpo; así el ataque no se emborrona ni se desafina.
+- **Con STRETCH y SHIFT en 0 los samples se leen exactamente como antes,** sin el costo de los granos.
+
+### Cómo funciona
+
+- **En tiempo real, sin render.** Cada voz lee su sample con dos granos de 23 ms (1024 muestras) desfasados medio grano, con ventana triangular: las dos ventanas suman siempre 1.
+  - El grano lee a la velocidad de TUNE × SHIFT.
+  - El tiempo avanza a la velocidad de TUNE ÷ STRETCH.
+  - Cuando un grano termina, vuelve a empezar desde donde va el tiempo (`eng_drums.c ds_read`).
+  - MORPH (el kit B) recibe el mismo tratamiento con sus propios granos.
+- **No hay buffer de render.** Por eso no hizo falta tocar la arena de grabación ni esperar los 0.2 s que habíamos aceptado.
+- **TRANS** usa una envolvente propia del golpe de unos 6 ms (`ear.c ear_trans`).
+
+### El espectrograma en relieve
+
+KIT, MORPH y SHAPE dibujan el espectro del sample del último pad tocado (`ui_lzedit.c graph_shape_lz`):
+
+- **Ejes:** el tiempo va de izquierda a derecha. Las bandas van de atrás (graves) hacia adelante (agudos). La altura de cada celda es su nivel (48 dB a la vista).
+- **Colores por capa:**
+  - **naranja** = transitorio (los primeros 10 ms, o un salto de +6 dB);
+  - **color del tema** = tonal (una banda 4.5 dB por encima de sus dos vecinas);
+  - **gris** = ruido.
+- **El dibujo ya muestra SHAPE aplicado:** STRETCH estira el cuerpo a lo ancho, SHIFT lo corre de banda, TRANS cambia la altura del transitorio o del cuerpo. Arriba a la derecha, el factor y los semitonos.
+- **Una línea vertical por voz** que suena muestra dónde va el golpe.
+
+**El análisis** (`ear_spec.c`):
+
+- 32 momentos × 16 bandas (60 Hz–17 kHz), con Goertzel sobre ventanas Hann de 512 muestras.
+- Se calcula de a un momento por vuelta del main loop (`smp_poll`), nunca en la ISR.
+- Ocupa 560 B. Se rehace solo si cambia el slot, o si una grabación lo mueve o lo cambia.
+
+### Números (medidos, `./build.sh`)
+
+| | antes | beta 1 |
+| --- | ---: | ---: |
+| imagen | 556 400 B | 559 472 B (+3 KB) |
+| RAM .data+.bss | 91 164 B | 94 844 B de 98 304 (+3.6 KB: 52 B más por voz × 48 voces, más el espectro) |
+| pool libre | 8 576 B | 8 576 B |
+| LOWBUF | 32 292 B | 32 292 B |
+| costo de una voz con SHAPE | 1× | ~1.65× (medido en la PC: es una proporción, no un tiempo del FM-1) |
+
+### Tests (`tests/ear_test.c test_shape`)
+
+| prueba | resultado |
+| --- | --- |
+| STRETCH 63 | el bombo dura ×3.9 (311 → 1198 bloques de voz) |
+| STRETCH −64 | el bombo dura ×0.27 (311 → 83 bloques de voz) |
+| SHIFT +12 | el largo igual (552 → 552); los cruces por cero ×1.86 |
+| SHIFT −12 | los cruces por cero ×0.58 |
+| TRANS 63 | contraste ataque/cuerpo ×2.2 |
+| TRANS −64 | contraste ataque/cuerpo ×0.3 |
+| espectro | un seno de 1 kHz cae en la banda de 1 kHz y se marca tonal |
+
+### Para probar en el FM-1
+
+- **Cargar la beta:** `JIANT-EAR-beta1.fwsc`.
+- **En una pista DRUM-S:**
+  1. Entrar a EDIT, página SHAPE.
+  2. Tocar un pad.
+  3. Mover STRETCH, SHIFT y TRANS.
+- **Qué me sirve saber:**
+  - si se oye algún click o "flam" en los granos con SHIFT grande;
+  - si el relieve se dibuja fluido mientras suena;
+  - si con 6 pistas DRUM-S y SHAPE activo hay cortes de audio (la carga de CPU es lo que no puedo medir acá).
+
+### Pendiente
+
+- **Lo que no pude ver acá:** el render de pantallas del repo (`tests/ui_render.c`) no compila en la rama EAR (le faltan stubs de DRUM-X), así que la imagen del relieve que mandé es una vista previa hecha en la PC con los mismos datos y el mismo algoritmo, no una captura del firmware.
+- **SAMPLER** (beta 3).
+- **Valores por pad:** hoy SHAPE vale para todo el kit; por pad necesita lugar en el proyecto (los bytes `dx[8]` sin uso son candidatos).
+- **TRANS desde otro slot** (el ataque de un sample sobre el cuerpo de otro): beta 2, junto al MORPH espectral.
+
 ## 1. La idea en una línea
 
 Un FM-1 que **escucha**: graba por la entrada USB que ya existe (IN+OUT desde la compu o el teléfono, o una

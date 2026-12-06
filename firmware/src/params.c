@@ -394,7 +394,7 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         const engine_t *e = ENGINES[eng_idx(t->eng_req)];
         uint32_t k;
         if (e->xd)
-            for (k = 0; k < 8u; k++)
+            for (k = 0; k < ear_nx(e); k++)
                 if (EAR_X[k] == id)
                     return &e->xd[k];
     }
@@ -1050,6 +1050,8 @@ static const page_t PAGES[] = {
     /* (JIANT EAR) EDIT 3 and EDIT 4: an engine's extras (engine_t.xd; titled by engine_t.page_title[2], [3]) */
     {"EDIT 3", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN1, P_LN2, P_LN3, P_LN4}},
     {"EDIT 4", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN5, P_LN6, P_WRDEP, P_WDUST}},
+    {"EDIT 5", FAM_EDIT, SC_TRACK, GR_NONE, {P_MORPH, P_DXIMG, P_LN7, 0xFF}},   /* (EAR, shaping beta 1) SHAPE: STRETCH
+                                                         * SHIFT TRANS (engine_t.nx 11; MORE's P_MORPH page: GR_MORPH) */
 };
 #define SPLIT_PAGE(pg) ((uint32_t)((pg)->graph - GR_SPLIT) < 2u)
 #define FIT_PAGE(pg) ((pg)->graph == GR_STEPS && (pg)->id[1] == 0xFFu)   /* RHYTHM (BAR: KNOB 2 LEN) */
@@ -1062,6 +1064,8 @@ static const char *eng_page_title(const engine_t *e, const page_t *pg)
         return e->page_title[pg->id[0] != P_E0];
     if (pg->fam == FAM_EDIT && (pg->id[0] == P_LN1 || pg->id[0] == P_LN5))
         return e->page_title[pg->id[0] == P_LN1 ? 2 : 3];
+    if (pg->fam == FAM_EDIT && pg->id[0] == P_MORPH && pg->graph == GR_NONE && ear_nx(e) > 8u)
+        return e->page_title[4];
     return 0;
 }
 static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..3) KNOB 2..4 edit */

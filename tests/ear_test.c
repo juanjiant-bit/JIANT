@@ -7,6 +7,7 @@
  * the real mix: each sounds, stays in range, and its voices end. With DIR, the renders as WAV files there. */
 #include <stdio.h>
 #include <math.h>
+#include <time.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -112,7 +113,7 @@ static void preset(track_t *t, uint32_t e, uint32_t pi)
     for (i = 0; i < P_E0; i++)
         t->p[i] = TP[i].def;
     if (en->xd)
-        for (i = 0; i < 8u; i++)
+        for (i = 0; i < ear_nx(en); i++)
             t->p[EAR_X[i]] = en->xd[i].def;
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = p->e[i];
@@ -511,6 +512,145 @@ static void test_song(void)
     chain.ended = chain.fin = 0;
 }
 
+
+/* (the shaping's beta 1) DRUM-S's SHAPE: one hit, block by block: how long it sounds, its first 10 ms' peak, its zero
+ * crossings over the body (the pitch), the time it took */
+typedef struct { uint32_t len, zc; double peak0, body; double secs; } hit_t;
+static hit_t shape_hit(uint32_t kit, int32_t sx, int32_t sh, int32_t tr)
+{
+    static int32_t o[2 * CTL];
+    hit_t h = {0};
+    uint32_t b, i, n = 0;
+    int32_t prev = 0;
+    clock_t c0;
+    tracks_init();
+    smp_init();
+    preset(&trk[0], ENGI_DRUM, 0);
+    trk[0].p[P_E0] = (int16_t)kit;
+    trk[0].p[EAR_X[EX_STRETCH]] = (int16_t)sx;
+    trk[0].p[EAR_X[EX_SHIFT]] = (int16_t)sh;
+    trk[0].p[EAR_X[EX_TRANS]] = (int16_t)tr;
+    for (i = 0; i < 4u; i++)                            /* (dry: the sends' tails are not the hit's) */
+        trk[0].p[P_DIST + i] = 0;
+    c0 = clock();
+    for (b = 0; b < 8u * FS / CTL; b++) {
+        double e = 0;
+        if (b == 0)
+            trk_note_on(&trk[0], 36, 110);
+        if (b == 10)
+            trk_note_off(&trk[0], 36);
+        input_block(0);
+        mix_block(o, CTL);
+        for (i = 0; i < CTL; i++, n++) {
+            int32_t x = o[2 * i];
+            e += (double)x * x;
+            if (n < FS / 200u)
+                h.peak0 += fabs(x / 32768.0) / (FS / 200u);   /* (the first 5 ms' mean level) */
+            else if (n >= FS / 40u && n < FS / 10u)
+                h.body += fabs(x / 32768.0) / (FS / 10u - FS / 40u);   /* (25 .. 100 ms: the body's) */
+            if (n >= FS / 20u && n < FS / 5u && ((x >= 0) != (prev >= 0)))
+                h.zc++;
+            prev = x;
+        }
+        for (i = 0; i < NVOICE; i++)
+            if (trk[0].v[i].active)
+                h.len = b + 1u;
+
+    }
+    h.secs = (double)(clock() - c0) / CLOCKS_PER_SEC;
+    silence();
+    return h;
+}
+
+/* the voice's own cost: drums_render alone on one ADPCM-free hit, plain against shaped (host's time, a ratio) */
+static double shape_cost(int32_t sx, int32_t sh)
+{
+    static int32_t o[CTL];
+    vmod_t m = {0};
+    clock_t c0;
+    uint32_t r, b;
+    tracks_init();
+    smp_init();
+    preset(&trk[0], ENGI_DRUM, 0);
+    trk[0].p[EAR_X[EX_STRETCH]] = (int16_t)sx;
+    trk[0].p[EAR_X[EX_SHIFT]] = (int16_t)sh;
+    m.amp0 = m.amp1 = 32767;
+    c0 = clock();
+    for (r = 0; r < 400u; r++) {
+        trk[0].v[0].note = 36;
+        trk[0].v[0].vel = 110;
+        drums_note_on(&trk[0], &trk[0].v[0]);
+        for (b = 0; b < 300u; b++)
+            drums_render(&trk[0], &trk[0].v[0], o, CTL, &m);
+    }
+    return (double)(clock() - c0);
+}
+static void test_shape(void)
+{
+    hit_t a = shape_hit(0, 0, 0, 0), s = shape_hit(0, 63, 0, 0), q = shape_hit(0, -64, 0, 0);
+    hit_t t1 = shape_hit(0, 0, 0, 63), t2 = shape_hit(0, 0, 0, -64);
+    hit_t ta = shape_hit(1, 0, 0, 0), tu = shape_hit(1, 0, 12, 0), td = shape_hit(1, 0, -12, 0);
+    char what[160];
+    printf("shape: kick %u blocks, x4 %u, /4 %u; tonal %u blocks, zc %u, +12 %u blocks zc %u, -12 zc %u\n", a.len,
+           s.len, q.len, ta.len, ta.zc, tu.len, tu.zc, td.zc);
+    {
+        double c0 = shape_cost(0, 0), c1 = shape_cost(40, 0), c2 = shape_cost(0, 7);
+        printf("shape: a voice's cost, shaped / plain: STRETCH x%.2f, SHIFT x%.2f (host)\n", c1 / c0, c2 / c0);
+    }
+    snprintf(what, sizeof what, "STRETCH 63: the hit x3 or more longer (%u -> %u blocks)", a.len, s.len);
+    check(what, s.len >= a.len * 3u);
+    snprintf(what, sizeof what, "STRETCH -64: the hit shorter (%u -> %u blocks)", a.len, q.len);
+    check(what, q.len * 2u < a.len);
+    snprintf(what, sizeof what, "SHIFT +12: the same length (%u, %u blocks)", ta.len, tu.len);
+    check(what, tu.len * 10u >= ta.len * 8u && tu.len * 10u <= ta.len * 12u);
+    snprintf(what, sizeof what, "SHIFT +12 / -12: the pitch up / down (zero crossings %u -> %u / %u)", ta.zc, tu.zc, td.zc);
+    check(what, tu.zc * 10u > ta.zc * 15u && td.zc * 10u < ta.zc * 7u);
+    snprintf(what, sizeof what, "TRANS: the attack over the body x%.1f -> x%.1f (63), x%.1f (-64)", a.peak0 / a.body,
+             t1.peak0 / t1.body, t2.peak0 / t2.body);
+    check(what, t1.peak0 / t1.body > 2.0 * a.peak0 / a.body && t2.peak0 / t2.body < 0.6 * a.peak0 / a.body);
+    {   /* the spectrum: 1 kHz alone into slot 16, mu-law */
+        static uint8_t d[8192];
+        uint32_t i, f, b, top = 0, tb = 0;
+        for (i = 0; i < sizeof d; i++)
+            d[i] = ulaw_enc((int32_t)(12000.0 * sin(2 * M_PI * 1000.0 * i / FS)));
+        smp[15].d = d; smp[15].fr = sizeof d; smp[15].sh = 0; smp[15].fmt = SMP_ULAW; smp[15].user = 0;
+        spec.want = 16;
+        for (f = 0; f < SP_F + 2u; f++)
+            spec_poll();
+        for (b = 0; b < SP_B; b++)
+            if (spec.lv[16][b] > top) { top = spec.lv[16][b]; tb = b; }
+        snprintf(what, sizeof what, "the spectrum: 1 kHz in its band (%u Hz, %u moments done), tonal", SP_HZ[tb], spec.f);
+        check(what, spec.f == SP_F && SP_HZ[tb] == 1000u && spec_kind(16, tb) == SPK_TONE);
+        smp_init();
+    }
+}
+
+/* (the picture's preview, tools: SPEC_DUMP=file) slots 1, 2, 4, 9: their spectra as the pages see them */
+static void spec_dump(const char *path)
+{
+    static const uint8_t SL[4] = {0, 1, 3, 8};
+    FILE *f = fopen(path, "w");
+    uint32_t k, m, b, i;
+    if (!f)
+        return;
+    smp_init();
+    for (k = 0; k < 4u; k++) {
+        spec.want = (uint8_t)(SL[k] + 1u);
+        for (i = 0; i < SP_F + 2u; i++)
+            spec_poll();
+        fprintf(f, "slot %u %s fr %u sh %u top %u\n", SL[k] + 1u, smp[SL[k]].nm, spec.fr, spec.sh, spec.top);
+        for (m = 0; m < SP_F; m++) {
+            for (b = 0; b < SP_B; b++)
+                fprintf(f, "%u%c", spec.lv[m][b], b + 1u < SP_B ? ' ' : ' ');
+            fprintf(f, "| %u ", spec.all[m]);
+            for (b = 0; b < SP_B; b++)
+                fprintf(f, "%u", spec_kind(m, b));
+            fprintf(f, "\n");
+        }
+    }
+    fclose(f);
+}
+
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : 0;
@@ -523,6 +663,9 @@ int main(int argc, char **argv)
     test_rec();
     test_bank();
     test_song();
+    test_shape();
+    if (getenv("SPEC_DUMP"))
+        spec_dump(getenv("SPEC_DUMP"));
     printf("ear: %s\n", bad ? "FAILED" : "all ok");
     return bad != 0;
 }
