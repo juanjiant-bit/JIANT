@@ -31,7 +31,7 @@ export class Eyes {
     const r = rnd(((Math.imul(seed || 7, 2654435761) >>> 0) % 2147483646) + 1); r(); r(); const sc = SCENES[Math.floor(r() * SCENES.length)];
     this.scene = sc[0]; this.palName = sc[1]; this.P = PALETTES[sc[1]]; this.PR = this.P.map(hex); this.r = r;
     this.lv = new Float32Array(6); this.wind = 0; this.camX = 0; this.t = 0; this.last = 0; this.flash = 0; this.objs = []; this.sparks = [];
-    this.R = 9; this.N = 16; this.pts = [];
+    this.R = 5; this.N = 14; this.pts = []; this.light = 0.6;
     for (let i = 0; i < this.N; i++) { const a = i / this.N * Math.PI * 2, x = 60 + Math.cos(a) * this.R, y = 80 + Math.sin(a) * this.R; this.pts.push({ x, y, px: x, py: y }); }
     this.c = { x: 60, y: 80, px: 60, py: 80 };
     /* the layers, far (d small) to near: trees (a trunk, a crown of blobs) or, at night, pines; a stretch of ground */
@@ -50,24 +50,24 @@ export class Eyes {
     const h = t.hits | 0; if (!h) return;
     const k = this.react ?? 0.6;
     if (h & 1) {                                                   // a kick: a jump (its speed set, not added: it never flies off)
-      const f = (1.8 + 2.6 * (this.lv[0] || 0.6)) * (0.5 + k), onGround = this.c.y > this.ground(this.c.x) - this.R * 1.6, up = onGround ? f : f * 0.35;
+      const f = (0.8 + 1.4 * (this.lv[0] || 0.6)) * (0.5 + k), onGround = this.c.y > this.ground(this.c.x) - this.R * 1.6, up = onGround ? f : f * 0.35;
       for (const p of [...this.pts, this.c]) { const vy = p.y - p.py; p.py = p.y - Math.min(vy, -up); p.px -= 0.25; }
       this.flash = 1;
     }
-    if (h & 2) this.spawn(1 + Math.floor((this.mixK ?? 0.5) * 3));
-    if (h & 4) for (let i = 0; i < 5; i++) { const p = this.pts[(Math.random() * this.N) | 0]; this.sparks.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2.5, life: 1 }); }
+    if (h & 2) { this.dim = 1; if (Math.random() < 0.35 + (this.mixK ?? 0.5) * 0.4) this.spawn(1); }   // a snare: the lights falter, now and then a stone falls
+    if (h & 4) for (let i = 0; i < 2; i++) this.sparks.push({ x: this.camX + Math.random() * LW, y: LH * (0.2 + Math.random() * 0.5), vx: (Math.random() - 0.5) * 0.15, vy: -0.03 - Math.random() * 0.05, life: 3 + Math.random() * 3 });   // a hat: a mote of dust
     if (h & 8) this.wind += 0.6;
   }
   spawn(n) {
     for (let i = 0; i < n; i++) {
-      const s = 3 + Math.random() * 4;
+      const s = 2 + Math.random() * 3;
       this.objs.push({ kind: (Math.random() * 3) | 0, x: this.c.x + 30 + Math.random() * LW * 0.6, y: -10 - Math.random() * 40, vx: -0.3 - Math.random() * 0.6, vy: 0, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.15, s, life: 9 });
     }
     if (this.objs.length > 30) this.objs.splice(0, this.objs.length - 30);
   }
   spring(a, b, L, k) { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - L) / d * 0.5 * k; a.x += dx * f; a.y += dy * f; b.x -= dx * f; b.y -= dy * f; }
   step(dt) {
-    const G = 0.16, soft = 0.35 + (1 - (this.def ?? 0.5)) * 0.6, drift = 0.35 + this.lv[1] * 0.8, all = [...this.pts, this.c];
+    const G = 0.12, soft = 0.35 + (1 - (this.def ?? 0.5)) * 0.6, drift = 0.12 + this.lv[1] * 0.25, all = [...this.pts, this.c];
     for (const p of all) { const vx = (p.x - p.px) * 0.995, vy = (p.y - p.py) * 0.995; p.px = p.x; p.py = p.y; p.x += vx + drift * 0.02; p.y += vy + G; }
     for (let it = 0; it < 4; it++) {
       for (let i = 0; i < this.N; i++) { const a = this.pts[i], b = this.pts[(i + 1) % this.N]; this.spring(a, b, 2 * this.R * Math.sin(Math.PI / this.N), soft); this.spring(a, this.c, this.R, soft * 0.5); }
@@ -87,7 +87,7 @@ export class Eyes {
       }
     }
     this.objs = this.objs.filter((o) => o.life > 0 && o.x > this.camX - 60);
-    for (const s of this.sparks) { s.vy += 0.08; s.x += s.vx; s.y += s.vy; s.life -= dt * 1.5; }
+    for (const s of this.sparks) { s.x += s.vx + Math.sin(this.t + s.y) * 0.05; s.y += s.vy; s.life -= dt; }
     this.sparks = this.sparks.filter((s) => s.life > 0);
     this.wind = this.wind * 0.97 + this.lv[2] * 0.05; this.flash *= 0.9;
     for (let i = 0; i < 6; i++) this.lv[i] *= 0.96;
@@ -148,22 +148,26 @@ export class Eyes {
     }
     }
     g.save(); g.translate(-Math.round(this.camX), 0);
-    // the circuit parts: flat silhouettes, lighter the faster
+    // stones that fall: dark, small, irregular
     for (const o of this.objs) {
-      const sp = Math.min(1, Math.hypot(o.vx, o.vy) / 4); g.fillStyle = this.col(1 + sp * (n - 2)); g.save(); g.translate(Math.round(o.x), Math.round(o.y)); g.rotate(Math.round(o.a * 4) / 4);
-      if (o.kind === 0) { g.fillRect(-o.s / 2, -o.s / 3, o.s, o.s * 0.66); for (const lx of [-0.3, 0, 0.3]) g.fillRect(lx * o.s, o.s / 3, 1, o.s * 0.5); }
-      else if (o.kind === 1) { g.beginPath(); g.arc(0, 0, o.s * 0.42, 0, Math.PI * 2); g.fill(); g.fillRect(-1, o.s * 0.4, 1, o.s * 0.5); g.fillRect(1, o.s * 0.4, 1, o.s * 0.5); }
-      else { g.fillRect(-o.s * 0.6, -o.s * 0.4, o.s * 1.2, o.s * 0.8); for (let k = -2; k <= 2; k++) { g.fillRect(k * o.s * 0.22, -o.s * 0.6, 1, o.s * 0.2); g.fillRect(k * o.s * 0.22, o.s * 0.4, 1, o.s * 0.2); } }
-      g.restore();
+      g.fillStyle = this.col(0); g.save(); g.translate(Math.round(o.x), Math.round(o.y)); g.rotate(Math.round(o.a * 4) / 4);
+      g.beginPath(); g.moveTo(-o.s * 0.6, 0); g.lineTo(-o.s * 0.2, -o.s * 0.5); g.lineTo(o.s * 0.5, -o.s * 0.3); g.lineTo(o.s * 0.6, o.s * 0.3); g.lineTo(-o.s * 0.3, o.s * 0.5); g.fill(); g.restore();
     }
     // the ball: one flat shape, lighter the faster it goes (and on a kick); its eyes
     const pts = this.pts, cx = this.c.x, cy = this.c.y, sp = Math.min(1, Math.hypot(this.c.x - this.c.px, this.c.y - this.c.py) / 4);
-    g.fillStyle = this.col(Math.max(n - 2, Math.round(n - 2 + (sp * 0.6 + this.flash * 0.6)))); g.beginPath();   // (always among the lightest: it reads on any layer)
-    for (let i = 0; i <= this.N; i++) { const a = pts[i % this.N], b = pts[(i + 1) % this.N], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; i ? g.quadraticCurveTo(a.x, a.y, mx, my) : g.moveTo(mx, my); }
-    g.fill();
-    const vx = this.c.x - this.c.px, vy = this.c.y - this.c.py;
-    for (const s of [-1, 1]) { const ex = Math.round(cx + s * 3 + vx), ey = Math.round(cy - 2 + vy * 0.5); g.fillStyle = this.col(n - 1); g.fillRect(ex - 1, ey - 1 + (this.flash > 0.5 ? 1 : 0), 3, this.flash > 0.5 ? 2 : 3); g.fillStyle = this.col(0); g.fillRect(ex + Math.sign(vx), ey, 1, 1); }
-    for (const s of this.sparks) { g.fillStyle = this.col(n - 1); g.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); }
+    /* the being: in the dark a pale wisp with a halo that breathes, against the light a small dark shape with one pale
+       point; never a face */
+    const glow = this.scene === "night" || this.scene === "lines", shape = () => { g.beginPath(); for (let i = 0; i <= this.N; i++) { const a = pts[i % this.N], b = pts[(i + 1) % this.N], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; i ? g.quadraticCurveTo(a.x, a.y, mx, my) : g.moveTo(mx, my); } };
+    if (glow) {
+      const hr = this.R * (3 + this.flash * 2 + this.lv[0] * 2), hg = g.createRadialGradient(cx, cy, 1, cx, cy, hr); hg.addColorStop(0, this.mix(0.85)); hg.addColorStop(1, "rgba(0,0,0,0)");
+      g.globalAlpha = 0.5; g.fillStyle = hg; g.fillRect(cx - hr, cy - hr, hr * 2, hr * 2); g.globalAlpha = 1;
+      shape(); g.fillStyle = this.col(n - 1); g.fill();
+    } else {
+      shape(); g.fillStyle = this.col(0); g.fill();
+      const vx = this.c.x - this.c.px; g.fillStyle = this.col(n - 1); g.fillRect(Math.round(cx + Math.sign(vx) * 2), Math.round(cy - 1), 1, 1);
+    }
+    for (const s of this.sparks) { g.globalAlpha = Math.min(1, s.life) * 0.8; g.fillStyle = this.col(n - 1); g.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); }
+    g.globalAlpha = 1;
     g.restore();
     // by day the canopy above: a dark ceiling with a ragged edge and hanging vines, two near trunks framing the view
     if (this.scene === "forest") {
@@ -178,6 +182,13 @@ export class Eyes {
       const x0 = ((b.x - this.camX * 1.3) % (LW + 20) + LW + 20) % (LW + 20) - 10, sw = Math.sin(this.t * 2 + b.ph) * (1 + this.wind * 6) + b.lean * 8;
       for (let j = 0; j < b.h; j++) { const f = j / b.h, x = Math.round(x0 + sw * f * f), y = LH - j; g.fillStyle = j > b.h - 3 && this.flash > 0.3 ? this.col(n - 1) : this.col(f > 0.6 ? 2 : 1); g.fillRect(x, y, 1, 1); }
     }
+    // the atmosphere: fog drifting in slow bands, the light breathing with the low end (failing for a moment on a snare),
+    // the edges sinking into the dark
+    this.dim = (this.dim || 0) * 0.9; this.light += ((0.55 + this.lv[0] * 0.35) - this.light) * 0.05;
+    for (let b = 0; b < 3; b++) { const y = LH * (0.35 + b * 0.17) + Math.sin(this.t * 0.2 + b * 2) * 8; const fg = g.createLinearGradient(0, y - 14, 0, y + 14); fg.addColorStop(0, "rgba(0,0,0,0)"); fg.addColorStop(0.5, this.mix(0.6)); fg.addColorStop(1, "rgba(0,0,0,0)"); g.globalAlpha = 0.12 + this.lv[2] * 0.1; g.fillStyle = fg; g.fillRect(0, y - 14, LW, 28); }
+    g.globalAlpha = Math.max(0, Math.min(0.85, (1 - this.light) * 0.9 + this.dim * 0.5)); g.fillStyle = this.col(0); g.fillRect(0, 0, LW, LH);
+    const vg = g.createRadialGradient(LW / 2, LH * 0.55, LH * 0.35, LW / 2, LH * 0.55, LW * 0.62); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, this.col(0)); g.globalAlpha = 0.85; g.fillStyle = vg; g.fillRect(0, 0, LW, LH);
+    g.globalAlpha = 1;
     this.quantize();
     this.og.imageSmoothingEnabled = false; this.og.drawImage(this.sm, 0, 0, this.W, this.H);
   }
@@ -219,7 +230,8 @@ export class Eyes {
         g.fillStyle = this.mix(Math.min(1, tone + 0.2));            // a door on each wall, a lamp on the ceiling
         const dw = (R.x0 - Rn.x0) * -0.5, dh = (R.y1 - R.y0) * 0.45;
         if (Math.abs(dw) > 1) { g.fillRect(R.x0 + (Rn.x0 - R.x0) * 0.3, R.y1 - dh - (R.y1 - Rn.y1) * 0.4, Math.max(1, (Rn.x0 - R.x0) * 0.35), dh); g.fillRect(R.x1 - (R.x1 - Rn.x1) * 0.65, R.y1 - dh - (R.y1 - Rn.y1) * 0.4, Math.max(1, (R.x1 - Rn.x1) * 0.35), dh); }
-        g.fillStyle = this.col(n - 1); const lx = vx, ly = R.y0 + (Rn.y0 - R.y0) * 0.5, lw = (R.x1 - R.x0) * 0.06 * (0.6 + this.flash * 0.8 + this.lv[3] * 0.5);
+        const kk = k + Math.floor(this.camX * 0.02), dead = (kk * 7) % 5 === 0 || ((kk * 13) % 4 === 0 && (this.dim || 0) > 0.3) || Math.random() < 0.02;   // some lamps out, some failing
+        g.fillStyle = dead ? this.mix(tone * 0.5) : this.col(n - 1); const lx = vx, ly = R.y0 + (Rn.y0 - R.y0) * 0.5, lw = (R.x1 - R.x0) * 0.03 * (0.7 + this.flash * 0.4);
         g.beginPath(); g.moveTo(lx - lw, ly); g.lineTo(lx, ly - lw * 0.4); g.lineTo(lx + lw, ly); g.lineTo(lx, ly + lw * 0.4); g.fill();
         g.strokeStyle = this.mix(tone * 0.6); g.lineWidth = 1;          // the carpet's stripes toward the vanishing point
         for (let q = -3; q <= 3; q++) { g.beginPath(); g.moveTo(vx + q * (R.x1 - R.x0) * 0.09, R.y1); g.lineTo(vx + q * (Rn.x1 - Rn.x0) * 0.09, Rn.y1); g.stroke(); }
