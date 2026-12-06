@@ -1580,6 +1580,11 @@ static int project_restore_runtime(const project_t *input)
     for (i = 0; i < G_COUNT; i++)
         if (i != G_SLOT && i != G_LOAD && i != G_SAVE)
             song.g[i] = (int16_t)clamp(p->g[i], GP[i].min, GP[i].max);
+    if (p->g[G_RTYPE] >= 2) {                           /* (JIANT EAR) SHIMMER, RESO, CLOUD: ROOM now; PRE was AIR or
+                                                         * PITCH, DAMP RESO's FOLLOW: ROOM's own */
+        song.g[G_RPRE] = GP[G_RPRE].def;
+        if (p->g[G_RTYPE] == 3) song.g[G_RDAMP] = GP[G_RDAMP].def;
+    }
     for (k = 0; k < NTRK; k++) {
         track_t *t = &trk[k];
         t->seq_fit = fit_valid(p->fit[k]);

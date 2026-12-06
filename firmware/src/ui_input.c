@@ -2350,24 +2350,6 @@ static void ui_input_frame(void)
     int32_t s, sel = 0, ks[4] = {0, 0, 0, 0};
     sc_beat();                                          /* (V10.6j) SCENE's DRUM: a key's beat into the kit */
     mom_poll();                                         /* (0.9.9-seq2e) MOMENTARY's glide back, its header tag */
-    {   /* (JIANT 0.6.5) RESO's PITCH and FOLW live in PRE's and DAMP's slots: into RESO a ROOM's values become theirs
-         * (DAMP past FOLW's T6: OFF; PRE past 14: 14), out of it the reverb's own defaults back */
-        static uint8_t rt0 = 0xFFu;
-        uint32_t rt = (uint32_t)song.g[G_RTYPE];
-        if (rt == 3u) {
-            if (song.g[G_RDAMP] > 6) song.g[G_RDAMP] = 0;
-            if (song.g[G_RPRE] > 14) song.g[G_RPRE] = 14;
-            if (song.g[G_RPRE] < 0) song.g[G_RPRE] = 0;
-        } else if (rt0 == 3u) {
-            song.g[G_RDAMP] = GP[G_RDAMP].def;
-            song.g[G_RPRE] = GP[G_RPRE].def;
-        }   /* (0.6.12) PRE (ROOM, SPRING) and AIR (SHIMMER, CLOUD) share the slot: from one to the other it starts at 0 */
-        if (rt0 != 0xFFu && rt0 != rt && (rt == 2u || rt == 4u) != (rt0 == 2u || rt0 == 4u) && rt != 3u && rt0 != 3u)
-            song.g[G_RPRE] = 0;
-        if (rt != 2u && rt != 4u && song.g[G_RPRE] < 0) song.g[G_RPRE] = 0;
-        if ((rt == 2u || rt == 4u) && song.g[G_RPRE] > 24) song.g[G_RPRE] = 24;
-        rt0 = (uint8_t)rt;
-    }
     for (k = 0; k < NTRK; k++)                          /* a retired engine's sound any other way (core.h): ANALOG */
         if (eng_gone(trk[k].eng_req))
             set_engine_of(&trk[k], ENGI_PHYS_TO);
