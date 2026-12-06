@@ -661,6 +661,8 @@ static int page_visible(uint32_t i)
                                                          * KEY MAP on SOUND 4 */
     if (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == P_LN1 || PAGES[i].id[0] == P_LN5))
         return trk_engp(TSEL)->xd != 0;                 /* (JIANT EAR) EDIT 3, EDIT 4: an engine's extras */
+    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_MORPH && PAGES[i].graph == GR_NONE)
+        return ear_nx(trk_engp(TSEL)) > 8u;             /* (JIANT EAR) EDIT 5: SHAPE */
     if (PAGES[i].graph == GR_FOCUS)                     /* (0.8.5) FOCUS: a synth's (FM6: OPERATOR, DRUM: SOUND; V10.54 not INPUT's) */
         return trk_eng(TSEL) != ENGI_DRUM;
     if (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == P_WRDEP ||
@@ -1545,7 +1547,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         if (!param_kept(i))                           /* sounds the same after any edit */
             t->p[i] = TP[i].def;
     if (e->xd)                                        /* (JIANT EAR) EDIT 3 / EDIT 4: the engine's defaults (the */
-        for (i = 0; i < 8u; i++)                      /* preset's MODS may set them after) */
+        for (i = 0; i < ear_nx(e); i++)               /* preset's MODS may set them after) */
             t->p[EAR_X[i]] = e->xd[i].def;
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = (int16_t)e->presets[pi].e[i];

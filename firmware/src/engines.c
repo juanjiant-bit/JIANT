@@ -18,6 +18,7 @@
 #include "eng_drums.c"
 #include "eng_grain.c"
 #include "eng_ext.c"
+#include "ear_spec.c"           /* (EAR) a slot's spectrum for the pages (the shaping's picture) */
 
 static void eng_gone_note_on(struct track *t, voice_t *v) { (void)t; (void)v; }
 static void eng_gone_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)

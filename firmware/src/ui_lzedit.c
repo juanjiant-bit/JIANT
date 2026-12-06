@@ -195,9 +195,94 @@ static void graph_focus_lz(const track_t *t)
     }
 }
 /* the lens's panel for EDIT's page pg (1), else 0 (its own) */
+/* (JIANT EAR, the shaping's beta 1) DRUM-S's KIT, MORPH and SHAPE: the lane last played, its slot's spectrum in relief
+ * (ear_spec.c): the moments left to right, the bands back (high) to front (low), each cell as tall as its level, coloured
+ * by its kind (the TRANSIENT hot, TONAL the theme's, NOISE grey). SHAPE drawn on it: the body (after the transient)
+ * STRETCHed in width, SHIFTed across the bands, the transient TRANS-ed in height; the voices' places on it */
+static __attribute__((noinline)) void graph_shape_lz(const track_t *t)
+{
+    uint32_t ti = (uint32_t)(t - trk) % NTRK, f, b, lane, slot, kit = (uint32_t)clamp(t->p[P_E0], 0, 1), att, nf;
+    int32_t st = 0, sx = ear_x(t, DRUMS_X, EX_STRETCH), sh = ear_x(t, DRUMS_X, EX_SHIFT);
+    int32_t tr = ear_x(t, DRUMS_X, EX_TRANS), cw = 6, x0 = 6, bw, bo, w, k, hm;
+    const smp_t *s;
+    char nm[24], v[12];
+    lane = drums_lane(t, ear_last_note[ti] ? ear_last_note[ti] : 36u, &st);
+    slot = kit * 8u + lane;
+    spec.want = (uint8_t)(slot + 1u);
+    s = smp_get(slot);
+    str_cpy(nm, s && s->fr ? s->nm : "EMPTY", 8);
+    str_cat(nm, "  ", 3);
+    fmt_int(v, (int32_t)slot + 1);
+    str_cat(nm, v, 4);
+    cv_text(6, 2, &AF_S, nm, T_TEXT);
+    {   /* the shape's numbers, right */
+        uint32_t q = ear_ratio(sx * 6) * 10u >> 16;     /* x 10 */
+        v[0] = 'x';
+        fmt_int(v + 1, (int32_t)(q / 10u));
+        str_cat(v, ".", 2);
+        fmt_int(v + str_len(v), (int32_t)(q % 10u));
+        if (sh) {
+            str_cat(v, sh > 0 ? " +" : " ", 3);
+            fmt_int(v + str_len(v), sh);
+        }
+        cv_text_r(234, 2, &AF_S, v, sx || sh ? T_THEME : T_DIM, T_SURF);
+    }
+    if (!s || !s->fr || slot != spec.slot || !spec.f)
+        return;
+    nf = spec.f;
+    att = (EAR_ATT >> spec.sh) * SP_F / spec.fr + 1u;  /* the transient's moments */
+    bw = (int32_t)(umul64((uint32_t)cw, ear_ratio(sx * 6)) >> 16);   /* a body moment's width, x STRETCH */
+    bw = bw < 1 ? 1 : bw;
+    bo = sh * 2 / 13;                                   /* SHIFT in bands (~6.5 semitones a band) */
+    hm = clamp((int32_t)cv_h - 101, 12, 36);            /* (the tallest cell: the panel's height less the ridges') */
+    for (b = 0; b < SP_B; b++) {                        /* the low bands at the back (a kick's ridge hides nothing) */
+        int32_t r = (int32_t)(SP_B - 1u - b), y0 = (int32_t)cv_h - 8 - r * 5, xo = r * 3;
+        for (f = 0; f < nf; f++) {
+            uint32_t tf = f < att, kd, sb;
+            int32_t x = x0 + xo + (tf ? (int32_t)f * cw : (int32_t)att * cw + ((int32_t)f - (int32_t)att) * bw), h, lv;
+            uint16_t col;
+            if (x >= 236)
+                break;
+            sb = tf ? b : (uint32_t)clamp((int32_t)b - bo, -1, SP_B);   /* (the band that lands here) */
+            if (sb >= SP_B)
+                continue;
+            lv = (int32_t)spec.lv[f][sb] - ((int32_t)spec.top - 64);   /* (48 dB shown) */
+            if (lv <= 0)
+                continue;
+            if (tr && (tf ? tr < 0 : tr > 0))            /* TRANS: the body lower (up) or the transient (down) */
+                lv = tf ? lv + lv * tr / 64 : lv - lv * tr / 84;
+            h = clamp(lv * hm / 64, 0, hm);
+            if (!h)
+                continue;
+            kd = spec_kind(f, sb);
+            col = kd == SPK_TRANS ? RGB(255, 96, 56) : kd == SPK_TONE ? T_THEME : RGB(150, 150, 170);
+            col = ux_mix(T_SURF, col, 100 - r * 4);    /* (the far bands dimmer) */
+            w = tf ? cw : bw;
+            if (x + w > 236)
+                w = 236 - x;
+            cv_rect(x, y0 - h, w, h, col);
+            cv_rect(x, y0 - h, w, 1, ux_mix(col, RGB(255, 255, 255), 40));
+        }
+    }
+    for (k = 0; k < NVOICE; k++) {                      /* the voices of this lane: where each hit is now */
+        const ear_v_t *ev = &ear_v[ti][k];
+        uint32_t pf;
+        int32_t x;
+        if (!t->v[k].active || ev->done || ev->lane != lane || ev->slot[0] != slot)
+            continue;
+        pf = (ev->pos[0] >> 16) * SP_F / spec.fr;
+        x = x0 + (pf < att ? (int32_t)pf * cw : (int32_t)att * cw + ((int32_t)pf - (int32_t)att) * bw);
+        if (x < 236)
+            cv_rect(x, 18, 1, (int32_t)cv_h - 22, T_TEXT);
+    }
+}
 static int graph_edit_lz(const track_t *t, const page_t *pg)
 {
     uint32_t e = trk_eng(t);
+    if (e == ENGI_DRUM && pg->fam == FAM_EDIT && (pg->scope == SC_ENGINE || (pg->id[0] == P_MORPH && pg->graph == GR_NONE))) {
+        graph_shape_lz(t);                              /* (EAR) KIT, MORPH, SHAPE: the lane's spectrum */
+        return 1;
+    }
     if ((pg->scope == SC_ENGINE && e != ENGI_DRUM && !(FELUCCA_FM4 && e == ENGI_DIGITAL)) || pg->graph == GR_SWARM)
         graph_sound_lz(t);
     else if (pg->id[0] == P_FTYPE)
