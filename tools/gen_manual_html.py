@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-"""docs/MANUAL.md -> docs/guide/manual.html, docs/MANUAL.es.md -> docs/guide/manual.es.html.
+"""docs/MANUAL.md -> docs/guide/manual.html, docs/MANUAL.es.md -> docs/guide/manual.es.html, and every other full
+manual in MANUALS (JIANT BYTE's: docs/MANUAL-BYTE.md -> docs/guide/manual-byte.html, .es too).
 
 One self-contained page per language (images inlined, works offline once downloaded): a table of contents from the
 headings (beside the text on wide screens, folded on a phone), an "essential commands" card at the top, the EN/ES
@@ -110,6 +111,98 @@ UI = {
     "es": {"title": "JIANT FM — Manual de uso", "toc": "Índice", "dl": "Descargar", "other": ("English", "manual.html"),
            "new": ("Lo nuevo en V10.8.21", "whats-new-v10.8.21.es.html"), "self": "manual.es.html"},
 }
+
+# JIANT BYTE's essential commands, from docs/MANUAL-BYTE.md (v1.4.6 beta: the panel's tables and combinations)
+ESSENTIAL_BYTE = {
+    "en": ("Essential commands", [
+        ("Navigate", [
+            ("<kbd>HOME</kbd> <kbd>EDIT</kbd> <kbd>SEQ</kbd> <kbd>FX</kbd> <kbd>GLO</kbd> <kbd>ENV</kbd> <kbd>LFO</kbd> <kbd>SCL</kbd> <kbd>ARP</kbd> <kbd>SAVE</kbd>",
+             "From elsewhere: the page you were last on in that section. Already inside: the first page of the next group."),
+            ("<kbd>SELECT</kbd>", "Walks every page of the section, a page a detent."),
+            ("<kbd>ALGORITHM</kbd>", "Picks the track (T1–T4, or T1–T6 with TRACKS 6)."),
+            ("<kbd>PRESETS</kbd>", "Always sounds, by a list: OCT+ loads, OCT− closes. <kbd>EDIT</kbd> + <kbd>PRESETS</kbd>: the next engine."),
+            ("<kbd>HOME</kbd> held", "The MENU."),
+        ]),
+        ("Play and record", [
+            ("<kbd>PLAY</kbd>", "Start / stop. Held about 0.7 s: PANIC."),
+            ("<kbd>REC</kbd>", "Arms recording on the selected track. Held alone and let go: UNDO."),
+            ("<kbd>GLO</kbd> + <kbd>SELECT</kbd>", "Tempo, from any page."),
+            ("<kbd>GLO</kbd> + <kbd>G4</kbd>", "UNDO the last big change (again: redo)."),
+        ]),
+        ("Make music", [
+            ("<kbd>SHIFT</kbd> + <kbd>KEEP</kbd> (ALIEN)", "ALIEN WRITE: what the radio plays, written into the tracks (also <kbd>HOME</kbd> + <kbd>SELECT</kbd>)."),
+            ("<kbd>EDIT</kbd> <kbd>SEQ</kbd> <kbd>LFO</kbd> <kbd>FX</kbd> + <kbd>SELECT</kbd>", "The dice: sound, sequence, LFO, effects (OCT+ keeps, OCT− cancels)."),
+            ("<kbd>SEQ</kbd> held", "SEQ EDIT: the selection and an action on it."),
+            ("<kbd>FX</kbd> held", "Punch-in effects on the keys."),
+            ("<kbd>LFO</kbd> held", "MACRO layer: KNOB 1–4 are M1–M4."),
+        ]),
+        ("Save", [
+            ("<kbd>SAVE</kbd> › PART SLOTS", "KNOB 1 the part, KNOB 4 SAVE, <kbd>OCT+</kbd> (stopped)."),
+            ("<kbd>SAVE</kbd> + <kbd>C4</kbd>–<kbd>F4</kbd>", "Store the music into part A–D, while playing (to the flash when you stop)."),
+            ("<kbd>SAVE</kbd> + <kbd>D5</kbd>", "LOOP / SONG: PLAY plays the arrangement."),
+        ]),
+        ("Power-on", [
+            ("<kbd>OCT−</kbd> + <kbd>OCT+</kbd> at power-on", "Hardware calibration."),
+            ("<kbd>OCT−</kbd> + <kbd>OCT+</kbd> held 5 s", "Update mode (let go to cancel)."),
+        ]),
+    ]),
+    "es": ("Comandos esenciales", [
+        ("Navegar", [
+            ("<kbd>HOME</kbd> <kbd>EDIT</kbd> <kbd>SEQ</kbd> <kbd>FX</kbd> <kbd>GLO</kbd> <kbd>ENV</kbd> <kbd>LFO</kbd> <kbd>SCL</kbd> <kbd>ARP</kbd> <kbd>SAVE</kbd>",
+             "Desde otra sección: la última página que viste ahí. Ya adentro: la primera página del grupo siguiente."),
+            ("<kbd>SELECT</kbd>", "Recorre todas las páginas de la sección, una por paso."),
+            ("<kbd>ALGORITHM</kbd>", "Elige la pista (T1–T4, o T1–T6 con TRACKS 6)."),
+            ("<kbd>PRESETS</kbd>", "Siempre sonidos, con una lista: OCT+ carga, OCT− cierra. <kbd>EDIT</kbd> + <kbd>PRESETS</kbd>: el motor siguiente."),
+            ("<kbd>HOME</kbd> mantenido", "El MENU."),
+        ]),
+        ("Tocar y grabar", [
+            ("<kbd>PLAY</kbd>", "Arranca / para. Mantenido unos 0,7 s: PANIC."),
+            ("<kbd>REC</kbd>", "Arma la grabación en la pista elegida. Mantenido solo y soltado: UNDO."),
+            ("<kbd>GLO</kbd> + <kbd>SELECT</kbd>", "El tempo, desde cualquier página."),
+            ("<kbd>GLO</kbd> + <kbd>G4</kbd>", "UNDO del último cambio grande (otra vez: rehace)."),
+        ]),
+        ("Hacer música", [
+            ("<kbd>SHIFT</kbd> + <kbd>KEEP</kbd> (ALIEN)", "ALIEN WRITE: lo que toca la radio, escrito en las pistas (también <kbd>HOME</kbd> + <kbd>SELECT</kbd>)."),
+            ("<kbd>EDIT</kbd> <kbd>SEQ</kbd> <kbd>LFO</kbd> <kbd>FX</kbd> + <kbd>SELECT</kbd>", "Los dados: sonido, secuencia, LFO, efectos (OCT+ lo deja, OCT− lo cancela)."),
+            ("<kbd>SEQ</kbd> mantenido", "SEQ EDIT: la selección y una acción sobre ella."),
+            ("<kbd>FX</kbd> mantenido", "Efectos punch-in en las teclas."),
+            ("<kbd>LFO</kbd> mantenido", "Capa MACRO: KNOB 1–4 son M1–M4."),
+        ]),
+        ("Guardar", [
+            ("<kbd>SAVE</kbd> › PART SLOTS", "KNOB 1 la parte, KNOB 4 SAVE, <kbd>OCT+</kbd> (parado)."),
+            ("<kbd>SAVE</kbd> + <kbd>C4</kbd>–<kbd>F4</kbd>", "Guarda la música en la parte A–D, sonando (a la flash cuando parás)."),
+            ("<kbd>SAVE</kbd> + <kbd>D5</kbd>", "LOOP / SONG: PLAY toca el arreglo."),
+        ]),
+        ("Al encender", [
+            ("<kbd>OCT−</kbd> + <kbd>OCT+</kbd> al encender", "Calibración del hardware."),
+            ("<kbd>OCT−</kbd> + <kbd>OCT+</kbd> mantenidos 5 s", "Modo de actualización (soltá para cancelar)."),
+        ]),
+    ]),
+}
+
+BYTE_SITE = "https://juanjiant-bit.github.io/JIANT-BYTE/"
+# each firmware's full manual: its texts per language (the hero, the buttons); "new" and "inter" are optional buttons
+FW = {
+    "fm": dict(brand="FM", ess=ESSENTIAL, ui=UI, title='JIANT <span class="fm">FM</span>', inter="https://juanjiant-bit.github.io/JIANT/manual/",
+               eyebrow={"en": "User manual · M-VAVE FM-1", "es": "Manual de uso · M-VAVE FM-1"},
+               lead={"en": "All of JIANT FM on one page: every button, knob and message named as the device shows it. If you read one chapter, read <a href=\"#12-saving-and-loading\">Saving and loading</a>.",
+                     "es": "Todo JIANT FM en una página: cada botón, perilla y mensaje con el nombre que muestra el aparato. Si leés un solo capítulo, que sea <a href=\"#12-guardar-y-cargar\">Guardar y cargar</a>."}),
+    "byte": dict(brand="BYTE", ess=ESSENTIAL_BYTE, title='JIANT <span class="fm">BYTE</span>', inter=None,
+                 ui={"en": {"title": "JIANT BYTE — User Manual", "toc": "Contents", "dl": "Download", "other": ("Español", "manual-byte.es.html"),
+                            "new": ("Try it in the browser", BYTE_SITE + "emu/beta-hive/"), "self": "manual-byte.html"},
+                     "es": {"title": "JIANT BYTE — Manual de uso", "toc": "Índice", "dl": "Descargar", "other": ("English", "manual-byte.html"),
+                            "new": ("Probalo en el navegador", BYTE_SITE + "emu/beta-hive/"), "self": "manual-byte.es.html"}},
+                 eyebrow={"en": "User manual · v1.4.6 beta · M-VAVE FM-1", "es": "Manual de uso · v1.4.6 beta · M-VAVE FM-1"},
+                 lead={"en": "All of JIANT BYTE on one page: formulas as voices, ALIEN's radio, DRONE CLAY, every button, knob and message named as the device shows it. If you read one chapter, read <a href=\"#14-saving-and-loading\">Saving and loading</a>.",
+                       "es": "Todo JIANT BYTE en una página: fórmulas como voces, la radio ALIEN, DRONE CLAY, cada botón, perilla y mensaje con el nombre que muestra el aparato. Si leés un solo capítulo, que sea <a href=\"#14-guardar-y-cargar\">Guardar y cargar</a>."}),
+}
+# the full manuals the generator makes: (firmware, language, source, page in docs/guide)
+MANUALS = [
+    ("fm", "en", "docs/MANUAL.md", "manual.html"),
+    ("fm", "es", "docs/MANUAL.es.md", "manual.es.html"),
+    ("byte", "en", "docs/MANUAL-BYTE.md", "manual-byte.html"),
+    ("byte", "es", "docs/MANUAL-BYTE.es.md", "manual-byte.es.html"),
+]
 
 CSS = """
 :root{--bg:#08080a;--surf:#111114;--raise:#18181c;--line:rgba(242,236,220,.22);--line2:rgba(242,236,220,.12);--fg:#f2ecdc;--mid:#d6cfbd;--dim:#a8a293;
@@ -221,6 +314,7 @@ STUDIO = "https://juanjiant-bit.github.io/JIANT/studio/"
 GH = "https://github.com/juanjiant-bit/JIANT/blob/main/"
 PAGES = [
     ("fm", "manual.html", "JIANT FM · FM-1"),
+    ("byte", "manual-byte.html", "JIANT BYTE · FM-1"),
     ("smk37", "smk37.html", "SMK-37"),
     ("mpc", "mpc-sample.html", "MPC Sample"),
     ("ports", "ports.html", "MPC plugin · ports"),
@@ -228,6 +322,7 @@ PAGES = [
 ]
 # a source's .md the other pages are made from (links between them stay inside the manuals)
 MD_PAGE = {"docs/MANUAL.md": "manual.html", "docs/MANUAL.es.md": "manual.es.html", "docs/SMK37.md": "smk37.html",
+           "docs/MANUAL-BYTE.md": "manual-byte.html", "docs/MANUAL-BYTE.es.md": "manual-byte.es.html",
            "ports/mpc-sample/README.md": "mpc-sample.html", "ports/README.md": "ports.html",
            "ports/juce-plugin/README.md": "plugin.html"}
 PORT_DOCS = {
@@ -257,11 +352,11 @@ def gh_slug(value, separator="-"):
     value = re.sub(r"[^\w\- ]", "", value.strip().lower(), flags=re.UNICODE)
     return value.replace(" ", separator)
 
-def topbar(current, lang="en"):
+def topbar(current, lang="en", brand="FM"):
     cur = ' aria-current="page"'
     docs = "".join(f'<a href="{href}"{cur if k == current else ""}>{html.escape(t)}</a>' for k, href, t in PAGES)
     word = "Manuales" if lang == "es" else "Manuals"
-    return (f'<header class="top"><div class="in"><a class="brand" href="{STUDIO}">{BALLS}<span>JIANT <b>FM</b></span><small>{word}</small></a>'
+    return (f'<header class="top"><div class="in"><a class="brand" href="{STUDIO}">{BALLS}<span>JIANT <b>{brand}</b></span><small>{word}</small></a>'
             f'<nav class="docs" aria-label="{word}">{docs}</nav></div></header>')
 
 
@@ -302,8 +397,8 @@ def inline_images(md_text, base):
     return re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)", rep, md_text)
 
 
-def essential(lang):
-    title, groups = ESSENTIAL[lang]
+def essential(lang, ess=ESSENTIAL):
+    title, groups = ess[lang]
     out = [f'<section class="ess" id="essential"><h2>{title}</h2>']
     for g, rows in groups:
         out.append(f"<h3>{g}</h3><dl>")
@@ -314,7 +409,7 @@ def essential(lang):
     return "\n".join(out)
 
 
-def page(lang, title, current, toc_title, toc, body, desc=""):
+def page(lang, title, current, toc_title, toc, body, desc="", brand="FM"):
     return f"""<!doctype html>
 <html lang="{lang}">
 <head>
@@ -327,14 +422,14 @@ def page(lang, title, current, toc_title, toc, body, desc=""):
 <style>{FONTFACE}{CSS}</style>
 </head>
 <body>
-{topbar(current, lang)}
+{topbar(current, lang, brand)}
 <div class="layout">
 <nav class="toc" aria-label="{toc_title}"><details open><summary>{toc_title}</summary>{toc}</details></nav>
 <main>
 {body}
 </main>
 </div>
-<footer>{BALLS}JIANT FM, by Juan Jiant · GPL-3.0 · <a href="{STUDIO}">JIANT Studio</a> · <a href="https://github.com/juanjiant-bit/JIANT">GitHub</a>.
+<footer>{BALLS}JIANT {brand}, by Juan Jiant · GPL-3.0 · <a href="{STUDIO}">JIANT Studio</a> · <a href="https://github.com/juanjiant-bit/JIANT">GitHub</a>.
 M-VAVE, FM-1, SMK-37, Akai and MPC are trademarks of their owners; JIANT is not affiliated with or endorsed by them.</footer>
 {SPY}
 </body>
@@ -358,24 +453,26 @@ def data_uri(p):
     return f"data:{mime};base64," + base64.b64encode(p.read_bytes()).decode()
 
 
-def build(lang, src, dst):
-    ui = UI[lang]
+def build(lang, src, dst, fw="fm"):
+    f = FW[fw]
+    ui = f["ui"][lang]
     text = inline_images(src.read_text(encoding="utf-8"), src.parent)
     body, toc = convert(text, src.relative_to(ROOT).as_posix())
     first_h2 = body.find("<h2")
     if first_h2 < 0:
         first_h2 = len(body)
-    body = body[:first_h2] + essential(lang) + body[first_h2:]
-    toc = toc.replace("<ul>", f'<ul><li><a href="#essential">{ESSENTIAL[lang][0]}</a></li>', 1)
+    body = body[:first_h2] + essential(lang, f["ess"]) + body[first_h2:]
+    toc = toc.replace("<ul>", f'<ul><li><a href="#essential">{f["ess"][lang][0]}</a></li>', 1)
     other, other_href = ui["other"]
-    new_t, new_href = ui["new"]
     es = lang == "es"
-    hero = f"""<section class="hero">{BALLS}<p class="eyebrow">{"Manual de uso · M-VAVE FM-1" if es else "User manual · M-VAVE FM-1"}</p>
-<h1>JIANT <span class="fm">FM</span></h1>{WAVE}
-<p class="lead">{"Todo JIANT FM en una página: cada botón, perilla y mensaje con el nombre que muestra el aparato. Si leés un solo capítulo, que sea <a href=\"#12-guardar-y-cargar\">Guardar y cargar</a>." if es else "All of JIANT FM on one page: every button, knob and message named as the device shows it. If you read one chapter, read <a href=\"#12-saving-and-loading\">Saving and loading</a>."}</p>
-<div class="bar"><a class="btn go" href="{STUDIO}">{"Abrir JIANT Studio" if es else "Open JIANT Studio"}</a><a class="btn" href="{other_href}">{other}</a><a class="btn" href="{new_href}">{new_t}</a><a class="btn" href="https://juanjiant-bit.github.io/JIANT/manual/">{"Manual interactivo" if es else "Interactive manual"}</a><a class="btn" href="{ui['self']}" download>{ui['dl']}</a></div></section>
+    new = f'<a class="btn" href="{ui["new"][1]}">{ui["new"][0]}</a>' if ui.get("new") else ""
+    inter = f'<a class="btn" href="{f["inter"]}">{"Manual interactivo" if es else "Interactive manual"}</a>' if f.get("inter") else ""
+    hero = f"""<section class="hero">{BALLS}<p class="eyebrow">{f["eyebrow"][lang]}</p>
+<h1>{f["title"]}</h1>{WAVE}
+<p class="lead">{f["lead"][lang]}</p>
+<div class="bar"><a class="btn go" href="{STUDIO}">{"Abrir JIANT Studio" if es else "Open JIANT Studio"}</a><a class="btn" href="{other_href}">{other}</a>{new}{inter}<a class="btn" href="{ui['self']}" download>{ui['dl']}</a></div></section>
 """
-    dst.write_text(page(lang, ui["title"], "fm", ui["toc"], toc, hero + body, ui["title"]), encoding="utf-8")
+    dst.write_text(page(lang, ui["title"], fw, ui["toc"], toc, hero + body, ui["title"], f["brand"]), encoding="utf-8")
     print(dst.relative_to(ROOT), dst.stat().st_size)
 
 
@@ -397,7 +494,8 @@ def build_port(key, dst):
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    build("en", DOCS / "MANUAL.md", OUT / "manual.html")
-    build("es", DOCS / "MANUAL.es.md", OUT / "manual.es.html")
-    for k, href, _ in PAGES[1:]:
-        build_port(k, OUT / href)
+    for fw, lang, src, dst in MANUALS:
+        build(lang, ROOT / src, OUT / dst, fw)
+    for k, href, _ in PAGES:
+        if k in PORT_DOCS:
+            build_port(k, OUT / href)

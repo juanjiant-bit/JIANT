@@ -7,6 +7,7 @@ and the install safety work as they will on juanjiant-bit.github.io):
   /JIANT/studio/...           web/studio/
   /JIANT/webapp/editor/       web/editor.html (its brand style filled in as make_site.py does; fukiai.ttf beside it)
   /JIANT/emu/...              build/emu/ (web/emu/build.sh), else the live site's
+  /JIANT/docs/...             docs/ (the manuals in docs/guide, the cheat sheets), else the live site's
   /JIANT-BYTE/webapp/editor/  ../JIANT-BYTE/web/editor.html, when that checkout is beside this one (or BYTE_DIR)
   /JIANT-BYTE/emu/...         ../JIANT-BYTE/build/emu/, else the live site's
   anything else               fetched from https://juanjiant-bit.github.io (the installers and their packages, ...)
@@ -56,6 +57,9 @@ def local(path):
             f = HERE / (rest[len("studio/"):] or "index.html")
             if f.is_dir():                                            # (a folder: its page, e.g. studio/ear/emu/)
                 f = f / "index.html"
+            return f.read_bytes() if f.is_file() else None
+        if site == "/JIANT/" and rest.startswith("docs/"):            # (the manuals and cheat sheets, as the site copies them)
+            f = FM / rest
             return f.read_bytes() if f.is_file() else None
         if rest.startswith("emu/"):
             f = repo / "build" / "emu" / (rest[len("emu/"):] or "index.html")

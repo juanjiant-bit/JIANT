@@ -10,7 +10,9 @@ import path from "path";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const exe = process.env.CHROMIUM || "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
 const browser = await chromium.launch({ executablePath: exe }).catch(() => chromium.launch());
-for (const name of ["controls", "sound"]) {
+// node tools/render_cheatsheets.mjs [name …] renders only those (e.g. byte-controls byte-sound)
+const names = process.argv.slice(2);
+for (const name of names.length ? names : ["controls", "sound", "byte-controls", "byte-sound"]) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1.5 });
   await page.goto("file://" + path.join(root, "docs/cheatsheet", name + ".html"));
   await page.evaluate(() => document.fonts.ready);

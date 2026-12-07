@@ -3185,7 +3185,9 @@ const DOCS = {
         extra: [["docNew", "docNewText", { es: "docs/guide/whats-new-v10.8.21.es.html", en: "docs/guide/whats-new-v10.8.21.html" }, null],
                 ["docMap", "docMapText", { es: "docs/navigation-map.es.png", en: "docs/navigation-map.png" }, "docs/navigation-map.png"],
                 ["docPorts", "docPortsText", { es: "docs/guide/smk37.html", en: "docs/guide/smk37.html" }, "studio/img/smk37.webp"]] },
-  byte: { inter: "manual/", full: { es: "docs/guide/manual.es.html" }, ctl: "docs/cheatsheet-byte-controls", snd: "docs/cheatsheet-byte-sound", extra: [] },
+  // (JIANT BYTE's full manual and cheat sheets are made and served on JIANT's site: site "fm"; its interactive manual on its own)
+  byte: { inter: "manual/", site: "fm", full: { es: "docs/guide/manual-byte.es.html", en: "docs/guide/manual-byte.html" },
+          ctl: "docs/cheatsheet-byte-controls", snd: "docs/cheatsheet-byte-sound", extra: [] },
   ear: { inter: "guia/", full: { es: "guia/" }, ctl: null, snd: null, extra: [] },     // (JIANT EAR: its guide, for now)
 };
 const docHas = new Map();   // url -> Promise<bool>
@@ -3198,6 +3200,7 @@ const has = (url) => {
 };
 function renderDocs() {
   const fw = state.fw, D = DOCS[fw], base = TOOLS[fw].base, name = FWN[fw];
+  const dbase = D.site ? TOOLS[D.site].base : base;    // (where the full manual and the cheat sheets are)
   $("docstitle").textContent = name;
   $("docslead").textContent = t({ fm: "docsLeadFm", byte: "docsLeadByte", ear: "docsLeadEar" }[fw]);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -3225,13 +3228,13 @@ function renderDocs() {
         here.addEventListener("click", () => openManual(base + D.inter, `${name} · ${t(fw === "ear" ? "docGuideEar" : "docInter")}`));
         return [here, link(t("docNewTab"), base + D.inter)];
       } }),
-    ...(fw === "ear" ? [] : [card({ title: t("docFull"), text: t("docFullText"), glyph: name, check: base + full,
-      links: () => Object.entries(D.full).map(([l, h], i) => link(Object.keys(D.full).length > 1 ? (l === "es" ? "Español" : "English") : t("docNewTab"), base + h, l === lang || (i === 0 && !D.full[lang]))) })]),
+    ...(fw === "ear" ? [] : [card({ title: t("docFull"), text: t("docFullText"), glyph: name, check: dbase + full,
+      links: () => Object.entries(D.full).map(([l, h], i) => link(Object.keys(D.full).length > 1 ? (l === "es" ? "Español" : "English") : t("docNewTab"), dbase + h, l === lang || (i === 0 && !D.full[lang]))) })]),
     ...[["docCtl", "docCtlText", D.ctl], ["docSnd", "docSndText", D.snd]].filter((x) => x[2]).map(([k, tx, f]) =>
-      card({ title: t(k), text: t(tx), img: base + f + ".png", check: base + f + ".png",
+      card({ title: t(k), text: t(tx), img: dbase + f + ".png", check: dbase + f + ".png",
         links: () => { const v = el("button", "btn", t("docView")); v.type = "button";
-          v.addEventListener("click", () => openShot({ name: "", shots: [[base + f + ".png", ""]], title: t(k) }, 0));
-          return [v, link(t("docPdf"), base + f + ".pdf"), link(t("docPng"), base + f + ".png")]; } })),
+          v.addEventListener("click", () => openShot({ name: "", shots: [[dbase + f + ".png", ""]], title: t(k) }, 0));
+          return [v, link(t("docPdf"), dbase + f + ".pdf"), link(t("docPng"), dbase + f + ".png")]; } })),
     ...D.extra.map(([k, tx, hrefs, img]) => card({ title: t(k), text: t(tx), img: img && base + img, glyph: t(k), check: base + (hrefs[lang] || hrefs.en),
       links: () => [link(t("docNewTab"), base + (hrefs[lang] || hrefs.en), true)] })),
   ];
