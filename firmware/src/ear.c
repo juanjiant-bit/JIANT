@@ -44,6 +44,18 @@ static const char *const N_EAR_SLOT[] = {"1", "2", "3", "4", "5", "6", "7", "8",
     {"SRC", F_ENUM, 0, 9, 1, N_REC_SRC}, {"BARS", F_ENUM, 0, 5, 2, N_REC_BARS}, \
     {"RATE", F_ENUM, 0, 5, 1, N_REC_RATE}, {"DO", F_ENUM, 0, 4, 0, N_REC_DO}
 
+/* (beta17) a project read back: an extra slot that held the empty knob's 127 (EAR_X_NONE: the slot then had no knob
+ * there) where the engine's knob now goes no higher, its default (not clamped to its top: SAMPLER's STRETCH, SHIFT and
+ * CONTRAST, an old project's SAMPLER as it sounded) */
+static void ear_fit_x(track_t *t, const engine_t *en)
+{
+    uint32_t k;
+    if (!en->xd)
+        return;
+    for (k = 0; k < ear_nx(en); k++)
+        if (en->xd[k].max < 127 && t->p[EAR_X[k]] >= 127)
+            t->p[EAR_X[k]] = en->xd[k].def;
+}
 /* an extra's value on t, in its range (a value stored by another engine, or JIANT FM's 127: clamped) */
 static int32_t ear_x(const track_t *t, const param_desc_t *xd, uint32_t k)
 {
@@ -98,6 +110,34 @@ static inline int32_t ear_trans(int32_t x, int32_t tr, int32_t e)
 {
     int32_t g = tr > 0 ? 4096 - ((tr * 49 * ((32767 - e) >> 3)) >> 12) : 4096 - ((-tr * 64 * (e >> 3)) >> 12);
     return (x * g) >> 12;
+}
+/* CONTRAST (-64 .. 63; DRUM-S's TEXTURE, SAMPLER's SHAPE): the gain a block reaches, from the sound's level (a
+ * follower, ev->cf) against its loudest (ev->cm): up, the quiet parts down (to the level cubed: tighter, gated); down,
+ * they come up (up to x 8, never over the loudest: the tail held). The step a sample to it, Q12 */
+static int32_t ear_ct_step(const ear_v_t *ev, int32_t ct, int32_t cg, uint32_t n)
+{
+    uint32_t cf = (uint32_t)ev->cf > 65535u ? 65535u : (uint32_t)ev->cf;
+    int32_t r = ev->cm > 0 ? (int32_t)((cf << 15) / (uint32_t)ev->cm) : 32768, gq;
+    r = r > 32768 ? 32768 : r;
+    if (ct > 0)                                         /* (63: the level cubed, the quiet parts gone) */
+        gq = (r * (32768 - ct * (32768 - r) / 63)) >> 15;
+    else {                                              /* (-64: up to x 8, never over the loudest) */
+        gq = 32768 + -ct * (32768 - r) * 7 / 64;
+        if (r > 4096 && gq > (int32_t)(0x40000000u / (uint32_t)r))
+            gq = (int32_t)(0x40000000u / (uint32_t)r);
+    }
+    return ((gq >> 3) - cg) / (int32_t)n;
+}
+/* .. a sample: the level followed (fast up, ~12 ms down), x at the gain */
+static inline int32_t ear_ct(ear_v_t *ev, int32_t x, int32_t *cg, int32_t cgd)
+{
+    int32_t a = x < 0 ? -x : x;
+    ev->cf += (a - ev->cf) >> (a > ev->cf ? 2 : 9);
+    if (ev->cf > ev->cm)
+        ev->cm = ev->cf;
+    x = (x * *cg) >> 12;
+    *cg += cgd;
+    return x;
 }
 static ear_v_t ear_v[NTRK][NVOICE];
 #define EV(T_, V_) (&ear_v[(uint32_t)((T_) - trk) % NTRK][(uint32_t)((V_) - (T_)->v) % NVOICE])

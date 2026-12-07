@@ -1099,3 +1099,23 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - una pista vacía da silencio;
   - THIS en EXT graba la entrada procesada, y con LEVEL 0, nada.
 - **Costo:** 512 B de RAM; la imagen queda en 563236 B (20.6 KB libres).
+
+### 0.26 SHAPE en SAMPLER: STRETCH, SHIFT y CONTRAST (beta17)
+- EDIT 5 de SAMPLER pasa a llamarse **SHAPE** y suma tres perillas a XFADE, en los lugares que estaban vacíos:
+  - **STRETCH** (P_DXIMG): ×4 más largo en 63, ×4 más corto en −64.
+  - **SHIFT** (P_LN7): ±24 semitonos.
+  - **CONTRAST** (P_DRIFT): igual que en DRUM-S.
+- **Cómo:** lo mismo que SHAPE de DRUM-S.
+  - Los primeros 10 ms suenan como se grabaron. Después, dos granos de 46 ms a medio grano de distancia, con triangulares que suman 1. Son más largos que los de DRUM-S porque mover la altura de un tono lo pide.
+  - El tiempo avanza a la velocidad de la tecla dividida por STRETCH, y cada grano lee a la velocidad de la tecla por SHIFT.
+  - En LOOP, el grano da la vuelta junto con el loop. Mientras hay granos, XFADE no actúa; los granos ya suavizan.
+  - REV y PING suenan como antes.
+- **CONTRAST** quedó en `ear.c` (`ear_ct_step`, `ear_ct`), compartido con DRUM-S sin cambiarle el sonido; su test da igual.
+- **Proyectos viejos:** tenían 127 en esos lugares, el valor de "sin perilla". `ear_fit_x` (al cargar un proyecto, `project.c`) pasa al valor por defecto cualquier 127 en un lugar extra cuya perilla no llega a 127. Así suenan igual. También corrige un caso parecido de antes: un PLAY de GRAIN guardado antes de que existiera.
+- **Presets nuevos:** SLOWPAD (PAD ×4 más largo) y OCTKEYS (una octava arriba, CONTRAST 40).
+- **Tests (con una senoidal de 440 Hz que decae):**
+  - STRETCH ×3.9 más largo y ×4 más corto, con la altura igual;
+  - SHIFT ±12 dobla o divide la altura con la misma duración;
+  - CONTRAST: la cola baja de ×0.14 a ×0.005 y sube a ×0.8;
+  - un proyecto viejo vuelve a 0.
+- **Imagen:** 564132 B (19.7 KB libres).

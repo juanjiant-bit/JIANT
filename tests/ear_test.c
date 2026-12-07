@@ -1254,6 +1254,74 @@ static void test_rec_trk(void)
     check("rec: no track followed once the take is in", smp_rp_want == 0u);
 }
 
+/* (beta17) SAMPLER's SHAPE: STRETCH, SHIFT, CONTRAST on a tonal ONE shot (BELL) */
+typedef struct { uint32_t len, zc; double att, tail; } sshape_t;
+static sshape_t sshape_run(int sx, int sh, int ct)
+{
+    static int32_t o[2 * CTL];
+    sshape_t r = {0, 0, 0, 0};
+    uint32_t b, i, n = 0, k, on;
+    int32_t last = 0;
+    double a2 = 0, t2 = 0;
+    static uint8_t dd[32768];
+    tracks_init(); smp_init();
+    for (i = 0; i < sizeof dd; i++)                     /* (440 Hz, from full down by 40 dB over its 0.74 s: mu-law) */
+        dd[i] = ulaw_enc((int32_t)(28000.0 * exp(-4.6 * i / (double)sizeof dd) * sin(2 * M_PI * 440.0 * i / FS)));
+    smp[15].d = dd; smp[15].fr = sizeof dd; smp[15].sh = 0; smp[15].fmt = SMP_ULAW; smp[15].user = 0; smp[15].root = 60;
+    preset(&trk[0], ENGI_SAMPLE, 4);                    /* BELL's: ONE, on the tone in slot 16 */
+    trk[0].p[P_E0] = 15;
+    trk[0].p[P_E4] = 0;
+    trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
+    trk[0].p[EAR_X[SX_STRETCH]] = (int16_t)sx;
+    trk[0].p[EAR_X[SX_SHIFT]] = (int16_t)sh;
+    trk[0].p[EAR_X[SX_CONTR]] = (int16_t)ct;
+    trk_note_on(&trk[0], 60, 110);
+    for (b = 0; b < 8u * FS / CTL; b++) {
+        if (b == 4u)
+            trk_note_off(&trk[0], 60);
+        input_block(0);
+        mix_block(o, CTL);
+        for (i = 0; i < CTL; i++, n++) {
+            int32_t x = o[2 * i] + o[2 * i + 1];
+            double y = x / 65536.0;
+            if (n >= FS / 20u && n < FS / 20u + FS / 5u && ((x > 0) != (last > 0)))
+                r.zc++;
+            last = x;
+            if (n < FS / 50u) a2 += y * y;
+            else if (n >= FS / 4u && n < FS / 2u) t2 += y * y;
+        }
+        for (k = 0, on = 0; k < NVOICE; k++)
+            on |= trk[0].v[k].active;
+        if (!on) break;
+    }
+    r.len = b;
+    r.att = sqrt(a2 / (FS / 50u));
+    r.tail = sqrt(t2 / (FS / 4u));
+    silence();
+    return r;
+}
+static void test_sshape(void)
+{
+    char what[200];
+    sshape_t a = sshape_run(0, 0, 0), s = sshape_run(63, 0, 0), q = sshape_run(-64, 0, 0), u = sshape_run(0, 12, 0),
+             d = sshape_run(0, -12, 0), c1 = sshape_run(0, 0, 63), c2 = sshape_run(0, 0, -64);
+    snprintf(what, sizeof what, "SAMPLER STRETCH 63 / -64: the note longer / shorter (%u -> %u / %u blocks), its pitch kept (zc %u, %u)", a.len, s.len, q.len, a.zc, s.zc);
+    check(what, s.len >= a.len * 3u && q.len * 2u < a.len && s.zc * 10u > a.zc * 8u && s.zc * 10u < a.zc * 12u);
+    snprintf(what, sizeof what, "SAMPLER SHIFT +12 / -12: the pitch up / down (zc %u -> %u / %u), the length kept (%u, %u)", a.zc, u.zc, d.zc, a.len, u.len);
+    check(what, u.zc * 10u > a.zc * 15u && d.zc * 10u < a.zc * 7u && u.len * 10u >= a.len * 8u && u.len * 10u <= a.len * 12u);
+    snprintf(what, sizeof what, "SAMPLER CONTRAST: the tail over the attack x%.3f -> x%.3f (63), x%.3f (-64)", a.tail / a.att, c1.tail / c1.att, c2.tail / c2.att);
+    check(what, c1.tail / c1.att < 0.7 * a.tail / a.att && c2.tail / c2.att > 1.3 * a.tail / a.att);
+    {   /* an old project: 127 in the three (no knob there then): read back as 0 */
+        track_t t0;
+        memset(&t0, 0, sizeof t0);
+        t0.p[EAR_X[SX_STRETCH]] = t0.p[EAR_X[SX_SHIFT]] = t0.p[EAR_X[SX_CONTR]] = 127;
+        t0.p[EAR_X[SX_XFADE]] = 127;
+        ear_fit_x(&t0, ENGINES[ENGI_SAMPLE]);
+        check("SAMPLER: an old project's 127 in STRETCH, SHIFT, CONTRAST read back as 0 (XFADE's 127 kept)",
+              !t0.p[EAR_X[SX_STRETCH]] && !t0.p[EAR_X[SX_SHIFT]] && !t0.p[EAR_X[SX_CONTR]] && t0.p[EAR_X[SX_XFADE]] == 127);
+    }
+}
+
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : 0;
@@ -1274,6 +1342,7 @@ int main(int argc, char **argv)
     test_chop();
     test_mst();
     test_rec_trk();
+    test_sshape();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));
     printf("ear: %s\n", bad ? "FAILED" : "all ok");
