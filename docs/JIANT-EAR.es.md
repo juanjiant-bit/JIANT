@@ -1020,3 +1020,11 @@ página.
   - **SAVE › PART SLOTS:** el arreglo son baldosas inclinadas que se apoyan una sobre otra.
   - **GEN** y los granos de **GRAIN** también se sobreimprimen. Una pelota del mismo color que la sala lleva contorno.
   - `pl_op` junta la regla de mezcla y el grano, y la usan `pl_poly` y `pl_disc` (modo 3).
+- (beta14) Los recursos llevados al resto de la UI, sin copiar los pósters:
+  - **EUCLID y FUGUE:** los golpes forman un polígono rosa sobreimpreso (el ritmo se ve como una forma) y una aguja marca el paso que suena.
+  - **MOD SEQ:** los 16 valores son una cresta de lomas suaves, impresa dos veces y corrida con el color de acento.
+  - **Tempo (GLO › SYSTEM):** la pelota sale en tres tintas que se separan con el pulso.
+  - **Páginas de valores:** las barras son inclinadas, el valor va sobreimpreso sobre su riel y la pelota también.
+  - **La perilla que estás girando:** debajo aparece una segunda tinta corrida, con el color de su perilla.
+  - **NOTE:** la melodía se dibuja con pluma sobreimpresa y el paso que suena lleva una franja rosa.
+  - `pl_poly` acepta hasta 32 esquinas.
