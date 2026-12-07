@@ -1,22 +1,22 @@
 # JIANT EAR's factory banks (tools/gen_ear_samples.py): bank slot name sh root fmt(U mu-law, A ADPCM)  # source
 # the same role in each slot in every bank (a pattern carries over); tonal slots tuned to their ROOT
-bank 1 OBJETO # the default: found objects, djembe, guitar and bells from Guido1291's free library "Stems, Loops, and Samples" (LICENSING.md)
+bank 1 OBJETO # the default: a drum kit cut from the songs' drum stems, a clave, found objects, guitar and bells from Guido1291's free library "Stems, Loops, and Samples" (LICENSING.md)
 bank 2 DURO   # gabber, breakcore, the drone; Mashin, nordelta's synths
-1  1 KICK   1  60 U  # Djembe Open Bass, 0.35 s
-1  2 SNARE  1  60 U  # Pizza pan 1, 0.29 s
-1  3 CLAP   1  60 A  # Can 1, 0.17 s
-1  4 CHAT   1  60 A  # Nut Shaker, 0.08 s
-1  5 OHAT   1  60 A  # Ankle Bells, 0.29 s
-1  6 TOM    1  60 A  # Djembe Open Tone, 0.16 s
+1  1 KICK   1  60 U  # Sonder Stems/S Kick 1 (a hit at 7.01 s), 0.25 s
+1  2 SNARE  1  60 U  # 1_25 AM Stems/125 Snare 1 (7.20 s), 0.29 s
+1  3 CLAP   1  60 A  # Sonder Stems/S Clap 1 (10.53 s), 0.17 s
+1  4 CHAT   1  60 A  # Saturday Morning Stems/SM Hi Hat 2 (6.38 s), 0.08 s
+1  5 OHAT   1  60 A  # Sonder Stems/S Hi hat 5 (0.67 s), 0.29 s
+1  6 TOM    1  60 A  # Bombs over Agrabah Stems/BOA Toms 1 (0.01 s), 0.24 s
 1  7 RIM    1  60 U  # Clave, 0.04 s
-1  8 PERC   1  80 A  # Glass Bottle 3, tuned +29 c, 0.20 s
+1  8 PERC   1  60 A  # Centric Stems/Centric Shaker (13.21 s), 0.20 s
 1  9 KEYS   1  60 A  # Bell Tone C Mallet, tuned +19 c, 0.55 s
 1 10 PAD    2  60 A  # Guitar e high (tuned to C, 11k), its ring from 0.25 s, -19 c, 1.41 s
 1 11 LEAD   1  60 A  # Guitar e high (tuned to C), -19 c, 0.17 s
 1 12 BASS   2  36 A  # Guitar E low p (tuned to C, 11k), -13 c, 0.36 s
 1 13 BELL   1  60 A  # Bell Ting C Mallet, tuned +17 c, 0.35 s
 1 14 AIR    2  60 A  # Maraca Swirl (11k), HP 1.5k, 1.09 s
-1 15 LOOP   2  60 A  # Drum Loops/Funky Djembe 125bpm, beats 92-93, 0.96 s
+1 15 LOOP   2  60 A  # Drum Loops/World Disco 130bpm, beats 82-83, 0.92 s
 1 16 FX     1  60 A  # Pot Lid 3, 0.22 s
 2  1 KICK   1  60 U  # A03_181, 0.34 s, 7456 B
 2  2 SNARE  1  60 U  # A02_040, 0.09 s, 1888 B

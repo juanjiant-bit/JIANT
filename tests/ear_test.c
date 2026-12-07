@@ -524,6 +524,7 @@ static void test_song(void)
 /* (the shaping's beta 1) DRUM-S's SHAPE: one hit, block by block: how long it sounds, its first 10 ms' peak, its zero
  * crossings over the body (the pitch), the time it took */
 typedef struct { uint32_t len, zc; double peak0, body; double secs; } hit_t;
+static uint32_t b2_bank;                                /* (test_ebank: below; here the bank TRANS and GRAIN OSC measure on) */
 static hit_t shape_hit(uint32_t kit, int32_t sx, int32_t sh, int32_t tr)
 {
     static int32_t o[2 * CTL];
@@ -533,6 +534,7 @@ static hit_t shape_hit(uint32_t kit, int32_t sx, int32_t sh, int32_t tr)
     clock_t c0;
     tracks_init();
     smp_init();
+    if (b2_bank) { song.g[G_EBANK] = (int16_t)b2_bank; smp_fbank = 0xFF; smp_bank_pick(b2_bank); }
     preset(&trk[0], ENGI_DRUM, 0);
     trk[0].p[P_E0] = (int16_t)kit;
     trk[0].p[EAR_X[EX_STRETCH]] = (int16_t)sx;
@@ -596,7 +598,11 @@ static double shape_cost(int32_t sx, int32_t sh)
 static void test_shape(void)
 {
     hit_t a = shape_hit(0, 0, 0, 0), s = shape_hit(0, 63, 0, 0), q = shape_hit(0, -64, 0, 0);
-    hit_t t1 = shape_hit(0, 0, 0, 63), t2 = shape_hit(0, 0, 0, -64);
+    hit_t t1, t2, ad;
+    b2_bank = 1;                                        /* (TRANS on DURO's kick: OBJETO's, a long-bodied EDM kick, has
+                                                         * as much body as attack to tell apart) */
+    ad = shape_hit(0, 0, 0, 0); t1 = shape_hit(0, 0, 0, 63); t2 = shape_hit(0, 0, 0, -64);
+    b2_bank = 0; song.g[G_EBANK] = 0; smp_init(); smp_fbank = 0xFF; smp_bank_pick(0);
     hit_t ta = shape_hit(1, 0, 0, 0), tu = shape_hit(1, 0, 12, 0), td = shape_hit(1, 0, -12, 0);
     char what[160];
     printf("shape: kick %u blocks, x4 %u, /4 %u; tonal %u blocks, zc %u, +12 %u blocks zc %u, -12 zc %u\n", a.len,
@@ -613,9 +619,9 @@ static void test_shape(void)
     check(what, tu.len * 10u >= ta.len * 8u && tu.len * 10u <= ta.len * 12u);
     snprintf(what, sizeof what, "SHIFT +12 / -12: the pitch up / down (zero crossings %u -> %u / %u)", ta.zc, tu.zc, td.zc);
     check(what, tu.zc * 10u > ta.zc * 15u && td.zc * 10u < ta.zc * 7u);
-    snprintf(what, sizeof what, "TRANS: the attack over the body x%.1f -> x%.1f (63), x%.1f (-64)", a.peak0 / a.body,
+    snprintf(what, sizeof what, "TRANS: the attack over the body x%.1f -> x%.1f (63), x%.1f (-64)", ad.peak0 / ad.body,
              t1.peak0 / t1.body, t2.peak0 / t2.body);
-    check(what, t1.peak0 / t1.body > 2.0 * a.peak0 / a.body && t2.peak0 / t2.body < 0.6 * a.peak0 / a.body);
+    check(what, t1.peak0 / t1.body > 2.0 * ad.peak0 / ad.body && t2.peak0 / t2.body < 0.6 * ad.peak0 / ad.body);
     {   /* the spectrum: 1 kHz alone into slot 16, mu-law */
         static uint8_t d[8192];
         uint32_t i, f, b, top = 0, tb = 0;
@@ -864,6 +870,7 @@ static void b3_note(uint32_t e, const char *pn, const int16_t (*set)[2], uint32_
             pi = i;
     tracks_init();
     smp_init();
+    if (b2_bank) { song.g[G_EBANK] = (int16_t)b2_bank; smp_fbank = 0xFF; smp_bank_pick(b2_bank); }
     preset(&trk[0], e, pi);
     for (i = 0; i < 4u; i++)
         trk[0].p[P_DIST + i] = 0;
@@ -1067,11 +1074,13 @@ static void test_osc(void)
                   x1[3][2] = {{P_E0 + 1, 40}, {P_E0 + 2, 12}, {EAR_X[8], 127}};
     double p3, p4, p5, pu, k0, k1, cc4, ccu;
     char what[160];
+    b2_bank = 1;                                        /* (on DURO: OSC's colour measured on a material that has it) */
     b3_note(ENGI_GRAIN, "OSC", 0, 0, 48, 1000, c3);
     b3_note(ENGI_GRAIN, "OSC", 0, 0, 60, 1000, c4);
     b3_note(ENGI_GRAIN, "OSC", 0, 0, 72, 1000, c5);
     b3_note(ENGI_GRAIN, "OSC", fup, 1, 60, 1000, fu);
     b3_note(ENGI_GRAIN, "OSC", cld, 1, 60, 1000, cl);
+    b2_bank = 0; song.g[G_EBANK] = 0; smp_init(); smp_fbank = 0xFF; smp_bank_pick(0);
     p3 = b3_period(c3, 0.2, 0.5, 40, 1500);
     p4 = b3_period(c4, 0.2, 0.5, 40, 1500);
     p5 = b3_period(c5, 0.2, 0.5, 40, 1500);
