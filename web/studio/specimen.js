@@ -98,7 +98,7 @@ export function drawSpecimen(e, dt) {
       g.strokeStyle = gr; g.lineWidth = r.w * (0.6 + r.d * 1.4); g.globalAlpha = Math.min(1, 1.6 - r.d);
       g.beginPath(); g.moveTo(cx + Math.cos(r.a) * r0, cy + Math.sin(r.a) * r0); g.lineTo(cx + Math.cos(r.a) * r1, cy + Math.sin(r.a) * r1); g.stroke();
     }
-    g.globalAlpha = 0.6 + s.kick * 0.4; const cg = g.createRadialGradient(cx, cy, 0, cx, cy, S * (0.06 + s.kick * 0.1)); cg.addColorStop(0, "#ffffff"); cg.addColorStop(1, "rgba(255,200,120,0)"); g.fillStyle = cg; g.fillRect(0, 0, W, H);
+    
   } else if (sc === "scells") {                                 // microorganisms: thermal insides, cilia that beat with the levels
     for (const c of s.cells) {
       c.x += c.vx * dt + Math.sin(t * 0.3 + c.ph) * 0.0006; c.y += c.vy * dt + Math.cos(t * 0.27 + c.ph) * 0.0006;

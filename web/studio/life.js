@@ -96,25 +96,32 @@ export function drawLife(e, dt) {
   for (let i = 0; i < bodies.length; i++) for (let k = i + 1; k < bodies.length; k++) { const [a, ra] = bodies[i], [b, rb] = bodies[k], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, m = (ra + rb) * 1.1; if (d < m) { const f = (m - d) / d * 0.5; a.x -= dx * f; a.y -= dy * f; b.x += dx * f; b.y += dy * f; } }
   for (const f of s.food) { f.vx *= Math.pow(0.3, dt); f.vy *= Math.pow(0.3, dt); f.x += f.vx * dt + Math.sin(t + f.y * 0.02) * 4 * dt; f.y += f.vy * dt; wrap(f); }
 
-  // ---- drawing: a short trail (the last frame, a little darker), then everyone
-  g.save(); g.globalCompositeOperation = "source-over";
-  g.globalAlpha = cream ? 0.4 : 0.32; g.fillStyle = cream ? "#f2ecdc" : "#070709"; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
-  for (const f of s.food) { g.fillStyle = cream ? "#111" : "rgba(242,236,220,.55)"; g.fillRect(f.x, f.y, f.s * S * 0.003, f.s * S * 0.003); }
-  for (const f of s.fish) { const a = Math.atan2(f.vy, f.vx), L = S * 0.012 * f.s; g.strokeStyle = cream && f.c === P.cream ? "#1f3cff" : f.c; g.lineWidth = S * 0.006 * f.s; g.lineCap = "round"; g.beginPath(); g.moveTo(f.x - Math.cos(a) * L, f.y - Math.sin(a) * L); g.lineTo(f.x, f.y); g.stroke(); }
-  for (const w of s.worms) for (let i = w.n - 1; i >= 0; i--) { const p = w.pts[i], u = i / w.n, rad = S * 0.016 * (1 - u * 0.65) * (1 + (i === 0 ? s.kick * 0.3 : 0)); g.fillStyle = i % 4 === 0 ? w.c2 : w.c; g.beginPath(); g.arc(p.x, p.y, rad, 0, 6.283); g.fill(); }
-  for (const j of s.jellies) {
-    g.strokeStyle = j.c; g.lineWidth = Math.max(1, S * 0.0025); g.globalAlpha = 0.8;
-    for (const tl of j.tent) { g.beginPath(); tl.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
-    g.globalAlpha = 1; const R = j.R * (1 - j.pulse * 0.25), Rw = j.R * (1 + j.pulse * 0.1);
-    g.save(); g.translate(j.x, j.y); g.rotate(j.ang + Math.PI / 2); g.fillStyle = j.c; g.beginPath(); g.ellipse(0, 0, Rw, R, 0, Math.PI, 0); g.closePath(); g.fill();
-    g.fillStyle = cream ? "#111" : "#070709"; g.beginPath(); g.arc(-Rw * 0.3, -R * 0.35, Rw * 0.12, 0, 6.283); g.arc(Rw * 0.3, -R * 0.35, Rw * 0.12, 0, 6.283); g.fill(); g.restore();
+  // ---- drawing: flat. A clean ground each frame, then dots and waving lines only (no faces, no shading, no trails)
+  g.save(); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  g.fillStyle = cream ? "#f2ecdc" : "#070709"; g.fillRect(0, 0, W, H);
+  const dot = (x, y, rad, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, rad, 0, 6.283); g.fill(); };
+  for (const f of s.food) dot(f.x, f.y, f.s * S * 0.0022, cream ? "#111" : "#f2ecdc");
+  for (const f of s.fish) dot(f.x, f.y, S * 0.0055 * f.s, cream && f.c === P.cream ? "#1f3cff" : f.c);
+  g.lineCap = "round"; g.lineJoin = "round";
+  for (const w of s.worms) {                                   // the worm: one line through its body, waving along it
+    g.strokeStyle = w.c; g.lineWidth = S * 0.011 * (1 + lv[w.tr] * 0.4); g.beginPath();
+    for (let i = 0; i < w.n; i++) {
+      const p = w.pts[i], q = w.pts[Math.min(w.n - 1, i + 1)], a = Math.atan2(q.y - p.y, q.x - p.x) + Math.PI / 2, amp = S * 0.012 * Math.sin((i / w.n) * Math.PI) * (1 + lv[w.tr]);
+      const x = p.x + Math.cos(a) * Math.sin(i * 0.9 - t * 7) * amp, y = p.y + Math.sin(a) * Math.sin(i * 0.9 - t * 7) * amp; i ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke();
   }
-  for (const c of s.cells) {
-    const sp = c.split || 0; c.split = sp * Math.pow(0.02, dt);
-    const n = 28, R = c.R * (1 + c.full * 0.5) * (1 + lv[c.tr] * 0.25); g.fillStyle = c.c; g.beginPath();
-    for (let i = 0; i <= n; i++) { const a = (i / n) * 6.283, w = 1 + 0.1 * Math.sin(a * 3 + c.ph * 2) + 0.06 * Math.sin(a * 5 - c.ph * 3) + sp * 0.4 * Math.cos(2 * (a - Math.atan2(c.vy, c.vx))); const x = c.x + Math.cos(a) * R * w, y = c.y + Math.sin(a) * R * w; i ? g.lineTo(x, y) : g.moveTo(x, y); }
-    g.fill(); g.fillStyle = cream ? "rgba(17,17,17,.75)" : "rgba(7,7,9,.75)"; g.beginPath(); g.arc(c.x + Math.cos(c.ph) * R * 0.2, c.y + Math.sin(c.ph * 0.8) * R * 0.2, R * 0.32, 0, 6.283); g.fill();
+  for (const j of s.jellies) {                                  // the swimmers: a short waving line along their heading, its wave from the pulse
+    g.strokeStyle = cream && j.c === P.cream ? "#1f3cff" : j.c; g.lineWidth = Math.max(2, S * 0.006); g.beginPath();
+    const len = j.R * 3.2, n = 22, ca = Math.cos(j.ang), sa = Math.sin(j.ang);
+    for (let i = 0; i <= n; i++) { const u = i / n, along = (0.5 - u) * len, side = Math.sin(u * 9 - j.ph * 3) * j.R * (0.25 + j.pulse * 0.45) * u;
+      const x = j.x + ca * along - sa * side, y = j.y + sa * along + ca * side; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
   }
-  g.globalAlpha = 1; grain(g, W, H, t); g.restore();
+  for (const c of s.cells) {                                    // the cells: plain dots, a little bigger when full; two when they divide
+    c.split = (c.split || 0) * Math.pow(0.02, dt);
+    dot(c.x, c.y, c.R * (0.8 + c.full * 0.5) * (1 + lv[c.tr] * 0.25), c.c);
+  }
+  g.restore();
   s.kick *= Math.pow(0.04, dt);
 }
