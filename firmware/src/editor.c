@@ -421,6 +421,7 @@ static int ed_flash_stop(void)
 #include "editor_backup.c"
 #include "editor_menu.c"
 #include "editor_screen.c"          /* the screen mirror (78, 79) */
+#include "editor_smp.c"             /* (JIANT EAR) SAMPLES: WAV into the slots (110) */
 
 /* MOTION's reply: the records of track k as (step, id, v14), a lock's id without its MOTION_LOCK bit (a 7-bit SysEx
  * byte); kinds (1.1: the ops 5..7): then one byte per record, in the same order, 0 automation, 1 lock. The query and
@@ -518,6 +519,7 @@ static void ed_info(void)
                                                      * after an update) */
     ed_b(0x43); ed_b(2); ed_b(ED_PROTO_MAJOR); ed_b(ED_PROTO_MINOR);   /* (V10.6z3) 'C': the protocol's version (the
                                                      * stability contract); before 'Y', which the web editor reads last */
+    ed_b(0x57); ed_b(1); ed_b(SMP_N);   /* (JIANT EAR) 'W': SAMPLES (cmd 110, editor_smp.c), the slots */
     ed_b(0x59); ed_b(1); ed_b(0);   /* (JIANT 0.8.5) 'Y': LYRIC (cmd 39), a track's lyric: (JIANT EAR) none, 0 bytes */
 }
 
@@ -963,6 +965,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     ed_begin(cmd);
     if (cmd == ED_INFO) { ed_info(); ed_send(); return; }
     if (ed_backup_handle(cmd, a, na)) { ed_send(); return; }
+    if (ed_smp_handle(cmd, a, na)) { ed_send(); return; }   /* (JIANT EAR) SAMPLES (editor_smp.c) */
     if (bt_hw_seg())                                    /* the rest: the second code segment's */
         ed_command(cmd, a, na);
 }

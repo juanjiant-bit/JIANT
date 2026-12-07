@@ -1296,3 +1296,23 @@ caps). Today four, FX > OTT (V10.8.71, JIANT BYTE's two-band compressor), each t
 the parameters (a change on the device is not pushed: read them with `TRACK_PARAM`). They are kept with the project (FUNC's `O` `T` block) and with a user preset. JIANT BYTE numbers them
 0xD0..0xD3 in its own protocol; a SysEx data byte is 7 bits, and here 0x50..0x53 are parameters, so FM's are
 `P_COUNT` + k.
+
+## SAMPLES (JIANT EAR, cmd 110)
+
+INFO carries `'W' 1 n` (0x57) just before `'Y'` when the firmware has it: n sample slots (16). A sound goes into a
+slot's RAM (the arena REC records into) and SAVE puts the arena's sounds into the flash bank. `u21` is three 7-bit
+bytes, LSB first. Every reply starts with the op; rc 0 done, 1 a bad request, 2 no room in the arena (SAVE or RESET
+first), 3 busy (a REC armed; SAVE: the song would not stop), 4 the flash failed, 5 out of order.
+
+| op | request after the op | reply after the op |
+|----|----------------------|--------------------|
+| 0 LIST | — | rc 0, n, arena free u21, bank free u21, per slot: user, saved, fmt (0 ADPCM, 1 mu-law), sh (rate 44100 >> sh), root, frames u21, name 5 B |
+| 1 BEGIN | slot, fmt, sh, root, frames u21 (a multiple of 32, at most 65504), name 5 B | rc (the slot's old RAM sound is dropped first) |
+| 2 DATA | offset u21 (the bytes sent so far), pack7 of up to 448 bytes | rc |
+| 3 END | — | rc (all bytes in: the slot plays it) |
+| 4 SAVE | — | rc (stops the song; the flash write silences the audio a moment) |
+| 5 RESET | slot | rc (the factory's sound back; a saved one leaves the flash at the next SAVE) |
+
+The bytes are the slot's own: mu-law (G.711, a byte a frame) or IMA-ADPCM in blocks of 32 frames in 20 bytes (the
+first frame as int16 LE, the step index, a pad byte, then 31 nibbles, frame k+1's in nibble k, low nibble first).
+`web/ear/smpwav.js` converts any file the browser decodes; `web/ear/smp_test.mjs` runs the commands on the emulator.
