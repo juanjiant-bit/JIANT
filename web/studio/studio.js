@@ -3655,3 +3655,8 @@ try {
   if (sv) { let d = ""; const N = 8; for (let k = 0; k < N; k++) { const y = 6 + k * 7, cx = 120 + Math.random() * 360, w = 30 + Math.random() * 70, h = 3 + Math.random() * (k % 3 === 0 ? 14 : 6);
       d += `M0 ${y} L${cx - w} ${y} C${cx - w * 0.5} ${y} ${cx - w * 0.45} ${y - h} ${cx - w * 0.2} ${y - h} L${cx + w * 0.2} ${y - h} C${cx + w * 0.45} ${y - h} ${cx + w * 0.5} ${y} ${cx + w} ${y} L600 ${y} `; }
     sv.innerHTML = `<path d="${d}" fill="none" stroke="#1f3cff" stroke-width="2.4" vector-effect="non-scaling-stroke"/>`; } }
+
+/* the grain: one small tile of noise, made once */
+try { const c = document.createElement("canvas"); c.width = c.height = 160; const g = c.getContext("2d"), im = g.createImageData(160, 160);
+  for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  g.putImageData(im, 0, 0); document.documentElement.style.setProperty("--grain", `url(${c.toDataURL("image/png")})`); } catch (_) {}

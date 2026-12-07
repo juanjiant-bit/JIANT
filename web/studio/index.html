@@ -767,21 +767,18 @@
     --accent: #b9a2ff; --on-accent: #111; --frame: #5cc8ff; --hud: #ffd21a; --radius: 22px; --radius-s: 14px;
     --heat: linear-gradient(90deg, #1f3cff, #b9a2ff 25%, #ff8fd8 50%, #ff3d2e 75%, #ffd21a); }
   /* the grain, over everything (both skins), never in the way */
-  body::after { content: ""; position: fixed; inset: -50%; z-index: 9998; pointer-events: none; opacity: .09; mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    animation: grain 1.2s steps(6) infinite; }
-  @keyframes grain { 0% { transform: translate(0, 0); } 20% { transform: translate(-3%, 2%); } 40% { transform: translate(2%, -3%); } 60% { transform: translate(-2%, -1%); } 80% { transform: translate(3%, 3%); } 100% { transform: translate(0, 0); } }
+  body::after { content: ""; position: fixed; inset: 0; z-index: 9998; pointer-events: none; opacity: .08; mix-blend-mode: overlay;
+    background: var(--grain, none) 0 0 / 160px 160px; animation: grain .9s steps(4) infinite; }
+  @keyframes grain { 0% { background-position: 0 0; } 25% { background-position: -53px 37px; } 50% { background-position: 71px -19px; } 75% { background-position: -23px -61px; } 100% { background-position: 0 0; } }
   @media (prefers-reduced-motion: reduce) { body::after { animation: none; } }
   /* the backdrop: no horizon; two colour fields, blurred, adding, behind a fine grid */
   :root[data-skin="fm"] .backdrop::after { content: none; }
   :root[data-skin="fm"] .backdrop { background:
       repeating-linear-gradient(90deg, rgba(242,236,220,.035) 0 1px, transparent 1px 96px),
       repeating-linear-gradient(0deg, rgba(242,236,220,.035) 0 1px, transparent 1px 96px); }
-  :root[data-skin="fm"] .backdrop::before { content: ""; position: absolute; inset: -20%; filter: blur(90px); opacity: .22; mix-blend-mode: screen;
-    background: radial-gradient(30% 26% at 18% 22%, #1f3cff, transparent 70%), radial-gradient(26% 30% at 84% 70%, #ff3d2e, transparent 70%),
-                radial-gradient(22% 20% at 60% 18%, #ff8fd8, transparent 70%);
-    animation: fields 40s ease-in-out infinite alternate; }
-  @keyframes fields { to { transform: translate(4%, -3%) rotate(8deg); } }
+  :root[data-skin="fm"] .backdrop::before { content: ""; position: absolute; inset: 0; opacity: .2;
+    background: radial-gradient(38% 34% at 18% 22%, #1f3cff, transparent), radial-gradient(34% 38% at 84% 70%, #ff3d2e, transparent),
+                radial-gradient(28% 26% at 60% 18%, #ff8fd8, transparent); }
   /* the bar: flat; the views as pills; the firmware and target as pills */
   :root[data-skin="fm"] header.top { background: color-mix(in srgb, #08080a 90%, transparent); }
   :root[data-skin="fm"] .brand .fw { background: none; color: var(--e-yel); -webkit-text-fill-color: currentColor; }
