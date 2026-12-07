@@ -40,8 +40,9 @@ export function drawOverprint(e, dt) {
   s.t += dt;
   if (h & 1) s.kick = 1; if (h & 2) s.snare = 1; if (h) s.any = 1;
   const mood = (lv[0] + lv[1] + lv[2] + lv[3] + lv[4] + lv[5]) / 6;
-  g.save(); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.fillStyle = BG; g.fillRect(0, 0, W, H);
-  g.globalCompositeOperation = "lighter";
+  g.save(); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; const LIGHT = !!e.light, ADD = LIGHT ? "multiply" : "lighter";
+  g.fillStyle = LIGHT ? CREAM : BG; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = ADD;
   const sc = e.scene, t = s.t, CY = H * (e.ocy ?? 0.5);
 
   if (sc === "oballs") {                                      // six balls on their own paths; overlaps add up
@@ -50,7 +51,7 @@ export function drawOverprint(e, dt) {
       const r = S * (0.1 + lv[i] * 0.16 + s.kick * 0.04);
       g.globalAlpha = 0.82; g.fillStyle = b.c; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
     });
-    g.globalAlpha = 1; g.globalCompositeOperation = "source-over";   // the pink hopping ball, a full stop
+    g.globalAlpha = 1; g.globalCompositeOperation = LIGHT ? "multiply" : "source-over";   // the pink hopping ball, a full stop
     const k = (t * 1.3) % 1, bx = W * (0.15 + ((t * 0.13) % 0.7)), by = H * 0.86 - Math.sin(k * Math.PI) * H * (0.18 + s.kick * 0.2);
     g.fillStyle = "#ff8fd8"; g.beginPath(); g.arc(bx, by, S * 0.025, 0, 6.283); g.fill();
   } else if (sc === "oframes") {                              // squares out of register, born on each hit, growing outward
@@ -79,7 +80,7 @@ export function drawOverprint(e, dt) {
   } else if (sc === "owaves") {                               // stacked lines with hills: the levels' recent past
     s.hacc += dt; while (s.hacc > 1 / 30) { s.hacc -= 1 / 30; s.hi = (s.hi + 1) % 96; for (let i = 0; i < 6; i++) s.hist[i][s.hi] = lv[i]; }
     const N = 18, top = H * 0.16, step = (H * 0.7) / N;
-    g.globalCompositeOperation = "source-over"; g.lineWidth = Math.max(2, S * 0.008); g.lineJoin = "round";
+    g.globalCompositeOperation = LIGHT ? "multiply" : "source-over"; g.lineWidth = Math.max(2, S * 0.008); g.lineJoin = "round";
     for (let k = 0; k < N; k++) {
       const tr = k % 6, hs = s.hist[tr], y0 = top + k * step, lit = s.any > 0.3 && k === ((t * 5) | 0) % N;
       g.strokeStyle = lit ? "#ffd21a" : COBALT; g.beginPath();
@@ -90,7 +91,7 @@ export function drawOverprint(e, dt) {
       g.stroke();
     }
   } else if (sc === "oworm") {                                // a thick worm, three arms, a gradient along it
-    g.globalCompositeOperation = "source-over"; s.spin += dt * (0.25 + mood * 0.8 + s.kick * 0.6);
+    g.globalCompositeOperation = LIGHT ? "multiply" : "source-over"; s.spin += dt * (0.25 + mood * 0.8 + s.kick * 0.6);
     const arms = 3, cx = W / 2, cy = CY;
     for (let a = 0; a < arms; a++) {
       const base = s.spin + (a / arms) * 6.283, n = 70;
@@ -108,7 +109,7 @@ export function drawOverprint(e, dt) {
       d.v += -d.y * 60 * dt - d.v * 6 * dt; d.y += d.v * dt * 10;
       if (k + 1 < s.discs.length) s.discs[k + 1].v += (d.y - s.discs[k + 1].y) * 8 * dt;
     }
-    g.globalCompositeOperation = "source-over";
+    g.globalCompositeOperation = LIGHT ? "multiply" : "source-over";
     const n = s.discs.length, rw = S * 0.26, rh = rw * 0.32, gap = (H * 0.62) / n, cx = W / 2;
     for (let k = 0; k < n; k++) {
       const d = s.discs[k], y = H * 0.82 - k * gap + d.y, sw = Math.sin(t * 0.8 + k * 0.4) * S * 0.03 * (1 + lv[k % 6]);
@@ -116,10 +117,10 @@ export function drawOverprint(e, dt) {
       g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.ellipse(cx + sw, y + rh * 0.35, rw * (1 + lv[k % 6] * 0.25), rh * 0.65, 0, 0, Math.PI); g.fill();
     }
   } else {                                                    // odots: a halftone; the dots' size from moving blobs
-    g.globalCompositeOperation = "source-over";
+    g.globalCompositeOperation = LIGHT ? "multiply" : "source-over";
     for (const b of s.blobs) { b.x += b.vx * dt * (1 + mood * 3); b.y += b.vy * dt * (1 + mood * 3); if (b.x < 0 || b.x > 1) b.vx *= -1; if (b.y < 0 || b.y > 1) b.vy *= -1; }
     const cell = Math.max(10, S / 26), cols = Math.ceil(W / cell) + 1, rows = Math.ceil(H / cell) + 1;
-    g.fillStyle = "#d8ff3a";
+    g.fillStyle = LIGHT ? "#111111" : "#d8ff3a";
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const x = i * cell + (j % 2) * cell * 0.5, y = j * cell; let f = 0;
       s.blobs.forEach((b, k) => { const dx = x / W - b.x, dy = y / H - b.y; f += (0.03 + lv[k * 2] * 0.05 + s.kick * 0.02) / (dx * dx + dy * dy + 0.004); });

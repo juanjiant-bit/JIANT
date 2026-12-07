@@ -81,7 +81,7 @@ const TEXT = {
     rdStarting: "Prendiendo…", rdEmuOn: "Prendiendo el emulador…",
     emuVer: "Versión", emuVerPinned: "La de este sitio (recomendada)", emuVerPublic: "pública", emuVerBeta: "Beta (lo último, para probar)", emuVerConfirm: "Cambiar de versión reinicia el emulador (cada versión guarda su propia memoria). ¿Seguir?",
     gPlay: "Tocar", gMake: "Crear", gLearn: "Aprender", gDevice: "Equipo",
-    heroEnter: "Entrar", heroInstall: "Instalar en mi FM-1", whisperFm: "Algo vive adentro del FM-1", whisperByte: "El tiempo, hecho sonido", newsE: "Nuevo · otros aparatos", newsT: "JIANT FM en el M-VAVE SMK-37 y la Akai MPC Sample", newsP: "Preview gratis: el SMK-37 Pro / Elite con sus 37 teclas, pads, faders y ruedas (instalador por USB, y la vuelta al firmware oficial cuando quieras), y la MPC Sample con motores de samples (SAMPLE, GRAIN) desde la microSD. Todavía en prueba en aparatos reales: contanos cómo te va.", newsSmk: "Instalar en el SMK-37", newsMpc: "Descargar para la MPC Sample", newsMore: "Ver otros aparatos",
+    heroEnter: "Entrar", heroInstall: "Instalar en mi FM-1", whisperFm: "BIO Synthetic System", whisperEar: "Samples a todo color", earSoon: "JIANT EAR: esta página se publica muy pronto.", leadEar: "Samples en el FM-1: cargá tus WAV, secuencialos y tocalos en una interfaz de colores, pelotas y salas. Instalalo, editalo y grabá desde acá.", earPitch: "Samples propios en el FM-1, secuenciador de 64 pasos, FX, LFOs y una interfaz jugada de colores.", whisperByte: "El tiempo, hecho sonido", newsE: "Nuevo · otros aparatos", newsT: "JIANT FM en el M-VAVE SMK-37 y la Akai MPC Sample", newsP: "Preview gratis: el SMK-37 Pro / Elite con sus 37 teclas, pads, faders y ruedas (instalador por USB, y la vuelta al firmware oficial cuando quieras), y la MPC Sample con motores de samples (SAMPLE, GRAIN) desde la microSD. Todavía en prueba en aparatos reales: contanos cómo te va.", newsSmk: "Instalar en el SMK-37", newsMpc: "Descargar para la MPC Sample", newsMore: "Ver otros aparatos",
     pathFm1E: "Tengo un FM-1", pathFm1: "Conectarlo y usarlo", pathFm1T: "Instalar JIANT, editar los sonidos, guardar proyectos, grabar y mirar su pantalla.",
     pathTryE: "No tengo uno", pathTry: "Probarlo sin equipo", pathTryT: "La radio y el emulador: el FM-1 entero en el navegador, sonando ya.",
     pathLearnE: "Quiero aprender", pathLearn: "Cómo funciona", pathLearnT: "Cada motor, secuenciador y efecto, animado, y los manuales.",
@@ -291,7 +291,7 @@ const TEXT = {
     rdStarting: "Starting…", rdEmuOn: "Switching the emulator on…",
     emuVer: "Version", emuVerPinned: "This site's (recommended)", emuVerPublic: "public", emuVerBeta: "Beta (the latest, to try)", emuVerConfirm: "Changing the version restarts the emulator (each version keeps its own memory). Go on?",
     gPlay: "Play", gMake: "Make", gLearn: "Learn", gDevice: "Device",
-    heroEnter: "Enter", heroInstall: "Install on my FM-1", whisperFm: "Something lives inside the FM-1", whisperByte: "Time, made into sound", newsE: "New · other devices", newsT: "JIANT FM on the M-VAVE SMK-37 and the Akai MPC Sample", newsP: "A free preview: the SMK-37 Pro / Elite with its 37 keys, pads, faders and wheels (a USB installer, and the way back to the official firmware whenever you like), and the MPC Sample with sample engines (SAMPLE, GRAIN) from the microSD card. Still being tried on real devices: tell us how it goes.", newsSmk: "Install on the SMK-37", newsMpc: "Download for the MPC Sample", newsMore: "See other devices",
+    heroEnter: "Enter", heroInstall: "Install on my FM-1", whisperFm: "BIO Synthetic System", whisperEar: "Samples in full colour", earSoon: "JIANT EAR: this page is published very soon.", leadEar: "Samples on the FM-1: load your WAVs, sequence them and play them in an interface of colours, balls and rooms. Install it, edit it and record from here.", earPitch: "Your own samples on the FM-1, a 64-step sequencer, FX, LFOs and a playful interface in colour.", whisperByte: "Time, made into sound", newsE: "New · other devices", newsT: "JIANT FM on the M-VAVE SMK-37 and the Akai MPC Sample", newsP: "A free preview: the SMK-37 Pro / Elite with its 37 keys, pads, faders and wheels (a USB installer, and the way back to the official firmware whenever you like), and the MPC Sample with sample engines (SAMPLE, GRAIN) from the microSD card. Still being tried on real devices: tell us how it goes.", newsSmk: "Install on the SMK-37", newsMpc: "Download for the MPC Sample", newsMore: "See other devices",
     pathFm1E: "I have an FM-1", pathFm1: "Connect it and use it", pathFm1T: "Install JIANT, edit the sounds, keep projects, record and watch its screen.",
     pathTryE: "I don't have one", pathTry: "Try it without one", pathTryT: "The radio and the emulator: the whole FM-1 in the browser, playing now.",
     pathLearnE: "I want to learn", pathLearn: "How it works", pathLearnT: "Every engine, sequencer and effect, animated, and the manuals.",
@@ -470,17 +470,18 @@ const SITE = ROOT !== null ? `${ROOT}/` : "https://juanjiant-bit.github.io/";
 const TOOLS = {
   fm: { base: `${SITE}JIANT/`, installer: "webapp/installer/", editor: "webapp/editor/", emu: "emu/" },
   byte: { base: `${SITE}JIANT-BYTE/`, installer: "webapp/installer/", editor: "webapp/editor/", emu: "emu/" },
+  ear: { base: `${SITE}JIANT/ear/`, installer: "installer.html", editor: "editor.html", emu: "emu/" },   // JIANT EAR: its own pages, its own look
 };
 const toolUrl = (fw, tool, q = "") => TOOLS[fw].base + TOOLS[fw][tool] + q;
 
 /* ------------------------------------------------------------------------------------------------ the state */
 const state = {
-  view: "home", fw: QS.get("fw") === "byte" ? "byte" : "fm", target: QS.get("target") === "emu" ? "emu" : "fm1",
+  view: "home", fw: ["byte", "ear"].includes(QS.get("fw")) ? QS.get("fw") : "fm", target: QS.get("target") === "emu" ? "emu" : "fm1",
   dev: null,                    // {link, input, output, version, kind ("fm" | "byte"), engines}
   looking: false, busy: false,  // busy: an installer writes (jiant-midi)
   found: "",                    // the last result line
 };
-try { const f = localStorage.getItem("jiant.studio.fw"); if (!QS.get("fw") && (f === "fm" || f === "byte")) state.fw = f; } catch (_) {}
+try { const f = localStorage.getItem("jiant.studio.fw"); if (!QS.get("fw") && (f === "fm" || f === "byte" || f === "ear")) state.fw = f; } catch (_) {}
 
 /* ------------------------------------------------------------------------------------- the USB link (SysEx) */
 const HDR = [0x7D, 0x46, 0x4C];
@@ -668,12 +669,12 @@ document.addEventListener("click", (e) => {
   if (tg) { setTarget(tg.dataset.target); }
 });
 function setFw(fw) {
-  if (fw !== "fm" && fw !== "byte") return;
+  if (fw !== "fm" && fw !== "byte" && fw !== "ear") return;
   const changed = fw !== state.fw;
   state.fw = fw;
   try { localStorage.setItem("jiant.studio.fw", fw); } catch (_) {}
   document.documentElement.dataset.skin = fw;
-  document.querySelector('meta[name="theme-color"]').content = fw === "byte" ? "#000000" : "#050409";
+  document.querySelector('meta[name="theme-color"]').content = fw === "byte" ? "#000000" : fw === "ear" ? "#f2ecdc" : "#08080a";
   if (changed) for (const k of Object.keys(frames)) frames[k].fw = null;   // the tools of the other firmware: loaded anew
   showFrames();
   render();
@@ -706,6 +707,16 @@ function loadFrame(k) {
   if (f.fw === state.fw && f.el.src) return;
   f.fw = state.fw;
   const q = k === "editor" && state.target === "emu" ? "?emu=1" : MOCK && k === "editor" ? "?mock=1" : "";
+  if (state.fw === "ear") {                                       // JIANT EAR's pages: until they are published, say so
+    const url = toolUrl("ear", f.tool, q), fw = state.fw;
+    fetch(url, { method: "HEAD", cache: "no-store" }).then((r) => r.ok, () => false).then((ok) => {
+      if (state.fw !== fw) return;
+      if (ok) { f.el.removeAttribute("srcdoc"); f.el.src = url; return; }
+      f.el.removeAttribute("src");
+      f.el.srcdoc = `<body style="margin:0;display:grid;place-items:center;min-height:60vh;background:#f2ecdc;color:#111;font:800 18px/1.4 system-ui,sans-serif;text-align:center;padding:24px"><div><div style="display:flex;gap:8px;justify-content:center;margin-bottom:14px">${["#ffd21a","#ff3d2e","#ff8fd8","#17b26a","#5cc8ff","#b9a2ff"].map((c) => `<i style="width:16px;height:16px;border-radius:50%;background:${c};display:block"></i>`).join("")}</div>${t("earSoon")}</div></body>`;
+    });
+    return;
+  }
   f.el.src = k === "emu" && state.emuVer ? (state.emuVer === "beta" ? `${TOOLS[state.fw].base}${BETA_PATH[state.fw]}` : `${TOOLS[state.fw].base}emu-v/${state.emuVer}/`) : toolUrl(state.fw, f.tool, q);   // another version: its own page (emu-v)
 }
 for (const [k, f] of Object.entries(frames)) f.el.addEventListener("load", () => { dress(f.el); if (k === "editor") editorLoaded(); });
@@ -3234,10 +3245,10 @@ function homeVideo() {
   tr.kind = "subtitles"; tr.src = src.replace(/\.mp4$/, ".vtt"); tr.srclang = src.match(/-(\w\w)\.mp4$/)[1]; tr.label = tr.srclang.toUpperCase(); v.append(tr);
 }
 function render() {
-  const d = state.dev, fwName = state.fw === "byte" ? "BYTE" : "FM";
+  const d = state.dev, fwName = state.fw === "byte" ? "BYTE" : state.fw === "ear" ? "EAR" : "FM";
   $("brandfw").textContent = fwName; $("herofw").textContent = fwName;
-  $("herolead").textContent = t(state.fw === "byte" ? "leadByte" : "leadFm");
-  $("herowhisper").textContent = t(state.fw === "byte" ? "whisperByte" : "whisperFm");
+  $("herolead").textContent = t(state.fw === "byte" ? "leadByte" : state.fw === "ear" ? "leadEar" : "leadFm");
+  $("herowhisper").textContent = t(state.fw === "byte" ? "whisperByte" : state.fw === "ear" ? "whisperEar" : "whisperFm");
   featsRender();
   homeVideo();
   $("sitelink").href = TOOLS[state.fw].base; $("sitelink").textContent = t("siteLink").replace("%s", state.fw === "byte" ? "JIANT BYTE" : "JIANT FM");
@@ -3610,12 +3621,12 @@ function heroRun() {
   if (!want) { if (hero) hero.on = false; return; }
   const fw = state.fw;
   if (!hero || hero.fw !== fw) {
-    const pool = fw === "byte" ? [["tunnel", "byte"], ["radar", "byte"], ["orbit", "bytev"], ["scope", "byte"]] : [["oballs", "ear"], ["oframes", "ear"], ["obars", "ear"], ["owaves", "ear"], ["oworm", "ear"], ["odiscs", "ear"]];
+    const pool = fw === "ear" ? [["oballs", "ear"], ["obars", "ear"], ["owaves", "ear"], ["odiscs", "ear"], ["odots", "ear"]] : fw === "byte" ? [["tunnel", "byte"], ["radar", "byte"], ["orbit", "bytev"], ["scope", "byte"]] : [["oballs", "ear"], ["oframes", "ear"], ["obars", "ear"], ["owaves", "ear"], ["oworm", "ear"], ["odiscs", "ear"]];
     const pick = pool[Math.floor(Math.random() * pool.length)], idx = EYE_SCENES.findIndex(([a, b]) => a === pick[0] && b === pick[1]);
     const op = pick[0][0] === "o", k = op ? Math.min(1.5, devicePixelRatio || 1) : 1;
     const W = op ? Math.round(cv.clientWidth * k) || 640 : 640, H = op ? Math.round(cv.clientHeight * k) || 360 : Math.round(640 * Math.max(0.5, Math.min(1.9, cv.clientHeight / Math.max(1, cv.clientWidth))));
     hero = { fw, e: new Eyes(W, H, (Math.random() * 1e6) | 0, idx), on: false, t0: performance.now(), next: 0 };
-    hero.e.ocy = 0.36; cv.style.imageRendering = op ? "auto" : "";
+    hero.e.ocy = 0.36; hero.e.light = fw === "ear"; cv.style.imageRendering = op ? "auto" : "";
     cv.width = W; cv.height = H; cv.classList.remove("on");
   }
   if (hero.on) return; hero.on = true;
@@ -3648,7 +3659,7 @@ try {
   const ok = QS.has("intro") || state.view === "home" && !QS.has("notour") && !QS.has("nointro") && !MOCK && !navigator.webdriver && !matchMedia("(prefers-reduced-motion: reduce)").matches && !sessionStorage.getItem("jiant.studio.intro");
   if (ok) {
     introOn = true; sessionStorage.setItem("jiant.studio.intro", "1");
-    intro({ name: state.fw === "byte" ? "BYTE" : "FM", byte: state.fw === "byte", items: FEATS.map(([, k]) => t(k)), onDone: () => { introOn = false; const f = $("feats"); if (f) { f.dataset.k = ""; featsRender(); } } });
+    intro({ name: state.fw === "byte" ? "BYTE" : state.fw === "ear" ? "EAR" : "FM", sub: state.fw === "fm" ? "BIO Synthetic System" : "", bg: state.fw === "ear" ? "#1f3cff" : "#000", byte: state.fw === "byte", items: FEATS.map(([, k]) => t(k)), onDone: () => { introOn = false; const f = $("feats"); if (f) { f.dataset.k = ""; featsRender(); } } });
   }
 } catch (_) {}
 

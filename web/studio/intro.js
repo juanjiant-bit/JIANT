@@ -11,7 +11,7 @@ const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.pow(1 - x, 3));
 const back = (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 const clamp = (x) => Math.max(0, Math.min(1, x));
 
-export function intro({ name = "FM", byte = false, items = [], onDone = () => {} } = {}) {
+export function intro({ name = "FM", sub = "", bg = "#000", byte = false, items = [], onDone = () => {} } = {}) {
   const C = byte ? BYTEC : EAR, font = byte ? '"Silkscreen", monospace' : '"Inter EAR", "Arial Black", system-ui, sans-serif';
   const el = document.createElement("div"); el.className = "intro"; el.setAttribute("aria-hidden", "true");
   const cv = document.createElement("canvas"), skip = document.createElement("span"); skip.className = "introskip"; skip.textContent = "›";
@@ -32,7 +32,7 @@ export function intro({ name = "FM", byte = false, items = [], onDone = () => {}
     if (done) return;
     if (!t0) t0 = now; const t = now - t0;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalCompositeOperation = "source-over";
-    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
     const S = Math.min(W, H), cx = W / 2, cy = H * 0.42;
     // the type's size: the whole name across ~78% of the narrow side, not more than 120px
     const fs = Math.min(120, (Math.min(W * 0.86, 900)) / (word.length * 0.66));
@@ -47,7 +47,7 @@ export function intro({ name = "FM", byte = false, items = [], onDone = () => {}
     const counts = [1, 2, 4, 6], n = counts[gen], prev = counts[Math.max(0, gen - 1)];
     const spin = t / 1600, breathe = 1 + 0.06 * Math.sin(t / 140);
     const place = (k, m, rr) => { const a = spin + (k / m) * Math.PI * 2 - Math.PI / 2; return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; };
-    g.globalCompositeOperation = "lighter";
+    g.globalCompositeOperation = bg === "#000" ? "lighter" : "source-over";
     for (let k = 0; k < n; k++) {
       const parent = Math.min(prev - 1, Math.floor((k * prev) / n));
       const [px, py] = gen === 0 ? [cx, cy] : place(parent, prev, prev === 1 ? 0 : ringR);
@@ -93,6 +93,10 @@ export function intro({ name = "FM", byte = false, items = [], onDone = () => {}
       g.fillStyle = byte ? "#ff7a1a" : "#ff8fd8"; g.beginPath(); g.arc(hx, hy, fs * 0.11, 0, Math.PI * 2); g.fill();
     }
 
+    // the line under the name (JIANT FM: BIO Synthetic System), spaced out, after the full stop lands
+    if (sub) { const a = clamp((t - T.hop - word.length * per - 120) / 400); if (a > 0) {
+      g.save(); g.globalAlpha = a; g.fillStyle = "#f2ecdc"; g.textAlign = "center"; g.font = `800 ${Math.max(11, fs * 0.2)}px ${font}`;
+      if ("letterSpacing" in g) g.letterSpacing = `${Math.max(2, fs * 0.05)}px`; g.fillText(sub.toUpperCase(), cx, baseY + fs * 0.42); g.restore(); } }
     // what it holds: pills, one after another, under the name
     const pt = t - T.pills;
     if (pt > 0) {
@@ -100,7 +104,7 @@ export function intro({ name = "FM", byte = false, items = [], onDone = () => {}
       const pad = ps * 0.9, gap = ps * 0.6, rows = []; let row = [], rw = 0, maxW = Math.min(W - 32, 760);
       for (const it of items) { const w = g.measureText(it.toUpperCase()).width + pad * 2 + ps * 1.1; if (rw + w > maxW && row.length) { rows.push([row, rw]); row = []; rw = 0; } row.push([it, w]); rw += w + gap; }
       if (row.length) rows.push([row, rw]);
-      let y = baseY + fs * 0.75, k = 0;
+      let y = baseY + fs * (sub ? 0.95 : 0.75), k = 0;
       for (const [r, w] of rows) {
         let px = cx - (w - gap) / 2;
         for (const [it, pw] of r) {

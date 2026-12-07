@@ -323,21 +323,21 @@
   @font-face { font-family: "Inter EAR"; font-weight: 900; src: url(fonts/Inter-Black-ear.woff) format("woff"); font-display: swap; }
   @font-face { font-family: "Inter EAR"; font-weight: 800; src: url(fonts/Inter-ExtraBold-ear.woff) format("woff"); font-display: swap; }
   :root { --e-yel: #ffd21a; --e-red: #ff3d2e; --e-pink: #ff8fd8; --e-green: #17b26a; --e-sky: #5cc8ff; --e-lilac: #b9a2ff; --e-cream: #f2ecdc; }
-  :root[data-skin="fm"] { --display: "Inter EAR", "Arial Black", system-ui, sans-serif; }
-  :root[data-skin="fm"] h1, :root[data-skin="fm"] .brand { font-weight: 900; text-transform: uppercase; letter-spacing: .01em; }
-  :root[data-skin="fm"] h1 { text-shadow: none; }
-  :root[data-skin="fm"] h2, :root[data-skin="fm"] h3 { font-family: var(--display); font-weight: 800; }
-  :root[data-skin="fm"] .eyebrow::before { border-radius: 50%; box-shadow: none; background: var(--e-red); }
-  :root[data-skin="fm"] .btn { border-radius: 999px; font-family: var(--display); font-weight: 800; }
-  :root[data-skin="fm"] .card, :root[data-skin="fm"] .pathcard { border-radius: 22px; }
-  :root[data-skin="fm"] .num { border-radius: 50%; }
+  :root:not([data-skin="byte"]) { --display: "Inter EAR", "Arial Black", system-ui, sans-serif; }
+  :root:not([data-skin="byte"]) h1, :root:not([data-skin="byte"]) .brand { font-weight: 900; text-transform: uppercase; letter-spacing: .01em; }
+  :root:not([data-skin="byte"]) h1 { text-shadow: none; }
+  :root:not([data-skin="byte"]) h2, :root:not([data-skin="byte"]) h3 { font-family: var(--display); font-weight: 800; }
+  :root:not([data-skin="byte"]) .eyebrow::before { border-radius: 50%; box-shadow: none; background: var(--e-red); }
+  :root:not([data-skin="byte"]) .btn { border-radius: 999px; font-family: var(--display); font-weight: 800; }
+  :root:not([data-skin="byte"]) .card, :root:not([data-skin="byte"]) .pathcard { border-radius: 22px; }
+  :root:not([data-skin="byte"]) .num { border-radius: 50%; }
   .balls { display: flex; gap: 8px; margin: 0 0 14px; } .balls i { width: 14px; height: 14px; border-radius: 50%; display: block; }
   .balls i:nth-child(1) { background: var(--e-yel); } .balls i:nth-child(2) { background: var(--e-red); } .balls i:nth-child(3) { background: var(--e-pink); }
   .balls i:nth-child(4) { background: var(--e-green); } .balls i:nth-child(5) { background: var(--e-sky); } .balls i:nth-child(6) { background: var(--e-lilac); }
   :root[data-skin="byte"] .balls i { border-radius: 0; } :root[data-skin="byte"] .balls i:nth-child(odd) { background: #ff7a1a; } :root[data-skin="byte"] .balls i:nth-child(3n) { background: #a77bff; }
-  :root[data-skin="fm"] .hero h1 .fw { background: none; color: var(--e-yel); }
-  :root[data-skin="fm"] .hero .herocta .btn:not(.ghost) { background: var(--e-red); border-color: var(--e-red); color: #111; }
-  :root[data-skin="fm"] .hero .herocta .btn.ghost { border: 2px solid var(--e-cream); color: var(--e-cream); }
+  :root:not([data-skin="byte"]) .hero h1 .fw { background: none; color: var(--e-yel); }
+  :root:not([data-skin="byte"]) .hero .herocta .btn:not(.ghost) { background: var(--e-red); border-color: var(--e-red); color: #111; }
+  :root:not([data-skin="byte"]) .hero .herocta .btn.ghost { border: 2px solid var(--e-cream); color: var(--e-cream); }
   .feats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; max-width: 760px; }
   .feat { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 10px; border-radius: 999px;
     border: 1.5px solid rgba(242,236,220,.28); color: var(--e-cream); font: 800 13px/1 var(--display); text-transform: uppercase; letter-spacing: .02em;
@@ -763,7 +763,7 @@
 
   /* ==== OVERPRINT (JIANT EAR's references, kept in JIANT BIO's dark): flat colour fields that add where they cross,
      frames out of register, a blurred colour field behind a fine grid, stacked wave lines, soft paper grain ==== */
-  :root[data-skin="fm"] { --bg: #08080a; --panel: #111114; --field: #0c0c0f; --fg: #f2ecdc; --dim: #a8a293; --line: rgba(242,236,220,.14);
+  :root:not([data-skin="byte"]) { --bg: #08080a; --panel: #111114; --field: #0c0c0f; --fg: #f2ecdc; --dim: #a8a293; --line: rgba(242,236,220,.14);
     --accent: #b9a2ff; --on-accent: #111; --frame: #5cc8ff; --hud: #ffd21a; --radius: 22px; --radius-s: 14px;
     --heat: linear-gradient(90deg, #1f3cff, #b9a2ff 25%, #ff8fd8 50%, #ff3d2e 75%, #ffd21a); }
   /* the grain, over everything (both skins), never in the way */
@@ -772,45 +772,45 @@
   @keyframes grain { 0% { background-position: 0 0; } 25% { background-position: -53px 37px; } 50% { background-position: 71px -19px; } 75% { background-position: -23px -61px; } 100% { background-position: 0 0; } }
   @media (prefers-reduced-motion: reduce) { body::after { animation: none; } }
   /* the backdrop: no horizon; two colour fields, blurred, adding, behind a fine grid */
-  :root[data-skin="fm"] .backdrop::after { content: none; }
-  :root[data-skin="fm"] .backdrop { background:
+  :root:not([data-skin="byte"]) .backdrop::after { content: none; }
+  :root:not([data-skin="byte"]) .backdrop { background:
       repeating-linear-gradient(90deg, rgba(242,236,220,.035) 0 1px, transparent 1px 96px),
       repeating-linear-gradient(0deg, rgba(242,236,220,.035) 0 1px, transparent 1px 96px); }
-  :root[data-skin="fm"] .backdrop::before { content: ""; position: absolute; inset: 0; opacity: .2;
+  :root:not([data-skin="byte"]) .backdrop::before { content: ""; position: absolute; inset: 0; opacity: .2;
     background: radial-gradient(38% 34% at 18% 22%, #1f3cff, transparent), radial-gradient(34% 38% at 84% 70%, #ff3d2e, transparent),
                 radial-gradient(28% 26% at 60% 18%, #ff8fd8, transparent); }
   /* the bar: flat; the views as pills; the firmware and target as pills */
-  :root[data-skin="fm"] header.top { background: color-mix(in srgb, #08080a 90%, transparent); }
-  :root[data-skin="fm"] .brand .fw { background: none; color: var(--e-yel); -webkit-text-fill-color: currentColor; }
-  :root[data-skin="fm"] nav.views { gap: 4px; padding: 6px 12px; }
-  :root[data-skin="fm"] nav.views button { border: 0; border-radius: 999px; padding: 7px 13px; font: 800 13px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; }
-  :root[data-skin="fm"] nav.views button[aria-current="page"] { background: var(--e-cream); color: #111; }
-  :root[data-skin="fm"] nav.views .navradio { color: var(--e-red); }
-  :root[data-skin="fm"] nav.views .navradio[aria-current="page"] { background: var(--e-red); color: #111; }
-  :root[data-skin="fm"] .seg { border: 2px solid var(--e-cream); border-radius: 999px; }
-  :root[data-skin="fm"] .seg button { font: 800 12px/1 var(--display); text-transform: uppercase; padding: 8px 13px; color: var(--e-cream); }
-  :root[data-skin="fm"] .seg button[aria-pressed="true"] { background: var(--e-cream); color: #111; }
+  :root:not([data-skin="byte"]) header.top { background: color-mix(in srgb, #08080a 90%, transparent); }
+  :root:not([data-skin="byte"]) .brand .fw { background: none; color: var(--e-yel); -webkit-text-fill-color: currentColor; }
+  :root:not([data-skin="byte"]) nav.views { gap: 4px; padding: 6px 12px; }
+  :root:not([data-skin="byte"]) nav.views button { border: 0; border-radius: 999px; padding: 7px 13px; font: 800 13px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; }
+  :root:not([data-skin="byte"]) nav.views button[aria-current="page"] { background: var(--e-cream); color: #111; }
+  :root:not([data-skin="byte"]) nav.views .navradio { color: var(--e-red); }
+  :root:not([data-skin="byte"]) nav.views .navradio[aria-current="page"] { background: var(--e-red); color: #111; }
+  :root:not([data-skin="byte"]) .seg { border: 2px solid var(--e-cream); border-radius: 999px; }
+  :root:not([data-skin="byte"]) .seg button { font: 800 12px/1 var(--display); text-transform: uppercase; padding: 8px 13px; color: var(--e-cream); }
+  :root:not([data-skin="byte"]) .seg button[aria-pressed="true"] { background: var(--e-cream); color: #111; }
   /* type: titles cream, out of register (a cobalt and a red print slipping under) */
-  :root[data-skin="fm"] h1 { color: var(--e-cream); text-shadow: -.045em .02em 0 rgba(31,60,255,.75), .04em -.015em 0 rgba(255,61,46,.6); }
-  :root[data-skin="fm"] .hero h1 .fw { text-shadow: -.045em .02em 0 rgba(31,60,255,.7), .04em -.015em 0 rgba(255,61,46,.55); }
-  :root[data-skin="fm"] .eyebrow { color: var(--e-yel); }
+  :root:not([data-skin="byte"]) h1 { color: var(--e-cream); text-shadow: -.045em .02em 0 rgba(31,60,255,.75), .04em -.015em 0 rgba(255,61,46,.6); }
+  :root:not([data-skin="byte"]) .hero h1 .fw { text-shadow: -.045em .02em 0 rgba(31,60,255,.7), .04em -.015em 0 rgba(255,61,46,.55); }
+  :root:not([data-skin="byte"]) .eyebrow { color: var(--e-yel); }
   /* cards: flat fields; on hover their frame slips out of register in two colours */
-  :root[data-skin="fm"] .card, :root[data-skin="fm"] .pathcard, :root[data-skin="fm"] .tool, :root[data-skin="fm"] .fwcard { border-color: transparent; background: var(--panel); }
-  :root[data-skin="fm"] .pathcard, :root[data-skin="fm"] .fwcard, :root[data-skin="fm"] .news { isolation: isolate; transition: box-shadow .25s; }
-  :root[data-skin="fm"] .pathcard:hover, :root[data-skin="fm"] .fwcard:hover, :root[data-skin="fm"] .tool:hover {
+  :root:not([data-skin="byte"]) .card, :root:not([data-skin="byte"]) .pathcard, :root:not([data-skin="byte"]) .tool, :root:not([data-skin="byte"]) .fwcard { border-color: transparent; background: var(--panel); }
+  :root:not([data-skin="byte"]) .pathcard, :root:not([data-skin="byte"]) .fwcard, :root:not([data-skin="byte"]) .news { isolation: isolate; transition: box-shadow .25s; }
+  :root:not([data-skin="byte"]) .pathcard:hover, :root:not([data-skin="byte"]) .fwcard:hover, :root:not([data-skin="byte"]) .tool:hover {
     border-color: transparent; box-shadow: -5px 4px 0 -1px #1f3cff, 5px -4px 0 -1px #ff3d2e, 0 0 0 2px var(--e-cream); }
-  :root[data-skin="fm"] .news { border-left: 0; background: linear-gradient(90deg, rgba(31,60,255,.22), rgba(255,61,46,.12)); }
-  :root[data-skin="fm"] .pathcard .eyebrow::before, :root[data-skin="fm"] .news .eyebrow::before { background: var(--e-pink); }
-  :root[data-skin="fm"] .pathcard:nth-child(2) .eyebrow::before { background: var(--e-sky); } :root[data-skin="fm"] .pathcard:nth-child(3) .eyebrow::before { background: var(--e-green); }
-  :root[data-skin="fm"] .btn { border-width: 2px; }
-  :root[data-skin="fm"] .btn:not(.ghost) { background: var(--e-cream); border-color: var(--e-cream); color: #111; }
-  :root[data-skin="fm"] .btn:not(.ghost):hover { background: var(--e-yel); border-color: var(--e-yel); }
-  :root[data-skin="fm"] .btn.ghost { border-color: rgba(242,236,220,.45); }
-  :root[data-skin="fm"] .btn.ghost:hover { border-color: var(--e-cream); }
-  :root[data-skin="fm"] select, :root[data-skin="fm"] input[type=text], :root[data-skin="fm"] input[type=number] { border-radius: 12px; }
-  :root[data-skin="fm"] input[type=range], :root[data-skin="fm"] input[type=checkbox] { accent-color: var(--e-red); }
-  :root[data-skin="fm"] .num { background: var(--e-cream); color: #111; border: 0; font-weight: 900; }
-  :root[data-skin="fm"] .step.now .num { background: var(--e-red); }
+  :root:not([data-skin="byte"]) .news { border-left: 0; background: linear-gradient(90deg, rgba(31,60,255,.22), rgba(255,61,46,.12)); }
+  :root:not([data-skin="byte"]) .pathcard .eyebrow::before, :root:not([data-skin="byte"]) .news .eyebrow::before { background: var(--e-pink); }
+  :root:not([data-skin="byte"]) .pathcard:nth-child(2) .eyebrow::before { background: var(--e-sky); } :root:not([data-skin="byte"]) .pathcard:nth-child(3) .eyebrow::before { background: var(--e-green); }
+  :root:not([data-skin="byte"]) .btn { border-width: 2px; }
+  :root:not([data-skin="byte"]) .btn:not(.ghost) { background: var(--e-cream); border-color: var(--e-cream); color: #111; }
+  :root:not([data-skin="byte"]) .btn:not(.ghost):hover { background: var(--e-yel); border-color: var(--e-yel); }
+  :root:not([data-skin="byte"]) .btn.ghost { border-color: rgba(242,236,220,.45); }
+  :root:not([data-skin="byte"]) .btn.ghost:hover { border-color: var(--e-cream); }
+  :root:not([data-skin="byte"]) select, :root:not([data-skin="byte"]) input[type=text], :root:not([data-skin="byte"]) input[type=number] { border-radius: 12px; }
+  :root:not([data-skin="byte"]) input[type=range], :root:not([data-skin="byte"]) input[type=checkbox] { accent-color: var(--e-red); }
+  :root:not([data-skin="byte"]) .num { background: var(--e-cream); color: #111; border: 0; font-weight: 900; }
+  :root:not([data-skin="byte"]) .step.now .num { background: var(--e-red); }
   /* the hero: three colour fields crossing over the world, adding where they meet; stacked wave lines at its foot */
   .ovp { display: none; position: absolute; inset: 0; z-index: -1; pointer-events: none; mix-blend-mode: screen; opacity: .5; }
   .ovp i { position: absolute; display: block; mix-blend-mode: screen; }
@@ -822,52 +822,103 @@
   @media (max-width: 640px) { .ovp { opacity: .38; } .ovp i:nth-child(1) { left: 66%; width: 22%; } }
   @media (prefers-reduced-motion: reduce) { .ovp i, .backdrop::before { animation: none !important; } }
   /* the HUD's leftovers off in BIO: no brackets, no cut corners, no glow, no scan lines */
-  :root[data-skin="fm"] .card::before, :root[data-skin="fm"] .card::after { content: none; }
-  :root[data-skin="fm"] .card { background: var(--panel); border-radius: var(--radius); }
-  :root[data-skin="fm"] body::before { content: none; }
-  :root[data-skin="fm"] .btn { clip-path: none; border-radius: 999px; letter-spacing: .01em; }
-  :root[data-skin="fm"] .btn.ghost { background: transparent; }
-  :root[data-skin="fm"] .btn:not(:disabled):hover { box-shadow: -3px 2px 0 0 #1f3cff, 3px -2px 0 0 #ff3d2e; }
-  :root[data-skin="fm"] .eyebrow::before { box-shadow: none; }
+  :root:not([data-skin="byte"]) .card::before, :root:not([data-skin="byte"]) .card::after { content: none; }
+  :root:not([data-skin="byte"]) .card { background: var(--panel); border-radius: var(--radius); }
+  :root:not([data-skin="byte"]) body::before { content: none; }
+  :root:not([data-skin="byte"]) .btn { clip-path: none; border-radius: 999px; letter-spacing: .01em; }
+  :root:not([data-skin="byte"]) .btn.ghost { background: transparent; }
+  :root:not([data-skin="byte"]) .btn:not(:disabled):hover { box-shadow: -3px 2px 0 0 #1f3cff, 3px -2px 0 0 #ff3d2e; }
+  :root:not([data-skin="byte"]) .eyebrow::before { box-shadow: none; }
   /* ==== OVERPRINT, the rest of the UI: no gradients on controls, no square cut buttons; flat colours, pills, balls ==== */
-  :root[data-skin="fm"] .rule { height: 14px; max-width: 120px; border-radius: 0; background:
+  :root:not([data-skin="byte"]) .rule { height: 14px; max-width: 120px; border-radius: 0; background:
       radial-gradient(circle 6px at 7px 7px, #ffd21a 98%, transparent) 0 0 / 20px 14px repeat-x; }
-  :root[data-skin="fm"] .fwcard.fm h3 { background: none; color: var(--e-cream); -webkit-text-fill-color: currentColor; }
-  :root[data-skin="fm"] .fwcard.fm::after { background: linear-gradient(90deg, #ffd21a 0 16.6%, #ff3d2e 0 33.3%, #ff8fd8 0 50%, #17b26a 0 66.6%, #5cc8ff 0 83.3%, #b9a2ff 0); border-radius: 0; height: 4px; }
-  :root[data-skin="fm"] .fwcard .tag { color: var(--e-sky); font-family: var(--mono); }
-  :root[data-skin="fm"] .fnrow .fk { background: none; color: var(--e-yel); -webkit-text-fill-color: currentColor; }
-  :root[data-skin="fm"] .spbtn[aria-pressed="true"]::after { background: var(--e-yel); }
-  :root[data-skin="fm"] .meter i, :root[data-skin="fm"] .lvmeter i { background: var(--e-green); }
-  :root[data-skin="fm"] .aedmeter i { background: var(--e-green); }
-  :root[data-skin="fm"] .pj .tag { border-radius: 999px; padding: 4px 9px; border-color: var(--e-yel); color: var(--e-yel); }
+  :root:not([data-skin="byte"]) .fwcard.fm h3 { background: none; color: var(--e-cream); -webkit-text-fill-color: currentColor; }
+  :root:not([data-skin="byte"]) .fwcard.fm::after { background: linear-gradient(90deg, #ffd21a 0 16.6%, #ff3d2e 0 33.3%, #ff8fd8 0 50%, #17b26a 0 66.6%, #5cc8ff 0 83.3%, #b9a2ff 0); border-radius: 0; height: 4px; }
+  :root:not([data-skin="byte"]) .fwcard .tag { color: var(--e-sky); font-family: var(--mono); }
+  :root:not([data-skin="byte"]) .fnrow .fk { background: none; color: var(--e-yel); -webkit-text-fill-color: currentColor; }
+  :root:not([data-skin="byte"]) .spbtn[aria-pressed="true"]::after { background: var(--e-yel); }
+  :root:not([data-skin="byte"]) .meter i, :root:not([data-skin="byte"]) .lvmeter i { background: var(--e-green); }
+  :root:not([data-skin="byte"]) .aedmeter i { background: var(--e-green); }
+  :root:not([data-skin="byte"]) .pj .tag { border-radius: 999px; padding: 4px 9px; border-color: var(--e-yel); color: var(--e-yel); }
   /* the emulator's bar: pills, the icon a flat ball of colour, the frame slipping on hover */
-  :root[data-skin="fm"] .hb { border-radius: 999px; padding: 6px 18px 6px 8px; background: var(--panel); border: 2px solid rgba(242,236,220,.22); }
-  :root[data-skin="fm"] .hb i { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; background: var(--hc, var(--e-sky)); color: #111; -webkit-text-fill-color: currentColor; }
-  :root[data-skin="fm"] .hb:nth-child(6n+1) { --hc: #ff3d2e; } :root[data-skin="fm"] .hb:nth-child(6n+2) { --hc: #ffd21a; } :root[data-skin="fm"] .hb:nth-child(6n+3) { --hc: #ff8fd8; }
-  :root[data-skin="fm"] .hb:nth-child(6n+4) { --hc: #17b26a; } :root[data-skin="fm"] .hb:nth-child(6n+5) { --hc: #5cc8ff; } :root[data-skin="fm"] .hb:nth-child(6n) { --hc: #b9a2ff; }
-  :root[data-skin="fm"] .hb.rec i { background: #ff3d2e; color: #111; }
-  :root[data-skin="fm"] .hb:hover, :root[data-skin="fm"] .hb:focus-visible { background: var(--panel); border-color: var(--e-cream); box-shadow: -3px 2px 0 0 #1f3cff, 3px -2px 0 0 #ff3d2e; }
-  :root[data-skin="fm"] .hb.rec.on { background: #ff3d2e; border-color: #ff3d2e; } :root[data-skin="fm"] .hb.rec.on i { background: #111; color: #ff3d2e; }
-  :root[data-skin="fm"] .hb.sel { border-radius: 22px; padding: 6px 14px; } :root[data-skin="fm"] .hb.sel select { border-radius: 10px; }
+  :root:not([data-skin="byte"]) .hb { border-radius: 999px; padding: 6px 18px 6px 8px; background: var(--panel); border: 2px solid rgba(242,236,220,.22); }
+  :root:not([data-skin="byte"]) .hb i { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; background: var(--hc, var(--e-sky)); color: #111; -webkit-text-fill-color: currentColor; }
+  :root:not([data-skin="byte"]) .hb:nth-child(6n+1) { --hc: #ff3d2e; } :root:not([data-skin="byte"]) .hb:nth-child(6n+2) { --hc: #ffd21a; } :root:not([data-skin="byte"]) .hb:nth-child(6n+3) { --hc: #ff8fd8; }
+  :root:not([data-skin="byte"]) .hb:nth-child(6n+4) { --hc: #17b26a; } :root:not([data-skin="byte"]) .hb:nth-child(6n+5) { --hc: #5cc8ff; } :root:not([data-skin="byte"]) .hb:nth-child(6n) { --hc: #b9a2ff; }
+  :root:not([data-skin="byte"]) .hb.rec i { background: #ff3d2e; color: #111; }
+  :root:not([data-skin="byte"]) .hb:hover, :root:not([data-skin="byte"]) .hb:focus-visible { background: var(--panel); border-color: var(--e-cream); box-shadow: -3px 2px 0 0 #1f3cff, 3px -2px 0 0 #ff3d2e; }
+  :root:not([data-skin="byte"]) .hb.rec.on { background: #ff3d2e; border-color: #ff3d2e; } :root:not([data-skin="byte"]) .hb.rec.on i { background: #111; color: #ff3d2e; }
+  :root:not([data-skin="byte"]) .hb.sel { border-radius: 22px; padding: 6px 14px; } :root:not([data-skin="byte"]) .hb.sel select { border-radius: 10px; }
   /* small tool buttons: pills */
-  :root[data-skin="fm"] .connacts button, :root[data-skin="fm"] .aedbtn { border-radius: 999px; font: 800 11px/1 var(--display); text-transform: uppercase; letter-spacing: .03em; border: 1.5px solid rgba(242,236,220,.28); background: transparent; }
-  :root[data-skin="fm"] .connacts button { padding: 6px 12px; } :root[data-skin="fm"] .aedbtn { padding: 9px 12px; }
-  :root[data-skin="fm"] .connacts button:hover, :root[data-skin="fm"] .aedbtn:hover { border-color: var(--e-cream); color: var(--e-cream); }
-  :root[data-skin="fm"] .aedtools .aedbtn:nth-child(2) { background: var(--e-yel); border-color: var(--e-yel); color: #111; }
-  :root[data-skin="fm"] .aedtools { background: var(--panel); border-radius: 22px 22px 0 0; }
-  :root[data-skin="fm"] .lbtns button { border-radius: 50%; }
-  :root[data-skin="fm"] .chip { border-color: rgba(242,236,220,.22); }
+  :root:not([data-skin="byte"]) .connacts button, :root:not([data-skin="byte"]) .aedbtn { border-radius: 999px; font: 800 11px/1 var(--display); text-transform: uppercase; letter-spacing: .03em; border: 1.5px solid rgba(242,236,220,.28); background: transparent; }
+  :root:not([data-skin="byte"]) .connacts button { padding: 6px 12px; } :root:not([data-skin="byte"]) .aedbtn { padding: 9px 12px; }
+  :root:not([data-skin="byte"]) .connacts button:hover, :root:not([data-skin="byte"]) .aedbtn:hover { border-color: var(--e-cream); color: var(--e-cream); }
+  :root:not([data-skin="byte"]) .aedtools .aedbtn:nth-child(2) { background: var(--e-yel); border-color: var(--e-yel); color: #111; }
+  :root:not([data-skin="byte"]) .aedtools { background: var(--panel); border-radius: 22px 22px 0 0; }
+  :root:not([data-skin="byte"]) .lbtns button { border-radius: 50%; }
+  :root:not([data-skin="byte"]) .chip { border-color: rgba(242,236,220,.22); }
   /* radio: flat type, rings in flat colour, no glow */
-  :root[data-skin="fm"] .rdstage { background: #08080a; border: 0; }
-  :root[data-skin="fm"] .rdnow { color: var(--e-yel); text-shadow: -.04em .02em 0 rgba(31,60,255,.8), .04em -.02em 0 rgba(255,61,46,.6); }
-  :root[data-skin="fm"] .rdbig { --c: var(--e-yel); } :root[data-skin="fm"] .rdbig.down { --c: var(--e-red); } :root[data-skin="fm"] .rdbig.sound { --c: var(--e-sky); } :root[data-skin="fm"] .rdbig.skip { --c: var(--e-lilac); }
-  :root[data-skin="fm"] .rdbig .ico { filter: none; stroke-width: 2.2; }
-  :root[data-skin="fm"] .rdbig { background: radial-gradient(circle, color-mix(in srgb, var(--c) 16%, #08080a) 60%, transparent 62%); }
-  :root[data-skin="fm"] .rdfwtag { border-radius: 999px; padding: 3px 9px; }
-  :root[data-skin="fm"] .rdchip[aria-pressed="true"] { background: var(--e-cream); border-color: var(--e-cream); color: #111; }
-  :root[data-skin="fm"] .lrtag { color: var(--e-yel); }
+  :root:not([data-skin="byte"]) .rdstage { background: #08080a; border: 0; }
+  :root:not([data-skin="byte"]) .rdnow { color: var(--e-yel); text-shadow: -.04em .02em 0 rgba(31,60,255,.8), .04em -.02em 0 rgba(255,61,46,.6); }
+  :root:not([data-skin="byte"]) .rdbig { --c: var(--e-yel); } :root:not([data-skin="byte"]) .rdbig.down { --c: var(--e-red); } :root:not([data-skin="byte"]) .rdbig.sound { --c: var(--e-sky); } :root:not([data-skin="byte"]) .rdbig.skip { --c: var(--e-lilac); }
+  :root:not([data-skin="byte"]) .rdbig .ico { filter: none; stroke-width: 2.2; }
+  :root:not([data-skin="byte"]) .rdbig { background: radial-gradient(circle, color-mix(in srgb, var(--c) 16%, #08080a) 60%, transparent 62%); }
+  :root:not([data-skin="byte"]) .rdfwtag { border-radius: 999px; padding: 3px 9px; }
+  :root:not([data-skin="byte"]) .rdchip[aria-pressed="true"] { background: var(--e-cream); border-color: var(--e-cream); color: #111; }
+  :root:not([data-skin="byte"]) .lrtag { color: var(--e-yel); }
   .wavelines { display: block; width: 100%; height: 64px; margin: 6px 0 18px; }
   :root[data-skin="byte"] .wavelines path { stroke: #ff7a1a; }
+
+  /* ==== JIANT EAR: its own look in Studio, as its site and its screens: cream paper, ink, the fat round type, flat colour
+     that multiplies where it crosses (light ground), pills and balls; the boot's cobalt ==== */
+  :root[data-skin="ear"] { --bg: #f2ecdc; --panel: #fff8e6; --field: #fffdf4; --fg: #111111; --dim: #6f6a5f; --line: rgba(17,17,17,.16);
+    --accent: #ff3d2e; --accent-2: #1f3cff; --on-accent: #111; --frame: #1f3cff; --hud: #ff3d2e; --ok: #17b26a; --warn: #ffb21a; --bad: #ff3d2e;
+    --display: "Inter EAR", "Arial Black", system-ui, sans-serif; --body: "Inter EAR", system-ui, sans-serif; --mono: ui-monospace, Menlo, monospace;
+    --radius: 22px; --radius-s: 14px; --border: 0px; }
+  :root[data-skin="ear"] html, html[data-skin="ear"] { color-scheme: light; }
+  :root[data-skin="ear"] body { font-weight: 700; }
+  :root[data-skin="ear"] body::after { mix-blend-mode: multiply; opacity: .07; }
+  :root[data-skin="ear"] .backdrop { background: repeating-linear-gradient(90deg, rgba(17,17,17,.04) 0 1px, transparent 1px 96px), repeating-linear-gradient(0deg, rgba(17,17,17,.04) 0 1px, transparent 1px 96px); }
+  :root[data-skin="ear"] .backdrop::before { mix-blend-mode: multiply; opacity: .16; background:
+      radial-gradient(34% 30% at 16% 24%, #5cc8ff, transparent), radial-gradient(30% 34% at 86% 72%, #ff8fd8, transparent), radial-gradient(24% 22% at 60% 16%, #ffd21a, transparent); }
+  :root[data-skin="ear"] header.top { background: color-mix(in srgb, #f2ecdc 92%, transparent); border-bottom: 2px solid #111; }
+  :root[data-skin="ear"] .brand .fw { color: #1f3cff; }
+  :root[data-skin="ear"] nav.views button { color: #6f6a5f; }
+  :root[data-skin="ear"] nav.views button:hover { color: #111; }
+  :root[data-skin="ear"] nav.views button[aria-current="page"] { background: #111; color: #f2ecdc; }
+  :root[data-skin="ear"] nav.views .navradio { color: #ff3d2e; } :root[data-skin="ear"] nav.views .navradio[aria-current="page"] { background: #ff3d2e; color: #111; }
+  :root[data-skin="ear"] nav.views .navgrp { color: #1f3cff; }
+  :root[data-skin="ear"] .navarrow.l { background: linear-gradient(90deg, #f2ecdc 55%, transparent); } :root[data-skin="ear"] .navarrow.r { background: linear-gradient(270deg, #f2ecdc 55%, transparent); }
+  :root[data-skin="ear"] .seg { border-color: #111; } :root[data-skin="ear"] .seg button { color: #111; }
+  :root[data-skin="ear"] .seg button[aria-pressed="true"] { background: #111; color: #f2ecdc; }
+  :root[data-skin="ear"] .chip { border-color: rgba(17,17,17,.25); }
+  :root[data-skin="ear"] h1 { color: #111; text-shadow: -.04em .02em 0 rgba(92,200,255,.9), .035em -.015em 0 rgba(255,143,216,.85); }
+  :root[data-skin="ear"] .eyebrow { color: #1f3cff; } :root[data-skin="ear"] .eyebrow::before { background: #ff3d2e; }
+  :root[data-skin="ear"] .btn:not(.ghost) { background: #111; border-color: #111; color: #f2ecdc; }
+  :root[data-skin="ear"] .btn:not(.ghost):hover { background: #ff3d2e; border-color: #ff3d2e; color: #111; }
+  :root[data-skin="ear"] .btn.ghost { border-color: #111; color: #111; }
+  :root[data-skin="ear"] .btn:not(:disabled):hover { box-shadow: -3px 2px 0 0 #5cc8ff, 3px -2px 0 0 #ff8fd8; }
+  :root[data-skin="ear"] .card, :root[data-skin="ear"] .pathcard, :root[data-skin="ear"] .tool, :root[data-skin="ear"] .fwcard { background: #fff8e6; color: #111; }
+  :root[data-skin="ear"] .pathcard:hover, :root[data-skin="ear"] .fwcard:hover, :root[data-skin="ear"] .tool:hover { box-shadow: -5px 4px 0 -1px #5cc8ff, 5px -4px 0 -1px #ff8fd8, 0 0 0 2px #111; }
+  :root[data-skin="ear"] .news { background: #ffd21a; color: #111; } :root[data-skin="ear"] .news p { color: rgba(17,17,17,.75); }
+  :root[data-skin="ear"] .num { background: #111; color: #f2ecdc; } :root[data-skin="ear"] .step.now .num { background: #ff3d2e; color: #111; }
+  :root[data-skin="ear"] .hb { background: #fff8e6; border-color: rgba(17,17,17,.25); color: #111; }
+  :root[data-skin="ear"] .hb:hover { background: #fff8e6; border-color: #111; }
+  :root[data-skin="ear"] .connacts button, :root[data-skin="ear"] .aedbtn { border-color: rgba(17,17,17,.3); color: #111; }
+  :root[data-skin="ear"] .connacts button:hover, :root[data-skin="ear"] .aedbtn:hover { border-color: #111; color: #111; }
+  :root[data-skin="ear"] select, :root[data-skin="ear"] input[type=text], :root[data-skin="ear"] input[type=number] { background: #fffdf4; color: #111; border: 2px solid #111; }
+  /* the hero on cream: the shapes multiply; the veil to paper */
+  :root[data-skin="ear"] .hero { background: #f2ecdc; }
+  :root[data-skin="ear"] .heroveil { background: linear-gradient(180deg, rgba(242,236,220,0) 0%, rgba(242,236,220,0) 46%, rgba(242,236,220,.8) 78%, #f2ecdc 100%); }
+  :root[data-skin="ear"] .hero h1 .fw { color: #1f3cff; text-shadow: -.04em .02em 0 rgba(255,210,26,.9), .035em -.015em 0 rgba(255,143,216,.8); }
+  :root[data-skin="ear"] .hero .whisper { color: #111; }
+  :root[data-skin="ear"] .hero .lead { color: rgba(17,17,17,.75); }
+  :root[data-skin="ear"] .hero .herocta .btn.ghost { border-color: #111; color: #111; }
+  :root[data-skin="ear"] .herocue { background: linear-gradient(#111, transparent); }
+  :root[data-skin="ear"] .feat { color: #111; border-color: rgba(17,17,17,.3); background: rgba(255,248,230,.7); }
+  :root[data-skin="ear"] .wavelines path { stroke: #1f3cff; }
+  .fwcard.ear h3 { color: #1f3cff; }
+  .fwcard.ear::after { content: ""; position: absolute; left: 18px; right: 18px; bottom: 14px; height: 4px; background: linear-gradient(90deg, #ffd21a 0 16.6%, #ff3d2e 0 33.3%, #ff8fd8 0 50%, #17b26a 0 66.6%, #5cc8ff 0 83.3%, #b9a2ff 0); }
 </style>
 </head>
 <body>
@@ -902,7 +953,7 @@
     </nav><button class="navarrow r" id="navr" type="button" aria-label="→" tabindex="-1">›</button></div>
     <div class="controls">
       <span class="seg" role="group" aria-label="Firmware" id="fwseg">
-        <button data-fw="fm" aria-pressed="true">FM</button><button data-fw="byte" aria-pressed="false">BYTE</button>
+        <button data-fw="fm" aria-pressed="true">FM</button><button data-fw="byte" aria-pressed="false">BYTE</button><button data-fw="ear" aria-pressed="false">EAR</button>
       </span>
       <span class="seg" role="group" id="targetseg" data-t-label="target">
         <button data-target="fm1" aria-pressed="true" data-t="tFm1"></button><button data-target="emu" aria-pressed="false" data-t="tEmu"></button>
@@ -973,6 +1024,7 @@
           <div class="fwcards">
             <button class="fwcard fm" data-install="fm" aria-pressed="false"><span class="tag">FM-1</span><h3>JIANT FM</h3><p data-t="fmPitch"></p></button>
             <button class="fwcard byte" data-install="byte" aria-pressed="false"><span class="tag">FM-1</span><h3>JIANT BYTE</h3><p data-t="bytePitch"></p></button>
+            <button class="fwcard ear" data-install="ear" aria-pressed="false"><span class="tag">FM-1</span><h3>JIANT EAR</h3><p data-t="earPitch"></p></button>
           </div>
         </div>
       </div>
@@ -1001,7 +1053,7 @@
   <!-- ======================================================================================= install -->
   <section class="view" id="v-install" hidden>
     <div class="viewhead"><div><p class="eyebrow" data-t="vInstall"></p><h1 id="insttitle"></h1></div>
-      <span class="seg" role="group" aria-label="Firmware"><button data-fw="fm" aria-pressed="true">JIANT FM</button><button data-fw="byte" aria-pressed="false">JIANT BYTE</button></span></div>
+      <span class="seg" role="group" aria-label="Firmware"><button data-fw="fm" aria-pressed="true">JIANT FM</button><button data-fw="byte" aria-pressed="false">JIANT BYTE</button><button data-fw="ear" aria-pressed="false">JIANT EAR</button></span></div>
     <p class="note safe" data-t="instSafe"></p>
     <div class="framebox"><iframe id="f-install" title="Installer" loading="lazy"></iframe></div>
   </section>
