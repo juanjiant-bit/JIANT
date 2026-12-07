@@ -1,6 +1,6 @@
 # JIANT EAR's factory banks (tools/gen_ear_samples.py): bank slot name sh root fmt(U mu-law, A ADPCM)  # source
 # the same role in each slot in every bank (a pattern carries over); tonal slots tuned to their ROOT
-bank 1 OBJETO # the default: a drum kit cut from the songs' drum stems, a clave, found objects, guitar and bells from Guido1291's free library "Stems, Loops, and Samples" (LICENSING.md)
+bank 1 OBJETO # the default: a drum kit, piano, strings, synths and a pad cut from the stems of Guido1291's songs, a clave and a bell, all from Guido1291's free library "Stems, Loops, and Samples" (LICENSING.md)
 bank 2 DURO   # gabber, breakcore, the drone; Mashin, nordelta's synths
 1  1 KICK   1  60 U  # Sonder Stems/S Kick 1 (a hit at 7.01 s), 0.25 s
 1  2 SNARE  1  60 U  # 1_25 AM Stems/125 Snare 1 (7.20 s), 0.29 s
@@ -10,14 +10,14 @@ bank 2 DURO   # gabber, breakcore, the drone; Mashin, nordelta's synths
 1  6 TOM    1  60 A  # Bombs over Agrabah Stems/BOA Toms 1 (0.01 s), 0.24 s
 1  7 RIM    1  60 U  # Clave, 0.04 s
 1  8 PERC   1  60 A  # Centric Stems/Centric Shaker (13.21 s), 0.20 s
-1  9 KEYS   1  60 A  # Bell Tone C Mallet, tuned +19 c, 0.55 s
-1 10 PAD    2  60 A  # Guitar e high (tuned to C, 11k), its ring from 0.25 s, -19 c, 1.41 s
-1 11 LEAD   1  60 A  # Guitar e high (tuned to C), -19 c, 0.17 s
-1 12 BASS   2  36 A  # Guitar E low p (tuned to C, 11k), -13 c, 0.36 s
+1  9 KEYS   2  45 A  # Lounge Stems/Lounge Piano L, a low A (5.69 s; 11k), -10 c, 1.00 s
+1 10 PAD    2  63 A  # Saturday Morning Stems/SM Strings Tenor 1, a string section's Eb4 (12.77 s; 11k), 1.41 s
+1 11 LEAD   1  70 A  # Saturday Morning Stems/SM Synth Lead 2 (8.01 s), +30 c, 0.30 s
+1 12 BASS   2  41 A  # Saturday Morning Stems/SM Bass 1, a synth bass F2 (1.02 s; 11k), 0.50 s
 1 13 BELL   1  60 A  # Bell Ting C Mallet, tuned +17 c, 0.35 s
-1 14 AIR    2  60 A  # Maraca Swirl (11k), HP 1.5k, 1.09 s
+1 14 AIR    2  48 A  # Bombs over Agrabah Stems/BOA Pad 1, a pad's C3 (0.23 s; 11k), 1.09 s
 1 15 LOOP   2  60 A  # Drum Loops/World Disco 130bpm, beats 82-83, 0.92 s
-1 16 FX     1  60 A  # Pot Lid 3, 0.22 s
+1 16 FX     1  60 A  # Saturday Morning Stems/SM Bass Wubwubwub, a wobble (2.00 s), 0.30 s
 2  1 KICK   1  60 U  # A03_181, 0.34 s, 7456 B
 2  2 SNARE  1  60 U  # A02_040, 0.09 s, 1888 B
 2  3 CLAP   1  60 A  # (noise: ADPCM, beta17) f07_B09_006, 0.25 s, 5536 B
