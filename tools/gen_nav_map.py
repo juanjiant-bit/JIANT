@@ -39,7 +39,8 @@ VERSION = re.search(r'FELUCCA_VERSION "([vV][^"]+)"', (R / 'firmware/src/felucca
 # ------------------------------------------------------------------------------------------- the chains ---
 def parse():
     s = LENS.read_text()
-    sec = re.findall(r'"(\w+)"', re.search(r'SEC_NAME\[SEC_N\] = \{(.*?)\};', s, re.S).group(1))
+    m = re.search(r'SEC_NAME\[SEC_N\] = \{(.*?)\};', s, re.S)     # (V10.8.69: packed, "HOME\0" "EDIT\0" ...)
+    sec = re.findall(r'"(\w+)(?:\\0)?"', (m or re.search(r'SEC_NAME\[\] =[^\n]*\n(.*?);', s, re.S)).group(1))
     lit = lambda v: None if v == '0' else v.strip('"')
     tabs = {}
     for name, body in re.findall(r'static const nv_t (CE_\w+)\[\] = \{(.*?)\};', s, re.S):
@@ -381,9 +382,18 @@ def draw_block(sv, ch, sec, x, y, colw, accent, drawn, label=None):
         room = gx + colw - 8 - nx
         fs = PAGE_FS
         while tw(p['name'], fs, 600) > room and fs > 13: fs -= .5
-        if tw(p['name'], fs, 600) > room:
+        words = p['name'].split(' ', 1)                 # too wide on one line: its words on two (GLOBAL ENVELOPE)
+        if tw(p['name'], fs, 600) > room and len(words) == 2:
+            fs = min(PAGE_FS, 13)
+            while max(tw(w, fs, 600) for w in words) > room and fs > 10: fs -= .5
+            if max(tw(w, fs, 600) for w in words) > room:
+                raise SystemExit(f'gen_nav_map: "{p["name"]}" does not fit its pill ({room:.0f} px)')
+            for k, w in enumerate(words):
+                sv.text(nx, cy + fs * .36 + (k - .5) * fs * 1.05, w, fs, TXT, 600)
+        elif tw(p['name'], fs, 600) > room:
             raise SystemExit(f'gen_nav_map: "{p["name"]}" does not fit its pill ({room:.0f} px)')
-        sv.text(nx, cy + fs * .36, p['name'], fs, TXT, 600)
+        else:
+            sv.text(nx, cy + fs * .36, p['name'], fs, TXT, 600)
         c = ORANGE if on else col(p['i'])
         sv.circle(gx, cy, 9.5, fill=c, stroke=RAISE, sw=2.5)
         idx = str(seq.index(p['i']) + 1)
