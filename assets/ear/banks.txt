@@ -34,3 +34,20 @@ bank 2 DURO   # gabber, breakcore, the drone; Mashin, nordelta's synths
 2 14 AIR    2  60 A  # A01 drone 50.75s, HP 1.5k, 1.09 s, 7560 B
 2 15 LOOP   2  60 A  # A02 breakcore 23.20s, 2 beats at 161 BPM, 0.74 s, 5120 B
 2 16 FX     1  60 A  # f07_A05_all, 0.39 s, 5400 B
+bank 3 GOLPE  # a louder kit from the same material; 9..16 VIVO's and DURO's (=B: shared, no bytes)
+3  1 KICK   1  60 U  # f07_A15_all, soft clip x1.6, 0.42 s, 9280 B
+3  2 SNARE  1  60 U  # f04_A03_all, soft clip x1.6, 0.30 s, 6624 B
+3  3 CLAP   1  60 U  # f02_A09_002, soft clip x1.4, 0.21 s, 4576 B
+3  4 CHAT   1  60 U  # f03_A08_001, soft clip x1.2, 0.07 s, 1536 B
+3  5 OHAT   1  60 U  # f02_A09_028, soft clip x1.2, 0.24 s, 5216 B
+3  6 TOM    1  59 A  # f08_A02_all, tuned -33 c, soft clip x1.4, 0.32 s, 4420 B
+3  7 RIM    1  60 U  # f04_A06_022, soft clip x1.3, 0.06 s, 1344 B
+3  8 PERC   1  60 A  # f07_A16_all, soft clip x1.4, 0.25 s, 3460 B
+3  9 KEYS   1  73 =1  # bank 1's
+3 10 PAD    2  28 =2  # bank 2's
+3 11 LEAD   1  48 =1  # bank 1's
+3 12 BASS   2  41 =2  # bank 2's
+3 13 BELL   1  72 =1  # bank 1's
+3 14 AIR    2  60 =2  # bank 2's
+3 15 LOOP   2  60 =2  # bank 2's
+3 16 FX     1  60 =1  # bank 1's

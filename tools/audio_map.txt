@@ -141,7 +141,7 @@ cursor_set 62 text tsel_p
 cv_alpha_hc 688 text
 cv_begin 96 text lcd_sync
 cv_blit 58 text lcd_blit scr_out
-cv_key_hint 80 text cv_keycap cv_text_on
+cv_key_hint 80 text * cv_keycap cv_text_on
 cv_keycap 302 text cv_alpha_hc ux_mix
 cv_line_t 146 text cv_pset
 cv_pset 48 text
@@ -380,7 +380,7 @@ fm1_irq_off 4 text
 fm1_irq_on 6 text
 fm1_lcd_wait 48 text
 fm1_led_dim_level 40 text
-fm1_main 8962 text ! autosave_poll autosave_sig beat_real boot_splash bt_get bt_hw_seg bt_prox_tick bt_set bt_start chain_defaults chain_valid cpu_clock cpu_lost cv_begin cv_blit dbg_boot dlg_on draw_confirm draw_text_box ear_nx ear_target ear_x ed_service fav_rows_new favorite_set fl_far fm1__sr_bits fm1_adc_read fm1_audio_stop fm1_delay_ms fm1_enter_uboot fm1_guard_enable fm1_guard_lock_top fm1_led_dim_level fm1_mc_hold fm1_wdt_feed fmt_int irq_save lcd_init lcd_panel_apply lcd_panel_is_b lcd_power lcd_sync lib_scan macro_dice master_lvl master_poll memcmp memcpy memset mx_defaults name_on ota_crc16 ota_erase ota_fread ota_jl_enc ota_memeq ota_prog ota_rd16 ota_rd32 ota_read ota_reply_identity ota_show ota_take ota_unstage ota_wr16 ota_wr32 ott_defaults palette_to_stored panel_init panel_setup power_sound_of proj_bound proj_import project_restore_runtime sb_crc scr_fill scr_get scr_holes scr_wake scr_wake_now seg_missing seq_counting settings_import settings_init settings_poll settings_save smp_bank_save smp_factory smp_fbytes smp_free song_base_end song_idx_touch song_index_save song_mode_restore splash_at split_cut split_track st_crc32 st_load st_read step_to_grid steps_sig str_cpy str_nth track_defaults track_defaults_steps transport_busy uh_task ui_draw_body ui_input ui_leds ui_message up_bank_check up_used usb_detach usb_serial_apply usb_start ux_mix vc_io
+fm1_main 8970 text ! autosave_poll autosave_sig beat_real boot_splash bt_get bt_hw_seg bt_prox_tick bt_set bt_start chain_defaults chain_valid cpu_clock cpu_lost cv_begin cv_blit dbg_boot dlg_on draw_confirm draw_text_box ear_nx ear_target ear_x ed_service fav_rows_new favorite_set fl_far fm1__sr_bits fm1_adc_read fm1_audio_stop fm1_delay_ms fm1_enter_uboot fm1_guard_enable fm1_guard_lock_top fm1_led_dim_level fm1_mc_hold fm1_wdt_feed fmt_int irq_save lcd_init lcd_panel_apply lcd_panel_is_b lcd_power lcd_sync lib_scan macro_dice master_lvl master_poll memcmp memcpy memset mx_defaults name_on ota_crc16 ota_erase ota_fread ota_jl_enc ota_memeq ota_prog ota_rd16 ota_rd32 ota_read ota_reply_identity ota_show ota_take ota_unstage ota_wr16 ota_wr32 ott_defaults palette_to_stored panel_init panel_setup power_sound_of proj_bound proj_import project_restore_runtime sb_crc scr_fill scr_get scr_holes scr_wake scr_wake_now seg_missing seq_counting settings_import settings_init settings_poll settings_save smp_bank_save smp_factory smp_fbytes smp_free song_base_end song_idx_touch song_index_save song_mode_restore splash_at split_cut split_track st_crc32 st_load st_read step_to_grid steps_sig str_cpy str_nth track_defaults track_defaults_steps transport_busy uh_task ui_draw_body ui_input ui_leds ui_message up_bank_check up_used usb_detach usb_serial_apply usb_start ux_mix vc_io
 fm1_mc_hold 120 text
 fm1_mc_park 96 text fm1_mc_hold
 fm1_p33_read 68 text fm1__p33_xfer
@@ -497,7 +497,7 @@ kc_w 22 text
 kern 78 text glyph_at
 key_black 28 text
 key_next 326 text drum_oct_note dxo_on midi_local_held mo_key mo_kon trk_index
-key_off 270 text drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
+key_off 270 text * drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
 key_place 46 text key_black
 keys_mode 52 text ckeys_on cur_page grid_on keys_pg name_on pads_on
 keys_pg 56 text cur_page
@@ -1035,10 +1035,10 @@ sc_track 588 text chord_build_mode input_on midi_local_held mo_key mo_kon rec_no
 scale_mask 32 text
 scale_snap 52 text scale_mask
 scale_steps 112 text scale_mask scale_snap
-scene_drum_tick 272 text div_samples trk_note_off trk_note_on
-scene_follow 140 text * sc_track scene_follow_off trk_index
-scene_follow_off 82 text input_off mo_koff
-scene_key 324 text input_off kb_map midi_local_held mo_koff sc_track
+scene_drum_tick 272 text * div_samples trk_note_off trk_note_on
+scene_follow 140 text sc_track scene_follow_off trk_index
+scene_follow_off 82 text * input_off mo_koff
+scene_key 324 text * input_off kb_map midi_local_held mo_koff sc_track
 scr_fill 44 text lcd_fill scr_out
 scr_get 32 text
 scr_holes 64 text
@@ -1065,7 +1065,7 @@ seq_note_off 66 text mo_send trk_index
 seq_note_on 252 text ! mo_plays mo_send trk_index trk_note_on
 seq_ratchet 170 text ev_at seq_step shift_step step_parts step_samples
 seq_release 100 text seq_note_off
-seq_sel 70 text trk_index
+seq_sel 70 text * trk_index
 seq_src 44 text
 seq_start 306 text chain_run fg_reset memset mo_clock_on mo_send motion_begin
 seq_step 4986 text ! arp_owner cg_near chord_auto cp_order drum_note_lane glide_q8 hum_pm hum_rnd lm_hits lm_once lm_touch memcpy midi_out_event_at mo_plays rng scale_snap scale_steps seq_note_off seq_note_on seq_release shift_ahead step_lmode step_parts step_rolls step_samples trk_index trk_trans tvel
@@ -1103,7 +1103,7 @@ slicer_on 52 text
 smp_bank_save 686 text memcpy memset sb_crc smp_bytes smp_factory smp_fbytes smp_in_arena st_crc32 st_erase st_prog
 smp_bytes 8 text
 smp_c1 238 bt ble_e_le ble_ll_addrs
-smp_factory 88 text
+smp_factory 96 text
 smp_fbytes 14 text
 smp_free 178 text smp_bytes smp_factory smp_in_arena
 smp_in_arena 46 text
