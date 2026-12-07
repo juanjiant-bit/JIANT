@@ -11,7 +11,7 @@ const COBALT = "#1f3cff", CREAM = "#f2ecdc", BG = "#08080a";
 const ease = (a, b, k) => a + (b - a) * k;
 
 let grainTile = null;
-function grain(g, W, H, t) {
+export function grain(g, W, H, t) {
   if (!grainTile) {
     grainTile = document.createElement("canvas"); grainTile.width = grainTile.height = 128;
     const x = grainTile.getContext("2d"), im = x.createImageData(128, 128);
