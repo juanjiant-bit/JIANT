@@ -193,7 +193,17 @@
     end: () => [CMD, [3]],
     save: () => [CMD, [4]],
     reset: (slot) => [CMD, [5, slot]],
+    read: (slot, off, n) => [CMD, [6, slot, ...u21(off), ...u21(n)]],
+    chop: (slot) => [CMD, [7, slot]],
   };
+  function unpack7(a) {
+    const out = [];
+    for (let i = 0; i < a.length;) {
+      const m = a[i++], k = Math.min(7, a.length - i);
+      for (let j = 0; j < k; j++) out.push(a[i++] | (((m >> j) & 1) << 7));
+    }
+    return Uint8Array.from(out);
+  }
   function parseList(a) {
     if (a[0] !== 0 || a[1] !== 0) return null;
     const n = a[2], o = { n, arenaFree: r21(a, 3), bankFree: r21(a, 6), slots: [] };
@@ -203,7 +213,7 @@
                      name: String.fromCharCode(...a.slice(p + 8, p + 13).filter((c) => c)) });
     return o;
   }
-  const RC = ["OK", "bad request", "no room: save or reset first", "busy", "flash failed", "out of order"];
+  const RC = ["OK", "bad request", "no room: save or reset first", "busy", "flash failed", "out of order", "no hits found"];
   /* the whole slot through send(req) -> reply's bytes after cmd (the editor's link.request); onProgress(0..1) */
   async function upload(send, slot, p, name, root = 60, onProgress) {
     const CH = 448;                                       /* (pack7: 512 bytes a frame, under the device's 640) */
@@ -215,8 +225,28 @@
     }
     chk(await send(req.end()), "END");
   }
+  /* the slot's bytes back from the device (READ, op 6): {bytes, pcm (Int16, as it plays), rate} */
+  async function download(send, slot, s, onProgress) {
+    const CH = 448, len = bytesOf(s.fr, s.fmt), bytes = new Uint8Array(len);
+    for (let o = 0; o < len; o += CH) {
+      const a = await send(req.read(slot, o, Math.min(CH, len - o)));
+      if (a[0] !== 6 || a[1] !== 0) throw new Error("READ: " + (RC[a[1]] || "rc " + a[1]));
+      bytes.set(unpack7(a.slice(2)).subarray(0, len - o), o);
+      if (onProgress) onProgress(Math.min(1, (o + CH) / len));
+    }
+    return { bytes, pcm: decode(bytes, s.fmt, s.fr), rate: FS >> s.sh };
+  }
+  /* a 16-bit mono WAV of pcm (Int16) at rate */
+  function wavOf(pcm, rate) {
+    const b = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(b), w = (o, t) => { for (let i = 0; i < 4; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, pcm.length * 2, true);
+    for (let i = 0; i < pcm.length; i++) v.setInt16(44 + i * 2, pcm[i], true);
+    return new Uint8Array(b);
+  }
   const api = { FS, BLK, BB, MAXFR, CMD, FMT, RC, prepare, decode, parseWav, toMono, resample, bytesOf, framesFor,
-                adpcmEncode, ulawEnc, ulawDec, pack7, u21, r21, req, parseList, upload };
+                adpcmEncode, ulawEnc, ulawDec, pack7, unpack7, u21, r21, req, parseList, upload, download, wavOf };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.EarSmp = api;
 })(typeof window !== "undefined" ? window : globalThis);

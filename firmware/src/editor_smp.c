@@ -11,6 +11,10 @@
  *     op 3 END   ()                                  -> 3, rc   (all of them: the slot plays it, from the arena)
  *     op 4 SAVE  ()                                  -> 4, rc   (the arena's recordings into the flash bank: stops the song)
  *     op 5 RESET (slot)                              -> 5, rc   (the factory's sound back)
+ *     op 6 READ  (slot, offset u21, count u21 <= 448) -> 6, rc, pack7 of the slot's bytes [offset, offset+count)
+ *                                                       (Studio's sample manager: hear a slot, save it as a WAV)
+ *     op 7 CHOP  (slot)                              -> 7, rc, cuts made, the kit's first slot (smp_chop.c; rc 6: no
+ *                                                       hits, 2: no room)
  *   u21: three 7-bit bytes, LSB first. rc 0 done, 1 a bad request, 2 no room (the arena: SAVE or RESET first), 3 busy
  *   (a REC armed; SAVE: the song would not stop), 4 the flash failed, 5 out of order (no BEGIN, or a gap) */
 enum { ED_SMP = 110 };
@@ -108,6 +112,36 @@ static uint32_t ed_smp_op(const uint8_t *a, uint32_t n)
         if (ed_sm.on && ed_sm.slot == a[1]) ed_sm.on = 0;
         smp_free(a[1]);
         return 0;
+    case 6: {                                           /* READ: groups of a msb byte, then up to 7 bytes */
+        uint32_t o, c, len, j;
+        const uint8_t *d;
+        if (n != 8u || a[1] >= SMP_N) return 1;
+        o = ed_u21(a + 2); c = ed_u21(a + 5);
+        len = smp[a[1]].fr ? smp_bytes(&smp[a[1]]) : 0u;
+        if (c > 448u || o > len) return 1;
+        if (c > len - o) c = len - o;
+        d = smp[a[1]].d + o;
+        ed_b(0);
+        for (j = 0; j < c; j += 7u) {
+            uint32_t k = c - j < 7u ? c - j : 7u, m = 0, i;
+            for (i = 0; i < k; i++) m |= (uint32_t)(d[j + i] >> 7) << i;
+            ed_b(m);
+            for (i = 0; i < k; i++) ed_b(d[j + i]);
+        }
+        return 0xFFu;
+    }
+    case 7: {
+        uint32_t d0;
+        int32_t r;
+        if (n != 2u || a[1] >= SMP_N) return 1;
+        if (srec.st != RQ_OFF) return 3;
+        ed_sm.on = 0;
+        r = smp_chop(a[1], &d0);
+        if (r <= 0) return r ? 2u : 6u;
+        ed_b(0); ed_b((uint32_t)r); ed_b(d0);
+        ui_message("CHOP FROM STUDIO");
+        return 0xFFu;
+    }
     default:
         return 1;
     }

@@ -88,6 +88,17 @@ ok(`the bank: ${L.bankFree} B free`, L.bankFree === 188 * 1024 - p.bytes.length 
 ex.web_boot(); run(500);
 L = S.parseList(send(S.req.list()));
 ok(`power-on: slot 4 "${L.slots[3].name}" and slot 10 "${L.slots[9].name}" back from the flash`, L.slots[3].saved && L.slots[3].fr === p.fr && L.slots[9].saved && L.slots[9].name === "TONE");
+const back = await S.download(async (r) => send(r), 3, L.slots[3]);
+ok(`READ slot 4 from the device: ${back.bytes.length} B, the same bytes as sent`, back.bytes.length === p.bytes.length && back.bytes.every((v, i) => v === p.bytes[i]));
+const f0 = S.parseList(send(S.req.list())).slots[0], fb = await S.download(async (r) => send(r), 0, f0);
+ok(`READ a factory slot (flash): "${f0.name}", ${fb.pcm.length} frames, ${S.wavOf(fb.pcm, fb.rate).length} B as WAV`, fb.pcm.length === f0.fr && fb.pcm.some((v) => v));
+ok("READ out of range: refused", send(S.req.read(16, 0, 8))[1] === 1 && send(S.req.read(0, 0, 449))[1] === 1);
+const loop = S.parseList(send(S.req.list())).slots.findIndex((s) => /LOOP/.test(s.name));
+const ch = send(S.req.chop(loop));
+L = S.parseList(send(S.req.list()));
+const d0 = ch[3];
+ok(`CHOP slot ${loop + 1} ("LOOP") from Studio: ${ch[2]} cuts into ${d0 + 1}..${d0 + ch[2]} (${L.slots[d0].name}..)`, ch[1] === 0 && ch[2] >= 3 && L.slots[d0].name === "CUT1" && L.slots[d0].user);
+for (let k = d0; k < d0 + 8; k++) send(S.req.reset(k));
 send(S.req.reset(3));
 L = S.parseList(send(S.req.list()));
 ok(`RESET slot 4: the factory's "${L.slots[3].name}" back`, !L.slots[3].user);

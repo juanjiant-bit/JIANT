@@ -200,7 +200,7 @@ static void golden_info(void)
 {
     uint32_t i;
     g_new();
-    g_s("JIANT " FELUCCA_VERSION, "version");
+    g_s("JIANT EAR " FELUCCA_VERSION, "version");   /* (JIANT EAR names itself) */
     g_b(K_NENGINES, "NENGINES"); g_b(K_P_COUNT, "P_COUNT"); g_b(K_G_COUNT, "G_COUNT"); g_b(K_NSTEP, "NSTEP");
     g_b(K_P_E0, "P_E0 (Fm1Link: the 5th byte after the version)");
     for (i = 0; i < K_NENGINES; i++)
