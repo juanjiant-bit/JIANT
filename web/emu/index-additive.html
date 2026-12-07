@@ -104,6 +104,15 @@ footer { margin-top: 12px; font-size: 12px; }
   .emubar .hb { padding: 6px 10px; min-height: 44px; justify-content: center; }
   .emubar .hb b { font-size: 11px; }
 }
+/* JIANT Studio's new look (flat, the EAR colours): pills, a cream line, each action's sign in a flat colour disc; no gradient */
+.emubar .hb { border-radius: 999px; padding: 6px 18px 6px 8px; background: #0d0b14; border: 2px solid rgba(242, 236, 220, .22); color: #f2ecdc; }
+.emubar .hb i { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; background: var(--hc, #5cc8ff); color: #111; -webkit-text-fill-color: currentColor; }
+.emubar #emurec { --hc: #ff3d2e; } .emubar #emustems { --hc: #ffd21a; } .emubar #emuaudio { --hc: #ff8fd8; } .emubar #emumidi { --hc: #17b26a; } .emubar #emuexport { --hc: #b9a2ff; }
+.emubar .hb:hover, .emubar .hb:focus-visible { background: #0d0b14; border-color: #f2ecdc; }
+.emubar .hb.rec i { background: #ff3d2e; color: #111; } .emubar .hb.rec.on { background: #ff3d2e; border-color: #ff3d2e; color: #111; } .emubar .hb.rec.on i { background: #111; color: #ff3d2e; }
+.emubar .hb.sel { border-radius: 22px; padding: 6px 14px; } .emubar select { border-radius: 10px; }
+.emubar .hb b { font-weight: 800; letter-spacing: .06em; }
+@media (max-width: 640px) { .emubar .hb { justify-content: start; } }
 footer nav a { margin: 0 6px; }
 footer small { font-size: 11px; opacity: .8; }
 </style>
