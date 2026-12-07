@@ -80,7 +80,7 @@ const TEXT = {
     rdStarting: "Prendiendo…", rdEmuOn: "Prendiendo el emulador…",
     emuVer: "Versión", emuVerPinned: "La de este sitio (recomendada)", emuVerPublic: "pública", emuVerBeta: "Beta (lo último, para probar)", emuVerConfirm: "Cambiar de versión reinicia el emulador (cada versión guarda su propia memoria). ¿Seguir?",
     gPlay: "Tocar", gMake: "Crear", gLearn: "Aprender", gDevice: "Equipo",
-    newsE: "Nuevo · otros aparatos", newsT: "JIANT FM en el M-VAVE SMK-37 y la Akai MPC Sample", newsP: "Preview gratis: el SMK-37 Pro / Elite con sus 37 teclas, pads, faders y ruedas (instalador por USB, y la vuelta al firmware oficial cuando quieras), y la MPC Sample con motores de samples (SAMPLE, GRAIN) desde la microSD. Todavía en prueba en aparatos reales: contanos cómo te va.", newsSmk: "Instalar en el SMK-37", newsMpc: "Descargar para la MPC Sample", newsMore: "Ver otros aparatos",
+    heroEnter: "Entrar", heroInstall: "Instalar en mi FM-1", whisperFm: "Algo vive adentro del FM-1", whisperByte: "El tiempo, hecho sonido", newsE: "Nuevo · otros aparatos", newsT: "JIANT FM en el M-VAVE SMK-37 y la Akai MPC Sample", newsP: "Preview gratis: el SMK-37 Pro / Elite con sus 37 teclas, pads, faders y ruedas (instalador por USB, y la vuelta al firmware oficial cuando quieras), y la MPC Sample con motores de samples (SAMPLE, GRAIN) desde la microSD. Todavía en prueba en aparatos reales: contanos cómo te va.", newsSmk: "Instalar en el SMK-37", newsMpc: "Descargar para la MPC Sample", newsMore: "Ver otros aparatos",
     pathFm1E: "Tengo un FM-1", pathFm1: "Conectarlo y usarlo", pathFm1T: "Instalar JIANT, editar los sonidos, guardar proyectos, grabar y mirar su pantalla.",
     pathTryE: "No tengo uno", pathTry: "Probarlo sin equipo", pathTryT: "La radio y el emulador: el FM-1 entero en el navegador, sonando ya.",
     pathLearnE: "Quiero aprender", pathLearn: "Cómo funciona", pathLearnT: "Cada motor, secuenciador y efecto, animado, y los manuales.",
@@ -290,7 +290,7 @@ const TEXT = {
     rdStarting: "Starting…", rdEmuOn: "Switching the emulator on…",
     emuVer: "Version", emuVerPinned: "This site's (recommended)", emuVerPublic: "public", emuVerBeta: "Beta (the latest, to try)", emuVerConfirm: "Changing the version restarts the emulator (each version keeps its own memory). Go on?",
     gPlay: "Play", gMake: "Make", gLearn: "Learn", gDevice: "Device",
-    newsE: "New · other devices", newsT: "JIANT FM on the M-VAVE SMK-37 and the Akai MPC Sample", newsP: "A free preview: the SMK-37 Pro / Elite with its 37 keys, pads, faders and wheels (a USB installer, and the way back to the official firmware whenever you like), and the MPC Sample with sample engines (SAMPLE, GRAIN) from the microSD card. Still being tried on real devices: tell us how it goes.", newsSmk: "Install on the SMK-37", newsMpc: "Download for the MPC Sample", newsMore: "See other devices",
+    heroEnter: "Enter", heroInstall: "Install on my FM-1", whisperFm: "Something lives inside the FM-1", whisperByte: "Time, made into sound", newsE: "New · other devices", newsT: "JIANT FM on the M-VAVE SMK-37 and the Akai MPC Sample", newsP: "A free preview: the SMK-37 Pro / Elite with its 37 keys, pads, faders and wheels (a USB installer, and the way back to the official firmware whenever you like), and the MPC Sample with sample engines (SAMPLE, GRAIN) from the microSD card. Still being tried on real devices: tell us how it goes.", newsSmk: "Install on the SMK-37", newsMpc: "Download for the MPC Sample", newsMore: "See other devices",
     pathFm1E: "I have an FM-1", pathFm1: "Connect it and use it", pathFm1T: "Install JIANT, edit the sounds, keep projects, record and watch its screen.",
     pathTryE: "I don't have one", pathTry: "Try it without one", pathTryT: "The radio and the emulator: the whole FM-1 in the browser, playing now.",
     pathLearnE: "I want to learn", pathLearn: "How it works", pathLearnT: "Every engine, sequencer and effect, animated, and the manuals.",
@@ -646,6 +646,7 @@ function go(view, push = true) {
   if (!VIEWS.includes(view)) view = "home";
   state.view = view;
   for (const v of VIEWS) $("v-" + v).hidden = v !== view;
+  document.body.classList.toggle("onhome", view === "home"); heroRun();
   const dock = view === "radio";                                 // Radio: the emulator beside it (above on a phone)
   document.body.classList.toggle("radiodock", dock);
   if (dock) { $("v-emu").hidden = false; loadFrame("emu"); }
@@ -675,6 +676,7 @@ function setFw(fw) {
   if (changed) for (const k of Object.keys(frames)) frames[k].fw = null;   // the tools of the other firmware: loaded anew
   showFrames();
   render();
+  heroRun();
 }
 function setTarget(target) {
   state.target = target === "emu" ? "emu" : "fm1";
@@ -3234,6 +3236,7 @@ function render() {
   const d = state.dev, fwName = state.fw === "byte" ? "BYTE" : "FM";
   $("brandfw").textContent = fwName; $("herofw").textContent = fwName;
   $("herolead").textContent = t(state.fw === "byte" ? "leadByte" : "leadFm");
+  $("herowhisper").textContent = t(state.fw === "byte" ? "whisperByte" : "whisperFm");
   homeVideo();
   $("sitelink").href = TOOLS[state.fw].base; $("sitelink").textContent = t("siteLink").replace("%s", state.fw === "byte" ? "JIANT BYTE" : "JIANT FM");
   document.querySelectorAll("[data-fw]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.fw === state.fw)));
@@ -3596,3 +3599,35 @@ if (MOCK || QS.has("screen")) find().then(() => { if (QS.has("screen") && state.
 loadList();
 try { if (!localStorage.getItem(TOUR_KEY) && !MOCK && !QS.has("notour") && !location.hash) setTimeout(() => tourShow(0), 700); } catch (_) {}
 window.jiantStudio = { tourShow, tourEnd, proj, bkDb, emuMidi, state, find, letGo, screenStart, screenStop, recStart, recStop, setFw, setTarget, go, rec, scr };
+
+/* ------------------------------------------------------------------------- home: the entrance, an EYES world on its own */
+var hero = null;
+function heroRun() {
+  const cv = $("herocv"); if (!cv) return;
+  const want = state.view === "home" && !document.hidden;
+  if (!want) { if (hero) hero.on = false; return; }
+  const fw = state.fw;
+  if (!hero || hero.fw !== fw) {
+    const pool = fw === "byte" ? [["tunnel", "byte"], ["radar", "byte"], ["orbit", "bytev"], ["scope", "byte"]] : [["night", "heat"], ["cave", "heat"], ["forest", "heat"], ["corridor", "bone"], ["trails", "heat"]];
+    const pick = pool[Math.floor(Math.random() * pool.length)], idx = EYE_SCENES.findIndex(([a, b]) => a === pick[0] && b === pick[1]);
+    const W = 640, H = Math.round(640 * Math.max(0.5, Math.min(1.9, cv.clientHeight / Math.max(1, cv.clientWidth))));
+    hero = { fw, e: new Eyes(W, H, (Math.random() * 1e6) | 0, idx), on: false, t0: performance.now(), next: 0 };
+    cv.width = W; cv.height = H; cv.classList.remove("on");
+  }
+  if (hero.on) return; hero.on = true;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches, g = cv.getContext("2d"), h = hero;
+  const tick = (now) => {
+    if (!h.on || hero !== h) return;
+    const s = (now - h.t0) / 1000, breath = 0.18 + 0.14 * Math.sin(s * 0.7) + 0.08 * Math.sin(s * 0.23);
+    let hits = 0; if (now > h.next) { hits = Math.random() < 0.7 ? 1 : 4 | (Math.random() < 0.3 ? 2 : 0); h.next = now + 1800 + Math.random() * 2600; }
+    h.e.input({ levels: [breath, breath * 0.8, breath * 0.6, breath * 0.5, breath * 0.7, breath * 0.4], hits });
+    h.e.frame(now, { mix: 0.55, def: 0.5, react: 0.5 });
+    g.drawImage(h.e.out, 0, 0); cv.classList.add("on");
+    if (still) { h.on = false; return; }
+    requestAnimationFrame(tick);
+  };
+  if (still) { let t = performance.now(); for (let i = 0; i < 90; i++) { h.e.frame((t += 16.7), { mix: 0.55 }); } }
+  requestAnimationFrame(tick);
+}
+document.addEventListener("visibilitychange", heroRun);
+heroRun();
