@@ -17,10 +17,17 @@ static uint8_t srec_cut;                                /* the last arm: shorter
 static void smp_tap(const int32_t *out, uint32_t n)
 {
     uint32_t i;
+    uint64_t gi = 0, gs = 0;
     if (smp_live_want && !smp_live_hold) {
         int in = uin_on && !smp_live_src;
         for (i = 0; i < n; i++) {
-            int32_t x = in ? (uin_l[i] + uin_r[i]) >> 1 : (out[2u * i] + out[2u * i + 1u]) >> 1;
+            int32_t x = in ? (uin_l[i] + uin_r[i]) >> 1 : smp_gm ? smp_mst[0][i] + smp_mst[1][i]
+                                                                 : (out[2u * i] + out[2u * i + 1u]) >> 1;
+            if (smp_gm) {                               /* (beta17) GRAIN's own, through its FEEDBACK (smp.c smp_gm_w) */
+                int32_t y = smp_self[0][i] + smp_self[1][i];
+                x = clamp(soft_knee(x + (int32_t)(((int64_t)y * smp_gm_w) >> 12), 20000), -32767, 32767);
+                gs += (uint64_t)((int64_t)y * y);
+            }
             slive_acc += x;
             if (++slive_ph >= 2u) {                     /* (22.05 kHz: the mean of two) */
                 senc_put(&slive, slive_acc >> 1);
@@ -29,7 +36,16 @@ static void smp_tap(const int32_t *out, uint32_t n)
             }
         }
     }
+    if (smp_gm) {                                       /* (the cloud's gain, smoothed: a block in 16) */
+        uint32_t c = smp_gm_rc[0] + smp_gm_rc[1];
+        gi = c ? (uint64_t)((smp_gm_re[0] + smp_gm_re[1]) / c * n) << 10 : 0u;
+        smp_gm_ei += (gi >> 4) - (smp_gm_ei >> 4);
+        smp_gm_es += (gs >> 4) - (smp_gm_es >> 4);
+    }
     smp_live_want = 0;
+    smp_live_src = 0;
+    smp_live_hold = 0;                                  /* (beta17: each block, as want; it never let go before, the
+                                                         * ring held from the first FREEZE on) */
     if (srec.st == RQ_WAIT) {                           /* the next bar's first block (stopped: at once) */
         if (song.playing && !(clk_pos != CLK_START && (clk_step & 15u) == 0u && clk_pos < n))
             return;

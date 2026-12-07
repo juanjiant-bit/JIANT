@@ -1068,3 +1068,22 @@ Tres verbos ordenan el firmware: **escuchar** (REC por USB, resample), **cortar*
 CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruido tapa el error de ADPCM y el ataque se mantiene; KICK, SNARE y RIM siguen en µ-law porque sus transitorios lo piden.
 - Los samples de fábrica bajan de unos 190 KB a 176 KB (9 slots µ-law y 39 ADPCM; peor error −31.5 dBFS).
 - La imagen pasa de 577704 B a 563508 B: quedan **20.8 KB libres** (antes 6.6 KB), lugar para lo que sigue en los motores.
+
+### 0.24 GRAIN sobre la mezcla: MST, FEEDBACK y SHIMMER (beta17)
+- **SLOT MST** (después de LIVE): GRAIN granula la mezcla siempre. LIVE toma la entrada USB si trae audio, y si no, la mezcla.
+- **El ring de LIVE y MST** toma el seco de las *otras* pistas, antes de los buses y del master. Para separarlas se usa el mismo truco de antes/después de cada pista que usan los stems (`fx.c mix_part` → `smp.c smp_gm_post`). La pista de GRAIN no se escucha a sí misma: entra solo por FEEDBACK. Así es un delay granular de verdad: sin FEEDBACK hay un solo eco.
+- **FEEDBACK** (EDIT 5, que ahora se llama OSC FB; usa P_LN7) da el nivel de cada eco respecto del anterior. 100% equivale a 0.98.
+  - Una nube suena mucho más baja que lo que lee, cuando sus granos se cancelan (material tonal, SPRAY, DETUNE). Por eso el loop se calibra solo.
+  - GRAIN mide la energía que leen sus granos del ring y la compara con la que devuelve la pista, en el mismo momento y sin el retardo del eco. Su sonido vuelve pesado por FEEDBACK dividido esa ganancia, hasta ×8.
+  - El ring satura de forma suave.
+  - Resultado: al 79% los ecos se apagan en unos segundos, al 100% se sostienen, y nunca se dispara.
+- **SHIMMER** (usa P_DRIFT) es la probabilidad de que un grano suene una octava arriba. Con FEEDBACK, cada eco sube otra vez.
+- FEEDBACK y SHIMMER guardan 127 = 0% (F_PCTINV), igual que cualquier pista: un proyecto viejo suena igual.
+- **Presets nuevos:** ECHOES (delay granular) y HALO (más largo, con SHIMMER).
+- **Arreglo:** FREEZE sobre LIVE (`smp_live_hold`) nunca se soltaba. Desde el primer FREEZE, el ring quedaba congelado hasta apagar el equipo. Ahora se suelta en cada bloque, igual que `want`.
+- **Tests (`ear_test`):**
+  - granula la mezcla y sin FEEDBACK no deja cola;
+  - con FEEDBACK los ecos siguen;
+  - todo al máximo queda acotado;
+  - SHIMMER sube el brillo de los ecos (×8).
+- **Costo:** 1 KB de RAM (los buffers de mezcla de cada núcleo). La imagen queda en 562888 B, con 21.4 KB libres.

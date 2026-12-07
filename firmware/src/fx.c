@@ -2324,9 +2324,11 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
             or_ = c1 ? c1_mix.sr : sl_r;
         }
         xmax = 0x7FFFFFFF / ((xmax > r ? xmax : r) | 1);   /* sends: loud chords at a high LEVEL */
-        int32_t pre[CTL];
+        int32_t pre[CTL], gpre[CTL];
         if (fx_stems)                                   /* (0.7.1) the part's stem: what it adds to the mix */
             stem_pre(pre, ol, or_, n);
+        if (smp_gm)                                     /* (JIANT EAR beta17) GRAIN on MST: the part's share of the ring */
+            stem_pre(gpre, ol, or_, n);
         if ((duck_g0 < 32767 || duck_g1 < 32767) && ENGINES[t->engine] != &ENG_DRUM)   /* DUCK: the kick's */
             lq = duck_ramp(l0 >> 8, mp_lvl[ti] >> 8, &dl);
         track_dist(t, b, n);
@@ -2372,6 +2374,11 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
             void (*f)(uint32_t, const int32_t *, int32_t *, int32_t *, uint32_t, int32_t, int32_t, uint32_t) = mix_spread;
             FM1_OPAQUE(f);
             f(ti, b, ol, or_, n, lq0, dl, syn_spr[ti]);
+        }
+        if (smp_gm) {                                   /* (smp.c smp_gm_post: through a register, out of the RAM code) */
+            void (*f)(uint32_t, uint32_t, const int32_t *, const int32_t *, const int32_t *, uint32_t) = smp_gm_post;
+            FM1_OPAQUE(f);
+            f(ti, c1, gpre, ol, or_, n);
         }
         uint32_t st = ti;                               /* (0.8.0) the stem the last of the mix goes to */
         if (uin && !t->p[P_MUTE] && !((trk_hush >> ti) & 1u)) {   /* (0.7.5) the host's audio, in its stem too */
@@ -2777,6 +2784,11 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
     if (song.playing)                                   /* (JIANT) the modulation sequences' clock (mod.c): the block's end on
                                                          * the transport's grid (through tempo changes, an external clock) */
         ms_clock = clk_pos == CLK_START ? ms_clock + n : clk_n * div_samples(2) + clk_pos + n;
+    {   /* (JIANT EAR beta17) GRAIN on MST: the ring's mix, from zero (smp.c: through a register, out of the RAM code) */
+        void (*f)(void) = smp_gm_begin;
+        FM1_OPAQUE(f);
+        f();
+    }
     macro_master();                                     /* CLIP / PNCH with the matrix (mod.c) */
     master_begin();
     duck_block();

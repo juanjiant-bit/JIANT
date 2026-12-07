@@ -85,11 +85,12 @@ section.c .tip{background:rgba(255,255,255,.14)}
       <tr><td><b>SAMPLER</b></td><td>Un sample en las teclas, afinado o en rebanadas.</td>
         <td>SAMPLE (SLOT, START, LENGTH, MODE: ONE, GATE, LOOP, PING, REV, SLICE) · WARP · KEYS · REC · LOOP (XFADE)</td></tr>
       <tr><td><b>GRAIN</b></td><td>Granular estéreo: nubes, texturas, congelar un sonido.</td>
-        <td>CLOUD (SLOT o LIVE, POS, SIZE, DENSITY) · SPRAY · TRAVEL · REC · OSC</td></tr>
+        <td>CLOUD (SLOT, LIVE o MST, POS, SIZE, DENSITY) · SPRAY · TRAVEL · REC · OSC FB (PLAY, FORMANT, FEEDBACK, SHIMMER)</td></tr>
       <tr><td><b>EXT</b></td><td>Procesa en vivo lo que entra por USB: lo afina a las teclas, lo congela, lo ensucia.</td>
         <td>INPUT (THRU, GAIN, FREEZE, WIDTH) · PROCESS · VOICES · REC</td></tr>
     </table>
     <p>Pistas al encender: DRUM-S, SAMPLER (bajo), SAMPLER, GRAIN, SAMPLER y EXT.</p>
+    <p><b>GRAIN sobre la mezcla (MST).</b> Con SLOT en <b>MST</b>, GRAIN granula lo que suenan las otras pistas: es un delay granular. Con <b>LIVE</b> hace lo mismo, pero si entra audio por USB toma la entrada. Su propio sonido no vuelve a entrar, salvo por <b>FEEDBACK</b> (página OSC FB): cada eco queda a ese porcentaje del anterior, cualquiera sea el material, y al 100% los ecos se sostienen. <b>SHIMMER</b> sube algunos granos una octava; con FEEDBACK, cada vuelta sube otra, como una reverb shimmer. Para probarlo, cargá los presets <b>ECHOES</b> y <b>HALO</b>.</p>
   </section>
 
   <section id="samples" class="p">
@@ -206,7 +207,7 @@ section.c .tip{background:rgba(255,255,255,.14)}
       <tr><td>Grabación máxima por toma</td><td>8 compases (si entra en la RAM)</td></tr>
       <tr><td>Fuentes de REC</td><td>Entrada USB, la salida del FM-1 (resample) o las dos</td></tr>
       <tr><td>Pistas / pasos</td><td>6 pistas, hasta 64 pasos</td></tr>
-      <tr><td>GRAIN</td><td>4 voces de 6 granos, de un slot o del sonido en vivo (LIVE, el último medio segundo de la entrada)</td></tr>
+      <tr><td>GRAIN</td><td>4 voces de 6 granos, de un slot o del sonido en vivo: LIVE (la entrada) o MST (la mezcla), el último medio segundo</td></tr>
       <tr><td>Ritmo de subida desde el editor</td><td>unos pocos KB por segundo: un sonido de 1 s tarda segundos</td></tr>
     </table>
   </section>

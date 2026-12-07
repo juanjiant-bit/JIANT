@@ -35,7 +35,7 @@ static const char *const N_REC_BARS[] = {"1 BEAT", "2 BEAT", "1 BAR", "2 BAR", "
 static const char *const N_REC_RATE[] = {"44K 8B", "22K 8B", "11K 8B", "44K 4B", "22K 4B", "11K 4B", 0};   /* (smp_rec.c: 8-bit mu-law, 4-bit ADPCM twice as long) */
 static const char *const N_REC_DO[] = {"-", "REC", "SAVE", "RESET", "CHOP", 0};
 static const char *const N_EAR_SLOT[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
-                                         "15", "16", "LIVE", 0};
+                                         "15", "16", "LIVE", "MST", 0};
 /* (an EDIT 5 knob an engine leaves empty: no card, the slot as every part holds it: 127, P_XPR's none, DRIFT's 0 %) */
 #define EAR_X_NONE {"-", F_PCTINV, 0, 127, 127, 0}
 #define EAR_REC_PAGE \

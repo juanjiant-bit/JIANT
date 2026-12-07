@@ -97,7 +97,6 @@ static void ext_block(struct track *t)
     ext_w[MC_CPU() & 1u] = smp_live_w();
     if (on || clamp(t->p[P_E2], 0, 1)) {
         smp_live_want = 1;
-        smp_live_src = 0;
         if (clamp(t->p[P_E2], 0, 1))
             smp_live_hold = 1;
     }

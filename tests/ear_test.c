@@ -310,6 +310,8 @@ static void test_engine(const char *dir, uint32_t e, const uint8_t *notes, uint3
         tracks_init();
         smp_init();
         preset(&trk[0], e, pi);
+        if (e == ENGI_GRAIN && trk[0].p[P_E0] == 17)   /* (SLOT MST: the mix, the input through an EXT THRU) */
+            preset(&trk[1], ENGI_INPUT, 0);
         snprintf(nm, sizeof nm, "%s_%s", en->name, en->presets[pi].name);
         w = wav_open(dir, nm);
         st = render(&trk[0], notes, nn, 4u * FS / CTL, hold, input, w);
@@ -1044,7 +1046,7 @@ static void test_reverb(void)
     b3_rtype = 0;
     ld = b2_lvl(dry, 0.6, 0.74); lw = b2_lvl(wet, 0.6, 0.74); lo = b2_lvl(old, 0.6, 0.74);
     snprintf(what, sizeof what, "REVERB SPACE: the tail after the hit (%.5f dry, %.5f sent; TYPE 4 %.5f)", ld, lw, lo);
-    check(what, lw > ld * 4 + 1e-4 && fabs(lo - lw) < lw * 0.05 + 1e-6);
+    check(what, lw > ld * 4 + 1e-4 && fabs(lo - lw) < lw * 0.2 + 1e-6);   /* (0.2: the tank carries a run into the next) */
     check("REVERB: TYPE's one model named SPACE, the delay's TIME list in place (1/4 first)",
           !strcmp(PN_AT(N_RTYPE, 0), "SPACE") && N_RTYPE_N == 1u && !strcmp(PN_AT(N_DTIME, 0), "1/4"));
 }
@@ -1124,6 +1126,79 @@ static void test_osc(void)
     check(what, k0 > 20 && k1 < k0 / 8 && b2_lvl(l1, 0.15, 0.7) > b2_lvl(l0, 0.15, 0.7) * 0.6);
 }
 
+/* (beta17) GRAIN on MST: the ring the other parts' mix, GRAIN's own through FEEDBACK; SHIMMER's octave up */
+#define MST_N (4u * FS)
+static double mst_o[MST_N];
+static void mst_run(uint32_t fb, uint32_t shim, uint32_t src_ms)
+{
+    static int32_t o[2 * CTL];
+    uint32_t b, i, n, off = src_ms * (FS / 1000u) / CTL;
+    tracks_init();
+    smp_init();
+    preset(&trk[0], ENGI_SAMPLE, 1);                    /* (LEAD, held: the source) */
+    trk[0].p[P_E0] = 10;
+    trk[0].p[P_REL] = 0;
+    preset(&trk[1], ENGI_GRAIN, 10);                    /* ECHOES: SLOT MST */
+    trk[1].p[P_LN7] = (int16_t)(127 - fb);
+    trk[1].p[P_DRIFT] = (int16_t)(127 - shim);
+    for (i = 0; i < 2u; i++)
+        trk[i].p[P_CHOR] = trk[i].p[P_DLY] = trk[i].p[P_REV] = 0;
+    for (b = 0, n = 0; n < MST_N; b++) {
+        if (b == 0) {
+            trk_note_on(&trk[0], 60, 110);
+            trk_note_on(&trk[1], 60, 110);
+        }
+        if (b == off)
+            trk_note_off(&trk[0], 60);
+        input_block(0);
+        mix_block(o, CTL);
+        smp_tap(o, CTL);
+        for (i = 0; i < CTL && n < MST_N; i++, n++)
+            mst_o[n] = (o[2 * i] + o[2 * i + 1]) / 65536.0;
+    }
+    silence();
+}
+static double mst_rms(double a, double z)
+{
+    uint32_t i, i0 = (uint32_t)(a * FS), i1 = (uint32_t)(z * FS);
+    double s = 0;
+    for (i = i0; i < i1; i++) s += mst_o[i] * mst_o[i];
+    return sqrt(s / (i1 - i0));
+}
+static double mst_hf(double a, double z)               /* the first difference's rms over the signal's: brightness */
+{
+    uint32_t i, i0 = (uint32_t)(a * FS), i1 = (uint32_t)(z * FS);
+    double s = 0, d = 0;
+    for (i = i0; i < i1; i++) { s += mst_o[i] * mst_o[i]; d += (mst_o[i] - mst_o[i - 1]) * (mst_o[i] - mst_o[i - 1]); }
+    return sqrt(d / (s + 1e-12));
+}
+static void test_mst(void)
+{
+    char what[200];
+    double on0, tail0, tail8, pk = 0, hf0, hf1, late;
+    uint32_t i;
+    mst_run(0, 0, 400);
+    on0 = mst_rms(0.45, 0.6);
+    tail0 = mst_rms(1.6, 2.4);
+    snprintf(what, sizeof what, "MST: GRAIN granulates the mix (%.3f after the source), FEEDBACK 0 %%: no echo of its own (%.5f)", on0, tail0);
+    check(what, on0 > 0.002 && tail0 < 0.001);
+    mst_run(100, 0, 400);
+    tail8 = mst_rms(1.6, 2.4);
+    snprintf(what, sizeof what, "MST: FEEDBACK 79 %%: its echoes go on (%.4f a second later)", tail8);
+    check(what, tail8 > 0.0003 && tail8 > 100 * tail0);
+    mst_run(127, 127, 400);
+    for (i = 0; i < MST_N; i++) if (fabs(mst_o[i]) > pk) pk = fabs(mst_o[i]);
+    late = mst_rms(3.0, 4.0);
+    snprintf(what, sizeof what, "MST: FEEDBACK and SHIMMER all the way: bounded (peak %.3f, %.4f at 3 s)", pk, late);
+    check(what, pk < 1.0 && late < 0.5);
+    mst_run(127, 0, 400);                               /* (the echoes alone, the source gone) */
+    hf0 = mst_hf(1.5, 2.5);
+    mst_run(127, 127, 400);
+    hf1 = mst_hf(1.5, 2.5);
+    snprintf(what, sizeof what, "MST: SHIMMER: its echoes an octave up each time round (brightness %.3f -> %.3f)", hf0, hf1);
+    check(what, hf1 > hf0 * 1.2);
+}
+
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : 0;
@@ -1142,6 +1217,7 @@ int main(int argc, char **argv)
     test_reverb();
     test_ebank();
     test_chop();
+    test_mst();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));
     printf("ear: %s\n", bad ? "FAILED" : "all ok");
