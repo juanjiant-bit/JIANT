@@ -1169,7 +1169,7 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **Costo:** la imagen queda en 578604 B (5.6 KB libres). Los gráficos se redibujan cada 45 ms.
 
 ### 0.30 El banco por defecto: OBJETO, de la librería «Stems, Loops, and Samples» (beta21)
-- **El banco 1, el que suena al prender, ahora es OBJETO.** Reemplaza a VIVO. Sale de la librería libre «Stems, Loops, and Samples» (https://drive.google.com/drive/folders/12T5M8vR0Oa6RjI6TuzUAjPpdHDKAT16o): percusión de objetos de cocina, djembé, guitarra y campanas. El crédito está en LICENSING.md, en la guía y en la página de EAR.
+- **El banco 1, el que suena al prender, ahora es OBJETO.** Reemplaza a VIVO. Sale de la librería libre «Stems, Loops, and Samples» de **Guido1291**, que la compartió en Reddit (r/WeAreTheMusicMakers, «156 free samples, loops and stems») para que cualquiera la sume a su biblioteca (https://drive.google.com/drive/folders/12T5M8vR0Oa6RjI6TuzUAjPpdHDKAT16o): percusión de objetos de cocina, djembé, guitarra y campanas. El crédito está en LICENSING.md, en la guía y en la página de EAR.
 - **Los mismos papeles por slot,** así que los patrones y los presets siguen andando igual:
 
 | slot | papel | de dónde |

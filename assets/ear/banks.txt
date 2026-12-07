@@ -1,6 +1,6 @@
 # JIANT EAR's factory banks (tools/gen_ear_samples.py): bank slot name sh root fmt(U mu-law, A ADPCM)  # source
 # the same role in each slot in every bank (a pattern carries over); tonal slots tuned to their ROOT
-bank 1 OBJETO # the default: found objects, djembe, guitar and bells from the free library "Stems, Loops, and Samples" (CREDITS.md)
+bank 1 OBJETO # the default: found objects, djembe, guitar and bells from Guido1291's free library "Stems, Loops, and Samples" (LICENSING.md)
 bank 2 DURO   # gabber, breakcore, the drone; Mashin, nordelta's synths
 1  1 KICK   1  60 U  # Djembe Open Bass, 0.35 s
 1  2 SNARE  1  60 U  # Pizza pan 1, 0.29 s
