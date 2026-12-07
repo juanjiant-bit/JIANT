@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (JIANT EAR) The rooms: the playful look (docs/JIANT-EAR.es.md 0.11). Every button a room with its own colour field: HOME
- * cream, EDIT cobalt, ENV red, LFO black and green, FX black and sky, SEQ yellow, SCL green, ARP lilac, GLO cream, SAVE
+ * black ((beta18) its night: HOME's sphere, ui_play.c), EDIT cobalt, ENV red, LFO black and green, FX black and sky, SEQ yellow, SCL green, ARP lilac, GLO cream, SAVE
  * pink, the menu black. room_apply (ui_draw, every frame) sets the palette (gfx.c ux) from the room's four colours:
  * the ground, the text, the theme (values, curves, the balls) and the accent (the one active thing), the rest blended
  * as JIANT's were (gen_ui_palettes.py derive); a room changed: the whole screen drawn again. Flat colours: no thermal
@@ -19,7 +19,7 @@ enum { RM_HOME, RM_EDIT, RM_ENV, RM_LFO, RM_FX, RM_SEQ, RM_SCL, RM_ARP, RM_GLO, 
 #define RM_INK 0x0000u
 /* ground, text, theme, accent; the four knobs' balls */
 static const uint16_t ROOM[RM_N][8] = {
-    [RM_HOME] = {RM_CREAM, RM_BLACK, RM_BLACK, RM_RED,     RM_BLACK, RM_BLACK, RM_BLACK, RM_BLACK},
+    [RM_HOME] = {RM_BLACK, RM_CREAM, RM_CREAM, RM_RED,     RM_YEL, RM_PINK, RM_SKY, RM_GREEN},   /* ((beta18) the night: HOME's sphere) */
     [RM_EDIT] = {RM_COBALT, RM_CREAM, RM_PINK, RM_YEL,     RM_CREAM, RM_CREAM, RM_PINK, RM_YEL},
     [RM_ENV] = {RM_RED, RM_CREAM, RM_CREAM, RM_YEL,        RM_YEL, RM_BLACK, RM_YEL, RM_YEL},
     [RM_LFO] = {RM_BLACK, RM_CREAM, RM_GREEN, RM_PINK,     RM_GREEN, RM_CREAM, RM_CREAM, RM_PINK},
@@ -69,7 +69,7 @@ static void room_apply(void)
     ux.theme = c[2];
     ux.accent = c[3];
     ux.mid = ux_mix(c[0], c[1], 70);
-    ux.dim = ux_mix(c[0], c[1], 40);
+    ux.dim = ux_mix(c[0], c[1], room_light() ? 62 : 40);   /* ((beta18) on a light room: stronger) */
     ux.line = ux_mix(c[0], c[1], 18);
     ux.surf = ux_mix(c[0], c[1], 7);
     ux.raise = ux_mix(ux.surf, c[1], 6);

@@ -343,7 +343,7 @@ static void play_top(void)
             if (tab[first + k] && text_w(&AF_S, s) > w - 10) s = tab[first + k];
             if (on) pl_pill(cx - w / 2 + 3, 30, w - 6, 18, pc, T_BG);
             text_fit(b, sizeof b, s, &AF_S, w - 8);
-            pl_text_c(cx, 39, &AF_S, 0, b, on ? T_BG : ux_mix(T_BG, T_TEXT, 55), on ? pc : T_BG);
+            pl_text_c(cx, 39, &AF_S, 0, b, on ? T_BG : ux_mix(T_BG, T_TEXT, room_light() ? 80 : 55), on ? pc : T_BG);
         }
     }
     cv_blit(0, 0);
@@ -389,7 +389,7 @@ static uint32_t pl_kind(void)
     }
 }
 static int32_t pl_r(uint32_t c) { return pl_card[c & 3u].r < 0 ? 0 : pl_card[c & 3u].r; }   /* a card's 0..1000 */
-static uint16_t pl_faint(int32_t pct) { return ux_mix(T_BG, T_TEXT, pct); }
+static uint16_t pl_faint(int32_t pct) { return ux_mix(T_BG, T_TEXT, room_light() ? 22 + pct * 78 / 100 : pct); }   /* ((beta18) a light room: stronger) */
 /* a ring of dashes round (cx, cy) (Q4): the one picked */
 static void pl_dashes(int32_t cx, int32_t cy, int32_t r)
 {
@@ -488,41 +488,106 @@ static uint32_t pl_motion(void)                         /* something moving: dra
     return m;
 }
 
-/* HOME: the six tracks as layers (the posters'): wedges stacked from the top, overprinted where they lie on each other,
- * each as long as its level, a beat stretching it; the one chosen a black ball at its point with its number, its sound
- * on top */
+/* (beta18) HOME, as motion graphics: on a night of dots that twinkle, the six tracks are the latitudes of a sphere of
+ * dashes that never stops turning (a bar a turn when it plays, slowly when it does not; one way, the next the other).
+ * Each ring as wide as its track is loud (its level, and its sound as it comes: track_env), in its colour; muted, a
+ * faint thread. A hit: its ring's confetti and a glitch, the band of the screen at its height slipped sideways. The
+ * track picked a cream ball with its number; the others' numbers at their rings' edges */
+static void pl_shift(int32_t y0, int32_t h, int32_t dx)  /* (the glitch: rows y0 .. y0 + h moved dx px) */
+{
+    int32_t y, x;
+    for (y = y0; y < y0 + h; y++) {
+        uint16_t *r;
+        if (y + cv_oy < 0 || y + cv_oy >= (int32_t)cv_h || !dx) continue;
+        r = &cv_px[(uint32_t)(y + cv_oy) * cv_w];
+        if (dx > 0) for (x = (int32_t)cv_w - 1; x >= dx; x--) r[x] = r[x - dx];
+        else for (x = 0; x < (int32_t)cv_w + dx; x++) r[x] = r[x - dx];
+    }
+}
+#define PH_CX 120
+#define PH_CY 86
+#define PH_R 66
+#define PH_TILT 14                                     /* (the view from above: 14 / 32) */
 static void pm_home(void)
 {
-    uint32_t k, sel = song.sel % NTRK;
-    int32_t tip[6];
+    uint32_t k, i, pass, sel = song.sel % NTRK, bpm = song.g[G_BPM] > 0 ? (uint32_t)song.g[G_BPM] : 120u;
+    uint32_t rot = song.playing ? anim_at * bpm / 1000u * 273u : anim_at * 6u;   /* (65536 / 240: a bar a turn) */
+    int32_t rr[NTRK], yc[NTRK];
     char nm[20];
-    for (k = 0; k < NTRK; k++) {
-        const track_t *t = &trk[k];
-        const step_t *s = &t->step[seq_src(t, t->seq_idx) % NSTEP];
-        int32_t y = 22 + (int32_t)k * 16, x = 76 + (int32_t)trk_level(k) * 140 / 127;
-        int16_t q[6];
-        if (song.playing && t->seq_active && s->time == ST_NOTE && (s->n || s->hit)) x += 8;   /* (a beat: it stretches) */
-        if (!t->p[P_MUTE]) x += track_env[k] * 16 / 32767;   /* (beta18: and breathes, as loud as it sounds) */
-        if (t->p[P_MUTE]) x = 40 + (x - 40) / 3;
-        if (x > 230) x = 230;
-        tip[k] = x;
-        q[0] = 0; q[1] = (int16_t)PL_Q(y); q[2] = (int16_t)PL_Q(x); q[3] = (int16_t)PL_Q(y + 24); q[4] = 0; q[5] = (int16_t)PL_Q(y + 48);
-        pl_poly(q, 3, t->p[P_MUTE] ? pl_faint(22) : TRK_COL[k], 256);
+    for (i = 0; i < 44u; i++) {                         /* the night: dots, twinkling */
+        static const uint16_t SC[4] = {RM_CREAM, RM_SKY, RM_YEL, RM_PINK};
+        uint32_t h = pl_hash(i * 2654435761u + 99u), tw = (anim_at / 6u + (h >> 16)) & 255u;
+        tw = tw < 128u ? tw : 255u - tw;
+        pl_disc(PL_Q((int32_t)(h % 240u)), PL_Q((int32_t)((h >> 8) % 150u)), 6 + (int32_t)tw * 18 / 127,
+                ux_mix(T_BG, SC[(h >> 28) & 3u], 30 + (int32_t)tw * 50 / 127), 256, 0);
     }
-    for (k = 0; k < NTRK; k++) {
-        int32_t y = 22 + (int32_t)k * 16 + 24, x = tip[k] - (k == sel ? 0 : 14);
-        char d[2] = {(char)('1' + k), 0};
-        if (k == sel) {
-            pl_disc(PL_Q(x), PL_Q(y), PL_Q(11), RM_BLACK, 256, 0);
-            pl_text_c(x, y, &AF_S, 0, d, RM_CREAM, RM_BLACK);
-        } else {
-            uint16_t u = pl_px(x, y);
-            pl_text_c(x, y, &AF_S, 0, d, pl_ink(u), u);
+    for (k = 0; k < NTRK; k++) {                        /* the rings: where, how wide */
+        int32_t lat = (int32_t)((-56 + 22 * (int32_t)k) * 65536 / 360) & 0xFFFF, lv = trk[k].p[P_MUTE] ? 0 : (int32_t)trk_level(k);
+        int32_t w = 50 + lv * 40 / 127 + (trk[k].p[P_MUTE] ? 0 : track_env[k] * 28 / 32767);
+        rr[k] = PH_R * og_cos((uint32_t)lat) / 32768 * w / 100;
+        yc[k] = PH_CY + PH_R * og_sin((uint32_t)lat) / 32768 * 30 / 32;
+    }
+    for (pass = 0; pass < 2u; pass++) {                 /* behind first (dim, thin), then in front */
+        for (i = 0; i < 48u; i++) {                     /* the orbit, a dashed ellipse round it; its moon a bar a turn */
+            uint32_t a = i * 65536u / 48u + (rot >> 3);
+            int32_t z = og_cos(a & 0xFFFFu), x = PH_CX + 108 * og_sin(a & 0xFFFFu) / 32768, y = PH_CY + 8 + 20 * z / 32768 - (x - PH_CX) / 7;
+            if ((z >= 0) == (pass == 1u) && (i & 1u))
+                pl_disc(PL_Q(x), PL_Q(y), pass ? 14 : 9, ux_mix(T_BG, RM_CREAM, pass ? 55 : 25), 256, 0);
+        }
+        for (i = 0; i < 5u; i++) {                      /* the moon and its trail */
+            uint32_t a = rot - i * 1500u;
+            int32_t z = og_cos(a & 0xFFFFu), x = PH_CX + 108 * og_sin(a & 0xFFFFu) / 32768, y = PH_CY + 8 + 20 * z / 32768 - (x - PH_CX) / 7;
+            if ((z >= 0) == (pass == 1u))
+                pl_disc(PL_Q(x), PL_Q(y), PL_Q(i ? 4 - (int32_t)i * 3 / 4 : 6), i ? ux_mix(T_BG, T_ACCENT, 70 - (int32_t)i * 12) : T_ACCENT, 256, pass ? 3 : 0);
+        }
+        for (k = 0; k + 1u < NTRK; k++) {               /* between the rings: paper dots, turning slower */
+            int32_t lat = (int32_t)((-45 + 22 * (int32_t)k) * 65536 / 360) & 0xFFFF, r = (rr[k] + rr[k + 1]) / 2 + 2;
+            int32_t y0 = PH_CY + PH_R * og_sin((uint32_t)lat) / 32768 * 30 / 32;
+            for (i = 0; i < 16u; i++) {
+                uint32_t a = (k & 1u ? rot / 2u : 0u - rot / 2u) + i * 4096u + k * 2048u;
+                int32_t z = og_cos(a & 0xFFFFu);
+                if ((z >= 0) != (pass == 1u)) continue;
+                pl_disc(PL_Q(PH_CX + r * og_sin(a & 0xFFFFu) / 32768), PL_Q(y0 + r * z / 32768 * PH_TILT / 32), pass ? 12 : 7,
+                        ux_mix(T_BG, RM_CREAM, pass ? 60 : 22), 256, 0);
+            }
+        }
+        for (k = 0; k < NTRK; k++) {
+            uint32_t n = 22u, len = 65536u / n * (trk[k].p[P_MUTE] ? 2u : 5u) / 10u;
+            uint16_t c = TRK_COL[k];
+            for (i = 0; i < n; i++) {
+                uint32_t a = (k & 1u ? 0u - rot : rot) + i * 65536u / n + k * 1111u, b = a + len, m = a + len / 2u;
+                int32_t zm = og_cos(m & 0xFFFFu), x0, y0, x1, y1;
+                if ((zm >= 0) != (pass == 1u))
+                    continue;
+                x0 = PH_CX + rr[k] * og_sin(a & 0xFFFFu) / 32768; y0 = yc[k] + rr[k] * og_cos(a & 0xFFFFu) / 32768 * PH_TILT / 32;
+                x1 = PH_CX + rr[k] * og_sin(b & 0xFFFFu) / 32768; y1 = yc[k] + rr[k] * og_cos(b & 0xFFFFu) / 32768 * PH_TILT / 32;
+                pl_sm = 0;
+                if (pass == 0u)
+                    pl_seg(PL_Q(x0), PL_Q(y0), PL_Q(x1), PL_Q(y1), 10, ux_mix(T_BG, c, trk[k].p[P_MUTE] ? 20 : 38));
+                else
+                    pl_seg(PL_Q(x0), PL_Q(y0), PL_Q(x1), PL_Q(y1), k == sel ? 34 : 24, trk[k].p[P_MUTE] ? ux_mix(T_BG, c, 30) : c);
+            }
         }
     }
-    for (k = 0; k < NTRK; k++)                          /* (beta18) a hit: confetti off the wedge's point */
+    for (k = 0; k < NTRK; k++)                          /* a hit: its confetti off the ring's edge */
         if (pl_alive(pl_th[k]) && !trk[k].p[P_MUTE])
-            pl_burst(tip[k] - 8, 22 + (int32_t)k * 16 + 24, anim_at - pl_th[k], pl_th[k] + k, 16, TRK_COL[k], 13, (int)(k & 1u));
+            pl_burst(PH_CX + rr[k], yc[k], anim_at - pl_th[k], pl_th[k] + k, 16, TRK_COL[k], 13, (int)(k & 1u));
+    for (k = 0; k < NTRK; k++) {                        /* the numbers */
+        int32_t x = PH_CX + rr[k] + (k == sel ? 16 : 12);
+        char d[2] = {(char)('1' + k), 0};
+        if (x > 228) x = 228;
+        if (k == sel) {
+            pl_disc(PL_Q(x), PL_Q(yc[k]), PL_Q(10), RM_CREAM, 256, 0);
+            pl_text_c(x, yc[k], &AF_S, 0, d, RM_BLACK, RM_CREAM);
+        } else
+            pl_text_c(x, yc[k], &AF_S, 0, d, trk[k].p[P_MUTE] ? pl_faint(40) : TRK_COL[k], pl_px(x, yc[k]));
+    }
+    for (k = 0; k < NTRK; k++)                          /* the glitch: a hit's band slips, 140 ms */
+        if (pl_th[k] && anim_at - pl_th[k] < 140u && !trk[k].p[P_MUTE]) {
+            uint32_t h = pl_hash(pl_th[k]);
+            int32_t dx = (6 + (int32_t)(h % 11u)) * (h & 64u ? 1 : -1) * (int32_t)(140u - (anim_at - pl_th[k])) / 140;
+            pl_shift(yc[k] - 3 - (int32_t)(h >> 8 & 3u), 4 + (int32_t)(h >> 12 & 7u), dx);
+        }
     sound_name(&trk[sel], nm);
     if (!nm[0]) str_cpy(nm, trk_engp(&trk[sel])->name, sizeof nm);
     text_fit(nm, sizeof nm, nm, &AF_M, 200);
@@ -685,30 +750,44 @@ static void pm_env(void)
     pl_disc(PL_Q(x2), PL_Q(ys), PL_Q(8), pl_card[1].hot || pl_card[2].hot ? RM_BLACK : room_k[2], 256, 0);
     pl_disc(PL_Q(x3), PL_Q(ys), PL_Q(8), pl_card[3].hot ? RM_BLACK : room_k[3], 256, 0);
 }
-/* LFO: the wave a green pipe, a pink ball riding over it with its trail; where it goes in a pill */
+/* LFO ((beta18) in colour): the wave drawn by confetti, columns of dots in the six inks from the middle to the wave,
+ * bigger as they reach it (the inks flowing along with time); over them the pipe, three lights out of register; a pink
+ * ball riding it, its trail confetti; where it goes in a pill */
 static void pm_lfo(void)
 {
     const track_t *t = TSEL;
     static const char DN[4][7] = {"PITCH", "FILTER", "SHAPE", "AMP"};
     static const uint8_t DP[4] = {P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP};
+    static const uint16_t INK[6] = {RM_RED, RM_YEL, RM_PINK, RM_GREEN, RM_SKY, RM_LILAC};
     uint32_t span = 0xFFFFFFFFu / 147u, ph0 = t->lfo_ph - 50u * span, k;   /* (1.5 cycles across, the ball at x 50) */
     int32_t x, px = 0, py = 0;
+    for (x = 2; x <= 222; x += 8) {                     /* the confetti columns */
+        int32_t y = 64 - lfo_wave((track_t *)t, ph0 + (uint32_t)(x - 10) * span) * 38 / 32768, d = y - 64, s = d < 0 ? -1 : 1, j, a = d < 0 ? -d : d;
+        uint16_t c = INK[(uint32_t)(x / 8 + (int32_t)(anim_at / 160u)) % 6u];
+        for (j = 0; j <= a; j += 6)
+            pl_disc(PL_Q(10 + x - 4), PL_Q(64 + s * j), 14 + j * 40 / 40, c, 256, 3);
+    }
     pl_sm = 3;
     for (k = 0; k < 3u; k++) {                          /* the pipe, three times out of register: sky, pink, the room's
                                                          * green; lights on black, white where all three meet */
-        static const int8_t OX[3] = {-4, 4, 0}, OY[3] = {-6, 6, 0};
-        static const uint16_t PC[3] = {RM_SKY, RM_PINK, 0};
+        static const int8_t OX[3] = {-3, 3, 0}, OY[3] = {-4, 4, 0};
+        static const uint16_t PC[3] = {RM_SKY, RM_PINK, RM_CREAM};
         for (x = 0; x <= 220; x += 3) {
             int32_t y = PL_Q(64 + OY[k]) - lfo_wave((track_t *)t, ph0 + (uint32_t)x * span) * 38 * 16 / 32768;
-            if (x) pl_seg(PL_Q(10 + px + OX[k]), py, PL_Q(10 + x + OX[k]), y, PL_Q(4), k < 2u ? PC[k] : T_THEME);
+            if (x) pl_seg(PL_Q(10 + px + OX[k]), py, PL_Q(10 + x + OX[k]), y, k == 2u ? 28 : 20, PC[k]);
             px = x;
             py = y;
         }
     }
     pl_sm = 0;
-    for (k = 4; k-- > 0;) {                             /* the ball riding it, its trail */
-        int32_t y = PL_Q(64) - lfo_wave((track_t *)t, ph0 + 50u * span) * 38 * 16 / 32768 - PL_Q(22) + PL_Q(2) * (int32_t)k;
-        pl_disc(PL_Q(60 - 9 * (int32_t)k), y, PL_Q(7) - (int32_t)k * 22, T_ACCENT, 256 - (int32_t)k * 56, 0);
+    {                                                   /* the ball riding it, its trail confetti */
+        int32_t y = PL_Q(64) - lfo_wave((track_t *)t, ph0 + 50u * span) * 38 * 16 / 32768 - PL_Q(16);
+        for (k = 1; k < 9u; k++) {
+            uint32_t h = pl_hash(k * 77u + (t->lfo_ph >> 26));
+            int32_t ty = PL_Q(64) - lfo_wave((track_t *)t, ph0 + (50u - 4u * k) * span) * 38 * 16 / 32768 - PL_Q(16);
+            pl_disc(PL_Q(60 - 6 * (int32_t)k) + (int32_t)(h & 31u) - 16, ty + (int32_t)(h >> 5 & 63u) - 32, PL_Q(5) - (int32_t)k * 8, INK[(h >> 12) % 6u], 256, 3);
+        }
+        pl_disc(PL_Q(60), y, PL_Q(9), T_ACCENT, 256, 0);
     }
     for (k = 0; k < 4u; k++)                            /* where it goes: the first destination it has */
         if (t->p[DP[k]]) {
@@ -847,15 +926,17 @@ static void pm_lib(void)
         int cur = i == song_cur && !song_draft, pick = i == song_save_target;
         uint32_t m = cur ? (uint32_t)(graph_project_used(0) | graph_project_used(1) << 1 | graph_project_used(2) << 2 | graph_project_used(3) << 3) :
                            lib.mask[i] & 15u;
-        uint16_t c = m ? TRK_COL[i % 6u] : pl_faint(14);
+        uint16_t c = m ? (TRK_COL[i % 6u] == T_BG ? RM_COBALT : TRK_COL[i % 6u]) : T_BG;   /* ((beta18) ink, not a tint) */
         char d[3];
         fmt_int(d, (int32_t)i + 1);
-        pl_disc(PL_Q(x) + 8, PL_Q(y), PL_Q(19), c, 256, 0);
-        if (cur) pl_ring(PL_Q(x) + 8, PL_Q(y), PL_Q(19), 40, T_TEXT, 256);
+        if (cur) pl_disc(PL_Q(x) + 8, PL_Q(y), PL_Q(19), T_TEXT, 256, 0);   /* (the one open: black, its number paper) */
+        else pl_disc(PL_Q(x) + 8, PL_Q(y), PL_Q(19), c, 256, 0);
+        pl_ring(PL_Q(x) + 8, PL_Q(y), PL_Q(18), m || cur ? 40 : 24, T_TEXT, 256);
         if (pick) pl_dashes(PL_Q(x) + 8, PL_Q(y), PL_Q(25));
-        pl_text_c(x, y, &AF_M, 1, d, m ? RM_BLACK : pl_faint(50), c);
+        pl_text_c(x, y, &AF_M, 1, d, cur ? T_BG : m ? pl_ink(c) : T_TEXT, cur ? T_TEXT : c);
         for (j = 0; j < 4u; j++)
-            pl_disc(PL_Q(x - 12 + 8 * (int32_t)j) + 8, PL_Q(y + 33), PL_Q(3), (m >> j) & 1u ? T_TEXT : pl_faint(22), 256, 0);
+            if ((m >> j) & 1u) pl_disc(PL_Q(x - 12 + 8 * (int32_t)j) + 8, PL_Q(y + 33), PL_Q(3), T_TEXT, 256, 0);
+            else pl_ring(PL_Q(x - 12 + 8 * (int32_t)j) + 8, PL_Q(y + 33), PL_Q(2), 16, T_TEXT, 256);
     }
 }
 /* SAVE PART SLOTS: the project's four parts as big balls (the one picked dashed, the one playing bouncing), its arrange
@@ -867,11 +948,12 @@ static void pm_parts(void)
     for (i = 0; i < 4u; i++) {
         int32_t cx = 30 + 60 * (int32_t)i, cy = 28 - (live.cur == (int8_t)i && song.playing && (ui.frame & 8u) ? 3 : 0);
         int used = graph_project_used(i);
-        uint16_t c = used ? TRK_COL[i] : pl_faint(14);
+        uint16_t c = used ? (TRK_COL[i] == T_BG ? RM_COBALT : TRK_COL[i]) : T_BG;   /* ((beta18) ink, a black edge) */
         char l[2] = {(char)('A' + i), 0}, b[16];
         pl_disc(PL_Q(cx) + 8, PL_Q(cy), PL_Q(22), c, 256, 0);
+        pl_ring(PL_Q(cx) + 8, PL_Q(cy), PL_Q(21), used ? 40 : 24, T_TEXT, 256);
         if (i == sel) pl_dashes(PL_Q(cx) + 8, PL_Q(cy), PL_Q(28));
-        cv_text_on(cx + ink_in(&AF_V, l, 0), cy - AF_V_CAP_H / 2 - AF_V_CAP_Y, &AF_V, l, used ? RM_BLACK : pl_faint(45), c);
+        cv_text_on(cx + ink_in(&AF_V, l, 0), cy - AF_V_CAP_H / 2 - AF_V_CAP_Y, &AF_V, l, used ? pl_ink(c) : T_TEXT, c);
         if (used) {
             const char *nm = graph_project_name(i);
             if (!nm[0]) { fmt_int(b, (int32_t)song_bars(i)); str_cat(b, " BARS", sizeof b); nm = b; }
@@ -890,7 +972,7 @@ static void pm_parts(void)
             int16_t q[8];
             q[0] = (int16_t)PL_Q(x + 5); q[1] = (int16_t)PL_Q(y); q[2] = (int16_t)PL_Q(x + w + 5); q[3] = (int16_t)PL_Q(y);
             q[4] = (int16_t)PL_Q(x + w - 5); q[5] = (int16_t)PL_Q(y + 18); q[6] = (int16_t)PL_Q(x - 5); q[7] = (int16_t)PL_Q(y + 18);
-            pl_poly(q, 4, graph_project_used(r->slot) ? TRK_COL[r->slot & 3u] : pl_faint(14), 256);
+            pl_poly(q, 4, graph_project_used(r->slot) ? (TRK_COL[r->slot & 3u] == T_BG ? RM_COBALT : TRK_COL[r->slot & 3u]) : pl_faint(14), 256);
         }
         pl_text_c(x + w / 2, y + 9, &AF_S, 0, b, RM_BLACK, pl_px(x + w / 2, y + 9));
         x += w - 3;                                     /* (the next leans on it: overprinted) */
@@ -1253,6 +1335,8 @@ static uint32_t pm_sig(uint32_t kind)
     if (kind == PM_SAMPLE) h += (uint32_t)t->p[P_E0] * 7u + (uint32_t)t->p[P_E1] * 131u + (uint32_t)t->p[P_E2] * 1031u + (trk_any_voice(t) ? anim_tk : 0u);
     if (kind == PM_HOME || kind == PM_SAMPLE || kind == PM_KIT || kind == PM_REC)
         h += pl_motion() ? anim_tk * 2654435761u : 0u;   /* (beta18: a burst flying, drawn each tick) */
+    if (kind == PM_HOME) h += anim_tk / 2u * 40503u;    /* (beta18: the sphere turns, the night twinkles) */
+    if (kind == PM_LFO) h += anim_at / 160u;
     if (kind == PM_HOME && song.playing)
         for (k = 0; k < NTRK; k++) h = h * 7u + (uint32_t)track_env[k] / 2048u;
     return h;
