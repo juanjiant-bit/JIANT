@@ -470,7 +470,7 @@ def sound():
                   '<p style="margin-top:6px">STER: 0 as always, down to mono, up to twice as wide.</p>'))
     b.append('</div>')
     rv = [
-        ('ROOM', 'Classic room', 'decay', 'darkens', 'chorus on the tail', 'its speed', 'stereo'),
+        ('ROOM', 'Diffuse room, always stereo', 'decay · room size', 'darkens', 'DIFF: diffusion', 'its speed', 'stereo'),
         ('SPRING', 'Amp spring tank', 'length · decay', 'darkens', 'wobble', 'wobble speed', 'stereo'),
         ('SHIMR', 'Up an octave on every pass; <b>PRE → AIR</b> (±24 st: down darker and lower, up airier and higher)', 'decay', 'darkens', 'how much shimmer', '—', '—'),
         ('RESO', '4 strings tuned to the scale; <b>PRE → PITCH</b> (0–14 steps up), <b>DAMP → FOLW</b> (OFF / T1–T6: the '
