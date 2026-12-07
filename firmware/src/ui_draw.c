@@ -604,6 +604,25 @@ static void djf_curve(int32_t x, int32_t y, int32_t w, int32_t rows, int32_t v, 
         py = cy;
     }
 }
+/* (V10.8.97, the owner: "Estos knobs tienen muy poco contraste, y el color no tiene atractivo, haria on/off con dos
+ * colores, o mas si tiene varias opciones") an option's ball (a word, not an amount; was a dark LINE ball in the value's
+ * colour): flat, its own ink. OFF a deep slate, ON violet, any other option one of the six flat inks (INKS: the dust's
+ * five and violet) by its place in the knob's range (ratio: up to six options, none shared; turned by the knob, so a
+ * row's first options differ), or by its word where there is none; the word black or white by the fill's luminance
+ * (opt_ink: about WCAG's, a squared channel, black from 0.18) */
+static uint16_t opt_col(const char *val, int32_t ratio, uint32_t c)
+{
+    if (str_eq(val, "OFF"))
+        return INKS[6];                                 /* (#2B3550) */
+    if (str_eq(val, "ON"))
+        return INKS[5];
+    return INKS[ratio >= 0 ? ((uint32_t)(clamp(ratio, 0, 1000) * 5 + 500) / 1000u + c) % 6u : str_hash(0, val) % 6u];
+}
+static uint16_t opt_ink(uint16_t bc)
+{
+    uint32_t r = (bc >> 8) & 0xF8u, g = (bc >> 3) & 0xFCu, b = (bc << 3) & 0xF8u;
+    return 54u * r * r + 183u * g * g + 18u * b * b >= 2968000u ? T_INK : 0xFFFFu;
+}
 static void draw_column(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc,
                         int32_t ratio, uint32_t icon)
 {
@@ -634,12 +653,16 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     /* (V10.8.93, JIANT BIO) the knob a ball: its fill the value's heat (knob_col; another palette the knob's colour), a name or
      * a mode (SAW, REST, "--"), no gauge or a dimmed knob: a dark ball in the value's colour; (V10.8.94) so a name or an
      * enum that starts with a digit ("1/16") and a SEED (GEN's "0421", CLAY's: a name, not an amount): enums dark, amounts thermal */
-    bc = ratio >= 0 && kid < 0 && !named && !str_eq(label, "SEED") && (vc == T_THEME || vc == T_ACCENT || vc == T_TEXT) &&
-         ((val[0] >= '0' && val[0] <= '9') || ((val[0] == '-' || val[0] == '+' || val[0] == '.') && val[1] >= '0' && val[1] <= '9'))
-         ? knob_col(c, ratio, card_bip) : T_LINE;   /* (V10.8.94: LINE, a dark ball that reads on black) */
+    i = kid < 0 && !free && !str_eq(label, "SEED") && (vc == T_THEME || vc == T_ACCENT || vc == T_TEXT) && val[0] &&
+        val[1] != '-';                                  /* (a live knob's value: not free text, a seed, an action, "--") */
+    n = (val[0] >= '0' && val[0] <= '9') || ((val[0] == '-' || val[0] == '+' || val[0] == '.') && val[1] >= '0' && val[1] <= '9');
+    bc = i && !named && ratio >= 0 && n ? knob_col(c, ratio, card_bip) : T_LINE;   /* (V10.8.94: LINE, a dark ball that reads on black) */
     if (bc != T_LINE) {                                /* ink black or the text's colour, by the fill's luminance */
         uint32_t y = ((bc >> 8) & 0xF8u) * 77u + ((bc >> 3) & 0xFCu) * 150u + ((bc << 3) & 0xF8u) * 29u;
         ink = y >= 140u * 256u ? T_INK : T_TEXT;
+    } else if (i && (named || !n)) {                   /* (V10.8.97) an option (an enum, a word): its flat ink (opt_col) */
+        bc = opt_col(val, ratio, c);
+        ink = opt_ink(bc);
     } else
         ink = vc;
     fmt_named = 0;                                      /* (params.c: a name, for this card only) */

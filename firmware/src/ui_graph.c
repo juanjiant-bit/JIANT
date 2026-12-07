@@ -1305,9 +1305,11 @@ static int drift_on(void)
  * sines on its own pace and phase, the pace itself swung (now a dart, now a pause, a twitch back), a slow drift, 1 .. 3 px
  * breathing. Place, ink and size from its index and the clock alone (no RAM; ANIM OFF: the clock, so the dust, still) */
 static int32_t dust_w(uint32_t a, int32_t r) { return sine_i(a << 16) * r >> 15; }
+/* (V10.8.97) the flat inks: yellow red cobalt teal cream (the dust's five), violet and a deep slate (an option's ball,
+ * ui_draw.c opt_col; 16 B: a merged constant, so the sound's tables keep their places) */
+static const uint16_t INKS[8] = {0xFE83u, 0xF9E5u, 0x3A5Fu, 0x1531u, 0xF77Bu, 0x8AFFu, 0x29AAu, 0};
 static void dust(uint32_t n, int32_t y0, uint32_t hgt)
 {
-    static const uint16_t INK[5] = {0xFE83u, 0xF9E5u, 0x3A5Fu, 0x1531u, 0xF77Bu};
     uint32_t k;
     for (k = 0; k < n; k++) {
         uint32_t h = k * 2654435761u + 0x9E37u, u = anim_fr * (96u + (h >> 25)), f = u + (uint32_t)dust_w((u >> 2) + h, 40960);
@@ -1315,7 +1317,7 @@ static void dust(uint32_t n, int32_t y0, uint32_t hgt)
         int32_t x = 10 + (int32_t)((h >> 8) % 220u + 40u + anim_fr * (1u + (h >> 28)) / 96u + (uint32_t)(dust_w(f + h, 18) +
                     dust_w(f * 2u + (h >> 5), 6))) % 220;
         int32_t y = y0 + (int32_t)((h >> 16) % hgt + hgt + (uint32_t)(dust_w(f * 3u / 2u + (h >> 11), 12) + dust_w(f / 2u + (h >> 3), 6))) % (int32_t)hgt;
-        cv_rect(x, y, s, s, ux_mix(T_SURF, INK[k % 5u], 55 + b * 15));
+        cv_rect(x, y, s, s, ux_mix(T_SURF, INKS[k % 5u], 55 + b * 15));
     }
 }
 static void graph_drift(void) { dust(16u, 4, graph_h() - 8u); }
