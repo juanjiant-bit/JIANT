@@ -24,10 +24,11 @@ export const PALETTES = {
   ear: ["#08080a", "#1f3cff", "#ff3d2e", "#17b26a", "#ff8fd8", "#5cc8ff", "#ffd21a", "#f2ecdc"],   // JIANT EAR, overprint
   heat: ["#000000", "#1c0638", "#5a0f6e", "#a8205a", "#e0482c", "#f79a1e", "#ffe066", "#ffffff"],   // thermal: black to white through the iron glow
 };
-const SCENES = [["forest", "forest"], ["night", "night"], ["forest", "moss"], ["forest", "bone"], ["night", "ink"], ["forest", "heat"], ["night", "heat"], ["cave", "heat"], ["corridor", "bone"], ["corridor", "ink"], ["cave", "moss"], ["cave", "forest"], ["lines", "night"], ["lines", "ink"], ["cloud", "scan"], ["cloud", "heat"], ["micro", "field"], ["micro", "cyan"], ["trails", "heat"], ["trails", "ink"], ["block", "ink"], ["block", "cyan"], ["radar", "byte"], ["tunnel", "byte"], ["tunnel", "bytev"], ["life", "byte"], ["life", "bytev"], ["scope", "byte"], ["orbit", "bytev"], ["orbit", "byte"], ["fecho", "byte"], ["fecho", "heat"], ["fpoints", "scan"], ["fpoints", "bytev"], ["fcut", "bone"], ["fcut", "byte"], ["fslit", "heat"], ["fslit", "ink"], ["oballs", "ear"], ["oframes", "ear"], ["obars", "ear"], ["owaves", "ear"], ["oworm", "ear"], ["odiscs", "ear"], ["odots", "ear"], ["shud", "ear"], ["schroma", "ear"], ["sglyph", "ear"], ["ssprinkle", "ear"], ["sburst", "ear"], ["sdna", "heat"], ["sspectrum", "ear"], ["sglow", "ear"], ["sconfetti", "ear"], ["sspeck", "ear"], ["sfield", "ear"]];
+const SCENES = [["forest", "forest"], ["night", "night"], ["forest", "moss"], ["forest", "bone"], ["night", "ink"], ["forest", "heat"], ["night", "heat"], ["cave", "heat"], ["corridor", "bone"], ["corridor", "ink"], ["cave", "moss"], ["cave", "forest"], ["lines", "night"], ["lines", "ink"], ["cloud", "scan"], ["cloud", "heat"], ["micro", "field"], ["micro", "cyan"], ["trails", "heat"], ["trails", "ink"], ["block", "ink"], ["block", "cyan"], ["radar", "byte"], ["tunnel", "byte"], ["tunnel", "bytev"], ["life", "byte"], ["life", "bytev"], ["scope", "byte"], ["orbit", "bytev"], ["orbit", "byte"], ["fecho", "byte"], ["fecho", "heat"], ["fpoints", "scan"], ["fpoints", "bytev"], ["fcut", "bone"], ["fcut", "byte"], ["fslit", "heat"], ["fslit", "ink"], ["oballs", "ear"], ["oframes", "ear"], ["obars", "ear"], ["owaves", "ear"], ["oworm", "ear"], ["odiscs", "ear"], ["odots", "ear"], ["shud", "ear"], ["schroma", "ear"], ["sglyph", "ear"], ["ssprinkle", "ear"], ["sburst", "ear"], ["sdna", "heat"], ["sspectrum", "ear"], ["sglow", "ear"], ["sconfetti", "ear"], ["sspeck", "ear"], ["sfield", "ear"], ["slife", "ear"], ["slifec", "ear"]];
 export { SCENES };
 import { OVERPRINT, drawOverprint } from "./overprint.js";
 import { SPECIMEN, drawSpecimen } from "./specimen.js";
+import { LIFE, drawLife } from "./life.js";
 export { OVERPRINT };
 export const FW_SCENES = ["fecho", "fpoints", "fcut", "fslit"];   // made of the firmware's own screen
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - 0.5);
@@ -130,6 +131,7 @@ export class Eyes {
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000) || 0.016; this.last = now; this.t += dt;
     if (OVERPRINT.includes(this.scene)) return drawOverprint(this, dt);
     if (SPECIMEN.includes(this.scene)) return drawSpecimen(this, dt);
+    if (LIFE.includes(this.scene)) return drawLife(this, dt);
     this.step(dt);
     this.bob = Math.sin(this.t * 0.45) * 3 + Math.sin(this.t * 0.17) * 2;   // the eye breathing: near things move more
     const g = this.g, lvl = Math.max(...this.lv), night = this.scene === "night", n = this.P.length;
