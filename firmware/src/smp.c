@@ -283,6 +283,10 @@ static volatile uint8_t smp_live_want, smp_live_hold, smp_live_src;   /* src: 0 
  * granulating the ring this block (grain_block sets the next block's, each core its own) */
 static int32_t smp_mst[2][CTL], smp_self[2][CTL];
 static uint8_t smp_gm, smp_gm_next[2];
+/* (beta17) REC SRC T1..T6 / THIS: the part recorded alone, the same way (its dry, LEVEL and PAN in, before the buses),
+ * into smp_rtrk; smp_rp_want its number + 1 while the recorder waits or records (smp_rec.c), smp_rp this block's */
+static int32_t smp_rtrk[2][CTL];
+static uint8_t smp_rp, smp_rp_want;
 static uint16_t smp_gm_fbt, smp_gm_fbn[2];              /* FEEDBACK: each echo's level over the one before, Q12 (the
                                                          * most of the parts on the ring; the next block's, each core) */
 /* the loop calibrated (smp_rec.c smp_tap): a cloud is far quieter than what it reads, by as much as its grains cancel
@@ -309,11 +313,18 @@ static __attribute__((noinline)) void smp_gm_post(uint32_t ti, uint32_t c, const
 {
     uint32_t i;
     int32_t *d = (smp_gm >> ti) & 1u ? smp_self[c & 1u] : smp_mst[c & 1u];
-    for (i = 0; i < n; i++)
-        d[i] += (ol[i] + or_[i] - pre[i]) >> 1;
+    if (smp_gm)
+        for (i = 0; i < n; i++)
+            d[i] += (ol[i] + or_[i] - pre[i]) >> 1;
+    if (smp_rp == ti + 1u)
+        for (i = 0; i < n; i++)
+            smp_rtrk[c & 1u][i] += (ol[i] + or_[i] - pre[i]) >> 1;
 }
 static void smp_gm_begin(void)                          /* (fx.c mix_block, a block's start) */
 {
+    smp_rp = smp_rp_want;
+    if (smp_rp)
+        memset(smp_rtrk, 0, sizeof smp_rtrk);
     smp_gm = smp_gm_next[0] | smp_gm_next[1];
     smp_gm_next[0] = smp_gm_next[1] = 0;
     smp_gm_fbt = smp_gm_fbn[0] > smp_gm_fbn[1] ? smp_gm_fbn[0] : smp_gm_fbn[1];

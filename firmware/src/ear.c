@@ -30,7 +30,9 @@ static uint32_t ear_nx(const engine_t *e) { return !e->xd ? 0u : e->nx ? e->nx :
 enum { DO_NONE, DO_REC, DO_SAVE, DO_RESET, DO_CHOP };
 static uint8_t ear_go;              /* OCT+ on a REC page: its DO done (ui_input.c; smp_bank.c smp_poll) */
 static const char *const N_EAR_ONOFF[] = {"OFF", "ON", 0};
-static const char *const N_REC_SRC[] = {"IN", "MAIN", "IN+MAIN", 0};
+static const char *const N_REC_SRC[] = {"IN", "MAIN", "IN+MAIN", "T1", "T2", "T3", "T4", "T5", "T6", "THIS", 0};   /* ((beta17)
+                                                         * T1..T6 a track alone, THIS the track that records: EXT's
+                                                         * input as it processes it) */
 static const char *const N_REC_BARS[] = {"1 BEAT", "2 BEAT", "1 BAR", "2 BAR", "4 BAR", "8 BAR", 0};
 static const char *const N_REC_RATE[] = {"44K 8B", "22K 8B", "11K 8B", "44K 4B", "22K 4B", "11K 4B", 0};   /* (smp_rec.c: 8-bit mu-law, 4-bit ADPCM twice as long) */
 static const char *const N_REC_DO[] = {"-", "REC", "SAVE", "RESET", "CHOP", 0};
@@ -39,7 +41,7 @@ static const char *const N_EAR_SLOT[] = {"1", "2", "3", "4", "5", "6", "7", "8",
 /* (an EDIT 5 knob an engine leaves empty: no card, the slot as every part holds it: 127, P_XPR's none, DRIFT's 0 %) */
 #define EAR_X_NONE {"-", F_PCTINV, 0, 127, 127, 0}
 #define EAR_REC_PAGE \
-    {"SRC", F_ENUM, 0, 2, 1, N_REC_SRC}, {"BARS", F_ENUM, 0, 5, 2, N_REC_BARS}, \
+    {"SRC", F_ENUM, 0, 9, 1, N_REC_SRC}, {"BARS", F_ENUM, 0, 5, 2, N_REC_BARS}, \
     {"RATE", F_ENUM, 0, 5, 1, N_REC_RATE}, {"DO", F_ENUM, 0, 4, 0, N_REC_DO}
 
 /* an extra's value on t, in its range (a value stored by another engine, or JIANT FM's 127: clamped) */

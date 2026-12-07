@@ -2327,7 +2327,8 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
         int32_t pre[CTL], gpre[CTL];
         if (fx_stems)                                   /* (0.7.1) the part's stem: what it adds to the mix */
             stem_pre(pre, ol, or_, n);
-        if (smp_gm)                                     /* (JIANT EAR beta17) GRAIN on MST: the part's share of the ring */
+        if (smp_gm || smp_rp)                           /* (JIANT EAR beta17) GRAIN on MST: the part's share of the ring;
+                                                         * REC of a track alone */
             stem_pre(gpre, ol, or_, n);
         if ((duck_g0 < 32767 || duck_g1 < 32767) && ENGINES[t->engine] != &ENG_DRUM)   /* DUCK: the kick's */
             lq = duck_ramp(l0 >> 8, mp_lvl[ti] >> 8, &dl);
@@ -2375,7 +2376,7 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
             FM1_OPAQUE(f);
             f(ti, b, ol, or_, n, lq0, dl, syn_spr[ti]);
         }
-        if (smp_gm) {                                   /* (smp.c smp_gm_post: through a register, out of the RAM code) */
+        if (smp_gm || smp_rp) {                         /* (smp.c smp_gm_post: through a register, out of the RAM code) */
             void (*f)(uint32_t, uint32_t, const int32_t *, const int32_t *, const int32_t *, uint32_t) = smp_gm_post;
             FM1_OPAQUE(f);
             f(ti, c1, gpre, ol, or_, n);

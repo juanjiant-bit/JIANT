@@ -1199,6 +1199,61 @@ static void test_mst(void)
     check(what, hf1 > hf0 * 1.2);
 }
 
+/* (beta17) REC SRC T1..T6 / THIS: a track alone into a slot */
+static uint32_t rtrk_take(uint32_t src, uint32_t trkn, int other, int input, uint32_t *pk)
+{
+    static int32_t o[2 * CTL];
+    uint32_t b, h;
+    smp_rec_arm(4, src, 1, 1, trkn);                    /* (2 beats, 22K 8B, into slot 5) */
+    for (b = 0; b < 2u * FS / CTL && srec.st != RQ_DONE; b++) {
+        if (b == 0) {
+            trk_note_on(&trk[0], 60, 110);
+            if (other)
+                trk_note_on(&trk[2], 48, 127);
+        }
+        input_block(input);
+        mix_block(o, CTL);
+        smp_tap(o, CTL);
+    }
+    smp_rec_take();
+    h = slot_sum(4);
+    {
+        srd_t r = {0};
+        uint32_t i;
+        *pk = 0;
+        for (i = 0; i < smp[4].fr; i++) { int32_t v = abs(srd_at(&r, &smp[4], i)); if ((uint32_t)v > *pk) *pk = (uint32_t)v; }
+    }
+    silence();
+    return h;
+}
+static void test_rec_trk(void)
+{
+    uint32_t h1, h2, p1, p2, p3, p4, p5;
+    char what[160];
+    tracks_init(); smp_init(); song.g[G_BPM] = 120;
+    preset(&trk[0], ENGI_SAMPLE, 1); trk[0].p[P_E0] = 10;   /* (LEAD) */
+    preset(&trk[2], ENGI_SAMPLE, 1); trk[2].p[P_E0] = 11;   /* (BASS) */
+    h1 = rtrk_take(RS_T1, 5, 0, 0, &p1);
+    smp_free(4);
+    h2 = rtrk_take(RS_T1, 5, 1, 0, &p2);
+    smp_free(4);
+    rtrk_take(RS_T1 + 3u, 5, 1, 0, &p3);               /* (T4: nothing on it) */
+    smp_free(4);
+    snprintf(what, sizeof what, "rec: SRC T1, the track alone: the same take with another track playing (peak %u, %u); T4 empty (%u)", p1, p2, p3);
+    check(what, p1 > 1000 && h1 == h2 && p3 < 64);
+    tracks_init(); smp_init(); song.g[G_BPM] = 120;
+    preset(&trk[0], ENGI_INPUT, 0);                     /* EXT THRU: the input as the track makes it */
+    preset(&trk[2], ENGI_SAMPLE, 1); trk[2].p[P_E0] = 11;
+    rtrk_take(RS_THIS, 0, 1, 1, &p4);
+    smp_free(4);
+    trk[0].p[P_LEVEL] = 0;                              /* (its LEVEL down: the take too, what it gives the mix) */
+    rtrk_take(RS_THIS, 0, 1, 1, &p5);
+    smp_free(4);
+    snprintf(what, sizeof what, "rec: SRC THIS on EXT: its input as processed (peak %u), LEVEL 0 nothing (%u)", p4, p5);
+    check(what, p4 > 1000 && p5 < 64);
+    check("rec: no track followed once the take is in", smp_rp_want == 0u);
+}
+
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : 0;
@@ -1218,6 +1273,7 @@ int main(int argc, char **argv)
     test_ebank();
     test_chop();
     test_mst();
+    test_rec_trk();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));
     printf("ear: %s\n", bad ? "FAILED" : "all ok");

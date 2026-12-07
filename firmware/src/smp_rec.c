@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (JIANT EAR) smp.c's recorder (after seq.c: the tempo, the transport's clock; audio.c calls smp_tap) */
 /* ---------------------------------------------------------------------------------------- the recorder --- */
-enum { RS_IN, RS_MST, RS_BOTH };                        /* SRC */
+enum { RS_IN, RS_MST, RS_BOTH, RS_T1, RS_THIS = RS_T1 + 6, RS_N };   /* SRC ((beta17) T1..T6, THIS: a track alone) */
 enum { RQ_OFF, RQ_WAIT, RQ_REC, RQ_DONE };              /* the recorder's state */
 static struct {
     volatile uint8_t st;
@@ -44,7 +44,9 @@ static void smp_tap(const int32_t *out, uint32_t n)
     }
     smp_live_want = 0;
     smp_live_src = 0;
-    smp_live_hold = 0;                                  /* (beta17: each block, as want; it never let go before, the
+    smp_live_hold = 0;
+    if (srec.st == RQ_OFF || srec.st == RQ_DONE)       /* (a track's take over or called off: no part followed) */
+        smp_rp_want = 0;                                  /* (beta17: each block, as want; it never let go before, the
                                                          * ring held from the first FREEZE on) */
     if (srec.st == RQ_WAIT) {                           /* the next bar's first block (stopped: at once) */
         if (song.playing && !(clk_pos != CLK_START && (clk_step & 15u) == 0u && clk_pos < n))
@@ -54,7 +56,8 @@ static void smp_tap(const int32_t *out, uint32_t n)
     if (srec.st != RQ_REC)
         return;
     for (i = 0; i < n && srec.e.n < srec.want; i++) {
-        int32_t x = srec.src == RS_MST ? (out[2u * i] + out[2u * i + 1u]) >> 1 : uin_on ? (uin_l[i] + uin_r[i]) >> 1 : 0;
+        int32_t x = srec.src >= RS_T1 ? smp_rtrk[0][i] + smp_rtrk[1][i]
+                  : srec.src == RS_MST ? (out[2u * i] + out[2u * i + 1u]) >> 1 : uin_on ? (uin_l[i] + uin_r[i]) >> 1 : 0;
         if (srec.src == RS_BOTH)
             x = (x + ((out[2u * i] + out[2u * i + 1u]) >> 1)) >> 1;
         srec.acc += x;
@@ -67,8 +70,10 @@ static void smp_tap(const int32_t *out, uint32_t n)
             srec.ph = 0;
         }
     }
-    if (srec.e.n >= srec.want)
+    if (srec.e.n >= srec.want) {
         srec.st = RQ_DONE;
+        smp_rp_want = 0;
+    }
 }
 
 /* arm: slot k, from src, bars of the tempo (0 a beat .. 5 8 bars), at rate (the REC page's RATE: 0..2 44K 22K 11K in
@@ -93,7 +98,9 @@ static void smp_rec_arm(uint32_t k, uint32_t src, uint32_t bars, uint32_t rate, 
     if (want > cap) want = cap;
     if (want > SMP_MAXFR) want = SMP_MAXFR;
     srec.slot = (uint8_t)k;
-    srec.src = (uint8_t)(src % 3u);
+    srec.src = (uint8_t)(src % RS_N);
+    if (srec.src == RS_THIS)                            /* (the track that records: EXT, what it makes of its input) */
+        srec.src = (uint8_t)(RS_T1 + trk % 6u);
     srec.sh = (uint8_t)(sh % 3u);
     srec.trk = (uint8_t)trk;
     srec.ph = 0;
@@ -105,6 +112,7 @@ static void smp_rec_arm(uint32_t k, uint32_t src, uint32_t bars, uint32_t rate, 
     srec.e.u = rate % 6u < 3u;
     srec.e.idx = 24;                                    /* (a mid step: a steep start overloads less) */
     srec_pk = 0;
+    smp_rp_want = srec.src >= RS_T1 && want ? (uint8_t)(srec.src - RS_T1 + 1u) : 0u;
     if (want)
         srec.st = RQ_WAIT;
 }

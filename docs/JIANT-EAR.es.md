@@ -1087,3 +1087,15 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - todo al máximo queda acotado;
   - SHIMMER sube el brillo de los ecos (×8).
 - **Costo:** 1 KB de RAM (los buffers de mezcla de cada núcleo). La imagen queda en 562888 B, con 21.4 KB libres.
+
+### 0.25 REC de una pista: T1–T6 y THIS (beta17)
+- **REC > SRC** suma **T1..T6**, que graba una sola pista, y **THIS**, que graba la pista que está grabando.
+  - En EXT, THIS da la entrada como la deja EXT: FREEZE, VOICES, DESTROY. Es el loop de degradación de la propuesta: tocar un slot, procesarlo y grabarlo encima.
+- **Qué se graba:** lo que la pista aporta a la mezcla en seco, con su LEVEL y su PAN, antes de los buses (CHORUS, DELAY, REVERB) y del master.
+  - Usa el mismo antes/después de `mix_part` que GRAIN MST: `smp.c smp_gm_post` → `smp_rtrk`, cada núcleo con su buffer.
+  - La pista queda marcada mientras el grabador espera o graba (`smp_rp_want`) y nada más.
+- **Tests:**
+  - T1 graba exactamente lo mismo, sume o no otra pista;
+  - una pista vacía da silencio;
+  - THIS en EXT graba la entrada procesada, y con LEVEL 0, nada.
+- **Costo:** 512 B de RAM; la imagen queda en 563236 B (20.6 KB libres).
