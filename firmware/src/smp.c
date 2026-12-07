@@ -275,7 +275,78 @@ static void smp_free(uint32_t k)
 /* the live ring: written while something reads it (smp_live_want, set by the engines each block), held (FREEZE) while
  * smp_live_hold is */
 static senc_t slive = {smp_live_buf, 0, SMP_LIVE_BLK, 0, 0, 0};
-static volatile uint8_t smp_live_want, smp_live_hold, smp_live_src;   /* src: 0 IN when it comes, else MST; 1 MST */
+static volatile uint8_t smp_live_want, smp_live_hold, smp_live_src;   /* src: 0 IN when it comes, else MST; 1 MST (each
+                                                         * block: GRAIN's SLOT MST sets it) */
+/* (beta17) GRAIN on LIVE / MST: what the ring takes is the mix of the other parts (their dry, before the buses and the
+ * master: fx.c mix_part, a part's before and after), each core its own, and GRAIN's own parts only through their
+ * FEEDBACK (smp_gm_fb, Q12): a granular delay, its echo as long as FEEDBACK lets it, never on its own. smp_gm: the parts
+ * granulating the ring this block (grain_block sets the next block's, each core its own) */
+static int32_t smp_mst[2][CTL], smp_self[2][CTL];
+static uint8_t smp_gm, smp_gm_next[2];
+/* (beta17) REC SRC T1..T6 / THIS: the part recorded alone, the same way (its dry, LEVEL and PAN in, before the buses),
+ * into smp_rtrk; smp_rp_want its number + 1 while the recorder waits or records (smp_rec.c), smp_rp this block's */
+static int32_t smp_rtrk[2][CTL];
+static uint8_t smp_rp, smp_rp_want;
+static uint16_t smp_gm_fbt, smp_gm_fbn[2];              /* FEEDBACK: each echo's level over the one before, Q12 (the
+                                                         * most of the parts on the ring; the next block's, each core) */
+/* the loop calibrated (smp_rec.c smp_tap): a cloud is far quieter than what it reads, by as much as its grains cancel
+ * (a tone, SPRAY, DETUNE), louder where they add (FREEZE, SPRAY 0): its gain measured, what its grains read from the
+ * ring (eng_grain.c: the energy a grain a frame, smp_gm_re / rc, each core) against what the parts gave back (both
+ * smoothed, ~25 ms; the same moment: no echo's delay between them), and its own sound weighted by FEEDBACK over it, at
+ * most x8 */
+static uint64_t smp_gm_ei, smp_gm_es;
+static uint32_t smp_gm_re[2];                           /* (each x squared >> 10) */
+static uint32_t smp_gm_rc[2];
+static uint32_t smp_gm_w;                               /* the weight, Q12 */
+static uint32_t isqrt64(uint64_t v)
+{
+    uint64_t r = 0, b = (uint64_t)1 << 62;
+    while (b > v) b >>= 2;
+    while (b) {
+        if (v >= r + b) { v -= r + b; r = (r >> 1) + b; } else r >>= 1;
+        b >>= 2;
+    }
+    return (uint32_t)r;
+}
+static __attribute__((noinline)) void smp_gm_post(uint32_t ti, uint32_t c, const int32_t *pre, const int32_t *ol,
+                                                  const int32_t *or_, uint32_t n)
+{
+    uint32_t i;
+    int32_t *d = (smp_gm >> ti) & 1u ? smp_self[c & 1u] : smp_mst[c & 1u];
+    if (smp_gm)
+        for (i = 0; i < n; i++)
+            d[i] += (ol[i] + or_[i] - pre[i]) >> 1;
+    if (smp_rp == ti + 1u)
+        for (i = 0; i < n; i++)
+            smp_rtrk[c & 1u][i] += (ol[i] + or_[i] - pre[i]) >> 1;
+}
+static void smp_gm_begin(void)                          /* (fx.c mix_block, a block's start) */
+{
+    smp_rp = smp_rp_want;
+    if (smp_rp)
+        memset(smp_rtrk, 0, sizeof smp_rtrk);
+    smp_gm = smp_gm_next[0] | smp_gm_next[1];
+    smp_gm_next[0] = smp_gm_next[1] = 0;
+    smp_gm_fbt = smp_gm_fbn[0] > smp_gm_fbn[1] ? smp_gm_fbn[0] : smp_gm_fbn[1];
+    smp_gm_fbn[0] = smp_gm_fbn[1] = 0;
+    smp_gm_re[0] = smp_gm_re[1] = 0;
+    smp_gm_rc[0] = smp_gm_rc[1] = 0;
+    if (!smp_gm || !smp_gm_fbt) {
+        smp_gm_w = 0;
+        smp_gm_ei = smp_gm_es = 0;
+    } else {
+        uint32_t a = isqrt64(smp_gm_ei), b = isqrt64(smp_gm_es), g, w;   /* (the gain's inverse, Q12: nothing back
+                                                         * yet, x8; no 64-bit division on the FM-1) */
+        while (a >= (1u << 19)) { a >>= 1; b >>= 1; }
+        g = b ? (a << 12) / b : 8u << 12;
+        w = (uint32_t)(((uint64_t)g * smp_gm_fbt) >> 12);
+        smp_gm_w = w > (8u << 12) ? 8u << 12 : w;
+    }
+    if (smp_gm) {
+        memset(smp_mst, 0, sizeof smp_mst);
+        memset(smp_self, 0, sizeof smp_self);
+    }
+}
 static int32_t slive_acc;
 static uint8_t slive_ph;
 static uint32_t smp_live_w(void) { return slive.n; }   /* the ring's frames written (where it writes, mod its length) */

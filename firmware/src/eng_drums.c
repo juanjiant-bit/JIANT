@@ -194,19 +194,9 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
     }
     k = ear_tone_k(clamp(p[P_E3], -64, 63) + 64);
     d = ear_x(t, DRUMS_X, 2);
-    if (ct) {   /* CONTRAST: the gain from the hit's level against its loudest, ramped across the block */
-        uint32_t cf = (uint32_t)ev->cf > 65535u ? 65535u : (uint32_t)ev->cf;
-        int32_t r = ev->cm > 0 ? (int32_t)((cf << 15) / (uint32_t)ev->cm) : 32768, gq;
-        r = r > 32768 ? 32768 : r;
-        if (ct > 0)                                     /* (63: the level cubed, the quiet parts gone) */
-            gq = (r * (32768 - ct * (32768 - r) / 63)) >> 15;
-        else {                                          /* (-64: up to x 8, never over the hit's loudest) */
-            gq = 32768 + -ct * (32768 - r) * 7 / 64;
-            if (r > 4096 && gq > (int32_t)(0x40000000u / (uint32_t)r))
-                gq = (int32_t)(0x40000000u / (uint32_t)r);
-        }
-        cgd = ((gq >> 3) - cg) / (int32_t)n;
-    } else
+    if (ct)     /* CONTRAST: the gain from the hit's level against its loudest, ramped across the block (ear.c) */
+        cgd = ear_ct_step(ev, ct, cg, n);
+    else
         cg = 4096;
     if (blend == DB_SPEC) {   /* SPEC: each band's share of B, the lows first */
         uint32_t b;
@@ -267,14 +257,8 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
             ev->gp[0][1] += it;
             x = xt + (((x - xt) * (int32_t)ev->age * 74) >> 15);   /* (74: 32768 / 441) */
         }
-        if (ct) {                                       /* CONTRAST: the level followed (fast up, ~12 ms down) */
-            int32_t a = x < 0 ? -x : x;
-            ev->cf += (a - ev->cf) >> (a > ev->cf ? 2 : 9);
-            if (ev->cf > ev->cm)
-                ev->cm = ev->cf;
-            x = (x * cg) >> 12;
-            cg += cgd;
-        }
+        if (ct)                                         /* CONTRAST: the level followed (fast up, ~12 ms down) */
+            x = ear_ct(ev, x, &cg, cgd);
         if (ev->age < 0xFFFFu)
             ev->age++;
         if (tr)                                         /* TRANS: the transient over the body, or under it */

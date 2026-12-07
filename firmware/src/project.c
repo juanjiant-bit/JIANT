@@ -1498,6 +1498,7 @@ static void sound_put(project_t *p, uint32_t k)
     for (i = 0; i < P_COUNT; i++)
         if (!param_kept(i))
             t->p[i] = (int16_t)param_fit(param_desc_of(e, i), s->p[i]);
+    ear_fit_x(t, ENGINES[e]);                                    /* (JIANT EAR beta17) */
     fm1_irq_on();
     if (t == TSEL)
         sync_reload = 1;
@@ -1596,6 +1597,7 @@ static int project_restore_runtime(const project_t *input)
             const param_desc_t *d = param_desc_of(e, i);
             t->p[i] = (int16_t)param_fit(d, s->p[i]);
         }
+        ear_fit_x(t, ENGINES[e]);                                /* (JIANT EAR beta17) */
         if (!FELUCCA_FM4) {   /* (0.6.92) HUMAN is one amount (P_HVEL): a project of 0.6.87 .. 0.6.91 with VEL, TIME and
                                * GATE apart keeps the largest of them (not DIGITAL's operator slots, FELUCCA_FM4) */
             int16_t m = t->p[P_HVEL];

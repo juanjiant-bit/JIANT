@@ -1063,3 +1063,59 @@ Tres verbos ordenan el firmware: **escuchar** (REC por USB, resample), **cortar*
 - `op 7 CHOP (slot)` hace CHOP desde Studio y devuelve los cortes hechos y el primer slot del kit (rc 6: sin golpes; rc 2: sin lugar).
 - `smp_test.mjs` prueba los dos: lee un slot subido y uno de fábrica, rechaza pedidos fuera de rango y corta el LOOP de VIVO en 3 golpes.
 - Costo: unos 180 B de imagen (quedan 6.6 KB).
+
+### 0.23 Lugar en la flash: los ruidos en ADPCM (beta17)
+CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruido tapa el error de ADPCM y el ataque se mantiene; KICK, SNARE y RIM siguen en µ-law porque sus transitorios lo piden.
+- Los samples de fábrica bajan de unos 190 KB a 176 KB (9 slots µ-law y 39 ADPCM; peor error −31.5 dBFS).
+- La imagen pasa de 577704 B a 563508 B: quedan **20.8 KB libres** (antes 6.6 KB), lugar para lo que sigue en los motores.
+
+### 0.24 GRAIN sobre la mezcla: MST, FEEDBACK y SHIMMER (beta17)
+- **SLOT MST** (después de LIVE): GRAIN granula la mezcla siempre. LIVE toma la entrada USB si trae audio, y si no, la mezcla.
+- **El ring de LIVE y MST** toma el seco de las *otras* pistas, antes de los buses y del master. Para separarlas se usa el mismo truco de antes/después de cada pista que usan los stems (`fx.c mix_part` → `smp.c smp_gm_post`). La pista de GRAIN no se escucha a sí misma: entra solo por FEEDBACK. Así es un delay granular de verdad: sin FEEDBACK hay un solo eco.
+- **FEEDBACK** (EDIT 5, que ahora se llama OSC FB; usa P_LN7) da el nivel de cada eco respecto del anterior. 100% equivale a 0.98.
+  - Una nube suena mucho más baja que lo que lee, cuando sus granos se cancelan (material tonal, SPRAY, DETUNE). Por eso el loop se calibra solo.
+  - GRAIN mide la energía que leen sus granos del ring y la compara con la que devuelve la pista, en el mismo momento y sin el retardo del eco. Su sonido vuelve pesado por FEEDBACK dividido esa ganancia, hasta ×8.
+  - El ring satura de forma suave.
+  - Resultado: al 79% los ecos se apagan en unos segundos, al 100% se sostienen, y nunca se dispara.
+- **SHIMMER** (usa P_DRIFT) es la probabilidad de que un grano suene una octava arriba. Con FEEDBACK, cada eco sube otra vez.
+- FEEDBACK y SHIMMER guardan 127 = 0% (F_PCTINV), igual que cualquier pista: un proyecto viejo suena igual.
+- **Presets nuevos:** ECHOES (delay granular) y HALO (más largo, con SHIMMER).
+- **Arreglo:** FREEZE sobre LIVE (`smp_live_hold`) nunca se soltaba. Desde el primer FREEZE, el ring quedaba congelado hasta apagar el equipo. Ahora se suelta en cada bloque, igual que `want`.
+- **Tests (`ear_test`):**
+  - granula la mezcla y sin FEEDBACK no deja cola;
+  - con FEEDBACK los ecos siguen;
+  - todo al máximo queda acotado;
+  - SHIMMER sube el brillo de los ecos (×8).
+- **Costo:** 1 KB de RAM (los buffers de mezcla de cada núcleo). La imagen queda en 562888 B, con 21.4 KB libres.
+
+### 0.25 REC de una pista: T1–T6 y THIS (beta17)
+- **REC > SRC** suma **T1..T6**, que graba una sola pista, y **THIS**, que graba la pista que está grabando.
+  - En EXT, THIS da la entrada como la deja EXT: FREEZE, VOICES, DESTROY. Es el loop de degradación de la propuesta: tocar un slot, procesarlo y grabarlo encima.
+- **Qué se graba:** lo que la pista aporta a la mezcla en seco, con su LEVEL y su PAN, antes de los buses (CHORUS, DELAY, REVERB) y del master.
+  - Usa el mismo antes/después de `mix_part` que GRAIN MST: `smp.c smp_gm_post` → `smp_rtrk`, cada núcleo con su buffer.
+  - La pista queda marcada mientras el grabador espera o graba (`smp_rp_want`) y nada más.
+- **Tests:**
+  - T1 graba exactamente lo mismo, sume o no otra pista;
+  - una pista vacía da silencio;
+  - THIS en EXT graba la entrada procesada, y con LEVEL 0, nada.
+- **Costo:** 512 B de RAM; la imagen queda en 563236 B (20.6 KB libres).
+
+### 0.26 SHAPE en SAMPLER: STRETCH, SHIFT y CONTRAST (beta17)
+- EDIT 5 de SAMPLER pasa a llamarse **SHAPE** y suma tres perillas a XFADE, en los lugares que estaban vacíos:
+  - **STRETCH** (P_DXIMG): ×4 más largo en 63, ×4 más corto en −64.
+  - **SHIFT** (P_LN7): ±24 semitonos.
+  - **CONTRAST** (P_DRIFT): igual que en DRUM-S.
+- **Cómo:** lo mismo que SHAPE de DRUM-S.
+  - Los primeros 10 ms suenan como se grabaron. Después, dos granos de 46 ms a medio grano de distancia, con triangulares que suman 1. Son más largos que los de DRUM-S porque mover la altura de un tono lo pide.
+  - El tiempo avanza a la velocidad de la tecla dividida por STRETCH, y cada grano lee a la velocidad de la tecla por SHIFT.
+  - En LOOP, el grano da la vuelta junto con el loop. Mientras hay granos, XFADE no actúa; los granos ya suavizan.
+  - REV y PING suenan como antes.
+- **CONTRAST** quedó en `ear.c` (`ear_ct_step`, `ear_ct`), compartido con DRUM-S sin cambiarle el sonido; su test da igual.
+- **Proyectos viejos:** tenían 127 en esos lugares, el valor de "sin perilla". `ear_fit_x` (al cargar un proyecto, `project.c`) pasa al valor por defecto cualquier 127 en un lugar extra cuya perilla no llega a 127. Así suenan igual. También corrige un caso parecido de antes: un PLAY de GRAIN guardado antes de que existiera.
+- **Presets nuevos:** SLOWPAD (PAD ×4 más largo) y OCTKEYS (una octava arriba, CONTRAST 40).
+- **Tests (con una senoidal de 440 Hz que decae):**
+  - STRETCH ×3.9 más largo y ×4 más corto, con la altura igual;
+  - SHIFT ±12 dobla o divide la altura con la misma duración;
+  - CONTRAST: la cola baja de ×0.14 a ×0.005 y sube a ×0.8;
+  - un proyecto viejo vuelve a 0.
+- **Imagen:** 564132 B (19.7 KB libres).

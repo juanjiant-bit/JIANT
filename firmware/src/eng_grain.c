@@ -13,7 +13,12 @@
  *
  * EDIT 1 CLOUD   SLOT, POS, SIZE, DENSITY         EDIT 2 SPRAY  SPRAY, SPREAD, DETUNE, REVERSE
  * EDIT 3 TRAVEL  TRAVEL, SPEED, REGION, WINDOW    EDIT 4 REC    SRC, BARS, RATE, DO
- * EDIT 5 OSC     PLAY, FORMANT
+ * EDIT 5 OSC FB  PLAY, FORMANT, FEEDBACK, SHIMMER
+ *
+ * (beta17) SLOT MST: the ring takes the mix always (LIVE: the USB input when it brings audio). On LIVE and MST the ring
+ * takes the other parts alone (their dry, before the buses and the master: smp.c smp_gm_post), GRAIN's own sound only
+ * through FEEDBACK: a granular delay, its echoes as many as FEEDBACK gives (0 %: none). SHIMMER: the odds of a grain an
+ * octave up; with FEEDBACK each echo higher again, a shimmer as a reverb's. (On a slot FEEDBACK does nothing.)
  *
  * PLAY OSC (docs/JIANT-EAR.es.md 0.7): the cloud becomes an oscillator. A grain starts on every period of the key's
  * pitch (a phase, exact: no rounding to a sample), at the voice's place, SIZE 1 .. 6 periods long (1: a pulse with gaps,
@@ -35,10 +40,16 @@ static const param_desc_t GRAIN_X[12] = {
     EAR_REC_PAGE,
     {"PLAY", F_ENUM, 0, 1, GP_CLOUD, N_GR_PLAY},
     {"FORMANT", F_SEMI, -24, 24, 0, 0},
-    EAR_X_NONE, EAR_X_NONE,
+    {"FEEDBACK", F_PCTINV, 0, 127, 127, 0},             /* (beta17; P_LN7, P_DRIFT: 127 stored = 0 %, as a part holds
+                                                         * them: an old project's GRAIN as it was) */
+    {"SHIMMER", F_PCTINV, 0, 127, 127, 0},
 };
 #define GX_PLAY 8u
 #define GX_FORM 9u
+#define GX_FB 10u
+#define GX_SHIM 11u
+#define GR_MST 17u                                      /* SLOT MST: the ring, always the mix (LIVE: the input first) */
+static uint32_t gr_amt(const track_t *t, uint32_t k) { return 127u - (uint32_t)ear_x(t, GRAIN_X, k); }   /* (0 .. 127) */
 
 static const preset_t GRAIN_PRESETS[] = {
     {.name = "CLOUD", .e = {9, 30, 70, 80, 30, 90, 10, 0}, .env = {60, 64, 127, 80}, FX(0, 30, 20, 70), .mono = TAG(PAD),
@@ -62,6 +73,11 @@ static const preset_t GRAIN_PRESETS[] = {
      MODS(P_LN1, GT_PING, P_LN2, 12, P_LN3, 100, P_MORPH, GP_OSC)},
     {.name = "VOXSYN", .e = {9, 60, 10, 80, 10, 20, 0, 0}, .env = {6, 64, 127, 30}, FX(0, 10, 10, 30), .mono = 1 | TAG(LEAD),
      MODS(P_LN1, GT_FREEZE, P_MORPH, GP_OSC, P_DXIMG, 5)},
+    /* (beta17) on the mix (SLOT MST): a granular delay, FEEDBACK its echoes; HALO with SHIMMER, each echo higher */
+    {.name = "ECHOES", .e = {17, 40, 50, 70, 30, 90, 0, 0}, .env = {20, 64, 127, 60}, FX(0, 20, 20, 50), .mono = TAG(FX),
+     MODS(P_LN1, GT_FWD, P_LN2, 0, P_LN7, 127 - 80)},
+    {.name = "HALO", .e = {17, 20, 85, 90, 40, 127, 0, 0}, .env = {40, 64, 127, 90}, FX(0, 30, 30, 70), .mono = TAG(FX),
+     MODS(P_LN1, GT_FWD, P_LN2, 0, P_LN7, 127 - 90, P_DRIFT, 127 - 70)},
 };
 
 #define GR_N 6u                                         /* grains a voice (more asked: DENSITY waits for one to end) */
@@ -79,12 +95,13 @@ static grain_t ear_gr[NTRK][GR_NV][GR_N];
 #define GRS(T_, V_) (ear_gr[(uint32_t)((T_) - trk) % NTRK][GR_VI(T_, V_) % GR_NV])
 static uint32_t gr_live_w[2];                           /* the ring's write count this block (each core) */
 
-static uint32_t grain_slot(const track_t *t) { return (uint32_t)clamp(t->p[P_E0], 0, 16); }
+static uint32_t grain_slot(const track_t *t) { return (uint32_t)clamp(t->p[P_E0], 0, GR_MST); }
+static const smp_t *gr_smp(uint32_t sl) { return smp_get(sl < SMP_LIVE ? sl : SMP_LIVE); }
 static void grain_note_on(struct track *t, voice_t *v)
 {
     ear_v_t *ev = EV(t, v);
     grain_t *g = GRS(t, v);
-    const smp_t *s = smp_get(grain_slot(t));
+    const smp_t *s = gr_smp(grain_slot(t));
     uint32_t k;
     memset(ev, 0, sizeof *ev);
     if (GR_VI(t, v) >= GR_NV) {                         /* (never: a voice past GRAIN's four has no grains) */
@@ -120,10 +137,11 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
     grain_t *gs = GRS(t, v);
     const int16_t *p = t->p;
     uint32_t sl = ev->slot[0], ti = (uint32_t)(t - trk) % NTRK, i, k, off = ear_off();
-    const smp_t *s = smp_get(sl);
-    uint32_t fr, F, base, travel, len, every, win, osc = (uint32_t)ear_x(t, GRAIN_X, GX_PLAY) == GP_OSC, oinc = m->inc;
+    const smp_t *s = gr_smp(sl);
+    uint32_t shim = gr_amt(t, GX_SHIM), fr, F, base, travel, len, every, win, osc = (uint32_t)ear_x(t, GRAIN_X, GX_PLAY) == GP_OSC, oinc = m->inc;
     int32_t spray, spread, det, rev, gain;
-    int live = sl == SMP_LIVE;
+    int live = sl >= SMP_LIVE;
+    uint32_t re = 0, rc = 0;
     if (GR_VI(t, v) >= GR_NV) {
         ev->done = 1;
         return;
@@ -198,6 +216,8 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
     }
     if (live) {
         smp_live_want = 1;
+        if (sl == GR_MST)
+            smp_live_src = 1;
         if (travel == GT_FREEZE)
             smp_live_hold = 1;
     }
@@ -248,6 +268,9 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
                 if (det > 96 && (r & 3u) == 0u)
                     iv <<= 1;
             }
+            if (shim && (ear_rand(ti) >> 25) < shim)   /* SHIMMER: grains an octave up, at its odds (on LIVE / MST with
+                                                         * FEEDBACK: up again each time round, a cascade) */
+                iv <<= 1;
             if (iv > (8u << 16)) iv = 8u << 16;
             g->inc = (rev && (uint32_t)((r >> 20) & 127u) < (uint32_t)rev) ? -(int32_t)iv : (int32_t)iv;
             g->pos = pos;
@@ -267,6 +290,10 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
             if (!gg->on)
                 continue;
             x = srd_lerp(&gg->r, s, gg->pos, 1);
+            if (live) {                                 /* (what it reads: smp.c's loop calibration) */
+                re += (uint32_t)(x * x) >> 10;
+                rc++;
+            }
             x = mulq15(x, gr_win(win, gg->age, gg->len));
             q = gg->pos + (uint32_t)gg->inc;
             if (gg->inc > 0 && q >= F) q -= F;
@@ -282,9 +309,23 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
         }
         out[i] += acc;
     }
+    if (rc) {
+        uint32_t c = MC_CPU() & 1u;
+        smp_gm_re[c] += re;
+        smp_gm_rc[c] += rc;
+    }
 }
 static void grain_block(struct track *t)
 {
+    uint32_t ti = (uint32_t)(t - trk) % NTRK;
+    if (grain_slot(t) >= SMP_LIVE) {                    /* (beta17) on the ring: out of what it takes but through
+                                                         * FEEDBACK (smp.c smp_gm_post), from the next block */
+        smp_gm_next[MC_CPU() & 1u] |= (uint8_t)(1u << ti);
+        uint32_t fb = gr_amt(t, GX_FB) * 4014u / 127u, c = MC_CPU() & 1u;   /* (Q12: each echo against the one
+                                                         * before, 100 % 0.98; smp.c calibrates the loop) */
+        if (fb > smp_gm_fbn[c])
+            smp_gm_fbn[c] = (uint16_t)fb;
+    }
     gr_live_w[MC_CPU() & 1u] = smp_live_w() % smp[SMP_LIVE].fr;
     if (clamp(t->p[P_E5], 0, 127))
         ear_sides();
@@ -292,9 +333,9 @@ static void grain_block(struct track *t)
 
 static const engine_t ENG_GRAIN = {
     .name = "GRAIN",
-    .page_title = {"CLOUD", "SPRAY", "TRAVEL", "REC", "OSC"},
+    .page_title = {"CLOUD", "SPRAY", "TRAVEL", "REC", "OSC FB"},
     .edit = {
-        {"SLOT", F_ENUM, 0, 16, 9, N_EAR_SLOT},
+        {"SLOT", F_ENUM, 0, GR_MST, 9, N_EAR_SLOT},
         {"POS", F_PCT, 0, 127, 0, 0},
         {"SIZE", F_PCT, 0, 127, 64, 0},
         {"DENSITY", F_PCT, 0, 127, 80, 0},

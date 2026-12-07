@@ -16,7 +16,7 @@ static const param_desc_t EXT_X[8] = {
     {"DELAY", F_PCT, 0, 127, 0, 0},
     {"KEYS", F_ENUM, 0, 1, 0, N_EXT_KEYS},
     {"TARGET", F_ENUM, 0, 15, 15, N_EAR_SLOT},
-    {"SRC", F_ENUM, 0, 2, 0, N_REC_SRC}, {"BARS", F_ENUM, 0, 5, 2, N_REC_BARS},
+    {"SRC", F_ENUM, 0, 9, 0, N_REC_SRC}, {"BARS", F_ENUM, 0, 5, 2, N_REC_BARS},
     {"RATE", F_ENUM, 0, 5, 1, N_REC_RATE}, {"DO", F_ENUM, 0, 3, 0, N_REC_DO},
 };
 
@@ -97,7 +97,6 @@ static void ext_block(struct track *t)
     ext_w[MC_CPU() & 1u] = smp_live_w();
     if (on || clamp(t->p[P_E2], 0, 1)) {
         smp_live_want = 1;
-        smp_live_src = 0;
         if (clamp(t->p[P_E2], 0, 1))
             smp_live_hold = 1;
     }

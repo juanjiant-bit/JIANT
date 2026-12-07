@@ -289,10 +289,12 @@ static void test_codec(void)
             ok &= smp[k].fr > 0 && smp[k].fr % SMP_BLK == 0 && smp[k].fr <= SMP_MAXFR && smp[k].sh < 3 &&
                   (smp[k].fmt == SMP_ULAW || smp[k].d[2] <= 88);
         check("slots: sixteen factory samples, whole blocks, < 65536 frames", ok);
-        for (ok = 1, k = 0; k < EAR_NFACT; k++)      /* (TOM, PERC: ADPCM, for the room) */
-            if (k % SMP_N < 5u || k % SMP_N == 6u)
+        for (ok = 1, k = 0; k < EAR_NFACT; k++)      /* (TOM, PERC: ADPCM, for the room; the noise too, beta17) */
+            if (k % SMP_N < 2u || k % SMP_N == 6u)
                 ok &= EAR_FACT[k].fmt == SMP_ULAW;
-        check("slots: every bank's hits (KICK..OHAT, RIM) 8-bit mu-law", ok);
+            else if (k % SMP_N < 5u)
+                ok &= EAR_FACT[k].fmt == SMP_ADPCM;
+        check("slots: KICK, SNARE, RIM 8-bit mu-law; the noise (CLAP, CHAT, OHAT) ADPCM", ok);
         check("slots: the arena empty at power-on, LIVE the 17th", smp_top == 0 && smp[SMP_LIVE].fr == SMP_LIVE_BLK * 32u);
     }
 }
@@ -308,6 +310,8 @@ static void test_engine(const char *dir, uint32_t e, const uint8_t *notes, uint3
         tracks_init();
         smp_init();
         preset(&trk[0], e, pi);
+        if (e == ENGI_GRAIN && trk[0].p[P_E0] == 17)   /* (SLOT MST: the mix, the input through an EXT THRU) */
+            preset(&trk[1], ENGI_INPUT, 0);
         snprintf(nm, sizeof nm, "%s_%s", en->name, en->presets[pi].name);
         w = wav_open(dir, nm);
         st = render(&trk[0], notes, nn, 4u * FS / CTL, hold, input, w);
@@ -424,7 +428,7 @@ static void test_bank(void)
     rec_one(9, 0);                                     /* 44K 8B */
     h9 = slot_sum(9);
     smp_free(4);                                       /* RESET a saved one: the factory's at once */
-    check("bank: RESET of a saved slot: its factory sample back", !smp[4].user && smp[4].fmt == SMP_ULAW);
+    check("bank: RESET of a saved slot: its factory sample back", !smp[4].user && smp[4].fmt == SMP_ADPCM);
     check("bank: SAVE again: RESET's slot dropped, the rest moved down", smp_bank_save() == 0 &&
           smp[6].d == nor + SB_DATA && slot_sum(6) == h6 && slot_sum(9) == h9 && smp_top == 0);
     smp_init();                                        /* power-on */
@@ -1042,7 +1046,7 @@ static void test_reverb(void)
     b3_rtype = 0;
     ld = b2_lvl(dry, 0.6, 0.74); lw = b2_lvl(wet, 0.6, 0.74); lo = b2_lvl(old, 0.6, 0.74);
     snprintf(what, sizeof what, "REVERB SPACE: the tail after the hit (%.5f dry, %.5f sent; TYPE 4 %.5f)", ld, lw, lo);
-    check(what, lw > ld * 4 + 1e-4 && fabs(lo - lw) < lw * 0.05 + 1e-6);
+    check(what, lw > ld * 4 + 1e-4 && fabs(lo - lw) < lw * 0.2 + 1e-6);   /* (0.2: the tank carries a run into the next) */
     check("REVERB: TYPE's one model named SPACE, the delay's TIME list in place (1/4 first)",
           !strcmp(PN_AT(N_RTYPE, 0), "SPACE") && N_RTYPE_N == 1u && !strcmp(PN_AT(N_DTIME, 0), "1/4"));
 }
@@ -1122,6 +1126,202 @@ static void test_osc(void)
     check(what, k0 > 20 && k1 < k0 / 8 && b2_lvl(l1, 0.15, 0.7) > b2_lvl(l0, 0.15, 0.7) * 0.6);
 }
 
+/* (beta17) GRAIN on MST: the ring the other parts' mix, GRAIN's own through FEEDBACK; SHIMMER's octave up */
+#define MST_N (4u * FS)
+static double mst_o[MST_N];
+static void mst_run(uint32_t fb, uint32_t shim, uint32_t src_ms)
+{
+    static int32_t o[2 * CTL];
+    uint32_t b, i, n, off = src_ms * (FS / 1000u) / CTL;
+    tracks_init();
+    smp_init();
+    preset(&trk[0], ENGI_SAMPLE, 1);                    /* (LEAD, held: the source) */
+    trk[0].p[P_E0] = 10;
+    trk[0].p[P_REL] = 0;
+    preset(&trk[1], ENGI_GRAIN, 10);                    /* ECHOES: SLOT MST */
+    trk[1].p[P_LN7] = (int16_t)(127 - fb);
+    trk[1].p[P_DRIFT] = (int16_t)(127 - shim);
+    for (i = 0; i < 2u; i++)
+        trk[i].p[P_CHOR] = trk[i].p[P_DLY] = trk[i].p[P_REV] = 0;
+    for (b = 0, n = 0; n < MST_N; b++) {
+        if (b == 0) {
+            trk_note_on(&trk[0], 60, 110);
+            trk_note_on(&trk[1], 60, 110);
+        }
+        if (b == off)
+            trk_note_off(&trk[0], 60);
+        input_block(0);
+        mix_block(o, CTL);
+        smp_tap(o, CTL);
+        for (i = 0; i < CTL && n < MST_N; i++, n++)
+            mst_o[n] = (o[2 * i] + o[2 * i + 1]) / 65536.0;
+    }
+    silence();
+}
+static double mst_rms(double a, double z)
+{
+    uint32_t i, i0 = (uint32_t)(a * FS), i1 = (uint32_t)(z * FS);
+    double s = 0;
+    for (i = i0; i < i1; i++) s += mst_o[i] * mst_o[i];
+    return sqrt(s / (i1 - i0));
+}
+static double mst_hf(double a, double z)               /* the first difference's rms over the signal's: brightness */
+{
+    uint32_t i, i0 = (uint32_t)(a * FS), i1 = (uint32_t)(z * FS);
+    double s = 0, d = 0;
+    for (i = i0; i < i1; i++) { s += mst_o[i] * mst_o[i]; d += (mst_o[i] - mst_o[i - 1]) * (mst_o[i] - mst_o[i - 1]); }
+    return sqrt(d / (s + 1e-12));
+}
+static void test_mst(void)
+{
+    char what[200];
+    double on0, tail0, tail8, pk = 0, hf0, hf1, late;
+    uint32_t i;
+    mst_run(0, 0, 400);
+    on0 = mst_rms(0.45, 0.6);
+    tail0 = mst_rms(1.6, 2.4);
+    snprintf(what, sizeof what, "MST: GRAIN granulates the mix (%.3f after the source), FEEDBACK 0 %%: no echo of its own (%.5f)", on0, tail0);
+    check(what, on0 > 0.002 && tail0 < 0.001);
+    mst_run(100, 0, 400);
+    tail8 = mst_rms(1.6, 2.4);
+    snprintf(what, sizeof what, "MST: FEEDBACK 79 %%: its echoes go on (%.4f a second later)", tail8);
+    check(what, tail8 > 0.0003 && tail8 > 100 * tail0);
+    mst_run(127, 127, 400);
+    for (i = 0; i < MST_N; i++) if (fabs(mst_o[i]) > pk) pk = fabs(mst_o[i]);
+    late = mst_rms(3.0, 4.0);
+    snprintf(what, sizeof what, "MST: FEEDBACK and SHIMMER all the way: bounded (peak %.3f, %.4f at 3 s)", pk, late);
+    check(what, pk < 1.0 && late < 0.5);
+    mst_run(127, 0, 400);                               /* (the echoes alone, the source gone) */
+    hf0 = mst_hf(1.5, 2.5);
+    mst_run(127, 127, 400);
+    hf1 = mst_hf(1.5, 2.5);
+    snprintf(what, sizeof what, "MST: SHIMMER: its echoes an octave up each time round (brightness %.3f -> %.3f)", hf0, hf1);
+    check(what, hf1 > hf0 * 1.2);
+}
+
+/* (beta17) REC SRC T1..T6 / THIS: a track alone into a slot */
+static uint32_t rtrk_take(uint32_t src, uint32_t trkn, int other, int input, uint32_t *pk)
+{
+    static int32_t o[2 * CTL];
+    uint32_t b, h;
+    smp_rec_arm(4, src, 1, 1, trkn);                    /* (2 beats, 22K 8B, into slot 5) */
+    for (b = 0; b < 2u * FS / CTL && srec.st != RQ_DONE; b++) {
+        if (b == 0) {
+            trk_note_on(&trk[0], 60, 110);
+            if (other)
+                trk_note_on(&trk[2], 48, 127);
+        }
+        input_block(input);
+        mix_block(o, CTL);
+        smp_tap(o, CTL);
+    }
+    smp_rec_take();
+    h = slot_sum(4);
+    {
+        srd_t r = {0};
+        uint32_t i;
+        *pk = 0;
+        for (i = 0; i < smp[4].fr; i++) { int32_t v = abs(srd_at(&r, &smp[4], i)); if ((uint32_t)v > *pk) *pk = (uint32_t)v; }
+    }
+    silence();
+    return h;
+}
+static void test_rec_trk(void)
+{
+    uint32_t h1, h2, p1, p2, p3, p4, p5;
+    char what[160];
+    tracks_init(); smp_init(); song.g[G_BPM] = 120;
+    preset(&trk[0], ENGI_SAMPLE, 1); trk[0].p[P_E0] = 10;   /* (LEAD) */
+    preset(&trk[2], ENGI_SAMPLE, 1); trk[2].p[P_E0] = 11;   /* (BASS) */
+    h1 = rtrk_take(RS_T1, 5, 0, 0, &p1);
+    smp_free(4);
+    h2 = rtrk_take(RS_T1, 5, 1, 0, &p2);
+    smp_free(4);
+    rtrk_take(RS_T1 + 3u, 5, 1, 0, &p3);               /* (T4: nothing on it) */
+    smp_free(4);
+    snprintf(what, sizeof what, "rec: SRC T1, the track alone: the same take with another track playing (peak %u, %u); T4 empty (%u)", p1, p2, p3);
+    check(what, p1 > 1000 && h1 == h2 && p3 < 64);
+    tracks_init(); smp_init(); song.g[G_BPM] = 120;
+    preset(&trk[0], ENGI_INPUT, 0);                     /* EXT THRU: the input as the track makes it */
+    preset(&trk[2], ENGI_SAMPLE, 1); trk[2].p[P_E0] = 11;
+    rtrk_take(RS_THIS, 0, 1, 1, &p4);
+    smp_free(4);
+    trk[0].p[P_LEVEL] = 0;                              /* (its LEVEL down: the take too, what it gives the mix) */
+    rtrk_take(RS_THIS, 0, 1, 1, &p5);
+    smp_free(4);
+    snprintf(what, sizeof what, "rec: SRC THIS on EXT: its input as processed (peak %u), LEVEL 0 nothing (%u)", p4, p5);
+    check(what, p4 > 1000 && p5 < 64);
+    check("rec: no track followed once the take is in", smp_rp_want == 0u);
+}
+
+/* (beta17) SAMPLER's SHAPE: STRETCH, SHIFT, CONTRAST on a tonal ONE shot (BELL) */
+typedef struct { uint32_t len, zc; double att, tail; } sshape_t;
+static sshape_t sshape_run(int sx, int sh, int ct)
+{
+    static int32_t o[2 * CTL];
+    sshape_t r = {0, 0, 0, 0};
+    uint32_t b, i, n = 0, k, on;
+    int32_t last = 0;
+    double a2 = 0, t2 = 0;
+    static uint8_t dd[32768];
+    tracks_init(); smp_init();
+    for (i = 0; i < sizeof dd; i++)                     /* (440 Hz, from full down by 40 dB over its 0.74 s: mu-law) */
+        dd[i] = ulaw_enc((int32_t)(28000.0 * exp(-4.6 * i / (double)sizeof dd) * sin(2 * M_PI * 440.0 * i / FS)));
+    smp[15].d = dd; smp[15].fr = sizeof dd; smp[15].sh = 0; smp[15].fmt = SMP_ULAW; smp[15].user = 0; smp[15].root = 60;
+    preset(&trk[0], ENGI_SAMPLE, 4);                    /* BELL's: ONE, on the tone in slot 16 */
+    trk[0].p[P_E0] = 15;
+    trk[0].p[P_E4] = 0;
+    trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
+    trk[0].p[EAR_X[SX_STRETCH]] = (int16_t)sx;
+    trk[0].p[EAR_X[SX_SHIFT]] = (int16_t)sh;
+    trk[0].p[EAR_X[SX_CONTR]] = (int16_t)ct;
+    trk_note_on(&trk[0], 60, 110);
+    for (b = 0; b < 8u * FS / CTL; b++) {
+        if (b == 4u)
+            trk_note_off(&trk[0], 60);
+        input_block(0);
+        mix_block(o, CTL);
+        for (i = 0; i < CTL; i++, n++) {
+            int32_t x = o[2 * i] + o[2 * i + 1];
+            double y = x / 65536.0;
+            if (n >= FS / 20u && n < FS / 20u + FS / 5u && ((x > 0) != (last > 0)))
+                r.zc++;
+            last = x;
+            if (n < FS / 50u) a2 += y * y;
+            else if (n >= FS / 4u && n < FS / 2u) t2 += y * y;
+        }
+        for (k = 0, on = 0; k < NVOICE; k++)
+            on |= trk[0].v[k].active;
+        if (!on) break;
+    }
+    r.len = b;
+    r.att = sqrt(a2 / (FS / 50u));
+    r.tail = sqrt(t2 / (FS / 4u));
+    silence();
+    return r;
+}
+static void test_sshape(void)
+{
+    char what[200];
+    sshape_t a = sshape_run(0, 0, 0), s = sshape_run(63, 0, 0), q = sshape_run(-64, 0, 0), u = sshape_run(0, 12, 0),
+             d = sshape_run(0, -12, 0), c1 = sshape_run(0, 0, 63), c2 = sshape_run(0, 0, -64);
+    snprintf(what, sizeof what, "SAMPLER STRETCH 63 / -64: the note longer / shorter (%u -> %u / %u blocks), its pitch kept (zc %u, %u)", a.len, s.len, q.len, a.zc, s.zc);
+    check(what, s.len >= a.len * 3u && q.len * 2u < a.len && s.zc * 10u > a.zc * 8u && s.zc * 10u < a.zc * 12u);
+    snprintf(what, sizeof what, "SAMPLER SHIFT +12 / -12: the pitch up / down (zc %u -> %u / %u), the length kept (%u, %u)", a.zc, u.zc, d.zc, a.len, u.len);
+    check(what, u.zc * 10u > a.zc * 15u && d.zc * 10u < a.zc * 7u && u.len * 10u >= a.len * 8u && u.len * 10u <= a.len * 12u);
+    snprintf(what, sizeof what, "SAMPLER CONTRAST: the tail over the attack x%.3f -> x%.3f (63), x%.3f (-64)", a.tail / a.att, c1.tail / c1.att, c2.tail / c2.att);
+    check(what, c1.tail / c1.att < 0.7 * a.tail / a.att && c2.tail / c2.att > 1.3 * a.tail / a.att);
+    {   /* an old project: 127 in the three (no knob there then): read back as 0 */
+        track_t t0;
+        memset(&t0, 0, sizeof t0);
+        t0.p[EAR_X[SX_STRETCH]] = t0.p[EAR_X[SX_SHIFT]] = t0.p[EAR_X[SX_CONTR]] = 127;
+        t0.p[EAR_X[SX_XFADE]] = 127;
+        ear_fit_x(&t0, ENGINES[ENGI_SAMPLE]);
+        check("SAMPLER: an old project's 127 in STRETCH, SHIFT, CONTRAST read back as 0 (XFADE's 127 kept)",
+              !t0.p[EAR_X[SX_STRETCH]] && !t0.p[EAR_X[SX_SHIFT]] && !t0.p[EAR_X[SX_CONTR]] && t0.p[EAR_X[SX_XFADE]] == 127);
+    }
+}
+
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : 0;
@@ -1140,6 +1340,9 @@ int main(int argc, char **argv)
     test_reverb();
     test_ebank();
     test_chop();
+    test_mst();
+    test_rec_trk();
+    test_sshape();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));
     printf("ear: %s\n", bad ? "FAILED" : "all ok");

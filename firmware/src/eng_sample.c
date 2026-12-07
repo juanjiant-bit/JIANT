@@ -4,7 +4,13 @@
  *
  * EDIT 1 SAMPLE  SLOT, START, LENGTH, MODE      EDIT 2 WARP  TUNE, FEEDBK, TONE, DESTROY
  * EDIT 3 KEYS    KEYS, SLICES, SPREAD, CHOKE    EDIT 4 REC   SRC, BARS, RATE, DO
- * EDIT 5 LOOP    XFADE
+ * EDIT 5 SHAPE   XFADE, STRETCH, SHIFT, CONTRAST
+ *
+ * (beta17) SHAPE, as DRUM-S's (docs/JIANT-EAR.es.md 0.26): the note's first 10 ms as recorded, then the sample in two
+ * grains half a grain apart (46 ms): STRETCH its time (x 0.25 .. x 4) and SHIFT its pitch (+-24 semitones) apart, the
+ * key's pitch both as before; both 0: the sample read as before. Not on REV and PING (read as before). CONTRAST: up,
+ * the quiet parts of the note down (a tighter, gated sound); down, they come up (the tail held up to x 8, never over
+ * its loudest). Old projects held 127 in these slots (no knob there): read back as 0 (ear.c ear_fit_x)
  *
  * XFADE (LOOP, docs/JIANT-EAR.es.md 0.7): the loop's end crossfades into its start (up to half the region, equal
  * gain), so any piece loops without a click: the first time round from START; after it, from START + the fade (what
@@ -27,9 +33,15 @@ static const param_desc_t SAMPLE_X[12] = {
     {"CHOKE", F_ENUM, 0, 1, 0, N_EAR_ONOFF},
     EAR_REC_PAGE,
     {"XFADE", F_PCT, 0, 127, 20, 0},
-    EAR_X_NONE, EAR_X_NONE, EAR_X_NONE,
+    {"STRETCH", F_BIPCT, -64, 63, 0, 0},                /* (beta17: P_DXIMG, P_LN7, P_DRIFT) */
+    {"SHIFT", F_SEMI, -24, 24, 0, 0},
+    {"CONTRAST", F_BIPCT, -64, 63, 0, 0},
 };
 #define SX_XFADE 8u
+#define SX_STRETCH 9u
+#define SX_SHIFT 10u
+#define SX_CONTR 11u
+#define SMP_GL 2048u                                     /* SHAPE's grains: 46 ms (a tone's pitch moved: long ones) */
 
 static const preset_t SAMPLE_PRESETS[] = {
     {.name = "KEYS", .e = {8, 0, 127, SM_GATE, 0, 0, 0, 0}, .env = {0, 64, 127, 40}, FX(0, 10, 16, 30), .mono = TAG(KEYS)},
@@ -46,6 +58,11 @@ static const preset_t SAMPLE_PRESETS[] = {
     {.name = "RESO", .e = {13, 0, 127, SM_LOOP, 0, 96, 0, 0}, .env = {30, 64, 127, 60}, FX(0, 20, 20, 50), .mono = TAG(FX)},
     {.name = "RESAMPLE", .e = {15, 0, 127, SM_ONE, 0, 0, 0, 0}, .env = {0, 64, 127, 30}, FX(0, 0, 0, 20), .mono = TAG(FX),
      MODS(P_LN5, 1, P_LN6, 3, P_WRDEP, 1)},
+    /* (beta17) SHAPE: the PAD four times as long, its pitch the key's; the KEYS an octave up, the time kept, tight */
+    {.name = "SLOWPAD", .e = {9, 0, 127, SM_ONE, 0, 0, -6, 0}, .env = {40, 64, 127, 90}, FX(0, 30, 20, 60), .mono = TAG(PAD),
+     MODS(P_DXIMG, 63)},
+    {.name = "OCTKEYS", .e = {8, 0, 127, SM_GATE, 0, 0, 0, 0}, .env = {0, 64, 127, 40}, FX(0, 10, 16, 30), .mono = TAG(KEYS),
+     MODS(P_LN7, 12, P_DRIFT, 40)},
 };
 
 static uint32_t sample_slot(const track_t *t, uint32_t note)
@@ -85,6 +102,7 @@ static void sample_note_on(struct track *t, voice_t *v)
         int32_t pl = (int32_t)(16u + 16u * (vi >> 1 & 3u)) * (int32_t)sp / 127;
         ev->pan = (int16_t)(vi & 1u ? pl : -pl);
     }
+    ev->cg = 4096;                                      /* (CONTRAST's gain from 1) */
     if (ear_x(t, SAMPLE_X, 3)) {                        /* CHOKE: the others let go, and the one-shots with them */
         uint32_t k;
         for (k = 0; k < NVOICE; k++) {
@@ -104,8 +122,10 @@ static void sample_render(struct track *t, voice_t *v, int32_t *out, uint32_t n,
     ear_v_t *ev = EV(t, v);
     const smp_t *s = smp_get(ev->slot[0]);
     const int16_t *p = t->p;
-    uint32_t i, inc, keys, lo, hi, mode = ev->mode, off = ear_off(), xz, xr, xl;
-    int32_t k, d, g = v->vel * 258, tune = clamp(p[P_E4], -24, 24);
+    uint32_t i, inc, tinc, rinc = 0, keys, lo, hi, mode = ev->mode, off = ear_off(), xz, xr, xl;
+    int32_t k, d, g = v->vel * 258, tune = clamp(p[P_E4], -24, 24), ct = ear_x(t, SAMPLE_X, SX_CONTR), cg = ev->cg,
+            cgd = 0;
+    int shape;
     if (!s || ev->done || ev->hi > s->fr) {
         ev->done = 1;
         return;
@@ -113,6 +133,21 @@ static void sample_render(struct track *t, voice_t *v, int32_t *out, uint32_t n,
     keys = (uint32_t)ear_x(t, SAMPLE_X, 0);
     inc = keys == SK_PITCH && mode != SM_SLICE ? ear_rate(m->inc, s, tune) : ear_rate_st(s, tune * 16 + m->pitch16 - v->note * 16);
     ev->inc = inc;
+    tinc = inc;
+    {   /* SHAPE: the time's rate (the key's / STRETCH) and the grains' (the key's x SHIFT), once a block */
+        int32_t sx = ear_x(t, SAMPLE_X, SX_STRETCH), sh = ear_x(t, SAMPLE_X, SX_SHIFT);
+        shape = (sx || sh) && mode != SM_REV && mode != SM_PING;
+        if (shape) {
+            tinc = (uint32_t)(umul64(inc, ear_ratio(sx * -6)) >> 16);   /* (x 4 longer at 63 .. x 4 shorter at -64) */
+            rinc = (uint32_t)(umul64(inc, ear_ratio(sh * 16)) >> 16);
+            if (rinc > (16u << 16)) rinc = 16u << 16;
+        } else
+            ev->gon = 0;
+    }
+    if (ct)                                             /* CONTRAST: the gain, ramped across the block (ear.c) */
+        cgd = ear_ct_step(ev, ct, cg, n);
+    else
+        cg = 4096;
     k = ear_tone_k(clamp(p[P_E6], -64, 63) + 64);
     d = clamp(p[P_E7], 0, 127);
     lo = (uint32_t)ev->lo << 16;
@@ -125,15 +160,47 @@ static void sample_render(struct track *t, voice_t *v, int32_t *out, uint32_t n,
     }
     for (i = 0; i < n; i++) {
         uint32_t pos = ev->pos[0], rem;
-        int32_t x = srd_lerp(&ev->r[0], s, pos, 0);
-        if (pos >= xz && !ev->dir) {                    /* XFADE: the start under the end, equal gain */
+        int32_t x;
+        if (shape && !ev->gon && ev->age >= EAR_ATT) {  /* the attack over: the grains from here, the first at its peak
+                                                         * (no seam), the second from nothing */
+            ev->gp[0][0] = ev->gp[0][1] = pos;
+            memset(ev->g, 0, sizeof ev->g);
+            ev->gph = (uint16_t)(SMP_GL / 2u);
+            ev->gon = 1;
+        }
+        if (ev->age < 0xFFFFu)
+            ev->age++;
+        if (ev->gon) {                                  /* two grains, their triangles 1 together; one at its end begins
+                                                         * again where the time is */
+            uint32_t ph = ev->gph, j, q;
+            int32_t w0 = (int32_t)((ph < SMP_GL / 2u ? ph : SMP_GL - ph) * (65536u / SMP_GL)), x0, x1;
+            x0 = ev->gp[0][0] < hi ? srd_lerp(&ev->g[0], s, ev->gp[0][0], 0) : 0;
+            x1 = ev->gp[0][1] < hi ? srd_lerp(&ev->g[1], s, ev->gp[0][1], 0) : 0;
+            x = (int32_t)(((int64_t)x0 * w0 + (int64_t)x1 * (32768 - w0)) >> 15);
+            for (j = 0; j < 2u; j++) {
+                q = ev->gp[0][j];
+                if (q < hi) {
+                    q += rinc;
+                    if (q >= hi && mode == SM_LOOP)     /* (round the loop: the grain goes on from its start) */
+                        q = lo + xl + (q - hi) % (hi - lo - xl);
+                    ev->gp[0][j] = q;
+                }
+            }
+            ph++;
+            j = ph >= SMP_GL ? 0u : ph == SMP_GL / 2u ? 1u : 2u;
+            ev->gph = (uint16_t)(ph >= SMP_GL ? 0u : ph);
+            if (j < 2u)
+                ev->gp[0][j] = pos;
+        } else
+            x = srd_lerp(&ev->r[0], s, pos, 0);
+        if (pos >= xz && !ev->dir && !ev->gon) {        /* XFADE: the start under the end, equal gain */
             uint32_t f = pos - xz, a = (uint32_t)(umul64(f, xr) >> 39);    /* (f / xl, 0 .. 256: a quarter of SINE) */
             int32_t y = srd_lerp(&ev->r[1], s, lo + f, 0);
             if (a > 256u) a = 256u;
             x = mulq15(y, SINE[a]) + mulq15(x, SINE[256u - a]);   /* (sin, cos: equal power) */
         }
         if (!ev->dir) {
-            pos += inc;
+            pos += tinc;
             if (pos >= hi) {
                 if (mode == SM_LOOP)
                     pos = lo + xl + (pos - hi) % (hi - lo - xl);
@@ -162,6 +229,8 @@ static void sample_render(struct track *t, voice_t *v, int32_t *out, uint32_t n,
         ev->pos[0] = pos;
         if (rem < 128u && mode != SM_LOOP && mode != SM_PING)   /* (the end: 128 frames to 0, no click) */
             x = x * (int32_t)rem >> 7;
+        if (ct)                                         /* CONTRAST: the level followed */
+            x = ear_ct(ev, x, &cg, cgd);
         x = ear_destroy(&ev->td, ear_tone(&ev->td, x, k), d);
         x = voice_amp(mulq15(x, g), m, i);
         if (ev->pan)
@@ -171,6 +240,7 @@ static void sample_render(struct track *t, voice_t *v, int32_t *out, uint32_t n,
         if (ev->done)
             break;
     }
+    ev->cg = (int16_t)cg;
 }
 /* ONE, REV and SLICE play to their end: the key let go keeps them (the release once they are over: done()). LOOP, PING
  * and GATE the envelope's: ADSR */
@@ -200,7 +270,7 @@ static uint32_t sample_post(struct track *t, int32_t *out, uint32_t n)
 
 static const engine_t ENG_SAMPLE = {
     .name = "SAMPLER",
-    .page_title = {"SAMPLE", "WARP", "KEYS", "REC", "LOOP"},
+    .page_title = {"SAMPLE", "WARP", "KEYS", "REC", "SHAPE"},
     .edit = {
         {"SLOT", F_ENUM, 0, 15, 8, N_EAR_SLOT},
         {"START", F_PCT, 0, 127, 0, 0},
