@@ -221,13 +221,15 @@ STUDIO = "https://juanjiant-bit.github.io/JIANT/studio/"
 GH = "https://github.com/juanjiant-bit/JIANT/blob/main/"
 PAGES = [
     ("fm", "manual.html", "JIANT FM · FM-1"),
+    ("ear", "manual-ear.html", "JIANT EAR (beta)"),
     ("smk37", "smk37.html", "SMK-37"),
     ("mpc", "mpc-sample.html", "MPC Sample"),
     ("ports", "ports.html", "MPC plugin · ports"),
     ("plugin", "plugin.html", "VST3 · AU · LV2"),
 ]
 # a source's .md the other pages are made from (links between them stay inside the manuals)
-MD_PAGE = {"docs/MANUAL.md": "manual.html", "docs/MANUAL.es.md": "manual.es.html", "docs/SMK37.md": "smk37.html",
+MD_PAGE = {"docs/MANUAL.md": "manual.html", "docs/MANUAL.es.md": "manual.es.html",
+           "docs/MANUAL-EAR.md": "manual-ear.html", "docs/MANUAL-EAR.es.md": "manual-ear.es.html", "docs/SMK37.md": "smk37.html",
            "ports/mpc-sample/README.md": "mpc-sample.html", "ports/README.md": "ports.html",
            "ports/juce-plugin/README.md": "plugin.html"}
 PORT_DOCS = {
@@ -257,11 +259,11 @@ def gh_slug(value, separator="-"):
     value = re.sub(r"[^\w\- ]", "", value.strip().lower(), flags=re.UNICODE)
     return value.replace(" ", separator)
 
-def topbar(current, lang="en"):
+def topbar(current, lang="en", brand="FM"):
     cur = ' aria-current="page"'
     docs = "".join(f'<a href="{href}"{cur if k == current else ""}>{html.escape(t)}</a>' for k, href, t in PAGES)
     word = "Manuales" if lang == "es" else "Manuals"
-    return (f'<header class="top"><div class="in"><a class="brand" href="{STUDIO}">{BALLS}<span>JIANT <b>FM</b></span><small>{word}</small></a>'
+    return (f'<header class="top"><div class="in"><a class="brand" href="{STUDIO}">{BALLS}<span>JIANT <b>{brand}</b></span><small>{word}</small></a>'
             f'<nav class="docs" aria-label="{word}">{docs}</nav></div></header>')
 
 
@@ -314,7 +316,7 @@ def essential(lang):
     return "\n".join(out)
 
 
-def page(lang, title, current, toc_title, toc, body, desc=""):
+def page(lang, title, current, toc_title, toc, body, desc="", brand="FM"):
     return f"""<!doctype html>
 <html lang="{lang}">
 <head>
@@ -327,14 +329,14 @@ def page(lang, title, current, toc_title, toc, body, desc=""):
 <style>{FONTFACE}{CSS}</style>
 </head>
 <body>
-{topbar(current, lang)}
+{topbar(current, lang, brand)}
 <div class="layout">
 <nav class="toc" aria-label="{toc_title}"><details open><summary>{toc_title}</summary>{toc}</details></nav>
 <main>
 {body}
 </main>
 </div>
-<footer>{BALLS}JIANT FM, by Juan Jiant · GPL-3.0 · <a href="{STUDIO}">JIANT Studio</a> · <a href="https://github.com/juanjiant-bit/JIANT">GitHub</a>.
+<footer>{BALLS}JIANT {brand}, by Juan Jiant · GPL-3.0 · <a href="{STUDIO}">JIANT Studio</a> · <a href="https://github.com/juanjiant-bit/JIANT">GitHub</a>.
 M-VAVE, FM-1, SMK-37, Akai and MPC are trademarks of their owners; JIANT is not affiliated with or endorsed by them.</footer>
 {SPY}
 </body>
@@ -379,6 +381,36 @@ def build(lang, src, dst):
     print(dst.relative_to(ROOT), dst.stat().st_size)
 
 
+# JIANT EAR (the sample firmware, a beta): its own manual, in the same look
+EAR_UI = {
+    "en": {"title": "JIANT EAR — User Manual", "toc": "Contents", "dl": "Download", "other": ("Español", "manual-ear.es.html"),
+           "self": "manual-ear.html", "eyebrow": "User manual · M-VAVE FM-1 · beta",
+           "lead": "The FM-1 as a sample box: four engines that play recorded sounds (DRUM-S, SAMPLER, GRAIN, EXT), 16 slots, "
+                   "REC and CHOP on the device. Every page, knob and message named as the device shows it.",
+           "studio": "Open JIANT Studio", "fm": ("JIANT FM manual", "manual.html")},
+    "es": {"title": "JIANT EAR — Manual de uso", "toc": "Índice", "dl": "Descargar", "other": ("English", "manual-ear.html"),
+           "self": "manual-ear.es.html", "eyebrow": "Manual de uso · M-VAVE FM-1 · beta",
+           "lead": "El FM-1 como caja de samples: cuatro motores que tocan sonidos grabados (DRUM-S, SAMPLER, GRAIN, EXT), 16 slots, "
+                   "REC y CHOP en el aparato. Cada página, perilla y mensaje con el nombre que muestra el aparato.",
+           "studio": "Abrir JIANT Studio", "fm": ("Manual de JIANT FM", "manual.es.html")},
+}
+
+
+def build_ear(lang, src, dst):
+    ui = EAR_UI[lang]
+    text = inline_images(src.read_text(encoding="utf-8"), src.parent)
+    body, toc = convert(text, src.relative_to(ROOT).as_posix())
+    other, other_href = ui["other"]
+    fm_t, fm_href = ui["fm"]
+    hero = f"""<section class="hero">{BALLS}<p class="eyebrow">{html.escape(ui["eyebrow"])}</p>
+<h1>JIANT <span class="fm">EAR</span></h1>{WAVE}
+<p class="lead">{html.escape(ui["lead"])}</p>
+<div class="bar"><a class="btn go" href="{STUDIO}">{ui["studio"]}</a><a class="btn" href="{other_href}">{other}</a><a class="btn" href="{fm_href}">{fm_t}</a><a class="btn" href="{ui['self']}" download>{ui['dl']}</a></div></section>
+"""
+    dst.write_text(page(lang, ui["title"], "ear", ui["toc"], toc, hero + body, ui["title"], brand="EAR"), encoding="utf-8")
+    print(dst.relative_to(ROOT), dst.stat().st_size)
+
+
 def build_port(key, dst):
     d = PORT_DOCS[key]
     src = ROOT / d["src"]
@@ -399,5 +431,8 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     build("en", DOCS / "MANUAL.md", OUT / "manual.html")
     build("es", DOCS / "MANUAL.es.md", OUT / "manual.es.html")
-    for k, href, _ in PAGES[1:]:
-        build_port(k, OUT / href)
+    build_ear("en", DOCS / "MANUAL-EAR.md", OUT / "manual-ear.html")
+    build_ear("es", DOCS / "MANUAL-EAR.es.md", OUT / "manual-ear.es.html")
+    for k, href, _ in PAGES:
+        if k in PORT_DOCS:
+            build_port(k, OUT / href)

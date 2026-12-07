@@ -6,6 +6,7 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
 | Version | Date | Status |
 | --- | --- | --- |
+| V10.8.83 … V10.8.96 | 2026-12-05 … 12-06 | Beta (private preview) |
 | **V10.8.82** | 2026-12-04 | **Public** |
 | **V10.8.81** | 2026-12-04 | **Public** (now classic) |
 | V10.8.80 | 2026-12-04 | Beta |
@@ -51,12 +52,77 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 | **V10.6z2** | 2026-11-07 | **Public** |
 | **V10.6c** | 2026-11-03 | **Public** (the last public release before this cycle) |
 
-If you are coming from **V10.8.76**, read down to V10.8.77. If you are coming from **V10.8.48**, V10.8.72 below sums up everything since. If you are coming from **V10.6c**, read everything down to V10.6c. If you are coming from **V10.6z2**, read down to V10.6z3.
+V10.8.83 to V10.8.96 are betas (a private preview: the site's emulator runs V10.8.96); the public firmware is still **V10.8.82**. If you are coming from **V10.8.76**, read down to V10.8.77. If you are coming from **V10.8.48**, V10.8.72 below sums up everything since. If you are coming from **V10.6c**, read everything down to V10.6c. If you are coming from **V10.6z2**, read down to V10.6z3.
 The sections marked **Compatibility notes** are the ones to check before you install.
 
 > **A note on version numbers.** Before V10.6c the versions counted up as V10.1, V10.2 … V10.61. V10.6c started a new
 > scheme: V10.6c, V10.6d … V10.6z, V10.6z2 … V10.6z10, then V10.7, V10.7.1 … V10.7.5. The **V10.6** and **V10.7** of
 > 31 October 2026 are much older builds with the same names; they are covered under "Older versions" at the end.
+
+---
+
+## V10.8.82 — a second code part in flash: room for what comes next (2026-12-04)
+
+**Compatibility notes**
+- This version adds a **second code part** to the flash (as JIANT BYTE has): the web installer writes it with the app, so install with the **JIANT web installer** (other flashing tools write only the main firmware). If it is missing or damaged, the screen says **FLASH PART MISSING** at power-on and on GEN; GEN and the web editor's commands stay off (the editor still answers its INFO, the complete backup and the project library). Reinstall with the installer to fix it.
+- Going back to V10.8.81 needs nothing special. Projects, presets and the sound are V10.8.81's.
+
+- The web editor's commands and GEN's generators move out of the app into that part: about **32 KB free** in the app for what comes next.
+- The sound is identical to V10.8.81, bit for bit.
+- The installer checks the package's second part before it erases anything, and writes nothing past it (JAM's takes and the rest of the flash untouched).
+
+---
+
+## V10.8.81 — the new REVERB ROOM (2026-12-04)
+
+Includes the beta V10.8.80.
+
+**Compatibility notes**
+- **ROOM** is a new reverb: projects using ROOM, SHIMMER or CLOUD sound different (bigger, more diffuse and open). On ROOM, REVERB 2's **MOD** knob is now **DIFF**, and WIDE opens the stereo further.
+- With ROOM on it uses a little more CPU than the old plain ROOM (about 1.4 %), the same as the old one with MOD or WIDE.
+- Projects with DRONE CLAY saved in V10.8.21 to V10.8.26 (its first layout) open with CLAY off (V10.8.80, to make room for the EQ's bars).
+
+- **REVERB › ROOM** rebuilt: a four-line network over the whole reverb memory (**SIZE** now also grows the room), two diffusers at its input, taps from the middle of the lines, always stereo (**WIDE** wider still), the lines moved by smoothed noise instead of a sine (no period, a more diffuse tail). The send's lows below about 55 Hz are cut, and a track's level through it is as before at WIDE 0 (GEN's mixes stay under −1 dBFS).
+- **DIFF** (REVERB 2's KNOB 1 on ROOM; MOD on the other types): the tail's diffusion: at 0 you hear the movement, higher it gets deeper and smoother.
+- **SHIMMER** and **CLOUD** are built on the new ROOM.
+- (V10.8.80) **FX › EQ** shows its four bands again, as bars (LOW 60, LO MID 250, HI MID 2K, HIGH 8K, −12 … +12 dB), under the title **EQ 60 · 250 · 2K · 8K**.
+- (V10.8.80) The emulator page gives JIANT Studio its stems (8 channels) and its MIDI: Studio's RECORD input **JIANT emulator · stems** records while a song or a GEN piece plays in the emulator.
+
+## V10.8.80 — FX › EQ's bars (2026-12-04, beta)
+
+- FX › EQ draws its four bands again as bars (60 · 250 · 2K · 8K). DRONE CLAY projects from V10.8.21–V10.8.26 open with CLAY off.
+
+---
+
+## V10.8.79 — DRONE CLAY's keys play notes and record the MOD's strikes (2026-12-04)
+
+**Compatibility notes**
+- With DRONE CLAY, the keys no longer fire the gesture banks (OCT− / OCT+) or pick the drone's degree (C#5–G5): they play their note and strike the selected MOD. **OCT− / OCT+** are the octave again.
+- A MOD's recorded line is saved with the project; a firmware before V10.8.79 opens the project without the lines (each MOD plays its EUCLID).
+
+- With **CLAY ON** and its keys on (**RUN SONG** or **FREE**; the **NOKEY** values leave the keys alone), each key **plays its note** as on any track (REC records it in the steps) and **strikes the MOD** picked on the CLAY pages (its SHAPE, as hard as you play).
+- **Recording** (REC, playing), the strike also goes on that MOD's **line**: 32 steps of its own RATE, which then plays **instead of its EUCLID**. Turning that MOD's EUCLID clears the line.
+- The CLAY pages show a **card** of the last key: its SHAPE large, **MOD n > DEST** under it, and **REC** (the strike went on the line), **LINE** (the MOD plays its line) or **EUCLID**. With the keys off the card says **CLAY KEYS OFF**.
+- With SCL's **QUANT WHITE**, the black keys play too while CLAY's keys are on.
+
+---
+
+## V10.8.78 — MATH BYTE MORPH and RAMP as a MOD source (2026-11-30)
+
+Includes the beta V10.8.77.
+
+**Compatibility notes**
+- New GEN pieces with MATH sound different from before with the same seed on notes other than C4 (they load **TIME LOCK**). Your older projects and user presets open with TIME **KEY** and sound the same.
+- A step RAMP without a lock used to do nothing; now it drives the MOD matrix's **RAMP** source (heard only if a MOD slot uses it).
+
+- (V10.8.77) **MATH › MORE › TIME** (KNOB 2, beside RESTART): **LOCK** (the new default for factory presets and GEN): the note changes only the pitch, the formula's rhythm stays the same on every key (C4's); **KEY**: as before, a higher note speeds up the whole formula; **TEMPO**: the rhythm follows the song's BPM (BYTE and FLOAT). At C4, KEY and LOCK sound the same. WAVE SYNC stays as it was.
+- **MATH BYTE MORPH**: BYTE (and SYNC) morph between two formulas as FLOAT does. MORE's **KNOB 3 ALGO B** (B01–B48; a factory sound loads B01) and **KNOB 4 MORPH** (0: ALGO alone, as before and at the same CPU; 127: ALGO B alone; between, both formulas on the same time, crossfaded, with TIME, LOOP, VARIANT, BEND and MOTION on both). A USER formula morphs too, as ALGO. On FLOAT those two cards stay empty (FLOAT's ALGO B and MORPH are on FORMULA and MOTION). Automation and NRPN 71 reach MORPH; the MOD matrix does not.
+- **RAMP as a MOD source**: a step's **RAMP** component **without a lock** drives the MOD matrix's new source **RAMP**: 0 → 1 along its CURVE over its LENGTH (FROM OPP: 1 → 0), then as its END says (BACK, HOLD, PING). Route it on LFO › MOD (SRC RAMP, any DEST, AMT). A RAMP with a lock glides the lock as before. Placed without a lock, SEQ › COMP says **LOCK A PARAM OR MOD>RAMP**; MOD's banner reads **STEP RAMP**.
+- Fixed: a RAMP placed on an empty DRUM step is no longer erased when you hold the step to lock a parameter (the hit added keeps the step's components).
+
+## V10.8.77 — MATH TIME (2026-11-30, beta)
+
+- MATH's MORE page: **TIME** KEY / LOCK / TEMPO; LOCK the default for factory presets and GEN; older projects and user presets open in KEY.
 
 ---
 
