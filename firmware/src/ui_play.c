@@ -41,7 +41,21 @@ static uint16_t pl_mul(uint16_t a, uint16_t b)            /* multiply, as the mo
     uint32_t r = ((a >> 11) * (b >> 11)) / 31u, g = (((a >> 5) & 63u) * ((b >> 5) & 63u)) / 63u, l = ((a & 31u) * (b & 31u)) / 31u;
     return (uint16_t)(r << 11 | g << 5 | l);
 }
-/* a disc (Q4 centre and radius), a = 0..256 its opacity; mul 1: multiplied with what lies under it, 2: screened */
+/* (the posters' overprint) c laid at (x, y): on the room's ground (or on itself) as it is; on another shape the two mix,
+ * as inks on a light room (multiplied: yellow on sky, green) and as lights on a dark one (screened: they brighten);
+ * and the grain, fixed as paper's: a pixel in eight a little darker or lighter */
+static __attribute__((noinline)) uint16_t pl_op(int32_t x, int32_t y, uint16_t c)
+{
+    uint16_t u = pl_px(x, y);
+    uint32_t g;
+    u = u == T_BG || !((u ^ c) & 0xC618u) ? c : room_light() ? pl_mul(u, c) : (uint16_t)~pl_mul((uint16_t)~u, (uint16_t)~c);
+    g = ((uint32_t)x * 73856093u ^ (uint32_t)(y + cv_oy) * 19349663u) * 2654435761u >> 27;
+    if (g < 2u) u = ux_mix(u, RM_BLACK, 7 + (int32_t)g * 4);
+    else if (g > 29u) u = ux_mix(u, RM_CREAM, 12);
+    return u;
+}
+/* a disc (Q4 centre and radius), a = 0..256 its opacity; mul 1: multiplied with what lies under it, 2: screened,
+ * 3: overprinted (pl_op) */
 static __attribute__((noinline)) void pl_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c, int32_t a, int mul)
 {
     int32_t x0 = (cx - r) >> 4, x1 = (cx + r) >> 4, y0 = (cy - r) >> 4, y1 = (cy + r) >> 4, x, y;
@@ -56,7 +70,7 @@ static __attribute__((noinline)) void pl_disc(int32_t cx, int32_t cy, int32_t r,
             if (d2 >= (r + 8) * (r + 8)) continue;
             k = d2 <= (r - 8) * (r - 8) ? 256 : (r + 8 - (int32_t)pl_isqrt((uint32_t)d2)) * 16;
             if (k > 256) k = 256;
-            og_plot(x, y, mul == 2 ? (uint16_t)~pl_mul((uint16_t)~pl_px(x, y), (uint16_t)~c) : mul ? pl_mul(pl_px(x, y), c) : c, k * a >> 8);
+            og_plot(x, y, mul == 3 ? pl_op(x, y, c) : mul == 2 ? (uint16_t)~pl_mul((uint16_t)~pl_px(x, y), (uint16_t)~c) : mul ? pl_mul(pl_px(x, y), c) : c, k * a >> 8);
         }
 }
 /* a ring: radius r, w wide (Q4) */
@@ -88,24 +102,23 @@ static __attribute__((noinline)) void pl_oval(int32_t cx, int32_t cy, int32_t rx
         }
 }
 /* a round pen from (x0, y0) to (x1, y1), r its half width (Q4) */
+static uint8_t pl_sm;                                   /* pl_seg's pen: 0 plain, 3 overprinted */
 static void pl_seg(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t r, uint16_t c)
 {
     int32_t dx = x1 - x0, dy = y1 - y0, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy, st = r > 32 ? r / 2 : 16,
             n = (ax > ay ? ax : ay) / st + 1, s;
     for (s = 0; s <= n; s++)
-        pl_disc(x0 + dx * s / n, y0 + dy * s / n, r, c, 256, 0);
+        pl_disc(x0 + dx * s / n, y0 + dy * s / n, r, c, 256, pl_sm);
 }
 static void pl_pill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint16_t under)
 {
     cv_rrect(x, y, w, h, (w < h ? w : h) / 2, c, under);
 }
-/* (the posters' overprint) a convex polygon, n corners (Q4, either winding), antialiased; a = 0..256 its opacity.
- * Overprinted: where it lies on another shape the two mix, as inks on a light room (multiplied: yellow on sky, green)
- * and as lights on a dark one (screened: they brighten); on the room's ground its colour as it is */
+/* a convex polygon, n corners (Q4, either winding), antialiased, overprinted (pl_op); a = 0..256 its opacity */
 static __attribute__((noinline)) void pl_poly(const int16_t *p, uint32_t n, uint16_t c, int32_t a)
 {
-    int32_t nx[6], ny[6], x0 = 9999, x1 = -9999, y0 = 9999, y1 = -9999, x, y, ar = 0, lt = room_light();
-    uint32_t i, g;
+    int32_t nx[6], ny[6], x0 = 9999, x1 = -9999, y0 = 9999, y1 = -9999, x, y, ar = 0;
+    uint32_t i;
     if (n < 3u || n > 6u) return;
     for (i = 0; i < n; i++) {
         const int16_t *q = p + 2u * i, *r = p + 2u * ((i + 1u) % n);
@@ -135,12 +148,7 @@ static __attribute__((noinline)) void pl_poly(const int16_t *p, uint32_t n, uint
                 if (d < dm) dm = d;
             }
             if (dm <= -8) continue;
-            u = pl_px(x, y);
-            u = u == T_BG ? c : lt ? pl_mul(u, c) : (uint16_t)~pl_mul((uint16_t)~u, (uint16_t)~c);
-            g = ((uint32_t)x * 73856093u ^ (uint32_t)(y + cv_oy) * 19349663u) * 2654435761u >> 27;   /* (the grain: a pixel in
-                                                         * eight a little darker or lighter, fixed as paper's) */
-            if (g < 2u) u = ux_mix(u, RM_BLACK, 7 + (int32_t)g * 4);
-            else if (g > 29u) u = ux_mix(u, RM_CREAM, 12);
+            u = pl_op(x, y, c);
             og_plot(x, y, u, (dm >= 8 ? 256 : (dm + 8) * 16) * a >> 8);
         }
 }
@@ -483,11 +491,11 @@ static void pm_grain(void)
         }
     if (song.playing) {
         pl_rnd = ui.frame / 4u + 1u;
-        pl_disc(PL_Q(118 + (int32_t)(pl_rand() % 100u) - 50), PL_Q(64 + (int32_t)(pl_rand() % 50u) - 25), PL_Q(10), RM_RED, 230, 0);
-        pl_disc(PL_Q(118 + (int32_t)(pl_rand() % 100u) - 50), PL_Q(64 + (int32_t)(pl_rand() % 50u) - 25), PL_Q(6), RM_COBALT, 230, 0);
+        pl_disc(PL_Q(118 + (int32_t)(pl_rand() % 100u) - 50), PL_Q(64 + (int32_t)(pl_rand() % 50u) - 25), PL_Q(10), RM_RED, 256, 3);
+        pl_disc(PL_Q(118 + (int32_t)(pl_rand() % 100u) - 50), PL_Q(64 + (int32_t)(pl_rand() % 50u) - 25), PL_Q(6), RM_COBALT, 256, 3);
     } else {
-        pl_disc(PL_Q(150), PL_Q(52), PL_Q(10), RM_RED, 230, 0);
-        pl_disc(PL_Q(96), PL_Q(78), PL_Q(6), RM_COBALT, 230, 0);
+        pl_disc(PL_Q(150), PL_Q(52), PL_Q(10), RM_RED, 256, 3);
+        pl_disc(PL_Q(96), PL_Q(78), PL_Q(6), RM_COBALT, 256, 3);
     }
 }
 /* a .. b over x0 .. x1, eased as the mock-up's curves */
@@ -529,12 +537,19 @@ static void pm_lfo(void)
     static const uint8_t DP[4] = {P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP};
     uint32_t span = 0xFFFFFFFFu / 147u, ph0 = t->lfo_ph - 50u * span, k;   /* (1.5 cycles across, the ball at x 50) */
     int32_t x, px = 0, py = 0;
-    for (x = 0; x <= 220; x += 3) {                     /* the pipe */
-        int32_t y = PL_Q(64) - lfo_wave((track_t *)t, ph0 + (uint32_t)x * span) * 38 * 16 / 32768;
-        if (x) pl_seg(PL_Q(10 + px), py, PL_Q(10 + x), y, PL_Q(5), T_THEME);
-        px = x;
-        py = y;
+    pl_sm = 3;
+    for (k = 0; k < 3u; k++) {                          /* the pipe, three times out of register: sky, pink, the room's
+                                                         * green; lights on black, white where all three meet */
+        static const int8_t OX[3] = {-4, 4, 0}, OY[3] = {-6, 6, 0};
+        static const uint16_t PC[3] = {RM_SKY, RM_PINK, 0};
+        for (x = 0; x <= 220; x += 3) {
+            int32_t y = PL_Q(64 + OY[k]) - lfo_wave((track_t *)t, ph0 + (uint32_t)x * span) * 38 * 16 / 32768;
+            if (x) pl_seg(PL_Q(10 + px + OX[k]), py, PL_Q(10 + x + OX[k]), y, PL_Q(4), k < 2u ? PC[k] : T_THEME);
+            px = x;
+            py = y;
+        }
     }
+    pl_sm = 0;
     for (k = 4; k-- > 0;) {                             /* the ball riding it, its trail */
         int32_t y = PL_Q(64) - lfo_wave((track_t *)t, ph0 + 50u * span) * 38 * 16 / 32768 - PL_Q(22) + PL_Q(2) * (int32_t)k;
         pl_disc(PL_Q(60 - 9 * (int32_t)k), y, PL_Q(7) - (int32_t)k * 22, T_ACCENT, 256 - (int32_t)k * 56, 0);
@@ -578,7 +593,7 @@ static void pm_step(void)
         int32_t x = 24 + (int32_t)(i & 7u) * 55 / 2, y = 32 + (int32_t)(i >> 3) * 52;
         int has = s->time == ST_NOTE && (s->n || s->hit), cur = base + i == ui.cursor;
         uint16_t c = base + i >= len ? pl_faint(30) : T_TEXT;
-        if (base + i == pl && !cur) pl_disc(PL_Q(x), PL_Q(y), PL_Q(15), T_BG == RM_YEL ? ux_mix(T_BG, RM_RED, 35) : pl_faint(25), 256, 0);
+        if (base + i == pl && !cur) pl_band(x - 4, y - 20, x + 4, y + 20, 22, RM_PINK);   /* (the playhead: a slanted band) */
         if (has) pl_disc(PL_Q(x), PL_Q(y), PL_Q(12), c, 256, 0);
         else if (s->time == ST_TIE) pl_pill(x - 12, y - 4, 24, 8, c, T_BG);
         else pl_ring(PL_Q(x), PL_Q(y), PL_Q(10) + 8, 40, c, 256);
@@ -709,9 +724,14 @@ static void pm_parts(void)
         char b[4] = {(char)('A' + (r->slot & 3u)), 0};
         if (x + w > 236) { if (y > 84) break; x = 4; }
         if (w > 44) w = 44;
-        pl_pill(x, y, w, 18, graph_project_used(r->slot) ? TRK_COL[r->slot & 3u] : pl_faint(14), T_BG);
+        {
+            int16_t q[8];
+            q[0] = (int16_t)PL_Q(x + 5); q[1] = (int16_t)PL_Q(y); q[2] = (int16_t)PL_Q(x + w + 5); q[3] = (int16_t)PL_Q(y);
+            q[4] = (int16_t)PL_Q(x + w - 5); q[5] = (int16_t)PL_Q(y + 18); q[6] = (int16_t)PL_Q(x - 5); q[7] = (int16_t)PL_Q(y + 18);
+            pl_poly(q, 4, graph_project_used(r->slot) ? TRK_COL[r->slot & 3u] : pl_faint(14), 256);
+        }
         pl_text_c(x + w / 2, y + 9, &AF_S, 0, b, RM_BLACK, pl_px(x + w / 2, y + 9));
-        x += w + 4;
+        x += w - 3;                                     /* (the next leans on it: overprinted) */
     }
     if (!n) pl_text_c(120, 96, &AF_S, 0, "NO ROWS", pl_faint(50), T_BG);
 }
@@ -800,10 +820,10 @@ static void pm_harm(void)
         int32_t x = 120 + ((int32_t)i * 2 - (int32_t)n + 1) * 28, y = i == now ? 48 : 56;
         uint32_t d = off ? i : (uint32_t)hm_dg[i] % 7u;
         uint16_t c = off ? pl_faint(20) : i == now ? T_TEXT : HC[i & 3u];
-        pl_disc(PL_Q(x), PL_Q(y), PL_Q(25), c, 256, 0);
+        pl_disc(PL_Q(x), PL_Q(y), PL_Q(32), c, 256, 3);
         if (off) str_cpy(b, "-", 2); else chord_nm(b, pc, d, (uint32_t)t->p[P_ROOT]);
-        pl_text_c(x, y - 4, &AF_M, 1, b, pl_ink(c), c);
-        if (!off) pl_text_c(x, y + 12, &AF_S, 0, RN7[d], pl_ink(c), c);
+        pl_text_c(x, y - 4, &AF_M, 1, b, pl_ink(c), pl_px(x, y - 4));
+        if (!off) pl_text_c(x, y + 12, &AF_S, 0, RN7[d], pl_ink(c), pl_px(x, y + 12));
     }
     pl_pill(16, 100, 208, 8, pl_faint(18), T_BG);
     if (now < n) pl_pill(16, 100, 208 * (int32_t)(now + 1u) / (int32_t)n, 8, T_THEME, pl_faint(18));
@@ -846,7 +866,8 @@ static void pm_gen(void)
         int32_t x = i < 3u ? 36 : 204, y = 24 + (int32_t)(i % 3u) * 34;
         uint16_t c = i < trk_live ? TRK_COL[i] : pl_faint(25);
         d[0] = (char)('1' + i);
-        pl_disc(PL_Q(x), PL_Q(y), PL_Q(13), c, 256, 1);
+        pl_disc(PL_Q(x), PL_Q(y), PL_Q(13), c, 256, 3);
+        if (c == T_BG) pl_ring(PL_Q(x), PL_Q(y), PL_Q(13), 32, T_TEXT, 256);   /* (the room's own colour: its outline) */
         pl_text_c(x, y, &AF_S, 0, d, RM_BLACK, c);
     }
     pl_text_c(120, 114, &AF_S, 0, "OCT+ ROLL   OCT- UNDO", T_TEXT, T_BG);

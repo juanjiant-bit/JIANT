@@ -1013,3 +1013,10 @@ página.
   - **ENV:** tres planos: ataque, decay con sustain y release.
   - **EDIT del SAMPLER:** una franja amarilla inclinada marca START y LENGTH, con los óvalos encima.
 - Costo: +332 B de imagen.
+- (beta13) Más salas con sobreimpresión:
+  - **LFO:** la onda son tres caños corridos como un registro de imprenta (celeste, rosa y el verde de la sala). Sobre el negro se suman y se ponen blancos donde se juntan.
+  - **SEQ STEP:** el paso que suena lleva una franja rosa inclinada.
+  - **SCL › PROG:** los acordes son pelotas más grandes que se pisan.
+  - **SAVE › PART SLOTS:** el arreglo son baldosas inclinadas que se apoyan una sobre otra.
+  - **GEN** y los granos de **GRAIN** también se sobreimprimen. Una pelota del mismo color que la sala lleva contorno.
+  - `pl_op` junta la regla de mezcla y el grano, y la usan `pl_poly` y `pl_disc` (modo 3).
