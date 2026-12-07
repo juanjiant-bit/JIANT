@@ -99,6 +99,65 @@ static void pl_pill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint
 {
     cv_rrect(x, y, w, h, (w < h ? w : h) / 2, c, under);
 }
+/* (the posters' overprint) a convex polygon, n corners (Q4, either winding), antialiased; a = 0..256 its opacity.
+ * Overprinted: where it lies on another shape the two mix, as inks on a light room (multiplied: yellow on sky, green)
+ * and as lights on a dark one (screened: they brighten); on the room's ground its colour as it is */
+static __attribute__((noinline)) void pl_poly(const int16_t *p, uint32_t n, uint16_t c, int32_t a)
+{
+    int32_t nx[6], ny[6], x0 = 9999, x1 = -9999, y0 = 9999, y1 = -9999, x, y, ar = 0, lt = room_light();
+    uint32_t i, g;
+    if (n < 3u || n > 6u) return;
+    for (i = 0; i < n; i++) {
+        const int16_t *q = p + 2u * i, *r = p + 2u * ((i + 1u) % n);
+        ar += q[0] * r[1] - r[0] * q[1];
+        if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0];
+        if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1];
+    }
+    for (i = 0; i < n; i++) {                           /* each edge's inward normal, Q12 */
+        const int16_t *q = p + 2u * i, *r = p + 2u * ((i + 1u) % n);
+        int32_t ex = r[0] - q[0], ey = r[1] - q[1], l = (int32_t)pl_isqrt((uint32_t)(ex * ex + ey * ey));
+        if (!l) l = 1;
+        if (ar < 0) { ex = -ex; ey = -ey; }
+        nx[i] = -ey * 4096 / l;
+        ny[i] = ex * 4096 / l;
+    }
+    x0 >>= 4; x1 = (x1 >> 4) + 1; y0 >>= 4; y1 = (y1 >> 4) + 1;
+    if (y0 + cv_oy < 0) y0 = -cv_oy;
+    if (y1 + cv_oy >= (int32_t)cv_h) y1 = (int32_t)cv_h - 1 - cv_oy;
+    if (x0 < 0) x0 = 0;
+    if (x1 >= (int32_t)cv_w) x1 = (int32_t)cv_w - 1;
+    for (y = y0; y <= y1; y++)
+        for (x = x0; x <= x1; x++) {
+            int32_t px = x * 16 + 8, py = y * 16 + 8, dm = 9999, d;
+            uint16_t u;
+            for (i = 0; i < n && dm > -8; i++) {
+                d = ((px - p[2u * i]) * nx[i] + (py - p[2u * i + 1u]) * ny[i]) >> 12;   /* (Q4: inside > 0) */
+                if (d < dm) dm = d;
+            }
+            if (dm <= -8) continue;
+            u = pl_px(x, y);
+            u = u == T_BG ? c : lt ? pl_mul(u, c) : (uint16_t)~pl_mul((uint16_t)~u, (uint16_t)~c);
+            g = ((uint32_t)x * 73856093u ^ (uint32_t)(y + cv_oy) * 19349663u) * 2654435761u >> 27;   /* (the grain: a pixel in
+                                                         * eight a little darker or lighter, fixed as paper's) */
+            if (g < 2u) u = ux_mix(u, RM_BLACK, 7 + (int32_t)g * 4);
+            else if (g > 29u) u = ux_mix(u, RM_CREAM, 12);
+            og_plot(x, y, u, (dm >= 8 ? 256 : (dm + 8) * 16) * a >> 8);
+        }
+}
+/* a band from (xa, ya) to (xb, yb) (px), w wide: a bar of the posters */
+static void pl_band(int32_t xa, int32_t ya, int32_t xb, int32_t yb, int32_t w, uint16_t c)
+{
+    int32_t dx = xb - xa, dy = yb - ya, l = (int32_t)pl_isqrt((uint32_t)(dx * dx + dy * dy)), ox, oy;
+    int16_t q[8];
+    if (!l) return;
+    ox = -dy * w * 8 / l;                               /* (half the width, Q4) */
+    oy = dx * w * 8 / l;
+    q[0] = (int16_t)(xa * 16 + ox); q[1] = (int16_t)(ya * 16 + oy);
+    q[2] = (int16_t)(xb * 16 + ox); q[3] = (int16_t)(yb * 16 + oy);
+    q[4] = (int16_t)(xb * 16 - ox); q[5] = (int16_t)(yb * 16 - oy);
+    q[6] = (int16_t)(xa * 16 - ox); q[7] = (int16_t)(ya * 16 - oy);
+    pl_poly(q, 4, c, 256);
+}
 /* black text on a light colour, cream on a dark one */
 static uint16_t pl_ink(uint16_t bg)
 {
@@ -325,38 +384,41 @@ static void pl_dashes(int32_t cx, int32_t cy, int32_t r)
         pl_disc(cx + og_cos((uint32_t)a) * r / 32768, cy + og_sin((uint32_t)a) * r / 32768, 22, T_TEXT, 256, 0);
 }
 
-/* HOME: six tracks as overlapping coloured balls (multiplied where they cross), the size their level, the one chosen
- * with a ring of dashes, its number large and its sound under it */
+/* HOME: the six tracks as layers (the posters'): wedges stacked from the top, overprinted where they lie on each other,
+ * each as long as its level, a beat stretching it; the one chosen a black ball at its point with its number, its sound
+ * on top */
 static void pm_home(void)
 {
-    static const uint8_t P[6][2] = {{66, 66}, {130, 48}, {182, 76}, {104, 110}, {160, 122}, {206, 124}};   /* (the mock-up's,
-                                                         * from row 26) */
-    static const uint8_t R[6] = {40, 30, 26, 34, 22, 18};
     uint32_t k, sel = song.sel % NTRK;
-    int32_t rr[6];
+    int32_t tip[6];
+    char nm[20];
     for (k = 0; k < NTRK; k++) {
         const track_t *t = &trk[k];
         const step_t *s = &t->step[seq_src(t, t->seq_idx) % NSTEP];
-        int32_t r = (int32_t)R[k] * (40 + (int32_t)trk_level(k) * 60 / 104) / 100;
-        if (r > R[k] + 4) r = R[k] + 4;
-        if (song.playing && t->seq_active && s->time == ST_NOTE && (s->n || s->hit)) r += 2;   /* (a beat: it swells) */
-        if (t->p[P_MUTE]) r = r * 2 / 3;
-        rr[k] = r;
-        pl_disc(PL_Q(P[k][0]), PL_Q(P[k][1]), PL_Q(r), t->p[P_MUTE] ? pl_faint(25) : TRK_COL[k], 236, 1);
+        int32_t y = 22 + (int32_t)k * 16, x = 76 + (int32_t)trk_level(k) * 140 / 127;
+        int16_t q[6];
+        if (song.playing && t->seq_active && s->time == ST_NOTE && (s->n || s->hit)) x += 8;   /* (a beat: it stretches) */
+        if (t->p[P_MUTE]) x = 40 + (x - 40) / 3;
+        if (x > 230) x = 230;
+        tip[k] = x;
+        q[0] = 0; q[1] = (int16_t)PL_Q(y); q[2] = (int16_t)PL_Q(x); q[3] = (int16_t)PL_Q(y + 24); q[4] = 0; q[5] = (int16_t)PL_Q(y + 48);
+        pl_poly(q, 3, t->p[P_MUTE] ? pl_faint(22) : TRK_COL[k], 256);
     }
-    pl_dashes(PL_Q(P[sel][0]), PL_Q(P[sel][1]), PL_Q(rr[sel] + 5));
     for (k = 0; k < NTRK; k++) {
+        int32_t y = 22 + (int32_t)k * 16 + 24, x = tip[k] - (k == sel ? 0 : 14);
         char d[2] = {(char)('1' + k), 0};
         if (k == sel) {
-            char nm[16];
-            cv_text_on(P[k][0] + ink_in(&AF_V, d, 0), P[k][1] - 4 - AF_V_CAP_H / 2 - AF_V_CAP_Y, &AF_V, d, RM_BLACK, pl_px(P[k][0], P[k][1] - 4));
-            sound_name(&trk[k], nm);
-            if (!nm[0]) str_cpy(nm, trk_engp(&trk[k])->name, sizeof nm);
-            text_fit(nm, sizeof nm, nm, &AF_S, rr[k] * 2 - 6);
-            pl_text_c(P[k][0], P[k][1] + 12, &AF_S, 0, nm, RM_BLACK, pl_px(P[k][0], P[k][1] + 12));
-        } else
-            pl_text_c(P[k][0], P[k][1] + 1, &AF_S, 0, d, RM_BLACK, pl_px(P[k][0], P[k][1] + 1));
+            pl_disc(PL_Q(x), PL_Q(y), PL_Q(11), RM_BLACK, 256, 0);
+            pl_text_c(x, y, &AF_S, 0, d, RM_CREAM, RM_BLACK);
+        } else {
+            uint16_t u = pl_px(x, y);
+            pl_text_c(x, y, &AF_S, 0, d, pl_ink(u), u);
+        }
     }
+    sound_name(&trk[sel], nm);
+    if (!nm[0]) str_cpy(nm, trk_engp(&trk[sel])->name, sizeof nm);
+    text_fit(nm, sizeof nm, nm, &AF_M, 200);
+    cv_text_on(10, PL_CAPY(M, 9), &AF_M, nm, T_TEXT, T_BG);
 }
 /* EDIT SAMPLER: the sample as ovals, a fourteenth each, tall as it is loud; what plays pink, START and LENGTH a yellow
  * bracket, the head a red dot */
@@ -382,17 +444,18 @@ static void pm_sample(void)
     b0 = st * 14 / 128;
     b1 = (st + (127 - st) * ln / 127) * 14 / 128;
     if (b1 > 13) b1 = 13;
+    {   /* START .. LENGTH: a yellow slanted band behind, the ovals overprinted on it; the head a red dot */
+        int32_t xa = 16 + b0 * 243 / 16 - 6, xb = 16 + (b1 + 1) * 243 / 16 + 6;
+        int16_t q[8];
+        q[0] = (int16_t)PL_Q(xa + 10); q[1] = (int16_t)PL_Q(28); q[2] = (int16_t)PL_Q(xb + 10); q[3] = (int16_t)PL_Q(28);
+        q[4] = (int16_t)PL_Q(xb - 10); q[5] = (int16_t)PL_Q(110); q[6] = (int16_t)PL_Q(xa - 10); q[7] = (int16_t)PL_Q(110);
+        pl_poly(q, 4, T_ACCENT, 256);
+    }
     for (i = 0; i < 14; i++) {
         int32_t h = 10 + pk[i] * 76 / mx, in = i >= b0 && i <= b1;
         pl_oval(PL_Q(16) + i * 243 + 8, PL_Q(66), PL_Q(7), h * 8, in ? T_THEME : pl_faint(35), 256);
     }
-    {   /* START and LENGTH: a yellow bracket under them; the head a red dot */
-        int32_t xa = 16 + b0 * 152 / 10 - 9, xb = 16 + b1 * 152 / 10 + 5;
-        pl_pill(xa, 112, 4, 12, T_ACCENT, T_BG);
-        pl_pill(xb, 112, 4, 12, T_ACCENT, T_BG);
-        pl_pill(xa, 118, xb - xa + 4, 3, T_ACCENT, T_BG);
-        pl_disc(PL_Q(16 + (b0 * 3 + b1) * 152 / 40) + 8, PL_Q(66), PL_Q(6), RM_RED, 256, 0);
-    }
+    pl_disc(PL_Q(16 + (b0 * 3 + b1) * 243 / 64) + 8, PL_Q(66), PL_Q(6), RM_RED, 256, 0);
     str_cpy(b, "SLOT ", sizeof b);
     fmt_cat(b, t->p[P_E0] + 1);
     if (s && s->fr) {
@@ -436,20 +499,24 @@ static int32_t pl_ease(int32_t a, int32_t b, int32_t x, int32_t x0, int32_t x1)
     u = (int32_t)(32768 - og_cos((uint32_t)u >> 1)) / 2;   /* (1 - cos(pi u)) / 2 */
     return a + (b - a) * u / 32768;
 }
-/* ENV: a cream hill on red; a ball at the peak, at the decay's end and at the release's start (the one turned black) */
+/* ENV: the envelope as three overprinted planes: the attack a rising wedge, the decay and sustain a plateau, the
+ * release a falling wedge; a ball at the peak, at the decay's end and at the release's start (the one turned black) */
 static void pm_env(void)
 {
     int32_t base = 122, top = 16, x1 = 14 + 36 + pl_r(0) * 60 / 1000, x2 = x1 + 30 + pl_r(1) * 40 / 1000,
-            ys = base - pl_r(2) * (base - top) / 1000, x3 = 228 - (40 + pl_r(3) * 150 / 1000), x;
+            ys = base - pl_r(2) * (base - top) / 1000, x3 = 228 - (40 + pl_r(3) * 150 / 1000);
+    int16_t q[10];
     if (x3 < x2 + 6) x3 = x2 + 6;
-    for (x = 14; x <= 228; x++) {
-        int32_t y16 = (x < x1 ? pl_ease(base * 16, top * 16, x, 14, x1) : x < x2 ? pl_ease(top * 16, ys * 16, x, x1, x2) :
-                       x < x3 ? ys * 16 : pl_ease(ys * 16, base * 16, x, x3, 228)), y = (y16 + 15) >> 4;
-        cv_rect(x, y, 1, base - y + 1, T_TEXT);
-        if (y16 & 15) og_plot(x, y - 1, T_TEXT, (16 - (y16 & 15)) * 16);   /* (the top edge smoothed) */
-    }
-    for (x = 18; x < x1 - 4; x += 7)                    /* the attack's dotted line */
-        pl_disc(PL_Q(x), pl_ease(base * 16, top * 16, x, 14, x1), 24, RM_BLACK, 256, 0);
+    q[0] = (int16_t)PL_Q(14); q[1] = (int16_t)PL_Q(base); q[2] = (int16_t)PL_Q(x1); q[3] = (int16_t)PL_Q(top);
+    q[4] = (int16_t)PL_Q(x1 + 18); q[5] = (int16_t)PL_Q(base);
+    pl_poly(q, 3, T_TEXT, 256);                          /* the attack */
+    q[0] = (int16_t)PL_Q(x1 - 10); q[1] = (int16_t)PL_Q(base); q[2] = (int16_t)PL_Q(x1); q[3] = (int16_t)PL_Q(top);
+    q[4] = (int16_t)PL_Q(x2); q[5] = (int16_t)PL_Q(ys); q[6] = (int16_t)PL_Q(x3); q[7] = (int16_t)PL_Q(ys);
+    q[8] = (int16_t)PL_Q(x3); q[9] = (int16_t)PL_Q(base);
+    pl_poly(q, 5, RM_YEL, 256);                          /* the decay, the sustain */
+    q[0] = (int16_t)PL_Q(x3 - 14); q[1] = (int16_t)PL_Q(base); q[2] = (int16_t)PL_Q(x3); q[3] = (int16_t)PL_Q(ys);
+    q[4] = (int16_t)PL_Q(228); q[5] = (int16_t)PL_Q(base);
+    pl_poly(q, 3, RM_PINK, 256);                         /* the release */
     pl_disc(PL_Q(x1), PL_Q(top), PL_Q(8), pl_card[0].hot ? RM_BLACK : room_k[0], 256, 0);
     pl_disc(PL_Q(x2), PL_Q(ys), PL_Q(8), pl_card[1].hot || pl_card[2].hot ? RM_BLACK : room_k[2], 256, 0);
     pl_disc(PL_Q(x3), PL_Q(ys), PL_Q(8), pl_card[3].hot ? RM_BLACK : room_k[3], 256, 0);
@@ -483,27 +550,23 @@ static void pm_lfo(void)
             break;
         }
 }
-/* FX SENDS: each send a shape that grows with its knob: DIST a zigzag, DELAY balls that shrink, SPACE rings, CHORUS two
- * circles crossing */
+/* FX SENDS: the posters' bars crossing, each as wide as its send: DIST across, DELAY down, SPACE and CHORUS the two
+ * diagonals; where they cross they overprint; a legend at the left, its colour and its name */
 static void pm_fx(void)
 {
-    int32_t ds = pl_r(0), dl = pl_r(1), sp = pl_r(2), ch = pl_r(3), i, amp = 6 + ds * 10 / 1000;
-    uint16_t lc = T_TEXT;
-    for (i = 0; i < 4; i++)                             /* (the points 38 + amp, 38 - amp, ..: 10 px apart) */
-        pl_seg(PL_Q(14 + i * 10), PL_Q(i & 1 ? 38 - amp : 38 + amp), PL_Q(24 + i * 10), PL_Q(i & 1 ? 38 + amp : 38 - amp), 56, RM_RED);
-    for (i = 0; i < 5; i++)
-        pl_disc(PL_Q(84 + i * 13), PL_Q(38), PL_Q(13) - i * (24 + (1000 - dl) * 16 / 1000) * 16 / 10, RM_YEL, 256 - i * 44, 0);
-    for (i = 4; i >= 0; i--)
-        pl_ring(PL_Q(192), PL_Q(38), PL_Q(6) + i * (64 + sp * 64 / 1000), PL_Q(4), RM_SKY, 256 - i * 41);
-    {
-        int32_t d = 5 + ch * 8 / 1000;
-        pl_disc(PL_Q(117 - d), PL_Q(92), PL_Q(18), RM_PINK, 230, 0);
-        pl_disc(PL_Q(117 + d), PL_Q(92), PL_Q(18), RM_COBALT, 230, 2);
+    static const uint16_t C[4] = {RM_YEL, RM_SKY, RM_PINK, RM_GREEN};
+    static const char N[4][7] = {"DIST", "DELAY", "SPACE", "CHORUS"};
+    static const int8_t B[4][4] = {{-74, 0, 74, 0}, {0, -60, 0, 60}, {-52, 52, 52, -52}, {-52, -52, 52, 52}};
+    uint32_t i;
+    for (i = 0; i < 4u; i++) {
+        int32_t w = 4 + pl_r(i) * 34 / 1000;
+        pl_band(162 + B[i][0], 64 + B[i][1], 162 + B[i][2], 64 + B[i][3], w, C[i]);
     }
-    pl_text_c(34, 73, &AF_S, 0, "DIST", lc, T_BG);
-    pl_text_c(106, 63, &AF_S, 0, "DELAY", lc, T_BG);
-    pl_text_c(192, 77, &AF_S, 0, "SPACE", lc, T_BG);
-    pl_text_c(117, 121, &AF_S, 0, "CHORUS", lc, T_BG);
+    for (i = 0; i < 4u; i++) {
+        int32_t y = 16 + (int32_t)i * 16;
+        cv_rect(10, y - 5, 14, 10, C[i]);
+        cv_text_on(30, PL_CAPY(S, y), &AF_S, N[i], pl_card[i].hot ? T_TEXT : pl_faint(65), T_BG);
+    }
 }
 /* SEQ STEP: the 16 steps as dots: full a note, a ring a rest; the step edited red with its number */
 static void pm_step(void)
@@ -532,18 +595,24 @@ static void pm_step(void)
     pl_disc(PL_Q(76), PL_Q(121), PL_Q(4), RM_COBALT, 256, 0);
     cv_text_on(84, PL_CAPY(S, 121), &AF_S, "PROBABILIDAD", pl_faint(60), T_BG);
 }
-/* GLO MIX: six pills filling with each track's colour, a ball with its number riding the level */
+/* GLO MIX: six slanted bars, one a track, overprinted where they lean on each other, as tall as its level; a ball with
+ * its number at the top (the one chosen black) */
 static void pm_mix(void)
 {
     uint32_t k, sel = song.sel % NTRK;
     for (k = 0; k < NTRK; k++) {
-        int32_t x = 30 + (int32_t)k * 36, l = (int32_t)trk_level(k), y = 112 - l * 96 / 127;
-        uint16_t bc = k == sel ? T_TEXT : TRK_COL[k];
+        int32_t x = 22 + (int32_t)k * 36, l = (int32_t)trk_level(k), y = 112 - l * 90 / 127;
+        int16_t q[8];
+        q[0] = (int16_t)PL_Q(x - 12); q[1] = (int16_t)PL_Q(122); q[2] = (int16_t)PL_Q(x + 16); q[3] = (int16_t)PL_Q(122);
+        q[4] = (int16_t)PL_Q(x + 30); q[5] = (int16_t)PL_Q(y); q[6] = (int16_t)PL_Q(x + 2); q[7] = (int16_t)PL_Q(y);
+        pl_poly(q, 4, trk[k].p[P_MUTE] ? pl_faint(22) : TRK_COL[k], 256);
+    }
+    for (k = 0; k < NTRK; k++) {
+        int32_t x = 22 + (int32_t)k * 36 + 16, y = 112 - (int32_t)trk_level(k) * 90 / 127;
+        uint16_t bc = k == sel ? RM_BLACK : trk[k].p[P_MUTE] ? pl_faint(30) : TRK_COL[k];
         char d[2] = {(char)('1' + k), 0};
-        pl_pill(x - 7, 12, 14, 104, pl_faint(10), T_BG);
-        if (!trk[k].p[P_MUTE]) pl_pill(x - 7, y, 14, 116 - y, TRK_COL[k], pl_faint(10));
-        pl_disc(PL_Q(x) + 8, PL_Q(y + 7), PL_Q(13), trk[k].p[P_MUTE] ? pl_faint(30) : bc, 256, 0);
-        pl_text_c(x, y + 7, &AF_S, 0, d, pl_ink(bc), bc);
+        pl_disc(PL_Q(x), PL_Q(y - 2), PL_Q(10), bc, 256, 0);
+        pl_text_c(x, y - 2, &AF_S, 0, d, pl_ink(bc), bc);
     }
 }
 /* a value's row: its name at the left, the value at the right, under them a pill that fills to it with the knob's ball
