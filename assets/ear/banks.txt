@@ -1,23 +1,23 @@
 # JIANT EAR's factory banks (tools/gen_ear_samples.py): bank slot name sh root fmt(U mu-law, A ADPCM)  # source
 # the same role in each slot in every bank (a pattern carries over); tonal slots tuned to their ROOT
-bank 1 VIVO   # played: piano, guitar, casio, teponaztli, the MPC
+bank 1 OBJETO # the default: found objects, djembe, guitar and bells from the free library "Stems, Loops, and Samples" (CREDITS.md)
 bank 2 DURO   # gabber, breakcore, the drone; Mashin, nordelta's synths
-1  1 KICK   1  60 U  # f10_A04_098, 0.35 s, 7840 B
-1  2 SNARE  1  60 U  # f03_A15_all, 0.29 s, 6400 B
-1  3 CLAP   1  60 A  # (noise: ADPCM, beta17) f10_A02_099, 0.17 s, 3808 B
-1  4 CHAT   1  60 A  # (noise: ADPCM, beta17) f03_A08_003, 0.08 s, 1792 B
-1  5 OHAT   1  60 A  # (noise: ADPCM, beta17) f03_A12_all, 0.29 s, 6368 B
-1  6 TOM    1  71 A  # f03_A16_017 teponaztli, tuned -40 c, 0.16 s, 2260 B
-1  7 RIM    1  60 U  # f10_A09_097, 0.04 s, 864 B
-1  8 PERC   1  60 A  # f03_A11_001, 0.20 s, 2700 B
-1  9 KEYS   1  73 A  # f05_A05_all piano, tuned -5 c, 0.55 s, 7560 B
-1 10 PAD    2  29 A  # f02_B02 11.00s casio pad, tuned +7 c, 1.41 s, 9700 B
-1 11 LEAD   1  48 A  # f08_A03_all guitar pluck, tuned -4 c, 0.17 s, 2300 B
-1 12 BASS   2  33 A  # f02_A14_008 casio bass, tuned -1 c, 0.36 s, 2520 B
-1 13 BELL   1  72 A  # f08_A06_all, tuned -40 c, 0.35 s, 4860 B
-1 14 AIR    2  60 A  # f02_B09 3.75s noise, HP 1.5k, 1.09 s, 7560 B
-1 15 LOOP   2  60 A  # f02_A12 casio drums 1.84s, 2 beats at 129 BPM, 0.92 s, 6340 B
-1 16 FX     1  60 A  # f04_A04_all, 0.22 s, 3100 B
+1  1 KICK   1  60 U  # Djembe Open Bass, 0.35 s
+1  2 SNARE  1  60 U  # Pizza pan 1, 0.29 s
+1  3 CLAP   1  60 A  # Can 1, 0.17 s
+1  4 CHAT   1  60 A  # Nut Shaker, 0.08 s
+1  5 OHAT   1  60 A  # Ankle Bells, 0.29 s
+1  6 TOM    1  60 A  # Djembe Open Tone, 0.16 s
+1  7 RIM    1  60 U  # Clave, 0.04 s
+1  8 PERC   1  80 A  # Glass Bottle 3, tuned +29 c, 0.20 s
+1  9 KEYS   1  60 A  # Bell Tone C Mallet, tuned +19 c, 0.55 s
+1 10 PAD    2  60 A  # Guitar e high (tuned to C, 11k), its ring from 0.25 s, -19 c, 1.41 s
+1 11 LEAD   1  60 A  # Guitar e high (tuned to C), -19 c, 0.17 s
+1 12 BASS   2  36 A  # Guitar E low p (tuned to C, 11k), -13 c, 0.36 s
+1 13 BELL   1  60 A  # Bell Ting C Mallet, tuned +17 c, 0.35 s
+1 14 AIR    2  60 A  # Maraca Swirl (11k), HP 1.5k, 1.09 s
+1 15 LOOP   2  60 A  # Drum Loops/Funky Djembe 125bpm, beats 92-93, 0.96 s
+1 16 FX     1  60 A  # Pot Lid 3, 0.22 s
 2  1 KICK   1  60 U  # A03_181, 0.34 s, 7456 B
 2  2 SNARE  1  60 U  # A02_040, 0.09 s, 1888 B
 2  3 CLAP   1  60 A  # (noise: ADPCM, beta17) f07_B09_006, 0.25 s, 5536 B
@@ -34,7 +34,7 @@ bank 2 DURO   # gabber, breakcore, the drone; Mashin, nordelta's synths
 2 14 AIR    2  60 A  # A01 drone 50.75s, HP 1.5k, 1.09 s, 7560 B
 2 15 LOOP   2  60 A  # A02 breakcore 23.20s, 2 beats at 161 BPM, 0.74 s, 5120 B
 2 16 FX     1  60 A  # f07_A05_all, 0.39 s, 5400 B
-bank 3 GOLPE  # a louder kit from the same material; 9..16 VIVO's and DURO's (=B: shared, no bytes)
+bank 3 GOLPE  # a louder kit; 9..16 OBJETO's and DURO's (=B: shared, no bytes)
 3  1 KICK   1  60 U  # f07_A15_all, soft clip x1.6, 0.42 s, 9280 B
 3  2 SNARE  1  60 U  # f04_A03_all, soft clip x1.6, 0.30 s, 6624 B
 3  3 CLAP   1  60 A  # (noise: ADPCM, beta17) f02_A09_002, soft clip x1.4, 0.21 s, 4576 B
