@@ -1046,6 +1046,41 @@ def audio_map(syms, dis):
     AUDIO_MAP.write_text("\n".join(out) + "\n")
 
 
+def misaligned_words(dis):
+    """(JIANT EAR beta25) 32-bit loads/stores at an address the code builds from a RAM symbol plus constants that is
+    not word-aligned: the FM-1 faults MA on them (the emulator does not). Followed within a function, across branches;
+    a call forgets the registers."""
+    R, bad = {}, []
+    for ln in dis.splitlines():
+        m = re.match(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*(.*)$", ln)
+        if not m:
+            if re.match(r"^[0-9a-f]+ <", ln):
+                R = {}
+            continue
+        ins = m.group(3).split("#")[0].strip()
+        mm = re.match(r"(r\d+) = (-?\d+) <", ins)
+        if mm and 0x1C00000 <= int(mm.group(2)) < 0x1D00000:
+            R[mm.group(1)] = int(mm.group(2))
+            continue
+        mm = re.match(r"(r\d+) = (r\d+) \+ (-?\d+)$", ins)
+        if mm and mm.group(2) in R:
+            R[mm.group(1)] = R[mm.group(2)] + int(mm.group(3))
+            continue
+        mm = re.match(r"(r\d+) \+= (-?\d+)$", ins)
+        if mm and mm.group(1) in R:
+            R[mm.group(1)] += int(mm.group(2))
+            continue
+        for mm in re.finditer(r"(?<!b)(h?)\[(r\d+)(?:\+(-?\d+))?\]", ins):   # (a word: 4; h[], a half-word: 2)
+            if mm.group(2) in R and (R[mm.group(2)] + int(mm.group(3) or 0)) % (2 if mm.group(1) else 4):
+                bad.append(f"{m.group(1)}: {ins} ({R[mm.group(2)] + int(mm.group(3) or 0):#x})")
+        mm = re.match(r"(r\d+) = ", ins)
+        if mm:
+            R.pop(mm.group(1), None)
+        if re.search(r"\bcall\b", ins):
+            R = {}
+    return bad
+
+
 def check(img, syms, dis, rt):
     errors, notes = [], []
     mul64 = mul64_near_loads(dis)       # (0.9.9-stab) the CPU fault of felucca-bsp docs/CPU.md: a note, the code may be fine
@@ -1091,6 +1126,15 @@ def check(img, syms, dis, rt):
     def sym(name):
         mm = re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M)
         return int(mm.group(1), 16) if mm else 0
+    mis = misaligned_words(dis)
+    if mis:
+        errors.append(f"32/16-bit accesses at misaligned addresses (MA on the FM-1): {mis[:4]}")
+    else:
+        notes.append("no 32-bit or 16-bit access found at a misaligned RAM address")
+    for name in ("dc_hash", "smp_arena"):   # (JIANT EAR beta25) arrays read and written as 32-bit words (ui.c anim_st in
+        a = sym(name)                         # dc_hash's tail, smp.c's word copies): at an odd half-word the FM-1
+        if a % 4:                             # faults MA (the emulator does not); beta24 shipped one
+            errors.append(f"{name} at {a:#010x}, not word-aligned: its 32-bit accesses fault (MA) on the FM-1")
     bss = sym("_bss_end") - 0x01C08000
     pool = sym("_pool_end") - sym("_pool_start")
     pool_top = max(sym("_pool_end"), sym("_c1_stack_hi"))   # (the second core's stacks after the pool)

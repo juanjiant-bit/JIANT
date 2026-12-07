@@ -1247,3 +1247,10 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 
 - **Cómo se eligieron:** se buscaron tramos de altura estable de cada stem, con el método de §0.30, pero sin la nota siguiente adentro. Las raíces se midieron otra vez en el archivo final. Las campanas de Saturday Morning quedaron afuera porque son arpegios rápidos, sin una nota aislada.
 - **Espacio:** la flash de fábrica queda en 177808 B, y la imagen en 581208 B (3.1 KB libres).
+
+### 0.34 Arreglo: la beta24 crasheaba en la FM-1 al prender (MA, desalineado) (beta25)
+- **Lo que pasaba:** la FM-1 mostraba «JIANT CRASH» con PC 020405C4 y el código MA (un acceso desalineado). La beta24 rearmó el banco, y eso corrió los datos de la RAM. El arreglo de la pantalla `dc_hash` (16 bits, en el pool) quedó en 0x01C61736, una dirección par pero no múltiplo de 4. En su cola vive el reloj de las animaciones (`anim_st` en ui.c, con palabras de 32 bits), que se escribe en cada cuadro. Así quedó en 0x01C625F6, y el CPU de la FM-1 no acepta escribir 32 bits ahí. El emulador y los tests en la computadora sí lo aceptan, por eso no lo vieron.
+- **El arreglo:** `dc_hash` lleva `aligned(4)`.
+- **Para que no vuelva a pasar, dos chequeos nuevos en el build (`tools/build.py`):**
+  - `dc_hash` y `smp_arena` tienen que estar alineados a 4.
+  - Un recorrido del desensamblado busca todo acceso de 32 bits a una dirección no múltiplo de 4, o de 16 bits a una dirección impar, armada desde un símbolo de la RAM más constantes. Si encuentra uno, es error. Con el binario de la beta24 encuentra justo el crash; con la beta25 no encuentra ninguno.

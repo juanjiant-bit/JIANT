@@ -291,7 +291,7 @@ static void cv_blit_from(uint32_t x, uint32_t y, uint32_t r0)
 #define DC_USE (DC_MAX - 32u)           /* (codex/anim) the cells the strips may take (HUD's HOME 1878); the last 64 B of the
                                          * hashes keep the animation's clock, its detail (ui.c anim_st): no new RAM, the RAM's
                                          * layout (and so the sound code's addressing) as it was */
-static uint16_t dc_hash[DC_MAX] __attribute__((section(".pool")));
+static uint16_t dc_hash[DC_MAX] __attribute__((section(".pool"), aligned(4)));   /* (beta25: aligned: ui.c anim_st, 32-bit words, lives in its tail; at 2 the FM-1 crashed MA on its first frame) */
 static uint16_t dc_roll __attribute__((section(".pool")));   /* (the cell sent anyway, in turn) */
 static struct { int16_t x, y, w, h; uint16_t base, n; } dc_st[DC_STRIPS] __attribute__((section(".pool")));
 static uint8_t dc_n __attribute__((section(".pool")));
