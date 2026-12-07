@@ -319,6 +319,39 @@
   .homevideo { margin: 18px 0 6px; max-width: 960px; }
   .homevideo video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #050409; border: var(--border) solid var(--line); }
   .homevideo figcaption { margin-top: 6px; color: var(--dim); font-size: 13px; }
+  /* JIANT EAR's touch, kept in the dark (JIANT BIO): a fat round type, balls and pills in the six tracks' colours */
+  @font-face { font-family: "Inter EAR"; font-weight: 900; src: url(fonts/Inter-Black-ear.woff) format("woff"); font-display: swap; }
+  @font-face { font-family: "Inter EAR"; font-weight: 800; src: url(fonts/Inter-ExtraBold-ear.woff) format("woff"); font-display: swap; }
+  :root { --e-yel: #ffd21a; --e-red: #ff3d2e; --e-pink: #ff8fd8; --e-green: #17b26a; --e-sky: #5cc8ff; --e-lilac: #b9a2ff; --e-cream: #f2ecdc; }
+  :root[data-skin="fm"] { --display: "Inter EAR", "Arial Black", system-ui, sans-serif; }
+  :root[data-skin="fm"] h1, :root[data-skin="fm"] .brand { font-weight: 900; text-transform: uppercase; letter-spacing: .01em; }
+  :root[data-skin="fm"] h1 { text-shadow: none; }
+  :root[data-skin="fm"] h2, :root[data-skin="fm"] h3 { font-family: var(--display); font-weight: 800; }
+  :root[data-skin="fm"] .eyebrow::before { border-radius: 50%; box-shadow: none; background: var(--e-red); }
+  :root[data-skin="fm"] .btn { border-radius: 999px; font-family: var(--display); font-weight: 800; }
+  :root[data-skin="fm"] .card, :root[data-skin="fm"] .pathcard { border-radius: 22px; }
+  :root[data-skin="fm"] .num { border-radius: 50%; }
+  .balls { display: flex; gap: 8px; margin: 0 0 14px; } .balls i { width: 14px; height: 14px; border-radius: 50%; display: block; }
+  .balls i:nth-child(1) { background: var(--e-yel); } .balls i:nth-child(2) { background: var(--e-red); } .balls i:nth-child(3) { background: var(--e-pink); }
+  .balls i:nth-child(4) { background: var(--e-green); } .balls i:nth-child(5) { background: var(--e-sky); } .balls i:nth-child(6) { background: var(--e-lilac); }
+  :root[data-skin="byte"] .balls i { border-radius: 0; } :root[data-skin="byte"] .balls i:nth-child(odd) { background: #ff7a1a; } :root[data-skin="byte"] .balls i:nth-child(3n) { background: #a77bff; }
+  :root[data-skin="fm"] .hero h1 .fw { background: none; color: var(--e-yel); }
+  :root[data-skin="fm"] .hero .herocta .btn:not(.ghost) { background: var(--e-red); border-color: var(--e-red); color: #111; }
+  :root[data-skin="fm"] .hero .herocta .btn.ghost { border: 2px solid var(--e-cream); color: var(--e-cream); }
+  .feats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; max-width: 760px; }
+  .feat { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 10px; border-radius: 999px;
+    border: 1.5px solid rgba(242,236,220,.28); color: var(--e-cream); font: 800 13px/1 var(--display); text-transform: uppercase; letter-spacing: .02em;
+    background: rgba(0,0,0,.35); backdrop-filter: blur(2px); opacity: 0; transform: translateY(6px) scale(.9); animation: featin .45s cubic-bezier(.3,1.6,.5,1) forwards; }
+  .feat::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+  .feat:hover, .feat:focus-visible { border-color: var(--c); background: color-mix(in srgb, var(--c) 18%, rgba(0,0,0,.5)); }
+  :root[data-skin="byte"] .feat { border-radius: 2px; font-size: 11px; } :root[data-skin="byte"] .feat::before { border-radius: 0; }
+  @keyframes featin { to { opacity: 1; transform: none; } }
+  /* the welcome */
+  .intro { position: fixed; inset: 0; z-index: 9999; background: #000; cursor: pointer; transition: opacity .7s ease; }
+  .intro canvas { width: 100%; height: 100%; display: block; }
+  .intro.out { opacity: 0; pointer-events: none; }
+  .introskip { position: absolute; right: 18px; bottom: 16px; color: rgba(242,236,220,.45); font: 800 22px/1 "Inter EAR", system-ui; }
+  @media (prefers-reduced-motion: reduce) { .feat { animation: none; opacity: 1; transform: none; } }
   /* home: the entrance, a JIANT EYES world breathing behind the name */
   .hero { position: relative; margin: -24px calc(50% - 50vw) 8px; min-height: min(84svh, 760px); display: flex; align-items: flex-end; overflow: hidden; background: #000; isolation: isolate; }
   #herocv { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; z-index: -2; opacity: 0; transition: opacity 2.4s ease; }
@@ -788,9 +821,11 @@
       <div class="herotxt">
         <p class="eyebrow" data-t="eyebrow"></p>
         <h1>JIANT <span class="fw" id="herofw">FM</span></h1>
+        <div class="balls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <p class="whisper" id="herowhisper"></p>
         <p class="lead" id="herolead"></p>
         <div class="row herocta"><button class="btn" type="button" data-go="radio" data-t="heroEnter"></button><button class="btn ghost" type="button" data-path="fm1" data-t="heroInstall"></button></div>
+        <div class="feats" id="feats"></div>
       </div>
       <span class="herocue" aria-hidden="true"></span>
     </div>

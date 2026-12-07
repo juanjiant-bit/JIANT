@@ -18,6 +18,7 @@ import { Vis as VisEngine, Live as VisLive, forDrawing as visRecipe, VI_NAMES, V
 import { makeTable, toI16, pack as wtPack, unpack as wtUnpack, parseInfo as parseWtInfo, render as wtRender, wav as wtWav, WT, FRAMES, LEN, CHUNKS } from "./wavetable.js";
 import { AudioEditor } from "./audioedit.js";
 import { Eyes, audioFeed, SCENES as EYE_SCENES, FW_SCENES } from "./eyes.js";
+import { intro } from "./intro.js";
 import { mathLib, compile as fmCompile, preview as fmPreview, wave as fmWave, keepText as fmKeep, textOf as fmTextOf } from "./fmformula.js";
 import { captureBackup, restoreBackup, readBackup, songsNotRestored, BACKUP_IDS, bkU32, bkR32, bkCrc, bkPack, bkUnpack, bkManifestAll } from "./fm1backup.js";
 
@@ -3233,10 +3234,11 @@ function homeVideo() {
   tr.kind = "subtitles"; tr.src = src.replace(/\.mp4$/, ".vtt"); tr.srclang = src.match(/-(\w\w)\.mp4$/)[1]; tr.label = tr.srclang.toUpperCase(); v.append(tr);
 }
 function render() {
-  const d = state.dev, fwName = state.fw === "byte" ? "BYTE" : "FM";
+  const d = state.dev, fwName = state.fw === "byte" ? "BYTE" : "BIO";
   $("brandfw").textContent = fwName; $("herofw").textContent = fwName;
   $("herolead").textContent = t(state.fw === "byte" ? "leadByte" : "leadFm");
   $("herowhisper").textContent = t(state.fw === "byte" ? "whisperByte" : "whisperFm");
+  featsRender();
   homeVideo();
   $("sitelink").href = TOOLS[state.fw].base; $("sitelink").textContent = t("siteLink").replace("%s", state.fw === "byte" ? "JIANT BYTE" : "JIANT FM");
   document.querySelectorAll("[data-fw]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.fw === state.fw)));
@@ -3597,7 +3599,7 @@ window.addEventListener("hashchange", () => {
 if (MOCK || QS.has("screen")) find().then(() => { if (QS.has("screen") && state.dev) { screenStart(); } });
 /* (for the tests) */
 loadList();
-try { if (!localStorage.getItem(TOUR_KEY) && !MOCK && !QS.has("notour") && !location.hash) setTimeout(() => tourShow(0), 700); } catch (_) {}
+try { if (!localStorage.getItem(TOUR_KEY) && !MOCK && !QS.has("notour") && !location.hash) setTimeout(function tryTour() { if (introOn) return setTimeout(tryTour, 500); tourShow(0); }, 700); } catch (_) {}
 window.jiantStudio = { tourShow, tourEnd, proj, bkDb, emuMidi, state, find, letGo, screenStart, screenStop, recStart, recStop, setFw, setTarget, go, rec, scr };
 
 /* ------------------------------------------------------------------------- home: the entrance, an EYES world on its own */
@@ -3631,3 +3633,19 @@ function heroRun() {
 }
 document.addEventListener("visibilitychange", heroRun);
 heroRun();
+
+/* ------------------------------------------------------------------------- what Studio holds: pills, and the welcome */
+var FEATS = [["emu", "vEmu"], ["screen", "vScreen"], ["rec", "vRec"], ["ed", "vEd"], ["vis", "vVis"], ["editor", "vEditor"], ["proj", "vProj"], ["radio", "vRadio"], ["learn", "vLearn"]];
+var FEATC = ["var(--e-yel)", "var(--e-red)", "var(--e-pink)", "var(--e-green)", "var(--e-sky)", "var(--e-lilac)"];
+function featsRender() {
+  const box = $("feats"); if (!box || !FEATS) return; const key = state.fw + t("vEmu"); if (box.dataset.k === key) return; box.dataset.k = key;
+  box.replaceChildren(...FEATS.map(([v, k], i) => { const b = document.createElement("button"); b.type = "button"; b.className = "feat"; b.dataset.go = v; b.textContent = t(k); b.style.setProperty("--c", FEATC[i % 6]); b.style.animationDelay = (0.25 + i * 0.07) + "s"; return b; }));
+}
+var introOn = false;
+try {
+  const ok = QS.has("intro") || state.view === "home" && !QS.has("notour") && !QS.has("nointro") && !MOCK && !navigator.webdriver && !matchMedia("(prefers-reduced-motion: reduce)").matches && !sessionStorage.getItem("jiant.studio.intro");
+  if (ok) {
+    introOn = true; sessionStorage.setItem("jiant.studio.intro", "1");
+    intro({ name: state.fw === "byte" ? "BYTE" : "BIO", byte: state.fw === "byte", items: FEATS.map(([, k]) => t(k)), onDone: () => { introOn = false; const f = $("feats"); if (f) { f.dataset.k = ""; featsRender(); } } });
+  }
+} catch (_) {}
