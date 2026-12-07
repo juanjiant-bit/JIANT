@@ -21,10 +21,13 @@ export const PALETTES = {
   scan: ["#03070a", "#0c2a30", "#277470", "#86dcc4", "#effff8"],          // a laser scan
   byte: ["#000000", "#2a0a14", "#7a1424", "#e8361c", "#ff8a1a", "#ffd25a", "#fff1d0"],   // JIANT BYTE's screen: black, embers, orange, a white core
   bytev: ["#000000", "#140a2e", "#4a2a8a", "#a77bff", "#ff7a1a", "#ffe8c0"],             // with its violet
+  ear: ["#08080a", "#1f3cff", "#ff3d2e", "#17b26a", "#ff8fd8", "#5cc8ff", "#ffd21a", "#f2ecdc"],   // JIANT EAR, overprint
   heat: ["#000000", "#1c0638", "#5a0f6e", "#a8205a", "#e0482c", "#f79a1e", "#ffe066", "#ffffff"],   // thermal: black to white through the iron glow
 };
-const SCENES = [["forest", "forest"], ["night", "night"], ["forest", "moss"], ["forest", "bone"], ["night", "ink"], ["forest", "heat"], ["night", "heat"], ["cave", "heat"], ["corridor", "bone"], ["corridor", "ink"], ["cave", "moss"], ["cave", "forest"], ["lines", "night"], ["lines", "ink"], ["cloud", "scan"], ["cloud", "heat"], ["micro", "field"], ["micro", "cyan"], ["trails", "heat"], ["trails", "ink"], ["block", "ink"], ["block", "cyan"], ["radar", "byte"], ["tunnel", "byte"], ["tunnel", "bytev"], ["life", "byte"], ["life", "bytev"], ["scope", "byte"], ["orbit", "bytev"], ["orbit", "byte"], ["fecho", "byte"], ["fecho", "heat"], ["fpoints", "scan"], ["fpoints", "bytev"], ["fcut", "bone"], ["fcut", "byte"], ["fslit", "heat"], ["fslit", "ink"]];
+const SCENES = [["forest", "forest"], ["night", "night"], ["forest", "moss"], ["forest", "bone"], ["night", "ink"], ["forest", "heat"], ["night", "heat"], ["cave", "heat"], ["corridor", "bone"], ["corridor", "ink"], ["cave", "moss"], ["cave", "forest"], ["lines", "night"], ["lines", "ink"], ["cloud", "scan"], ["cloud", "heat"], ["micro", "field"], ["micro", "cyan"], ["trails", "heat"], ["trails", "ink"], ["block", "ink"], ["block", "cyan"], ["radar", "byte"], ["tunnel", "byte"], ["tunnel", "bytev"], ["life", "byte"], ["life", "bytev"], ["scope", "byte"], ["orbit", "bytev"], ["orbit", "byte"], ["fecho", "byte"], ["fecho", "heat"], ["fpoints", "scan"], ["fpoints", "bytev"], ["fcut", "bone"], ["fcut", "byte"], ["fslit", "heat"], ["fslit", "ink"], ["oballs", "ear"], ["oframes", "ear"], ["obars", "ear"], ["owaves", "ear"], ["oworm", "ear"], ["odiscs", "ear"], ["odots", "ear"]];
 export { SCENES };
+import { OVERPRINT, drawOverprint } from "./overprint.js";
+export { OVERPRINT };
 export const FW_SCENES = ["fecho", "fpoints", "fcut", "fslit"];   // made of the firmware's own screen
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - 0.5);
 const hex = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
@@ -62,6 +65,7 @@ export class Eyes {
   input(t) {
     if (t.levels) for (let i = 0; i < 6; i++) this.lv[i] = Math.max(this.lv[i] * 0.6, t.levels[i] || 0);
     const h = t.hits | 0; if (!h) return;
+    this.ohits = (this.ohits | 0) | h;
     const k = this.react ?? 0.6;
     if (h & 1) {                                                   // a kick: a jump (its speed set, not added: it never flies off)
       const f = (0.8 + 1.4 * (this.lv[0] || 0.6)) * (0.5 + k), onGround = this.c.y > this.ground(this.c.x) - this.R * 1.6, up = onGround ? f : f * 0.35;
@@ -123,6 +127,7 @@ export class Eyes {
   frame(now, K = {}) {
     this.def = K.def ?? 0.5; this.react = K.react ?? 0.6; this.mixK = K.mix ?? 0.5;
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000) || 0.016; this.last = now; this.t += dt;
+    if (OVERPRINT.includes(this.scene)) return drawOverprint(this, dt);
     this.step(dt);
     this.bob = Math.sin(this.t * 0.45) * 3 + Math.sin(this.t * 0.17) * 2;   // the eye breathing: near things move more
     const g = this.g, lvl = Math.max(...this.lv), night = this.scene === "night", n = this.P.length;

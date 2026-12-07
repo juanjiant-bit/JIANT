@@ -812,7 +812,7 @@
   :root[data-skin="fm"] .num { background: var(--e-cream); color: #111; border: 0; font-weight: 900; }
   :root[data-skin="fm"] .step.now .num { background: var(--e-red); }
   /* the hero: three colour fields crossing over the world, adding where they meet; stacked wave lines at its foot */
-  .ovp { position: absolute; inset: 0; z-index: -1; pointer-events: none; mix-blend-mode: screen; opacity: .5; }
+  .ovp { display: none; position: absolute; inset: 0; z-index: -1; pointer-events: none; mix-blend-mode: screen; opacity: .5; }
   .ovp i { position: absolute; display: block; mix-blend-mode: screen; }
   .ovp i:nth-child(1) { left: 58%; top: -10%; width: 15%; height: 120%; background: #1f3cff; animation: ovpa 18s ease-in-out infinite alternate; }
   .ovp i:nth-child(2) { left: 40%; top: 34%; width: 70%; height: 18%; background: #ff3d2e; animation: ovpb 23s ease-in-out infinite alternate; }
@@ -829,6 +829,43 @@
   :root[data-skin="fm"] .btn.ghost { background: transparent; }
   :root[data-skin="fm"] .btn:not(:disabled):hover { box-shadow: -3px 2px 0 0 #1f3cff, 3px -2px 0 0 #ff3d2e; }
   :root[data-skin="fm"] .eyebrow::before { box-shadow: none; }
+  /* ==== OVERPRINT, the rest of the UI: no gradients on controls, no square cut buttons; flat colours, pills, balls ==== */
+  :root[data-skin="fm"] .rule { height: 14px; max-width: 120px; border-radius: 0; background:
+      radial-gradient(circle 6px at 7px 7px, #ffd21a 98%, transparent) 0 0 / 20px 14px repeat-x; }
+  :root[data-skin="fm"] .fwcard.fm h3 { background: none; color: var(--e-cream); -webkit-text-fill-color: currentColor; }
+  :root[data-skin="fm"] .fwcard.fm::after { background: linear-gradient(90deg, #ffd21a 0 16.6%, #ff3d2e 0 33.3%, #ff8fd8 0 50%, #17b26a 0 66.6%, #5cc8ff 0 83.3%, #b9a2ff 0); border-radius: 0; height: 4px; }
+  :root[data-skin="fm"] .fwcard .tag { color: var(--e-sky); font-family: var(--mono); }
+  :root[data-skin="fm"] .fnrow .fk { background: none; color: var(--e-yel); -webkit-text-fill-color: currentColor; }
+  :root[data-skin="fm"] .spbtn[aria-pressed="true"]::after { background: var(--e-yel); }
+  :root[data-skin="fm"] .meter i, :root[data-skin="fm"] .lvmeter i { background: var(--e-green); }
+  :root[data-skin="fm"] .aedmeter i { background: var(--e-green); }
+  :root[data-skin="fm"] .pj .tag { border-radius: 999px; padding: 4px 9px; border-color: var(--e-yel); color: var(--e-yel); }
+  /* the emulator's bar: pills, the icon a flat ball of colour, the frame slipping on hover */
+  :root[data-skin="fm"] .hb { border-radius: 999px; padding: 6px 18px 6px 8px; background: var(--panel); border: 2px solid rgba(242,236,220,.22); }
+  :root[data-skin="fm"] .hb i { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; background: var(--hc, var(--e-sky)); color: #111; -webkit-text-fill-color: currentColor; }
+  :root[data-skin="fm"] .hb:nth-child(6n+1) { --hc: #ff3d2e; } :root[data-skin="fm"] .hb:nth-child(6n+2) { --hc: #ffd21a; } :root[data-skin="fm"] .hb:nth-child(6n+3) { --hc: #ff8fd8; }
+  :root[data-skin="fm"] .hb:nth-child(6n+4) { --hc: #17b26a; } :root[data-skin="fm"] .hb:nth-child(6n+5) { --hc: #5cc8ff; } :root[data-skin="fm"] .hb:nth-child(6n) { --hc: #b9a2ff; }
+  :root[data-skin="fm"] .hb.rec i { background: #ff3d2e; color: #111; }
+  :root[data-skin="fm"] .hb:hover, :root[data-skin="fm"] .hb:focus-visible { background: var(--panel); border-color: var(--e-cream); box-shadow: -3px 2px 0 0 #1f3cff, 3px -2px 0 0 #ff3d2e; }
+  :root[data-skin="fm"] .hb.rec.on { background: #ff3d2e; border-color: #ff3d2e; } :root[data-skin="fm"] .hb.rec.on i { background: #111; color: #ff3d2e; }
+  :root[data-skin="fm"] .hb.sel { border-radius: 22px; padding: 6px 14px; } :root[data-skin="fm"] .hb.sel select { border-radius: 10px; }
+  /* small tool buttons: pills */
+  :root[data-skin="fm"] .connacts button, :root[data-skin="fm"] .aedbtn { border-radius: 999px; font: 800 11px/1 var(--display); text-transform: uppercase; letter-spacing: .03em; border: 1.5px solid rgba(242,236,220,.28); background: transparent; }
+  :root[data-skin="fm"] .connacts button { padding: 6px 12px; } :root[data-skin="fm"] .aedbtn { padding: 9px 12px; }
+  :root[data-skin="fm"] .connacts button:hover, :root[data-skin="fm"] .aedbtn:hover { border-color: var(--e-cream); color: var(--e-cream); }
+  :root[data-skin="fm"] .aedtools .aedbtn:nth-child(2) { background: var(--e-yel); border-color: var(--e-yel); color: #111; }
+  :root[data-skin="fm"] .aedtools { background: var(--panel); border-radius: 22px 22px 0 0; }
+  :root[data-skin="fm"] .lbtns button { border-radius: 50%; }
+  :root[data-skin="fm"] .chip { border-color: rgba(242,236,220,.22); }
+  /* radio: flat type, rings in flat colour, no glow */
+  :root[data-skin="fm"] .rdstage { background: #08080a; border: 0; }
+  :root[data-skin="fm"] .rdnow { color: var(--e-yel); text-shadow: -.04em .02em 0 rgba(31,60,255,.8), .04em -.02em 0 rgba(255,61,46,.6); }
+  :root[data-skin="fm"] .rdbig { --c: var(--e-yel); } :root[data-skin="fm"] .rdbig.down { --c: var(--e-red); } :root[data-skin="fm"] .rdbig.sound { --c: var(--e-sky); } :root[data-skin="fm"] .rdbig.skip { --c: var(--e-lilac); }
+  :root[data-skin="fm"] .rdbig .ico { filter: none; stroke-width: 2.2; }
+  :root[data-skin="fm"] .rdbig { background: radial-gradient(circle, color-mix(in srgb, var(--c) 16%, #08080a) 60%, transparent 62%); }
+  :root[data-skin="fm"] .rdfwtag { border-radius: 999px; padding: 3px 9px; }
+  :root[data-skin="fm"] .rdchip[aria-pressed="true"] { background: var(--e-cream); border-color: var(--e-cream); color: #111; }
+  :root[data-skin="fm"] .lrtag { color: var(--e-yel); }
   .wavelines { display: block; width: 100%; height: 64px; margin: 6px 0 18px; }
   :root[data-skin="byte"] .wavelines path { stroke: #ff7a1a; }
 </style>
