@@ -12,6 +12,8 @@ static struct {
     senc_t e;
 } srec;
 static uint32_t srec_pk;                                /* the recording's peak (the REC page's meter) */
+static uint8_t srec_lv[48];                             /* (beta17) the take's loudness, 48 steps of it (the REC page's
+                                                         * mosaic, ui_play.c pm_rec) */
 static uint8_t srec_cut;                                /* the last arm: shorter than BARS (the arena, or 65536 frames) */
 /* (audio.c audio_block, after the mix: out = the main out, interleaved Q15, before the click) */
 static void smp_tap(const int32_t *out, uint32_t n)
@@ -65,6 +67,11 @@ static void smp_tap(const int32_t *out, uint32_t n)
             int32_t y = srec.acc >> srec.sh, a = y < 0 ? -y : y;
             if ((uint32_t)a > srec_pk)
                 srec_pk = (uint32_t)a;
+            {
+                uint32_t q = srec.e.n * 48u / (srec.want | 1u);
+                if (q < 48u && (uint32_t)(a >> 7) > srec_lv[q])
+                    srec_lv[q] = (uint8_t)(a >> 7 > 255 ? 255 : a >> 7);
+            }
             senc_put(&srec.e, y);
             srec.acc = 0;
             srec.ph = 0;
@@ -112,6 +119,7 @@ static void smp_rec_arm(uint32_t k, uint32_t src, uint32_t bars, uint32_t rate, 
     srec.e.u = rate % 6u < 3u;
     srec.e.idx = 24;                                    /* (a mid step: a steep start overloads less) */
     srec_pk = 0;
+    memset(srec_lv, 0, sizeof srec_lv);
     smp_rp_want = srec.src >= RS_T1 && want ? (uint8_t)(srec.src - RS_T1 + 1u) : 0u;
     if (want)
         srec.st = RQ_WAIT;
