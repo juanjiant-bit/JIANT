@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-# (JIANT 0.6.7) the two cheat sheets of the README: docs/cheatsheet/controls.html and sound.html (the JIANT look: black,
-# Chakra Petch, the thermal palette, the signature), then tools/render_cheatsheets.mjs makes the PNGs and PDFs:
+# (JIANT 0.6.7) the two cheat sheets of the README: docs/cheatsheet/controls.html and sound.html (JIANT Studio's EAR look: near
+# black, Inter Black titles, flat colour balls and pills, the signature), then tools/render_cheatsheets.mjs makes the PNGs and PDFs:
 #   python3 tools/gen_cheatsheets.py && node tools/render_cheatsheets.mjs
 # The content follows firmware/src/params.c (pages, labels) and the README's manual; update both together. The V line's
 # firmware is the commit web/STABLE names on main (firmware/src/ui_lens.c, params.c); the firmware branch's own tree.
@@ -11,57 +11,68 @@ R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(R, 'docs', 'cheatsheet')
 VERSION = 'V10.7.6'   # (the release; a rename is this one line)
 
-HEAT = ['#22d3ee', '#3b82f6', '#8b5cf6', '#d946ef', '#ef4444', '#ff7a00', '#facc15', '#f4f1ea']
+# (JIANT Studio's EAR colours, flat: sky, cobalt, lilac, pink, red, green, yellow, cream)
+HEAT = ['#5cc8ff', '#1f3cff', '#b9a2ff', '#ff8fd8', '#ff3d2e', '#17b26a', '#ffd21a', '#f2ecdc']
 
 CSS = """
-@font-face { font-family: Chakra; src: url('../../assets/fonts/ChakraPetch-Medium.ttf'); font-weight: 500; }
-@font-face { font-family: Chakra; src: url('../../assets/fonts/ChakraPetch-SemiBold.ttf'); font-weight: 600; }
-@font-face { font-family: Chakra; src: url('../../assets/fonts/ChakraPetch-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: Body; src: url('../../assets/fonts/InterTight%5Bwght%5D.ttf'); font-weight: 100 900; }
+@font-face { font-family: Mono; src: url('../../assets/fonts/IBMPlexMono-SemiBold.ttf'); font-weight: 600; }
+@font-face { font-family: "Inter EAR"; src: url('../../web/studio/fonts/Inter-Black-ear.woff'); font-weight: 900; }
+@font-face { font-family: "Inter EAR"; src: url('../../web/studio/fonts/Inter-ExtraBold-ear.woff'); font-weight: 800; }
+:root { --bg: #08080a; --card: #121216; --raise: #1f1f25; --fg: #f2ecdc; --mid: #cfc8b6; --dim: #a8a293; --line: rgba(242,236,220,.22);
+        --line2: rgba(242,236,220,.12); --cob: #1f3cff; --red: #ff3d2e; --yel: #ffd21a; --pink: #ff8fd8; --grn: #17b26a; --sky: #5cc8ff;
+        --lil: #b9a2ff; --display: "Inter EAR", "Arial Black", sans-serif; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { background: #000; }
-body { width: 1600px; color: #f4f1ea; font-family: Chakra, sans-serif; font-weight: 500; font-size: 17px;
-       line-height: 1.32; padding: 36px 56px 40px; }
+html, body { background: var(--bg); }
+body { width: 1600px; color: var(--fg); font-family: Body, sans-serif; font-weight: 500; font-size: 17px;
+       line-height: 1.36; padding: 36px 56px 40px; }
+b { font-weight: 700; }
 header { display: flex; align-items: center; gap: 36px; }
-header img { height: 150px; }
-header h1 { font-size: 64px; font-weight: 700; letter-spacing: 1px; line-height: 1; }
-header h2 { font-size: 26px; font-weight: 500; color: #b8b2c8; margin-top: 8px; }
-header .ver { font-size: 18px; color: #7d7690; margin-top: 6px; }
-.rule { height: 4px; margin: 22px 0 26px; border-radius: 2px;
-        background: linear-gradient(90deg, #22d3ee, #3b82f6, #8b5cf6, #d946ef, #ef4444, #ff7a00, #facc15, #f4f1ea); }
+header img { height: 150px; mix-blend-mode: lighten; }
+header h1 { font: 900 66px/1 var(--display); text-transform: uppercase; letter-spacing: -.5px; }
+header h2 { font-size: 26px; font-weight: 500; color: var(--mid); margin-top: 10px; }
+header .ver { font: 600 15px/1.4 Mono, monospace; letter-spacing: 1.5px; text-transform: uppercase; color: var(--yel); margin-top: 10px; }
+.rule { position: relative; height: 22px; margin: 22px 0 26px; border-top: 1.5px solid var(--line); }
+.rule::before { content: ''; position: absolute; left: 0; top: 14px; width: 14px; height: 14px; border-radius: 50%; background: var(--yel);
+                box-shadow: 24px 0 0 var(--red), 48px 0 0 var(--pink), 72px 0 0 var(--grn), 96px 0 0 var(--sky), 120px 0 0 var(--lil); }
 .grid { display: grid; gap: 22px; }
 .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: 1fr 1fr 1fr; } .g4 { grid-template-columns: repeat(4, 1fr); }
-.card { background: #100c16; border-radius: 12px; padding: 18px 20px 18px 24px; position: relative; }
-.card::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 5px; border-radius: 3px;
-                background: var(--c); }
-.card h3 { font-size: 23px; font-weight: 700; letter-spacing: .5px; color: var(--c); margin-bottom: 10px; }
-.card h4 { font-size: 17px; font-weight: 600; color: #f4f1ea; margin: 12px 0 4px; letter-spacing: .4px; }
-.sec { font-size: 30px; font-weight: 700; letter-spacing: 1px; margin: 30px 0 14px; display: flex; align-items: center; gap: 14px; }
-.sec span { flex: 1; height: 2px; background: #2a2236; }
-.k { display: inline-block; background: #2b2633; color: #f4f1ea; border-radius: 6px; padding: 0 7px; margin: 1px 1px;
-     font-weight: 600; font-size: .92em; white-space: nowrap; }
-.k.a { background: #ff7a00; color: #120a00; } .k.v { background: #b870ff; color: #12081c; }
-.dim { color: #8f88a3; }
+.card { background: var(--card); border-radius: 22px; padding: 20px 22px 20px; position: relative; }
+.card h3 { font: 800 22px/1.15 var(--display); letter-spacing: .2px; color: var(--fg); margin-bottom: 12px;
+           display: flex; align-items: center; gap: 10px; }
+.card h3::before { content: ''; flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--c); }
+.card h4 { font: 600 13px/1.3 Mono, monospace; color: var(--sky); margin: 14px 0 5px; letter-spacing: 1.4px; text-transform: uppercase; }
+.sec { font: 900 32px/1 var(--display); text-transform: uppercase; letter-spacing: 0; margin: 36px 0 16px; display: flex; align-items: center; gap: 16px; }
+.sec span { flex: 1; height: 12px; position: relative; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12'%3E%3Cpath d='M2 6 Q9.5 0 17 6 T32 6 T47 6 T62 6 T77 6 T92 6 T107 6 T118 6' fill='none' stroke='%23ffd21a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") 0 0/120px 12px no-repeat; }
+.sec span::after { content: ''; position: absolute; left: 132px; right: 0; top: 5px; border-top: 1.5px solid var(--line2); }
+.k { display: inline-block; background: var(--raise); color: var(--fg); border-radius: 999px; padding: 0 9px; margin: 1px 1px;
+     font: 600 .84em/1.55 Mono, monospace; white-space: nowrap; }
+.k.a { background: var(--red); color: #111; } .k.v { background: var(--lil); color: #111; }
+.dim { color: var(--dim); }
 p + p { margin-top: 6px; }
 table { width: 100%; border-collapse: collapse; }
-td, th { text-align: left; vertical-align: top; padding: 5px 8px 5px 0; border-bottom: 1px solid #241d2e; }
-th { color: #8f88a3; font-weight: 600; font-size: 15px; letter-spacing: .5px; }
+td, th { text-align: left; vertical-align: top; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line2); }
+th { font: 600 13px/1.3 Mono, monospace; color: var(--yel); letter-spacing: 1.4px; border-bottom: 1.5px solid var(--line); }
 tr:last-child td { border-bottom: 0; }
-td.n { color: var(--c); font-weight: 700; white-space: nowrap; width: 1%; padding-right: 14px; }
+td.n { color: var(--fg); font: 800 17px/1.3 var(--display); white-space: nowrap; width: 1%; padding-right: 14px; }
+td.n::before { content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--c); margin-right: 8px; vertical-align: 0; }
 .knobs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 4px; }
 .col { display: flex; flex-direction: column; gap: 22px; }
-.knobs span { background: #1c1624; border-radius: 6px; text-align: center; padding: 2px 0; font-weight: 600; font-size: 15px; }
-.knobs span.e { color: #4a4258; }
-.pages td.p { white-space: nowrap; width: 1%; padding-right: 12px; font-weight: 600; }
+.knobs span { background: var(--raise); border-radius: 999px; text-align: center; padding: 2px 0; font: 600 13px/1.45 Mono, monospace; }
+.knobs span.e { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line2); color: transparent; }
+.pages td.p { white-space: nowrap; width: 1%; padding-right: 12px; font-weight: 700; }
 .kb { position: relative; height: 150px; margin: 8px 0 4px; }
-.kb .w { position: absolute; bottom: 0; height: 92px; border-radius: 6px; background: #1f1a27; border: 1px solid #2f2839;
-         font-size: 12.5px; font-weight: 600; text-align: center; padding: 4px 2px 0; line-height: 1.1; color: #d8d2e4; }
-.kb .w b, .kb .b b { display: block; font-size: 11px; color: #6f6882; font-weight: 600; margin-bottom: 2px; }
-.kb .b { position: absolute; top: 0; height: 54px; border-radius: 6px; background: #2b2633; font-size: 12px; font-weight: 600;
-         text-align: center; padding: 3px 1px 0; line-height: 1.05; color: #f4f1ea; }
-.kb .on { background: var(--c); color: #0b0710; border-color: transparent; }
-.kb .on b { color: rgba(0, 0, 0, .55); }
-footer { margin-top: 30px; color: #6f6882; font-size: 16px; display: flex; justify-content: space-between; }
-ul { padding-left: 18px; } li { margin: 2px 0; }
+.kb .w { position: absolute; bottom: 0; height: 92px; border-radius: 12px; background: var(--raise); border: 1.5px solid var(--line2);
+         font-size: 12.5px; font-weight: 600; text-align: center; padding: 5px 2px 0; line-height: 1.1; color: var(--fg); }
+.kb .w b, .kb .b b { display: block; font: 600 10.5px/1.2 Mono, monospace; color: var(--dim); margin-bottom: 2px; }
+.kb .b { position: absolute; top: 0; height: 54px; border-radius: 12px; background: #2e2e36; font-size: 12px; font-weight: 600;
+         text-align: center; padding: 4px 1px 0; line-height: 1.05; color: var(--fg); }
+.kb .on { background: var(--c); color: #111; border-color: transparent; }
+.kb .on b { color: rgba(0, 0, 0, .6); }
+.card[style*="#1f3cff"] .kb .on { color: var(--fg); } .card[style*="#1f3cff"] .kb .on b { color: rgba(242, 236, 220, .7); }
+footer { margin-top: 30px; padding-top: 16px; border-top: 1.5px solid var(--line); color: var(--dim); font: 600 14px/1.4 Mono, monospace;
+         letter-spacing: .5px; display: flex; justify-content: space-between; }
+ul { padding-left: 18px; } li { margin: 2px 0; } li::marker { color: var(--dim); }
 """
 
 WHITE = ['F3', 'G3', 'A3', 'B3', 'C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F5', 'G5']
@@ -222,7 +233,7 @@ def controls():
          ('ROOT', 'SCL', 'OFS', 'PIT')),
         ('SEQ · TOOLS', HEAT[4], 'On the SEQ pages: F3 CLEAR · G3 REVERSE · A3 B3 SHIFT · F4 CLR AUTO (the automation) · G5 CLR STEP (AUTO LIST: the record). DRUM: G4 CLR · A4 REV · B4 FILL the lane (black 1–8 pick it).',
          ('LEN', 'DIV', 'SWING', 'GATE')),
-        ('REC · RECORD', '#ef4444', 'F3 CLEAR the track (at once; GLO + G4 undoes it), G3 the metronome CLICK.', ('CLICK', '-', '-', '-')),
+        ('REC · RECORD', '#ff3d2e', 'F3 CLEAR the track (at once; GLO + G4 undoes it), G3 the metronome CLICK.', ('CLICK', '-', '-', '-')),
     ]
     b.append('<div class="grid g4" style="margin-top:22px">' + ''.join(
         card(t, c, f'<p>{e(d)}</p><h4>KNOBS</h4>' + knobs(*kn)) for t, c, d, kn in small) + '</div>')
@@ -259,11 +270,12 @@ def controls():
         ('LFO', HEAT[1], [('LFO', 'RATE WAVE MODE FADE'), ('LFO 2', 'PHASE - - -'), ('LFO DEST', 'PITCH FILTER SHAPE AMP'), ('MOD', 'SLOT SRC DEST AMT'),
                           ('PROX (BT)', 'SRC PROX: the phone\'s distance (AIR: a hand, no phone) · MENU › SYSTEM › BLUETOOTH, OCT+: OCT− FAR, OCT+ NEAR; K1 MIN, K2 MAX, K3 SPD (V10.61)'),
                           ('FOLLOW', 'SRC FOLLOW: the audio input\'s envelope (EXT, V10.54), any track, any DEST'),
+                          ('RAMP', 'SRC RAMP: a step RAMP without a lock, 0→1 over its LENGTH'),
                           ('MSEQ', 'STEP LEVEL LEN SLEW'), ('MSEQ 2', 'DIV - - -')]),
         ('FX', HEAT[5], [('FX', 'DIST CHORUS DLY REV'), ('DIST', 'DIST TYPE TONE -'), ('AUTO PAN', 'DEPTH RATE SYNC WAVE'), ('SLICER', 'MODE PAT RATE DEPTH'),
                          ('SL BUS', 'T1 T2 T3 T4'), ('SL BUS 2', 'T5 T6 FX -'), ('SL PITCH', 'STEP PITCH LEN QUANT'),
                          ('DLY', 'TIME FEEDBK TONE MIX'), ('DLY 2', 'WIDE PITCH SPRAY MOD'), ('DLY 3', ['TYPE', 'PING', 'DRIVE', 'R TIME']),
-                         ('REVERB', 'TYPE SIZE DAMP PRE/AIR'), ('REVERB 2', 'MOD RATE FILT WIDE'),
+                         ('REVERB', 'TYPE SIZE DAMP PRE/AIR'), ('REVERB 2', ['MOD (ROOM: DIFF)', 'RATE', 'FILT', 'WIDE']),
                          ('CHORUS', 'RATE DEPTH STEREO -'), ('PUNCH', 'LEN RES REC CLEAR'), ('MASTER', 'CLIP PUNCH DUCK REL'), ('TAPE', 'TAPE WOW - -'),
                          ('EQ', ['LOW', 'LO MID', 'HI MID', 'HIGH'])]),
         ('EDIT', HEAT[3], [('EDIT 1', 'E1 E2 E3 E4'), ('EDIT 2', 'E5 E6 E7 E8'), ('EXT', 'SOURCE GAIN GATE PLAY'), ('SHAPE', 'WIDTH RING BITS RATE'), ('SWARM', 'SIDE RATE MOVE TONE'), ('SWARM 2', 'SIDE NOISE MOD NOW'),
@@ -327,7 +339,7 @@ def sound():
         ('MATH', HEAT[0], 'CHIP WAVE ALGO VAR', 'MOTN GRIT BEND LOOP',
          '(V10.6e: LOFI\'s formulas alone; its chip waves load as ANALOG) <b>BYTE</b>: ALGO VAR · MOTN GRIT BEND LOOP. <b>FLOAT</b> (floatbeat): '
          'ALGO VAR · MOTN FBK BEND LOOP; CHIP sets FULL / 4BIT / 1BIT. Every sound starts still (MOTION 0), RTRG on: in tune. '
-         '48 formulas each in BYTE and FLOAT (ALGO 0–191); MOTN past half is <b>SYNC</b>: the formula\'s slow bits follow the bar.'),
+         '48 formulas each in BYTE and FLOAT (ALGO 0–191); MOTN past half is <b>SYNC</b>: the formula\'s slow bits follow the bar. MORE: RESTART, TIME (LOCK / KEY / TEMPO), ALGO B, MORPH (BYTE).'),
         ('STRING', HEAT[3], 'EXCITE DECAY BRIGHT POS', 'STRETCH BODY SIZE BOW',
          'Karplus-Strong string (snd5): EXCITE NOISE PLUCK PICK HAMMR STICK; POS where it is struck, STRETCH a stiff, '
          'metallic string, BODY / SIZE its box, <b>BOW</b> a bow\'s noise into the loop. RELEASE is its damper: the string '
@@ -346,7 +358,7 @@ def sound():
          '<b>Its picture</b> (0.9.6): nine tube worms, one a drawbar, bent by the rotor.'),
         ('NOISE', HEAT[4], 'MODE COLOR FREQ PEAK', 'TRK DENSE DRIFT CRUSH', 'Coloured and metallic noise, tracked or free. '
          '<b>Its picture</b> (0.9.6): a swarm walking by COLOR, swirling by FREQ.'),
-        ('DRUM-X', '#ff7a00', 'MORPH TUNE TONE DECAY', 'NOISE FM ENV FOLD DRIVE',
+        ('DRUM-X', '#17b26a', 'MORPH TUNE TONE DECAY', 'NOISE FM ENV FOLD DRIVE',
          '8 sounds BD SD CP CH OH TM RS CB, sides A / B: <b>MORPH</b> morphs the kit. The kit first: <b>KIT 3</b> BP FEEDBK, <b>X-MOD</b> RATE DEPTH SHAPE '
          'RAND. Then a sound (KNOB 1 the sound): SIDE PITCH PMOD · DECAY NOISE COLOR · MODE PM.TYPE DRIVE · <b>LAYER</b> (no note) FEEDBK '
          '<b>SEND</b> (CHO / DLY / REV). Last LEVELS and <b>STEREO</b> IMAGE (a knob through the kit\'s stereo placings). '
@@ -358,7 +370,7 @@ def sound():
          '(always) or <b>KEYS</b> (only while a note plays, at its envelope: the steps gate it); RING a sine at the note (KEYS); '
          'BITS, RATE crush it. FILTER, DIST, LEVEL, PAN, sends as any track; the page shows both inputs\' meters. '
          '<b>MOD SRC FOLLOW</b>: its envelope. Presets IN 1, MIC GATE, SPACE IN, TRANCE GATE, RING IN, CRUSH IN…'),
-        ('ANIMAL', '#4ade80', 'MODE PRESS CHAOS SIZE', 'SWEEP RATE GROUP TEMP',
+        ('ANIMAL', '#17b26a', 'MODE PRESS CHAOS SIZE', 'SWEEP RATE GROUP TEMP',
          'Animal calls (0.8.3), MODE the source: <b>CMOS</b> the 40106 / 4093 bird circuit (TOUCH COUPLE CAP · HYST RATE '
          'GROUP FM) · <b>PULSE</b> crickets, cicadas, frogs (CLICK Q · DETUNE) · <b>WHSTL</b> birds, a Hopf whistle · '
          '<b>WING</b> mosquito, bee, fly (BUZZ DRIFT · DOPPLR) · <b>GLOTT</b> wolf, bark, roar, purr (MOUTH ROUGH · AIR). '
@@ -394,18 +406,18 @@ def sound():
                   '<p style="margin-top:6px">LOOP: held, the envelope cycles from the sustain: an ADSR-shaped LFO. '
                   '<b>ENV 2</b> (V10.22): a second ADSR, MOD SRC ENV2 on any destination.</p>'
                   '<h4>LFO</h4>' + knobs('RATE', 'WAVE', 'MODE', 'FADE') + '<p class="dim">SIN TRI SAW SQR S&amp;H '
-                  '<b style="color:#f4f1ea">DRIFT</b> (V10.36: a smooth random wander; at 4BAR–16BAR pads breathe) · '
+                  '<b style="color:#f2ecdc">DRIFT</b> (V10.36: a smooth random wander; at 4BAR–16BAR pads breathe) · '
                   'RATE up to 16BAR · MODE TRIG / FREE · LFO 2: PHASE</p>'
                   '<h4>LFO DEST</h4>' + knobs('PIT', 'FLT', 'SHP', 'AMP')))
     b.append(card('MOD MATRIX · 4 SLOTS A TRACK', HEAT[2],
                   knobs('SLOT', 'SRC', 'DST', 'AMT') +
                   '<h4>SOURCES</h4><p>' + k('LFO', 'ENV', 'VEL', 'KEY', 'RAND', 'MODW', 'AT', 'EXPR', 'M1', 'M2', 'M3', 'M4',
-                                             'STEP', 'NOISE', 'PROX', 'ENV2', 'FOLLOW') + '</p>'
+                                             'STEP', 'NOISE', 'PROX', 'ENV2', 'FOLLOW', 'RAMP') + '</p>'
                   '<h4>DESTINATIONS</h4><p>' + k('PITCH', 'CUT', 'SHP', 'AMP', 'PAN', 'DIST', 'CHO', 'DLY', 'REV', 'RATE',
                                                   'VIB', 'E1…E8', 'CLIP', 'PNCH', 'D.TIM', 'D.FB', 'D.TON', 'D.MIX', 'R.SIZ', 'R.DMP', 'C.RAT', 'C.DEP') + '</p>'
                   '<p style="margin-top:6px">E1…E8: the engine\'s own EDIT knobs. CLIP / PNCH: the master. D. R. C.: the DELAY, REVERB and CHORUS buses (a STEP source on D.TIM sequences the delay time). '
                   '<b>PROX</b>: how close the Bluetooth phone is (or AIR: a hand); MENU › SYSTEM › BLUETOOTH, OCT+: FAR / NEAR, MIN MAX SPD. '
-                  '<b>FOLLOW</b>: the audio input\'s envelope (an input opens a filter, ducks a pad).</p>'))
+                  '<b>FOLLOW</b>: the audio input\'s envelope (an input opens a filter, ducks a pad). <b>RAMP</b>: a step RAMP without a lock, 0→1 over its LENGTH.</p>'))
     b.append(card('MSEQ · MACROS', HEAT[1],
                   '<h4>MSEQ · A CV SEQUENCER PER TRACK</h4>' + knobs('STEP', 'LVL', 'LEN', 'SLEW') +
                   '<p style="margin-top:6px">16 levels, DIV on MSEQ 2, in time with the transport. Use it from MOD, '
@@ -416,7 +428,7 @@ def sound():
     b.append('<div class="grid g3" style="margin-top:22px">')
     b.append(card('SEQUENCER', HEAT[4],
                   '<p>64 steps a track, up to 4 notes a step, piano roll and drum grid. One chain (V10.6): STEP (the roll / grid, K1 all 64 steps) · LENGTH · TRACK · EUCLID · MODES · MUTATE · PLAYHEADS · STRETCH · COMP · COMP 2 · AUTOMATION · AUTO LIST; SELECT walks, SEQ jumps to the next group, PRESETS loads a pattern. <b>Hold a step + turn a knob</b>: '
-                  'a parameter lock. STEP K4 <b>VEL</b> (V10.8): 1–127, then ACC, SLD, A+S. Step recording: hold a chord + KNOB 1 its length; + ARP: arpeggiated (K1 rate, K2 order, K3 oct). COMP / COMP 2: two components a step, each ACTION · LENGTH · CONDITION · VALUE: ARP, SEQ, OCT+, OCT−, RATCH, STUT, MUTE, TRANS, RAND, LOCK, <b>RAMP</b> (V10.6v, JUMP\'s place: the step\'s lock glides there over 1–32 steps or 1–16 bars, LIN EXP LOG S STEPS ZIGZAG), SOUND (a kit\'s SHORT / GHOST / FLAM), BEND, SHIFT, CHORD; CONDITION ALWAYS, 25 / 50 / 75 %, 1ST, FILL, PRE, NEI (and their !), N:M, ELSE (C2: MONO). REC keeps lengths, legato (SLIDE) and velocity; GATE 100 % for new tracks (V10.6z4). TRACK: PITCH, CHANCE thins the whole track, HUMAN one amount (velocity, timing, gate, decay / release), REC Q. STRETCH / REPEAT act as the knob turns; ROTATE reads the sequence from another step; NUDGE in red (OCT+) moves the cursor step off the grid in 64ths (REC Q 0 % records where you played, to the 64th). <b>EUCLID</b> (V10.6; V10.16 VARY in four turns A A\' A\'\' B, and <b>MUTATE</b>: EVERY 1–16 bars, AMOUNT, ORBIT / DRIFT / PULSE, GROOVE / RHYTHM / FEEL / ALL, OCT+ now, OCT− the anchor): HITS, STEPS 2–64, ROTATE write the track\'s pattern live; K4 LANE (DRUM-X: each sound its own; V10.7 <b>ALL</b>, the default: K1 DENSITY 1–8 writes a whole kit, a lane picked writes only that lane) or VARY; MODES adds ACCENT GHOST RATCHET VARY (DRUM-X) or MOTION HARMONY OCTAVE SLIDE; notes in the track\'s SCL, else the key the other tracks fit (FROM Tn), else NEW KEY; OCT+ a new variation, OCT− the one before. REC + knobs while playing: '
+                  'a parameter lock. STEP K4 <b>VEL</b> (V10.8): 1–127, then ACC, SLD, A+S. Step recording: hold a chord + KNOB 1 its length; + ARP: arpeggiated (K1 rate, K2 order, K3 oct). COMP / COMP 2: two components a step, each ACTION · LENGTH · CONDITION · VALUE: ARP, SEQ, OCT+, OCT−, RATCH, STUT, MUTE, TRANS, RAND, LOCK, <b>RAMP</b> (V10.6v, JUMP\'s place: the step\'s lock glides there over 1–32 steps or 1–16 bars, LIN EXP LOG S STEPS ZIGZAG; without a lock it drives MOD SRC RAMP), SOUND (a kit\'s SHORT / GHOST / FLAM), BEND, SHIFT, CHORD; CONDITION ALWAYS, 25 / 50 / 75 %, 1ST, FILL, PRE, NEI (and their !), N:M, ELSE (C2: MONO). REC keeps lengths, legato (SLIDE) and velocity; GATE 100 % for new tracks (V10.6z4). TRACK: PITCH, CHANCE thins the whole track, HUMAN one amount (velocity, timing, gate, decay / release), REC Q. STRETCH / REPEAT act as the knob turns; ROTATE reads the sequence from another step; NUDGE in red (OCT+) moves the cursor step off the grid in 64ths (REC Q 0 % records where you played, to the 64th). <b>EUCLID</b> (V10.6; V10.16 VARY in four turns A A\' A\'\' B, and <b>MUTATE</b>: EVERY 1–16 bars, AMOUNT, ORBIT / DRIFT / PULSE, GROOVE / RHYTHM / FEEL / ALL, OCT+ now, OCT− the anchor): HITS, STEPS 2–64, ROTATE write the track\'s pattern live; K4 LANE (DRUM-X: each sound its own; V10.7 <b>ALL</b>, the default: K1 DENSITY 1–8 writes a whole kit, a lane picked writes only that lane) or VARY; MODES adds ACCENT GHOST RATCHET VARY (DRUM-X) or MOTION HARMONY OCTAVE SLIDE; notes in the track\'s SCL, else the key the other tracks fit (FROM Tn), else NEW KEY; OCT+ a new variation, OCT− the one before. REC + knobs while playing: '
                   'automation (64 records a section, MOTION page plays / clears them, AUTO LIST edits them). EUCLID starts at 0 and '
                   'transforms the track\'s own sequence, giving it back as it was at rest (V10.28–V10.31). STRETCH › NUDGE: OCT− the '
                   'whole sequence by steps, OCT+ the cursor step in 64ths (V10.25). Longer than 16 steps, the roll follows the playhead (V10.47).</p>'
@@ -427,7 +439,7 @@ def sound():
                   'every sequence along the scale. <b>CHORD</b>: a key plays a chord (TRIAD 7TH ADD9 SUS2 SUS4 in key, '
                   'MAJ MIN 7 MAJ7 MIN7 POWER), VOICING LEAD leads each to the next, STRUM as a harp. <b>SCENE</b> (V10.24): each track a '
                   'role (KEEP CHORD ARP BASS LEAD DRUM; BASS / LEAD a PATTERN, DRUM a STYLE or GEN) and one key plays them all; OCT+ dices the roles, REC records each.</p><h4>ARP MODES</h4><p class="dim">OFF UP DN UPDN RND ORD REPEAT DNUP '
-                  'UP+8 CONV DIVG PINKY THUMB WALK CHORD <b style="color:#f4f1ea">TRNS</b> (the keys transpose the '
+                  'UP+8 CONV DIVG PINKY THUMB WALK CHORD <b style="color:#f2ecdc">TRNS</b> (the keys transpose the '
                   'sequence)</p>'))
     b.append(card('SONGS', HEAT[6],
                   '<p><b>6 projects × 4 sections (A–D)</b> (V10.6p; 8 before), a song of up to 16 rows by bars (SAVE › PROJECT › ARRANGE, OCT+ adds a row, OCT− deletes one, PLAY plays; END: STOP, x2–x8, LOOP), SLOOP style. '
