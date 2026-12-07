@@ -20,7 +20,7 @@ enum { RM_HOME, RM_EDIT, RM_ENV, RM_LFO, RM_FX, RM_SEQ, RM_SCL, RM_ARP, RM_GLO, 
 /* ground, text, theme, accent; the four knobs' balls */
 static const uint16_t ROOM[RM_N][8] = {
     [RM_HOME] = {RM_BLACK, RM_CREAM, RM_CREAM, RM_RED,     RM_YEL, RM_PINK, RM_SKY, RM_GREEN},   /* ((beta18) the night: HOME's sphere) */
-    [RM_EDIT] = {RM_COBALT, RM_CREAM, RM_PINK, RM_YEL,     RM_CREAM, RM_CREAM, RM_PINK, RM_YEL},
+    [RM_EDIT] = {RM_COBALT, RM_CREAM, RM_PINK, RM_YEL,     RM_CREAM, RM_YEL, RM_PINK, RM_SKY},   /* ((beta20) four inks: the page's shapes) */
     [RM_ENV] = {RM_RED, RM_CREAM, RM_CREAM, RM_YEL,        RM_YEL, RM_BLACK, RM_YEL, RM_YEL},
     [RM_LFO] = {RM_BLACK, RM_CREAM, RM_GREEN, RM_PINK,     RM_GREEN, RM_CREAM, RM_CREAM, RM_PINK},
     [RM_FX] = {RM_BLACK, RM_CREAM, RM_SKY, RM_YEL,         RM_RED, RM_YEL, RM_SKY, RM_PINK},
@@ -30,7 +30,7 @@ static const uint16_t ROOM[RM_N][8] = {
     [RM_GLO] = {RM_CREAM, RM_BLACK, RM_BLACK, RM_COBALT,   RM_SKY, RM_BLACK, RM_BLACK, RM_BLACK},
     [RM_SAVE] = {RM_PINK, RM_BLACK, RM_BLACK, RM_COBALT,   RM_BLACK, RM_BLACK, RM_BLACK, RM_COBALT},
     [RM_MENU] = {RM_BLACK, RM_CREAM, RM_YEL, RM_PINK,      RM_YEL, RM_CREAM, RM_CREAM, RM_PINK},
-    [RM_GRAIN] = {RM_YEL, RM_BLACK, RM_BLACK, RM_RED,      RM_BLACK, RM_RED, RM_BLACK, RM_COBALT},   /* EDIT on a GRAIN track */
+    [RM_GRAIN] = {RM_YEL, RM_BLACK, RM_BLACK, RM_RED,      RM_BLACK, RM_RED, RM_COBALT, RM_PINK},   /* EDIT on a GRAIN track */
     [RM_GEN] = {RM_PINK, RM_BLACK, RM_BLACK, RM_COBALT,    RM_BLACK, RM_BLACK, RM_BLACK, RM_CREAM},
 };
 static uint8_t room_now = 0xFF;

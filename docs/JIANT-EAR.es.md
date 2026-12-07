@@ -1150,3 +1150,20 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - **SAVE:** cada proyecto y cada parte es un círculo con borde negro. Los usados van llenos con su tinta (cobalto si su tinta es la del fondo). El proyecto abierto va en negro con el número claro. Los puntos de las partes A–D son negros, llenos o vacíos.
 - **LFO:** la onda está dibujada con confeti. Son columnas de puntos en seis tintas, del centro hasta la onda, más grandes cerca de ella, y los colores corren con el tiempo. Encima va el tubo en tres luces desfasadas, y la bola deja un rastro de confeti.
 - **Costo:** la imagen queda en 572104 B (11.9 KB libres). HOME se redibuja cada 30 ms; con ANIM OFF o con carga alta queda quieta.
+
+### 0.29 Un gráfico para cada FX y para las páginas de los motores (beta20)
+- Antes, las páginas de FX y las páginas de EDIT de los motores, salvo la principal, eran solo filas con barras. Ahora cada una tiene un objeto en movimiento, dibujado con sus propios valores:
+  - **DELAY** (DLY, DLY 2, DLY 3): una bola roja y sus ecos hacia la derecha, más separados según TIME y más chicos según FEEDBK (con más de 100 % crecen). TONE los aclara del cobalto al papel. WIDE los duplica y PING los alterna arriba y abajo. PITCH los hace subir o bajar. SCATTER y MOD los sacuden. DIGITAL los vuelve cuadrados (glitch) y REVERSE, anillos. Un pulso recorre la fila y en cada golpe sale confeti de la bola.
+  - **SPACE** (REVERB, REVERB 2): ondas de puntos que salen de una bola. SIZE es hasta dónde llegan, DAMP es qué tan rápido se apagan y PRE deja un hueco alrededor de la bola. WIDE las estira y MOD las ondula. Los tipos distintos de SPACE se dibujan con píxeles.
+  - **DIST:** la onda empujada contra el límite: SOFT la redondea, HARD la corta y los tipos siguientes la pliegan. TONE va del rojo al amarillo. NOISE tira píxeles de glitch. Detrás queda la onda limpia, tenue.
+  - **CHORUS:** tres anillos (celeste, rosa y amarillo; blanco donde se juntan) que giran entre sí. RATE es la velocidad, DEPTH la separación, STEREO lo que se abren y MIX su tamaño.
+  - **MASTER:** una bola que late con el tempo. CLIP la corta arriba y abajo, PUNCH la hace explotar en cada tiempo, y DUCK la aprieta después del golpe y la suelta según RELEASE.
+  - **EQ:** cuatro colinas hechas de columnas de confeti, cada una del color de su perilla, que suben con un realce y bajan con un recorte. Cada banda tiene una bola en su ganancia.
+  - **TAPE:** dos bobinas que giran. La cinta es más gruesa y cálida según TAPE, y tiembla según WOW.
+- **Páginas de los motores** (las de EDIT, salvo EDIT 1 y REC), y cualquier página de FX que no tenga su propio gráfico:
+  - Hay cuatro formas, cada una del color de la perilla que la mueve: PERILLA 1 es un disco (tamaño), PERILLA 2 una banda (ángulo), PERILLA 3 una trama (tamaño de los puntos) y PERILLA 4 confeti en órbita (cantidad y distancia).
+  - La forma de la perilla que se está girando late.
+  - Debajo va el motivo de cada motor: los ocho puntos de DRUM-S, los óvalos de SAMPLER, los granos de GRAIN o la onda de EXT.
+  - La posición de cada forma cambia según la página.
+  - Las perillas de EDIT pasan a tener cuatro colores (crema, amarillo, rosa y celeste), y las de GRAIN también (negro, rojo, cobalto y rosa).
+- **Costo:** la imagen queda en 578604 B (5.6 KB libres). Los gráficos se redibujan cada 45 ms.
