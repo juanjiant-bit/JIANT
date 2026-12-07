@@ -289,10 +289,12 @@ static void test_codec(void)
             ok &= smp[k].fr > 0 && smp[k].fr % SMP_BLK == 0 && smp[k].fr <= SMP_MAXFR && smp[k].sh < 3 &&
                   (smp[k].fmt == SMP_ULAW || smp[k].d[2] <= 88);
         check("slots: sixteen factory samples, whole blocks, < 65536 frames", ok);
-        for (ok = 1, k = 0; k < EAR_NFACT; k++)      /* (TOM, PERC: ADPCM, for the room) */
-            if (k % SMP_N < 5u || k % SMP_N == 6u)
+        for (ok = 1, k = 0; k < EAR_NFACT; k++)      /* (TOM, PERC: ADPCM, for the room; the noise too, beta17) */
+            if (k % SMP_N < 2u || k % SMP_N == 6u)
                 ok &= EAR_FACT[k].fmt == SMP_ULAW;
-        check("slots: every bank's hits (KICK..OHAT, RIM) 8-bit mu-law", ok);
+            else if (k % SMP_N < 5u)
+                ok &= EAR_FACT[k].fmt == SMP_ADPCM;
+        check("slots: KICK, SNARE, RIM 8-bit mu-law; the noise (CLAP, CHAT, OHAT) ADPCM", ok);
         check("slots: the arena empty at power-on, LIVE the 17th", smp_top == 0 && smp[SMP_LIVE].fr == SMP_LIVE_BLK * 32u);
     }
 }
@@ -424,7 +426,7 @@ static void test_bank(void)
     rec_one(9, 0);                                     /* 44K 8B */
     h9 = slot_sum(9);
     smp_free(4);                                       /* RESET a saved one: the factory's at once */
-    check("bank: RESET of a saved slot: its factory sample back", !smp[4].user && smp[4].fmt == SMP_ULAW);
+    check("bank: RESET of a saved slot: its factory sample back", !smp[4].user && smp[4].fmt == SMP_ADPCM);
     check("bank: SAVE again: RESET's slot dropped, the rest moved down", smp_bank_save() == 0 &&
           smp[6].d == nor + SB_DATA && slot_sum(6) == h6 && slot_sum(9) == h9 && smp_top == 0);
     smp_init();                                        /* power-on */

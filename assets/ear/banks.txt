@@ -4,9 +4,9 @@ bank 1 VIVO   # played: piano, guitar, casio, teponaztli, the MPC
 bank 2 DURO   # gabber, breakcore, the drone; Mashin, nordelta's synths
 1  1 KICK   1  60 U  # f10_A04_098, 0.35 s, 7840 B
 1  2 SNARE  1  60 U  # f03_A15_all, 0.29 s, 6400 B
-1  3 CLAP   1  60 U  # f10_A02_099, 0.17 s, 3808 B
-1  4 CHAT   1  60 U  # f03_A08_003, 0.08 s, 1792 B
-1  5 OHAT   1  60 U  # f03_A12_all, 0.29 s, 6368 B
+1  3 CLAP   1  60 A  # (noise: ADPCM, beta17) f10_A02_099, 0.17 s, 3808 B
+1  4 CHAT   1  60 A  # (noise: ADPCM, beta17) f03_A08_003, 0.08 s, 1792 B
+1  5 OHAT   1  60 A  # (noise: ADPCM, beta17) f03_A12_all, 0.29 s, 6368 B
 1  6 TOM    1  71 A  # f03_A16_017 teponaztli, tuned -40 c, 0.16 s, 2260 B
 1  7 RIM    1  60 U  # f10_A09_097, 0.04 s, 864 B
 1  8 PERC   1  60 A  # f03_A11_001, 0.20 s, 2700 B
@@ -20,9 +20,9 @@ bank 2 DURO   # gabber, breakcore, the drone; Mashin, nordelta's synths
 1 16 FX     1  60 A  # f04_A04_all, 0.22 s, 3100 B
 2  1 KICK   1  60 U  # A03_181, 0.34 s, 7456 B
 2  2 SNARE  1  60 U  # A02_040, 0.09 s, 1888 B
-2  3 CLAP   1  60 U  # f07_B09_006, 0.25 s, 5536 B
-2  4 CHAT   1  60 U  # f07_A01_003, 0.06 s, 1312 B
-2  5 OHAT   1  60 U  # f07_A03_all, 0.35 s, 7712 B
+2  3 CLAP   1  60 A  # (noise: ADPCM, beta17) f07_B09_006, 0.25 s, 5536 B
+2  4 CHAT   1  60 A  # (noise: ADPCM, beta17) f07_A01_003, 0.06 s, 1312 B
+2  5 OHAT   1  60 A  # (noise: ADPCM, beta17) f07_A03_all, 0.35 s, 7712 B
 2  6 TOM    1  60 A  # f07_B12_all, tuned +0 c, 0.27 s, 3780 B
 2  7 RIM    1  60 U  # f07_A06_003, 0.06 s, 1344 B
 2  8 PERC   1  60 A  # A04_238, 0.14 s, 1920 B
@@ -37,9 +37,9 @@ bank 2 DURO   # gabber, breakcore, the drone; Mashin, nordelta's synths
 bank 3 GOLPE  # a louder kit from the same material; 9..16 VIVO's and DURO's (=B: shared, no bytes)
 3  1 KICK   1  60 U  # f07_A15_all, soft clip x1.6, 0.42 s, 9280 B
 3  2 SNARE  1  60 U  # f04_A03_all, soft clip x1.6, 0.30 s, 6624 B
-3  3 CLAP   1  60 U  # f02_A09_002, soft clip x1.4, 0.21 s, 4576 B
-3  4 CHAT   1  60 U  # f03_A08_001, soft clip x1.2, 0.07 s, 1536 B
-3  5 OHAT   1  60 U  # f02_A09_028, soft clip x1.2, 0.24 s, 5216 B
+3  3 CLAP   1  60 A  # (noise: ADPCM, beta17) f02_A09_002, soft clip x1.4, 0.21 s, 4576 B
+3  4 CHAT   1  60 A  # (noise: ADPCM, beta17) f03_A08_001, soft clip x1.2, 0.07 s, 1536 B
+3  5 OHAT   1  60 A  # (noise: ADPCM, beta17) f02_A09_028, soft clip x1.2, 0.24 s, 5216 B
 3  6 TOM    1  59 A  # f08_A02_all, tuned -33 c, soft clip x1.4, 0.32 s, 4420 B
 3  7 RIM    1  60 U  # f04_A06_022, soft clip x1.3, 0.06 s, 1344 B
 3  8 PERC   1  60 A  # f07_A16_all, soft clip x1.4, 0.25 s, 3460 B
