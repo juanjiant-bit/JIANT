@@ -1135,3 +1135,18 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
     - Un garabato fino abajo dibuja el volumen como línea.
 - **Costo:** 48 B para el mosaico y unos 60 B de estado en la UI. La imagen queda en 569660 B (14.3 KB libres). El panel se redibuja cada tick solo mientras algo vuela.
 - **Tests:** ear, emu y smp en verde. `anim_test` sigue sin compilar para EAR (`dx_kit`, de antes). Lo revisé con cuadros del emulador.
+
+### 0.28 HOME como motion graphics, contraste en las salas claras, LFO con color (beta19)
+- **HOME, rehecha:** la sala pasa a ser negra, siguiendo las referencias de la esfera de rayitas y el cielo de puntos.
+  - Las seis pistas son los paralelos de una esfera de rayitas que gira siempre: una vuelta por compás cuando suena, y despacio cuando no. Cada paralelo gira al revés que el anterior.
+  - Cada anillo es tan ancho como suena su pista: su nivel más `track_env`. Una pista muda queda como un hilo tenue.
+  - Entre los anillos hay puntos crema que giran más lento.
+  - Alrededor hay una órbita punteada con una luna roja que da una vuelta por compás.
+  - El fondo es un cielo de puntos que titilan.
+  - Cada golpe tira confeti desde el borde de su anillo y produce un glitch: la franja de pantalla a su altura se corre de costado durante 140 ms.
+  - El número de la pista elegida va en una bola crema; los demás, en su color, al borde de cada anillo.
+  - Las perillas de HOME son amarillo, rosa, celeste y verde.
+- **Contraste en las salas claras** (SAVE y GEN en rosa, SEQ amarillo, ARP lila, GLO crema): `pl_faint` y el texto tenue (`ux.dim`, las pestañas) se oscurecen.
+  - **SAVE:** cada proyecto y cada parte es un círculo con borde negro. Los usados van llenos con su tinta (cobalto si su tinta es la del fondo). El proyecto abierto va en negro con el número claro. Los puntos de las partes A–D son negros, llenos o vacíos.
+- **LFO:** la onda está dibujada con confeti. Son columnas de puntos en seis tintas, del centro hasta la onda, más grandes cerca de ella, y los colores corren con el tiempo. Encima va el tubo en tres luces desfasadas, y la bola deja un rastro de confeti.
+- **Costo:** la imagen queda en 572104 B (11.9 KB libres). HOME se redibuja cada 30 ms; con ANIM OFF o con carga alta queda quieta.
