@@ -969,3 +969,19 @@ página.
 - La imagen pasa de 581832 B a 535984 B: 48352 B libres (antes 2504), lugar para los samples y lo que viene.
 - Verificado: las 95 pantallas de los recorridos del emulador (salas, capas, menú, avisos, GEN) son idénticas
   píxel por píxel antes y después.
+
+### 0.18 Subir samples desde el editor (pestaña SAMPLES)
+
+- El editor web tiene una pestaña nueva, **SAMPLES**. Aparece sólo con un firmware que la soporta (INFO trae la marca 'W').
+  - Muestra los 16 slots: nombre, duración, formato y si el sonido es de fábrica, está en RAM o está guardado.
+  - Se elige un archivo (WAV, AIFF, MP3: lo que el navegador abra) o se arrastra.
+  - El navegador lo pasa a mono y a la frecuencia elegida (44.1, 22.05 u 11.025 kHz), corta el silencio del principio,
+    normaliza a -1 dB y lo codifica en 8 bit µ-law o 4 bit ADPCM, igual que lo decodifica el firmware. Muestra la
+    forma de onda y se puede escuchar tal como va a sonar.
+  - "Enviar al slot" lo manda a la RAM de grabación (la misma arena de REC). Si no entra, se corta con un fundido.
+  - "Guardar en el equipo" lo pasa a la flash (como REC > SAVE): queda al apagar.
+- Firmware: `editor_smp.c`, comando SysEx 110 (LIST, BEGIN, DATA, END, SAVE, RESET; protocolo en
+  `web/EDITOR_PROTOCOL.md`). Conversión: `web/ear/smpwav.js`. Test de punta a punta contra el emulador:
+  `node web/ear/smp_test.mjs` (subir, quedarse sin lugar, recortar, guardar, reiniciar, volver a fábrica).
+- Cuánto entra: la RAM de grabación tiene 50 KB por vez (2.3 s de 8 bit a 22 kHz, 4.6 s en 4 bit) y la flash 188 KB.
+  Para llenar el banco: subir, guardar, subir más, guardar.

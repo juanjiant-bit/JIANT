@@ -141,6 +141,13 @@
   .strip button.selb:disabled { opacity: 1; background: none; color: var(--dim); }
   #sysinfo th { padding-right: 16px; }
   [hidden] { display: none !important; }
+/* (JIANT EAR) SAMPLES: the 16 slots as cards */
+.smpgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 10px 0; }
+.smpslot { background: var(--card, #fff8e6); border-radius: 18px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; cursor: pointer; font-size: 12px; }
+.smpslot b { font-size: 15px; } .smpslot .nm { font-weight: 900; font-size: 14px; } .smpslot .st { font-size: 11px; opacity: .75; }
+.smpslot.ram { background: #ffd21a; } .smpslot.saved { background: #ff8fd8; }
+.smpslot button { margin-top: 4px; font-size: 11px !important; padding: 3px 10px !important; }
+#smpdrop.over { outline: 3px dashed var(--fg, #111); }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -172,6 +179,7 @@
       <button role="tab" data-tab="tracks" data-t="tabTracks" data-ic="ui_slider_vertical"></button>
       <button role="tab" data-tab="library" data-t="library" data-ic="symbol_books"></button>
       <button role="tab" data-tab="projects" data-t="projects" data-ic="symbol_folder"></button>
+      <button role="tab" data-tab="samples" data-t="tabSamples" data-ic="symbol_audio" hidden></button>
       <button role="tab" data-tab="settings" data-t="tabSettings" data-ic="symbol_cog"></button>
     </nav>
     <div class="trackbar" id="trackbar" hidden><span class="dim" data-t="track"></span><span class="seg" id="trackbtns" role="group"></span></div>
@@ -329,6 +337,36 @@
     </div>
   </section>
 
+  <!-- (JIANT EAR) SAMPLES: a sound file into a slot (web/ear/smpwav.js; firmware cmd 110, editor_smp.c) -->
+  <section class="panel" id="p-samples" data-tab="samples" data-dev hidden>
+    <h2 data-t="tabSamples"></h2>
+    <p class="dim" data-t="smpHelp"></p>
+    <div class="smpgrid" id="smpslots"></div>
+    <p class="dim" id="smproom"></p>
+    <div class="group" id="smpdrop" tabindex="0">
+      <h2 data-t="smpLoad"></h2>
+      <p class="bar"><button id="smppick" data-t="smpPick"></button><input id="smpfile" type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.ogg,.flac" hidden>
+        <span class="dim" id="smpfname" data-t="smpDrop"></span></p>
+      <canvas id="smpwave" width="720" height="110" style="width:100%;height:110px;border-radius:16px;background:#fff8e6"></canvas>
+      <p class="bar">
+        <label><span data-t="smpSlot"></span> <select id="smpslot"></select></label>
+        <label><span data-t="smpName"></span> <input id="smpname" type="text" maxlength="5" size="6" spellcheck="false"></label>
+        <label><span data-t="smpQual"></span> <select id="smpfmt"></select></label>
+        <label><span data-t="smpRate"></span> <select id="smprate"></select></label>
+      </p>
+      <p class="bar">
+        <label><input type="checkbox" id="smptrim" checked> <span data-t="smpTrim"></span></label>
+        <label><input type="checkbox" id="smpnorm" checked> <span data-t="smpNorm"></span></label>
+        <span class="dim" id="smpinfo"></span>
+      </p>
+      <p class="bar"><button id="smpplay" data-t="smpPlay" disabled></button>
+        <button id="smpsend" class="primary" data-t="smpSend" disabled></button>
+        <progress id="smpprog" max="1" value="0" hidden style="width:160px"></progress>
+        <span id="smpstatus" aria-live="polite"></span></p>
+    </div>
+    <p class="bar"><button id="smpsave" data-t="smpSave"></button> <span class="dim" data-t="smpSaveHelp"></span></p>
+  </section>
+
   <section class="panel" id="p-settings" data-tab="settings" data-dev hidden>
     <div class="groups" id="setgroups"></div>
     <div class="group" id="device-display" hidden style="margin-top:12px">
@@ -347,6 +385,7 @@
     <span data-t="foot"></span> M-VAVE and FM-1 are trademarks of their respective owners.<br>
     <a href="FUKIAI-LICENSE.txt" data-t="iconsCredit"></a></footer>
 </main>
+<script src="smpwav.js"></script>
 <script>
 "use strict";
 /*PROTO-BEGIN*/
@@ -468,6 +507,8 @@ const parse = {
     /* (JIANT 0.8.5) 'Y' 1 n, the last tag: LYRIC (cmd 39), a track's lyric of at most n bytes; 0 = none */
     const ty = trailer.length - 3;
     o.lyric = ty >= 0 && trailer[ty] === 0x59 && trailer[ty + 1] === 1 ? trailer[ty + 2] : 0;
+    /* (JIANT EAR) 'W' 1 n, before 'Y': SAMPLES (cmd 110), n slots; 0 = none */
+    o.samples = ty >= 3 && trailer[ty - 3] === 0x57 && trailer[ty - 2] === 1 ? trailer[ty - 1] : 0;
     return o;
   },
   [CMD.LYRIC](a) { const r = new Reader(a); return { track: r.b(), rc: r.b(), text: r.s() }; },
@@ -2242,9 +2283,25 @@ function makeMockDevice(opt = {}) {
             if (syncCaps()) { b(0x53); b(1); b(syncCaps()); if (!opt.noFm6) { b(0x50); b(1); b(3); } if (ratchetOn()) { b(0x52); b(1); b(4); }
               if (!opt.noFm6 && !opt.noVbank && ratchetOn()) { b(0x56); b(1); b(32); }
               if (lanesOn()) { b(0x4F); b(1); b(7); } } }   /* (FM6 v2: no bank, preset patches; 0.6.11: the voice bank; 0.8.5: the lanes' modes) */
+          if (st.uiCaps && opt.samples) { b(0x57); b(1); b(16); }   /* (JIANT EAR) SAMPLES (?mock=1&ear=1) */
           if (st.uiCaps && !opt.noLyric) { b(0x59); b(1); b(63); }   /* (0.8.5) LYRIC, the last tag */
         }
         break;
+      case 110: {                                 /* (JIANT EAR) SAMPLES, as editor_smp.c */
+        if (!opt.samples || !a.length) return null;
+        const sm = st.smp || (st.smp = { top: 0, bank: 0, up: null, slots: "KICK SNARE CLAP CHAT OHAT TOM RIM COWB KEYS PAD BASS BELL AIR BREAK METAL VOX".split(" ").map((n, k) => ({ user: 0, saved: 0, fmt: k < 8 || k === 15 ? 1 : 0, sh: 1, root: 60, fr: 8192, name: n.slice(0, 5), bytes: 0 })) });
+        const bytes = (fr, fmt) => (fmt ? fr : fr / 32 * 20), u = (o) => a[o] | a[o + 1] << 7 | a[o + 2] << 14, w = (v) => { b(v & 127); b(v >> 7 & 127); b(v >> 14 & 127); };
+        const free = (k) => { const x = sm.slots[k]; if (x.user && !x.saved) sm.top -= x.bytes; if (x.user && x.saved) sm.bank -= x.bytes; Object.assign(x, { user: 0, saved: 0, fr: 8192, fmt: k < 8 ? 1 : 0, name: "FACT" }); };
+        b(a[0]);
+        if (a[0] === 0) { b(0); b(16); w(50940 - sm.top); w(192512 - sm.bank); for (const x of sm.slots) { b(x.user); b(x.saved); b(x.fmt); b(x.sh); b(x.root); w(x.fr); for (let j = 0; j < 5; j++) b(x.name.charCodeAt(j) || 0); } }
+        else if (a[0] === 1) { free(a[1]); const fr = u(5), n = bytes(fr, a[2]); if (n > 50940 - sm.top) b(2); else { sm.up = { k: a[1], fmt: a[2], sh: a[3], root: a[4], fr, n, pos: 0, name: String.fromCharCode(...a.slice(8, 13).filter((c) => c)) }; b(0); } }
+        else if (a[0] === 2) { const up = sm.up; if (!up || u(1) !== up.pos) b(5); else { const m = a.length - 4; up.pos += m - Math.ceil(m / 8); b(0); } }
+        else if (a[0] === 3) { const up = sm.up; if (!up || up.pos !== up.n) b(5); else { Object.assign(sm.slots[up.k], { user: 1, saved: 0, fmt: up.fmt, sh: up.sh, root: up.root, fr: up.fr, name: up.name, bytes: up.n }); sm.top += up.n; sm.up = null; b(0); } }
+        else if (a[0] === 4) { for (const x of sm.slots) if (x.user && !x.saved) { x.saved = 1; sm.bank += x.bytes; } sm.top = 0; b(0); }
+        else if (a[0] === 5) { free(a[1]); b(0); }
+        else b(1);
+        break;
+      }
       case CMD.LYRIC: {                           /* (0.8.5) editor.c ED_LYRIC */
         if (opt.noLyric || !a.length || a[0] >= NTRK) return null;
         const tr = st.tracks[a[0]];
@@ -2772,6 +2829,12 @@ const TEXT = {
     mixer: "ミキサー", mixHelp: "本体の MIXER ページと同じトラック。フェーダーはレベル。パンはどのトラックも選択を変えずに書き込みます（0.8 のファームウェアでは一瞬そのトラックを選びます）。REC は本体での録音待機の表示です。",
     level: "レベル", pan: "パン", mute: "ミュート", rec: "REC", selectTrack: "選択", selectedTrack: "選択中",
     projHelp: "プロジェクトは本体の状態をまとめて保存します: 全トラックの音色とパターン、曲の並び順、選択中のトラック、グローバル設定。",
+    tabSamples: "サンプル", smpHelp: "音声ファイルを 16 のスロットのどれかに送ります。モノラルに変換し、スロットのレートと形式にして、本体の RAM に入れます。電源を切っても残すには「本体に保存」を押してください。",
+    smpLoad: "ファイルを読み込む", smpPick: "ファイルを選ぶ", smpDrop: "またはここに WAV / AIFF / MP3 をドロップ", smpSlot: "スロット", smpName: "名前",
+    smpQual: "品質", smpRate: "レート", smpTrim: "頭の無音をカット", smpNorm: "ノーマライズ (-1 dB)", smpPlay: "試聴（変換後の音）", smpSend: "スロットに送る",
+    smpSave: "本体に保存", smpSaveHelp: "RAM のサンプルをフラッシュへ（再生は止まります）。", smpQ8: "8 bit（クリア）", smpQ4: "4 bit（2 倍の長さ）",
+    smpFactory: "工場出荷", smpInRam: "RAM（未保存）", smpSaved: "保存済み", smpReset: "工場出荷に戻す", smpRoom: "RAM の空き %a · フラッシュの空き %b",
+    smpCut: "長すぎるので %s 秒にカットします", smpSent: "送信しました: スロット %s", smpSavedOk: "フラッシュに保存しました", smpSending: "送信中…",
     slot: "スロット", songTitle: "ソング", songHelp: "保存スロットのパターンと繰り返す回数を順に並べます。音色は現在のまま。並び順を残すには、上のプロジェクトを保存してください。切替はトラック1のパターン終端、曲末で停止します。", songAdd: "行を追加", songRemove: "最後の行を削除", songPlay: "先頭から再生", songStop: "停止", songReps: "回", songEmpty: "行を追加してください", songBusy: "停止してから編集してください", songInvalid: "スロットと回数を確認してください", songPlaying: "再生中の行", songSaved: "並び順を変更しました。プロジェクトを保存すると残せます。",
     system: "システム", firmware: "ファームウェア", sync: "同期", tracksN: "トラック", stepsN: "ステップ数", enginesL: "エンジン",
     userBank: "ユーザープリセット", none: "なし",
@@ -2876,6 +2939,12 @@ const TEXT = {
     mixer: "Mixer", mixHelp: "The tracks of the device's MIXER page. The fader is the level. Pan is written to any track without changing the selection (firmware 0.8: by selecting it for a moment). REC shows a track armed for live recording on the device.",
     level: "Level", pan: "Pan", mute: "Mute", rec: "REC", selectTrack: "Select", selectedTrack: "Selected",
     projHelp: "A project keeps the sounds and patterns of all tracks, the song chain, the selected track and the global settings.",
+    tabSamples: "Samples", smpHelp: "Send a sound file into one of the 16 slots. It is made mono, at the slot's rate and format, into the device's RAM. To keep it after power-off, press Save on the device.",
+    smpLoad: "Load a file", smpPick: "Choose a file", smpDrop: "or drop a WAV / AIFF / MP3 here", smpSlot: "Slot", smpName: "Name",
+    smpQual: "Quality", smpRate: "Rate", smpTrim: "Trim the silence at the start", smpNorm: "Normalise (-1 dB)", smpPlay: "Listen (as converted)", smpSend: "Send to the slot",
+    smpSave: "Save on the device", smpSaveHelp: "The RAM's samples into the flash (stops playback).", smpQ8: "8-bit (clear)", smpQ4: "4-bit (twice as long)",
+    smpFactory: "factory", smpInRam: "in RAM (not saved)", smpSaved: "saved", smpReset: "Back to factory", smpRoom: "RAM free %a · flash free %b",
+    smpCut: "Too long: cut to %s s", smpSent: "Sent: slot %s", smpSavedOk: "Saved to the flash", smpSending: "Sending…",
     slot: "Slot", songTitle: "Song", songHelp: "Arrange sections (the saved projects A–D, with their sounds) and choose how many bars each plays (1–64). Save a project above to keep the chain. Rows change on the bar; the song stops at the end and the music before it comes back.", songAdd: "Add row", songRemove: "Remove last row", songPlay: "Play from start", songStop: "Stop", songReps: "bars", songEmpty: "Add a row first", songBusy: "Stop before editing", songInvalid: "Check sections and bars", songPlaying: "Playing row", songSaved: "Chain changed. Save a project to keep it.",
     system: "System", firmware: "Firmware", sync: "Sync", tracksN: "Tracks", stepsN: "Steps", enginesL: "Engines",
     userBank: "User presets", none: "none",
@@ -2897,13 +2966,14 @@ function applyLang() {
   renderBank();
   renderPreferences(true);
   renderPanels();
+  if (dev && smp.list) renderSmp();
   if (dev) { renderSlots(); renderStepHead(); renderTrackbar(); renderMixer(); renderSysinfo(); renderFm6(); }
 }
 $("lang").addEventListener("click", () => { lang = lang === "ja" ? "en" : "ja"; applyLang(); });
 
 /* ---------------------------------------------------------------- tabs --- */
 /* one panel at a time; the last one is remembered (localStorage) and in the URL hash (#sound ...) */
-const TABS = ["sound", "fm6", "sequencer", "tracks", "library", "projects", "settings"];
+const TABS = ["sound", "fm6", "sequencer", "tracks", "library", "projects", "samples", "settings"];
 const TAB_KEY = "felucca-editor-tab";
 const TRACK_TABS = new Set(["sound", "sequencer", "tracks"]);
 let tab = (() => {
@@ -2922,7 +2992,110 @@ function showTab(name) {
   renderPanels();
   if (name === "tracks" && prev !== "tracks" && hasTracks() && dev.dump) op(readMixer);
   if (name === "fm6" && prev !== "fm6" && dev && dev.dump && dev.info.fm6 && !fm6Listing) op(fm6Refresh);
+  if (name === "samples" && prev !== "samples" && dev && dev.info && dev.info.samples) op(smpRefresh);
 }
+/* ------------------------------------------------------------ (JIANT EAR) SAMPLES --- */
+var smp = { list: null, src: null, prep: null, ctx: null, busy: false };
+const kb = (n) => (n >= 10240 ? Math.round(n / 1024) + " KB" : (n / 1024).toFixed(1) + " KB");
+async function smpRefresh() {
+  const a = await rq(EarSmp.req.list(), { timeout: 1500 });
+  smp.list = EarSmp.parseList(a);
+  renderSmp();
+}
+function renderSmp() {
+  const L = smp.list, box = $("smpslots");
+  if (!$("smpfmt").options.length) {
+    $("smpfmt").append(new Option(t("smpQ8"), "1"), new Option(t("smpQ4"), "0"));
+    $("smprate").append(new Option("44.1 kHz", "0"), new Option("22.05 kHz", "1"), new Option("11.025 kHz", "2"));
+    $("smprate").value = "1";
+  } else { $("smpfmt").options[0].text = t("smpQ8"); $("smpfmt").options[1].text = t("smpQ4"); }
+  box.replaceChildren();
+  if (!L) return;
+  const sel = $("smpslot"), keep = sel.value;
+  sel.replaceChildren();
+  L.slots.forEach((x, k) => {
+    const c = document.createElement("div");
+    c.className = "smpslot" + (x.user ? (x.saved ? " saved" : " ram") : "");
+    const secs = x.fr / (44100 >> x.sh);
+    c.innerHTML = `<b>${k + 1}</b><span class="nm"></span><span class="dim">${secs.toFixed(2)} s · ${x.fmt ? "8b" : "4b"} · ${44100 >> x.sh >= 44100 ? "44" : x.sh === 1 ? "22" : "11"}k</span><span class="st"></span>`;
+    c.querySelector(".nm").textContent = x.name || "—";
+    c.querySelector(".st").textContent = t(x.user ? (x.saved ? "smpSaved" : "smpInRam") : "smpFactory");
+    if (x.user) {
+      const r = document.createElement("button");
+      r.className = "tog"; r.textContent = t("smpReset");
+      r.onclick = () => op(async () => { await rq(EarSmp.req.reset(k)); await smpRefresh(); });
+      c.append(r);
+    }
+    c.onclick = (e) => { if (e.target.tagName !== "BUTTON") { sel.value = String(k); smpPrep(); } };
+    box.append(c);
+    sel.append(new Option(`${k + 1} · ${x.name}`, String(k)));
+  });
+  sel.value = keep || "0";
+  $("smproom").textContent = t("smpRoom").replace("%a", kb(L.arenaFree)).replace("%b", kb(L.bankFree));
+}
+async function smpLoad(file) {
+  if (!file) return;
+  $("smpfname").textContent = file.name;
+  smp.ctx = smp.ctx || new (window.AudioContext || window.webkitAudioContext)();
+  const buf = await smp.ctx.decodeAudioData(await file.arrayBuffer());
+  const ch = [];
+  for (let c = 0; c < buf.numberOfChannels; c++) ch.push(buf.getChannelData(c));
+  smp.src = { mono: EarSmp.toMono(ch), rate: buf.sampleRate };
+  $("smpname").value = file.name.replace(/\.[^.]*$/, "").toUpperCase().replace(/[^ -~]/g, "").slice(0, 5);
+  smpPrep();
+}
+function smpPrep() {
+  if (!smp.src || !smp.list) return;
+  const k = +$("smpslot").value, x = smp.list.slots[k];
+  const room = smp.list.arenaFree + (x.user && !x.saved ? EarSmp.bytesOf(x.fr, x.fmt) : 0);   /* (its own recording goes first) */
+  smp.prep = EarSmp.prepare(smp.src.mono, smp.src.rate, { sh: +$("smprate").value, fmt: +$("smpfmt").value,
+    trim: $("smptrim").checked, norm: $("smpnorm").checked, room });
+  const p = smp.prep;
+  $("smpinfo").textContent = `${p.secs.toFixed(2)} s · ${kb(p.bytes.length)}` + (p.cut ? " · " + t("smpCut").replace("%s", p.secs.toFixed(2)) : "");
+  $("smpplay").disabled = $("smpsend").disabled = false;
+  const cv = $("smpwave"), g = cv.getContext("2d"), y = EarSmp.decode(p.bytes, p.fmt, p.fr), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = "#ff3d2e";
+  for (let i = 0; i < W; i++) {
+    let m = 0;
+    for (let j = Math.floor(i * p.fr / W); j < Math.floor((i + 1) * p.fr / W); j++) m = Math.max(m, Math.abs(y[j]));
+    const h = Math.max(1, m / 32768 * (H / 2 - 6));
+    g.fillRect(i, H / 2 - h, 1, h * 2);
+  }
+}
+function smpPlay() {
+  const p = smp.prep;
+  if (!p || !smp.ctx) return;
+  const y = EarSmp.decode(p.bytes, p.fmt, p.fr), rate = 44100 >> p.sh, b = smp.ctx.createBuffer(1, y.length, rate), d = b.getChannelData(0);
+  for (let i = 0; i < y.length; i++) d[i] = y[i] / 32768;
+  const n = smp.ctx.createBufferSource(); n.buffer = b; n.connect(smp.ctx.destination); n.start();
+}
+async function smpSend() {
+  const p = smp.prep, k = +$("smpslot").value;
+  if (!p || smp.busy) return;
+  smp.busy = true;
+  $("smpsend").disabled = true; $("smpprog").hidden = false; $("smpprog").value = 0; $("smpstatus").textContent = t("smpSending");
+  try {
+    await EarSmp.upload((r) => rq(r, { timeout: 2000, retries: 0 }), k, p, $("smpname").value || "SMP", 60, (f) => { $("smpprog").value = f; });
+    $("smpstatus").textContent = t("smpSent").replace("%s", k + 1);
+    await smpRefresh();
+  } catch (e) { $("smpstatus").textContent = String(e.message || e); }
+  finally { smp.busy = false; $("smpsend").disabled = false; $("smpprog").hidden = true; }
+}
+$("smppick").onclick = () => $("smpfile").click();
+$("smpfile").onchange = () => op(() => smpLoad($("smpfile").files[0]));
+for (const id of ["smpslot", "smpfmt", "smprate", "smptrim", "smpnorm"]) $(id).onchange = smpPrep;
+$("smpplay").onclick = smpPlay;
+$("smpsend").onclick = () => smpSend();
+$("smpsave").onclick = () => op(async () => {
+  const a = await rq(EarSmp.req.save(), { timeout: 8000, retries: 0 });
+  $("smpstatus").textContent = a[1] ? EarSmp.RC[a[1]] : t("smpSavedOk");
+  await smpRefresh();
+});
+$("smpdrop").addEventListener("dragover", (e) => { e.preventDefault(); $("smpdrop").classList.add("over"); });
+$("smpdrop").addEventListener("dragleave", () => $("smpdrop").classList.remove("over"));
+$("smpdrop").addEventListener("drop", (e) => { e.preventDefault(); $("smpdrop").classList.remove("over"); op(() => smpLoad(e.dataTransfer.files[0])); });
+
 function renderPanels() {
   /* the Tracks tab only with a four-track firmware */
   const tracksOk = !dev || hasTracks() || !dev.info;
@@ -2933,6 +3106,7 @@ function renderPanels() {
     b.setAttribute("aria-selected", on ? "true" : "false");
     b.tabIndex = on ? 0 : -1;
     if (b.dataset.tab === "tracks") b.hidden = !tracksOk;
+    if (b.dataset.tab === "samples") b.hidden = !(dev && dev.info && dev.info.samples);
   }
   const ready = !!dev && !!dev.dump;
   let hint = "";
@@ -2948,6 +3122,7 @@ function renderPanels() {
   $("trackbar").hidden = !(ready && hasTracks() && TRACK_TABS.has(want));
   /* the FM6 slot names: listed once the tab shows with a device (also when it was already open at connect) */
   if (ready && want === "fm6" && dev.info.fm6 && !fm6List && !fm6Asked) { fm6Asked = true; op(fm6Refresh); }
+  if (ready && want === "samples" && dev.info.samples && !smp.list && !smp.asked) { smp.asked = true; op(smpRefresh); }   /* (JIANT EAR) */
 }
 $("tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-tab]"); if (b) showTab(b.dataset.tab); });
 $("tabs").addEventListener("keydown", (e) => {          /* arrow keys move between the tabs */
@@ -3082,7 +3257,7 @@ async function connect() {
   sayK("connecting");
   try {
     if (!access) {
-      if (MOCK) { mock = makeMockDevice({ legacy: QS.get("legacy") === "1" }); access = mock.access; }
+      if (MOCK) { mock = makeMockDevice({ legacy: QS.get("legacy") === "1", samples: QS.get("legacy") !== "1" }); access = mock.access; }
       else {
         try { access = await navigator.requestMIDIAccess({ sysex: true }); }
         catch (e) { sayK("denied"); return; }
@@ -3255,6 +3430,7 @@ function buildUI() {
   renderSysinfo();
   fm6List = null;
   fm6Asked = false;
+  smp.list = null; smp.asked = false;            /* (JIANT EAR) SAMPLES: listed again for the next connection */
   fm6Picked = -1;
   renderFm6();
 }
