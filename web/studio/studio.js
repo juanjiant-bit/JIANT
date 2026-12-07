@@ -17,7 +17,7 @@ import { checker as cvChecker, classify as cvClassify, convert as cvConvert, put
 import { Vis as VisEngine, Live as VisLive, forDrawing as visRecipe, VI_NAMES, VD_NAMES, VB_NAMES, VP_NAMES } from "./visgen.js";
 import { makeTable, toI16, pack as wtPack, unpack as wtUnpack, parseInfo as parseWtInfo, render as wtRender, wav as wtWav, WT, FRAMES, LEN, CHUNKS } from "./wavetable.js";
 import { AudioEditor } from "./audioedit.js";
-import { Eyes, audioFeed, SCENES as EYE_SCENES, FW_SCENES } from "./eyes.js";
+import { Eyes, audioFeed, SCENES as EYE_SCENES, FW_SCENES, flatName } from "./eyes.js";
 import { intro } from "./intro.js";
 import { mathLib, compile as fmCompile, preview as fmPreview, wave as fmWave, keepText as fmKeep, textOf as fmTextOf } from "./fmformula.js";
 import { captureBackup, restoreBackup, readBackup, songsNotRestored, BACKUP_IDS, bkU32, bkR32, bkCrc, bkPack, bkUnpack, bkManifestAll } from "./fm1backup.js";
@@ -2235,7 +2235,7 @@ function eyesNew(W, H) {
 }
 {
   const NAMES = { scribble: "Garabato", mosaic: "Mosaico", rgbgrid: "Retícula RGB", textmode: "Modo texto", shapes: "Formas", warp: "Hiperespacio", approach: "Aproximación", strata: "Estratos", lobes: "Lóbulos", hexlight: "Luz", forest: "Bosque", night: "Noche", cave: "Cueva", corridor: "Pasillo", lines: "Líneas", cloud: "Escaneo", micro: "Microscopio", trails: "Estelas", block: "Bloque", radar: "BYTE · Radar", tunnel: "BYTE · Túnel", life: "BYTE · Life", scope: "BYTE · Scope", orbit: "BYTE · Orbit", fecho: "Pantalla · Eco", fpoints: "Pantalla · Puntos", fcut: "Pantalla · Capas", fslit: "Pantalla · Slit", oballs: "Imprenta · Pelotas", oframes: "Imprenta · Registro", obars: "Imprenta · Barras", owaves: "Imprenta · Ondas", oworm: "Imprenta · Gusano", odiscs: "Imprenta · Discos", odots: "Imprenta · Trama", shud: "Espécimen · HUD", schroma: "Espécimen · Esfera RGB", sglyph: "Espécimen · Texto", ssprinkle: "Espécimen · Granas", sburst: "Espécimen · Estallido", sdna: "Espécimen · ADN", sspectrum: "Espécimen · Espectro", sglow: "Espécimen · Brillo", sconfetti: "Espécimen · Confeti", sspeck: "Espécimen · Ventana", sfield: "Espécimen · Cosmos", slife: "Vida", slifec: "Vida · papel" };
-  $("visworld").replaceChildren(new Option(t("visAny"), "-1"), ...EYE_SCENES.map(([sc, pal], i) => new Option(`${NAMES[sc] || sc} · ${pal}`, String(i))));
+  $("visworld").replaceChildren(new Option(t("visAny"), "-1"), ...EYE_SCENES.map(([sc, pal], i) => new Option(sc.startsWith("p_") ? flatName(sc) : `${NAMES[sc] || sc} · ${pal}`, String(i))));
   $("visworld").onchange = () => { if (vis.on && vis.eyes) vis.eyes = eyesNew(vis.eyes.W, vis.eyes.H); };
 }
 $("visfull").onclick = () => { const st = $("visstage"); document.fullscreenElement ? document.exitFullscreen() : st.requestFullscreen && st.requestFullscreen().catch(() => {}); };
@@ -3673,7 +3673,7 @@ function heroRun() {
     cv.width = W; cv.height = H; cv.style.imageRendering = "auto"; cv.classList.remove("on");
   }
   if (!hero || hero.fw !== fw) {
-    const pool = fw === "ear" ? [["slifec", "ear"], ["oballs", "ear"], ["obars", "ear"], ["owaves", "ear"], ["odots", "ear"], ["hexlight", "ear"]] : fw === "byte" ? [["warp", "ear"], ["approach", "ear"], ["textmode", "ear"], ["rgbgrid", "ear"], ["mosaic", "ear"]] : [["slife", "ear"], ["scribble", "ear"], ["shapes", "ear"], ["strata", "ear"], ["lobes", "ear"], ["hexlight", "ear"], ["warp", "ear"], ["sconfetti", "ear"], ["mosaic", "ear"]];
+    const pool = (fw === "ear" ? ["p_sprinkle_sphere", "p_confetti_swarm", "p_register_hive", "p_pop_burst", "slifec", "oballs"] : fw === "byte" ? ["p_streak_burst", "p_hud_tunnel", "p_text_waves", "p_rgb_lattice", "p_mosaic_blobs"] : ["p_sprinkle_sphere", "p_confetti_swarm", "p_pop_burst", "p_mosaic_blobs", "p_neon_tunnel", "p_grain_shapes", "p_strata_shapes", "p_bloom_waves", "p_register_hive", "p_sprinkle_burst", "slife"]).map((n) => [n, "ear"]);
     const pick = pool[Math.floor(Math.random() * pool.length)], idx = EYE_SCENES.findIndex(([a, b]) => a === pick[0] && b === pick[1]);
     const op = !pick[0].startsWith("f") || pick[0] === "forest", k = op ? Math.min(1.5, devicePixelRatio || 1) : 1;
     const W = op ? Math.round(cv.clientWidth * k) || 640 : 640, H = op ? Math.round(cv.clientHeight * k) || 360 : Math.round(640 * Math.max(0.5, Math.min(1.9, cv.clientHeight / Math.max(1, cv.clientWidth))));

@@ -24,13 +24,13 @@ export const PALETTES = {
   ear: ["#08080a", "#1f3cff", "#ff3d2e", "#17b26a", "#ff8fd8", "#5cc8ff", "#ffd21a", "#f2ecdc"],   // JIANT EAR, overprint
   heat: ["#000000", "#1c0638", "#5a0f6e", "#a8205a", "#e0482c", "#f79a1e", "#ffe066", "#ffffff"],   // thermal: black to white through the iron glow
 };
-const SCENES = [["scribble", "ear"], ["mosaic", "ear"], ["rgbgrid", "ear"], ["textmode", "ear"], ["shapes", "ear"], ["warp", "ear"], ["approach", "ear"], ["strata", "ear"], ["lobes", "ear"], ["hexlight", "ear"], ["fecho", "byte"], ["fecho", "heat"], ["fpoints", "scan"], ["fpoints", "bytev"], ["fcut", "bone"], ["fcut", "byte"], ["fslit", "heat"], ["fslit", "ink"], ["oballs", "ear"], ["oframes", "ear"], ["obars", "ear"], ["owaves", "ear"], ["oworm", "ear"], ["odiscs", "ear"], ["odots", "ear"], ["shud", "ear"], ["schroma", "ear"], ["sglyph", "ear"], ["ssprinkle", "ear"], ["sburst", "ear"], ["sdna", "heat"], ["sspectrum", "ear"], ["sconfetti", "ear"], ["sspeck", "ear"], ["sfield", "ear"], ["slife", "ear"], ["slifec", "ear"]];
+const SCENES = [...FLAT.map((n) => [n, "ear"]), ["fecho", "byte"], ["fecho", "heat"], ["fpoints", "scan"], ["fpoints", "bytev"], ["fcut", "bone"], ["fcut", "byte"], ["fslit", "heat"], ["fslit", "ink"], ["oballs", "ear"], ["oframes", "ear"], ["obars", "ear"], ["owaves", "ear"], ["oworm", "ear"], ["odiscs", "ear"], ["odots", "ear"], ["shud", "ear"], ["schroma", "ear"], ["sglyph", "ear"], ["ssprinkle", "ear"], ["sburst", "ear"], ["sdna", "heat"], ["sspectrum", "ear"], ["sconfetti", "ear"], ["sspeck", "ear"], ["sfield", "ear"], ["slife", "ear"], ["slifec", "ear"]];
 export { SCENES };
 import { OVERPRINT, drawOverprint } from "./overprint.js";
 import { SPECIMEN, drawSpecimen } from "./specimen.js";
 import { LIFE, drawLife } from "./life.js";
-import { FLAT, drawFlat } from "./flat.js";
-export { FLAT };
+import { FLAT, drawFlat, flatName } from "./flat.js";
+export { FLAT, flatName };
 export { OVERPRINT };
 export const FW_SCENES = ["fecho", "fpoints", "fcut", "fslit"];   // made of the firmware's own screen
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - 0.5);

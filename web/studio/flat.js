@@ -1,236 +1,308 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-// JIANT EYES, ten worlds from the owner's references (they replace the first worlds): SCRIBBLE neon lines drawn by hand,
-// boiling (redrawn a few times a second); MOSAIC coarse pixel blobs in red, blue, yellow, green and white among tiny
-// squiggles; RGB GRID a turning lattice of points smeared into colour bars; TEXT MODE rows of characters and colour bands
-// scrolling and glitching; SHAPES grainy gradient shapes floating with white orbits and sparkles; WARP streaks out of a
-// white core; APPROACH a vector HUD, squares turning into a tunnel; STRATA shapes stacked in layers, navy to white;
-// LOBES soft lobes of light along a line, as a waveform; LIGHT hexagons printed out of register. The music: the six
-// levels move their parts, a kick pushes (a jump, a burst, a swell), a snare or a hat adds or glitches.
+// JIANT EYES, PRISMA: the visuals' engine rethought after the owner's references. Two layers, apart:
+//   MOTION  what moves, with the music, as plain primitives (dots, lines, filled shapes) in a unit space: a SWARM of dots,
+//           a SPHERE of points, a LATTICE turning, a TUNNEL of squares, ORBITS, floating SHAPES, WAVES, a HIVE of
+//           hexagons, BLOBS, a BURST of swooshes and bits out of a centre
+//   FINISH  how it is printed, one per reference: SPRINKLE rounded flat bits on black; CONFETTI flat dots on green; POP a
+//           flat illustration, two-tone swooshes, stars, dashes; MOSAIC coarse pixels in five colours among squiggles and
+//           little squares; NEON lines drawn by hand and boiling; RGB bars smeared out of each point; TEXT the picture as
+//           coloured characters; GRAIN gradient fills, white lines, grain; STREAK spectral streaks; HUD a vector screen
+//           glowing in its frame; STRATA each shape stacked navy to white; BLOOM soft lobes of light; REGISTER white
+//           shapes printed out of register in red, blue and yellow
+// Any motion in any finish: a world is the pair. The music reaches both: the six levels move the parts (each part has its
+// track), a kick pushes the motion and the finish (a burst, a swell, more boil, wider misregistration), a snare/hat adds.
 import { grain } from "./overprint.js";
 
-export const FLAT = ["scribble", "mosaic", "rgbgrid", "textmode", "shapes", "warp", "approach", "strata", "lobes", "hexlight"];
 const TAU = Math.PI * 2;
 const hsh = (a, b, c) => { const x = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return x - Math.floor(x); };
+export const MOTIONS = ["swarm", "sphere", "lattice", "tunnel", "orbits", "shapes", "waves", "hive", "blobs", "burst"];
+export const FINISHES = ["sprinkle", "confetti", "pop", "mosaic", "neon", "rgb", "text", "grain", "streak", "hud", "strata", "bloom", "register"];
+// the worlds offered by name: each finish with the motions it suits best
+const PAIRS = { sprinkle: ["sphere", "burst", "swarm"], confetti: ["swarm", "sphere", "burst"], pop: ["burst", "shapes", "orbits"], mosaic: ["blobs", "swarm", "burst"],
+  neon: ["tunnel", "waves", "orbits"], rgb: ["lattice", "sphere"], text: ["waves", "tunnel", "blobs"], grain: ["shapes", "orbits"], streak: ["burst", "swarm", "tunnel"],
+  hud: ["tunnel", "orbits", "lattice"], strata: ["shapes", "hive"], bloom: ["waves", "blobs"], register: ["hive", "shapes", "swarm"] };
+export const FLAT = [];
+for (const f of FINISHES) for (const m of PAIRS[f]) FLAT.push(`p_${f}_${m}`);
+const ES = { swarm: "enjambre", sphere: "esfera", lattice: "retícula", tunnel: "túnel", orbits: "órbitas", shapes: "formas", waves: "ondas", hive: "panal", blobs: "manchas", burst: "estallido" };
+const EF = { sprinkle: "Granas", confetti: "Confeti", pop: "Pop", mosaic: "Mosaico", neon: "Neón", rgb: "RGB", text: "Texto", grain: "Grano", streak: "Estela", hud: "HUD", strata: "Estratos", bloom: "Brillo", register: "Registro" };
+export const flatName = (sc) => { const [, f, m] = sc.split("_"); return `Prisma · ${EF[f] || f} · ${ES[m] || m}`; };
 
-function init(e) {
-  const r = e.r, s = { t: 0, kick: 0, snare: 0, boil: 0, bt: 0 };
-  // SCRIBBLE: elements as point lists in -1..1, each with its colour and track
-  const el = [], add = (c, tr, pts, w = 1) => el.push({ c, tr, pts, w });
-  for (let i = 0; i <= 9; i++) { const x = -0.42 + i * 0.09; add("#2a8fff", i % 6, [[x, -0.2], [x + 0.01, 0.1], [x - 0.01, 0.35], [x + 0.02, 0.58]]); }
-  for (let j = 0; j <= 8; j++) { const y = -0.2 + j * 0.095; add("#2a8fff", j % 6, [[-0.44, y], [-0.1, y + 0.01], [0.2, y - 0.01], [0.42, y + 0.02]]); }
-  add("#1fa84a", 1, [[-0.6, -0.62], [-0.62, 0], [-0.58, 0.7]]); add("#1fa84a", 2, [[0.62, -0.66], [0.6, 0], [0.64, 0.66]]);
-  add("#1fa84a", 3, [[-0.6, -0.62], [0, -0.66], [0.62, -0.66]]);
-  const ell = (c, tr, x, y, rx, ry, n = 36, turns = 1) => add(c, tr, Array.from({ length: n * turns + 1 }, (_, i) => { const a = i / n * TAU; return [x + Math.cos(a) * rx, y + Math.sin(a) * ry]; }));
-  ell("#ff2e4a", 0, -0.05, -0.28, 0.48, 0.07); ell("#2a8fff", 4, 0.05, 0.75, 0.42, 0.12); ell("#ff2e4a", 5, 0, 0.62, 0.3, 0.06, 36, 2);
-  for (let k = 0; k < 3; k++) { const x = -0.3 + k * 0.3; add("#f2ecdc", k, Array.from({ length: 41 }, (_, i) => { const a = i / 40 * TAU; return [x + Math.sin(a) * 0.04, -0.4 + Math.sin(a * 2) * 0.03 + 0.02]; })); }
-  for (let k = 0; k < 4; k++) { const x = -0.36 + k * 0.22, y = 0.1 + (k % 2) * 0.12; add("#ff2e4a", k, Array.from({ length: 9 }, (_, i) => [x + (i % 2) * 0.05, y + i * 0.012])); }
-  for (let k = 0; k < 3; k++) { const x = -0.5 + k * 0.5, y = 0.38; add("#ff3fbf", k + 2, [[x - 0.05, y - 0.1], [x + 0.05, y - 0.1], [x + 0.02, y], [x, y + 0.08], [x + 0.05, y + 0.12], [x - 0.05, y + 0.12], [x, y + 0.08], [x - 0.02, y], [x - 0.05, y - 0.1]]); }
-  add("#f2ecdc", 2, Array.from({ length: 60 }, (_, i) => [-0.5 + i / 59, -0.62 + Math.sin(i * 1.7) * 0.02]));
-  add("#8ab4ff", 3, Array.from({ length: 50 }, (_, i) => { const a = i / 49 * TAU * 3, rr = 0.01 + i / 49 * 0.06; return [0.3 + Math.cos(a) * rr, 0.02 + Math.sin(a) * rr]; }));
-  s.scr = el;
-  // MOSAIC: blobs drifting
-  const MC = ["#e8150f", "#2556a6", "#f5b51c", "#1a8a3c", "#ffffff", "#2556a6", "#e8150f", "#f5b51c"];
-  s.blobs = Array.from({ length: 14 }, (_, k) => ({ x: 0.1 + r() * 0.8, y: 0.1 + r() * 0.8, R: 0.05 + r() * 0.08, c: MC[k % MC.length], c2: MC[(k + 2) % MC.length], vx: (r() - 0.5) * 0.02, vy: (r() - 0.5) * 0.02, tr: k % 6, ph: r() * TAU }));
-  s.squig = Array.from({ length: 420 }, () => ({ x: r(), y: r(), a: r() * TAU, l: 0.006 + r() * 0.012, c: ["#f5b51c", "#ffffff", "#2556a6", "#e8150f", "#f5b51c"][(r() * 5) | 0], ph: r() * TAU }));
-  // TEXT MODE
-  s.rows = []; s.tm = null;
-  // SHAPES
-  const SC = [["#ff3b2e", "#ffb21a"], ["#ff5aa8", "#7ad8ff"], ["#ffe14d", "#f2ecdc"], ["#2a6cff", "#7ae0ff"], ["#ff8fd8", "#ffd2a0"], ["#9d5bff", "#ff8fd8"], ["#c8ff2a", "#2affc8"]];
-  s.shapes = Array.from({ length: 9 }, (_, k) => ({ kind: k % 6, x: 0.2 + r() * 0.6, y: 0.2 + r() * 0.6, s: 0.06 + r() * 0.12, a: r() * TAU, va: (r() - 0.5) * 0.4, c: SC[k % SC.length], ph: r() * TAU, tr: k % 6 }));
-  s.orbits = Array.from({ length: 3 }, () => ({ rx: 0.25 + r() * 0.2, ry: 0.06 + r() * 0.08, a: r() * TAU, va: (r() - 0.5) * 0.2, x: 0.4 + r() * 0.2, y: 0.4 + r() * 0.2 }));
-  // WARP
-  s.rays = [];
-  // STRATA
-  s.strata = [{ x: 0.2, sides: 6, tr: 0 }, { x: 0.8, sides: 4, tr: 2 }, { x: 0.5, sides: 40, tr: 4 }];
-  // LOBES
-  s.lobes = Array.from({ length: 7 }, (_, k) => ({ x: k / 6, h: 0.3, c: k % 2 }));
-  return s;
+/* ---- MOTION: each returns its primitives every frame. A primitive: { k: "dot", x, y, r, c, a? } | { k: "line", p: [[x,y]..],
+   c, w, closed } | { k: "fill", p: [[x,y]..], c, c2? } | { k: "blob", x, y, rx, ry, c }. Units: the screen's short side is 2
+   (x within ±W/S, y within ±H/S). c: the track, 0..5. */
+function motionInit(kind, r) {
+  const m = { kind, t: 0 };
+  if (kind === "swarm") m.d = Array.from({ length: 170 }, (_, i) => ({ x: (r() - 0.5) * 2, y: (r() - 0.5) * 1.6, vx: 0, vy: 0, c: i % 6, s: 0.4 + r() * 0.9, hr: r() < 0.6 ? Math.pow(r(), 1.5) * 0.45 : 0.4 + r() * 0.9, a: r() * TAU, va: (r() - 0.5) * 0.6, o: r() * TAU }));
+  if (kind === "sphere") m.d = Array.from({ length: 700 }, (_, i) => { const y = 1 - (i + 0.5) / 350, rr = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, d = 0.55 + Math.pow(r(), 0.4) * 0.45; return { x: Math.cos(a) * rr * d, y: y * d, z: Math.sin(a) * rr * d, c: (r() * 6) | 0, o: r() * TAU, l: r() < 0.35 ? 1 + r() * 2.5 : 0, b: 0 }; }).filter((p) => Math.abs(p.y) <= 1);
+  if (kind === "blobs") m.d = Array.from({ length: 9 }, (_, i) => ({ x: (r() - 0.5) * 1.8, y: (r() - 0.5) * 1.4, vx: (r() - 0.5) * 0.1, vy: (r() - 0.5) * 0.1, R: 0.15 + r() * 0.2, c: i % 6, ph: r() * TAU }));
+  if (kind === "shapes") m.d = Array.from({ length: 8 }, (_, i) => ({ x: (r() - 0.5) * 1.8, y: (r() - 0.5) * 1.3, s: 0.12 + r() * 0.2, n: [3, 4, 5, 6, 8, 40, 16, 4][i], star: i === 6, a: r() * TAU, va: (r() - 0.5) * 0.5, c: i % 6, ph: r() * TAU }));
+  if (kind === "orbits") m.d = Array.from({ length: 6 }, (_, i) => ({ R: 0.18 + i * 0.13, a: r() * TAU, w: (0.4 + r() * 0.8) * (i % 2 ? 1 : -1), tilt: 0.3 + r() * 0.25, s: 0.025 + r() * 0.03, c: i % 6 }));
+  if (kind === "burst") {
+    m.sw = Array.from({ length: 9 }, (_, i) => ({ a: i / 9 * TAU + r() * 0.4, L: 0.6 + r() * 0.8, w: 0.06 + r() * 0.1, bend: (r() - 0.5) * 1.6, c: i % 6, ph: r() * TAU }));
+    m.bits = Array.from({ length: 46 }, () => ({ a: r() * TAU, d: r() * 1.4, v: 0.1 + r() * 0.3, kind: (r() * 5) | 0, s: 0.02 + r() * 0.04, c: (r() * 6) | 0, rot: r() * TAU }));
+  }
+  return m;
+}
+function motion(m, dt, lv, kick, hit, r, A) {
+  m.t += dt; const t = m.t, P = [], mood = (lv[0] + lv[1] + lv[2] + lv[3] + lv[4] + lv[5]) / 6;
+  const poly = (x, y, R, n, rot, sq = 1, star = 0) => { const p = []; const N = star ? n * 2 : n; for (let i = 0; i < N; i++) { const a = rot + i / N * TAU, rr = star && i % 2 ? R * 0.45 : R; p.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * sq]); } return p; };
+  if (m.kind === "swarm") {                                         // confetti: dots held around a centre, thrown by the kick, settling back
+    for (const d of m.d) {
+      d.a += d.va * dt * (1 + mood); const hx = Math.cos(d.a) * d.hr * 1.1, hy = Math.sin(d.a) * d.hr * 0.85 - (d.hr < 0.45 ? 0 : 0);
+      if (hit & 1) { const a = Math.atan2(d.y, d.x) + (r() - 0.5) * 1.2, f = (0.5 + r() * 1.6) * (1 - Math.min(0.8, d.hr)); d.vx += Math.cos(a) * f; d.vy += Math.sin(a) * f; }
+      d.vx += (hx - d.x) * 2.2 * dt; d.vy += (hy - d.y) * 2.2 * dt; d.vx *= Math.pow(0.25, dt); d.vy *= Math.pow(0.25, dt);
+      d.x += d.vx * dt; d.y += d.vy * dt;
+      P.push({ k: "dot", x: d.x, y: d.y, r: 0.022 * d.s * (1 + lv[d.c] * 0.8), c: d.c, vx: d.vx, vy: d.vy, o: d.o });
+    }
+  } else if (m.kind === "sphere") {                                 // a ball of bits on its shell and inside, turning; the kick throws them out a little
+    const ry = t * 0.3, rx = 0.35 + Math.sin(t * 0.17) * 0.2, cY = Math.cos(ry), sY = Math.sin(ry), cX = Math.cos(rx), sX = Math.sin(rx), R = 0.88 * (1 + kick * 0.08), Q = [];
+    for (const p of m.d) {
+      if (hit & 1) p.b = Math.max(p.b, 0.1 + r() * 0.25 * (1 + mood)); p.b *= Math.pow(0.08, dt);
+      const w = 1 + p.b + lv[p.c] * 0.06, x = p.x * w, y = p.y * w, z = p.z * w;
+      const X = x * cY - z * sY, Z0 = x * sY + z * cY, Y = y * cX - Z0 * sX, Z = y * sX + Z0 * cX;
+      Q.push({ k: "dot", x: X * R, y: Y * R, z: Z, r: 0.013 * (1.15 - Z * 0.25), c: p.c, l: p.l, a: Math.atan2(Y, X) + p.o * 0.4, vx: -X * 0.2, vy: Y * 0.2 });
+    }
+    Q.sort((a, b) => b.z - a.z); P.push(...Q);
+  } else if (m.kind === "lattice") {                                 // a ball of points on a grid, turning
+    const N = 7, ry = t * 0.35 + kick * 0.3, rx = 0.5 + Math.sin(t * 0.2) * 0.3, cY = Math.cos(ry), sY = Math.sin(ry), cX = Math.cos(rx), sX = Math.sin(rx), Q = [];
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (let k = 0; k < N; k++) {
+      let x = (i / (N - 1) - 0.5) * 2, y = (j / (N - 1) - 0.5) * 2, z = (k / (N - 1) - 0.5) * 2; if (x * x + y * y + z * z > 1.15) continue;
+      const c = (i + j + k) % 6, w = 1 + lv[c] * 0.25; x *= w; y *= w; z *= w;
+      const X = x * cY - z * sY, Z0 = x * sY + z * cY, Y = y * cX - Z0 * sX, Z = y * sX + Z0 * cX; Q.push([X, Y, Z, c]);
+    }
+    Q.sort((a, b) => b[2] - a[2]);
+    const R = 0.6 * (1 + kick * 0.15);
+    for (const [X, Y, Z, c] of Q) { const f = 2.4 / (2.4 + Z); P.push({ k: "dot", x: X * R * f, y: Y * R * f, r: 0.02 * f, c, z: Z, vx: -Math.sin(ry) * 0.3, vy: 0 }); }
+  } else if (m.kind === "tunnel") {                                  // squares turning, coming toward the eye
+    const sp = 0.08 * (1 + mood * 2 + kick * 3); m.z = (m.z || 0) + dt * sp;
+    for (let k = 11; k >= 0; k--) { const z = (k / 12 + m.z) % 1, R = 0.08 + z * z * 1.4, rot = z * 1.8 + t * 0.2 + kick * 0.3, c = k % 6; P.push({ k: "line", p: poly(Math.sin(t * 0.3) * z * 0.1, 0, R * (1 + lv[c] * 0.1), 4, rot), c, w: 0.5 + z * 1.5, closed: true, z }); }
+    for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.785; P.push({ k: "line", p: [[0, 0], [Math.cos(a) * 2, Math.sin(a) * 1.4]], c: 5, w: 0.5, dash: true }); }
+  } else if (m.kind === "orbits") {
+    P.push({ k: "dot", x: 0, y: 0, r: 0.07 * (1 + kick * 0.3), c: 1 });
+    for (const o of m.d) {
+      o.a += o.w * dt * (0.5 + mood * 1.5 + kick * 2);
+      P.push({ k: "line", p: Array.from({ length: 48 }, (_, i) => [Math.cos(i / 48 * TAU) * o.R * 1.3, Math.sin(i / 48 * TAU) * o.R * o.tilt * 1.3]), c: o.c, w: 0.5, closed: true });
+      P.push({ k: "dot", x: Math.cos(o.a) * o.R * 1.3, y: Math.sin(o.a) * o.R * o.tilt * 1.3, r: o.s * (1 + lv[o.c] * 0.6), c: o.c, vx: -Math.sin(o.a) * o.w, vy: Math.cos(o.a) * o.w * o.tilt });
+    }
+  } else if (m.kind === "shapes") {
+    for (const s of m.d) {
+      s.a += s.va * dt * (1 + kick * 3);
+      const x = s.x + Math.sin(t * 0.2 + s.ph) * 0.12, y = s.y + Math.cos(t * 0.17 + s.ph) * 0.1, R = s.s * (1 + lv[s.c] * 0.35 + kick * 0.12);
+      P.push({ k: "fill", p: poly(x, y, R, s.n, s.a, 1, s.star), c: s.c, cx: x, cy: y, R });
+    }
+    P.push({ k: "line", p: Array.from({ length: 64 }, (_, i) => { const a = i / 64 * TAU; return [Math.cos(a) * 1.0 * Math.cos(t * 0.1) - Math.sin(a) * 0.25 * Math.sin(t * 0.1), Math.cos(a) * 1.0 * Math.sin(t * 0.1) + Math.sin(a) * 0.25 * Math.cos(t * 0.1)]; }), c: 5, w: 0.6, closed: true });
+  } else if (m.kind === "waves") {                                   // lines along, swelling with their track; lobes travelling
+    for (let k = 0; k < 6; k++) {
+      const y0 = (k - 2.5) * 0.22, amp = 0.05 + lv[k] * 0.35 + kick * 0.1 * Math.sin(k);
+      P.push({ k: "line", p: Array.from({ length: 90 }, (_, i) => { const u = i / 89, x = (u - 0.5) * 2 * A; return [x, y0 + Math.sin(u * TAU * (1.5 + k * 0.4) + t * (1.2 + k * 0.3)) * amp * Math.sin(u * Math.PI)]; }), c: k, w: 1 });
+    }
+    for (let k = 0; k < 7; k++) { const x = ((k / 7 + t * 0.03) % 1 - 0.5) * 2 * A, h = 0.15 + lv[k % 6] * 0.6 + kick * 0.2 * (Math.abs(x) < 0.3); P.push({ k: "blob", x, y: 0, rx: 0.12, ry: h, c: k % 6 }); }
+  } else if (m.kind === "hive") {
+    const R = 0.2, dx = R * 2.3, dy = R * 2;
+    for (let row = -4; row <= 4; row++) for (let col = -6; col <= 6; col++) {
+      if (hsh(row, col, 3) < 0.25) continue; const x = col * dx + (row & 1 ? dx / 2 : 0) + Math.sin(t * 0.3 + row) * 0.04, y = row * dy, c = (row * 3 + col + 60) % 6;
+      if (Math.abs(x) > A + R || Math.abs(y) > 1.3) continue;
+      P.push({ k: "fill", p: poly(x, y, R * (1 + lv[c] * 0.15 + kick * 0.08), 6, Math.PI / 6 + Math.sin(t * 0.4 + col) * 0.12), c, cx: x, cy: y, R });
+    }
+  } else if (m.kind === "blobs") {
+    for (const b of m.d) {
+      b.x += b.vx * dt; b.y += b.vy * dt; if (Math.abs(b.x) > A * 0.85) b.vx = -b.vx; if (Math.abs(b.y) > 0.8) b.vy = -b.vy;
+      if (hit & 1) { b.vx += (r() - 0.5) * 0.3; b.vy += (r() - 0.5) * 0.3; } b.vx *= Math.pow(0.7, dt); b.vy *= Math.pow(0.7, dt);
+      const R = b.R * (1 + lv[b.c] * 0.6 + kick * 0.2) * (1 + 0.08 * Math.sin(t + b.ph));
+      P.push({ k: "fill", p: Array.from({ length: 28 }, (_, i) => { const a = i / 28 * TAU, w = 1 + 0.12 * Math.sin(a * 3 + t + b.ph) + 0.08 * Math.sin(a * 5 - t * 1.3); return [b.x + Math.cos(a) * R * w, b.y + Math.sin(a) * R * w]; }), c: b.c, cx: b.x, cy: b.y, R });
+    }
+  } else if (m.kind === "burst") {                                   // swooshes out of a centre, waving; bits flying out and coming round again
+    const rot = t * 0.06;
+    for (const s of m.sw) {
+      const L = s.L * (1 + lv[s.c] * 0.35 + kick * 0.25), a0 = s.a + rot, pts = [], back = [], N = 18;
+      for (let i = 0; i <= N; i++) { const u = i / N, a = a0 + s.bend * u * u + Math.sin(t * 1.3 + s.ph + u * 3) * 0.08, d = 0.12 + u * L, w = s.w * Math.sin(Math.min(1, u * 1.3) * Math.PI) * (0.4 + u);
+        const x = Math.cos(a) * d, y = Math.sin(a) * d, nx = -Math.sin(a) * w, ny = Math.cos(a) * w; pts.push([x + nx, y + ny]); back.unshift([x - nx * 0.6, y - ny * 0.6]); }
+      P.push({ k: "fill", p: [...pts, ...back], c: s.c, c2: (s.c + 2) % 6, cx: 0, cy: 0, R: L * 0.5, swoosh: true });
+    }
+    for (const b of m.bits) {
+      b.d += b.v * dt * (1 + mood + kick * 4); b.rot += dt; if (b.d > 1.6) { b.d = 0.1; b.a = r() * TAU; }
+      const x = Math.cos(b.a) * b.d * A * 0.9, y = Math.sin(b.a) * b.d * 0.9, s = b.s * (0.6 + b.d * 0.6);
+      if (b.kind === 0) P.push({ k: "dot", x, y, r: s * 0.6, c: b.c, vx: Math.cos(b.a), vy: Math.sin(b.a) });
+      else if (b.kind === 1) P.push({ k: "line", p: [[x, y], [x + Math.cos(b.a) * s * 3, y + Math.sin(b.a) * s * 3]], c: b.c, w: 1.2 });
+      else if (b.kind === 2) P.push({ k: "fill", p: poly(x, y, s, 5, b.rot, 1, 1), c: 1, cx: x, cy: y, R: s });
+      else if (b.kind === 3) P.push({ k: "fill", p: poly(x, y, s * 0.8, 40, 0), c: b.c, cx: x, cy: y, R: s * 0.8 });
+      else P.push({ k: "line", p: Array.from({ length: 8 }, (_, i) => [x + Math.cos(b.a) * s * i * 0.4 + Math.sin(i * 1.6 + t * 4) * s * 0.3 * -Math.sin(b.a), y + Math.sin(b.a) * s * i * 0.4 + Math.sin(i * 1.6 + t * 4) * s * 0.3 * Math.cos(b.a)]), c: b.c, w: 1 });
+    }
+    P.push({ k: "fill", p: poly(0, 0, 0.1 * (1 + kick * 0.4), 40, 0, 0.7), c: 5, cx: 0, cy: 0, R: 0.1, core: true });
+  }
+  return P;
 }
 
-function poly(g, x, y, R, n, rot, sq = 1) { g.beginPath(); for (let i = 0; i <= n; i++) { const a = rot + i / n * TAU; const px = x + Math.cos(a) * R, py = y + Math.sin(a) * R * sq; i ? g.lineTo(px, py) : g.moveTo(px, py); } g.closePath(); }
-function star(g, x, y, R, n, inner, rot) { g.beginPath(); for (let i = 0; i <= n * 2; i++) { const a = rot + i / (n * 2) * TAU, rr = i % 2 ? R * inner : R; const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr; i ? g.lineTo(px, py) : g.moveTo(px, py); } g.closePath(); }
-const mixc = (a, b, f) => { const p = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); const A = p(a), B = p(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * f)).join(",")})`; };
+/* ---- FINISH: the palettes after the references; the six track colours and a ground */
+const PAL = {
+  sprinkle: { bg: "#000000", c: ["#ee1c25", "#ffc21a", "#1f6fff", "#ffffff", "#ff7fe0", "#ffc21a"] },
+  confetti: { bg: "#14972f", c: ["#1c1a4a", "#ffffff", "#ff5a36", "#1fc3e8", "#f2b51c", "#8e2ab8"] },
+  pop: { bg: "#151413", c: ["#ff5a36", "#5a78ff", "#ffffff", "#ffc0c8", "#f2c21c", "#a8f0c0"], c2: ["#5a78ff", "#ff5a36", "#ffc0c8", "#ff5a36", "#1f8a4a", "#1f8a4a"] },
+  mosaic: { bg: "#000000", c: ["#e8150f", "#2556a6", "#f5b51c", "#1a8a3c", "#ffffff", "#2556a6"] },
+  neon: { bg: "#050505", c: ["#2a8fff", "#ffd21a", "#ff2e4a", "#ff3fbf", "#1fa84a", "#f2ecdc"] },
+  rgb: { bg: "#000000", c: ["#0024ff", "#00ff60", "#ffff00", "#ff1a00", "#00e0ff", "#ffffff"] },
+  text: { bg: "#000000", c: ["#a65cff", "#ff9a3a", "#9af0c8", "#e8361c", "#ffffff", "#ff5a8a"] },
+  grain: { bg: "#0b0a12", c: [["#ff3b2e", "#ffb21a"], ["#ff5aa8", "#7ad8ff"], ["#ffe14d", "#f2ecdc"], ["#2a6cff", "#7ae0ff"], ["#c8ff2a", "#2affc8"], ["#9d5bff", "#ff8fd8"]] },
+  streak: { bg: "#020205", c: ["#ff2a1a", "#ffb21a", "#fff27a", "#5cf0ff", "#3a5aff", "#ff5ad8"] },
+  hud: { bg: "#03081a", c: ["#9affd0", "#5cf0ff", "#b8ffd8", "#ff6a4a", "#2a5cff", "#9affd0"] },
+  strata: { bg: "#000000", c: ["#0a0f2a", "#1c2a6a", "#3a4ea8", "#6a6ec0", "#a0587a", "#c8485a", "#e07a7a", "#f0a8a8", "#f8d0c8", "#ffe0d0", "#fff4ec", "#ffffff"] },
+  bloom: { bg: "#2a5468", c: [["#ffb05a", "#ff7a5a", "#d080ff", "#3a6aff"], ["#0a0a20", "#ff8a3a", "#ff9ad8", "#3a6aff"]] },
+  register: { bg: "#0b0b10", c: ["#1f6bff", "#ff2a2a", "#ffe02a"] },
+};
 
 export function drawFlat(e, dt) {
-  const s = e.flat || (e.flat = init(e)), g = e.og, W = e.W, H = e.H, S = Math.min(W, H), lv = e.lv, h = e.ohits | 0; e.ohits = 0;
-  s.t += dt; const t = s.t, r = e.r, sc = e.scene;
-  const mood = (lv[0] + lv[1] + lv[2] + lv[3] + lv[4] + lv[5]) / 6;
+  if (!e.prisma) { const [, f, m] = e.scene.split("_"); e.prisma = { f, m: motionInit(m, e.r), t: 0, kick: 0, snare: 0, boil: 0, bt: 0 }; }
+  const s = e.prisma, g = e.og, W = e.W, H = e.H, S = Math.min(W, H), lv = e.lv, h = e.ohits | 0; e.ohits = 0;
+  s.t += dt; const t = s.t, r = e.r, F = s.f;
   if (h & 1) s.kick = 1; if (h & 6) s.snare = 1;
   s.kick *= Math.pow(0.04, dt); s.snare *= Math.pow(0.05, dt);
   for (let i = 0; i < 6; i++) lv[i] *= Math.pow(0.3, dt);
-  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.filter = "none"; g.shadowBlur = 0; g.imageSmoothingEnabled = true;
-  g.lineCap = "round"; g.lineJoin = "round";
-  const cx = W / 2, cy = H * (e.ocy ?? 0.5), LW = Math.max(1.2, S * 0.004);
-  const bg = (c) => { g.fillStyle = c; g.fillRect(0, 0, W, H); };
+  const mood = (lv[0] + lv[1] + lv[2] + lv[3] + lv[4] + lv[5]) / 6, A = W / S;
+  const prims = motion(s.m, dt, lv, s.kick, h, r, A);
+  const cx = W / 2, cy = H * (e.ocy ?? 0.5), U = S / 2, LW = Math.max(1.2, S * 0.004);
+  const X = (x) => cx + x * U, Y = (y) => cy + y * U;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.filter = "none"; g.shadowBlur = 0; g.setLineDash([]);
+  g.lineCap = "round"; g.lineJoin = "round"; g.imageSmoothingEnabled = true;
+  const pal = PAL[F];
+  // the plain way to lay the primitives on a context (x(), y() to its pixels; colour by index)
+  const lay = (c, P, xf, yf, col, sc = 1, opt = {}) => {
+    for (const p of P) {
+      const cc = col(p.c, p);
+      if (p.k === "dot") { c.fillStyle = cc; c.beginPath(); c.arc(xf(p.x), yf(p.y), Math.max(0.5, p.r * U * sc), 0, TAU); c.fill(); }
+      else if (p.k === "blob") { c.fillStyle = cc; c.beginPath(); c.ellipse(xf(p.x), yf(p.y), p.rx * U * sc, p.ry * U * sc, 0, 0, TAU); c.fill(); }
+      else { c.beginPath(); p.p.forEach(([x, y], i) => (i ? c.lineTo(xf(x), yf(y)) : c.moveTo(xf(x), yf(y)))); if (p.k === "fill" || p.closed) c.closePath();
+        if (p.k === "fill") { c.fillStyle = cc; c.fill(); } else { c.strokeStyle = cc; c.lineWidth = Math.max(1, (opt.w || LW) * (p.w || 1) * sc); c.stroke(); } }
+    }
+  };
+  const low = (k) => { const w = Math.max(16, Math.round(W / k)), hh = Math.max(9, Math.round(H / k)); if (!s.low || s.low.width !== w || s.low.height !== hh) { s.low = document.createElement("canvas"); s.low.width = w; s.low.height = hh; } const c = s.low.getContext("2d", { willReadFrequently: true }); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; c.lineCap = "round"; c.lineJoin = "round"; return [s.low, c, w / W]; };
+  const fill = (c, col) => { c.fillStyle = col; c.fillRect(0, 0, W, H); };
 
-  if (sc === "scribble") {
-    bg("#050505");
-    s.bt += dt; if (s.bt > 1 / 9) { s.bt = 0; s.boil++; }                   // the boil: nine drawings a second
-    const R = S * 0.85, J = 0.008 + mood * 0.012 + s.kick * 0.02;
-    for (let k = 0; k < s.scr.length; k++) {
-      const E = s.scr[k], sh = lv[E.tr] * 0.03;
-      g.strokeStyle = E.c; g.lineWidth = LW * (0.9 + hsh(k, s.boil, 9) * 0.6); g.beginPath();
-      E.pts.forEach(([x, y], i) => { const jx = (hsh(k, i, s.boil) - 0.5) * J * 2 + Math.sin(t * 3 + k) * sh, jy = (hsh(i, k, s.boil + 7) - 0.5) * J * 2 - sh * 0.5; const X = cx + (x + jx) * R * 0.8, Y = cy + (y + jy) * R * 0.75; i ? g.lineTo(X, Y) : g.moveTo(X, Y); });
-      g.stroke();
+  if (F === "sprinkle") {                                            // rounded flat bits: dots or short capsules, lines as dashes of capsules
+    fill(g, pal.bg);
+    for (const p of prims) {
+      const cc = pal.c[p.c % 6];
+      if (p.k === "dot") { const len = (p.l || 0) * p.r * U, a = p.a ?? p.o ?? Math.atan2(p.vy || 0, p.vx || 1), w = p.r * U * 1.5;
+        g.strokeStyle = cc; g.lineWidth = Math.max(1.5, w); g.beginPath(); g.moveTo(X(p.x) - Math.cos(a) * len, Y(p.y) - Math.sin(a) * len); g.lineTo(X(p.x) + Math.cos(a) * len + 0.01, Y(p.y) + Math.sin(a) * len); g.stroke(); }
+      else if (p.k === "line") { g.setLineDash([LW * 2.5, LW * 3]); lay(g, [p], X, Y, () => cc, 1, { w: LW * 2.2 }); g.setLineDash([]); }
+      else lay(g, [p], X, Y, () => (p.core ? "#ffffff" : cc));
     }
-    // the yellow lasso: a long line wandering over all of it
-    g.strokeStyle = "#ffd21a"; g.lineWidth = LW * 1.2; g.beginPath();
-    for (let i = 0; i <= 90; i++) { const u = i / 90, a = u * TAU * 1.5 + t * 0.25, rr = 0.25 + 0.3 * Math.sin(u * 7 + t * 0.4), X = cx + Math.cos(a) * rr * R + (hsh(i, s.boil, 3) - 0.5) * J * R, Y = cy + Math.sin(a * 1.3) * rr * R * 0.8 + (1 + s.kick) * Math.sin(u * 3) * S * 0.04; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }
-    g.stroke();
-  } else if (sc === "mosaic") {
-    bg("#000");
-    const C = Math.max(4, Math.round(S / 70)), nx = Math.ceil(W / C), ny = Math.ceil(H / C);
-    for (const b of s.blobs) { b.x += b.vx * dt; b.y += b.vy * dt; if (b.x < 0.08 || b.x > 0.92) b.vx = -b.vx; if (b.y < 0.08 || b.y > 0.92) b.vy = -b.vy; b.cur = b.R * (1 + lv[b.tr] * 0.8 + s.kick * 0.35) * (1 + 0.1 * Math.sin(t + b.ph)); }
-    const st = Math.floor(t * 3);
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const x = (i + 0.5) * C, y = (j + 0.5) * C; let best = null, bv = 0;
-      for (const b of s.blobs) { const dx = x / W - b.x, dy = (y / H - b.y) * H / W, d = Math.hypot(dx, dy) / b.cur; const v = 1 - d + (hsh(i, j, 1) - 0.5) * 0.5; if (v > bv) { bv = v; best = b; } }
-      if (!best) { if (hsh(i, j, st) < 0.006 + s.snare * 0.02) { g.fillStyle = hsh(j, i, 2) < 0.5 ? "#f5b51c" : "#2556a6"; g.fillRect(i * C + C * 0.25, j * C + C * 0.25, C * 0.5, C * 0.5); } continue; }
-      const q = hsh(i, j, 5);
-      g.fillStyle = q < 0.12 ? best.c2 : best.c; g.fillRect(i * C, j * C, C, C);
-      if (bv > 0.3 && q > 0.82) { g.strokeStyle = q > 0.92 ? "#ffffff" : best.c2; g.lineWidth = Math.max(1, C * 0.15); g.strokeRect(i * C + C * 0.2, j * C + C * 0.2, C * 0.6, C * 0.6); }
-      else if (bv < 0.12 && q > 0.5) { g.fillStyle = "#000"; g.fillRect(i * C + C * 0.3, j * C + C * 0.3, C * 0.4, C * 0.4); }
+  } else if (F === "confetti") {                                     // flat dots on green; shapes as clusters of dots
+    fill(g, pal.bg);
+    for (const p of prims) {
+      if (p.k === "dot") lay(g, [p], X, Y, (i) => pal.c[i % 6], 1.7);
+      else if (p.k === "line") { const n = p.p.length; for (let i = 0; i < n; i += Math.max(1, n / 10 | 0)) { const [x, y] = p.p[i]; g.fillStyle = pal.c[(p.c + i) % 6]; g.beginPath(); g.arc(X(x), Y(y), LW * 1.4, 0, TAU); g.fill(); } }
+      else { const R = (p.R ?? p.ry ?? 0.1), n = Math.min(14, 3 + (R * 30) | 0); for (let i = 0; i < n; i++) { const a = hsh(i, p.c, 3) * TAU, d = Math.sqrt(hsh(i, p.c, 5)) * R; g.fillStyle = pal.c[(p.c + i) % 6]; g.beginPath(); g.arc(X((p.cx ?? p.x) + Math.cos(a) * d), Y((p.cy ?? p.y) + Math.sin(a) * d), S * 0.012 * (0.6 + hsh(i, 1, p.c)), 0, TAU); g.fill(); } }
     }
-    g.lineWidth = Math.max(1, S * 0.0018);
-    for (const q of s.squig) { const a = q.a + Math.sin(t * 2 + q.ph) * 1.2, x = q.x * W, y = q.y * H, l = q.l * S * (1 + mood); g.strokeStyle = q.c; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 1) * l, y + Math.sin(a + 1) * l, x + Math.cos(a) * l * 1.6, y + Math.sin(a) * l * 1.6); g.stroke(); }
-  } else if (sc === "rgbgrid") {
-    bg("#000");
-    const N = 7, ry = t * 0.35 + s.kick * 0.4, rx = 0.5 + Math.sin(t * 0.2) * 0.3, R = S * 0.3 * (1 + s.kick * 0.15), px = Math.max(4, Math.round(S / 75));
-    const cY = Math.cos(ry), sY = Math.sin(ry), cX = Math.cos(rx), sX = Math.sin(rx), P = [];
-    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (let k = 0; k < N; k++) {
-      let x = (i / (N - 1) - 0.5) * 2, y = (j / (N - 1) - 0.5) * 2, z = (k / (N - 1) - 0.5) * 2;
-      if (x * x + y * y + z * z > 1.15) continue;
-      const w = 1 + lv[(i + j + k) % 6] * 0.25; x *= w; y *= w; z *= w;
-      const X = x * cY - z * sY, Z0 = x * sY + z * cY, Y = y * cX - Z0 * sX, Z = y * sX + Z0 * cX;
-      P.push([X, Y, Z]);
+  } else if (F === "pop") {                                          // a flat illustration: swooshes in two tones, white strokes, a core, stars and bits
+    fill(g, pal.bg);
+    for (const p of prims) {
+      if (p.k === "fill" && p.swoosh) {                              // the second tone along one edge, then the body
+        lay(g, [p], (x) => X(x) + LW * 2.5, (y) => Y(y) + LW * 2.5, () => pal.c2[p.c % 6]); lay(g, [p], X, Y, () => pal.c[p.c % 6]);
+        g.fillStyle = pal.c2[p.c % 6]; for (let i = 3; i < p.p.length / 2 - 2; i += 4) { const [x, y] = p.p[i]; g.beginPath(); g.arc(X(x * 0.97), Y(y * 0.97), LW * 2.2, 0, TAU); g.fill(); }
+      } else if (p.k === "fill" && p.core) { g.fillStyle = "#ffc0c8"; star(g, X(0), Y(0), (p.R ?? 0.1) * U * 2, 12, 0.55, t * 0.3); g.fill(); lay(g, [p], X, Y, () => "#ffffff"); g.strokeStyle = "#1c1a4a"; g.lineWidth = LW; g.beginPath(); g.moveTo(X(0), Y(0.06)); g.lineTo(X(0), Y(-0.04)); g.stroke(); }
+      else if (p.k === "line") lay(g, [p], X, Y, () => pal.c[(p.c + 4) % 6], 1, { w: LW * 1.2 });
+      else lay(g, [p], X, Y, (i) => pal.c[i % 6]);
     }
-    P.sort((a, b) => a[2] - b[2]);
-    g.globalCompositeOperation = "lighter";
-    const bars = ["#0024ff", "#00ff60", "#ffff00", "#ff1a00"];
-    for (const [X, Y, Z] of P) {
-      const f = 2.4 / (2.4 + Z), sx = Math.round((cx + X * R * f) / px) * px, sy = Math.round((cy + Y * R * f) / px) * px, n = Z < -0.3 ? 5 : Z < 0.4 ? 3 : 2, w = px * (1 + Math.abs(Math.sin(ry)) * 2);
-      if (Z < -0.6) { g.fillStyle = "#ffffff"; g.fillRect(sx - px, sy - px / 2, px * 2, px); }
-      for (let b = 0; b < n; b++) { g.fillStyle = bars[(b + (sx / px | 0)) % 4]; g.fillRect(sx + (b - n / 2) * w * 0.5, sy - px / 2 + (b % 2) * px * 0.5, w * 0.6, px); }
-    }
-    g.globalCompositeOperation = "source-over";
-  } else if (sc === "textmode") {
-    if (!s.tm) { s.tm = document.createElement("canvas"); s.tm.width = 320; s.tm.height = 240; }
-    const L = s.tm, lg = L.getContext("2d"), cols = 40, rowsN = 30, cw = 8, ch = 8;
-    const TC = ["#a65cff", "#7a2bff", "#ff9a3a", "#e8361c", "#9af0c8", "#ffffff", "#ff5a8a"], GL = "2▼◖F@■▄▌/(=Ш3TM#◢♥";
-    const fresh = () => ({ mode: (r() * 5) | 0, ch: GL[(r() * GL.length) | 0], c: TC[(r() * TC.length) | 0], c2: TC[(r() * TC.length) | 0], v: (r() - 0.5) * 30, o: 0, seed: (r() * 1e4) | 0 });
-    if (!s.rows.length) for (let j = 0; j < rowsN; j++) s.rows.push(fresh());
-    if (h) for (let k = 0; k < 2 + (h & 1) * 4; k++) s.rows[(r() * rowsN) | 0] = fresh();
-    if (r() < dt * (1 + mood * 6)) s.rows[(r() * rowsN) | 0] = fresh();
-    lg.fillStyle = "#000"; lg.fillRect(0, 0, 320, 240); lg.font = "8px monospace"; lg.textBaseline = "top";
-    s.rows.forEach((R0, j) => {
-      R0.o += R0.v * dt * (1 + lv[j % 6] * 3); const off = ((R0.o % cw) + cw) % cw, shift = Math.floor(R0.o / cw);
-      if (R0.mode === 0) { lg.fillStyle = R0.c; for (let i = 0; i < 6; i++) { lg.fillStyle = i % 2 ? R0.c : R0.c2; lg.fillRect(((i * 64 + R0.o * 2) % 384) - 64, j * ch, 64, ch); } return; }
-      for (let i = -1; i <= cols; i++) {
-        const k = i - shift, x = i * cw + off, y = j * ch;
-        let c = R0.ch, col = R0.c;
-        if (R0.mode === 2) { c = GL[(hsh(k, j, R0.seed) * GL.length) | 0]; col = TC[(hsh(j, k, R0.seed) * TC.length) | 0]; }
-        if (R0.mode === 3 && k % 2) col = R0.c2;
-        if (R0.mode === 4) { lg.fillStyle = (k & 1) ? R0.c : R0.c2; lg.fillRect(x, y, cw, ch); col = "#000"; }
-        lg.fillStyle = col; lg.fillText(c, x, y);
-      }
-    });
-    g.imageSmoothingEnabled = false; g.drawImage(L, 0, 0, W, H); g.imageSmoothingEnabled = true;
-  } else if (sc === "shapes") {
-    bg("#0b0a12");
-    g.fillStyle = "#14121c"; g.beginPath(); g.arc(cx, cy, S * 0.48, 0, TAU); g.fill();
-    for (const o of s.orbits) { o.a += o.va * dt; g.strokeStyle = "#f2ecdc"; g.lineWidth = LW * 0.8; g.beginPath(); g.ellipse(o.x * W, o.y * H, o.rx * S * (1 + s.kick * 0.1), o.ry * S, o.a, 0, TAU); g.stroke(); }
-    for (const p of s.shapes) {
-      p.a += p.va * dt * (1 + s.kick * 3);
-      const x = (p.x + Math.sin(t * 0.2 + p.ph) * 0.05) * W, y = (p.y + Math.cos(t * 0.17 + p.ph) * 0.05) * H, R = p.s * S * (1 + lv[p.tr] * 0.35 + s.kick * 0.1);
-      const gr = g.createLinearGradient(x - R, y - R, x + R, y + R); gr.addColorStop(0, p.c[0]); gr.addColorStop(1, p.c[1]); g.fillStyle = gr;
-      g.save(); g.translate(x, y); g.rotate(p.a);
-      if (p.kind === 0) { g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill(); }
-      else if (p.kind === 1) g.fillRect(-R * 0.8, -R * 0.8, R * 1.6, R * 1.6);
-      else if (p.kind === 2) { star(g, 0, 0, R * 1.2, 8, 0.45, 0); g.fill(); }
-      else if (p.kind === 3) { g.beginPath(); g.ellipse(-R * 0.35, 0, R * 0.5, R * 0.35, 0.3, 0, TAU); g.ellipse(R * 0.35, -R * 0.2, R * 0.5, R * 0.35, -0.4, 0, TAU); g.fill(); }
-      else if (p.kind === 4) { poly(g, 0, 0, R * 0.5, 4, 0, 1.6); g.fill(); }
-      else { g.fillRect(-R, -R * 0.12, R * 2, R * 0.24); }
-      g.restore();
-    }
-    g.fillStyle = "#ffffff";
-    for (let k = 0; k < 4; k++) { const x = W * hsh(k, 1, 2), y = H * hsh(k, 3, 4), R = S * 0.014 * (0.6 + 0.6 * Math.abs(Math.sin(t * 1.5 + k)) + s.snare); star(g, x, y, R, 4, 0.18, 0); g.fill(); }
-    grain(g, W, H, t);
-  } else if (sc === "warp") {
-    bg("#020205");
-    const n = (h & 1 ? 120 : 0) + Math.round(dt * (60 + mood * 300));
-    for (let i = 0; i < n; i++) s.rays.push({ a: r() * TAU, d: 0.01 + r() * 0.05, v: 0.4 + r() * 1.4, w: 0.6 + r() * 1.8 });
-    s.rays = s.rays.filter((q) => q.d < 1.6).slice(-700);
-    const SP = ["#ff2a1a", "#ffb21a", "#fff27a", "#5cf0ff", "#3a5aff", "#ff5ad8"];
-    g.globalCompositeOperation = "lighter";
-    for (const q of s.rays) {
-      q.d += q.v * dt * (0.4 + q.d * 2) * (1 + s.kick * 2);
-      const r0 = q.d * S * 0.7, len = r0 * (0.15 + q.d * 0.4), seg = 4;
-      for (let k = 0; k < seg; k++) { const a0 = r0 + len * k / seg, a1 = r0 + len * (k + 0.8) / seg; g.strokeStyle = SP[(k + ((q.a * 10) | 0)) % SP.length]; g.lineWidth = q.w * (0.5 + q.d * 2); g.globalAlpha = Math.min(1, q.d * 3); g.beginPath(); g.moveTo(cx + Math.cos(q.a) * a0, cy + Math.sin(q.a) * a0); g.lineTo(cx + Math.cos(q.a) * a1, cy + Math.sin(q.a) * a1); g.stroke(); }
-    }
-    g.globalAlpha = 1;
-    const cr = S * (0.08 + s.kick * 0.08 + mood * 0.05), cg = g.createRadialGradient(cx, cy, 0, cx, cy, cr);
-    cg.addColorStop(0, "#ffffff"); cg.addColorStop(0.3, "rgba(255,240,220,.8)"); cg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = cg; g.fillRect(cx - cr, cy - cr, cr * 2, cr * 2);
-    g.globalCompositeOperation = "source-over";
-  } else if (sc === "approach") {
-    bg("#03081a");
-    const m = S * 0.04, side = W * 0.2, X0 = m, Y0 = m, X1 = W - m - side, Y1 = H - m;
-    g.strokeStyle = "#2a5cff"; g.lineWidth = LW; g.strokeRect(X0, Y0, W - 2 * m, H - 2 * m); g.strokeRect(X1, Y0, side, H - 2 * m); g.strokeRect(X0, Y0, X1 - X0, S * 0.07);
-    g.fillStyle = "#6a9cff"; g.font = `700 ${Math.max(9, S * 0.035)}px ui-monospace, monospace`; g.textBaseline = "middle";
-    g.fillText("APPROACH PARK ORBIT", X0 + m * 0.6, Y0 + S * 0.035);
-    g.font = `${Math.max(8, S * 0.024)}px ui-monospace, monospace`;
-    ["TIME FROM", "PRESENT", "POSITION", "ATTITUDE", "CORRECTION", "COMPLETE", "REVERSE", "AUTOCOUNT"].forEach((tx, i) => { g.fillText(tx, X1 + m * 0.4, Y0 + S * 0.05 + i * (H - 2 * m) / 8.5); g.fillText(String(((t * 7 + i * 13) % 99) | 0).padStart(2, "0") + "." + String(((t * 31 + i) % 99) | 0).padStart(2, "0"), X1 + m * 0.4, Y0 + S * 0.08 + i * (H - 2 * m) / 8.5); });
-    const tcx = (X0 + X1) / 2, tcy = (Y0 + S * 0.07 + Y1) / 2, base = S * 0.32;
-    g.save(); g.beginPath(); g.rect(X0, Y0 + S * 0.07, X1 - X0, Y1 - Y0 - S * 0.07); g.clip();
-    g.shadowColor = "#5cffc8"; g.shadowBlur = S * 0.01;
-    g.strokeStyle = "#9affd0"; g.setLineDash([S * 0.012, S * 0.01]); g.lineWidth = LW * 0.8;
-    for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.785; g.beginPath(); g.moveTo(tcx, tcy); g.lineTo(tcx + Math.cos(a) * base * 2.4, tcy + Math.sin(a) * base * 1.6); g.stroke(); }
-    g.setLineDash([]);
-    for (let k = 0; k < 12; k++) { const z = ((k / 12 + t * 0.08 * (1 + mood * 2)) % 1), R = base * (0.15 + z * 1.4) * (1 + s.kick * 0.1), rot = z * 1.6 + t * 0.2 + s.kick * 0.3;
-      g.strokeStyle = k % 3 ? "#b8ffd8" : "#5cf0ff"; g.lineWidth = LW * (0.6 + z); g.beginPath(); poly(g, tcx + Math.sin(t * 0.3) * z * S * 0.05, tcy, R, 4, rot); g.stroke(); }
-    g.strokeStyle = "#ff6a4a"; g.lineWidth = LW; g.beginPath(); for (let i = 0; i <= 40; i++) { const u = i / 40, X = tcx + base * (0.5 + u * 0.4 + Math.sin(t + u * 3) * 0.05), Y = tcy - base * (0.9 - u * 1.4); i ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.stroke();
-    g.shadowBlur = 0; g.strokeStyle = "#2a5cff"; g.lineWidth = LW;
-    for (const [x, y] of [[tcx - base * 0.9, tcy - base * 0.5], [tcx + base * 0.9, tcy + base * 0.6]]) { const c = S * 0.03; g.beginPath(); g.moveTo(x - c, y); g.lineTo(x + c, y); g.moveTo(x, y - c); g.lineTo(x, y + c); g.stroke(); }
-    g.restore();
-  } else if (sc === "strata") {
-    bg("#000");
-    const n = 14, SC = ["#0a0f2a", "#1c2a6a", "#3a4ea8", "#6a6ec0", "#a0587a", "#c8485a", "#e07a7a", "#f0a8a8", "#f8d0c8", "#ffe0d0", "#ffeadc", "#fff4ec", "#ffffff"];
-    s.strata.forEach((st, si) => {
-      const x = st.x * W, y = cy + Math.sin(t * 0.5 + si) * S * 0.03, R = S * 0.27 * (1 + s.kick * 0.08), sides = st.sides, rot = sides === 4 ? -Math.PI / 2 : sides === 6 ? 0 : Math.PI / 2;
-      for (let k = 0; k < n; k++) { const u = k / (n - 1), rr = R * (1 - u * 0.42) * (1 + lv[(st.tr + k) % 6] * 0.05), yo = (1 - u) * R * (0.8 + 0.25 * Math.sin(t * 0.8 + si)) ; g.fillStyle = SC[k]; g.globalAlpha = 0.9; poly(g, x, y + yo - R * 0.55, rr, sides, rot, sides === 4 ? 1.35 : 0.95); g.fill(); }
-      g.globalAlpha = 1;
-    });
-  } else if (sc === "lobes") {
-    if (!s.low) { s.low = document.createElement("canvas"); s.low.width = 160; s.low.height = Math.max(60, Math.round(160 * H / W)); }
-    const L = s.low, lg = L.getContext("2d"), LWd = L.width, LHd = L.height, mid = LHd * (e.ocy ?? 0.5);
-    lg.globalCompositeOperation = "source-over"; lg.fillStyle = "#2a5468"; lg.fillRect(0, 0, LWd, LHd);
-    s.lobes.forEach((o, k) => {
-      o.x -= dt * 0.03 * (1 + mood); if (o.x < -0.12) { o.x += 1.24; o.c = (o.c + 1) % 2; }
-      const tgt = 0.18 + lv[k % 6] * 0.5 + (h & 1 && Math.abs(o.x - 0.5) < 0.2 ? 0.25 : 0); o.h += (tgt - o.h) * Math.min(1, dt * 3);
-      const X = o.x * LWd, rx = LWd * 0.075, ry = o.h * LHd;
-      const gr = lg.createRadialGradient(X, mid, 0, X, mid, 1); const cs = o.c ? ["#0a0a20", "#ff8a3a", "#ff9ad8", "#3a6aff"] : ["#ffb05a", "#ff7a5a", "#d080ff", "#3a6aff"];
-      lg.save(); lg.translate(X, mid); lg.scale(rx, ry);
-      const g2 = lg.createRadialGradient(0, 0, 0, 0, 0, 1); g2.addColorStop(0, cs[0]); g2.addColorStop(0.35, cs[1]); g2.addColorStop(0.7, cs[2]); g2.addColorStop(0.92, cs[3]); g2.addColorStop(1, "rgba(42,84,104,0)");
-      lg.fillStyle = g2; lg.beginPath(); lg.arc(0, 0, 1, 0, TAU); lg.fill(); lg.restore(); void gr;
-    });
-    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.filter = `blur(${Math.max(2, S * 0.012)}px)`; g.drawImage(L, 0, 0, W, H); g.filter = "none";
-    const ly = H * (e.ocy ?? 0.5); g.fillStyle = "#ffd8f0"; g.fillRect(0, ly - LW * 0.5, W, LW); g.fillStyle = "rgba(255,200,240,.35)"; g.fillRect(0, ly - LW * 2, W, LW * 4);
-  } else if (sc === "hexlight") {
-    bg("#0b0b10");
-    const R = S * 0.11, dx = R * 2.4, dy = R * 2.1, off = S * (0.008 + mood * 0.02 + s.kick * 0.03);
-    g.globalCompositeOperation = "source-over";
+  } else if (F === "neon") {                                         // lines by hand: every primitive as a jittered stroke, nine drawings a second
+    fill(g, pal.bg); s.bt += dt; if (s.bt > 1 / 9) { s.bt = 0; s.boil++; }
+    const J = (0.008 + mood * 0.012 + s.kick * 0.025) * U;
     let k = 0;
-    for (let row = -1; row * dy < H + dy; row++) for (let col = -1; col * dx < W + dx; col++, k++) {
-      if (hsh(row, col, 3) < 0.2) continue;
-      const x = col * dx + (row % 2 ? dx / 2 : 0) + Math.sin(t * 0.3 + row) * R * 0.2, y = row * dy, rot = Math.PI / 6 + Math.sin(t * 0.4 + k) * 0.15 * (1 + lv[k % 6] * 3), o = off * (0.6 + hsh(row, col, 7));
-      const a = hsh(row, col, 9) * TAU + t * 0.5;
-      g.globalAlpha = 0.95;
-      g.fillStyle = "#1f6bff"; poly(g, x + Math.cos(a) * o, y + Math.sin(a) * o, R, 6, rot); g.fill();
-      g.fillStyle = "#ff2a2a"; poly(g, x + Math.cos(a + 2.1) * o, y + Math.sin(a + 2.1) * o, R, 6, rot); g.fill();
-      g.fillStyle = "#ffe02a"; poly(g, x + Math.cos(a + 4.2) * o * 0.6, y + Math.sin(a + 4.2) * o * 0.6, R, 6, rot); g.fill();
-      g.globalAlpha = 1; g.fillStyle = "#fbfbf6"; poly(g, x, y, R * 0.9, 6, rot); g.fill();
+    for (const p of prims) {
+      k++; g.strokeStyle = pal.c[p.c % 6]; g.lineWidth = LW * (0.9 + hsh(k, s.boil, 9) * 0.7); g.beginPath();
+      const pts = p.k === "dot" || p.k === "blob" ? Array.from({ length: 10 }, (_, i) => { const a = i / 9 * TAU * 1.1 + hsh(k, 2, s.boil); const rx = p.k === "dot" ? p.r * 1.2 : p.rx, ry = p.k === "dot" ? p.r * 1.2 : p.ry; return [p.x + Math.cos(a) * rx, p.y + Math.sin(a) * ry]; })
+        : p.p.length < 8 ? p.p.flatMap(([x, y], i, a) => { const [x2, y2] = a[(i + 1) % a.length]; return i === a.length - 1 && !(p.closed || p.k === "fill") ? [[x, y]] : [[x, y], [(x * 2 + x2) / 3, (y * 2 + y2) / 3], [(x + x2 * 2) / 3, (y + y2 * 2) / 3]]; }) : p.p;
+      pts.forEach(([x, y], i) => { const jx = (hsh(k, i, s.boil) - 0.5) * J * 2, jy = (hsh(i, k, s.boil + 7) - 0.5) * J * 2; i ? g.lineTo(X(x) + jx, Y(y) + jy) : g.moveTo(X(x) + jx, Y(y) + jy); });
+      if (p.closed || p.k === "fill") g.closePath(); g.stroke();
     }
-    g.fillStyle = "#e8f0ff"; g.font = `300 ${S * 0.09}px "Helvetica Neue", Arial, sans-serif`; g.textAlign = "right"; if ("letterSpacing" in g) g.letterSpacing = `${S * 0.02}px`;
-    g.fillText("LIGHT", W - S * 0.06, H - S * 0.06); g.textAlign = "left"; if ("letterSpacing" in g) g.letterSpacing = "0px";
+  } else if (F === "mosaic") {                                       // drawn small, then each pixel to the nearest of five colours, upscaled square; squiggles over
+    const [L, c, k] = low(Math.max(6, S / 64));
+    c.fillStyle = "#000"; c.fillRect(0, 0, L.width, L.height);
+    lay(c, prims, (x) => X(x) * k, (y) => Y(y) * k, (i) => pal.c[i % 6], k * 1.6, { w: LW * 3 });
+    const im = c.getImageData(0, 0, L.width, L.height), d = im.data, PR = [[0, 0, 0], ...pal.c.map((x) => [1, 3, 5].map((j) => parseInt(x.slice(j, j + 2), 16)))];
+    for (let i = 0, n = 0; i < d.length; i += 4, n++) { let best = 0, bd = 1e9; const o = (hsh(n, 0, 1) - 0.5) * 90; for (let q = 0; q < PR.length; q++) { const C = PR[q], dd = (C[0] - d[i] - o) ** 2 + (C[1] - d[i + 1] - o) ** 2 + (C[2] - d[i + 2] - o) ** 2; if (dd < bd) { bd = dd; best = q; } } d[i] = PR[best][0]; d[i + 1] = PR[best][1]; d[i + 2] = PR[best][2]; d[i + 3] = 255; }
+    c.putImageData(im, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(L, 0, 0, W, H); g.imageSmoothingEnabled = true;
+    const C = W / L.width; g.lineWidth = Math.max(1, C * 0.15);
+    for (let n = 0; n < 60; n++) { const i = (hsh(n, 4, Math.floor(t * 3)) * L.width) | 0, j = (hsh(n, 5, Math.floor(t * 3)) * L.height) | 0, q = (j * L.width + i) * 4; if (d[q] + d[q + 1] + d[q + 2] === 0) continue; g.strokeStyle = n % 3 ? "#ffffff" : "#000"; g.strokeRect(i * C + C * 0.2, j * C + C * 0.2, C * 0.6, C * 0.6); }
+    g.lineWidth = Math.max(1, S * 0.0018);
+    for (let n = 0; n < 320; n++) { const x = hsh(n, 1, 1) * W, y = hsh(n, 2, 2) * H, a = hsh(n, 3, 3) * TAU + Math.sin(t * 2 + n) * 1.2, l = S * (0.008 + hsh(n, 4, 4) * 0.012) * (1 + mood); g.strokeStyle = ["#f5b51c", "#ffffff", "#2556a6", "#e8150f"][n % 4]; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 1) * l, y + Math.sin(a + 1) * l, x + Math.cos(a) * l * 1.6, y + Math.sin(a) * l * 1.6); g.stroke(); }
+  } else if (F === "rgb") {                                          // each primitive smeared into bars of primaries, on a coarse pixel grid
+    const [L, c, k] = low(Math.max(4, S / 110));
+    c.fillStyle = "#000"; c.fillRect(0, 0, L.width, L.height); c.globalCompositeOperation = "lighter";
+    const sm = 1.5 + mood * 3 + s.kick * 4;
+    for (let b = 0; b < 4; b++) lay(c, prims, (x) => (X(x) + (b - 1.5) * sm * S * 0.004) * k, (y) => Y(y) * k + (b % 2), () => pal.c[b], k * 0.9);
+    c.globalCompositeOperation = "source-over"; g.imageSmoothingEnabled = false; g.drawImage(L, 0, 0, W, H); g.imageSmoothingEnabled = true;
+  } else if (F === "text") {                                         // the picture read as a grid of characters in its colours
+    const cols = 64, cw = W / cols, rows = Math.ceil(H / cw);
+    const [L, c, k] = low(cw); c.fillStyle = "#000"; c.fillRect(0, 0, L.width, L.height);
+    lay(c, prims, (x) => X(x) * k, (y) => Y(y) * k, (i) => pal.c[i % 6], k * 1.8, { w: LW * 3 });
+    const d = c.getImageData(0, 0, L.width, L.height).data, GL = "2▼◖F@■▄▌/(=Ш3TM#◢♥%&*", st = Math.floor(t * 6);
+    fill(g, pal.bg); g.font = `700 ${cw * 1.05}px ui-monospace, Menlo, monospace`; g.textBaseline = "top";
+    for (let j = 0; j < Math.min(rows, L.height); j++) {
+      const band = hsh(j, 9, Math.floor(t * 0.7)); if (band < 0.06 + s.snare * 0.2) { g.fillStyle = pal.c[(j + st) % 6]; g.fillRect(0, j * cw, W, cw); continue; }
+      for (let i = 0; i < Math.min(cols, L.width); i++) { const q = (j * L.width + i) * 4; if (d[q] + d[q + 1] + d[q + 2] < 60) { if (hsh(i, j, st) < 0.02) { g.fillStyle = "#333"; g.fillText(".", i * cw, j * cw); } continue; }
+        g.fillStyle = `rgb(${d[q]},${d[q + 1]},${d[q + 2]})`; g.fillText(GL[(hsh(i, j, (st >> 1) + (band > 0.8 ? st : 0)) * GL.length) | 0], i * cw, j * cw); }
+    }
+  } else if (F === "grain") {                                        // gradient fills, white lines, sparkles, grain
+    fill(g, pal.bg); g.fillStyle = "#14121c"; g.beginPath(); g.arc(cx, cy, S * 0.48, 0, TAU); g.fill();
+    for (const p of prims) {
+      const [a, b] = pal.c[p.c % 6];
+      if (p.k === "line") { g.strokeStyle = "#f2ecdc"; g.lineWidth = LW * 0.8; g.beginPath(); p.p.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)))); if (p.closed) g.closePath(); g.stroke(); continue; }
+      const px = X(p.cx ?? p.x), py = Y(p.cy ?? p.y), R = Math.max(1, (p.R ?? p.r ?? p.ry) * U), gr = g.createLinearGradient(px - R, py - R, px + R, py + R); gr.addColorStop(0, a); gr.addColorStop(1, b);
+      lay(g, [p], X, Y, () => gr);
+    }
+    g.fillStyle = "#ffffff"; for (let k = 0; k < 4; k++) { star(g, W * hsh(k, 1, 2), H * hsh(k, 3, 4), S * 0.014 * (0.6 + 0.6 * Math.abs(Math.sin(t * 1.5 + k)) + s.snare), 4, 0.18, 0); g.fill(); }
+    grain(g, W, H, t);
+  } else if (F === "streak") {                                       // what was stays a moment, in spectral colours, additive; a white core
+    g.fillStyle = "rgba(2,2,5,.22)"; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "lighter";
+    for (const p of prims) {
+      if (p.k === "dot") { const vx = p.vx ?? p.x, vy = p.vy ?? p.y, l = (0.05 + Math.hypot(vx, vy) * 0.12 + s.kick * 0.1) * U, a = Math.atan2(vy, vx), x0 = X(p.x), y0 = Y(p.y);
+        for (let q = 0; q < 3; q++) { g.strokeStyle = pal.c[(p.c + q) % 6]; g.lineWidth = Math.max(1, p.r * U * 0.8); g.beginPath(); g.moveTo(x0 - Math.cos(a) * l * q / 3, y0 - Math.sin(a) * l * q / 3); g.lineTo(x0 - Math.cos(a) * l * (q + 0.8) / 3, y0 - Math.sin(a) * l * (q + 0.8) / 3); g.stroke(); } }
+      else if (p.k === "fill") { g.globalAlpha = 0.5; lay(g, [{ ...p, k: "line", closed: true }], X, Y, (i) => pal.c[i % 6], 1); g.globalAlpha = 1; }
+      else lay(g, [p], X, Y, (i) => pal.c[i % 6], 1);
+    }
+    const cr = S * (0.06 + s.kick * 0.08 + mood * 0.05), cg = g.createRadialGradient(cx, cy, 0, cx, cy, cr); cg.addColorStop(0, "#ffffff"); cg.addColorStop(0.3, "rgba(255,240,220,.7)"); cg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = cg; g.fillRect(cx - cr, cy - cr, cr * 2, cr * 2);
+    g.globalCompositeOperation = "source-over";
+  } else if (F === "hud") {                                          // a vector screen in its frame, glowing, numbers running
+    fill(g, pal.bg); const m = S * 0.04, side = Math.min(W * 0.2, S * 0.4), X1 = W - m - side;
+    g.strokeStyle = "#2a5cff"; g.lineWidth = LW; g.strokeRect(m, m, W - 2 * m, H - 2 * m); g.strokeRect(X1, m, side, H - 2 * m); g.strokeRect(m, m, X1 - m, S * 0.07);
+    g.fillStyle = "#6a9cff"; g.font = `700 ${Math.max(9, S * 0.034)}px ui-monospace, monospace`; g.textBaseline = "middle"; g.fillText(["APPROACH PARK ORBIT", "ATTITUDE CORRECTION", "SIGNAL: JIANT EYES"][Math.floor(t / 8) % 3], m * 1.6, m + S * 0.035);
+    g.font = `${Math.max(8, S * 0.024)}px ui-monospace, monospace`;
+    ["TRACK 1", "TRACK 2", "TRACK 3", "TRACK 4", "TRACK 5", "TRACK 6", "MOOD", "AUTOCOUNT"].forEach((tx, i) => { const y = m + S * 0.04 + i * (H - 2 * m) / 8.4; g.fillText(tx, X1 + m * 0.4, y); g.fillText(i < 6 ? (lv[i] * 99).toFixed(2).padStart(5, "0") : i === 6 ? mood.toFixed(3) : String((t * 10) | 0).padStart(6, "0"), X1 + m * 0.4, y + S * 0.03); });
+    g.save(); g.beginPath(); g.rect(m, m + S * 0.07, X1 - m, H - 2 * m - S * 0.07); g.clip();
+    const hx = (x) => (m + X1) / 2 + x * U * 0.8, hy = (y) => (m + S * 0.07 + H - m) / 2 + y * U * 0.8;
+    g.shadowColor = "#5cffc8"; g.shadowBlur = S * 0.012;
+    for (const p of prims) { if (p.dash) g.setLineDash([S * 0.012, S * 0.01]); if (p.k === "fill") lay(g, [{ ...p, k: "line", closed: true }], hx, hy, (i) => pal.c[i % 6], 0.8); else if (p.k === "dot" || p.k === "blob") { g.strokeStyle = pal.c[p.c % 6]; g.lineWidth = LW * 0.8; g.beginPath(); g.arc(hx(p.x), hy(p.y), Math.max(1.5, (p.r ?? p.rx) * U * 0.8), 0, TAU); g.stroke(); } else lay(g, [p], hx, hy, (i) => pal.c[i % 6], 0.8); g.setLineDash([]); }
+    g.shadowBlur = 0; g.restore();
+  } else if (F === "strata") {                                       // each shape as its own stack, navy at the back to white on top
+    fill(g, pal.bg); const n = 12;
+    for (const p of prims) {
+      if (p.k === "line") continue;
+      const R0 = p.R ?? p.r ?? p.ry ?? 0.1, ox = p.cx ?? p.x, oyc = p.cy ?? p.y;
+      for (let q = 0; q < n; q++) { const u = q / (n - 1), sc = 1 - u * 0.4, oy = (1 - u) * 0.6 * R0 * (1 + lv[p.c] * 0.5) - 0.2 * R0;
+        g.globalAlpha = 0.92; lay(g, [p], (x) => X(ox + (x - ox) * sc), (y) => Y(oyc + (y - oyc) * sc + oy), () => pal.c[q], sc); }
+      g.globalAlpha = 1;
+    }
+  } else if (F === "bloom") {                                        // soft lobes of light: small, blurred, upscaled; a bright line through
+    const [L, c, k] = low(Math.max(5, W / 160)); c.fillStyle = pal.bg; c.fillRect(0, 0, L.width, L.height);
+    for (const p of prims) {
+      const cs = pal.c[p.c % 2];
+      if (p.k === "line") { c.globalAlpha = 0.8; lay(c, [p], (x) => X(x) * k, (y) => Y(y) * k, () => cs[2], k * 3, { w: LW * 3 }); c.globalAlpha = 1; continue; }
+      const px = X(p.cx ?? p.x) * k, py = Y(p.cy ?? p.y) * k, rx = (p.rx ?? p.R ?? p.r * 2.5) * U * k, ry = (p.ry ?? p.R ?? p.r * 2.5) * U * k;
+      c.save(); c.translate(px, py); c.scale(Math.max(1, rx), Math.max(1, ry));
+      const gr = c.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, cs[0]); gr.addColorStop(0.35, cs[1]); gr.addColorStop(0.7, cs[2]); gr.addColorStop(0.92, cs[3]); gr.addColorStop(1, "rgba(42,84,104,0)");
+      c.fillStyle = gr; c.beginPath(); c.arc(0, 0, 1, 0, TAU); c.fill(); c.restore();
+    }
+    g.imageSmoothingQuality = "high"; g.filter = `blur(${Math.max(2, S * 0.01)}px)`; g.drawImage(L, 0, 0, W, H); g.filter = "none";
+    g.fillStyle = "#ffd8f0"; g.fillRect(0, cy - LW * 0.5, W, LW); g.fillStyle = "rgba(255,200,240,.3)"; g.fillRect(0, cy - LW * 2, W, LW * 4);
+  } else if (F === "register") {                                     // white shapes over their red, blue and yellow, out of register
+    fill(g, pal.bg); const off = (0.012 + mood * 0.03 + s.kick * 0.04);
+    let k = 0;
+    for (const p of prims) {
+      k++; const a = hsh(k, 0, 9) * TAU + t * 0.5, o = off * (0.6 + hsh(k, 7, 7));
+      for (let q = 0; q < 3; q++) { const dx = Math.cos(a + q * 2.1) * o * (q === 2 ? 0.6 : 1), dy = Math.sin(a + q * 2.1) * o * (q === 2 ? 0.6 : 1); lay(g, [p], (x) => X(x + dx), (y) => Y(y + dy), () => pal.c[q], 1, { w: LW * 2 }); }
+      lay(g, [p], X, Y, () => "#fbfbf6", p.k === "line" ? 1 : 0.9, { w: LW * 2 });
+    }
   }
 }
+function star(g, x, y, R, n, inner, rot) { g.beginPath(); for (let i = 0; i <= n * 2; i++) { const a = rot + i / (n * 2) * TAU, rr = i % 2 ? R * inner : R; const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr; i ? g.lineTo(px, py) : g.moveTo(px, py); } g.closePath(); }
