@@ -817,6 +817,24 @@ static void test_ebank(void)
     song.g[G_EBANK] = 0;
     smp_poll();
     check("ebank: back to bank 1", smp[0].d == EAR_SMP + EAR_FACT[0].off && smp[3].user);
+    if (EAR_NBANK >= 3u) {                              /* (GOLPE: a kit of its own, KEYS..FX shared with VIVO and DURO) */
+        uint32_t own = 1, shared = 1, j;
+        song.g[G_EBANK] = 2;
+        smp_poll();
+        for (k = 0; k < 8u; k++)
+            for (j = 0; j < 2u * SMP_N; j++)
+                own &= EAR_FACT[2u * SMP_N + k].off != EAR_FACT[j].off;
+        for (k = 8; k < SMP_N; k++) {
+            uint32_t hit = 0;
+            for (j = 0; j < 2u; j++)
+                hit |= EAR_FACT[2u * SMP_N + k].off == EAR_FACT[j * SMP_N + k].off;
+            shared &= hit;
+        }
+        check("ebank: BANK 3 GOLPE: its eight hits its own, its 9..16 VIVO's or DURO's bytes", own && shared &&
+              smp[0].d == EAR_SMP + EAR_FACT[2u * SMP_N].off && smp[3].user);
+        song.g[G_EBANK] = 0;
+        smp_poll();
+    }
 }
 
 

@@ -985,3 +985,15 @@ página.
   `node web/ear/smp_test.mjs` (subir, quedarse sin lugar, recortar, guardar, reiniciar, volver a fábrica).
 - Cuánto entra: la RAM de grabación tiene 50 KB por vez (2.3 s de 8 bit a 22 kHz, 4.6 s en 4 bit) y la flash 188 KB.
   Para llenar el banco: subir, guardar, subir más, guardar.
+
+### 0.19 Banco de fábrica 3: GOLPE
+
+- Un tercer banco de fábrica, **GOLPE**: un kit más pegado al frente que VIVO y DURO (saturación suave en el
+  bombo, el tambor, el tom y el hi-hat cerrado).
+  - Slots 1 a 8 propios: KICK, SNARE, CLAP, CHAT, OHAT, TOM, RIM, PERC (6 en µ-law, 2 en ADPCM; 36 KB).
+  - Slots 9 a 16 comparten los bytes de VIVO o DURO: en `assets/ear/banks.txt` el formato `=B` dice "el slot k del
+    banco B", sin gastar flash de nuevo.
+- Las fuentes salen del mismo pack libre que los otros bancos, elegidas por análisis (ataque, caída, espectro) y
+  ajustadas en nivel. Elegido sin escuchar en un equipo: hay que oírlo y cambiar lo que no guste.
+- Total de fábrica: 190056 B de 192512. Imagen: 574424 B (9.9 KB libres).
+- Test: `ear_test` comprueba que los 8 golpes son propios y que 9 a 16 son los mismos bytes de VIVO/DURO.
