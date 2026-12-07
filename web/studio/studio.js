@@ -3291,7 +3291,7 @@ function renderConn() {
 document.addEventListener("click", (e) => { const p = e.target.closest("[data-path]"); if (p) { e.preventDefault(); setTarget("fm1"); $("step1").scrollIntoView({ behavior: "smooth", block: "center" }); $("find").focus({ preventScroll: true }); } });
 /* (videos) the presentation of the firmware picked, in the page's language when there is one, on the home page */
 const HOME_VIDEOS = {                                            // (BYTE's from its own site)
-  fm: { en: "video/jiant-fm-en.mp4" }, byte: { en: `${SITE}JIANT-BYTE/docs/video/jiant-byte-en.mp4` },
+  fm: { en: "video/jiant-fm-en.mp4", es: "video/jiant-fm-es.mp4", nosubs: true }, byte: { en: `${SITE}JIANT-BYTE/docs/video/jiant-byte-en.mp4` },
   ear: { en: "video/jiant-ear-en.mp4", es: "video/jiant-ear-es.mp4" }, studio: { en: "video/jiant-studio-en.mp4", es: "video/jiant-studio-es.mp4" },
 };
 let vidSel = null, vidFw = null;                                // the video picked above it (the firmware's own until one is)
@@ -3303,7 +3303,8 @@ function homeVideo() {
   document.querySelectorAll("#vidpick [data-vid]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.vid === k)));
   if (!src || v.dataset.src === src) return;
   v.dataset.src = src; v.src = src; v.poster = src.replace(/\.mp4$/, ".jpg");
-  v.replaceChildren(); const tr = document.createElement("track");
+  v.replaceChildren(); if (set.nosubs) return;                  // (FM's V10.8.96 carries its words on screen, in both languages)
+  const tr = document.createElement("track");
   tr.kind = "subtitles"; tr.src = src.replace(/\.mp4$/, ".vtt"); tr.srclang = src.match(/-(\w\w)\.mp4$/)[1]; tr.label = tr.srclang.toUpperCase(); v.append(tr);
 }
 function render() {
