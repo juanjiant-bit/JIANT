@@ -1211,3 +1211,23 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **La pista al apretar OCT+** dice «EUCLID IDEAS»; al soltar, «IDEAS: OCT- UNDO».
 - **Costo:** 652 B, porque reutiliza el motor de EUCLID (`eu_dice` en `ui_euclid.c`). La imagen queda en 579456 B (4.8 KB libres).
 - **Test:** en `web/emu/emu_test.mjs`, HOME + OCT+ cambia lo que suena, y OCT- lo deja igual que sin tirar, sample por sample.
+
+### 0.32 OBJETO con un kit de batería de verdad (beta23)
+- **El pedido:** «son bastante random la selección que hiciste». Los golpes de OBJETO eran ollas, latas y djembé, y sonaban poco a batería.
+- **De dónde salen los nuevos:** la librería de Guido1291 trae los stems de batería de sus temas, cada instrumento por separado. De esos stems se recortó un golpe aislado por slot, sin el siguiente encima.
+
+| slot | papel | de dónde |
+| --- | --- | --- |
+| 1 | KICK | Sonder, «S Kick 1» (61 Hz, golpe con cuerpo), 0.25 s |
+| 2 | SNARE | 1:25 AM, «125 Snare 1» |
+| 3 | CLAP | Sonder, «S Clap 1» |
+| 4 | CHAT | Saturday Morning, «SM Hi Hat 2» (cerrado) |
+| 5 | OHAT | Sonder, «S Hi hat 5» (abierto) |
+| 6 | TOM | Bombs over Agrabah, «BOA Toms 1», 0.24 s |
+| 7 | RIM | la clave, sin cambios |
+| 8 | PERC | Centric, «Centric Shaker» |
+| 15 | LOOP | dos tiempos de «World Disco 130bpm», de Drum Loops |
+
+- **Lo que no cambió:** los slots 9 a 16, salvo LOOP, siguen igual (guitarra, campanas, maraca y tapa).
+- **Espacio:** la flash de fábrica baja a 174648 B, y la imagen queda en 578048 B (6.1 KB libres).
+- **Tests:** TRANS y GRAIN OSC FORMANT ahora se miden sobre DURO, como BLEND SPEC. El bombo nuevo tiene tanto cuerpo como ataque, así que no sirve para distinguir uno del otro. Los tests miden el motor, no el material.
