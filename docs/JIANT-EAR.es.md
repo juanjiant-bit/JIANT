@@ -1042,3 +1042,24 @@ página.
 - Si REC o CHOP mueven la RAM durante una subida desde el editor, la subida se corta con rc 5 en vez de escribir en el lugar equivocado.
 - Tests (`ear_test test_chop`): un break de 6 golpes da 6 cortes exactos; uno de 12 se queda con los 8 más fuertes; DO solo no hace nada, OCT+ corta y pasa DRUM-S al KIT B; el LOOP de VIVO da golpes y el de DURO, 8 partes iguales.
 - Costo: unos 1.3 KB de imagen (quedan 6.8 KB).
+
+### 0.22 La idea, y EAR en JIANT Studio (beta16)
+
+**La idea.** Los tres firmwares de JIANT, cada uno con su verbo:
+- **BIO** (JIANT FM): algo vive adentro del FM-1. Células, organismos, síntesis que se mueve sola.
+- **BYTE**: el tiempo hecho sonido. Fórmulas de t, píxeles, negro.
+- **EAR**: el que escucha. *Todo lo que escucha, lo vuelve a imprimir.* No inventa sus sonidos: los toma de afuera (la voz, un disco, la calle, otra pista), los corta y los vuelve a imprimir, como una imprenta de risografía. Cada sample es una tinta y cada pista una pasada; donde dos se cruzan aparece un color que no estaba en ninguna.
+
+Tres verbos ordenan el firmware: **escuchar** (REC por USB, resample), **cortar** (CHOP, SAMPLER, GRAIN) e **imprimir** (el secuenciador, GEN, las capas). La estética sale de ahí: tintas que se multiplican, registro corrido, grano de papel, y confeti de puntos (cada punto, un grano de sonido) sobre fondos plenos: rojo, verde o negro.
+
+**EAR en Studio.** EAR es el tercer firmware de JIANT Studio, junto a FM y BYTE:
+- El selector FM · BYTE · EAR, su piel (papel crema, tinta negra, las seis tintas) y su portada: una esfera de granos que gira y estalla con cada golpe, sobre un fondo pleno con una banda de crayón.
+- La tarjeta de la idea, con los tres verbos. El instalador, el editor, el emulador y la guía de EAR viajan con Studio (`web/studio/ear/`).
+- Studio reconoce un FM-1 con EAR: INFO ahora dice `JIANT EAR V…`.
+- **Samples**, el gestor de samples: los dos kits slot por slot, con su onda, estado (FÁBRICA, EN RAM, GUARDADO) y lugar libre en RAM y flash. Se puede escuchar, bajar como WAV, reemplazar (arrastrando un archivo encima), cortar con CHOP, volver a fábrica y guardar en la flash.
+
+**Protocolo (cmd 110, `editor_smp.c`):**
+- `op 6 READ (slot, offset u21, count u21 ≤ 448)` devuelve los bytes del slot en pack7, sea de fábrica (flash) o grabado (RAM).
+- `op 7 CHOP (slot)` hace CHOP desde Studio y devuelve los cortes hechos y el primer slot del kit (rc 6: sin golpes; rc 2: sin lugar).
+- `smp_test.mjs` prueba los dos: lee un slot subido y uno de fábrica, rechaza pedidos fuera de rango y corta el LOOP de VIVO en 3 golpes.
+- Costo: unos 180 B de imagen (quedan 6.6 KB).

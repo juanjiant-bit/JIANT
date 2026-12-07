@@ -493,7 +493,7 @@ static __attribute__((noinline)) int ed_args_ok(uint32_t cmd, const uint8_t *a, 
 static void ed_info(void)
 {
     uint32_t i;
-    ed_str("JIANT " FELUCCA_VERSION, 24);   /* (0.7.0: was "FELUCCA v..": the web tools take both) */
+    ed_str("JIANT EAR " FELUCCA_VERSION, 24);   /* (JIANT EAR) names itself, as BYTE does: Studio knows it */   /* (0.7.0: was "FELUCCA v..": the web tools take both) */
     ed_b(NENGINES);
     ed_b(P_COUNT);
     ed_b(G_COUNT);
