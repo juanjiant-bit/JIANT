@@ -187,6 +187,7 @@ static uint32_t mns_clk;         /* (0.7.8) NOISE's clock: audio blocks (macro_m
 static int16_t track_env[NTRK];
 static volatile int16_t track_pk[NTRK];
 static uint8_t track_follow_mask;
+static volatile uint8_t ui_fol;                         /* (beta18) the tracks whose loudness the UI follows (ui_play.c HOME) */
 static int32_t follow_step(int32_t env, int32_t peak)
 {
     return env + (peak > env ? (peak - env + 1) >> 1 : -((env - peak + 31) >> 5));
@@ -588,7 +589,7 @@ static __attribute__((noinline)) void macro_master(void)
         track_env[i] = (int16_t)follow_step(track_env[i], track_pk[i]);
         track_pk[i] = 0;
     }
-    track_follow_mask = 0;
+    track_follow_mask = ui_fol;
     for (i = 0; i < trk_live; i++) {
         const track_t *t = &trk[i];
         for (k = 0; k < NMSLOT; k++) {

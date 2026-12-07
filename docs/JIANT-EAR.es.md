@@ -1119,3 +1119,19 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - CONTRAST: la cola baja de ×0.14 a ×0.005 y sube a ×0.8;
   - un proyecto viejo vuelve a 0.
 - **Imagen:** 564132 B (19.7 KB libres).
+
+### 0.27 Animaciones: confeti y glitch en la pantalla (beta18)
+- **La idea:** el sonido se imprime mientras pasa. Cada golpe tira una ráfaga de confeti con las seis tintas, sobreimpresas. Algunos puntos son píxeles en una grilla de 3 px: ese es el glitch. Cada grano es un punto donde lee, y cada toma es un mosaico.
+- **Reloj:** todo sale del reloj de animación (`ui.c anim_at`). Una ráfaga se dibuja desde el momento en que empezó y nada avanza a pasos. Así, cualquier cuadro por segundo muestra el mismo movimiento. Con ANIM OFF o con carga alta, la animación queda quieta.
+- **Dónde:**
+  - **HOME:** cuando sube el nivel de una pista (`track_env`), sale confeti desde la punta de su cuña. La cuña también respira con el nivel. Para eso, HOME en PLAY le pide a `mod.c` que siga el nivel de las seis pistas (`ui_fol`); fuera de HOME no cuesta nada.
+  - **DRUM-S, EDIT 1 (KIT):** nuevo objeto. Son ocho bolas, una por carril; con cada golpe la bola se infla y tira su confeti. Los carriles pares tiran píxeles. El momento del golpe sale de la edad de la voz (`ev->age`).
+  - **GRAIN, EDIT 1:** los granos reales sobre la nube. La posición horizontal es dónde leen en el slot (en LIVE y MST, cuánto atrás, con el ahora a la derecha). La vertical es su paneo. El tamaño es cuánto está abierta su ventana. El color es rojo, cobalto si va al revés y rosa si va más rápido (la octava de DETUNE o SHIMMER).
+  - **SAMPLER, EDIT 1:** un cabezal por voz, en la posición donde suena, que tira confeti en cada nota.
+  - **EDIT 4 (REC), en DRUM-S, SAMPLER, GRAIN y EXT:** nuevo objeto. La toma es un mosaico de 48 bloques, y cada bloque se dibuja según su volumen: punto, cuadrado dentro de cuadrado, trama o lleno (`smp_rec.c srec_lv`).
+    - En WAIT parpadea el primer bloque.
+    - En REC aparecen los bloques a medida que llegan, con el porcentaje.
+    - Al terminar, los bloques salen volando como confeti.
+    - Un garabato fino abajo dibuja el volumen como línea.
+- **Costo:** 48 B para el mosaico y unos 60 B de estado en la UI. La imagen queda en 569660 B (14.3 KB libres). El panel se redibuja cada tick solo mientras algo vuela.
+- **Tests:** ear, emu y smp en verde. `anim_test` sigue sin compilar para EAR (`dx_kit`, de antes). Lo revisé con cuadros del emulador.
