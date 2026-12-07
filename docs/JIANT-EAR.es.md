@@ -1231,3 +1231,19 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **Lo que no cambió:** los slots 9 a 16, salvo LOOP, siguen igual (guitarra, campanas, maraca y tapa).
 - **Espacio:** la flash de fábrica baja a 174648 B, y la imagen queda en 578048 B (6.1 KB libres).
 - **Tests:** TRANS y GRAIN OSC FORMANT ahora se miden sobre DURO, como BLEND SPEC. El bombo nuevo tiene tanto cuerpo como ataque, así que no sirve para distinguir uno del otro. Los tests miden el motor, no el material.
+
+### 0.33 OBJETO, la parte melódica también de los stems (beta24)
+- **El pedido:** «los que están no le sacan el jugo al sampler». Los slots tonales eran notas de guitarra, campanas, una maraca y una tapa de olla. Ahora son material que GRAIN, STRETCH y SHIFT pueden aprovechar: notas largas y estables, sacadas de los stems de los temas de Guido1291.
+
+| slot | papel | de dónde | raíz |
+| --- | --- | --- | --- |
+| 9 | KEYS | piano de Lounge, un La grave con pedal (11k, 1 s) | A2 |
+| 10 | PAD | la sección de cuerdas tenor de Saturday Morning, una nota sostenida (11k, 1.41 s) | Eb4 |
+| 11 | LEAD | synth lead de Saturday Morning (0.30 s) | A#4 |
+| 12 | BASS | bajo de synth de Saturday Morning (11k, 0.50 s) | F2 |
+| 13 | BELL | campana «ting», sin cambios | C4 |
+| 14 | AIR | el pad de Bombs over Agrabah (11k, 1.09 s) | C3 |
+| 16 | FX | el bajo «Wubwubwub» de Saturday Morning, un wobble (0.30 s) | — |
+
+- **Cómo se eligieron:** se buscaron tramos de altura estable de cada stem, con el método de §0.30, pero sin la nota siguiente adentro. Las raíces se midieron otra vez en el archivo final. Las campanas de Saturday Morning quedaron afuera porque son arpegios rápidos, sin una nota aislada.
+- **Espacio:** la flash de fábrica queda en 177808 B, y la imagen en 581208 B (3.1 KB libres).
