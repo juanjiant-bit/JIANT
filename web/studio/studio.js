@@ -3623,7 +3623,7 @@ function heroRun() {
   if (!hero || hero.fw !== fw) {
     const pool = fw === "ear" ? [["slifec", "ear"], ["slifec", "ear"], ["oballs", "ear"], ["obars", "ear"], ["owaves", "ear"], ["odots", "ear"]] : fw === "byte" ? [["tunnel", "byte"], ["radar", "byte"], ["orbit", "bytev"], ["scope", "byte"]] : [["slife", "ear"], ["slife", "ear"], ["oballs", "ear"], ["owaves", "ear"], ["obars", "ear"], ["oframes", "ear"], ["sconfetti", "ear"], ["ssprinkle", "ear"]];
     const pick = pool[Math.floor(Math.random() * pool.length)], idx = EYE_SCENES.findIndex(([a, b]) => a === pick[0] && b === pick[1]);
-    const op = pick[0][0] === "o" || pick[0][0] === "s", k = op ? Math.min(1.5, devicePixelRatio || 1) : 1;
+    const op = !pick[0].startsWith("f") || pick[0] === "forest", k = op ? Math.min(1.5, devicePixelRatio || 1) : 1;
     const W = op ? Math.round(cv.clientWidth * k) || 640 : 640, H = op ? Math.round(cv.clientHeight * k) || 360 : Math.round(640 * Math.max(0.5, Math.min(1.9, cv.clientHeight / Math.max(1, cv.clientWidth))));
     hero = { fw, e: new Eyes(W, H, (Math.random() * 1e6) | 0, idx), on: false, t0: performance.now(), next: 0 };
     hero.e.ocy = 0.36; hero.e.light = fw === "ear"; cv.style.imageRendering = op ? "auto" : "";

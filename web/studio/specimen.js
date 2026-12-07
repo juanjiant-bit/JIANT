@@ -90,12 +90,11 @@ export function drawSpecimen(e, dt) {
     const n = h ? 40 + ((mood * 60) | 0) : (mood > 0.2 ? 2 : 0);
     for (let i = 0; i < n; i++) s.rays.push({ a: e.r() * 6.283, d: 0.02, v: 0.3 + e.r() * 1.2, w: 1 + e.r() * 3, c: ["#ffffff", "#ffd21a", "#ff5a3a", "#5cc8ff", "#ff8fd8"][(e.r() * 5) | 0] });
     s.rays = s.rays.filter((r) => r.d < 1.4).slice(-500);
-    g.globalCompositeOperation = "lighter"; g.lineCap = "round";
+    g.globalCompositeOperation = "source-over"; g.lineCap = "round";
     for (const r of s.rays) {
       r.d += r.v * dt * (0.6 + r.d * 1.6);
       const r0 = r.d * S * 0.75, r1 = r0 * (1.08 + r.d * 0.5);
-      const gr = g.createLinearGradient(cx + Math.cos(r.a) * r0, cy + Math.sin(r.a) * r0, cx + Math.cos(r.a) * r1, cy + Math.sin(r.a) * r1); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, r.c);
-      g.strokeStyle = gr; g.lineWidth = r.w * (0.6 + r.d * 1.4); g.globalAlpha = Math.min(1, 1.6 - r.d);
+      g.strokeStyle = r.c; g.lineWidth = r.w * (0.6 + r.d * 1.4);   // flat: one colour, no fade
       g.beginPath(); g.moveTo(cx + Math.cos(r.a) * r0, cy + Math.sin(r.a) * r0); g.lineTo(cx + Math.cos(r.a) * r1, cy + Math.sin(r.a) * r1); g.stroke();
     }
     
@@ -149,8 +148,6 @@ export function drawSpecimen(e, dt) {
   } else if (sc === "sfield") {                                 // a cosmos of small living things: threads, glows, rings, jellies, anemones
     if (!s.field) s.field = makeField(e);
     const F = s.field;
-    g.globalCompositeOperation = "lighter";
-    for (const m of F.mist) { const gr = g.createRadialGradient(m.x * W, m.y * H, 0, m.x * W, m.y * H, m.r * S); gr.addColorStop(0, "rgba(120,130,170,.10)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
     g.globalCompositeOperation = "source-over"; g.lineCap = "round";
     for (const th of F.threads) {                               // threads: thin, wavering
       g.strokeStyle = th.c; g.globalAlpha = 0.55; g.lineWidth = Math.max(0.8, S * 0.0018); g.beginPath();
@@ -162,7 +159,7 @@ export function drawSpecimen(e, dt) {
     for (const o of F.items) {
       o.x += o.vx * dt; o.y += o.vy * dt; if (o.x < -0.05) o.x = 1.05; if (o.x > 1.05) o.x = -0.05; if (o.y < -0.05) o.y = 1.05; if (o.y > 1.05) o.y = -0.05;
       const X = o.x * W, Y = o.y * H, R = o.r * S * (1 + lv[o.tr] * 0.4 + (o.kind === "glow" ? s.kick * 0.5 : 0)), pul = 1 + 0.12 * Math.sin(t * o.sp + o.ph);
-      if (o.kind === "glow") { g.globalCompositeOperation = "lighter"; const gr = g.createRadialGradient(X, Y, 0, X, Y, R * 2.6); gr.addColorStop(0, o.c); gr.addColorStop(0.35, o.c); gr.addColorStop(0.4, o.c + "88"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.beginPath(); g.arc(X, Y, R * 2.6, 0, 6.283); g.fill(); g.globalCompositeOperation = "source-over"; }
+      if (o.kind === "glow") { g.fillStyle = o.c; g.beginPath(); g.arc(X, Y, R, 0, 6.283); g.fill(); }   // flat: a plain dot
       else if (o.kind === "ring") { g.fillStyle = "#e8e4f0"; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + t * 0.2; g.beginPath(); g.arc(X + Math.cos(a) * R, Y + Math.sin(a) * R, Math.max(0.8, S * 0.0022), 0, 6.283); g.fill(); } }
       else if (o.kind === "spiral") { g.strokeStyle = "#e8e4f0"; g.lineWidth = Math.max(0.8, S * 0.0018); g.beginPath(); for (let i = 0; i <= 60; i++) { const u = i / 60, a = u * 14 + t * 0.6, rr = u * R; i ? g.lineTo(X + Math.cos(a) * rr, Y + Math.sin(a) * rr) : g.moveTo(X, Y); } g.stroke(); }
       else if (o.kind === "jelly") {                            // a dome and its tentacles, pulsing
@@ -193,8 +190,7 @@ export function drawSpecimen(e, dt) {
     const m = S * 0.06, bh = (H - 2 * m) / 7.6;
     s.lines.forEach((ls, j) => {
       const y = m + j * bh * 1.08, x0 = m + (j === 2 ? (W - 2 * m) * 0.25 : 0), w = W - m - x0;
-      const gr = g.createLinearGradient(x0, 0, x0 + w, 0); ["#2a3a8a", "#2a7a9a", "#5ab06a", "#e0d24a", "#ff9a2a", "#c8301a"].forEach((c, i) => gr.addColorStop(i / 5, c));
-      g.globalAlpha = j === 5 ? 0.35 : 0.9; g.fillStyle = gr; g.fillRect(x0, y, w, bh * 0.82); g.globalAlpha = 1;
+      ["#2a3a8a", "#2a7a9a", "#5ab06a", "#e0d24a", "#ff9a2a", "#c8301a"].forEach((c, i) => { g.fillStyle = c; g.fillRect(x0 + w * i / 6, y, w / 6 + 1, bh * 0.82); });   // flat steps, no gradient
       ls.forEach((p, i) => { const lx = x0 + p * w, lw = 1 + lv[i] * 5; g.fillStyle = j >= 4 && s.any > 0.3 && i === (j % 5) ? "#fff27a" : "rgba(0,0,0,.85)"; g.fillRect(lx - lw / 2, y, lw, bh * 0.82); });
       ls.forEach((p, i) => { ls[i] = (p + dt * 0.01 * (i - 2) * (1 + mood * 4) + 1) % 1; });
       g.fillStyle = "#f2ecdc"; g.font = `700 ${Math.max(10, bh * 0.35)}px Georgia, serif`; g.textBaseline = "middle"; g.fillText("ABCDEFG"[j], m * 0.3, y + bh * 0.41);
@@ -215,7 +211,6 @@ export function drawSpecimen(e, dt) {
     g.fillStyle = "#f2ecdc"; g.font = `${Math.max(10, S * 0.03)}px ui-monospace, monospace`; g.fillText("listening", W * 0.07, H * 0.12); g.fillText(mood > 0.5 ? "louder" : "softer", W * 0.62, H * 0.78);
   }
   g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
-  grain(g, W, H, t);
   g.restore();
   s.kick *= Math.pow(0.03, dt); s.any *= Math.pow(0.05, dt);
 }

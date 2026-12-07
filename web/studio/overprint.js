@@ -129,7 +129,6 @@ export function drawOverprint(e, dt) {
     }
   }
   g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
-  grain(g, W, H, t);
   g.restore();
   s.kick *= Math.pow(0.02, dt); s.snare *= Math.pow(0.02, dt); s.any *= Math.pow(0.05, dt);
 }
