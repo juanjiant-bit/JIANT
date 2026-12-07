@@ -997,3 +997,19 @@ página.
   ajustadas en nivel. Elegido sin escuchar en un equipo: hay que oírlo y cambiar lo que no guste.
 - Total de fábrica: 190056 B de 192512. Imagen: 574424 B (9.9 KB libres).
 - Test: `ear_test` comprueba que los 8 golpes son propios y que 9 a 16 son los mismos bytes de VIVO/DURO.
+
+### 0.20 Sobreimpresión y grano (beta12)
+
+- Recurso nuevo de dibujo, tomado de los pósters suizos: formas planas que **se mezclan donde se pisan**.
+  - En salas claras se multiplican, como tintas: amarillo sobre celeste da verde.
+  - En salas oscuras se suman, como luces: los cruces se aclaran hasta el blanco.
+  - Sobre el fondo, cada forma conserva su color.
+  - `pl_poly` (polígono convexo con antialias) y `pl_band` (una barra) en `ui_play.c`.
+- **Grano suave**, fijo como el de un papel: uno de cada dieciséis píxeles de las formas, un poco más oscuro o más claro.
+- Salas rediseñadas:
+  - **HOME:** las seis pistas son cuñas apiladas (póster "layers"). El largo es el nivel; con un golpe la cuña se estira. La pista elegida lleva una pelota negra en la punta y su sonido arriba.
+  - **FX › SENDS:** cuatro barras que se cruzan (póster "Attributes"): DIST horizontal, DELAY vertical, SPACE y CHORUS en diagonal. El ancho es el envío. Leyenda de colores a la izquierda.
+  - **GLO › MIX:** seis barras inclinadas que se pisan. La altura es el nivel; la pelota con el número va arriba.
+  - **ENV:** tres planos: ataque, decay con sustain y release.
+  - **EDIT del SAMPLER:** una franja amarilla inclinada marca START y LENGTH, con los óvalos encima.
+- Costo: +332 B de imagen.
