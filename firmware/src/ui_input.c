@@ -2792,6 +2792,11 @@ static void ui_input_frame(void)
                 br_armed = 0;
                 break;
             }
+            if (!ui.home && !ui.menu && !ui.confirm && b == B_OCTUP && str_eq(pl_card[3].l, "DO")) {   /* (JIANT EAR) a REC
+                                                         * page: OCT+ does what DO picked (smp_poll) */
+                ear_go = 1;
+                break;
+            }
             if (!ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_GEN) {   /* (JIANT EAR) GEN: OCT+ another
                                                          * throw, OCT- what was before it */
                 if (b == B_OCTUP) gn_roll(); else undo_ui();

@@ -238,7 +238,7 @@ static void play_bot(void)
         } else {
             if (pl_card[c].hot)                         /* (the one being turned: a second ink under it, out of register) */
                 pl_disc(PL_Q(cx) + 8 + 64, PL_Q(cy) + 8 + 48, PL_Q(20), room_k[c & 3u] == bc ? RM_PINK : room_k[c & 3u], 256, 3);
-            pl_disc(PL_Q(cx) + 8, PL_Q(cy) + 8, PL_Q(20), bc, 256, 3);
+            pl_disc(PL_Q(cx) + 8, PL_Q(cy) + 8, PL_Q(20), bc, 256, 0);   /* (plain over it: black on a dark room too) */
         }
         if (pl_card[c].r >= 0) {                       /* the satellite: where the value stands */
             uint32_t ang = (uint32_t)(0x6000 + (int32_t)pl_card[c].r * 0xC000 / 1000) & 0xFFFFu;   /* 135 + 270 r degrees */
@@ -248,7 +248,7 @@ static void play_bot(void)
         if (v[0]) {
             if (text_w(f, v) > 36) f = &AF_S;
             text_fit(b, sizeof b, v, f, 38);
-            pl_text_c(cx, cy, f, f == &AF_M, b, vc, pl_px(cx, cy));
+            pl_text_c(cx, cy, f, f == &AF_M, b, vc, bc);
         }
         text_fit(b, sizeof b, l, &AF_S, 58);
         pl_text_c(cx, 57, &AF_S, 0, b, pl_card[c].hot ? T_TEXT : ux_mix(T_BG, T_TEXT, 75), T_BG);
@@ -654,7 +654,7 @@ static void pl_row(uint32_t c, int32_t x0, int32_t x1, int32_t y)
         pl_poly(q, 4, pl_faint(14), 256);              /* (its track, a slanted bar) */
         q[2] = (int16_t)PL_Q(x0 + fx + 2); q[4] = (int16_t)PL_Q(x0 + fx - 2);
         pl_poly(q, 4, bc, 256);                         /* (the value, overprinted on it) */
-        pl_disc(PL_Q(x0 + fx - 5) + 8, PL_Q(y + 23), PL_Q(7), bc, 256, 3);
+        pl_disc(PL_Q(x0 + fx - 5) + 8, PL_Q(y + 23), PL_Q(7), bc, 256, 0);
     } else {
         int32_t tw = text_w(&AF_M, b) + 16;
         pl_pill(x1 - tw, y, tw, 19, bc, T_BG);

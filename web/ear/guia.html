@@ -45,7 +45,7 @@ section.c .tip{background:rgba(255,255,255,.14)}
 
   <nav>
     <a href="#que">Qué es</a><a href="#panel">El panel</a><a href="#motores">Motores</a><a href="#samples">Samples</a>
-    <a href="#usb">Samplear por USB</a><a href="#wav">Subir WAV</a><a href="#guardar">Guardar</a><a href="#gen">GEN</a>
+    <a href="#usb">Samplear por USB</a><a href="#wav">Subir WAV</a><a href="#chop">Loop a kit</a><a href="#guardar">Guardar</a><a href="#gen">GEN</a>
     <a href="#seq">Secuenciador</a><a href="#numeros">Capacidades</a><a href="#beta">Estado</a>
   </nav>
 
@@ -77,7 +77,7 @@ section.c .tip{background:rgba(255,255,255,.14)}
 
   <section id="motores">
     <h2>Los cuatro motores</h2>
-    <p>Cada motor tiene páginas EDIT. La <b>EDIT 4 es siempre REC</b>, en los cuatro.</p>
+    <p>Cada motor tiene páginas EDIT. Todos tienen una página <b>REC</b> (SRC, BARS, RATE, DO): en EDIT, girá <b class="k">SELECT</b> hasta verla.</p>
     <table>
       <tr><th>Motor</th><th>Qué hace</th><th>Páginas</th></tr>
       <tr><td><b>DRUM-S</b></td><td>Batería de samples: un kit de 8 sonidos en las teclas y en la grilla de batería.</td>
@@ -116,7 +116,7 @@ section.c .tip{background:rgba(255,255,255,.14)}
     <ol>
       <li>Conectá el FM-1 por USB. En la compu o el celu elegí el <b>FM-1 como salida de audio</b> y poné a sonar lo que quieras samplear.</li>
       <li>Para oírlo antes de grabar, usá una pista con <b>EXT</b> en THRU.</li>
-      <li>Con <b class="k">ALGORITHM</b> elegí la pista que va a recibir el sonido. Abrí <b class="k">EDIT</b> y con <b class="k">SELECT</b> andá a la página <b>REC</b> (la cuarta).</li>
+      <li>Con <b class="k">ALGORITHM</b> elegí la pista que va a recibir el sonido. Abrí <b class="k">EDIT</b> y girá <b class="k">SELECT</b> hasta la página <b>REC</b>, la que tiene SRC, BARS, RATE y DO.</li>
       <li>Elegí <b>a qué slot</b> va:
         <ul><li>SAMPLER y GRAIN graban en su <b>SLOT</b> (EDIT 1).</li><li>DRUM-S y EXT graban en su <b>TARGET</b> (EDIT 3).</li></ul></li>
       <li>En REC:
@@ -125,9 +125,9 @@ section.c .tip{background:rgba(255,255,255,.14)}
           <li><b>KNOB 2 BARS</b>: de 1 BEAT a 8 BAR.</li>
           <li><b>KNOB 3 RATE</b>: 44K, 22K u 11K, en 8B o 4B.</li>
         </ul></li>
-      <li><b>KNOB 4 DO → REC</b>. Si el secuenciador anda, arranca en el próximo compás ("REC AT NEXT BAR"). Si está parado, arranca ya.
+      <li><b>KNOB 4 DO → REC</b> y apretá <b class="k">OCT+</b>. La perilla sólo elige, OCT+ lo hace. Si el secuenciador anda, arranca en el próximo compás ("REC AT NEXT BAR"). Si está parado, arranca ya.
       Al terminar dice <b>REC DONE</b> y el slot ya suena con lo grabado.</li>
-      <li>¿Te gustó? Pará el secuenciador y poné <b>DO → SAVE</b> para que quede al apagar (ver <a href="#guardar">Guardar</a>).</li>
+      <li>¿Te gustó? Pará el secuenciador, poné <b>DO → SAVE</b> y apretá OCT+ para que quede al apagar (ver <a href="#chop">Loop a kit</a><a href="#guardar">Guardar</a>).</li>
     </ol>
     <div class="tip">Si dice <b>CUT SHORT: TRY 4B OR 11K</b>, lo pedido no entra en la memoria de grabación y se cortó: probá 4B o menos kHz.
     Si dice <b>NO ROOM: SAVE OR RESET</b>, la memoria está llena: guardá o liberá un slot.</div>
@@ -149,13 +149,28 @@ section.c .tip{background:rgba(255,255,255,.14)}
     slots: subí, guardá, subí más, guardá.</div>
   </section>
 
+  <section id="chop" class="p">
+    <h2>Un loop hecho kit (CHOP)</h2>
+    <p>Grabás o subís un break y EAR lo corta en sus golpes: cada golpe queda en un slot, listo para tocarlo en otro orden.</p>
+    <ol>
+      <li>Poné el loop en un slot: grabalo, subilo o usá el LOOP de fábrica (slot 15).</li>
+      <li>En una pista de <b>DRUM-S</b>, EDIT: <b>TARGET</b> (página KIT 2) en ese slot. En SAMPLER o GRAIN, su <b>SLOT</b>.</li>
+      <li>En la página REC: <b>DO → CHOP</b> y <b class="k">OCT+</b>.</li>
+      <li>EAR encuentra hasta 8 golpes y los pone en el <b>otro kit</b>: si el loop está en 9–16, van a 1–8; si está en 1–8, a 9–16.
+      Una pista DRUM-S pasa sola a ese KIT.</li>
+      <li>Tocá las teclas o armá un patrón en SEQ: cada carril es un golpe del break.</li>
+    </ol>
+    <div class="tip">Si el loop no tiene golpes marcados (una pared de ruido, un pad), lo corta en <b>8 partes iguales</b>, como la grilla de un sampler.
+    Los cortes van a la RAM como una grabación: <b>SAVE</b> los guarda.</div>
+  </section>
+
   <section id="guardar">
     <h2>Guardar y volver a fábrica</h2>
     <ul>
       <li>Lo grabado o subido vive primero en la <b>RAM</b> (50 KB). Suena enseguida, pero <b>se pierde al apagar</b>.</li>
-      <li><b>DO → SAVE</b> (en REC) o <b>Guardar en el equipo</b> (en el editor) lo pasa a la <b>flash</b> (188 KB). Hay que tener el
+      <li><b>DO → SAVE</b> + OCT+ (en REC) o <b>Guardar en el equipo</b> (en el editor) lo pasa a la <b>flash</b> (188 KB). Hay que tener el
       secuenciador parado, porque escribir la flash silencia el audio un instante. Después la RAM queda libre para grabar más.</li>
-      <li><b>DO → RESET</b> devuelve el slot a su sonido de fábrica. Si ya estaba guardado, hacé SAVE después para que el cambio quede.</li>
+      <li><b>DO → RESET</b> + OCT+ devuelve el slot a su sonido de fábrica. Si ya estaba guardado, hacé SAVE después para que el cambio quede.</li>
       <li>Un corte de luz mientras guarda deja el banco vacío, nunca roto. Se vuelve a los sonidos de fábrica.</li>
     </ul>
   </section>

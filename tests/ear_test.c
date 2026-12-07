@@ -932,6 +932,102 @@ static double b3_centroid(const double *a, double from, double to)
 }
 
 /* (JIANT EAR) the reverb, ROOM alone: a hit sent to it rings on after it (an old project's SPRING / CLOUD: ROOM too) */
+/* CHOP: a break of hits in a slot, cut into the other kit */
+static uint32_t chop_break(uint32_t k, const uint16_t *blk, const int32_t *amp, uint32_t n, uint32_t nfr, int32_t dec)
+{
+    smp_t *s = &smp[k];
+    uint32_t i, f, h = 0;
+    uint8_t *d = smp_arena + smp_top;
+    uint32_t r = 12345u;
+    for (f = 0; f < nfr; f++) {
+        int32_t x = 0;
+        for (i = 0; i < n; i++)
+            if (f >= blk[i] * 32u) {
+                int32_t a = amp[i] - (int32_t)(f - blk[i] * 32u) * dec;   /* (a burst, its level falling) */
+                r = r * 1103515245u + 12345u;
+                if (a > 0) x += (int32_t)((r >> 16) % 2001u - 1000u) * a / 1000;
+            }
+        if (x > 32000) x = 32000;
+        if (x < -32000) x = -32000;
+        d[f] = ulaw_enc(x);
+    }
+    s->d = d; s->fr = (uint16_t)nfr; s->sh = 1; s->fmt = SMP_ULAW; s->root = 60; s->user = 1; s->saved = 0;
+    str_cpy(s->nm, "BRK", sizeof s->nm);
+    smp_top += nfr;
+    return h;
+}
+static void test_chop(void)
+{
+    static const uint16_t B6[6] = {0, 88, 176, 264, 352, 412};
+    static const int32_t A6[6] = {24000, 16000, 20000, 9000, 22000, 14000};
+    static const uint16_t B12[12] = {0, 40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440};
+    static const int32_t A12[12] = {24000, 6000, 20000, 5000, 22000, 7000, 21000, 6500, 23000, 5500, 19000, 26000};
+    uint32_t d0, i, ok = 1;
+    int32_t n;
+    tracks_init();
+    memset(nor, 0xFF, sizeof nor);
+    smp_init();
+    song.g[G_EBANK] = 0;
+    smp_poll();
+    chop_break(14, B6, A6, 6, 480u * 32u, 12);
+    n = smp_chop(14, &d0);
+    check("chop: six hits in slot 15: six cuts, into 1..8", n == 6 && d0 == 0u);
+    for (i = 0; i < 6u; i++) {
+        uint32_t b1 = i < 5u ? B6[i + 1u] : 480u;
+        ok &= smp[i].user && smp_in_arena(&smp[i]) && smp[i].fr == (b1 - B6[i]) * 32u && smp[i].sh == 1u &&
+              smp[i].fmt == SMP_ULAW && !memcmp(smp[i].d, smp[14].d + B6[i] * 32u, smp[i].fr) && smp[i].nm[3] == (char)('1' + i);
+    }
+    check("chop: each cut from its hit to the next, the break's own bytes, named CUT1..", ok);
+    check("chop: slots 7, 8 as they were (the factory's)", !smp[6].user && !smp[7].user);
+    check("chop: the arena holds the break and its cuts", smp_top == 2u * 480u * 32u - 0u * 32u);
+    smp_init();
+    chop_break(14, B12, A12, 12, 480u * 32u, 40);
+    n = smp_chop(14, &d0);
+    for (ok = 1, i = 0; i < 8u; i++) ok &= smp[i].d && smp[i].user;
+    check("chop: twelve hits: the eight that jump the most, in order (the soft ones out)", n == 8 && ok &&
+          smp[1].fr == 80u * 32u && smp[2].fr == 40u * 32u && smp[3].fr == 40u * 32u && smp[7].fr == 40u * 32u);
+    /* the DO on a DRUM-S track: a break in its TARGET 3 (in 1..8): the cuts into 9..16, its KIT B */
+    smp_init();
+    trk[0].eng_req = ENGI_DRUM;
+    trk[0].p[P_E0] = 0;
+    chop_break(2, B6, A6, 6, 480u * 32u, 12);
+    trk[0].p[EAR_X[3]] = 2;
+    trk[0].p[EAR_X[EX_DO]] = DO_CHOP;
+    song.sel = 0;
+    smp_poll();
+    check("chop: DO turned to CHOP alone does nothing (OCT+ does it)", !smp[8].user);
+    ear_go = 1;
+    smp_poll();
+    check("chop: REC > DO > CHOP, OCT+, on DRUM-S: the cuts into 9..16, its KIT B, DO kept",
+          smp[8].user && smp[13].user && !smp[14].user && trk[0].p[P_E0] == 1 && trk[0].p[EAR_X[EX_DO]] == DO_CHOP && !ear_go);
+    trk[0].p[EAR_X[EX_DO]] = DO_NONE;
+    smp_poll();
+    {
+        const smp_t *f = &smp[14];
+        uint32_t fr0;
+        smp_init();
+        fr0 = f->fr;
+        n = smp_chop(14, &d0);
+        if (getenv("CHOP_INFO")) {
+            uint32_t b;
+            for (b = 0; b < EAR_NBANK; b++) {
+                song.g[G_EBANK] = (int16_t)b; smp_poll(); smp_init(); smp_fbank = 0xFF; smp_bank_pick(b);
+                printf("bank %u LOOP %u frames: %d cuts:", b + 1u, smp[14].fr, smp_chop(14, &d0));
+                for (i = 0; i < 8u; i++) if (smp[i].user) printf(" %u", smp[i].fr);
+                printf("\n");
+            }
+            song.g[G_EBANK] = 0; smp_init(); smp_fbank = 0xFF; smp_bank_pick(0); n = smp_chop(14, &d0);
+        }
+        check("chop: the factory's LOOP (VIVO): its hits found, cut into 1..8", n >= 2 && d0 == 0u && smp[0].user &&
+              smp[0].fmt == f->fmt && fr0 == f->fr && !chop_even);
+        song.g[G_EBANK] = 1; smp_poll(); smp_init(); smp_fbank = 0xFF; smp_bank_pick(1);
+        n = smp_chop(14, &d0);
+        check("chop: DURO's LOOP, a wall of breakcore (no hit stands out): eight even cuts", n == 8 && chop_even &&
+              smp[0].fr == smp[1].fr && smp[7].user);
+        song.g[G_EBANK] = 0; smp_poll();
+    }
+    smp_init();
+}
 static void test_reverb(void)
 {
     static double dry[B3N], wet[B3N], old[B3N];
@@ -1043,6 +1139,7 @@ int main(int argc, char **argv)
     test_osc();
     test_reverb();
     test_ebank();
+    test_chop();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));
     printf("ear: %s\n", bad ? "FAILED" : "all ok");
