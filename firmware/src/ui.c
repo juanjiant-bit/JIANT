@@ -243,6 +243,11 @@ static void prefs_update(void)
 #define PREF_SIX (0x80u << 8)                  /* (JIANT 0.6.18) MENU > TRACKS 6: all six tracks play; clear (the
                                                 * default): 4, T5 and T6 asleep (voice.c trk_live) */
 enum { RP_CLICK, RP_LEVEL, RP_COUNTIN };
+/* MENU > AUDIO > SYNC OUT, SYNC PPQN, SYNC INVERT (sync_out.c): the byte STYLE left (engine 15, byte 29; retired, its
+ * values 0..2 only), saved with the settings: bit 7 INVERT OFF, SYNC OUT in bits 5..6, SYNC PPQN in bits 0..4 (0: 2, else
+ * PPQN + 2: 3..26; 1, 2 and 27..31, a STYLE kept, read as 2); 0 (older settings, a new unit) = OFF, 2 PPQN, INVERT ON
+ * (settings_persist.c) */
+#define ui_sync (favorites.factory[15][29])
 static uint32_t rp_get(uint32_t f)                     /* a field as the MENU steps it: 0..2 */
 {
     uint32_t v = (ui_rec_prefs >> (2u * f)) & 3u;
@@ -254,6 +259,7 @@ static void rp_apply(void)                             /* the settings into clic
     click_mode = (uint8_t)rp_get(RP_CLICK);
     click_lvl = (uint8_t)rp_get(RP_LEVEL);
     cin_bars = (uint8_t)rp_get(RP_COUNTIN);
+    syo_cfg = ui_sync;                                   /* (SYNC OUT: sync_out.c, the audio ISR reads it) */
     trk_live = (ui_rec_prefs & (PREF_SIX >> 8)) ? NTRK : 4u;
     sys_load = (uint8_t)(ui_load <= LOAD_ECO ? ui_load : LOAD_FULL);   /* (0.6.30) LOAD (voice.c) */
     trks_ui = trk_live == NTRK;                         /* (GLO > SYSTEM's TRACKS and LOAD show them) */
@@ -280,7 +286,7 @@ static void rp_put(uint32_t f, uint32_t v)
     rp_apply();
 }
 /* (favorites.factory[15][29]: MENU > STYLE until V10.7.18, 0 FLAT, 1 LINE, 2 the PIXEL of 1.0.1. Retired: FLAT is the
- * one style; settings_persist.c writes 0 there, which older firmware reads as FLAT. The byte is not reused) */
+ * one style. Since the SYNC settings it is theirs (ui_sync): a STYLE kept (1, 2) reads as 2 PPQN, OFF, INVERT ON) */
 /* (favorites.factory[15][20]: MENU > DISPLAY > SKIN from 0.8.9 to V10.7.22, 0 COLORS, 3 AIR. Retired (V10.7.23, the owner):
  * COLORS is the one skin; settings_persist.c writes 0 there, which older firmware reads as COLORS. The byte is not reused) */
 /* (0.9.7) MENU > DISPLAY > SCOPE (ui_lzedit.c graph_sound_lz): 1 ON, an engine's EDIT pages as before (the creature on the left,

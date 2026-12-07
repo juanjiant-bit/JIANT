@@ -9,7 +9,7 @@
  * value (MI_VALUES: the rows before them hold one). 1.0.5: in four tabs (MI_TAB). */
 enum { MI_COLOR, MI_SCOPE, MI_LARGE, MI_ANIM, MI_LEDS, MI_SCROFF, MI_SAVER, MI_HELP, MI_PRSCR, MI_LCD, MI_HOLD, MI_ACCEL, MI_LATCH, MI_BPMLOCK, MI_SCLLED, MI_MIDIOUT,
        MI_MIDIMAP, MI_LEARN, MI_VEL, MI_VELMIN, MI_AT, MI_VLEARN, MI_LOWCUT, MI_USB,
-       MI_CLICK, MI_CLKLVL, MI_COUNTIN, MI_TRACKS, MI_LOAD, MI_OCTBEND, MI_SERIAL, MI_RESTORE, MI_CPU, MI_CLOCK, MI_BT, MI_PANEL, MI_ABOUT, MI_COUNT };   /* (1.1: the
+       MI_CLICK, MI_CLKLVL, MI_COUNTIN, MI_SYNC, MI_PPQN, MI_SYNCINV, MI_TRACKS, MI_LOAD, MI_OCTBEND, MI_SERIAL, MI_RESTORE, MI_CPU, MI_CLOCK, MI_BT, MI_PANEL, MI_ABOUT, MI_COUNT };   /* (1.1: the
                                                                                              * metronome's rows in AUDIO; 1.2: RESTORE LAST in
                                                                                              * SYSTEM, SCALE LEDS in CONTROL; 0.9.9-stab: CPU
                                                                                              * CLOCK in SYSTEM; codex/coherence: INIT SYSTEM gone,
@@ -19,7 +19,7 @@ static const char MI_NAME[] =   /* (V10.8.69: packed, str_nth; was a table of po
     "COLOR\0" "SCOPE\0" "LARGE\0" "ANIM\0" "LEDS\0" "SCREEN OFF\0" "SAVER\0" "HELP\0" "PRESETS\0" "PANEL\0"
     "HOLD\0" "KNOB ACCEL\0" "FX LATCH\0" "BPM LOCK\0" "SCALE LEDS\0" "MIDI OUT\0" "MIDI MAP\0" "LEARN\0"
     "VELOCITY\0" "VEL MIN\0" "AFTERTOUCH\0" "VEL LEARN\0" "SPEAKER EQ\0" "USB LEVEL\0" "CLICK\0"
-    "CLICK LEVEL\0" "COUNT-IN\0" "TRACKS\0" "LOAD\0" "OCT BEND\0" "USB\0" "RESTORE LAST\0" "CPU CORES\0"
+    "CLICK LEVEL\0" "COUNT-IN\0" "SYNC OUT\0" "SYNC PPQN\0" "SYNC INVERT\0" "TRACKS\0" "LOAD\0" "OCT BEND\0" "USB\0" "RESTORE LAST\0" "CPU CORES\0"
     "CPU CLOCK\0" "BLUETOOTH\0" "CALIBRATION\0" "ABOUT";
 /* 1.0.5: the MENU's tabs (ui_menu.c: ALGORITHM steps between them, PRESETS among one tab's rows; the editor gets a
  * row's tab after its MENU_DESC reply). A tab's rows follow each other in MI order (tests/ui_test.c checks it); at
@@ -47,6 +47,7 @@ static const uint8_t MI_TAB[MI_COUNT] = {
                                                                              * (V10.6z6, vel.c) */
     MTAB_AUDIO, MTAB_AUDIO, MTAB_AUDIO, MTAB_AUDIO, MTAB_AUDIO,             /* SPEAKER EQ, USB LEVEL, CLICK, CLICK LEVEL,
                                                                              * COUNT-IN */
+    MTAB_AUDIO, MTAB_AUDIO, MTAB_AUDIO,                                     /* SYNC OUT, SYNC PPQN, SYNC INVERT (sync_out.c) */
     MTAB_AUDIO,                                                             /* TRACKS (JIANT 0.6.18) */
     MTAB_AUDIO,                                                             /* LOAD (JIANT 0.6.30; p1, as main 0.9.12: was
                                                                              * SYSTEM's, whose tile holds seven rows) */
@@ -112,6 +113,15 @@ static const char *const HOLD_N[4] = {"0.3 s", "0.4 s", "0.5 s", "0.6 s"};   /* 
 static const char *const CLICK_N[3] = {"OFF", "REC", "ON"};          /* REC: while a track is armed and playing */
 static const char *const CLKLVL_N[3] = {"LOW", "MID", "HIGH"};
 static const char *const COUNTIN_N[3] = {"OFF", "1 BAR", "2 BARS"};
+/* SYNC OUT (sync_out.c, ported from Skiff): the line out as it was (OFF), or the music in mono on one side and the sync's
+ * pulses on the other (a Pocket Operator's SY4: L SYNC), or the pulses on both sides and no music (STEREO: the music goes
+ * over USB); SYNC PPQN 1..24; SYNC INVERT ON (the default: the FM-1's headphone amp inverts, so a PO sees a rising edge)
+ * or OFF (the emulator's). ui.c ui_sync holds them: 0 = OFF, 2 PPQN, INVERT ON */
+static uint32_t sync_get(uint32_t row)                 /* (PPQN: syo_ppqn, as the audio ISR reads it; INVERT ON is 0) */
+{
+    uint32_t b = ui_sync;
+    return row == MI_SYNC ? b >> 5 & 3u : row == MI_PPQN ? syo_ppqn(b) - 1u : b >> 7;
+}
 /* 1.1.5: SCREEN OFF (ui.c scr_*: the screen dark after this long without panel input; NEVER the default since 1.1.5.1) */
 static const char *const SCROFF_N[5] = {"NEVER", "5 MIN", "15 MIN", "30 MIN", "60 MIN"};
 /* (JIANT 0.6.72) MIDI OUT over USB (ui.c midi_out_mode, seq.c MO_*): the keys; and the clock + START / STOP; and every
@@ -191,7 +201,7 @@ static const menu_flag_t *menu_flag(uint32_t row)
 static uint32_t menu_n(uint32_t row)
 {
     const vel_row_t *vr = vel_row(row);
-    return row == MI_COLOR ? NPALETTES : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD || row == MI_BT ? 3u :
+    return row == MI_COLOR ? NPALETTES : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD || row == MI_BT ? 3u : row == MI_SYNC ? 4u : row == MI_PPQN ? 24u :
            row == MI_HOLD || row == MI_MIDIOUT || row == MI_LEARN ? 4u : vr ? vr->n : row == MI_OCTBEND ? 8u : row == MI_MIDIMAP ? MLM_N : row == MI_USB ? 6u : row == MI_SERIAL ? 5u + FELUCCA_USB_HOST : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF ? NELEM(SCROFF_N) : 2u;
 }
 static uint32_t menu_get(uint32_t row)
@@ -214,6 +224,7 @@ static uint32_t menu_get(uint32_t row)
     case MI_HOLD: return settings_hold % 4u;
     case MI_SCROFF: return scr_get();
     case MI_CLICK: case MI_CLKLVL: case MI_COUNTIN: return rp_get(row - MI_CLICK);
+    case MI_SYNC: case MI_PPQN: case MI_SYNCINV: return sync_get(row);
     case MI_LOAD: return load_get();
     case MI_MIDIOUT: return midi_out_mode & 3u;
     case MI_OCTBEND: return (oct_xp ^ 2u) & 7u;
@@ -248,6 +259,14 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     case MI_CLICK: return CLICK_N[v % 3u];
     case MI_CLKLVL: return CLKLVL_N[v % 3u];
     case MI_COUNTIN: return COUNTIN_N[v % 3u];
+    case MI_SYNC: return (v & 3u) == 0u ? "OFF" : (v & 3u) == 1u ? "L SYNC" : (v & 3u) == 2u ? "R SYNC" : "STEREO";
+    case MI_PPQN: {                                    /* ("2") */
+        static char pq[4] SYO_RAM;                     /* (sync_out.c's section: a static among the merged ones moved the
+                                                        * sound's layout) */
+        fmt_int(pq, (int32_t)(v % 24u + 1u));
+        return pq;
+    }
+    case MI_SYNCINV: return v & 1u ? "OFF" : "ON";   /* (ON stored 0, as the flags') */
     case MI_LOAD: return N_LOAD[v % 3u];
     case MI_MIDIOUT: return str_nth(MIDIOUT_N, (unsigned)(v & 3u));
     case MI_OCTBEND: return str_nth(OCTBEND_N, (unsigned)(v & 7u));
@@ -316,6 +335,13 @@ static void menu_put(uint32_t row, uint32_t v)
     case MI_SCROFF: scr_put(v); break;                 /* (read every frame: ui.c scr_frame) */
     case MI_LEDS: settings_leds = LEDS_MENU[v]; break;
     case MI_CLICK: case MI_CLKLVL: case MI_COUNTIN: rp_put(row - MI_CLICK, v); break;   /* (at once: click.c, seq.c) */
+    case MI_SYNC: case MI_PPQN: case MI_SYNCINV: {     /* (the ISR reads it at its next block: rp_apply, sync_out.c) */
+        uint32_t pq = (row == MI_PPQN ? v % 24u : sync_get(MI_PPQN)) + 1u;
+        ui_sync = (uint8_t)((row == MI_SYNCINV ? v & 1u : sync_get(MI_SYNCINV)) << 7 |
+                            (row == MI_SYNC ? v & 3u : sync_get(MI_SYNC)) << 5 | (pq == 2u ? 0u : pq + 2u));
+        rp_apply();
+        break;
+    }
     case MI_LOAD: load_put(v % 3u); break;
     case MI_MIDIOUT: midi_out_mode = (uint8_t)(v & 3u); break;   /* (seq.c reads it every frame: ui_input) */         /* (at once: voice.c sys_load) */
     case MI_OCTBEND: oct_xp = (uint8_t)((v ^ 2u) & 7u); break;   /* (seq.c from the next frame: ui_input kx_frame) */
@@ -332,7 +358,7 @@ static uint32_t menu_step(uint32_t row, int32_t s)
 {
     const menu_flag_t *f = menu_flag(row);
     uint32_t v = menu_get(row), n = menu_n(row);
-    if (f && str_eq(f->name[0], "ON"))                 /* (ANIM, USB SERIAL, RESTORE LAST: ON is their value 0) */
+    if ((f && str_eq(f->name[0], "ON")) || row == MI_SYNCINV)   /* (ANIM, USB SERIAL, RESTORE LAST, SYNC INVERT: ON is value 0) */
         s = -s;
     if (s > 0)
         return v + 1u < n ? v + 1u : row == MI_COLOR ? 0u : v;

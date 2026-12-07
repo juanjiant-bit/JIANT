@@ -2767,13 +2767,13 @@ static int test_menu_tabs(void)
                                                          * twelve 10 apart) */   /* (0.8.5 the lens: TAB's rows in the panel;
                                                          * 0.8.9 seven: 17 apart; 0.9.7 eight: 15) */
         for (i = f; i < f + n; i++)                     /* .. ROW's chips, every value */
-            ok &= i >= MI_VALUES || 16 + (int32_t)((menu_n(i) + 2u) / 3u) * 20 <= LZ_GRAPH_H;
+            ok &= i >= MI_VALUES || 16 + (int32_t)(((menu_n(i) < 18u ? menu_n(i) : 18u) + 2u) / 3u) * 20 <= LZ_GRAPH_H;   /* (SYNC PPQN's 24: 18 chips) */
     }
     for (i = 0; i < MI_COUNT; i++) ok &= MI_TAB[i] < MTAB_COUNT;
     ui_prefs = 0;
-    bad += check("MENU tabs: DISPLAY CONTROL AUDIO SYSTEM (7 12 8 7 rows: V10.7.60 HELP; STYLE retired; codex/coherence INIT SYSTEM gone; 0.8.9 SKIN, retired V10.7.23; 0.9.7 SCOPE, 0.9.9-stab CPU CLOCK, p1 CPU CORES, MIDI MAP, LEARN, LOAD in AUDIO; V10.12 BLUETOOTH; V10.6z4 OCT BEND in AUDIO; V10.6z6 VELOCITY VEL MIN AFTERTOUCH VEL LEARN in CONTROL), each in a run, their rows and values fit the lens's panel",
+    bad += check("MENU tabs: DISPLAY CONTROL AUDIO SYSTEM (7 12 11 7 rows: SYNC OUT, SYNC PPQN, SYNC INVERT; V10.7.60 HELP; STYLE retired; codex/coherence INIT SYSTEM gone; 0.8.9 SKIN, retired V10.7.23; 0.9.7 SCOPE, 0.9.9-stab CPU CLOCK, p1 CPU CORES, MIDI MAP, LEARN, LOAD in AUDIO; V10.12 BLUETOOTH; V10.6z4 OCT BEND in AUDIO; V10.6z6 VELOCITY VEL MIN AFTERTOUCH VEL LEARN in CONTROL), each in a run, their rows and values fit the lens's panel",
                  ok && MTAB_COUNT == 4u && str_eq(MTAB_NAME[0], "DISPLAY") && mtab_rows(MTAB_DISPLAY) == 10u &&   /* (V10.7.81: PRESETS; V10.8.56: SAVER; V10.8.63: PANEL) */
-                 mtab_rows(MTAB_CONTROL) == 12u && mtab_rows(MTAB_AUDIO) == 8u && mtab_rows(MTAB_SYSTEM) == 7u);   /* (0.6.58: INIT SYSTEM;
+                 mtab_rows(MTAB_CONTROL) == 12u && mtab_rows(MTAB_AUDIO) == 11u && mtab_rows(MTAB_SYSTEM) == 7u);   /* (0.6.58: INIT SYSTEM;
                                                                          * 0.6.72: MIDI OUT in CONTROL; 0.9.9-stab: CPU CLOCK in SYSTEM) */
 
     ui_power_on();
@@ -2942,9 +2942,9 @@ static int test_menu_tabs(void)
     hold(B_HOME);
     frame();
     ok = ui.menu == 1 && ui.mlv == 1u && lz_on() && lz_fam() == LZ_MENU && lz_tabs() == 4u && lz_tab_lit(0) &&
-         lz_crumb_is("MENU \xB7 DISPLAY \xB7 COLOR") && lz_count_is("1/37");
+         lz_crumb_is("MENU \xB7 DISPLAY \xB7 COLOR") && lz_count_is("1/40");
     turn(EN_SELECT, 1); frame();
-    ok &= ui.mlv == 1u && lz_tab_lit(0) && lz_crumb_is("MENU \xB7 DISPLAY \xB7 SCOPE") && lz_count_is("2/37");
+    ok &= ui.mlv == 1u && lz_tab_lit(0) && lz_crumb_is("MENU \xB7 DISPLAY \xB7 SCOPE") && lz_count_is("2/40");
     turn(EN_ALGO, 1); frame();
     ok &= menu_tab() == MTAB_CONTROL && lz_tab_lit(1) && lz_crumb_is("MENU \xB7 CONTROL \xB7 HOLD");
     turn(EN_SELECT, 2); frame();
@@ -2953,7 +2953,7 @@ static int test_menu_tabs(void)
     ok &= (fx_latch & 1u) != 0u;
     turn(EN_K3, -1); frame();
     menu_close();
-    bad += check("0.9.2 MENU: four tabs (the row's lit), MENU . TAB . ROW and n/33 (STYLE retired; codex/coherence: INIT SYSTEM gone; 0.9.7: SCOPE; 0.9.9-stab: CPU CLOCK; p1: CPU CORES, MIDI MAP, LEARN; V10.12: BLUETOOTH; V10.6z4: OCT BEND; V10.6z6: the keys' four; V10.7.23: SKIN retired); ALGORITHM the tab, any knob the value", ok && MI_COUNT == 37u);   /* (V10.7.81: PRESETS; V10.8.56: SAVER; V10.8.63: PANEL) */
+    bad += check("0.9.2 MENU: four tabs (the row's lit), MENU . TAB . ROW and n/40 (STYLE retired; codex/coherence: INIT SYSTEM gone; 0.9.7: SCOPE; 0.9.9-stab: CPU CLOCK; p1: CPU CORES, MIDI MAP, LEARN; V10.12: BLUETOOTH; V10.6z4: OCT BEND; V10.6z6: the keys' four; V10.7.23: SKIN retired); ALGORITHM the tab, any knob the value", ok && MI_COUNT == 40u);   /* (SYNC OUT, SYNC PPQN, SYNC INVERT) */   /* (V10.7.81: PRESETS; V10.8.56: SAVER; V10.8.63: PANEL) */
     {   /* (V10.7.81, the owner) MENU > DISPLAY > PRESETS: SCROLL (the default) loads the next sound; MENU opens the
          * PRESETS list first (the sound kept), then scrolls it */
         uint32_t p0;
@@ -10617,7 +10617,7 @@ static int test_click_menu(void)
     turn(EN_SELECT, 1); ok &= ui.menu_sel == MI_COUNTIN;
     turn(EN_K4, 1); ok &= cin_bars == 1u;
     turn(EN_K4, 1); ok &= cin_bars == 2u;
-    turn(EN_SELECT, 1); ok &= ui.menu_sel == MI_TRACKS;
+    turn(EN_SELECT, 4); ok &= ui.menu_sel == MI_TRACKS;   /* (past SYNC OUT, SYNC PPQN, SYNC INVERT: sync_out.c) */
     turn(EN_K1, -1); frame(); ok &= trk_live == 4u && !(ui_rec_prefs & 0x80u);   /* (0.6.18) TRACKS 4 */
     turn(EN_K1, 1); frame(); ok &= trk_live == NTRK && (ui_rec_prefs & 0x80u);   /* 6 */
     turn(EN_SELECT, 1); ok &= ui.menu_sel == MI_LOAD;     /* (p1: LOAD in AUDIO, as main 0.9.12) */
@@ -10627,6 +10627,33 @@ static int test_click_menu(void)
     press(B_HOME);
     ok &= !ui.menu;
     bad += check("0.9.2 MENU > AUDIO: SELECT (was PRESETS) to CLICK, CLICK LEVEL, COUNT-IN, TRACKS; knobs / OCT step them, applied at once", ok);
+    {   /* SYNC OUT, SYNC PPQN, SYNC INVERT (sync_out.c): the rows, their byte (favorites.factory[15][29]), the editor's ids */
+        uint8_t was = ui_sync;
+        uint32_t k;
+        ui_sync = 0; rp_apply();
+        ok = menu_get(MI_SYNC) == 0u && menu_get(MI_PPQN) == 1u && menu_get(MI_SYNCINV) == 0u &&   /* OFF, 2 PPQN, INVERT ON */
+             menu_n(MI_SYNC) == 4u && menu_n(MI_PPQN) == 24u && menu_n(MI_SYNCINV) == 2u &&
+             str_eq(str_nth(MI_NAME, MI_SYNC), "SYNC OUT") && str_eq(str_nth(MI_NAME, MI_PPQN), "SYNC PPQN") &&
+             str_eq(str_nth(MI_NAME, MI_SYNCINV), "SYNC INVERT") && MI_TAB[MI_SYNC] == MTAB_AUDIO && MI_TAB[MI_PPQN] == MTAB_AUDIO &&
+             MI_TAB[MI_SYNCINV] == MTAB_AUDIO && str_eq(menu_vname(MI_SYNC, 0), "OFF") && str_eq(menu_vname(MI_SYNC, 1), "L SYNC") &&
+             str_eq(menu_vname(MI_SYNC, 2), "R SYNC") && str_eq(menu_vname(MI_SYNC, 3), "STEREO") &&
+             str_eq(menu_vname(MI_PPQN, 0), "1") && str_eq(menu_vname(MI_PPQN, 1), "2") && str_eq(menu_vname(MI_PPQN, 23), "24") &&
+             str_eq(menu_vname(MI_SYNCINV, 0), "ON") && str_eq(menu_vname(MI_SYNCINV, 1), "OFF");
+        menu_put(MI_SYNC, menu_step(MI_SYNC, 1)); ok &= menu_get(MI_SYNC) == 1u && ui_sync == (1u << 5) && syo_cfg == ui_sync;   /* (2 PPQN stored as 0) */
+        menu_put(MI_SYNC, menu_step(MI_SYNC, 1)); menu_put(MI_SYNC, menu_step(MI_SYNC, 1));
+        ok &= menu_get(MI_SYNC) == 3u && (ui_sync >> 5 & 3u) == 3u;                                   /* STEREO */
+        menu_put(MI_SYNC, menu_step(MI_SYNC, 1)); ok &= menu_get(MI_SYNC) == 3u;     /* (stops at the end) */
+        menu_put(MI_PPQN, 23u); ok &= (ui_sync & 31u) == 26u && menu_get(MI_PPQN) == 23u && menu_get(MI_SYNC) == 3u;
+        menu_put(MI_PPQN, 0u); ok &= (ui_sync & 31u) == 3u && menu_get(MI_PPQN) == 0u;
+        menu_put(MI_PPQN, 1u); ok &= (ui_sync & 31u) == 0u && menu_get(MI_PPQN) == 1u;   /* (2 PPQN: stored 0) */
+        menu_put(MI_SYNCINV, menu_step(MI_SYNCINV, -1)); ok &= menu_get(MI_SYNCINV) == 1u && (ui_sync >> 7) == 1u && menu_get(MI_SYNC) == 3u;   /* (down: OFF) */
+        menu_put(MI_SYNCINV, menu_step(MI_SYNCINV, 1)); ok &= menu_get(MI_SYNCINV) == 0u && !(ui_sync >> 7);                                  /* (up: ON) */
+        for (k = 0; k < 24u; k++) { menu_put(MI_PPQN, k); ok &= menu_get(MI_PPQN) == k; }
+        ui_sync = 0; rp_apply();
+        ok &= syo_cfg == 0u && menu_get(MI_SYNC) == 0u;
+        bad += check("MENU > AUDIO > SYNC OUT, SYNC PPQN, SYNC INVERT (a knob right is ON): one byte, each keeps the others; 0 = OFF, 2 PPQN, INVERT ON", ok);
+        ui_sync = was; rp_apply();
+    }
     {   /* (0.6.18) TRACKS 4 LOW: T5 takes no note and sounds nothing (its voices off); TRACKS 6: it plays again */
         uint32_t k, on = 0, sel = song.sel;
         ui_rec_prefs &= (uint8_t)~0x80u; frame();
@@ -12090,22 +12117,26 @@ static int test_style(void)
         uint32_t v;
         settings_export(&p);
         ok = sizeof p.favorites.factory[15] == 32u && p.magic == PERSIST_MAGIC;
-        for (v = 0; v < 256u; v++) {                    /* 1: a saved LINE; 2: PIXEL; anything: FLAT, written 0 */
+        for (v = 0; v < 256u; v++) {                    /* 1: a saved LINE; 2: PIXEL; anything: FLAT, written 0 (since SYNC OUT the
+                                                         * byte is ui_sync's: a STYLE kept (1, 2) or a PPQN past 26 reads as 2
+                                                         * PPQN, SYNC OUT and INVERT keep their bits) */
             p.favorites.factory[15][29] = (uint8_t)v;
-            ok &= settings_import(&p, (int)sizeof p) == 1 && p.favorites.factory[15][29] == 0u;
+            ok &= settings_import(&p, (int)sizeof p) == 1 &&
+                  p.favorites.factory[15][29] == ((v & 31u) == 1u || (v & 31u) == 2u || (v & 31u) > 26u ? v & 0xE0u : v);
             q = p;
             ok &= settings_import(&q, (int)sizeof q) == 1 && !memcmp(&p, &q, sizeof p);   /* (idempotent) */
             if (v < 3u) {
                 ui.force = 1; frame();
-                rule = (card_y() + card_h() + graph_y()) / 2u * 240u + 120u;
+                rule = (card_y() + card_h() + graph_y()) / 2u * 240u + 2u;   /* (the screen's edge: the middle is where the beings wander, and where one
+                                                         * stands depends on how many frames the tests before ran) */
                 ok &= ux.surf != ux.bg && host_screen[rule] == swap16(T_BG) &&            /* (FLAT: SURF, no rule in the gap) */
                       lg_px(CARD_X(0) + 2, (int32_t)(card_y() + card_h() / 2u)) == T_BG;   /* (.. the cards: V10.7.23
                                                          * outlined, no fill) */
             }
         }
         settings_export(&p);
-        ok &= p.favorites.factory[15][29] == 0u;
-        bad += check("  a saved LINE (or PIXEL, or any byte) loads as FLAT; the byte written 0, the record as before (idempotent)", ok);
+        ok &= p.favorites.factory[15][29] == 0xE0u;                 /* (255: PPQN 31 the default, SYNC OUT STEREO, INVERT OFF kept) */
+        bad += check("  a saved LINE (or PIXEL) loads as FLAT and 2 PPQN, the byte written 0, SYNC OUT and INVERT kept, a PPQN past 26 the default (idempotent)", ok);
     }
     ui_power_on(); frame();
     return bad;

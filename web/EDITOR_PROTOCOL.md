@@ -1168,6 +1168,12 @@ V10.6z6 (protocol 1.2) appends index 27..30, the keys' velocity and pressure (CO
 calibration's seeds back, then it learns as ON). A synth track's recording of the keys' pressure joins the
 expression keys' in id 90: 127 − (gates | pressure 0..7 << 2), 96..127 (pressure p plays as p × 18).
 
+SYNC OUT, SYNC PPQN and SYNC INVERT (AUDIO) are appended as ids 35, 36 and 37: an analog sync on the line out for gear
+that follows pulses (a Pocket Operator in SY4). 35 SYNC OUT: 0 OFF (the default, the line out as always), 1 "L SYNC"
+(pulses left, the music in mono right), 2 "R SYNC", 3 "STEREO" (the pulses on both sides and no music: the music goes
+over USB audio); 36 SYNC PPQN: 0..23 = "1".."24" pulses a quarter note (default 1, "2");
+37 SYNC INVERT: 0 ON (the default), 1 OFF. Applied at once.
+
 The device's AUDIO tab shows SPEAKER EQ, USB LEVEL, CLICK, CLICK LEVEL, COUNT-IN (index 9, 10, 12, 13, 14).
 CLICK: the metronome while the transport runs: OFF, REC (while a track is armed), ON (always); CLICK LEVEL its
 level; COUNT-IN: PLAY from stop with a track armed counts in that many bars first (internal clock only). The click

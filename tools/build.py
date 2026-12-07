@@ -196,7 +196,10 @@ HOT_FNS = ("mix_block", "mix_part_m0", "fx_run0", "perf_begin", "perf_pre", "per
            "rev_reso", "cho_admit", "dist_shape", "dist_sclip", "dist_amp",   # (V10.8.72: dist_sclip, the shaper's one soft clip)
            "track_dist",   # (V10.8.36: one copy, with its NOISE; was inlined twice. pk_step and perf_kpress, V10.7.65's, back
                            # in the flash for its room: both are called through a pointer, a key or a beat at a time)   # (V10.7.65: the punch-in keys, packed)
-           "dac_block")    # (V10.8.87) the click and the DAC's 24-bit words, the master's Q17 in them (fx.c)
+           "dac_block",    # (V10.8.87) the click and the DAC's 24-bit words, the master's Q17 in them (fx.c)
+           "syo_tick", "syo_render")   # (MENU > AUDIO > SYNC OUT, sync_out.c) the sync's pulse in the sequencer's block and on the
+                                       # DAC's words: called from RAM code, so out of reach of a flash function after the tables
+                                       # (not in the pinned layout), and their 274 B of flash the sound's layout would not have
 
 
 # (V10.8.60, technique from JIANT BYTE byte-cpu-light) more of the sound's per-block code in RAM, in the room the USB

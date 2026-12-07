@@ -2022,6 +2022,8 @@ static uint32_t kb_drum_keys(void)
 /* (V10.6v) RAMP: ramp_t, rmp[] (mod.c, V10.8.78: its source RAMP reads them) */
 #define RAMP_ONE (1u << 24)
 #define RAMP_BACK 1024u                             /* (~23 ms: the knob's value back without a click) */
+#include "sync_out.c"                                /* MENU > AUDIO > SYNC OUT: mono and an analog sync on the
+                                                      * line out (audio.c), on the sequencer's grid */
 /* -------------------------------------------------------- sequencer --- */
 static void fg_reset(void);                         /* (fugue.c) */
 static void gl_reset(void);                         /* (seq2f: the global lane) */
@@ -3834,8 +3836,10 @@ static void events_block(uint32_t n)
             dxo_tick(&trk[i], clock_mode ? seq_n : n);
     if (cin_flush)
         cin_record();
-    if (song.playing)
+    if (song.playing) {
         click_tick(seq_n);
+        syo_tick(seq_n, n);                           /* (SYNC OUT) the analog sync's pulse (sync_out.c) */
+    }
     for (i = 0; i < NPART; i++)
         arp_step(&trk[i], clock_mode || song.playing ? seq_n : n, clock_mode && song.playing ? seq_n : n);   /* (V10.8.45: playing, the sequencer's time: its grid kept) */
     beat_pos += clock_mode ? seq_n : n;               /* the beat the ARP LED flashes on (ui_leds) */

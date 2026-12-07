@@ -966,6 +966,26 @@ static int menu_protocol(void)
     n = menu_desc(127, &it);
     bad += check("MENU_DESC: no CALIBRATION / ABOUT; an index past the list answers index, 127 (no item)",
                  ok && n == 2u && it.index == 127 && it.id == 127);
+    {   /* SYNC OUT, SYNC PPQN, SYNC INVERT (sync_out.c): appended, ids 35..37, rows of AUDIO */
+        static const char *const NM[3] = {"SYNC OUT", "SYNC PPQN", "SYNC INVERT"};
+        uint32_t q, idx, seen = 0;
+        ok = 1;
+        for (idx = 0; idx < 60u; idx++) {
+            if (!menu_desc(idx, &it) || it.id == 127u) break;
+            for (q = 0; q < 3u; q++)
+                if (it.id == 35u + q) {
+                    ok &= !strcmp(it.name, NM[q]) && it.value == (q == 1u ? 1 : 0) && it.max == (q == 0u ? 3 : q == 1u ? 23 : 1);
+                    if (q != 1u) ok &= it.tab == 2u;
+                    seen |= 1u << q;
+                }
+        }
+        ok &= seen == 7u && idx >= 3u;
+        ok &= menu_set(35, 3) == 3 && ed_rv(host_wire + 7) == 3 && (ui_sync >> 5 & 3u) == 3u;   /* STEREO */
+        ok &= menu_set(36, 99) == 3 && ed_rv(host_wire + 7) == 23 && (ui_sync & 31u) == 26u;     /* (clamped: 24 PPQN) */
+        ok &= menu_set(37, 1) == 3 && (ui_sync >> 7) == 1u;
+        ok &= menu_set(35, 0) == 3 && menu_set(36, 1) == 3 && menu_set(37, 0) == 3 && ui_sync == 0u;
+        bad += check("MENU_DESC / MENU_SET: SYNC OUT, SYNC PPQN, SYNC INVERT (ids 35..37, AUDIO), clamped, kept in one byte", ok);
+    }
     {
         uint8_t a[3] = {0, 0, 0};
         ok = request(ED_MENU_DESC, a, 0) == 0 && request(ED_MENU_DESC, a, 2) == 0 && request(ED_MENU_SET, a, 2) == 0 &&

@@ -983,6 +983,7 @@ static void seq_note_off(track_t *t, uint32_t note);
  * this, which does the click and the words and leaves that loop nothing to do (n = 0). In RAM (tools/build.py
  * HOT_FNS); three fm1_pad2 (6 B, three cycles a block): fm1_alnk0_irq the size tools/audio_layout.txt pins (its
  * loop gone, a call for it) */
+static void syo_render(int32_t *out, uint32_t n);      /* (sync_out.c, seq.c: MENU > AUDIO > SYNC OUT) */
 static __attribute__((noinline)) void dac_block(int32_t *out, uint32_t n)
 {
     uint32_t i;
@@ -991,6 +992,8 @@ static __attribute__((noinline)) void dac_block(int32_t *out, uint32_t n)
         out[2u * i] = out[2u * i] * (1 << 7) + dac_l[i];   /* (audio.c OUT_SHIFT) */
         out[2u * i + 1u] = out[2u * i + 1u] * (1 << 7) + dac_r[i];
     }
+    syo_render(out, n);                                 /* MENU > AUDIO > SYNC OUT: mono + sync pulses on the DAC's words, last
+                                                         * (the USB audio was tapped before; OFF: it returns at once) */
 }
 #define click_render(o, n) (fm1_pad2(), fm1_pad2(), fm1_pad2(), dac_block(o, n), (n) = 0u)
 
