@@ -6,6 +6,7 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
+| V10.8.83 … V10.8.96 | 2026-12-05 … 12-06 | Beta (vista previa privada) |
 | **V10.8.82** | 2026-12-04 | **Pública** |
 | **V10.8.81** | 2026-12-04 | **Pública** (ahora clásica) |
 | V10.8.80 | 2026-12-04 | Beta |
@@ -51,13 +52,78 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 | **V10.6z2** | 2026-11-07 | **Pública** |
 | **V10.6c** | 2026-11-03 | **Pública** (la última pública antes de este ciclo) |
 
-Si venís de la **V10.8.76**, leé hasta la V10.8.77. Si venís de la **V10.8.48**, la V10.8.72 de abajo resume todo lo nuevo. Si venís de la **V10.6c**, leé todo hasta la V10.6c. Si venís de la **V10.6z2**, leé hasta la V10.6z3.
+Las V10.8.83 a V10.8.96 son betas (una vista previa privada: el emulador del sitio corre la V10.8.96); el firmware público sigue siendo la **V10.8.82**. Si venís de la **V10.8.76**, leé hasta la V10.8.77. Si venís de la **V10.8.48**, la V10.8.72 de abajo resume todo lo nuevo. Si venís de la **V10.6c**, leé todo hasta la V10.6c. Si venís de la **V10.6z2**, leé hasta la V10.6z3.
 Antes de instalar, revisá los apartados **Compatibilidad**.
 
 > **Sobre los números de versión.** Antes de la V10.6c las versiones iban V10.1, V10.2 … V10.61. Con la V10.6c arrancó
 > otra numeración: V10.6c, V10.6d … V10.6z, V10.6z2 … V10.6z10, después V10.7, V10.7.1 … V10.7.5. La **V10.6** y la
 > **V10.7** del 31 de octubre de 2026 son versiones mucho más viejas con el mismo nombre. Están en "Versiones anteriores",
 > al final.
+
+---
+
+## V10.8.82 — Una segunda parte de código en la flash: lugar para lo que viene (2026-12-04)
+
+**Compatibilidad**
+- Esta versión agrega una **segunda parte de código** en la flash (como JIANT BYTE): el instalador web la escribe junto con la app, así que instalá con el **instalador web de JIANT** (otras herramientas escriben solo el firmware principal). Si falta o está dañada, la pantalla dice **FLASH PART MISSING** al prender y en GEN; GEN y los comandos del editor web quedan apagados (el editor sigue respondiendo su INFO, el backup completo y la biblioteca de proyectos). Reinstalá con el instalador para arreglarlo.
+- Volver a la V10.8.81 no necesita nada especial. Los proyectos, los presets y el sonido son los de la V10.8.81.
+
+- Los comandos del editor web y los generadores de GEN salen de la app y pasan a esa parte: quedan unos **32 KB libres** en la app para lo que viene.
+- El sonido es idéntico al de la V10.8.81, bit por bit.
+- El instalador revisa la segunda parte del paquete antes de borrar nada, y no escribe nada más allá (las tomas de JAM y el resto de la flash quedan intactos).
+
+---
+
+## V10.8.81 — El REVERB ROOM nuevo (2026-12-04)
+
+Incluye la beta V10.8.80.
+
+**Compatibilidad**
+- **ROOM** es una reverb nueva: los proyectos con ROOM, SHIMMER o CLOUD suenan distinto (más grande, difuso y abierto). En ROOM, la perilla **MOD** de REVERB 2 ahora es **DIFF**, y WIDE abre más el estéreo.
+- Con ROOM encendido usa un poco más de CPU que el ROOM simple de antes (cerca de un 1,4 %), lo mismo que antes con MOD o WIDE.
+- Los proyectos con DRONE CLAY guardados en la V10.8.21 a la V10.8.26 (su primer formato) abren con CLAY apagado (V10.8.80, para hacerle lugar a las barras del EQ).
+
+- **REVERB › ROOM** rehecho: una red de cuatro líneas sobre toda la memoria de la reverb (**SIZE** ahora también agranda la sala), dos difusores a la entrada, tomas desde el medio de las líneas, siempre en estéreo (**WIDE** todavía más ancho), las líneas movidas por un ruido suavizado en vez de un seno (sin período, una cola más difusa). Los graves del envío por debajo de unos 55 Hz se cortan, y el nivel de una pista a través de ella es el de antes con WIDE en 0 (las mezclas de GEN siguen por debajo de −1 dBFS).
+- **DIFF** (KNOB 1 de REVERB 2 en ROOM; MOD en los otros tipos): la difusión de la cola: en 0 se oye el movimiento, más arriba se vuelve más profunda y pareja.
+- **SHIMMER** y **CLOUD** usan el ROOM nuevo.
+- (V10.8.80) **FX › EQ** vuelve a mostrar sus cuatro bandas, como barras (LOW 60, LO MID 250, HI MID 2K, HIGH 8K, −12 … +12 dB), bajo el título **EQ 60 · 250 · 2K · 8K**.
+- (V10.8.80) La página del emulador le da a JIANT Studio sus stems (8 canales) y su MIDI: la entrada **JIANT emulator · stems** de RECORD en Studio graba mientras suena un tema o una pieza de GEN en el emulador.
+
+## V10.8.80 — Las barras de FX › EQ (2026-12-04, beta)
+
+- FX › EQ vuelve a dibujar sus cuatro bandas como barras (60 · 250 · 2K · 8K). Los proyectos con DRONE CLAY de la V10.8.21–V10.8.26 abren con CLAY apagado.
+
+---
+
+## V10.8.79 — Las teclas de DRONE CLAY tocan notas y graban los golpes del MOD (2026-12-04)
+
+**Compatibilidad**
+- Con DRONE CLAY, las teclas ya no disparan los bancos de gestos (OCT− / OCT+) ni eligen el grado del drone (C#5–G5): tocan su nota y golpean el MOD elegido. **OCT− / OCT+** vuelven a ser la octava.
+- La línea grabada de un MOD se guarda con el proyecto; un firmware anterior a la V10.8.79 abre el proyecto sin las líneas (cada MOD toca su EUCLID).
+
+- Con **CLAY ON** y sus teclas activas (**RUN SONG** o **FREE**; los valores **NOKEY** dejan las teclas tranquilas), cada tecla **toca su nota** como en cualquier pista (REC la graba en los pasos) y **golpea el MOD** elegido en las páginas de CLAY (su SHAPE, tan fuerte como toques).
+- **Grabando** (REC, sonando), el golpe también va a la **línea** de ese MOD: 32 pasos de su propio RATE, que después suena **en lugar de su EUCLID**. Girar el EUCLID de ese MOD borra la línea.
+- Las páginas de CLAY muestran una **tarjeta** de la última tecla: su SHAPE en grande, **MOD n > DEST** debajo, y **REC** (el golpe quedó en la línea), **LINE** (el MOD toca su línea) o **EUCLID**. Con las teclas desactivadas la tarjeta dice **CLAY KEYS OFF**.
+- Con **QUANT WHITE** de SCL, las teclas negras también tocan mientras las teclas de CLAY están activas.
+
+---
+
+## V10.8.78 — MORPH en MATH BYTE y el RAMP como fuente de MOD (2026-11-30)
+
+Incluye la beta V10.8.77.
+
+**Compatibilidad**
+- Las piezas nuevas de GEN con MATH suenan distinto que antes con la misma semilla en notas que no son C4 (cargan **TIME LOCK**). Tus proyectos y presets de usuario de antes abren con TIME en **KEY** y suenan igual.
+- Un RAMP de paso sin lock antes no hacía nada; ahora maneja la fuente **RAMP** de la MOD matrix (solo se oye si un slot de MOD la usa).
+
+- (V10.8.77) **MATH › MORE › TIME** (KNOB 2, al lado de RESTART): **LOCK** (el nuevo default de los presets de fábrica y de GEN): la nota cambia solo el pitch, el ritmo de la fórmula queda igual en todas las teclas (el de C4); **KEY**: como antes, una nota más aguda acelera toda la fórmula; **TEMPO**: el ritmo sigue el BPM del tema (BYTE y FLOAT). En C4, KEY y LOCK suenan igual. WAVE SYNC queda como estaba.
+- **MORPH en MATH BYTE**: BYTE (y SYNC) hacen morph entre dos fórmulas como FLOAT. En MORE, **KNOB 3 ALGO B** (B01–B48; un sonido de fábrica carga B01) y **KNOB 4 MORPH** (0: ALGO solo, como antes y con la misma CPU; 127: ALGO B solo; en el medio, las dos fórmulas sobre el mismo tiempo, mezcladas, con TIME, LOOP, VARIANT, BEND y MOTION en las dos). Una fórmula USER también hace morph, como ALGO. En FLOAT esas dos tarjetas quedan vacías (ALGO B y MORPH de FLOAT están en FORMULA y MOTION). A MORPH llegan la automatización y el NRPN 71; la MOD matrix no.
+- **El RAMP como fuente de MOD**: un componente **RAMP** de paso **sin lock** maneja la fuente nueva **RAMP** de la MOD matrix: 0 → 1 siguiendo su CURVE a lo largo de su LENGTH (FROM OPP: 1 → 0), y después lo que diga su END (BACK, HOLD, PING). Ruteala en LFO › MOD (SRC RAMP, cualquier DEST, AMT). Un RAMP con lock desliza el lock como antes. Puesto sin lock, SEQ › COMP dice **LOCK A PARAM OR MOD>RAMP**; el cartel de MOD dice **STEP RAMP**.
+- Arreglo: un RAMP puesto en un paso vacío de DRUM ya no se borra al mantener el paso para trabar un parámetro (el golpe que se agrega conserva los componentes del paso).
+
+## V10.8.77 — TIME en MATH (2026-11-30, beta)
+
+- Página MORE de MATH: **TIME** KEY / LOCK / TEMPO; LOCK por defecto en los presets de fábrica y en GEN; los proyectos y presets de usuario de antes abren en KEY.
 
 ---
 

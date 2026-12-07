@@ -10,7 +10,7 @@ import path from "path";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const exe = process.env.CHROMIUM || "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
 const browser = await chromium.launch({ executablePath: exe }).catch(() => chromium.launch());
-for (const name of ["controls", "sound"]) {
+for (const name of ["controls", "sound", "ear"]) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1.5 });
   await page.goto("file://" + path.join(root, "docs/cheatsheet", name + ".html"));
   await page.evaluate(() => document.fonts.ready);
