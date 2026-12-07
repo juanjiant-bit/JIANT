@@ -760,6 +760,80 @@
   h1 { text-shadow: 0 0 28px color-mix(in srgb, var(--frame) 45%, transparent); }
   header.top { background: color-mix(in srgb, var(--bg) 82%, transparent); }
   .seg { border-radius: 0; }
+
+  /* ==== OVERPRINT (JIANT EAR's references, kept in JIANT BIO's dark): flat colour fields that add where they cross,
+     frames out of register, a blurred colour field behind a fine grid, stacked wave lines, soft paper grain ==== */
+  :root[data-skin="fm"] { --bg: #08080a; --panel: #111114; --field: #0c0c0f; --fg: #f2ecdc; --dim: #a8a293; --line: rgba(242,236,220,.14);
+    --accent: #b9a2ff; --on-accent: #111; --frame: #5cc8ff; --hud: #ffd21a; --radius: 22px; --radius-s: 14px;
+    --heat: linear-gradient(90deg, #1f3cff, #b9a2ff 25%, #ff8fd8 50%, #ff3d2e 75%, #ffd21a); }
+  /* the grain, over everything (both skins), never in the way */
+  body::after { content: ""; position: fixed; inset: -50%; z-index: 9998; pointer-events: none; opacity: .09; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    animation: grain 1.2s steps(6) infinite; }
+  @keyframes grain { 0% { transform: translate(0, 0); } 20% { transform: translate(-3%, 2%); } 40% { transform: translate(2%, -3%); } 60% { transform: translate(-2%, -1%); } 80% { transform: translate(3%, 3%); } 100% { transform: translate(0, 0); } }
+  @media (prefers-reduced-motion: reduce) { body::after { animation: none; } }
+  /* the backdrop: no horizon; two colour fields, blurred, adding, behind a fine grid */
+  :root[data-skin="fm"] .backdrop::after { content: none; }
+  :root[data-skin="fm"] .backdrop { background:
+      repeating-linear-gradient(90deg, rgba(242,236,220,.035) 0 1px, transparent 1px 96px),
+      repeating-linear-gradient(0deg, rgba(242,236,220,.035) 0 1px, transparent 1px 96px); }
+  :root[data-skin="fm"] .backdrop::before { content: ""; position: absolute; inset: -20%; filter: blur(90px); opacity: .22; mix-blend-mode: screen;
+    background: radial-gradient(30% 26% at 18% 22%, #1f3cff, transparent 70%), radial-gradient(26% 30% at 84% 70%, #ff3d2e, transparent 70%),
+                radial-gradient(22% 20% at 60% 18%, #ff8fd8, transparent 70%);
+    animation: fields 40s ease-in-out infinite alternate; }
+  @keyframes fields { to { transform: translate(4%, -3%) rotate(8deg); } }
+  /* the bar: flat; the views as pills; the firmware and target as pills */
+  :root[data-skin="fm"] header.top { background: color-mix(in srgb, #08080a 90%, transparent); }
+  :root[data-skin="fm"] .brand .fw { background: none; color: var(--e-yel); -webkit-text-fill-color: currentColor; }
+  :root[data-skin="fm"] nav.views { gap: 4px; padding: 6px 12px; }
+  :root[data-skin="fm"] nav.views button { border: 0; border-radius: 999px; padding: 7px 13px; font: 800 13px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; }
+  :root[data-skin="fm"] nav.views button[aria-current="page"] { background: var(--e-cream); color: #111; }
+  :root[data-skin="fm"] nav.views .navradio { color: var(--e-red); }
+  :root[data-skin="fm"] nav.views .navradio[aria-current="page"] { background: var(--e-red); color: #111; }
+  :root[data-skin="fm"] .seg { border: 2px solid var(--e-cream); border-radius: 999px; }
+  :root[data-skin="fm"] .seg button { font: 800 12px/1 var(--display); text-transform: uppercase; padding: 8px 13px; color: var(--e-cream); }
+  :root[data-skin="fm"] .seg button[aria-pressed="true"] { background: var(--e-cream); color: #111; }
+  /* type: titles cream, out of register (a cobalt and a red print slipping under) */
+  :root[data-skin="fm"] h1 { color: var(--e-cream); text-shadow: -.045em .02em 0 rgba(31,60,255,.75), .04em -.015em 0 rgba(255,61,46,.6); }
+  :root[data-skin="fm"] .hero h1 .fw { text-shadow: -.045em .02em 0 rgba(31,60,255,.7), .04em -.015em 0 rgba(255,61,46,.55); }
+  :root[data-skin="fm"] .eyebrow { color: var(--e-yel); }
+  /* cards: flat fields; on hover their frame slips out of register in two colours */
+  :root[data-skin="fm"] .card, :root[data-skin="fm"] .pathcard, :root[data-skin="fm"] .tool, :root[data-skin="fm"] .fwcard { border-color: transparent; background: var(--panel); }
+  :root[data-skin="fm"] .pathcard, :root[data-skin="fm"] .fwcard, :root[data-skin="fm"] .news { isolation: isolate; transition: box-shadow .25s; }
+  :root[data-skin="fm"] .pathcard:hover, :root[data-skin="fm"] .fwcard:hover, :root[data-skin="fm"] .tool:hover {
+    border-color: transparent; box-shadow: -5px 4px 0 -1px #1f3cff, 5px -4px 0 -1px #ff3d2e, 0 0 0 2px var(--e-cream); }
+  :root[data-skin="fm"] .news { border-left: 0; background: linear-gradient(90deg, rgba(31,60,255,.22), rgba(255,61,46,.12)); }
+  :root[data-skin="fm"] .pathcard .eyebrow::before, :root[data-skin="fm"] .news .eyebrow::before { background: var(--e-pink); }
+  :root[data-skin="fm"] .pathcard:nth-child(2) .eyebrow::before { background: var(--e-sky); } :root[data-skin="fm"] .pathcard:nth-child(3) .eyebrow::before { background: var(--e-green); }
+  :root[data-skin="fm"] .btn { border-width: 2px; }
+  :root[data-skin="fm"] .btn:not(.ghost) { background: var(--e-cream); border-color: var(--e-cream); color: #111; }
+  :root[data-skin="fm"] .btn:not(.ghost):hover { background: var(--e-yel); border-color: var(--e-yel); }
+  :root[data-skin="fm"] .btn.ghost { border-color: rgba(242,236,220,.45); }
+  :root[data-skin="fm"] .btn.ghost:hover { border-color: var(--e-cream); }
+  :root[data-skin="fm"] select, :root[data-skin="fm"] input[type=text], :root[data-skin="fm"] input[type=number] { border-radius: 12px; }
+  :root[data-skin="fm"] input[type=range], :root[data-skin="fm"] input[type=checkbox] { accent-color: var(--e-red); }
+  :root[data-skin="fm"] .num { background: var(--e-cream); color: #111; border: 0; font-weight: 900; }
+  :root[data-skin="fm"] .step.now .num { background: var(--e-red); }
+  /* the hero: three colour fields crossing over the world, adding where they meet; stacked wave lines at its foot */
+  .ovp { position: absolute; inset: 0; z-index: -1; pointer-events: none; mix-blend-mode: screen; opacity: .5; }
+  .ovp i { position: absolute; display: block; mix-blend-mode: screen; }
+  .ovp i:nth-child(1) { left: 58%; top: -10%; width: 15%; height: 120%; background: #1f3cff; animation: ovpa 18s ease-in-out infinite alternate; }
+  .ovp i:nth-child(2) { left: 40%; top: 34%; width: 70%; height: 18%; background: #ff3d2e; animation: ovpb 23s ease-in-out infinite alternate; }
+  .ovp i:nth-child(3) { left: 64%; top: 10%; width: 32%; height: 54%; background: #17b26a; clip-path: polygon(0 0, 100% 50%, 0 100%); animation: ovpc 29s ease-in-out infinite alternate; }
+  @keyframes ovpa { to { transform: translateX(-30%); } } @keyframes ovpb { to { transform: translate(-12%, 40%); } } @keyframes ovpc { to { transform: translate(-20%, 15%) rotate(-8deg); } }
+  :root[data-skin="byte"] .ovp { display: none; }
+  @media (max-width: 640px) { .ovp { opacity: .38; } .ovp i:nth-child(1) { left: 66%; width: 22%; } }
+  @media (prefers-reduced-motion: reduce) { .ovp i, .backdrop::before { animation: none !important; } }
+  /* the HUD's leftovers off in BIO: no brackets, no cut corners, no glow, no scan lines */
+  :root[data-skin="fm"] .card::before, :root[data-skin="fm"] .card::after { content: none; }
+  :root[data-skin="fm"] .card { background: var(--panel); border-radius: var(--radius); }
+  :root[data-skin="fm"] body::before { content: none; }
+  :root[data-skin="fm"] .btn { clip-path: none; border-radius: 999px; letter-spacing: .01em; }
+  :root[data-skin="fm"] .btn.ghost { background: transparent; }
+  :root[data-skin="fm"] .btn:not(:disabled):hover { box-shadow: -3px 2px 0 0 #1f3cff, 3px -2px 0 0 #ff3d2e; }
+  :root[data-skin="fm"] .eyebrow::before { box-shadow: none; }
+  .wavelines { display: block; width: 100%; height: 64px; margin: 6px 0 18px; }
+  :root[data-skin="byte"] .wavelines path { stroke: #ff7a1a; }
 </style>
 </head>
 <body>
@@ -817,7 +891,7 @@
   <!-- ======================================================================================= home -->
   <section class="view" id="v-home">
     <div class="hero" id="hero">
-      <canvas id="herocv" aria-hidden="true"></canvas><div class="heroveil" aria-hidden="true"></div>
+      <canvas id="herocv" aria-hidden="true"></canvas><div class="ovp" aria-hidden="true"><i></i><i></i><i></i></div><div class="heroveil" aria-hidden="true"></div>
       <div class="herotxt">
         <p class="eyebrow" data-t="eyebrow"></p>
         <h1>JIANT <span class="fw" id="herofw">FM</span></h1>
@@ -829,6 +903,7 @@
       </div>
       <span class="herocue" aria-hidden="true"></span>
     </div>
+    <svg class="wavelines" id="wavelines" viewBox="0 0 600 64" preserveAspectRatio="none" aria-hidden="true"></svg>
     <div class="card news" id="homenews" role="note">
       <span class="eyebrow" data-t="newsE"></span>
       <h3 data-t="newsT"></h3>

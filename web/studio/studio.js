@@ -3649,3 +3649,9 @@ try {
     intro({ name: state.fw === "byte" ? "BYTE" : "BIO", byte: state.fw === "byte", items: FEATS.map(([, k]) => t(k)), onDone: () => { introOn = false; const f = $("feats"); if (f) { f.dataset.k = ""; featsRender(); } } });
   }
 } catch (_) {}
+
+/* stacked wave lines (ref: lines with hills, a waveform stacked), new each visit */
+{ const sv = $("wavelines");
+  if (sv) { let d = ""; const N = 8; for (let k = 0; k < N; k++) { const y = 6 + k * 7, cx = 120 + Math.random() * 360, w = 30 + Math.random() * 70, h = 3 + Math.random() * (k % 3 === 0 ? 14 : 6);
+      d += `M0 ${y} L${cx - w} ${y} C${cx - w * 0.5} ${y} ${cx - w * 0.45} ${y - h} ${cx - w * 0.2} ${y - h} L${cx + w * 0.2} ${y - h} C${cx + w * 0.45} ${y - h} ${cx + w * 0.5} ${y} ${cx + w} ${y} L600 ${y} `; }
+    sv.innerHTML = `<path d="${d}" fill="none" stroke="#1f3cff" stroke-width="2.4" vector-effect="non-scaling-stroke"/>`; } }
