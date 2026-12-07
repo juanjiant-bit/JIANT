@@ -2840,6 +2840,11 @@ static void ui_input_frame(void)
                 vis_new(1);
                 break;
             }
+            if (ui.home && !fm1_in.notes && !ui.menu && !ui.confirm && !home_vis()) {   /* (0.31) HOME: OCT+ every track
+                                                         * a EUCLID idea (ui_euclid.c eu_dice), OCT- back */
+                if (b == B_OCTUP) eu_dice(); else undo_ui();
+                break;
+            }
             eu_hold = 0;                                /* (OCT- under an armed OCT+: both, the octave 0, as ever) */
             oct_key(b, both);                           /* (V10.6z4: a note held, the expression keys) */
             break;

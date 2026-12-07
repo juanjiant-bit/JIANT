@@ -583,6 +583,40 @@ static void eu_oct(int up, int mu)
     ui_message(up ? "NEW VARIATION" : "VARIATION BEFORE");
 }
 
+/* (0.31, the owner: "un generador chiquito en HOME ... idea generator") HOME, OCT+: every track a new EUCLID pattern at
+ * random, each its own part (a kit: DENSITY STEPS ROTATE and its feel; the melodic tracks BASS CHORDS MELODY ARP in
+ * turn, each its own HITS STEPS ROTATE, shape, VARY); one UNDO (OCT-) */
+static __attribute__((noinline)) void eu_dice(void)
+{
+    static const uint8_t RL[4] = {2, 1, 0, 3}, NS[4] = {16, 16, 12, 8};
+    uint32_t k, mel = 0;
+    if (chain_busy()) { ui_message("SONG PLAYS: STOP IT TO EDIT"); return; }
+    undo_mark();
+    eu_s ^= fm1_ms * 2654435761u + 1u;
+    for (k = 0; k < NTRK; k++) {
+        eu_t *e = eu_of(k);
+        uint32_t n = NS[eu_rnd() & 3u];
+        e->own = 0; e->rs = 0; e->rl = 0; e->lane = 0; e->mu[0] = 0;
+        e->seed = e->prev = (uint16_t)(eu_rnd() | 1u); e->xm = 0;
+        e->vary = (uint8_t)(eu_ch(50) ? eu_rnd() % 70u : 0u);
+        if (drum_track(&trk[k])) {
+            e->a.h = (uint8_t)(3u + eu_rnd() % 5u); e->a.n = (uint8_t)(n < 12u ? 16u : n); e->a.r = (uint8_t)(eu_rnd() % e->a.n);
+            eu_kit(e);
+            e->m[0] = (uint8_t)(eu_rnd() % 70u); e->m[1] = (uint8_t)(eu_rnd() % 50u);
+            e->m[2] = (uint8_t)(eu_ch(30) ? eu_rnd() % 40u : 0u); e->m[3] = (uint8_t)(eu_rnd() % 40u);
+        } else {
+            e->role = RL[mel++ & 3u];
+            e->l[0].n = (uint8_t)n; e->a.n = (uint8_t)n;
+            e->l[0].h = (uint8_t)(e->role == 1u ? 2u + eu_rnd() % 3u : 3u + eu_rnd() % (n / 2u));
+            e->l[0].r = (uint8_t)(eu_rnd() % n);
+            e->m[0] = (uint8_t)(eu_rnd() % 7u); e->m[1] = (uint8_t)(3u + eu_rnd() % 10u); e->m[2] = (uint8_t)(eu_rnd() % 5u);
+        }
+        eu_anchor(k);
+        eu_gen(k, 0);
+    }
+    ui_message("IDEAS: OCT- UNDO");
+}
+
 /* ------------------------------------------------------------- the graph --- */
 /* (V10.8.35, the owner: the ring simplified for the flash) one ring of dots, the cycle of STEPS at the turn playing: its
  * hits lit in the track's colour (an accent larger), the step playing white, ROTATE a mark outside its first step; a

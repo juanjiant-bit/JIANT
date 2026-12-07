@@ -1199,3 +1199,15 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - BLEND SPEC se mide con DURO, porque OBJETO no tiene nada por encima de 6 kHz en el bombo ni por debajo de 120 Hz en el KEYS para comparar.
 - **Arreglo del build:** el chequeo «reference to ROM address» confundía una constante de las gráficas de beta20 (−56·65536 = 0xFFC80000) con una dirección. El ángulo ahora se escribe como 304°, que da lo mismo dentro de una vuelta.
 - Elegido sin escuchar en el equipo: los sonidos salen por análisis (espectro, ataque, largo). Si alguno no te gusta, se cambia por otro de la librería.
+
+### 0.31 Un generador de ideas en HOME: OCT+ tira patrones euclideanos en las seis pistas (beta22)
+- **En HOME, OCT+ inventa una idea:** cada pista recibe un patrón euclideano nuevo al azar, distinto de las demás.
+  - **Las pistas de batería:** DENSITY de 3 a 7, STEPS 12 o 16, un ROTATE al azar, y algo de ACCENT, GHOST, RATCHET y VARY. Así cada lane del kit tiene su propio ciclo.
+  - **Las pistas melódicas** se reparten los papeles en orden: BASS, CHORDS, MELODY, ARP. Cada una tiene sus HITS, STEPS (8, 12 o 16) y ROTATE, más un CONTOUR, RANGE y MOTIF al azar.
+  - **Partes distintas:** la mitad de las veces, VARY arma la frase A A' A'' B, así que la vuelta no es siempre igual.
+- **OCT- deshace:** vuelve todo a como estaba antes de tirar, con un solo UNDO por tirada.
+- **Cada idea queda en EUCLID:** SEQ › EUCLID muestra los valores de la tirada, y desde ahí se ajusta, se muta o se fija con OCT-.
+- **Dónde no actúa:** en HOME › VISUAL, OCT+ sigue haciendo una figura nueva. Con una nota apretada, OCT± siguen cambiando la octava, así que en HOME la octava se cambia con una tecla apretada o desde otra página. Mientras suena una canción encadenada, el generador avisa «SONG PLAYS: STOP IT TO EDIT».
+- **La pista al apretar OCT+** dice «EUCLID IDEAS»; al soltar, «IDEAS: OCT- UNDO».
+- **Costo:** 652 B, porque reutiliza el motor de EUCLID (`eu_dice` en `ui_euclid.c`). La imagen queda en 579456 B (4.8 KB libres).
+- **Test:** en `web/emu/emu_test.mjs`, HOME + OCT+ cambia lo que suena, y OCT- lo deja igual que sin tirar, sample por sample.

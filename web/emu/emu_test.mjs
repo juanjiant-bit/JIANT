@@ -166,6 +166,22 @@ if (nativePath) {                                             // web/emu/native_
   check(`the same song from the native build (cc): ${web.length / 2} frames, ${diff === 0 ? "bit for bit" : "differs at " + diff}`, diff === 0);
 }
 
+// ---- (0.31) HOME, OCT+: every track a EUCLID idea (it plays something else); OCT-: back to the song as it was
+async function idea(keys) {
+  const d = await device(null);
+  d.render(2500);
+  for (const k of keys) { if (k !== null) d.tap(k); else d.render(120); d.render(100); }
+  d.tap(B.PLAY);
+  d.rec = true;
+  d.render(2000);
+  return d;
+}
+{
+  const i0 = await idea([null, null]), i1 = await idea([B.OCTUP, null]), i2 = await idea([B.OCTUP, B.OCTDN]);
+  check(`HOME, OCT+: new patterns on the tracks (peak ${i1.peak.toFixed(3)}), OCT- back to them as they were`,
+        i1.peak > 0.01 && i1.sig !== i0.sig && i2.sig === i0.sig);
+}
+
 // ---- the cost: 1 s of the heavy song against real time (the best of 3, after 2 s to settle)
 let best = Infinity;
 s1.rec = false;

@@ -1127,7 +1127,7 @@ static const char *lz_hint(void)
     if (fm1_ms - lz_hint_ms > 1500u && !((fm1_in.buttons >> panel.btn[B_OCTUP]) & 1u))
         return 0;
     if (ui.home)                                       /* (V10.8.56) HOME > VISUAL: OCT+ a new figure */
-        return home_vis() ? "NEW FIGURE" : 0;
+        return home_vis() ? "NEW FIGURE" : "EUCLID IDEAS";
     for (i = 0; i < 20u; i += 2u)
         if (str_eq(cur_page()->title, str_nth(LZ_HINT, i))) return str_nth(LZ_HINT, i + 1u);
     return 0;
