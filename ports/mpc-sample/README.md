@@ -1,6 +1,15 @@
 # JIANT FM on the Akai MPC Sample
 
-JIANT FM as the MPC Sample's whole instrument, independent of any other app: the firmware's core
+> **This page describes the release [`ports-V10.8.92-mpc1`](https://github.com/juanjiant-bit/JIANT/releases/tag/ports-V10.8.92-mpc1)**
+> (JIANT FM V10.8.92 "JIANT BIO" as the MPC Sample app, built from branch `ccr-5aea3961-u3bo7p-smk37` at commit
+> `6a61bb5e`): SAMPLE is engine 4, GRAIN engine 6, and the WAVE engine (new since V10.8.48-mpc1) is here too. Jump to
+> [the controls](#the-controls-on-v10892); try it in
+> [the browser emulator](https://juanjiant-bit.github.io/JIANT/emu/devices.html#mpc); more in
+> [JIANT Studio](https://juanjiant-bit.github.io/JIANT/studio/#ports).
+
+JIANT BIO **V10.8.92** (the FM-1's public firmware of that number, "JIANT BIO", JIANT FM until then: its engines, pages
+and songs) as the MPC Sample's
+whole instrument, independent of any other app: the firmware's core
 ([`ports/core`](../core)) at the MPC's 44.1 kHz in 128-frame blocks (the FM-1's own block), JIANT's 240 x 240 screen in
 the middle of the MPC's 320 x 240, the MPC's pads, buttons and knobs as the FM-1's panel, MIDI in from the DIN and USB
 ports, and the device's flash kept on the card. It runs in place of the stock app, started from the microSD card, on
@@ -15,6 +24,35 @@ threads, the SD boot and the way back to the stock app).
 | [`src/jiant/sample_files.cpp`](src/jiant/sample_files.cpp) | the slots' files: WAV in and out, `slots.json` |
 | [`src/main.cpp`](src/main.cpp) | the runtime, and the tools: `--self-test`, `--preview`, `--persist-write` / `--persist-read`, `--samples-write` / `--samples-read` |
 | [`release/README.txt`](release/README.txt) | what the user reads: install, the controls, where the music is kept |
+
+## The controls on V10.8.92
+
+![The MPC Sample's controls in JIANT FM V10.8.92 (JIANT BIO): each control's printed name and, in orange, what it does](../../docs/mpc-sample-controls.svg)
+
+| MPC Sample (printed) | JIANT V10.8.92 |
+| --- | --- |
+| pads 1..16 (1 bottom left) | 16 of the FM-1's 27 keys (F3..G5), with velocity |
+| PAD BANK | the pads' window: A F3..G#4, B A3..C5, C C#4..E5, D E4..G5 (SHIFT + PAD BANK: back); the letter at the screen's left |
+| the three keys above the screen | HOME, EDIT, GLO |
+| PAD FX / KNOB FX | FX / LFO |
+| CHOP / LOOP / 16 LEVELS | ENV / ARP / SCL |
+| SEQ | SEQ |
+| SAMPLE SELECT | SAVE |
+| PLAY / STOP | PLAY / stop (while playing) |
+| SEQ REC, SAMPLE REC | REC |
+| MINUS / PLUS (− +) | OCT- / OCT+ |
+| the wheel | SELECT; SHIFT + wheel: PRESETS; pushed: back to the stock MPC app |
+| K1, K2, K3, the fader | KNOB 1..4; SHIFT + K1: ALGORITHM |
+| MAIN VOLUME | MASTER |
+| SHIFT | the port's own: PRESETS, ALGORITHM, the bank back |
+| SAMPLE | the [SAMPLE BROWSER](#the-sample-browser) over the screen |
+| ERASE, MUTE, NOTE REPEAT, TAP TEMPO | nothing (ERASE clears a slot in the browser) |
+| MIDI in, DIN and USB | channels 1..6 play tracks 1..6; MIDI clock follows GLO > CLOCK |
+
+The FM-1's panel has the same 14 buttons and 7 encoders on V10.8.92 as before, so the map is the same (the table at the
+top of `panel_map.h`): the pages new since V10.8.48 (WAVE's, MATH's MORE with TIME, ALGO B and MORPH, FX > OTT and
+GATE, GLO > PADS and GLOBAL ENVELOPE, HOME's LIFE, SEQ EDIT ...) are reached as on the FM-1, with SELECT (the wheel)
+and the section buttons. The [manual](../../docs/MANUAL.md) is the FM-1's.
 
 ## Build
 
@@ -36,10 +74,14 @@ browser drawn, `build/samples/browser.png`). The engines themselves are tested i
 
 ## Samples: SAMPLE, GRAIN and DRUM-X's sample layer
 
-On the big CPUs (this app, the MPC plugin, the desktop plugins: `FELUCCA_HOST_POWER`, [`ports/core`](../core)) JIANT has
-16 sample slots of up to 60 s each (mono or stereo, 44.1 kHz) and plays them three ways: the **SAMPLE** engine (one shot,
+On a big CPU (this app: `FELUCCA_HOST_POWER`, [`ports/core`](../core)) JIANT has every track's own 8 voices (48 in all,
+no voices shared out, GEN's songs not made lighter), the load measured on the MPC's own CPU in real time (the firmware's
+guard gives way only if that CPU runs short; CPU on the screen), and 16 sample slots of up to 60 s each (mono or stereo, 44.1 kHz) and plays them three ways: the **SAMPLE** engine (one shot,
 experimental), the **GRAIN** engine (granular) and a sample layer on every sound of **DRUM-X**. On the FM-1 none of this
-exists: a project made here opens there with SAMPLE and GRAIN tracks as ANALOG and DRUM-X as its synthesized kit.
+exists: a project made here opens there with SAMPLE and GRAIN tracks as ANALOG (SAMPLE is engine 4, GRAIN engine 6,
+both numbers retired on the FM-1; since V10.8.92 they are stored as ANALOG tracks, which the FM-1 loads, their own
+engine in a last block it never reads; GRAIN was engine 9 in V10.8.48-mpc1, WAVE's now: such a project still loads
+its GRAIN here) and DRUM-X as its synthesized kit (the layer's values sit in slots a DRUM track never reads there). The extra values of SAMPLE and GRAIN sit in the slots SWARM keeps its own in.
 
 ### The card
 
@@ -78,9 +120,9 @@ waveform with START..END lit, the slices, the playheads, and RECORDING.
 | | START | 0..100 % (0) | where it starts |
 | | LENGTH | 0..100 % of what follows START (100) | where it ends |
 | | MODE | ONE GATE LOOP PING REV SLICE SCRUB TAPE (ONE) | see below |
-| WARP | TUNE | -24..+24 st (0) | on the key's pitch: C4 plays the original speed |
+| WARP | TONE | 0..100 % (50) | the comb's damping: dark .. bright |
 | | FEEDBK | 0..100 % (0) | a comb tuned to the note inside the voice; near the top it rings by itself, soft-limited |
-| | TONE | 0..100 % (50) | the comb's damping: dark .. bright |
+| | TUNE | -24..+24 st (0) | on the key's pitch: C4 plays the original speed |
 | | DSTROY | 0..100 % (0) | the voice's output written back into the slot's working copy where it reads: each hit wears it. The loaded original is never touched; reloading the file brings it back |
 | TRIG | TRIG | NORM CHOKE RATCH RAND ROUND VEL LEGAT CHNCE (NORM) | see below |
 | | AMOUNT | 0..100 % (50); its label by TRIG | COUNT (RATCH: 2..16 hits), RANGE (RAND, VEL), SLOTS (ROUND: 1..16), CHANCE |
@@ -137,15 +179,14 @@ LIVE DELAY, LIVE FREEZE, FEEDBACK.
 
 ### DRUM-X's sample layer
 
-On a DRUM track, EDIT's SAMPLE group (pages SAMPLES and SAMPLES 2). With SMORPH at 0 (every preset) DRUM-X is exactly
-the FM-1's.
+On a DRUM track, EDIT's SAMPLE group (the page SAMPLES). With SMORPH at 0 (every preset, every project of before) DRUM-X
+is exactly the FM-1's.
 
 | Control | Range (default) | What it does |
 | --- | --- | --- |
 | SMORPH | 0..100 % (0) | each hit from its synthesized sound (0) to its sample (100) |
 | BLEND | XFADE S>B B>S FOLW RING (XFADE) | a crossfade; the synth's transient on the sample's body; the sample's transient on the synth's body; the sample following the synth's amplitude; one ringing the other |
-| SLOT | 1..16 (1) | the first slot |
-| MAP | SLOTS LANES KEYS (SLOTS) | SLOTS: each sound its slot (kick SLOT, snare SLOT + 1 .. bell SLOT + 7; a hit at velocity 100 or more plays SLOT + 8 + its lane when that holds a sample: the velocity layer). LANES: SLOT cut in 8, each sound its slice. KEYS: SLOT cut in 16, GM note 36 + n its slice n (a sliced kit) |
+| SOURCE | 1..16, L1..L16, K1..K16 (1) | the slot and how the kit maps it. 1..16 (SLOTS): each sound its slot (kick the slot, snare the next .. bell the slot + 7; a hit at velocity 100 or more plays the slot + 8 + its lane when that holds a sample: the velocity layer). L1..L16 (LANES): the slot cut in 8, each sound its slice. K1..K16 (KEYS): the slot cut in 16, GM note 36 + n its slice n (a sliced kit) |
 | SLEVEL | 0..100 % (100) | the sample's level |
 
 The kit's TUNE and each sound's GM pitch tune its sample, DECAY below its middle shortens it, DRIVE and the drum bus shape
@@ -155,12 +196,15 @@ sequencer's, as for the synth.
 
 ## The web editor: not yet
 
+(INFO answers 'D' 4, the MPC Sample, and 'H', its sample engines, through the core; DESC names SAMPLE's, GRAIN's and
+DRUM-X's extra values by the track's engine.)
+
+
 The MPC Sample is a USB MIDI device to a computer (its USB-C gadget, `f_midi`, shown as "MPC Sample"), both ways, and
 sample-base hands the app every packet from it, SysEx included (`App::midi`), and lets it send (`App::midi_output`).
 But this app drops SysEx and sends nothing, so [the web editor](../../web/editor.html) gets no answer from it (the editor
 says so in its MIDI ports' help). The firmware's side is ready: the core answers the editor (`jiant_sysex`,
-`jiant_sysex_out`, `jiant_editor_host(4)` so it shows as "MPC Sample"; `ports/core/core_test.c`), and the JUCE standalone
-app uses it. What the app still needs, untested without a unit: the requests from the MIDI thread to the audio thread
+`jiant_sysex_out`, `jiant_editor_host(4)` so it shows as "MPC Sample"; `ports/core/core_test.c`). What the app still needs, untested without a unit: the requests from the MIDI thread to the audio thread
 (where the core runs) through a lock-free byte ring, the replies back the same way and out to the port the request came
 from; and a reply longer than sample-base's 256-byte `MidiPacket` (DUMP is about 400 bytes) sent as consecutive
 packets, which needs checking that its output queue keeps a SysEx split that way in one piece.
@@ -168,11 +212,13 @@ packets, which needs checking that its output queue keeps a SysEx split that way
 ## Release
 
 ```sh
-python3 ports/mpc-sample/tools/make_release.py v10.7.64-mpc1 --binary <the ARM64 build>
+python3 ports/mpc-sample/tools/make_release.py V10.8.92-mpc1 --binary <the ARM64 build>
 ```
 
 writes `ports/mpc-sample/dist/JIANT-FM-MPC-Sample-<version>.zip`: an `autorun` folder for the top of the card (signed as
-the MPC wants it), the README and the licences.
+the MPC wants it), the README and the licences. CI makes it (`.github/workflows/ports.yml`, ARM64 in Debian bookworm);
+`ports-release.yml` (run by hand) publishes it as the pre-release `ports-<ports/RELEASE_VERSION>`, its notes
+[`ports/RELEASE.md`](../RELEASE.md).
 
 ## Licences
 

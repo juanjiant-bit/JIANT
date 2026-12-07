@@ -179,7 +179,7 @@ const TEXT = {
     found: "Encontrada: ", foundNot: "No aparece ninguna FM-1 con JIANT. Si tiene otro firmware o el oficial, instalá JIANT FM o JIANT BYTE desde el paso 2.",
     noMidi: "Este navegador no tiene Web MIDI: usá Chrome o Edge (en iPhone no hay).", denied: "El navegador no dio permiso para MIDI.",
     nowBusy: "Un instalador está escribiendo: la FM-1 quedó libre para él.",
-    docsLeadEar: "Todo para aprender JIANT EAR: su guía de uso, en español (el panel, los cuatro motores, samplear, CHOP, guardar y GEN). Se va actualizando con cada beta.", docGuideEar: "Guía de uso", docInterTextEar: "Cómo se usa JIANT EAR, paso a paso: qué hace cada perilla, cómo samplear por USB, subir un WAV, cortar un loop en un kit con CHOP y guardar en la flash. Y qué trae cada beta.",
+    docsLeadEar: "Todo para aprender JIANT EAR: su guía de uso, el manual completo (el panel, cada página, los cuatro motores, samplear, CHOP, guardar y GEN) y su hoja de referencia. Se van actualizando con cada beta.", docGuideEar: "Guía de uso", docCtlTextEar: "El panel, las páginas de los cuatro motores, REC, CHOP, los slots y los bancos en una hoja (en inglés).", docInterTextEar: "Cómo se usa JIANT EAR, paso a paso: qué hace cada perilla, cómo samplear por USB, subir un WAV, cortar un loop en un kit con CHOP y guardar en la flash. Y qué trae cada beta.",
     instTitleEar: "JIANT EAR", lrTitleEar: "JIANT EAR por dentro",
     ideaE: "La idea · JIANT EAR", ideaT: "El oído del FM-1",
     ideaP: "BIO es algo que vive adentro del FM-1; BYTE es el tiempo hecho sonido. EAR es el que escucha. No inventa sus sonidos: los toma de afuera (tu voz, un disco, la calle, lo que suena en otra pista) y los vuelve a imprimir, como una imprenta de risografía. Cada sample es una tinta y cada pista una pasada; donde dos se cruzan aparece un color que no estaba en ninguna. Por eso su pantalla está hecha de tintas que se multiplican, con el registro corrido y el grano del papel.",
@@ -407,7 +407,7 @@ const TEXT = {
     found: "Found: ", foundNot: "No FM-1 with JIANT answers. If it runs other or official firmware, install JIANT FM or JIANT BYTE in step 2.",
     noMidi: "This browser has no Web MIDI: use Chrome or Edge (none on iPhone).", denied: "The browser did not allow MIDI.",
     nowBusy: "An installer is writing: the FM-1 was let go for it.",
-    docsLeadEar: "Everything to learn JIANT EAR: its user guide, in Spanish for now (the panel, the four engines, sampling, CHOP, saving and GEN). It grows with each beta.", docGuideEar: "User guide", docInterTextEar: "How to use JIANT EAR, step by step: what each knob does, how to sample over USB, upload a WAV, chop a loop into a kit and save to flash. And what each beta brings.",
+    docsLeadEar: "Everything to learn JIANT EAR: its user guide (in Spanish), the full manual (the panel, every page, the four engines, sampling, CHOP, saving and GEN) and its cheat sheet. They grow with each beta.", docGuideEar: "User guide", docCtlTextEar: "The panel, the four engines' pages, REC, CHOP, the slots and the banks on one sheet.", docInterTextEar: "How to use JIANT EAR, step by step: what each knob does, how to sample over USB, upload a WAV, chop a loop into a kit and save to flash. And what each beta brings.",
     instTitleEar: "JIANT EAR", lrTitleEar: "Inside JIANT EAR",
     ideaE: "The idea · JIANT EAR", ideaT: "The FM-1's ear",
     ideaP: "BIO is something living inside the FM-1; BYTE is time made into sound. EAR is the one that listens. It does not make up its sounds: it takes them from outside (your voice, a record, the street, what another track plays) and prints them again, like a risograph press. Each sample is an ink and each track a pass; where two cross, a colour appears that was in neither. That is why its screen is made of inks that multiply, out of register, with the grain of the paper.",
@@ -3185,10 +3185,13 @@ const DOCS = {
         extra: [["docNew", "docNewText", { es: "docs/guide/whats-new-v10.8.21.es.html", en: "docs/guide/whats-new-v10.8.21.html" }, null],
                 ["docMap", "docMapText", { es: "docs/navigation-map.es.png", en: "docs/navigation-map.png" }, "docs/navigation-map.png"],
                 ["docPorts", "docPortsText", { es: "docs/guide/smk37.html", en: "docs/guide/smk37.html" }, "studio/img/smk37.webp"]] },
-  // (JIANT BYTE's full manual and cheat sheets are made and served on JIANT's site: site "fm"; its interactive manual on its own)
-  byte: { inter: "manual/", site: "fm", full: { es: "docs/guide/manual-byte.es.html", en: "docs/guide/manual-byte.html" },
+  // (JIANT BYTE's full manual and cheat sheets are made with JIANT FM's docs too, so on its site; its interactive manual on its own)
+  byte: { inter: "manual/", docBase: `${SITE}JIANT/`, full: { es: "docs/guide/manual-byte.es.html", en: "docs/guide/manual-byte.html" },
           ctl: "docs/cheatsheet-byte-controls", snd: "docs/cheatsheet-byte-sound", extra: [] },
-  ear: { inter: "guia/", full: { es: "guia/" }, ctl: null, snd: null, extra: [] },     // (JIANT EAR: its guide, for now)
+  /* JIANT EAR: its guide travels with Studio (ear/guia/); its manual and cheat sheet are built with JIANT FM's docs, so
+   * they live on JIANT FM's site (docBase; without one, a firmware's docs are on its own base) */
+  ear: { inter: "guia/", docBase: `${SITE}JIANT/`, full: { es: "docs/guide/manual-ear.es.html", en: "docs/guide/manual-ear.html" },
+         ctl: "docs/cheatsheet-ear", ctlText: "docCtlTextEar", snd: null, extra: [] },
 };
 const docHas = new Map();   // url -> Promise<bool>
 const has = (url) => {
@@ -3199,8 +3202,8 @@ const has = (url) => {
   return docHas.get(url);
 };
 function renderDocs() {
-  const fw = state.fw, D = DOCS[fw], base = TOOLS[fw].base, name = FWN[fw];
-  const dbase = D.site ? TOOLS[D.site].base : base;    // (where the full manual and the cheat sheets are)
+  const fw = state.fw, D = DOCS[fw] || {}, base = TOOLS[fw].base, name = FWN[fw];
+  const dbase = D.docBase || base;   // (where the manual, the cheat sheets and the extras are)
   $("docstitle").textContent = name;
   $("docslead").textContent = t({ fm: "docsLeadFm", byte: "docsLeadByte", ear: "docsLeadEar" }[fw]);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -3220,23 +3223,23 @@ function renderDocs() {
     has(o.check).then((ok) => links.replaceChildren(...(ok ? o.links() : [el("span", "soon", t("docSoon"))])));
     return c;
   };
-  const full = D.full[lang] || D.full.es || D.full.en;
+  const full = D.full ? D.full[lang] || D.full.es || D.full.en : null;
   const cards = [
-    card({ wide: true, title: t(fw === "ear" ? "docGuideEar" : "docInter"), text: t({ fm: "docInterText", byte: "docInterTextByte", ear: "docInterTextEar" }[fw]), glyph: `${name} · ${t(fw === "ear" ? "docGuideEar" : "docInter")}`,
+    ...(!D.inter ? [] : [card({ wide: true, title: t(fw === "ear" ? "docGuideEar" : "docInter"), text: t({ fm: "docInterText", byte: "docInterTextByte", ear: "docInterTextEar" }[fw]), glyph: `${name} · ${t(fw === "ear" ? "docGuideEar" : "docInter")}`,
       img: fw === "fm" ? "img/manual-fm.webp" : null, check: base + D.inter, links: () => {
         const here = el("button", "btn", t("docOpenHere")); here.type = "button";
         here.addEventListener("click", () => openManual(base + D.inter, `${name} · ${t(fw === "ear" ? "docGuideEar" : "docInter")}`));
         return [here, link(t("docNewTab"), base + D.inter)];
-      } }),
-    ...(fw === "ear" ? [] : [card({ title: t("docFull"), text: t("docFullText"), glyph: name, check: dbase + full,
+      } })]),
+    ...(!full ? [] : [card({ title: t("docFull"), text: t("docFullText"), glyph: name, check: dbase + full,
       links: () => Object.entries(D.full).map(([l, h], i) => link(Object.keys(D.full).length > 1 ? (l === "es" ? "Español" : "English") : t("docNewTab"), dbase + h, l === lang || (i === 0 && !D.full[lang]))) })]),
-    ...[["docCtl", "docCtlText", D.ctl], ["docSnd", "docSndText", D.snd]].filter((x) => x[2]).map(([k, tx, f]) =>
+    ...[["docCtl", D.ctlText || "docCtlText", D.ctl], ["docSnd", "docSndText", D.snd]].filter((x) => x[2]).map(([k, tx, f]) =>
       card({ title: t(k), text: t(tx), img: dbase + f + ".png", check: dbase + f + ".png",
         links: () => { const v = el("button", "btn", t("docView")); v.type = "button";
           v.addEventListener("click", () => openShot({ name: "", shots: [[dbase + f + ".png", ""]], title: t(k) }, 0));
           return [v, link(t("docPdf"), dbase + f + ".pdf"), link(t("docPng"), dbase + f + ".png")]; } })),
-    ...D.extra.map(([k, tx, hrefs, img]) => card({ title: t(k), text: t(tx), img: img && base + img, glyph: t(k), check: base + (hrefs[lang] || hrefs.en),
-      links: () => [link(t("docNewTab"), base + (hrefs[lang] || hrefs.en), true)] })),
+    ...(D.extra || []).map(([k, tx, hrefs, img]) => card({ title: t(k), text: t(tx), img: img && dbase + img, glyph: t(k), check: dbase + (hrefs[lang] || hrefs.en),
+      links: () => [link(t("docNewTab"), dbase + (hrefs[lang] || hrefs.en), true)] })),
   ];
   $("doclist").replaceChildren(...cards);
 }

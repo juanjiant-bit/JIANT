@@ -104,12 +104,13 @@ footer a{color:var(--mid)}
 </style>
 </head>
 <body>
-<header class="top"><div class="in"><a class="brand" href="https://juanjiant-bit.github.io/JIANT/studio/"><span class="balls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span>JIANT <b>FM</b></span><small>Manuals</small></a><nav class="docs" aria-label="Manuals"><a href="manual.html" aria-current="page">JIANT FM · FM-1</a><a href="manual-byte.html">JIANT BYTE · FM-1</a><a href="smk37.html">SMK-37</a><a href="mpc-sample.html">MPC Sample</a><a href="ports.html">MPC plugin · ports</a><a href="plugin.html">VST3 · AU · LV2</a></nav></div></header>
+<header class="top"><div class="in"><a class="brand" href="https://juanjiant-bit.github.io/JIANT/studio/"><span class="balls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span>JIANT <b>FM</b></span><small>Manuals</small></a><nav class="docs" aria-label="Manuals"><a href="manual.html" aria-current="page">JIANT FM · FM-1</a><a href="manual-ear.html">JIANT EAR (beta)</a><a href="manual-byte.html">JIANT BYTE · FM-1</a><a href="smk37.html">SMK-37</a><a href="mpc-sample.html">MPC Sample</a><a href="ports.html">MPC plugin · ports</a><a href="plugin.html">VST3 · AU · LV2</a></nav></div></header>
 <div class="layout">
 <nav class="toc" aria-label="Contents"><details open><summary>Contents</summary>
 <ul><li><a href="#essential">Essential commands</a></li>
 <li><a href="#contents">Contents</a></li>
 <li><a href="#whats-new-in-this-version">What's new in this version</a><ul>
+<li><a href="#beta-preview-v10883v10896-not-in-the-public-firmware">Beta preview: V10.8.83–V10.8.96 (not in the public firmware)</a></li>
 <li><a href="#new-in-v10872-since-v10848">New in V10.8.72 (since V10.8.48)</a></li>
 <li><a href="#new-in-v10848-since-v10821">New in V10.8.48 (since V10.8.21)</a></li>
 <li><a href="#new-in-v10821-since-v10781">New in V10.8.21 (since V10.7.81)</a></li>
@@ -135,6 +136,7 @@ footer a{color:var(--mid)}
 <li><a href="#the-look-colors-089-the-only-skin-since-v10723">The look: COLORS (0.8.9; the only skin since V10.7.23)</a></li>
 <li><a href="#big-titles-the-knob-footer-and-the-banners-v10853v10865">Big titles, the knob footer and the banners (V10.8.53–V10.8.65)</a></li>
 <li><a href="#visual-and-saver-v10856v10867">VISUAL and SAVER (V10.8.56–V10.8.67)</a></li>
+<li><a href="#the-round-look-and-the-name-beta-v10892v10896">The round look and the name (beta V10.8.92–V10.8.96)</a></li>
 <li><a href="#panel-the-late-2026-screens-v10863">PANEL: the late-2026 screens (V10.8.63)</a></li>
 </ul>
 </li>
@@ -152,6 +154,7 @@ footer a{color:var(--mid)}
 <li><a href="#six-more-engines-draw-their-own-creature-096">Six more engines draw their own creature (0.9.6)</a></li>
 <li><a href="#ext--swarm-a-melody-from-how-near-you-are-v106z6">EXT › SWARM: a melody from how near you are (V10.6z6)</a></li>
 <li><a href="#math--algo-user-a-formula-of-your-own-v10875">MATH › ALGO USER: a formula of your own (V10.8.75)</a></li>
+<li><a href="#wave-wavetables-beta-v10883v10884">WAVE: wavetables (beta V10.8.83–V10.8.84)</a></li>
 <li><a href="#filter-every-engine">FILTER (every engine)</a></li>
 <li><a href="#voice-every-engine">VOICE (every engine)</a></li>
 </ul>
@@ -217,6 +220,7 @@ footer a{color:var(--mid)}
 <li><a href="#11-performance">11. Performance</a><ul>
 <li><a href="#live-sequences-the-black-keys-of-seq--step-fx-v10835">Live sequences: the black keys of SEQ › STEP FX (V10.8.35)</a></li>
 <li><a href="#punch-in-fx-hold-fx">Punch-in FX (hold FX)</a></li>
+<li><a href="#pads-glo--pads-beta-v10885">PADS (GLO › PADS, beta V10.8.85)</a></li>
 <li><a href="#mutes-and-solos">Mutes and solos</a></li>
 <li><a href="#live-layers-and-the-song">Live layers and the song</a></li>
 </ul>
@@ -244,6 +248,7 @@ footer a{color:var(--mid)}
 <li><a href="#system-2-glo--system-2">SYSTEM 2 (GLO &gt; SYSTEM 2)</a></li>
 <li><a href="#route-glo--system-knob-3">ROUTE (GLO &gt; SYSTEM, KNOB 3)</a></li>
 <li><a href="#global-glo--global">GLOBAL (GLO &gt; GLOBAL)</a></li>
+<li><a href="#global-envelope-glo--env-beta-v10889">GLOBAL ENVELOPE (GLO › ENV, beta V10.8.89)</a></li>
 <li><a href="#the-menu-hold-home">The MENU (hold HOME)</a></li>
 </ul>
 </li>
@@ -286,6 +291,10 @@ FX › GATE page and V10.8.75 <a href="#math--algo-user-a-formula-of-your-own-v1
 V10.8.78 adds MATH's TIME and BYTE MORPH and RAMP as a MOD source, V10.8.79 DRONE CLAY's new keys, V10.8.81 the new
 REVERB ROOM and EQ's bars, V10.8.82 a second code part in flash)</p>
 <blockquote>
+<p><strong>Betas after V10.8.82.</strong> V10.8.83 to V10.8.96 are a private preview (the site's emulator runs V10.8.96); they are
+not in the public installer. What they add or change is marked <strong>(beta V10.8.xx)</strong> where it appears, and listed in
+<a href="#beta-preview-v10883v10896-not-in-the-public-firmware">Beta preview: V10.8.83–V10.8.96</a>. On V10.8.82 those parts
+are not there yet.</p>
 <p><em>Versión en español: <a href="manual.es.html">manual en español</a>.</em></p>
 </blockquote>
 <p>This manual is for musicians who have just installed JIANT FM and want to know how to play it, build songs with it
@@ -356,6 +365,35 @@ public version) or earlier: <a href="#whats-new-in-this-version">What's new in t
 </ul>
 <hr />
 <h2 id="whats-new-in-this-version">What's new in this version</h2>
+<h3 id="beta-preview-v10883v10896-not-in-the-public-firmware">Beta preview: V10.8.83–V10.8.96 (not in the public firmware)</h3>
+<p>These versions are betas: the site's emulator runs V10.8.96, the public installer still gives V10.8.82. Each item is
+described in its chapter, marked <strong>(beta V10.8.xx)</strong>.</p>
+<ul>
+<li><strong>V10.8.83–V10.8.84</strong>: a new engine, <strong>WAVE</strong>: JIANT BYTE's 16 waves as wavetables, A and B with POS, WARP, MIX,
+  DETUNE and SUB, 26 presets; V10.8.84 adds the user tables <strong>U1–U6</strong> from JIANT Studio's wavetable editor. See
+  <a href="#wave-wavetables-beta-v10883v10884">WAVE</a>.</li>
+<li><strong>V10.8.85–V10.8.86</strong>: <strong>GLO › PADS</strong>: the white keys 1–6 play each track as a pad (PLAY, MUTE, RESET; RESTART or
+  RESUME; QUANT; LATCH), the black keys' hints on screen. See <a href="#pads-glo--pads-beta-v10885">PADS</a>.</li>
+<li><strong>V10.8.86</strong>: <strong>FX + KNOB 1</strong> is the master <strong>DJ FILTER</strong> (CRUSH, THROW and DEPTH are gone); <strong>FX › REPEAT</strong> starts on
+  the next beat, in phase; <strong>SAVE LOOP</strong> goes into one part (<strong>LOOP A–D</strong>, OCT+ KEEP / OCT− CLEAR); lower background
+  noise; new ADD and WAVE pictures.</li>
+<li><strong>V10.8.87–V10.8.88</strong>: tails without bit-crush: the DAC gets 24 bits and the voices' mix keeps its bits.</li>
+<li><strong>V10.8.89</strong>: <strong>GLO › ENV</strong>, the <strong>GLOBAL ENVELOPE</strong>: ATK, DEC, SUS and REL scale every track's envelope at once. See
+  <a href="#global-envelope-glo--env-beta-v10889">GLOBAL ENVELOPE</a>.</li>
+<li><strong>V10.8.90–V10.8.91</strong>: <strong>LIFE</strong> extreme and evolving (past 80 each knob its whole range; who moves whom changes every
+  4 bars) and a dynamic <strong>LIFE FX</strong> (throws to the reverb and the delay, tails cut at bar ends, send patterns).</li>
+<li><strong>V10.8.92</strong>: <strong>SEQ EDIT</strong> moves the sequence as KNOB 4 turns (SHIFT, TRANSP, OCTAVE, NUDGE, ROTATE, STRETCH); the
+  Mitosis boot; the creatures wander; RADIO ONDA.</li>
+<li><strong>V10.8.93–V10.8.95</strong>: the round look (knobs as balls, faders as tubes, bars as pills, no rectangles); <strong>GEN
+  rewritten</strong> (verse, chorus and break with their own chords, a hook lead); the name: JIANT BIO in V10.8.92–V10.8.94,
+  <strong>JIANT FM · BIO Synthetic System</strong> again from V10.8.95; DRONE CLAY drawn as a mass.</li>
+<li><strong>V10.8.96</strong>: coloured background dots that move like microscopic beings; <strong>GEN</strong>: an ostinato bass or a tonic pedal
+  under moving chords, minor and modal harmony with sevenths, ninths and sus4.</li>
+</ul>
+<p><strong>Before you try them</strong> (compatibility): FX's old knobs CRUSH, THROW and DEPTH are gone; SAVE LOOP no longer clears B–D
+unless you pick OCT− CLEAR; LIFE above 60 and LIFE FX above 0 sound different; GEN gives another song for an old seed
+(saved projects do not change); renders differ in the lowest bits; Bluetooth's name was JIANT BIO in V10.8.92–V10.8.94
+(pair again). Details per version: <a href="https://github.com/juanjiant-bit/JIANT/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
 <h3 id="new-in-v10872-since-v10848">New in V10.8.72 (since V10.8.48)</h3>
 <p>The versions V10.8.49 to V10.8.72 in one list. Where a chapter below still describes the earlier screen, this list is right.</p>
 <ul>
@@ -784,7 +822,7 @@ files.</p>
 </tr>
 <tr>
 <td><strong>GLO</strong></td>
-<td>The GLO section: from elsewhere the page last shown; inside <strong>MIXER → SETUP</strong>, round (at power-on MIXER; SETUP: GLOBAL · SYSTEM · KEY SPLIT · KEY SPLIT 2; V10.8.38: on MIXER a tap of OCT+ turns KNOB 4 between BPM and DJ FILT).</td>
+<td>The GLO section: from elsewhere the page last shown; inside <strong>MIXER → SETUP</strong>, round (at power-on MIXER; SETUP: GLOBAL · SYSTEM · KEY SPLIT · KEY SPLIT 2; V10.8.38: on MIXER a tap of OCT+ turns KNOB 4 between BPM and DJ FILT; beta V10.8.85 adds <strong>PADS</strong> before MIXER, beta V10.8.89 <strong>ENV</strong> after SETUP: MIXER → SETUP → ENV → PADS).</td>
 <td><strong>GLO</strong> layer: mutes, solos, levels, tap tempo, UNDO.</td>
 </tr>
 <tr>
@@ -1154,6 +1192,22 @@ and energy, or from the project's sounds); a new section, twelve kicks or ten se
 with no panel input the screen shows a VISUAL figure, a new one, on the whole screen, moving with the music. The first
 press, key or knob turn only brings the page back (it does nothing else). It does not start while the MENU is open. If
 SCREEN OFF comes later, the screen still goes dark at its time.</p>
+<h3 id="the-round-look-and-the-name-beta-v10892v10896">The round look and the name (beta V10.8.92–V10.8.96)</h3>
+<p><em>Beta: not in the public V10.8.82, whose screens this chapter shows.</em></p>
+<ul>
+<li><strong>The name</strong> (V10.8.92–V10.8.95): the betas V10.8.92 to V10.8.94 were called <strong>JIANT BIO</strong> (Bluetooth advertised as
+  JIANT BIO); from V10.8.95 it is <strong>JIANT FM</strong> again, with the tagline <strong>BIO Synthetic System</strong>, and Bluetooth is
+  <strong>JIANT FM-1</strong> again (pair it again if you paired it as JIANT BIO). The USB name did not change.</li>
+<li><strong>Boot</strong> (V10.8.92): <strong>Mitosis</strong>, a cell divides and writes the name (in capitals from V10.8.95).</li>
+<li><strong>The look</strong> (V10.8.93–V10.8.95): knobs are <strong>balls</strong> that change colour with the value, faders <strong>tubes</strong>, bars
+  <strong>pills</strong>; tabs are pills, cards, GENE's cards, the SONG grid and the menus rounded; the header has no yellow track
+  bar; BEING has no corner dials (its knobs are at the bottom). PLAY, GENE, STEP, the piano roll, LFO, TONE and more
+  pages are drawn in this style.</li>
+<li><strong>Living screens</strong>: the engines' creatures wander the screen and MATH's worm walks (V10.8.92); <strong>RADIO ONDA</strong>, the
+  song's wave round the knob with rings on the kick (V10.8.92); DRONE CLAY drawn as a mass each hit stretches along its
+  axis (V10.8.95); ADD drawn as a crown of partials and WAVE as its table in relief (V10.8.86); the background dots
+  coloured, moving like microscopic beings (V10.8.96).</li>
+</ul>
 <h3 id="panel-the-late-2026-screens-v10863">PANEL: the late-2026 screens (V10.8.63)</h3>
 <p>Some FM-1 units sold from late 2026 may carry another 1.3" screen, whose colours look washed out with the usual
 settings. <strong>MENU › DISPLAY › PANEL</strong> picks how the screen is set up:</p>
@@ -1256,8 +1310,8 @@ it was in 0.9.1, with its knobs and its picture (the ones 0.8.5's lenses drew).<
 </tr>
 <tr>
 <td><strong>GLO</strong></td>
-<td><strong>MIXER</strong>: MIXER · SENDS — <strong>SETUP</strong>: GLOBAL · SYSTEM · KEY SPLIT · KEY SPLIT 2</td>
-<td>6</td>
+<td><strong>MIXER</strong>: MIXER · SENDS — <strong>SETUP</strong>: GLOBAL · SYSTEM · KEY SPLIT · KEY SPLIT 2 — (beta V10.8.89) <strong>ENV</strong>: GLOBAL ENVELOPE — (beta V10.8.85) <strong>PADS</strong>: PADS</td>
+<td>6 (beta: 8)</td>
 </tr>
 <tr>
 <td><strong>ENV</strong></td>
@@ -1309,6 +1363,12 @@ SONG: JAM, TAKE, ARRANGE).</p>
   stereo field by its neighbours' sound (an offset on its own PAN), every other track the other way, so two tracks
   play apart; quiet, a track goes back to its PAN. A project's old PUMP value is now its STEREO. (V10.8.64) Every LIFE
   depth works as before up to 60 and then curves up: at 100 about 2.5 times as much (STEREO 100: hard left and right).
+  <strong>(beta V10.8.90)</strong> Past 80 each knob sweeps its whole range (FILTER fully closed to open, STEREO hard left to
+  right, the FX sends wide open, TIMBRE to the top and detuning past 90); each track remembers about 3 bars of its
+  neighbours, and every 4 bars who moves whom changes. LIFE on costs 2 or 3 more points of CPU. <strong>(beta V10.8.91)</strong>
+  <strong>FX</strong> is dynamic: on a hit a track is thrown fully into the reverb or the delay, tails stop dead at bar ends and a
+  bigger throw follows the cut, and each track follows a send pattern that stretches from 1/16 to 1/4 (subtle at 25,
+  extreme at 100; at 0 as before).
   <strong>MACROS</strong> (V10.8.64, ECO's third page): KNOB 1–4 are the macros <strong>M1–M4</strong>, the same four as the FX layer's knobs
   (one value each, shared). <strong>HOME + SELECT</strong> there is <strong>DICE MACROS</strong>: new routes for the macros on the tracks that
   sound, and new values for the four; one UNDO point (GLO + G4).</li>
@@ -1371,7 +1431,7 @@ SONG: JAM, TAKE, ARRANGE).</p>
 <td>FILTER</td>
 <td>TIMBRE</td>
 <td>STEREO (V10.8.64; was PUMP)</td>
-<td>FX (0–100 % each, the whole project's)</td>
+<td>FX (0–100 % each, the whole project's; beta V10.8.90–V10.8.91: extreme past 80, FX throws)</td>
 </tr>
 <tr>
 <td>MACROS (V10.8.64)</td>
@@ -1985,7 +2045,9 @@ since 0.6.51: every project opens as it was.</p>
 </tbody>
 </table></div>
 <p>| KEY SPLIT | SPLIT | LOW TRK | HIGH TRK | KEY CUT |
-| KEY SPLIT 2 | LOW OCT | HIGH OCT | MIDI CH | MIDI CUT |</p>
+| KEY SPLIT 2 | LOW OCT | HIGH OCT | MIDI CH | MIDI CUT |
+| GLOBAL ENVELOPE (beta V10.8.89) | ATK (<strong>OFF</strong>, x0.25 … x3.97) | DEC (same) | SUS (same, the level) | REL (same) |
+| PADS (beta V10.8.85) | MODE (<strong>PLAY</strong>, MUTE, RESET) | START (<strong>RESTART</strong>, RESUME) | QUANT (OFF, <strong>1/16</strong>, 1/4) | LATCH (<strong>OFF</strong>, ON) |</p>
 <p><strong>SAVE</strong></p>
 <div class="tw"><table>
 <thead>
@@ -2498,7 +2560,7 @@ the REC layer as before.</p>
 layer's knobs and FX › PUNCH IN's cards; their routes are on FX › PUNCH IN › MACROS.</p>
 <hr />
 <h2 id="4-engines">4. Engines</h2>
-<p>Twelve engines, all synthesis, no samples: ANALOG, FM6, PHASE, <strong>MATH</strong> (LOFI until V10.6e), VOICE, WHEEL, <strong>WEST</strong>
+<p>Twelve engines (beta V10.8.83: thirteen, with <strong>WAVE</strong>), all synthesis, no samples: ANALOG, FM6, PHASE, <strong>MATH</strong> (LOFI until V10.6e), VOICE, WHEEL, <strong>WEST</strong>
 (in NOISE's place since V10.7.37), DRUM-X, ANIMAL, <strong>STRING</strong> (a plucked, struck or bowed string, and guitar feedback), <strong>ADD</strong> (additive) and <strong>EXT</strong>
 (external signals: the USB audio input, or SWARM, the Bluetooth around it). Any engine can go on any track. Pick them
 with <strong>PRESETS</strong> (one list over every engine) or with KNOB 2 (ENG) on SAVE &gt; PRESETS. Each track's four HOME knobs are
@@ -2591,6 +2653,12 @@ before loads as it was. PROGRAM CHANGE keeps 0.9.8's numbers (see <a href="#14-m
 <td>SOURCE (IN 1, IN 2, 1+2, STEREO, SWARM), GAIN, GATE, MODE (THRU, KEYS)</td>
 <td>WIDTH, RING, BITS, RATE</td>
 <td>(SWARM: its own, see <a href="#ext--swarm-a-melody-from-how-near-you-are-v106z6">EXT › SWARM</a>)</td>
+</tr>
+<tr>
+<td><strong>WAVE</strong> (beta V10.8.83)</td>
+<td><strong>WAVE</strong>: A, POS, WARP, AMT</td>
+<td><strong>OSC B</strong>: B, MIX, DETUNE, SUB</td>
+<td>A, POS, WARP, AMT</td>
 </tr>
 </tbody>
 </table></div>
@@ -3074,6 +3142,48 @@ loaded, it plays the formula the track holds. A project with USER opened on a fi
 there, without the formula.</p>
 <p><strong>B33–B48 and F33–F48 save</strong> (V10.8.75). Before, a MATH track on one of them made the project's save fail with
 <strong>SAVE FORMAT ERROR 4</strong>, and a user preset loaded it as B01; now both keep it.</p>
+<h3 id="wave-wavetables-beta-v10883v10884">WAVE: wavetables (beta V10.8.83–V10.8.84)</h3>
+<p><em>Beta: not in the public V10.8.82.</em> A wavetable engine made of JIANT BYTE's 16 waves: two oscillators, <strong>A</strong> and <strong>B</strong>,
+each a table of eight frames; <strong>POS</strong> moves through the frames. WAVE is engine 9 (the retired PHYS's place: old user
+presets with PHYS still play as ANALOG); in the lists it comes after ADD.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Page</th>
+<th>KNOB 1</th>
+<th>KNOB 2</th>
+<th>KNOB 3</th>
+<th>KNOB 4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>WAVE</strong> (EDIT 1)</td>
+<td><strong>A</strong>: the first table</td>
+<td><strong>POS</strong>: the position in the table (the MOD matrix's SHAPE moves it too)</td>
+<td><strong>WARP</strong>: OFF, SYNC, BEND, MIRROR, QUANT, FM (B into A's phase)</td>
+<td><strong>AMT</strong>: WARP's amount</td>
+</tr>
+<tr>
+<td><strong>OSC B</strong> (EDIT 2)</td>
+<td><strong>B</strong>: the second table</td>
+<td><strong>MIX</strong>: A … B (B at the same POS)</td>
+<td><strong>DETUNE</strong>: 0 one voice; up, three voices spread round the note</td>
+<td><strong>SUB</strong>: a sine an octave down</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>The tables</strong>: SINE, FM2, FMR, TRISY, SAWSQ, DRIVE, RING, FOLD, ODD, PULSE, STEP, BITS, FORMT, NOISE, SINTR, SATUR,
+  and (beta V10.8.84) <strong>U1–U6</strong>, your own tables sent from JIANT Studio's wavetable editor (the same protocol as JIANT
+  BYTE; FM has 6 slots, so a BYTE backup's U7 and U8 are skipped). An empty or damaged slot plays SINE.</li>
+<li><strong>26 presets</strong>: INIT WAVE, FM KEYS, SAW PAD, SYNC LEAD, SUB BASS, BIT TABLE, FM BELL, FORMANT, REESE, ACID BASS,
+  FM GROWL, 808 BOOM, WOBBLE, SWEEP PAD, MORPH PAD, GLASS PAD, PWM STRNG, SUPERSAW, SHIMMER, DARK DRONE, FM PLUCK,
+  METAL PLK, YAH LEAD, CHIME, NOISE RISE and HYPER SAW.</li>
+<li><strong>CPU</strong>: with FM, MIX, DETUNE and SUB on, a WAVE voice costs about 2.6 times an ANALOG voice. Turning POS on a user
+  table raises it for a few blocks while the table is drawn again.</li>
+<li>The page draws the table in relief (beta V10.8.86).</li>
+</ul>
 <h3 id="filter-every-engine">FILTER (every engine)</h3>
 <p>EDIT &gt; <strong>FILTER</strong>: <strong>TYPE</strong> LP, HP, BP, <strong>COMB</strong> or <strong>COMB-</strong> (V10.8.35: MS20 and LP24 are gone; a project or a preset that used them opens with LP. COMB and COMB- are a comb tuned to the note you play; CUT moves it, RES is how much
 it rings), <strong>CUT</strong>, <strong>RES</strong>, and KNOB 4: on ANALOG its own DRIVE, on every other engine the track's DIST. On ANALOG
@@ -3839,6 +3949,9 @@ change track, until you clear it.</p>
   <strong>GEN TECHNO 5-8 #1791</strong>.
 - <strong>F#5</strong> is <strong>UNDO</strong> of the last edit (<strong>UNDO STRETCH x2 5-8</strong>); again: <strong>REDO</strong>. Each action is one UNDO point, so
   <strong>GLO + G4</strong> takes it back too.</p>
+<p><strong>(beta V10.8.92) As you turn</strong>: with <strong>SHIFT, TRANSP, OCTAVE, NUDGE, ROTATE</strong> and <strong>STRETCH</strong>, KNOB 4 changes the
+sequence at once as it turns (no OCT+ needed) and the amount goes back to 0; <strong>F#5</strong> undoes the whole turn (one UNDO
+a turn).</p>
 <p><strong>Keys that act at once</strong> (no ACTION needed)</p>
 <div class="tw"><table>
 <thead>
@@ -4406,6 +4519,10 @@ runs and stops the transport without leaving the screen (0.6.97).</p>
 <p><strong>The generator can't make a piece while a song plays</strong> (SONG mode, SAVE + D5, ARRANGE's PLAY, or a quick chain): OCT+
 says <strong>SONG PLAYS: STOP IT TO EDIT</strong>. Stop the song, or turn SONG mode off with <strong>SAVE + D5</strong> so PLAY plays the loop.
 (RADIO, below, is the exception: it changes the piece by itself on the bar line.)</p>
+<p><strong>(beta V10.8.93, V10.8.96) GEN rewritten.</strong> Verse, chorus and break each have their own chords, and the lead is a
+hook in its own register above the pads (V10.8.93). The bass holds a riff or a tonic pedal while the chords move, there
+are more chords per loop, and minor and modal harmony uses sevenths, ninths and sus4 (V10.8.96). The same seed gives
+another song than in V10.8.82; a saved project does not change.</p>
 <p><strong>A part set OFF stays off</strong> (V10.8). The piece always has two melodic parts at least, but only parts left on
 <strong>AUTO</strong> are filled in for that (BASS first, then CHORDS). <strong>The GENRE is kept</strong> between visits (V10.8); power-on and
 NEW PROJECT start on EXPLORE.</p>
@@ -5138,8 +5255,13 @@ voices become one, in the middle: MIX 100 and the send whole, a vibrato. Hidden 
 <li><strong>DUCK</strong>: the kick pulls the rest down; <strong>REL</strong> is its release.</li>
 <li><strong>EQ</strong> (MASTER's third page): <strong>LOW</strong> (60 Hz), <strong>LO MID</strong> (250 Hz), <strong>HI MID</strong> (2 kHz), <strong>HIGH</strong> (8 kHz), −12 … +12 dB
   each. (V10.8.80) The page draws the four bands as bars about a centre line, under <strong>EQ 60 · 250 · 2K · 8K</strong>.</li>
+<li><strong>(beta V10.8.86–V10.8.88) Less noise</strong>: the master works with more resolution, DRUM's noise filter is fixed (a
+  less noisy tail on dry kicks and toms), the DAC gets 24 bits instead of 16 and the voices' mix keeps its bits: every
+  tail fades cleanly to silence, with MASTER down or up. Renders change in the lowest bits.</li>
 </ul>
 <h3 id="dj-filter-091-glo--mixers-knob-4-after-a-tap-of-oct-v10838">DJ FILTER (0.9.1; GLO › MIXER's KNOB 4 after a tap of OCT+, V10.8.38)</h3>
+<p><strong>(beta V10.8.86)</strong> <strong>FX held + KNOB 1</strong> turns the same DJ FILTER (the same value as MIXER's KNOB 4: a turn on one
+shows on the other); it stays where you leave it when FX is let go.</p>
 <p>On <strong>GLO › MIXER</strong>, KNOB 4 is the tempo (BPM) or the DJ FILTER: a short tap of <strong>OCT+</strong> on that page turns it from one
 to the other, and the card's label says which, <strong>BPM</strong> or <strong>DJ FILT</strong> (with a note held OCT+ is the expression key, as
 everywhere). Since V10.8.54 the screen also says it: <strong>KNOB 4: DJ FILTER</strong> or <strong>KNOB 4: BPM</strong>. From V10.8.3 to V10.8.37 it had no knob on the device (GLO › LIVE, where it had gone in V10.37, was
@@ -5282,7 +5404,10 @@ whole mix, what comes in on an EXT track too. This is the factory map (V10.7.59)
   silence; <strong>PITCH UP / PITCH DOWN</strong> (C#5 D#5): the mix's pitch ramps 12 semitones up or down over a bar and stays
   there; <strong>STRETCH</strong> (F#5): half a beat recorded, then played twice as slow at its own pitch, round and round. REPEAT,
   REVERSE, TAPE STOP and STRETCH come in on the next 1/16 while playing; of the buffer effects the last one pressed
-  plays. Below about 81 BPM, REPEAT 1/8 records at a lower quality (lo-fi), and much slower it is shown dimmed.</li>
+  plays. Below about 81 BPM, REPEAT 1/8 records at a lower quality (lo-fi), and much slower it is shown dimmed.
+  <strong>(beta V10.8.86)</strong> While playing, REPEAT starts on the <strong>next beat</strong> and repeats that beat's first 1/8, 1/16 or
+  1/32, in phase with the bar; a shorter one held over it (a roll) switches on the next 1/16; a REPEAT key on QUANT
+  starts as one on HOLD.</li>
 <li><strong>On the notes</strong>: OCT− / OCT+ (D4 E4), 1/2 TEMPO (F4), DEC− (short, plucky) / DEC+ (long) (G4 A4), STUTTER 1/8 / 1/16
   (B4 C5), ATK+ (slow attacks, drums too) (D5), ARP (E5; on a DRUM track a new fill every press), RANDOM (F5). They come
   in on the next 1/16 and act on every track. <strong>G#4 LOOP 3</strong>: every track repeats its last 3 steps while held; let go
@@ -5290,7 +5415,10 @@ whole mix, what comes in on an EXT track too. This is the factory map (V10.7.59)
 <li><strong>Knobs</strong> while FX is held (V10.7.59): the four <strong>macros M1–M4</strong>, moving whatever you routed them to on <strong>FX ›
   MACROS</strong>. They start from the value they had and go back to it when FX is let go (with FX LATCH they stay; OCT−
   ALL OFF puts them back). The earlier knobs (FILTER, CRUSH, THROW, DEPTH) are gone: to throw a track into the
-  delay, route a macro to DLY (it moves every track's delay send).</li>
+  delay, route a macro to DLY (it moves every track's delay send).
+  <strong>(beta V10.8.86)</strong> <strong>KNOB 1</strong> is the master <strong>DJ FILTER</strong> (centre off, left low-pass, right high-pass), the same
+  value as GLO › MIXER's KNOB 4; it stays where you leave it when FX is let go (recorded as automation with REC armed,
+  as on MIXER). <strong>KNOB 2–4</strong> are the macros M2–M4; M1 is still on HOME › MACROS and FX › PUNCH IN.</li>
 <li><strong>Black keys 1–6</strong>: mute T1–T6 while held (not saved).</li>
 <li><strong>G5 CLR AUTO</strong>: FX + G5 empties the punch-in lane (its automation) and nothing else, stopped or playing; while
   recording it erases only where the playhead passes.</li>
@@ -5309,6 +5437,26 @@ works as before and closes when let go.</p>
 <p><strong>FX LATCH</strong> (MENU &gt; CONTROL &gt; FX LATCH, <strong>OFF by default</strong>; ON by default from 0.6.44 to 0.6.63): ON, a key pressed
 with FX toggles its effect on and off, the knob macros keep their values, <strong>FX + OCT−</strong> turns everything off (FX ALL
 OFF). Latched effects are not recorded into the lane.</p>
+<h3 id="pads-glo--pads-beta-v10885">PADS (GLO › PADS, beta V10.8.85)</h3>
+<p><em>Beta: not in the public V10.8.82.</em> The keys become pads, one per track, as on an MPC: you play the patterns with your
+fingers, stopped or playing. GLO's first page (SELECT left of MIXER, or a GLO tap from ENV); GLO still opens on MIXER.</p>
+<ul>
+<li><strong>White keys 1–6</strong> (F3 … D4) are the pads of T1–T6 (T5 and T6 only with TRACKS 6). The other white keys do nothing.</li>
+<li><strong>KNOB 1 MODE</strong>:</li>
+<li><strong>PLAY</strong>, stopped: hold a pad and its track plays its sequence at the tempo (GLOBAL BPM) without starting the
+    transport; let go and it stops, no note left hanging. Each pad runs on its own: hold several.</li>
+<li><strong>PLAY</strong>, playing: every live track goes silent except the ones whose pads you hold.</li>
+<li><strong>MUTE</strong>: a held pad mutes its track.</li>
+<li><strong>RESET</strong>: a press sends the track to step 1, on the QUANT grid.</li>
+<li><strong>KNOB 2 START</strong> (PLAY, stopped): <strong>RESTART</strong> from step 1 every press; <strong>RESUME</strong> from where you let go.</li>
+<li><strong>KNOB 3 QUANT</strong>: OFF (at once), <strong>1/16</strong> or 1/4. Stopped, the grid is the pads' own clock.</li>
+<li><strong>KNOB 4 LATCH</strong>: ON, a press turns PLAY or MUTE on and the next press off.</li>
+<li><strong>Black keys</strong> held with a pad: <strong>black 1</strong> (F#3) RESET, <strong>black 2</strong> (G#3) MUTE while held. (V10.8.86) The page says
+  what the black keys do.</li>
+</ul>
+<p>The mutes are the FX layer's (never a track's MUTE); nothing is saved or recorded, and leaving the page lets go of
+everything. The knobs are not saved with the project (at power-on PLAY, RESTART, 1/16, LATCH OFF). Stopped, the pads
+play at the internal tempo even with an external clock.</p>
 <h3 id="mutes-and-solos">Mutes and solos</h3>
 <ul>
 <li><strong>GLO held</strong>: black keys 1–6 mute T1–T6 (latched, saved with the project and in scenes); F3–D4 solo while held;
@@ -5495,7 +5643,12 @@ An empty part is saved at once.</p>
 <li><strong>The whole song to another project</strong> ("save as"): stopped, SAVE › PROJECTS, <strong>KNOB 1</strong> to the other project (it is
   not opened), <strong>KNOB 4</strong> SAVE, <strong>OCT+</strong> (see <a href="#save-song-as-save--project">SAVE SONG AS</a>). A project with music asks
   <strong>OVERWRITE PROJECT n?</strong> first. On the NAME screen <strong>KNOB 3</strong> picks SONG (everything) or LOOP (the music now, alone);
-  the screen says <strong>SAVED SONG n</strong> (or <strong>SAVED LOOP n</strong>).</li>
+  the screen says <strong>SAVED SONG n</strong> (or <strong>SAVED LOOP n</strong>).
+  <strong>(beta V10.8.86)</strong> NAME opens at once (no question before it); KNOB 3 picks <strong>SONG</strong> or <strong>LOOP A</strong>, <strong>LOOP B</strong>,
+  <strong>LOOP C</strong>, <strong>LOOP D</strong>: the music now into <strong>one part</strong> (the first turn lands on its next free part). Into an empty
+  project it is saved straight away; into one with music <strong>OCT+</strong> asks <strong>LOOP TO PROJECT nB</strong>: <strong>OCT+ KEEP</strong> writes
+  only that part (the other parts and the arrangement stay), <strong>OCT− CLEAR</strong> writes it and clears the rest and the
+  arrangement, any other key cancels. SONG asks <strong>OVERWRITE PROJECT n?</strong> on OCT+.</li>
 <li><strong>A generator draft</strong> (V10.8.52): saved this way, the draft <strong>ends</strong>: project n is the open project from then on, so
   SAVE + C4, the flash writes and the autosave go there, and <strong>RESTORE LAST</strong> brings this song back after power-off.
   (Before V10.8.52 it stayed a draft and RESTORE LAST gave back the music from before the generator.)</li>
@@ -5632,6 +5785,37 @@ track.</p>
 <h3 id="global-glo--global">GLOBAL (GLO &gt; GLOBAL)</h3>
 <p><strong>BPM</strong> (40–240), <strong>SWING</strong>, <strong>CLOCK</strong> (INT, USB +BT, TRS: follow MIDI clock and start/stop from that input; USB +BT is USB or Bluetooth), <strong>TUNE</strong>
 (±50).</p>
+<h3 id="global-envelope-glo--env-beta-v10889">GLOBAL ENVELOPE (GLO › ENV, beta V10.8.89)</h3>
+<p><em>Beta: not in the public V10.8.82.</em> Lengthen or shorten the envelopes of every track at once, without touching any
+track's own settings. GLO's ENV tab, after SETUP (MIXER → SETUP → ENV → PADS).</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>KNOB 1</th>
+<th>KNOB 2</th>
+<th>KNOB 3</th>
+<th>KNOB 4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ATK (attack)</td>
+<td>DEC (decay)</td>
+<td>SUS (sustain)</td>
+<td>REL (release)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>Each knob has 19 steps each side of the middle, <strong>OFF</strong>: there the tracks sound exactly as they are.</li>
+<li><strong>Right</strong> makes that stage longer on every track, up to <strong>x3.97</strong>; <strong>left</strong> shorter, down to <strong>x0.25</strong>. Each step is
+  one step of ENV's own knob, so every track gets the same factor whatever its value (DEC x2.06 doubles every decay).
+  <strong>SUS</strong> multiplies each track's sustain level.</li>
+<li>It changes the ENV page's envelope of every track (and ENV DEST through it, FM6's envelope from ENV, a DRUM kit's
+  ENV) and a DRUM kit's hits' DECAY. ENV 2, the filters' envelopes and FM6's operator envelopes are left alone.</li>
+<li>It works like a modulation: no knob of a track moves, and back at OFF everything is as it was.</li>
+<li>Saved with the project; older projects load OFF, CLEAR PROJECT sets OFF.</li>
+</ul>
 <h3 id="the-menu-hold-home">The MENU (hold HOME)</h3>
 <p><strong>SELECT</strong> walks every row (0.9.2), all four tabs in one chain (DISPLAY → CONTROL → AUDIO → SYSTEM; it stops at the
 first and the last), <strong>ALGORITHM</strong> jumps to the next / previous tab (its first row), <strong>any knob</strong> or <strong>OCT+ / OCT−</strong>
@@ -5945,7 +6129,8 @@ you play reaches all the tracks with a role at once, each in its own way, all fr
 <ul>
 <li><strong>Connect</strong>: MENU › SYSTEM › <strong>BLUETOOTH</strong> ON (with the music stopped the first time). The row shows <strong>ADV</strong> (waiting) and
   <strong>CONN</strong> once an app is connected. Connect from a Bluetooth MIDI app on the phone or computer (it appears as
-  <strong>JIANT FM-1</strong>); keep the app in the foreground, phones cut Bluetooth for apps in the background.</li>
+  <strong>JIANT FM-1</strong>); keep the app in the foreground, phones cut Bluetooth for apps in the background.
+  (beta V10.8.92–V10.8.94: <strong>JIANT BIO</strong>; from beta V10.8.95 JIANT FM-1 again: pair it again after either change.)</li>
 <li><strong>MIDI in</strong>: what the app sends plays the FM-1 exactly as USB-MIDI does (notes, CC, program change, bend, clock with
   CLOCK USB +BT, MIDI LEARN and MAP). <strong>MIDI out</strong>: what MENU › CONTROL › MIDI OUT lets out (KEYS / CLOCK / ALL) goes to the app too.
   No SysEx (the editor and updates stay on USB).</li>

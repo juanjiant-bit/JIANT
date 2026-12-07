@@ -437,6 +437,8 @@ run "installer CLI (fm1_install.py) against a simulated FM-1" python3 tests/inst
 run "published installers' patch (tools/patch_installer_downloads.py) on pages as built and as patched before" \
     python3 tests/patch_installer_test.py
 run "navigation map (docs/navigation-map*.svg) matches the firmware's chains" python3 tools/gen_nav_map.py --check
+run "the ports' control layouts (docs/smk37-controls.svg, docs/mpc-sample-controls.svg) as tools/gen_controls_svg.py draws them" \
+    python3 tools/gen_controls_svg.py --check
 
 if command -v node >/dev/null 2>&1; then
     run "web pages: editor protocol, package builder, update protocol" node web/test_web.mjs

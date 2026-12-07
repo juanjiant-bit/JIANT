@@ -104,13 +104,12 @@ footer a{color:var(--mid)}
 </style>
 </head>
 <body>
-<header class="top"><div class="in"><a class="brand" href="https://juanjiant-bit.github.io/JIANT/studio/"><span class="balls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span>JIANT <b>FM</b></span><small>Manuals</small></a><nav class="docs" aria-label="Manuals"><a href="manual.html">JIANT FM · FM-1</a><a href="manual-byte.html">JIANT BYTE · FM-1</a><a href="smk37.html">SMK-37</a><a href="mpc-sample.html">MPC Sample</a><a href="ports.html" aria-current="page">MPC plugin · ports</a><a href="plugin.html">VST3 · AU · LV2</a></nav></div></header>
+<header class="top"><div class="in"><a class="brand" href="https://juanjiant-bit.github.io/JIANT/studio/"><span class="balls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span>JIANT <b>FM</b></span><small>Manuals</small></a><nav class="docs" aria-label="Manuals"><a href="manual.html">JIANT FM · FM-1</a><a href="manual-ear.html">JIANT EAR (beta)</a><a href="manual-byte.html">JIANT BYTE · FM-1</a><a href="smk37.html">SMK-37</a><a href="mpc-sample.html">MPC Sample</a><a href="ports.html" aria-current="page">MPC plugin · ports</a><a href="plugin.html">VST3 · AU · LV2</a></nav></div></header>
 <div class="layout">
 <nav class="toc" aria-label="Contents"><details open><summary>Contents</summary>
 <ul>
 <li><a href="#full-power-on-a-bigger-cpu">Full power on a bigger CPU</a></li>
 <li><a href="#the-core">The core</a></li>
-<li><a href="#the-mpc-plugin">The MPC plugin</a></li>
 <li><a href="#licences">Licences</a></li>
 </ul>
 
@@ -119,19 +118,24 @@ footer a{color:var(--mid)}
 <section class="hero"><span class="balls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><p class="eyebrow">Manual · the ports and the MPC plugin (coming soon)</p><h1>JIANT <span class="fm">FM</span> beyond the FM-1</h1><svg class="wave" viewBox="0 0 320 22" preserveAspectRatio="none" aria-hidden="true"><path d="M3 11 Q13 1 23 11 T43 11 T63 11 T83 11 T103 11 T123 11 T143 11 T163 11 T183 11 T203 11 T223 11 T243 11 T263 11 T283 11 T303 11 T317 11" fill="none" stroke="#ff3d2e" stroke-width="4" stroke-linecap="round"/></svg>
 <p class="lead">The same firmware from the same sources on other machines: the MPC plugin for the MPC standalones (MPC OS 3.10.1+) and desktop VST2 hosts, the MPC Sample app, the desktop plugins. A song sounds the same on every one.</p><div class="bar"><a class="btn go" href="https://juanjiant-bit.github.io/JIANT/studio/#ports">JIANT Studio</a><a class="btn" href="https://github.com/juanjiant-bit/JIANT/blob/main/ports/README.md">GitHub</a></div></section>
 <h1 id="jiant-beyond-the-fm-1">JIANT beyond the FM-1</h1>
-<p>JIANT FM is meant to run whole, on its own, on more than one machine: the M-VAVE FM-1, the M-VAVE SMK-37 Pro / Elite
-and the Akai MPC Sample, plus a plugin for the MPC standalones and desktop hosts. Every one of them plays the same
-firmware sources (<code>firmware/src</code>), so a song sounds the same everywhere.</p>
+<blockquote>
+<p><strong>This page describes the V10.8.92 "JIANT BIO" ports line</strong> (branch <code>ccr-5aea3961-u3bo7p-smk37</code> at commit
+<code>6a61bb5e</code>): the SMK-37 build JIANT Studio's installer writes (<a href="smk37.html">docs/SMK37.md</a>) and the MPC Sample
+app of the release <a href="https://github.com/juanjiant-bit/JIANT/releases/tag/ports-V10.8.92-mpc1"><code>ports-V10.8.92-mpc1</code></a>
+(<a href="mpc-sample.html">mpc-sample/README.md</a>). The plugins are sold separately.</p>
+</blockquote>
+<p>JIANT BIO (JIANT FM until V10.8.92) is meant to run whole, on its own, on more than one machine: the M-VAVE FM-1, the
+M-VAVE SMK-37 Pro / Elite and the Akai MPC Sample. Every one of them plays the same firmware sources (<code>firmware/src</code>,
+here V10.8.92 "JIANT BIO"), so a song sounds the same everywhere.</p>
 <pre><code>                        firmware/src  (engines, sequencer, songs, generator, FX, UI, 240 x 240 screen)
                                   |
           +-----------------------+------------------------+
           |                                                |
    firmware/hal  (bare metal, JieLi AC79)           ports/core  (one C library, any CPU)
           |                                                |
-   +------+-------+                     +------------------+-------------------+
-   |              |                     |                  |                   |
- FM-1     SMK-37 Pro / Elite     web/emu (browser)   ports/mpc-plugin    MPC Sample app
- (today)  (same chip: next)      (today)             (this folder)       (next: its own OS)
+   +------+-------+                              +---------+---------+
+   |              |                              |                   |
+ FM-1     SMK-37 Pro / Elite              web/emu (browser)    MPC Sample app
 </code></pre>
 <div class="tw"><table>
 <thead>
@@ -144,65 +148,64 @@ firmware sources (<code>firmware/src</code>), so a song sounds the same everywhe
 <tbody>
 <tr>
 <td><a href="https://github.com/juanjiant-bit/JIANT/blob/main/ports/core"><code>core/</code></a></td>
-<td>The whole firmware as one C library: boot, audio, MIDI, the panel, the screen, the music saved and restored. The browser emulator's host layer behind a stable API (<a href="https://github.com/juanjiant-bit/JIANT/blob/main/ports/core/jiant_core.h"><code>jiant_core.h</code></a>).</td>
+<td>The whole firmware as one C library: boot, audio, MIDI, the panel, the screen, the music saved and restored, the sample slots. The browser emulator's host layer behind a stable API (<a href="https://github.com/juanjiant-bit/JIANT/blob/main/ports/core/jiant_core.h"><code>jiant_core.h</code></a>).</td>
 <td>Works, tested</td>
 </tr>
 <tr>
-<td><a href="https://github.com/juanjiant-bit/JIANT/blob/main/ports/mpc-plugin"><code>mpc-plugin/</code></a></td>
-<td>JIANT FM as an instrument plugin: MPC standalones (MPC OS 3.10.1+), and desktop VST2 hosts.</td>
-<td>Builds for ARM32, ARM64 and desktop; passes the SDK's host simulator; not yet tried on an MPC</td>
-</tr>
-<tr>
-<td><a href="https://github.com/juanjiant-bit/JIANT/blob/main/ports/juce-plugin"><code>juce-plugin/</code></a></td>
-<td>JIANT FM as VST3, AU, AUv3 (AUM on the iPad), LV2 and a standalone app, an editor made for a DAW (the screen, the tracks, each sound's presets and EDIT parameters, a sample browser with drag and drop, the samples saved in the session); up to 8 in one session, each its own JIANT.</td>
-<td>Builds and passes its host check on Linux; macOS, iOS and Windows built by CI</td>
-</tr>
-<tr>
 <td><a href="https://github.com/juanjiant-bit/JIANT/blob/main/ports/mpc-sample"><code>mpc-sample/</code></a></td>
-<td>JIANT as the MPC Sample's whole instrument, its own screen, the MPC's pads, buttons and knobs as the FM-1's panel, started from the microSD card (on keremimo's sample-base).</td>
-<td>Builds for ARM64; runs and passes its tests on Linux; not yet tried on an MPC Sample</td>
+<td>JIANT BIO V10.8.92 as the MPC Sample's whole instrument, its own screen, the MPC's pads, buttons and knobs as the FM-1's panel, started from the microSD card (on keremimo's sample-base).</td>
+<td>Builds for ARM64 (CI); runs and passes its tests on Linux; not yet tried on an MPC Sample</td>
 </tr>
 <tr>
 <td>SMK-37</td>
-<td>JIANT on the SMK-37 Pro / Elite, bare metal like the FM-1 (same AC791N chip, same screen and audio format).</td>
-<td>Next</td>
+<td>JIANT on the SMK-37 Pro / Elite, bare metal like the FM-1 (<code>./build.sh --board smk37 --model pro\|elite</code>, <a href="smk37.html">docs/SMK37.md</a>). Without the generator (GEN, RADIO, TRACK GEN: the room BIO needs there).</td>
+<td>Builds</td>
 </tr>
 </tbody>
 </table></div>
+<p>The plugins (an MPC plugin, VST3 / AU / LV2) are not part of this line: they are sold separately (their sources in
+this tree: <a href="https://github.com/juanjiant-bit/JIANT/blob/main/ports/mpc-plugin"><code>mpc-plugin/</code></a>, <a href="https://github.com/juanjiant-bit/JIANT/blob/main/ports/juce-plugin"><code>juce-plugin/</code></a>).</p>
 <h2 id="full-power-on-a-bigger-cpu">Full power on a bigger CPU</h2>
 <p>The FM-1's chip is small, and JIANT lives within it: when the load runs high it gives way (STRING, WEST and VOICE at
-half the rate, FM6 at a quarter, the heavy reverbs as lighter ones, voices faded), all parts share 8 voices, and
-EXPLORE keeps its pieces light. The ports run on far bigger CPUs, so the core builds with <code>FELUCCA_HOST_POWER</code>
-(<code>firmware/src/core.h</code>; the FM-1, the browser emulator and the host tests are untouched by it):</p>
+half the rate, the heavy reverbs as lighter ones, voices faded), the parts share a budget of voices (the ones not
+playing chords a line of two), and GEN keeps its pieces within the FM-1's budget. The ports run on far bigger CPUs, so the core builds with <code>FELUCCA_HOST_POWER</code>
+(<code>firmware/src/core.h</code>; the FM-1, the SMK-37, the browser emulator and the host tests are untouched by it):</p>
 <ul>
-<li><strong>Every track its own 8 voices</strong> (48 in all), not 8 between all of them.</li>
-<li><strong>EXPLORE at full size</strong>: no lighter pieces for the FM-1's CPU.</li>
+<li><strong>Every track its own 8 voices</strong> (48 in all, <code>voice.c</code> <code>voice_cap0</code>), none of them a line of two (VPOL off).</li>
+<li><strong>GEN at full size</strong>: no lighter pieces for the FM-1's CPU (<code>gen.c</code> <code>gcpu_fit</code> not run).</li>
 <li>
-<p><strong>The load measured in real time on that CPU</strong> (<code>web/emu/felucca_web.c</code> <code>JIANT_REAL_LOAD</code>): the firmware's own
-  governor and overload guard stay, so the sound gives way only if that CPU itself runs short; on one with room it
-  never does. <code>jiant_cpu_percent()</code> and friends report it; the MPC Sample app shows it on the screen (CPU, red when
+<p><strong>The load measured in real time on that CPU</strong> (<code>web/emu/felucca_web.c</code> <code>JIANT_REAL_LOAD</code>; each part's own time,
+  <code>fx.c</code> <code>MC_TICKS</code>, for the admission of new voices): the firmware's own overload guard and half rate stay, so the
+  sound gives way only if that CPU itself runs short; on one with room it never does. <code>jiant_cpu_percent()</code> and friends report it; the MPC Sample app shows it on the screen (CPU, red when
   anything gave way), in <code>status</code>, and <code>jiant --bench</code> measures the bench song on the MPC's own CPU.</p>
 </li>
 <li>
 <p><strong>Samples</strong> (<code>firmware/src/smp_slots.c</code>, the API in <a href="https://github.com/juanjiant-bit/JIANT/blob/main/ports/core/jiant_core.h"><code>jiant_core.h</code></a>): 16 slots of up to 60 s,
   mono or stereo, loaded from the host's PCM at any rate (made and resampled on the host's own thread, handed to the
   audio thread by pointer, freed by <code>jiant_service</code> on the host's service thread), recorded from the device's input
-  (<code>jiant_input</code>), JIANT's master or a track, and played by two engines in the FM-1's retired slots, <strong>SAMPLE</strong> (4:
-  one shot with experimental modes and triggers, a feedback comb, DESTROY, REC) and <strong>GRAIN</strong> (8: granular, on a slot
-  or LIVE on the input or the master, time-stretch, feedback and shimmer), and by a sample layer on every <strong>DRUM-X</strong>
-  sound (SMORPH and its blends). The controls: <a href="mpc-sample.html#samples-sample-grain-and-drum-xs-sample-layer"><code>mpc-sample/README.md</code></a>.
-  On the FM-1 none of it exists: a project made with them plays SAMPLE and GRAIN as ANALOG there (the retired engines'
-  way) and DRUM-X as its synthesized kit (the layer's values sit in slots a DRUM track there never reads).</p>
+  (<code>jiant_input</code>), JIANT's master or a track, and played by two engines in the FM-1's retired numbers, <strong>SAMPLE</strong> (4:
+  one shot with experimental modes and triggers, a feedback comb, DESTROY, REC) and <strong>GRAIN</strong> (6, TRIO's: GRAIN's own
+  8 is STRING's, and PHYS's 9, where V10.8.48-mpc1 kept it, is WAVE's since V10.8.83; a project of V10.8.48-mpc1 loads
+  its GRAIN tracks as GRAIN still: granular, on a slot or LIVE on the input or the master, time-stretch, feedback and shimmer),
+  and by a sample layer on every <strong>DRUM-X</strong> sound (SMORPH and its blends). Their values beyond EDIT's eight sit in slots
+  a track of theirs never reads otherwise (SAMPLE and GRAIN: SWARM's, <code>eng_input.c</code> <code>SW_SLOT</code>; DRUM-X's layer: WHEEL's
+  ROTOR, DRIFT and MORPH, which a kit never reads). The controls: <a href="mpc-sample.html#samples-sample-grain-and-drum-xs-sample-layer"><code>mpc-sample/README.md</code></a>.
+  On the FM-1 and the SMK-37 none of it exists (their binaries are byte for byte as without it): a project made with
+  them plays SAMPLE and GRAIN as ANALOG there (their values kept; since V10.8.92 they are stored as ANALOG tracks, as
+  the FM-1 refuses a project naming a retired engine, with their own engine in a last block, <code>'H' 'P'</code>, that the FM-1
+  never reads) and DRUM-X as its synthesized kit.</p>
 </li>
 </ul>
-<p>On this computer (x86) the bench song renders at ~37x real time; on the MPC Sample's Cortex-A55 a share of one of
-its four cores, to be measured with <code>--bench</code> on the hardware.</p>
+<p>On an x86 computer the bench song renders at ~50x real time (<code>jiant --bench</code>: 2 % of one core); 48 SAMPLE voices
+(LOOP, the comb and DESTROY on a stereo slot) at ~5x, 48 of GRAIN's densest clouds at ~0.8x (<code>sample_test</code>). On the
+MPC Sample's Cortex-A55 a share of one of its four cores, to be measured with <code>--bench</code> on the hardware (CI runs it on
+ARM64).</p>
 <h2 id="the-core">The core</h2>
 <pre><code class="language-sh">ports/core/build.sh test      # build/core/libjiant_core.a, then its test
 </code></pre>
 <p>One device per library (the firmware keeps its state in globals), not thread safe; see the header. For several in
 one process (JIANT FM on several tracks of a DAW), <a href="https://github.com/juanjiant-bit/JIANT/blob/main/ports/core/jiant_copies.h"><code>jiant_copies.h</code></a>: the core compiled N times
-(<code>jiant_copy.c</code>, 8 in the JUCE plugin), each copy one translation unit with every external symbol renamed (the list,
+(<code>jiant_copy.c</code>, 8 for a plugin), each copy one translation unit with every external symbol renamed (the list,
 <code>copy_symbols.h</code>, is made from the core's object by <code>ports/core/build.sh symbols</code> and checked by the test), its API a
 table of functions; an instance claims a free copy and gives it back. The copies share nothing, so each may run on its
 own thread. Plain C and the preprocessor: no object tools, the same on Linux, Windows (clang-cl) and macOS. The test boots it,
@@ -213,37 +216,9 @@ SMORPH 0 bit for bit the FM-1's DRUM-X), REC from the master, the bounds at the 
 <code>fm1_load_test</code>, the core built as the FM-1 is, loads the project it saved; <code>copies_test</code> links 8 copies beside the
 single library: copy 0 plays what the single core plays, sample for sample; three copies on three threads at once play
 what three others play one after another, bit for bit; one copy's music and samples touch no other's.</p>
-<h2 id="the-mpc-plugin">The MPC plugin</h2>
-<pre><code class="language-sh">pip install ziglang           # the cross compiler, as inMusic's SDK uses
-python3 ports/mpc-plugin/build.py
-</code></pre>
-<p>It fetches inMusic's <a href="https://github.com/inmusic-software/mpc-plugin-builder-sdk">MPC Plugin SDK</a> (MIT) at a pinned
-commit into <code>build/mpc-plugin-sdk</code>, builds the core and the plugin for the desktop, ARM32 and ARM64, runs the SDK's
-host simulator (the MPC's load sequence and its quirks, at 44.1 kHz and at 48 kHz), and assembles the folder the MPC
-installs, checked with the SDK's <code>validate.py</code>:</p>
-<pre><code>build/mpc-plugin/Juan Jiant - VST - JIANT FM/      (and a zip of it)
-</code></pre>
-<p>On an MPC: Preferences &gt; Enhancements (Beta) &gt; Enable Enhancements and External Plugin Support; copy the folder to
-<code>VST2 Plugins</code> on a USB drive or SD card, restart, and load JIANT FM on a plugin track.</p>
-<p>What the plugin does:</p>
-<ul>
-<li><strong>MIDI</strong>: channels 1 to 4 play tracks 1 to 4 (GLO &gt; MIDI IN ROUTE CH1-4).</li>
-<li><strong>Sync Host</strong> (default): the sequencer follows the MPC's transport and tempo (a 24 PPQN clock made from the host's
-  beats). <strong>Internal</strong>: its own tempo; <strong>Play</strong> starts and stops it.</li>
-<li><strong>GENE</strong>: genre, seed, energy and form; <strong>Generate</strong> makes a song.</li>
-<li><strong>The music is saved in the MPC project</strong>: the live section, the songs and the user presets.</li>
-<li><strong>Any sample rate</strong>: 44.1 kHz as is (the MPC's), other rates resampled.</li>
-</ul>
-<p>Limits, today:</p>
-<ul>
-<li><strong>No JIANT screen inside an MPC</strong>: MPC plugins show only the MPC's parameter page. The full JIANT, its screen and
-  its UI, is the MPC Sample app's job (<a href="https://github.com/juanjiant-bit/JIANT/blob/main/ports/mpc-sample"><code>mpc-sample/</code></a>), not the plugin's.</li>
-<li><strong>One JIANT per project</strong>: a second instance stays silent (the firmware is one device).</li>
-<li>Tried in the SDK's host simulator, not yet on MPC hardware.</li>
-</ul>
 <h2 id="licences">Licences</h2>
-<p>JIANT is GPL-3.0-only. The SDK's framework is MIT and links into the plugin under the GPL; the plugin folder carries
-JIANT's <code>LICENSE</code> and where its source is. The SMK-37's own SDK library is proprietary: the SMK-37 port is to run bare
+<p>JIANT is GPL-3.0-only. The MPC Sample app runs on sample-base and JUCE (AGPL-3.0): it is conveyed as a whole under the
+AGPLv3 (<a href="mpc-sample.html#licences"><code>mpc-sample/README.md</code></a>). The SMK-37's own SDK library is proprietary: the SMK-37 port is to run bare
 metal on JIANT's own HAL, as on the FM-1, not linked with it.</p>
 </main>
 </div>

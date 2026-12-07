@@ -181,7 +181,8 @@ ESSENTIAL_BYTE = {
 }
 
 BYTE_SITE = "https://juanjiant-bit.github.io/JIANT-BYTE/"
-# each firmware's full manual: its texts per language (the hero, the buttons); "new" and "inter" are optional buttons
+# each firmware's full manual: its texts per language (the hero, the buttons); "ess" (the essentials), "new" and "inter"
+# (buttons) are optional
 FW = {
     "fm": dict(brand="FM", ess=ESSENTIAL, ui=UI, title='JIANT <span class="fm">FM</span>', inter="https://juanjiant-bit.github.io/JIANT/manual/",
                eyebrow={"en": "User manual · M-VAVE FM-1", "es": "Manual de uso · M-VAVE FM-1"},
@@ -195,11 +196,24 @@ FW = {
                  eyebrow={"en": "User manual · v1.4.6 beta · M-VAVE FM-1", "es": "Manual de uso · v1.4.6 beta · M-VAVE FM-1"},
                  lead={"en": "All of JIANT BYTE on one page: formulas as voices, ALIEN's radio, DRONE CLAY, every button, knob and message named as the device shows it. If you read one chapter, read <a href=\"#14-saving-and-loading\">Saving and loading</a>.",
                        "es": "Todo JIANT BYTE en una página: fórmulas como voces, la radio ALIEN, DRONE CLAY, cada botón, perilla y mensaje con el nombre que muestra el aparato. Si leés un solo capítulo, que sea <a href=\"#14-guardar-y-cargar\">Guardar y cargar</a>."}),
+    # JIANT EAR (the sample firmware, a beta): its own manual, in the same look
+    "ear": dict(brand="EAR", ess=None, title='JIANT <span class="fm">EAR</span>', inter=None,
+                ui={"en": {"title": "JIANT EAR — User Manual", "toc": "Contents", "dl": "Download", "other": ("Español", "manual-ear.es.html"),
+                           "new": ("JIANT FM manual", "manual.html"), "self": "manual-ear.html"},
+                    "es": {"title": "JIANT EAR — Manual de uso", "toc": "Índice", "dl": "Descargar", "other": ("English", "manual-ear.html"),
+                           "new": ("Manual de JIANT FM", "manual.es.html"), "self": "manual-ear.es.html"}},
+                eyebrow={"en": "User manual · M-VAVE FM-1 · beta", "es": "Manual de uso · M-VAVE FM-1 · beta"},
+                lead={"en": "The FM-1 as a sample box: four engines that play recorded sounds (DRUM-S, SAMPLER, GRAIN, EXT), 16 slots, "
+                            "REC and CHOP on the device. Every page, knob and message named as the device shows it.",
+                      "es": "El FM-1 como caja de samples: cuatro motores que tocan sonidos grabados (DRUM-S, SAMPLER, GRAIN, EXT), 16 slots, "
+                            "REC y CHOP en el aparato. Cada página, perilla y mensaje con el nombre que muestra el aparato."}),
 }
 # the full manuals the generator makes: (firmware, language, source, page in docs/guide)
 MANUALS = [
     ("fm", "en", "docs/MANUAL.md", "manual.html"),
     ("fm", "es", "docs/MANUAL.es.md", "manual.es.html"),
+    ("ear", "en", "docs/MANUAL-EAR.md", "manual-ear.html"),
+    ("ear", "es", "docs/MANUAL-EAR.es.md", "manual-ear.es.html"),
     ("byte", "en", "docs/MANUAL-BYTE.md", "manual-byte.html"),
     ("byte", "es", "docs/MANUAL-BYTE.es.md", "manual-byte.es.html"),
 ]
@@ -314,6 +328,7 @@ STUDIO = "https://juanjiant-bit.github.io/JIANT/studio/"
 GH = "https://github.com/juanjiant-bit/JIANT/blob/main/"
 PAGES = [
     ("fm", "manual.html", "JIANT FM · FM-1"),
+    ("ear", "manual-ear.html", "JIANT EAR (beta)"),
     ("byte", "manual-byte.html", "JIANT BYTE · FM-1"),
     ("smk37", "smk37.html", "SMK-37"),
     ("mpc", "mpc-sample.html", "MPC Sample"),
@@ -321,19 +336,20 @@ PAGES = [
     ("plugin", "plugin.html", "VST3 · AU · LV2"),
 ]
 # a source's .md the other pages are made from (links between them stay inside the manuals)
-MD_PAGE = {"docs/MANUAL.md": "manual.html", "docs/MANUAL.es.md": "manual.es.html", "docs/SMK37.md": "smk37.html",
-           "docs/MANUAL-BYTE.md": "manual-byte.html", "docs/MANUAL-BYTE.es.md": "manual-byte.es.html",
+MD_PAGE = {"docs/MANUAL.md": "manual.html", "docs/MANUAL.es.md": "manual.es.html",
+           "docs/MANUAL-EAR.md": "manual-ear.html", "docs/MANUAL-EAR.es.md": "manual-ear.es.html",
+           "docs/MANUAL-BYTE.md": "manual-byte.html", "docs/MANUAL-BYTE.es.md": "manual-byte.es.html", "docs/SMK37.md": "smk37.html",
            "ports/mpc-sample/README.md": "mpc-sample.html", "ports/README.md": "ports.html",
            "ports/juce-plugin/README.md": "plugin.html"}
 PORT_DOCS = {
     "smk37": dict(src="docs/SMK37.md", eyebrow="Manual · M-VAVE SMK-37 Pro / Elite", shot="smk37.webp",
                   title='JIANT <span class="fm">FM</span> on the SMK-37',
                   lead="JIANT bare metal on the SMK-37's own chip (the FM-1's AC791N): 37 keys, 16 RGB pads, 8 encoders and 4 faders as its panel, the same web editor and the same sounds. In development.",
-                  links=[("Try it in the browser", "https://juanjiant-bit.github.io/JIANT/emu/devices.html#smk37"), ("JIANT Studio", STUDIO + "#ports")]),
+                  links=[("Installer", STUDIO + "smk37/"), ("Controls", "#the-control-mapping-rhythmers-layout"), ("Try it in the browser", "https://juanjiant-bit.github.io/JIANT/emu/devices.html#smk37"), ("JIANT Studio", STUDIO + "#ports")]),
     "mpc": dict(src="ports/mpc-sample/README.md", eyebrow="Manual · Akai MPC Sample", shot="mpc.webp",
                 title='JIANT <span class="fm">FM</span> on the MPC Sample',
                 lead="JIANT as the MPC Sample's whole instrument, started from the microSD card: its screen, pads, buttons and knobs as the FM-1's panel, with the SAMPLE and GRAIN engines, DRUM-X with samples and 16 sample slots. Preview: testers wanted.",
-                links=[("Download", "https://github.com/juanjiant-bit/JIANT/releases"), ("Try it in the browser", "https://juanjiant-bit.github.io/JIANT/emu/devices.html#mpc"), ("JIANT Studio", STUDIO + "#ports")]),
+                links=[("Download", "https://github.com/juanjiant-bit/JIANT/releases/tag/ports-V10.8.92-mpc1"), ("Controls", "#the-controls-on-v10892"), ("Try it in the browser", "https://juanjiant-bit.github.io/JIANT/emu/devices.html#mpc"), ("JIANT Studio", STUDIO + "#ports")]),
     "ports": dict(src="ports/README.md", eyebrow="Manual · the ports and the MPC plugin (coming soon)", shot="mpc-plugin.webp",
                   title='JIANT <span class="fm">FM</span> beyond the FM-1',
                   lead="The same firmware from the same sources on other machines: the MPC plugin for the MPC standalones (MPC OS 3.10.1+) and desktop VST2 hosts, the MPC Sample app, the desktop plugins. A song sounds the same on every one.",
@@ -458,11 +474,12 @@ def build(lang, src, dst, fw="fm"):
     ui = f["ui"][lang]
     text = inline_images(src.read_text(encoding="utf-8"), src.parent)
     body, toc = convert(text, src.relative_to(ROOT).as_posix())
-    first_h2 = body.find("<h2")
-    if first_h2 < 0:
-        first_h2 = len(body)
-    body = body[:first_h2] + essential(lang, f["ess"]) + body[first_h2:]
-    toc = toc.replace("<ul>", f'<ul><li><a href="#essential">{f["ess"][lang][0]}</a></li>', 1)
+    if f["ess"]:
+        first_h2 = body.find("<h2")
+        if first_h2 < 0:
+            first_h2 = len(body)
+        body = body[:first_h2] + essential(lang, f["ess"]) + body[first_h2:]
+        toc = toc.replace("<ul>", f'<ul><li><a href="#essential">{f["ess"][lang][0]}</a></li>', 1)
     other, other_href = ui["other"]
     es = lang == "es"
     new = f'<a class="btn" href="{ui["new"][1]}">{ui["new"][0]}</a>' if ui.get("new") else ""
