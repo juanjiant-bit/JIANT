@@ -1167,3 +1167,35 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - La posición de cada forma cambia según la página.
   - Las perillas de EDIT pasan a tener cuatro colores (crema, amarillo, rosa y celeste), y las de GRAIN también (negro, rojo, cobalto y rosa).
 - **Costo:** la imagen queda en 578604 B (5.6 KB libres). Los gráficos se redibujan cada 45 ms.
+
+### 0.30 El banco por defecto: OBJETO, de la librería «Stems, Loops, and Samples» (beta21)
+- **El banco 1, el que suena al prender, ahora es OBJETO.** Reemplaza a VIVO. Sale de la librería libre «Stems, Loops, and Samples» (https://drive.google.com/drive/folders/12T5M8vR0Oa6RjI6TuzUAjPpdHDKAT16o): percusión de objetos de cocina, djembé, guitarra y campanas. El crédito está en LICENSING.md, en la guía y en la página de EAR.
+- **Los mismos papeles por slot,** así que los patrones y los presets siguen andando igual:
+
+| slot | papel | de dónde |
+| --- | --- | --- |
+| 1 | KICK | djembé abierto, el grave |
+| 2 | SNARE | pizzera |
+| 3 | CLAP | lata |
+| 4 | CHAT | shaker de nueces |
+| 5 | OHAT | cascabeles de tobillo |
+| 6 | TOM | djembé abierto, el tono |
+| 7 | RIM | clave |
+| 8 | PERC | botella (afinada a G#5) |
+| 9 | KEYS | campana con maza (C4) |
+| 10 | PAD | la nota aguda de la guitarra, sonando (C4, 11k) |
+| 11 | LEAD | la misma nota, el ataque (C4) |
+| 12 | BASS | la cuerda grave de la guitarra (C2, 11k; la guitarra está afinada en Do) |
+| 13 | BELL | campana «ting» (C4) |
+| 14 | AIR | maraca en remolino, sin graves (11k) |
+| 15 | LOOP | dos tiempos del loop «Funky Djembe» a 125 BPM (11k) |
+| 16 | FX | tapa de olla |
+
+- **Cómo se hizo:** los fundamentales se midieron por espectro y cada nota se llevó a su semitono, como en los otros bancos. El LOOP es el par de tiempos con más golpes, en la grilla del loop. Las fuentes procesadas están en `assets/ear/bank1/`, y `assets/ear/banks.txt` dice de qué archivo salió cada slot.
+- **El lugar:** ocupa lo mismo que VIVO. La flash de fábrica queda en 176056 B y la imagen en 578804 B (5.5 KB libres).
+- **GOLPE** sigue compartiendo los slots 9 a 16, que ahora son de OBJETO y de DURO.
+- **Tests:**
+  - SLOWPAD se renderiza 14 s: el PAD nuevo tiene la raíz en C4 (el viejo en F1, que sonaba 31 semitonos más rápido), así que ×4 y una octava abajo dura unos 11 s.
+  - BLEND SPEC se mide con DURO, porque OBJETO no tiene nada por encima de 6 kHz en el bombo ni por debajo de 120 Hz en el KEYS para comparar.
+- **Arreglo del build:** el chequeo «reference to ROM address» confundía una constante de las gráficas de beta20 (−56·65536 = 0xFFC80000) con una dirección. El ángulo ahora se escribe como 304°, que da lo mismo dentro de una vuelta.
+- Elegido sin escuchar en el equipo: los sonidos salen por análisis (espectro, ataque, largo). Si alguno no te gusta, se cambia por otro de la librería.

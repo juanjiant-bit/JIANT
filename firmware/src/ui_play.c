@@ -535,7 +535,7 @@ static void pm_home(void)
                 ux_mix(T_BG, SC[(h >> 28) & 3u], 30 + (int32_t)tw * 50 / 127), 256, 0);
     }
     for (k = 0; k < NTRK; k++) {                        /* the rings: where, how wide */
-        int32_t lat = (int32_t)((-56 + 22 * (int32_t)k) * 65536 / 360) & 0xFFFF, lv = trk[k].p[P_MUTE] ? 0 : (int32_t)trk_level(k);
+        int32_t lat = (int32_t)((304 + 22 * (int32_t)k) * 65536 / 360) & 0xFFFF, lv = trk[k].p[P_MUTE] ? 0 : (int32_t)trk_level(k);
         int32_t w = 50 + lv * 40 / 127 + (trk[k].p[P_MUTE] ? 0 : track_env[k] * 28 / 32767);
         rr[k] = PH_R * og_cos((uint32_t)lat) / 32768 * w / 100;
         yc[k] = PH_CY + PH_R * og_sin((uint32_t)lat) / 32768 * 30 / 32;

@@ -314,8 +314,11 @@ static void test_engine(const char *dir, uint32_t e, const uint8_t *notes, uint3
             preset(&trk[1], ENGI_INPUT, 0);
         snprintf(nm, sizeof nm, "%s_%s", en->name, en->presets[pi].name);
         w = wav_open(dir, nm);
-        st = render(&trk[0], notes, nn, 4u * FS / CTL, hold, input, w);
-        wav_close(w, 4u * FS / CTL * CTL);
+        {   /* (SLOWPAD: 4 times its PAD, an octave down at C3: 11 s, 14 s to hear it end) */
+            const uint32_t sec = strcmp(en->presets[pi].name, "SLOWPAD") ? 4u : 14u;
+            st = render(&trk[0], notes, nn, sec * FS / CTL, hold, input, w);
+            wav_close(w, sec * FS / CTL * CTL);
+        }
         snprintf(what, sizeof what, "%s %-9s sounds (rms %.3f, peak %.2f, side %.3f)", en->name, en->presets[pi].name,
                  st.rms, st.peak, st.side);
         check(what, st.rms > 0.004);
@@ -660,12 +663,14 @@ static void spec_dump(const char *path)
  * keeps it (storage_test.c) */
 /* (shaping beta 2) a hit of DRUM-S rendered dry into o (left, /32768), its parameters from set (id, value pairs) */
 #define B2N (FS / 2u)
+static uint32_t b2_bank;                                /* (the factory bank the hits play: 0 the default) */
 static void b2_hit(const int16_t (*set)[2], uint32_t ns, uint8_t note, uint16_t step, double *o)
 {
     static int32_t buf[2 * CTL];
     uint32_t b, i, n = 0;
     tracks_init();
     smp_init();
+    song.g[G_EBANK] = (int16_t)b2_bank; smp_fbank = 0xFF; smp_bank_pick(b2_bank);
     preset(&trk[0], ENGI_DRUM, 0);
     for (i = 0; i < 4u; i++)
         trk[0].p[P_DIST + i] = 0;
@@ -726,12 +731,15 @@ static void test_shape2(void)
                  e1, e2, eb);
         check(what, e1 * 4 < e2 && eb < 0.01);   /* (the master's dynamics: a trace of the other attack) */
     }
-    {   /* BLEND SPEC at MORPH 25 %: B's lows, A's highs (kit A slot 1 KICK, B slot 9) */
+    {   /* BLEND SPEC at MORPH 25 %: B's lows, A's highs (kit A slot 1 KICK, B slot 9; bank DURO's, whose kick has
+         * highs and whose slot 9 lows: OBJETO's djembe and bell have nothing over 6 kHz or under 120 Hz to tell apart) */
         const int16_t sa[2][2] = {{P_E4, 0}, {P_E5, 4}}, sb[2][2] = {{P_E4, 127}, {P_E5, 0}}, ss[2][2] = {{P_E4, 34}, {P_E5, 4}};
         double la, lb, ha, hb;
+        b2_bank = 1;
         b2_hit(sa, 2, 36, 0, A);
         b2_hit(sb, 2, 36, 0, B);
         b2_hit(ss, 2, 36, 0, sp);
+        b2_bank = 0; song.g[G_EBANK] = 0; smp_init(); smp_fbank = 0xFF; smp_bank_pick(0);
         la = b2_err(sp, A, 0.01, 0.4, 120, 0); lb = b2_err(sp, B, 0.01, 0.4, 120, 0);
         ha = b2_err(sp, A, 0.01, 0.4, 0, 6000); hb = b2_err(sp, B, 0.01, 0.4, 0, 6000);
         snprintf(what, sizeof what, "BLEND SPEC 25 %%: under 120 Hz B's (err %.2g vs A %.2g), over 6 kHz A's (%.2g vs B %.2g)", lb, la, ha, hb);
@@ -821,7 +829,7 @@ static void test_ebank(void)
     song.g[G_EBANK] = 0;
     smp_poll();
     check("ebank: back to bank 1", smp[0].d == EAR_SMP + EAR_FACT[0].off && smp[3].user);
-    if (EAR_NBANK >= 3u) {                              /* (GOLPE: a kit of its own, KEYS..FX shared with VIVO and DURO) */
+    if (EAR_NBANK >= 3u) {                              /* (GOLPE: a kit of its own, KEYS..FX shared with OBJETO and DURO) */
         uint32_t own = 1, shared = 1, j;
         song.g[G_EBANK] = 2;
         smp_poll();
@@ -834,7 +842,7 @@ static void test_ebank(void)
                 hit |= EAR_FACT[2u * SMP_N + k].off == EAR_FACT[j * SMP_N + k].off;
             shared &= hit;
         }
-        check("ebank: BANK 3 GOLPE: its eight hits its own, its 9..16 VIVO's or DURO's bytes", own && shared &&
+        check("ebank: BANK 3 GOLPE: its eight hits its own, its 9..16 OBJETO's or DURO's bytes", own && shared &&
               smp[0].d == EAR_SMP + EAR_FACT[2u * SMP_N].off && smp[3].user);
         song.g[G_EBANK] = 0;
         smp_poll();
