@@ -1028,3 +1028,17 @@ página.
   - **La perilla que estás girando:** debajo aparece una segunda tinta corrida, con el color de su perilla.
   - **NOTE:** la melodía se dibuja con pluma sobreimpresa y el paso que suena lleva una franja rosa.
   - `pl_poly` acepta hasta 32 esquinas.
+
+### 0.21 CHOP: un loop hecho kit (beta15)
+
+- Nuevo **DO → CHOP** en la página REC de cualquier motor (`smp_chop.c`):
+  - Toma el slot del motor y busca sus golpes. Un golpe es un bloque de 32 frames fuerte (al menos un octavo del más fuerte) que salta sobre los seis bloques anteriores (una vez y media, y por un dieciseisavo del más fuerte), a 45 ms o más del anterior.
+  - Si hay más de 8, se queda con los 8 que más saltan, en orden.
+  - Copia cada corte, de su golpe al siguiente, al **otro kit**: un slot en 9–16 va a 1–8, y uno en 1–8 va a 9–16.
+  - Los cortes quedan en la RAM, como las tomas de REC: SAVE los guarda. Se llaman CUT1..CUT8.
+  - Una pista DRUM-S pasa a ese KIT.
+  - Si encuentra menos de 3 golpes (una pared de ruido, un pad), corta en **8 partes iguales**, como la grilla de un sampler. Así queda el LOOP de DURO; el de VIVO da 3 golpes.
+- **DO ahora elige y OCT+ ejecuta.** Antes cada valor se ejecutaba al aparecer, así que girar hacia SAVE o RESET disparaba REC por el camino. Al elegir, la cabecera dice "OCT+: CHOP", y la perilla se queda en lo elegido.
+- Si REC o CHOP mueven la RAM durante una subida desde el editor, la subida se corta con rc 5 en vez de escribir en el lugar equivocado.
+- Tests (`ear_test test_chop`): un break de 6 golpes da 6 cortes exactos; uno de 12 se queda con los 8 más fuertes; DO solo no hace nada, OCT+ corta y pasa DRUM-S al KIT B; el LOOP de VIVO da golpes y el de DURO, 8 partes iguales.
+- Costo: unos 1.3 KB de imagen (quedan 6.8 KB).

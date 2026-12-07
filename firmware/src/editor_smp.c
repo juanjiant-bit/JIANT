@@ -14,7 +14,7 @@
  *   u21: three 7-bit bytes, LSB first. rc 0 done, 1 a bad request, 2 no room (the arena: SAVE or RESET first), 3 busy
  *   (a REC armed; SAVE: the song would not stop), 4 the flash failed, 5 out of order (no BEGIN, or a gap) */
 enum { ED_SMP = 110 };
-static struct { uint8_t on, slot, fmt, sh, root; char nm[6]; uint32_t fr, len, pos; } ed_sm;
+static struct { uint8_t on, slot, fmt, sh, root; char nm[6]; uint32_t fr, len, pos, top; } ed_sm;
 static uint32_t ed_u21(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 7 | (uint32_t)p[2] << 14; }
 static void ed_b21(uint32_t v) { ed_b(v); ed_b(v >> 7); ed_b(v >> 14); }
 static uint32_t ed_smp_bank_free(void)
@@ -56,7 +56,7 @@ static uint32_t ed_smp_op(const uint8_t *a, uint32_t n)
         ed_sm.slot = a[1]; ed_sm.fmt = a[2]; ed_sm.sh = a[3]; ed_sm.root = a[4];
         for (j = 0; j < 5u; j++) ed_sm.nm[j] = (char)(a[8 + j] >= 32u ? a[8 + j] : 0);
         ed_sm.nm[5] = 0;
-        ed_sm.fr = fr; ed_sm.len = len; ed_sm.pos = 0;
+        ed_sm.fr = fr; ed_sm.len = len; ed_sm.pos = 0; ed_sm.top = smp_top;
         ed_sm.on = 1;
         return 0;
     }
@@ -66,6 +66,7 @@ static uint32_t ed_smp_op(const uint8_t *a, uint32_t n)
         if (!ed_sm.on) return 5;
         if (n < 6u) return 1;
         if (srec.st != RQ_OFF) { ed_sm.on = 0; return 3; }   /* (a REC armed writes at the arena's top too) */
+        if (smp_top != ed_sm.top) { ed_sm.on = 0; return 5; }   /* (the arena moved meanwhile: a CHOP, a RESET: again) */
         if (ed_u21(a + 1) != ed_sm.pos) return 5;
         c = ed_unpack7(a + 4, n - 4u, buf, sizeof buf);
         if (!c || c > ed_sm.len - ed_sm.pos || ed_sm.len > SMP_ARENA - smp_top) return 1;
@@ -77,6 +78,7 @@ static uint32_t ed_smp_op(const uint8_t *a, uint32_t n)
         smp_t *s;
         if (!ed_sm.on || ed_sm.pos != ed_sm.len) return 5;
         if (srec.st != RQ_OFF) { ed_sm.on = 0; return 3; }
+        if (smp_top != ed_sm.top) { ed_sm.on = 0; return 5; }
         s = &smp[ed_sm.slot];
         fm1_irq_off();
         s->d = smp_arena + smp_top;

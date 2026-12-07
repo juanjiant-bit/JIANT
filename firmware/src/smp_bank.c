@@ -17,7 +17,9 @@
  *
  * DO (EDIT 4 > DO, any of EAR's engines): REC arms the recorder into the engine's slot (SAMPLER and GRAIN: SLOT, GRAIN
  * on LIVE the slot 16; DRUM-S and EXT: TARGET) from SRC, BARS long, at RATE; SAVE the bank; RESET the slot its factory
- * sample (a saved one: until power-on, unless SAVE follows). The knob goes back to "-" once done (smp_poll). */
+ * sample (a saved one: until power-on, unless SAVE follows); CHOP the slot's hits into the other kit (smp_chop.c). The
+ * knob picks, OCT+ does it (turning to CHOP passes REC, SAVE and RESET: none of them done); the knob keeps it (OCT+
+ * again: another take). */
 #define SB_DIR FL_SAMPLES
 #define SB_DATA (FL_SAMPLES + 0x1000u)
 #define SB_END (FL_SAMPLES + FL_SAMPLES_SIZE)
@@ -180,7 +182,10 @@ static uint32_t ear_target(const track_t *t)
     }
 }
 
+#include "smp_chop.c"                                   /* (CHOP: a loop into a kit) */
+
 /* the main loop: a recording done, the pages' DO, the extras in their ranges */
+static uint8_t ear_dol[NTRK];                           /* each track's DO as last seen */
 static void smp_poll(void)
 {
     uint32_t i, k;
@@ -198,9 +203,18 @@ static void smp_poll(void)
             if (t->p[EAR_X[k]] < e->xd[k].min || t->p[EAR_X[k]] > e->xd[k].max)
                 t->p[EAR_X[k]] = e->xd[k].def;
         d = t->p[EAR_X[EX_DO]];
-        if (d == DO_NONE || i >= trk_live)
+        if (d != ear_dol[i]) {                          /* (DO picks; OCT+ does it: turning to CHOP passes REC, SAVE ..) */
+            ear_dol[i] = (uint8_t)d;
+            if (d != DO_NONE && i == song.sel % NTRK) {
+                static char m[16];
+                str_cpy(m, "OCT+: ", sizeof m);
+                str_cat(m, N_REC_DO[d], sizeof m);
+                ui_message(m);
+            }
+        }
+        if (d == DO_NONE || i >= trk_live || !ear_go || i != song.sel % NTRK)
             continue;
-        t->p[EAR_X[EX_DO]] = DO_NONE;
+        ear_go = 0;
         switch (d) {
         case DO_REC:
             smp_rec_arm(ear_target(t), (uint32_t)ear_x(t, e->xd, EX_SRC), (uint32_t)ear_x(t, e->xd, EX_BARS),
@@ -214,6 +228,22 @@ static void smp_poll(void)
             else
                 ui_message(smp_bank_save() ? "SAVE FAILED" : "SAMPLES SAVED");
             break;
+        case DO_CHOP: {
+            static char m[24];
+            uint32_t d0;
+            int32_t n;
+            if (srec.st != RQ_OFF) { ui_message("REC IS ON: WAIT"); break; }
+            n = smp_chop(ear_target(t), &d0);
+            if (n > 0) {
+                if (t->eng_req == ENGI_DRUM) t->p[P_E0] = d0 ? 1 : 0;   /* (DRUM-S: the kit the cuts went to) */
+                str_cpy(m, "CHOP: ", sizeof m);
+                fmt_cat(m, n);
+                str_cat(m, chop_even ? (d0 ? " EVEN > 9-16" : " EVEN > 1-8") : d0 ? " HITS > 9-16" : " HITS > 1-8", sizeof m);
+                ui_message(m);
+            } else
+                ui_message(n < 0 ? "NO ROOM: SAVE OR RESET" : "NO HITS FOUND");
+            break;
+        }
         case DO_RESET:
             if (smp_rec_busy(ear_target(t)))
                 srec.st = RQ_OFF;
