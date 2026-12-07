@@ -1005,7 +1005,7 @@ página.
   - En salas oscuras se suman, como luces: los cruces se aclaran hasta el blanco.
   - Sobre el fondo, cada forma conserva su color.
   - `pl_poly` (polígono convexo con antialias) y `pl_band` (una barra) en `ui_play.c`.
-- **Grano suave**, fijo como el de un papel: uno de cada dieciséis píxeles de las formas, un poco más oscuro o más claro.
+- **Grano suave**, fijo como el de un papel: uno de cada ocho píxeles de las formas, un poco más oscuro o más claro.
 - Salas rediseñadas:
   - **HOME:** las seis pistas son cuñas apiladas (póster "layers"). El largo es el nivel; con un golpe la cuña se estira. La pista elegida lleva una pelota negra en la punta y su sonido arriba.
   - **FX › SENDS:** cuatro barras que se cruzan (póster "Attributes"): DIST horizontal, DELAY vertical, SPACE y CHORUS en diagonal. El ancho es el envío. Leyenda de colores a la izquierda.
