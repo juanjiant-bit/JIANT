@@ -1,8 +1,10 @@
 # JIANT FM — Manual de usuario
 
-**JIANT FM V10.8.76 para el M-VAVE FM-1** (versión pública; lo que cambió desde la V10.8.48 está en
+**JIANT FM V10.8.82 para el M-VAVE FM-1** (versión pública; lo que cambió desde la V10.8.48 está en
 [Lo nuevo en V10.8.72](#lo-nuevo-en-v10872-desde-v10848); la V10.8.73 suma la zona extrema del OTT, DEPTH 85–100, la
-V10.8.74 la página FX › GATE y la V10.8.75 [MATH › ALGO USER](#math--algo-user-una-fórmula-propia-v10875), una fórmula propia; la V10.8.76 avisa cómo PRESETS llega a los pasos 17–64)
+V10.8.74 la página FX › GATE y la V10.8.75 [MATH › ALGO USER](#math--algo-user-una-fórmula-propia-v10875), una fórmula propia; la V10.8.76 avisa cómo PRESETS llega a los pasos 17–64;
+la V10.8.78 suma TIME y MORPH en MATH BYTE y el RAMP como fuente de MOD, la V10.8.79 las teclas nuevas de DRONE CLAY, la
+V10.8.81 el REVERB ROOM nuevo y las barras del EQ, la V10.8.82 una segunda parte de código en la flash)
 
 > *English version: [MANUAL.md](MANUAL.md).*
 
@@ -44,6 +46,24 @@ versión pública) o de antes: [Qué hay de nuevo en esta versión](#qué-hay-de
 
 Las versiones V10.8.49 a V10.8.72 en una lista. Donde un capítulo de abajo todavía describe la pantalla anterior, vale esta lista.
 
+- **V10.8.82**: una **segunda parte de código** en la flash (como JIANT BYTE) tiene los comandos del editor web y los
+  generadores de GEN: quedan unos 32 KB libres en la app para lo que viene; el sonido es el de la V10.8.81, bit por
+  bit. El instalador web la escribe junto con la app; si falta, la pantalla dice **FLASH PART MISSING** (ver
+  [El firmware](#el-firmware)). Volver a la V10.8.81 no necesita nada especial.
+- **V10.8.81**: un **REVERB › ROOM** nuevo, más grande, difuso y siempre estéreo (SIZE también agranda la sala); en
+  ROOM, la perilla **MOD** de REVERB 2 es **DIFF** (la difusión de la cola) y **WIDE** abre más; SHIMMER y CLOUD lo
+  usan. Los proyectos con ROOM, SHIMMER o CLOUD suenan distinto; ROOM usa cerca de un 1,4 % más de CPU que el ROOM
+  simple de antes. Ver [Reverb](#reverb-cinco-modelos). Con ella (V10.8.80): **FX › EQ** vuelve a dibujar sus cuatro
+  bandas como barras, y los proyectos con DRONE CLAY guardados en la V10.8.21–V10.8.26 abren con CLAY apagado.
+- **V10.8.79**: **las teclas de DRONE CLAY**: con CLAY prendido (RUN SONG o FREE) una tecla toca su nota (REC la graba)
+  y golpea el MOD elegido en las páginas de CLAY; grabando, el golpe va a la **línea** de ese MOD, que suena en lugar
+  de su EUCLID. La página muestra la tarjeta de la última tecla. Ya no están los bancos de gestos en OCT− / OCT+ ni las
+  teclas de grado: OCT vuelve a ser la octava. Ver [DRONE CLAY](#drone-clay-seq--clay-v10821).
+- **V10.8.78**: **MATH › MORE**: **TIME** (V10.8.77: LOCK, el nuevo default, deja el ritmo de la fórmula igual en todas
+  las teclas; KEY como antes; TEMPO sigue el BPM) y, en BYTE, **ALGO B** y **MORPH** entre dos fórmulas. Un **RAMP** de
+  paso sin lock ahora es la fuente **RAMP** de la MOD matrix. Arreglo: un RAMP en un paso vacío de DRUM se conserva al
+  trabar un parámetro ahí. Las piezas nuevas de GEN con MATH cargan TIME LOCK (los proyectos de antes abren con KEY y
+  suenan igual).
 - **V10.8.76**: en una página SEQ con LEN mayor que 16, la pantalla dice **PRESETS: STEPS 1-16 OF 64** (las primeras
   tres veces después de prender): PRESETS mueve el cursor de pasos, la forma de llegar a los pasos 17–64.
 - **V10.8.75**: **MATH › ALGO USER**: cada pista MATH puede tocar una fórmula propia, escrita o generada en la pestaña
@@ -119,7 +139,7 @@ Las versiones V10.8.49 a V10.8.72 en una lista. Donde un capítulo de abajo toda
 - **SCL › CHORD** nombra la tríada de cada grado (**D-**, **E°**, **F**; V10.8.59). El DELAY de FX dibuja sus ecos
   como columnas (V10.8.53). Las criaturas se dibujan más parecidas a sus originales (V10.8.54–V10.8.55).
 - **Se fueron por espacio**: las líneas AUDIO LOAD de ABOUT y la curva de RAMP de SEQ › STEP FX (V10.8.49), la curva
-  del EQ de FX › MASTER (V10.8.53).
+  del EQ de FX › MASTER (V10.8.53; desde la V10.8.80 las cuatro bandas se dibujan como barras).
 - **Menos CPU** (V10.8.60): más partes del sonido corren desde la RAM; el sonido es el mismo, bit por bit.
 
 ### Lo nuevo en V10.8.48 (desde V10.8.21)
@@ -887,7 +907,7 @@ PHASE −1, como desde 0.6.51: todo proyecto abre como estaba.
 | DLY 2 | WIDE | PITCH | SCATTER | MOD |
 | DLY 3 | TYPE (ANALOG / DIGITAL / REVERS, V10.6h) | PING (OFF / ON) | DRIVE | RIGHT (V10.49: el tiempo propio del eco derecho) |
 | REVERB | TYPE | SIZE | DAMP (RESO: FOLLOW) | PRE (SHIMMER/CLOUD: AIR; RESO: PITCH); con OCT+ mantenido: **GATE** (V10.8.44) |
-| REVERB 2 | MOD | RATE | FILT | WIDE |
+| REVERB 2 | MOD (ROOM: DIFF, V10.8.81) | RATE | FILT | WIDE |
 | GATE (V10.8.74) | REV (el GATE de la reverb, 0–127) | DLY (el GATE del delay, 0–127) | — | — |
 | CHORUS | RATE | DEPTH | STEREO | MIX (V10.8.36) |
 | SLICER | MODE | PAT | RATE | DEPTH |
@@ -924,7 +944,7 @@ PHASE −1, como desde 0.6.51: todo proyecto abre como estaba.
 | SWARM 2 | SIDE (FAR / NEAR) | NOISE | MOD | WAVE (V10.8.38: 0 el seno, 1–8 una fórmula FLOAT) | EXT con SOURCE SWARM |
 | FOCUS (0.8.5) | PARAM (E1–E8) | su valor | SRC (el slot de MOD sobre él) | AMT | los sintes (no FM6, DRUM, EXT) |
 | MORE | MORPH | DRIFT | — (GAIN hasta V10.8.44: ahora en LEVEL) | — | ANALOG, PHASE |
-| MORE | RESTART | — | — | — | MATH |
+| MORE | RESTART | TIME (V10.8.77) | ALGO B (V10.8.78; BYTE y SYNC) | MORPH (V10.8.78; BYTE y SYNC) | MATH |
 | MORE | DEPTH | DUST | — | — | WHEEL (los del rotor) |
 | PLAY | POLY (POLY, MONO, LEG, UNI) | GLIDE | UNISON (su apertura) | VEL (cuánta velocidad le llega al sonido) | todos menos DRUM |
 | OPERATOR | OP | COARSE | FINE | OUTPUT | FM6 |
@@ -992,7 +1012,7 @@ recorre página por página, un toque de **SEQ** salta al grupo siguiente.
 | DRONE CLAY | DRONE CLAY (V10.8.21) | CLAY (OFF / ON) | DRONE (su octava sobre la ROOT) | PITCH (−24 … +36) | RATE |
 | DRONE CLAY | CLAY MOD | MOD (1–4) | DEST | SHAPE | AMOUNT |
 | DRONE CLAY | CLAY RHYTHM | MOD (1–4) | RATE | EUCLID | DECAY |
-| DRONE CLAY | CLAY TIME | RUN (SONG, FREE, SONG NOKEY, FREE NOKEY) | SEED | — | — |
+| DRONE CLAY | CLAY TIME | RUN (SONG, FREE: las teclas tocan y golpean el MOD, V10.8.79; SONG NOKEY, FREE NOKEY) | SEED | — | — |
 
 PRESETS en cualquier página SEQ mueve el cursor de pasos (V10.7.60: girada despacio un paso, rápido un compás entero;
 el encabezado dice el compás y el paso).
@@ -1193,6 +1213,21 @@ click; las notas siguen.
     compás, así el patrón se repite justo en el compás, empiece donde empiece la nota. LOOP OFF, y cualquier otro
     WAVE, suenan como antes.
   - Página **MORE** (RETRIG hasta V10.7.60): **RESTART ON** reinicia la fórmula desde el principio en cada nota.
+  - **TIME** (V10.8.77, KNOB 2 de MORE): qué le hace la nota al ritmo de la fórmula. El tiempo de una fórmula tiene dos
+    relojes: el rápido (la onda, su altura) y el lento (el ritmo, la frase). **LOCK** (el default de todo sonido de
+    fábrica y de GEN): la nota pone solo la altura, el reloj lento queda en el de C4, así cada tecla toca el mismo
+    ritmo, transpuesto. **KEY**: como antes de la V10.8.77, una tecla más arriba acelera toda la fórmula. **TEMPO**: el
+    reloj lento sigue el BPM del tema (BYTE y FLOAT; MOTION lo sigue escalando). En C4, KEY y LOCK suenan igual;
+    RESTART anda con cualquiera; WAVE SYNC queda como estaba. Los proyectos y presets de usuario guardados antes de la
+    V10.8.77 abren con **KEY** y suenan como sonaban; una pieza nueva de GEN con MATH suena distinto que antes con la
+    misma semilla en notas que no son C4.
+  - **ALGO B y MORPH en BYTE** (V10.8.78, KNOB 3 y KNOB 4 de MORE): BYTE (y SYNC) hacen morph entre dos fórmulas como
+    FLOAT. **ALGO B** es la segunda fórmula (B01–B48; un sonido de fábrica carga B01), **MORPH** va de ALGO (0: solo
+    ella, exactamente como antes y con la misma CPU) a ALGO B (127: solo ella); en el medio, las dos fórmulas corren
+    sobre el mismo tiempo, mezcladas, con TIME, LOOP, VARIANT, BEND y MOTION en las dos (así un morph usa más CPU
+    mientras está entre los extremos). Una fórmula USER también hace morph como ALGO. En FLOAT estas dos tarjetas
+    quedan vacías: su ALGO B y su MORPH están en FORMULA y MOTION. Al MORPH de BYTE llegan los registros de
+    automatización y el NRPN 71; la MOD matrix no.
   - **ALGO USER** (V10.8.75): una fórmula propia, mandada desde el editor, suena en ALGO **USER**, antes de B01 / F01;
     ver [MATH › ALGO USER](#math--algo-user-una-fórmula-propia-v10875). Desde la V10.8.75 B33–B48 y F33–F48 también se guardan y cargan como estaban.
 - **MORPH** (EDIT › **MORE**, en ANALOG y PHASE; página propia hasta V10.7.60): la onda se desliza de forma
@@ -1848,8 +1883,14 @@ timing. Una nota tocada justo en el primer instante después de PLAY va al paso 
   - **RAMP** (V10.6v, en el lugar de JUMP: un JUMP de antes se descarta): el primer lock de parámetro del paso es el
     parámetro y su destino; el valor se desliza hasta ahí **FROM KNOB** (desde el valor de la perilla) u **OPP** (desde
     el otro extremo del rango), en 1–32 pasos o 1–16 compases, con una CURVE: LIN, EXP, LOG, S, STEPS, ZIGZAG. Mientras
-    corre no se reinicia solo, y al final y con STOP vuelve deslizándose a la perilla. Sin lock en el paso: nada. No
-    está en GLO > COMPS.
+    corre no se reinicia solo, y al final y con STOP vuelve deslizándose a la perilla. No está en GLO > COMPS.
+    (V10.8.78) **Sin lock en el paso: RAMP es una fuente de modulación.** La fuente **RAMP** de la MOD matrix lo sigue:
+    0 → 1 (FROM OPP: 1 → 0) con su CURVE a lo largo de su LENGTH, desde el paso donde está, y después lo que diga su END
+    (BACK a 0, HOLD, PING); ruteala en LFO › MOD (SRC RAMP, cualquier DEST, AMT) para barrer un filtro, un envío, una
+    perilla de EDIT, el tiempo del delay. Un paso con lock desliza el lock como antes (el RAMP de MOD queda quieto
+    entonces). Corre un RAMP por pista (el último lanzado; uno sin lock no corta en el camino el deslizamiento de un
+    lock). Puesto sin lock, SEQ › COMP dice **LOCK A PARAM OR MOD>RAMP**. (Hasta la V10.8.77 un RAMP sin lock no hacía
+    nada.)
   - **SHIFT**: los pasos que siguen suenan desde otro lugar, en ronda dentro del patrón (un mapa de reproducción: los
     pasos no se mueven), en las pasadas que elige su condición. **CHORD**: la nota del paso suena como acorde.
   - **SOUND** (pista DRUM): golpes SHORT, GHOST o FLAM. **BEND** (queda de antes): la nota se desliza ±12 semitonos.
@@ -2088,14 +2129,22 @@ bajo la pestaña **CLAY** de SEQ (V10.8.27):
   barra.
 - **RUN**: **SONG** corre mientras suena el transporte; **FREE** corre siempre, también parado. **SEED** cambia la
   variación (los ritmos FUSE).
-- **Las teclas** (V10.8.31): con CLAY ON, mientras el drone corre, las **teclas blancas** (las doce primeras, de F3 a
-  C5) no tocan notas: golpean un gesto sobre el MOD elegido, con la fuerza con que tocás, y dura lo que diga su
-  DECAY. **OCT−** y **OCT+** eligen de qué grupo: 0 los golpes, +1 las tablas, +2 los gestos, −1 las notas, −2 las FM.
-  Las **últimas siete teclas** (de C#5 a G5) eligen el **grado** del drone sobre la escala de la pista. Las demás
-  teclas negras no hacen nada. En una pista DRUM las blancas son los pads del kit. Para que las teclas toquen notas
-  como siempre, poné **RUN** en **SONG NOKEY** o **FREE NOKEY**.
+- **Las teclas** (V10.8.79): con CLAY ON y **RUN** en **SONG** o **FREE**, cada tecla **toca su nota** como en
+  cualquier pista (REC la graba en los pasos, OCT− / OCT+ son la octava) y además **golpea el MOD** que eligieron las
+  páginas de CLAY (KNOB 1 MOD): su SHAPE, con la fuerza con que tocás, y dura lo que diga su DECAY. Con **QUANT WHITE**
+  de SCL las teclas negras también tocan mientras las teclas de CLAY están activas. **SONG NOKEY** y **FREE NOKEY**
+  dejan las teclas tranquilas (solo notas, sin golpe). (De la V10.8.31 a la V10.8.78 las teclas no tocaban notas: las
+  blancas golpeaban gestos de bancos elegidos con OCT− / OCT+ y C#5–G5 elegían el grado del drone; las dos cosas ya no
+  están.)
+- **Grabar los golpes** (V10.8.79): grabando (REC, sonando), cada golpe también va a la **línea** de ese MOD: 32 pasos
+  del RATE propio del MOD, que desde ahí suena **en lugar de su EUCLID**. Girar el EUCLID de ese MOD borra su línea
+  (vuelve el euclidiano). Las líneas se guardan con el proyecto; un firmware anterior a la V10.8.79 lo abre sin ellas.
+- **La tarjeta de la tecla** (V10.8.79): las páginas de CLAY muestran el SHAPE de la última tecla en grande, **MOD n >
+  DEST** debajo, y **REC** (el golpe quedó en la línea), **LINE** (el MOD toca su línea) o **EUCLID**. Con las teclas
+  desactivadas (NOKEY) dice **CLAY KEYS OFF**.
 - En MONO / LEGATO el drone le cede la voz a los pasos; un punch-in de tiempo o de afinación lo reinicia desde su
-  primer golpe. Se guarda con el proyecto.
+  primer golpe. Se guarda con el proyecto. (V10.8.80) Un proyecto guardado en la V10.8.21 a la V10.8.26 (el primer
+  formato de DRONE CLAY) abre con CLAY apagado.
 
 ### Parameter locks
 
@@ -3101,14 +3150,23 @@ según el tipo:
 
 | TYPE | Qué es | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- |
-| **ROOM** | Sala clásica | DAMP | PRE (pre-delay, ms) |
+| **ROOM** | Una sala difusa y estéreo (V10.8.81: SIZE agranda la sala además de su decaimiento) | DAMP | PRE (pre-delay, ms) |
 | **SPRING** | Tanque de resortes de amplificador | DAMP | PRE |
 | **SHIMR** (shimmer) | Sube una octava en cada pasada | DAMP | **AIR** (±24 st: más oscuro y grave / más aireado y agudo) |
 | **RESO** | Cuatro cuerdas afinadas a la escala del tema | **FOLLOW** (OFF / T1–T6: el acorde sigue la nota más grave que toca esa pista) | **PITCH** (el acorde 0–14 grados hacia arriba en la escala) |
 | **CLOUD** | Nube granular que arranca con la nota (V10.8.36: la mitad de los granos pegados al presente, los demás 1, 2 o 3 semicorcheas atrás); SIZE al máximo la congela | DAMP | **AIR** |
 
-**REVERB 2**: **MOD** (profundidad de modulación), **RATE**, **FILT** (tono de entrada: más oscuro / más brillante;
-0.6.86 resonante, una banda en el corte para tallar el lugar del espacio), **WIDE**.
+**REVERB 2**: **MOD** (profundidad de modulación; **DIFF** en ROOM), **RATE**, **FILT** (tono de entrada: más oscuro /
+más brillante; 0.6.86 resonante, una banda en el corte para tallar el lugar del espacio), **WIDE**.
+
+**El ROOM nuevo** (V10.8.81): una red de cuatro líneas sobre toda la memoria de la reverb, dos difusores a la entrada y
+tomas desde el medio de las líneas, siempre en estéreo (**WIDE** lo abre más), con las líneas movidas por un ruido
+suavizado en vez de un seno (sin período: una cola más difusa). En ROOM, el KNOB 1 de REVERB 2 es **DIFF**, la difusión
+de la cola: en 0 se oye el movimiento, más arriba la cola se vuelve más profunda y pareja. Los graves del envío por
+debajo de unos 55 Hz se cortan, y el nivel de una pista a través de ella con WIDE en 0 es el de antes. **SHIMMER** y
+**CLOUD** usan este ROOM. Los proyectos con ROOM, SHIMMER o CLOUD suenan distinto que antes de la V10.8.81 (más
+grande, difuso y abierto). Con ROOM encendido usa cerca de un 1,4 % más de CPU que el ROOM simple de antes, lo mismo que
+antes con MOD o WIDE.
 
 **GATE** (V10.8.74; los gates en sí desde la V10.8.44), la tercera página de REVERB, justo después de REVERB 2 (**FX ·
 REVERB · GATE  11/21**): **KNOB 1 REV** el gate de la reverb, **KNOB 2 DLY** el del delay, 0–127 cada uno; KNOB 3 y
@@ -3143,6 +3201,9 @@ Se oculta con LOAD ECO (la tarjeta de envío de chorus de una pista dice entonce
 - **CLIP**: saturación que agrega carácter, no volumen.
 - **PUNCH**: engorda las pistas DRUM.
 - **DUCK**: el bombo baja todo lo demás; **REL** es su release.
+- **EQ** (la tercera página de MASTER): **LOW** (60 Hz), **LO MID** (250 Hz), **HI MID** (2 kHz), **HIGH** (8 kHz),
+  −12 … +12 dB cada una. (V10.8.80) La página dibuja las cuatro bandas como barras alrededor de una línea central, bajo
+  **EQ 60 · 250 · 2K · 8K**.
 
 ### DJ FILTER (0.9.1; el KNOB 4 de GLO › MIXER con un toque de OCT+, V10.8.38)
 
@@ -3191,7 +3252,10 @@ pequeña curva de respuesta donde iría la barra.
   - Fuentes: OFF, LFO, ENV, VEL, KEY, RAND, MODW (MIDI CC1), AT (aftertouch), EXPR (CC11), **M1–M4**, **STEP** (MSEQ), **NOISE** (un vagar aleatorio suave, un valor nuevo cada
     ~46 ms: un temblor vivo sobre el filtro, el paneo, un envío), PROX (V10.14), **ENV2** (V10.22), **IN ENV** (V10.54: el
     volumen de lo que entra por la entrada de audio, ver [Audio de afuera](#audio-de-afuera-la-entrada-usb-y-el-motor-ext)),
-    **T1 ENV – T6 ENV** (el volumen de otra pista) y **OCT+ / OCT−** (V10.7.22: las teclas de expresión).
+    **T1 ENV – T6 ENV** (el volumen de otra pista), **OCT+ / OCT−** (V10.7.22: las teclas de expresión) y **RAMP**
+    (V10.8.78: el componente de paso RAMP de la pista en un paso sin lock, 0 → 1 a lo largo de su LENGTH con su CURVE,
+    lanzado cada vez que suena ese paso; 0 con el transporte parado; el cartel de MOD dice **STEP RAMP**; ver el RAMP de
+    COMP en [Páginas de patrón](#páginas-de-patrón)).
   - Destinos: PITCH, CUT, SHP, AMP, PAN, DIST, CHO, DLY, REV, RATE (velocidad del LFO), VIB, **E1–E8** (las perillas
     EDIT propias del motor, mostradas por nombre), **CLIP** y **PNCH** (el master), y (0.7.0) los buses de FX: **D.TIM D.FB
     D.TON D.MIX** (DELAY TIME, FDBK, TONE, MIX), **R.SIZ R.DMP** (REVERB SIZE, DAMP), **C.RAT C.DEP** (CHORUS RATE,
@@ -3909,6 +3973,10 @@ El mismo código que el FM-1, con sonido, en el navegador. Tocalo con el mouse o
 filas **Z–'** y **Q–O** son las teclas, **1** a **=** los botones de FX a REC, **[ ]** OCT− / OCT+, **↑ ↓** SELECT,
 **← →** ALGORITHM; **Shift-clic** mantiene un botón. Ideal para aprender las capas sin el equipo.
 
+(V10.8.80) La página del emulador también le da a **JIANT Studio** sus stems y su MIDI: en RECORD de Studio elegí la
+entrada **JIANT emulator · stems (8 channels)** y graba cada pista (y su MIDI) mientras suena un tema o una pieza de GEN
+en el emulador.
+
 ### Instalador — <https://juanjiant-bit.github.io/JIANT/webapp/installer/>
 
 Chrome o Edge en una computadora, o Chrome en Android (USB OTG), con el FM-1 conectado directo.
@@ -4048,6 +4116,13 @@ instalador *preview* (enlace al pie) tiene la próxima versión sin aprobar: sol
 **MENU › SYSTEM › BLUETOOTH dice MISSING (antes NO SEG), o "BLUETOOTH PART MISSING: REINSTALL: JIANT INSTALLER".** La
 parte Bluetooth de JIANT (que también tiene GEN, el guardado de canciones, USB HOST y más) no se instaló: reinstalá
 con el instalador web (arriba). Otras herramientas de flasheo escriben solo el firmware principal.
+
+**Al prender, o en GEN, la pantalla dice FLASH PART MISSING / REINSTALL (V10.8.82).** Desde la V10.8.82 JIANT tiene una
+segunda parte de código en la flash (como JIANT BYTE), con los generadores de GEN y los comandos del editor web. No se
+instaló, o está dañada o es de otra compilación: GEN muestra el cartel en vez de sus tarjetas, y el editor web responde
+solo su INFO, el backup completo y la biblioteca de proyectos. Todo lo demás suena. Reinstalá con el instalador web (la
+misma versión sirve): escribe la app, la parte Bluetooth y esta, y revisa la parte del paquete antes de borrar nada.
+Otras herramientas de flasheo no la escriben.
 
 **Mis canciones no quedan guardadas al apagar (un FM-1 nuevo).** Los FM-1 vendidos desde fines de 2026 (con el logo en
 el frente) traen otro chip de flash (JEDEC 0xB36014). JIANT antes de la V10.6z no lo conocía y andaba solo desde la RAM:
