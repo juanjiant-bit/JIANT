@@ -196,7 +196,8 @@ static uint8_t swn_on SW_POOL;                           /* (BYTE) a note held: 
 static void seq_note_on(track_t *t, uint32_t note, uint32_t vel);   /* seq.c */
 static void seq_note_off(track_t *t, uint32_t note);
 static int drum_track(const track_t *t);
-static void sw_note(uint32_t v, uint32_t tg, uint32_t nt, uint32_t vel, uint32_t len)
+static __attribute__((noinline)) void sw_note(uint32_t v, uint32_t tg, uint32_t nt, uint32_t vel, uint32_t len)   /* (BYTE:
+                                                         * out of sw_prep, its pinned run, tools/audio_layout.txt) */
 {
     if (swn[v].nt)
         seq_note_off(&trk[swn[v].tr % NTRK], swn[v].nt);
@@ -219,6 +220,45 @@ static volatile int16_t sw_pxv SW_POOL, sw_pxf SW_POOL, sw_pxn SW_POOL;   /* (bt
 static volatile uint8_t sw_pxon SW_POOL;                 /* .. a central's link gives it */
 static uint32_t ms_clock;                                /* (mod.c: the transport's samples) */
 static uint32_t beat_samples(void);                      /* fx.c */
+/* (BYTE) MODE >Tn's work out of sw_prep, whose run of the sound is pinned (tools/audio_layout.txt): before its voices,
+ * the notes' ends (the mode left: all of them) and the lead's strike; after them, the devices' strikes (their FM
+ * envelope's first block: 32767 less its decay), each with the level floor as the voices' pass had it */
+static int32_t sw_lm0 SW_POOL;
+static __attribute__((noinline)) uint32_t sw_tgt(void)   /* the notes' track; NTRK none (or its own: its own voices) */
+{
+    const int16_t *p = trk[ain_tr % NTRK].p;
+    return (uint32_t)p[P_E3] >= 2u && (uint32_t)p[P_E3] - 2u != ain_tr % NTRK ? (uint32_t)p[P_E3] - 2u : NTRK;
+}
+static uint32_t sw_nl(void)                              /* a note's blocks: PLUCK 0 2.5 steps .. half a step */
+{
+    uint32_t len = beat_samples();
+    len = sm.ri <= 2u ? len << (2u - sm.ri) : len >> (sm.ri - 2u);   /* (sw_prep's grid) */
+    return (len >> CTL_LOG2) * (uint32_t)(160 - clamp(trk[ain_tr % NTRK].p[P_E1] + (sw_ko[0] >> 8), 0, 127)) >> 6;
+}
+static __attribute__((noinline)) void sw_pre(uint32_t tg, uint32_t hit)
+{
+    const struct sw_dev *L = &sw[SW_N];
+    uint32_t v;
+    for (v = 0; v < SW_V; v++)
+        if (swn[v].nt && (tg >= NTRK || !--swn[v].cnt))
+            sw_note(v, 0, 0, 0, 0);
+    sw_lm0 = sw_lmin;
+    if (tg < NTRK && hit && (sm.sus || L->acc))
+        sw_note(SW_N, tg, drum_track(&trk[tg]) ? 36u : L->nt, 70u + (sm.mq * 57u >> 7), sw_nl());
+}
+static __attribute__((noinline)) void sw_post(uint32_t tg)
+{
+    int32_t lm = sw_lm0;
+    uint32_t v;
+    for (v = 0; v < SW_N; v++) {
+        const struct sw_dev *d = &sw[v];
+        if (!d->id)
+            continue;
+        lm = d->lv < lm ? d->lv : lm;
+        if (d->fme == 32767 - (32767 >> 5) && d->id != SW_SELF)
+            sw_note(v, tg, drum_track(&trk[tg]) ? 37u + v : d->nt, 40u + (uint32_t)clamp((d->lv - lm) * 3, 0, 87), sw_nl());
+    }
+}
 static uint32_t scale_mask(const track_t *t);            /* seq.c */
 /* a step of the grid: the lead's next note */
 static __attribute__((noinline)) void sw_step(const track_t *t, const int32_t *mp, uint32_t len, uint32_t nv)
@@ -395,7 +435,7 @@ static __attribute__((noinline)) uint32_t sw_prep(struct sw_blk *b, uint32_t n)
     uint32_t i, v, now = fm1_ticks(), ref = 0, rlv = 0, any = 0, ext = 0, nd = 0, nv = SW_N, len, pos, hit;
     int32_t pl, fm, img, dft, ocv = clamp(p[P_E6], 0, 127), ocs, ch, near = -1, mp[SWS_N], md;
     int32_t fg;
-    uint32_t tg = (uint32_t)p[P_E3] >= 2u && (uint32_t)p[P_E3] - 2u != ain_tr % NTRK ? (uint32_t)p[P_E3] - 2u : NTRK, nl = 0;   /* (MODE >Tn: the notes' track) */
+    uint32_t tg = sw_tgt();                              /* (v1.5.1, MODE >Tn: the notes' track) */
     sw_rnd += now;                                       /* (the interrupt's own jitter: entropy) */
     for (i = 0; i < 4u; i++)                             /* (V10.6v) the knobs where a new device sent them, ~1.5 s */
         sw_ko[i] = (int16_t)(sw_ko[i] + ((sw_kt[i] - sw_ko[i]) >> 9));
@@ -440,7 +480,6 @@ static __attribute__((noinline)) uint32_t sw_prep(struct sw_blk *b, uint32_t n)
         hit = len >= n && pos % len < n;                 /* (a step of the grid in this block) */
         if (hit)
             sw_step(t, mp, len, nv);
-        nl = (len >> CTL_LOG2) * (uint32_t)(160 - pl) >> 6;   /* (a note's blocks: PLUCK 0 2.5 steps .. half a step) */
     }
     ch = clamp(p[P_E7], 0, 127) * md >> 7;               /* (V10.6z6: CHAOS the ceiling, the depth moves it) */
     b->slf = ch * 6;
@@ -448,14 +487,14 @@ static __attribute__((noinline)) uint32_t sw_prep(struct sw_blk *b, uint32_t n)
     b->rm = ch > 100 ? (ch - 100) * 8 / 9 : 0;             /* the chain's depth, the fold's 1..1.6, the ring's 0..3/4) */
     if (!ext && !(sw_rand() & 511u))                    /* (none around: the FM-1's own clocks, ~0.7 s apart) */
         sw_heard(SELF_ID, 8, 40u + (sw_rnd >> 27), 38u, now);
+    if (tg < NTRK || swn_on)
+        sw_pre(tg, hit);
     for (v = 0; v < SW_V; v++) {
         struct sw_dev *d = &sw[v];
         uint32_t age = now - d->last, sh, dk = pl > 64 ? 3u : 5u;
         int32_t lv, tgt, det = 0, nt, fx = ch > 64 ? (ch - 64) * 12 : 0, fmv = fm;
         b->a0[v] = b->da[v] = b->nz[v] = 0;
         b->fv[v] = fg;
-        if (swn[v].nt && (tg >= NTRK || !--swn[v].cnt))   /* (MODE >Tn: its note's end; the mode left: all of them) */
-            sw_note(v, 0, 0, 0, 0);
         if (v == SW_N) {                                 /* (V10.6z6) the lead: sw_step's accent and sustain, a vibrato,
                                                           * TONE NOISE MOD as the morph has them */
             lv = mp[SWS_TONE];
@@ -471,11 +510,6 @@ static __attribute__((noinline)) uint32_t sw_prep(struct sw_blk *b, uint32_t n)
             fmv += lv * 3;
             fx = md * 4;
             nt = d->nt;
-            if (tg < NTRK) {
-                if (hit && (sm.sus || d->acc))
-                    sw_note(v, tg, drum_track(&trk[tg]) ? 36u : (uint32_t)nt, 70u + (sm.mq * 57u >> 7), nl);
-                tgt = 0, d->acc = 0;
-            }
         } else {
             if (!d->id)
                 continue;
@@ -489,7 +523,7 @@ static __attribute__((noinline)) uint32_t sw_prep(struct sw_blk *b, uint32_t n)
             tgt = tgt * (192 - sm.mq / 2) >> 8;          /* (V10.6z6: a bed under the lead, lower near) */
             if (d->hit && hit) {                         /* a hit (V10.6z6: on the grid): its accent, FM, image, drift, octave */
                 uint32_t r = sw_rand();
-                d->hit = 2;                              /* (2: struck this block, MODE >Tn's note below) */
+                d->hit = 0;
                 d->acc = tgt * (1 + pl / 32);
                 d->fme = 32767;
                 d->pan = img ? 16384 + ((int32_t)(r & 0xFFFFu) - 32768) * img / 254 : d->ch == 37u ? 6000 : d->ch == 39u ? 26767 : 16384;
@@ -502,17 +536,12 @@ static __attribute__((noinline)) uint32_t sw_prep(struct sw_blk *b, uint32_t n)
             det = det / 32 + (int32_t)((d->jit * (int32_t)((now >> 18) & 7u)) >> 9);   /* (+ jitter) */
             nt = ocv < 64 ? (int32_t)d->note + 12 * d->oct : scale_steps(t, d->note, d->oct % ocs);   /* (V10.6v: the scale's) */
             d->nt = (uint8_t)clamp(nt, 0, 127);
-            if (d->hit == 2u) {
-                d->hit = 0;
-                if (tg < NTRK && d->id != SW_SELF)
-                    sw_note(v, tg, drum_track(&trk[tg]) ? 37u + v : d->nt, 40u + (uint32_t)clamp((lv - sw_lmin) * 3, 0, 87), nl);
-            }
             sh = d->in < 255u ? 7u : age > 6u * SW_TPS && d->id != SW_SELF ? 10u : 3u;   /* (V10.6v: a swell in, a long fade out) */
             d->in = (uint8_t)(d->in + (d->in < 255u && (sw_tick & 1u)));
             tgt = tgt * (127 - pl) / 127;
-            if (tg < NTRK)
-                tgt = 0, d->acc = 0;
         }
+        if (tg < NTRK)                                   /* (MODE >Tn: the voice silent, its strikes notes there) */
+            tgt = 0, d->acc = 0;
         det += d->dr;                                    /* (+ drift; the lead's grace) */
         d->dr -= d->dr / 16 + (d->dr > 0) - (d->dr < 0);   /* (the drift glides back) */
         nt += sw_key;
@@ -531,6 +560,8 @@ static __attribute__((noinline)) uint32_t sw_prep(struct sw_blk *b, uint32_t n)
         b->kq[v] = d->tn == 255u ? 0 : (int32_t)((d->tn + d->mv > 255u ? 256u : d->tn + d->mv + 1u) << 6);   /* (its tone) */
         any |= (uint32_t)(d->amp > 8);
     }
+    if (tg < NTRK)
+        sw_post(tg);
     if (!(++sw_tick & 1023u) && sw_lmax - sw_lmin > 2)   /* (the range relaxes, ~1.5 s a step) */
         sw_lmin++, sw_lmax--;
     return any;
