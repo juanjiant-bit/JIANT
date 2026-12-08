@@ -84,6 +84,8 @@ jobs:
           ASAN_OPTIONS=detect_leaks=0 build/song-check/wt-store | tee build/song-check/wt-store.log
           cc -O1 -w -fsanitize=address,bounds tests/usb_host_desc_test.c -o build/song-check/usbhost
           build/song-check/usbhost | tee build/song-check/usbhost.log
+          cc -O1 -w -fsanitize=address,bounds tests/usb_host_duo_test.c -lm -o build/song-check/usbduo
+          build/song-check/usbduo | tee build/song-check/usbduo.log
           for test in audio perform upreset; do
             cc -O1 -w -Wno-implicit-function-declaration -Ibuild/gen -Ifirmware/src tests/${test}_test.c -lm -o build/song-check/$test
             build/song-check/$test | tee build/song-check/$test.log
