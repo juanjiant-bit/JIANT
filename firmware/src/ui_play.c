@@ -1257,16 +1257,18 @@ static void pm_ring(void)
     pl_text_c(120, 62, &AF_M, 1, b, T_TEXT, pl_px(120, 62));
 }
 /* SEQ NOTE (a melody): the bank's sixteen steps as balls at their pitch, joined, the step picked red */
-/* (beta34, the owner: "el nuevo piano roll o timeline de notas no se entiende nada") SEQ's notes as a piano roll: a
- * row a semitone (the black keys' rows shaded, every C ruled and named), a column a step (the beats ruled, the steps
- * past LEN shaded), each note a bar from its step as long as it lasts (its TIEs, else the track's GATE), the accented
- * ones red; the step being played a band, the cursor's column framed; above, the cursor's step in words */
+/* (beta34, the owner: "el nuevo piano roll o timeline de notas no se entiende nada"; "pero hacerlo con la estetica
+ * nueva") SEQ's notes as a piano roll in the posters' language: a semitone a row, the white keys' rows a halftone of
+ * dots (the black keys' bare: the keyboard read without lines), every C its dots stronger and its name; each note a
+ * capsule as long as it lasts (its TIEs, else the track's GATE), the chord's other notes in the knobs' inks
+ * overprinted, an accent a red ball on its head, a chance a cobalt dot; the step being played the slanted pink band,
+ * its notes swollen and ringed; under the steps a tick each (the beats bigger), the cursor's a red ball with its
+ * number, as STEP's; above, the cursor's step in words */
 static void pm_note(void)
 {
     const track_t *t = TSEL;
     uint32_t i, j, base = (uint32_t)ui.bank * 16u, len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), pl = song.playing ? seq_src(t, t->seq_idx) : 0xFFFFu;
-    int32_t lo = 127, hi = 0, rows, rh, gy = 16, gx = 28, sw = 13, n, gate = clamp(t->p[P_SGATE], 1, 127);
-    uint16_t shade = ux_mix(T_BG, T_TEXT, room_light() ? 12 : 10), rule = pl_faint(40), beat = pl_faint(30);
+    int32_t lo = 127, hi = 0, rows, rh, gy = 16, gx = 26, sw = 13, n, gate = clamp(t->p[P_SGATE], 1, 127), r;
     char b[40], nm[8];
     for (i = 0; i < 16u; i++) {
         const step_t *s = &t->step[(base + i) % NSTEP];
@@ -1281,53 +1283,69 @@ static void pm_note(void)
     if (hi - lo < 12) { lo -= (12 - (hi - lo)) / 2; hi = lo + 12; }
     if (hi - lo > 36) hi = lo + 36;
     rows = hi - lo + 1;
-    rh = (128 - gy - 2) / rows;
+    rh = (110 - gy) / rows;
     rh = rh < 2 ? 2 : rh;
-    for (n = lo; n <= hi; n++) {                        /* the rows: the black keys shaded, each C ruled and named */
-        int32_t y = gy + (hi - n) * rh;
+    r = rh * 8 + 6;                                     /* (a capsule's half height, Q4: the row's and a little over) */
+    r = r > PL_Q(5) ? PL_Q(5) : r;
+    for (i = 0; i < 16u; i++)                           /* the playhead: the slanted band, behind */
+        if (base + i == pl) {
+            int32_t x = gx + (int32_t)i * sw + sw / 2;
+            pl_band(x - 4, gy - 2, x + 4, gy + rows * rh + 2, sw + 2, RM_PINK);
+        }
+    for (n = lo; n <= hi; n++) {                        /* the white keys' rows a halftone; each C stronger, named */
+        int32_t y = gy + (hi - n) * rh + rh / 2, c = n % 12 == 0;
         if ((0x54Au >> (n % 12)) & 1u)
-            pl_sq(gx, y, 16 * sw, rh, shade);
-        if (n % 12 == 0) {
-            pl_sq(gx, y + rh - 1, 16 * sw, 1, rule);
+            continue;
+        for (i = 0; i < 16u; i++) {
+            int32_t x = gx + (int32_t)i * sw + sw / 2;
+            pl_disc(PL_Q(x), PL_Q(y), c ? 22 : 12, base + i >= len ? pl_faint(18) : pl_faint(c ? 55 : 30), 256, 0);
+        }
+        if (c) {
             note_name(nm, (uint32_t)n);
-            cv_text_on(2, y + rh / 2 - 5, &AF_S, nm, T_TEXT, T_BG);
+            cv_text_on(2, y - 5, &AF_S, nm, T_TEXT, T_BG);
         }
     }
-    for (i = 0; i <= 16u; i++) {                        /* the columns: the beats ruled; past LEN shaded */
-        int32_t x = gx + (int32_t)i * sw;
-        if (i < 16u && base + i >= len)
-            pl_sq(x, gy, sw, rows * rh, ux_mix(T_BG, T_TEXT, 18));
-        if (i < 16u && base + i == pl)
-            pl_sq(x, gy, sw, rows * rh, ux_mix(T_BG, RM_PINK, 70));
-        pl_sq(x, gy, 1, rows * rh, i % 4u ? ux_mix(T_BG, T_TEXT, 14) : beat);
-    }
-    for (i = 0; i < 16u; i++) {                         /* the notes: a bar each, as long as it lasts */
+    for (i = 0; i < 16u; i++) {                         /* the notes: capsules as long as they last */
         const step_t *s = &t->step[(base + i) % NSTEP];
         uint32_t k = i + 1u;
-        int32_t x = gx + (int32_t)i * sw + 1, w;
+        int32_t x0 = gx + (int32_t)i * sw + 2, w, now = base + i == pl;
         if (s->time != ST_NOTE || !s->n)
             continue;
         while (k < 16u && base + k < len && t->step[(base + k) % NSTEP].time == ST_TIE)
             k++;
-        w = k > i + 1u ? (int32_t)(k - i) * sw - 2 : (sw - 2) * (gate > 100 ? 100 : gate) / 100;
-        w = w < 3 ? 3 : w;
+        w = k > i + 1u ? (int32_t)(k - i) * sw - 4 : (sw - 4) * (gate > 100 ? 100 : gate) / 100;
         for (j = 0; j < s->n && j < 4u; j++) {
-            int32_t nn = s->note[j], y;
-            uint16_t c = s->flags & SF_ACCENT ? RM_RED : T_TEXT;
+            int32_t nn = s->note[j], yc, rr = r + (now ? 10 : 0), xa, xb;
+            uint16_t c = j ? pl_ball(j) : base + i >= len ? pl_faint(45) : T_TEXT;
             if (nn < lo || nn > hi)
                 continue;
-            y = gy + (hi - nn) * rh;
-            if (s->probability && s->probability < 100)  /* (a chance: the bar lighter) */
+            yc = PL_Q(gy + (hi - nn) * rh) + rh * 8;
+            xa = PL_Q(x0) + rr;
+            xb = PL_Q(x0 + w) - rr;
+            if (xb < xa) xb = xa;
+            if (s->probability && s->probability < 100u)  /* (a chance: lighter) */
                 c = ux_mix(T_BG, c, 55);
-            pl_sq(x, y, w, rh > 2 ? rh - 1 : rh, c);
+            pl_sm = j ? 3 : 0;                          /* (the chord's other notes overprinted) */
+            pl_seg(xa, yc, xb, yc, rr, c);
+            pl_sm = 0;
+            if (now)
+                pl_ring(xa, yc, rr + 20, 24, T_TEXT, 256);
+            if (!j && s->flags & SF_ACCENT)
+                pl_disc(xa, yc, rr > 40 ? rr - 8 : rr, RM_RED, 256, 0);
+            if (!j && s->probability && s->probability < 100u)
+                pl_disc(xa + 40, yc - rr - 16, 28, RM_COBALT, 256, 0);
         }
     }
-    if (ui.cursor >= base && ui.cursor < base + 16u) {  /* the cursor's column framed */
-        int32_t x = gx + (int32_t)(ui.cursor - base) * sw;
-        pl_sq(x, gy - 2, sw + 1, 2, RM_RED);
-        pl_sq(x, gy + rows * rh, sw + 1, 2, RM_RED);
-        pl_sq(x, gy, 1, rows * rh, RM_RED);
-        pl_sq(x + sw, gy, 1, rows * rh, RM_RED);
+    for (i = 0; i < 16u; i++) {                         /* under the steps: a tick each, the beats bigger; the cursor's
+                                                         * a red ball with its number */
+        int32_t x = gx + (int32_t)i * sw + sw / 2;
+        if (base + i == ui.cursor) {
+            char d[4];
+            fmt_int(d, (int32_t)(base + i) + 1);
+            pl_disc(PL_Q(x), PL_Q(119), PL_Q(8), RM_RED, 256, 0);
+            pl_text_c(x, 119, &AF_S, 0, d, RM_CREAM, RM_RED);
+        } else
+            pl_disc(PL_Q(x), PL_Q(119), i % 4u ? 20 : 36, base + i >= len ? pl_faint(25) : i % 4u ? pl_faint(50) : T_TEXT, 256, 0);
     }
     {   /* above: the cursor's step in words; the page, when the pattern is longer than one */
         const step_t *s = &t->step[ui.cursor % NSTEP];
