@@ -25,7 +25,8 @@ static int32_t sw_l[CTL] SW_POOL, sw_r[CTL] SW_POOL;    /* (SWARM) its own block
 static uint8_t sw_on SW_POOL;
 enum { AIN_IN1, AIN_IN2, AIN_SUM, AIN_ST, AIN_SW, AIN_N };   /* (SWARM: the drone of the surroundings) */
 static const char *const N_AIN_SRC[] = {"IN 1", "IN 2", "1+2", "STEREO", "SWARM"};
-static const char *const N_AIN_PLAY[] = {"THRU", "KEYS"};
+static const char *const N_AIN_PLAY[] = {"THRU", "KEYS", ">T1", ">T2", ">T3", ">T4", ">T5", ">T6"};   /* (v1.5.1: SWARM's
+                                                         * notes to a track, JIANT FM's, its values 2 + the track) */
 static const int16_t SW_FULL[P_COUNT] = {[P_E4] = 127};   /* (SWARM's fill: WIDTH whole, DIST none) */
 static int16_t ain_gg[NTRK] SW_POOL;                     /* GATE's gain now, Q15 */
 static uint8_t ain_upd[NTRK] SW_POOL;                    /* this block's GATE not yet stepped (ain_block) */
@@ -185,6 +186,34 @@ static struct {
                                                           * morph (0 FAR .. 128 NEAR); the lead's decay, attack (shifts);
                                                           * the depth; RATE's place (0 1/1 .. 5 1/32) */
 } sm SW_POOL;
+/* (v1.5.1, a user: "on JIANT FM SWARM's MODE has T1, T2, T3: SWARM plays another track, very beautiful melodies"; JIANT
+ * FM V10.8.38's, eng_input.c 832aa4f0) MODE >T1 .. >T6: the swarm plays that track's own engine and its own voices are
+ * silent: each device's hit on the grid its note (its address's, OCTAVE's walk; a DRUM track: its pad), the velocity
+ * its level, held PLUCK's length (2.5 steps .. half a step); the lead's line too. A voice a note at a time (swn), so
+ * nine at most, the track's own voice limit under that; PROX in the track's matrix moves its timbre */
+static struct { uint8_t nt, tr; uint16_t cnt; } swn[SW_V] SW_POOL;
+static uint8_t swn_on SW_POOL;                           /* (BYTE) a note held: SWARM gone (mod.c), every one let go */
+static void seq_note_on(track_t *t, uint32_t note, uint32_t vel);   /* seq.c */
+static void seq_note_off(track_t *t, uint32_t note);
+static int drum_track(const track_t *t);
+static void sw_note(uint32_t v, uint32_t tg, uint32_t nt, uint32_t vel, uint32_t len)
+{
+    if (swn[v].nt)
+        seq_note_off(&trk[swn[v].tr % NTRK], swn[v].nt);
+    swn[v].nt = (uint8_t)nt, swn[v].tr = (uint8_t)tg, swn[v].cnt = (uint16_t)(len > 65535u ? 65535u : len ? len : 1u);
+    if (nt) {
+        swn_on = 1;
+        seq_note_on(&trk[tg % NTRK], nt, vel);
+    }
+}
+static void sw_notes_off(void)                           /* (BYTE: no part plays SWARM now, mod.c macro_master) */
+{
+    uint32_t v;
+    for (v = 0; v < SW_V; v++)
+        if (swn[v].nt)
+            sw_note(v, 0, 0, 0, 0);
+    swn_on = 0;
+}
 static volatile int16_t sw_pxv SW_POOL, sw_pxf SW_POOL, sw_pxn SW_POOL;   /* (bt.c bt_sw_prox) PROX's closeness; its FAR /
                                                          * NEAR points (Q8) */
 static volatile uint8_t sw_pxon SW_POOL;                 /* .. a central's link gives it */
@@ -366,6 +395,7 @@ static __attribute__((noinline)) uint32_t sw_prep(struct sw_blk *b, uint32_t n)
     uint32_t i, v, now = fm1_ticks(), ref = 0, rlv = 0, any = 0, ext = 0, nd = 0, nv = SW_N, len, pos, hit;
     int32_t pl, fm, img, dft, ocv = clamp(p[P_E6], 0, 127), ocs, ch, near = -1, mp[SWS_N], md;
     int32_t fg;
+    uint32_t tg = (uint32_t)p[P_E3] >= 2u && (uint32_t)p[P_E3] - 2u != ain_tr % NTRK ? (uint32_t)p[P_E3] - 2u : NTRK, nl = 0;   /* (MODE >Tn: the notes' track) */
     sw_rnd += now;                                       /* (the interrupt's own jitter: entropy) */
     for (i = 0; i < 4u; i++)                             /* (V10.6v) the knobs where a new device sent them, ~1.5 s */
         sw_ko[i] = (int16_t)(sw_ko[i] + ((sw_kt[i] - sw_ko[i]) >> 9));
@@ -410,6 +440,7 @@ static __attribute__((noinline)) uint32_t sw_prep(struct sw_blk *b, uint32_t n)
         hit = len >= n && pos % len < n;                 /* (a step of the grid in this block) */
         if (hit)
             sw_step(t, mp, len, nv);
+        nl = (len >> CTL_LOG2) * (uint32_t)(160 - pl) >> 6;   /* (a note's blocks: PLUCK 0 2.5 steps .. half a step) */
     }
     ch = clamp(p[P_E7], 0, 127) * md >> 7;               /* (V10.6z6: CHAOS the ceiling, the depth moves it) */
     b->slf = ch * 6;
@@ -423,6 +454,8 @@ static __attribute__((noinline)) uint32_t sw_prep(struct sw_blk *b, uint32_t n)
         int32_t lv, tgt, det = 0, nt, fx = ch > 64 ? (ch - 64) * 12 : 0, fmv = fm;
         b->a0[v] = b->da[v] = b->nz[v] = 0;
         b->fv[v] = fg;
+        if (swn[v].nt && (tg >= NTRK || !--swn[v].cnt))   /* (MODE >Tn: its note's end; the mode left: all of them) */
+            sw_note(v, 0, 0, 0, 0);
         if (v == SW_N) {                                 /* (V10.6z6) the lead: sw_step's accent and sustain, a vibrato,
                                                           * TONE NOISE MOD as the morph has them */
             lv = mp[SWS_TONE];
@@ -438,6 +471,11 @@ static __attribute__((noinline)) uint32_t sw_prep(struct sw_blk *b, uint32_t n)
             fmv += lv * 3;
             fx = md * 4;
             nt = d->nt;
+            if (tg < NTRK) {
+                if (hit && (sm.sus || d->acc))
+                    sw_note(v, tg, drum_track(&trk[tg]) ? 36u : (uint32_t)nt, 70u + (sm.mq * 57u >> 7), nl);
+                tgt = 0, d->acc = 0;
+            }
         } else {
             if (!d->id)
                 continue;
@@ -451,7 +489,7 @@ static __attribute__((noinline)) uint32_t sw_prep(struct sw_blk *b, uint32_t n)
             tgt = tgt * (192 - sm.mq / 2) >> 8;          /* (V10.6z6: a bed under the lead, lower near) */
             if (d->hit && hit) {                         /* a hit (V10.6z6: on the grid): its accent, FM, image, drift, octave */
                 uint32_t r = sw_rand();
-                d->hit = 0;
+                d->hit = 2;                              /* (2: struck this block, MODE >Tn's note below) */
                 d->acc = tgt * (1 + pl / 32);
                 d->fme = 32767;
                 d->pan = img ? 16384 + ((int32_t)(r & 0xFFFFu) - 32768) * img / 254 : d->ch == 37u ? 6000 : d->ch == 39u ? 26767 : 16384;
@@ -464,9 +502,16 @@ static __attribute__((noinline)) uint32_t sw_prep(struct sw_blk *b, uint32_t n)
             det = det / 32 + (int32_t)((d->jit * (int32_t)((now >> 18) & 7u)) >> 9);   /* (+ jitter) */
             nt = ocv < 64 ? (int32_t)d->note + 12 * d->oct : scale_steps(t, d->note, d->oct % ocs);   /* (V10.6v: the scale's) */
             d->nt = (uint8_t)clamp(nt, 0, 127);
+            if (d->hit == 2u) {
+                d->hit = 0;
+                if (tg < NTRK && d->id != SW_SELF)
+                    sw_note(v, tg, drum_track(&trk[tg]) ? 37u + v : d->nt, 40u + (uint32_t)clamp((lv - sw_lmin) * 3, 0, 87), nl);
+            }
             sh = d->in < 255u ? 7u : age > 6u * SW_TPS && d->id != SW_SELF ? 10u : 3u;   /* (V10.6v: a swell in, a long fade out) */
             d->in = (uint8_t)(d->in + (d->in < 255u && (sw_tick & 1u)));
             tgt = tgt * (127 - pl) / 127;
+            if (tg < NTRK)
+                tgt = 0, d->acc = 0;
         }
         det += d->dr;                                    /* (+ drift; the lead's grace) */
         d->dr -= d->dr / 16 + (d->dr > 0) - (d->dr < 0);   /* (the drift glides back) */
@@ -539,11 +584,12 @@ static __attribute__((noinline)) void ain_swarm(uint32_t n)
 }
 #if FELUCCA_SWARM
 static void (*const volatile AIN_SWARM)(uint32_t) = ain_swarm;   /* (mod.c macro_master: RAM code) */
+static void (*const volatile SW_NOTES_OFF)(void) = sw_notes_off;
 #endif
 /* SWARM's knobs on the INPUT pages (the stored values the same slots, 0..127; PLAY as it is) */
 static const param_desc_t SW_DESC[8] = {
     {"SOURCE", F_ENUM, 0, AIN_N - 1, AIN_IN1, N_AIN_SRC}, {"PLUCK", F_PCT, 0, 127, 0, 0}, {"FM", F_PCT, 0, 127, 0, 0},
-    {"MODE", F_ENUM, 0, 1, 0, N_AIN_PLAY}, {"IMAGE", F_PCT, 0, 127, 0, 0}, {"DRIFT", F_PCT, 0, 127, 0, 0},
+    {"MODE", F_ENUM, 0, 7, 0, N_AIN_PLAY}, {"IMAGE", F_PCT, 0, 127, 0, 0}, {"DRIFT", F_PCT, 0, 127, 0, 0},
     {"OCTAVE", F_PCT, 0, 127, 0, 0}, {"CHAOS", F_PCT, 0, 127, 0, 0}};   /* (V10.6v: CHAOS in SELF's place) */
 static const param_desc_t *input_desc(const track_t *t, uint32_t k) { return t->p[P_E0] == AIN_SW && k < 8u ? &SW_DESC[k] : 0; }
 
