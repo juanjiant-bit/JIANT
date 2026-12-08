@@ -44,7 +44,7 @@ enum { FXC_AMB, FXC_DUB, FXC_HEAVY, FXC_CUT, FXC_CLUB };
 static const rb_sty_t RB_STY[8] C2_RO = {
     /* AMBIENT 60 .. 72: no drums, a pedal, sus pads struck (no swell from silence), glass, a sparse bell */
     {15, 60, 72, 0, 20, DM_NONE, 2, FL_NONE, 0, {BA_PEDAL, BA_PEDAL, BA_FIFTHS}, {PR_SUS, PR_DREAM, PR_ONE}, 4, CS_HOLD, VM_SUS,
-     AP_GLASS, LD_SPARSE, A5(0, 70, 95, 40, 35), R6(RS(RE_WAVE, 4), RS(RE_WAVE, 14), RS(RE_MATH, 7), RS(RE_MATH, 11)), 0, RF_AMB, 0, FXC_AMB,
+     AP_GLASS, LD_SPARSE, A5(0, 70, 95, 40, 35), R6(RS(RE_WAVE, 4), RS(RE_WAVE, 14), RS(RE_MATH, 3), RS(RE_MATH, 11)), 0, RF_AMB, 0, FXC_AMB,
      {SC_MAJ, SC_DOR, SC_LYD, SC_MAJ}, {4, 5, 7, 9}, {0, 0, 0}, 36, 0, 0, {-2, 2, 6, 4}, 0, 0},
     /* DUB TECHNO: the chord stab (MATH) into the delay and a big room, a sub on the offbeat, hats only */
     {0, 118, 122, 0, 0, DM_TECHNO, 6, FL_NONE, 0, {BA_MT1, BA_OFFBEAT, BA_MT2}, {PR_MSTAB, PR_I_IV, PR_ONE}, 4, CS_DUB, VM_PLANE,
@@ -52,7 +52,7 @@ static const rb_sty_t RB_STY[8] C2_RO = {
      {SC_MIN, SC_DOR, SC_MIN, SC_MIN}, {5, 7, 9, 10}, {30, 22, 12}, 28, 64, 30, {-2, 0, 6, 4}, 0, 120},
     /* DEEP HOUSE: the four, a walking sub, ninths on FM keys, a sparse chime; in its key */
     {4, 120, 124, 35, 20, DM_DEEP, 2, FL_DROP, 1, {BA_DEEPWALK, BA_OFFBEAT, BA_UKG}, {PR_I_IV, PR_I_VI, PR_MSTAB}, 2, CS_STAB, VM_RICH,
-     AP_UPDOWN, LD_SPARSE, A5(90, 80, 80, 0, 35), R6(RS(RE_WAVE, 11), RS(RE_WAVE, 1), RS(RE_MATH, 7), 0), RL_KICKLAW | RL_CURVE, RF_CLUB, 0, FXC_CLUB,
+     AP_UPDOWN, LD_SPARSE, A5(90, 80, 80, 0, 35), R6(RS(RE_WAVE, 11), RS(RE_MATH, 5), RS(RE_MATH, 3), 0), RL_KICKLAW | RL_CURVE, RF_CLUB, 0, FXC_CLUB,
      {SC_MIN, SC_DOR, SC_DOR, SC_MIN}, {5, 7, 8, 9}, {30, 22, 12}, 28, 80, 40, {-2, 0, 6, 4}, 110, 120},
     /* TECHNO: the four on the floor, the rolling sixteenth bass (MATH) between the kicks, one stab moving, an ostinato
      * (no arp: four parts, the CPU's room) */
@@ -66,16 +66,16 @@ static const rb_sty_t RB_STY[8] C2_RO = {
     /* BREAKCORE 172 .. 188: the amen chopped (32nds, ratchets, rolls, cuts, a half-time drop), a deep long kick on the
      * root, a sub reese, a dark pad, a hook stuttered; driven, a short room */
     {12, 172, 188, 0, 0, DM_AMEN, 8, FL_ROLL, 3, {BA_DNB, BA_WOBBLE, BA_JUNGLE}, {PR_AEOL, PR_I_VI, PR_EPIC}, 2, CS_HOLD, VM_PAD,
-     AP_UPDOWN, LD_HOOK, A5(100, 90, 60, 0, 55), R6(RS(RE_WAVE, 8), RS(RE_MATH, 11), RS(RE_MATH, 6), 0), RL_KICKLAW,
+     AP_UPDOWN, LD_HOOK, A5(100, 90, 60, 0, 55), R6(RS(RE_WAVE, 8), RS(RE_MATH, 5), RS(RE_MATH, 6), 0), RL_KICKLAW,
      RF_BREAK, 0, FXC_HEAVY, {SC_MIN, SC_MIN, SC_HARM, SC_PHRY}, {5, 6, 7, 9}, {45, 26, 14}, 28, 127, 100, {0, 0, 0, 0}, 0, 0},
     /* IDM 160 .. 176: an amen edited (ratchets, ghosts, stutters; the kit's own kick), an 808 sub, ninths, a bell motif
      * (no arp: the CPU's room) */
     {13, 160, 176, 0, 10, DM_AMEN, 8, FL_ROLL, 3, {BA_ACID, BA_ANGULAR, BA_JUNGLE}, {PR_MINOR4, PR_IDM2, PR_DEEPVI}, 2, CS_SPARSE, VM_RICH,
-     AP_CYCLE5, LD_MOTIF, A5(95, 70, 55, 0, 50), R6(RS(RE_WAVE, 11), RS(RE_MATH, 5), RS(RE_MATH, 7), 0), RL_KICKLAW, RF_BREAK, 3, FXC_CUT,
+     AP_CYCLE5, LD_MOTIF, A5(95, 70, 55, 0, 50), R6(RS(RE_WAVE, 11), RS(RE_MATH, 5), RS(RE_MATH, 3), 0), RL_KICKLAW, RF_BREAK, 3, FXC_CUT,
      {SC_MIN, SC_DOR, SC_PHRY, SC_MIN}, {4, 7, 9, 10}, {30, 20, 10}, 28, 127, 110, {0, 0, 0, 0}, 127, 0},
     /* HIP HOP 86 .. 94: the break's kit swung (its own kick), a dusty 808 sub, soul chords, a sparse bell */
     {19, 86, 94, 30, 45, DM_BOOMBAP, 9, FL_HAT, 2, {BA_DUST, BA_DEEPWALK, BA_DUST}, {PR_NSOUL, PR_NSOUL2, PR_I_IV}, 2, CS_HOLD, VM_RICH,
-     AP_BROKEN, LD_SPARSE, A5(95, 90, 75, 0, 45), R6(RS(RE_WAVE, 11), RS(RE_MATH, 5), RS(RE_MATH, 7), 0), RL_KICKLAW, RF_BEAT, 0, FXC_CLUB,
+     AP_BROKEN, LD_SPARSE, A5(95, 90, 75, 0, 45), R6(RS(RE_WAVE, 11), RS(RE_MATH, 5), RS(RE_MATH, 3), 0), RL_KICKLAW, RF_BEAT, 0, FXC_CLUB,
      {SC_MIN, SC_DOR, SC_MIN, SC_DOR}, {4, 5, 7, 9}, {26, 18, 10}, 28, 110, 80, {-2, 2, 8, 8}, 0, 120},
 };
 #undef A5
@@ -121,6 +121,8 @@ C2_IN static void rb_sound(track_t *t, uint32_t r, uint32_t code)
         t->p[P_VOICE] = V_MONO; t->p[P_TVEL] = 96; t->p[P_SUS] = 100; t->p[P_REL] = 36;
     }
     if (r == RL_PAD && t->p[P_ATK] > 24) t->p[P_ATK] = 24;   /* (the chord struck: its transient on the downbeat) */
+    if (r != RL_BASS && t->p[P_FCUT] > 84) t->p[P_FCUT] = 84;   /* (v1.6.0, the owner: "chirridos": the high partials
+                                                         * of MATH / WAVE parts over ~3 kHz closed, as MATH KEYS) */
 }
 /* the kit: DRUM-W's factory kit (its lanes, layers, sends, snare), the kick in front */
 C2_IN static void rb_kit(track_t *t, const rb_sty_t *S)
