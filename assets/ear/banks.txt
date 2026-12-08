@@ -1,15 +1,15 @@
 # JIANT EAR's factory banks (tools/gen_ear_samples.py): bank slot name sh root fmt(U mu-law, A ADPCM)  # source
 # the same role in each slot in every bank (a pattern carries over); tonal slots tuned to their ROOT
-bank 1 OBJETO # the default: a drum kit, piano, strings, synths and a pad cut from the stems of Guido1291's songs, a clave and a bell, all from Guido1291's free library "Stems, Loops, and Samples" (LICENSING.md)
+bank 1 OBJETO # the default: a classic analog drum machine kit (synthesized); piano, strings, synths, a pad and a wobble cut from the stems of Guido1291's songs, a bell; from his free library "Stems, Loops, and Samples" (LICENSING.md)
 bank 2 DURO   # gabber, breakcore, the drone; Mashin, nordelta's synths
-1  1 KICK   1  60 U  # Sonder Stems/S Kick 1 (a hit at 7.01 s), 0.25 s
-1  2 SNARE  1  60 U  # 1_25 AM Stems/125 Snare 1 (7.20 s), 0.29 s
-1  3 CLAP   1  60 A  # Sonder Stems/S Clap 1 (10.53 s), 0.17 s
-1  4 CHAT   1  60 A  # Saturday Morning Stems/SM Hi Hat 2 (6.38 s), 0.08 s
-1  5 OHAT   1  60 A  # Sonder Stems/S Hi hat 5 (0.67 s), 0.29 s
-1  6 TOM    1  60 A  # Bombs over Agrabah Stems/BOA Toms 1 (0.01 s), 0.24 s
-1  7 RIM    1  60 U  # Clave, 0.04 s
-1  8 PERC   1  60 A  # Centric Stems/Centric Shaker (13.21 s), 0.20 s
+1  1 KICK   1  60 U  # synthesized (tools: the analog kit, beta26): a sine swept 156 -> 46 Hz, a click, 0.42 s
+1  2 SNARE  1  60 U  # synthesized: two tones (185, 330 Hz) and band-passed noise, 0.30 s
+1  3 CLAP   1  60 A  # synthesized: band-passed noise, three bursts and a tail, 0.26 s
+1  4 CHAT   1  60 A  # synthesized: six square waves (a metal cluster) high-passed, closed, 0.08 s
+1  5 OHAT   1  60 A  # synthesized: the same cluster, open, 0.34 s
+1  6 TOM    1  60 A  # synthesized: a sine swept 180 -> 120 Hz, 0.32 s
+1  7 RIM    1  60 U  # synthesized: two short tones (1.7 kHz, 480 Hz), 0.05 s
+1  8 PERC   1  60 A  # synthesized: a cowbell (square waves 540 + 800 Hz, band-passed), 0.24 s
 1  9 KEYS   2  45 A  # Lounge Stems/Lounge Piano L, a low A (5.69 s; 11k), -10 c, 1.00 s
 1 10 PAD    2  63 A  # Saturday Morning Stems/SM Strings Tenor 1, a string section's Eb4 (12.77 s; 11k), 1.41 s
 1 11 LEAD   1  70 A  # Saturday Morning Stems/SM Synth Lead 2 (8.01 s), +30 c, 0.30 s
@@ -34,20 +34,20 @@ bank 2 DURO   # gabber, breakcore, the drone; Mashin, nordelta's synths
 2 14 AIR    2  60 A  # A01 drone 50.75s, HP 1.5k, 1.09 s, 7560 B
 2 15 LOOP   2  60 A  # A02 breakcore 23.20s, 2 beats at 161 BPM, 0.74 s, 5120 B
 2 16 FX     1  60 A  # f07_A05_all, 0.39 s, 5400 B
-bank 3 GOLPE  # a louder kit; 9..16 OBJETO's and DURO's (=B: shared, no bytes)
-3  1 KICK   1  60 U  # f07_A15_all, soft clip x1.6, 0.42 s, 9280 B
-3  2 SNARE  1  60 U  # f04_A03_all, soft clip x1.6, 0.30 s, 6624 B
-3  3 CLAP   1  60 A  # (noise: ADPCM, beta17) f02_A09_002, soft clip x1.4, 0.21 s, 4576 B
-3  4 CHAT   1  60 A  # (noise: ADPCM, beta17) f03_A08_001, soft clip x1.2, 0.07 s, 1536 B
-3  5 OHAT   1  60 A  # (noise: ADPCM, beta17) f02_A09_028, soft clip x1.2, 0.24 s, 5216 B
-3  6 TOM    1  59 A  # f08_A02_all, tuned -33 c, soft clip x1.4, 0.32 s, 4420 B
-3  7 RIM    1  60 U  # f04_A06_022, soft clip x1.3, 0.06 s, 1344 B
-3  8 PERC   1  60 A  # f07_A16_all, soft clip x1.4, 0.25 s, 3460 B
-3  9 KEYS   1  73 =1  # bank 1's
+bank 3 GOLPE  # the drum kit cut from Guido1291's drum stems (OBJETO's until beta25); 9..16 OBJETO's and DURO's (=B: shared, no bytes)
+3  1 KICK   1  60 U  # Guido1291's Sonder Stems/S Kick 1 (a hit at 7.01 s), 0.25 s
+3  2 SNARE  1  60 U  # 1_25 AM Stems/125 Snare 1 (7.20 s), 0.29 s
+3  3 CLAP   1  60 A  # Sonder Stems/S Clap 1 (10.53 s), 0.17 s
+3  4 CHAT   1  60 A  # Saturday Morning Stems/SM Hi Hat 2 (6.38 s), 0.08 s
+3  5 OHAT   1  60 A  # Sonder Stems/S Hi hat 5 (0.67 s), 0.29 s
+3  6 TOM    1  60 A  # Bombs over Agrabah Stems/BOA Toms 1 (0.01 s), 0.24 s
+3  7 RIM    1  60 U  # Samples/Clave, 0.04 s
+3  8 PERC   1  60 A  # Centric Stems/Centric Shaker (13.21 s), 0.20 s
+3  9 KEYS   2  45 =1  # bank 1's (its rate and root: bank 1's row)
 3 10 PAD    2  28 =2  # bank 2's
-3 11 LEAD   1  48 =1  # bank 1's
+3 11 LEAD   1  70 =1  # bank 1's
 3 12 BASS   2  41 =2  # bank 2's
-3 13 BELL   1  72 =1  # bank 1's
+3 13 BELL   1  60 =1  # bank 1's
 3 14 AIR    2  60 =2  # bank 2's
 3 15 LOOP   2  60 =2  # bank 2's
 3 16 FX     1  60 =1  # bank 1's

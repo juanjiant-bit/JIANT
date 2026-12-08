@@ -1254,3 +1254,17 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **Para que no vuelva a pasar, dos chequeos nuevos en el build (`tools/build.py`):**
   - `dc_hash` y `smp_arena` tienen que estar alineados a 4.
   - Un recorrido del desensamblado busca todo acceso de 32 bits a una dirección no múltiplo de 4, o de 16 bits a una dirección impar, armada desde un símbolo de la RAM más constantes. Si encuentra uno, es error. Con el binario de la beta24 encuentra justo el crash; con la beta25 no encuentra ninguno.
+
+### 0.35 OBJETO con una caja de ritmos clásica; la batería de los stems pasa a GOLPE (beta26)
+- **El pedido:** «siento que necesita un drum kit clásico». Se eligió una caja de ritmos analógica de los 80.
+- **Slots 1 a 8 de OBJETO:** sonidos sintetizados, sin samples ajenos.
+  - KICK: un seno que cae de 156 a 46 Hz, con un click.
+  - SNARE: dos tonos (185 y 330 Hz) más ruido filtrado.
+  - CLAP: ruido en tres golpes y una cola.
+  - CHAT y OHAT: seis ondas cuadradas desafinadas entre sí, que suenan metálicas, cerradas o abiertas.
+  - TOM: un seno que cae de 180 a 120 Hz.
+  - RIM: dos tonos cortos.
+  - PERC: un cowbell, dos cuadradas de 540 y 800 Hz.
+- **GOLPE:** sus slots 1 a 8 ahora son la batería recortada de los stems de Guido1291, la de §0.32. El kit propio que tenía GOLPE se fue para hacerle lugar.
+- **Arreglo:** GOLPE comparte los slots 9, 11, 13 y 16 con OBJETO, pero sus filas en `banks.txt` seguían con la frecuencia y la raíz viejas. Por ejemplo, el piano de KEYS sonaba al doble de velocidad y 28 semitonos fuera de lugar. Ahora `gen_ear_samples.py` da error si un slot compartido no coincide con el original.
+- **Espacio:** la flash de fábrica queda en 179784 B, y la imagen en 583184 B (1.1 KB libres).
