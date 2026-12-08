@@ -49,6 +49,14 @@ Si vas a leer un solo capítulo, leé [Guardar y cargar](#14-guardar-y-cargar). 
 
 ---
 
+## Qué hay de nuevo en la v1.6.0
+
+- **ALIEN, la radio B**: la radio **compone** y los motores del sistema la tocan. Ocho estilos (AMBIENT, DUB TECHNO,
+  DEEP HOUSE, TECHNO, GABBER, BREAKCORE, IDM, HIP HOP), 32 estaciones cada uno; cada tema un loop de cuatro secciones
+  (intro, groove, break, drop) en filas; lo que suena es lo que queda escrito en las pistas (KEEP se lo queda, RADIO
+  OFF vuelve a tu proyecto). Las capturas son estilo + semilla. Las voces de antes de ALIEN (cantante, coros, locutor,
+  fórmulas) y ALIEN WRITE se retiraron. **BREAKCORE** rehecho. Ver [ALIEN](#42-alien-la-radio-generativa).
+
 ## Qué hay de nuevo en la v1.5.0
 
 - **El ARP nuevo: armónico y euclidiano**, con un **arpegiador de timbre (MOD)**, en dos páginas: **ARP** (MODE, HITS,
@@ -215,11 +223,10 @@ Si tu FM-1 tiene otro firmware custom (Felucca, Skiff, baudgirl…), volvé prim
 
 ### Tu primer tema (5 minutos)
 
-1. Poné una pista en **ALIEN** (EDIT + PRESETS) y buscá una estación con el **DIAL**. Cuando te guste lo que suena,
-   mantené **SHIFT** (la última negra) y apretá **KEEP**: se abre **ALIEN WRITE**. Apretá **OCT+**: lo que toca la radio
-   queda escrito en las otras pistas (batería, bajo, acordes, melodía), con sus secciones, filas, tempo y sonidos.
-   Apretá **PLAY**.
-2. ¿No te convence? Mové el dial y escribí otra. Si querés volver a lo de antes: mantené **GLO** y apretá **G4** (UNDO).
+1. Poné una pista en **ALIEN** (EDIT + PRESETS) y girá el **DIAL**: la radio escribe la estación en las otras pistas
+   (batería, bajo, acordes, melodía) con sus secciones, filas, tempo y sonidos, y la toca. Cuando te guste, apretá
+   **KEEP** (una negra de ALIEN): es tu tema.
+2. ¿No te convence? Seguí girando. Para volver a lo de antes: **SHIFT + NEXT** (RADIO OFF).
 3. ¿Te gusta? **Pará** (PLAY), apretá **SAVE** y girá **SELECT** hasta **PART SLOTS**. Girá **KNOB 4** a la derecha
    hasta que su tarjeta diga **OCT+**, apretá **OCT+**, escribí un nombre (o dejá el que te ofrece) y apretá **OCT+**
    otra vez. La pantalla dice **SAVED**.
@@ -282,7 +289,7 @@ recientes. La curva se elige en MENU › CONTROL › VELOCITY; cada tecla aprend
 | **SEQ** + **REC** | **CLEAR ALL SEQUENCES?**: los pasos y la automatización de todas las pistas. |
 | **REC** + **FX / EDIT / ENV / LFO / SCL / ARP / GLO** | Borra la automatización de esa parte en la pista elegida. |
 | **SAVE** + **OCT+** / **OCT−** | Guarda la música en la parte que está sonando / la recupera como quedó guardada. |
-| **HOME** + **SELECT** | **ALIEN WRITE**: lo que toca ALIEN, escrito en las pistas. |
+| **HOME** + **SELECT** | En una parte ALIEN: **KEEP** (la estación queda como tu tema). |
 | En HOME, **OCT+** / **OCT−** mantenido | **IDEAS**: una idea nueva en todas las pistas / la idea anterior (tocados: la octava). |
 | **EDIT / SEQ / LFO / FX** + **SELECT** | Los dados: sonido, secuencia, LFO, efectos. |
 | **EDIT** + **PRESETS** | El primer sonido del motor siguiente o anterior. |
@@ -413,7 +420,7 @@ WAVE.
   nivel de las pistas. Con la canción sonando cambia cada dos compases, justo en el primer paso; parado, cada unos
   ocho segundos. Las perillas son las de LIVE MIX.
 - **TIMELINE, ARRANGE, PARTS**: las páginas del tema. Ver [ARRANGE](#8-arrange-temas-partes-y-escenas).
-- **HOME + SELECT**: **ALIEN WRITE**, la radio a las pistas. Ver [El generador](#6-el-generador).
+- **HOME + SELECT**: la radio de ALIEN: KEEP. Ver [ALIEN](#42-alien-la-radio-generativa).
 - **OCT+ mantenido**: una idea nueva en todas las pistas; **OCT− mantenido**, la anterior. Ver
   [IDEAS](#ideas-el-generador-mínimo-de-home).
 
@@ -539,7 +546,7 @@ MATH → ALIEN → HIVE → EXT**, y de vuelta a DRUM-W. **EDIT mantenido + PRES
 | **DRUM-W** | La batería: ocho pads, cada uno dos wavetables A y B unidas por una estructura, con su envolvente, su LFO, su cuerpo y su ruido. |
 | **WAVE** | Un wavetable donde cada tabla es una fórmula: dos osciladores A y B, POS los recorre, WARP dobla la fase, tres voces desafinadas y un sub. |
 | **MATH** | Fórmulas como voces: BYTE (48 bytebeats), FLOAT (48 floatbeats) y USER (una fórmula propia o inventada por el generador). |
-| **ALIEN** | Una radio de canciones generadas: un dial, cada posición una estación; las teclas blancas sus capturas, tocadas como samples. |
+| **ALIEN** | Una radio que compone: un dial de ocho estilos; la estación se escribe en las otras pistas y la tocan sus motores; las blancas sus capturas. |
 | **HIVE** | Un cuerpo que golpea o sopla una fórmula, el resto del tema o un pad: barras, campanas, pieles, vidrio, madera, bytes o las cuerdas de antes. |
 | **EXT** | (v1.3b7, de vuelta) Una señal de afuera como pista: la entrada de audio USB (AUDIO IN) o los dispositivos Bluetooth de alrededor (SWARM). Va último en la lista. |
 
@@ -658,52 +665,49 @@ C4. El generador pone SYNC en sus partes de MATH. CAOS sigue en las partes de WA
 
 ### 4.2 ALIEN: la radio generativa
 
-ALIEN es una radio que se sintoniza. El dial va de **87.5 a 113.0** y cada posición es una **estación**. Una estación toca
-**canciones** generadas, y cuando termina una toca la siguiente:
+(v1.6.0) ALIEN es una **radio que compone**. No tiene voces propias: cuando sintonizás una estación, **escribe las otras
+pistas** (sonidos, patrones, mezcla, efectos, cuatro secciones y las filas del SONG) y las tocan los motores del sistema
+(DRUM-W, WAVE, MATH, HIVE). Lo que suena es exactamente lo que queda escrito.
 
-- un **estilo** de un anillo de 28 (ambient, drone, dream pop, house, techno, gabber, breakcore, IDM, chip, hip hop,
-  lo-fi, jazz…; los vecinos se parecen, los lejanos no), un tempo, una tonalidad y un modo;
-- una **forma** (intro, estrofas, estribillos, puentes, breaks, builds, drops, solos, final), progresiones de acordes,
-  un groove del género, un bajo y una melodía de motivos;
-- **voces**: una cantante de formantes canta la melodía en un idioma parecido a uno de la Tierra (castellano, japonés,
-  eslavo, árabe, hindi, mandarín, suajili, finés) o en uno inventado; en las estaciones **TALK** habla un locutor;
-- **STATIC**: de vez en cuando la señal se va, se hunde o se mete la estación vecina, como en una radio de verdad.
+**El dial** (87.5 a 113.0, una sola perilla: **DIAL**) tiene 256 estaciones: **ocho estilos** de 32 estaciones cada uno,
+en un anillo donde los vecinos se parecen: **AMBIENT**, **DUB TECHNO**, **DEEP HOUSE**, **TECHNO**, **GABBER**,
+**BREAKCORE**, **IDM** y **HIP HOP**. Cada estación es un estilo y una semilla: siempre el mismo tema.
 
-**Las perillas** (dos páginas, cada valor una palabra):
+**Un tema** es un loop de cuatro secciones de cuatro compases: **A INTRO**, **B GROOVE**, **C BREAK**, **D DROP**,
+encadenadas en 7 a 11 filas con muteos, FILL y VAR al final de cada frase. Cada estilo tiene sus tonalidades y modos, su
+tempo, su kit, su bajo (el bombo afinado a la tónica, el sub debajo de 60 Hz), su sidechain y sus efectos; la batería
+repite sus compases y la melodía su motivo de dos compases (pregunta y respuesta), que el DROP retoma y desarrolla.
+**BREAKCORE** corta un amen a 172–188 BPM (re-secuenciado en corcheas, fusas, rolls de caja, cortes con barrido
+invertido, una caída a medio tiempo en el BREAK), con un bombo largo y profundo, un reese de sub, pads oscuros y saturación.
 
-| Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
-| --- | --- | --- | --- | --- |
-| RADIO | DIAL (la estación) | CLIMA (CALMO … BRUTAL) | RAREZA (NORMAL … ALIEN) | VOCES (NUNCA … COROS) |
-| SENAL | MUNDO (TIERRA … ALIEN: los idiomas) | DERIVA (FIJA … SALTA: la radio cambia sola) | DENSIDAD (ESCASA … DENSA) | ESPACIO (SECO … ENORME) |
+**Sintonizar**: girá el DIAL. La música para, suena la **estática** de la radio, y cuando el dial se queda quieto (unas
+décimas de segundo) la estación se escribe y arranca desde su primera fila, con su primer golpe entero. La primera vez,
+la radio guarda tu proyecto: **RADIO OFF** lo trae de vuelta tal como estaba (y la canción guardada, intacta). Mientras
+la radio está encendida el tema es un borrador: **KEEP** se queda con él (es tu proyecto ahora: SAVE para guardarlo).
 
-Con una escala (SCL) las canciones la siguen; con CHR cada canción tiene su tonalidad.
+**Las teclas** (las de la parte ALIEN elegida):
 
-(v1.4.9) Una estación que sintonizás entra **al instante**: en su próximo tiempo fuerte, con el bombo, el acorde y los
-pads, sin una entrada muda; la estática suena desde el primer movimiento del dial.
+- **Blancas: 16 capturas.** Con la radio encendida, una blanca vacía **captura** la estación (estilo, semilla y la fila
+  donde estaba: 4 bytes, guardados con el proyecto). Una blanca con captura la **vuelve a escribir y tocar** desde su
+  fila. **OCT+ mantenido + blanca** graba encima; **OCT− mantenido (o SHIFT) + blanca** la borra.
+- **Negras**: **SEEK <** y **SEEK >** (el estilo anterior / siguiente del anillo), **STATIC** (mantenida: la estática
+  sobre la estación), **NEXT** (la estación siguiente del mismo estilo), **KEEP**, **UNDO** (con la radio encendida: RADIO
+  OFF) y **SHIFT**. **SHIFT + NEXT**: RADIO ON / OFF.
+- **HOME + SELECT**: en una parte ALIEN, KEEP (o RADIO ON si está apagada); en otra, la vuelve ALIEN.
 
-**Las capturas.** Las 16 teclas blancas son **capturas**: una captura es la canción y su lugar (sección y compás), 128
-bytes, guardada con el proyecto. Apretala y suena desde ahí, siempre igual; soltala y se **corta** en 3 ms (sus envíos y
-las colas de los efectos con ella), como un sample.
+**El panel** (estilo mínimo): arriba **RADIO 104.7** (o **RADIO OFF**), la estación (**TECHNO 8**), la sección que suena y
+su fila, la tónica y el tempo; en el centro el dial, un anillo con los sigilos de los ocho estilos y el sintonizado bajo la
+aguja, que la estática sacude; abajo las 16 capturas, cada una con el sigilo de su estilo.
 
-- **OCT+ mantenido + una blanca**: graba en ella lo que suena ahora. **OCT− mantenido + una blanca**: la borra.
-- **CAPTURA / CAP EDIT** (las páginas de la captura): **SPEED** (x1/2 a x2), **BEND**, **TRANSP** (±24 semitonos),
-  **SEND**, **START** (desde qué paso) y **KEYS**: **SLICE** (cada blanca su captura) o **CHROM** (todas las teclas tocan
-  la captura elegida, cromática; C4 es la original). Las dos son monofónicas: suena la última tecla.
-- En el secuenciador una blanca grabada es un paso (como los pads de una batería) y la captura suena en ese paso.
-- Las **negras**: SEEK < y SEEK >, BLEED, CORRUPT, FREEZE, NEXT SONG, KEEP (la estación pasa a la parte), UNDO, CALMAR,
-  AGITAR y SHIFT.
-- **RADIO** (CAPTURA, KNOB 2; o **SHIFT + NEXT SONG**): **ON** la radio suena como siempre; **OFF** la radio calla y la
-  parte es un sampler: solo suenan las capturas (teclas o pasos), igual que con la radio encendida. Con la radio OFF,
-  mantener una blanca vacía deja oír la estación del dial desde su comienzo, y al soltarla queda capturada. El panel
-  muestra **RADIO OFF** y la aguja gris. Un proyecto anterior carga con la radio ON.
+**Las pistas que escribe son pistas comunes**: muteá cualquiera y queda muda aunque pasen las filas (el mute que hacés
+mientras suena el tema manda sobre el de la fila); editá sus sonidos y sus pasos como siempre. Las capturas no son notas:
+con REC, las blancas de la parte ALIEN no graban nada (sintonizan). Si la parte ALIEN pasa a otro motor (otro preset,
+el selector) o abrís otro proyecto, la radio se apaga, la música para y se sueltan todas las notas; lo escrito queda
+(UNDO lo deshace).
 
-**El panel**: un dial de sigilos, uno por estilo, en un anillo que el ritmo y STATIC deforman, con el sintonizado bajo
-la aguja. Adentro se escribe la sílaba que se canta en la escritura propia de la estación (un alfabeto inventado a partir
-de su idioma) con sus letras debajo; sin voz, el sigilo del acorde late con el bombo. Las partes giran como lunas y las
-capturas aparecen como los sigilos de sus estaciones. Arriba: **RADIO ALIEN 104.7** (con la captura que suena y su
-transposición), el estilo y el tipo, la sección, el compás, la tonalidad y el acorde.
-
-ALIEN pasa por el envolvente de la pista como los demás motores: GLOBAL ENVELOPE también lo mueve.
+Con MENU › TRACKS 4 la radio escribe tres pistas (batería, bajo, acordes); con TRACKS 6, cinco (+ melodía y arpegio).
+Un proyecto de antes (v1.4–v1.5.0) carga sin problemas: sus capturas pasan al estilo más cercano con su semilla (suenan
+distinto: es otra radio).
 
 ### 4.3 WAVE
 
@@ -1065,7 +1069,8 @@ sumado); DRONE CLAY también lo tiene como destino.
 
 ## 6. El generador
 
-Hay tres generadores: **ALIEN WRITE**, que escribe en las pistas el tema que toca una parte **ALIEN**, **TRACK GEN**,
+Hay tres generadores: la **radio de ALIEN**, que escribe en las pistas el tema de la estación que sintonizás (ver
+[ALIEN](#42-alien-la-radio-generativa)), **TRACK GEN**,
 que escribe solo la pista elegida, y (v1.4.8) las **IDEAS** de HOME, un loop al azar en todas las pistas. (v1.4.2: la pantalla GEN, sus piezas, FORM, MY LOOP y RESOUND salieron: ALIEN es el
 único generador de temas. Las partes de GEN siguen en SEQ + SELECT y TRACK GEN.)
 
@@ -1093,56 +1098,10 @@ soltarlos).
 - Si está sonando, el transporte para, se escribe la idea y vuelve a sonar desde el principio. Con una canción en
   marcha (filas de SONG) no tira: pará primero.
 
-### ALIEN WRITE: la radio a las pistas (SHIFT + KEEP)
+### La radio a las pistas
 
-En una parte ALIEN, mantené **SHIFT** y apretá **KEEP** (o **HOME + SELECT** con la parte ALIEN elegida; sin ninguna,
-la tarjeta ofrece **ADD ALIEN RADIO ON T<k>?**: OCT+ la crea en la pista elegida). La tarjeta:
-
-- Línea 1: **WRITE <ESTILO> TO TRACKS?** (RADIO ON: la estación que suena) o **WRITE CAPTURE W<n>?** (RADIO OFF: la
-  última captura que sonó; sin ninguna, **NO CAPTURE TO WRITE**).
-- Línea 2: qué rol va a qué pista, por ejemplo **T2 DRM T3 BAS T4 CHO T5 LEAD**.
-- (v1.4.3) Línea 3: por qué un rol pedido no se escribe: **NO LEAD/ARP ON THIS STATION** (la estación no lo toca: su
-  pista queda para el rol siguiente) o **NO TRACK FOR LEAD/ARP (TRACKS 6)** (con MENU › TRACKS 4, el de fábrica, hay tres
-  pistas libres al lado de la parte ALIEN; TRACKS 6 da lugar a la melodía y al arpegio).
-- **KNOB 1 SCOPE**: **SONG** (las secciones A–D y una fila por sección, como borrador: el proyecto guardado no se toca
-  hasta que guardes) o **LOOP** (solo la sección que suena, en las pistas; sin filas).
-- **KNOB 2 ROLES**: 3 (batería, bajo, acordes), 4 (+ la melodía y lo cantado), 5 (+ el arpegio).
-- **KNOB 3 INTO**: **FREE** (solo pistas vacías) o **ALL**. La batería va a una pista DRUM-W si hay.
-- **KNOB 4 SOUND** (v1.4.3): **ALIEN** (el de fábrica) le da a cada rol el sonido propio del estilo, los que tocan sus
-  referencias (DRUM-W BREAKS o 909 CLUB; WAVE SUB BASS, 808 BOOM, REESE, ACID BASS, los WARP XOR3 y OCT3, MORPH, GLASS y
-  SWEEP PAD, FORMANT; HIVE CHELO, TANPURA, ABISMO); un rol sin sonido propio toca **WAVE con el timbre de la estación**
-  (A y B la fórmula de la estación para ese rol, POS su lugar, sin SUB): lo que sonaba en la radio sigue en las pistas.
-  **GEN**: los sonidos de GEN para el género más cercano (como escribía v1.4.2).
-- **OCT+** escribe, **OCT−** cancela. **UNDO** (GLO + G4) devuelve todo.
-
-**Transcribe, no vuelve a componer.** Las notas de la radio salen paso a paso del registro de 128 bytes de la estación y
-del lugar en el tema, sin azar: ALIEN WRITE recorre el tema entero con un receptor aparte y escribe lo que la radio
-tocaría, tal cual (la batería por carril, el bajo con sus ligados y slides, los acordes como suenan, la melodía y las
-sílabas cantadas como notas, el arpegio). Cada sección guarda los primeros cuatro compases de su primera aparición: A
-el primer tipo de sección (el verso), B el siguiente; la intro y el outro toman el del primero. Cada fila mutea las
-pistas cuyo rol la radio tenía afuera en esa sección (la intro y el outro en dos filas). Una sección que vuelve trae
-las variaciones VAR 1 / 2 en la batería y la melodía.
-
-Los sonidos son los de SOUND (arriba); la mezcla y el OTT, los de GEN para el género más cercano al estilo; el tempo, el swing y la tonalidad
-los de la estación (con SCALE en la parte, los de la parte). Después la parte ALIEN queda en **RADIO OFF**: es el sampler
-del tema. Con RADIO ON vuelve a sonar por encima.
-
-(v1.4.3) Las estaciones son **versión 5**: sus temas hacen más, la radio lo toca y ALIEN WRITE lo escribe. Una captura
-de antes (versión 4 o anterior) suena exactamente como sonaba.
-
-- **Subida de tono**: en pop, synth pop, disco, chip y folk (la mitad de los temas) el último estribillo sube un tono, y
-  el outro queda arriba. Escrito: ese estribillo es una sección propia (notas y raíz de SCALE dos semitonos arriba), en
-  la fila del último estribillo (si el tema tiene tres tipos de sección o menos). Con SCALE en la parte, no.
-- **Pregunta y respuesta**: en la mitad de las estaciones con melodía, las respuestas (cada segunda frase) de versos,
-  puentes y solos las toca la voz del arpegio. Escrito en la pista del arpegio (o la de la melodía si no hay).
-- **CUT**: dos de cada tres estaciones con batería cortan la mezcla entera los últimos 2 o 3 pasos de un build (o un
-  pre-estribillo), antes del drop. Escrito como pasos vacíos en todas las pistas.
-- **Vuelta**: un estribillo (o un drop) que vuelve trae el arpegio, la melodía una octava arriba y un ghost más.
-  Escrito: la sección sale de su segunda vez; la fila del primero toca la melodía una octava abajo (OCT- de ARRANGE).
-- **Pads largos**: en las secciones ambient y de coro de una estación de acordes sostenidos (no stabs ni skank), los
-  acordes son un pad: raíz, quinta y novena, cada dos compases.
-- **Filtro del build**: ALIEN WRITE abre el filtro de acordes, melodía y arpegio a lo largo de un build (automatización
-  de CUT), junto al riser del DJ FILTER de la batería.
+(v1.6.0) ALIEN WRITE se retiró: la radio ya escribe las pistas al sintonizar, y **KEEP** se queda con lo escrito. Ver
+[ALIEN](#42-alien-la-radio-generativa).
 
 ### TRACK GEN: una sola pista (SEQ › TRACK GEN)
 
@@ -1558,7 +1517,7 @@ otra vez tira de nuevo, **OCT+ OK** la deja, **OCT− CANCEL** devuelve lo que h
 
 | Gesto | Qué tira |
 | --- | --- |
-| **HOME + SELECT** | **ALIEN WRITE**, el tema entero desde la radio (ver [El generador](#6-el-generador)). En HOME › MACROS, las rutas de las macros. |
+| **HOME + SELECT** | En una parte ALIEN: **KEEP** (ver [ALIEN](#42-alien-la-radio-generativa)). En HOME › MACROS, las rutas de las macros. |
 | **EDIT + SELECT** | **El sonido.** MATH y WAVE: un preset de fábrica del motor y después cada parámetro movido hasta un cuarto de su rango. DRUM-W: el kit alrededor del de fábrica (**KIT DICED**). |
 | **SEQ + SELECT** | **La secuencia**: la parte que escribiría el generador para esa pista (batería, bajo, pad, lead o arpegio, según lo que suena), sobre la armonía del tema si la hizo GEN. Nunca la misma dos veces seguidas. |
 | **LFO + SELECT** | El LFO de la pista, apuntado sobre todo al filtro. |
@@ -1571,7 +1530,7 @@ Si el kit de la parte lo toca otra pista, los dados de sonido en una pista DRUM-
 Un paso atrás sobre el **último cambio grande**; otra vez, rehacer. El transporte sigue. También: **REC mantenido solo**
 más que HOLD y soltado sin tocar nada más.
 
-**UNDO cubre**: ALIEN WRITE, un sonido tirado a los dados, una pista borrada, CLEAR ALL SEQUENCES, CLEAR PROJECT, INIT y RECALL,
+**UNDO cubre**: la radio de ALIEN (RADIO OFF), un sonido tirado a los dados, una pista borrada, CLEAR ALL SEQUENCES, CLEAR PROJECT, INIT y RECALL,
 borrar la automatización y una parte cargada con SAVE › PART SLOTS › LOAD.
 
 **UNDO no cubre**: saltos de parte y cadenas rápidas, cambiar de proyecto con la capa SAVE, CLEAR SONG, borrar una fila,
@@ -1883,7 +1842,7 @@ proyecto. **CPU** (KNOB 4 de SYSTEM) muestra la carga de audio.
 | CONTROL | HOLD | 0.3 s, **0.4 s**, 0.5 s, 0.6 s: cuánto tarda en abrir una capa |
 | CONTROL | KNOB ACCEL | **ON**, OFF |
 | CONTROL | FX LATCH | **OFF**, ON |
-| CONTROL | BPM LOCK | OFF, ON: ALIEN WRITE conserva el tempo |
+| CONTROL | BPM LOCK | OFF, ON: la radio de ALIEN conserva el tempo |
 | CONTROL | SCALE LEDS | OFF, ON: las teclas de la escala encendidas |
 | CONTROL | MIDI OUT | **KEYS**, CLOCK, ALL, OFF |
 | CONTROL | MIDI MAP | FACTORY, CUSTOM ADD, CUSTOM |
