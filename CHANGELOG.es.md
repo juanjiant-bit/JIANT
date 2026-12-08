@@ -6,7 +6,9 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
-| **V10.8.99** | 2026-12-08 | **Pública** |
+| **V10.9.02** | 2026-12-08 | **Pública** |
+| V10.9.00 … V10.9.01 | 2026-12-08 | Beta |
+| **V10.8.99** | 2026-12-08 | **Pública** (ahora clásica) |
 | V10.8.97 … V10.8.98 | 2026-12-07 … 12-08 | Beta |
 | **V10.8.96** | 2026-12-07 | **Pública** (ahora clásica) |
 | V10.8.83 … V10.8.95 | 2026-12-05 … 12-06 | Beta |
@@ -64,6 +66,14 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 > al final.
 
 ---
+
+## V10.9.02 — KITS de usuario, ANIMAL › DOG, USB MIDI + audio, nombres de presets, criaturas vivas (2026-12-08)
+
+- **KITS de usuario**: un preset DRUM guardado en SAVE › USER guarda el kit DRUM-X entero; aparece como **U01–U32** después de los kits de fábrica.
+- **ANIMAL › DOG** (MODE 5): ladra con la altura del teclado, GROWL, SIZE de perro chico a perro grande, HOWL un aullido (o un gemido bajo 0); presets de fábrica **DOG** y **HOWL**.
+- **USB HOST: MIDI y audio a la vez** de un mismo dispositivo (otro FM-1): su MIDI toca y sincroniza, su audio entra en una pista INPUT. Todavía sin probar con dos FM-1 reales.
+- **El nombre del sonido en pantalla** al cargarlo con PRESETS, en cualquier página.
+- **Animaciones**: sin línea de piso ni flecha de FM (los bichitos flotan); el caracol, los bichitos de FM y el ser de ANALOG deambulan, respiran y descansan mientras suenan.
 
 ## V10.8.99 — Un ARP nuevo, euclídeo y armónico, 11 modos nuevos; SCENE quitado (2026-12-08)
 

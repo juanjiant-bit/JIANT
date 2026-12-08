@@ -6,7 +6,9 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
 | Version | Date | Status |
 | --- | --- | --- |
-| **V10.8.99** | 2026-12-08 | **Public** |
+| **V10.9.02** | 2026-12-08 | **Public** |
+| V10.9.00 … V10.9.01 | 2026-12-08 | Beta |
+| **V10.8.99** | 2026-12-08 | **Public** (now classic) |
 | V10.8.97 … V10.8.98 | 2026-12-07 … 12-08 | Beta |
 | **V10.8.96** | 2026-12-07 | **Public** (now classic) |
 | V10.8.83 … V10.8.95 | 2026-12-05 … 12-06 | Beta |
@@ -63,6 +65,14 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 > 31 October 2026 are much older builds with the same names; they are covered under "Older versions" at the end.
 
 ---
+
+## V10.9.02 — user drum kits, ANIMAL › DOG, USB MIDI + audio, preset names, living creatures (2026-12-08)
+
+- **User drum kits**: a DRUM preset saved on SAVE › USER keeps the whole DRUM-X kit; it shows as **U01–U32** after the factory kits.
+- **ANIMAL › DOG** (MODE 5): barks with the keyboard's pitch, GROWL, SIZE from a small yap to a big woof, HOWL a howl (or a whine below 0); factory presets **DOG** and **HOWL**.
+- **USB HOST: MIDI and audio together** from one device (another FM-1): its MIDI plays and syncs, its audio goes into an INPUT track. Not yet tested on two real FM-1s.
+- **The sound's name on screen** when PRESETS loads it, on any page.
+- **Animations**: no floor line and no FM arrow (the bichos float); the snail, the FM bichos and ANALOG's being wander, breathe and rest while they sound.
 
 ## V10.8.99 — a new euclidean and harmonic ARP, 11 new modes; SCENE removed (2026-12-08)
 

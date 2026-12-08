@@ -14,11 +14,19 @@ step components you can play live, a song mode you perform and record, a generat
 inside the little keyboard. It is a fork of [Felucca](https://github.com/hugelton/Felucca) 1.1.5.1 by Hügelton
 Instruments (GPL-3.0) and takes its song system from [SLOOP](https://github.com/isod89/sloop-fm1).
 
-> **Current public release: V10.8.99** (not a beta): **JIANT FM · BIO Synthetic System**. **Back up your projects
+> **Current public release: V10.9.02** (not a beta): **JIANT FM · BIO Synthetic System**. **Back up your projects
 > before updating**: save a complete backup with the editor or the installer first. If something doesn't work for you,
-> V10.8.96 is still offered in the installer (classic), as are V10.8.82, V10.8.76, V10.8.78, V10.8.79 and V10.8.81.
+> V10.8.99 is still offered in the installer (classic), as are V10.8.96, V10.8.82, V10.8.76, V10.8.78, V10.8.79 and V10.8.81.
 
-**What's new since V10.8.96**, the previous public release (the full list: [CHANGELOG](CHANGELOG.md) · [ES](CHANGELOG.es.md)):
+**What's new since V10.8.99**, the previous public release (V10.8.99's own list follows) (the full list: [CHANGELOG](CHANGELOG.md) · [ES](CHANGELOG.es.md)):
+
+- **User drum kits**: a DRUM preset saved on SAVE › USER keeps the whole DRUM-X kit; it shows as **U01–U32** after the factory kits.
+- **ANIMAL › DOG** (MODE 5): barks with the keyboard's pitch, GROWL, SIZE from a small yap to a big woof, HOWL a howl (or a whine below 0); factory presets **DOG** and **HOWL**.
+- **USB HOST: MIDI and audio together** from one device (another FM-1): its MIDI plays and syncs, its audio goes into an INPUT track. Not yet tested on two real FM-1s.
+- **The sound's name on screen** when PRESETS loads it, on any page.
+- **Animations**: no floor line and no FM arrow (the bichos float); the snail, the FM bichos and ANALOG's being wander, breathe and rest while they sound.
+
+**Since V10.8.96 (V10.8.99):**
 
 - A new **euclidean and harmonic ARP**: the ARP page is **MODE, HITS, STEPS, OCT** (1–4, UP, DN or CTR), the MOD page
   **RATE, GATE, DEST, AMT**; OCT+ held gives **ROT, SRC, E2, SWING**. Each hit can move **TIMB, DEC, PAN, CUT, VEL,
