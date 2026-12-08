@@ -677,7 +677,8 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_V6_ANALOG, S_V6_ANALOG_SQR, S_V6_ANALOG_RING, S_V6_ANALOG_QUIET, S_V6_ANALOG_HOME, S_V6_ANALOG_FULL, S_V6_FM6, S_V6_FM6_ALG32, S_V6_FM6_OP, S_V6_FM6_OP2, S_V6_FM6_ENV, S_V6_FM6_ENV_REL, S_V6_FM6_HOME, S_V6_FM6_FULL, S_V6_WHEEL, S_V6_WHEEL_FAST, S_V6_WHEEL_HOME, S_V6_WHEEL_FULL, S_V6_NOISE, S_V6_NOISE_LFSR, S_V6_NOISE_WHITE, S_V6_NOISE_HOME, S_V6_NOISE_FULL, S_V6_PHASE, S_V6_PHASE_RING, S_V6_PHASE_HOME, S_V6_PHASE_FULL, S_V6_LOFI, S_V6_LOFI_FLOAT, S_V6_LOFI_PLS, S_V6_LOFI_HOME, S_V6_LOFI_FULL, S_V6_VOICE_FULL, S_V6_ANIMAL_FULL, S_VX_TRACT_A_FULL, S_VX_TRACT_M_FULL, S_VX_TRACT_A_EDIT, S_VX_TRACT_M_EDIT, S_VX_TRACT_A_HOME, S_VX_TRACT_M_HOME, S_V6_STRING, S_V6_STRING_BOW, S_V6_STRING_HOME, S_V6_STRING_FULL, S_V6_ADD, S_V6_ADD_BELL, S_V6_ADD_HOME, S_V6_ADD_FULL, S_V6_ADD_COMB, S_V6_ADD_DECAY, S_V6_WAVE_HOME, S_V6_WAVE_POS50, S_V6_WAVE_POS100, S_V6_WAVE_EDIT, S_HOME_MUT, S_HOME_FACES,
        S_MIXER_T4, S_HOME_T4, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU,
        S_TOAST_ENV, S_TOAST_MUTATE, S_TOAST_MUTATE_HINT, S_TOAST_MOTION, S_TOAST_MOTION_LOCKS, S_TOAST_PUNCH, S_TOAST_AUTO_LIST,
-       S_TOAST_AUTO_LIST_DRUM, S_TOAST_PATTERN, S_TOAST_FM6_OP, S_TOAST_ANALOG, S_TOAST_SEQ_TIP, S_TOAST_SEQ_TIP_DRUM, S_CLAY, S_CLAY_ON, S_GEN_RADIO_OFF, S_COUNT };
+       S_TOAST_AUTO_LIST_DRUM, S_TOAST_PATTERN, S_TOAST_FM6_OP, S_TOAST_ANALOG, S_TOAST_SEQ_TIP, S_TOAST_SEQ_TIP_DRUM, S_CLAY, S_CLAY_ON, S_GEN_RADIO_OFF,
+       S_KIT_USER, S_KIT_NAME, S_KIT_SAVED, S_KIT_LIST, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
     "phrases", "project", "tools", "song_empty", "song", "step", "pattern", "chance", "comp", "comp_trig", "comp_echo", "euclid", "euclid_mutate", "nudge_micro", "morph", "dx_image", "dx_send", "page_flash", "page_flash_home", "fugue", "motion", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_pan", "env", "env_dest", "lfo", "mod", "fx", "slicer", "slbus", "slpitch", "dly", "scl", "shift", "arp",
@@ -714,7 +715,8 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "v6_analog", "v6_analog_sqr", "v6_analog_ring", "v6_analog_quiet", "v6_analog_home", "v6_analog_full", "v6_fm6", "v6_fm6_alg32", "v6_fm6_op", "v6_fm6_op2", "v6_fm6_env", "v6_fm6_env_rel", "v6_fm6_home", "v6_fm6_full", "v6_wheel", "v6_wheel_fast", "v6_wheel_home", "v6_wheel_full", "v6_noise", "v6_noise_lfsr", "v6_noise_white", "v6_noise_home", "v6_noise_full", "v6_phase", "v6_phase_ring", "v6_phase_home", "v6_phase_full", "v6_lofi", "v6_lofi_float", "v6_lofi_pls", "v6_lofi_home", "v6_lofi_full", "v6_voice_full", "v6_animal_full", "vx_tract_a_full", "vx_tract_m_full", "vx_tract_a_edit", "vx_tract_m_edit", "vx_tract_a_home", "vx_tract_m_home", "v6_string", "v6_string_bow", "v6_string_home", "v6_string_full", "v6_add", "v6_add_bell", "v6_add_home", "v6_add_full", "v6_add_comb", "v6_add_decay", "v6_wave_home", "v6_wave_pos50", "v6_wave_pos100", "v6_wave_edit", "home_mutate", "home_faces",
     "mixer_tracks4", "home_tracks4", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu",
     "toast_env", "toast_mutate", "toast_mutate_hint", "toast_motion", "toast_motion_locks", "toast_punch", "toast_auto_list",
-    "toast_auto_list_drum", "toast_pattern", "toast_fm6_op", "toast_analog", "toast_seq_tip", "toast_seq_tip_drum", "clay", "clay_on", "gen_radio_off"};
+    "toast_auto_list_drum", "toast_pattern", "toast_fm6_op", "toast_analog", "toast_seq_tip", "toast_seq_tip_drum", "clay", "clay_on", "gen_radio_off",
+    "kit_user", "kit_name", "kit_saved", "kit_list"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1388,6 +1390,14 @@ static void setup(int s)
         ui.confirm = CF_DICE_ALL; gp.page = 0; gp.hot = 0;
         break;
     case S_GEN: ui.confirm = CF_DICE_ALL; gp.page = 0; gp.hot = 0; gp.genre = 1; gp.seed = 421; str_cpy(gp.last, "HOUSE 0421", sizeof gp.last); break;   /* (0.6.91) GEN */
+    /* (V10.9.00) USER KITS: a DRUM track on SAVE > USER (two kits saved), the NAME screen, SAVED, EDIT KNOB 2's list */
+    case S_KIT_USER: case S_KIT_NAME: case S_KIT_SAVED: case S_KIT_LIST:
+        song.playing = 0; eng(ENGI_DRUM); up_store(2, "BOOM ROOM"); up_store(3, 0); ui.uslot = 6;
+        if (s == S_KIT_LIST) { up_load(3); go_page(GR_BROWSE); break; }   /* PRESETS: the factory kits, then KIT 04 */
+        go_page(GR_USER);
+        if (s == S_KIT_NAME) name_open(NK_USER_SAVE, 6);
+        else if (s == S_KIT_SAVED) up_ui_named(2, 6, "MY KIT");
+        break;
     case S_GEN_RADIO_OFF:                               /* (V10.8.95) .. RADIO OFF: one dim ring, the dial a pill */
         ui.confirm = CF_DICE_ALL; gp.page = 3; gp.hot = 0; grd.on = 0; grd.rn = 0; grd.mood = 0;
         break;

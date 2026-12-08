@@ -2914,9 +2914,27 @@ encender), así que **SAVE, OCT+, OCT+** guarda el sonido de la pista selecciona
   necesitan el transporte parado.
 - Un preset de usuario guarda el **motor, sus parámetros de sonido y un patrón de 16 pasos**; un sonido FM6 conserva
   su patch.
-- **No** guarda el **kit DRUM-X** (ese vive en las secciones del proyecto).
 - Cargar uno carga solo el sonido.
 - Tus presets de usuario también aparecen al recorrer con PRESETS, después de los sonidos de fábrica.
+
+#### Kits de batería de usuario (V10.9.00)
+
+Un preset de usuario guardado desde un **track DRUM** es un **kit de usuario**: además del sonido DRUM (knobs KIT /
+KIT 2) guarda el **kit DRUM-X** entero: los 8 sonidos (los dos lados A y B, MODE, tipo de PMOD, DRIVE), el LAYER,
+FEEDBK y SEND de cada sonido, el TONE, HANDS, GLUE y GAIN del kit, el X-MOD y las fórmulas MATH.
+
+- **Guardar**: elegí el track DRUM, **SAVE** (SAVE > USER), elegí un slot con KNOB 1, **OCT+** en SAVE (KNOB 4). El
+  nombre que te ofrece es **KIT nn** (el número del slot); escribí el tuyo en la pantalla NAME. El mismo gesto que un
+  sonido FM6.
+- **Cargar**: en un track DRUM, **EDIT KNOB 2** recorre los kits de fábrica y después los tuyos; **PRESETS** los
+  muestra al final, marcados **USER**; o SAVE > USER, KNOB 2 LOAD. El kit vuelve exactamente como lo guardaste.
+- **Sobrescribir** pregunta antes; **ERASE** (KNOB 3) pregunta antes; renombrar conserva el kit. Los 32 slots
+  (U01–U32) se comparten con los demás presets de usuario y sobreviven al apagado (en la flash de presets de usuario,
+  también en el backup del editor).
+- El kit es de la sección, compartido por todos los tracks DRUM: si otro track también toca DRUM-X, cargar un kit de
+  usuario carga el sonido y deja el kit de ese track como está (igual que con un kit de fábrica).
+- Los proyectos y sus secciones conservan su propio kit exactamente como antes; un preset DRUM guardado antes de
+  V10.9.00 no tiene kit y carga como cargaba (solo el sonido).
 
 ### Preguntas frecuentes sobre guardar
 
@@ -2939,8 +2957,9 @@ antes de apagar.
 
 **¿Mi arreglo se guarda?** Sí, automáticamente, un par de segundos después de cada cambio con el transporte parado.
 
-**¿Dónde está mi kit de batería en un preset de usuario?** Los presets de usuario no guardan el kit DRUM-X; guardá la
-sección del proyecto.
+**¿Dónde está mi kit de batería en un preset de usuario?** Desde V10.9.00 un preset de usuario guardado desde un track
+DRUM guarda el kit DRUM-X entero (un **kit de usuario**, ver arriba). Uno guardado antes tiene solo el sonido: cargalo y
+volvé a guardarlo.
 
 **¿Puedo hacer un backup de todo?** Sí: el backup completo del editor web incluye los 6 proyectos (un backup hecho
 antes de la V10.6p tiene 8: al restaurarlo vuelven del 1 al 6 y te dice cuáles quedaron en el archivo) con sus secciones,

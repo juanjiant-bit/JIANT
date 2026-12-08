@@ -27,7 +27,7 @@ typedef struct {
 typedef struct {
     uint32_t magic;
     uint16_t ver, nslot;                         /* 1, UP_SLOTS */
-    uint32_t used;                               /* bit k: e[k] holds an FM6 patch or VOICE lyric */
+    uint32_t used;                               /* bit k: e[k] holds an FM6 patch, VOICE lyric or DRUM kit */
     uint32_t rsv;
     upf_ent_t e[UP_SLOTS];
 } upf_t;
@@ -152,22 +152,92 @@ static const char *upf_lyric(uint32_t k)
     }
     return "";
 }
-static int upf_lyric_store(uint32_t k, uint32_t tr)
+/* slot k's payload = pk (UPF_PK), tagged with the record as it is now, then to flash; a flash error puts the RAM entry
+ * back as it was (2). upf_save's result */
+static int upf_put(uint32_t k, const uint8_t *pk)
 {
     upf_ent_t old;
     uint32_t used;
     int rc;
-    if (k >= UP_SLOTS || tr >= NTRK) return 2;
+    if (k >= UP_SLOTS) return 2;
     if (!upf_valid(&upf)) upf_empty();
     old = upf.e[k]; used = upf.used;
-    memset(upf.e[k].pk, 0, UPF_PK);
-    memcpy(upf.e[k].pk, "LYR1", 4u);
-    memcpy(upf.e[k].pk + 4u, lyr_get(tr), LYR_LEN);
+    memcpy(upf.e[k].pk, pk, UPF_PK);
     upf.e[k].tag = upf_tag(up_rec(k));
     upf.used |= 1u << k;
     rc = upf_save();
     if (rc == 2) { upf.e[k] = old; upf.used = used; }
     return rc;
+}
+static int upf_lyric_store(uint32_t k, uint32_t tr)
+{
+    uint8_t pk[UPF_PK];
+    if (tr >= NTRK) return 2;
+    memset(pk, 0, UPF_PK);
+    memcpy(pk, "LYR1", 4u);
+    memcpy(pk + 4u, lyr_get(tr), LYR_LEN);
+    return upf_put(k, pk);
+}
+
+/* (V10.9.00, the owner: "lo de los kits es clave"; Discord: "Can we save user drum kit presets?") USER KITS: a DRUM
+ * user preset carries the section's whole DRUM-X kit in the same payload (no magic: the engine and the tag tell it),
+ * as FM6 its patch. 127 bytes in UPF_PK's 896 bits: the 8 sounds (dx_kit: MODE 8 bits, A and B 7), LAYER, SEND, TONE,
+ * HANDS | GLUE << 4, GAIN, X-MOD (8 bits each), the MATH formulas (6) and their RATIOs (5). A DRUM record without
+ * one (saved before, UP_PUT from an editor) loads as it did: the section's kit untouched */
+#define UPK_N 127u
+_Static_assert(sizeof(dx_lane_t) == 11u && UPF_PK * 8u == 896u, "a user KIT: 88 + 23 bytes of 8 bits, 80 of 7, 8 of 6, 8 of 5");
+static uint32_t upk_w(uint32_t i) { return i < 88u ? (i % 11u ? 7u : 8u) : i < 111u ? 8u : i < 119u ? 6u : 5u; }
+static void upk_bits(uint8_t *raw, uint8_t *pk, int unpack)   /* raw (UPK_N) <-> pk (UPF_PK) */
+{
+    uint32_t i, j, b = 0, w;
+    if (!unpack) memset(pk, 0, UPF_PK);
+    for (i = 0; i < UPK_N; i++) {
+        w = upk_w(i);
+        if (unpack) raw[i] = 0;
+        for (j = 0; j < w; j++, b++)
+            if (unpack) raw[i] |= (uint8_t)(((pk[b >> 3] >> (b & 7u)) & 1u) << j);
+            else pk[b >> 3] |= (uint8_t)(((raw[i] >> j) & 1u) << (b & 7u));
+    }
+}
+static int upk_store(uint32_t k)                 /* up_store: the section's kit beside DRUM record k */
+{
+    uint8_t raw[UPK_N], pk[UPF_PK];
+    memcpy(raw, dx_kit, 88u);
+    memcpy(raw + 88, dx_lay, 8u);
+    memcpy(raw + 96, dx_snd, 8u);
+    raw[104] = dx_tone;
+    raw[105] = (uint8_t)(dx_hands | dx_glue << 4);
+    raw[106] = (uint8_t)dx_gain;
+    memcpy(raw + 107, dx_mot, 4u);
+    memcpy(raw + 111, dx_fml, 8u);
+    memcpy(raw + 119, dx_frt, 8u);
+    upk_bits(raw, pk, 0);
+    return upf_put(k, pk);
+}
+static void upk_load(const track_t *t, uint32_t k)   /* up_load: record k's kit into the section's (shared: another
+                                                      * DRUM track's kit stays, as a factory kit's, ui.c apply_preset) */
+{
+    uint8_t raw[UPK_N];
+    uint32_t i;
+    if (!upf_valid(&upf) || !((upf.used >> k) & 1u) || upf.e[k].tag != upf_tag(up_rec(k)) || drum_elsewhere(t))
+        return;
+    upk_bits(raw, upf.e[k].pk, 1);
+    fm1_irq_off();
+    memcpy(dx_kit, raw, 88u);
+    memcpy(dx_lay, raw + 88, 8u);
+    memcpy(dx_snd, raw + 96, 8u);
+    dx_tone = raw[104];
+    dx_hands = raw[105] & 15u;
+    dx_glue = raw[105] >> 4;
+    dx_gain = raw[106] > 12u ? 12 : raw[106];
+    memcpy(dx_mot, raw + 107, 4u);
+    if (dx_mot[XM_RATE] > 8u) dx_mot[XM_RATE] = 0;
+    if (dx_mot[XM_SHPE] > 4u) dx_mot[XM_SHPE] = 0;
+    for (i = 0; i < 8u; i++) {
+        dx_fml[i] = raw[111 + i] > 48u ? 0u : raw[111 + i];
+        dx_frt[i] = raw[119 + i] > 23u ? 0u : raw[119 + i];
+    }
+    fm1_irq_on();
 }
 
 /* up_load: track t (its values just loaded from slot k) gets the record's patch; without one, as before 1.0.3:
@@ -178,6 +248,7 @@ static void upf_track_load(track_t *t, uint32_t k)
     uint32_t tr = trk_slot(t);
     if (tr >= NTRK) return;
     if (t->eng_req == ENGI_VOICE) { lyr_set(tr, upf_lyric(k)); return; }
+    if (t->eng_req == ENGI_DRUM) { upk_load(t, k); return; }
     if (t->eng_req != ENGI_FM6) return;
     if (upf_get(k, pk)) {
         int32_t s = t->p[P_E7];

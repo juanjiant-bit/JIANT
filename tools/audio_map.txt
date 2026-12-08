@@ -917,7 +917,7 @@ kc_w 22 text
 kern 78 text glyph_at
 key_black 28 text
 key_next 328 text drum_oct_note dxo_on midi_local_held mo_key mo_kon trk_index
-key_off 272 text * drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
+key_off 272 text drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
 key_place 46 text key_black
 keys_mode 38 text ckeys_on grid_on name_on pads_on skeys_on
 keys_pg 56 text cur_page
@@ -1523,10 +1523,10 @@ sc_track 336 text input_on midi_local_held mo_key mo_kon rec_note rec_on scn_not
 scale_mask 32 text
 scale_snap 52 text scale_mask
 scale_steps 112 text scale_mask scale_snap
-scene_drum_tick 272 text * div_samples trk_note_off trk_note_on
-scene_follow 144 text sc_track scene_follow_off trk_index
-scene_follow_off 82 text * input_off mo_koff
-scene_key 324 text * input_off kb_map midi_local_held mo_koff sc_track
+scene_drum_tick 272 text div_samples trk_note_off trk_note_on
+scene_follow 144 text * sc_track scene_follow_off trk_index
+scene_follow_off 82 text input_off mo_koff
+scene_key 324 text input_off kb_map midi_local_held mo_koff sc_track
 scene_ram_kept 24 text
 scn_notes 278 text chord_build_mode trk_index
 scope_at 238 text cv_rect scope_lod scope_seg
@@ -1852,12 +1852,12 @@ undo_mark 34 text proj_pack project_capture
 undo_sound 46 text proj_import sound_put
 undo_ui 132 text chain_busy gls_hash undo_do
 unit_column 20 text draw_column
-up_auto_name 74 text eng_live str_cat str_cpy up_slot_label
+up_auto_name 88 text eng_live str_cat str_cpy up_slot_label
 up_bank_check 160 text memset up_grid up_migrate up_pat_norm up_valid
 up_engine 14 text up_rec
 up_grid 22 text
 up_has_pat 42 text up_rec up_used
-up_load 542 text fm4_apply fm6_adopt fm6_set_patch fm6_unpack gz_get load_begin load_end lyr_set memcmp memcpy ott_put param_kept set_engine_of trk_slot tsel_p up_rec up_used up_values upf_get upf_tag upf_valid
+up_load 852 text drum_elsewhere fm4_apply fm6_adopt fm6_set_patch fm6_unpack gz_get load_begin load_end lyr_set memcmp memcpy ott_put param_kept set_engine_of trk_slot tsel_p up_rec up_used up_values upf_get upf_tag upf_valid upk_bits
 up_migrate 174 text eng_phys_old up_set_value up_valid up_value west_from_noise
 up_name 52 text up_rec
 up_name_ok 38 text
@@ -1869,7 +1869,7 @@ up_rec 30 text
 up_set_name 60 text memset up_auto_name
 up_set_value 24 text
 up_slot_label 36 text
-up_store 570 text fm6_pack memcpy memset motion_base_value ott_get step_accents_of step_lanes_of trk_slot tsel_p up_pat_norm up_put up_rec up_set_name up_set_value upf_empty upf_save upf_set upf_tag upf_valid
+up_store 646 text fm6_pack memcpy memset motion_base_value ott_get step_accents_of step_lanes_of trk_slot tsel_p up_pat_norm up_put up_set_name up_set_value upf_put upf_save upf_set upk_bits
 up_ui 6 text
 up_ui_named 314 text chain_busy memcpy ui_message ui_say up_has_pat up_load up_pat_rank up_put up_rec up_set_name up_slot_label up_store up_used
 up_used 30 text up_rec up_valid
@@ -1881,10 +1881,12 @@ upf_fm6 28 text up_rec up_used
 upf_get 80 text up_rec upf_fm6 upf_pk_get upf_tag upf_valid
 upf_pk_get 54 text
 upf_pk_put 76 text memset
+upf_put 110 text memcpy up_rec upf_empty upf_save upf_tag upf_valid
 upf_save 44 text st_save_to
 upf_set 92 text fm6_pack fm6_unpack up_rec upf_empty upf_pk_put upf_tag upf_valid
 upf_tag 38 text
 upf_valid 34 text
+upk_bits 152 text memset
 usb_detach 40 text
 usb_fixed_dac 32 text
 usb_replug 68 text

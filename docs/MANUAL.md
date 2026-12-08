@@ -2752,9 +2752,25 @@ power-on), so **SAVE, OCT+, OCT+** saves the selected track's sound with the off
 - **KNOB 1**: the slot (U01–U32). **KNOB 2** LOAD, **KNOB 3** ERASE (asks first), **KNOB 4** SAVE (asks before
   overwriting, then NAME). Turn the knob right to pick, **OCT+** to do it. Saving and erasing need the transport stopped.
 - A user preset stores the **engine, its sound parameters and a 16-step pattern**; an FM6 sound keeps its patch.
-- It does **not** store the **DRUM-X kit** (that lives in the project sections).
 - Loading one loads the sound only.
 - Your user presets also appear when browsing with PRESETS, after the factory sounds.
+
+#### User drum kits (V10.9.00)
+
+A user preset saved from a **DRUM track** is a **user kit**: besides the DRUM sound (KIT / KIT 2 knobs) it stores the
+whole **DRUM-X kit**: the 8 sounds (both sides A and B, MODE, PMOD type, DRIVE), each sound's LAYER, FEEDBK and SEND,
+the kit's TONE, HANDS, GLUE and GAIN, X-MOD and the MATH formulas.
+
+- **Save**: select the DRUM track, **SAVE** (SAVE > USER), pick a slot with KNOB 1, **OCT+** on SAVE (KNOB 4). The
+  offered name is **KIT nn** (the slot number); type your own on the NAME screen. Same gesture as an FM6 sound.
+- **Load**: on a DRUM track, **EDIT KNOB 2** walks the factory kits and then your kits; **PRESETS** lists them at the
+  end, marked **USER**; or SAVE > USER, KNOB 2 LOAD. The kit comes back exactly as saved.
+- **Overwrite** asks first; **ERASE** (KNOB 3) asks first; RENAME keeps the kit. The 32 slots (U01–U32) are shared
+  with the other user presets and survive power-off (in the user preset flash, also in the editor's backup).
+- The kit is the section's, shared by every DRUM track: if another track is also playing DRUM-X, loading a user kit
+  loads the sound and leaves that track's kit as it is (as with a factory kit).
+- Projects and their sections keep their own kit exactly as before; a DRUM user preset saved before V10.9.00 has no
+  kit and loads as it did (the sound only).
 
 ### Saving FAQ
 
@@ -2776,7 +2792,8 @@ switching off.
 
 **Is my arrangement saved?** Yes, automatically, a couple of seconds after each change while stopped.
 
-**Where's my drum kit in a user preset?** User presets don't store the DRUM-X kit; save the project section instead.
+**Where's my drum kit in a user preset?** Since V10.9.00 a user preset saved from a DRUM track keeps the whole DRUM-X
+kit (a **user kit**, see above). One saved before only has the sound: load it, then save it again.
 
 **Can I back everything up?** Yes: the web editor's complete backup includes all 6 projects (a backup made before
 V10.6p holds 8: restoring it brings 1–6 back and says which stayed in the file) with their sections,
