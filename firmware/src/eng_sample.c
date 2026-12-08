@@ -50,16 +50,16 @@ static const preset_t SAMPLE_PRESETS[] = {
     {.name = "VOX", TRIM(-4), .e = {10, 0, 127, SM_LOOP, 0, 0, 0, 0}, .env = {20, 64, 127, 60}, FX(0, 30, 20, 50), .mono = TAG(VOX)},
     {.name = "BASS", TRIM(-6), .e = {11, 0, 127, SM_GATE, 0, 0, -12, 0}, .env = {0, 64, 127, 18}, .mono = 1 | TAG(BASS),
      FX(0, 0, 0, 10), PAT(2)},
-    {.name = "BELL", TRIM(11), .e = {12, 0, 127, SM_ONE, 0, 0, 6, 0}, .env = {0, 64, 127, 50}, FX(0, 20, 30, 50), .mono = TAG(BELL),
+    {.name = "BELL", TRIM(11), .e = {12, 0, 127, SM_ONE, 0, 0, 6, 0}, .env = {0, 64, 127, 127}, FX(0, 20, 30, 50), .mono = TAG(BELL),
      PAT(7)},
-    {.name = "CHOP", TRIM(4), .e = {14, 0, 127, SM_SLICE, 0, 0, 0, 0}, .env = {0, 64, 127, 10}, FX(0, 0, 10, 20), .mono = TAG(DRUM),
+    {.name = "CHOP", TRIM(4), .e = {14, 0, 127, SM_SLICE, 0, 0, 0, 0}, .env = {0, 64, 127, 127}, FX(0, 0, 10, 20), .mono = TAG(DRUM),
      PAT(9), MODS(P_LN4, 1)},
     {.name = "LOFI", TRIM(1), .e = {8, 0, 127, SM_GATE, -12, 0, -28, 70}, .env = {0, 64, 127, 40}, FX(10, 20, 30, 40), .mono = TAG(KEYS)},
     {.name = "RESO", TRIM(-7), .e = {13, 0, 127, SM_LOOP, 0, 96, 0, 0}, .env = {30, 64, 127, 60}, FX(0, 20, 20, 50), .mono = TAG(FX)},
-    {.name = "RESAMPLE", TRIM(6), .e = {15, 0, 127, SM_ONE, 0, 0, 0, 0}, .env = {0, 64, 127, 30}, FX(0, 0, 0, 20), .mono = TAG(FX),
+    {.name = "RESAMPLE", TRIM(6), .e = {15, 0, 127, SM_ONE, 0, 0, 0, 0}, .env = {0, 64, 127, 127}, FX(0, 0, 0, 20), .mono = TAG(FX),
      MODS(P_LN5, 1, P_LN6, 3, P_WRDEP, 1)},
     /* (beta17) SHAPE: the PAD four times as long, its pitch the key's; the KEYS an octave up, the time kept, tight */
-    {.name = "SLOWPAD", TRIM(-9), .e = {9, 0, 127, SM_ONE, 0, 0, -6, 0}, .env = {40, 64, 127, 90}, FX(0, 30, 20, 60), .mono = TAG(PAD),
+    {.name = "SLOWPAD", TRIM(-9), .e = {9, 0, 127, SM_ONE, 0, 0, -6, 0}, .env = {40, 64, 127, 127}, FX(0, 30, 20, 60), .mono = TAG(PAD),
      MODS(P_DXIMG, 63)},
     {.name = "OCTKEYS", TRIM(14), .e = {8, 0, 127, SM_GATE, 0, 0, 0, 0}, .env = {0, 64, 127, 40}, FX(0, 10, 16, 30), .mono = TAG(KEYS),
      MODS(P_LN7, 12, P_DRIFT, 40)},
@@ -249,7 +249,9 @@ static int32_t sample_amp(struct track *t, voice_t *v, int32_t adsr)
 {
     ear_v_t *ev = EV(t, v);
     (void)t;
-    if ((ev->mode == SM_ONE || ev->mode == SM_REV || ev->mode == SM_SLICE) && !ev->lane && v->stage == 3u)
+    /* (beta31, the owner: "envelope deberia funcionar sobre los motores en todos los modos") ONE, REV and SLICE let go
+     * of the key: ENV's release as in every other MODE; REL at its top (127) the one-shot as it was, to the sample's end */
+    if ((ev->mode == SM_ONE || ev->mode == SM_REV || ev->mode == SM_SLICE) && !ev->lane && v->stage == 3u && t->p[P_REL] >= 127)
         v->stage = 2;
     return adsr;
 }

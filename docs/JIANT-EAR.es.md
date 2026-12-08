@@ -1331,3 +1331,15 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - En SAMPLER, la forma de onda dentro de START..LENGTH va en tinta oscura sobre la franja amarilla, no rosa.
   - En las páginas EDIT, el motivo del fondo pasa de 22 % a 40 %.
 
+### 0.40 La envolvente en todos los modos (beta31)
+- **El pedido:** «envelope debería funcionar sobre los motores en todos los modos: gate, loop, rev, etc.».
+- **Medido** (test nuevo, un tono fijo con la nota apretada 0.5 s):
+  - ATK y SUS ya actuaban en los seis modos de SAMPLER y en GRAIN.
+  - REL no hacía nada en ONE, REV ni SLICE: soltar la tecla no contaba.
+  - En GRAIN, una nota sola soltada dejaba de crear granos (el límite de CPU de la beta27) y la cola se moría antes de su release.
+- **Ahora:**
+  - **ONE, REV y SLICE:** soltar la tecla hace la release, como en GATE, LOOP y PING. **REL al máximo** (127) los deja como antes: el sample suena entero. Los presets one-shot (BELL, CHOP, RESAMPLE, SLOWPAD) vienen con REL 127, así suenan igual.
+  - **GRAIN:** una voz soltada se limita a la mitad de los granos solo si hay otra voz apretada. Sola, su nube sigue durante toda la release.
+  - Test: después de soltar, con REL 0 el nivel cae a 0; con REL 100 queda el 75 % del nivel sostenido, en los cinco modos medidos (ONE, GATE, LOOP, PING, REV) y en GRAIN.
+- **DRUM-S** sigue siendo one-shot: su LENGTH es la caída de cada golpe. **EXT:** sus voces ya seguían el ENV; THRU es la entrada directa, sin nota.
+

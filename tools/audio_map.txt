@@ -450,7 +450,7 @@ go_home 44 text
 gr_smp 44 text
 grain_block 208 text * ear_sides
 grain_note_on 242 text * gr_smp
-grain_render 2284 text * ear_rate gr_smp srd_lerp umul64
+grain_render 2322 text * ear_rate gr_smp srd_lerp umul64
 graph_project_used 182 text as_mix part_scan project_name
 grid_acc 140 text grid_hit grid_own step_accents_of step_lanes_of
 grid_hit 160 text grid_own step_clear step_lanes_of step_set_lmode
@@ -1038,7 +1038,7 @@ row_var 44 text
 rp_apply 110 text rp_get
 rp_get 56 text
 rp_put 72 text
-sample_amp 102 text *
+sample_amp 110 text *
 sample_block 16 text * ear_sides
 sample_done 68 text *
 sample_note_on 538 text *
