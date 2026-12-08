@@ -354,12 +354,12 @@ fl_far 10 text
 fl_grad 58 text
 fl_hop 110 text
 fl_jedec_ram 332 ram_text *
-fl_loop 358 text fl_span pl_isqrt
+fl_loop 396 text fl_span pl_isqrt
 fl_peaks 52 text pl_isqrt pl_peaks
 fl_prog_ram 936 ram_text *
 fl_read_ram 424 ram_text *
 fl_span 136 text og_plot
-fl_spring 532 text fl_grad fl_loop ux_mix
+fl_spring 942 text fl_grad fl_loop pl_faint pl_oval ux_mix
 fl_status_ram 364 ram_text
 fl_write 78 text ! fm1_mc_park
 fm1__an_start 216 text vd_note
@@ -947,7 +947,7 @@ pl_text_c 78 text cv_text_flags text_run
 pl_text_f 110 text cv_text_flags text_run
 pl_tone 44 text
 play_bot 626 text cv_begin cv_blit pl_ball pl_cards_sig pl_disc pl_face pl_ring pl_text_f text_fit ux_mix
-play_mid 27116 text bt_hw_seg cv_begin cv_blit cv_rect cv_rrect cv_text_flags cv_text_r drums_lane fl_grad fl_hop fl_loop fl_peaks fl_spring fmt_cat fmt_fix gr_smp graph_project_used hm_dg_at hm_len hm_now lfo_wave param_format pl_ball pl_band pl_burst pl_cards_sig pl_conf pl_dashes pl_disc pl_face pl_faint pl_g pl_home_tracks pl_op pl_oval pl_peaks pl_poly pl_px pl_ring pl_row pl_seg pl_sq pl_text_c pl_text_f pl_tone pm_note pm_step preset_at preset_pos save_level sound_name str_cat str_cpy str_nth text_fit text_run text_w up_name up_used ux_mix
+play_mid 27204 text bt_hw_seg cv_begin cv_blit cv_rect cv_rrect cv_text_flags cv_text_r drums_lane fl_grad fl_hop fl_loop fl_peaks fl_spring fmt_cat fmt_fix gr_smp graph_project_used hm_dg_at hm_len hm_now lfo_wave param_format pl_ball pl_band pl_burst pl_cards_sig pl_conf pl_dashes pl_disc pl_face pl_faint pl_g pl_home_tracks pl_op pl_oval pl_peaks pl_poly pl_px pl_ring pl_row pl_seg pl_sq pl_text_c pl_text_f pl_tone pm_note pm_step preset_at preset_pos save_level sound_name str_cat str_cpy str_nth text_fit text_run text_w up_name up_used ux_mix
 play_top 2658 text cv_begin cv_blit cv_rect cv_rrect cv_text_flags drum_note_lane fmt_fix graph_project_used lz_fam lz_on nav_cur nav_list nav_sec pl_disc pl_face pl_home_tracks pl_ring pl_text_c pl_text_f sound_name str_cpy str_nth text_fit text_w ux_mix
 pm_note 1728 text cv_text_flags cv_text_r fmt_cat fmt_fix note_name pl_ball pl_band pl_disc pl_faint pl_ring pl_seg pl_text_c str_cat str_cpy ux_mix
 pm_step 726 text cv_rrect cv_text_flags fmt_fix pl_band pl_disc pl_faint pl_px pl_ring pl_text_c
