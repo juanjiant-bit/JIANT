@@ -1296,4 +1296,18 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **El arreglo:** las 34 progresiones vuelven, compactas en `seq.c` (largo y cuatro grados de la escala). Con PROG en cualquier progresión, las pistas melódicas siguen los acordes: LENGTH cuántos beats dura cada uno, EVOLVE la variación, SKIP la pista que queda afuera. La pantalla muestra los acordes y marca el que suena.
 - **El mismo problema, otro lugar:** se buscó en todo el código otra variable que solo cargara código borrado. Apareció una: el reloj de DIST tipo WOB (que oscila con el tempo) lo llevaba DRONE CLAY, que tampoco está en EAR, y el WOB quedaba quieto. Ahora lo lleva la mezcla.
 - **Test nuevo** en el emulador: con PROG en AXIS, la canción suena distinta que con PROG en OFF. Falla con la beta27 y pasa con la beta28.
-- **Espacio:** revivir esa pantalla costó ~1 KB. Para hacer lugar, el AIR de DURO (también en GOLPE), un drone, pasa de 1.09 a 0.94 s. La imagen queda en 583648 B (688 B libres).
+- **Espacio:** revivir esa pantalla costó ~1 KB. Para hacer lugar, el AIR de DURO (también en GOLPE), un drone, pasa de 1.09 a 0.94 s. La imagen queda en 583648 B (688 B libres). (En la beta29 el AIR vuelve a su largo: ver §0.38.)
+
+### 0.38 Qué hace cada perilla y cada tecla; nombres más grandes; 22 KB de lugar (beta29)
+- **El pedido:** «agrandar textos de nombres de engines y presets; no se entiende qué hace cada tecla y qué hace cada parámetro».
+- **Qué hace cada parámetro:** mientras girás una perilla, la fila de las pestañas muestra una línea que dice qué hace ese parámetro. Por ejemplo, TUNE: «AFINACION EN SEMITONOS», SUS: «SUSTAIN: NIVEL MIENTRAS TOCAS». En HOME, que no tiene pestañas, la línea va al lado del título. Son 99 nombres, en `ui_play.c` (`PL_HELP`).
+- **Qué hace cada tecla:** en una pista de batería, mientras tenés apretada una tecla, arriba aparece el sonido que toca (KICK, SNARE, CLAP...).
+- **Nombres más grandes:**
+  - En la cabecera, el motor y el preset pasan a la letra mediana.
+  - En HOME, el nombre del preset va en la letra grande, con el motor al lado.
+- **Espacio:**
+  - El build anclaba las constantes del audio donde estaban en la versión anterior, y esa ancla nunca bajaba. Al sacar los motores y el generador de JIANT, el código de antes se achicó, pero el ancla quedó: unos 28 KB de flash vacíos antes de esas constantes.
+  - Ahora el ancla está apagada (`FELUCCA_CSTPIN=1` la vuelve a prender). Son constantes de solo lectura, medio KB: dónde caen no cambia el sonido. El código del audio sigue en su lugar.
+  - La imagen queda en 562288 B, con 22 KB libres.
+  - Con eso, el AIR de DURO vuelve a su largo original (1.09 s).
+
