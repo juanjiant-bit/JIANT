@@ -289,7 +289,7 @@ static void cards(intptr_t a)
     shot("menu_row_large", s_menu_row, MI_LARGE);
     shot("menu_about", s_about, 0);
     for (k = CF_CLEAR_SEQ; k <= CF_ERASE_SONG; k++) {
-        if (k == CF_AL_WRITE) continue;         /* (v1.4.2: ALIEN WRITE's card, GEN's slot: alien_write below) */
+        if (k == CF_RSV14) continue;            /* (v1.4.2 .. v1.5.0: ALIEN WRITE's card, gone) */
         snprintf(nm, sizeof nm, "confirm_%02u", k);
         shot(nm, s_confirm, (intptr_t)k);
     }
@@ -309,8 +309,9 @@ static void cards(intptr_t a)
 }
 
 /* (v1.4.2) ALIEN WRITE's card, over HOME, on the ALIEN track */
-static void s_aw(intptr_t a) { (void)a; go_home(); frames(100); aw_open(song.sel); frames(100); }
-static void aw_shots(intptr_t a) { (void)a; shot("alien_write", s_aw, 0); }
+/* (v1.6.0) the ALIEN radio B on: a station written and playing (its panel, the dial, the section) */
+static void s_aw(intptr_t a) { (void)a; trk[song.sel].p[P_E0] = -128 + 5 * 32 + 3; frames(600); nav_go(SEC_EDIT, 0, 1); frames(40); }
+static void aw_shots(intptr_t a) { (void)a; shot("alien_radio_on", s_aw, 0); }
 
 /* MENU > LARGE */
 static void c_large(intptr_t a) { (void)a; base(); acid(); ui_prefs |= PREF_LARGE; g_pre = "large"; }
@@ -367,7 +368,7 @@ int main(int argc, char **argv)
     context(c_arp, 0, arp_shots, 0);           /* (v1.5.0) the ARP on: ARP, MOD, the layer */
     /* MENU, the confirm cards, messages, the layers (over HOME) */
     context(c_home, 0, cards, 0);
-    context(c_engine, 5, aw_shots, 0);         /* (v1.4.2) ALIEN WRITE (ENGS[5]: ALIEN) */
+    context(c_engine, 5, aw_shots, 0);         /* (v1.6.0) the ALIEN radio on (ENGS[5]: ALIEN) */
     /* MENU > LARGE */
     context(c_large, 0, large_shots, 0);
     /* the eight palettes */

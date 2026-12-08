@@ -42,7 +42,7 @@ int main(void)
         for (g = 1; g <= NGENRE; g++)
             for (r = 0; r < 3u; r++) {
                 uint32_t i, j;
-                (void)test_alien_song((int32_t)(g * 61u + r * 97u) % 256 - 128, 5);   /* (v1.4.2: ALIEN WRITE's songs) */
+                (void)test_alien_song((int32_t)(g * 61u + r * 97u) % 256 - 128, 5);   /* (v1.4.2: ALIEN's songs) */
                 for (i = 0; i < chain_config.count; i++) {
                     double sec = chain_config.row[i].bars * 240.0 / song.g[G_BPM];
                     const scene_t *a = &song_idx.scene[song_cur][i];
@@ -61,7 +61,8 @@ int main(void)
                     uint32_t role = gs.role[k], f = (uint32_t)t->p[P_FTYPE] & 7u;
                     if (k >= trk_live || role > RL_TEX || role == RL_DRUM || !gs.act[role]) continue;
                     parts++;
-                    if (role != RL_BASS) {
+                    if (role != RL_BASS && role != RL_LEAD) {   /* (v1.6.0: the radio B's lead keeps its sound's filter,
+                                                         * alien_comp.c rb_make: the style's own) */
                         ft[f]++; j += f == FT_LP || f >= FT_LP24H;
                         offz += (f == FT_BP && (t->p[P_FCUT] < 62 || t->p[P_FCUT] > 78)) || (f == FT_HP && t->p[P_FCUT] > 42);
                     }
@@ -70,12 +71,13 @@ int main(void)
                 lp2 += j > 1u;
             }
         printf("SONG: %u rows, the longest %.1f s, %u over ~24 s, %u a row before again; %u of %u melodic parts still\n", rows, mx, over, same, still, parts);
-        bad += check("ALIEN WRITE's songs: rows (a section's each: as long as the radio played it)", rows > 0u);
+        bad += check("ALIEN's songs: rows (a section's each: as long as the radio played it)", rows > 0u);
         bad += check("every melodic part moving (an LFO, AUTO PAN)", parts && !still);
         printf("melodic filters (not the bass): LP %u HP %u BP %u COMB %u LP24 %u; pieces with two LP %u, out of their zone %u\n", ft[FT_LP], ft[FT_HP], ft[FT_BP],
                ft[FT_COMB] + ft[FT_COMBN], ft[FT_LP24H] + ft[FT_LP24], lp2, offz);
-        bad += check("melodic filters: BP the most, then HP, LP the fewest, one LP a piece at most, BP in the mids, HP low",
-                     ft[FT_BP] > ft[FT_HP] && ft[FT_HP] > ft[FT_LP] + ft[FT_LP24H] + ft[FT_LP24] && !lp2 && !offz);
+        bad += check("melodic filters: BP and HP each more than LP, one LP a piece at most, BP in the mids, HP low",   /* (v1.6.0:
+                                                         * the radio B's roles, a pad in every style: HP and BP about even) */
+                     ft[FT_BP] > ft[FT_LP] + ft[FT_LP24H] + ft[FT_LP24] && ft[FT_HP] > ft[FT_LP] + ft[FT_LP24H] + ft[FT_LP24] && !lp2 && !offz);
     }
     clay_names(); lofi_names();                         /* (fmgen45, room: the names' tables written in the RAM) */
     bad += check("the names' tables in RAM: DRONE CLAY's SHAPE (the HITS first), EUCLID, RATE; MATH's B01 .. B48, F01 .. F48",

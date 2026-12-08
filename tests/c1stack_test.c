@@ -79,15 +79,6 @@ static const char *t_wave(uint32_t i) { return wave_text(i); }
 static const char *t_deq(uint32_t i) { return DIST_EQ[i]; }
 static const char *t_mac(uint32_t i) { return MAC_FORMS[i]; }
 static const char *t_arp(uint32_t i) { return ARP_EQ[i]; }
-static const char *t_alien(uint32_t i)                  /* (v1.4a1) ALIEN's hybrids: every dial's text (main loop) */
-{
-    al_gen_t g;
-    al_gen(&g, i | (i % 64u) << 8 | ((i * 37u) & 63u) << 14 | 32u << 20 | 20u << 26, i >> 3);
-    static char sc[AL_SCRATCH];
-    al_text(&g, tx, sizeof tx, sc);
-    return tx;
-}
-
 static int32_t vo[2 * CTL];
 static double rms_acc;
 static void blocks(uint32_t n)                           /* n blocks, the main loop's between them (as the FM-1's) */
@@ -133,8 +124,6 @@ int main(void)
 {
     uint32_t k, i, a0, c0, na = 0;
     char line[240];
-    group("ALIEN's hybrids", 256u, t_alien, 0);          /* (v1.4a1: the main loop's only, al_poll: not under a render;
-                                                         * FUNC's BANK and recipes retired) */
     group("BYTE's formulas", FVM_NBYTE, t_byte, 1);
     group("FLOAT's formulas", FVM_NFLOAT, t_float, 0);   /* (the deepest, 8 levels: under a render, past even 7 KiB) */
     group("WAVE's formulas", WAVE_NF, t_wave, 1);
@@ -143,16 +132,17 @@ int main(void)
     group("the ARP's equations", ARP_NEQ, t_arp, 1);
 
     mc_host = 1;
-    /* (v1.4a1) ALIEN: two parts, the dial turned over every station (its music compiled by the main loop), held */
+    /* (v1.6.0) the ALIEN radio B: T1 ALIEN, the dial turned over a station of every style (each written into the other
+     * tracks: MATH parts among them, their formulas compiled by the main loop before it plays), held */
     quiet();
     a0 = fvm_audio_compiles; c0 = fvm_ncompile; rms_acc = 0;
-    part(0, ENGI_ALIEN, 0); part(1, ENGI_ALIEN, 3);
-    trk[0].p[P_E7] = trk[1].p[P_E7] = 1;
-    for (k = 0; k < 256u; k += 3u) {
-        trk[0].p[P_E0] = (int16_t)((int32_t)k - 128); trk[1].p[P_E0] = (int16_t)(127 - (int32_t)k);
-        blocks(6);
+    part(0, ENGI_ALIEN, 0); song.sel = 0;
+    for (k = 0; k < 256u; k += 37u) {
+        uint32_t q;
+        trk[0].p[P_E0] = (int16_t)((int32_t)k - 128);
+        for (q = 0; q < 500u; q++) { blocks(1); if (q & 1u) fm1_ms += 3u; }   /* (the dial rests: fm1_ms runs) */
     }
-    scen("ALIEN, two parts, the dial over every station", a0, c0, rms_acc);
+    scen("the ALIEN radio, the dial over a station of every style", a0, c0, rms_acc);
     c0 = fvm_ncompile;
     blocks(400);
     snprintf(line, sizeof line, "ALIEN stations held: %u compiles in 400 blocks", fvm_ncompile - c0);

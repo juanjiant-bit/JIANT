@@ -105,6 +105,7 @@ int main(void)
      * hashes, to set against the base's) */
     for (k = 0; k < 4u; k++) {
         res_t a, b;
+        if (ENG[k] == ENGI_FUNC) continue;           /* (v1.6.0: FUNC's place, ALIEN, the radio B: a composer, no voice) */
         setup(ENG[k], 0, 104);
         OK(pg_db[0] == 0 && TSEL->p[P_GAIN] == 0, "GAIN 0 by default, no ramp state");
         a = play_fork(100, 600, 0, 0);
@@ -116,6 +117,7 @@ int main(void)
     /* +6 dB: x2 on a quiet patch (a soft note, the part's render: under the knee; the master's leveler not in it) */
     for (k = 0; k < 4u; k++) {
         res_t a, b;
+        if (ENG[k] == ENGI_FUNC) continue;           /* (v1.6.0: FUNC's place, ALIEN, the radio B: a composer, no voice) */
         setup(ENG[k], 0, 80);
         one_note = 1;
         a = play_fork(50, 800, 0, 0);
@@ -127,6 +129,7 @@ int main(void)
     /* +12 dB on a loud patch: into the knee, bounded; the mix under full scale, no flat tops */
     for (k = 0; k < 4u; k++) {
         res_t a;
+        if (ENG[k] == ENGI_FUNC) continue;           /* (v1.6.0: FUNC's place, ALIEN, the radio B: a composer, no voice) */
         setup(ENG[k], 0, 127);
         pk0 = part_peak(500);
         setup(ENG[k], 0, 127);

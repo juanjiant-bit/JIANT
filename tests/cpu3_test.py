@@ -9,8 +9,8 @@ about one a cycle; R = 1 cycle an x86 instruction leaves a quarter of it for the
 voice ~39 us a block, the buses 17 us, as this reads them). The three parts the owner plays (T1 DRUM-W, T2 FUNC, T4 MATH)
 under 60 % of a core on either core, mean and worst block; T3 / T5 / T6 with them as well. (v1.4.3) ALIEN's scenes: a
 song ALIEN WRITE wrote (BREAKCORE, DEEP AMBIENT, DRUM & BASS, SYNTH POP: SOUND ALIEN, its fullest section, every track
-in) with its ALIEN part's radio over it, and BREAKCORE's with a capture held instead (RADIO OFF), under 60 % too. (v1.4.9)
-The ALIEN radio alone (IDM, DEEP AMBIENT TALK), 400 blocks: under 40 % (the user's parts their room).
+in) with its ALIEN part's radio over it, under 60 % too. (v1.6.0) The ALIEN radio B: each style's station as its
+composer writes it, its drop looped (every part in), 400 blocks: under 60 %.
    python3 tests/cpu3_test.py BINARY        (run_byte_tests.sh, when valgrind is there)"""
 import glob, os, re, subprocess, sys, tempfile
 
@@ -41,12 +41,10 @@ if not per:
     sys.exit(1)
 bad = 0
 NAMES = {"0b": "T1 DRUM-W + T2 ALIEN + T4 MATH", "0f": "  + T3 WAVE", "1b": "  + T5 WAVE", "2b": "  + T6 MATH",
-         "40": "ALIEN WRITE BREAKCORE + RADIO", "41": "ALIEN WRITE DEEP AMBIENT + RADIO", "42": "ALIEN WRITE D&B + RADIO",
-         "43": "ALIEN WRITE SYNTH POP + RADIO", "44": "ALIEN WRITE BREAKCORE + W1",   # (v1.4.3: a written song, its
-                                                                                 # ALIEN part's radio over it, or a capture)
          "8f": "HIVE: T2 T3 6 voices, TRACK",   # (v1.4.4)
-         "60": "ALIEN radio alone, IDM (-2)", "61": "ALIEN radio alone, DEEP AMB. TALK"}   # (v1.4.9: 400 blocks, under 40 %)
-LIMITS = {"60": 0.40, "61": 0.40}
+         **{f"4{k}": "ALIEN radio B " + n for k, n in enumerate(("AMBIENT", "DUB TECHNO", "DEEP HOUSE", "TECHNO", "GABBER",
+                                                                  "BREAKCORE", "IDM", "HIP HOP"))}}   # (v1.6.0: 400 blocks)
+LIMITS = {}
 for mask in sorted({k[0] for k in per}):
     row = []
     for core in (0, 1):

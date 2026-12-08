@@ -120,27 +120,6 @@ int main(void)
             bad += check(e ? "GLOBAL ENVELOPE: DRUM-W's knobs never move" : "GLOBAL ENVELOPE: WAVE's knobs never move", ok);
         }
     }
-    {   /* (v14j) ALIEN: its station through the shared amp envelope (voice_amp), so GLOBAL ENVELOPE reaches it: the block's
-         * matrix moves its ENV, puts it back, and SUSTAIN X0.25 lowers the radio's held level */
-        int16_t keep[P_COUNT];
-        int32_t o[CTL * 2];
-        unsigned i, k;
-        double a0 = 0, a1 = 0;
-        for (k = 0; k < 2u; k++) {
-            ge_setup(ENGI_ALIEN); trk[0].p[P_SUS] = 100; trk[0].p[P_MUTE] = 0;
-            if (k) ge_set(0, 0, -19, 0);
-            ge_seed(); trk_note_on(&trk[0], 48u, 120u);
-            for (i = 0; i < 1200u; i++) { mix_block(o, CTL); if (i >= 600u) for (unsigned j = 0; j < 2u * CTL; j++) *(k ? &a1 : &a0) += (double)o[j] * o[j]; }
-        }
-        ge_set(7, 10, -5, 19);
-        memcpy(keep, trk[0].p, sizeof keep);
-        ok = mod_begin(&trk[0]) && trk[0].p[P_DEC] != keep[P_DEC];
-        mod_end(&trk[0]);
-        ok &= !memcmp(keep, trk[0].p, sizeof keep);
-        ge_set(0, 0, 0, 0);
-        printf("  ALIEN: held level %.0f -> %.0f with SUSTAIN X0.25\n", sqrt(a0 / 1200 / CTL), sqrt(a1 / 1200 / CTL));
-        bad += check("GLOBAL ENVELOPE reaches ALIEN: its ENV moved by the block, put back; SUSTAIN X0.25 its level lower", ok && a0 > 0 && a1 < a0 * 0.7);
-    }
     {   /* SUSTAIN: the held level times its factor (X0.25 at -19), the same note */
         double s0, s1;
         ge_setup(ENGI_WAVE); trk[0].p[P_SUS] = 100; ge_seed(); ge_play(ENGI_WAVE, ga);

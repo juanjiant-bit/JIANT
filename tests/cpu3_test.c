@@ -128,8 +128,8 @@ static void project(void)
     ui_power_on();
     ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
     part(0, ENGI_DRUM, 3, 104, "ATK=0 DEC=100 SUS=127 REL=100 REV=24 BLEND=1 FRAMES=0 MORPH=58 WAVE=54 DECAY=38 NOISE=59");
-    part(1, ENGI_ALIEN, 1, 104, "ATK=0 DEC=0 SUS=127 REL=24 DLY=30 REV=10 DIAL=-125 CLIMA=56 RAREZA=70 VOCES=108 MUNDO=60");   /* (v1.4b2: the knobs of now, BIAS VOICE+ as moved over) (v1.4a1:
-                                                         * FUNC retired: ALIEN in its place, a VOICE over MUSIC station, the radio on) */
+    part(1, ENGI_ALIEN, 1, 104, "ATK=0 DEC=0 SUS=127 REL=24 DLY=30 REV=10 DIAL=-125");   /* (v1.6.0: the radio B, one knob: DIAL; its
+                                                         * old knobs CLIMA RAREZA VOCES MUNDO gone with its voices) */
     part(2, ENGI_WAVE, 10, 0, "ATK=0 DEC=60 SUS=100 REL=15 DIST=25 DLY=20 POLY=LEG GLIDE=12 SRC1=ENV2 DEST1=V:POS AMT1=50 SRC2=ENV2 DEST2=T:F.CUT AMT2=40 DEC=76 REL=20 FRAMES=0 VEL=0 CUT=46 RES=100 A=TRISY POS=6 SUB=30");
     {   static const uint8_t ST[8][2] = {{1,60},{3,59},{5,59},{6,62},{9,59},{10,59},{14,64},{16,59}};
         track_t *t = &trk[2];
@@ -154,44 +154,23 @@ static void move(void)                                   /* the matrix's sources
     for (k = 0; k < NTRK; k++) { trk[k].at = (uint8_t)((ph * 5u + k * 17u) % 128u); trk[k].mw = (uint8_t)((ph * 2u) % 128u); }
 }
 #define NBLK 256u
-/* (v1.4.3) ALIEN's scenes: a song ALIEN WRITE wrote (6 tracks, SOUND ALIEN: the style's own sounds, HIVE's and WAVE's
- * included), its fullest section (the most tracks with steps) looped with every track in, its ALIEN part's RADIO ON over
- * it (the radio a layer: the heaviest it gets), or OFF with a capture held (the song's sampler) */
-static const char *const AW_STY[4] = {"BREAKCORE", "DEEP AMBIENT", "DRUM & BASS", "SYNTH POP"};
+/* (v1.6.0) the ALIEN radio B's scenes: a station of each style (seed 3) as its composer writes it (T2 .. T6, T1 the ALIEN
+ * part), its drop (D: every part in) looped with every track in; 400 blocks, under 60 % */
+#define NRBLK 400u
 static uint32_t aw_scene(uint32_t which, int vg)
 {
-    uint32_t b, q, d, h = 2166136261u, cnt0 = fvm_audio_compiles, st = which & 3u, cap = which >> 2 & 1u;
-    al_gen_t g;
+    uint32_t b, q, k, h = 2166136261u, cnt0 = fvm_audio_compiles;
     char nm[24];
     ui_power_on();
-    ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
+    ui_rec_prefs |= PREF_SIX >> 8; rp_apply(); trk_live = NTRK;
     song.sel = 0; select_engine(ENGI_ALIEN);
-    for (d = 0; d < 256u; d++) {                         /* (the style's first station) */
-        al_gen(&g, (al_dkn(TSEL) & ~255u) | d, 0);
-        if (!strcmp(al_sty_name(g.sty), AW_STY[st]) && g.kind != AK_VOICE && g.kind != AK_NOISE) break;
-    }
-    aw.snd = 0;
-    if (test_alien_song((int32_t)d - 128, 5)) { fprintf(stderr, "cpu3: %s not written\n", AW_STY[st]); bad++; }
+    (void)rb_make(which & 7u, 3u);
     song.master_q12 = 4096;
-    if (cap) {                                           /* (RADIO OFF: W1 the station's chorus, held) */
-        g = al_rt[0].g; g.pos = (uint8_t)(2u << 4); g.sum = al_sum(&g);
-        al_cap_put(0, 0, (const uint8_t *)&g);
-    } else trk[0].p[P_ARATE] = 1;                        /* (RADIO ON: the station over the song) */
-    for (q = 0; q < 8u; q++) { mix_block(vo, CTL); main_loop_poll(); }
-    {
-        uint32_t sl, best = 0, bn = 0, k, n;
-        for (sl = 0; sl < 4u; sl++) {
-            if (!(dice_secs >> sl & 1u)) continue;
-            section_load(sl);
-            for (n = 0, k = 1; k < NTRK; k++) n += !seq_is_empty(&trk[k]);
-            if (n > bn) { bn = n; best = sl; }
-        }
-        section_load(best); live.cur = (uint8_t)best; live.mode = 0;
-        for (k = 1; k < NTRK; k++) trk[k].p[P_MUTE] = 0;
-    }
+    section_load(3); live.cur = 3; live.mode = 0;
+    for (k = 1; k < NTRK; k++) if (gs.role[k] < RL_N) trk[k].p[P_MUTE] = 0;
+    for (q = 0; q < 64u; q++) { mix_block(vo, CTL); main_loop_poll(); }
     transport_req = 1; ui_input();
-    if (cap) { trk_note_on(&trk[0], 36, 110); }
-    for (b = 0; b < 64u + NBLK; b++) {
+    for (b = 0; b < 64u + NRBLK; b++) {
         snprintf(nm, sizeof nm, "cpu3/%02x/%03u", 0x40u | which, b - 64u);
         if (vg) CALLGRIND_ZERO_STATS;
         mix_block(vo, CTL);
@@ -201,34 +180,6 @@ static uint32_t aw_scene(uint32_t which, int vg)
         for (q = 0; q < 2u * CTL; q++) h = (h ^ (uint32_t)vo[q]) * 16777619u;
     }
     if (fvm_audio_compiles != cnt0) { fprintf(stderr, "cpu3: ALIEN %u a formula compiled in the audio\n", which); bad++; }
-    return h;
-}
-/* (v1.4.9, the owner: "the ALIEN radio uses a lot of CPU") the radio alone, RADIO ON, the transport running, 400 blocks:
- * dial -2 (IDM: its steps' events the dearest block of the lines model, tests/cpu_lines_test.py 47e) and -123 (DEEP
- * AMBIENT TALK: the singer, the choir, the formula voice, a CLOUD reverb: the dearest mean); under 40 % of a core */
-#define NRBLK 400u
-static const int16_t RD[2] = {-2, -123};
-static uint32_t radio_scene(uint32_t which, int vg)
-{
-    uint32_t b, q, k, h = 2166136261u, cnt0 = fvm_audio_compiles;
-    char nm[24];
-    ui_power_on();
-    song.sel = 0; select_engine(ENGI_ALIEN);
-    trk[0].p[P_E0] = RD[which & 1u]; trk[0].p[P_ARATE] = 1; trk[0].p[P_E5] = 0;
-    for (k = 1; k < NTRK; k++) trk[k].p[P_MUTE] = 1;
-    song.master_q12 = 4096;
-    for (q = 0; q < 700u; q++) { mix_block(vo, CTL); if (q & 1u) main_loop_poll(); }
-    transport_req = 1; ui_input();
-    for (b = 0; b < 64u + NRBLK; b++) {
-        snprintf(nm, sizeof nm, "cpu3/%02x/%03u", 0x60u | which, b - 64u);
-        if (vg) CALLGRIND_ZERO_STATS;
-        mix_block(vo, CTL);
-        if (vg && b >= 64u) CALLGRIND_DUMP_STATS_AT(nm);
-        if (b & 1u) main_loop_poll();
-        if (b % 32u == 31u) ui_input();
-        for (q = 0; q < 2u * CTL; q++) h = (h ^ (uint32_t)vo[q]) * 16777619u;
-    }
-    if (fvm_audio_compiles != cnt0) { fprintf(stderr, "cpu3: the radio %u: a formula compiled in the audio\n", which); bad++; }
     return h;
 }
 static uint32_t scene(uint32_t mask, int vg)             /* the hash of what it played */
@@ -270,8 +221,7 @@ int main(int argc, char **argv)
         c3_core = atoi(argv[2]) & 1;                     /* (cpu3_test.py: core 0 collected from the start, core 1
                                                          * not: core1_run toggles it either way) */
         for (s = 0; s < NELEM(MASKS); s++) scene(MASKS[s], 1);
-        for (s = 0; s < 5u; s++) aw_scene(s, 1);
-        for (s = 0; s < 2u; s++) radio_scene(s, 1);
+        for (s = 0; s < 8u; s++) aw_scene(s, 1);
         return 0;
     }
     for (s = 0; s < NELEM(MASKS); s++) {
@@ -280,16 +230,11 @@ int main(int argc, char **argv)
         printf("cpu3: parts %02x hash %08x, %u of them sounding\n", MASKS[s], h, sounding);
         if (!sounding) bad++;
     }
-    for (s = 0; s < 5u; s++) {
+    for (s = 0; s < 8u; s++) {
         uint32_t k, sounding = 0, h = aw_scene(s, 0);
         for (k = 0; k < NTRK; k++) sounding += trk[k].peak > 0;
-        printf("cpu3: ALIEN WRITE %s%s hash %08x, %u parts sounding\n", AW_STY[s & 3u], s >> 2 ? " (RADIO OFF, a capture held)" : " (RADIO ON over it)", h, sounding);
+        printf("cpu3: the ALIEN radio %s (its drop) hash %08x, %u parts sounding\n", rb_name(s), h, sounding);
         if (sounding < 3u) bad++;
-    }
-    for (s = 0; s < 2u; s++) {
-        uint32_t h = radio_scene(s, 0);
-        printf("cpu3: the ALIEN radio alone, dial %d, hash %08x, %s\n", RD[s], h, trk[0].peak > 0 ? "sounding" : "SILENT");
-        if (!(trk[0].peak > 0)) bad++;
     }
     printf(bad ? "cpu3: FAILED\n" : "cpu3: the owner's project builds and plays\n");
     return bad != 0;

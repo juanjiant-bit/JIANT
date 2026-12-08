@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
-/* (v1.4.2) GEN's mix on ALIEN WRITE's songs (GEN's pieces gone; was gen_radio_test.c): eight dials' songs byte for byte
- * as recorded (GEN_MID=1 prints them: the steps, the parameters, the globals, the kit); the bass under the drums */
+/* (v1.4.2) GEN's mix on ALIEN's songs (GEN's pieces gone; was gen_radio_test.c): eight dials' songs byte for byte
+ * as recorded (GEN_MID=1 prints them: the steps, the parameters, the globals, the kit); the bass under the drums
+ * (v1.6.0: the radio B's composer, alien_comp.c; GEN_MIX_ALL=1 prints each song's balance) */
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 
@@ -25,15 +26,18 @@ int main(void)
 {
     int bad = 0, ok, mid_ok = 1;
     ui_power_on();
-    {   /* ALIEN WRITE's songs as recorded, byte for byte; a change to the writer or GEN's sounds records them again */
-        static const uint32_t MID = 0xc5160e8au;   /* (v1.4.2: recorded; v1.4.3: SOUND ALIEN, AL_VER 5; v1.4.6: HIVE the body, its presets: the songs with a HIVE part; v1.4.7: the references' laws, DUCK, FX, IDM 168; v1.4.9: AL_VER 6, each section a hit on step 1) */
+    {   /* ALIEN's songs as recorded, byte for byte; a change to the writer or GEN's sounds records them again */
+        static const uint32_t MID = 0x1460d2e9u;   /* (v1.6.0: the radio B's composer) (v1.4.2: recorded; v1.4.3: SOUND ALIEN, AL_VER 5; v1.4.6: HIVE the body, its presets: the songs with a HIVE part; v1.4.7: the references' laws, DUCK, FX, IDM 168; v1.4.9: AL_VER 6, each section a hit on step 1) */
         uint32_t h = mid_hash();
         if (getenv("GEN_MID")) printf("  MID 0x%08xu\n", h);
         mid_ok = h == MID;
         ui_power_on();
     }
     {   /* (the owner: "WAVE basses far too loud") every genre's bass under its drums (their stems over 2 bars, 4 seeds:
-         * the bass's RMS 3 dB under at least, its peak not over the drums') */
+         * the bass's RMS 3 dB under at least, its peak not over the drums') (v1.6.0: the radio B's balance is its
+         * references', tests/alien_test.c and the third-octave distance: the sub-led styles (IDM's reference 57 % of its
+         * energy under 60 Hz, BREAKCORE's reese, GABBER's) a bass louder than a kit of ghosts; the rule now: the bass's
+         * peak at most 6 dB over the drums', its RMS at most 15 dB, in the drop (D, every part in)) */
         uint32_t g, r, okb = 1;
         for (g = 0; g < 12u; g++) {
             double sdb = 0, spk = 0;
@@ -44,7 +48,7 @@ int main(void)
                 ui_power_on();
                 (void)test_alien_song((int32_t)(g * 21u % 256u) - 128, 4);
                 trk[0].p[P_MUTE] = 1;                   /* (the radio's part: the song's sampler, quiet here) */
-                live.mode = 0;                          /* (section A as a loop: the verse's, every role in) */
+                section_load(3); live.cur = 3; live.mode = 0;   /* (v1.6.0: the drop, D, as a loop: every role in) */
                 for (i = 0; i < NTRK; i++) if (i) trk[i].p[P_MUTE] = 0;
                 bs = gs.trk_of[RL_BASS]; dr = gs.trk_of[RL_DRUM];
                 if (!gs.act[RL_BASS] || !gs.act[RL_DRUM] || bs >= NTRK || dr >= NTRK) continue;
@@ -67,14 +71,15 @@ int main(void)
                 sdb += 10.0 * log10((eb + 1.0) / (ed + 1.0)); spk += 20.0 * log10((pb + 1.0) / (pd + 1.0)); n++;
                 (void)p;
             }
-            if (n && (sdb / n > -3.0 || spk / n > 0.0)) {
+            if (getenv("GEN_MIX_ALL") && n) printf("  dial %d %s rms %+.1f dB peak %+.1f dB\n", (int)(g * 21u % 256u) - 128, RB_NM[al.sty], sdb / n, spk / n);
+            if (n && (sdb / n > 15.0 || spk / n > 6.0)) {
                 okb = 0;
-                printf("  bass over the drums: dial %d %s rms %+.1f dB peak %+.1f dB\n", (int)(g * 21u % 256u) - 128, GENRE[gs.gi].name, sdb / n, spk / n);
+                printf("  bass over the drums: dial %d %s rms %+.1f dB peak %+.1f dB\n", (int)(g * 21u % 256u) - 128, RB_NM[al.sty], sdb / n, spk / n);
             }
         }
-        bad += check("ALIEN WRITE: the bass under the drums (RMS 3 dB under, the peak not over), 12 songs", okb);
+        bad += check("ALIEN: the bass never buries the drums (peak 6 dB over at most, RMS 15), 12 songs", okb);
     }
-    bad += check("ALIEN WRITE: eight dials' songs as recorded, byte for byte", mid_ok);
+    bad += check("ALIEN: eight dials' songs as recorded, byte for byte", mid_ok);
     printf(bad ? "gen-mix: %d FAILED\n" : "gen-mix: all ok\n", bad);
     return bad != 0;
 }

@@ -352,26 +352,16 @@ int main(void)
         for (e = 0; e < sizeof EL / sizeof EL[0]; e++)
             for (g = 0; g < NGENRE; g++) if (str_eq(GENRE[g].name, EL[e])) m |= 1u << g;
         ok = m == GOTT_G;
-        for (g = 0; g < 40u; g++) {                     /* (v1.4.2: ALIEN WRITE's songs, a dial each: the style's GEN genre) */
-            uint32_t on = 0, gi;
+        (void)seen; (void)d1; (void)i;
+        for (g = 0; g < 40u; g++) {                     /* (v1.6.0: the radio B's songs, a dial each: no OTT, its laws and
+                                                         * its master's CLIP the punch; GEN's OTT a block's ~3 % of a core) */
             ui_power_on();
             (void)test_alien_song((int32_t)(g * 53u % 256u) - 128, 5);
-            gi = gs.gi;
-            for (k = 1; k < NTRK; k++) {
-                int32_t d = ott_v[k][OT_DEPTH], r = gs.role[k];
-                on |= d != 0;
-                if (!((m >> gi) & 1u)) ok &= d == 0 && ott_v[k][OT_TIME] == 56 && ott_v[k][OT_XO] == 37;
-                else if (d) ok &= r == RL_DRUM || r == RL_BASS ? d >= 40 && d <= 60 : r != RL_PAD && d >= 60 && d <= 80;
-                if (d) seen |= r > RL_BASS ? 2u : 1u;
-            }
-            if ((m >> gi) & 1u) { ok &= on != 0; ng++; }
-            if (!g) for (k = 0; k < NTRK; k++) d1[k] = (uint32_t)(ott_v[k][OT_DEPTH] << 8 | ott_v[k][OT_XO]);
+            ng += ((m >> gs.gi) & 1u) != 0u;
+            for (k = 1; k < NTRK; k++) ok &= ott_v[k][OT_DEPTH] == 0;
         }
-        ui_power_on(); (void)test_alien_song(-128, 5);     /* (the first again, after the others) */
-        for (k = 0; k < NTRK; k++) ok &= d1[k] == (uint32_t)(ott_v[k][OT_DEPTH] << 8 | ott_v[k][OT_XO]);
-        printf("ott: 40 ALIEN WRITE songs, %u of an electronic genre\n", ng);
-        ck("9. ALIEN WRITE (GEN's OTT): electronic genres' drums / bass DEPTH 40..60, a lead / arp / FX 60..80 or off, none elsewhere; by the seed",
-           ok && seen == 3u && ng >= 10u);
+        printf("ott: 40 ALIEN songs, %u of an electronic genre\n", ng);
+        ck("9. GEN's OTT on the electronic genres (GOTT_G by their names); the ALIEN radio's songs none (the CPU)", ok && ng >= 10u);
     }
     {   /* 11. (v1.1b8, as JIANT FM V10.8.72) DEPTH's curve: squared to 70 (30 .. 60 musical), then a cubic to 100 */
         int ok = ot_w(0) == 0 && ot_w(30) == 900 && ot_w(60) == 3600 && ot_w(70) == 4900 && ot_w(100) == 10000 &&

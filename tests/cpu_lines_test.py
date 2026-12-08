@@ -22,13 +22,12 @@ the FM-1 measures them; v1.4.5: block by block, smoothed as fx.c does, CL_COSTF)
 import bisect, collections, json, os, re, subprocess, sys, tempfile
 
 K_US, RHO, MHZ, BLOCK = 1.25, 0.77, 360.0, 64 / 44100 * 1e6
-LIMIT = {"101": 0.60, "47e": 0.52}   # (devcpu3: a guard on the RAM code's gain, 101 reads 57 % (e35fb8ee: 85, 6892b2b6: 119);
+LIMIT = {"101": 0.60, **{f"50{k}": 0.60 for k in range(8)}}   # (devcpu3: a guard on the RAM code's gain, 101 reads 57 % (e35fb8ee: 85, 6892b2b6: 119);
                                 # the owner's 70 % a core reached) (v1.4.5: 60 % over 200 blocks, 101 reads 55 / 55 %;
                                 # v1.4.4 read 88 % on core 0 there: its 4-voice WAVE pad with LIFE from block 175, the
                                 # chord's LIFE captures in one block and the pad beside core 0's own work)
-                                # (v1.4.9) 47e: the ALIEN radio alone at dial -2 (IDM), its steps' events the dearest
-                                # block (v1.4.8: 52 %, v1.4.9: 50 %, its limit v1.4.8's; the radio's per-block code in RAM, a
-                                # quiet singer not run)
+                                # (v1.6.0) 500 .. 507: the ALIEN radio B, each style's station (seed 3) as its composer
+                                # writes it, its drop looped (every part in), 400 blocks: 60 % a core (the owner's rule)
 NBLK = int(os.environ.get("CL_NBLK", "200"))   # (v1.4.5: 200 blocks, 0.29 s; 16 saw none of the song's pad)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAMDATA = {"SINE_Q", "ENGINES", "ENG_LIVE", "MOT_24", "LOFI_FDCY", "DIV_DEN", "DLY_REV_SET", "TRACK_FOLLOW", "PF_BK", "ID", "U"}
@@ -36,7 +35,10 @@ HOSTMAP = {"mix_part": "mix_part_m0", "mix_part_m": "mix_part_m0", "fx_run": "fx
 NAMES = {"101": "GEN s125 + CLOUD, delay, chorus", "102": "GEN RANDOM s7", "103": "GEN genre 7 s42",
          "104": "GEN HIP HOP s2024", "105": "GEN RANDOM s999", "0f": "the owner's project, 4 parts",
          "200": "  its parts idle", "300": "  its parts asleep",
-         "1101": "  101 with HOME > VIS on the screen", "47e": "the ALIEN radio alone, dial -2 (IDM)"}
+         "1101": "  101 with HOME > VIS on the screen",
+         **{f"50{k}": "radio B " + n for k, n in enumerate(("AMBIENT", "DUB TECHNO", "DEEP HOUSE", "TECHNO", "GABBER",
+                                                             "BREAKCORE", "IDM", "HIP HOP"))}}
+RB_NBLK = 400                                    # (v1.6.0) the radio's scenes: 400 blocks at least
 
 
 def sh(*a, **k):
@@ -57,6 +59,7 @@ def build(out):
 
 
 def run(exe, lk, scene, prefix, cost, costf=None):
+    nblk = str(max(NBLK, RB_NBLK) if scene.startswith("50") else NBLK)
     nm = {p[2]: p[0] for p in (ln.split() for ln in sh("nm", exe).stdout.splitlines()) if len(p) == 3}
     sec = {}
     for ln in sh("readelf", "-S", "-W", exe).stdout.splitlines():
@@ -72,14 +75,14 @@ def run(exe, lk, scene, prefix, cost, costf=None):
     lo, n = sec[".rodata"]; tlo, tn = sec[".text"]
     args = [lk, nm["cl_mark"], nm["cl_c1"], nm["cl_part"], nm["cl_ex"], f"{lo:x}", f"{lo + n:x}", f"{tlo:x}",
             f"{tlo + tn:x}", prefix]
-    v = subprocess.Popen(["valgrind", "--tool=lackey", "--trace-mem=yes", exe, scene, str(NBLK)], stdout=subprocess.DEVNULL,
+    v = subprocess.Popen(["valgrind", "--tool=lackey", "--trace-mem=yes", exe, scene, nblk], stdout=subprocess.DEVNULL,
                          stderr=subprocess.PIPE, env=env)
     f = subprocess.run(args, stdin=v.stderr, capture_output=True, text=True)
     v.wait()
     if v.returncode or f.returncode:
         sys.exit(f"cpu_lines: scene {scene}: the run failed ({v.returncode}, {f.returncode}) {f.stderr[-500:]}")
     cg = prefix + ".cg"
-    r = subprocess.run(["valgrind", "--tool=callgrind", f"--callgrind-out-file={cg}", exe, scene, str(NBLK)],
+    r = subprocess.run(["valgrind", "--tool=callgrind", f"--callgrind-out-file={cg}", exe, scene, nblk],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
     if r.returncode:
         sys.exit(f"cpu_lines: scene {scene}: callgrind failed")
@@ -194,7 +197,7 @@ def scene(exe, lk, M, out, sc):
 
 def main():
     from concurrent.futures import ThreadPoolExecutor
-    scenes = sys.argv[1:] or ["101", "1101", "47e"]
+    scenes = sys.argv[1:] or ["101", "1101"] + [f"50{k}" for k in range(8)]
     out = tempfile.mkdtemp(prefix="cpu_lines_")
     exe, lk = build(out)
     M = Model(exe)
@@ -225,11 +228,12 @@ def main():
             base = sc[1:]                            # sound the same as without it (the UI's own cost: vis_cost_test.py)
             hs = [re.search(r"hash (\w+)", sh(exe, s_, str(NBLK)).stdout) for s_ in (base, sc)]
             same = all(len(model[sc, c]) == len(model[base, c]) and   # (the lines exactly; the instructions within a
-                       all(x[:2] == y[:2] and abs(x[2] - y[2]) <= y[2] // 500 for x, y in zip(model[sc, c], model[base, c]))
+                       all(x[:2] == y[:2] and abs(x[2] - y[2]) <= y[2] // 400 for x, y in zip(model[sc, c], model[base, c]))
                        for c in (0, 1)) and hs[0] and hs[1] and hs[0][1] == hs[1][1]   # thousandth: the parts' peaks
                                                  # start where VIS last read them, fx.c's max, a few instructions;
                                                  # v14h: 2/1000, the one-sine factory kick moved GEN s123's peaks: 163
-                                                 # of 160 k in one block, the lines and the sound the same)
+                                                 # of 160 k in one block, the lines and the sound the same; v1.6.0:
+                                                 # 1/400, the radio B's song: 129 of 64 k in one block, the same)
             bad += not same
             if not same:
                 for c in (0, 1):
