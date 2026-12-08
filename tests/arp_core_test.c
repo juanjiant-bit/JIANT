@@ -11,6 +11,8 @@
  *   packing  every field set and read back through the packed settings (seq.c arp_f / arp_fset), the others untouched
  *   projects the new settings through a project saved and loaded ('A' 'R'); ORD with ORDER 0 (it played UP) loads as UP,
  *            ORD with ORDER 1 stays ORD */
+#include <signal.h>
+#include <unistd.h>
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 
@@ -282,6 +284,35 @@ static void test_project(void)
     ac_check("project round trip, ORD migration", !bad);
 }
 
+/* (BYTE's audio-path hang) HARM and INV with 6 notes held over OCT 4, then 1 or 2 of them released mid-phrase: the pass
+ * left out of the shorter list's range looped arpc_step ~2^32/n times; now it starts over, the notes the held ones' */
+static void ac_hang(int sig) { (void)sig; printf("FAIL INV / HARM: notes released mid-phrase, a step never ends\n"); exit(1); }
+static void test_shrink(void)
+{
+    static const uint8_t H[6] = {60, 64, 67, 71, 74, 77};
+    uint32_t m, keep, i, j, o, bad = 0;
+    signal(SIGALRM, ac_hang);
+    alarm(5);
+    for (m = ARPC_HARM; m <= ARPC_INV; m++)
+        for (keep = 1; keep <= 2u; keep++)
+            for (i = 3; i < 40u; i += 3) {
+                arpc_par_t p;
+                arpc_st_t s;
+                arpc_ev_t ev;
+                par_legacy(&p, m, 4, 0);
+                arpc_start(&s, &p, 1);
+                for (j = 0; j < i; j++) arpc_step(&s, &p, H, 6, 100, &ev);
+                for (j = 0; j < 20u; j++) {
+                    arpc_step(&s, &p, H, keep, 100, &ev);
+                    for (o = 0; o < 4u && !(ev.n == 1u && (ev.note[0] == H[0] + 12u * o || (keep > 1u && ev.note[0] == H[1] + 12u * o))); o++) {}
+                    bad += o == 4u;
+                }
+            }
+    alarm(0);
+    ac_check("HARM, INV: 6 notes held, 1 or 2 left mid-phrase: each step ends, its note a held one's", !bad);
+    printf("shrink: HARM and INV from 6 notes to 1 and 2 mid-phrase, every step in range\n");
+}
+
 int main(void)
 {
     test_legacy();
@@ -290,6 +321,7 @@ int main(void)
     test_amt0();
     test_pack();
     test_project();
+    test_shrink();
     printf(ac_bad ? "arp core: %u FAILED\n" : "arp core: all passed\n", ac_bad);
     return ac_bad != 0;
 }

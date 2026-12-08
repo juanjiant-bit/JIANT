@@ -8,7 +8,7 @@
 #define AC_RND(w) (((w) >> 19) & 255u)
 #define AC_PASS(w) (((w) >> 27) & 15u)
 #define ARPC_START 0x80000000u
-#define AC_PACK(q, c, k, r, p) ((uint32_t)(q) | (uint32_t)(c) << 6 | (uint32_t)(k) << 12 | (uint32_t)(r) << 19 | (uint32_t)(p) << 27)
+#define AC_PACK(q, c, k, r, p) ((uint32_t)(q) | (uint32_t)(c) << 6 | (uint32_t)(k) << 12 | (uint32_t)(r) << 19 | ((uint32_t)(p) & 15u) << 27)
 /* (FM: no table, the sound's constants stay where they were) BYTE's RCP[n], ceil(65536 / n) (RCP[1] 65535), by shifts and
  * subtractions: no division */
 static uint32_t ac_rcp(uint32_t n)
@@ -71,6 +71,8 @@ ARPC_API uint32_t arpc_step(arpc_st_t *s, const arpc_par_t *p, const uint8_t *no
     if (hit) {
         cl = ac_cyc(m, len, n);
         if (k >= cl) k = 0;
+        if ((m == ARPC_INV && pass >= (n > 1u ? 2u * n - 2u : 1u)) || (m == ARPC_HARM && pass + n > len))
+            pass = 0;                                   /* (fewer notes held mid-phrase: a pass out of range) */
         rnd = ac_lfsr(rnd);
         switch (m) {
         case ARPC_DN: ix = len - 1u - k; break;

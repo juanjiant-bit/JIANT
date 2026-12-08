@@ -692,14 +692,16 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     key[n + 1] = (char)('A' + ((vc >> 4) & 15u));
     key[n + 2] = (char)('A' + ((vc >> 8) & 15u));
     key[n + 3] = (char)('A' + (vc >> 12));
-    key[n + 4] = (char)(' ' + (ratio < 0 ? 0 : 1 + clamp(ratio, 0, 1000) * 90 / 1000));   /* (the satellite's step) */
+    x = clamp(ratio, 0, 1000);                          /* (V10.8.98, #63: the exact ratio, not 91 steps of it: the satellite
+                                                         * and a driven ball's lobes are drawn at it; a step kept them stale) */
+    key[n + 4] = (char)(' ' + (ratio < 0 ? 0 : 1 + (x >> 5)));
     key[n + 5] = (char)('!' + arm);
     key[n + 6] = (char)('0' + hot + 2 * mot + 4 * (int)kind);
     key[n + 7] = (char)('A' + (bc & 15u));
     key[n + 8] = (char)('A' + ((bc >> 4) & 15u));
     key[n + 9] = (char)('A' + ((bc >> 8) & 15u));
     key[n + 10] = (char)('A' + (bc >> 12));
-    key[n + 11] = 'A';
+    key[n + 11] = (char)('A' + (x & 31));
     key[n + 12] = (char)(curve == DJF_NOCURVE ? '#' : 0x80 | ((curve + 64) & 127));   /* (0.9.1) the DJ FILTER's curve */
     key[n + 13] = 0;
     if (str_len(val) > 3u || text_w(vf, val) > BALL_D - 6)   /* M for three characters, else S */
