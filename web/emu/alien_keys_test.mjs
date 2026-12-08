@@ -69,7 +69,7 @@ check(`OCT- alone: the octave down (${o0} -> ${ex.web_octave()})`, ex.web_octave
 // (v1.5.1, a user: "when I change to another preset from ALIEN it's stuck on notes from ALIEN") the radio playing, a
 // PROGRAM CHANGE into another engine's sound (WAVE's first): nothing of the radio held on it, quiet with no key
 const rms = (ms) => { const n = Math.round(ms * 44.1); let s = 0, c = 0; for (let k = 0; k < n; k += 128) { const m = Math.min(128, n - k); ex.web_render(m); for (const v of new Float32Array(ex.memory.buffer, ex.web_out_l(), m)) { s += v * v; c++; } } return Math.sqrt(s / c); };
-ex.web_test_alien(); render(1500);
+shiftKey(K.NEXT); render(1500);   // (v1.6.0: RADIO ON, a station playing on the tracks)
 const r0 = rms(500);
 ex.web_midi(0xC0, 0, 0); render(3000);
 const r1 = rms(1000);
