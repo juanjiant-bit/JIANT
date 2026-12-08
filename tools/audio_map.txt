@@ -1106,7 +1106,7 @@ mac2_64 12 text
 mac_tick 478 hot_text beat_samples div_samples fvm_run fvm_want memset
 macro_card 138 text fmt_int str_cpy str_nth
 macro_dice 524 text mod_dst_offer rng step_on track_desc
-macro_master 562 hot_text ! ain_follow life_master memset mod_tsrc
+macro_master 588 hot_text ! ain_follow life_master memset mod_tsrc
 macro_routes 334 text fmt_cat mod_dst_name str_cat str_cpy str_len text_w
 macro_turn 82 text
 master_begin 124 hot_text
@@ -1545,7 +1545,7 @@ roll_note 266 text str_cpy
 roll_text 448 text cv_text_on lz_on str_cpy text_w
 roll_view 22 text
 room_block 292 text * gfx_val
-room_clock 62 text room_block
+room_clock 62 text * room_block
 room_zero 58 text !
 row_copy 188 text memset
 row_src 60 text
@@ -1731,11 +1731,17 @@ strip_kind 58 text cur_page large_kind
 sw_family 138 bt
 sw_heard 366 text sw_moved sw_timbre
 sw_moved 34 bt
-sw_prep 2342 text ! beat_samples pitch_inc scale_snap scale_steps sw_heard sw_rand sw_step sw_sv
+sw_nl 116 text beat_samples
+sw_note 134 text seq_note_off seq_note_on
+sw_notes_off 50 text * sw_note
+sw_post 144 text sw_nl sw_note
+sw_pre 166 text sw_nl sw_note
+sw_prep 2416 text ! beat_samples pitch_inc scale_snap scale_steps sw_heard sw_post sw_pre sw_rand sw_step sw_sv sw_tgt
 sw_rand 24 text
 sw_step 750 text memcpy scale_mask sw_rand
 sw_sv 42 text
 sw_sv_put 56 text
+sw_tgt 52 text
 sw_timbre 264 bt clamp sw_family
 sw_ui_cards 18 text bt_hw_seg sw_ui_cards_bt
 sw_ui_cards_bt 232 c2 fmt_int hot_gauge_column str_nth sw_sv tsel_p
