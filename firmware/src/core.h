@@ -922,12 +922,14 @@ typedef struct track {
     uint8_t held[16];
     uint8_t nheld;
     uint8_t arp_phys;            /* keys physically held for the arp */
-    uint8_t latched;             /* HOLD: keep notes after release */
+    uint8_t arp_rat;             /* (V10.8.98; was `latched`, unused) the ARP's: bit 7 the last step's parity (SWING),
+                                  * bits 0-1 a ratchet's hits still to come, bit 2 its 3 hits (seq.c arp_chord) */
     /* arp runtime */
     uint32_t arp_pos;            /* q8 samples into the current arp step */
-    uint32_t arp_idx;
+    uint32_t arp_idx;            /* (V10.8.98) the core's state (arp_core.h arpc_st_t.w), 0xFFFFFFFF: start on the next step */
     uint8_t arp_note;            /* sounding arp note, 0 = none */
-    uint8_t arp_walk;            /* WALK: the place in the note list it stands on */
+    uint8_t arp_walk;            /* (V10.8.98) the last hit's MOD (int8, its core's mv - 128) while its DEST is the engine's
+                                  * (TIMB DEC PAN CUT: mod.c arp_mod), else 0 (nothing to do) */
     uint8_t arp_ch[3];           /* CHORD: the other notes sounding with arp_note, 0 = none */
     uint32_t arp_off;            /* q8 sample time of its note-off */
     /* sequencer */

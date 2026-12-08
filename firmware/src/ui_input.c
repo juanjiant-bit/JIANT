@@ -167,6 +167,8 @@ static uint32_t arp_led(void)
     uint32_t k, on = 0, b = beat_samples();
     for (k = 0; k < NPART; k++)
         on |= trk[k].p[P_AMODE] && trk[k].nheld;
+    if (TSEL->p[P_AHOLD] & 1)                           /* (V10.8.98) the selected track's LATCH (a double tap of ARP): lit */
+        return 1u;
     return !on ? 2u : beat_pos < (beat_n ? b / 6u : b / 2u);
 }
 
@@ -1376,6 +1378,8 @@ static void edit_param(uint32_t slot, int32_t steps)
         eu_every(steps);
         return;
     }
+    if (eu_hold && pg->fam == FAM_ARP)                  /* (V10.8.98) ARP, OCT+ held: its knobs ROT SRC E2 SWING */
+        eu_hold = 2;
     if (eu_hold && slot == 3u && (pg->id[0] == P_E0 || GATE_PG(pg)))   /* (V10.8.38) EDIT 1, OCT+ held: KNOB 4 the GAIN (page_desc); (V10.8.44) REVERB's, DLY's GATE */
         eu_hold = 2;
     if (eu_hold && slot == 1u && pg->id[0] == P_FTYPE) {   /* (V10.8.37) FILTER, OCT+ held: CUT's knob the KEY TRK */
@@ -1686,6 +1690,10 @@ sect:
     }
     if (vp >= clay_ui && vp < clay_ui + CLAY_NF) {      /* (V10.8.21, BYTE's) DRONE CLAY's settings, their view (clay.c clay_put) */
         clay_put(song.sel, (uint32_t)(vp - clay_ui), was_clay, v);
+        return;
+    }
+    if (pg->fam == FAM_ARP && vp >= eu_v && vp < eu_v + 4) {   /* (V10.8.98) the ARP's views (ui_arp.c ar_put) */
+        ar_put(eu_hold ? AV_ROT + slot : pg->id[slot] - ID_AR0, v);
         return;
     }
     if (vp >= eu_v && vp < eu_v + EK_N) {               /* (V10.6) EUCLID / MODES: the setting, the pattern again */
@@ -2389,6 +2397,16 @@ static int page_tap(uint32_t b)
             return 1;
         }
     }
+    if (b == B_ARP && !ui.ly) {                      /* (V10.8.98, the owner: HOLD a gesture) ARP tapped twice: LATCH on /
+                                                         * off (its LED lit); the second tap's page the first's again. The
+                                                         * tap's time in ly_t0 (a layer's while one is armed: ui.ly 0 here) */
+        if (ui.ly_t0 && fm1_ms - (ui.ly_t0 & ~15u) < 350u) {
+            TSEL->p[P_AHOLD] ^= 1;
+            ui_message(TSEL->p[P_AHOLD] & 1 ? "ARP LATCH ON" : "ARP LATCH OFF");
+            ui.ly_t0 = 0;
+        } else
+            ui.ly_t0 = (fm1_ms & ~15u) | 16u;
+    }
     for (f = FAM_HOME + 1u; f < FAM_COUNT; f++)
         if (FAM_BTN[f] == b) {
             open_family(f);
@@ -3033,7 +3051,7 @@ static void ui_input_frame(void)
             }
             if (b == B_OCTUP && !fm1_in.notes && !ui.home && !ui.menu && !ui.confirm &&
                 (cur_page()->id[0] == P_FTYPE || (cur_page()->id[0] == P_E0 && cur_page()->scope == SC_ENGINE) ||
-                 GATE_PG(cur_page()))) {                /* (V10.8.44: REVERB's, DLY's KNOB 4 the GATE while held) */
+                 GATE_PG(cur_page()) || cur_page()->fam == FAM_ARP)) {   /* (V10.8.98: ARP's ROT SRC E2 SWING) */                /* (V10.8.44: REVERB's, DLY's KNOB 4 the GATE while held) */
                 ui.force = 1;                           /* (V10.8.38: EDIT 1's KNOB 4 the GAIN while held) */
                 eu_hold = 1;                            /* (V10.8.37) FILTER: OCT+'s octave when let go (held with CUT's
                                                          * knob: KEY TRK, no octave) */

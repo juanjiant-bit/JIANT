@@ -725,7 +725,9 @@ int main(void)
             uint32_t e;
             for (e = 0; e < NENGINES; e++)
                 if (param_desc_of(e, i)->min < (i == P_M1AMT || i == P_M2AMT || i == P_M3AMT || i == P_M4AMT ? -128 : -64) ||
-                    param_desc_of(e, i)->max > 127) {   /* (V10.8.51: a matrix AMT -128..127, its byte 192..255 the negatives) */
+                    (param_desc_of(e, i)->max > 127 && !(proj_arp(i) && param_desc_of(e, i)->max == 8191))) {   /* (V10.8.51: a
+                                                     * matrix AMT -128..127, its byte 192..255 the negatives; V10.8.98: the ARP's
+                                                     * packed five, their bits 8-12 in the 'A' 'R' block, project.c) */
                     printf("param %u engine %u: range %d..%d does not fit FUN7's byte\n", i, e,
                            param_desc_of(e, i)->min, param_desc_of(e, i)->max);
                     bad++;

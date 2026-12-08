@@ -28,3 +28,10 @@ FM1_INLINE void fm1_pad2(void) { __asm__ volatile("nop"); }
 #else
 FM1_INLINE void fm1_pad2(void) {}
 #endif
+/* FM1_PAD(n): n bytes of filler in a function of its own (never called), nothing on the host: a recorded section of the
+ * sound kept at its size after its code changed (V10.8.98: the ARP's, seq.c ARP_LAY) */
+#if defined(__clang__) && !defined(__EMSCRIPTEN__) && !defined(__x86_64__) && !defined(__aarch64__) && !defined(__i386__)
+#define FM1_PAD(n) __asm__ volatile(".space " #n)
+#else
+#define FM1_PAD(n) ((void)0)
+#endif

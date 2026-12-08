@@ -158,9 +158,10 @@ static int test_display(void)
     int ok = 1;
     const param_desc_t *sw[3] = {&TP[P_SSWING], &GP[G_SWING], &TP[P_ASWING]};
     uint32_t k;
-    for (k = 0; k < 3u; k++)
-        ok &= sw[k]->fmt == F_PCT && sw[k]->min == 0 && sw[k]->max == 100 && !strcmp(shown(sw[k], 100), "100") &&
-              !strcmp(shown(sw[k], 50), "50") && !strcmp(shown(sw[k], 0), "0");
+    for (k = 0; k < 3u; k++)                    /* (V10.8.98: ARP SWING bits 0-6 of P_ASWING, ROT above, 0..8191 stored;
+                                                 * its knob ui_arp.c AV_D, 0..100 shown as itself, ui_test) */
+        ok &= sw[k]->fmt == F_PCT && sw[k]->min == 0 && (k == 2u ? sw[k]->max == 8191 : sw[k]->max == 100 &&
+              !strcmp(shown(sw[k], 100), "100") && !strcmp(shown(sw[k], 50), "50") && !strcmp(shown(sw[k], 0), "0"));
     ok &= !strcmp(shown(&TP[P_SUS], 127), "100") && !strcmp(shown(&TP[P_SUS], 64), "50") &&
           !strcmp(shown(&TP[P_DLY], 0), "0");
     return check("display: SWG / global SWG / ARP SWG 100 -> 100 %, 50 -> 50 %; 0..127 percents unchanged", ok);

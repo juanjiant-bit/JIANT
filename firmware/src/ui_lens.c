@@ -130,7 +130,7 @@ static const nv_t CE_SCL[] = {NV("SCL", "KEY", 0, 0),   /* (codex/coherence: KEY
                                NV("CHORD", 0, 1, 1), NV("HARMONY", 0, 2, 1), NV("SCENE", 0, 3, 2)};   /* (V10.25 SCENE;
                                                          * V10.7.66 HARMONY) */
 static const ng_t CG_SCL[] = {{"KEY", 0}, {"CHORD", 0}, {"HARMONY", "PROG"}, {"SCENE", 0}};   /* (V10.7.73: HARMONY its own tab) */
-static const nv_t CE_ARP[] = {NV("ARP", 0, 0, 2), NV("ARP 2", 0, 0, 2)};
+static const nv_t CE_ARP[] = {NV("ARP", 0, 0, 2), NV("MOD", 0, 0, 2)};
 static const ng_t CG_ARP[] = {{"ARP", 0}};
 
 /* (V10.7.22, the owner: "CLEAR PROJECT in SAVE, on the first page, at the start") TOOLS SAVE's first page, its own tab,

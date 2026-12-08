@@ -51,7 +51,8 @@ static void sc_setup(uint32_t i)                        /* track i set up for it
     if (r == SC_ARP) { if (!t->p[P_AMODE]) t->p[P_AMODE] = AM_UP; }
     else if (r == SC_BASS || r == SC_LEAD) {           /* (V10.6j) the pattern: the arp over the chord's notes */
         const uint8_t *q = SC_PAT[r == SC_LEAD][scn_pat[i % NTRK] & 7u];
-        t->p[P_AMODE] = q[1]; t->p[P_ARATE] = q[2]; t->p[P_AOCT] = 1; t->p[P_AGATE] = q[3]; t->p[P_APROB] = q[4];
+        t->p[P_AMODE] = q[1]; t->p[P_ARATE] = q[2]; t->p[P_AOCT] = (int16_t)((t->p[P_AOCT] & ~31) | 1); t->p[P_AGATE] = (int16_t)((t->p[P_AGATE] & ~127) | q[3]);
+        t->p[P_APROB] = (int16_t)((t->p[P_APROB] & ~127) | q[4]);   /* (V10.8.98: the ARP's packed settings kept) */
     }
     else t->p[P_AMODE] = AM_OFF;
     if (r == SC_CHORD) t->p[P_VOICE] = V_POLY;

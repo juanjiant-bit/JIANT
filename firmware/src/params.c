@@ -130,7 +130,10 @@ static const char *desc_nm(const param_desc_t *d, int32_t i)   /* an enum's name
 static const char N_LSYNC[] = "4BAR\0" "2BAR\0" "1BAR\0" "1/2\0" "1/4\0" "1/8D\0" "1/4T\0" "1/8\0" "1/8T\0" "1/16\0"
                               "1/16T\0" "1/32\0" "8BAR\0" "16BAR";   /* (V10.27: -13 8BAR, -14 16BAR, a tester's; V10.8.71:
                                                          * packed, str_nth) */
-/* (V10.8.72) N_AMODE: core.h PNE (packed, str_nth; append-only: seq.c AM_*, JIANT's AM_TRNS last) */
+/* (V10.8.72) N_AMODE: core.h PNE (packed, str_nth; append-only: seq.c AM_*, JIANT's AM_TRNS last); (V10.8.98) the MODE
+ * knob's names ui_euclid.c AV_MN (the three new modes past TRNS: HARM INV STACK2; the sound's tables not moved) */
+enum { AV_MODE, AV_HITS, AV_STEPS, AV_OCT, AV_GATE, AV_DEST, AV_AMT, AV_ROT, AV_SRC, AV_E2, AV_SWG, AV_N };
+#define ID_AR0 0xA0u                                    /* (V10.8.98) the ARP's views (ui_arp.c ar_desc: ID_AR0 + AV_*) */
 #define N_DIV N_DTIME                                    /* (math-pitch: flash) the note divisions, N_DTIME's first ten
                                                          * (1/4 .. 4BAR; was a table of pointers of its own) */
 #define N_DIV_N 10u
@@ -205,14 +208,15 @@ static const param_desc_t TP[P_COUNT] = {
     [P_LD_FLT] = PD("FILTER", F_BIPCT, -64, 63, 0),
     [P_LD_SHP] = PD("SHAPE", F_BIPCT, -64, 63, 0),
     [P_LD_AMP] = PD("AMP", F_PCT, 0, 127, 0),
-    [P_AMODE] = PEN("MODE", N_AMODE, 0),
+    [P_AMODE] = {"MODE", F_ENUM, 0, 18, 0, N_AMODE},    /* (V10.8.98: 16 HARM 17 INV 18 STACK2, named by the knob's AV_MN) */
     [P_ARATE] = PEN("RATE", N_DIV, 2),
-    [P_AOCT] = PD("OCT", F_INT, 1, 4, 1),
-    [P_AGATE] = PD("GATE", F_PCT, 1, 127, 64),
-    [P_ASWING] = PD("SWING", F_PCT, 0, 100, 0),
-    [P_APROB] = PD("PROB", F_PCT, 0, 127, 127),
+    [P_AOCT] = PD("OCT", F_INT, 1, 8191, 1),            /* (V10.8.98) P_AOCT P_AGATE P_ASWING P_APROB P_AORDER: the ARP's packed
+                                                         * settings beside them (seq.c AF_*), under 8192 (the editor's v14) */
+    [P_AGATE] = PD("GATE", F_PCT, 1, 8191, 64),
+    [P_ASWING] = PD("SWING", F_PCT, 0, 8191, 0),
+    [P_APROB] = PD("PROB", F_INT, 0, 8191, 127),
     [P_AHOLD] = PE("HOLD", N_ONOFF, 0),
-    [P_AORDER] = PEN("ORDER", N_ORDER, 0),
+    [P_AORDER] = PD("ORDER", F_INT, 0, 8191, 0),
     [P_ROOT] = PD("ROOT", F_NOTE, 0, 11, 0),
     [P_SCALE] = PEN("SCALE", N_SCALE, 0),
     [P_QUANT] = PEN("QUANT", N_QUANT, 0),
@@ -363,6 +367,7 @@ static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* 
 _Static_assert(ID_CL0 + CL_SEL <= 0xDFu && P_COUNT < ID_CL0, "DRONE CLAY's ids between the parameters and GAIN's");
 static const param_desc_t *clay_page_desc(const track_t *t, uint32_t f, int16_t **valp);   /* (seq.c clay.c) */
 static const param_desc_t *eu_desc(uint32_t k, int16_t **valp);
+static const param_desc_t *ar_desc(uint32_t k, uint32_t slot, int16_t **valp);   /* (V10.8.98, ui_euclid.c) */
 static const param_desc_t *sc_desc(uint32_t k, int16_t **valp);   /* (V10.25) ui_scene.c */
 static const char *const N_CVOI[] = {"CLOSE", "LEAD", "OPEN", "+BASS", 0};
 static const param_desc_t CHORD_DESC[3] = {              /* (0.6.81) SCL > CHORD: P_CHRD P_CVOI P_CSTR */
@@ -1001,8 +1006,10 @@ static const page_t PAGES[] = {
                                                          * (codex/coherence) LOAD ERASE SAVE, as USER (G_SLOT: ERASE's place) */
     {"ARRANGE", FAM_SAVE, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.6.12) the project's song (SEQ > SONG) */
     {"TOOLS", FAM_SAVE, SC_GLOBAL, GR_TOOLS, {G_CLRSEQ, G_INITSND, 0xFF, 0xFF}},
-    {"ARP", FAM_ARP, SC_TRACK, GR_ARP, {P_AMODE, P_ARATE, P_AOCT, P_AGATE}},
-    {"ARP 2", FAM_ARP, SC_TRACK, GR_NONE, {P_ASWING, P_APROB, P_AHOLD, P_AORDER}},
+    {"ARP", FAM_ARP, SC_TRACK, GR_ARP, {ID_AR0 + AV_MODE, ID_AR0 + AV_HITS, ID_AR0 + AV_STEPS, ID_AR0 + AV_OCT}},   /* (V10.8.98,
+                                                         * the owner: "2 páginas bien diseñadas"; OCT+ held on either: ROT SRC
+                                                         * E2 SWING, page_desc; HOLD a double tap of ARP, ui_input.c) */
+    {"MOD", FAM_ARP, SC_TRACK, GR_ARP, {P_ARATE, ID_AR0 + AV_GATE, ID_AR0 + AV_DEST, ID_AR0 + AV_AMT}},
     /* (0.6.90) SEQ: STEP (the piano roll) and the pages that edit it, one after another: NOTE, TIMING, STRETCH, COMP,
      * COMP 2, WHEN; then the track's: PATTERN, SHIFT, HUMAN, PLAYHEADS, AUTOMATION, AUTO LIST, MUTATE; PHRASES, SONG and
      * CHANCE out of the cycle (ui.c page_visible) */
@@ -1220,6 +1227,10 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         id += 3u * mod_ui_slot;
     if (pg->graph == GR_MSEQ && id == P_MS0)          /* the level of the step shown */
         id += ms_ui_step & 15u;
+    if (pg->fam == FAM_ARP && eu_hold)               /* (V10.8.98) ARP, OCT+ held: ROT SRC E2 SWING */
+        id = ID_AR0 + AV_ROT + (slot & 3u);
+    if (id - ID_AR0 < AV_N)                          /* (V10.8.98) the ARP's views */
+        return ar_desc(id - ID_AR0, slot, valp);
     if (id >= ID_EU0 && id < ID_EU0 + 8u)            /* (V10.6) EUCLID's and MODES' views (ui_euclid.c eu_put) */
         return eu_desc(id - ID_EU0, valp);
     if (id >= ID_SC0 && id < ID_SC0 + 4u)            /* (V10.25) SCENE's */

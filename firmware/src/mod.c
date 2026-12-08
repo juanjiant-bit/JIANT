@@ -139,6 +139,8 @@ _Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M4AMT + 1 
 _Static_assert(MS_N <= 32 && MD_N <= 36, "matrix UI bitsets hold all IDs");   /* (V10.8.7: M1..M4 past 32: no bitset of destinations reaches them; the editor protocol lists the first 32) */
 
 /* the track parameter of a per-block destination */
+#define ARPC_API static                                 /* (V10.8.98) the ARP's portable core (seq.c arp_pick, arp_mod) */
+#include "arp_core.c"
 static uint32_t mod_param(uint32_t d)
 {
     static const uint8_t ID[MD_E1] = {[MD_PAN] = P_PAN, [MD_DIST] = P_DIST, [MD_CHO] = P_CHOR, [MD_DLY] = P_DLY,
@@ -426,6 +428,26 @@ static void clay_off(const track_t *t, mod_t *mp, int32_t *off, uint32_t id, int
     }
     off[j] += (x * (id == P_LRATE ? 127 : pd->max - pd->min)) >> 15;
 }
+/* (V10.8.98, the owner: "arpegiador también de timbre con un amount: timbre, decay, paneo... similar a LIFE pero entre el
+ * patrón de arpegio y el motor") the ARP's MOD on track t (genv_mod, while t->arp_walk, the last hit's -127..127 held to
+ * the next one, seq.c arp_pick, is not 0): TIMB the engine's shape (ANALOG: its DRIVE), DEC the envelope's DECAY, PAN,
+ * CUT the filter (the track's on the engines without a voice's), as LIFE moves them; 127 the whole range */
+static __attribute__((noinline)) void arp_mod(track_t *t, mod_t *mp, int32_t *off)
+{
+    uint32_t b = arpc_dest_bits(((uint32_t)(uint16_t)t->p[P_AORDER] >> 9) & 15u), e = t->engine;
+    int32_t x = (int8_t)t->arp_walk * 258;
+    if (b & ARPC_DB_TIMB) {
+        if (e == ENGI_ANALOG) clay_off(t, mp, off, mod_param(MD_E1 + 6u), x);
+        else mp->shp += x;
+    }
+    if (b & ARPC_DB_DEC) clay_off(t, mp, off, P_DEC, x);
+    if (b & ARPC_DB_PAN) clay_off(t, mp, off, P_PAN, x);
+    if (b & ARPC_DB_CUT) {
+        if (e == ENGI_ANALOG) clay_off(t, mp, off, P_E4, x);
+        else if (e == ENGI_WHEEL || e == ENGI_DRUM || e == ENGI_STRING || e == ENGI_INPUT) clay_off(t, mp, off, mod_param(MD_FCUT), x);
+        else mp->cut += x;
+    }
+}
 /* (V10.8.90) LIFE's FILTER and TIMBRE past 80 on track t (genv_mod, after life_mod: every knob's from life_x there),
  * what each knob's own source (life_evo: lf.s) adds to it, by life_mod's amounts; TIMBRE past 90 also the pitch, up to
  * a semitone at 100. (V10.8.91) FX: below */
@@ -492,6 +514,8 @@ static __attribute__((noinline)) void genv_mod(track_t *t, int32_t *off)
     life_mod(t, off);                                   /* (LIFE's STEREO and a punch-in key's routes; none on: nothing) */
     if (life_on)
         life_ext(t, off);                               /* (V10.8.90) LIFE's FILTER TIMBRE FX past 80 */
+    if (t->arp_walk)
+        arp_mod(t, &MOD, off);                          /* (V10.8.98) the ARP's MOD */
     if (!GENV_ON)
         return;
     for (k = 0; k < 5u; k++) {
@@ -560,7 +584,8 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     for (k = 0; k < NMSLOT; k++)
         if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k])
             break;
-    if (k == NMSLOT && !mx_trk && !life_on && !pkr_v && !cl && !GENV_ON)   /* (V10.8.89: GLOBAL ENV) */
+    if (k == NMSLOT && !mx_trk && !life_on && !pkr_v && !cl && !GENV_ON && !t->arp_walk)   /* (V10.8.89: GLOBAL ENV;
+                                                         * V10.8.98: the ARP's MOD) */
         return 0;
     lfo = mulq15(t->lfo_val, t->lfo_fade);              /* (the LFO of the block before: track_render ticks it) */
     for (j = k; j < NMSLOT; j++)
@@ -619,7 +644,7 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     if (cl)                                             /* (V10.8.21, BYTE's) DRONE CLAY's four (out of mod_begin's
                                                          * budget: its own function) */
         clay_mod(mp, t, tr, off);
-    if (life_on || pkr_v || GENV_ON)                    /* (V10.7.62) LIFE's routes; (V10.7.66) a punch-in key's; (V10.8.89)
+    if (life_on || pkr_v || GENV_ON || t->arp_walk)     /* (V10.7.62) LIFE's routes; (V10.7.66) a punch-in key's; (V10.8.89)
                                                          * GLOBAL ENVELOPE's (genv_mod, life_mod first) */
         LIFE_MOD(t, off);
     for (j = 0; j < mp->nk; j++) {

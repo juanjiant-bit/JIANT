@@ -148,8 +148,8 @@ static int graph_mod_lz(const track_t *t, const page_t *pg)
 
 /* SCL . ARP  KEY: the twelve notes round a circle (C on top), the scale's lit and joined, ROOT in the accent, its name
  *            and the scale's in the middle; the scale on a keyboard under it. CHORD: the
- *            chord each degree of the key plays now (chord_build, as a key would), I..VII. ARP / ARP 2: "MODE . RATE .
- *            OCT" and the pattern it plays over a triad (OFF: "ARP OFF") */
+ *            chord each degree of the key plays now (chord_build, as a key would), I..VII. ARP / MOD: "MODE . RATE .
+ *            OCT" and the pattern it plays over a triad (OFF: "ARP OFF"; V10.8.98: graph_arp) */
 /* (V10.6i) a note's colour: each of the twelve its own heat, C coldest .. B hottest (the user's pick B: the same note
  * the same colour on KEY, CHORD, ARP, SCENE); other palettes their theme */
 static uint16_t note_col(uint32_t n)
@@ -260,33 +260,48 @@ static __attribute__((noinline)) void graph_chord(const track_t *t)
         if (c == 7u) { chord_nm(sn, deg, d, rt); cv_text(x, 116 - AF_X_CAP_Y, &AF_X, sn, on ? HUD_YE : T_TEXT); }
     }
 }
+/* (V10.8.98) the ARP's picture: 16 steps of its own core over a C triad as it would play them (the rhythm's rests a tick,
+ * an accent taller, its OCT, GATE and SWING; MOD's amount a mark over each hit), MODE RATE OCT and E(HITS, STEPS) above */
 static void graph_arp(const track_t *t)
 {
-    static const uint8_t TRI[3] = {0, 4, 7};
+    static const uint8_t TRI[3] = {60, 64, 67};
     const char *u = "";
     char b[40], v[12];
-    uint32_t i, md = (uint32_t)t->p[P_AMODE], oc = (uint32_t)clamp(t->p[P_AOCT], 1, 4), n = 3u * oc;
-    param_format(&TP[P_AMODE], t->p[P_AMODE], b, &u);
+    arpc_par_t pr;
+    arpc_st_t st;
+    arpc_ev_t ev;
+    uint32_t i, k;
+    arp_par(t, &pr);
+    str_cpy(b, AV_MN[(uint32_t)t->p[P_AMODE] % 19u], 40);
     str_cat(b, " \xB7 ", 40 - str_len(b));
     param_format(&TP[P_ARATE], t->p[P_ARATE], v, &u);
     str_cat(b, v, 40 - str_len(b));
     str_cat(b, " \xB7 OCT ", 40 - str_len(b));
-    fmt_cat(b, (int32_t)oc);
+    str_cat(b, AV_ON[pr.oct < 2u ? 0u : pr.oct - 1u + 3u * (pr.odir % 3u)], 40 - str_len(b));
     ed_cap(10, 6, b, T_TEXT);
-    param_format(&TP[P_AORDER], t->p[P_AORDER], b, &u);
-    cv_text_r(228, 6 - AF_X_CAP_Y, &AF_X, b, T_DIM, T_SURF);
-    if (!md) {
+    if (pr.hits && pr.hits < pr.steps) {
+        str_cpy(b, "E(", 8); fmt_cat(b, pr.hits); str_cat(b, ",", 8); fmt_cat(b, pr.steps); str_cat(b, ")", 8);
+        cv_text_r(228, 6 - AF_X_CAP_Y, &AF_X, b, T_DIM, T_SURF);
+    }
+    if (!pr.mode || t->p[P_AMODE] == AM_TRNS) {
         cv_text_in(4, 56 - AF_M_CAP_Y, 232, &AF_M, "ARP OFF", T_MID, T_SURF);
         return;
     }
-    for (i = 0; i < 16u; i++) {                         /* the pattern over a triad, OCT octaves */
-        uint32_t pp = n > 1u ? 2u * n - 2u : 1u, j = i % pp;
-        uint32_t k = md == 2u ? n - 1u - i % n : md == 3u ? (j < n ? j : pp - j) : md == 4u ? (i * 2654435761u >> 16) % n :
-                     md == 6u ? i / 2u % n : i % n;
-        int32_t semi = TRI[k % 3u] + 12 * (int32_t)(k / 3u), x = 10 + (int32_t)i * 14 + (i & 1u ? t->p[P_ASWING] * 6 / 127 : 0);
-        int32_t w = 2 + t->p[P_AGATE] * 10 / 127, y = 118 - semi * 2;
-        uint32_t on = (i * 40503u >> 8) % 100u < (uint32_t)t->p[P_APROB] * 100u / 127u;
-        cv_rect(x, y, w, 4, on ? note_col((uint32_t)(clamp(t->p[P_ROOT], 0, 11) + semi)) : T_RAISE);
+    arpc_start(&st, &pr, 1);
+    for (i = 0; i < 16u; i++) {
+        int32_t x = 10 + (int32_t)i * 14 + (i & 1u ? (t->p[P_ASWING] & 127) * 6 / 127 : 0), w, y = 0;
+        if (!arpc_step(&st, &pr, TRI, 3u, 100u, &ev)) {
+            cv_rect(x, 121, 4, 2, T_RAISE);             /* (a rest) */
+            continue;
+        }
+        w = 2 + ev.gate * 10 / 127;
+        for (k = 0; k < ev.n; k++) {
+            int32_t semi = (int32_t)ev.note[k] - 60;
+            y = clamp(100 - semi * 3 / 2, 18, 118);
+            cv_rect(x, y, w, ev.acc ? 6 : 4, note_col((uint32_t)(clamp(t->p[P_ROOT], 0, 11) + semi + 120)));
+        }
+        if (pr.dest && ev.mod)                          /* (MOD: how much, over the hit) */
+            cv_rect(x, y - 3 - (ev.mod < 0 ? -ev.mod : ev.mod) / 16, 2, 1 + (ev.mod < 0 ? -ev.mod : ev.mod) / 16, T_ACCENT);
     }
     cv_rect(10, 124, 220, 1, T_RAISE);
 }

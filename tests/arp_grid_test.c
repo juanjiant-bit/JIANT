@@ -45,7 +45,7 @@ int main(void)
         events_block(CTL); events_block(CTL);
         arp_add(t, 60);
         events_block(CTL);
-        bad += check("ARP stopped: the first note in the key's block", t->arp_idx == 0u && t->arp_note == 60);
+        bad += check("ARP stopped: the first note in the key's block", t->arp_idx != 0xFFFFFFFFu && t->arp_note == 60);
     }
     {   /* (the owner: "in REC it has to be quantized") armed, REC Q 0 (as played), keys off the grid: every recorded
          * step on its place (MICRO 0), one note a step, none doubled or missing over the loop's end */

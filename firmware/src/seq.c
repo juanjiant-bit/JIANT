@@ -624,8 +624,50 @@ static int pfx_rec_ok(void) { return song.rec && song.playing && !chain.running;
  * notes together (the first 4), an octave higher each step through OCT */
 enum { AM_OFF, AM_UP, AM_DN, AM_UPDN, AM_RND, AM_ORD, AM_REPEAT, AM_DNUP, AM_UP8, AM_CONV, AM_DIVG, AM_PINKY,
        AM_THUMB, AM_WALK, AM_CHORD,
-       AM_TRNS };   /* (JIANT) TRNS: a key no note but the track's sequence transposed by its interval from C4 (t->trn, kept
+       AM_TRNS,     /* (JIANT) TRNS: a key no note but the track's sequence transposed by its interval from C4 (t->trn, kept
                      * when let go: the next key moves it), MIDI in too; the steps' notes, never the lane hits */
+       AM_HARM, AM_INV, AM_STACK2 };   /* (V10.8.98, the owner: "arp es demasiado normie... patrones euclideanos armónicos que
+                     * utilicen las notas que tocás y sus octavas") the core's ARPC_HARM INV STACK2 (arp_core.c): HARM each pass
+                     * of the notes a note higher, through the octaves; INV the passes up then down; STACK2 each note with
+                     * the one two places up. ORD (V10.8.98) the one mode that keeps the order played (ORDER, no knob now, its
+                     * ORD: ui_arp.c ar_put; a project of before with ORD and ORDER NOTE plays UP, as it did: project.c) */
+_Static_assert(AM_HARM == 16 && ARPC_HARM - AM_HARM == 8, "the MODE's stored numbers: the core's past TRNS");
+/* (V10.8.98) the ARP's new settings, in the spare bits of five of its settings (each value under 8192: the
+ * editor's v14; a project keeps the low byte where it was and the rest in its 'A' 'R' block, project.c; their knobs
+ * views, ui_arp.c ar_desc): P_AGATE bits 0-6 GATE, 7-12 HITS (0..32: 0 every step); P_ASWING bits 0-6 SWING, 7-11
+ * ROT; P_AORDER bit 0 ORDER, 1-8 AMT (int8, -100..100), 9-12 DEST; P_APROB bits 0-6 PROB, 7-12 E2 (0..63); P_AOCT bits
+ * 0-2 OCT (1..4), 3-4 UP DN CTR, 5-9 STEPS (- 1, ^ 7: 0 is 8), 10-12 SRC. (HOLD, P_AHOLD, as it was.)
+ * All 0 in every project of before: every step, AMT 0, 8 steps, UP, STEP: it plays as it did */
+enum { AF_HITS, AF_ROT, AF_AMT, AF_DEST, AF_E2, AF_DIR, AF_STEPS, AF_SRC, AF_N };
+/* (no tables: the sound's merged constants stay where they were) field f's parameter (P_AOCT + its nibble of ARF_P),
+ * its first bit, its width */
+#define ARF_P(f) (P_AOCT + ((0x35521u >> (f) * 4u) & 15u))
+#define ARF_S(f) ((0xA5379177u >> (f) * 4u) & 15u)
+#define ARF_W(f) ((0x35264856u >> (f) * 4u) & 15u)
+_Static_assert(P_AGATE == P_AOCT + 1 && P_ASWING == P_AOCT + 2 && P_APROB == P_AOCT + 3 && P_AORDER == P_AOCT + 5, "ARF_P");
+static __attribute__((noinline)) int32_t arp_f(const track_t *t, uint32_t f)
+{
+    uint32_t v = ((uint32_t)(uint16_t)t->p[ARF_P(f)] >> ARF_S(f)) & ((1u << ARF_W(f)) - 1u);
+    return f == AF_AMT ? (int8_t)v : f == AF_STEPS ? (int32_t)(v ^ 7u) + 1 : (int32_t)v;
+}
+static void arp_fset(track_t *t, uint32_t f, int32_t v)
+{
+    uint32_t m = ((1u << ARF_W(f)) - 1u) << ARF_S(f);
+    if (f == AF_STEPS) v = (v - 1) ^ 7;
+    t->p[ARF_P(f)] = (int16_t)(((uint32_t)(uint16_t)t->p[ARF_P(f)] & ~m) | (((uint32_t)v << ARF_S(f)) & m));
+}
+/* the core's settings of track t (arp_pick; the ARP's picture, ui_lzpage.c) */
+static __attribute__((noinline)) void arp_par(const track_t *t, arpc_par_t *r)
+{
+    uint32_t m = (uint32_t)t->p[P_AMODE], o = (uint32_t)(uint16_t)t->p[P_AOCT];
+    r->mode = (uint8_t)(m >= AM_HARM ? m + (ARPC_HARM - AM_HARM) : m);
+    r->order = (uint8_t)(t->p[P_AORDER] & 1);
+    r->oct = (uint8_t)(o & 7u);
+    r->odir = (uint8_t)((o >> 3) & 3u);
+    r->hits = (uint8_t)arp_f(t, AF_HITS); r->steps = (uint8_t)arp_f(t, AF_STEPS); r->rot = (uint8_t)arp_f(t, AF_ROT);
+    r->gate = (uint8_t)(t->p[P_AGATE] & 127); r->src = (uint8_t)arp_f(t, AF_SRC); r->amt = (int8_t)arp_f(t, AF_AMT);
+    r->dest = (uint8_t)arp_f(t, AF_DEST); r->e2 = (uint8_t)arp_f(t, AF_E2);
+}
 
 static void arp_forget(track_t *t)               /* (its notes ended otherwise: trk_all_off) */
 {
@@ -646,23 +688,54 @@ static __attribute__((noinline)) void arp_chord_off(track_t *t, int rec)   /* th
         }
 }
 
-static __attribute__((noinline)) void arp_chord(track_t *t, const uint32_t *list, uint32_t n)
+static void arp_off(track_t *t);
+/* (V10.8.98) the step's notes (the core's event: one, STACK2's two, CHORD's four), arp_note and arp_ch, recorded when
+ * armed, period the step's samples; its gate's end in arp_off (a ratchet: its next hit's place, arp_rat: those left, bit
+ * 2 its 3 hits). ev 0: the gate's end (arp_step; n the block's samples it ended in): the notes off, or the ratchet's next
+ * hit (arp_rtrig), its last one's gate GATE of it. In arp_pick's place: the sound's layout (tools/audio_layout.txt) keeps
+ * arp_pick's and arp_chord's sections where they were and as long (ARP_LAY; ARP_PAD fills them up), the RAM code's calls
+ * in reach */
+static __attribute__((noinline)) void arp_rtrig(track_t *t, uint32_t n)
 {
-    uint32_t i, nt, top = 0, o = t->arp_idx % (uint32_t)(t->p[P_AOCT] > 0 ? t->p[P_AOCT] : 1);
-    uint32_t av = ARP_VEL(t);                       /* (V10.6z6: its keys' velocity) */
-    if (n > 4u)
-        n = 4u;
-    for (i = 0; i < n; i++) {                       /* the held notes (sorted or as played), o octaves up */
-        nt = (uint32_t)clamp((int32_t)list[i] + 12 * (int32_t)o, 0, 127);
+    uint32_t i, nt, top, r = t->arp_rat, sub;
+    sub = div_samples((uint32_t)t->p[P_ARATE]);
+    sub = r & 4u ? sub * 21u >> 6 : sub >> 1;
+    t->arp_rat = (uint8_t)(--r);
+    nt = tvel(t, ARP_VEL(t));
+    for (i = 0; i < 4u; i++)
+        if ((top = i ? t->arp_ch[i - 1u] : t->arp_note) != 0u) {
+            seq_note_off(t, top);
+            seq_note_on(t, top, nt);
+        }
+    sub = (r & 3u) ? sub : sub * (uint32_t)(t->p[P_AGATE] & 127) >> 7;
+    t->arp_off = t->arp_off + sub > n ? t->arp_off + sub - n : 0u;
+}
+#define ARP_LAY(f) __attribute__((noinline, section(".text." #f)))   /* (V10.8.98) in a recorded function's place */
+static ARP_LAY(arp_pick) void arp_play(track_t *t, const arpc_ev_t *ev, uint32_t n)
+{
+    uint32_t i, nt, top = 0, r = t->arp_rat, sub;
+    if (!ev) {
+        if (r & 3u)
+            arp_rtrig(t, n);
+        else
+            arp_off(t);
+        return;
+    }
+    sub = ev->ratch > 2u ? n * 21u >> 6 : n >> 1;
+    t->arp_rat = (uint8_t)((r & 0x80u) | (ev->ratch > 1u ? (ev->ratch - 1u) | (uint32_t)(ev->ratch > 2u) << 2 : 0u));
+    t->arp_off = (ev->ratch > 1u ? sub : n * ev->gate >> 7) + ev_off;   /* (from the step's sample) */
+    r = (uint32_t)rec_on(t);
+    for (i = 0; i < ev->n; i++) {
+        nt = ev->note[i];
         if (nt == 127u && top++)
             continue;                               /* (notes clamped onto the top one: once) */
         if (!t->arp_note)
             t->arp_note = (uint8_t)nt;
         else
             t->arp_ch[i - 1u] = (uint8_t)nt;
-        if (rec_on(t))
-            rec_note(t, nt, av);
-        seq_note_on(t, nt, tvel(t, av));
+        if (r)
+            rec_note(t, nt, ev->vel);               /* recording: what the arp plays */
+        seq_note_on(t, nt, tvel(t, ev->vel));
     }
 }
 
@@ -684,47 +757,30 @@ static void arp_off(track_t *t)                  /* the sounding arp note(s) end
     t->arp_note = 0;
 }
 
-/* the place in the note list (len notes) the step arp_idx plays (not inlined, as arp_chord); UP+8 adds its note */
-static __attribute__((noinline)) uint32_t arp_pick(track_t *t, uint32_t *list, uint32_t len)
+/* (V10.8.98) a step of the ARP: the core (arp_core.c) on the held notes, its state in arp_idx (0xFFFFFFFF: from the
+ * start, arp_add) and the MOD the engine takes in arp_walk (mod.c arp_mod); SWING's parity in arp_rat. The event in ev,
+ * its notes' count (0: a rest of the rhythm). In arp_chord's place (as arp_play) */
+static ARP_LAY(arp_chord) uint32_t arp_next(track_t *t, arpc_ev_t *ev)
 {
-    uint32_t i = t->arp_idx, m = (uint32_t)t->p[P_AMODE], cyc, k, w;
-    if (m == AM_UP8 && len < 64u)                   /* UP+8: the first note again over the top */
-        list[len++] = (uint32_t)clamp((int32_t)list[0] + 12 * t->p[P_AOCT], 0, 127);
-    cyc = len > 1u ? 2u * len - 2u : 1u;
-    k = i % cyc;
-    switch (m) {
-    case AM_DN:
-        return len - 1u - i % len;
-    case AM_UPDN:
-        return k < len ? k : cyc - k;
-    case AM_DNUP:
-        return k < len ? len - 1u - k : k - (len - 1u);
-    case AM_RND:
-        return rng() % len;
-    case AM_CONV:
-    case AM_DIVG:
-        k = i % len;
-        if (m == AM_DIVG)
-            k = len - 1u - k;
-        return (k & 1u) ? len - 1u - k / 2u : k / 2u;
-    case AM_PINKY:
-        return len < 2u ? 0u : (k & 1u) ? len - 1u : k / 2u;
-    case AM_THUMB:
-        return len < 2u ? 0u : (k & 1u) ? 1u + k / 2u : 0u;
-    case AM_WALK:
-        w = t->arp_walk;
-        if (!i)
-            w = 0;                                  /* (from the bottom) */
-        else if (w >= len)
-            w = len - 1u;                           /* (notes let go) */
-        else if (len > 1u)
-            w = !w ? 1u : w == len - 1u ? w - 1u : (rng() >> 7) & 1u ? w + 1u : w - 1u;
-        t->arp_walk = (uint8_t)w;
-        return w;
-    default:
-        return i % len;
+    arpc_par_t pr;
+    arpc_st_t st;
+    arp_par(t, &pr);
+    st.w = t->arp_idx;
+    st.mv = (uint8_t)(t->arp_walk + 128u);
+    t->arp_rat ^= 0x80u;
+    if (st.w == 0xFFFFFFFFu) {
+        arpc_start(&st, &pr, (uint8_t)rng());
+        t->arp_rat = 0;
     }
+    arpc_step(&st, &pr, t->held, t->nheld, (uint8_t)ARP_VEL(t), ev);
+    t->arp_idx = st.w;
+    t->arp_walk = arpc_dest_bits(pr.dest) ? (uint8_t)(st.mv - 128u) : 0u;
+    return ev->n;
 }
+/* (V10.8.98) ARP_PAD: arp_pick's and arp_chord's sections filled up to the sizes recorded (300, 176 bytes: arp_play,
+ * arp_next and these), so nothing of the sound after them moves (tools/build.py's layout check says so when one grows) */
+static ARP_LAY(arp_pick) __attribute__((used)) void arp_pad0(void) { FM1_PAD(72); }
+static ARP_LAY(arp_chord) __attribute__((used)) void arp_pad1(void) { FM1_PAD(20); }
 
 /* n: samples the arp advances by (the external clock's while it runs, 0 stopped); gate_n: samples its
  * gate counts down by (real time when the external transport stops: a tapped or latched note still ends) */
@@ -790,7 +846,7 @@ static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
                                                         * at its sample sets it from there) */
         if (t->arp_off <= gate_n) {
             ev_at(t->arp_off);
-            arp_off(t);
+            arp_play(t, 0, gate_n);                     /* (V10.8.98: or a ratchet's next hit) */
             ev_off = 0;
         } else
             t->arp_off -= gate_n;
@@ -798,18 +854,20 @@ static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
 }
 static void arp_step_do(track_t *t, uint32_t n)
 {
-    uint32_t period, cnt, list[64], len = 0, i, j, o;
+    uint32_t period;
     int32_t sw;
+    arpc_ev_t ev;
     if (!t->p[P_AMODE] || !t->nheld || t->p[P_AMODE] == AM_TRNS) {   /* (TRNS: no arpeggio) */
         if ((!t->nheld || t->p[P_AMODE] == AM_TRNS) && t->arp_note)
             arp_off(t);
+        t->arp_walk = 0;                                /* (V10.8.98: its MOD let go) */
         return;
     }
     period = div_samples((uint32_t)t->p[P_ARATE]);
-    sw = t->p[P_ASWING] * (int32_t)period / 250;
+    sw = (t->p[P_ASWING] & 127) * (int32_t)period / 250;   /* (V10.8.98: its low bits, seq.c AF_*) */
     t->arp_pos += n;
     {
-        uint32_t per = period + (uint32_t)((t->arp_idx & 1u) ? sw : -sw);
+        uint32_t per = period + (uint32_t)((t->arp_rat & 0x80u) ? sw : -sw);
         if (t->arp_pos < per && t->arp_pos != 0xFFFFFFF + n)
             return;
         if (t->arp_pos == 0xFFFFFFF + n) {               /* the start: now; (V10.8.45, the owner: "the arp is not
@@ -835,39 +893,15 @@ static void arp_step_do(track_t *t, uint32_t n)
             ev_at(n - t->arp_pos);
         }
     }
-    /* build the note list: held notes (sorted or as played) over OCT octaves */
-    for (i = 0; i < t->nheld; i++)
-        list[i] = t->held[i];
-    cnt = t->nheld;
-    if (!t->p[P_AORDER])
-        for (i = 1; i < cnt; i++)
-            for (j = i; j > 0 && list[j - 1] > list[j]; j--) {
-                uint32_t x = list[j];
-                list[j] = list[j - 1];
-                list[j - 1] = x;
-            }
-    for (o = 0; o < (uint32_t)t->p[P_AOCT]; o++)
-        for (i = 0; i < cnt && len < 64u; i++)
-            list[len++] = clamp((int32_t)list[i] + 12 * (int32_t)o, 0, 127);
-    if (t->p[P_AMODE] == AM_REPEAT) { list[0] = t->held[t->nheld - 1u]; len = 1; } /* REPEAT: last played note, no octave traversal */
-    t->arp_idx++;
-    j = t->p[P_AMODE] == AM_CHORD ? 0u : arp_pick(t, list, len);
+    if (!arp_next(t, &ev)) {                        /* (V10.8.98) a rest of the rhythm: what sounds goes on to its gate */
+        ev_off = 0;
+        return;
+    }
     if (t->arp_note)
         arp_off(t);
     rec_arp = t->arp_pos + 1u;                      /* (V10.8.45) recorded where its step is, not where a key was heard */
-    if ((uint32_t)(rng() & 127u) <= (uint32_t)t->p[P_APROB]) {
-        t->arp_off = period * (uint32_t)t->p[P_AGATE] / 128u + ev_off;   /* (from the step's sample) */
-        if (t->p[P_AMODE] == AM_CHORD) {            /* CHORD: the first 4 notes, an octave up each step */
-            arp_chord(t, list, cnt);
-            ev_off = rec_arp = 0;
-            return;
-        }
-        uint32_t av = ARP_VEL(t);                   /* (V10.6z6: its keys' velocity) */
-        t->arp_note = (uint8_t)list[j];
-        if (rec_on(t))
-            rec_note(t, t->arp_note, av);            /* recording: what the arp plays */
-        seq_note_on(t, t->arp_note, tvel(t, av));
-    }
+    if ((uint32_t)(rng() & 127u) <= (uint32_t)(t->p[P_APROB] & 127))
+        arp_play(t, &ev, period);
     ev_off = rec_arp = 0;
 }
 

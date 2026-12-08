@@ -402,6 +402,10 @@ static int proj_import(project_t *q, const void *b, int n)
             proj_sl_found = 0;
     if (proj_sl_found != 1)
         return proj_sl_found = 2, 0;
+    for (k = 0; k < NTRK; k++)                          /* (V10.8.98) ORD with ORDER NOTE played UP: UP now (only ORD keeps
+                                                         * the order played, its ORDER set with it, ui_arp.c ar_put) */
+        if (q->t[k].p[P_AMODE] == AM_ORD && !(q->t[k].p[P_AORDER] & 1))
+            q->t[k].p[P_AMODE] = AM_UP;
     proj_fm4(q);
     proj_phys_gone(q);
     return 1;
@@ -609,6 +613,22 @@ static __attribute__((noinline)) uint32_t proj_mu_blk(uint8_t *b, uint32_t pos)
         pos += 1u + proj_mu[k][0];
     return pos + 2u;
 }
+/* (V10.8.98) the ARP's packed settings (seq.c AF_*): P_AOCT P_AGATE P_ASWING P_APROB P_AORDER keep their low byte among the
+ * parameters (an older firmware reads the ones it knew), their bits 8..12 in the 'A' 'R' block after 'G' 'E' (the last:
+ * an older firmware stops before it), five bytes a track, when one is set; absent: 0 (none of them: every project of
+ * before) */
+#define PROJ_AR(k) ((k) < 4u ? P_AOCT + (k) : (uint32_t)P_AORDER)   /* (OCT GATE SWING PROB, ORDER) */
+_Static_assert(P_AGATE == P_AOCT + 1 && P_ASWING == P_AOCT + 2 && P_APROB == P_AOCT + 3, "the ARP's packed ones in a row");
+static int proj_arp(uint32_t i) { return i - P_AOCT < 4u || i == P_AORDER; }
+static __attribute__((noinline)) uint32_t proj_ar(const project_t *q, uint8_t *b, uint32_t pos)
+{
+    uint8_t a[NTRK * 5u];
+    uint32_t t, k;
+    for (t = 0; t < NTRK; t++)
+        for (k = 0; k < 5u; k++)
+            a[t * 5u + k] = (uint8_t)((uint16_t)q->t[t].p[PROJ_AR(k)] >> 8);
+    return proj_blk(b, pos, PB('A', 'R'), a, sizeof a);
+}
 static uint32_t proj_packed_size(const project_t *q)
 {
     uint32_t n = (proj_sc_used(q) ? 6u : 0u) + (q->g[G_DRTIM] ? 3u : 0u) + 68u + sizeof q->chain + 4u + q->motion.count * sizeof q->motion.event[0] + 2u + G_SL_N, t, i;
@@ -663,7 +683,7 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->gt, sizeof q->gt);         /* (V10.8.44) GATE */
     n = proj_blk(0, n, 0, q->ott, sizeof q->ott);       /* (V10.8.71) OTT */
     n = proj_blk(0, proj_mu_blk(0, n), 0, q->cln, sizeof q->cln);   /* (V10.8.75) MATH USER; (V10.8.79) CLAY's lines */
-    return proj_blk(0, n, 0, q->ge, sizeof q->ge);      /* (V10.8.89) GLOBAL ENVELOPE */
+    return proj_ar(q, 0, proj_blk(0, n, 0, q->ge, sizeof q->ge));   /* (V10.8.89) GLOBAL ENVELOPE; (V10.8.98) the ARP's */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -688,7 +708,9 @@ static int proj_pack(project_store_t *out, const project_t *q)
             if (q->fm6[t][i] > 127u) return 0;
         proj_why = '4';
         for (i = 0; i < P_COUNT; i++)
-            if (q->t[t].p[i] < -128 || q->t[t].p[i] > (i == P_E2 && q->t[t].engine == ENGI_LOFI ? 191 : 127)) return 0;   /*
+            if ((proj_arp(i) ? (uint16_t)q->t[t].p[i] >> 13 :
+                 q->t[t].p[i] < -128 || q->t[t].p[i] > (i == P_E2 && q->t[t].engine == ENGI_LOFI ? 191 : 127))) return 0;   /*
+                                                         * (V10.8.98: the ARP's packed ones under 8192, proj_ar) */   /*
                                                          * (V10.8.51: -128, a matrix AMT's -200 %; V10.8.75: MATH's ALGO
                                                          * to 191, its byte 255: mu_algo_in) */
         for (i = 0; i < NSTEP; i++) {
@@ -722,7 +744,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
         for (i = 0; i < P_COUNT; i++)
             if (q->t[t].p[i] != proj_pdef(e, i)) {
                 b[map + i / 8u] |= (uint8_t)(1u << (i & 7u));
-                b[pos++] = (uint8_t)(q->t[t].p[i] + 64);
+                b[pos++] = (uint8_t)((proj_arp(i) ? (int8_t)q->t[t].p[i] : q->t[t].p[i]) + 64);   /* (V10.8.98: the low byte) */
             }
         map = pos;
         pos += 8u;                                      /* (the steps' map, filled below) */
@@ -867,7 +889,8 @@ static int proj_pack(project_store_t *out, const project_t *q)
                                                          * firmware stops before it) */
     pos = proj_mu_blk(b, pos);                          /* (V10.8.75) MATH USER's formulas (the last) */
     pos = proj_blk(b, pos, PB('C', 'K'), q->cln, sizeof q->cln);   /* (V10.8.79) DRONE CLAY's lines */
-    pos = proj_blk(b, pos, PB('G', 'E'), q->ge, sizeof q->ge);   /* (V10.8.89) GLOBAL ENVELOPE (the last) */
+    pos = proj_blk(b, pos, PB('G', 'E'), q->ge, sizeof q->ge);   /* (V10.8.89) GLOBAL ENVELOPE */
+    pos = proj_ar(q, b, pos);                           /* (V10.8.98) the ARP's packed settings (the last) */
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1251,6 +1274,14 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     pos = proj_get(q->cln, b, pos, room, PB('C', 'K'), sizeof q->cln);
     memset(q->ge, 0, sizeof q->ge);                     /* (V10.8.89) GLOBAL ENVELOPE: as saved, else OFF */
     pos = proj_get(q->ge, b, pos, room, PB('G', 'E'), sizeof q->ge);
+    {                                                   /* (V10.8.98) the ARP's packed settings: as saved, else 0 */
+        uint8_t a[NTRK * 5u];
+        memset(a, 0, sizeof a);
+        pos = proj_get(a, b, pos, room, PB('A', 'R'), sizeof a);
+        for (t = 0; t < NTRK; t++)
+            for (i = 0; i < 5u; i++)
+                q->t[t].p[PROJ_AR(i)] = (int16_t)((uint8_t)q->t[t].p[PROJ_AR(i)] | (a[t * 5u + i] & 31u) << 8);
+    }
     proj_new_tracks(q, nt);                             /* (a FUNC of fewer tracks: the rest at power-on) */
     for (t = nt; t < NTRK; t++)
         memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);

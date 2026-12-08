@@ -146,7 +146,7 @@ static int clock_arp_and_boundaries(void)
     clock_to(2, 20, 7);
     bad += check("wrong-source clocks cannot advance the ARP", trk[0].arp_idx == before);
     clock_to(1, 10, 7);
-    bad += check("selected-source MIDI clock advances the ARP", trk[0].arp_idx > before);
+    bad += check("selected-source MIDI clock advances the ARP", trk[0].arp_idx != before);
     clock_setup(2); fm1_ms = 100; um_byte(0x90); um_byte(60); um_byte(0xFA); um_byte(100); events_block(CTL);
     bad += check("TRS realtime interleaving preserves the incomplete note message", gate_note(&trk[0], 60) && song.playing);
     /* Millisecond counter wraps naturally during external-clock operation. */
