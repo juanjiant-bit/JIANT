@@ -1427,6 +1427,83 @@ static void test_env_modes(void)
         check(what, h.r > 0.9 * h.h);
     }
 }
+/* (beta32) DUCK: DRUM-S's KICK (its LEVEL 0: silent) ducks a SAMPLER's steady tone; DUCK 0 nothing; a SNARE nothing */
+static double duck_run(int duck, uint32_t note)
+{
+    static int32_t o[2 * CTL];
+    static uint8_t dd[32768];
+    uint32_t b, i, n = 0;
+    double pre = 0, post = 0;
+    tracks_init(); smp_init();
+    for (i = 0; i < sizeof dd; i++)
+        dd[i] = ulaw_enc((int32_t)(20000.0 * sin(2 * M_PI * 440.0 * i / FS)));
+    smp[15].d = dd; smp[15].fr = sizeof dd; smp[15].sh = 0; smp[15].fmt = SMP_ULAW; smp[15].user = 0; smp[15].root = 69;
+    preset(&trk[0], ENGI_DRUM, 0);
+    trk[0].p[P_LEVEL] = 0;                              /* (the kit silent: only the ducking heard) */
+    preset(&trk[1], ENGI_SAMPLE, 0);
+    trk[1].p[P_E0] = 15;
+    trk[1].p[P_E3] = 2;                                 /* (LOOP) */
+    trk[1].p[P_CHOR] = trk[1].p[P_DLY] = trk[1].p[P_REV] = 0;
+    song.g[G_DUCK] = (int16_t)duck;
+    trk_note_on(&trk[1], 69, 110);
+    for (b = 0; b < FS / 2u / CTL; b++) {
+        if (n >= FS * 3u / 10u && n < FS * 3u / 10u + CTL)
+            trk_note_on(&trk[0], note, 120);
+        input_block(0);
+        mix_block(o, CTL);
+        for (i = 0; i < CTL; i++, n++) {
+            double y = (o[2 * i] + o[2 * i + 1]) / 65536.0;
+            if (n >= FS * 2u / 10u && n < FS * 29u / 100u) pre += y * y;
+            else if (n >= FS * 32u / 100u && n < FS * 36u / 100u) post += y * y;
+        }
+    }
+    song.g[G_DUCK] = 0;
+    silence();
+    return sqrt(post / (FS * 4u / 100u)) / (sqrt(pre / (FS * 9u / 100u)) + 1e-9);
+}
+static void test_duck(void)
+{
+    char what[200];
+    double d100 = duck_run(100, 36), d0 = duck_run(0, 36), sn = duck_run(100, 38);
+    snprintf(what, sizeof what, "DUCK: DRUM-S's KICK ducks a SAMPLER x%.2f (DUCK 100), x%.2f (DUCK 0); a SNARE x%.2f", d100, d0, sn);
+    check(what, d100 < 0.3 && d0 > 0.9 && sn > 0.9);
+}
+/* (beta32) PUNCH (FX > MASTER) on DRUM-S: the kick's body (15 .. 115 ms) louder, its tail (0.3 .. 0.4 s) as it was */
+static void punch_run(int pu, double *body, double *tail)
+{
+    static int32_t o[2 * CTL];
+    uint32_t b, i, n = 0;
+    *body = *tail = 0;
+    tracks_init(); smp_init();
+    preset(&trk[0], ENGI_DRUM, 0);
+    trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
+    song.g[G_PUNCH] = (int16_t)pu;
+    pnch_eff = (int16_t)pu;
+    trk_note_on(&trk[0], 36, 120);
+    for (b = 0; b < FS / 2u / CTL; b++) {
+        input_block(0);
+        mix_block(o, CTL);
+        for (i = 0; i < CTL; i++, n++) {
+            double y = (o[2 * i] + o[2 * i + 1]) / 65536.0;
+            if (n >= FS * 15u / 1000u && n < FS * 115u / 1000u) *body += y * y;
+            else if (n >= FS * 3u / 10u && n < FS * 4u / 10u) *tail += y * y;
+        }
+    }
+    *body = sqrt(*body / (FS / 10u));
+    *tail = sqrt(*tail / (FS / 10u));
+    song.g[G_PUNCH] = 0;
+    pnch_eff = 0;
+    silence();
+}
+static void test_punch(void)
+{
+    char what[200];
+    double b0, t0, b1, t1;
+    punch_run(0, &b0, &t0);
+    punch_run(100, &b1, &t1);
+    snprintf(what, sizeof what, "PUNCH 100 on DRUM-S's KICK: its body x%.2f, its tail x%.2f", b1 / (b0 + 1e-9), t1 / (t0 + 1e-9));
+    check(what, b1 > 1.25 * b0 && t1 < 1.15 * t0 && t1 > 0.85 * t0);
+}
 static void test_sshape(void)
 {
     char what[200];
@@ -1472,6 +1549,8 @@ int main(int argc, char **argv)
     test_sshape();
     test_fmfb();
     test_env_modes();
+    test_duck();
+    test_punch();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));
     printf("ear: %s\n", bad ? "FAILED" : "all ok");

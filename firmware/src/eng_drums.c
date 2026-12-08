@@ -62,6 +62,17 @@ static const preset_t DRUMS_PRESETS[] = {
      .mono = TAG(DRUM), PAT(12)},
 };
 
+/* (beta32) FX > MASTER's PUNCH on DRUM-S, as DRUM-X's drum bus had it (gone with it; pnch_eff read by nothing since):
+ * each hit by its age, its first ~3 ms up to x1.45, its body (~15 .. 115 ms) up to x1.7, back to unity by ~180 ms,
+ * driven into a soft knee: the peak held, the body denser and louder, the tail whole. Q15, p 0..100, age in samples */
+static int32_t ds_punch(uint32_t age, int32_t p)
+{
+    int32_t up = 32768 + p * 150, body = 32768 + p * 230;
+    age >>= 5;                                          /* (the shape in steps of 32 samples) */
+    return age < 4u ? up : age < 20u ? up + (body - up) * (int32_t)(age - 4u) / 16
+                       : age < 160u ? body : age < 250u ? body + (32768 - body) * (int32_t)(age - 160u) / 90 : 32768;
+}
+
 /* a note's lane and its semitones from the lane's pitch (kit.c: the GM map, the extended key map's octave) */
 static uint32_t drums_lane(const track_t *t, uint32_t note, int32_t *st)
 {
@@ -112,6 +123,10 @@ static void drums_note_on(struct track *t, voice_t *v)
         }
     }
     ear_last_note[(uint32_t)(t - trk) % NTRK] = v->note;
+    if (l == DV_KICK)                                   /* (beta32, the owner: "el sidechain no esta funcionando") the
+                                                         * KICK's hit ducks the other parts (FX > MASTER, DUCK, REL; fx.c
+                                                         * duck_block): DRUM-X set it, gone with it; nothing did since */
+        duck_hit = 1;
     if (l == DV_HATC && ear_x(t, DRUMS_X, 1)) {         /* CHOKE: the open hat stops (fast, no click) */
         uint32_t k;
         for (k = 0; k < NVOICE; k++)
@@ -147,7 +162,7 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
     uint32_t i, ia, ib, ha, hb, blend = (uint32_t)clamp(p[P_E5], 0, 4), off = ear_off();
     uint32_t sr, st, ra = 0, rb = 0, tra = 0, trb = 0, shape;
     int32_t st16 = ((int32_t)ev->dir - 64 + clamp(p[P_E1], -24, 24)) * 16 + m->pitch16 - v->note * 16 + ev->vst;
-    int32_t mo = clamp(p[P_E4], 0, 127) * 258, k, d, g = v->vel * 258, dec, e = ev->env;
+    int32_t pu = pnch_eff, mo = clamp(p[P_E4], 0, 127) * 258, k, d, g = v->vel * 258, dec, e = ev->env;
     int32_t de = 0, tr = ear_x(t, DRUMS_X, EX_TRANS);
     int32_t ct = ear_x(t, DRUMS_X, EX_CONTR), dn = ear_x(t, DRUMS_X, EX_DENS), va = ear_x(t, DRUMS_X, EX_VARIA);
     int32_t cg = ev->cg, cgd = 0, sw[4] = {0, 0, 0, 0};
@@ -269,6 +284,10 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
             ev->age++;
         if (tr)                                         /* TRANS: the transient over the body, or under it */
             x = ear_trans(x, tr, ev->tenv);
+        if (pu && ev->age < 8000u) {                    /* PUNCH (FX > MASTER), into the knee */
+            x = soft_knee((x * ds_punch(ev->age, pu)) >> 15, 24000);
+            x = clamp(x, -32767, 32767);
+        }
         ev->tenv -= ev->tenv >> 8;                      /* (~6 ms) */
         x = ear_destroy(&ev->td, ear_tone(&ev->td, x, k), d);
         x = mulq15(x, mulq15(mulq15(g, ev->vg), e >> 9));
