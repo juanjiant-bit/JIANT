@@ -35,5 +35,11 @@ class InstallerChannels(unittest.TestCase):
         with self.assertRaises(SystemExit):
             site.installable_versions([{'version':'v0.9.9-par10d-beta2','edition':'ADDITIVE','status':'beta'}],False)
 
+    def test_every_classic_entry_kept(self):
+        # (V10.9.00) emulator.yml lists web/STABLE then web/CLASSIC through make_site.earlier(), at most KEEP_OLD of
+        # them: one past it drops the last line (v0.9.9-par12, a stable reference web/PUBLIC_CHANNEL.json requires)
+        classic = [l for l in (root/'web/CLASSIC').read_text().splitlines() if l.split('#')[0].strip()]
+        self.assertLessEqual(len(classic), site.KEEP_OLD)
+
 if __name__ == '__main__':
     unittest.main()
