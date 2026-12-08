@@ -1379,3 +1379,14 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - **Cursor y reproducción:** la columna del cursor va enmarcada en rojo y la que suena, en rosa.
   - **Arriba:** el paso del cursor en palabras («PASO 6 C2», «LIGADO», «SILENCIO») y, si el patrón tiene más de 16 pasos, qué parte se ve («17-32/32»).
 
+### 0.44 El piano roll con la estética nueva (beta35)
+- **El pedido:** «pero hacerlo con la estética nueva». El piano roll de la beta34 era una grilla de rectángulos y líneas, como la interfaz vieja.
+- **Ahora**, en el lenguaje de los afiches, como la página STEP:
+  - **Fondo:** una trama de puntos en las filas de las teclas blancas; las negras quedan vacías, así el teclado se lee sin líneas. Cada Do va con puntos más fuertes y su nombre.
+  - **Notas:** cápsulas redondeadas tan largas como duran.
+    - Las otras notas de un acorde van en las tintas de las perillas, sobreimpresas.
+    - El acento es una pelota roja en la cabeza de la nota; la probabilidad, un punto cobalto.
+  - **Lo que suena:** la banda rosa inclinada; sus notas se agrandan y llevan un anillo.
+  - **Debajo:** un punto por paso, más grande en cada tiempo. El del cursor es una pelota roja con su número.
+  - **Arriba:** el paso en palabras, como en la beta34.
+
