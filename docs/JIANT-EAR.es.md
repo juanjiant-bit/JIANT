@@ -1427,3 +1427,21 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - Para que entren grandes, LENGTH se muestra LEN, CHORUS CHOR y FEEDBK FDBK. La ayuda de arriba sigue diciendo qué hace cada una.
   - El título de la sala va en L. Las pestañas y la línea de ayuda van en la fuente mediana.
   - Los dibujos que usaban los últimos 8 px (ENV, STEP, MIX, el piano roll, MOD SEQ) subieron.
+
+### 0.46 Los dibujos del sample en movimiento: resortes, flores y pelotas (beta37)
+- **El pedido:** «animaciones de gusanillo de colores, pelotitas que rebotan, masas que se mueven, todo con un flow más motion graphics … debería verse mucho más claro qué pasa con el sample». Con referencias de afiches: resortes de colores, lazos, flores de lazos y partículas que fluyen. Después: «cloud está raro, hace formas más grandes y simples» y «llevalo más para este lado».
+- **Siempre en movimiento:** SAMPLER, GRAIN, el kit de DRUM-S y SOUND se redibujan a ~30 cuadros por segundo. Todo depende del reloj de animación (`anim_at`): con ANIM OFF o con la CPU cargada (`ui_hold`) se queda quieto o va más lento.
+- **SAMPLER** (EDIT 1):
+  - El sample es un resorte grueso de colores (los seis colores en degradé que corre). Cada vuelta es tan alta como suena esa parte del sample.
+  - START y el final son dos postes con los colores de sus perillas. Lo que suena va en color; lo de afuera, un hilo tenue.
+  - Cada voz es una pelota que recorre el resorte donde lee. El resorte se abre a su alrededor, deja una estela de puntos y suelta confeti al tocar la nota.
+  - Parado, una pelota espera en START, saltando.
+  - Abajo, MODE como puntos que corren: a la derecha (ONE, GATE, LOOP con un anillo de vuelta), a la izquierda (REV), ida y vuelta (PING). En SLICE se ven los cortes.
+  - Arriba, el nombre del slot grande y MODE en una píldora.
+- **GRAIN** (EDIT 1):
+  - El slot son doce barras gordas abajo; POS … REGION van encendidas.
+  - De donde lee sube un resorte (el tallo) hasta una flor de lazos: tantos pétalos como DENSITY, tan largos como SIZE, tan abiertos como SPRAY, meciéndose. Respira con el sonido.
+  - Cada grano que suena enciende un pétalo y lo recorre como una cuenta: roja, cobalto si va al revés, rosa si va más rápido. Un punto marca dónde lee.
+- **DRUM-S** (EDIT 1, KIT): los ocho golpes son pelotas paradas sobre un hilo de colores. Un golpe tira su pelota para arriba; cae rebotando tres veces, aplastada al tocar el hilo, que cede debajo. La sombra crece al caer. Quietas, respiran. Arriba, el nombre del último golpe, grande.
+- **SOUND y SOUND 2:** las pelotas también saltan al sonar.
+- **Código:** `ui_play.c`: `fl_grad`, `fl_pen`, `fl_spring`, `fl_petal`, `fl_hop`, `fl_beads`; `pm_sample`, `pm_grain`, `pm_kit`, `pm_dsnd`.
