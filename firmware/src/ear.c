@@ -282,6 +282,81 @@ static uint32_t ear_comb(track_t *t, int32_t *out, uint32_t n, int32_t fb, uint3
     return 1;
 }
 
+/* ---------------------------------------------------------------- (beta44) MORPH on SAMPLER, GRAIN and EXT --- */
+/* (the owner: "una pagina de morph en todos los motores") EDIT > MORPH: a second sound under the part, slot TO read from
+ * each note (its pitch the note's, from the slot's root), looping while the part sounds; MORPH how far the part goes
+ * to it: XFADE across, LAYER on top, RING the two multiplied, FOLLOW TO's sound carried by the part's own loudness (its
+ * dynamics, the other one's colour). MOVE: MORPH swung by a slow triangle (0 still .. 8 Hz). DRUM-S keeps its own
+ * MORPH (EDIT 2). engine_t.post, after the voices: the part's sum; params.c ID_MO0, project.c 'M' 'O' */
+#define MO_N 4u
+enum { MB_XFADE, MB_LAYER, MB_RING, MB_FOLLOW };
+static int16_t mo_v[NTRK][MO_N];     /* MORPH 0..100, TO 0..15, BLEND, MOVE 0..100 */
+static uint8_t ear_mo_n[NTRK];       /* the part's notes (note_on): TO from its start each time */
+static struct {
+    srd_t r;
+    uint32_t pos, ph;
+    int32_t g, ef;
+    uint8_t n;
+} ear_mo[NTRK];
+static uint32_t ear_morph(track_t *t, int32_t *out, uint32_t n, uint32_t live)
+{
+    uint32_t ti = (uint32_t)(t - trk) % NTRK, i, inc, fr, f, bl;
+    const int16_t *mv = mo_v[ti];
+    const smp_t *s = smp_get((uint32_t)clamp(mv[1], 0, 15));
+    int32_t m = clamp(mv[0], 0, 100) * 327, g = ear_mo[ti].g, ef = ear_mo[ti].ef;
+    uint32_t pos = ear_mo[ti].pos;
+    if (!m || !s || !s->fr || (!live && !g)) {
+        ear_mo[ti].g = 0;
+        ear_mo[ti].n = ear_mo_n[ti];
+        return 0;
+    }
+    if (ear_mo[ti].n != ear_mo_n[ti]) {                 /* (a note: TO from its start) */
+        ear_mo[ti].n = ear_mo_n[ti];
+        pos = 0;
+        memset(&ear_mo[ti].r, 0, sizeof ear_mo[ti].r);
+    }
+    if (mv[3] > 0) {                                    /* MOVE: 0.03 .. 8 Hz, MORPH 0 .. its value */
+        uint32_t ph = ear_mo[ti].ph + (uint32_t)(mv[3] * mv[3] + 15) * 78u * n, tri = ph >> 16;
+        ear_mo[ti].ph = ph;
+        tri = tri & 0x8000u ? 0xFFFFu - tri : tri;
+        m = (int32_t)(((uint32_t)m * tri) >> 15);
+    }
+    fr = s->fr;
+    bl = (uint32_t)clamp(mv[2], 0, 3);
+    inc = ear_rate(pitch_inc((uint32_t)ear_last_note[ti] * 16u), s, 0);
+    for (i = 0; i < n; i++) {
+        int32_t a = clamp(out[i], -32767, 32767), b, y;
+        g += live ? (32767 - g) >> 6 : -(g >> 11) - 1;  /* (the part's gate: 1.5 ms up, ~50 ms down) */
+        if (g < 0)
+            g = 0;
+        f = pos >> 16;
+        b = srd_lerp(&ear_mo[ti].r, s, pos, 1);
+        f = f < fr - 1u - f ? f : fr - 1u - f;          /* (the loop's seam: 64 frames each side to 0) */
+        if (f < 64u)
+            b = b * (int32_t)f >> 6;
+        b = (b * g) >> 15;
+        b = (b * 5) >> 3;                               /* (TO about as loud as a voice of the part) */
+        pos += inc;
+        if ((pos >> 16) >= fr)
+            pos -= fr << 16;
+        switch (bl) {
+        case MB_LAYER: y = a + ((b * m) >> 15); break;
+        case MB_RING: y = a + (((((a * b) >> 15) - a) * m) >> 15); break;
+        case MB_FOLLOW: {
+            int32_t e = a < 0 ? -a : a;
+            ef += (e - ef) >> (e > ef ? 3 : 10);
+            y = a + (((((b * (ef > 8191 ? 32767 : ef << 2)) >> 15) - a) * m) >> 15);
+            break; }
+        default: y = a + (((b - a) * m) >> 15); break;
+        }
+        out[i] = y;
+    }
+    ear_mo[ti].pos = pos;
+    ear_mo[ti].g = g;
+    ear_mo[ti].ef = ef;
+    return g > 0;
+}
+
 /* the stereo sides on for this part's block (dx_sl / dx_sr: what each side gives up; bus.c), cleared if no IMAGE did */
 static void ear_sides(void)
 {
