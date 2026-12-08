@@ -656,6 +656,10 @@ static int page_visible(uint32_t i)
     if (PAGES[i].graph == GR_SWARM || PAGES[i].graph == GR_LYRIC || PAGES[i].graph == GR_LYRSTEP ||
         PAGES[i].graph == GR_DXSND || (PAGES[i].graph >= GR_FMOP && PAGES[i].graph <= GR_FMENV))
         return 0;
+    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_PK0)   /* (beta42) PUNCH: DRUM-S's */
+        return trk_eng(TSEL) == ENGI_DRUM;
+    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_TM0)   /* (beta42) TRIM: the engines that record */
+        return trk_engp(TSEL)->page_title[3] && str_eq(trk_engp(TSEL)->page_title[3], "REC");
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_DL0)   /* (beta36) SOUND, SOUND 2: DRUM-S's sounds */
         return trk_eng(TSEL) == ENGI_DRUM;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_VOICE && trk_eng(TSEL) == ENGI_DRUM)
@@ -1567,6 +1571,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         t->p[P_TVEL] = 0;                             /* every note at 100, its ACCENTs still 127 */
     if (e == &ENG_DRUM) {                             /* (DRUM-S, a kit: its KEY MAP kept) */
         t->p[P_LRTRG] = km;
+        memset(ds_pk[trk_slot(t)], 0, sizeof ds_pk[0]);   /* (beta42) PUNCH off */
         memset(ds_le[trk_slot(t)], 0, sizeof ds_le[0]);   /* (beta36) its sounds as the kit has them */
     }
     {   /* the sends */

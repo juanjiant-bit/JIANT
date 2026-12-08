@@ -1492,3 +1492,28 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **MORPH:** dos discos gigantes, A (el sonido del kit) y B (adonde lo manda TO). Cada uno es tan grande como suena en la mezcla de MORPH y se pisan en el medio; sus nombres van grandes.
 - **SOUND y SOUND 2:** las ocho pelotas son planas y grandes, sobre el color del último golpe. La elegida va con anillo.
 - El seguidor de volumen de la pista elegida queda siempre encendido para los dibujos.
+
+### 0.51 Grabar, recortar, la memoria, GRAIN distinto y PUNCH en los kits (beta42)
+- **Los pedidos:** «una visualización más clara cuando se samplea o resamplea del main o del usb, con la wave form y un editor mini para recortarla y guardarla editada»; «tampoco es claro dónde están alojados los samples, cuánta memoria hay, si hay que borrar algo para samplear»; «grain y sampler son prácticamente iguales»; «para los drum kits faltan modificadores que le agreguen punch».
+- **REC (EDIT 4):**
+  - Arriba, grande, de dónde graba: USB (la entrada IN del USB), MAIN, USB+MAIN, T1…T6, THIS. Al lado, el slot de destino.
+  - Esperando el compás, la pantalla se pone amarilla y parpadea una barra. Grabando, se pone roja y la onda crece de izquierda a derecha con un cabezal y un disco que late con lo que entra. Con la toma adentro se ve la onda del slot.
+- **La tira de los 16 slots,** abajo en REC y TRIM. Cada slot es un cuadro de color:
+  - Rojo: RAM, sin guardar. Se pierde al apagar.
+  - Verde: FLASH, guardado.
+  - Amarillo: editado sin guardar.
+  - Gris: de fábrica.
+  - El slot elegido va marcado y su lugar se dice en palabras. A la derecha, cuánta RAM está ocupada y cuántos segundos quedan libres a la RATE elegida. Si está llena dice «LLENA: SAVE O RESET UN SLOT».
+- **TRIM (EDIT, nueva página en SAMPLER, GRAIN, DRUM-S y EXT):**
+  - START y END, en % del sample. SLOT: THIS es el slot del REC de la pista; si no, de 1 a 16.
+  - DO: CUT o SAVE, y **OCT+** lo hace.
+  - El dibujo es la onda del slot: lo que queda va en un color y lo que se tira en crema, a toda altura. Hay dos postes y las voces que suenan van como pelotas. Muestra cuánto dura ahora y cuánto va a durar.
+  - **CUT** recorta a bloques enteros. Si el sample está en RAM, la RAM liberada vuelve para grabar más. Si está en flash o es de fábrica, el slot pasa a leer solo ese tramo (amarillo hasta el SAVE). START y END vuelven a 0 y 100.
+  - **SAVE** guarda todo en la flash (con la música parada).
+- **GRAIN ya no es un resorte:** es una nube. El sample va como una tira de barras abajo, con POS…REGION en color. Cada grano es un disco grande que sube desde donde lee mientras vive. Quieto, tres discos respiran sobre la región.
+- **PUNCH (EDIT, nueva página en DRUM-S),** valores de la pista guardados con el proyecto. Todo en 0 es el kit como antes.
+  - **PUNCH:** el PUNCH del master, pero solo para este kit. Sube ataque y cuerpo.
+  - **SNAP:** el click del golpe. Sube los agudos de los primeros ~13 ms.
+  - **BOOM:** más graves y más panza (los ~150 Hz).
+  - **DRIVE:** satura el golpe con el nivel compensado; más denso.
+  - El dibujo es el golpe como una forma plana grande que se redibuja en cada golpe: SNAP es la punta, PUNCH el cuerpo, DRIVE aplana el techo y BOOM es la panza oscura detrás.

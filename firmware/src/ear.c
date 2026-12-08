@@ -93,6 +93,7 @@ typedef struct {
     int16_t cg;                      /* .. the gain it reached (Q12) */
     int16_t vst;                     /* VARIA: this hit's pitch (1/16 semitones) .. */
     uint16_t vg;                     /* .. and level (Q15) */
+    int32_t plp, php;                /* (beta42) PUNCH page: BOOM's low-pass, SNAP's last sample */
     uint8_t tsl;                     /* T.SRC: 1 + the slot the transient comes from (0: its own; it reads through g[0] at
                                       * gp[0][1], free until the grains begin) */
 } ear_v_t;
