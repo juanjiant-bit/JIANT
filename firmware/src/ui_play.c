@@ -1077,7 +1077,7 @@ static void pm_harm(void)
     for (i = 0; i < 12u; i++) if ((m >> i) & 1u) pc[np++] = (uint8_t)i;
     for (i = 0; i < n; i++) {
         int32_t x = 120 + ((int32_t)i * 2 - (int32_t)n + 1) * 28, y = i == now ? 48 : 56;
-        uint32_t d = off ? i : (uint32_t)hm_dg[i] % 7u;
+        uint32_t d = off ? i : (uint32_t)hm_dg_at(i) % 7u;
         uint16_t c = off ? pl_faint(20) : i == now ? T_TEXT : HC[i & 3u];
         pl_disc(PL_Q(x), PL_Q(y), PL_Q(32), c, 256, 3);
         if (off) str_cpy(b, "-", 2); else chord_nm(b, pc, d, (uint32_t)t->p[P_ROOT]);
