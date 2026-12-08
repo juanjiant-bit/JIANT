@@ -185,7 +185,7 @@ static void pl_text_c(int32_t cx, int32_t cy, const aafont_t *f, int big, const 
 static struct { char l[12], v[16]; int16_t r; uint8_t hot; } pl_card[4];
 static uint8_t pl_rec;                                  /* draw_column records (the bands draw) */
 /* the mock-up's words for the cards' short labels (pairs: short, shown) */
-static const char PL_WORD[] = "ATK\0ATTACK\0DEC\0DECAY\0SUS\0SUSTAIN\0REL\0RELEASE\0DLY\0DELAY\0REV\0SPACE\0CHOR\0CHORUS\0"
+static const char PL_WORD[] = "DLY\0DELAY\0REV\0SPACE\0"
                               "DENSITY\0DENS\0REVERB\0SPACE\0";
 static void pl_record(uint32_t c, const char *label, const char *val, const char *unit, int32_t ratio, int hot)
 {
@@ -250,8 +250,10 @@ static void play_bot(void)
             text_fit(b, sizeof b, v, f, 38);
             pl_text_c(cx, cy, f, f == &AF_M, b, vc, bc);
         }
-        text_fit(b, sizeof b, l, &AF_S, 58);
-        pl_text_c(cx, 57, &AF_S, 0, b, pl_card[c].hot ? T_TEXT : ux_mix(T_BG, T_TEXT, 75), T_BG);
+        f = text_w(&AF_M, l) <= 54 ? &AF_M : &AF_S;    /* (beta27, the owner: "the names much bigger") the name in the
+                                                         * medium face where it fits, the small one past that */
+        text_fit(b, sizeof b, l, f, 58);
+        pl_text_c(cx, 57, f, f == &AF_M, b, pl_card[c].hot ? T_TEXT : ux_mix(T_BG, T_TEXT, 85), T_BG);
     }
     cv_blit(0, PL_BOT_Y);
 }

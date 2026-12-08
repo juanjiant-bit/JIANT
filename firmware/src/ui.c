@@ -1565,13 +1565,6 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         t->p[P_TVEL] = 0;                             /* every note at 100, its ACCENTs still 127 */
     if (e == &ENG_DRUM)                               /* (DRUM-S, a kit: its KEY MAP kept) */
         t->p[P_LRTRG] = km;
-    if (e->presets[pi].xp) {                   /* (V10.36) BREATHE: the LFO DRIFT, slow, on the filter */
-        uint32_t x = e->presets[pi].xp;
-        t->p[P_LWAVE] = 5;
-        t->p[P_LRATE] = (int16_t)(x & 0x80u ? -14 : -1);
-        t->p[P_LD_FLT] = (int16_t)(x & 63u);
-        t->p[P_LD_PIT] = (int16_t)(x >> 6 & 1u);
-    }
     {   /* the sends */
         static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
         const preset_t *pr = &e->presets[pi];

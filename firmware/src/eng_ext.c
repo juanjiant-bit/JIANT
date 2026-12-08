@@ -22,13 +22,13 @@ static const param_desc_t EXT_X[8] = {
 
 static const preset_t EXT_PRESETS[] = {
     {.name = "THRU", .e = {1, 96, 0, 64, 0, 0, 0, 100}, .env = {0, 64, 127, 30}, FX(0, 0, 0, 0), .mono = TAG(FX)},
-    {.name = "HARMONY", .e = {1, 96, 0, 64, 0, 0, 0, 110}, .env = {10, 64, 127, 40}, FX(0, 20, 10, 40), .mono = TAG(VOX)},
-    {.name = "OCTAVER", .e = {0, 96, 0, 64, 0, -10, 0, 120}, .env = {0, 64, 127, 20}, FX(0, 0, 0, 20), .mono = TAG(BASS)},
-    {.name = "FREEZE", .e = {1, 96, 1, 90, 0, 0, 0, 110}, .env = {40, 64, 127, 70}, FX(0, 30, 20, 70), .mono = TAG(PAD),
+    {.name = "HARMONY", TRIM(2), .e = {1, 96, 0, 64, 0, 0, 0, 110}, .env = {10, 64, 127, 40}, FX(0, 20, 10, 40), .mono = TAG(VOX)},
+    {.name = "OCTAVER", TRIM(19), .e = {0, 96, 0, 64, 0, -10, 0, 120}, .env = {0, 64, 127, 20}, FX(0, 0, 0, 20), .mono = TAG(BASS)},
+    {.name = "FREEZE", TRIM(1), .e = {1, 96, 1, 90, 0, 0, 0, 110}, .env = {40, 64, 127, 70}, FX(0, 30, 20, 70), .mono = TAG(PAD),
      MODS(P_LN1, 90)},
-    {.name = "RESO", .e = {1, 90, 0, 64, 100, 0, 0, 90}, .env = {0, 64, 127, 40}, FX(0, 10, 10, 40), .mono = TAG(FX)},
-    {.name = "CRUSH", .e = {1, 100, 0, 100, 0, 10, 80, 90}, .env = {0, 64, 127, 30}, FX(20, 0, 10, 20), .mono = TAG(FX)},
-    {.name = "WIDE", .e = {1, 96, 0, 127, 0, 0, 0, 100}, .env = {0, 64, 127, 30}, FX(0, 30, 10, 40), .mono = TAG(FX),
+    {.name = "RESO", TRIM(-4), .e = {1, 90, 0, 64, 100, 0, 0, 90}, .env = {0, 64, 127, 40}, FX(0, 10, 10, 40), .mono = TAG(FX)},
+    {.name = "CRUSH", TRIM(7), .e = {1, 100, 0, 100, 0, 10, 80, 90}, .env = {0, 64, 127, 30}, FX(20, 0, 10, 20), .mono = TAG(FX)},
+    {.name = "WIDE", TRIM(2), .e = {1, 96, 0, 127, 0, 0, 0, 100}, .env = {0, 64, 127, 30}, FX(0, 30, 10, 40), .mono = TAG(FX),
      MODS(P_LN2, 40)},
 };
 

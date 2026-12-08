@@ -8,7 +8,7 @@ act_ready 452 text act_col chain_busy cur_page ev_id_ok ev_row ev_rows motion_co
 ag 74 text
 ain_follow 194 text
 apply_preset 54 text apply_preset_to drum_elsewhere trk_eng tsel_p ui_message
-apply_preset_to 434 text ear_nx eng_gone load_begin param_kept trk_eng trk_engp trk_index tsel_p
+apply_preset_to 402 text ear_nx eng_gone load_begin param_kept trk_eng trk_engp trk_index tsel_p
 arp_chord 176 text rec_note rec_on seq_note_on trk_index tvel
 arp_chord_off 50 text rec_release seq_note_off
 arp_off 68 text arp_chord_off rec_on rec_release seq_note_off
@@ -175,7 +175,7 @@ dk_vis_take 76 text trk_engp tsel_p
 dlg_on 28 text
 dly_grain 198 hot_text
 dly_grain_adv 166 hot_text
-dly_line_clear 50 hot_text *
+dly_line_clear 50 hot_text
 dly_lo 3482 hot_text dly_grain dly_grain_adv
 dly_rate 512 hot_text dly_line_clear
 dly_rev_set 108 text *
@@ -206,8 +206,10 @@ drum_note_lane 76 text drum_chrom drum_fx_id drum_lane
 drum_oct_base 18 text
 drum_oct_note 104 text drum_oct_base
 drum_oct_of 50 text
+drums_amp 16 text *
 drums_block 16 text * ear_sides
 drums_done 68 text *
+drums_keys 64 text *
 drums_note_on 616 text * drum_note_lane
 drums_post 54 text * ear_comb
 drums_render 2646 text * ear_ct_step ear_rate_st ear_tone_k srd_lerp umul64
@@ -447,7 +449,7 @@ go_home 44 text
 gr_smp 44 text
 grain_block 208 text * ear_sides
 grain_note_on 242 text * gr_smp
-grain_render 2190 text * ear_rate gr_smp srd_lerp umul64
+grain_render 2284 text * ear_rate gr_smp srd_lerp umul64
 graph_project_used 182 text as_mix part_scan project_name
 grid_acc 140 text grid_hit grid_own step_accents_of step_lanes_of
 grid_hit 160 text grid_own step_clear step_lanes_of step_set_lmode
@@ -497,11 +499,11 @@ irq_save 6 text
 isqrt64 110 text
 jam_card 70 text fmt_cat fmt_int hot_unit_column str_cpy tsel_p
 kb_lat 80 text
-kb_map 242 text ! scale_mask scale_snap
+kb_map 356 text ! scale_mask scale_snap
 kc_w 22 text
 kern 78 text glyph_at
 key_black 28 text
-key_next 320 text drum_oct_note dxo_on midi_local_held mo_key mo_kon trk_index
+key_next 310 text drum_oct_note dxo_on midi_local_held mo_key mo_kon trk_index
 key_off 270 text drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
 key_place 46 text key_black
 keys_mode 52 text ckeys_on cur_page grid_on keys_pg name_on pads_on
@@ -655,7 +657,7 @@ mir_flush_run 50 text mir_put
 mir_frame 166 text mir_flush_run mir_put ota_wire_send
 mir_put 26 text
 mix_block 7400 hot_text ! arp_chord arp_off arp_pick arp_silence beat_samples chain_apply chain_run chord_build_mode cin_begin cin_block cin_record clip_block comp_run div_samples djf_block duck_block dxo_rec_hold dxo_tick fm1_mc_hold fugue_tick fx_run0 fx_trip kb_lat kb_map key_next key_place latch_release lev_block live_adv live_q macro_master master_begin master_out mc_join mc_lost mc_split memcpy midi_clock_pulse midi_clock_transport midi_event midi_forget_track midi_route_ch14 mix_part_m0 mo_block mo_flush_of motion_step name_of part_all perf_begin perf_master perf_pre pfx_block pfx_end pfx_hush rec_hold rec_note rec_on seq_due seq_lane_rat seq_note_on seq_ratchet seq_start seq_step seq_stop shift_ahead shift_prepare_pass shift_step_pass slicer_bus slicer_fx slicer_on stem_slicer_bus step_rolls step_samples trk_all_off trk_fade_out trk_index trk_note_on tvel voice_soft
-mix_part_m0 3518 hot_text ! autopan beat_samples drum_mix duck_ramp lfo_wave mod_begin mod_end part_side_begin perf_mute slicer_on stem_post stem_pre track_dist track_post uin_mix voice_block voice_start_rec
+mix_part_m0 3550 hot_text ! autopan beat_samples drum_mix duck_ramp lfo_wave mod_begin mod_end part_side_begin perf_mute slicer_on stem_post stem_pre track_dist track_post uin_mix voice_block voice_start_rec
 mix_spread 200 text *
 ml_code 12 text
 ml_free_cc 60 text
@@ -859,11 +861,11 @@ perf_begin 392 hot_text ! beat_samples div_samples perf_avail perf_unhush
 perf_block 142 hot_text perf_buf perf_switch
 perf_buf 484 text pb_loop perf_buf_done perf_rtp
 perf_buf_done 50 text perf_buf_start perf_drop_slicer
-perf_buf_start 308 text * beat_samples memset perf_drop_slicer perf_len
+perf_buf_start 308 text beat_samples memset perf_drop_slicer perf_len
 perf_def 64 text
-perf_drop_slicer 4 text *
+perf_drop_slicer 4 text
 perf_frz 80 text *
-perf_grid 100 text
+perf_grid 100 text *
 perf_hush_end 52 text
 perf_key 36 text perf_slot
 perf_kpress 282 text * perf_key perf_press perf_slot
@@ -930,7 +932,7 @@ pl_seg 128 text pl_disc
 pl_sq 146 text
 pl_text_c 78 text cv_text_flags text_run
 pl_tone 44 text
-play_bot 704 text cv_begin cv_blit pl_ball pl_cards_sig pl_disc pl_ring pl_text_c text_fit text_w ux_mix
+play_bot 726 text cv_begin cv_blit pl_ball pl_cards_sig pl_disc pl_ring pl_text_c text_fit text_w ux_mix
 play_mid 23456 text bt_hw_seg cv_begin cv_blit cv_rect cv_rrect cv_text_flags cv_text_r fmt_cat fmt_fix gr_smp graph_project_used lfo_wave param_format pl_ball pl_band pl_burst pl_cards_sig pl_conf pl_dashes pl_disc pl_faint pl_g pl_home_tracks pl_op pl_oval pl_poly pl_px pl_ring pl_row pl_seg pl_sq pl_text_c pl_tone pm_note pm_step preset_at preset_pos save_level sound_name str_cat str_cpy str_nth text_fit text_run text_w up_name up_used ux_mix
 play_top 2064 text cv_begin cv_blit cv_rect cv_rrect cv_text_flags fmt_fix graph_project_used lz_fam lz_on nav_cur nav_list nav_sec pl_disc pl_home_tracks pl_ring pl_text_c sound_name str_cpy str_nth text_fit text_w ux_mix
 pm_note 622 text pl_band pl_disc pl_faint pl_ring pl_seg
@@ -1030,7 +1032,7 @@ row_var 44 text
 rp_apply 110 text rp_get
 rp_get 56 text
 rp_put 72 text
-sample_amp 112 text *
+sample_amp 102 text *
 sample_block 16 text * ear_sides
 sample_done 68 text *
 sample_note_on 538 text *
@@ -1339,7 +1341,7 @@ vel_take 74 text
 vel_tick 56 text vel_take
 vh_pred 68 text
 voice_begin 250 text voice_start
-voice_block 1724 hot_text ! drift_noise mod_voice mul64 voice_half
+voice_block 1772 hot_text ! drift_noise mod_voice mul64 voice_half
 voice_cap 34 text voice_cap0
 voice_cap0 50 text
 voice_core_drum 22 text

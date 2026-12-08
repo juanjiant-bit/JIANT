@@ -2252,6 +2252,17 @@ static __attribute__((noinline)) void mix_spread(uint32_t ti, const int32_t *b, 
     if (!w && !g0)
         z[0] = z[1] = z[2] = 0;
 }
+/* (JIANT EAR beta27, the owner: "some engines very loud, others very quiet") LEVEL and the factory sound's own trim
+ * (preset_t.xp, TRIM: half dB, measured), Q20: every preset at one loudness, LEVEL the user's as it was */
+static int32_t trk_lvl(const track_t *t)
+{
+    const engine_t *e = ENGINES[eng_idx(t->engine)];
+    int32_t i = t->p[P_LEVEL] & 127, s = 8;
+    if (i && t->preset < e->npresets)
+        for (i = clamp(i + (int8_t)e->presets[t->preset].xp, 1, 151); i > 127; i -= 12)
+            s++;                                        /* (12 steps 6 dB: x 2) */
+    return LEVEL_Q12[i] << s;
+}
 static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t n)   /* (0.6.78: inlined in both
                                                          * copies of mix_part_m, flash and RAM) */
 {
@@ -2288,7 +2299,7 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
     }
     {
         uint32_t ti = (uint32_t)(t - trk) % NTRK;
-        int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127] << 8, pan = t->p[P_PAN] << 8, l0, p0, lq, dl, gl, gr, dgl, dgr;
+        int32_t lvl = trk_lvl(t), pan = t->p[P_PAN] << 8, l0, p0, lq, dl, gl, gr, dgl, dgr;
         if (trk_gain[ti])                               /* (V10.7.64) GAIN: up to +12 dB, clean, on the level */
             lvl = (int32_t)(((int64_t)lvl * TGAIN_Q12[(uint32_t)trk_gain[ti] % 13u]) >> 12);
         if (t->p[P_APDEP] > 0)                          /* (0.6.9) AUTO PAN */

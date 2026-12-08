@@ -52,26 +52,26 @@ static const param_desc_t GRAIN_X[12] = {
 static uint32_t gr_amt(const track_t *t, uint32_t k) { return 127u - (uint32_t)ear_x(t, GRAIN_X, k); }   /* (0 .. 127) */
 
 static const preset_t GRAIN_PRESETS[] = {
-    {.name = "CLOUD", .e = {9, 30, 70, 80, 30, 90, 10, 0}, .env = {60, 64, 127, 80}, FX(0, 30, 20, 70), .mono = TAG(PAD),
+    {.name = "CLOUD", TRIM(8), .e = {9, 30, 70, 80, 30, 90, 10, 0}, .env = {60, 64, 127, 80}, FX(0, 30, 20, 70), .mono = TAG(PAD),
      PAT(5)},
-    {.name = "SHIMMER", .e = {12, 10, 60, 90, 20, 127, 110, 0}, .env = {40, 64, 127, 90}, FX(0, 40, 30, 80),
+    {.name = "SHIMMER", TRIM(20), .e = {12, 10, 60, 90, 20, 127, 110, 0}, .env = {40, 64, 127, 90}, FX(0, 40, 30, 80),
      .mono = TAG(PAD), PAT(5)},
-    {.name = "FREEZE", .e = {10, 50, 80, 90, 45, 80, 6, 0}, .env = {30, 64, 127, 70}, FX(0, 20, 20, 60), .mono = TAG(VOX),
+    {.name = "FREEZE", TRIM(7), .e = {10, 50, 80, 90, 45, 80, 6, 0}, .env = {30, 64, 127, 70}, FX(0, 20, 20, 60), .mono = TAG(VOX),
      MODS(P_LN1, GT_FREEZE)},
-    {.name = "STRETCH", .e = {8, 0, 64, 70, 6, 60, 0, 0}, .env = {10, 64, 127, 60}, FX(0, 20, 20, 50), .mono = TAG(KEYS),
+    {.name = "STRETCH", TRIM(11), .e = {8, 0, 64, 70, 6, 60, 0, 0}, .env = {10, 64, 127, 60}, FX(0, 20, 20, 50), .mono = TAG(KEYS),
      MODS(P_LN1, GT_FWD, P_LN2, 50, P_LN3, 127)},
-    {.name = "SCAN", .e = {14, 0, 40, 100, 4, 70, 0, 0}, .env = {0, 64, 127, 40}, FX(0, 10, 30, 40), .mono = TAG(FX),
+    {.name = "SCAN", TRIM(20), .e = {14, 0, 40, 100, 4, 70, 0, 0}, .env = {0, 64, 127, 40}, FX(0, 10, 30, 40), .mono = TAG(FX),
      MODS(P_LN1, GT_PING, P_LN2, 90, P_LN3, 127, P_LN4, GW_TRI)},
-    {.name = "SCATTER", .e = {13, 40, 30, 110, 100, 127, 30, 40}, .env = {20, 64, 127, 70}, FX(0, 20, 40, 60),
+    {.name = "SCATTER", TRIM(17), .e = {13, 40, 30, 110, 100, 127, 30, 40}, .env = {20, 64, 127, 70}, FX(0, 20, 40, 60),
      .mono = TAG(FX), MODS(P_LN1, GT_RAND, P_LN4, GW_PERC)},
-    {.name = "LIVE", .e = {16, 40, 60, 80, 20, 90, 0, 0}, .env = {20, 64, 127, 60}, FX(0, 20, 20, 60), .mono = TAG(FX),
+    {.name = "LIVE", TRIM(19), .e = {16, 40, 60, 80, 20, 90, 0, 0}, .env = {20, 64, 127, 60}, FX(0, 20, 20, 60), .mono = TAG(FX),
      MODS(P_LN1, GT_FWD, P_LN2, 0)},
     /* (PLAY OSC) a sample as an oscillator: POS the wave, SIZE how smooth */
-    {.name = "OSC", .e = {9, 40, 20, 80, 0, 30, 0, 0}, .env = {4, 64, 127, 40}, FX(0, 10, 20, 30), .mono = TAG(KEYS),
+    {.name = "OSC", TRIM(4), .e = {9, 40, 20, 80, 0, 30, 0, 0}, .env = {4, 64, 127, 40}, FX(0, 10, 20, 30), .mono = TAG(KEYS),
      MODS(P_LN1, GT_FREEZE, P_MORPH, GP_OSC)},
-    {.name = "SCANWAV", .e = {11, 10, 30, 80, 4, 50, 0, 0}, .env = {10, 64, 127, 50}, FX(0, 20, 20, 50), .mono = TAG(PAD),
+    {.name = "SCANWAV", TRIM(7), .e = {11, 10, 30, 80, 4, 50, 0, 0}, .env = {10, 64, 127, 50}, FX(0, 20, 20, 50), .mono = TAG(PAD),
      MODS(P_LN1, GT_PING, P_LN2, 12, P_LN3, 100, P_MORPH, GP_OSC)},
-    {.name = "VOXSYN", .e = {9, 60, 10, 80, 10, 20, 0, 0}, .env = {6, 64, 127, 30}, FX(0, 10, 10, 30), .mono = 1 | TAG(LEAD),
+    {.name = "VOXSYN", TRIM(4), .e = {9, 60, 10, 80, 10, 20, 0, 0}, .env = {6, 64, 127, 30}, FX(0, 10, 10, 30), .mono = 1 | TAG(LEAD),
      MODS(P_LN1, GT_FREEZE, P_MORPH, GP_OSC, P_DXIMG, 5)},
     /* (beta17) on the mix (SLOT MST): a granular delay, FEEDBACK its echoes; HALO with SHIMMER, each echo higher */
     {.name = "ECHOES", .e = {17, 40, 50, 70, 30, 90, 0, 0}, .env = {20, 64, 127, 60}, FX(0, 20, 20, 50), .mono = TAG(FX),
@@ -85,10 +85,13 @@ typedef struct {
     uint32_t pos;                    /* Q16 frames */
     int32_t inc;                     /* Q16 frames a sample (< 0 backwards) */
     uint16_t age, len;               /* samples */
+    uint32_t wk;                     /* (beta27) the window's step a sample, 512 << 12 / len, rounded up: no divide */
     int8_t pan;
     uint8_t on;
     srd_t r;
 } grain_t;
+#define GR_CAP 16u                                      /* (beta27) grains a part at once, its voices together (the CPU:
+                                                         * a chord of four dense clouds was 24 readers) */
 #define GR_NV 4u                                        /* GRAIN's voices (.poly: trk_nvoice never gives it more) */
 static grain_t ear_gr[NTRK][GR_NV][GR_N];
 #define GR_VI(T_, V_) ((uint32_t)((V_) - (T_)->v))
@@ -116,10 +119,10 @@ static void grain_note_on(struct track *t, voice_t *v)
     ear_last_note[(uint32_t)(t - trk) % NTRK] = v->note;
 }
 
-/* the window at age of len, Q15 (a: the grain's phase 0 .. 512) */
-static inline int32_t gr_win(uint32_t w, uint32_t age, uint32_t len)
+/* the window at age (wk: its step, grain_t.wk), Q15 (a: the grain's phase 0 .. 512) */
+static inline int32_t gr_win(uint32_t w, uint32_t age, uint32_t wk)
 {
-    uint32_t a = age * 512u / len;
+    uint32_t a = (age * wk) >> 12;
     int32_t s;
     if (a > 512u)
         a = 512u;
@@ -141,7 +144,7 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
     uint32_t shim = gr_amt(t, GX_SHIM), fr, F, base, travel, len, every, win, osc = (uint32_t)ear_x(t, GRAIN_X, GX_PLAY) == GP_OSC, oinc = m->inc;
     int32_t spray, spread, det, rev, gain;
     int live = sl >= SMP_LIVE;
-    uint32_t re = 0, rc = 0;
+    uint32_t re = 0, rc = 0, busy;
     if (GR_VI(t, v) >= GR_NV) {
         ev->done = 1;
         return;
@@ -221,8 +224,15 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
         if (travel == GT_FREEZE)
             smp_live_hold = 1;
     }
+    {
+        const grain_t *all = ear_gr[ti][0];
+        for (k = 0; k < GR_NV * GR_N; k++)
+            re += all[k].on;
+        busy = re + (v->stage == 3u ? GR_CAP / 2u : 0u);   /* (a voice let go: half of them, the held ones first) */
+        re = 0;
+    }
     for (i = 0; i < n; i++) {
-        int32_t acc = 0;
+        int32_t acc = 0, al = 0, ar = 0;
         grain_t *g = 0;
         if (osc) {                                      /* OSC: a period's phase, its wrap the next grain (none free:
                                                          * the oldest gives way) */
@@ -239,8 +249,8 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
                 if (!g)
                     g = &gs[old];
             }
-        } else if (ev->td.hold <= 0)                       /* a grain due: a free one (none: it waits for one to end, a
-                                                         * window never cut short) */
+        } else if (ev->td.hold <= 0 && busy < GR_CAP)      /* a grain due: a free one (none: it waits for one to end, a
+                                                         * window never cut short; the part's GR_CAP the same) */
             for (k = 0; k < GR_N && !g; k++)
                 if (!gs[k].on)
                     g = &gs[k];
@@ -275,6 +285,8 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
             g->inc = (rev && (uint32_t)((r >> 20) & 127u) < (uint32_t)rev) ? -(int32_t)iv : (int32_t)iv;
             g->pos = pos;
             g->len = (uint16_t)len;
+            g->wk = ((512u << 12) + len - 1u) / len;
+            busy++;
             g->age = 0;
             j = (r >> 24) & 127u;
             g->pan = (int8_t)(((int32_t)j - 64) * spread / 127);
@@ -294,20 +306,30 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
                 re += (uint32_t)(x * x) >> 10;
                 rc++;
             }
-            x = mulq15(x, gr_win(win, gg->age, gg->len));
+            x = mulq15(x, gr_win(win, gg->age, gg->wk));
             q = gg->pos + (uint32_t)gg->inc;
             if (gg->inc > 0 && q >= F) q -= F;
             else if (gg->inc < 0 && gg->pos < (uint32_t)-gg->inc) q += F;
             gg->pos = q;
-            if (++gg->age >= gg->len)
+            if (++gg->age >= gg->len) {
                 gg->on = 0;
-            x = voice_amp(mulq15(x, gain), m, i);
-            if (gg->pan)
-                ear_pan(out, i, x, gg->pan, off);
-            else
-                acc += x;
+                busy--;
+            }
+            acc += x;                                   /* (beta27: GAIN and the amplitude once a sample, on the
+                                                         * sums: the centre, the left side, the right) */
+            if (gg->pan > 0)
+                al += x * gg->pan;
+            else if (gg->pan < 0)
+                ar -= x * gg->pan;
         }
-        out[i] += acc;
+        if (acc | al | ar) {
+            int32_t a = voice_amp(gain, m, i) >> 3;     /* (GAIN Q15, its amplitude: Q12, the sums < 2^18 under it) */
+            out[i] += (acc * a) >> 12;
+            if (al)
+                dx_sl[off + i] += ((al >> 6) * a) >> 12;
+            if (ar)
+                dx_sr[off + i] += ((ar >> 6) * a) >> 12;
+        }
     }
     if (rc) {
         uint32_t c = MC_CPU() & 1u;

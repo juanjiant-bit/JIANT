@@ -44,24 +44,24 @@ static const param_desc_t SAMPLE_X[12] = {
 #define SMP_GL 2048u                                     /* SHAPE's grains: 46 ms (a tone's pitch moved: long ones) */
 
 static const preset_t SAMPLE_PRESETS[] = {
-    {.name = "KEYS", .e = {8, 0, 127, SM_GATE, 0, 0, 0, 0}, .env = {0, 64, 127, 40}, FX(0, 10, 16, 30), .mono = TAG(KEYS)},
-    {.name = "PAD", .e = {9, 0, 127, SM_LOOP, 0, 0, -8, 0}, .env = {60, 64, 127, 80}, FX(0, 40, 20, 60), .mono = TAG(PAD),
+    {.name = "KEYS", TRIM(-1), .e = {8, 0, 127, SM_GATE, 0, 0, 0, 0}, .env = {0, 64, 127, 40}, FX(0, 10, 16, 30), .mono = TAG(KEYS)},
+    {.name = "PAD", TRIM(-2), .e = {9, 0, 127, SM_LOOP, 0, 0, -8, 0}, .env = {60, 64, 127, 80}, FX(0, 40, 20, 60), .mono = TAG(PAD),
      MODS(P_LN3, 70)},
-    {.name = "VOX", .e = {10, 0, 127, SM_LOOP, 0, 0, 0, 0}, .env = {20, 64, 127, 60}, FX(0, 30, 20, 50), .mono = TAG(VOX)},
-    {.name = "BASS", .e = {11, 0, 127, SM_GATE, 0, 0, -12, 0}, .env = {0, 64, 127, 18}, .mono = 1 | TAG(BASS),
+    {.name = "VOX", TRIM(-4), .e = {10, 0, 127, SM_LOOP, 0, 0, 0, 0}, .env = {20, 64, 127, 60}, FX(0, 30, 20, 50), .mono = TAG(VOX)},
+    {.name = "BASS", TRIM(-6), .e = {11, 0, 127, SM_GATE, 0, 0, -12, 0}, .env = {0, 64, 127, 18}, .mono = 1 | TAG(BASS),
      FX(0, 0, 0, 10), PAT(2)},
-    {.name = "BELL", .e = {12, 0, 127, SM_ONE, 0, 0, 6, 0}, .env = {0, 64, 127, 50}, FX(0, 20, 30, 50), .mono = TAG(BELL),
+    {.name = "BELL", TRIM(11), .e = {12, 0, 127, SM_ONE, 0, 0, 6, 0}, .env = {0, 64, 127, 50}, FX(0, 20, 30, 50), .mono = TAG(BELL),
      PAT(7)},
-    {.name = "CHOP", .e = {14, 0, 127, SM_SLICE, 0, 0, 0, 0}, .env = {0, 64, 127, 10}, FX(0, 0, 10, 20), .mono = TAG(DRUM),
+    {.name = "CHOP", TRIM(4), .e = {14, 0, 127, SM_SLICE, 0, 0, 0, 0}, .env = {0, 64, 127, 10}, FX(0, 0, 10, 20), .mono = TAG(DRUM),
      PAT(9), MODS(P_LN4, 1)},
-    {.name = "LOFI", .e = {8, 0, 127, SM_GATE, -12, 0, -28, 70}, .env = {0, 64, 127, 40}, FX(10, 20, 30, 40), .mono = TAG(KEYS)},
-    {.name = "RESO", .e = {13, 0, 127, SM_LOOP, 0, 96, 0, 0}, .env = {30, 64, 127, 60}, FX(0, 20, 20, 50), .mono = TAG(FX)},
-    {.name = "RESAMPLE", .e = {15, 0, 127, SM_ONE, 0, 0, 0, 0}, .env = {0, 64, 127, 30}, FX(0, 0, 0, 20), .mono = TAG(FX),
+    {.name = "LOFI", TRIM(1), .e = {8, 0, 127, SM_GATE, -12, 0, -28, 70}, .env = {0, 64, 127, 40}, FX(10, 20, 30, 40), .mono = TAG(KEYS)},
+    {.name = "RESO", TRIM(-7), .e = {13, 0, 127, SM_LOOP, 0, 96, 0, 0}, .env = {30, 64, 127, 60}, FX(0, 20, 20, 50), .mono = TAG(FX)},
+    {.name = "RESAMPLE", TRIM(6), .e = {15, 0, 127, SM_ONE, 0, 0, 0, 0}, .env = {0, 64, 127, 30}, FX(0, 0, 0, 20), .mono = TAG(FX),
      MODS(P_LN5, 1, P_LN6, 3, P_WRDEP, 1)},
     /* (beta17) SHAPE: the PAD four times as long, its pitch the key's; the KEYS an octave up, the time kept, tight */
-    {.name = "SLOWPAD", .e = {9, 0, 127, SM_ONE, 0, 0, -6, 0}, .env = {40, 64, 127, 90}, FX(0, 30, 20, 60), .mono = TAG(PAD),
+    {.name = "SLOWPAD", TRIM(-9), .e = {9, 0, 127, SM_ONE, 0, 0, -6, 0}, .env = {40, 64, 127, 90}, FX(0, 30, 20, 60), .mono = TAG(PAD),
      MODS(P_DXIMG, 63)},
-    {.name = "OCTKEYS", .e = {8, 0, 127, SM_GATE, 0, 0, 0, 0}, .env = {0, 64, 127, 40}, FX(0, 10, 16, 30), .mono = TAG(KEYS),
+    {.name = "OCTKEYS", TRIM(14), .e = {8, 0, 127, SM_GATE, 0, 0, 0, 0}, .env = {0, 64, 127, 40}, FX(0, 10, 16, 30), .mono = TAG(KEYS),
      MODS(P_LN7, 12, P_DRIFT, 40)},
 };
 
@@ -242,17 +242,16 @@ static void sample_render(struct track *t, voice_t *v, int32_t *out, uint32_t n,
     }
     ev->cg = (int16_t)cg;
 }
-/* ONE, REV and SLICE play to their end: the key let go keeps them (the release once they are over: done()). LOOP, PING
- * and GATE the envelope's: ADSR */
+/* (beta27, the owner: "the ADSR does nothing on some engines") every mode the envelope's ATK DEC SUS: ONE, REV and
+ * SLICE play to their end, the key let go keeps them where the envelope is (no REL: done() ends them); LOOP, PING and
+ * GATE the whole ADSR. CHOKE (lane) lets a one-shot go too */
 static int32_t sample_amp(struct track *t, voice_t *v, int32_t adsr)
 {
     ear_v_t *ev = EV(t, v);
-    if ((ev->mode != SM_ONE && ev->mode != SM_REV && ev->mode != SM_SLICE) || ev->lane || v->stage == 1u ||
-        v->stage == 4u)
-        return adsr;
-    if (v->stage == 3u)
-        v->env = 1 << 24;
-    return 32767;
+    (void)t;
+    if ((ev->mode == SM_ONE || ev->mode == SM_REV || ev->mode == SM_SLICE) && !ev->lane && v->stage == 3u)
+        v->stage = 2;
+    return adsr;
 }
 static int sample_done(struct track *t, voice_t *v) { return EV(t, v)->done; }
 static void sample_block(struct track *t)
