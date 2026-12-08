@@ -587,6 +587,7 @@ enum { PD_PITCH = 1, PD_CUT, PD_SHP, PD_AMP, PD_PAN, PD_DIST, PD_CHO, PD_DLY, PD
 enum { LW_SIN, LW_TRI, LW_SAW, LW_SQR, LW_SH, LW_DRIFT };
 #define FX(d, c, dl, r) .fx = {(d) + 1, (c) + 1, (dl) + 1, (r) + 1}
 #define PAT(n) .pat = (n)
+#define TRIM(db2) .xp = (uint8_t)(int8_t)(db2)   /* (JIANT EAR beta27) the sound's own level, half dB (fx.c trk_lvl) */
 #define WORDS(lang, lyr) .xp = (uint8_t)((lang) | (lyr) << 2)
 /* (V10.36) the other engines' xp: BREATHE, the pad drifting by itself: the LFO DRIFT on FILTER (flt 1..63), a little on
  * PITCH too (pit 1), over 16 bars (slow 1) else 4 (ui.c preset_load) */

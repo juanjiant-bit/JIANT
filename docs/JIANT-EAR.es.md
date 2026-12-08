@@ -1268,3 +1268,24 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **GOLPE:** sus slots 1 a 8 ahora son la batería recortada de los stems de Guido1291, la de §0.32. El kit propio que tenía GOLPE se fue para hacerle lugar.
 - **Arreglo:** GOLPE comparte los slots 9, 11, 13 y 16 con OBJETO, pero sus filas en `banks.txt` seguían con la frecuencia y la raíz viejas. Por ejemplo, el piano de KEYS sonaba al doble de velocidad y 28 semitonos fuera de lugar. Ahora `gen_ear_samples.py` da error si un slot compartido no coincide con el original.
 - **Espacio:** la flash de fábrica queda en 179784 B, y la imagen en 583184 B (1.1 KB libres).
+
+### 0.36 Revisión general: ADSR, teclado, niveles, CPU y nombres más grandes (beta27)
+- **El pedido:** «hay que agrandar bastante los nombres de los parámetros, el ADSR en algunos motores no hace nada y aparecen otros decays, el drum kit no está bien organizado en el teclado, tampoco el resto de los engines; chequear el CPU, se traba un poco; hay engines altísimos y otros muy bajitos».
+- **ADSR:**
+  - DRUM-S ignoraba la página ENV entera. Ahora cada golpe pasa por ATK, DEC y SUS. Un golpe no tiene tecla que soltar, así que REL no actúa: el golpe dura lo que dice su propio largo. Con los valores de fábrica (SUS al máximo) suena igual que antes.
+  - El DECAY propio de DRUM-S se llama ahora **LENGTH** (el largo del golpe), para que no haya dos «decay».
+  - SAMPLER en ONE, REV y SLICE ignoraba DEC, SUS y REL. Ahora sigue ATK, DEC y SUS hasta el final del sample. En GATE, LOOP y PING sigue el ADSR completo, como antes.
+  - ENV DEST (FILTER, PITCH, SHAPE) ahora también actúa en SAMPLER.
+- **Teclado:**
+  - DRUM-S había perdido su mapa de teclas al pasar a EAR: las teclas daban notas GM sueltas (toms afinados, campanas), sin orden. Ahora las 16 teclas blancas tocan los 8 sonidos en orden dos veces (F: KICK, SNARE, CLAP, HAT, HAT ABIERTO, TOM, RIM, PERC; y otra vez desde el G del medio). Las negras tocan los mismos 8, como en la grilla. Las octavas del kit (FLAM, REPEAT, RATCHET, las variantes) siguen igual.
+  - SAMPLER (KEYS PITCH) y GRAIN: el C4 toca ahora la octava donde está la raíz del sample. El bajo (raíz F2) baja dos octavas, el piano y el pad grave una, el lead sube una. Antes todo arrancaba en C4 y el bajo sonaba agudo.
+- **Niveles:** se midió cada preset de fábrica en los tres bancos, en dB RMS de una frase. La diferencia era de 21 dB (GRAIN SCAN y SHIMMER muy bajos, SAMPLER RESO y SLOWPAD muy altos). Cada preset lleva ahora un ajuste propio en medios dB (`TRIM`), que se suma al LEVEL de la pista sin tocarlo. Quedan dentro de unos 7 dB, la mayoría en 3.
+- **CPU:**
+  - GRAIN era el motor más pesado, 3 a 5 veces los otros.
+  - La ventana de cada grano ya no divide en cada muestra; usa un paso calculado una vez por grano.
+  - La ganancia y la amplitud se aplican una vez por muestra sobre la suma, no por grano.
+  - Una pista de GRAIN tiene como máximo 16 granos a la vez entre todas sus voces (antes hasta 24); las voces ya soltadas usan como mucho la mitad.
+  - En la computadora, los presets más pesados (SHIMMER, SCATTER, HALO) bajan de ~19 a ~11 µs por bloque, con el mismo nivel.
+- **Nombres:** las etiquetas debajo de las cuatro pelotas usan ahora la letra mediana (antes la chica) cuando entran. ATK, DEC, SUS y REL quedan abreviados para que entren grandes.
+- **Espacio:** la imagen queda en 583432 B (904 B libres).
+

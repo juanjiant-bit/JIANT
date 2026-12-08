@@ -1642,7 +1642,7 @@ static int32_t env_tick(track_t *t, voice_t *v, int32_t hurry)   /* (hurry: rel_
         break;
     case 2:
         v->env += mulq16(sus - v->env, ENV_EXP[clamp(p[P_DEC] + v->henv, 0, 127)]);
-        if (p[P_ELOOP] > 0 && v->gate && v->env - sus < (1 << 18))   /* (JIANT 0.4) LOOP: at the sustain (within
+        if (p[P_ELOOP] > 0 && v->gate && t->engine != ENGI_DRUM && v->env - sus < (1 << 18))   /* (JIANT 0.4) LOOP: at the sustain (within
                                                          * 1/64), held: the attack again from here (an ADSR-shaped LFO) */
             v->stage = 1;
         break;
@@ -1774,7 +1774,7 @@ static uint32_t voice_block(track_t *t, const engine_t *e, voice_t *v, int32_t *
         }
         if (e->amp)                                 /* the engine's own amplitude curve */
             env = e->amp(t, v, env);
-        m.envq15 = e->ownenv ? 0 : env;
+        m.envq15 = e->ownenv && t->engine == ENGI_DRUM ? 0 : env;   /* (beta27: SAMPLER's ENV DEST; DRUM-S's slots TEXTURE's) */
         m.amp1 = e->ownenv ? env : mulq15(env, v->vel * 258);
         if (p[P_LD_AMP])
             m.amp1 = mulq15(m.amp1, 32767 - mulq15((c->lfo + 32768) >> 1, p[P_LD_AMP] * 258));

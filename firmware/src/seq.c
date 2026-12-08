@@ -354,6 +354,16 @@ static int32_t scale_steps(const track_t *t, int32_t n, int32_t d)
     return n;
 }
 
+/* (beta27, the owner: "the engines are not well laid out on the keys") a sampled part's keys where its sample lives: C4
+ * plays the octave of the slot's root (a bass's down two, a lead's up one; SAMPLER KEYS PITCH, GRAIN) */
+static int32_t kb_home(const track_t *t)
+{
+    const smp_t *s;
+    if (t->engine != ENGI_GRAIN && (t->engine != ENGI_SAMPLE || ear_x(t, SAMPLE_X, 0) != SK_PITCH))
+        return 0;
+    s = smp_get((uint32_t)clamp(t->p[P_E0], 0, GR_MST));
+    return s && s->fr ? 12 * (((int32_t)s->root + 66) / 12 - 10) : 0;
+}
 static uint32_t kb_map(const track_t *t, uint32_t k)
 {
     static const int8_t DEGREE[12] = {0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6};
@@ -361,7 +371,7 @@ static uint32_t kb_map(const track_t *t, uint32_t k)
     int32_t n;
     if (e->keys && (n = e->keys(t, k)) >= 0)           /* the engine's own key map (DRUM's GM map, slices) */
         return (uint32_t)n;
-    n = 53 + (int32_t)k;
+    n = 53 + (int32_t)k + kb_home(t);
     if (t->p[P_QUANT] == QN_SNAP || t->p[P_QUANT] == QN_SEQ)   /* SNAP (and SEQ): every key, rounded down */
         return (uint32_t)clamp(scale_snap(t, n + 12 * song.octave), 0, 127);   /* (0.6.81: TRANS as it sounds, voice.c) */
     if (t->p[P_QUANT] == QN_WHITE) {                    /* WHITE: white keys walk the scale, black keys are silent */
@@ -1596,7 +1606,7 @@ static void key_next(uint32_t k, track_t *t)
 {
     uint32_t x = kb_snd[k][kb_on[k]];
     if(drum_track(t)&&drum_ext(t)&&kb_oct[k] && kb_oct[k]>=-2) {
-        uint32_t key=(x+128u-29u)%128u;
+        uint32_t key=k;                               /* (beta27: the key itself, eng_drums.c drums_keys) */
         x=kb_oct[k]==-1?key%27u:kb_oct[k]==-2?drum_fx_note(key):
           kb_oct[k]==1?86u+key%27u:113u+key%12u;
         kb_snd[k][kb_on[k]]=(uint8_t)x;

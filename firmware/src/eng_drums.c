@@ -7,7 +7,7 @@
  * DRUM-X did (kit.c drum_note_lane; the KEY MAP's chromatic octave too). Each hit its own decay (DECAY, 127 the whole
  * sample), TUNE the kit's; a closed hat chokes the open one (CHOKE). Recording a lane: TARGET the slot, the REC page.
  *
- * EDIT 1 KIT    KIT, TUNE, DECAY, TONE          EDIT 2 MORPH  MORPH, BLEND, DRIVE, FEEDBK
+ * EDIT 1 KIT    KIT, TUNE, LENGTH, TONE          EDIT 2 MORPH  MORPH, BLEND, DRIVE, FEEDBK
  * EDIT 3 KIT 2  SPREAD, CHOKE, DESTROY, TARGET  EDIT 4 REC    SRC, BARS, RATE, DO
  * EDIT 5 SHAPE  STRETCH, SHIFT, TRANS, T.SRC   EDIT 6 TEXTURE  CONTRAST, DENSITY, VARIA
  *
@@ -44,19 +44,19 @@ static const param_desc_t DRUMS_X[EAR_NX] = {
 static const int8_t DS_PAN[DV_NLANE] = {0, 4, -18, 26, 34, -30, -22, 40};   /* the kit's places, at SPREAD 100 % */
 
 static const preset_t DRUMS_PRESETS[] = {
-    {.name = "KIT", .e = {0, 0, 127, 0, 0, DB_XFADE, 0, 0}, .env = {0, 64, 127, 64}, FX(0, 0, 4, 16), .mono = TAG(DRUM),
+    {.name = "KIT", TRIM(4), .e = {0, 0, 127, 0, 0, DB_XFADE, 0, 0}, .env = {0, 64, 127, 64}, FX(0, 0, 4, 16), .mono = TAG(DRUM),
      PAT(12)},
-    {.name = "TIGHT", .e = {0, 0, 70, 8, 0, DB_XFADE, 20, 0}, .env = {0, 64, 127, 64}, FX(8, 0, 0, 8), .mono = TAG(DRUM),
+    {.name = "TIGHT", TRIM(3), .e = {0, 0, 70, 8, 0, DB_XFADE, 20, 0}, .env = {0, 64, 127, 64}, FX(8, 0, 0, 8), .mono = TAG(DRUM),
      PAT(14)},
     {.name = "MORPH", .e = {0, 0, 127, 0, 48, DB_XFADE, 0, 0}, .env = {0, 64, 127, 64}, FX(0, 10, 10, 24),
      .mono = TAG(DRUM), PAT(12)},
-    {.name = "RING", .e = {0, 0, 110, 0, 80, DB_RING, 30, 0}, .env = {0, 64, 127, 64}, FX(0, 0, 10, 20),
+    {.name = "RING", TRIM(-2), .e = {0, 0, 110, 0, 80, DB_RING, 30, 0}, .env = {0, 64, 127, 64}, FX(0, 0, 10, 20),
      .mono = TAG(DRUM), PAT(14)},
-    {.name = "VEL", .e = {0, 0, 127, 0, 64, DB_VEL, 0, 0}, .env = {0, 64, 127, 64}, FX(0, 0, 4, 16), .mono = TAG(DRUM),
+    {.name = "VEL", TRIM(-1), .e = {0, 0, 127, 0, 64, DB_VEL, 0, 0}, .env = {0, 64, 127, 64}, FX(0, 0, 4, 16), .mono = TAG(DRUM),
      PAT(12)},
-    {.name = "CRUSH", .e = {0, -3, 100, -10, 0, DB_XFADE, 60, 0}, .env = {0, 64, 127, 64}, FX(20, 0, 0, 10),
+    {.name = "CRUSH", TRIM(-7), .e = {0, -3, 100, -10, 0, DB_XFADE, 60, 0}, .env = {0, 64, 127, 64}, FX(20, 0, 0, 10),
      .mono = TAG(DRUM), PAT(14), MODS(P_LN3, 70)},
-    {.name = "METAL", .e = {0, 0, 127, 0, 0, DB_XFADE, 0, 70}, .env = {0, 64, 127, 64}, FX(0, 0, 20, 30),
+    {.name = "METAL", TRIM(-1), .e = {0, 0, 127, 0, 0, DB_XFADE, 0, 70}, .env = {0, 64, 127, 64}, FX(0, 0, 20, 30),
      .mono = TAG(DRUM), PAT(12)},
 };
 
@@ -283,6 +283,25 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
     if (ev->env < (1 << 13) || ((mo >= 32767 || ev->pos[0] >= ha) && (!mo || ev->pos[1] >= hb)))
         ev->done = 1;
 }
+/* (beta27) the ENV page on every hit: ATK DEC SUS over the hit's own LENGTH (a hit has no key to let go: no REL) */
+static int32_t drums_amp(struct track *t, voice_t *v, int32_t adsr)
+{
+    (void)t;
+    if (v->stage == 3u)
+        v->stage = 2;
+    return adsr;
+}
+/* (beta27, the owner: "the drum kit is not well laid out on the keys") the keys: the 8 lanes in order on the white
+ * keys, twice (F3 KICK SNARE CLAP HAT HAT-OPEN TOM RIM PERC, then again from G4), and on the black keys 1..8 as the
+ * grid has them (the rest again from the first). OCT still the kit's octaves (seq.c key_next: the key's index) */
+static int32_t drums_keys(const struct track *t, uint32_t k)
+{
+    static const uint8_t PL[12] = {0x80, 0x00, 0x81, 0x01, 0x82, 0x83, 0x02, 0x84, 0x03, 0x85, 0x04, 0x86};   /* C..B: bit 7
+                                                         * white, its place in the octave (from C) */
+    uint32_t pc = (k + 5u) % 12u, o = (k + 5u) / 12u, w = PL[pc] >> 7, i = (PL[pc] & 7u) + o * (w ? 7u : 5u) - (w ? 3u : 2u);
+    (void)t;
+    return DRUM_LANE_NOTE[i & 7u];
+}
 static int drums_done(struct track *t, voice_t *v) { return EV(t, v)->done; }
 static void drums_block(struct track *t)
 {
@@ -303,7 +322,7 @@ static const engine_t ENG_DRUM = {
     .edit = {
         {"KIT", F_ENUM, 0, 1, 0, N_DS_KIT},
         {"TUNE", F_SEMI, -24, 24, 0, 0},
-        {"DECAY", F_PCT, 0, 127, 127, 0},
+        {"LENGTH", F_PCT, 0, 127, 127, 0},
         {"TONE", F_BIPCT, -64, 63, 0, 0},
         {"MORPH", F_PCT, 0, 127, 0, 0},
         {"BLEND", F_ENUM, 0, 4, 0, N_DS_BLEND},
@@ -321,6 +340,8 @@ static const engine_t ENG_DRUM = {
     .note_on = drums_note_on,
     .render = drums_render,
     .done = drums_done,
+    .amp = drums_amp,
+    .keys = drums_keys,
     .block = drums_block,
     .post = drums_post,
 };
