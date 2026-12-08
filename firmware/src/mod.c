@@ -670,6 +670,11 @@ static __attribute__((noinline)) void macro_master(void)
     }
     ain_any = (uint8_t)any;
     ain_sw = (uint8_t)sw1;
+#if FELUCCA_SWARM
+    if (!sw1 && swn_on)                                 /* (v1.5.1) SWARM gone (the part another engine, SOURCE, TRACKS):
+                                                         * the notes it held on another track (MODE >Tn) let go */
+        SW_NOTES_OFF();
+#endif
     life_master();                                      /* (V10.7.34) LIFE's block: the beings, who moves whom */
     clip_eff = (int16_t)clamp(song.g[G_CLIP] + off[0], 0, 100);
     pnch_eff = (int16_t)clamp(song.g[G_PUNCH] + off[1], 0, 100);

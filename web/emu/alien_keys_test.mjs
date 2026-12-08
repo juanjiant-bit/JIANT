@@ -66,5 +66,13 @@ shiftKey(K.NEXT); render(300);
 check(`SHIFT + NEXT again: RADIO OFF, the captures kept (${ex.web_al_radio(0)}, caps ${ex.web_al_caps(0)})`, ex.web_al_radio(0) === 0 && (ex.web_al_caps(0) & 1) === 1);
 ex.web_buttons(1 << B.OCTDN); render(120); ex.web_buttons(0); render(200);
 check(`OCT- alone: the octave down (${o0} -> ${ex.web_octave()})`, ex.web_octave() === Math.max(-3, o0 - 1));
+// (v1.5.1, a user: "when I change to another preset from ALIEN it's stuck on notes from ALIEN") the radio playing, a
+// PROGRAM CHANGE into another engine's sound (WAVE's first): nothing of the radio held on it, quiet with no key
+const rms = (ms) => { const n = Math.round(ms * 44.1); let s = 0, c = 0; for (let k = 0; k < n; k += 128) { const m = Math.min(128, n - k); ex.web_render(m); for (const v of new Float32Array(ex.memory.buffer, ex.web_out_l(), m)) { s += v * v; c++; } } return Math.sqrt(s / c); };
+ex.web_test_alien(); render(1500);
+const r0 = rms(500);
+ex.web_midi(0xC0, 0, 0); render(3000);
+const r1 = rms(1000);
+check(`ALIEN -> another engine (PROGRAM CHANGE): quiet (rms ${r0.toFixed(4)} -> ${r1.toFixed(5)})`, r0 > 0.002 && r1 < 0.0005);
 console.log(`alien-keys: ${fails ? fails + " FAILED" : "all ok"}`);
 process.exit(fails ? 1 : 0);

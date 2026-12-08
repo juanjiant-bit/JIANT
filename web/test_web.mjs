@@ -1258,17 +1258,19 @@ const UPGRADE = [0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7];
 
 /* an FM-1 on WebMIDI: identity, then "device asks, host answers" reads of the image */
 class FakeFM1 {
-  constructor(image, { unplugAfter = Infinity } = {}) {
-    this.image = image; this.unplugAfter = unplugAfter; this.served = 0; this.bad = 0;
+  /* (v1.5.1) o.name / o.outName: the ports' names as the computer shows them (Windows: "MIDIIN2 (FM-1)" ..); o.deaf:
+   * identity queries not answered (a device still starting) */
+  constructor(image, { unplugAfter = Infinity, ...o } = {}) {
+    this.image = image; this.unplugAfter = unplugAfter; this.served = 0; this.bad = 0; this.o = o; this.deaf = o.deaf || 0;
     this.access = { inputs: new Map(), outputs: new Map() };
-    this.boot("FM-1_015", "FM-1");
+    this.boot("FM-1_015", o.name || "FM-1", o.outName);
   }
-  boot(identity, name) {
+  boot(identity, name, outName = name) {
     this.identity = identity; this.waiting = null; this.queue = [];
     for (const m of [this.access.inputs, this.access.outputs]) { for (const p of m.values()) p.state = "disconnected"; m.clear(); }
     const id = Math.random().toString(36).slice(2);
     this.input = { id: "i" + id, name, state: "connected", onmidimessage: null, open: async () => {} };
-    this.output = { id: "o" + id, name, state: "connected", open: async () => {}, send: (d) => {
+    this.output = { id: "o" + id, name: outName, state: "connected", open: async () => {}, send: (d) => {
       if (this.output.state !== "connected") throw new Error("InvalidStateError");
       setTimeout(() => this.rx(Array.from(d)), 1);
     } };
@@ -1278,6 +1280,8 @@ class FakeFM1 {
   tx(bytes) { const i = this.input; setTimeout(() => { if (i.state === "connected" && i.onmidimessage) i.onmidimessage({ data: Uint8Array.from(bytes) }); }, 1); }
   rx(d) {
     if (eq(d, HS)) {
+      this.asked = (this.asked || 0) + 1;
+      if (this.deaf > 0) { this.deaf--; return; }
       const t = [...new TextEncoder().encode(this.identity)];
       const body = [0, 0x59, 0x11, 0, 0, 0, ...t, ...new Array(28 - t.length).fill(0)];
       this.tx([0xF0, ...pack7(body), 0xF7]);
@@ -1332,6 +1336,31 @@ async function updater() {
   ok(e && e.code === "lost", "fm1ota.js: unplugged in step 1 -> error code 'lost'");
   const e2 = await new Updater({ inputs: new Map(), outputs: new Map() }).install(image, "FM-1_900").then(() => null, (x) => x);
   ok(e2 && e2.code === "notfound", "fm1ota.js: no device -> error code 'notfound'");
+
+  /* (v1.5.1, a user: "V15 -> BYTE: the installer can't find my FM, already on V15"; JIANT FM's installer finds it) an
+   * official V15 (identity FM-1_015) as computers show it: Windows' in / out names, a name not known here, a late answer */
+  const FAST = { hs: 120, hsTries: 1, findTries: 3, backoff: 20 };
+  for (const [what, o] of [["ports 'MIDIIN2 (FM-1)' / 'MIDIOUT2 (FM-1)'", { name: "MIDIIN2 (FM-1)", outName: "MIDIOUT2 (FM-1)" }],
+                           ["ports 'FM-1' / '2- FM-1'", { name: "FM-1", outName: "2- FM-1" }],
+                           ["port 'FM1'", { name: "FM1" }],
+                           ["a port of another name ('USB Audio Device')", { name: "USB Audio Device" }],
+                           ["no answer to the first two queries (starting)", { deaf: 2 }]]) {
+    const d = new FakeFM1(image, o), up = new Updater(d.access, null, { times: FAST });
+    const dev = await up.find((id) => !/^ota-/i.test(id.model), { tries: up.t.findTries });
+    ok(dev && dev.id.text === "FM-1_015", `fm1ota.js: official V15 found: ${what}`);
+    if (dev) dev.link.close();
+  }
+  {
+    const d = new FakeFM1(image, { name: "MIDIIN2 (FM-1)", outName: "MIDIOUT2 (FM-1)" }), st = [];
+    const got = await new Updater(d.access, null, { times: FAST }).install(image, "FM-1_900", (k) => st.push(k)).catch((x) => x.code);
+    ok(got === "FM-1_900" && d.bad === 0, `fm1ota.js: install over official V15 on Windows' port names (${got})`);
+  }
+  {
+    const d = new FakeFM1(image, { name: "IAC Driver Bus 1" }), up = new Updater(d.access, null, { times: FAST });
+    d.access.inputs.set("x", { id: "x", name: "FM-1", state: "connected", open: async () => {} });
+    const dev = await up.find(() => true);
+    ok(!dev && !d.asked, "fm1ota.js: an FM-1-like port there: other gear not probed");
+  }
 }
 
 await editorMock();

@@ -57,6 +57,16 @@ Si vas a leer un solo capítulo, leé [Guardar y cargar](#14-guardar-y-cargar). 
   OFF vuelve a tu proyecto). Las capturas son estilo + semilla. Las voces de antes de ALIEN (cantante, coros, locutor,
   fórmulas) y ALIEN WRITE se retiraron. **BREAKCORE** rehecho. Ver [ALIEN](#42-alien-la-radio-generativa).
 
+## Qué hay de nuevo en la v1.5.1
+
+- **ALIEN**: al dejar una pista ALIEN (otro motor, otro sonido, un sonido de usuario, un proyecto, NEW PROJECT) ya no
+  queda sonando la nota de su radio en el sonido nuevo (antes no la paraban ni MUTE ni borrar las notas: había que
+  apagar el FM-1). **MUTE** en una pista ALIEN calla su radio y sus capturas.
+- **El instalador** encuentra un FM-1 con el **V15 oficial** como lo hace el de JIANT FM (los nombres de puerto de
+  Windows, un nombre desconocido, una respuesta lenta).
+- **SWARM: MODE >T1 .. >T6** (como en JIANT FM): las notas del enjambre tocan el motor de otra pista. Ver
+  [EXT: AUDIO IN y SWARM](#47-ext-audio-in-y-swarm).
+
 ## Qué hay de nuevo en la v1.5.0
 
 - **El ARP nuevo: armónico y euclidiano**, con un **arpegiador de timbre (MOD)**, en dos páginas: **ARP** (MODE, HITS,
@@ -983,7 +993,7 @@ suenan los relojes del propio FM-1: SWARM nunca queda mudo.
 
 | Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
-| EDIT 1 | SOURCE | PLUCK (0 drone .. golpe en cada anuncio) | FM (los bytes del dispositivo como modulador) | MODE: THRU / KEYS (las teclas lo transportan y lo abren) |
+| EDIT 1 | SOURCE | PLUCK (0 drone .. golpe en cada anuncio) | FM (los bytes del dispositivo como modulador) | MODE: THRU / KEYS (las teclas lo transportan y lo abren) / >T1 .. >T6 |
 | EDIT 2 | IMAGE (cada golpe en el panorama) | DRIFT (cada golpe dobla la altura) | OCTAVE (octavas; pasada la mitad, grados de la escala) | CHAOS (el techo de la modulación cruzada, el fold y el ring) |
 | SWARM | SIDE: FAR / NEAR | RATE (1/1 .. 1/32) | MOVE (pedal, vecinas, arpegio, saltos) | TONE |
 | SWARM 2 | SIDE | NOISE | MOD | NOW (dónde está la mezcla FAR .. NEAR, y quién la da: PROX, AIR o SELF) |
@@ -991,6 +1001,12 @@ suenan los relojes del propio FM-1: SWARM nunca queda mudo.
 FAR y NEAR son dos estados, como las A / B de un sonido: la cercanía los mezcla. Cuantos más dispositivos, más profunda la
 modulación (CHAOS es el techo). Presets: SWARM, SWARM PLUCK, SWARM CHOIR. SWARM y una entrada USB pueden sonar a la vez en
 dos pistas.
+
+(v1.5.1, como en JIANT FM) **MODE >T1 .. >T6**: el enjambre toca el motor de esa pista (por ejemplo una pista MATH) y sus
+propias voces callan. Cada golpe de un dispositivo en la grilla es una nota en esa pista (la de su dirección, con el paseo
+de OCTAVE; en una pista DRUM, un pad), con su nivel como velocidad y el largo de PLUCK (2,5 pasos .. medio paso); la voz
+principal también. Una nota por voz (nueve como mucho, menos si la pista tiene menos voces). Elegir la propia pista de
+SWARM es como THRU. Al volver a THRU / KEYS, o si la pista deja SWARM, las notas se sueltan.
 
 **CPU.** Una pista EXT con la entrada en THRU cuesta ~1 % de un núcleo; SWARM con seis dispositivos ~13 % (nueve voces FM
 por muestra). Sin una pista EXT, nada de esto corre.

@@ -485,6 +485,44 @@ int main(void)
         return 0;
     }
     tests();
+    {   /* (v1.5.1, JIANT FM's MODE >T1 .. >T6) the swarm's notes on another track's engine, its own voices silent; the
+         * mode back to THRU, its own track, or no part playing SWARM: every note it held let go */
+        uint32_t b, held = 0, most = 0, ons = 0, i;
+        double r;
+        sw_fresh(0);
+        host_preset(&trk[0], ENGI_WAVE, 0); trk[0].p[P_MUTE] = 0; trk[0].p[P_REL] = 0;
+        trk[1].p[P_E3] = 2;                              /* >T1 */
+        check("MODE's values 0 .. 7: THRU KEYS >T1 .. >T6 (JIANT FM's)", SW_DESC[3].max == 7 && !strcmp(N_AIN_PLAY[2], ">T1") && !strcmp(N_AIN_PLAY[7], ">T6"));
+        for (b = 0; b < 8000u; b++) {
+            uint32_t g = 0;
+            uint16_t pc[SW_V];
+            for (i = 0; i < SW_V; i++) pc[i] = swn[i].nt ? swn[i].cnt : 0;
+            host_clock += CTL * 24000000u / 44100u;
+            for (i = 0; i < 3u; i++)
+                if (b % (60u + 23u * i) == i * 5u) pkt(i + 1u, 10u + 9u * i, 37u + i % 3u);
+            ain_swarm(CTL);
+            for (i = 0; i < NVOICE; i++) g += trk[0].v[i].active && trk[0].v[i].gate;
+            for (i = 0; i < SW_V; i++) ons += swn[i].nt && swn[i].cnt > pc[i];   /* (a note struck: its length anew) */
+            held = g; most = g > most ? g : most;
+        }
+        run(200, 3, 0, &r, 0);
+        printf("swarm: >T1: %u note starts on T1, at most %u held; its own rms %.0f\n", ons, most, r);
+        check(">T1: the swarm's notes on T1's engine, its own voices silent", ons >= 20u && most >= 1u && most <= SW_V && r < 20.0);
+        trk[1].p[P_E3] = 0; blocks(2);
+        for (held = 0, i = 0; i < NVOICE; i++) held += trk[0].v[i].active && trk[0].v[i].gate;
+        run(2000, 3, 0, &r, 0);
+        check("  MODE back to THRU: T1's notes let go, the swarm its own again", !held && r > 100.0);
+        trk[1].p[P_E3] = 3; run(2000, 3, 0, 0, 0);       /* (>T2: its own track) */
+        for (held = 0, i = 0; i < NVOICE; i++) held += trk[0].v[i].active && trk[0].v[i].gate;
+        run(200, 3, 0, &r, 0);
+        check("  >T2 on T2 itself: its own voices, no notes", !held && r > 100.0);
+        trk[1].p[P_E3] = 2; run(3000, 3, 0, 0, 0);
+        for (held = 0, i = 0; i < NVOICE; i++) held += trk[0].v[i].active && trk[0].v[i].gate;
+        host_preset(&trk[1], ENGI_WAVE, 0); trk[1].engine = ENGI_WAVE;   /* (the part another engine) */
+        macro_master();
+        for (b = 0, i = 0; i < NVOICE; i++) b += trk[0].v[i].active && trk[0].v[i].gate;
+        check("  the part leaves SWARM: the notes it held on T1 let go", held && !ain_sw && !b && !swn_on);
+    }
     {
         double r; int32_t pk; struct timespec a, z; uint32_t k;
         for (k = 0; k < 2u; k++) {
