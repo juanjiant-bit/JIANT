@@ -6,7 +6,9 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
 | Version | Date | Status |
 | --- | --- | --- |
-| **V10.8.96** | 2026-12-07 | **Public** |
+| **V10.8.99** | 2026-12-08 | **Public** |
+| V10.8.97 … V10.8.98 | 2026-12-07 … 12-08 | Beta |
+| **V10.8.96** | 2026-12-07 | **Public** (now classic) |
 | V10.8.83 … V10.8.95 | 2026-12-05 … 12-06 | Beta |
 | **V10.8.82** | 2026-12-04 | **Public** (now classic) |
 | **V10.8.81** | 2026-12-04 | **Public** (now classic) |
@@ -53,12 +55,38 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 | **V10.6z2** | 2026-11-07 | **Public** |
 | **V10.6c** | 2026-11-03 | **Public** (the last public release before this cycle) |
 
-The public firmware is **V10.8.96**; V10.8.96 below sums up everything since V10.8.82. If you are coming from **V10.8.82**, read V10.8.96. If you are coming from **V10.8.76**, read down to V10.8.77. If you are coming from **V10.8.48**, V10.8.72 below sums up everything since. If you are coming from **V10.6c**, read everything down to V10.6c. If you are coming from **V10.6z2**, read down to V10.6z3.
+The public firmware is **V10.8.99**; V10.8.99 below sums up everything since V10.8.96. If you are coming from **V10.8.96**, read V10.8.99. If you are coming from **V10.8.82**, read down to V10.8.96. If you are coming from **V10.8.76**, read down to V10.8.77. If you are coming from **V10.8.48**, V10.8.72 below sums up everything since. If you are coming from **V10.6c**, read everything down to V10.6c. If you are coming from **V10.6z2**, read down to V10.6z3.
 The sections marked **Compatibility notes** are the ones to check before you install.
 
 > **A note on version numbers.** Before V10.6c the versions counted up as V10.1, V10.2 … V10.61. V10.6c started a new
 > scheme: V10.6c, V10.6d … V10.6z, V10.6z2 … V10.6z10, then V10.7, V10.7.1 … V10.7.5. The **V10.6** and **V10.7** of
 > 31 October 2026 are much older builds with the same names; they are covered under "Older versions" at the end.
+
+---
+
+## V10.8.99 — a new euclidean and harmonic ARP, 11 new modes; SCENE removed (2026-12-08)
+
+Public release. It gathers the betas V10.8.97 to V10.8.99 (2026-12-07 … 12-08); V10.8.96 stays in the installer (classic), as does V10.8.82.
+
+**Compatibility notes**
+- **Back up your projects before updating** (a complete backup with the editor or the installer).
+- **SCL › SCENE is gone**, to return redesigned: SCL is KEY → CHORD → HARMONY. A project saved with SCENE on loads and plays without it. The song rows' scenes (ARRANGE KNOB 4, SCENE STORED) are another thing and stay (V10.8.99).
+- The ARP's pages are new, but **old songs sound the same**: a stored ARP keeps its mode, rate, octaves and gate.
+- Going back to V10.8.96 needs nothing special.
+
+**The ARP, euclidean and harmonic** (V10.8.98)
+- The **ARP** page is **MODE, HITS, STEPS, OCT**: the notes play on a euclidean rhythm (HITS of STEPS), OCT 1–4 going **UP**, **DN** or from the **CTR**.
+- The **MOD** page is **RATE, GATE, DEST, AMT**: each hit can move **TIMB, DEC, PAN, CUT, VEL, GATE, RATCH** or **OCT** (and the pairs TD, TP, DP, TDP) by AMT.
+- **OCT+ held**: **ROT** (the rhythm's rotation), **SRC** (what drives the MOD: STEP, NOTE, OCT, ACC, E2, RND), **E2** (a second rhythm) and **SWING**.
+- New harmonic modes: **HARM** (each pass a note higher), **INV** (the inversions up then down), **STACK2** (each note with the one two up).
+- A **double tap on ARP** is **LATCH**.
+- Fixed: INV no longer hangs when notes are let go; the knobs' dots redraw correctly.
+
+**Eight more ARP modes** (V10.8.99)
+- **SPIRAL** from the middle note outward; **SKIP** through the notes by a stride; **MIRROR** up to an octave over the top, then down; **BOUNCE** turning at the ends and on every accent; **STAIR** each cycle a note later; **CHAOS** a chaotic but repeatable walk; **TRIAD** each note's broken triad; **SHUFFL** every note once a cycle, in a new order each cycle.
+
+**The look** (V10.8.97)
+- **Option knobs** (GENE, MENU, SCL, MOD, DRUM, FM6, LOFI…) have a flat colour per state: OFF dark, ON violet, each option its own colour, with black or white text that always reads.
 
 ---
 

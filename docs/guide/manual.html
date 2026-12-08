@@ -110,6 +110,7 @@ footer a{color:var(--mid)}
 <ul><li><a href="#essential">Essential commands</a></li>
 <li><a href="#contents">Contents</a></li>
 <li><a href="#whats-new-in-this-version">What's new in this version</a><ul>
+<li><a href="#new-in-v10899-since-v10896">New in V10.8.99 (since V10.8.96)</a></li>
 <li><a href="#new-in-v10896-since-v10882">New in V10.8.96 (since V10.8.82)</a></li>
 <li><a href="#new-in-v10872-since-v10848">New in V10.8.72 (since V10.8.48)</a></li>
 <li><a href="#new-in-v10848-since-v10821">New in V10.8.48 (since V10.8.21)</a></li>
@@ -253,7 +254,7 @@ footer a{color:var(--mid)}
 </ul>
 </li>
 <li><a href="#14-midi-and-usb">14. MIDI and USB</a><ul>
-<li><a href="#scene-one-key-plays-the-whole-band-v1024">SCENE: one key plays the whole band (V10.24)</a></li>
+<li><a href="#scene-v1024--v10898-removed-in-v10899">SCENE (V10.24 – V10.8.98): removed in V10.8.99</a></li>
 <li><a href="#bluetooth-midi-and-prox-v1013v1020">Bluetooth MIDI and PROX (V10.13–V10.20)</a></li>
 <li><a href="#usb-host-a-keyboard-or-an-audio-interface-straight-in-v1041-experimental">USB HOST: a keyboard or an audio interface straight in (V10.41, experimental)</a></li>
 <li><a href="#midi-learn-0912">MIDI LEARN (0.9.12)</a></li>
@@ -285,15 +286,17 @@ footer a{color:var(--mid)}
 <p class="lead">All of JIANT FM on one page: every button, knob and message named as the device shows it. If you read one chapter, read <a href="#12-saving-and-loading">Saving and loading</a>.</p>
 <div class="bar"><a class="btn go" href="https://juanjiant-bit.github.io/JIANT/studio/">Open JIANT Studio</a><a class="btn" href="manual.es.html">Español</a><a class="btn" href="whats-new-v10.8.21.html">What's new in V10.8.21</a><a class="btn" href="https://juanjiant-bit.github.io/JIANT/manual/">Interactive manual</a><a class="btn" href="manual.html" download>Download</a></div></section>
 <h1 id="jiant-fm--user-manual">JIANT FM — User Manual</h1>
-<p><strong>JIANT FM V10.8.96 · BIO Synthetic System, for the M-VAVE FM-1</strong> (public release; what changed since V10.8.82 is in
+<p><strong>JIANT FM V10.8.99 · BIO Synthetic System, for the M-VAVE FM-1</strong> (public release; what changed since V10.8.96 is in
+<a href="#new-in-v10899-since-v10896">New in V10.8.99</a>, what changed since V10.8.82 in
 <a href="#new-in-v10896-since-v10882">New in V10.8.96</a>; what changed since V10.8.48 is in
 <a href="#new-in-v10872-since-v10848">New in V10.8.72</a>; V10.8.73 adds OTT's extreme zone, DEPTH 85–100, V10.8.74 the
 FX › GATE page and V10.8.75 <a href="#math--algo-user-a-formula-of-your-own-v10875">MATH › ALGO USER</a>, a formula of your own; V10.8.76 tells you when PRESETS reaches steps 17–64;
 V10.8.78 adds MATH's TIME and BYTE MORPH and RAMP as a MOD source, V10.8.79 DRONE CLAY's new keys, V10.8.81 the new
 REVERB ROOM and EQ's bars, V10.8.82 a second code part in flash)</p>
 <blockquote>
-<p><strong>Public V10.8.96</strong> brings everything from the betas V10.8.83 to V10.8.96; what each adds is marked <strong>(V10.8.xx)</strong>
-where it appears. <strong>Back up your projects before updating.</strong> V10.8.82 stays in the installer (classic).</p>
+<p><strong>Public V10.8.99</strong> brings everything from the betas V10.8.97 to V10.8.99 (and V10.8.83 to V10.8.96 before them);
+what each adds is marked <strong>(V10.8.xx)</strong> where it appears. <strong>Back up your projects before updating.</strong> V10.8.96 stays
+in the installer (classic), as does V10.8.82.</p>
 <p><em>Versión en español: <a href="manual.es.html">manual en español</a>.</em></p>
 </blockquote>
 <p>This manual is for musicians who have just installed JIANT FM and want to know how to play it, build songs with it
@@ -364,6 +367,21 @@ public version) or earlier: <a href="#whats-new-in-this-version">What's new in t
 </ul>
 <hr />
 <h2 id="whats-new-in-this-version">What's new in this version</h2>
+<h3 id="new-in-v10899-since-v10896">New in V10.8.99 (since V10.8.96)</h3>
+<p>The public V10.8.99 gathers the betas V10.8.97 to V10.8.99; the installer and the emulator give it.</p>
+<ul>
+<li><strong>V10.8.97</strong>: <strong>option knobs</strong> (GENE, MENU, SCL, MOD, DRUM, FM6, LOFI…) have a flat colour per state: OFF dark, ON
+  violet, each option its own colour, with black or white text that always reads.</li>
+<li><strong>V10.8.98</strong>: a new <strong>euclidean and harmonic ARP</strong>: the ARP page is <strong>MODE, HITS, STEPS, OCT</strong> (1–4, UP, DN or CTR),
+  the MOD page <strong>RATE, GATE, DEST, AMT</strong>, OCT+ held <strong>ROT, SRC, E2, SWING</strong>; modes <strong>HARM, INV, STACK2</strong>; each hit can
+  move TIMB, DEC, PAN, CUT, VEL, GATE, RATCH or OCT; <strong>ARP tapped twice is LATCH</strong>. Old songs sound the same. See
+  <a href="#arp">ARP</a>.</li>
+<li><strong>V10.8.99</strong>: eight more ARP modes, <strong>SPIRAL, SKIP, MIRROR, BOUNCE, STAIR, CHAOS, TRIAD, SHUFFL</strong>; <strong>SCL › SCENE is
+  removed</strong>, to return redesigned (SCL is KEY → CHORD → HARMONY; a project saved with SCENE loads and plays without
+  it).</li>
+</ul>
+<p><strong>Before you update</strong> (compatibility): SCENE is gone; the ARP's pages changed but a stored ARP plays as before; going
+back to V10.8.96 needs nothing special. Details per version: <a href="https://github.com/juanjiant-bit/JIANT/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
 <h3 id="new-in-v10896-since-v10882">New in V10.8.96 (since V10.8.82)</h3>
 <p>The public V10.8.96 gathers the betas V10.8.83 to V10.8.96; the installer and the emulator give it. Each item is
 described in its chapter, marked <strong>(V10.8.xx)</strong>.</p>
@@ -822,7 +840,7 @@ files.</p>
 </tr>
 <tr>
 <td><strong>SCL</strong></td>
-<td>The SCL section (0.9.2: its own, ARP apart): <strong>KEY → CHORD → HARMONY → SCENE</strong>, round.</td>
+<td>The SCL section (0.9.2: its own, ARP apart): <strong>KEY → CHORD → HARMONY</strong>, round (V10.8.99: SCENE removed, to return redesigned).</td>
 <td><strong>SCL</strong> layer: keys set the root.</td>
 </tr>
 <tr>
@@ -1101,7 +1119,7 @@ twice) are gone since V10.8.18; a page with OCT+ gestures says them in its foote
   held, in the MENU or in a dialog.</li>
 <li><strong>OCT+ hints</strong> (V10.8.54): a page with OCT+ gestures says them in its footer, with the OCT+ key, for 1.5 s when you
   arrive and while OCT+ is held: an engine's first EDIT page <strong>HOLD: K4 GAIN</strong>, FILTER <strong>HOLD: K2 KEY TRK</strong>, EUCLID
-  <strong>MUTATE · HOLD: K4 EVERY</strong>, PRESETS <strong>KEEP</strong>, SCENE <strong>DICE</strong>, PUNCH IN <strong>EDITOR</strong>,
+  <strong>MUTATE · HOLD: K4 EVERY</strong>, PRESETS <strong>KEEP</strong>, PUNCH IN <strong>EDITOR</strong>,
   TRACK GEN <strong>MAKE</strong>, ARRANGE <strong>ADD ROW</strong>, TAKE <strong>GO</strong>, SYSTEM <strong>OPEN</strong>, HOME › VISUAL <strong>NEW FIGURE</strong>.</li>
 <li><strong>The count-in</strong> (V10.8.53) is one line of figures, <strong>4 3 2 1</strong>, the beat now lit (with 2 BARS: <strong>BAR 1 OF 2</strong>).</li>
 </ul>
@@ -1263,7 +1281,7 @@ knobs, their pictures and every function are the same, only the way between them
 <ul>
 <li>Each section remembers the page it was left on (EDIT one for the synths and one each for FM6 and DRUM); at power-on
   SEQ opens on STEP, ENV on ENV, LFO on LFO, SAVE on PROJECTS, the others on their first page.</li>
-<li><strong>SCL and ARP are two sections</strong> (until 0.9.1 one lens): SCL is KEY · CHORD · HARMONY · SCENE, ARP is ARP · ARP 2 (one group: an ARP
+<li><strong>SCL and ARP are two sections</strong> (until 0.9.1 one lens): SCL is KEY · CHORD · HARMONY (V10.8.99: SCENE removed), ARP is ARP · ARP 2 (one group: an ARP
   tap inside goes back to ARP).</li>
 <li><strong>The generator is four HOME pages</strong> (GENERATOR 1–4, HOME's last group), no longer a screen of its own: the section buttons work
   there, OCT+ makes the piece, OCT− goes back to ECO. HOME + SELECT still opens it from anywhere.</li>
@@ -1334,8 +1352,8 @@ it was in 0.9.1, with its knobs and its picture (the ones 0.8.5's lenses drew).<
 </tr>
 <tr>
 <td><strong>SCL</strong></td>
-<td><strong>KEY</strong>: KEY — <strong>CHORD</strong>: CHORD — <strong>HARMONY</strong>: HARMONY — <strong>SCENE</strong>: SCENE</td>
-<td>4</td>
+<td><strong>KEY</strong>: KEY — <strong>CHORD</strong>: CHORD — <strong>HARMONY</strong>: HARMONY (V10.8.99: SCENE removed)</td>
+<td>3</td>
 </tr>
 <tr>
 <td><strong>ARP</strong></td>
@@ -1795,13 +1813,6 @@ since 0.6.51: every project opens as it was.</p>
 <td>EVOLVE</td>
 <td>SKIP (NONE, T1–T6)</td>
 </tr>
-<tr>
-<td>SCENE (V10.24)</td>
-<td>LEADER (OFF, KEYS, T1–T6, PRESS)</td>
-<td>TRACK (T1–T6)</td>
-<td>ROLE (KEEP CHORD ARP BASS LEAD; a kit: KEEP, DRUM)</td>
-<td>CHORD (that track's chord; BASS and LEAD: PATTERN; DRUM: STYLE)</td>
-</tr>
 </tbody>
 </table></div>
 <p><strong>EDIT</strong> (per track; which pages appear depends on the engine)</p>
@@ -2119,18 +2130,25 @@ since 0.6.51: every project opens as it was.</p>
 </thead>
 <tbody>
 <tr>
-<td>ARP</td>
+<td>ARP (V10.8.98)</td>
 <td>MODE</td>
-<td>RATE</td>
-<td>OCT</td>
-<td>GATE</td>
+<td>HITS</td>
+<td>STEPS</td>
+<td>OCT (1, 2–4 UP / DN / CTR)</td>
 </tr>
 <tr>
-<td>ARP 2</td>
+<td>MOD (V10.8.98)</td>
+<td>RATE</td>
+<td>GATE</td>
+<td>DEST</td>
+<td>AMT</td>
+</tr>
+<tr>
+<td>OCT+ held</td>
+<td>ROT</td>
+<td>SRC</td>
+<td>E2</td>
 <td>SWING</td>
-<td>PROB</td>
-<td>HOLD</td>
-<td>ORDER</td>
 </tr>
 </tbody>
 </table></div>
@@ -4248,10 +4266,24 @@ keys of every note sounding light up, the chord's whole shape too: a way to see 
 the next step), and the sequencer strums every chord step back the same way, low to high (within half the step's
 gate). STRUM at 0: the steps' chords as before, all at once. A drum track, MONO, LEGATO and UNISON play the root alone. MIDI notes play as they come.</p>
 <h3 id="arp">ARP</h3>
-<p>ARP: MODE, RATE, OCT (1–4), GATE. ARP 2: SWING, PROB, HOLD, ORDER (NOTE / PLAY). Modes: OFF, UP, DN, UPDN, RND, ORD,
+<p>Until V10.8.97: ARP: MODE, RATE, OCT (1–4), GATE. ARP 2: SWING, PROB, HOLD, ORDER (NOTE / PLAY); from V10.8.98 the
+pages below. Modes: OFF, UP, DN, UPDN, RND, ORD,
 REPEAT, DNUP, UP+8, CONV, DIVG, PINKY, THUMB, WALK, CHORD, <strong>TRNS</strong> (the keys and incoming MIDI transpose the track's
 sequence by their distance from C4, without playing notes). <strong>Key latch</strong>: with MODE OFF, <strong>HOLD ON</strong> keeps the notes
 sounding after you let go; the next chord replaces them.</p>
+<p><strong>The euclidean and harmonic ARP</strong> (V10.8.98–V10.8.99). The <strong>ARP</strong> page is <strong>MODE, HITS, STEPS, OCT</strong>: the held notes
+play on a euclidean rhythm, HITS hits spread over STEPS steps, and OCT spreads them over 1–4 octaves going <strong>UP</strong>, <strong>DN</strong>
+or out from the <strong>CTR</strong> ("2 UP", "3 CTR"). The <strong>MOD</strong> page is <strong>RATE, GATE, DEST, AMT</strong>: each hit moves the DEST by AMT
+(−100 … +100): <strong>TIMB</strong>, <strong>DEC</strong>, <strong>PAN</strong>, <strong>CUT</strong>, <strong>VEL</strong>, <strong>GATE</strong>, <strong>RATCH</strong> (repeats in the hit), <strong>OCT</strong>, or the pairs
+<strong>TD</strong>, <strong>TP</strong>, <strong>DP</strong>, <strong>TDP</strong>. With <strong>OCT+ held</strong>: <strong>ROT</strong> turns the rhythm, <strong>SRC</strong> picks what drives the MOD (STEP,
+NOTE, OCT, ACC, E2, RND), <strong>E2</strong> a second rhythm and <strong>SWING</strong>. <strong>ARP tapped twice</strong> is <strong>LATCH</strong> (ARP lit): the notes
+keep playing after you let go, the next chord replaces them. Old songs sound the same: a stored ARP keeps its mode,
+rate, octaves and gate. New modes, after TRNS, over the held notes and their OCT octaves: <strong>HARM</strong> each pass a note
+higher; <strong>INV</strong> the inversions up then down; <strong>STACK2</strong> each note with the one two up; and (V10.8.99) <strong>SPIRAL</strong> from
+the middle note outward, up and down in turn; <strong>SKIP</strong> through the list by a stride (every note once a cycle); <strong>MIRROR</strong>
+up to the first note an octave over the top, then down; <strong>BOUNCE</strong> up and down, turning at the ends and on every accent;
+<strong>STAIR</strong> up, each cycle starting a note later; <strong>CHAOS</strong> a chaotic but repeatable walk (a logistic map); <strong>TRIAD</strong> each
+note's broken triad from the notes held; <strong>SHUFFL</strong> every note once a cycle, in a new order each cycle.</p>
 <p><strong>In time</strong> (V10.8.45). While the transport plays (or counts in), an arpeggio's first step falls on its RATE's grid
 of the transport: a key that comes up to 20 ms after a step starts on it at once, a later one waits for the next step,
 and from there it runs on the sequencer's time, so it stays on the grid. While recording it never starts late (no 20 ms
@@ -6084,56 +6116,10 @@ load number and look at ABOUT's <strong>LAST CRASH</strong>: a photo of that scr
   name, open Audio MIDI Setup &gt; MIDI Studio with the FM-1 unplugged, delete its old entry, and plug it in again. The
   web editor and the installer also accept a device still named "JIANT", "JIANT FM" or "Felucca".</li>
 </ul>
-<h3 id="scene-one-key-plays-the-whole-band-v1024">SCENE: one key plays the whole band (V10.24)</h3>
-<p>SCL › <strong>SCENE</strong> (SCL, then SCL again until SCENE, or SELECT). Each track gets a <strong>role</strong>; with <strong>SCENE ON</strong> every key
-you play reaches all the tracks with a role at once, each in its own way, all from that one note and the key (SCL):</p>
-<div class="tw"><table>
-<thead>
-<tr>
-<th>Role</th>
-<th>What the key plays on that track</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>KEEP</strong></td>
-<td>nothing: the track plays its own sequence (a kit is always KEEP)</td>
-</tr>
-<tr>
-<td><strong>CHORD</strong></td>
-<td>the key's chord of the scale (the track's CHORD type; OFF: a triad); the track's voice becomes POLY</td>
-</tr>
-<tr>
-<td><strong>ARP</strong></td>
-<td>that chord into the track's arp (the arp turns on, UP, if it was off)</td>
-</tr>
-<tr>
-<td><strong>BASS</strong></td>
-<td>the key an octave down</td>
-</tr>
-<tr>
-<td><strong>LEAD</strong></td>
-<td>the key an octave up</td>
-</tr>
-<tr>
-<td><strong>DRUM</strong></td>
-<td>(a kit) the key writes a beat of its own (V10.6j; KNOB 4 STYLE: FOUR, BREAK, HALF, SPARSE, or <strong>GEN</strong>, V10.6r: the kit and beat GENE writes for the last genre, each key BASE, DENSE, BREAK or FILL)</td>
-</tr>
-</tbody>
-</table></div>
-<ul>
-<li><strong>KNOB 1</strong> SCENE OFF / ON, <strong>KNOB 2</strong> the TRACK, <strong>KNOB 3</strong> its ROLE, <strong>KNOB 4</strong> that track's CHORD type; on BASS and
-  LEAD their <strong>PATTERN</strong> over the key's chord (V10.6j; BASS: ROOT PUMP OCTAVE R-5 WALK ROLL BOUNCE ACID; LEAD: HOOK ARC RISE
-  STEPS SPARSE BOUNCE CONVRG RANDOM; V10.6m: <strong>GEN</strong>, a line in the last GENE genre's style), on DRUM its STYLE.</li>
-<li>At power-on SCENE is OFF and every track KEEP (V10.26). <strong>OCT+</strong> on this page <strong>dices</strong> the roles: each role goes to one
-  track at most, so two tracks never play the same thing and never two play chords (it keeps the polyphony); the kit
-  stays KEEP. <strong>OCT−</strong> sets every track KEEP. Turned ON with no role set, SCENE dices one. Giving a track a role another
-  track has (KNOB 3) sends that other track to KEEP. T5 and T6 need <strong>6 TRACKS</strong> (MENU).</li>
-<li><strong>REC</strong> armed and playing: every track with a role records what it played into its own steps (chords into one step,
-  the arp its notes), so one take writes the whole scene; the KEEP tracks are untouched.</li>
-<li>The page shows the six tracks, their roles and the notes the last key made on each.</li>
-<li>SCENE and the roles are the session's: they start OFF at power-on.</li>
-</ul>
+<h3 id="scene-v1024--v10898-removed-in-v10899">SCENE (V10.24 – V10.8.98): removed in V10.8.99</h3>
+<p><strong>SCENE was removed in V10.8.99, to return redesigned.</strong> SCL › SCENE (one key playing every track given a role: KEEP
+CHORD ARP BASS LEAD DRUM, a LEADER, PRESS) is gone, its page with it: SCL is KEY → CHORD → HARMONY. A project saved with
+SCENE on loads and plays without it. The song rows' scenes (ARRANGE KNOB 4, SCENE STORED) are another thing and stay.</p>
 <h3 id="bluetooth-midi-and-prox-v1013v1020">Bluetooth MIDI and PROX (V10.13–V10.20)</h3>
 <ul>
 <li><strong>Connect</strong>: MENU › SYSTEM › <strong>BLUETOOTH</strong> ON (with the music stopped the first time). The row shows <strong>ADV</strong> (waiting) and

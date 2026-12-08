@@ -6,7 +6,9 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
-| **V10.8.96** | 2026-12-07 | **Pública** |
+| **V10.8.99** | 2026-12-08 | **Pública** |
+| V10.8.97 … V10.8.98 | 2026-12-07 … 12-08 | Beta |
+| **V10.8.96** | 2026-12-07 | **Pública** (ahora clásica) |
 | V10.8.83 … V10.8.95 | 2026-12-05 … 12-06 | Beta |
 | **V10.8.82** | 2026-12-04 | **Pública** (ahora clásica) |
 | **V10.8.81** | 2026-12-04 | **Pública** (ahora clásica) |
@@ -53,13 +55,39 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 | **V10.6z2** | 2026-11-07 | **Pública** |
 | **V10.6c** | 2026-11-03 | **Pública** (la última pública antes de este ciclo) |
 
-El firmware público es la **V10.8.96**; la V10.8.96 de abajo resume todo lo nuevo desde la V10.8.82. Si venís de la **V10.8.82**, leé la V10.8.96. Si venís de la **V10.8.76**, leé hasta la V10.8.77. Si venís de la **V10.8.48**, la V10.8.72 de abajo resume todo lo nuevo. Si venís de la **V10.6c**, leé todo hasta la V10.6c. Si venís de la **V10.6z2**, leé hasta la V10.6z3.
+El firmware público es la **V10.8.99**; la V10.8.99 de abajo resume todo lo nuevo desde la V10.8.96. Si venís de la **V10.8.96**, leé la V10.8.99. Si venís de la **V10.8.82**, leé hasta la V10.8.96. Si venís de la **V10.8.76**, leé hasta la V10.8.77. Si venís de la **V10.8.48**, la V10.8.72 de abajo resume todo lo nuevo. Si venís de la **V10.6c**, leé todo hasta la V10.6c. Si venís de la **V10.6z2**, leé hasta la V10.6z3.
 Antes de instalar, revisá los apartados **Compatibilidad**.
 
 > **Sobre los números de versión.** Antes de la V10.6c las versiones iban V10.1, V10.2 … V10.61. Con la V10.6c arrancó
 > otra numeración: V10.6c, V10.6d … V10.6z, V10.6z2 … V10.6z10, después V10.7, V10.7.1 … V10.7.5. La **V10.6** y la
 > **V10.7** del 31 de octubre de 2026 son versiones mucho más viejas con el mismo nombre. Están en "Versiones anteriores",
 > al final.
+
+---
+
+## V10.8.99 — Un ARP nuevo, euclídeo y armónico, 11 modos nuevos; SCENE quitado (2026-12-08)
+
+Versión pública. Junta las betas V10.8.97 a V10.8.99 (2026-12-07 … 12-08); la V10.8.96 sigue en el instalador (clásicas), igual que la V10.8.82.
+
+**Notas de compatibilidad**
+- **Hacé un respaldo de tus proyectos antes de actualizar** (un respaldo completo con el editor o el instalador).
+- **SCL › SCENE ya no está**, vuelve rediseñada: SCL es KEY → CHORD → HARMONY. Un proyecto guardado con SCENE prendida carga y suena sin ella. Las escenas de las filas de la canción (KNOB 4 de ARRANGE, SCENE STORED) son otra cosa y siguen (V10.8.99).
+- Las páginas del ARP son nuevas, pero **los temas viejos suenan igual**: un ARP guardado conserva su modo, velocidad, octavas y gate.
+- Volver a la V10.8.96 no necesita nada especial.
+
+**El ARP, euclídeo y armónico** (V10.8.98)
+- La página **ARP** es **MODE, HITS, STEPS, OCT**: las notas suenan sobre un ritmo euclídeo (HITS de STEPS), OCT 1–4 hacia **UP**, **DN** o desde el **CTR**.
+- La página **MOD** es **RATE, GATE, DEST, AMT**: cada golpe puede mover **TIMB, DEC, PAN, CUT, VEL, GATE, RATCH** u **OCT** (y los pares TD, TP, DP, TDP) según AMT.
+- **Con OCT+ apretado**: **ROT** (la rotación del ritmo), **SRC** (qué maneja la MOD: STEP, NOTE, OCT, ACC, E2, RND), **E2** (un segundo ritmo) y **SWING**.
+- Modos armónicos nuevos: **HARM** (cada pasada una nota más arriba), **INV** (las inversiones subiendo y bajando), **STACK2** (cada nota con la que está dos más arriba).
+- Un **doble toque en ARP** es **LATCH**.
+- Arreglado: INV ya no se cuelga al soltar notas; los puntitos de las perillas se redibujan bien.
+
+**Ocho modos más de ARP** (V10.8.99)
+- **SPIRAL** desde la nota del medio hacia afuera; **SKIP** recorre las notas salteando; **MIRROR** sube hasta una octava arriba de la más alta y baja; **BOUNCE** rebota en las puntas y en cada acento; **STAIR** cada ciclo empieza una nota después; **CHAOS** un camino caótico pero repetible; **TRIAD** la tríada quebrada de cada nota; **SHUFFL** cada nota una vez por ciclo, en otro orden cada ciclo.
+
+**La estética** (V10.8.97)
+- Las **perillas de opciones** (GENE, MENU, SCL, MOD, DRUM, FM6, LOFI…) tienen un color plano por estado: OFF oscuro, ON violeta, cada opción su color, con texto blanco o negro que siempre se lee.
 
 ---
 

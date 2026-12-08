@@ -1,15 +1,16 @@
 # JIANT FM — Manual de usuario
 
-**JIANT FM V10.8.96 · BIO Synthetic System, para el M-VAVE FM-1** (versión pública; lo que cambió desde la V10.8.82
-está en [Lo nuevo en V10.8.96](#lo-nuevo-en-v10896-desde-v10882); lo que cambió desde la V10.8.48 está en
+**JIANT FM V10.8.99 · BIO Synthetic System, para el M-VAVE FM-1** (versión pública; lo que cambió desde la V10.8.96
+está en [Lo nuevo en V10.8.99](#lo-nuevo-en-v10899-desde-v10896), lo que cambió desde la V10.8.82 en
+[Lo nuevo en V10.8.96](#lo-nuevo-en-v10896-desde-v10882); lo que cambió desde la V10.8.48 está en
 [Lo nuevo en V10.8.72](#lo-nuevo-en-v10872-desde-v10848); la V10.8.73 suma la zona extrema del OTT, DEPTH 85–100, la
 V10.8.74 la página FX › GATE y la V10.8.75 [MATH › ALGO USER](#math--algo-user-una-fórmula-propia-v10875), una fórmula propia; la V10.8.76 avisa cómo PRESETS llega a los pasos 17–64;
 la V10.8.78 suma TIME y MORPH en MATH BYTE y el RAMP como fuente de MOD, la V10.8.79 las teclas nuevas de DRONE CLAY, la
 V10.8.81 el REVERB ROOM nuevo y las barras del EQ, la V10.8.82 una segunda parte de código en la flash)
 
-> **La V10.8.96 pública** trae todo lo de las betas V10.8.83 a V10.8.96; lo que suma cada una está marcado
-> **(V10.8.xx)** donde aparece. **Hacé un respaldo de tus proyectos antes de actualizar.** La V10.8.82 sigue en el
-> instalador (clásicas).
+> **La V10.8.99 pública** trae todo lo de las betas V10.8.97 a V10.8.99 (y antes, V10.8.83 a V10.8.96); lo que suma
+> cada una está marcado **(V10.8.xx)** donde aparece. **Hacé un respaldo de tus proyectos antes de actualizar.** La
+> V10.8.96 sigue en el instalador (clásicas), igual que la V10.8.82.
 
 > *English version: [MANUAL.md](MANUAL.md).*
 
@@ -46,6 +47,22 @@ versión pública) o de antes: [Qué hay de nuevo en esta versión](#qué-hay-de
 ---
 
 ## Qué hay de nuevo en esta versión
+
+### Lo nuevo en V10.8.99 (desde V10.8.96)
+
+La V10.8.99 pública junta las betas V10.8.97 a V10.8.99; la dan el instalador y el emulador.
+
+- **V10.8.97**: las **perillas de opciones** (GENE, MENU, SCL, MOD, DRUM, FM6, LOFI…) tienen un color plano por estado:
+  OFF oscuro, ON violeta, cada opción su color, con texto blanco o negro que siempre se lee.
+- **V10.8.98**: un **ARP nuevo, euclídeo y armónico**: la página ARP es **MODE, HITS, STEPS, OCT** (1–4, UP, DN o CTR),
+  la página MOD **RATE, GATE, DEST, AMT**, con OCT+ apretado **ROT, SRC, E2, SWING**; modos **HARM, INV, STACK2**; cada
+  golpe puede mover TIMB, DEC, PAN, CUT, VEL, GATE, RATCH u OCT; **ARP tocado dos veces es LATCH**. Los temas viejos
+  suenan igual. Ver [ARP](#arp).
+- **V10.8.99**: ocho modos más de ARP, **SPIRAL, SKIP, MIRROR, BOUNCE, STAIR, CHAOS, TRIAD, SHUFFL**; **SCL › SCENE ya no
+  está**, vuelve rediseñada (SCL es KEY → CHORD → HARMONY; un proyecto guardado con SCENE carga y suena sin ella).
+
+**Antes de actualizar** (compatibilidad): SCENE ya no está; las páginas del ARP cambiaron, pero un ARP guardado suena
+como antes; volver a la V10.8.96 no necesita nada especial. El detalle versión por versión: [CHANGELOG](../CHANGELOG.es.md).
 
 ### Lo nuevo en V10.8.96 (desde V10.8.82)
 
@@ -521,7 +538,7 @@ Los nombres de abajo son los que usa el firmware (la pantalla HARDWARE CALIBRATI
 | **ENV** | La sección ENV: desde otro lado, la última página mostrada (al encender, ENV); adentro recorre sus páginas: **ENV → ENV DEST → ENV 2** (V10.8.35; TRACKS se fue en V10.8.16 y STAGE en V10.8.35). | (sin capa) |
 | **LFO** | La sección LFO: desde otro lado, la última página mostrada (al encender, LFO); adentro **MODULATION → LFO → MOD SEQUENCE**, en ronda. | (sin capa desde V10.7.66: las macros son las perillas de la capa FX) |
 | **FX** | La sección FX: desde otro lado, la última página mostrada; adentro, el módulo siguiente: **TRACK → BUSES → DELAY → REVERB → CHORUS → SLICER → PUNCH IN → MASTER** (PUNCH IN · MACROS; MASTER · TAPE · EQ), en ronda. | Capa de **FX punch-in**. |
-| **SCL** | La sección SCL (0.9.2: propia, separada de ARP): **KEY → CHORD → HARMONY → SCENE**, en ronda. | Capa **SCL**: las teclas fijan la tónica. |
+| **SCL** | La sección SCL (0.9.2: propia, separada de ARP): **KEY → CHORD → HARMONY**, en ronda (V10.8.99: SCENE quitado, vuelve rediseñado). | Capa **SCL**: las teclas fijan la tónica. |
 | **EDIT** | La sección EDIT: desde otro lado, la última página mostrada (una memoria para los sintes y una para FM6 y otra para DRUM); adentro el grupo siguiente: **SOUND → TONE → FOCUS → PLAY** (FM6: SOUND → TONE → OPERATOR → PLAY; DRUM: KIT → SOUND → TONE). Siempre EDIT (0.9.2: borrar un paso es SEQ + G5, renombrar SAVE + C5). Un paso mantenido + EDIT sigue borrando los locks de ese paso. | Capa **EDIT**: INIT, RECALL, mutes de los sonidos de DRUM-X, SELECT los dados de sonido. Mantenido + KNOB 1–4: **MOMENTARY** (la página de abajo, vuelve al soltar). |
 | **GLO** | La sección GLO: desde otro lado, la última página mostrada; adentro **MIXER → SETUP**, en ronda (al prender MIXER; SETUP: GLOBAL · SYSTEM · KEY SPLIT · KEY SPLIT 2; V10.8.38: en MIXER un toque de OCT+ pasa el KNOB 4 de BPM a DJ FILT y vuelta; la V10.8.85 agrega **PADS** antes de MIXER y la V10.8.89 **ENV** después de SETUP: MIXER → SETUP → ENV → PADS). | Capa **GLO**: mutes, solos, niveles, tap tempo, UNDO. |
 | **SAVE** | La sección SAVE: desde otro lado, la última página mostrada, y USER o PART SLOTS llegan con su **SAVE ya elegido** (SAVE, OCT+, OCT+ como antes); adentro **TOOLS → PROJECT → SOUND**, en ronda (al prender PROJECTS; las páginas del tema son de HOME desde V10.7.63). | Capa **SAVE**: tocar/guardar secciones en vivo; C5 NAME. |
@@ -701,7 +718,7 @@ muestra sola.
   cortas. No pasa con un paso mantenido, en el MENU ni en un diálogo.
 - **Ayudas de OCT+** (V10.8.54): una página con gestos de OCT+ los dice en su pie, con la tecla OCT+, durante 1,5 s al
   llegar y mientras mantenés OCT+: la primera página de EDIT de un motor **HOLD: K4 GAIN**, FILTER **HOLD: K2 KEY TRK**,
-  EUCLID **MUTATE · HOLD: K4 EVERY**, PRESETS **KEEP**, SCENE **DICE**, PUNCH IN **EDITOR**, TRACK GEN **MAKE**, ARRANGE **ADD ROW**, TAKE **GO**, SYSTEM **OPEN**, HOME › VISUAL **NEW FIGURE**.
+  EUCLID **MUTATE · HOLD: K4 EVERY**, PRESETS **KEEP**, PUNCH IN **EDITOR**, TRACK GEN **MAKE**, ARRANGE **ADD ROW**, TAKE **GO**, SYSTEM **OPEN**, HOME › VISUAL **NEW FIGURE**.
 - **La cuenta previa** (V10.8.53) es una línea de números, **4 3 2 1**, con el tiempo actual encendido (con 2 BARS:
   **BAR 1 OF 2**).
 
@@ -820,7 +837,7 @@ páginas, sus perillas, sus dibujos y todas las funciones son las mismas, solo c
 
 - Cada sección recuerda la página donde la dejaste (EDIT una para los sintes y una para FM6 y otra para DRUM); al
   encender SEQ abre en STEP, ENV en ENV, LFO en LFO, SAVE en PROJECTS, las demás en su primera página.
-- **SCL y ARP son dos secciones** (hasta la 0.9.1 una lente): SCL es KEY · CHORD · HARMONY · SCENE, ARP es ARP · ARP 2 (un grupo: un
+- **SCL y ARP son dos secciones** (hasta la 0.9.1 una lente): SCL es KEY · CHORD · HARMONY (V10.8.99: SCENE quitado), ARP es ARP · ARP 2 (un grupo: un
   toque de ARP adentro vuelve a ARP).
 - **El generador son cuatro páginas de HOME** (GENERATOR 1–4, el último grupo de HOME), ya no una pantalla aparte: los botones de
   sección funcionan ahí, OCT+ arma la pieza, OCT− vuelve a ECO. HOME + SELECT lo sigue abriendo desde cualquier lado.
@@ -850,7 +867,7 @@ la misma de la 0.9.1, con sus perillas y su dibujo (los que dibujaban las lentes
 | **GLO** | **MIXER**: MIXER · SENDS — **SETUP**: GLOBAL · SYSTEM · KEY SPLIT · KEY SPLIT 2 — (V10.8.89) **ENV**: GLOBAL ENVELOPE — (V10.8.85) **PADS**: PADS | 8 |
 | **ENV** | (V10.8.35) **ENV**: ENV · ENV DEST · ENV 2 | 3 |
 | **LFO** | **MODULATION**: MOD — **LFO**: LFO · LFO 2 · LFO DEST — **MOD SEQUENCE**: MOD SEQ · MOD SEQ 2 | 6 |
-| **SCL** | **KEY**: KEY — **CHORD**: CHORD — **HARMONY**: HARMONY — **SCENE**: SCENE | 4 |
+| **SCL** | **KEY**: KEY — **CHORD**: CHORD — **HARMONY**: HARMONY (V10.8.99: SCENE quitado) | 3 |
 | **ARP** | **ARP**: ARP · ARP 2 | 2 |
 | **SAVE** | **TOOLS**: TOOLS — **PROJECT**: PART SLOTS · PROJECTS — **SOUND**: USER · PRESETS | 5 |
 
@@ -1000,7 +1017,6 @@ PHASE −1, como desde 0.6.51: todo proyecto abre como estaba.
 | KEY | ROOT | SCALE | QUANT | ALL TRK (0.7.6; antes TRANS, y SCL 2 tenía solo ALL TR) |
 | CHORD (0.6.81) | CHORD | VOICING | STRUM | TRANS (V10.8.38: ±24 semitonos) |
 | HARMONY (V10.7.66) | PROG | LENGTH | EVOLVE | SKIP (NONE, T1–T6) |
-| SCENE (V10.24) | LEADER (OFF, KEYS, T1–T6, PRESS) | TRACK (T1–T6) | ROLE (KEEP CHORD ARP BASS LEAD; un kit: KEEP, DRUM) | CHORD (el acorde de esa pista; BASS y LEAD: PATTERN; DRUM: STYLE) |
 
 **EDIT** (por pista; qué páginas aparecen depende del motor)
 
@@ -1059,8 +1075,9 @@ PHASE −1, como desde 0.6.51: todo proyecto abre como estaba.
 
 | Página | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
-| ARP | MODE | RATE | OCT | GATE |
-| ARP 2 | SWING | PROB | HOLD | ORDER |
+| ARP (V10.8.98) | MODE | HITS | STEPS | OCT (1, 2–4 UP / DN / CTR) |
+| MOD (V10.8.98) | RATE | GATE | DEST | AMT |
+| OCT+ apretado | ROT | SRC | E2 | SWING |
 
 **SEQ** (por pista)
 
@@ -2441,10 +2458,27 @@ suenan tal cual llegan.
 
 ### ARP
 
-ARP: MODE, RATE, OCT (1–4), GATE. ARP 2: SWING, PROB, HOLD, ORDER (NOTE / PLAY). Modos: OFF, UP, DN, UPDN, RND, ORD,
+Hasta la V10.8.97: ARP: MODE, RATE, OCT (1–4), GATE. ARP 2: SWING, PROB, HOLD, ORDER (NOTE / PLAY); desde la V10.8.98
+las páginas de abajo. Modos: OFF, UP, DN, UPDN, RND, ORD,
 REPEAT, DNUP, UP+8, CONV, DIVG, PINKY, THUMB, WALK, CHORD, **TRNS** (las teclas y el MIDI entrante transponen la
 secuencia de la pista según su distancia a C4, sin tocar notas). **Latch de teclas**: con MODE OFF, **HOLD ON** deja
 las notas sonando después de soltarlas; el acorde siguiente las reemplaza.
+
+**El ARP euclídeo y armónico** (V10.8.98–V10.8.99). La página **ARP** es **MODE, HITS, STEPS, OCT**: las notas
+apretadas suenan sobre un ritmo euclídeo, HITS golpes repartidos en STEPS pasos, y OCT las abre en 1–4 octavas hacia
+**UP**, **DN** o desde el **CTR** ("2 UP", "3 CTR"). La página **MOD** es **RATE, GATE, DEST, AMT**: cada golpe mueve el
+DEST según AMT (−100 … +100): **TIMB**, **DEC**, **PAN**, **CUT**, **VEL**, **GATE**, **RATCH** (repeticiones dentro del
+golpe), **OCT**, o los pares **TD**, **TP**, **DP**, **TDP**. Con **OCT+ apretado**: **ROT** gira el ritmo, **SRC** elige qué
+maneja la MOD (STEP, NOTE, OCT, ACC, E2, RND), **E2** un segundo ritmo y **SWING**. **ARP tocado dos veces** es **LATCH**
+(ARP encendido): las notas siguen sonando después de soltarlas y el acorde siguiente las reemplaza. Los temas viejos
+suenan igual: un ARP guardado conserva su modo, velocidad, octavas y gate. Modos nuevos, después de TRNS, sobre las
+notas apretadas y sus octavas de OCT: **HARM** cada pasada una nota más arriba; **INV** las inversiones subiendo y
+bajando; **STACK2** cada nota con la que está dos más arriba; y (V10.8.99) **SPIRAL** desde la nota del medio hacia
+afuera, arriba y abajo por turnos; **SKIP** recorre la lista salteando (cada nota una vez por ciclo); **MIRROR** sube
+hasta la primera nota una octava arriba de la más alta y baja; **BOUNCE** sube y baja, dando la vuelta en las puntas y
+en cada acento; **STAIR** sube, cada ciclo empezando una nota después; **CHAOS** un camino caótico pero repetible (un
+mapa logístico); **TRIAD** la tríada quebrada de cada nota con las notas apretadas; **SHUFFL** cada nota una vez por
+ciclo, en otro orden cada ciclo.
 
 **A tiempo** (V10.8.45). Mientras suena el transporte (o la cuenta previa), el primer paso de un arpegio cae en la
 grilla de su RATE en el transporte: una tecla que llega hasta 20 ms después de un paso arranca en ese paso de una, una
@@ -3899,32 +3933,12 @@ carga del encabezado y el **LAST CRASH** de ABOUT: una foto de esa pantalla ayud
   entrada vieja y volvé a enchufarlo. El editor web y el instalador aceptan también un equipo que todavía se llame
   "JIANT FM" o "Felucca".
 
-### SCENE: una tecla toca toda la banda (V10.24)
+### SCENE (V10.24 – V10.8.98): quitado en la V10.8.99
 
-SCL › **SCENE** (SCL, y SCL de nuevo hasta SCENE, o SELECT). Cada pista tiene un **rol**; con **SCENE ON** cada tecla
-que tocás llega a la vez a todas las pistas con rol, cada una a su manera, todo desde esa nota y la tonalidad (SCL):
-
-| Rol | Qué toca la tecla en esa pista |
-| --- | --- |
-| **KEEP** | nada: la pista sigue con su propia secuencia (un kit es siempre KEEP) |
-| **CHORD** | el acorde de la tecla en la escala (el tipo de CHORD de la pista; OFF: una tríada); la voz pasa a POLY |
-| **ARP** | ese acorde en el arpegiador de la pista (se prende, UP, si estaba apagado) |
-| **BASS** | la tecla una octava abajo |
-| **LEAD** | la tecla una octava arriba |
-| **DRUM** | (un kit) la tecla escribe un ritmo propio (V10.6j; KNOB 4 STYLE: FOUR, BREAK, HALF, SPARSE, o **GEN**, V10.6r: el kit y el ritmo que GENE escribe para el último género, cada tecla BASE, DENSE, BREAK o FILL) |
-
-- **KNOB 1** SCENE OFF / ON, **KNOB 2** la pista (TRACK), **KNOB 3** su ROLE, **KNOB 4** el tipo de CHORD de esa pista;
-  en BASS y LEAD su **PATTERN** sobre el acorde de la tecla (V10.6j; BASS: ROOT PUMP OCTAVE R-5 WALK ROLL BOUNCE ACID;
-  LEAD: HOOK ARC RISE STEPS SPARSE BOUNCE CONVRG RANDOM; V10.6m: **GEN**, una línea al estilo del último género de
-  GENE), en DRUM su STYLE.
-- Al encender SCENE está en OFF y todas las pistas en KEEP (V10.26). **OCT+** en esta página **tira el dado** de los roles:
-  cada rol va a una sola pista, así nunca hay dos pistas haciendo lo mismo ni dos tocando acordes (cuida la polifonía);
-  el kit queda en KEEP. **OCT−** pone todas en KEEP. Si lo prendés sin roles, SCENE tira el dado solo. Darle a una pista
-  (KNOB 3) un rol que ya tiene otra pasa esa otra a KEEP. T5 y T6 necesitan **6 TRACKS** (MENU).
-- Con **REC** armado y sonando: cada pista con rol graba lo que tocó en sus propios pasos (los acordes en un paso, el
-  arpegio sus notas), así una toma escribe toda la escena; las pistas en KEEP no se tocan.
-- La página muestra las seis pistas, sus roles y las notas que hizo la última tecla en cada una.
-- SCENE y los roles son de la sesión: al encender arrancan en OFF.
+**SCENE se quitó en la V10.8.99, para volver rediseñado.** SCL › SCENE (una tecla tocando todas las pistas con un rol:
+KEEP CHORD ARP BASS LEAD DRUM, un LEADER, PRESS) ya no está, ni su página: SCL es KEY → CHORD → HARMONY. Un proyecto
+guardado con SCENE prendido carga y suena sin él. Las escenas de las filas de la canción (KNOB 4 de ARRANGE, SCENE
+STORED) son otra cosa y siguen.
 
 ### MIDI por Bluetooth y PROX (V10.13–V10.20)
 

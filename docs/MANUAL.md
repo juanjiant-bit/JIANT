@@ -1,14 +1,16 @@
 # JIANT FM — User Manual
 
-**JIANT FM V10.8.96 · BIO Synthetic System, for the M-VAVE FM-1** (public release; what changed since V10.8.82 is in
+**JIANT FM V10.8.99 · BIO Synthetic System, for the M-VAVE FM-1** (public release; what changed since V10.8.96 is in
+[New in V10.8.99](#new-in-v10899-since-v10896), what changed since V10.8.82 in
 [New in V10.8.96](#new-in-v10896-since-v10882); what changed since V10.8.48 is in
 [New in V10.8.72](#new-in-v10872-since-v10848); V10.8.73 adds OTT's extreme zone, DEPTH 85–100, V10.8.74 the
 FX › GATE page and V10.8.75 [MATH › ALGO USER](#math--algo-user-a-formula-of-your-own-v10875), a formula of your own; V10.8.76 tells you when PRESETS reaches steps 17–64;
 V10.8.78 adds MATH's TIME and BYTE MORPH and RAMP as a MOD source, V10.8.79 DRONE CLAY's new keys, V10.8.81 the new
 REVERB ROOM and EQ's bars, V10.8.82 a second code part in flash)
 
-> **Public V10.8.96** brings everything from the betas V10.8.83 to V10.8.96; what each adds is marked **(V10.8.xx)**
-> where it appears. **Back up your projects before updating.** V10.8.82 stays in the installer (classic).
+> **Public V10.8.99** brings everything from the betas V10.8.97 to V10.8.99 (and V10.8.83 to V10.8.96 before them);
+> what each adds is marked **(V10.8.xx)** where it appears. **Back up your projects before updating.** V10.8.96 stays
+> in the installer (classic), as does V10.8.82.
 
 > *Versión en español: [MANUAL.es.md](MANUAL.es.md).*
 
@@ -45,6 +47,23 @@ public version) or earlier: [What's new in this version](#whats-new-in-this-vers
 ---
 
 ## What's new in this version
+
+### New in V10.8.99 (since V10.8.96)
+
+The public V10.8.99 gathers the betas V10.8.97 to V10.8.99; the installer and the emulator give it.
+
+- **V10.8.97**: **option knobs** (GENE, MENU, SCL, MOD, DRUM, FM6, LOFI…) have a flat colour per state: OFF dark, ON
+  violet, each option its own colour, with black or white text that always reads.
+- **V10.8.98**: a new **euclidean and harmonic ARP**: the ARP page is **MODE, HITS, STEPS, OCT** (1–4, UP, DN or CTR),
+  the MOD page **RATE, GATE, DEST, AMT**, OCT+ held **ROT, SRC, E2, SWING**; modes **HARM, INV, STACK2**; each hit can
+  move TIMB, DEC, PAN, CUT, VEL, GATE, RATCH or OCT; **ARP tapped twice is LATCH**. Old songs sound the same. See
+  [ARP](#arp).
+- **V10.8.99**: eight more ARP modes, **SPIRAL, SKIP, MIRROR, BOUNCE, STAIR, CHAOS, TRIAD, SHUFFL**; **SCL › SCENE is
+  removed**, to return redesigned (SCL is KEY → CHORD → HARMONY; a project saved with SCENE loads and plays without
+  it).
+
+**Before you update** (compatibility): SCENE is gone; the ARP's pages changed but a stored ARP plays as before; going
+back to V10.8.96 needs nothing special. Details per version: [CHANGELOG](../CHANGELOG.md).
 
 ### New in V10.8.96 (since V10.8.82)
 
@@ -493,7 +512,7 @@ The names below are the ones the firmware uses (the HARDWARE CALIBRATION screen 
 | **ENV** | The ENV section: from elsewhere the page last shown (at power-on ENV); inside it walks its pages: **ENV → ENV DEST → ENV 2** (V10.8.35; TRACKS went in V10.8.16, STAGE in V10.8.35). | (no layer) |
 | **LFO** | The LFO section: from elsewhere the page last shown (at power-on LFO); inside **MODULATION → LFO → MOD SEQUENCE**, round. | (no layer since V10.7.66: the macros are the FX layer's knobs) |
 | **FX** | The FX section: from elsewhere the page last shown; inside, the next module: **TRACK → BUSES → DELAY → REVERB → CHORUS → SLICER → PUNCH IN → MASTER** (PUNCH IN · MACROS; MASTER · TAPE · EQ), round. | **Punch-in FX** layer. |
-| **SCL** | The SCL section (0.9.2: its own, ARP apart): **KEY → CHORD → HARMONY → SCENE**, round. | **SCL** layer: keys set the root. |
+| **SCL** | The SCL section (0.9.2: its own, ARP apart): **KEY → CHORD → HARMONY**, round (V10.8.99: SCENE removed, to return redesigned). | **SCL** layer: keys set the root. |
 | **EDIT** | The EDIT section: from elsewhere the page last shown (one memory for the synths, one each for FM6 and DRUM); inside the next group: **SOUND → TONE → FOCUS → PLAY** (FM6: SOUND → TONE → OPERATOR → PLAY; DRUM: KIT → SOUND → TONE). Always EDIT (0.9.2: clearing a step is SEQ + G5, renaming SAVE + C5). A step held + EDIT still clears that step's locks. | **EDIT** layer: INIT, RECALL, DRUM-X sound mutes, SELECT the sound dice. Held + KNOB 1–4: **MOMENTARY** (the page under, put back when let go). |
 | **GLO** | The GLO section: from elsewhere the page last shown; inside **MIXER → SETUP**, round (at power-on MIXER; SETUP: GLOBAL · SYSTEM · KEY SPLIT · KEY SPLIT 2; V10.8.38: on MIXER a tap of OCT+ turns KNOB 4 between BPM and DJ FILT; V10.8.85 adds **PADS** before MIXER, V10.8.89 **ENV** after SETUP: MIXER → SETUP → ENV → PADS). | **GLO** layer: mutes, solos, levels, tap tempo, UNDO. |
 | **SAVE** | The SAVE section: from elsewhere the page last shown, and USER or PART SLOTS come with their **SAVE already picked** (SAVE, OCT+, OCT+ as before); inside **TOOLS → PROJECT → SOUND**, round (at power-on PROJECTS; the song's pages are HOME's since V10.7.63). | **SAVE** layer: play/store sections live; C5 NAME. |
@@ -665,7 +684,7 @@ twice) are gone since V10.8.18; a page with OCT+ gestures says them in its foote
   held, in the MENU or in a dialog.
 - **OCT+ hints** (V10.8.54): a page with OCT+ gestures says them in its footer, with the OCT+ key, for 1.5 s when you
   arrive and while OCT+ is held: an engine's first EDIT page **HOLD: K4 GAIN**, FILTER **HOLD: K2 KEY TRK**, EUCLID
-  **MUTATE · HOLD: K4 EVERY**, PRESETS **KEEP**, SCENE **DICE**, PUNCH IN **EDITOR**,
+  **MUTATE · HOLD: K4 EVERY**, PRESETS **KEEP**, PUNCH IN **EDITOR**,
   TRACK GEN **MAKE**, ARRANGE **ADD ROW**, TAKE **GO**, SYSTEM **OPEN**, HOME › VISUAL **NEW FIGURE**.
 - **The count-in** (V10.8.53) is one line of figures, **4 3 2 1**, the beat now lit (with 2 BARS: **BAR 1 OF 2**).
 
@@ -780,7 +799,7 @@ knobs, their pictures and every function are the same, only the way between them
 
 - Each section remembers the page it was left on (EDIT one for the synths and one each for FM6 and DRUM); at power-on
   SEQ opens on STEP, ENV on ENV, LFO on LFO, SAVE on PROJECTS, the others on their first page.
-- **SCL and ARP are two sections** (until 0.9.1 one lens): SCL is KEY · CHORD · HARMONY · SCENE, ARP is ARP · ARP 2 (one group: an ARP
+- **SCL and ARP are two sections** (until 0.9.1 one lens): SCL is KEY · CHORD · HARMONY (V10.8.99: SCENE removed), ARP is ARP · ARP 2 (one group: an ARP
   tap inside goes back to ARP).
 - **The generator is four HOME pages** (GENERATOR 1–4, HOME's last group), no longer a screen of its own: the section buttons work
   there, OCT+ makes the piece, OCT− goes back to ECO. HOME + SELECT still opens it from anywhere.
@@ -808,7 +827,7 @@ it was in 0.9.1, with its knobs and its picture (the ones 0.8.5's lenses drew).
 | **GLO** | **MIXER**: MIXER · SENDS — **SETUP**: GLOBAL · SYSTEM · KEY SPLIT · KEY SPLIT 2 — (V10.8.89) **ENV**: GLOBAL ENVELOPE — (V10.8.85) **PADS**: PADS | 8 |
 | **ENV** | (V10.8.35) **ENV**: ENV · ENV DEST · ENV 2 | 3 |
 | **LFO** | **MODULATION**: MOD — **LFO**: LFO · LFO 2 · LFO DEST — **MOD SEQUENCE**: MOD SEQ · MOD SEQ 2 | 6 |
-| **SCL** | **KEY**: KEY — **CHORD**: CHORD — **HARMONY**: HARMONY — **SCENE**: SCENE | 4 |
+| **SCL** | **KEY**: KEY — **CHORD**: CHORD — **HARMONY**: HARMONY (V10.8.99: SCENE removed) | 3 |
 | **ARP** | **ARP**: ARP · ARP 2 | 2 |
 | **SAVE** | **TOOLS**: TOOLS — **PROJECT**: PART SLOTS · PROJECTS — **SOUND**: USER · PRESETS | 5 |
 
@@ -954,7 +973,6 @@ since 0.6.51: every project opens as it was.
 | KEY | ROOT | SCALE | QUANT | ALL TRK (0.7.6; was TRANS, and SCL 2 held ALL TR alone) |
 | CHORD (0.6.81) | CHORD | VOICING | STRUM | TRANS (V10.8.38: ±24 semitones) |
 | HARMONY (V10.7.66) | PROG | LENGTH | EVOLVE | SKIP (NONE, T1–T6) |
-| SCENE (V10.24) | LEADER (OFF, KEYS, T1–T6, PRESS) | TRACK (T1–T6) | ROLE (KEEP CHORD ARP BASS LEAD; a kit: KEEP, DRUM) | CHORD (that track's chord; BASS and LEAD: PATTERN; DRUM: STYLE) |
 
 **EDIT** (per track; which pages appear depends on the engine)
 
@@ -1013,8 +1031,9 @@ since 0.6.51: every project opens as it was.
 
 | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
-| ARP | MODE | RATE | OCT | GATE |
-| ARP 2 | SWING | PROB | HOLD | ORDER |
+| ARP (V10.8.98) | MODE | HITS | STEPS | OCT (1, 2–4 UP / DN / CTR) |
+| MOD (V10.8.98) | RATE | GATE | DEST | AMT |
+| OCT+ held | ROT | SRC | E2 | SWING |
 
 **SEQ** (per track)
 
@@ -2335,10 +2354,25 @@ gate). STRUM at 0: the steps' chords as before, all at once. A drum track, MONO,
 
 ### ARP
 
-ARP: MODE, RATE, OCT (1–4), GATE. ARP 2: SWING, PROB, HOLD, ORDER (NOTE / PLAY). Modes: OFF, UP, DN, UPDN, RND, ORD,
+Until V10.8.97: ARP: MODE, RATE, OCT (1–4), GATE. ARP 2: SWING, PROB, HOLD, ORDER (NOTE / PLAY); from V10.8.98 the
+pages below. Modes: OFF, UP, DN, UPDN, RND, ORD,
 REPEAT, DNUP, UP+8, CONV, DIVG, PINKY, THUMB, WALK, CHORD, **TRNS** (the keys and incoming MIDI transpose the track's
 sequence by their distance from C4, without playing notes). **Key latch**: with MODE OFF, **HOLD ON** keeps the notes
 sounding after you let go; the next chord replaces them.
+
+**The euclidean and harmonic ARP** (V10.8.98–V10.8.99). The **ARP** page is **MODE, HITS, STEPS, OCT**: the held notes
+play on a euclidean rhythm, HITS hits spread over STEPS steps, and OCT spreads them over 1–4 octaves going **UP**, **DN**
+or out from the **CTR** ("2 UP", "3 CTR"). The **MOD** page is **RATE, GATE, DEST, AMT**: each hit moves the DEST by AMT
+(−100 … +100): **TIMB**, **DEC**, **PAN**, **CUT**, **VEL**, **GATE**, **RATCH** (repeats in the hit), **OCT**, or the pairs
+**TD**, **TP**, **DP**, **TDP**. With **OCT+ held**: **ROT** turns the rhythm, **SRC** picks what drives the MOD (STEP,
+NOTE, OCT, ACC, E2, RND), **E2** a second rhythm and **SWING**. **ARP tapped twice** is **LATCH** (ARP lit): the notes
+keep playing after you let go, the next chord replaces them. Old songs sound the same: a stored ARP keeps its mode,
+rate, octaves and gate. New modes, after TRNS, over the held notes and their OCT octaves: **HARM** each pass a note
+higher; **INV** the inversions up then down; **STACK2** each note with the one two up; and (V10.8.99) **SPIRAL** from
+the middle note outward, up and down in turn; **SKIP** through the list by a stride (every note once a cycle); **MIRROR**
+up to the first note an octave over the top, then down; **BOUNCE** up and down, turning at the ends and on every accent;
+**STAIR** up, each cycle starting a note later; **CHAOS** a chaotic but repeatable walk (a logistic map); **TRIAD** each
+note's broken triad from the notes held; **SHUFFL** every note once a cycle, in a new order each cycle.
 
 **In time** (V10.8.45). While the transport plays (or counts in), an arpeggio's first step falls on its RATE's grid
 of the transport: a key that comes up to 20 ms after a step starts on it at once, a later one waits for the next step,
@@ -3701,31 +3735,11 @@ load number and look at ABOUT's **LAST CRASH**: a photo of that screen helps whe
   name, open Audio MIDI Setup > MIDI Studio with the FM-1 unplugged, delete its old entry, and plug it in again. The
   web editor and the installer also accept a device still named "JIANT", "JIANT FM" or "Felucca".
 
-### SCENE: one key plays the whole band (V10.24)
+### SCENE (V10.24 – V10.8.98): removed in V10.8.99
 
-SCL › **SCENE** (SCL, then SCL again until SCENE, or SELECT). Each track gets a **role**; with **SCENE ON** every key
-you play reaches all the tracks with a role at once, each in its own way, all from that one note and the key (SCL):
-
-| Role | What the key plays on that track |
-| --- | --- |
-| **KEEP** | nothing: the track plays its own sequence (a kit is always KEEP) |
-| **CHORD** | the key's chord of the scale (the track's CHORD type; OFF: a triad); the track's voice becomes POLY |
-| **ARP** | that chord into the track's arp (the arp turns on, UP, if it was off) |
-| **BASS** | the key an octave down |
-| **LEAD** | the key an octave up |
-| **DRUM** | (a kit) the key writes a beat of its own (V10.6j; KNOB 4 STYLE: FOUR, BREAK, HALF, SPARSE, or **GEN**, V10.6r: the kit and beat GENE writes for the last genre, each key BASE, DENSE, BREAK or FILL) |
-
-- **KNOB 1** SCENE OFF / ON, **KNOB 2** the TRACK, **KNOB 3** its ROLE, **KNOB 4** that track's CHORD type; on BASS and
-  LEAD their **PATTERN** over the key's chord (V10.6j; BASS: ROOT PUMP OCTAVE R-5 WALK ROLL BOUNCE ACID; LEAD: HOOK ARC RISE
-  STEPS SPARSE BOUNCE CONVRG RANDOM; V10.6m: **GEN**, a line in the last GENE genre's style), on DRUM its STYLE.
-- At power-on SCENE is OFF and every track KEEP (V10.26). **OCT+** on this page **dices** the roles: each role goes to one
-  track at most, so two tracks never play the same thing and never two play chords (it keeps the polyphony); the kit
-  stays KEEP. **OCT−** sets every track KEEP. Turned ON with no role set, SCENE dices one. Giving a track a role another
-  track has (KNOB 3) sends that other track to KEEP. T5 and T6 need **6 TRACKS** (MENU).
-- **REC** armed and playing: every track with a role records what it played into its own steps (chords into one step,
-  the arp its notes), so one take writes the whole scene; the KEEP tracks are untouched.
-- The page shows the six tracks, their roles and the notes the last key made on each.
-- SCENE and the roles are the session's: they start OFF at power-on.
+**SCENE was removed in V10.8.99, to return redesigned.** SCL › SCENE (one key playing every track given a role: KEEP
+CHORD ARP BASS LEAD DRUM, a LEADER, PRESS) is gone, its page with it: SCL is KEY → CHORD → HARMONY. A project saved with
+SCENE on loads and plays without it. The song rows' scenes (ARRANGE KNOB 4, SCENE STORED) are another thing and stay.
 
 ### Bluetooth MIDI and PROX (V10.13–V10.20)
 

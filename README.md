@@ -14,21 +14,19 @@ step components you can play live, a song mode you perform and record, a generat
 inside the little keyboard. It is a fork of [Felucca](https://github.com/hugelton/Felucca) 1.1.5.1 by Hügelton
 Instruments (GPL-3.0) and takes its song system from [SLOOP](https://github.com/isod89/sloop-fm1).
 
-> **Current public release: V10.8.96** (not a beta): **JIANT FM · BIO Synthetic System**. **Back up your projects
+> **Current public release: V10.8.99** (not a beta): **JIANT FM · BIO Synthetic System**. **Back up your projects
 > before updating**: save a complete backup with the editor or the installer first. If something doesn't work for you,
-> V10.8.82 is still offered in the installer (classic), as are V10.8.76, V10.8.78, V10.8.79 and V10.8.81.
+> V10.8.96 is still offered in the installer (classic), as are V10.8.82, V10.8.76, V10.8.78, V10.8.79 and V10.8.81.
 
-**What's new since V10.8.82**, the previous public release (the full list: [CHANGELOG](CHANGELOG.md) · [ES](CHANGELOG.es.md)):
+**What's new since V10.8.96**, the previous public release (the full list: [CHANGELOG](CHANGELOG.md) · [ES](CHANGELOG.es.md)):
 
-- The name **JIANT FM · BIO Synthetic System** and the **Mitosis** boot (JIANT in capitals over FM).
-- A round UI: knobs as **thermal balls**, faders as **tubes**, bars as **pills**, no rectangles; **coloured background
-  dots** that move like microscopic beings; the engine creatures wander, **MATH's worm walks**, **DRONE CLAY** is a
-  mass; **RADIO ONDA**.
-- **GEN rewritten**: verse, chorus and break; an **ostinato bass** or a **tonic pedal**; minor and modal harmony
-  coloured with sevenths, ninths and sus4.
-- **SEQ EDIT** moves the sequence live as KNOB 4 turns, **one UNDO per turn**; **WAVE** wavetables, **GLO › PADS**,
-  the **GLOBAL ENVELOPE**, LIFE extreme and LIFE FX, the master DJ FILTER, cleaner tails.
-- **Bluetooth** is **JIANT FM-1**: pair it again if you paired it as JIANT BIO.
+- A new **euclidean and harmonic ARP**: the ARP page is **MODE, HITS, STEPS, OCT** (1–4, UP, DN or CTR), the MOD page
+  **RATE, GATE, DEST, AMT**; OCT+ held gives **ROT, SRC, E2, SWING**. Each hit can move **TIMB, DEC, PAN, CUT, VEL,
+  GATE, RATCH** or **OCT**; a double tap on ARP is **LATCH**. Old songs sound the same.
+- **11 new ARP modes**: **HARM, INV, STACK2**, and **SPIRAL, SKIP, MIRROR, BOUNCE, STAIR, CHAOS, TRIAD, SHUFFL**.
+- **Option knobs** (GENE, MENU, SCL, MOD, DRUM, FM6, LOFI…) have a flat colour per state: OFF dark, ON violet, each
+  option its own colour.
+- **SCL › SCENE is gone**, to return redesigned: a project saved with SCENE loads and plays without it.
 
 ## ▶ [JIANT Studio](https://juanjiant-bit.github.io/JIANT/studio/): everything in one page
 

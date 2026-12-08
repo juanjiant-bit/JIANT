@@ -1,18 +1,18 @@
 {
-  "source": "1f1b2b9e82b30a6e490153e32de89cf8e8fda131",
-  "version": "V10.8.96",
-  "released_site_run": 47827467425,
-  "previous_public_source": "61c7cff825d97b40ca76fb499af2fefc3de7a4ed",
-  "audit_source": "1f1b2b9e82b30a6e490153e32de89cf8e8fda131",
-  "candidate_run_id": 47737602577,
-  "sha256": "2026bf18cd3614cad15d848c8be18056505017f4073706502cf91157999072a2",
+  "source": "3761942b5f7572043b28fa50091133bd7ead3171",
+  "version": "V10.8.99",
+  "released_site_run": 47972624879,
+  "previous_public_source": "1f1b2b9e82b30a6e490153e32de89cf8e8fda131",
+  "audit_source": "3761942b5f7572043b28fa50091133bd7ead3171",
+  "candidate_run_id": 47975046230,
+  "sha256": "24e8ecb94e9808bfb2d7373d0667b9353f08b78dc3e93040fc5370251acf47ee",
   "regressions": [
     "loop_song",
     "song_generator",
     "song_draft",
     "gen"
   ],
-  "publication_revision": 2,
-  "emulator_sha256": "290d825c019afe3652bfe6b998dbcee91961992c9c603e39ae7eb8591252ab72",
+  "publication_revision": 1,
+  "emulator_sha256": "8a198efbd086a3f634d81d1e841508e70545a8be7202d8aacde7f2c1b095d904",
   "loader_sha256": "c13f07ab46a5ee62dd570164a158c5dc04b177b4bbc3f8eade5875f03502b0f0"
 }
