@@ -101,7 +101,7 @@ enum { DT_SOFT, DT_HARD, DT_FOLD, DT_CRUSH, DT_RECT, DT_AMP, DT_EQ0, DT_N = DT_E
 #endif
 static int32_t deq_k(track_t *t, uint32_t f);
 static uint32_t deq_beat;                               /* (the formulas' p: the song's beats, Q16, the block's; stopped,
-                                                         * DRONE CLAY's own clock: seq.c clay.c clay_tick) */
+                                                         * its own clock: mix_block) */
 #define AMP_B1 7000                                     /* the stages' biases (Q15 into tanh) */
 #define AMP_B2 (-3500)
 static __attribute__((noinline)) int32_t dist_sclip(int32_t x) { return softclip(x); }   /* (V10.8.72) the shaper's soft
@@ -2802,6 +2802,12 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
         f();
     }
     macro_master();                                     /* CLIP / PNCH with the matrix (mod.c) */
+    {   /* (JIANT EAR beta27) DIST WOB's p, the song's beats (Q16): DRONE CLAY's clock kept it, gone in EAR (WOB stood still) */
+        static uint32_t free_b;
+        uint32_t s16 = div_samples(2);
+        deq_beat = song.playing && clk_pos != CLK_START ? ((clk_n & 0x3FFFFu) << 14) + (clk_pos << 14) / (s16 ? s16 : 1u)
+                                                        : (free_b += (n << 16) / (beat_samples() | 1u));
+    }
     master_begin();
     duck_block();
     perf = perf_begin(n);                               /* the FX hold layer at work (perform.c) */

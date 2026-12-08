@@ -154,7 +154,7 @@ static __attribute__((noinline)) void graph_harm(void)
     for (i = 0; i < 12u; i++) if ((m >> i) & 1u) pc[np++] = (uint8_t)i;
     for (i = 0; i < n; i++) {
         int32_t x = 8 + (int32_t)i * w;
-        uint32_t d = off ? i : (uint32_t)hm_dg[i] % 7u;
+        uint32_t d = off ? i : (uint32_t)hm_dg_at(i) % 7u;
         uint16_t c = i == now ? T_ACCENT : T_RAISE, ink = i == now ? T_INK : off ? T_DIM : T_TEXT;
         cv_rect(x, 2, w - 6, 72, c);
         if (off) str_cpy(b, "-", 2); else chord_nm(b, pc, d, (uint32_t)t->p[P_ROOT]);

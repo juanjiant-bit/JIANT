@@ -181,6 +181,21 @@ async function idea(keys) {
   check(`HOME, OCT+: new patterns on the tracks (peak ${i1.peak.toFixed(3)}), OCT- back to them as they were`,
         i1.peak > 0.01 && i1.sig !== i0.sig && i2.sig === i0.sig);
 }
+{ // (beta27) SCL > HARMONY: PROG chooses a progression and the sequences follow it (EAR had lost the table: nothing moved)
+  async function harm(n) {                              // (the same gestures, PROG left at AXIS or turned back OFF)
+    const d = await device(null);
+    d.render(2500);
+    for (let i = 0; i < 3; i++) d.tap(B.SCL);
+    d.turn(EN.K1, 9);
+    if (n === 9) d.render(9 * 40); else d.turn(EN.K1, n - 9);
+    d.tap(B.PLAY);
+    d.rec = true;
+    d.render(6000);
+    return d;
+  }
+  const h0 = await harm(0), h1 = await harm(9);   // (9 - 9: a turn of 0 is no turn)
+  check(`SCL > HARMONY, PROG AXIS: the song follows the progression (peak ${h1.peak.toFixed(3)})`, h1.peak > 0.01 && h1.sig !== h0.sig);
+}
 
 // ---- the cost: 1 s of the heavy song against real time (the best of 3, after 2 s to settle)
 let best = Infinity;

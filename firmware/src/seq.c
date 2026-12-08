@@ -744,8 +744,18 @@ static volatile uint32_t bar_n;                 /* (0.6.43) the bars since PLAY 
 /* (V10.7.66, the owner) SCL > HARMONY: the progression's degrees (gen.c hm_load, the main loop: PROG's), how many; a
  * sequence's note on track t this many steps of its scale up (the chord now: the bar and beat, LENGTH; EVOLVE now and
  * then the relative, a fourth), 0 off or for SKIP's track */
-static int8_t hm_dg[4];
-static uint8_t hm_n;
+/* (JIANT EAR beta27, the owner: "the progressions page has no way to turn them on") the progressions themselves (they
+ * lived in gen.c, gone in EAR: PROG chose one and nothing followed), as GEN had them: PROG 1..34, each its length - 1
+ * (2 bits) and four degrees of the scale (3 bits each) */
+static const uint16_t HM_PROG[34] = {0x0000, 0x00C1, 0x00A1, 0x0061, 0x0081, 0x0021, 0x0041, 0x000D, 0x32A3, 0x1EA3, 0x1663, 0x25C3, 0x00D7, 0x23A3, 0x0463, 0x1E43, 0x06A3, 0x0087, 0x0081, 0x1D83, 0x0021, 0x35C3, 0x1BA3, 0x1B43, 0x21A3, 0x0000, 0x1D43, 0x014F, 0x21AB, 0x2887, 0x00C1, 0x1D43, 0x0323, 0x32A3};
+static __attribute__((noinline)) uint32_t hm_code(void)   /* (0: OFF) */
+{
+    uint32_t k = (uint32_t)song.g[G_HPROG] - 1u;
+    return k < 34u ? HM_PROG[k] | 0x8000u : 0u;
+}
+static __attribute__((noinline)) uint32_t hm_len(void) { uint32_t c = hm_code(); return c ? (c & 3u) + 1u : 0u; }
+static __attribute__((noinline)) int32_t hm_dg_at(uint32_t i) { return (int32_t)(hm_code() >> (2u + 3u * i) & 7u); }
+#define hm_n hm_len()
 static uint32_t hm_now(void) { return hm_n ? ((bar_n * 4u + beat_n) >> (uint32_t)song.g[G_HLEN]) % hm_n : 0u; }   /* (V10.7.70:
                                                          * the chord playing, SCL > HARMONY's picture) */
 static int32_t hm_shift(const track_t *t)
@@ -757,7 +767,7 @@ static int32_t hm_shift(const track_t *t)
     pos = (bar_n * 4u + beat_n) >> (uint32_t)song.g[G_HLEN];   /* (LENGTH: 1, 2, 4, 8, 16 beats) */
     i = pos % hm_n;
     cyc = pos / hm_n;
-    d = hm_dg[i];
+    d = hm_dg_at(i);
     h = ((cyc + 1u) * 2654435761u ^ (i + 1u) * 40503u) >> 16;
     if (cyc && h % 128u < (uint32_t)song.g[G_HEVO])
         d += cyc & 1u ? 3 : 2;                          /* (a fourth up, the relative) */

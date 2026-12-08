@@ -1289,3 +1289,11 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **Nombres:** las etiquetas debajo de las cuatro pelotas usan ahora la letra mediana (antes la chica) cuando entran. ATK, DEC, SUS y REL quedan abreviados para que entren grandes.
 - **Espacio:** la imagen queda en 583432 B (904 B libres).
 
+
+### 0.37 Arreglo: SCL > HARMONY no activaba las progresiones; DIST WOB quieto (beta28)
+- **El reporte:** «la pantalla de progresiones, ¿puede ser que no tiene forma de activarlas?».
+- **Lo que pasaba:** la tabla de progresiones vivía en el generador GEN, que se sacó al armar EAR. PROG elegía una progresión por nombre, pero nadie cargaba sus acordes: las secuencias no se movían y la pantalla seguía diciendo «PROG OFF». Como esa variable nunca cambiaba, el compilador había borrado incluso el dibujo de la pantalla.
+- **El arreglo:** las 34 progresiones vuelven, compactas en `seq.c` (largo y cuatro grados de la escala). Con PROG en cualquier progresión, las pistas melódicas siguen los acordes: LENGTH cuántos beats dura cada uno, EVOLVE la variación, SKIP la pista que queda afuera. La pantalla muestra los acordes y marca el que suena.
+- **El mismo problema, otro lugar:** se buscó en todo el código otra variable que solo cargara código borrado. Apareció una: el reloj de DIST tipo WOB (que oscila con el tempo) lo llevaba DRONE CLAY, que tampoco está en EAR, y el WOB quedaba quieto. Ahora lo lleva la mezcla.
+- **Test nuevo** en el emulador: con PROG en AXIS, la canción suena distinta que con PROG en OFF. Falla con la beta27 y pasa con la beta28.
+- **Espacio:** revivir esa pantalla costó ~1 KB. Para hacer lugar, el AIR de DURO (también en GOLPE), un drone, pasa de 1.09 a 0.94 s. La imagen queda en 583648 B (688 B libres).

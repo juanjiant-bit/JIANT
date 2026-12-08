@@ -31,7 +31,7 @@ bank 2 DURO   # gabber, breakcore, the drone; Mashin, nordelta's synths
 2 11 LEAD   1  59 A  # f10_A03 18.20s nordelta synth, tuned +35 c, 0.38 s, 5280 B
 2 12 BASS   2  41 A  # f07_B11 5.10s, tuned -15 c, 0.55 s, 3780 B
 2 13 BELL   1  58 A  # f07_B13_003, tuned -32 c, 0.24 s, 3360 B
-2 14 AIR    2  60 A  # A01 drone 50.75s, HP 1.5k, 1.09 s, 7560 B
+2 14 AIR    2  60 A  # A01 drone 50.75s, HP 1.5k, 0.94 s (beta28: 0.15 s off, the image's room)
 2 15 LOOP   2  60 A  # A02 breakcore 23.20s, 2 beats at 161 BPM, 0.74 s, 5120 B
 2 16 FX     1  60 A  # f07_A05_all, 0.39 s, 5400 B
 bank 3 GOLPE  # the drum kit cut from Guido1291's drum stems (OBJETO's until beta25); 9..16 OBJETO's and DURO's (=B: shared, no bytes)
