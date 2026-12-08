@@ -1364,6 +1364,69 @@ static void test_fmfb(void)
              b0, b1, b2, r1 / r0, r2 / r0);
     check(what, b0 < 0.05 && b1 > 0.1 && b2 > b1 && r1 / r0 > 0.6 && r1 / r0 < 1.5 && r2 / r0 > 0.5 && r2 / r0 < 1.6);
 }
+/* (beta31, the owner: "envelope deberia funcionar sobre los motores en todos los modos, gate, loop, rev etc") ENV's
+ * ATK, SUS and REL on SAMPLER in each MODE, GRAIN and DRUM-S: a steady 440 Hz tone (slot 16, 0.74 s), the note held
+ * 0.5 s. The level at the start (0 .. 15 ms), held (0.30 .. 0.40 s), after the release (0.56 .. 0.64 s) */
+typedef struct { double a, h, r; } envm_t;
+static envm_t env_run(uint32_t e, uint32_t pi, int mode, int atk, int dec, int sus, int rel)
+{
+    static int32_t o[2 * CTL];
+    static uint8_t dd[32768];
+    envm_t r = {0, 0, 0};
+    uint32_t b, i, n = 0;
+    tracks_init(); smp_init();
+    for (i = 0; i < sizeof dd; i++)
+        dd[i] = ulaw_enc((int32_t)(20000.0 * sin(2 * M_PI * 440.0 * i / FS)));
+    for (i = 0; i < 16u; i++) {                         /* (every slot the tone: DRUM-S's lanes, GRAIN's) */
+        smp[i].d = dd; smp[i].fr = sizeof dd; smp[i].sh = 0; smp[i].fmt = SMP_ULAW; smp[i].user = 0; smp[i].root = 69;
+    }
+    preset(&trk[0], e, pi);
+    if (e == ENGI_SAMPLE) {
+        trk[0].p[P_E0] = 15;
+        trk[0].p[P_E3] = (int16_t)mode;
+        trk[0].p[P_E5] = 0;
+    }
+    if (e == ENGI_GRAIN)                                /* (PLAY OSC: its grains on the period, the level steady) */
+        trk[0].p[P_MORPH] = GP_OSC;
+    trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
+    trk[0].p[P_ATK] = (int16_t)atk; trk[0].p[P_DEC] = (int16_t)dec; trk[0].p[P_SUS] = (int16_t)sus; trk[0].p[P_REL] = (int16_t)rel;
+    trk_note_on(&trk[0], e == ENGI_DRUM ? 36u : 69u, 110);
+    for (b = 0; b < FS * 2u / 3u / CTL; b++) {
+        if (n >= FS / 2u && n < FS / 2u + CTL)
+            trk_note_off(&trk[0], e == ENGI_DRUM ? 36u : 69u);
+        input_block(0);
+        mix_block(o, CTL);
+        for (i = 0; i < CTL; i++, n++) {
+            double y = (o[2 * i] + o[2 * i + 1]) / 65536.0;
+            if (n < FS * 15u / 1000u) r.a += y * y;
+            else if (n >= FS * 3u / 10u && n < FS * 4u / 10u) r.h += y * y;
+            else if (n >= FS * 56u / 100u && n < FS * 64u / 100u) r.r += y * y;
+        }
+    }
+    r.a = sqrt(r.a / (FS * 15u / 1000u)); r.h = sqrt(r.h / (FS / 10u)); r.r = sqrt(r.r / (FS * 8u / 100u));
+    silence();
+    return r;
+}
+static void test_env_modes(void)
+{
+    static const char *const MN[] = {"ONE", "GATE", "LOOP", "PING", "REV"};
+    char what[240];
+    int k;
+    for (k = 0; k < 6; k++) {                           /* SAMPLER's ONE GATE LOOP PING REV, then GRAIN */
+        uint32_t e = k < 5 ? ENGI_SAMPLE : ENGI_GRAIN;
+        int md = k < 5 ? k : 0;
+        envm_t base = env_run(e, 0, md, 0, 64, 127, 0), at = env_run(e, 0, md, 100, 64, 127, 0),
+               su = env_run(e, 0, md, 0, 30, 0, 0), rl = env_run(e, 0, md, 0, 64, 127, 100);
+        snprintf(what, sizeof what, "ENV on %s: ATK the start x%.2f, SUS 0 held x%.2f, REL 0 / 100 after the key %.3f / %.3f (held %.3f)",
+                 k < 5 ? MN[k] : "GRAIN", at.a / (base.a + 1e-9), su.h / (base.h + 1e-9), base.r, rl.r, base.h);
+        check(what, at.a < 0.5 * base.a && su.h < 0.2 * base.h && base.r < 0.15 * base.h && rl.r > 0.3 * base.h);
+    }
+    for (k = 0; k < 5; k += 4) {                        /* ONE, REV: REL at its top, the one-shot to its end */
+        envm_t h = env_run(ENGI_SAMPLE, 0, k, 0, 64, 127, 127);
+        snprintf(what, sizeof what, "ENV on %s: REL 127, the key let go, the sample to its end (%.3f after, %.3f held)", MN[k], h.r, h.h);
+        check(what, h.r > 0.9 * h.h);
+    }
+}
 static void test_sshape(void)
 {
     char what[200];
@@ -1408,6 +1471,7 @@ int main(int argc, char **argv)
     test_rec_trk();
     test_sshape();
     test_fmfb();
+    test_env_modes();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));
     printf("ear: %s\n", bad ? "FAILED" : "all ok");

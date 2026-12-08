@@ -228,7 +228,15 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
         const grain_t *all = ear_gr[ti][0];
         for (k = 0; k < GR_NV * GR_N; k++)
             re += all[k].on;
-        busy = re + (v->stage == 3u ? GR_CAP / 2u : 0u);   /* (a voice let go: half of them, the held ones first) */
+        busy = re;
+        if (v->stage == 3u)                             /* (a voice let go: half of them while another is held, the
+                                                         * held ones first; alone, its cloud goes on through ENV's
+                                                         * release: beta31) */
+            for (k = 0; k < NVOICE; k++)
+                if (&t->v[k] != v && t->v[k].active && t->v[k].stage != 3u) {
+                    busy += GR_CAP / 2u;
+                    break;
+                }
         re = 0;
     }
     for (i = 0; i < n; i++) {
