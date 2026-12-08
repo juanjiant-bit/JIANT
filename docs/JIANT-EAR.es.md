@@ -1311,3 +1311,23 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - La imagen queda en 562288 B, con 22 KB libres.
   - Con eso, el AIR de DURO vuelve a su largo original (1.09 s).
 
+### 0.39 MORPH con destino, FEEDBK es feedback FM, más contraste (beta30)
+- **El pedido:** «los espectros de sonido deberían tener más contraste; feedback debería ser feedback FM, no un resonador; ¿está implementado resample? Es clave para los morph. En morph no se puede seleccionar a qué morphea, o por lo menos no está claro y a la vista».
+- **TO (DRUM-S, página MORPH):** elige a dónde va MORPH.
+  - **KIT:** el mismo sonido del otro kit, como antes.
+  - **1–16:** ese slot, para todos los sonidos del kit. Así un resample (REC con SRC MAIN o T1–T6, en el slot de TARGET) se vuelve el destino del morph.
+  - TO ocupa la perilla de DRIVE, que sale. Los presets que la usaban (TIGHT, RING, CRUSH) pasan esa suciedad al DIST de la pista.
+- **La pantalla MORPH** muestra los dos sonidos:
+  - A arriba y B abajo, cada uno con su forma de onda, su nombre y su slot; si B viene de TO dice «(TO SLOT)».
+  - En el medio, la barra de MORPH con la bolita donde está.
+  - El que más suena se ve más fuerte.
+- **FEEDBK es feedback FM** (SAMPLER, DRUM-S y EXT; antes era un peine que resonaba):
+  - La suma de la parte se lee por una línea corta cuyo retardo mueve su propia salida: y[n] = x(n − D·(1 + y')).
+  - y' es el promedio de las dos últimas salidas, llevado a escala completa. Para un seno es exactamente un operador realimentado, con índice ω·D.
+  - D sale del período de la última nota: de 0 a 100 % el índice va de 0 a ~3 rad (de seno a sierra, y a ruido arriba).
+  - En el test, sobre un seno de 440 Hz: los armónicos sobre la fundamental pasan de 0.01 a 0.61 (50 %) y a 0.74 (100 %), con el nivel parejo.
+- **Resample** ya estaba: la página REC de cada motor, con SRC MAIN, IN+MAIN o T1–T6.
+- **Contraste:**
+  - En SAMPLER, la forma de onda dentro de START..LENGTH va en tinta oscura sobre la franja amarilla, no rosa.
+  - En las páginas EDIT, el motivo del fondo pasa de 22 % a 40 %.
+

@@ -191,8 +191,8 @@ static const char PL_WORD[] = "DLY\0DELAY\0REV\0SPACE\0"
  * (play_top: where the tabs are): pairs of the name and what it does, in Spanish capitals */
 static const char PL_HELP[] =
     "KIT\0KIT A (SLOTS 1-8) O KIT B (9-16)\0" "TUNE\0AFINACION EN SEMITONOS\0" "LENGTH\0CUANTO DURA EL SONIDO\0"
-    "TONE\0IZQ: MAS OSCURO  DER: MAS BRILLANTE\0" "MORPH\0MEZCLA EL KIT A CON EL KIT B\0"
-    "BLEND\0COMO SE MEZCLAN LOS DOS KITS\0" "DRIVE\0SATURACION, MAS SUCIO\0" "FEEDBK\0RESONANCIA METALICA (PEINE)\0"
+    "TONE\0IZQ: MAS OSCURO  DER: MAS BRILLANTE\0" "MORPH\0VA DEL SONIDO A AL B (B LO ELIGE TO)\0" "TO\0A DONDE VA EL MORPH: KIT O SLOT\0"
+    "BLEND\0COMO SE MEZCLAN LOS DOS KITS\0" "DRIVE\0SATURACION, MAS SUCIO\0" "FEEDBK\0FEEDBACK FM: DE LIMPIO A SIERRA A RUIDO\0"
     "FEEDBACK\0CUANTO VUELVEN LOS ECOS\0" "CHOKE\0UN SONIDO NUEVO CORTA AL ANTERIOR\0"
     "TARGET\0A QUE SONIDOS DEL KIT AFECTA\0" "SLOT\0QUE SAMPLE SUENA (1-16)\0"
     "START\0DESDE DONDE ARRANCA EL SAMPLE\0" "MODE\0COMO SE REPRODUCE\0" "DESTROY\0DEGRADA: MENOS BITS, MAS RUIDO\0"
@@ -420,7 +420,7 @@ static uint32_t pl_mid_sig;
 static uint32_t pl_mid_kind;
 enum { PM_NONE, PM_HOME, PM_SAMPLE, PM_GRAIN, PM_ENV, PM_LFO, PM_FX, PM_STEP, PM_MIX, PM_ROWS, PM_TEMPO, PM_LIB, PM_PARTS,
        PM_USER, PM_PRESETS, PM_SCALE, PM_HARM, PM_SCENE, PM_RING, PM_NOTE, PM_MSEQ, PM_GEN, PM_KIT, PM_REC,
-       PM_ECHO, PM_SPACE, PM_DIST, PM_CHOR, PM_MST, PM_EQ, PM_TAPE, PM_SCULPT };
+       PM_ECHO, PM_SPACE, PM_DIST, PM_CHOR, PM_MST, PM_EQ, PM_TAPE, PM_SCULPT, PM_MORPH };
 static uint32_t pl_kind(void)
 {
     const page_t *pg = cur_page();
@@ -431,6 +431,8 @@ static uint32_t pl_kind(void)
         if (e == &ENG_GRAIN) return PM_GRAIN;
         if (e == &ENG_DRUM) return PM_KIT;              /* (beta18) */
     }
+    if (pg->fam == FAM_EDIT && str_eq(pg->title, "EDIT 2") && trk_engp(TSEL) == &ENG_DRUM)
+        return PM_MORPH;                                /* (beta30) */
     if (pg->fam == FAM_EDIT && str_eq(pg->title, "EDIT 4") && trk_engp(TSEL)->page_title[3] && str_eq(trk_engp(TSEL)->page_title[3], "REC"))
         return PM_REC;                                  /* (beta18) */
     switch (pg->graph) {
@@ -678,18 +680,15 @@ static void pm_home(void)
 }
 /* EDIT SAMPLER: the sample as ovals, a fourteenth each, tall as it is loud; what plays pink, START and LENGTH a yellow
  * bracket, the head a red dot */
-static void pm_sample(void)
+/* the loudness of each n-th of slot s (the blocks' heads) into pk; the loudest (1 at least) */
+static __attribute__((noinline)) int32_t pl_peaks(const smp_t *s, int32_t *pk, uint32_t n)
 {
-    const track_t *t = TSEL;
-    const smp_t *s = smp_get((uint32_t)clamp(t->p[P_E0], 0, 15));
-    int32_t st = t->p[P_E1], ln = t->p[P_E2], i, b0, b1;
-    uint32_t nb = s && s->fr ? s->fr / SMP_BLK : 0u;
-    int32_t pk[14], mx = 1;
-    char b[24];
-    for (i = 0; i < 14; i++) {                          /* the loudness of each fourteenth: the blocks' heads */
-        uint32_t a = nb * (uint32_t)i / 14u, e = nb * (uint32_t)(i + 1) / 14u, j;
+    uint32_t nb = s && s->fr ? s->fr / SMP_BLK : 0u, i;
+    int32_t mx = 1;
+    for (i = 0; i < n; i++) {
+        uint32_t a = nb * i / n, e = nb * (i + 1u) / n, j;
         int32_t m = 0;
-        for (j = a; j < e && s; j++) {
+        for (j = a; j < e; j++) {
             int32_t v = s->fmt == SMP_ULAW ? EAR_ULAW[s->d[j * SMP_BLK]] : (int16_t)(s->d[j * SMP_BB] | s->d[j * SMP_BB + 1u] << 8);
             if (v < 0) v = -v;
             if (v > m) m = v;
@@ -697,6 +696,15 @@ static void pm_sample(void)
         pk[i] = m;
         if (m > mx) mx = m;
     }
+    return mx;
+}
+static void pm_sample(void)
+{
+    const track_t *t = TSEL;
+    const smp_t *s = smp_get((uint32_t)clamp(t->p[P_E0], 0, 15));
+    int32_t st = t->p[P_E1], ln = t->p[P_E2], i, b0, b1;
+    int32_t pk[14], mx = pl_peaks(s, pk, 14);
+    char b[24];
     b0 = st * 14 / 128;
     b1 = (st + (127 - st) * ln / 127) * 14 / 128;
     if (b1 > 13) b1 = 13;
@@ -709,7 +717,7 @@ static void pm_sample(void)
     }
     for (i = 0; i < 14; i++) {
         int32_t h = 10 + pk[i] * 76 / mx, in = i >= b0 && i <= b1;
-        pl_oval(PL_Q(16) + i * 243 + 8, PL_Q(66), PL_Q(7), h * 8, in ? T_THEME : pl_faint(35), 256);
+        pl_oval(PL_Q(16) + i * 243 + 8, PL_Q(66), PL_Q(7), h * 8, in ? pl_ink(T_ACCENT) : pl_faint(60), 256);   /* ((beta30) the ink that reads on the band) */
     }
     {   /* (beta18) the heads: each voice where it plays (none: the red dot at START); a note's confetti off its head */
         uint32_t k, n = 0;
@@ -1316,6 +1324,52 @@ static void pm_kit(void)
     }
     (void)t;
 }
+/* (beta30, the owner: "en morph no se puede seleccionar a que morphea o por lo menos no esta claro y a la vista") DRUM-S's
+ * MORPH page: the lane last played, A (the kit's slot) on top and B (where TO sends it: the other kit's lane, or a
+ * slot) below, each its waveform and its name; between them MORPH's way from A to B, the ball where it is. The one
+ * that sounds more the stronger */
+static void pm_morph(void)
+{
+    const track_t *t = TSEL;
+    uint32_t ti = (uint32_t)(t - trk) % NTRK, kit = (uint32_t)clamp(t->p[P_E0], 0, 1), to = (uint32_t)clamp(t->p[P_E6], 0, 16), k;
+    int32_t st = 0, mo = clamp(t->p[P_E4], 0, 127), pk[28], mx, x;
+    uint32_t lane = drums_lane(t, ear_last_note[ti] ? ear_last_note[ti] : 36u, &st), sl[2];
+    char b[32];
+    sl[0] = kit * 8u + lane;
+    sl[1] = to ? to - 1u : (kit ^ 1u) * 8u + lane;
+    for (k = 0; k < 2u; k++) {
+        const smp_t *s = smp_get(sl[k]);
+        int32_t y0 = k ? 70 : 22, ly = k ? 106 : 9, w = k ? mo : 127 - mo, i;
+        uint16_t c = k ? pl_ball(2) : pl_ball(0), ink = ux_mix(T_BG, c, 40 + w * 60 / 127);
+        b[0] = (char)('A' + k);
+        b[1] = 0;
+        pl_disc(PL_Q(14), PL_Q(ly), PL_Q(9), ink, 256, 0);
+        pl_text_c(14, ly, &AF_S, 0, b, pl_ink(ink), ink);
+        str_cpy(b, s && s->fr ? s->nm : "VACIO", 12);
+        str_cat(b, "  ", sizeof b);
+        fmt_cat(b, (int32_t)sl[k] + 1);
+        if (k)
+            str_cat(b, to ? "  (TO SLOT)" : "  (OTRO KIT)", sizeof b);
+        cv_text_on(30, PL_CAPY(M, ly), &AF_M, b, w > 40 ? T_TEXT : pl_faint(75), T_BG);
+        if (!s || !s->fr) {
+            pl_sq(16, y0 + 10, 216, 2, pl_faint(40));
+            continue;
+        }
+        mx = pl_peaks(s, pk, 28);
+        for (i = 0; i < 28; i++) {                      /* (the waveform: a bar each 28th, up and down from the middle) */
+            int32_t h = 1 + pk[i] * 12 / mx;
+            pl_sq(16 + i * 8, y0 + 11 - h, 6, h * 2, ink);
+        }
+    }
+    pl_seg(PL_Q(16), PL_Q(57), PL_Q(160), PL_Q(57), 24, pl_faint(45));   /* MORPH: A .. B, the ball where it is */
+    x = 16 + mo * 144 / 127;
+    pl_seg(PL_Q(16), PL_Q(57), PL_Q(x), PL_Q(57), 40, pl_ball(0));
+    pl_disc(PL_Q(x), PL_Q(57), PL_Q(pl_card[0].hot ? 9 : 7), T_TEXT, 256, 0);
+    str_cpy(b, "MORPH ", sizeof b);
+    fmt_cat(b, mo * 100 / 127);
+    str_cat(b, "%", sizeof b);
+    cv_text_r(236, PL_CAPY(S, 57), &AF_S, b, T_TEXT, T_BG);
+}
 /* (beta18) EDIT 4 (REC), the glitch's page: the take as a mosaic, 48 blocks of 16 px (12 x 4), each as loud as its
  * stretch of the take: a dot, a square in a square, a checker (the trama), solid; while it records, the blocks as they
  * come, the next one blinking; waiting for the bar, the first one blinking; the take in, the blocks thrown off as
@@ -1560,7 +1614,7 @@ static void pm_sculpt(void)
     int32_t cx = 70 + (int32_t)(sd % 60u), cy = 60 + (int32_t)(sd >> 8 & 15u), pul = (int32_t)(anim_at / 3u & 255u);
     pul = pul < 128 ? pul : 255 - pul;
     if (pg->fam == FAM_EDIT) {                          /* the motif, faint */
-        uint16_t m = ux_mix(T_BG, T_TEXT, 22);
+        uint16_t m = ux_mix(T_BG, T_TEXT, 40);   /* ((beta30) stronger) */
         if (e == ENGI_DRUM) for (i = 0; i < 8u; i++) pl_disc(PL_Q(20 + (int32_t)i * 28), PL_Q(116), PL_Q(4), m, 256, 0);
         else if (e == ENGI_SAMPLE) for (i = 0; i < 14u; i++) pl_oval(PL_Q(16 + (int32_t)i * 15), PL_Q(112), PL_Q(4), PL_Q(4 + (int32_t)(pl_hash(i) % 9u)), m, 256);
         else if (e == ENGI_GRAIN) for (i = 0; i < 40u; i++) { uint32_t h = pl_hash(i * 7u + anim_at / 120u); pl_disc(PL_Q((int32_t)(h % 240u)), PL_Q(100 + (int32_t)(h >> 8) % 26), 10 + (int32_t)(h >> 16 & 15u), m, 256, 0); }
@@ -1606,6 +1660,7 @@ static uint32_t pm_sig(uint32_t kind)
         break;
     case PM_GRAIN: h += (uint32_t)t->p[P_E4] * 7u + (uint32_t)t->p[P_E2] * 131u + (uint32_t)t->p[P_E3] * 1031u + (trk_any_voice(t) ? anim_tk / 2u : 0u); break;
     case PM_SAMPLE: case PM_KIT: break;
+    case PM_MORPH: h += (uint32_t)t->p[P_E4] * 7u + (uint32_t)t->p[P_E6] * 131u + (uint32_t)t->p[P_E0] * 1031u + ear_last_note[(uint32_t)(t - trk) % NTRK] * 3u; break;
     case PM_REC: h += srec.st * 7u + srec.slot * 131u + (srec.st == RQ_REC || srec.st == RQ_WAIT ? anim_tk / 4u : 0u); break;
     case PM_LFO: h += (t->lfo_ph >> 25) + (uint32_t)t->p[P_LD_PIT] + (uint32_t)t->p[P_LD_FLT] * 3u + (uint32_t)t->p[P_LD_SHP] * 5u + (uint32_t)t->p[P_LD_AMP] * 7u; break;
     case PM_SCALE: h += (uint32_t)last_note * 7u + scale_mask(t) * 131u + (uint32_t)t->p[P_ROOT]; break;
@@ -1694,6 +1749,7 @@ static int play_mid(void)
     case PM_EQ: pm_eq(); break;
     case PM_TAPE: pm_tape(); break;
     case PM_SCULPT: pm_sculpt(); break;
+    case PM_MORPH: pm_morph(); break;
     default: break;
     }
     cv_blit(0, kind == PM_HOME ? PL_HOME_Y : PL_MID_Y);

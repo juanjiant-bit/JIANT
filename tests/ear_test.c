@@ -1317,6 +1317,53 @@ static sshape_t sshape_run(int sx, int sh, int ct)
     silence();
     return r;
 }
+/* (beta30) FEEDBK, feedback FM: a steady 440 Hz sine played at its own pitch; FEEDBK up, its harmonics (2nd, 3rd over
+ * the fundamental, a DFT on 0.1 .. 0.3 s) grow from none, the level about the same; 0: the sine as it was */
+static void fmfb_run(int fb, double *br, double *rms)
+{
+    static int32_t o[2 * CTL];
+    static uint8_t dd[32768];
+    uint32_t b, i, n = 0, h;
+    double re[4] = {0}, im[4] = {0}, e2 = 0;
+    tracks_init(); smp_init();
+    for (i = 0; i < sizeof dd; i++)
+        dd[i] = ulaw_enc((int32_t)(20000.0 * sin(2 * M_PI * 440.0 * i / FS)));
+    smp[15].d = dd; smp[15].fr = sizeof dd; smp[15].sh = 0; smp[15].fmt = SMP_ULAW; smp[15].user = 0; smp[15].root = 69;
+    preset(&trk[0], ENGI_SAMPLE, 4);
+    trk[0].p[P_E0] = 15;
+    trk[0].p[P_E4] = 0;
+    trk[0].p[P_E5] = (int16_t)fb;
+    trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
+    trk_note_on(&trk[0], 69, 110);
+    for (b = 0; b < FS / 3u / CTL; b++) {
+        input_block(0);
+        mix_block(o, CTL);
+        for (i = 0; i < CTL; i++, n++) {
+            double y = (o[2 * i] + o[2 * i + 1]) / 65536.0;
+            if (n < FS / 10u || n >= FS * 3u / 10u)
+                continue;
+            for (h = 1; h < 4u; h++) {
+                re[h] += y * cos(2 * M_PI * 440.0 * h * n / FS);
+                im[h] += y * sin(2 * M_PI * 440.0 * h * n / FS);
+            }
+            e2 += y * y;
+        }
+    }
+    *br = (hypot(re[2], im[2]) + hypot(re[3], im[3])) / (hypot(re[1], im[1]) + 1e-9);
+    *rms = sqrt(e2 / (FS / 5u));
+    silence();
+}
+static void test_fmfb(void)
+{
+    char what[200];
+    double b0, r0, b1, r1, b2, r2;
+    fmfb_run(0, &b0, &r0);
+    fmfb_run(50, &b1, &r1);
+    fmfb_run(100, &b2, &r2);
+    snprintf(what, sizeof what, "FEEDBK, feedback FM: the harmonics over the fundamental %.3f -> %.3f (50) -> %.3f (100), the level x%.2f, x%.2f",
+             b0, b1, b2, r1 / r0, r2 / r0);
+    check(what, b0 < 0.05 && b1 > 0.1 && b2 > b1 && r1 / r0 > 0.6 && r1 / r0 < 1.5 && r2 / r0 > 0.5 && r2 / r0 < 1.6);
+}
 static void test_sshape(void)
 {
     char what[200];
@@ -1360,6 +1407,7 @@ int main(int argc, char **argv)
     test_mst();
     test_rec_trk();
     test_sshape();
+    test_fmfb();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));
     printf("ear: %s\n", bad ? "FAILED" : "all ok");

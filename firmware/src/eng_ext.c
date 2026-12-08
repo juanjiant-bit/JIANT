@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (JIANT EAR) EXT, engine 15 (ENGI_INPUT, INPUT's number): the outside world through the FM-1. What comes in by USB
  * (the host's audio, or an audio interface on USB HOST: bus.c uin_l / uin_r) plays on the part (THRU: in stereo, WIDTH
- * from mono to wide, GAIN up to +5 dB, TONE, DESTROY, FEEDBK's comb at the last note), through its FILTER, its sends and
+ * from mono to wide, GAIN up to +5 dB, TONE, DESTROY, FEEDBK's feedback FM at the last note), through its FILTER, its sends and
  * the buses like any part. The keys play it too: each voice the input pitched to the key (C4 as it comes) by two heads
  * reading smp.c's live ring, crossfaded (SIZE the window, DELAY how far back), apart across the field; FREEZE holds
  * the ring, the voices then play what it holds, looping. Its REC page records the input or the main out into a slot
@@ -103,7 +103,7 @@ static void ext_block(struct track *t)
     if ((clamp(t->p[P_E0], 0, 1) && uin_on) || on)
         ear_sides();
 }
-/* THRU, then FEEDBK's comb */
+/* THRU, then FEEDBK's feedback FM */
 static uint32_t ext_post(struct track *t, int32_t *out, uint32_t n)
 {
     uint32_t ti = (uint32_t)(t - trk) % NTRK, i, k, live = 0;

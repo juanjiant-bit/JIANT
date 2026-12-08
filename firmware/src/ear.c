@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (JIANT EAR) What EAR's four engines share (SAMPLER eng_sample.c, DRUM-S eng_drums.c, GRAIN eng_grain.c, EXT
- * eng_ext.c): a voice's sample state, the pitch from a slot's root, TONE and DESTROY on a voice, the FEEDBK comb on the
+ * eng_ext.c): a voice's sample state, the pitch from a slot's root, TONE and DESTROY on a voice, the FEEDBK feedback FM on the
  * part (engine_t.post), and the pages EDIT 3 / EDIT 4 (engine_t.xd: eight more parameters in slots no engine of EAR
  * had: P_LN1..P_LN6, P_WRDEP, P_WDUST; params.c track_desc, ui.c ear_x_defaults). EDIT 4 is REC on every one of them:
  * SRC BARS RATE DO (smp_rec.c, smp_bank.c smp_poll). */
@@ -212,46 +212,71 @@ static inline int32_t ear_destroy(ear_td_t *ev, int32_t x, int32_t d)
     return ev->hold;
 }
 
-/* ------------------------------------------------------------------------------ FEEDBK: the part's comb --- */
-/* A comb on the part's sum tuned to its last note (an octave up until it fits the line): the sample resonates at the
- * key's pitch, feeding back into itself; FEEDBK 0 off. engine_t.post: after the voices, before the part's FILTER; keeps
- * the part rendering while it rings (its tail) */
+/* ------------------------------------------------------------------------- FEEDBK: feedback FM on the part --- */
+/* (beta30, the owner: "Feedback deberia ser feedback FM no un resonador") The part's sum read back through a short line
+ * whose delay its own output moves: y[n] = x(n - D(1 + y'[n-1])), y' the last two outputs averaged (an FM operator's
+ * feedback, as the DX does it, against the chaos) and brought to full scale (the level followed, so a quiet sample
+ * goes as far as a loud one). For a sine at the key's pitch that is sin(wn - wD - wD y'): exactly an operator fed back
+ * with index wD, so D is set from the last note's period: FEEDBK 0 .. 100 % index 0 .. ~3 radians (a sine to a saw,
+ * to noise at the top), less in the bass where the line runs out. FEEDBK 0 off (no delay); engine_t.post: after the
+ * voices, before the part's FILTER; keeps the part rendering a moment after its voices (the line's tail) */
 #define EAR_CMB 512u
 static int16_t ear_cmb[NTRK][EAR_CMB];
 static uint16_t ear_cmb_w[NTRK];
 static uint8_t ear_cmb_tail[NTRK];
+static int16_t ear_fy[NTRK][2];      /* the last two outputs */
+static int32_t ear_fpk[NTRK];        /* the level followed */
+static int32_t ear_fdm[NTRK];        /* D now, Q8 frames (glides to the new one across a block) */
 static uint32_t ear_comb(track_t *t, int32_t *out, uint32_t n, int32_t fb, uint32_t live)
 {
-    uint32_t ti = (uint32_t)(t - trk) % NTRK, i, d, w = ear_cmb_w[ti];
+    uint32_t ti = (uint32_t)(t - trk) % NTRK, i, w = ear_cmb_w[ti], per;
     int16_t *ln = ear_cmb[ti];
-    int32_t g;
+    int32_t dm, d0, dd, gq, pk = ear_fpk[ti], y1 = ear_fy[ti][0], y2 = ear_fy[ti][1];
     if (!fb) {
         if (ear_cmb_tail[ti]) {                         /* (off: the line cleared once) */
             for (i = 0; i < EAR_CMB; i++)
                 ln[i] = 0;
             ear_cmb_tail[ti] = 0;
+            ear_fy[ti][0] = ear_fy[ti][1] = 0;
+            ear_fdm[ti] = 0;
         }
         return 0;
     }
     if (live)
-        ear_cmb_tail[ti] = 255;
+        ear_cmb_tail[ti] = 24;                          /* (~70 ms after the last voice: the line empties) */
     else if (ear_cmb_tail[ti])
         ear_cmb_tail[ti]--;
     else
         return 0;
-    d = 0xFFFFFFFFu / (pitch_inc((uint32_t)ear_last_note[ti] * 16u) | 1u);   /* (the period: 2^32 / the increment) */
-    while (d >= EAR_CMB)
-        d >>= 1;
-    if (d < 8u)
-        d = 8u;
-    g = 20000 + fb * 100;                               /* 0.61 .. 0.99 */
+    per = 0xFFFFFFFFu / (pitch_inc((uint32_t)ear_last_note[ti] * 16u) | 1u);   /* (the period: 2^32 / the increment) */
+    per = per > 4096u ? 4096u : per;
+    dm = (int32_t)((per * (uint32_t)fb * 263u) >> 8);   /* (Q8: index fb * 3.2 / 127 rad, over 2 pi, x the period) */
+    dm = dm > (int32_t)((EAR_CMB / 2u - 2u) << 8) ? (int32_t)((EAR_CMB / 2u - 2u) << 8) : dm;
+    d0 = ear_fdm[ti];
+    dd = (dm - d0) / (int32_t)(n ? n : 1u);
+    gq = (int32_t)((32767u << 10) / (uint32_t)(pk + 1024));   /* (Q10: the level to full scale, this block) */
     for (i = 0; i < n; i++) {
-        int32_t y = out[i] + ((ln[(w - d) & (EAR_CMB - 1u)] * g) >> 15);
-        y = clamp(y, -32767, 32767);
-        ln[w & (EAR_CMB - 1u)] = (int16_t)y;
+        int32_t x = clamp(out[i], -32767, 32767), f, o, y, a;
+        uint32_t r, k;
+        ln[w & (EAR_CMB - 1u)] = (int16_t)x;
+        f = clamp((((int32_t)y1 + y2) >> 1) * gq >> 10, -32767, 32767);
+        o = d0 + ((d0 * f) >> 15);                      /* (0 .. 2 D; d0 < 2^16, f < 2^15: within 32 bits) */
+        r = (w << 8) - (uint32_t)o;
+        k = r >> 8;
+        y = ln[k & (EAR_CMB - 1u)];
+        y += ((ln[(k + 1u) & (EAR_CMB - 1u)] - y) * (int32_t)(r & 255u)) >> 8;
+        y2 = y1;
+        y1 = y;
+        a = y < 0 ? -y : y;
+        pk = a > pk ? a : pk - (pk >> 11);
         out[i] = y;
+        d0 += dd;
         w++;
     }
+    ear_fdm[ti] = dm;
+    ear_fpk[ti] = pk;
+    ear_fy[ti][0] = (int16_t)y1;
+    ear_fy[ti][1] = (int16_t)y2;
     ear_cmb_w[ti] = (uint16_t)w;
     return 1;
 }

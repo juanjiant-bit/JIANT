@@ -20,7 +20,7 @@
  * held, REV backwards to its start, SLICE: the region cut in SLICES, each key its slice (C4 the first). KEYS: PITCH the
  * key's pitch (C4 the slot's root), FIXED every key at the root (TUNE still), SLOTS each key its own slot (C4 slot 1 ..
  * D#5 slot 16, the region and the mode the same). CHOKE: a new note cuts the ones sounding (an open hat, a vocal chop).
- * SPREAD: each voice its own place, left and right. FEEDBK: the part's comb, at the last note's pitch (ear.c). REC
+ * SPREAD: each voice its own place, left and right. FEEDBK: feedback FM on the part, its index from the last note's pitch (ear.c). REC
  * records into SLOT (the page's DO = REC; SAVE keeps every recording in the flash, RESET gives the slot back its own) */
 static const char *const N_SMP_MODE[] = {"ONE", "GATE", "LOOP", "PING", "REV", "SLICE", 0};
 enum { SM_ONE, SM_GATE, SM_LOOP, SM_PING, SM_REV, SM_SLICE };
