@@ -462,8 +462,11 @@ def layout_ld(rows, fills=None):
     # layout check fails as before (FELUCCA_REPIN)
     # (FM) the floor is the first pool's start as compile_hot laid it out (CST_BASE): FM's pools can hold UI constants
     # before the sound's first one, so the lowest 'c' row is not where the pool begins
+    # (JIANT EAR beta29) off unless FELUCCA_CSTPIN=1: EAR took ~28 KB of code out from before them, and the floor, recorded
+    # from link to link, kept that much empty flash before them (the image's room gone for nothing). They are read-only
+    # constants, half a KB: where they sit now is only where they land
     cst = [off for off, flag, _ in rows if flag == "c"] + list(CST_BASE.values())
-    LAYOUT_CST.write_text(f". = MAX(., {min(cst):#x});\n" if cst else "\n")   # (as layout.ld's: from .text's start)
+    LAYOUT_CST.write_text(f". = MAX(., {min(cst):#x});\n" if cst and os.environ.get("FELUCCA_CSTPIN") == "1" else "\n")   # (as layout.ld's: from .text's start)
 
 
 def layout_fills(rows, symt, ins, aligns, reach=()):
@@ -521,7 +524,7 @@ def layout_check(rows, mapt, symt):
     sect = {n[6:]: a for n, a, sz, o in map_inputs(mapt) if n.startswith(".text.")}
     moved = []
     for off, flag, name in rows:
-        at = sect.get(name) if flag in "@a" else symt.get(name) if flag in "rc" else None
+        at = sect.get(name) if flag in "@a" else symt.get(name) if flag in "rc" and (flag == "r" or os.environ.get("FELUCCA_CSTPIN") == "1") else None
         if at is not None and at != APP_XIP + off:
             moved.append(f"{name} {APP_XIP + off:#x} -> {at:#x}")
     return moved

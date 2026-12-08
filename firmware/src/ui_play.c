@@ -182,17 +182,58 @@ static void pl_text_c(int32_t cx, int32_t cy, const aafont_t *f, int big, const 
 
 
 /* ---------------------------------------------------------------- the cards --- */
-static struct { char l[12], v[16]; int16_t r; uint8_t hot; } pl_card[4];
+static struct { char l[12], v[16]; int16_t r; uint8_t hot; const char *h; } pl_card[4];
 static uint8_t pl_rec;                                  /* draw_column records (the bands draw) */
 /* the mock-up's words for the cards' short labels (pairs: short, shown) */
 static const char PL_WORD[] = "DLY\0DELAY\0REV\0SPACE\0"
                               "DENSITY\0DENS\0REVERB\0SPACE\0";
+/* (beta29, the owner: "it is not clear what each parameter does") a line for each name, shown while its knob turns
+ * (play_top: where the tabs are): pairs of the name and what it does, in Spanish capitals */
+static const char PL_HELP[] =
+    "KIT\0KIT A (SLOTS 1-8) O KIT B (9-16)\0" "TUNE\0AFINACION EN SEMITONOS\0" "LENGTH\0CUANTO DURA EL SONIDO\0"
+    "TONE\0IZQ: MAS OSCURO  DER: MAS BRILLANTE\0" "MORPH\0MEZCLA EL KIT A CON EL KIT B\0"
+    "BLEND\0COMO SE MEZCLAN LOS DOS KITS\0" "DRIVE\0SATURACION, MAS SUCIO\0" "FEEDBK\0RESONANCIA METALICA (PEINE)\0"
+    "FEEDBACK\0CUANTO VUELVEN LOS ECOS\0" "CHOKE\0UN SONIDO NUEVO CORTA AL ANTERIOR\0"
+    "TARGET\0A QUE SONIDOS DEL KIT AFECTA\0" "SLOT\0QUE SAMPLE SUENA (1-16)\0"
+    "START\0DESDE DONDE ARRANCA EL SAMPLE\0" "MODE\0COMO SE REPRODUCE\0" "DESTROY\0DEGRADA: MENOS BITS, MAS RUIDO\0"
+    "KEYS\0PITCH AFINADO, FIXED FIJO, SLOTS 1 X TECLA\0" "SLICES\0EN CUANTAS PARTES SE CORTA\0"
+    "SPREAD\0ABRE LAS VOCES EN ESTEREO\0" "XFADE\0SUAVIZA EL CORTE DEL LOOP\0"
+    "STRETCH\0ESTIRA EL TIEMPO SIN CAMBIAR TONO\0" "SHIFT\0CAMBIA EL TONO SIN CAMBIAR TIEMPO\0"
+    "CONTRAST\0IZQ: MAS PAREJO  DER: MAS GOLPE\0" "DENSITY\0CUANTOS GRANOS POR SEGUNDO\0"
+    "VARIA\0VARIACION AL AZAR EN CADA GOLPE\0" "T.SRC\0ATAQUE TOMADO DE OTRO SLOT\0" "TRANS\0TRANSPONE LAS NOTAS\0"
+    "POS\0EN QUE PARTE DEL SAMPLE LEE\0" "SIZE\0TAMANO DE CADA GRANO / SALA\0" "SPRAY\0DESORDEN EN LA POSICION\0"
+    "DETUNE\0DESAFINA CADA GRANO AL AZAR\0" "REVERSE\0GRANOS AL REVES (PROBABILIDAD)\0"
+    "TRAVEL\0COMO SE MUEVE LA LECTURA\0" "SPEED\0VELOCIDAD DEL RECORRIDO\0" "REGION\0CUANTO DEL SAMPLE RECORRE\0"
+    "WINDOW\0FORMA DE CADA GRANO\0" "PLAY\0CLOUD: NUBE  OSC: OSCILADOR\0" "FORMANT\0COLOR DE LA VOZ, ARRIBA/ABAJO\0"
+    "SHIMMER\0GRANOS UNA OCTAVA ARRIBA\0" "SRC\0QUE SE GRABA\0" "BARS\0CUANTO SE GRABA\0" "RATE\0VELOCIDAD\0"
+    "DO\0OCT+ HACE LA ACCION\0" "GAIN\0VOLUMEN DE ENTRADA\0" "THRU\0LA ENTRADA SUENA DIRECTA\0"
+    "FREEZE\0CONGELA LO QUE ENTRA\0" "VOICES\0CUANTAS VOCES SUENAN\0" "WIDTH\0ANCHO ESTEREO\0"
+    "DELAY\0ENVIO AL ECO\0" "ATK\0ATAQUE: CUANTO TARDA EN SUBIR\0" "DEC\0DECAY: CUANTO TARDA EN BAJAR\0"
+    "SUS\0SUSTAIN: NIVEL MIENTRAS TOCAS\0" "REL\0RELEASE: COLA AL SOLTAR\0" "LEVEL\0VOLUMEN DE LA PISTA\0"
+    "PAN\0IZQUIERDA / DERECHA\0" "CUT\0FRECUENCIA DEL FILTRO\0" "RES\0RESONANCIA DEL FILTRO\0"
+    "FILTER\0TIPO DE FILTRO\0" "TYPE\0TIPO\0" "DIST\0ENVIO A LA DISTORSION\0" "CHORUS\0ENVIO AL CHORUS\0"
+    "SPACE\0ENVIO A LA REVERB\0" "DLY\0ENVIO AL ECO\0" "REV\0ENVIO A LA REVERB\0" "TIME\0TIEMPO DEL ECO\0"
+    "DEPTH\0CUANTO MODULA\0" "WAVE\0FORMA DE LA ONDA\0" "SHAPE\0FORMA\0" "AMP\0MODULA EL VOLUMEN\0"
+    "PITCH\0MODULA LA AFINACION\0" "FADE\0ENTRADA GRADUAL\0" "SYNC\0AL TEMPO DE LA CANCION\0"
+    "GLIDE\0DESLIZA ENTRE NOTAS\0" "POLY\0POLIFONICO O MONO\0" "OCT\0OCTAVAS QUE RECORRE\0"
+    "GATE\0LARGO DE CADA NOTA\0" "ORDER\0ORDEN DE LAS NOTAS\0" "SWING\0SWING: CORRE LOS CONTRATIEMPOS\0"
+    "PROB\0PROBABILIDAD DE QUE SUENE\0" "ROOT\0TONICA DE LA ESCALA\0" "SCALE\0ESCALA\0"
+    "QUANT\0AJUSTA LAS TECLAS A LA ESCALA\0" "PROG\0PROGRESION DE ACORDES (OFF: NADA)\0"
+    "EVOLVE\0VARIA LA PROGRESION CON EL TIEMPO\0" "SKIP\0PISTA QUE NO SIGUE LOS ACORDES\0"
+    "DUCK\0BAJA EL RESTO CUANDO SUENA EL BOMBO\0" "MIX\0MEZCLA SECO / EFECTO\0" "DAMP\0OSCURECE LA COLA\0"
+    "SCATTER\0DESORDENA LOS ECOS\0" "RIGHT\0TIEMPO DEL ECO DERECHO\0" "DIV\0DIVISION DEL TIEMPO\0"
+    "LEN\0LARGO DEL PATRON\0" "PAT\0PATRON\0" "SLEW\0SUAVIZA LOS SALTOS\0" "STEREO\0ANCHO ESTEREO\0"
+    "WIDE\0ANCHO ESTEREO\0" "CLIP\0LIMITA LOS PICOS\0" "PUNCH\0MAS GOLPE EN LOS ATAQUES\0"
+    "HOLD\0MANTIENE LAS NOTAS\0" "UNISON\0VOCES DESAFINADAS JUNTAS\0";
 static void pl_record(uint32_t c, const char *label, const char *val, const char *unit, int32_t ratio, int hot)
 {
     const char *w = PL_WORD;
     uint32_t n;
     (void)unit;                                         /* (the mock-up's balls: the value alone) */
     if (c >= 4u) return;
+    pl_card[c].h = 0;
+    for (n = 0; PL_HELP[n]; n += str_len(PL_HELP + n) + 1u, n += str_len(PL_HELP + n) + 1u)
+        if (str_eq(PL_HELP + n, label)) { pl_card[c].h = PL_HELP + n + str_len(PL_HELP + n) + 1u; break; }
     str_cpy(pl_card[c].l, label, sizeof pl_card[c].l);
     for (; *w; w += str_len(w) + 1u, w += str_len(w) + 1u)
         if (str_eq(w, label)) { str_cpy(pl_card[c].l, w + str_len(w) + 1u, sizeof pl_card[c].l); break; }
@@ -273,7 +314,7 @@ static void play_top(void)
 {
     static uint32_t drawn;
     char ttl[24], sub[24], bpm[8];
-    const char *nm[8], *tab[8];
+    const char *nm[8], *tab[8], *help;
     uint8_t cnt[8];
     uint32_t lv = 0, at = 0, n = lz_on() && !pl_home_tracks() && !pl_layer ? tabs_now(nm, tab, cnt, &lv, &at) : 0u, k, sig, first = 0;
     uint16_t tc = trk_col(song.sel), mid = ux_mix(T_BG, T_TEXT, 60), pc = room_now == RM_LFO ? T_THEME : T_TEXT;
@@ -301,6 +342,22 @@ static void play_top(void)
     sig = str_hash(str_hash(str_hash(song.sel * 131u + room_now * 7u + ux.gen * 977u, ttl), sub), bpm) +
           (uint32_t)song.playing * 3u + (song.rec != 0u) * 5u + lv * 40503u + n * 7919u + pl_layer * 104729u;
     for (k = 0; k < n; k++) sig = (sig ^ str_hash(k, nm[k])) * 16777619u;
+    {   /* (beta29) while a knob turns, what it does; on a kit, while a key is held, the sound it plays */
+        uint32_t c;
+        help = 0;
+        for (c = 0; c < 4u && !pl_layer && ui.menu != 1; c++)
+            if (pl_card[c].hot && pl_card[c].h) help = pl_card[c].h;
+        if (!help && !pl_layer && drum_track(TSEL) && !song.grid)
+            for (c = 0; c < 27u && !help; c++)
+                if (((fm1_in.notes & ~kb_layer) >> c & 1u) && kb_trk[c] == song.sel && kb_note[c] != KB_SILENT)
+                    help = drum_lane_name(TSEL, drum_note_lane(TSEL, kb_note[c]));
+        if (help && (!n || pl_home_tracks())) {         /* (no tabs: HOME, ..: where the sound's name stands) */
+            str_cpy(sub, help, sizeof sub);
+            sig = str_hash(sig, sub);
+            help = 0;
+        }
+        if (help) sig = str_hash(sig + 0x5Bu, help);
+    }
     if (!ui.force && sig == drawn) return;
     drawn = sig;
     cv_begin(240, pl_home_tracks() ? PL_HOME_Y : PL_TOP_H, T_BG);   /* (HOME: no tabs, its balls from row 26) */
@@ -329,13 +386,20 @@ static void play_top(void)
         int32_t e;
         text_fit(b, sizeof b, ttl, &AF_M, x - 40);
         e = cv_text_on(32, PL_CAPY(M, 15), &AF_M, b, T_TEXT, T_BG);
-        if (sub[0] && x - (e + 6) > 20) {
-            text_fit(b, sizeof b, sub, &AF_S, x - (e + 6) - 4);
-            cv_text_on(e + 6, PL_CAPY(M, 15) + AF_M_CAP_Y + AF_M_CAP_H - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, b,
+        if (sub[0] && x - (e + 6) > 20) {               /* (beta29, the owner: the engine's and the sound's names bigger:
+                                                         * the medium face where they fit) */
+            const aafont_t *f = text_w(&AF_M, sub) <= x - (e + 8) - 4 ? &AF_M : &AF_S;
+            text_fit(b, sizeof b, sub, f, x - (e + 8) - 4);
+            cv_text_on(e + 8, PL_CAPY(M, 15) + AF_M_CAP_Y + AF_M_CAP_H - (f == &AF_M ? AF_M_CAP_H + AF_M_CAP_Y : AF_S_CAP_H + AF_S_CAP_Y), f, b,
                        ui.msg_t ? T_TEXT : mid, T_BG);
         }
     }
-    if (n) {   /* the tabs: words, the open one in a pill */
+    if (help) {                                         /* (beta29) the line instead of the tabs, in a pill */
+        char b[44];
+        pl_pill(4, 30, 232, 18, pc, T_BG);
+        text_fit(b, sizeof b, help, &AF_S, 222);
+        pl_text_c(120, 39, &AF_S, 0, b, T_BG, pc);
+    } else if (n) {   /* the tabs: words, the open one in a pill */
         if (n > 5u) { first = lv < 2u ? 0u : lv + 3u > n ? n - 5u : lv - 2u; n = 5u; }
         for (k = 0; k < n; k++) {
             int32_t w = 232 / (int32_t)n, cx = 4 + w * (int32_t)k + w / 2;
@@ -605,8 +669,12 @@ static void pm_home(void)
         }
     sound_name(&trk[sel], nm);
     if (!nm[0]) str_cpy(nm, trk_engp(&trk[sel])->name, sizeof nm);
-    text_fit(nm, sizeof nm, nm, &AF_M, 200);
-    cv_text_on(10, PL_CAPY(M, 9), &AF_M, nm, T_TEXT, T_BG);
+    text_fit(nm, sizeof nm, nm, &AF_L, 140);          /* (beta29: the sound's name in the large face, its engine after) */
+    {
+        int32_t e = cv_text_on(10, PL_CAPY(L, 11), &AF_L, nm, T_TEXT, T_BG);
+        cv_text_on(e + 8, PL_CAPY(L, 11) + AF_L_CAP_Y + AF_L_CAP_H - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, trk_engp(&trk[sel])->name,
+                   ux_mix(T_BG, T_TEXT, 60), T_BG);
+    }
 }
 /* EDIT SAMPLER: the sample as ovals, a fourteenth each, tall as it is loud; what plays pink, START and LENGTH a yellow
  * bracket, the head a red dot */
