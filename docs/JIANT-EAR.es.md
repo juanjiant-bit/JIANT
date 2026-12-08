@@ -1481,3 +1481,14 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - Después de la última repetición hay una pausa, y vuelve el sonido.
 - **El confeti:** ya no sale de las pelotas (HOME, SAMPLER, KIT, DELAY; el PUNCH del MASTER es ahora un anillo). Queda como textura de fondo en la modulación (LFO).
 - **Costo:** los fondos y discos se pintan por filas (`fl_blob`, `fl_span` recortado a la pantalla).
+
+### 0.50 Cada motor con su figura (beta41)
+- **El pedido:** «Mucho mejor, es por ahí; ahora dale así entidad a cada motor».
+- **Cada motor tiene una figura propia, grande y plana,** en todas sus páginas de EDIT. Sus páginas especiales tienen dibujo propio: EDIT 1, MORPH, SOUND y REC. La figura va sobre una escena de color fuerte que cambia con cada nota; cada motor arranca en su color. Las cuatro perillas de la página mueven la figura.
+  - **SAMPLER:** el resorte sobre el disco gigante. Las perillas 1 a 4 cambian su alto, su largo, su grosor y su inclinación.
+  - **GRAIN:** discos grandes que giran despacio uno alrededor del otro. Las perillas 1 a 4 cambian cuántos son, su tamaño, la distancia entre ellos y la velocidad.
+  - **DRUM-S:** las ocho pelotas en fila, cada una tan grande como su perilla. La pantalla toma el color del último golpe y la pelota salta.
+  - **EXT:** franjas horizontales que respiran con lo que entra, con un disco en el medio. Se deslizan salvo con FREEZE.
+- **MORPH:** dos discos gigantes, A (el sonido del kit) y B (adonde lo manda TO). Cada uno es tan grande como suena en la mezcla de MORPH y se pisan en el medio; sus nombres van grandes.
+- **SOUND y SOUND 2:** las ocho pelotas son planas y grandes, sobre el color del último golpe. La elegida va con anillo.
+- El seguidor de volumen de la pista elegida queda siempre encendido para los dibujos.
