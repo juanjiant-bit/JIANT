@@ -35,3 +35,6 @@ FM1_INLINE void fm1_pad2(void) {}
 #else
 #define FM1_PAD(n) ((void)0)
 #endif
+/* FM1_KEEP(x): x's address handed to an empty asm, so the compiler keeps x as it is, used or not, and its layout with
+ * it (V10.8.99: SCENE's RAM, kept for the sound's pinned code that still reads it, seq.c scene_ram_kept) */
+#define FM1_KEEP(x) __asm__("" : : "r"(&(x)))   /* (no outputs: volatile all the same) */

@@ -610,8 +610,8 @@ static uint32_t scn_keys;                           /* the keys down that play t
  * (ui_scene.c) and its project blocks (skipped on load). Nothing sets scn_on now: it stays OFF, the keys, the notes
  * and the blocks take their path of SCENE OFF. Its lines in the sound's pinned code stay as they were (the sound's
  * layout, tools/audio_layout.txt: not one function moved or changed), inert; SCENE_KEEP keeps its RAM opaque so that
- * code compiles as before */
-#define SCENE_KEEP(x) __asm__ volatile("" : : "r"(&(x)))
+ * code compiles as before (hal/fm1_cc.h FM1_KEEP: no inline asm outside hal/) */
+#define SCENE_KEEP(x) FM1_KEEP(x)
 static __attribute__((noinline)) void scene_ram_kept(void)   /* (project.c: a load, a new project) */
 {
     SCENE_KEEP(scn_on); SCENE_KEEP(scn_role); SCENE_KEEP(scn_pat); SCENE_KEEP(scn_dreq); SCENE_KEEP(scn_fnote);
