@@ -191,7 +191,7 @@ static const menu_flag_t *menu_flag(uint32_t row)
 static uint32_t menu_n(uint32_t row)
 {
     const vel_row_t *vr = vel_row(row);
-    return row == MI_COLOR ? NPALETTES : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD || row == MI_BT ? 3u :
+    return row == MI_COLOR ? NPALETTES : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD || row == MI_BT || row == MI_HELP ? 3u :
            row == MI_HOLD || row == MI_MIDIOUT || row == MI_LEARN ? 4u : vr ? vr->n : row == MI_OCTBEND ? 8u : row == MI_MIDIMAP ? MLM_N : row == MI_USB ? 6u : row == MI_SERIAL ? 5u + FELUCCA_USB_HOST : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF ? NELEM(SCROFF_N) : 2u;
 }
 static uint32_t menu_get(uint32_t row)
@@ -206,7 +206,7 @@ static uint32_t menu_get(uint32_t row)
     switch (row) {
     case MI_COLOR: return settings.palette % NPALETTES;
     case MI_SCOPE: return ui_scope != 0u;
-    case MI_HELP: return !(ui_help_off & 1u);
+    case MI_HELP: return ui_help_off & 1u ? 0u : ui_help_off & 4u ? 2u : 1u;   /* (beta43) OFF, ES, EN */
     case MI_PRSCR: return (ui_help_off >> 1) & 1u;   /* (V10.7.81, the owner) */
     case MI_LOWCUT: return settings.lowcut % 3u;
     case MI_USB: return (ui_prefs & PREF_USB_FIXED) ? 1u + usb_lvl % 5u : 0u;
@@ -239,7 +239,8 @@ static const char *menu_vname(uint32_t row, uint32_t v)
         return vr->nm + v % vr->n * vr->w;
     switch (row) {
     case MI_COLOR: return UI_PALETTES[v % NPALETTES].name;
-    case MI_SCOPE: case MI_HELP: return SCOPEOPT_N[v & 1u];
+    case MI_SCOPE: return SCOPEOPT_N[v & 1u];
+    case MI_HELP: return v % 3u == 2u ? "EN" : v % 3u ? "ES" : "OFF";   /* (beta43) the help's language */
     case MI_PRSCR: return v & 1u ? "MENU" : "SCROLL";
     case MI_LOWCUT: return SPK_EQ[v % 3u];
     case MI_USB: return str_nth(USBLVL_N, (unsigned)(v % 6u));
@@ -295,7 +296,7 @@ static void menu_put(uint32_t row, uint32_t v)
         ui.force = 1;
         break;
     case MI_SCOPE: ui_scope = (uint8_t)(v & 1u); ui.force = 1; break;
-    case MI_HELP: ui_help_off = (uint8_t)((ui_help_off & ~1u) | !(v & 1u)); break;
+    case MI_HELP: ui_help_off = (uint8_t)((ui_help_off & ~5u) | (v % 3u == 0u) | (v % 3u == 2u) << 2); ui.force = 1; break;
     case MI_PRSCR: ui_help_off = (uint8_t)((ui_help_off & ~2u) | (v & 1u) << 1); break;   /* (V10.7.81) PRESETS: the knob
                                                         * opens SAVE > PRESETS (bit 1; 0, older settings: SCROLL) */   /* (V10.7.60) */   /* (0.9.7) the EDIT pages so from the next frame */
     case MI_LOWCUT: settings.lowcut = v; fx_lowcut = (uint8_t)v; break;

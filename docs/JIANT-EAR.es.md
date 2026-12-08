@@ -1517,3 +1517,12 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - **BOOM:** más graves y más panza (los ~150 Hz).
   - **DRIVE:** satura el golpe con el nivel compensado; más denso.
   - El dibujo es el golpe como una forma plana grande que se redibuja en cada golpe: SNAP es la punta, PUNCH el cuerpo, DRIVE aplana el techo y BOOM es la panza oscura detrás.
+
+### 0.52 Español e inglés (beta43)
+- **El pedido:** «¿podés hacerlo en español e inglés el sistema?».
+- **MENU > DISPLAY > HELP** ahora tiene tres valores: **ES** (el de siempre y el que viene por defecto), **EN** y **OFF**. Se guarda con la configuración en el bit 2 de `ui_help_off`; las configuraciones viejas quedan en ES.
+- **Qué cambia de idioma:** todas las líneas de ayuda de las perillas, las de SOUND, TRIM y PUNCH, y los textos de REC, TRIM y la tira de slots (VACIO/EMPTY, ESPERA/WAIT, RAM, SIN GUARDAR/RAM, NOT SAVED, FABRICA/FACTORY, LLENA/FULL…).
+  - En el código (`ui_play.c`), las tablas tienen tres textos por nombre: el nombre, el español y el inglés (`pl_look`, `pl_tr`).
+  - Los nombres de los parámetros y los mensajes ya estaban en inglés y no cambian.
+- Con HELP en OFF, la línea de ayuda de las perillas ya no aparece.
+- **La guía web** está en los dos idiomas: `guia/` en español y `guia/en.html` en inglés, con un enlace para cambiar arriba.
