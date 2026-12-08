@@ -690,7 +690,22 @@
   .port .links .na { opacity: .5; pointer-events: none; }
   .emuctl { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
   /* the emulator full screen: the browser's own where it has one, else the frame over the whole page (iPhone) */
-  #emubox { position: relative; }
+  #emubox { position: relative; border: 0; background: transparent; overflow: visible; }   /* the panel on the page itself, no box around it */
+  #emubox iframe { background: transparent; }
+  #emubox:fullscreen, #emubox.max { background: var(--bg); }
+  #emubox .emufs { position: absolute; top: 6px; right: 6px; z-index: 2; width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--line);
+    background: var(--bg); color: var(--fg); font: 700 18px/1 var(--display); cursor: pointer; display: grid; place-items: center; }
+  #emubox .emufs:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  #emubox.max .emufs, #emubox:fullscreen .emufs { display: none; }
+  .vpills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
+  .vpills[hidden] { display: none; }
+  .vpills button, .vpills .vmore select { font: 800 12px/1 var(--display); letter-spacing: .04em; text-transform: uppercase; padding: 8px 13px; border-radius: 999px;
+    border: 1.5px solid var(--line); background: transparent; color: inherit; cursor: pointer; }
+  .vpills button[aria-pressed="true"], .vpills .vmore select.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .vpills .vmore select { appearance: none; -webkit-appearance: none; padding-right: 26px; max-width: 230px;
+    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position: right 13px top 50%, right 8px top 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+  .vpills .vmore select option { color: #111; background: #fff; text-transform: none; }
   #emubox .emuexit { display: none; position: absolute; bottom: 10px; right: 10px; z-index: 2; opacity: .85; }
   #emubox.max { position: fixed; inset: 0; z-index: 100; border: 0; border-radius: 0; background: var(--bg); }
   #emubox.max .emuexit, #emubox:fullscreen .emuexit { display: inline-flex; }
@@ -1426,7 +1441,7 @@
 
   <!-- ======================================================================================= emulator -->
   <section class="view" id="v-emu" hidden>
-    <div class="viewhead"><div><p class="eyebrow" data-t="vEmu"></p><h1 id="emutitle"></h1></div><div class="emuctl"><details class="emuopt" id="emuopt"><summary data-t="emuOpts"></summary><div class="emuctl"><label class="field" id="emuverbox" hidden><span data-t="emuVer"></span><select id="emuver"></select></label><label class="field" style="min-width:240px"><span data-t="emuMidi"></span><select id="emumidi"></select></label></div></details><button class="btn" id="emufull" type="button" data-t="scrFull"></button></div></div>
+    <div class="viewhead"><div><p class="eyebrow" data-t="vEmu"></p><h1 id="emutitle"></h1><div class="vpills" id="emuverbox" role="group" data-t-label="emuVer" hidden><button type="button" data-ver="" data-t="emuVerRec"></button><button type="button" data-ver="beta" id="emuvbeta" data-t="emuVerBetaS"></button><label class="vmore"><select id="emuver" data-t-label="emuVer"></select></label></div></div><div class="emuctl"><details class="emuopt" id="emuopt"><summary data-t="emuOpts"></summary><div class="emuctl"><label class="field" style="min-width:240px"><span data-t="emuMidi"></span><select id="emumidi"></select></label></div></details><button class="btn" id="emufull" type="button" data-t="scrFull"></button></div></div>
     <div class="emubar" id="emubar">
       <button class="hb rec" id="ebrec" type="button"><i>●</i><b data-t="ebRec"></b><small id="ebrect">00:00</small></button>
       <label class="hb sel"><span data-t="ebSong"></span><select id="ebsong" aria-label="song"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option><option value="5">6</option><option value="live" data-t="stLive"></option></select></label>
@@ -1437,7 +1452,7 @@
       <button class="hb" id="ebeditor" type="button"><i>▥</i><b data-t="ebEditor"></b></button>
       <p class="ebstat" id="ebstat" role="status"></p>
     </div>
-    <div class="framebox" id="emubox"><button class="btn emuexit" id="emuexit" type="button" data-t="scrExitFull"></button><iframe id="f-emu" title="Emulator" loading="lazy" allow="autoplay; midi; fullscreen"></iframe></div>
+    <div class="framebox" id="emubox"><button class="emufs" id="emufs" type="button" data-t-label="scrFull" title="">⛶</button><button class="btn emuexit" id="emuexit" type="button" data-t="scrExitFull"></button><iframe id="f-emu" title="Emulator" loading="lazy" allow="autoplay; midi; fullscreen"></iframe></div>
   </section>
 
   <!-- ======================================================================================= audio editor -->
