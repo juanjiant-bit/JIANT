@@ -509,7 +509,7 @@ kc_w 22 text
 kern 78 text glyph_at
 key_black 28 text
 key_next 292 text drum_oct_note dxo_on midi_local_held mo_key mo_kon trk_index
-key_off 258 text drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
+key_off 258 text * drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
 key_place 46 text key_black
 keys_mode 52 text ckeys_on cur_page grid_on keys_pg name_on pads_on
 keys_pg 56 text cur_page
@@ -939,9 +939,9 @@ pl_sq 146 text
 pl_text_c 78 text cv_text_flags text_run
 pl_tone 44 text
 play_bot 720 text cv_begin cv_blit pl_ball pl_cards_sig pl_disc pl_ring pl_text_c text_fit text_w ux_mix
-play_mid 25170 text bt_hw_seg cv_begin cv_blit cv_rect cv_rrect cv_text_flags cv_text_r drums_lane fmt_cat fmt_fix gr_smp graph_project_used hm_dg_at hm_len hm_now lfo_wave param_format pl_ball pl_band pl_burst pl_cards_sig pl_conf pl_dashes pl_disc pl_faint pl_g pl_home_tracks pl_op pl_oval pl_peaks pl_poly pl_px pl_ring pl_row pl_seg pl_sq pl_text_c pl_tone pm_note pm_step preset_at preset_pos save_level sound_name str_cat str_cpy str_nth text_fit text_run text_w up_name up_used ux_mix
+play_mid 25138 text bt_hw_seg cv_begin cv_blit cv_rect cv_rrect cv_text_flags cv_text_r drums_lane fmt_cat fmt_fix gr_smp graph_project_used hm_dg_at hm_len hm_now lfo_wave param_format pl_ball pl_band pl_burst pl_cards_sig pl_conf pl_dashes pl_disc pl_faint pl_g pl_home_tracks pl_op pl_oval pl_peaks pl_poly pl_px pl_ring pl_row pl_seg pl_sq pl_text_c pl_tone pm_note pm_step preset_at preset_pos save_level sound_name str_cat str_cpy str_nth text_fit text_run text_w up_name up_used ux_mix
 play_top 2470 text cv_begin cv_blit cv_rect cv_rrect cv_text_flags drum_note_lane fmt_fix graph_project_used lz_fam lz_on nav_cur nav_list nav_sec pl_disc pl_home_tracks pl_ring pl_text_c sound_name str_cpy str_nth text_fit text_w ux_mix
-pm_note 622 text pl_band pl_disc pl_faint pl_ring pl_seg
+pm_note 1592 text cv_text_flags cv_text_r fmt_cat note_name pl_faint pl_sq str_cat str_cpy ux_mix
 pm_step 726 text cv_rrect cv_text_flags fmt_fix pl_band pl_disc pl_faint pl_px pl_ring pl_text_c
 power_sound_of 64 text apply_preset_to init_sound_of
 preset_all_at 10 text
@@ -1056,10 +1056,10 @@ sc_track 588 text chord_build_mode input_on midi_local_held mo_key mo_kon rec_no
 scale_mask 32 text
 scale_snap 52 text scale_mask
 scale_steps 112 text scale_mask scale_snap
-scene_drum_tick 272 text div_samples trk_note_off trk_note_on
-scene_follow 140 text sc_track scene_follow_off trk_index
-scene_follow_off 82 text input_off mo_koff
-scene_key 324 text input_off kb_map midi_local_held mo_koff sc_track
+scene_drum_tick 272 text * div_samples trk_note_off trk_note_on
+scene_follow 140 text * sc_track scene_follow_off trk_index
+scene_follow_off 82 text * input_off mo_koff
+scene_key 324 text * input_off kb_map midi_local_held mo_koff sc_track
 scr_fill 44 text lcd_fill scr_out
 scr_get 32 text
 scr_holes 64 text

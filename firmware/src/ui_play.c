@@ -440,7 +440,7 @@ static uint32_t pl_kind(void)
     case GR_LFO: return PM_LFO;
     case GR_FX: return PM_FX;
     case GR_ROLL: case GR_STEPS: case GR_COMP: case GR_MOTION: case GR_EVENTS:
-        return str_eq(pg->title, "STEP") || drum_track(TSEL) ? PM_STEP : PM_NOTE;
+        return drum_track(TSEL) ? PM_STEP : PM_NOTE;   /* ((beta34) a melodic track's STEP page too: the piano roll) */
     case GR_SCALE: return PM_SCALE;
     case GR_HARM: return PM_HARM;
     case GR_SCENE: return PM_SCENE;
@@ -1257,27 +1257,103 @@ static void pm_ring(void)
     pl_text_c(120, 62, &AF_M, 1, b, T_TEXT, pl_px(120, 62));
 }
 /* SEQ NOTE (a melody): the bank's sixteen steps as balls at their pitch, joined, the step picked red */
+/* (beta34, the owner: "el nuevo piano roll o timeline de notas no se entiende nada") SEQ's notes as a piano roll: a
+ * row a semitone (the black keys' rows shaded, every C ruled and named), a column a step (the beats ruled, the steps
+ * past LEN shaded), each note a bar from its step as long as it lasts (its TIEs, else the track's GATE), the accented
+ * ones red; the step being played a band, the cursor's column framed; above, the cursor's step in words */
 static void pm_note(void)
 {
     const track_t *t = TSEL;
-    uint32_t i, base = (uint32_t)ui.bank * 16u, pl = song.playing ? seq_src(t, t->seq_idx) : 0xFFFFu;
-    int32_t lo = 127, hi = 0, px = -1, py = 0;
+    uint32_t i, j, base = (uint32_t)ui.bank * 16u, len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), pl = song.playing ? seq_src(t, t->seq_idx) : 0xFFFFu;
+    int32_t lo = 127, hi = 0, rows, rh, gy = 16, gx = 28, sw = 13, n, gate = clamp(t->p[P_SGATE], 1, 127);
+    uint16_t shade = ux_mix(T_BG, T_TEXT, room_light() ? 12 : 10), rule = pl_faint(40), beat = pl_faint(30);
+    char b[40], nm[8];
     for (i = 0; i < 16u; i++) {
         const step_t *s = &t->step[(base + i) % NSTEP];
-        if (s->time == ST_NOTE && s->n) { if (s->note[0] < lo) lo = s->note[0]; if (s->note[0] > hi) hi = s->note[0]; }
+        if (s->time == ST_NOTE)
+            for (j = 0; j < s->n && j < 4u; j++) {
+                if (s->note[j] < lo) lo = s->note[j];
+                if (s->note[j] > hi) hi = s->note[j];
+            }
     }
-    if (hi < lo) { lo = 60; hi = 72; }
+    if (hi < lo) lo = hi = 60;
+    lo -= 1; hi += 1;                                   /* (a row of air above and below) */
     if (hi - lo < 12) { lo -= (12 - (hi - lo)) / 2; hi = lo + 12; }
-    for (i = 0; i < 16u; i++) {
+    if (hi - lo > 36) hi = lo + 36;
+    rows = hi - lo + 1;
+    rh = (128 - gy - 2) / rows;
+    rh = rh < 2 ? 2 : rh;
+    for (n = lo; n <= hi; n++) {                        /* the rows: the black keys shaded, each C ruled and named */
+        int32_t y = gy + (hi - n) * rh;
+        if ((0x54Au >> (n % 12)) & 1u)
+            pl_sq(gx, y, 16 * sw, rh, shade);
+        if (n % 12 == 0) {
+            pl_sq(gx, y + rh - 1, 16 * sw, 1, rule);
+            note_name(nm, (uint32_t)n);
+            cv_text_on(2, y + rh / 2 - 5, &AF_S, nm, T_TEXT, T_BG);
+        }
+    }
+    for (i = 0; i <= 16u; i++) {                        /* the columns: the beats ruled; past LEN shaded */
+        int32_t x = gx + (int32_t)i * sw;
+        if (i < 16u && base + i >= len)
+            pl_sq(x, gy, sw, rows * rh, ux_mix(T_BG, T_TEXT, 18));
+        if (i < 16u && base + i == pl)
+            pl_sq(x, gy, sw, rows * rh, ux_mix(T_BG, RM_PINK, 70));
+        pl_sq(x, gy, 1, rows * rh, i % 4u ? ux_mix(T_BG, T_TEXT, 14) : beat);
+    }
+    for (i = 0; i < 16u; i++) {                         /* the notes: a bar each, as long as it lasts */
         const step_t *s = &t->step[(base + i) % NSTEP];
-        int32_t x = 12 + (int32_t)i * 72 / 5, y;
-        int has = s->time == ST_NOTE && s->n, cur = base + i == ui.cursor;
-        if (base + i == pl) pl_band(x - 6, 4, x + 6, 124, 12, RM_PINK);
-        if (!has) { pl_disc(PL_Q(x), PL_Q(116), PL_Q(2), pl_faint(35), 256, 0); if (cur) pl_ring(PL_Q(x), PL_Q(116), PL_Q(7), 32, RM_RED, 256); continue; }
-        y = 108 - (s->note[0] - lo) * 92 / (hi - lo);
-        if (px >= 0) { pl_sm = 3; pl_seg(PL_Q(px), PL_Q(py), PL_Q(x), PL_Q(y), 24, T_THEME == T_BG ? pl_faint(30) : T_THEME); pl_sm = 0; }
-        pl_disc(PL_Q(x), PL_Q(y), PL_Q(cur ? 8 : 6), cur ? RM_RED : T_TEXT, 256, 0);
-        px = x; py = y;
+        uint32_t k = i + 1u;
+        int32_t x = gx + (int32_t)i * sw + 1, w;
+        if (s->time != ST_NOTE || !s->n)
+            continue;
+        while (k < 16u && base + k < len && t->step[(base + k) % NSTEP].time == ST_TIE)
+            k++;
+        w = k > i + 1u ? (int32_t)(k - i) * sw - 2 : (sw - 2) * (gate > 100 ? 100 : gate) / 100;
+        w = w < 3 ? 3 : w;
+        for (j = 0; j < s->n && j < 4u; j++) {
+            int32_t nn = s->note[j], y;
+            uint16_t c = s->flags & SF_ACCENT ? RM_RED : T_TEXT;
+            if (nn < lo || nn > hi)
+                continue;
+            y = gy + (hi - nn) * rh;
+            if (s->probability && s->probability < 100)  /* (a chance: the bar lighter) */
+                c = ux_mix(T_BG, c, 55);
+            pl_sq(x, y, w, rh > 2 ? rh - 1 : rh, c);
+        }
+    }
+    if (ui.cursor >= base && ui.cursor < base + 16u) {  /* the cursor's column framed */
+        int32_t x = gx + (int32_t)(ui.cursor - base) * sw;
+        pl_sq(x, gy - 2, sw + 1, 2, RM_RED);
+        pl_sq(x, gy + rows * rh, sw + 1, 2, RM_RED);
+        pl_sq(x, gy, 1, rows * rh, RM_RED);
+        pl_sq(x + sw, gy, 1, rows * rh, RM_RED);
+    }
+    {   /* above: the cursor's step in words; the page, when the pattern is longer than one */
+        const step_t *s = &t->step[ui.cursor % NSTEP];
+        str_cpy(b, "PASO ", sizeof b);
+        fmt_cat(b, (int32_t)ui.cursor + 1);
+        str_cat(b, "  ", sizeof b);
+        if (s->time == ST_TIE)
+            str_cat(b, "LIGADO", sizeof b);
+        else if (s->time != ST_NOTE || !s->n)
+            str_cat(b, "SILENCIO", sizeof b);
+        else
+            for (j = 0; j < s->n && j < 4u; j++) {
+                note_name(nm, s->note[j]);
+                if (j) str_cat(b, " ", sizeof b);
+                str_cat(b, nm, sizeof b);
+            }
+        cv_text_on(gx, 1, &AF_S, b, T_TEXT, T_BG);
+        if (len > 16u) {
+            str_cpy(b, "", sizeof b);
+            fmt_cat(b, (int32_t)base + 1);
+            str_cat(b, "-", sizeof b);
+            fmt_cat(b, (int32_t)(base + 16u < len ? base + 16u : len));
+            str_cat(b, "/", sizeof b);
+            fmt_cat(b, (int32_t)len);
+            cv_text_r(236, 1, &AF_S, b, pl_faint(70), T_BG);
+        }
     }
 }
 /* LFO MSEQ: sixteen pills filling with the levels, past LEN faint, the step picked capped with the accent's ball */
@@ -1671,7 +1747,7 @@ static uint32_t pm_sig(uint32_t kind)
     case PM_MSEQ: h += ms_ui_step * 7u; for (k = 0; k < 16u; k++) h = h * 33u + (uint32_t)t->p[P_MS0 + k]; break;
     case PM_NOTE:
     case PM_STEP:
-        h += ui.cursor * 7919u + ui.bank * 31u + (song.playing ? seq_src(t, t->seq_idx) * 13u : 0u) + (uint32_t)t->p[P_SLEN];
+        h += ui.cursor * 7919u + ui.bank * 31u + (song.playing ? seq_src(t, t->seq_idx) * 13u : 0u) + (uint32_t)t->p[P_SLEN] + (uint32_t)t->p[P_SGATE] * 3u;
         for (k = 0; k < 16u; k++) {
             const step_t *s = &t->step[(ui.bank * 16u + k) % NSTEP];
             h = h * 33u + s->note[0] * 11u + s->time * 5u + s->n + s->hit * 7u + s->flags + s->acc + s->probability * 3u;
