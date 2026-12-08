@@ -840,6 +840,7 @@ in tune with the rest of the music.
 | **WHSTL** | PRESS, CHAOS, SIZE | SWEEP, RATE, GROUP, TEMP | birds' whistles (and a bat, transposed) |
 | **WING** | BUZZ, DRIFT, SIZE | DOPPLR, RATE, GROUP, TEMP | mosquito, bee, fly |
 | **GLOTT** | MOUTH, ROUGH, SIZE | SWEEP, RATE, GROUP, AIR | mammals: wolf, dog, roar, purr |
+| **DOG** (V10.9.00) | MOUTH, GROWL, SIZE | HOWL, RATE, GROUP, RASP | a dog: barks, growls, howls, whines |
 
 **The call's rhythm** (every mode but CMOS): **RATE** is the syllable rate (0.05–40 a second); **GROUP** how they
 group: **HOLD** (one syllable as long as the note: a coo, a howl, a drone), **TRILL** (no gaps) or *n*+*m* (*n*
@@ -876,6 +877,10 @@ octaves; above 16 syllables a second it narrows, as a bird's trill can only be t
 - **GLOTT**: a glottal pulse into two formants. **MOUTH** closed (oo) to open (aa), and darker to brighter; **ROUGH**
   in two halves of what mammals do: period doubling (a subharmonic, F0/2) up to 50 %, then a logistic map jittering each
   cycle (deterministic chaos: a roar); **AIR**: breath noise. A purr: play low (C1–C2), ROUGH halves the pitch.
+- **DOG** (V10.9.00): GLOTT's voice as a bark: the pitch drops fast from 7 semitones above the key, the formants with
+  it; **SIZE** is also the register (a small yap .. a big woof), **GROWL** GLOTT's ROUGH, **RASP** its AIR, RATE / GROUP
+  the barks (woof .. woof woof). **HOWL** above 0: a held note glides up into a howl; below 0: a whine. Its factory
+  presets (V10.9.01): **DOG** (barks in groups) and **HOWL** (a howl whose vibrato grows).
 
 **Presets** (24): CMOS BIRD, CMOS TRILL, CMOS MONKEY, CMOS BUG · CRICKET, TREE CRICKT, KATYDID, CICADA, TREEFROG, TOAD,
 BULLFROG · CANARY, CARDINAL, DOVE, OWL, PEEPER, BAT · MOSQUITO, BEE, FLY · WOLF, DOG BARK, ROAR, PURR. They are set to

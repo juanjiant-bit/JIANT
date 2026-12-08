@@ -634,6 +634,12 @@ static const preset_t ANIMAL_PRESETS[] = {
                                                      * and the velocity open the mouth */
     {"PULSE TONE", {AN_PULSE, 127, 100, 64, 0, 80, 0, 22}, {0, 70, 40, 40}, 0, TAG(KEYS), FX(0, 10, 25, 35), PAT(6),
      MODS(MENV2(0, 40, 0, 30), MMOD(1, PS_ENV2, PD_CUT, 30), MMOD(2, PS_VEL, PD_CUT, 20))},   /* a struck tone */
+    /* (V10.9.01, the owner: "Dale agrégalo no es algo grande") DOG's own (MODE 5, appended: the stored numbers kept;
+     * the tables after this one moved, the sound's code not: tools/audio_layout.txt): barks in groups, a howl whose
+     * vibrato grows */
+    {"DOG", {AN_DOG, 100, 40, 64, 0, 85, 3, 10}, {0, 64, 127, 30}, 0, TAG(FX), FX(0, 0, 10, 30), PAT(3), .mod = R_CALL},
+    {"HOWL", {AN_DOG, 90, 20, 80, 50, 40, 0, 8}, {6, 64, 127, 60}, 0, 1 | TAG(FX), FX(0, 0, 15, 60), PAT(5),
+     MODS(MLFO(LW_SIN, 84, 1, 0), P_LFADE, 80)},
 };
 
 static const engine_t ENG_ANIMAL = {

@@ -1561,6 +1561,7 @@ static uint32_t preset_orig(const engine_t *e, uint32_t k) { (void)e; return k; 
  * then the bare voices (INIT: one mode each, nothing moving); the stored numbers stay (projects, PROGRAM CHANGE) */
 static const uint8_t ANIMAL_ORDER[] = {24, 25, 5, 27, 13, 15, 26, 12, 28, 6, 9,   /* to play */
                                        3, 17, 16, 2, 0, 1, 4, 7, 10, 11, 14, 20, 21, 22, 23,   /* experiments, calls */
+                                       29, 30,                                              /* (V10.9.01) DOG HOWL */
                                        19, 8, 18};                                          /* INIT */
 _Static_assert(sizeof ANIMAL_ORDER == NELEM(ANIMAL_PRESETS), "ANIMAL's browsing order: every preset once");
 static const uint8_t *preset_order(const engine_t *e, uint32_t *n)
@@ -1975,6 +1976,23 @@ static void preset_go(uint32_t n)                    /* load list index n into t
     preset_hinted();
 }
 
+static void sound_name(const track_t *t, char *b);   /* (ui_draw.c) */
+/* (V10.9.01, the owner: "Puede ser que no se vea en ningún lado el nombre de los presets?") the sound just loaded said
+ * in the header, its engine first when that changed (e0: the engine before) or when asked (EDIT + PRESETS) */
+static void preset_say(uint32_t e0)
+{
+    char b[32];
+    if (ui.msg_t && ui.msg[0] == 'K')                   /* ("KIT OF T4 KEPT" said by the load: the kit not loaded,
+                                                         * its name not the sound's; "ENGINE VOICE": the name instead) */
+        return;
+    b[0] = 0;
+    if (trk_eng(TSEL) != e0) {
+        str_cpy(b, trk_engp(TSEL)->name, 12);
+        str_cat(b, " ", 2);
+    }
+    sound_name(TSEL, b + str_len(b));
+    ui_message(b);
+}
 /* (V10.7) EDIT + PRESETS: the first sound of the next engine in the list (back: of the one before; the user slots one
  * group), its name said */
 static void preset_engine_jump(int32_t dir)
@@ -1988,8 +2006,10 @@ static void preset_engine_jump(int32_t dir)
     }
     if (i >= total) return;
     while (n != cur && preset_at((n + total - 1u) % total, &k) == e) n = (n + total - 1u) % total;
+    ui.msg_t = 0;                                       /* (the kit's message from this load only) */
     preset_go(n);
-    ui_message(e == NENGINES ? "USER SOUNDS" : trk_engp(TSEL)->name);
+    if (e == NENGINES) ui_message("USER SOUNDS");
+    else preset_say(NENGINES);                          /* (V10.9.01) the engine and its first sound's name */
 }
 
 /* (JIANT 0.6.72) PROGRAM CHANGE (midi_control.c midi_pc_req): the list's n-th sound into the track whose channel it
@@ -2050,13 +2070,19 @@ static uint32_t eng_list_pos(uint32_t *total)
 
 static void preset_step(int32_t direction)
 {
-    uint32_t total, cur = preset_pos(&total);
+    uint32_t total, cur = preset_pos(&total), e0 = trk_eng(TSEL), say = ui.home || cur_page()->graph != GR_BROWSE;
     if (!total) { ui_message(list_get() == LIST_USER ? "NO USER SOUNDS: SAVE > USER" : "NO FAVORITES"); return; }
+    if (say)
+        ui.msg_t = 0;
     preset_go(cur >= total ? (direction > 0 ? 0 : total - 1) :
               (cur + (direction > 0 ? 1u : total - 1u)) % total);
-    if (list_get() && (ui.home || cur_page()->graph != GR_BROWSE))   /* (a YouTube user: "it goes to the voice synth and
-                                                         * can't go back": LIST VOX, set on SAVE > PRESETS and kept) */
-        ui_say("LIST ", N_LIST[list_get()]);            /* the LIST said wherever it is not shown */
+    if (say) {                                          /* (V10.9.01) its name, wherever the list is not shown */
+        preset_say(e0);
+        if (list_get())                                 /* (a YouTube user: "it goes to the voice synth and can't go
+                                                         * back": LIST VOX, set on SAVE > PRESETS and kept) */
+            str_cpy(ui.msg2, "LIST ", sizeof ui.msg2), str_cat(ui.msg2, N_LIST[list_get()], sizeof ui.msg2 - 5u);   /* the
+                                                         * LIST said after it, wherever it is not shown */
+    }
 }
 
 /* Seven display rows. Favorites use a bounded window, not a repeating carousel.

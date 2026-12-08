@@ -343,6 +343,16 @@ static uint8_t stored_note(uint32_t slot, uint32_t track, uint32_t step)
     return proj_import(&p, &proj_slot[slot], sizeof proj_slot[slot]) ? p.t[track].step[step].note[0] : 0;
 }
 static int msg_is(const char *s) { return ui.msg_t && str_eq(ui.msg, s); }
+/* (V10.9.01) the selected track's sound said as PRESETS loads it: its name, after its engine's when eng (ui.c preset_say) */
+static int msg_sound(int eng)
+{
+    char b[40], n[16];
+    b[0] = 0;
+    if (eng) { str_cpy(b, trk_engp(TSEL)->name, 12); str_cat(b, " ", 2); }
+    sound_name(TSEL, n);
+    str_cat(b, n, sizeof b - str_len(b));
+    return n[0] && msg_is(b);
+}
 /* (0.9.5) the layer buttons' "HOLD [X] QUICK" hint (gone): anything of it said */
 static int layer_hint_said(void)
 {
@@ -5053,7 +5063,7 @@ static int test_quick_layers(void)
             e1 = TSEL->eng_req;
             btn_down(B_EDIT); frame(); turn(EN_PRESET, 1); frame();
             e2 = TSEL->eng_req;
-            ok = e2 != e1 && msg_is(trk_engp(TSEL)->name);
+            ok = e2 != e1 && msg_sound(1);              /* (V10.9.01: and its first sound's name) */
             preset_pos(&tot);
             turn(EN_PRESET, -1); frame(); btn_up(B_EDIT); frames(64);
             ok &= TSEL->eng_req == e1 && !ui.layer;
@@ -11204,18 +11214,25 @@ static int test_preset_types(void)
         list_put(2u + PT_VOX);
         ui.home = 1; song.sel = 0; frame();
         turn(EN_PRESET, 1); frame();
-        ok = TSEL->eng_req == ENGI_VOICE && msg_is("LIST VOX");   /* (DRUM-X: the first VOX sound, VOICE's) */
+        ok = TSEL->eng_req == ENGI_VOICE && msg_sound(1) && str_eq(ui.msg2, "LIST VOX");   /* (DRUM-X: the first VOX
+                                                         * sound, VOICE's; V10.9.01: its name said, the LIST after it) */
         for (i = 0, seen = 0; i < 40u; i++) {
+            uint32_t e0 = TSEL->eng_req;
             turn(EN_PRESET, i < 20u ? -1 : 1); frame();
             k = TSEL->eng_req == ENGI_DRUM ? 0u : 1u;
             seen |= 1u << k;
-            ok &= PR_TAG(&trk_engp(TSEL)->presets[TSEL->preset]) == PT_VOX && msg_is("LIST VOX");
+            ok &= PR_TAG(&trk_engp(TSEL)->presets[TSEL->preset]) == PT_VOX && msg_sound(TSEL->eng_req != e0) &&
+                  str_eq(ui.msg2, "LIST VOX");
         }
+        for (i = 0; i < 4000u && ui.msg2[0]; i++)
+            frame();
+        ok &= msg_is("LIST VOX");                       /* (the name's time over: the LIST) */
         ok &= seen == 2u;                               /* (never back to an instrument: the user's report) */
         go_page(GR_BROWSE); frame(); ui.msg_t = 0;
         turn(EN_PRESET, 1); frame();
-        ok &= !msg_is("LIST VOX");                      /* (SAVE > PRESETS shows its LIST in KNOB 4's column) */
-        bad += check("  LIST VOX: PRESETS browses the VOX sounds alone (the 'voice synth, can't go back' report); HOME says LIST VOX", ok);
+        ok &= !msg_is("LIST VOX") && !ui.msg_t;         /* (SAVE > PRESETS shows its LIST in KNOB 4's column, the
+                                                         * names in its list: nothing said) */
+        bad += check("  LIST VOX: PRESETS browses the VOX sounds alone (the 'voice synth, can't go back' report); HOME says the sound, then LIST VOX", ok);
         list_put(0);
         ui_power_on();
         ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
@@ -11234,6 +11251,22 @@ static int test_preset_types(void)
         }
         stop_transport(); frame();
         bad += check("  LIST ALL: every track's PRESETS knob both ways round the whole list, playing (every engine, back again)", ok);
+    }
+    {   /* (V10.9.01, the owner: "Puede ser que no se vea en ningún lado el nombre de los presets?") PRESETS on any page
+         * (its header the page's, not the sound's): the name said, the engine's first when it changed; HOME too */
+        uint32_t i, e0;
+        ui_power_on();
+        go_title("ENV"); frame(); ui.msg_t = 0;
+        for (i = 0, ok = 1; i < 40u; i++) {
+            e0 = TSEL->eng_req;
+            turn(EN_PRESET, i < 30u ? 1 : -1); frame();
+            ok &= str_eq(cur_page()->title, "ENV") && msg_sound(TSEL->eng_req != e0) && !ui.msg2[0];
+        }
+        go_home(); frame(); ui.msg_t = 0;
+        e0 = TSEL->eng_req;
+        turn(EN_PRESET, 1); frame();
+        ok &= msg_sound(TSEL->eng_req != e0);
+        bad += check("V10.9.01 PRESETS on a page or HOME: the sound loaded said by its name (its engine first when it changed)", ok);
     }
     return bad;
 }

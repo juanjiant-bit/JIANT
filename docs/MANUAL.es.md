@@ -881,6 +881,7 @@ notas es una secuencia de cantos, afinada con el resto de la música.
 | **WHSTL** | PRESS, CHAOS, SIZE | SWEEP, RATE, GROUP, TEMP | silbidos de pájaros (y un murciélago, transpuesto) |
 | **WING** | BUZZ, DRIFT, SIZE | DOPPLR, RATE, GROUP, TEMP | mosquito, abeja, mosca |
 | **GLOTT** | MOUTH, ROUGH, SIZE | SWEEP, RATE, GROUP, AIR | mamíferos: lobo, perro, rugido, ronroneo |
+| **DOG** (V10.9.00) | MOUTH, GROWL, SIZE | HOWL, RATE, GROUP, RASP | un perro: ladridos, gruñidos, aullidos, gemidos |
 
 **El ritmo del canto** (todos los modos menos CMOS): **RATE** es la tasa de sílabas (0,05–40 por segundo); **GROUP**
 cómo se agrupan: **HOLD** (una sílaba mientras dure la nota: un arrullo, un aullido, un zumbido), **TRILL** (sin pausas)
@@ -920,6 +921,11 @@ trino de un pájaro, que no puede ser a la vez tan rápido y tan ancho (Podos).
   **ROUGH** en dos mitades de lo que hacen los mamíferos: duplicación de período (un subarmónico, F0/2) hasta 50 %,
   después un mapa logístico que mueve cada ciclo (caos determinista: un rugido); **AIR**: ruido de aliento. Un
   ronroneo: tocá grave (C1–C2), ROUGH baja la altura a la mitad.
+- **DOG** (V10.9.00): la voz de GLOTT como ladrido: la altura cae rápido desde 7 semitonos sobre la tecla, los formantes
+  con ella; **SIZE** también es el registro (de un ladrido chico y agudo a un "guau" grande), **GROWL** es el ROUGH de
+  GLOTT, **RASP** su AIR, RATE / GROUP los ladridos (guau .. guau guau). **HOWL** sobre 0: una nota sostenida sube en un
+  aullido; bajo 0: un gemido. Sus presets de fábrica (V10.9.01): **DOG** (ladridos en grupos) y **HOWL** (un aullido
+  con un vibrato que crece).
 
 **Presets** (24): CMOS BIRD, CMOS TRILL, CMOS MONKEY, CMOS BUG · CRICKET, TREE CRICKT, KATYDID, CICADA, TREEFROG, TOAD,
 BULLFROG · CANARY, CARDINAL, DOVE, OWL, PEEPER, BAT · MOSQUITO, BEE, FLY · WOLF, DOG BARK, ROAR, PURR. Están pensados
