@@ -13,6 +13,26 @@ const UPGRADE = [0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7];
 const MAXDATA = 512;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const IS_OTA = (id) => /^ota-/i.test(id.model);
+/* (v1.5.1, after JIANT FM 0.9.11's fm1ota.js; a user: "V15 -> BYTE: it can't find my FM") the waits of the search,
+ * in ms (a test passes short ones): the identity query answered within hs (longer each try), hsTries a port; a
+ * device not found: scanned again findTries times, after backoff, 2 x backoff */
+export const UPDATE_TIMES = { hs: 1000, hsTries: 2, findTries: 3, backoff: 400 };
+/* the ports worth asking for an identity: the FM-1 (official: its own name or the USB composite's), JIANT, Felucca
+ * and its forks, the update loaders. Other gear is not probed while an FM-1-like port is there */
+export const PORT_RE = /smk[ -]?37|fm-?1|felucca|jiant|skiff|ota|composite|sinco|usb-midi|m-?vave|cuvave/i;
+/* Windows names one device's ports "FM-1", "2- FM-1", "MIDIIN2 (FM-1)" / "MIDIOUT2 (FM-1)", "FM-1 1": the device */
+export const portBase = (name) => String(name || "").trim().replace(/^\d+\s*-\s*/, "")
+  .replace(/^MIDI(?:IN|OUT)\d*\s*\((.*)\)$/i, "$1").replace(/\s+\d+$/, "").trim().toLowerCase();
+/* the output of an input: the same name, else the same device name, else the only live output of an FM-1-like name */
+export function pairOutput(input, outs) {
+  const live = outs.filter((o) => o.state !== "disconnected");
+  const same = live.find((o) => o.name === input.name);
+  if (same) return same;
+  const base = portBase(input.name), byBase = live.filter((o) => portBase(o.name) === base);
+  if (byBase.length === 1) return byBase[0];
+  const named = live.filter((o) => PORT_RE.test(o.name || ""));
+  return PORT_RE.test(input.name || "") && named.length === 1 ? named[0] : null;
+}
 
 // errors carry a code the pages translate: notfound, model, stopped, noloader, lost, noreturn,
 // mismatch (detail: the identity the device reports), badreq
@@ -63,7 +83,9 @@ function parseIdentity(pkt) {
   if (d.length !== 34 || d[0] !== 0 || d[1] !== 0x59 || d[2] !== 0x11) return null;
   const txt = String.fromCharCode(...d.slice(6, 33)).replace(/\0+$/, "");
   const m = /^([^_]+)_(\d+)$/.exec(txt);
-  return m ? { text: txt, model: m[1], version: parseInt(m[2], 10) } : null;
+  if (m) return { text: txt, model: m[1], version: parseInt(m[2], 10) };
+  /* (v1.5.1, as JIANT FM's) an identity of another shape (an old or unknown firmware): kept, so the page can name it */
+  return /^[\x20-\x7E]+$/.test(txt) ? { text: txt, model: txt.split("_")[0], version: NaN } : null;
 }
 
 // one MIDI in/out pair with a SysEx queue
@@ -94,11 +116,11 @@ class Link {
   close() { this.input.onmidimessage = null; }
 }
 
-async function handshake(link, tries = 3) {
+async function handshake(link, tries = 3, ms = 1000) {
   link.drain();
   for (let t = 0; t < tries; t++) {
     if (!link.send(HS_QUERY)) return null;
-    const end = Date.now() + 1000;
+    const end = Date.now() + ms * (1 + t);         // (v1.5.1, as JIANT FM's: a little longer each try)
     while (Date.now() < end) {
       const p = await link.read(end - Date.now());
       if (!p) break;
@@ -110,24 +132,48 @@ async function handshake(link, tries = 3) {
 }
 
 export class Updater {
-  constructor(access, log) {
+  constructor(access, log, opts = {}) {
     this.access = access;
     this.log = log || (() => {});
+    this.t = { ...UPDATE_TIMES, ...(opts.times || {}) };
+    this.baseline = null;                          // the port names of the first scan (unnamed new ones probed later)
+    this.sawNamed = false;
   }
 
-  // every in/out pair with the same port name that answers the handshake
-  async find(filter) {
+  /* one pass over the inputs: named ports ("named"), or the others ("other": the ones absent from the first scan
+   * unless all is true). (v1.5.1, as JIANT FM's: the output paired by the device's name, Windows' "2- FM-1" ..) */
+  async scan(filter, mode = "named", all = false) {
     const outs = [...this.access.outputs.values()];
     for (const input of this.access.inputs.values()) {
+      const named = PORT_RE.test(input.name || "");
+      if ((mode === "named") !== named) continue;
+      if (!named && !all && this.baseline && this.baseline.has(input.name)) continue;
+      this.seen = true;
       if (input.state === "disconnected") continue;
-      if (!/fm-1|felucca|jiant|ota|composite|sinco|usb-midi/i.test(input.name || "")) continue;   // never probe other gear
-      const output = outs.find((o) => o.name === input.name && o.state !== "disconnected");
+      const output = pairOutput(input, outs);
       if (!output) continue;
-      try { await input.open(); await output.open(); } catch (_) { continue; }
+      try { await input.open(); await output.open(); } catch (e) { this.log(`port ${input.name}: busy (${(e && e.name) || "open failed"})`); continue; }
       const link = new Link(input, output);
-      const id = await handshake(link, 2);
+      const id = await handshake(link, this.t.hsTries, this.t.hs);
+      this.log(`port ${input.name}: ${id ? id.text : "no answer"}`);
       if (id && (!filter || filter(id))) return { link, id, name: input.name };
       link.close();
+    }
+    return null;
+  }
+
+  /* the first in/out pair that answers the handshake and passes filter; tries scans with a growing pause between them.
+   * No FM-1-like port: the other ports (all of them while none was ever seen: an FM-1 under a name not known here) */
+  async find(filter, { tries = 1, others = true } = {}) {
+    for (let k = 0; k < tries; k++) {
+      if (k) await sleep(this.t.backoff * 2 ** (k - 1));
+      this.seen = false;
+      const dev = await this.scan(filter, "named");
+      const namedSeen = this.seen;
+      if (namedSeen) this.sawNamed = true;
+      const d2 = dev || (others && !namedSeen ? await this.scan(filter, "other", !this.sawNamed) : null);
+      if (!this.baseline) this.baseline = new Set([...this.access.inputs.values()].map((p) => p.name));
+      if (d2) return d2;
     }
     return null;
   }
@@ -174,7 +220,7 @@ export class Updater {
   // full install: running firmware -> loader -> new firmware
   async install(image, product, onStep) {
     const step = onStep || (() => {});
-    const dev = await this.find((id) => !IS_OTA(id));
+    const dev = await this.find((id) => !IS_OTA(id), { tries: this.t.findTries });
     if (!dev) throw fail("notfound", "FM-1 not found (USB cable, and no other app using it?)");
     const [model] = product.split("_");
     if (dev.id.model !== model) { dev.link.close(); throw fail("model", `the device is ${dev.id.text}, the package is for ${product}`); }
