@@ -504,6 +504,48 @@ int main(void)
         xcheck(run(400, &pk) > 100.0 && al_rt[0].rx, "  and the radio plays");
         al_caps_clear(0);
     }
+    /* (v1.5.1, a user on v1.4 / v1.5.0: "when I change to another preset from ALIEN it's stuck on notes from ALIEN, can't
+     * mute, can't erase notes") every way out of an ALIEN part: nothing of it held on the next sound, quiet with no
+     * step and no key (the radio's own note was carried onto the next engine, seq.c ev_drop / voice.c xf_held) */
+    {
+        static const char *const WAY[] = {"ENGINE (EDIT's picker)", "PRESETS (the knob, into the next engine)",
+                                          "a USER sound", "a PROJECT", "NEW PROJECT", "MUTE", "RADIO OFF", "TRACKS 4"};
+        static project_store_t pst;
+        static up_rec_t ur;
+        uint32_t w, v, held;
+        int rs, rp;
+        ui_power_on(); song.sel = 0; frame(); solo();
+        rs = up_store(5, "WV"); ur = *up_rec(5);
+        project_capture(&proj_scratch); rp = proj_pack(&pst, &proj_scratch);
+        xcheck((rs == 0 || rs == 3) && rp && ur.engine == ENGI_WAVE, "a WAVE user sound and a WAVE project kept for the ways out");
+        for (w = 0; w < NELEM(WAY); w++) {
+            char m[120];
+            double before, after;
+            alien_part();
+            (void)up_put(5, &ur);                       /* (ui_power_on empties the user sounds) */
+            if (w == 7u) { trks_put(1); song.sel = 4; select_engine(ENGI_ALIEN); frame(); trk[4].p[P_MUTE] = 0; trk[0].p[P_MUTE] = 1; }
+            run(600, 0); math_poll();
+            before = run(300, 0);
+            if (w == 0u) { select_engine(ENGI_WAVE); frame(); }
+            else if (w == 1u) { for (v = 0; v < 9u && trk_eng(TSEL) == ENGI_ALIEN; v++) { pr_turn(1); frame(); run(20, 0); } }
+            else if (w == 2u) { xcheck(!up_load(5), "  the user sound loads"); frame(); }
+            else if (w == 3u) { xcheck(proj_import(&proj_scratch, &pst, sizeof pst) && !project_restore_runtime(&proj_scratch), "  the project loads"); frame(); }
+            else if (w == 4u) { system_init(); frame(); }
+            else if (w == 5u) { TSEL->p[P_MUTE] = 1; }
+            else if (w == 6u) { TSEL->p[P_ARATE] = 0; }
+            else { trks_put(0); }
+            run(40, 0); math_poll(); run(2000, 0);
+            after = run(400, &pk);
+            for (held = 0, v = 0; v < NVOICE; v++) held |= TSEL->v[v].active && TSEL->v[v].gate;
+            snprintf(m, sizeof m, "out of ALIEN by %s: nothing held, quiet (rms %.0f -> %.0f)", WAY[w], before, after);
+            xcheck(before > 150.0 && !held && after < 5.0 && (w >= 5u || trk_eng(TSEL) != ENGI_ALIEN), m);
+            if (w == 7u) { trks_put(0); song.sel = 0; }
+        }
+        alien_part(); run(600, 0);
+        select_engine(ENGI_WAVE); frame(); run(40, 0); math_poll(); run(40, 0);
+        trk_note_on(TSEL, 60, 100); run(100, 0); trk_note_off(TSEL, 60); run(40, 0); math_poll(); run(2000, 0);
+        xcheck(run(400, 0) < 5.0, "  the next sound's own note ends when let go");
+    }
     /* CPU: a part's block (a sung song, a talk station) against MATH's BYTE voice */
     {
         double tm, ta, tv;
