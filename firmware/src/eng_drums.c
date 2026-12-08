@@ -7,7 +7,7 @@
  * DRUM-X did (kit.c drum_note_lane; the KEY MAP's chromatic octave too). Each hit its own decay (DECAY, 127 the whole
  * sample), TUNE the kit's; a closed hat chokes the open one (CHOKE). Recording a lane: TARGET the slot, the REC page.
  *
- * EDIT 1 KIT    KIT, TUNE, LENGTH, TONE          EDIT 2 MORPH  MORPH, BLEND, DRIVE, FEEDBK
+ * EDIT 1 KIT    KIT, TUNE, LENGTH, TONE          EDIT 2 MORPH  MORPH, BLEND, TO, FEEDBK
  * EDIT 3 KIT 2  SPREAD, CHOKE, DESTROY, TARGET  EDIT 4 REC    SRC, BARS, RATE, DO
  * EDIT 5 SHAPE  STRETCH, SHIFT, TRANS, T.SRC   EDIT 6 TEXTURE  CONTRAST, DENSITY, VARIA
  *
@@ -23,6 +23,8 @@
  * own pitch (+- 1 semitone) and level (down to -6 dB), the grains scattered; up, anew every hit; down, the same on
  * each step every time round (the step, the lane, the part: a fixed variation) */
 static const char *const N_DS_KIT[] = {"A 1-8", "B 9-16", 0};
+static const char *const N_DS_TO[] = {"KIT", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
+                                      "15", "16", 0};   /* (beta30) TO: where MORPH goes, the other kit's lane or a slot */
 static const char *const N_DS_BLEND[] = {"XFADE", "LAYER", "RING", "VEL", "SPEC", 0};
 enum { DB_XFADE, DB_LAYER, DB_RING, DB_VEL, DB_SPEC };
 static const char *const N_DS_TSRC[] = {"OFF", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
@@ -46,15 +48,15 @@ static const int8_t DS_PAN[DV_NLANE] = {0, 4, -18, 26, 34, -30, -22, 40};   /* t
 static const preset_t DRUMS_PRESETS[] = {
     {.name = "KIT", TRIM(4), .e = {0, 0, 127, 0, 0, DB_XFADE, 0, 0}, .env = {0, 64, 127, 64}, FX(0, 0, 4, 16), .mono = TAG(DRUM),
      PAT(12)},
-    {.name = "TIGHT", TRIM(3), .e = {0, 0, 70, 8, 0, DB_XFADE, 20, 0}, .env = {0, 64, 127, 64}, FX(8, 0, 0, 8), .mono = TAG(DRUM),
+    {.name = "TIGHT", TRIM(3), .e = {0, 0, 70, 8, 0, DB_XFADE, 0, 0}, .env = {0, 64, 127, 64}, FX(14, 0, 0, 8), .mono = TAG(DRUM),
      PAT(14)},
     {.name = "MORPH", .e = {0, 0, 127, 0, 48, DB_XFADE, 0, 0}, .env = {0, 64, 127, 64}, FX(0, 10, 10, 24),
      .mono = TAG(DRUM), PAT(12)},
-    {.name = "RING", TRIM(-2), .e = {0, 0, 110, 0, 80, DB_RING, 30, 0}, .env = {0, 64, 127, 64}, FX(0, 0, 10, 20),
+    {.name = "RING", TRIM(-2), .e = {0, 0, 110, 0, 80, DB_RING, 0, 0}, .env = {0, 64, 127, 64}, FX(10, 0, 10, 20),
      .mono = TAG(DRUM), PAT(14)},
     {.name = "VEL", TRIM(-1), .e = {0, 0, 127, 0, 64, DB_VEL, 0, 0}, .env = {0, 64, 127, 64}, FX(0, 0, 4, 16), .mono = TAG(DRUM),
      PAT(12)},
-    {.name = "CRUSH", TRIM(-7), .e = {0, -3, 100, -10, 0, DB_XFADE, 60, 0}, .env = {0, 64, 127, 64}, FX(20, 0, 0, 10),
+    {.name = "CRUSH", TRIM(-7), .e = {0, -3, 100, -10, 0, DB_XFADE, 0, 0}, .env = {0, 64, 127, 64}, FX(34, 0, 0, 10),
      .mono = TAG(DRUM), PAT(14), MODS(P_LN3, 70)},
     {.name = "METAL", TRIM(-1), .e = {0, 0, 127, 0, 0, DB_XFADE, 0, 70}, .env = {0, 64, 127, 64}, FX(0, 0, 20, 30),
      .mono = TAG(DRUM), PAT(12)},
@@ -81,7 +83,11 @@ static void drums_note_on(struct track *t, voice_t *v)
     memset(ev, 0, sizeof *ev);
     ev->lane = (uint8_t)l;
     ev->slot[0] = (uint8_t)(kit * 8u + l);
-    ev->slot[1] = (uint8_t)((kit ^ 1u) * 8u + l);
+    {   /* (beta30) TO: KIT the same lane of the other kit (as before); 1..16 that slot for every lane (a take resampled
+         * into it: the kit goes there) */
+        uint32_t to = (uint32_t)clamp(p[P_E6], 0, 16);
+        ev->slot[1] = (uint8_t)(to ? to - 1u : (kit ^ 1u) * 8u + l);
+    }
     ev->pan = (int16_t)(DS_PAN[l] * (int32_t)sp / 100);   /* (|DS_PAN| <= 40: within 64 at 127) */
     ev->env = 1 << 24;
     ev->tenv = 32767;
@@ -141,7 +147,7 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
     uint32_t i, ia, ib, ha, hb, blend = (uint32_t)clamp(p[P_E5], 0, 4), off = ear_off();
     uint32_t sr, st, ra = 0, rb = 0, tra = 0, trb = 0, shape;
     int32_t st16 = ((int32_t)ev->dir - 64 + clamp(p[P_E1], -24, 24)) * 16 + m->pitch16 - v->note * 16 + ev->vst;
-    int32_t mo = clamp(p[P_E4], 0, 127) * 258, k, d, drv = clamp(p[P_E6], 0, 127), g = v->vel * 258, dec, e = ev->env;
+    int32_t mo = clamp(p[P_E4], 0, 127) * 258, k, d, g = v->vel * 258, dec, e = ev->env;
     int32_t de = 0, tr = ear_x(t, DRUMS_X, EX_TRANS);
     int32_t ct = ear_x(t, DRUMS_X, EX_CONTR), dn = ear_x(t, DRUMS_X, EX_DENS), va = ear_x(t, DRUMS_X, EX_VARIA);
     int32_t cg = ev->cg, cgd = 0, sw[4] = {0, 0, 0, 0};
@@ -264,11 +270,6 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
         if (tr)                                         /* TRANS: the transient over the body, or under it */
             x = ear_trans(x, tr, ev->tenv);
         ev->tenv -= ev->tenv >> 8;                      /* (~6 ms) */
-        if (drv) {                                      /* DRIVE: up to x 8 into a soft clip */
-            x = x * (8 + drv) >> 3;
-            x = x > 24000 ? 24000 + ((x - 24000) >> 3) : x < -24000 ? -24000 + ((x + 24000) >> 3) : x;
-            x = clamp(x, -32767, 32767);
-        }
         x = ear_destroy(&ev->td, ear_tone(&ev->td, x, k), d);
         x = mulq15(x, mulq15(mulq15(g, ev->vg), e >> 9));
         x = voice_amp(x, m, i);
@@ -326,7 +327,7 @@ static const engine_t ENG_DRUM = {
         {"TONE", F_BIPCT, -64, 63, 0, 0},
         {"MORPH", F_PCT, 0, 127, 0, 0},
         {"BLEND", F_ENUM, 0, 4, 0, N_DS_BLEND},
-        {"DRIVE", F_PCT, 0, 127, 0, 0},
+        {"TO", F_ENUM, 0, 16, 0, N_DS_TO},
         {"FEEDBK", F_PCT, 0, 127, 0, 0},
     },
     .xd = DRUMS_X,
