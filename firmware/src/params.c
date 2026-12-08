@@ -208,7 +208,8 @@ static const param_desc_t TP[P_COUNT] = {
     [P_LD_FLT] = PD("FILTER", F_BIPCT, -64, 63, 0),
     [P_LD_SHP] = PD("SHAPE", F_BIPCT, -64, 63, 0),
     [P_LD_AMP] = PD("AMP", F_PCT, 0, 127, 0),
-    [P_AMODE] = {"MODE", F_ENUM, 0, 18, 0, N_AMODE},    /* (V10.8.98: 16 HARM 17 INV 18 STACK2, named by the knob's AV_MN) */
+    [P_AMODE] = {"MODE", F_ENUM, 0, 26, 0, N_AMODE},    /* (V10.8.98: 16 HARM 17 INV 18 STACK2; V10.8.99: 19 SPIRAL .. 26 SHUFFL;
+                                                         * named by the knob's AV_MN) */
     [P_ARATE] = PEN("RATE", N_DIV, 2),
     [P_AOCT] = PD("OCT", F_INT, 1, 8191, 1),            /* (V10.8.98) P_AOCT P_AGATE P_ASWING P_APROB P_AORDER: the ARP's packed
                                                          * settings beside them (seq.c AF_*), under 8192 (the editor's v14) */
@@ -361,14 +362,13 @@ static const param_desc_t CLEN_DESC = {"C.LEN", F_ENUM, 0, 64, 0, N_CLEN};   /* 
 static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* (0.6.48) P_DXIMG */
 /* (V10.6) SEQ > EUCLID / MODES' knobs (ui_euclid.c: ids ID_EU0 + EK_*, the views of the selected track's settings) */
 #define ID_EU0 0xF0u
-#define ID_SC0 0xE8u                                    /* (V10.25) SCL > SCENE's four (ui_scene.c sc_desc) */
 #define ID_MU0 0xE4u                                    /* (V10.16) SEQ > MUTATE's four (EK_U0 + 0..3) */
 #define ID_CL0 0xC0u                                    /* (V10.8.21) DRONE CLAY's settings (seq.c clay.c clay_desc: CL_*) */
 _Static_assert(ID_CL0 + CL_SEL <= 0xDFu && P_COUNT < ID_CL0, "DRONE CLAY's ids between the parameters and GAIN's");
 static const param_desc_t *clay_page_desc(const track_t *t, uint32_t f, int16_t **valp);   /* (seq.c clay.c) */
 static const param_desc_t *eu_desc(uint32_t k, int16_t **valp);
 static const param_desc_t *ar_desc(uint32_t k, uint32_t slot, int16_t **valp);   /* (V10.8.98, ui_euclid.c) */
-static const param_desc_t *sc_desc(uint32_t k, int16_t **valp);   /* (V10.25) ui_scene.c */
+static const param_desc_t *sc_gone(int16_t **valp);   /* (V10.8.99) ui_harm.c */
 static const char *const N_CVOI[] = {"CLOSE", "LEAD", "OPEN", "+BASS", 0};
 static const param_desc_t CHORD_DESC[3] = {              /* (0.6.81) SCL > CHORD: P_CHRD P_CVOI P_CSTR */
     {"CHORD", F_ENUM, 0, 16, 0, N_CHRD}, {"VOICING", F_ENUM, 0, 3, 0, N_CVOI}, {"STRUM", F_PCT, 0, 127, 0, 0}};
@@ -945,8 +945,9 @@ static const page_t PAGES[] = {
     {"CHORD", FAM_SCL, SC_TRACK, GR_NONE, {P_CHRD, P_CVOI, P_CSTR, P_TRANS}},   /* (V10.8.38, the owner: TRANS, KNOB 4) */   /* (0.6.81) a key plays a chord (seq.c) */
     {"HARMONY", FAM_SCL, SC_GLOBAL, GR_HARM, {G_HPROG, G_HLEN, G_HEVO, G_HSKIP}},   /* (V10.7.66, the owner) a progression
                                                          * every melodic sequence follows (seq.c hm_shift) */
-    {"SCENE", FAM_SCL, SC_TRACK, GR_SCENE, {ID_SC0, ID_SC0 + 1u, ID_SC0 + 2u, ID_SC0 + 3u}},   /* (V10.25) the multitimbral
-                                                         * mode: SCENE, TRACK, ROLE, CHORD (ui_scene.c) */
+    {"" /* SCENE */, FAM_SCL, SC_TRACK, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (V10.8.99, the owner: "Podés borrar el modo
+                                                         * polytímbrico SCENE, y lo volvemos a implementar en otro lado y más
+                                                         * claro") the multitimbral SCENE gone, its row kept: the index */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
     {"WORDS", FAM_EDIT, SC_TRACK, GR_LYRIC, {P_VLANG, P_VLYR, P_VCONS, 0xFF}},   /* (0.8.5) VOICE: LANG LYRIC, (V10.6y) CONS
@@ -1233,8 +1234,8 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return ar_desc(id - ID_AR0, slot, valp);
     if (id >= ID_EU0 && id < ID_EU0 + 8u)            /* (V10.6) EUCLID's and MODES' views (ui_euclid.c eu_put) */
         return eu_desc(id - ID_EU0, valp);
-    if (id >= ID_SC0 && id < ID_SC0 + 4u)            /* (V10.25) SCENE's */
-        return sc_desc(id - ID_SC0, valp);
+    if (id >= 0xE8u && id < 0xECu)                    /* (V10.25 SCENE's ids, V10.8.99 gone: on no page) */
+        return sc_gone(valp);
     if (id >= ID_CL0 && id <= ID_CL0 + CL_SEL)        /* (V10.8.21) DRONE CLAY's (seq.c clay.c clay_page_desc) */
         return clay_page_desc(TSEL, id - ID_CL0, valp);
     if (id - ID_OT0 < OT_N) {                         /* (V10.8.71) FX > OTT's */

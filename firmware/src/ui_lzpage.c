@@ -272,7 +272,7 @@ static void graph_arp(const track_t *t)
     arpc_ev_t ev;
     uint32_t i, k;
     arp_par(t, &pr);
-    str_cpy(b, AV_MN[(uint32_t)t->p[P_AMODE] % 19u], 40);
+    str_cpy(b, AV_MN[(uint32_t)t->p[P_AMODE] % 27u], 40);
     str_cat(b, " \xB7 ", 40 - str_len(b));
     param_format(&TP[P_ARATE], t->p[P_ARATE], v, &u);
     str_cat(b, v, 40 - str_len(b));

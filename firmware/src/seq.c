@@ -584,7 +584,7 @@ static void arp_remove(track_t *t, uint32_t note)
 static void rec_note(track_t *t, uint32_t note, uint32_t vel);
 static uint32_t rec_arp;                            /* (V10.8.45) an arp's note recorded: its samples past its step + 1 */
 static void rec_release(track_t *t, uint32_t note);
-/* (V10.25) SCENE (SCL > SCENE, ui_scene.c): the keys play every track given a role at once, from the one key: CHORD the
+/* (V10.25; V10.8.99 gone, this inert: scene_ram_kept) SCENE (SCL > SCENE, ui_scene.c): the keys play every track given a role at once, from the one key: CHORD the
  * key's chord of the scale (its CHORD type, TRI if off), ARP that chord into the track's arp, BASS the key an octave
  * down, LEAD an octave up; KEEP: the track as it is (its sequence plays on, the keys do not reach it). Armed, REC
  * records every track with a role into its own steps. The roles are the session's (RAM) */
@@ -606,6 +606,16 @@ static const uint8_t SC_PAT[2][8][5] = {
     {{SN_TRI, 11, 1, 60, 127}, {SN_SEV, 3, 1, 55, 127}, {SN_TRI, 8, 2, 45, 127}, {SN_SEV, 13, 1, 60, 127},
      {SN_TRI, 1, 0, 80, 90}, {SN_TRI, 12, 2, 40, 127}, {SN_SEV, 9, 1, 55, 127}, {SN_SEV, 4, 2, 45, 100}}};
 static uint32_t scn_keys;                           /* the keys down that play the scene (their key-up too) */
+/* (V10.8.99, the owner: "Borrá SCENE completo") SCL > SCENE gone: its page, knobs, OCT+ dice, DRUM beat writer
+ * (ui_scene.c) and its project blocks (skipped on load). Nothing sets scn_on now: it stays OFF, the keys, the notes
+ * and the blocks take their path of SCENE OFF. Its lines in the sound's pinned code stay as they were (the sound's
+ * layout, tools/audio_layout.txt: not one function moved or changed), inert; SCENE_KEEP keeps its RAM opaque so that
+ * code compiles as before */
+#define SCENE_KEEP(x) __asm__ volatile("" : : "r"(&(x)))
+static __attribute__((noinline)) void scene_ram_kept(void)   /* (project.c: a load, a new project) */
+{
+    SCENE_KEEP(scn_on); SCENE_KEEP(scn_role); SCENE_KEEP(scn_pat); SCENE_KEEP(scn_dreq); SCENE_KEEP(scn_fnote);
+}
 static int rec_on(const track_t *t)
 {
     uint32_t i = trk_index(t);                       /* (not modulo: the internal parts past NTRK never record) */
@@ -626,12 +636,15 @@ enum { AM_OFF, AM_UP, AM_DN, AM_UPDN, AM_RND, AM_ORD, AM_REPEAT, AM_DNUP, AM_UP8
        AM_THUMB, AM_WALK, AM_CHORD,
        AM_TRNS,     /* (JIANT) TRNS: a key no note but the track's sequence transposed by its interval from C4 (t->trn, kept
                      * when let go: the next key moves it), MIDI in too; the steps' notes, never the lane hits */
-       AM_HARM, AM_INV, AM_STACK2 };   /* (V10.8.98, the owner: "arp es demasiado normie... patrones euclideanos armónicos que
+       AM_HARM, AM_INV, AM_STACK2,
+       AM_SPIRAL, AM_SKIP, AM_MIRROR, AM_BOUNCE, AM_STAIR, AM_CHAOS, AM_TRIAD, AM_SHUFFL };   /* (V10.8.99, the owner: "Lo ideal es
+                     * que tenga más modos") the core's eight past STACK2 (arp_core.h) */   /* (V10.8.98, the owner: "arp es demasiado normie... patrones euclideanos armónicos que
                      * utilicen las notas que tocás y sus octavas") the core's ARPC_HARM INV STACK2 (arp_core.c): HARM each pass
                      * of the notes a note higher, through the octaves; INV the passes up then down; STACK2 each note with
                      * the one two places up. ORD (V10.8.98) the one mode that keeps the order played (ORDER, no knob now, its
                      * ORD: ui_arp.c ar_put; a project of before with ORD and ORDER NOTE plays UP, as it did: project.c) */
-_Static_assert(AM_HARM == 16 && ARPC_HARM - AM_HARM == 8, "the MODE's stored numbers: the core's past TRNS");
+_Static_assert(AM_HARM == 16 && ARPC_HARM - AM_HARM == 8 && AM_SHUFFL + 8 == ARPC_SHUFFL && ARPC_SHUFFL + 1 == ARPC_NMODE,
+               "the MODE's stored numbers: the core's past TRNS");
 /* (V10.8.98) the ARP's new settings, in the spare bits of five of its settings (each value under 8192: the
  * editor's v14; a project keeps the low byte where it was and the rest in its 'A' 'R' block, project.c; their knobs
  * views, ui_arp.c ar_desc): P_AGATE bits 0-6 GATE, 7-12 HITS (0..32: 0 every step); P_ASWING bits 0-6 SWING, 7-11
@@ -1734,7 +1747,7 @@ static void key_off(uint32_t k, track_t *t)
 }
 
 /* (V10.25) SCENE: key k down (on) or up on every track with a role; the notes again from the key at the key-up */
-static uint32_t scn_notes(const track_t *t, uint32_t r, uint32_t root, uint8_t *o, int pk)
+static __attribute__((noinline)) uint32_t scn_notes(const track_t *t, uint32_t r, uint32_t root, uint8_t *o, int pk)
 {
     if (r == SC_BASS || r == SC_LEAD) {                 /* (V10.6j) the pattern's notes: the arp plays them */
         uint32_t set = SC_PAT[r == SC_LEAD][scn_pat[trk_index(t) % NTRK] & 7u][0], n, i;

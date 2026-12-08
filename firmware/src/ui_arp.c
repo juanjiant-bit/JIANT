@@ -6,11 +6,12 @@
  * (OCT 1..4 with UP DN CTR: "2 UP", "3 CTR"), GATE DEST AMT; OCT+ held ROT SRC E2 SWING. The packed settings (seq.c AF_*), their
  * values in eu_v by the knob's slot (one page at a time; ui_input.c edit_param: ar_put) */
 static const char *const AV_MN[] = {"OFF", "UP", "DN", "UPDN", "RND", "ORD", "REPEAT", "DNUP", "UP+8", "CONV", "DIVG",
-                                    "PINKY", "THUMB", "WALK", "CHORD", "TRNS", "HARM", "INV", "STACK2", 0};
+                                    "PINKY", "THUMB", "WALK", "CHORD", "TRNS", "HARM", "INV", "STACK2", "SPIRAL", "SKIP",
+                                    "MIRROR", "BOUNCE", "STAIR", "CHAOS", "TRIAD", "SHUFFL", 0};   /* (V10.8.99: SPIRAL ..) */
 static const char *const AV_ON[] = {"1", "2 UP", "3 UP", "4 UP", "2 DN", "3 DN", "4 DN", "2 CTR", "3 CTR", "4 CTR", 0};
 static const char *const AV_DN[] = {"OFF", "TIMB", "DEC", "PAN", "CUT", "VEL", "GATE", "RATCH", "OCT", "TD", "TP", "DP", "TDP", 0};
 static const char *const AV_SN[] = {"STEP", "NOTE", "OCT", "ACC", "E2", "RND", 0};
-static const param_desc_t AV_D[AV_N] = {{"MODE", F_ENUM, 0, 18, 0, AV_MN}, {"HITS", F_INT, 0, 32, 0, 0},
+static const param_desc_t AV_D[AV_N] = {{"MODE", F_ENUM, 0, 26, 0, AV_MN}, {"HITS", F_INT, 0, 32, 0, 0},
                                         {"STEPS", F_INT, 1, 32, 8, 0}, {"OCT", F_ENUM, 0, 9, 0, AV_ON},
                                         {"GATE", F_PCT, 1, 127, 64, 0}, {"DEST", F_ENUM, 0, 12, 0, AV_DN},
                                         {"AMT", F_INT, -100, 100, 0, 0}, {"ROT", F_INT, 0, 31, 0, 0},

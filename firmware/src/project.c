@@ -108,10 +108,8 @@ typedef struct {
     int8_t eq[4];                              /* (V10.58) the master's EQ and TAPE as stored: applied when the project is */
     uint8_t tp[2];                             /* loaded (project_restore_runtime), never by a read (until V10.57 every read
                                                 * of a slot, a section's name, a check, set the EQ and TAPE playing) */
-    uint8_t scene[4];                          /* (V10.31) SCL > SCENE: ON, then the six roles a nibble each (seq.c
-                                                * scn_on scn_role): FUNC's 'S' 'C' block after 'D' 'A', none before */
-    uint8_t scpat[(NTRK + 1) / 2];                        /* (V10.6k) SCENE's BASS/LEAD PATTERN and DRUM STYLE (seq.c scn_pat), a
-                                                * nibble each: FUNC's 'S' 'P' block after 'K' 'S', none before (= 0) */
+    uint8_t scene_gone[4 + (NTRK + 1) / 2];    /* (V10.31 SCENE, V10.6k its patterns; V10.8.99 SCENE gone) unused: the
+                                                * fields after it where they were (their code as long) */
     uint8_t dx_tone;                           /* (0.6.36) the kit's TONE (drumx_voice.c: BP, FEEDBK), its byte 7 */
     uint8_t dx_hands;                          /* (0.7.9) the kit's HANDS (drumx_voice.c), byte 0's high nibble (0 before);
                                                 * (0.9.9-snd1) its high nibble here GLUE (eng_drum.c dx_glue): FUNC's 'D' 'G'
@@ -506,7 +504,6 @@ static int proj_fm_kept(const project_t *q, uint32_t t)
 }
 static int16_t proj_pdef(uint32_t engine, uint32_t i) { return param_store_def(engine, i); }
 /* the bytes q takes as FUNC up to the tail (PROJC_PFX_OFF: the room); more than the room: PART FULL */
-static int proj_sc_used(const project_t *q) { return q->scene[0] || q->scene[1] || q->scene[2] || q->scene[3]; }   /* (V10.31) */
 static int proj_fg_used(const project_t *q)            /* (0.6.52) a FUGUE head on: its block is written */
 {
     uint32_t t, h;
@@ -631,7 +628,7 @@ static __attribute__((noinline)) uint32_t proj_ar(const project_t *q, uint8_t *b
 }
 static uint32_t proj_packed_size(const project_t *q)
 {
-    uint32_t n = (proj_sc_used(q) ? 6u : 0u) + (q->g[G_DRTIM] ? 3u : 0u) + 68u + sizeof q->chain + 4u + q->motion.count * sizeof q->motion.event[0] + 2u + G_SL_N, t, i;
+    uint32_t n = (q->g[G_DRTIM] ? 3u : 0u) + 68u + sizeof q->chain + 4u + q->motion.count * sizeof q->motion.event[0] + 2u + G_SL_N, t, i;
     if (proj_djf_events(&q->motion))                    /* (0.9.1) the DJ FILTER's records: their block's head */
         n += 3u;
     if (proj_mf_tracks(q))                              /* (0.9.1) MICRO's 64ths: their block */
@@ -667,7 +664,6 @@ static uint32_t proj_packed_size(const project_t *q)
     }
     n += proj_any(q->fit, NTRK) ? 2u + NTRK : 0u;
     n = proj_blk(0, n, 0, q->split, sizeof q->split);
-    n = proj_blk(0, n, 0, q->scpat, sizeof q->scpat);
     if (proj_mx_custom(q))                              /* (V10.7.59) the MACROS' routes, when not the defaults */
         n += 2u + MX_OLD * 3u;
     n = proj_blk(0, n, 0, q->mx + MX_OLD * 3u, sizeof q->mx - MX_OLD * 3u);
@@ -848,11 +844,6 @@ static int proj_pack(project_store_t *out, const project_t *q)
     }
     pos += proj_tp(q, b, pos, 0);                       /* (0.9.9-snd8) the master's TAPE, when on (after DRIVE's) */
     pos += proj_eq((project_t *)(uintptr_t)q, b, pos, 0);
-    if (proj_sc_used(q)) {                              /* (V10.31) SCENE, when on or a role set (last: before, it stops here) */
-        b[pos++] = 'S'; b[pos++] = 'C';
-        memcpy(b + pos, q->scene, sizeof q->scene);
-        pos += sizeof q->scene;
-    }
     if (q->g[G_DRTIM]) {                                /* (V10.49) the delay's R TIME, when set (the last: before, it stops here) */
         b[pos++] = 'D'; b[pos++] = 'R'; b[pos++] = (uint8_t)clamp(q->g[G_DRTIM], 0, 6);
     }
@@ -861,7 +852,6 @@ static int proj_pack(project_store_t *out, const project_t *q)
         for (t = 0; t < NTRK; t++) b[pos++] = fit_valid(q->fit[t]);
     }
     pos = proj_blk(b, pos, PB('K', 'S'), q->split, sizeof q->split);
-    pos = proj_blk(b, pos, PB('S', 'P'), q->scpat, sizeof q->scpat);   /* (V10.6k) SCENE's patterns (the last) */
     if (proj_mx_custom(q)) {                            /* (V10.7.59) the MACROS' routes (after SCENE's patterns: the last) */
         b[pos++] = 'M'; b[pos++] = 'X'; memcpy(b + pos, q->mx, MX_OLD * 3u); pos += MX_OLD * 3u;
     }
@@ -1178,12 +1168,8 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     if (proj_at(b, pos, room, 3u, PB('D', 'A')))   /* (ADD15) DRUM-X's ACOUST, retired in V10.6o: a project
                                                          * saved with it set skips its value (the rest loads as stored) */
         pos += 3u;
-    memset(q->scene, 0, sizeof q->scene);
-    if (proj_at(b, pos, room, 2u + sizeof q->scene, PB('S', 'C'))) {   /* (V10.31) SCENE (else OFF, all KEEP) */
-        memcpy(q->scene, b + pos + 2u, sizeof q->scene);
-        q->scene[0] &= 7u;                              /* (V10.7.63: 2..7 a track leads) */
-        pos += 2u + sizeof q->scene;
-    }
+    if (proj_at(b, pos, room, 6u, PB('S', 'C')))    /* (V10.31) SCENE's, gone in V10.8.99: a project saved with it on */
+        pos += 6u;                                      /* skips it and plays without (the rest loads as stored) */
     if (proj_at(b, pos, room, 3u, PB('D', 'R'))) {   /* (V10.49) the delay's R TIME (else =L) */
         q->g[G_DRTIM] = (int16_t)(b[pos + 2u] > 6u ? 0u : b[pos + 2u]);
         pos += 3u;
@@ -1205,8 +1191,8 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         if (!proj_split_ok(q->split)) return 0;
         pos += 2u + sizeof q->split;
     }
-    memset(q->scpat, 0, sizeof q->scpat);
-    pos = proj_get(q->scpat, b, pos, room, PB('S', 'P'), sizeof q->scpat);   /* (V10.6k) */
+    if (proj_at(b, pos, room, 5u, PB('S', 'P')))    /* (V10.6k) SCENE's patterns, gone in V10.8.99: skipped */
+        pos += 5u;
     proj_mx_def(q);                                     /* (V10.7.59) the MACROS' routes: as saved, else the defaults */
     pos = proj_get(q->mx, b, pos, room, PB('M', 'X'), MX_OLD * 3u);
     pos = proj_get(q->mx + MX_OLD * 3u, b, pos, room, PB('M', 'Y'), sizeof q->mx - MX_OLD * 3u);   /* (V10.8.7) 9 .. 16 */
@@ -1456,14 +1442,6 @@ static void project_capture(project_t *p)
     p->dx_mute = dx_mute;
     memcpy(p->dx_mot, dx_mot, sizeof p->dx_mot);
     proj_master_put(p);                                 /* (V10.58) the master's EQ and TAPE */
-    {                                                   /* (V10.31) SCENE */
-        uint32_t i;
-        memset(p->scene, 0, sizeof p->scene);
-        p->scene[0] = scn_on & 15u;                      /* (V10.7.63: 2..7 a track leads; V10.7.64: 8 PRESS) */
-        for (i = 0; i < NTRK; i++) p->scene[1u + i / 2u] |= (uint8_t)((scn_role[i] & 15u) << (4u * (i & 1u)));
-        memset(p->scpat, 0, sizeof p->scpat);
-        for (i = 0; i < NTRK; i++) p->scpat[i / 2u] |= (uint8_t)((scn_pat[i] % SC_NPAT) << (4u * (i & 1u)));
-    }
     p->dx_tone = dx_tone;
     p->dx_hands = (uint8_t)(dx_hands | dx_glue << 4);   /* (0.7.9; snd1: GLUE) */
     memcpy(p->dx_snd, dx_snd, sizeof p->dx_snd);        /* (0.6.48) */
@@ -1707,16 +1685,8 @@ static int project_restore_runtime(const project_t *input)
         }
         memset(clay_dn, 0, sizeof clay_dn); memset(clay_nn, 0, sizeof clay_nn);   /* (its notes: the load's all-off) */
     }
-    {                                                   /* (V10.31) SCENE */
-        uint32_t i;
-        memcpy(split_cfg, p->split, sizeof split_cfg);
-        scn_on = (uint8_t)((p->scene[0] & 15u) > 8u ? 0u : p->scene[0] & 15u);
-        for (i = 0; i < NTRK; i++) {
-            uint32_t r = (p->scene[1u + i / 2u] >> (4u * (i & 1u))) & 15u;
-            scn_role[i] = (uint8_t)(r < SC_N ? r : SC_KEEP);
-            scn_pat[i] = (uint8_t)((p->scpat[i / 2u] >> (4u * (i & 1u))) & 15u) % SC_NPAT;
-        }
-    }
+    memcpy(split_cfg, p->split, sizeof split_cfg);
+    scene_ram_kept();                                   /* (V10.8.99: SCENE gone, OFF) */
     dx_take(p);                                         /* (its TONE, HANDS, GLUE, SENDs, LAYERs) */
     fg_load(p);                                         /* (0.6.52: its FUGUE) */
     memcpy(pfx_lane, p->pfx_lane, sizeof pfx_lane);    /* (the section's punch-in lane) */
@@ -1839,7 +1809,7 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
     memset(dx_mot, 0, sizeof dx_mot);
     memset(split_cfg, 0, sizeof split_cfg);
-    scn_on = 0; memset(scn_role, 0, sizeof scn_role); memset(scn_pat, 0, sizeof scn_pat);   /* (V10.31) SCENE */
+    scene_ram_kept();
     dx_tone = 0;
     dx_hands = 0;
     dx_glue = 0;
@@ -2180,9 +2150,6 @@ static uint32_t autosave_sig(void)
     h = as_mix(h, lyr_txt, sizeof lyr_txt);             /* (0.8.5) VOICE's lyrics */
     h = as_mix(h, glane, sizeof glane);                 /* (0.9.9-seq2f) the global lane */
     h = as_mix(h, &gl_mono, 1);
-    h = as_mix(h, &scn_on, 1);
-    h = as_mix(h, scn_role, sizeof scn_role);           /* (V10.31) SCENE */
-    h = as_mix(h, scn_pat, sizeof scn_pat);
     h = as_mix(h, eq_v, sizeof eq_v);                   /* the master's EQ and TAPE (an EQ change alone: */
     h = as_mix(h, tape_v, sizeof tape_v);               /* autosaved, RESTORE LAST gives it back) */
     h = as_mix(h, life_v, sizeof life_v);               /* (V10.7.62) LIFE */

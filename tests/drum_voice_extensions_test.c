@@ -273,25 +273,8 @@ static int lyrics(void)
     bad+=check("Project round trip preserves languages, fixed lyrics and EXT key map",ok);
     return bad;
 }
-/* (V10.7.63, the owner: GEN gone from SCENE) the kit's DRUM styles: FOUR BREAK HALF SPARSE, no GEN; a style still writes
- * its beat */
-static int scene_gen(void)
-{
-    int bad=0,ok;int16_t *vp;
-    ui_power_on();song.playing=0;
-    set_engine_of(&trk[0],ENGI_DRUM);trk[0].engine=trk[0].eng_req;
-    sc_trk=0;scn_role[0]=SC_DRUM;
-    const param_desc_t *d=sc_desc(3,&vp);
-    ok=d->max==SC_DGEN-1&&!strcmp(d->names[SC_DGEN-1],"SPARSE");
-    trk[0].p[P_SLEN]=16;
-    sc_put(3,1);ok&=scn_pat[0]==1;
-    scn_dreq=3;sc_beat();
-    bad+=check("SCENE DRUM: FOUR BREAK HALF SPARSE, no GEN; a style still plays",ok&&trk[0].step[0].hit);
-    scn_role[0]=SC_KEEP;
-    return bad;
-}
 int main(void)
 {
-    int bad=extensions()+lyrics()+scene_gen();
+    int bad=extensions()+lyrics();   /* (V10.8.99: SCENE's DRUM styles gone with SCENE) */
     printf("drum/voice extensions: %s\n",bad?"FAILED":"all ok");return bad!=0;
 }

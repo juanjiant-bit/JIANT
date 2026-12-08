@@ -3,7 +3,13 @@
 /* (V10.8.98) the ARP's portable core (arp_core.c), shared in design with JIANT BYTE: a euclidean rhythm E(HITS, STEPS, ROT)
  * over the note patterns (MODE), OCT octaves UP / DN / CTR, and MOD: per hit a source x AMT, held to the next hit, on VEL GATE
  * RATCH OCT here, on TIMB DEC PAN CUT by the host. All state by pointer (arpc_st_t: 5 bytes), no statics but const tables.
- * The firmware includes it in its unity build with ARPC_API static (seq.c); the host tests compile it alone */
+ * The firmware includes it in its unity build with ARPC_API static (seq.c); the host tests compile it alone.
+ * (V10.8.99) eight more modes, after STACK2 (the state as it was): SPIRAL from the middle note outward, up and down in
+ * turn; SKIP the list by a stride prime to its length (every note once a cycle); MIRROR UP to the first note an octave
+ * over the top, then down (no end twice); BOUNCE up and down the list, turning at its ends and on every accent; STAIR
+ * UP, each cycle a note later; CHAOS a logistic map (r 3.9, nudged by the LFSR) over the list; TRIAD each note's
+ * broken triad in the list (note, +2, +4: past the top an octave up, one at most); SHUFFL every note once a cycle in a new order
+ * (a stride and a start the LFSR draws). Integer, no division: the cursor and PASS as before */
 #ifndef ARP_CORE_H
 #define ARP_CORE_H
 #include <stdint.h>
@@ -14,7 +20,9 @@
 #define ARPC_MAXL 64u
 enum { ARPC_OFF, ARPC_UP, ARPC_DN, ARPC_UPDN, ARPC_RND, ARPC_ORD, ARPC_REPEAT, ARPC_DNUP, ARPC_UP8, ARPC_CONV,
        ARPC_DIVG, ARPC_PINKY, ARPC_THUMB, ARPC_WALK, ARPC_CHORD,
-       ARPC_HARM = 24, ARPC_INV, ARPC_STACK2, ARPC_NMODE };
+       ARPC_HARM = 24, ARPC_INV, ARPC_STACK2,
+       ARPC_SPIRAL, ARPC_SKIP, ARPC_MIRROR, ARPC_BOUNCE, ARPC_STAIR, ARPC_CHAOS, ARPC_TRIAD, ARPC_SHUFFL,   /* (V10.8.99) */
+       ARPC_NMODE };
 enum { ARPC_OUP, ARPC_ODN, ARPC_OCTR };
 enum { ARPC_S_STEP, ARPC_S_NOTE, ARPC_S_OCT, ARPC_S_ACC, ARPC_S_E2, ARPC_S_RND, ARPC_NSRC };
 enum { ARPC_D_OFF, ARPC_D_TIMB, ARPC_D_DEC, ARPC_D_PAN, ARPC_D_CUT, ARPC_D_VEL, ARPC_D_GATE, ARPC_D_RATCH, ARPC_D_OCT,

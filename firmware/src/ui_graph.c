@@ -30,7 +30,7 @@ static uint32_t proj_hash(const void *p, uint32_t n);   /* (project.c: FNV-1a) *
 static int clay_live(const track_t *t, uint32_t tr) { return clay[tr][CL_ON] && !t->p[P_MUTE] && (song.playing || clay[tr][CL_RUN] & 1); }
 static uint16_t heat_col(int32_t v);
 static uint16_t note_col(uint32_t n);                /* (V10.6i) ui_lzpage.c: a note's own colour */
-#include "ui_scene.c"                                /* (V10.25) SCL > SCENE: the multitimbral page */
+#include "ui_harm.c"                                 /* SCL > PROG: HARMONY's picture (V10.8.99: ui_scene.c, SCENE gone) */
 #include "ui_euclid.c"                               /* (V10.6) SEQ > EUCLID / MODES: the generator, its graph */
 #include "ui_arp.c"                                  /* (V10.8.98) the ARP's knobs: MODE HITS STEPS OCT, GATE DEST AMT, OCT+ */
 #include "ui_fm6op.c"                                /* (0.6.10, from Felucca 1.5) EDIT > OPERATOR, OP ENV, OPERATOR 2 */
@@ -1512,10 +1512,6 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
     if (pg->graph == GR_MORPH)                       /* (0.6.45) the wave, MORPH */
         h = (h ^ ((uint32_t)t->p[P_MORPH] << 16 | (uint32_t)t->p[P_E0] << 8 | (uint32_t)t->p[P_E1] |
                   (uint32_t)t->p[P_E2] << 24)) * 16777619u;
-    if (pg->graph == GR_SCENE) {                     /* (V10.25) the roles, the track picked, the last key */
-        for (i = 0; i < NTRK; i++) h = (h ^ scn_role[i] ^ (uint32_t)drum_track(&trk[i]) << 4 ^ (uint32_t)trk[i].p[P_CHRD] << 8) * 16777619u;
-        h = (h ^ scn_on ^ (uint32_t)sc_trk << 2 ^ (uint32_t)last_note << 8 ^ (uint32_t)scn_fnote << 16 ^ (uint32_t)scn_pat[sc_trk % NTRK] << 24) * 16777619u;
-    }
     if (pg->graph == GR_EUCLID) {                    /* (V10.6) the pattern, the lane, the key, the step playing */
         h = (h ^ steps_sig(t) ^ (uint32_t)t->p[P_SLEN] << 24) * 16777619u;
         h = (h ^ eu[song.sel % NTRK].lane ^ (uint32_t)eu[song.sel % NTRK].src << 4 ^ (uint32_t)eu[song.sel % NTRK].root << 8 ^
@@ -2137,9 +2133,6 @@ static void draw_graph(void)
         cv_oy = 0;
         graph_home_lz();                             /* (0.8.5: HOME's lens, ECO / BEING; JIANT 0.5: the system's
                                                       * beings, was the scope) */
-    } else if (pg->graph == GR_SCENE) {              /* (V10.25) SCL > SCENE: the six tracks' roles */
-        cv_oy = 0;
-        graph_scene();
     } else if (pg->graph == GR_CLAY) {
         cv_oy = 0;
         uint32_t tr = trk_index(t), event = clay_key_event, m = (uint32_t)clay_km[tr] & 3u, ln;   /* (V10.8.79) the key's card:

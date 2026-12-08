@@ -1136,7 +1136,7 @@ static __attribute__((noinline)) void draw_crumbs(int32_t y, uint16_t fg, uint16
 static const char LZ_HINT[] =   /* (V10.8.69: packed, str_nth; was a table of pointers) */
                                  /* (V10.8.74: REVERB's and DLY's "HOLD: K4 GATE" gone: FX > GATE shows them, the
                                   * gesture still turns them) */
-    "EDIT 1\0" "HOLD: K4 GAIN\0" "FILTER\0" "HOLD: K2 KEY TRK\0" "EUCLID\0" "MUTATE \xB7 HOLD: K4 EVERY\0" "PRESETS\0" "KEEP\0" "SCENE\0" "DICE\0"
+    "EDIT 1\0" "HOLD: K4 GAIN\0" "FILTER\0" "HOLD: K2 KEY TRK\0" "EUCLID\0" "MUTATE \xB7 HOLD: K4 EVERY\0" "PRESETS\0" "KEEP\0"
     "PUNCH IN\0" "EDITOR\0" "TRACK GEN\0" "MAKE\0" "ARRANGE\0" "ADD ROW\0" "TAKE\0" "GO\0" "SYSTEM\0" "OPEN";
 static const char *lz_hint(void)
 {
@@ -1145,7 +1145,7 @@ static const char *lz_hint(void)
         return 0;
     if (ui.home)                                       /* (V10.8.56) HOME > VISUAL: OCT+ a new figure */
         return home_vis() ? "NEW FIGURE" : 0;
-    for (i = 0; i < 20u; i += 2u)
+    for (i = 0; i < 18u; i += 2u)
         if (str_eq(cur_page()->title, str_nth(LZ_HINT, i))) return str_nth(LZ_HINT, i + 1u);
     return 0;
 }

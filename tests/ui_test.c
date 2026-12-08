@@ -205,7 +205,7 @@ static void ui_power_on(void)
     memset(clay, 0, sizeof clay); memset(clay_b0, 0, sizeof clay_b0); memset(clay_pq, 0, sizeof clay_pq);
     scn_on = 0; scn_keys = 0;                     /* (V10.25: SCENE off at power-on, its roles the defaults) */
     memset(eu, 0, sizeof eu);                     /* (EUCLID / MUTATE: the session's, none at power-on) */
-    memset(scn_role, 0, sizeof scn_role); sc_trk = 5;
+    memset(scn_role, 0, sizeof scn_role);
     memset(&chain, 0, sizeof chain);
     chain_defaults(&chain_config);
     live.mode = 0;                                /* (0.6.81: PLAY the loop, as at power-on; a DICE ALL leaves SONG) */
@@ -1371,31 +1371,7 @@ static int test_dximg(void)
     bad += check("DRUM HANDS: kept with the project, beside the group mutes (0.7.9)", ok);
     dx_hands = 0; dx_mute_set(0);
     ui_power_on();
-    {   /* (V10.31) SCENE kept with the project ('S' 'C'); none stored: OFF, all KEEP */
-        static const uint8_t R6[NTRK] = {SC_KEEP, SC_CHORD, SC_BASS, SC_KEEP, SC_LEAD, SC_ARP};
-        scn_on = 1; memcpy(scn_role, R6, sizeof scn_role);
-        project_capture(&proj_scratch);
-        ok = proj_pack(&st, &proj_scratch);
-        scn_on = 0; memset(scn_role, 0, sizeof scn_role);
-        ok &= proj_import(&proj_scratch, &st, sizeof st) && !project_restore_runtime(&proj_scratch);
-        ok &= scn_on == 1u && !memcmp(scn_role, R6, sizeof scn_role);
-        scn_on = 0; memset(scn_role, 0, sizeof scn_role);
-        project_capture(&proj_scratch);
-        ok &= proj_pack(&st, &proj_scratch);
-        scn_on = 1; scn_role[2] = SC_BASS;
-        ok &= proj_import(&proj_scratch, &st, sizeof st) && !project_restore_runtime(&proj_scratch);
-        ok &= !scn_on && !scn_role[2];
-        scn_pat[1] = 3; scn_pat[4] = 7; scn_pat[5] = 1;
-        project_capture(&proj_scratch);
-        ok &= proj_pack(&st, &proj_scratch);
-        memset(scn_pat, 0, sizeof scn_pat);
-        ok &= proj_import(&proj_scratch, &st, sizeof st) && !project_restore_runtime(&proj_scratch);
-        ok &= scn_pat[1] == 3u && scn_pat[4] == 7u && scn_pat[5] == 1u && !scn_pat[0] && !scn_pat[2];
-        memset(scn_pat, 0, sizeof scn_pat);
-        bad += check("V10.31 SCENE kept with the project: ON and the six roles; a project without it: OFF, all KEEP; (V10.6k) the PATTERNs/STYLEs too", ok);
-        scn_on = 0; memset(scn_role, 0, sizeof scn_role);
-        ui_power_on();
-    }
+    /* (V10.8.99) SCENE gone: a project of before with it loads without it (tests/acoustic_store_test.c) */
     return bad;
 }
 /* (0.6.49) DRUM-X LAYER and each sound's FEEDBK: 0 runs the sound as before; LAYER moves it; kept with the project;
@@ -12828,18 +12804,16 @@ static int test_lz_key(void)
     ui_power_on(); frame();
     press(B_SCL); frame();
     ok = pd_on() && lz_fam() == LZ_KEY && pd_level() == 0u && str_eq(cur_page()->title, "SCL") && lz_tab_lit(0) &&
-         lz_tabs() == 4u && lz_crumb_is("SCL \xB7 KEY \xB7 KEY") && lz_count_is("1/4");   /* (V10.25: SCENE; V10.7.66: HARMONY, V10.7.73 its own tab) */
+         lz_tabs() == 3u && lz_crumb_is("SCL \xB7 KEY \xB7 KEY") && lz_count_is("1/3");   /* (V10.7.66: HARMONY, V10.7.73 its own tab; V10.8.99: SCENE gone) */
     frames(320); press(B_SCL); frame();
     ok &= pd_level() == 1u && str_eq(cur_page()->title, "CHORD") && lz_tab_lit(1) && lz_crumb_is("SCL \xB7 CHORD \xB7 CHORD");
     frames(320); press(B_SCL); frame();
     ok &= str_eq(cur_page()->title, "HARMONY") && lz_tab_lit(2);    /* (V10.7.73: its own tab) */
     frames(320); press(B_SCL); frame();
-    ok &= pd_level() == 2u && str_eq(cur_page()->title, "SCENE");
-    frames(320); press(B_SCL); frame();
     ok &= pd_level() == 0u && str_eq(cur_page()->title, "SCL");
     turn(EN_SELECT, 5); frame();
-    ok &= str_eq(cur_page()->title, "SCENE");                       /* (SCL's chain ends there: not into ARP) */
-    turn(EN_SELECT, -2); frame();                                   /* (CHORD, past HARMONY) */
+    ok &= str_eq(cur_page()->title, "HARMONY");                     /* (SCL's chain ends there: not into ARP) */
+    turn(EN_SELECT, -1); frame();                                   /* (CHORD) */
     frames(320); press(B_ARP); frame();
     ok &= pd_level() == 2u && str_eq(cur_page()->title, "ARP") && lz_tab_lit(0) && lz_tabs() == 1u &&
           lz_crumb_is("ARP \xB7 ARP \xB7 ARP") && lz_count_is("1/2");
@@ -14162,127 +14136,6 @@ static int test_chord_peek(void)
     return check("CHORD LEAD: the CHORD page on screen does not change the next key's chord (V10.27)", na == nb && !memcmp(a, b, na));
 }
 /* (V10.25) SEQ > STRETCH's NUDGE: OCT- the whole sequence a step (blue), OCT+ the cursor step's MICRO timing (red) */
-/* (V10.25) SCL > SCENE: one key plays every track given a role (T6 CHORD a triad, T5 BASS an octave down, T2 LEAD an
- * octave up, T4 ARP the chord into its arp); the kit and KEEP tracks are not reached; the key up ends them all; REC
- * records every role's track */
-static uint32_t trk_gates(uint32_t p)
-{
-    uint32_t i, n = 0;
-    for (i = 0; i < NVOICE; i++) n += trk[p].v[i].gate != 0;
-    return n;
-}
-static int test_scene(void)
-{
-    int bad = 0, ok;
-    uint32_t i;
-    ui_power_on();
-    song.sel = 0;
-    go_title("SCENE"); frame();
-    trks_put(1);                                         /* (6 TRACKS: T5 T6 awake) */
-    set_engine_of(&trk[0], ENGI_DRUM);
-    for (i = 1; i < NTRK; i++) set_engine_of(&trk[i], ENGI_ANALOG);
-    for (i = 0; i < 60u; i++) events_block(CTL);        /* (the engines faded in) */
-    {   /* (V10.26) the dice: every role one track's at most, one CHORD at most, the kit KEEP; many throws */
-        uint32_t n, c, r, bad2 = 0;
-        for (n = 0; n < 200u; n++) {
-            sc_dice();
-            for (r = SC_CHORD; r < SC_N; r++) {
-                for (c = 0, i = 0; i < NTRK; i++) c += scn_role[i] == r;
-                bad2 += c > 1u;
-            }
-            bad2 += scn_role[0] != SC_KEEP;
-            for (c = 0, i = 0; i < NTRK; i++) c += scn_role[i] != SC_KEEP;
-            bad2 += c < 2u;
-        }
-        bad += check("SCENE DICE: never two tracks with one role (one CHORD at most), the kit KEEP, two roles at least", !bad2);
-    }
-    {   static const uint8_t R0[NTRK] = {SC_KEEP, SC_LEAD, SC_KEEP, SC_ARP, SC_BASS, SC_CHORD}; memcpy(scn_role, R0, sizeof R0); }
-    sc_trk = 5;                                          /* (V10.7.64: the page keeps to the live tracks; six here) */
-    turn(EN_K1, 1);
-    ok = scn_on == 1u;
-    turn(EN_K2, -1);                                     /* (T6 -> T5: BASS) */
-    ok &= sc_trk == 4u && scn_role[4] == SC_BASS;
-    bad += check("SCENE page: KNOB 1 ON, KNOB 2 the track, its role shown", ok);
-    key_down(white(7));                                  /* (C4 or so) */
-    for (i = 0; i < 4u; i++) events_block(CTL);
-    ok = trk_gates(5) == 3u && trk_gates(4) == 1u && trk_gates(1) == 1u && trk[3].arp_phys > 0u && trk_gates(0) == 0u && trk_gates(2) == 0u;
-    bad += check("SCENE: one key, T6 a triad, T5 the bass, T2 the lead, T4 its arp; the kit and T3 (KEEP) not", ok);
-    key_up(white(7));
-    for (i = 0; i < 4u; i++) events_block(CTL);
-    bad += check("SCENE: the key up ends every role", trk_gates(5) == 0u && trk_gates(4) == 0u && trk_gates(1) == 0u && !trk[3].arp_phys);
-    {   /* (V10.6j) BASS / LEAD play a pattern: the track's arp from SC_PAT; the kit's DRUM: a key writes its beat */
-        uint32_t kicks = 0;
-        scn_pat[4] = 7; sc_setup(4);
-        ok = trk[4].p[P_AMODE] == SC_PAT[0][7][1] && trk[4].p[P_ARATE] == SC_PAT[0][7][2] && trk[4].p[P_AGATE] == SC_PAT[0][7][3];
-        scn_role[0] = SC_DRUM; scn_pat[0] = 0;
-        key_down(white(9));
-        for (i = 0; i < 4u; i++) events_block(CTL);
-        ok &= trk_gates(4) >= 1u && scn_dreq != 0u;
-        key_up(white(9));
-        for (i = 0; i < 4u; i++) events_block(CTL);
-        sc_beat();
-        for (i = 0; i < 16u; i++) kicks += trk[0].step[i].hit & 1u;
-        ok &= kicks == 4u && !scn_dreq && trk[0].p[P_SLEN] == 16;
-        bad += check("SCENE BASS pattern ACID: the arp RND 1/16; the kit's DRUM FOUR: a key writes a four-on-the-floor beat", ok);
-        scn_role[0] = SC_KEEP; scn_pat[4] = 0; sc_setup(4);
-    }
-    {   /* (V10.7.63, the owner) GEN gone from SCENE: BASS's PATTERN ends at ACID */
-        int16_t *vp;
-        uint32_t st = sc_trk;
-        sc_trk = 4;
-        ok = sc_desc(3, &vp)->max == SC_GEN - 1 && str_eq(sc_desc(3, &vp)->names[SC_GEN - 1], "ACID");
-        sc_trk = (uint8_t)st;
-        bad += check("SCENE BASS: no GEN pattern (ROOT .. ACID)", ok);
-    }
-    turn(EN_K3, -1);                                     /* (T5 BASS -> ARP: T4's ARP goes KEEP) */
-    bad += check("SCENE: a role another track has: that track KEEP (no two alike)", scn_role[4] == SC_ARP && scn_role[3] == SC_KEEP);
-    turn(EN_K1, -1);
-    bad += check("SCENE OFF: a key plays the selected track again", !scn_on);
-    trks_put(0);
-    {   /* (V10.7.64, the owner: "DRUM: a key, nothing sounds, nothing drawn") four tracks: the page on a live one (it was
-         * T6, asleep), KNOB 2 the live ones only */
-        int16_t *vp;
-        sc_trk = 5;
-        ok = sc_desc(1, &vp)->max == 3 && sc_trk == 3u;
-        bad += check("SCENE with four tracks: KNOB 2 T1..T4, never an asleep track (V10.7.64)", ok);
-    }
-    {   /* (V10.7.64, the owner: "every part with its key") the kit's DRUM, stopped: its beat loops while a key is held,
-         * silent after the key-up */
-        static int32_t o[2 * CTL];
-        double e1 = 0, e2 = 0;
-        uint32_t b, j;
-        for (i = 0; i < NTRK; i++) scn_role[i] = SC_KEEP;
-        scn_role[0] = SC_DRUM; scn_on = 1; song.master_q12 = 4096;
-        key_down(white(9)); frame();
-        for (b = 0; b < 1400u; b++) { if (!(b % 11u)) frame(); mix_block(o, CTL); if (b >= 700u) for (j = 0; j < 2u * CTL; j++) e1 += (double)o[j] * o[j]; }
-        key_up(white(9)); frame();
-        for (b = 0; b < 1400u; b++) { if (!(b % 11u)) frame(); mix_block(o, CTL); if (b >= 1000u) for (j = 0; j < 2u * CTL; j++) e2 += (double)o[j] * o[j]; }
-        ok = e1 > 1e9 && e2 < e1 / 1000.0;
-        if (!ok) printf("  scene drum: held %g, after %g\n", e1, e2);
-        bad += check("SCENE DRUM stopped: the beat loops while a key is held, silent after (V10.7.64)", ok);
-        scn_role[0] = SC_KEEP; scn_on = 0;
-    }
-    {   /* (V10.7.64, the owner) LEADER PRESS: a key's note on every live track at once (each its own sound), its key-up
-         * ends them all; T5 T6 asleep with four, untouched */
-        int16_t *vp;
-        uint32_t g[NTRK];
-        for (i = 1; i < NTRK; i++) set_engine_of(&trk[i], ENGI_ANALOG);
-        for (i = 0; i < 60u; i++) events_block(CTL);
-        sc_put(0, 8);
-        ok = scn_on == 8u && str_eq(sc_desc(0, &vp)->names[8], "PRESS");
-        key_down(white(9));
-        for (i = 0; i < 4u; i++) events_block(CTL);
-        for (i = 0; i < NTRK; i++) g[i] = trk_gates(i);
-        ok &= g[1] == 1u && g[2] == 1u && g[3] == 1u && g[4] == 0u && g[5] == 0u;
-        key_up(white(9));
-        for (i = 0; i < 4u; i++) events_block(CTL);
-        ok &= trk_gates(1) == 0u && trk_gates(2) == 0u && trk_gates(3) == 0u;
-        if (!ok) printf("  press: gates %u %u %u %u %u %u\n", g[0], g[1], g[2], g[3], g[4], g[5]);
-        bad += check("SCENE PRESS: a key on every live track at once, off with its key-up (V10.7.64)", ok);
-        sc_put(0, 0);
-    }
-    return bad;
-}
 /* (V10.24) SAVE > PRESETS: KNOB 1 plays each sound as it passes; OCT- brings back the one from before the browse, OCT+
  * keeps it */
 static int test_presets_back(void)
@@ -14467,7 +14320,6 @@ int main(void)
     bad += test_comp_cards();
     bad += test_string_excite();
     bad += test_presets_back();
-    bad += test_scene();
     bad += test_chord_peek();
     bad += test_slower();
     bad += test_ball_sat();

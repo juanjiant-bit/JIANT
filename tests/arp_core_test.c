@@ -6,7 +6,8 @@
  *            octave a step): every step the same note(s), 1..6 notes, OCT 1..4, ORDER both; RND and WALK in the list
  *   euclid   E(HITS, STEPS, ROT): the hits where Bresenham puts them, as many as HITS a cycle, rotated by ROT; a rest
  *            takes no note (the hits play the list in order); half the hits accented (+16)
- *   modes    HARM, INV, STACK2 over C E G: their notes, OCT 2 CTR's octaves
+ *   modes    HARM, INV, STACK2 over C E G: their notes, OCT 2 CTR's octaves; (V10.8.99) SPIRAL SKIP MIRROR BOUNCE STAIR
+ *            CHAOS TRIAD SHUFFL over a minor 7th: their notes, and every one over 1..6 notes, OCT 1..4, UP DN CTR, E(5,8)
  *   AMT 0    every SRC and DEST at AMT 0: the events of DEST OFF, MOD 0; and the firmware's arp_walk 0 (LIFE's path idle)
  *   packing  every field set and read back through the packed settings (seq.c arp_f / arp_fset), the others untouched
  *   projects the new settings through a project saved and loaded ('A' 'R'); ORD with ORDER 0 (it played UP) loads as UP,
@@ -187,6 +188,129 @@ static void test_modes(void)
     printf("modes: HARM INV STACK2, CTR and DN octaves checked\n");
 }
 
+/* (V10.8.99, the owner: "Lo ideal es que tenga más modos") the eight modes past STACK2 over a minor 7th held out of order
+ * (G C Bb Eb: C Eb G Bb sorted), OCT 1 unless said: their notes step by step; then every one over 1..6 notes, OCT 1..4,
+ * UP DN CTR, every step and euclid E(5,8): one note, in the octaves' list (TRIAD's and MIRROR's top an octave over it),
+ * every held note played (BOUNCE with accents: the figure they turn it in, not always every note) */
+static uint32_t run_m7(uint32_t mode, uint32_t oct, uint32_t steps, uint8_t *out, uint8_t *acc, const arpc_par_t *pe)
+{
+    static const uint8_t M7[4] = {67, 60, 70, 63};
+    arpc_par_t p;
+    arpc_st_t s;
+    uint32_t i, k = 0;
+    if (pe) p = *pe; else par_legacy(&p, mode, oct, 0);
+    arpc_start(&s, &p, 1);
+    for (i = 0; i < steps; i++) {
+        arpc_ev_t ev;
+        if (arpc_step(&s, &p, M7, 4, 100, &ev) == 1u) { out[k] = ev.note[0]; if (acc) acc[k] = ev.acc; k++; }
+    }
+    return k;
+}
+static int seq_is(const uint8_t *o, const uint8_t *want, uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        if (o[i] != want[i]) { printf("  step %u: %u, not %u\n", i, o[i], want[i]); return 0; }
+    return 1;
+}
+static void test_new_modes(void)
+{
+    static const uint8_t SPIRAL[8] = {63, 67, 60, 70, 63, 67, 60, 70};
+    static const uint8_t SKIP2[9] = {60, 70, 79, 63, 72, 82, 67, 75, 60};     /* (OCT 2, 8 notes: stride 3) */
+    static const uint8_t MIRROR[10] = {60, 63, 67, 70, 72, 70, 67, 63, 60, 63};
+    static const uint8_t BOUNCE[10] = {60, 63, 67, 70, 67, 63, 60, 63, 67, 70};
+    static const uint8_t STAIR[17] = {60, 63, 67, 70, 63, 67, 70, 60, 67, 70, 60, 63, 70, 60, 63, 67, 60};
+    static const uint8_t TRIAD[13] = {60, 67, 72, 63, 70, 75, 67, 72, 79, 70, 75, 82, 60};
+    uint8_t o[1024], o2[1024], ac[1024];
+    uint32_t i, j, k, n, bad = 0;
+    run_m7(ARPC_SPIRAL, 1, 8, o, 0, 0);
+    ac_check("SPIRAL: from the middle out, up and down in turn (Eb G C Bb)", seq_is(o, SPIRAL, 8));
+    run_m7(ARPC_SKIP, 2, 9, o, 0, 0);
+    ac_check("SKIP, OCT 2: a stride of 3 over the 8 notes, each once a cycle", seq_is(o, SKIP2, 9));
+    run_m7(ARPC_MIRROR, 1, 10, o, 0, 0);
+    ac_check("MIRROR: up to C' over the top, down, no end twice", seq_is(o, MIRROR, 10));
+    run_m7(ARPC_BOUNCE, 1, 10, o, 0, 0);
+    ac_check("BOUNCE, every step (no accent): up and down, turning at the ends", seq_is(o, BOUNCE, 10));
+    run_m7(ARPC_STAIR, 1, 17, o, 0, 0);
+    ac_check("STAIR: UP, each cycle a note later", seq_is(o, STAIR, 17));
+    run_m7(ARPC_TRIAD, 1, 13, o, 0, 0);
+    ac_check("TRIAD: each note's broken triad in the list, past the top an octave up", seq_is(o, TRIAD, 13));
+    {   /* BOUNCE with E(5,8): a step of one, the way turned at an end or after an accent */
+        static const uint8_t L4[4] = {60, 63, 67, 70};
+        arpc_par_t p;
+        uint32_t c, d = 0, x[512];
+        par_legacy(&p, ARPC_BOUNCE, 1, 0);
+        p.hits = 5; p.steps = 8;
+        c = run_m7(0, 1, 512, o, ac, &p);
+        for (i = 0; i < c; i++) for (x[i] = 0; x[i] < 4u && L4[x[i]] != o[i]; x[i]++) {}
+        for (i = 1; i < c; i++) {
+            uint32_t w = d ^ ac[i - 1u];
+            if (w ? !x[i - 1u] : x[i - 1u] == 3u) w ^= 1u;
+            bad += x[i] != (w ? x[i - 1u] - 1u : x[i - 1u] + 1u);
+            d = w;
+        }
+        ac_check("BOUNCE, E(5,8): one note a hit, turning on every accent and at the ends", !bad && c == 320u);
+        bad = 0;
+    }
+    {   /* SHUFFL: each cycle every note once, the orders not all alike; CHAOS: as seeded, every note, no short loop */
+        uint32_t seen, orders = 0, c;
+        c = run_m7(ARPC_SHUFFL, 2, 400, o, 0, 0);
+        for (i = 0; i + 8u <= c; i += 8u) {
+            for (seen = 0, j = 0; j < 8u; j++)
+                for (k = 0; k < 8u; k++) if (o[i + j] == (uint8_t)((const uint8_t[]){60, 63, 67, 70, 72, 75, 79, 82})[k]) seen |= 1u << k;
+            bad += seen != 0xFFu;
+            orders += i && memcmp(o + i, o + i - 8u, 8);
+        }
+        ac_check("SHUFFL, OCT 2: each cycle all 8 notes once, in new orders", !bad && orders > 20u);
+        bad = 0;
+        c = run_m7(ARPC_CHAOS, 1, 400, o, 0, 0);
+        run_m7(ARPC_CHAOS, 1, 400, o2, 0, 0);
+        for (seen = 0, i = 0; i < c; i++) seen |= (o[i] == 60) | (o[i] == 63) << 1 | (o[i] == 67) << 2 | (o[i] == 70) << 3;
+        for (k = 1, j = 1; j <= 8u; j++) k &= !memcmp(o + 100, o + 100 + j, 200);   /* (no loop of 8 steps or less) */
+        ac_check("CHAOS: the same for the same seed, every note, no short loop", c == 400u && !memcmp(o, o2, 400) && seen == 15u && !k);
+    }
+    for (k = ARPC_SPIRAL; k < ARPC_NMODE; k++)      /* every new mode: 1..6 notes, OCT 1..4 UP DN CTR, every step and E(5,8) */
+        for (n = 1; n <= 6u; n++)
+            for (j = 0; j < 24u; j++) {
+                static const uint8_t H[6] = {67, 60, 72, 64, 55, 71};
+                uint8_t lst[32];
+                arpc_par_t p;
+                arpc_st_t s;
+                uint32_t oc = 1u + (j & 3u), dir = (j >> 2) % 3u, eu = j >= 12u, ln = 0, hit = 0, a, b, top;
+                for (a = 0; a < n; a++) lst[a] = H[a];
+                for (a = 1; a < n; a++) for (b = a; b && lst[b - 1u] > lst[b]; b--) { uint8_t x = lst[b]; lst[b] = lst[b - 1u]; lst[b - 1u] = x; }
+                for (a = 1; a < oc; a++) for (b = 0; b < n; b++) lst[a * n + b] = lst[b];
+                for (a = 0; a < oc; a++) {
+                    int32_t sh = dir == ARPC_ODN ? (int32_t)(oc - 1u - a) : dir == ARPC_OCTR ? ((a & 1u) ? (int32_t)((a + 1u) >> 1) : -(int32_t)(a >> 1)) : (int32_t)a;
+                    for (b = 0; b < n; b++) lst[a * n + b] = (uint8_t)(lst[a * n + b] + 12 * sh);
+                }
+                ln = n * oc;
+                for (top = 0, a = 0; a < ln; a++) if (lst[a] > top) top = lst[a];
+                par_legacy(&p, k, oc, 0);
+                p.odir = (uint8_t)dir;
+                if (eu) { p.hits = 5; p.steps = 8; }
+                arpc_start(&s, &p, 7);
+                for (i = 0; i < 600u; i++) {
+                    arpc_ev_t ev;
+                    uint32_t c = arpc_step(&s, &p, H, n, 100, &ev), in = 0;
+                    if (!c) continue;
+                    if (c != 1u && bad < 5u) printf("  mode %u n %u: %u notes\n", k, n, c);
+                    bad += c != 1u || ev.note[0] > 127u;
+                    for (a = 0; a < ln; a++) {
+                        in |= ev.note[0] == lst[a] || ((k == ARPC_TRIAD || k == ARPC_MIRROR) && ev.note[0] == lst[a] + 12u * (k == ARPC_MIRROR ? oc : 1u));
+                        if (ev.note[0] % 12u == lst[a] % 12u && a < n) hit |= 1u << a;
+                    }
+                    if (!in && bad < 3u) printf("  mode %u n %u oct %u dir %u: note %u not in the list\n", k, n, oc, dir, ev.note[0]);
+                    bad += !in;
+                }
+                if (k == ARPC_BOUNCE && eu) hit = (1u << n) - 1u;   /* (BOUNCE with accents: their figure, a part of the list maybe) */
+                if (hit != (1u << n) - 1u && bad < 5u) printf("  mode %u n %u oct %u dir %u eu %u: held played %x\n", k, n, oc, dir, eu, hit);
+                bad += hit != (1u << n) - 1u;
+            }
+    printf("new modes: SPIRAL SKIP MIRROR BOUNCE STAIR CHAOS TRIAD SHUFFL over 1..6 notes, OCT 1..4, UP DN CTR, E(5,8): %u wrong\n", bad);
+    ac_check("new modes: a note each hit, in the list (its octave over the top for TRIAD and MIRROR), every held note played", !bad);
+}
+
 static void test_amt0(void)
 {
     static const uint8_t H[4] = {62, 57, 69, 65};
@@ -318,6 +442,7 @@ int main(void)
     test_legacy();
     test_euclid();
     test_modes();
+    test_new_modes();
     test_amt0();
     test_pack();
     test_project();

@@ -1684,10 +1684,6 @@ sect:
         else *vp = (int16_t)v;
         excite_turn(TSEL, vp, was);
     }
-    if (vp >= sc_v && vp < sc_v + 4) {                  /* (V10.25) SCENE's SCENE TRACK ROLE; (V10.6j) PATTERN STYLE */
-        sc_put((uint32_t)(vp - sc_v), v);
-        return;
-    }
     if (vp >= clay_ui && vp < clay_ui + CLAY_NF) {      /* (V10.8.21, BYTE's) DRONE CLAY's settings, their view (clay.c clay_put) */
         clay_put(song.sel, (uint32_t)(vp - clay_ui), was_clay, v);
         return;
@@ -2544,7 +2540,6 @@ static void ui_input_frame(void)
     uint32_t lay, combo = 0, lytap, lkeys, glo, kq = 0;
     int32_t s, sel = 0, ks[4] = {0, 0, 0, 0};
     fm6_poll();                                         /* FM6: PTCH turned -> its patch */
-    sc_beat();                                          /* (V10.6j) SCENE's DRUM: a key's beat into the kit */
     mom_poll();                                         /* (0.9.9-seq2e) MOMENTARY's glide back, its header tag */
     {   /* (JIANT 0.6.5) RESO's PITCH and FOLW live in PRE's and DAMP's slots: into RESO a ROOM's values become theirs
          * (DAMP past FOLW's T6: OFF; PRE past 14: 14), out of it the reverb's own defaults back */
@@ -3021,13 +3016,6 @@ static void ui_input_frame(void)
                 else if (b == B_OCTUP) ui_message("SOUND KEPT");
                 else ui_message(undo_sound(song.sel) ? "NOTHING BEFORE" : "SOUND BEFORE");
                 br_armed = 0;
-                break;
-            }
-            if (!ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_SCENE) {   /* (V10.26) SCENE: OCT+ dices
-                                                         * the roles (each one track's), OCT- all KEEP */
-                if (b == B_OCTUP) sc_dice(); else memset(scn_role, 0, sizeof scn_role);
-                ui_message(b == B_OCTUP ? "SCENE DICED" : "ALL TRACKS KEEP");
-                ui.force = 1;
                 break;
             }
             if (!ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_COMP && b == B_OCTDN && !fm1_in.notes) {
