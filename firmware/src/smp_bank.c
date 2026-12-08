@@ -184,6 +184,41 @@ static uint32_t ear_target(const track_t *t)
 
 #include "smp_chop.c"                                   /* (CHOP: a loop into a kit) */
 
+/* (beta42) TRIM's slot (THIS: the track's REC's) and its DO, OCT+ (ui_input.c tm_go): CUT the slot to START .. END
+ * (the arena's room back, smp.c smp_trim), START and END back to the whole of what's left; SAVE the bank, stopped */
+static uint32_t tm_slot(void)
+{
+    return tm_v[2] > 0 ? (uint32_t)(tm_v[2] - 1) % SMP_N : ear_target(TSEL) % SMP_N;
+}
+static void tm_poll(void)
+{
+    uint32_t k = tm_slot(), a, b;
+    const smp_t *s = &smp[k];
+    if (!tm_go)
+        return;
+    tm_go = 0;
+    switch (tm_v[3]) {
+    case 1:
+        if (srec.st != RQ_OFF) { ui_message("REC IS ON: WAIT"); break; }
+        a = (uint32_t)clamp(tm_v[0] < tm_v[1] ? tm_v[0] : tm_v[1], 0, 100);
+        b = (uint32_t)clamp(tm_v[0] < tm_v[1] ? tm_v[1] : tm_v[0], 0, 100);
+        switch (smp_trim(k, s->fr * a / 100u, s->fr * b / 100u)) {
+        case 0: tm_v[0] = 0; tm_v[1] = 100; ui_message("CUT: SAVE TO KEEP"); break;
+        case 1: ui_message("MOVE START OR END"); break;
+        default: ui_message("NOTHING TO CUT"); break;
+        }
+        break;
+    case 2:
+        if (song.playing || srec.st != RQ_OFF)
+            ui_message("STOP TO SAVE");
+        else
+            ui_message(smp_bank_save() ? "SAVE FAILED" : "SAMPLES SAVED");
+        break;
+    default:
+        ui_message("DO: CUT OR SAVE");
+        break;
+    }
+}
 /* the main loop: a recording done, the pages' DO, the extras in their ranges */
 static uint8_t ear_dol[NTRK];                           /* each track's DO as last seen */
 static void smp_poll(void)
@@ -192,6 +227,7 @@ static void smp_poll(void)
     if (smp_rec_take())
         ui_message("REC DONE");
     spec_poll();                                        /* (the shaping's picture: a moment of its slot) */
+    tm_poll();
     smp_bank_pick((uint32_t)song.g[G_EBANK]);           /* (SAVE > TOOLS > BANK, or a song's own) */
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];

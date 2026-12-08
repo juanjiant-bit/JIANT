@@ -2804,6 +2804,10 @@ static void ui_input_frame(void)
                 br_armed = 0;
                 break;
             }
+            if (!ui.home && !ui.menu && !ui.confirm && b == B_OCTUP && cur_page()->id[0] == ID_TM0) {   /* (beta42) TRIM */
+                tm_go = 1;
+                break;
+            }
             if (!ui.home && !ui.menu && !ui.confirm && b == B_OCTUP && str_eq(pl_card[3].l, "DO")) {   /* (JIANT EAR) a REC
                                                          * page: OCT+ does what DO picked (smp_poll) */
                 ear_go = 1;

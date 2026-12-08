@@ -50,10 +50,10 @@ static const nv_t CE_HOME[] = {NV(0, "TRACKS", 0, 0), NV(0, "LIFE", 0, 0), NV(0,
                                NV("ARRANGE", 0, 2, SV_PROJ), NV("ARRANGE 2", 0, 2, SV_PROJ)};   /* (JIANT EAR) the light song: its
                                                          * rows, then a row's tracks (JAM, TAKE gone) */
 static const ng_t CG_HOME[] = {{"TRACKS", 0}, {"TRACK", 0}, {"SONG", 0}};
-static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0), NV("SOUND", 0, 0, 0), NV("SOUND 2", 0, 0, 0),   /* (beta36)
+static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0), NV("SOUND", 0, 0, 0), NV("SOUND 2", 0, 0, 0), NV("PUNCH", 0, 0, 0),   /* (beta36)
                                                          * DRUM-S: each sound of the kit */
                               NV("EDIT 5", 0, 0, 0), NV("EDIT 6", 0, 0, 0),   /* (EAR) SHAPE, TEXTURE */
-                              NV("EDIT 3", 0, 0, 0), NV("EDIT 4", 0, 0, 0),
+                              NV("EDIT 3", 0, 0, 0), NV("EDIT 4", 0, 0, 0), NV("TRIM", 0, 0, 0),
                               NV("LEVEL", 0, 1, 0), NV("FILTER", 0, 1, 1), NV("FOCUS", 0, 2, 2),
                               NV("PLAY", 0, 3, 1)};   /* (JIANT EAR) the engine's four pages (EDIT 4: REC), then the part's */   /* (V10.7.80, the owner: MORE before PLAY) */   /* (V10.7.60:
                                                          * MORPH RETRIG ROTOR and PLAY 2 one MORE) */   /* (the

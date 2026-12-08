@@ -168,6 +168,8 @@ typedef struct {
                                                 * MACROS', when any is set; absent: all 0 (off) */
     int8_t dl[NTRK][DV_NLANE][DL_N];           /* (beta36) DRUM-S's sounds (eng_drums.c ds_le): FUNC's 'D' 'L' blocks after
                                                * 'E' 'B', one per part with one set (its index, then the 48 values) */
+    int8_t dp[NTRK][DP_N];                     /* (beta42) DRUM-S's PUNCH (eng_drums.c ds_pk): 'D' 'P' blocks after 'D' 'L',
+                                                * one per part with one set; absent: off */
     uint32_t sum;
 } project_t;
 /* (V10.8.75) MATH USER: each track's formula (math_user.c mu_c's: its length, its bytes), FUNC's 'F' 'U' block after
@@ -660,6 +662,8 @@ static uint32_t proj_packed_size(const project_t *q)
     n += q->g[G_EBANK] ? 3u : 0u;                       /* (JIANT EAR) the samples' BANK */
     for (t = 0; t < NTRK; t++)                          /* (beta36) DRUM-S's sounds */
         if (proj_any(q->dl[t], sizeof q->dl[t])) n += 3u + sizeof q->dl[t];
+    for (t = 0; t < NTRK; t++)                          /* (beta42) DRUM-S's PUNCH */
+        if (proj_any(q->dp[t], sizeof q->dp[t])) n += 3u + sizeof q->dp[t];
     return proj_blk(0, n, 0, q->ge, sizeof q->ge);      /* (V10.8.89) GLOBAL ENVELOPE */
 }
 static int proj_split_ok(const uint8_t *s)
@@ -871,6 +875,11 @@ static int proj_pack(project_store_t *out, const project_t *q)
         if (proj_any(q->dl[t], sizeof q->dl[t])) {
             b[pos++] = 'D'; b[pos++] = 'L'; b[pos++] = (uint8_t)t;
             memcpy(b + pos, q->dl[t], sizeof q->dl[t]); pos += sizeof q->dl[t];
+        }
+    for (t = 0; t < NTRK; t++)                          /* (beta42) DRUM-S's PUNCH: a block per part with one set */
+        if (proj_any(q->dp[t], sizeof q->dp[t])) {
+            b[pos++] = 'D'; b[pos++] = 'P'; b[pos++] = (uint8_t)t;
+            memcpy(b + pos, q->dp[t], sizeof q->dp[t]); pos += sizeof q->dp[t];
         }
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
@@ -1261,6 +1270,11 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         memcpy(q->dl[b[pos + 2u]], b + pos + 3u, sizeof q->dl[0]);
         pos += 3u + sizeof q->dl[0];
     }
+    memset(q->dp, 0, sizeof q->dp);                     /* (beta42) DRUM-S's PUNCH: as saved, else off */
+    while (proj_at(b, pos, room, 3u + sizeof q->dp[0], PB('D', 'P')) && b[pos + 2u] < NTRK) {
+        memcpy(q->dp[b[pos + 2u]], b + pos + 3u, sizeof q->dp[0]);
+        pos += 3u + sizeof q->dp[0];
+    }
     proj_new_tracks(q, nt);                             /* (a FUNC of fewer tracks: the rest at power-on) */
     for (t = nt; t < NTRK; t++)
         memset(q->fm6[t], 0, FM6_PACKED);
@@ -1373,6 +1387,8 @@ static __attribute__((noinline)) void proj_master_put(project_t *p)
             for (l = 0; l < DV_NLANE; l++)
                 for (j = 0; j < DL_N; j++) p->dl[k][l][j] = (int8_t)ds_le[k][l][j];
     }
+    for (k = 0; k < NTRK * DP_N; k++)                   /* (beta42) DRUM-S's PUNCH */
+        p->dp[k / DP_N][k % DP_N] = (int8_t)ds_pk[k / DP_N][k % DP_N];
     p->tp[0] = (uint8_t)tape_v[0]; p->tp[1] = (uint8_t)tape_v[1];
 }
 static void song_base_into(project_t *p);             /* song_main.c */
@@ -1521,6 +1537,8 @@ static void sound_put(project_t *p, uint32_t k)
     ear_fit_x(t, ENGINES[e]);                                    /* (JIANT EAR beta17) */
     for (i = 0; i < DV_NLANE * DL_N; i++)              /* (beta36) DRUM-S: each sound of the kit as it was */
         ds_le[k % NTRK][i / DL_N][i % DL_N] = p->dl[k % NTRK][i / DL_N][i % DL_N];
+    for (i = 0; i < DP_N; i++)                         /* (beta42) its PUNCH */
+        ds_pk[k % NTRK][i] = (int16_t)clamp(p->dp[k % NTRK][i], 0, 100);
     fm1_irq_on();
     if (t == TSEL)
         sync_reload = 1;
@@ -1574,6 +1592,8 @@ static int project_restore_runtime(const project_t *input)
                 for (l = 0; l < DV_NLANE; l++)
                     for (j = 0; j < DL_N; j++) ds_le[k][l][j] = (int16_t)clamp(p->dl[k][l][j], LO[j], HI[j]);
         }
+        for (k = 0; k < NTRK * DP_N; k++)               /* (beta42) DRUM-S's PUNCH */
+            ds_pk[k / DP_N][k % DP_N] = (int16_t)clamp(p->dp[k / DP_N][k % DP_N], 0, 100);
         tape_v[0] = p->tp[0] > 100u ? 100 : p->tp[0]; tape_v[1] = p->tp[1] > 100u ? 100 : p->tp[1];
         proj_mx_get(p);                                 /* (V10.7.59) the MACROS' routes */
         for (k = 0; k < 4u; k++) life_v[k] = p->lf[k] > 100u ? 100 : p->lf[k];   /* (V10.7.62) LIFE */

@@ -606,6 +606,26 @@ static const param_desc_t DL_DESC[7] = {
     {"LEVEL", F_BIPCT, -64, 63, 0, 0}, {"PAN", F_BIPCT, -64, 63, 0, 0}, {"TONE", F_BIPCT, -64, 63, 0, 0},
     {"SLOT", F_ENUM, 0, 16, 0, N_DS_TO},
 };
+/* (beta42) EDIT > TRIM on the engines that record (a REC page: SAMPLER GRAIN DRUM-S INPUT): the slot's START and END (% of
+ * it), SLOT (THIS: the one the track's REC records into), DO (OCT+: CUT keeps START .. END, SAVE the bank); UI's own, the
+ * slot's picture over them (ui_play.c pm_trim; smp_bank.c tm_poll, smp.c smp_trim) */
+#define ID_TM0 0xC4u
+_Static_assert(ID_GN0 + 4u <= ID_TM0 && ID_TM0 + 4u <= 0xDFu, "TRIM's ids past GEN's");
+static int16_t tm_v[4] = {0, 100, 0, 0};
+static uint8_t tm_go;                                   /* OCT+ on TRIM: its DO (ui_input.c; smp_bank.c tm_poll) */
+static const char *const N_TM_SLOT[] = {"THIS", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
+                                        "15", "16", 0};
+static const char *const N_TM_DO[] = {"-", "CUT", "SAVE", 0};
+static const param_desc_t TM_DESC[4] = {
+    {"START", F_PCT, 0, 100, 0, 0}, {"END", F_PCT, 0, 100, 100, 0}, {"SLOT", F_ENUM, 0, 16, 0, N_TM_SLOT},
+    {"DO", F_ENUM, 0, 2, 0, N_TM_DO},
+};
+/* (beta42) EDIT > PUNCH on DRUM-S: PUNCH SNAP BOOM DRIVE, the part's (eng_drums.c ds_pk) */
+#define ID_PK0 0xC8u
+_Static_assert(ID_TM0 + 4u <= ID_PK0 && ID_PK0 + 4u <= 0xDFu, "PUNCH's ids past TRIM's");
+static const param_desc_t PK_DESC[4] = {
+    {"PUNCH", F_PCT, 0, 100, 0, 0}, {"SNAP", F_PCT, 0, 100, 0, 0}, {"BOOM", F_PCT, 0, 100, 0, 0}, {"DRIVE", F_PCT, 0, 100, 0, 0},
+};
 #define ID_EQ0 0xE0u
 static const param_desc_t EQ_DESC[8] __attribute__((section(".rodata.tape"))) = {   /* (V10.8.89: GLOBAL ENVELOPE's after
                                                          * the EQ's, ENV's names and icons; flash: one table, one store) */
@@ -952,6 +972,10 @@ static const page_t PAGES[] = {
     {"SOUND", FAM_EDIT, SC_TRACK, GR_NONE, {ID_DL0, ID_DL0 + 1u, ID_DL0 + 2u, ID_DL0 + 3u}},   /* (beta36) DRUM-S: a sound of
                                                          * the kit (KNOB 1), its TUNE DECAY LEVEL */
     {"SOUND 2", FAM_EDIT, SC_TRACK, GR_NONE, {ID_DL0, ID_DL0 + 4u, ID_DL0 + 5u, ID_DL0 + 6u}},   /* .. its PAN TONE SLOT */
+    {"PUNCH", FAM_EDIT, SC_TRACK, GR_NONE, {ID_PK0, ID_PK0 + 1u, ID_PK0 + 2u, ID_PK0 + 3u}},   /* (beta42) DRUM-S: PUNCH
+                                                         * SNAP BOOM DRIVE */
+    {"TRIM", FAM_EDIT, SC_TRACK, GR_NONE, {ID_TM0, ID_TM0 + 1u, ID_TM0 + 2u, ID_TM0 + 3u}},   /* (beta42) the slot's START
+                                                         * END, SLOT, DO: CUT, SAVE */
     {"SOUND 3", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (JIANT 0.4) MODE, the pitch modulation, DRIVE */
     {"SOUND 4", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (JIANT 0.6.54) LAYER, FEEDBK, SEND */
     {"" /* LEVELS */, FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, P_LN3}},   /* DRUM only: the sounds' levels (was LANES) */
@@ -1206,6 +1230,14 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     if (id - ID_DL0 < 7u) {                           /* (beta36) DRUM-S: the sound picked, its values */
         *valp = id == ID_DL0 ? &dl_lane : &ds_le[song.sel % NTRK][dl_lane & 7][id - ID_DL0 - 1u];
         return &DL_DESC[id - ID_DL0];
+    }
+    if (id - ID_PK0 < 4u) {                           /* (beta42) DRUM-S's PUNCH */
+        *valp = &ds_pk[song.sel % NTRK][id - ID_PK0];
+        return &PK_DESC[id - ID_PK0];
+    }
+    if (id - ID_TM0 < 4u) {                           /* (beta42) TRIM's */
+        *valp = &tm_v[id - ID_TM0];
+        return &TM_DESC[id - ID_TM0];
     }
     if (id - ID_OT0 < OT_N) {                         /* (V10.8.71) FX > OTT's */
         *valp = &ott_v[song.sel % NTRK][id - ID_OT0];

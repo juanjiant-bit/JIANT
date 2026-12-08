@@ -248,6 +248,14 @@ static void pl_record(uint32_t c, const char *label, const char *val, const char
     (void)unit;                                         /* (the mock-up's balls: the value alone) */
     if (c >= 4u) return;
     pl_card[c].h = 0;
+    if (cur_page()->id[0] == ID_TM0 || cur_page()->id[0] == ID_PK0) {   /* (beta42) TRIM's words, PUNCH's */
+        static const char TM_HELP[] = "START\0DESDE DONDE QUEDA\0" "END\0HASTA DONDE QUEDA\0"
+            "SLOT\0QUE SAMPLE (THIS: EL DEL TRACK)\0" "DO\0OCT+: CUT RECORTA, SAVE GUARDA\0"
+            "PUNCH\0ATAQUE Y CUERPO MAS FUERTES\0" "SNAP\0EL CLICK DEL GOLPE\0" "BOOM\0MAS GRAVES, MAS PANZA\0"
+            "DRIVE\0SATURA EL GOLPE, MAS DENSO\0";
+        for (n = 0; TM_HELP[n]; n += str_len(TM_HELP + n) + 1u, n += str_len(TM_HELP + n) + 1u)
+            if (str_eq(TM_HELP + n, label)) { pl_card[c].h = TM_HELP + n + str_len(TM_HELP + n) + 1u; break; }
+    }
     if (cur_page()->id[0] == ID_DL0) {                  /* (beta36) SOUND: the words for one sound of the kit */
         static const char DL_HELP[] = "SOUND\0QUE GOLPE EDITAS (O TOCALO)\0" "TUNE\0AFINACION DE ESTE GOLPE\0"
             "DECAY\0MAS CORTO / MAS LARGO ESTE GOLPE\0" "LEVEL\0VOLUMEN DE ESTE GOLPE\0" "PAN\0ESTE GOLPE A IZQ / DER\0"
@@ -452,7 +460,7 @@ static uint32_t pl_mid_sig;
 static uint32_t pl_mid_kind;
 enum { PM_NONE, PM_HOME, PM_SAMPLE, PM_GRAIN, PM_ENV, PM_LFO, PM_FX, PM_STEP, PM_MIX, PM_ROWS, PM_TEMPO, PM_LIB, PM_PARTS,
        PM_USER, PM_PRESETS, PM_SCALE, PM_HARM, PM_SCENE, PM_RING, PM_NOTE, PM_MSEQ, PM_GEN, PM_KIT, PM_REC,
-       PM_ECHO, PM_SPACE, PM_DIST, PM_CHOR, PM_MST, PM_EQ, PM_TAPE, PM_SCULPT, PM_MORPH, PM_DSND };
+       PM_ECHO, PM_SPACE, PM_DIST, PM_CHOR, PM_MST, PM_EQ, PM_TAPE, PM_SCULPT, PM_MORPH, PM_DSND, PM_TRIM, PM_PUNCH };
 static uint32_t pl_kind(void)
 {
     const page_t *pg = cur_page();
@@ -463,6 +471,10 @@ static uint32_t pl_kind(void)
         if (e == &ENG_GRAIN) return PM_GRAIN;
         if (e == &ENG_DRUM) return PM_KIT;              /* (beta18) */
     }
+    if (pg->fam == FAM_EDIT && pg->id[0] == ID_TM0)
+        return PM_TRIM;                                 /* (beta42) */
+    if (pg->fam == FAM_EDIT && pg->id[0] == ID_PK0)
+        return PM_PUNCH;
     if (pg->fam == FAM_EDIT && pg->id[0] == ID_DL0)
         return PM_DSND;                                 /* (beta36) */
     if (pg->fam == FAM_EDIT && str_eq(pg->title, "EDIT 2") && trk_engp(TSEL) == &ENG_DRUM)
@@ -961,26 +973,28 @@ static void pm_sample(void)
     }
 }
 static int trk_any_voice(const track_t *t) { uint32_t k; for (k = 0; k < NVOICE; k++) if (t->v[k].active) return 1; return 0; }
-/* EDIT GRAIN (beta40): the same: one ink, another at each new note, the giant disc breathing, the flat spring
- * stretching as it sounds, POS .. REGION its coloured stretch; each grain sounding a big disc on the spring where it
- * reads, as big as its window is open and as SIZE, overlapping (cobalt backwards, another ink faster) */
+static void fl_wave(const int16_t *lv, uint32_t n, int32_t x0, int32_t x1, int32_t yc, int32_t am, uint32_t lo, uint32_t hi,
+                    uint32_t upto, uint16_t c, uint16_t o);
+static uint32_t ear_target(const track_t *t);           /* (smp_bank.c) */
+/* EDIT GRAIN (beta42, the owner: "grain y sampler son practicamente iguales, deberian ser diferentes"): not a spring but
+ * a cloud: the sample a strip of bars along the bottom (POS .. REGION in the ink, the rest dim), each grain a big disc
+ * rising off it from where it reads as it lives, as big as its window is open and as SIZE (another ink backwards, one
+ * faster); idle, three discs breathing over the region; each new note the screen another ink */
 static void pm_grain(void)
 {
     const track_t *t = TSEL;
-    uint32_t ti = (uint32_t)(t - trk) % NTRK, k, j, s;
-    int32_t pos = clamp(t->p[P_E1], 0, 127), size = clamp(t->p[P_E2], 0, 127), ex = fl_env(ti), half, am;
-    int32_t lo = pos * 1000 / 128, hi = lo + ear_x(t, GRAIN_X, 2) * (1000 - lo) / 127 + 20, bx[1];
+    uint32_t ti = (uint32_t)(t - trk) % NTRK, k, j, s, nb = 0;
+    int32_t pos = clamp(t->p[P_E1], 0, 127), size = clamp(t->p[P_E2], 0, 127);
+    int32_t lo = pos * 1000 / 128, hi = lo + ear_x(t, GRAIN_X, 2) * (1000 - lo) / 127 + 20;
     const smp_t *sm = smp_get(grain_slot(t) < SMP_N ? grain_slot(t) : 0u);
-    uint16_t bg;
-    if (sm && sm->fr && grain_slot(t) < SMP_N) fl_peaks(sm, 32);
+    uint16_t bg, ink;
+    if (hi > 1000) hi = 1000;
+    if (sm && sm->fr && grain_slot(t) < SMP_N) fl_peaks(sm, 72);
     else memset(fl_pk, 0, sizeof fl_pk);
-    s = fl_scene(pl_th[ti]) + 3u;                       /* (beta41: GRAIN's inks start at green) */
+    s = fl_scene(pl_th[ti]) + 3u;
     bg = fl_ink(s);
+    ink = pl_ink(bg);
     pl_sq(0, 0, 240, PL_MID_H, bg);
-    fl_blob(PL_Q(120), PL_Q(60), PL_Q(34 + ex * 70 / 1000), PL_Q(34 + ex * 70 / 1000), fl_ink(s + 2u));
-    half = 46 + ex * 66 / 1000;
-    am = 10 + ex * 16 / 1000;
-    fl_spring(120, half, 60, am, 32, 30, lo, hi, bx, 0, 64, s, bg);
     for (k = 0; k < GR_NV && t->engine == ENGI_GRAIN; k++) {
         const voice_t *v = &t->v[k];
         const ear_v_t *ev = EV(t, v);
@@ -1005,12 +1019,21 @@ static void pm_grain(void)
             if (!g->on)
                 continue;
             if (a > 256) a = 256;
+            nb++;
             fx = ev->slot[0] >= SMP_LIVE ? 1000 - (int32_t)(((w + fr - f) % fr) * 1000u / fr) : (int32_t)(f * 1000u / fr);
-            x = 120 - half + 2 * half * fx / 1000;
-            r = (a < 128 ? a : 256 - a) * PL_Q(8 + size * 14 / 127) / 128 + PL_Q(3);
-            fl_blob(PL_Q(x), PL_Q(60 + g->pan / 4), r, r, g->inc < 0 ? fl_ink(s + 5u) : inc > lw + lw / 2u ? fl_ink(s + 1u) : fl_ink(s + 3u));
+            x = 12 + 216 * fx / 1000 + g->pan / 3;
+            r = (a < 128 ? a : 256 - a) * PL_Q(10 + size * 30 / 127) / 128 + PL_Q(4);
+            fl_blob(PL_Q(x), PL_Q(84 - a * 66 / 256), r, r, g->inc < 0 ? fl_ink(s + 5u) : inc > lw + lw / 2u ? fl_ink(s + 1u) : fl_ink(s + 2u));
         }
     }
+    if (!nb)                                            /* (idle: the region breathing) */
+        for (k = 0; k < 3u; k++) {
+            int32_t ph = (int32_t)((anim_at / 7u + k * 340u) % 1000u), r = 14 + (ph < 500 ? ph : 1000 - ph) * 26 / 500;
+            fl_blob(PL_Q(12 + 216 * (lo + (hi - lo) * (int32_t)(1u + k * 2u) / 6) / 1000), PL_Q(70 - ph * 40 / 1000),
+                    PL_Q(r), PL_Q(r), fl_ink(s + 1u + k));
+        }
+    fl_wave(fl_pk, 72, 12, 228, 104, 12, (uint32_t)(72 * lo / 1000), (uint32_t)(72 * hi / 1000 + 1), 72u, ink,
+            ux_mix(bg, ink, 35));
 }
 /* a .. b over x0 .. x1, eased as the mock-up's curves */
 static int32_t pl_ease(int32_t a, int32_t b, int32_t x, int32_t x0, int32_t x1)
@@ -1656,60 +1679,192 @@ static void pm_dsnd(void)
         cv_text_on(32 + (int32_t)(k & 3u) * 58 + ink_in(&AF_S, N_DL_LANE[k], 0), PL_CAPY(S, (k < 4u ? 30 : 84) + 26), &AF_S, N_DL_LANE[k], ink, bg);
     }
 }
-/* (beta18) EDIT 4 (REC), the glitch's page: the take as a mosaic, 48 blocks of 16 px (12 x 4), each as loud as its
- * stretch of the take: a dot, a square in a square, a checker (the trama), solid; while it records, the blocks as they
- * come, the next one blinking; waiting for the bar, the first one blinking; the take in, the blocks thrown off as
- * confetti; and under them a thin squiggle, the loudness as a line */
+/* (beta42, the owner: "le falta una visualizacion mas clara cuando se samplea o resamplea del main o del usb ... con la
+ * wave form"; "tampoco es claro donde estan alojados los samples, cuanta memoria hay disponible, si hay que borrar algo
+ * para samplear") a sound as a waveform: n bars (lv 0 .. 256) mirrored round yc, am px at most, x0 .. x1; lo .. hi of
+ * them in c, the rest in o; past upto a dot */
+static void fl_wave(const int16_t *lv, uint32_t n, int32_t x0, int32_t x1, int32_t yc, int32_t am, uint32_t lo, uint32_t hi,
+                    uint32_t upto, uint16_t c, uint16_t o)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        int32_t xa = x0 + (x1 - x0) * (int32_t)i / (int32_t)n, xb = x0 + (x1 - x0) * (int32_t)(i + 1u) / (int32_t)n, h;
+        if (i >= upto) { pl_sq((xa + xb) / 2 - 1, yc - 1, 2, 2, o); continue; }
+        h = 1 + lv[i] * am / 256;
+        pl_sq(xa, yc - h, xb - xa > 2 ? xb - xa - 1 : 1, 2 * h, i >= lo && i < hi ? c : o);
+    }
+}
+/* where the sixteen slots live, a strip along the bottom (y 92 .. 120): a cell each, RAM's red (recorded, not saved:
+ * gone at power-off), FLASH's green (saved), yellow an edit of a saved or factory one not saved yet, the factory's dim;
+ * slot k's taller; under it slot k's place in words and the RAM's room (free seconds at RATE rate, 0 .. 5) */
+static const char *fl_where(const smp_t *s)
+{
+    return !s->fr ? "VACIO" : smp_in_arena(s) ? "RAM, SIN GUARDAR" : !s->user ? "FABRICA" : s->saved ? "FLASH, GUARDADO" : "EDITADO, SIN GUARDAR";
+}
+static uint16_t fl_wcol(const smp_t *s)
+{
+    return !s->fr ? RM_BLACK : smp_in_arena(s) ? RM_RED : !s->user ? ux_mix(RM_BLACK, RM_CREAM, 40) : s->saved ? RM_GREEN : RM_YEL;
+}
+static void fl_slots(uint32_t k, uint32_t rate)
+{
+    uint32_t j, ff = smp_free_frames(rate), pc = smp_top * 100u / SMP_ARENA;
+    char b[40];
+    k %= SMP_N;
+    pl_sq(0, 92, 240, 28, RM_BLACK);
+    for (j = 0; j < SMP_N; j++) {
+        int32_t x = 8 + (int32_t)j * 14;
+        if (j == k) pl_sq(x - 1, 93, 14, 14, RM_CREAM);
+        pl_sq(x + 1, 95, 10, 10, fl_wcol(&smp[j]));
+    }
+    str_cpy(b, "", sizeof b);
+    fmt_cat(b, (int32_t)k + 1);
+    str_cat(b, " ", sizeof b);
+    str_cat(b, fl_where(&smp[k]), sizeof b);
+    cv_text_on(8, PL_CAPY(S, 113), &AF_S, b, RM_CREAM, RM_BLACK);
+    str_cpy(b, "RAM ", sizeof b);
+    fmt_cat(b, (int32_t)pc);
+    str_cat(b, ff < 4096u ? "% LLENA" : "% LIBRE ", sizeof b);
+    if (ff >= 4096u) {
+        uint32_t ds = (uint32_t)(((uint64_t)ff * 10u << (rate % 3u)) / 44100u);
+        if (ds < 10u) str_cat(b, "0", sizeof b);
+        fmt_fix(b + str_len(b), (int32_t)ds, 1);
+        str_cat(b, "S", sizeof b);
+    }
+    cv_text_on(232 - text_w(&AF_S, b), PL_CAPY(S, 113), &AF_S, b, ff < 4096u ? RM_RED : RM_CREAM, RM_BLACK);
+}
+/* (beta42) EDIT 4 (REC): what it records from, large (USB: the IN of the USB; MAIN the main out; T1..T6 a part alone),
+ * the take as a waveform growing left to right while it records (the screen red), waiting for the bar the screen
+ * yellow and a bar blinking, the take in: the slot's own waveform, a new ink wiping over from the right; the slots'
+ * places and the RAM's room under it, and what to do when it is full */
+static const char *const FL_SRC[] = {"USB", "MAIN", "USB+MAIN", "T1", "T2", "T3", "T4", "T5", "T6", "THIS"};
 static void pm_rec(void)
 {
-    uint32_t i, st = srec.st, upto = st == RQ_REC ? srec.e.n * 48u / (srec.want | 1u) : st == RQ_WAIT ? 0u : 48u;
-    uint32_t th = (uint32_t)(TSEL - trk) % NTRK;
-    int32_t gone = pl_alive(pl_rdone) ? (int32_t)((anim_at - pl_rdone) * 256u / PL_LIFE) : 0, blink = (int32_t)(anim_at / 250u & 1u);
-    uint16_t ink = TRK_COL[th];
+    const track_t *t = TSEL;
+    const engine_t *e = trk_engp(t);
+    uint32_t i, st = srec.st, k = st != RQ_OFF ? srec.slot : ear_target(t) % SMP_N, n = 48u, upto = 48u;
+    uint32_t src = st != RQ_OFF ? srec.src : (uint32_t)ear_x(t, e->xd, EX_SRC), rate = (uint32_t)ear_x(t, e->xd, EX_RATE);
+    uint32_t s = fl_scene(pl_rdone) + 2u;
+    int32_t gone = pl_alive(pl_rdone) ? (int32_t)((anim_at - pl_rdone) * 256u / PL_LIFE) : 256;
+    const smp_t *sm = &smp[k];
+    uint16_t bg = st == RQ_REC ? RM_RED : st == RQ_WAIT ? RM_YEL : fl_ink(s), ink;
+    int16_t lv[48];
     char b[24];
-    for (i = 0; i < 48u; i++) {
-        int32_t x = 18 + (int32_t)(i % 12u) * 17, y = 10 + (int32_t)(i / 12u) * 17, l = srec_lv[i];
-        uint32_t h = pl_hash(i * 131u + 7u);
-        uint16_t c = h % 5u == 0u ? pl_conf(h >> 8) : ink;
-        if (gone) {                                     /* (thrown: out from the middle, falling, shrinking) */
-            int32_t e = 256 - (256 - gone) * (256 - gone) / 256, s = 16 - gone * 14 / 256;
-            x += (x + 8 - 120) * e / 160 + (int32_t)(h >> 12 & 15u) - 8;
-            y += (y + 8 - 44) * e / 160 + gone * gone * 24 / 65536;
-            if (l > 6 && s > 1) pl_sq(x / 3 * 3, y / 3 * 3, s, s, c);
-            continue;
+    ink = pl_ink(bg);
+    pl_sq(0, 0, 240, 92, bg);
+    if (st == RQ_REC || st == RQ_WAIT) {
+        upto = st == RQ_REC ? srec.e.n * 48u / (srec.want | 1u) : 0u;
+        for (i = 0; i < 48u; i++) lv[i] = (int16_t)pl_isqrt((uint32_t)srec_lv[i] << 8);
+        if (st == RQ_REC && upto) {                     /* (the giant disc: how loud it comes in now) */
+            int32_t r = 10 + lv[upto - 1u] * 50 / 256;
+            fl_blob(PL_Q(12 + (int32_t)upto * 216 / 48), PL_Q(58), PL_Q(r), PL_Q(r), RM_PINK);
         }
-        if (i > upto || (i == upto && st != RQ_REC && st != RQ_WAIT)) {
-            pl_sq(x + 7, y + 7, 2, 2, pl_faint(25));   /* (to come: a dot) */
-            continue;
+    } else if (sm->fr) {
+        fl_peaks(sm, 48);
+        for (i = 0; i < 48u; i++) lv[i] = fl_pk[i];
+        if (gone < 256) {                               /* (the take in: a new ink over it from the right) */
+            int32_t r = gone * 300 / 256;
+            fl_blob(PL_Q(228), PL_Q(58), PL_Q(r), PL_Q(r), fl_ink(s + 1u));
         }
-        if (i == upto) {                                /* (the one being written) */
-            if (blink) pl_sq(x, y, 16, 16, RM_RED);
-            continue;
-        }
-        if (l < 6) pl_sq(x + 6, y + 6, 4, 4, pl_faint(45));
-        else if (l < 40) { pl_sq(x + 3, y + 3, 10, 10, c); pl_sq(x + 5, y + 5, 6, 6, T_BG); pl_sq(x + 7, y + 7, 2, 2, c); }
-        else if (l < 110) { int32_t a, q; for (q = 0; q < 16; q += 4) for (a = (q & 4); a < 16; a += 8) pl_sq(x + a, y + q, 4, 4, c); }
-        else if (l < 190) { pl_sq(x, y, 16, 16, c); pl_sq(x + 4, y + 4, 8, 8, T_BG); pl_sq(x + 6, y + 6, 4, 4, c); }
-        else pl_sq(x, y, 16, 16, c);
+    } else {
+        memset(lv, 0, sizeof lv);
+        upto = 0;
     }
-    if (gone)
-        pl_burst(120, 44, anim_at - pl_rdone, pl_rdone, 18, ink, 14, 1);
-    else {                                              /* (the squiggle: the take's loudness, a line) */
-        int32_t px = 18, py = 82;
-        pl_sm = 0;
-        for (i = 0; i < upto && i < 48u; i++) {
-            int32_t x = 18 + (int32_t)i * 204 / 47, y = 82 - (int32_t)srec_lv[i] * 12 / 255 + (int32_t)(i & 1u) * 2;
-            if (i) pl_seg(PL_Q(px), PL_Q(py), PL_Q(x), PL_Q(y), 12, T_TEXT);
-            px = x; py = y;
-        }
+    fl_wave(lv, n, 12, 228, 58, 30, 0, 48, upto, ink, ink);
+    if (st == RQ_REC)                                   /* (the head writing) */
+        pl_sq(12 + (int32_t)upto * 216 / 48, 24, 3, 68, ink);
+    if (st == RQ_WAIT && (anim_at / 250u & 1u))
+        pl_sq(12, 28, 5, 60, ink);
+    str_cpy(b, FL_SRC[src % 10u], sizeof b);           /* (where from, large; into which slot) */
+    i = (uint32_t)cv_text_on(10, PL_CAPY(L, 12), &AF_L, b, ink, bg);
+    str_cpy(b, "> ", sizeof b);
+    fmt_cat(b, (int32_t)k + 1);
+    cv_text_on((int32_t)i + 6, PL_CAPY(M, 12), &AF_M, b, ink, bg);
+    str_cpy(b, st == RQ_WAIT ? "ESPERA" : st == RQ_REC ? "REC " : sm->fr ? "OCT+ REC" : "OCT+ REC", sizeof b);
+    if (st == RQ_REC) { fmt_cat(b, (int32_t)(srec.e.n * 100u / (srec.want | 1u))); str_cat(b, "%", sizeof b); }
+    {
+        int32_t w = text_w(&AF_S, b) + 14;
+        pl_pill(232 - w, 4, w, 16, ink, bg);
+        pl_text_f(232 - w / 2, 12, &AF_S, b, bg, ink);
     }
-    str_cpy(b, st == RQ_WAIT ? "WAIT" : st == RQ_REC ? "REC " : "TAKE ", sizeof b);
-    if (st == RQ_REC) {
-        fmt_cat(b, (int32_t)(srec.e.n * 100u / (srec.want | 1u)));
-        str_cat(b, "%", sizeof b);
-    } else if (st != RQ_WAIT)
-        fmt_cat(b, (int32_t)srec.slot + 1);
-    cv_text_on(18, PL_CAPY(S, 100), &AF_S, b, st == RQ_REC ? RM_RED : pl_faint(60), T_BG);
+    if (st == RQ_OFF && smp_free_frames(rate) < 4096u)  /* (full: what to do) */
+        cv_text_on(10, PL_CAPY(S, 82), &AF_S, "LLENA: SAVE O RESET UN SLOT", ink, bg);
+    fl_slots(k, rate);
+}
+/* (beta42) EDIT > TRIM: the slot's waveform, START .. END its coloured stretch on one ink, what CUT throws away another
+ * ink, the whole height (two posts, a ball on each, the knob turned bigger); the voices reading it, balls; its name,
+ * how long it is and how long it will be; DO's pill; the slots' strip */
+static void pm_trim(void)
+{
+    const track_t *t = TSEL;
+    uint32_t k = tm_v[2] > 0 ? (uint32_t)(tm_v[2] - 1) % SMP_N : ear_target(t) % SMP_N, j;
+    const smp_t *sm = &smp[k];
+    int32_t a = tm_v[0] < tm_v[1] ? tm_v[0] : tm_v[1], z = tm_v[0] < tm_v[1] ? tm_v[1] : tm_v[0];
+    int32_t xa = 12 + 216 * a / 100, xb = 12 + 216 * z / 100;
+    uint32_t s = fl_scene(pl_th[(uint32_t)(t - trk) % NTRK]);
+    uint16_t bg = fl_ink(s), cut = RM_CREAM, ink = pl_ink(bg);
+    static const char *const DO[3] = {"OCT+ ?", "OCT+ CUT", "OCT+ SAVE"};
+    char b[32];
+    if (sm->fr) fl_peaks(sm, 72); else memset(fl_pk, 0, sizeof fl_pk);
+    pl_sq(0, 0, 240, 92, bg);
+    if (xa > 0) pl_sq(0, 0, xa, 92, cut);               /* (what CUT throws away: the other ink, whole height) */
+    if (xb < 240) pl_sq(xb, 0, 240 - xb, 92, cut);
+    fl_wave(fl_pk, 72, 12, 228, 56, 28, (uint32_t)(72 * a / 100), (uint32_t)((72 * z + 99) / 100), sm->fr ? 72u : 0u, ink,
+            ux_mix(cut, RM_BLACK, 35));
+    for (j = 0; j < 2u; j++) {                          /* START, END: posts */
+        int32_t x = j ? xb : xa, hot = pl_card[j].hot;
+        pl_sq(x - 1, 24, 3, 68, RM_BLACK);
+        pl_disc(PL_Q(x) + 8, PL_Q(26), PL_Q(hot ? 8 : 5), RM_BLACK, 256, 0);
+    }
+    for (j = 0; j < NVOICE && sm->fr; j++) {            /* the voices reading it */
+        const voice_t *v = &t->v[j];
+        const ear_v_t *ev = EV(t, v);
+        if (!v->active || ev->done || ev->slot[0] != k) continue;
+        pl_disc(PL_Q(12 + (int32_t)((ev->pos[0] >> 16) % sm->fr * 216u / sm->fr)), PL_Q(56), PL_Q(7), RM_BLACK, 256, 0);
+    }
+    str_cpy(b, sm->fr ? sm->nm : "VACIO", 12);
+    j = (uint32_t)cv_text_on(10, PL_CAPY(M, 12), &AF_M, b, xa > 10 ? RM_BLACK : ink, xa > 10 ? cut : bg);
+    if (sm->fr) {                                       /* how long, and how long after CUT */
+        uint32_t ms = (uint32_t)(((uint64_t)sm->fr * 1000u << sm->sh) / 44100u);
+        str_cpy(b, ms < 1000u ? "0" : "", sizeof b);
+        fmt_fix(b + str_len(b), (int32_t)(ms / 10u), 2);
+        if (a > 0 || z < 100) {
+            uint32_t m2 = ms * (uint32_t)(z - a) / 100u;
+            str_cat(b, m2 < 1000u ? "S > 0" : "S > ", sizeof b);
+            fmt_fix(b + str_len(b), (int32_t)(m2 / 10u), 2);
+        }
+        str_cat(b, "S", sizeof b);
+        cv_text_on((int32_t)j + 6, PL_CAPY(S, 12), &AF_S, b, xa > (int32_t)j + 40 ? RM_BLACK : ink, xa > (int32_t)j + 40 ? cut : bg);
+    }
+    {
+        const char *d = DO[tm_v[3] % 3];
+        int32_t w = text_w(&AF_S, d) + 14;
+        pl_pill(232 - w, 4, w, 16, RM_BLACK, cut);
+        pl_text_f(232 - w / 2, 12, &AF_S, d, RM_CREAM, RM_BLACK);
+    }
+    fl_slots(k, 1u);
+}
+/* (beta42) EDIT > PUNCH (DRUM-S): the hit as a big flat shape, its loudness over time mirrored round the middle (a
+ * decay; PUNCH swells the body, SNAP a spike at the front, DRIVE squares the top off, BOOM a second, darker body under
+ * it, wider and longer); each hit drawn out again from the left, the screen another ink */
+static void pm_punch(void)
+{
+    uint32_t ti = song.sel % NTRK, s = fl_scene(pl_th[ti]);
+    const int16_t *pk = ds_pk[ti];
+    int32_t x, rev = pl_th[ti] ? (int32_t)(anim_at - pl_th[ti]) * 240 / 260 : 240, knee = 40 - pk[DP_DRIVE] * 22 / 100;
+    uint16_t bg = fl_ink(s), c1 = fl_ink(s + 2u), c2 = ux_mix(fl_ink(s + 4u), RM_BLACK, 30);
+    pl_sq(0, 0, 240, PL_MID_H, bg);
+    if (rev > 240 || rev < 0) rev = 240;
+    for (x = 0; x < rev; x += 3) {
+        int32_t u = x * 1000 / 240, e = 1000 - u, h, hb;
+        e = e * e / 1000 * (1000 + pk[DP_PUNCH] * 8 * (u > 30 && u < 500)) / 1000;   /* (decay; PUNCH: the body up) */
+        h = e * 40 / 1000 + (x < 10 ? pk[DP_SNAP] * 18 / 100 * (10 - x) / 10 : 0);
+        if (h > knee) h = knee + (h - knee) * (100 - pk[DP_DRIVE]) / 300;   /* (DRIVE: the top squared off) */
+        if (pk[DP_DRIVE]) h += (40 - h) * pk[DP_DRIVE] / 300;
+        hb = pk[DP_BOOM] * (1000 - u / 2) / 1000 * 52 / 100;
+        if (hb > 2) pl_sq(x, 60 - hb, 3, 2 * hb, c2);
+        if (h > 0) pl_sq(x, 60 - h - 2, 3, 2 * h + 4, c1);
+    }
+    cv_text_on(10, PL_CAPY(L, 12), &AF_L, "PUNCH", pl_ink(bg), bg);
 }
 
 /* ------------------------------------------------------ the FX and the engines' pages (beta20) --- */
@@ -2068,7 +2223,14 @@ static uint32_t pm_sig(uint32_t kind)
         h += (uint32_t)dl_lane * 977u;
         break;
     case PM_MORPH: h += anim_tk / 3u * 2654435761u + (uint32_t)t->p[P_E4] * 7u + (uint32_t)t->p[P_E6] * 131u + (uint32_t)t->p[P_E0] * 1031u + ear_last_note[(uint32_t)(t - trk) % NTRK] * 3u; break;
-    case PM_REC: h += srec.st * 7u + srec.slot * 131u + (srec.st == RQ_REC || srec.st == RQ_WAIT ? anim_tk / 4u : 0u); break;
+    case PM_REC: h += srec.st * 7u + srec.slot * 131u + smp_top * 3u + (uint32_t)t->p[EAR_X[EX_SRC]] * 977u +
+                      (uint32_t)t->p[EAR_X[EX_RATE]] * 40503u + (srec.st == RQ_REC || srec.st == RQ_WAIT ? anim_tk / 4u : 0u) +
+                      (pl_alive(pl_rdone) ? anim_tk * 2654435761u : 0u); break;
+    case PM_TRIM: case PM_PUNCH:                        /* (beta42) */
+        h += anim_tk / 3u * 2654435761u + smp_top * 3u;
+        for (k = 0; k < 4u; k++) h = h * 31u + (uint32_t)tm_v[k] + (uint32_t)ds_pk[song.sel % NTRK][k] * 7u;
+        for (k = 0; k < SMP_N; k++) h = h * 3u + smp[k].fr + smp[k].saved * 5u + smp[k].user;
+        break;
     case PM_LFO: h += (t->lfo_ph >> 25) + (uint32_t)t->p[P_LD_PIT] + (uint32_t)t->p[P_LD_FLT] * 3u + (uint32_t)t->p[P_LD_SHP] * 5u + (uint32_t)t->p[P_LD_AMP] * 7u; break;
     case PM_SCALE: h += (uint32_t)last_note * 7u + scale_mask(t) * 131u + (uint32_t)t->p[P_ROOT]; break;
     case PM_HARM: h += (hm_now() + 1u) * 40503u * song.playing + (uint32_t)song.g[G_HPROG] * 977u + hm_n * 131u; break;
@@ -2148,6 +2310,8 @@ static int play_mid(void)
     case PM_MSEQ: pm_mseq(); break;
     case PM_KIT: pm_kit(); break;
     case PM_REC: pm_rec(); break;
+    case PM_TRIM: pm_trim(); break;
+    case PM_PUNCH: pm_punch(); break;
     case PM_ECHO: pm_echo(); break;
     case PM_SPACE: pm_space(); break;
     case PM_DIST: pm_dist(); break;

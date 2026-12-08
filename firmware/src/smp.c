@@ -272,6 +272,50 @@ static void smp_free(uint32_t k)
     fm1_irq_on();
 }
 
+/* (beta42) TRIM: slot k cut to its frames f0 .. f1 (whole blocks: a block of ADPCM stands alone). The arena's: the bytes
+ * kept moved to where the slot starts, the arena closed up behind them (the room back for the next REC). The bank's or the
+ * factory's (read only, through XIP): the slot reads a stretch of them (d past the cut, fr shorter), a recording of its own
+ * from then on (user: a bank change leaves it), the bank's copy at the next SAVE (until then power-on brings the whole one
+ * back). Main loop, the audio's interrupt off around it (a voice past the new end ends: eng_sample.c, ev->hi > fr).
+ * 0 cut, 1 nothing to cut (the whole), -1 nothing there */
+static int smp_trim(uint32_t k, uint32_t f0, uint32_t f1)
+{
+    smp_t *s = &smp[k % SMP_N];
+    uint32_t off, nl, a, j, gap;
+    f0 &= ~(SMP_BLK - 1u);
+    f1 = (f1 + SMP_BLK - 1u) & ~(SMP_BLK - 1u);
+    if (f1 > s->fr)
+        f1 = s->fr;
+    if (!s->fr || f1 <= f0)
+        return -1;
+    if (!f0 && f1 == s->fr)
+        return 1;
+    off = smp_fbytes(f0, s->fmt);
+    nl = smp_fbytes(f1 - f0, s->fmt);
+    fm1_irq_off();
+    smp_busy = 1;
+    if (!smp_in_arena(s)) {
+        s->d += off;
+        s->user = 1;
+    } else {
+        a = (uint32_t)(s->d - smp_arena);
+        gap = smp_bytes(s) - nl;
+        for (j = 0; j < nl; j += 4u)                    /* (down: forward copies of words; 32 B or 20 B blocks) */
+            *(uint32_t *)(void *)(smp_arena + a + j) = *(const uint32_t *)(const void *)(smp_arena + a + off + j);
+        for (j = a + nl; j + gap < smp_top; j += 4u)
+            *(uint32_t *)(void *)(smp_arena + j) = *(const uint32_t *)(const void *)(smp_arena + j + gap);
+        for (j = 0; j < SMP_N; j++)
+            if (smp_in_arena(&smp[j]) && smp[j].d > s->d)
+                smp[j].d -= gap;
+        smp_top -= gap;
+    }
+    s->fr = (uint16_t)(f1 - f0);
+    s->saved = 0;
+    smp_busy = 0;
+    fm1_irq_on();
+    return 0;
+}
+
 /* the live ring: written while something reads it (smp_live_want, set by the engines each block), held (FREEZE) while
  * smp_live_hold is */
 static senc_t slive = {smp_live_buf, 0, SMP_LIVE_BLK, 0, 0, 0};

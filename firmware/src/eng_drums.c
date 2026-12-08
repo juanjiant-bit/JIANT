@@ -50,6 +50,13 @@ static const param_desc_t DRUMS_X[EAR_NX] = {
  * a key or a pad played, stopped, picks it too) */
 enum { DL_TUNE, DL_DEC, DL_LVL, DL_PAN, DL_TONE, DL_SLOT, DL_N };
 static int16_t ds_le[NTRK][DV_NLANE][DL_N];
+/* (beta42, the owner: "para los drum kits faltan modificadores que le agreguen punch") EDIT > PUNCH on DRUM-S, the
+ * part's own, 0 .. 100 each, 0 none (the kit as before): PUNCH the master's PUNCH on this kit alone (the larger of the
+ * two), SNAP the attack's highs up over the first ~13 ms (the click of the beater), BOOM the lows up (a one-pole low-pass
+ * at ~150 Hz added back: the body, the thump), DRIVE the hit driven into a soft knee, the level held (denser, fatter).
+ * Kept with the project ('D' 'P', a block per part with one set) */
+enum { DP_PUNCH, DP_SNAP, DP_BOOM, DP_DRIVE, DP_N };
+static int16_t ds_pk[NTRK][DP_N];
 static volatile uint8_t ds_hit[NTRK];                   /* the lane last hit + 1 (the UI follows it, stopped) */
 static int32_t ds_lane_any(uint32_t ti, uint32_t k)     /* lane values k of part ti: any set */
 {
@@ -183,7 +190,9 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
     uint32_t i, ia, ib, ha, hb, blend = (uint32_t)clamp(p[P_E5], 0, 4), off = ear_off();
     uint32_t sr, st, ra = 0, rb = 0, tra = 0, trb = 0, shape;
     int32_t st16 = ((int32_t)ev->dir - 64 + clamp(p[P_E1], -24, 24)) * 16 + m->pitch16 - v->note * 16 + ev->vst;
-    int32_t pu = pnch_eff, mo = clamp(p[P_E4], 0, 127) * 258, k, d, g = v->vel * 258, dec, e = ev->env;
+    const int16_t *pk = ds_pk[(uint32_t)(t - trk) % NTRK];
+    int32_t pu = pnch_eff > pk[DP_PUNCH] ? pnch_eff : pk[DP_PUNCH], snap = pk[DP_SNAP] * 330, boom = pk[DP_BOOM] * 600;
+    int32_t drv = pk[DP_DRIVE], mo = clamp(p[P_E4], 0, 127) * 258, k, d, g = v->vel * 258, dec, e = ev->env;
     int32_t de = 0, tr = ear_x(t, DRUMS_X, EX_TRANS);
     int32_t ct = ear_x(t, DRUMS_X, EX_CONTR), dn = ear_x(t, DRUMS_X, EX_DENS), va = ear_x(t, DRUMS_X, EX_VARIA);
     int32_t cg = ev->cg, cgd = 0, sw[4] = {0, 0, 0, 0};
@@ -306,6 +315,20 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
             ev->age++;
         if (tr)                                         /* TRANS: the transient over the body, or under it */
             x = ear_trans(x, tr, ev->tenv);
+        if (snap) {                                     /* (beta42) SNAP: the first ~13 ms's highs, fading */
+            int32_t h = x - ev->php;
+            ev->php = x;
+            if (ev->age < 600u)
+                x += (int32_t)(((int64_t)h * (snap * (600 - (int32_t)ev->age) / 600)) >> 14);
+        }
+        if (boom) {                                     /* BOOM: the lows (~150 Hz) added back */
+            ev->plp += ((x - ev->plp) * 700) >> 15;
+            x += (int32_t)(((int64_t)ev->plp * boom) >> 15);
+        }
+        if (snap || boom)                               /* (their peaks into the knee: PUNCH's product in range) */
+            x = clamp(soft_knee(x, 24000), -32767, 32767);
+        if (drv)                                        /* DRIVE: into the knee, the level held */
+            x = (soft_knee(clamp((x * (256 + drv * 10)) >> 8, -131071, 131071), 14000) * (512 - drv * 2)) >> 9;
         if (pu && ev->age < 8000u) {                    /* PUNCH (FX > MASTER), into the knee */
             x = soft_knee((x * ds_punch(ev->age, pu)) >> 15, 24000);
             x = clamp(x, -32767, 32767);
