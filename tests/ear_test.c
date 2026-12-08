@@ -290,11 +290,11 @@ static void test_codec(void)
                   (smp[k].fmt == SMP_ULAW || smp[k].d[2] <= 88);
         check("slots: sixteen factory samples, whole blocks, < 65536 frames", ok);
         for (ok = 1, k = 0; k < EAR_NFACT; k++)      /* (TOM, PERC: ADPCM, for the room; the noise too, beta17) */
-            if (k % SMP_N < 2u || k % SMP_N == 6u)
+            if (k % SMP_N == 1u || k % SMP_N == 6u)   /* ((beta33) KICK either: ADPCM where cleaner, banks.txt) */
                 ok &= EAR_FACT[k].fmt == SMP_ULAW;
-            else if (k % SMP_N < 5u)
+            else if (k % SMP_N && k % SMP_N < 5u)
                 ok &= EAR_FACT[k].fmt == SMP_ADPCM;
-        check("slots: KICK, SNARE, RIM 8-bit mu-law; the noise (CLAP, CHAT, OHAT) ADPCM", ok);
+        check("slots: SNARE, RIM 8-bit mu-law (KICK either); the noise (CLAP, CHAT, OHAT) ADPCM", ok);
         check("slots: the arena empty at power-on, LIVE the 17th", smp_top == 0 && smp[SMP_LIVE].fr == SMP_LIVE_BLK * 32u);
     }
 }
