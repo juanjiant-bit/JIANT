@@ -39,7 +39,6 @@ static const uint16_t DTIME_MS[N_DTIME_N - DT_FREE] = {5, 6, 7, 8, 9, 10, 11, 12
                                       , 2950
 #endif
                                       };
-static const char *al_word(uint32_t k, int32_t v);   /* (eng_alien.c) */
 #define PN_SCALE "CHR\0" "MAJ\0" "MIN\0" "DOR\0" "MIX\0" "PEN\0" "MPEN\0" "HARM\0" "PHRY\0" "LYD\0" "LOC\0" "MEL\0" "BLUES\0" "WHOLE\0" "DIMHW\0" "DIMWH\0"
 #define PN_ONOFF "OFF\0" "ON\0"
 /* N_DLYTYPE: core.h PNE (v1.1b7) */   /* (0.6.90) DLY 3 > TYPE; (V10.6g) REVERSE */
@@ -426,21 +425,11 @@ static const param_desc_t FN_DESC[9] = {{"KEY TRK", F_PCTINV, -1, 127, 127, 0}, 
     {"DEST", F_INT, 0, 127, 127, N_FDST}};
 #define FKEYA_DESC (FN_DESC[5])
 #define FN_NAMED(d) ((d)->fmt == F_INT && (d) >= FN_DESC && (d) < FN_DESC + 9)   /* (MODE RATIO DIV DEST: right to left) */
-/* (v14h, the owner) ALIEN's capture knobs in the ARP's slots (P_AOCT .. P_AORDER: p-lockable, an old project's ARP
- * defaults the neutral values): SPEED (1 = x1) BEND (64 - v) TRANSP SEND (127 = OFF) START KEYS (eng_alien.c AC_ID) */
-static const char *const AL_KEYSN[] = {"SLICE", "CHROM", 0}, *const AL_SPNM[] = {"x1/2", "x2/3", "x3/4", "x1", "x4/3", "x3/2", "x2", 0},
-                  *const AL_RADN[] = {"OFF", "ON", 0};
-/* (v1.4.2) AL_CD[0]: RADIO in the ARP's RATE slot (P_ARATE: ALIEN never read it), OFF the receiver quiet but for the
- * captures played (eng_alien.c al_poll) */
-static const param_desc_t AL_CD[7] = {{"RADIO", F_ENUM, 0, 1, 1, AL_RADN}, {"SPEED", F_ENUM, -2, 4, 1, AL_SPNM + 2}, {"BEND", F_REG64, 40, 88, 64, 0},
-    {"TRANSP", F_SEMI, -24, 24, 0, 0}, {"SEND", F_INT, 0, 127, 127, 0}, {"START", F_INT, 0, 15, 0, 0},
-    {"KEYS", F_ENUM, 0, 1, 0, AL_KEYSN}};
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
     const engine_t *en = ENGINES[eng_idx(t->eng_req)];   /* (filters2: once) */
     if (id == MOT_DJF)                                /* (0.9.1) a DJ FILTER record (motion.c): the global's */
         return &GP[G_DJF];
-    if (en == &ENG_ALIEN && id - P_ARATE < 7u) return &AL_CD[id - P_ARATE];
     if (en == &ENG_HIVE && hv_desc(t, id))            /* (v1.4.4) its MATERIAL SOURCE FORMULA / LISTEN / PAD, TUNE / VAR */
         return hv_desc(t, id);
     if (id == P_SIMG && en != &ENG_DRUM)              /* (V10.49) a synth's STEREO IMAGE (codex/coherence:
@@ -506,9 +495,6 @@ static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
     if (id == P_GAIN && e == ENGI_FORM)                 /* (gainall) a FORM part's RATE B there (eng_form.c P_FRB), as stored */
         return &HUM_DESC[2];
-    if (e == ENGI_ALIEN && id - P_ARATE < 7u)           /* (v14h) ALIEN's capture knobs, (v1.4.2) RADIO (their ranges:
-                                                         * locks, stores) */
-        return &AL_CD[id - P_ARATE];
     return id >= P_E0 ? &ENGINES[e]->edit[id - P_E0] : &TP[id];
 }
 /* (V10.6z4) the default a store (projects, user presets) leaves out or fills in: GATE's 50 % as every store before
@@ -706,18 +692,6 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
     }
     if (d == &ENG_ALIEN.edit[0]) {                      /* (v1.4a1) ALIEN's DIAL: 87.5 .. 113.0, its MHz */
         fmt_fix(val, 875 + (v + 128), 1);
-        return;
-    }
-    if (d == &AL_CD[4]) {                               /* (v14h) ALIEN's SEND: BUS AMOUNT (127 - v: BUS << 5 | AMOUNT) */
-        v = 127 - v;
-        if (v >> 5) { fmt_int(val, v & 31); *unit = str_nth("\0" "CHO\0" "DLY\0" "REV", (uint32_t)v >> 5); }
-        else str_cpy(val, "OFF", 7);
-        fmt_named = 1;
-        return;
-    }
-    if (d > &ENG_ALIEN.edit[0] && d < &ENG_ALIEN.edit[8]) {   /* (v1.4b2) ALIEN's other knobs: what each does now, a word */
-        str_cpy(val, al_word((uint32_t)(d - ENG_ALIEN.edit), v), 7);
-        fmt_named = 1;
         return;
     }
     if (d == &MATH_SPEED) {                             /* (v1.1b12 speed) 1/256 .. 1/8 .. .71 .. 1 .. 1.41 .. 16, X */
@@ -1263,9 +1237,9 @@ static const page_t PAGES[] = {
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_HVMAT, P_E0, P_E5, P_E3}},   /* (v1.4.4) BODY: MATERIAL DECAY BRIGHT STIFF */
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_HVSRC, P_HVSEL, P_E2, P_E4}},   /* .. STRIKE: SOURCE, its pick, GRAIN LENGTH */
     {"MOTION", FAM_EDIT, SC_TRACK, GR_NONE, {P_LRATE, P_LD_SHP, P_LD_FLT, P_ED_FLT}},
-    /* (v14h, the owner) ALIEN's capture pages (ui.c page_visible: its alone; the ARP's slots, track_desc AL_CD) */
-    {"CAPTURA", FAM_EDIT, SC_TRACK, GR_NONE, {P_AORDER, P_ARATE, 0xFF, P_APROB}},   /* (v14h) ALIEN's: KEYS, (v1.4.2) RADIO, the capture's SEND */
-    {"CAP EDIT", FAM_EDIT, SC_TRACK, GR_NONE, {P_AHOLD, P_AOCT, P_ASWING, P_AGATE}},   /* START SPEED TRANSP BEND */
+    /* (v14h .. v1.5.0) ALIEN's capture pages CAPTURA, CAP EDIT: gone with its voices (v1.6.0; their rows kept) */
+    {"", FAM_EDIT, SC_TRACK, GR_NONE, {P_AORDER, P_ARATE, 0xFF, P_APROB}},
+    {"", FAM_EDIT, SC_TRACK, GR_NONE, {P_AHOLD, P_AOCT, P_ASWING, P_AGATE}},
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
 #define STAGE_PAGE(pg) (FELUCCA_ENVX && (pg)->graph == GR_STAGE)   /* (V10.7.32: ENV > STAGE out, core.h) */

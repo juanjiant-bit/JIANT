@@ -136,7 +136,7 @@ def controls():
          'The SEQ step: SEQ held + PRESETS.', 'FX › DELAY: PRESETS ▶ PRESETS ▶ OCT+'),
         ('4', 'KNOB 1 PICKS', 'The step, the bar, the slot, the stage, the operator, the kit\'s sound, the row. The track: '
          'always ALGORITHM.', 'SEQ › STEP: K1 = all 64 steps · SEQ › BAR: K1 = the bar'),
-        ('5', 'HOLD = THE LAYER', 'Held + SELECT: HOME ALIEN WRITE · EDIT SEQ LFO FX their dice · GLO the tempo · ENV SCL ARP '
+        ('5', 'HOLD = THE LAYER', 'Held + SELECT: HOME ALIEN's KEEP · EDIT SEQ LFO FX their dice · GLO the tempo · ENV SCL ARP '
          'SAVE their chain.', 'SEQ + G5 CLR STEP · SAVE + C5 NAME'),
         ('6', 'THE SCREEN SAYS WHERE', 'Tabs on top: the section\'s groups, the one shown lit, a dot a page. Footer: '
          'SECTION · GROUP · page and n/N. HOME + OCT+: HELP, a line of the page\'s keys.', 'FX · DELAY · DELAY 2   6/17'),
@@ -147,7 +147,7 @@ def controls():
     rows = [
         ('MASTER', 'Master volume.'),
         ('SELECT', '<b>Walks the section\'s pages</b>, a page a detent, stopping at the ends (the MENU: every row). Held with a button: '
-                   'HOME <b>ALIEN WRITE</b>; EDIT · SEQ · LFO · FX their <b>dice</b> (OK keeps, CANCEL back); GLO the tempo; ENV · SCL · ARP · SAVE their chain.'),
+                   'HOME the ALIEN radio's <b>KEEP</b>; EDIT · SEQ · LFO · FX their <b>dice</b> (OK keeps, CANCEL back); GLO the tempo; ENV · SCL · ARP · SAVE their chain.'),
         ('PRESETS', '<b>Always sounds, by a list</b> on every page: the first turn opens it, PRESETS scrolls, <b>OCT+ loads</b>, OCT− or a few '
                     'seconds untouched close it. K1 the track, K2 the next engine, K3 FACTORY · USER · FAVORITE, K4 the type (BASS LEAD PAD …); '
                     'REC a favourite; ● the sound edited, not saved. Held with a button: <b>EDIT</b> the next engine\'s first sound, '
@@ -237,7 +237,7 @@ def controls():
 
     b.append(sec('COMBOS'))
     combos = [
-        (k('HOME', cls='v') + ' + ' + k('SELECT', cls='v'), 'ALIEN WRITE: the radio into the tracks (SHIFT + KEEP on an ALIEN part too).'),
+        (k('HOME', cls='v') + ' + ' + k('SELECT', cls='v'), 'On an ALIEN part: the radio\'s KEEP (the station it wrote into the tracks is your song).'),
         (k('EDIT · SEQ · LFO · FX', cls='v') + ' + ' + k('SELECT', cls='v'), 'Their dice: sound · sequence · LFO · effects (KEEP? OK / CANCEL).'),
         (k('ENV · SCL · ARP · SAVE', cls='v') + ' + ' + k('SELECT', cls='v'), 'Into that section and along its chain.'),
         (k('SEQ') + ' + ' + k('G5'), 'CLR STEP: the cursor step and its locks (LOCKS: deletes the record).'),
@@ -373,7 +373,7 @@ def sound():
                   'in POLY each voice its own place across the stereo field, drawn on the page (V10.52).</p>'))
     b.append(card('DICE', HEAT[5], '<p><b>EDIT + SELECT</b>: a random factory preset of the engine, every '
                   'parameter moved up to a quarter of its range. <b>FORM</b>: its own dice, all of it coherent (states, timbre, harmony, rules, clock); SEQ + SELECT its composition alone. DRUM-X: both sides of every sound around the factory '
-                  'kit. Heard at once: OCT+ OK keeps it, OCT- CANCEL brings the sound back. SEQ / LFO / FX + SELECT: the sequence, the LFO, the effects, the same way. HOME + SELECT (or SHIFT + KEEP on an ALIEN part): <b>ALIEN WRITE</b>, what the radio plays written into the other tracks: SCOPE (SONG: sections A–D and rows, a draft; LOOP: the section now) · ROLES (3–5) · INTO (FREE, ALL) · SOUND (ALIEN: each style its own sounds, else the station timbre; GEN). OCT+ writes, OCT- cancels. GLO + G4 undoes.</p>'))
+                  'kit. Heard at once: OCT+ OK keeps it, OCT- CANCEL brings the sound back. SEQ / LFO / FX + SELECT: the sequence, the LFO, the effects, the same way. HOME + SELECT on an ALIEN part: the radio's <b>KEEP</b> (v1.6.0: the radio writes the tracks itself as you tune; ALIEN WRITE's card gone). GLO + G4 undoes.</p>'))
     b.append('</div>')
 
     b.append(sec('MODULATION'))

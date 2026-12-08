@@ -1033,13 +1033,12 @@ static int clip_tag(char *b)
     return 1;
 }
 /* (V10.7.33, the owner) HELP (HOME + OCT+, ui.c ui_help): a line in the footer's place saying what the page's own keys do;
- * an action page its OCT+ / OCT- (foot_hint); else its picture's (GR_*), HOME's MACROS (250) and LIVE MIX (251), ALIEN WRITE's card (252),
+ * an action page its OCT+ / OCT- (foot_hint); else its picture's (GR_*), HOME's MACROS (250) and LIVE MIX (251), (v1.6.0: ALIEN WRITE's card, 252, gone),
  * LIFE (253), TRACKS (254: GLO's mute and solo keys, as MIXER's; its panel shows the line too),
  * or its section's (100 + SEC_*); none: the breadcrumb. One string, the lines one after another */
-static const uint8_t HELP_K[] = {250, 251, 252, 253, 254, GR_BROWSE, GR_FOCUS, GR_ROLL, GR_COMP, GR_EUCLID, GR_SHAPE, GR_PUNCH, GR_TRK, 100u + SEC_EDIT, 100u + SEC_SEQ, 100u + SEC_FX, 100u + SEC_GLO, 100u + SEC_LFO, 100u + SEC_SCL};
+static const uint8_t HELP_K[] = {250, 251, 253, 254, GR_BROWSE, GR_FOCUS, GR_ROLL, GR_COMP, GR_EUCLID, GR_SHAPE, GR_PUNCH, GR_TRK, 100u + SEC_EDIT, 100u + SEC_SEQ, 100u + SEC_FX, 100u + SEC_GLO, 100u + SEC_LFO, 100u + SEC_SCL};
 #define HELP_S_TEXT "HOME+SELECT DICE  HOME+PRESETS BPM\0" \
-    "HOME+PRESETS BPM  HOME+SELECT WRITE\0" \
-    "OCT+ WRITE  OCT- CANCEL\0" \
+    "HOME+PRESETS BPM  HOME+SELECT RADIO\0" \
     "ALL 0 OFF  LINES: WHO MOVES WHOM\0" \
     "GLO+BLACK KEYS MUTE  GLO+WHITE SOLO\0" \
     "OCT+ LOAD  OCT- CLOSE  REC FAVORITE\0" \
@@ -1078,7 +1077,7 @@ static int help_line(char *b)                           /* 1: b (48) holds the p
         str_cat(b, c, 16);
         return 1;
     }
-    s = help_find(aw_on() ? 252u : ui.home ? 250u + home_level() : PAGES[ui.page].graph);
+    s = help_find(ui.home ? 250u + home_level() : PAGES[ui.page].graph);
     if (!s)
         s = help_find(100u + nav_sec());
     if (s)
@@ -1187,7 +1186,7 @@ static void draw_foot(void)
     else
         page_title(ti);
     sig = str_hash(0x9E3779B9u, s) + str_hash(7u, ti) + (uint32_t)lz * 104729u + foot_strip_sig() +   /* (seq2g) the steps */
-          (ui_help & 1u) * 7919u + ui.home * 31u + (uint32_t)aw_on() * 977u;   /* (V10.7.33: HELP, HOME's own) */
+          (ui_help & 1u) * 7919u + ui.home * 31u;   /* (V10.7.33: HELP, HOME's own) */
     if (act_cols() && !lz) {                           /* the hint, and whether OCT+ would act */
         char ha[16], hb[16];
         foot_hint(ha, hb);
@@ -2105,7 +2104,6 @@ static void confirm_text(char *a, char *b)
         break;
     }
 }
-static void aw_cards(void);                             /* (v1.4.2) alien_write.c: ALIEN WRITE's card, its knobs */
 /* (0.8.5) the dialogs as the approved mock-up (NOTICE . DICE . NAME): their tabs under the header, the breadcrumb at the
  * foot. NOTICE (the OCT- / OCT+ questions): a RAISE card under a THEME rule, "?" in the accent, the question, the detail,
  * two buttons (OCT- NO, OCT+ YES in the accent, underlined). DICE (KEEP DICED ...?): the part's cards, BEFORE and NOW
@@ -2214,7 +2212,7 @@ static void draw_confirm(void)
      * answers; MENU > LARGE: the question in two big lines, the answers big */
     {
         int lg = (ui_prefs & PREF_LARGE) != 0;
-        const char *no = ui.confirm == CF_AL_WRITE ? "CANCEL" : "NO";
+        const char *no = "NO";
         char l2[24];
         l2[0] = 0;
         if (lg) {
@@ -2382,23 +2380,6 @@ static void ui_draw_body(uint32_t counting)
             ui.layer = 0;
         ui_timers();
         ui.force = 0;
-        return;
-    }
-    if (ui.confirm == CF_AL_WRITE) {                    /* (0.8.5) GEN: HOME's lens, its last level (0.9.2: under
-                                                         * a layer's map, a page as the others) */
-        if (ui.force)
-            draw_frame();
-        draw_head();
-        if (!bt_hw_seg()) {                             /* (V10.7.22) GEN's code is in the segment: what to do, not
-                                                         * HOME's cards left under its tabs */
-            if (ui.force)
-                seg_screen(0);
-        } else {
-            aw_cards();
-            lg_flush();
-            draw_graph();
-        }
-        lz_frame_end();
         return;
     }
     if (!ui.home && !page_visible(ui.page)) {          /* an OP page of a track that is not DIGITAL (without

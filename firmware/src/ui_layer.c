@@ -211,7 +211,7 @@ static __attribute__((noinline)) int16_t *mom_vp(uint32_t k, const param_desc_t 
     int16_t *vp = 0;
     uint32_t i, g = pg->graph;
     *d = 0;
-    if (ui.menu || ui.confirm || aw_on() || mac_latch || lock_held())
+    if (ui.menu || ui.confirm || mac_latch || lock_held())
         return 0;
     if (ui.home) {                                      /* (V10.7.24) SCOPE: its globals (SPACE: MIX, SIZE kept too) */
         if (home_macros() || home_life() || home_tracks() || home_vis())   /* (V10.7.34: LIFE's and TRACKS' knobs not momentary) */
@@ -429,11 +429,7 @@ static void layer_tap(uint32_t l)
     if (l == LAYER_REC)                                 /* REC: arms / disarms (no page) */
         (void)rec_tap();
     else if (l == LAYER_SAVE) {                         /* GEN's SAVE keeps the whole song (or its loop: NAME's KNOB 3). */
-        if (aw_on()) {                                 /* (PROJECTS, its SAVE armed: OCT+ saves; the SAVE SONG AS page,
-                                                         * until V10.7.19) */
-            if (nav_put(SEC_SAVE, "PROJECTS"))
-                ui.act = 4u;
-        } else open_family(FAM_SAVE);
+        open_family(FAM_SAVE);
     }
     else
         (void)page_tap(LAYERS[l].btn);

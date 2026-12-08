@@ -441,7 +441,7 @@ static uint16_t val_col(uint32_t c) { return c == ui.hot_col && ui.hot_t ? T_ACC
 
 enum { CF_NONE, CF_CLEAR_SEQ, CF_CLEAR_TRK, CF_OVR_PROJ, CF_OVR_USER, CF_LOAD_PAT,
        CF_DEL_ROW, CF_CLEAR_SONG, CF_INIT_SOUND, CF_CLEAR_MOTION, CF_ERASE_USER, CF_CLEAR_PFX,
-       CF_RECALL_SOUND, CF_CLEAR_ALL, CF_AL_WRITE, CF_INIT_SYS, CF_DICE_SOUND, CF_DICE_SEQ, CF_DICE_LFO,
+       CF_RECALL_SOUND, CF_CLEAR_ALL, CF_RSV14 /* (v1.6.0: ALIEN WRITE's card, gone) */, CF_INIT_SYS, CF_DICE_SOUND, CF_DICE_SEQ, CF_DICE_LFO,
        CF_DICE_FX, CF_CPU_TEST, CF_MUT_BACK, CF_LIVE_COMMIT, CF_ERASE_SECT, CF_OVR_SONG, CF_ERASE_SONG };   /* ui.confirm: TOOLS' clears; (0.6.21) HOME + SELECT:
                                    * everything diced; (0.6.65) EDIT + SELECT: keep the diced sound?; (0.6.67) SEQ / LFO / FX + SELECT:
                                    * keep the diced sequence / LFO / effects?;
@@ -727,9 +727,10 @@ static int page_visible(uint32_t i)
                                  (PAGES[i].fam == FAM_FX && PAGES[i].id[0] == G_CRATE)))
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
-    if (PAGES[i].fam == FAM_ARP || (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == P_AORDER || PAGES[i].id[0] == P_AHOLD)))
-        return (te == ENGI_ALIEN) != (PAGES[i].fam == FAM_ARP);   /* (v14h) CAPTURA, CAP EDIT: ALIEN's (its ARP slots
-                                                         * its captures'), the ARP's the others' */
+    if (PAGES[i].fam == FAM_ARP)                        /* (v1.4.9) ALIEN has no ARP */
+        return te != ENGI_ALIEN;
+    if (PAGES[i].scope == SC_ENGINE && te == ENGI_ALIEN && PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] != P_E0)
+        return 0;                                       /* (v1.6.0) ALIEN's one page: RADIO (the DIAL) */
     if (PAGES[i].graph == GR_SWARM)                     /* (V10.6z6) FAR / NEAR: a SWARM track's */
         return te == ENGI_INPUT && TSEL->p[P_E0] == AIN_SW;
     if (PAGES[i].graph == GR_DXSND)                     /* (DRUM-W) its own pages and KIT LFO; DRUM-X's SOUND 2..4, FORMULA gone */
@@ -853,7 +854,7 @@ static uint32_t lens_level(void)                        /* SEQ: the level the pa
     uint32_t g = PAGES[ui.page].graph;
     return g == GR_PATS || g == GR_SONG ? LV_PAT : g == GR_CHANCE ? LV_STEP : nav_lv();
 }
-static int home_lz(void) { return (ui.home && !ui.menu && !dlg_on()) || aw_on(); }   /* (ALIEN WRITE's card: HOME's) */
+static int home_lz(void) { return ui.home && !ui.menu && !dlg_on(); }
 /* (V10.7.36, the owner) EDIT held draws no map: its knobs are MOMENTARY on the page shown, its keys work as before */
 static uint32_t ly_drawn(void) { return ui.layer && ui.layer != LAYER_EDIT; }
 static uint32_t lz_on(void) { return ((lens_on() || save_on() || fx_on() || pd_on() || home_lz()) && !ly_drawn() && !name_on()) || (ui.menu | 2u) == 3u || (ly_drawn() && !ui.menu); }
@@ -863,7 +864,7 @@ static uint32_t lz_fam(void)                            /* which lens */
         return LZ_MENU;
     if (ly_drawn())                                     /* .. a layer held: MAP . KNOBS . STATE (ui_layer.c) */
         return LZ_LAYER;
-    if (aw_on() || ui.home)
+    if (ui.home)
         return LZ_HOME;
     if (pd_on())
         return LZ_EDIT + pd_cur();
@@ -1464,6 +1465,8 @@ static void load_end(track_t *t)
 {
     if (--load_depth)
         return;
+    al.dial[trk_index(t)] = t->p[P_E0];               /* (v1.6.0) a sound loaded (an ALIEN part's preset): its DIAL not
+                                                         * a turn, no station written over the project */
     if (load_snd)
         snd_mark(t);
     if (load_mo & 1u) {                           /* a sound load: the motion on the common parameters stays */
@@ -1690,7 +1693,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
 }
 
 /* (v1.4.9, the owner: "ARP doesn't do anything") a part that leaves ALIEN: the ARP's slots its ARP's defaults again.
- * ALIEN keeps RADIO and its captures' knobs there (params.c AL_CD: SEND in PROB, START in HOLD, SPEED in OCT ..), and a
+ * ALIEN (v1.4.9 .. v1.5.0) kept RADIO and its captures' knobs there (an old project's still may), and a
  * load keeps the ARP (param_kept): the next engine's arp played at PROB 0 (silent), latched, over no octave */
 static void arp_from_alien(track_t *t, uint32_t was)
 {
@@ -2121,11 +2124,9 @@ static uint32_t pl_at(uint32_t *total)
 static void pl_open(void)
 {
     uint32_t i;
-    pl_ret = (uint8_t)(aw_on() ? 3u : ui.home ? 2u : 1u);
+    pl_ret = (uint8_t)(ui.home ? 2u : 1u);
     pl_pg = ui.page;
     pl_nm = ui.nmem[SEC_SAVE];
-    if (aw_on())
-        ui.confirm = 0;
     for (i = 0; PAGES[i].graph != GR_BROWSE; i++) {}
     ui.home = 0;
     ui.page = (uint8_t)i;
@@ -2137,8 +2138,6 @@ static void pl_close(void)
     if (pl_ret) {
         ui.page = pl_pg;
         ui.home = pl_ret > 1u;
-        if (pl_ret == 3u)
-            ui.confirm = CF_AL_WRITE;
         ui.nmem[SEC_SAVE] = pl_nm;
         pl_ret = 0;
     }

@@ -10,7 +10,7 @@
  * (WAVE, MATH, HIVE) and GEN's mix (gen_mix, the OTT); the tempo in the genre's range. All from one seed: the same seed
  * and the same muted tracks, the same idea, byte for byte (tests/minigen_test.c). The first idea of a run keeps the
  * music before it as UNDO's point (project.c undo_mark: GLO + G4 brings it back); OCT- walks back the last eight seeds,
- * then that music. Playing, the transport stops, the idea is written, it plays again from its top (as ALIEN WRITE's
+ * then that music. Playing, the transport stops, the idea is written, it plays again from its top (as the ALIEN radio's
  * songs). Main loop only; the writer in the second code segment (C2_FN: mg_go asks bt_hw_seg() first) */
 
 static struct { uint16_t h[8]; uint8_t n, hold, b, ug; uint32_t t0; } mg __attribute__((section(".bss.minigen")));
@@ -180,7 +180,7 @@ static void mg_go(uint32_t up)
 /* the OCT keys on HOME (ui_input.c): b pressed, 1 taken (its tap the octave when let go, held the idea) */
 static int mg_arm(uint32_t b)
 {
-    if (!ui.home || ui.menu || ui.confirm || aw_on() || fm1_in.notes) return 0;
+    if (!ui.home || ui.menu || ui.confirm || fm1_in.notes) return 0;
     if (mg.hold) { mg.hold = 0; return 0; }             /* (the other one too: both, the octave back to 0) */
     mg.hold = 1; mg.b = (uint8_t)b; mg.t0 = fm1_ms;
     return 1;

@@ -87,7 +87,6 @@ static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
                               NV("TIME", 0, 0, 0),   /* (v1.1b11) MATH's TIME RTRG CAOS, after MOTION (its EDIT 2) */
                               NV("USER", 0, 0, 0),   /* (v1.1b12) WAVE USER's seeds */
                               NV("MORPH", 0, 0, 0),   /* (v1.2) MATH BYTE / FLOAT's ALGO B, MORPH */
-                              NV("CAPTURA", 0, 0, 0), NV("CAP EDIT", 0, 0, 0),   /* (v14h) ALIEN's captures */
                               NV("UNISON", 0, 0, 1), NV("FRAMES", 0, 0, 1),
                               NV("WSEQ", 0, 0, 1),   /* (waveframes) WAVE's */
                               NV("TOUCH", 0, 0, 0),   /* (v1.4.4: HIVE's third, was COLONY; its fourth MOTION) */
@@ -222,10 +221,9 @@ static uint32_t sec_of_fam(uint32_t f)
             return s;
     return SEC_HOME;
 }
-static int aw_on(void) { return ui.confirm == CF_AL_WRITE; }   /* (v1.4.2) ALIEN WRITE's card (alien_write.c), drawn as HOME's */
-static int dlg_on(void) { return ui.confirm && ui.confirm != CF_AL_WRITE; }   /* a dialog over the page */
+static int dlg_on(void) { return ui.confirm != 0u; }   /* a dialog over the page */
 static int song_pg(uint32_t i) { return PAGES[i].graph == GR_SONG; }   /* (V10.7.32) TIMELINE ARRANGE PARTS: HOME's */
-static uint32_t nav_sec(void) { return ui.home || aw_on() || song_pg(ui.page) ? SEC_HOME : sec_of_fam(PAGES[ui.page].fam); }
+static uint32_t nav_sec(void) { return ui.home || song_pg(ui.page) ? SEC_HOME : sec_of_fam(PAGES[ui.page].fam); }
 /* entry e of section sec: its PAGES index shown now (NPAGES: not on this track, LOAD ECO's, HOME's own) */
 static uint32_t nv_page(uint32_t sec, uint32_t e)
 {
@@ -299,12 +297,12 @@ static uint32_t nav_cur(void)
 static uint32_t nav_lv(void) { return nav_ch(nav_sec())->e[nav_cur()].lv; }   /* the 0.8.5 lens level it is drawn as */
 static uint32_t pd_level(void) { return nav_lv(); }
 static uint32_t save_level(void) { return nav_lv(); }
-static uint32_t home_level(void) { return aw_on() ? 2u : ui.hlv >= 2u ? ui.hlv + 1u : ui.hlv; }   /* (V10.7.24) 0 MACROS, 1 SCOPE, 2 GEN,
+static uint32_t home_level(void) { return ui.hlv >= 2u ? ui.hlv + 1u : ui.hlv; }   /* (V10.7.24) 0 MACROS, 1 SCOPE, 2 GEN,
                                                          * (V10.7.34) 3 LIFE, 4 TRACKS (HOME's own
                                                          * screens: the song's pages are SAVE's lens, save_level) */
-static int home_macros(void) { return ui.home && !ui.menu && !aw_on() && !ui.hlv; }   /* MACROS: M1..M4 */
-static int home_scope(void) { return ui.home && !aw_on() && ui.hlv == 1u; }   /* SCOPE: the mix's four (ui.c home_knob) */
-static __attribute__((noinline)) int home_hlv(uint32_t k) { return ui.home && !aw_on() && ui.hlv == k; }   /* (BYTE ott, flash:
+static int home_macros(void) { return ui.home && !ui.menu && !ui.hlv; }   /* MACROS: M1..M4 */
+static int home_scope(void) { return ui.home && ui.hlv == 1u; }   /* SCOPE: the mix's four (ui.c home_knob) */
+static __attribute__((noinline)) int home_hlv(uint32_t k) { return ui.home && ui.hlv == k; }   /* (BYTE ott, flash:
                                                          * one for the three below) */
 static int home_life(void) { return home_hlv(2u); }   /* (V10.7.34) LIFE: its four (ui_input.c life_knob) */
 static int home_tracks(void) { return home_hlv(3u); }   /* (V10.7.34) TRACKS: TRACK LEVEL PAN REV */
@@ -362,8 +360,6 @@ static void nav_go(uint32_t sec, uint32_t e, int outside)
     e = k;
     nav_mem_put(key, e);
     if (sec == SEC_HOME && !c->e[e].t) {               /* (the song's pages: below, as any section's) */
-        if (aw_on())
-            ui.confirm = 0;
         ui.hlv = (uint8_t)(FELUCCA_LIFE && e == HE_LIFE ? 2u : e == HE_TRACKS ? 3u :
                           e == HE_VIS ? 4u :   /* (VIS, or EYES) */
                           e == HE_SCOPE);   /* (0 MACROS, 1 SCOPE, 2 LIFE, 3 TRACKS, 4 VIS) */
@@ -373,8 +369,6 @@ static void nav_go(uint32_t sec, uint32_t e, int outside)
         page_flash();
         return;
     }
-    if (aw_on())
-        ui.confirm = 0;
     i = nv_page(sec, e);
     ui.page = (uint8_t)i;
     ui.home = 0;

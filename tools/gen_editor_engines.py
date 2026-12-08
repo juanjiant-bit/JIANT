@@ -127,6 +127,8 @@ static void gen_chain(uint32_t sec)
             int ok = id < 0x80u ? (p->scope == SC_GLOBAL ? id < G_COUNT : id < P_COUNT) : ed_sdesc(song.sel, id & 0x7Fu, &vp) != 0;
             if ((p->graph == GR_MSEQ || p->graph == GR_SLPIT) && id == p->id[1])
                 ok = 0;                                /* (the step KNOB 1 picks: the editor shows every step) */
+            if (ok && id < 0x80u && p->scope != SC_GLOBAL && (!track_desc(TSEL, id)->label || !track_desc(TSEL, id)->label[0]))
+                ok = 0;                                /* (v1.6.0: a knob the engine leaves empty, ALIEN's past its DIAL) */
             printf("%s%d", k ? "," : "", ok ? (int)id : -1);
         }
         printf("]]");

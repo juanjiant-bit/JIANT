@@ -285,11 +285,8 @@ HOT_FNS = HOT_FNS + HOT_LO + (     # (devcpu3) with the RAM code before (in reac
     "fvm_run",
     "mul64", "umul64", "mul64_sh15",
     "fvm_op1", "fvm_eu", "sine_i",      # the operators, the groove's, the sine
-    "dw_snare",                         # (v1.4b2) DRUM-W's SNARE layer, a sample at a time beside dx_run_fx (770 B)
-    # (v1.4.9, the owner: "the ALIEN radio uses a lot of CPU") the radio's every block, every station's (the lines model:
-    # ~50 of its ~250 lines of the flash a block): its block (the MOD, the note), the pitched voices, the chords, the
-    # sidechain and its curve, the voices' pitch
-    "al_block", "al_pv_run", "al_cv_run", "al_long", "al_kg", "al_pitch")
+    "dw_snare")                         # (v1.4b2) DRUM-W's SNARE layer, a sample at a time beside dx_run_fx (770 B)
+    # (v1.4.9 .. v1.5.0: the ALIEN radio's voices here; v1.6.0: gone, the radio writes the tracks)
 # (engopt) fx_rest out (432 B: it runs where the buses have nothing to do, its CPU not wanted) and dly_wow_adv (154 B,
 # two sines a block): their room for the GRAIN delay's constants held in fx_buses (fx.c grk_set, gr_one)
 
@@ -498,7 +495,7 @@ def late_fns():
              "ed_bk_r32", "set_engine", "step_lanes", "song_copy_section", "palette_from_stored",
              "proj_steps", "up_name_ok", "song_idx_touch", "song_end_row", "draw_head", "graph_tracks",
              "scr_rows",
-             "dx_knob", "project_save", "al_cap", "al_word", "ed_menu_save", "al_lv", "al_radio", "al_kb", "al_card", "al_csync", "al_play", "al_let", "al_rec", "al_kind_at",   # (v14h) CURVE's page, its 'D' 'C', ALIEN's two words: past the sound
+             "dx_knob", "project_save", "al_cap", "ed_menu_save", "al_kb", "al_card",   # (v14h) CURVE's page, its 'D' 'C', ALIEN's keys: past the sound
              "boot_bz"}   # (clickfix) boot/gz unpacker grew 186 B over boot_lz4 (flashfree): past the sound, not before its pins   # (FM V10.8.26) the screen mirror's row check: past the tables
     for f in LATE_SRC:
         names |= set(re.findall(r"^static [^;=()]*?\b(\w+)\((?![^)]*\)\s*;)", (FW / "src" / f).read_text(), flags=re.M))
@@ -979,10 +976,7 @@ C2_GATES = {
     "sw_ui_knob": "ui_dx.c: EDIT > SWARM's knobs (sw_ui_knob_bt, v1.3b7) after bt_hw_seg()",
     "sw_ui_cards": "ui_dx.c: EDIT > SWARM's cards (sw_ui_cards_bt, v1.3b7) after bt_hw_seg()",
     "vx_draw": "ui_engvis.c: EXT's meters and SWARM's devices (vx_input, v1.3b7) after bt_hw_seg(), else none drawn",
-    "al_poll": "eng_alien.c: (v1.4b2) a song's derived tables (alien_comp.c al_rx_prep) after bt_hw_seg()",
-    "al_rx_build": "eng_alien.c: (v1.4.9) the next receiver's tables (alien_comp.c al_rx_prep) after bt_hw_seg()",
-    "al_radio": "eng_alien.c: (v1.4b3) a station's song (alien_comp.c al_gen) after bt_hw_seg(), else a silent one",
-    "al_csync": "eng_alien.c: (v14h) the CAP EDIT knobs into a capture (al_p2g) after bt_hw_seg(), else not kept",
+    "al_main": "alien_comp.c: (v1.6.0) the radio's station written (rb_make) after bt_hw_seg(), else seg_missing()",
     "se_do": "ui_tools.c: SEQ EDIT's action (seq_sel, se_words): its callers tools_key and se_knob ask bt_hw_seg() first",
     "se_undo": "ui_tools.c: (v1.4.2) SEQ EDIT's F#5 UNDO (se_words): its caller layer_key asks bt_hw_seg() first",
     "se_knob": "ui_layer.c: SEQ EDIT's knobs (seq_sel, se_live) after bt_hw_seg(), else seg_missing()",
@@ -1187,7 +1181,7 @@ def audio_map(syms, dis):
 
 
 # (v1.4.2) the RAM arrays of narrow elements cast to structures with 32-bit fields: gfx.c dc_hash (ui.c anim_st),
-# voice.c comb_buf (eng_alien.c al_gen_t, eng_wave.c frames), eng_drum.c drum_kit (eng_hive.c hv_st_t), project.c
+# voice.c comb_buf (eng_alien.c al_cap_t, eng_wave.c frames), eng_drum.c drum_kit (eng_hive.c hv_st_t), project.c
 # proj_scratch (gq_work_t), params.c fx_gt (fx.c reads both as one word). Each must be 4-aligned in the device's link (check)
 PUNNED = ("dc_hash", "comb_buf", "drum_kit", "proj_scratch", "fx_gt")
 # (v1.4.2) RAM arrays of 8- or 16-bit elements (or structs of them) in .bss/.data/.lowbuf/.eu_keep that sit 2 mod 4:
