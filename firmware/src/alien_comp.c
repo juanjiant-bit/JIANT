@@ -121,8 +121,6 @@ C2_IN static void rb_sound(track_t *t, uint32_t r, uint32_t code)
         t->p[P_VOICE] = V_MONO; t->p[P_TVEL] = 96; t->p[P_SUS] = 100; t->p[P_REL] = 36;
     }
     if (r == RL_PAD && t->p[P_ATK] > 24) t->p[P_ATK] = 24;   /* (the chord struck: its transient on the downbeat) */
-    if (r != RL_BASS && t->p[P_FCUT] > 84) t->p[P_FCUT] = 84;   /* (v1.6.0, the owner: "chirridos": the high partials
-                                                         * of MATH / WAVE parts over ~3 kHz closed, as MATH KEYS) */
 }
 /* the kit: DRUM-W's factory kit (its lanes, layers, sends, snare), the kick in front */
 C2_IN static void rb_kit(track_t *t, const rb_sty_t *S)
