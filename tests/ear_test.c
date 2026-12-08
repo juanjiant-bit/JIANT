@@ -1504,6 +1504,49 @@ static void test_punch(void)
     snprintf(what, sizeof what, "PUNCH 100 on DRUM-S's KICK: its body x%.2f, its tail x%.2f", b1 / (b0 + 1e-9), t1 / (t0 + 1e-9));
     check(what, b1 > 1.25 * b0 && t1 < 1.15 * t0 && t1 > 0.85 * t0);
 }
+/* (beta36) EDIT > SOUND on DRUM-S: each sound its own LEVEL (KICK at -100 %: silent, the SNARE as it was), SLOT (the
+ * KICK's lane playing slot 2: the SNARE's sound) and TUNE (an octave up: the KICK's hit half as long) */
+static double dl_run(uint32_t note, uint32_t ms, double *len)
+{
+    static int32_t o[2 * CTL];
+    uint32_t b, i, n = 0, last = 0;
+    double e = 0;
+    preset(&trk[0], ENGI_DRUM, 0);
+    trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
+    trk_note_on(&trk[0], note, 120);
+    for (b = 0; b < FS * ms / 1000u / CTL; b++) {
+        input_block(0);
+        mix_block(o, CTL);
+        for (i = 0; i < CTL; i++, n++) {
+            double y = (o[2 * i] + o[2 * i + 1]) / 65536.0;
+            e += y * y;
+            if (fabs(y) > 0.002) last = n;
+        }
+    }
+    if (len) *len = last / (double)FS;
+    silence();
+    return sqrt(e / n);
+}
+static void test_dlane(void)
+{
+    char what[240];
+    double k0, k1, s0, s1, ks, sn, l0, l1;
+    tracks_init(); smp_init();
+    memset(ds_le, 0, sizeof ds_le);
+    k0 = dl_run(36, 400, &l0); s0 = dl_run(38, 400, 0);
+    ds_le[0][DV_KICK][DL_LVL] = -64;
+    k1 = dl_run(36, 400, 0); s1 = dl_run(38, 400, 0);
+    ds_le[0][DV_KICK][DL_LVL] = 0;
+    ds_le[0][DV_KICK][DL_SLOT] = 2;
+    ks = dl_run(36, 400, 0); sn = s0;
+    ds_le[0][DV_KICK][DL_SLOT] = 0;
+    ds_le[0][DV_KICK][DL_TUNE] = 12;
+    dl_run(36, 400, &l1);
+    memset(ds_le, 0, sizeof ds_le);
+    snprintf(what, sizeof what, "SOUND: KICK LEVEL -100 %% %.4f (was %.4f), the SNARE %.4f (%.4f); KICK SLOT 2 %.4f (the "
+             "SNARE %.4f); TUNE +12 %.2f s (%.2f s)", k1, k0, s1, s0, ks, sn, l1, l0);
+    check(what, k1 < k0 * 0.01 && fabs(s1 - s0) < s0 * 0.06 && fabs(ks - sn) < sn * 0.08 && l1 < l0 * 0.7);
+}
 static void test_sshape(void)
 {
     char what[200];
@@ -1551,6 +1594,7 @@ int main(int argc, char **argv)
     test_env_modes();
     test_duck();
     test_punch();
+    test_dlane();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));
     printf("ear: %s\n", bad ? "FAILED" : "all ok");

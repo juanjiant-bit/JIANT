@@ -613,8 +613,11 @@ static __attribute__((noinline)) void eu_dice(void)
         }
         eu_anchor(k);
         eu_gen(k, 0);
+        if (k < trk_live)                               /* (beta36, the owner: "deberia cambiar los sonidos") each part a
+                                                         * sound anew for its role (ui_rand.c) */
+            snd_rand(&trk[k], drum_track(&trk[k]) ? SR_LEAD : e->role == 2u ? SR_BASS : e->role == 1u ? SR_PAD : SR_LEAD);
     }
-    ui_message("IDEAS: OCT- UNDO");
+    ui_message("IDEAS + SOUNDS");
 }
 
 /* ------------------------------------------------------------- the graph --- */

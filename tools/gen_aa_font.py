@@ -61,7 +61,7 @@ HUFF = [("S", "M", "L")]
 # Chakra Petch's sat (tests/ui_render.c alignment: a value centred in its window, its unit on its baseline)
 RISE = {"IBMPlexMono-SemiBold.ttf": 1}
 UI_PRESET = "ear-play"            # the firmware's faces (tools/build.py; tests/text_spacing_test.py)
-L_CHARS = " #+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXY"
+L_CHARS = " #%+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"   # (beta36: Z and %, the cards' names and values in it)
 V_CHARS = " %+-./0123456789"
 
 
@@ -87,7 +87,7 @@ def preset(name):
         xb, bl = str(f / "Inter-ExtraBold.otf") + "~0.025/110", str(f / "Inter-Black.otf") + "~0.035/100"   # Black for values
         return [("S", xb, 10, (32, 95), EXTRAS, 0.0, PHASES),   # (the mock-up's: labels 9 px, values and rooms 13..14)
                 ("M", bl, 14, (32, 95), EXTRAS, 0.0, PHASES),
-                ("L", bl, 18, (32, 32), [ord(c) for c in L_CHARS[1:]], 0.0, PHASES_L),
+                ("L", bl, 18, (32, 32), [ord(c) for c in L_CHARS[1:]], -0.06, PHASES_L),   # (beta36: tighter, the cards' names in it)
                 ("V", bl, 19, (32, 32), [ord(c) for c in V_CHARS[1:]], 0.0, PHASES_L)]
     if name == "inter-tight":
         v = str(FONTS.parent / "assets" / "fonts" / "InterTight[wght].ttf")   # SIL OFL 1.1, Google Fonts

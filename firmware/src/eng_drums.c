@@ -43,6 +43,21 @@ static const param_desc_t DRUMS_X[EAR_NX] = {
     {"DENSITY", F_BIPCT, -64, 63, 0, 0},
     {"VARIA", F_BIPCT, -64, 63, 0, 0},
 };
+/* (beta36, the owner: "un knob que selecciona el sonido del kit y despues lo editas") EDIT > SOUND and SOUND 2: each of
+ * the kit's eight sounds its own TUNE, DECAY, LEVEL, PAN, TONE and SLOT (KIT: its lane's own; 1..16 any slot), over the
+ * kit's: 0 everywhere is the kit as it was. A part's eight (not track parameters: none left), kept with the project
+ * (project.c 'D' 'L', a block per DRUM-S part with one set) and by UNDO; KNOB 1 picks the sound (dl_lane, the UI's;
+ * a key or a pad played, stopped, picks it too) */
+enum { DL_TUNE, DL_DEC, DL_LVL, DL_PAN, DL_TONE, DL_SLOT, DL_N };
+static int16_t ds_le[NTRK][DV_NLANE][DL_N];
+static volatile uint8_t ds_hit[NTRK];                   /* the lane last hit + 1 (the UI follows it, stopped) */
+static int32_t ds_lane_any(uint32_t ti, uint32_t k)     /* lane values k of part ti: any set */
+{
+    uint32_t l;
+    for (l = 0; l < DV_NLANE; l++)
+        if (ds_le[ti % NTRK][l][k]) return 1;
+    return 0;
+}
 static const int8_t DS_PAN[DV_NLANE] = {0, 4, -18, 26, 34, -30, -22, 40};   /* the kit's places, at SPREAD 100 % */
 
 static const preset_t DRUMS_PRESETS[] = {
@@ -91,20 +106,24 @@ static void drums_note_on(struct track *t, voice_t *v)
     const int16_t *p = t->p;
     int32_t st = 0;
     uint32_t l = drums_lane(t, v->note, &st), kit = (uint32_t)clamp(p[P_E0], 0, 1), sp = (uint32_t)ear_x(t, DRUMS_X, 0);
+    const int16_t *le = ds_le[(uint32_t)(t - trk) % NTRK][l];
     memset(ev, 0, sizeof *ev);
     ev->lane = (uint8_t)l;
-    ev->slot[0] = (uint8_t)(kit * 8u + l);
+    ds_hit[(uint32_t)(t - trk) % NTRK] = (uint8_t)(l + 1u);
+    ev->slot[0] = (uint8_t)(le[DL_SLOT] > 0 && le[DL_SLOT] <= 16 ? le[DL_SLOT] - 1 : (int32_t)(kit * 8u + l));   /* (beta36) SLOT */
     {   /* (beta30) TO: KIT the same lane of the other kit (as before); 1..16 that slot for every lane (a take resampled
          * into it: the kit goes there) */
         uint32_t to = (uint32_t)clamp(p[P_E6], 0, 16);
         ev->slot[1] = (uint8_t)(to ? to - 1u : (kit ^ 1u) * 8u + l);
     }
-    ev->pan = (int16_t)(DS_PAN[l] * (int32_t)sp / 100);   /* (|DS_PAN| <= 40: within 64 at 127) */
+    ev->pan = (int16_t)clamp(DS_PAN[l] * (int32_t)sp / 100 + le[DL_PAN], -64, 64);   /* (|DS_PAN| <= 40: within 64 at
+                                                         * 127; beta36: the sound's PAN on it) */
     ev->env = 1 << 24;
     ev->tenv = 32767;
     ev->td.hold = 0;
     ev->td.hcnt = 0;
-    ev->dir = (uint8_t)(st + 64);                       /* (the lane's semitones, kept for the render) */
+    ev->dir = (uint8_t)(st + 64 + clamp(le[DL_TUNE], -24, 24));   /* (the lane's semitones, kept for the render; beta36:
+                                                         * the sound's TUNE) */
     ev->tsl = (uint8_t)ear_x(t, DRUMS_X, EX_TSRC);
     ev->cg = 4096;
     ev->vg = 32767;
@@ -122,6 +141,8 @@ static void drums_note_on(struct track *t, voice_t *v)
             ev->vg = (uint16_t)(32767 - ((int32_t)((r >> 9) & 1023u) * a >> 2));   /* (down to x 0.5) */
         }
     }
+    if (le[DL_LVL])                                     /* (beta36) the sound's LEVEL: -100 % silent .. +100 % x 2 */
+        ev->vg = (uint16_t)clamp((int32_t)ev->vg * (64 + clamp(le[DL_LVL], -64, 63)) >> 6, 0, 65535);
     ear_last_note[(uint32_t)(t - trk) % NTRK] = v->note;
     if (l == DV_KICK)                                   /* (beta32, the owner: "el sidechain no esta funcionando") the
                                                          * KICK's hit ducks the other parts (FX > MASTER, DUCK, REL; fx.c
@@ -203,7 +224,8 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
             ev->gon = 0;
     }
     {   /* DECAY: the hit's own, a ramp across the block (127: none; the choke: fast) */
-        int32_t dc = clamp(p[P_E2], 0, 127), r;
+        int32_t dc = clamp(p[P_E2] + ds_le[(uint32_t)(t - trk) % NTRK][ev->lane & 7u][DL_DEC], 0, 127), r;   /* (beta36: the
+                                                         * sound's DECAY on LENGTH) */
         if (ev->mode)
             r = 12000;
         else if (dc >= 127)
@@ -213,7 +235,7 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
         dec = ((e >> 8) * (r >> 1)) >> 7;              /* (e Q24 x r Q16, in 32 bits) */
         de = -dec / (int32_t)n;
     }
-    k = ear_tone_k(clamp(p[P_E3], -64, 63) + 64);
+    k = ear_tone_k(clamp(p[P_E3] + ds_le[(uint32_t)(t - trk) % NTRK][ev->lane & 7u][DL_TONE], -64, 63) + 64);
     d = ear_x(t, DRUMS_X, 2);
     if (ct)     /* CONTRAST: the gain from the hit's level against its loudest, ramped across the block (ear.c) */
         cgd = ear_ct_step(ev, ct, cg, n);
@@ -325,7 +347,7 @@ static int32_t drums_keys(const struct track *t, uint32_t k)
 static int drums_done(struct track *t, voice_t *v) { return EV(t, v)->done; }
 static void drums_block(struct track *t)
 {
-    if (ear_x(t, DRUMS_X, 0))
+    if (ear_x(t, DRUMS_X, 0) || ds_lane_any((uint32_t)(t - trk), DL_PAN))   /* (beta36: a sound's PAN too) */
         ear_sides();
 }
 static uint32_t drums_post(struct track *t, int32_t *out, uint32_t n)

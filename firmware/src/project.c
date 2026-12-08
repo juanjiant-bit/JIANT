@@ -166,6 +166,8 @@ typedef struct {
                                                 * one is off its middle; absent (every project of before): OFF */
     uint8_t lf[4];                             /* (V10.7.62) LIFE (params.c life_v, 0..100): FUNC's 'L' 'F' block after
                                                 * MACROS', when any is set; absent: all 0 (off) */
+    int8_t dl[NTRK][DV_NLANE][DL_N];           /* (beta36) DRUM-S's sounds (eng_drums.c ds_le): FUNC's 'D' 'L' blocks after
+                                               * 'E' 'B', one per part with one set (its index, then the 48 values) */
     uint32_t sum;
 } project_t;
 /* (V10.8.75) MATH USER: each track's formula (math_user.c mu_c's: its length, its bytes), FUNC's 'F' 'U' block after
@@ -656,6 +658,8 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->ott, sizeof q->ott);       /* (V10.8.71) OTT */
     n = proj_blk(0, proj_mu_blk(0, n), 0, q->cln, sizeof q->cln);   /* (V10.8.75) MATH USER; (V10.8.79) CLAY's lines */
     n += q->g[G_EBANK] ? 3u : 0u;                       /* (JIANT EAR) the samples' BANK */
+    for (t = 0; t < NTRK; t++)                          /* (beta36) DRUM-S's sounds */
+        if (proj_any(q->dl[t], sizeof q->dl[t])) n += 3u + sizeof q->dl[t];
     return proj_blk(0, n, 0, q->ge, sizeof q->ge);      /* (V10.8.89) GLOBAL ENVELOPE */
 }
 static int proj_split_ok(const uint8_t *s)
@@ -863,6 +867,11 @@ static int proj_pack(project_store_t *out, const project_t *q)
     if (q->g[G_EBANK]) {                                /* (JIANT EAR) the samples' BANK, when not the first (the last) */
         b[pos++] = 'E'; b[pos++] = 'B'; b[pos++] = (uint8_t)q->g[G_EBANK];
     }
+    for (t = 0; t < NTRK; t++)                          /* (beta36) DRUM-S's sounds: a block per part with one set */
+        if (proj_any(q->dl[t], sizeof q->dl[t])) {
+            b[pos++] = 'D'; b[pos++] = 'L'; b[pos++] = (uint8_t)t;
+            memcpy(b + pos, q->dl[t], sizeof q->dl[t]); pos += sizeof q->dl[t];
+        }
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1247,6 +1256,11 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         q->g[G_EBANK] = (int16_t)(b[pos + 2u] < EAR_NBANK ? b[pos + 2u] : 0u);
         pos += 3u;
     }
+    memset(q->dl, 0, sizeof q->dl);                     /* (beta36) DRUM-S's sounds: as saved, else the kit's */
+    while (proj_at(b, pos, room, 3u + sizeof q->dl[0], PB('D', 'L')) && b[pos + 2u] < NTRK) {
+        memcpy(q->dl[b[pos + 2u]], b + pos + 3u, sizeof q->dl[0]);
+        pos += 3u + sizeof q->dl[0];
+    }
     proj_new_tracks(q, nt);                             /* (a FUNC of fewer tracks: the rest at power-on) */
     for (t = nt; t < NTRK; t++)
         memset(q->fm6[t], 0, FM6_PACKED);
@@ -1352,6 +1366,12 @@ static __attribute__((noinline)) void proj_master_put(project_t *p)
     for (k = 0; k < 4u; k++) {
         p->eq[k] = (int8_t)eq_v[k];
         p->ge[k] = (int8_t)genv_v[k];                   /* (V10.8.89) GLOBAL ENVELOPE */
+    }
+    {   /* (beta36) DRUM-S's sounds */
+        uint32_t l, j;
+        for (k = 0; k < NTRK; k++)
+            for (l = 0; l < DV_NLANE; l++)
+                for (j = 0; j < DL_N; j++) p->dl[k][l][j] = (int8_t)ds_le[k][l][j];
     }
     p->tp[0] = (uint8_t)tape_v[0]; p->tp[1] = (uint8_t)tape_v[1];
 }
@@ -1499,6 +1519,8 @@ static void sound_put(project_t *p, uint32_t k)
         if (!param_kept(i))
             t->p[i] = (int16_t)param_fit(param_desc_of(e, i), s->p[i]);
     ear_fit_x(t, ENGINES[e]);                                    /* (JIANT EAR beta17) */
+    for (i = 0; i < DV_NLANE * DL_N; i++)              /* (beta36) DRUM-S: each sound of the kit as it was */
+        ds_le[k % NTRK][i / DL_N][i % DL_N] = p->dl[k % NTRK][i / DL_N][i % DL_N];
     fm1_irq_on();
     if (t == TSEL)
         sync_reload = 1;
@@ -1544,6 +1566,13 @@ static int project_restore_runtime(const project_t *input)
         for (k = 0; k < 4u; k++) {
             eq_v[k] = clamp(p->eq[k], -12, 12);
             genv_v[k] = (int16_t)clamp(p->ge[k], -GE_MAX, GE_MAX);   /* (V10.8.89) GLOBAL ENVELOPE */
+        }
+        {   /* (beta36) DRUM-S's sounds, each in its range */
+            uint32_t l, j;
+            static const int8_t LO[DL_N] = {-24, -64, -64, -64, -64, 0}, HI[DL_N] = {24, 63, 63, 63, 63, 16};
+            for (k = 0; k < NTRK; k++)
+                for (l = 0; l < DV_NLANE; l++)
+                    for (j = 0; j < DL_N; j++) ds_le[k][l][j] = (int16_t)clamp(p->dl[k][l][j], LO[j], HI[j]);
         }
         tape_v[0] = p->tp[0] > 100u ? 100 : p->tp[0]; tape_v[1] = p->tp[1] > 100u ? 100 : p->tp[1];
         proj_mx_get(p);                                 /* (V10.7.59) the MACROS' routes */

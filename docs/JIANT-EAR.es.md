@@ -1390,3 +1390,40 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - **Debajo:** un punto por paso, más grande en cada tiempo. El del cursor es una pelota roja con su número.
   - **Arriba:** el paso en palabras, como en la beta34.
 
+
+### 0.45 El dado que inventa sonidos, cada golpe del kit editable y la letra grande (beta36)
+- **Los pedidos:**
+  - «El dado ... siempre usa los mismos presets ... debería cambiar los sonidos, para que realmente sean cosas diferentes. Un randomizador.»
+  - «En las engine de kits ... un knob que selecciona el sonido del kit y después lo editas.»
+  - «Agrandar bastante más las palabras, los nombres, los knobs.»
+- **El randomizador** (`ui_rand.c`):
+  - **Dónde:** el dado de sonido (EDIT + SELECT) y las ideas de HOME (OCT+).
+  - **Cómo:** ya no carga un preset de fábrica y lo mueve un poco. Arma un sonido nuevo según el rol de la pista (bajo, colchón o lead).
+  - **SAMPLER:**
+    - El slot del rol:
+      - Bajo: BASS, KEYS, LEAD o FX, una o dos octavas abajo.
+      - Colchón: PAD, AIR, KEYS o BELL.
+      - Lead: LEAD, BELL, KEYS, FX o el LOOP cortado en SLICES.
+    - MODE, START, LENGTH y TONE.
+    - TUNE solo por octavas, así no se sale de la tonalidad.
+    - A veces FEEDBK, DESTROY, STRETCH, SHIFT (una octava) o CONTRAST.
+    - SPREAD, XFADE, la envolvente del rol (ONE y REV con REL 127) y los envíos.
+  - **GRAIN:** el slot del rol, POS, SIZE, DENSITY, SPRAY y SPREAD. A veces DETUNE y REVERSE.
+  - **DRUM-S:**
+    - KIT A o B, un poco de TUNE, LENGTH y TONE.
+    - A veces MORPH, con su TO y su BLEND, y FEEDBK.
+    - Cada golpe con su propio TUNE, DECAY, LEVEL, PAN y TONE; algunos con otro slot.
+  - El preset base siempre es del rol de la pista. HOME OCT+ ahora cambia patrones y sonidos, y avisa «IDEAS + SOUNDS».
+  - **Deshacer:** OCT− (o CANCEL en el diálogo del dado) vuelve todo como estaba.
+- **Cada golpe del kit** (EDIT > SOUND y SOUND 2, solo en DRUM-S, después de KIT y MORPH):
+  - **SOUND** (perilla 1) elige el golpe: KICK … PERC. Si la música está parada, tocar una tecla o un pad lo elige también.
+  - **SOUND:** TUNE (±24 semitonos), DECAY (más corto o más largo que el LENGTH del kit), LEVEL (−100 % mudo … +100 % el doble).
+  - **SOUND 2:** PAN, TONE y SLOT (KIT es el suyo; 1–16, cualquier sample).
+  - **El dibujo:** los ocho golpes como pelotas con su nombre. El elegido va grande y con anillo; cada uno tiene el tamaño de su LEVEL, está corrido según su PAN, y lleva un punto si fue editado.
+  - **Dónde se guarda:** con el proyecto (bloque `'D' 'L'` del formato, uno por pista DRUM-S que tenga algo editado; un proyecto viejo abre con todo en 0) y con UNDO. Un preset de kit nuevo los vuelve a 0.
+- **La letra grande:**
+  - Las perillas pasan de radio 20 a 23. La franja de abajo tiene 72 px y la zona del dibujo 120.
+  - Los valores y los nombres van en la fuente grande (L, Inter Black 18 px, ahora con Z y %, y un poco más apretada) donde entran. Si no entran, van en la mediana.
+  - Para que entren grandes, LENGTH se muestra LEN, CHORUS CHOR y FEEDBK FDBK. La ayuda de arriba sigue diciendo qué hace cada una.
+  - El título de la sala va en L. Las pestañas y la línea de ayuda van en la fuente mediana.
+  - Los dibujos que usaban los últimos 8 px (ENV, STEP, MIX, el piano roll, MOD SEQ) subieron.
