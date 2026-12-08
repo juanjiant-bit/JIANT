@@ -1453,3 +1453,10 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **SAMPLER:** el resorte con los postes de START y el final; cada voz es una pelota donde lee y los anillos se agrandan a su alrededor. Abajo siguen los puntos de MODE.
 - **GRAIN:** el mismo resorte, POS … REGION en color. Cada grano es una pelota que salta del resorte donde lee y vuelve; SIZE es su tamaño y SPRAY la abre hacia los costados. Ya no está la flor.
 - **DRUM-S:** el piso es un resorte chico que se aprieta bajo las pelotas que caen.
+
+### 0.48 Volumen y espacio con figuras planas (beta39)
+- **El pedido:** «la idea es generar volumen y espacio con figuras 2d de colores».
+- **Profundidad:** una onda lenta lleva los anillos del resorte hacia atrás y los trae. Los de atrás son más chicos (hasta la mitad), están más arriba, hacia el horizonte, y se funden con el color de la sala. Se dibujan de atrás hacia adelante.
+- **Volumen:** cada anillo tiene una mitad de atrás, más pálida, que se dibuja primero, y una de adelante que va encima de todas. Así el resorte parece un tubo que da la vuelta.
+- **Espacio:** los anillos cercanos proyectan su sombra en el piso, y los granos de GRAIN también.
+- **Costo:** el mismo que en beta38: los anillos siguen dibujándose por filas y solo se agrega ordenar 30 anillos.
