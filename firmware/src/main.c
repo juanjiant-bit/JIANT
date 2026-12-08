@@ -410,8 +410,9 @@ static void fm1_main(void)
         if (uh.msg) {
             static const char UHM[] = "\0" "USB HOST: PLUG A MIDI KEYBOARD\0" "USB HOST OFF\0" "USB MIDI KEYBOARD READY\0"
                                       "NOT USB MIDI OR AUDIO 16BIT 44.1-48K\0" "LOW SPEED: NOT SUPPORTED\0" "USB DEVICE LOST\0"
-                                      "USB AUDIO IN READY: USE INPUT";   /* (V10.8.71: packed, str_nth) */   /* (V10.53; V10.56: an INPUT track takes it) */
-            ui_message(str_nth(UHM, (unsigned)(uh.msg % 8u)));
+                                      "USB AUDIO IN READY: USE INPUT\0"   /* (V10.8.71: packed, str_nth) */   /* (V10.53; V10.56: an INPUT track takes it) */
+                                      "USB MIDI + AUDIO IN: USE INPUT";   /* (V10.9) a composite device (another FM-1) */
+            ui_message(str_nth(UHM, (unsigned)(uh.msg % 9u)));
             uh.msg = 0;
         }
 #endif

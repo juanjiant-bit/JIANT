@@ -2959,11 +2959,25 @@ keyboard or controller (no computer in between), alone or behind a hub. What it 
 does: notes, CC, program change, bend, the clock and start / stop (CLOCK USB +BT), MIDI LEARN and MAP.
 - **Power**: the FM-1 does not power the port. Use a keyboard with its own power supply, or put a **powered USB hub**
   between them.
-- Messages: USB HOST: PLUG A MIDI KEYBOARD, USB MIDI KEYBOARD READY, NOT A USB MIDI KEYBOARD (a device without MIDI
-  input for the FM-1), LOW SPEED: NOT SUPPORTED, USB KEYBOARD LOST (it reconnects by itself).
+- **Audio interfaces** (V10.53, experimental): a class compliant USB audio 1.0 interface, full speed, 16-bit mono or
+  stereo at 44.1 or 48 kHz: its input plays into a track with the **INPUT** engine. 24-bit only and USB audio 2.0 (high
+  speed) interfaces are not supported.
+- **Composite devices** (V10.9): a device with both a MIDI output and an audio input (another FM-1, many small
+  interfaces with MIDI) has both opened at once: its MIDI as a keyboard's (notes, clock, start / stop), its audio into
+  the INPUT track as an audio interface's. Only when both are in the same configuration; otherwise the MIDI wins, as
+  before.
+- **Two FM-1 linked**: the device FM-1 (normal USB, IN+OUT or not) with MENU › CONTROL › MIDI OUT = **CLOCK** or
+  **ALL**; on the host FM-1 HOST on, GLO › SETUP › GLOBAL **CLOCK = USB +BT**, and a track with the **INPUT** engine
+  (SOURCE STEREO). One
+  cable (and a powered hub, or the device on its own power): the host follows the device's tempo and start / stop and
+  plays its audio. The host **follows only**: it sends nothing back (no clock, no notes, no audio), so the device FM-1 is
+  the master.
+- Messages: USB HOST: PLUG A MIDI KEYBOARD, USB MIDI KEYBOARD READY, USB AUDIO IN READY: USE INPUT, USB MIDI + AUDIO IN:
+  USE INPUT (a composite device), NOT USB MIDI OR AUDIO 16BIT 44.1-48K (nothing the FM-1 can take), LOW SPEED: NOT
+  SUPPORTED, USB DEVICE LOST (it reconnects by itself).
 - While HOST is on there is no USB to a computer: no editor, no stems, no MIDI to the computer. Any other USB value turns
   it off. HOST is never saved: the FM-1 always powers on as a USB device, so the installer and the editor always work.
-- Input only: nothing is sent to the keyboard. Its code lives in the Bluetooth area of the flash (a broken install
+- Input only: nothing is sent to the device. Its code lives in the Bluetooth area of the flash (a broken install
   says USB HOST: INSTALL AGAIN). From Melodee (Kerem Kilic; the USB host enumeration by recursivefieldinstruments).
 
 ### MIDI LEARN (0.9.12)
