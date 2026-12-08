@@ -137,7 +137,8 @@ jobs:
               (pages/'preview/webapp/vel').mkdir(parents=True,exist_ok=True)
               shutil.copyfile('build/candidate/web/vel.html',pages/'preview/webapp/vel/index.html')
           fw=pages/'preview/firmware';versions=json.loads((fw/'versions.json').read_text())
-          assert versions[0]['version']==m['version'] and len(versions)==min(len(prior)+1,make_site.KEEP_OLD+1)   # (the oldest beyond KEEP_OLD drops off)
+          again=any(make_site.base_of(x['version'])==make_site.base_of(m['version']) for x in prior)   # (V10.9.00) already live: emulator.yml's deploy builds web/PREVIEW too, and it replaces itself
+          assert versions[0]['version']==m['version'] and len(versions)==min(len(prior)+(0 if again else 1),make_site.KEEP_OLD+1)   # (the oldest beyond KEEP_OLD drops off)
           for name,h in old.items():assert not (fw/name).exists() or digest(fw/name)==h,'previous beta package changed'
           assert all((fw/v['file']).exists() for v in versions),'a listed package is missing'
           (fw/'SOURCE_COMMIT').write_text(m['source']+'\n')
