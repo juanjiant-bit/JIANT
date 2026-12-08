@@ -1352,3 +1352,19 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **PUNCH ahora:** actúa sobre cada golpe de DRUM-S como en DRUM-X: los primeros ~3 ms hasta ×1.45 y el cuerpo hasta ×1.7, contra una rodilla suave. A los ~180 ms vuelve a ×1.
   - Test: el cuerpo del KICK sube ×1.30 con PUNCH 100; la cola queda en ×0.88.
 
+### 0.42 El bombo limpio: ADPCM en lugar de mu-law, la reverb sin graves (beta33)
+- **El pedido:** «el kick suena bastante roto y embarrado; no sé si es el sample o el sample rate del firmware».
+- **Medido** (el bombo de OBJETO renderizado en la PC y comparado con su fórmula):
+  - **Roto:** era el codec, no el motor. El sample se leía bien (de 82 a 46 Hz, como su fórmula), pero guardado en mu-law de 8 bits tenía ruido de cuantización a −34/−39 dB. Un seno grave y limpio no tapa ese ruido: suena granulado.
+  - **Embarrado:** la reverb cortaba los graves recién debajo de ~55 Hz. El cuerpo del bombo (46–80 Hz y sus armónicos) entraba entero y quedaba sonando.
+- **Ahora:**
+  - **KICK de OBJETO:** se regenera con su fórmula a 44.1 kHz (antes, 22 kHz) y se guarda en ADPCM. Señal/ruido 60 dB (antes 38) y el click entero. Ocupa 11580 B (antes 9280).
+  - **KICK de GOLPE:** ADPCM a 22 kHz, porque su fuente es un recorte a 22 kHz. 52 dB (antes 38), y ocupa menos.
+  - **KICK de DURO** (gabber, saturado), **cajas y rims:** quedan en mu-law, que ahí mide mejor que ADPCM.
+  - **Reverb:** el corte de graves de su entrada sube de ~55 a ~165 Hz, como en cualquier reverb de estudio. Vale para todas las pistas.
+- **Resultado en el bombo de OBJETO:**
+  - Ruido de agudos del sample: de −39 a −66 dB.
+  - En la salida, los agudos espurios bajan de −41 a −61 dB.
+  - La cola de la reverb a los 0.45–0.58 s baja de −36 a −47.5 dB.
+  - El pico queda igual.
+

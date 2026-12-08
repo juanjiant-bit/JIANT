@@ -1022,7 +1022,7 @@ rec_tap 358 text chain_busy cp_held cp_keys_used cur_page grid_on seq_counting t
 rev_gated 196 text *!
 rev_idle 58 hot_text !
 rev_line_clear 42 text
-rev_room 884 hot_text ! room_zero
+rev_room 886 hot_text ! room_zero
 rev_run 40 hot_text * rev_idle rev_room
 rev_state_clear 70 text
 rl_name 24 text

@@ -1281,7 +1281,7 @@ static __attribute__((noinline)) void rev_room(const int32_t *rev_in, int32_t *o
         for (i = 0; i + 1u < n; i += 2u) {
             int32_t in = ((rev_in[i] + rev_in[i + 1u]) * (RV_IN / 2) + 16384) >> 15, s = 0, sd, y, o0, o1;
             in -= (hp + 128) >> 8;                          /* (V10.8.81) the send's lows out (~55 Hz: no DC, no mud ringing on) */
-            hp += in * 4;                                   /* (its state Q8, rounded: at rest within 1/2, in 0 exactly) */
+            hp += in * 12;                                  /* (its state Q8, rounded: at rest within 1/2, in 0 exactly; (beta33) ~165 Hz, not ~55: a kick's body no longer rings on in the room, the mud gone) */
             w--;
             o0 = A[(w + RVD_AP) & (RVD_RING - 1u)];
             o1 = A[w & (RVD_RING - 1u)];
