@@ -19,21 +19,20 @@ a generator and effects, all inside the little keyboard. It is a fork of [Felucc
 The emulator runs the same code as the FM-1, with sound, played with the computer keyboard or the mouse. The installer
 always offers the current public version first, and the earlier ones under it.
 
-## This release: V10.8.96
+## This release: V10.8.99
 
-**JIANT FM · BIO Synthetic System**, public since 2026-12-07; V10.8.82 stays in the installer (classic).
+**JIANT FM · BIO Synthetic System**, public since 2026-12-08; V10.8.96 stays in the installer (classic), as does V10.8.82.
 
-**What's new since V10.8.82**, the previous public release (the full list: [CHANGELOG](https://github.com/juanjiant-bit/JIANT/blob/main/CHANGELOG.md) · [ES](https://github.com/juanjiant-bit/JIANT/blob/main/CHANGELOG.es.md)):
+**What's new since V10.8.96**, the previous public release (the full list: [CHANGELOG](https://github.com/juanjiant-bit/JIANT/blob/main/CHANGELOG.md) · [ES](https://github.com/juanjiant-bit/JIANT/blob/main/CHANGELOG.es.md)):
 
-- The name **JIANT FM · BIO Synthetic System** and the **Mitosis** boot (JIANT in capitals over FM).
-- A round UI: knobs as **thermal balls**, faders as **tubes**, bars as **pills**, no rectangles; **coloured background
-  dots** that move like microscopic beings; the engine creatures wander, **MATH's worm walks**, **DRONE CLAY** is a
-  mass; **RADIO ONDA**.
-- **GEN rewritten**: verse, chorus and break; an **ostinato bass** or a **tonic pedal**; minor and modal harmony
-  coloured with sevenths, ninths and sus4.
-- **SEQ EDIT** moves the sequence live as KNOB 4 turns, **one UNDO per turn**; **WAVE** wavetables, **GLO › PADS**,
-  the **GLOBAL ENVELOPE**, LIFE extreme and LIFE FX, the master DJ FILTER, cleaner tails.
-- **Bluetooth** is **JIANT FM-1**: pair it again if you paired it as JIANT BIO.
+- A new **euclidean and harmonic ARP**: the ARP page is **MODE, HITS, STEPS, OCT** (1–4, UP, DN or CTR), the MOD page
+  **RATE, GATE, DEST, AMT**; OCT+ held gives **ROT, SRC, E2, SWING**. New modes **HARM, INV, STACK2** and (V10.8.99)
+  **SPIRAL, SKIP, MIRROR, BOUNCE, STAIR, CHAOS, TRIAD, SHUFFL**; each hit can move TIMB, DEC, PAN, CUT, VEL, GATE, RATCH
+  or OCT. A double tap on ARP is **LATCH**. Old songs sound the same.
+- **Option knobs** (GENE, MENU, SCL, MOD, DRUM, FM6, LOFI…) have a flat colour per state: OFF dark, ON violet, each
+  option its own colour, with text that always reads.
+- **SCL › SCENE is gone**, to return redesigned: SCL is KEY → CHORD → HARMONY; a project saved with SCENE loads and
+  plays without it.
 
 ### Installing
 
