@@ -279,6 +279,16 @@ JIANT FM's palette is the default; MENU > DISPLAY > COLOR has C64, CONTRAST, AMI
 
 ## Release notes
 
+### v1.5.1 (2026-12-08): ALIEN's stuck note, the installer and V15, SWARM >T1 .. >T6
+
+- **ALIEN**: leaving an ALIEN part (another engine, a factory or user sound, a project, NEW PROJECT) no longer leaves
+  its radio's note held on the next sound, where MUTE and erasing the notes could not stop it. MUTE on an ALIEN part
+  silences its radio and captures.
+- **Installer**: an FM-1 on the official V15 is found as JIANT FM's installer finds it (Windows' port names, an
+  unknown name, a late answer, scanned again).
+- **SWARM**: MODE **>T1 .. >T6** (JIANT FM's): the swarm's notes play another track's engine, its own voices silent;
+  back to THRU / KEYS, or the part leaving SWARM, every note let go.
+
 ### v1.5.0 (2026-12-08): the public release of v1.4.2 .. v1.5.0
 
 The first public version since v1.2.1 (v1.4 was withdrawn: it crashed at boot on some devices, a misaligned memory
