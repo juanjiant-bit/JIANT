@@ -1692,6 +1692,9 @@ static AL_SZ int al_kb(uint32_t k, track_t *t, int op)
         if (!b) al_ev1(r, (al_octh == 2u ? 0x50u : 0x40u) | key_place(k));
         return 1;
     }
+    if (!op && !ch) rec_release(t, 36u + key_place(k));   /* (v1.5.1, the owner: "recording the captures makes held
+                                                         * notes, not what you play") the white let go: its recorded
+                                                         * note's length ends here (seq.c rec_end), as a key's does */
     top = r->ksn ? r->ks[r->ksn - 1u] : 0u;             /* (mono: the last key held sounds) */
     for (i = 0; i < r->ksn; i++) if (r->ks[i] != k + 1u) r->ks[j++] = r->ks[i];
     if (op && j < 4u) r->ks[j++] = (uint8_t)(k + 1u);

@@ -546,6 +546,33 @@ int main(void)
         trk_note_on(TSEL, 60, 100); run(100, 0); trk_note_off(TSEL, 60); run(40, 0); math_poll(); run(2000, 0);
         xcheck(run(400, 0) < 5.0, "  the next sound's own note ends when let go");
     }
+    /* (v1.5.1, the owner: "recording the captures makes held notes, not what you play": every step after the press a TIE)
+     * REC while playing, W1 held about two steps: one note 36 two steps long, the rest of the bar not tied; played back,
+     * W1's capture sounds and lets go */
+    {
+        uint32_t w1 = white(0), i, ties = 0, n36 = 0, bps = 44100u / 8u / CTL + 1u;   /* (a step at 120 BPM, in blocks) */
+        alien_part(); run(300, 0);
+        key_down(w1); run(4, 0); math_poll(); key_up(w1); math_poll(); run(100, 0); math_poll();
+        xcheck(al_cap_get(0, 0) != 0, "REC of captures: W1 holds one");
+        for (i = 0; i < NSTEP; i++) step_clear(&TSEL->step[i]);
+        TSEL->p[P_SLEN] = 16;
+        song.rec = 1; seq_start(); run(bps * 2u, 0);
+        key_down(w1); run(bps * 2u, 0); key_up(w1); math_poll();
+        run(bps * 13u, 0);
+        song.rec = 0; seq_stop(); run(4, 0);
+        for (i = 0; i < 16u; i++) {
+            ties += TSEL->step[i].time == ST_TIE;
+            n36 += TSEL->step[i].n && TSEL->step[i].note[0] == 36u;
+        }
+        printf("alien: REC of W1: %u steps with its note 36, %u TIE steps\n", n36, ties);
+        xcheck(n36 == 1u && ties <= 2u, "  held two steps: one note 36, not tied over the bar");
+        for (i = 0; i < 16u && !(TSEL->step[i].n && TSEL->step[i].note[0] == 36u); i++) {}
+        seq_start(); run(bps * (i + 1u), 0); math_poll(); run(10, 0);
+        xcheck(al_rt[0].cap && al_rt[0].sel == 0u, "  played back: W1's capture sounds on its step");
+        run(bps * 5u, 0); math_poll(); run(10, 0);
+        xcheck(!al_rt[0].cap || al_rt[0].sel != 0u, "  and lets go after its length");
+        seq_stop(); run(4, 0);
+    }
     /* CPU: a part's block (a sung song, a talk station) against MATH's BYTE voice */
     {
         double tm, ta, tv;
