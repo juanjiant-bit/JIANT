@@ -358,7 +358,7 @@ fl_loop 358 text fl_span pl_isqrt
 fl_peaks 48 text pl_isqrt pl_peaks
 fl_prog_ram 936 ram_text *
 fl_read_ram 424 ram_text *
-fl_slots 550 text cv_text_flags fmt_cat fmt_fix pl_sq str_cat str_cpy text_w ux_mix
+fl_slots 674 text cv_text_flags fmt_cat fmt_fix pl_sq str_cat str_cpy text_w ux_mix
 fl_span 154 text og_plot
 fl_status_ram 364 ram_text
 fl_wave 154 text pl_sq
@@ -516,7 +516,7 @@ kc_w 22 text
 kern 78 text glyph_at
 key_black 28 text
 key_next 292 text drum_oct_note dxo_on midi_local_held mo_key mo_kon trk_index
-key_off 258 text * drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
+key_off 258 text drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
 key_place 46 text key_black
 keys_mode 52 text ckeys_on cur_page grid_on keys_pg name_on pads_on
 keys_pg 56 text cur_page
@@ -625,12 +625,12 @@ memset 12 text
 menu_close 140 text ml_put ml_used settings_save ui_message ui_say
 menu_document 496 text cv_rect cv_text cv_text_r memcpy menu_lines menu_text
 menu_flag 28 text
-menu_get 438 text menu_flag vel_row
+menu_get 442 text menu_flag vel_row
 menu_large 20 text
 menu_lines 148 text about_byte bt_hw_seg menu_text str_len
-menu_n 100 text vel_row
+menu_n 102 text vel_row
 menu_panel 1302 text cv_rect cv_rrect cv_text cv_text_flags cv_text_in cv_text_on cv_text_r fmt_int menu_get menu_large menu_n menu_set menu_tab menu_val menu_vname mtab_first mtab_rows pl_disc pl_ink pl_pill pl_text_c str_cat str_cpy str_len str_nth text_w ux_mix
-menu_put 800 text bt_hw_enable bt_set lcd_panel_apply lcd_panel_is_b menu_flag menu_get palette_set seg_missing vel_row
+menu_put 832 text bt_hw_enable bt_set lcd_panel_apply lcd_panel_is_b menu_flag menu_get palette_set seg_missing vel_row
 menu_scroll_max 22 text menu_document
 menu_set 26 text menu_tab mtab_first
 menu_short 38 text
@@ -638,7 +638,7 @@ menu_step 90 text menu_flag menu_get menu_n str_eq
 menu_tab 34 text
 menu_text 202 text cv_text font_advance glyph kern
 menu_val 70 text menu_get menu_vname
-menu_vname 582 text bt_hw_status fmt_cat menu_flag str_cat str_cpy str_nth vel_row
+menu_vname 656 text bt_hw_status fmt_cat menu_flag str_cat str_cpy str_nth vel_row
 midi_cc_map 118 text midi_cc_set
 midi_cc_set 42 text midi_val_set param_desc_of
 midi_channel 36 text
@@ -930,6 +930,7 @@ pl_g 62 text
 pl_home_tracks 52 text
 pl_ink 48 text
 pl_isqrt 42 text
+pl_look 122 text
 pl_mul 56 text
 pl_op 178 text pl_mul pl_px ux_mix
 pl_oval 190 text og_plot
@@ -937,7 +938,7 @@ pl_peaks 134 text
 pl_pill 32 text cv_rrect
 pl_poly 434 text og_plot pl_isqrt pl_op
 pl_px 54 text
-pl_record 592 text str_cpy
+pl_record 390 text pl_look str_cpy
 pl_ring 162 text og_plot pl_isqrt
 pl_row 516 text cv_rrect cv_text_flags cv_text_r pl_ball pl_disc pl_faint pl_poly pl_text_c text_fit text_w
 pl_seg 114 text pl_disc
@@ -945,8 +946,8 @@ pl_sq 146 text
 pl_text_c 78 text cv_text_flags text_run
 pl_text_f 110 text cv_text_flags text_run
 play_bot 626 text cv_begin cv_blit pl_ball pl_cards_sig pl_disc pl_face pl_ring pl_text_f text_fit ux_mix
-play_mid 30190 text bt_hw_seg cv_begin cv_blit cv_rect cv_rrect cv_text_flags cv_text_r drums_lane ear_target fl_blob fl_hop fl_loop fl_peaks fl_slots fl_wave fmt_cat fmt_fix gr_smp graph_project_used hm_dg_at hm_len hm_now lfo_wave param_format pl_ball pl_band pl_cards_sig pl_dashes pl_disc pl_face pl_faint pl_g pl_home_tracks pl_isqrt pl_op pl_oval pl_poly pl_px pl_ring pl_row pl_seg pl_sq pl_text_c pl_text_f pm_note pm_step preset_at preset_pos save_level sound_name str_cat str_cpy str_nth text_fit text_run text_w up_name up_used ux_mix
-play_top 2646 text cv_begin cv_blit cv_rect cv_rrect cv_text_flags drum_note_lane fmt_fix graph_project_used lz_fam lz_on nav_cur nav_list nav_sec pl_disc pl_face pl_home_tracks pl_ring pl_text_c pl_text_f sound_name str_cpy str_nth text_fit text_w ux_mix
+play_mid 30298 text bt_hw_seg cv_begin cv_blit cv_rect cv_rrect cv_text_flags cv_text_r drums_lane ear_target fl_blob fl_hop fl_loop fl_peaks fl_slots fl_wave fmt_cat fmt_fix gr_smp graph_project_used hm_dg_at hm_len hm_now lfo_wave param_format pl_ball pl_band pl_cards_sig pl_dashes pl_disc pl_face pl_faint pl_g pl_home_tracks pl_isqrt pl_op pl_oval pl_poly pl_px pl_ring pl_row pl_seg pl_sq pl_text_c pl_text_f pm_note pm_step preset_at preset_pos save_level sound_name str_cat str_cpy str_nth text_fit text_run text_w up_name up_used ux_mix
+play_top 2670 text cv_begin cv_blit cv_rect cv_rrect cv_text_flags drum_note_lane fmt_fix graph_project_used lz_fam lz_on nav_cur nav_list nav_sec pl_disc pl_face pl_home_tracks pl_ring pl_text_c pl_text_f sound_name str_cpy str_nth text_fit text_w ux_mix
 pm_note 1728 text cv_text_flags cv_text_r fmt_cat fmt_fix note_name pl_ball pl_band pl_disc pl_faint pl_ring pl_seg pl_text_c str_cat str_cpy ux_mix
 pm_step 726 text cv_rrect cv_text_flags fmt_fix pl_band pl_disc pl_faint pl_px pl_ring pl_text_c
 power_sound_of 64 text apply_preset_to init_sound_of
@@ -1062,10 +1063,10 @@ sc_track 588 text chord_build_mode input_on midi_local_held mo_key mo_kon rec_no
 scale_mask 32 text
 scale_snap 52 text scale_mask
 scale_steps 112 text scale_mask scale_snap
-scene_drum_tick 272 text * div_samples trk_note_off trk_note_on
-scene_follow 140 text * sc_track scene_follow_off trk_index
-scene_follow_off 82 text * input_off mo_koff
-scene_key 324 text * input_off kb_map midi_local_held mo_koff sc_track
+scene_drum_tick 272 text div_samples trk_note_off trk_note_on
+scene_follow 140 text sc_track scene_follow_off trk_index
+scene_follow_off 82 text input_off mo_koff
+scene_key 324 text input_off kb_map midi_local_held mo_koff sc_track
 scr_fill 44 text lcd_fill scr_out
 scr_get 32 text
 scr_holes 64 text

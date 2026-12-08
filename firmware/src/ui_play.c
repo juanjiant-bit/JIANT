@@ -204,28 +204,28 @@ static const char PL_WORD[] = "DLY\0DELAY\0REV\0SPACE\0"
                               "DENSITY\0DENS\0REVERB\0SPACE\0"
                               "LENGTH\0LEN\0CHORUS\0CHOR\0FEEDBK\0FDBK\0";   /* (beta36: short enough for the large face) */
 /* (beta29, the owner: "it is not clear what each parameter does") a line for each name, shown while its knob turns
- * (play_top: where the tabs are): pairs of the name and what it does, in Spanish capitals */
+ * (play_top: where the tabs are): the name, what it does in Spanish capitals, then in English (beta43) */
 static const char PL_HELP[] =
-    "KIT\0KIT A (SLOTS 1-8) O KIT B (9-16)\0" "TUNE\0AFINACION EN SEMITONOS\0" "LENGTH\0CUANTO DURA EL SONIDO\0"
-    "TONE\0IZQ: MAS OSCURO  DER: MAS BRILLANTE\0" "MORPH\0VA DEL SONIDO A AL B (B LO ELIGE TO)\0" "TO\0A DONDE VA EL MORPH: KIT O SLOT\0"
-    "BLEND\0COMO SE MEZCLAN LOS DOS KITS\0" "DRIVE\0SATURACION, MAS SUCIO\0" "FEEDBK\0FEEDBACK FM: DE LIMPIO A SIERRA A RUIDO\0"
-    "FEEDBACK\0CUANTO VUELVEN LOS ECOS\0" "CHOKE\0UN SONIDO NUEVO CORTA AL ANTERIOR\0"
-    "TARGET\0A QUE SONIDOS DEL KIT AFECTA\0" "SLOT\0QUE SAMPLE SUENA (1-16)\0"
-    "START\0DESDE DONDE ARRANCA EL SAMPLE\0" "MODE\0COMO SE REPRODUCE\0" "DESTROY\0DEGRADA: MENOS BITS, MAS RUIDO\0"
-    "KEYS\0PITCH AFINADO, FIXED FIJO, SLOTS 1 X TECLA\0" "SLICES\0EN CUANTAS PARTES SE CORTA\0"
-    "SPREAD\0ABRE LAS VOCES EN ESTEREO\0" "XFADE\0SUAVIZA EL CORTE DEL LOOP\0"
-    "STRETCH\0ESTIRA EL TIEMPO SIN CAMBIAR TONO\0" "SHIFT\0CAMBIA EL TONO SIN CAMBIAR TIEMPO\0"
-    "CONTRAST\0IZQ: MAS PAREJO  DER: MAS GOLPE\0" "DENSITY\0CUANTOS GRANOS POR SEGUNDO\0"
-    "VARIA\0VARIACION AL AZAR EN CADA GOLPE\0" "T.SRC\0ATAQUE TOMADO DE OTRO SLOT\0" "TRANS\0TRANSPONE LAS NOTAS\0"
-    "POS\0EN QUE PARTE DEL SAMPLE LEE\0" "SIZE\0TAMANO DE CADA GRANO / SALA\0" "SPRAY\0DESORDEN EN LA POSICION\0"
-    "DETUNE\0DESAFINA CADA GRANO AL AZAR\0" "REVERSE\0GRANOS AL REVES (PROBABILIDAD)\0"
-    "TRAVEL\0COMO SE MUEVE LA LECTURA\0" "SPEED\0VELOCIDAD DEL RECORRIDO\0" "REGION\0CUANTO DEL SAMPLE RECORRE\0"
-    "WINDOW\0FORMA DE CADA GRANO\0" "PLAY\0CLOUD: NUBE  OSC: OSCILADOR\0" "FORMANT\0COLOR DE LA VOZ, ARRIBA/ABAJO\0"
-    "SHIMMER\0GRANOS UNA OCTAVA ARRIBA\0" "SRC\0QUE SE GRABA\0" "BARS\0CUANTO SE GRABA\0" "RATE\0VELOCIDAD\0"
-    "DO\0OCT+ HACE LA ACCION\0" "GAIN\0VOLUMEN DE ENTRADA\0" "THRU\0LA ENTRADA SUENA DIRECTA\0"
-    "FREEZE\0CONGELA LO QUE ENTRA\0" "VOICES\0CUANTAS VOCES SUENAN\0" "WIDTH\0ANCHO ESTEREO\0"
-    "DELAY\0ENVIO AL ECO\0" "ATK\0ATAQUE: CUANTO TARDA EN SUBIR\0" "DEC\0DECAY: CUANTO TARDA EN BAJAR\0"
-    "SUS\0SUSTAIN: NIVEL MIENTRAS TOCAS\0" "REL\0COLA AL SOLTAR; AL MAX ONE ENTERO\0" "LEVEL\0VOLUMEN DE LA PISTA\0"
+    "KIT\0KIT A (SLOTS 1-8) O KIT B (9-16)\0KIT A (SLOTS 1-8) OR KIT B (9-16)\0" "TUNE\0AFINACION EN SEMITONOS\0TUNING IN SEMITONES\0" "LENGTH\0CUANTO DURA EL SONIDO\0HOW LONG THE SOUND LASTS\0"
+    "TONE\0IZQ: MAS OSCURO  DER: MAS BRILLANTE\0LEFT: DARKER  RIGHT: BRIGHTER\0" "MORPH\0VA DEL SONIDO A AL B (B LO ELIGE TO)\0FROM SOUND A TO B (TO PICKS B)\0" "TO\0A DONDE VA EL MORPH: KIT O SLOT\0WHERE MORPH GOES: KIT OR SLOT\0"
+    "BLEND\0COMO SE MEZCLAN LOS DOS KITS\0HOW THE TWO KITS MIX\0" "DRIVE\0SATURACION, MAS SUCIO\0SATURATION, DIRTIER\0" "FEEDBK\0FEEDBACK FM: DE LIMPIO A SIERRA A RUIDO\0FM FEEDBACK: CLEAN TO SAW TO NOISE\0"
+    "FEEDBACK\0CUANTO VUELVEN LOS ECOS\0HOW MUCH THE ECHOES REPEAT\0" "CHOKE\0UN SONIDO NUEVO CORTA AL ANTERIOR\0A NEW SOUND CUTS THE LAST ONE\0"
+    "TARGET\0A QUE SONIDOS DEL KIT AFECTA\0WHICH KIT SOUNDS IT AFFECTS\0" "SLOT\0QUE SAMPLE SUENA (1-16)\0WHICH SAMPLE PLAYS (1-16)\0"
+    "START\0DESDE DONDE ARRANCA EL SAMPLE\0WHERE THE SAMPLE STARTS\0" "MODE\0COMO SE REPRODUCE\0HOW IT PLAYS\0" "DESTROY\0DEGRADA: MENOS BITS, MAS RUIDO\0DEGRADE: FEWER BITS, MORE NOISE\0"
+    "KEYS\0PITCH AFINADO, FIXED FIJO, SLOTS 1 X TECLA\0PITCH TUNED, FIXED, SLOTS ONE PER KEY\0" "SLICES\0EN CUANTAS PARTES SE CORTA\0HOW MANY PARTS IT IS CUT INTO\0"
+    "SPREAD\0ABRE LAS VOCES EN ESTEREO\0SPREADS THE VOICES IN STEREO\0" "XFADE\0SUAVIZA EL CORTE DEL LOOP\0SMOOTHS THE LOOP SEAM\0"
+    "STRETCH\0ESTIRA EL TIEMPO SIN CAMBIAR TONO\0STRETCHES TIME, SAME PITCH\0" "SHIFT\0CAMBIA EL TONO SIN CAMBIAR TIEMPO\0SHIFTS PITCH, SAME TIME\0"
+    "CONTRAST\0IZQ: MAS PAREJO  DER: MAS GOLPE\0LEFT: EVENER  RIGHT: PUNCHIER\0" "DENSITY\0CUANTOS GRANOS POR SEGUNDO\0GRAINS PER SECOND\0"
+    "VARIA\0VARIACION AL AZAR EN CADA GOLPE\0RANDOM VARIATION EACH HIT\0" "T.SRC\0ATAQUE TOMADO DE OTRO SLOT\0ATTACK TAKEN FROM ANOTHER SLOT\0" "TRANS\0TRANSPONE LAS NOTAS\0TRANSPOSES THE NOTES\0"
+    "POS\0EN QUE PARTE DEL SAMPLE LEE\0WHERE IN THE SAMPLE IT READS\0" "SIZE\0TAMANO DE CADA GRANO / SALA\0SIZE OF EACH GRAIN / ROOM\0" "SPRAY\0DESORDEN EN LA POSICION\0SCATTERS THE POSITION\0"
+    "DETUNE\0DESAFINA CADA GRANO AL AZAR\0DETUNES EACH GRAIN AT RANDOM\0" "REVERSE\0GRANOS AL REVES (PROBABILIDAD)\0BACKWARD GRAINS (CHANCE)\0"
+    "TRAVEL\0COMO SE MUEVE LA LECTURA\0HOW THE READING MOVES\0" "SPEED\0VELOCIDAD DEL RECORRIDO\0HOW FAST IT TRAVELS\0" "REGION\0CUANTO DEL SAMPLE RECORRE\0HOW MUCH OF THE SAMPLE IT COVERS\0"
+    "WINDOW\0FORMA DE CADA GRANO\0SHAPE OF EACH GRAIN\0" "PLAY\0CLOUD: NUBE  OSC: OSCILADOR\0CLOUD OR OSCILLATOR\0" "FORMANT\0COLOR DE LA VOZ, ARRIBA/ABAJO\0VOICE COLOUR, UP/DOWN\0"
+    "SHIMMER\0GRANOS UNA OCTAVA ARRIBA\0GRAINS AN OCTAVE UP\0" "SRC\0QUE SE GRABA\0WHAT GETS RECORDED\0" "BARS\0CUANTO SE GRABA\0HOW LONG IT RECORDS\0" "RATE\0VELOCIDAD\0SAMPLE RATE\0"
+    "DO\0OCT+ HACE LA ACCION\0OCT+ DOES IT\0" "GAIN\0VOLUMEN DE ENTRADA\0INPUT LEVEL\0" "THRU\0LA ENTRADA SUENA DIRECTA\0THE INPUT PLAYS THROUGH\0"
+    "FREEZE\0CONGELA LO QUE ENTRA\0FREEZES THE INPUT\0" "VOICES\0CUANTAS VOCES SUENAN\0HOW MANY VOICES PLAY\0" "WIDTH\0ANCHO ESTEREO\0STEREO WIDTH\0"
+    "DELAY\0ENVIO AL ECO\0SEND TO THE DELAY\0" "ATK\0ATAQUE: CUANTO TARDA EN SUBIR\0ATTACK: TIME TO RISE\0" "DEC\0DECAY: CUANTO TARDA EN BAJAR\0DECAY: TIME TO FALL\0"
+    "SUS\0SUSTAIN: NIVEL MIENTRAS TOCAS\0SUSTAIN: LEVEL WHILE HELD\0" "REL\0COLA AL SOLTAR; AL MAX ONE ENTERO\0" "LEVEL\0VOLUMEN DE LA PISTA\0"
     "PAN\0IZQUIERDA / DERECHA\0" "CUT\0FRECUENCIA DEL FILTRO\0" "RES\0RESONANCIA DEL FILTRO\0"
     "FILTER\0TIPO DE FILTRO\0" "TYPE\0TIPO\0" "DIST\0ENVIO A LA DISTORSION\0" "CHORUS\0ENVIO AL CHORUS\0"
     "SPACE\0ENVIO A LA REVERB\0" "DLY\0ENVIO AL ECO\0" "REV\0ENVIO A LA REVERB\0" "TIME\0TIEMPO DEL ECO\0"
@@ -241,6 +241,27 @@ static const char PL_HELP[] =
     "LEN\0LARGO DEL PATRON\0" "PAT\0PATRON\0" "SLEW\0SUAVIZA LOS SALTOS\0" "STEREO\0ANCHO ESTEREO\0"
     "WIDE\0ANCHO ESTEREO\0" "CLIP\0LIMITA LOS PICOS\0" "PUNCH\0GOLPES DE DRUM-S MAS GORDOS\0"
     "HOLD\0MANTIENE LAS NOTAS\0" "UNISON\0VOCES DESAFINADAS JUNTAS\0";
+/* (beta43, the owner: "podes hacerlo en espanol e ingles el sistema?") the help tables: a name, its line in Spanish,
+ * then in English; MENU > DISPLAY > HELP picks (ES, EN, OFF: ui.c ui_help_off) */
+#define pl_en ((ui_help_off & 4u) != 0u)
+static const char *pl_tr(const char *es, const char *en) { return pl_en ? en : es; }
+static const char *pl_look(const char *t, const char *label)
+{
+    uint32_t n;
+    for (n = 0; t[n]; n += str_len(t + n) + 1u, n += str_len(t + n) + 1u, n += str_len(t + n) + 1u)
+        if (str_eq(t + n, label)) {
+            n += str_len(t + n) + 1u;
+            return pl_en ? t + n + str_len(t + n) + 1u : t + n;
+        }
+    return 0;
+}
+static const char TM_HELP[] = "START\0DESDE DONDE QUEDA\0WHERE THE KEPT PART STARTS\0" "END\0HASTA DONDE QUEDA\0WHERE THE KEPT PART ENDS\0"
+            "SLOT\0QUE SAMPLE (THIS: EL DEL TRACK)\0WHICH SAMPLE (THIS: THE TRACK'S)\0" "DO\0OCT+: CUT RECORTA, SAVE GUARDA\0OCT+: CUT TRIMS, SAVE STORES\0"
+            "PUNCH\0ATAQUE Y CUERPO MAS FUERTES\0STRONGER ATTACK AND BODY\0" "SNAP\0EL CLICK DEL GOLPE\0THE CLICK OF THE HIT\0" "BOOM\0MAS GRAVES, MAS PANZA\0MORE LOWS, MORE THUMP\0"
+            "DRIVE\0SATURA EL GOLPE, MAS DENSO\0DRIVES THE HIT, DENSER\0";
+static const char DL_HELP[] = "SOUND\0QUE GOLPE EDITAS (O TOCALO)\0WHICH HIT YOU EDIT (OR PLAY IT)\0" "TUNE\0AFINACION DE ESTE GOLPE\0TUNING OF THIS HIT\0"
+            "DECAY\0MAS CORTO / MAS LARGO ESTE GOLPE\0SHORTER / LONGER THIS HIT\0" "LEVEL\0VOLUMEN DE ESTE GOLPE\0VOLUME OF THIS HIT\0" "PAN\0ESTE GOLPE A IZQ / DER\0THIS HIT LEFT / RIGHT\0"
+            "TONE\0MAS OSCURO / BRILLANTE ESTE GOLPE\0DARKER / BRIGHTER THIS HIT\0" "SLOT\0OTRO SAMPLE PARA ESTE GOLPE\0ANOTHER SAMPLE FOR THIS HIT\0";
 static void pl_record(uint32_t c, const char *label, const char *val, const char *unit, int32_t ratio, int hot)
 {
     const char *w = PL_WORD;
@@ -248,23 +269,12 @@ static void pl_record(uint32_t c, const char *label, const char *val, const char
     (void)unit;                                         /* (the mock-up's balls: the value alone) */
     if (c >= 4u) return;
     pl_card[c].h = 0;
-    if (cur_page()->id[0] == ID_TM0 || cur_page()->id[0] == ID_PK0) {   /* (beta42) TRIM's words, PUNCH's */
-        static const char TM_HELP[] = "START\0DESDE DONDE QUEDA\0" "END\0HASTA DONDE QUEDA\0"
-            "SLOT\0QUE SAMPLE (THIS: EL DEL TRACK)\0" "DO\0OCT+: CUT RECORTA, SAVE GUARDA\0"
-            "PUNCH\0ATAQUE Y CUERPO MAS FUERTES\0" "SNAP\0EL CLICK DEL GOLPE\0" "BOOM\0MAS GRAVES, MAS PANZA\0"
-            "DRIVE\0SATURA EL GOLPE, MAS DENSO\0";
-        for (n = 0; TM_HELP[n]; n += str_len(TM_HELP + n) + 1u, n += str_len(TM_HELP + n) + 1u)
-            if (str_eq(TM_HELP + n, label)) { pl_card[c].h = TM_HELP + n + str_len(TM_HELP + n) + 1u; break; }
-    }
-    if (cur_page()->id[0] == ID_DL0) {                  /* (beta36) SOUND: the words for one sound of the kit */
-        static const char DL_HELP[] = "SOUND\0QUE GOLPE EDITAS (O TOCALO)\0" "TUNE\0AFINACION DE ESTE GOLPE\0"
-            "DECAY\0MAS CORTO / MAS LARGO ESTE GOLPE\0" "LEVEL\0VOLUMEN DE ESTE GOLPE\0" "PAN\0ESTE GOLPE A IZQ / DER\0"
-            "TONE\0MAS OSCURO / BRILLANTE ESTE GOLPE\0" "SLOT\0OTRO SAMPLE PARA ESTE GOLPE\0";
-        for (n = 0; DL_HELP[n]; n += str_len(DL_HELP + n) + 1u, n += str_len(DL_HELP + n) + 1u)
-            if (str_eq(DL_HELP + n, label)) { pl_card[c].h = DL_HELP + n + str_len(DL_HELP + n) + 1u; break; }
-    }
-    for (n = 0; !pl_card[c].h && PL_HELP[n]; n += str_len(PL_HELP + n) + 1u, n += str_len(PL_HELP + n) + 1u)
-        if (str_eq(PL_HELP + n, label)) { pl_card[c].h = PL_HELP + n + str_len(PL_HELP + n) + 1u; break; }
+    if (cur_page()->id[0] == ID_TM0 || cur_page()->id[0] == ID_PK0)   /* (beta42) TRIM's words, PUNCH's */
+        pl_card[c].h = pl_look(TM_HELP, label);
+    if (cur_page()->id[0] == ID_DL0)                    /* (beta36) SOUND: the words for one sound of the kit */
+        pl_card[c].h = pl_look(DL_HELP, label);
+    if (!pl_card[c].h)
+        pl_card[c].h = pl_look(PL_HELP, label);
     str_cpy(pl_card[c].l, label, sizeof pl_card[c].l);
     for (; *w; w += str_len(w) + 1u, w += str_len(w) + 1u)
         if (str_eq(w, label)) { str_cpy(pl_card[c].l, w + str_len(w) + 1u, sizeof pl_card[c].l); break; }
@@ -376,7 +386,7 @@ static void play_top(void)
     {   /* (beta29) while a knob turns, what it does; on a kit, while a key is held, the sound it plays */
         uint32_t c;
         help = 0;
-        for (c = 0; c < 4u && !pl_layer && ui.menu != 1; c++)
+        for (c = 0; c < 4u && !pl_layer && ui.menu != 1 && !(ui_help_off & 1u); c++)
             if (pl_card[c].hot && pl_card[c].h) help = pl_card[c].h;
         if (!help && !pl_layer && drum_track(TSEL) && !song.grid)
             for (c = 0; c < 27u && !help; c++)
@@ -957,7 +967,7 @@ static void pm_sample(void)
     fl_beads(120 - half + 2 * half * lo / 1000, 120 - half + 2 * half * hi / 1000, 110, mode == 4u ? -1 : mode == 3u ? 2 : 1, ink);
     if (mode == 2u)                                     /* LOOP: the way back round, a ring */
         pl_ring(PL_Q(120 - half + 2 * half * lo / 1000) - 112, PL_Q(110) + 8, 64, 20, ink, 256);
-    str_cpy(b, sm && sm->fr ? sm->nm : "VACIO", 12);    /* the slot's name, large */
+    str_cpy(b, sm && sm->fr ? sm->nm : pl_tr("VACIO", "EMPTY"), 12);    /* the slot's name, large */
     f = pl_face(b, 120);
     {
         int32_t e = cv_text_on(10, f == &AF_L ? PL_CAPY(L, 11) : PL_CAPY(M, 11), f, b, ink, bg);
@@ -1699,7 +1709,8 @@ static void fl_wave(const int16_t *lv, uint32_t n, int32_t x0, int32_t x1, int32
  * slot k's taller; under it slot k's place in words and the RAM's room (free seconds at RATE rate, 0 .. 5) */
 static const char *fl_where(const smp_t *s)
 {
-    return !s->fr ? "VACIO" : smp_in_arena(s) ? "RAM, SIN GUARDAR" : !s->user ? "FABRICA" : s->saved ? "FLASH, GUARDADO" : "EDITADO, SIN GUARDAR";
+    return !s->fr ? pl_tr("VACIO", "EMPTY") : smp_in_arena(s) ? pl_tr("RAM, SIN GUARDAR", "RAM, NOT SAVED") : !s->user ? pl_tr("FABRICA", "FACTORY")
+         : s->saved ? pl_tr("FLASH, GUARDADO", "FLASH, SAVED") : pl_tr("EDITADO, SIN GUARDAR", "EDITED, NOT SAVED");
 }
 static uint16_t fl_wcol(const smp_t *s)
 {
@@ -1723,7 +1734,7 @@ static void fl_slots(uint32_t k, uint32_t rate)
     cv_text_on(8, PL_CAPY(S, 113), &AF_S, b, RM_CREAM, RM_BLACK);
     str_cpy(b, "RAM ", sizeof b);
     fmt_cat(b, (int32_t)pc);
-    str_cat(b, ff < 4096u ? "% LLENA" : "% LIBRE ", sizeof b);
+    str_cat(b, ff < 4096u ? pl_tr("% LLENA", "% FULL") : pl_tr("% LIBRE ", "% FREE "), sizeof b);
     if (ff >= 4096u) {
         uint32_t ds = (uint32_t)(((uint64_t)ff * 10u << (rate % 3u)) / 44100u);
         if (ds < 10u) str_cat(b, "0", sizeof b);
@@ -1779,7 +1790,7 @@ static void pm_rec(void)
     str_cpy(b, "> ", sizeof b);
     fmt_cat(b, (int32_t)k + 1);
     cv_text_on((int32_t)i + 6, PL_CAPY(M, 12), &AF_M, b, ink, bg);
-    str_cpy(b, st == RQ_WAIT ? "ESPERA" : st == RQ_REC ? "REC " : sm->fr ? "OCT+ REC" : "OCT+ REC", sizeof b);
+    str_cpy(b, st == RQ_WAIT ? pl_tr("ESPERA", "WAIT") : st == RQ_REC ? "REC " : "OCT+ REC", sizeof b);
     if (st == RQ_REC) { fmt_cat(b, (int32_t)(srec.e.n * 100u / (srec.want | 1u))); str_cat(b, "%", sizeof b); }
     {
         int32_t w = text_w(&AF_S, b) + 14;
@@ -1787,7 +1798,7 @@ static void pm_rec(void)
         pl_text_f(232 - w / 2, 12, &AF_S, b, bg, ink);
     }
     if (st == RQ_OFF && smp_free_frames(rate) < 4096u)  /* (full: what to do) */
-        cv_text_on(10, PL_CAPY(S, 82), &AF_S, "LLENA: SAVE O RESET UN SLOT", ink, bg);
+        cv_text_on(10, PL_CAPY(S, 82), &AF_S, pl_tr("LLENA: SAVE O RESET UN SLOT", "FULL: SAVE OR RESET A SLOT"), ink, bg);
     fl_slots(k, rate);
 }
 /* (beta42) EDIT > TRIM: the slot's waveform, START .. END its coloured stretch on one ink, what CUT throws away another
@@ -1821,7 +1832,7 @@ static void pm_trim(void)
         if (!v->active || ev->done || ev->slot[0] != k) continue;
         pl_disc(PL_Q(12 + (int32_t)((ev->pos[0] >> 16) % sm->fr * 216u / sm->fr)), PL_Q(56), PL_Q(7), RM_BLACK, 256, 0);
     }
-    str_cpy(b, sm->fr ? sm->nm : "VACIO", 12);
+    str_cpy(b, sm->fr ? sm->nm : pl_tr("VACIO", "EMPTY"), 12);
     j = (uint32_t)cv_text_on(10, PL_CAPY(M, 12), &AF_M, b, xa > 10 ? RM_BLACK : ink, xa > 10 ? cut : bg);
     if (sm->fr) {                                       /* how long, and how long after CUT */
         uint32_t ms = (uint32_t)(((uint64_t)sm->fr * 1000u << sm->sh) / 44100u);
@@ -2146,7 +2157,7 @@ static void pm_morph(void)
         b[0] = (char)('A' + k);
         b[1] = ' ';
         b[2] = ' ';
-        str_cpy(b + 3, sm && sm->fr ? sm->nm : "VACIO", 12);
+        str_cpy(b + 3, sm && sm->fr ? sm->nm : pl_tr("VACIO", "EMPTY"), 12);
         if (k) { const aafont_t *f = pl_face(b, 150); cv_text_r(232, f == &AF_L ? PL_CAPY(L, 108) : PL_CAPY(M, 108), f, b, ink, bg); }
         else { const aafont_t *f = pl_face(b, 220); cv_text_on(10, f == &AF_L ? PL_CAPY(L, 12) : PL_CAPY(M, 12), f, b, ink, bg); }
     }
