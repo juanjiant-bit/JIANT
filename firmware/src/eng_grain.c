@@ -117,6 +117,7 @@ static void grain_note_on(struct track *t, voice_t *v)
     ev->pos[0] = s && s->fr ? (uint32_t)clamp(t->p[P_E1], 0, 127) * s->fr / 128u << 16 : 0u;
     ev->td.hold = -1;                                      /* (the next grain: at once; OSC: its phase about to wrap) */
     ear_last_note[(uint32_t)(t - trk) % NTRK] = v->note;
+    ear_mo_n[(uint32_t)(t - trk) % NTRK]++;
 }
 
 /* the window at age (wk: its step, grain_t.wk), Q15 (a: the grain's phase 0 .. 512) */
@@ -291,9 +292,27 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
                 iv <<= 1;
             if (iv > (8u << 16)) iv = 8u << 16;
             g->inc = (rev && (uint32_t)((r >> 20) & 127u) < (uint32_t)rev) ? -(int32_t)iv : (int32_t)iv;
-            g->pos = pos;
-            g->len = (uint16_t)len;
-            g->wk = ((512u << 12) + len - 1u) / len;
+            {   /* (beta44, the owner: "shimmer y spray estan generando ruido") on a slot a grain fits in the sample: it
+                 * used to wrap at the end into the start (the tail into the attack, a click a grain: SPRAY's grains
+                 * anywhere, SHIMMER's twice as fast, the more of them); now moved in from the end (or the start,
+                 * backwards), and shorter when the sample is (its whole window still): no seam. The ring (LIVE, MST)
+                 * wraps as before */
+                uint32_t gl = len;
+                if (!live && !osc) {
+                    uint64_t need = (uint64_t)gl * iv + 65536u;   /* (Q16 frames it reads, and the next for the lerp) */
+                    if (need >= F) {
+                        gl = (uint32_t)((F - 65536u) / iv);
+                        if (gl < 64u) gl = 64u;
+                        pos = g->inc > 0 ? 0u : F - 65536u;
+                    } else if (g->inc > 0 && pos + need > F)
+                        pos = F - (uint32_t)need;
+                    else if (g->inc < 0 && pos < need)
+                        pos = (uint32_t)need;
+                }
+                g->pos = pos;
+                g->len = (uint16_t)gl;
+                g->wk = ((512u << 12) + gl - 1u) / gl;
+            }
             busy++;
             g->age = 0;
             j = (r >> 24) & 127u;
@@ -306,7 +325,7 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
         for (k = 0; k < GR_N; k++) {
             grain_t *gg = &gs[k];
             int32_t x;
-            uint32_t q;
+            uint32_t q, op;
             if (!gg->on)
                 continue;
             x = srd_lerp(&gg->r, s, gg->pos, 1);
@@ -315,11 +334,13 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
                 rc++;
             }
             x = mulq15(x, gr_win(win, gg->age, gg->wk));
+            op = gg->pos;
             q = gg->pos + (uint32_t)gg->inc;
             if (gg->inc > 0 && q >= F) q -= F;
             else if (gg->inc < 0 && gg->pos < (uint32_t)-gg->inc) q += F;
             gg->pos = q;
-            if (++gg->age >= gg->len) {
+            if (++gg->age >= gg->len || (!live && !osc && (gg->inc > 0 ? q < op : q > op))) {   /* (beta44: a
+                                                         * slot's grain ends rather than wraps) */
                 gg->on = 0;
                 busy--;
             }
@@ -361,6 +382,14 @@ static void grain_block(struct track *t)
         ear_sides();
 }
 
+static uint32_t grain_post(struct track *t, int32_t *out, uint32_t n)   /* (beta44) MORPH */
+{
+    uint32_t k, live = 0;
+    for (k = 0; k < NVOICE; k++)
+        live |= t->v[k].active;
+    return ear_morph(t, out, n, live);
+}
+
 static const engine_t ENG_GRAIN = {
     .name = "GRAIN",
     .page_title = {"CLOUD", "SPRAY", "TRAVEL", "REC", "OSC FB"},
@@ -384,4 +413,5 @@ static const engine_t ENG_GRAIN = {
     .note_on = grain_note_on,
     .render = grain_render,
     .block = grain_block,
+    .post = grain_post,
 };

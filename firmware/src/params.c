@@ -626,6 +626,25 @@ _Static_assert(ID_TM0 + 4u <= ID_PK0 && ID_PK0 + 4u <= 0xDFu, "PUNCH's ids past 
 static const param_desc_t PK_DESC[4] = {
     {"PUNCH", F_PCT, 0, 100, 0, 0}, {"SNAP", F_PCT, 0, 100, 0, 0}, {"BOOM", F_PCT, 0, 100, 0, 0}, {"DRIVE", F_PCT, 0, 100, 0, 0},
 };
+/* (beta44) EDIT > MORPH on SAMPLER GRAIN EXT: MORPH TO BLEND MOVE, the part's (ear.c mo_v, ear_morph) */
+#define ID_MO0 0xCCu
+_Static_assert(ID_PK0 + 4u <= ID_MO0 && ID_MO0 + 4u <= 0xDFu, "MORPH's ids past PUNCH's");
+static const char *const N_MO_BL[] = {"XFADE", "LAYER", "RING", "FOLLOW", 0};
+static const param_desc_t MO_DESC[4] = {
+    {"MORPH", F_PCT, 0, 100, 0, 0}, {"TO", F_ENUM, 0, 15, 0, N_EAR_SLOT}, {"BLEND", F_ENUM, 0, 3, 0, N_MO_BL},
+    {"MOVE", F_PCT, 0, 100, 0, 0},
+};
+/* (beta44) EDIT > RESAMPLE on the engines that record: SRC (a part, the main, the input) BARS TO (THIS: the track's REC
+ * slot) and DO (OCT+: GO, at the next bar while playing); the REC page's RATE (smp_bank.c rs_poll) */
+#define ID_RS0 0xD0u
+_Static_assert(ID_MO0 + 4u <= ID_RS0 && ID_RS0 + 4u <= 0xDFu, "RESAMPLE's ids past MORPH's");
+static int16_t rs_v[4] = {1, 2, 0, 0};
+static uint8_t rs_go;                                   /* OCT+ on RESAMPLE (ui_input.c; smp_bank.c rs_poll) */
+static const char *const N_RS_DO[] = {"-", "GO", 0};
+static const param_desc_t RS_DESC[4] = {
+    {"SRC", F_ENUM, 0, 9, 1, N_REC_SRC}, {"BARS", F_ENUM, 0, 5, 2, N_REC_BARS}, {"TO", F_ENUM, 0, 16, 0, N_TM_SLOT},
+    {"DO", F_ENUM, 0, 1, 0, N_RS_DO},
+};
 #define ID_EQ0 0xE0u
 static const param_desc_t EQ_DESC[8] __attribute__((section(".rodata.tape"))) = {   /* (V10.8.89: GLOBAL ENVELOPE's after
                                                          * the EQ's, ENV's names and icons; flash: one table, one store) */
@@ -974,6 +993,10 @@ static const page_t PAGES[] = {
     {"SOUND 2", FAM_EDIT, SC_TRACK, GR_NONE, {ID_DL0, ID_DL0 + 4u, ID_DL0 + 5u, ID_DL0 + 6u}},   /* .. its PAN TONE SLOT */
     {"PUNCH", FAM_EDIT, SC_TRACK, GR_NONE, {ID_PK0, ID_PK0 + 1u, ID_PK0 + 2u, ID_PK0 + 3u}},   /* (beta42) DRUM-S: PUNCH
                                                          * SNAP BOOM DRIVE */
+    {"MORPH", FAM_EDIT, SC_TRACK, GR_NONE, {ID_MO0, ID_MO0 + 1u, ID_MO0 + 2u, ID_MO0 + 3u}},   /* (beta44) SAMPLER GRAIN
+                                                         * EXT: MORPH TO BLEND MOVE */
+    {"RESAMPLE", FAM_EDIT, SC_TRACK, GR_NONE, {ID_RS0, ID_RS0 + 1u, ID_RS0 + 2u, ID_RS0 + 3u}},   /* (beta44) SRC BARS TO
+                                                         * DO */
     {"TRIM", FAM_EDIT, SC_TRACK, GR_NONE, {ID_TM0, ID_TM0 + 1u, ID_TM0 + 2u, ID_TM0 + 3u}},   /* (beta42) the slot's START
                                                          * END, SLOT, DO: CUT, SAVE */
     {"SOUND 3", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (JIANT 0.4) MODE, the pitch modulation, DRIVE */
@@ -1234,6 +1257,14 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     if (id - ID_PK0 < 4u) {                           /* (beta42) DRUM-S's PUNCH */
         *valp = &ds_pk[song.sel % NTRK][id - ID_PK0];
         return &PK_DESC[id - ID_PK0];
+    }
+    if (id - ID_MO0 < 4u) {                           /* (beta44) MORPH's */
+        *valp = &mo_v[song.sel % NTRK][id - ID_MO0];
+        return &MO_DESC[id - ID_MO0];
+    }
+    if (id - ID_RS0 < 4u) {                           /* (beta44) RESAMPLE's */
+        *valp = &rs_v[id - ID_RS0];
+        return &RS_DESC[id - ID_RS0];
     }
     if (id - ID_TM0 < 4u) {                           /* (beta42) TRIM's */
         *valp = &tm_v[id - ID_TM0];

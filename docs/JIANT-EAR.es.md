@@ -1526,3 +1526,30 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - Los nombres de los parámetros y los mensajes ya estaban en inglés y no cambian.
 - Con HELP en OFF, la línea de ayuda de las perillas ya no aparece.
 - **La guía web** está en los dos idiomas: `guia/` en español y `guia/en.html` en inglés, con un enlace para cambiar arriba.
+
+### 0.53 SHIMMER y SPRAY limpios, MORPH en todos los motores y RESAMPLE (beta44)
+- **El pedido:** «Shimmer y spray están generando ruido, no hacen lo que deberían. Me gustaría agregar una página de morph en todos los motores y una página de resampling».
+- **SPRAY y SHIMMER:** el ruido salía de los granos que leían un slot. Al llegar al final del sample, el grano daba la vuelta al principio y hacía un click.
+  - Ahora cada grano entra entero dentro del sample o se acorta, y termina en vez de dar la vuelta (`eng_grain.c`).
+  - En la suma de los 16 slots de fábrica, los clicks bajaron de 114 a 9 con SPRAY al máximo, y de 20 a 11 con SHIMMER.
+  - SHIMMER con FEEDBACK subía octava sobre octava hasta volverse siseo. Ahora la vuelta del feedback pasa por un pasabajos de ~4,5 kHz (`smp_rec.c`): las octavas de arriba se apagan solas y queda el brillo.
+- **EDIT > MORPH** en SAMPLER, GRAIN y EXT (DRUM-S ya tenía el suyo en EDIT 2):
+  - Debajo de la pista suena otro sonido: el slot **TO**. Arranca con cada nota, a la altura de la nota (desde la raíz del slot), y se repite mientras la pista suena.
+  - **MORPH** dice cuánto se va hacia ese sonido.
+  - **BLEND** dice cómo se mezclan:
+    - **XFADE:** pasa de uno al otro.
+    - **LAYER:** lo suma encima.
+    - **RING:** multiplica los dos (campanas, metales).
+    - **FOLLOW:** el otro sonido lleva la dinámica de la pista, o sea su forma con el color del otro.
+  - **MOVE** mueve MORPH solo con un triángulo lento (de 0,01 a 8 Hz).
+  - Con EXT se puede mezclar la entrada con un slot.
+  - Está en el `post` de cada motor (`ear.c ear_morph`). Se guarda en el proyecto en bloques 'M' 'O' y un preset lo apaga.
+  - Dibujo: dos discos, cada uno del tamaño de lo que se oye de él, con la forma de onda del slot TO entre los dos.
+- **EDIT > RESAMPLE**, en los motores que graban:
+  - **SRC:** una pista (T1 a T6), MAIN, la entrada o THIS.
+  - **BARS:** cuánto graba.
+  - **TO:** en qué slot (THIS es el de REC de la pista).
+  - **DO:** con GO, **OCT+** graba. Si está sonando, arranca en el próximo compás. Usa el RATE de la página REC.
+  - Sirve, por ejemplo, para grabar MAIN en el slot 12 y después poner MORPH TO 12.
+  - Dibujo: la fuente en grande, una flecha de pelotas que va hacia el slot y, mientras graba, la pantalla que se llena de rojo.
+- **Lugar en la flash:** los dibujos de las páginas menos usadas (FX, TRIM, PUNCH, MORPH, RESAMPLE) y las tablas de ayuda pasaron al segmento de Bluetooth (`C2_FN`, `C2_RO`, detrás de `bt_hw_seg()`). Así quedan ~10 KB libres en la imagen.

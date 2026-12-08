@@ -849,6 +849,7 @@ def c2_segment(img, symv):
 C2_GATES = {
     "ed_handle": "editor.c: INFO and the backup in the slot, every other command (ed_command) after bt_hw_seg()",
     "ed_service": "editor.c: the pushes (ed_sync) after bt_hw_seg()",
+    "play_mid": "ui_play.c: (beta44) the rarer pages' pictures (pm_*) only when bt_hw_seg()",
 }
 
 
@@ -928,7 +929,8 @@ def c2_check(syms, dis):
     gates, bad = set(), []
     for f, callees in graph.items():
         into = callees & c2
-        if not into or sect.get(f) in (".c2", ".bt"):   # (.bt: only the app's .btapp code can name the segment's
+        if not into or sect.get(f) in (".c2", ".bt") or f.startswith("_c2bt_"):   # (the label before the segment's
+            # .btapp.c2.rodata: its bytes disassembled as code are no calls)   # (.bt: only the app's .btapp code can name the segment's
             continue                                     # static functions; bt_seg.o is a unit of its own)
         if f in C2_GATES:
             gates.add(f)

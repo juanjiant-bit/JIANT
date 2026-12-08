@@ -1504,6 +1504,57 @@ static void test_punch(void)
     snprintf(what, sizeof what, "PUNCH 100 on DRUM-S's KICK: its body x%.2f, its tail x%.2f", b1 / (b0 + 1e-9), t1 / (t0 + 1e-9));
     check(what, b1 > 1.25 * b0 && t1 < 1.15 * t0 && t1 > 0.85 * t0);
 }
+/* (beta44) EDIT > MORPH: a SAMPLER on a 440 Hz slot, TO a 880 Hz one: MORPH 0 the 440 alone; 100 XFADE the 880 alone;
+ * 50 LAYER both; GRAIN and EXT take it too (the 880 there) */
+static double mo_goe(const double *a, uint32_t n, double f)
+{
+    double s0 = 0, s1 = 0, s2, c = 2 * cos(2 * M_PI * f / FS);
+    uint32_t i;
+    for (i = 0; i < n; i++) { s2 = s1; s1 = s0; s0 = a[i] + c * s1 - s2; }
+    return sqrt(s0 * s0 + s1 * s1 - c * s0 * s1) / n;
+}
+static void mo_run(uint32_t eng, int amt, int bl, double *f1, double *f2)
+{
+    static int32_t o[2 * CTL];
+    static uint8_t d1[32768], d2[32768];
+    static double a[FS / 4u];
+    uint32_t b, i, n = 0;
+    tracks_init(); smp_init();
+    for (i = 0; i < sizeof d1; i++) {
+        d1[i] = ulaw_enc((int32_t)(16000.0 * sin(2 * M_PI * 440.0 * i / FS)));
+        d2[i] = ulaw_enc((int32_t)(16000.0 * sin(2 * M_PI * 880.0 * i / FS)));
+    }
+    smp[15].d = d1; smp[15].fr = sizeof d1; smp[15].sh = 0; smp[15].fmt = SMP_ULAW; smp[15].user = 0; smp[15].root = 69;
+    smp[14].d = d2; smp[14].fr = sizeof d2; smp[14].sh = 0; smp[14].fmt = SMP_ULAW; smp[14].user = 0; smp[14].root = 69;
+    preset(&trk[0], eng, 0);
+    trk[0].p[P_E0] = 15;
+    if (eng == ENGI_SAMPLE) trk[0].p[P_E3] = 2;
+    trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
+    mo_v[0][0] = (int16_t)amt; mo_v[0][1] = 14; mo_v[0][2] = (int16_t)bl; mo_v[0][3] = 0;
+    trk_note_on(&trk[0], 69, 110);
+    for (b = 0; b < FS / 2u / CTL; b++) {
+        input_block(0);
+        mix_block(o, CTL);
+        for (i = 0; i < CTL; i++, n++)
+            if (n >= FS / 4u && n < FS / 2u) a[n - FS / 4u] = (o[2 * i] + o[2 * i + 1]) / 65536.0;
+    }
+    *f1 = mo_goe(a, FS / 4u, 440.0);
+    *f2 = mo_goe(a, FS / 4u, 880.0);
+    memset(mo_v, 0, sizeof mo_v);
+    silence();
+}
+static void test_morph(void)
+{
+    char what[200];
+    double a0, b0, a1, b1, a2, b2, ga, gb;
+    mo_run(ENGI_SAMPLE, 0, 0, &a0, &b0);
+    mo_run(ENGI_SAMPLE, 100, 0, &a1, &b1);
+    mo_run(ENGI_SAMPLE, 50, 1, &a2, &b2);
+    mo_run(ENGI_GRAIN, 100, 0, &ga, &gb);
+    snprintf(what, sizeof what, "MORPH: 0 440 %.4f 880 %.4f; XFADE 100 440 %.4f 880 %.4f; LAYER 50 %.4f %.4f; GRAIN XFADE %.4f %.4f",
+             a0, b0, a1, b1, a2, b2, ga, gb);
+    check(what, a0 > 10 * b0 && b1 > 10 * a1 && a2 > 0.3 * a0 && b2 > 0.2 * a0 && gb > 3 * ga);
+}
 /* (beta36) EDIT > SOUND on DRUM-S: each sound its own LEVEL (KICK at -100 %: silent, the SNARE as it was), SLOT (the
  * KICK's lane playing slot 2: the SNARE's sound) and TUNE (an octave up: the KICK's hit half as long) */
 static double dl_run(uint32_t note, uint32_t ms, double *len)
@@ -1594,6 +1645,7 @@ int main(int argc, char **argv)
     test_env_modes();
     test_duck();
     test_punch();
+    test_morph();
     test_dlane();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));

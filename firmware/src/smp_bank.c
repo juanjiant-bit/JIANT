@@ -219,6 +219,28 @@ static void tm_poll(void)
         break;
     }
 }
+/* (beta44) RESAMPLE's GO (OCT+, ui_input.c rs_go): SRC for BARS into TO (THIS: the track's REC slot), at the REC page's
+ * RATE; the recording as REC's (smp_rec.c: at the next bar while playing) */
+static void rs_poll(void)
+{
+    track_t *t = &trk[song.sel % NTRK];
+    const engine_t *e = ENGINES[eng_idx(t->eng_req)];
+    uint32_t k = rs_v[2] > 0 ? (uint32_t)(rs_v[2] - 1) % SMP_N : ear_target(t) % SMP_N;
+    if (!rs_go)
+        return;
+    rs_go = 0;
+    if (rs_v[3] != 1 || !e->xd) {
+        ui_message("DO: GO, THEN OCT+");
+        return;
+    }
+    if (srec.st != RQ_OFF) {
+        ui_message("REC IS ON: WAIT");
+        return;
+    }
+    smp_rec_arm(k, (uint32_t)clamp(rs_v[0], 0, 9), (uint32_t)clamp(rs_v[1], 0, 5), (uint32_t)ear_x(t, e->xd, EX_RATE),
+                song.sel % NTRK);
+    ui_message(srec.st == RQ_OFF ? "NO ROOM: SAVE OR RESET" : song.playing ? "RESAMPLE AT NEXT BAR" : "RESAMPLING");
+}
 /* the main loop: a recording done, the pages' DO, the extras in their ranges */
 static uint8_t ear_dol[NTRK];                           /* each track's DO as last seen */
 static void smp_poll(void)
@@ -228,6 +250,7 @@ static void smp_poll(void)
         ui_message("REC DONE");
     spec_poll();                                        /* (the shaping's picture: a moment of its slot) */
     tm_poll();
+    rs_poll();
     smp_bank_pick((uint32_t)song.g[G_EBANK]);           /* (SAVE > TOOLS > BANK, or a song's own) */
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];

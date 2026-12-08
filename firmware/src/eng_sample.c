@@ -79,6 +79,7 @@ static void sample_note_on(struct track *t, voice_t *v)
     ev->slot[0] = (uint8_t)slot;
     ev->mode = (uint8_t)mode;
     ear_last_note[ti % NTRK] = v->note;
+    ear_mo_n[ti % NTRK]++;                              /* (beta44: MORPH's TO from its start) */
     if (!s || !s->fr) {
         ev->done = 1;
         return;
@@ -266,7 +267,8 @@ static uint32_t sample_post(struct track *t, int32_t *out, uint32_t n)
     uint32_t k, live = 0;
     for (k = 0; k < NVOICE; k++)
         live |= t->v[k].active;
-    return ear_comb(t, out, n, clamp(t->p[P_E5], 0, 127), live);
+    k = ear_morph(t, out, n, live);                     /* (beta44) MORPH */
+    return ear_comb(t, out, n, clamp(t->p[P_E5], 0, 127), live | k) | k;
 }
 
 static const engine_t ENG_SAMPLE = {

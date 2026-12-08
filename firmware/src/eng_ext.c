@@ -47,6 +47,7 @@ static void ext_note_on(struct track *t, voice_t *v)
         ev->pan = (int16_t)(vi & 1u ? pl : -pl);
     }
     ear_last_note[(uint32_t)(t - trk) % NTRK] = v->note;
+    ear_mo_n[(uint32_t)(t - trk) % NTRK]++;
 }
 
 static void ext_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -128,7 +129,8 @@ static uint32_t ext_post(struct track *t, int32_t *out, uint32_t n)
         }
         live = 1;
     }
-    return ear_comb(t, out, n, clamp(p[P_E4], 0, 127), live) | (uint32_t)thru;
+    k = ear_morph(t, out, n, live);                     /* (beta44) MORPH: the input under another sound */
+    return ear_comb(t, out, n, clamp(p[P_E4], 0, 127), live | k) | (uint32_t)thru | k;
 }
 
 static const engine_t ENG_EXT = {

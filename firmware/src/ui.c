@@ -658,6 +658,10 @@ static int page_visible(uint32_t i)
         return 0;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_PK0)   /* (beta42) PUNCH: DRUM-S's */
         return trk_eng(TSEL) == ENGI_DRUM;
+    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_MO0)   /* (beta44) MORPH: DRUM-S has its own (EDIT 2) */
+        return trk_engp(TSEL)->sampled && trk_eng(TSEL) != ENGI_DRUM;
+    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_RS0)   /* (beta44) RESAMPLE: as TRIM */
+        return trk_engp(TSEL)->page_title[3] && str_eq(trk_engp(TSEL)->page_title[3], "REC");
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_TM0)   /* (beta42) TRIM: the engines that record */
         return trk_engp(TSEL)->page_title[3] && str_eq(trk_engp(TSEL)->page_title[3], "REC");
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_DL0)   /* (beta36) SOUND, SOUND 2: DRUM-S's sounds */
@@ -1574,6 +1578,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         memset(ds_pk[trk_slot(t)], 0, sizeof ds_pk[0]);   /* (beta42) PUNCH off */
         memset(ds_le[trk_slot(t)], 0, sizeof ds_le[0]);   /* (beta36) its sounds as the kit has them */
     }
+    memset(mo_v[trk_slot(t)], 0, sizeof mo_v[0]);      /* (beta44) MORPH off */
     {   /* the sends */
         static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
         const preset_t *pr = &e->presets[pi];

@@ -27,7 +27,11 @@ static void smp_tap(const int32_t *out, uint32_t n)
                                                                  : (out[2u * i] + out[2u * i + 1u]) >> 1;
             if (smp_gm) {                               /* (beta17) GRAIN's own, through its FEEDBACK (smp.c smp_gm_w) */
                 int32_t y = smp_self[0][i] + smp_self[1][i];
-                x = clamp(soft_knee(x + (int32_t)(((int64_t)y * smp_gm_w) >> 12), 20000), -32767, 32767);
+                static int32_t dmp;                     /* (beta44) the loop damped (~4.5 kHz, one pole): SHIMMER's
+                                                         * octaves up each time round die away rather than pile into
+                                                         * hiss */
+                dmp += ((y - dmp) * 15000) >> 15;
+                x = clamp(soft_knee(x + (int32_t)(((int64_t)dmp * smp_gm_w) >> 12), 20000), -32767, 32767);
                 gs += (uint64_t)((int64_t)y * y);
             }
             slive_acc += x;
