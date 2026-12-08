@@ -2046,6 +2046,11 @@ static void sound_dice_of(track_t *t, int quiet)
         ui_message(m);
         return;
     }
+    if (e == ENGI_SAMPLE || e == ENGI_GRAIN || e == ENGI_DRUM) {   /* (beta36) a sound anew, by the part's role */
+        snd_rand(t, snd_role_of(t));
+        if (!quiet) ui_message("SOUND DICED");
+        return;
+    }
     if (ENGINES[e]->npresets)
         apply_preset_to(t, rng() % ENGINES[e]->npresets);
     for (i = 0; i < 8u; i++) {
@@ -2352,6 +2357,13 @@ static void ui_input_frame(void)
     uint32_t oct;
     uint32_t lay, combo = 0, lytap, lkeys, glo, kq = 0;
     int32_t s, sel = 0, ks[4] = {0, 0, 0, 0};
+    {   /* (beta36) EDIT > SOUND: a sound of the kit played, stopped, is the one KNOB 1 picks */
+        uint32_t h = ds_hit[song.sel % NTRK];
+        if (h) {
+            ds_hit[song.sel % NTRK] = 0;
+            if (!song.playing && dl_lane != (int16_t)(h - 1u)) { dl_lane = (int16_t)(h - 1u); ui.force = 1; }
+        }
+    }
     sc_beat();                                          /* (V10.6j) SCENE's DRUM: a key's beat into the kit */
     mom_poll();                                         /* (0.9.9-seq2e) MOMENTARY's glide back, its header tag */
     for (k = 0; k < NTRK; k++)                          /* a retired engine's sound any other way (core.h): ANALOG */

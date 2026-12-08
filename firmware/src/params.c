@@ -595,6 +595,17 @@ static int32_t semi_snap(int32_t v)
 #define ID_GE0 0xB4u                                    /* (past OTT's ids, under DRONE CLAY's) */
 #define GE_MAX 19
 _Static_assert(P_COUNT < ID_GE0 && ID_GE0 + 4u <= 0xC0u, "GLOBAL ENV's ids past the parameters");
+/* (beta36) EDIT > SOUND, SOUND 2 on DRUM-S: KNOB 1 the kit's sound (dl_lane), the others its own TUNE DECAY LEVEL, PAN
+ * TONE SLOT (eng_drums.c ds_le) */
+#define ID_DL0 0xB8u
+_Static_assert(ID_GE0 + 4u <= ID_DL0 && ID_DL0 + 7u <= 0xC0u, "the sounds' ids between GLOBAL ENV's and GEN's");
+static int16_t dl_lane;                                 /* the sound KNOB 1 picked (0 KICK .. 7 PERC) */
+static const char *const N_DL_LANE[] = {"KICK", "SNARE", "CLAP", "CHAT", "OHAT", "TOM", "RIM", "PERC", 0};
+static const param_desc_t DL_DESC[7] = {
+    {"SOUND", F_ENUM, 0, 7, 0, N_DL_LANE}, {"TUNE", F_SEMI, -24, 24, 0, 0}, {"DECAY", F_BIPCT, -64, 63, 0, 0},
+    {"LEVEL", F_BIPCT, -64, 63, 0, 0}, {"PAN", F_BIPCT, -64, 63, 0, 0}, {"TONE", F_BIPCT, -64, 63, 0, 0},
+    {"SLOT", F_ENUM, 0, 16, 0, N_DS_TO},
+};
 #define ID_EQ0 0xE0u
 static const param_desc_t EQ_DESC[8] __attribute__((section(".rodata.tape"))) = {   /* (V10.8.89: GLOBAL ENVELOPE's after
                                                          * the EQ's, ENV's names and icons; flash: one table, one store) */
@@ -938,8 +949,9 @@ static const page_t PAGES[] = {
     {"FILTER", FAM_EDIT, SC_TRACK, GR_NONE, {P_FTYPE, P_E4, P_E5, P_SIMG}},   /* (V10.7.64, the owner: IMAGE up front, DRV off the panel) */   /* (JIANT 0.5) ANALOG: TYPE CUT RES DRV */
     {"FILTER", FAM_EDIT, SC_TRACK, GR_NONE, {P_FTYPE, P_FCUT, P_FRES, P_SIMG}},   /* (V10.7.64: IMAGE; the DIST SENDS's only) */   /* .. every other engine's (on the part;
                                                          * DRV: the part's DIST, after it) */
-    {"SOUND", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* DRUM: a sound of the kit (ui_dx.c) */
-    {"SOUND 2", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},
+    {"SOUND", FAM_EDIT, SC_TRACK, GR_NONE, {ID_DL0, ID_DL0 + 1u, ID_DL0 + 2u, ID_DL0 + 3u}},   /* (beta36) DRUM-S: a sound of
+                                                         * the kit (KNOB 1), its TUNE DECAY LEVEL */
+    {"SOUND 2", FAM_EDIT, SC_TRACK, GR_NONE, {ID_DL0, ID_DL0 + 4u, ID_DL0 + 5u, ID_DL0 + 6u}},   /* .. its PAN TONE SLOT */
     {"SOUND 3", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (JIANT 0.4) MODE, the pitch modulation, DRIVE */
     {"SOUND 4", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (JIANT 0.6.54) LAYER, FEEDBK, SEND */
     {"" /* LEVELS */, FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, P_LN3}},   /* DRUM only: the sounds' levels (was LANES) */
@@ -1191,6 +1203,10 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return sc_desc(id - ID_SC0, valp);
     if (id >= ID_GN0 && id < ID_GN0 + 4u)            /* (JIANT EAR) GEN's */
         return gn_desc(id - ID_GN0, valp);
+    if (id - ID_DL0 < 7u) {                           /* (beta36) DRUM-S: the sound picked, its values */
+        *valp = id == ID_DL0 ? &dl_lane : &ds_le[song.sel % NTRK][dl_lane & 7][id - ID_DL0 - 1u];
+        return &DL_DESC[id - ID_DL0];
+    }
     if (id - ID_OT0 < OT_N) {                         /* (V10.8.71) FX > OTT's */
         *valp = &ott_v[song.sel % NTRK][id - ID_OT0];
         return &OTT_DESC[id - ID_OT0];

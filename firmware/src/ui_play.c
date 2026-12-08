@@ -14,9 +14,9 @@
 
 #define PL_TOP_H 48u
 #define PL_MID_Y 48u
-#define PL_MID_H 128u
-#define PL_BOT_Y 176u
-#define PL_BOT_H 64u
+#define PL_MID_H 120u
+#define PL_BOT_Y 168u
+#define PL_BOT_H 72u
 #define PL_HOME_Y 26u                                   /* HOME's balls: from here (no tabs) */
 
 /* ---------------------------------------------------------------- shapes --- */
@@ -174,6 +174,21 @@ static uint16_t pl_ink(uint16_t bg)
 }
 #define PL_Q(v) ((int32_t)(v) * 16)
 #define PL_CAPY(F, cy) ((cy) - AF_##F##_CAP_H / 2 - AF_##F##_CAP_Y)   /* the line top that centres F's capitals on cy */
+/* (beta36, the owner: "agrandar bastante mas las palabras, los nombres, los knobs") the largest face s fits in w px:
+ * L (its capitals 15 px: a sparse face, every glyph of s in it), else M, else S */
+static __attribute__((noinline)) const aafont_t *pl_face(const char *s, int32_t w)
+{
+    const char *p;
+    for (p = s; *p && glyph_at(&AF_L, (uint8_t)*p) >= 0; p++) {}
+    if (!*p && text_w(&AF_L, s) <= w) return &AF_L;
+    return text_w(&AF_M, s) <= w ? &AF_M : &AF_S;
+}
+/* s in face f (L, M or S), its capitals centred on (cx, cy) */
+static __attribute__((noinline)) void pl_text_f(int32_t cx, int32_t cy, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg)
+{
+    int32_t y = f == &AF_L ? PL_CAPY(L, cy) : f == &AF_M ? PL_CAPY(M, cy) : PL_CAPY(S, cy);
+    cv_text_on(cx + ink_in(f, s, 0), y, f, s, fg, bg);
+}
 static void pl_text_c(int32_t cx, int32_t cy, const aafont_t *f, int big, const char *s, uint16_t fg, uint16_t bg)
 {
     int32_t y = big ? PL_CAPY(M, cy) : PL_CAPY(S, cy);
@@ -186,7 +201,8 @@ static struct { char l[12], v[16]; int16_t r; uint8_t hot; const char *h; } pl_c
 static uint8_t pl_rec;                                  /* draw_column records (the bands draw) */
 /* the mock-up's words for the cards' short labels (pairs: short, shown) */
 static const char PL_WORD[] = "DLY\0DELAY\0REV\0SPACE\0"
-                              "DENSITY\0DENS\0REVERB\0SPACE\0";
+                              "DENSITY\0DENS\0REVERB\0SPACE\0"
+                              "LENGTH\0LEN\0CHORUS\0CHOR\0FEEDBK\0FDBK\0";   /* (beta36: short enough for the large face) */
 /* (beta29, the owner: "it is not clear what each parameter does") a line for each name, shown while its knob turns
  * (play_top: where the tabs are): pairs of the name and what it does, in Spanish capitals */
 static const char PL_HELP[] =
@@ -232,7 +248,14 @@ static void pl_record(uint32_t c, const char *label, const char *val, const char
     (void)unit;                                         /* (the mock-up's balls: the value alone) */
     if (c >= 4u) return;
     pl_card[c].h = 0;
-    for (n = 0; PL_HELP[n]; n += str_len(PL_HELP + n) + 1u, n += str_len(PL_HELP + n) + 1u)
+    if (cur_page()->id[0] == ID_DL0) {                  /* (beta36) SOUND: the words for one sound of the kit */
+        static const char DL_HELP[] = "SOUND\0QUE GOLPE EDITAS (O TOCALO)\0" "TUNE\0AFINACION DE ESTE GOLPE\0"
+            "DECAY\0MAS CORTO / MAS LARGO ESTE GOLPE\0" "LEVEL\0VOLUMEN DE ESTE GOLPE\0" "PAN\0ESTE GOLPE A IZQ / DER\0"
+            "TONE\0MAS OSCURO / BRILLANTE ESTE GOLPE\0" "SLOT\0OTRO SAMPLE PARA ESTE GOLPE\0";
+        for (n = 0; DL_HELP[n]; n += str_len(DL_HELP + n) + 1u, n += str_len(DL_HELP + n) + 1u)
+            if (str_eq(DL_HELP + n, label)) { pl_card[c].h = DL_HELP + n + str_len(DL_HELP + n) + 1u; break; }
+    }
+    for (n = 0; !pl_card[c].h && PL_HELP[n]; n += str_len(PL_HELP + n) + 1u, n += str_len(PL_HELP + n) + 1u)
         if (str_eq(PL_HELP + n, label)) { pl_card[c].h = PL_HELP + n + str_len(PL_HELP + n) + 1u; break; }
     str_cpy(pl_card[c].l, label, sizeof pl_card[c].l);
     for (; *w; w += str_len(w) + 1u, w += str_len(w) + 1u)
@@ -257,8 +280,8 @@ static uint16_t pl_ball(uint32_t c)                     /* knob c's ball: the ro
     if (pl_card[c & 3u].hot) bc = bc == RM_BLACK || T_BG == RM_BLACK ? T_ACCENT : RM_BLACK;
     return bc == T_BG ? ux_mix(T_BG, T_TEXT, 20) : bc;
 }
-/* the four balls: centres 30 + 60 c (the knobs under them), r 20; the satellite 135 .. 405 degrees, 25 out, the name
- * under (the mock-up: values of four letters or more in the small face) */
+/* the four balls: centres 30 + 60 c (the knobs under them), r 23 (beta36: was 20); the satellite 135 .. 405 degrees, 28
+ * out, the name under; value and name each in the largest face that fits (pl_face) */
 static void play_bot(void)
 {
     static uint32_t drawn;
@@ -268,33 +291,33 @@ static void play_bot(void)
     cv_begin(240, PL_BOT_H, T_BG);
     for (c = 0; c < 4u; c++) {
         const char *l = pl_card[c].l, *v = pl_card[c].v;
-        int32_t cx = 30 + 60 * (int32_t)c, cy = 26;
+        int32_t cx = 30 + 60 * (int32_t)c, cy = 27;
         uint16_t bc = pl_ball(c), vc = pl_ink(bc);
-        const aafont_t *f = str_len(v) > 3u ? &AF_S : &AF_M;
+        const aafont_t *f;
         char b[16];
         if (!l[0] && !v[0]) continue;
         if (!v[0]) {                                   /* an action (LOAD, SAVE): a ring, OCT+ does it */
-            pl_ring(PL_Q(cx) + 8, PL_Q(cy) + 8, PL_Q(18), PL_Q(4), bc, 256);
-            pl_disc(PL_Q(cx) + 8, PL_Q(cy) + 8, PL_Q(5), bc, 256, 0);
+            pl_ring(PL_Q(cx) + 8, PL_Q(cy) + 8, PL_Q(21), PL_Q(4), bc, 256);
+            pl_disc(PL_Q(cx) + 8, PL_Q(cy) + 8, PL_Q(6), bc, 256, 0);
         } else {
             if (pl_card[c].hot)                         /* (the one being turned: a second ink under it, out of register) */
-                pl_disc(PL_Q(cx) + 8 + 64, PL_Q(cy) + 8 + 48, PL_Q(20), room_k[c & 3u] == bc ? RM_PINK : room_k[c & 3u], 256, 3);
-            pl_disc(PL_Q(cx) + 8, PL_Q(cy) + 8, PL_Q(20), bc, 256, 0);   /* (plain over it: black on a dark room too) */
+                pl_disc(PL_Q(cx) + 8 + 64, PL_Q(cy) + 8 + 48, PL_Q(23), room_k[c & 3u] == bc ? RM_PINK : room_k[c & 3u], 256, 3);
+            pl_disc(PL_Q(cx) + 8, PL_Q(cy) + 8, PL_Q(23), bc, 256, 0);   /* (plain over it: black on a dark room too) */
         }
         if (pl_card[c].r >= 0) {                       /* the satellite: where the value stands */
             uint32_t ang = (uint32_t)(0x6000 + (int32_t)pl_card[c].r * 0xC000 / 1000) & 0xFFFFu;   /* 135 + 270 r degrees */
-            int32_t sx = PL_Q(cx) + 8 + (og_cos(ang) * 25 * 16 >> 15), sy = PL_Q(cy) + 8 + (og_sin(ang) * 25 * 16 >> 15);
+            int32_t sx = PL_Q(cx) + 8 + (og_cos(ang) * 28 * 16 >> 15), sy = PL_Q(cy) + 8 + (og_sin(ang) * 28 * 16 >> 15);
             pl_disc(sx, sy, 72, T_TEXT, 256, 0);
         }
         if (v[0]) {
-            if (text_w(f, v) > 36) f = &AF_S;
-            text_fit(b, sizeof b, v, f, 38);
-            pl_text_c(cx, cy, f, f == &AF_M, b, vc, bc);
+            f = pl_face(v, 40);
+            text_fit(b, sizeof b, v, f, 42);
+            pl_text_f(cx, cy, f, b, vc, bc);
         }
-        f = text_w(&AF_M, l) <= 54 ? &AF_M : &AF_S;    /* (beta27, the owner: "the names much bigger") the name in the
-                                                         * medium face where it fits, the small one past that */
-        text_fit(b, sizeof b, l, f, 58);
-        pl_text_c(cx, 57, f, f == &AF_M, b, pl_card[c].hot ? T_TEXT : ux_mix(T_BG, T_TEXT, 85), T_BG);
+        f = pl_face(l, 64);                             /* (beta27, the owner: "the names much bigger"; beta36: larger
+                                                         * still, L where it fits) */
+        text_fit(b, sizeof b, l, f, 64);
+        pl_text_f(cx, 62, f, b, pl_card[c].hot ? T_TEXT : ux_mix(T_BG, T_TEXT, 85), T_BG);
     }
     cv_blit(0, PL_BOT_Y);
 }
@@ -384,8 +407,10 @@ static void play_top(void)
     {   /* the room in heavy letters, its sound lighter after it */
         char b[24];
         int32_t e;
-        text_fit(b, sizeof b, ttl, &AF_M, x - 40);
-        e = cv_text_on(32, PL_CAPY(M, 15), &AF_M, b, T_TEXT, T_BG);
+        const aafont_t *tf = pl_face(ttl, x - 40 - 60) == &AF_L ? &AF_L : &AF_M;   /* (beta36: the room's name in L, room
+                                                         * left for the sound's) */
+        text_fit(b, sizeof b, ttl, tf, x - 40);
+        e = cv_text_on(32, tf == &AF_L ? PL_CAPY(L, 15) : PL_CAPY(M, 15), tf, b, T_TEXT, T_BG);
         if (sub[0] && x - (e + 6) > 20) {               /* (beta29, the owner: the engine's and the sound's names bigger:
                                                          * the medium face where they fit) */
             const aafont_t *f = text_w(&AF_M, sub) <= x - (e + 8) - 4 ? &AF_M : &AF_S;
@@ -396,20 +421,27 @@ static void play_top(void)
     }
     if (help) {                                         /* (beta29) the line instead of the tabs, in a pill */
         char b[44];
-        pl_pill(4, 30, 232, 18, pc, T_BG);
-        text_fit(b, sizeof b, help, &AF_S, 222);
-        pl_text_c(120, 39, &AF_S, 0, b, T_BG, pc);
+        const aafont_t *hf = text_w(&AF_M, help) <= 224 ? &AF_M : &AF_S;   /* (beta36: the medium face where it fits) */
+        pl_pill(2, 29, 236, 19, pc, T_BG);
+        text_fit(b, sizeof b, help, hf, 226);
+        pl_text_f(120, 39, hf, b, T_BG, pc);
     } else if (n) {   /* the tabs: words, the open one in a pill */
+        const aafont_t *tf = &AF_M;                     /* (beta36) the medium face when every tab's name fits in it */
         if (n > 5u) { first = lv < 2u ? 0u : lv + 3u > n ? n - 5u : lv - 2u; n = 5u; }
+        for (k = 0; k < n; k++) {
+            const char *s = nm[first + k];
+            if (tab[first + k] && text_w(&AF_S, s) > 232 / (int32_t)n - 10) s = tab[first + k];
+            if (text_w(&AF_M, s) > 232 / (int32_t)n - 10) tf = &AF_S;
+        }
         for (k = 0; k < n; k++) {
             int32_t w = 232 / (int32_t)n, cx = 4 + w * (int32_t)k + w / 2;
             const char *s = nm[first + k];
             char b[16];
             int on = first + k == lv;
             if (tab[first + k] && text_w(&AF_S, s) > w - 10) s = tab[first + k];
-            if (on) pl_pill(cx - w / 2 + 3, 30, w - 6, 18, pc, T_BG);
-            text_fit(b, sizeof b, s, &AF_S, w - 8);
-            pl_text_c(cx, 39, &AF_S, 0, b, on ? T_BG : ux_mix(T_BG, T_TEXT, room_light() ? 80 : 55), on ? pc : T_BG);
+            if (on) pl_pill(cx - w / 2 + 3, 29, w - 6, 19, pc, T_BG);
+            text_fit(b, sizeof b, s, tf, w - 8);
+            pl_text_f(cx, 39, tf, b, on ? T_BG : ux_mix(T_BG, T_TEXT, room_light() ? 80 : 55), on ? pc : T_BG);
         }
     }
     cv_blit(0, 0);
@@ -420,7 +452,7 @@ static uint32_t pl_mid_sig;
 static uint32_t pl_mid_kind;
 enum { PM_NONE, PM_HOME, PM_SAMPLE, PM_GRAIN, PM_ENV, PM_LFO, PM_FX, PM_STEP, PM_MIX, PM_ROWS, PM_TEMPO, PM_LIB, PM_PARTS,
        PM_USER, PM_PRESETS, PM_SCALE, PM_HARM, PM_SCENE, PM_RING, PM_NOTE, PM_MSEQ, PM_GEN, PM_KIT, PM_REC,
-       PM_ECHO, PM_SPACE, PM_DIST, PM_CHOR, PM_MST, PM_EQ, PM_TAPE, PM_SCULPT, PM_MORPH };
+       PM_ECHO, PM_SPACE, PM_DIST, PM_CHOR, PM_MST, PM_EQ, PM_TAPE, PM_SCULPT, PM_MORPH, PM_DSND };
 static uint32_t pl_kind(void)
 {
     const page_t *pg = cur_page();
@@ -431,6 +463,8 @@ static uint32_t pl_kind(void)
         if (e == &ENG_GRAIN) return PM_GRAIN;
         if (e == &ENG_DRUM) return PM_KIT;              /* (beta18) */
     }
+    if (pg->fam == FAM_EDIT && pg->id[0] == ID_DL0)
+        return PM_DSND;                                 /* (beta36) */
     if (pg->fam == FAM_EDIT && str_eq(pg->title, "EDIT 2") && trk_engp(TSEL) == &ENG_DRUM)
         return PM_MORPH;                                /* (beta30) */
     if (pg->fam == FAM_EDIT && str_eq(pg->title, "EDIT 4") && trk_engp(TSEL)->page_title[3] && str_eq(trk_engp(TSEL)->page_title[3], "REC"))
@@ -823,7 +857,7 @@ static int32_t pl_ease(int32_t a, int32_t b, int32_t x, int32_t x0, int32_t x1)
  * release a falling wedge; a ball at the peak, at the decay's end and at the release's start (the one turned black) */
 static void pm_env(void)
 {
-    int32_t base = 122, top = 16, x1 = 14 + 36 + pl_r(0) * 60 / 1000, x2 = x1 + 30 + pl_r(1) * 40 / 1000,
+    int32_t base = 114, top = 14, x1 = 14 + 36 + pl_r(0) * 60 / 1000, x2 = x1 + 30 + pl_r(1) * 40 / 1000,
             ys = base - pl_r(2) * (base - top) / 1000, x3 = 228 - (40 + pl_r(3) * 150 / 1000);
     int16_t q[10];
     if (x3 < x2 + 6) x3 = x2 + 6;
@@ -932,9 +966,9 @@ static void pm_step(void)
         }
         if (s->probability && s->probability < 100u) pl_disc(PL_Q(x + 8), PL_Q(y - 9), PL_Q(5), RM_COBALT, 256, 0);
     }
-    cv_text_on(24, PL_CAPY(S, 121), &AF_S, "ACENTO", pl_faint(60), T_BG);
-    pl_disc(PL_Q(76), PL_Q(121), PL_Q(4), RM_COBALT, 256, 0);
-    cv_text_on(84, PL_CAPY(S, 121), &AF_S, "PROBABILIDAD", pl_faint(60), T_BG);
+    cv_text_on(24, PL_CAPY(S, 113), &AF_S, "ACENTO", pl_faint(60), T_BG);
+    pl_disc(PL_Q(76), PL_Q(113), PL_Q(4), RM_COBALT, 256, 0);
+    cv_text_on(84, PL_CAPY(S, 113), &AF_S, "PROBABILIDAD", pl_faint(60), T_BG);
 }
 /* GLO MIX: six slanted bars, one a track, overprinted where they lean on each other, as tall as its level; a ball with
  * its number at the top (the one chosen black) */
@@ -942,9 +976,9 @@ static void pm_mix(void)
 {
     uint32_t k, sel = song.sel % NTRK;
     for (k = 0; k < NTRK; k++) {
-        int32_t x = 22 + (int32_t)k * 36, l = (int32_t)trk_level(k), y = 112 - l * 90 / 127;
+        int32_t x = 22 + (int32_t)k * 36, l = (int32_t)trk_level(k), y = 108 - l * 88 / 127;
         int16_t q[8];
-        q[0] = (int16_t)PL_Q(x - 12); q[1] = (int16_t)PL_Q(122); q[2] = (int16_t)PL_Q(x + 16); q[3] = (int16_t)PL_Q(122);
+        q[0] = (int16_t)PL_Q(x - 12); q[1] = (int16_t)PL_Q(116); q[2] = (int16_t)PL_Q(x + 16); q[3] = (int16_t)PL_Q(116);
         q[4] = (int16_t)PL_Q(x + 30); q[5] = (int16_t)PL_Q(y); q[6] = (int16_t)PL_Q(x + 2); q[7] = (int16_t)PL_Q(y);
         pl_poly(q, 4, trk[k].p[P_MUTE] ? pl_faint(22) : TRK_COL[k], 256);
     }
@@ -1283,7 +1317,7 @@ static void pm_note(void)
     if (hi - lo < 12) { lo -= (12 - (hi - lo)) / 2; hi = lo + 12; }
     if (hi - lo > 36) hi = lo + 36;
     rows = hi - lo + 1;
-    rh = (110 - gy) / rows;
+    rh = (101 - gy) / rows;                             /* (beta36: the picture 120 tall) */
     rh = rh < 2 ? 2 : rh;
     r = rh * 8 + 6;                                     /* (a capsule's half height, Q4: the row's and a little over) */
     r = r > PL_Q(5) ? PL_Q(5) : r;
@@ -1342,10 +1376,10 @@ static void pm_note(void)
         if (base + i == ui.cursor) {
             char d[4];
             fmt_int(d, (int32_t)(base + i) + 1);
-            pl_disc(PL_Q(x), PL_Q(119), PL_Q(8), RM_RED, 256, 0);
-            pl_text_c(x, 119, &AF_S, 0, d, RM_CREAM, RM_RED);
+            pl_disc(PL_Q(x), PL_Q(111), PL_Q(8), RM_RED, 256, 0);
+            pl_text_c(x, 111, &AF_S, 0, d, RM_CREAM, RM_RED);
         } else
-            pl_disc(PL_Q(x), PL_Q(119), i % 4u ? 20 : 36, base + i >= len ? pl_faint(25) : i % 4u ? pl_faint(50) : T_TEXT, 256, 0);
+            pl_disc(PL_Q(x), PL_Q(111), i % 4u ? 20 : 36, base + i >= len ? pl_faint(25) : i % 4u ? pl_faint(50) : T_TEXT, 256, 0);
     }
     {   /* above: the cursor's step in words; the page, when the pattern is longer than one */
         const step_t *s = &t->step[ui.cursor % NSTEP];
@@ -1384,12 +1418,12 @@ static void pm_mseq(void)
                                                          * print of it, the accent's, out of register */
         for (x = 8; x < 232; x++) {
             int32_t u = (x - 8) * 16, j = u / 224, f = u % 224, a = t->p[P_MS0 + j], b = t->p[P_MS0 + (j < 15 ? j + 1 : j)];
-            int32_t h = (f < 150 ? a : pl_ease(a, b, f, 150, 224)) * 88 / 127 + 4, y0 = 112 - h - (int32_t)k * 6;
+            int32_t h = (f < 150 ? a : pl_ease(a, b, f, 150, 224)) * 84 / 127 + 4, y0 = 106 - h - (int32_t)k * 6;
             uint16_t c = k ? T_ACCENT : (uint32_t)j >= len ? pl_faint(30) : T_THEME;
-            for (y = y0; y < 116 - (int32_t)k * 6; y++) og_plot(x + (int32_t)k * 5, y, pl_op(x + (int32_t)k * 5, y, c), 256);
+            for (y = y0; y < 110 - (int32_t)k * 6; y++) og_plot(x + (int32_t)k * 5, y, pl_op(x + (int32_t)k * 5, y, c), 256);
         }
     for (i = 0; i < 16u; i++)                           /* the base line, a tick a step; the step edited a ball */
-        pl_disc(PL_Q(8 + 14 * (int32_t)i + 7), PL_Q(120), PL_Q(i == ms_ui_step ? 5 : 2), i == ms_ui_step ? RM_BLACK : pl_faint(45), 256, 0);
+        pl_disc(PL_Q(8 + 14 * (int32_t)i + 7), PL_Q(114), PL_Q(i == ms_ui_step ? 5 : 2), i == ms_ui_step ? RM_BLACK : pl_faint(45), 256, 0);
 }
 
 /* (beta18) DRUM-S EDIT 1 (KIT): the eight lanes as balls in two rows, each of its ink; a hit swells it and throws its
@@ -1417,6 +1451,30 @@ static void pm_kit(void)
         pl_text_c(x, y, &AF_S, 0, d, pl_ink(u), u);
     }
     (void)t;
+}
+/* (beta36) EDIT > SOUND, SOUND 2: the kit's eight sounds, two rows of four, each its name under it; the one KNOB 1 picked
+ * large and ringed, each as large as its LEVEL, moved by its PAN, a dot on the ones edited; a hit swells its ball */
+static void pm_dsnd(void)
+{
+    uint32_t ti = song.sel % NTRK, k, j, sel = (uint32_t)dl_lane & 7u;
+    for (k = 0; k < 8u; k++) {
+        const int16_t *le = ds_le[ti][k];
+        int32_t x = 36 + (int32_t)(k & 3u) * 56 + le[DL_PAN] / 6, y = k < 4u ? 30 : 86;
+        int32_t r = PL_Q(k == sel ? 17 : 12) * (96 + le[DL_LVL]) / 96, ed = 0;
+        uint16_t c = k == sel ? pl_ball(0) : pl_conf(k);
+        for (j = 0; j < DL_N; j++) ed |= le[j];
+        if (pl_alive(pl_lh[k])) {
+            uint32_t u = (anim_at - pl_lh[k]) * 256u / PL_LIFE;
+            r += (int32_t)((256u - u) * (256u - u) / 256u) * PL_Q(7) / 256;
+        }
+        if (k == sel)
+            pl_disc(PL_Q(x), PL_Q(y), r + PL_Q(4), T_TEXT, 256, 0);
+        pl_disc(PL_Q(x), PL_Q(y), r < PL_Q(4) ? PL_Q(4) : r, c == T_BG ? T_TEXT : c, 256, k == sel ? 0 : 3);
+        if (ed)
+            pl_disc(PL_Q(x + 13), PL_Q(y - 13), PL_Q(4), T_ACCENT, 256, 0);
+        cv_text_on(36 + (int32_t)(k & 3u) * 56 + ink_in(&AF_S, N_DL_LANE[k], 0), PL_CAPY(S, y + 26), &AF_S, N_DL_LANE[k],
+                   k == sel ? T_TEXT : pl_faint(70), T_BG);
+    }
 }
 /* (beta30, the owner: "en morph no se puede seleccionar a que morphea o por lo menos no esta claro y a la vista") DRUM-S's
  * MORPH page: the lane last played, A (the kit's slot) on top and B (where TO sends it: the other kit's lane, or a
@@ -1754,6 +1812,10 @@ static uint32_t pm_sig(uint32_t kind)
         break;
     case PM_GRAIN: h += (uint32_t)t->p[P_E4] * 7u + (uint32_t)t->p[P_E2] * 131u + (uint32_t)t->p[P_E3] * 1031u + (trk_any_voice(t) ? anim_tk / 2u : 0u); break;
     case PM_SAMPLE: case PM_KIT: break;
+    case PM_DSND:
+        for (k = 0; k < DV_NLANE * DL_N; k++) h = h * 31u + (uint32_t)ds_le[song.sel % NTRK][k / DL_N][k % DL_N];
+        h += (uint32_t)dl_lane * 977u;
+        break;
     case PM_MORPH: h += (uint32_t)t->p[P_E4] * 7u + (uint32_t)t->p[P_E6] * 131u + (uint32_t)t->p[P_E0] * 1031u + ear_last_note[(uint32_t)(t - trk) % NTRK] * 3u; break;
     case PM_REC: h += srec.st * 7u + srec.slot * 131u + (srec.st == RQ_REC || srec.st == RQ_WAIT ? anim_tk / 4u : 0u); break;
     case PM_LFO: h += (t->lfo_ph >> 25) + (uint32_t)t->p[P_LD_PIT] + (uint32_t)t->p[P_LD_FLT] * 3u + (uint32_t)t->p[P_LD_SHP] * 5u + (uint32_t)t->p[P_LD_AMP] * 7u; break;
@@ -1844,6 +1906,7 @@ static int play_mid(void)
     case PM_TAPE: pm_tape(); break;
     case PM_SCULPT: pm_sculpt(); break;
     case PM_MORPH: pm_morph(); break;
+    case PM_DSND: pm_dsnd(); break;
     default: break;
     }
     cv_blit(0, kind == PM_HOME ? PL_HOME_Y : PL_MID_Y);
