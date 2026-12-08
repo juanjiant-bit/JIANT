@@ -613,17 +613,17 @@ EXPORT uint32_t web_gen_state_len(void) { return 0; }
 EXPORT uint32_t web_gen_resound(uint32_t seed) { (void)seed; return 1; }
 EXPORT uint32_t web_gen_resound_seed(void) { return 0xFFFFFFFFu; }
 EXPORT uint32_t web_gen_resound_undo(void) { return 1; }
-/* (v1.4.2) ALIEN WRITE from the page: part tr (an ALIEN part) written into the other tracks, scope 0 SONG (sections A..D,
- * rows, a draft) or 1 LOOP (the section now, the free tracks); its roles 3..5 (0: 5), INTO ALL. 0 written; 1 refused (no
- * ALIEN part there, no station or capture, no free track, the segments missing; the message says it) */
+/* (v1.4.2) ALIEN WRITE from the page (v1.6.0: the radio B's station at the part's DIAL written into the other tracks:
+ * sections A..D and rows, section A the music, not played; scope and roles kept for the pages of before, the style's
+ * own). 0 written; 1 refused (no ALIEN part there, the segments missing) */
 EXPORT uint32_t web_alien_write(uint32_t tr, uint32_t scope, uint32_t roles)
 {
+    uint32_t d;
+    (void)scope; (void)roles;
     if (tr >= NTRK || trk[tr].eng_req != ENGI_ALIEN || !bt_hw_seg()) return 1;
-    aw.tr = (uint8_t)tr; aw.scope = (uint8_t)(scope ? AW_LOOP : AW_SONG);
-    aw.roles = (uint8_t)(roles >= 3u && roles <= 5u ? roles : 5u); aw.into = 1;
-    if (song.playing || chain_busy()) { fm1_irq_off(); seq_stop(); transport_req = 0; fm1_irq_on(); song_poll(); }
-    math_poll(); math_poll();                           /* (the station tuned now, as the main loop would: aw_src needs it) */
-    return (uint32_t)aw_write();
+    math_poll();
+    d = (uint32_t)(trk[tr].p[P_E0] + 128) & 255u;
+    return al_write_now(tr, d / AL_NST, d % AL_NST);
 }
 #if FELUCCA_VIS
 /* (visgen) JIANT Studio's VIS: VIS_SONG's fields, VIS_TICK's, playing (docs/VISGEN.md; ui_vis.c vis_state); without
@@ -704,7 +704,9 @@ EXPORT void web_test_alien(void)
     ui.force = 1;
 }
 EXPORT uint32_t web_al_caps(uint32_t tr) { return al_caps_mask(tr % NTRK); }
-EXPORT int32_t web_al_radio(uint32_t tr) { return trk[tr % NTRK].p[P_ARATE]; }   /* (v1.4.2) RADIO ON 1 / OFF 0 */
+EXPORT int32_t web_al_radio(uint32_t tr) { return al.on && al.tr == tr % NTRK; }   /* (v1.4.2) RADIO ON 1 / OFF 0 (v1.6.0: a station
+                                                         * written and playing, its project kept for RADIO OFF) */
+EXPORT int32_t web_al_station(void) { return al.on ? (int32_t)(al.sty * AL_NST + al.seed) : -1; }   /* (v1.6.0) the station */
 EXPORT int32_t web_octave(void) { return song.octave; }
 EXPORT uint32_t web_as_sig(void) { return autosave_sig(); }   /* (v141) what the autosave watches */
 EXPORT void web_ui_busy(uint32_t ms) { web_ui_stall = ms; }   /* (v141) the main loop held ms (as a long frame on the FM-1) */

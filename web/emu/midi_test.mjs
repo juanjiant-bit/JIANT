@@ -70,7 +70,9 @@ check("every event on its track's channel (1..6), inside the render, in time ord
      glitch, alien_write.c glane_rat x2: the same note again half its step after one on a step). Was: half of them on the
      eighths and the first track in 3/4 of the bars (GEN's kick); ALIEN's rows mute the roles the radio's arrangement has
      out (al_layers: the intro's chords alone, the drop's chords out by DENSITY), so: some part in every bar */
-  const first = ons[0].t, g = beat / 4, tol = 128, kind = { eighth: 0, odd: 0, ratchet: 0, off: 0 }, swung = new Map(), onStep = new Set();
+  /* (v1.6.0) the radio B's parts' note-ons a 64th of a step apart, up to 5 (alien_comp.c rb_spread: the CPU's block),
+     and its HUMAN: within an I2S half and 6 / 64 of a step */
+  const first = ons[0].t, g = beat / 4, tol = 128 + Math.round(g * 6 / 64), kind = { eighth: 0, odd: 0, ratchet: 0, off: 0 }, swung = new Map(), onStep = new Set();
   const offs8 = (e) => { const x = e.t - first, k = Math.round(x / (2 * g)); return { k, d: x - k * 2 * g }; };
   for (const e of ons) {
     const { d } = offs8(e), x = e.t - first - Math.floor((e.t - first + tol) / (2 * g)) * 2 * g;
