@@ -1,0 +1,134 @@
+--- a/firmware/src/arp_core.c	2026-12-08 02:42:28.979263800 +0000
++++ b/firmware/src/arp_core.c	2026-12-08 02:42:28.992696808 +0000
+@@ -32,11 +32,24 @@
+ ARPC_API void arpc_start(arpc_st_t *s, const arpc_par_t *p, uint8_t seed) { uint32_t n = ac_steps(p); s->w = ARPC_START | AC_PACK(ac_mod(n - ac_mod(p->rot, n), n), 0, 0, seed ? seed : 0x5Au, 0); s->mv = 128; }
+ static uint32_t ac_cyc(uint32_t m, uint32_t len, uint32_t n)
+ {
+-    if (m == ARPC_UPDN || m == ARPC_DNUP) return len > 1u ? 2u * len - 2u : 1u;
++    if (m == ARPC_UPDN || m == ARPC_DNUP || m == ARPC_MIRROR) return len > 1u ? 2u * len - 2u : 1u;
+     if (m == ARPC_PINKY || m == ARPC_THUMB) return len > 1u ? 2u * len - 2u : 1u;
+     if (m == ARPC_HARM || m == ARPC_INV) return n;
++    if (m == ARPC_TRIAD) return 3u * len;
++    if (m == ARPC_CHAOS) return 128u;                  /* (its cursor the map's value, 1 .. 127) */
+     return len;
+ }
++/* (V10.8.99) SKIP's and SHUFFL's stride: the first of 2 3 5 7 11 (from the i-th, i < 5) under len that does not divide
++ * it, prime: coprime to len, every note once in len steps; 1 (UP) when none (len 1, 2) */
++static uint32_t ac_stride(uint32_t len, uint32_t i)
++{
++    uint32_t c, p;
++    for (c = 0; c < 5u; c++, i++) {
++        p = (0xB7532u >> ((i >= 5u ? i - 5u : i) * 4u)) & 15u;
++        if (p < len && ac_mod(len, p)) return p;
++    }
++    return 1u;
++}
+ /* (FM: no note list, flash) note j of the list BYTE's core builds: the notes a (n) over oc octaves, each octave o shifted
+  * UP o, DN oc - 1 - o, CTR 0 +1 -1 +2; j = n x oc: UP+8's, the first an octave over the top (its octave in *o) */
+ static uint32_t ac_at(const uint8_t *a, uint32_t n, uint32_t oc, uint32_t dir, uint32_t j, uint32_t *o)
+@@ -54,7 +67,7 @@
+     uint8_t a[ARPC_MAXN];
+     uint32_t w = s->w, q = AC_Q(w), cy = AC_CYC(w), k = AC_K(w), rnd = AC_RND(w), pass = AC_PASS(w);
+     uint32_t ns = ac_steps(p), oc = p->oct < 1u ? 1u : p->oct > 4u ? 4u : p->oct, len, i, j, m = p->mode, src = p->src;
+-    uint32_t hit, acc, cl, ix = 0, tone, octi;
++    uint32_t hit, acc, cl, ix = 0, tone, octi, up = 0;
+     int32_t v, mod;
+     ev->n = 0; ev->vel = vel; ev->gate = p->gate ? p->gate : 64u; ev->ratch = 1; ev->acc = 0; ev->mod = 0;
+     if (!n || !m) return 0;
+@@ -67,7 +80,7 @@
+         for (i = 1; i < n; i++)
+             for (j = i; j > 0 && a[j - 1] > a[j]; j--) { uint8_t x = a[j]; a[j] = a[j - 1]; a[j - 1] = x; }
+     if (m == ARPC_REPEAT) { a[0] = a[n - 1u]; oc = 1; n = 1; }   /* (the last played, alone) */
+-    len = n * oc + (m == ARPC_UP8);
++    len = n * oc + (m == ARPC_UP8 || m == ARPC_MIRROR);   /* (MIRROR: UPDN over UP+8's list) */
+     if (hit) {
+         cl = ac_cyc(m, len, n);
+         if (k >= cl) k = 0;
+@@ -76,7 +89,7 @@
+         rnd = ac_lfsr(rnd);
+         switch (m) {
+         case ARPC_DN: ix = len - 1u - k; break;
+-        case ARPC_UPDN: ix = k < len ? k : cl - k; break;
++        case ARPC_UPDN: case ARPC_MIRROR: ix = k < len ? k : cl - k; break;
+         case ARPC_DNUP: ix = k < len ? len - 1u - k : k - (len - 1u); break;
+         case ARPC_RND: ix = (rnd * len) >> 8; break;
+         case ARPC_CONV: case ARPC_DIVG: j = m == ARPC_DIVG ? len - 1u - k : k; ix = (j & 1u) ? len - 1u - (j >> 1) : j >> 1; break;
+@@ -84,7 +97,22 @@
+         case ARPC_THUMB: ix = len < 2u ? 0u : (k & 1u) ? 1u + (k >> 1) : 0u; break;
+         case ARPC_HARM: ix = pass + k; while (ix >= len) ix -= n; break;
+         case ARPC_INV: ix = (pass < n ? pass : 2u * n - 2u - pass) + k; while (ix >= len) ix -= n; break;
+-        default: ix = k; break;                     /* (UP ORD REPEAT UP+8 WALK STACK2) */
++        case ARPC_SPIRAL: j = (len - 1u) >> 1; ix = (k & 1u) ? j + ((k + 1u) >> 1) : j - (k >> 1); break;
++        case ARPC_SKIP: ix = ac_mod(k * ac_stride(len, 0), len); break;
++        case ARPC_SHUFFL: ix = ac_mod(k * ac_stride(len, pass >> 2) + pass, len); break;
++        case ARPC_STAIR: ix = pass + k; while (ix >= len) ix -= len; break;   /* (fewer notes held: PASS past them) */
++        case ARPC_CHAOS:                            /* (x' = 3.9 x (1 - x) on 0 .. 127, the LFSR's bit in) */
++            j = k ? k : (rnd | 1u) & 127u;
++            j = ((j * (128u - j) * 499u) >> 14) ^ (rnd & 1u);
++            k = j ? j : (rnd | 1u) & 127u;
++            ix = (k * len) >> 7;
++            break;
++        case ARPC_TRIAD:                            /* (k: the note k / 3, its third k % 3) */
++            j = ac_div(k, 3u);
++            ix = j + 2u * (k - 3u * j);
++            while (ix >= len) { ix -= len; up = 1; }   /* (past the top: an octave up, one at most) */
++            break;
++        default: ix = k; break;                     /* (UP ORD REPEAT UP+8 WALK STACK2 BOUNCE) */
+         }
+         if (ix >= len) ix = len - 1u;
+         j = ac_at(a, n, oc, p->odir, ix, &octi);
+@@ -93,7 +121,7 @@
+             for (i = 0; i < n && i < 4u; i++) ev->note[i] = (uint8_t)ac_clamp((int32_t)a[i] + 12 * (int32_t)(pass < oc ? pass : 0), 0, 127);
+             ev->n = (uint8_t)(n < 4u ? n : 4u);
+         } else {
+-            ev->note[0] = (uint8_t)j;
++            ev->note[0] = (uint8_t)(up ? ac_clamp((int32_t)j + 12 * (int32_t)up, 0, 127) : (int32_t)j);
+             ev->n = 1;
+             if (m == ARPC_STACK2 && ix + 2u < len) ev->note[ev->n++] = (uint8_t)ac_at(a, n, oc, p->odir, ix + 2u, &i);
+         }
+@@ -116,8 +144,17 @@
+         if (m == ARPC_WALK)
+             k = len < 2u ? 0u : !ix ? 1u : ix == len - 1u ? ix - 1u : (rnd & 1u) ? ix + 1u : ix - 1u;
+         else if (m == ARPC_CHORD) { if (++pass >= oc) pass = 0; }
++        else if (m == ARPC_BOUNCE) {                /* (PASS bit 0: down; an accent turns it, an end too) */
++            j = (pass & 1u) ^ acc;
++            if (len < 2u) j = 0;
++            else if (j ? !ix : ix + 1u >= len) j ^= 1u;
++            k = len < 2u ? 0u : j ? ix - 1u : ix + 1u;
++            pass = j;
++        } else if (m == ARPC_CHAOS) {}              /* (k: the map's value) */
+         else if (++k >= cl) {
+             k = 0;
++            if (m == ARPC_STAIR && (++pass >= len || pass >= 16u)) pass = 0;
++            if (m == ARPC_SHUFFL) pass = rnd & 15u;
+             if (m == ARPC_HARM && ++pass + n > len) pass = 0;
+             if (m == ARPC_INV && ++pass >= (n > 1u ? 2u * n - 2u : 1u)) pass = 0;
+         }
+--- a/firmware/src/arp_core.h	2026-12-08 02:42:28.992696808 +0000
++++ b/firmware/src/arp_core.h	2026-12-08 02:42:29.001751882 +0000
+@@ -3,7 +3,13 @@
+ /* (V10.8.98) the ARP's portable core (arp_core.c), shared in design with JIANT BYTE: a euclidean rhythm E(HITS, STEPS, ROT)
+  * over the note patterns (MODE), OCT octaves UP / DN / CTR, and MOD: per hit a source x AMT, held to the next hit, on VEL GATE
+  * RATCH OCT here, on TIMB DEC PAN CUT by the host. All state by pointer (arpc_st_t: 5 bytes), no statics but const tables.
+- * The firmware includes it in its unity build with ARPC_API static (seq.c); the host tests compile it alone */
++ * The firmware includes it in its unity build with ARPC_API static (seq.c); the host tests compile it alone.
++ * (V10.8.99) eight more modes, after STACK2 (the state as it was): SPIRAL from the middle note outward, up and down in
++ * turn; SKIP the list by a stride prime to its length (every note once a cycle); MIRROR UP to the first note an octave
++ * over the top, then down (no end twice); BOUNCE up and down the list, turning at its ends and on every accent; STAIR
++ * UP, each cycle a note later; CHAOS a logistic map (r 3.9, nudged by the LFSR) over the list; TRIAD each note's
++ * broken triad in the list (note, +2, +4: past the top an octave up, one at most); SHUFFL every note once a cycle in a new order
++ * (a stride and a start the LFSR draws). Integer, no division: the cursor and PASS as before */
+ #ifndef ARP_CORE_H
+ #define ARP_CORE_H
+ #include <stdint.h>
+@@ -14,7 +20,9 @@
+ #define ARPC_MAXL 64u
+ enum { ARPC_OFF, ARPC_UP, ARPC_DN, ARPC_UPDN, ARPC_RND, ARPC_ORD, ARPC_REPEAT, ARPC_DNUP, ARPC_UP8, ARPC_CONV,
+        ARPC_DIVG, ARPC_PINKY, ARPC_THUMB, ARPC_WALK, ARPC_CHORD,
+-       ARPC_HARM = 24, ARPC_INV, ARPC_STACK2, ARPC_NMODE };
++       ARPC_HARM = 24, ARPC_INV, ARPC_STACK2,
++       ARPC_SPIRAL, ARPC_SKIP, ARPC_MIRROR, ARPC_BOUNCE, ARPC_STAIR, ARPC_CHAOS, ARPC_TRIAD, ARPC_SHUFFL,   /* (V10.8.99) */
++       ARPC_NMODE };
+ enum { ARPC_OUP, ARPC_ODN, ARPC_OCTR };
+ enum { ARPC_S_STEP, ARPC_S_NOTE, ARPC_S_OCT, ARPC_S_ACC, ARPC_S_E2, ARPC_S_RND, ARPC_NSRC };
+ enum { ARPC_D_OFF, ARPC_D_TIMB, ARPC_D_DEC, ARPC_D_PAN, ARPC_D_CUT, ARPC_D_VEL, ARPC_D_GATE, ARPC_D_RATCH, ARPC_D_OCT,

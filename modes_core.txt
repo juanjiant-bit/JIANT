@@ -1,0 +1,19 @@
+JIANT ARP core V10.8.99: eight new modes (arp_core.c/.h), appended after ARPC_STACK2 (27..34), before ARPC_NMODE.
+Diff: modes_core.diff, against origin/codex/v66-clean 8d13159e (BYTE's INV/HARM pass fix and 4-bit pass mask kept).
+State packing of arpc_st_t.w unchanged; integer only, no division (ac_mod/ac_div multiply by reciprocal); no tables.
+MODE 1..14, HARM, INV, STACK2: unchanged note for note (67200-step legacy test and the HARM/INV/STACK2 tests pass).
+
+SPIRAL (27) from the middle note outward, alternating up and down: C Eb G Bb -> Eb G C Bb.
+SKIP   (28) walks the list with a stride prime to its length (first of 2 3 5 7 11 that does not divide it):
+            every note once a cycle; 8 notes (OCT 2) -> 0 3 6 1 4 7 2 5.
+MIRROR (29) UP to the first note an octave over the top, then down, ends not repeated: C Eb G Bb C' Bb G Eb.
+BOUNCE (30) up and down the list, turning at the ends and on every euclid accent (PASS bit 0 = going down).
+            With HITS 0 (no accents) it is UPDN; with accents it plays the figure they turn it in.
+STAIR  (31) UP, each cycle starting one note later (C Eb G Bb, Eb G Bb C, ...): PASS 0..15.
+CHAOS  (32) logistic map x' = 3.9 x (1-x) on 0..127 in the cursor, XOR the LFSR's low bit, note = x*len>>7:
+            deterministic per seed, every note, no short loop.
+TRIAD  (33) each list note's broken triad in the list: i, i+2, i+4 (past the top: an octave up, one at most):
+            C G C' / Eb Bb Eb' / G C' G' / Bb Eb' Bb'.
+SHUFFL (34) every note once a cycle in a new order: stride (prime, as SKIP, chosen by PASS>>2) and start PASS,
+            redrawn from the LFSR (PASS = rnd & 15) at each cycle's end.
+Firmware: MODE knob values 19..26 (seq.c AM_SPIRAL..AM_SHUFFL = ARPC_* - 8); names <= 6 letters.
