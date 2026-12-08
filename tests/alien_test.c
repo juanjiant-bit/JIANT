@@ -90,7 +90,7 @@ static void tune_in(int32_t d)                          /* the dial on a station
     for (i = 0; i < 800u && (al.pend || !chain.running); i++) run(1);
 }
 /* the songs' fingerprint as recorded: the eight styles' station 8 */
-#define RB_SONGS 0x143a5d49u
+#define RB_SONGS 0x6b0fe030u
 
 int main(void)
 {
