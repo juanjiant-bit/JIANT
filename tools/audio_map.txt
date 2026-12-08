@@ -26,7 +26,7 @@ ain_thru 58 text * ain_fill
 al_advance 184 text memset
 al_again 56 text al_nth
 al_answers 66 text
-al_block 612 hot_text * al_h al_pitch osc_tri sine_i trk_note_off trk_note_on
+al_block 650 hot_text * al_h al_pitch osc_tri sine_i trk_note_off trk_note_on
 al_bpm 82 text
 al_cap 32 text
 al_cap_get 18 text al_cap al_valid
@@ -53,7 +53,7 @@ al_gl 622 text al_h og_line_a og_node
 al_h 30 text
 al_has 86 text al_layers al_moment
 al_hh 66 text
-al_kb 642 text al_ev1 clay_kev fx_choke_go key_place rec_note rec_on
+al_kb 662 text al_ev1 clay_kev fx_choke_go key_place rec_note rec_on rec_release
 al_kg 36 hot_text
 al_kick_end 90 text pitch_inc
 al_kind_at 160 text al_h
@@ -430,7 +430,7 @@ dly_line_clear 50 text
 dly_lo 1578 text dly_band dly_drive dly_grain dly_grain_adv dly_rd_q hb_dec hb_int
 dly_rate 502 hot_text dly_line_clear
 dly_rd_q 118 hot_text
-dly_rev_set 104 hot_text *
+dly_rev_set 104 hot_text
 dly_wow_adv 220 hot_text
 draw_act_column 86 text act_col act_ready
 draw_column 2356 text card_h card_y chroma_ghosts cv_begin cv_blit cv_keycap cv_rect cv_text_fit cv_text_on djf_cut face_has gauge_draw knob_ball large_kind ly_drawn lz_on name_on roll_note roll_text str_cat str_cpy str_eq str_hash str_len text_w tsel_p
@@ -1202,7 +1202,7 @@ mac2_64 12 text
 mac_tick 474 hot_text beat_samples div_samples fvm_run fvm_want memset
 macro_card 138 text fmt_int str_cpy str_nth
 macro_dice 520 text mod_dst_offer rng step_on track_desc
-macro_master 562 hot_text ! ain_follow life_master memset mod_tsrc
+macro_master 588 hot_text ! ain_follow life_master memset mod_tsrc
 macro_routes 334 text fmt_cat mod_dst_name str_cat str_cpy str_len text_w
 macro_turn 82 text
 master_begin 124 hot_text
@@ -1828,11 +1828,17 @@ strip_kind 58 text cur_page large_kind
 sw_family 138 bt
 sw_heard 366 text sw_moved sw_timbre
 sw_moved 34 bt
-sw_prep 2366 text ! beat_samples pitch_inc scale_snap scale_steps sw_heard sw_rand sw_step sw_sv
+sw_nl 116 text beat_samples
+sw_note 134 text seq_note_off seq_note_on
+sw_notes_off 50 text * sw_note
+sw_post 144 text sw_nl sw_note
+sw_pre 166 text sw_nl sw_note
+sw_prep 2412 text ! beat_samples pitch_inc scale_snap scale_steps sw_heard sw_post sw_pre sw_rand sw_step sw_sv sw_tgt
 sw_rand 24 text
 sw_step 750 text memcpy scale_mask sw_rand
 sw_sv 42 text
 sw_sv_put 56 text
+sw_tgt 52 text
 sw_timbre 264 bt clamp sw_family
 sw_ui_cards 18 text bt_hw_seg sw_ui_cards_bt
 sw_ui_cards_bt 232 c2 fmt_int hot_gauge_column str_nth sw_sv tsel_p
@@ -1875,7 +1881,7 @@ track_defaults 26 text
 track_defaults_steps 108 text chain_busy motion_reset step_clear
 track_desc 468 text ! eng_idx hv_desc lofi_desc memcpy
 track_filter 536 hot_text tf_run
-track_follow_peak 310 text *
+track_follow_peak 310 text
 track_post 202 hot_text fn_drive fn_pm fn_tick part_gain track_filter
 track_select 84 text page_flash
 track_step 44 text

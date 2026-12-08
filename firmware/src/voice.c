@@ -2077,10 +2077,8 @@ static int eng_kit(uint32_t e) { return ENGINES[e % NENGINES]->oneshot; }
 static uint32_t xf_held(const track_t *t, uint8_t *nt, uint8_t *vl)   /* the notes held (up to 4): their count */
 {
     uint32_t i, k, n = 0;
-    if (eng_kit(t->engine) || eng_kit(t->eng_req) || t->engine == ENGI_ALIEN)
-        return 0;                                       /* (hits: nothing held; v1.5.1, a user: ALIEN's held note is its
-                                                         * radio's, eng_alien.c al_block, no key's: carried onto the next
-                                                         * sound nothing ended it, stuck through MUTE and ERASE) */
+    if (eng_kit(t->engine) || eng_kit(t->eng_req))
+        return 0;                                       /* (hits: nothing held) */
     for (i = 0; i < NVOICE; i++) {
         const voice_t *v = &t->v[i];
         if (!v->active || !v->gate)

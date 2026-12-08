@@ -2151,6 +2151,14 @@ static AL_SZ void al_block(track_t *t)            /* (v14h: once a block, for si
     const al_gen_t *g = &r->g;
     const al_rx_t *x = r->rx ? &al_rx(r->rx - 1u) : 0;
     int32_t src[AS_N], m[AD_N] = {0}, ph;
+    if (t->eng_req != ENGI_ALIEN) {                     /* (v1.5.1, a user: "from ALIEN to another preset it's stuck on
+                                                         * notes", MUTE and ERASE no help) the part leaving ALIEN, its
+                                                         * voices fading: the radio's note not carried onto the next
+                                                         * engine (seq.c ev_drop, voice.c engine_switch: what is held
+                                                         * starts on it; nothing ever ended this one) nor struck again */
+        if (r->air) { r->air = 0; t->xp_n = 0; }
+        return;
+    }
     if (!r->init || g->used != AL_USED || !x) { al_on &= (uint8_t)~(1u << tr); return; }
     if (r->sq == 1u && !(t->v[0].active && t->v[0].gate)) r->sq = 2;   /* (v14h) the step's note over: let go (al_poll) */
     al_pitch(t, r, (al_rx_t *)(uintptr_t)x);
