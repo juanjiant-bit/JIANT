@@ -226,7 +226,7 @@ jobs:
           if [ -n "$S" ] && git cat-file -e "$S^{commit}" 2>/dev/null; then
             git worktree add -f /tmp/stable "$S"
             (cd /tmp/stable && python3 tools/build.py)
-            PKG=/tmp/stable/build/felucca.fwsc; SV=$(ver /tmp/stable); SH=${S::7}
+            PKG=/tmp/stable/build/felucca.fwsc; SV=$(ver /tmp/stable); SH=${S::7}; PUB=$S
           fi
           # (0.9.9-beta1) web/CLASSIC: earlier versions offered too, each built from its own commit here (never a
           # package taken from the live site: later builds crashed on the device). versions.json for make_site.py.
@@ -250,6 +250,12 @@ jobs:
           # (2026-10-30) one public list: web/STABLE first, then web/CLASSIC (ADD par10 among them; the SAMPLE edition withdrawn)
           python3 web/make_site.py "$PKG" "${SV:-dev}" build/site build/prev
           cp -r build/site/webapp build/site/firmware build/emu/
+          # (V10.8.99) the public firmware's SOURCE_COMMIT and SHA256SUMS, as public-release.yml writes them: a later deploy
+          # from here no longer drops them (web/STABLE's package is built from its own commit, byte for byte the gate's)
+          if [ -n "${PUB:-}" ]; then
+            printf '%s\n' "$PUB" > build/emu/firmware/SOURCE_COMMIT
+            (cd build/emu/firmware && sha256sum felucca-*.fwsc > SHA256SUMS)
+          fi
       # (JIANT 0.7.9) the stems app's phase-0 probe (android/probe), next to the installer: app/jiant-probe.apk
       - uses: actions/setup-java@v4
         continue-on-error: true
