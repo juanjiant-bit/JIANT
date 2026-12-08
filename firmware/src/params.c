@@ -289,7 +289,7 @@ static const param_desc_t GP[G_COUNT] = {
     [G_CRATE] = PD("RATE", F_LFOHZ, 0, 127, 40),
     [G_CDEPTH] = PD("DEPTH", F_PCT, 0, 127, 60),
     [G_MIDI] = PEN("MIDI", N_MIDI_INPUT, 0),
-    [G_DREL] = PD("REL", F_PCT, 0, 100, 30),     /* DUCK's release: 40 .. 600 ms (fx.c duck_block) */
+    [G_DREL] = PD("D.REL", F_PCT, 0, 100, 30),     /* DUCK's release: 40 .. 600 ms (fx.c duck_block) */
     [G_ROUTE] = PEN("ROUTE", N_ROUTE, 0),          /* (was "--": stored 0 = CH1-4, as MIDI IN always was) */
     [G_INFO] = PD("CPU", F_INT, 0, 0, 0),
     [G_SLOT] = PD("SLOT", F_INT, 1, 4, 1),

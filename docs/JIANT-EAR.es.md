@@ -1343,3 +1343,12 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - Test: después de soltar, con REL 0 el nivel cae a 0; con REL 100 queda el 75 % del nivel sostenido, en los cinco modos medidos (ONE, GATE, LOOP, PING, REV) y en GRAIN.
 - **DRUM-S** sigue siendo one-shot: su LENGTH es la caída de cada golpe. **EXT:** sus voces ya seguían el ENV; THRU es la entrada directa, sin nota.
 
+### 0.41 El sidechain (DUCK) y PUNCH andan otra vez (beta32)
+- **El pedido:** «el sidechain no está funcionando bien; asumo que es porque no está mapeado al kick».
+- **Causa:** DUCK (FX › MASTER) baja las otras pistas cuando `duck_hit` avisa que sonó un kick. Eso lo hacía solo el motor de batería de JIANT (DRUM-X), que no está en EAR. DRUM-S nunca lo avisaba, así que DUCK no hacía nada. Con PUNCH pasaba lo mismo: era parte del bus de DRUM-X y desde entonces nadie lo leía.
+- **DUCK ahora:** cada golpe del **KICK** de DRUM-S (el primer sonido del kit, slot 1 o 9) baja las otras pistas; las DRUM-S no.
+  - DUCK 100 es −30 dB. D.REL es la vuelta, de 40 a 600 ms. La perilla se llamaba REL y mostraba la ayuda del REL de la envolvente.
+  - Test: un KICK sin volumen baja un SAMPLER sostenido a ×0.03 (DUCK 100) y a ×1.02 (DUCK 0). Un SNARE no lo baja. Sin el arreglo, ×1.02 en los tres casos.
+- **PUNCH ahora:** actúa sobre cada golpe de DRUM-S como en DRUM-X: los primeros ~3 ms hasta ×1.45 y el cuerpo hasta ×1.7, contra una rodilla suave. A los ~180 ms vuelve a ×1.
+  - Test: el cuerpo del KICK sube ×1.30 con PUNCH 100; la cola queda en ×0.88.
+

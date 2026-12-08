@@ -7,7 +7,7 @@
  * the recorder and the matrix's FOLLOW read it). */
 
 static int16_t clip_eff, pnch_eff;   /* G_CLIP / G_PUNCH as the master plays them (mod.c macro_master) */
-static volatile uint8_t duck_hit;    /* a kick struck (DUCK, fx.c mix_block); (EAR: DRUM-S sets it) */
+static volatile uint8_t duck_hit;    /* a kick struck (DUCK, fx.c mix_block); (EAR: DRUM-S's KICK lane, eng_drums.c drums_note_on) */
 /* what an envelope with a time constant of `us` microseconds keeps over one block, Q16: e^-a with a = CTL / (FS tau)
  * (in Q16: 95108934 / us for a block of 64 at 44.1 kHz), from the series of e^-a up to its a^4 / 24 term, each
  * power truncated to Q16 and each term rounded down on its own; a held at 0.70 (46000), where the fourth order still
