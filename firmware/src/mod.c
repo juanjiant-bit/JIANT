@@ -538,9 +538,6 @@ static __attribute__((noinline, minsize)) void genv_mod(track_t *t, int32_t *off
 }
 static void (*const volatile LIFE_MOD)(track_t *, int32_t *) RAM_RO(life_mod) = genv_mod;   /* (mod_begin's RAM copy: its
                                                          * reach; GLOBAL ENVELOPE's, life_mod first) */
-static uint8_t al_on;                                   /* (v1.4a1) eng_alien.c: bit tr, part tr's station layers on it */
-static void al_mod(track_t *t, mod_t *mp, int32_t *off);   /* (eng_alien.c, in the flash) */
-static void (*const volatile AL_MOD)(track_t *, mod_t *, int32_t *) RAM_RO(al_mod_p) = al_mod;
 static __attribute__((noinline)) int mod_begin(track_t *t)
 {
     mod_t *const mp = &MOD;                          /* (0.6.71) this core's */
@@ -553,8 +550,8 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     for (k = 0; k < NMSLOT; k++)
         if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k])
             break;
-    if (k == NMSLOT && !cl && !(((life.mr | al_on) >> tr) & 1u))   /* (v1.3b6) LIFE's routes on it (life.c life_master);
-                                                         * GLOBAL ENVELOPE on (life.mr: every track); (v1.4a1) an ALIEN station's layer */
+    if (k == NMSLOT && !cl && !((life.mr >> tr) & 1u))   /* (v1.3b6) LIFE's routes on it (life.c life_master);
+                                                         * GLOBAL ENVELOPE on (life.mr: every track) */
         return 0;
     lfo = mulq15(t->lfo_val, t->lfo_fade);              /* (the LFO of the block before: track_render ticks it) */
     for (j = k; j < NMSLOT; j++)
@@ -611,8 +608,6 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     }
     if (cl)                                             /* (BYTE) DRONE CLAY's four, off the hot path (clay_mod) */
         clay_mod(t, mp, off, tr);
-    if ((al_on >> tr) & 1u)                             /* (v1.4a1) ALIEN's station: its sends and MOD on the part's */
-        AL_MOD(t, mp, off);
     if ((life.mr >> tr) & 1u)                           /* (v1.3b6, JIANT FM's LIFE) FILTER TIMBRE STEREO FX: after the slots
                                                          * (the matrix's LIFE on the track in mp->lof), in the flash */
         LIFE_MOD(t, off);
@@ -767,7 +762,7 @@ static int mod_dst_ok(const track_t *t, uint32_t d)     /* (v1.4a1: out of the B
     if (d >= MD_N) return 0;
     if (d == MD_CUT) {
     }
-    if (d == MD_SHP && e == ENGI_DRUM) return 0;
+    if (d == MD_SHP && (e == ENGI_DRUM || e == ENGI_ALIEN)) return 0;   /* (v1.6.0: the radio B, no SHAPE) */
     if (d >= MD_FX1) return 0;                          /* (FUNC's GROOVE, DRUM-F's: retired; a stored route still drives them) */
     if (d >= MD_X1) return d == MD_GAIN && e != ENGI_DRUM;   /* (FORM's own: retired, DRONE CLAY routes the matrix's;
                                                          * gainall: its RATE B's, a synth's GAIN) */
