@@ -1460,3 +1460,24 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **Volumen:** cada anillo tiene una mitad de atrás, más pálida, que se dibuja primero, y una de adelante que va encima de todas. Así el resorte parece un tubo que da la vuelta.
 - **Espacio:** los anillos cercanos proyectan su sombra en el piso, y los granos de GRAIN también.
 - **Costo:** el mismo que en beta38: los anillos siguen dibujándose por filas y solo se agrega ordenar 30 anillos.
+
+### 0.49 Figuras grandes, planas, colores fuertes (beta40)
+- **El pedido:**
+  - «Que el resorte se expanda cuando suena, y no tenga tanta deformación y movimiento, tampoco sombras; todo plano y con colores fuertes.»
+  - «Cambiaría la animación de delay: la sensación de que una pelotita va golpeando y cambiando las animaciones.»
+  - «El confeti saliendo de las pelotas no tiene mucho sentido; usaría el confeti como textura del fondo para ciertas modulaciones.»
+  - «Figuras grandes, cambios de color de pantalla, animaciones más macro, superposiciones grandes: que la pantalla entera sea lo que genera variaciones.»
+- **SAMPLER y GRAIN:**
+  - **Color:** todo el dibujo es de una tinta fuerte, y cambia a otra con cada nota nueva (la escena).
+  - **Fondo:** detrás, un disco gigante de otra tinta respira con el sonido; sonando fuerte, sale de la pantalla.
+  - **El resorte:** es plano y quieto, sin sombras ni profundidad. Callado, está juntito en el medio; cuando suena, se estira de lado a lado y sus anillos crecen. Los anillos van en bloques de las otras tintas, y los de afuera de la región son una línea del color de la tinta del texto.
+  - **Voces y granos:** cada voz es una pelota grande donde lee. En GRAIN, cada grano es un disco grande que se abre y cierra con su ventana, superpuesto a los demás.
+  - **De dónde sale el sonido para el dibujo:** el seguidor de volumen de la pista elegida se enciende en estas páginas (`ui_fol`).
+- **DRUM-S (KIT):** ocho pelotas grandes en fila, superpuestas. Un golpe pinta todo el dibujo del color de ese sonido y hace saltar su pelota, que cae rebotando. Arriba, su nombre grande.
+- **DELAY:**
+  - Una pelotita cruza rebotando. Cada repetición es un golpe; están tan separados como TIME, y cada rebote es más bajo según FEEDBK.
+  - Cada golpe cambia toda la pantalla: una tinta nueva sale de donde golpeó y la llena antes del golpe siguiente. Con DIGITAL es un cuadrado; con REVERSE, un anillo.
+  - PING golpea piso y techo, alternando. TONE elige tintas más oscuras o más claras.
+  - Después de la última repetición hay una pausa, y vuelve el sonido.
+- **El confeti:** ya no sale de las pelotas (HOME, SAMPLER, KIT, DELAY; el PUNCH del MASTER es ahora un anillo). Queda como textura de fondo en la modulación (LFO).
+- **Costo:** los fondos y discos se pintan por filas (`fl_blob`, `fl_span` recortado a la pantalla).
