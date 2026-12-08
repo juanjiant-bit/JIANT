@@ -32,7 +32,7 @@ int main(int argc,char**argv){
  unsigned tracks=atoi(argv[1]),limit=atoi(argv[2]),life=atoi(argv[3]),user=atoi(argv[4]),extra=atoi(argv[5]);
  if(!tracks||tracks>NPART||!limit||limit>NVOICE)return 2;
  ui_power_on();song.master_q12=4096;sys_load=LOAD_FULL;voice_headroom=extra!=0;
- life_v[0]=life;life_v[1]=65;life_v[2]=60;life_v[3]=40;
+ life_v[LIFE_TIMBRE]=life;
  for(unsigned p=0;p<NPART;p++){
   unsigned e=!p?ENGI_DRUM:p&1&&!user?ENGI_WAVE:ENGI_LOFI;
   host_preset(&trk[p],e,!p?5:e==ENGI_WAVE?1:3);voice_limit[p]=limit;

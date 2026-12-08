@@ -10,8 +10,8 @@
  * the FM-1's), so the share is the scene's cost model: OVER x its load now (its sounding voices, of the most it had)
  * x (1 - what the stages on give back). What each stage gives back is the larger core's instructions a block, measured
  * with callgrind on these scenes (the BYTE relief pass: no stage, then each on), read off the engines' own state as it
- * is: WAVE's unison voices as faded (eng_wave.c wf_t uo1, uo3), HIVE's strings at the lower rate (eng_hive.c hv_st_t
- * rl), the delay's filters and MATH / FUNC at 11 kHz with the stage */
+ * is: WAVE's unison voices as faded (eng_wave.c wf_t uo1, uo3), HIVE's bodies at six modes (eng_hive.c hv_st_t rl;
+ * v1.4.4), the delay's filters and MATH / FUNC at 11 kHz with the stage */
 #include <stdint.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -71,22 +71,20 @@ static void scene(uint32_t s)
     uint32_t k;
     guard_reset();
     switch (s) {
-    case 0:                                              /* the heaviest GEN song (callgrind: gen/s123), CLOUD, the
-                                                          * delay, the chorus */
+    case 0:                                              /* a heavy song (v1.4.2: ALIEN WRITE's, REGGAETON, five roles; was a
+                                                          * GEN piece), CLOUD, the delay, the chorus */
         ui_power_on();
         ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
-        gp.genre = GEN_EXPLORE; gp.seed = 123; gp.energy = 85; gp.form = 0;
-        gp.complex = 70; gp.swing = GA_AUTO; gp.human = 30;
-        for (k = 0; k < GP_N; k++) gp.amt[k] = GA_AUTO;
-        life_v[LIFE_AMT] = 100;
-        gen_go();
+        life_v[LIFE_TIMBRE] = 100;
+        (void)test_alien_song(95, 5);
+        trk[0].p[P_MUTE] = 0;
         for (k = 0; k < 64u; k++) { mix_block(vo, CTL); math_poll(); dw_poll(); }
         transport_req = 1; ui_input();
         sends(4);
         song.master_q12 = 4096;
         break;
-    case 1: {                                            /* HIVE x4, CLOUD */
-        static const uint8_t HP[4] = {0, 1, 4, 9};
+    case 1: {                                            /* HIVE x4, CLOUD (v1.4.4: the bodies blown, VIDRIO BAJO CUERPO) */
+        static const uint8_t HP[4] = {3, 8, 3, 8};
         quiet();
         for (k = 0; k < 4u; k++) { part(k, ENGI_HIVE, HP[k]); notes(k, 2); }
         sends(4);
@@ -104,7 +102,7 @@ static void scene(uint32_t s)
         quiet();
         for (k = 0; k < 4u; k++) {
             part(k, ENGI_FUNC, FP[k]);
-            fp_kp[k][4] = 64; fp_kp[k][5] = 90; fp_kp[k][2] = 64;
+            /* (v1.4.4 cleanup: FUNC's MOTION knobs, fp_kp[k][2..5], gone: already inert since v1.4a1, ENGI_FUNC ALIEN's) */
             notes(k, 2);
         }
         transport_req = 1; ui_input();
@@ -115,9 +113,9 @@ static void scene(uint32_t s)
 static const char *const SCENE[4] = {"GEN song + CLOUD + delay + chorus", "HIVE x4 + CLOUD", "WAVE unison 7 x4",
                                      "FUNC MOTION x4"};
 /* what each stage gives back, of the scene's load with none (1/1000, the larger core's instructions a block,
- * callgrind: gen/s123.cloud 106662 .. 93407, hive/x4.cloud 69383 .. 57420, wave/unison7.x4 117643 .. 60987,
+ * callgrind: gen/s123.cloud 106662 .. 93407, hive/x4.cloud 203999 .. 167548 (v1.4.4), wave/unison7.x4 117643 .. 60987,
  * func/motion.x4 105770 .. 80637): RL_TIGHT RL_DLY RL_WAVE3 RL_HIVE RL_WAVE1 RL_QUART */
-static const uint16_t GIVE[4][RL_MAX] = {{2, 63, 0, 0, 0, 59}, {0, 0, 0, 172, 0, 0}, {0, 0, 301, 0, 181, 0},
+static const uint16_t GIVE[4][RL_MAX] = {{2, 63, 0, 0, 0, 59}, {0, 0, 0, 179, 0, 0}, {0, 0, 301, 0, 181, 0},
                                          {0, 0, 2, 0, 3, 233}};
 static const double OVER[4] = {1.10, 1.18, 1.6, 1.25};  /* (each scene's heaviest halves with no relief, x the half) */
 static double given(uint32_t s)                          /* the share the stages on give back now (their state) */

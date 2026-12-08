@@ -78,25 +78,27 @@ static double rms(const int32_t *y, uint32_t n)
     for (i = 0; i < n; i++) s += (double)y[i] * y[i];
     return sqrt(s / n) / 32768.0;
 }
-/* the renders before loopq (UNSYNC, FIJO; SYNC with LOOP off or in the tone zone): their hashes */
+/* the renders before loopq (UNSYNC, FIJO; SYNC with LOOP off or in the tone zone): their hashes. (tailfix: dsp.c voice_amp
+ * one truncation, the renders' last bit, within 1 LSB of loopq's, rms 0.6 LSB, -101 dBFS: their hashes again, `loopq_test x`;
+ * those of before it 0xBB4F17EE 0xDEC7A69E 0xBE20511B ..) */
 static const struct { uint8_t preset, key, loop, mot; uint32_t h; } GOLD[] = {
-    {0, 0, 0, 0, 0xBB4F17EEu},
-    {0, 0, 3, 0, 0xBB4F17EEu},
-    {0, 0, 40, 9, 0xDEC7A69Eu},
-    {0, 0, 80, 0, 0xBE20511Bu},
-    {0, 2, 3, 0, 0xC6A978FFu},
-    {0, 2, 80, 6, 0x9895BCC7u},
-    {0, 1, 0, 0, 0x4F29697Au},
-    {0, 1, 80, 0, 0x310A6ADEu},
-    {0, 1, 40, 6, 0x336DBB5Cu},
-    {3, 0, 0, 0, 0x4857DF89u},
-    {3, 0, 5, 0, 0x4857DF89u},
-    {3, 0, 127, 0, 0x7CAE8BF9u},
-    {3, 2, 5, 0, 0xE7237AF6u},
-    {3, 1, 127, 0, 0x7CAE8BF9u},
-    {3, 1, 0, 9, 0x2D371ADEu},
-    {8, 0, 80, 0, 0x5167CC34u},
-    {8, 1, 80, 0, 0xF6D94E39u}
+    {0, 0, 0, 0, 0x62F813DCu},
+    {0, 0, 3, 0, 0x62F813DCu},
+    {0, 0, 40, 9, 0x119C5F05u},
+    {0, 0, 80, 0, 0xEF3ECA2Cu},
+    {0, 2, 3, 0, 0x4FB0F69Cu},
+    {0, 2, 80, 6, 0xB1530858u},
+    {0, 1, 0, 0, 0xCF91318Bu},
+    {0, 1, 80, 0, 0x045FD710u},
+    {0, 1, 40, 6, 0x67F4BE28u},
+    {3, 0, 0, 0, 0x81D56C0Cu},
+    {3, 0, 5, 0, 0x81D56C0Cu},
+    {3, 0, 127, 0, 0x7352BD46u},
+    {3, 2, 5, 0, 0x852EC44Au},
+    {3, 1, 127, 0, 0x7352BD46u},
+    {3, 1, 0, 9, 0x17E040BBu},
+    {8, 0, 80, 0, 0xC36116F0u},
+    {8, 1, 80, 0, 0x2E575646u}
 };
 
 int main(int argc, char **argv)

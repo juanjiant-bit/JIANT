@@ -6,7 +6,7 @@
 #define PN_LWAVE6 "SIN\0" "TRI\0" "SAW\0" "SQR\0" "S&H\0" "DRIFT\0"   /* (V10.36) the LFO's own: AUTO PAN keeps five */
 /* (JIANT 0.6.51) the LFO's RATE below 0: in time with the tempo, -1 the slowest (next to the slowest free rate) */
 #define PN_LSYNC "4BAR\0" "2BAR\0" "1BAR\0" "1/2\0" "1/4\0" "1/8D\0" "1/4T\0" "1/8\0" "1/8T\0" "1/16\0" "1/16T\0" "1/32\0" "8BAR\0" "16BAR\0"   /* (bigtext: packed, PNB) */   /* (V10.27: -13 8BAR, -14 16BAR, a tester's) */
-#define PN_AMODE "OFF\0" "UP\0" "DN\0" "UPDN\0" "RND\0" "ORD\0" "REPEAT\0" "DNUP\0" "UP+8\0" "CONV\0" "DIVG\0" "PINKY\0" "THUMB\0" "WALK\0" "CHORD\0" "TRNS\0" "E:3X\0" "E:XOR\0" "E:SQR\0" "E:GRAY\0" "E:TAB\0" "E:GROW\0" "E:JUMP\0" "E:HASH\0"   /* (JIANT
+#define PN_AMODE "OFF\0" "UP\0" "DN\0" "UPDN\0" "RND\0" "ORD\0" "REPEAT\0" "DNUP\0" "UP+8\0" "CONV\0" "DIVG\0" "PINKY\0" "THUMB\0" "WALK\0" "CHORD\0" "TRNS\0" "E:3X\0" "E:XOR\0" "E:SQR\0" "E:GRAY\0" "E:TAB\0" "E:GROW\0" "E:JUMP\0" "E:HASH\0" "HARM\0" "INV\0" "STACK\0" "SPIRAL\0" "SKIP\0" "MIRROR\0" "BOUNCE\0" "STAIR\0" "CHAOS\0" "TRIAD\0" "SHUFFL\0"   /* (JIANT
                                                          * BYTE) the step's note an equation of it: seq.c ARP_EQ */
 #define PN_DIV "1/4\0" "1/8\0" "1/16\0" "1/32\0" "8T\0" "16T\0" "1/2\0" "1/1\0" "2BAR\0" "4BAR\0"
 /* (JIANT 0.4) the delay's TIME: N_DIV's ten, then free times past the last division (5 ms .. 1.48 s, exponential;
@@ -39,6 +39,7 @@ static const uint16_t DTIME_MS[N_DTIME_N - DT_FREE] = {5, 6, 7, 8, 9, 10, 11, 12
                                       , 2950
 #endif
                                       };
+static const char *al_word(uint32_t k, int32_t v);   /* (eng_alien.c) */
 #define PN_SCALE "CHR\0" "MAJ\0" "MIN\0" "DOR\0" "MIX\0" "PEN\0" "MPEN\0" "HARM\0" "PHRY\0" "LYD\0" "LOC\0" "MEL\0" "BLUES\0" "WHOLE\0" "DIMHW\0" "DIMWH\0"
 #define PN_ONOFF "OFF\0" "ON\0"
 /* N_DLYTYPE: core.h PNE (v1.1b7) */   /* (0.6.90) DLY 3 > TYPE; (V10.6g) REVERSE */
@@ -80,7 +81,7 @@ static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", 
 #define PN_MDST "OFF\0" "PITCH\0" "CUT\0" "SHP\0" "AMP\0" "PAN\0" "DIST\0" "CHO\0" "DLY\0" "REV\0" "L.RATE\0" "L.PIT\0" "E1\0" "E2\0" "E3\0" "E4\0" "E5\0" "E6\0" "E7\0" "E8\0" "CLIP\0" "PNCH\0" "D.TIM\0" "D.FB\0" "D.TON\0" "D.MIX\0" "R.SIZ\0" "R.DMP\0" "C.RAT\0" "C.DEP\0" "F.CUT\0" "LEVEL\0" "LIFE\0" "M1 AMT\0" "M1 DEC\0" "M2 AMT\0" "M2 DEC\0" "M3 AMT\0" "M3 DEC\0" "GAIN\0" "M4 DEC\0" "DENS\0" "SWING\0" "CMPLX\0" "RANGE\0"   /* (funcplay) FUNC's GROOVE */   /* (BYTE 0.17: FORM's modulators, mod.c FORM_XDST) */   /* (0.7.0) the FX buses'
                                                          * globals (DELAY TIME FDBK TONE MIX, REVERB SIZE DAMP, CHORUS RATE
                                                          * DEPTH): mod.c macro_master, fx.c GFX() */
-#define PN_ENGNAME "ANALOG\0" "-\0" "PHASE\0" "MATH\0" "-\0" "VOICE\0" "-\0" "WHEEL\0" "STRING\0" "-\0" "DRUM\0" "WEST\0" "FM6\0" "ADD\0" "ANIMAL\0" "EXT\0" "FORM\0" "HIVE\0" "FUNC\0" "DRUM-F\0"   /* (JIANT: SAMPLE 4, GRAIN 8, SLICE 13 retired; 0.8.3 ANIMAL;
+#define PN_ENGNAME "ANALOG\0" "-\0" "PHASE\0" "MATH\0" "-\0" "VOICE\0" "-\0" "WHEEL\0" "STRING\0" "-\0" "DRUM\0" "WEST\0" "FM6\0" "ADD\0" "ANIMAL\0" "EXT\0" "FORM\0" "HIVE\0" "ALIEN\0" "DRUM-F\0"   /* (JIANT: SAMPLE 4, GRAIN 8, SLICE 13 retired; 0.8.3 ANIMAL;
                                                          * 0.9.9-snd5 STRING ADD; V10.7.36 WEST, NOISE's 11) */
 #define PN_DKEYMODE "CLASSIC\0" "EXTENDED\0"
 #define PN_TRKS "4\0" "6\0"
@@ -88,7 +89,11 @@ static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", 
 #define PN_RFOLW "OFF\0" "T1\0" "T2\0" "T3\0" "T4\0" "T5\0" "T6\0"
 /* (bigtext, as JIANT FM V10.8.70) the long enum lists packed one after the other, each name 0-terminated (str_nth: desc_nm,
  * PN_AT), for the flash (a pointer each saved); N_* the list's start, N_*_N its count */
-static const char PNB[] = PN_DTIME PN_HPROG PN_LSYNC PN_AMODE PN_SCALE PN_DTYPE PN_RTYPE PN_APDIV PN_MSRC PN_MDST PN_ENGNAME PN_LWAVE PN_LWAVE6 PN_DIV PN_DRTIM PN_ONOFF PN_PFXRES PN_HLEN PN_HSKIP PN_QUANT PN_FTYPE PN_VOICE PN_GLMODE PN_PRIO PN_ALLOC PN_ORDER PN_CLOCK PN_MIDI_INPUT PN_ROUTE PN_GO PN_SLCR PN_SLDIV PN_SLPQ PN_APSYNC PN_DKEYMODE PN_TRKS PN_LMODE PN_RFOLW;
+#define PN_AOCT "-\0" "1 UP\0" "2 UP\0" "3 UP\0" "4 UP\0" "1 DN\0" "2 DN\0" "3 DN\0" "4 DN\0" "1 CTR\0" "2 CTR\0" "3 CTR\0" "4 CTR\0"   /* (v1.5.0) ARP's OCT:
+ * the octaves and their way, UP low to high (1..4: the values of before), DN, CTR (0, +1, -1, +2) */
+#define PN_ASRC "STEP\0" "NOTE\0" "OCT\0" "ACC\0" "E2\0" "RND\0"   /* (v1.5.0) ARP's MOD: SRC (arp_core.h ARPC_S_*), DEST (ARPC_D_* less 1) */
+#define PN_ADEST "TIMB\0" "DEC\0" "PAN\0" "CUT\0" "VEL\0" "GATE\0" "RATCH\0" "OCT\0" "T+D\0" "T+P\0" "D+P\0" "T+D+P\0"
+static const char PNB[] = PN_DTIME PN_HPROG PN_LSYNC PN_AMODE PN_SCALE PN_DTYPE PN_RTYPE PN_APDIV PN_MSRC PN_MDST PN_ENGNAME PN_LWAVE PN_LWAVE6 PN_DIV PN_DRTIM PN_ONOFF PN_PFXRES PN_HLEN PN_HSKIP PN_QUANT PN_FTYPE PN_VOICE PN_GLMODE PN_PRIO PN_ALLOC PN_ORDER PN_CLOCK PN_MIDI_INPUT PN_ROUTE PN_GO PN_SLCR PN_SLDIV PN_SLPQ PN_APSYNC PN_DKEYMODE PN_TRKS PN_LMODE PN_RFOLW PN_AOCT PN_ASRC PN_ADEST;
 #define N_DTIME ((const char *const *)(PNB + 0))
 #define N_HPROG ((const char *const *)(PNB + sizeof PN_DTIME - 1u))
 #define N_LSYNC ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u))
@@ -127,7 +132,10 @@ static const char PNB[] = PN_DTIME PN_HPROG PN_LSYNC PN_AMODE PN_SCALE PN_DTYPE 
 #define N_TRKS ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u + sizeof PN_LSYNC - 1u + sizeof PN_AMODE - 1u + sizeof PN_SCALE - 1u + sizeof PN_DTYPE - 1u + sizeof PN_RTYPE - 1u + sizeof PN_APDIV - 1u + sizeof PN_MSRC - 1u + sizeof PN_MDST - 1u + sizeof PN_ENGNAME - 1u + sizeof PN_LWAVE - 1u + sizeof PN_LWAVE6 - 1u + sizeof PN_DIV - 1u + sizeof PN_DRTIM - 1u + sizeof PN_ONOFF - 1u + sizeof PN_PFXRES - 1u + sizeof PN_HLEN - 1u + sizeof PN_HSKIP - 1u + sizeof PN_QUANT - 1u + sizeof PN_FTYPE - 1u + sizeof PN_VOICE - 1u + sizeof PN_GLMODE - 1u + sizeof PN_PRIO - 1u + sizeof PN_ALLOC - 1u + sizeof PN_ORDER - 1u + sizeof PN_CLOCK - 1u + sizeof PN_MIDI_INPUT - 1u + sizeof PN_ROUTE - 1u + sizeof PN_GO - 1u + sizeof PN_SLCR - 1u + sizeof PN_SLDIV - 1u + sizeof PN_SLPQ - 1u + sizeof PN_APSYNC - 1u + sizeof PN_DKEYMODE - 1u))
 #define N_LMODE ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u + sizeof PN_LSYNC - 1u + sizeof PN_AMODE - 1u + sizeof PN_SCALE - 1u + sizeof PN_DTYPE - 1u + sizeof PN_RTYPE - 1u + sizeof PN_APDIV - 1u + sizeof PN_MSRC - 1u + sizeof PN_MDST - 1u + sizeof PN_ENGNAME - 1u + sizeof PN_LWAVE - 1u + sizeof PN_LWAVE6 - 1u + sizeof PN_DIV - 1u + sizeof PN_DRTIM - 1u + sizeof PN_ONOFF - 1u + sizeof PN_PFXRES - 1u + sizeof PN_HLEN - 1u + sizeof PN_HSKIP - 1u + sizeof PN_QUANT - 1u + sizeof PN_FTYPE - 1u + sizeof PN_VOICE - 1u + sizeof PN_GLMODE - 1u + sizeof PN_PRIO - 1u + sizeof PN_ALLOC - 1u + sizeof PN_ORDER - 1u + sizeof PN_CLOCK - 1u + sizeof PN_MIDI_INPUT - 1u + sizeof PN_ROUTE - 1u + sizeof PN_GO - 1u + sizeof PN_SLCR - 1u + sizeof PN_SLDIV - 1u + sizeof PN_SLPQ - 1u + sizeof PN_APSYNC - 1u + sizeof PN_DKEYMODE - 1u + sizeof PN_TRKS - 1u))
 #define N_RFOLW ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u + sizeof PN_LSYNC - 1u + sizeof PN_AMODE - 1u + sizeof PN_SCALE - 1u + sizeof PN_DTYPE - 1u + sizeof PN_RTYPE - 1u + sizeof PN_APDIV - 1u + sizeof PN_MSRC - 1u + sizeof PN_MDST - 1u + sizeof PN_ENGNAME - 1u + sizeof PN_LWAVE - 1u + sizeof PN_LWAVE6 - 1u + sizeof PN_DIV - 1u + sizeof PN_DRTIM - 1u + sizeof PN_ONOFF - 1u + sizeof PN_PFXRES - 1u + sizeof PN_HLEN - 1u + sizeof PN_HSKIP - 1u + sizeof PN_QUANT - 1u + sizeof PN_FTYPE - 1u + sizeof PN_VOICE - 1u + sizeof PN_GLMODE - 1u + sizeof PN_PRIO - 1u + sizeof PN_ALLOC - 1u + sizeof PN_ORDER - 1u + sizeof PN_CLOCK - 1u + sizeof PN_MIDI_INPUT - 1u + sizeof PN_ROUTE - 1u + sizeof PN_GO - 1u + sizeof PN_SLCR - 1u + sizeof PN_SLDIV - 1u + sizeof PN_SLPQ - 1u + sizeof PN_APSYNC - 1u + sizeof PN_DKEYMODE - 1u + sizeof PN_TRKS - 1u + sizeof PN_LMODE - 1u))
-#define N_AMODE_N 24u
+#define N_AOCT ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u + sizeof PN_LSYNC - 1u + sizeof PN_AMODE - 1u + sizeof PN_SCALE - 1u + sizeof PN_DTYPE - 1u + sizeof PN_RTYPE - 1u + sizeof PN_APDIV - 1u + sizeof PN_MSRC - 1u + sizeof PN_MDST - 1u + sizeof PN_ENGNAME - 1u + sizeof PN_LWAVE - 1u + sizeof PN_LWAVE6 - 1u + sizeof PN_DIV - 1u + sizeof PN_DRTIM - 1u + sizeof PN_ONOFF - 1u + sizeof PN_PFXRES - 1u + sizeof PN_HLEN - 1u + sizeof PN_HSKIP - 1u + sizeof PN_QUANT - 1u + sizeof PN_FTYPE - 1u + sizeof PN_VOICE - 1u + sizeof PN_GLMODE - 1u + sizeof PN_PRIO - 1u + sizeof PN_ALLOC - 1u + sizeof PN_ORDER - 1u + sizeof PN_CLOCK - 1u + sizeof PN_MIDI_INPUT - 1u + sizeof PN_ROUTE - 1u + sizeof PN_GO - 1u + sizeof PN_SLCR - 1u + sizeof PN_SLDIV - 1u + sizeof PN_SLPQ - 1u + sizeof PN_APSYNC - 1u + sizeof PN_DKEYMODE - 1u + sizeof PN_TRKS - 1u + sizeof PN_LMODE - 1u + sizeof PN_RFOLW - 1u))
+#define N_ASRC ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u + sizeof PN_LSYNC - 1u + sizeof PN_AMODE - 1u + sizeof PN_SCALE - 1u + sizeof PN_DTYPE - 1u + sizeof PN_RTYPE - 1u + sizeof PN_APDIV - 1u + sizeof PN_MSRC - 1u + sizeof PN_MDST - 1u + sizeof PN_ENGNAME - 1u + sizeof PN_LWAVE - 1u + sizeof PN_LWAVE6 - 1u + sizeof PN_DIV - 1u + sizeof PN_DRTIM - 1u + sizeof PN_ONOFF - 1u + sizeof PN_PFXRES - 1u + sizeof PN_HLEN - 1u + sizeof PN_HSKIP - 1u + sizeof PN_QUANT - 1u + sizeof PN_FTYPE - 1u + sizeof PN_VOICE - 1u + sizeof PN_GLMODE - 1u + sizeof PN_PRIO - 1u + sizeof PN_ALLOC - 1u + sizeof PN_ORDER - 1u + sizeof PN_CLOCK - 1u + sizeof PN_MIDI_INPUT - 1u + sizeof PN_ROUTE - 1u + sizeof PN_GO - 1u + sizeof PN_SLCR - 1u + sizeof PN_SLDIV - 1u + sizeof PN_SLPQ - 1u + sizeof PN_APSYNC - 1u + sizeof PN_DKEYMODE - 1u + sizeof PN_TRKS - 1u + sizeof PN_LMODE - 1u + sizeof PN_RFOLW - 1u + sizeof PN_AOCT - 1u))
+#define N_ADEST ((const char *const *)(PNB + sizeof PN_DTIME - 1u + sizeof PN_HPROG - 1u + sizeof PN_LSYNC - 1u + sizeof PN_AMODE - 1u + sizeof PN_SCALE - 1u + sizeof PN_DTYPE - 1u + sizeof PN_RTYPE - 1u + sizeof PN_APDIV - 1u + sizeof PN_MSRC - 1u + sizeof PN_MDST - 1u + sizeof PN_ENGNAME - 1u + sizeof PN_LWAVE - 1u + sizeof PN_LWAVE6 - 1u + sizeof PN_DIV - 1u + sizeof PN_DRTIM - 1u + sizeof PN_ONOFF - 1u + sizeof PN_PFXRES - 1u + sizeof PN_HLEN - 1u + sizeof PN_HSKIP - 1u + sizeof PN_QUANT - 1u + sizeof PN_FTYPE - 1u + sizeof PN_VOICE - 1u + sizeof PN_GLMODE - 1u + sizeof PN_PRIO - 1u + sizeof PN_ALLOC - 1u + sizeof PN_ORDER - 1u + sizeof PN_CLOCK - 1u + sizeof PN_MIDI_INPUT - 1u + sizeof PN_ROUTE - 1u + sizeof PN_GO - 1u + sizeof PN_SLCR - 1u + sizeof PN_SLDIV - 1u + sizeof PN_SLPQ - 1u + sizeof PN_APSYNC - 1u + sizeof PN_DKEYMODE - 1u + sizeof PN_TRKS - 1u + sizeof PN_LMODE - 1u + sizeof PN_RFOLW - 1u + sizeof PN_AOCT - 1u + sizeof PN_ASRC - 1u))
+#define N_AMODE_N 35u                                  /* (v1.5.0: HARM INV STACK, seq.c AM_HARM ..; SPIRAL .. SHUFFL, JIANT FM's) */
 #define N_SCALE_N 16u
 #define N_DTYPE_N 17u
 #define N_RTYPE_N 5u
@@ -168,6 +176,8 @@ static const char PNB[] = PN_DTIME PN_HPROG PN_LSYNC PN_AMODE PN_SCALE PN_DTYPE 
 static __attribute__((noinline)) const char *desc_nm(const param_desc_t *d, int32_t i)
 {
     const char *p = (const char *)d->names;
+    if (d->names == N_WAVEF && (uint32_t)i - WT_U0 < WT_NS)   /* (v1.3b5) WAVE A's user tables, by slot */
+        return str_nth(WT_UNM, (unsigned)i - WT_U0);
     return (uintptr_t)p - (uintptr_t)PNB < sizeof PNB || (uintptr_t)p - (uintptr_t)PNE < sizeof PNE ?
            str_nth(p, (unsigned)(d->min < 0 ? i - d->min : i)) :   /* (v1.1b11: a packed list below 0, MATH's TIME from
                                                          * LOCK -1, named from its min; a pointer list's, FUNC's RATE, its
@@ -185,9 +195,9 @@ _Static_assert(P_E0 <= 127, "preset_t.mod names a parameter in an int8_t");
 static const param_desc_t *track_desc(const track_t*,uint32_t);
 static const param_desc_t UG_DESC[2] __attribute__((section(".rodata.tape"))) = {   /* (v1.1b12) USER: SEED B, MUTA */
     PD("SEED B", F_INT, 0, 191, 0), PD("MUTA", F_INT, 0, 127, 0)};
-static const param_desc_t HV_PG3[4];                    /* (eng_hive.c: HIVE's lists, by HV_ID) */
-static const uint8_t HV_ID[4];
-static void preset_mods(track_t *t, const preset_t *pr)
+static const param_desc_t *hv_desc(const track_t *t, uint32_t id);   /* (v1.4.4, eng_hive.c: HIVE's MATERIAL SOURCE, its
+                                                         * pick, TUNE / VAR) */
+static __attribute__((noinline)) void preset_mods(track_t *t, const preset_t *pr)
 {
     const int8_t *m = pr->mod;
     for (; m && m[0] >= 0; m += 2)
@@ -215,7 +225,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_LD_AMP] = PD("AMP", F_PCT, 0, 127, 0),
     [P_AMODE] = {"MODE", F_ENUM, 0, N_AMODE_N - 1, 0, N_AMODE},
     [P_ARATE] = {"RATE", F_ENUM, 0, N_DIV_N - 1, 2, N_DIV},
-    [P_AOCT] = PD("OCT", F_INT, 1, 4, 1),
+    [P_AOCT] = {"OCT", F_ENUM, 1, 12, 1, N_AOCT},   /* (v1.5.0) 5..12 the octaves down and centred */
     [P_AGATE] = PD("GATE", F_PCT, 1, 127, 64),
     [P_ASWING] = PD("ARP SWG", F_PCT, 0, 100, 0),
     [P_APROB] = PD("PROB", F_PCT, 0, 127, 127),
@@ -253,7 +263,7 @@ static const param_desc_t TP[P_COUNT] = {
     MSLOT(1), MSLOT(2), MSLOT(3), MSLOT(4),
 #undef MSLOT
 /* the OP ENV / OP LEVEL values of DIGITAL (ids 61..80): with FELUCCA_FM4 its operator envelopes; without it
- * inert, on no page and in no editor layout, read only when a DIGITAL sound converts (fm4_convert.c). Their labels
+ * inert, on no page and in no editor layout, (DIGITAL retired: read by nothing, its conversion gone). Their labels
  * stay: the editor's library files key parameters by label ("ATK#2" ..), so an old file's values still find them */
 #define FMOP(k) [P_FM##k##_ATK] = PD("ATK", F_TIME, 0, 127, 0), \
                 [P_FM##k##_DEC] = PD("DEC", F_TIME, 0, 127, 0), \
@@ -365,7 +375,7 @@ static const param_desc_t GP[G_COUNT] = {
 };
 
 static const param_desc_t LOFI_RTRG = {"RTRG", F_ONOFF, 0, 1, 1, 0};
-#define MATH_SPEED (FUNC_PX[16])                        /* (v1.1b12 speed) SPEED (MATH's, FUNC's: fp_kp[FK_SPEED]) */   /* (0.6.12) P_LRTRG on a MATH track (V10.6d: ON its default) */
+#define MATH_SPEED MATH_SPEED_D                         /* (v1.1b12 speed) SPEED (MATH's: fp_kp[FK_SPEED]) */   /* (0.6.12) P_LRTRG on a MATH track (V10.6d: ON its default) */
 static const param_desc_t TRK_CHANCE = {"CHANCE", F_PCTINV, 0, 127, 0, 0};   /* (0.6.37) P_TCHAN: 0 = 100 % */
 static const param_desc_t MORPH_DESC = {"MORPH", F_PCT, 0, 127, 0, 0};   /* (0.6.45) P_MORPH */
 static const param_desc_t CLEN_DESC = {"C.LEN", F_STEPS, 0, 64, 0, 0};   /* (0.6.47) P_CLEN (funcmotion, flash: its 65 names
@@ -373,12 +383,11 @@ static const param_desc_t CLEN_DESC = {"C.LEN", F_STEPS, 0, 64, 0, 0};   /* (0.6
 static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* (0.6.48) P_DXIMG */
 /* (V10.6) SEQ > EUCLID / MODES' knobs (ui_euclid.c: ids ID_EU0 + EK_*, the views of the selected track's settings) */
 #define ID_EU0 0xF0u
-#define ID_SC0 0xE8u                                    /* (V10.25) SCL > SCENE's four (ui_scene.c sc_desc) */
+#define ID_AR0 0x90u                                    /* (v1.5.0) the ARP's new knobs (arp_desc): ID_AR0 + AX_* */
 #define ID_CL0 0xC0u                                    /* (BYTE) DRONE CLAY's CLAY_NF and its MOD (eng_form.c CL_*, CL_SEL; clay.c clay_desc) */
 _Static_assert(ID_CL0 + CL_KEYS < 0xE0u && P_COUNT < ID_CL0, "DRONE CLAY's ids between the parameters and EQ's");
 static const param_desc_t *clay_page_desc(const track_t *t, uint32_t f, int16_t **valp);   /* (seq.c clay.c) */
 static const param_desc_t *eu_desc(uint32_t k, int16_t **valp);
-static const param_desc_t *sc_desc(uint32_t k, int16_t **valp);   /* (V10.25) ui_scene.c */
 /* N_CHRD: core.h PNE (v1.1b7) */
 /* N_CVOI: core.h PNE (v1.1b7) */
 static const param_desc_t CHORD_DESC[3] = {              /* (0.6.81) SCL > CHORD: P_CHRD P_CVOI P_CSTR */
@@ -417,21 +426,26 @@ static const param_desc_t FN_DESC[9] = {{"KEY TRK", F_PCTINV, -1, 127, 127, 0}, 
     {"DEST", F_INT, 0, 127, 127, N_FDST}};
 #define FKEYA_DESC (FN_DESC[5])
 #define FN_NAMED(d) ((d)->fmt == F_INT && (d) >= FN_DESC && (d) < FN_DESC + 9)   /* (MODE RATIO DIV DEST: right to left) */
+/* (v14h, the owner) ALIEN's capture knobs in the ARP's slots (P_AOCT .. P_AORDER: p-lockable, an old project's ARP
+ * defaults the neutral values): SPEED (1 = x1) BEND (64 - v) TRANSP SEND (127 = OFF) START KEYS (eng_alien.c AC_ID) */
+static const char *const AL_KEYSN[] = {"SLICE", "CHROM", 0}, *const AL_SPNM[] = {"x1/2", "x2/3", "x3/4", "x1", "x4/3", "x3/2", "x2", 0},
+                  *const AL_RADN[] = {"OFF", "ON", 0};
+/* (v1.4.2) AL_CD[0]: RADIO in the ARP's RATE slot (P_ARATE: ALIEN never read it), OFF the receiver quiet but for the
+ * captures played (eng_alien.c al_poll) */
+static const param_desc_t AL_CD[7] = {{"RADIO", F_ENUM, 0, 1, 1, AL_RADN}, {"SPEED", F_ENUM, -2, 4, 1, AL_SPNM + 2}, {"BEND", F_REG64, 40, 88, 64, 0},
+    {"TRANSP", F_SEMI, -24, 24, 0, 0}, {"SEND", F_INT, 0, 127, 127, 0}, {"START", F_INT, 0, 15, 0, 0},
+    {"KEYS", F_ENUM, 0, 1, 0, AL_KEYSN}};
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
     const engine_t *en = ENGINES[eng_idx(t->eng_req)];   /* (filters2: once) */
     if (id == MOT_DJF)                                /* (0.9.1) a DJ FILTER record (motion.c): the global's */
         return &GP[G_DJF];
-    if (en == &ENG_DRUMF && drumf_pdesc(id))          /* (v1.2b2) DRUM-F's lanes and FEEL, in slots of its own */
-        return drumf_pdesc(id);
-    if (en == &ENG_HIVE) {                            /* (v1.1b9) its STRIKE TUNE TIME HOLD */
-        uint32_t k;
-        for (k = 0; k < 4u; k++)
-            if (id == HV_ID[k]) return &HV_PG3[k];
-    }
+    if (en == &ENG_ALIEN && id - P_ARATE < 7u) return &AL_CD[id - P_ARATE];
+    if (en == &ENG_HIVE && hv_desc(t, id))            /* (v1.4.4) its MATERIAL SOURCE FORMULA / LISTEN / PAD, TUNE / VAR */
+        return hv_desc(t, id);
     if (id == P_SIMG && en != &ENG_DRUM)              /* (V10.49) a synth's STEREO IMAGE (codex/coherence:
                                                          * PLAY 2's KNOB 4; EXT: none, its voice is one) */
-        return 0 /* (BYTE: never) */ ? &NONE_DESC : &SIMG_DESC;
+        return en == &ENG_INPUT ? &NONE_DESC : &SIMG_DESC;
     if (id == P_DKEYMODE && en == &ENG_DRUM) return &DKEYMODE_DESC;
     if (id == P_KEY && en == &ENG_DRUM) return &DRUM_GAIN_DESC;   /* (JIANT BYTE) the kit's GAIN, in TIME's place */
     if (en == &ENG_WAVE && (id == P_MORPH || id == P_DXIMG || id == P_LRTRG || id == P_KEY))   /* (waveframes) VOICES WIDTH
@@ -453,8 +467,6 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         ab = *lofi_desc(t, 2u); ab.label = "ALGO B";
         return &ab;
     }
-    if ((en == &ENG_FUNC || en == &ENG_DRUMF) && func_pdesc(id))   /* (funcplay) FUNC's GROOVE and LAYERS (core.h P_FDEN ..) */
-        return func_pdesc(id);
     if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
         const engine_t *e = en;
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
@@ -494,10 +506,9 @@ static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
     if (id == P_GAIN && e == ENGI_FORM)                 /* (gainall) a FORM part's RATE B there (eng_form.c P_FRB), as stored */
         return &HUM_DESC[2];
-    if (e == ENGI_DRUMF && drumf_pdesc(id))           /* (v1.2b2) DRUM-F's own */
-        return drumf_pdesc(id);
-    if (ENG_FN(e) && func_pdesc(id))                  /* (funcplay) DENSITY RANGE bipolar: a FUNC part's ranges */
-        return func_pdesc(id);
+    if (e == ENGI_ALIEN && id - P_ARATE < 7u)           /* (v14h) ALIEN's capture knobs, (v1.4.2) RADIO (their ranges:
+                                                         * locks, stores) */
+        return &AL_CD[id - P_ARATE];
     return id >= P_E0 ? &ENGINES[e]->edit[id - P_E0] : &TP[id];
 }
 /* (V10.6z4) the default a store (projects, user presets) leaves out or fills in: GATE's 50 % as every store before
@@ -583,6 +594,8 @@ static const uint8_t DTIME_ORDER[N_DTIME_N] = {9, 8, 7, 6, DT_DOT + 2u, 0, DT_DO
 #endif
                                                  };   /* the divisions as DIV_ORDER,
                                                          * then the free times, short to long */
+/* (v1.3b5) the top of d's range a dice or a generator may pick: WAVE A's user tables never (a sound made on any FM-1) */
+static int32_t desc_rmax(const param_desc_t *d) { return d->names == N_WAVEF && d->max >= (int32_t)WT_U0 ? (int32_t)WT_U0 - 1 : d->max; }
 static const uint8_t *enum_order(const param_desc_t *d)
 {
     return d->names == N_DIV ? DIV_ORDER : d->names == N_SLDIV ? SLDIV_ORDER : d->names == N_DTIME ? DTIME_ORDER :
@@ -653,10 +666,33 @@ static int32_t semi_snap(int32_t v)
             best = C[i];
     return best;
 }
+/* (JIANT FM V10.8.89's, the owner: "a GLOBAL ENVELOPE page ... each ADSR stage at OFF leaves the tracks as they are and
+ * each one scales proportionally, the decay on every track for example") GLO > GLOBAL ENVELOPE: KNOB 1..4 ATK DEC SUS REL,
+ * -19 .. 19 each, 0 (the middle) OFF. Each step one of the times' own steps (ENV's knobs: 1 ms .. 10 s, x10000 over 127, so
+ * +k is every time x 10000^(k/127)): +19 x3.97, -19 x0.25, the same factor on every track whatever its own value; SUS its
+ * level times that factor (up to the top). Every track's ENV (the amplitude envelope of WAVE MATH FUNC DRUM-F HIVE EXT,
+ * ENV DEST through it, a kit's ENV) and a DRUM-W kit's hits' DECAY (P_E3, DECAY's steps x1.5: the kit's 9 octaves over
+ * 127); ENV 2 and the filters' and the pads' own envelopes as they are. Applied a block at a time in the matrix's place
+ * (mod.c genv_mod, mod_begin; life.c life_master's mask), put back after the part: no knob moves. Every knob OFF: nothing
+ * runs, the sound bit for bit. Kept with the project ('G' 'E', project.c; absent: OFF). In the pool (the RAM is full) */
+#define ID_GE0 0xA8u                                    /* (past DRUM-F SOUND's, under FUNC MOTION's) */
+#define GE_MAX 19
+static const param_desc_t GENV_DESC[4] __attribute__((section(".rodata.tape"))) = {
+    PD("ATK", F_INT, -GE_MAX, GE_MAX, 0), PD("DEC", F_INT, -GE_MAX, GE_MAX, 0), PD("SUS", F_INT, -GE_MAX, GE_MAX, 0),
+    PD("REL", F_INT, -GE_MAX, GE_MAX, 0)};
+static union { int16_t v[4]; uint32_t w[2]; } genv_s __attribute__((section(".pool"), aligned(4)));
+#define genv_v genv_s.v
+#define GENV_ON (genv_s.w[0] | genv_s.w[1])            /* (a knob of GLOBAL ENVELOPE off its middle) */
+static const uint8_t GENV_F[GE_MAX + 1] __attribute__((section(".rodata.tape"))) =   /* 10000^(k/127), Q6 */
+    {64, 69, 74, 80, 86, 92, 99, 106, 114, 123, 132, 142, 153, 164, 177, 190, 204, 220, 236, 254};
 static void param_format(const param_desc_t *d, int32_t v, char *val, const char **unit)
 {
     *unit = "";
     fmt_named = d->fmt == F_ENUM;
+    if (d->names == N_WAVEF && (uint32_t)v - WT_U0 < WT_NS) {   /* (v1.3b5) a user table: its name, "U3 ?" missing */
+        wt_label((uint32_t)v - WT_U0, val, 6u);
+        return;
+    }
     if (d == &GP[G_CLOCK] && v == 1) {                  /* (V10.37) CLOCK USB+BT on a card: USB, +BT as its unit */
         str_cpy(val, "USB", 6);
         *unit = "+BT";
@@ -668,6 +704,22 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_named = 1;
         return;
     }
+    if (d == &ENG_ALIEN.edit[0]) {                      /* (v1.4a1) ALIEN's DIAL: 87.5 .. 113.0, its MHz */
+        fmt_fix(val, 875 + (v + 128), 1);
+        return;
+    }
+    if (d == &AL_CD[4]) {                               /* (v14h) ALIEN's SEND: BUS AMOUNT (127 - v: BUS << 5 | AMOUNT) */
+        v = 127 - v;
+        if (v >> 5) { fmt_int(val, v & 31); *unit = str_nth("\0" "CHO\0" "DLY\0" "REV", (uint32_t)v >> 5); }
+        else str_cpy(val, "OFF", 7);
+        fmt_named = 1;
+        return;
+    }
+    if (d > &ENG_ALIEN.edit[0] && d < &ENG_ALIEN.edit[8]) {   /* (v1.4b2) ALIEN's other knobs: what each does now, a word */
+        str_cpy(val, al_word((uint32_t)(d - ENG_ALIEN.edit), v), 7);
+        fmt_named = 1;
+        return;
+    }
     if (d == &MATH_SPEED) {                             /* (v1.1b12 speed) 1/256 .. 1/8 .. .71 .. 1 .. 1.41 .. 16, X */
         uint32_t s = spd_q16(v), c = (s * 25u + 8192u) >> 14;   /* (x100) */
         if (v < 0 && (!(v & 7) || c < 10u)) {          /* (the octaves down, under 0.1: 1/N) */
@@ -675,6 +727,17 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         } else
             fmt_fix(val, (int32_t)(c % 100u ? c : c / 100u), c % 100u ? 2 : 0);
         *unit = "X";
+        return;
+    }
+    if ((uint32_t)(d - GENV_DESC) < 4u) {              /* GLOBAL ENVELOPE: OFF, else its factor X0.25 .. X3.97 */
+        int32_t f = GENV_F[v < 0 ? -v : v];
+        fmt_named = 1;
+        str_cpy(val, "OFF", 6);
+        if (v) {
+            val[0] = 'X';
+            val[1] = '0';                               /* (X0.25: under 1 its 0) */
+            fmt_fix(val + 1 + (v < 0), v > 0 ? (f * 100 + 32) >> 6 : (6400 + f / 2) / f, 2);
+        }
         return;
     }
     if (d == &TP[P_LPHASE] && v < 0) {                  /* (0.6.51) the LFO's PHASE FREE */
@@ -812,22 +875,22 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_
        GR_SLCR, GR_MOD, GR_PATS_, GR_SONG, GR_TOOLS, GR_CHANCE_, GR_MOTION_, GR_EVENTS, GR_DXSND, GR_MSEQ, GR_SLPIT,
        GR_FMOP_, GR_FMOP2_, GR_FMENV_,
        GR_COMP, GR_EUCLID, GR_MORPH_, GR_DXIMG, GR_FUGUE, GR_SHAPE, GR_PUNCH, GR_BUSES, GR_FOCUS, GR_STAGE,
-       GR_LYRIC_, GR_GCOMP_, GR_LIVE_, GR_SCENE, GR_SONGSAVE, GR_SPLIT, GR_SPLIT2, GR_LYRSTEP_, GR_TRACKGEN, GR_SWARM_, GR_CLAY, GR_HARM };   /* append only */   /* (0.8.5:
+       GR_LYRIC_, GR_GCOMP_, GR_LIVE_, GR_SCENE_, GR_SONGSAVE, GR_SPLIT, GR_SPLIT2, GR_LYRSTEP_, GR_TRACKGEN, GR_SWARM_, GR_CLAY, GR_HARM };   /* append only */   /* (0.8.5:
                                                          * LENTE's EDIT > FOCUS, ENV > STAGE) */   /* (0.6.99) FX > PUNCH: the punch-in lane */   /* (JIANT 0.6.39) SEQ > COMP: the step components (ui_input.c comp_*, ui_graph.c graph_comp) */   /* (JIANT 0.6.10, from Felucca 1.5: FM6's operator pages, ui_fm6op.c) */
 
 /* (V10.7.33) PHRASES and CHANCE out (core.h FELUCCA_PHRASES): a value no page's byte holds, every test of them false */
 #define GR_PATS (FELUCCA_PHRASES ? GR_PATS_ : 0x100u)
 #define GR_CHANCE (FELUCCA_PHRASES ? GR_CHANCE_ : 0x101u)
 /* (BYTE, flash) the retired engines' pages, never shown: FM6's OPERATOR, OP ENV, OPERATOR 2, VOICE's WORDS and LYRICS,
- * SWARM's two, GLO > COMP (removed). Their rows stay in PAGES (the indices), as MORPH's (GR_MORPH: page_visible hides
- * it); their graphs values no page's byte holds, so every test of them folds away with the code it guarded */
+ * GLO > COMP (removed; SWARM's two too from BYTE 0.16 to v1.3b3). Their rows stay in PAGES (the indices), as MORPH's
+ * (GR_MORPH: page_visible hides it); their graphs values no page's byte holds, so every test of them folds away with the code it guarded */
 #define GR_FMOP 0x102u
 #define GR_FMOP2 0x103u
 #define GR_FMENV 0x104u
 #define GR_LYRIC 0x105u
 #define GR_GCOMP 0x106u
 #define GR_LYRSTEP 0x107u
-#define GR_SWARM 0x108u
+#define GR_SWARM GR_SWARM_                       /* (v1.3b7: SWARM's two back, the owner) */
 /* (BYTE, as FM's deadcode) the rows without a title (page_visible): their graphs too, values no page's byte holds:
  * AUTOMATION's, MORPH's (WORDS LYRICS SWARM OPERATOR ..), LIVE's KEYS and RAILS */
 #define GR_MOTION 0x109u
@@ -899,11 +962,14 @@ static int16_t dnz_v[NTRK] __attribute__((section(".bss.tape")));
  * alone, in the middle: MIX 100 and the send whole, a vibrato. Kept with the project ('C' 'M', project.c; absent: 0) */
 #define ID_CMIX (ID_EQ0 + 4u)
 #define ID_FP0 0xE5u                                    /* (funcplay) FUNC's LAYERS: BLEND, KEYS (eng_lofi.c func_view) */
-#define ID_FM0 0xB0u                                    /* (funcmotion) FUNC's MOTION: STEREO MOVE TIMBRE COLOR (fp_kp[2..5]);
-                                                         * (func-rate) + 4 .. 8: RATE, B LEVEL TONE OCT RATE (fp_kp[6..10]) */
+#define ID_DS0 0xA0u                                    /* (v1.3b1) DRUM-F's SOUND: the sound a key picked, its four
+                                                         * (eng_lofi.c drumf_sound) */
+#define ID_FM0 0xB0u                                    /* (funcmotion) FUNC's MOTION: STEREO MOVE TIMBRE COLOR (retired);
+                                                         * (func-rate) + 4 .. 8: RATE, B LEVEL TONE OCT RATE (retired);
+                                                         * + 9: MATH's SPEED (fp_kp[FK_SPEED]) */
 static const param_desc_t CMIX_DESC __attribute__((section(".rodata.tape"))) = PD("MIX", F_PCT, 0, 100, 0);
 static int16_t cho_mix __attribute__((section(".bss.tape")));
-static int16_t cru_v[NTRK] __attribute__((section(".pool")));   /* (V10.7.33) CRUSH (0..127: DIST's DRIVE, shown 0..100 %) */
+static int16_t cru_v[NTRK] __attribute__((section(".pool"), aligned(4)));   /* (V10.7.33) CRUSH (0..127: DIST's DRIVE, shown 0..100 %) */
 /* (BYTE ott) FX > OTT, a track each (fx.c ott_block): DEPTH (0: off, the track's chain as before, bit for bit), TIME (the
  * envelopes' release; the attack ~1/20 of it), UP/DN (- less upward, + less downward), X-OVER (the two bands' split).
  * Not track parameters (no slot left, as CRUSH): kept with the project ('O' 'T', project.c proj_ott; without it: these
@@ -931,38 +997,35 @@ static const param_desc_t GATE_DESC[3] __attribute__((section(".rodata.tape"))) 
     PD("REV", F_INT, 0, 127, 0), PD("DLY", F_INT, 0, 127, 0), PD("GATE", F_INT, 0, 127, 0)};
 static int16_t fx_gt[2] __attribute__((aligned(4), section(".lowbuf")));   /* the reverb's, the delay's (the RAM is full) */
 static uint8_t eu_hold;                                  /* (ui_euclid.c's: OCT+ held) */
-/* (V10.7.34, the owner: "organic, self-modulating voices") LIFE (life.c): HOME > LIFE's four, LIFE NUMBERS FRAGMENTS LINK (0..100;
- * LIFE 0: every voice and track as before, bit for bit), then each track's LIFE (EDIT > VOICES 3 KNOB 2, ID_LIF; 0..100,
- * times the global one). Not song or track parameters (as BALANCE: no slot left): kept with the project ('X' 'L',
- * project.c proj_xm; a project without it, every one before V10.7.34: these defaults, LIFE off) */
+/* (V10.7.34) LIFE (life.c); (v1.3b6, the owner) JIANT FM's: HOME > LIFE's four, FILTER TIMBRE STEREO FX (0..100; all 0:
+ * every voice and track as before, bit for bit), then each track's LIFE (EDIT > VOICES 3 KNOB 2, ID_LIF; 0..100, how far
+ * LIFE moves it). Not song or track parameters (as BALANCE: no slot left): kept with the project ('L' 'F', project.c, the
+ * last; an older project's 'X' 'L' read into them, proj_xm; none: these defaults, LIFE off) */
 #define ID_VMAX 0xE7u                                   /* (eumel: was 0xF4, MODES' KNOB 1 = ID_EU0 + 4: page_desc took it as VOICES) */
-static int16_t voice_limit[NTRK] __attribute__((section(".pool")));
+static int16_t voice_limit[NTRK] __attribute__((section(".pool"), aligned(4)));
 static const param_desc_t VMAX_DESC = PD("VOICES", F_INT, 1, NVOICE, NVOICE);
 static void voice_limits_default(void) { uint32_t k; for (k=0;k<NTRK;k++) voice_limit[k]=NVOICE; }
 #define ID_LIF 0xEFu
-enum { LIFE_AMT, LIFE_NUMBERS, LIFE_FRAGMENTS, LIFE_LINK, LIFE_N };
-#ifndef LIFE_DEF
-#define LIFE_DEF 0
-#endif
-static const int8_t LIFE_DEFS[LIFE_N] = {LIFE_DEF, 65, 60, 40};
+enum { LIFE_FILTER, LIFE_TIMBRE, LIFE_STEREO, LIFE_FX, LIFE_N };
 #define LIFE_TDEF 100
 static const param_desc_t LIFE_DESC __attribute__((section(".rodata.tape"))) = PD("LIFE", F_PCT, 0, 100, LIFE_TDEF);   /* (the track's) */
-/* Formula LIFE: typed numbers, executable fragments and note intermodulation. Values retain the four-slot storage layout. */
-static const char *const LIFE_NM[LIFE_N] = {"LIFE", "NUM", "FRAG", "LINK"};
-static int16_t life_v[LIFE_N + NTRK] __attribute__((section(".pool")));   /* (life_defaults at power-on: main.c) */
+static const char *const LIFE_NM[LIFE_N] = {"FILTER", "TIMBRE", "STEREO", "FX"};
+static int16_t life_v[LIFE_N + NTRK] __attribute__((section(".pool"), aligned(4)));   /* (life_defaults at power-on: main.c) */
+static uint8_t life_mix[3] __attribute__((section(".pool"), aligned(4)));   /* (life.c: TIMBRE's exchange balance, NUMBERS FRAGMENTS LINK) */
+static const int8_t LIFE_DEFS[LIFE_N] = {0, 0, 0, 0};   /* (JIANT FM's: LIFE off; its 4 B kept where the old ones were) */
 static int32_t life_def(uint32_t k) { return k < LIFE_N ? LIFE_DEFS[k] : LIFE_TDEF; }   /* (value k of life_v) */
 static void life_defaults(void)
 {
     uint32_t k;
     for (k = 0; k < LIFE_N + NTRK; k++)
         life_v[k] = (int16_t)life_def(k);
+    life_mix[0] = 65; life_mix[1] = 60; life_mix[2] = 40;   /* (the old HOME > LIFE's NUM FRAG LINK defaults) */
 }
 static uint8_t lfo_ph_mem[NTRK];
 static int lfo_mode_of(const track_t *t) { return t->p[P_LPHASE] < 0; }   /* 1 FREE */
 /* (BYTE, as JIANT FM's deadcode) a page no chain shows keeps its row (the index, its ids for the section's masks), its
  * title empty: ui.c page_visible hides every page without one (AUTOMATION, SEQ's SONG, CLIPS, BALANCE, MORPH, ROTOR,
- * FM6's OPERATOR OP ENV OPERATOR 2 OP1..OP4 ENV OP LEVEL, PHRASES, CHANCE, LIVE's KEYS RAILS, VOICE's WORDS LYRICS,
- * SWARM SWARM 2) */
+ * FM6's OPERATOR OP ENV OPERATOR 2 OP1..OP4 ENV OP LEVEL, PHRASES, CHANCE, LIVE's KEYS RAILS, VOICE's WORDS LYRICS) */
 static const page_t PAGES[] = {
     {"ENV", FAM_ENV, SC_TRACK, GR_ADSR, {P_ATK, P_DEC, P_SUS, P_REL}},
     {"ENV DEST", FAM_ENV, SC_TRACK, GR_NONE, {P_ED_FLT, P_ED_PIT, P_ED_SHP, P_ELOOP}},   /* JIANT 0.4: LOOP */
@@ -1002,8 +1065,6 @@ static const page_t PAGES[] = {
     {"CHORD", FAM_SCL, SC_TRACK, GR_NONE, {P_CHRD, P_CVOI, P_CSTR, 0xFF}},   /* (0.6.81) a key plays a chord (seq.c) */
     {"HARMONY", FAM_SCL, SC_GLOBAL, GR_HARM, {G_HPROG, G_HLEN, G_HEXT, G_HSKIP}},   /* (BYTE, FM V10.7.66) a progression
                                                          * every melodic source follows (seq.c hm_shift; ui_lzpage.c graph_harm) */
-    {"SCENE", FAM_SCL, SC_TRACK, GR_SCENE, {ID_SC0, ID_SC0 + 1u, ID_SC0 + 2u, ID_SC0 + 3u}},   /* (V10.25) the multitimbral
-                                                         * mode: SCENE, TRACK, ROLE, CHORD (ui_scene.c) */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
     /* (BYTE, the owner: FORM out as an engine) SEQ > DRONE CLAY: ON, the drone's OCT, its PITCH, its RATE; CLAY MOD and
@@ -1064,6 +1125,9 @@ static const page_t PAGES[] = {
     {"MIX", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},     /* .. PAD LEVEL STEREO METAL */
     {"SOUND 3", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (JIANT 0.4) MODE, the pitch modulation, DRIVE */
     {"SEND", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (v1.2, was SOUND 4) PAD BUS AMOUNT TONE */
+    {"SNARE", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},  /* (v1.4b2) the SNARE's layer: BODY TUNE WIRES LENGTH */
+    {"KICK", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (v14g) the KICK's CLICK DRIVE; a PART's DUCK depth */
+    {"CURVE", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},  /* (v14h) the references' laws: SWEEP SNAP METAL CUBE */
     {"LEVELS", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, P_LN3}},   /* DRUM only: the sounds' levels (was LANES) */
     {"LEVELS 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN4, P_LN5, P_LN6, P_LN7}},
     {"" /* OP1 ENV */, FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_REL}},
@@ -1091,8 +1155,10 @@ static const page_t PAGES[] = {
                                                          * (codex/coherence) LOAD ERASE SAVE, as USER (G_SLOT: ERASE's place) */
     {"ARRANGE", FAM_SAVE, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.6.12) the project's song (SEQ > SONG) */
     {"TOOLS", FAM_SAVE, SC_GLOBAL, GR_TOOLS, {G_CLRSEQ, G_INITSND, 0xFF, 0xFF}},
-    {"ARP", FAM_ARP, SC_TRACK, GR_ARP, {P_AMODE, P_ARATE, P_AOCT, P_AGATE}},
-    {"ARP 2", FAM_ARP, SC_TRACK, GR_NONE, {P_ASWING, P_APROB, P_AHOLD, P_AORDER}},
+    {"ARP", FAM_ARP, SC_TRACK, GR_ARP, {P_AMODE, ID_AR0 + AX_HITS, ID_AR0 + AX_STEPS, P_AOCT}},   /* (v1.5.0, the owner: two
+                                                         * pages; OCT+ held on either: ROT SRC E2 SWG, page_desc; HOLD the
+                                                         * ARP button tapped twice; ORDER MODE's ORD; PROB kept, no knob) */
+    {"MOD", FAM_ARP, SC_TRACK, GR_ARP, {P_ARATE, P_AGATE, ID_AR0 + AX_DEST, ID_AR0 + AX_AMT}},
     /* (0.6.90) SEQ: STEP (the piano roll) and the pages that edit it, one after another: NOTE, TIMING, STRETCH, COMP,
      * COMP 2, WHEN; then the track's: PATTERN, SHIFT, HUMAN, PLAYHEADS, AUTOMATION, AUTO LIST, MUTATE; PHRASES, SONG and
      * CHANCE out of the cycle (ui.c page_visible) */
@@ -1139,8 +1205,9 @@ static const page_t PAGES[] = {
     {"MODES", FAM_SEQ, SC_TRACK, GR_EUCLID, {ID_EU0 + 4u, ID_EU0 + 5u, ID_EU0 + 6u, ID_EU0 + 7u}},   /* (V10.6) the four
                                                          * modes' amounts */
     {"LFO 2", FAM_LFO, SC_TRACK, GR_LFO, {ID_LPHS, 0xFF, 0xFF, 0xFF}},   /* (0.9.18) PHASE: where TRIG starts (FREE: dimmed) */
-    {"" /* KEYS */, FAM_GLO, SC_GLOBAL, GR_LIVE_, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (p2, main 0.9.11) GLO > LIVE: the keys a board of
-                                                         * live modifiers (ui_live.c, seq_live.c) */
+    {"GLOBAL ENVELOPE", FAM_GLO, SC_GLOBAL, GR_NONE, {ID_GE0, ID_GE0 + 1u, ID_GE0 + 2u, ID_GE0 + 3u}},   /* (FM V10.8.89)
+                                                         * GLO > ENVELOPE, in KEYS' row (gone with FELUCCA_LIVE; the index
+                                                         * kept): (p2, main 0.9.11) GLO > LIVE's keys */
     {"" /* RAILS */, FAM_GLO, SC_GLOBAL, GR_LIVE_, {0xFF, 0xFF, 0xFF, 0xFF}},   /* .. the six sequences as rails, four knobs
                                                          * (codex/coherence: KEYS RAILS, were MANO RIELES) */
     {"TIMELINE", FAM_SAVE, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (add15) the song as lanes (was ARRANGE 2): a row's tracks, the section each
@@ -1155,9 +1222,9 @@ static const page_t PAGES[] = {
     {"" /* CLIPS */, FAM_SAVE, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (V10.6s) tracks x parts: KNOB 1 the track, 2 the part,
                                                          * OCT+ the cell, OCT- the track stops, F3-B3 a part, REC the song
                                                          * (ui_lzsave.c graph_clips, song_main.c clip_launch) */
-    {"" /* SWARM */, FAM_EDIT, SC_TRACK, GR_MORPH_, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (V10.6z6) a SWARM track's FAR / NEAR: SIDE RATE MOVE
+    {"SWARM", FAM_EDIT, SC_TRACK, GR_SWARM_, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (V10.6z6) a SWARM track's FAR / NEAR: SIDE RATE MOVE
                                                          * TONE, (SWARM 2) SIDE NOISE MOD NOW (ui_dx.c sw_ui_*) */
-    {"" /* SWARM 2 */, FAM_EDIT, SC_TRACK, GR_MORPH_, {0xFF, 0xFF, 0xFF, 0xFF}},
+    {"SWARM 2", FAM_EDIT, SC_TRACK, GR_SWARM_, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (v1.3b7: back, SWARM's) */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E7}},   /* (V10.7.21) ANALOG's EDIT 1 (OSC): WAVE DETUNE MIX
                                                          * INT; its EDIT 2 gone (FILTER has TYPE CUT RES DRIVE), NOISE on
                                                          * FOCUS (ui.c page_visible) */
@@ -1170,22 +1237,22 @@ static const page_t PAGES[] = {
     /* (BYTE 0.17) FUNC's EDIT 1 and EDIT 2 (ui.c page_visible: its alone, the others' not), named RECIPE and KNOBS (its
      * page_title, params.c PG_TI): FORM (rule 4: the page that picks picks with KNOB 1) RUN ROOT and the filter's
      * CUT; A B C D by FORM's names */
-    {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E7, P_E0, P_E6, ID_FM0 + 4u}},   /* (func-rate: RATE, was the FILTER's CUT) */
-    {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E2, P_E3, P_E4, P_E5}},
+    {"", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E7, P_E0, P_E6, 0xFF}},   /* (v1.4a1: FUNC retired, the rows kept untitled) */
+    {"", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E2, P_E3, P_E4, P_E5}},
     /* (waveframes) WAVE's: UNISON (VOICES WIDTH BLEND, DETUNE again), FRAMES (SMOOTH STEP, WSEQ; WSEQ's RATE; CAOS), WSEQ
      * (the STEP MOD lane as frames: the step, its FRAME, LEN, GLIDE) */
     {"UNISON", FAM_EDIT, SC_TRACK, GR_NONE, {P_MORPH, P_DXIMG, P_LRTRG, P_E6}},
     {"FRAMES", FAM_EDIT, SC_TRACK, GR_NONE, {P_KEY, P_MSDIV, P_CAOS, 0xFF}},
     {"WSEQ", FAM_EDIT, SC_TRACK, GR_MSEQ, {0xFF, P_MS0, P_MSLEN, P_MSSLW}},
-    {"COLONY", FAM_EDIT, SC_TRACK, GR_NONE, {P_HVPAIR, P_E1, P_E2, P_HVTIME}},   /* (v1.1b9) HIVE's third: TUNE SWARM BLOOM
-                                                         * TIME (ui.c page_visible: its alone; hive2's TOUCH row) */
+    {"TOUCH", FAM_EDIT, SC_TRACK, GR_NONE, {P_E6, P_E1, P_E7, P_HVTUN}},   /* (v1.4.4) HIVE's third: PLACE SPREAD BITE, TUNE
+                                                         * or VAR (ui.c page_visible: its alone) */
     /* (funcplay) FUNC's GROOVE (every recipe's DENSITY SWING COMPLEX RANGE) and LAYERS (a second recipe: FORM B, BLEND,
      * the keys'), its alone (ui.c page_visible) */
-    {"GROOVE", FAM_EDIT, SC_TRACK, GR_NONE, {P_FDEN, P_FSWG, P_FCPX, P_FRNG}},
-    {"EXTRA", FAM_EDIT, SC_TRACK, GR_NONE, {P_FFB, ID_FP0, ID_FP0 + 1u, ID_FM0 + 9u}},   /* (v1.1b12 speed: KNOB 4 SPEED,
+    {"", FAM_EDIT, SC_TRACK, GR_NONE, {P_FDEN, P_FSWG, P_FCPX, P_FRNG}},   /* (v1.4a1: FUNC retired, untitled) */
+    {"", FAM_EDIT, SC_TRACK, GR_NONE, {P_FFB, 0xFF, 0xFF, 0xFF}},   /* (v1.1b12 speed: KNOB 4 SPEED,
                                                          * free, on RATE's grid) */
-    {"MOTION", FAM_EDIT, SC_TRACK, GR_NONE, {ID_FM0, ID_FM0 + 1u, ID_FM0 + 2u, ID_FM0 + 3u}},   /* (funcmotion) its alone */
-    {"LAYER", FAM_EDIT, SC_TRACK, GR_NONE, {ID_FM0 + 5u, ID_FM0 + 6u, ID_FM0 + 7u, ID_FM0 + 8u}},   /* (func-rate) B's LEVEL
+    {"", FAM_EDIT, SC_TRACK, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (v1.4a1: FUNC's MOTION, LAYER B retired) */
+    {"", FAM_EDIT, SC_TRACK, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (func-rate) B's LEVEL
                                                          * TONE OCT RATE, its alone */
     {"OTT", FAM_FX, SC_TRACK, GR_NONE, {ID_OT0, ID_OT0 + 1u, ID_OT0 + 2u, ID_OT0 + 3u}},   /* (BYTE ott) the track's two-band
                                                          * up / down compressor (FX's TRACK, after AUTO PAN; last: the rows'
@@ -1193,16 +1260,12 @@ static const page_t PAGES[] = {
     /* (v1.1b9) HIVE's STRING (DECAY TONE STIFF BITE) and TOUCH (STRIKE BOW PLACE HOLD), its EDIT 1 and EDIT 2 (its
      * page_title; ui.c page_visible: its alone), and MOTION: the track's LFO RATE, DEST SHAPE and FILTER, ENV DEST
      * FILTER by HIVE's names (track_desc), after the rows before (their indices kept) */
-    {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E5, P_E3, P_E7}},
-    {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_HVTCH, P_E4, P_E6, P_HVHOLD}},
+    {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_HVMAT, P_E0, P_E5, P_E3}},   /* (v1.4.4) BODY: MATERIAL DECAY BRIGHT STIFF */
+    {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_HVSRC, P_HVSEL, P_E2, P_E4}},   /* .. STRIKE: SOURCE, its pick, GRAIN LENGTH */
     {"MOTION", FAM_EDIT, SC_TRACK, GR_NONE, {P_LRATE, P_LD_SHP, P_LD_FLT, P_ED_FLT}},
-    /* (v1.2b2) DRUM-F's lanes, each its LEVEL (A B C D) TUNE DECAY SWEEP (SNAP, METAL), and FEEL: GLITCH HUMAN ACCENT COLOR
-     * (eng_lofi.c DRUMF_PX; ui.c page_visible: its alone), after the rows before (their indices kept) */
-    {"KICK", FAM_EDIT, SC_TRACK, GR_NONE, {P_E2, P_LN1, P_LN2, P_LN3}},
-    {"SNARE", FAM_EDIT, SC_TRACK, GR_NONE, {P_E3, P_LN4, P_LN5, P_LN6}},
-    {"HAT", FAM_EDIT, SC_TRACK, GR_NONE, {P_E4, P_ARATE, P_AOCT, P_AGATE}},
-    {"PERC", FAM_EDIT, SC_TRACK, GR_NONE, {P_E5, P_ASWING, P_APROB, P_AORDER}},
-    {"FEEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_AHOLD, P_KEY, ID_FM0 + 6u, ID_FM0 + 3u}},   /* (COLOR: MOTION's, the same) */
+    /* (v14h, the owner) ALIEN's capture pages (ui.c page_visible: its alone; the ARP's slots, track_desc AL_CD) */
+    {"CAPTURA", FAM_EDIT, SC_TRACK, GR_NONE, {P_AORDER, P_ARATE, 0xFF, P_APROB}},   /* (v14h) ALIEN's: KEYS, (v1.4.2) RADIO, the capture's SEND */
+    {"CAP EDIT", FAM_EDIT, SC_TRACK, GR_NONE, {P_AHOLD, P_AOCT, P_ASWING, P_AGATE}},   /* START SPEED TRANSP BEND */
 };
 #define SPLIT_PAGE(pg) (FELUCCA_SPLIT && (uint32_t)((pg)->graph - GR_SPLIT) < 2u)   /* (V10.7.32: out, core.h) */
 #define STAGE_PAGE(pg) (FELUCCA_ENVX && (pg)->graph == GR_STAGE)   /* (V10.7.32: ENV > STAGE out, core.h) */
@@ -1210,7 +1273,7 @@ static const page_t PAGES[] = {
 #define BAR_PAGE(pg) ((pg)->graph == GR_STEPS && (pg)->id[1] == P_SLEN)
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
 /* an EDIT page's name in its engine's page_title: 0 its first (from P_E0; BYTE 0.17: FUNC's RECIPE, from FORM), else 1 */
-#define PG_TI(pg) ((pg)->id[0] != P_E0 && (pg)->id[0] != P_E7)
+#define PG_TI(pg) ((pg)->id[0] != P_E0 && (pg)->id[0] != P_E7 && (pg)->id[0] != P_HVMAT)   /* (v1.4.4: HIVE's BODY from MATERIAL) */
 static uint8_t mod_ui_slot;      /* the MOD page: the matrix slot (0..3) KNOB 2..4 edit */
 static uint8_t ms_ui_step;       /* (JIANT) the MSEQ page: the step (0..15) KNOB 2 edits */
 /* (bigtext) N_RFOLW: packed, PNB */
@@ -1219,6 +1282,7 @@ static const param_desc_t RESO_FOLW = {"FOLLOW", F_ENUM, 0, N_RFOLW_N - 1, 0, N_
 static const param_desc_t REV_PRE = PD("PRE", F_INT, 0, 100, 0);       /* ROOM / SPRING: the pre-delay, ms (G_RPRE) */
 static const param_desc_t REV_AIR = PD("AIR", F_SEMI, -24, 24, 0);    /* (0.6.12) SHIMMER / CLOUD: pitch and tone, down dark,
                                                                        * up airy (G_RPRE; fx.c rev_air) */
+static const param_desc_t REV_DIFF = PD("DIFF", F_PCT, 0, 127, 0);   /* (FM V10.8.81) ROOM: the tail's diffusion, the lines' noise (G_RMOD) */
 static const param_desc_t AP_BEAT = {"RATE", F_ENUM, 0, N_APDIV_N - 1, 2, N_APDIV};          /* (0.6.9) AUTO PAN's RATE on the tempo (SYNC BEAT) */
 static uint8_t sl_ui_step;       /* (JIANT 0.6.3) the SL PITCH page: the step KNOB 2 edits */
 
@@ -1244,6 +1308,10 @@ static __attribute__((noinline)) const param_desc_t *page_desc_v(uint32_t id, in
         *valp = &ott_v[tr][id - ID_OT0];
         return &OTT_DESC[id - ID_OT0];
     }
+    if (id - ID_GE0 < 4u) {                           /* (FM V10.8.89) GLO > GLOBAL ENVELOPE */
+        *valp = &genv_v[id - ID_GE0];
+        return &GENV_DESC[id - ID_GE0];
+    }
     if (id == ID_CMIX) {                              /* (FM V10.8.36) FX > CHORUS's MIX */
         *valp = &cho_mix;
         return &CMIX_DESC;
@@ -1263,10 +1331,72 @@ static __attribute__((noinline)) const param_desc_t *page_desc_v(uint32_t id, in
         return id == ID_LMODE ? &LFO_MODE_DESC : &LFO_PHASE_DESC;
     }
 }
+static int arp_pg(const page_t *pg) { return pg->fam == FAM_ARP && pg->graph == GR_ARP; }   /* (v1.5.0) ARP or MOD */
 static __attribute__((noinline)) int gate_pg(const page_t *pg)   /* FX > REVERB or DELAY (OCT+ held: KNOB 4 the GATE) */
 {
     return pg->scope == SC_GLOBAL && (pg->id[0] == G_RTYPE || pg->id[0] == G_DTIME);   /* (no other global page
                                                          * starts with either) */
+}
+/* (v1.5.0) the ARP's new knobs (ids ID_AR0 + AX_*: core.h arpx_t), views of the selected track's (ui_input.c edit_param:
+ * arp_put): HITS (0 every step) STEPS ROT SRC DEST AMT E2; AX_N: the layer's SWG (P_ASWING: "ARP SWG" elsewhere, its
+ * label the librarian's) */
+#define ARP_SWG AX_N
+static int16_t arp_v[AX_N + 1];
+static param_desc_t arp_d;
+BTAPP_FN static const param_desc_t *arp_desc(uint32_t k, int16_t **valp)   /* (the Bluetooth segment's: page_desc) */
+{
+    static const char LB[AX_N + 1][6] BTAPP_RO = {"HITS", "STEPS", "ROT", "SRC", "DEST", "E2", "AMT", "SEED", "SWG"};
+    const arpx_t *x = &TSEL->ax;
+    int32_t ns = (int32_t)ARP_STEPS(x), v = 0;
+    k %= AX_N + 1u;
+    arp_d.label = LB[k]; arp_d.fmt = F_INT; arp_d.min = 0; arp_d.max = 0; arp_d.def = 0; arp_d.names = 0;
+    switch (k) {
+    case AX_HITS: arp_d.max = (int16_t)ns; v = x->hits > ns ? ns : x->hits; break;
+    case AX_STEPS: arp_d.min = 1; arp_d.max = 32; arp_d.def = 16; v = ns; break;
+    case AX_ROT: arp_d.max = (int16_t)(ns - 1); v = x->rot % ns; break;
+    case AX_SRC: arp_d.fmt = F_ENUM; arp_d.max = ARPC_NSRC - 1; arp_d.names = N_ASRC; v = x->src % ARPC_NSRC; break;
+    case AX_DEST: arp_d.fmt = F_ENUM; arp_d.max = ARPC_NDEST - 2; arp_d.names = N_ADEST; v = x->dest % (ARPC_NDEST - 1u); break;
+    case AX_E2: arp_d.max = (int16_t)(2 * ns); v = x->e2 > 2 * ns ? 2 * ns : x->e2; break;
+    case AX_AMT: arp_d.fmt = F_PCT; arp_d.min = -100; arp_d.max = 100; v = x->amt; break;
+    case ARP_SWG: arp_d.fmt = F_PCT; arp_d.max = 100; v = TSEL->p[P_ASWING]; break;
+    default: arp_d.max = 255; v = x->seed; break;
+    }
+    arp_v[k] = (int16_t)v;
+    *valp = &arp_v[k];
+    return &arp_d;
+}
+BTAPP_FN static void arp_put(uint32_t k, int32_t v)
+{
+    arpx_t *x = &TSEL->ax;
+    uint32_t ns;
+    switch (k % (AX_N + 1u)) {
+    case AX_HITS: x->hits = (uint8_t)clamp(v, 0, 32); break;
+    case AX_STEPS:
+        x->steps = (uint8_t)clamp(v, 1, 32);
+        ns = ARP_STEPS(x);
+        if (x->hits > ns) x->hits = (uint8_t)ns;
+        if (x->rot >= ns) x->rot = 0;
+        if (x->e2 > 2u * ns) x->e2 = (uint8_t)(2u * ns);
+        break;
+    case AX_ROT: x->rot = (uint8_t)clamp(v, 0, 31); break;
+    case AX_SRC: x->src = (uint8_t)clamp(v, 0, ARPC_NSRC - 1); break;
+    case AX_DEST: x->dest = (uint8_t)clamp(v, 0, ARPC_NDEST - 2); break;
+    case AX_E2: x->e2 = (uint8_t)clamp(v, 0, 64); break;
+    case AX_AMT: x->amt = (int8_t)clamp(v, -100, 100); break;
+    case ARP_SWG: TSEL->p[P_ASWING] = (int16_t)clamp(v, 0, 100); break;
+    default: x->seed = (uint8_t)v; break;
+    }
+}
+/* (v1.5.0) MODE's knob: the new orders after CHORD (HARM INV STACK, then JIANT FM's SPIRAL SKIP MIRROR BOUNCE STAIR CHAOS
+ * TRIAD SHUFFL), before TRNS and the formulas (their stored numbers appended) */
+BTAPP_FN static int32_t amode_turn(int32_t was, int32_t steps)
+{
+    static const uint8_t ORD[N_AMODE_N] BTAPP_RO = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 24, 25, 26, 27, 28, 29, 30,
+                                           31, 32, 33, 34, 15, 16, 17, 18, 19, 20, 21, 22, 23};
+    int32_t i;
+    for (i = 0; i < (int32_t)N_AMODE_N - 1 && ORD[i] != was; i++)
+        ;
+    return ORD[clamp(i + steps, 0, (int32_t)N_AMODE_N - 1)];
 }
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
 {
@@ -1285,8 +1415,10 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     }
     if (eu_hold && slot == 3u && gate_pg(pg))         /* (v1.1b7, FM V10.8.44) REVERB / DELAY, OCT+ held: KNOB 4 the GATE */
         id = ID_GTR + 2u + (pg->id[0] == G_DTIME);
+    if (eu_hold && pg->graph == GR_ARP && pg->fam == FAM_ARP)   /* (v1.5.0) ARP / MOD, OCT+ held: ROT SRC E2 SWG */
+        id = ID_AR0 + (slot == 0u ? AX_ROT : slot == 1u ? AX_SRC : slot == 2u ? AX_E2 : ARP_SWG);
     if (id == ID_VMAX || (id >= ID_TAPE && id <= ID_LMODE) || (id >= ID_EQ0 && id <= ID_CMIX) || (id >= ID_BAL && id <= ID_LIF) ||
-        id - ID_OT0 < OT_N + 4u)                      /* (0.9.18) the LFO's MODE and PHASE; (v1.1b7) GATE;
+        id - ID_OT0 < OT_N + 4u || id - ID_GE0 < 4u)  /* (0.9.18) the LFO's MODE and PHASE; (v1.1b7) GATE; GLOBAL ENV;
                                                          * (snd8) the master's TAPE; (p9) its EQ */
         return page_desc_v(id, valp, song.sel % NTRK);
     if (id == G_LOADP) {                              /* (0.6.30) the same */
@@ -1303,6 +1435,8 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = &song.g[id];
         if (song.g[G_RTYPE] == 3 && (id == G_RPRE || id == G_RDAMP))   /* (0.6.5) RESO: PITCH, FOLW in their slots */
             return id == G_RPRE ? &RESO_PITCH : &RESO_FOLW;
+        if (id == G_RMOD && !song.g[G_RTYPE])         /* (FM V10.8.81) ROOM: MOD is DIFF */
+            return &REV_DIFF;
         if (id == G_RPRE)                             /* (0.6.12) SHIMMER / CLOUD: AIR; ROOM / SPRING: PRE */
             return song.g[G_RTYPE] == 2 || song.g[G_RTYPE] == 4 ? &REV_AIR : &REV_PRE;
         return &GP[id];
@@ -1313,11 +1447,15 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         id += ms_ui_step & 15u;
     if (id >= ID_EU0 && id < ID_EU0 + 8u)            /* (V10.6) EUCLID's and MODES' views (ui_euclid.c eu_put) */
         return eu_desc(id - ID_EU0, valp);
-    if (id >= ID_SC0 && id < ID_SC0 + 4u)            /* (V10.25) SCENE's */
-        return sc_desc(id - ID_SC0, valp);
-    if (id - ID_FP0 < 2u || id - ID_FM0 < 10u)            /* (funcplay) LAYERS' BLEND and KEYS (mod.c fp_kp); MOTION's;
-                                                         * (func-rate) RATE, LAYER B's */
-        return func_view(id - (id < ID_FP0 ? ID_FM0 - 2u : ID_FP0), valp);
+    if (id - ID_AR0 <= AX_N) {                       /* (v1.5.0) the ARP's new knobs (the segment's: without it, none) */
+        *valp = 0;
+        return bt_hw_seg() ? arp_desc(id - ID_AR0, valp) : 0;
+    }
+    if (id == ID_FM0 + 9u) {                            /* (v1.1b12 speed) MATH's SPEED (fp_kp's; FUNC's other views
+                                                         * retired with it, v1.4a1) */
+        *valp = &fp_kp[song.sel % NTRK][FK_SPEED];
+        return &MATH_SPEED;
+    }
     if (id >= ID_CL0 && id <= ID_CL0 + CL_KEYS)          /* (BYTE) DRONE CLAY's (clay.c clay_page_desc) */
         return clay_page_desc(TSEL, id - ID_CL0, valp);
     *valp = &TSEL->p[id];

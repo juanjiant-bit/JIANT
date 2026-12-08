@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (0.9.8) MENU > USB STEMS, the render side (fx.c stem_buf / stem_fx, what usb.c uac_tap8 sends), on the host build of
- * the UI tests: dense DICE (EXPLORE) songs of six tracks played for seconds, the stems tapped each block as the audio
+ * the UI tests: dense DICE (RANDOM) songs of six tracks played for seconds, the stems tapped each block as the audio
  * ISR does, against each track rendered alone in the same take (the others played but left out of the mix: mix_skip, as
  * the emulator's offline stems), from the same state (fork):
  *   null       every stem bit for bit its track's solo render, in LOAD FULL, LITE and ECO, one core and CORES 2 (no bleed,
@@ -18,6 +18,12 @@
 #define BAL_DEF 0                       /* (V10.7.30) its projects load BALANCE off too */
 #define HOST_BAL 0                      /* (V10.7.30) the master's BALANCE off: the stems sum to the mix before the master's EQ */
 #define UI_TEST_NO_MAIN 1
+/* (tailfix) the master's input as mix_block hands it to the master (fx.c HOST_MASTER_TAP): mix_l / mix_r hold the DAC's
+ * bits under Q15 after it */
+#include <stdint.h>
+#include <string.h>
+static int32_t tap_l[64], tap_r[64];                    /* (CTL) */
+#define HOST_MASTER_TAP(n) do { memcpy(tap_l, mix_l, 4u * (n)); memcpy(tap_r, mix_r, 4u * (n)); } while (0)
 #include "ui_test.c"
 #include <sys/mman.h>
 #include <sys/wait.h>
@@ -38,13 +44,13 @@ static void song_from(uint32_t seed, uint32_t load)
     ui_rec_prefs |= PREF_SIX >> 8;
     ui_load = (uint8_t)load;
     rp_apply();                                          /* TRACKS 6, LOAD */
-    gp.genre = GEN_EXPLORE; gp.seed = (uint16_t)seed; gp.energy = 95; gp.form = 0;
+    gp.genre = 0; gp.seed = (uint16_t)seed; gp.energy = 95;
     for (k = 0; k < GP_N; k++) gp.amt[k] = GA_AUTO;
     gp.complex = 70; gp.swing = GA_AUTO; gp.human = 30;
-    gen_go();
+    (void)test_alien_song((int32_t)(gp.seed % 256u) - 128, 5);   /* (v1.4.2: ALIEN WRITE's song; was GEN's) */
     song.g[G_DJF] = 0;                                   /* (the sum is checked before the master: these off) */
     song.g[G_CLIP] = 0;
-    life_v[LIFE_AMT] = 0;                                /* (V10.7.34: LIFE's tracks move each other: a stem is its solo
+    life_v[LIFE_TIMBRE] = 0;                                /* (V10.7.34: LIFE's tracks move each other: a stem is its solo
                                                           * render with LIFE 0; GEN's project brings LIFE's default) */
 }
 
@@ -76,7 +82,7 @@ static void play(int32_t (*d)[NCH], uint32_t nb, uint32_t skip, uint32_t cores, 
         if (!clip_g && !djf.mode && !skip) {             /* the mix as the buses hear it: mix_l + wet (master_out's input) */
             uint32_t bad = 0;
             for (i = 0; i < CTL; i++) {
-                int32_t s = 0, m = mix_l[i] + mix_r[i] + 2 * wet[i], e;
+                int32_t s = 0, m = tap_l[i] + tap_r[i] + 2 * wet[i], e;
                 for (k = 0; k < NPART; k++)
                     s += 2 * stem_buf[k][i];
                 s += stem_fx[0][i] + stem_fx[1][i];
@@ -141,7 +147,8 @@ static uint32_t take(uint32_t nb, uint32_t cores, int tight, uint32_t *sounding,
 int main(void)
 {
     static const char *const LOADS[3] = {"FULL", "LITE", "ECO"};
-    static const uint32_t SEEDS[3] = {43, 11, 123};   /* (p4: EXPLORE sparser; 3 came to three tracks; V10.6z10: 42's
+    static const uint32_t SEEDS[3] = {43, 11, 124};   /* (EXPLORE retired: RANDOM's 123 three tracks, 124 six; p4:
+                                                         * EXPLORE sparser; 3 came to three tracks; V10.6z10: 42's
                                                          * piece now dense enough on FULL that the shared voice budget
                                                          * cuts a bass tail in the mix the solo render keeps: 43, five
                                                          * tracks sounding) */

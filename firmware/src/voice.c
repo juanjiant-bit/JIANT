@@ -71,7 +71,7 @@ static __attribute__((noinline)) int32_t trk_newest(const track_t *t, int32_t p1
     return p16;
 }
 #define COMB_LEN 1024u
-static int16_t comb_buf[NTRK][COMB_LEN] __attribute__((section(".pool")));   /* (0.6: six tracks, in the pool; BYTE 0.17: a
+static int16_t comb_buf[NTRK][COMB_LEN] __attribute__((section(".pool"), aligned(4)));   /* (v1.4.2: 4-aligned: ALIEN's captures, al_gen_t, live in it) */   /* (0.6: six tracks, in the pool; BYTE 0.17: a
                                                          * HIVE part's four strings, eng_hive.c: COMB and METAL dry there) */
 static uint16_t comb_w[NTRK];
 static int16_t comb_p16[NTRK];
@@ -302,7 +302,8 @@ static __attribute__((noinline)) void fn_pm(uint32_t ti, int32_t *out, uint32_t 
     int16_t *b = comb_buf[ti];
     uint32_t w = comb_w[ti], i, ph = s->clk;
     int32_t dd, y;
-    if (trk[ti].engine == ENGI_HIVE) {                  /* (BYTE 0.17) the line is HIVE's strings: METAL dry */
+    if (trk[ti].engine == ENGI_HIVE || trk[ti].engine == ENGI_ALIEN) {   /* (BYTE 0.17) the line is HIVE's strings, (v1.4a1)
+                                                         * ALIEN's captures: METAL dry */
         fnb[ti].pmon = 0;
         return;
     }
@@ -348,7 +349,7 @@ static __attribute__((noinline)) int32_t fn_voice(const track_t *t, int32_t p16,
 {
     const int16_t *p = t->p;
     const engine_t *e = ENGINES[t->engine];
-    if (e == &ENG_DRUM || e == &ENG_DRUMF)          /* (v1.2b2: DRUM-F's KEY slots its lanes') */
+    if (e == &ENG_DRUM)
         return cut;
     if (((p[P_FDRV] & p[P_FKEY]) < 127 || KT_NOTE(p)) && !tf_on[ti])
         tf_on[ti] = 2;
@@ -479,7 +480,8 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
                                                          * ANALOG, whose own filter returned above but for LP24) */
     tsvf_t c;
     if (FT_IS_COMB(ft)) {
-        if (t->engine == ENGI_HIVE)                     /* (BYTE 0.17) HIVE's strings are this line (eng_hive.c): */
+        if (t->engine == ENGI_HIVE || t->engine == ENGI_ALIEN)   /* (BYTE 0.17) HIVE's strings are this line (eng_hive.c), (v1.4a1)
+                                                         * ALIEN's captures (eng_alien.c): */
             return;                                     /* its COMB dry, the strings the comb */
         if (!tf_cmb[ti]) {                              /* (0.6.81) in: its line cleared (the last time's, stale) */
             memset(comb_buf[ti], 0, sizeof comb_buf[ti]);
@@ -737,21 +739,18 @@ static void lfo_fade_restart(uint32_t mask)
 /* voices the engine may use (POLY and UNISON): its cap, else all of them */
 /* (JIANT 0.6.29, 0.6.30) GLO > SYSTEM > LOAD (MENU > SYSTEM > LOAD): how much of the CPU the heavy parts may take,
  * swapped while they sound, the project keeping its settings (ui.c ui_load, rp_apply). FULL: all as set. LITE: their
- * light kin: FM6 two voices, the reverb SHIMMER / CLOUD as ROOM, RESO as SPRING, the GRAIN delay plain (fx.c). ECO:
+ * light kin: the reverb SHIMMER / CLOUD as ROOM, RESO as SPRING, the GRAIN delay plain (fx.c). ECO:
  * LITE, and every reverb a SPRING (0.6.70: its chain shortened, fx.c SP_N_ECO), no chorus, no SLICER (slicer.c: its
  * tracks straight to the mix, its pages hidden), at most ECO_POLY voices a track (an engine of hits, DRUM, as ever),
  * ECO_VOICES between all (voice_cap), the load budget sooner (audio.c TIGHT_ON_ECO) */
 enum { LOAD_FULL, LOAD_LITE, LOAD_ECO };
 static volatile uint8_t sys_load;
-#define LITE_FM6_POLY 2u
 #define ECO_POLY 4u
 #define ECO_VOICES 6u            /* (0.6.70) LOAD ECO: the voices all parts share (NVOICE else) */
 static inline __attribute__((always_inline)) uint32_t trk_nvoice_q(const track_t *t)   /* (devcpu2: the RAM code's
                                                          * copy, voice_limit_apply's; trk_nvoice the flash's) */
 {
     uint32_t c = ENGINES[t->engine]->poly;
-    if (sys_load && t->engine == ENGI_FM6 && c > LITE_FM6_POLY)
-        c = LITE_FM6_POLY;
     if (sys_load == LOAD_ECO && !ENGINES[t->engine]->oneshot && (!c || c > ECO_POLY))
         c = ECO_POLY;
     c = c && c < NVOICE ? c : NVOICE;
@@ -767,9 +766,7 @@ static uint32_t trk_vmode(const track_t *t)
     return ENGINES[t->engine]->oneshot ? V_POLY : (uint32_t)t->p[P_VOICE] & 3u;
 }
 static inline int trk_drone(const track_t *t) { return t->p[P_VOICE] == V_DRONE && t->engine != ENGI_DRUM; }   /* (DRUM: the one oneshot) */
-/* (BYTE 0.17) HIVE's HOLD: its notes held as DRONE's (trk_note_on / off; out of line: no byte more in the RAM code, which
- * inlines trk_drone; MUTE and STOP let it go in eng_hive.c hive_block) */
-static __attribute__((noinline)) int hv_hold(const track_t *t) { return t->engine == ENGI_HIVE && t->p[P_HVHOLD] > 0; }
+/* (v1.4.4) HIVE's HOLD gone: an old sound's HOLD is the part's DRONE (eng_hive.c hv_convert) */
 
 /* ------------------------------------------------- the shared voice budget --- */
 /* (JIANT 0.6.16) the load budget: while it is set the sound may not grow: a new note takes a voice instead of adding
@@ -829,12 +826,12 @@ static struct { volatile uint32_t peak, late, shed, rl; } load_diag;   /* (rl: t
  * at the doubled increment, voice_half's generic path), held and released voices alike; FORM at a quarter (11 kHz:
  * its states' energy under 1 kHz, the harsh ones low-passed). On the FM-1 the cost is about the samples rendered */
 static int vh_always(const track_t *t)               /* (a formula with state, USER's or FUNC's own oscillator or counter, at
-                                                         * the full rate: at half it would run at half its speed) */
+                                                         * the full rate: at half it would run at half its speed; v14h: WAVE's
+                                                         * XOR3 OCT3 laws too, their naive waves folded at 22 kHz) */
 {
     const engine_t *e = ENGINES[t->engine];
-    const fvm_prog_t *p = &lofi_prg[(uint32_t)(t - trk) % NTRK];   /* (funclib B2: a FUNC reading t's bits or y tw fb ca,
-                                                         * fvm_lib.c FL_FULL: at the full rate too) */
-    return e == &ENG_WAVE || (ENG_IS_MATH(e) && (t->p[P_E1] < RW_USER || !(p->nstate | (p->lib & FL_FULL))));
+    const fvm_prog_t *p = &lofi_prg[(uint32_t)(t - trk) % NTRK];
+    return (e == &ENG_WAVE && t->p[P_E2] <= WW_DISP) || (ENG_IS_MATH(e) && (t->p[P_E1] < RW_USER || !p->nstate));
 }
 #define VH_ALWAYS(t) vh_always(t)
 #ifndef VPOL
@@ -927,7 +924,8 @@ static uint32_t voices_busy(void)                       /* sounding voices of al
 #endif
 #define HURRY_ROOM 2u                                   /* the free voices the budget likes to keep */
 #define TAIL_END 33                                     /* a released voice under this (Q15: -60 dB) is let go */
-/* (HURRY_LVL, eng_fm6.c: 3277, a released voice under this, -20 dB, is hurried) */
+#define HURRY_LVL 3277                                  /* a released voice under this (-20 dB) is hurried (v1.4.4 cleanup:
+                                                         * here, eng_fm6.c gone) */
 #define HALF_NEAR 15u
 #define HALF_BACK 55u
 #define HALF_WAIT (1024u / CTL)                         /* passes of voice_soft, ~93 ms: the guard's average has seen the
@@ -935,17 +933,17 @@ static uint32_t voices_busy(void)                       /* sounding voices of al
 #define HALF_CUT 3589                                   /* an octave of the filters' cutoff (SVF_G: 127 steps, 30 Hz .. 16 kHz) */
 enum { VH_OFF, VH_IN, VH_RE, VH_ON, VH_OUT };           /* a voice's rate: full; half from its next whole block (IN: its
                                                          * state a sample on first, RE: as it is); half; back to full */
-static uint8_t rel_hurry[NTRK];                         /* (eng_fm6.c reads it) */
+static uint8_t rel_hurry[NTRK];
 static uint8_t vh_wait, vh_held;                        /* blocks tripped; bit p: part p's held voices at half */
 static volatile uint8_t cpu_pause;                     /* (BYTE 0.16) bit p: part p paused, the audio late and no voice to
                                                          * shed (audio.c shed_voice): silent a second, not the device reset */
 static volatile uint32_t cpu_pause_until;
 static uint8_t vh_quart;                                /* (V10.7.56) bit p: part p's FM6 voices at a quarter of the rate
                                                          * (every part's held voices already at half and still over) */
-static int32_t vh_c[NTRK * NVOICE] __attribute__((section(".pool")));   /* a voice: VH_* (bits 0..2), its last sample at
+static int32_t vh_c[NTRK * NVOICE] __attribute__((section(".pool"), aligned(4)));   /* a voice: VH_* (bits 0..2), its last sample at
                                                          * half the rate << 3 (the pool: zero at boot; 224 B of it were
                                                          * left over its 8 KiB of headroom, the RAM has none) */
-static int32_t vh_lp[NTRK * NVOICE] __attribute__((section(".pool")));   /* (V10.7.56) a tail at half the rate: its
+static int32_t vh_lp[NTRK * NVOICE] __attribute__((section(".pool"), aligned(4)));   /* (V10.7.56) a tail at half the rate: its
                                                          * low-pass (~5.5 kHz, the tail's own sample) */
 #define VH_ST(c) ((uint32_t)(c) & 7u)
 /* (BYTE relief) a stage more (load_half: the load still over; audio.c: a half late, before any voice is shed); every
@@ -1956,13 +1954,8 @@ static volatile uint8_t asleep_hit;                     /* (0.6.28) a note went 
                                                          * their sounds and steps kept (fx.c mix_part) */                                /* (0.6.15) bit k: track k muted by GLO's solo / the FX layer's
                                                          * black key (perform.c): no new notes, as MUTE (a MIDI mute: a
                                                          * silenced track's voices end, it costs nothing) */
-/* (BYTE 0.16, the owner: "PLAY no longer starts the formula, no long patterns, no recording") PLAY and FREE: one voice
- * the formula's own (seq.c func_song_tick), stopped a key sounds it as NOTE; the keys and the track's steps (func_seq: seq_tick's, recorded as ever) its
- * pitch, the voice struck anew at each, the formula on where the song is; only the formula's own (func_seq 2) a voice */
-static uint8_t func_pitch[NTRK],func_seq;
 static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
 {
-    if(((func_song(t)&&song.playing)||func_free(t))&&func_seq!=2u){func_pitch[(uint32_t)(t-trk)%NTRK]=(uint8_t)note;return;}
     uint32_t any = 0, i, mode = trk_vmode(t);
     if ((uint32_t)(t - trk) >= trk_live && !t->p[P_MUTE]) {
         asleep_hit = 1;                                 /* (0.6.28) a note for a track asleep: the UI says so */
@@ -1992,7 +1985,7 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         t->lfo_ph = (uint32_t)t->p[P_LPHASE] << 25;
         t->lfo_fade = 0;
     }
-    if (trk_drone(t) || hv_hold(t)) {                   /* (DRONE: mode POLY, its keys in the mono stack) */
+    if (trk_drone(t)) {                                 /* (DRONE: mode POLY, its keys in the mono stack) */
         if (!drone_on(t, note))
             return;
     } else if (mode == V_POLY) {
@@ -2022,7 +2015,6 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
 
 static void trk_note_off(track_t *t, uint32_t note)
 {
-    if(((func_song(t)&&song.playing)||func_free(t))&&(!t->dr_seq||func_seq))return;
     uint32_t i, k = 0, mode = trk_vmode(t);
     for (i = 0; i < t->xp_n; i++)                       /* not sounding yet (engine switch): forget it */
         if (t->xp_note[i] != note) {
@@ -2031,7 +2023,7 @@ static void trk_note_off(track_t *t, uint32_t note)
         }
     t->xp_n = (uint8_t)k;
     mono_remove(t, note);                              /* a mode change must not retain a released key */
-    if (trk_drone(t) || hv_hold(t)) {                   /* DRONE: held; the last key up lets go what no note took */
+    if (trk_drone(t)) {                                 /* DRONE: held; the last key up lets go what no note took */
         if (!t->nmono)
             drone_let(t, DR_OLD(t));
         return;
@@ -2583,7 +2575,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             nr++;
         }
     }
-    if (0 /* (BYTE: never) */)                                /* (V10.54) INPUT, PLAY THRU: the input (eng_input.c) */
+    if (e == &ENG_INPUT)                                /* (V10.54) INPUT, PLAY THRU: the input (eng_input.c; v1.3b7 back) */
         nr += AIN_THRU(t, out, n);                     /* (through a pointer: track_render runs from RAM too) */
     if (nr && e == &ENG_DRUM)                           /* (0.6.16) DRUM-X: DRV and the knee on the kit's sum */
         drum_bus(t, out, n);
@@ -2606,7 +2598,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 }
 
 /* (waveframes) eng_wave.c's frames: in the part's COMB line (comb_buf) while nothing else plays it (COMB, METAL, HIVE) */
-static int wf_line_busy(uint32_t tr) { return tf_cmb[tr] || fnb[tr].pmon || trk[tr].engine == ENGI_HIVE; }
+static int wf_line_busy(uint32_t tr) { return tf_cmb[tr] || fnb[tr].pmon || trk[tr].engine == ENGI_HIVE || trk[tr].engine == ENGI_ALIEN; }
 /* .. how far POS can move from base (Q8) this block: the LFO, ENV and the matrix's SHAPE, each at its whole depth (the
  * matrix on POS itself, DRONE CLAY, WSEQ: anywhere); 1 when MIX can move (the matrix or CLAY on it) */
 static int wf_span(const track_t *t, int32_t base, uint32_t full, int32_t *lo, int32_t *hi)

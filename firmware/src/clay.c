@@ -11,7 +11,7 @@
  * track's ROOT, PITCH up or down) held, or struck again every RATE. Off, stopped, muted: its notes end. Included by
  * seq.c (its notes, the scale) */
 static void ui_message(const char *s);                  /* (ui.c) */
-static volatile uint8_t clay_reset_req[NTRK] __attribute__((section(".pool")));
+static volatile uint8_t clay_reset_req[NTRK] __attribute__((section(".pool"), aligned(4)));
 static uint32_t clay_free;                              /* (FREE stopped: its own beat, Q16) */
 /* the MOD the pages chose (CLAY MOD, CLAY RHYTHM: the one the keys strike); the last key's event for its card (seq:
  * changes per event; kind 1 a strike, 2 a strike recorded on the MOD's line; a its SHAPE, b its MOD); written by the
@@ -19,9 +19,8 @@ static uint32_t clay_free;                              /* (FREE stopped: its ow
 static int16_t clay_km[NTRK] __attribute__((section(".eu_keep")));
 static struct { uint8_t seq, tr, kind, a, b, held; } clay_ke __attribute__((section(".eu_keep")));
 static uint32_t clay_b0[NTRK] __attribute__((section(".lowbuf"))), clay_pq[NTRK] __attribute__((section(".lowbuf")));   /* (a punch-in's restart: the time it began; what was held. v1.1b7: LOWBUF, their room in RAMTEXT FX > GATE's) */
-static uint32_t clay_rng __attribute__((section(".pool")));   /* (zeroed: clay_tick's noise) */
+static uint32_t clay_rng __attribute__((section(".pool"), aligned(4)));   /* (zeroed: clay_tick's noise) */
 /* (main.c, at power-on: RAMTEXT's room is not zeroed) */
-static void fv_boot(void);                              /* (funcui: funcplay.c) */
 static void clay_boot(void)
 {
     memset(clay_km, 0, sizeof clay_km); memset(&clay_ke, 0, sizeof clay_ke);
@@ -29,7 +28,6 @@ static void clay_boot(void)
     memset(clay_nn, 0, sizeof clay_nn); memset(clay_lr, 0, sizeof clay_lr);
     memset(clay_b0, 0, sizeof clay_b0); memset(clay_pq, 0, sizeof clay_pq);
     memset(clay_ln, 0, sizeof clay_ln);
-    fv_boot();
 }
 static void clay_stop(uint32_t tr)
 {
@@ -84,7 +82,8 @@ static void clay_strike(uint32_t tr, track_t *t, form_st_t *st, uint32_t m, uint
     form_lit[tr] |= (uint8_t)(1u << m);
     if (sh / 12u == FPG_HIT) clay_hit_strike(tr, t, sh, vel);
 }
-static int func_kb(uint32_t k, track_t *t, int op);   /* (funcplay.c: the selected FUNC part's keys, FUNC KEYS: first, before DRONE CLAY's strike) */
+static int al_kb(uint32_t k, track_t *t, int op);     /* (v1.4a1: eng_alien.c, the selected ALIEN part's keys: first, before DRONE CLAY's strike) */
+static int al_card(char *a, char *b);                  /* (v1.4a1: eng_alien.c, its key card) */
 static __attribute__((noinline)) void clay_tick(uint32_t n)
 {
     uint32_t s16, bps = beat_samples(), b, tr, k, playing = song.playing && clk_pos != CLK_START;
@@ -369,7 +368,7 @@ static void clay_unpack(const uint8_t *b, clay_t *c)
 static int clay_keys(const track_t *t)
 {
     uint32_t tr = trk_index(t);
-    return clay_on(tr) && !(clay[tr][CL_RUN] & 2) && !drum_track(t) && !ENG_FN(t->eng_req);
+    return clay_on(tr) && !(clay[tr][CL_RUN] & 2) && !drum_track(t) && t->eng_req != ENGI_ALIEN;
 }
 static void clay_kev(uint32_t tr, uint32_t kind, uint32_t a, uint32_t b, uint32_t held)
 {
@@ -395,7 +394,7 @@ static void clay_kstrike(uint32_t k, track_t *t)
  * played on (0) */
 static __attribute__((noinline)) int clay_kb(uint32_t k, track_t *t, int op)
 {
-    if (func_kb(k, t, op))                              /* (funcplay: a FUNC part's FUNC KEYS first) */
+    if (al_kb(k, t, op))                                /* (v1.4a1: an ALIEN part's keys first; FUNC KEYS retired) */
         return 1;
     if (op)
         clay_kstrike(k, t);
@@ -440,6 +439,8 @@ static int clay_card_text(char *a, char *b)
             if (*p == '|' && n < 38u) { b[n++] = ' '; p++; while (*p && n < 39u) b[n++] = *p++; }
             b[n] = 0;
         }
+    } else if (clay_ke.kind == 6u) {                    /* (v1.4a1) ALIEN's keys: what the key did (eng_alien.c) */
+        return al_card(a, b);
     } else
         return 0;
     return 1;

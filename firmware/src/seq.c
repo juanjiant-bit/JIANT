@@ -3,7 +3,7 @@
  * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* Optional keyboard split. Kept in the pool so DSP globals retain their addresses.
  * on, physical cut (0=13), low/high track, low/high signed octaves, MIDI channel, MIDI cut (0=60). */
-static uint8_t split_cfg[8] __attribute__((section(".pool")));
+static uint8_t split_cfg[8] __attribute__((section(".pool"), aligned(4)));
 static uint32_t split_cut(uint32_t midi) { return split_cfg[midi ? 7 : 1] ? split_cfg[midi ? 7 : 1] : (midi ? 60u : 13u); }
 static uint32_t split_track(uint32_t high) { return split_cfg[2u + high] % NTRK; }
 static int32_t split_oct(uint32_t high) { return (int8_t)split_cfg[4u + high]; }
@@ -63,6 +63,8 @@ static uint32_t trk_index(const track_t *t) { return (uint32_t)(t - trk); }
 static uint32_t trk_midi_ch(uint32_t i) { return i % NTRK; }   /* MIDI channel 0..15 of track i (keys -> MIDI out) */
 
 static int drum_track(const track_t *t) { return t->eng_req == ENGI_DRUM; }
+static int kit_grid(const track_t *t) { return drum_track(t) || t->eng_req == ENGI_DRUMF; }   /* (v1.3b1) SEQ > STEP the DRUM grid:
+                                                         * DRUM's, DRUM-F's */
 
 /* (JIANT 0.6.72) MENU > CONTROL > MIDI OUT (ui.c midi_out_mode, over USB): KEYS (as ever: the keys' notes), CLOCK (and
  * the clock, 24 a beat, with START / STOP while the tempo is the FM-1's own), ALL (and every note the FM-1 plays: the
@@ -131,10 +133,10 @@ static uint32_t mo_key(const track_t *t)   /* a key's note goes out: not with OF
 {
     return mo_lvl != MO_OFF && !(mo_lvl == MO_ALL && t->p[P_AMODE]);
 }
-/* (stuck notes) the keys' notes sent on (the keys, SCENE): bit n of track i's row, note n went out on its channel and
+/* (stuck notes) the keys' notes sent on (the keys): bit n of track i's row, note n went out on its channel and
  * its note-off not yet. A note let go ends there if it went out, whatever MIDI OUT or the ARP are by then (they were
  * asked again at the key-up: a note-on out with no note-off). (V10.7.33: the keys' LATCH, kb_lt, gone: DRONE holds) */
-static uint32_t mo_ks[NTRK][4] __attribute__((section(".pool")));
+static uint32_t mo_ks[NTRK][4] __attribute__((section(".pool"), aligned(4)));
 static void mo_kon(uint32_t i, uint32_t x, uint32_t vel)   /* key note x of track i out (note-on) */
 {
     mo_ks[i % NTRK][(x >> 5) & 3u] |= 1u << (x & 31u);
@@ -566,38 +568,21 @@ static void arp_remove(track_t *t, uint32_t note)
 static void rec_note(track_t *t, uint32_t note, uint32_t vel);
 static uint32_t rec_arp;                            /* (JIANT FM V10.8.45) an arp's note recorded: its samples past its step + 1 */
 static void rec_release(track_t *t, uint32_t note);
-/* (V10.25) SCENE (SCL > SCENE, ui_scene.c): the keys play every track given a role at once, from the one key: CHORD the
- * key's chord of the scale (its CHORD type, TRI if off), ARP that chord into the track's arp, BASS the key an octave
- * down, LEAD an octave up; KEEP: the track as it is (its sequence plays on, the keys do not reach it). Armed, REC
- * records every track with a role into its own steps. The roles are the session's (RAM) */
-enum { SC_KEEP, SC_CHORD, SC_ARP, SC_BASS, SC_LEAD, SC_DRUM, SC_N };
-static uint8_t scn_on, scn_role[NTRK];   /* (V10.26: all KEEP until set or diced) */
-/* (V10.6j) BASS and LEAD play a pattern over the key's chord (the track's arp: notes, MODE, RATE (N_DIV), GATE, PROB);
- * the kit's DRUM writes a beat of its own a key (ui_scene.c sc_beat: the main loop, scn_dreq the key + 1) */
-static uint8_t scn_pat[NTRK];
-enum { SC_GEN = 8, SC_NPAT, SC_DGEN = 4 };            /* (V10.6r) DRUM's 5th: GEN, GENE's drums (gen_track.c sc_gen) */                       /* (V10.6m) BASS LEAD's 9th: GEN, the generator's line (ui_scene.c sc_gen) */
-static volatile uint8_t scn_dreq;
-enum { SN_ROOT, SN_R5, SN_ROCT, SN_TRI, SN_R5O, SN_SEV };
-static const uint8_t SC_PAT[2][8][5] = {
-    {{SN_ROOT, 1, 0, 70, 127}, {SN_ROOT, 1, 1, 40, 127}, {SN_ROCT, 1, 1, 50, 127}, {SN_R5, 1, 1, 55, 127},
-     {SN_TRI, 13, 0, 75, 127}, {SN_ROOT, 1, 2, 35, 127}, {SN_R5O, 11, 1, 50, 127}, {SN_ROCT, 4, 2, 45, 112}},
-    {{SN_TRI, 11, 1, 60, 127}, {SN_SEV, 3, 1, 55, 127}, {SN_TRI, 8, 2, 45, 127}, {SN_SEV, 13, 1, 60, 127},
-     {SN_TRI, 1, 0, 80, 90}, {SN_TRI, 12, 2, 40, 127}, {SN_SEV, 9, 1, 55, 127}, {SN_SEV, 4, 2, 45, 100}}};
-static uint32_t scn_keys;                           /* the keys down that play the scene (their key-up too) */
 static int rec_on(const track_t *t)
 {
     uint32_t i = trk_index(t);                       /* (not modulo: the internal parts past NTRK never record) */
-    return (((song.rec >> i) & 1u) || (scn_on && song.rec && i < NTRK && scn_role[i])) && song.playing && !chain.running;
+    return ((song.rec >> i) & 1u) && song.playing && !chain.running;
 }
 
 #include "motion.c"
 
-/* the ARP's modes (P_AMODE). Append-only: a stored value keeps its meaning (ORD plays as UP, the ORD switch of
- * ARP 2 orders the notes). 1.2 (Discussion #95), over the note list (the held notes low to high, or as played,
- * across OCT octaves), C E G held: DNUP G E C E; UP+8 C E G C' (the first note again an octave above the top);
- * CONV C G E (outside in); DIVG E G C (inside out); PINKY C G E G (the top note between the others); THUMB
- * C E C G (the bottom one); WALK a random step up or down the list (bouncing off its ends); CHORD all the held
- * notes together (the first 4), an octave higher each step through OCT */
+/* the ARP's modes (P_AMODE). Append-only: a stored value keeps its meaning. 1.2 (Discussion #95), over the note list
+ * (the held notes low to high, or as played (ORDER), across OCT octaves), C E G held: DNUP G E C E; UP+8 C E G C' (the
+ * first note again an octave above the top); CONV C G E (outside in); DIVG E G C (inside out); PINKY C G E G (the top
+ * note between the others); THUMB C E C G (the bottom one); WALK a random step up or down the list (bouncing off its
+ * ends); CHORD all the held notes together (the first 4), an octave higher each step through OCT. (v1.5.0) ORD the
+ * notes as played whatever ORDER says (it played as UP with ORDER NOTE); HARM INV STACK appended (arp_core.h): every one
+ * but TRNS and the formulas through the harmonic euclidean core (arp_core.c, arp_step_on) */
 enum { AM_OFF, AM_UP, AM_DN, AM_UPDN, AM_RND, AM_ORD, AM_REPEAT, AM_DNUP, AM_UP8, AM_CONV, AM_DIVG, AM_PINKY,
        AM_THUMB, AM_WALK, AM_CHORD,
        AM_TRNS, AM_EQ0 };   /* (JIANT) TRNS: a key no note but the track's sequence transposed by its interval from C4 (t->trn, kept
@@ -620,26 +605,6 @@ static __attribute__((noinline)) void arp_chord_off(track_t *t, int rec)   /* th
             seq_note_off(t, t->arp_ch[i]);
             t->arp_ch[i] = 0;
         }
-}
-
-static __attribute__((noinline)) void arp_chord(track_t *t, const uint32_t *list, uint32_t n)
-{
-    uint32_t i, nt, top = 0, o = t->arp_idx % (uint32_t)(t->p[P_AOCT] > 0 ? t->p[P_AOCT] : 1);
-    uint32_t av = ARP_VEL(t);                       /* (V10.6z6: its keys' velocity) */
-    if (n > 4u)
-        n = 4u;
-    for (i = 0; i < n; i++) {                       /* the held notes (sorted or as played), o octaves up */
-        nt = (uint32_t)clamp((int32_t)list[i] + 12 * (int32_t)o, 0, 127);
-        if (nt == 127u && top++)
-            continue;                               /* (notes clamped onto the top one: once) */
-        if (!t->arp_note)
-            t->arp_note = (uint8_t)nt;
-        else
-            t->arp_ch[i - 1u] = (uint8_t)nt;
-        if (rec_on(t))
-            rec_note(t, nt, av);
-        seq_note_on(t, nt, tvel(t, av));
-    }
 }
 
 static void arp_silence(track_t *t)              /* the sounding arp note(s) end */
@@ -686,48 +651,106 @@ static uint32_t arp_eq(uint32_t m, uint32_t i, uint32_t len)
         o = (uint32_t)((int32_t)o >> 16);
     return len ? o % len : 0u;
 }
-/* the place in the note list (len notes) the step arp_idx plays (not inlined, as arp_chord); UP+8 adds its note */
-static __attribute__((noinline)) uint32_t arp_pick(track_t *t, uint32_t *list, uint32_t len)
+/* (v1.5.0) the harmonic euclidean core (arp_core.c: no division, no state of its own; once an arp step, out of the
+ * audio's RAM code as arp_step_on): its modes past the formulas', its parameters from the track's knobs */
+#define ARPC_API __attribute__((minsize))          /* (once a step: the core small, its time nothing; v1.5.0: JIANT FM's arp_core.c/.h as they are) */
+#include "arp_core.c"
+enum { AM_HARM = ARPC_HARM, AM_INV, AM_STACK, AM_SPIRAL, AM_SKIP, AM_MIRROR, AM_BOUNCE, AM_STAIR, AM_CHAOS, AM_TRIAD,
+       AM_SHUFFL, AM_N };   /* (JIANT FM V10.8.99's eight, the same core) */
+_Static_assert(AM_EQ0 + ARP_NEQ == AM_HARM && AM_N == ARPC_NMODE, "the ARP's modes: the core's appended after the formulas");
+static __attribute__((noinline)) void arp_par(const track_t *t, arpc_par_t *p)
 {
-    uint32_t i = t->arp_idx, m = (uint32_t)t->p[P_AMODE], cyc, k, w;
-    if (m == AM_UP8 && len < 64u)                   /* UP+8: the first note again over the top */
-        list[len++] = (uint32_t)clamp((int32_t)list[0] + 12 * t->p[P_AOCT], 0, 127);
-    cyc = len > 1u ? 2u * len - 2u : 1u;
-    k = i % cyc;
-    if (m >= AM_EQ0 && m < AM_EQ0 + ARP_NEQ)         /* (JIANT BYTE) an equation of the step */
-        return arp_eq(m, i, len);
-    switch (m) {
-    case AM_DN:
-        return len - 1u - i % len;
-    case AM_UPDN:
-        return k < len ? k : cyc - k;
-    case AM_DNUP:
-        return k < len ? len - 1u - k : k - (len - 1u);
-    case AM_RND:
-        return rng() % len;
-    case AM_CONV:
-    case AM_DIVG:
-        k = i % len;
-        if (m == AM_DIVG)
-            k = len - 1u - k;
-        return (k & 1u) ? len - 1u - k / 2u : k / 2u;
-    case AM_PINKY:
-        return len < 2u ? 0u : (k & 1u) ? len - 1u : k / 2u;
-    case AM_THUMB:
-        return len < 2u ? 0u : (k & 1u) ? 1u + k / 2u : 0u;
-    case AM_WALK:
-        w = t->arp_walk;
-        if (!i)
-            w = 0;                                  /* (from the bottom) */
-        else if (w >= len)
-            w = len - 1u;                           /* (notes let go) */
-        else if (len > 1u)
-            w = !w ? 1u : w == len - 1u ? w - 1u : (rng() >> 7) & 1u ? w + 1u : w - 1u;
-        t->arp_walk = (uint8_t)w;
-        return w;
-    default:
-        return i % len;
+    const arpx_t *x = &t->ax;
+    uint32_t o = (uint32_t)clamp(t->p[P_AOCT], 1, 12) - 1u, ns = ARP_STEPS(x);
+    p->mode = (uint8_t)t->p[P_AMODE];
+    p->order = t->p[P_AORDER] != 0;
+    p->oct = (uint8_t)((o & 3u) + 1u);                  /* (OCT: 1..4 UP, 5..8 DN, 9..12 CTR) */
+    p->odir = (uint8_t)(o >> 2);
+    p->hits = x->hits;
+    p->steps = (uint8_t)ns;
+    p->rot = x->rot;
+    p->gate = (uint8_t)clamp(t->p[P_AGATE], 1, 127);
+    p->src = x->src < ARPC_NSRC ? x->src : 0u;
+    p->amt = (int8_t)clamp(x->amt, -100, 100);
+    p->dest = (uint8_t)(x->dest < ARPC_NDEST - 1u ? x->dest + 1u : ARPC_D_TIMB);
+    p->e2 = (uint8_t)(x->e2 < 2u * ns ? x->e2 : 2u * ns);
+}
+static uint32_t seq_src(const track_t *t, uint32_t idx);
+/* its randomness plays a part (RND, WALK, SRC RND with an AMOUNT): OCT- on ARP / MOD another seed (ui_input.c) */
+static int arp_seeded(const track_t *t)
+{
+    return t->p[P_AMODE] == AM_RND || t->p[P_AMODE] == AM_WALK || (t->ax.src == ARPC_S_RND && t->ax.amt);
+}
+/* the new settings of b (a project's 'A' 'P', AX_N bytes) onto track t, each within its range */
+static __attribute__((noinline)) void arpx_put(track_t *t, const uint8_t *b)
+{
+    arpx_t *x = &t->ax;
+    x->hits = b[AX_HITS] > 32u ? 32u : b[AX_HITS];
+    x->steps = b[AX_STEPS] > 32u ? 0u : b[AX_STEPS];
+    x->rot = b[AX_ROT] & 31u;
+    x->src = b[AX_SRC] < ARPC_NSRC ? b[AX_SRC] : 0u;
+    x->dest = b[AX_DEST] < ARPC_NDEST - 1u ? b[AX_DEST] : 0u;
+    x->e2 = b[AX_E2] > 64u ? 64u : b[AX_E2];
+    x->amt = (int8_t)clamp((int8_t)b[AX_AMT], -100, 100);
+    x->seed = b[AX_SEED];
+}
+/* (REC armed: a destination with a lock on the track gets one at the step of the note recorded) the main loop's work:
+ * the step + 1, the hit's MOD */
+static volatile uint8_t arp_lk_at[NTRK];
+static volatile int8_t arp_lk_mv[NTRK];
+/* the hit's notes struck (t->ar), recorded too when rec (REC armed: the step's first hit) */
+static __attribute__((noinline)) void arp_strike(track_t *t, uint32_t rec)
+{
+    uint32_t i, k, c = 0, nt, av = t->ar.vel;
+    for (i = 0; i < t->ar.nn && i < 4u; i++) {
+        nt = t->ar.nt[i];
+        for (k = 0; k < i && t->ar.nt[k] != nt; k++)
+            ;
+        if (k < i)
+            continue;                               /* (notes clamped onto one: once) */
+        if (!t->arp_note)
+            t->arp_note = (uint8_t)nt;
+        else if (c < 3u)
+            t->arp_ch[c++] = (uint8_t)nt;
+        else
+            continue;
+        if (rec)
+            rec_note(t, nt, av);                    /* recording: what the arp plays */
+        seq_note_on(t, nt, tvel(t, av));
     }
+}
+/* a ratchet's next hit, rn samples into the step (arp_pos: samples into it at the block's end): the same notes again */
+static __attribute__((noinline)) void arp_ratch(track_t *t, uint32_t n)
+{
+    uint32_t at = t->arp_pos - t->ar.rn;
+    if (t->arp_note)
+        arp_off(t);
+    ev_at(at < n ? n - at : 0u);
+    t->arp_off = t->ar.rq * t->ar.gate / 128u + ev_off;
+    arp_strike(t, 0);
+    t->ar.rl--;
+    t->ar.rn += t->ar.rq;
+    ev_off = 0;
+}
+/* (JIANT BYTE) the formulas' place (arp_eq) in the held notes (low to high, or as played) over OCT octaves (in
+ * arp_step_on, as arp_eq was in arp_pick: the formula machine's RAM code in its reach) */
+static inline __attribute__((always_inline)) uint32_t arp_eq_note(track_t *t, const uint8_t *hb, uint32_t cnt)
+{
+    uint8_t list[64];
+    uint32_t i, j, o, len = 0, oc = ((uint32_t)clamp(t->p[P_AOCT], 1, 12) - 1u) % 4u + 1u;
+    for (i = 0; i < cnt; i++)
+        list[i] = hb[i];
+    if (!t->p[P_AORDER])
+        for (i = 1; i < cnt; i++)
+            for (j = i; j > 0 && list[j - 1] > list[j]; j--) {
+                uint8_t x = list[j];
+                list[j] = list[j - 1];
+                list[j - 1] = x;
+            }
+    for (len = cnt, o = 1; o < oc; o++)
+        for (i = 0; i < cnt && len < 64u; i++)
+            list[len++] = (uint8_t)clamp((int32_t)list[i] + 12 * (int32_t)o, 0, 127);
+    return list[arp_eq((uint32_t)t->p[P_AMODE], t->arp_idx, len) % len];
 }
 
 /* n: samples the arp advances by (the external clock's while it runs, 0 stopped); gate_n: samples its
@@ -939,17 +962,21 @@ static void arp_step_do(track_t *t, uint32_t n)
 /* (devcpu) an ARP playing: out of mix_block's RAM code (it inlines arp_step_do), run while one plays */
 static __attribute__((noinline)) void arp_step_on(track_t *t, uint32_t n)
 {
-    uint32_t period, cnt, list[64], len = 0, i, j, o;
-    int32_t hf;
+    uint32_t period, cnt, i, m = (uint32_t)t->p[P_AMODE], rec;
+    int32_t hf, sw;
     uint8_t hb[16];
-    int32_t sw;
+    arpc_par_t par;
+    arpc_ev_t ev;
     period = div_samples((uint32_t)t->p[P_ARATE]);
     sw = t->p[P_ASWING] * (int32_t)period / 250;
     t->arp_pos += n;
     {
         uint32_t per = period + (uint32_t)((t->arp_idx & 1u) ? sw : -sw);
-        if (t->arp_pos < per && t->arp_pos != 0xFFFFFFF + n)
+        if (t->arp_pos < per && t->arp_pos != 0xFFFFFFF + n) {
+            if (t->ar.rl && t->arp_pos >= t->ar.rn)    /* (v1.5.0) a ratchet's next hit */
+                arp_ratch(t, n);
             return;
+        }
         if (t->arp_pos == 0xFFFFFFF + n) {               /* the start: now; (V10.8.45) playing: on the transport's grid */
             if (arp_grid_start(t, n, period, (uint32_t)sw))
                 return;
@@ -961,48 +988,84 @@ static __attribute__((noinline)) void arp_step_on(track_t *t, uint32_t n)
             ev_at(n - t->arp_pos);
         }
     }
-    /* build the note list: held notes (sorted or as played) over OCT octaves; (BYTE) SCL > HARMONY: on its chord, with
-     * its extensions (recording: what the keys hold) */
-    o = (uint32_t)(hm_on(t) && !drum_track(t) && !rec_on(t));
-    hf = o ? hm_shift(t) : 0;
-    for (i = 0; i < t->nheld; i++)
-        hb[i] = (uint8_t)hm_move(t, t->held[i], hf);
-    cnt = o ? hm_ext(t, hb, t->nheld) : t->nheld;
-    for (i = 0; i < cnt; i++)
-        list[i] = hb[i];
-    if (!t->p[P_AORDER])
-        for (i = 1; i < cnt; i++)
-            for (j = i; j > 0 && list[j - 1] > list[j]; j--) {
-                uint32_t x = list[j];
-                list[j] = list[j - 1];
-                list[j - 1] = x;
-            }
-    for (o = 0; o < (uint32_t)t->p[P_AOCT]; o++)
-        for (i = 0; i < cnt && len < 64u; i++)
-            list[len++] = clamp((int32_t)list[i] + 12 * (int32_t)o, 0, 127);
-    if (t->p[P_AMODE] == AM_REPEAT) { list[0] = hb[t->nheld - 1u]; len = 1; } /* REPEAT: last played note, no octave traversal */
+    /* the notes: the held ones (as played); (BYTE) SCL > HARMONY: on its chord, with its extensions (recording: what the
+     * keys hold); REPEAT the last played */
+    i = (uint32_t)(hm_on(t) && !drum_track(t) && !rec_on(t));
+    hf = i ? hm_shift(t) : 0;
+    for (cnt = 0; cnt < t->nheld; cnt++)
+        hb[cnt] = (uint8_t)hm_move(t, t->held[cnt], hf);
+    if (i && m != AM_REPEAT)
+        cnt = hm_ext(t, hb, cnt);
     t->arp_idx++;
-    j = t->p[P_AMODE] == AM_CHORD ? 0u : arp_pick(t, list, len);
+    if (m >= AM_EQ0 && m < AM_EQ0 + ARP_NEQ) {         /* (JIANT BYTE) a formula's place */
+        ev.n = 1; ev.note[0] = (uint8_t)arp_eq_note(t, hb, cnt);
+        ev.vel = (uint8_t)ARP_VEL(t); ev.gate = (uint8_t)clamp(t->p[P_AGATE], 1, 127); ev.ratch = 1; ev.mod = 0;
+    } else {                                            /* (v1.5.0) the core: the euclid's hit or rest, its notes, its MOD */
+        arp_par(t, &par);
+        if (!t->arp_idx)
+            arpc_start(&t->ar.s, &par, t->ax.seed);
+        arpc_step(&t->ar.s, &par, hb, cnt, (uint8_t)ARP_VEL(t), &ev);
+        if (ev.n && par.amt && arpc_dest_bits(par.dest))
+            arp_mr |= (uint8_t)(1u << (trk_index(t) % NTRK));   /* (TIMB DEC PAN CUT: mod.c arp_mod, s.mv) */
+    }
     if (t->arp_note)
         arp_off(t);
+    t->ar.rl = 0;
     rec_arp = t->arp_pos + 1u;                      /* (V10.8.45) recorded where its step is, not where a key was heard */
-    if ((uint32_t)(rng() & 127u) <= (uint32_t)t->p[P_APROB]) {
-        t->arp_off = period * (uint32_t)t->p[P_AGATE] / 128u + ev_off;   /* (from the step's sample) */
-        if (t->p[P_AMODE] == AM_CHORD) {            /* CHORD: the first 4 notes, an octave up each step */
-            arp_chord(t, list, cnt);
-            ev_off = rec_arp = 0;
-            return;
+    if (ev.n && (uint32_t)(rng() & 127u) <= (uint32_t)t->p[P_APROB]) {   /* (a rest: nothing; PROB as ever) */
+        uint32_t sub = ev.ratch > 2u ? period * 21u >> 6 : ev.ratch > 1u ? period >> 1 : period;
+        t->arp_off = sub * ev.gate / 128u + ev_off;  /* (from the step's sample) */
+        t->ar.nn = ev.n; t->ar.vel = ev.vel; t->ar.gate = ev.gate;
+        for (i = 0; i < 4u; i++)
+            t->ar.nt[i] = ev.note[i];
+        rec = (uint32_t)rec_on(t);
+        arp_strike(t, rec);
+        if (ev.ratch > 1u) {                        /* a ratchet: its hits in the step (REC: the step's RATCH) */
+            t->ar.rl = (uint8_t)(ev.ratch - 1u); t->ar.rq = sub; t->ar.rn = sub;
+            if (rec && t->rh_n && !kit_grid(t))
+                step_set_ratchet(&t->step[seq_src(t, t->rh_start)], ev.ratch);
         }
-        uint32_t av = ARP_VEL(t);                   /* (V10.6z6: its keys' velocity) */
-        t->arp_note = (uint8_t)list[j];
-        if (rec_on(t))
-            rec_note(t, t->arp_note, av);            /* recording: what the arp plays */
-        seq_note_on(t, t->arp_note, tvel(t, av));
+        if (rec && t->rh_n && ev.mod && arpc_dest_bits(par.dest)) {   /* (REC: the MOD's locks, the main loop's) */
+            arp_lk_mv[trk_index(t) % NTRK] = ev.mod;
+            arp_lk_at[trk_index(t) % NTRK] = (uint8_t)(t->rh_start + 1u);
+        }
     }
     ev_off = rec_arp = 0;
 }
 
 static void arp_tick(track_t *t, uint32_t n) { arp_step(t, n, n); }
+/* (v1.5.0) the main loop's side of the ARP's MOD, each UI frame: a part's TIMB DEC PAN CUT let go (arp_mr) once its ARP,
+ * its AMOUNT or a block DEST is off, or nothing is held nor sounds; (REC armed) a hit's value as a lock at the step of its
+ * note on each such destination the track already has a lock on (never a new kind of lock: the owner's) */
+BTAPP_FN static void arp_poll(void)   /* (the Bluetooth segment's: ui_input.c, after bt_hw_seg()) */
+{
+    uint32_t k, j, b, id, m = arp_mr;
+    for (k = 0; k < NTRK; k++) {
+        track_t *t = &trk[k];
+        uint32_t d = t->ax.dest < ARPC_NDEST - 1u ? t->ax.dest + 1u : ARPC_D_TIMB, at = arp_lk_at[k];
+        if (((m >> k) & 1u) && (!t->p[P_AMODE] || !t->ax.amt || !arpc_dest_bits(d) || (!t->nheld && !t->arp_note))) {
+            uint32_t f = motion_guard();
+            arp_mr &= (uint8_t)~(1u << k);
+            motion_unguard(f);
+        }
+        if (!at)
+            continue;
+        arp_lk_at[k] = 0;
+        b = arpc_dest_bits(d);
+        for (j = 0; j < 4u; j++) {
+            uint32_t i, has = 0;
+            if (!((b >> j) & 1u) || (id = arp_mod_id(eng_idx(t->engine), j)) == 0xFFu)
+                continue;
+            for (i = 0; i < motion.count && !has; i++)
+                has = MOTION_TRK(&motion.event[i]) == k && (motion.event[i].param & MOTION_LOCK) && MOTION_ID(&motion.event[i]) == id;
+            if (has) {
+                const param_desc_t *pd = motion_desc(t, id);
+                (void)motion_set_lock(t, (at - 1u) % NSTEP, id,
+                                      (int16_t)clamp(motion_base_value(t, id) + (arp_lk_mv[k] >> 1), pd->min, pd->max));
+            }
+        }
+    }
+}
 
 /* -------------------------------------------------------- note input --- */
 /* the length of step idx in samples: SWING (the track's + the global, at most 100) makes the even steps longer
@@ -1165,7 +1228,7 @@ static void rec_note_at(track_t *t, uint32_t note, uint32_t vel)
         mic = (off * 64 + (off < 0 ? -l / 2 : l / 2)) / (l ? l : 1);   /* (0.9.1: 64ths of the step, rounded; was 16ths) */
         mic = clamp((mic * q + (mic < 0 ? -63 : 63)) / 127, MICRO_MIN, MICRO_MAX);   /* (REC Q's share of it, rounded) */
     }
-    if (drum_track(t)) {                            /* DRUM: into the grid, no holds (hits) */
+    if (kit_grid(t)) {                              /* DRUM (v1.3b1, DRUM-F): into the grid, no holds (hits) */
         rec_drum(t, s, note, vel, mic);
         rec_at = (uint8_t)(idx + 1u);
         rec_late = (uint8_t)next;
@@ -1748,101 +1811,7 @@ static void key_off(uint32_t k, track_t *t)
     }
 }
 
-/* (V10.25) SCENE: key k down (on) or up on every track with a role; the notes again from the key at the key-up */
-static uint32_t scn_notes(const track_t *t, uint32_t r, uint32_t root, uint8_t *o, int pk)
-{
-    if (r == SC_BASS || r == SC_LEAD) {                 /* (V10.6j) the pattern's notes: the arp plays them */
-        uint32_t set = SC_PAT[r == SC_LEAD][scn_pat[trk_index(t) % NTRK] & 7u][0], n, i;
-        int32_t b = (int32_t)root - 12;
-        if (set >= SN_TRI && set != SN_R5O) {
-            n = chord_build_mode(t, (uint32_t)clamp(r == SC_LEAD ? (int32_t)root + 12 : b, 0, 127), o,
-                                 (set == SN_SEV ? CD_SEV : CD_TRI) | 0x80u | (pk ? 0x40u : 0u));
-            return n;
-        }
-        o[0] = (uint8_t)clamp(b, 0, 127);
-        n = 1;
-        if (set == SN_R5 || set == SN_R5O) o[n++] = (uint8_t)clamp(b + 7, 0, 127);
-        if (set == SN_ROCT || set == SN_R5O) o[n++] = (uint8_t)clamp(b + 12, 0, 127);
-        for (i = 0; r == SC_LEAD && i < n; i++) o[i] = (uint8_t)clamp(o[i] + 24, 0, 127);
-        return n;
-    }
-    return chord_build_mode(t, root, o, (t->p[P_CHRD] ? (uint32_t)t->p[P_CHRD] : CD_TRI) | 0x80u | (pk ? 0x40u : 0u));
-}
-/* (stuck notes) a SCENE key held: the key + 1 (0: a free slot) and the notes its press started on each track
- * (note + 1, 0 none). Its key-up ends those, not the ones the key would play now (OCT, the roles diced, a chord, a
- * scale, SCENE itself changed while it was held: their notes hung). SC_SL keys at once; one more plays nothing */
-#define SC_SL 8u
-static struct { uint8_t key, n[NTRK][KB_CH]; } scn_sl[SC_SL] __attribute__((section(".pool")));
-static int scn_held(uint32_t i, uint32_t x)        /* another SCENE key holds note x - 1 on track i */
-{
-    uint32_t s, j;
-    for (s = 0; s < SC_SL; s++)
-        for (j = 0; j < KB_CH; j++)
-            if (scn_sl[s].n[i][j] == x)
-                return 1;
-    return 0;
-}
-static void scene_key(uint32_t k, int on)
-{
-    uint32_t i, j, n, s;
-    uint8_t o[KB_CH + 1];
-    for (s = 0; s < SC_SL && scn_sl[s].key != (on ? 0u : k + 1u); s++)
-        ;
-    if (s == SC_SL)                                  /* (key-up: nothing started; down: SC_SL keys held already) */
-        return;
-    scn_sl[s].key = (uint8_t)(on ? k + 1u : 0u);
-    for (i = 0; !on && i < NTRK; i++) {              /* key-up: what its press started */
-        track_t *t = &trk[i];
-        for (j = 0; j < KB_CH; j++) {
-            uint32_t x = scn_sl[s].n[i][j];
-            scn_sl[s].n[i][j] = 0;
-            if (!x)
-                continue;
-            if (scn_held(i, x) || midi_local_held(t, x - 1u)) {   /* (still held: by the other key's key-up) */
-                if (t->p[P_AMODE] && t->arp_phys)
-                    t->arp_phys--;                      /* (its key-down counted: arp_add) */
-                continue;
-            }
-            input_off(t, x - 1u);
-            mo_koff(i, x - 1u);
-        }
-    }
-    for (i = 0; on && i < trk_live && i < NTRK; i++) {
-        track_t *t = &trk[i];
-        if (drum_track(t)) {                            /* (V10.6j) the kit's DRUM: a beat of its own for the key */
-            if (scn_role[i] == SC_DRUM)
-                scn_dreq = (uint8_t)(k + 1u);
-            continue;
-        }
-        if (!scn_role[i] || scn_role[i] == SC_DRUM || kb_map(t, k) > 127u)   /* (DRUM: a kit's alone; stuck notes: a key
-                                                         * QUANT WHITE silences: none, it was note 255, its key-up lost) */
-            continue;
-        if ((scn_role[i] == SC_BASS || scn_role[i] == SC_LEAD) && scn_pat[i] % SC_NPAT == SC_GEN) {
-            /* (V10.6m) GEN: the key's chord moves the line (the root's interval from the key's, the nearest way; QUANT
-             * SEQ: in scale) */
-            t->trn = (int8_t)(((kb_map(t, k) + 132u - (uint32_t)t->p[P_ROOT]) % 12u + 5u) % 12u - 5);
-            continue;
-        }
-        n = scn_notes(t, scn_role[i], kb_map(t, k), o, 0);
-        if (n > 1u && rec_on(t) && !t->p[P_AMODE])      /* (a chord: into one step, as key_on) */
-            for (j = 0; j < n; j++)
-                rec_note(t, o[j], KB_VEL(k));
-        in_norec = (uint8_t)(n > 1u);
-        for (j = 0; j < n && j < KB_CH; j++) {
-            if (midi_local_held(t, o[j]))
-                continue;
-            scn_sl[s].n[i][j] = (uint8_t)(o[j] + 1u);
-            input_on(t, o[j], KB_VEL(k));
-            if (mo_key(t))
-                mo_kon(i, o[j], KB_VEL(k));
-        }
-        in_norec = 0;
-    }
-}
-
-/* (the keys' block is RAM code: SCENE's call goes through a pointer, out of the direct calls' +-4 MiB reach check;
- * a key event, not every block) */
-static void (*volatile scene_fp)(uint32_t, int) = scene_key;
+/* (the keys' block is RAM code: a key-up's call goes through a pointer, out of the direct calls' +-4 MiB reach check) */
 static void (*volatile key_off_fp)(uint32_t, track_t *) = key_off;   /* (stuck notes: a key-up's, likewise) */
 
 #ifdef FM1_INPUT_LAT
@@ -1918,11 +1887,6 @@ static __attribute__((noinline)) void keyboard_change(uint32_t cur, uint32_t ch)
             kb_oct[k] = (int8_t)(!song.grid && drum_track(&trk[kb_trk[k]]) ? song.octave + (SPLIT_ON ? split_oct(k >= split_cut(0)) : 0) : 0);   /* split drum octave retained until release */
             if (kb_note[k] == KB_SILENT)
                 continue;
-            if (scn_on && !song.grid && !SPLIT_ON) {           /* (V10.25) SCENE: every track with a role */
-                scn_keys |= 1u << k;
-                scene_fp(k, 1);
-                continue;
-            }
             key_on(k, &trk[kb_trk[k]]);
 #ifdef FM1_INPUT_LAT
             kb_lat(k);
@@ -1935,11 +1899,6 @@ static __attribute__((noinline)) void keyboard_change(uint32_t cur, uint32_t ch)
             }
             if (kb_note[k] == KB_SILENT) {
                 lv.kb &= ~(1u << k);
-                continue;
-            }
-            if ((scn_keys >> k) & 1u) {           /* (V10.25) a SCENE key: its notes on every role */
-                scn_keys &= ~(1u << k);
-                scene_fp(k, 0);
                 continue;
             }
             key_off_fp(k, &trk[kb_trk[k] % NTRK]);
@@ -1977,9 +1936,6 @@ static void seq_release(track_t*);
 static uint32_t seq_org[NTRK], seq_rs;              /* (FM V10.8.40: seq_anchor's, below) */
 static void seq_start(void)
 {
-    for(uint32_t k=0;k<NTRK;k++){if((func_song_mask&(1u<<k))&&!func_free(&trk[k])){seq_release(&trk[k]);func_song_mask&=(uint8_t)~(1u<<k);}   /* (FREE runs on) */
-        if(func_song(&trk[k])){trk_all_off(&trk[k]);func_pitch[k]=0;}}   /* PLAY: the keys played stopped let go, the formula at its root */
-    func_clock_begin=func_clock_end=0;
     memset(shift_valid, 0, sizeof shift_valid);
     uint32_t i;
     ms_clock = 0;                                  /* (JIANT) the modulation sequences from their step 0 */
@@ -2667,7 +2623,7 @@ static void seq_stop(void)
     uint32_t i;
     if (song.playing && mo_clock_on())             /* (0.6.72) MIDI OUT CLOCK / ALL: STOP */
         mo_send(0xFCu, 0, 0);
-    song.playing = 0;func_song_mask=0;
+    song.playing = 0;
     cin_left = 0;                                  /* (a count-in: cancelled, nothing recorded) */
     cin_flush = 0;
     memset(cin_n, 0, sizeof cin_n);
@@ -2893,7 +2849,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
             t->arp_k = 0;
         }
     }
-    if (s->time == ST_REST || (!s->n && (!s->hit || func_on(t)))) {   /* (funcui: a FUNC part's hits its own, funcplay.c) */
+    if (s->time == ST_REST || (!s->n && !s->hit)) {
         seq_release(t);
         return;
     }
@@ -2950,7 +2906,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         uint32_t m2 = hm_ext(t, nn, m);
         for (; m < m2; m++) vv[m] = vv[0];
     }
-    for (i = 0; i < NLANE && !arp && !func_on(t); i++)
+    for (i = 0; i < NLANE && !arp; i++)
         if ((s->hit >> i) & 1u) {
             nn[m] = DRUM_LANE_NOTE[i];
             vv[m] = (uint8_t)((s->acc >> i) & 1u ? 127u : vel);
@@ -3231,26 +3187,6 @@ static void seq_due(track_t *t, uint32_t n)
     }
 }
 
-static uint8_t fs_sn,fs_sh,fs_s0;
-static __attribute__((noinline)) void func_seq_end(track_t*t){func_seq=0;t->seq_n=fs_sn;t->seq_hold=fs_sh;t->seq_notes[0]=fs_s0;t->ss_n=t->ss_i;}
-static __attribute__((noinline)) int func_song_tick(track_t*t)
-{
-    uint32_t bit=1u<<trk_index(t);
-    int fr=func_free(t);
-    if((func_song_mask&bit)&&!func_song(t)&&!fr){seq_release(t);func_song_mask&=(uint8_t)~bit;}
-    if(func_song(t)||fr){
-        if(song.playing||fr){                           /* (FREE: always, its own clock) */
-            uint32_t fp=func_pitch[trk_index(t)%NTRK],root=(uint32_t)clamp((fp?(int32_t)fp:60)+t->p[P_E6],24,96),active=0;
-            if(t->seq_n&&t->seq_notes[0]!=root)seq_release(t);
-            for(uint32_t k=0;k<NVOICE;k++)active|=t->v[k].active&&t->v[k].gate&&t->v[k].note==root;
-            if(!active&&!t->xp_n&&!t->p[P_MUTE]&&trk_index(t)<trk_live){func_seq=2;seq_note_on(t,root,110);func_seq=0;t->seq_notes[0]=(uint8_t)root;t->seq_n=1;t->seq_hold=1;}
-            func_song_mask|=(uint8_t)bit;if(fr)t->seq_idx=(uint16_t)((lofi_sync(&active)>>11)%(uint32_t)clamp(t->p[P_SLEN],1,256));
-            if(!fr){fs_sn=t->seq_n;fs_sh=t->seq_hold;fs_s0=t->seq_notes[0];t->seq_n=0;t->seq_hold=0;func_seq=1;return 2;}   /* PLAY: the steps, the formula's pitch; its voice's notes kept */
-        }
-        return 1;
-    }
-    return 0;
-}
 /* (FM V10.8.40, the owner: "after a pattern change, an edit, EUCLID, a variation, a track's start no longer lines up
  * with the others'") a track's place from the transport's, every step it enters: the 1/16s since PLAY (clk_n, clk_pos)
  * less the track's origin (seq_org: PLAY, a song's section in, RESYNC's bar), over its DIV: the step (k mod LEN) and
@@ -3287,10 +3223,7 @@ static void (*const volatile seq_anchor_fp)(track_t *, uint32_t, uint32_t, uint3
 static void seq_tick_body(track_t *t, uint32_t n);
 static void seq_tick(track_t *t, uint32_t n)
 {
-    int own=0;
-    if(((func_song_mask&(1u<<trk_index(t)))||func_song(t)||func_free(t))&&(own=func_song_tick(t))==1)return;
-    seq_tick_body(t,n);
-    if(own)func_seq_end(t);
+    seq_tick_body(t,n);                                 /* (v1.4a1: FUNC's own clock, func_song_tick, retired) */
 }
 static __attribute__((noinline)) void seq_tick_body(track_t *t, uint32_t n)
 {
@@ -3466,7 +3399,7 @@ static int32_t click_beat_now(void)
 }
 
 /* everything that happens between two rendered blocks */
-/* (stuck notes) PANIC (PLAY held, ui_input.c): every voice of every track ends (a short fade), the keys, the SCENE keys, the
+/* (stuck notes) PANIC (PLAY held, ui_input.c): every voice of every track ends (a short fade), the keys, the
  * latched chords, the arps, the punch-in repeats and the MIDI notes held are forgotten (a key or note let go later does
  * nothing), every note sent on ends and CC123 goes out on the tracks' channels (MIDI OUT not OFF); then the MIDI owners
  * are dropped as after a lost note-off (midi_in_overflow, below) */
@@ -3483,10 +3416,8 @@ static void panic_do(void)
             mo_send(0xB0u | trk_midi_ch(i), 123u, 0);
     }
     memset(kb_on, 0, sizeof kb_on);
-    memset(scn_sl, 0, sizeof scn_sl);
     for (i = 0; i < NTRK * 128u; i++)                  /* (the keys' notes sent on: their note-offs) */
         mo_koff(i >> 7, i & 127u);
-    scn_keys = 0;
     midi_in_overflow = 1;
 }
 static __attribute__((noinline)) void panic_block(void)   /* (mo_block, before events_block's panic_req) */
@@ -3653,7 +3584,6 @@ static void events_block(uint32_t n)
         ev_midi_in(clock_mode);
     if (clock_mode)
         seq_n = ev_ext_clock();
-    func_clock_begin=lofi_sync(&i)*8u;
     chain_tick(seq_n);
     live_q(seq_n);                                  /* (p2) LIVE: what goes in now (seq_live.c; idle: a test) */
     for (i = 0; i < NTRK; i++)
@@ -3666,7 +3596,7 @@ static void events_block(uint32_t n)
     if (song.playing)
         click_tick(seq_n);
     for (i = 0; i < NPART; i++)
-        if(!func_song(&trk[i]))arp_step(&trk[i], clock_mode || song.playing ? seq_n : n, clock_mode && song.playing ? seq_n : n);   /* (V10.8.45: playing, the sequencer's time) */
+        arp_step(&trk[i], clock_mode || song.playing ? seq_n : n, clock_mode && song.playing ? seq_n : n);   /* (V10.8.45: playing, the sequencer's time) */
     beat_pos += clock_mode ? seq_n : n;               /* the beat the ARP LED flashes on (ui_leds) */
     if (beat_pos >= beat_samples()) {
         beat_pos -= beat_samples();
@@ -3675,7 +3605,6 @@ static void events_block(uint32_t n)
         if (!beat_n && song.playing)
             bar_n++;
     }
-    func_clock_end=song.playing?lofi_sync(&i)*8u:func_clock_begin;
     if (song.playing)
         song.tick++;
     ev_off = 0;
@@ -3683,4 +3612,4 @@ static void events_block(uint32_t n)
 
 #include "song_play.c"                           /* the song: the ISR's part (song_chain.c) */
 #include "clay.c"                                 /* (BYTE) DRONE CLAY: FORM's composer, a track's sequencer */
-#include "funcplay.c"                             /* (funcplay) FUNC played live: its keys, its loop, layer B */
+#include "eng_alien.c"                            /* (v1.4a1) ALIEN, the generative radio (FUNC and DRUM-F, funcplay.c, retired into it) */

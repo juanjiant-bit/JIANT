@@ -25,6 +25,10 @@ typedef struct {
     uint8_t rise;                       /* the ink drawn this many rows higher (AF_X: S, where the 5 x 7 face was) */
 } aafont_t;
 typedef struct { const char *name; uint16_t c[12]; } ui_pal_t;   /* (ux's first twelve, tools/gen_ui_palettes.py) */
+/* (v1.4.3) a palette's look tokens past its twelve (tools/gen_ui_palettes.py LOOKS): the heat ramp, the six tracks'
+ * colours, the HUD's tag and highlight, the tracks whose words are white (bit t) */
+typedef struct { uint16_t heat[7], trk[6], tag, hi; uint8_t trk_ink; } ui_look_t;   /* (tag, hi: the HUD's chip and
+                                                         * highlight, ui_byte.c HUD_BL HUD_YE) */
 typedef struct { uint16_t off; uint8_t w; const char *label; } kc_t;
 #include "ui_fonts.h"                   /* AF_S 12 px / 400, AF_M 15 px / 500, AF_L 28 px / 600 */
 #define FONT_COMPACT (AF_S_COMPACT && AF_M_COMPACT && AF_L_COMPACT)
@@ -90,6 +94,7 @@ static uint32_t cv_bh;
 static uint8_t cv_band;          /* .. which (the host's hooks: band 0 only, the strip's drawing seen once) */
 static uint16_t cv_bg;           /* what cv_begin cleared the canvas to */
 static uint8_t cv_scroll;        /* 1: drawing a scrolled view (its text may run past the canvas) */
+static uint8_t cv_ghost;         /* (v1.4.3) drawing a misregistered ghost (chroma_ghosts): no text for the host's checks */
 static int32_t cv_oy;            /* y offset for graph drawing */
 static int16_t cv_cy0, cv_cy1;   /* text clip: canvas rows cv_cy0 .. cv_cy1 - 1 (cv_begin: the whole canvas) */
 static uint8_t cv_flip;          /* cv_alpha_hc: the cell mirrored left <-> right (the header's metronome, ui_draw.c) */
@@ -97,9 +102,9 @@ static uint8_t cv_turn;          /* cv_alpha_hc: the cell turned a quarter left 
 /* (0.9.5) the texts drawn on the canvas since cv_begin (their ink boxes, canvas rows: x0 y0 x1 y1), so an overlay (ui_graph.c
  * toast_pill) can keep clear of them; past CV_NTXT the last one grows to take the rest in */
 #define CV_NTXT 32u
-static int16_t cv_txt[CV_NTXT][4] __attribute__((section(".pool")));
-static uint8_t cv_ntxt __attribute__((section(".pool")));
-static uint8_t cv_halo __attribute__((section(".pool")));   /* a rounded box's corners blended onto what the canvas holds
+static int16_t cv_txt[CV_NTXT][4] __attribute__((section(".pool"), aligned(4)));
+static uint8_t cv_ntxt __attribute__((section(".pool"), aligned(4)));
+static uint8_t cv_halo __attribute__((section(".pool"), aligned(4)));   /* a rounded box's corners blended onto what the canvas holds
                                  * (cv_rrect: the toast's pill; 0.8.9 .. V10.7.22 HUD's and AIR's words outlined too) */
 
 #define RGB(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
@@ -110,6 +115,7 @@ static struct {
     uint16_t bg, surf, text, theme, accent, mid, dim, line, sel, tint, rec, raise;
     uint16_t key, lane, grid;
     const uint16_t *k;           /* KNOB 1..4's colours, the palette's (tools/gen_ui_palettes.py KNOBS) */
+    const ui_look_t *look;       /* (v1.4.3) its look tokens: heat ramp, track colours */
     uint32_t gen;                /* bumped by palette_set (the text ramps follow) */
 } ux;
 /* (STYLE, 1.0: FLAT the filled SURF cards and panels, LINE 1 px dividers instead; LINE is retired, FLAT the one style) */
@@ -132,6 +138,10 @@ static struct {
 #define T_LANE ux.lane           /* the piano roll: an in-scale row (SURF -> THEME 10 %) */
 #define T_GRID ux.grid           /* the piano roll: a step line (SURF -> TEXT 6 %; beats and C rows: RAISE) */
 #define NPALETTES UI_NPALETTES
+#define TRK_COL (ux.look->trk)   /* (v1.4.3) the six tracks' colours: the palette's look tokens (were ui.c's literals) */
+#define HUD_BL (ux.look->tag)    /* (v1.4.3) the HUD's tag, a label's chip (its words TEXT): the look tokens' (were literals) */
+#define HUD_YE (ux.look->hi)     /* .. its highlight */
+#define TRK_INK(t) ((ux.look->trk_ink >> ((t) % 6u)) & 1u ? 0xFFFFu : 0x0000u)   /* the words on track t's colour */
 /* (V10.7.24 white) the pictures in the Bluetooth segment (ui_tech.c tech_eq tech_levels, ui_menu.c bt_prox_panel: their
  * code kept as it is) draw their words in MID / DIM: for the call those two are TEXT, as every other word */
 #define UX_WHITE(call) do { uint16_t m_ = ux.mid, d_ = ux.dim; ux.mid = ux.dim = ux.text; call; ux.mid = m_; ux.dim = d_; } while (0)
@@ -153,6 +163,7 @@ static void palette_set(uint32_t i)
     const ui_pal_t *p = &UI_PALETTES[i % NPALETTES];
     memcpy(&ux.bg, p->c, sizeof p->c);           /* the stored twelve */
     ux.k = UI_KNOBS[i % NPALETTES];
+    ux.look = &UI_LOOKS[UI_PAL_LOOK[i % NPALETTES]];
     ux.key = ux_mix(ux.bg, ux.text, UI_KEY_PCT);
     ux.lane = ux_mix(ux.surf, ux.theme, 10);
     ux.grid = ux_mix(ux.surf, ux.text, 6);
@@ -318,11 +329,14 @@ static void cv_blit(uint32_t x, uint32_t y)
 #define DC_USE (DC_MAX - 32u)           /* (codex/anim) the cells the strips may take (HUD's HOME 1878); the last 64 B of the
                                          * hashes keep the animation's clock, its detail (ui.c anim_st): no new RAM, the RAM's
                                          * layout (and so the sound code's addressing) as it was */
-static uint16_t dc_hash[DC_MAX] __attribute__((section(".pool")));
-static uint16_t dc_roll __attribute__((section(".pool")));   /* (the cell sent anyway, in turn) */
-static struct { int16_t x, y, w, h; uint16_t base, n; } dc_st[DC_STRIPS] __attribute__((section(".pool")));
-static uint8_t dc_n __attribute__((section(".pool")));
-static uint8_t dc_all __attribute__((section(".pool")));
+static uint16_t dc_hash[DC_MAX] __attribute__((section(".pool"), aligned(4)));   /* (v1.4.2: aligned 4: ui.c's anim_st, 32-bit
+                                                         * fields, lives at dc_hash + DC_USE; v1.4 linked it at 2 mod 4: a
+                                                         * misaligned word every frame, MA-01 at power-on on the FM-1) */
+_Static_assert(DC_USE * sizeof(uint16_t) % 4u == 0u, "anim_st's place in dc_hash: 4-aligned");
+static uint16_t dc_roll __attribute__((section(".pool"), aligned(4)));   /* (the cell sent anyway, in turn) */
+static struct { int16_t x, y, w, h; uint16_t base, n; } dc_st[DC_STRIPS] __attribute__((section(".pool"), aligned(4)));
+static uint8_t dc_n __attribute__((section(".pool"), aligned(4)));
+static uint8_t dc_all __attribute__((section(".pool"), aligned(4)));
 #ifndef LCD_HAS_STRIDE
 static void lcd_blit_stride(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint32_t stride)
 {
@@ -523,15 +537,10 @@ static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
         return;
     }
 #if FELUCCA_PIXEL
-    /* (JIANT BYTE) the demoscene's boxes: square, a pixel cut from each corner (a chamfer: no blending, no curve) */
-    (void)i; (void)j;
+    /* (JIANT BYTE) the demoscene's boxes: square, a pixel cut from each corner; (v1.4.3, look F, the census' boxes)
+     * square */
+    (void)i; (void)j; (void)under;
     cv_rect(x, y, w, h, c);
-    if (!cv_halo || under != ux.bg) {
-        cv_pset0(x, y, under);
-        cv_pset0(x + w - 1, y, under);
-        cv_pset0(x, y + h - 1, under);
-        cv_pset0(x + w - 1, y + h - 1, under);
-    }
     return;
 #endif
     /* ((JIANT 0.6.60 .. 0.8.8) JIANT's SURF was black: its boxes square; 0.8.9 the 0.6 colours, a near-black SURF:
@@ -560,6 +569,102 @@ static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
         }
 }
 
+/* ------------------------------------------------- (v1.4.3) look F's shapes --- */
+/* Look F "Census / treemap" (refs 6 and 8) with JIANT EAR's balls and pills, after a pass of synthesis: few frames,
+ * the heat ramp's polychrome bands only where a value moves, the tabs one treemap bar. Generated, no bitmaps, no RAM:
+ * frame_draw (the one frame call), gauge_draw (the one gauge call) and what they are made of. Their colours are the
+ * palette's tokens and look tokens (heat_col) */
+/* the heat ramp: a value 0..256 as heat, the palette's look tokens (THERMAL: indigo violet red orange amber cream
+ * white, the 0.6's; BLUE / GREEN: the census rainbow, blue .. red) */
+static uint16_t heat_col(int32_t v)
+{
+    const uint16_t *H = ux.look->heat;
+    int32_t k;
+    v = v < 0 ? 0 : v > 256 ? 256 : v;
+    k = v * 6 / 257;
+    return ux_mix(H[k], H[k + 1], (v * 6 - k * 256) * 100 / 256);
+}
+/* polychrome bands (ref8, Silbermann's fringes): bands of the ramp bw px wide across w; phase slides them */
+static void band_fill(int32_t x, int32_t y, int32_t w, int32_t h, int32_t bw, int32_t phase)
+{
+    int32_t i;
+    for (i = 0; i < w; i++)
+        cv_rect(x + i, y, 1, h, heat_col(((i + phase) / bw * 53 + 40) % 256));
+}
+/* a treemap's slice: n boxes along len px from x0, each its weight's share past `min` px, gap px apart: xs[i] box i's
+ * start, xs[n] the end (plus the gap) */
+static void treemap_split(const uint8_t *wt, uint32_t n, int32_t x0, int32_t len, int32_t min, int32_t gap, int16_t *xs)
+{
+    uint32_t i, sum = 0;
+    int32_t room = len - (int32_t)(n - 1u) * gap - (int32_t)n * min, at = x0, acc = 0;
+    if (room < 0) room = 0;
+    for (i = 0; i < n; i++) sum += wt[i];
+    for (i = 0; i < n; i++) {
+        int32_t a2 = i + 1u == n ? room : acc + (sum ? (int32_t)wt[i] : 1) * room / (int32_t)(sum ? sum : n);
+        xs[i] = (int16_t)at;
+        at += min + a2 - acc + gap;
+        acc = a2;
+    }
+    xs[n] = (int16_t)(x0 + len + gap);
+}
+/* (v1.4.3, from JIANT EAR's look) a ball: a disc of radius r, its rim blended half onto what lies under it; and a pill
+ * (EAR's tabs): a box with round ends */
+static void disc(int32_t cx, int32_t cy, int32_t r, uint16_t c, uint16_t under)
+{
+    int32_t i, j, r2 = r * r;
+    uint16_t rim = ux_mix(under, c, 50);
+    for (j = -r; j <= r; j++)
+        for (i = -r; i <= r; i++) {
+            int32_t d2 = i * i + j * j;
+            if (d2 <= r2 + r)
+                cv_pset0(cx + i, cy + j, d2 <= r2 - r ? c : rim);
+        }
+}
+static void pill(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint16_t under)
+{
+    int32_t r = h / 2;
+    disc(x + r, y + r, r, c, under);                    /* (the ends first: their rims inside, the box over them) */
+    disc(x + w - 1 - r, y + r, r, c, under);
+    cv_rect(x + r, y, w - 2 * r, h, c);
+}
+/* the print misregistered (ref3's red outline off the blue wireframe): the text's ghosts, the red ink 1 px left, the blue
+ * 1 px right (the text itself drawn after them, by the caller) */
+#define CH_RED (ux.rec)
+#define CH_BLU (ux.look->tag)
+static int32_t cv_text(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg);
+static void chroma_ghosts(int32_t x, int32_t y, const aafont_t *f, const char *s)
+{
+    cv_ghost = 1;
+    cv_text(x - 1, y, f, s, CH_RED);
+    cv_text(x + 1, y + 1, f, s, CH_BLU);
+    cv_ghost = 0;
+}
+/* the one frame call (synthesis: few frames; where one is wanted): a box 1 px in LINE (FRF_HOT: c), FRF_FILL its inside
+ * cleared. Returns what lies under its inside (what text there is drawn on) */
+enum { FRF_HOT = 1, FRF_FILL = 4 };
+static uint16_t frame_draw(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint32_t f)
+{
+    if (f & FRF_FILL)
+        cv_rect(x, y, w, h, T_BG);
+    cv_frame(x, y, w, h, f & FRF_HOT ? c : T_LINE);
+    return T_BG;
+}
+/* the one gauge call, ratio 0..1000 (< 0: none): a hairline (LINE) and the value's share in THEME, h px; hot (GA_HOT):
+ * the share Silbermann's bands (ref8), slid by `phase` (0 with MENU > ANIM OFF): the heat only where something moves */
+enum { GA_HOT = 1 };
+static void gauge_draw(int32_t x, int32_t y, int32_t w, int32_t h, int32_t ratio, uint32_t f, int32_t phase)
+{
+    int32_t fx;
+    if (ratio < 0)
+        return;
+    fx = (ratio > 1000 ? 1000 : ratio) * w / 1000;
+    cv_rect(x + fx, y + h - 1, w - fx, 1, T_LINE);
+    if (f & GA_HOT)
+        band_fill(x, y, fx, h, h > 6 ? 4 : 3, phase);
+    else
+        cv_rect(x, y, fx, h, T_THEME);
+}
+
 /* ------------------------------------------------- 4-bit alpha blit --- */
 /* the coverage curve: a little heavier than linear (light ink on dark; every palette is dark) */
 static const uint8_t CURVE_DARK[16] = {0, 24, 43, 62, 80, 97, 114, 130, 147, 163, 178, 194, 210, 225, 240, 255};
@@ -576,7 +681,8 @@ static const uint16_t *ramp(uint16_t fg, uint16_t bg)
     const uint8_t *cv = CURVE_DARK;
     uint32_t i, a, k;
     uint16_t *v;
-    GFX_HOOK_INK(fg, bg);
+    if (!cv_ghost)
+        GFX_HOOK_INK(fg, bg);
     if (rc.gen != ux.gen) {
         rc.gen = ux.gen;
         rc.n = rc.next = 0;
@@ -912,7 +1018,7 @@ static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char
     int32_t b[4], pen;
     pen = text_run(x, y, f, s, ramp(fg, bg), b);
     cv_txt_note(b[0], b[1] + cv_oy, b[2], b[3] + cv_oy);
-    if (GFX_HOOKS && b[2] > b[0]) {
+    if (GFX_HOOKS && !cv_ghost && b[2] > b[0]) {
         int32_t y0 = b[1], y1 = b[3];
         if (b[0] < 0 || b[2] > (int32_t)cv_w || y0 + cv_oy < cv_cy0 || y1 + cv_oy > cv_cy1)
             flags |= 2u;                             /* cut by the canvas */
@@ -1068,7 +1174,7 @@ static struct {
     uint16_t key[NKRAMP][3], v[NKRAMP][16];
     uint32_t gen;
     uint8_t next, n;
-} kr __attribute__((section(".pool")));      /* (zero-initialised; outside .bss) */
+} kr __attribute__((section(".pool"), aligned(4)));      /* (zero-initialised; outside .bss) */
 static const uint16_t *kc_ramp(uint16_t under, uint16_t fill, uint16_t ink)
 {
     uint32_t i, a;

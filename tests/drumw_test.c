@@ -182,11 +182,14 @@ int main(void)
         dw_t_ok(ok, "no pad steps at a block's edge (its largest jump there %.2f of the peak, none over one inside)", wj);
     }
     {   /* (FEEDBK, was WAVE; v1.2: WT POS, was FEEDBK) 0 bit-exact against WAVE as it was at the kit's TONE: each pad's render hashed, its
-         * hashes those of the firmware before (v1.0) at WAVE 70 (the DRUM-W preset's), 64 and 100 (STRIKE 90, MORPH 20) */
-        static const uint64_t GOLD[3][8] = {
-            {0x1365ebc00013f563ull, 0x687dab091a2ffba9ull, 0xa43281b45cddb997ull, 0x3d88187bd5d59bc9ull, 0xfd137a5b21a063fdull, 0x644a273f70e66fd9ull, 0xfc8267eaaa1b2775ull, 0x5a39b9a72730a0e1ull},
-            {0xf7194416eeb90dffull, 0x1f3ffc853588d785ull, 0x9c3ea76db7c8f5d5ull, 0x241b339a8e7cad87ull, 0x743b09652839fa7bull, 0x68fd0fee701a1759ull, 0x0df97f9f8d81f281ull, 0x80e49ad202ba7f93ull},
-            {0x6f73f6bd36740c41ull, 0xdfcc3e0817bd9309ull, 0xd2370bab116c4d8full, 0xd6867aad72ef840full, 0xc872175910909d3bull, 0xe69bda11e1d9f98dull, 0xa7c810f14fb23ff5ull, 0x9d06d68caa807489ull}
+         * hashes those of the firmware before (v1.0) at WAVE 70 (the DRUM-W preset's), 64 and 100 (STRIKE 90, MORPH 20); (v14h)
+         * the KICK's its own since: one oscillator, no sub-octave FM (drumx_voice.c DW_DEF).
+         * (tailfix: renewed on this tree. The hits x2 with their low bit (dsp.c voice_amp2, drum_bus's store only where its
+         * curve acts); the noise's filter rounded (drumx_voice.c, as JIANT FM V10.8.85): its floored states' drift gone) */
+        static const uint64_t GOLD[3][8] = {   /* (before tailfix: 0xfb63612c679dd88d .., 0x94b0f460db44995f .., 0x46a4d280bbe4aa87 ..) */
+            {0xee2711b7ccc8c1faull, 0x5f1ab1c9a09d6417ull, 0xb160bfd5ab05dfb3ull, 0xf12c41a34ea23994ull, 0x78b938403a5cbe49ull, 0x4a367c5cc3acb8ccull, 0xcf93784d40ecec89ull, 0x51a387e57438f247ull},
+            {0x1e0b656d0093c183ull, 0x237b21e4805c761aull, 0x6499d29e2a1bfec8ull, 0x93a40706fe56d6d3ull, 0xf0f830c31d9d334full, 0xdc1a869016771389ull, 0x7fbe1a7be8480e0cull, 0x3220db3566b3b1d8ull},
+            {0xd2c245286d0ece3dull, 0xaa3dc0d4f4268157ull, 0x9e1be35a3946a804ull, 0x60ac2fb36080fe38ull, 0x7027cd1780147815ull, 0x0ff6af3c70605b0full, 0x0abbacc5f7d7103dull, 0xf9fc868c5462f53dull}
         };
         static const int W[3] = {70, 64, 100}, S[3] = {0, 0, 90}, M[3] = {64, 64, 20};
         static int32_t blk[CTL];

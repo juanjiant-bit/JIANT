@@ -20,7 +20,8 @@ static __attribute__((noinline)) void graph_sound_lz(const track_t *t)
     int32_t x = 122, w = 106, ty = 2;
     /* (V10.7.15, the owner) no parameter list beside the being: the knobs' cards above say the same. SCOPE OFF (the
      * default): the creature (or the generic being) on the whole panel; SCOPE ON: the being left, the scope tall right */
-    if (!ui_scope || ENG_IS_MATH(trk_engp(t)) || trk_engp(t) == &ENG_WAVE) {   /* (JIANT BYTE: a formula's panel whole) */
+    if (!ui_scope || ENG_IS_MATH(trk_engp(t)) || trk_engp(t) == &ENG_WAVE || trk_engp(t) == &ENG_ALIEN) {   /* (JIANT BYTE: a
+                                                         * formula's panel whole; v1.4a1 ALIEN's radio) */
         if (!vx_draw(t, 4, 2, 232, (int32_t)cv_h - 4, -1))
             graph_being_at(t, 120 * 16, ((int32_t)cv_h / 2) * 16, 34 * 16);
     } else {
@@ -87,7 +88,7 @@ static void graph_filter_lz(const track_t *t, const page_t *pg)
         str_cat(b, u, 32 - str_len(b));
         cv_text_on(xc + 4 < 180 ? xc + 4 : xc - 4 - text_w(&AF_X, b), 20 - AF_X_CAP_Y, &AF_X, b, HUD_YE, T_BG);
     }
-    hud_tag(10, 2, PN_AT(N_FTYPE, ty), (uint32_t)(t - trk) % 6u >= 4u ? 0xFFFFu : 0x0000u, tc);
+    hud_tag(10, 2, PN_AT(N_FTYPE, ty), TRK_INK((uint32_t)(t - trk)), tc);
     cv_text_on(14 + text_w(&AF_X, PN_AT(N_FTYPE, ty)) + 4, 3 - AF_X_CAP_Y, &AF_X, trk_eng(t) == 0u ? "PER VOICE" : "ON THE PART", T_MID, T_BG);
     d = page_desc(pg, 3, &vp);
     if (d) {
@@ -155,7 +156,7 @@ static void graph_focus_lz(const track_t *t)
     int32_t j = focus_slot(k), r, fill, px;
     const param_desc_t *d = track_desc(t, P_E0 + k);
     const char *u = "", *pt = e->page_title[k >> 2];
-    uint16_t tc = TRK_COL[tr], ink = tr >= 4u ? 0xFFFFu : 0x0000u;
+    uint16_t tc = TRK_COL[tr], ink = TRK_INK(tr);
     char b[24];
     param_format(d, t->p[P_E0 + k], b, &u);
     str_cat(b, u, 24 - str_len(b));
@@ -203,8 +204,8 @@ static void graph_focus_lz(const track_t *t)
  * under it the four modulators, each a trace of what it adds now, swept left to right; a yellow cursor reads it; each
  * its tag (lit when it strikes), its shape > DEST; the MOD page's one white */
 #define FT_N 68
-#define FT_BL 0x29FFu
-#define FT_YE 0xEF8Bu
+#define FT_BL HUD_BL
+#define FT_YE HUD_YE
 /* (the history: ui_byte.c's hud_q, lanes 0..3 what each adds, 8 its zero; 4..7 its strikes) */
 #define ft_x hud_x
 static int32_t ft_v(uint32_t m,uint32_t i){return (int32_t)hud_get(m,i)-8;}

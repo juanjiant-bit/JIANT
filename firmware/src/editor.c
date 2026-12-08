@@ -29,9 +29,10 @@ enum { ED_VIS_SONG = 98, ED_VIS_TICK };                              /* v6: song
 /* (V10.6z3) the protocol's version, INFO's tag 43 02 major minor: 1.0 the stability contract (web/EDITOR_PROTOCOL.md
  * "Stability contract"): from it on only additive changes; a minor for each addition, a major never (a break) */
 #define ED_PROTO_MAJOR 1u
-#define ED_PROTO_MINOR 6u   /* (V10.6z5) 1.1: VEL (81); (V10.6z6) 1.2: VEL ops 4, 5 (the keys' velocity); 1.3: INFO's 'X';
+#define ED_PROTO_MINOR 7u   /* (V10.6z5) 1.1: VEL (81); (V10.6z6) 1.2: VEL ops 4, 5 (the keys' velocity); 1.3: INFO's 'X';
                              * 1.4: the UI push (43, WATCH bit 5); 1.5: VIS_SONG, VIS_TICK (98, 99: WATCH bit 7);
-                             * (BYTE v1.1b2) 1.6: JIANT Studio's, INFO 44 01 caps (ED_STUDIO_CAPS) */
+                             * (BYTE v1.1b2) 1.6: JIANT Studio's, INFO 44 01 caps (ED_STUDIO_CAPS); (v1.3b5) 1.7: the user
+                             * wavetables, WT_LIST .. WT_GET (101..106, editor_wt.c), INFO's 'T' */
 /* (1.6) INFO 'D' 44 01 caps, a bit each: 0 the project library (PROJ_LIST / PROJ_NAME / PROJ_OP, 95..97); 1 the whole
  * step (STEP_GET / TRACK_STEP flag 2: MICRO, LEN, DIV, EVERY, the components); 2 SONG ops 4, 5 (a row's scene, its
  * tracks' sources and variations); 3 the MOD matrix's AMT -128..127 (DESC says it too); 4 (bigtext) the special ids
@@ -62,7 +63,7 @@ static void ed_b(uint32_t v)
     if (ed_n < sizeof ed_out - 1u)
         ed_out[ed_n++] = (uint8_t)(v & 0x7Fu);
 }
-static void ed_v(int32_t v)
+C2_IN static void ed_v(int32_t v)
 {
     uint32_t u = (uint32_t)(clamp(v, -8192, 8191) + 8192);
     ed_b(u);
@@ -71,7 +72,7 @@ static void ed_v(int32_t v)
 #ifdef VD_NK
 /* (V10.6z6, 1.2) VEL ops 4 / 5's tail: the keys' velocity settings, the strikes, each key's last strike, calibration and
  * pressure (web/EDITOR_PROTOCOL.md) */
-static void ed_vel_live(void)
+C2_IN static void ed_vel_live(void)
 {
     uint32_t i;
     ed_b(vs.curve); ed_b(vs.min); ed_b(vs.atr); ed_b(vs.learn); ed_b(vk_mean ? vk_mean : 100u);
@@ -112,7 +113,7 @@ static uint32_t ed_unpack7(const uint8_t *a, uint32_t na, uint8_t *out, uint32_t
     return na ? 0u : n;
 }
 /* the engine byte of DUMP / RELOAD / TRACK */
-static uint32_t ed_eng(const track_t *t) { return trk_eng(t); }
+C2_IN static uint32_t ed_eng(const track_t *t) { return trk_eng(t); }
 
 /* ---- live sync (v2): while the editor WATCHes, device-side changes are pushed.
  * Shadows of the selected track's p[] + song.g[] and of its steps are kept in step
@@ -146,14 +147,14 @@ static struct {
     uint32_t tpos;
 } ed_w;
 
-static int16_t *ed_val(uint32_t i) { return i < P_COUNT ? &TSEL->p[i] : &song.g[i - P_COUNT]; }
-static uint32_t ed_step_sig(const step_t *s)
+C2_IN static int16_t *ed_val(uint32_t i) { return i < P_COUNT ? &TSEL->p[i] : &song.g[i - P_COUNT]; }
+C2_IN static uint32_t ed_step_sig(const step_t *s)
 {
     return ((uint32_t)s->note[0] | (uint32_t)s->note[1] << 7 | (uint32_t)s->note[2] << 14 | (uint32_t)s->note[3] << 21) ^
            ((uint32_t)s->n << 28) ^ ((uint32_t)s->time * 0x9E3779B1u) ^ ((uint32_t)s->flags * 0x85EBCA6Bu) ^
            ((uint32_t)s->vel * 0xC2B2AE35u) ^ ((uint32_t)(s->hit | s->acc << 8) * 0x27D4EB2Fu) ^ ((uint32_t)s->probability * 0x165667B1u);
 }
-static void ed_shadow(void)                              /* the editor is in sync */
+C2_IN static void ed_shadow(void)                              /* the editor is in sync */
 {
     uint32_t i;
     for (i = 0; i < ED_NV; i++)
@@ -171,14 +172,14 @@ static void ed_shadow(void)                              /* the editor is in syn
  * the reply, so the shadow takes the load (engine, preset, the parameters it changed) and no RELOAD echoes back
  * (INFO 53 01 bit 1). A RELOAD already due before it (a load or selection on the device) still goes out. */
 typedef struct { int16_t p[P_COUNT]; uint8_t eng, preset, due; } ed_load_t;
-static void ed_load_before(ed_load_t *b)
+C2_IN static void ed_load_before(ed_load_t *b)
 {
     memcpy(b->p, TSEL->p, sizeof b->p);
     b->eng = (uint8_t)ed_eng(TSEL);
     b->preset = TSEL->preset;
     b->due = sync_reload || b->eng != ed_w.eng || b->preset != ed_w.preset || song.sel != ed_w.sel;
 }
-static void ed_load_after(const ed_load_t *b)
+C2_IN static void ed_load_after(const ed_load_t *b)
 {
     uint32_t i;
     if (!ed_w.on || b->due)
@@ -191,7 +192,7 @@ static void ed_load_after(const ed_load_t *b)
             ed_w.v[i] = TSEL->p[i];
 }
 static int ed_room(void) { return so_w - so_r + 8u <= SXQ / 2u; }
-static void ed_known(uint32_t k, uint32_t id)            /* the editor's own change of trk[k].p[id]: no push */
+C2_IN static void ed_known(uint32_t k, uint32_t id)            /* the editor's own change of trk[k].p[id]: no push */
 {
     uint32_t j;
     if (k == song.sel) {
@@ -276,9 +277,9 @@ static __attribute__((noinline)) int ed_ui_push(uint32_t *n)
 }
 
 #if FELUCCA_VIS
-static struct { uint32_t sig, ms; uint8_t h; } ed_vis __attribute__((section(".pool")));   /* (h: the hits since the
+static struct { uint32_t sig, ms; uint8_t h; } ed_vis __attribute__((section(".pool"), aligned(4)));   /* (h: the hits since the
                                                          * last VIS_TICK: vis_state's every look, gathered) */
-static __attribute__((noinline)) int ed_vis_push(uint32_t *n)   /* (visgen) VIS_SONG, VIS_TICK; 0: no room */
+C2_IN static __attribute__((noinline)) int ed_vis_push(uint32_t *n)   /* (visgen) VIS_SONG, VIS_TICK; 0: no room */
 {
     int32_t o[21];
     uint32_t i, k, h = 2166136261u, song;
@@ -307,7 +308,7 @@ static __attribute__((noinline)) int ed_vis_push(uint32_t *n)   /* (visgen) VIS_
 #endif
 /* (1.0) WATCH bits 2..4: the transport (on PLAY / STOP and each beat while playing), the punch-in effects running (held,
  * latched, a scene's) and each EUCLID MUTATE. 0: no room in the SysEx ring (the rest waits) */
-static __attribute__((noinline)) int ed_perf(uint32_t *n)
+C2_IN static __attribute__((noinline)) int ed_perf(uint32_t *n)
 {
     uint32_t i, play = song.playing != 0, m = (perf_kill ? 0u : (perf_held | perf_latched | scene_pfx) | psq_now) & (PF_BIT(PF_N) - 1u);
     if ((ed_w.ext & 1u) && (play != ed_w.tp_play || (play && beat_n != ed_w.tp_beat))) {
@@ -353,7 +354,7 @@ static __attribute__((noinline)) int ed_perf(uint32_t *n)
 #endif
 }
 
-static void ed_sync(void)                                /* main loop */
+C2_FN static void ed_sync(void)                          /* main loop (v1.3b3: the second code segment's) */
 {
     uint32_t i, n = 0, now = fm1_ms;
     if (!ed_w.on || now - ed_w.run_ms < 5u)
@@ -428,10 +429,10 @@ static void ed_sync(void)                                /* main loop */
 /* descriptor of parameter id of track t: the engine parameters of the engine it asked for
  * (t->engine follows in the audio ISR, after a short fade) */
 static void excite_turn(track_t *t, const int16_t *vp, int32_t old);   /* (ui_input.c) */
-static const param_desc_t *ed_tdesc(const track_t *t, uint32_t id) { return track_desc(t, id); }   /* (V10.40: the mode's
+C2_IN static const param_desc_t *ed_tdesc(const track_t *t, uint32_t id) { return track_desc(t, id); }   /* (V10.40: the mode's
                                                          * own, as the panel: ANALOG SAW3's INT 3, STRING FDBK's knobs) */
 /* descriptor and value slot of (scope, id): scope 0 = the selected track, 1 = global */
-static const param_desc_t *ed_desc(uint32_t scope, uint32_t id, int16_t **vp)
+C2_IN static const param_desc_t *ed_desc(uint32_t scope, uint32_t id, int16_t **vp)
 {
     if (scope == 0 && id < P_COUNT) {
         *vp = &TSEL->p[id];
@@ -446,7 +447,7 @@ static const param_desc_t *ed_desc(uint32_t scope, uint32_t id, int16_t **vp)
 /* (bigtext, INFO 44 01 bit 4) the values kept beside the parameters, by their page ids less 0x80 on the wire (w): FX >
  * OTT's DEPTH TIME UP/DN X-OVER 0x50..0x53 (a track's), (v1.1b7) FX > GATE's REV DLY 0x54, 0x55, the master's EQ LOW LO MID HI MID HIGH 0x60..0x63 and CHORUS MIX
  * 0x64, BALANCE 0x6C, the track's NOISE 0x6D, CRUSH 0x6E and LIFE 0x6F, TAPE and WOW 0x78, 0x79 (params.c page_desc_v) */
-static const param_desc_t *ed_sdesc(uint32_t tr, uint32_t w, int16_t **vp)
+C2_IN static const param_desc_t *ed_sdesc(uint32_t tr, uint32_t w, int16_t **vp)
 {
     uint32_t id = w | 0x80u;
     return tr < NTRK && (id - ID_OT0 < OT_N + 2u || id - ID_EQ0 < 5u || id - ID_BAL < 4u || id - ID_TAPE < 2u) ?
@@ -477,7 +478,7 @@ static int ed_full_ok(const uint8_t *f)
  * and their accents: hit & 127, acc & 127, bit 7 of each (bit 0 hit, bit 1 acc), (v7) the chance, (RATCH, INFO
  * 52 01) the hits 1..4; each value made valid. 8 bytes (an editor of before the grid): the hits stay; without
  * the chance or the ratchet the step keeps its own (flags carry accent and slide only) */
-static void ed_step_put(step_t *st, const uint8_t *a, uint32_t na)
+C2_IN static void ed_step_put(step_t *st, const uint8_t *a, uint32_t na)
 {
     uint32_t i;
     st->n = (uint8_t)(a[0] > 4u ? 4u : a[0]);
@@ -506,7 +507,7 @@ static void ed_step_put(step_t *st, const uint8_t *a, uint32_t na)
     }
     ui.force = 1;
 }
-static void ed_step_reply(const step_t *st, uint32_t lanes)   /* the same 13 bytes; (0.8.5) then the 8 lanes' modes, when
+C2_IN static void ed_step_reply(const step_t *st, uint32_t lanes)   /* the same 13 bytes; (0.8.5) then the 8 lanes' modes, when
                                                          * the request asked for them (a write with them, a read with
                                                          * its flag 1): every reply of before as it was; (1.6) bit 1:
                                                          * then the whole step's 20 bytes (a write with them, a read
@@ -550,13 +551,14 @@ static int ed_flash_stop(void)
 
 #include "editor_preferences.c"
 #include "editor_backup.c"
+#include "editor_wt.c"              /* (v1.3b5) the user wavetables (101..106) */
 #include "editor_menu.c"
 #include "editor_screen.c"          /* the screen mirror (78, 79) */
 
 /* MOTION's reply: the records of track k as (step, id, v14), a lock's id without its MOTION_LOCK bit (a 7-bit SysEx
  * byte); kinds (1.1: the ops 5..7): then one byte per record, in the same order, 0 automation, 1 lock. The query and
  * the ops 1..4 reply as before 1.1 (an editor of before reads a lock as an automation event) */
-static void ed_motion_reply(uint32_t k, uint32_t rc, uint32_t kinds)
+C2_IN static void ed_motion_reply(uint32_t k, uint32_t rc, uint32_t kinds)
 {
     track_t *t = &trk[k];
     uint32_t i;
@@ -626,22 +628,58 @@ static __attribute__((noinline)) int ed_args_ok(uint32_t cmd, const uint8_t *a, 
     }
 }
 
-static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0 and F7 */
+/* (v1.3b3) INFO in the app slot, with the full backup (editor_backup.c): the web installer reads them (the 'X' tag, the
+ * backup before an update) whether or not the second code segment is there */
+static void ed_info(void)
 {
-    if (n < 4u)
-        return;
-    uint32_t cmd = f[3], i;
-    const uint8_t *a = f + 4;
-    uint32_t na = n - 4u;
+    uint32_t i;
+    ed_str("JIANT " FELUCCA_VERSION, 24);   /* (0.7.0: was "FELUCCA v..": the web tools take both) */
+    ed_b(NENGINES);
+    ed_b(P_COUNT);
+    ed_b(G_COUNT);
+    ed_b(NSTEP);
+    ed_b(P_E0);
+    for (i = 0; i < NENGINES; i++)
+        ed_str(ENGINES[i]->name, 8);
+    ed_b(NTRK);                                       /* v3 */
+    ed_b(CHAIN_ROWS);                                  /* v6 */
+    ed_b(0x55); ed_b(1); ed_b(ed_ui_caps());             /* tagged preferences v1: commands 34..38 */
+    ed_b(0x4d); ed_b(1); ed_b(MOTION_MAX); ed_b(1); /* motion + chance v1 */
+    ed_b(0x42); ed_b(1); ed_b(3); /* bounded full-backup read + restore */
+    ed_b(0x53); ed_b(1); ed_b(3);   /* live sync: bit 0 WATCH while on keeps the shadow, bit 1 no RELOAD echo */
+    /* (BYTE: FM6 removed: no 'F' (0x46), 'P' (0x50) or 'V' (0x56): no FM6 patches, user preset patches, voice
+     * bank; cmds 68..71 and 74..77 unknown) */
+    ed_b(0x4E); ed_b(1); ed_b(ED_MENU_N);   /* MENU settings: cmds 72, 73; the items MENU_DESC offers */
+    ed_b(0x52); ed_b(1); ed_b(4);   /* RATCH: a step's ratchet (1..4 hits) after its chance */
+    ed_b(0x4C); ed_b(1); ed_b(1);   /* 1.1 parameter locks: MOTION ops 5..7, the kinds after the records */
+    ed_b(0x4A); ed_b(1); ed_b(1);   /* (JIANT 0.6.62) 'J': this is JIANT (the web installer writes over it, web/index_pkg.html) */
+    ed_b(0x4F); ed_b(1); ed_b(LM_N);   /* (0.8.5) 'O': the DRUM-X octaves, a step's lane modes 0..6 after its ratchet */
+    ed_b(0x58); ed_b(1); ed_b(bt_hw_seg() ? 1u : 2u);   /* (1.3) 'X': the Bluetooth segment (flash 0xEA000: GEN, the
+                                                     * songs' saving, ...) and (v1.3b3) the second code segment (flash
+                                                     * 0xC8000: the editor's other commands, GEN): 1 both this build's,
+                                                     * 2 either missing, torn or another build's (the web installer
+                                                     * checks it after an update) */
+    ed_b(0x44); ed_b(1); ed_b(ED_STUDIO_CAPS);   /* (1.6) 'D': JIANT Studio's additions (ED_STUDIO_CAPS) */
+    ed_b(0x43); ed_b(2); ed_b(ED_PROTO_MAJOR); ed_b(ED_PROTO_MINOR);   /* (V10.6z3) 'C': the protocol's version (the
+                                                     * stability contract); before 'Y', which the web editor reads last */
+#if FELUCCA_FLASH
+    ed_b(0x54); ed_b(2); ed_b(WT_NU); ed_b(WT_MAXF);   /* (v1.3b5, 1.7) 'T': the user wavetables (101..106): the slots
+                                                     * (v1.4b3: 6, as JIANT FM; was 8), the frames a table at most */
+#endif
+    ed_b(0x59); ed_b(1); ed_b(LYR_LEN - 1u);   /* (JIANT 0.8.5) 'Y': LYRIC (cmd 39), a track's lyric, at most 63 bytes */
+}
+
+/* (v1.3b3) every other command, in the second code segment (seg2.c): ed_handle calls it only once bt_hw_seg() said
+ * both segments are this build's; without them the editor gets no reply but INFO's and the backup's */
+C2_FN static void ed_command(uint32_t cmd, const uint8_t *a, uint32_t na)
+{
+    uint32_t i;
     int16_t *vp;
     const param_desc_t *d;
-    if (!ed_args_ok(cmd, a, na))
-        return;
-    if (cmd >= ED_BACKUP_LIST && cmd <= ED_BACKUP_PUT)
-        autosave_hold();                                /* (a transfer: no autosave meanwhile, project.c) */
-    ed_begin(cmd);
     if (ed_ui_handle(cmd, a, na)) { ed_send(); return; }
-    if (ed_backup_handle(cmd, a, na)) { ed_send(); return; }
+#if FELUCCA_FLASH
+    if (ed_wt_handle(cmd, a, na)) { ed_send(); return; }   /* (v1.3b5) the user wavetables */
+#endif
     if (ed_menu_handle(cmd, a, na)) { ed_send(); return; }
     if (ed_screen_handle(cmd, a, na)) return;          /* (it sends its own reply: editor_screen.c) */
     switch (cmd) {
@@ -663,36 +701,6 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_motion_reply(a[0], rc, na > 1u && a[1] >= 5u);
         break;
     }
-    case ED_INFO:
-        ed_str("JIANT " FELUCCA_VERSION, 24);   /* (0.7.0: was "FELUCCA v..": the web tools take both) */
-        ed_b(NENGINES);
-        ed_b(P_COUNT);
-        ed_b(G_COUNT);
-        ed_b(NSTEP);
-        ed_b(P_E0);
-        for (i = 0; i < NENGINES; i++)
-            ed_str(ENGINES[i]->name, 8);
-        ed_b(NTRK);                                       /* v3 */
-        ed_b(CHAIN_ROWS);                                  /* v6 */
-        ed_b(0x55); ed_b(1); ed_b(ed_ui_caps());             /* tagged preferences v1: commands 34..38 */
-        ed_b(0x4d); ed_b(1); ed_b(MOTION_MAX); ed_b(1); /* motion + chance v1 */
-        ed_b(0x42); ed_b(1); ed_b(3); /* bounded full-backup read + restore */
-        ed_b(0x53); ed_b(1); ed_b(3);   /* live sync: bit 0 WATCH while on keeps the shadow, bit 1 no RELOAD echo */
-        /* (BYTE: FM6 removed: no 'F' (0x46), 'P' (0x50) or 'V' (0x56): no FM6 patches, user preset patches, voice
-         * bank; cmds 68..71 and 74..77 unknown) */
-        ed_b(0x4E); ed_b(1); ed_b(ED_MENU_N);   /* MENU settings: cmds 72, 73; the items MENU_DESC offers */
-        ed_b(0x52); ed_b(1); ed_b(4);   /* RATCH: a step's ratchet (1..4 hits) after its chance */
-        ed_b(0x4C); ed_b(1); ed_b(1);   /* 1.1 parameter locks: MOTION ops 5..7, the kinds after the records */
-        ed_b(0x4A); ed_b(1); ed_b(1);   /* (JIANT 0.6.62) 'J': this is JIANT (the web installer writes over it, web/index_pkg.html) */
-        ed_b(0x4F); ed_b(1); ed_b(LM_N);   /* (0.8.5) 'O': the DRUM-X octaves, a step's lane modes 0..6 after its ratchet */
-        ed_b(0x58); ed_b(1); ed_b(bt_hw_seg() ? 1u : 2u);   /* (1.3) 'X': the Bluetooth segment (flash 0xEA000: GEN, the
-                                                         * songs' saving, ...): 1 this build's, 2 missing, torn or another
-                                                         * build's (the web installer checks it after an update) */
-        ed_b(0x44); ed_b(1); ed_b(ED_STUDIO_CAPS);   /* (1.6) 'D': JIANT Studio's additions (ED_STUDIO_CAPS) */
-        ed_b(0x43); ed_b(2); ed_b(ED_PROTO_MAJOR); ed_b(ED_PROTO_MINOR);   /* (V10.6z3) 'C': the protocol's version (the
-                                                         * stability contract); before 'Y', which the web editor reads last */
-        ed_b(0x59); ed_b(1); ed_b(LYR_LEN - 1u);   /* (JIANT 0.8.5) 'Y': LYRIC (cmd 39), a track's lyric, at most 63 bytes */
-        break;
     case ED_GET:
     case ED_SET:
         if (na < 2u || !(d = ed_desc(a[0], a[1], &vp)))
@@ -863,6 +871,9 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         if (na < 1u)
             return;
         rc = (uint32_t)up_parse(a, na, &r, &slot);
+        if (!rc)                                           /* (v1.4.2, as ui.c's) a retired number stored as the engine that
+                                                            * plays it (v1.3's DRUM-F, 19: ALIEN, 18) */
+            r.engine = (uint8_t)eng_idx(r.engine % NENGINES);
         if (!rc && ed_flash_stop())
             rc = 2;
         if (!rc) {
@@ -1150,12 +1161,31 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     ed_send();
 }
 
+static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0 and F7 */
+{
+    if (n < 4u)
+        return;
+    uint32_t cmd = f[3];
+    const uint8_t *a = f + 4;
+    uint32_t na = n - 4u;
+    if (!ed_args_ok(cmd, a, na))
+        return;
+    if ((cmd >= ED_BACKUP_LIST && cmd <= ED_BACKUP_PUT) || (cmd >= ED_WT_LIST && cmd <= ED_WT_GET))
+        autosave_hold();                                /* (a transfer: no autosave meanwhile, project.c; v1.3b5: a table's) */
+    ed_begin(cmd);
+    if (cmd == ED_INFO) { ed_info(); ed_send(); return; }
+    if (ed_backup_handle(cmd, a, na)) { ed_send(); return; }
+    if (bt_hw_seg())                                    /* (v1.3b3) the rest: the second code segment's */
+        ed_command(cmd, a, na);
+}
+
 /* main loop: editor frames first; anything else stays for ota_service() */
 static void ed_service(void)
 {
     const uint8_t *p;
     uint32_t n;
-    ed_sync();                                             /* v2 pushes (while watched) */
+    if (bt_hw_seg())                                       /* (v1.3b3: in the second code segment) */
+        ed_sync();                                         /* v2 pushes (while watched) */
 #if SCR_HAS_LCD
     if (scr_on && fm1_ms - ed_w.last_ms > SCR_IDLE_MS)
         scr_on = 0;                                        /* the screen mirror: the editor went quiet (editor_screen.c) */

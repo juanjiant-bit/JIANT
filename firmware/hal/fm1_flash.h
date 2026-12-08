@@ -51,17 +51,30 @@ static inline void *fl_far(void *p) { void *volatile q = p; return q; }
  * JIANT, run from flash there). Nothing of the app writes either: they are outside FL_RANGE_OK below */
 #define FL_EXT_LO       0x000EA000u
 #define FL_EXT_HI       0x000FC000u
+/* (v1.3b3) 0xC8000..0xCFFFF (32 KiB, the first half of the old songs 7-8 / drum sample bank reserve): the second code
+ * segment (src/seg2.c, app.ld C2SEG), cold main-loop code run in place through the plain window as the Bluetooth
+ * segment is; written only by the update loader (firmware/loader). The app never erases or programs it: it is cut out
+ * of FL_STORE_OK below. (v1.4b3) 40 KiB, to 0xD1FFF: the user wavetables' first two sectors given to it (6 slots, was
+ * 8). 0xD2000..0xD7FFF: (v1.3b5) the user wavetables' frames (src/wt_store.c), in the store */
+#define FL_SEG2_LO      0x000C8000u
+#define FL_SEG2_HI      0x000D2000u
 /* [off, off + n) inside [lo, hi), without wrapping: off + n can overflow, and
  * the 1 MiB part ignores the high address bits, so a wrapped range lands low. */
 #define FL_IN(off, n, lo, hi) ((uint32_t)(off) >= (lo) && (uint32_t)(off) <= (hi) && \
                                (uint32_t)(n) <= (hi) - (uint32_t)(off))
 /* Felucca's own store (projects, songs; settings; the autosave) */
-#define FL_STORE_OK(off, n) (FL_IN(off, n, FL_DATA_LO, FL_DATA_HI) || FL_IN(off, n, FL_GLOB_LO, FL_GLOB_HI) || \
-                             FL_IN(off, n, FL_AUTO_LO, FL_VBANK_HI))   /* (the autosave and the FM6 voice bank) */
+#define FL_STORE_OK(off, n) (FL_IN(off, n, FL_DATA_LO, FL_SEG2_LO) || FL_IN(off, n, FL_SEG2_HI, FL_DATA_HI) || \
+                             FL_IN(off, n, FL_GLOB_LO, FL_GLOB_HI) || \
+                             FL_IN(off, n, FL_AUTO_LO, FL_VBANK_HI))   /* (the autosave and the FM6 voice bank; v1.3b3:
+                                                         * the store but the second code segment, FL_SEG2_*) */
 /* Where the RAM driver may erase / program. The app build allows only its own
  * data regions; the update loader (firmware/loader) defines its own window. */
 #ifndef FL_RANGE_OK
 #define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_IN(off, n, FL_OTA_LO, FL_OTA_HI))
+/* (v1.3b3) the app can never erase or program its second code segment, nor a range across its edges */
+_Static_assert(!FL_RANGE_OK(FL_SEG2_LO, 1u) && !FL_RANGE_OK(FL_SEG2_HI - 1u, 1u) && !FL_RANGE_OK(FL_SEG2_LO - 0x1000u, 0x2000u) &&
+               !FL_RANGE_OK(FL_SEG2_HI - 0x1000u, 0x2000u) && FL_RANGE_OK(FL_SEG2_LO - 0x1000u, 0x1000u) &&
+               FL_RANGE_OK(FL_SEG2_HI, 0x1000u), "the app's flash window must leave out the second code segment");
 #endif
 
 typedef struct { uint32_t sfc_con, spi_con; } fl_saved_t;

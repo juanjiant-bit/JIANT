@@ -9,6 +9,7 @@
 // starts the sequencer (PLAY's green LED), a user preset saved from the panel (SAVE, OCT+, OCT+) reaches the flash,
 // and the flash sectors kept as the page keeps them bring it back in a fresh instance; the same gestures twice
 // give the same audio (deterministic), with NATIVE.f32 (web/emu/native_check.c) the native build's, bit for bit.
+// (v1.3b7) EXT: AUDIO IN through the worklet's input and the test signal, SWARM with the simulated swarm.
 // Then the cost: 1 s of a heavy song (WAVE, FLOAT, BYTE chords, DRUM) against real time (BENCH_MAX, default 0.5:
 // fails above half of real time on this machine).
 import fs from "fs";
@@ -231,7 +232,8 @@ check(`1 s of the heavy song (WAVE FLOAT BYTE chords + FLOAT KIT) in ${best.toFi
   const w = new Proc();
   await w.onMessage({ type: "load", wasm: bytes, sectors: {}, master: 1023 });
   const ex = w.ex;
-  ex.web_gen(6, 11, 60, 0);                              // TECHNO, a LOOP, then PLAY
+  ex.web_test_alien(); for (let k = 0; k < 40; k++) w.process([], [[new Float32Array(128), new Float32Array(128)]]);
+  ex.web_alien_write(0, 1, 5);                           // (v1.4.2) ALIEN WRITE, a LOOP, then PLAY
   const out = [[new Float32Array(128), new Float32Array(128)]];
   for (let k = 0; k < 40; k++) w.process([], out);
   ex.web_play(1);
@@ -247,6 +249,62 @@ check(`1 s of the heavy song (WAVE FLOAT BYTE chords + FLOAT KIT) in ${best.toFi
         ack && ack.on && ack.stems && chunks.length >= 15 && chunks.every((c, i) => c.planes.length === 8 && (!i || c.at === chunks[i - 1].at + chunks[i - 1].planes[0].length)));
   check(`.. the parts sound (T1..T6 peaks ${live.slice(0, 6).map((v) => v.toFixed(2)).join(" ")}) while the piece plays`,
         live.slice(0, 6).filter((v) => v > 0.01).length >= 2 && pk(mixL) > 0.01);
+}
+/* ---- (v1.3b7) EXT through the worklet as the page runs it: AUDIO IN from the page's input (the node's input: a microphone
+   or line in, extInSet), the firmware's test signal, nothing without one; SWARM with the simulated swarm (bt_sim.h) */
+{
+  let Proc = null;
+  globalThis.currentTime = 0;
+  globalThis.AudioWorkletProcessor = class { constructor() { this.port = { postMessage: () => {}, onmessage: null }; } };
+  globalThis.registerProcessor = (name, c) => { if (name === "felucca") Proc = c; };
+  await import("./worklet.js?ext");
+  const w = new Proc();
+  await w.onMessage({ type: "load", wasm: bytes, sectors: {}, master: 1023 });
+  const ex = w.ex, out = [[new Float32Array(128), new Float32Array(128)]];
+  const sine = (f, k) => Float32Array.from({ length: 128 }, (_, i) => 0.25 * Math.sin(2 * Math.PI * f * (k * 128 + i) / 44100));
+  const run = (quanta, feed) => {
+    let pk = 0;
+    for (let k = 0; k < quanta; k++) {
+      w.process(feed ? [[sine(440, k), sine(660, k)]] : [], out);
+      for (const v of out[0][0]) pk = Math.max(pk, Math.abs(v));
+    }
+    return pk;
+  };
+  run(1100);                                             // (past the splash: ~3.2 s)
+  ex.web_test_ext(0);                                    // IN 1, THRU
+  await w.onMessage({ type: "audio-in", mode: 0 });
+  const off = run(200, true);
+  await w.onMessage({ type: "audio-in", mode: 1 });
+  run(20, true);
+  const page = run(300, true);
+  await w.onMessage({ type: "audio-in", mode: 2 });
+  const test = run(300);
+  await w.onMessage({ type: "audio-in", mode: 0 });
+  check(`EXT IN 1: the page's input (peak ${page.toFixed(3)}), the test signal (${test.toFixed(3)}), none off (${off.toFixed(4)})`,
+        page > 0.02 && test > 0.02 && off < 0.001);
+  ex.web_test_ext(9);                                    // SWARM
+  await w.onMessage({ type: "bt-sim", on: true, seed: 1, hand: -1 });
+  const sw = run(1200), nd = ex.web_swarm_devices();
+  check(`EXT SWARM with the simulated swarm: ${nd} devices heard, it plays (peak ${sw.toFixed(3)})`, nd >= 2 && sw > 0.02);
+  await w.onMessage({ type: "bt-sim", on: false, seed: 1 });
+}
+{ // (v14h) DRUM-W's EDIT: every one of its pages reachable by SELECT, in order, and SEND editable (a guard for the 11)
+  const d = await device(null);
+  d.render(3000);
+  const where = () => { const u = new Uint8Array(d.mem.buffer, d.ex.web_ui_page(), 64); let s = ""; for (const c of u) { if (!c) break; s += String.fromCharCode(c); } return s.split("|"); };
+  d.turn(EN.SELECT, 2); d.render(100); d.turn(EN.K1, 1); d.render(200);      // HOME > TRACKS: part 2, DRUM-W
+  d.tap(B.EDIT); d.render(200);
+  const want = ["PLAY", "WAVE", "SHAPE", "MOVE", "BODY", "NOISE", "COLOR", "MIX", "SEND", "SNARE", "KICK", "CURVE"], seen = [];
+  for (let i = 0; i < want.length + 2; i++) { const t = where()[0]; if (seen[seen.length - 1] !== t) seen.push(t); d.turn(EN.SELECT, 1); }
+  check(`DRUM-W EDIT: every page by SELECT (${seen.join(" ")})`, where()[3] === "10" && seen.join(" ") === want.join(" "));
+  d.turn(EN.SELECT, -3); d.render(100);
+  const snd = () => Array.from(new Uint8Array(d.mem.buffer, d.ex.web_dx_snd(), 8)).join(",");
+  const s0 = snd(); d.turn(EN.K2, 2); d.turn(EN.K3, 10); d.render(200);
+  check(`DRUM-W EDIT > SEND: BUS and AMOUNT edit the pad's send (${s0} -> ${snd()})`, where()[0] === "SEND" && snd() !== s0);
+  d.turn(EN.SELECT, 3); d.render(100);
+  const crv = () => Array.from(new Uint8Array(d.mem.buffer, d.ex.web_dw_crv(), 4)).join(",");
+  const c0 = crv(); d.turn(EN.K1, 5); d.render(200);
+  check(`DRUM-W EDIT > CURVE: SWEEP edits (${c0} -> ${crv()})`, where()[0] === "CURVE" && crv() !== c0);
 }
 console.log(fails ? `emu: ${fails} FAILED` : "emu: all ok");
 process.exit(fails ? 1 : 0);

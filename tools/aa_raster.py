@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 # Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-"""Shared rasteriser of the UI fonts and icons (gen_aa_font.py, gen_aa_icons.py).
+"""Shared rasteriser of the UI fonts (gen_aa_font.py; gen_aa_icons.py, the icons', retired in UI phase 1).
 
 TTF -> trimmed 4-bit alpha bitmaps. Pillow + FreeType (+ Raqm for kerning and OpenType features);
 fontTools is not needed here. Nothing is downloaded, nothing is installed.
@@ -19,11 +19,12 @@ uneven (text_spacing_test.py measures it).
 import os
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 
 def open_font(spec, px):
-    """spec = "path[#index][@wght]" (a .ttc takes the face index, a variable font the weight); '~' is expanded."""
+    """spec = "path[#index][@wght][~R/T]" (a .ttc takes the face index, a variable font the weight; ~R/T: rounded)."""
+    spec, _, rnd = spec.partition("~")
     spec, _, wght = spec.partition("@")
     path, _, idx = spec.partition("#")
     path = os.path.expanduser(path)
@@ -32,6 +33,10 @@ def open_font(spec, px):
     f = ImageFont.truetype(path, px, index=int(idx) if idx else 0, layout_engine=ImageFont.Layout.RAQM)
     if wght:
         f.set_variation_by_axes([float(wght)])
+    f.ear_round = None
+    if rnd:                                    # (JIANT EAR, v1.4.3: its round fat face) "~R/T": the corners rounded: the
+        r, _, th = rnd.partition("/")          # outline blurred by R em, cut at T of 255 (host only: 0 B on the device)
+        f.ear_round = (float(r) * px, int(th or 128))
     return f
 
 
@@ -51,12 +56,13 @@ def render_cell(font, ch, size, ox, oy, features=None, anchor="ls"):
     """one character drawn at (ox, oy) on a size x size L image (anchor: baseline-left by default)."""
     img = Image.new("L", size, 0)
     ImageDraw.Draw(img).text((ox, oy), ch, font=font, fill=255, anchor=anchor, features=features)
+    if getattr(font, "ear_round", None):
+        r, th = font.ear_round
+        img = img.filter(ImageFilter.GaussianBlur(r)).point(lambda v: 255 if v >= th else 0)
     return img
 
 
 SS = 16          # supersampling of the glyphs: drawn at 16 x the size, then box-filtered down
-
-
 def _ss_cell(font_hi, ch, w, h, ox16, base, features=None):
     """one character at 16 x, its origin at ox16 / 16 px (a fraction is a horizontal phase) on a w x h px cell,
     box-filtered to w x h: area coverage of the unhinted outline (FreeType's grid fitting at 16 x is within

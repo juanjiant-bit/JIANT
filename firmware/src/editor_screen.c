@@ -38,7 +38,7 @@ struct scr_state {
     uint32_t prev, run;
     uint32_t frames, lost;                     /* (the host test's counters) */
 };
-struct scr_state scr __attribute__((section(".pool.mirror")));
+struct scr_state scr __attribute__((section(".pool.mirror"), aligned(4)));
 
 static void mir_put(uint32_t b) { scr.out[scr.n++] = (uint8_t)(b & 0x7Fu); }
 static void mir_flush_run(void)
@@ -80,7 +80,7 @@ static void mir_frame(const uint32_t *box, uint32_t k)
 /* (FM V10.8.26) a row's last part sent: a hash of its x, w and pixels. A row part the same as the last one sent on that
  * row is not sent again (every part sent on a row replaces it, so a part is skipped only when nothing was drawn on
  * that row since); SCREEN 1 and 3 forget them all. After the pool, as scr (not static: no merged statics moved) */
-uint16_t scr_row[SCR_H] __attribute__((section(".pool.mirror")));
+uint16_t scr_row[SCR_H] __attribute__((section(".pool.mirror"), aligned(4)));
 
 /* a box sent whole (scr_rows: the rows of a strip that changed) */
 static __attribute__((noinline)) void scr_tap(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint32_t stride, uint32_t fill)
@@ -152,7 +152,7 @@ static void scr_rows(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 /* SCREEN (78): op 0 query, 1 on (and the whole screen again), 2 keep it on, 3 the whole screen again, 4 off.
  * Reply: op, rc (0 ok, 1 an unknown op or no screen to mirror), on, width, height (2 x 7 bits each, LSB first).
  * (Built and sent here, not through ed_b / ed_send: no more uses of their statics, as above) */
-static int ed_screen_handle(uint32_t cmd, const uint8_t *a, uint32_t na)
+C2_IN static int ed_screen_handle(uint32_t cmd, const uint8_t *a, uint32_t na)
 {
     uint32_t op = na ? a[0] : 0u, bad = na > 1u || op > 4u || !SCR_HAS_LCD;
     if (cmd != ED_SCREEN)

@@ -15,10 +15,10 @@ static void make_song(unsigned genre, unsigned seed)
 {
     ui_power_on();
     ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
-    gp.genre = genre; gp.seed = seed; gp.energy = 60; gp.form = 2;
+    gp.genre = genre; gp.seed = seed; gp.energy = 60;
     gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
     for (unsigned k = 0; k < GP_N; ++k) gp.amt[k] = GA_AUTO;
-    gen_go();
+    (void)test_alien_song((int32_t)(gp.seed % 256u) - 128, 5);   /* (v1.4.2: ALIEN WRITE's song; was GEN's) */
 }
 /* the section track t plays in the current row, decoded into proj_scratch */
 static const proj_trk_t *row_trk(uint32_t t)
@@ -56,8 +56,8 @@ int main(void)
 
     /* 1. a song nobody touches: every section in, nothing held (every genre) */
     ok = 1;
-    for (k = 0; k <= NGENRE + 1u; k++) {
-        make_song(k > NGENRE ? GEN_EXPLORE : k, 31 + k);
+    for (k = 0; k <= NGENRE; k++) {
+        make_song(k, 31 + k);
         press(B_PLAY); events_block(CTL); song_poll(); frame();
         ok &= chain.running && snd_held == 0u;
         for (rows = 0; rows < 10 && next_row(); rows++)

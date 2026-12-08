@@ -21,12 +21,12 @@ int main(void)
                 fxq_c[i] = (int32_t)(8000 * sin(2 * M_PI * 440.0 * (b * CTL + i) / 44100.0));
                 fxq_d[i] = fxq_r[i] = 0;
             }
-            memset(fx_sl, 0, sizeof fx_sl); memset(fx_sr, 0, sizeof fx_sr);   /* (the mixer's: summed into) */
+            memset(fx_sl, 0, sizeof fx_sl);   /* (the mixer's: summed into) */
             fx_run(CTL);
             if (b >= 400)
                 for (i = 0; i < CTL; i++) {
                     wl[mix / 50][(b - 400) * CTL + i] = fx_wet[i] + fx_sl[i];
-                    wr[mix / 50][(b - 400) * CTL + i] = fx_wet[i] + fx_sr[i];
+                    wr[mix / 50][(b - 400) * CTL + i] = fx_wet[i] - fx_sl[i];
                 }
         }
     }

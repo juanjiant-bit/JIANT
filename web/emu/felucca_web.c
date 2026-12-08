@@ -33,9 +33,10 @@
 #ifndef FELUCCA_VERSION
 #define FELUCCA_VERSION "WEB"
 #endif
-#define UG_FUNC 1                        /* (v1.1b12) FUNC USER (usergen_func.c) built here: web_user_piece (not in the device's image yet) */
+
 
 static uint8_t nor[0x100000];            /* the SPI NOR (erased: 0xFF) */
+#define WT_XIP(off) (nor + (off))        /* (v1.3b5) the user wavetables, read in place as through the FM-1's XIP window */
 /* (studio) JIANT Studio records the emulator's MIDI OUT (usb.c midi_out_event queues it without a USB host) */
 static unsigned char web_mo_tap;
 #define USB_MIDI_TAP web_mo_tap
@@ -82,6 +83,39 @@ static void web_stem_tap(uint32_t n)
     stem_w += n;
 }
 #define WEB_STEM_TAP(n) web_stem_tap(n)
+/* (v1.3b7) AUDIO IN for EXT (eng_input.c): what the device's USB audio input gives it (usb.c uac_in_fill, a block of
+ * uin_l / uin_r Q15, uin_on), here the page's microphone or line input (getUserMedia into the worklet's input:
+ * web_in_push) or a test signal: L a 110 Hz saw, R a 330 Hz square, -12 dB, a quarter second on, a quarter off (the
+ * GATE and FOLLOW have something to do). web_in_mode(0) off: uin_on 0, as no USB input */
+#define WIN_RING 4096u
+static int16_t win_ring[WIN_RING][2];
+static uint32_t win_w, win_r, win_n;
+static uint8_t win_mode;                                 /* 0 off, 1 the page's input, 2 the test signal */
+static float win_f[2][1024];
+static void web_uin_fill(uint32_t n)
+{
+    uint32_t i;
+    if (win_mode == 2u) {
+        for (i = 0; i < n; i++, win_n++) {
+            int32_t on = (win_n / 11025u) & 1u ? 0 : 1, s = (int32_t)(win_n % 401u * 65536u / 401u) - 32768;
+            uin_l[i] = on * s / 4;
+            uin_r[i] = on * (win_n % 134u < 67u ? 8191 : -8191);
+        }
+        uin_on = 1;
+        return;
+    }
+    if (win_mode != 1u || win_w - win_r < n) {          /* (none, or the page's input not here yet: as a USB input short
+                                                         * of frames, silent) */
+        uin_on = 0;
+        return;
+    }
+    for (i = 0; i < n; i++, win_r++) {
+        uin_l[i] = win_ring[win_r % WIN_RING][0];
+        uin_r[i] = win_ring[win_r % WIN_RING][1];
+    }
+    uin_on = 1;
+}
+#define WEB_UIN_FILL(n) web_uin_fill(n)
 #include "../../firmware/src/audio.c"
 
 /* ------------------------------------------------------------ the panel --- */
@@ -330,14 +364,16 @@ static float ring[RING * 2];
 static uint32_t ring_w, ring_r, web_samples_due;
 
 #include "bt_sim.h"
-static uint32_t web_bt_on, web_bt_seed;                 /* (SWARM) the simulated swarm (bt_sim.h): on, its seed */
+static uint32_t web_bt_on, web_bt_seed, web_ui_stall;                 /* (SWARM) the simulated swarm (bt_sim.h): on, its seed */
 static int32_t web_bt_hand = -1;                        /* .. the first device's closeness held (-1: it drifts) */
 /* one millisecond of the device: the clock, the audio halves due by now, the main loop */
 static void web_ms(void)
 {
     fm1_ms++;
-    if (web_bt_on && !(fm1_ms % 10u))                   /* (bt.c fl_bt_step's pace) */
+    if (web_bt_on && !(fm1_ms % 10u))                   /* (every 10 ms, the device's scan's pace) */
         bt_sim(web_bt_seed, fm1_ms, web_bt_hand);
+    if (web_bt_on)                                      /* (v1.3b7) SWARM: their advertisements, as AIR's scan hears them */
+        bt_sim_adv(web_bt_seed, fm1_ms, web_bt_hand);
     web_ticks += 1000u * FM1_TICKS_PER_US;
     web_samples_due += FS;
     if (web_stems_on && !fx_stems)                        /* (studio) the stems on while Studio records them (the menu's */
@@ -363,6 +399,11 @@ static void web_ms(void)
         kb_boot_hold = 0;
         lcd_fill(0, 0, 240, 240, T_BG);
         web_last_frame = fm1_ms - 15u;
+    }
+    if (web_ui_stall) {                                   /* (v141 tests) the main loop busy (the FM-1's ui_draw: a frame's
+                                                         * drawing and its transfer): no ui_input meanwhile, the audio on */
+        web_ui_stall--;
+        return;
     }
     if (fm1_ms - web_last_frame >= 15u) {                /* main.c: a frame, then ui_input until 15 ms are over */
         web_last_frame = fm1_ms;
@@ -418,6 +459,7 @@ EXPORT uint32_t web_midi_take(void)
     mo_r++;
     return p;
 }
+#include "notes-api.h"                                    /* (the song's MIDI) MIDI OUT ALL for stems.js's offline render */
 
 /* the flash: erased, then the page's saved sectors (web_nor), then boot */
 EXPORT uint8_t *web_nor(void) { return nor; }
@@ -425,6 +467,25 @@ EXPORT uint32_t web_nor_size(void) { return sizeof nor; }
 EXPORT void web_nor_erase(void) { memset(nor, 0xFF, sizeof nor); }
 EXPORT uint32_t web_flash_writes_count(void) { return web_flash_writes; }
 EXPORT void web_seed(uint32_t s) { web_seed_v = s; }
+/* (v1.3b7) AUDIO IN: the mode (0 off, 1 the page's input, 2 the test signal); the page's input: n frames (<= 1024) written
+ * into web_in_l / web_in_r, then web_in_push(n) before the render that plays them (kept within ~23 ms: the oldest
+ * dropped) */
+EXPORT void web_in_mode(uint32_t m) { win_mode = (uint8_t)(m < 3u ? m : 0u); win_r = win_w; }
+EXPORT float *web_in_l(void) { return win_f[0]; }
+EXPORT float *web_in_r(void) { return win_f[1]; }
+EXPORT void web_in_push(uint32_t n)
+{
+    uint32_t k, c;
+    if (n > 1024u)
+        n = 1024u;
+    for (k = 0; k < n; k++, win_w++)
+        for (c = 0; c < 2u; c++) {
+            float x = win_f[c][k] * 32767.0f;
+            win_ring[win_w % WIN_RING][c] = (int16_t)(x > 32767.0f ? 32767 : x < -32767.0f ? -32767 : (int32_t)x);
+        }
+    if (win_w - win_r > 1024u)
+        win_r = win_w - 1024u;
+}
 EXPORT void web_bt_sim(uint32_t on, uint32_t seed, int32_t hand)   /* (SWARM) the simulated swarm; off: no devices */
 {
     web_bt_on = on; web_bt_seed = seed; web_bt_hand = hand;
@@ -522,43 +583,47 @@ EXPORT uint8_t *web_anim_levels(void)
     return lv;
 }
 
-/* (0.6.91) the song generator from the page or a bench (web/emu/gen_bench.mjs): a genre (0 RANDOM, 1 + the genre's
- * index, 0.8.6: web_gen_count() + 1 EXPLORE), a seed 0..9999, an energy 0..100, a form (0 LOOP, 1 PARTS, 2 SONG); the
- * piece's name after */
-static void web_rg_clear(void);
-EXPORT void web_gen(uint32_t genre, uint32_t seed, uint32_t energy, uint32_t form)
-{
-    gp.genre = (uint8_t)(genre % (NGENRE + 2u));
-    gp.seed = (uint16_t)(seed % 10000u);
-    gp.energy = (uint8_t)(energy > 100u ? 100u : energy);
-    gp.form = (uint8_t)(form % 3u);
-    gen_go();
-    gp.sig = gen_sig();
-    web_rg_clear();                                     /* (v1.1b5) a new piece: no regeneration of it, the log all 0 */
-}
-EXPORT const char *web_gen_last(void) { return gp.last; }
+/* (v1.4.2) GEN's pieces retired (ALIEN WRITE writes the songs: web_alien_write): its exports kept one release as stubs
+ * that refuse (an older page fails cleanly): web_gen does nothing, web_gen_cmd only 4 (the transport), web_gen_resound 1 (refused),
+ * web_gen_info nine zeros; the genres' names as before (TRACK GEN's) */
+EXPORT uint32_t web_gen(uint32_t genre, uint32_t seed, uint32_t energy, uint32_t form) { (void)genre; (void)seed; (void)energy; (void)form; return 1; }
+EXPORT const char *web_gen_last(void) { return ""; }
 EXPORT uint32_t web_gen_count(void) { return NGENRE; }
 EXPORT const char *web_gen_name(uint32_t i) { return GENRE[i % NGENRE].name; }
-
-static uint32_t web_rg_salt;                            /* (v1.1b2: web_gen_cmd 5 / 6's last salt, web_regen) */
-/* (studio) JIANT Studio's RADIO page: the generator's state as eight numbers (v1.1b2: nine, [8] the salt web_gen_cmd 5
- * or 6 used last), a static the page reads: radio 0/1, the
- * genre (-1 EXPLORE, -2 RANDOM, else web_gen_genre's index), the seed, MOOD -50..50, ENERGY 0..100, FORM (0 LOOP,
- * 1 PARTS, 2 SONG, 3 MY LOOP), the piece's number (gen.c web_gen_n: every piece made, OCT+'s, RADIO's, the page's),
- * playing */
 EXPORT int32_t *web_gen_info(void)
 {
     static int32_t o[9];
-    o[8] = (int32_t)web_rg_salt;                        /* (v1.1b2) the salt web_gen_cmd 5 / 6 used last */
-    o[0] = grd.on != 0;
-    o[1] = gp.genre == GEN_EXPLORE ? -1 : gp.genre ? (int32_t)((gp.genre - 1u) % NGENRE) : -2;
-    o[2] = gp.seed;
-    o[3] = grd.mood;
-    o[4] = gp.energy;
-    o[5] = gp.form;
-    o[6] = (int32_t)web_gen_n;
+    o[1] = -2;
     o[7] = song.playing || chain_busy() || seq_counting();
     return o;
+}
+EXPORT uint32_t web_gen_cmd(uint32_t cmd, int32_t arg)   /* (4: PLAY 1 / STOP 0, JIANT Studio's transport, as before; the
+                                                         * pieces' commands refused) */
+{
+    if (cmd == 4u) {
+        int busy = transport_busy();
+        if (!arg && busy) transport_req = 2;
+        else if (arg && !busy) { if (live.mode) chain_play_ui(); else transport_req = 1; }
+        ui.force = 1;
+        return 0;
+    }
+    return 1;
+}
+EXPORT uint32_t web_gen_state_len(void) { return 0; }
+EXPORT uint32_t web_gen_resound(uint32_t seed) { (void)seed; return 1; }
+EXPORT uint32_t web_gen_resound_seed(void) { return 0xFFFFFFFFu; }
+EXPORT uint32_t web_gen_resound_undo(void) { return 1; }
+/* (v1.4.2) ALIEN WRITE from the page: part tr (an ALIEN part) written into the other tracks, scope 0 SONG (sections A..D,
+ * rows, a draft) or 1 LOOP (the section now, the free tracks); its roles 3..5 (0: 5), INTO ALL. 0 written; 1 refused (no
+ * ALIEN part there, no station or capture, no free track, the segments missing; the message says it) */
+EXPORT uint32_t web_alien_write(uint32_t tr, uint32_t scope, uint32_t roles)
+{
+    if (tr >= NTRK || trk[tr].eng_req != ENGI_ALIEN || !bt_hw_seg()) return 1;
+    aw.tr = (uint8_t)tr; aw.scope = (uint8_t)(scope ? AW_LOOP : AW_SONG);
+    aw.roles = (uint8_t)(roles >= 3u && roles <= 5u ? roles : 5u); aw.into = 1;
+    if (song.playing || chain_busy()) { fm1_irq_off(); seq_stop(); transport_req = 0; fm1_irq_on(); song_poll(); }
+    math_poll(); math_poll();                           /* (the station tuned now, as the main loop would: aw_src needs it) */
+    return (uint32_t)aw_write();
 }
 #if FELUCCA_VIS
 /* (visgen) JIANT Studio's VIS: VIS_SONG's fields, VIS_TICK's, playing (docs/VISGEN.md; ui_vis.c vis_state); without
@@ -571,293 +636,6 @@ EXPORT int32_t *web_vis_info(void)
 }
 #endif
 EXPORT const char *web_gen_genre(uint32_t i) { return i < NGENRE ? GENRE[i].name : 0; }
-
-/* (v1.1b2) JIANT Studio: the generator's whole state, what makes the piece (gen.c gen_sig and what gen_make reads beside
- * it), so a project made by GEN is made again identically from it: web_gen_state() the 19 numbers as they are (a static
- * the page reads, and writes for web_gen_set_state):
- *   [0] 1 (the layout)  [1] genre (0 RANDOM, 1 + the genre's index, web_gen_count() + 1 EXPLORE)  [2] seed 0..9999
- *   [3] energy 0..100  [4] form 0 LOOP 1 PARTS 2 SONG  [5..9] the parts' amounts DRUMS BASS CHORDS ARP LEAD (0..100,
- *   255 the genre's)  [10] complex 0..100  [11] swing 0..100 (255 the genre's)  [12] human 0..100  [13] mood -50..50
- *   [14] the tracks live (4 or 6: MENU TRACKS)  [15] a RADIO piece's tempo before it (the one MOOD DANCE kept, gen.c
- *   gmood_bpm), -1 none  [16] BPM LOCK (MENU) 0/1  [17] the tempo (G_BPM)  [18] RADIO on 0/1 */
-#define WEB_GEN_NS 19u
-_Static_assert(GP_N == 5u, "web_gen_state: five amounts");
-/* (v1.1b4) after the 19, the regenerations since the piece (web_gen_cmd 5 / 6), so a restore replays them: [19] how many
- * (0..WEB_RG_LOG; -1 more than that: the first WEB_RG_LOG kept, not replayed), then a triple each, [20 + 3 i] the kind
- * (5 a track, 6 a section), [21 + 3 i] its index, [22 + 3 i] its salt. web_gen_state_len() the whole length (44) */
-#define WEB_RG_LOG 8u
-#define WEB_GEN_NL (WEB_GEN_NS + 1u + 3u * WEB_RG_LOG)
-static int32_t web_gst[WEB_GEN_NL];
-static int32_t web_rg_log[1u + 3u * WEB_RG_LOG];        /* [0] the count (-1 full), then the triples */
-static uint32_t web_rg_at = ~0u;                        /* web_gen_n after the last regeneration logged (another: a new piece) */
-EXPORT uint32_t web_gen_state_len(void) { return WEB_GEN_NL; }
-static void web_rg_clear(void) { memset(web_rg_log, 0, sizeof web_rg_log); }   /* (v1.1b5) no entry left past the count */
-static void web_rg_note(uint32_t cmd, uint32_t which, uint32_t salt)   /* a regeneration done: into the log */
-{
-    int32_t n = web_rg_at == web_gen_n - 1u ? web_rg_log[0] : 0;   /* (its own gen_go counted one: the piece before) */
-    if (!n) web_rg_clear();                             /* (v1.1b5) the first of a piece: the older entries gone */
-    if (n >= 0 && (uint32_t)n < WEB_RG_LOG) {
-        web_rg_log[1 + 3 * n] = (int32_t)cmd; web_rg_log[2 + 3 * n] = (int32_t)which; web_rg_log[3 + 3 * n] = (int32_t)salt;
-        web_rg_log[0] = n + 1;
-    } else
-        web_rg_log[0] = -1;
-    web_rg_at = web_gen_n;
-}
-EXPORT int32_t *web_gen_state(void)
-{
-    uint32_t k;
-    web_gst[0] = 1;
-    web_gst[1] = gp.genre; web_gst[2] = gp.seed; web_gst[3] = gp.energy; web_gst[4] = gp.form;
-    for (k = 0; k < GP_N; k++) web_gst[5 + k] = gp.amt[k];
-    web_gst[10] = gp.complex; web_gst[11] = gp.swing; web_gst[12] = gp.human; web_gst[13] = grd.mood;
-    web_gst[14] = (int32_t)trk_live;
-    web_gst[15] = grd.rn && grd.mood > 10 ? grd.bpm0 : -1;
-    web_gst[16] = (ui_prefs & PREF_BPM_LOCK) != 0;
-    web_gst[17] = song.g[G_BPM];
-    web_gst[18] = grd.on != 0;
-    if (web_rg_at != web_gen_n) web_rg_clear();        /* (a piece made since: no regeneration of it; v1.1b5: every entry 0) */
-    memcpy(web_gst + WEB_GEN_NS, web_rg_log, sizeof web_rg_log);
-    return web_gst;
-}
-static uint32_t web_regen(uint32_t cmd, uint32_t which, uint32_t salt);
-static int web_gen_amt_ok(int32_t v) { return (v >= 0 && v <= 100) || v == (int32_t)GA_AUTO; }
-/* web_gen_state()'s numbers (written there by the page) into the generator; regen 1: the piece made from them (as
- * web_gen: identical to the one they were read after, its tempo too), (v1.1b4) then the regenerations of its log [19..]
- * replayed in order (identical to the piece the state was read from); 0 the settings alone. 0 done, 1 a number out of
- * its range (nothing changed), 2 made without its regenerations (the log was full, [19] -1). The log is consumed: a
- * page writing only the first 19 sets [19] 0 (worklet.js does) */
-EXPORT uint32_t web_gen_set_state(uint32_t regen)
-{
-    const int32_t *s = web_gst;
-    uint32_t k, lock = ui_prefs & PREF_BPM_LOCK;
-    if (s[0] != 1 || s[1] < 0 || s[1] > (int32_t)NGENRE + 1 || s[2] < 0 || s[2] > 9999 || s[3] < 0 || s[3] > 100 ||
-        s[4] < 0 || s[4] > 2 || !web_gen_amt_ok(s[10]) || s[10] == (int32_t)GA_AUTO || !web_gen_amt_ok(s[11]) ||
-        !web_gen_amt_ok(s[12]) || s[12] == (int32_t)GA_AUTO || s[13] < -50 || s[13] > 50 || (s[14] != 4 && s[14] != NTRK) ||
-        s[15] < -1 || s[15] > 300 || (uint32_t)s[16] > 1u || s[17] < 20 || s[17] > 300 || (uint32_t)s[18] > 1u)
-        return 1;
-    for (k = 0; k < GP_N; k++)
-        if (!web_gen_amt_ok(s[5 + k])) return 1;
-    if (s[19] < -1 || s[19] > (int32_t)WEB_RG_LOG) return 1;   /* (v1.1b4) the log: each entry checked first */
-    for (k = 0; s[19] > 0 && k < (uint32_t)s[19]; k++) {
-        const int32_t *e = s + WEB_GEN_NS + 1u + 3u * k;
-        if ((e[0] != 5 && e[0] != 6) || e[1] < 0 || e[1] > (e[0] == 5 ? (int32_t)s[14] - 1 : 3) || e[2] <= 0 || e[2] > 0x0FFFFFFF)
-            return 1;
-    }
-    gp.genre = (uint8_t)s[1]; gp.seed = (uint16_t)s[2]; gp.energy = (uint8_t)s[3]; gp.form = (uint8_t)s[4];
-    for (k = 0; k < GP_N; k++) gp.amt[k] = (uint8_t)s[5 + k];
-    gp.complex = (uint8_t)s[10]; gp.swing = (uint8_t)s[11]; gp.human = (uint8_t)s[12];
-    grd.mood = (int8_t)s[13];
-    trks_put(s[14] == NTRK);
-    grd.on = (uint8_t)s[18];
-    if (regen) {
-        gsr.thrown = 0;                                 /* (the seed as given: never thrown again) */
-        if (s[15] >= 0) { song.g[G_BPM] = (int16_t)s[15]; grd.on = 1; web_gen_rn = 1; }   /* (a RADIO piece: its tempo kept) */
-        else if (s[16]) song.g[G_BPM] = (int16_t)s[17];
-        if (s[16]) ui_prefs |= PREF_BPM_LOCK; else ui_prefs &= ~PREF_BPM_LOCK;
-        gen_go();
-        web_rg_clear();                                 /* (v1.1b5) the piece's log from 0: only what is replayed below */
-        ui_prefs = (ui_prefs & ~PREF_BPM_LOCK) | lock;  /* (the player's MENU as it was) */
-        grd.on = (uint8_t)s[18];
-        web_gen_rn = 0;
-        if (s[19] > 0) {                                /* (v1.1b4) the regenerations replayed, in their order */
-            int32_t log[1u + 3u * WEB_RG_LOG];
-            memcpy(log, s + WEB_GEN_NS, sizeof log);
-            for (k = 0; k < (uint32_t)log[0]; k++)
-                (void)web_regen((uint32_t)log[1 + 3 * k], (uint32_t)log[2 + 3 * k], (uint32_t)log[3 + 3 * k]);
-        }
-    }
-    k = regen && s[19] < 0;                             /* (a log past WEB_RG_LOG: the piece alone, rc 2) */
-    memset(web_gst + WEB_GEN_NS, 0, sizeof web_rg_log); /* (consumed: a 19-number write after it reads no log) */
-    gp.sig = gen_sig();
-    ui.force = 1;
-    return k ? 2u : 0u;
-}
-
-/* (v1.1b2) web_gen_cmd 5 / 6: the piece made again from GEN's settings with a salt in the parts' streams (gen.c
- * web_gen_salt: the key, the progression, the rows and the tempo as they were), then of it only one track (5) or one
- * section (6) kept over what was there (the player's edits of the rest kept) */
-static project_store_t web_rg_slot[4];
-static project_t web_rg_old, web_rg_new;
-static uint32_t web_rg_n;
-static void web_rg_track(project_t *o, const project_t *n, uint32_t k)   /* track k of n into o */
-{
-    motion_store_t m = o->motion;
-    uint32_t i, c = 0, dr = o->t[k].engine == ENGI_DRUM || n->t[k].engine == ENGI_DRUM;
-    o->t[k] = n->t[k];
-    memcpy(o->fm6[k], n->fm6[k], sizeof o->fm6[k]);
-    o->dnz[k] = n->dnz[k]; o->cru[k] = n->cru[k]; o->life[LIFE_N + k] = n->life[LIFE_N + k];
-    o->voice_limit[k] = n->voice_limit[k]; o->fit[k] = n->fit[k]; o->fpx[k] = n->fpx[k]; o->fbl[k] = n->fbl[k];
-    memcpy(o->clay[k], n->clay[k], sizeof o->clay[k]); memcpy(o->clay_ln[k], n->clay_ln[k], sizeof o->clay_ln[k]);
-    memcpy(o->fugue[k], n->fugue[k], sizeof o->fugue[k]); memcpy(o->lyr[k], n->lyr[k], sizeof o->lyr[k]);
-    memcpy(o->fmo[k], n->fmo[k], sizeof o->fmo[k]); memcpy(o->fxr[k], n->fxr[k], sizeof o->fxr[k]);
-    if (dr) {                                           /* (a DRUM part: its kit, the project's one kit) */
-        memcpy(o->dx, n->dx, sizeof o->dx); o->dx_mute = n->dx_mute; memcpy(o->dx_mot, n->dx_mot, sizeof o->dx_mot);
-        o->dx_tone = n->dx_tone; o->dx_hands = n->dx_hands; memcpy(o->dx_snd, n->dx_snd, sizeof o->dx_snd);
-        memcpy(o->dx_lay, n->dx_lay, sizeof o->dx_lay);
-        memcpy(o->dw, n->dw, sizeof o->dw); o->dwt = n->dwt;
-    }
-    for (i = 0; i < m.count; i++)                       /* its motion records the new ones, the others' as they were */
-        if (MOTION_TRK(&m.event[i]) != k) o->motion.event[c++] = m.event[i];
-    for (i = 0; i < n->motion.count && c < MOTION_MAX; i++)
-        if (MOTION_TRK(&n->motion.event[i]) == k) o->motion.event[c++] = n->motion.event[i];
-    o->motion.count = (uint8_t)c;
-    o->motion.on = (uint8_t)((m.on & ~(1u << k)) | (n->motion.on & (1u << k)));
-    o->sum = proj_sum(o);
-}
-/* (5) track tr (0..NTRK-1), (6) section sec (1..3; 0 A: the whole piece again, every section new): 0 done */
-static uint32_t web_regen(uint32_t cmd, uint32_t which, uint32_t salt)
-{
-    static chain_config_t cc;
-    static scene_t sc[CHAIN_ROWS];
-    static uint32_t ts[CHAIN_ROWS], tv[CHAIN_ROWS];
-    static int16_t g[G_COUNT];
-    uint32_t x, used = 0, all = cmd == 6u && !which;
-    if (cmd == 5u ? which >= trk_live : which > 3u) return 1;
-    if (live.cur >= 0 && live.cur < 4) section_store((uint32_t)live.cur);   /* (the music as it is now: its part's) */
-    for (x = 0; x < 4u; x++) used |= (uint32_t)project_used(x) << x;
-    memcpy(web_rg_slot, proj_slot, sizeof web_rg_slot);
-    cc = chain_config; memcpy(g, song.g, sizeof g);
-    memcpy(sc, song_idx.scene[song_cur], sizeof sc); memcpy(ts, song_idx.tsrc[song_cur], sizeof ts);
-    memcpy(tv, song_idx.tvar[song_cur], sizeof tv);
-    web_rg_salt = salt ? salt : ++web_rg_n * 0x2F6Bu + 1u;
-    web_gen_salt = web_rg_salt; web_gen_ssec = cmd == 5u || all ? 0xFFu : (uint8_t)which;
-    gsr.thrown = 0;
-    gen_go();
-    web_gen_salt = 0; web_gen_ssec = 0xFFu;
-    if (!all) {
-        for (x = 0; x < 4u; x++) {
-            if (cmd == 6u) {                            /* (6: every other section as it was) */
-                if (x != which) memcpy(&proj_slot[x], &web_rg_slot[x], sizeof proj_slot[x]);
-                continue;
-            }
-            if (!((used >> x) & 1u) || !proj_import(&web_rg_new, &proj_slot[x], sizeof proj_slot[x]) ||
-                !proj_import(&web_rg_old, &web_rg_slot[x], sizeof web_rg_slot[x])) {
-                memcpy(&proj_slot[x], &web_rg_slot[x], sizeof proj_slot[x]);   /* (no such part before, or none now) */
-                continue;
-            }
-            web_rg_track(&web_rg_old, &web_rg_new, which);
-            if (!proj_pack(&proj_slot[x], &web_rg_old)) memcpy(&proj_slot[x], &web_rg_slot[x], sizeof proj_slot[x]);
-        }
-        chain_config = cc;
-        memcpy(song_idx.scene[song_cur], sc, sizeof sc); memcpy(song_idx.tsrc[song_cur], ts, sizeof ts);
-        memcpy(song_idx.tvar[song_cur], tv, sizeof tv);
-        if (project_used(0)) section_load(0);           /* (A live, as GEN leaves it) */
-        memcpy(song.g, g, sizeof g);                    /* (the song's tempo and globals as they were) */
-    } else
-        song.g[G_BPM] = g[G_BPM];                       /* (A: everything new, the tempo kept) */
-    web_rg_note(cmd, which, web_rg_salt);               /* (v1.1b4) the state's log: a restore replays it */
-    proj_wire_gen++;
-    ui.force = 1;
-    return 0;
-}
-/* 0 RADIO OFF / ON (arg); 1 the next piece now (RADIO on: its advance, a new seed and on playing; else OCT+ on GEN);
- * 2 GENRE = arg (-1 EXPLORE, -2 RANDOM, else the genre's index); 3 MOOD = arg (-50..50); 4 PLAY (arg 1) / STOP (0);
- * (v1.1b2) 5 track arg & 15 made again (arg >> 4: the salt, 0 a new one; web_gen_info()[8] the one used), the rest as
- * it is; 6 section arg & 15 made again (1 B .. 3 D: the others as they are; 0 A: the whole piece, its sections all new),
- * the salt likewise. 5 and 6 keep the key and the tempo (and 5 / 6 B..D the rows and the song's globals) */
-EXPORT void web_gen_cmd(uint32_t cmd, int32_t arg)
-{
-    if (cmd == 0u) grd.on = arg != 0;
-    else if (cmd == 1u) {
-        if (grd.on) { gen_new_seed(); grd.go = (uint8_t)transport_busy(); }
-        gen_press();
-    } else if (cmd == 2u) {
-        if (arg == -1) gp.genre = (uint8_t)GEN_EXPLORE;
-        else if (arg == -2) gp.genre = 0;
-        else if (arg >= 0 && (uint32_t)arg < NGENRE) gp.genre = (uint8_t)(arg + 1);
-    } else if (cmd == 3u) grd.mood = (int8_t)clamp(arg, -50, 50);
-    else if (cmd == 4u) {
-        int busy = transport_busy();
-        if (!arg && busy) transport_req = 2;
-        else if (arg && !busy) { if (live.mode) chain_play_ui(); else transport_req = 1; }
-    } else if (cmd == 5u || cmd == 6u)
-        (void)web_regen(cmd, (uint32_t)arg & 15u, (uint32_t)arg >> 4);
-    ui.force = 1;
-}
-
-/* (v1.1b5, as JIANT FM V10.8.54) RESOUND from the page (JIANT Studio's RADIO: gen messages cmd 10 / 11, worklet.js): the
- * firmware's own (gen.c gen_rs_prep / gen_rs_apply, GLO + A4), and the four parts in proj_slot given the same new sounds
- * (web_rs_part), so the song's next section brings them; nothing loaded, the music plays on; the staged next section
- * dropped (song_poll stages it again). One UNDO point (GLO + G4: the playing part) and web_gen_resound_undo: the parts
- * and the music's sounds as they were.
- *   web_gen_resound(seed): seed 0..9999; 0 = done, 1 = nothing to resound (no track with a part), 2 = could not pack.
- *   web_gen_resound_seed(): the last seed applied (0xFFFFFFFF: none, or undone).
- *   web_gen_resound_undo(): 0 = back as it was, 1 = nothing to undo (a new piece since, or none).
- * The emulator's alone: nothing here is in the FM-1's binary. */
-#define WEB_RL_N (RL_TEX + 1u)                          /* (gen's RL_N: ui_layer.c, after it, has its own) */
-static project_store_t web_rs_bk[4];                    /* the parts before the last RESOUND */
-static uint8_t web_rs_ok;
-static uint32_t web_rs_last = 0xFFFFFFFFu, web_rs_sig;
-static project_t web_rs_old, web_rs_new;
-/* a stored part's sounds made the new ones (its steps, pattern, mutes kept): every resounded track its engine, preset,
- * sound parameters (not param_kept's), FM6 patch, OTT; LEVEL and PAN the new ones where the part had the old ones (a
- * part's own mix kept); the DRUM-X kit where a track plays drums */
-static void web_rs_part(project_t *S, const project_t *N, const project_t *O)
-{
-    uint32_t k, i, dr = 0;
-    for (k = 0; k < NTRK; k++) {
-        if (rs_role[k] >= WEB_RL_N) continue;
-        dr |= rs_role[k] == RL_DRUM;
-        for (i = 0; i < P_COUNT; i++)
-            if (!param_kept(i) || ((i == P_LEVEL || i == P_PAN) && S->t[k].p[i] == O->t[k].p[i])) S->t[k].p[i] = N->t[k].p[i];
-        S->t[k].engine = N->t[k].engine; S->t[k].preset = N->t[k].preset;
-        memcpy(S->fm6[k], N->fm6[k], sizeof S->fm6[k]);
-        memcpy(S->ott[k], N->ott[k], sizeof S->ott[k]);
-    }
-    if (dr) {
-        memcpy(S->dx, N->dx, sizeof S->dx); memcpy(S->dx_mot, N->dx_mot, sizeof S->dx_mot);
-        S->dx_tone = N->dx_tone; S->dx_hands = N->dx_hands;
-        memcpy(S->dx_snd, N->dx_snd, sizeof S->dx_snd); memcpy(S->dx_lay, N->dx_lay, sizeof S->dx_lay);
-        memcpy(S->dw, N->dw, sizeof S->dw); S->dwt = N->dwt;
-    }
-    S->sum = proj_sum(S);
-}
-static uint32_t web_rs_parts(const project_t *N, const project_t *O)   /* the four stored parts (an empty one left); 0 ok */
-{
-    uint32_t s, bad = 0;
-    for (s = 0; s < 4u; s++) {
-        if (!project_used(s) || !proj_import(&proj_scratch, &proj_slot[s], sizeof proj_slot[s])) continue;
-        web_rs_part(&proj_scratch, N, O);
-        if (proj_pack(&proj_wire, &proj_scratch)) { memcpy(&proj_slot[s], &proj_wire, sizeof proj_slot[s]); live.dirty |= (uint8_t)(1u << s); }
-        else bad = 1;
-    }
-    proj_wire_gen++;
-    fm1_irq_off(); sec_stage.ready = 0; snd_held = snd_seen = 0; fm1_irq_on();   /* (the next section staged with the old
-                                                         * sounds: staged again; no sound held as the player's) */
-    return bad;
-}
-EXPORT uint32_t web_gen_resound_seed(void) { return web_rs_last; }
-EXPORT uint32_t web_gen_resound(uint32_t seed)
-{
-    uint32_t bad;
-    if (!bt_hw_seg() || !gen_rs_prep(seed)) return 1;
-    undo_mark();                                        /* (GLO + G4: the part playing as it was) */
-    project_capture(&web_rs_old);
-    memcpy(web_rs_bk, proj_slot, sizeof proj_slot);
-    gen_rs_apply();
-    project_capture(&web_rs_new);
-    bad = web_rs_parts(&web_rs_new, &web_rs_old);
-    web_rs_ok = 1; web_rs_last = rs_seed; web_rs_sig = gp.sig;
-    rs_banner();
-    return bad ? 2u : 0u;
-}
-EXPORT uint32_t web_gen_resound_undo(void)
-{
-    uint32_t k;
-    if (!web_rs_ok || gp.sig != web_rs_sig) return 1;
-    memcpy(proj_slot, web_rs_bk, sizeof proj_slot);
-    live.dirty |= 15u; proj_wire_gen++;
-    for (k = 0; k < NTRK && k < trk_live; k++) {         /* the music playing: each track's sound as it was, it plays on */
-        if (rs_role[k] >= WEB_RL_N) continue;
-        sound_put(&web_rs_old, k);
-        trk[k].p[P_LEVEL] = web_rs_old.t[k].p[P_LEVEL]; trk[k].p[P_PAN] = web_rs_old.t[k].p[P_PAN];
-        ott_put(k, web_rs_old.ott[k]);
-    }
-    fm1_irq_off(); sec_stage.ready = 0; snd_held = snd_seen = 0; fm1_irq_on();
-    web_rs_ok = 0; web_rs_last = 0xFFFFFFFFu;
-    ui_message("SOUNDS BACK"); ui.force = 1;
-    return 0;
-}
 
 /* for the test and the bench (web/emu/emu_test.mjs), a heavy song straight into the tracks (as hostsim's
  * renders set them): T1 WAVE SAW PAD, T2 MATH FLOAT PAD, T3 MATH BYTEBEAT, 4-note chords on all 16
@@ -884,7 +662,8 @@ EXPORT void web_test_heavy(void)
     trk[3].p[P_E5] = 96; trk[3].p[P_E6] = 80; /* formula MOD ENV + FOLD */
     trk[0].p[P_DTYPE] = 11; trk[0].p[P_DIST] = 48; trk[0].p[P_DTONE] = -32; dnz_v[0] = 36;
     perf_held |= PF_BIT(PF_ATK) | PF_BIT(PF_WOB); /* formula FOLD + phase warp */
-    life_v[LIFE_AMT] = life_v[LIFE_NUMBERS] = life_v[LIFE_FRAGMENTS] = life_v[LIFE_LINK] = 100;
+    life_v[LIFE_FILTER] = life_v[LIFE_TIMBRE] = life_v[LIFE_STEREO] = life_v[LIFE_FX] = 100;   /* (v1.3b6: LIFE MAX's four) */
+    life_mix[0] = life_mix[1] = life_mix[2] = 100;
     for (i = 0; i < 16u; i++) {
         uint8_t n[4];
         uint32_t k = 0;
@@ -899,7 +678,49 @@ EXPORT void web_test_heavy(void)
 }
 
 EXPORT uint32_t web_test_user_preset(uint32_t i) { return (uint32_t)up_used(i); }
+/* (v1.3b7) SWARM: the devices around it hears now (eng_input.c sm.nd) */
+EXPORT uint32_t web_swarm_devices(void) { return sm.nd; }
+/* (v1.3b7) for the test (web/emu/emu_test.mjs): T1 an EXT part on preset p (0 IN 1 THRU, 9 SWARM), alone, no sends */
+EXPORT void web_test_ext(uint32_t p)
+{
+    uint32_t k;
+    host_preset(&trk[0], ENGI_INPUT, p);
+    trk[0].p[P_DLY] = trk[0].p[P_REV] = trk[0].p[P_CHOR] = 0;
+    for (k = 1; k < NTRK; k++)
+        trk[k].p[P_MUTE] = 1;
+    ui.force = 1;
+}
 
+/* (v141) for the test (web/emu/alien_keys_test.mjs): T1 an ALIEN part (its RADIO preset), selected, the others muted;
+ * its captures' mask (bit k: W(k+1) holds one); the keys' octave */
+EXPORT void web_test_alien(void)
+{
+    uint32_t k;
+    host_preset(&trk[0], ENGI_ALIEN, 0);
+    trk[0].p[P_MUTE] = 0;
+    for (k = 1; k < NTRK; k++)
+        trk[k].p[P_MUTE] = 1;
+    song.sel = 0;
+    ui.force = 1;
+}
+EXPORT uint32_t web_al_caps(uint32_t tr) { return al_caps_mask(tr % NTRK); }
+EXPORT int32_t web_al_radio(uint32_t tr) { return trk[tr % NTRK].p[P_ARATE]; }   /* (v1.4.2) RADIO ON 1 / OFF 0 */
+EXPORT int32_t web_octave(void) { return song.octave; }
+EXPORT uint32_t web_as_sig(void) { return autosave_sig(); }   /* (v141) what the autosave watches */
+EXPORT void web_ui_busy(uint32_t ms) { web_ui_stall = ms; }   /* (v141) the main loop held ms (as a long frame on the FM-1) */
+
+EXPORT const char *web_ui_page(void)                   /* (v14h tests) where the UI is: "title|home|part|engine|dx page" */
+{
+    static char b[48];
+    const page_t *pg = cur_page();
+    str_cpy(b, pg->title[0] ? pg->title : "-", 16); str_cat(b, "|", sizeof b - str_len(b));
+    fmt_cat(b, ui.home); str_cat(b, "|", sizeof b - str_len(b)); fmt_cat(b, (int32_t)song.sel);
+    str_cat(b, "|", sizeof b - str_len(b)); fmt_cat(b, (int32_t)trk[song.sel % NTRK].engine);
+    str_cat(b, "|", sizeof b - str_len(b)); fmt_cat(b, (int32_t)ui.page);
+    return b;
+}
+EXPORT uint8_t *web_dx_snd(void) { return dx_snd; }
+EXPORT uint8_t *web_dw_crv(void) { return dw_crv; }
 EXPORT uint16_t *web_screen(void) { return web_fb; }
 EXPORT uint32_t web_screen_draws(void) { return web_draws; }
 EXPORT uint32_t web_now_ms(void) { return fm1_ms; }
@@ -1016,37 +837,17 @@ EXPORT const char *web_user_set(uint32_t track, uint32_t a, uint32_t b, uint32_t
     math_poll();
     return math_txt[track];
 }
-/* (v1.1b12) FUNC USER: the whole piece usergen_func.c makes from SEED A, SEED B, MEZCLA, MUTA (part `track`'s knobs),
- * applied (T1.. its parts, the rest muted, the tempo): the parts' count; web_user_bpm its tempo */
-EXPORT uint32_t web_user_piece(uint32_t track, uint32_t a, uint32_t b, uint32_t mez, uint32_t muta)
-{
-    uint32_t k, n = 0;
-    track %= NTRK;
-    trk[track].p[P_E2] = (int16_t)(a % 192u); trk[track].p[P_E3] = (int16_t)(mez & 127u);
-    trk[track].p[P_UGB] = (int16_t)(b % 192u); trk[track].p[P_UGM] = (int16_t)(muta & 127u);
-    ug_piece_apply(track);
-    for (k = 0; k < NTRK; k++) { math_hash[k] = 0; n += !trk[k].p[P_MUTE]; }
-    math_poll();
-    return n;
-}
 EXPORT uint32_t web_user_bpm(void) { return (uint32_t)song.g[G_BPM]; }
 EXPORT char *web_func_buffer(void){return web_func_text;}
 EXPORT uint32_t web_func_error_pos(void){return web_func_pos;}
-EXPORT const char *web_func_get(uint32_t track){track%=NTRK;return math_func_text(&trk[track],lyr_get(track));}
-EXPORT uint32_t web_func_apply(uint32_t track){
-    if(track>=NTRK)return FE_ARGS;
-    web_func_text[255]=0;gq_work_t*w=proj_ws();fvm_err_t err={0,0};
-    uint32_t rc=fvm_compile(&w->cc,FVM_FULL(&w->pg),web_func_text,str_len(web_func_text),&err);
-    if(!rc&&(!w->pg.p.func||w->pg.p.nstate>2u)){rc=FE_STATE;err.pos=0;}
-    web_func_pos=err.pos;if(rc)return rc;
-    track_t*t=&trk[track];song.sel=(uint8_t)track;
-    if(t->eng_req!=ENGI_FUNC){set_engine_of(t,ENGI_FUNC);t->p[P_E0]=4;t->p[P_E2]=80;t->p[P_E3]=0;t->p[P_E4]=64;t->p[P_E5]=64;}   /* (BYTE 0.17: FUNC's own engine) */
-    t->p[P_E1]=RW_FUNC;t->p[P_E7]=0;lyr_set(track,web_func_text);math_hash[track]=0;math_poll();ui.force=1;return 0;
+EXPORT const char *web_func_get(uint32_t track){track%=NTRK;return lyr_get(track);}   /* (v1.4a1: FUNC retired: the part's own text) */
+EXPORT uint32_t web_func_apply(uint32_t track){       /* (v1.4a1) FUNC retired: a func{ } program has no engine to play it */
+    (void)track;web_func_pos=0;return FE_STATE;
 }
 
 /* RUN: mode 0 NOTE, 1 PLAY (the transport's), (func panel) 2 FREE (its own clock, a voice always: the panel's preview);
  * -1 only asks. The answer: 0 NOTE, 1 PLAY (or not a FUNC part), 2 FREE */
-EXPORT uint32_t web_func_mode(uint32_t track,int32_t mode){track%=NTRK;track_t*t=&trk[track];if(mode>=0){t->p[P_E0]=mode==2?6:mode?5:4;if(mode)t->p[P_SUS]=127;ui.force=1;}return func_free(t)?2u:!func_on(t)||func_song(t);}
+EXPORT uint32_t web_func_mode(uint32_t track,int32_t mode){track%=NTRK;track_t*t=&trk[track];if(mode>=0){t->p[P_E0]=mode==2?6:mode?5:4;if(mode)t->p[P_SUS]=127;ui.force=1;}return 1u;}   /* (v1.4a1: no FUNC part: 1, as PLAY's) */
 #if FELUCCA_WEB_EDITOR                                   /* (studio) the whole web editor into this emulator: web/emu/build.sh's
                                                           * felucca.wasm only */
 #include "editor-api.h"

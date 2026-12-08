@@ -17,9 +17,14 @@
 #include "fm1_time.h"
 #include "fm1_sys.h"
 /* the loader may write the app area and erase update records; never the head, nor Felucca's store
- * [0x97000, 0xE0000) (user data, never a record: ldr_core.c) */
-#define FL_RANGE_OK(off, n) (FL_IN(off, n, 0x4000u, 0x97000u) || FL_IN(off, n, 0xE0000u, 0xFC000u))
+ * [0x97000, 0xE0000) (user data, never a record: ldr_core.c), but (v1.3b3) the second code segment inside it,
+ * [0xC8000, 0xD2000) (ldr_core.c LDR_C2_*; v1.4b3: 40 KiB), which only the loader writes */
+#define FL_RANGE_OK(off, n) (FL_IN(off, n, 0x4000u, 0x97000u) || FL_IN(off, n, 0xC8000u, 0xD2000u) || \
+                             FL_IN(off, n, 0xE0000u, 0xFC000u))
 #include "fm1_flash.h"
+/* (v1.3b3) the second code segment whole, and nothing of the store around it (the user wavetables' 0xD2000 up) */
+_Static_assert(FL_RANGE_OK(FL_SEG2_LO, FL_SEG2_HI - FL_SEG2_LO) && !FL_RANGE_OK(FL_SEG2_HI, 1u) &&
+               !FL_RANGE_OK(FL_SEG2_LO - 1u, 1u), "the loader's window: the second code segment, not the store");
 #include "../src/libc.c"
 #include "../src/usb.c"
 

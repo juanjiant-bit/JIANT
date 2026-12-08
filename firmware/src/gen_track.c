@@ -22,20 +22,20 @@ BTAPP_FN static void trackgen_knob_bt(uint32_t k,int32_t s)
 BTAPP_FN static void trackgen_cards_bt(void)
 {
     const tg_config_t *c=&tg_config[song.sel%NTRK];char b[12];
-    hot_text_column(0,"GENRE",c->genre==GEN_EXPLORE?"EXPLORE":c->genre?GENRE[(c->genre-1u)%NGENRE].name:"RANDOM");
+    hot_text_column(0,"GENRE",c->genre&&c->genre<=NGENRE?GENRE[c->genre-1u].name:"RANDOM");
     fmt_int(b,c->seed);hot_text_column(1,"SEED",b);
     fmt_int(b,c->complex);hot_text_column(2,drum_track(TSEL)?"COMPLEX":"ROLE",drum_track(TSEL)?b:TG_ROLE[c->role%4u]);
     fmt_int(b,c->energy);hot_unit_column(3,"ENERGY",b,"%");
 }
 static void trackgen_knob(uint32_t k,int32_t s) {if(bt_hw_seg()) trackgen_knob_bt(k,s);}
 static void trackgen_cards(void) {if(bt_hw_seg()) trackgen_cards_bt();}
-static __attribute__((noinline)) void trackgen_make(void)
+/* (v1.3b3) the generator itself in the second code segment (seg2.c); trackgen_make below checks the segments first */
+C2_FN static void trackgen_run(void)
 {
     track_t *t=TSEL;uint32_t k=trk_index(t),i,j,n,len,f;
     const tg_config_t *c=&tg_config[k];
-    struct { __typeof__(gp) p; __typeof__(gs) s; ggenre_t g; __typeof__(gx) x; uint32_t q; }
-        save={gp,gs,gmut,gx,gq};
-    if(!bt_hw_seg()) {seg_missing();return;}   /* (V10.6y: gen.c gen_pick in the segment) */
+    struct { __typeof__(gp) p; __typeof__(gs) s; ggenre_t g; uint32_t q; }
+        save={gp,gs,gmut,gq};
     track_t temp;
     _Static_assert(sizeof temp+sizeof save<8192,"track generator main-stack budget (15.75 KiB stack)");
     if(!trackgen_ok(t)||chain_busy()) {ui_message("STOP SONG TO EDIT");return;}
@@ -44,13 +44,12 @@ static __attribute__((noinline)) void trackgen_make(void)
     temp.eng_req=t->eng_req;temp.engine=t->engine;
     len=(uint32_t)clamp(t->p[P_SLEN],1,NSTEP);
     for(i=0;i<NSTEP;i++) gclear(&temp.step[i]);
-    memset(&gs,0,sizeof gs);memset(&gx,0,sizeof gx);
+    memset(&gs,0,sizeof gs);
     gp.seed=c->seed;gp.energy=c->energy;gp.complex=c->complex;gp.human=30;gp.swing=GA_AUTO;
     for(i=0;i<GP_N;i++) gp.amt[i]=GA_AUTO;
     gseed(GS_PICK);
-    gs.gi=c->genre==GEN_EXPLORE?NGENRE:c->genre?(c->genre-1u)%NGENRE:gr()%NGENRE;
-    if(c->genre==GEN_EXPLORE) {gx.on=1;gx_genre(&gmut);}
-    else gmut=GENRE[gs.gi];
+    gs.gi=c->genre&&c->genre<=NGENRE?c->genre-1u:gr()%NGENRE;   /* (an old EXPLORE, retired: RANDOM) */
+    gmut=GENRE[gs.gi];
     gs.g=&gmut;
     if(gmut.lead==LD_NONE) gmut.lead=LD_HOOK;
     if(drum_track(t)&&gmut.drum==DM_NONE) gmut.drum=DM_SPARSE;
@@ -68,7 +67,6 @@ static __attribute__((noinline)) void trackgen_make(void)
         for(j=0;j<(uint32_t)clamp(trk[i].p[P_SLEN],1,NSTEP);j++)
             if(trk[i].step[j].time==ST_NOTE) gs.kick|=(uint64_t)(trk[i].step[j].hit&1u)<<j;
     gplan(0);
-    if(r==RL_DRUM&&c->role==4u) {gs.drum_fill=gmut.fills?gmut.fills:FL_ROLL;gs.song=1;}   /* (V10.6r) SCENE GEN's FILL */
     gen_role(&temp,k,len);
     if(r!=RL_DRUM) for(i=0;i<len;i++) {
         step_t *s=&temp.step[i];n=0;
@@ -79,7 +77,7 @@ static __attribute__((noinline)) void trackgen_make(void)
         }
         s->n=(uint8_t)n;
     }
-    gp=save.p;gs=save.s;gmut=save.g;gx=save.x;gq=save.q;
+    gp=save.p;gs=save.s;gmut=save.g;gq=save.q;
     undo_mark();
     f=motion_guard();
     memcpy(t->step,temp.step,len*sizeof(step_t));
@@ -89,26 +87,8 @@ static __attribute__((noinline)) void trackgen_make(void)
     motion_unguard(f);
     ui_message("TRACK GENERATED");ui.force=1;
 }
-/* (V10.6m) GEN chosen (or its role): the generator writes the track a line, a bass or a lead of the last GENE's genre
- * (any, after EXPLORE or none), in the track's key, 2 bars at least (gen_track.c, undoable); played by the sequence */
-/* (V10.6r) DRUM's GEN: the kit's track GENE's drums (gen_drums, the genre's maps), a key a variation: by its place mod 4
- * BASE, DENSE, BREAK (sparse, edited), FILL (the genre's fill in the second bar); a set of four every 4 keys up (the
- * seed: GENE's + the key's set). The track's own TRACK GEN settings are kept */
-static __attribute__((noinline)) void sc_gen(uint32_t i)
+static __attribute__((noinline)) void trackgen_make(void)
 {
-    static const uint8_t EN[4] = {50, 85, 25, 70}, CX[4] = {20, 45, 70, 50};
-    uint32_t r = scn_role[i % NTRK], sel = song.sel, v = sc_dk % 4u;
-    track_t *t = &trk[i % NTRK];
-    tg_config_t *c = &tg_config[i % NTRK], keep = *c;
-    if (r == SC_DRUM ? scn_pat[i % NTRK] % (SC_DGEN + 1u) != SC_DGEN || !drum_track(t)
-                     : (r != SC_BASS && r != SC_LEAD) || scn_pat[i % NTRK] % SC_NPAT != SC_GEN || drum_track(t)) return;
-    c->genre = gp.genre == GEN_EXPLORE ? 0u : gp.genre;
-    c->seed = (uint16_t)(r == SC_DRUM ? (gp.seed + sc_dk / 4u * 997u) % 10000u : rng() % 10000u);
-    c->role = (uint8_t)(r == SC_LEAD ? 2u : r == SC_DRUM && v == 3u ? 4u : 0u);   /* (a kit's: 4 the fill forced, trackgen_make) */
-    if (r == SC_DRUM) { c->energy = EN[v]; c->complex = CX[v]; }
-    if (t->p[P_SLEN] < 32) t->p[P_SLEN] = 32;
-    song.sel = (uint8_t)(i % NTRK);
-    trackgen_make();
-    song.sel = (uint8_t)sel;
-    if (r == SC_DRUM) *c = keep;
+    if(!bt_hw_seg()) {seg_missing();return;}   /* (V10.6y: gen.c gen_pick in the segment; v1.3b3: trackgen_run in the second) */
+    trackgen_run();
 }

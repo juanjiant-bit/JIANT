@@ -56,7 +56,6 @@ static uint32_t probe(const char *s, uint32_t *pd, uint32_t *host, int *err)
     *host = (uint32_t)((uintptr_t)&top - pr_lo);
     return dev_bound(pr_depth, pr_gen);
 }
-static const char *t_bank(uint32_t i);
 static void group(const char *name, uint32_t n, const char *(*text)(uint32_t), int budget)
 {
     uint32_t i, worst = 0, wpd = 0, whost = 0, wi = 0, errs = 0, stk = 0;
@@ -72,20 +71,22 @@ static void group(const char *name, uint32_t n, const char *(*text)(uint32_t), i
     snprintf(line, sizeof line, "%s: %u compile; the deepest (#%u, %u levels) %u B on the device (+%u B under core 1's render: "
              "%u of %u), %u B on the host", name, n - errs, wi, wpd, worst, FVM_DEV_C1, worst + FVM_DEV_C1, FVM_C1_BUDGET, whost);
     ccheck(line, !errs && worst < FVM_C1_BUDGET && (!budget || worst + FVM_DEV_C1 < FVM_C1_BUDGET));
-    if (text == t_bank) {                                /* (funcplay.c func_bank_run: its variables above FB_ROW) */
-        snprintf(line, sizeof line, "BANK's formulas: the machine's stack %u blocks at most, under func_bank_run's FB_ROW (%u)", stk, FB_ROW);
-        ccheck(line, stk <= FB_ROW);
-    }
 }
 static char tx[256];
-static const char *t_bank(uint32_t i) { fvm_bank_to(2u * FVM_NBYTE + i, tx); return tx; }
 static const char *t_byte(uint32_t i) { fvm_bank_to(i, tx); return tx; }
 static const char *t_float(uint32_t i) { fvm_bank_to(FVM_NBYTE + i, tx); return tx; }
 static const char *t_wave(uint32_t i) { return wave_text(i); }
 static const char *t_deq(uint32_t i) { return DIST_EQ[i]; }
 static const char *t_mac(uint32_t i) { return MAC_FORMS[i]; }
 static const char *t_arp(uint32_t i) { return ARP_EQ[i]; }
-static const char *t_func(uint32_t i) { return func_form_text((int32_t)i + 1); }
+static const char *t_alien(uint32_t i)                  /* (v1.4a1) ALIEN's hybrids: every dial's text (main loop) */
+{
+    al_gen_t g;
+    al_gen(&g, i | (i % 64u) << 8 | ((i * 37u) & 63u) << 14 | 32u << 20 | 20u << 26, i >> 3);
+    static char sc[AL_SCRATCH];
+    al_text(&g, tx, sizeof tx, sc);
+    return tx;
+}
 
 static int32_t vo[2 * CTL];
 static double rms_acc;
@@ -132,8 +133,8 @@ int main(void)
 {
     uint32_t k, i, a0, c0, na = 0;
     char line[240];
-    group("BANK's formulas", FB_N, t_bank, 1);
-    group("FUNC's recipes", FUNC_BANK - 1u, t_func, 0);     /* (the main loop's only, math_poll: not under a render) */
+    group("ALIEN's hybrids", 256u, t_alien, 0);          /* (v1.4a1: the main loop's only, al_poll: not under a render;
+                                                         * FUNC's BANK and recipes retired) */
     group("BYTE's formulas", FVM_NBYTE, t_byte, 1);
     group("FLOAT's formulas", FVM_NFLOAT, t_float, 0);   /* (the deepest, 8 levels: under a render, past even 7 KiB) */
     group("WAVE's formulas", WAVE_NF, t_wave, 1);
@@ -142,37 +143,19 @@ int main(void)
     group("the ARP's equations", ARP_NEQ, t_arp, 1);
 
     mc_host = 1;
-    /* FUNC BANK: every FORM A, FORM B, MORPH; two BANK parts */
+    /* (v1.4a1) ALIEN: two parts, the dial turned over every station (its music compiled by the main loop), held */
     quiet();
     a0 = fvm_audio_compiles; c0 = fvm_ncompile; rms_acc = 0;
-    part(0, ENGI_FUNC, FUNC_BANK - 1u); part(1, ENGI_FUNC, FUNC_BANK - 1u);
-    hold2(0); hold2(1);
-    for (k = 0; k < FB_N; k++) {
-        uint32_t b0 = (k * 7u + 3u) % FB_N;               /* (v1.2 FUSE: the bank's formulas its 21 .. 65) */
-        trk[0].p[P_E2] = (int16_t)(k + FVM_NRECIPE + 1u); trk[0].p[P_E3] = (int16_t)(b0 + FVM_NRECIPE + 1u); trk[0].p[P_E4] = (int16_t)(k * 3u % 128u);
-        trk[1].p[P_E3] = (int16_t)(k + FVM_NRECIPE + 1u); trk[1].p[P_E4] = 64;
+    part(0, ENGI_ALIEN, 0); part(1, ENGI_ALIEN, 3);
+    trk[0].p[P_E7] = trk[1].p[P_E7] = 1;
+    for (k = 0; k < 256u; k += 3u) {
+        trk[0].p[P_E0] = (int16_t)((int32_t)k - 128); trk[1].p[P_E0] = (int16_t)(127 - (int32_t)k);
         blocks(6);
-        if (wave_id_b[0] != (0x8000u | b0) || wave_id_b[1] != (0x8000u | k)) break;
     }
-    ccheck("BANK's B published by the main loop for every FORM B (fvm_serve), the part's voices faded into it", k == FB_N);
-    scen("FUNC BANK, every FORM A / FORM B / MORPH, two parts", a0, c0, rms_acc);
+    scen("ALIEN, two parts, the dial over every station", a0, c0, rms_acc);
     c0 = fvm_ncompile;
     blocks(400);
-    snprintf(line, sizeof line, "FUNC BANK held, nothing changed: %u compiles in 400 blocks (none a block)", fvm_ncompile - c0);
-    ccheck(line, fvm_ncompile == c0);
-    /* every FUNC recipe, its layer B every FORM; MOTION */
-    quiet();
-    a0 = fvm_audio_compiles; c0 = fvm_ncompile; rms_acc = 0;
-    for (k = 0; k + 1u < FUNC_BANK; k++) {
-        part(k % 3u, ENGI_FUNC, k);
-        trk[k % 3u].p[P_FFB] = (int16_t)((k + 4u) % FUNC_BANK);
-        hold2(k % 3u);
-        blocks(24);
-    }
-    scen("every FUNC recipe, its layer B", a0, c0, rms_acc);
-    c0 = fvm_ncompile;
-    blocks(400);
-    snprintf(line, sizeof line, "FUNC recipes held: %u compiles in 400 blocks", fvm_ncompile - c0);
+    snprintf(line, sizeof line, "ALIEN stations held: %u compiles in 400 blocks", fvm_ncompile - c0);
     ccheck(line, fvm_ncompile == c0);
     /* MATH: BYTE, FLOAT, each ALGO; its presets */
     quiet();

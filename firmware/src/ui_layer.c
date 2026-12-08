@@ -60,17 +60,16 @@ static const layer_t LAYERS[LAYER_N] = {
     {B_SCL, LK_SET, FAM_SCL, "[SCL] SET", {{KC_KEYS, "ROOT"}, {KC_SCL, "DONE"}, {0, 0}}},
     {B_EDIT, LK_SET, FAM_EDIT, "[EDIT] SET", {{KC_SELECT, "DICE"}, {KC_K14, "TWEAK"}, {KC_KEYS, "INIT / RECALL"}}},   /* (0.9.9-seq2e:
                                                                      * KNOB 1..4 MOMENTARY: mom_knob; seq2f: SELECT the sound dice) */
-    {B_SEQ, LK_SET, FAM_SEQ, "[SEQ] TOOLS", {{KC_REC, "CLEAR ALL"}, {KC_SEQ, "DONE"}, {KC_PLAY, "RESYNC"}}},   /* (0.6.14: REC, all six
-                                                                     * tracks cleared, shown: it was nowhere) */
+    {B_SEQ, LK_SET, FAM_SEQ, "[SEQ] EDIT", {{KC_OCTUP, "DO IT"}, {KC_OCTDN, "ALL STEPS"}, {KC_REC, "CLEAR ALL"}}},   /* (JIANT FM
+                                                                     * V10.8.52: SEQ EDIT) */
     {B_REC, LK_SET, FAM_HOME, "[REC] SET", {{KC_KEYS, "RECORDING"}, {KC_REC, "DONE"}, {0, 0}}},
     {B_SAVE, LK_SET, FAM_HOME, "[SAVE] SONG", {{KC_KEYS, "PLAY"}, {KC_OCTUP, "STORE"}, {KC_OCTDN, "RECALL"}}},
     {B_LFO, LK_SET, FAM_HOME, "[LFO] MACRO", {{KC_K14, "M1-M4"}, {KC_SELECT, "DICE"}, {KC_KEYS, "DICE / CLEAR"}}},   /* JIANT (mod.c macro_v; SELECT, F3: macro_dice, G3 clears) */
 };
 /* SCL's knobs: the key and the sequence offset (cur_page() while the layer edits or draws them: page_over) */
 static const page_t LY_SCL = {"SCL", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, P_SCALE, P_SOFS, P_POFS}};
-/* SEQ TOOLS' knobs: the PATTERN page's (the length the tools work in) */
-static const page_t LY_SEQ = {"PATTERN", FAM_SEQ, SC_TRACK, GR_STEPS, {P_SLEN, P_SDIV, P_SSWING, P_SGATE}};
-static const page_t *ly_page(uint32_t l) { return l == LAYER_SCL ? &LY_SCL : l == LAYER_SEQ ? &LY_SEQ : 0; }
+static const page_t *ly_page(uint32_t l) { return l == LAYER_SCL ? &LY_SCL : 0; }   /* (SEQ: SEQ EDIT's own knobs; LEN DIV
+                                                         * SWING GATE on SEQ > PATTERN) */
 #define LY_OPEN 2u                     /* ui.ly_t0: the map opened (no tap any more) */
 #define LY_COMBO 4u                    /* .. by a combo */
 #define LY_DEAD 8u                     /* .. pressed where there is no layer: does nothing */
@@ -212,7 +211,7 @@ static __attribute__((noinline)) int16_t *mom_vp(uint32_t k, const param_desc_t 
     int16_t *vp = 0;
     uint32_t i, g = pg->graph;
     *d = 0;
-    if (ui.menu || ui.confirm || gen_on() || mac_latch || lock_held())
+    if (ui.menu || ui.confirm || aw_on() || mac_latch || lock_held())
         return 0;
     if (ui.home) {                                      /* (V10.7.24) SCOPE: its globals (SPACE: MIX, SIZE kept too) */
         if (home_macros() || home_life() || home_tracks() || home_vis())   /* (V10.7.34: LIFE's and TRACKS' knobs not momentary) */
@@ -430,7 +429,7 @@ static void layer_tap(uint32_t l)
     if (l == LAYER_REC)                                 /* REC: arms / disarms (no page) */
         (void)rec_tap();
     else if (l == LAYER_SAVE) {                         /* GEN's SAVE keeps the whole song (or its loop: NAME's KNOB 3). */
-        if (gen_on()) {                                 /* (PROJECTS, its SAVE armed: OCT+ saves; the SAVE SONG AS page,
+        if (aw_on()) {                                 /* (PROJECTS, its SAVE armed: OCT+ saves; the SAVE SONG AS page,
                                                          * until V10.7.19) */
             if (nav_put(SEC_SAVE, "PROJECTS"))
                 ui.act = 4u;
@@ -505,20 +504,63 @@ static void glo_tap(void)
     }
 }
 
-/* SEQ TOOLS: white key place p's action on the selected track (ui_tools.c), "SONG PLAYS: STOP IT TO EDIT" while a song plays */
-static void tools_key(uint32_t p)
+/* (JIANT FM V10.8.52) SEQ EDIT's white keys (ui_tools.c): F3 CLEAR, G3 ALL (no selection), A3 KNOB 1 / 2 START END <->
+ * MOVE WIDTH, B3 .. E4 BAR 1 .. 4 selected, F4 CLR AUTO, G4 .. B4 the lane's (DRUM), C5 DUP, D5 the ACTION, E5 COPY,
+ * F5 PASTE, G5 CLR STEP; black: the lanes (DRUM), C#5 / D#5 NUDGE < / >, F#5 UNDO the last edit (layer_key) (ui_tools.c
+ * se_do: the steps selected or all) */
+static __attribute__((noinline)) void tools_key(uint32_t p)
 {
-    const char *m;
-    if (!tl_cell(TSEL, p))
-        return;
-    if (chain_busy()) {
-        (void)song_busy_say();
+    static const uint8_t TK[16] = {SE_CLEAR, 64, 65, 66, 66, 66, 66, SE_CAUTO, 67, 67, 67, SE_DUP, 68, SE_COPY, SE_PASTE, SE_CSTEP};
+    uint32_t len = tl_len(TSEL), a = TK[p & 15u], b = (p - 3u) * 16u;   /* (64 ALL, 65 MOVE-WIDTH, 66 a bar, 67 the lane's,
+                                                         * 68 the ACTION, 99 none) */
+    if (!bt_hw_seg()) { seg_missing(); return; }        /* (SEQ EDIT: the second and the Bluetooth segments') */
+    if (a < SE_CNT) se_do(a, 0);
+    else if (a == 64u) { cp_sel = 0; ui_message("ALL STEPS"); }
+    else if (a == 65u) se.st ^= 128;
+    else if (a == 68u) se_do((uint32_t)se.st & 127u, se.md);
+    else if (a == 66u) {
+        if (b >= len) ui_message("NO SUCH BAR");
+        else sel_set(b, b + 15u < len ? b + 15u : len - 1u);
+    } else if (a == 67u && drum_track(TSEL) && !song_busy_say())
+        ui_message(tl_do(TSEL, p, ui.lane));
+    ui.force = 1;
+}
+/* KNOB 1 START (MOVE), 2 END (WIDTH): the selection, 3 the ACTION, 4 its amount (a move: done at once, se_live) */
+static __attribute__((noinline)) void se_knob(uint32_t k, int32_t d)
+{
+    uint32_t len = tl_len(TSEL), lo, n, a, b, act = (uint32_t)se.st & 127u;
+    if (!bt_hw_seg()) { seg_missing(); return; }        /* (se_live in the second segment) */
+    d = d > 0 ? 1 : -1;
+    (void)seq_sel(TSEL, &lo, &n, len);
+    a = lo; b = lo + n - 1u;
+    if (k == 2u) { act = (uint32_t)clamp((int32_t)act + d, 0, SE_CNT - 1); se.st = (int16_t)((se.st & 128) | act); se.md = SEA[act].def; return; }
+    if (k == 3u) {                                      /* (V10.8.92) a move (b: 2 a turn going on): done now, a detent
+                                                         * at a time (STRETCH: x2 -> x3 is SQUEEZE /2 then STRETCH x3),
+                                                         * the selection with it; the amount the turn's so far (F#5's
+                                                         * words too); one UNDO point a turn. Else the amount OCT+ does */
+        int32_t was, m, st = act == SE_STRETCH;
+        b = (uint32_t)se_live(act);                     /* (first: at rest, the amount back to 0, STRETCH's x1) */
+        was = se.md;
+        m = clamp(was + d, SEA[act].lo, SEA[act].hi);
+        if (!b || m == was) { se.md = (int16_t)m; return; }
+        se.co = (int16_t)(b - 1u);
+        se.ms = fm1_ms;
+        if (st && was > 1) { se_do(SE_SQUEEZE, was); se.co = 1; }
+        se.md = (int16_t)m;
+        se.ok = 0;
+        se_do(act, st ? m : d);
+        if (!se.ok) se.md = (int16_t)was;               /* (nothing done: at the edge; STRETCH only at x1, LEN 64) */
+        se.la = (int16_t)((se.la & 255) | (se.md & 255) << 8);
+        se.co = 0;
         return;
     }
-    if (!(m = tl_do(TSEL, p, ui.lane)))
-        return;
-    ui_message(m);
-    ui.force = 1;
+    if (se.st & 128) {                                  /* MOVE, WIDTH */
+        if (!k) a = (uint32_t)clamp((int32_t)a + d, 0, (int32_t)(len - 1u - (b - a))), b = a + n - 1u;
+        else b = (uint32_t)clamp((int32_t)b + d, (int32_t)a, (int32_t)len - 1);
+    } else if (!k) { a = (uint32_t)clamp((int32_t)a + d, 0, (int32_t)len - 1); if (b < a) b = a; }
+    else { b = (uint32_t)clamp((int32_t)b + d, 0, (int32_t)len - 1); if (a > b) a = b; }
+    sel_set(a, b);
+    if (k) ui.bank = (uint8_t)(b / 16u);
 }
 
 /* Shared by GLO + G4 and REC + A3. One global undo/redo snapshot. */
@@ -526,9 +568,7 @@ static void undo_ui(void)
 {
     if (song_busy_say()) {}
     else {
-        uint32_t g = gls.u && gls_sig == gls_hash();    /* (GEN's FROM LOOP: the loop as it was, in LOOP mode) */
         if (undo_do()) { ui_message("NOTHING TO UNDO"); return; }
-        if (g) { chain_config.count = 0; live.mode = 0; gls.u = 0; }
         if (ui.ly == LAYER_REC) song.rec = 0; /* keep the recovered take safe */
         ui_message("UNDONE (AGAIN: REDO)");
     }
@@ -621,9 +661,6 @@ static void rec_key(uint32_t p)
 #define SK_REC 13u
 #define SK_PAGE 15u
 #define SK_NAME 11u                                     /* (0.9.2) C5: NAME, the slot's rename (EDIT's until 0.9.1) */
-#define TL_COPY 13u
-#define TL_PASTE 14u
-#define TL_STEP 15u                                     /* (0.9.2) SEQ's G5: CLR STEP (ui_input.c seq_clr_step) */
 static void song_key(uint32_t p)
 {
     uint32_t k;
@@ -750,8 +787,6 @@ static void session_dice(uint32_t seed)
 #define GLO_ALL ((uint32_t)NTRK)
 #define GLO_TAP 7u
 #define GLO_UNDO 8u                                     /* (0.6.21) G4: UNDO the last big change (project.c undo_do) */
-#define GLO_RESOUND 9u                                  /* (v1.1b5, JIANT FM V10.8.54) A4: RESOUND, new sounds for the
-                                                         * whole song (gen.c gen_resound_key) */
                                                         /* (V10.6) A4 FREEZE, B4 REVERT ALL and SEQ's D5 REVERT gone with MUTATE */
 static __attribute__((noinline)) void layer_key(uint32_t l, uint32_t k)
 {
@@ -772,9 +807,7 @@ static __attribute__((noinline)) void layer_key(uint32_t l, uint32_t k)
             glo_tap();
         } else if (p == GLO_UNDO) {
             undo_ui();
-        } else if (p == GLO_RESOUND) {
-            gen_resound_key();
-        }
+        }                                               /* (A4: RESOUND, gone with GEN's pieces, v1.4.2) */
     } else if (l == LAYER_SCL) {
         TSEL->p[P_ROOT] = (int16_t)((k + 5u) % 12u);    /* the key's note name (F3 = F) */
     } else if (l == LAYER_MACRO && !key_black(k) && p < 2u) {   /* (JIANT 0.4) F3 DICE, G3 CLEAR */
@@ -796,13 +829,15 @@ static __attribute__((noinline)) void layer_key(uint32_t l, uint32_t k)
         if (!key_black(k) && p < 5u)
             rec_key(p);
     } else if (l == LAYER_SEQ) {
-        if (!key_black(k) && (p == TL_COPY || p == TL_PASTE))
-            cp_seq(p == TL_PASTE);
-        else if (!key_black(k) && p == TL_STEP)
-            seq_clr_step();                             /* (0.9.2) G5: CLR STEP (AUTO LIST: the record) */
-        else if (!key_black(k))
+        if (!key_black(k))
             tools_key(p);
-        else if (p < NLANE && drum_track(TSEL))
+        else if (p == 8u || p == 9u || p == 10u) {      /* (v1.4.2, FM V10.8.49 / 52) C#5 / D#5 NUDGE
+                                                         * < / >, F#5 UNDO the last edit */
+            if (!bt_hw_seg()) seg_missing();
+            else if (p == 10u) se_undo();
+            else se_do(SE_NUDGE, p == 9u ? 4 : -4);
+            ui.force = 1;
+        } else if (p < NLANE && drum_track(TSEL))
             ui.lane = (uint8_t)p;                       /* (black keys 1..8: the lane, as on the grid) */
     } else if (l == LAYER_SAVE && !key_black(k)) {
         song_key(p);
@@ -838,6 +873,9 @@ static void layer_knob(uint32_t k, int32_t s)
         *vp = (int16_t)clamp(*vp + accel(EN_K1 + k, s, TP[P_LEVEL].max - TP[P_LEVEL].min), TP[P_LEVEL].min,
                              TP[P_LEVEL].max);
         motion_capture(t, P_LEVEL, *vp);
+    } else if (l == LAYER_SEQ) {                        /* (JIANT FM V10.8.52) SEQ EDIT (V10.8.92: no redraw forced: the
+                                                         * roll's view glides after the notes moved, pr_follow) */
+        se_knob(k, s);
     } else if (l == LAYER_SAVE) {                       /* KNOB 1: the song (in when SAVE lets go); 2..4: none */
         if (k == 0u)
             lys.song = (uint8_t)(clamp((int32_t)(lys.song ? lys.song - 1u : song_cur) + (s > 0 ? 1 : -1), 0,
@@ -904,6 +942,8 @@ static uint32_t layer_oct(uint32_t pressed, uint32_t oct)
     if (ui.ly && (pressed & (1u << dn | 1u << up)))
         lys.used = 1;                                   /* (0.6.44: an OCT with it: no FX lock) */
     mine = oct & lys.oct;
+    if (lys.l == LAYER_SEQ && mine)                     /* (JIANT FM V10.8.52) SEQ EDIT: OCT+ the ACTION, OCT- ALL STEPS */
+        tools_key(mine & 2u ? 12u : 1u);
     if ((mine & 1u) && lys.l == LAYER_FX) {             /* OCT- (FX LATCH): every effect and macro off */
         perf_latched = 0;
         perf_k[0] = perf_k[1] = perf_k[2] = perf_k[3] = 0;
@@ -948,7 +988,7 @@ static uint32_t layer_leds(uint32_t *br)
             on = b ? (p < NTRK && glo_sounding(p)) || (p >= NTRK && p < NTRK + 4u && !((dx_mute >> (p - NTRK)) & 1u))
                    : p < NTRK && ((lys.solo >> k) & 1u);      /* (a group sounding: lit) */
             can = !b && ((p < NTRK && p < trk_live) || p == GLO_ALL || (p == GLO_TAP && !song.g[G_CLOCK]) ||
-                         (p == GLO_UNDO && undo_ok) || p == GLO_RESOUND);
+                         (p == GLO_UNDO && undo_ok));
                                                         /* (the keys that do something breathe: not an asleep track's) */
         } else if (l == LAYER_SCL) {                    /* the root lit, the scale's notes breathe */
             e = (k + 5u + 12u - root) % 12u;
@@ -959,9 +999,9 @@ static uint32_t layer_leds(uint32_t *br)
         } else if (l == LAYER_EDIT && p < NLANE && drum_track(TSEL)) {   /* DRUM: a sound sounding lit, muted dark */
             on = !dx_lane_muted(p);
         } else if (l == LAYER_SEQ) {                    /* the tools breathe (not while a song plays); DRUM: the lane */
-            on = b && p < NLANE && drum_track(TSEL) && p == ui.lane;   /* lit, the other lanes breathe */
-            can = b ? p < NLANE && drum_track(TSEL) : p == TL_COPY ? 1u : p == TL_PASTE ? clip.n && !chain_busy() : tl_cell(TSEL, p) && !chain_busy() &&
-                  (p != TL_CAUTO || motion_count(TSEL));   /* (CLR AUTO: automation to clear; REVERT: an anchor) */
+            on = b ? p < NLANE && drum_track(TSEL) && p == ui.lane : p == 2u && (se.st & 128);   /* lit, the other lanes breathe */
+            can = b ? (p < NLANE && drum_track(TSEL)) || (p - 8u < 3u && !chain_busy()) :   /* (C#5 D#5 NUDGE, F#5 UNDO) */
+                  !chain_busy() && (p < 8u || p > 10u || drum_track(TSEL)) && (p != 14u || clip.n);   /* (C5 DUP) */
         } else if (l == LAYER_SAVE && !b) {             /* the section playing lit, the saved ones and the */
             on = (p < SK_STORE && live.cur == (int8_t)p) || (p == SK_REC && live.srec) ||   /* actions breathe */
                  (p == SK_MODE && live.mode);
@@ -994,7 +1034,6 @@ static const char B_NOTE[11] = {'F', 'G', 'A', 'C', 'D', 'F', 'G', 'A', 'C', 'D'
 static const uint8_t PK_BLK[11] = {1, 2, 3, 5, 6, 8, 9, 10, 12, 13, 15};   /* a black key: left of white key n */
 enum { LS_OFF, LS_SEL, LS_HELD, LS_WAIT, LS_DIM, LS_MUTE };
 static const char *const GLO_GROUP[4] = {"KICK", "SNARE", "HAT", "PERC"};
-static const char TL_NAME[] = "CLEAR\0REVERSE\0SHIFT <\0SHIFT >\0RANDOM\0COOK\0BEAT\0CLR AUTO\0CLR\0REV\0FILL\0RND";   /* (TL_*; str_nth) */
 #define LMC_TW 140                                       /* MACRO's routes: their width (x 92 .. 232) */
 static uint32_t macro_routes(uint32_t m, char *b, uint32_t n)
 {
@@ -1064,8 +1103,7 @@ static uint32_t ly_keyname(uint32_t l, int blk, uint32_t p, char *nm)
             nm[6] = (char)('1' + p);
             return (perf_solo >> p) & 1u ? LS_HELD : p >= trk_live ? LS_DIM : LS_OFF;
         }
-        str_cpy(nm, p == GLO_ALL ? "UNMUTE" : p == GLO_TAP ? "TAP" : p == GLO_UNDO ? "UNDO" : p == GLO_RESOUND ? "RESOUND" : "",
-                12);                                    /* (v1.1b5: A4's RESOUND named on the map too) */
+        str_cpy(nm, p == GLO_ALL ? "UNMUTE" : p == GLO_TAP ? "TAP" : p == GLO_UNDO ? "UNDO" : "", 12);
         return p == GLO_TAP && song.g[G_CLOCK] ? LS_DIM : p == GLO_UNDO && !undo_ok ? LS_DIM : LS_OFF;
     }
     if (l == LAYER_SCL) {                               /* every key its note: the root lit, the scale's plain, the rest dim */
@@ -1090,31 +1128,7 @@ static uint32_t ly_keyname(uint32_t l, int blk, uint32_t p, char *nm)
         str_cpy(nm, p == LY_INIT ? (drum_track(TSEL) ? "INIT+KIT" : "INIT") : drum_track(TSEL) ? "RCL+KIT" : "RECALL", 12);
         return p == LY_RECALL ? (edit_recallable() ? LS_OFF : LS_DIM) : busy;   /* (V10.6z8: RECALL in a song too) */
     }
-    if (l == LAYER_SEQ) {
-        if (blk) {
-            if (p < NLANE && drum_track(TSEL)) {
-                str_cpy(nm, drum_lane_abbr(TSEL, p), 12);
-                return p == ui.lane % NLANE ? LS_SEL : LS_OFF;
-            }
-            return LS_OFF;
-        }
-        if (p == TL_COPY || p == TL_PASTE) {
-            str_cpy(nm,p == TL_COPY ? "COPY SEQ" : "PASTE SEQ",12);
-            return p == TL_PASTE && (!clip.n || chain_busy()) ? LS_DIM : LS_OFF;
-        }
-        if (p == TL_STEP) {                             /* (0.9.2) G5 */
-            str_cpy(nm, cur_page()->graph == GR_EVENTS ? "DELETE" : "CLR STEP", 12);   /* (LOCKS: the row) */
-            return busy;
-        }
-        if (!tl_cell(TSEL, p))
-            return LS_OFF;
-        str_cpy(nm, str_nth(TL_NAME, p), 12);
-        if (p >= TL_LCLR) {                             /* the lane's: "CLR BD" */
-            str_cat(nm, " ", 2);
-            str_cat(nm, drum_lane_abbr(TSEL, ui.lane), 12 - str_len(nm));
-        }
-        return busy;
-    }
+    /* (SEQ: SEQ EDIT draws the roll, no key names: draw_layer) */
     if (l == LAYER_REC) {
         if (blk || p > 4u)
             return LS_OFF;
@@ -1214,33 +1228,6 @@ static void ly_piano(uint32_t l)
 {
     pk_board(4, 3, 232, (int32_t)graph_h() - 6, 54, ly_kf, l, 1);
 }
-/* fk_map's keys (a: the one held, 1 + k): the key k of white i (F G A B C D E from F3) or of the black left of it,
- * named, in its group's colour; the held one lit */
-static uint16_t fk_kf(uint32_t a, int blk, uint32_t i, char *nm, uint16_t *ink)
-{
-    uint32_t w = blk ? PK_BLK[i] : i, k = w / 7u * 12u + (uint32_t)"\0\2\4\6\7\11\13"[w % 7u] - (uint32_t)blk, g;
-    uint16_t c;
-    str_cpy(nm, fk_txt(k, &g), 7);
-    c = FK_COL[g];
-    *ink = blk ? T_TEXT : c;
-    if (k + 1u == a) { *ink = 0x0000; return c; }       /* the key held: lit */
-    return !g ? ux_mix(T_BG, T_TEXT, 7) : ux_mix(T_BG, c, blk ? 45 : 18);
-}
-/* ui_byte.c hud_func's foot {x, y, wd, ht}: while a FUNC key is held, and 1 s after (funcui: the steps stay in view),
- * the name and its words on a line, the keys under */
-static int fk_map(const track_t *t, int32_t x, int32_t y, int32_t wd, int32_t ht)
-{
-    uint32_t a = fk_last, g;
-    const char *s;
-    if (!a || (uint32_t)(t - trk) != song.sel % NTRK || (!kb_on[a - 1u] && fm1_ms - fk_ms >= 1000u))
-        return 0;
-    s = fk_txt(a - 1u, &g);
-    cv_rect(x - 2, y, wd + 4, ht, T_BG);
-    cv_text_on(cv_text_on(x, y + 1 - AF_X_CAP_Y, &AF_X, *s ? s : "-", FK_COL[g], T_BG) + 4, y + 1 - AF_X_CAP_Y, &AF_X,
-               s + str_len(s) + 1u, T_TEXT, T_BG);
-    pk_board(x, y + 12, wd, ht - 12, (ht - 12) * 3 / 5, fk_kf, a, 0);
-    return 1;
-}
 /* (V10.7.36, the owner: "larger, without the keys that do nothing") REC's and SAVE's map: only the white keys that act,
  * as large tiles, each its key (note and octave) and what it does; a line on top says what the layer is for */
 static __attribute__((noinline)) void ly_tiles(uint32_t l)
@@ -1266,8 +1253,8 @@ static __attribute__((noinline)) void ly_tiles(uint32_t l)
         int32_t x = 6 + (int32_t)(i % cols) * (tw + 4), y = top + (int32_t)(i / cols) * (th + 4);
         uint16_t ink, fill = pk_fill(ly_keyname(l, 0, ks[i], nm), 0, 1, &ink);
         char key[3] = {W_NOTE[ks[i]], (char)('3' + (ks[i] + 3u) / 7u), 0};
-        cv_rrect(x, y, tw, th, 3, fill, T_SURF);
-        cv_text(x + 4, y + 2 - AF_X_CAP_Y, &AF_X, key, ink == T_DIM ? T_DIM : ink == T_INK ? T_INK : T_THEME);
+        cv_rrect(x, y, tw, th, 3, fill, cv_bg);
+        cv_text_on(x + 4, y + 2 - AF_X_CAP_Y, &AF_X, key, ink == T_DIM ? T_DIM : ink == T_INK ? T_INK : T_THEME, fill);
         GFX_HOOK_ALIGN(x, 0, x + tw, 0, AL_H, "layer tile action centred");
         cv_text_in(x, y + th - 3 - AF_M_CAP_H - AF_M_CAP_Y, tw, &AF_M, nm, ink, fill);
     }
@@ -1335,6 +1322,18 @@ static __attribute__((noinline)) void layer_cards(uint32_t l)
         rec_columns();
     } else if (l == LAYER_EDIT) {                       /* (0.9.9-seq2f) ENG, No. (PRESETS), FAV (ui_draw.c) */
         engine_columns();
+    } else if (l == LAYER_SEQ && bt_hw_seg()) {         /* (JIANT FM V10.8.52) SEQ EDIT: START END (MOVE WIDTH), ACTION, AMOUNT
+                                                         * (se_live, se_amt: the second segment's) */
+        uint32_t lo, n, a = (uint32_t)se.st & 127u, on = (uint32_t)seq_sel(TSEL, &lo, &n, tl_len(TSEL)), mv = (uint32_t)se.st >> 7 & 1u;
+        (void)se_live(a);                               /* (V10.8.92: a move at rest, 0) */
+        fmt_int(val, (int32_t)lo + 1);
+        text_column(0, mv ? "MOVE" : "START", on ? val : "ALL", on ? VAL(0u) : T_DIM);
+        fmt_int(val, (int32_t)(mv ? n : lo + n));
+        text_column(1, mv ? "WIDTH" : "END", on ? val : "ALL", on ? VAL(1u) : T_DIM);
+        hot_text_column(2, "ACTION", SEA[a].nm);
+        se_amt(a, val);
+        text_column(3, SEA[a].f == '%' ? "AMOUNT" : SEA[a].f ? "BY" : "",
+                    val, SEA[a].f ? VAL(3u) : T_DIM);
     } else {                                            /* the page's four (SCL: LY_SCL) */
         uint8_t h = ui.home, pg = ui.page, nm[sizeof ui.nmem];
         memcpy(nm, ui.nmem, sizeof nm);
@@ -1367,11 +1366,16 @@ static void layer_knobs(uint32_t l)                     /* the four as gauges in
             lz_arc(cx, 50, 25, 1, 0, T_LINE, T_LINE);
             continue;
         }
-        lz_arc(cx, 50, 25, 4, ly_card[c].r < 0 ? 0 : ly_card[c].r, T_LINE,
-               ly_card[c].r < 0 ? T_LINE : knob_col(c, ly_card[c].r, ly_card[c].b));   /* (0.9.5 JIANT: its heat) */
+        {   /* (v1.4.3, the HUD's eye rings, ref4) a hairline ring, its ticks, the value an arc; the knob last turned
+             * misregistered (red off it) in its brackets */
+            int32_t r0 = ly_card[c].r < 0 ? 0 : ly_card[c].r, i, f = c == (ui.hot_col & 3u);
+            (void)i;
+            lz_arc(cx, 50, 25, 1, 0, T_LINE, T_LINE);   /* (minimal: the ring and its arc; the one last turned ACCENT) */
+            lz_arc(cx, 50, 23, 2, ly_card[c].r < 0 ? 0 : r0, T_BG, ly_card[c].r < 0 ? T_LINE : f ? T_ACCENT : T_THEME);
+        }
         GFX_HOOK_ALIGN(cx - 26, 0, cx + 26, 0, AL_H, "layer KNOBS gauge's words centred");
-        cv_text_in(cx - 26, 44 - AF_X_CAP_Y, 52, &AF_X, ly_card[c].l, T_TEXT, T_SURF);
-        cv_text_in(cx - 26, 54 - AF_X_CAP_Y, 52, &AF_X, ly_card[c].v, T_TEXT, T_SURF);
+        cv_text_in(cx - 26, 44 - AF_X_CAP_Y, 52, &AF_X, ly_card[c].l, T_TEXT, cv_bg);
+        cv_text_in(cx - 26, 54 - AF_X_CAP_Y, 52, &AF_X, ly_card[c].v, T_TEXT, cv_bg);
     }
     b[0] = 0;
     for (k = 0; k < 3u; k++)                            /* "PLAY RESTART . GLO DONE": the keycaps' words */
@@ -1384,15 +1388,15 @@ static void layer_knobs(uint32_t l)                     /* the four as gauges in
             str_cat(b, ft[k].act, sizeof b - str_len(b));
             if (at && text_w(&AF_X, b) > 232) {         /* (V10.7.32: too wide, the last one a line under: FX's PRESETS) */
                 GFX_HOOK_ALIGN(4, 0, 236, 0, AL_H, "layer KNOBS keys' words centred");
-                cv_text_in(4, 112 - AF_X_CAP_Y, 232, &AF_X, b + at + 3u, T_TEXT, T_SURF);
+                cv_text_in(4, 112 - AF_X_CAP_Y, 232, &AF_X, b + at + 3u, T_TEXT, cv_bg);
                 b[at] = 0;
             }
         }
     GFX_HOOK_ALIGN(4, 0, 236, 0, AL_H, "layer KNOBS keys' words centred");
-    cv_text_in(4, 100 - AF_X_CAP_Y, 232, &AF_X, b, T_TEXT, T_SURF);
+    cv_text_in(4, 100 - AF_X_CAP_Y, 232, &AF_X, b, T_TEXT, cv_bg);
 }
 /* STATE: "GLO . HELD", then what is on as chips, two a row (on: a THEME stripe, TEXT; off: DIM) */
-static uint32_t lst_n __attribute__((section(".pool")));
+static uint32_t lst_n __attribute__((section(".pool"), aligned(4)));
 static void lst_chip(const char *a, const char *v, int on)
 {
     int32_t x = 4 + (int32_t)(lst_n & 1u) * 117, y = 16 + (int32_t)(lst_n >> 1) * 15;
@@ -1406,7 +1410,7 @@ static void lst_chip(const char *a, const char *v, int on)
         str_cat(b, " ", sizeof b - str_len(b));
         str_cat(b, v, sizeof b - str_len(b));
     }
-    cv_rrect(x, y, 114, 13, 3, bg, T_SURF);
+    cv_rrect(x, y, 114, 13, 3, bg, cv_bg);
     if (on)
         cv_rect(x, y + 2, 2, 9, T_THEME);
     cv_clip_text(x + 6, y + 3 - AF_X_CAP_Y, &AF_X, b, T_TEXT, bg, 104);
@@ -1419,7 +1423,7 @@ static __attribute__((noinline)) void layer_state(uint32_t l)
     str_cat(b, l == LAYER_MACRO && !layer_open() ? " \xB7 LATCHED" : " \xB7 HELD", sizeof b - str_len(b));
     cv_text(6, 5 - AF_X_CAP_Y, &AF_X, b, T_THEME);
     if (l == LAYER_FX && fx_lock)
-        cv_text_r(234, 5 - AF_X_CAP_Y, &AF_X, "[FX] LOCKED", T_ACCENT, T_SURF);
+        cv_text_r(234, 5 - AF_X_CAP_Y, &AF_X, "[FX] LOCKED", T_ACCENT, cv_bg);
     lst_n = 0;
     if (l == LAYER_FX) {                                /* the lock, the latch, the effects held (V10.7.36: 26, only those on) */
         uint32_t held = perf_kill ? 0u : perf_held | perf_latched;
@@ -1528,7 +1532,10 @@ static __attribute__((noinline)) void draw_layer(void)
     else if (l == LAYER_MACRO)
         sig += macro_sig();
     else if (l == LAYER_SEQ)
-        sig += (uint32_t)drum_track(TSEL) * 31u + ui.lane * 5u + (uint32_t)chain_busy() * 3u + (uint32_t)TSEL->p[P_E0] * 131u + song.sel * 977u;
+        sig += ui.lane * 5u + steps_hash(TSEL) * 131u + (uint16_t)cp_sel * 7u + ui.bank * 13u +
+               (song.playing ? pr_head_step(TSEL, 0) * 4099u : 0u) + (pr_follow(TSEL), proll.lo);   /* (the keys force a
+                                                         * redraw; the knobs move the selection, the notes, JIANT FM
+                                                         * V10.8.92: the roll's view, gliding) */
     else
         sig += snd_id() * 31u + (uint32_t)preset_favorite() * 13u + (uint32_t)chain_busy() * 3u + (uint32_t)(project_recall_slot() + 1) * 5u + dx_mute * 7919u +
                (uint32_t)drum_track(TSEL) * 11u + up_gen * 101u;
@@ -1537,14 +1544,24 @@ static __attribute__((noinline)) void draw_layer(void)
     if (ui.force || sig != ui.layer_sig) {
         ui.layer_sig = sig;
         CV_BANDS(240, graph_h(), T_BG) {                /* (devcpu3: in bands) */
-            cv_rrect(4, 0, 232, (int32_t)graph_h(), 6, T_SURF, T_BG);
-            cv_bg = T_SURF;
+            cv_bg = T_BG;                               /* (minimal: the layer's panel on the black, no box) */
             if (ui.lylv % 3u == 1u)                     /* KNOBS: the four as gauges */
                 layer_knobs(l);
             else if (ui.lylv % 3u == 2u)                /* STATE: what is on */
                 layer_state(l);
             else if (l == LAYER_REC || l == LAYER_SAVE) /* (V10.7.36) MAP: the keys that act, large */
                 ly_tiles(l);
+            else if (l == LAYER_SEQ) {                  /* (JIANT FM V10.8.52) SEQ EDIT: the roll (the lanes), the steps
+                                                         * selected */
+                uint32_t lo, n, i, dr = (uint32_t)kit_grid(TSEL), on = bt_hw_seg() && seq_sel(TSEL, &lo, &n, tl_len(TSEL));
+                int32_t x, w;
+                if (dr) graph_grid(TSEL, T_THEME); else graph_roll(TSEL, 0);
+                for (i = 0; on && i < 16u; i++)
+                    if (ui.bank * 16u + i >= lo && ui.bank * 16u + i < lo + n) {
+                        seq_col(dr, i, &x, &w);
+                        cv_rect(x, 0, w + 1, 3, T_ACCENT);
+                    }
+            }
             else                                        /* MAP: the keyboard */
                 ly_piano(l);
             cv_blit(0, graph_y());

@@ -54,11 +54,9 @@ enum { SV_LIB, SV_PROJ, SV_SOUND };
  * (ui.hlv 2), its group */
 /* (V10.7.36, the owner) LIVE MIX right after MACROS */
 /* (visgen) VIS after TRACKS: the song's visual (ui_vis.c), HOME's own screen (ui.hlv 4) */
-#if FELUCCA_VIS
-enum { HE_LIFE = FELUCCA_LIFE - 1, HE_MACROS, HE_SCOPE, HE_TRACKS, HE_VIS, HE_TIMELINE, HE_ARRANGE, HE_PARTS, HE_GEN };
-#else
-enum { HE_LIFE = FELUCCA_LIFE - 1, HE_MACROS, HE_SCOPE, HE_TRACKS, HE_TIMELINE, HE_ARRANGE, HE_PARTS, HE_GEN };
-#endif
+/* (v14j: FELUCCA_VIS 0: EYES in VIS's place, ui_lzhome.c graph_eyes) */
+enum { HE_LIFE = FELUCCA_LIFE - 1, HE_MACROS, HE_SCOPE, HE_TRACKS, HE_VIS, HE_TIMELINE, HE_ARRANGE, HE_PARTS, HE_N };   /* (v1.4.2: GEN's
+                                                         * three pages gone: ALIEN WRITE a card, SHIFT + KEEP / HOME + SELECT) */
 static const nv_t CE_HOME[] = {
 #if FELUCCA_LIFE
                                NV(0, "LIFE", 0, 0),
@@ -67,14 +65,11 @@ static const nv_t CE_HOME[] = {
 #if FELUCCA_VIS
                                NV(0, "TRACKS", FELUCCA_LIFE ? 3 : 2, 3), NV(0, "VIS", FELUCCA_LIFE ? 4 : 3, 5),
                                NV("TIMELINE", 0, FELUCCA_LIFE ? 5 : 4, SV_PROJ),
-                               NV("ARRANGE", 0, FELUCCA_LIFE ? 6 : 5, SV_PROJ), NV("PARTS", 0, FELUCCA_LIFE ? 7 : 6, SV_PROJ),
-                               NV(0, "GEN 1", FELUCCA_LIFE ? 8 : 7, 2), NV(0, "GEN 2", FELUCCA_LIFE ? 8 : 7, 2),
-                               NV(0, "GEN 3", FELUCCA_LIFE ? 8 : 7, 2), NV(0, "GEN 4", FELUCCA_LIFE ? 8 : 7, 2)};
+                               NV("ARRANGE", 0, FELUCCA_LIFE ? 6 : 5, SV_PROJ), NV("PARTS", 0, FELUCCA_LIFE ? 7 : 6, SV_PROJ)};
 #else
-                               NV(0, "TRACKS", FELUCCA_LIFE ? 3 : 2, 3), NV("TIMELINE", 0, FELUCCA_LIFE ? 4 : 3, SV_PROJ),
-                               NV("ARRANGE", 0, FELUCCA_LIFE ? 5 : 4, SV_PROJ), NV("PARTS", 0, FELUCCA_LIFE ? 6 : 5, SV_PROJ),
-                               NV(0, "GEN 1", FELUCCA_LIFE ? 7 : 6, 2), NV(0, "GEN 2", FELUCCA_LIFE ? 7 : 6, 2),
-                               NV(0, "GEN 3", FELUCCA_LIFE ? 7 : 6, 2), NV(0, "GEN 4", FELUCCA_LIFE ? 7 : 6, 2)};
+                               NV(0, "TRACKS", FELUCCA_LIFE ? 3 : 2, 3), NV(0, "EYES", FELUCCA_LIFE ? 4 : 3, 5),
+                               NV("TIMELINE", 0, FELUCCA_LIFE ? 5 : 4, SV_PROJ),
+                               NV("ARRANGE", 0, FELUCCA_LIFE ? 6 : 5, SV_PROJ), NV("PARTS", 0, FELUCCA_LIFE ? 7 : 6, SV_PROJ)};
 #endif
 static const ng_t CG_HOME[] = {
 #if FELUCCA_LIFE
@@ -83,18 +78,22 @@ static const ng_t CG_HOME[] = {
                                {"MACROS", "MACRO"}, {"LIVE MIX", "LIVE"}, {"TRACKS", "TRK"},
 #if FELUCCA_VIS
                                {"VIS", 0},
+#else
+                               {"EYES", 0},
 #endif
                                {"TIMELINE", "TIME"},
-                               {"ARRANGE", "ARR"}, {"PARTS", 0}, {"GEN", 0}};
+                               {"ARRANGE", "ARR"}, {"PARTS", 0}};
 static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
                               NV("TIME", 0, 0, 0),   /* (v1.1b11) MATH's TIME RTRG CAOS, after MOTION (its EDIT 2) */
                               NV("USER", 0, 0, 0),   /* (v1.1b12) WAVE USER's seeds */
                               NV("MORPH", 0, 0, 0),   /* (v1.2) MATH BYTE / FLOAT's ALGO B, MORPH */
+                              NV("CAPTURA", 0, 0, 0), NV("CAP EDIT", 0, 0, 0),   /* (v14h) ALIEN's captures */
                               NV("UNISON", 0, 0, 1), NV("FRAMES", 0, 0, 1),
                               NV("WSEQ", 0, 0, 1),   /* (waveframes) WAVE's */
-                              NV("COLONY", 0, 0, 0),   /* (v1.1b9: HIVE's third; its fourth MOTION, FUNC's name) */
-                              NV("GROOVE", 0, 0, 0), NV("EXTRA", 0, 0, 0), NV("LAYER", 0, 0, 0), NV("MOTION", 0, 0, 0),   /* (funcplay, funcmotion, func-rate) FUNC's */
-                              NV("KICK", 0, 0, 0), NV("SNARE", 0, 0, 0), NV("HAT", 0, 0, 0), NV("PERC", 0, 0, 0), NV("FEEL", 0, 0, 0),   /* (v1.2b2) DRUM-F's */
+                              NV("TOUCH", 0, 0, 0),   /* (v1.4.4: HIVE's third, was COLONY; its fourth MOTION) */
+                              NV("MOTION", 0, 0, 0),   /* (UI phase 1: FUNC's GROOVE EXTRA LAYER, DRUM-F's SOUND BREAK
+                                                         * gone with their pages) */
+                              NV("SWARM", 0, 0, 1), NV("SWARM 2", 0, 0, 1),   /* (v1.3b7) EXT SWARM's FAR / NEAR, back */
                               NV("FILTER", 0, 1, 1), NV("TONE", 0, 1, 1), NV("AUTO KNOBS", "FOCUS", 2, 2),
                               NV("VOICES", "PLAY", 3, 1), NV("MORE", 0, 3, 1), NV("VOICES 3", "MORE", 3, 1)};   /* (JIANT FM V10.7.60,
                                                          * normalized: SOUND TONE FOCUS PLAY, the engine's extras and the voices'
@@ -105,7 +104,7 @@ static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0),
                                                          * PLAY, was VOICE (the engine's name too); STEREO's IMAGE on PLAY 2) */
 static const ng_t CG_SYN[] = {{"SOUND", 0}, {"TONE", 0}, {"FOCUS", 0}, {"PLAY", 0}};
 static const nv_t CE_DRM[] = {NV("PLAY", 0, 0, 2), NV("WAVE", 0, 1, 2), NV("SHAPE", 0, 1, 2), NV("MOVE", 0, 1, 2), NV("BODY", 0, 1, 2),
-                              NV("NOISE", 0, 1, 2), NV("COLOR", 0, 2, 2), NV("MIX", 0, 2, 2), NV("SEND", 0, 2, 2)};   /* (DRUM-W: its own eight; the kit's
+                              NV("NOISE", 0, 1, 2), NV("COLOR", 0, 2, 2), NV("MIX", 0, 2, 2), NV("SEND", 0, 2, 2), NV("SNARE", 0, 2, 2), NV("KICK", 0, 2, 2), NV("CURVE", 0, 2, 2)};   /* (DRUM-W: its own eight; the kit's
                                                          * old pages, LEVELS, VOICES, KIT LFO, out of the way) */
 static const ng_t CG_DRM[] = {{"PLAY", 0}, {"PAD", 0}, {"KIT", 0}};
 enum { LV_PAT, LV_BAR, LV_STEP, LV_N };                 /* SEQ's pictures: the bars, the roll, the step large */
@@ -144,6 +143,7 @@ static const nv_t CE_GLO[] = {NV("KEYS", 0, 0, 0), NV("RAILS", 0, 0, 0), NV("MIX
 #if FELUCCA_SPLIT
                               , NV("KEY SPLIT", 0, 3, 2), NV("KEY SPLIT 2", 0, 3, 2)
 #endif
+                              , NV("GLOBAL ENVELOPE", 0, 4, 1)
                              };
 #else
 static const nv_t CE_GLO[] = {NV("MIXER", 0, 0, 0), NV("BUS SENDS", 0, 0, 0),
@@ -153,6 +153,8 @@ static const nv_t CE_GLO[] = {NV("MIXER", 0, 0, 0), NV("BUS SENDS", 0, 0, 0),
 #if FELUCCA_SPLIT
                               , NV("KEY SPLIT", 0, 2, 2), NV("KEY SPLIT 2", 0, 2, 2)   /* (V10.7.32: out, core.h) */
 #endif
+                              , NV("GLOBAL ENVELOPE", 0, 3, 1)   /* (FM V10.8.89) every track's ENV scaled: a tab of its own
+                                                         * after SETUP */
                              };
 #endif   /* (V10.37) the performing pages first, the
                                                          * settings (GLOBAL, SYSTEM) last */   /* (p2) LIVE first (ui_live.c) */
@@ -160,7 +162,7 @@ static const ng_t CG_GLO[] = {
 #if FELUCCA_LIVE
                                {"LIVE", 0},
 #endif
-                               {"MIXER", "MIX"}, {"PUNCH SEQ", "PUNCH"}, {"SETUP", 0}};   /* (codex/coherence: SETUP, the
+                               {"MIXER", "MIX"}, {"PUNCH SEQ", "PUNCH"}, {"SETUP", 0}, {"ENVELOPE", "ENV"}};   /* (codex/coherence: SETUP, the
                                                          * settings in one group: GLOBAL, SYSTEM, SYSTEM 2, KEY SPLIT) */   /* (five tabs of 44 px in the labels' face) */
 static const nv_t CE_ENV[] = {NV("ENV", 0, 0, 1), NV("ENV DEST", 0, 0, 1), NV("ENV 2", 0, 0, 1)
 #if FELUCCA_ENVX
@@ -180,11 +182,12 @@ static const nv_t CE_LFO[] = {NV("LFO", 0, 0, 1), NV("LFO 2", 0, 0, 1), NV("LFO 
                                                          * PHASE; V10.7.33, the owner: MOD now MATRIX, last; MSEQ STEP MOD) */
 static const ng_t CG_LFO[] = {{"LFO", 0}, {"STEP MOD", "STEP"}, {"MATRIX", 0}};
 static const nv_t CE_SCL[] = {NV("SCL", "SCALE", 0, 0),   /* (codex/coherence: KEY, its group's name; V10.7.33 SCALE) */
-                               NV("CHORD", 0, 1, 1), NV("HARMONY", 0, 2, 1), NV("SCENE", 0, 3, 2)};   /* (V10.25 SCENE;
-                                                         * BYTE, FM V10.7.66: HARMONY, its own tab PROG) */
-static const ng_t CG_SCL[] = {{"SCALE", 0}, {"CHORD", 0}, {"HARMONY", "PROG"}, {"SCENE", 0}};
-static const nv_t CE_ARP[] = {NV("ARP", 0, 0, 2), NV("ARP 2", 0, 0, 2)};
-static const ng_t CG_ARP[] = {{"ARP", 0}};
+                               NV("CHORD", 0, 1, 1), NV("HARMONY", 0, 2, 1)};   /* (BYTE, FM V10.7.66: HARMONY,
+                                                         * its own tab PROG; v1.5.0: SCENE out) */
+static const ng_t CG_SCL[] = {{"SCALE", 0}, {"CHORD", 0}, {"HARMONY", "PROG"}};
+static const nv_t CE_ARP[] = {NV("ARP", 0, 0, 2), NV("MOD", 0, 1, 2)};   /* (v1.5.0, the owner: two pages, a tab each: the
+                                                         * phrase, then its sound in time; the button goes from one to the other) */
+static const ng_t CG_ARP[] = {{"ARP", 0}, {"MOD", 0}};
 /* (V10.7.22, the owner: "CLEAR PROJECT in SAVE, on the first page, at the start") TOOLS SAVE's first page, its own tab,
  * CLEAR PROJECT its first action; SAVE at power-on still opens TIMELINE (NAV_DEF: the music first, not a page that
  * clears it), TOOLS one SELECT to the left, or a SAVE tap from SOUND (round) */
@@ -219,11 +222,10 @@ static uint32_t sec_of_fam(uint32_t f)
             return s;
     return SEC_HOME;
 }
-static int gen_on(void) { return ui.confirm == CF_DICE_ALL; }   /* GEN: HOME's last group (the generator's screen) */
-static int dlg_on(void) { return ui.confirm && ui.confirm != CF_DICE_ALL; }   /* a dialog over the page */
-static uint32_t gen_page(void);                         /* (gen.c) */
+static int aw_on(void) { return ui.confirm == CF_AL_WRITE; }   /* (v1.4.2) ALIEN WRITE's card (alien_write.c), drawn as HOME's */
+static int dlg_on(void) { return ui.confirm && ui.confirm != CF_AL_WRITE; }   /* a dialog over the page */
 static int song_pg(uint32_t i) { return PAGES[i].graph == GR_SONG; }   /* (V10.7.32) TIMELINE ARRANGE PARTS: HOME's */
-static uint32_t nav_sec(void) { return ui.home || gen_on() || song_pg(ui.page) ? SEC_HOME : sec_of_fam(PAGES[ui.page].fam); }
+static uint32_t nav_sec(void) { return ui.home || aw_on() || song_pg(ui.page) ? SEC_HOME : sec_of_fam(PAGES[ui.page].fam); }
 /* entry e of section sec: its PAGES index shown now (NPAGES: not on this track, LOAD ECO's, HOME's own) */
 static uint32_t nv_page(uint32_t sec, uint32_t e)
 {
@@ -256,16 +258,12 @@ static int nv_ok(uint32_t sec, uint32_t e)
 static uint32_t home_cur(void)
 {
     uint32_t k;
-    if (gen_on())
-        return HE_GEN + gen_page();
     if (ui.home)
         return FELUCCA_LIFE && ui.hlv == 2u ? (uint32_t)HE_LIFE : ui.hlv == 3u ? HE_TRACKS :
-#if FELUCCA_VIS
-               ui.hlv == 4u ? HE_VIS :
-#endif
+               ui.hlv == 4u ? HE_VIS :                  /* (VIS, or EYES) */
                ui.hlv == 1u ? HE_SCOPE : HE_MACROS;
-    for (k = HE_TIMELINE; k < HE_GEN && !str_eq(PAGES[ui.page].title, CE_HOME[k].t); k++) {}
-    return k < HE_GEN ? k : HE_ARRANGE;
+    for (k = HE_TIMELINE; k < HE_N && !str_eq(PAGES[ui.page].title, CE_HOME[k].t); k++) {}
+    return k < HE_N ? k : HE_ARRANGE;
 }
 /* the entry shown: HOME's from its state (ui.hlv, GEN's page); the others the one remembered when it is the page
  * shown, else the page's own (put by code: in the group left, the default page's, then the chain's first), else
@@ -301,12 +299,12 @@ static uint32_t nav_cur(void)
 static uint32_t nav_lv(void) { return nav_ch(nav_sec())->e[nav_cur()].lv; }   /* the 0.8.5 lens level it is drawn as */
 static uint32_t pd_level(void) { return nav_lv(); }
 static uint32_t save_level(void) { return nav_lv(); }
-static uint32_t home_level(void) { return gen_on() ? 2u : ui.hlv >= 2u ? ui.hlv + 1u : ui.hlv; }   /* (V10.7.24) 0 MACROS, 1 SCOPE, 2 GEN,
+static uint32_t home_level(void) { return aw_on() ? 2u : ui.hlv >= 2u ? ui.hlv + 1u : ui.hlv; }   /* (V10.7.24) 0 MACROS, 1 SCOPE, 2 GEN,
                                                          * (V10.7.34) 3 LIFE, 4 TRACKS (HOME's own
                                                          * screens: the song's pages are SAVE's lens, save_level) */
-static int home_macros(void) { return ui.home && !ui.menu && !gen_on() && !ui.hlv; }   /* MACROS: M1..M4 */
-static int home_scope(void) { return ui.home && !gen_on() && ui.hlv == 1u; }   /* SCOPE: the mix's four (ui.c home_knob) */
-static __attribute__((noinline)) int home_hlv(uint32_t k) { return ui.home && !gen_on() && ui.hlv == k; }   /* (BYTE ott, flash:
+static int home_macros(void) { return ui.home && !ui.menu && !aw_on() && !ui.hlv; }   /* MACROS: M1..M4 */
+static int home_scope(void) { return ui.home && !aw_on() && ui.hlv == 1u; }   /* SCOPE: the mix's four (ui.c home_knob) */
+static __attribute__((noinline)) int home_hlv(uint32_t k) { return ui.home && !aw_on() && ui.hlv == k; }   /* (BYTE ott, flash:
                                                          * one for the three below) */
 static int home_life(void) { return home_hlv(2u); }   /* (V10.7.34) LIFE: its four (ui_input.c life_knob) */
 static int home_tracks(void) { return home_hlv(3u); }   /* (V10.7.34) TRACKS: TRACK LEVEL PAN REV */
@@ -344,8 +342,6 @@ static void go_home(void);
 static void page_entered(void);
 static void page_flash(void);
 static void confirm_open(uint32_t kind, uint32_t trk);
-static void gen_open(void);
-static void gen_page_put(uint32_t p);
 static int chain_busy(void);
 static void ui_message(const char *s);
 static void seg_missing(void);
@@ -366,30 +362,18 @@ static void nav_go(uint32_t sec, uint32_t e, int outside)
     e = k;
     nav_mem_put(key, e);
     if (sec == SEC_HOME && !c->e[e].t) {               /* (the song's pages: below, as any section's) */
-        if (e >= HE_GEN) {                              /* GEN: the generator's screen, HOME's last group */
-            if (!gen_on()) {
-                confirm_open(CF_DICE_ALL, song.sel);
-                gen_open();
-                if (!bt_hw_seg())                       /* (V10.7.10: GEN's code is in the Bluetooth segment) */
-                    seg_missing();
-            }
-            gen_page_put(e - HE_GEN);
-        } else {
-            if (gen_on())
-                ui.confirm = 0;
-            ui.hlv = (uint8_t)(FELUCCA_LIFE && e == HE_LIFE ? 2u : e == HE_TRACKS ? 3u :
-#if FELUCCA_VIS
-                              e == HE_VIS ? 4u :
-#endif
-                              e == HE_SCOPE);   /* (0 MACROS, 1 SCOPE, 2 LIFE, 3 TRACKS, 4 VIS) */
-        }
+        if (aw_on())
+            ui.confirm = 0;
+        ui.hlv = (uint8_t)(FELUCCA_LIFE && e == HE_LIFE ? 2u : e == HE_TRACKS ? 3u :
+                          e == HE_VIS ? 4u :   /* (VIS, or EYES) */
+                          e == HE_SCOPE);   /* (0 MACROS, 1 SCOPE, 2 LIFE, 3 TRACKS, 4 VIS) */
         if (!ui.home)
             go_home();
         ui.force = 1;
         page_flash();
         return;
     }
-    if (gen_on())
+    if (aw_on())
         ui.confirm = 0;
     i = nv_page(sec, e);
     ui.page = (uint8_t)i;
@@ -404,6 +388,11 @@ static void nav_button(uint32_t sec)
 {
     const ch_t *c = nav_ch(sec);
     uint32_t e, g, j, k;
+    if (sec == SEC_ARP && trk_eng(TSEL) == ENGI_ALIEN) {   /* (v1.4.9) ALIEN has no ARP (its slots its captures'):
+                                                         * said, not a button that does nothing */
+        ui_message("ALIEN: NO ARP");
+        return;
+    }
     if (nav_sec() != sec || (sec != SEC_HOME && ui.home)) {
         nav_go(sec, nav_mem(nav_key(sec)), 1);
         return;
@@ -512,7 +501,8 @@ static int nav_put(uint32_t sec, const char *nm)
 static int focus_named(uint32_t k)
 {
     const param_desc_t *d = track_desc(TSEL, P_E0 + (k & 7u));
-    return d && d->label && d->label[0] != '-' && d->max > d->min;
+    return d && d->label && d->label[0] != '-' && d->max > d->min;   /*
+                                                         * (v1.3b1: DRUM-F's KIT a load, not a level) */
 }
 static uint32_t focus_k(void)
 {

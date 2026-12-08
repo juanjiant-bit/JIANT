@@ -14,11 +14,11 @@ static uint32_t ed_ui_caps(void)
 #endif
     return caps;
 }
-static void ed_u28(uint32_t n)
+C2_IN static void ed_u28(uint32_t n)
 {
     for (uint32_t i = 0; i < 4; i++) ed_b((n >> (i * 7)) & 127u);
 }
-static void ed_ui_state(void)
+C2_IN static void ed_ui_state(void)
 {
     uint32_t sig = 0;
     ed_b(ed_ui_caps());
@@ -44,7 +44,7 @@ static void ed_ui_state(void)
  * but not saved (absent flash or a failed write); rc 4 means queued until STOP.
  * Repeated unchanged writes
  * do not wear flash. */
-static uint32_t ed_ui_save(void)
+C2_IN static uint32_t ed_ui_save(void)
 {
     settings_save();
 #if FELUCCA_FLASH
@@ -62,7 +62,7 @@ static uint32_t ed_ui_save(void)
     return 3;
 #endif
 }
-static uint32_t ed_ui_set(const uint8_t *a, uint32_t n)
+C2_IN static uint32_t ed_ui_set(const uint8_t *a, uint32_t n)
 {
     if (n != 2u || a[0] > 3u) return 1;
     if (!(ed_ui_caps() & (1u << a[0]))) return 2;
@@ -85,7 +85,7 @@ static uint32_t ed_ui_set(const uint8_t *a, uint32_t n)
     ui.force = 1;
     return ed_ui_save();
 }
-static int ed_ui_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
+C2_IN static int ed_ui_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
 {
     switch (cmd) {
     case ED_UI_STATE:

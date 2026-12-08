@@ -40,7 +40,7 @@ import size_fns  # noqa: E402
 APP_XIP = 0x02000120                # app.bin offset 0 in the XIP map; the SPL jumps here
 APP_SLOT = fm1pkg_make.APP_SLOT
 LOADER_LOAD = 0x01C0A800
-POOL_END = 0x01C633C0            # (devcpu3: 34.5 KiB lower, gfx.c's canvas halved) (devcpu2: 7.5 KiB lower, usb.c rs_tab halved) (JIANT 0.6.78) app.ld: POOL's end, RAMTEXT's start (0.6.97, 0.7.0: up 4 KiB each; 0.9.9-beta4: 9 KiB lower;
+POOL_END = 0x01C653C0            # (devcpu3: 34.5 KiB lower, gfx.c's canvas halved) (devcpu2: 7.5 KiB lower, usb.c rs_tab halved) (JIANT 0.6.78) app.ld: POOL's end, RAMTEXT's start (0.6.97, 0.7.0: up 4 KiB each; 0.9.9-beta4: 9 KiB lower;
                                  # 0.9.9-stab: 1 KiB lower, the 320 MHz switch's RAM code)
 RAMTEXT_END = 0x01C76000         # .. RAMTEXT's end (the user stack's guard band)
 LOADER_NAME = b"usb_hid_ota.bin"    # the file name the SPL looks for
@@ -97,24 +97,23 @@ def tc_all(*cmds):
 
 
 def generate():
-    """generated headers (UI fonts, icons, keycaps, palettes, line art shapes, tables, samples)"""
+    """generated headers (UI fonts, keycaps, palettes, tables, samples)"""
     GEN.mkdir(parents=True, exist_ok=True)
-    for old in ("felucca_font.h", "felucca_icons.h", "ui_font_x.h"):     # headers of the bitmap font and icon atlas, the 5 x 7 face
+    for old in ("felucca_font.h", "felucca_icons.h", "ui_font_x.h",     # headers of the bitmap font and icon atlas, the 5 x 7 face,
+                "ui_icons.h", "ui_shapes.h"):   # (UI phase 1) the Fukiai icons' cells and JIANT FM's line art: linked by nothing
         (GEN / old).unlink(missing_ok=True)
     tools = SRC / "tools"
     cmds = [[tools / "gen_aa_font.py", GEN / "ui_fonts.h", "--preset", "byte-readable", "--kern-min", "4"],   # (snd7: pairs under 1/4 px dropped)   # (gen_aa_font.UI_PRESET),
             [tools / "gen_about.py", GEN / "about_notices.h", FW / "src" / "ui_menu.c"],
-            [tools / "gen_aa_icons.py", GEN / "ui_icons.h"],
             [tools / "gen_aa_keycaps.py", GEN / "ui_keycaps.h"],
             [tools / "gen_ui_palettes.py", GEN / "ui_palettes.h"],
-            [tools / "gen_ui_shapes.py", GEN / "ui_shapes.h"],
             [tools / "gen_tables.py", GEN / "felucca_tables.h"],
             [tools / "gen_drum_maps.py", FW / "src" / "gen_tables.c", FW / "src" / "song_dice.c", GEN / "gen_drum_maps.h",
              GEN / "dice_bars.h", GEN / "gen_bass.h"],   # (0.9.7)
             [tools / "gen_help_z.py", FW / "src" / "clay.c", GEN / "clay_how.h"],   # (funcbank, flash) CLAY_HOW packed
             [tools / "gen_help_z.py", GEN / "text_z.h", FW / "src" / "ui_input.c", "KNOB_HINT", FW / "src" / "ui_input.c",
-             "MSRC_FULL", FW / "src" / "ui_input.c", "MDST_FULL", FW / "src" / "eng_lofi.c", "FUNC_TIPS_S",
-             FW / "src" / "ui_draw.c", "HELP_S", FW / "src" / "eng_lofi.c", "FUNC_PXT", FW / "src" / "ui_byte.c", "FK_T"]]   # (v1.1b1, VIS's room) the UI's longest texts packed the same way
+             "MSRC_FULL", FW / "src" / "ui_input.c", "MDST_FULL",
+             FW / "src" / "ui_draw.c", "HELP_S"]]   # (v1.4a1: FUNC's tips, GROOVE's and its keys' words retired)   # (v1.1b1, VIS's room) the UI's longest texts packed the same way
     procs = [subprocess.Popen([sys.executable, *map(str, c)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True) for c in cmds]
     failed = []
@@ -210,6 +209,7 @@ HOT_FNS = ("mix_block", "mix_part_m0", "fx_run0",
            # (BYTE 0.16, CPU) the master chain, a block a call (master_run; was master_out, a sample a call): one copy,
            # called from mix_block and perf_master (inlined in both, RAMTEXT overflowed by 672 B)
            "master_run",
+           "dac_block",                 # (tailfix) the DAC's 24-bit words with the master's Q17 (audio.c's loop was it)
            # (devcpu) the small helpers the audio runs every block, each nearly whole (a cache line of the flash, ~1 us
            # on the FM-1, for every 32 bytes it runs: what the device's time goes by, not the instructions), and the
            # parts' per-block code: the buses' (the chorus's LFO, the delay's wow, glide, tone), the matrix's, a part's
@@ -234,7 +234,7 @@ HOT_FNS = ("mix_block", "mix_part_m0", "fx_run0",
            # WAVE's per-block frames and its render, the split, the buses' tone and ROOM MOD (CLOUD's), DRUM-W's
            # bus, MATH's time, the formulas' interpreter
            "voice_limit_apply", "wave_block", "mc_split", "tone_set",
-           "wave_render", "lofi_time", "wave_phw", "drum_bus", "rev_room_mod",
+           "wave_render", "lofi_time", "wave_phw", "drum_bus",   # (v1.3b4: rev_room_mod gone, FM V10.8.81's ROOM one kernel, rev_room)
            "fvm_exec", "wf_read", "dly_rd_q", "gr_one", "dly_drive", "dly_band",
            # (devcpu2) the matrix's block, every part's (its sources)
            "mod_begin", "mod_tsrc",
@@ -244,7 +244,7 @@ HOT_FNS = ("mix_block", "mix_part_m0", "fx_run0",
            # (devcpu2) the leveler (every block, the master's), the matrix's KEYS shapes, DRUM-X's fall
            # (each nearly whole, every block): in the room of dist_shape (DIST AMP's only), fx_glide (core 1's) and
            # trackgen_ok
-           "lev_block", "kx_shape", "dx_fall", "math_music_cost",
+           "lev_block", "kx_shape", "dx_fall",
            # (devcpu2) a part's FILTER (tf_run), MATH's BYTE / FLOAT voice (lofi_render), the LFO's wave, core 1's parts
            # into the mix: in the room of the buses' rarer code above (core 1 has the time)
            "tf_run", "lofi_render", "lfo_wave", "mc_join",
@@ -268,24 +268,28 @@ HOT_LO = (
     "voice_half", "voice_soft", "mod_voice", "track_filter", "autopan", "part_gain",
     # DRUM-W (the owner's T2): its kit's render, body, modulators, envelopes, mix, sides, amp; DRUM-X's FX
     "drum_render", "dw_body", "dw_mods", "drum_env", "drum_mix", "drum_side_of", "drum_amp", "dx_run_fx", "kx_block",
-    # FUNC (the owner's T1): its render, its block, its descriptors and acts; the formulas' block interpreter
-    "lofi_func_render", "fvm_func_block", "func_act", "func_mod", "func_scl", "fn_track", "fn_color_blk",
+    # (v1.4a1: FUNC retired, its render and acts gone) the formulas' block interpreter
     "fl_run", "fvm_blk_op", "fvm_op2", "fvm_want",   # (cpufix: func_desc lofi_desc, a value's change alone, in the flash)
     # WAVE's part (the GEN songs' WAVE parts on core 0)
     "wave_part")
+# (v1.3b5) the user wavetables' audio code stays in the flash, as WAVE's frame drawing (wf_spec, wt_get): wt_uframe a frame
+# a block while a part's frames are drawn, wt_uread only where WAVE has no frames (CAOS, QUANT, COMB on the line); the RAM
+# code's room (~370 B past .eu_keep) went to WAVE's block, part and render and DRUM-W's frame, which branch to them
 HOT_FNS = HOT_FNS + HOT_LO + (     # (devcpu3) with the RAM code before (in reach of the flash's end: seq_anchor, HIVE):
     "step_samples",                     # a step's samples (the sequencer's clock)
     "lofi_slot", "wf_comp",             # an idle part's every block: MATH's slot, WAVE's frame (eng_idx: the segment calls it)
     # (cpufix) FUNC's library (v1.1b12) a block at a time, every voice's every block: its runners (the block one, its
     # calls with a state, the sample loop y's programs take), the calls' own code and helpers, the formula's way in, the
     # 64-bit products' helpers (core.h); was all in the flash (the FM-1: a FUNC part ~0.5 ms a block)
-    "fvm_run", "fvm_func_run", "fvm_func_sblk", "fvm_func_sop", "fvm_func_nloc", "fvm_lib_blk",
-    "fl_inc", "fl_incc", "fl_e2", "fl_pow", "fl_line", "fl_mq", "osc_saw", "blep",
+    # (v1.4b2, the flash audit: FUNC's language off, FVM_FUNC_ON 0: its runners, library and music calls out, 8.3 KB)
+    "fvm_run",
     "mul64", "umul64", "mul64_sh15",
-    "fvm_music", "fvm_music_env", "fvm_music_tone",   # (cpufix: what FUNC calls a sample at a time, every recipe's: the
-    "fvm_op1", "fu_music", "fu_eu", "fvm_eu", "sine_i")   # music calls, the operators, the groove's, the sine)
-# (v1.2b2) DRUM-F's lanes (fvm_music.c fdrum, 646 B) stay in the flash: the RAM code's room past .eu_keep's 2068 B was
-# ~300 B, and fdrum returns at once for a lane between its hits (the most of its calls)
+    "fvm_op1", "fvm_eu", "sine_i",      # the operators, the groove's, the sine
+    "dw_snare",                         # (v1.4b2) DRUM-W's SNARE layer, a sample at a time beside dx_run_fx (770 B)
+    # (v1.4.9, the owner: "the ALIEN radio uses a lot of CPU") the radio's every block, every station's (the lines model:
+    # ~50 of its ~250 lines of the flash a block): its block (the MOD, the note), the pitched voices, the chords, the
+    # sidechain and its curve, the voices' pitch
+    "al_block", "al_pv_run", "al_cv_run", "al_long", "al_kg", "al_pitch")
 # (engopt) fx_rest out (432 B: it runs where the buses have nothing to do, its CPU not wanted) and dly_wow_adv (154 B,
 # two sines a block): their room for the GRAIN delay's constants held in fx_buses (fx.c grk_set, gr_one)
 
@@ -327,9 +331,7 @@ def share_strings(ir, keep=()):
 # slow), never to a multiply: FORM alone filled the FM-1 (its oscillator 51 of them, called ~10 times a sample). In the
 # audio's hottest functions each i32 udiv / urem / sdiv / srem by a constant becomes the multiply (one 32x32->64
 # instruction) by floor((2^32-1)/d) and one correction: exact for every input (the estimate is at most one low)
-DIV_FNS = ("form_render",
-           "fvm_music_env", "fvm_music", "fvm_music_tone", "fdrum", "fl_post", "fl_fm", "fl_run", "fvm_exec",   # (engopt: FUNC's
-                                                         # voices, a sample each: their / 2 / 3 / 4 / 5)
+DIV_FNS = ("fl_post", "fl_fm", "fl_run", "fvm_exec",
            "lofi_float_render", "lofi_byte_render", "voice_block")   # (DRUM-W's pads and bus, voice_half,
                                                          # track_render: their few out, the flash for FORM 4's recipes)   # (not the RAM code's, mix_part_m0 ..: its room)
 
@@ -413,6 +415,7 @@ def hot_sections(ir):
 # (after a change to the sound's code, which moves what follows it in its run)
 LAYOUT = SRC / "tools" / "audio_layout.txt"
 LAYOUT_LD = OUT / "layout.ld"
+LAYOUT_CST = OUT / "layout_cst.ld"      # (v1.3b3) app.ld: the place of the sound's merged constants ('c' rows), see layout_ld
 
 
 def map_inputs(text):
@@ -484,17 +487,18 @@ def layout_record(mapt, syms, reach):
 # (0.9.9-gen1) main-loop code placed after the sound (never in the holes before its pinned runs): the song generator's
 # functions (firmware/src/gen.c), so it can change size without moving the sound and without the UI's room before it.
 # Only UI code ('-' rows): they leave the recorded order and land with the code not in the layout, past the tables
-LATE_SRC = ("gen.c", "favorites.c", "gen_track.c")   # movable main-loop generators
+LATE_SRC = ("gen.c", "favorites.c", "gen_track.c", "gen_mini.c")   # movable main-loop generators
 
 
 def late_fns():
     # REC arming is UI-only; keep its undo checkpoint out of the pinned DSP gaps.
-    names = {"rec_tap", "ly_keyname", "ag", "text_w", "gls_prep",
+    names = {"rec_tap", "ly_keyname", "ag", "text_w",
              # Only the overflowing UI gaps move: keep all audio addresses pinned without wasting large holes.
-             "fm1_irq_on", "large_kind", "draw_confirm", "vx_analog", "toast_clear", "draw_text_box", "as_mix",
+             "fm1_irq_on", "large_kind", "draw_confirm", "toast_clear", "draw_text_box", "as_mix",
              "ed_bk_r32", "set_engine", "step_lanes", "song_copy_section", "palette_from_stored",
-             "proj_steps", "splash_sig", "up_name_ok", "song_idx_touch", "song_end_row", "draw_head", "graph_tracks", "graph_form_lz",
+             "proj_steps", "up_name_ok", "song_idx_touch", "song_end_row", "draw_head", "graph_tracks",
              "scr_rows",
+             "dx_knob", "project_save", "al_cap", "al_word", "ed_menu_save", "al_lv", "al_radio", "al_kb", "al_card", "al_csync", "al_play", "al_let", "al_rec", "al_kind_at",   # (v14h) CURVE's page, its 'D' 'C', ALIEN's two words: past the sound
              "boot_bz"}   # (clickfix) boot/gz unpacker grew 186 B over boot_lz4 (flashfree): past the sound, not before its pins   # (FM V10.8.26) the screen mirror's row check: past the tables
     for f in LATE_SRC:
         names |= set(re.findall(r"^static [^;=()]*?\b(\w+)\((?![^)]*\)\s*;)", (FW / "src" / f).read_text(), flags=re.M))
@@ -508,13 +512,23 @@ def vis_fns():
         re.findall(r"^static [^;=()]*?\b(\w+)\((?![^)]*\)\s*;)", (FW / "src" / "ui_vis.c").read_text(), flags=re.M))
 
 
+# (v1.3b8) tables new since v1.3b3's recorded layout that the compiler puts in .rodata among the sound's recorded ones
+# (EXT's, v1.3b7: eng_input.c, params.c, ui_dx.c): out of .rodata whatever their size (.rodata.n.*, as the UI's 'n'), so
+# the sound's tables ('r') and merged constants ('c') stay at v1.3b3's addresses, which the owner's FM-1 was tested with
+NEW_TABLES = {"ENG_INPUT", "N_AIN_SRC", "N_AIN_PLAY", "INPUT_PRESETS", "SW_FULL", "SW_DESC", "NONE_DESC", "AIN_SWARM",
+              "AIN_THRU", "SW_SINE", "SW_RT", "SW_SLOT", "SW_XM", "sw_prep.SELF_ID", "sw_step.SINW", "sw_ui_cards_bt.LB"}
+
+
 def late_tables():
     """the generator's own constant tables (gen.c, gen_tables.c): out of .rodata like the UI's recorded ones ('n'), so a
     new one never moves the sound's merged constants after .rodata"""
     names = set()
-    for f in ("gen.c", "gen_tables.c", "eng_string.c", "eng_add.c", "ui_engvis.c", "ui_vis.c", "vis_recipe.c"):   # (0.9.9-snd5: the two engines' own
-        # tables and descriptors, the creatures' new ones: out of .rodata too, the sound's tables where they were)
-        if not (FW / "src" / f).exists():            # (JIANT BYTE: retired engines' files gone)
+    for f in ("gen.c", "gen_tables.c", "ui_engvis.c", "ui_vis.c", "vis_recipe.c",
+              "wt_play.c", "wt_store.c", "editor_wt.c"):   # (v1.3b5: the user wavetables' main-loop tables: MULAW's,
+        # copied into RAM at power-on, the slots' names)   # (0.9.9-snd5: STRING's and ADD's own tables and descriptors
+        # were here too, until v1.4.4's cleanup: their files gone with the engines; the creatures' new ones: out of
+        # .rodata too, the sound's tables where they were)
+        if not (FW / "src" / f).exists():
             continue
         txt = (FW / "src" / f).read_text()
         names |= set(re.findall(r"^static const [^=;(]*?\b(\w+)\s*\[", txt, flags=re.M))
@@ -531,10 +545,10 @@ def late_tables():
 # FX 434 us, was 17; a FUNC voice 432 us) with nothing else changed. FELUCCA_REPIN=1 records the order anew from the
 # compiler's: these follow their anchor again, in e649a32a's order (the new ones beside their callers), so the sound
 # sits at its addresses before c1fault, give or take the compiler's own few bytes
-ORDER_AFTER = ("pfx_block", ("fvm_ws", "fvm_ch", "fvm_isal", "fvm_eat", "fvm_word", "fvm_new", "fvm_un",
+ORDER_AFTER = ("pfx_block", ("fvm_ws", "fvm_ch", "fvm_isal", "fvm_eat", "fvm_new", "fvm_un",
                              "fvm_toint", "fvm_cmp", "fvm_tofix", "fvm_bin", "fvm_binop",
-                             "fvm_primary", "fvm_unary", "fvm_level", "fvm_cond", "fvm_expr", "fvm_ident",
-                             "fvm_free_name", "fvm_fail", "fvm_emit", "fvm_leaf", "fvm_mirror", "fvm_gen", "fvm_compile"))
+                             "fvm_primary", "fvm_unary", "fvm_level", "fvm_cond", "fvm_expr",
+                             "fvm_fail", "fvm_emit", "fvm_leaf", "fvm_mirror", "fvm_gen", "fvm_compile"))
 
 
 def order_after(ins):
@@ -550,9 +564,9 @@ def order_after(ins):
     return names[:at] + move + names[at:]
 
 
-def layout_ld(rows, fills=None):
+def layout_ld(rows, fills=None, cst=True):
     """build/layout.ld: the code sections in the recorded order, each run of the sound at its address; fills: {run: [n
-    sections]} put in the hole before it"""
+    sections]} put in the hole before it; cst: the merged constants no lower than their 'c' rows (build/layout_cst.ld)"""
     out, k, late = [], 0, late_fns()
     for off, flag, name in rows:
         if flag == "@":
@@ -563,6 +577,24 @@ def layout_ld(rows, fills=None):
         if flag in "@a" or (flag == "-" and name not in late):
             out.append(f"*(.text.{name})")
     LAYOUT_LD.write_text("\n".join(out) + "\n")
+    # (v1.3b3) the merged constants (.rodata.cst*, the sound's 'c' rows) start no lower than where they were recorded:
+    # main-loop code leaving the slot (the second code segment) can shrink .rodata before them (a switch's lookup table
+    # gone with its function), which would move them down; the bytes left become a hole. .rodata grown past it: the
+    # layout check fails as before (FELUCCA_REPIN)
+    cst = [off for off, flag, _ in rows if flag == "c" and cst]
+    LAYOUT_CST.write_text(f". = MAX(., {min(cst):#x});\n" if cst else "\n")   # (as layout.ld's: from .text's start)
+
+
+def layout_rerecord(rows, probe):
+    """(FELUCCA_REPIN) the sound's tables ('r') and merged constants ('c') recorded anew where a probe link puts them once
+    the UI's tables ('n') have left .rodata; probe(): that link's objdump -t. (V10.14) the 'r' rows too: the compiler's
+    order may put a UI table before one of them (HALO_X / HALO_Y before FM1_KEYMAP), which then moved. (v1.3b8) Without
+    the 'c' rows' guard (layout_ld cst=False): those rows come from the first probe, the UI's tables still in .rodata,
+    ~33 KB higher; the guard kept the constants there and the final link with them, a hole before them (v1.3b7 put its
+    'c' rows right by hand)"""
+    layout_ld(rows, cst=False)
+    symt = sym_table(probe())    # (p1) the UI's tables not yet in the holes: in the larger region
+    layout_write([f"{(symt[n] - APP_XIP) if f in 'cr' and n in symt else o:06x} {f} {n}" for o, f, n in rows])
 
 
 def layout_fills(rows, symt, ins, aligns, reach=()):
@@ -629,8 +661,8 @@ def layout_check(rows, mapt, symt):
 def build_app():
     flags = [*CFLAGS, "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC", "FELUCCA_CONSOLE_VERBOSE",
-                 "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_FM4",
-                 "FELUCCA_CDC_DEFAULT", "FELUCCA_BT", "FELUCCA_VIS"):
+                 "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_SLICE", "FELUCCA_FM4",
+                 "FELUCCA_CDC_DEFAULT", "FELUCCA_BT", "FELUCCA_VIS", "FELUCCA_SEG2"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
@@ -666,6 +698,21 @@ def build_app():
             # nothing across sections), so they come out as they were, only in RAM (app.ld)
             tc("cc", *cf, "-S", "-emit-llvm", "-c", OUT / "felucca_size.ll", "-o", OUT / "felucca_opt.ll")
             ir, n = hot_sections((OUT / "felucca_opt.ll").read_text())
+            mv = os.environ.get("FELUCCA_C2_MOVE")   # (v1.4b2, the flash audit) cold functions given to the second
+            if mv:                                   # segment (tools/c2_movers.txt: all their callers there), up to
+                cap, tot, names = int(os.environ.get("FELUCCA_C2_MAX", "1000000")), 0, []   # FELUCCA_C2_MAX bytes
+                for ln in Path(mv).read_text().split("\n"):
+                    if ln.strip() and not ln.startswith("#"):
+                        nm, sz = ln.split()
+                        if tot + int(sz) <= cap:
+                            names.append(nm)
+                            tot += int(sz)
+                k = 0
+                if names:
+                    ir, k = re.subn(r"^(define [^\n]*?@(" + "|".join(names) + r")\([^\n]*?\))((?: unnamed_addr| local_unnamed_addr)?(?: #\d+)?)\s*\{$",
+                                    lambda m: m.group(0) if " section " in m.group(0) else f'{m.group(1)}{m.group(3)} section ".c2.text" {{',
+                                    ir, flags=re.M)
+                print(f"c2 move: {k} of {len(names)} functions ({tot} B) to the second segment", flush=True)
             if n != len(HOT_FNS):
                 raise SystemExit(f"hot RAM code: {n} of the {len(HOT_FNS)} functions found in the IR ({HOT_FNS})")
             hot_ir = ir
@@ -713,7 +760,7 @@ def build_app():
                              re.fullmatch(r"\[\d+ x i8\]", ty[1]) and ir_bytes(ty[1]) >= 24)
                 ui_string |= m[2] == "LOGO_BITE" and m[2] not in reach
                 ui_string |= m[2].startswith("AF_") and m[2].endswith(("_PACK", "_HC", "_KI", "_KP")) and m[2] not in reach
-                if not ui_string and (m.group(2) not in late or (ty and ir_bytes(ty[1]) in (4, 8, 16, 32))):   # (snd5: a struct's too)
+                if not ui_string and m.group(2) not in NEW_TABLES and (m.group(2) not in late or (ty and ir_bytes(ty[1]) in (4, 8, 16, 32))):   # (snd5: a struct's too)
                     return m.group(0)
             aligns[m.group(2)] = int(m.group(4))
             return f'{m.group(1)}, section ".rodata.n.{m.group(2)}"{m.group(3)}'
@@ -728,6 +775,7 @@ def build_app():
         return aligns
     if not hot:
         LAYOUT_LD.write_text("*(.text*)\n")            # (FELUCCA_SIZE=0 / FELUCCA_HOTRAM=0: the compiler's order)
+        LAYOUT_CST.write_text("\n")
         link()
     else:
         reach = size_fns.isr_reach((OUT / "felucca_size.ll").read_text(), True)
@@ -744,16 +792,14 @@ def build_app():
                 keep = [name for name in keep if name not in clocks]
                 at = keep.index("seq_step") if "seq_step" in keep else 0
                 keep[at:at] = clocks
-            if keep and "fdrum" not in keep and "fl_run_fm" in keep:
-                # (v1.2b2) DRUM-F's lanes (fvm_music.c fdrum: flash code, called from the RAM code's fvm_music and
-                # calling its umul64 sine_i fvm_hash) in reach of the RAM code: beside fl_run_fm, not after the tables
-                keep.insert(keep.index("fl_run_fm") + 1, "fdrum")
             compile_hot([])
             if not keep:
                 LAYOUT_LD.write_text("*(.text*)\n")   # (cpu3) a clean build/: the first probe link in the compiler's order
+                LAYOUT_CST.write_text("\n")
                 keep = order_after(map_inputs(link(probe=True)[0]))
                 keep = [n for n in keep if n not in vis_fns()]   # (VIS lite: past the sound, as laid out)
             LAYOUT_LD.write_text("".join(f"*(.text.{n})\n" for n in keep) + "*(.text*)\n")
+            LAYOUT_CST.write_text("\n")                 # (the constants recorded anew below)
             # This preliminary link has not packed UI tables into the audio
             # layout's holes yet. Use the same enlarged probe as below; the
             # final link and package budgets still enforce the real app slot.
@@ -761,11 +807,7 @@ def build_app():
             layout_record(mapt, syms, reach)
             rows = layout_read()          # (the merged constants' place once the UI's tables have left .rodata)
             compile_hot(rows)
-            layout_ld(rows)
-            symt = sym_table(link(probe=True)[1])   # (p1) the UI's tables not yet in the holes: in the larger region
-            # (V10.14) the sound's tables ('r') too, as they sit once the UI's have left .rodata: the compiler's order
-            # may put a UI table ('n') before one of them (V10.14: HALO_X / HALO_Y before FM1_KEYMAP), which then moved
-            layout_write([f"{(symt[n] - APP_XIP) if f in 'cr' and n in symt else o:06x} {f} {n}" for o, f, n in rows])
+            layout_rerecord(rows, lambda: link(probe=True)[1])
         rows = layout_read()
         aligns = compile_hot(rows)
         layout_room(rows, objs)
@@ -787,9 +829,10 @@ def build_app():
                              "after a change to the sound itself): " + "; ".join(moved[:6]) + (" ..." if len(moved) > 6 else ""))
         if new:
             print(f"  note  sound functions not in the layout (placed after the tables; FELUCCA_REPIN=1): {sorted(new)[:6]}")
-    for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin", "hottext.bin", "bt.bin"):
+    for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin", "hottext.bin", "bt.bin", "c2.bin"):
         (OUT / sect).unlink(missing_ok=True)
     *_, syms, dis, rt = tc_all(("common/bin/objcopy", "-O", "binary", "-j", ".bt", elf, OUT / "bt.bin"),
+                               ("common/bin/objcopy", "-O", "binary", "-j", ".c2", elf, OUT / "c2.bin"),
                                ("common/bin/objcopy", "-O", "binary", "-j", ".text", elf, OUT / "text.bin"),
                                ("common/bin/objcopy", "-O", "binary", "-j", ".data", elf, OUT / "data.bin"),
                                ("common/bin/objcopy", "-O", "binary", "-j", ".ram_text", elf, OUT / "ramtext.bin"),
@@ -829,6 +872,7 @@ def build_app():
     print(f"boot: RAM code and data {raw_total} B packed to {len(stream)} B (boot_bz, unpacked by fm1_cstart)")
     img += b"\xff" * (-len(img) % 4)
     bt_segment(img, symv)
+    c2_segment(img, symv)
     (OUT / "felucca.bin").write_bytes(img)
     return bytes(img), syms, dis, rt
 
@@ -888,6 +932,155 @@ def bt_segment(img, symv):
     (OUT / "bt.bin").write_bytes(seg)
     print(f"bt: segment {len(seg)} B at {BT_BASE:#x} ({-(-len(seg) // 4096)} of {(BT_END - BT_BASE) // 4096} sectors), "
           f"crc {crc:08x} -> build/bt.bin")
+
+
+# (v1.3b3) the second code segment (src/seg2.c, app.ld C2SEG): what the update loader writes at 0xC8000 (the rest of
+# [0xC8000, 0xD2000) erased by it; v1.4b3: 40 KiB, was 0xD0000); 0xD2000 and up are never written (user wavetables)
+C2_BASE, C2_END, C2_HEAD, C2_MAGIC, C2_WANT = 0xC8000, 0xD2000, 32, 0x3243424A, 0x544E5743
+
+
+def c2_segment(img, symv):
+    """build/c2.bin = the header (magic, payload length, CRC-32) + the payload as linked; the same length and CRC-32
+    patched into the app's c2_want (src/seg2.c). No segment (FELUCCA_SEG2=0, or nothing in it): no c2.bin"""
+    import zlib
+    path = OUT / "c2.bin"
+    seg = bytearray(path.read_bytes()) if path.exists() else bytearray()
+    if not seg:                                 # (FELUCCA_SEG2=0: no .c2 section)
+        path.unlink(missing_ok=True)
+        return
+    if len(seg) <= C2_HEAD or struct.unpack_from("<I", seg)[0] != C2_MAGIC:
+        raise SystemExit("c2: the segment's header (seg2.c c2_head) is not first in it, or nothing follows it "
+                         "(FELUCCA_SEG2=0 for a build without the segment)")
+    if symv("_c2_start") != fm1pkg_make.FM1_XIP(C2_BASE) or len(seg) > C2_END - C2_BASE:
+        raise SystemExit(f"c2: the segment at {symv('_c2_start'):#x}, {len(seg)} B: not at flash {C2_BASE:#x} or too big")
+    payload = bytes(seg[C2_HEAD:])
+    crc = zlib.crc32(payload) & 0xFFFFFFFF
+    struct.pack_into("<II", seg, 4, len(payload), crc)
+    at = symv("c2_want") - APP_XIP
+    if struct.unpack_from("<I", img, at)[0] != C2_WANT:
+        raise SystemExit("c2_want: no CWNT marker in the image")
+    struct.pack_into("<II", img, at + 4, len(payload), crc)
+    fm1pkg_make.c2_check(bytes(seg))
+    path.write_bytes(seg)
+    print(f"c2: segment {len(seg)} B at {C2_BASE:#x} ({-(-len(seg) // 4096)} of {(C2_END - C2_BASE) // 4096} sectors, "
+          f"{C2_END - C2_BASE - len(seg)} B free), crc {crc:08x} -> build/c2.bin")
+
+
+# (v1.3b3) the app's functions that call into the second code segment (core.h C2_FN), each checked by hand: it runs
+# the segment's code only once bt_hw_seg() said both segments are this build's (bt_hw.c). A new caller fails the build
+# until it is checked and listed here. Code in the Bluetooth segment's app part (.btapp) may call it freely: all of it
+# runs only behind bt_hw_seg() already
+C2_GATES = {
+    "ed_handle": "editor.c: INFO and the backup in the slot, every other command (ed_command) after bt_hw_seg()",
+    "ed_service": "editor.c: the pushes (ed_sync) after bt_hw_seg()",
+    "trackgen_make": "gen_track.c: TRACK GEN (trackgen_run) after bt_hw_seg(), else seg_missing()",
+    "dice_seq": "gen.c: SEQ DICE's GEN parts (gplan ...) after bt_hw_seg(), else SEG_MISS",
+    "wt_power_on": "project.c: (v1.3b5) the user wavetables' directory (wt_boot) after bt_hw_seg(), else none play",
+    "sw_ui_knob": "ui_dx.c: EDIT > SWARM's knobs (sw_ui_knob_bt, v1.3b7) after bt_hw_seg()",
+    "sw_ui_cards": "ui_dx.c: EDIT > SWARM's cards (sw_ui_cards_bt, v1.3b7) after bt_hw_seg()",
+    "vx_draw": "ui_engvis.c: EXT's meters and SWARM's devices (vx_input, v1.3b7) after bt_hw_seg(), else none drawn",
+    "al_poll": "eng_alien.c: (v1.4b2) a song's derived tables (alien_comp.c al_rx_prep) after bt_hw_seg()",
+    "al_rx_build": "eng_alien.c: (v1.4.9) the next receiver's tables (alien_comp.c al_rx_prep) after bt_hw_seg()",
+    "al_radio": "eng_alien.c: (v1.4b3) a station's song (alien_comp.c al_gen) after bt_hw_seg(), else a silent one",
+    "al_csync": "eng_alien.c: (v14h) the CAP EDIT knobs into a capture (al_p2g) after bt_hw_seg(), else not kept",
+    "se_do": "ui_tools.c: SEQ EDIT's action (seq_sel, se_words): its callers tools_key and se_knob ask bt_hw_seg() first",
+    "se_undo": "ui_tools.c: (v1.4.2) SEQ EDIT's F#5 UNDO (se_words): its caller layer_key asks bt_hw_seg() first",
+    "se_knob": "ui_layer.c: SEQ EDIT's knobs (seq_sel, se_live) after bt_hw_seg(), else seg_missing()",
+    "layer_cards": "ui_layer.c: SEQ EDIT's cards (seq_sel, se_live, se_amt) only once bt_hw_seg(), else the page's",
+    "draw_layer": "ui_layer.c: SEQ EDIT's roll marks (seq_sel) only once bt_hw_seg(), else none",
+    "proj_hive_in": "project.c: (v1.4.4) an old project's HIVE parts (eng_hive.c hv_convert) after bt_hw_seg(), else as they are",
+    "up_load": "upreset.c: (v1.4.4) an old HIVE sound (eng_hive.c hv_convert) after bt_hw_seg(), else as it is",
+    "mg_go": "gen_mini.c: (v1.4.8) HOME's idea (mg_make) after bt_hw_seg(), else seg_missing()",
+}
+
+
+def c2_check(syms, dis):
+    """the second code segment's rules: nothing an interrupt, core 1 or RAM code can reach is in it (from the
+    unoptimised IR, a superset that follows function pointers in tables, and from the disassembly), and every call
+    or address taken into it from the app slot is in a function of C2_GATES. (errors, notes)"""
+    errors, notes = [], []
+    sect = {}
+    for ln in syms.splitlines():
+        p = ln.split()
+        if len(p) >= 5 and " F " in ln:
+            sect[p[-1]] = p[-3]
+    c2 = {n for n, s in sect.items() if s == ".c2"}
+    if not c2:
+        return errors, notes
+    ir_path = OUT / "felucca_size.ll"
+    if ir_path.exists():
+        ir = ir_path.read_text()
+        roots = set(size_fns.ISR_ROOTS) | {"mc_job"} | {m for m in re.findall(r"^define [^\n]*?@\"?([\w.]+)\"?\(", ir, re.M)
+                                                       if m.endswith(("_irq", "_isr"))}
+        hit = sorted(size_fns.isr_reach(ir, roots=roots) & c2)
+        if hit:
+            errors.append(f"c2: an interrupt or core 1 reaches code in the second segment (IR): {hit[:8]}")
+    # every reference a function makes: annotated calls, jumps and addresses (`<name : addr>`, which objdump puts on
+    # the next line after a conditional block's brace), and calls / jumps it does not annotate (their target from the
+    # instruction's end, as audio_map)
+    starts = sorted((int(ln.split()[0], 16), int(ln.split()[-2], 16), ln.split()[-1]) for ln in syms.splitlines()
+                    if " F " in ln and len(ln.split()) >= 5)
+    import bisect
+    at = [a for a, _, _ in starts]
+
+    def owner(addr):
+        i = bisect.bisect_right(at, addr) - 1
+        return starts[i][2] if i >= 0 and addr < starts[i][0] + max(starts[i][1], 1) else None
+    graph, cur = {}, None
+    for ln in dis.splitlines():
+        m = re.match(r"^([A-Za-z_$][\w.$]*):$", ln.strip())
+        if m:
+            cur = m.group(1)
+            graph.setdefault(cur, set())
+            continue
+        if cur is None:
+            continue
+        for c in re.finditer(r"<([\w.]+)\s*:\s*([0-9a-f]+)\s*>", ln):
+            graph[cur].add(c.group(1).split("+")[0])
+        m = re.match(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s+.*\b(?:call|goto)\s+(-?\d+)\b", ln)
+        if m:
+            o = owner(int(m.group(1), 16) + len(m.group(2).split()) + int(m.group(3)))
+            if o and o != cur:
+                graph[cur].add(o)
+    # a segment function's address stored as data (a table the app calls through: no gate can be checked there)
+    c2_addr = {a: n for a, _, n in starts if n in c2}
+    for blob in ("text.bin", "data.bin", "bt.bin"):
+        b = (OUT / blob).read_bytes() if (OUT / blob).exists() else b""
+        for o in range(0, len(b) - 3, 2):
+            w = int.from_bytes(b[o:o + 4], "little")
+            if w in c2_addr:
+                errors.append(f"c2: {c2_addr[w]}'s address is stored in {blob} (a table the app calls through: the "
+                              "segment's code is called directly, behind bt_hw_seg())")
+    roots = [f for f in graph if f in size_fns.ISR_ROOTS or f == "mc_job" or f.endswith(("_irq", "_isr"))
+             or f.startswith("isr_") or sect.get(f) in (".ram_text", ".c1_text", ".hot_text")]
+    seen, todo = set(), list(roots)
+    while todo:
+        f = todo.pop()
+        if f not in seen:
+            seen.add(f)
+            todo.extend(graph.get(f, ()))
+    hit = sorted(seen & c2)
+    if hit:
+        errors.append(f"c2: an interrupt, core 1 or RAM code reaches code in the second segment: {hit[:8]}")
+    gates, bad = set(), []
+    for f, callees in graph.items():
+        into = callees & c2
+        if not into or sect.get(f) in (".c2", ".bt"):   # (.bt: only the app's .btapp code can name the segment's
+            continue                                     # static functions; bt_seg.o is a unit of its own)
+        if f in C2_GATES:
+            gates.add(f)
+        else:
+            bad.append(f"{f} -> {sorted(into)[0]}")
+    if bad:
+        errors.append("c2: calls into the second segment from functions not checked for bt_hw_seg() (tools/build.py "
+                      "C2_GATES): " + "; ".join(sorted(bad)[:8]))
+    stale = sorted(set(C2_GATES) - gates)
+    if stale:
+        notes.append(f"c2: C2_GATES entries that no longer call into the segment: {stale}")
+    size = sum(int(ln.split()[-2], 16) for ln in syms.splitlines() if " F " in ln and ln.split()[-3] == ".c2")
+    notes.append(f"c2: {len(c2)} functions ({size} B) in the second segment, none reached by an interrupt, core 1 or "
+                 f"RAM code ({len(seen)} functions reached); {len(gates)} gates into it from the slot")
+    return errors, notes
 
 
 # (0.9.9-stab) felucca-bsp docs/CPU.md: on the AC79 a 32 x 32 -> 64-bit multiply inlined beside loads (most of all 16-bit
@@ -993,6 +1186,22 @@ def audio_map(syms, dis):
     AUDIO_MAP.write_text("\n".join(out) + "\n")
 
 
+# (v1.4.2) the RAM arrays of narrow elements cast to structures with 32-bit fields: gfx.c dc_hash (ui.c anim_st),
+# voice.c comb_buf (eng_alien.c al_gen_t, eng_wave.c frames), eng_drum.c drum_kit (eng_hive.c hv_st_t), project.c
+# proj_scratch (gq_work_t), params.c fx_gt (fx.c reads both as one word). Each must be 4-aligned in the device's link (check)
+PUNNED = ("dc_hash", "comb_buf", "drum_kit", "proj_scratch", "fx_gt")
+# (v1.4.2) RAM arrays of 8- or 16-bit elements (or structs of them) in .bss/.data/.lowbuf/.eu_keep that sit 2 mod 4:
+# reviewed, nothing casts them to a wider type (their elements, or memcpy). A local static named name.N in the link: its
+# name. wt_x.8: the compiler splits wt_x (wt_store.c) into one global per field (wt_x.0 ..), and wt_x.8, the one at 2 mod
+# 4, is only read and written as a byte (b[..]); the entry names that field alone, so another wt_x field misaligned stops
+# the build. .eu_keep (app.ld, RAMTEXT's room): clay_km (clay.c, int16_t[NTRK]: MOD's knob, read as its elements and
+# through the int16_t edit pointer), clay_nn (eng_form.c, uint8_t[NTRK]), eu_bk (ui_euclid.c, eu_bk_t: an int16_t and
+# step_t's bytes, memcpy only)
+NARROW_OK = {"apply_preset.m", "bpc", "dnz_v", "dx_pcur", "dx_snd", "form_scope", "kx_amt", "kx_ph", "ly_card",
+             "mac_id", "math_fade", "math_seen", "pst_cur", "snd_at", "uh_cfg", "vd_cap", "wt_x.8",
+             "clay_km", "clay_nn", "eu_bk"}
+
+
 def check(img, syms, dis, rt):
     errors, notes = [], []
     mul64 = mul64_near_loads(dis)       # (0.9.9-stab) the CPU fault of felucca-bsp docs/CPU.md: a note, the code may be fine
@@ -1008,6 +1217,50 @@ def check(img, syms, dis, rt):
         errors.append(f"soft-double routines linked (a double crept in): {dbl}")
     else:
         notes.append("no soft-double routine linked")
+    # (v1.4.2) arrays of 16-bit or 8-bit elements the code reads as 32-bit structures (type-punned): the linker gives them
+    # their element's alignment only, and the FM-1 faults on a misaligned word (MA-01: v1.4's dc_hash at 2 mod 4, anim_st
+    # read every frame); the hosts (x86) never fault, so only the device's link can be checked
+    bad = []
+    for name in PUNNED:
+        m = re.search(r"^([0-9a-f]{8}) .*\s" + re.escape(name) + r"$", syms, re.M)
+        if not m:
+            bad.append(f"{name} (not found)")
+        elif int(m.group(1), 16) % 4:
+            bad.append(f"{name} at {m.group(1)}")
+    if bad:
+        errors.append("type-punned RAM arrays not 4-aligned (a misaligned word faults on the FM-1): " + ", ".join(bad))
+    else:
+        notes.append("type-punned RAM arrays 4-aligned: " + " ".join(PUNNED))
+    # .. and every RAM object whose size is a multiple of 4 must be 4-aligned, every pool object of 2 bytes or more too
+    # (its source says aligned(4)), every .eu_keep object of 4 bytes or more (RAMTEXT's room, app.ld: nothing in the
+    # sources aligns them, the linker packs them by their elements), but those of 8- or 16-bit elements that nothing
+    # reads as wider (NARROW_OK: each reviewed, read and written only as its elements or by memcpy; an entry with a
+    # field's number, name.N, that field alone): a new one misaligned stops the build until it is aligned or reviewed
+    # into the list
+    odd = []
+    for m in re.finditer(r"^([0-9a-f]{8}) .{7} (\.pool\S*|\.bss\S*|\.data\S*|\.noinit|\.lowbuf|\.eu_keep)\s+([0-9a-f]{8}) (\S+)$",
+                         syms, re.M):
+        a, sz, name, sec = int(m.group(1), 16), int(m.group(3), 16), m.group(4), m.group(2)
+        pool = sec.startswith(".pool")                    # every pool object is aligned(4) in its source (v1.4.2)
+        big = sz >= 2 if pool else sz >= 4 if sec == ".eu_keep" else sz >= 4 and sz % 4 == 0
+        if a % 4 and big and name not in NARROW_OK and re.sub(r"\.\d+$", "", name) not in NARROW_OK:
+            odd.append(f"{name} ({sec} {m.group(1)}, {sz} B)")
+    if odd:
+        errors.append("RAM objects of a multiple of 4 bytes not 4-aligned and not reviewed (tools/build.py NARROW_OK): "
+                      + ", ".join(odd[:12]) + (" ..." if len(odd) > 12 else ""))
+    else:
+        notes.append("RAM objects of a multiple of 4 bytes, pool and .eu_keep objects: 4-aligned, or narrow and reviewed "
+                     "(NARROW_OK)")
+    # (v1.4.2) .. and the code itself: every 16- and 32-bit access whose base may hold a constant address (a symbol + an
+    # offset or a known index, tools/misalign_scan.py) on its width's alignment (the audit's scan: v1.4's dc_hash showed
+    # as 73 such accesses)
+    import misalign_scan
+    mis = misalign_scan.scan(dis, syms)
+    if mis:
+        errors.append(f"misaligned word accesses with a constant base (tools/misalign_scan.py): {len(mis)}: "
+                      + "; ".join(mis[:6]) + (" ..." if len(mis) > 6 else ""))
+    else:
+        notes.append("misaligned word accesses with a constant base (tools/misalign_scan.py): 0")
     m = re.search(r"^([0-9a-f]+) .*\s_start$", syms, re.M)
     if not m or int(m.group(1), 16) != APP_XIP:
         errors.append(f"_start is not at {APP_XIP:#x}")
@@ -1173,9 +1426,25 @@ def main():
         ota = ldr.result()
     img, syms, dis, rt = build_app()
     errors, notes = check(img, syms, dis, rt)
+    c2_err, c2_notes = c2_check(syms, dis)
+    errors += c2_err
+    notes += c2_notes
     audio_map(syms, dis)
     hal_err = mmio_check()
     errors += hal_err
+    # (flash audit) the per-subsystem budgets and the reserves (tools/flash_budget.json): printed, enforced with
+    # FELUCCA_BUDGET=enforce (CI)
+    import flash_budget
+
+    def symv(name):
+        mm = re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M)
+        return int(mm.group(1), 16) if mm else 0
+    c2_len = (OUT / "c2.bin").stat().st_size if (OUT / "c2.bin").exists() else 0
+    b_err, b_notes = flash_budget.report(syms, len(img), APP_SLOT, c2_len, (OUT / "bt.bin").stat().st_size,
+                                         POOL_END - max(symv("_pool_end"), symv("_c1_stack_hi")),
+                                         98304 - (symv("_bss_end") - 0x01C08000), toolchain())
+    errors += b_err
+    notes += b_notes
     if not hal_err:
         notes.append("register access: hal/ only (src/, loader/ clean)")
     for n in notes:
@@ -1184,7 +1453,8 @@ def main():
         print("  FAIL ", e)
     if errors:
         raise SystemExit("build: checks failed")
-    pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY), ota, PRODUCT, (OUT / "bt.bin").read_bytes())
+    c2 = (OUT / "c2.bin").read_bytes() if (OUT / "c2.bin").exists() else None
+    pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY), ota, PRODUCT, (OUT / "bt.bin").read_bytes(), c2)
     (OUT / name).write_bytes(pkg)
     print(f"app      {OUT / 'felucca.bin'}  {len(img)} B")
     print(f"loader   {LDR / 'ota.bin'}  {len(ota)} B")

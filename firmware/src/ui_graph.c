@@ -28,7 +28,6 @@ static int32_t graph_ht = 100;
 #include "ui_organic.c"                              /* JIANT FM's organic line art (drawn by code) */
 static uint16_t heat_col(int32_t v);
 static uint16_t note_col(uint32_t n);                /* (V10.6i) ui_lzpage.c: a note's own colour */
-#include "ui_scene.c"                                /* (V10.25) SCL > SCENE: the multitimbral page */
 #include "ui_euclid.c"                               /* (V10.6) SEQ > EUCLID / MODES: the generator, its graph */
 static int32_t accel(uint32_t role, int32_t s, int32_t range);   /* (ui_input.c) */
 static uint16_t heat_col(int32_t v);
@@ -53,12 +52,6 @@ static uint16_t card_heat(int32_t ratio, int bip)
         r = (r > 500 ? r - 500 : 500 - r) * 2;
     return heat_col(r * 256 / 1000);
 }
-/* knob c's colour on a lens card, a layer's KNOBS, EDIT's chips: JIANT its value's heat; another palette the knob's own
- * (UI_KNOBS) */
-static uint16_t knob_col(uint32_t c, int32_t ratio, int bip)
-{
-    return heat_on(ratio) ? card_heat(ratio, bip) : T_K(c);
-}
 /* JIANT (thermal): a curve's colour at canvas row y, hot at the top (y0) and cold at the bottom (y1); else c */
 static uint16_t heat_y(int32_t y, int32_t y0, int32_t y1, uint16_t c)
 {
@@ -74,7 +67,9 @@ static uint16_t heat_y(int32_t y, int32_t y0, int32_t y1, uint16_t c)
 /* (BYTE, the owner's LAYERS) the envelope as the last ten notes' stacked back in perspective (each as loud as its
  * velocity, the older fainter, blue), the front one the shape now in the track's colour, A D S R its tags, the level
  * now a yellow node on it */
-static uint8_t adsr_h[10], adsr_ps[NVOICE], adsr_tr = 0xFF;
+static uint8_t adsr_h[10] __attribute__((aligned(4)));   /* (v1.5.0: out of the merged small globals, so the
+                                                         * 12 B arrays merged after them sit 4-aligned; the build checks it) */
+static uint8_t adsr_ps[NVOICE], adsr_tr = 0xFF;
 static void graph_adsr(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
@@ -195,59 +190,6 @@ static uint32_t vx_on_mask(const track_t *t)            /* (V10.49) the part's v
         if (t->v[i].active)
             m = (m ^ (1u << i) ^ (uint32_t)(clamp(t->v[i].env_out, 0, 32767) >> 12) << (i * 3u % 24u) ^ t->v[i].note << 8) * 16777619u;
     return m;
-}
-static __attribute__((unused)) void graph_dximg(const track_t *t)   /* (STEREO: in no chain, ui.c BYTE_DX_OLD) */
-{
-    const char *const *AB = DRUM_AB + 1;               /* (eumel, flash: eng_drum.c's) */
-    int32_t img = clamp(t->p[P_DXIMG], 0, 127), k = img ? dx_img_k(t) : 0, cx = PANEL_X0 + PANEL_W / 2;
-    uint32_t l;
-    if (trk_eng(t) != ENGI_DRUM) {                       /* (V10.52) a synth: the stereo field, L .. R; each voice sounding a
-                                                          * blob at its place (IMAGE: voice.c), its size its level now, its
-                                                          * note over it; the silent ones a tick where they would sit; the
-                                                          * span IMAGE opens as a bar under the field (POLY only) */
-        static const int8_t VP[8] = {-64, 64, -32, 32, -48, 48, -16, 16};
-        int poly = (t->p[P_VOICE] & 3) == V_POLY;      /* (DRONE: as POLY) */
-        int32_t half = PANEL_W / 2 - 16, fy = 62, sp;
-        char b[8];
-        img = poly ? 127 - clamp(t->p[P_SIMG], 0, 127) : 0;   /* (P_SIMG: stored inverted) */
-        sp = img * half / 127;
-        cv_text(PANEL_X0, 4 - AF_S_CAP_Y, &AF_S, "L", T_TEXT);
-        cv_text_r(PANEL_X0 + PANEL_W, 4 - AF_S_CAP_Y, &AF_S, "R", T_TEXT, T_SURF);
-        cv_rect(PANEL_X0 + 6, fy, PANEL_W - 12, 1, T_LINE);   /* the field */
-        cv_rect(cx, fy - 22, 1, 44, T_RAISE);                  /* the middle */
-        if (sp)
-            cv_rect(cx - sp, fy + 26, 2 * sp + 1, 3, heat_col(60u + (uint32_t)img));   /* the span */
-        for (l = 0; l < 8u && l < NVOICE; l++) {
-            const voice_t *v = &t->v[l];
-            int32_t x = cx + VP[l] * sp / 64;
-            if (!v->active) {
-                cv_rect(x, fy + 3, 1, 4, T_RAISE);
-                continue;
-            }
-            {
-                int32_t a = clamp(v->env_out, 0, 32767), r = 3 + a * 9 / 32767;
-                uint16_t c = heat_col(110u + (uint32_t)(a >> 8));
-                cv_rrect(x - r, fy - r, 2 * r + 1, 2 * r + 1, r, c, T_SURF);
-                note_name(b, v->note);
-                if (sp)                                  /* (in the middle, IMAGE 0: the notes in a row over it) */
-                    cv_text_in(x - 14, fy - r - 12, 28, &AF_S, b, T_TEXT, T_SURF);
-                else
-                    cv_text_in(PANEL_X0 + 6 + (int32_t)l * 26, 22, 26, &AF_S, b, T_TEXT, T_SURF);
-            }
-        }
-        cv_text(PANEL_X0, 100 - AF_S_CAP_Y, &AF_S, poly ? (img ? "IMAGE: VOICES SPREAD" : "IMAGE 0: ALL CENTRED") : "POLY ONLY",
-                T_TEXT);
-        return;
-    }
-    cv_rect(cx, 0, 1, 96, T_RAISE);
-    for (l = 0; l < DV_NLANE; l++) {
-        int32_t p = img ? dx_img_pan(l, img) * k >> 8 : 0, y = (int32_t)l * 12;
-        int32_t x = cx + p * (PANEL_W / 2 - 14) / 64;
-        uint16_t c = k < 256 && img ? T_MID : heat_col(60u + l * 22u);   /* (narrowed by DRV DIST FILTER: grey) */
-        cv_rect(p < 0 ? x : cx, y + 6, p < 0 ? cx - x : x - cx, 1, c);
-        cv_rrect(x - 13, y, 26, 12, 2, c, T_SURF);
-        cv_text_in(x - 13, y + CAP_IN(S, 12), 26, &AF_S, AB[l], T_INK, c);
-    }
 }
 
 
@@ -434,7 +376,7 @@ static void pat_range(const track_t *t, int32_t *plo, int32_t *phi)   /* the pat
 static void bar_cell(const track_t *t, uint32_t b, int32_t x, int32_t y, int32_t w, int32_t h, int32_t lo, int32_t hi,
                      uint16_t c)
 {
-    uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), i, l, dr = drum_track(t);
+    uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), i, l, dr = kit_grid(t);
     int sel = b == ui.bank;
     int32_t sw = w - 4, top = y + (h > 20 ? 14 : 3), nh = h - (h > 20 ? 17 : 5);
     uint16_t bg = T_RAISE, nc;
@@ -616,8 +558,8 @@ static void graph_roll(const track_t *t, uint16_t c)
         if (in)
             cv_rect(PR_RX, y, PR_CX(ncol) - PR_RX, PR_RH, T_LANE);
     }
-    for (i = 0; i < 16u; i++)                         /* step lines, the beats brighter */
-        cv_rect(PR_CX(i), PR_Y0, 1, ybot - PR_Y0, i % 4u ? T_GRID : T_LINE);
+    for (i = 4; i < 16u; i += 4)                      /* (v1.4.3, synthesis: the beats' hairlines alone) */
+        cv_rect(PR_CX(i), PR_Y0, 1, ybot - PR_Y0, T_LINE);
     if (ncol < 16u)                                   /* past LEN: dark */
         cv_rect(PR_CX(ncol), PR_Y0, PR_RX + PR_RW - PR_CX(ncol), ybot - PR_Y0, T_BG);
     pr_keys(t, held);                                 /* (0.9.9-seq2b) the keys at the left (was: a key held, its row
@@ -710,7 +652,7 @@ static void graph_grid(const track_t *t, uint16_t c)
             cv_rect(6, y, 228, lp - 1, T_RAISE);        /* (6 .. 234, as a list row; the hits 40 .. 230) */
         }
         GFX_HOOK_ALIGN(0, y + hy, 0, y + hy + 10, AL_V, "drum lane label on its hits' line");
-        cv_text_on(10, y + hy - 3, &AF_S, drum_lane_abbr(t, l), sel ? T_ACCENT : T_TEXT, row);   /* ink as the hits' rows */
+        cv_text_on(10, y + hy - 3, &AF_S, drum_lane_abbr(t, l), sel ? T_ACCENT : T_MID, row);   /* ink as the hits' rows */
         for (i = 0; i < 16u && base + i < len; i++) {
             const step_t *st = &seq_steps(t)[base + i];
             uint32_t b = 1u << l;
@@ -719,10 +661,10 @@ static void graph_grid(const track_t *t, uint16_t c)
                 pr_split(x, y + hy, 10, 10, lz_note(st, step_accents_of(TSEL,st) & b, -1), step_ratchet(st));
             else if (step_lanes_of(TSEL,st) & b)
                 cv_rect(x, y + hy, 10, 10, lz_note(st, step_accents_of(TSEL,st) & b, -1));
-            else
-                cv_rect(x + 4, y + hy + 4, 2, 2, i % 4u == 0u || sel ? T_MID : T_DIM);
+            else if (sel)                               /* (minimal: the lane picked alone shows its empty steps) */
+                cv_rect(x + 4, y + hy + 4, 2, 2, T_DIM);
             if (sel && base + i == ui.cursor)          /* the cursor: a 1 px frame */
-                cv_frame(x - 1, y + hy - 1, 12, 12, T_THEME);
+                cv_frame(x - 1, y + hy - 1, 12, 12, T_TEXT);
         }
     }
     if (song.playing && seq_src(t, t->seq_idx) < len && seq_src(t, t->seq_idx) / 16u == ui.bank)
@@ -830,25 +772,13 @@ static void page_title(char *ti)
         str_cat(ti, " ", 4);
         fmt_frac(ti + str_len(ti), (int32_t)k, (int32_t)n);
     }
-    if (roll_view(pg) && !drum_track(t)) {          /* the piano roll: its tinted rows' scale ("C MIN") */
+    if (roll_view(pg) && !kit_grid(t)) {          /* the piano roll: its tinted rows' scale ("C MIN") */
         str_cpy(ti, N_NOTE[(uint32_t)t->p[P_ROOT] % 12u], 4);
         str_cat(ti, " ", 4);
         str_cat(ti, PN_AT(N_SCALE, clamp(t->p[P_SCALE], 0, (int32_t)N_SCALE_N - 1)), 8);
     }
 }
 /* the strip's title: L centred (M when L lacks a glyph or is too wide) */
-/* the thermal ramp (JIANT): a value 0..256 as heat, as a thermal camera sees it: cyan (cold) .. blue .. violet .. red
- * .. orange .. yellow .. white, in every palette of the family */
-static uint16_t heat_col(int32_t v)
-{
-    static const uint16_t H[7] = {0x3955u, 0x82DFu, 0xFA09u, 0xFBA3u, 0xFDEBu, 0xFF99u, 0xFFFFu};   /* (0.8.9, the skins' mock-up: the 0.6's
-                                                         * ramp, indigo violet red orange amber cream white; was cyan blue violet
-                                                         * red orange yellow white) */
-    int32_t k;
-    v = clamp(v, 0, 256);
-    k = v * 6 / 257;
-    return ux_mix(H[k], H[k + 1], (v * 6 - k * 256) * 100 / 256);
-}
 
 
 static void graph_title(void)
@@ -905,7 +835,7 @@ BTAPP_FN static void ramp_draw_bt(const track_t *t, uint32_t dr, int32_t top, ui
  * MUTATE a chip, the next mutation; TRACK the notes PITCH moves them to, MID outlines */
 static __attribute__((noinline)) void seq_overlay(const track_t *t, const page_t *pg)
 {
-    uint32_t dr = drum_track(t), len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), base = ui.bank * 16u, i, k;
+    uint32_t dr = kit_grid(t), len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), base = ui.bank * 16u, i, k;
     int32_t top = dr ? 19 : PR_Y0, bot = dr ? 19 + 8 * 15 - 1 : PR_Y0 + PR_ROWS * PR_RH, x, w;
     if (dr)
         pr_heads(t, top, bot, dr);
@@ -1085,8 +1015,8 @@ static void toast_pill(void)
     cv_halo = hl;
 }
 static void sound_name(const track_t *t, char *b);   /* (ui_draw.c) */
-static void gen_panel(void);                         /* (0.8.5) gen.c: GEN in HOME's lens */
-static uint32_t gen_draw_sig(void);
+static void aw_panel(void);                          /* (v1.4.2) alien_write.c: ALIEN WRITE's card */
+static uint32_t aw_sig(void);
 static uint32_t tracks_sig(void);                    /* (V10.7.34) ui_lzhome.c: HOME > TRACKS */
 static __attribute__((noinline)) uint32_t graph_signature(void)
 {
@@ -1095,9 +1025,9 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
     uint32_t h = 2166136261u, i;
     if (toast_on())                                  /* (0.8.5) the toast over the panel (0.9.5: a pill on the page) */
         h = str_hash(h ^ 0x70A57u, ui.msg);
-    if (ui.confirm == CF_DICE_ALL)                   /* (0.8.5) GEN: its settings, its page (0.9.0: MENU > LARGE's strip is
+    if (ui.confirm == CF_AL_WRITE)                   /* (0.8.5) GEN: its settings, its page (0.9.0: MENU > LARGE's strip is
                                                       * HOME's scope there: live) */
-        return h ^ gen_draw_sig() ^ (strip_kind() == SK_SCOPE ? anim_fr / 2u * 2654435761u : 0u);
+        return h ^ aw_sig() ^ (strip_kind() == SK_SCOPE ? anim_fr / 2u * 2654435761u : 0u);
     if (ui.home)                                     /* the beings: every other frame (0.9.9-beta4: of the animation's, anim_fr:
                                                       * held, or ANIM OFF, the band is not drawn again) */
         return h ^ (home_tracks() ? tracks_sig() : anim_fr / 2u) ^ home_level() * 104729u ^ (ui.hot_t ? ui.hot_col + 1u : 0u) * 7919u;   /* (V10.7.24:
@@ -1201,19 +1131,13 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
     if (BYTE_DX_OLD && pg->graph == GR_DXIMG)        /* (0.6.48) IMAGE and how wide it plays */
         h = (h ^ ((uint32_t)t->p[P_DXIMG] << 16 | (uint32_t)dx_img_k(t) | (uint32_t)t->p[P_SIMG] << 24 |
                   (trk_eng(t) != ENGI_DRUM ? vx_on_mask(t) << 9 : 0u))) * 16777619u;   /* (V10.49: a synth's, its voices lit) */
-    if (pg->fam == FAM_EDIT && 0 /* (BYTE: never) */)   /* (V10.54) INPUT: its meters live */
+    if (pg->fam == FAM_EDIT && trk_engp(t) == &ENG_INPUT)   /* (V10.54) INPUT: its meters live */
         h = (h ^ ((uint32_t)(ain_pk[0] >> 10) | (uint32_t)(ain_pk[1] >> 10) << 6 | (uint32_t)(mod_follow >> 10) << 12 |
                   (uint32_t)(ain_gg[(uint32_t)(t - trk) % NTRK] >> 12) << 18)) * 16777619u;
-    if (pg->fam == FAM_EDIT && 0 /* (BYTE: never) */ && t->p[P_E0] == AIN_SW)   /* (SWARM: it moves every frame) */
+    if (pg->fam == FAM_EDIT && trk_engp(t) == &ENG_INPUT && t->p[P_E0] == AIN_SW)   /* (SWARM: it moves every frame) */
         h ^= anim_fr * 2654435761u;
     if (DX_KIT3(pg))                                 /* (0.8.8) KIT 3's colony lives every frame, as KIT's (was still) */
         h ^= anim_fr * 2654435761u;
-    if (pg->graph >= GR_FMOP && pg->graph <= GR_FMENV)   /* (0.9.6) FM6's operators: the colony lives, as the beings */
-        h ^= anim_fr / 2u * 2246822519u;
-    if (pg->graph == GR_SCENE) {                     /* (V10.25) the roles, the track picked, the last key */
-        for (i = 0; i < NTRK; i++) h = (h ^ scn_role[i] ^ (uint32_t)drum_track(&trk[i]) << 4 ^ (uint32_t)trk[i].p[P_CHRD] << 8) * 16777619u;
-        h = (h ^ scn_on ^ (uint32_t)sc_trk << 2 ^ (uint32_t)last_note << 8) * 16777619u;
-    }
     if (pg->graph == GR_EUCLID) {                    /* (V10.6) the pattern, the lane, the key, the step playing */
         h = (h ^ steps_sig(t) ^ (uint32_t)t->p[P_SLEN] << 24) * 16777619u;
         h = (h ^ eu[song.sel % NTRK].lane ^ (uint32_t)eu[song.sel % NTRK].src << 4 ^ (uint32_t)eu[song.sel % NTRK].root << 8 ^
@@ -1233,8 +1157,6 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
         h = (h ^ ((uint32_t)cs->carg2 | (uint32_t)cs->cnm[0] << 8 | (uint32_t)cs->cnm[1] << 16 | comp_slot() << 24)) *
             16777619u;                                  /* (0.6.82) COMP 2; (seq2d) the N:Ms */
     }
-    if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_FM6)
-        h ^= (ui.hot_t ? ui.hot_col + 1u : 0u) * 65537u;
     if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_DRUM)
         h ^= anim_fr * 2654435761u;                  /* DRUM-X: the specimen moves every frame (codex/anim: tick) */
     if (pg->graph == GR_DXSND) h ^= anim_fr * 2654435761u ^ dx_sig();
@@ -1311,7 +1233,7 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
             uint64_t lk = motion_lock_steps(trk_index(t));
             h = (h ^ (uint32_t)lk ^ (uint32_t)(lk >> 32) * 2654435761u) * 16777619u;
         }
-        if (rl && !drum_track(t)) {                  /* the roll: its view and the keys held */
+        if (rl && !kit_grid(t)) {                  /* the roll: its view and the keys held */
             pr_follow(t);
             h = (h ^ (proll.lo + 1u)) * 16777619u;
             h = (h ^ pr_held()) * 16777619u;
@@ -1321,22 +1243,6 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
     }
     return h;
 }
-/* 4-letter engine tags of the preset list */
-static const char *eng_abbr(const char *name)
-{
-    static const char *const A[][2] = {{"ANALOG", "ANLG"},
-                                       {"PHASE", "PHAS"}, {"MATH", "MATH"},
-                                       {"SAMPLE", "SMPL"}, {"VOICE", "VOCL"}, {"TRIO", "TRIO"}, {"WHEEL", "WHEL"},
-                                       {"GRAIN", "GRAN"}, {"PHYS", "PHYS"}, {"DRUM", "DRUM"},
-                                       {"FM6", "FM6"}, {"SLICE", "SLCE"},
-                                       {"ANIMAL", "ANML"}, {"STRING", "STRG"}, {"ADD", "ADD"}, {"EXT", "EXT"}};
-    uint32_t i;
-    for (i = 0; i < sizeof A / sizeof A[0]; i++)
-        if (str_eq(name, A[i][0]))
-            return A[i][1];
-    return name;
-}
-
 /* a list row (17 px): the selected one a THEME bar with INK text; tag at x 14, free text from x 54 to x1 */
 #define LIST_Y(k) (3 + 17 * (int32_t)(k))
 static void list_row(int32_t y, int sel, const char *tag, uint16_t tc, const char *name, uint16_t nc, int32_t x1)
@@ -1502,7 +1408,7 @@ static __attribute__((noinline)) void track_col6(uint32_t c, uint32_t sel, uint3
         uint16_t nb = mute == 2u ? T_LINE : trk_num_col(c, sel);
         char nn[2] = {(char)('1' + c), 0};
         cv_rect(3, 4, 13, 14, nb);
-        cv_text_on(6, 5 + (14 - AF_S_CAP_H) / 2 - AF_S_CAP_Y, &AF_S, nn, c % 6u >= 4u && mute != 2u ? 0xFFFFu : 0x0000u, nb);
+        cv_text_on(6, 5 + (14 - AF_S_CAP_H) / 2 - AF_S_CAP_Y, &AF_S, nn, mute != 2u ? TRK_INK(c) : 0x0000u, nb);
     }
     if (sel) {                                       /* (the one chosen: yellow corners) */
         cv_rect(0, 0, 3, 1, HUD_YE); cv_rect(0, 0, 1, 3, HUD_YE); cv_rect(T6_W - 3, 0, 3, 1, HUD_YE); cv_rect(T6_W - 1, 0, 1, 3, HUD_YE);
@@ -1892,16 +1798,13 @@ static void draw_graph(void)
                 if (!ok) graph_title();
             }
             graph_ht = 100;
-        } else if (ui.confirm == CF_DICE_ALL) {          /* (0.8.5) GEN, HOME's lens's last level (gen.c) */
+        } else if (ui.confirm == CF_AL_WRITE) {          /* (0.8.5) GEN, HOME's lens's last level (gen.c) */
             cv_oy = 0;
-            gen_panel();
+            aw_panel();
         } else if (ui.home) {
             cv_oy = 0;
             graph_home_lz();                             /* (0.8.5: HOME's lens; V10.7.24 MACROS / SCOPE; JIANT 0.5: the system's
                                                           * beings, was the scope) */
-        } else if (pg->graph == GR_SCENE) {              /* (V10.25) SCL > SCENE: the six tracks' roles */
-            cv_oy = 0;
-            graph_scene();
         } else if (pg->graph == GR_PUNCH) {              /* (BYTE) GLO > PUNCH SEQ: the four rows */
             cv_oy = 0;
             graph_psq();
@@ -1916,7 +1819,7 @@ static void draw_graph(void)
             graph_locks(t);
         } else if (seq_roll_view(pg)) {                  /* (0.9.9-seq2b) every SEQ page: the roll (a kit: the grid), its marks */
             cv_oy = 0;
-            if (drum_track(t))
+            if (kit_grid(t))
                 graph_grid(t, c);
             else
                 graph_roll(t, c);
@@ -1954,7 +1857,7 @@ static void draw_graph(void)
             case GR_CHANCE:
             case GR_SHAPE:                               /* (0.6.85) STRETCH: the whole sequence, as the roll shows it */
                 cv_oy = 0;
-                if (drum_track(t))
+                if (kit_grid(t))
                     graph_grid(t, c);
                 else
                     graph_roll(t, c);
@@ -1962,13 +1865,6 @@ static void draw_graph(void)
             case GR_PATS:
                 cv_oy = 0;
                 graph_pats();
-                break;
-            case GR_FMOP:                                /* (0.6.10) FM6's operators: (0.9.6) the colony (ui_engvis.c), the operator */
-            case GR_FMOP2:                               /* picked lit */
-                /* (JIANT BYTE: FM6 retired, its pages never open) */
-                break;
-            case GR_FMENV:                               /* .. its envelope, its bicho riding it */
-                /* (JIANT BYTE: FM6 retired) */
                 break;
             case GR_DXSND:                               /* EDIT > SOUND: the kit's lanes, the sound edited singled out */
                 cv_oy = 0;

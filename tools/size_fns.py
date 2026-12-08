@@ -23,35 +23,37 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "u
               "editor.c", "editor_preferences.c", "editor_backup.c", "editor_menu.c", "console.c",
               "usb.c", "midi_uart.c", "midi_control.c", "midi_clock.c", "seq.c", "song_chain.c", "motion.c",
               "panel.c", "lcd.c", "gfx.c", "ota.c", "ota_hw.c", "up_fm6.c", "params.c",
-              "ui_layer.c", "ui_name.c", "ui_events.c", "song_main.c", "main.c", "libc.c", "storage_hw.c", "engines.c", "fm4_convert.c",
+              "ui_layer.c", "ui_name.c", "ui_events.c", "song_main.c", "main.c", "libc.c", "storage_hw.c", "engines.c",
               # (0.9.0) the files the ones above include, missed until now (-16.7 KB): GEN, DICE, the lenses, the line
-              # art, the beings, the tech graphs, the tools, the FM6 bank and VOICE's words (its sound side, reached
+              # art, the beings, the tech graphs, the tools, the FM6 bank and VOICE's words, both gone (their sound side, reached
               # from the audio ISR through ENG[]'s hooks, keeps -Os: isr_reach follows globals)
               "gen.c", "gen_tables.c", "song_dice.c", "ui_lens.c", "ui_organic.c", "ui_being.c",
               "ui_engvis.c", "ui_tech.c", "ui_lzsave.c", "ui_lzfx.c", "ui_lzhome.c", "ui_lzedit.c", "ui_lzpage.c", "ui_dx.c",
               "ui_tools.c", "ui_vis.c", "vis_recipe.c",   # (visgen) HOME > VIS, MENU > SAVER
               # (0.9.7) the main-loop functions of the sound files (what the interrupts reach stays -Os, as above): the
               # MASTER pot's boot and poll, FM6's patch store, the kit's names and grids, MOD's names, the PUNCH lane
-              "pfx.c", "master.c", "audio.c", "mod.c", "fx.c", "drumx_voice.c", "eng_drum.c", "eng_fm6.c",
+              "pfx.c", "master.c", "audio.c", "mod.c", "fx.c", "drumx_voice.c", "eng_drum.c",
               # (V10.29) the files added since, and the other engines' main-loop side (as 0.9.7's: what the
-              # interrupts reach keeps -Os): EUCLID, SCENE, LIVE, MIDI LEARN, the song player, PERFORM, PLAYHEADS
-              "ui_euclid.c", "ui_scene.c", "ui_live.c", "seq_live.c", "midi_learn.c", "song_play.c", "perform.c",
-              "fugue.c", "slicer.c", "voice.c", "eng_add.c", "eng_analog.c", "eng_animal.c",
-              "eng_digital.c", "eng_formant.c", "eng_lofi.c", "eng_west.c", "eng_phase.c", "eng_string.c",
-              "eng_wheel.c", "bt.c", "click.c",
+              # interrupts reach keeps -Os): EUCLID, LIVE, MIDI LEARN, the song player, PERFORM, PLAYHEADS
+              "ui_euclid.c", "seq_live.c", "midi_learn.c", "song_play.c", "perform.c",
+              "fugue.c", "slicer.c", "voice.c", "eng_lofi.c", "bt.c", "click.c",
               # Whole-song SAVE is main-loop storage work, added after this list.
               # As above, anything reached from an ISR remains at -Os.
-              "song_save.c", "eng_input.c", "usb_host.c", "gen_track.c", "gen_loop.c", "funcplay.c",
+              "song_save.c", "eng_input.c", "usb_host.c", "gen_track.c", "gen_mini.c",
               # (V10.6z6) the velocity diagnostic and the keys' velocity: their main-loop side (the scan's, -Os)
               "vel_diag.c", "vel.c", "cpu_safe.c", "bt_hw.c", "seq_fit.c",
               # (funcplay, flash) the files added since without their main-loop side here: the formula panels and their
-              # text (ui_byte.c math_text.c), the editor's screen, the formula inventor and compiler (fvm_gen.c,
-              # fvm_func_compile.c: the audio's compiles stay -Os, isr_reach), DRONE CLAY's pages, WAVE's, HIVE's, FORM's
-              "ui_byte.c", "math_text.c", "editor_screen.c", "fvm_gen.c", "fvm_func_compile.c", "clay.c", "eng_wave.c",
-              "eng_hive.c", "eng_form.c",
+              # text (ui_byte.c math_text.c), the editor's screen, the formula inventor (fvm_gen.c; the audio's
+              # compiles stay -Os, isr_reach), DRONE CLAY's pages, WAVE's, HIVE's, FORM's
+              "ui_byte.c", "math_text.c", "editor_screen.c", "fvm_gen.c", "clay.c", "eng_wave.c",
+              "eng_hive.c", "eng_form.c", "eng_alien.c", "alien_comp.c", "eng_alien_ui.c",   # (v1.4a2) ALIEN's main-loop side
               # (BYTE ott, flash: -736 B) the formulas' compiler and the bank's readers, the main loop's (fvm_serve; what
               # the audio runs, fvm_run and its ops, an interrupt reaches: -Os, isr_reach)
-              "fvm.c", "fvm_bank.c"]
+              "fvm.c", "fvm_bank.c",
+              # (v14h, flash for ALIEN's capture pages) the user wavetables' store and editor commands (included by
+              # project.c and editor.c, so missed until now), LIFE's and USER's main-loop side (what an interrupt reaches
+              # keeps -Os, as above)
+              "wt_store.c", "editor_wt.c", "life.c", "usergen.c"]
 ISR_ROOTS = ("fm1_alnk0_irq", "fm1_timer5_irq")      # hal/fm1_isr.S: the audio ISR, the key / LED scan (+ USB poll)
 DEF = re.compile(r"^(?:static|void|int|uint\w*|int\w*|const)\b[^;=(]*?\b([A-Za-z_]\w*)\s*\(", re.M)
 IR_DEF = re.compile(r"^(define [^\n]*?@\"?([\w.]+)\"?\([^\n]*\)(?: unnamed_addr| local_unnamed_addr)?)( #\d+[^\n]*\{)$",
@@ -89,7 +91,7 @@ IR_REF = re.compile(r"@\"?([\w.]+)\"?")
 IR_GLOBAL = re.compile(r"^@\"?([\w.]+)\"? = [^\n]*", re.M)
 
 
-def isr_reach(ir, with_globals=False):
+def isr_reach(ir, with_globals=False, roots=ISR_ROOTS):
     """the functions an interrupt can run: ISR_ROOTS and, transitively, every function their bodies call or
     name (a pointer taken there counts as called), from the unoptimised IR (before inlining: a superset).
     (0.9.0) A global they name counts as its initialiser: a function in a table they read (an engine's hooks:
@@ -99,7 +101,7 @@ def isr_reach(ir, with_globals=False):
     fns = set(body)
     for m in IR_GLOBAL.finditer(ir):
         body.setdefault(m.group(1), m.group(0))
-    seen, todo = set(), [r for r in ISR_ROOTS if r in body]
+    seen, todo = set(), [r for r in roots if r in body]
     while todo:
         f = todo.pop()
         if f in seen:
@@ -117,9 +119,9 @@ def main(src, dst):
     input_size = {"midi_event", "midi_control", "midi_cc_map", "midi_cc_set", "midi_learned", "midi_route_ch14",
                   # (V10.6z4) live recording: once a note, a release or a step a held note reaches (seq.c), never a sample
                   "rec_note_at", "rec_end", "rec_drum", "rec_hold", "rec_len", "rec_repeats", "cin_keep", "dxo_rec_hold",
-                  # .. and what runs once a transport start / stop, a section or song row, a chord or scene key, a
+                  # .. and what runs once a transport start / stop, a section or song row, a chord key, a
                   # punch-in press, an automation record (the UI's calls, the ISR's few)
-                  "chord_build_mode", "scene_key", "scn_notes", "seq_start", "seq_stop", "motion_capture", "motion_put",
+                  "chord_build_mode", "seq_start", "seq_stop", "motion_capture", "motion_put",
                   "motion_djf_set", "sec_apply", "chain_apply", "midi_nrpn",
                   "perf_press", "perf_switch", "cin_record", "cin_block", "latch_release", "scene_capture",
                   "srec_finish", "srec_add",
@@ -133,7 +135,6 @@ def main(src, dst):
     cold_ui = {"mod_dst_ok", "mod_dst_offer_bt", "mod_dst_name_bt", "gen_value", "gen_cards_bt", "gen_panel_bt",
                "song_remove_parts", "song_copy_section",
                "proj_unpack_bt", "about_load", "bt_prox_panel", "bt_prox_input",
-               "fm4_abs", "fm4_lg", "fm4_ms", "fm4_samples", "fm4_rate", "fm4_fall", "fm4_level", "fm4_outlevel", "fm4_convert_bt",
                "crash_log_put", "cpu_status", "cpu_put"}   # (V10.6z4: a crash's record, the CPU menu)
     # (V10.6z5) more code an interrupt reaches but runs once an event, never once a sample: a note's start and end
     # (the engines' note_on hooks, the voice's allocation, the words VOICE sings: once a word), MIDI's and USB's
@@ -222,6 +223,9 @@ def main(src, dst):
                   # formula, PERFORM's REPEAT / GLITCH / FREEZE / buffer, a voice's load halving, the kit's held hits,
                   # a step's RAMP
                   "hv_prep", "life_formula_block", "perf_rtp", "perf_glt", "perf_frz", "perf_buf", "load_half",
+                  # (v1.4.4) HIVE's body: its coefficients (kept while nothing changes), the block's source, the knobs as
+                  # heard, the parts heard, the touch
+                  "hv_coef", "hv_sprep", "hv_knobs", "hv_hears", "hv_touch",
                   "dxo_tick", "ramp_run",
                   # .. the kit's MOTION, CLAY's matrix slots, PERFORM's delay offsets, a RAMP's curve, the song's kept
                   # sounds, the quiet tails' test, RESO's chord (once a block each)
@@ -231,7 +235,13 @@ def main(src, dst):
                   "hm_ext", "hv_tone", "fx_gates", "rev_gated",
                   # .. WAVE's spectral warp of a frame and its FFT (a step of the frames' drawing, while they are drawn
                   # again after a change: eng_wave.c wf_build, never a sample)
-                  "wf_spec", "wf_fft"}
+                  "wf_spec", "wf_fft",
+                  # (v14i, flash for the new panels) more of the same: once a block or an event, no sample loop of their
+                  # own: a user table's name (UI), MATH's speed, HIVE's and LIFE's block set-up, the input's follower,
+                  # the DJ FILTER's and the delay bands' coefficients, the cloud's grains spawned, CLAY stopped, the
+                  # reverbs' and FUGUE's once-a-block work, the grain delay's step
+                  "wt_label", "lofi_spd", "hive_block", "life_mod", "ain_follow", "db_block", "djf_coef", "cl_spawn",
+                  "clay_stop", "spring_block", "room_block", "fugue_tick", "dly_grain_adv"}
     names, hit = ((size_names() | cold_ui) - isr) | input_size | event_size, set()
     def mark(m):
         if m.group(2) not in names:

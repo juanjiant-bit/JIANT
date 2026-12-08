@@ -61,7 +61,7 @@
  *   ADD     (MEDUSA, the jellyfish of its partials, until V10.7.13: gone for GEN's FORM MY LOOP; the being now)
  * Each takes a rectangle (vx_draw: EDIT's left panel, HOME's middle, or a whole panel) and scales to it.
  * State: vxs (in the pool: no global of the RAM region moves). MENU > ANIM OFF: they rest. */
-#define VX_POOL __attribute__((section(".pool")))
+#define VX_POOL __attribute__((section(".pool"), aligned(4)))
 #define VX_CODE __attribute__((noinline))                 /* (each creature its own function: its size on its own) */
 #define VX_SEG BTAPP_FN                                  /* (V10.48) LOFI's, ANIMAL's and STRING's creatures in the Bluetooth
                                                          * segment (the app slot full): without it vx_draw says none (the
@@ -126,34 +126,6 @@ static void vx_line(const vxf_t *f, int32_t x0, int32_t y0, int32_t x1, int32_t 
     int32_t X0 = f->cx + ((x0 * f->s) >> 8), Y0 = f->cy + ((y0 * f->s) >> 8);
     int32_t X1 = f->cx + ((x1 * f->s) >> 8), Y1 = f->cy + ((y1 * f->s) >> 8);
     og_line_a(X0, Y0, X1, Y1, vx_col(h), 256 - vxs.dal);
-}
-/* a smooth curve through n points (Q4 units, x y pairs): quadratic arcs from midpoint to midpoint, each point their
- * control; closed or open (from the first point to the last). vx_bez: its 1 + 3 e points into o (e: its arcs, returned) */
-static uint32_t vx_bez(const int32_t *p, uint32_t n, int closed, int32_t *o)
-{
-    uint32_t i, k, e = closed ? n : n - 1u;
-    for (i = 0; i < e; i++, o += 6) {
-        const int32_t *a = &p[2u * (i ? i - 1u : (closed ? n - 1u : 0u))], *b = &p[2u * i], *c = &p[2u * ((i + 1u) % n)];
-        int32_t x0 = (a[0] + b[0]) / 2, y0 = (a[1] + b[1]) / 2, x1 = (b[0] + c[0]) / 2, y1 = (b[1] + c[1]) / 2;
-        if (!closed && i == 0u) { x0 = b[0]; y0 = b[1]; }
-        if (!closed && i + 1u == e) { x1 = c[0]; y1 = c[1]; }
-        if (i == 0u) { o[0] = x0; o[1] = y0; }
-        for (k = 1; k <= 3u; k++) {
-            int32_t t = (int32_t)k * 85, u = 256 - t;   /* (t / 256: thirds) */
-            o[2u * k] = k == 3u ? x1 : (u * u * x0 + 2 * u * t * b[0] + t * t * x1) >> 16;
-            o[2u * k + 1u] = k == 3u ? y1 : (u * u * y0 + 2 * u * t * b[1] + t * t * y1) >> 16;
-        }
-    }
-    return e;
-}
-static void vx_curve(const vxf_t *f, const int32_t *p, uint32_t n, int closed, int32_t h)
-{
-    int32_t o[2 * (1 + 3 * 24)];                         /* (24 points closed at most: seq-v2's STRING draws 24, its
-                                                         * silk; main's 16 overran the stack: p2, ui_render under ASan) */
-    uint32_t i, e = 3u * vx_bez(p, n, closed, o);
-    uint16_t c = vx_col(h);
-    for (i = 0; i <= e; i++)                             /* (codex/anim: at the load's detail, ui_organic.c pl_pt) */
-        pl_pt(i, e, f->cx + ((o[2u * i] * f->s) >> 8), f->cy + ((o[2u * i + 1u] * f->s) >> 8), c, 256 - vxs.dal);
 }
 /* an ellipse (Q4 units), n sides, its top at angle a0 .. a1 (16-bit turns) */
 static void vx_arc(const vxf_t *f, int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint32_t a0, uint32_t a1, uint32_t n,
@@ -276,14 +248,6 @@ static void vx_face(const vxf_t *f, int32_t x, int32_t ey, int32_t ex, int32_t e
     else
         vx_line(f, x - mw, my, x + mw, my, hl);
 }
-/* .. as the mock-up's bface: at (x, y) for a body of radius r (Q4 units), m its shout (0..256), shut its eyes; hot
- * warms the mouth (0..256) */
-static void vx_bface(const vxf_t *f, int32_t x, int32_t y, int32_t r, int32_t m, int shut, int32_t hot)
-{
-    int32_t ey = y - r / 10, mo = clamp(m, 0, 256) * r * 42 / 25600, er = ((r * f->s) >> 8) / 10;
-    vx_face(f, x, ey, r * 36 / 100, er, shut, mo > 8 ? ey + r * 36 / 100 : ey + r * 34 / 100, r * 14 / 100,
-            mo > 8 ? mo : 0, r * 16 / 100 + mo * 22 / 100, 243, 205 + hot / 5, 154);
-}
 /* a drum's being at (x, y), rx x ry (Q4 units): e its hit now (0..256: the lane's envelope), age since it (ms), t its
  * time (it runs with the sound), sp its spikes, len their length, legs (Q4 units, 0: none); lit 1 the sound edited, -1
  * muted. Struck it squashes (springing back with the hit's age), shuts its eyes and shouts (the mouth open) */
@@ -393,11 +357,6 @@ static void vx_kit(const track_t *t, int32_t cx, int32_t cy, int32_t s, int32_t 
     vxs.kc = 0;
 }
 
-/* the squash of a hit (Q8): e (0..256) at age ms (22 rad/s, e^-6t) */
-static int32_t vx_sq(int32_t e, uint32_t age)
-{
-    return (((e * og_cos(age * 229u)) >> 15) * vx_fall(age, 115u)) >> 8;
-}
 /* ms since track t's newest note (k: which creature saw it; 4000 at most); *note: that note */
 static uint32_t vx_age(const track_t *t, uint32_t k, int32_t *note)
 {
@@ -410,206 +369,150 @@ static uint32_t vx_age(const track_t *t, uint32_t k, int32_t *note)
     if (note) *note = (int32_t)n;
     return fm1_ms - vxs.nms[k] < 4000u ? fm1_ms - vxs.nms[k] : 4000u;
 }
-/* a polyline of n points (Q4 units: x y pairs), closed or not */
-static void vx_poly(const vxf_t *f, const int32_t *p, uint32_t n, int closed, int32_t h)
-{
-    uint32_t i;
-    for (i = 1; i < n; i++)
-        vx_line(f, p[2u * i - 2u], p[2u * i - 1u], p[2u * i], p[2u * i + 1u], h);
-    if (closed)
-        vx_line(f, p[2u * n - 2u], p[2u * n - 1u], p[0], p[1], h);
-}
-/* a ring (Q4 units), its sides as many as its size asks */
-static void vx_ring(const vxf_t *f, int32_t x, int32_t y, int32_t rx, int32_t ry, int32_t h)
-{
-    uint32_t n = (uint32_t)clamp(((rx + ry) * f->s) >> 12, 8, 28);
-    vx_arc(f, x, y, rx, ry, 0, 65536u, n, h);
-}
-/* a bicho's body (isoU): its outer outline (the spikes) of radius r, its inner one ri (0: none); g its features (spikes,
- * their length, wobble, ripple, lobes, sharpness, x stretch) and its place (x, by, squashed sx sy about it) */
-static void vx_body(const vxf_t *f, const vxb_t *g, int32_t r, int32_t ri, uint32_t t, int32_t ho, int32_t hi, uint32_t no, uint32_t ni)
-{
-    if (sys_load) {                                      /* (LITE, ECO) */
-        no = no * (sys_load == LOAD_ECO ? 1u : 2u) / (sys_load == LOAD_ECO ? 2u : 3u);
-        ni = ni * (sys_load == LOAD_ECO ? 1u : 2u) / (sys_load == LOAD_ECO ? 2u : 3u);
-    }
-    vx_blob(f, g, r, 1, t, no, ho);
-    if (ri) vx_blob(f, g, ri, 0, t, ni, hi);
-}
 /* text s centred on (x, its capitals' top y) Q4 px */
-static uint8_t vx_small;                                 /* (V10.8) LARGE's strip: the creatures small, no labels */
+static uint8_t vx_small SW_POOL;                                 /* (V10.8) LARGE's strip: the creatures small, no labels */
 
-/* --------------------------------------------------------------------------------------------- LOFI --- */
-/* ORGANISMO DE CIRCUITO */
-static VX_SEG void vx_lofi(const track_t *t, const int32_t *A, int32_t en_home)
+/* (v1.4.4, hive_research's mock) HIVE (eng_hive.c): the body's modes, each a bar at its place over the note (the
+ * material's span across the panel), its height its level now (the first body sounding; quiet: the material's shape,
+ * dim), a line from its top as long as DECAY; the strings (STRNG) four bars at TUNE's intervals, their levels. Over them
+ * the source (its formula, the parts heard, the pad) and the material, its modes. Every page and HOME's small one. In
+ * the second segment (vx_draw: behind bt_hw_seg) */
+C2_FN static void vx_hive(const track_t *t, const int32_t *A, int32_t en_home)
 {
-    const int16_t *p = t->p;
-    int32_t a0 = A[2] * 256 / 124, b0 = (A[3] - 4) * 256 / 94, fl = p[P_E1] != RW_BYTE, new_fr = vxs.fr[8] != anim_fr;
-    int32_t en = vx_level(t, 8, en_home), i, j, pk = 6000, sx[9], sy[9], bc[8], px = 0, py = 0, qx = 0, qy = 0, q[2 * 22], g = fl ? 38 : 27;
-    uint32_t mt = vxs.mt[8], age = vx_age(t, 8, 0), w0 = scope_w - 256u, byte = 0, cr;
-    int32_t sq = vx_sq(vx_fall(age, 154u), age);
-    vxf_t f;
-    f.s = (a0 < b0 ? a0 : b0) * 112 / 100;
-    f.cx = (A[0] * 2 + A[2]) * 8 - ((32 * f.s) >> 8);
-    f.cy = (A[1] * 2 + A[3]) * 8;
-    vxs.kc = 1;
-    for (i = 0; !cv_band && i < 256; i++) {              /* the last 256 samples out (the scope's): their peak (devcpu3:
-                                                          * a panel's first band; the others draw what it took) */
-        int32_t v = scope_buf[(w0 + (uint32_t)i) & (SCOPE_N - 1u)];
-        v = v < 0 ? -v : v;
-        pk = v > pk ? v : pk;
-    }
-    for (i = 0, j = (4096 << 15) / pk; !cv_band && i < 256; i++)
-        vxs.wv[i] = (int16_t)((scope_buf[(w0 + (uint32_t)i) & (SCOPE_N - 1u)] * j) >> 15);
-#define VH(i) vxs.wv[i]
-    byte = (uint32_t)(VH(255) / 32 + 128) & 255u;       /* the byte now: BYTE's held sample, else the output's level */
-    for (i = 0, j = 0; i < NVOICE; i++)
-        if (!fl && t->v[i].active && t->v[i].age >= (uint32_t)j) { j = (int32_t)t->v[i].age; byte = (uint32_t)((t->v[i].s[0] + 32640) >> 8) & 255u; }
-    for (i = 0; i < 8; i++) {                            /* (its bits slewed, once a frame) */
-        if (new_fr)
-            vxs.bd[i] = (int16_t)(vxs.bd[i] + (((byte >> i & 1u) ? en : 0) - vxs.bd[i]) * 141 / 256);
-        bc[i] = clamp((vxs.bd[i] - 46) * 410 / 256, 0, 256);
-    }
-    vxs.crawl += ((mt - vxs.cmt) * (uint32_t)(307 + 4 * en) >> 8) * 10430u / 7680u;   /* the crawl */
-    vxs.cmt = mt;
-    cr = vxs.crawl;
-    for (i = 0; i <= 8; i++) {                           /* the spine: the head, then 8 segments back */
-        int32_t amp = (26 + (en * 54 >> 8)) * (77 + i * 179 / 8) / 256;
-        sx[i] = i ? (27 * 16 - (i - 1) * 149) : 38 * 16;
-        sy[i] = 6 * 16 + ((og_sin(cr * 22u / 10u - (uint32_t)i * 8344u) * amp) >> 15) - (i ? 0 : 64);
-    }
-#define VR(i) ((i) ? 147 - (i) * 8 : 176)
-    vx_line(&f, -54 * 16, 33 * 16, 54 * 16, 33 * 16, 26);
-    for (i = 1; i <= 8; i++) {                           /* legs: lifted where the bit is high */
-        int32_t r = VR(i), b = bc[8 - i], sw = (og_sin(cr * 4u + (uint32_t)i * 13560u) * 22) >> 15, k;
-        for (k = -1; k <= 1; k += 2) {
-            q[0] = sx[i] + k * 29; q[1] = sy[i] + (r * 179 >> 8);
-            q[2] = sx[i] + k * 45 + sw; q[3] = sy[i] + r + 38 - (b * 19 >> 8);
-            q[4] = sx[i] + k * 35 + (sw * 333 >> 8); q[5] = sy[i] + r + 96 - (b * 48 >> 8);
-            q[5] = q[5] < 33 * 16 ? q[5] : 33 * 16;
-            vx_poly(&f, q, 3, 0, 51 + b / 5);
-        }
-    }
-    for (j = 0; j <= 80; j++) {                          /* the two skins: the samples themselves along the body */
-        int32_t u = 256 + j * 7 * 256 / 80, i0 = u >> 8 < 7 ? u >> 8 : 7, fu = u - i0 * 256;
-        int32_t x = sx[i0] + (sx[i0 + 1] - sx[i0]) * fu / 256, y = sy[i0] + (sy[i0 + 1] - sy[i0]) * fu / 256;
-        int32_t dx = sx[i0 + 1] - sx[i0], dy = sy[i0 + 1] - sy[i0], adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
-        int32_t L = (adx > ady ? adx + ady * 3 / 8 : ady + adx * 3 / 8) + 1, j5 = j * 16 / 5;
-        int32_t r = (VR(i0) + (VR(i0 + 1) - VR(i0)) * fu / 256) * (256 - ((((j5 * j5 >> 8) * (j5 * j5 >> 8) >> 8) * j5 >> 8) * 141 >> 8)) / 256 + 26;   /* (thinner to the tail) */
-        int32_t s1 = VH(j * 127 / 80), s2 = VH(128 + j * 127 / 80), d1 = r + ((s1 * g) >> 12), d2 = r + ((s2 * g) >> 12);
-        int32_t tx = x + dy * d1 / L, ty = y - dx * d1 / L, bx = x - dy * d2 / L, by = y + dx * d2 / L;
-        if (j) {
-            vx_line(&f, px, py, tx, ty, 46 + (s1 < 0 ? -s1 : s1) * 130 / 4096 + (en * 40 >> 8));
-            vx_line(&f, qx, qy, bx, by, 46 + (s2 < 0 ? -s2 : s2) * 130 / 4096 + (en * 40 >> 8));
-        }
-        px = tx; py = ty; qx = bx; qy = by;
-    }
-    q[0] = px; q[1] = py; q[2] = sx[8] - 96; q[3] = sy[8]; q[4] = qx; q[5] = qy;
-    vx_curve(&f, q, 3, 0, 60);
-    for (i = 8; i >= 1; i--) {                           /* the segments: rings lit by their bit (or the wave's level) */
-        int32_t r = VR(i), v = VH(i * 30 + 6), m;
-        v = fl ? clamp((v < 0 ? -v : v) * 115 / 100, 0, 4096) * 218 / 4096 + 13 : bc[8 - i];
-        for (m = 0; m < 18; m++) {
-            uint32_t a = (uint32_t)m * 65536u / 18u;
-            int32_t w = 4096 + VH((i * 29 + m * 9) & 255) * 9 / 100;
-            q[2 * m] = sx[i] + ((((og_cos(a) * r * 66 / 100) >> 15) * w) >> 12);
-            q[2 * m + 1] = sy[i] + ((((og_sin(a) * r * 8 / 10) >> 15) * w) >> 12);
-        }
-        vx_poly(&f, q, 18, 1, 44 + (v * 200 >> 8));
-        vx_ring(&f, sx[i], sy[i], (r * 77 >> 8), (r * 97 >> 8), 28 + (v * 150 >> 8));
-        if (v > 115) vx_dot(&f, sx[i], sy[i], (v - 51) * f.s / 4267, 184 + (v * 72 >> 8));
-    }
-    for (i = -1; i <= 1; i += 2) {                       /* the antennae: tipped by the two lowest bits */
-        int32_t b = bc[i < 0 ? 0 : 1], tx = sx[0] + 48 + i * 96 + (b * 32 >> 8);
-        int32_t ty = sy[0] - 320 - (b * 64 >> 8) + ((og_sin(cr * 3u + (uint32_t)(i * 10430)) * 24) >> 15);
-        q[0] = sx[0] + i * 48; q[1] = sy[0] - 144; q[2] = sx[0] + i * 80; q[3] = sy[0] - 240; q[4] = tx; q[5] = ty;
-        vx_curve(&f, q, 3, 0, 77 + b / 5);
-        vx_dot(&f, tx, ty, ((256 + (b * 307 >> 8)) * f.s * 6 / 10) >> 12, 128 + b / 2);
-    }
-    {   /* the head: a bicho shouting with the level, squashed by the note */
-        uint32_t tt = mt * (uint32_t)(60 + (en * 260 >> 8)) >> 8;
-        int32_t hx = sx[0], hy = sy[0], ssx = 256 + (sq * 77 >> 8), ssy = 256 - (sq * 77 >> 8);
-        og_node(f.cx + ((hx * f.s) >> 8), f.cy + ((hy * f.s) >> 8), (10 * f.s) >> 8, T_SURF);
-        vxb_t g = {hx, 0, hy, 288, ssx, ssy, 4, 8 + (en * 30 >> 8), 40 + (en * 100 >> 8), (en * 80 >> 8), 4, 1};
-        vx_body(&f, &g, 168, 112, tt, 51 + (en * 77 >> 8), 102 + (en * 77 >> 8), 72, 40);
-        vx_bface(&f, hx + 16, hy, 168, (en * 333 >> 8), age < 177u, 0);
-    }
-#undef VH
-#undef VR
-    vxs.kc = 0;
-}
-
-/* (BYTE 0.17; v1.1b9) HIVE (eng_hive.c): each page its picture, alive with the sound (the strings' levels as heard), a
- * table of curves and bars (HV_D: the page, the curve, its place and width in 64ths of the panel, its string or bars or
- * the theme's colour):
- *   STRING  the partials as bars (STIFF stretches them, TONE keeps the high ones up, BITE their floor), under them the
- *           decay: 60 dB over DECAY's T60 on 8 s (SELF: held)
- *   TOUCH   the string vibrating in the partials PLACE strikes, the bars beside them: |sin n pi PLACE|
- *   COLONY  (and MOTION, and small, HOME) the four strings vibrating as loud as each sounds, drifting apart with SWARM
- * hvx_t: a picture's values, on the stack (no RAM) */
-typedef struct { const int16_t *p; const hv_st_t *s; int32_t h, k, fr; } hvx_t;
-static __attribute__((noinline)) int32_t hvx_part(const hvx_t *g, uint32_t i)   /* bar i: the partial STIFF puts there (n
-                                                          * + STIFF n^3 / 4096), TONE keeps it, BITE its floor */
-{
-    int32_t a = g->h / 2, b = a * clamp(g->p[P_E7], 0, 127) / 300, n;
-    for (n = 1; n <= 24; n++, a = a * (150 + clamp(g->p[P_E5], 0, 127) * 105 / 127) >> 8)
-        if (n + clamp(g->p[P_E3], 0, 127) * n * n * n / 4096 == (int32_t)i)
-            return a > b ? a : b;
-    return 0;
-}
-static __attribute__((noinline)) int32_t hvx_dec(const hvx_t *g, uint32_t i)   /* 60 dB at T60 over 8 s (SELF: held) */
-{
-    int32_t v = g->p[P_E0] > 100 ? 0 : (int32_t)i * 111 * g->h / (80 * hv_exp2(clamp(g->p[P_E0], 0, 127) * 328) >> 12);
-    return v > g->h / 3 ? g->h / 3 : v;
-}
-static __attribute__((noinline)) int32_t hvx_str(const hvx_t *g, uint32_t i)   /* string k: a standing wave, its swing the
-                                                          * level's root, drifting with SWARM */
-{
-    int32_t a = g->s->magic == HV_MAGIC ? (int32_t)isqrt32((uint32_t)clamp(g->s->lv[g->k], 0, 32767)) * g->h >> 9 : 0;
-    return ((a * og_sin(i * 1365u)) >> 15) * og_sin(i * (uint32_t)(3 + 2 * g->k) * 1365u + anim_fr * (700u + (uint32_t)g->k *
-            (uint32_t)(260 + clamp(g->p[P_E1], 0, 127) * 4))) >> 15;
-}
-static __attribute__((noinline)) int32_t hvx_hit(const hvx_t *g, uint32_t i)   /* the partials PLACE strikes */
-{
-    int32_t v = og_sin(i * (uint32_t)g->fr);
-    return (v < 0 ? -v : v) * (g->h / 4) >> 15;
-}
-static int32_t (*const HV_XF[4])(const hvx_t *, uint32_t) = {hvx_part, hvx_dec, hvx_str, hvx_hit};
-static const uint8_t HV_D[][6] = {                       /* page (0 STRING 1 TOUCH 3 the strings), curve, x y w,
-                                                          * string | bars 8 | theme 16; 24 points or bars each */
-    {0, 0, 1, 38, 62, 8}, {0, 1, 1, 43, 62, 16}, {1, 2, 2, 21, 28, 0}, {1, 3, 34, 62, 28, 8},
-    {3, 2, 0, 6, 56, 0}, {3, 2, 0, 19, 56, 1}, {3, 2, 0, 38, 56, 2}, {3, 2, 0, 51, 56, 3},
-};
-static void vx_hive(const track_t *t, const int32_t *A, int32_t en_home)
-{
-    uint32_t k, i, id = cur_page()->id[0];
-    int32_t x = A[0], y = A[1], w = A[2], h = A[3], pg = w < 160 ? 3 : id == P_E0 ? 0 : id == P_HVTCH ? 1 : 3;
-    hvx_t g;
+    uint32_t tr = (uint32_t)(t - trk) % NTRK, mat = (uint32_t)clamp(t->p[P_HVMAT], 0, HM_N - 1), src = (uint32_t)clamp(t->p[P_HVSRC], 0, HX_N - 1);
+    uint32_t k, n = mat == HM_STRING ? HV_N : HV_NM, big = A[2] >= 160;
+    const hv_st_t *s = hv_of(tr);
+    const hv_bd_t *d = 0;
+    int32_t x0 = A[0] + 8, w = A[2] - 16, yb = A[1] + A[3] - (big ? 12 : 4), hh = A[3] - (big ? 40 : 10), rr[HV_NM], lo = 9999, hi = -9999;
+    int32_t dl = 4 + clamp(t->p[P_E0], 0, 127) * (big ? 40 : 14) / 127;
+    char b[20];
     (void)en_home;
-    g.p = t->p; g.s = hv_of((uint32_t)(t - trk)); g.h = h;
-    g.fr = (61 + clamp(t->p[P_E6], 0, 127) * 447 / 127) * 33;   /* (PLACE: 6 .. 50 % of the string, of a half sine) */
-    for (k = 0; k < NELEM(HV_D); k++) {
-        const uint8_t *d = HV_D[k];
-        int32_t x0 = x + (w * d[2] >> 6), y0 = y + (h * d[3] >> 6), ww = w * d[4] >> 6, px = x0, py = 0, b = d[5] & 8;
-        if (d[0] != pg)
+    if (mat != HM_STRING && s->magic == HV_MAGIC && s->kind == 2u)
+        for (k = 0; k < HV_NB && !d; k++)
+            if (t->v[k].active) d = hv_bd(tr, k);
+    for (k = 0; k < n; k++) {
+        rr[k] = mat == HM_STRING ? HV_PAIR[(uint32_t)clamp(t->p[P_HVTUN], 0, 7)][k] * 4 / 25 : mat == HM_BYTES ? (d ? d->rq[k] : (int32_t)k * 48) : HV_RR[mat][k];
+        lo = rr[k] < lo ? rr[k] : lo;
+        hi = rr[k] > hi ? rr[k] : hi;
+    }
+    if (hi <= lo) hi = lo + 1;
+    cv_rect(x0, yb + 1, w, 1, T_MID);
+    for (k = 0; k < n; k++) {
+        int32_t x = x0 + 2 + (rr[k] - lo) * (w - 6) / (hi - lo), lv = 0, gh = 30 + (int32_t)(n - k) * 50 / (int32_t)n, h;
+        if (mat == HM_STRING && s->magic == HV_MAGIC)
+            lv = clamp(s->lv[k], 0, 32767) >> 4;        /* (no sqrt: the segment does not reach the RAM code's) */
+        else if (d)
+            lv = d->lev[k] * 2;
+        lv = lv > 256 ? 256 : lv;
+        h = (lv > gh ? lv : gh) * hh / 256;
+        cv_rect(x - 1, yb - h, 3, h + 1, lv > 8 ? heat_col(60 + lv * 190 / 256) : T_LINE);
+        if (lv > 8)                                      /* (its ring: a line down as long as DECAY) */
+            og_line_a((x + 2) << 4, (yb - h) << 4, (x + 2 + dl * lv / 256) << 4, yb << 4, ux_mix(T_BG, heat_col(160), 60), 256);
+    }
+    if (!big) return;
+    if (src == HX_MATH) {
+        str_cpy(b, "B", sizeof b); fmt_cat(b, clamp(t->p[P_HVSEL], 0, 47) + 1);
+    } else {
+        str_cpy(b, src == HX_PAD ? "PAD " : "TRACK ", sizeof b);
+        str_cat(b, PN_AT(src == HX_PAD ? N_HVPAD : N_HVLIS, clamp(t->p[P_HVSEL], 0, 7)), sizeof b - str_len(b));
+    }
+    cv_text(x0, A[1] + 2 - AF_X_CAP_Y, &AF_X, b, T_TEXT);
+    str_cpy(b, PN_AT(N_HVMAT, mat), sizeof b); str_cat(b, " \xB7 ", sizeof b - str_len(b));
+    fmt_cat(b, (int32_t)(d ? d->nm : n)); str_cat(b, mat == HM_STRING ? " STR" : " MODES", sizeof b - str_len(b));
+    cv_text_r(x0 + w, A[1] + 2 - AF_X_CAP_Y, &AF_X, b, T_THEME, T_BG);
+}
+
+/* (V10.54) INPUT (v1.3b7: back, in the second code segment: vx_draw calls it behind bt_hw_seg()): the audio interface's two inputs as meters (lit: the ones SOURCE takes), GATE's level across them,
+ * between them FOLLOW (the matrix's source) and the gate's gain; the source over them */
+/* (SWARM) the swarm as it plays: each device heard a body at its side (its channel: L, both, R) and its note's height,
+ * its size its level, lit on each advertisement (its rhythm), turning on a small orbit at its own period (the
+ * clocks' polyrhythm seen), a line from the loudest to each other (the relation that detunes them); SWARM n above */
+C2_IN static int32_t vx_tri(uint32_t ph) { int32_t q = (int32_t)(ph >> 15) - 65536; return (q < 0 ? -q : q) - 32768; }   /* (a
+                                                         * triangle, -32768 .. 32767: the segment does not reach sine_i
+                                                         * in RAM) */
+C2_IN static void vx_swarm(const int32_t *A)
+{
+    uint32_t v, now = fm1_ticks(), n = 0, ref = SW_N, rlv = 0;
+    int32_t x0 = A[0] + 8, w = A[2] - 16, y0 = A[1] + 16, h = A[3] - 26, px[SW_N], py[SW_N], hl[SW_N];
+    char b[10];
+    if (w < 16 || h < 16)
+        return;
+    for (v = 0; v < 3u; v++)                             /* (the floor: L, both, R) */
+        cv_rect(x0 + (int32_t)(1u + 2u * v) * w / 6 - 3, y0 + h + 4, 7, 1, T_MID);
+    for (v = 0; v < SW_N; v++) {
+        const struct sw_dev *d = &sw[v];
+        uint32_t per = d->per | 1u, ph;
+        px[v] = -1;
+        if (!d->id || d->amp < 8)
             continue;
-        g.k = d[5] & 3;
-        for (i = 0; i <= 24u; i++) {                     /* (a curve of 25 points, or 24 bars from the foot y0, heated) */
-            int32_t xx = x0 + (int32_t)i * ww / 24, v = HV_XF[d[1]](&g, i);
-            if (b && i)
-                cv_rect(xx - 2, y0 - v, 3, v + 1, v < 2 ? T_DIM : heat_col(30 + v * 300 / h));
-            else if (i && !b)
-                cv_line_t(px, py, xx, y0 + v, d[5] & 16 ? T_THEME : TRK_COL[(uint32_t)(t - trk) % 6u], 2);
-            px = xx; py = y0 + v;
+        n++;
+        ph = (uint32_t)(((uint64_t)((now - d->last) % per) << 32) / per);   /* (its own clock's phase) */
+        px[v] = x0 + w / 8 + d->pan * (w * 3 / 4) / 32767 + (vx_tri(ph) * 6 >> 15);   /* (its place: IMAGE's) */
+        py[v] = y0 + h - 4 - clamp((int32_t)d->nt - 24, 0, 108) * (h - 8) / 108 + (vx_tri(ph + 0x40000000u) * 4 >> 15);
+        hl[v] = clamp(((int32_t)d->lv - sw_lmin) * 255 / (int32_t)(((uint32_t)(sw_lmax - sw_lmin) & 127u) | 1u), 0, 255);
+        if (d->lv >= rlv)
+            rlv = d->lv, ref = v;
+    }
+    for (v = 0; v < SW_N && ref < SW_N; v++)              /* the relations: the loudest to each other */
+        if (px[v] >= 0 && v != ref)
+            cv_line(px[ref], py[ref], px[v], py[v], ux_mix(T_MID, vk_heat(hl[v]), 35));
+    for (v = 0; v < SW_N; v++) {
+        const struct sw_dev *d = &sw[v];
+        int32_t z;
+        int hit = d->acc > d->amp / 2;
+        if (px[v] < 0)
+            continue;
+        z = clamp(3 + d->amp * 6 / 14000, 3, 9);
+        cv_rect(px[v] - z / 2, py[v] - z / 2, z, z, hit ? T_TEXT : vk_heat(hl[v]));
+        if (hit)                                         /* (an advertisement now: its ring) */
+            cv_frame(px[v] - z / 2 - 3, py[v] - z / 2 - 3, z + 6, z + 6, vk_heat(hl[v]));
+    }
+    heat_bar(x0, y0 + h + 7, sm.mq * w >> 7, w, 2, T_THEME);   /* (V10.6z6) FAR .. NEAR: the morph, under the floor
+                                                         * (V10.7.7: cold to hot) */
+    if (!vx_small) {
+        str_cpy(b, "SWARM ", sizeof b);
+        fmt_int(b + 6, (int32_t)n);
+        cv_text(A[0] + A[2] / 2 - 3 * (int32_t)str_len(b), A[1] + 2 - AF_X_CAP_Y, &AF_X, b, T_THEME);
+    }
+}
+C2_FN static void vx_input(const track_t *t, const int32_t *A, int32_t en_home)
+{
+    if (t->p[P_E0] == AIN_SW) {                         /* (SWARM: the devices; the other SOURCEs: the meters below) */
+        vx_swarm(A);
+        return;
+    }
+    uint32_t src = (uint32_t)clamp(t->p[P_E0], 0, AIN_N - 1), k;
+    int32_t bw = A[2] / 7, bh = A[3] - 30, by = A[1] + 16, cx = A[0] + A[2] / 2, thr = clamp(t->p[P_E2], 0, 127);
+    int32_t lv = thr * thr * 2, gg = ain_gg[(uint32_t)(t - trk) % NTRK];
+    (void)en_home;
+    if (bw < 4 || bh < 16)
+        return;
+    if (!vx_small)
+        cv_text(cx - 3 * (int32_t)str_len(N_AIN_SRC[src]), A[1] + 2 - AF_X_CAP_Y, &AF_X, N_AIN_SRC[src], T_THEME);
+    for (k = 0; k < 2u; k++) {
+        int32_t x = k ? cx + bw : cx - 2 * bw, v = clamp(ain_pk[k] * 2, 0, 32767), hh = v * bh / 32767;
+        int on = src >= AIN_SUM || src == k;
+        cv_frame(x, by, bw, bh, T_MID);
+        cv_rect(x + 1, by + bh - hh, bw - 2, hh, on ? T_THEME : T_MID);
+        if (thr) {
+            int32_t gy = by + bh - clamp(lv * 2, 0, 32767) * bh / 32767;
+            cv_rect(x - 2, gy, bw + 4, 1, T_TEXT);
         }
+        if (!vx_small)
+            cv_text(x + bw / 2 - 3, by + bh + 4 - AF_X_CAP_Y, &AF_X, k ? "2" : "1", on ? T_TEXT : T_MID);
+    }
+    {   /* FOLLOW: a thin column, the gate's gain a dot over it */
+        int32_t fh = mod_follow * bh / 32767;
+        cv_frame(cx - 2, by, 5, bh, T_MID);              /* (its frame, the input silent too) */
+        cv_rect(cx - 1, by + bh - fh, 3, fh, T_TEXT);
+        if (thr)
+            cv_rect(cx - 2, by - 6, 5, 3, gg > 16384 ? T_THEME : T_MID);
     }
 }
 
-typedef struct { const engine_t *e; void (*f)(const track_t *, const int32_t *, int32_t); } vxe_t;
-static const vxe_t VX_F[] = {{&ENG_HIVE, vx_hive}};   /* (BYTE, flash: MATH WAVE FUNC drawn by ub_draw before it: vx_lofi
-                                                         * never reached, out of the segment) */   /* (JIANT BYTE:
-                                                         * WEST PHASE STRING retired; WAVE drawn as MATH's) */   /* (0.9.9-snd5; V10.7.13+: ADD's gone, room for
-                                                         * FORM MY LOOP: it draws the being) */
+
+#include "eng_alien_ui.c"                       /* (v1.4a1) ALIEN's panel */
+/* (v1.4.4: the creatures' table gone with HIVE's, now in the second segment as INPUT's and ALIEN's) */
 static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h, int32_t en_home)
 {
     const engine_t *e = trk_engp(t);
@@ -620,14 +523,24 @@ static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h,
         (void)cx; (void)cy; (void)s;
         ub_kit(t, A, -1);
     }
-    /* (JIANT BYTE: FM6 retired: its colony vx_fm6 gone) */
-    else {                                               /* (0.9.9-snd5: the creatures drawn the same way, a table) */
-        uint32_t i;
-        for (i = 0; i < NELEM(VX_F) && VX_F[i].e != e; i++) {}
-        if (i == NELEM(VX_F))
+    else if (e == &ENG_ALIEN) {                         /* (v1.4a1) ALIEN's radio (eng_alien.c al_draw, the second segment) */
+        if (!bt_hw_seg())
             return 0;
-        VX_F[i].f(t, A, en_home);
+        al_draw(t, A);
     }
+    else if (e == &ENG_HIVE) {                          /* (v1.4.4) the body's modes (the second segment) */
+        if (!bt_hw_seg())
+            return 0;
+        vx_hive(t, A, en_home);
+    }
+    else if (e == &ENG_INPUT) {                         /* (V10.54) the inputs' meters, SWARM's devices (v1.3b7) */
+        if (!bt_hw_seg())
+            return 0;
+        vx_input(t, A, en_home);
+    }
+    /* (JIANT BYTE: FM6 retired: its colony vx_fm6 gone) */
+    else
+        return 0;
     return 1;
 }
 /* EDIT > KIT (lane -1) and SOUND 1..4 (a DRUM track): the kit large on the panel, KIT over it on the left; on the right

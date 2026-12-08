@@ -35,7 +35,7 @@ static struct {
     uint8_t ri, rr, pos, sec, chord, root, q, hacc, hst, dwp, pal, dk[2], sk, pen, far, thin;   /* (hacc: the frame's
                                                     * hits; hst: Studio's; dk: the deformations; sk: the skeleton; far:
                                                     * the stroke's side now, 2 none yet; thin: 1 px, the skeleton's) */
-} vg __attribute__((section(".pool")));
+} vg __attribute__((section(".pool"), aligned(4)));
 /* the five palettes' ramps (docs/VISGEN.md VP_*: THERM HUD TRACKS ICE AMBER), four stops each */
 static const uint16_t VIS_RAMP[5][4] = {
     {RGB(57, 40, 172), RGB(255, 64, 74), RGB(255, 190, 90), RGB(255, 255, 255)},
@@ -58,12 +58,11 @@ static uint32_t vph(uint32_t k) { return vg.t * k >> 4; }   /* the time's phase 
 
 /* ------------------------------------------------------------------------------------------- the song --- */
 /* an engine's VE_* bit (engines.c's numbers: LOFI MATH, DRUM DRUM-W, WAVE, HIVE, FUNC) */
-static const uint8_t VIS_EB[NENGINES] = {[ENGI_LOFI] = 2, [ENGI_DRUM] = 16, [ENGI_WAVE] = 1, [ENGI_HIVE] = 32, [ENGI_FUNC] = 4, [ENGI_DRUMF] = 16};
+static const uint8_t VIS_EB[NENGINES] = {[ENGI_LOFI] = 2, [ENGI_DRUM] = 16, [ENGI_WAVE] = 1, [ENGI_HIVE] = 32, [ENGI_ALIEN] = 4};
 static VNI uint32_t vis_bits(uint32_t i)                    /* VE_* of part i */
 {
     const track_t *t = &trk[i];
     uint32_t b = VIS_EB[trk_eng(t)];
-    if (b == 4u && t->p[P_E7] == (int)FUNC_BANK) b = 12u;
     return b | (clay[i][CL_ON] ? 64u : 0u) | (t->p[P_DLY] > 0 || t->p[P_CHOR] > 0 ? 128u : 0u);
 }
 static VNI uint32_t vis_mask(void)                          /* VE_* of the parts playing */

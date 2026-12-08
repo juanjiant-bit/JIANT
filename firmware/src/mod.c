@@ -110,7 +110,7 @@ static const char N_MACF[] = "TRI\0SIN\0RAMP\0DECAY\0RISE\0SQR\0STEP\0S&H\0S&HBR
 static uint8_t macro_f[4];                           /* 0, or 1 + the formula of MAC_FORMS */
 static uint8_t macro_e[4];                           /* the macro the matrix reads, 0..127 */
 static fvm_prog_t mac_prg[4];
-static fvm_ins_t mac_ins[4][20] __attribute__((section(".pool")));
+static fvm_ins_t mac_ins[4][20] __attribute__((section(".pool"), aligned(4)));
 static uint16_t mac_id[4];
 static int32_t mac_st[4][2];
 static uint32_t mac_free;                            /* (stopped: beats, Q16, from the blocks) */
@@ -173,7 +173,6 @@ _Static_assert(N_MSRC_N == MS_N && N_MDST_N == MD_N, "N_MSRC / N_MDST == MS_* / 
 _Static_assert(PS_LFO == MS_LFO && PS_ENV2 == MS_ENV2 && PS_NOISE == MS_NOISE && PS_MODW == MS_MODW && PS_RAND == MS_RAND &&
                PD_VIB == MD_VIB && PD_E1 == MD_E1 && PD_FCUT == MD_FCUT && PD_LEVEL == MD_LEVEL && PD_REV == MD_REV,
                "core.h PS_* / PD_* (a preset's MOD slots) == MS_* / MD_*");
-_Static_assert(MS_FNHIT == FN_SRC0 && MS_FNBAR == FN_SRC0 + 2u, "eng_lofi.c fn_read: the FN sources");
 _Static_assert(LW_DRIFT == 5, "core.h LW_*: params.c N_LWAVE6");
 _Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M4AMT + 1 == P_FM1_ATK, "matrix slots: 3 ids each");
 #define NMSLOT 4u
@@ -316,13 +315,16 @@ static __attribute__((noinline)) uint32_t kx_route(uint32_t i)
             m |= 2u >> s;
     return m;
 }
+/* (v1.5.0) the ARP's MOD on TIMB DEC PAN CUT (arp_mod, through the LIFE hook): the parts it moves, life.c life_master's
+ * mask (set by an ARP hit, seq.c arp_step_on; let go by the main loop, seq.c arp_poll, once the ARP or its AMOUNT is off) */
+static volatile uint8_t arp_mr;
 #include "life.c"                                       /* (V10.7.34) LIFE: what it needs is above */
 static int32_t fn_src(const track_t *t);                /* (filter2-mod: voice.c, F.NOISE) */
 static int32_t ramp_src(const track_t *t);              /* (seq.c: RAMP) */
 /* source s of the track: the per-track ones, the per-voice ones of the latest note-on */
 static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
 {
-    if (s >= MS_T1) return s == MS_RAMP ? ramp_src(t) : s < MS_OCTUP ? track_env[s - MS_T1] : s == MS_FNZ ? fn_src(t) : s >= MS_FNHIT ? fn_sg[(uint32_t)(t - trk) % NTRK].v[s - MS_FNHIT] : s >= MS_LIFE ? life_src(t, s) : kx_src(t, s);   /* (V10.7.22
+    if (s >= MS_T1) return s == MS_RAMP ? ramp_src(t) : s < MS_OCTUP ? track_env[s - MS_T1] : s == MS_FNZ ? fn_src(t) : s >= MS_FNHIT ? 0 : s >= MS_LIFE ? life_src(t, s) : kx_src(t, s);   /* (V10.7.22
                                                          * OCT+ OCT-: the keys; filter2-mod F.NOISE) */
     if ((s == MS_ENV || s == MS_ENV2) && (t->m_vi >= NVOICE || !t->v[t->m_vi].active)) return 0;
     switch (s) {
@@ -448,38 +450,111 @@ static __attribute__((noinline)) void clay_mod(track_t *t, mod_t *mp, int32_t *o
         }
     }
 }
-/* (funcmotion) a FUNC part's MOTION (fp_kp[2..5]) by its formula's own (fn_sg): STEREO the PAN by MOVE (NOTE: over its
- * line right, under it left; HIT: each onset the other side, the low ones, a kick, nearer the middle; BAR: a sweep over four
- * bars; ALL: HIT and BAR), TIMBRE the voices' CUT and knob A (open on the hits, drifting with the bars; COLOR's fold,
- * eng_lofi.c) */
-static __attribute__((noinline)) void func_mod(track_t *t, mod_t *mp, int32_t *off, uint32_t tr)
+/* (JIANT FM V10.8.89's) GLO > GLOBAL ENVELOPE (params.c genv_v) on track t, once a part's block while a knob is off its
+ * middle (life.mr: life_master's mask, LIFE's routes or this): ATK DEC REL each moved by its knob's steps (their times x
+ * 10000^(k/127)), SUS times that factor (GENV_F), and a DRUM-W kit's DECAY (P_E3: its hits') moved by DECAY's steps x1.5
+ * (the kit's 9 octaves over 127 against ENV's 13.3: the same factor), added to what the slots move them by, put back by
+ * mod_end. A parameter with no room left among the block's stays as it is. In the flash, as life_mod */
+/* (v1.5.0) the parameter an ARP MOD destination k (0 TIMB, 1 DEC, 2 PAN, 3 CUT) moves on engine e (eng_idx): WAVE's POS,
+ * MATH's VAR, DRUM-W's WT POS; ENV's DECAY (HIVE's, a kit's own DECAY); PAN; the part's CUTOFF. 0xFF: the voices' own (HIVE's
+ * shape; MATH's and HIVE's cut), or none (ALIEN, EXT) */
+static uint32_t arp_mod_id(uint32_t e, uint32_t k)
 {
-    const fn_sg_t *g = &fn_sg[tr];
-    const int16_t *k = fp_kp[tr];
-    int32_t h = g->v[0], b = g->v[2], z = g->v[1], x = (16384 + (h >> 1)) * (16384 + (z >> 1)) >> 15;
-    if (g->side) x = -x;
-    x = k[3] == 0 ? (z - g->line) * 4 : k[3] == 1 ? x : k[3] == 2 ? b : (x + b) >> 1;
-    if (k[2]) clay_off(t, mp, off, P_PAN, x * k[2] >> 7);
-    if (k[4]) {
-        x = k[4] * (h - 16384 + (b >> 1));
-        mp->cut += x >> 7;
-        clay_off(t, mp, off, P_E2, x >> 8);
+    if (e == ENGI_ALIEN || e == ENGI_INPUT)
+        return 0xFFu;
+    if (!k)
+        return e == ENGI_WAVE ? P_E1 : e == ENGI_LOFI ? P_E3 : e == ENGI_DRUM ? P_E2 : 0xFFu;
+    if (k == 1u)
+        return e == ENGI_HIVE ? P_E0 : e == ENGI_DRUM ? P_E3 : P_DEC;
+    return k == 2u ? P_PAN : e == ENGI_LOFI || e == ENGI_HIVE ? 0xFFu : P_FCUT;
+}
+/* (v1.5.0, the owner's "timbre arpeggiator with AMOUNT") the ARP's MOD on track t, once a part's block while arp_mr has it
+ * (genv_mod, the LIFE hook: in the flash): the last hit's value (s.mv, held to the next one, AMOUNT in it) on its DEST's
+ * TIMB DEC PAN CUT, up to half their range each way, added to what the slots move them by, put back by mod_end. AMOUNT 0
+ * never gets here (seq.c arp_step_on): the sound bit for bit */
+static __attribute__((noinline, minsize)) void arp_mod(track_t *t, int32_t *off)
+{
+    mod_t *const mp = &MOD;
+    uint32_t b, k, j, id, e = eng_idx(t->engine);
+    int32_t x = (int32_t)t->ar.s.mv - 128;
+    if (!t->p[P_AMODE] || !t->ax.amt || !x)
+        return;
+    b = arpc_dest_bits(t->ax.dest < ARPC_NDEST - 1u ? t->ax.dest + 1u : ARPC_D_TIMB);
+    for (k = 0; k < 4u; k++) {
+        if (!((b >> k) & 1u))
+            continue;
+        if ((id = arp_mod_id(e, k)) == 0xFFu) {         /* (the voices': a Q15 of their range, half of it) */
+            if (!k && e == ENGI_HIVE)
+                mp->shp += x * 129;
+            else if (k == 3u && (e == ENGI_LOFI || e == ENGI_HIVE))
+                mp->cut += x * 129;
+            continue;
+        }
+        for (j = 0; j < mp->nk && mp->kid[j] != id; j++)
+            ;
+        if (j == mp->nk) {
+            if (j >= sizeof mp->kid)                    /* (no room left: as it is) */
+                continue;
+            mp->kid[j] = (uint8_t)id;
+            mp->keep[j] = t->p[id];
+            off[j] = 0;
+            mp->nk++;
+        }
+        off[j] += x >> 1;                               /* (each a 0..127 knob, PAN -64..63: its steps) */
     }
 }
+static __attribute__((noinline, minsize)) void genv_mod(track_t *t, int32_t *off)
+{
+    mod_t *const mp = &MOD;
+    uint32_t k, j, id;
+    if ((life.rt >> ((uint32_t)(t - trk) % NTRK)) & 1u)
+        life_mod(t, off);                               /* (LIFE's routes on it, as before) */
+    if ((arp_mr >> ((uint32_t)(t - trk) % NTRK)) & 1u)
+        arp_mod(t, off);                                /* (v1.5.0) the ARP's MOD */
+    if (!GENV_ON)
+        return;
+    for (k = 0; k < 5u; k++) {
+        int32_t g = genv_v[k & 3u], v = t->p[P_ATK + (k & 3u)], f = GENV_F[g < 0 ? -g : g], d = v + g;
+        if (k == 2u)
+            d = g > 0 ? (v * f + 32) >> 6 : (v * 64 + f / 2) / f;
+        d = clamp(d, 0, 127) - v;
+        if (k == 4u)
+            d = t->engine == ENGI_DRUM ? genv_v[1] + (genv_v[1] >> 1) : 0;
+        if (!d)
+            continue;
+        id = k < 4u ? P_ATK + k : P_E3;
+        for (j = 0; j < mp->nk && mp->kid[j] != id; j++)
+            ;
+        if (j == mp->nk) {
+            if (j >= sizeof mp->kid)                    /* (no room left: as it is) */
+                continue;
+            mp->kid[j] = (uint8_t)id;
+            mp->keep[j] = t->p[id];
+            off[j] = 0;
+            mp->nk++;
+        }
+        off[j] += d;                                    /* (each a 0..127 knob: its steps) */
+    }
+}
+static void (*const volatile LIFE_MOD)(track_t *, int32_t *) RAM_RO(life_mod) = genv_mod;   /* (mod_begin's RAM copy: its
+                                                         * reach; GLOBAL ENVELOPE's, life_mod first) */
+static uint8_t al_on;                                   /* (v1.4a1) eng_alien.c: bit tr, part tr's station layers on it */
+static void al_mod(track_t *t, mod_t *mp, int32_t *off);   /* (eng_alien.c, in the flash) */
+static void (*const volatile AL_MOD)(track_t *, mod_t *, int32_t *) RAM_RO(al_mod_p) = al_mod;
 static __attribute__((noinline)) int mod_begin(track_t *t)
 {
     mod_t *const mp = &MOD;                          /* (0.6.71) this core's */
     const int16_t *p = t->p;
     int32_t lfo, off[NMSLOT + 9u];
-    uint32_t k, j, tr = (uint32_t)(t - trk) % NTRK, cl = clay[tr][CL_ON] != 0,
-             fm = t->eng_req == ENGI_FUNC && (fp_kp[tr][2] | fp_kp[tr][4]);   /* (funcmotion) */
+    uint32_t k, j, tr = (uint32_t)(t - trk) % NTRK, cl = clay[tr][CL_ON] != 0;
     mp->on = 0;
     math_request[(uint32_t)(t-trk)]=0;
     math_request_base[(uint32_t)(t-trk)]=(uint32_t)clamp(t->p[P_E2],0,191)|((uint32_t)clamp(t->p[P_E3],0,127)<<8);
     for (k = 0; k < NMSLOT; k++)
         if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k])
             break;
-    if (k == NMSLOT && !cl && !fm)
+    if (k == NMSLOT && !cl && !(((life.mr | al_on) >> tr) & 1u))   /* (v1.3b6) LIFE's routes on it (life.c life_master);
+                                                         * GLOBAL ENVELOPE on (life.mr: every track); (v1.4a1) an ALIEN station's layer */
         return 0;
     lfo = mulq15(t->lfo_val, t->lfo_fade);              /* (the LFO of the block before: track_render ticks it) */
     for (j = k; j < NMSLOT; j++)
@@ -536,8 +611,11 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     }
     if (cl)                                             /* (BYTE) DRONE CLAY's four, off the hot path (clay_mod) */
         clay_mod(t, mp, off, tr);
-    if (fm)
-        func_mod(t, mp, off, tr);
+    if ((al_on >> tr) & 1u)                             /* (v1.4a1) ALIEN's station: its sends and MOD on the part's */
+        AL_MOD(t, mp, off);
+    if ((life.mr >> tr) & 1u)                           /* (v1.3b6, JIANT FM's LIFE) FILTER TIMBRE STEREO FX: after the slots
+                                                         * (the matrix's LIFE on the track in mp->lof), in the flash */
+        LIFE_MOD(t, off);
     for (j = 0; j < mp->nk; j++) {
         uint32_t id = mp->kid[j];
         const param_desc_t *pd = mod_track_desc(t, id);
@@ -683,14 +761,14 @@ static int32_t mod_src_turn(int32_t was, int32_t v)
 }
 
 /* Selection policy only: stored IDs and DSP semantics never change here. */
-BTAPP_FN static int mod_dst_ok(const track_t *t, uint32_t d)
+static int mod_dst_ok(const track_t *t, uint32_t d)     /* (v1.4a1: out of the Bluetooth segment, its room) */
 {
     uint32_t e = eng_idx(t->eng_req), k;
     if (d >= MD_N) return 0;
     if (d == MD_CUT) {
     }
     if (d == MD_SHP && e == ENGI_DRUM) return 0;
-    if (d >= MD_FX1) return ENG_FN(e);                   /* (funcplay) FUNC's GROOVE; (v1.2b2) DRUM-F's */
+    if (d >= MD_FX1) return 0;                          /* (FUNC's GROOVE, DRUM-F's: retired; a stored route still drives them) */
     if (d >= MD_X1) return d == MD_GAIN && e != ENGI_DRUM;   /* (FORM's own: retired, DRONE CLAY routes the matrix's;
                                                          * gainall: its RATE B's, a synth's GAIN) */
     if (d == MD_PITCH && e == ENGI_DRUM) return 0;
@@ -713,7 +791,7 @@ BTAPP_FN static int mod_dst_offer_bt(const track_t *t, uint32_t d)
  * packages retain the generic selector; never call an unmatched segment. */
 static int mod_dst_offer(const track_t *t, uint32_t d)
 {
-    return bt_hw_seg() ? mod_dst_offer_bt(t, d) : d < MD_X1 || (d >= MD_FX1 && d < MD_N && ENG_FN(eng_idx(t->eng_req)));
+    return bt_hw_seg() ? mod_dst_offer_bt(t, d) : d < MD_X1;
 }
 
 /* Bounded, clamped navigation. An old unavailable route survives until edited. */

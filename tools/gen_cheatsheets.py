@@ -136,7 +136,7 @@ def controls():
          'The SEQ step: SEQ held + PRESETS.', 'FX › DELAY: PRESETS ▶ PRESETS ▶ OCT+'),
         ('4', 'KNOB 1 PICKS', 'The step, the bar, the slot, the stage, the operator, the kit\'s sound, the row. The track: '
          'always ALGORITHM.', 'SEQ › STEP: K1 = all 64 steps · SEQ › BAR: K1 = the bar'),
-        ('5', 'HOLD = THE LAYER', 'Held + SELECT: HOME GEN · EDIT SEQ LFO FX their dice · GLO the tempo · ENV SCL ARP '
+        ('5', 'HOLD = THE LAYER', 'Held + SELECT: HOME ALIEN WRITE · EDIT SEQ LFO FX their dice · GLO the tempo · ENV SCL ARP '
          'SAVE their chain.', 'SEQ + G5 CLR STEP · SAVE + C5 NAME'),
         ('6', 'THE SCREEN SAYS WHERE', 'Tabs on top: the section\'s groups, the one shown lit, a dot a page. Footer: '
          'SECTION · GROUP · page and n/N. HOME + OCT+: HELP, a line of the page\'s keys.', 'FX · DELAY · DELAY 2   6/17'),
@@ -147,7 +147,7 @@ def controls():
     rows = [
         ('MASTER', 'Master volume.'),
         ('SELECT', '<b>Walks the section\'s pages</b>, a page a detent, stopping at the ends (the MENU: every row). Held with a button: '
-                   'HOME <b>GEN</b>; EDIT · SEQ · LFO · FX their <b>dice</b> (OK keeps, CANCEL back); GLO the tempo; ENV · SCL · ARP · SAVE their chain.'),
+                   'HOME <b>ALIEN WRITE</b>; EDIT · SEQ · LFO · FX their <b>dice</b> (OK keeps, CANCEL back); GLO the tempo; ENV · SCL · ARP · SAVE their chain.'),
         ('PRESETS', '<b>Always sounds, by a list</b> on every page: the first turn opens it, PRESETS scrolls, <b>OCT+ loads</b>, OCT− or a few '
                     'seconds untouched close it. K1 the track, K2 the next engine, K3 FACTORY · USER · FAVORITE, K4 the type (BASS LEAD PAD …); '
                     'REC a favourite; ● the sound edited, not saved. Held with a button: <b>EDIT</b> the next engine\'s first sound, '
@@ -158,21 +158,21 @@ def controls():
         ('OCT− · OCT+', 'The keyboard\'s octave (both together: back to 0); on DRUM the kit stays put: +1/+2/+3 ratchet x2/x4/x8, −1 SHORT, −2 GHOST, −3 FLAM, each sound its own (grid KNOB 3 HIT). On action pages and dialogs: back / confirm.'),
         ('PLAY', 'Start / stop. GLO + PLAY: restart from the top.'),
         ('REC', 'Arms live recording on the selected track (notes and knob moves, overdub).'),
-        ('HOME', 'Tap: HOME (on HOME the next group: LIFE · MACROS · LIVE MIX · TRACKS · TIMELINE · ARRANGE · PARTS · GEN). <b>Hold: the MENU.</b> '
+        ('HOME', 'Tap: HOME (on HOME the next group: LIFE · MACROS · LIVE MIX · TRACKS · TIMELINE · ARRANGE · PARTS). <b>Hold: the MENU.</b> '
                  '+ OCT+: HELP on / off. + PRESETS: the tempo.'),
         ('KEYS', '27 keys play the selected track in its scale; with a layer held they become that layer\'s.'),
     ]
     t = '<table>' + ''.join(f'<tr><td class="n">{e(n)}</td><td>{d}</td></tr>' for n, d in rows) + '</table>'
     pb = [
-        ('HOME', 'LIFE (the voices alive, the tracks moving each other)  |  MACROS (M1–M4 over the beings)  |  LIVE MIX (FILTER · SPACE · CLIP · DUCK on the mix)  |  TRACKS (every track a lane: K1 track, LEVEL PAN REV; GLO + black key mute, + white key solo)  |  TIMELINE  |  ARRANGE  |  PARTS (tracks × parts: a head the part, a cell the track)  |  GEN: GEN 1 · GEN 2 · GEN 3', 'MENU'),
+        ('HOME', 'LIFE (the voices alive, the tracks moving each other)  |  MACROS (M1–M4 over the beings)  |  LIVE MIX (FILTER · SPACE · CLIP · DUCK on the mix)  |  TRACKS (every track a lane: K1 track, LEVEL PAN REV; GLO + black key mute, + white key solo)  |  TIMELINE  |  ARRANGE  |  PARTS (tracks × parts: a head the part, a cell the track)', 'MENU'),
         ('EDIT', 'SOUND: EDIT 1 · EDIT 2 (FORM: STATES · RULES, then TIMBRE · HARMONY · LAYERS · CLOCK)  |  TONE: FILTER · FILTER 2 · TONE  |  VOICES: VOICES · VOICES 2 · VOICES 3  |  AUTO KNOBS (last). DRUM: KIT: KIT · KIT 2 · KIT 3 · KIT 4  |  SOUND: SOUND 1–4  |  LEVELS 1–2  |  TONE: KIT LFO · FILTER · STEREO · VOICES', 'INIT · RECALL · sound mutes'),
-        ('SEQ', 'STEP  |  PATTERN: LENGTH · RHYTHM · TRACK  |  EUCLID: EUCLID · MODES · MUTATE  |  PLAYHEADS  |  STRETCH  |  STEP COND: STEP COND · COND 2  |  LOCKS: LOCKS · LYRICS  |  TRACK GEN', 'SEQ TOOLS'),
+        ('SEQ', 'STEP  |  PATTERN: LENGTH · RHYTHM · TRACK  |  EUCLID: EUCLID · MODES · MUTATE  |  PLAYHEADS  |  STRETCH  |  STEP COND: STEP COND · COND 2  |  LOCKS: LOCKS · LYRICS  |  TRACK GEN', 'SEQ EDIT'),
         ('FX', 'TRACK: SENDS · DIST · AUTO PAN  |  BUSES  |  DELAY: DELAY 1–3  |  REVERB 1–2  |  CHORUS  |  SLICER: SLICER · SLICER IN 1–2 · SL PITCH  |  MASTER · TAPE · EQ · BALANCE',
          'PUNCH-IN FX · the lane at the foot'),
         ('GLO', 'MIX: MIXER · BUS SENDS  |  COMP: COMP · COMP 2  |  SETUP: GLOBAL · SYSTEM · PORTS (at power-on GLO opens MIXER)', 'MUTE · SOLO · LEVEL · TAP'),
         ('ENV', 'ENV: ENV · ENV DEST · ENV 2', '—'),
         ('LFO', 'LFO: LFO · LFO 2 · LFO DEST  |  STEP MOD: STEP MOD · STEP MOD 2  |  MATRIX', 'MACROS M1–M4 (stay latched)'),
-        ('SCL', 'SCALE  |  CHORD  |  SCENE', 'ROOT by key'),
+        ('SCL', 'SCALE  |  CHORD', 'ROOT by key'),
         ('ARP', 'ARP: ARP · ARP 2', '—'),
         ('SAVE', 'TOOLS (CLEAR PROJECT first)  |  PROJECTS (pick · LOAD · ERASE · SAVE; NAME: K3 SONG / LOOP; where SAVE opens)  |  PART SLOTS  |  USER  |  PRESETS (from outside, USER / PART SLOTS come armed)', 'SONG layer · C5 NAME'),
         ('REC', '(transport)', 'CLEAR · CLICK · held alone: UNDO'),
@@ -237,7 +237,7 @@ def controls():
 
     b.append(sec('COMBOS'))
     combos = [
-        (k('HOME', cls='v') + ' + ' + k('SELECT', cls='v'), 'GEN, the song generator (HOME\'s last pages).'),
+        (k('HOME', cls='v') + ' + ' + k('SELECT', cls='v'), 'ALIEN WRITE: the radio into the tracks (SHIFT + KEEP on an ALIEN part too).'),
         (k('EDIT · SEQ · LFO · FX', cls='v') + ' + ' + k('SELECT', cls='v'), 'Their dice: sound · sequence · LFO · effects (KEEP? OK / CANCEL).'),
         (k('ENV · SCL · ARP · SAVE', cls='v') + ' + ' + k('SELECT', cls='v'), 'Into that section and along its chain.'),
         (k('SEQ') + ' + ' + k('G5'), 'CLR STEP: the cursor step and its locks (LOCKS: deletes the record).'),
@@ -283,7 +283,7 @@ def controls():
                            ('LEVELS 2', 'HATOP TOM RIM BELL'), ('SOUND', 'SOUND SIDE PITCH PMOD'),
                            ('SOUND 2', 'SOUND DECAY NOISE COLOR'), ('SOUND 3', 'SOUND MODE PM.TYPE DRIVE'),
                            ('SOUND 4', 'SOUND LAYER FEEDBK SEND'), ('STEREO', 'IMAGE - - - (DRUM-X; a synth: VOICES 2 IMAGE, in POLY)')]),
-        ('SCL · ARP', HEAT[2], [('SCALE', 'ROOT SCALE KEY SNAP TRANSP'), ('CHORD', 'CHORD VOICING STRUM -'), ('SCENE', 'ON TRACK ROLE CHORD'), ('ARP', 'MODE RATE OCT GATE'),
+        ('SCL · ARP', HEAT[2], [('SCALE', 'ROOT SCALE KEY SNAP TRANSP'), ('CHORD', 'CHORD VOICING STRUM -'), ('ARP', 'MODE RATE OCT GATE'),
                                 ('ARP 2', 'ARP SWG PROB HOLD ORDER')]),
         ('SEQ', HEAT[4], [('LENGTH', 'LEN DIV SWING GATE'), ('RHYTHM', 'SPAN FIT - -'), ('STRETCH', 'x/÷ REPEAT NUDGE ROTATE'), ('NUDGE', 'OCT− blue: the whole sequence by steps · OCT+ red: the cursor step in 64ths (MICRO)'), ('PLAYHEADS', 'HEAD RATE DIR INTVL'),
                           ('TRACK', 'PITCH CHANCE HUMAN REC Q'), ('EUCLID', 'HITS STEPS ROTATE VARY'), ('EUCLID · DRUM', 'HITS STEPS ROTATE LANE'), ('EUCLID · DRUM ALL', 'DENSITY STEPS ROTATE LANE'),
@@ -341,11 +341,11 @@ def sound():
          'Formulas as voices. <b>BYTE</b> (48 bytebeats), <b>FLOAT</b> (48 floatbeats: GRIT is FBK), <b>USER</b> (your own text, '
          'or one SEED invents), <b>FUNC</b> (SONG / BEAT: the formula is the arrangement). <b>CAOS</b> folds, jumps and feeds '
          'the time back; <b>TIME</b> (EDIT › TIME, with RTRG and CAOS) <b>LOCK</b> (the rhythm C4\'s on every key) · KEY · SYNC · FIJO; MOTION a note value of the tempo.'),
-        ('HIVE', HEAT[5], 'DECAY · TONE · STIFF · BITE', 'STRIKE · BOW · PLACE · HOLD',
-         'A swarm of four strings you strike or bow (v1.1b9). <b>DECAY</b> the same at every pitch, past 100 <b>SELF</b>: '
-         'they sustain themselves; <b>BITE</b> a saturation in the loop. <b>COLONY</b>: TUNE (5+9 UNI 4+8 OCT MIN7 MAJ7 TRI '
-         'SUB) · <b>SWARM</b> (detune, then cross modulation: beats to a howl) · <b>BLOOM</b> (an echo over them) · TIME. '
-         'HOME: DECAY TONE SWARM BLOOM.'),
+        ('HIVE', HEAT[5], 'MATERIAL · DECAY · BRIGHT · STIFF', 'SOURCE · FORMULA · GRAIN · LENGTH',
+         'A body something BYTE strikes or blows (v1.4.4). <b>MATERIAL</b>: BAR BELL SKIN PLATE GLASS WOOD, <b>BYTES</b> (the '
+         'formula\'s bytes its modes), <b>STRNG</b> (the strings of before). <b>SOURCE</b>: MATH (a formula), <b>TRACK</b> (the '
+         'other parts: the song plays it; LISTEN, LEVEL), PAD (the kit\'s). <b>LENGTH</b> past 96 <b>BLOW</b>. <b>TOUCH</b>: '
+         'PLACE · SPREAD · BITE · VAR (STRNG: TUNE). HOME: MATERIAL DECAY BRIGHT PLACE.'),
     ]
     ORDER = ['FORM', 'DRUM-X', 'WAVE', 'MATH', 'HIVE']   # (src/engines.c ENGINE_ORDER: PRESETS, KNOB 2 ENG)
     eng.sort(key=lambda r: ORDER.index(r[0]))
@@ -373,7 +373,7 @@ def sound():
                   'in POLY each voice its own place across the stereo field, drawn on the page (V10.52).</p>'))
     b.append(card('DICE', HEAT[5], '<p><b>EDIT + SELECT</b>: a random factory preset of the engine, every '
                   'parameter moved up to a quarter of its range. <b>FORM</b>: its own dice, all of it coherent (states, timbre, harmony, rules, clock); SEQ + SELECT its composition alone. DRUM-X: both sides of every sound around the factory '
-                  'kit. Heard at once: OCT+ OK keeps it, OCT- CANCEL brings the sound back. SEQ / LFO / FX + SELECT: the sequence, the LFO, the effects, the same way. HOME + SELECT (or HOME twice on HOME): <b>GEN</b>, the song generator, HOME\'s last three pages: GENRE (<b>EXPLORE</b>, where it opens: no genre, every rule broken; RANDOM; 43 genres; PRESETS too) · SEED · ENERGY · FORM; DRUMS · BASS · CHORDS · ARP · LEAD amounts; COMPLEX · SWING · HUMAN (SELECT: the next page). OCT+ makes the piece (again: a new seed), OCT- back to MACROS. GLO + G4 undoes.</p>'))
+                  'kit. Heard at once: OCT+ OK keeps it, OCT- CANCEL brings the sound back. SEQ / LFO / FX + SELECT: the sequence, the LFO, the effects, the same way. HOME + SELECT (or SHIFT + KEEP on an ALIEN part): <b>ALIEN WRITE</b>, what the radio plays written into the other tracks: SCOPE (SONG: sections A–D and rows, a draft; LOOP: the section now) · ROLES (3–5) · INTO (FREE, ALL) · SOUND (ALIEN: each style its own sounds, else the station timbre; GEN). OCT+ writes, OCT- cancels. GLO + G4 undoes.</p>'))
     b.append('</div>')
 
     b.append(sec('MODULATION'))
@@ -418,8 +418,7 @@ def sound():
                   '<p><b>ROOT and SCALE</b> are every melodic track\'s: CHR MAJ MIN DOR MIX PEN MPEN HARM PHRY LYD LOC MEL '
                   'BLUES WHOLE DIMHW DIMWH. KEY SNAP snaps keys or the sequence, <b>TRANSP</b> (SCALE KNOB 4) moves '
                   'every sequence along the scale. <b>CHORD</b>: a key plays a chord (TRIAD 7TH ADD9 SUS2 SUS4 in key, '
-                  'MAJ MIN 7 MAJ7 MIN7 POWER), VOICING LEAD leads each to the next, STRUM as a harp. <b>SCENE</b> (V10.24): each track a '
-                  'role (KEEP CHORD ARP BASS LEAD DRUM; BASS / LEAD a PATTERN, DRUM a STYLE or GEN) and one key plays them all; OCT+ dices the roles, REC records each.</p><h4>ARP MODES</h4><p class="dim">OFF UP DN UPDN RND ORD REPEAT DNUP '
+                  'MAJ MIN 7 MAJ7 MIN7 POWER), VOICING LEAD leads each to the next, STRUM as a harp.</p><h4>ARP MODES</h4><p class="dim">OFF UP DN UPDN RND ORD REPEAT DNUP '
                   'UP+8 CONV DIVG PINKY THUMB WALK CHORD <b style="color:#f4f1ea">TRNS</b> (the keys transpose the '
                   'sequence)</p>'))
     b.append(card('SONGS', HEAT[6],

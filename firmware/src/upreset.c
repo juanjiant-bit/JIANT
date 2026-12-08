@@ -61,7 +61,9 @@
 #define UP_OT_MARK 'O'                           /* before it (a signed byte each); without it: OTT off */
 #define UP_HV_AT (UP_OT_AT - 5u)                 /* (v1.1b9) the byte before the OTT's four: UP_HV_MARK, a HIVE sound's */
 #define UP_HV_MARK 'H'                           /* knobs the redesign's (without it: eng_hive.c hv_migrate, up_load) */
-_Static_assert(P_COUNT <= UP_HV_AT, "user presets: the parameters before the HIVE mark and the OTT's bytes");
+#define UP_HC_AT (UP_HV_AT - 1u)                 /* (v1.4.4) the byte before: UP_HC_MARK, a HIVE sound's knobs the body's */
+#define UP_HC_MARK 'C'                           /* (without it: HIVE's strings of before, eng_hive.c hv_convert, up_load) */
+_Static_assert(P_COUNT <= UP_HC_AT, "user presets: the parameters before the HIVE marks and the OTT's bytes");
 typedef struct {
     uint8_t used, ver, engine, np;               /* UP_USED, UP_VER, engine, P_COUNT when stored */
     char name[12];                               /* ASCII 32..126, 0-padded (no 0 when 12 long) */
@@ -185,7 +187,7 @@ static int up_pat_empty(const up_rec_t *r)
 /* UP_PUT arguments: slot, engine, name, P_COUNT x v14, 16 x (note, flags) [, kind, 16 x hi] -> *r (values not
  * yet clamped); 0 ok, 1 bad arguments. *slot gets the slot byte when there is one. kind 1 (and its 16 bytes):
  * a drum grid, the pairs the low 7 bits of each step's hits and accents, hi bit 0 / 1 their bit 7 (lane 8) */
-static __attribute__((noinline)) int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
+C2_IN static __attribute__((noinline)) int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
 {
     uint32_t i, n, k, end;
     if (na < 3u)
@@ -206,7 +208,7 @@ static __attribute__((noinline)) int up_parse(const uint8_t *a, uint32_t na, up_
     r->engine = a[1];
     r->np = P_COUNT;
     r->packed[UP_FM_AT] = UP_V04_MARK; r->packed[UP_VEL_AT] = UP_VEL_MARK; r->packed[UP_DT_AT] = UP_DT_MARK; r->packed[UP_WEST_AT] = UP_WEST_MARK; r->packed[UP_FB_AT] = UP_FB_MARK;
-    r->packed[UP_HV_AT] = UP_HV_MARK;
+    r->packed[UP_HV_AT] = UP_HV_MARK; r->packed[UP_HC_AT] = UP_HC_MARK;
     for (i = 0; i < n; i++)
         r->name[i] = (char)a[2 + i];
     for (i = 0; i < P_COUNT; i++, k += 2u)
@@ -362,7 +364,7 @@ static int up_store(uint32_t k, const char *name)
     r.engine = TSEL->eng_req;
     r.np = P_COUNT;
     r.packed[UP_FM_AT] = UP_V04_MARK; r.packed[UP_VEL_AT] = UP_VEL_MARK; r.packed[UP_DT_AT] = UP_DT_MARK; r.packed[UP_WEST_AT] = UP_WEST_MARK; r.packed[UP_FB_AT] = UP_FB_MARK;
-    r.packed[UP_HV_AT] = UP_HV_MARK;
+    r.packed[UP_HV_AT] = UP_HV_MARK; r.packed[UP_HC_AT] = UP_HC_MARK;
     up_set_name(&r, k, name);
     for (i = 0; i < P_COUNT; i++)
         up_set_value(&r, i, motion_base_value(TSEL, i));
@@ -415,15 +417,20 @@ static int up_load(uint32_t k)
         return 1;
     r = up_rec(k);
     up_values(r, v);
+    if (eng_idx(r->engine % NENGINES) == ENGI_HIVE && (r->ver < 4u || r->packed[UP_HC_AT] != UP_HC_MARK) && bt_hw_seg())
+        (void)hv_convert(v, 0xFFu);                                /* (v1.4.4) a HIVE sound of before: its strings, today's knobs */
     load_begin(t, LOAD_SOUND);
     panic_req |= (uint8_t)(1u << song.sel);
     {
+        uint32_t was = t->eng_req;
         fm1_irq_off();                                  /* the audio ISR must not see half a sound */
-        t->eng_req = r->engine;
+        t->eng_req = (uint8_t)eng_idx(r->engine % NENGINES);   /* (v1.4.2, as ui.c's: a retired number the engine that
+                                                         * plays it; v1.3's DRUM-F, 19, ALIEN: was a silent part) */
         for (i = 0; i < P_COUNT; i++)
             if (!param_kept(i))
                 t->p[i] = v[i];
         t->preset = 0;
+        arp_from_alien(t, was);                         /* (v1.4.9: ALIEN's capture knobs not the ARP's) */
         fm1_irq_on();
         if (eng_gone(r->engine) || r->engine == ENGI_DIGITAL)   /* a retired engine (core.h; eumel: DIGITAL too): ANALOG's
                                                          * first preset */
@@ -524,7 +531,6 @@ static void up_ui_named(uint32_t op, uint32_t k, const char *name)   /* 0 load, 
 {
     char l[4];
     int rc;
-    if(op==2u && func_on(TSEL)){ui_message("FUNC: SAVE THE PROJECT");return;}
     up_slot_label(l, k);
     if ((op < 2u || op == 3u) && !up_used(k)) {
         ui_message("EMPTY SLOT");

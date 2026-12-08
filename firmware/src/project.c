@@ -17,10 +17,9 @@
  * project (it plays as ANALOG's first, as SAMPLE does: proj_phys_gone). (V10.7.36) `phys` is read again: under 3,
  * engine 11 is NOISE (projects until V10.7.35), read as they are (BYTE: WEST retired, core.h).
  *
- * Format 8 ("FUN8", written since 1.0) = FUN7 with each track's FM6 patch (eng_fm6.c, the 128-byte packed
- * record, 4 x 128 bytes just before the name): a project is self-contained. On load an FM6 track's SLOT shows F n
- * when its patch is that factory one, else OWN (eng_fm6.c fm6_adopt; a stored 8..34, the B slots of the patch bank
- * before 1.0.3, is OWN too: the project has the patch).
+ * Format 8 ("FUN8", written since 1.0) = FUN7 with each track's FM6 patch (the 128-byte packed record, 4 x 128 bytes
+ * just before the name): a project was self-contained. (BYTE: FM6 retired; v1.4.4 cleanup: the patches are no longer
+ * held at all, read past and written as zeros, the layout kept.)
  * It is 3584 bytes (FUN7: 3388); FUN7 is read (its tracks get the init patch). The retained cache (proj_slot,
  * .noinit) grew with it: after an update its slot 1 still starts with a FUN7 record, which is read; the other
  * slots fail their hash and come back from flash (persist_boot).
@@ -78,6 +77,10 @@
 #define PROJ_PHYS 3u                           /* project_t.phys: PHYS without DUST and DRUM (2, see the top); (V10.7.36)
                                                 * 3: engine 11 is WEST (below: NOISE, proj_phys_gone) */
 #define PROJ_NAME_LEN 12u                      /* the name: FUN7 bytes PROJ_NAME_OFF.. (the reserved tail's end) */
+#define FM6_PACKED 128u                        /* a track's FM6 patch on disk (FUN8 .. FUNB, the FUNC format's flag 1): read
+                                                * past (FM6 retired in BYTE; v1.4.4 cleanup: here, eng_fm6.c gone) */
+#define PROJ_FMO_N (NTRK * 4u)                 /* FUNC's 'F' 'M' block (the parts' MOTION): read past */
+#define PROJ_FXR_N (NTRK * 5u)                 /* FUNC's 'F' 'X' block (RATE, LAYER B's): read past */
 typedef struct {                               /* one track */
     int16_t p[P_COUNT];
     uint8_t engine, preset;
@@ -95,7 +98,6 @@ typedef struct {
     proj_trk_t t[NTRK];
     chain_config_t chain;
     motion_store_t motion;
-    uint8_t fm6[NTRK][FM6_PACKED];             /* each track's FM6 patch, packed (eng_fm6.c) */
     dx_lane_t dx[8];                           /* the DRUM-X kit (drumx_voice.c) */
     uint16_t dx_mute;                          /* its mutes (eng_drum.c: the groups DXG_* in the first reserved byte, the
                                                 * sounds' DXM_LANE in the second) */
@@ -110,12 +112,15 @@ typedef struct {
     int8_t ott[NTRK][OT_N];                    /* (BYTE ott) each track's OTT (params.c ott_v, every value within 0 .. 100):
                                                 * 'O' 'T' after 'D' 'B' when one differs from its default (proj_ott_on);
                                                 * all 0 (none read): the defaults, OTT off */
-    int8_t life[LIFE_N + NTRK];                  /* (V10.7.34) LIFE (params.c life_v) less its defaults (0: every project of
-                                                * before, LIFE on): 'X' 'L' (proj_xm) */
-    uint8_t scene[4];                          /* (V10.31) SCL > SCENE: ON, then the six roles a nibble each (seq.c
-                                                * scn_on scn_role): FUNC's 'S' 'C' block after 'D' 'A', none before */
-    uint8_t scpat[(NTRK + 1) / 2];                        /* (V10.6k) SCENE's BASS/LEAD PATTERN and DRUM STYLE (seq.c scn_pat), a
-                                                * nibble each: FUNC's 'S' 'P' block after 'K' 'S', none before (= 0) */
+    int8_t life[LIFE_N + NTRK];                  /* (V10.7.34) LIFE (params.c life_v) less its defaults (0: LIFE off); (v1.3b6)
+                                                * JIANT FM's FILTER TIMBRE STEREO FX, then the tracks': 'L' 'F' (the
+                                                * last); an older project's 'X' 'L' read into them (proj_xm) */
+    int8_t ge[4];                              /* (FM V10.8.89) GLO > GLOBAL ENVELOPE (params.c genv_v, -19 .. 19): 'G' 'E'
+                                                * after 'L' 'F' (the last: an older firmware stops before it), when one is
+                                                * off its middle; absent (every project of before): OFF */
+    uint8_t scene[4];                          /* (V10.31) SCL > SCENE's 'S' 'C' block (v1.5.0: SCENE gone, an older
+                                                * project's read past and ignored, never written) */
+    uint8_t scpat[(NTRK + 1) / 2];             /* (V10.6k) SCENE's 'S' 'P' block, likewise */
     uint8_t dx_tone;                           /* (0.6.36) the kit's TONE (drumx_voice.c: BP, FEEDBK), its byte 7 */
     uint8_t dx_hands;                          /* (0.7.9) the kit's HANDS (drumx_voice.c), byte 0's high nibble (0 before);
                                                 * (0.9.9-snd1) its high nibble here GLUE (eng_drum.c dx_glue): FUNC's 'D' 'G'
@@ -131,6 +136,9 @@ typedef struct {
                                                 * 'F' 'S', the last (an older firmware stops before it), when one is set;
                                                 * none: the EUCLIDs. A project before it: its recorded loop ('C' 'R') read
                                                 * into them */
+    uint32_t wtid[WT_NS];                      /* (v1.3b5) the user wavetables it plays (wt_play.c): each one's id (its
+                                                * .jwt CRC-32) as saved, 0 none: 'W' 'T' after 'C' 'K', when one is set
+                                                * (an older firmware stops before it); a table not that one there: "U3 ?" */
     uint8_t mac_form[4];                       /* (JIANT BYTE) the macros' equations (mod.c macro_f): 'M' 'F', 0 before */
     uint8_t fugue[NTRK][3][2];                 /* (0.6.52) SEQ > FUGUE's heads (fugue.c): RATE | DIR << 4, INTERVAL (int8);
                                                 * FUNC's 'F' 'G' block, none before */
@@ -147,12 +155,9 @@ typedef struct {
                                                 * FUNC's 'G' 'T' after 'O' 'T', when either is on (absent: 0, off) */
     uint8_t cmix;                              /* (FM V10.8.36) FX > CHORUS's MIX (params.c cho_mix, 0..100): FUNC's 'C' 'M'
                                                 * after 'P' 'Q', when not 0 (absent: 0); in sum's padding */
-    uint8_t fpx[NTRK], fbl[NTRK];              /* (funcplay) a FUNC part's: bit 7 its 'F' 'P' block (none: its GROOVE and
-                                                * LAYERS as written, eng_lofi.c func_neutral), bit 2 KEYS OFF; its BLEND */
-    uint8_t fmo[NTRK][4];                      /* (funcmotion) the FUNC parts' MOTION (eng_lofi.c fp_kp[2..5]): one 'F' 'M'
-                                                * block after the 'F' 'P's, when not all 0 (absent: 0, still) */
-    int8_t fxr[NTRK][5];                       /* (func-rate) their RATE, B LEVEL TONE OCT RATE (fp_kp[6..10]): one 'F' 'X'
-                                                * block after 'F' 'M', when not all 0 (absent: 0, as before) */
+    /* (v1.4.4 cleanup) FUNC's KEYS BLEND MOTION RATE ('F' 'P', 'F' 'M', 'F' 'X': FUNC retired in v1.4a1, its parts ALIEN's)
+     * and each track's FM6 patch (FUN8 .. FUNB's block, the FUNC format's per-track one: FM6 retired in BYTE) are no
+     * longer held: read past, never written (PROJ_FMO_N, PROJ_FXR_N, FM6_PACKED their sizes on disk) */
     uint8_t vis[5];                            /* (visgen) HOME > VIS's song (ui_vis.c vis_id): GEN's seed (2), its genre + 1
                                                 * (0: not GEN's), energy, the recipe byte (OCT+): 'V' 'S' after 'F' 'X',
                                                 * when set (absent: 0) */
@@ -161,6 +166,19 @@ typedef struct {
     int8_t dwt;                                /* (FEEDBK) the DRUM-W kit's TONE (drumx_voice.c dw_ktone, -64..63): 'D' 'B'
                                                 * after 'V' 'S', always; absent (a project of before, its EDIT 3 WAVE):
                                                 * its DRUM part's WAVE - 64, that part's EDIT 3 (FEEDBK) 0 */
+    uint8_t dwk[2];                            /* (v14g) the KICK's CLICK and DRIVE (drumx_voice.c dw_kck): 'D' 'K' after
+                                                * 'D' 'Y', when not 0 0 */
+    uint8_t ddp[NTRK];                         /* (v14g) each part's DUCK depth (fx.c duck_dp, 0 MASTER's): 'D' 'P' after
+                                                * 'D' 'K', when one is set */
+    uint8_t dwc[4];                            /* (v14h) DRUM-W's CURVE: SWEEP SNAP METAL CUBE (drumx_voice.c dw_crv): 'D' 'C'
+                                                * after 'D' 'P', when not all 0 */
+    uint8_t dwy[4];                            /* (v1.4b2) the DRUM-W SNARE's layer (drumx_voice.c dw_snr: BODY TUNE WIRES
+                                                * LENGTH): 'D' 'Y' after the 'A' 'L's, when not all 0 (absent: 0, none, the
+                                                * snare as before; an older firmware stops before it) */
+    uint8_t arp[NTRK][AX_N];                   /* (v1.5.0) each track's ARP's new settings (core.h arpx_t: HITS STEPS ROT SRC
+                                                * DEST E2 AMT SEED, 0 each its default): 'A' 'P' after 'H' 'C', when one is
+                                                * set (an older firmware stops before it: its ARP as it was; absent, every
+                                                * project of before: the defaults, HITS 0 every step, AMT 0 no MOD) */
     uint32_t sum;
 } project_t;
 /* Serialized FUN7 keeps the retained cache's exact extent. Params are biased
@@ -337,24 +355,20 @@ static __attribute__((noinline)) uint32_t proj_xm(project_t *q, const uint8_t *b
         }
         n += h + NTRK;
     }
-    /* (V10.7.34) LIFE: 'X' 'L' and its ten values (0 .. 100 a byte: HOME > LIFE's four, the tracks'), when one is not
-     * its default; the last (firmware before stops at it). Without it: the defaults (LIFE on) */
+    /* (V10.7.34) LIFE's 'X' 'L' and its ten values (0 .. 100 a byte: the old HOME > LIFE's LIFE NUM FRAG LINK, the
+     * tracks'), the last a project of before v1.3b6 has here; read, never written since (v1.3b6: JIANT FM's LIFE, its
+     * 'L' 'F' block at the file's end). The old LIFE was the formulas' exchange, TIMBRE's now: its amount TIMBRE (0 when
+     * its three were 0: it did nothing), FILTER STEREO FX 0 (they did not exist), each track's LIFE as it was; the
+     * exchange's balance (NUM FRAG LINK) the new one's, fixed */
     if (room) {
         if (pos + 2u + LIFE_N + NTRK <= room && b[pos] == 'X' && b[pos + 1u] == 'L') {
-            for (k = 0; k < LIFE_N + NTRK; k++)
-                q->life[k] = (int8_t)((b[pos + 2u + k] > 100u ? 100 : b[pos + 2u + k]) - life_def(k));
+            const uint8_t *o = b + pos + 2u;
+            q->life[LIFE_TIMBRE] = (int8_t)(o[1] | o[2] | o[3] ? (o[0] > 100u ? 100 : o[0]) : 0);
+            for (k = 0; k < NTRK; k++)
+                q->life[LIFE_N + k] = (int8_t)((o[LIFE_N + k] > 100u ? 100 : o[LIFE_N + k]) - LIFE_TDEF);
             pos += 2u + LIFE_N + NTRK;
         }
         return pos - start;
-    }
-    for (k = 0, x = 0; k < LIFE_N + NTRK; k++) x |= (uint32_t)(uint8_t)q->life[k];
-    if (x) {
-        if (b) {
-            b[pos + n] = 'X'; b[pos + n + 1u] = 'L';
-            for (k = 0; k < LIFE_N + NTRK; k++)
-                b[pos + n + 2u + k] = (uint8_t)(q->life[k] + life_def(k));
-        }
-        n += 2u + LIFE_N + NTRK;
     }
     return n;
 }
@@ -449,18 +463,135 @@ static __attribute__((noinline)) void proj_func_in(project_t *q)
     uint32_t k, hit = 0;
     for (k = 0; k < NTRK; k++) {
         proj_trk_t *d = &q->t[k];
-        if (d->engine != ENGI_LOFI || d->p[P_E1] != RW_FUNC)
+        if ((d->engine != ENGI_LOFI || d->p[P_E1] != RW_FUNC) && d->engine != ENGI_DRUMF)
             continue;
-        d->engine = ENGI_FUNC;
-        d->preset = (uint8_t)(d->p[P_E7] >= 1 && d->p[P_E7] < (int)FUNC_NFORM ? d->p[P_E7] - 1 : 0);
+        al_from_func_p(d->p);                           /* (v1.4a1) FUNC and DRUM-F retired: the part ALIEN's, its knobs
+                                                         * ALIEN's defaults (the rest of the part as it was) */
+        d->engine = ENGI_ALIEN;
+        d->preset = 0;
         hit = 1;
     }
     if (hit)
         q->sum = proj_sum(q);
 }
+/* (v1.4.4) a project of before the body (no 'H' 'C'): its HIVE parts the strings they were, their knobs as today's
+ * (eng_hive.c hv_convert), their factory sound the nearest one's (its name). Idempotent with the mark */
+static uint8_t proj_hc;                                 /* proj_unpack_c read 'H' 'C' (or the project is today's own) */
+static __attribute__((noinline)) void proj_hive_in(project_t *q)
+{
+    uint32_t k, hit = 0;
+    if (!bt_hw_seg())                                   /* (hv_convert: the second segment's; without it, as it is) */
+        return;
+    for (k = 0; k < NTRK; k++) {
+        proj_trk_t *d = &q->t[k];
+        if (d->engine != ENGI_HIVE)
+            continue;
+        d->preset = (uint8_t)hv_convert(d->p, d->preset);
+        hit = 1;
+    }
+    proj_hc = 1;
+    if (hit)
+        q->sum = proj_sum(q);
+}
+/* (v1.4a1) ALIEN's captures, 'A' 'L' after 'L' 'F' (an older firmware stops before it): a block an ALIEN part with
+ * captures, its number, the slots' mask (2 bytes), then each capture whole (eng_alien.c al_gen_t, 128 B). They live in
+ * the parts' COMB lines, not in project_t: packed from them when the project was captured from the parts
+ * (proj_al_live), else copied from the store it was read from (proj_al_at, proj_al_n), and put back by the restore */
+static const uint8_t *proj_al_at;
+static uint16_t proj_al_n;
+static uint8_t proj_al_live, proj_al_v2;
+/* (v1.4b2) the knobs' new set (RADIO: DIAL CLIMATE WEIRD VOICES, SIGNAL: WORLD DRIFT DENSITY SPACE): a project that has
+ * them starts its 'A' 'L' blocks with a mark ('A' 'L' 0x82 0 0: an older firmware stops there); one without, its ALIEN
+ * parts' knobs read as the old set (DIAL BIAS WILD STATIC WORLD CORRUPT LAYER AIR) and moved over */
+static uint32_t proj_al_mark(const project_t *q, uint8_t *b, uint32_t pos)
+{
+    uint32_t t;
+    for (t = 0; t < NTRK && q->t[t].engine != ENGI_ALIEN; t++) {}
+    if (t == NTRK) return pos;
+    if (b) { b[pos] = 'A'; b[pos + 1u] = 'L'; b[pos + 2u] = 0x82u; b[pos + 3u] = 1; b[pos + 4u] = 0; }   /* (v1.4.2: byte 3
+                                                         * bit 0, the parts' RADIO (P_ARATE) valid; an older firmware skips
+                                                         * bytes 3 and 4) */
+    return pos + 5u;
+}
+static void proj_al_params(project_t *q)
+{
+    static const uint8_t CL[5] = {64, 72, 56, 104, 16}, VO[5] = {64, 36, 108, 48, 56};
+    uint32_t k, hit = 0;
+    for (k = 0; k < NTRK; k++)                          /* (v1.4.2) a project from before RADIO: its ALIEN parts ON (P_ARATE
+                                                         * was the ARP's RATE, never ALIEN's), as they played */
+        if (q->t[k].engine == ENGI_ALIEN && !(proj_al_v2 & 2u) && q->t[k].p[P_ARATE] != 1) { q->t[k].p[P_ARATE] = 1; hit = 1; }
+    if (proj_al_v2) { if (hit) q->sum = proj_sum(q); return; }
+    for (k = 0; k < NTRK; k++) {
+        int16_t *p = q->t[k].p;
+        int32_t bias, wild, corr, layer;
+        if (q->t[k].engine != ENGI_ALIEN) continue;
+        bias = clamp(p[P_E1], 0, 4); wild = clamp(p[P_E2], 0, 127); corr = clamp(p[P_E5], 0, 127); layer = p[P_E6];
+        p[P_E1] = CL[bias];
+        p[P_E2] = (int16_t)clamp(wild * 3 / 4 + corr / 2, 0, 127);
+        p[P_E3] = VO[bias];                             /* (STATIC gone: a radio's own now) */
+        p[P_E5] = 40;                                   /* DRIFT */
+        p[P_E6] = (int16_t)(layer ? 80 : 96);           /* DENSITY (was LAYER) */
+        p[P_E7] = 64;                                   /* SPACE (was AIR) */
+        hit = 1;
+    }
+    if (hit) q->sum = proj_sum(q);
+}
+static uint32_t proj_al_out(const project_t *q, uint8_t *b, uint32_t pos)   /* b 0: the bytes it takes */
+{
+    uint32_t t, k, m;
+    pos = proj_al_mark(q, b, pos);
+    if (!proj_al_live) {                                /* (byte by byte, upward: the copy staged in b itself by proj_pack
+                                                         * lies at or after b + pos) */
+        if (b) for (k = 0; k < proj_al_n; k++) b[pos + k] = proj_al_at[k];
+        return pos + proj_al_n;
+    }
+    for (t = 0; t < NTRK; t++) {
+        if (q->t[t].engine != ENGI_ALIEN || !(m = al_caps_mask(t))) continue;
+        if (b) { b[pos] = 'A'; b[pos + 1u] = 'L'; b[pos + 2u] = (uint8_t)t; b[pos + 3u] = (uint8_t)m; b[pos + 4u] = (uint8_t)(m >> 8); }
+        pos += 5u;
+        for (k = 0; k < 16u; k++)
+            if (m >> k & 1u) { if (b) memcpy(b + pos, al_cap_get(t, k), 128u); pos += 128u; }
+    }
+    return pos;
+}
+static uint32_t proj_al_in(const uint8_t *b, uint32_t pos, uint32_t room)   /* the blocks found, noted (not read) */
+{
+    uint32_t at;
+    if (pos + 5u <= room && b[pos] == 'A' && b[pos + 1u] == 'L' && b[pos + 2u] == 0x82u) { proj_al_v2 = (uint8_t)(1u | (b[pos + 3u] & 1u) << 1); pos += 5u; }
+    at = pos;
+    while (pos + 5u <= room && b[pos] == 'A' && b[pos + 1u] == 'L' && b[pos + 2u] < NTRK) {
+        uint32_t m = (uint32_t)b[pos + 3u] | (uint32_t)b[pos + 4u] << 8, c = 0;
+        for (; m; m &= m - 1u) c++;
+        if (pos + 5u + c * 128u > room) break;
+        pos += 5u + c * 128u;
+    }
+    proj_al_at = b + at;
+    proj_al_n = (uint16_t)(pos - at);
+    return pos;
+}
+static void proj_al_restore(const project_t *q)        /* the restore: the stored captures into the ALIEN parts' lines */
+{
+    uint32_t t, k, pos = 0;
+    if (proj_al_live) return;                           /* (captured from the parts: they hold them already) */
+    for (t = 0; t < NTRK; t++)
+        if (q->t[t].engine == ENGI_ALIEN) al_caps_clear(t);
+    while (proj_al_at && pos + 5u <= proj_al_n) {
+        const uint8_t *a = proj_al_at + pos;
+        uint32_t tr = a[2], m = (uint32_t)a[3] | (uint32_t)a[4] << 8;
+        pos += 5u;
+        for (k = 0; k < 16u; k++)
+            if (m >> k & 1u) {
+                if (pos + 128u > proj_al_n) return;
+                if (tr < NTRK && q->t[tr].engine == ENGI_ALIEN) al_cap_put(tr, k, proj_al_at + pos);
+                pos += 128u;
+            }
+    }
+}
 static int proj_import(project_t *q, const void *b, int n)
 {
     proj_sl_found = 0;
+    proj_hc = 0;
+    proj_al_live = 0; proj_al_at = 0; proj_al_n = 0; proj_al_v2 = 0;
     if (!proj_import_any(q, b, n) || !proj_engines_ok(q))
         return 0;
     if (!proj_sl_found) {
@@ -468,7 +599,10 @@ static int proj_import(project_t *q, const void *b, int n)
         q->sum = proj_sum(q);
     }
     proj_phys_gone(q);
+    proj_al_params(q);                                  /* (v1.4b2) an older ALIEN's knobs: the new set */
     proj_func_in(q);
+    if (!proj_hc)                                       /* (v1.4.4) HIVE's knobs of before: the strings' */
+        proj_hive_in(q);
     return 1;
 }
 static int proj_import_any(project_t *q, const void *b, int n)
@@ -480,6 +614,7 @@ static int proj_import_any(project_t *q, const void *b, int n)
     if (n == (int)sizeof *q && proj_ok((const project_t *)b)) {
         memcpy(q, b, sizeof *q);
         proj_sl_found = 1;                              /* (today's own: its SLICER globals) */
+        proj_hc = 1;                                    /* (.. its HIVE parts the body's) */
         return 1;
     }
     return 0;                                           /* (FUN1 .. FUN6, Felucca betas to 1.0.2: retired) */
@@ -562,14 +697,8 @@ static uint32_t proj_step_size(const step_t *s)
     return 2u + nn + (x ? 1u + (x & 1u ? 2u : 0u) + (x & 2u ? 1u : 0u) + (x & 16u ? 2u : 0u) + (x & 32u ? 4u : 0u) +
                           (x & 64u ? 3u : 0u) + (x & 128u ? 4u : 0u) : 0u);
 }
-static int proj_fm_kept(const project_t *q, uint32_t t)
-{
-    (void)q; (void)t;
-    return 0;                                           /* (BYTE: FM6 removed, no track keeps a patch) */
-}
 static int16_t proj_pdef(uint32_t engine, uint32_t i) { return param_store_def(engine, i); }
 /* the bytes q takes as FUNC up to the tail (PROJC_PFX_OFF: the room); more than the room: PART FULL */
-static int proj_sc_used(const project_t *q) { return q->scene[0] || q->scene[1] || q->scene[2] || q->scene[3]; }   /* (V10.31) */
 static int proj_fg_used(const project_t *q)            /* (0.6.52) a FUGUE head on: its block is written */
 {
     uint32_t t, h;
@@ -620,7 +749,7 @@ static const uint8_t PROJ_PSQ_DEF[PSQ_BYTES] = PSQ_DEF_BYTES;
 static int proj_psq_used(const project_t *q) { return memcmp(q->psq, PROJ_PSQ_DEF, PSQ_BYTES) != 0; }   /* (BYTE) PUNCH SEQ's block */
 static uint32_t proj_packed_size(const project_t *q)
 {
-    uint32_t n = (proj_sc_used(q) ? 6u : 0u) + (q->g[G_DRTIM] ? 3u : 0u) + 68u + sizeof q->chain + 4u + q->motion.count * sizeof q->motion.event[0] + 2u + G_SL_N, t, i;
+    uint32_t n = (q->g[G_DRTIM] ? 3u : 0u) + 68u + sizeof q->chain + 4u + q->motion.count * sizeof q->motion.event[0] + 2u + G_SL_N, t, i;
     if (proj_djf_events(&q->motion))                    /* (0.9.1) the DJ FILTER's records: their block's head */
         n += 3u;
     if (proj_mf_tracks(q))                              /* (0.9.1) MICRO's 64ths: their block */
@@ -628,11 +757,7 @@ static uint32_t proj_packed_size(const project_t *q)
     n = proj_blk(0, n, 0, q->psq, PSQ_BYTES, (uint32_t)proj_psq_used(q));   /* (BYTE) PUNCH SEQ's */
     if (q->cmix)                                        /* (FM V10.8.36) CHORUS MIX */
         n += 3u;
-    for (t = 0; t < NTRK; t++)                          /* (funcplay) FUNC's */
-        if (q->fpx[t] & 128u) n += 5u;
-    n = proj_blk(0, n, 0, q->fmo, sizeof q->fmo, PB_ANY);   /* (funcmotion) */
     if (q->g[G_HPROG]) n += 6u;                         /* (BYTE) SCL > HARMONY */
-    n = proj_blk(0, n, 0, q->fxr, sizeof q->fxr, PB_ANY);   /* (func-rate) */
     n = proj_blk(0, n, 0, q->vis, sizeof q->vis, (uint32_t)(q->vis[2] | q->vis[4]) != 0u);   /* (visgen) */
     n += 3u;                                            /* (FEEDBK) the kit's TONE: 'D' 'B' */
     if (q->dx_hands >> 4)                               /* (snd1) the kit's GLUE, when on */
@@ -662,7 +787,7 @@ static uint32_t proj_packed_size(const project_t *q)
             n += 4u + proj_lyr_len(q->lyr[t]);
     for (t = 0; t < NTRK; t++) {
         uint32_t e = q->t[t].engine < NENGINES ? q->t[t].engine : 0u;
-        n += 3u + PROJC_PMAP + 8u + (proj_fm_kept(q, t) ? FM6_PACKED : 0u);
+        n += 3u + PROJC_PMAP + 8u;
         for (i = 0; i < P_COUNT; i++)
             n += q->t[t].p[i] != proj_pdef(e, i);
         for (i = 0; i < NSTEP; i++)
@@ -671,14 +796,22 @@ static uint32_t proj_packed_size(const project_t *q)
     for (t = 0; t < NTRK; t++)
         if (q->fit[t]) { n += 2u + NTRK; break; }
     n = proj_blk(0, n, 0, q->split, sizeof q->split, PB_ANY);
-    n = proj_blk(0, n, 0, q->scpat, sizeof q->scpat, PB_ANY);
     n += 2u + 24u;                                      /* (v1.2b2: DRUM-X's lanes' 'D' 'Q' and 'D' 'U', zeros) */
     n += 10u + 2u + NTRK;
     n += proj_xm((project_t *)(uintptr_t)q, 0, 0, 0);   /* (V10.7.30) BALANCE, NOISE; (V10.7.33) CRUSH */
     n = proj_blk(0, n, 0, q->ott, sizeof q->ott, proj_ott_on(q));   /* (BYTE ott) */
     n = proj_blk(0, n, 0, q->gt, sizeof q->gt, PB_ANY) + 2u;   /* (v1.1b7) GATE; (v1.1b9) 'H' 'V' */
     n = proj_blk(0, n, 0, q->fsp, sizeof q->fsp, PB_ANY);   /* (v1.1b12 speed) */
-    return proj_blk(0, n, 0, q->clay_ln, sizeof q->clay_ln, PB_ANY);   /* (v1.2) DRONE CLAY's lines */
+    n = proj_blk(0, n, 0, q->clay_ln, sizeof q->clay_ln, PB_ANY);   /* (v1.2) DRONE CLAY's lines */
+    n = proj_blk(0, n, 0, q->wtid, sizeof q->wtid, PB_ANY);   /* (v1.3b5) the user wavetables' ids */
+    n = proj_blk(0, n, 0, q->life, sizeof q->life, PB_ANY);   /* (v1.3b6) LIFE's */
+    n = proj_al_out(q, 0, n);                           /* (v1.4a1) ALIEN's captures */
+    n = proj_blk(0, n, 0, q->dwy, sizeof q->dwy, PB_ANY);   /* (v1.4b2) the SNARE's layer */
+    n = proj_blk(0, n, 0, q->dwk, sizeof q->dwk, PB_ANY);   /* (v14g) the KICK's */
+    n = proj_blk(0, n, 0, q->ddp, sizeof q->ddp, PB_ANY);   /* (v14g) the parts' DUCK depths */
+    n = proj_blk(0, n, 0, q->dwc, sizeof q->dwc, PB_ANY);   /* (v14h) CURVE */
+    n = proj_blk(0, n, 0, q->ge, sizeof q->ge, PB_ANY) + 2u;   /* (FM V10.8.89) GLOBAL ENVELOPE's; (v1.4.4) 'H' 'C' */
+    return proj_blk(0, n, 0, q->arp, sizeof q->arp, PB_ANY);   /* (v1.5.0) the ARP's */
 }
 static int proj_split_ok(const uint8_t *s)
 {
@@ -687,7 +820,7 @@ static int proj_split_ok(const uint8_t *s)
 }
 static int proj_pack(project_store_t *out, const project_t *q)
 {
-    uint8_t *b = out->raw; uint32_t pos = 68u, t, i; uint32_t magic = PROJ_MAGIC, size = PROJ_STORE_SIZE, sum;
+    uint8_t *b = out->raw; uint32_t pos = 68u, t, i, al_in = 0; uint32_t magic = PROJ_MAGIC, size = PROJ_STORE_SIZE, sum;
     proj_full = 0;
     proj_why = '1';                                     /* (V10.7.19) which check refused it, said after SAVE FORMAT ERROR:
                                                          * 1 KEY SPLIT, 2 FIT / engine, 3 an FM6 patch, 4 a parameter,
@@ -698,10 +831,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
         proj_why_t = (uint8_t)('1' + t);
         proj_why = '2';
         if ((q->fit[t] & 127u) > 64u || q->t[t].engine >= NENGINES) return 0;
-        proj_why = '3';
-        for (i = 0; i < FM6_PACKED; i++)
-            if (q->fm6[t][i] > 127u) return 0;
-        proj_why = '4';
+        proj_why = '4';                                 /* ('3', an FM6 patch: none held since v1.4.4) */
         for (i = 0; i < P_COUNT; i++)
             if (q->t[t].p[i] < -128 || q->t[t].p[i] > 127) return 0;   /* (v1.1b2: -128, a matrix AMT's -200 %) */
         for (i = 0; i < NSTEP; i++) {
@@ -723,13 +853,30 @@ static int proj_pack(project_store_t *out, const project_t *q)
     proj_why = '9';
     if (!dx_kit_ok(q->dx)) return 0;
     if (proj_packed_size(q) > PROJC_PFX_OFF) { proj_full = 1; return 0; }
-    memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
+    if (!proj_al_live && proj_al_n && proj_al_at >= b && proj_al_at < b + sizeof *out) {
+        /* (v1.4.2) the captures read from out itself (a Studio backup restored, a project renamed: proj_import of the
+         * same buffer): staged at the end of the room before PROJC_PFX_OFF, where nothing before them is written (the
+         * size checked above), not cleared, then moved down into place by proj_al_out (was: cleared first, saved as
+         * zeros, and the blocks after them lost at the next load). No RAM aside, no memmove (byte by byte, from the top) */
+        uint8_t *d = b + PROJC_PFX_OFF - proj_al_n;
+        if (d > proj_al_at)
+            for (i = proj_al_n; i--; ) d[i] = proj_al_at[i];
+        else
+            for (i = 0; i < proj_al_n; i++) d[i] = proj_al_at[i];
+        proj_al_at = d;
+        al_in = 1;
+    }
+    if (al_in) {
+        memset(b, 0, PROJC_PFX_OFF - proj_al_n);
+        memset(b + PROJC_PFX_OFF, 0, sizeof *out - PROJC_PFX_OFF);
+    } else
+        memset(out, 0, sizeof *out);
+    memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
     memcpy(b + 8, q->g, G_NSTORE * 2u); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = P_COUNT;
     b[67] = NTRK; b[65] = PROJ_DT_MARK;
     for (t = 0; t < NTRK; t++) {
-        uint32_t e = q->t[t].engine, map, fm = (uint32_t)proj_fm_kept(q, t);
-        b[pos++] = (uint8_t)e; b[pos++] = q->t[t].preset; b[pos++] = (uint8_t)fm;
-        if (fm) { memcpy(b + pos, q->fm6[t], FM6_PACKED); pos += FM6_PACKED; }
+        uint32_t e = q->t[t].engine, map;
+        b[pos++] = (uint8_t)e; b[pos++] = q->t[t].preset; b[pos++] = 0u;   /* (no FM6 patch: FM6 retired) */
         map = pos;
         pos += PROJC_PMAP;
         for (i = 0; i < P_COUNT; i++)
@@ -833,8 +980,6 @@ static int proj_pack(project_store_t *out, const project_t *q)
     }
     pos += proj_tp(q, b, pos, 0);                       /* (0.9.9-snd8) the master's TAPE, when on (after DRIVE's) */
     pos += proj_eq((project_t *)(uintptr_t)q, b, pos, 0);
-    pos = proj_blk(b, pos, PB('S', 'C'), q->scene, sizeof q->scene, (uint32_t)proj_sc_used(q));   /* (V10.31) SCENE, when on
-                                                         * or a role set (last: before, it stops here) */
     if (q->g[G_DRTIM]) {                                /* (V10.49) the delay's R TIME, when set (the last: before, it stops here) */
         b[pos++] = 'D'; b[pos++] = 'R'; b[pos++] = (uint8_t)clamp(q->g[G_DRTIM], 0, 6);
     }
@@ -844,7 +989,6 @@ static int proj_pack(project_store_t *out, const project_t *q)
         for (t = 0; t < NTRK; t++) b[pos++] = fit_valid(q->fit[t]);
     }
     pos = proj_blk(b, pos, PB('K', 'S'), q->split, sizeof q->split, PB_ANY);
-    pos = proj_blk(b, pos, PB('S', 'P'), q->scpat, sizeof q->scpat, PB_ANY);   /* (V10.6k) SCENE's patterns (the last) */
     pos += proj_xm((project_t *)(uintptr_t)q, b, pos, 0);   /* (V10.7.30) BALANCE, NOISE (firmware before: the last);
                                                          * (V10.7.33) CRUSH after them */
     pos = proj_blk(b, pos, PB('D', 'Q'), PROJ_Z, 24u, 1u);   /* (v1.2b2: DRUM-X's lanes' modifiers and texts, none) */
@@ -866,19 +1010,13 @@ static int proj_pack(project_store_t *out, const project_t *q)
                                                          * before it) */
         b[pos++] = 'C'; b[pos++] = 'M'; b[pos++] = q->cmix;
     }
-    for (t = 0; t < NTRK; t++)                          /* (funcplay) a FUNC part's KEYS and BLEND, after CM (an
-                                                         * older firmware stops before them) */
-        if (q->fpx[t] & 128u) {
-            b[pos++] = 'F'; b[pos++] = 'P'; b[pos++] = (uint8_t)t; b[pos++] = q->fpx[t] & 7u; b[pos++] = q->fbl[t];
-        }
-    pos = proj_blk(b, pos, PB('F', 'M'), q->fmo, sizeof q->fmo, PB_ANY);   /* (funcmotion) MOTION, after them (an older
-                                                         * firmware stops) */
+    /* (v1.4.4 cleanup: FUNC's 'F' 'P' and 'F' 'M' blocks were here, after CM: retired, never written) */
     if (q->g[G_HPROG]) {                                /* (BYTE, FM V10.7.66) SCL > HARMONY, on: after MOTION (an older
                                                          * firmware stops before it; without it, OFF) */
         b[pos++] = 'H'; b[pos++] = 'M';
         for (i = 0; i < 4u; i++) b[pos++] = (uint8_t)clamp(q->g[G_HPROG + i], 0, 127);
     }
-    pos = proj_blk(b, pos, PB('F', 'X'), q->fxr, sizeof q->fxr, PB_ANY);   /* (func-rate) RATE, LAYER B's, after it */
+    /* (v1.4.4 cleanup: FUNC's 'F' 'X' was here: never written) */
     pos = proj_blk(b, pos, PB('V', 'S'), q->vis, sizeof q->vis, (uint32_t)(q->vis[2] | q->vis[4]) != 0u);   /* (visgen) HOME >
                                                          * VIS's song, after it */
     b[pos++] = 'D'; b[pos++] = 'B'; b[pos++] = (uint8_t)(clamp(q->dwt, -64, 63) + 64);   /* (FEEDBK) the kit's TONE, after
@@ -890,8 +1028,28 @@ static int proj_pack(project_store_t *out, const project_t *q)
     b[pos++] = 'H'; b[pos++] = 'V';                     /* (v1.1b9) HIVE's knobs the redesign's, always, after them (none:
                                                          * a project of before, its HIVE parts converted: eng_hive.c hv_migrate) */
     pos = proj_blk(b, pos, PB('F', 'S'), q->fsp, sizeof q->fsp, PB_ANY);   /* (v1.1b12 speed) FUNC's SPEED, after it */
-    pos = proj_blk(b, pos, PB('C', 'K'), q->clay_ln, sizeof q->clay_ln, PB_ANY);   /* (v1.2) DRONE CLAY's lines, after it (the
-                                                         * last: an older firmware stops before it) */
+    pos = proj_blk(b, pos, PB('C', 'K'), q->clay_ln, sizeof q->clay_ln, PB_ANY);   /* (v1.2) DRONE CLAY's lines, after it (an
+                                                         * older firmware stops before it) */
+    pos = proj_blk(b, pos, PB('W', 'T'), q->wtid, sizeof q->wtid, PB_ANY);   /* (v1.3b5) the user wavetables' ids, after it
+                                                         * (an older firmware stops before it) */
+    pos = proj_blk(b, pos, PB('L', 'F'), q->life, sizeof q->life, PB_ANY);   /* (v1.3b6) LIFE, JIANT FM's (params.c life_v
+                                                         * less its defaults), when one is not its default (an older
+                                                         * firmware stops before it: LIFE off there) */
+    pos = proj_al_out(q, b, pos);                       /* (v1.4a1) ALIEN's captures */
+    if (al_in) {                                        /* (v1.4.2) staged in out: now in place, the stage's rest cleared */
+        proj_al_at = b + pos - proj_al_n;
+        memset(b + pos, 0, PROJC_PFX_OFF - pos);
+    }
+    pos = proj_blk(b, pos, PB('D', 'Y'), q->dwy, sizeof q->dwy, PB_ANY);   /* (v1.4b2) DRUM-W's SNARE layer */
+    pos = proj_blk(b, pos, PB('D', 'K'), q->dwk, sizeof q->dwk, PB_ANY);   /* (v14g) its KICK's CLICK DRIVE */
+    pos = proj_blk(b, pos, PB('D', 'P'), q->ddp, sizeof q->ddp, PB_ANY);   /* (v14g) the parts' DUCK depths */
+    pos = proj_blk(b, pos, PB('D', 'C'), q->dwc, sizeof q->dwc, PB_ANY);   /* (v14h) CURVE */
+    pos = proj_blk(b, pos, PB('G', 'E'), q->ge, sizeof q->ge, PB_ANY);   /* (FM V10.8.89) GLOBAL ENVELOPE, when a knob is off
+                                                         * its middle (an older firmware stops before it: OFF) */
+    b[pos++] = 'H'; b[pos++] = 'C';                     /* (v1.4.4) HIVE's knobs the body's, always (none: a project of
+                                                         * before, its HIVE parts the strings: proj_hive_in) */
+    pos = proj_blk(b, pos, PB('A', 'P'), q->arp, sizeof q->arp, PB_ANY);   /* (v1.5.0) the ARP's new settings, when one is
+                                                         * set, the last (an older firmware stops before it) */
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -918,9 +1076,6 @@ static int proj_pack(project_store_t *out, const project_t *q)
 static int proj_pack_vb(project_store_t *out, const project_t *q)
 {
     uint8_t *b = out->raw; uint32_t pos = 68u, t, i; uint32_t magic = PROJ_MAGIC_VB, size = PROJ_STORE_SIZE, sum;
-    for (t = 0; t < PROJ_LT; t++)
-        for (i = 0; i < FM6_PACKED; i++)
-            if (q->fm6[t][i] > 127u) return 0;
     if (!chain_valid(&q->chain) || !motion_valid(&q->motion) || P_COUNT > 127u) return 0;
     memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
     memcpy(b + 8, q->g, G_NSTORE * 2u); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = P_COUNT;
@@ -961,7 +1116,7 @@ static int proj_pack_vb(project_store_t *out, const project_t *q)
                                                                  * 3 (0.4) LOFI's and ANALOG's new E values (core.h sound_v04) */
     memcpy(b + PROJ_DX_OFF + sizeof q->dx + 3u, q->dx_mot, sizeof q->dx_mot);   /* (0.5.1) X-MOD: 0 before it (off) */
     b[PROJ_DX_OFF + sizeof q->dx + 7u] = q->dx_tone;
-    memcpy(b + PROJ_FM6_OFF, q->fm6, PROJ_LT * FM6_PACKED);
+                                                        /* (PROJ_FM6_OFF: the FM6 patches, zeros: FM6 retired) */
     {   /* the name (0-padded; stops at the first 0) */
         char n[PROJ_NAME_LEN + 1u];
         memcpy(b + PROJ_NAME_OFF, n, proj_name_get(n, (const uint8_t *)q->name));
@@ -991,11 +1146,9 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         if (pos + 3u > room) return 0;
         q->t[t].engine = (uint8_t)(e = b[pos++]); q->t[t].preset = b[pos++];
         if (e >= NENGINES || b[pos] > 1u) return 0;
-        if (b[pos++]) {
+        if (b[pos++]) {                                 /* an FM6 patch (FM6 retired): read past */
             if (pos + FM6_PACKED > room) return 0;
-            for (i = 0; i < FM6_PACKED; i++) q->fm6[t][i] = b[pos++] & 0x7Fu;
-        } else {
-            memset(q->fm6[t], 0, FM6_PACKED);           /* (BYTE: FM6 removed; a patch read is skipped on load) */
+            pos += FM6_PACKED;
         }
         for (i = 0; i < P_COUNT; i++) def[i] = proj_pdef(e, i);
         map = pos;
@@ -1092,6 +1245,8 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     }
     memset(q->dx_snd, 0, sizeof q->dx_snd);
     memset(q->dx_lay, 0, sizeof q->dx_lay);
+    memset(q->dwy, 0, sizeof q->dwy);                   /* (v1.4b2; 'D' 'Y' read at the end, if there) */
+    memset(q->dwk, 0, sizeof q->dwk); memset(q->ddp, 0, sizeof q->ddp); memset(q->dwc, 0, sizeof q->dwc);
     pos = proj_get(q->dx_snd, b, pos, room, PB('D', 'S'), sizeof q->dx_snd);   /* (0.6.48) the kit's SENDs */
     pos = proj_get(q->dx_lay, b, pos, room, PB('D', 'L'), sizeof q->dx_lay);   /* (0.6.49) its LAYERs */
     if (proj_at(b, pos, room, 10u, PB('D', 'F'))) pos += 10u;   /* (JIANT BYTE) DRUM-X's formula lanes: (v1.2b2) gone, skipped */
@@ -1171,9 +1326,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     }
     pos += proj_tp(q, b, pos, room);                    /* (0.9.9-snd8) the master's TAPE (else 0) */
     pos += proj_eq(q, b, pos, room);
-    memset(q->scene, 0, sizeof q->scene);
-    pos = proj_get(q->scene, b, pos, room, PB('S', 'C'), sizeof q->scene);   /* (V10.31) SCENE (else OFF, all KEEP) */
-    q->scene[0] &= 1u;
+    pos = proj_get(q->scene, b, pos, room, PB('S', 'C'), sizeof q->scene);   /* (V10.31) SCENE's, read past (v1.5.0) */
     if (pos + 3u <= room && b[pos] == 'D' && b[pos + 1u] == 'R') {   /* (V10.49) the delay's R TIME (else =L) */
         q->g[G_DRTIM] = (int16_t)(b[pos + 2u] > 6u ? 0u : b[pos + 2u]);
         pos += 3u;
@@ -1195,8 +1348,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         if (!proj_split_ok(q->split)) return 0;
         pos += 2u + sizeof q->split;
     }
-    memset(q->scpat, 0, sizeof q->scpat);
-    pos = proj_get(q->scpat, b, pos, room, PB('S', 'P'), sizeof q->scpat);   /* (V10.6k) */
+    pos = proj_get(q->scpat, b, pos, room, PB('S', 'P'), sizeof q->scpat);   /* (V10.6k) read past (v1.5.0) */
     pos += proj_xm(q, b, pos, room);
     if (proj_at(b, pos, room, 26u, PB('D', 'Q'))) pos += 26u;   /* (v1.2b2) DRUM-X's lanes' modifiers and texts: skipped */
     if (proj_at(b, pos, room, 2u, PB('D', 'U'))) {
@@ -1209,10 +1361,6 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     memset(q->voice_limit, NVOICE, sizeof q->voice_limit);
     memset(q->clay, 0, sizeof q->clay);
     memset(q->clay_ln, 0, sizeof q->clay_ln);
-    memset(q->fpx, 0, sizeof q->fpx);                   /* (funcplay) none: a FUNC part as written */
-    memset(q->fbl, 64, sizeof q->fbl);
-    memset(q->fmo, 0, sizeof q->fmo);
-    memset(q->fxr, 0, sizeof q->fxr);
     memset(q->fsp, 0, sizeof q->fsp);
     memset(q->vis, 0, sizeof q->vis);
     memcpy(q->psq, PROJ_PSQ_DEF, PSQ_BYTES);            /* (BYTE) PUNCH SEQ: empty, unless its block follows */
@@ -1247,17 +1395,17 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             q->cmix = b[pos + 2u] > 100u ? 100u : b[pos + 2u];
             pos += 3u;
         }
-        while (pos + 5u <= room && b[pos] == 'F' && b[pos + 1u] == 'P' && b[pos + 2u] < NTRK) {   /* (funcplay) FUNC's */
-            q->fpx[b[pos + 2u]] = (uint8_t)(128u | (b[pos + 3u] & 7u));
-            q->fbl[b[pos + 2u]] = b[pos + 4u] & 127u;
+        while (pos + 5u <= room && b[pos] == 'F' && b[pos + 1u] == 'P' && b[pos + 2u] < NTRK)   /* (funcplay) FUNC's KEYS
+                                                         * and BLEND: read past (v1.4.4 cleanup: FUNC retired) */
             pos += 5u;
-        }
-        pos = proj_get(q->fmo, b, pos, room, PB('F', 'M'), sizeof q->fmo);   /* (funcmotion) */
+        if (proj_at(b, pos, room, 2u + PROJ_FMO_N, PB('F', 'M')))   /* (funcmotion) FUNC's MOTION: read past */
+            pos += 2u + PROJ_FMO_N;
         if (pos + 6u <= room && b[pos] == 'H' && b[pos + 1u] == 'M') {   /* (BYTE) SCL > HARMONY (else OFF: the defaults) */
             for (i = 0; i < 4u; i++) q->g[G_HPROG + i] = (int16_t)clamp(b[pos + 2u + i], GP[G_HPROG + i].min, GP[G_HPROG + i].max);
             pos += 6u;
         }
-        pos = proj_get(q->fxr, b, pos, room, PB('F', 'X'), sizeof q->fxr);   /* (func-rate) */
+        if (proj_at(b, pos, room, 2u + PROJ_FXR_N, PB('F', 'X')))   /* (func-rate) FUNC's RATE, LAYER B's: read past */
+            pos += 2u + PROJ_FXR_N;
         pos = proj_get(q->vis, b, pos, room, PB('V', 'S'), sizeof q->vis);   /* (visgen) */
         if (pos + 3u <= room && b[pos] == 'D' && b[pos + 1u] == 'B') {   /* (FEEDBK) the kit's TONE */
             q->dwt = (int8_t)((b[pos + 2u] & 127u) - 64u);
@@ -1271,13 +1419,24 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             pos = proj_get(q->fsp, b, pos + 2u, room, PB('F', 'S'), sizeof q->fsp);
             pos = proj_get(q->clay_ln, b, pos, room, PB('C', 'K'), sizeof q->clay_ln);   /* (v1.2) DRONE CLAY's lines (else:
                                                          * as read from a loop of before, or none) */
+            pos = proj_get(q->wtid, b, pos, room, PB('W', 'T'), sizeof q->wtid);   /* (v1.3b5) the user wavetables' ids
+                                                         * (else 0: whatever the slots hold) */
+            pos = proj_get(q->life, b, pos, room, PB('L', 'F'), sizeof q->life);   /* (v1.3b6) LIFE (else: an old 'X' 'L'
+                                                         * read into it, proj_xm, or off) */
+            pos = proj_al_in(b, pos, room);             /* (v1.4a1) ALIEN's captures: noted, put back by the restore */
+            pos = proj_get(q->dwy, b, pos, room, PB('D', 'Y'), sizeof q->dwy);   /* (v1.4b2) the SNARE's layer (else 0) */
+            pos = proj_get(q->dwk, b, pos, room, PB('D', 'K'), sizeof q->dwk);   /* (v14g) the KICK's (else 0 0) */
+            pos = proj_get(q->ddp, b, pos, room, PB('D', 'P'), sizeof q->ddp);   /* (v14g) the DUCK depths (else MASTER's) */
+            pos = proj_get(q->dwc, b, pos, room, PB('D', 'C'), sizeof q->dwc);   /* (v14h) CURVE (else 0: none) */
+            pos = proj_get(q->ge, b, pos, room, PB('G', 'E'), sizeof q->ge);   /* (FM V10.8.89) GLOBAL ENVELOPE (else OFF) */
+            proj_hc = (uint8_t)proj_at(b, pos, room, 2u, PB('H', 'C'));   /* (v1.4.4) HIVE's knobs the body's */
+            if (proj_hc)                                /* (v1.5.0) the ARP's new settings (else 0: the defaults) */
+                (void)proj_get(q->arp, b, pos + 2u, room, PB('A', 'P'), sizeof q->arp);
         }
     }
     (void)hvm;
     if (!dbf) q->dwt = DW_KTONE_DEF;                    /* (no 'D' 'B': the kit's TONE its default) */
     proj_new_tracks(q, nt);                             /* (a FUNC of fewer tracks: the rest at power-on) */
-    for (t = nt; t < NTRK; t++)
-        memset(q->fm6[t], 0, FM6_PACKED);
     memcpy(q->pfx_lane, b + PROJC_PFX_OFF, sizeof q->pfx_lane);
     q->pfx_ltgt = b[PROJC_PFX_OFF + sizeof q->pfx_lane] > 2u ? 0u : b[PROJC_PFX_OFF + sizeof q->pfx_lane];
     for (i = 0; i < 4u; i++)
@@ -1342,19 +1501,22 @@ static void proj_legacy_drums(track_t *t)
         t->p[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
 }
 
-static project_t proj_scratch __attribute__((section(".pool")));   /* (0.8.5: the pool again, LOWBUF full with the steps'
+static project_t proj_scratch __attribute__((section(".pool"), aligned(4)));   /* (0.8.5: the pool again, LOWBUF full with the steps'
                                                          * lane modes; 0.6.78 .. 0.8.4 LOWBUF) */   /* decoded main-loop work, never audio ISR (0.6: pool) */
 /* (JIANT BYTE) MATH's USER parts (engines.c math_poll_ws): the scratch its work space, between the main loop's jobs */
 _Static_assert(sizeof(gq_work_t) <= sizeof(project_t), "the generator's work space in the project scratch");
-static void math_poll(void) { math_poll_ws((gq_work_t *)(void *)&proj_scratch); }
+_Static_assert(sizeof(gq_work_t) + AL_SCRATCH <= sizeof(project_t), "(v1.4a1) ALIEN's texts past it (eng_alien.c al_music)");
+static __attribute__((noinline)) void math_poll(void) { math_poll_ws((gq_work_t *)(void *)&proj_scratch); }
+                                                        /* (UI phase 1: out of line, as when FUNC's NAME editor called it too:
+                                                         * ui_input_frame, its one caller since, lies before a pinned run of
+                                                         * the sound, tools/audio_layout.txt) */
 #if UG_FUNC
 static void *proj_work(void) { return &proj_scratch; }   /* (v1.1b12) FUNC USER's piece (usergen_func.c), as math_poll's */
-_Static_assert(sizeof(ugf_work_t) <= sizeof(project_t), "FUNC USER's work space in the project scratch");
 #endif
 static void dw_poll(void) { dw_poll_ws((gq_work_t *)(void *)&proj_scratch); }   /* (DRUM-W) its tables, in the main loop */
 static gq_work_t *proj_ws(void) { return (gq_work_t *)(void *)&proj_scratch; }   /* (ui_byte.c: the formula drawn) */
 static char proj_name[PROJ_NAME_LEN + 1u]    /* the name of the music as it is now (loaded, saved, the editor's */
-    __attribute__((section(".pool")));       /* runtime restore); "" = none. A save takes it unless one is given */
+    __attribute__((section(".pool"), aligned(4)));       /* runtime restore); "" = none. A save takes it unless one is given */
 #define PROJ_NO_SLOT 0xFFu
 static uint8_t proj_cur = PROJ_NO_SLOT;      /* the slot the music was loaded from or last saved to (a rename of it
                                               * renames the music too); PROJ_NO_SLOT none (the editor's restore) */
@@ -1370,9 +1532,32 @@ static uint32_t proj_obj(uint32_t slot)
 static union {                               /* serialized main-loop work; no retained expansion */
     project_store_t s;
     uint8_t raw[3840];                         /* (the staging of a backup object, up to a storage object: editor_backup.c) */
-} proj_wire_u __attribute__((section(".pool")));   /* (0.8.4: in the pool, was .bss; main loop only) */
+} proj_wire_u __attribute__((section(".pool"), aligned(4)));   /* (0.8.4: in the pool, was .bss; main loop only) */
 #define proj_wire (proj_wire_u.s)
 static uint8_t proj_wire_gen;                /* +1 whenever proj_wire is rewritten (a backup's runtime copy lives there) */
+/* (v1.3b5) the user wavetables the music playing names (wt_play.c): bit k U(k+1) as a WAVE part's A or a DRUM-W pad's table */
+static uint32_t wt_used(void)
+{
+    uint32_t t, u = 0, a;
+    for (t = 0; t < NTRK; t++)
+        if (eng_idx(trk[t].eng_req % NENGINES) == ENGI_WAVE && (a = (uint32_t)trk[t].p[P_E0] - WT_U0) < WT_NS)
+            u |= 1u << a;
+    for (t = 0; t < 8u; t++) {
+        if ((a = (uint32_t)dw_kit[t].ta - WT_U0) < WT_NS) u |= 1u << a;
+        if ((a = (uint32_t)dw_kit[t].tb - WT_U0) < WT_NS) u |= 1u << a;
+    }
+    return u;
+}
+#if FELUCCA_FLASH
+#include "wt_store.c"                        /* (v1.3b5) the user wavetables' directory and sectors (the main loop's) */
+/* (v1.3b5, power-on: persist_boot) the tables' directory read, once the second code segment (wt_store.c's) is this
+ * build's (tools/build.py C2_GATES); missing: no table plays ("U3 ?") */
+static __attribute__((noinline)) void wt_power_on(void)
+{
+    if (bt_hw_seg())
+        wt_boot();
+}
+#endif
 
 static void proj_steps(step_t *s)            /* a loaded sequence stays inside its fixed fields */
 {
@@ -1432,7 +1617,10 @@ static void proj_fetch(uint32_t slot)
 static __attribute__((noinline)) void proj_master_put(project_t *p)
 {
     uint32_t k;
-    for (k = 0; k < 4u; k++) p->eq[k] = (int8_t)eq_v[k];
+    for (k = 0; k < 4u; k++) {
+        p->eq[k] = (int8_t)eq_v[k];
+        p->ge[k] = (int8_t)genv_v[k];                   /* (FM V10.8.89) GLOBAL ENVELOPE */
+    }
     p->tp[0] = (uint8_t)tape_v[0]; p->tp[1] = (uint8_t)tape_v[1];
     p->bal = (int8_t)(bal_v - BAL_DEF);                 /* (V10.7.30) BALANCE, the tracks' NOISE */
     memcpy(p->dnz, dnz_v, sizeof p->dnz);
@@ -1447,6 +1635,7 @@ static __attribute__((noinline)) void proj_master_put(project_t *p)
 static void project_capture(project_t *p)
 {
     uint32_t i;
+    proj_al_live = 1;                                   /* (v1.4a1: ALIEN's captures packed from the parts) */
     uint32_t f = motion_guard();
     memset(p, 0, sizeof *p);
        /* (snd8) the master's TAPE */
@@ -1464,20 +1653,13 @@ static void project_capture(project_t *p)
         for (uint32_t j = 0; j < P_COUNT; j++) p->t[i].p[j] = motion_base_value(&trk[i], j);
         p->voice_limit[i] = (uint8_t)clamp(voice_limit[i] ? voice_limit[i] : NVOICE,1,NVOICE);
         p->fit[i] = fit_valid(trk[i].seq_fit);
-        p->t[i].engine = trk[i].eng_req == ENGI_FUNC ? ENGI_LOFI : trk[i].eng_req;   /* (BYTE 0.17: FUNC as MATH WAVE FUNC, */
-        p->t[i].preset = trk[i].eng_req == ENGI_FUNC ? 12u : trk[i].preset;   /* MATH's FUNC SONG: proj_func_in) */
+        p->t[i].engine = trk[i].eng_req;                /* (v1.4a1: ALIEN as itself, 18) */
+        p->t[i].preset = trk[i].preset;
         memcpy(p->t[i].step, trk[i].step, sizeof trk[i].step);
         clay_pack(clay[i], p->clay[i]);
         memcpy(p->clay_ln[i], clay_ln[i], sizeof clay_ln[i]);
-        p->fpx[i] = ENG_FN(trk[i].eng_req) ? (uint8_t)(129u | (fp_kp[i][1] ? 4u : 0u)) : 0u;   /* (funcplay; v1.2: bit 0,
-                                                         * FUSE's numbers) */
-        p->fbl[i] = (uint8_t)(fp_kp[i][0] & 127);
-        for (uint32_t k = 0; k < 4u; k++)               /* (funcmotion; read by a FUNC part alone) */
-            p->fmo[i][k] = (uint8_t)fp_kp[i][2u + k];
-        for (uint32_t k = 0; k < 5u; k++)               /* (func-rate) */
-            p->fxr[i][k] = (int8_t)(ENG_FN(trk[i].eng_req) ? fp_kp[i][FK_RATE + k] : 0);
         p->fsp[i] = (int8_t)fp_kp[i][FK_SPEED];        /* (v1.1b12 speed: FUNC's and MATH's; 0 else) */
-        memset(p->fm6[i], 0, sizeof p->fm6[i]);         /* (BYTE: FM6 removed, the format's block empty) */
+        memcpy(p->arp[i], &trk[i].ax, AX_N);            /* (v1.5.0) the ARP's new settings */
     }
     p->motion = motion;
     memcpy(p->vis, vis_id, sizeof p->vis);              /* (visgen) */
@@ -1485,20 +1667,17 @@ static void project_capture(project_t *p)
     p->dx_mute = dx_mute;
     memcpy(p->dx_mot, dx_mot, sizeof p->dx_mot);
     proj_master_put(p);                                 /* (V10.58) the master's EQ and TAPE */
-    {                                                   /* (V10.31) SCENE */
-        uint32_t i;
-        memset(p->scene, 0, sizeof p->scene);
-        p->scene[0] = scn_on & 1u;
-        for (i = 0; i < NTRK; i++) p->scene[1u + i / 2u] |= (uint8_t)((scn_role[i] & 15u) << (4u * (i & 1u)));
-        memset(p->scpat, 0, sizeof p->scpat);
-        for (i = 0; i < NTRK; i++) p->scpat[i / 2u] |= (uint8_t)((scn_pat[i] % SC_NPAT) << (4u * (i & 1u)));
-    }
     p->dx_tone = dx_tone;
     p->dx_hands = (uint8_t)(dx_hands | dx_glue << 4);   /* (0.7.9; snd1: GLUE) */
     memcpy(p->dx_snd, dx_snd, sizeof p->dx_snd);        /* (0.6.48) */
     memcpy(p->dx_lay, dx_lay, sizeof p->dx_lay);        /* (0.6.49) */
     memcpy(p->dw, dw_kit, sizeof p->dw);                /* (DRUM-W) */
     p->dwt = dw_ktone;                                  /* (FEEDBK) its TONE */
+    memcpy(p->dwy, dw_snr, sizeof p->dwy);              /* (v1.4b2) its SNARE's layer */
+    memcpy(p->dwk, dw_kck, sizeof p->dwk);              /* (v14g) its KICK's */
+    memcpy(p->ddp, duck_dp, sizeof p->ddp);             /* (v14g) the DUCK depths */
+    memcpy(p->dwc, dw_crv, sizeof p->dwc);              /* (v14h) CURVE */
+    wt_want_get(p->wtid);                               /* (v1.3b5) the user wavetables it plays: which ones */
     memcpy(p->mac_form, macro_f, sizeof p->mac_form);   /* (JIANT BYTE) */
     {                                                   /* (0.6.52) FUGUE */
         uint32_t a, h;
@@ -1665,6 +1844,9 @@ static void sound_put(project_t *p, uint32_t k)
         memcpy(dx_lay, p->dx_lay, sizeof dx_lay);
         memcpy(dw_kit, p->dw, sizeof dw_kit);
         dw_ktone = (int8_t)clamp(p->dwt, -64, 63);
+        dw_snr_set(p->dwy);
+        dw_kck_set(p->dwk);
+        dw_crv_set(p->dwc);
     }
     fm1_irq_on();
     if (t == TSEL)
@@ -1709,7 +1891,10 @@ static int project_restore_runtime(const project_t *input)
     memcpy(dx_mot, p->dx_mot, sizeof dx_mot);           /* (0.5.1: the kit's X-MOD) */
     {                                                   /* (V10.58) the master's EQ and TAPE, as stored (was set by the read) */
         uint32_t k;
-        for (k = 0; k < 4u; k++) eq_v[k] = clamp(p->eq[k], -12, 12);
+        for (k = 0; k < 4u; k++) {
+            eq_v[k] = clamp(p->eq[k], -12, 12);
+            genv_v[k] = (int16_t)clamp(p->ge[k], -GE_MAX, GE_MAX);   /* (FM V10.8.89) GLOBAL ENVELOPE (none: OFF) */
+        }
         tape_v[0] = p->tp[0] > 100u ? 100 : p->tp[0]; tape_v[1] = p->tp[1] > 100u ? 100 : p->tp[1];
         bal_v = 0;                                      /* (byte-cpu-light: BALANCE off at a load, as at power-on) */
         (void)p->bal;   /* (V10.7.30) BALANCE, NOISE */
@@ -1723,16 +1908,7 @@ static int project_restore_runtime(const project_t *input)
         for (k = 0; k < LIFE_N + NTRK; k++)               /* (V10.7.34) LIFE */
             life_v[k] = (int16_t)clamp(p->life[k] + life_def(k), 0, 100);
     }
-    {                                                   /* (V10.31) SCENE */
-        uint32_t i;
-        memcpy(split_cfg, p->split, sizeof split_cfg);
-        scn_on = p->scene[0] & 1u;
-        for (i = 0; i < NTRK; i++) {
-            uint32_t r = (p->scene[1u + i / 2u] >> (4u * (i & 1u))) & 15u;
-            scn_role[i] = (uint8_t)(r < SC_N ? r : SC_KEEP);
-            scn_pat[i] = (uint8_t)((p->scpat[i / 2u] >> (4u * (i & 1u))) & 15u) % SC_NPAT;
-        }
-    }
+    memcpy(split_cfg, p->split, sizeof split_cfg);
     dx_tone = p->dx_tone;                               /* (0.6.36: its TONE) */
     dx_hands = p->dx_hands & 15u;                       /* (0.7.9: its HANDS) */
     dx_glue = p->dx_hands >> 4;                         /* (snd1: its GLUE) */
@@ -1740,6 +1916,11 @@ static int project_restore_runtime(const project_t *input)
     memcpy(dx_lay, p->dx_lay, sizeof dx_lay);           /* (0.6.49: its LAYERs) */
     memcpy(dw_kit, p->dw, sizeof dw_kit);               /* (DRUM-W) */
     dw_ktone = (int8_t)clamp(p->dwt, -64, 63);          /* (FEEDBK) its TONE */
+    dw_snr_set(p->dwy);                                 /* (v1.4b2) its SNARE's layer */
+    dw_kck_set(p->dwk);                                 /* (v14g) its KICK's */
+    dw_crv_set(p->dwc);                                 /* (v14h) CURVE */
+    for (uint32_t d = 0; d < NTRK; d++) duck_dp[d] = p->ddp[d] > 101u ? 101u : p->ddp[d];
+    wt_want_set(p->wtid);                               /* (v1.3b5) the user wavetables it was saved with ("U3 ?": another) */
     memcpy(macro_f, p->mac_form, sizeof macro_f);       /* (JIANT BYTE: its macros' equations) */
     fg_load(p);                                         /* (0.6.52: its FUGUE) */
     for (i = 0; i < 4u; i++)
@@ -1771,6 +1952,7 @@ static int project_restore_runtime(const project_t *input)
         uint32_t e = s->engine;                         /* (< NENGINES: proj_engines_ok) */
         t->eng_req = (uint8_t)e;
         t->user = 0;                                    /* (no user preset slot is saved) */
+        arpx_put(t, p->arp[k]);                         /* (v1.5.0) the ARP's new settings, within their ranges */
         for (i = 0; i < P_COUNT; i++) {                 /* every value back inside its range (param_fit) */
             const param_desc_t *d = param_desc_of(e, i);
             t->p[i] = (int16_t)param_fit(d, s->p[i]);
@@ -1799,16 +1981,9 @@ static int project_restore_runtime(const project_t *input)
     for (k = 0; k < NTRK; k++) {                        /* (BYTE) DRONE CLAY: the project's (a project before it: OFF) */
         clay_unpack(p->clay[k], clay[k]);
         memcpy(clay_ln[k], p->clay_ln[k], sizeof clay_ln[k]);
-        memset(&fp_st[k], 0, sizeof fp_st[k]);           /* (funcplay) FUNC: GROOVE, nothing held; its own, or as written */
-        fp_kp[k][0] = p->fbl[k]; fp_kp[k][1] = (int16_t)(p->fpx[k] >> 2 & 1u);
-        for (uint32_t j = 0; j < 4u; j++) fp_kp[k][2u + j] = (int16_t)(p->fmo[k][j] & (j == 1u ? 3u : 127u));   /* (funcmotion) */
-        for (uint32_t j = 0; j < 5u; j++)              /* (func-rate) in range (FUNC_PX) */
-            fp_kp[k][FK_RATE + j] = (int16_t)clamp(p->fxr[k][j], FUNC_PX[11u + j].min, FUNC_PX[11u + j].max);
+        memset(fp_kp[k], 0, sizeof fp_kp[k]);           /* (v1.4a1: FUNC's views retired; the 'F' 'P' 'F' 'M' 'F' 'X' of
+                                                         * before read and left) */
         fp_kp[k][FK_SPEED] = p->fsp[k];                  /* (v1.1b12 speed; spd_q16 keeps it in range) */
-        if (ENG_FN(trk[k].eng_req) && !(p->fpx[k] & 128u)) func_neutral(&trk[k]);   /* (v1.2b2: DRUM-F's too) */
-        if (trk[k].p[P_E1] == RW_FUNC && trk[k].p[P_E7] == (int)FUNC_BANK && !(p->fpx[k] & 1u))   /* (v1.2) BANK's A B (0 ..
-                                                         * 44) of before: FUSE's 21 .. 65 */
-            for (uint32_t j = 0; j < 2u; j++) trk[k].p[P_E2 + j] = (int16_t)(clamp(trk[k].p[P_E2 + j], 0, 44) + FVM_NRECIPE + 1);
         if (!k) memcpy(vis_id, p->vis, sizeof vis_id);   /* (visgen) */
         clay_dn[k] = clay_nn[k] = 0;
     }
@@ -1843,6 +2018,7 @@ static int project_restore_runtime(const project_t *input)
         }
         pat_sig[k] = ~steps_sig(t);                     /* a project's steps are the user's */
     }
+    proj_al_restore(p);                                 /* (v1.4a1) ALIEN's captures */
     load_depth--;
     sync_reload = 1;
     ui.force = 1;
@@ -1868,6 +2044,7 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     for (i = 0; i < G_COUNT; i++) song.g[i] = GP[i].def;
     tape_v[0] = tape_v[1] = 0;                          /* (snd8) the master's TAPE out */
     eq_v[0] = eq_v[1] = eq_v[2] = eq_v[3] = 0;          /* (p9) its EQ flat */
+    genv_s.w[0] = genv_s.w[1] = 0;                      /* (FM V10.8.89) GLOBAL ENVELOPE OFF */
     bal_v = 0;                                          /* (byte-cpu-light) BALANCE off, no NOISE */
     memset(dnz_v, 0, sizeof dnz_v);
     memset(cru_v, 0, sizeof cru_v);                     /* (V10.7.33) no CRUSH */
@@ -1877,8 +2054,6 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     ott_defaults();                                 /* (BYTE ott) OTT off */
     memset(clay, 0, sizeof clay);                       /* (BYTE) no DRONE CLAY */
     memset(clay_ln, 0, sizeof clay_ln);
-    /* (funcplay) FUNC: nothing held */
-    memset(fp_st, 0, sizeof fp_st);
     for (i = 0; i < 5u; i++) song.g[KEEP[i]] = kept[i];
     kept[0] = dice_secs;
     chain_defaults(&chain_config);
@@ -1894,7 +2069,6 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
     memset(dx_mot, 0, sizeof dx_mot);
     memset(split_cfg, 0, sizeof split_cfg);
-    scn_on = 0; memset(scn_role, 0, sizeof scn_role); memset(scn_pat, 0, sizeof scn_pat);   /* (V10.31) SCENE */
     dx_tone = 0;
     dx_hands = 0;
     dx_glue = 0;
@@ -1902,6 +2076,9 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     memcpy(dx_lay, DX_LAY_DEF, sizeof dx_lay);
     memcpy(dw_kit, DW_DEF, sizeof dw_kit);
     dw_ktone = DW_KTONE_DEF;
+    dw_snr_set(DX_KIT_SNR[0]);                          /* (v1.4b2) a new project: the factory kit's SNARE layer */
+    memset(dw_kck, 0, sizeof dw_kck); memset(duck_dp, 0, sizeof duck_dp);   /* (v14g) no CLICK DRIVE, MASTER's DUCK */
+    memset(dw_crv, 0, sizeof dw_crv);                   /* (v14h) no CURVE */
     memset(macro_f, 0, sizeof macro_f);                 /* (JIANT BYTE) every macro its knob */
     memset(fg_set, 0, sizeof fg_set);                   /* (0.6.52) no FUGUE */
     live_reset();                                       /* (p2) no LIVE modifier (seq_live.c) */
@@ -1921,14 +2098,6 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     proj_name[0] = 0;
     ui.force = 1;
 }
-/* (0.9.9-gen1) GEN's clean base (gen.c gen_clean): NEW PROJECT's state, the music's name kept */
-static void system_init_named(void)
-{
-    char nm[sizeof proj_name];
-    memcpy(nm, proj_name, sizeof nm);
-    system_init();
-    memcpy(proj_name, nm, sizeof nm);
-}
 /* (V10.7.22) SAVE > TOOLS > CLEAR PROJECT (and MENU > INIT SYSTEM: one dialog, CF_INIT_SYS), stopped: the music as at
  * power-on (system_init: every track's steps, automation and sound, the effects, the master, the rows; GEN's GENRE, the
  * hints) and sections A-D empty, no name. The saved project is not touched: the music becomes a draft (as GEN's, nothing
@@ -1947,15 +2116,20 @@ static int project_clear(void)                          /* 0 done (the caller: G
 }
 static void undo_mark(void)
 {
+    undo_gen++;                                         /* (v1.4.8) HOME's ideas: a new UNDO point ends their run */
     project_capture(&proj_scratch);
     undo_ok = (uint8_t)(proj_pack(&undo_st[0], &proj_scratch) ? 1u : 0u);
 }
+static int undo_do(void);
+static void (*const al_undo_mark)(void) = undo_mark;    /* (v1.4a1: ALIEN's KEEP and UNDO, eng_alien.c) */
+static int (*const al_undo_do)(void) = undo_do;
 static int undo_do(void)                                /* 0: done */
 {
     char name[PROJ_NAME_LEN + 1u];
     uint8_t cur = proj_cur, play = song.playing;
     if (!undo_ok)
         return 1;
+    undo_gen++;                                         /* (v1.4.8: and UNDO) */
     project_capture(&proj_scratch);
     if (!proj_pack(&undo_st[1], &proj_scratch) || !proj_import(&proj_scratch, &undo_st[0], sizeof undo_st[0]))
         return 1;
@@ -2043,6 +2217,7 @@ static void persist_boot(void)                    /* before settings_init / pane
     }
     song_index_boot();                             /* the current song's rows */
     up_boot();                                     /* user presets */
+    wt_power_on();                                 /* (v1.3b5) the user wavetables */
 #endif
 }
 
@@ -2151,7 +2326,7 @@ static struct {
     uint32_t t, last, poll;                      /* fm1_ms: seen changed / busy, the last write, the last check */
     uint32_t writes;                             /* (written since power-on: the host tests count them) */
     uint8_t wrote, err;                          /* a write since power-on (last is valid); the last one failed */
-} as __attribute__((section(".pool")));
+} as __attribute__((section(".pool"), aligned(4)));
 
 
 /* what an autosave would hold, hashed (no copy, no RAM): project_capture's values */
@@ -2179,10 +2354,16 @@ static uint32_t autosave_sig(void)
     h = as_mix(h, &chain_config, sizeof chain_config);
     h = as_mix(h, lyr_txt, sizeof lyr_txt);             /* (0.8.5) VOICE's lyrics */
     h = as_mix(h, &psq, sizeof psq);                    /* (BYTE) PUNCH SEQ */
-    h = as_mix(h, &scn_on, 1);
-    h = as_mix(h, scn_role, sizeof scn_role);           /* (V10.31) SCENE */
-    h = as_mix(h, scn_pat, sizeof scn_pat);
     h = as_mix(h, eq_v, sizeof eq_v);                   /* the master's EQ and TAPE (an EQ change alone: */
+    h = as_mix(h, genv_v, sizeof genv_v);               /* (FM V10.8.89) GLOBAL ENVELOPE */
+    for (i = 0; i < NTRK; i++)
+        h = as_mix(h, &trk[i].ax, sizeof trk[i].ax);    /* (v1.5.0) the ARP's new settings */
+    {                                                   /* (v141) ALIEN's captures (REC, ERASE alone: autosaved too; they
+                                                         * live in the parts' COMB lines, not in project_t) */
+        uint32_t t;
+        for (t = 0; t < NTRK; t++)
+            if (trk[t].eng_req == ENGI_ALIEN) h = as_mix(h, al_cap(t, 0), AL_NCAP * sizeof(al_gen_t));
+    }
     h = as_mix(h, tape_v, sizeof tape_v);               /* autosaved, RESTORE LAST gives it back) */
     h = as_mix(h, &bal_v, sizeof bal_v);                /* (V10.7.30) BALANCE, NOISE */
     h = as_mix(h, dnz_v, sizeof dnz_v);

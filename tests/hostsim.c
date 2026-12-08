@@ -35,7 +35,7 @@ static uint32_t host_tick_dflt;                 /* (V10.33) TIMER4's ticks (the 
 #define HOST_BAL 0                  /* (byte-cpu-light: BALANCE off at power-on, as main.c) */
 #endif
 /* (V10.7.34) LIFE at the tests' power-on: 0, still (LIFE=a overrides): the tests of every other feature hear it as they
- * were written, bit for bit; the firmware's power-on is LIFE_DEF, and the tests about the default sound define it so
+ * were written, bit for bit; the firmware's power-on is LIFE off (0), and the tests about the default sound define it so
  * (regress.c: the golden renders; life_test.c) */
 #ifndef HOST_LIFE
 #define HOST_LIFE 0
@@ -46,6 +46,7 @@ static uint32_t host_tick_dflt;                 /* (V10.33) TIMER4's ticks (the 
 #undef memcpy
 #undef memcmp
 static struct { volatile uint32_t notes, buttons; } fm1_in;
+#define WT_HOST 1                       /* (v1.3b5) the user wavetables read from a simulated NOR (wt_play.c WT_XIP) */
 #include "../firmware/src/core.h"
 #include "../firmware/src/engines.c"
 /* (V10.6o) DRUM-X's kit has no initializer any more (the firmware's power-on sets it): the host starts with the factory
@@ -69,7 +70,7 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 static void host_life(void)
 {
     life_defaults(); voice_limits_default();
-    life_v[LIFE_AMT] = (int16_t)(getenv("LIFE") ? atoi(getenv("LIFE")) : HOST_LIFE);
+    life_v[LIFE_TIMBRE] = (int16_t)(getenv("LIFE") ? atoi(getenv("LIFE")) : HOST_LIFE);
     life_reset();
 }
 
@@ -141,9 +142,9 @@ static void host_preset_req(track_t *t, uint32_t e, uint32_t pi)
 {
     uint32_t n = ENGINES[e]->npresets;
 #if !FELUCCA_FM4
-    if (e == ENGI_DIGITAL) {                      /* DIGITAL preset pi (retired): converted, as ui.c fm4_load_preset */
-        fm4_preset_values(t->p, pi);
-        t->preset = (uint8_t)fm4_convert(t->p);
+    if (e == ENGI_DIGITAL) {                      /* DIGITAL preset pi (retired): engine 12 (MATH's) with its values as they
+                                                   * are, preset 0 (v1.4.4 cleanup: fm4_convert.c's no-op stubs gone) */
+        t->preset = 0;
         t->eng_req = ENGI_FM6;
         return;
     }

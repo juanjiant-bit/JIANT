@@ -342,7 +342,7 @@ songs (n 0..5), each with its parts A..D (backup ids 40 + 4n + k; the name is pa
 
 | cmd | Request args | Reply args |
 | --- | --- | --- |
-| 95 PROJ_LIST | — | 0, NSONG (6), then NSONG × (n, parts, flags, name[12]): parts bit k = part A..D stored; flags bit 0 the open project, bit 1 a GEN draft (unsaved); name: part A's, ASCII 0-padded (all 0: none). 2 + 6 × 15 = 92 bytes |
+| 95 PROJ_LIST | — | 0, NSONG (6), then NSONG × (n, parts, flags, name[12]): parts bit k = part A..D stored; flags bit 0 the open project, bit 1 a generated draft (unsaved; v1.4.2: ALIEN WRITE's); name: part A's, ASCII 0-padded (all 0: none). 2 + 6 × 15 = 92 bytes |
 | 96 PROJ_NAME | n, part 0..3, ASCII (0..12 bytes) | n, part, rc: that part's name (part A's is the project's), written in flash at once; the open project's in RAM too |
 | 97 PROJ_OP | op, from, to, force | op, from, to, rc. op 0 COPY (`from` → `to`: the four parts and its rows, scenes, sources and variations in the song index), 1 MOVE (a COPY, then `from` deleted; never the open project), 2 DELETE (`from`; `to` ignored). COPY / MOVE never onto the open project nor while it is a GEN draft; an occupied `to` only with force 1 (back it up first with `BACKUP_GET`) |
 
@@ -354,37 +354,16 @@ index for a COPY). The library on the device (SAVE > LIBRARY) shows the change a
 
 ### The emulator's generator (not the protocol)
 
-JIANT Studio's emulator (`web/emu/felucca_web.c`, compiled with `FELUCCA_WEB_EDITOR`: nothing of this is on the device)
-adds to its GEN entry points (`web/emu/editor-api.h`; the page's `gen(cmd, arg, genres, opt)`, `web/emu/index.html`):
+JIANT Studio's emulator (`web/emu/felucca_web.c`, compiled with `FELUCCA_WEB_EDITOR`: nothing of this is on the device):
 
-- `web_gen_state()` → 19 int32, what makes the piece (more than the four numbers of `web_gen`): `[0]` 1 (the layout),
-  `[1]` genre (0 RANDOM, 1 + the genre's index, NGENRE + 1 EXPLORE), `[2]` seed 0..9999, `[3]` energy 0..100, `[4]`
-  form (0 LOOP, 1 PARTS, 2 SONG), `[5..9]` the amounts DRUMS BASS CHORDS ARP LEAD (0..100, 255 the genre's), `[10]`
-  complex, `[11]` swing (255 the genre's), `[12]` human, `[13]` mood −50..50, `[14]` the tracks live (4 or 6: MENU
-  TRACKS), `[15]` a RADIO piece's tempo before it (MOOD DANCE keeps it), −1 none, `[16]` BPM LOCK 0/1, `[17]` the tempo,
-  `[18]` RADIO 0/1.
-- `web_gen_set_state(regen)`: those 19, written into `web_gen_state()`'s buffer, into the generator (MENU TRACKS too;
-  BPM LOCK only while it makes the piece); `regen` 1 makes the piece again: the same piece, byte for byte (its sections,
-  its tracks, its tempo), a GEN OCT+ one (its seed thrown) too. 0 done, 1 a number out of its range (nothing changed).
-- `web_gen_cmd(5, track | salt << 4)`: that track made again: the piece made from the same settings with a salt in its
-  parts' streams (not in the key's, the progression's, the form's or the mix's: the key, the chords, the rows and the
-  tempo stay), and of it that track alone taken into every stored section (its sound, steps, motion, its kit if a DRUM
-  part); everything else as it is, the player's edits too (the music live first stored into its section).
-- `web_gen_cmd(6, section | salt << 4)`: that section (1..3, B..D) made again so (its drums too), the other sections byte
-  for byte, the rows and the song's globals as they are; 0 (A, which B..D are made from): the whole piece again, every
-  section new, the tempo kept.
-- The salt: 1.. (0: a new one each call); `web_gen_info()[8]` (a ninth number) the one used last. The same salt on the
-  same piece gives the same result.
-- (BYTE v1.1b4) The regenerations in the state: `web_gen_state()` holds `web_gen_state_len()` int32 (44): the 19 as
-  above (unchanged), then `[19]` how many regenerations (`web_gen_cmd` 5 / 6) were made of the piece since it was made
-  (0..8; −1 more than 8: the first 8 kept), and from `[20]` a triple each in their order: the kind (5 a track, 6 a
-  section), its index (the track 0..5, the section 0..3), the salt it used (1..2^28−1). A new piece (OCT+, RADIO,
-  `web_gen`, `web_gen_set_state(1)`) starts the log empty. `web_gen_set_state(1)` with a log makes the piece, then
-  replays each regeneration in order: the same piece byte for byte as the one the state was read from; rc 2 (the piece
-  made, none replayed) when `[19]` is −1. The log is read once (the buffer's `[19..]` cleared after the call): a page
-  writing only the first 19 numbers writes `[19]` 0 first (`worklet.js` pads a 19-number state with zeros), and an
-  entry out of range refuses the whole state (rc 1). The page's `gen(cmd, arg, genres, opt)` returns the 44 and takes
-  either form in `opt.state`.
+- (v1.4.2) GEN's pieces are retired (ALIEN WRITE writes the songs). `web_alien_write(tr, scope, roles)`: ALIEN part `tr`
+  written into the other tracks, `scope` 0 SONG (sections A..D, rows, a draft) or 1 LOOP (the section now), `roles`
+  3..5 (0: 5), INTO ALL; 0 written, 1 refused (no ALIEN part there, no station or capture, no free track, the segments
+  missing: the device's message says why).
+- The old GEN entry points stay one release as stubs that refuse, so an older page fails cleanly: `web_gen` and
+  `web_gen_resound` 1, `web_gen_resound_seed` 0xFFFFFFFF, `web_gen_resound_undo` 1, `web_gen_state_len` 0, `web_gen_info`
+  nine zeros (but `[7]` playing); `web_gen_cmd` keeps 4 (PLAY 1 / STOP 0, the page's transport), every other command 1.
+- PROJ_LIST's flag bit 1 ("a GEN draft") keeps its bit: a generated draft (ALIEN WRITE's).
 
 ## 1.1: the velocity diagnostic (81)
 
@@ -1390,6 +1369,11 @@ installs once more when it reads 2 (web/fm1diag.js btPart). Firmware without the
 V10.7.21) tells it by `VEL` op 4's reply, 9 bytes without the segment (the keys' block is in it); older firmware does
 not tell.
 
+(BYTE v1.3b3) `s` covers the second code segment too (flash 0xC8000..0xCFFFF, 0xD1FFF from v1.4b3: the editor's commands but INFO and the
+backup's, GEN's generators): 1 when both segments are this build's, 2 when either is not; the device then says FLASH
+PART MISSING. Without them the firmware still answers INFO (1) and the backup and project library (65..67, 95..97),
+and nothing else, so the installer can always read the state and save a backup first.
+
 ## Screen mirror (78, 79)
 
 The editor shows the device's 240 x 240 screen, as big as the computer's or the phone's screen (`firmware/src/editor_screen.c`;
@@ -1421,3 +1405,58 @@ the panel to the mirror as well, which sends it on as `SCREEN_DATA` pushes. Firm
   moves all the time draws fewer frames a second. The sound does not wait (it runs in its interrupt). A whole screen of
   the UI is about 0.1 byte a pixel (a 240 x 150 page ~4 KB; `tests/editor_test.c` prints it); a fill of the whole
   screen ~130 bytes.
+
+## 1.7: user wavetables (101-106; BYTE v1.3b5)
+
+Numbers agreed with JIANT FM: **101 WT_LIST, 102 WT_BEGIN, 103 WT_DATA, 104 WT_END, 105 WT_OP, 106 WT_GET**;
+107-110 reserved. INFO carries `54 02 nslot maxframes` (`T`: `54 02 06 20` on BYTE v1.4b3 on and on JIANT FM, `54 02 08 20` on
+BYTE v1.3b5 .. v1.4b2; after the `C` tag, before `Y`) when the device has them; a
+firmware without them sends no reply to 101..106. Writes stop the transport first (≈50 ms audio gap per erase, as a
+save); they run on the main loop only. Every request has one reply with the same command byte. Conventions as the full
+backup (65-67): bytes 7-bit, `u32` = five 7-bit groups LSB first (the last ≤ 15), `u14` = two 7-bit groups LSB first,
+binary = pack7 (a mask byte, then up to 7 bytes' low 7 bits), at most 256 decoded bytes a piece.
+
+**The record** (the payload of BEGIN/DATA and GET) is the whole `.jwt` file, byte for byte
+(`web/wavetables/wt-core.js` makeJwt / parseJwt): a 256-byte header, then `frames × 128` int8 codes:
+
+```
+0   'JWT1'        4   version 1   5 frames (1..32 on BYTE)   6 log2len 7   7 bits 8   8 flags (b2 gains on)   9 enc (0 LINEAR, 1 MULAW)
+12  name[12] ASCII 0x20..0x7E (space padded)    24 crc32 LE of bytes 32..end (the table's id)    28 data bytes LE (frames × 128)
+32  int8 dw[4][33] (DRUM-W / wt() rows)    164 u8 gain[64] (255 none)    228 reserved    256 frames × 128 int8 codes
+```
+
+A 32-frame table is 4,352 B: **it does not fit a 4 KiB sector, so the device stores it split**: the 4,096 B of codes
+in one sector of 0xD0000..0xD7FFF (BYTE v1.4b3 on: 0xD2000..0xD7FFF, sectors 2..7; 0 and 1 are the second code segment's), the 256-byte header (name, flags, enc, gains, DRUM-W rows, its CRC = the id) in the
+slot's entry of the A/B directory (0xDA000 / 0xDB000). A directory copy is a storage.c commit record (32 B, type 65,
+written last) then its payload from offset 256: 8 × 256 B headers (zeros: empty), then `sec[8]` (the slot's data
+sector 0..7, 0xFF none), `gen[8]` (u16 LE, +1 at every change of the slot), `ers[8]` (u32 LE, each sector's erases):
+2,112 B, one sector. The directory keeps these 8 entries on every firmware (its format); BYTE v1.4b3 on (6 slots) uses
+U1..U6 and sectors 2..7 only, and at its first power-on drops from the directory a table an older firmware left in U7, U8
+or in sector 0 or 1 (overwritten by the bigger code segment the update wrote: it cannot be moved). A new table is
+written into a *free* sector (the least erased) and becomes the slot's when the new
+directory copy is committed, so a power cut leaves the old table or the new one; only with all slots full is a
+slot rewritten in its own sector (that one table lost on a cut, listed damaged). Sectors are allocated, not fixed per
+slot: MOVE and RENAME rewrite the directory only. WT_GET rebuilds the record from the two parts; the device checks the
+CRC end to end on END (the record's announced CRC-32, and the header's own CRC of bytes 32..end) and at every
+power-on (a table whose codes fail it is "damaged": not played).
+
+rc everywhere: 0 done, 1 a bad request, 2 the record's CRC or header wrong (nothing changed), 3 playing (could not
+stop), 4 the flash failed, 5 stale (no transfer, 10 s quiet, a USB reset, or the staging RAM reused by a save or a
+backup: begin again), 6 an empty slot.
+
+| Cmd | Request | Reply |
+| --- | --- | --- |
+| 101 WT_LIST | (none) | `1`, rc, nslot (6; 8 on BYTE v1.3b5 .. v1.4b2), nsec (the same), free sectors, then per slot (nslot of them) 25 bytes: state (0 empty, 1 a table, 2 damaged), frames, bits, enc, flags, used (1: the music playing names it), gen `u14`, id `u32`, name 12 bytes |
+| 102 WT_BEGIN | slot, size `u32` (256 + frames × 128), crc `u32` (CRC-32 of the whole record) | slot, rc. Stops the transport, erases a free sector (allow 1 s). A slot past nslot: rc 1 (as for 105, 106). |
+| 103 WT_DATA | slot, offset `u32`, pack7 (1..256 bytes) | slot, rc, next offset `u32`. Pieces in order from 0; bytes 0..255 are staged (the header), the rest programmed as they come. |
+| 104 WT_END | slot [, 1: abort] | slot, rc, id `u32`. Checks both CRCs, commits the directory. Abort: rc 0, nothing committed. |
+| 105 WT_OP | op 0 DELETE: slot · op 1 RENAME: slot, name 12 bytes · op 2 MOVE: slot, to (swapped with what `to` holds) | op, rc |
+| 106 WT_GET | slot, offset `u32`, count `u14` (1..256) | slot, rc, offset `u32`, count `u14`, pack7. A piece lies within the header (0..255) or within the codes (256..). |
+
+The device just selects the slots (WAVE A = U1..U6 after the 16 formulas, DRUM-W TABLE A/B, FUNC's `wt(16..21)`; U1..U8
+and 16..23 on BYTE v1.3b5 .. v1.4b2); managing them is Studio's, which reads nslot from WT_LIST (its own library keeps 8:
+a table there past the device's nslot is not sent, and a backup restore leaves those slots out and says so). A project
+stores the ids of the tables it plays ('W' 'T' block, 8 ids whatever nslot): a slot holding another table (or none, or
+past nslot: a project of before naming U7) shows `U3 ?` and plays the formula of its number. The full backup (65-67) is unchanged; Studio's backup
+file adds a `wavetables` array (`{slot, name, id, size, data: base64 record}`) read with 101/106 and restored with
+102-104 (web/fm1backup.js).

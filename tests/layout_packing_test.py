@@ -23,6 +23,7 @@ assert set(items) == {"label", "@song_erase_parts", "@gen_go"}
 assert len(items) == len(set(items)) and gap == 96 and padding == 40
 with TemporaryDirectory() as tmp:
     build.LAYOUT_LD = Path(tmp) / "layout.ld"
+    build.LAYOUT_CST = Path(tmp) / "layout_cst.ld"
     build.layout_ld(rows, fills)
     text = build.LAYOUT_LD.read_text()
     assert "*(.text.song_erase_parts)" in text and "*(.rodata.n.label)" in text

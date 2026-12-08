@@ -25,7 +25,6 @@
  * cadence on a stable degree, the borrowed chords' tones followed). The sections relate: B on the predominant, the pop
  * genres' last section a whole step up (a real modulation, its SCALE page stored with it). Every pitched note is in the
  * key but the rules' chromaticism (tests/gen_test.c measures it).
- * (0.8.6) GENRE's first choice, and where the screen always opens: EXPLORE, no genre, every rule broken (gx_genre).
  * (0.9.9-gen1) A piece from a clean base (gen_clean: NEW PROJECT's state, nothing of the piece before); each role's sound
  * its genre's archetype in the engine's real parameters (gen_tables.c RECIPE, packed), a pattern grammar a genre over
  * the maps and archetypes (GGRAM: the bass's accents, slides and octaves, DRUM-X GLUE, hat rolls, MUTATE). */
@@ -33,31 +32,22 @@
 #include "gen_tables.c"
 
 /* ------------------------------------------------------------------------------------------- the settings --- */
+/* (v1.4.2: GEN's screen gone, ALIEN WRITE the songs) what the parts' writers read: SEQ + SELECT's, TRACK GEN's, the
+ * scenes' GEN, ALIEN WRITE's sounds */
 static struct {
-    uint8_t genre;                                      /* 0 RANDOM, 1 + the genre, (0.8.6) GEN_EXPLORE */
+    uint8_t genre;                                      /* 0 RANDOM, 1 + the genre */
     uint16_t seed;                                      /* 0..9999 */
-    uint8_t energy, form;                               /* 0..100; 0 LOOP, 1 PARTS, 2 SONG */
+    uint8_t energy;                                     /* 0..100 */
     uint8_t amt[GP_N];                                  /* 0 OFF .. 100, GA_AUTO the genre's */
     uint8_t complex, swing, human;                      /* 0..100 (swing: GA_AUTO the genre's) */
-    uint8_t page, hot;                                  /* the GEN screen's page, its last knob */
-    uint32_t sig;                                       /* the settings of the last piece made (OCT+ again: a new seed) */
-    char last[20];                                      /* the last piece: "HOUSE 0421" */
-} gp = {GEN_EXPLORE, 1, 50, 1, {GA_AUTO, GA_AUTO, GA_AUTO, GA_AUTO, GA_AUTO}, 50, GA_AUTO, 30, 0, 0, 0, ""};
-/* (JIANT FM V10.8.39 .. 41, the owner) GEN 4: RADIO, a piece ended (a song's last row, a loop's 16 bars, 32 over
- * 110 BPM), the next one made and played with no press (rn: how many so far; go: this one is its; arm: the piece's
- * last bar playing); MOOD -50 CALM .. 50 DANCE (0: none, the pieces byte for byte as without it): the energy, the
- * drums, RANDOM's genres, EXPLORE's tempo, a DANCE radio's tempo near the piece before (bpm0). Never saved: power-on
- * OFF, MID */
-static struct { uint8_t on, rn, go, arm; int8_t mood; int16_t bpm0; } grd __attribute__((section(".bss.dice")));
-#define GMOOD ((int32_t)grd.mood + 50)
+} gp = {0, 1, 50, {GA_AUTO, GA_AUTO, GA_AUTO, GA_AUTO, GA_AUTO}, 50, GA_AUTO, 30};
 #ifdef FELUCCA_WEB_EDITOR
-static uint32_t web_gen_n;                              /* (web only: JIANT Studio's RADIO page) every piece made */
 /* (v1.1b2, web only: felucca_web.c web_gen_cmd 5 and 6) a salt for the parts' streams (gseed: every one but the key's,
  * the plan's, the form's and the mix's, GS_PICK GS_PLAN GS_FORM GS_MIX, so the key, the progression, the rows and the
  * tempo stay), only while the section web_gs_sec being made is web_gen_ssec (0xFF: every one); 0 none (the device's
  * pieces as ever) */
 static uint32_t web_gen_salt;
-static uint8_t web_gen_ssec = 0xFFu, web_gs_sec, web_gen_rn;
+static uint8_t web_gen_ssec = 0xFFu, web_gs_sec;
 #endif
 
 /* the generator's own random numbers: a stream a part, from the seed */
@@ -128,6 +118,11 @@ static __attribute__((noinline)) void gkick_of(const track_t *t, uint32_t len)  
     for (i = 0; i < len; i++) gs.kick |= (uint64_t)(t->step[i].time == ST_NOTE && (t->step[i].hit & 1u)) << i;
 }
 /* (v1.2b1) a random genre as v1.1 drew it (r over its 27): a retired one's draw the kept genre before it; its place now */
+#ifndef VIS_GENRES                                      /* (v14i: VIS retired, its recipe out; GEN's genres by v1.1's places
+                                                         * stay: vis_recipe.c's two, the same) */
+#define VIS_GONE (1u << 14 | 1u << 15 | 1u << 16 | 1u << 18 | 1u << 20 | 1u << 22 | 1u << 25)
+#define VIS_GENRES 27u
+#endif
 static __attribute__((noinline)) uint32_t gi_pick(uint32_t r)
 {
     uint32_t o = r % VIS_GENRES, n = 0, k;
@@ -146,29 +141,16 @@ static uint32_t gseed_mix(uint32_t part)
 {
     return part == GS_PICK ? 0u : (gi_v11(gs.gi) + 1u) * 0x85EBCA6Bu ^ (part - GS_BASS < 3u ? gs.sec * 0x2545F491u : 0u);
 }
-/* (FROM LOOP, gen_loop.c) on: the song being made from the player's loop; add: the tracks it gave a part (an empty
- * one's); mute: the player's muted tracks; u: FROM LOOP's song (GLO + G4: the loop alone again); room: no part was
- * wanted on a track it did not find empty; heard: the loop's key and chords read */
-static struct { uint8_t on, add, mute, u, room, heard, dark, hx; gprog_t v; } gls __attribute__((section(".bss.gls")));   /* (out
-                                                         * of the merged statics; dark: the loop distorted or its genre
-                                                         * heavy; hx: the genre's harmony; v: the verse's progression, the
-                                                         * genre's own, n 0 none: gls_reharm) */
 static ggenre_t gmut;                                   /* (0.6.95) the genre as this throw plays it (its neighbours' parts) */
 static char gmut_name[20];
-#define GGR (gs.gi < NGENRE ? (uint32_t)GGRAM[gs.gi] : 0u)       /* (0.9.9-gen1) this piece's grammar (EXPLORE: none) */
+#define GGR (gs.gi < NGENRE ? (uint32_t)GGRAM[gs.gi] : 0u)       /* (0.9.9-gen1) this piece's grammar */
 
 static void gclear(step_t *s) { memset(s, 0, sizeof *s); s->time = ST_REST; }
 static __attribute__((noinline)) void gclear_all(track_t *t) { uint32_t i; for (i = 0; i < NSTEP; i++) gclear(&t->step[i]); }
 
-/* (0.8.6) EXPLORE: on (this piece is EXPLORE's), the engine gen_sound takes (-1: the recipe's); (V10.6n) its oddities
- * (GXO_: one or two a piece) and the role that is the odd one (its timbre, its components or its playhead) */
-static struct { uint8_t on, odd, orole; int8_t eng; } gx = {0, 0, 0, -1};
-enum { GXO_POLY = 1, GXO_SCALE = 2, GXO_TIMBRE = 4, GXO_TEMPO = 8, GXO_GLITCH = 16, GXO_FLOAT = 32, GXO_AN = 64, GXO_VO = 128 };   /* (the
-                                                         * GENE fix: the components every piece's, the playheads half
-                                                         * the pieces'; the last two bits ANIMAL and VOICE taken: gen_sound) */
 /* (gen5) the club's four on the floor (HOUSE DEEP HOUSE TECH HOUSE, V10.6n: MINIMAL TECHNO's map, the first four): the
  * kick in front, the parts the records give it (no arp, no texture), the stabs' figures off the records */
-static int gclub(void) { return !gx.on && gs.g->drum <= DM_TECHNO; }
+static int gclub(void) { return gs.g->drum <= DM_TECHNO; }
 
 static void gnote(step_t *s, const int32_t *n, uint32_t cnt, int32_t vel, uint32_t flags)
 {
@@ -261,7 +243,7 @@ static int gtriad_ok(const gch_t *c)                    /* major or minor (dimin
 }
 /* the quality as this degree of the mode takes it: a natural ninth only (never b9), no 11 over a major third, a 6
  * major, a fourth perfect, a fifth perfect; a coloured chord a triad or a seventh */
-static uint32_t gq_fix(const gch_t *c, uint32_t q)
+C2_IN static uint32_t gq_fix(const gch_t *c, uint32_t q)
 {
     if (c->alt) return q == Q_TRI || q == Q_SUS2 || q == Q_SUS4 || q == Q_POWER || q == Q_ADD9 ? (q == Q_POWER ? q : Q_TRI) : Q_7;
     if ((q == Q_7 || q == Q_9) && giv(c, 2) == 3 && giv(c, 6) == 11 && HXF(gs.hx) != HF_CINE)
@@ -293,7 +275,7 @@ static int gprog_ok(const gprog_t *p)            /* (V10.6z4: gen_pick's only; V
     return 1;
 }
 /* chord j's second half another chord (the plan has room, the chord a bar at least, the new one a chord of the mode) */
-BTAPP_FN static int gsplit(uint32_t j, uint32_t deg, uint32_t q, uint32_t f)   /* (the segment's: gplan's callers asked
+C2_FN static int gsplit(uint32_t j, uint32_t deg, uint32_t q, uint32_t f)   /* (v1.4b2: the second segment, with gplan; its callers asked
                                                          * bt_hw_seg() first) */
 {
     gch_t c;
@@ -314,7 +296,7 @@ BTAPP_FN static int gsplit(uint32_t j, uint32_t deg, uint32_t q, uint32_t f)   /
  * colours the genre takes (their own stream: the same plan every time for the same settings): the minor key's
  * dominant raised before its tonic (the leading tone), jazz's turnaround (ii V in the last chord), a secondary dominant
  * on the second half of the chord before its target, a major key's IV going minor before I */
-static void gplan(uint32_t rot)
+C2_IN static void gplan(uint32_t rot)
 {
     uint32_t j, n = gs.pn ? gs.pn : 1u, st = gs.cst ? gs.cst : 16u, at, fam = HXF(gs.hx), keep = gq;
     gseed(GS_PLAN);
@@ -356,7 +338,7 @@ enum { VO_CLOSE, VO_OPEN, VO_PLANE };
  * third at the very bottom; CLOSE keeps the hand inside a tenth, OPEN (washes, film) spreads it (drop 2: the second
  * voice from the top an octave down; a triad's middle an octave up); PLANE the same shape moved, the root at the bottom
  * (techno, impressionism). Sorted low to high, no unisons */
-static uint32_t gvoice(const gch_t *c, uint32_t q, int32_t lo, int32_t hi, int32_t *prev, uint32_t *np, uint32_t mode, int32_t *out)
+C2_IN static uint32_t gvoice(const gch_t *c, uint32_t q, int32_t lo, int32_t hi, int32_t *prev, uint32_t *np, uint32_t mode, int32_t *out)   /* (v1.5.0: the second segment's, gchord_at's) */
 {
     int32_t pc[4], best[4], cd[4], bcost = 0x7FFFFFFF;
     uint32_t n = 0, j, r, v, k;
@@ -439,25 +421,6 @@ static void gdrum_hit(track_t *t, uint32_t i, uint32_t lane, int32_t vel, int ac
     s->hit |= (uint8_t)(1u << lane);
     if (acc) s->acc |= (uint8_t)(1u << lane); else s->acc &= (uint8_t)~(1u << lane);
 }
-/* (0.8.6) EXPLORE's drums: (V10.6n, the study's 6.2) one lane loose, not hits thrown about: its own chance, its hits a
- * little off the grid (rushed or laid back), a few of its steps the DRUM-X way (x2 x4 x8, SHORT GHOST FLAM; x8 a hat's
- * or the rim's only); the kick and the snare never */
-static void gx_drums(track_t *t, uint32_t len)
-{
-    uint32_t i, l = 3u + gr() % 5u, ch = (uint32_t)grr(55, 85), m;
-    int32_t mt = grr(-2, 2) * 4;
-    for (i = 0; i < len; i++) {
-        step_t *s = &t->step[i];
-        if (s->time != ST_NOTE || !((s->hit >> l) & 1u)) continue;
-        if (gch(10 + gs.complex / 10u)) {
-            m = gpickw(GX_LM_W, LM_N);
-            step_set_lmode(s, l, m == LM_X8 && l != 3u && l != 6u ? LM_X4 : m);
-        }
-        if (s->hit != 1u << l) continue;                /* (the lane alone on its step) */
-        step_set_chance(s, ch);
-        if (!s->acc) ST_MICRO_SET(s, mt);
-    }
-}
 /* (p1, main 0.9.18) a roll on lane l of step s alone (its mode x2 / x4: n 2..3, 4; main's x3 -> x4 put HOUSE's drums
  * past gen5's 75 % of the energy), not the step's RATCH: the step's other sounds (a kick under the hat) and a hit
  * recorded live into it never roll with it */
@@ -469,7 +432,8 @@ static void glane_rat(step_t *s, uint32_t l, uint32_t n)
  * each copy), the phrase's fourth bar most: a roll (the snare's or a hat's x2 / x4), a stutter (a step again one to three
  * times), a beat moved a step, half a bar reversed, the kick out for a beat (never the bar's one); the steps without the
  * kick or the snare a chance of their own; the phrase's last beat a roll of thirty-seconds (lv: 1 a little .. 3) */
-static __attribute__((noinline)) void gidm_edit(track_t *t, uint32_t len, uint32_t lv)
+C2_IN static __attribute__((noinline)) void gidm_edit(track_t *t, uint32_t len, uint32_t lv)   /* (v1.4b3: seg2, its callers
+                                                         * there: tools/c2_movers.txt) */
 {
     uint32_t b, i, j, k, nb = len / 16u;
     for (b = 0; b < nb; b++) {
@@ -681,7 +645,6 @@ BTAPP_FN static void gen_drums(track_t *t, uint32_t len)   /* (V10.7.33: the seg
                                                          * ~28 ms early at 92, its "a" a triplet's) */
         if (s->acc & ~s->hit) s->acc &= s->hit;
     }
-    if (gx.on) gx_drums(t, len);
 }
 
 /* --------------------------------------------------------------------------------------------------- bass --- */
@@ -695,7 +658,7 @@ static int32_t gbass_root(int32_t lo, const gch_t *c)   /* a chord's root as the
 /* (0.8.3) an archetype's degree over the chord as the plan has it, from its root as played: '3' its third (a
  * suspension's second or fourth), '5' its fifth, '7' its seventh, '2' '6' '9' the mode's steps over the root (a coloured
  * chord: its root, fifth, octave: never a step against its own altered tones) */
-static int32_t gbass_tone(const gch_t *c, int32_t root, char ch)
+C2_IN static int32_t gbass_tone(const gch_t *c, int32_t root, char ch)   /* (v1.4b3: seg2, as gidm_edit) */
 {
     int32_t s;
     switch (ch) {
@@ -747,7 +710,7 @@ static __attribute__((noinline)) int glatin(void)
 BTAPP_FN static const gprog_t *gfam_prog(const gprog_t *p, uint32_t fam)
 {
     const gprog_t *f;
-    if (glatin() || gls.on || p->n < 2u || !gch(25)) return 0;
+    if (glatin() || p->n < 2u || !gch(25)) return 0;
     f = &PROG[PR_FAM + (2u * fam + (gr() & 1u)) % 12u];
     return gprog_ok(f) ? f : 0;
 }
@@ -762,18 +725,7 @@ static void hm_load(void)
     hm_n = v ? pr->n : 0u;
 }
 _Static_assert(N_HPROG_N == PR_N + 1u, "SCL > HARMONY: a name a progression");   /* (tests/harmony_test.c counts them) */
-BTAPP_FN static void gx_prog(uint32_t fam);
-/* (BYTE, FM V10.8.34, the owner: "different parts within a song") gen_parts' contrast section (PARTS' B, the others' D):
- * its own progression, the family's grammar's (as many chords as A's pn, A's qualities pq), not A's degrees pdeg; else
- * A's. Not MY LOOP's, not the latin genres' */
-BTAPP_FN static void gsec_prog(uint32_t fam, const uint8_t *pdeg, const uint8_t *pq, uint32_t pn)
-{
-    uint32_t i;
-    if (pn < 2u || gls.on || glatin() || !gch(80)) return;
-    for (i = 0; i < 6u && (gx_prog(fam), gs.pn != pn || !memcmp(gs.pdeg, pdeg, pn)); i++) {}
-    if (i < 6u) for (i = 0; i < pn; i++) gs.pq[i] = QQ(pq[i]);
-    else { memcpy(gs.pdeg, pdeg, 4); memcpy(gs.pq, pq, 4); gs.pn = (uint8_t)pn; }
-}
+BTAPP_FN static void gprog_fam(uint32_t fam);
 BTAPP_FN static void gen_bass(track_t *t, uint32_t len)   /* (V10.7.36: the segment's, as gen_role: its only caller) */
 {
     const ggenre_t *g = gs.g;
@@ -890,7 +842,7 @@ BTAPP_FN static void gen_bass(track_t *t, uint32_t len)   /* (V10.7.36: the segm
 
 /* -------------------------------------------------------------------------------------------------- chords --- */
 /* the chord at step i voiced for a track (its own last voicing): the pads' rootless where jazz has the bass on the root */
-static uint32_t gchord_at(uint32_t i, int32_t lo, int32_t hi, int32_t *n, int32_t *prev, uint32_t *np, uint32_t mode, int rootless)
+C2_IN static uint32_t gchord_at(uint32_t i, int32_t lo, int32_t hi, int32_t *n, int32_t *prev, uint32_t *np, uint32_t mode, int rootless)
 {
     const gch_t *c = gchord(i);
     uint32_t q = c->q;
@@ -919,7 +871,7 @@ BTAPP_FN static void gen_pads(track_t *t, uint32_t len)   /* (V10.7.36: the segm
      * a part's bar repeats, 90 % and more): before, a coin each step made every bar another; fig[1] the phrase's last
      * bar (the fourth of four), the figure with one step moved (a push into the next phrase); hold and velocity still
      * by the step */
-    uint32_t fig[2] = {0, 0}, stab1 = gch(50), sparse = 40u + a / 3u, keep = 70u + a * 3u / 10u, p, club = style == CS_STAB && gclub() && !(gls.on && gls.heard), mem_n = 0;   /* (FROM
+    uint32_t fig[2] = {0, 0}, stab1 = gch(50), sparse = 40u + a / 3u, keep = 70u + a * 3u / 10u, p, club = style == CS_STAB && gclub(), mem_n = 0;   /* (FROM
                                                          * LOOP: the loop's own chords, no shape moved) */
     int32_t mem_r = 0;
     int8_t mem_iv[4];
@@ -1137,7 +1089,7 @@ static int gl_clash(int32_t d, uint32_t at)              /* a minor ninth or a t
     uint32_t iv = (gpc(d) + 12u - gchord_root_pc(at)) % 12u;
     return (iv == 1u || iv == 6u) && !gl_ct(d, at);
 }
-static void gl_write(track_t *t, gline_t *L, uint32_t len, uint32_t legato)
+C2_IN static void gl_write(track_t *t, gline_t *L, uint32_t len, uint32_t legato)
 {
     uint32_t i;
     for (i = 0; i < L->k; i++) {                        /* no minor ninth, no tritone over the root: a step aside, a
@@ -1235,7 +1187,7 @@ enum { LB_M, LB_V, LB_R, LB_C, LB_REST };               /* a bar of the phrase: 
 /* (V10.6p) a riff as written (gen_tables.c BASS_ARCH's BA_RF1 ..): its codes the key's degrees from the tonic (R .. 9:
  * 0 .. 8, A -1, L -3, N 9, S -2), the tonic C4 .. B4 (the 808 cowbell's place), looped whatever the chords (the hook
  * over them, as the records: the 808 moves under it); an accent louder, a slide */
-static void gen_riff(track_t *t, uint32_t len, uint32_t ri)
+C2_IN static void gen_riff(track_t *t, uint32_t len, uint32_t ri)
 {
     const barch_t *a = &BASS_ARCH[ri];
     uint32_t i, alen = 16u * a->bars;
@@ -1563,7 +1515,7 @@ static const uint8_t GEN_WAVE_ROLE[RL_N][3] = {
     {0,0,0}, {0,5,8}, {1,8,14}, {1,5,7}, {1,9,15}, {10,11,13}
 };
 static const uint8_t GEN_BYTE_ROLE[] = {16,17,18,20,22,23,24,27};
-static void gen_formula_sound(track_t *t,uint32_t role)
+C2_IN static void gen_formula_sound(track_t *t,uint32_t role)   /* (v1.5.0: the second segment's, gen_sound's) */
 {
     uint32_t complex=gs.complex,energy=gs.energy;
     if(t->eng_req==ENGI_LOFI) {
@@ -1585,21 +1537,20 @@ static void gen_formula_sound(track_t *t,uint32_t role)
         t->p[P_E7]=role==RL_BASS?48:0;t->p[P_CAOS]=role==RL_TEX?(int16_t)(complex/3):0;
     }
 }
-static __attribute__((noinline)) void gen_sound(track_t *t, uint32_t role, uint32_t ri)
+C2_IN static __attribute__((noinline)) void gen_sound(track_t *t, uint32_t role, uint32_t ri)
 {
     const grecipe_t *r = &RECIPE[ri];
     /* Native BYTE recipes, indexed by musical role, not retired FM preset
      * numbers. Every choice is a real preset of its actual engine. */
     uint32_t e = gch(role == RL_PAD ? 65 : role == RL_TEX ? 25 : 50) ? ENGI_WAVE : ENGI_LOFI;
     uint32_t i, ft = r->ft & 7u, pre;
-    if (gx.eng == ENGI_WAVE || gx.eng == ENGI_LOFI) e = (uint32_t)gx.eng;
     pre = (e == ENGI_WAVE ? GEN_WAVE_PRESETS : GEN_MATH_PRESETS)[role][gr() % 3u];
     if ((role == RL_PAD || role == RL_TEX) && (gp.seed * 2654435761u + gi_v11(gs.gi)) >> 30 == 1u) {   /* (v1.1b9) a piece in four
                                                          * (its seed's, the generator's draws untouched): the chords and
-                                                         * the texture HIVE's (VIDRIO TANPURA COLMENA by the genre), SWARM
-                                                         * by COMPLEX, BLOOM by the genre's space */
+                                                         * the texture HIVE's (v1.4.4: VIDRIO ARCO SIMPATIA by the genre),
+                                                         * SPREAD by COMPLEX, the delay's send by the genre's space */
         e = ENGI_HIVE;
-        pre = (role == RL_PAD ? 0x571u : 0x715u) >> (4u * (gi_v11(gs.gi) % 3u)) & 15u;
+        pre = (role == RL_PAD ? 0x354u : 0x543u) >> (4u * (gi_v11(gs.gi) % 3u)) & 15u;
     }
     set_engine_of(t, e);
     apply_preset_to(t, pre);
@@ -1607,9 +1558,9 @@ static __attribute__((noinline)) void gen_sound(track_t *t, uint32_t role, uint3
      * Keep the preset's algorithm and loop intact: these define its tuning. */
     t->p[P_KEY] = (int16_t)(role == RL_TEX ? 1 : 0);
     t->p[P_CAOS] = (int16_t)(role == RL_TEX ? gs.complex * 48u / 100u : 0);
-    if (e == ENGI_HIVE) {                               /* (its HOLD the preset's: the chords one drone, STOP lets it go) */
+    if (e == ENGI_HIVE) {                               /* (its DRONE the preset's: the chords one drone, STOP lets it go) */
         t->p[P_E1] = (int16_t)(10u + gs.complex / 3u);
-        t->p[P_E2] = (int16_t)(20u + gs.g->wet * 3u / 4u);
+        t->p[P_DLY] = (int16_t)(8u + gs.g->wet * 3u / 8u);
     }
     if (role == RL_BASS)                                /* (VEL) the bass 75 %: evener, as the owner wants a */
         t->p[P_TVEL] = 96;                              /* bass, its ghosts ('x' 'g') still softer, ACCENTs 127 */
@@ -1694,7 +1645,7 @@ static __attribute__((noinline)) void gen_sound(track_t *t, uint32_t role, uint3
  * (KICK SNARE CLAP HATC HATO TOM RIM BELL: -12 0 -8 -6 -12 -14 -4 -6; the snare shortened below), a constant (not a
  * table: the pinned sound's .rodata stays where it is) */
 #define DX_SHORT(l) (2 * (int32_t)((0x32763406u >> (4u * (l))) & 15u))
-static __attribute__((noinline)) void gen_kit(track_t *t)
+C2_IN static __attribute__((noinline)) void gen_kit(track_t *t)
 {
     const gkit_t *k = &KIT[gs.g->kit];
     uint32_t l, i;
@@ -1722,6 +1673,10 @@ static __attribute__((noinline)) void gen_kit(track_t *t)
         S->a[DXP_PMOD] = (uint8_t)clamp(S->a[DXP_PMOD] - pm, 0, 127); S->b[DXP_PMOD] = (uint8_t)clamp(S->b[DXP_PMOD] - pm, 0, 127);
         S->a[DXP_COLOR] = (uint8_t)clamp(S->a[DXP_COLOR] + cl, 0, 127); S->b[DXP_COLOR] = (uint8_t)clamp(S->b[DXP_COLOR] + cl, 0, 127);
         dx_lay[DV_SNARE] = (uint8_t)(DX_LAY_L(DX_LAY_DEF[DV_SNARE]) | ((uint32_t)grr(2, 4) << 4));   /* (gen2: FEEDBK 2..4, was 3..6) */
+        dw_snr[0] = (uint8_t)(20 + pm * 3);             /* (v1.4b2) its SNARE layer from the same dice (no new ones: */
+        dw_snr[1] = (uint8_t)(60 + cl);                 /*  the songs as they were): BODY 44..62, TUNE, WIRES 56..70 */
+        dw_snr[2] = (uint8_t)(30 + nz);
+        dw_snr[3] = (uint8_t)(18 + dc * 3);
     }
     {   /* (0.6.97) the snare and the clap into the reverb (the kit's space), the rim into the delay where the genre is
          * wet (dub, dub techno ..): the kit's own SENDs (eng_drum.c dx_snd) */
@@ -1748,15 +1703,6 @@ static __attribute__((noinline)) void gen_kit(track_t *t)
         memset(&dx_lay[lo], 0, hi - lo);
         if (hi - lo == 5u) dx_kit[DV_HATC].a[DXP_PMOD] = (uint8_t)grr(96, 116);   /* (CUMBIA: the guiro's SCRAPE) */
     }
-    if (gx.on)                                          /* (0.8.6) EXPLORE: the sounds far from the kit's, each its own */
-        for (l = 0; l < 8u; l++) {
-            dx_lane_t *L = &dx_kit[l];
-            for (i = 0; i < DXP_N; i++) {
-                int32_t j = gch(40) ? grr(-20, 20) : 0;
-                L->a[i] = (uint8_t)clamp(L->a[i] + j, 0, 127);
-                L->b[i] = (uint8_t)clamp(L->b[i] + j + grr(-6, 6), 0, 127);
-            }
-        }
     t->p[P_E0] = (int16_t)grr(40, 88);                  /* MORPH */
     dw_ktone = (int8_t)(clamp(70 + k->tone - (gp.seed % 3u ? 13 : 25), 0, 127) - 64);   /* (V10.7.29, the owner: every
                                                          * throw's TONE ~10 % down by hand, "or even 20 in some cases": 13
@@ -1782,99 +1728,6 @@ static __attribute__((noinline)) void gen_kit(track_t *t)
         t->p[P_LN4] = 106;
         t->p[P_LN6] = t->p[P_LN7] = 100;
     }
-    if (grd.mood) {                                     /* (JIANT FM V10.8.40 / 41) MOOD on the kit, in every GENRE mode.
-                                                         * CALM: to -25 a light hand (the kit ~8 dB under MID, a little
-                                                         * shorter and darker), then the levels down (the kick the
-                                                         * fastest; near -50 a low, short, dark closed hat alone); DANCE:
-                                                         * the kick whole, the snare, the clap and the hats up, shorter,
-                                                         * driven */
-        int32_t m = grd.mood, l, c = m / 2 + (m < -25 ? (m + 25) * 5 : 0), e = c < -50 ? -50 : c;
-        t->p[P_E3] = (int16_t)clamp(t->p[P_E3] + (m < 0 ? e : -m / 4), 0, 127);   /* (the owner: DANCE's long decays covered the other layers: a little shorter) */
-        if (m < 0) {
-            t->p[P_FCUT] = (int16_t)(t->p[P_FCUT] + e);
-            for (l = 0; l < 8; l++)
-                t->p[P_LN0 + l] = (int16_t)clamp(t->p[P_LN0 + l] + (l == DV_HATC ? m : c + (l ? 0 : m / 2)), 0, 127);
-        } else {
-            for (l = 1; l < 5; l++) t->p[P_LN0 + l] = (int16_t)clamp(t->p[P_LN0 + l] + m / 5, 0, 127);
-            t->p[P_E7] = (int16_t)clamp(t->p[P_E7] - m / 2, 0, 127);
-        }
-    }
-}
-/* (JIANT FM V10.8.41) the maps that are no four on the floor (half-time, breaks, electro, jazz): MOOD DANCE leaves
- * their kick's places (the bar's one, the kit whole) */
-static __attribute__((always_inline)) inline uint32_t ghalf(void)
-{
-    uint32_t d = gs.g->drum;
-    return (d < 32u ? (1u << DM_PHONK | 1u << DM_PHONK2 | 1u << DM_TRAP | 1u << DM_DRILL | 1u << DM_BAILE | 1u << DM_BAILE2 |
-                       1u << DM_ELECTRO | 1u << DM_BREAKS | 1u << DM_AMEN | 1u << DM_DNB | 1u << DM_BOC | 1u << DM_DREAM |
-                       1u << DM_BOOMBAP | 1u << DM_JAZZ) >> d :
-                      (1u << (DM_SPARSE - 32) | 1u << (DM_FUNKY - 32) | 1u << (DM_THINK - 32)) >> (d - 32u & 31u)) & 1u;
-}
-/* (JIANT FM V10.8.40) MOOD DANCE on a drum pattern: the kick on the bar's first and third beats from +25, on every
- * beat from +40 (a half-time's, a break's: the bar's one) */
-static __attribute__((noinline)) void gen_drums_m(track_t *t, uint32_t len)   /* (its callers in the segment, gated) */
-{
-    uint32_t i;
-    gen_drums(t, len);
-    if (grd.mood >= 25)
-        for (i = 0; i < len; i += ghalf() ? 16u : grd.mood >= 40 ? 4u : 8u) gdrum_hit(t, i, DV_KICK, 118, 1);
-}
-/* (JIANT FM V10.8.39 .. 41) MOOD in gen_make and gen_pick (the inlined ones in the segment with them): the energy
- * +-60; DANCE never without its drums (a genre with none: the first map's, the kick gen_drums_m's); a DANCE radio's
- * tempo the nearest its genre has to the piece before; the pump deeper */
-static __attribute__((always_inline)) inline uint32_t gmood_energy(void) { return (uint32_t)clamp((int32_t)gp.energy + grd.mood * 6 / 5, 0, 100); }
-static __attribute__((noinline)) uint32_t gmood_drums(uint32_t d)
-{
-    if (GSTAB(gmut.pads) && (grd.mood <= -25 || gx.on))   /* (CALM: the chords held or swelling, never stabbed; BYTE, the
-                                                         * owner: EXPLORE "weird": its chords too) */
-        gmut.pads = (uint8_t)(CS_HOLD + (gp.seed & 1u));
-    if (grd.mood >= 25 && !d) {                        /* (DANCE: drums; v1.2b1: NEO CLASSIC, which never had them, retired) */
-        if (gmut.drum == DM_NONE) gmut.drum = 0;        /* (g is gmut, every throw's) */
-        d = 1;
-        if (gs.amt[GP_DRUMS] < 60u) gs.amt[GP_DRUMS] = 60;
-    }
-    return d;
-}
-static __attribute__((always_inline)) inline int32_t gmood_duck(int32_t v) { return grd.mood > 0 ? clamp(v + grd.mood / 3, 40, 60) : v; }
-static __attribute__((noinline)) int32_t gmood_bpm(int32_t v) { return grd.on && grd.rn && grd.mood > 10 ? grd.bpm0 : v; }
-/* (JIANT FM V10.8.39) RANDOM's genre under MOOD: of one to seven draws (the further from the middle, the more) the
- * one whose tempo sits nearest the mood (80 BPM calm .. 150 dance); MID: the one draw, as ever */
-static __attribute__((noinline)) uint32_t gmood_pick(void)
-{
-    uint32_t n = (uint32_t)(grd.mood < 0 ? -grd.mood : grd.mood) / 8u, best = 0, bd = ~0u, i;
-    for (i = 0; i <= n; i++) {
-        uint32_t c = gi_pick(gr());
-        int32_t d = ((int32_t)GENRE[c].bpm_lo + GENRE[c].bpm_hi - 160) * 5 / 7 - GMOOD;
-        if (d < 0) d = -d;
-        if ((uint32_t)d < bd) { bd = (uint32_t)d; best = c; }
-    }
-    return best;
-}
-/* (BYTE) gen_mix's last word on a melodic part. EXPLORE (the owner: "weird": more pads and swells, the lines echoed):
- * the chords and the texture swelling (a slow attack, a long release), most pieces; the lines' delay, the
- * chords' and the texture's reverb up. MOOD CALM (the owner: "CALM's sounds short in, short out: jarring"): the
- * attacks and the releases longer (a pad's, a texture's most, an arp's least, a bass a little), the filter's envelope
- * softer (the transients), the same sends wetter */
-static __attribute__((noinline)) void gmix_more(track_t *t, uint32_t r)
-{
-    static const uint8_t CA[RL_TEX + 1][2] = {{0, 0}, {18, 51}, {92, 143}, {51, 113}, {28, 90}, {82, 141}};   /* (at -50, x
-                                                         * 50 / 64: 14 40, 72 112, 40 88, 22 70, 64 110; RL_N here
-                                                         * ui_layer.c's macro) */
-    int32_t m = grd.mood < 0 ? -grd.mood : 0;
-    int16_t *x = &t->p[r == RL_PAD || r == RL_TEX ? P_REV : P_DLY];
-    if (r == RL_DRUM) return;
-    if (gx.on && (r == RL_PAD || r == RL_TEX) && gch(70)) {
-        t->p[P_ATK] = (int16_t)grr(50, 96); t->p[P_REL] = (int16_t)grr(84, 124);
-        if (t->p[P_SUS] < 90) t->p[P_SUS] = 90;
-    }
-    if (r >= RL_PAD) {
-        if (gx.on && *x < 56) *x = 56;
-        *x = (int16_t)clamp(*x + m * 4 / 5, 0, 127);
-    }
-    if (!m) return;
-    if (t->p[P_ATK] < (CA[r][0] * m >> 6)) t->p[P_ATK] = (int16_t)(CA[r][0] * m >> 6);
-    if (t->p[P_REL] < (CA[r][1] * m >> 6)) t->p[P_REL] = (int16_t)(CA[r][1] * m >> 6);
-    t->p[P_ED_FLT] = (int16_t)(t->p[P_ED_FLT] * (64 - m) >> 6);
 }
 /* (JIANT FM V10.8.46, the owner: "every part its timbre, and modulations, parameters that evolve, a story in the sound:
  * it is not only placing notes") a melodic part never still, a LOOP's too: its LFO where no vibrato has it, slow and free
@@ -1882,7 +1735,7 @@ static __attribute__((noinline)) void gmix_more(track_t *t, uint32_t r)
  * shape with it (the bass: its filter alone); the part across the stereo over four bars or two (the bass in the middle);
  * a lead's and an arp's note its envelope on the shape too. gen_mix's last */
 static const uint8_t GFT[2][6] = {{FT_BP, 62, 78, 24, 56, 3}, {FT_HP, 30, 42, 0, 20, 0}};   /* (type, cut, res, level down) */
-static __attribute__((noinline)) void gen_evolve(track_t *t, uint32_t r)
+C2_IN static __attribute__((noinline)) void gen_evolve(track_t *t, uint32_t r)
 {
     uint32_t k = (uint32_t)(t - trk), j, lp = 0, w;
     int16_t *p = t->p;
@@ -1911,7 +1764,7 @@ static __attribute__((noinline)) void gen_evolve(track_t *t, uint32_t r)
     } else if (p[P_FTYPE] < FT_LP24H) p[P_FTYPE] = FT_LP;
 }
 /* the mix and the humanity of a role */
-static __attribute__((noinline)) void gen_mix(track_t *t, uint32_t r)
+C2_IN static __attribute__((noinline)) void gen_mix(track_t *t, uint32_t r)
 {
     const ggenre_t *g = gs.g;
     int32_t wet = (int32_t)g->wet + (gs.energy < 34 ? 20 : gs.energy > 66 ? -15 : 0), hum = (int32_t)(gs.human);
@@ -1925,7 +1778,7 @@ static __attribute__((noinline)) void gen_mix(track_t *t, uint32_t r)
     /* (p3, the owner: "the leads eat the drums and everything else; the drums always in front, the rest accompanies")
      * the drums up, the bass under them, the chords and the arp back, the lead ~6 dB under gen3's; the genre's lift at
      * half and on the bass and the chords only */
-    t->p[P_LEVEL] = (int16_t)clamp((grd.mood > 0 ? (r == RL_DRUM ? -grd.mood / 3 : grd.mood / 4) : 0) + (r == RL_DRUM ? 111 + (grd.mood < -25 ? grd.mood * 2 / 3 + 12 : grd.mood / 5) : r == RL_BASS ? 110 : r == RL_LEAD ? (g->lead == LD_RIFF ? 108 : 92) : r == RL_ARP ? 96 :
+    t->p[P_LEVEL] = (int16_t)clamp((r == RL_DRUM ? 111 : r == RL_BASS ? 110 : r == RL_LEAD ? (g->lead == LD_RIFF ? 108 : 92) : r == RL_ARP ? 96 :
                                     r == RL_TEX ? (g->tex == SR_NOISE ? 56 : 66) : 100) +
                                    (r == RL_BASS || r == RL_PAD ? GG_LIFT(GGR) / 2 : 0) +   /* (the genre's own: GGRAM) */
                                    (gs.gi < NGENRE ? (r == RL_TEX ? 8 : 3) * ((int8_t)(GMIX[gs.gi][r >> 1] << (r & 1u ? 0 : 4)) >> 4) : 0) +
@@ -1971,7 +1824,6 @@ static __attribute__((noinline)) void gen_mix(track_t *t, uint32_t r)
         if (!t->p[P_FTYPE] && *c >= 72) { t->p[P_FTYPE] = 2; *c = (int16_t)(*c - 12); t->p[t->eng_req == EG_A ? P_E5 : P_FRES] = 0; t->p[P_ED_FLT] = 0; }
         if (t->p[P_CHOR] < 24) t->p[P_CHOR] = 24;
     }
-    gmix_more(t, r);
     gen_evolve(t, r);                                   /* (JIANT FM V10.8.46) */
 }
 
@@ -1984,7 +1836,7 @@ BTAPP_FN static void gen_role(track_t *t, uint32_t k, uint32_t len)   /* a track
     uint32_t r = gs.role[k];
     if (!gs.act[r] || (r == RL_TEX && k != gs.trk_of[RL_TEX])) return;
     switch (r) {
-    case RL_DRUM: gen_drums_m(t, len); break;
+    case RL_DRUM: gen_drums(t, len); break;
     case RL_BASS: gen_bass(t, len); break;
     case RL_PAD: gen_pads(t, len); break;
     case RL_ARP: gen_arp(t, len); break;
@@ -1992,713 +1844,43 @@ BTAPP_FN static void gen_role(track_t *t, uint32_t k, uint32_t len)   /* a track
     default: gen_texture(t, len); break;
     }
 }
-/* (V10.6n) FUGA's voices: the subject (the lead) answered on the arp's track a bar later, its bass imitating it two bars
- * later two octaves under; each note moved by the chord it lands on as the chord's root moves, down rather than up (a
- * chord tone stays one: the tonal answer, i's notes over V a fourth under, V's over i a fifth under), that chord's
- * alterations taken (the raised leading tone over V), a note off the mode taken as the degree under it */
-static void gfugue(void)
-{
-    static const int8_t OF[2] = {0, -14};
-    uint32_t ld = gs.trk_of[RL_LEAD], v, i, j, len;
-    if (!(gs.g->spec & GSP_FUGUE) || ld >= NTRK || !gs.act[RL_LEAD]) return;
-    len = dlen(&trk[ld]);
-    for (v = 0; v < 2u; v++) {
-        uint32_t k = gs.trk_of[v ? RL_BASS : RL_ARP], d = 16u << v;
-        track_t *t;
-        if (k >= NTRK || !gs.act[gs.role[k]]) continue;
-        t = &trk[k];
-        load_begin(t, LOAD_PAT);
-        gclear_all(t);
-        for (i = 0; i < len; i++) {
-            const step_t *s = &trk[ld].step[i];
-            step_t *o = &t->step[(i + d) % len];
-            const gch_t *c = gchord(i + d);
-            int32_t x = s->note[0] - gs.root % 12, oc, dg, mv = ((int32_t)c->deg - (int32_t)gchord(i)->deg + 11) % 7 - 4;
-            if (s->time == ST_TIE) { dstep_tie(o); continue; }
-            if (s->time != ST_NOTE || !s->n) continue;
-            oc = x >= 0 ? x / 12 : -((11 - x) / 12);
-            for (j = 6; j && gs.sc[j] > (uint32_t)(x - 12 * oc); j--) {}
-            dg = 7 * oc + (int32_t)j + mv + OF[v];
-            *o = *s;
-            o->n = 1;
-            o->note[0] = (uint8_t)clamp(gnd(0, dg) + galt(c, dg - c->deg), 24, 108);
-        }
-        t->p[P_SLEN] = (int16_t)len;
-        load_end(t);
-        pat_sig[k] = steps_sig(t);
-    }
-    for (v = 0; v < 2u; v++) {                          /* (BYTE 0.16, the owner: "FUGA is silence") the subject and its
-                                                         * answer play alone in the first sections: a lead's dark cutoff (70,
-                                                         * the melodic parts' 15 % down) and a pluck's sustain left them at
-                                                         * -40 dB there. Open enough to be heard, held enough to sing */
-        uint32_t k = v ? gs.trk_of[RL_ARP] : ld;
-        track_t *t;
-        if (k >= NTRK || !gs.act[gs.role[k]]) continue;
-        t = &trk[k];
-        if (t->p[P_FCUT] < 104) t->p[P_FCUT] = 104;
-        t->p[P_FTYPE] = FT_LP;                          /* (fmgen45: open, gen_evolve's BP / HP not at 5 kHz) */
-        if (t->p[P_SUS] < 56) t->p[P_SUS] = 56;
-    }
-}
-BTAPP_FN static void gen_post(void);   /* (v1.2b2, flash: in the segment; its callers gen_pitched, gen_make are) */
-/* (0.8.3) a section's harmony against A's: the loop started on its predominant (IV or VI, the same chords turned: B,
- * the break; D, the club's break and the arc's apex), a one-chord loop going to its subdominant and back; the chords
- * of the section's plan as rot says */
-BTAPP_FN static uint32_t gsec_rot(void)   /* (BYTE 0.17: gen_parts', in the segment with it) */
-{
-    uint32_t k;
-    if (gs.pn == 1u) {
-        gch_t c = {0, 0, (uint8_t)(gs.sc[3] == 5u ? 3u : 1u), 0, 0};   /* (IV or iv; lydian: II) */
-        if (!gtriad_ok(&c)) return 0;
-        gs.pdeg[1] = gs.pdeg[0]; gs.pq[1] = gs.pq[0];
-        gs.pdeg[0] = c.deg; gs.pq[0] = QQ(gs.pq[1]);
-        gs.pn = 2;
-        return 0;
-    }
-    for (k = 1; k < gs.pn; k++) if ((gs.pdeg[k] == 3u || gs.pdeg[k] == 5u) && !QF(gs.pq[k])) return k;
-    return 1;
-}
-/* the pitched parts again over the section's plan (each from its own stream: the same motif, the same figures, on
- * these chords), the polish after; lift: the whole of it moved up that many semitones, the SCALE page's ROOT with it
- * (a real modulation, stored in the section: the song plays it in its key) */
-BTAPP_FN static void gen_pitched(uint32_t rot, int32_t lift)   /* (BYTE 0.17: gen_parts', in the segment with it) */
-{
-    uint32_t k, i, j, dr = gs.trk_of[RL_DRUM];
-    gs.kick = 0;                                        /* (the bass reads this section's kick) */
-    if (dr < NTRK && gs.act[RL_DRUM]) gkick_of(&trk[dr], dlen(&trk[dr]));
-    gplan(rot);
-    for (k = 0; k < NTRK; k++) {
-        track_t *t = &trk[k];
-        if (k == dr) continue;
-        load_begin(t, LOAD_PAT);
-        gclear_all(t);
-        motion_clear(t);
-        gen_role(t, k, dlen(t));
-        load_end(t);
-    }
-    gfugue();
-    gseed(GS_FORM);
-    gen_post();
-    for (k = 0; k < NTRK; k++) {
-        track_t *t = &trk[k];
-        t->p[P_ROOT] = (int16_t)((gs.root + lift + 12) % 12);
-        if (k == dr || !lift) continue;
-        for (i = 0; i < NSTEP; i++)
-            for (j = 0; j < t->step[i].n && t->step[i].time == ST_NOTE; j++) t->step[i].note[j] = (uint8_t)clamp(t->step[i].note[j] + lift, 0, 127);
-        pat_sig[k] = steps_sig(t);
-    }
-}
 #define gen_keep (mscr.gen_keep)                        /* (seq2h: core.h mscr) (the drums of the section before; 0.8.3: the chords are made
                                                          * again, not kept) */
 static void section_store(uint32_t s);                  /* (song_main.c) */
 static int section_load(uint32_t s);
-static uint8_t gform_kept;                              /* (gen6c) FORM asked, sections of the player's in A..D */
-/* the form FORM and the genre make: LOOP, PARTS (A B A C), the club plan (FM_CLUB: gen_parts' rows), ARC */
-static uint32_t gform(void)
-{
-    uint32_t f = gs.g->form;
-    return gp.form == 0u ? FM_LOOP : gp.form >= 2u ? (f == FM_ARC ? FM_ARC : FM_CLUB) : f == FM_LOOP ? FM_PARTS : f;   /* (FROM LOOP:
-                                                         * SONG's, gen_loop.c) */
-}
-/* (the owner: the DJ FILTER constant and long, "it kills the mood": a resource now) a third of the pieces, never CALM:
+/* (the owner: the DJ FILTER constant and long, "it kills the mood": a resource now) a third of the pieces:
  * the build's last bar a little low-pass opening (bright into the drop); a third of those a small short dip, in and out.
  * (Here, not in the segment with gen_parts: its room) */
 static __attribute__((noinline)) void gdjf(track_t *t)
 {
     static const int8_t DJ[16] = {-14, -12, -10, -8, -6, -4, -2, 0, -2, -4, -6, -8, -8, -6, -4, -2};   /* (the opening, the dip) */
     uint32_t i, q = gp.seed % 9u;
-    if (q % 3u || grd.mood < -10) return;
+    if (q % 3u) return;
     for (i = 0; i < 8u; i++)
         (void)motion_set_event(t, 48u + 2u * i, MOT_DJF, DJ[i + (q ? 0u : 8u)]);
 }
-/* (V10.6m) an automation record (a new one: the last), a ramp from the one before (motion.c: MOTION_RAMP) */
-static void gmot(track_t *t, uint32_t step, uint32_t id, int32_t v, int ramp)
-{
-    if (!motion_set_event(t, step, id, (int16_t)clamp(v, 0, 127)) && ramp) motion.event[motion.count - 1u].value ^= (int16_t)(1 << 13);
-}
-/* (V10.7.30, the owner: "GEN should use as many of the synth's resources as possible, with good judgement") a section's
- * life from the sequencer's own tools, from a stream of its own (GS_RICH: every part's notes as they were), as much of
- * it as ENERGY and COMPLEX ask (EXPLORE further). The main sections (a groove, a drop, the apex): the kit's DECY opening
- * over its loop, the hats between the eighths played by chance (80 %, COMPLEX past 55), two snares closing the phrase
- * that play its last loop of two or four only (TRIG N:M); the lead's (else the arp's) delay thrown on its phrase's last
- * note and back on the one; a stab genre's arp a chord (CHORD) on its last bar's first note every other loop. The
- * build: the kit brighter (TONE) over its four bars, the arp's filter a RAMP (EXP) to a lock on its first note over the
- * four bars. The break: the chords slower in and out (ATK REL). (The club's B is A's parts: theirs already. The global lane's stutter: gen_make) */
-static uint32_t gchord_page(void);
-static track_t *gtr(uint32_t r) { uint32_t k = gs.trk_of[r]; return k < NTRK && gs.act[r] ? &trk[k] : 0; }   /* a role's playing track */
-static uint32_t gfree(const track_t *t, uint32_t i, uint32_t to)   /* its first note from i on with no component (to: none) */
-{
-    for (; i < to && (!dstarts(t, i) || comp_any(&t->step[i])); i++) {}
-    return i;
-}
-static __attribute__((noinline)) void grich(uint32_t k)
-{
-    uint32_t q0 = gq, f = gform(), e = (gs.energy + gs.complex) / 2u + (gx.on ? 25u : 0u), i, len, id;
-    uint32_t bld = f == FM_CLUB && k == 2u, brk = k == (f == FM_CLUB ? 3u : 1u), mel = !bld && !brk && (f != FM_CLUB || k != 1u);
-    track_t *t, *dr = gtr(RL_DRUM), *ld = gtr(RL_LEAD), *ar = gtr(RL_ARP), *pd = gtr(RL_PAD);
-    step_t *s;
-    if (gls.on) return;
-    gseed(GS_RICH);
-    if (dr && !brk) {
-        t = dr; len = dlen(t); id = bld ? P_E2 : P_E3;
-        if (bld || gch(e)) { gmot(t, 0, id, t->p[id] - (int32_t)!bld * 8, 0); gmot(t, bld ? 63u : len - 1u, id, t->p[id] + (bld ? 24 : 8), 1); }
-        for (i = 0; i < len && !bld; i++) {
-            s = &t->step[i];
-            if (i + 2u >= len && s->time != ST_NOTE && gch(e)) {
-                gdrum_hit(t, i, DV_SNARE, 80, 0);
-                s->comp = CO_MAKE(CA_MUTE, CC_NM); s->carg = CV_MUTE_TRIG; s->cnm[0] = (uint8_t)(len > 16u ? 0x11u : 0x33u);
-            } else if ((i & 1u) && s->time == ST_NOTE && s->hit == 1u << DV_HATC && !s->comp && gs.complex > 55u) step_set_chance(s, 80);
-        }
-    }
-    if (!ld) ld = ar;
-    if (mel && ld && gch(e)) {
-        len = dlen(ld);
-        for (i = len - 1u; i > 1u && i + 8u >= len; i--)
-            if (dstarts(ld, i)) { gmot(ld, i, P_DLY, ld->p[P_DLY] + 48, 0); gmot(ld, 0, P_DLY, ld->p[P_DLY], 0); break; }
-    }
-    if (ar && (mel ? GSTAB(gs.g->pads) && !gx.on && ar->p[P_VOICE] == V_POLY && gch(e) : bld)) {
-        len = dlen(ar);
-        i = gfree(ar, mel && len > 16u ? len - 16u : 0u, bld ? 16u : len);
-        id = ar->eng_req == EG_A ? P_E4 : P_FCUT;
-        s = &ar->step[i];
-        if (i < 16u && bld && !motion_set_lock(ar, i, id, (int16_t)clamp(ar->p[id] + 30, 0, 127))) {
-            s->comp = CO_MAKE(CA_RAMP, 0); s->carg = 1u | CV_RAMP_BARS; s->clen[0] = 3;
-        } else if (i < len && mel) { s->comp = CO_MAKE(CA_CHORD, CC_NM); s->carg = (uint8_t)(gchord_page() - 1u); s->cnm[0] = 0x11u; }
-    }
-    if (brk && pd) {
-        gmot(pd, 0, P_ATK, pd->p[P_ATK] + 16, 0); gmot(pd, 0, P_REL, pd->p[P_REL] + 24, 0);   /* (the owner: the break's DJ
-                                                         * FILTER, held low over its loops, "kills the mood": none; gen_parts) */
-    }
-    gq = q0;
-}
-/* (V10.6m) the song as rows (after SIREN's plan, docs: the owner's "nothing happens in a section, fills every loop, no
- * builds"): a row's kind, GT_*: the section it plays, the drums' groups out (DXG_*), the bass in or out, the melodic
- * layers it lets in by priority (a role a nibble, the first first), three at most; GT_SEC + s: section s as it stands
- * (PARTS, ARC: its own mutes). Every row a scene (song_chain.c: the mutes, the macros). The fills a row's: the last loop
- * of a section before another, its drums from the fill section (tsrc: the pattern with the genre's fill) or, where
- * the section's drums are its own (the denser ones), ARRANGE's FILL (tvar). The drop's first loop: the crash's (B) */
-/* (V10.6n) FUGA's kinds: the subject alone (the lead), the answer with it (the arp's track), the bass's entry */
-enum { GT_INTROK, GT_INTRO, GT_GROOVE, GT_BREAK, GT_BUILD, GT_DROP, GT_GROOVE2, GT_OUTRO, GT_V1, GT_V2, GT_V3, GT_SEC };
-#define GTF(cap, bass, nodr, grp) (uint8_t)((cap) | (bass) << 2 | (nodr) << 3 | (grp) << 4)
-/* (the fix of V10.6m's bare intros: four bars of kick and hats, then drums alone, read as nothing happening) the
- * opening row the drums with their snare (the percussion out) and the chords or the texture; the next the bass and two
- * layers; the grooves two; the outro one */
-static const uint16_t GT_PRIO[GT_SEC] = {0x452, 0x5342, 0x342, 0x4532, 0x542, 0x5423, 0x432, 0x2, 0x3, 0x43, 0x43};
-static const uint8_t GT_FL[GT_SEC] = {GTF(1, 0, 0, DXG_PERC), GTF(2, 1, 0, 0), GTF(2, 1, 0, 0), GTF(3, 0, 1, 0),
-                                      GTF(3, 0, 0, 0), GTF(3, 1, 0, 0), GTF(2, 1, 0, 0), GTF(1, 1, 0, 0), GTF(1, 0, 1, 0),
-                                      GTF(2, 0, 1, 0), GTF(2, 1, 1, 0)};
-#define GPL(t, bars) (uint8_t)((t) | ((bars) / 4) << 4)   /* a plan's row: its kind, its bars (SONG's; PARTS: half) */
-/* the plans, one after the other (GPLAN: each one's first row and its rows): the club's; PARTS' A B A C; (V10.6n) the
- * arc's layers entering one by one (the drums, the bass, then the melodic ones by priority), its climax at ~70 %, the
- * break, the way out; FUGA's voices one by one, the episode, the coda */
-static const uint8_t PLAN_ROWS[] = {
-    GPL(GT_INTROK, 8), GPL(GT_INTRO, 8), GPL(GT_GROOVE, 16), GPL(GT_BREAK, 8), GPL(GT_BUILD, 4), GPL(GT_DROP, 16),
-    GPL(GT_GROOVE2, 8), GPL(GT_OUTRO, 8), GPL(GT_INTROK, 8),
-    GPL(GT_SEC, 16), GPL(GT_SEC + 1, 16), GPL(GT_SEC, 16), GPL(GT_SEC + 2, 16),
-    GPL(GT_INTRO, 8), GPL(GT_OUTRO, 8), GPL(GT_GROOVE, 16), GPL(GT_GROOVE2, 16), GPL(GT_DROP, 16), GPL(GT_BREAK, 8),
-    GPL(GT_DROP, 16), GPL(GT_OUTRO, 8),
-    GPL(GT_V1, 8), GPL(GT_V2, 8), GPL(GT_V3, 8), GPL(GT_DROP, 16), GPL(GT_BREAK, 8), GPL(GT_DROP, 16), GPL(GT_OUTRO, 4),
-};
-static const uint8_t PLAN_OF[5] = {0, 9, 13, 21, 28};   /* the club's, PARTS', the arc's, FUGA's first rows (and the end) */
-/* a row: section s, its bars, the tracks muted (m: bit k), DRUM's groups out, where the tracks play from, their variation */
-static uint32_t grow(uint32_t r, uint32_t s, uint32_t bars, uint32_t m, uint32_t gm, uint32_t src, uint32_t var)
-{
-    scene_t *sc = &song_idx.scene[song_cur][r % CHAIN_ROWS];
-    if (!bars || r >= CHAIN_ROWS || !((dice_secs >> s) & 1u)) return r;
-    chain_config.row[r].slot = (uint8_t)s;
-    chain_config.row[r].bars = (uint8_t)(bars > CHAIN_BARS ? CHAIN_BARS : bars);
-    sc->on = (uint8_t)(1u | ((m >> 3) & 6u));
-    sc->mute = (uint8_t)((m & 15u) | gm << 4);
-    memcpy(sc->mac, macro_v, sizeof sc->mac);
-    if (!gls.on) {                                      /* (JIANT FM V10.8.45, the owner: "loops that do not evolve and come
-                                                         * back the same; every part its timbre") a row its own colour: the
-                                                         * macros a row's own values (the first as the piece stands); a
-                                                         * section come again (its fill row too): the drums', the lead's and
-                                                         * the arp's lines ARRANGE's VAR 1 / 2, where they are free */
-        static uint32_t seen;                           /* (a byte a section: the times it came) */
-        uint32_t i, n, k;
-        if (!r) seen = 0;
-        n = (seen >> (8u * (s & 3u))) & 255u;
-        seen += 1u << (8u * (s & 3u));
-        for (i = 0; i < 4u && r; i++) {                 /* (V10.8.46: an arc, a row a step of a dozen from the one before:
-                                                         * M1 opens, closes and ends a little open, the others their own turns) */
-            uint32_t q = (r + 2u * i) & 7u;
-            sc->mac[i] = (uint8_t)((q < 4u ? q : 8u - q) * (10u - 2u * i) + (i ? 0u : 2u * r));
-        }
-        for (i = 0; n && i < 3u; i++)                   /* (the drums, the lead, the arp: RL_DRUM, RL_LEAD, RL_ARP) */
-            if ((k = gs.trk_of[i ? i + 2u : 0u]) < NTRK && !((var >> (4u * k)) & 15u)) var |= (RV_MUT1 + ((n - 1u) & 1u)) << (4u * k);
-    }
-    song_idx.tsrc[song_cur][r] = src;
-    song_idx.tvar[song_cur][r] = var;
-    return r + 1u;
-}
-static __attribute__((noinline)) void gmute(uint32_t k) { if (k < NTRK) trk[k].p[P_MUTE] = 1; }
-/* a track's loop repeated over the four bars (the build's) */
-static __attribute__((noinline)) void gtile(track_t *t)
-{
-    uint32_t i, l0 = dlen(t);
-    for (i = l0; i < NSTEP; i++) t->step[i] = t->step[i % l0];
-    t->p[P_SLEN] = NSTEP;
-}
-static uint32_t gls_snare(const track_t *t);
-/* (V10.7.26, the owner: "SONG always gives the same structure") FORM SONG's own plans: templates by the genre's family,
- * a seed's one of them, its rows thrown. A row's kind (GT_*), its lengths (SL: 4|8, 8|16, 16|32 bars, the build's 4),
- * whether it plays (always; a seed's half; ENERGY's share: the second and third drops, the last chorus again; with the
- * row before it: a break's build and drop, the bridge's last chorus). The longer length: a drop's ENERGY's share, an
- * intro's, a break's, an outro's the rest (low ENERGY: longer ins and outs, high: longer drops). The kinds the club's
- * sections play (A the piece, B its crash, C the build, D the break; the arc's: C the drums with the lead out): a
- * verse a groove, the chorus (the hook) a drop, the pre-chorus a build, the bridge a break. 0xFF: a template's end */
-#define SI(t, l) (uint8_t)((t) | (l) << 4)
-#define SO 0x40u                                        /* a seed's half */
-#define SE 0x80u                                        /* ENERGY's share */
-#define SN 0xC0u                                        /* with the row before it that may not play */
-static const uint8_t SONG_T[] = {
-    /* the club: the classic (the drums, the layers, the groove, break build drop, a second one by ENERGY, out) */
-    SI(GT_INTROK, 1), SI(GT_INTRO, 0) | SO, SI(GT_GROOVE, 2), SI(GT_BREAK, 0), SI(GT_BUILD, 3), SI(GT_DROP, 1),
-    SI(GT_GROOVE2, 0) | SO, SI(GT_BREAK, 0) | SE, SI(GT_BUILD, 3) | SN, SI(GT_DROP, 1) | SN, SI(GT_OUTRO, 1),
-    SI(GT_INTROK, 0) | SO, 0xFF,
-    /* the DJ's: long in and out, one drop */
-    SI(GT_INTROK, 2), SI(GT_GROOVE, 2), SI(GT_GROOVE2, 1) | SO, SI(GT_BREAK, 1), SI(GT_BUILD, 3), SI(GT_DROP, 2),
-    SI(GT_GROOVE, 1) | SO, SI(GT_OUTRO, 2), 0xFF,
-    /* drop after drop: built from the intro, the break's, a third by ENERGY, the end the drop's or an outro */
-    SI(GT_INTRO, 1), SI(GT_BUILD, 3), SI(GT_DROP, 1), SI(GT_BREAK, 1), SI(GT_BUILD, 3), SI(GT_DROP, 2),
-    SI(GT_GROOVE2, 0) | SO, SI(GT_BREAK, 0) | SE, SI(GT_BUILD, 3) | SN, SI(GT_DROP, 1) | SN, SI(GT_OUTRO, 0) | SO, 0xFF,
-    /* the groove's (deep, minimal): grooves, the breakdown, the drop (a build or none) */
-    SI(GT_INTROK, 1), SI(GT_INTRO, 1), SI(GT_GROOVE, 2), SI(GT_GROOVE2, 1), SI(GT_BREAK, 0), SI(GT_BUILD, 3) | SO,
-    SI(GT_DROP, 1), SI(GT_GROOVE, 1) | SO, SI(GT_OUTRO, 1), SI(GT_INTROK, 0) | SO, 0xFF,
-    /* the song: the pop song (verse, pre-chorus, chorus, verse 2, chorus, the bridge and the last chorus, again) */
-    SI(GT_INTRO, 0), SI(GT_GROOVE, 1), SI(GT_BUILD, 3) | SO, SI(GT_DROP, 1), SI(GT_GROOVE2, 1), SI(GT_BUILD, 3) | SN,
-    SI(GT_DROP, 1), SI(GT_BREAK, 0) | SO, SI(GT_DROP, 1) | SN, SI(GT_DROP, 0) | SE, SI(GT_OUTRO, 0) | SO, 0xFF,
-    /* the band's: verse chorus verse chorus, the bridge, the chorus (twice by ENERGY) */
-    SI(GT_INTROK, 0), SI(GT_GROOVE, 1), SI(GT_DROP, 1), SI(GT_GROOVE2, 1), SI(GT_DROP, 1), SI(GT_BREAK, 1),
-    SI(GT_BUILD, 3) | SO, SI(GT_DROP, 1), SI(GT_DROP, 0) | SE, SI(GT_OUTRO, 0) | SO, 0xFF,
-    /* the short one: two verses, the chorus, the bridge, the long chorus */
-    SI(GT_INTRO, 1) | SO, SI(GT_GROOVE, 1), SI(GT_GROOVE2, 1) | SO, SI(GT_DROP, 1), SI(GT_BREAK, 0), SI(GT_DROP, 2),
-    SI(GT_OUTRO, 1), 0xFF,
-    /* the hip hop's: the hook first, verses of 16 or 32 */
-    SI(GT_INTRO, 0), SI(GT_DROP, 1), SI(GT_GROOVE, 2), SI(GT_DROP, 1), SI(GT_GROOVE2, 2), SI(GT_BREAK, 0) | SO,
-    SI(GT_DROP, 1), SI(GT_OUTRO, 0) | SO, 0xFF,
-    /* the verse first, a third verse and hook by ENERGY */
-    SI(GT_INTROK, 0), SI(GT_GROOVE, 2), SI(GT_DROP, 1), SI(GT_GROOVE2, 2), SI(GT_DROP, 1), SI(GT_GROOVE, 1) | SE,
-    SI(GT_DROP, 1) | SN, SI(GT_OUTRO, 0) | SO, 0xFF,
-    /* the arc: the layers in, the climax, the break, the climax again by ENERGY, out */
-    SI(GT_INTRO, 1), SI(GT_GROOVE, 1), SI(GT_GROOVE2, 2), SI(GT_DROP, 2), SI(GT_BREAK, 1), SI(GT_DROP, 1) | SE,
-    SI(GT_OUTRO, 1), 0xFF,
-    /* one layer alone first, the drums' (C) */
-    SI(GT_OUTRO, 1), SI(GT_INTRO, 1), SI(GT_GROOVE, 2), SI(GT_BUILD, 1) | SO, SI(GT_DROP, 2), SI(GT_BREAK, 1),
-    SI(GT_GROOVE2, 1) | SO, SI(GT_OUTRO, 2), 0xFF,
-    /* two crests */
-    SI(GT_INTRO, 1), SI(GT_GROOVE, 1), SI(GT_DROP, 1), SI(GT_BREAK, 1), SI(GT_GROOVE2, 1), SI(GT_BUILD, 1) | SO,
-    SI(GT_DROP, 2) | SE, SI(GT_OUTRO, 1), 0xFF,
-    /* FUGA: the voices one by one (of one length), the stretto, the episode and the stretto again, the coda */
-    SI(GT_V1, 1), SI(GT_V2, 1), SI(GT_V3, 1), SI(GT_DROP, 2), SI(GT_BREAK, 0) | SO, SI(GT_DROP, 1) | SN, SI(GT_OUTRO, 0), 0xFF,
-};
-static const uint8_t SONG_FAM[6] = {0, 4, 7, 9, 12, 13};   /* the club's, the song's, hip hop's, the arc's, FUGA's templates */
-/* (the song genres': hip hop's the urban drums', the dance ones' half the seeds the club's; 0xFF between) */
-static const uint8_t SONG_DM[] = {DM_REGG, DM_REGG2, DM_DEMBOW, DM_DEMB2, DM_PHONK, DM_PHONK2, DM_TRAP, DM_DRILL, DM_BOOMBAP,
-                                  DM_BAILE, DM_BAILE2, 0xFF, DM_BREAKS, DM_EBM, DM_EBM2, DM_EBM3, DM_EBM4, DM_EBM5, DM_ELECTRO,
-                                  DM_TROCK};
-/* the plan in pb (GPL's rows), its count; fok: the rows whose fill may take a row of their own (the rows CHAIN_ROWS: the
- * fills into a break, a build, a drop first), bit 31 the intro without its kick */
-static __attribute__((noinline)) uint32_t gsong(uint8_t *pb, uint32_t plan, uint32_t lb, uint32_t dk, uint32_t *fok)
-{
-    const ggenre_t *g = gs.g;
-    const uint8_t *p = SONG_T;
-    uint32_t fam, n = 0, j, k, on = 1, e = gs.energy, vl = 0, cost = 0, bpm = (uint32_t)song.g[G_BPM];
-    uint8_t c[CHAIN_ROWS];
-    fam = g->form == FM_ARC ? (g->spec & GSP_FUGUE ? 4u : 3u) : g->form != FM_PARTS ? 0u : 1u;
-    for (j = 0, k = 2; fam == 1u && j < sizeof SONG_DM; j++)
-        if (SONG_DM[j] == 0xFFu) k = 0;
-        else if (SONG_DM[j] == g->drum) fam = k ? k : (uint32_t)!gch(50);
-    for (k = SONG_FAM[fam] + gr() % (uint32_t)(SONG_FAM[fam + 1u] - SONG_FAM[fam]); k; k -= *p++ == 0xFFu) {}
-    for (; p < SONG_T + sizeof SONG_T && *p != 0xFFu && n < CHAIN_ROWS; p++) {
-        uint32_t t = *p & 15u, o = *p >> 6, l = (*p >> 4) & 3u, b;
-        if (o == 1u || o == 2u) on = (uint32_t)gch(o == 1u ? 50u : e);
-        if (o && !on) continue;
-        b = l == 3u ? 4u : (4u << l) << gch(t == GT_DROP ? e : t <= GT_INTRO || t == GT_OUTRO || t == GT_BREAK ? 100u - e : 50u);
-        if (t >= GT_V1) b = vl = vl ? vl : b;          /* (FUGA's voices one length) */
-        pb[n++] = (uint8_t)(t | b << 2);
-    }
-    if (g->drum == DM_EBM5) pb[0] = (uint8_t)((pb[0] & 0xF0u) | GT_INTROK);   /* (EBM's reference: its intro kickless) */
-    for (k = 0; k < 12u; k++) {                         /* two to five minutes: the longest halved, the shortest doubled */
-        uint32_t tot = 0, best = n, u, lo = bpm / 2u, hi = bpm * (uint32_t)(125 + (grd.mood < 0 ? grd.mood / 2 : 0)) / 100u;   /* (CALM: to
-                                                         * four minutes at most, before gen_parts' cut) */
-        for (j = 0; j < n; j++) tot += (pb[j] >> 4) * 4u;
-        if (tot >= lo && tot <= hi) break;
-        for (j = 0; j < n; j++) {
-            u = pb[j] >> 4;
-            if ((plan && (pb[j] & 15u) == GT_BUILD) || (tot > hi ? u < 2u : u > 4u)) continue;
-            if (best == n || (tot > hi ? u > (uint32_t)(pb[best] >> 4) : u < (uint32_t)(pb[best] >> 4))) best = j;
-        }
-        if (best == n) break;
-        u = pb[best] >> 4;
-        pb[best] = (uint8_t)((pb[best] & 15u) | (tot > hi ? u / 2u : u * 2u) << 4);
-    }
-    for (j = 0; j < n; j++) {                           /* the rows: one a kind, the drop's crash, the fills */
-        uint32_t t = pb[j] & 15u, b = (pb[j] >> 4) * 4u, cr = plan && dk && t == GT_DROP && b > lb;
-        cost += 1u + cr;
-        c[j] = (uint8_t)(dk && (pb[(j + 1u) % n] & 15u) != t && t != GT_INTROK && t != GT_BREAK && t < GT_V1 &&
-                         (t != GT_BUILD || !plan) && b - (cr ? lb : 0u) > lb);
-    }
-    *fok = fam == 0u && (pb[0] & 15u) == GT_INTROK && gch(25) ? 1u << 31 : 0u;   /* (an intro of the hats and the snare) */
-    for (j = 0; j < n; j++) if (!c[j]) *fok |= 1u << j;
-    for (k = 0; k < 2u; k++)
-        for (j = 0; j < n; j++) {
-            uint32_t nt = pb[(j + 1u) % n] & 15u;
-            if (c[j] && !((*fok >> j) & 1u) && cost < CHAIN_ROWS && (k || nt == GT_BREAK || nt == GT_BUILD || nt == GT_DROP)) {
-                *fok |= 1u << j;
-                cost++;
-            }
-        }
-    return n;
-}
-/* (the owner: "CALM's pieces too long, each part drags": its tempo low, its sections in bars) MOOD CALM a row's bars
- * down to 41 % at -50 (71 % at -25), two at least, even (a build's four kept over -25: its roll; under it the kit is a
- * hat). (JIANT FM V10.8.45, the owner: "a section lasts more than twice what it should") every row half its bars, four
- * at least (CALM's its own where shorter), and none over ~24 s (a slow tempo's shorter); MY LOOP's as they were */
-static __attribute__((noinline)) uint32_t gmood_bars(uint32_t b, uint32_t t)
-{
-    uint32_t h = b;
-    if (!gls.on) h = b < 8u ? 4u : b / 2u;
-    if (grd.mood < 0 && (t != GT_BUILD || grd.mood <= -25)) {
-        b = ((b * (uint32_t)(128 + grd.mood + grd.mood / 2) >> 7) + 1u) & ~1u;
-        if (b < h) h = b < 2u ? 2u : b;
-    }
-    while (!gls.on && h > 4u && h * 10u > (uint32_t)song.g[G_BPM]) h = (h / 2u + 1u) & ~1u;
-    return h;
-}
-BTAPP_FN static void gen_parts(void)   /* (BYTE 0.17: the segment's, as gen_make: its only caller) */
-{
-    const ggenre_t *g = gs.g;
-    uint32_t form = gform(), plan = form == FM_CLUB || gls.on, fx = plan ? 3u : 1u, half = gp.form < 2u;   /* (MY LOOP: the
-                                                         * club's sections, B its verse; its rows the club's or the arc's) */
-    uint32_t dr = gs.trk_of[RL_DRUM], bs = gs.trk_of[RL_BASS], pd = gs.trk_of[RL_PAD], ld = gs.trk_of[RL_LEAD], ar = gs.trk_of[RL_ARP];
-    uint32_t tx = gs.trk_of[RL_TEX], k, j, rows = 0, i, fam = HXF(gs.hx), lb, np;
-    uint32_t base = gls.on ? 3u : 1u | (form == FM_ARC ? 4u : 0u), dense = gls.on ? 0u : form == FM_PARTS ? 4u : form == FM_ARC ? 8u : 0u;   /* (the
-                                                         * sections whose drums are A's; the denser ones) */
-    uint8_t pdeg[4], pq[4], pn = gs.pn, secm[4] = {0};
-    uint32_t en, fok = ~0u >> 1, sg = (gp.form == 1u || gp.form == 2u) && !gls.on;   /* (V10.7.26: SONG's own plans, gsong; V10.7.28 PARTS' too, its
-                                                         * rows at half length: "PARTS always the same") */
-    uint8_t pb[CHAIN_ROWS];
-    const uint8_t *pl;
-    if (form == FM_LOOP) { section_store(0); dice_secs |= 1u; return; }
-    gseed(GS_FORM);
-    live.cur = -1;
-    if (!gls.on) section_store(0);                      /* MY LOOP A was captured before adding or changing anything */
-    if (!gls.on && live.cur != 0) return;
-    dice_secs |= 1u;
-    memcpy(pdeg, gs.pdeg, sizeof pdeg); memcpy(pq, gs.pq, sizeof pq);
-    if (dr < NTRK) memcpy(gen_keep, trk[dr].step, sizeof gen_keep);
-    lb = dr < NTRK ? (dlen(&trk[dr]) + 15u) / 16u : 1u;   /* (a loop of the drums: a fill row's bars) */
-    for (j = 1; j < (form == FM_PARTS ? 3u : 4u); j++) {
-        uint32_t rot = 0;
-        int32_t lift = 0;
-        k = plan ? (0x2310u >> (4u * j)) & 15u : j;     /* (the plan: B D C, the build last: its loops four bars) */
-#ifdef FELUCCA_WEB_EDITOR
-        web_gs_sec = (uint8_t)k;                        /* (web_gen_cmd 6: this section's drums from the salt too) */
-        if (web_gen_salt && web_gen_ssec == k) gq ^= web_gen_salt * 0x85EBCA77u;
-#endif
-        /* back to the whole piece, then this section's cut */
-        for (i = 0; i < NTRK; i++) trk[i].p[P_MUTE] = (int16_t)((gls.mute >> i) & 1u);   /* (FROM LOOP: the player's
-                                                         * muted tracks stay so) */
-        memcpy(gs.pdeg, pdeg, sizeof pdeg); memcpy(gs.pq, pq, sizeof pq); gs.pn = pn;
-        if (dr < NTRK) {
-            track_t *t = &trk[dr];
-            uint32_t a0 = gs.amt[GP_DRUMS], c0 = gs.complex;
-            load_begin(t, LOAD_PAT); memcpy(t->step, gen_keep, sizeof gen_keep); motion_clear(t);
-            if (gs.act[RL_DRUM] && (gls.on ? k < 3u && (k == 1u || gch(50)) : k == fx || ((dense >> k) & 1u))) {   /* the fill
-                                                         * section: A's drums and the genre's fill (a breath where it has
-                                                         * none); the apex, PARTS' C denser; (MY LOOP) the verse's drums the
-                                                         * genre's on the loop's kit, the build's half the seeds (else the
-                                                         * loop's; its rows' FILL ARRANGE's) */
-                gs.drum_fill = k == fx ? (g->fills ? g->fills : FL_DROP) : 0u;
-                if (k != fx) {
-                    gs.amt[GP_DRUMS] = a0 + (form == FM_ARC ? 30u : 25u) > 100u ? 100u : a0 + (form == FM_ARC ? 30u : 25u);
-                    if (form == FM_PARTS) gs.complex = c0 + 20u > 100u ? 100u : c0 + 20u;
-                }
-                gclear_all(t);
-                gen_drums_m(t, dlen(t));
-                gs.drum_fill = 0; gs.amt[GP_DRUMS] = a0; gs.complex = c0;
-            }
-            if (plan && k == 1u && gs.act[RL_DRUM] && !gls.on) gdrum_hit(t, 0, 4, 120, 1);   /* B: the drop's first loop, a crash on its one */
-            if (plan && k == 2u) {                      /* C BUILD, four bars: A's drums, the snare rolling faster (quarters,
-                                                         * eighths, sixteenths, then rolled), louder and louder, the kick
-                                                         * out for the last half bar */
-                gtile(t);
-                if (gs.act[RL_DRUM]) {
-                    uint32_t sn = gls.on ? gls_snare(t) : 1u;   /* (FROM LOOP: the loop's own snare, clap or rim) */
-                    gdrum_clear_region(t, 0, NSTEP, 0x06u | 1u << sn);
-                    gdrum_clear_region(t, 56u, NSTEP, 0x01u);
-                    for (i = 0; i < NSTEP; i++) {
-                        uint32_t b = i >> 4;
-                        if (i & (b ? b == 1u : 3u)) continue;
-                        gdrum_hit(t, i, sn, 46 + (int32_t)i * 81 / 64, b >= 2u && !(i & 3u));
-                        if (b == 3u) glane_rat(&t->step[i], sn, i >= 56u ? 4u : 2u);
-                    }
-                }
-            }
-            load_end(t);
-            if (plan && k == 2u)                        /* .. the DJ FILTER now and then (gdjf) */
-                gdjf(t);
-        }
-        /* (0.8.3) the section's harmony: the break and the apex on the predominant (not the modal loops: theirs keep
-         * the loop); PARTS' last section a whole step up where the genre lifts (pop's last chorus) */
-        if (gls.on && gls.v.n && (k == 1u || (k == 3u && gch(50)))) { gs.pn = gls.v.n; memcpy(gs.pdeg, gls.v.deg, 8); }   /* (MY
-                                                         * LOOP: the verse the genre's progression, the break it or the
-                                                         * drop's) */
-        if (fam != HF_LOOP && ((form == FM_PARTS && k == 1u) || (form != FM_PARTS && k == 3u))) {
-            gsec_prog(fam, pdeg, pq, pn);               /* (FM V10.8.34) the contrast section its own progression */
-            rot = gsec_rot();
-        }
-        if (form == FM_PARTS && k == 2u && (gs.hx & HX_LIFT)) {
-            static const int8_t XL[7] = {1, 3, 5, 6, -1, -3, -5};   /* (0.8.6) EXPLORE: anywhere, not a whole step */
-            lift = gx.on ? XL[gr() % 7u] : 2;
-        }
-        if (plan && k == 2u && pd < NTRK) gtile(&trk[pd]);   /* (the build's chords over its four bars) */
-        gs.sec = (uint8_t)k;                            /* (V10.6z10) the section's own variations (gseed_mix, gen_lead) */
-        en = gs.energy;
-        if (gls.on) gs.energy = (uint32_t)grr(25, 95);  /* (MY LOOP: a seed's energy a section) */
-        if (pn == 1u) {                                 /* (V10.6z10) one chord: the section's register and density its
-                                                         * own (C up a fifth and busier, B and D thinner, D down a fourth:
-                                                         * the arp's rate, the lead's notes, the chords' pulse by ENERGY) */
-            gs.reg = (int8_t)(k == 2u ? 7 : k == 3u ? -5 : 0);
-            gs.energy = k == 2u ? (en + 100u) / 2u : en * 2u / 3u;
-        }
-        if (gls.on || form != FM_CLUB || k != 1u) gen_pitched(rot, lift);   /* (B: A's but the crash; MY LOOP: every
-                                                         * section but the drop the genre's parts on the loop's sounds) */
-        gs.energy = en; gs.reg = 0;
-        if (plan) {
-            if (k == 2u) {                              /* C BUILD: the chords' filter opening over it, the delay thrown on
-                                                         * its last step; a riser on the texture's track */
-                gmute(ld);
-                if (pd < NTRK && gs.act[RL_PAD]) {
-                    track_t *t = &trk[pd];
-                    uint32_t id = t->eng_req == EG_A ? P_E4 : P_FCUT;
-                    int32_t c = clamp(t->p[id], 0, 127);
-                    gmot(t, 0, id, c - 34, 0); gmot(t, 63, id, c + 10, 1);
-                    gmot(t, 0, P_DLY, t->p[P_DLY], 0); gmot(t, 63, P_DLY, t->p[P_DLY] + 50, 0);
-                }
-                if (tx < trk_live) {                    /* (the riser: a note held the four bars, its filter and level up
-                                                         * as the square of the time) */
-                    track_t *t = &trk[tx];
-                    uint32_t id = t->eng_req == EG_A ? P_E4 : P_FCUT;
-                    int32_t n[1], lv = t->p[P_LEVEL];
-                    load_begin(t, LOAD_PAT);
-                    gclear_all(t);
-                    n[0] = gnd(55, 0);
-                    gnote(&t->step[0], n, 1, 100, 0);
-                    dhold(t, 0, NSTEP - 1u, NSTEP);
-                    t->p[P_SLEN] = NSTEP; t->p[P_SUS] = 120; t->p[P_ATK] = 0;
-                    if (id == P_FCUT) t->p[P_FTYPE] = 0;
-                    load_end(t);
-                    for (i = 0; i < 5u; i++) {
-                        uint32_t at = i == 4u ? 63u : i * 16u, q = i * i;
-                        gmot(t, at, id, 16 + (int32_t)q * 6, i != 0u);
-                        gmot(t, at, P_LEVEL, lv * (20 + 5 * (int32_t)q) / 100, i != 0u);
-                    }
-                }
-            } else if (k == 3u) {                       /* D BREAK: no drums, no bass; the chords wetter; (0.6.97) the
-                                                         * synths an octave up on the break's last bar */
-                gmute(dr);
-                gmute(bs);
-                if (pd < NTRK) gmot(&trk[pd], 0, P_REV, trk[pd].p[P_REV] + 30, 0);
-            }
-        } else if (form == FM_ARC) {
-            if (k == 1u) {                              /* B: thin (the chords and the bass) */
-                gmute(dr);
-                gmute(ld);
-                gmute(ar);
-            } else if (k == 2u) {                       /* C: the drums in, the lead out */
-                gmute(ld);
-            }                                           /* D: the apex, the drums denser (above) */
-        } else if (k == 1u) {                           /* FM_PARTS: B a break (drums and bass out), C a drop (denser
-                                                         * drums, above) */
-            gmute(dr);
-            if (bs < NTRK && (ld < NTRK || ar < NTRK || pd < NTRK)) trk[bs].p[P_MUTE] = 1;
-        }
-        grich(k);                                       /* (V10.7.30) the section's automation, locks, components */
-        for (i=0;i<NTRK;i++) if(gs.role[i]-1u<5u && gs.act[gs.role[i]] && trk[i].eng_req!=ENGI_DRUM) {   /* (RL_N
-                                                         * ui_layer.c's macro here, 1: none ever; BYTE, the owner's EXPLORE
-                                                         * "evolving": its melodic parts; the owner: every genre too) */
-            track_t *q=&trk[i];
-            uint32_t id=q->eng_req==ENGI_WAVE?P_E1:P_E6;
-            int32_t depth=q->eng_req==ENGI_WAVE?18+(int32_t)gs.complex/3:4+(int32_t)gs.complex/8;
-            /* Tonal MATH keeps BEND zero; use its filter instead. */
-            if(q->eng_req==ENGI_LOFI && q->p[P_E1]!=RW_BYTE)id=P_FCUT;
-            if(k==3u)depth=-depth/2;
-            gmot(q,0,id,q->p[id],0);
-            gmot(q,dlen(q)>1?dlen(q)-1u:0u,id,q->p[id]+depth,1);
-        }
-        for (i = 0; i < NTRK; i++) secm[k] |= (uint8_t)((trk[i].p[P_MUTE] != 0) << i);
-        section_store(k);
-        if (live.cur == (int8_t)k) dice_secs |= (uint8_t)(1u << k);
-    }
-    memcpy(gs.pdeg, pdeg, sizeof pdeg); memcpy(gs.pq, pq, sizeof pq); gs.pn = pn; gs.sec = 0;
-#ifdef FELUCCA_WEB_EDITOR
-    web_gs_sec = 0;
-#endif
-    gplan(0);                                           /* (A's plan: the music live is A) */
-    section_load(0);                                    /* (the whole piece back, as A holds it) */
-    live.cur = 0;
-    if (!(dice_secs & 2u)) return;
-    {
-        uint8_t ds = dice_secs;
-        chain_defaults(&chain_config);
-        dice_secs = ds;                                 /* (gen6c: the marks live in the rows) */
-    }
-    np = gls.on ? (gch(form == FM_ARC ? 70u : 30u) ? 2u : 0u) : plan ? 0u : form == FM_ARC ? (g->spec & GSP_FUGUE ? 3u : 2u) : 1u;
-    i = gls.on ? gr() | 1u << GT_GROOVE : 0u;                         /* (MY LOOP: the rows the verse plays, a seed's: the groove's always) */
-    pl = &PLAN_ROWS[PLAN_OF[np]];
-    np = PLAN_OF[np + 1u] - PLAN_OF[np];
-    gseed(GS_FORM);
-    if (sg) { np = gsong(pb, plan, lb, dr < NTRK && gs.act[RL_DRUM], &fok); pl = pb; }
-    for (j = 0; j < np; j++) {
-        uint32_t t = pl[j] & 15u, nt = pl[(j + 1u) % np] & 15u, bars = (pl[j] >> 4) * 4u >> half, s, m = 0, gm = 0, fill, f;
-        if (bars < 4u) bars = 4u;
-        if (t >= GT_SEC) { s = t - GT_SEC; m = secm[s]; }
-        else {                                          /* the kind's layers: the drums, the bass, then by priority */
-            uint32_t p = GT_PRIO[t], cap, allow, r;
-            f = GT_FL[t];
-            cap = (f & 3u) + (!gs.act[RL_DRUM] && !(f & 3u));   /* (no drums: an intro of a layer) */
-            allow = (f & 8u ? 0u : 1u << RL_DRUM) | (f & 4u ? 1u << RL_BASS : 0u);
-            for (; p && cap; p >>= 4) {
-                r = p & 15u;
-                if (gs.trk_of[r] < NTRK && (gs.act[r] || r == RL_TEX)) { allow |= 1u << r; cap--; }
-            }
-            for (k = 0; k < NTRK; k++) if (!((allow >> gs.role[k]) & 1u)) m |= 1u << k;
-            gm = f >> 4 | (t == GT_INTROK && (g->drum == DM_EBM5 || (!j && fok >> 31)) ? DXG_KICK : 0u);   /* (the owner's EBM reference: its
-                                                         * intro without the kick) */
-            s = t == GT_BREAK ? 3u : t == GT_BUILD ? 2u : gls.on && t != GT_DROP ? 1u : 0u;
-            if (gls.on && t != GT_DROP && gch(30)) bars = bars > 8u ? bars / 2u : bars * 2u;   /* (MY LOOP: a seed's lengths) */
-            if (t == GT_DROP && !sg && gch(50)) bars *= 2u;    /* (a drop of 16 or 32) */
-            if (gls.on && t == GT_DROP) m &= gls.add;             /* (FROM LOOP: the drop the loop as it is, its own parts all in) */
-        }
-        bars = gmood_bars(bars, t);                     /* (MOOD CALM: shorter) */
-        m |= gls.mute;
-        fill = ((fok >> j) & 1u) && dr < NTRK && gs.act[RL_DRUM] && nt != t && !gm && !((m >> dr) & 1u) && (((base | dense) >> s) & 1u);
-        if (t == GT_DROP && plan && !gls.on && dr < NTRK && gs.act[RL_DRUM] && bars > lb) { rows = grow(rows, 1, lb, m, gm, 0, 0); bars -= lb; }   /* (the
-                                                         * crash's: the club's B) */
-        f = fill ? (bars > lb ? bars - lb : 0u) : bars;
-        rows = grow(rows, s, f, m, gm, 0, gls.on && (t == GT_INTROK || t == GT_OUTRO) ? (uint32_t)RV_THIN << (4u * dr) : 0u);   /* (FROM
-                                                         * LOOP: the intro's and the outro's drums thinner) */
-        k = !gls.on && ((base >> s) & 1u) && ((dice_secs >> fx) & 1u);   /* (the fill section's drums, else ARRANGE's FILL) */
-        if (fill)
-            rows = grow(rows, s, bars - f, m, gm, k ? (fx + 1u) << (3u * dr) : 0u, k ? 0u : (uint32_t)RV_FILL << (4u * dr));
-    }
-    chain_config.count = (uint8_t)rows;
-    SONG_END(&chain_config) = SONG_FOREVER;
-    ui.song_row = 0;
-    live.mode = 1;
-}
-
-/* ------------------------------------------------------------------------------------------- (0.8.6) EXPLORE --- */
-/* EXPLORE (GENRE's first choice, the dice's default): no genre's template. Its genre is thrown, field by field, from
- * everything the tables hold: any tempo from 56 to 200 BPM, any drum map (the procedural IDM's too) and kit with its
- * sounds pulled far from the kit's, any three bass archetypes against any kick rule, any chord play and voicing, any
- * arp, any lead, the recipes a role may take beyond its usual ones (a plucked bass, a bell lead), any space; its key a
- * mode of seven of the SCALE page (Phrygian, Lydian, harmonic and melodic minor, Locrian likeliest), the lead's degrees
- * a pentatonic, a hexatonic or a gapped set over it; its harmony any family with any of the colours (secondary
- * dominants, mixture, the raised dominant, chromatic approaches). Then what no genre does: a progression of one to four
- * chords on any degrees in any order (non-functional: a chord a triad the mode takes, any quality, now and then a
- * borrowed, secondary or flat-side chord: the out-of-key moves), its chords 8 to 48 steps long and the loop 8 to 64
- * (odd metres: 3/4, 5/4, 7/8 ..); each track its own loop and DIV (1/8, 1/32, 8T, 16T: polyrhythm), any engine on any
- * role (ANIMAL, VOICE singing words, FM6 twice at most as the genres, ANIMAL and VOICE twice at most), DRUM-X's octaves
- * per sound on the steps (x2 x4 x8, SHORT GHOST FLAM), hits off the grid, step components scattered (RAND OCT BEND
- * ECHO PULSE WALK CLIMB ARP TONAL JUMP REV, some every other loop), PLAYHEADS, MUTATE, the delay's pitch and spray,
- * any reverb. What it keeps: every note in the key the SCALE page shows but the colours' (the CHORD page as the chords
- * are), two melodic voices at least, the genres' levels, the voice and engine budgets. A seed is a piece (determinism
- * as every genre's); the genres' pieces are untouched by it (their streams, their tables) */
-/* its fields thrown: each grr(lo, hi), 0 one time in z % (a part left out) */
-typedef struct { uint8_t off, lo, hi, z; } gxf_t;
-#define GXF(f, lo, hi, z) {(uint8_t)__builtin_offsetof(ggenre_t, f), (uint8_t)(lo), (uint8_t)(hi), z}
-static const gxf_t GX_FIELD[] = {   /* (p3, the owner: "90 % of EXPLORE's pieces far too busy, drums without sense":
-                                     * the ghosts, the fills, the swing and the amounts relaxed; the arp and the lead
-                                     * often left out, the chords sometimes: an idea outside the archetypes, still music) */
-    GXF(swing, 8, 34, 50), GXF(kit, 0, KIT_N - 1, 0), GXF(ghosts, 0, 1, 50),
-    GXF(hats, 0, HC_MACHINE, 0), GXF(fills, 0, FL_DROP, 40), GXF(bass[0], 0, BA_N - 1, 0), GXF(bass[1], 0, BA_N - 1, 0),
-    GXF(bass[2], 0, BA_N - 1, 0), GXF(bass_lo, 29, 40, 0), GXF(kick_mode, 0, KM_INTERLOCK, 0), GXF(bass_gate, 40, 115, 0),
-    GXF(cbars, 1, 2, 0), GXF(pads, 0, CS_TRANCE, 0), GXF(voicing, VM_PAD, VM_SUS, 0), GXF(arp[0], 0, AP_N - 1, 0),
-    GXF(arp[1], 0, AP_N - 1, 0), GXF(lead, 0, LD_NONE - 1, 0),   /* (never NONE: LEAD OFF is the knob's) */
-    GXF(amt[GP_DRUMS], 35, 70, 12), GXF(amt[GP_BASS], 35, 75, 0), GXF(amt[GP_CHORDS], 35, 70, 0),
-    GXF(amt[GP_ARP], 20, 55, 20), GXF(amt[GP_LEAD], 20, 50, 20), GXF(rtype, 0, 4, 0), GXF(dtime, 0, 7, 0),
-    GXF(wet, 35, 95, 0), GXF(dtype, 2, 3, 0), GXF(human, 0, 45, 0),   /* (the form the arc's: gx_genre; BYTE, the owner:
-                                                         * EXPLORE "weird", not music enough: the chords always, the arp
-                                                         * and the lead four pieces in five, wetter, the delay ping-pong) */
-};
-/* (V10.6n) the drums by the tempo (the study's 6.2): slow (half time, broken), the middle (four on the floor, breaks,
- * electro), fast (drum & bass, the Amen, hard) */
-static const uint8_t GX_DFAM[3][6] = {{DM_BOC, DM_CUMBIA, DM_REGG, DM_AMEN, DM_DREAM, DM_EBM},
-                                      {DM_HOUSE, DM_TECHNO, DM_BREAKS, DM_ELECTRO, DM_TRIBAL, DM_BAILE},
-                                      {DM_DNB, DM_AMEN, DM_HARD, DM_HBASS, DM_METAL, DM_PHONK}};
-static const uint8_t *const GX_POOL[5] = {0, GX_BASS, GX_PADS, GX_ARPS, GX_LEADS};   /* (a role's recipes, GP_ order) */
-static const uint8_t GX_NPOOL[5] = {0, NELEM(GX_BASS), NELEM(GX_PADS), NELEM(GX_ARPS), NELEM(GX_LEADS)};
-static void gx_genre(ggenre_t *m)
-{   /* (V10.6n, the study's 6.2: "rare but musical") one or two oddities a piece (a 3:4 layer over a cycle of 48, an
-     * exotic mode, an odd timbre on one role, an extreme tempo, the drums edited, a floating harmony, one track's
-     * components or playhead), everything else coherent: the tempo's drums, a common mode, the recipes' engines */
-    uint32_t odd = 1u << (gr() % 6u), lo, k;
-    if (gch(20)) odd |= 1u << (gr() % 6u);             /* (BYTE: a second one a piece in five, was 45 %) */
-    gx.odd = (uint8_t)odd;
-    lo = (uint32_t)(odd & GXO_TEMPO ? (gch(50) ? grr(60, 76) : grr(168, 180)) : grr(76, 154));   /* (76 .. 160 BPM; was
-                                                         * 92 .. 134: every piece the same pulse) */
-    if (grd.mood) lo = (uint32_t)(((int32_t)lo * (60 - (grd.mood < 0 ? -grd.mood : grd.mood)) + (grd.mood < 0 ? -72 : 138) * grd.mood) / 60);   /* (JIANT
-                                                         * FM V10.8.41) MOOD on EXPLORE's tempo: CALM slow, DANCE driving */
-    memset(m, 0, sizeof *m);
-    m->name = "EXPLORE";
-    m->bpm_lo = (uint8_t)lo;
-    m->bpm_hi = (uint8_t)(lo + (uint32_t)grr(0, 6));
-    for (k = 0; k < NELEM(GX_FIELD); k++) {
-        const gxf_t *f = &GX_FIELD[k];
-        ((uint8_t *)m)[f->off] = (uint8_t)(gch(f->z) ? 0 : grr(f->lo, f->hi));
-    }
-    m->drum = GX_DFAM[lo < 100u ? 0 : lo < 136u ? 1 : 2][gr() % 6u];
-    m->form = FM_ARC;                                   /* (the layers entering one by one, never the club's bare intro) */
-    if (m->cbars == 2u && gch(40)) m->cbars = 4;        /* (a chord a bar, two, four) */
-    for (k = 0; k < 4u; k++) m->scale[k] = odd & GXO_SCALE ? GX_SCALE[gpickw(GX_SCALE_W, NELEM(GX_SCALE))] : GX_SCALE[gr() % 4u];
-    if (odd & GXO_FLOAT) {                              /* (fourths, or a pedal under the chords) */
-        if (gch(50)) m->voicing = VM_QUART;
-        else m->bass[0] = m->bass[1] = m->bass[2] = BA_PEDAL;
-    }
-    m->spec = (uint8_t)((odd & GXO_GLITCH ? grr(2, 3) : 0) | (odd & GXO_POLY ? GSP_POLY : 0u));
-    m->drum_pct = 100;
-    m->sd_micro = (int8_t)grr(-4, 4);
-    m->snd[GP_DRUMS] = m->kit;
-    for (k = 1; k < GP_N; k++) m->snd[k] = GX_POOL[k][gr() % GX_NPOOL[k]];
-    m->tex = GX_TEX[gr() % NELEM(GX_TEX)];
-    if (m->snd[GP_LEAD] == SR_VOXLEAD && m->tex == SR_CHOIR) m->tex = SR_DRONE;   /* (one VOICE at most) */
-    m->hx = (uint8_t)((gr() % (HF_CINE + 1u)) | (gch(50) ? HX_RAISE : 0u) | (gch(30) ? HX_SEC : 0u) | (gch(30) ? HX_BOR : 0u) |
-                      (gch(35) ? HX_LIFT : 0u) | (gch(25) ? HX_APPR : 0u));
-}
-/* the progression: (V10.6n) one to three chords, each sharing a tone with the one before (a third or a fourth away;
- * a step now and then: the bass moving by step), each a major or minor triad of the mode, now and then coloured (the
- * raised, a secondary dominant, the parallel mode's, the flat side's), any quality but the rootless. (V10.6z10) A
- * genre's grammar too (fam: its harmony's family, HF_N EXPLORE's): two or four chords from its tonic, the root moving
- * the family's way (the modal loops by a step and a third, the sevenths' and film's by thirds and fourths, pop's by
- * fourths, jazz's up a fourth into its ii V, or down a third), each the family's quality, the colours its harmony takes (gen_pick checks
- * it as a genre's own: gprog_ok) */
+/* (V10.6z10) the progression a genre's grammar writes (fam: its harmony's family): two or four chords from its tonic,
+ * the root moving the family's way (the modal loops by a step and a third, the sevenths' and film's by thirds and
+ * fourths, pop's by fourths, jazz's up a fourth into its ii V, or down a third), each the family's quality (gen_pick
+ * checks it as a genre's own: gprog_ok) */
 #define HF_N 6u
-BTAPP_FN static void gx_prog(uint32_t fam)    /* (V10.6y: gen_pick's, in the segment with it) */
+BTAPP_FN static void gprog_fam(uint32_t fam)    /* (V10.6y: gen_pick's, in the segment with it) */
 {
-    static const uint8_t QW[Q_N] = {16, 18, 12, 10, 6, 6, 6, 2, 0, 4, 6, 0}, FL[5] = {0, F_MAJ, F_DOM, F_PAR, F_FLAT}, FW[5] = {84, 4, 4, 4, 4};   /* (BYTE:
-                                                         * EXPLORE's sevenths and ninths first, no power chord) */
-    static const uint8_t MV[6] = {2, 5, 3, 4, 1, 6}, MW[HF_N + 1u][6] = {{10, 25, 10, 5, 25, 25}, {30, 30, 15, 15, 5, 5},
-        {10, 20, 35, 25, 5, 5}, {30, 30, 15, 10, 10, 5}, {25, 25, 25, 20, 0, 5}, {0, 30, 60, 0, 0, 10}, {30, 30, 15, 15, 5, 5}};
-    uint32_t n = (uint32_t)(fam < HF_N ? 2u << (gr() & 1u) : grr(1, 3)), k, tries, d;   /* (a genre's two or four:
-                                                         * its chords on the bars; the root's move: thirds, fourths, a
-                                                         * step: HF_LOOP JAZZY POP COLOR CINE JAZZ, EXPLORE) */
-    if ((gx.odd & GXO_POLY) && n == 2u) n = 3;          /* (the cycle of 48: a chord, or three) */
+    static const uint8_t MV[6] = {2, 5, 3, 4, 1, 6}, MW[HF_N][6] = {{10, 25, 10, 5, 25, 25}, {30, 30, 15, 15, 5, 5},
+        {10, 20, 35, 25, 5, 5}, {30, 30, 15, 10, 10, 5}, {25, 25, 25, 20, 0, 5}, {0, 30, 60, 0, 0, 10}};   /* (the root's
+                                                         * move: thirds, fourths, a step: HF_LOOP JAZZY POP COLOR CINE
+                                                         * JAZZ) */
+    uint32_t n = 2u << (gr() & 1u), k, tries, d;       /* (two or four: its chords on the bars) */
     gs.pn = 0;
     for (k = 0; k < n; k++)
         for (tries = 0; tries < 12u; tries++) {
-            gch_t c = {0, 0, (uint8_t)(k ? (gs.pdeg[k - 1u] + MV[gpickw(MW[fam], 6)]) % 7u : fam < HF_N ? 0u : gr() % 7u), 0, 0};
-            uint32_t f = FL[gpickw(FW, fam < HF_N ? 1u : 5u)];   /* (a genre's: none, its plan's rules colour it) */
-            if (f == F_DOM ? !(gs.hx & HX_SEC) : f == F_MAJ ? !(gs.hx & HX_RAISE) : f && !(gs.hx & HX_BOR)) f = 0;   /* (the
-                                                         * colours its harmony took: gx_genre) */
-            if (f && (!gcolour(&c, f) || !gtriad_ok(&c))) f = 0;
-            if (!f) { c.alt = 0; if (!gtriad_ok(&c)) continue; }
+            gch_t c = {0, 0, (uint8_t)(k ? (gs.pdeg[k - 1u] + MV[gpickw(MW[fam], 6)]) % 7u : 0u), 0, 0};
+            (void)gr();                                 /* (the colour's draw, none a genre's: its plan's rules colour it;
+                                                         * the streams as they were) */
+            if (!gtriad_ok(&c)) continue;
             gs.pdeg[gs.pn] = c.deg;
-            gs.pq[gs.pn] = (uint8_t)((fam < HF_N ? (0x2Au >> fam) & 1u : gpickw(QW, Q_N)) | f);   /* (a genre's: Q_TRI, or Q_7
-                                                         * where its family plays sevenths: JAZZY COLOR JAZZ) */
+            gs.pq[gs.pn] = (uint8_t)((0x2Au >> fam) & 1u);   /* (Q_TRI, or Q_7 where the family plays sevenths: JAZZY
+                                                         * COLOR JAZZ) */
             gs.pn++;
             break;
         }
@@ -2707,249 +1889,8 @@ BTAPP_FN static void gx_prog(uint32_t fam)    /* (V10.6y: gen_pick's, in the seg
         if (gtriad_ok(&c)) { gs.pdeg[0] = (uint8_t)d; gs.pq[0] = Q_TRI; gs.pn = 1; }
     }
     if (!gs.pn) { gs.pdeg[0] = 0; gs.pq[0] = Q_TRI; gs.pn = 1; }
-    if (gs.pn == 2u && (gx.odd & GXO_POLY)) gs.pn = 1;
-}
-/* (V10.6n) the odd timbre: the odd role's engine far from its recipe's; (the fix: V10.6n's EXPLORE half ANALOG) any
- * other role's too, 40 % of the time (the bass 20 %): ANIMAL, WHEEL, MATH, ADD, FM6, PHASE, a VOICE on the lead or the
- * texture (gen_sound: ANIMAL and VOICE once a piece) */
-BTAPP_FN static int8_t gx_engine(uint32_t r)   /* (BYTE 0.17: gen_make's, in the segment with it) */
-{
-    if (((gx.odd & GXO_TIMBRE) == 0u || r != gx.orole) && !gch(r == RL_BASS ? 10 : 20)) return -1;   /* (BYTE: 20 %, was 40) */
-    return (int8_t)(gch(50) ? ENGI_WAVE : ENGI_LOFI);
-}
-/* the sound past its recipe: a distortion's type, a wide glide, a vibrato, detune */
-BTAPP_FN static void gx_sound(track_t *t, uint32_t r)   /* (gen_make's, in the segment with it: the clock fixes' room) */
-{
-    if (t->eng_req == EG_VO && r == RL_LEAD && gch(70)) { (void)grr(1, 9); (void)grr(1, 25); }   /* (BYTE: VOICE removed;
-                                                         * its words' two draws kept: GEN's sequence as before) */
-    if (t->p[P_DIST] && gch(50)) t->p[P_DTYPE] = (int16_t)grr(0, 4);   /* (V10.7.33: five, CRUSH its own) */
-    if ((r == RL_LEAD || r == RL_BASS) && gch(15)) t->p[P_GLIDE] = (int16_t)grr(15, 40);   /* (V10.8: was 30 %, 20..70) */
-    if (r != RL_BASS && gch(12)) {                     /* (V10.8: was 25 %) (0.9.9-gen2) a vibrato on a line (shallow, ~5.5 Hz, faded in),
-                                                         * a slow drift on the rest (a detune moving), never a siren */
-        uint32_t line = r == RL_LEAD || r == RL_ARP;
-        t->p[P_LWAVE] = (int16_t)(gr() % 2u); t->p[P_LD_PIT] = 1;
-        t->p[P_LRATE] = (int16_t)(line ? grr(GVIB_RLO, GVIB_RHI) : grr(30, 50));
-        if (line) { t->p[P_LFADE] = (int16_t)grr(70, 84); t->p[P_LD_FLT] = 0; }
-    } else if (!t->p[P_LD_PIT] && gch(r == RL_PAD || r == RL_TEX ? 85 : r == RL_BASS ? 45 : 65)) {
-        /* (V10.6l, the owner: EXPLORE's interest in movement, not in steps thrown about) the filter breathing: a slow
-         * LFO (a bar to four, or free and slow; S&H on an arp now and then) faded in, the filter half closed under it */
-        static const int8_t SY[5] = {-1, -2, -3, -4, -6};   /* (4 BAR .. 1/2: N_LSYNC) */
-        t->p[P_LWAVE] = (int16_t)(r == RL_ARP && gch(30) ? LW_SH : gch(25) ? LW_DRIFT : gch(50) ? LW_TRI : LW_SIN);
-        t->p[P_LRATE] = (int16_t)(gch(65) ? SY[gr() % 5u] : grr(18, 46));
-        t->p[P_LD_FLT] = (int16_t)((gch(80) ? 1 : -1) * grr(r == RL_BASS ? 6 : 10, r == RL_BASS ? 14 : 26));
-        t->p[P_LFADE] = (int16_t)grr(40, 95);
-        if (t->eng_req != EG_A && t->p[P_FCUT] > 100) {
-            t->p[P_FCUT] = (int16_t)grr(r == RL_BASS ? 62 : 70, 96);
-            t->p[P_FRES] = (int16_t)grr(8, 40);
-        }
-    }
-    if (r != RL_BASS && !t->p[P_M4SRC] && gch(30)) {   /* (V10.6l) a note's own place: RAND on its pan (an arp, a lead) or
-                                                         * the ENV 2 opening the filter a little on each note (the rest; not
-                                                         * where the preset's matrix already reads ENV 2) */
-        if (r == RL_ARP || r == RL_LEAD) { t->p[P_M4SRC] = PS_RAND; t->p[P_M4DST] = PD_PAN; t->p[P_M4AMT] = (int16_t)grr(14, 34); }
-        else if (t->p[P_M1SRC] != PS_ENV2 && t->p[P_M2SRC] != PS_ENV2 && t->p[P_M3SRC] != PS_ENV2) {
-            t->p[P_E2ATK] = (int16_t)grr(20, 70); t->p[P_E2DEC] = (int16_t)grr(50, 100); t->p[P_E2SUS] = 0;
-            t->p[P_M4SRC] = PS_ENV2; t->p[P_M4DST] = PD_CUT; t->p[P_M4AMT] = (int16_t)grr(10, 24);
-        }
-    }
-    if (gch(15)) t->p[P_DETUNE] = (int16_t)grr(8, 30);   /* (V10.8: was 25 %, 10..50) */
-    if (t->p[P_LD_PIT] && (r == RL_LEAD || r == RL_ARP   /* (V10.6l) a preset's pitch LFO on a line only as a vibrato
-                                                         * (fast, faded in, the filter still): else the filter's alone;
-                                                         * (an exotic engine's preset) on the rest a slow drift at most */
-        ? t->p[P_LD_PIT] > 1 || t->p[P_LD_PIT] < 0 || t->p[P_LRATE] < 88 || !t->p[P_LFADE] || t->p[P_LD_FLT] > 4 || t->p[P_LD_FLT] < -4
-        : t->p[P_LD_PIT] != 1 || (r != RL_BASS && t->p[P_LRATE] > 60)))
-        t->p[P_LD_PIT] = 0;
-}
-/* the step components on the odd role's track (V10.6n: one track; a bass's never an arpeggio, a jump or a climb) */
-static __attribute__((noinline)) void gx_comps(void)
-{
-    static const uint8_t EV[7] = {EV_1_2, EV_2_2, EV_1_3, EV_1_4, EV_3_4, EV_FIRST, EV_NOT1};
-    uint32_t k = gs.trk_of[gx.orole % RL_N];
-    if (k < NTRK && gs.act[gx.orole % RL_N]) {
-        uint32_t r = gs.role[k], len = dlen(&trk[k]), n, j, tries;
-        n = (uint32_t)grr(1, 2 + (int32_t)gs.complex / 50);   /* (V10.6l: was 75 % of the tracks, 1 to 5 each) */
-        for (j = 0, tries = 0; j < n && tries < 24u; tries++) {
-            step_t *s = &trk[k].step[gr() % len];
-            uint32_t c = GX_COMP[gpickw(GX_COMP_W, NELEM(GX_COMP))], a;
-            if (s->time != ST_NOTE || !s->n || s->comp) continue;
-            if (r == RL_BASS && (cp_isarp(c) || c == CP_CLIMB)) c = CP_OCT;
-            if (c == CP_ARPN && s->n < 2u) c = CP_ARPQ;
-            switch (c) {
-            case CP_RAND: a = (uint32_t)grr(1, 4); break;
-            case CP_OCT: a = gr() % 6u; break;
-            case CP_BEND: a = (uint32_t)(12 + (gch(50) ? 1 : -1) * grr(1, 12)); break;
-            case CP_ECHO: a = gr() % 5u | (gch(25) ? CP_ECHO_EVEN : 0u); break;
-            case CP_PULSE: a = gr() % 4u; break;
-            case CP_WALK: a = CP_WARG(gr() % CP_NWRATE, gr() % 4u, gr() % 4u); break;
-            case CP_CLIMB: a = CP_WARG(gr() % CP_NWRATE, gr() % 4u, gr() % 2u); break;
-            case CP_ARPQ: case CP_ARPN: a = CP_ARG(gr() % 4u, gr() % 5u, gr() % 2u); break;
-            case CP_TONAL: a = (uint32_t)(7 + grr(-4, 4)); break;
-            default: a = gr() % 4u; break;
-            }
-            comp_legacy(s, 0, c, a);                    /* (seq2d: migrated in gen_post) */
-            if (gch(35)) ST_EVERY_SET(s, EV[gr() % 7u]);
-            j++;
-        }
-    }
-}
-/* PLAYHEADS: (V10.6n) a head on the odd role's track (or its components: gx_comps) reading
- * it at its own rate (1/4 .. x2), way and consonant interval in the scale; (V10.6n) cumbia's second voice: a head a
- * third under the lead, with it */
-BTAPP_FN static void gx_heads(void)   /* (BYTE 0.17: gen_make's, in the segment with it) */
-{
-    static const int8_t IV[6] = {-7, -4, -2, 2, 4, 7};
-    uint32_t ti = gs.trk_of[gx.orole % RL_N];
-    if (ti >= NTRK || !gs.act[gx.orole % RL_N]) return;
-    fg_set[ti][0].rate = (uint8_t)(1u + gr() % 7u);
-    fg_set[ti][0].dir = (uint8_t)(gr() % 3u);
-    fg_set[ti][0].ivl = IV[gr() % 6u];
 }
 
-/* --------------------------------------------------------------------------------------------- the piece --- */
-BTAPP_FN static void gen_post(void)
-{
-    uint32_t dr = gs.trk_of[RL_DRUM], bs = gs.trk_of[RL_BASS], i, k;
-    if (dr < NTRK && bs < NTRK && gs.act[RL_DRUM] && gs.act[RL_BASS] && gs.g->kick_mode == KM_SUSTAIN) {
-        track_t *b = &trk[bs];                          /* the bass under the kick: softer there */
-        for (i = 0; i < dlen(b); i++)
-            if (GKICK(i) && dstarts(b, i) && i % 16u) b->step[i].vel = (uint8_t)clamp((int32_t)b->step[i].vel - 18, 40, 127);
-    }
-    {   /* (0.9.9-gen1) the genre's grammar, from a stream of its own (the parts' knobs still each their own part):
-         * a closed hat's roll on the beat's last sixteenth every other loop (an ECHO, EVEN: a ratchet); on the bass,
-         * accents off the kick, slides into the next note, the offbeat's octave (the mode's notes: no approach moved) */
-        uint32_t q0 = gq, gg = GGR, len;
-        gseed(GS_GRAM);
-        if (dr < NTRK && gs.act[RL_DRUM] && GG_RAT(gg))
-            for (i = 3; i < dlen(&trk[dr]); i += 4u) {
-                step_t *s = &trk[dr].step[i];
-                if (s->time == ST_NOTE && s->hit == 1u << DV_HATC && !s->comp && gch(30)) {
-                    comp_legacy(s, 0, CP_ECHO, CP_ECHO_EVEN | (gr() % 2u));
-                    ST_EVERY_SET(s, EV_2_2);
-                }
-            }
-        if (bs < NTRK && gs.act[RL_BASS] && gs.ba != BA_ACID)
-            for (i = 0, len = dlen(&trk[bs]); i < len; i++) {
-                step_t *s = &trk[bs].step[i];
-                if (s->time != ST_NOTE) continue;
-                if (!GKICK(i) && gch(GG_ACC(gg) * 14u)) s->flags |= SF_ACCENT;
-                if (i + 1u < len && trk[bs].step[i + 1u].time == ST_NOTE && gch(GG_SLD(gg) * 12u)) s->flags |= SF_SLIDE;
-                if (i % 4u == 2u && s->n == 1u && s->note[0] <= 52u && gin_mode(s->note[0]) && gch(GG_OCT(gg) * 12u)) s->note[0] += 12;
-            }
-        gq = q0;
-    }
-    /* (0.8.3: the lead's clashes with the bass are avoided as it is written, against the chord's root: so turning
-     * BASS leaves the lead as it was) */
-    for (k = 0; k < NTRK; k++) {                        /* the breath: each fourth bar's last two steps softer; (gen3) the
-                                                         * lead's and the arp's accents: the bar's one up, the offbeats down */
-        track_t *t = &trk[k];
-        uint32_t len = dlen(t), r = gs.role[k];
-        if (k == dr) continue;
-        for (i = 0; i < len; i++) {
-            step_t *s = &t->step[i];
-            if (s->time != ST_NOTE) continue;
-            if ((r == RL_LEAD || r == RL_ARP) && !gx.on)
-                s->vel = (uint8_t)clamp((int32_t)s->vel + (i % 16u == 0u ? 14 : i % 4u == 0u ? 4 : i % 2u ? -10 : -4), 30, 127);
-            if (len >= 64u && (i / 16u) % 4u == 3u && i % 16u >= 14u)
-                s->vel = (uint8_t)clamp((int32_t)s->vel * 60 / 100, 30, 127);
-        }
-    }
-    if (gs.complex > 30u && !gx.on) {                   /* step components (0.6.97: more of them, some every other loop):
-                                                         * the lead echoed, an octave up or bent, the arp jumping its
-                                                         * octave, ratcheted or pulsed, a chord arpeggiated or echoed;
-                                                         * V10.6n: not EXPLORE's, its odd track's only) */
-        for (k = 0; k < NTRK; k++) {
-            uint32_t r = gs.role[k], tries, want = 1u + (gs.complex > 60u) + (gs.complex > 85u), got = 0;
-            if (!gs.act[r] || r == RL_DRUM || r == RL_TEX || r == RL_BASS || !gch(40 + gs.complex / 3u)) continue;
-            for (tries = 0; tries < 12u && got < want; tries++) {
-                /* (gen4) at a phrase's end: the second half of the fourth bar of four (or the loop's last bar), where
-                 * the records turn a figure; before, any step: a bar unlike its neighbours anywhere */
-                uint32_t nb = dlen(&trk[k]) / 16u, bar = nb >= 4u ? (gr() % (nb / 4u)) * 4u + 3u : nb ? nb - 1u : 0u;
-                uint32_t at = bar * 16u + 8u + gr() % 8u;
-                if (at >= dlen(&trk[k])) continue;
-                step_t *s = &trk[k].step[at];
-                if (s->time != ST_NOTE || !s->n || s->comp) continue;
-                if (r == RL_PAD) {
-                    if (s->n < 2u) continue;
-                    if (gch(60)) comp_legacy(s, 0, CP_ARPN, CP_ARG(gr() % 3u, gch(50) ? 0u : 2u, 0u));
-                    else comp_legacy(s, 0, CP_ECHO, gr() % 2u);
-                } else if (r == RL_LEAD) {              /* (0.8.3: never a random walk or an octave thrown into the
-                                                         * line: its notes are composed) */
-                    uint32_t c = gr() % 3u;
-                    if (s->time != ST_NOTE || !gin_mode(s->note[0])) continue;
-                    uint32_t cc = c == 0u ? CP_ECHO : c == 1u ? CP_BEND : CP_PULSE;
-                    comp_legacy(s, 0, cc, cc == CP_ECHO ? gr() % 2u : cc == CP_BEND ? (gch(50) ? 2u : 10u) : 1u);
-                } else {                                /* (the arp: its chord's tones; 0.8.3: no RAND, no WALK; gen3: the
-                                                         * SEQ walker, its steps from this one on) */
-                    uint32_t c = gr() % 4u;
-                    uint32_t cc = c == 0u ? CP_OCT : c == 1u ? CP_ECHO : c == 2u ? CP_CLIMB : CP_ARPQ;
-                    comp_legacy(s, 0, cc, cc == CP_OCT ? 4u : cc == CP_CLIMB ? CP_WARG(2u + gr() % 6u, gch(50) ? 2u : 0u, gr() % 2u) :
-                                cc == CP_ARPQ ? CP_ARG(0u, 0u, 0u) : 0u);
-                    if (c == 1u && gs.energy > 60u && gch(50)) { s->comp = 0; s->clen[0] = 0; step_set_ratchet(s, 2); }
-                }
-                if (s->comp && gch(55)) {               /* (every other loop; gen3: or once in four, the third of four:
-                                                         * 1:4 3:4; no table: the sound's merged constants stay put) */
-                    uint32_t q = gr() % 4u;
-                    ST_EVERY_SET(s, q < 2u ? EV_1_2 + q : EV_1_4 + 2u * (q - 2u));
-                }
-                got++;
-            }
-        }
-    }
-    if (gx.on) gx_comps();                              /* (0.8.6) EXPLORE: wilder ones (V10.6n: the odd track's; every
-                                                         * piece's) */
-    for (k = 0; k < NTRK; k++)                          /* (seq2d) the CP_* written above as components v2 */
-        comp_migrate(trk[k].step, dlen(&trk[k]));
-}
-/* (0.8.3) the piece's key on the SCALE page, every track (the keys, CHORD, ALL TR and the RESO reverb with it), QUANT
- * SNAP unless one is chosen (the keys play in the key); the CHORD page on the chord track as its chords are (TRIAD, 7TH,
- * ADD9, SUS2, SUS4: the plan's commonest), VOICING LEAD, a strum where a guitar plays them; off on the other tracks */
-static uint32_t gchord_page(void)
-{
-    static const uint8_t CD[5] = {CD_TRI, CD_SEV, CD_ADD9, CD_SUS2, CD_SUS4};
-    uint8_t n[5] = {0};
-    uint32_t k, best = 0;
-    for (k = 0; k < gs.nch; k++) {
-        uint32_t q = gs.ch[k].q;
-        n[q == Q_7 || q == Q_9 || q == Q_11 || q == Q_6 || q == Q_R9 ? 1 : q == Q_ADD9 ? 2 : q == Q_SUS2 ? 3 :
-          q == Q_SUS4 || q == Q_QUART || q == Q_7NO5 ? 4 : 0]++;
-    }
-    for (k = 1; k < 5u; k++) if (n[k] > n[best]) best = k;
-    return CD[best];
-}
-BTAPP_FN static void gen_scale_page(void)   /* (gen_make's, as gx_sound) */
-{
-    uint32_t k, pd = gs.trk_of[RL_PAD];
-    int16_t qn = QN_OFF;
-    for (k = 0; k < NTRK; k++) if (!drum_track(&trk[k])) { qn = trk[k].p[P_QUANT]; break; }
-    if (qn == QN_OFF) qn = QN_SNAP;
-    for (k = 0; k < NTRK; k++) {
-        track_t *t = &trk[k];
-        t->p[P_ROOT] = gs.root; t->p[P_SCALE] = gs.scale; t->p[P_QUANT] = qn;
-        t->p[P_CHRD] = 0; t->p[P_CVOI] = CV_CLOSE; t->p[P_CSTR] = 0;
-        if (k == pd && gs.act[RL_PAD]) {
-            uint32_t ri = gs.g->snd[GP_CHORDS];
-            t->p[P_CHRD] = (int16_t)gchord_page();
-            t->p[P_CVOI] = CV_LEAD;
-            t->p[P_CSTR] = (int16_t)(ri == SR_GTR ? 24 : 0);
-        }
-    }
-    sl_root = gs.root; sl_scale = gs.scale; sl_quant = qn;
-}
-/* (0.9.9-gen1) the clean base: a piece starts from NEW PROJECT's state (project.c system_init: the song's globals but
- * the clock, tune, MIDI and routing; every track's parameters, sound, steps and automation;
- * DRUM-X's kit, GLUE, octaves and sends, FUGUE's playheads, MUTATE's anchor, PLAY's SONG mode) and the
- * generator's own state cleared; kept: what the player locked (the tempo under BPM LOCK), SCL > HARMONY, the project's name, the
- * sections of theirs (gen_parts). Nothing of the piece before stays in this one */
-static void system_init_named(void);                   /* (project.c: system_init, the project's name kept) */
-BTAPP_FN static void gen_clean(void)   /* (BYTE 0.17: gen_make's, in the segment with it) */
-{
-    int16_t bpm = song.g[G_BPM], hm[4];
-    memcpy(hm, &song.g[G_HPROG], sizeof hm);            /* (BYTE) SCL > HARMONY the player's: kept */
-    system_init_named();
-    memcpy(&song.g[G_HPROG], hm, sizeof hm);
-    if (ui_prefs & PREF_BPM_LOCK) song.g[G_BPM] = bpm;
-    memset(&gs, 0, sizeof gs);                          /* (LOOP: system_init) */
-}
 static int8_t dice_force_style = -1, dice_force_energy = -1;   /* (a film's script, the renders: this genre, this energy) */
 /* (p2, main 0.9.18) the piece's choices after its genre (gen_make's, from the GS_PICK stream: the same calls in the same
  * order): the key, the energy and the amounts, the progression, the loop, the plan, the bass's archetype. SEQ + SELECT's
@@ -2962,7 +1903,7 @@ BTAPP_FN static void gen_pick(void)
     const uint8_t *u = g->drum == DM_TRAP ? GSUB_HH : g->drum == DM_TROCK ? GSUB_TR : g->drum == DM_CUMBIA ? GSUB_CU :
                        g->drum == DM_REGG ? GSUB_RG : g->drum == DM_DEMBOW ? GSUB_DB : g->lead == LD_EBM ? GSUB_EB :
                        !gs.gi ? GSUB_MT : 0;            /* (V10.7.2: the latin genres' throws too; the owner's
-                                                         * references: EBM's, MINIMAL TECHNO's, never EXPLORE's) */
+                                                         * references: EBM's, MINIMAL TECHNO's) */
     if (u && !gs.mutant) {                              /* (V10.6w) HIP HOP's, TECHNO ROCK's throws: one style of theirs,
                                                          * its fields over the row (gen_tables.c GSUB; g is gmut, every
                                                          * caller's) */
@@ -2978,18 +1919,14 @@ BTAPP_FN static void gen_pick(void)
         if (req == SC_MPEN || req == SC_BLUE) { gs.pal = 0x5Du; req = HXF(g->hx) == HF_JAZZY ? SC_DOR : SC_MIN; }
         else if (req == SC_PEN) { gs.pal = 0x37u; req = SC_MAJ; }
         if (req < sizeof SCALE_MASK / sizeof SCALE_MASK[0]) for (c = 0; c < 12u; c++) cnt += (SCALE_MASK[req] >> c) & 1u;
-        if (cnt != 7u || (req == 10u && !gx.on)) req = SC_MIN;   /* (LOC, the symmetric scales: never a key of the
-                                                         * generator; 0.8.6: LOC EXPLORE's) */
+        if (cnt != 7u || req == 10u) req = SC_MIN;      /* (LOC, the symmetric scales: never a key of the generator) */
         gs.scale = (int16_t)req;
         m = SCALE_MASK[req];
         for (d = 0, c = 0; c < 12u && d < 7u; c++) if ((m >> c) & 1u) gs.sc[d++] = (uint8_t)c;
-        if (gx.on && !(gx.odd & GXO_SCALE)) gs.pal = GX_PAL[gr() % NELEM(GX_PAL)];   /* (V10.6n: a gapped line over a
-                                                         * common mode, never over an exotic one) */
     }
-    gs.energy = dice_force_energy >= 0 ? (uint32_t)dice_force_energy * 50u : gmood_energy();   /* (MOOD) */
+    gs.energy = dice_force_energy >= 0 ? (uint32_t)dice_force_energy * 50u : gp.energy;
     gs.complex = gp.complex;
     if (gs.mutant) gs.complex = gs.complex + 20u > 100u ? 100u : gs.complex + 20u;   /* (a mutant: more going on) */
-    if (gx.on) gs.complex = (uint32_t)clamp((int32_t)gs.complex + grr(10, 40), 0, 100);   /* (EXPLORE: more still) */
     gs.human = (uint32_t)gp.human * (g->human + 30u) / 100u;
     gs.swing = gp.swing == GA_AUTO ? g->swing : gp.swing;
     for (k = 0; k < GP_N; k++) {
@@ -3000,10 +1937,9 @@ BTAPP_FN static void gen_pick(void)
     pr = gr() % 3u;
     gs.vm = g->voicing;
     if (gs.complex > 70u && gs.vm == VM_PLAIN && gch(40)) gs.vm = VM_RICH;
-    if (gx.on) gx_prog(HF_N);                           /* (0.8.6) EXPLORE: no genre's progression */
-    else {   /* (0.8.3) the progression: the genre's one in three, its next one where this mode would make a chord of it
+    {   /* (0.8.3) the progression: the genre's one in three, its next one where this mode would make a chord of it
          * diminished or borrow where the genre does not (gprog_ok), else the mode's own two-chord loop. (V10.6z10) Its own
-         * a third of the time (a one-chord genre's: half), else one its family's grammar writes (gx_prog) */
+         * a third of the time (a one-chord genre's: half), else one its family's grammar writes (gprog_fam) */
         const gprog_t *p = 0;
         gprog_t pg;
         uint32_t t;
@@ -3015,7 +1951,7 @@ BTAPP_FN static void gen_pick(void)
         const gprog_t *pf = gfam_prog(p, HXF(g->hx));   /* (FM V10.8.34) the family's own two, a throw in four */
         if (pf) p = pf;
         else if (!glatin() && !gch(p->n == 1u ? 50u : 35u)) {   /* (V10.7.2: the latin genres' progressions their own) */
-            gx_prog(HXF(g->hx));
+            gprog_fam(HXF(g->hx));
             pg.n = gs.pn; memcpy(pg.deg, gs.pdeg, 4); memcpy(pg.q, gs.pq, 4);
             if (pg.n != 3u && gprog_ok(&pg)) p = &pg;      /* (a chord the mode would not take left out: never three,
                                                          * off the bars) */
@@ -3039,12 +1975,12 @@ BTAPP_FN static void gen_pick(void)
     if (song.g[G_HPROG]) { gs.pn = 1; gs.pdeg[0] = 0; gs.pq[0] = QQ(gs.pq[0]); }   /* (BYTE) SCL > HARMONY on: the
                                                          * parts on the key's tonic chord, HARMONY moving them (not twice) */
     gs.cst = 16u * g->cbars;
-    if (gx.on || (g->spec & GSP_POLY))                  /* (V10.6n) EXPLORE: the chords over a cycle of 64 (48: three of
-                                                         * them, or the 3:4 layer's), the period every track divides */
-        gs.cst = (g->spec & GSP_POLY || gs.pn == 3u ? 48u : 64u) / gs.pn;
+    if (g->spec & GSP_POLY)                             /* (V10.6n) the chords over a cycle of 48 (the 3:4 layer's), the
+                                                         * period every track divides */
+        gs.cst = 48u / gs.pn;
     if (gs.cst * gs.pn > NSTEP) gs.cst = NSTEP / gs.pn;
     steps = gs.cst * gs.pn;
-    if (!gx.on && !(g->spec & GSP_POLY)) {
+    if (!(g->spec & GSP_POLY)) {
         if (steps < 16u) steps = 16u;
         if ((gs.complex > 50u && steps < 64u && gch(50)) || (g->spec & GSP_FUGUE)) steps = 64;   /* (four bars: fills,
                                                          * variations, a fourth-bar pickup; the fugue's entries) */
@@ -3052,7 +1988,7 @@ BTAPP_FN static void gen_pick(void)
     gs.len = steps;
     gplan(0);
     gs.ba = g->bass[gr() % 3u];                         /* (V10.6z10: its three alike, the first no more favoured) */
-    if (GSP_EDIT(g->spec) && !gx.on && gch(50)) gmut.drum = IDM_ALT[GSP_EDIT(g->spec) - 1u][gr() % 3u];   /* (V10.6z10) IDM's
+    if (GSP_EDIT(g->spec) && gch(50)) gmut.drum = IDM_ALT[GSP_EDIT(g->spec) - 1u][gr() % 3u];   /* (V10.6z10) IDM's
                                                          * breaks: half the throws another (gen_tables.c IDM_ALT) */
     if (g->lead == LD_EBM) {                            /* (p7c, the owner: EBM always the same sequence on the same
                                                          * synth; V10.6p: "heavier and faster") eight riffs in sixteenths */
@@ -3081,18 +2017,10 @@ BTAPP_FN static void gen_pick(void)
         if (fl) gmut.snd[GP_LEAD] = SR_FLUTE;
     }
 }
-/* (V10.6z10, the owner: "the same song again two presses later") OCT+'s seed (gen_new_seed: thrown) never one whose
- * core is one of the genre's last eight throws' (up to eight more tries): the core as gen_pick and gdna draw it (the
- * progression, the bass's archetype, the map, the drums' lanes and extra kicks), before anything is made. A seed is
- * still its song: only which seed OCT+ throws changes */
-static struct { uint16_t h[8], s[4]; uint8_t at, thrown, sat; } gsr __attribute__((section(".bss.dice")));   /* (the genre in
-                                                         * h; V10.7.2: s the last four seeds thrown) */
-#include "gen_loop.c"
 /* (BYTE v1.1b5, the owner) OTT (params.c ott_v) on the electronic genres' tracks, from the seed alone (no gr(): the piece's
  * streams as they were): the drums and the bass DEPTH 40 .. 60, the lead, the arp and the texture half the throws 60 .. 80,
  * the chords off; the drums and the bass UP/DN -48 (mostly downward); TIME a little faster on the drums, slower on
- * the bass, its X-OVER lower. The others (and EXPLORE:
- * gi NGENRE) off, gen_clean's. GOTT_G: the genres by their place in GENRE (ott_test checks the names) MINIMAL TECHNO,
+ * the bass, its X-OVER lower. The others off, gen_clean's. GOTT_G: the genres by their place in GENRE (ott_test checks the names) MINIMAL TECHNO,
  * HARD TECHNO, HARD BASS, HOUSE, DEEP HOUSE, TECH HOUSE, TRIBAL, ELECTRO, BREAKBEAT, DRUM & BASS, IDM GLITCH, EBM, PHONK */
 #define GOTT_G 0x27C7Fu
 static __attribute__((noinline)) void gen_ott(void)
@@ -3112,7 +2040,7 @@ static __attribute__((noinline)) void gen_ott(void)
         v[OT_TIME] = (int8_t)(r == RL_DRUM ? 48 : r == RL_BASS ? 66 : 56);
         v[OT_UPDN] = (int8_t)(r > RL_BASS ? 0 : -48);   /* (the drums and the bass a quarter of the upward: their
                                                          * onsets after a gap not boosted into the clip, the bass under
-                                                         * the drums: gen_radio_test) */
+                                                         * the drums: gen_mix_test) */
         v[OT_XO] = (int8_t)(r == RL_BASS ? 28 : r == RL_DRUM ? 37 : 46);
         ott_put(k, v);
     }
@@ -3134,386 +2062,12 @@ BTAPP_FN static void gen_voices(const uint8_t *rs)
         else if (!rs || !drum_track(t))
             do {
                 uint32_t e0 = t->eng_req, p0 = t->preset, fm6 = gs.fm6;
-                uint8_t odd = gx.odd;
-                if (gx.on) gx.eng = gx_engine(r);       /* (0.8.6) EXPLORE: any engine */
                 gen_sound(t, r, r == RL_BASS ? g->snd[GP_BASS] : r == RL_PAD ? g->snd[GP_CHORDS] : r == RL_LEAD ? g->snd[GP_LEAD] :
                                 r == RL_ARP ? g->snd[GP_ARP] : g->tex);
-                gx.eng = -1;
-                if (gx.on) gx_sound(t, r);
                 if (!rs || t->eng_req != e0 || t->preset != p0) break;
-                gs.fm6 = fm6; gx.odd = odd;
+                gs.fm6 = fm6;
             } while (++n < 8u);
     }
-}
-/* (BYTE 0.17) in the Bluetooth segment (BTAPP_FN, as gen_pick: the image full); its one caller gen_go asks bt_hw_seg()
- * first; main loop only */
-BTAPP_FN static void gen_make(void)
-{
-    const ggenre_t *g;
-    uint32_t k, dr = NTRK, nlive = trk_live < NTRK ? trk_live : NTRK, nmel, drums, next, wet;
-    life_v[LIFE_AMT] = 0;                          /* every generated form, including FROM LOOP, starts dry */
-    if (gls.u) {
-        dice_secs = 0; live.cur = -1;                  /* only newly stored sections count as this result */
-        section_store(0);                             /* exact source loop, before added parts or arrangement edits */
-        if (live.cur != 0) return;
-        dice_secs |= 1u;
-        gls_prep(); goto parts;
-    }            /* (FROM LOOP: the loop's song, gen_loop.c) */
-    grd.bpm0 = song.g[G_BPM];                           /* (RADIO: the piece before's tempo) */
-    gen_clean();                                        /* (0.9.9-gen1) from NEW PROJECT's state, nothing of before */
-#ifdef FELUCCA_WEB_EDITOR
-    web_gs_sec = 0;                                     /* (A first) */
-#endif
-    /* the choices from the seed: the genre (RANDOM), the root, the scale, the progression, the bass */
-    gseed(GS_PICK);
-    gx.on = (uint8_t)(dice_force_style < 0 && gp.genre == GEN_EXPLORE);
-    gx.odd = 0; gx.eng = -1;
-    if (gx.on) {                                        /* (0.8.6) EXPLORE: a genre of its own a seed */
-        gs.gi = NGENRE;
-        gx_genre(&gmut);
-        g = gs.g = &gmut;
-#if FELUCCA_VIS
-        vis_gen_set(gp.seed, NGENRE, gp.energy);        /* (visgen) HOME > VIS: the piece's recipe, EXPLORE's */
-#endif
-    } else {
-        gs.gi = dice_force_style >= 0 ? (uint32_t)dice_force_style % NGENRE : gp.genre ? (gp.genre - 1u) % NGENRE : gmood_pick();
-        g = gs.g = &GENRE[gs.gi];
-        gmut = *g;
-#if FELUCCA_VIS
-        vis_gen_set(gp.seed, gs.gi, gp.energy);         /* (visgen) HOME > VIS: the piece's recipe */
-#endif
-        if (!gp.genre && dice_force_style < 0 && gch(15)) {   /* (0.6.95) RANDOM: a mutant, the drums of one genre, the bass
-                                                             * of another, the rest from either; a name of its own: "EBM+JAZZ"
-                                                             * (V10.6m: 15 %, was 45: a collage, not a genre) */
-            const ggenre_t *b = &GENRE[gi_pick(gr())], *c = &GENRE[gi_pick(gr())];
-            uint32_t k2, n2 = 0;
-            gmut.drum = b->drum; gmut.kit = b->kit; gmut.ghosts = b->ghosts; gmut.hats = b->hats; gmut.fills = b->fills;
-            gmut.sd_micro = b->sd_micro; gmut.snd[GP_DRUMS] = b->snd[GP_DRUMS];
-            gmut.drum_pct = (uint8_t)(b->drum_pct > g->drum_pct ? b->drum_pct : g->drum_pct);
-            for (k2 = 0; k2 < 3u; k2++) gmut.bass[k2] = c->bass[k2];
-            gmut.bass_lo = c->bass_lo; gmut.kick_mode = c->kick_mode; gmut.bass_gate = c->bass_gate; gmut.snd[GP_BASS] = c->snd[GP_BASS];
-            if (gch(50)) {
-                for (k2 = 0; k2 < 3u; k2++) gmut.prog[k2] = b->prog[k2];
-                gmut.cbars = b->cbars; gmut.pads = b->pads; gmut.voicing = b->voicing; gmut.snd[GP_CHORDS] = b->snd[GP_CHORDS];
-                gmut.hx = b->hx;                            /* (0.8.3: the harmony with its progressions) */
-            }
-            if (gch(50)) { gmut.arp[0] = c->arp[0]; gmut.arp[1] = c->arp[1]; gmut.snd[GP_ARP] = c->snd[GP_ARP]; }
-            if (gch(50)) { gmut.lead = b->lead; gmut.snd[GP_LEAD] = b->snd[GP_LEAD]; }
-            if (gch(50)) { gmut.rtype = b->rtype; gmut.dtime = b->dtime; gmut.wet = b->wet; gmut.dtype = b->dtype; }
-            gmut.scale[1] = b->scale[0]; gmut.scale[3] = c->scale[0];
-            gmut.tex = c->tex;
-            gmut.bpm_lo = (uint8_t)(((uint32_t)g->bpm_lo + b->bpm_lo) / 2u);
-            gmut.bpm_hi = (uint8_t)(((uint32_t)g->bpm_hi + b->bpm_hi) / 2u);
-            if (gmut.bpm_hi < gmut.bpm_lo + 4u) gmut.bpm_hi = (uint8_t)(gmut.bpm_lo + 4u);
-            gmut.swing = (uint8_t)(((uint32_t)g->swing + b->swing) / 2u);
-            for (k2 = 0; g->name[k2] && g->name[k2] != ' ' && k2 < 7u; k2++) gmut_name[n2++] = g->name[k2];   /* (the first words) */
-            gmut_name[n2++] = '+';
-            for (k2 = 0; b->name[k2] && b->name[k2] != ' ' && k2 < 6u; k2++) gmut_name[n2++] = b->name[k2];
-            gmut_name[n2] = 0;
-            gmut.name = gmut_name;
-            gs.mutant = 1;
-        }
-        /* (V10.6n) a genre's drums and chords its own (the neighbours' maps and plays gone: a throw varies inside its
-         * genre's lists, the study's D7) */
-        g = gs.g = &gmut;
-    }
-    for (k = 0;; k++) {                                 /* (V10.6z10) a throw's core (gsr) */
-        uint32_t q, j, h;
-        uint8_t map[8];
-        gen_pick();
-        /* (the GENE mix pass, the owner: "more results different from each other", "drum and bass sounded better") a
-         * DRUM & BASS throw on the Amen two times in five (jungle's break, its own map beside the two-step's; V10.7.2:
-         * part of the throw's core) */
-        if (!gx.on && g->drum == DM_DNB && gch(40)) gmut.drum = DM_AMEN;
-        /* (the owner's phonk reference) half the half-time throws the cowbell's repeated sixteenths, low, its pitch
-         * moved every half bar, at 123 .. 140 (the Brazilian throw, DM_PHONK2, as it was) */
-        if (g->lead == LD_RIFF && g->drum == DM_PHONK && gch(50)) { gs.riff = BA_RF5; gmut.bpm_lo = 123; gmut.bpm_hi = 140; }
-        if (!gsr.thrown || gp.genre - 1u >= NGENRE || gs.mutant) break;
-        q = gq;
-        gseed(GS_DRUMS);
-        h = gdna(map) ^ (gs.ba + gp.genre * 64u + gmut.drum * 4096u) * 2654435761u;
-        for (j = 0; j < gs.pn; j++) h = h * 7u + gs.pdeg[j];
-        gq = q;
-        for (j = 0; j < 8u && gsr.h[j] != (uint16_t)h; j++) {}
-        if (j == 8u || k == 12u) { gsr.h[gsr.at++ & 7u] = (uint16_t)h; break; }   /* (V10.7.36: 12 tries, was 8: a genre of
-                                                         * few cores, DEMBOW's, found one again after eight) */
-        gp.seed = (uint16_t)(rng() % 10000u);           /* (its core one of the last eight: another seed) */
-        gseed(GS_PICK);
-        gmut = GENRE[gs.gi];
-    }
-    gsr.thrown = 0;
-    /* (the GENE mix pass) the club's three parts (MINIMAL TECHNO, HOUSE, DEEP HOUSE, TECH HOUSE: no arp, no lead) a hook
-     * on the arp's track in 45 % of the throws (the genre's arp: a pluck's blip sequence, a house piano's broken chords),
-     * the rest as the genre has it */
-    if (!gx.on && !g->amt[GP_ARP] && !g->amt[GP_LEAD] && g->drum < DM_CUMBIA && gp.amt[GP_ARP] == GA_AUTO && gch(45))
-        gs.amt[GP_ARP] = (uint8_t)(25u + gs.energy / 4u);
-    gs.fm6 = 0;
-    gs.song = (uint8_t)(gform() == FM_LOOP ? 0u : gform() == FM_CLUB ? 2u : 1u);   /* (V10.6m: no fill in a song's patterns) */
-    /* the orchestration: the drums (unless the genre or the knob leaves them out), then the melodic roles with an
-     * amount, the most important first; the drums on the DRUM track (none: the fourth, or the last live) */
-    {
-        static const uint8_t PRI[GP_N] = {RL_DRUM, RL_BASS, RL_PAD, RL_ARP, RL_LEAD};
-        uint8_t pri[5];
-        uint32_t np = 0;
-        drums = gmood_drums(gs.amt[GP_DRUMS] && g->drum != DM_NONE && (gp.amt[GP_DRUMS] != GA_AUTO || gch(g->drum_pct)));
-        for (k = 0; k < RL_N; k++) gs.act[k] = 0;
-        gs.act[RL_DRUM] = (uint8_t)drums;
-        for (k = 1; k < GP_N; k++) if (gs.amt[k]) { pri[np++] = PRI[k]; gs.act[PRI[k]] = 1; }
-        nmel = np;
-        if (nmel < 2u) {                                /* (never fewer than two voices: the bass, the chords) */
-            if (!gs.act[RL_BASS] && gp.amt[GP_BASS] == GA_AUTO) { gs.act[RL_BASS] = 1; gs.amt[GP_BASS] = 60; pri[np++] = RL_BASS; }
-            if (np < 2u && !gs.act[RL_PAD] && gp.amt[GP_CHORDS] == GA_AUTO) {   /* (V10.8: a part set OFF stays off) */ gs.act[RL_PAD] = 1; gs.amt[GP_CHORDS] = 60; pri[np++] = RL_PAD; }
-        }
-        for (k = 0; k < GP_N - 1u; k++) if (!gs.act[PRI[k + 1u]]) pri[np++] = PRI[k + 1u];   /* (the silent ones after) */
-        for (k = 0; drums && k < nlive && dr == NTRK; k++) if (drum_track(&trk[k])) dr = k;
-        if (drums && dr == NTRK) { dr = nlive > 3u ? 3u : nlive - 1u; set_engine_of(&trk[dr], ENGI_DRUM); }
-        for (k = 0; k < RL_N; k++) gs.trk_of[k] = NTRK;
-        next = 0;
-        for (k = 0; k < NTRK; k++) {
-            if (k == dr) { gs.role[k] = RL_DRUM; gs.trk_of[RL_DRUM] = (uint8_t)k; continue; }
-            gs.role[k] = next < 4u ? pri[next] : RL_TEX;
-            if (gs.trk_of[gs.role[k]] == NTRK) gs.trk_of[gs.role[k]] = (uint8_t)k;
-            next++;
-        }
-        gs.act[RL_TEX] = (uint8_t)(nlive > 5u && gs.trk_of[RL_TEX] < nlive && gs.amt[GP_CHORDS] > 0u && !gclub());   /* (gen5:
-                                                         * no hiss under the club's kick) */
-        if (gx.on) {                                    /* (V10.6n) the odd role: the lead, the arp or the texture */
-            static const uint8_t OR[3] = {RL_LEAD, RL_ARP, RL_TEX};
-            uint32_t r = OR[gr() % 3u];
-            gx.orole = (uint8_t)(gs.act[r] ? r : RL_PAD);
-        }
-    }
-    gen_scale_page();
-    wet = (uint32_t)clamp((int32_t)g->wet + (gs.energy < 34 ? 20 : gs.energy > 66 ? -15 : 0), 0, 100);
-    /* the sounds (their own stream), then the parts in the pipeline's order: drums, bass (reads the kick), chords,
-     * arp (reads the voicing), lead (reads the bass) */
-    gen_voices(0);
-    gen_scale_page();
-    gseed(GS_MIX);
-    for (k = 0; k < NTRK; k++) gen_mix(&trk[k], gs.role[k]);
-    for (k = 0; k < NTRK && gx.on; k++)                 /* (0.8.6) EXPLORE: wider (V10.6n: no track's own swing: the pulse
-                                                         * one) */
-        if (gs.role[k] != RL_DRUM && gs.role[k] != RL_BASS) trk[k].p[P_PAN] = (int16_t)grr(-45, 45);
-    {
-        static const uint8_t ORDER[5] = {RL_DRUM, RL_BASS, RL_PAD, RL_ARP, RL_LEAD};
-        uint32_t o;
-        for (o = 0; o < 6u; o++) {
-            uint32_t r = o < 5u ? ORDER[o] : RL_TEX;
-            for (k = 0; k < NTRK; k++) {
-                track_t *t = &trk[k];
-                uint32_t len = r == RL_DRUM && (gs.song == 2u || GSP_EDIT(g->spec)) && !gx.on && !(g->spec & GSP_POLY) ? NSTEP : gs.len;   /* (V10.6m:
-                                                         * the plan's drums four bars, each its own, Grids' way; V10.6n:
-                                                         * IDM's, each bar edited) */
-                if (gs.role[k] != r) continue;
-                if (gx.on) {                            /* (0.8.6) EXPLORE: (V10.6n) the drums and the bass the cycle's
-                                                         * (the anchor); a track over one chord half of it or a quarter,
-                                                         * at 1/16 or (where its period still divides the cycle) 1/8 */
-                    if (r > RL_BASS && gs.pn == 1u && !gch(GX_KEEP[r])) len >>= 1u + (len > 32u && gch(40));
-                    t->p[P_SDIV] = (int16_t)(r > RL_BASS && len * 2u <= gs.len && gch(20) ? 1 : 2);
-                    if (r >= RL_LEAD && gch(30)) { len = GX_LEN[gr() % NELEM(GX_LEN)]; t->p[P_SDIV] = 2; }   /* (the
-                                                         * lead, the arp, the texture off the bar half the time: a
-                                                         * polymeter over the drums' and the bass's cycle) */
-                } else {
-                    if (r == RL_TEX && gs.complex > 60u && gch(40)) len = (uint32_t)grr(5, 7) * 2u + (gch(50) ? 1u : 0u);
-                    if (gs.mutant && (r == RL_ARP || r == RL_LEAD) && gch(50)) {   /* (0.6.95) a mutant: a part in
-                                                         * another metre */
-                        static const uint8_t ODD[4] = {12, 20, 24, 28};
-                        len = ODD[gr() % 4u];
-                    }
-                }
-                load_begin(t, LOAD_PAT);           /* (0.9.9-gen1: no step, no automation: the clean base's) */
-                gclear_all(t);
-                gen_role(t, k, len);
-                t->p[P_SLEN] = (int16_t)len;
-                if (r == RL_BASS) t->p[P_SGATE] = (int16_t)clamp(g->bass_gate, 1, 127);
-                else if (r == RL_PAD) t->p[P_SGATE] = (int16_t)(g->pads == CS_STAB || g->pads == CS_DUB || g->pads == CS_SKANK || g->pads == CS_BROKEN || g->pads == CS_CHUG ? grr(25, 45) :
-                                                              g->pads == CS_TRANCE ? 35 : g->pads == CS_COMP || g->pads == CS_CHARL ? 60 : 120);
-                else if (r == RL_LEAD) t->p[P_SGATE] = (int16_t)(g->lead == LD_MECH ? 50 : 85);
-                else if (r != RL_ARP) t->p[P_SGATE] = 120;
-                if (r != RL_DRUM) dlevel(t, len);
-                load_end(t);
-                pat_sig[k] = steps_sig(t);
-            }
-        }
-    }
-    gfugue();
-    gseed(GS_FORM);
-    gen_post();
-    if (dr < NTRK && gs.act[RL_DRUM] && gch(45 + gs.complex / 4u)) {   /* (0.6.97) MORPH moving over the loop: the kit's
-                                                         * character drifting a little and back (the drum track's
-                                                         * automation) */
-        track_t *t = &trk[dr];
-        uint32_t len = dlen(t), j, n = len >= 32u ? 4u : 2u;
-        int32_t base = t->p[P_E0], sw = grr(8, 18) * (gch(50) ? 1 : -1);   /* (gen2: was 14 .. 34) */
-        for (j = 0; j < n; j++)
-            motion_set_event(t, j * len / n, P_E0, (int16_t)clamp(base + (j == 0u ? 0 : j == n / 2u ? sw : sw / 2), 0, 127));
-    }
-    for (k = 0; k < NTRK; k++) { pat_sig[k] = steps_sig(&trk[k]); pat_last[k] = 0; }   /* (V10.28: a song's, not a pattern's) */
-    /* the tempo (the genre's range, the energy in it; always moved), the swing, the space, the master */
-    if (!(ui_prefs & PREF_BPM_LOCK)) {                  /* the genre's range, the energy's place in it (from the seed:
-                                                         * the same piece, the same tempo; V10.6z10: a third of the range
-                                                         * either way, 3 at least; JAZZ's 3: its energy is ballad .. bebop) */
-        int32_t lo = g->bpm_lo, hi = g->bpm_hi, w = hi - lo < 9 ? 3 : (hi - lo) / 3;
-        int32_t v = gmood_bpm(lo + (hi - lo) * (int32_t)gs.energy / 100 + grr(-w, w));
-        song.g[G_BPM] = (int16_t)clamp(v, lo, hi);
-    }
-    song.g[G_SWING] = (int16_t)clamp((int32_t)gs.swing, 0, 100);
-    song.g[G_DTIME] = g->dtime;
-    song.g[G_DFDBK] = (int16_t)clamp(wet >= 70u ? grr(58, 80) : grr(30, 55) + (int32_t)wet / 3, 0, 95);   /* (0.6.97: the wet
-                                                         * genres' long tails: dub, dub techno, shoegaze, ambient ..) */
-    song.g[G_DMIX] = (int16_t)grr(70, 110);
-    song.g[G_DCOLOR] = (int16_t)(g->dtype & 1u ? grr(50, 70) : grr(30, 52));
-    song.g[G_DTYPE] = (int16_t)(g->dtype & 1u);
-    song.g[G_DPING] = (int16_t)((g->dtype >> 1) & 1u);
-    song.g[G_DMOD] = (int16_t)(wet >= 70u ? grr(20, 50) : g->human >= 40u && gch(50) ? grr(10, 36) : 0);   /* (0.6.97: the
-                                                         * tape's wobble on the long tails) */
-    /* (the grain delay's PITCH and SPRAY, ALL TR: 0, the clean base's) */
-    song.g[G_RTYPE] = g->rtype;
-    song.g[G_RSIZE] = (int16_t)clamp(grr(40, 80) + (int32_t)wet / 2, 0, 127);
-    song.g[G_RRATE] = (int16_t)grr(10, 60);
-    song.g[G_RWIDE] = (int16_t)grr(40, 100);
-    song.g[G_RDAMP] = (int16_t)grr(55, 100);
-    song.g[G_RFILT] = (int16_t)grr(-40, -8);
-    song.g[G_RMOD] = (int16_t)grr(0, 60);
-    song.g[G_RPRE] = (int16_t)(g->rtype == 3 ? grr(0, 4) : g->rtype == 2 || g->rtype == 4 ? grr(-12, 0) : grr(0, 30));
-    song.g[G_CRATE] = (int16_t)grr(10, 60);
-    song.g[G_CDEPTH] = (int16_t)grr(20, 80);
-    song.g[G_DUCK] = (int16_t)(gs.act[RL_DRUM] ? gmood_duck(g->spec & GSP_PUMP ? grr(60, 80) : g->kick_mode == KM_SUSTAIN ? grr(30, 50) : grr(14, 30)) : 0);   /* (V10.6n:
-                                                         * hard bass pumped; MOOD DANCE deeper) */
-    song.g[G_DREL] = (int16_t)(g->drum == DM_TECHNO || g->drum == DM_HARD || g->drum == DM_HBASS ? grr(15, 30) : grr(25, 45));
-    song.g[G_CLIP] = (int16_t)(gs.act[RL_DRUM] ? (g->spec & GSP_HEAVY ? grr(40, 60) : grr(25, 45)) : grr(10, 30));   /* (gen3: a
-                                                         * little more: the peaks rounded; V10.6p: a heavy genre's driven) */
-    song.g[G_PUNCH] = (int16_t)(gs.act[RL_DRUM] ? grr(45, 85) : 0);
-    gen_ott();                                          /* (v1.1b5) the electronic genres' OTT */
-    if (gx.on) {                                        /* (0.8.6) EXPLORE: the grain delay's pitch and spray, a ping-pong,
-                                                         * the feedback short of self-oscillation */
-        song.g[G_DPIT] = (int16_t)(gch(10) ? (gch(50) ? 12 : -12) : 0);   /* (V10.8: seldom, octaves only, spray
-                                                         * short: a pitched delay's cascade read as discord) */
-        if (g->rtype == 4)                              /* (BYTE, the owner's CPU FULL: CLOUD + the pitched grain delay, the two
-                                                         * heaviest buses at once, doubled FX's time) a CLOUD piece: no pitch */
-            song.g[G_DPIT] = 0;
-        song.g[G_DSPRY] = (int16_t)(gch(15) ? grr(10, 40) : 0);
-        song.g[G_DPING] = (int16_t)(gr() % 4u != 0u);    /* (BYTE: three pieces in four) */
-        song.g[G_DFDBK] = (int16_t)clamp(song.g[G_DFDBK], 0, 85);
-    }
-    song.g[G_CSTER] = (int16_t)grr(20, 50);             /* (the GENE mix pass) the chorus wide, the delay's right echo */
-    song.g[G_WIDTH] = (int16_t)grr(30, 80);             /* later: the space round the parts in stereo */
-    rng_state = gq | 1u;
-    macro_dice(3);
-    if (gx.on && gch(50)) gx_heads();                  /* (0.8.6) EXPLORE: PLAYHEADS, half the pieces (before the sections: each
-                                                         * holds them); (V10.6) MUTATE gone */
-    if ((g->spec & GSP_THIRDS) && gs.trk_of[RL_LEAD] < NTRK && gs.act[RL_LEAD]) {   /* (V10.6n) cumbia's second voice */
-        fg_set_t *f = &fg_set[gs.trk_of[RL_LEAD]][0];
-        f->rate = 5; f->dir = FG_FWD; f->ivl = -2;      /* (x1, with it, a third under) */
-    }
-    grich(0);                                           /* (V10.7.30) A's automation, locks, components (gen_parts: the rest) */
-parts:
-    gen_parts();
-    gs.song = 0;
-    if (gls.on) { gls.on = 0; gls.mute = 0; gls_sig = gls_hash(); }
-}
-/* the piece made from the settings (UNDO brings back what was there); the message */
-static void gen_go(void)
-{
-    uint32_t k;
-    char b[8];
-    uint32_t play = song.playing || chain_busy() || seq_counting() || grd.go;   /* (RADIO: on after a song's END too) */
-    if (!bt_hw_seg()) { seg_missing(); return; }        /* (V10.6y: gen_pick in the segment) */
-    grd.rn = (uint8_t)(grd.go ? grd.rn + 1u : 0u);
-    grd.go = 0;
-#ifdef FELUCCA_WEB_EDITOR
-    if (web_gen_rn) { grd.rn = web_gen_rn; web_gen_rn = 0; }   /* (web_gen_set_state: a RADIO piece's tempo again) */
-#endif
-    if (play) {
-        fm1_irq_off(); seq_stop(); transport_req = 0; fm1_irq_on();
-        song_poll();
-    }
-    gform_kept = 0;
-    if (gls_begin()) return;
-    if (song_draft_begin()) {
-        if (play) { if (live.mode) chain_play_ui(); else transport_req = 1; }
-        return;
-    }
-    gls.u = gp.form == 3u;
-    gen_make();
-    if (gls.u && (dice_secs != 15u || !live.mode || chain_config.count < 4u)) {
-        if (dice_secs & 1u) section_load(0);
-        chain_defaults(&chain_config); live.mode = 0;
-        ui_message("MY LOOP: PART FULL"); str_cpy(ui.msg2, "LOOP KEPT / NO SONG MADE", sizeof ui.msg2);
-        ui.force = 1; return;
-    }
-    str_cpy(gp.last, gs.g->name, sizeof gp.last);
-    k = str_len(gp.last);
-    b[0] = ' '; b[1] = (char)('0' + gp.seed / 1000u % 10u); b[2] = (char)('0' + gp.seed / 100u % 10u);
-    b[3] = (char)('0' + gp.seed / 10u % 10u); b[4] = (char)('0' + gp.seed % 10u); b[5] = 0;
-    str_cpy(gp.last + k, b, sizeof gp.last - k);
-#ifdef FELUCCA_WEB_EDITOR
-    web_gen_n++;
-#endif
-    ui_say("GEN: ", gp.last);
-    str_cpy(ui.msg2, gls.u && !gls.room ? "NO EMPTY TRACK: ARRANGED" : gls.u ? "A: YOUR LOOP / PLAY: SONG" : live.mode ? "PLAY: SONG / SAVE: ALL PARTS" : "UNDO: GLO + G4", sizeof ui.msg2);
-    if (play) { if (live.mode) chain_play_ui(); else transport_req = 1; }
-    ui.force = 1;
-}
-static uint32_t gen_sig(void)                           /* the settings that make the piece */
-{
-    uint32_t h = 2166136261u, k;
-    h = (h ^ gp.genre) * 16777619u; h = (h ^ gp.seed) * 16777619u; h = (h ^ gp.energy) * 16777619u; h = (h ^ gp.form) * 16777619u;
-    for (k = 0; k < GP_N; k++) h = (h ^ gp.amt[k]) * 16777619u;
-    h = (h ^ gp.complex) * 16777619u; h = (h ^ gp.swing) * 16777619u; h = (h ^ gp.human) * 16777619u;
-    return h ^ (trk_live << 28) ^ (uint32_t)grd.mood << 20;   /* (MOOD: a setting of the piece) */
-}
-static __attribute__((noinline)) void gen_new_seed(void)
-{
-    uint32_t j;
-    rng_state ^= fm1_ticks() * 2654435761u;
-    if (!rng_state) rng_state = 0x1234567u;
-    do {                                                /* (V10.7.2) never one of the last four seeds thrown (RANDOM's
-                                                         * dice too: a seed is a genre's and a song's) */
-        gp.seed = (uint16_t)(rng() % 10000u);
-        for (j = 0; j < 4u && gsr.s[j] != gp.seed; j++) {}
-    } while (j < 4u);
-    gsr.s[gsr.sat++ & 3u] = gp.seed;
-    gsr.thrown = 1;                                     /* (V10.6z10: gen_make keeps it off the genre's last eight) */
-}
-/* OCT+ on the GEN screen: the piece; the same settings again, or the first press since power-on (V10.6l: it was always
- * EXPLORE 0001, the same odd piece after every power-on), a new seed first */
-static void gen_press(void)
-{
-    if (!gp.sig || gp.sig == gen_sig()) gen_new_seed();
-    gen_go();
-    gsr.thrown = 0;                                     /* (a throw gen_go did not make: never a later piece's) */
-    gp.sig = gen_sig();
-}
-/* (JIANT FM V10.8.39, the owner) RADIO, every UI frame (ui_input): the piece's last bar playing (a song's last row's;
- * a loop's sixteenth, its thirty-second over 110 BPM), past it the next piece, as OCT+ makes it while playing (a new
- * seed: the GENRE's, EXPLORE's and RANDOM's own). Only a GEN draft playing (a saved piece stays), never MY LOOP, OCT+
- * once to start. A STOP in that bar ends it (JIANT FM made the next piece and played it: chain.fin, the song's own END
- * alone, goes on) */
-static __attribute__((noinline)) void gen_tick(void)
-{
-    uint32_t n = (song.g[G_BPM] > 110 ? 31u : 15u) >> (grd.mood < -10), a = grd.arm;   /* (CALM: half as long) */
-    grd.arm = 0;
-    if (!grd.on || !song_draft || !gp.last[0] || gp.form > 2u)
-        return;
-    if (song.playing && (chain.running ? chain.row + 1u >= chain.config.count && chain.remaining <= 1u : (bar_n & n) == n))
-        grd.arm = 1;
-    else if (a && (song.playing || chain.fin)) {
-        gen_new_seed();
-        grd.go = 1;
-        gen_press();
-    }
-}
-/* (the old name: tests, the films, the renders) a new throw: any genre (RANDOM, as it always was: the screen's dice is
- * EXPLORE), a new seed (the screen's settings otherwise) */
-static void dice_all(void)
-{
-    uint8_t g = gp.genre;
-    gp.genre = 0;
-    gen_new_seed();
-    gen_go();
-    gp.sig = gen_sig();
-    gp.genre = g;
 }
 static uint32_t dice_print(void)                        /* a fingerprint of the piece (the tests) */
 {
@@ -3565,7 +2119,7 @@ static uint32_t dsq_shape(const track_t *t, int16_t *v, uint32_t len)   /* the s
     }
     return h ^ len;
 }
-static const char *dice_seq(track_t *t)
+static __attribute__((noinline)) const char *dice_seq(track_t *t)   /* (v1.3b3: a gate, tools/build.py C2_GATES) */
 {
     static const char *const RN[RL_N] = {"SEQ DICED: DRUMS", "SEQ DICED: BASS", "SEQ DICED: PAD", "SEQ DICED: LEAD",
                                          "SEQ DICED: ARP", "SEQ DICED: TEXTURE"};
@@ -3585,7 +2139,7 @@ static const char *dice_seq(track_t *t)
     if (!here) {                                        /* (no piece here: its choices made up) */
         uint32_t m = SCALE_MASK[(uint32_t)t->p[P_SCALE] % (sizeof SCALE_MASK / sizeof SCALE_MASK[0])], c, d;
         gs.gi = gs.g && gs.gi < NGENRE ? gs.gi : gi_pick(rng());
-        gmut = GENRE[gs.gi]; gs.g = &gmut; gs.mutant = 0; gx.on = 0;
+        gmut = GENRE[gs.gi]; gs.g = &gmut; gs.mutant = 0;
         gseed(GS_PICK);
         gen_pick();
         for (d = 0, c = 0; c < 12u; c++) d += (m >> c) & 1u;
@@ -3648,290 +2202,11 @@ static const char *dice_seq(track_t *t)
     return RN[r];
 }
 
-/* ------------------------------------------------------------------------------------------- the GEN screen --- */
-static const char *const GEN_LBL[4][4] BTAPP_RO = {{"GENRE", "SEED", "ENERGY", "FORM"}, {"DRUMS", "BASS", "CHORDS", "ARP"},
-                                          {"LEAD", "COMPLEX", "SWING", "HUMAN"}, {"", "", "RADIO", "MOOD"}};   /* (GEN 4: JIANT
-                                                         * FM's RADIO and MOOD on its KNOB 3 and 4; its KEY and ENTRY,
-                                                         * KNOB 1 and 2, not BYTE's) */
-static const char *const GEN_FORM[4] BTAPP_RO = {"LOOP", "PARTS", "SONG", "MY LOOP"};   /* (FROM LOOP: gen_loop.c) */
-static uint8_t gen_fresh;                               /* (0.6.96) the screen's first frame: the body cleared once */
-static void gen_open(void)
+/* (V10.6n) RANDOM, the genres in their order (past them: RANDOM): TRACK GEN's GENRE (v1.4.2: GEN's screen gone) */
+static uint8_t gen_genre_next(uint32_t g, int32_t s)
 {
-    gp.hot = 0xFF;
-    gen_fresh = 1;
-    /* (V10.8) the GENRE kept from the visit before (was: EXPLORE each time GEN opened; testers: "it resets after
-     * switching pages"); power-on and NEW PROJECT: EXPLORE */
-}
-static void gen_amt_turn(uint8_t *v, int32_t s)         /* OFF, 10 .. 100, AUTO (above 100) */
-{
-    int32_t x = *v == GA_AUTO ? 110 : (int32_t)*v;
-    x = clamp(x + s * 10, 0, 110);
-    *v = (uint8_t)(x > 100 ? GA_AUTO : x);
-}
-static uint8_t gen_genre_next(uint32_t g, int32_t s)   /* (V10.6n) EXPLORE, RANDOM, the genres in their order */
-{
-    uint32_t pos = g == GEN_EXPLORE || g > NGENRE ? 0u : g + 1u;
-    pos = (pos + (s > 0 ? 1u : GEN_NPOS - 1u)) % GEN_NPOS;
-    return (uint8_t)(pos ? pos - 1u : GEN_EXPLORE);
-}
-static void gen_knob(uint32_t k, int32_t s)
-{
-    uint32_t p = gp.page;
-    gp.hot = (uint8_t)k;
-    if (p == 0u) {
-        if (k == 0u) {                                  /* (0.8.6) EXPLORE first, then RANDOM, then the genres */
-            gp.genre=gen_genre_next(gp.genre,s);
-        }
-        else if (k == 1u) gp.seed = (uint16_t)((gp.seed + 10000u + (uint32_t)clamp(accel(EN_K2, s, 9999), -9999, 9999)) % 10000u);
-        else if (k == 2u) gp.energy = (uint8_t)clamp((int32_t)gp.energy + s * 5, 0, 100);
-        else gp.form = (uint8_t)clamp((int32_t)gp.form + (s > 0 ? 1 : -1), 0, 3);
-    } else if (p == 1u) {
-        gen_amt_turn(&gp.amt[k], s);
-    } else if (p == 3u) {                               /* (GEN 4) RADIO OFF / ON, MOOD CALM .. DANCE */
-        if (k == 2u) grd.on = s > 0;
-        else if (k == 3u) grd.mood = (int8_t)clamp(grd.mood + s * 5, -50, 50);
-    } else {
-        if (k == 0u) gen_amt_turn(&gp.amt[GP_LEAD], s);
-        else if (k == 1u) gp.complex = (uint8_t)clamp((int32_t)gp.complex + s * 5, 0, 100);
-        else if (k == 2u) { int32_t x = gp.swing == GA_AUTO ? 105 : (int32_t)gp.swing; x = clamp(x + s * 5, 0, 105); gp.swing = (uint8_t)(x > 100 ? GA_AUTO : x); }
-        else gp.human = (uint8_t)clamp((int32_t)gp.human + s * 5, 0, 100);
-    }
-    ui.force = 1;
-}
-static uint32_t gen_page(void) { return gp.page & 3u; }
-static void gen_page_put(uint32_t p)                     /* (0.9.2) GEN 1..4: HOME's pages (ui_lens.c nav_go) */
-{
-    if (gp.page != (p & 3u))
-        gp.hot = 0xFF;
-    gp.page = (uint8_t)(p & 3u);
-    ui.force = 1;
-}
-static __attribute__((always_inline)) inline void gen_value4(uint32_t k, char *b)   /* (GEN 4) */
-{
-    if (k > 1u) str_cpy(b, k == 3u ? (grd.mood < -10 ? "CALM" : grd.mood > 10 ? "DANCE" : "MID") : grd.on ? "ON" : "OFF", 16);
-}
-static __attribute__((always_inline)) inline int32_t gen_ratio4(uint32_t k) { return k == 3u ? GMOOD * 10 : (int32_t)(k == 2u && grd.on) * 1000; }
-BTAPP_FN static void gen_value(uint32_t p, uint32_t k, char *b)
-{
-    uint32_t v;
-    b[0] = 0;
-    if (p == 3u) { gen_value4(k, b); return; }
-    if (p == 0u) {
-        if (k == 0u) { str_cpy(b, gp.genre == GEN_EXPLORE ? "EXPLORE" : gp.genre ? GENRE[(gp.genre - 1u) % NGENRE].name : "RANDOM", 16); return; }
-        if (k == 1u) { b[0] = (char)('0' + gp.seed / 1000u % 10u); b[1] = (char)('0' + gp.seed / 100u % 10u); b[2] = (char)('0' + gp.seed / 10u % 10u); b[3] = (char)('0' + gp.seed % 10u); b[4] = 0; return; }
-        if (k == 3u) { str_cpy(b, GEN_FORM[gp.form & 3u], 16); return; }
-        v = gp.energy;
-    } else if (p == 1u) v = gp.amt[k];
-    else if (k == 0u) v = gp.amt[GP_LEAD];
-    else if (k == 1u) v = gp.complex;
-    else if (k == 2u) v = gp.swing;
-    else v = gp.human;
-    if (v == GA_AUTO) { str_cpy(b, "AUTO", 16); return; }
-    if (!v && (p == 1u || (p == 2u && k == 0u))) { str_cpy(b, "OFF", 16); return; }
-    b[0] = (char)('0' + v / 100u); b[1] = (char)('0' + v / 10u % 10u); b[2] = (char)('0' + v % 10u); b[3] = '%'; b[4] = 0;
-    if (b[0] == '0') { b[0] = b[1]; b[1] = b[2]; b[2] = b[3]; b[3] = 0; if (b[0] == '0' && v < 10u) { b[0] = b[1]; b[1] = b[2]; b[2] = 0; } }
-}
-/* (0.8.5) GEN in HOME's lens (ui_lens.c, the mock-up's GEN level): its four settings on the cards, the panel the five
- * parts as rows (the ones the page's knobs weigh lit), each a preview of its density (its amount) and heat (ENERGY)
- * from the seed, the FORM's sections as chips, the last piece and OCT+ MAKE */
-BTAPP_FN static void gen_cards_bt(void)
-{
-    uint32_t k;
-    char v[16];
-    for (k = 0; k < 4u; k++) {
-        uint32_t p = gp.page & 3u, a;
-        int32_t r;
-        gen_value(p, k, v);
-        a = p == 1u ? gp.amt[k] : p == 2u && k == 0u ? gp.amt[GP_LEAD] : p == 2u && k == 2u ? gp.swing : 0u;
-        r = p == 3u ? gen_ratio4(k) : p == 0u ? (k == 0u ? (int32_t)(gp.genre == GEN_EXPLORE ? 0u : gp.genre + 1u) * 1000 / (int32_t)(GEN_NPOS - 1u) :   /* (0.8.7:
-                                                         * KNOB 1's order, EXPLORE at the left) */ k == 1u ? gp.seed / 10 : k == 2u ? gp.energy * 10 :
-                       (gp.form > 2u ? 2u : gp.form) * 500) :
-            (p == 1u || (p == 2u && (k == 0u || k == 2u))) ? (a == GA_AUTO ? 1000 : (int32_t)a * 10) :
-            (int32_t)(k == 1u ? gp.complex : gp.human) * 10;
-        draw_column(k, GEN_LBL[p][k], v, "", VAL(k), r, ICON_NONE);
-    }
-}
-static void gen_cards(void)
-{
-    if (bt_hw_seg()) gen_cards_bt();
-}
-static uint32_t gen_draw_sig(void)
-{
-    return gen_sig() * 31u + gp.page * 7u + str_hash(gp.hot * 977u, gp.last) + ux.gen + anim_fr / 2u * 2246822519u +
-        chain_config.count * 7919u + live.mode * 13u + song.playing * 29u +
-        (chain.running ? (chain.row + 1u) * 104729u + chain.remaining * 1299709u : 0u);
-}
-BTAPP_FN static void gen_panel_bt(void)
-{
-    uint32_t k;
-    char v[24];
-    if (chain_config.count) {
-        /* Reuse the actual arrangement, not FORM's illustrative BCADCA chips.
-         * Progress refreshes per bar; no new high-rate animation or DSP work. */
-        gen_board();                                     /* (BYTE, the owner's TABLERO; were the lanes and the helix) */
-        cv_rect(0, 124, 240, 16, T_SURF);
-        if (chain.running) {
-            v[0] = (char)('A' + (uint32_t)live.cur % 4u); v[1] = ' ';
-            fmt_int(v + 2, (int32_t)chain.row + 1);
-            k = str_len(v); v[k++] = '/'; fmt_int(v + k, chain.config.count);
-            str_cat(v, " LEFT ", 7);
-            fmt_cat(v, chain.remaining);
-        } else str_cpy(v, song.playing ? "PLAYING LOOP" : live.mode ? "SONG READY" : "LOOP MODE", sizeof v);
-        cv_text(4, 128, &AF_X, v, T_TEXT);
-        cv_text_r(236, 128, &AF_X, song_draft ? "DRAFT / SAVE" : "SAVE: SONG", T_ACCENT, T_SURF);
-        return;
-    }
-    graph_proj(0);
-    cv_rect(0, 124, 240, 16, T_SURF);
-    cv_text(4, 128, &AF_X, song_draft ? "DRAFT LOOP" : "SAVED PARTS", T_TEXT);
-    cv_text_r(236, 128, &AF_X, "SAVE: LOOP/SONG", T_ACCENT, T_SURF);
-}
-
-
-/* (V10.6d) GENE: a double helix turning under the parts, its rungs the SEED's own bases (two bits a rung, four
- * colours: each seed its DNA); under ARRANGE's first row when a song is arranged, none past it */
-static void gen_board(void);                            /* (ui_lzsave.c) */
-static void gen_helix(void)
-{
-    uint32_t n = chain_config.count, x, s = gp.seed * 2654435761u + gp.genre * 40503u, t = 0, i;
-    int32_t cy = n ? 116 : 94, a = n ? 5 : 16, x0 = n ? 24 : 6;   /* (V10.6i) arranged: a band of its own under the lanes */
-    int heat = 1;   /* (V10.6q, the owner) the DNA in the thermal palette */
-    uint16_t f = T_THEME, b = T_ACCENT;
-    if (n > 16u)
-        return;
-    for (i = 0; i < n; i++) t += chain_config.row[i].bars;
-    for (x = (uint32_t)x0; x < 234u; x += 2u) {
-        uint32_t ang = (x * 6u + anim_fr * 4u) << 23;
-        int32_t d = osc_sine(ang) * a >> 15, z = osc_sine(ang + 0x40000000u);
-        if (heat) {                                      /* along the strand violet > red > orange > yellow and back,
-                                                          * drifting; the strand behind dimmer */
-            uint32_t p = (x * 2u + anim_fr * 3u) % 440u;
-            f = heat_col(24 + (int32_t)(p < 220u ? p : 440u - p));
-            b = heat_col(24 + (int32_t)(p < 220u ? 219u - p : p - 220u));
-        }
-        if (x % 10u == 0u) {                             /* a rung: a base pair, the seed's; arranged, the section's above it */
-            int32_t h = d < 0 ? -d : d;
-            uint16_t c = ux_mix(T_SURF, heat_col(40 + 64 * (int32_t)(s >> (x / 10u % 16u * 2u) & 3u)), 88);
-            if (n && t) {
-                uint32_t acc = 0, k;
-                for (k = 0; k < n && 24u + (acc + chain_config.row[k].bars) * 212u / t <= x; k++)
-                    acc += chain_config.row[k].bars;
-                c = sec_col(chain_config.row[k < n ? k : n - 1u].slot & 3u);
-            }
-            cv_rect((int32_t)x, cy - h, 1, 2 * h + 1, c);
-        }
-        cv_rect((int32_t)x, cy + d, 2, 2, z > 0 ? f : heat ? ux_mix(T_SURF, f, 45) : T_DIM);
-        cv_rect((int32_t)x, cy - d, 2, 2, z > 0 ? (heat ? ux_mix(T_SURF, b, 45) : T_DIM) : b);
-    }
-}
-/* (JIANT FM V10.8.39, the owner: "a light picture of a radio, the system's graphics' way") GEN 4's panel: its case,
- * the speaker's dots pulsing with the mix's level in the heat's colours, the dial's needle MOOD, its light RADIO;
- * grey: off */
-static __attribute__((noinline)) void gen_radio(void)
-{
-    int32_t x, y, pk = 0;
-    uint16_t c = grd.on ? T_TEXT : T_DIM, a = grd.on ? T_ACCENT : T_DIM;
-    char v[12];
-    for (x = 0; x < 64; x++) { y = scope_buf[(scope_w - (uint32_t)x) & (SCOPE_N - 1u)]; if (y < 0) y = -y; if (y > pk) pk = y; }
-    pk = grd.on && song.playing ? pk >> 5 : -1;
-    cv_frame(20, 10, 200, 104, c);
-    for (y = -2; y <= 2; y++)
-        for (x = -3; x <= 3; x++)
-            cv_rect(64 + x * 10, 60 + y * 10, 5, 5, pk < 0 ? T_DIM : heat_col(pk - (x * x + y * y) * 16));
-    cv_rect(124, 48, 82, 2, c);
-    cv_rect(124 + GMOOD * 4 / 5, 38, 3, 22, a);
-    cv_rect(198, 20, 8, 8, a);
-    str_cpy(v, "RADIO ", sizeof v);
-    fmt_int(v + 6, grd.rn);
-    cv_text(124, 78, &AF_X, v, c);
-}
-static void gen_panel(void)
-{
-    if (gp.page == 3u) { gen_radio(); return; }
-    if (bt_hw_seg()) {                                  /* (its own words at the foot: not the song's length under them) */
-        proj_nofoot = 1;
-        gen_panel_bt();
-        proj_nofoot = 0;
-    } else if (chain_config.count)
-        gen_board();                                     /* (BYTE: TABLERO) */
-    else
-        graph_proj(0);
-    if (!chain_config.count)
-        gen_helix();
+    uint32_t pos = g > NGENRE ? 0u : g;
+    return (uint8_t)((pos + (s > 0 ? 1u : GEN_NPOS - 1u)) % GEN_NPOS);
 }
 #include "gen_track.c"
 
-/* (BYTE v1.1b5, as JIANT FM V10.8.54; the owner on the RADIO: "a song I like but not its sounds") RESOUND: every track's
- * notes, steps and song kept, new sounds for all of them at once, each by its role (a bass a bass's, the chords a chord's,
- * the drums a kit), out of GEN's own picker with a seed of its own. A GEN piece (a draft: its roles and genre known):
- * that genre's sounds (EXPLORE: EXPLORE's); a project of the player's: the roles by what each track plays (gls_role), the
- * genre a seed's among those whose tempo is near the song's. Its OTT as GEN gives it (gen_ott: the electronic genres'
- * on, every other off). On the FM-1 GLO + A4 (layer_key): the music plays on; the next sections keep the new sounds
- * (sec_apply: a sound the player changed is held), SAVE keeps them, GLO + G4 undoes it. The emulator's
- * web_gen_resound also gives the four stored parts the new sounds. gen_rs_prep: the roles and the genre (0: nothing to
- * resound); gen_rs_apply: the sounds on the tracks (GEN's state as it was after). Main loop only, once bt_hw_seg() */
-static struct { uint8_t role[NTRK]; int16_t gi; uint16_t seed; } gen_rs __attribute__((section(".pool")));   /* (in the
-                                                         * pool: no global of the RAM region moves) the roles, the genre
-                                                         * (-1 EXPLORE), the seed */
-#define rs_role gen_rs.role
-#define rs_gi gen_rs.gi
-#define rs_seed gen_rs.seed
-static uint32_t gen_rs_prep(uint32_t seed)
-{
-    uint32_t k, any = 0, h = seed % 10000u, gen = song_draft && gs.g;
-    for (k = 0; k < NTRK; k++) {
-        uint32_t r = k >= trk_live ? RL_N : drum_track(&trk[k]) ? RL_DRUM : gen ? gs.role[k] : gls_role(&trk[k]);
-        if (r == RL_DRUM && !drum_track(&trk[k])) r = RL_N;   /* (a part GEN gave the drums on a track not DRUM-X's) */
-        rs_role[k] = (uint8_t)(r < RL_N ? r : RL_N);
-        any |= r < RL_N;
-    }
-    if (!gen) {                                         /* (a seed's genre, its tempo near the song's; none: EXPLORE) */
-        uint32_t q = gq;
-        gq = h * 2654435761u + 1u;
-        k = gen_near();
-        gq = q;
-    } else
-        k = gs.gi;
-    rs_gi = (int16_t)(k < NGENRE ? (int32_t)k : -1);
-    rs_seed = (uint16_t)h;
-    return any;
-}
-static void gen_rs_apply(void)
-{
-    struct { __typeof__(gp) p; __typeof__(gs) s; ggenre_t g; __typeof__(gx) x; uint32_t q; } save = {gp, gs, gmut, gx, gq};
-    uint32_t i, k;
-    memset(&gs, 0, sizeof gs); memset(&gx, 0, sizeof gx); gx.eng = -1;
-    gp.seed = rs_seed;
-    for (i = 0; i < GP_N; i++) gp.amt[i] = GA_AUTO;
-    gseed(GS_PICK);
-    if (rs_gi < 0) { gx.on = 1; gx_genre(&gmut); gs.gi = NGENRE; }
-    else { gs.gi = (uint32_t)rs_gi; gmut = GENRE[gs.gi]; }
-    gs.g = &gmut;
-    gen_pick();
-    gmut.kit = (uint8_t)((gmut.kit + 1u + gr() % (KIT_N - 1u)) % KIT_N);   /* (another kit than the genre's) */
-    gs.energy = gp.energy; gs.complex = gp.complex ? gp.complex : 50u;
-    for (k = 0; k < RL_N; k++) gs.trk_of[k] = NTRK;
-    for (k = 0; k < NTRK; k++) {
-        uint32_t r = rs_role[k];
-        gs.role[k] = (uint8_t)(r < RL_N ? r : RL_TEX);
-        if (r >= RL_N) continue;
-        gs.act[r] = 1;
-        if (gs.trk_of[r] == NTRK) gs.trk_of[r] = (uint8_t)k;
-    }
-    gen_voices(rs_role);
-    gseed(GS_MIX);
-    for (k = 0; k < NTRK; k++)
-        if (rs_role[k] < RL_N) { gen_mix(&trk[k], rs_role[k]); ott_put(k, 0); }   /* (OTT off, then GEN's) */
-    gen_ott();
-    gp = save.p; gs = save.s; gmut = save.g; gx = save.x; gq = save.q;
-}
-static void rs_banner(void) { char b[8]; fmt_int(b, (int32_t)rs_seed); ui_say("RESOUND #", b); ui.force = 1; }
-/* GLO + A4: a new seed each press (the time's) */
-static void gen_resound_key(void)
-{
-    if (!bt_hw_seg()) { seg_missing(); return; }
-    if (!gen_rs_prep(fm1_ms * 2654435761u >> 18)) { ui_message("NOTHING TO RESOUND"); return; }
-    undo_mark();                                        /* (GLO + G4: the sounds as they were) */
-    gen_rs_apply();
-    rs_banner();
-}

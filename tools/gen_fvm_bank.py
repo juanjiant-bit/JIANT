@@ -108,13 +108,6 @@ def waves():
     assert [int(n) for n, _ in w] == list(range(16)), [n for n, _ in w]
     return [t for _, t in w]
 
-def drumf():
-    """(v1.2b2) DRUM-F's 16 recipes, eng_lofi.c's '#define DRUMF_Dnn_TEXT "..."' (not compiled), in its order"""
-    r = [(m.group(1), m.group(2).encode().decode("unicode_escape"))
-         for m in re.finditer(r'^#define DRUMF_D(\d\d)_TEXT "((?:[^"\\]|\\.)*)"', LOFI.read_text(), re.M)]
-    assert [int(n) for n, _ in r] == list(range(1, 17)), [n for n, _ in r]
-    return [t for _, t in r]
-
 def byte_forms():
     src = LOFI.read_text()
     start = src.index("uint32_t lofi_byte(")
@@ -269,14 +262,14 @@ def main():
                 f"#define FVM_NEW_FLOAT {sum(1 << i for i in NEW_FLOAT):#x}ull   /* (v1.2) the new FLOAT slots */\n")
         # (partstate) one text, each formula ended by its 0: no pointer each (384 B of the image); (funcbank, flash) packed
         # by pairs (FVM_BPE), FUNC's BANK after BYTE's and FLOAT's
-        rec = recipes()
+        rec = []                                            # (v1.4a1) FUNC retired: its recipes and BANK out of the bank
         wav = waves()
+        global FB
+        FB = []
         allf = [("B", s) for s in byte] + [("F", s) for s in FLOAT] + [("U", s) for (_, _, s) in FB] + [("R", s) for _, s in rec]
         allf += [("W", s) for s in wav]                     # (v1.2b2) WAVE's, after the recipes (FVM_WAVE0)
-        dfr = drumf()
-        allf += [("D", s) for s in dfr]                     # (v1.2b2) DRUM-F's, after WAVE's (FVM_DRUMF0)
+        dfr = []                                            # (v1.3b1: DRUM-F's kits play their steps, not texts: none)
         assert len(allf) < 255, "fvm_txi: 1 + a formula's number in a byte"
-        assert all(re.fullmatch(r"[A-Z0-9 ]{1,9}", nm) for nm, _, _ in FB), "BANK's names: the S face's, 9 at most"
         allf_g[0] = allf
         nb2 = 2 * len(byte)                                  # (the recipes first, BANK's next: the main loop unpacks them
         phys = allf[nb2 + len(FB):] + allf[nb2:nb2 + len(FB)] + allf[:nb2]   # most, each from the block's start)
@@ -288,9 +281,8 @@ def main():
         f.write(f"#define FB_N {len(FB)}u                  /* (funcbank) FUNC's BANK (eng_lofi.c FUNC_BANK) */\n")
         f.write(f"#define FVM_RECIPE0 {2 * len(byte) + len(FB)}u           /* (v1.1b2) FUNC's FORM 1 .. recipes (eng_lofi.c MATH_FUNC_*_TEXT) from here */\n"
                 f"#define FVM_NRECIPE {len(rec)}u\n")
-        f.write(f"#define FB_NPITCH {[n for n, _, _ in FB].index('KICK')}u            /* (the pitched first: keys, basses, leads, textures) */\n")
         f.write(f"#define FVM_WAVE0 {2 * len(byte) + len(FB) + len(rec)}u            /* (v1.2b2) WAVE's 16 (eng_wave.c WAVE_Wnn_TEXT) from here */\n"
-                f"#define FVM_NWAVE {len(wav)}u\n#define FVM_DRUMF0 {2 * len(byte) + len(FB) + len(rec) + len(wav)}u           /* (v1.2b2) DRUM-F's 16 recipes (eng_lofi.c DRUMF_Dnn_TEXT) from here */\n#define FVM_NDRUMF {len(dfr)}u\n#define FVM_NTAIL {len(allf) - 2 * len(byte) - len(FB)}u           /* (the recipes and what follows them: the block's first) */\n")
+                f"#define FVM_NWAVE {len(wav)}u\n#define FVM_NTAIL {len(allf) - 2 * len(byte) - len(FB)}u           /* (the recipes and what follows them: the block's first) */\n")
         f.write(f"#define FVM_NTEXT {len(allf)}u\n#define FVM_ZRAW {len(raw_b)}u\n#define FVM_ZW {ZW}u\n")
         f.write(f"/* (v1.1b12 flash diet) {len(allf)} texts, {len(raw_b)} B, each ended by its 0, packed to {len(z)} B as one\n"
                 f" * tools/bzblk.py block (boot_bz.h's format) whose matches reach {ZW} B back at most: fvm_bank_to unpacks it from\n"
@@ -302,9 +294,6 @@ def main():
         f.write("/* a byte out: into the ring; formula i's kept, its 0 the end (past FVM_ZRAW: a broken block, the text so far) */\n"
                 "#define FVM_ZPUT(c) do { ring[d++ & (FVM_ZW - 1u)] = (uint8_t)(c); if (k == i && (c)) { if (len < 255u) o[len++] = (char)(c); } \\\n"
                 "                         else if (!(c) && k++ == i) { o[len] = 0; return len; } if (d >= FVM_ZRAW) { o[len] = 0; return len; } } while (0)\n")
-        f.write("/* (funcbank) BANK's names (str_nth) and levels (x / 128: tests/funcbank_test.c) */\n")
-        f.write("static const char FB_NAMES[] = " + "".join(cstr(nm)[:-1] + ("\\0\"" if i + 1 < len(FB) else "\"") for i, (nm, _, _) in enumerate(FB)) + ";\n")
-        f.write(f"static const uint8_t FB_LV[FB_N] = {{{', '.join(str(lv) for _, lv, _ in FB)}}};\n")
         f.write("/* formula i of the whole (BYTE's 0 .., FLOAT's FVM_NBYTE .., BANK's 2 x FVM_NBYTE .., FUNC's recipes FVM_RECIPE0 ..)\n"
                 " * into o (256 B), its length: the block unpacked from its start (boot_bz.h's steps) into a ring, formula i's\n"
                 " * bytes kept. The main loop's alone (the stack's FVM_ZW B; never the audio's) */\n"

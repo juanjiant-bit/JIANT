@@ -307,6 +307,47 @@ static void special_ids(void)
     ott_v[3][OT_DEPTH] = 0; cru_v[5] = 0; eq_v[1] = 0;
 }
 
+/* (v1.3b3) the segments missing (core.h host_seg_gone, as a torn install or an older package leaves the second code
+ * segment): INFO says 'X' 2 and the backup still answers (the installer reads both); every other command, now in the
+ * second segment on the FM-1 (editor.c ed_command), gets no reply; back once they are there */
+static void seg_gone(void)
+{
+    uint8_t a[4] = {0, P_LEVEL, 0, 0};
+    uint32_t n, i;
+    host_seg_gone = 1;
+    n = request(ED_INFO, 0, 0);
+    for (i = 0; i + 3u < n && !(r[i] == 0x58 && r[i + 1] == 1 && r[i + 3] == 0x44); i++)
+        ;
+    ok("segments missing: INFO answers, 'X' 2", n > 20u && i + 3u < n && r[i + 2] == 2u);
+    ok("segments missing: BACKUP_LIST answers", request(ED_BACKUP_LIST, 0, 0) > 0u);
+    ok("segments missing: GET (the second segment's) no reply", !request(ED_GET, a, 2));
+    ok("segments missing: PING no reply", !request(ED_PING, 0, 0));
+    host_seg_gone = 0;
+    n = request(ED_INFO, 0, 0);
+    for (i = 0; i + 3u < n && !(r[i] == 0x58 && r[i + 1] == 1 && r[i + 3] == 0x44); i++)
+        ;
+    ok("segments there: 'X' 1, GET answers", i + 3u < n && r[i + 2] == 1u && request(ED_GET, a, 2) > 0u);
+}
+
+/* (v1.4.2) UP_PUT of a v1.3 DRUM-F sound (engine 19, as Studio may hold it): stored as ALIEN (18), as ui.c maps a
+ * retired number, and loaded so (was stored as 19: a silent part) */
+static void drumf_up_put(void)
+{
+    static uint8_t a[16 + 2u * P_COUNT + 32u];
+    uint32_t k = 0, i;
+    a[k++] = 9; a[k++] = 19;                             /* slot U10, DRUM-F */
+    memcpy(a + k, "DRUMF", 5); k += 5; a[k++] = 0;
+    for (i = 0; i < P_COUNT; i++, k += 2u) v14(a + k, param_desc_of(19, i)->def);
+    for (i = 0; i < 16u; i++) { a[k++] = 0; a[k++] = 0; }
+    request(ED_UP_PUT, a, k);
+    ok("UP_PUT of a DRUM-F sound (19): stored as ALIEN (18)", up_used(9) && up_rec(9)->engine == ENGI_ALIEN);
+    song.sel = 0;
+    ok("  and loads as ALIEN", up_load(9) == 0 && trk[0].eng_req == ENGI_ALIEN);
+    a[1] = 3;                                            /* (a live engine's number: as it was) */
+    request(ED_UP_PUT, a, k);
+    ok("UP_PUT of a MATH sound (3): stored as 3", up_used(9) && up_rec(9)->engine == ENGI_LOFI);
+}
+
 int main(void)
 {
     uint32_t n, i;
@@ -315,12 +356,14 @@ int main(void)
     n = request(ED_INFO, 0, 0);
     for (i = 0; i + 3u < n && !(r[i] == 0x44 && r[i + 1] == 1 && r[i + 3] == 0x43); i++)
         ;
-    ok("INFO: 44 01 caps right before 43 02 01 06", i + 7u <= n && r[i + 2] == ED_STUDIO_CAPS && r[i + 4] == 2 &&
-       r[i + 5] == 1 && r[i + 6] == 6);
+    ok("INFO: 44 01 caps right before 43 02 01 07", i + 7u <= n && r[i + 2] == ED_STUDIO_CAPS && r[i + 4] == 2 &&
+       r[i + 5] == 1 && r[i + 6] == 7);
     whole_step();
     song_rows();
     mod_amt();
     special_ids();
+    seg_gone();
+    drumf_up_put();
     printf("studio: %s\n", bad ? "FAIL" : "all ok");
     return bad != 0;
 }

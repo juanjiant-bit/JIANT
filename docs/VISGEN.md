@@ -1,5 +1,9 @@
 # JIANT BYTE · VIS, the visual generator
 
+> (v14i) Retired from the release: `FELUCCA_VIS` is 0 by default (core.h), HOME > VIS and MENU > DISPLAY > SAVER are
+> gone and their 6.3 KB hold the new ALIEN and HIVE panels. The code stays behind the flag (tests/visgen_test.c builds
+> it); a project keeps its VIS bytes as they were, a setting stored for SAVER is ignored.
+
 Every song BYTE plays has its own visual, and another song makes another one. It is not a set of fixed modes: BYTE takes
 the drawings it already has (its pages' pictures) and mixes them. A **recipe** comes from GEN's seed, the genre, the
 energy and the engines the song plays; the recipe picks 2 or 3 **ingredients** and how they meet: one gives the

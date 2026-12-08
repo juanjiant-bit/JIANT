@@ -142,7 +142,6 @@ Everything since V10.6c, the last public version, in one list; each item links t
   [The keys in V10.6r: EXTENDED](#the-keys-extended-v106r).
 - **GEN** (HOME's generator, GEN until V10.6m) plays the owner's curated genres, CUMBIA, EBM, BAILE FUNK, PHONK, HIP
   HOP (trap, drill, pluggnb, boom bap or lofi), JAZZ at every tempo and TECHNO ROCK (rock or synth 80s) among them.
-  SCL > SCENE's DRUM role can take a kit generated for the genre (**SCENE DRUM GEN**).
 - The **thermal palette** everywhere: every note its own heat, the piano roll coloured by pitch class (V10.6w).
 - **Seven palettes, all JIANT's own** (MENU > DISPLAY > COLOR): **JIANT** (as it was, the default), **SELVA** (greens),
   **CONTRAST** (accessible: pure black and white, lighter greys, no panel tint), **BRASA** (warm), **ABISAL** (cold),
@@ -219,11 +218,12 @@ files.
 
 ### Your first song (5 minutes)
 
-1. Hold **HOME** and turn **SELECT** on any page but HOME › MACROS (there it dices the macros, V10.7.36), or on HOME tap **HOME** six times: MACROS → LIVE MIX → TRACKS → TIMELINE → ARRANGE → PARTS → **GEN**. The **GENERATOR** opens on
-   **EXPLORE** (no genre, every rule broken): press **OCT+** as it is, or pick RANDOM or one of the genres with KNOB 1
-   or PRESETS first. A whole song idea appears: engines, sounds, parts, scale, tempo and effects. Press **PLAY**.
-2. Not your thing? Press **OCT+** again: a new seed, a new piece. Too busy? Turn **SELECT** one detent right for GEN 2 and lower
-   **DRUMS** or **ARP**, then OCT+: the same piece with that changed. **OCT−** goes back to MACROS. To go back to what was there before: hold **GLO** and press **G4** (UNDO).
+1. Put a track on **ALIEN** (EDIT + PRESETS) and find a station with the **DIAL**. When you like what plays, hold
+   **SHIFT** (the last black key) and press **KEEP**: **ALIEN WRITE** opens. Press **OCT+**: what the radio plays is
+   written into the other tracks (drums, bass, chords, the melody), with its sections, rows, tempo and sounds. Press
+   **PLAY**.
+2. Not your thing? Turn the dial and write another. To go back to what was there before: hold **GLO** and press **G4**
+   (UNDO).
 3. Like it? **Stop** (PLAY), then press **SAVE** (it opens PROJECTS) and turn **SELECT** three detents right
    (past USER and PRESETS): **PART SLOTS**, the project's four parts, SAVE's last page. Turn **KNOB 4** to the right so its card says **OCT+**, then press
    **OCT+**. Type a name with the keys (or keep the one offered) and press **OCT+** again. The screen says **SAVED**.
@@ -245,7 +245,7 @@ The names below are the ones the firmware uses (the HARDWARE CALIBRATION screen 
 
 | Control | What it does |
 | --- | --- |
-| **SELECT** (encoder) | Alone (0.9.2): **walks the section's pages**, one page a detent, as one chain, stopping at its first and last page (no levels, no zoom; see [How navigation works](#how-navigation-works-six-rules-092)). In the MENU: its rows, all four tabs in one chain. With a button held: **HOME** + SELECT **GEN**, **EDIT / SEQ / LFO / FX** + SELECT that part's **dice**, **GLO** + SELECT the **tempo**, **ENV / SCL / ARP / SAVE** + SELECT walk that section's chain from wherever you are. |
+| **SELECT** (encoder) | Alone (0.9.2): **walks the section's pages**, one page a detent, as one chain, stopping at its first and last page (no levels, no zoom; see [How navigation works](#how-navigation-works-six-rules-092)). In the MENU: its rows, all four tabs in one chain. With a button held: **HOME** + SELECT **ALIEN WRITE**, **EDIT / SEQ / LFO / FX** + SELECT that part's **dice**, **GLO** + SELECT the **tempo**, **ENV / SCL / ARP / SAVE** + SELECT walk that section's chain from wherever you are. |
 | **ALGORITHM** (encoder) | Selects the track from any page: T1–T6 (T1–T4 with TRACKS 4). The track is always ALGORITHM's (0.9.2: PRESETS no longer picks it on ENV, LFO, CHORD, ARP). In the MENU: the next / previous tab. With a layer held: its view, MAP ↔ KNOBS ↔ STATE. |
 | **PRESETS** (encoder) | **Always sounds, through a list** (V10.7.33): its first turn opens the list over any page (nothing loads), PRESETS scrolls it, OCT+ loads the sound picked, OCT− or a few seconds untouched close it; KNOB 1 the track, KNOB 2 the next engine, KNOB 3 FACTORY / USER / FAVORITE, KNOB 4 the type; REC a favourite (see "Easy to understand (V10.7.33)" above). In the MENU it does nothing; with a button held: **EDIT** the first sound of the next / previous engine (V10.7), **SEQ** the step (its number large), **HOME** the tempo. It never changes page, track, module or row. |
 | **KNOB 1–4** | The four cards (columns) on screen. A page that picks something picks it with **KNOB 1** (the step, the bar, the slot, the stage, the operator, the kit's sound, the row). With a layer held, the layer's own knobs. Turning fast sweeps the whole range, slowly fine-tunes (MENU › CONTROL › KNOB ACCEL turns this off). In the MENU: KNOB n the setting on card n. |
@@ -255,16 +255,16 @@ The names below are the ones the firmware uses (the HARDWARE CALIBRATION screen 
 
 | Button | Tap | Hold |
 | --- | --- | --- |
-| **HOME** | HOME (0.9.2, as every section's button): from another section the HOME page last shown; on HOME the first page of the next group, round: **LIFE → MACROS → LIVE MIX → TRACKS → TIMELINE → ARRANGE → PARTS → GEN → LIFE** (V10.7.24; V10.7.32 the song's pages, from SAVE; V10.7.34 LIFE first, TRACKS; V10.7.36 LIVE MIX after MACROS; GEN: the generator, GEN until V10.6m). At power-on HOME opens on MACROS. | About 0.7 s: opens the **MENU**. |
+| **HOME** | HOME (0.9.2, as every section's button): from another section the HOME page last shown; on HOME the first page of the next group, round: **LIFE → MACROS → LIVE MIX → TRACKS → TIMELINE → ARRANGE → PARTS → LIFE** (V10.7.24; V10.7.32 the song's pages, from SAVE; V10.7.34 LIFE first, TRACKS; V10.7.36 LIVE MIX after MACROS; v1.4.2: GEN's pages gone, ALIEN WRITE a card). At power-on HOME opens on MACROS. | About 0.7 s: opens the **MENU**. |
 | **ENV** | The ENV section: from elsewhere the page last shown (at power-on ENV); inside, back to ENV (one group: ENV · ENV DEST · ENV 2; V10.7.32: STAGE and TRACKS gone). | (no layer) |
 | **LFO** | The LFO section: from elsewhere the page last shown (at power-on LFO); inside **MOD → LFO → STEP MOD**, round. | **MACRO** layer: KNOB 1–4 are M1–M4. |
 | **FX** | The FX section: from elsewhere the page last shown; inside, the next module: **TRACK → BUSES → DELAY → REVERB → CHORUS → SLICER → MASTER** (MASTER · TAPE · EQ), round (V10.7.32: PUNCH IN on the FX held). | **Punch-in FX** layer; the punch-in lane at the foot; FX + PRESETS its knobs. |
-| **SCL** | The SCL section (0.9.2: its own, ARP apart): **KEY → CHORD → SCENE** (V10.24). | **SCL** layer: keys set the root. |
+| **SCL** | The SCL section (0.9.2: its own, ARP apart): **KEY → CHORD → HARMONY** (v1.5.0: SCENE removed). | **SCL** layer: keys set the root. |
 | **EDIT** | The EDIT section: from elsewhere the page last shown (one memory for the synths, one each for FM6 and DRUM); inside the next group: **SOUND → TONE → AUTO KNOBS** (FM6: SOUND → TONE → OPERATOR; DRUM: KIT → SOUND → LEVELS → TONE). Always EDIT (0.9.2: clearing a step is SEQ + G5, renaming SAVE + C5). A step held + EDIT still clears that step's locks. | **EDIT** layer: INIT, RECALL, DRUM-X sound mutes, SELECT the sound dice. Held + KNOB 1–4: **MOMENTARY** (the page under, put back when let go). |
 | **GLO** | The GLO section: from elsewhere the page last shown; inside **MIX → COMP → SETUP**, round (at power-on MIXER; V10.37 COMP after MIX; codex/coherence: SETUP holds GLOBAL, SYSTEM and PORTS; V10.7.30 LIVE out, V10.7.32 KEY SPLIT out). | **GLO** layer: mutes, solos, levels, tap tempo, UNDO. |
 | **SAVE** | The SAVE section: from elsewhere the page last shown, and USER or PART SLOTS come with their **SAVE already picked** (SAVE, OCT+, OCT+ as before); inside **TOOLS → PROJECTS → USER → PRESETS → PART SLOTS**, round (V10.7.32: save and load only, the song's pages on HOME; at power-on PROJECTS, TOOLS with CLEAR PROJECT one SELECT left of it). | **SAVE** layer: play/store parts live; C5 NAME. |
-| **ARP** | The ARP section (ARP · ARP 2, one group): from elsewhere the page last shown; inside, back to ARP. A chord held + ARP during step recording still arpeggiates it. | (no layer) |
-| **SEQ** | The SEQ section: from elsewhere the page last shown (at power-on STEP, the piano roll); inside the next group (V10.6): **STEP → PATTERN → EUCLID → PLAYHEADS → STRETCH → STEP COND → LOCKS → TRACK GEN**, round. | **SEQ TOOLS** layer (on every SEQ page); G5 CLR STEP. |
+| **ARP** | The ARP section (BYTE v1.5.0: ARP · MOD, a tab each): from elsewhere the page last shown; inside, the other page; **tapped twice**, HOLD on / off. A chord held + ARP during step recording still arpeggiates it. | (no layer) |
+| **SEQ** | The SEQ section: from elsewhere the page last shown (at power-on STEP, the piano roll); inside the next group (V10.6): **STEP → PATTERN → EUCLID → PLAYHEADS → STRETCH → STEP COND → LOCKS → TRACK GEN**, round. | **SEQ EDIT** layer (on every SEQ page): the selection, an ACTION on it; G5 CLR STEP. |
 | **PLAY** | Start / stop. Held (~0.7 s): **PANIC**. | — |
 | **REC** | Arms / disarms recording on the selected track. | **REC** layer: CLEAR, CLICK. (V10.7) Held past HOLD and let go with nothing else touched: **UNDO** (again: redo). |
 | **OCT− / OCT+** | Keyboard octave (−3 to +3; both together: back to 0; on a DRUM track the kit stays on its keys: ratchets above, SHORT / GHOST / FLAM below, see [5](#5-drum-x)). On action pages and in dialogs: **OCT−** = back / NO, **OCT+** = do it / YES. | — |
@@ -286,7 +286,7 @@ layer's shortcuts; on the DRUM grid they are steps and lanes; on the NAME screen
 | **SEQ** held + **REC** | **CLEAR ALL SEQUENCES?** — all six tracks' steps and automation, and the punch-in lane. |
 | **REC** held + **FX / EDIT / ENV / LFO / SCL / ARP / GLO** | Clears that part's automation on the selected track (GLO: the level and pan automation of all tracks; FX: also the punch-in lane). No dialog. |
 | **SAVE** held + **OCT+** / **OCT−** | Store the music into the section playing / recall that section as stored. |
-| **HOME** held + **SELECT** | **GEN**, the song generator (HOME's last pages; see [8](#8-dice-and-undo)). |
+| **HOME** held + **SELECT** | **ALIEN WRITE**: what an ALIEN part plays, written into the tracks (see [8](#8-dice-and-undo)). |
 | **EDIT / SEQ / LFO / FX** held + **SELECT** | The dice: the sound / the sequence / the LFO / the effects (see [8](#8-dice-and-undo)). |
 | **ENV / SCL / ARP / SAVE** held + **SELECT** | Into that section and along its chain, as SELECT inside it. (0.9.2: a button held + **PRESETS** no longer walks pages.) |
 | **EDIT** held + **PRESETS** | (V10.7) The first sound of the next / previous **engine** (its name on screen), instead of every preset one by one. Not while a momentary tweak (EDIT held + a knob turned) is in progress. |
@@ -446,7 +446,7 @@ knobs, their pictures and every function are the same, only the way between them
    bar after bar; the new **SEQ › BAR** page: KNOB 1 the bar.
 5. **Hold = the layer.** Holding a button opens its layer of shortcuts, as before (past the HOLD time, MENU > HOLD,
    0.4 s by default: the keys and knobs change function while you hold it, a map shows what each key does; a key or a
-   knob opens it at once; let go and you are back). Held + SELECT: **HOME** GEN, **EDIT / SEQ / LFO / FX** their dice,
+   knob opens it at once; let go and you are back). Held + SELECT: **HOME** ALIEN WRITE, **EDIT / SEQ / LFO / FX** their dice,
    **GLO** the tempo, **ENV / SCL / ARP / SAVE** walk their chain. (Held + PRESETS no longer walks pages: rule 3; V10.7:
    EDIT held + PRESETS jumps engine to engine.)
 6. **The screen says where you are.** On top, the tabs are the section's **groups**, the one you are on lit and a dot
@@ -457,8 +457,8 @@ knobs, their pictures and every function are the same, only the way between them
   SEQ opens on STEP, ENV on ENV, LFO on LFO, the others on their first page.
 - **SCL and ARP are two sections** (until 0.9.1 one lens): SCL is KEY · CHORD, ARP is ARP · ARP 2 (one group: an ARP
   tap inside goes back to ARP).
-- **GEN is three HOME pages** (GEN 1–3, HOME's last group), no longer a screen of its own: the section buttons work
-  there, OCT+ makes the piece, OCT− goes back to MACROS. HOME + SELECT still opens it from anywhere.
+- **GEN's pages are gone** (v1.4.2): ALIEN is the only song generator; HOME + SELECT (or SHIFT + KEEP on an ALIEN part)
+  opens the ALIEN WRITE card.
 - **SAVE from outside** comes back to the SAVE page you left; **USER** and **PART SLOTS** come with their SAVE already
   picked, so SAVE, OCT+, OCT+ still stores the sound (or the part).
 - **EDIT is always EDIT**: clearing a step went to the SEQ layer (**SEQ + G5**, CLR STEP; on LOCKS it deletes the
@@ -475,7 +475,7 @@ it was in 0.9.1, with its knobs and its picture (the ones 0.8.5's lenses drew).
 
 | Section | Groups (the button) · pages (SELECT) | Pages |
 | --- | --- | --- |
-| **HOME** | (V10.7.24; V10.7.32 the song's pages; V10.7.34 LIFE, TRACKS; V10.7.36 LIVE MIX second) **LIFE**: LIFE — **MACROS**: MACROS — **LIVE MIX**: LIVE MIX — **TRACKS**: TRACKS — **TIMELINE**: TIMELINE — **ARRANGE**: ARRANGE — **PARTS**: PARTS — **GEN**: GEN 1 · GEN 2 · GEN 3 | 10 |
+| **HOME** | (V10.7.24; V10.7.32 the song's pages; V10.7.34 LIFE, TRACKS; V10.7.36 LIVE MIX second) **LIFE**: LIFE — **MACROS**: MACROS — **LIVE MIX**: LIVE MIX — **TRACKS**: TRACKS — **TIMELINE**: TIMELINE — **ARRANGE**: ARRANGE — **PARTS**: PARTS | 7 |
 | **EDIT** (a synth) | (V10.7.35) **SOUND**: EDIT 1 · EDIT 2 · MORPH · RETRIG · ROTOR · WORDS · SWARM · SWARM 2 (those the engine and the track have) — **TONE**: FILTER · FILTER 2 · TONE (KEY TRK · CRUSH · LIFE) — **VOICES**: VOICES · VOICES 2 (EXT: VOICES 3) — **AUTO KNOBS**: AUTO KNOBS | up to 11 |
 | **EDIT** (FM6) | (V10.7.35) **SOUND**: EDIT 1 (ALGO) · EDIT 2 (PATCH) — **OPERATOR**: OPERATOR · OP ENV · OPERATOR 2 — **TONE**: FILTER · FILTER 2 · TONE — **VOICES**: VOICES · VOICES 2 | 10 |
 | **EDIT** (DRUM) | **KIT**: KIT · KIT 2 · KIT 3 · KIT 4 — **SOUND**: SOUND · SOUND 2 · SOUND 3 · SOUND 4 — **LEVELS**: LEVELS · LEVELS 2 — **TONE**: KIT LFO · FILTER · STEREO · VOICES · VOICES 3 | 14 |
@@ -484,7 +484,7 @@ it was in 0.9.1, with its knobs and its picture (the ones 0.8.5's lenses drew).
 | **GLO** | **MIX**: MIXER · SENDS — **COMP**: COMP · COMP 2 — **SETUP**: GLOBAL · SYSTEM · PORTS (V10.7.32: KEY SPLIT gone) | 7 |
 | **ENV** | **ENV**: ENV · ENV DEST · ENV 2 (V10.7.32: STAGE and TRACKS gone) | 3 |
 | **LFO** | **MOD**: MOD — **LFO**: LFO · LFO DEST — **STEP MOD**: STEP MOD · STEP MOD 2 | 5 |
-| **SCL** | **KEY**: SCL — **CHORD**: CHORD — **SCENE**: SCENE (V10.24) | 3 |
+| **SCL** | **KEY**: SCL — **CHORD**: CHORD — **PROG**: HARMONY | 3 |
 | **ARP** | **ARP**: ARP · ARP 2 | 2 |
 | **SAVE** | (V10.7.32: save and load) **TOOLS**: TOOLS (CLEAR PROJECT first) — **PROJECTS**: PROJECTS — **USER**: USER — **PRESETS**: PRESETS — **PART SLOTS**: PART SLOTS | 5 |
 
@@ -563,8 +563,17 @@ the bars with KNOB 1 the bar and KNOB 2 LEN.
   curve; the others keep their pictures. **AUTO KNOBS** (new): one E parameter large as a gauge — KNOB 1 picks it (E1–E8),
   KNOB 2 sets it, KNOB 3 the **source** of the MOD slot aimed at it (turned up from OFF a free slot takes it, its DEST
   that parameter; back to OFF frees it), KNOB 4 that slot's **AMT**; E1–E8 as tabs under it.
-- **GEN 1–3** are the generator (as HOME held + SELECT, from any page): **SELECT** turns its page (left of GEN 1:
-  LIVE MIX), **KNOB 1** the GENRE (V10.7.22; PRESETS the sound, as everywhere), **OCT+** makes the piece, **OCT−** back to MACROS, a **HOME** tap on to MACROS.
+- **ALIEN WRITE** (v1.4.2, HOME held + SELECT or SHIFT + KEEP on an ALIEN part) is a card, not a page: KNOB 1 SCOPE,
+  KNOB 2 ROLES, KNOB 3 INTO, KNOB 4 SOUND (v1.4.3), **OCT+** writes, **OCT−** cancels.
+- **IDEAS** (v1.4.8, HOME's mini generator): on HOME, **OCT+ held** half a second throws a new idea on every track that
+  is not muted; **OCT− held** goes back to the one before, exactly (the last eight; before the first, the music you had:
+  UNDO's point, GLO + G4 brings it back too). Tapped, OCT+ / OCT− still move the octave (when let go). T1 the bass, T2
+  the drums (a DRUM-W factory kit, each lane a SEQ › EUCLID rhythm with ACCENT / GHOST / RATCHET / VARY), T3–T5 the
+  chords, the melody and the arp (EUCLID's ROLE, one key, SCL › HARMONY's progression moving them together), T6 the
+  percussion; each track a sound of WAVE, MATH or HIVE fitting its role, GEN's mix and OTT, the tempo in the genre's
+  range. A card names it: **IDEA 03**, **124 BPM  D DORIAN**. A muted track is kept as it is (its part, sound, OTT,
+  the kit); a muted melodic part with a SCALE gives the idea its key. One seed, one idea, byte for byte; playing, the
+  transport stops and plays the idea from its top.
 
 ### Every page and its four knobs
 
@@ -619,7 +628,6 @@ since 0.6.51: every project opens as it was.
 | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
 | SCL | ROOT | SCALE | KEY SNAP | TRANSP (0.7.6; was TRANS, and SCL 2 held TRANSP alone) |
-| SCENE (V10.24) | SCENE (OFF / ON) | TRACK (T1–T6) | ROLE (KEEP CHORD ARP BASS LEAD DRUM) | CHORD (that track's chord) |
 
 **EDIT** (per track; which pages appear depends on the engine)
 
@@ -683,8 +691,29 @@ since 0.6.51: every project opens as it was.
 
 | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
-| ARP | MODE | RATE | OCT | GATE |
-| ARP 2 | ARP SWG | PROB | HOLD | ORDER |
+| ARP | MODE | HITS (0 = every step) | STEPS (1–32) | OCT (1–4 × UP / DN / CTR) |
+| MOD | RATE | GATE | DEST | AMT (−100…100 %) |
+| *OCT+ held* (either page) | ROT | SRC | E2 | SWG |
+
+(BYTE v1.5.0) The ARP is a **harmonic euclidean arpeggiator** with a **timbre arpeggiator (MOD)**: HITS hits spread
+evenly over STEPS steps of RATE (ROT turns the pattern); rests take no note (each hit plays the next of the order); half
+the hits are accents. New orders **HARM** (each pass a chord tone higher), **INV** (inversions up and back) and
+**STACK** (two tones a hit), then JIANT FM's eight (the same core in both firmwares), one line each:
+- **SPIRAL** from the middle note outward, up and down in turn (C Eb G Bb: Eb G C Bb);
+- **SKIP** the list by a stride prime to its length, every note once a cycle (8 notes: 1 4 7 2 5 8 3 6);
+- **MIRROR** up to the first note an octave over the top, then down, no end twice (C Eb G Bb C' Bb G Eb);
+- **BOUNCE** up and down the list, turning at its ends and on every accent (HITS 0: UPDN);
+- **STAIR** UP, each cycle starting a note later (C Eb G Bb, Eb G Bb C, ...);
+- **CHAOS** a logistic map (r 3.9, nudged by the random register) over the list: no short loop, the same from a seed;
+- **TRIAD** each note's broken triad in the list (C G C', Eb Bb Eb', ...);
+- **SHUFFL** every note once a cycle, in a new order each cycle.
+
+ORD always plays as played. MOD: each hit's value of **SRC** (STEP, NOTE, OCT, ACC, E2, RND)
+times **AMT**, held to the next hit, on **DEST** (TIMB DEC PAN CUT and their mixes T+D T+P D+P T+D+P through the LIFE
+hook, or VEL GATE RATCH OCT on the note). **Tap ARP twice** for HOLD (its LED lit); PROB and ORDER stay stored and
+active. HITS 0 and AMT 0: the ARP of before, bit for bit. Saved with the project ('A' 'P', the last block: older
+firmware loads the project and ignores it); older projects load the defaults. The Spanish BYTE manual
+(MANUAL-BYTE.es.md) has the whole chapter.
 
 **SEQ** (per track)
 
@@ -790,13 +819,33 @@ The knobs are **MOMENTARY** (below).
    actions) say **NOT MOMENTARY HERE**. SELECT with EDIT held is always the sound dice, never MOMENTARY (a dice rolled
    during MOMENTARY stays, and that track's values are not put back).
 
-**SEQ TOOLS** (on every SEQ page) — F3 CLEAR, G3 REVERSE, A3 / B3 SHIFT left / right,
-F4 CLR AUTO (the track's automation and locks; the steps stay). On a DRUM track the
-lane tools: G4 CLR, A4 REV, B4 FILL on the lane picked with black keys 1–8. (V10.6: C4 RANDOM, D4 COOK, E4 BEAT and
-C5, the lane's RANDOM, are gone; SEQ › EUCLID writes patterns, SEQ + SELECT still dices.) **G5 CLR STEP** (0.9.2; was
-the EDIT tap): clears the cursor step and its locks, the cursor on to the next (on NOTE with a note in focus: that note
-alone; on LOCKS, **DELETE**: deletes the row's record). **REC** (while SEQ is held): CLEAR
-ALL. Knobs: LEN, DIV, SWING, GATE. These tools have no undo.
+**SEQ EDIT** (on every SEQ page; JIANT FM V10.8.52 .. V10.8.92) — the screen shows the roll (a kit: its lanes) with the
+steps selected marked on top. **The selection** is the track's own and stays until you change it: hold two or more step
+keys on the roll (STEP), the banner says **SEL 5-8**; one key alone drops it. With SEQ held: **KNOB 1 START**, **KNOB 2
+END**; **A3** turns them into **MOVE** and **WIDTH**; **G3** (or **OCT−**) **ALL STEPS**; **B3 … E4** select bar 1 … 4.
+With nothing selected every action works on steps 1..LEN.
+
+**KNOB 3** picks the **ACTION**, **KNOB 4** its amount, **OCT+** (or **D5**) does it: ROTATE, SHIFT (the steps slid
+along, the ones there round them; the selection moves with them), REVERSE, COPY, PASTE (over the steps from the first
+selected; none selected: the whole sequence and its LEN), CLEAR, CLR AUTO (the automation and locks of those steps; none
+selected: the track's), CLR STEP (the cursor step), VEL RND, TRANSP, OCTAVE, INVERT (the notes' actions refuse a kit:
+NOTES ONLY). The banner says what was done: **TRANSP +3 5-8**.
+
+**The moves** (ROTATE, SHIFT, TRANSP, OCTAVE) are done by KNOB 4 itself, a detent at a time, no OCT+ needed: the card
+shows the turn's total, and 1.5 s after the knob rests (or when SEQ is held again) it goes back to 0; the notes stay
+where you left them. One turn is one UNDO point (GLO + G4 takes the whole turn back).
+
+The keys: **F3** CLEAR, **F4** CLR AUTO, **E5** COPY, **F5** PASTE, **G5** CLR STEP (on NOTE with a note in focus: that
+note alone; on LOCKS, the row's record), and on a DRUM track the lane tools **G4** CLR, **A4** REV, **B4** FILL on the
+lane picked with black keys 1–8. **REC** (while SEQ is held): CLEAR ALL. **PLAY** (playing): RESYNC. **SELECT**: the
+sequence dice. Every action is one UNDO point (GLO + G4); none works while a song plays. LEN, DIV, SWING and GATE are on
+SEQ › PATTERN. Step keys held + **EDIT** clear those steps' locks (BYTE; JIANT FM clears the steps).
+
+(v1.4.2) The rest of JIANT FM's SEQ EDIT: STRETCH (x1–x4, a move: KNOB 4 does it at once), SQUEEZE, REPEAT (FILL past
+x8) on the selection, NUDGE (C#5 / D#5, a move) and HUMANIZE, DUP (C5: the selection again right after it, LEN grown),
+PASTE INSERT (KNOB 4: OVER / INSERT), NOTE RND, THIN, STUTTER, ARP (a chord's notes over its TIEs: UP, DOWN, UP+DN,
+RANDOM), MUTATE, GEN (TRACK GEN inside the selection, KNOB 4 the genre) and RANDOM (a grid of 1/4 .. 1/32). **F#5**
+undoes the last edit by name (**UNDO STRETCH x2 5-8**) and brings the selection back with it; again: REDO.
 
 **REC** — F3 **CLEAR** the selected track's steps and automation (no dialog; UNDO can bring it back), G3 **CLICK**
 (OFF / REC / ON). KNOB 1: CLICK. (V10.7) REC held past HOLD and let go with **nothing else touched** is **UNDO** (held
@@ -1969,12 +2018,12 @@ note glides from the held one instead of replacing it, and a held note's key tap
 
 | To clear | Do |
 | --- | --- |
-| The selected track's steps and automation | **REC held + F3**, or SAVE > TOOLS > CLEAR SEQ, or SEQ TOOLS F3 |
+| The selected track's steps and automation | **REC held + F3**, or SAVE > TOOLS > CLEAR SEQ, or SEQ EDIT F3 (the steps selected, or all) |
 | All six tracks' steps, automation and the punch-in lane | **SEQ held + REC**, then OCT+ |
 | **Everything** (CLEAR PROJECT, V10.7.22; was NEW PROJECT): the music as at power-on: every track its power-on sound (V10.7.11: T1 DRUM-X ACOUSTIC, T2 ANALOG PLUCK, T3 PHASE INIT SAW, T4 FM6 FM BASS, T5 VOICE CHANT, T6 ANIMAL WHISTLE, dry), no steps, lengths or automation, the mix, effects, master EQ / TAPE, tempo and SLICER at their defaults, the song's rows and parts A–D empty, no name, macros at 0, no lyrics, the factory DRUM-X kit, GEN on EXPLORE. Stopped only (**STOP TO CLEAR**). The **saved** project is not touched: the cleared music is a draft (as GEN's) until you SAVE it in PROJECTS; PROJECTS > LOAD brings the saved one back. User presets, MENU, CLOCK, TUNE and MIDI stay | **SAVE > TOOLS** (SAVE's first page; KNOB 1 picks **CLEAR PROJECT**, the first action) (codex/coherence: MENU's INIT SYSTEM, the same dialog, gone): **CLEAR PROJECT?** OCT+ yes, OCT− no (UNDO brings the music back, not the rows or A–D) |
 | Only one part's automation on the selected track | **REC held + FX / EDIT / ENV / LFO / SCL / ARP / GLO** |
 | *(not a clear)* A heavy test song, to measure the CPU on the device and listen for clicks (every live track chords of four with two step components a step and long glides, the kit on every lane, every FX on, 160 BPM) | **SAVE > TOOLS > 6 CPU TEST**, OCT+, then PLAY (UNDO brings your music back) |
-| The track's automation, keeping the steps | SEQ TOOLS **F4 CLR AUTO**, or SEQ > LOCKS, its top row, OCT+ (CLEAR ALL) |
+| The track's automation, keeping the steps | SEQ EDIT **F4 CLR AUTO** (none selected), or SEQ > LOCKS, its top row, OCT+ (CLEAR ALL) |
 
 A track clear says **T3 CLEARED** with **SEQ+REC: TRANSPOSEACKS** under it as a reminder of the all-tracks combo.
 
@@ -2171,314 +2220,62 @@ Hold **SAVE**:
 
 ## 8. Dice and UNDO
 
-### GEN — the song generator (HOME + SELECT)
+### ALIEN WRITE — the radio into the tracks (SHIFT + KEEP, HOME + SELECT)
 
-Hold **HOME** and turn **SELECT**, from any page, or on HOME walk the chain with **SELECT** (MACROS · TRACKS · … · LIVE MIX ·
-**GEN 1 · GEN 2 · GEN 3**) or tap HOME to its next group (MACROS → TRACKS → … → LIVE MIX → GEN). (0.9.2) The **GENERATOR** is
-HOME's last group, three ordinary pages, no longer a screen of its own: **SELECT** turns the page, **KNOB 1–4** set the
-four values shown (V10.7.22: **PRESETS** loads sounds here too, as on every page but SEQ's), **OCT+** makes the piece and **OCT−** goes back to
-MACROS (the piece stays; **UNDO**, GLO + G4, brings back what was there before); every section button works from there. The panel shows the five parts as rows (the ones the page's knobs weigh lit) with a preview of
-their density and heat, the FORM's sections as coloured chips, the last piece and **OCT+ MAKE**. **PLAY** runs and stops
-the transport without leaving the screen (0.6.97).
+(v1.4.2) ALIEN is the only song generator: GEN's screen, its pieces, FORM, MY LOOP and RESOUND are retired (GEN's parts
+stay for SEQ + SELECT and TRACK GEN). On an ALIEN part hold **SHIFT** and press **KEEP** (or HOME + SELECT
+with the ALIEN part selected; with none, the card offers **ADD ALIEN RADIO ON T<k>?**, OCT+ makes the selected track
+one). The card:
 
-**GEN can't generate while a song plays** (SONG mode, SAVE + D5, ARRANGE / TIMELINE PLAY, or a quick chain): OCT+
-says **SONG PLAYS: STOP IT TO EDIT**. Stop the song, or turn SONG mode off with **SAVE + D5** so PLAY plays the loop.
+- **WRITE <STYLE> TO TRACKS?** (RADIO ON: the station playing) or **WRITE CAPTURE W<n>?** (RADIO OFF: the capture played
+  last; none: **NO CAPTURE TO WRITE**); under it which role goes to which track (**T2 DRM T3 BAS T4 CHO T5 LEAD**).
+  (v1.4.3) A role the station never plays gets no track (the next role takes it), and a third line says why a role you
+  asked for is not written: **NO LEAD/ARP ON THIS STATION**, or **NO TRACK FOR LEAD/ARP (TRACKS 6)** (with MENU >
+  TRACKS 4, the default, only three tracks are free beside the ALIEN part: TRACKS 6 gives the lead and the arp theirs).
+- **KNOB 1 SCOPE**: **SONG** (sections A–D and a row each section, a draft: the saved project untouched until you save)
+  or **LOOP** (the section playing, into the tracks; no rows).
+- **KNOB 2 ROLES**: 3 (drums, bass, chords), 4 (+ the lead and what is sung), 5 (+ the arp).
+- **KNOB 3 INTO**: **FREE** (empty tracks only) or **ALL**. The drums take a DRUM-W track when there is one.
+- **KNOB 4 SOUND** (v1.4.3): **ALIEN** (the default) gives each role the style's own sound, the ones its references play
+  (DRUM-W BREAKS or 909 CLUB; WAVE SUB BASS, 808 BOOM, REESE, ACID BASS, the XOR3 and OCT3 WARPs, MORPH, GLASS and SWEEP
+  PAD, FORMANT; HIVE CHELO, TANPURA, ABISMO); a role the style has none for plays **WAVE on the station's own timbre**
+  (A and B the station's formula for that role, POS its place, no SUB), so what you heard on the radio goes on in the
+  tracks. **GEN**: GEN's sounds for the style's nearest genre (as v1.4.2 wrote them).
+- **OCT+** writes, **OCT−** cancels; **GLO + G4** undoes.
 
-**A part set OFF stays off** (V10.8). The piece always has two melodic parts at least, but only parts left on
-**AUTO** are filled in for that (BASS first, then CHORDS); before V10.8 BASS and CHORDS came back on even when set
-OFF. **The GENRE is kept** between visits (V10.8; it used to go back to EXPLORE every time GEN opened); power-on and
-CLEAR PROJECT start on EXPLORE.
+It transcribes, it does not compose again: the radio's notes come step by step from the station's 128 bytes and the
+song's place, with no randomness, so ALIEN WRITE runs the whole song on a receiver of its own and writes what the radio
+plays (the drums lane by lane, the bass with its ties and slides, the chords as voiced, the melody and the sung
+syllables as notes, the arp). Each section keeps the first four bars of its first appearance: A the first kind of
+section (the verse), B the next; the intro and the outro take the first's. Each row mutes the tracks whose role the
+radio had out in that section (the intro and the outro in two rows); a section that comes back brings ARRANGE's VAR 1 / 2
+on the drums and the lead. The sounds are SOUND's (above), the mix and OTT GEN's for the style's nearest genre; the tempo, swing and key
+the station's (with a SCALE on the part, the part's). The ALIEN part's **RADIO** goes **OFF** after: the song's sampler.
 
-| Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
-|---|---|---|---|---|
-| 1/3 | **GENRE**: **EXPLORE** (power-on and CLEAR PROJECT start on it; V10.8: GEN keeps the one you picked between visits; no genre, every rule broken, below), RANDOM (half its throws are mutants of two genres, named A+B) or one of the genres (below), in that order | **SEED** 0000–9999 | **ENERGY** 0–100 % | **FORM**: LOOP, PARTS, SONG, MY LOOP |
-| 2/3 | **DRUMS** | **BASS** | **CHORDS** | **ARP** — each OFF, 10–100 %, or **AUTO** (the genre's); OFF stays off (V10.8) |
-| 3/3 | **LEAD** (as above) | **COMPLEX** 0–100 % | **SWING** AUTO or 0–100 % | **HUMAN** 0–100 % |
+(v1.4.9) **The radio at once**: a station you tune to starts on its next downbeat with its kick, its chord struck and
+its pads in (no silent lead-in, no wait after the choke); the static from the dial's first block; captures from their
+bar's downbeat. Stations are of **version 6** (pads with movement); a capture of before plays as it did. The radio's
+per-block work is in RAM, so a busy station costs less CPU.
 
-The piece is **deterministic**: the same settings make the same piece every time, so a seed you like can be dialled
-back. **OCT+ with the settings unchanged throws a new seed** (another piece); turn a knob and press OCT+ and you get
-the **same piece with that one thing changed** — every part draws its random numbers from its own stream, so BASS
-turned leaves the drums and the lead as they were. The screen shows **LAST: HOUSE 0421** (the genre and the seed).
+(v1.4.3) The stations are of **version 5**: their songs do more, the radio plays it and ALIEN WRITE writes it. A capture
+taken before (version 4 or older) plays exactly as it did, sample for sample.
 
-**A genre's throws differ** (V10.6z10). Each throw of a genre takes its own **bass** (one of the genre's three
-archetypes, a few of its steps moved), its own **groove** (the genre's extra kicks in a place or two of its idiom, the
-hats and the percussion from the genre's pools where they are not its identity: cumbia's guiro, the dembow's 3 + 3 + 2,
-jazz's ride stay; now and then a euclid on a percussion lane; IDM's breaks one of four), its own **progression** (the
-genre's own a third of the time, else one its harmony's grammar writes), its own **sounds** (another of the engine's
-presets of the same type a third of the time) and a **tempo** around ENERGY's place in the genre's range. In PARTS and
-SONG the **sections develop**: their bass, chords and arp a variation of A's, the lead's motif developed another way,
-a one-chord piece's sections denser or thinner, higher or lower. And **OCT+ never throws the core** (progression, bass,
-map, groove) **of one of the genre's last eight throws**: it tries other seeds first. A seed is still its song.
-
-The genres, as KNOB 1 turns them after EXPLORE and RANDOM (V10.6n: the owner's list, in its order):
-MINIMAL TECHNO, HARD TECHNO, HARD BASS, HOUSE, DEEP HOUSE, TECH HOUSE, TRIBAL, CUMBIA, REGGAETON, DEMBOW, ELECTRO,
-BREAKBEAT, DRUM & BASS, IDM GLITCH, IDM AMBIENT, IDM WEIRD, KRAUT, EBM, NEO CLASSIC, FUGA, ELECTRO METAL, TECHNO ROCK,
-DREAM POP, PHONK, BAILE FUNK, JAZZ, HIP HOP (V10.6w: HIP HOP's throws each one of trap, drill, pluggnb, boom bap
-or lofi; TECHNO ROCK's techno rock, rock or synth 80s; JAZZ in swung eighths, its BPM the half of the felt tempo). Each one knows its tempo
-range, its scales and chord progressions, its drum map and kit, its bass archetypes and register, how its chords, arp
-and lead speak, which sound recipe each role takes, how human it plays and its space (reverb type, delay type and
-time, how wet).
-
-(V10.7.8, the owner's ask) **CUMBIA**'s güiro is a güiro: DRUM-X's filter GR on the closed hat (LATIN PERC's, with its
-llamador, maracas, conga and clave), a long stroke on each beat's "e" and a short one on its "and", another short one
-on 2's and 4's "a" leading into the next beat (digital keeps its on the beat), the accents the long strokes; villera
-is now **RKT** (the owner's reference, MC Caco's, ~92 BPM): a short kick and the clap on every quarter, the güiro's
-stroke on the beat and a "chk" on its "a" pulled ~28 ms early (MICRO: the triplet's pull), the conga on the "and"s, the
-bass and the keys low under the drums. **REGGAETON** is harder and has more room: the kit and the 808 driven (romántico's clean), the 808 shorter,
-the plucked arp a minor riff up front, the pad and the hook under it, LATIN PERC's conga and clave. **BAILE FUNK** is
-ultra-minimal: the tamborzão's "tum tcha" on 3, 6 and 12 two tom shots (low on the tom, high on the clap's lane), the
-cowbell's answer, no snare, clap, hats or chords, the 808 short, punchy and gliding up at the bar's end, the chant's
-chops sparse.
-
-**A clean base** (0.9.9-gen1): every piece starts from **CLEAR PROJECT's state** — every track's parameters, sound,
-steps, step components, p-locks and automation, MUTATE, the song's globals (but the clock, tune, MIDI and routing),
-the punch-in and global component lanes, DRUM-X's kit (GLUE, octaves, sends, layers), FUGUE's playheads, PLAY's SONG
-mode — so nothing of the piece before, or of your edits, carries into it: **the same settings and seed make the same
-project whatever was there**. Kept: the tempo under **BPM LOCK**, the project's name and your own sections (PARTS never
-writes over them); **UNDO** brings the old music back.
-
-**Sound archetypes and pattern grammar** (0.9.9-gen1). Each role of a genre plays a **sound archetype** set in the
-engine's real parameters: the engine and its factory preset (a bass always the archetype's engine), the oscillator
-wave, the filter type, cutoff, resonance and envelope amount, the amp envelope, glide, drive and chorus, an LFO on the
-filter, each with a small random range so two seeds differ but stay the sound. Some of them:
-
-| Archetype | Genres | The sound |
-|---|---|---|
-| **ACID** (the 303) | ACID HOUSE, BREAKS | (0.9.9-gen2, after X0X's Open303) ANALOG saw (or square), one oscillator, no noise; LP low (~400 Hz at rest), RES 104–120 (high, never ringing on its own), the envelope high on it (~2 kHz at the peak) with a short decay (400–900 ms) over a sustain (the note's body: ANALOG's one envelope is the level's too); an **ACCENT** opens the filter ~2 octaves more and plays louder; LEGATO, so a **SLIDE** holds the gate and the next note glides (MODE TIME, ~55 ms whatever the interval) **without retriggering** the envelope; DIST after |
-| **TECH BASS** | TECHNO, TECH HOUSE, HARD TECHNO, HYPNOTIC | ANALOG saw or square, short, resonant LP, envelope, drive |
-| **EBM BASS** | EBM, DARKWAVE, MINIMAL SYNTH | ANALOG square through the **LP24** filter driven (MS20 before codex/filters2), short, envelope, drive |
-| **808** | TRAP | a sine's long boom, glide 30+, driven |
-| **WOBBLE** | DUBSTEP | fat saws, resonant LP moved by an LFO **on the beat** (1/8) |
-| **REESE** | DRUM & BASS, UK GARAGE | SAW3 detuned, a slow LFO on the filter, chorus |
-| **OCTAVE BASS** | ITALO, SYNTH POP, ELECTRO, DETROIT, TRANCE | ANALOG saw or square plucked by the filter envelope |
-| **UPRIGHT** | JAZZ, BOSSA, BOOM BAP | a triangle, short and plucked |
-| **SUB** | DEEP HOUSE, DUB, STEPPERS, DUB TECHNO, AMBIENT, SOUNDTRACK | a sine, LP low |
-| **SUPERSAW** | TRANCE (chords, lead) | ANALOG SAW3, chorused |
-| **FM BASS** | HOUSE, MICRO HOUSE, FUNK, MAN MACHINE, IDM, BROKEN | FM6 FM BASS / HARD BASS |
-
-Over the genre's drum map, bass archetypes, chord play, arp and lead, a **pattern grammar** a genre adds: on the bass,
-ACCENTs off the kick, SLIDEs into the next note (its glide), octave jumps on the offbeat sixteenths (each 0–3 by
-genre: FUNK and DISCO jump, TRAP and DUBSTEP slide, EBM and HARD TECHNO accent; the acid bass keeps the 303's own
-rules, after X0X's TB-3PO (0.9.9-gen2): one 16-step line, ~68 % of the steps a note (the bar's first always), the mode's
-degrees over the chord (the root most), an octave up a third of the time and down now and then, ACCENTs on ~30 % of the
-notes, SLIDEs on ~25 % (never into a rest), now and then a TIE, every other bar a few notes re-rolled); **DRUM-X GLUE** where the genre bus-compresses
-(the techno family, EBM, DnB, dubstep); now and then the closed hat **rolled on the beat's last sixteenth every other
-loop** (TRAP, DnB, UK GARAGE, BREAKS, ELECTRO, HARD TECHNO, IDM); **MUTATE** (WHAT PATTERN, LOOP 4, ORBIT) on the arp or
-the chords where the genre orbits (MICRO HOUSE, DUB TECHNO, HYPNOTIC, MINIMAL SYNTH, MAN MACHINE, MOTORIK, AMBIENT,
-SOUNDTRACK, IDM). A role's sound is always its archetype (no more neighbour recipes swapped in).
-
-**Leads and drums** (0.9.9-gen2). A lead's vibrato is a singer's, not a siren's: LFO PITCH 1 (~19 cents), 5.1–6.3 Hz,
-faded in over 160–450 ms so the attack is clean, the filter's LFO off under it; otherwise no pitch LFO, only a slow,
-subtle one on the filter. Pads never get more than a tiny, slow pitch drift (EXPLORE included). The drums leave room for
-the bass and the lead: every lane's DECAY shorter (the kick's tail, the clap, the hats, the toms most; the 808 and DUB
-kicks shorter too), the kits' pitch sweep, FM and drive offsets halved, the snare's FEEDBK 2–4, MORPH moving less, GLUE
-at most 8, the drum track's LEVEL 94 (was 106) and drier sends: over the 43 genres the drums went from 74 % of the mix's
-energy to 48 %.
-
-**EXPLORE** (0.8.6), the first choice and where the screen always opens (at power-on, after CLEAR PROJECT, every time
-you open GEN), follows **no genre** and breaks their rules on purpose, so every seed is a very different piece
-(**LAST: EXPLORE 0421**):
-- **Tempo** anywhere from 56 to 200 BPM; **any drum map** (the procedural IDM's too) and kit, its sounds pulled far
-  from the kit's; any three bass archetypes against any kick rule; any chord play, voicing, arp and lead; a role may
-  take another role's kind of sound (a plucked bass, a bell lead, an organ texture).
-- **The key**: a mode of seven from the SCALE page, the exotic ones likeliest (phrygian, lydian, harmonic and melodic
-  minor, **locrian**), the lead on a pentatonic, hexatonic or gapped set over it. **Harmony**: one to four chords on
-  any degrees in any order (non-functional moves), any quality, now and then a borrowed, secondary or flat-side chord
-  (the out-of-key notes), a family and colours thrown too; a PARTS song's last section may move anywhere (a semitone,
-  a tritone ..), not just a whole step up.
-- **Time**: a chord 8 to 48 steps, the loop 8 to 64 (odd metres: 3/4, 5/4, 7/8 ..); **each track its own LEN and
-  DIV** (1/8, 1/32, 8T, 16T: polyrhythm), a track's own swing, drum hits off the grid.
-- **Sound**: **any engine on any role**, ANIMAL and VOICE included (VOICE singing words in ES / EN / JA, a phrase or
-  scat), FM6, ANIMAL and VOICE on two tracks at most; DRUM-X's octaves per sound on the steps (x2 x4 x8, SHORT, GHOST,
-  FLAM); wide pans, glides, vibratos, detune, distortion types (V10.8: glide, vibrato and detune less often and
-  shallower: less pitch wobble).
-- **Motion**: step components scattered (RAND, OCT, BEND, ECHO, PULSE, WALK, CLIMB, ARP, TONAL, some every
-  other loop), **PLAYHEADS** on a track or two; the delay's grain pitch (V10.8: one piece in ten, an octave up or down) and spray,
-  ping-pong, any reverb.
-- What it keeps: it always plays (two melodic parts at least, the genres' levels, the shared voice budget, the delay
-  short of self-oscillation), the **SCALE page** and the **CHORD page** say the key and the chords it plays, and every
-  note is in that key but the coloured chords' own tones and the approaches. The same seed is the same piece; the
-  genres' pieces are untouched by it; a genre's piece after it starts from the clean base (DIV 1/16, no PLAYHEADS).
-
-What a piece is made of:
-
-- **Drums** from a **map of priorities** (after Mutable Instruments' Grids): every step of every lane has a level, a
-  hit where the level clears the density DRUMS sets, so ghosts go first as you turn it down and the kick's anchors
-  last. Then the snare's ghost notes on the best positions (the sixteenth before 2 and 4 first), the hats' accent cell
-  (house, funk, garage, machine), a small variation on the even bars (COMPLEX), the genre's **fill** on the phrase's
-  last bar (a snare roll, a tom run, the kick dropped, a hat roll, a linear funk fill, Blue Monday's sixteenth kicks,
-  a dub rim, a break before the one) and the snare laid back where the genre plays late (TIMING). ENERGY and the
-  amounts decide how much plays; the kick is never dropped from the one.
-- **The key** (0.8.3): a mode of seven notes for every genre (its list: major, minor, dorian, mixolydian, phrygian,
-  lydian, harmonic and melodic minor), **written to the SCALE page** (ROOT, SCALE, and KEY SNAP at SNAP unless you chose
-  another KEY SNAP setting) on every track, so the keys you play afterwards, the CHORD page, TRANSP and the RESO reverb are in the
-  piece's key. A genre that sings pentatonic or blues (deep house, funk, boom bap, D&B, afrobeat ..) gets the mode that
-  holds it (dorian or aeolian; major for the major pentatonic) and its **lead** keeps to the pentatonic notes: the
-  chords stay real chords and every note is still in the SCALE page's scale. The chord track's **CHORD page** is set
-  to the piece's chords (TRIAD, 7TH, ADD9, SUS2 or SUS4, as its progression is coloured), VOICING LEAD, a strum where
-  a guitar plays them; CHORD is off on the other tracks.
-- **Harmony** (0.8.3): each genre has a family (modal loops; seventh-chord loops; functional pop; colour washes; film;
-  jazz) and progressions written as degrees of the mode, each loop ending on the chord that leads back to its first
-  (IV–I, bVII–i, V–i, bII–i ..): i bVII, i iv7, i bII (phrygian), I V vi IV, vi IV I V, I vi IV V, i bVI bIII bVII,
-  the Andalusian i bVII bVI V, the Aeolian bVI bVII i, i7 bIIImaj7 bVII7 iv7, ii7 V7 Imaj7, Imaj7 vi7 ii7 V7, the
-  bossa's Imaj7 II7 ii7 V7, I bVII IV I .. A mode that would turn one of its chords diminished (dorian's vi, lydian's
-  #iv) never takes that progression: the genre's next one, else the mode's own loop. Then the cadences and colours the
-  genre allows: the minor key's **dominant raised before its tonic** (the leading tone: trance, italo, synth pop,
-  film, jazz), **jazz's turnaround** (ii–V in the last bar), a **secondary dominant** on the second half of the chord
-  before its target (V/vi, V/ii, V/IV: indie, disco, jazz, film; with COMPLEX), a major key's **IV going minor** before
-  I (mixture: synth pop, indie, shoegaze, film), the flat side borrowed in major (bVII, bVI: motorik, indie,
-  soundtrack). Harmonic rhythm by genre: a chord every bar, every two or four bars, or one chord for the whole loop.
-  Chords are triads, sevenths, ninths (never a b9), add9, sus2 / sus4 (a perfect fourth only), sixths, quartal stacks,
-  power chords, recoloured by the genre (plain, rich, suspended, quartal, power, parallel).
-- **Bass** from about fifty **archetypes written against the kick**: house offbeat and bounce, deep walking
-  sixteenths, techno rolling sixteenths and octave bounce, Detroit, EBM, italo, psy, UK garage, Jamerson, around the
-  kick, on the one, slap, Good Times, jazz walking and two-feel, boogie, country, ska, tumbao, bossa, rock eighths,
-  punk sixteenths, McCartney, Peter Hook, motorik, angular post punk, indie, one drop, steppers, rockers, dub,
-  boom bap, trap 808s, DnB, jungle, wobble, pedal, fifths, Suicide, Kraftwerk; and **acid** by the 303's rules
-  (accents on 3–5 steps, slides on 2–3, an octave jump after a slide, the accents varied over the bars). **The root at
-  every chord change** (a chord that comes in mid-bar gets its root there), the archetype's third, fifth and seventh
-  the chord's own (a borrowed or raised chord's too), approaches by a semitone into the next root on a weak beat (they
-  always resolve: a thinner bass never leaves one hanging), a pickup at the end of the fourth bar; the kick
-  **doubled**, **answered** (the bass stays off the kick's steps), **interlocked** (and a note right after it) or
-  sustained under it, as the genre does.
-- **Chords voiced** (0.8.3): of each chord's inversions and spreads, the one nearest the last chord, voice by voice
-  (common tones held, the least motion: about 4.6 semitones a change in all, against 5.5 before), in C3..G5, no second
-  below G3 and no close third at the very bottom; close in the hand for stabs and comping, **spread** (drop 2) for the
-  washes and film, **rootless** (3 5 7 9) where jazz and deep house have the bass on the root, moved in parallel for
-  techno and impressionism; played held, swelling, stabbed on the offbeats, pulsed, dubbed through the delay, skanked,
-  comped, pushed, as a drone, sparse, broken (UK garage) or trance-gated, each held to its own chord's end.
-- **Arp**: an order over the voiced chord — up, up and down, down, Alberti, Glass's groups, a Reich pulse, a
-  sequencer, a walk, cycles of 3 or 5 against the bar (polymetric), a trance gate, octaves — in sixteenths or
-  eighths, with holes (ARP), in D3..D5; each chord's figure from its first note; only the chord's tones.
-- **Lead** (0.8.3: composed, not walked): a one-bar **motif** — a rhythm cell (a long note and two short, a
-  tresillo, a pickup into three, a dotted push ..) and a contour of steps (a third now and then, a leap turned back by a
-  step, an arch, a fall, a rise or a wave) — developed over the four-bar **phrase** by a template: a **period**
-  (antecedent closing open on the 2nd or the 5th, consequent closing on the tonic), a **sentence** (the motif, its
-  sequence, a continuation climbing to the climax two thirds in, the cadence), **A A B A'**, **call and response** (the
-  answer the call's contour turned), the techno **hook** A A A A', or the dub's with a bar of space; one operator on a
-  varied bar (its last note left out, its end moved, a neighbour into its last note). The motif moves to each bar's
-  chord the voice-led way (its first note the chord tone a step from the last note; the same chord: the motif as it
-  was). The rules every lead keeps: **a chord tone on beats 1 and 3**, on 2 and 4 a chord tone or a passing note that
-  moves by steps, passing and neighbour notes between, **mostly steps** (60 % of its moves), never more than an octave,
-  a leap past a fourth followed by a step back, a range of about a tenth, the phrase **closing on a stable degree**
-  (the tonic, the third or the fifth on a chord tone) and held, no minor ninth or tritone over the chord's root, no
-  avoid note held (a fourth over a major third), a borrowed or raised chord's tones followed (the minor key's b7
-  becomes the leading tone over its V). Or: a hypnotic **ostinato** on an euclid (its cell's notes on the chord at the
-  beats), a machine's figure moved with the chord, **long notes** as a guide-tone line (each the chord tone a step or a
-  third on, a short figure stepping into it now and then), a **tintinnabuli** line (stepwise, a chord tone on each long
-  note, a passing note between). Never above A5 (B5 in a section lifted a step); high notes softer. Each lead, figure
-  and drum pattern is the genre's own for a seed (the same seed in two genres: two tunes).
-- **Sounds** by **recipe** a role: sub, acid, Reese, FM bass, rock bass, Hook's chorused bass, wow bass; pad,
-  strings, choir, organ (WHEEL), electric piano, stab, dub chord, pluck, bell, lead, vox lead, chip, keys, drone,
-  noise, texture, hoover, a shoegaze wall, a tremolo guitar. A recipe picks an engine, a factory sound whose name fits,
-  moves its parameters a little, shapes the envelope, the filter (type, cutoff, resonance, the envelope on it), a slow
-  LFO, drive, chorus, glide, the voice mode. The **kit** is one of seven (909, 808, click, industrial, soft, dub,
-  breaks) written over the factory DRUM-X kit, the drum track's TONE, DECAY, NOISE and DRIVE with it.
-- **Mix**: level, pan and sends by role and by how wet the genre is; **HUMAN** sets SEQ > TRACK's HUMAN on every track by
-  the role (hats and leads more, the kick none) scaled by how human the genre is (a band more than a machine);
-  SWING the genre's unless set; DUCK, CLIP and PUNCH on the master; the delay's TYPE, PING-PONG and TIME and the
-  reverb's type the genre's.
-- With **TRACKS 6** the sixth track is a **texture** (a drone, noise, a choir, an organ, strings) in long notes.
-- **FORM**: **LOOP** writes one loop (2 or 4 bars). **PARTS** also stores sections **A** (the piece), **B** (a break:
-  no drums, no bass) and **C** (a drop: the drums denser) and fills ARRANGE with A B A C (PLAY plays the song, as
-  0.6.81's DICE ALL did). (0.8.3) The sections are one piece in one key: B starts the loop on its predominant (the
-  same chords turned: IV–I–V–vi for I–V–vi–IV; a one-chord loop goes to its subdominant and back), the motif and the
-  figures the same, moved onto those chords; in the pop genres (ITALO, SYNTH POP, INDIE, DISCO) **C is a whole step
-  up**, a real key change stored in the section with its SCALE page (pop's last chorus). The modal loops (techno, house
-  minimal, dub ..) keep their loop in every section. **SONG** writes the sections of a club track: **A** the piece,
-  **B** the drop's first loop (A with a crash on its one), **C** the build (four bars: the snare rolling faster, the
-  chords' filter opening, a riser, the delay thrown on the last step) and **D** the break (no drums, no bass, the chords
-  wetter; 0.8.3: on its predominant, but in the modal loops); the ambient and arc genres their arc's (B thin, C the
-  drums in with the lead out, D the apex). (V10.7.26) ARRANGE gets a **structure of its own every seed**, from the
-  templates of the genre's family, each row a scene (which layers play), the fills at the ends of the rows:
-  - **club** (techno, house, electro, drum & bass ..; EBM, breakbeat, techno rock half the seeds): the classic (intro,
-    groove, break, build, drop, a second break-build-drop, outro), the DJ's (long intro and outro, one long drop), drop
-    after drop (built from the intro, two or three drops), the groove's (grooves, a breakdown, the drop with or without
-    a build); an intro with or without its kick;
-  - **song** (cumbia, metal, techno rock, jazz ..): verse (a groove), pre-chorus (a build), chorus (a drop, its crash),
-    verse 2, chorus, bridge (a break), the last chorus (twice at high ENERGY), an outro or a hard stop;
-  - **hip hop** (hip hop, reggaeton, dembow, phonk, baile funk): the hook first or the verse first, verses of 16 or 32
-    bars, a third verse and hook at high ENERGY;
-  - **arc** (IDM, kraut, ambient, dream pop, neo classic, EXPLORE): the layers entering, the climax, the break, the
-    climax again at high ENERGY, the way out; FUGA: its voices one by one, the stretto, the episode, the coda.
-  Each row's length from its sensible pair (4 or 8, 8 or 16, 16 or 32 bars; the build 4), the optional rows a seed's.
-  **ENERGY** shapes it: low, longer intros, breaks and outros and fewer drops; high, longer drops and more of them.
-  Every song lasts 2 to 5 minutes at its tempo (the longest rows halved, the shortest doubled) and fits the 16 rows;
-  the same seed and settings, the same song. (V10.7.28) **PARTS** throws its structure the same way, every row at half
-  its length (a shorter piece). LOOP and MY LOOP arrange as before. Sections of yours (stored by you, not by GEN) are never
-  overwritten: then the piece stays one loop.
-
-Every piece replaces every track's steps, sounds, kit, mix and automation. Mutes are left as they are. The roles that
-play go on the first tracks (drums on the DRUM track), so with TRACKS 4 you hear the most important ones.
-
-**The sequencer's own tools** (V10.7.30). A piece uses what you would use by hand, each where its section and genre
-call for it, more of it as **ENERGY** and **COMPLEX** rise (EXPLORE further), from a random stream of its own (the
-notes of every seed are the same as before):
-- **The main sections** (a groove, a drop, the apex): the kit's **DECY** opening over its loop (automation); between
-  the eighths the closed hats played by **chance** (80 %, COMPLEX past 55); on a loop that ends with two empty
-  sixteenths, two **snares that close the phrase** and play only its last loop of two or four (**TRIG N:M**); the
-  lead's (else the arp's) **delay thrown** on the phrase's last note and back on the one; where the genre plays stabs
-  (house, techno, garage ..) the arp's last bar's first note a **CHORD** every other loop (2:2).
-- **The build**: as before the chords' filter opening, the riser, the snare roll, the stutter and the master's
-  high-pass; now also the kit's **TONE** brighter over its four bars and the arp's filter a **RAMP** (EXP, BARS 4) to a
-  **lock** on its first note.
-- **The break**: the chords **slower in and out** (ATK +16, REL +24 there only) and, where the drums run four bars,
-  the master's **DJ FILTER** low-passed (-40) and opening by the break's end.
-- **The global lane** (GLO > COMPS): in the machines' genres (not a band's), a **STUTTER** on the last beat of the
-  phrase's last bar (8:8; past ENERGY 50 4:4; 1/8, past 66 1/16) on the lead and the arp, past ENERGY 60 the drums too
-  where the genre rolls (the four-on-the-floor maps, the hat-roll grammars). A fill the whole song shares.
-- **The mix**: chords whose low-pass sits at 1 kHz or brighter get a **band-pass** an octave under it instead (their
-  top about as before, the lows under it out: room for the bass); every chord part at least CHORUS 24 (wider: the
-  middle is the lead's and the bass's); the drums half a dB up. Dark chords keep their low-pass (their body is the low
-  mids, as the owner's references).
-Each section's automation stays well inside its 64 records (25 at most over every genre), and the same seed and
-settings give the same song, records, locks, components and lane included (tests/gen_test.c).
-
-#### FORM MY LOOP: your loop made a song
-
-Set **FORM** to **MY LOOP** and press **OCT+**: GEN turns the loop you are playing into a whole song, by the rules of
-the **GENRE** you picked. Nothing of your loop changes: its tracks, steps, sounds and mix stay as they are, and they are
-part **A**, the song's peak (its drop). Every other part is the genre's, played on your sounds. GEN:
-
-- **listens to your loop**: its key and mode (major, minor, dorian, mixolydian, phrygian or harmonic minor; each note
-  weighed by its length, its velocity and whether it falls on the beat; the bass, the lowest notes, tell the tonic).
-  Where your loop does not decide (a power riff with no third, an 808 on its root and fifth), GEN takes the genre's own
-  mode, then the minor one, and the darker one when your loop is distorted (a track's DIST) or the genre is a heavy one:
-  a dark loop stays dark, an E-F riff is E phrygian. DRUM-X counts too where it plays a pitch: a lane with little noise
-  and a long ring (an 808, a tuned tom) and the notes of an EXTENDED kit's chromatic run (KICK / TOM or a lane's CHROM).
-  A loop of drums alone has no key: GEN's own key and progression for the genre are used.
-- **harmonises it again with every seed**: a chord a bar (a half bar in a one-bar loop) that **contains your loop's
-  notes there** (its root, third and fifth what sounds most, the bass note one of them, little of yours a semitone off
-  them; a seventh where your loop plays it; power chords in the genres that play them). A quarter of the seeds keep the
-  chords heard in the loop; the others draw each bar's chord by how well it fits, the genre's own chords and, in a dark
-  loop, the minor ones more likely: another progression under the same loop, still in its key and mode.
-- **adds the parts your loop lacks, only on empty tracks** (no note; never on yours), by **BASS**, **CHORDS** and **ARP**
-  on GEN 2 (AUTO: the genre's; OFF: none): a bass where your loop has none, chords on that seed's progression where it
-  has none, and on the arp's track a **counter-melody made of your melody**: the same notes moved an eighth or a beat,
-  its first half answered, turned upside down round its first note or kept to the beats, an octave away, in your key
-  (no melody in the loop: an arp of the chords). Their sounds and mix are the genre's. No empty track: nothing is added
-  and the screen says **NO EMPTY TRACK: ARRANGED** (the other sections are still the genre's, on your sounds).
-- **brings the genre into the song** around the drop: **B**, the verse, plays the genre's drums (its own pattern:
-  REGGAETON's dembow, HARD BASS's kicks, ...) on your kit, and the genre's bass, chords, arp and lead on your tracks'
-  sounds, over the genre's own progression in your key (its borrowed chords and colours included); **C**, the build,
-  the genre's parts on the drop's chords, its drums the verse's or your loop's (half the seeds) over four bars with a
-  roll on the snare, clap or rim getting faster and louder, the kick out at the end, the master's high-pass opening,
-  the chords' filter rising, a stutter into the drop; **D**, the break, no drums and no bass, on the genre's chords or
-  the drop's from its predominant, wetter, the synths an octave up on its last bar.
-- **arranges it** with SONG's rows, each seed its own: the club's plan or an arc (an arc more often in the genres that
-  play one), the verse in the groove and in some of the intros and outros, the rows' lengths, each section's energy (how
-  busy the arp, the lead, the chords' pulse); the intro and the outro with the drums thinned (the off-beat sixteenths
-  out) and few layers, the layers coming in by the genre's priorities, fills at the phrases' ends (ARRANGE's FILL), and
-  every drop row your whole loop as it is. **RANDOM** picks the genre by your tempo and drums (four kicks a bar from
-  100 BPM HOUSE, over 138 BPM HARD TECHNO, else KRAUT from 110 BPM, DREAM POP below); **EXPLORE** picks a different
-  genre each seed, one whose tempo is near your loop's, and harmonises more freely. Muted tracks of yours stay muted.
-  The tempo and the swing stay your loop's.
-
-It is a SONG as GEN's are: **PLAY** plays it (TIMELINE and ARRANGE show its rows), **SAVE** keeps it (all its parts and
-its rows, as any GEN song: a draft until you save it). **OCT+** again throws another seed: another song from the same
-loop (the parts it added are made again). **UNDO** (GLO + G4) brings your loop back as it was, in LOOP mode, the song
-gone (from a song you had saved, open it again from SAVE > PROJECTS: it is still there). An empty loop: **THE LOOP IS
-EMPTY**, nothing made.
+- **Key lift**: in pop, synth pop, disco, chip and folk songs (half of them) the last chorus goes up a whole step, and the
+  outro stays there. Written: the lifted chorus is a section of its own (its notes and its SCALE root two semitones up),
+  on the last chorus's row (only when the song has three kinds of section or fewer: there is a section free for it).
+  Not with a SCALE on the part (the part's key wins).
+- **Call and response**: in half the stations with a melody, the melody's answers (every second phrase) in the verses,
+  bridges and solos are played by the arp's voice. Written on the arp's track (or the lead's when there is none).
+- **CUT**: two stations in three with drums stop the whole mix dead for the last 2 or 3 steps of a build (or a
+  pre-chorus), into the drop. Written as empty steps on every track (what was held is let go there).
+- **Come again**: a chorus (or a drop) that comes back brings the arp in (DENSITY drops the percussion first), the lead
+  an octave up, a ghost note more. Written: the chorus's section is taken from its second time, and the first chorus's
+  row plays the lead an octave down (ARRANGE's OCT-) with the arp muted.
+- **Long pads**: in the ambient and choir sections (and a choral station's breaks) of a station whose chords are held
+  (not stabbed or skanked), the chords become a pad: the root, its fifth and ninth, struck every two bars and held.
+  Written on the chords' track.
+- **A build's filter**: ALIEN WRITE opens the filter of the chords, the lead and the arp over a build (CUT automation,
+  40 under to where it was), with the drums' DJ FILTER riser.
 
 ### Sound dice (EDIT + SELECT)
 
@@ -3265,32 +3062,6 @@ faded): a photo of that screen helps when you report a problem.
   "Felucca" (it remembered the first name it saw); from 0.9.12 it reads the name again. If macOS still shows an old
   name, open Audio MIDI Setup > MIDI Studio with the FM-1 unplugged, delete its old entry, and plug it in again. The
   web editor and the installer also accept a device still named "JIANT", "JIANT FM" or "Felucca".
-
-### SCENE: one key plays the whole band (V10.24)
-
-SCL › **SCENE** (SCL, then SCL again until SCENE, or SELECT). Each track gets a **role**; with **SCENE ON** every key
-you play reaches all the tracks with a role at once, each in its own way, all from that one note and the key (SCL):
-
-| Role | What the key plays on that track |
-| --- | --- |
-| **KEEP** | nothing: the track plays its own sequence (a kit is always KEEP) |
-| **CHORD** | the key's chord of the scale (the track's CHORD type; OFF: a triad); the track's voice becomes POLY |
-| **ARP** | that chord into the track's arp (the arp turns on, UP, if it was off) |
-| **BASS** | the key an octave down |
-| **LEAD** | the key an octave up |
-| **DRUM** | (a kit) the key writes a beat of its own (V10.6j; KNOB 4 STYLE: FOUR, BREAK, HALF, SPARSE, or **GEN**, V10.6r: the kit and beat GEN writes for the last genre, each key BASE, DENSE, BREAK or FILL) |
-
-- **KNOB 1** SCENE OFF / ON, **KNOB 2** the TRACK, **KNOB 3** its ROLE, **KNOB 4** that track's CHORD type; on BASS and
-  LEAD their **PATTERN** over the key's chord (V10.6j; BASS: ROOT PUMP OCTAVE R-5 WALK ROLL BOUNCE ACID; LEAD: HOOK ARC RISE
-  STEPS SPARSE BOUNCE CONVRG RANDOM; V10.6m: **GEN**, a line in the last GEN genre's style), on DRUM its STYLE.
-- At power-on SCENE is OFF and every track KEEP (V10.26). **OCT+** on this page **dices** the roles: each role goes to one
-  track at most, so two tracks never play the same thing and never two play chords (it keeps the polyphony); the kit
-  stays KEEP. **OCT−** sets every track KEEP. Turned ON with no role set, SCENE dices one. Giving a track a role another
-  track has (KNOB 3) sends that other track to KEEP. T5 and T6 need **6 TRACKS** (MENU).
-- **REC** armed and playing: every track with a role records what it played into its own steps (chords into one step,
-  the arp its notes), so one take writes the whole scene; the KEEP tracks are untouched.
-- The page shows the six tracks, their roles and the notes the last key made on each.
-- SCENE and the roles are the session's: they start OFF at power-on.
 
 ### Bluetooth MIDI and PROX (V10.13–V10.20)
 

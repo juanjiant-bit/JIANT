@@ -51,7 +51,9 @@ static uint8_t dx_mot[4];
 static int32_t dx_mot_v;
 static uint32_t dx_mot_rng = 0x9E3779B9u;
 
-static drum_lane_t drum_kit[NPART][DV_NLANE];   /* (0.6.53: in .bss, was .pool: the pool kept for the FX lines) */
+static drum_lane_t drum_kit[NPART][DV_NLANE] __attribute__((section(".pool"), aligned(4)));   /* (0.6.53: in .bss, was .pool:
+                                                         * the pool kept for the FX lines; v1.4b2, the flash audit: the pool
+                                                         * again, 8 KB more of it from the RAM code FUNC left) */
 
 /* The group mutes (JIANT): KICK (the kick), SNARE (snare and clap), HAT (both hats), PERCS (tom, rim, bell), on every
  * DRUM track. A section's (project.c keeps them with its DRUM-X kit, the song stages them); set live on the
@@ -505,8 +507,9 @@ static __attribute__((noinline)) void drum_side_ramp(int32_t *sl, int32_t *sr, i
 {
     uint32_t i;
     int32_t gl = g[0] << CTL_LOG2, dgl = g[1] - g[0], gr = g[2] << CTL_LOG2, dgr = g[3] - g[2];   /* (Q6 + CTL_LOG2) */
+    DSP_PAD2();                                         /* (tailfix: voice_amp2, an instruction less: the recorded size) */
     for (i = 0; i < n; i++, gl += dgl, gr += dgr) {
-        int32_t s = y[i], o = voice_amp(s + (s >> 2), m, i) << 1;
+        int32_t s = y[i], o = voice_amp2(s + (s >> 2), m, i);   /* (tailfix: x2 with its low bit) */
         out[i] += o;
         sl[i] += (o * gl) >> (6 + CTL_LOG2);
         sr[i] += (o * gr) >> (6 + CTL_LOG2);
@@ -572,6 +575,7 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     }
     const dx_lane_t *patch=&dx_kit[(uint32_t)v->s[0] & (DV_NLANE-1u)];
     uint32_t hitfx=drum_hit_fx(L), q0 = PROF_T();
+    dw_spt[MC_CPU() & 1u] = (uint8_t)((uint32_t)(t - trk) % NTRK);
     dx_run_fx(patch, &L->x, p[P_E0] + dx_mot_v + L->rm + lfo_shp,
            L->st * 16 + L->rt + L->bc + t->pfx_pit + pt_vp[(uint32_t)(t - trk) % NTRK] + lfo_pit,   /* (punchfx: WOBBLE,
                                                           * CAOS MAX; OCT- / OCT+ the COLOR too, +-16: the noise's filter
@@ -624,7 +628,7 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     }
     for (i = 0; i < n; i++) {                            /* x1.25 */
         int32_t s = y[i];
-        out[i] += voice_amp(s + (s >> 2), m, i) << 1;
+        out[i] += voice_amp2(s + (s >> 2), m, i);      /* (tailfix: x2 with its low bit, dsp.c) */
     }
 }
 
@@ -645,7 +649,9 @@ static __attribute__((noinline)) void drum_bus(const track_t *t, int32_t *out, u
     for (i = 0; i < n; i++) {
         int32_t s0 = out[i] >> 1, s = gn == 4096 ? s0 : ((clamp(s0, -131071, 131071) >> 2) * gn) >> 10, y;
         y = soft_knee(clamp(s, -131071, 131071), 24000);
-        out[i] = y << 1;
+        if (y != s0)                                    /* (tailfix, as JIANT FM V10.8.88: the curve flat, the sum as it
+                                                         * is, its low bit the hits' own now, voice_amp2; y << 1 dropped it) */
+            out[i] = y << 1;
         if (side && y != s0) {
             if ((s0 > 256 || s0 < -256) && !(i & 3u))
                 k = clamp((y << 12) / s0, 0, 16384);   /* (y within +-41000: y << 12 fits 32 bits) */
@@ -736,6 +742,12 @@ _Static_assert(sizeof DRUM_PRESETS / sizeof DRUM_PRESETS[0] == 1u + sizeof DX_KI
  * CLUB 78, 808 BOOM 54 ..), DRUM_PRESETS' order; their FEEDBK 0: every kit as it sounded */
 static const int8_t DX_KIT_TONE[] = {DW_KTONE_DEF, 14, -10, -18, 35, -8, -14, 19, 10, -8, 0, 6};
 _Static_assert(sizeof DX_KIT_TONE == sizeof DRUM_PRESETS / sizeof DRUM_PRESETS[0], "a TONE a kit");
+/* (v1.4b2) each factory kit's SNARE layer (drumx_voice.c dw_snr: BODY TUNE WIRES LENGTH), DRUM_PRESETS' order: the
+ * kit's character (909 tight and bright, 808 soft, ACOUSTIC a full drum, INDUSTRIAL a can) */
+static const uint8_t DX_KIT_SNR[][4] = {{40, 64, 48, 40}, {44, 67, 58, 36}, {32, 60, 30, 30}, {30, 62, 38, 32}, {56, 57, 72, 60},
+                                        {62, 64, 70, 72}, {42, 60, 40, 52}, {40, 66, 52, 34}, {58, 68, 66, 56}, {50, 62, 50, 44},
+                                        {38, 70, 30, 28}, {30, 64, 32, 40}};
+_Static_assert(sizeof DX_KIT_SNR / 4u == sizeof DRUM_PRESETS / sizeof DRUM_PRESETS[0], "a SNARE layer a kit");
 /* (0.7.2) a factory kit into the section's: the sounds, their LAYERs, their SENDs (the project saves them) */
 static void dx_kit_load(uint32_t k)
 {
@@ -745,6 +757,7 @@ static void dx_kit_load(uint32_t k)
     memcpy(dx_lay, K->lay, sizeof dx_lay);
     memcpy(dx_snd, K->snd, sizeof dx_snd);
     memcpy(dw_kit, DW_DEF, sizeof dw_kit);              /* (DRUM-W) the lanes' tables, scans, noises, ticks */
+    dw_snr_set(DX_KIT_SNR[k < DX_NKIT + 1u ? k : 0u]);  /* (v1.4b2) its SNARE's body and wires */
     if (k == DX_NKIT) {                                 /* explicit all-formula kit; existing presets unchanged */
         uint32_t l;
         for (l = 0; l < 8u; l++) dx_kit[l].a[DXP_NOISE] = dx_kit[l].b[DXP_NOISE] = 0;

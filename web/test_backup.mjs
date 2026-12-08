@@ -3,7 +3,8 @@
 // Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
 // fm1backup.js against a simulated device: 7-bit packing, CRC, manifest checks, a full capture,
 // validation before the first write, restore order (live music last) and abort on a failed chunk.
-import { BACKUP_IDS, BACKUP_IDS_8, songsNotRestored, BACKUP_CMD, bkU32, bkR32, bkPack, bkUnpack, bkCrc, bkManifest, readBackup, captureBackup, restoreBackup } from "./fm1backup.js";
+import { BACKUP_IDS, BACKUP_IDS_8, songsNotRestored, BACKUP_CMD, bkU32, bkR32, bkPack, bkUnpack, bkCrc, bkManifest, readBackup, captureBackup, restoreBackup,
+         WT_CMD, wtList, wtRead, wtWrite, wtOp, wtRecordId } from "./fm1backup.js";
 
 let fails = 0;
 const ok = (c, what) => { console.log(`${what.padEnd(72)} ${c ? "ok" : "FAIL"}`); if (!c) fails++; };
@@ -156,6 +157,109 @@ ok([0, 1, 2, 6].every((id) => target.objs.get(id).every((v, i) => v === objs.fin
   await restoreBackup(back8.request, f6);
   ok(f6.objects.length === 35 && back8.log.at(-1) === 0 && !songsNotRestored([10, 9]).length,
     "6 songs: a 6-song archive (35 objects) restores onto 8-song firmware (a downgrade)");
+}
+{   /* (v1.3b5) the user wavetables in the full backup: a device with them (editor protocol 1.7, 101..106) */
+  const jwt = (seed, nf = 32) => {                     // a .jwt record (wt-core.js makeJwt's layout)
+    const r = rnd(256 + nf * 128, seed);
+    r.set([0x4a, 0x57, 0x54, 0x31, 1, nf, 7, 8, 4, seed & 1], 0);
+    for (let i = 0; i < 12; i++) r[12 + i] = "TABLE ".charCodeAt(i) || 0x20;
+    r[12 + 6] = 0x30 + (seed % 10); for (let i = 7; i < 12; i++) r[12 + i] = 0x20;
+    const dv = new DataView(r.buffer); dv.setUint32(28, nf * 128, true); dv.setUint32(24, bkCrc(r.subarray(32)), true);
+    return r;
+  };
+  /* the device: wt[slot] a record, the order of its writes in log; old: no wavetables (no reply: a timeout) */
+  function wtDevice(objs0, tabs, opt = {}) {
+    const d = device(objs0), base = d.request, wt = new Map(tabs), x = {};
+    d.wt = wt;
+    d.request = async ([cmd, a], o) => {
+      if (cmd < WT_CMD.LIST || cmd > WT_CMD.GET) return base([cmd, a], o);
+      if (opt.old) { const e = new Error("timed out"); e.timeout = true; throw e; }
+      if (cmd === WT_CMD.LIST) {
+        const ns = opt.nslot || 8, out = [1, 0, ns, ns, ns - wt.size];
+        for (let k = 0; k < ns; k++) {
+          const r = wt.get(k);
+          out.push(r ? 1 : 0, r ? r[5] : 0, r ? 8 : 0, r ? r[9] : 0, r ? r[8] : 0, 0, 1, 0, ...bkU32(r ? wtRecordId(r) : 0),
+                   ...Array.from({ length: 12 }, (_, i) => (r ? r[12 + i] : 0x20)));
+        }
+        return out;
+      }
+      if (cmd === WT_CMD.GET) {
+        const k = a[0], off = bkR32(a, 1), n = a[6] | a[7] << 7, r = wt.get(k);
+        if (!r) return [k, 6, ...bkU32(0), 0, 0];
+        return [k, 0, ...bkU32(off), n & 127, n >> 7, ...bkPack(r.subarray(off, off + n))];
+      }
+      if (cmd === WT_CMD.BEGIN) {
+        if (a[0] >= (opt.nslot || 8)) { d.log.push(`wt past ${a[0]}`); return [a[0], 1]; }   /* (as the firmware: rc 1) */
+        x.k = a[0]; x.size = bkR32(a, 1); x.crc = bkR32(a, 6); x.b = []; return [a[0], 0];
+      }
+      if (cmd === WT_CMD.DATA) { const off = bkR32(a, 1), n = Math.min(256, x.size - off); x.b.push(...bkUnpack(a.slice(6), n)); return [a[0], 0, ...bkU32(off + n)]; }
+      if (cmd === WT_CMD.END) {
+        if (a[1] === 1) { d.log.push(`wt abort ${a[0]}`); return [a[0], 0, ...bkU32(0)]; }
+        const r = Uint8Array.from(x.b);
+        if (bkCrc(r) !== x.crc) return [a[0], 2, ...bkU32(0)];
+        wt.set(x.k, r); d.log.push(`wt ${x.k}`); return [a[0], 0, ...bkU32(wtRecordId(r))];
+      }
+      if (cmd === WT_CMD.OP) {
+        if (a[0] === 0) wt.delete(a[1]);
+        if (a[0] === 2) { const p = wt.get(a[1]), q = wt.get(a[2]); if (q) wt.set(a[1], q); else wt.delete(a[1]); if (p) wt.set(a[2], p); else wt.delete(a[2]); }
+        return [a[0], 0];
+      }
+      throw new Error(`unexpected ${cmd}`);
+    };
+    return d;
+  }
+  const T0 = jwt(1), T3 = jwt(4, 9), T7 = jwt(7, 1);
+  const src = wtDevice(objs, [[0, T0], [3, T3], [7, T7]]);
+  const wf = await captureBackup(src.request, "BYTE v1.3b5");
+  ok(wf.wavetables.length === 3 && wf.wavetables.map((w) => w.slot).join() === "0,3,7" && wf.wavetables[1].size === 256 + 9 * 128 &&
+     wf.version === 1 && wf.objects.length === BACKUP_IDS.length, "backup: the user wavetables captured (U1, U4, U8), the file still version 1");
+  const back = readBackup(JSON.stringify(wf));
+  ok(back.wavetables[0].bytes.every((v, i) => v === T0[i]) && back.wavetables[2].id === wtRecordId(T7), "backup: a table round trip: file -> bytes");
+  const dst = wtDevice([], [[3, jwt(9)], [5, jwt(5)]]);
+  const done = await restoreBackup(dst.request, wf);
+  const lg = dst.log;
+  ok(dst.wt.get(0).every((v, i) => v === T0[i]) && dst.wt.get(3).every((v, i) => v === T3[i]) && dst.wt.get(7).length === 256 + 128 &&
+     dst.wt.has(5) && !done.wavetablesNotRestored.length, "backup: restored into their slots (U4 replaced), a slot the file has none for kept");
+  ok(lg.indexOf("wt 7") < lg.indexOf(0) && lg.indexOf("wt 0") < lg.indexOf(2) && lg.at(-1) === 0, "backup: the tables first, the music (which names them) after, live last");
+  const onOld = wtDevice([], [], { old: true }), r2 = await restoreBackup(onOld.request, wf);
+  ok(JSON.stringify(r2.wavetablesNotRestored) === "[0,3,7]" && onOld.objs.has(0) && onOld.log.at(-1) === 0,
+     "backup: onto firmware without wavetables: they are left out and said, the rest restored");
+  const on6 = wtDevice([], [], { nslot: 6 }), r6w = await restoreBackup(on6.request, wf);
+  ok(JSON.stringify(r6w.wavetablesNotRestored) === "[7]" && on6.wt.has(0) && on6.wt.has(3) && !on6.wt.has(7) && on6.log.at(-1) === 0,
+     "backup: onto a device with 6 slots (JIANT FM): U8 left out and said, U1 U4 and the rest restored");
+  /* (BYTE v1.4b3) six slots: what it lists is what a backup holds; a file of an 8-slot device onto it: U7, U8 never sent */
+  const b6 = wtDevice(objs, [[0, T0], [5, T3]], { nslot: 6 }), f6 = await captureBackup(b6.request, "BYTE v1.4b2");
+  ok(f6.wavetables.map((w) => w.slot).join() === "0,5" && (await wtList(b6.request)).nslot === 6 &&
+     (await wtList(b6.request)).slots.length === 6, "backup: from a 6-slot BYTE (v1.4b3): its U1..U6 captured, nslot 6");
+  const t6 = wtDevice([], [[1, jwt(3)]], { nslot: 6 }), r6 = await restoreBackup(t6.request, wf);
+  ok(JSON.stringify(r6.wavetablesNotRestored) === "[7]" && !t6.log.some((x) => String(x).startsWith("wt past")) &&
+     t6.wt.get(0).every((v, i) => v === T0[i]) && t6.wt.get(3).every((v, i) => v === T3[i]) && t6.wt.has(1) && t6.log.at(-1) === 0,
+     "backup: an 8-slot file onto a 6-slot BYTE: U1 U4 restored, U8 said and never sent, U2 kept, the music after");
+  ok(await athrows(() => wtWrite(t6.request, 6, T0)) && t6.log.at(-1) === "wt past 6" && !t6.wt.has(6),
+     "wavetables: a write past the device's slots (U7 on 6) refused by it (rc 1), nothing stored");
+  const fromOld = await captureBackup(wtDevice(objs, [], { old: true }).request, "BYTE v1.3b3");
+  ok(fromOld.wavetables === undefined && readBackup(fromOld).objects.length === BACKUP_IDS.length,
+     "backup: from firmware without wavetables: no \"wavetables\" (the file as before)");
+  const oldFile = JSON.parse(JSON.stringify(file)), to = wtDevice([], [[2, T3]]), r3 = await restoreBackup(to.request, oldFile);
+  ok(!to.log.some((x) => String(x).startsWith("wt")) && to.wt.get(2) === T3 && r3.wavetablesNotRestored.length === 0 && to.log.at(-1) === 0,
+     "backup: an old backup (no wavetables) restores as before, the device's tables untouched");
+  const bad1 = JSON.parse(JSON.stringify(wf)); bad1.wavetables[1].data = bad1.wavetables[0].data;
+  const bad2 = JSON.parse(JSON.stringify(wf)); bad2.wavetables.push({ ...bad2.wavetables[0] });
+  const bad3 = JSON.parse(JSON.stringify(wf)); bad3.wavetables[0].slot = 8;
+  const t2 = wtDevice([], []);
+  ok(throws(() => readBackup(bad1)) && throws(() => readBackup(bad2)) && throws(() => readBackup(bad3)) &&
+     await athrows(() => restoreBackup(t2.request, bad1)) && !t2.log.length, "backup: a damaged table, a slot twice, a slot past U8: refused before any write");
+  /* the protocol helpers (the converter's): list, read, write, rename, move, delete */
+  const dv = wtDevice([], []);
+  const id = await wtWrite(dv.request, 2, T3), l1 = await wtList(dv.request);
+  ok(id === wtRecordId(T3) && l1.slots[2].state === 1 && l1.slots[2].frames === 9 && l1.free === 7 && l1.slots[2].name === "TABLE 4",
+     "wavetables: write, then LIST: the slot, its frames, its name, its id");
+  const rb = await wtRead(dv.request, 2);
+  ok(rb.length === T3.length && rb.every((v, i) => v === T3[i]), "wavetables: read back byte for byte");
+  await wtOp(dv.request, "move", 2, 6); await wtOp(dv.request, "delete", 6, 0);
+  ok(!dv.wt.size && throws(() => wtRecordId(new Uint8Array(300))), "wavetables: move, delete; a record that is no table refused");
+  const bad = T0.slice(), n0 = dv.log.length; bad[400] ^= 1;
+  ok(await athrows(() => wtWrite(dv.request, 1, bad)) && dv.log.length === n0 && !dv.wt.has(1), "wavetables: a record whose CRC is wrong is not sent");
 }
 const failing = device([], { failChunk: 2 });
 ok(await athrows(() => restoreBackup(failing.request, file)) && failing.log.includes("abort 2") && !failing.log.includes(0), "backup: a refused chunk aborts that object and stops before the live music");

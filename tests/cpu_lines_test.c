@@ -4,16 +4,19 @@
  * flash the sound reads each block (code and constants), core by core, more than its instructions. Run under valgrind's
  * lackey: each block of the scene between two stores to cl_mark, core 1's work (mc_job) between two to cl_c1, each part
  * (fx.c mix_part_t) between two to cl_part[k], the host's own main loop (engines.c fvm_host_serve) between two to cl_ex.
- *   cpu_lines_test SCENE NBLK      (SCENE hex: 101 the heaviest GEN song, s123, CLOUD, delay and chorus; 102 .. 105 other
- *                                   GEN songs; 0f the owner's project, its four parts; 200 its parts idle; 300 asleep)
- * CL_COST="c0,..,c5,fx" (us): each part's cost as the FM-1 measures it (mc_tk, mc_fx_tk), for the device's split */
+ *   cpu_lines_test SCENE NBLK      (SCENE hex: 101 a heavy GEN song, RANDOM s125, CLOUD, delay and chorus; 102 .. 105 other
+ *                                   GEN songs; 0f the owner's project, its four parts; 200 its parts idle; 300 asleep;
+ *                                   4xx (v1.4.9) the ALIEN radio alone at dial xx - 128, RADIO ON)
+ * CL_COST="c0,..,c5,fx" (us): each part's cost as the FM-1 measures it (mc_tk, mc_fx_tk), for the device's split;
+ * (v1.4.5) CL_COSTF=FILE: the same a block (a line each), smoothed as the device does, the split of each block its own */
 #include <stdint.h>
 #define UI_TEST_NO_MAIN 1
 #define MC_HOST_ASYNC
 static int cl_mc_run(void (*f)(uint32_t), uint32_t a);
 #define mc_run(f, a) cl_mc_run(f, a)
 #define mc_wait() 0
-#define HOST_LIFE LIFE_DEF
+#define HOST_LIFE 0
+#define MC_C0 120u                                       /* (v1.4.5) core 0's own block, as the FM-1's split reckons it (us) */
 volatile int cl_mark, cl_c1, cl_ex, cl_part[8];
 #define CPU_LINES_PART(i, v) (cl_part[(i) & 7u] = (v))
 #define CPU_LINES_EX(v) (cl_ex = (v))
@@ -128,7 +131,8 @@ static void project(void)
                                                          * that part alone, its own cost (CL_VERB) */
         part(0, ENGI_HIVE, (uint32_t)atoi(getenv("CL_HIVE")), "");
     else                                                /* (v1.2: FORM 18 the new palette's recipe 18, its knobs) */
-        part(0, ENGI_FUNC, 18, "FORM=18 RUN=8 CHORUS=50 DLY=30 REV=70 CUT=100 ECHO=34 FM=40 BASS=28 ATK=0 DEC=0 SUS=127");
+        part(0, ENGI_ALIEN, 1, "DIAL=-125 BIAS=2 WILD=80 STATIC=30 WORLD=60 CORRUPT=20 AIR=1 CHORUS=50 DLY=30 REV=70 ATK=0 DEC=0 SUS=127");   /* (v1.4a1:
+                                                         * FUNC retired: ALIEN in its place) */
     /* (T2: DRUM-W's third knob, WAVE when the project was recorded, is FEEDBK since BYTE 0.16, WT POS since v1.2: the same slot, E3, its
      * route and its value; WAVE alone is now the LFO's) */
     part(1, ENGI_DRUM, 6, "SRC1=M2 DEST1=T:WT_POS AMT1=36 SRC2=M4 DEST2=T:DLY AMT2=55 MORPH=56 WT_POS=56 DECAY=62 DEC=100 SUS=127 REL=100");
@@ -148,10 +152,23 @@ static void move(void)                                   /* the matrix's sources
     for (k = 0; k < 4u; k++) macro_v[k] = (uint8_t)(64 + 50 * ((int32_t)((ph * (3 + k)) % 128u) - 64) / 64);
     for (k = 0; k < NTRK; k++) { trk[k].at = (uint8_t)((ph * 5u + k * 17u) % 128u); trk[k].mw = (uint8_t)((ph * 2u) % 128u); }
 }
-static uint32_t cl_cost[NTRK + 1u], cl_cost_on;
-static void cost_in(void)                                /* (the device's split: what each part took, as it measures it) */
+static uint32_t cl_cost[NTRK + 1u], cl_cost_on, *cl_costb, cl_ncostb, cl_sm[NTRK + 1u];
+static void cost_in(uint32_t b)                          /* (the device's split: what each part took, as it measures it) */
 {
     uint32_t k;
+    if (cl_costb && cl_ncostb) {                         /* (v1.4.5) CL_COSTF: each part's every block (the first pass's),
+                                                         * smoothed as fx.c mix_part_t does (up fast, down slow): the split
+                                                         * of block b by the blocks before it, as the FM-1's */
+        const uint32_t *c = cl_costb + (NTRK + 1u) * (b > 64u && b - 65u < cl_ncostb ? b - 65u : 0u);
+        for (k = 0; k <= NTRK; k++) {
+            uint32_t d = c[k], *m = &cl_sm[k];
+            if (!b) *m = d;
+            else if (b > 64u) *m = d > *m ? *m + ((d - *m) >> 1) : *m - ((*m - d) >> 3);
+        }
+        for (k = 0; k < NTRK; k++) mc_tk[k] = cl_sm[k];
+        mc_fx_tk = cl_sm[NTRK];
+        return;
+    }
     if (!cl_cost_on) return;
     for (k = 0; k < NTRK; k++) mc_tk[k] = cl_cost[k];
     mc_fx_tk = cl_cost[NTRK];
@@ -163,22 +180,34 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
                                                          * one each 11 blocks), outside the blocks the model reads */
     blk = 0;
     mask &= 0xFFFu;
-    if (mask == 0x200u) { project(); unmute(0x0Fu); }   /* the parts idle: on, no notes, stopped */
+    if (mask >= 0x400u && mask < 0x500u) {               /* (v1.4.9) the ALIEN radio alone: T1 at dial (mask & 255) - 128,
+                                                         * RADIO ON, the transport running (CL_ALKN: its seven knobs) */
+        ui_power_on();
+        ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
+        song.sel = 0; select_engine(ENGI_ALIEN);
+        trk[0].p[P_E0] = (int16_t)((int32_t)(mask & 255u) - 128); trk[0].p[P_ARATE] = 1; trk[0].p[P_E5] = 0;
+        if (getenv("CL_ALKN")) {
+            int v[7], k;
+            if (sscanf(getenv("CL_ALKN"), "%d %d %d %d %d %d %d", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6) == 7)
+                for (k = 0; k < 7; k++) trk[0].p[P_E1 + k] = (int16_t)v[k];
+        }
+        unmute(1u); song.master_q12 = 4096;
+        for (q = 0; q < 700u; q++) { mix_block(vo, CTL); if (q & 1u) main_loop_poll(); }
+    } else if (mask == 0x200u) { project(); unmute(0x0Fu); }   /* the parts idle: on, no notes, stopped */
     else if (mask == 0x300u) { project(); unmute(0x0Fu); cpu_pause = 0x3F; }   /* .. asleep: the block without them */
-    else if (mask >= 0x100u) {                           /* GEN songs: EXPLORE s123 (relief_test.c's heaviest), with CLOUD,
-                                                         * the delay and the chorus (101); EXPLORE s7 DANCE; genre 7 s42;
-                                                         * HIP HOP s2024 DANCE; EXPLORE s999 at full energy */
-        static const struct { uint8_t g; uint16_t s; uint8_t e; int8_t m; } GS[6] = {
-            {0, 123, 85, 0}, {0, 123, 85, 0}, {0, 7, 90, 50}, {7, 42, 85, 0}, {NGENRE, 2024, 85, 50}, {0, 999, 100, 0}};
+    else if (mask >= 0x100u) {                           /* GEN songs: RANDOM s125 (relief_test.c's; EXPLORE s123 retired),
+                                                         * with CLOUD, the delay and the chorus (101); RANDOM s7; genre 7
+                                                         * s42; HIP HOP s2024; RANDOM s999 at full energy (MOOD retired) */
+        static const struct { uint8_t g; uint16_t s; uint8_t e; } GS[6] = {
+            {0, 125, 85}, {0, 125, 85}, {0, 7, 90}, {7, 42, 85}, {NGENRE, 2024, 85}, {0, 999, 100}};
         uint32_t k, gi = (mask & 0xFFu) < 6u ? mask & 0xFFu : 0u;
         ui_power_on();
         ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
-        gp.genre = GS[gi].g ? GS[gi].g : GEN_EXPLORE; gp.seed = GS[gi].s; gp.energy = GS[gi].e; gp.form = 0;
-        grd.mood = GS[gi].m;
+        gp.genre = GS[gi].g; gp.seed = GS[gi].s; gp.energy = GS[gi].e;
         gp.complex = 70; gp.swing = GA_AUTO; gp.human = 30;
         for (k = 0; k < GP_N; k++) gp.amt[k] = GA_AUTO;
-        life_v[LIFE_AMT] = 100;
-        gen_go();
+        life_v[LIFE_TIMBRE] = 100;
+        (void)test_alien_song((int32_t)(gp.seed % 256u) - 128, 5);   /* (v1.4.2: ALIEN WRITE's song; was GEN's) */
         for (k = 0; k < 64u; k++) { mix_block(vo, CTL); math_poll(); dw_poll(); }
         if (mask == 0x101u) { song.g[G_RTYPE] = 4; song.g[G_DFDBK] = 70; song.g[G_DTIME] = DT_FREE + 40;
             for (k = 0; k < NTRK; k++) { trk[k].p[P_DLY] = 70; trk[k].p[P_REV] = 80; trk[k].p[P_CHOR] = 70; } }
@@ -191,18 +220,19 @@ static uint32_t scene(uint32_t mask, uint32_t nblk)
     if (getenv("CL_GATE")) {                             /* (v1.1b7) FX > GATE: the reverb's and the delay's at this value */
         fx_gt[0] = fx_gt[1] = (int16_t)atoi(getenv("CL_GATE"));
     }
-    if (mask < 0x200u) { transport_req = 1; ui_input(); }
+    if (mask < 0x200u || (mask >= 0x400u && mask < 0x500u)) { transport_req = 1; ui_input(); }
 #if FELUCCA_VIS
     if (vis) { nav_go(SEC_HOME, HE_VIS, 0); ui.force = 1; }
 #else
     (void)vis;
 #endif
     for (b = 0; b < 64u + nblk; b++) {
+        if (mask >= 0x400u && b % 32u == 31u) ui_input();   /* (the radio: the main loop's frames) */
         if (mask < 0x100u && b == 0u && (mask & 1u)) trk_note_on(&trk[0], 60, 100);   /* (FUNC's chord held, the kit's */
         if (mask < 0x100u && b % 43u == 0u && (mask & 2u)) trk_note_on(&trk[1], 36u, 110);   /* hits ~1/8; WAVE and MATH:
                                                          * their steps) */
         move();
-        cost_in();
+        cost_in(b);
         if (b >= 64u) cl_mark = 1;
         mix_block(vo, CTL);
         if (b >= 64u) cl_mark = 2;
@@ -220,6 +250,17 @@ int main(int argc, char **argv)
         char *p = getenv("CL_COST");
         cl_cost_on = 1;
         for (k = 0; k <= NTRK && *p; k++) { cl_cost[k] = strtoul(p, &p, 10); if (*p == ',') p++; }
+    }
+    if (getenv("CL_COSTF")) {                            /* (v1.4.5) a line a block: the six parts' and the buses' us */
+        FILE *f = fopen(getenv("CL_COSTF"), "r");
+        uint32_t v;
+        cl_costb = calloc((size_t)(NTRK + 1u) * (nblk + 1u), sizeof *cl_costb);
+        while (f && cl_ncostb < nblk && fscanf(f, "%u", &v) == 1) {
+            cl_costb[cl_ncostb * (NTRK + 1u)] = v;
+            for (k = 1; k <= NTRK && fscanf(f, "%u", &v) == 1; k++) cl_costb[cl_ncostb * (NTRK + 1u) + k] = v;
+            cl_ncostb++;
+        }
+        if (f) fclose(f);
     }
     h = scene(m, nblk);
     printf("cpu_lines: scene %03x hash %08x parts sounding", m, h);

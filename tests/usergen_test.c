@@ -13,11 +13,10 @@
  *   project     the knobs (packed in two of the part's parameters) stored and loaded back
  *   the part    a MATH part on WAVE USER sounds; SEED B, MEZCLA and MUTA move its formula; FIJAR's text kept */
 #include <stdarg.h>
-#define UG_FUNC 1                                       /* (FUNC USER built here, out of the device image for now) */
+#define UG_FUNC 1                                       /* (the host build: every knob, SEED C D, the roles; v1.4a1: FUNC USER's piece retired with FUNC) */
 #define UI_TEST_NO_MAIN
 #include "ui_test.c"
 #include "usergen_vec.h"
-#include "usergen_fvec.h"
 
 static int fails;
 static void ok(int c, const char *fmt, ...)
@@ -31,18 +30,6 @@ static void ok(int c, const char *fmt, ...)
     if (!c) fails++;
 }
 static gq_work_t ugw;
-/* the FUNC piece's texts, collected (usergen_func.c's emit) */
-static char fsrc[6][256];
-static uint8_t fpart[6];
-static void femit(uint32_t i, uint32_t p, const char *src, uint32_t n) { memcpy(fsrc[i % 6u], src, n + 1u); fpart[i % 6u] = (uint8_t)p; }
-/* the definitiva port's six texts (funclib/ports.mjs, approved; the device's names) */
-static const char *const DEF[6] = {   /* (as the device takes them: tools/gen_funclib_help.py's FUNCLIB examples) */
-    "func{let z=ag(0x8888,4);return at(sin(39.5*z+670*pe(z,4.83,12))*ev(z,4.83,.5)*1.44)*1.3;}",
-    "func{let q=ag(0x0808,4);return at((rh(rnd(T),1700,.5)*(ev(q,27.6,3)/3+ev(q,3.45,2)*du(q,10.4,1.5))*2+sin(69*q+1380*pe(q,34.5,6)+138*pe(q,17.3,2))*ev(q,6.9,2)*1.7)*1.2)*1.3;}",
-    "func{let h=(sqr(T*400)+sqr(T*270)+sqr(T*261.5)+sqr(T*185)+sqr(T*152)+sqr(T*102.5))*.5+rnd(T)*.2;let k=1+(int(P*4)%4==2);return (rh(h,7000,.4)+rb(h,4570,.7)*.2)*ev(ag(0x7777,4),3.45/k,6)*1.04*k;}",
-    "func{let m=18.4+sx(\"aaaaaaaa666666883333555566666688\",P*2);let u=P*4%1;let g=nw(m);let q=fix(int((g-.75)*256)^153)/384;return at((sin(g*.5)-.5)*2.4+(q-lp(q,.2)+rf(q,9000/(1+u*20)+30,.67))*1.2/(1+u))*du(ag(0x8888,4),4,3);}",
-    "func{let u=P*4%1;return at(lp(pl(30.05+sx(\"aaaaaaaa666666883333555566666688\",P*2)-12*(int(P*2)&1),1-u*.2)+u*.4-1,.9/(1+u*14))*.84/(1+u))*du(ag(0x8888,4),4,3)*.8;}",
-    "func{let F=ag(0x0D550D00+(P%32<16)*87,2);let i=P*2%64;let j=ph(hz(54.4+sin(T*1.43)*.22+sx(\"aaaahaaff88dd6655555haaff88ddiha88aaaaaaaaa\",i<32?i:i-(i<53)*11-21)));return hp(sqr(j)/(2+F*27)+(sqr(j*2)+sqr(j*4)/2)/(4+F*21),.17)*du(ag(0x8888,4),4,3)*.6;}"};
 static void kn_of(ug_kn_t *kn, const int16_t *v)
 {
     uint32_t k;
@@ -108,7 +95,7 @@ int main(void)
         }
         ok(found, "judge: the CPU cap: TECHO ECO refuses a formula NORM passes (%s)", t.b);
     }
-    /* ---- RAREZA: the knobs mixed and stored; its forms off in this firmware (UG_RAREZA 0): none in 400 texts */
+    /* ---- RAREZA: the knobs mixed and stored; its forms retired with FUNC's library (v1.4.8): none in 400 texts */
     {
         uint32_t r1 = 0, rzm = 1;
         char who[4];
@@ -120,31 +107,7 @@ int main(void)
         }
         ok(!r1 && rzm, "RAREZA: each role its owner's (A 0, B 127, between while handing over); no rare form in 400 texts here");
     }
-    /* ---- FUNC: the definitiva anchor, the prototype's pieces */
-    {
-        ugf_piece_t pc;
-        ugf_work_t *W = (ugf_work_t *)proj_work();
-        uint32_t same = 1, fbad = 0, nf = sizeof UGFV / sizeof UGFV[0], j;
-        memset(&kn, 0, sizeof kn); kn.c = kn.d = -1;
-        ugf_piece(&pc, &kn, W, femit);
-        for (i = 0; i < 6u; i++) same &= pc.n == 6u && !strcmp(fsrc[i], DEF[i]);
-        ok(same && pc.bpm == 8700u && pc.fx == 0u && pc.duck, "FUNC: SEED A 0 is the definitiva port: its six texts exactly, 87 BPM, its FX, the duck");
-        for (i = 0; i < nf; i++) {
-            { int16_t v[13]; v[0] = 0; memcpy(v + 1, UGFV[i].v, sizeof UGFV[i].v); kn_of(&kn, v); }
-            ugf_piece(&pc, &kn, W, femit);
-            if (pc.n != UGFV[i].n || pc.bpm != UGFV[i].bpm) { if (fbad < 3) printf("  piece %u: %u parts %u BPM / %u %u\n", i, pc.n, pc.bpm, UGFV[i].n, UGFV[i].bpm); fbad++; continue; }
-            for (j = 0; j < pc.n; j++)
-                if (fpart[j] != UGFV[i].part[j].p || strcmp(fsrc[j], UGFV[i].part[j].t)) {
-                    if (fbad < 3) printf("  piece %u part %u:\n   c  %s\n   js %s\n", i, j, fsrc[j], UGFV[i].part[j].t);
-                    fbad++; break;
-                }
-        }
-        ok(!fbad, "FUNC: %u pieces (the four ports, mixes, MUTA, ROLES, RAREZA) the prototype's texts (%u differ)", nf, fbad);
-        memset(&kn, 0, sizeof kn); kn.a = 57; kn.b = 57; kn.c = kn.d = -1;
-        ugf_piece(&pc, &kn, W, femit); memcpy(a, fsrc[0], 64); a[63] = 0;
-        ugf_piece(&pc, &kn, W, femit);
-        ok(!memcmp(a, fsrc[0], 63) && strcmp(fsrc[0], DEF[0]), "FUNC: another seed another piece, the same twice");
-    }
+    /* (v1.4a1) FUNC USER (usergen_func.c) retired with FUNC */
     /* ---- the part: a MATH part on WAVE USER */
     {
         track_t *tr0 = &trk[0];
