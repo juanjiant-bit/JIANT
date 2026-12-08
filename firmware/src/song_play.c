@@ -120,16 +120,37 @@ static void scene_apply(uint32_t row)
         trk[i].p[P_MUTE] = (int16_t)(i < 4u ? (s->mute >> i) & 1u : (s->on >> (i - 3u)) & 1u);
     dx_mute_set((uint16_t)((dx_mute & ~DXG_ALL) | ((s->mute >> 4) & DXG_ALL)));
 }
+/* (v1.6.0, the field report: "can't mute the track") a track the player muted or unmuted while the song plays stays so
+ * over the rows (their sections and scenes): the mutes the last row left (chain_mset), the player's own since (chain_mown),
+ * forgotten when the song starts again */
+static uint8_t chain_mset, chain_mown;
+static void chain_mutes_reset(void)
+{
+    uint32_t k;
+    chain_mown = 0; chain_mset = 0;
+    for (k = 0; k < NTRK; k++) chain_mset |= (uint8_t)((trk[k].p[P_MUTE] != 0) << k);
+}
 static void chain_apply(void)                         /* a song row's section in */
 {
+    uint32_t k, now = 0, own = chain_mown;
+    for (k = 0; k < NTRK; k++) {                      /* (the player's: what differs from the last row's) */
+        now |= (uint32_t)(trk[k].p[P_MUTE] != 0) << k;
+        if (((now ^ chain_mset) >> k) & 1u) own |= 1u << k;
+    }
     chain.row = sec_stage.row;
     chain.remaining = chain.config.row[chain.row].bars;
     sec_apply();
     scene_apply(chain.row);
     if (!chain.loop)                                  /* (add15-beta4) ARRANGE 2's MUTE: over the scene, for the row */
-        for (uint32_t k = 0; k < NTRK; k++)
+        for (k = 0; k < NTRK; k++)
             if (row_var(chain.row, k) == RV_MUTE)
                 trk[k].p[P_MUTE] = 1;
+    chain_mset = 0;
+    for (k = 0; k < NTRK; k++) {
+        chain_mset |= (uint8_t)((trk[k].p[P_MUTE] != 0) << k);
+        if ((own >> k) & 1u) trk[k].p[P_MUTE] = (int16_t)((now >> k) & 1u);
+    }
+    chain_mown = (uint8_t)own;
 }
 
 /* SONG REC: a row for section s, its bars counted from 0 */
@@ -199,6 +220,7 @@ static void chain_start(void)                         /* (seq_start) */
     song.rec = 0;                                     /* a song plays, it does not record */
     chain.running = 1;
     chain.scn = 0;
+    chain_mutes_reset();
     chain_apply();
 }
 static void chain_stop(void)                          /* (seq_stop) */
@@ -261,6 +283,7 @@ static __attribute__((noinline)) void chain_bar_end(uint32_t bar)
         chain.armed_bar = 0;
         chain.running = 1;
         chain.rec = song.rec;
+        chain_mutes_reset();
         chain_apply();
         if (live.srec == 2u)
             srec_add(live.cur);
