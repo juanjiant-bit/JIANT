@@ -1445,3 +1445,11 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **DRUM-S** (EDIT 1, KIT): los ocho golpes son pelotas paradas sobre un hilo de colores. Un golpe tira su pelota para arriba; cae rebotando tres veces, aplastada al tocar el hilo, que cede debajo. La sombra crece al caer. Quietas, respiran. Arriba, el nombre del último golpe, grande.
 - **SOUND y SOUND 2:** las pelotas también saltan al sonar.
 - **Código:** `ui_play.c`: `fl_grad`, `fl_pen`, `fl_spring`, `fl_petal`, `fl_hop`, `fl_beads`; `pm_sample`, `pm_grain`, `pm_kit`, `pm_dsnd`.
+
+### 0.47 Un resorte limpio y liviano (beta38)
+- **El pedido:** «que no coma CPU; que sea un resorte como el de la referencia, que se mueva; no me gusta lo que estás haciendo». Referencias: el slinky de colores, los anillos verticales superpuestos, formas planas.
+- **El resorte** (`fl_loop`, `fl_spring`): 30 anillos parejos, cada uno de un color del degradé (que corre despacio). Se mueve como un slinky: una onda que lo aprieta y lo estira, los anillos inclinándose con ella y la línea meciéndose. Cada anillo es tan alto como suena esa parte del sample.
+- **Liviano:** cada anillo se dibuja por filas (una raíz cuadrada por fila y dos tramos de píxeles), no con cientos de discos: unas diez veces menos trabajo que en beta37. Se redibuja a ~22 cuadros por segundo.
+- **SAMPLER:** el resorte con los postes de START y el final; cada voz es una pelota donde lee y los anillos se agrandan a su alrededor. Abajo siguen los puntos de MODE.
+- **GRAIN:** el mismo resorte, POS … REGION en color. Cada grano es una pelota que salta del resorte donde lee y vuelve; SIZE es su tamaño y SPRAY la abre hacia los costados. Ya no está la flor.
+- **DRUM-S:** el piso es un resorte chico que se aprieta bajo las pelotas que caen.

@@ -767,58 +767,71 @@ static int32_t fl_hop(uint32_t t, int32_t h, int32_t *sq)
     }
     return 0;
 }
-/* a pen of colour (Q4): fl_pen(.., 0) lifts it; each point drawn from the last as overlapping discs, w wide */
-static int32_t fl_lx, fl_ly;
-static uint8_t fl_on;
-static void fl_pen(int32_t x, int32_t y, int32_t w, uint16_t c, int down)
+/* (beta38; the owner: "que no coma cpu, que sea un resorte como el de la referencia que se mueva") one loop of the
+ * spring: the ring between two ellipses round (cx, cy), rx ry its half axes and th its thickness (Q4), leaning sh / 256 px
+ * a px down; drawn a row at a time (a square root a row, two spans of plain pixels, their ends antialiased): cheap */
+static void fl_span(int32_t a, int32_t b, int32_t y, uint16_t c)   /* (a .. b Q4 along row y) */
 {
-    int32_t st, m, j;
-    if (!down) { fl_on = 0; return; }
-    if (!fl_on) { fl_lx = x; fl_ly = y; fl_on = 1; }
-    st = w * 3 / 4 < 12 ? 12 : w * 3 / 4;
-    m = ((x > fl_lx ? x - fl_lx : fl_lx - x) + (y > fl_ly ? y - fl_ly : fl_ly - y)) / st + 1;
-    for (j = 1; j <= m; j++)
-        pl_disc(fl_lx + (x - fl_lx) * j / m, fl_ly + (y - fl_ly) * j / m, w, c, 256, 0);
-    fl_lx = x;
-    fl_ly = y;
+    int32_t x0 = a >> 4, x1 = b >> 4, x;
+    if (b <= a) return;
+    if (x0 == x1) { og_plot(x0, y, c, (b - a) * 16); return; }
+    og_plot(x0, y, c, (16 - (a & 15)) * 16);
+    for (x = x0 + 1; x < x1; x++) og_plot(x, y, c, 256);
+    og_plot(x1, y, c, (b & 15) * 16);
 }
-/* the spring: from x0 to x1 px round the line yc, a loop each 7 px, as tall as fl_pk (np columns) up to am px; lo .. hi
- * (px) its colour (the wheel, running), the rest a thread of the room's faint ink; where a voice reads (bx, nb) it opens.
- * The back of each loop first, darker, then its front */
-static void fl_spring(int32_t x0, int32_t x1, int32_t yc, int32_t am, uint32_t np, int32_t lo, int32_t hi,
-                      const int32_t *bx, uint32_t nb, int32_t r)
+static void fl_loop(int32_t cx, int32_t cy, int32_t rx, int32_t ry, int32_t th, int32_t sh, uint16_t c)
 {
-    int32_t n = (x1 - x0) * 4 / 3, i;                  /* (12 points a loop, a loop each 9 px) */
-    uint32_t pass, spin = anim_at * 90u, hue = anim_at / 5u;
-    for (pass = 0; pass < 2u; pass++) {
-        fl_pen(0, 0, 0, 0, 0);
-        for (i = 0; i <= n; i++) {
-            uint32_t a = (uint32_t)i * 65536u / 12u + spin, j;
-            int32_t c = og_cos(a & 0xFFFFu), s = og_sin(a & 0xFFFFu), x = x0 * 16 + i * 12, px = x >> 4;   /* (Q4) */
-            int32_t col = (px - x0) * (int32_t)np / (x1 - x0 + 1), ry, rx = 5 * 16, in = px >= lo && px <= hi, op = 0;
-            uint16_t k;
-            if ((c >= -6000) != (pass == 1u)) {        /* (the other side: the pen lifted; a little overlap, no gaps) */
-                fl_pen(0, 0, 0, 0, 0);
-                continue;
-            }
-            if (col < 0) col = 0;
-            if (col >= (int32_t)np) col = (int32_t)np - 1;
-            ry = (3 * 16 + fl_pk[col] * am * 16 / 256) * (in ? 100 : 55) / 100;
-            for (j = 0; j < nb; j++) {                  /* (a voice: the spring opens round it) */
-                int32_t d = px - bx[j];
-                d = d < 0 ? -d : d;
-                if (d < 22) {
-                    int32_t q = (22 - d) * (22 - d) * 256 / 484;
-                    if (q > op) op = q;
-                }
-            }
-            ry += ry * op / 400 + op / 10;
-            rx += op * 9 / 64;
-            k = in ? fl_grad((uint32_t)(px * 6 + (int32_t)hue) % 1536u) : pl_faint(45);
-            if (op > 64 && in) k = ux_mix(k, room_light() ? RM_BLACK : RM_CREAM, op * 30 / 256);
-            if (!pass) k = ux_mix(k, T_BG, 45);
-            fl_pen(x + rx * c / 32768, yc * 16 + 8 - ry * s / 32768, pass ? r + op / 16 : r * 2 / 3, k, 1);
+    int32_t ox = rx + th / 2, oy = ry + th / 2, ix = rx - th / 2, iy = ry - th / 2, y, y0, y1;
+    if (oy < 16) oy = 16;
+    y0 = (cy - oy) >> 4;
+    y1 = (cy + oy) >> 4;
+    if (y0 + cv_oy < 0) y0 = -cv_oy;
+    if (y1 + cv_oy >= (int32_t)cv_h) y1 = (int32_t)cv_h - 1 - cv_oy;
+    for (y = y0; y <= y1; y++) {
+        int32_t dy = y * 16 + 8 - cy, f, wo, wi = -1, xs;
+        if (dy <= -oy || dy >= oy) continue;
+        f = dy * 256 / oy;
+        wo = ox * (int32_t)pl_isqrt((uint32_t)(65536 - f * f)) / 256;
+        if (ix > 0 && iy > 0 && dy > -iy && dy < iy) {
+            f = dy * 256 / iy;
+            wi = ix * (int32_t)pl_isqrt((uint32_t)(65536 - f * f)) / 256;
         }
+        xs = cx + sh * dy / 256;
+        if (wi < 0)
+            fl_span(xs - wo, xs + wo, y, c);
+        else {
+            fl_span(xs - wo, xs - wi, y, c);
+            fl_span(xs + wi, xs + wo, y, c);
+        }
+    }
+}
+/* the spring, as the posters' slinky: n loops from x0 to x1 px round the line yc, each its colour of the wheel (running
+ * slowly), as tall as fl_pk (np columns) up to am px. It moves as a slinky does: a wave of squeezing runs along it,
+ * the loops leaning with it and the line swaying; lo .. hi (px) in colour, the rest faint; round a voice (bx) the loops
+ * jump up */
+static void fl_spring(int32_t x0, int32_t x1, int32_t yc, int32_t am, uint32_t np, uint32_t n, int32_t lo, int32_t hi,
+                      const int32_t *bx, uint32_t nb, int32_t th)
+{
+    uint32_t i, j, hue = anim_at / 8u;
+    for (i = 0; i < n; i++) {
+        int32_t px = x0 + (x1 - x0) * (int32_t)i / (int32_t)(n - 1u), col = (px - x0) * (int32_t)np / (x1 - x0 + 1), pk, op = 0;
+        uint32_t w = anim_at * 45u - i * 5200u;
+        int32_t x = PL_Q(px) + og_sin(w & 0xFFFFu) * 40 / 32768;   /* (the squeeze running along: 2.5 px) */
+        int32_t y = PL_Q(yc) + og_sin((anim_at * 20u - i * 2600u) & 0xFFFFu) * 40 / 32768;   /* (the sway) */
+        int32_t sh = og_cos(w & 0xFFFFu) * 70 / 32768, in = px >= lo && px <= hi, ry;
+        uint16_t c;
+        if (col >= (int32_t)np) col = (int32_t)np - 1;
+        pk = (fl_pk[col > 0 ? col - 1 : 0] + 2 * fl_pk[col] + fl_pk[col + 1 < (int32_t)np ? col + 1 : col]) / 4;   /* (smoothed) */
+        for (j = 0; j < nb; j++) {
+            int32_t d = px - bx[j];
+            d = d < 0 ? -d : d;
+            if (d < 20 && (20 - d) * 13 > op) op = (20 - d) * 13;   /* (0 .. 260) */
+        }
+        ry = PL_Q(5) + pk * am * 16 / 256 * (in ? 100 : 60) / 100;
+        ry += ry * op / 700;
+        c = fl_grad((hue + i * 1536u / n) % 1536u);
+        if (!in) c = ux_mix(T_BG, c, 35);
+        fl_loop(x, y, PL_Q(5) + op / 40 * 16 / 4, ry, in ? th : th * 2 / 3, sh, c);
     }
 }
 /* a row of beads along y from xa to xb (px), running: way 1 rightwards, -1 left, 2 there and back; the head an arrow */
@@ -826,87 +839,78 @@ static void fl_beads(int32_t xa, int32_t xb, int32_t y, int way, uint16_t c)
 {
     int32_t i, w = xb - xa, ph = (int32_t)(anim_at / 12u % 12u);
     if (w < 12) w = 12;
-    pl_seg(PL_Q(xa), PL_Q(y), PL_Q(xa + w), PL_Q(y), 12, pl_faint(30));
+    pl_sq(xa, y, w, 1, pl_faint(30));
     if (way == 2) {                                    /* (PING: a ball there and back on the line) */
         int32_t u = (int32_t)(anim_at % 1600u), x = xa + w * (u < 800 ? u : 1600 - u) / 800;
-        pl_disc(PL_Q(x), PL_Q(y), PL_Q(4), c, 256, 0);
-        pl_disc(PL_Q(x - (u < 800 ? 8 : -8)), PL_Q(y), PL_Q(2), c, 256, 0);
+        pl_disc(PL_Q(x), PL_Q(y) + 8, PL_Q(4), c, 256, 0);
         return;
     }
     for (i = 0; i < w; i += 12) {
         int32_t x = way > 0 ? xa + i + ph : xb - i - ph;
         if (x >= xa && x <= xa + w)
-            pl_disc(PL_Q(x), PL_Q(y), 28, c, 256, 0);
+            pl_disc(PL_Q(x), PL_Q(y) + 8, 28, c, 256, 0);
     }
     {
         int32_t hx = way > 0 ? xa + w + 2 : xa - 2, d = way > 0 ? 1 : -1;
-        int16_t q[6] = {(int16_t)PL_Q(hx + 6 * d), (int16_t)PL_Q(y), (int16_t)PL_Q(hx - 2 * d), (int16_t)PL_Q(y - 6),
-                        (int16_t)PL_Q(hx - 2 * d), (int16_t)PL_Q(y + 6)};
+        int16_t q[6] = {(int16_t)PL_Q(hx + 6 * d), (int16_t)(PL_Q(y) + 8), (int16_t)PL_Q(hx - 2 * d), (int16_t)PL_Q(y - 6),
+                        (int16_t)PL_Q(hx - 2 * d), (int16_t)PL_Q(y + 7)};
         pl_poly(q, 3, c, 256);
     }
 }
-/* EDIT SAMPLER: the slot's name large and its MODE a pill; the sample a spring of colour, as tall as it is loud, START
- * and LENGTH its lit stretch between two posts (KNOB 2 and 3's colours); each voice a ball running along it where it
- * reads, the spring opening round it, its trail of beads behind and its confetti at the note; under it MODE as beads
- * running the way it plays (LOOP: round again, PING: there and back, SLICE: the cuts) */
+/* EDIT SAMPLER: the slot's name large and its MODE a pill; the sample a slinky of colour, each loop as tall as the
+ * sound is loud there, always moving; START and the end two posts (KNOB 2 and 3's colours), what plays in colour;
+ * each voice a ball on the spring where it reads, the loops jumping round it, its confetti at the note; under it MODE
+ * as beads running the way it plays (LOOP: round again, PING: there and back, SLICE: the cuts) */
 static void pm_sample(void)
 {
     const track_t *t = TSEL;
     uint32_t slot = (uint32_t)clamp(t->p[P_E0], 0, 15), mode = (uint32_t)clamp(t->p[P_E3], 0, 5), k, nb = 0;
     const smp_t *s = smp_get(slot);
-    int32_t st = t->p[P_E1], ln = t->p[P_E2], lo, hi, bx[NVOICE], bd[NVOICE];
+    int32_t st = t->p[P_E1], ln = t->p[P_E2], lo, hi, bx[NVOICE];
     uint32_t bk[NVOICE];
     char b[24];
     const aafont_t *f;
     static const char *const MN[6] = {"ONE", "GATE", "LOOP", "PING", "REV", "SLICE"};
-    lo = 12 + st * 216 / 128;
-    hi = lo + (ln + 1) * (228 - lo) / 128;
+    lo = 14 + st * 212 / 128;
+    hi = lo + (ln + 1) * (226 - lo) / 128;
     if (s && s->fr) {
-        fl_peaks(s, 108);
+        fl_peaks(s, 32);
         for (k = 0; k < NVOICE && t->engine == ENGI_SAMPLE; k++) {   /* where each voice reads */
             const voice_t *v = &t->v[k];
             const ear_v_t *ev = EV(t, v);
             if (!v->active || ev->done || ev->slot[0] != slot)
                 continue;
-            bx[nb] = 12 + (int32_t)((ev->pos[0] >> 16) % s->fr * 216u / s->fr);
-            bd[nb] = ev->dir ? -1 : 1;
+            bx[nb] = 14 + (int32_t)((ev->pos[0] >> 16) % s->fr * 212u / s->fr);
             bk[nb++] = k;
         }
     } else
         memset(fl_pk, 0, sizeof fl_pk);
-    pl_sm = 0;
-    fl_spring(12, 228, 60, 30, 108, lo, hi, bx, nb, 42);
     for (k = 0; k < 2u; k++) {                          /* START and the end: posts, a ball on top, in their knobs' colours */
         int32_t x = k ? hi : lo;
         uint16_t c = pl_ball(1u + k);
-        pl_seg(PL_Q(x), PL_Q(24), PL_Q(x), PL_Q(96), 16, c);
-        pl_disc(PL_Q(x), PL_Q(24), PL_Q(pl_card[1u + k].hot ? 6 : 4), c, 256, 0);
+        pl_sq(x - 1, 24, 3, 72, c);
+        pl_disc(PL_Q(x) + 8, PL_Q(24), PL_Q(pl_card[1u + k].hot ? 6 : 4), c, 256, 0);
     }
+    fl_spring(14, 226, 60, 30, 32, 30, lo, hi, bx, nb, 60);
     if (mode == 5u) {                                   /* SLICE: the cuts */
         int32_t ns = ear_x(t, SAMPLE_X, 1), i;
-        for (i = 1; i < ns && ns > 1; i++) {
-            int32_t x = lo + (hi - lo) * i / ns;
-            pl_seg(PL_Q(x), PL_Q(34), PL_Q(x), PL_Q(86), 10, T_TEXT);
-        }
+        for (i = 1; i < ns && ns > 1; i++)
+            pl_sq(lo + (hi - lo) * i / ns, 30, 1, 60, T_TEXT);
     }
-    for (k = 0; k < nb; k++) {                          /* the voices: a trail, the ball, the confetti */
-        uint16_t c = fl_grad((uint32_t)(bk[k] * 256u + anim_at / 5u) % 1536u);
-        int32_t i, y = 60 + og_sin((anim_at * 300u + bk[k] * 9000u) & 0xFFFFu) * 3 / 32768;
-        for (i = 6; i >= 1; i--)
-            pl_disc(PL_Q(bx[k] - bd[k] * i * 5), PL_Q(60), 12 + (6 - i) * 6, ux_mix(T_BG, c, 100 - i * 12), 256, 0);
+    for (k = 0; k < nb; k++) {                          /* the voices: a ball, its confetti */
+        uint16_t c = fl_grad((uint32_t)(bk[k] * 256u + anim_at / 8u) % 1536u);
         if (pl_alive(pl_lh[bk[k] & 7u]))
-            pl_burst(bx[k], y, anim_at - pl_lh[bk[k] & 7u], pl_lh[bk[k] & 7u], 14, c, 12, (int)(k & 1u));
-        pl_disc(PL_Q(bx[k]), PL_Q(y), PL_Q(9), room_light() ? RM_BLACK : RM_CREAM, 256, 0);
-        pl_disc(PL_Q(bx[k]), PL_Q(y), PL_Q(6), c, 256, 0);
+            pl_burst(bx[k], 60, anim_at - pl_lh[bk[k] & 7u], pl_lh[bk[k] & 7u], 12, c, 12, (int)(k & 1u));
+        pl_disc(PL_Q(bx[k]), PL_Q(60), PL_Q(8), room_light() ? RM_BLACK : RM_CREAM, 256, 0);
+        pl_disc(PL_Q(bx[k]), PL_Q(60), PL_Q(5), c, 256, 0);
     }
-    if (!nb && s && s->fr) {                            /* (nothing playing: a ball waits at START, breathing) */
-        int32_t sq, y = 60 - (fl_hop(anim_at % 1400u, 10, &sq) >> 4);
-        pl_disc(PL_Q(lo), PL_Q(y), PL_Q(6) - sq / 8, room_light() ? RM_BLACK : RM_CREAM, 256, 0);
+    if (!nb && s && s->fr) {                            /* (nothing playing: a ball waits at START, hopping) */
+        int32_t sq, y = PL_Q(60) - fl_hop(anim_at % 1400u, 10, &sq);
+        pl_disc(PL_Q(lo) + 8, y, PL_Q(6) - sq / 8, room_light() ? RM_BLACK : RM_CREAM, 256, 0);
     }
-    fl_beads(lo, hi, 109, mode == 4u ? -1 : mode == 3u ? 2 : 1, pl_ball(3));
-    if (mode == 2u) {                                   /* LOOP: the way back round, a ring at each end */
-        pl_ring(PL_Q(lo) - 112, PL_Q(109), 64, 20, pl_ball(3), 256);
-    }
+    fl_beads(lo, hi, 108, mode == 4u ? -1 : mode == 3u ? 2 : 1, pl_ball(3));
+    if (mode == 2u)                                     /* LOOP: the way back round, a ring */
+        pl_ring(PL_Q(lo) - 112, PL_Q(108) + 8, 64, 20, pl_ball(3), 256);
     str_cpy(b, s && s->fr ? s->nm : "VACIO", 12);       /* the slot's name, large; its number and rate faint after */
     f = pl_face(b, 120);
     {
@@ -924,43 +928,20 @@ static void pm_sample(void)
     }
 }
 static int trk_any_voice(const track_t *t) { uint32_t k; for (k = 0; k < NVOICE; k++) if (t->v[k].active) return 1; return 0; }
-/* EDIT GRAIN (beta37; the owner: "formas mas grandes y simples", then the posters of springs and loops: "llevalo mas
- * para este lado"): the slot along the bottom as twelve fat bars, as tall as it is loud, POS .. REGION lit; from where
- * it reads a spring rises, the stem, to a flower of loops: as many petals as DENSITY, as long as SIZE, as open as
- * SPRAY, swaying; each grain sounding lights a petal and runs round it as a bead (red, cobalt backwards, pink faster).
- * The flower breathes with the sound */
-static void fl_petal(int32_t cx, int32_t cy, uint32_t ang, int32_t l, int32_t w, uint32_t hue, int32_t pw, int lit)
-{
-    int32_t pu = og_cos(ang & 0xFFFFu), pv = og_sin(ang & 0xFFFFu), i;
-    fl_pen(0, 0, 0, 0, 0);
-    for (i = 0; i <= 28; i++) {                        /* (a loop out from the centre and back: an ellipse through it) */
-        uint32_t th = (uint32_t)i * 65536u / 28u + 0x8000u;
-        int32_t a = l * (32768 + og_cos(th & 0xFFFFu)) / 65536, b = w * og_sin(th & 0xFFFFu) / 32768;   /* (Q4) */
-        uint16_t c = fl_grad((hue + (uint32_t)i * 14u) % 1536u);
-        fl_pen(cx + (a * pu - b * pv) / 32768, cy + (a * pv + b * pu) / 32768, pw, lit ? c : ux_mix(T_BG, c, 55), 1);
-    }
-}
+/* EDIT GRAIN (beta38): the slot the same slinky, POS .. REGION its coloured stretch; each grain sounding a ball jumping
+ * out of the spring where it reads, up and back as its window opens and closes, as big as SIZE (red, cobalt backwards,
+ * pink faster); SPRAY leans them apart. Nothing sounding: a ball hopping at POS */
 static void pm_grain(void)
 {
     const track_t *t = TSEL;
-    uint32_t ti = (uint32_t)(t - trk) % NTRK, k, j, np = 3u + (uint32_t)clamp(t->p[P_E3], 0, 127) * 6u / 127u, lit = 0, hue = anim_at / 6u;
+    uint32_t ti = (uint32_t)(t - trk) % NTRK, k, j, ng = 0;
     int32_t pos = clamp(t->p[P_E1], 0, 127), spray = clamp(t->p[P_E4], 0, 127), size = clamp(t->p[P_E2], 0, 127);
-    int32_t lo = 12 + pos * 216 / 128, hi = lo + ear_x(t, GRAIN_X, 2) * (228 - lo) / 127 + 4;
-    int32_t cx = 120 + (lo - 120) / 3, cy = 66, i;
-    int32_t pul = t->engine == ENGI_GRAIN ? track_env[ti] * 10 / 32767 : 0;
-    int32_t L = PL_Q(38 + size * 20 / 127 + pul), W = L * 2 / 5, fan = 22000 + spray * 30000 / 127;
-    uint32_t sway = (uint32_t)(og_sin((anim_at * 25u) & 0xFFFFu) * 2500 / 32768);
+    int32_t lo = 14 + pos * 212 / 128, hi = lo + ear_x(t, GRAIN_X, 2) * (226 - lo) / 127 + 4, bx[1];
     const smp_t *s = smp_get(grain_slot(t) < SMP_N ? grain_slot(t) : 0u);
-    int32_t gx[GR_NV * GR_N], ga[GR_NV * GR_N];
-    uint16_t gc[GR_NV * GR_N];
-    uint32_t ng = 0;
-    if (s && s->fr && grain_slot(t) < SMP_N) fl_peaks(s, 12);
+    if (s && s->fr && grain_slot(t) < SMP_N) fl_peaks(s, 32);
     else memset(fl_pk, 0, sizeof fl_pk);
-    for (k = 0; k < 12u; k++) {                         /* the slot: twelve fat bars */
-        int32_t x = 21 + (int32_t)k * 18, h = 3 + fl_pk[k] * 10 / 256, in = x + 8 >= lo && x - 8 <= hi;
-        pl_pill(x - 6, 106 - h, 13, h * 2, in ? pl_ball(1) : pl_faint(35), T_BG);
-    }
-    for (k = 0; k < GR_NV && t->engine == ENGI_GRAIN; k++) {   /* the grains sounding */
+    fl_spring(14, 226, 82, 22, 32, 30, lo, hi, bx, 0, 52);
+    for (k = 0; k < GR_NV && t->engine == ENGI_GRAIN; k++) {
         const voice_t *v = &t->v[k];
         const ear_v_t *ev = EV(t, v);
         uint32_t fr, w, lw = 0xFFFFFFFFu;
@@ -980,40 +961,26 @@ static void pm_grain(void)
         for (j = 0; j < GR_N; j++) {
             const grain_t *g = &ear_gr[ti][k][j];
             uint32_t f = (g->pos >> 16) % fr, inc = (uint32_t)(g->inc < 0 ? -g->inc : g->inc);
+            int32_t a = g->len ? (int32_t)((uint32_t)g->age * 256u / g->len) : 0, x, y, r;
+            uint16_t c;
             if (!g->on)
                 continue;
-            gx[ng] = ev->slot[0] >= SMP_LIVE ? 228 - (int32_t)(((w + fr - f) % fr) * 216u / fr) : 12 + (int32_t)(f * 216u / fr);
-            ga[ng] = g->len ? (int32_t)((uint32_t)g->age * 256u / g->len) : 0;
-            if (ga[ng] > 256) ga[ng] = 256;
-            gc[ng] = g->inc < 0 ? RM_COBALT : inc > lw + lw / 2u ? RM_PINK : RM_RED;
-            if (gc[ng] == T_BG) gc[ng] = T_TEXT;
-            lit |= 1u << ((k * GR_N + j) % np);
+            if (a > 256) a = 256;
+            x = ev->slot[0] >= SMP_LIVE ? 226 - (int32_t)(((w + fr - f) % fr) * 212u / fr) : 14 + (int32_t)(f * 212u / fr);
+            x += g->pan * spray / 127 * a / 512;        /* (SPRAY: leaning out as it flies) */
+            y = 82 - (16 + (int32_t)((j * 7u + k * 5u) % 30u)) * 4 * a * (256 - a) / 65536;
+            r = PL_Q(3) + size * PL_Q(5) / 127;
+            c = g->inc < 0 ? RM_COBALT : inc > lw + lw / 2u ? RM_PINK : RM_RED;
+            if (c == T_BG) c = T_TEXT;
+            pl_disc(PL_Q(x), PL_Q(y), r + 28, room_light() ? RM_BLACK : RM_CREAM, 256, 0);
+            pl_disc(PL_Q(x), PL_Q(y), r, c, 256, 0);
             ng++;
         }
     }
-    fl_pen(0, 0, 0, 0, 0);                              /* the stem: a spring from where it reads up to the flower */
-    for (i = 0; i <= 96; i++) {
-        uint32_t a = (uint32_t)i * 65536u / 12u + anim_at * 60u;
-        int32_t y = PL_Q(96) - i * (PL_Q(96 - cy) / 96), bx = PL_Q(lo) + (PL_Q(cx) - PL_Q(lo)) * i / 96;
-        int32_t rx = PL_Q(5) + i * PL_Q(5) / 96;
-        fl_pen(bx + rx * og_cos(a & 0xFFFFu) / 32768, y + 24 * og_sin(a & 0xFFFFu) / 32768, 30,
-               fl_grad((hue + 1024u + (uint32_t)i * 4u) % 1536u), 1);
+    if (!ng) {
+        int32_t sq, y = PL_Q(70) - fl_hop(anim_at % 1400u, 30, &sq);
+        pl_disc(PL_Q(lo), y, PL_Q(7) - sq / 8, room_light() ? RM_BLACK : RM_CREAM, 256, 0);
     }
-    for (k = 0; k < np; k++) {                          /* the flower: petals fanned upwards, swaying */
-        uint32_t ang = 0xC000u - (uint32_t)fan / 2u + (np > 1u ? k * (uint32_t)fan / (np - 1u) : (uint32_t)fan / 2u) + sway;
-        fl_petal(PL_Q(cx), PL_Q(cy), ang, L, W, hue + k * 160u, lit >> k & 1u ? 48 : 36, (int)(lit >> k & 1u) || !ng);
-    }
-    for (k = 0; k < ng; k++) {                          /* each grain a bead round its petal; a dot where it reads */
-        uint32_t p = (k % np), ang = 0xC000u - (uint32_t)fan / 2u + (np > 1u ? p * (uint32_t)fan / (np - 1u) : (uint32_t)fan / 2u) + sway;
-        uint32_t th = (uint32_t)ga[k] * 256u + 0x8000u;
-        int32_t a = L * (32768 + og_cos(th & 0xFFFFu)) / 65536, b = W * og_sin(th & 0xFFFFu) / 32768;
-        int32_t pu = og_cos(ang & 0xFFFFu), pv = og_sin(ang & 0xFFFFu), r = PL_Q(3) + (ga[k] < 128 ? ga[k] : 256 - ga[k]) * PL_Q(3) / 128;
-        int32_t x = PL_Q(cx) + (a * pu - b * pv) / 32768, y = PL_Q(cy) + (a * pv + b * pu) / 32768;
-        pl_disc(x, y, r + 24, room_light() ? RM_BLACK : RM_CREAM, 256, 0);
-        pl_disc(x, y, r, gc[k], 256, 0);
-        pl_disc(PL_Q(gx[k]), PL_Q(106), PL_Q(3), gc[k], 256, 0);
-    }
-    pl_disc(PL_Q(cx), PL_Q(cy), PL_Q(5) + pul * 8, room_light() ? RM_BLACK : RM_CREAM, 256, 0);
 }
 /* a .. b over x0 .. x1, eased as the mock-up's curves */
 static int32_t pl_ease(int32_t a, int32_t b, int32_t x, int32_t x0, int32_t x1)
@@ -1617,25 +1584,26 @@ static void pm_kit(void)
         if (pl_lh[k] && (last == 8u || (int32_t)(pl_lh[k] - lt) > 0)) { last = k; lt = pl_lh[k]; }
     }
     pl_sm = 0;
-    for (i = 4; i <= 236; i += 2) {                     /* the thread: giving under the balls that land */
-        int32_t y = FK_FLOOR * 16 + 8;
-        uint16_t c = fl_grad((uint32_t)(i * 6 + (int32_t)(anim_at / 6u)) % 1536u);
+    for (i = 0; i < 40; i++) {                          /* the floor: a little slinky, squeezed under the balls that land */
+        int32_t x = 6 + i * 228 / 39, dy = 0;
+        uint32_t w = anim_at * 30u - (uint32_t)i * 4000u;
         for (k = 0; k < 8u; k++) {
-            int32_t d = i - FK_X(k);
+            int32_t d = x - FK_X(k);
             d = d < 0 ? -d : d;
-            if (d < 18) y += sq[k] * (18 - d) * (18 - d) / 2400;
+            if (d < 16) dy += sq[k] * (16 - d) / 16;
         }
-        pl_disc(PL_Q(i), y, 30, c, 256, 0);
+        fl_loop(PL_Q(x), PL_Q(FK_FLOOR + 3) + dy / 4, PL_Q(3), PL_Q(5) - dy / 8, 24, og_cos(w & 0xFFFFu) * 60 / 32768,
+                fl_grad((uint32_t)(i * 38 + (int32_t)(anim_at / 8u)) % 1536u));
     }
     for (k = 0; k < 8u; k++) {                          /* the shadows */
         int32_t w = 9 - hy[k] / 120;
-        pl_oval(PL_Q(FK_X(k)), PL_Q(FK_FLOOR + 7), PL_Q(w < 3 ? 3 : w), PL_Q(2), pl_faint(30), 256);
+        pl_oval(PL_Q(FK_X(k)), PL_Q(FK_FLOOR + 12), PL_Q(w < 3 ? 3 : w), PL_Q(2), pl_faint(30), 256);
     }
     for (k = 0; k < 8u; k++)
         if (pl_alive(pl_lh[k]))
             pl_burst(FK_X(k), FK_FLOOR - 12, anim_at - pl_lh[k], pl_lh[k] + k * 31u, 12, pl_conf(k), 10, (int)(k & 1u));
     for (k = 0; k < 8u; k++) {                          /* the balls */
-        int32_t r = PL_Q(12), rx = r + r * sq[k] / 256, ry = r - r * sq[k] / 256, cy = PL_Q(FK_FLOOR) - ry - hy[k] - 24;
+        int32_t r = PL_Q(12), rx = r + r * sq[k] / 256, ry = r - r * sq[k] / 256, cy = PL_Q(FK_FLOOR - 3) - ry - hy[k];
         uint16_t c = pl_conf(k), u;
         char d[2] = {(char)('1' + k), 0};
         if (c == T_BG) c = T_TEXT;
@@ -2012,10 +1980,10 @@ static uint32_t pm_sig(uint32_t kind)
         for (k = 0; k < NTRK; k++)
             h = h * 31u + trk_level(k) * 3u + (uint32_t)trk[k].p[P_MUTE] + (song.playing ? seq_src(&trk[k], trk[k].seq_idx) * 101u : 0u);
         break;
-    case PM_GRAIN: h += (uint32_t)t->p[P_E4] * 7u + (uint32_t)t->p[P_E2] * 131u + (uint32_t)t->p[P_E3] * 1031u + anim_tk / 2u * 2654435761u; break;
-    case PM_SAMPLE: case PM_KIT: h += anim_tk / 2u * 2654435761u; break;   /* (beta37: always moving) */
+    case PM_GRAIN: h += (uint32_t)t->p[P_E4] * 7u + (uint32_t)t->p[P_E2] * 131u + (uint32_t)t->p[P_E3] * 1031u + anim_tk / 3u * 2654435761u; break;
+    case PM_SAMPLE: case PM_KIT: h += anim_tk / 3u * 2654435761u; break;   /* (beta37: always moving) */
     case PM_DSND:
-        h += anim_tk / 2u * 2654435761u;
+        h += anim_tk / 3u * 2654435761u;
         for (k = 0; k < DV_NLANE * DL_N; k++) h = h * 31u + (uint32_t)ds_le[song.sel % NTRK][k / DL_N][k % DL_N];
         h += (uint32_t)dl_lane * 977u;
         break;
