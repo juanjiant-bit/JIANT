@@ -1368,3 +1368,14 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - La cola de la reverb a los 0.45–0.58 s baja de −36 a −47.5 dB.
   - El pico queda igual.
 
+### 0.43 El piano roll (beta34)
+- **El pedido:** «el nuevo piano roll o timeline de notas no se entiende nada».
+- **Antes:** las páginas de SEQ de una pista melódica mostraban una línea que unía las notas. No había nombres de notas ni duraciones, ni una grilla de tiempo.
+- **Ahora**, un piano roll en todas esas páginas (STEP, NOTE, PATTERN…). Las pistas de batería siguen con su grilla de golpes.
+  - **Filas:** una por semitono, con las filas de las teclas negras sombreadas y cada Do marcado con una línea y su nombre (C2, C3…). El rango se ajusta a las notas de la página, entre una y tres octavas.
+  - **Columnas:** los 16 pasos de la página, con los tiempos marcados. Los pasos más allá de LEN van sombreados.
+  - **Notas:** una barra por nota, tan larga como dura: sus TIE, o si no el GATE de la pista. Los acordes se ven apilados.
+    - Los acentos van en rojo y las notas con probabilidad, más claras.
+  - **Cursor y reproducción:** la columna del cursor va enmarcada en rojo y la que suena, en rosa.
+  - **Arriba:** el paso del cursor en palabras («PASO 6 C2», «LIGADO», «SILENCIO») y, si el patrón tiene más de 16 pasos, qué parte se ve («17-32/32»).
+
