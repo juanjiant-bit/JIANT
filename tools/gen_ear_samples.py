@@ -409,6 +409,9 @@ def read_banks(assets):
             src = next((q for q in rows if q[:2] == (r[5][1], r[1]) and not isinstance(q[5], tuple)), None)
             if src is None:
                 raise SystemExit(f"banks.txt: bank {r[0]} slot {r[1]} shares bank {r[5][1]}'s, which is not there")
+            if (r[3], r[4]) != (src[3], src[4]):       # (beta26: GOLPE kept bank 1's old KEYS rate after it changed:
+                raise SystemExit(f"banks.txt: bank {r[0]} slot {r[1]} shares bank {src[0]}'s but its rate/root "
+                                 f"{r[3]} {r[4]} are not that slot's {src[3]} {src[4]}")   # the piano twice as fast)
             rows[i] = r[:5] + (src[5], r[6])
     nb = max(r[0] for r in rows)
     if len(rows) != 16 * nb or any(r[:2] != (i // 16 + 1, i % 16 + 1) for i, r in enumerate(rows)):
