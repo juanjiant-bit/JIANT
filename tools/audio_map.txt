@@ -1968,21 +1968,23 @@ vx_draw 600 text bt_hw_seg trk_eng trk_engp vx_add vx_animal vx_fit vx_fm6 vx_gx
 vx_face 178 text vx_arc vx_dot vx_line
 vx_fall 34 text
 vx_fit 18 text
-vx_fm6 1350 text og_sin vx_age vx_curve vx_dot vx_fm_bicho vx_fm_ops vx_level vx_line vx_text vx_uf
+vx_fm6 1434 text og_sin vx_age vx_curve vx_dot vx_fm_bicho vx_fm_ops vx_level vx_life vx_line vx_lnz vx_text vx_uf
 vx_fm6_page 610 text cur_page cv_text cv_text_r fm6_alg_of fmt_int fop_dec str_cat str_cpy trk_slot vx_fm6
-vx_fm6env 1382 text cv_text cv_text_r fmt_cat fop_bytes memset str_cat str_cpy trk_slot vx_age vx_bface vx_body vx_fm_ops vx_level vx_line vx_ring vx_text vx_uf
+vx_fm6env 1356 text cv_text cv_text_r fmt_cat fop_bytes memset str_cat str_cpy trk_slot vx_age vx_bface vx_body vx_fm_ops vx_level vx_line vx_ring vx_text vx_uf
 vx_fm_bicho 588 text og_sin vx_bface vx_body vx_sq
 vx_fm_ops 734 text fm6_alg_of fm6_carriers trk_slot
 vx_gchain 2034 text og_cos og_node og_sin vx_bface vx_body vx_curve vx_dot vx_gw vx_line vx_poly vx_ring vx_wf
-vx_gsnail 1444 text og_cos og_sin vx_curve vx_dot vx_gw vx_hash vx_line vx_pl vx_ring vx_x2
+vx_gsnail 1436 text og_cos og_sin vx_curve vx_dot vx_gw vx_hash vx_life vx_line vx_pl vx_ring vx_x2
 vx_gw 16 text
-vx_gx 2510 bt clamp drw_level og_cos og_sin vx_age vx_ang vx_bface vx_curve vx_dot vx_face vx_gchain vx_gsnail vx_gw vx_hash vx_level vx_line vx_pl vx_ring vx_sq vx_text vx_uf vx_wf
+vx_gx 2474 bt clamp drw_level og_cos og_sin vx_age vx_ang vx_bface vx_curve vx_dot vx_face vx_gchain vx_gsnail vx_gw vx_hash vx_level vx_line vx_pl vx_ring vx_sq vx_text vx_uf vx_wf
 vx_hash 32 text
 vx_input 560 bt clamp cv_frame cv_rect cv_text str_len trk_slot vx_swarm
-vx_kit 1750 text drum_kit_of dx_lane_muted og_cos og_node og_sin vx_arc vx_body vx_col vx_face vx_fall vx_level vx_line
+vx_kit 1728 text drum_kit_of dx_lane_muted og_cos og_node og_sin vx_arc vx_body vx_col vx_face vx_fall vx_level vx_line
 vx_kit_page 190 text cv_text cv_text_r drum_lane_abbr drum_lane_name str_cat str_cpy str_len vx_kit
 vx_level 288 text vx_mt
+vx_life 202 text og_sin vx_lnz
 vx_line 86 text og_line_a vx_col
+vx_lnz 76 text vx_hash
 vx_mt 28 text
 vx_pl 118 text og_cos og_sin vx_line
 vx_poly 84 text vx_line

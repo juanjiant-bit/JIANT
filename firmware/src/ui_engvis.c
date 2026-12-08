@@ -900,7 +900,6 @@ static void vx_kit(const track_t *t, int32_t cx, int32_t cy, int32_t s, int32_t 
         if (en || e[i])                                  /* (its time runs with the sound: in silence it rests) */
             vxs.tl[i] += dt * (uint32_t)(60 * 256 + e[i] * 300) * 30u / 256000u;
     }
-    vx_line(&f, -60 * 16, 40 * 16, 60 * 16, 40 * 16, 26);   /* the floor */
     vx_line(&f, 46 * 16, -24 * 16, 48 * 16, 40 * 16, 41);   /* the crash's stem, the hi-hat's stand */
     vx_line(&f, -52 * 16, -2 * 16, -52 * 16, 40 * 16, 41);
     for (i = 0; i < (int32_t)NELEM(VK_B); i++) {         /* (V10.8.55: the beings a table, one call) */
@@ -955,6 +954,29 @@ static uint32_t vx_ang(uint32_t mt, int32_t r1000)
     return mt * (uint32_t)r1000 * 2670u >> 16;          /* (mod 2^32: an angle's 16 bits exact) */
 }
 static int32_t vx_hash(uint32_t n) { n = (n ^ 61u) ^ (n >> 16); n *= 9u; n ^= n >> 4; n *= 668265261u; return (int32_t)((n ^ (n >> 15)) & 255u); }
+/* (V10.9.02, the owner: "que se muevan un poco mas como seres vivos") a being's life, out of the clock alone (no state):
+ * a smooth noise (a value a second, eased between), its activity in bouts (still, then busy), its wander, a breath */
+static int32_t vx_lnz(uint32_t t, uint32_t sd)
+{
+    uint32_t i = t >> 10, fr = t & 1023u;
+    int32_t a = vx_hash(i * 7919u + sd * 104729u) - 128, b = vx_hash((i + 1u) * 7919u + sd * 104729u) - 128;
+    fr = fr * fr * (3072u - 2u * fr) >> 20;
+    return a + ((b - a) * (int32_t)fr >> 10);
+}
+/* f moved by up to ax, ay (Q4 px), breathing; o: the bob's height (Q4 px, its hops when busy) out */
+static __attribute__((noinline)) void vx_life(vxf_t *f, uint32_t mt, uint32_t sd, int32_t ax, int32_t ay, int32_t *o)
+{
+    uint32_t t = mt * 17u >> 7;                          /* (the being's own time, ms: it lives while it sounds, still in silence) */
+    int32_t act = vx_lnz(t >> 2, sd ^ 0x5Au), go = act > 0 ? act * 2 : 0;        /* (0..254: a bout every few seconds) */
+    int32_t wx = vx_lnz(t * 3u >> 2, sd), wy = vx_lnz(t * 3u >> 2, sd + 77u), jx = vx_lnz(t * 5u, sd + 5u);
+    int32_t br = og_sin((t * 25u + (uint32_t)vx_lnz(t >> 1, sd + 9u) * 90u) & 65535u);   /* (~2.6 s, never even) */
+    int32_t hop = og_sin((t * 160u + sd * 9000u) & 65535u);
+    hop = (hop < 0 ? -hop : hop) * go >> 15;                                       /* (0..254: little hops in a bout) */
+    f->cx += (wx * ax >> 7) + (jx * ax * go >> 16);
+    f->cy += (wy * ay >> 8) - (hop * ay >> 8);
+    f->s = f->s * (1024 + (br >> 10) + (go >> 4)) >> 10;                            /* (+-3 %: the breath; a bout swells) */
+    if (o) *o = hop * ay >> 8;
+}
 /* the squash of a hit (Q8): e (0..256) at age ms (22 rad/s, e^-6t) */
 static int32_t vx_sq(int32_t e, uint32_t age)
 {
@@ -1091,6 +1113,8 @@ static VX_CODE void vx_analog(const track_t *t, const int32_t *A, int32_t en_hom
     int32_t en = vx_level(t, 3, en_home), note, j, i, cy = 32;
     uint32_t mt = vxs.mt[3], age = vx_age(t, 3, &note), a0 = vx_ang(mt, 4), a1 = vx_ang(mt, 100);
     vxf_t f = vx_uf(A, 112, 32);
+    vx_life(&f, mt, 3u, 96, 64, 0);
+    a0 += (uint32_t)vx_lnz(mt * 17u >> 8, 31u) * 120u;      /* (it turns as it likes) */
     int32_t dr = (p[P_E6] * 516 >> 8), cut = (p[P_E4] * 516 >> 8), res = (p[P_E5] * 516 >> 8), hb = (dr * 56 >> 8), nz = (p[P_E3] * 516 >> 8);
     int32_t sq = vx_sq(102 + (en * 154 >> 8), age), R = 432 + (en * 52 >> 8), am = 72 + (en * 64 >> 8);
     int32_t sx = 256 + (sq * 56 >> 8), sy = 256 - (sq * 56 >> 8), rc, beat, det = p[P_E1], c[4] = {0, cy, sx, sy};
@@ -1227,13 +1251,12 @@ static VX_CODE void vx_fm6(const track_t *t, const int32_t *A, int32_t en_home, 
 {
     vxfm_t o;
     vxf_t f = vx_uf(A, 100, 0);
-    int32_t en = vx_level(t, 4, en_home), x0 = 9999, x1 = -9999, y0 = 9999, s, l = 9999, r = -9999, k, j, fb;
+    int32_t en = vx_level(t, 4, en_home), x0 = 9999, x1 = -9999, y0 = 9999, s, k, j, fb;   /* (V10.9.02, the owner: no arrow, "para que estén más flotando") */
     uint32_t mt = vxs.mt[4], age = vx_age(t, 4, 0);
     vxs.kc = 1;
     vx_fm_ops(t, &o);
     for (k = 0; k < 6; k++) {
         x0 = o.x[k] < x0 ? o.x[k] : x0; x1 = o.x[k] > x1 ? o.x[k] : x1; y0 = o.y[k] < y0 ? o.y[k] : y0;
-        if (o.car >> k & 1u) { l = o.x[k] < l ? o.x[k] : l; r = o.x[k] > r ? o.x[k] : r; }
     }
     x0 -= 16 * 16; x1 += 18 * 16; y0 -= 13 * 16;         /* (fitTo: the colony fills the frame, at most 1.75 x) */
     s = f.s * 124 * 16 / (x1 - x0);
@@ -1243,11 +1266,22 @@ static VX_CODE void vx_fm6(const track_t *t, const int32_t *A, int32_t en_home, 
     f.cx -= ((x0 + x1) / 2 * s) >> 8;
     f.cy -= ((y0 + 47 * 16) / 2 * s) >> 8;
     f.s = s;
-    l = (l < -160 ? l : -160) - 128;                    /* the output: the floor, an arrow out */
-    r = (r > 160 ? r : 160) + 192;
-    vx_line(&f, l, 38 * 16, r, 38 * 16, 36 + en / 2);
-    vx_line(&f, r - 48, 36 * 16, r, 38 * 16, 77 + en / 2);
-    vx_line(&f, r - 48, 40 * 16, r, 38 * 16, 77 + en / 2);
+    {                                                    /* (V10.9.02) each bicho its own life: a sway, a breath in; a
+                                                         * carrier hops in its bouts, the ones stacked on it with it */
+        int32_t hh[6], h, cx[6];
+        vxf_t g;
+        for (k = 0; k < 6; k++) {
+            g.cx = g.cy = 0; g.s = 256;
+            vx_life(&g, mt, 40u + (uint32_t)k, 10, 24, &h);
+            hh[k] = (o.car >> k & 1u) ? h : 0;
+            cx[k] = o.x[k];
+            o.x[k] += g.cx;
+            o.rad[k] = o.rad[k] * (g.s < 256 ? g.s : 512 - g.s) >> 8;
+        }
+        for (k = 0; k < 6; k++)
+            for (j = 0; j < 6; j++)
+                if (hh[j] && cx[j] == cx[k]) o.y[k] -= hh[j];
+    }
     for (k = 0; k < 6; k++)                              /* the wires: down, across, down; pulses as fast as the ratio */
         for (j = 0; j < 6; j++)
             if (o.m[k] >> j & 1u) {
@@ -1265,10 +1299,11 @@ static VX_CODE void vx_fm6(const track_t *t, const int32_t *A, int32_t en_home, 
                     }
                 }
             }
-    for (k = 0; k < 6; k++)                              /* the carriers' legs, on the floor */
+    for (k = 0; k < 6; k++)                              /* the carriers' legs, dangling (V10.9.02: no floor, they float) */
         if (o.car >> k & 1u)
             for (j = -1; j <= 1; j += 2)
-                vx_line(&f, o.x[k] + (j * o.rad[k] * 115 >> 8), o.y[k] + (o.rad[k] * 179 >> 8), o.x[k] + (j * o.rad[k] * 154 >> 8), 38 * 16,
+                vx_line(&f, o.x[k] + (j * o.rad[k] * 115 >> 8), o.y[k] + (o.rad[k] * 179 >> 8),
+                        o.x[k] + (j * o.rad[k] * 154 >> 8) + (vx_lnz(mt * 17u >> 6, (uint32_t)(k * 2 + j + 9)) >> 2), o.y[k] + o.rad[k] + 4 * 16,
                         51 + (o.amp[k] * 77 >> 8));
     fb = clamp(o.p[FP_FB] + t->p[P_E1], 0, 7);           /* FB: a curled tail */
     {
@@ -1338,7 +1373,6 @@ static VX_CODE void vx_fm6env(const track_t *t)
     x[4] = x[5] - VFW(op[FP_R1 + 3]);
     y[4] = y[3];
     y[5] = y[0];
-    vx_line(&f, -60 * 16, 26 * 16, 60 * 16, 26 * 16, 26);
     for (i = -20 * 16; i < 22 * 16; i += 48)             /* the key let go */
         vx_line(&f, x[4], i, x[4], i + 22, 31);
     for (k = 0; k < 5; k++)                              /* (3: the hold, no stage of its own) */
@@ -1413,7 +1447,6 @@ static VX_CODE void vx_wheel(const track_t *t, const int32_t *A, int32_t en_home
     if (vxs.nms[5] != n0)                                /* a note: CLICK's bubbles out of the worms' mouths */
         for (i = 0; i < 9u; i++)
             if (drw_level(p, i) && vx_hash(i + vxs.nage[5] * 9u) < click) vxs.bub[i] = fm1_ms | 1u;
-    vx_line(&f, -62 * 16, 30 * 16, 62 * 16, 30 * 16, 31 + (en * 77 >> 8));
     for (i = 0; i < 9u; i++) {
         int32_t l = drw_level(p, i), X = (-48 + (int32_t)i * 12) * 16, pp = (int32_t)i == pk ? perc : 0;
         int32_t h = 48 + l * 102 + (pp * 160 >> 8) + (en * l * 10 >> 8), th = 64 + l * 35, c0 = (en * 51 >> 8) + hb + (pp * 102 >> 8);
@@ -1609,6 +1642,7 @@ static VX_SEG void vx_phase(const track_t *t, const int32_t *A, int32_t en_home)
     int32_t c[4] = {0, cy, 256, 235};
     uint32_t dr = mt * (uint32_t)det * 6606u >> 16;
     vxs.kc = 1;
+    vx_life(&f, mt, 7u, 128, 24, 0);
     for (i = 0; i < 128; i++) {                          /* two cycles out: WAVE then WAVE2, FB, the second line, SUB */
         uint32_t w = i >= 64 ? w2 : w1, ph = ((uint32_t)(i & 63) * 1024u + (uint32_t)((prev * fb >> 9)) + 65536u) & 65535u;
         int32_t s = vx_pdw(w, (uint32_t)dcw, ph);
@@ -1632,7 +1666,6 @@ static VX_SEG void vx_phase(const track_t *t, const int32_t *A, int32_t en_home)
         if (i) vx_line(&f, px, py, x, y, 64 + (s < 0 ? -s : s) * 102 / 4096 + en / 4);
         px = x; py = y;
     }
-    vx_line(&f, -60 * 16, 36 * 16, 60 * 16, 36 * 16, 26);
     {   /* the head: the eyestalks (they pull in on a note), the tentacles, the mouth shouting with the level */
         int32_t hx = -44 * 16, hy = 18 * 16, st = 144 * (sh ? 115 : 256) / 256 * (256 + en / 5) / 256, mo = (en * 42 >> 8);
         for (k = 0; k < 2; k++) {
@@ -1720,7 +1753,6 @@ static VX_SEG void vx_lofi(const track_t *t, const int32_t *A, int32_t en_home)
         sy[i] = 6 * 16 + ((og_sin(cr * 22u / 10u - (uint32_t)i * 8344u) * amp) >> 15) - (i ? 0 : 64);
     }
 #define VR(i) ((i) ? 147 - (i) * 8 : 176)
-    vx_line(&f, -54 * 16, 33 * 16, 54 * 16, 33 * 16, 26);
     for (i = 1; i <= 8; i++) {                           /* legs: lifted where the bit is high */
         int32_t r = VR(i), b = bc[8 - i], sw = (og_sin(cr * 4u + (uint32_t)i * 13560u) * 22) >> 15, k;
         for (k = -1; k <= 1; k += 2) {
@@ -1997,6 +2029,7 @@ static __attribute__((noinline)) void vx_gsnail(const track_t *t, const vxf_t *f
     uint32_t i;
     int32_t j, q[2 * 25], x = 0, y = 0, X, Y, r;
     (void)pa; (void)pb; (void)pc; (void)p;
+    vx_life(&f, mt, 11u, 128, 24, 0);
                                      /* (V10.8.55, the owner: as the CARACOL was drawn) a snail crawling
                                                      * to the left: its head and eyestalks there (pulling in on a note,
                                                      * the mouth shouting with the level), its foot's sole the wave on
@@ -2013,7 +2046,6 @@ static __attribute__((noinline)) void vx_gsnail(const track_t *t, const vxf_t *f
         if (i) vx_line(&f, x, y, X, Y, 64 + (s < 0 ? -s : s) * 102 / 4096 + en / 4);
         x = X; y = Y;
     }
-    vx_line(&f, -60 * 16, 36 * 16, 60 * 16, 36 * 16, 26);
     for (j = 0; j < 2; j++) {                        /* the eyestalks */
         uint32_t a = 65536u - 20316u - (uint32_t)j * 4588u + (uint32_t)((og_sin(vx_ang(mt, 50) + (uint32_t)j * 10430u) * 834) >> 15);
         x = hx + 48 + ((og_cos(a) * st) >> 15); y = hy - 48 + ((og_sin(a) * st) >> 15);
@@ -2210,7 +2242,6 @@ static VX_SEG void vx_gx(const track_t *t, const int32_t *A, int32_t en_home, co
     case GK_TUBES:                                       /* tube worms: a drawbar each (its digit under it) out of its tube,
                                                          * waving at its harmonic, its crown as many tentacles as that; the
                                                          * sound sways them */
-        vx_line(&f, -62 * 16, 30 * 16, 62 * 16, 30 * 16, 31 + (en * 77 >> 8));
         for (i = 0; i < n; i++) {
             int32_t l = drw_level(p, i), X = (-48 + (int32_t)i * 12) * 16, top = 30 * 16 - (6 + l * 7) * 16, th = 64 + l * 35, hx = X, hy, m;
             int32_t b = (og_sin(vx_ang(mt, 90) + i * 7000u) * (8 + en / 3)) >> 15, c0 = (en * 51 >> 8) + (pa * 56 >> 8);
