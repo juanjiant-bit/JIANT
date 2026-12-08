@@ -69,7 +69,7 @@ static const uint8_t AN_DMAP[AN_NMODE][8] = {
     [AN_WING] = {0,10,11,16,12}, [AN_GLOTT] = {0,13,14,0,0,0,0,15}
 };
 static uint32_t an_mode(const int16_t *p) { return (uint32_t)clamp(p[P_E0], 0, AN_NMODE - 1); }
-static const param_desc_t *animal_desc(const track_t *t, uint32_t k)
+static __attribute__((noinline)) const param_desc_t *animal_desc(const track_t *t, uint32_t k)
 {
     uint32_t n = AN_DMAP[an_mode(t->p)][k & 7u];
     return n ? &AN_DESC[n - 1u] : 0;
@@ -143,7 +143,7 @@ static void animal_init(voice_t *v, uint32_t mode, int fresh)
     }
 }
 
-static void animal_note_on(track_t *t, voice_t *v)
+static __attribute__((noinline)) void animal_note_on(track_t *t, voice_t *v)
 {
     animal_init(v, an_mode(t->p), !v->env && !v->env_out);   /* (a retrigger keeps the kept slots: no click) */
 }
@@ -210,7 +210,7 @@ static int32_t cmos_block(const track_t *t, voice_t *v)
 }
 
 /* the pattern of the other modes: the syllable's envelope (Q15) into s[3]; the voice's level (Q15) */
-static int32_t animal_amp(track_t *t, voice_t *v, int32_t adsr)
+static __attribute__((noinline)) int32_t animal_amp(track_t *t, voice_t *v, int32_t adsr)
 {
     const int16_t *p = t->p;
     uint32_t mode = an_mode(p), s3, ph, inc, g, n, cnt, spd, env;
@@ -281,7 +281,7 @@ static int32_t an_hook(const voice_t *v, int32_t depth16)
 }
 
 /* ------------------------------------------------------------------ render --- */
-static void animal_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+static __attribute__((noinline)) void animal_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
     uint32_t mode = an_mode(p), i;
@@ -511,6 +511,77 @@ static void animal_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     }
 }
 
+/* ---------------------------------------------------------------------- DOG --- */
+/* (V10.9.00) DOG (the Discord: "Is having a dog feasible for the animal synth?"), MODE 5, appended: the five modes'
+ * code and tables above are the sound's pinned layout and stay as they were (an_mode clamps 5 to GLOTT, so to them a
+ * DOG is a GLOTT); the engine's hooks below run the dog around them: a bark is GLOTT's glottal pulse through its two
+ * formants (MOUTH; SIZE the tract), its period doubling and chaos (GROWL, GLOTT's ROUGH), its breath (RASP, its AIR),
+ * GLOTT's syllables (RATE, GROUP: woof .. woof woof), and here: the pitch drops fast from 7 st above the key
+ * (GLOTT's SWEEP hook cancelled, its shape e^-4u over the syllable kept), the formants falling with it ("w-uf"), SIZE
+ * also the register (small yap .. big woof: +-16 st about the key); HOWL (> 0) a held note glides up into a howl
+ * (up to ~8 st, the formants opening, the syllables' gaps filled: one long call), WHINE (HOWL < 0) higher and faster
+ * (up to 16 st, nasal). The howl's progress: voice_t vjit (FORMANT's, padding to ANIMAL), 0 at the note, a random
+ * step a block while the key is held (s[7]'s generator), the glide from 32 to 127 (~0.4 s, then ~1.3 s; a whine faster) */
+#define AN_DOG AN_NMODE
+#define AN_LATE __attribute__((section(".rodata.dog")))   /* (app.ld: past the code, the sound's tables not moved) */
+static const char *const N_AN_MODE6[] AN_LATE = {"CMOS", "PULSE", "WHSTL", "WING", "GLOTT", "DOG"};
+static const param_desc_t DOG_DESC[4] AN_LATE = {
+    {"MODE", F_ENUM, 0, AN_DOG, 0, N_AN_MODE6},
+    {"GROWL", F_PCT, 0, 127, 0, 0}, {"HOWL", F_BIPCT, -64, 63, 0, 0}, {"RASP", F_INT, 0, 40, 22, 0}
+};
+static const param_desc_t *dog_desc(const track_t *t, uint32_t k)
+{
+    k &= 7u;
+    if (!k)                                              /* MODE: the six names (ENG_ANIMAL's edit: the five's table) */
+        return DOG_DESC;
+    if (t->p[P_E0] >= AN_DOG && (k == 2u || k == 4u || k == 7u))
+        return &DOG_DESC[k == 2u ? 1 : k == 4u ? 2 : 3];
+    return animal_desc(t, k);
+}
+static void dog_note_on(track_t *t, voice_t *v)
+{
+    v->vjit = 0;
+    animal_note_on(t, v);
+}
+/* the howl's weight (Q15, smoothstep over the progress 32 .. 127) */
+static int32_t dog_w(const voice_t *v)
+{
+    int32_t x = clamp((v->vjit - 32) * 345, 0, 32767);
+    x = (((x * x) >> 15) * (98304 - 2 * x)) >> 15;
+    return x > 32767 ? 32767 : x;
+}
+static int32_t dog_amp(track_t *t, voice_t *v, int32_t adsr)
+{
+    int32_t l = animal_amp(t, v, adsr), ho = t->p[P_E4], h, e;
+    if (t->p[P_E0] < AN_DOG || !ho)
+        return l;
+    h = clamp(v->vjit, 0, 127);
+    if (v->gate && h < 127 && (noise32(&v->s[7]) >> 24) < (ho < 0 ? 56u : 32u))
+        h++;
+    v->vjit = (int8_t)h;
+    e = v->s[3] & 0xFFFF;                                /* (the syllable's gaps filled as it howls) */
+    return l + mulq15(adsr, mulq15(32767 - e, dog_w(v)));
+}
+static void dog_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    const int16_t *p = t->p;
+    vmod_t d;
+    int32_t ho, o, w;
+    if (p[P_E0] < AN_DOG) {
+        animal_render(t, v, out, n, m);
+        return;
+    }
+    d = *m;
+    ho = p[P_E4];
+    w = dog_w(v);
+    /* the drop from 7 st above, as GLOTT's hook decays (its SWEEP's added back: cancelled) */
+    o = ((ho * 6 + 112) * an_exp2n(-((int32_t)((uint32_t)v->s[2] >> 16) * 23637 >> 16))) >> 15;
+    o += ho ? (ho * (ho < 0 ? -4 : 2) * w) >> 15 : 0;
+    d.cutoff += o * 12 + (ho < 0 ? w >> 4 : 0);          /* (the formants with it; a whine's nasal: up ~6 st more) */
+    d.pitch16 += o + (64 - p[P_E3]) * 4;
+    animal_render(t, v, out, n, &d);
+}
+
 /* {MODE, PRESS, CHAOS, SIZE | SWEEP, RATE, GROUP, TEMP} (as each mode names them: animal_desc) */
 static const preset_t ANIMAL_PRESETS[] = {
     /* (V10.6i, pruned in place: the stored numbers kept, PROGRAM CHANGE too) the calls kept as they were (CMOS: the
@@ -569,7 +640,8 @@ static const engine_t ENG_ANIMAL = {
     .name = "ANIMAL",
     .page_title = {"CREATURE", "HABITS"},
     .edit = {
-        {"MODE", F_ENUM, 0, AN_NMODE - 1, 0, N_ANIMAL_MODE},
+        {"MODE", F_ENUM, 0, AN_DOG, 0, N_ANIMAL_MODE},   /* (V10.9.00: 0..5 stored; its names, DOG too, dog_desc's:
+                                                         * this table the five's, pinned) */
         {"PRESS", F_PCT, 0, 127, 100, 0},
         {"CHAOS", F_PCT, 0, 127, 0, 0},
         {"SIZE", F_INT, 0, 127, 64, 0},
@@ -582,9 +654,9 @@ static const engine_t ENG_ANIMAL = {
     .npresets = NELEM(ANIMAL_PRESETS),
     .knob = {P_E1, P_E4, P_E5, P_E3},
     .keep = 0x33,                /* the resonators, the formants, the tone poles */
-    .note_on = animal_note_on,
-    .render = animal_render,
-    .amp = animal_amp,
-    .desc = animal_desc,
+    .note_on = dog_note_on,      /* (V10.9.00: DOG around the five's pinned code) */
+    .render = dog_render,
+    .amp = dog_amp,
+    .desc = dog_desc,
 };
 

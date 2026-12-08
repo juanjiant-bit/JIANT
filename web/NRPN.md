@@ -207,7 +207,7 @@ Each engine's EDIT values as its preset 1 shows them (a mode may rename one: DES
 | ADD 13 | 120 | COMB | 0..127 | 0 | |
 | ADD 13 | 121 | DECAY | 0..127 | 127 | |
 | ADD 13 | 122 | MOTION | -64..63 | 0 | |
-| ANIMAL 14 | 115 | MODE | 0..4 | 0 | CMOS PULSE WHSTL WING GLOTT |
+| ANIMAL 14 | 115 | MODE | 0..5 | 0 | CMOS PULSE WHSTL WING GLOTT DOG |
 | ANIMAL 14 | 116 | TOUCH | 0..127 | 100 | |
 | ANIMAL 14 | 117 | COUPLE | 0..127 | 0 | |
 | ANIMAL 14 | 118 | SIZE | 0..127 | 64 | |

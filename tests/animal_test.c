@@ -15,7 +15,11 @@
  *    mode at the corners of its knobs, 8 notes at velocity 127, LEVEL 127: no voice sum past 2 x VOICE_FS a voice
  *    and no mix sample at full scale.
  * 5. cost: host ns per sample and voice, per mode (for information; the counts: tests/cpu_vg.c eng/ANIMAL.*).
- * 6. demos into DEMODIR: every preset playing a short phrase (each note a call), and the five modes. */
+ * 6. demos into DEMODIR: every preset playing a short phrase (each note a call), and the five modes.
+ * 7. (V10.9.00) DOG (MODE 5, around GLOTT's pinned code): the bark's pitch drops (early above late), SIZE the
+ *    register (a small yap over an octave above a big woof), the pitch on the key (an octave apart: x2), HOWL a held
+ *    note gliding up (> 4 st by 2.5 s, none at HOWL 0, the level kept), WHINE (HOWL < 0) higher; demos DOG_YAP,
+ *    DOG_WOOF, DOG_HOWL into DEMODIR. */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
@@ -311,8 +315,8 @@ static void presets(void)
     check(what, worst < 0.01);
     check("every preset's voices end after its release", ends);
     check("a note from silence renders the same samples again (every preset)", same);
-    for (m = 0; m < AN_NMODE; m++)
-        for (k = 0; k < 128u; k++) {                    /* the corners of the seven knobs */
+    for (m = 0; m <= AN_DOG; m++)
+        for (k = 0; k < 128u; k++) {                    /* the corners of the seven knobs (V10.9.00: DOG's too) */
             int16_t e[8];
             for (i = 1; i < 8u; i++)
                 e[i] = (k >> (i - 1)) & 1u ? param_desc_of(eng_an(), P_E0 + i)->max : param_desc_of(eng_an(), P_E0 + i)->min;
@@ -369,10 +373,113 @@ static void cost(void)
                 mix_block(o, CTL);
             t[k] = (now_s() - t0) / (nb * CTL) * 1e9;
         }
-        if (m < AN_NMODE)
-            printf(" %s %.1f", N_ANIMAL_MODE[m], (t[1] - t[0]) / 8);
+        printf(" %s %.1f", m < AN_NMODE ? N_ANIMAL_MODE[m] : "IDLE", (t[1] - t[0]) / 8);
     }
     printf("\n");
+}
+
+static uint32_t wav_block(FILE *w);
+/* ----------------------------------------------------------------- DOG --- */
+/* (V10.9.00) a held note's pitch track at t seconds (y from 0) */
+/* (the autocorrelation's first lag within 90 % of its best, 60 .. 2000 Hz over 40 ms: F0, not a formant) */
+static double dog_hz(const double *y, double t)
+{
+    uint32_t i0 = (uint32_t)(t * FS), n = FS / 25, k, best = 0, k0 = FS / 2000, k1 = FS / 60;
+    static double ac[FS / 60 + 1];
+    double bv = -1;
+    for (k = k0; k <= k1; k++) {
+        double a = 0, b0 = 0, b1 = 0;
+        uint32_t i;
+        for (i = 0; i < n; i++)
+            a += y[i0 + i] * y[i0 + i + k], b0 += y[i0 + i] * y[i0 + i], b1 += y[i0 + i + k] * y[i0 + i + k];
+        ac[k] = a / (sqrt(b0 * b1) + 1e-30);
+        if (ac[k] > bv)
+            bv = ac[k], best = k;
+    }
+    for (k = k0 + 1; k < best; k++)
+        if (ac[k] >= 0.9 * bv && ac[k] >= ac[k - 1] && ac[k] >= ac[k + 1])
+            return (double)FS / k;
+    return best ? (double)FS / best : 0;
+}
+static void dog(const char *dir)
+{
+    int16_t e[8] = {AN_DOG, 100, 0, 64, 0, 60, 0, 0};   /* HOLD: one call as long as the note; no growl, no rasp */
+    double a, b, f[2], l[2];
+    char what[220];
+    uint32_t k;
+    setup(-1, e);
+    voice_render(57, 0, Y, FS);
+    a = dog_hz(Y, 0.005), b = dog_hz(Y, 0.6);
+    snprintf(what, sizeof what, "DOG: the bark's pitch drops: %.0f Hz early, %.0f Hz once dropped (%+.1f st)", a, b, 12 * log2(b / a));
+    check(what, a > b * 1.2);
+    for (k = 0; k < 2u; k++) {
+        e[3] = k ? 112 : 16;
+        setup(-1, e);
+        voice_render(57, 0.5, Y, FS / 4);
+        f[k] = dog_hz(Y, 0.05);
+    }
+    snprintf(what, sizeof what, "DOG: SIZE the register: a small yap %.0f Hz, a big woof %.0f Hz", f[0], f[1]);
+    check(what, f[0] > 2.2 * f[1]);
+    e[3] = 64;
+    for (k = 0; k < 2u; k++) {
+        setup(-1, e);
+        voice_render(57 + 12 * k, 0.6, Y, FS / 4);
+        f[k] = dog_hz(Y, 0.05);
+    }
+    snprintf(what, sizeof what, "DOG: on the key: %.1f / %.1f Hz an octave apart (x%.3f)", f[0], f[1], f[1] / f[0]);
+    check(what, fabs(f[1] / f[0] - 2) < 0.05);
+    for (k = 0; k < 2u; k++) {
+        e[4] = k ? 50 : 0;
+        setup(-1, e);
+        voice_render(57, 0, Y, 3 * FS);
+        f[k] = 12 * log2(dog_hz(Y, 2.6) / dog_hz(Y, 0.6));
+        if (!k)
+            b = dog_hz(Y, 2.6);
+        l[k] = 20 * log10(rms(Y + 2 * FS, FS, 0) + 1e-9);
+    }
+    snprintf(what, sizeof what, "DOG: HOWL 50 glides a held note up %+.1f st by 2.6 s (HOWL 0: %+.1f), sounding at %.1f dB", f[1], f[0], l[1]);
+    check(what, f[1] > 4 && fabs(f[0]) < 0.5 && l[1] > -30);
+    e[4] = -64;
+    setup(-1, e);
+    voice_render(57, 0, Y, 3 * FS);
+    a = 12 * log2(dog_hz(Y, 2.6) / b);
+    snprintf(what, sizeof what, "DOG: WHINE (HOWL -64) higher: %+.1f st over HOWL 0's at 2.6 s", a);
+    check(what, a > 12);
+    if (dir) {                                           /* the demos: a yap, a woof, a howl */
+        static const struct { const char *n; int16_t e[8]; uint8_t note, len, gap, cnt; } D[3] = {
+            {"DOG_YAP", {AN_DOG, 110, 30, 24, 0, 100, 2, 8}, 64, 3, 4, 4},
+            {"DOG_WOOF", {AN_DOG, 90, 60, 110, 0, 70, 3, 12}, 52, 4, 6, 3},
+            {"DOG_HOWL", {AN_DOG, 90, 20, 80, 50, 40, 0, 8}, 55, 40, 10, 1}};
+        uint32_t d, s, t, frames;
+        for (d = 0; d < 3u; d++) {
+            char path[512];
+            FILE *w;
+            snprintf(path, sizeof path, "%s/%s.wav", dir, D[d].n);
+            if (!(w = fopen(path, "wb")))
+                continue;
+            wav_hdr(w, 0);
+            memset(trk, 0, sizeof trk);
+            host_tracks_init();
+            host_preset(&trk[0], eng_an(), (uint32_t)preset_of(d == 2u ? "WOLF" : "DOG BARK"));   /* (their sends) */
+            for (k = 0; k < 8u; k++)
+                trk[0].p[P_E0 + k] = D[d].e[k];
+            frames = 0;
+            for (s = 0; s < D[d].cnt; s++) {
+                uint32_t len = D[d].len * (FS / 10u), note = D[d].note - (s & 1u) * 2u;
+                trk_note_on(&trk[0], note, 110);
+                for (t = 0; t < len + D[d].gap * (FS / 10u); t += CTL) {
+                    if (t - len < CTL)
+                        trk_note_off(&trk[0], note);
+                    frames += wav_block(w);
+                }
+            }
+            for (t = 0; t < FS; t += CTL)
+                frames += wav_block(w);
+            fseek(w, 0, SEEK_SET);
+            wav_hdr(w, frames);
+            fclose(w);
+        }
+    }
 }
 
 /* --------------------------------------------------------------- demos --- */
@@ -443,6 +550,7 @@ int main(int argc, char **argv)
     pulse();
     whistle();
     presets();
+    dog(argc > 1 ? argv[1] : 0);
     cost();
     if (argc > 1) {
         for (pi = 0; pi < ENG_ANIMAL.npresets; pi++)

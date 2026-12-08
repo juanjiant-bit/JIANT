@@ -9,6 +9,7 @@
  * the sequencer, the parts, the buses, the master) and CALLGRIND_DUMP_STATS_AT(its name). Sections:
  *   eng/<ENGINE>   one part, 8 notes held (VOICE: 4), the engine's heaviest preset (hostsim.c's list)
  *   eng/ANIMAL.<MODE>  (0.8.3) ANIMAL's five sources at their heaviest: 8 notes, no gaps (GROUP HOLD), every option on
+ *                  (V10.9.00: and DOG, HOWL on)
  *   rev/<TYPE>     a pad soaked in the reverb, each REVERB TYPE (ROOM SPRING SHIMR RESO CLOUD)
  *   dly/<RATE>     (0.8.4) a pad into the delay, its line at the full rate, half, a quarter (fx.c dly_lo); (snd2)
  *                  .drive: DRIVE 100 (codex/djfx: .throw gone with THROW)
@@ -140,10 +141,10 @@ int main(void)
         {"ANALOG", "FAT BASS", 8}, {"PHASE", "STRING", 8}, {"LOFI", "BYTE BENT", 8}, {"VOICE", "WOW BASS", 4},
         {"WHEEL", "ROCK DRIVE", 8}, {"DRUM", "", 8}, {"WEST", "METAL", 8}, {"FM6", "BRASS", 8}, {"ANIMAL", "ROAR", 8},
         {"WAVE", "FORMANT", 8}};                        /* (WAVE: its heaviest, B mixed, three voices a note) */
-    static const int16_t AM[AN_NMODE][8] = {           /* (0.8.3) ANIMAL's modes, every option on, no gaps */
+    static const int16_t AM[AN_DOG + 1][8] = {         /* (0.8.3) ANIMAL's modes, every option on, no gaps */
         {AN_CMOS, 127, 127, 64, 63, 127, 0, 40}, {AN_PULSE, 127, 127, 26, 63, 127, 0, 22},
         {AN_WHSTL, 127, 127, 40, 63, 127, 0, 22}, {AN_WING, 127, 127, 64, 63, 127, 0, 22},
-        {AN_GLOTT, 127, 127, 64, 63, 127, 0, 40}};
+        {AN_GLOTT, 127, 127, 64, 63, 127, 0, 40}, {AN_DOG, 127, 127, 64, 63, 127, 0, 40}};   /* (V10.9.00: HOWL on) */
     static const char *const RT[5] = {"ROOM", "SPRING", "SHIMR", "RESO", "CLOUD"};
     char name[40];
     uint32_t i, e;
@@ -161,7 +162,7 @@ int main(void)
             if (n < 4u) { printf("cpu_vg: the part does not sound (%u voices)\n", n); return 1; }
         }
     }
-    for (i = 0; i < AN_NMODE; i++) {                    /* (0.8.3) ANIMAL's five sources */
+    for (i = 0; i <= AN_DOG; i++) {                     /* (0.8.3) ANIMAL's five sources (V10.9.00: and DOG) */
         uint32_t k;
         vg_quiet();
         set_engine_of(&trk[0], ENGI_ANIMAL);
@@ -173,7 +174,7 @@ int main(void)
             mix_block(vo, CTL);
         for (k = 0; k < 8u; k++)
             trk_note_on(&trk[0], 48 + 4 * k, 100);
-        snprintf(name, sizeof name, "eng/ANIMAL.%s", N_ANIMAL_MODE[i]);
+        snprintf(name, sizeof name, "eng/ANIMAL.%s", N_AN_MODE6[i]);
         vg_section(name);
     }
     for (i = 0; i < 2u; i++) {                          /* (V10.7.36) WEST's heaviest corners; (V10.7.37) every stage on with
