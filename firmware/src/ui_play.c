@@ -2485,6 +2485,74 @@ static uint32_t pm_sig(uint32_t kind)
         for (k = 0; k < NTRK; k++) h = h * 7u + (uint32_t)track_env[k] / 2048u;
     return h;
 }
+/* (beta58, the owner: "un identificador de acordes ... cada vez que tocas 3 o mas notas aparezca la root y el acorde con
+ * su extension escrito en la pantalla en un cartelito, que incluya acordes complejos") the notes held (seq.c ch_keys)
+ * named as a chord: every note held tried as the root, each against the shapes below (the intervals from the root, a
+ * bit each; the fifth may be left out), the simplest shape on the bass first; another bass than the root after a slash;
+ * nothing that fits: the notes' names. Shown while held and 1.5 s after, a black label over the picture */
+static const struct { uint16_t m; char s[9]; } PL_CH[] = {
+    {0x091, ""}, {0x089, "MIN"}, {0x049, "DIM"}, {0x111, "AUG"}, {0x085, "SUS2"}, {0x0A1, "SUS4"},
+    {0x891, "MAJ7"}, {0x491, "7"}, {0x489, "MIN7"}, {0x889, "MINMAJ7"}, {0x449, "MIN7-5"}, {0x249, "DIM7"},
+    {0x291, "6"}, {0x289, "MIN6"}, {0x4A1, "7SUS4"}, {0x095, "ADD9"}, {0x08D, "MINADD9"}, {0x0B1, "ADD11"},
+    {0x895, "MAJ9"}, {0x495, "9"}, {0x48D, "MIN9"}, {0x295, "6/9"}, {0x28D, "MIN6/9"}, {0x4A5, "9SUS4"},
+    {0x4B5, "11"}, {0x4AD, "MIN11"}, {0x8B5, "MAJ11"}, {0x695, "13"}, {0xA95, "MAJ13"}, {0x68D, "MIN13"},
+    {0x493, "7-9"}, {0x499, "7#9"}, {0x4D1, "7#11"}, {0x591, "7-13"}, {0x451, "7-5"}, {0x511, "7#5"},
+    {0x8D1, "MAJ7#11"}, {0x911, "MAJ7#5"}, {0x89D, "MINMAJ9"}, {0x4D5, "9#11"}, {0x593, "7-9-13"}, {0x49B, "7-9#9"},
+    {0x55B, "7ALT"}, {0x6D5, "13#11"}, {0x693, "13-9"}, {0x44D, "MIN9-5"}, {0x24D, "DIM9"}};
+static uint32_t pl_ch_gen = 0xFFFFFFFFu, pl_ch_at, pl_ch_held;
+static char pl_ch_nm[24];
+static void pl_chord(void)
+{
+    uint32_t m = 0, n = 0, i, r, j, bass = 0xFFu, best = 0xFFFFu, br = 0, bj = 0;
+    if (ch_gen == pl_ch_gen) return;
+    pl_ch_gen = ch_gen;
+    for (i = 0; i < 128u; i++)
+        if ((ch_keys[i >> 5] >> (i & 31u)) & 1u) {
+            if (bass == 0xFFu) bass = i % 12u;
+            if (!((m >> (i % 12u)) & 1u)) n++;
+            m |= 1u << (i % 12u);
+        }
+    if (n < 3u) {                                       /* (fewer: the last name stays 1.5 s from now) */
+        if (pl_ch_held) pl_ch_at = fm1_ms | 1u;
+        pl_ch_held = 0;
+        return;
+    }
+    pl_ch_held = 1;
+    for (r = 0; r < 12u; r++) {
+        uint32_t rel;
+        if (!((m >> r) & 1u)) continue;
+        rel = ((m >> r) | (m << (12u - r))) & 0xFFFu;
+        for (j = 0; j < NELEM(PL_CH); j++) {
+            uint32_t t = PL_CH[j].m, sc;
+            if (rel == t) sc = j;
+            else if ((t & 0x80u) && rel == (t & ~0x80u) && n >= 3u) sc = j + 60u;   /* (no fifth) */
+            else continue;
+            sc += r == bass ? 0u : 200u;
+            if (sc < best) { best = sc; br = r; bj = j; }
+        }
+    }
+    if (best == 0xFFFFu) {                              /* (no shape: the notes) */
+        pl_ch_nm[0] = 0;
+        for (i = 0; i < 12u && str_len(pl_ch_nm) < 18u; i++)
+            if ((m >> ((bass + i) % 12u)) & 1u) {
+                if (pl_ch_nm[0]) str_cat(pl_ch_nm, " ", sizeof pl_ch_nm);
+                str_cat(pl_ch_nm, NOTE_NM((bass + i) % 12u), sizeof pl_ch_nm);
+            }
+    } else {
+        str_cpy(pl_ch_nm, NOTE_NM(br), sizeof pl_ch_nm);
+        str_cat(pl_ch_nm, PL_CH[bj].s, sizeof pl_ch_nm);
+        if (br != bass) { str_cat(pl_ch_nm, "/", sizeof pl_ch_nm); str_cat(pl_ch_nm, NOTE_NM(bass), sizeof pl_ch_nm); }
+    }
+    pl_ch_at = fm1_ms | 1u;
+}
+static int pl_ch_on(void) { return pl_ch_at && (pl_ch_held || fm1_ms - pl_ch_at < 1500u); }
+static void pl_ch_draw(void)                            /* the label: top middle of the picture */
+{
+    const aafont_t *f = pl_face(pl_ch_nm, 200);
+    int32_t w = text_w(f, pl_ch_nm) + 20, h = f == &AF_L ? 26 : 22;
+    pl_pill(120 - w / 2, 6, w, h, RM_BLACK, pl_px(120 - w / 2, 6));
+    pl_text_f(120, 6 + h / 2, f, pl_ch_nm, RM_CREAM, RM_BLACK);
+}
 /* the panel: the room's object; 0 = none (the page's graph there) */
 static uint16_t pl_ob, pl_ot;
 static void pl_unflash(void) { if (pl_fl) { ux.bg = pl_ob; ux.text = pl_ot; pl_fl = 0; } }
@@ -2500,7 +2568,8 @@ static int play_mid(void)
     {
         uint16_t fb = 0;
         pl_fl = kind == PM_SLCR && pl_flash(&fb);
-        sig = pm_sig(kind) + (pl_fl ? (fb + 1u) * 2654435761u : 0u);
+        pl_chord();
+        sig = pm_sig(kind) + (pl_fl ? (fb + 1u) * 2654435761u : 0u) + (pl_ch_on() ? str_hash(0x5bd1e995u, pl_ch_nm) | 1u : 0u);
         if (pl_fl) { pl_ob = ux.bg; pl_ot = ux.text; ux.bg = fb; ux.text = pl_ink(fb); }
     }
     if (!ui.force && kind == pl_mid_kind && sig == pl_mid_sig) { pl_unflash(); return 1; }
@@ -2551,6 +2620,7 @@ static int play_mid(void)
     default: break;
     }
     cv_oy = 0;
+    if (pl_ch_on()) pl_ch_draw();                       /* (beta58) the chord played */
     cv_blit(0, kind == PM_HOME ? PL_HOME_Y : PL_MID_Y);
     pl_unflash();
     return 1;
