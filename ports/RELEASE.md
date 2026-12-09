@@ -4,7 +4,11 @@ GPL-3.0. **Not yet tried on an MPC Sample: testers welcome.**
 
 | File | What it is |
 | --- | --- |
-| `JIANT-FM-MPC-Sample-V10.8.92-mpc1.zip` | JIANT BIO for the **Akai MPC Sample**, started from the microSD card (README inside). |
+| `JIANT-FM-MPC-Sample-V10.8.92-mpc2.zip` | JIANT BIO for the **Akai MPC Sample**, started from the microSD card (README inside). |
+
+**Fixed in V10.8.92-mpc2:** the fader (KNOB 4) and K1..K3 moved their parameter by the wrong amount (too far when moved
+fast, a short list at once, a wide value not to its end). Now they are absolute: bottom the minimum, top the maximum,
+proportional between, on every page; after a page change the parameter waits until the fader passes its value (no jumps).
 
 **New since the previous MPC preview (V10.8.48-mpc1):** the firmware up to V10.8.92, **JIANT BIO**.
 
@@ -58,6 +62,11 @@ Problems and test reports: [Issues](https://github.com/juanjiant-bit/JIANT/issue
 **JIANT BIO V10.8.92 para la Akai MPC Sample: preview.** El último firmware público de la FM-1, V10.8.92 "JIANT BIO"
 (hasta ahora JIANT FM), como el instrumento entero de la MPC Sample, con los motores de samples que solo un CPU más
 grande puede correr. Gratis, GPL-3.0. **Todavía no se probó en una MPC Sample: buscamos testers.**
+
+**Arreglado en V10.8.92-mpc2:** el fader (KNOB 4) y K1..K3 movían su parámetro una cantidad equivocada (de más al moverlos
+rápido, una lista corta de una, un valor amplio sin llegar al final). Ahora son absolutos: abajo el mínimo, arriba el
+máximo, proporcional en el medio, en todas las páginas; al cambiar de página el parámetro espera a que el fader pase por
+su valor (sin saltos).
 
 **Nuevo desde la preview anterior para la MPC (V10.8.48-mpc1):** el firmware hasta V10.8.92, **JIANT BIO**.
 

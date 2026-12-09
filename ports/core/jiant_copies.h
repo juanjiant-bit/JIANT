@@ -62,6 +62,7 @@ extern "C" {
     X(void, jiant_keys, (uint32_t held)) \
     X(void, jiant_encoder, (enum jiant_encoder role, int32_t steps)) \
     X(void, jiant_master, (uint32_t level)) \
+    X(void, jiant_knob_absolute, (uint32_t knob, uint32_t pos, uint32_t top, int sync)) \
     X(const uint16_t *, jiant_screen, (void)) \
     X(uint32_t, jiant_screen_draws, (void)) \
     X(uint32_t, jiant_led_buttons, (void)) \

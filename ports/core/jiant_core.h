@@ -96,6 +96,12 @@ void jiant_buttons(uint32_t held);
 void jiant_keys(uint32_t held);
 void jiant_encoder(enum jiant_encoder role, int32_t steps);
 void jiant_master(uint32_t level);         /* the MASTER knob, 0..1023 */
+/* KNOB 1..4 (knob 0..3) from an absolute control (a pot, a fader) at pos of 0..top, instead of jiant_encoder's
+ * detents: bottom the parameter's first value, top its last, proportional between, whatever its range (a list, a
+ * wide value), without KNOB ACCEL; pickup: a parameter it has not driven (another page, track, sound) follows once
+ * the control passes its value. A knob that is no plain parameter there (a cursor, a list's pick, a layer's) gets
+ * one detent per position. sync 1: the control's position only (at startup), nothing turned */
+void jiant_knob_absolute(uint32_t knob, uint32_t pos, uint32_t top, int sync);
 
 /* the screen: 240 x 240 RGB565, high byte first as the panel takes it; draws counts the changes */
 const uint16_t *jiant_screen(void);

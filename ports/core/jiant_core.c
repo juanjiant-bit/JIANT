@@ -241,6 +241,146 @@ JC_API void jiant_keys(uint32_t held) { web_keys(held); }
 JC_API void jiant_encoder(enum jiant_encoder role, int32_t steps) { web_enc((uint32_t)role, steps); }
 JC_API void jiant_master(uint32_t level) { web_master(level); }
 
+/* ------------------------------------------------------------------ absolute knobs ---
+ * KNOB 1..4 from a pot or a fader (jiant_knob_absolute). The FM-1's knobs are endless and relative, with KNOB ACCEL
+ * (ui_input.c accel): fed raw position deltas, a fader's 0..127 swept a 0..127 parameter 1:1 slowly, x2..x16 when
+ * moved fast (a batch of detents in one read is a fast turn), past the end of a short list at once, and short of a
+ * wide one (BPM, a long time). Here the position is a place in the parameter's own detents (param_turn's: an enum's
+ * shown order, a named INT's names, LFO RATE's ranks, an inverted percentage the way the knob turns it): bottom its
+ * first, top its last, proportional between, sent as the exact detents from the value now, unaccelerated, through
+ * the page's own knob handler (motion recording, MIDI LEARN, NRPN out, the card: as a turn). Pickup: a parameter
+ * the control has not driven (another page, another track, a sound loaded, the value changed elsewhere) follows
+ * only once the control passes its value, so nothing jumps. A knob that is no plain parameter here (a list, a
+ * cursor, a layer's, the menu) gets the moves as detents, one per position, unaccelerated. */
+typedef struct { const void *id; int32_t rank, n; } jc_knob_t;
+
+/* KNOB k's parameter as ui_input.c's knob loop turns it now: the plain paths only (the macros, home_param,
+ * edit_param's page_desc past its special pages); 0 anything else */
+static int jc_knob_probe(uint32_t k, jc_knob_t *o)
+{
+    const page_t *pg;
+    const param_desc_t *d;
+    int16_t *vp = 0;
+    int32_t v, w;
+    uint32_t i, nn;
+    if (!web_booted || k > 3u || ui.menu || ui.confirm || name_on() || ui.uboot || layer_held() || fx_lock_on ||
+        (layer_allowed() && (ui.ly || ui.layer || lys.quiet)) || gen_on() || lock_held())
+        return 0;
+    pg = cur_page();
+    if (home_macros() || (!ui.home && pg->graph == GR_PUNCH && pg->id[0] == 0xFF)) {
+        o->id = &macro_v[k];
+        o->rank = macro_v[k];
+        o->n = 128;
+        return 1;
+    }
+    if (ui.entry_open && !ui.home && pg->graph == GR_ROLL && !grid_on() && (k == 0u || (ui.ent_arp && k < 3u)))
+        return 0;
+    if (ui.home)
+        d = home_param(k, &vp);
+    else {                                              /* edit_param: its pages that are not page_desc's */
+        if (eu_hold && ((k == 3u && pg->id[0] == ID_EU0) || (k == 1u && pg->id[0] == P_FTYPE)))
+            return 0;
+        if (BAR_PAGE(pg) && k == 0u)
+            return 0;
+        switch (pg->graph) {
+        case GR_COMP: case GR_FUGUE: case GR_DXSND: case GR_SWARM: case GR_FOCUS: case GR_LYRSTEP: case GR_TRACKGEN:
+        case GR_EVENTS: case GR_MOTION: case GR_SONG: case GR_BROWSE: case GR_TOOLS: case GR_LIVE: case GR_SLOTS:
+        case GR_USER:
+            return 0;
+        default:
+            break;
+        }
+        if (SONG_PARTS(pg) || SONG_TAKE(pg) || SONG_CLIPS(pg) || SONG_TRK(pg) || pg->scope == SC_STEP ||
+            pg->scope == SC_TRK || (chain_busy() && pg->graph == GR_STEPS) || SPLIT_PAGE(pg) || FIT_PAGE(pg) ||
+            ((act_cols() >> k) & 1u) || fop_page(pg->graph) ||
+            pg->id[0] == ID_MX0 || ((pg->graph == GR_SLPIT || pg->graph == GR_MSEQ) && k == 0u) ||
+            (pg->graph == GR_MOD && k < 3u))
+            return 0;
+        d = page_desc(pg, k, &vp);
+    }
+    if (!d || !vp || d->max == d->min)
+        return 0;
+    v = *vp;
+    w = d->max - d->min + 1;
+    o->id = vp;
+    if (d == &TP[P_LRATE]) {                            /* (param_turn's places, in the order it turns them) */
+        o->rank = lrate_rank(v);
+        o->n = 142;
+    } else if (d == &VCONS_DESC) {
+        o->rank = (int32_t)vcons_rank(v);
+        o->n = 128;
+    } else if (enum_order(d)) {
+        o->rank = enum_rank(d, v) - d->min;
+        o->n = w;
+    } else if (d->fmt == F_INT && d->names && (i = name_of(d, v, &nn), nn < (uint32_t)w)) {
+        o->rank = (int32_t)i;
+        o->n = (int32_t)nn;
+    } else if (d->fmt == F_PCTINV) {                    /* (right: the value down) */
+        o->rank = d->max - clamp(v, d->min, d->max);
+        o->n = w;
+    } else {
+        o->rank = clamp(v, d->min, d->max) - d->min;
+        o->n = w;
+    }
+    return o->n > 1;
+}
+
+static struct {
+    int16_t pos;                                        /* the control's last position (-1: none yet) */
+    uint8_t picked;                                     /* the parameter follows it */
+    const void *id;                                     /* .. which one */
+    int32_t driven;                                     /* the place it was last sent to */
+    int32_t sent;                                       /* the detents written for it (not taken yet while there) */
+} jc_kn[4] = {{-1, 0, 0, 0, 0}, {-1, 0, 0, 0, 0}, {-1, 0, 0, 0, 0}, {-1, 0, 0, 0, 0}};
+
+/* detents for KNOB k: unaccelerated (ui_input.c accel: no last read, a new turn), replacing (set) or added */
+static void jc_knob_steps(uint32_t k, int32_t steps, int set)
+{
+    uint32_t role = JIANT_E_K1 + k, e = panel.enc[role] % 7u;
+    ui.enc_t[role] = 0;
+    web_enc_steps[e] = (set ? 0 : web_enc_steps[e]) + steps * panel.dir[role];
+}
+
+JC_API void jiant_knob_absolute(uint32_t knob, uint32_t pos, uint32_t top, int sync)
+{
+    jc_knob_t p;
+    int32_t last, t, lt;
+    uint32_t role, e;
+    int ours;
+    if (knob > 3u || !top)
+        return;
+    if (pos > top)
+        pos = top;
+    last = jc_kn[knob].pos;
+    jc_kn[knob].pos = (int16_t)(pos > 32767u ? 32767u : pos);
+    role = JIANT_E_K1 + knob;
+    e = panel.enc[role] % 7u;
+    if (sync || last < 0 || (uint32_t)last == pos)
+        return;
+    if (!jc_knob_probe(knob, &p)) {                     /* not a parameter here: the moves as detents */
+        jc_kn[knob].picked = 0;
+        jc_kn[knob].id = 0;
+        jc_knob_steps(knob, (int32_t)pos - last, 0);
+        return;
+    }
+    t = (int32_t)(((uint64_t)pos * (uint32_t)(p.n - 1) * 2u + top) / (2u * top));   /* (rounded) */
+    lt = (int32_t)(((uint64_t)(uint32_t)last * (uint32_t)(p.n - 1) * 2u + top) / (2u * top));
+    ours = jc_kn[knob].sent && web_enc_steps[e] == jc_kn[knob].sent * panel.dir[role];   /* (sent, not taken yet) */
+    if (!jc_kn[knob].picked || p.id != jc_kn[knob].id || (p.rank != jc_kn[knob].driven && !ours)) {
+        if (ours)
+            web_enc_steps[e] = 0;                       /* (another parameter's detents, not taken: not this one's) */
+        jc_kn[knob].sent = 0;
+        jc_kn[knob].id = p.id;
+        jc_kn[knob].picked = (uint8_t)((lt <= p.rank && p.rank <= t) || (t <= p.rank && p.rank <= lt));   /* pickup:
+                                                         * the control passed over the value */
+        if (!jc_kn[knob].picked)
+            return;
+    }
+    jc_kn[knob].driven = t;
+    jc_kn[knob].sent = t - p.rank;                      /* (from the value now: what was not taken is replaced) */
+    jc_knob_steps(knob, t - p.rank, 1);
+}
+
 JC_API const uint16_t *jiant_screen(void) { return web_fb; }
 JC_API uint32_t jiant_screen_draws(void) { return web_draws; }
 JC_API uint32_t jiant_led_buttons(void) { return web_lit_buttons(); }

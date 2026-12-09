@@ -44,7 +44,9 @@ The MPC as the FM-1's panel
 - PLAY: PLAY. STOP: stops it. SEQ REC or SAMPLE REC: REC.
   MINUS / PLUS: OCT - / OCT +.
 - The wheel: SELECT. SHIFT + wheel: PRESETS.
-- K1, K2, K3 and the fader: KNOB 1 to 4. SHIFT + K1: ALGORITHM.
+- K1, K2, K3 and the fader: KNOB 1 to 4, absolute: bottom the parameter's
+  minimum, top its maximum. After a page change the parameter waits until
+  the control passes its value (no jumps). SHIFT + K1: ALGORITHM.
 - MAIN VOLUME: MASTER.
 - MIDI in from the DIN and USB ports: channels 1-6 play tracks 1-6, and
   MIDI clock follows GLO > CLOCK.

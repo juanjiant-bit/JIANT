@@ -34,6 +34,10 @@ if [ "${1:-}" = test ]; then
     $CC -O2 -ffp-contract=off -std=gnu99 -w "-DFELUCCA_VERSION=\"$VERSION\"" -Ibuild/gen -Ifirmware/src -Iports/core \
         ports/core/sample_test.c -lm -o "$OUT/sample_test"
     "$OUT/sample_test" "$OUT/hp_state.bin"
+    # KNOB 1..4 from absolute controls (jiant_knob_absolute: the MPC Sample's fader and K1..K3), the internals at hand
+    $CC -O2 -ffp-contract=off -std=gnu99 -w "-DFELUCCA_VERSION=\"$VERSION\"" -Ibuild/gen -Ifirmware/src -Iports/core \
+        ports/core/knob_test.c -lm -o "$OUT/knob_test"
+    "$OUT/knob_test"
     # .. and the FM-1's side: that project loaded by the core built as the FM-1 is (no host power)
     $CC -O2 -ffp-contract=off -std=gnu99 -w "-DFELUCCA_VERSION=\"$VERSION\"" -Ibuild/gen -Ifirmware/src -Iports/core \
         ports/core/fm1_load_test.c -lm -o "$OUT/fm1_load_test"

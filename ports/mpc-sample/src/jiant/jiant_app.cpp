@@ -224,6 +224,11 @@ void JiantApp::apply(const Command& c)
     case Command::Buttons: jiant_buttons(c.value); break;
     case Command::Encoder: jiant_encoder(static_cast<enum jiant_encoder>(c.encoder), c.steps); break;
     case Command::Master: jiant_master(c.value); break;
+    case Command::Knob:                         // K1..K3, the fader: absolute (SHIFT + K1: ALGORITHM, the place kept)
+        if (c.steps)
+            jiant_encoder(JIANT_E_ALGO, c.steps);
+        jiant_knob_absolute(c.encoder, c.value, jiant_port::kKnobTop, c.sync);
+        break;
     case Command::Midi: jiant_midi(uint8_t(c.value), uint8_t(c.value >> 8), uint8_t(c.value >> 16)); break;
     case Command::Record:                       // SAMPLE REC: start (the source into the slot, until again) or stop
         if (jiant_rec_state(nullptr, nullptr))

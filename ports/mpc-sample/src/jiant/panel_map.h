@@ -13,8 +13,11 @@
 //   PLAY    PLAY        STOP     PLAY when playing           SEQ REC / SAMPLE REC  REC
 //   MINUS   OCT -       PLUS     OCT +
 //   wheel   SELECT      SHIFT + wheel  PRESETS
-//   K1 K2 K3, FADER     KNOB 1..4 (turned, as the FM-1's encoders: one step per position moved)
-//   SHIFT + K1          ALGORITHM
+//   K1 K2 K3, FADER     KNOB 1..4, absolute (all four are pots / a fader, 0..127): bottom the parameter's first value,
+//                       top its last, proportional between, whatever its range; pickup on another page or parameter
+//                       (ports/core jiant_knob_absolute). Not the FM-1's endless encoders' detents: as detents, with
+//                       KNOB ACCEL, a fast move swept x2..x16 and a list or a wide value went too far or not far enough
+//   SHIFT + K1          ALGORITHM (one track a position moved)
 //   MAIN VOLUME         MASTER
 //   wheel push          back to the MPC's own app (sample-base)
 //   SAMPLE              the SAMPLE BROWSER over the screen: the slots, JIANT/Samples, recording (sample_browser.h;
@@ -32,14 +35,16 @@ enum Fm1Encoder : uint8_t { SELECT, ALGO, PRESET, K1, K2, K3, K4, NoEncoder = 25
 // what the surface asks of the device: whole masks for keys and buttons (as the panel reads them), steps for an
 // encoder, the master level
 struct Command {
-    enum Kind : uint8_t { None, Keys, Buttons, Encoder, Master, Midi, Record } kind = None;   // (Record: the SAMPLE
-                             // BROWSER's SAMPLE REC, sample_browser.h: encoder the slot, value the source)
-    uint32_t value = 0;      // Keys, Buttons: the mask; Master 0..1023; Midi: status | d1 << 8 | d2 << 16
-    uint8_t encoder = 0;
-    int32_t steps = 0;
+    enum Kind : uint8_t { None, Keys, Buttons, Encoder, Master, Midi, Record, Knob } kind = None;   // (Record: the
+                             // SAMPLE BROWSER's SAMPLE REC, sample_browser.h: encoder the slot, value the source)
+    uint32_t value = 0;      // Keys, Buttons: the mask; Master 0..1023; Midi: status | d1 << 8 | d2 << 16;
+                             // Knob: the position, 0..kKnobTop
+    uint8_t encoder = 0;     // Knob: KNOB 1..4 as 0..3
+    int32_t steps = 0;       // Knob: ALGORITHM's steps (SHIFT + K1: the position a reference only)
+    bool sync = false;       // Knob: the position a reference only (at startup, SHIFT + K1)
 };
 
-constexpr unsigned kKeys = 27, kPads = 16, kWindows = 4;
+constexpr unsigned kKeys = 27, kPads = 16, kWindows = 4, kKnobTop = 127;
 constexpr std::array<uint8_t, kWindows> kWindowStart {0, 4, 8, 11};
 
 // the MPC's buttons (sample-base surface/controls.h SurfaceButton order) -> the FM-1's
@@ -106,7 +111,8 @@ public:
         return {Command::Buttons, buttons_};
     }
 
-    // an absolute control moved (`syncing`: its position at startup, a reference only) or the wheel turned
+    // an absolute control moved (`syncing`: its position at startup, a reference only) or the wheel turned. K1..K3
+    // and the fader: KNOB 1..4 at a position (Knob; the core maps it onto the parameter, jiant_knob_absolute)
     Command control(unsigned c, uint8_t value, int delta, bool syncing)
     {
         if (c == Wheel)
@@ -117,11 +123,12 @@ public:
             return {};
         int last = position_[c];
         position_[c] = int16_t(value);
-        if (syncing || last < 0 || value == last)
-            return {};
-        static constexpr uint8_t knob[] = {NoEncoder, K1, K2, K3, K4};
-        uint8_t enc = (c == Knob1 && shift_) ? uint8_t(ALGO) : knob[c];
-        return {Command::Encoder, 0, enc, int32_t(value) - last};
+        Command k {Command::Knob, value > kKnobTop ? kKnobTop : value, uint8_t(c - Knob1), 0, syncing};
+        if (!syncing && c == Knob1 && shift_) {         // ALGORITHM: a track a position; KNOB 1 keeps the place
+            k.sync = true;
+            k.steps = last < 0 ? 0 : int32_t(value) - last;
+        }
+        return k;
     }
 
     unsigned window() const { return window_; }

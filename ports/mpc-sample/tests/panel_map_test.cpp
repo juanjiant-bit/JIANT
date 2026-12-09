@@ -48,16 +48,31 @@ int main()
     p.button(SampleSelect, false, false);
     CHECK(p.button(Erase, true, false).kind == Command::None, "an unmapped button does nothing");
 
-    CHECK(p.control(Knob1, 64, 0, true).kind == Command::None, "a knob's start position is a reference only");
+    c = p.control(Knob1, 64, 0, true);
+    CHECK(c.kind == Command::Knob && c.sync && c.encoder == 0 && c.value == 64, "a knob's start position: a reference");
     c = p.control(Knob1, 67, 0, false);
-    CHECK(c.kind == Command::Encoder && c.encoder == K1 && c.steps == 3, "K1 moved +3: KNOB 1 three steps");
-    c = p.control(Fader, 10, 0, false);
-    CHECK(c.kind == Command::None, "the fader's first move only sets its reference");
-    c = p.control(Fader, 5, 0, false);
-    CHECK(c.encoder == K4 && c.steps == -5, "then FADER is KNOB 4");
+    CHECK(c.kind == Command::Knob && !c.sync && c.encoder == 0 && c.value == 67 && c.steps == 0,
+          "K1 at 67: KNOB 1 at 67 of 127 (absolute, the core maps it onto the parameter)");
+    c = p.control(Fader, 0, 0, true);
+    CHECK(c.kind == Command::Knob && c.sync && c.encoder == 3 && c.value == 0, "the fader's start position");
+    {   // the fader, bottom to top and back: KNOB 4 at its position, every one, whatever the speed
+        bool ok = true;
+        for (unsigned v = 1; v <= 127; ++v) {
+            c = p.control(Fader, uint8_t(v), 0, false);
+            ok = ok && c.kind == Command::Knob && c.encoder == 3 && c.value == v && !c.sync && c.steps == 0;
+        }
+        for (int v = 126; v >= 0; v -= 9) {
+            c = p.control(Fader, uint8_t(v), 0, false);
+            ok = ok && c.kind == Command::Knob && c.encoder == 3 && c.value == unsigned(v);
+        }
+        CHECK(ok, "FADER is KNOB 4 at its position (0..127), up slowly and down fast: no steps, no acceleration");
+    }
+    c = p.control(Knob3, 127, 0, false);
+    CHECK(c.kind == Command::Knob && c.encoder == 2 && c.value == 127 && c.steps == 0, "K3 is KNOB 3 at 127");
     p.button(Shift, true, false);
     c = p.control(Knob1, 66, 0, false);
-    CHECK(c.encoder == ALGO && c.steps == -1, "SHIFT + K1 is ALGORITHM");
+    CHECK(c.kind == Command::Knob && c.steps == -1 && c.sync && c.value == 66,
+          "SHIFT + K1 is ALGORITHM (-1), KNOB 1 only told where K1 is");
     c = p.control(Wheel, 0, 2, false);
     CHECK(c.encoder == PRESET && c.steps == 2, "SHIFT + wheel is PRESETS");
     p.button(Shift, false, false);

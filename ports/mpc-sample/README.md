@@ -25,6 +25,18 @@ top of `panel_map.h`): the pages new since V10.8.48 (WAVE's, MATH's MORE with TI
 GATE, GLO > PADS and GLOBAL ENVELOPE, HOME's LIFE, SEQ EDIT ...) are reached as on the FM-1, with SELECT (the wheel)
 and the section buttons. The [manual](../../docs/MANUAL.md) is the FM-1's.
 
+**K1, K2, K3 and the FADER are KNOB 1..4, absolute.** The MPC's K1..K3 are pots and the fader a slider, all four
+absolute CCs 0..127 (sample-base `surface/controls.h`: CC 16, 17, 18, 20; bottom 0, top 127), not the FM-1's endless
+encoders. So they are not sent as detents (as such, with the FM-1's KNOB ACCEL, a fast move swept a parameter x2..x16,
+a short list jumped end to end in a few millimetres, a wide value never reached its end): the core places the
+parameter where the control is ([`jiant_knob_absolute`](../core/jiant_core.h)): **bottom its minimum, top its maximum,
+proportional between**, whatever its range (0..127, -12..12, a list of names, LFO RATE), slow or fast, through the
+page's own knob (recorded, learned, sent as NRPN, its card shown, as a turn). **Pickup:** on another page, track or
+sound, or when the value changed elsewhere, the parameter keeps its value until the control passes it, then follows
+(no jumps). Where a knob is no plain parameter (a list's pick, a cursor, a layer's map, the menu) the control moves it
+one detent per position, without acceleration. SHIFT + K1 is ALGORITHM (one track per position); MAIN VOLUME is
+MASTER.
+
 ## Build
 
 ```sh
@@ -36,7 +48,8 @@ ports/mpc-sample/build.sh docker    # the MPC's ARM64 build in sample-base's ima
 Linux (or an ARM64 chroot under qemu-user) `build.sh` alone makes the MPC's binary; it must run on glibc 2.36 or older
 (Debian bookworm, Ubuntu 22.04).
 
-The tests: the control map and the SAMPLE BROWSER's (`tests/panel_map_test.cpp`), a note through the whole firmware
+The tests: the control map and the SAMPLE BROWSER's (`tests/panel_map_test.cpp`), the knobs and the fader as
+absolute controls on pages of different ranges, with pickup (`ports/core/knob_test.c`, in `ports/core/build.sh test`), a note through the whole firmware
 (`--self-test`, which the SD boot also runs before it starts JIANT), the screen (`--preview`), the music saved on the
 card coming back in a new process (`--persist-write`, `--persist-read`), and the samples (`--samples-write`,
 `--samples-read`: slots loaded from a 24-bit 48 kHz stereo and a float 22.05 kHz mono WAV through `slots.json`, a bar of
@@ -183,7 +196,7 @@ packets, which needs checking that its output queue keeps a SysEx split that way
 ## Release
 
 ```sh
-python3 ports/mpc-sample/tools/make_release.py V10.8.92-mpc1 --binary <the ARM64 build>
+python3 ports/mpc-sample/tools/make_release.py V10.8.92-mpc2 --binary <the ARM64 build>
 ```
 
 writes `ports/mpc-sample/dist/JIANT-FM-MPC-Sample-<version>.zip`: an `autorun` folder for the top of the card (signed as

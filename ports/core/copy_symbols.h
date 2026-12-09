@@ -55,6 +55,7 @@
 #define jiant_host_us JC_SYM(jiant_host_us)
 #define jiant_input JC_SYM(jiant_input)
 #define jiant_keys JC_SYM(jiant_keys)
+#define jiant_knob_absolute JC_SYM(jiant_knob_absolute)
 #define jiant_led_buttons JC_SYM(jiant_led_buttons)
 #define jiant_led_keys JC_SYM(jiant_led_keys)
 #define jiant_load_governed JC_SYM(jiant_load_governed)
