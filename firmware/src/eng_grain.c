@@ -88,6 +88,8 @@ typedef struct {
     uint32_t wk;                     /* (beta27) the window's step a sample, 512 << 12 / len, rounded up: no divide */
     int8_t pan;
     uint8_t on;
+    uint8_t lv;                      /* (beta45) FEEDBACK on a slot: the grain's level, 255 full, each repeat lower */
+    uint32_t p0;                     /* .. where it began (a repeat from there) */
     srd_t r;
 } grain_t;
 #define GR_CAP 16u                                      /* (beta27) grains a part at once, its voices together (the CPU:
@@ -145,7 +147,8 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
     uint32_t shim = gr_amt(t, GX_SHIM), fr, F, base, travel, len, every, win, osc = (uint32_t)ear_x(t, GRAIN_X, GX_PLAY) == GP_OSC, oinc = m->inc;
     int32_t spray, spread, det, rev, gain;
     int live = sl >= SMP_LIVE;
-    uint32_t re = 0, rc = 0, busy;
+    uint32_t re = 0, rc = 0, busy, fbs = live || osc ? 0u : gr_amt(t, GX_FB) * 115u / 127u;   /* (beta45: FEEDBACK on a
+                                                         * slot, each repeat's level: up to 90 %, Q7) */
     if (GR_VI(t, v) >= GR_NV) {
         ev->done = 1;
         return;
@@ -173,6 +176,12 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
             gain = 65536 / (int32_t)(np + 1u);          /* (the windows overlapping np deep, in phase: they add) */
             if (gain > 30000) gain = 30000;
         } else
+        {   /* (beta45) FORMANT in CLOUD: the grains transposed (+-2 octaves), the place and the time as they were */
+            int32_t fo = ear_x(t, GRAIN_X, GX_FORM);
+            if (fo)
+                base = (uint32_t)(umul64(base, ear_ratio(fo * 16)) >> 16);
+        }
+        if (!osc)
         {   /* (the overlap: grains at random places add as its square root; the cloud about as loud at any DENSITY) */
             uint32_t ov = len * 16u / every, r = 1;
             if (ov > GR_N * 16u)
@@ -247,8 +256,9 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
                                                          * the oldest gives way) */
             uint32_t ph = (uint32_t)ev->td.hold, q = ph + oinc;
             ev->td.hold = (int32_t)q;
-            if (q < ph) {
-                uint32_t old = 0;
+            if (q < ph && (ear_alt[ti][1] <= 0 || (ear_rand(ti) >> 25) * 100u >= (uint32_t)ear_alt[ti][1] * 128u)) {
+                uint32_t old = 0;                       /* (beta45: SKIP, DENSITY's knob in OSC: a period's grain
+                                                         * left out at its odds; sputter, a lower octave) */
                 for (k = 0; k < GR_N && !g; k++)
                     if (!gs[k].on)
                         g = &gs[k];
@@ -319,6 +329,8 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
             g->pan = (int8_t)(((int32_t)j - 64) * spread / 127);
             g->r.ok = 0;
             g->on = 1;
+            g->lv = 255u;
+            g->p0 = g->pos;
         }
         if (!osc && ev->td.hold > 0)
             ev->td.hold--;
@@ -334,6 +346,8 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
                 rc++;
             }
             x = mulq15(x, gr_win(win, gg->age, gg->wk));
+            if (gg->lv < 255u)
+                x = (x * gg->lv) >> 8;
             op = gg->pos;
             q = gg->pos + (uint32_t)gg->inc;
             if (gg->inc > 0 && q >= F) q -= F;
@@ -341,8 +355,23 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
             gg->pos = q;
             if (++gg->age >= gg->len || (!live && !osc && (gg->inc > 0 ? q < op : q > op))) {   /* (beta44: a
                                                          * slot's grain ends rather than wraps) */
-                gg->on = 0;
-                busy--;
+                uint32_t nl = (uint32_t)gg->lv * fbs >> 7;
+                if (fbs && nl >= 20u) {                 /* (beta45) FEEDBACK on a slot: the grain again from where it
+                                                         * began, lower each time (a granular echo); SHIMMER: an octave
+                                                         * up at its odds, the cascade LIVE has */
+                    gg->lv = (uint8_t)nl;
+                    gg->pos = gg->p0;
+                    gg->age = 0;
+                    gg->r.ok = 0;
+                    if (shim && (ear_rand(ti) >> 25) < shim && gg->len >= 128u && (gg->inc > 0 ? gg->inc : -gg->inc) < (4 << 16)) {
+                        gg->inc *= 2;
+                        gg->len = (uint16_t)(gg->len / 2u);
+                        gg->wk = ((512u << 12) + gg->len - 1u) / gg->len;
+                    }
+                } else {
+                    gg->on = 0;
+                    busy--;
+                }
             }
             acc += x;                                   /* (beta27: GAIN and the amplitude once a sample, on the
                                                          * sums: the centre, the left side, the right) */

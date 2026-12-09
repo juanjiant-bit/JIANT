@@ -1555,6 +1555,69 @@ static void test_morph(void)
              a0, b0, a1, b1, a2, b2, ga, gb);
     check(what, a0 > 10 * b0 && b1 > 10 * a1 && a2 > 0.3 * a0 && b2 > 0.2 * a0 && gb > 3 * ga);
 }
+/* (beta45, the owner: "siempre todos los knobs deben poder hacer algo") the knobs a mode used to leave doing nothing:
+ * each one, at its two ends, two different sounds there (the distance between them over their level) */
+#define AL_N (FS * 8u / 10u)
+static double al_a[AL_N], al_b[AL_N];
+static void al_run(uint32_t eng, uint32_t pi, const int16_t *ov, uint32_t nov, int alt, int altv, double *out)
+{
+    static int32_t o[2 * CTL];
+    uint32_t b, i, n = 0, k;
+    uint8_t n1 = eng == ENGI_DRUM ? 36 : 60, n2 = eng == ENGI_DRUM ? 38 : 67;
+    tracks_init(); smp_init();
+    preset(&trk[0], eng, pi);
+    trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
+    for (k = 0; k < nov; k++) trk[0].p[ov[2 * k]] = ov[2 * k + 1];
+    memset(ear_alt, 0, sizeof ear_alt);
+    if (alt >= 0) ear_alt[0][alt] = (int16_t)altv;
+    trk_note_on(&trk[0], n1, 110);
+    for (b = 0; b < AL_N / CTL; b++) {
+        if (n == FS / 5u / CTL * CTL) trk_note_on(&trk[0], n2, 100);
+        if (n == FS * 45u / 100u / CTL * CTL) { trk_note_off(&trk[0], n1); trk_note_off(&trk[0], n2); }
+        input_block(eng == ENGI_INPUT);
+        mix_block(o, CTL);
+        smp_tap(o, CTL);
+        for (i = 0; i < CTL; i++, n++) out[n] = (o[2 * i] + 0.7 * o[2 * i + 1]) / 65536.0;
+    }
+    memset(ear_alt, 0, sizeof ear_alt);
+    silence();
+}
+static double al_dist(void)
+{
+    double d = 0, e = 0;
+    uint32_t i;
+    for (i = 0; i < AL_N; i++) { d += (al_a[i] - al_b[i]) * (al_a[i] - al_b[i]); e += al_a[i] * al_a[i] + al_b[i] * al_b[i]; }
+    return sqrt(d / (e / 2 + 1e-12));
+}
+static void test_alive(void)
+{
+    static const struct { const char *what; uint32_t eng, pi; int16_t ov[6]; uint32_t nov; int16_t id, lo, hi; int alt; } AL[] = {
+        {"SAMPLER GATE: SLICES' knob (CYCLE)", ENGI_SAMPLE, 0, {P_E3, 1}, 1, -1, 0, 0, 0},
+        {"SAMPLER ONE: XFADE's knob (FADE)", ENGI_SAMPLE, 4, {P_E3, 0}, 1, P_MORPH, 0, 127, -1},
+        {"SAMPLER REV: STRETCH", ENGI_SAMPLE, 0, {P_E3, 4}, 1, P_DXIMG, 0, 63, -1},
+        {"SAMPLER PING: SHIFT", ENGI_SAMPLE, 0, {P_E3, 3}, 1, P_LN7, 0, 12, -1},
+        {"GRAIN on a slot: FEEDBACK", ENGI_GRAIN, 0, {0}, 0, P_LN7, 127, 0, -1},
+        {"GRAIN CLOUD: FORMANT", ENGI_GRAIN, 0, {0}, 0, P_ED_PIT, 0, 12, -1},
+        {"GRAIN OSC: DENSITY's knob (SKIP)", ENGI_GRAIN, 7, {0}, 0, -1, 0, 70, 1},
+        {"EXT THRU OFF: GAIN", ENGI_INPUT, 0, {P_E0, 0}, 1, P_E1, 20, 127, -1},
+        {"EXT THRU OFF: WIDTH", ENGI_INPUT, 0, {P_E0, 0, P_E1, 96}, 2, P_E3, 0, 127, -1},
+    };
+    uint32_t k;
+    for (k = 0; k < sizeof AL / sizeof AL[0]; k++) {
+        char what[160];
+        int16_t ov[8];
+        double d;
+        uint32_t n = AL[k].nov;
+        memcpy(ov, AL[k].ov, sizeof AL[k].ov);
+        if (AL[k].id >= 0) { ov[2 * n] = AL[k].id; ov[2 * n + 1] = AL[k].lo; }
+        al_run(AL[k].eng, AL[k].pi, ov, n + (AL[k].id >= 0), AL[k].alt, AL[k].alt == 0 ? 0 : AL[k].lo, al_a);
+        if (AL[k].id >= 0) ov[2 * n + 1] = AL[k].hi;
+        al_run(AL[k].eng, AL[k].pi, ov, n + (AL[k].id >= 0), AL[k].alt, AL[k].alt == 0 ? 3 : AL[k].hi, al_b);
+        d = al_dist();
+        snprintf(what, sizeof what, "%s does something (its ends %.3f apart)", AL[k].what, d);
+        check(what, d > 0.08);
+    }
+}
 /* (beta36) EDIT > SOUND on DRUM-S: each sound its own LEVEL (KICK at -100 %: silent, the SNARE as it was), SLOT (the
  * KICK's lane playing slot 2: the SNARE's sound) and TUNE (an octave up: the KICK's hit half as long) */
 static double dl_run(uint32_t note, uint32_t ms, double *len)
@@ -1646,6 +1709,7 @@ int main(int argc, char **argv)
     test_duck();
     test_punch();
     test_morph();
+    test_alive();
     test_dlane();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));

@@ -92,6 +92,12 @@ static void sample_note_on(struct track *t, voice_t *v)
         hi = lo + (k + 1u) * w / ns;
         lo = lo + k * w / ns;
     }
+    else if (ear_alt[ti % NTRK][0] > 0) {               /* (beta45) CYCLE (SLICES' knob out of SLICE): the region cut
+                                                         * in 2 .. 16, each note the next one, in its MODE */
+        uint32_t ns = (uint32_t)ear_alt[ti % NTRK][0] + 1u, k = ear_cyc[ti % NTRK]++ % ns, w = hi - lo;
+        hi = lo + (k + 1u) * w / ns;
+        lo = lo + k * w / ns;
+    }
     if (hi <= lo + 2u)
         hi = lo + 2u < fr ? lo + 2u : fr;
     ev->lo = (uint16_t)lo;
@@ -123,7 +129,7 @@ static void sample_render(struct track *t, voice_t *v, int32_t *out, uint32_t n,
     ear_v_t *ev = EV(t, v);
     const smp_t *s = smp_get(ev->slot[0]);
     const int16_t *p = t->p;
-    uint32_t i, inc, tinc, rinc = 0, keys, lo, hi, mode = ev->mode, off = ear_off(), xz, xr, xl;
+    uint32_t i, inc, tinc, rinc = 0, keys, lo, hi, mode = ev->mode, off = ear_off(), xz, xr, xl, fl, fr2;
     int32_t k, d, g = v->vel * 258, tune = clamp(p[P_E4], -24, 24), ct = ear_x(t, SAMPLE_X, SX_CONTR), cg = ev->cg,
             cgd = 0;
     int shape;
@@ -137,7 +143,7 @@ static void sample_render(struct track *t, voice_t *v, int32_t *out, uint32_t n,
     tinc = inc;
     {   /* SHAPE: the time's rate (the key's / STRETCH) and the grains' (the key's x SHIFT), once a block */
         int32_t sx = ear_x(t, SAMPLE_X, SX_STRETCH), sh = ear_x(t, SAMPLE_X, SX_SHIFT);
-        shape = (sx || sh) && mode != SM_REV && mode != SM_PING;
+        shape = sx || sh;                               /* (beta45: REV and PING too, the grains read the way it goes) */
         if (shape) {
             tinc = (uint32_t)(umul64(inc, ear_ratio(sx * -6)) >> 16);   /* (x 4 longer at 63 .. x 4 shorter at -64) */
             rinc = (uint32_t)(umul64(inc, ear_ratio(sh * 16)) >> 16);
@@ -158,6 +164,8 @@ static void sample_render(struct track *t, voice_t *v, int32_t *out, uint32_t n,
         xz = xf >= 16u ? hi - (xf << 16) : hi;
         xr = xf >= 16u ? 0x7FFFFFFFu / xf : 0u;          /* (2^31 / xf: a frame's step of the fade, Q31) */
         xl = xf >= 16u ? xf << 16 : 0u;
+        fl = mode != SM_LOOP ? (uint32_t)ear_x(t, SAMPLE_X, SX_XFADE) * ((uint32_t)ev->hi - ev->lo) / 254u : 0u;
+        fr2 = fl ? 0x7FFFFFFFu / fl : 0u;
     }
     for (i = 0; i < n; i++) {
         uint32_t pos = ev->pos[0], rem;
@@ -180,12 +188,14 @@ static void sample_render(struct track *t, voice_t *v, int32_t *out, uint32_t n,
             x = (int32_t)(((int64_t)x0 * w0 + (int64_t)x1 * (32768 - w0)) >> 15);
             for (j = 0; j < 2u; j++) {
                 q = ev->gp[0][j];
-                if (q < hi) {
+                if (q < hi && ev->dir)                  /* (backwards: the grain read backwards, silent at the start) */
+                    q = q >= lo + rinc ? q - rinc : hi;
+                else if (q < hi) {
                     q += rinc;
                     if (q >= hi && mode == SM_LOOP)     /* (round the loop: the grain goes on from its start) */
                         q = lo + xl + (q - hi) % (hi - lo - xl);
-                    ev->gp[0][j] = q;
                 }
+                ev->gp[0][j] = q;
             }
             ph++;
             j = ph >= SMP_GL ? 0u : ph == SMP_GL / 2u ? 1u : 2u;
@@ -215,21 +225,24 @@ static void sample_render(struct track *t, voice_t *v, int32_t *out, uint32_t n,
             }
             rem = (hi - pos) >> 16;
         } else {
-            if (pos < lo + inc) {
+            if (pos < lo + tinc) {
                 if (mode == SM_PING) {
-                    pos = lo + (inc - (pos - lo));
+                    pos = lo + (tinc - (pos - lo));
                     ev->dir = 0;
                 } else {
                     ev->done = 1;
                     pos = lo;
                 }
             } else
-                pos -= inc;
+                pos -= tinc;
             rem = (pos - lo) >> 16;
         }
         ev->pos[0] = pos;
         if (rem < 128u && mode != SM_LOOP && mode != SM_PING)   /* (the end: 128 frames to 0, no click) */
             x = x * (int32_t)rem >> 7;
+        if (rem < fl)                                   /* (beta45) FADE (XFADE's knob out of LOOP): the last part
+                                                         * of the region to 0 (PING: a dip at each turn) */
+            x = (int32_t)(((int64_t)x * (int64_t)umul64(rem, fr2)) >> 31);
         if (ct)                                         /* CONTRAST: the level followed */
             x = ear_ct(ev, x, &cg, cgd);
         x = ear_destroy(&ev->td, ear_tone(&ev->td, x, k), d);
