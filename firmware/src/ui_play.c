@@ -379,7 +379,22 @@ static int pl_trk_room(void) { return room_now == RM_ENV || room_now == RM_LFO |
 static int pl_home_tracks(void) { return ui.home && !ui.hlv && !ui.hset[0] && !ui.menu && !pl_layer; }
 static uint32_t pl_menu_tabs(const char **nm, const char **tab, uint32_t *lv);   /* (ui_menu.c) */
 /* (pl_layer: a layer's header, its word, no tabs; ui_draw.c) */
+static int pl_flash(uint16_t *bg);
+static int pl_fl;                                       /* (beta46) the stutter's ink is on: pm_slcr draws over it */
+static void play_top_(void);
+/* (beta46, the owner: "me gustaria que la pantalla entera cambie de color, y se pueden dejar estaticos solamente los
+ * knobs") while the stutter plays, the header too in the step's ink (its words black or cream on it); the knobs stay */
 static void play_top(void)
+{
+    static uint32_t was;
+    uint16_t fb = 0, ob = ux.bg, ot = ux.text;
+    uint32_t on = (uint32_t)pl_flash(&fb), key = on ? fb + 1u : 0u, f = ui.force;
+    if (key != was) { was = key; ui.force = 1; }
+    if (on) { ux.bg = fb; ux.text = pl_ink(fb); }
+    play_top_();
+    ux.bg = ob; ux.text = ot; ui.force = f;
+}
+static void play_top_(void)
 {
     static uint32_t drawn;
     char ttl[24], sub[24], bpm[8];
@@ -1984,6 +1999,26 @@ C2_FN static void pm_rs(void)
 /* (beta46) FX > SLICER (docs/JIANT-EAR.es.md 0.55): its steps as 16 blocks. SEQ: a step's ink its RPT, cut into as many
  * bands as it repeats; a mark under it for each modifier; the step edited a bar over it, the one playing black; past LEN
  * faint; the step edited spelled out at the foot. GATE / STUT: the pattern's open steps */
+/* (beta46) the stutter's ink now: the playing step's (by RPT; every other repeat darker where a repeat is long enough to
+ * see; GATE's and CHOP's shut half black); STUT and GATE: their ink on a step that cuts. None: 0 */
+static int pl_flash(uint16_t *bg)
+{
+    uint32_t mode = (uint32_t)song.g[G_SLMODE] & 3u, r;
+    uint16_t c;
+    if (!mode || !song.playing || pl_kind() != PM_SLCR) return 0;
+    if (mode != SL_SEQ) {
+        if (!((sl_pattern() >> (sl.idx % 16u)) & 1u)) return 0;
+        *bg = fl_ink(2);
+        return 1;
+    }
+    if (!sq.fx) return 0;
+    if ((sq.m & (1u << SQM_GATE | 1u << SQM_CHOP)) && sq.kk * 2u >= sq.L) { *bg = RM_BLACK; return 1; }
+    r = (uint32_t)clamp(sq_v[sq.i % SQ_N][0], 0, 7);
+    c = fl_ink(r + 1u);
+    if ((sq.c & 1u) && sq.L >= 1000u) c = ux_mix(c, RM_BLACK, 25);
+    *bg = c;
+    return 1;
+}
 C2_FN static void pm_slcr(void)
 {
     uint32_t mode = (uint32_t)song.g[G_SLMODE] & 3u, seq = mode == SL_SEQ, len = seq ? (uint32_t)clamp(sq_len, 1, 16) : 16u;
@@ -1995,7 +2030,7 @@ C2_FN static void pm_slcr(void)
     for (i = 0; i < 16u; i++) {
         int32_t x = 8 + (int32_t)i * 14, y = 20, h = 40;
         uint32_t r = seq ? (uint32_t)clamp(sq_v[i][0], 0, 7) : 0u, on = seq ? (uint32_t)sq_fx(i) : ((pat >> i) & 1u) && mode;
-        uint16_t c = i >= len ? pl_faint(8) : !on ? pl_faint(18) : seq ? (r ? fl_ink(r + 1u) : pl_faint(60)) : fl_ink(2);
+        uint16_t c = i >= len ? pl_faint(8) : !on ? pl_faint(18) : pl_fl ? T_TEXT : seq ? (r ? fl_ink(r + 1u) : pl_faint(60)) : fl_ink(2);
         pl_sq(x, y, 13, h, c);
         if (r && i < len) {                             /* (its repeats: bands) */
             uint32_t n = SQ_RPT[r];
@@ -2004,7 +2039,10 @@ C2_FN static void pm_slcr(void)
         if (seq && i < len)
             for (k = 0; k < 4u; k++)
                 if (sq_v[i][k + 1u] > 0) pl_sq(x + 3, 64 + (int32_t)k * 5, 7, 3, T_TEXT);
-        if (i == play) pl_sq(x, y, 13, h, RM_BLACK);
+        if (i == play && pl_fl) {                       /* (over the step's ink: hollow, a frame) */
+            pl_sq(x, y, 13, h, T_BG);
+            pl_sq(x, y, 13, 2, T_TEXT); pl_sq(x, y + h - 2, 13, 2, T_TEXT); pl_sq(x, y, 2, h, T_TEXT); pl_sq(x + 11, y, 2, h, T_TEXT);
+        } else if (i == play) pl_sq(x, y, 13, h, RM_BLACK);
         if (edit && i == sel) pl_sq(x, 14, 13, 3, T_TEXT);
     }
     str_cpy(b, N_SLCR4[mode], sizeof b);
@@ -2448,6 +2486,8 @@ static uint32_t pm_sig(uint32_t kind)
     return h;
 }
 /* the panel: the room's object; 0 = none (the page's graph there) */
+static uint16_t pl_ob, pl_ot;
+static void pl_unflash(void) { if (pl_fl) { ux.bg = pl_ob; ux.text = pl_ot; pl_fl = 0; } }
 static int play_mid(void)
 {
     uint32_t kind = pl_kind(), sig;
@@ -2457,8 +2497,13 @@ static int play_mid(void)
         return 0;
     }
     pl_listen();
-    sig = pm_sig(kind);
-    if (!ui.force && kind == pl_mid_kind && sig == pl_mid_sig) return 1;
+    {
+        uint16_t fb = 0;
+        pl_fl = kind == PM_SLCR && pl_flash(&fb);
+        sig = pm_sig(kind) + (pl_fl ? (fb + 1u) * 2654435761u : 0u);
+        if (pl_fl) { pl_ob = ux.bg; pl_ot = ux.text; ux.bg = fb; ux.text = pl_ink(fb); }
+    }
+    if (!ui.force && kind == pl_mid_kind && sig == pl_mid_sig) { pl_unflash(); return 1; }
     pl_mid_kind = kind;
     pl_mid_sig = sig;
     cv_begin(240, kind == PM_HOME ? PL_BOT_Y - PL_HOME_Y : PL_MID_H, T_BG);
@@ -2505,5 +2550,6 @@ static int play_mid(void)
     default: break;
     }
     cv_blit(0, kind == PM_HOME ? PL_HOME_Y : PL_MID_Y);
+    pl_unflash();
     return 1;
 }

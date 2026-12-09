@@ -1619,3 +1619,11 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - Cada modificador cambia el sonido.
   - Con MIX en 0 el sonido no cambia.
   - LEN y los pasos se guardan y vuelven iguales.
+- **La pantalla entera cambia de color (beta47):**
+  - El pedido: «me gustaría que la pantalla entera cambie de color, y se pueden dejar estáticos solamente los knobs».
+  - Mientras el stutter actúa, la cabecera y el dibujo se pintan del color del paso que suena (el color de su RPT).
+  - En las repeticiones largas, una de cada dos va más oscura. En GATE y CHOP, la mitad cerrada va en negro.
+  - Las letras pasan a negro o crema según el fondo, y el paso que suena se ve como un marco.
+  - En STUT y GATE, el color aparece en los pasos que cortan.
+  - La franja de las perillas no cambia, así se lee siempre.
+  - Cómo funciona: `pl_flash` (ui_play.c) cambia `ux.bg` y `ux.text` solo mientras dibuja la cabecera y el dibujo, y los vuelve a poner como estaban.
