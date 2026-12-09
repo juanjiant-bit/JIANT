@@ -215,29 +215,49 @@ static const int16_t SK_M[7][12] = {
     {-256, 0, 0, 0, -256, 0, 0, 0, -256, 255, 255, 255},
     {256, 77, 0, 0, 192, 0, 0, 0, 77, 0, 0, 0},
     {0, 256, 0, 0, 0, 256, 256, 0, 0, 0, 0, 0},
-    {77, 151, 28, 72, 142, 26, 63, 124, 23, 0, 0, 0},
+    {256, 0, 0, 0, 256, 0, 0, 0, 256, 0, 0, 0},
     {399, -121, -22, -62, 340, -22, -62, -121, 439, 0, 0, 0}};
-static uint16_t sk_c(uint16_t c)                        /* c (RGB565, as drawn) in the skin */
+/* (beta65, the owner: "es demasiado colorido ... un camino blanco y negro") JIANT, the default, is ink: black and white
+ * and the greys between for what is grey (the text, the lines); a colour a halftone of white dots on black, as dense as
+ * the colour is bright (a 4 x 4 Bayer screen tied to the panel's pixels): every track its own texture. COLOR (HUESO's
+ * place): the colours as they were */
+#define SK_INK 0u
+#define SK_ID 5u
+static const uint8_t SK_B[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
+static uint16_t sk_in = 1, sk_out, sk_sk = 255, sk_lv;   /* the last colour: out (solid) or lv 1..16 (dots) */
+static uint16_t sk_c(uint16_t c)                        /* c (RGB565, as drawn) in the skin; ink: sk_lv set for dots */
 {
-    static uint16_t in = 0, out = 0, sk = 0;
     const int16_t *m = SK_M[ux_skin % 7u];
-    int32_t r, g, b, o[3], k;
-    if (c == in && sk == ux_skin) return out;
+    int32_t r, g, b, o[3], k, mx, mn, l;
+    if (c == sk_in && sk_sk == ux_skin) return sk_out;
     r = (c >> 11) << 3; r |= r >> 5; g = ((c >> 5) & 63) << 2; g |= g >> 6; b = (c & 31) << 3; b |= b >> 5;
-    for (k = 0; k < 3; k++) {
-        o[k] = (m[k * 3] * r + m[k * 3 + 1] * g + m[k * 3 + 2] * b) / 256 + m[9 + k];
-        o[k] = o[k] < 0 ? 0 : o[k] > 255 ? 255 : o[k];
-    }
-    in = c; sk = ux_skin;
-    out = (uint16_t)((o[0] >> 3) << 11 | (o[1] >> 2) << 5 | o[2] >> 3);
-    return out;
+    sk_in = c; sk_sk = ux_skin; sk_lv = 0;
+    if (ux_skin == SK_INK) {
+        mx = r > g ? r : g; mx = mx > b ? mx : b; mn = r < g ? r : g; mn = mn < b ? mn : b;
+        l = (77 * r + 151 * g + 28 * b) >> 8;
+        if (mx - mn < 40) { o[0] = o[1] = o[2] = l; }
+        else if ((l = (l + mx) / 2 * 17 / 256) >= 14) { o[0] = o[1] = o[2] = 255; }        /* bright: paper */
+        else { sk_lv = (uint16_t)(l < 1 ? 1 : l); o[0] = o[1] = o[2] = 0; }
+    } else
+        for (k = 0; k < 3; k++) {
+            o[k] = (m[k * 3] * r + m[k * 3 + 1] * g + m[k * 3 + 2] * b) / 256 + m[9 + k];
+            o[k] = o[k] < 0 ? 0 : o[k] > 255 ? 255 : o[k];
+        }
+    sk_out = (uint16_t)((o[0] >> 3) << 11 | (o[1] >> 2) << 5 | o[2] >> 3);
+    return sk_out;
 }
 static uint16_t sk_row[2][240];
 static uint8_t sk_k;
+static uint16_t sk_px(uint16_t v, uint32_t x, uint32_t y)        /* a pixel (as sent: swapped) in the skin at x, y */
+{
+    v = sk_c((uint16_t)(v >> 8 | v << 8));
+    if (sk_lv) v = sk_lv > SK_B[(y & 3u) * 4u + (x & 3u)] ? 0xFFFFu : 0u;
+    return (uint16_t)(v >> 8 | v << 8);
+}
 static void sk_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint32_t stride)
 {
     uint32_t r, i;
-    if (!ux_skin) {
+    if (ux_skin == SK_ID) {
         if (w == stride) lcd_blit(x, y, w, h, px);
         else for (r = 0; r < h; r++) lcd_blit(x, y + r, w, 1u, px + r * stride);
         return;
@@ -245,15 +265,23 @@ static void sk_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16
     for (r = 0; r < h; r++) {
         uint16_t *o = sk_row[sk_k ^= 1u];
         const uint16_t *p = px + r * stride;
-        for (i = 0; i < w && i < 240u; i++) {
-            uint16_t v = p[i];
-            v = sk_c((uint16_t)(v >> 8 | v << 8));
-            o[i] = (uint16_t)(v >> 8 | v << 8);
-        }
+        for (i = 0; i < w && i < 240u; i++) o[i] = sk_px(p[i], x + i, y + r);
         lcd_blit(x, y + r, w, 1u, o);
     }
 }
-static void sk_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c) { lcd_fill(x, y, w, h, ux_skin ? sk_c(c) : c); }
+static void sk_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
+{
+    uint32_t r, i;
+    if (ux_skin == SK_ID) { lcd_fill(x, y, w, h, c); return; }
+    c = sk_c(c);
+    if (!sk_lv || w > 240u) { lcd_fill(x, y, w, h, c); return; }
+    c = swap16(sk_in);
+    for (r = 0; r < h; r++) {                    /* dots: a row at a time */
+        uint16_t *o = sk_row[sk_k ^= 1u];
+        for (i = 0; i < w; i++) o[i] = sk_px(c, x + i, y + r);
+        lcd_blit(x, y + r, w, 1u, o);
+    }
+}
 /* x, y, w, h less holes k..: the parts sent (px: rows of stride pixels; else a fill of c) */
 static void scr_out(int32_t x, int32_t y, int32_t w, int32_t h, const uint16_t *px, uint32_t stride, uint16_t c, uint32_t k)
 {
@@ -295,7 +323,7 @@ static void scr_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 #ifdef LCD_HAS_STRIDE
 static void scr_blit_stride(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint32_t stride)
 {
-    if (!scr_nhole) { if (ux_skin) sk_blit(x, y, w, h, px, stride); else lcd_blit_stride(x, y, w, h, px, stride); }
+    if (!scr_nhole) { if (ux_skin != SK_ID) sk_blit(x, y, w, h, px, stride); else lcd_blit_stride(x, y, w, h, px, stride); }
     else scr_out((int32_t)x, (int32_t)y, (int32_t)w, (int32_t)h, px, stride, 0u, 0u);
 }
 #define lcd_blit_stride scr_blit_stride

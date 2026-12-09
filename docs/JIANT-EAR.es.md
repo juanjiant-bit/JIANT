@@ -1808,3 +1808,26 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - En EDIT 1, la parte del sample que se toca (START a END) va en color y el resto, apagado.
   - Sigue estirándose con el sonido y rebotando con cada golpe.
   - En las otras páginas: KNOB 1 la altura, KNOB 2 el largo y las vueltas, KNOB 3 el grosor, KNOB 4 qué tan abiertos los rulos.
+
+### 0.73 Tinta: blanco y negro, estética apocalíptica (beta65)
+- **El pedido:** «tengo un problema de identidad con este firmware, es demasiado colorido... ¿podemos tomar un camino blanco y negro?»; «un rediseño completo basado en las referencias, quedate solo con los knobs y las cosas estructurales»; «esta estética apocalíptica»; «sobre todo pantallas de glitches negros».
+- **JIANT (la skin por defecto) ahora es tinta:**
+  - Lo gris (texto, líneas) queda en grises.
+  - Un color claro pasa a papel blanco y uno intermedio, a una trama de puntos blancos sobre negro.
+  - Las salas oscuras quedan en negro y las claras en papel.
+  - Las tarjetas de las perillas son blancas con el valor en negro.
+- **COLOR** (el lugar de HUESO en MENU › DISPLAY › COLOR) devuelve los colores de antes. SELVA, CONTRAST, BRASA, ABISAL y NEON siguen igual.
+- **Cuatro figuras para todos los dibujos.** Cada perilla mueve su figura y el sonido también.
+  - **TRAMA:** píxeles gruesos en grilla, más grandes cuanto más fuerte; llenos se unen en tinta sólida. Va en negro sobre papel o en blanco sobre la noche con la grilla tenue.
+    - HOME › TRACKS: las seis pistas son seis nubes que crecen con su sonido, con el número abajo; la elegida va invertida.
+    - SAMPLER: el sample es una montaña de píxeles; START a END va sólido y cada voz es una columna blanca.
+    - También GRAIN, ENV, LFO, SENDS, MACROS, EQ, LIFE, DELAY, CHORUS y TAPE.
+  - **RAYOS:** líneas de velocidad con grano. Están en DRUM-S (una ráfaga por golpe, con el nombre del sonido), DIST, PUNCH y MORPH.
+  - **DOMO:** la cúpula negra en el horizonte, el cielo girando, la luz en su base y el suelo en estrías que vienen hacia uno. Está en SPACE, MASTER, GLOBAL y los otros motores.
+  - **GRIETAS:** vidrio roto, que se raja más con el sonido. Está en GATE y en los FX sin figura propia.
+- **Glitch negro sobre papel:** filas corridas de costado, barras negras con goteos abajo y un código de barras al pie.
+  - Salta con cada golpe en HOME, SAMPLER, DELAY, CHORUS, TAPE y SENDS.
+  - En STUTTER, mientras corta, se desplazan bandas de la pantalla.
+  - Se renueva cada 110 ms en bandas, nunca la pantalla entera.
+- **Sin cambios:** la grilla de pasos, el piano roll, las escalas, la lista de proyectos, ARP, los sonidos del kit y REC/TRIM conservan su forma y salen en blanco y negro.
+- **Espacio:** quedan 10.9 KB libres en el firmware (se sacaron los dibujos viejos).
