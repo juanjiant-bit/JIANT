@@ -1709,3 +1709,16 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - El sonido que elige KNOB 2 (LANE) va en un renglón más claro con el nombre en crema.
   - El paso que suena es una banda clara; el del cursor se marca arriba y abajo; lo que pasa de LEN, oscuro.
 - Las pistas melódicas siguen con el piano roll de notas.
+
+### 0.65 MORPH del kit: BLEND SCALE y HIT (beta57)
+- **El pedido:** «En el morph de kit ... hay un kit solo que toca diferentes notas ... el resto repite una nota con el morph y siempre la misma nota con el sonido, eso lo hace muy poco usable; habría que cuantizar a escala y generar secuencias ... o sintetizar los sonidos del banco B para que sean los golpes con el espectro del sample».
+- **Por qué pasaba:** el kit B de fábrica son sonidos melódicos (KEYS, PAD, LEAD, BASS, BELL, AIR, LOOP, FX). MORPH los tocaba siempre a su altura grabada, una sola nota por sonido.
+- **Dos BLEND nuevos**, los dos un cruce como XFADE:
+  - **SCALE:** B suena en la tonalidad de la canción (ROOT y SCALE de la primera pista melódica), cerca de su propia altura. Cada sonido del kit arranca en su propio grado y se mueve uno o dos grados según el paso en que cae: una melodía por carril que se repite en cada vuelta (no es azar).
+  - **HIT:** B se vuelve el golpe de su carril, con su propio timbre:
+    - KICK y TOM: el cuerpo de B, una octava abajo, con un barrido desde dos octavas arriba (~90 ms) y oscurecido (~330 Hz).
+    - SNARE, CLAP y RIM: el medio de B (~300 Hz a 5 kHz) con ruido tan fuerte como B.
+    - CHAT y OHAT: la parte aguda de B (sobre ~4 kHz) con más ruido.
+    - PERC: el medio de B, sin ruido.
+    - Cada carril con su caída corta (de 40 ms el hat cerrado a 270 ms el abierto).
+- En el emulador las tres mezclas suenan (MORPH al 100 %, 6 s): XFADE pico 0,20, SCALE 0,23, HIT 0,14, sin valores inválidos.
