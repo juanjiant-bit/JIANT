@@ -25,6 +25,14 @@ ship LICENSES/Apache-2.0.txt with every package (LICENSING.md; make_site.py and
 build.py --release do).
 
   fm1pkg_make.py APP.bin OTA.bin OUT.fwsc [--product FM-1_9XY] [--key 0x980F] [--bt bt.bin] [--c2 c2.bin]
+                [--board fm1|smk37]
+
+--board smk37 (the M-VAVE SMK-37, same AC791N, SPL and loader; after Melodee's fm1pkg_make.py) selects the SMK's
+flash layout: flash.bin is the stock PRCT, 0x9D000 bytes, and the app area carries the stock v016 region table (VM,
+PRCT, BTIF, USRTRIM, USRFLASH, USR) byte for byte, so a later return to stock sees the same regions. app.bin's slot
+(APP_SLOT) is the FM-1's: app.bin's region still ends at 0x92FFE. (V10.8.92) The SMK's second code segment (c2.bin)
+is not an entry: it lies in flash.bin's tail, at 0x93000 (SMK_C2), enciphered as the app area, written with the app by
+any installer.
 """
 import argparse
 import os
@@ -37,6 +45,37 @@ from pathlib import Path
 # firmware/app.ld's XIP LENGTH is this value (tools/build.py checks it).
 APP_SLOT = 0x8EA90
 FLASH_SIZE = 0x93000
+BOARD = "fm1"
+# (SMK-37, after Melodee's fm1pkg_make.py) the region descriptors after app.bin / cfg_tool.bin, per board: (offset,
+# size or None for FLASH_SIZE, flags, resvd, index, 16 name bytes or a name). The bytes after the names are SDK packer
+# fields (VM size, "CODE", "AUTO"). The FM-1's are the four this file always wrote.
+REGIONS = {
+    "fm1": [(0x93000, 352256, 0x12, 0x80, 0, bytes.fromhex("564d00ffffffffffffffffff00800000")),     # VM
+            (0, None, 0x92, 0x82, 0, bytes.fromhex("5052435400ffffffffffffff434f4445")),         # PRCT
+            (0xE9000, 0x1000, 0x92, 0x80, 0, bytes.fromhex("4254494600ffffffffffffff4155544f")),  # BTIF
+            (0xEA000, 0x12000, 0x92, 0x81, 1, "USR")],
+    # the SMK-37's stock v016 package's region table
+    "smk37": [(0x9D000, 0x23000, 0x12, 0x81, 0, bytes.fromhex("564d00ffffffffffffffffff00800000")),    # VM
+              (0, None, 0x92, 0x82, 0, bytes.fromhex("5052435400ffffffffffffff434f4445")),        # PRCT
+              (0xC0000, 0x1000, 0x92, 0x82, 0, bytes.fromhex("4254494600ffffffffffffff4155544f")), # BTIF
+              (0xC1000, 0x1000, 0x92, 0x81, 0, bytes.fromhex("5553525452494d00ffffffffffffffff")), # USRTRIM
+              (0xC2000, 0x29000, 0x92, 0x81, 0, bytes.fromhex("555352464c41534800ffffffffffffff")), # USRFLASH
+              (0xF4000, 0xA000, 0x92, 0x81, 1, "USR")],
+}
+BOARDS = {"fm1": 0x93000, "smk37": 0x9D000}          # FLASH_SIZE = PRCT = the end of what the update loader writes
+# smk37: one board under two model names; each build carries its model's name (identity, loader, update record)
+MODELS = {"pro": "SMK-37 Pro", "elite": "SMK-37 Elite"}
+
+
+def set_board(board):
+    """select the flash layout of a board ("fm1", the default, or "smk37")"""
+    global BOARD, FLASH_SIZE
+    if board not in BOARDS:
+        raise SystemExit(f"fm1pkg_make: unknown board {board!r} (fm1, smk37)")
+    BOARD = board
+    FLASH_SIZE = BOARDS[board]
+
+
 KEY = 0x980F
 # flash header: JieLi SDK defaults (burner_size 544, VID "0.01", flash_size 0xFF000,
 # fs_ver 0x10, PID "AC791N_STORY"), plain, without its CRC
@@ -112,7 +151,13 @@ def sdk_file(rel):
         raise SystemExit(f"fm1pkg_make: {path}: {e.strerror}. Set AC79_SDK to a JieLi AC79 SDK checkout.")
 
 
-def flash_image(app, key):
+# (V10.8.92, SMK-37) the second code segment in the SMK's flash.bin: the app area's tail [0x93000, 0x9D000) (app.bin's
+# region ends at 0x92FFE; hal/fm1_flash_map.h FL_SEG2_*), enciphered with the chip key at its offset as the rest of the
+# app area and read deciphered through XIP (the plain window from 0x9D000, FL_PLAIN_LO)
+SMK_C2 = (0x93000, 0x9D000)
+
+
+def flash_image(app, key, c2=None):
     spl = sdk_file("uboot.boot")                         # SDK SPL, BANKCB-encoded as in the SDK
     cfg_tool = sdk_file("cfg_tool.bin")
     eq = sdk_file("cfg/eq_cfg_hw.bin")
@@ -144,10 +189,9 @@ def flash_image(app, key):
     ents = [entry(crc16(app), 0x120, APP_SLOT, 0x82, 0xFF, 0, "app.bin"),
             entry(crc16(cfg_tool), 0x120 + APP_SLOT, len(cfg_tool), 0x82, 0xFF, 0, "cfg_tool.bin"),
             # region descriptors; the bytes after the names are SDK packer fields (VM size, "CODE", "AUTO")
-            entry(0xFFFF, 0x93000, 352256, 0x12, 0x80, 0, bytes.fromhex("564d00ffffffffffffffffff00800000")),
-            entry(0xFFFF, 0, FLASH_SIZE, 0x92, 0x82, 0, bytes.fromhex("5052435400ffffffffffffff434f4445")),
-            entry(0xFFFF, 0xE9000, 0x1000, 0x92, 0x80, 0, bytes.fromhex("4254494600ffffffffffffff4155544f")),
-            entry(0xFFFF, 0xEA000, 0x12000, 0x92, 0x81, 1, "USR")]
+            *(entry(0xFFFF, o, FLASH_SIZE if sz is None else sz, fl, rs, ix, nm)
+              for o, sz, fl, rs, ix, nm in REGIONS[BOARD])]
+    assert 32 * (1 + len(ents)) <= 0x120, "the entries overrun app.bin (app_area_head + 0x120)"
     area[32:32 + len(b"".join(ents))] = b"".join(ents)
     area[0:32] = entry(crc16(area[32:blk]), 0x02000120, blk, 0x83, 0xFF, 0, "app_area_head")
     # nested cfg directory right after the block: SDK default EQ table
@@ -159,6 +203,19 @@ def flash_image(app, key):
         raise SystemExit(f"app region ends at {0x4000 + len(region):#x}, past flash.bin ({FLASH_SIZE:#x})")
     sfc(region, 0, len(region), 0, key)
     f[0x4000:0x4000 + len(region)] = region
+    if c2:                                              # (SMK-37) its second code segment, in flash.bin's tail
+        if BOARD == "fm1":
+            raise SystemExit("flash_image: the FM-1's c2.bin is an entry of its own (ufw), not in flash.bin")
+        lo, hi = SMK_C2
+        if 0x4000 + len(region) > lo or hi > FLASH_SIZE:
+            raise SystemExit(f"c2: [{lo:#x}, {hi:#x}) is not in flash.bin's tail (the app region ends at "
+                             f"{0x4000 + len(region):#x})")
+        bt_check(c2, "c2.bin", lo, hi, C2_MAGIC)
+        f[lo:lo + len(c2)] = c2
+        # (smkfix) enciphered with the chip key as the app area it lies in (the SFC's cipher is keyed by the offset
+        # from the app area's start, 0x4000 = XIP 0x02000000): the CPU reads it deciphered, as it reads app.bin. Left
+        # plain (6a61bb5e) it is read through the decryption as garbage wherever the plain window does not cover it
+        sfc(f, lo, len(c2), 0x4000, key)
     for s in range(0x5000, FLASH_SIZE + 1, 0x1000):     # no 4K-256 slot of the image may read as an update record
         r = f[s - 0x100:s - 0x100 + 80]                  # (what the SPL and ldr_core.c look for: magic + CRC16)
         if r[6] == 0x41 and r[7] == 0x54 and (r[0] | r[1]) and struct.unpack_from("<H", r)[0] == crc16(r[2:80]):
@@ -202,6 +259,8 @@ def c2_check(c2):
 
 def ufw(flash, ota, product, bt=None, c2=None):
     files = [(0, "flash.bin", flash), (100, "ota.bin", ota)]
+    if c2 and BOARD != "fm1":
+        raise SystemExit("ufw: the SMK-37's c2.bin goes inside flash.bin (flash_image), never an entry")
     if bt:
         bt_check(bt)
         files.append((BT_TYPE, "bt.bin", bt))
@@ -255,12 +314,21 @@ def main():
     ap.add_argument("--key", type=lambda s: int(s, 0), default=KEY)
     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")
     ap.add_argument("--bt", type=Path, help="the Bluetooth segment (build/bt.bin), a third entry")
-    ap.add_argument("--c2", type=Path, help="the second code segment (build/c2.bin), a fourth entry")
+    ap.add_argument("--c2", type=Path, help="the second code segment (build/c2.bin): the FM-1's a fourth entry, the "
+                    "SMK-37's inside flash.bin")
+    ap.add_argument("--board", choices=sorted(BOARDS), default="fm1")
     a = ap.parse_args()
     global SDK
     SDK = a.sdk
-    pkg = ufw(flash_image(a.app.read_bytes(), a.key), a.ota.read_bytes(), a.product, a.bt.read_bytes() if a.bt else None,
-              a.c2.read_bytes() if a.c2 else None)
+    set_board(a.board)
+    if a.board != "fm1" and a.bt:
+        raise SystemExit("fm1pkg_make: --bt is the FM-1's (the SMK-37 has no Bluetooth segment)")
+    c2 = a.c2.read_bytes() if a.c2 else None
+    if a.board == "fm1":
+        pkg = ufw(flash_image(a.app.read_bytes(), a.key), a.ota.read_bytes(), a.product, a.bt.read_bytes() if a.bt else None,
+                  c2)
+    else:
+        pkg = ufw(flash_image(a.app.read_bytes(), a.key, c2), a.ota.read_bytes(), a.product)
     a.out.write_bytes(pkg)
     print(f"package {a.out}: {len(pkg)} B, identity {a.product}, chip key {a.key:#06x}")
 

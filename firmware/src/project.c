@@ -2188,11 +2188,28 @@ static void persist_boot(void)                    /* before settings_init / pane
                                                          * driver uses only generic SPI NOR commands (9F 05 35 06 20
                                                          * 02 0B), as the stock firmware on those units does */
         uint32_t id = FL_FAR(fl_jedec_ram)();
+#if BOARD_SMK37
+        /* (SMK-37, docs/SMK37.md) the store only with FELUCCA_SMK_FLASH=1 and only on the SMK's own part (0xEB6014,
+         * hal/fm1_flash_map.h FL_JEDEC_OK), in the SMK's windows; else RAM-only (flash_ok the constant 0, storage_hw.c) */
+#if FELUCCA_SMK_FLASH
+        flash_ok = (uint8_t)FL_JEDEC_OK(id);
+#else
+        (void)id;
+#endif
+#else
         flash_ok = (uint8_t)((id == 0x856014u) | (id == 0xB36014u) << 1);   /* (2: MENU > PANEL AUTO's B, lcd.c) */
+#endif
     }
     irq_restore(f);
     if (!flash_ok)
         return;
+#if BOARD_SMK37 && FELUCCA_SMK_FLASH
+    if (st_owner_check() < 0) {                    /* never parse another ported firmware's store (storage.c): */
+        flash_ok = 0;                              /* not cleared, so RAM-only until the next boot */
+        st_foreign = 1;
+        return;
+    }
+#endif
     {
         int n = st_load(OBJ_SETTINGS, &p, sizeof p);
         if (settings_import(&p, n)) {

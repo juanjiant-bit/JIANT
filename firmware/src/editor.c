@@ -136,7 +136,7 @@ static struct {
     uint8_t mut[NTRK];
     uint8_t ui_btn, ui_bn, ui_due, ui_fr;                /* (1.4) UI: the last button (| 64 let go, 127 none), the button
                                                           * changes (mod 256), a change seen at ui.frame ui_fr */
-    uint16_t ui_bt;                                      /* .. fm1_in.buttons as last looked at */
+    ui_btnmask_t ui_bt;                                  /* .. fm1_in.buttons as last looked at */
     uint32_t ui_sig;                                     /* .. what the last UI push said (its hash) */
     uint32_t pos, last_ms, run_ms, resets;
     int16_t v[ED_NV];                                    /* TSEL->p[], then song.g[] */
@@ -243,14 +243,19 @@ static uint32_t ed_uip_state(uint32_t *h)                 /* the push's fields (
         ed_uip_str(ui.col[c], 11u, h);
     return h ? *h : 0u;
 }
+#if BOARD_SMK37
+#define ED_BTN_ALL 0x3FFFFu                                  /* (SMK-37: its 18 buttons, hal/smk_input.h) */
+#else
+#define ED_BTN_ALL 0x3FFFu
+#endif
 static __attribute__((noinline)) int ed_ui_push(uint32_t *n)
 {
-    uint32_t b = fm1_in.buttons & 0x3FFFu, d = (b ^ ed_w.ui_bt) | (ui_btn_edges & ~ed_w.ui_bt & 0x3FFFu), id, h;
+    uint32_t b = fm1_in.buttons & ED_BTN_ALL, d = (b ^ ed_w.ui_bt) | (ui_btn_edges & ~ed_w.ui_bt & ED_BTN_ALL), id, h;
     ui_btn_edges = 0;
     if (d) {                                             /* a button pressed or let go (one a pass: the next, 5 ms on); a
                                                           * press already let go (ui_input took it): pressed, then let go */
         id = (uint32_t)__builtin_ctz(d);
-        ed_w.ui_bt = (uint16_t)((ed_w.ui_bt & ~(1u << id)) | (b & (1u << id)));
+        ed_w.ui_bt = (ui_btnmask_t)((ed_w.ui_bt & ~(1u << id)) | (b & (1u << id)));
         ed_w.ui_btn = (uint8_t)(panel_btn_of(id) | ((b >> id) & 1u ? 0u : 64u));
         ed_w.ui_bn++;
     }
@@ -935,7 +940,7 @@ C2_FN static void ed_command(uint32_t cmd, const uint8_t *a, uint32_t na)
             ed_w.ui_sig = ~ed_w.ui_sig;
             ed_w.ui_due = 0;
             ed_w.ui_btn = 127;
-            ed_w.ui_bt = (uint16_t)(fm1_in.buttons & 0x3FFFu);
+            ed_w.ui_bt = (ui_btnmask_t)(fm1_in.buttons & ED_BTN_ALL);
             ui_btn_edges = 0;
         }
         if (i & 7u & ~(keep ? ed_w.ext : 0u)) {          /* newly asked for: the state as it is goes out first; MUTATEs

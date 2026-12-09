@@ -24,10 +24,17 @@
 #define OBJ_WTDIR 65u                                    /* the directory's commit records (an object of none: st_load
                                                           * never takes it, nothing else writes 0xDA000 .. 0xDBFFF) */
 _Static_assert(OBJ_WTDIR >= OBJ_COUNT && OBJ_WTDIR != OBJ_FM6VB && WT_DIRLEN <= ST_PAYLOAD_MAX, "the tables' directory");
+#if BOARD_SMK37
+/* (SMK-37) the six sectors and the directory in store B's tail, hal/fm1_flash_map.h FL_WT_*: nothing of it outside */
+_Static_assert(WT_DATA + WT_S0 * ST_SECTOR == FL_WT_LO && WT_DATA + WT_NS * ST_SECTOR == WT_DIR &&
+               WT_DIR + 2u * ST_SECTOR == FL_WT_HI && WT_NS - WT_S0 == WT_NU && WT_MAXF * WT_N == ST_SECTOR &&
+               FL_STORE_OK(FL_WT_LO, FL_WT_HI - FL_WT_LO), "(SMK-37) the user wavetables in store B's tail");
+#else
 _Static_assert(WT_DATA == FL_SAMPLES + FL_SAMPLES_SIZE / 2u && WT_DATA + WT_NS * ST_SECTOR == 0xD8000u &&
                WT_NS - WT_S0 == WT_NU && WT_NU <= WT_NS && WT_DIR == 0xDA000u && WT_MAXF * WT_N == ST_SECTOR,
                "user wavetables: the reserve's second half, 0xDA000; (v1.4b3) a sector for each of the six slots");
-#ifdef FL_STORE_OK
+#endif
+#if defined FL_STORE_OK && !BOARD_SMK37
 _Static_assert(WT_DATA + WT_S0 * ST_SECTOR == FL_SEG2_HI && FL_STORE_OK(WT_DATA + WT_S0 * ST_SECTOR, WT_NU * ST_SECTOR) &&
                FL_STORE_OK(WT_DIR, 2u * ST_SECTOR) && !FL_STORE_OK(WT_DATA + WT_S0 * ST_SECTOR - 1u, 2u) &&
                !FL_STORE_OK(WT_DATA, 1u) && !FL_STORE_OK(WT_DATA + ST_SECTOR, 1u),

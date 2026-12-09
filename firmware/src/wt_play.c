@@ -29,8 +29,16 @@
 #define WT_HDR 256u                                      /* a .jwt header: one flash page */
 #define WT_N 128u                                        /* points a frame (WAVE's WF_N) */
 #define WT_MAXF 32u                                      /* frames a table: one 4 KiB sector of int8 codes */
+#if defined BOARD_SMK37 && BOARD_SMK37
+/* (SMK-37) store B's tail (hal/fm1_flash_map.h FL_WT_*, storage.c): the six used sectors 0xE2000 .. 0xE7FFF (WT_DATA the
+ * format's sector 0, two sectors below: songs' flash, never read or written as a table's: wt_sok), the directory
+ * 0xE8000 / 0xE9000 */
+#define WT_DATA (0xE2000u - WT_S0 * 0x1000u)
+#define WT_DIR 0xE8000u
+#else
 #define WT_DATA 0xD0000u                                 /* the tables' sectors (8 in the format; 2 .. 7 used: WT_S0) */
 #define WT_DIR 0xDA000u                                  /* the directory, A (B 0xDB000) */
+#endif
 #define WT_META (WT_NS * WT_HDR)                         /* in its payload: the 8 headers, then sec[8] gen[8] ers[8] */
 #define WT_DIRLEN (WT_META + 64u)
 #define WT_H_GAIN 164u                                   /* a header's frame gains (.jwt) */

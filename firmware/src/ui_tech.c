@@ -126,7 +126,9 @@ static __attribute__((noinline)) void tech_ports(void)
     uint32_t i, b = (uint32_t)bt_get();
     if (mi_w != sp_in) { sp_lit[midi_in_source[(mi_w - 1u) % MQ] == 2u ? 2 : 0] = 6; sp_in = mi_w; }
     if (mo_w != sp_out) { sp_lit[1] = 6; sp_out = mo_w; }
+#if FELUCCA_UART                                        /* (SMK-37: no TRS MIDI IN) */
     if (um.msgs != sp_trs) { sp_lit[2] = 6; sp_trs = um.msgs; }
+#endif
     for (i = 0; i < 3u; i++) {
         int32_t x = 8 + (int32_t)i * 78, on = i == 0u ? usb.up : i == 1u ? 1 : b != 0u;
         uint32_t li = i == 1u ? 2u : 0u;

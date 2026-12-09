@@ -98,6 +98,7 @@ static void mod_card(uint32_t knob)
     str_cpy(ui.msg2, w, sizeof ui.msg2);
 }
 /* ----------------------------------------------------------- LEDs --- */
+#if !BOARD_SMK37                                        /* (the SMK-37's LEDs: ui_leds below) */
 /* The LED picture is built off-line and copied one byte per column: clearing
  * and relighting would let the 10 kHz scan catch the dark gap and flicker. */
 static uint8_t led_pos[41];                        /* (col << 3) | row bit, 0xFF = none */
@@ -129,6 +130,7 @@ static void led_clear(uint8_t *nl, uint32_t id)
     if (q != 0xFF)
         nl[q >> 3] &= (uint8_t)~(1u << (q & 7u));
 }
+#endif
 
 static const uint8_t FAM_BTN[FAM_COUNT] = {B_HOME, B_ENV, B_LFO, B_FX, B_SCL, B_EDIT, B_GLO, B_SAVE,
                                            B_ARP, B_SEQ, B_GLO};   /* GLO: mixer + global settings; REC is transport */
@@ -153,7 +155,7 @@ static uint32_t held_family(void)
 /* (0.6.67) a button whose SELECT combo was used: no next page when let go, no tap, its layer shut until let go */
 static void btn_used(uint32_t b)
 {
-    ui.pg_down &= (uint16_t)~(1u << panel.btn[b]);
+    ui.pg_down &= (ui_btnmask_t)~(1u << panel.btn[b]);
     if (b == B_SEQ) ui.seq_t0 |= 2u;
     if (b == B_SAVE) ui.save_t0 |= 2u;
     pj_btn = (uint8_t)b;
@@ -168,7 +170,7 @@ static void pj_hold(void)
         pj_btn = 0xFFu;
         return;
     }
-    ui.pg_down &= (uint16_t)~(1u << panel.btn[pj_btn]);
+    ui.pg_down &= (ui_btnmask_t)~(1u << panel.btn[pj_btn]);
     if (pj_btn == B_SEQ) ui.seq_t0 |= 2u;
     if (pj_btn == B_SAVE) ui.save_t0 |= 2u;
     if (ui.ly)
@@ -432,6 +434,9 @@ static uint32_t key_leds(uint32_t *br)                 /* (*br: a layer's keys t
  * rest: the root's keys lit, the scale's at the mid level, the others glowing; the keys held and playing as ever
  * (lit, INV dark). Each picture is built off-line and copied one byte per column, the
  * glow first: an LED going from lit to dim never has a dark frame */
+#if BOARD_SMK37
+static void ui_leds(void);                              /* (SMK-37: the buttons' LEDs and the RGB pads, smk.c) */
+#else
 static __attribute__((noinline)) void ui_leds(void)
 {
     uint8_t nl[FM1_NCOL] = {0}, nd[FM1_NCOL] = {0}, own[FM1_NCOL] = {0}, og[FM1_NCOL] = {0}, nb[FM1_NCOL] = {0};
@@ -508,6 +513,7 @@ static __attribute__((noinline)) void ui_leds(void)
     for (c = 0; c < FM1_NCOL; c++)
         fm1_led[c] = nl[c];
 }
+#endif /* BOARD_SMK37 */
 
 /* ---------------------------------------------------------- input --- */
 /* Predictable hardware response (#23): each decoded detent is one value step; a fast turn keeps its full signed
@@ -2015,7 +2021,7 @@ static uint8_t kx_recd KX_BSS;                          /* the selected track's 
 static __attribute__((noinline)) void oct_key(uint32_t b, uint32_t both)
 {
     uint32_t k, m = 0;
-    for (k = 0; k < 27u; k++)
+    for (k = 0; k < KB_NK; k++)
         if (kb_on[k])
             m |= 1u << (kb_trk[k] % NTRK);
     if (kx_semi && m) {
@@ -2718,6 +2724,9 @@ static void scale_link(void)
         }
 }
 
+#if BOARD_SMK37
+static void smk_input_frame(uint32_t *pressed);         /* (SMK-37: the SMK's own controls, each frame first: smk.c) */
+#endif
 static void ui_input_frame(void);
 /* (BYTE, the owner: "a screen with what each key does") DRONE CLAY's last key (clay.c clay_kev): a card a moment (while
  * held, 0.6 s after): on its pages the panel's (ui_lzedit.c graph_clay_lz), elsewhere a message */
@@ -2761,7 +2770,7 @@ static void ui_input(void)
     scale_link();                                       /* (JIANT 0.4) one scale for every melodic track (after the
                                                          * frame's edits) */
 }
-static uint16_t ui_btn_edges;                           /* (1.4) the buttons' presses taken here, for the editor's UI push
+static ui_btnmask_t ui_btn_edges;                         /* (1.4) the buttons' presses taken here, for the editor's UI push
                                                          * (editor.c ed_ui_push: a tap between two of its looks) */
 static void ui_input_frame(void)
 {
@@ -2770,7 +2779,10 @@ static void ui_input_frame(void)
     uint32_t oct;
     uint32_t lay, combo = 0, lytap, lkeys, glo, kq = 0;
     int32_t s, sel = 0, ks[4] = {0, 0, 0, 0};
-    ui_btn_edges |= (uint16_t)pressed;
+#if BOARD_SMK37
+    smk_input_frame(&pressed);                          /* (SMK-37: the SMK's own controls first, smk.c) */
+#endif
+    ui_btn_edges |= (ui_btnmask_t)pressed;
     math_poll();                                        /* (JIANT BYTE) MATH's USER parts: a new seed -> its formula */
     dw_poll();                                          /* (DRUM-W) a table the kit wants, drawn */
     mom_poll();                                         /* (0.9.9-seq2e) MOMENTARY's glide back, its header tag */
@@ -3205,7 +3217,7 @@ static void ui_input_frame(void)
     if (home == BT_TAP)                                 /* HOME acts on release (a hold opens the menu): rule 2, HOME's */
         nav_button(SEC_HOME);                           /* page last shown; on HOME the next group (MACROS TIMELINE ARRANGE PARTS SCOPE GEN) */
     cursor_fix();                                       /* LEN may have changed (knob, editor, load) */
-    for (id = 0; id < 14u; id++) {
+    for (id = 0; id < PANEL_NBTN; id++) {
         if (!((pressed >> id) & 1u))
             continue;
         b = panel_btn_of(id);
@@ -3323,7 +3335,7 @@ static void ui_input_frame(void)
                 break;
             }
             if (!lay)                                   /* (with FX held: swallowed) */
-                ui.pg_down |= (uint16_t)(1u << id);
+                ui.pg_down |= (ui_btnmask_t)(1u << id);
             break;
         }
     }
@@ -3343,7 +3355,7 @@ static void ui_input_frame(void)
     if (al_octh)
         al_oct_up();
     b = ui.pg_down & ~fm1_in.buttons;
-    ui.pg_down &= (uint16_t)~b;
+    ui.pg_down &= (ui_btnmask_t)~b;
     for (id = 0; b; id++, b >>= 1)
         if (b & 1u)
             page_tap(panel_btn_of(id));
@@ -3514,7 +3526,7 @@ static void panel_setup(void)
             if (SETUP_GIVE_UP(t0))
                 goto timeout;
         }
-        for (id = 0; id < 14u; id++)
+        for (id = 0; id < PANEL_NBTN; id++)
             if (((p & ~used) >> id) & 1u)
                 break;
         panel.btn[i] = (uint8_t)id;
@@ -3525,17 +3537,17 @@ static void panel_setup(void)
         uint32_t e;
         int32_t st = 0;
         setup_show("TURN RIGHT", str_nth(E_NAME, i));
-        for (e = 0; e < 7u; e++)
+        for (e = 0; e < PANEL_NENC; e++)
             fm1_enc_take(e);
         t0 = fm1_ms;
         for (;;) {
             fm1_wdt_feed();
             if (SETUP_GIVE_UP(t0))
                 goto timeout;
-            for (e = 0; e < 7u; e++)
+            for (e = 0; e < PANEL_NENC; e++)
                 if (!((used >> e) & 1u) && (st = fm1_enc_take(e)) != 0)
                     break;
-            if (e < 7u)
+            if (e < PANEL_NENC)
                 break;
         }
         panel.enc[i] = (uint8_t)e;

@@ -30,7 +30,14 @@
 #define FELUCCA_UAC_TONE 0       /* bench: the USB input sends test triangles instead of the music */
 #endif
 #ifndef FELUCCA_UART
+#if BOARD_SMK37
+#define FELUCCA_UART 0           /* (SMK-37, after Melodee) PH8 is key-matrix row 6 there: no TRS MIDI IN */
+#else
 #define FELUCCA_UART 1           /* TRS MIDI IN on UART1 / PH8 */
+#endif
+#endif
+#if BOARD_SMK37 && FELUCCA_UART
+#error "SMK-37: PH8 is a key-matrix row; FELUCCA_UART must be 0"
 #endif
 #ifndef FELUCCA_DUAL_CORE
 #define FELUCCA_DUAL_CORE 1      /* (JIANT 0.6.71) the second core renders some synth tracks (hal/fm1_multicore.h) */
@@ -39,16 +46,44 @@
 #define FELUCCA_HOTRAM 1         /* (JIANT 0.6.78, experimental) core 0's hottest audio code in RAM (core.h) */
 #endif
 #ifndef FELUCCA_BT
+#if BOARD_SMK37
+#define FELUCCA_BT 0             /* (SMK-37) off: the Bluetooth segment's sectors (0xEA000..) are the SMK's USRFLASH marker,
+                                  * store C and USR (docs/SMK37.md); its pairing lives in BTIF, never written */
+#else
 #define FELUCCA_BT 1             /* (V10.12) MENU > SYSTEM > BLUETOOTH: bt.c, bt_hw.c, the segment firmware/bt/bt_seg.c */
 #endif
+#endif
+#ifndef FELUCCA_SMK_TRS
+#define FELUCCA_SMK_TRS BOARD_SMK37  /* (SMK-37) TRS MIDI OUT on the 3.5 mm jack (UART1 TX, PC7: src/smk_midi_out.h) */
+#endif
+#if FELUCCA_SMK_TRS && !BOARD_SMK37
+#error "FELUCCA_SMK_TRS is the SMK-37's jack (PC7 is the FM-1's LCD chip select)"
+#endif
+#if BOARD_SMK37 && FELUCCA_BT
+#error "SMK-37: the Bluetooth segment would land on the SMK's USRFLASH / USR; FELUCCA_BT must be 0"
+#endif
 #ifndef FELUCCA_USB_HOST
+#if BOARD_SMK37
+#define FELUCCA_USB_HOST 0       /* (SMK-37) off: the keybed is the keyboard, and the flash it takes is needed */
+#else
 #define FELUCCA_USB_HOST 1       /* (V10.41) MENU > SYSTEM > USB > HOST: a USB-MIDI keyboard on the port (usb_host.c) */
+#endif
+#endif
+#if BOARD_SMK37 && !defined FELUCCA_ID
+#define FELUCCA_ID SMK_MODEL "_900"  /* (SMK-37) e.g. "SMK-37 Pro_900"; build.py passes the identity anyway */
 #endif
 #ifndef FELUCCA_ID
 #define FELUCCA_ID "FM-1_900"    /* package identity (build.py: the .fwsc marker string) */
 #endif
 #ifndef FELUCCA_VERSION
 #define FELUCCA_VERSION "BYTE v1.6.1" /* (2026-12-09 v1.6.1: ALIEN radio B, each station its own palette (the owner: "the same four sounds in other patterns"): its kit of four the style's, each role's sound of four (its engine's presets, measured without chirps), its own design (decay, release, filter, resonance, drive); 2026-12-08 v1.6.0: ALIEN radio B: the radio composes and the system's engines play it (8 styles, loops of sections, captures as style+seed), the old ALIEN voices removed; breakcore remade; tuning stops, marks UNDO, writes the station once the dial rests and plays it from row 0 under the static, KEEP keeps it, RADIO OFF brings the project back; the radio's parts' note-ons a 64th of a step apart (CPU), the kick on the key's root, the sub under 60 Hz, drum bars and the lead's unit repeating, every note in the key; ALIEN WRITE and its card gone; its tracks ordinary tracks (a mute kept over the song's rows, REC writing nothing for the captures, the ALIEN part made another engine or another project opened: the radio off, every note let go); a project's MICRO 64ths no longer read as the macros' block; 2026-12-08 v1.5.1: leaving ALIEN (an engine, a sound, a project) no longer leaves its radio's note held on the next sound; the installer finds an official V15 as JIANT FM's does; SWARM's MODE >T1 .. >T6, its notes on another track (JIANT FM's); 2026-12-08 v1.5.0: the new ARP (harmonic euclidean + its timbre MOD, two pages), ALIEN's radio at once on its downbeat (v1.4.9), SCL > SCENE removed; JIANT FM's eight ARP modes SPIRAL SKIP MIRROR BOUNCE STAIR CHAOS TRIAD SHUFFL (its arp_core.c / .h as they are); the ARP: harmonic euclidean, and its timbre arpeggiator (MOD), on two pages; ARP: MODE HITS STEPS OCT (UP DN CTR), MOD: RATE GATE DEST AMT, OCT+ held ROT SRC E2 SWG, the ARP button tapped twice HOLD; HARM INV STACK appended; HITS 0 and AMT 0 the ARP of before (arp_core.c, JIANT FM's core too; the project's 'A' 'P'); 2026-12-07 v1.4.9: the ALIEN radio at once (each start built whole on the main loop and taken by the audio in a block: no choke-then-wait silence; the static from the dial's first block; a station tuned in on its next downbeat with its kick, its chord struck, its pads in: no dead lead-in; captures from their bar's downbeat, ALIEN WRITE's sections a hit on step 1), its per-block code lighter (in RAM, a quiet singer not run), DENSITY at the next step; AL_VER 6: a groove that repeats, chords over G3, the kick in the key, a call's motif again; 2026-12-07 v1.4.8: HOME's mini generator (EUCLID ideas on every track, random sounds: OCT+ held on HOME an idea, OCT- held the one before; gen_mini.c), dead code of FUNC and the retired engines removed; 2026-12-07 v1.4.7 beta: ALIEN at the references' level (the ref ports' laws in the radio and ALIEN WRITE: one swept-sine kick, SNAP, METAL, the cubic sidechain, far 9th pads, the sub, ghosts and 32nds, IDM 160 .. 176), each song its FX, sampler cuts, the formula voice's first-order hold; 2026-12-07 v1.4.6 beta: the new HIVE, the body (CUERPO), with STRINGS as one of its materials; merged with v1.4.5; 2026-12-07 v1.4.5 beta: the retired engines' leftovers out, ALIEN WRITE's sounds and composition (AL_VER 5), the CPU of a LIFE chord (its captures spread, the split giving core 1 a dear part); 2026-12-07 v1.4.4 beta: the minimal look (fewer frames, brackets, ticks and numbers; THEME knobs, black panels); 2026-12-07 v1.4.3 beta: ALIEN the only song generator (RADIO ON / OFF, ALIEN WRITE), SEQ EDIT from JIANT FM, the new look (BLUE GREEN NAVY, JIANT EAR's round face, the HUD on the focus); 2026-12-06 v1.4: the release of v1.3b8 .. v1.4b3 and v14c .. v14j: ALIEN the generative radio with its captures (FUNC and DRUM-F retired into it), DRUM-W SNARE KICK CURVE, WAVE XOR3 OCT3, GLO > GLOBAL ENVELOPE, the tails' low bits kept (tailfix), HOME > EYES in VIS's place (VIS and SAVER retired, FELUCCA_VIS 0), ALIEN's A2 and HIVE's H2 panels, the emulator's MIDI and record bar; 2026-12-05 v1.4b3, wavetables 6 slots, seg2 40 KB (the owner: "Baja las tablas a 6 como en FM"; the version string as v1.4b2): the user wavetables U1 .. U6 in sectors 2 .. 7 (0xD2000 ..), the directory's format the same eight entries (a downgrade to v1.3 needs nothing); a table v1.3 left in U7, U8 or in sectors 0, 1 dropped from the directory at the first power-on (the loader writes the segment over those sectors before: it cannot be moved; Studio keeps the .jwt), a project naming one "U7 ?" and its formula; WT_LIST and INFO's 'T' say 6; the second code segment 0xC8000 .. 0xD1FFF (40 KiB, was 32), ALIEN's composer (al_gen) back in it behind bt_hw_seg(), GEN's gidm_edit gbass_tone with it; 2026-12-05 v1.4b2: ALIEN's sound range (breakcore, gabber, speedcore, glitch and IDM edits, drill n bass, noise walls, deep ambient, field radio; odd meters, polymeters, euclid, ghost clouds; choirs of 3 .. 6 voices, chants, vocal chops; drones walked slowly; MOMENTS: a section another character) and its approved knobs (RADIO: DIAL CLIMATE WEIRD VOICES, SIGNAL: WORLD DRIFT DENSITY SPACE, each a word; STATIC the radio's own; a project of before has its old knobs moved over), its snare a body and wires; DRUM-W's SNARE page (BODY TUNE WIRES LENGTH, 0 0 the snare as before bit for bit, the project's 'D' 'Y'); 2026-12-05 v1.4b1: v1.4a1 as approved by the owner ("implementalo tal cual"): ALIEN's stations generated songs (28 styles on the dial's ring, form, progressions, motifs, grooves), the formant singer and the DJ, captures played as symbolic samples (song + position, bit-exact restarts), the release a choke (3 ms, the FX returns too); 2026-12-05 v1.4a1, the owner's approved design: ALIEN, the generative radio (eng_alien.c), engine 18: one dial, each station a whole 128 B state (sound MUSIC VOICE NOISE DRONE or a mixture, its filter and envelope, sends, 2..4 MOD routes, 1..2 motion lanes, 16 steps with chance ratchet conditions RAMP degree locks; BIAS WILD WORLD STATIC CORRUPT LAYER AIR), voices in earthly-like or invented languages (formant speech), all pitched material in scale degrees; the 16 whites its captures (hold + DIAL, release), the blacks SEEK BLEED CORRUPT FREEZE EVOLVE KEEP UNDO BIAS SHIFT; the captures in the parts' COMB lines and the project ('A' 'L'); FUNC and DRUM-F retired (their recipes, renders, live play, pages, presets and the bank's FUNC formulas out), a FUNC or DRUM-F part of before plays as ALIEN; 2026-12-05 v1.3b8: v1.3b4 .. v1.3b7 together on v1.3b3 (ROOM, user wavetables, LIFE, EXT), the sound's pinned layout kept from v1.3b3 where it did not change; 2026-12-04 v1.3b7: EXT back (the owner: "AUDIO IN and SWARM, people ask for them"), engine 15 as before BYTE 0.16 (eng_input.c: SOURCE IN 1 IN 2 1+2 STEREO, the USB audio input through a part, THRU or KEYS, GAIN GATE WIDTH RING BITS RATE; SOURCE SWARM, the Bluetooth devices around as a drone and a melody, FELUCCA_SWARM 1, EDIT > SWARM / SWARM 2), last in the picker and in PROGRAM CHANGE's order; its state in the pool, its meters and SWARM's pages in the second code segment; a project's engine 15, MATH's from 0.16 to v1.3b3, EXT again; 2026-12-04 v1.3b6, the owner: "I want to replace our LIFE with JIANT FM's LIFE"): HOME > LIFE is JIANT FM's (V10.8.64, life.c): FILTER TIMBRE STEREO FX, each track moved by the others' sound (the one before it in the ring most; a kit's hits close, a voice's open), all 0 off bit for bit; TIMBRE the formulas' exchange on MATH FUNC WAVE DRUM-F (formula_life.c, NUM FRAG LINK at the old defaults), DRUM-W's COLOR, HIVE's shape; each track's LIFE scales it; the project's 'L' 'F', an old 'X' 'L' read as TIMBRE; 2026-12-04 v1.3b5: user wavetables, phases 2 and 3 of the owner's approved design (web/wavetables/DESIGN.md): 8 slots U1 .. U8 (32 frames x 128 points, 8-bit, the .jwt record) in 0xD0000 .. 0xD7FFF, a directory A/B at 0xDA000 (wt_store.c, the second code segment), sent, listed, deleted, renamed, moved and read back by JIANT Studio's converter over the editor protocol 1.7 (WT_LIST .. WT_GET, 101 .. 106, editor_wt.c); WAVE A = U1 .. U8 after the 16 formulas (wt_play.c: the frames built from the stored ones, LUT and gain, as the converter's preview; read straight from the flash where WAVE has no frames), DRUM-W TABLE A / B and FUNC's wt(16 .. 23) the tables' DRUM-W rows; a table missing or not the music's "U3 ?" and its formula (U3: the third); a project keeps its tables' ids ('W' 'T'); GEN and the dice never pick one; 2026-12-04 v1.3b4: JIANT FM V10.8.81's ROOM (fx.c rev_room, one kernel for ROOM / MOD / WIDE at half the rate: the send's lows out, two input allpasses, the 4-line network over the whole ring with SIZE (room_block: SIZE's room glided, the lines moved by smoothed noise, RATE how often), mid-line taps, stereo always; ROOM's MOD knob DIFF; the right side the left's negative, fx_sr gone); 2026-12-04 v1.3b3: the second code segment (src/seg2.c, flash 0xC8000..0xCFFFF, the first half of the old songs 7-8 reserve; 0xD0000.. kept for user wavetables): the editor protocol's commands and pushes and GEN's generators run from there, out of the app slot; written by the update loader (c2.bin), checked at power-on with the Bluetooth segment (bt_hw_seg: FLASH PART MISSING / REINSTALL when it is not this build's); 2026-12-04 v1.3b2: v1.3b1 on v1.2.1 (SAVE > PROJECT and DELETE with no whole song index in the flash no more "SAVE INDEX ERROR", song_save.c song_saved_index; FX > EQ's curve redrawn while stopped); 2026-12-04 v1.3b1: DRUM-F a classic drum machine, the owner's approved design phase 1 (funcplay.c df_note df_run): its kits play their steps as DRUM-W's (seq.c: the 8-lane grid on SEQ > STEP, lane modes, chance; REC writes hits and accents, knob turns automation), 8 sounds KICK SNARE CLAP HATCL HATOP TOM RIM PERC (the last four their parent's knobs), the keys its sounds (F3 .. F4, G4 .. G5 accented) and FUNC KEYS' blacks (x2 x4 x8 MUTE ACC STUT REV GLITCH CHAOS; FILL and VAR B out for flash), CLAY's card; its pages KIT SOUND (the sound a key picked) GROOVE BREAK, MORE; its dead knobs gone (ROOT RUN STEREO MOVE VOICES CHORD PITCH SHAPE); its 16 recipe texts out of the bank (kits euclid seeds); 2026-12-04 v1.2: the release of the betas v1.2b1 and v1.2b2 below, with DRONE CLAY's keys as JIANT FM V10.8.79 (clay.c clay_kb: with KEYS ON a key plays its note and strikes the MOD the CLAY pages chose; REC writes the strike on that MOD's line, 32 steps of its RATE, which plays instead of its EUCLID, EUCLID turned erases it; the project's 'C' 'K'; the gesture banks on OCT, the degree keys and the MOD / LATCH / x2 / INV keys gone; a FUNC or DRUM-F part's keys FUNC KEYS'), CLAY ON clean (no EUCLID), and v1.1.2's CLEAR (DRONE CLAY reset whole) with the owner's QUANT WHITE (a black key through to CLAY's KEYS) and double-hit fixes, the card REC / LINE / EUCLID; 2026-12-02 v1.2b2: FUNC KEYS hits and modifiers (funcplay.c, the owner: "the keys hits and modifiers, recorded as sequences, stacked on a step"): no sections, the whites F3 .. F4 the HITS 1 1+ 2 2+ 3 3+ 4 4+ (the bar's eighths), G4 .. E5 the ratchets x2 .. x8, the blacks ACC MUTE SWAP UP DOWN STUT REV GLITCH; held at once, OCT- LATCH, OCT+ ERASE while recording; recorded onto the steps (step_t hit and lane modes 4 .. 7) by REC Q's snap; FUNC's panel the steps' events and the measured level (ui_byte.c hud_func), the keys a strip while held; REC Q on recorded note lengths too, REC + C4 QUANT; DRUM-F, a drum machine of the formulas (FUNC's machine on 16 drum recipes: KICK SNARE HAT PERC lanes, each its level TUNE DECAY SWEEP; GLITCH HUMAN FILL ACCENT; engine 19, appended); flash freed for it: the Bluetooth segment for size, WAVE's formulas and two tip tables packed, DRUM-X's formula-lane leftovers gone (their project blocks written as zeros, skipped on load), songs 7-8's retirement no more said; 2026-12-01 v1.2b1: a new palette, FUNC's twenty recipes by number (1 .. 20, each a layer of the owner's references on one 4-bar root cycle; sx() sq()'s strings in the program's pool), 16 FLOAT and 16 BYTE bank formulas replaced; FUSE (was BANK, FUNC's default: A and B from 1 .. 65, recipes or the bank's), the layer on the SCALE key; MATH BYTE / FLOAT MORPH (ALGO B, MORPH); DRUM-W WT POS (was FEEDBK) and the SEND page (BUS AMOUNT, the kit's TONE); GEN's genres JAZZ, IDM AMBIENT, IDM WEIRD, KRAUT, NEO CLASSIC, ELECTRO METAL, DREAM POP and the 303's procedural line retired (flash); FORM 18 a recipe again (v1.1.1's alias to JUST gone: an old 18 plays the new 18); 2026-12-01 v1.1.1: cpufix, FLOAT's FEEDBK a run each 8 samples, FUNC's per-sample code in RAM, WAVE's table switch a shorter hold; FUNC's AMBIENT (FORM 18) retired, its projects JUST's; 2026-12-01 v1.1: the release of the betas below (v1.1b1 .. v1.1b12) with SPEED (MATH's t and FUNC's beat time 1/256X .. 16X, eng_lofi.c spd_q16) and the sound's code at v1.1b9's addresses (tools/audio_layout.txt, the clickfix rule); v1.1b12, USER: the formula generator with mixed seeds (usergen.c) in the old USER generator's place: MATH WAVE USER's EDIT > USER page, SEED A, SEED B, MEZCLA, MUTA (B and MUTA in the part's P_DXIMG P_MORPH, saved with it); OCT+ there FIJAR (the formula heard the part's own text); a project of before: its USER parts a new formula from the same SEED; FLOAT USER, SEED C D, the roles' owners, RAREZA and FUNC USER (usergen_func.c, its packed templates) built and tested on the host, not in this image (no flash); 2026-11-30 v1.1b12: FUNC's sound-design library, the owner's approved design (fvm_lib.c: 27 calls, OSC ENV SEQ FILT SAT SPACE SMP, in fixed point; a program using them at 22 kHz and a block at a time, its state in the part's COMB line, silent under COMB / METAL; the FORMULA EDITOR's KNOB 3 / 4 browse and insert them; FUNC's ph lp hp a block at a time too, the same samples); v1.1b11: MATH's TIME as JIANT FM V10.8.77's, on its own page (EDIT > TIME: TIME, RTRG, CAOS): LOCK the new default (the slow time, the rhythm, at C4's pace whatever the key; at C4 the same as KEY), KEY (was UNSYNC), SYNC, FIJO; a factory preset loads LOCK, every project and sound of before KEY as it was (core.h P_KEY: LOCK -1, which a firmware before it reads as KEY); v1.1b10: 6.8 KB of flash freed, the boot's RAM code packed by boot_bz (tools/bzblk.py), not LZ4; nothing else changes; 2026-11-29 v1.1b9: HIVE redesigned, a swarm of four strings you strike or bow (eng_hive.c: STRING DECAY TONE STIFF BITE, TOUCH STRIKE BOW PLACE HOLD, COLONY TUNE SWARM BLOOM TIME, MOTION; DECAY the same T60 at every pitch, SELF past 100; BITE inside the loop; twelve presets; GEN its pads and textures; old projects and sounds converted: the project's 'H' 'V', upreset.c UP_HV_MARK); v1.1b8: FX > OTT, JIANT FM V10.8.72 / V10.8.73's extreme law (fx.c ott_block: up toward -18 dBFS to +36 dB, 20:1 over -22, both bands driven into the soft clip, the block's own peaks read first; DEPTH 85 .. 100 the dubstep zone); 2026-11-28 v1.1b7: FX > GATE, the reverb's and the delay's GATE (as JIANT FM V10.8.44 / V10.8.74: REVERB's third page, KNOB 1 REV, KNOB 2 DLY; OCT+ held + KNOB 4 on REVERB / DELAY; the project's 'G' 'T'). v1.1b6: DRUM-W's PLAY the kit in blue wire, heated, inflated and bent by its hits (ui_dx.c dw_play_panel), no toast over it (the header says it); v1.1b5: DRUM-W's PLAY a live radar, the whole page (no cards: ui.c dw_full), OTT kept at DEPTH 0, GEN's OTT on the electronic genres (gen.c gen_ott), OTT at 100 brutal (fx.c ott_block), the emulator's GEN log cleared past its count; v1.1b4: pages without a picture named large (page_big), the knob turned said whole on the footer (knob_line), OTT smashed at 100, the editor's special ids (INFO 44 01 bit 4); v1.1b3: FX > OTT, a track's light two-band upward / downward compressor (fx.c ott_block); v1.1b2: JIANT Studio's protocol additions (editor protocol 1.6: the project library, the whole step, a song row's scene, MOD AMT -128..127); 2026-11-27 v1.1b1: the beta with VIS (core.h FELUCCA_VIS 1, VIS mid); 2026-11-27: the first release, without the visual generator (core.h FELUCCA_VIS 0): WAVE frames / unison / warps / WSEQ, MATH LOOP on the bar in TIME SYNC, FUNC its own engine with its recipes and BANK, HIVE, GEN RADIO / MOOD / JAZZ, SCL > HARMONY, PARTS STATE, the exact sequencer clock and RESYNC, GAIN on every engine, overload relief, MENU > DISPLAY > PANEL; v0.16 2026-11-19: DRUM-W, FORM 3 on FORM 1's states; v0.14: light CPU, FORM 2; 2026-11-15) JIANT BYTE v0.1: forked from JIANT FM V10.7.37 (its history: the git log, and JIANT's FELUCCA_VERSION comment there); the name, the storage magic (storage.c ST_MAGIC), the menu's title and the Bluetooth name its own (JIANT-BYTE.md, phase 0) */
+#endif
+#ifndef FELUCCA_SMK_FLASH
+#define FELUCCA_SMK_FLASH 0      /* (SMK-37, docs/SMK37.md) 1: settings / projects / updates on the SMK's flash (its
+                                  * own part 0xEB6014 only, the SMK map); 0: RAM-only, nothing is ever written */
+#endif
+#if FELUCCA_SMK_FLASH && !BOARD_SMK37
+#error "FELUCCA_SMK_FLASH is the SMK-37's"
 #endif
 #if FELUCCA_OTA && !FELUCCA_FLASH
 #error "FELUCCA_OTA needs FELUCCA_FLASH"
@@ -57,9 +92,14 @@
 #error "FELUCCA_BT needs FELUCCA_FLASH"
 #endif
 #ifndef FELUCCA_SEG2
+#if BOARD_SMK37
+#define FELUCCA_SEG2 FELUCCA_FLASH   /* (SMK-37) the second code segment in the app area's tail, flash 0x93000
+                                  * (hal/fm1_flash_map.h FL_SEG2_*, inside flash.bin: no Bluetooth segment there) */
+#else
 #define FELUCCA_SEG2 FELUCCA_BT  /* (v1.3b3) the second code segment, flash 0xC8000 (src/seg2.c): cold code out of the slot */
 #endif
-#if FELUCCA_SEG2 && !FELUCCA_BT
+#endif
+#if FELUCCA_SEG2 && !FELUCCA_BT && !BOARD_SMK37
 #error "FELUCCA_SEG2 needs FELUCCA_BT (bt_hw.c bt_hw_seg checks both segments)"
 #endif
 
@@ -73,6 +113,10 @@
 #if FELUCCA_DUAL_CORE
 #include "fm1_multicore.h"
 #endif
+#if BOARD_SMK37
+#include "smk_input.h"           /* (SMK-37) keybed, pads, buttons, knobs, LEDs; it stands in for fm1_adc.h too (PB6 is
+                                  * the SMK's LCD clock: fm1_adc.h must not run there) */
+#else
 /* (V10.6z5) the velocity diagnostic (src/vel_diag.c; off unless asked for): the scan's samples of rows PA7 / PA8 */
 static void vd_sample(uint32_t col, uint32_t rowbit, uint32_t v, uint32_t driven);
 static int vd_drive(uint32_t col, uint32_t rowbit);
@@ -83,9 +127,12 @@ static void vel_note_on(uint32_t k);     /* (V10.6z6) a key's press: its velocit
 static void vel_tick(void);              /* (V10.7.10) a press's wait bounded in scan ticks (src/vel.c) */
 #define FM1_INPUT_TICK() vel_tick()
 #include "fm1_input.h"
+#endif
 #include "fm1_timer.h"
 #include "fm1_audio.h"
+#if !BOARD_SMK37
 #include "fm1_adc.h"
+#endif
 #include "fm1_lcd_hw.h"
 #include "felucca_tables.h"      /* generated by build.py (tools/gen_tables.py) */
 
@@ -124,8 +171,13 @@ static void vel_tick(void);              /* (V10.7.10) a press's wait bounded in
 #include "ui_menu.c"
 #include "ui_input.c"
 #include "ui_layer.c"              /* the quick layers (FX GLO SCL EDIT REC held; SEQ TOOLS: ui_tools.c) */
+#if BOARD_SMK37
+#include "smk.c"                   /* (SMK-37) the SMK's own controls: keybed, pads, banks, faders, wheels, pedal, LEDs;
+                                    * its velocity is the HAL's (hal/smk_input.h), not vel.c's (the FM-1's carbon pills) */
+#else
 #include "vel_diag.c"              /* (V10.6z5) the velocity diagnostic (editor.c VEL, main.c, console `vel`) */
 #include "vel.c"                   /* (V10.6z6) key velocity and pressure (seq.c keyboard_block, kx_block; MENU) */
+#endif
 
 /* --------------------------------------------- storage, update, editor --- */
 #if FELUCCA_FLASH

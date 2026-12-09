@@ -499,5 +499,8 @@ else
         run "(v1.4.8) HOME's ideas through the buttons: OCT+ held an idea, OCT- held the one before, tapped the octave" node web/emu/minigen_test.mjs build/emu/felucca.wasm
 fi
 
+# (SMK-37, docs/SMK37.md) the M-VAVE SMK-37's host tests (they run alone too)
+run "SMK-37 Pro / Elite (tests/run_smk_tests.sh)" sh tests/run_smk_tests.sh
+
 [ $fail -eq 0 ] && echo "ALL HOST TESTS PASSED" || { echo "HOST TESTS FAILED"; exit 1; }
 

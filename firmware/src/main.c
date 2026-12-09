@@ -71,6 +71,9 @@ void fm1_timer5_irq(void)
     if (owed & 2u)
         uart_midi_poll();
 #endif
+#if BOARD_SMK37 && FELUCCA_SMK_TRS
+    smk_mo_poll();                              /* (SMK-37) TRS MIDI OUT: a byte when the last has gone */
+#endif
     owed = 0;
 }
 extern void isr_timer5(void);
@@ -343,6 +346,11 @@ static void fm1_main(void)
     ly_en_ok = (uint8_t)bt_hw_seg();                    /* (V10.15) the segment checked (the plain XIP window set: its
                                                          * interrupts-off moment under the splash) before VOICE reads
                                                          * its other languages' rules there (sing.c) */
+#elif BOARD_SMK37 && FELUCCA_SEG2
+    (void)bt_hw_seg();                                  /* (SMK-37, smkfix) as the FM-1: the plain window set (from the
+                                                         * VM, 0x9D000) and the second code segment checked here, under the
+                                                         * splash, before anything reads it and before the second core and
+                                                         * the audio start */
 #endif
     felucca_init();
     master_boot();
@@ -353,6 +361,9 @@ static void fm1_main(void)
 #if FELUCCA_UART
     uart_midi_init();
 #endif
+#if BOARD_SMK37 && FELUCCA_SMK_TRS
+    smk_mo_init();                            /* (SMK-37) TRS MIDI OUT: UART1 TX on PC7 */
+#endif
     boot_leds();
     timer5_start();
     fm1_guard_lock_top();
@@ -360,7 +371,11 @@ static void fm1_main(void)
     fm1_delay_ms(30);
     if ((~fm1_in.buttons >> panel.btn[B_OCTDN] | ~fm1_in.buttons >> panel.btn[B_SAVE]) & 1u)
         lcd_panel(lcd_pnl & 3u);                        /* MENU > DISPLAY > PANEL (lcd.c; OCT- + SAVE held: A this time) */
+#if BOARD_SMK37
+    if ((fm1_in.buttons & FM1_OCT_BOTH) == FM1_OCT_BOTH) {   /* (SMK-37: OCTAVE- 4, OCTAVE+ 5) */
+#else
     if ((fm1_in.buttons & 3u) == 3u) {
+#endif
         panel_setup();                        /* OCT- + OCT+ held at power-on */
         settings_save();
     }

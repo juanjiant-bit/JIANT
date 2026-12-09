@@ -1797,7 +1797,11 @@ static void draw_columns(void)
                 continue;
             }
             if (c) {                                     /* (0.9.9-snd8) SYSTEM 2's KNOB 2: the TRS messages come in */
+#if FELUCCA_UART
                 fmt_int(val, (int32_t)(um.msgs % 10000u));
+#else
+                fmt_int(val, 0);                         /* (SMK-37: no TRS MIDI IN) */
+#endif
                 unit_column(c, "TRS IN", val, "MSG", T_THEME);
                 continue;
             }
