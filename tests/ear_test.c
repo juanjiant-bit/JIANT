@@ -1589,6 +1589,98 @@ static double al_dist(void)
     for (i = 0; i < AL_N; i++) { d += (al_a[i] - al_b[i]) * (al_a[i] - al_b[i]); e += al_a[i] * al_a[i] + al_b[i] * al_b[i]; }
     return sqrt(d / (e / 2 + 1e-12));
 }
+/* (beta46) the SLICER's SEQ: a DRUM-S loop through it. GATE (CHOP, 2 a step: open a 1/32, shut the next) shut on the
+ * grid (the second half of each 1/32 near silence, the first not); every factory pattern changes the sound, and every
+ * modifier alone on a repeated step does; MIX 0 is the loop as it was; LEN and the project's block kept */
+#define SQ_T (FS * 2u)
+static double sq_a[SQ_T], sq_b[SQ_T];
+static int16_t sq_dep = 127;                            /* (DEPTH: set after tracks_init, which puts the globals back) */
+static void sq_run(int mode, double *out)
+{
+    static int32_t o[2 * CTL];
+    uint32_t b, i, n = 0;
+    tracks_init(); smp_init();
+    preset(&trk[0], ENGI_DRUM, 0);
+    trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
+    song.g[G_SLMODE] = (int16_t)mode;
+    song.g[G_SLDEP] = sq_dep;
+    slicer_reset();                                     /* (the step clock from here: step 0 at the first sample) */
+    slicer_start();
+    memset(&sq, 0, sizeof sq);
+    sq.step = ~0u;
+    for (b = 0; b < SQ_T / CTL; b++) {
+        if (n % (FS / 8u) < CTL) { ev_off = (FS / 8u - n % (FS / 8u)) % (FS / 8u); trk_note_on(&trk[0], (n / (FS / 8u)) & 1u ? 42 : 36, 110); ev_off = 0; }
+        input_block(0);
+        mix_block(o, CTL);
+        for (i = 0; i < CTL; i++, n++) out[n] = (o[2 * i] + o[2 * i + 1]) / 65536.0;
+    }
+    song.g[G_SLMODE] = 0;
+    silence();
+}
+static double sq_dist(void)
+{
+    double d = 0, e = 0;
+    uint32_t i;
+    for (i = FS / 4u; i < SQ_T; i++) { d += (sq_a[i] - sq_b[i]) * (sq_a[i] - sq_b[i]); e += sq_a[i] * sq_a[i] + sq_b[i] * sq_b[i]; }
+    return sqrt(d / (e / 2 + 1e-12));
+}
+static void test_seq(void)
+{
+    char what[300];
+    uint32_t k, j, st = FS * 60u / 120u / 4u, worst = 0;
+    double open = 0, shut = 0, dmin = 9, mmin = 9, mix0;
+    int16_t keep[SQ_N][5], kl;
+    sq_run(0, sq_a);
+    sq_load(5);                                         /* GATE: CHOP 2 a step on steps 1..12 */
+    sq_run(SLM_SEQ, sq_b);
+    for (k = 2; k < 12; k++)                            /* (steps 2..11 of the first bar: their two 1/32s) */
+        for (j = 0; j < 2; j++) {
+            uint32_t a = k * st + j * (st / 2u), i;
+            for (i = 60; i < st / 4u - 60u; i++) open += sq_b[a + i] * sq_b[a + i];
+            for (i = st / 4u + 4u; i < st / 2u - 4u; i++) shut += sq_b[a + i] * sq_b[a + i];
+        }
+    for (k = 0; k < SQ_PRE_N; k++) {
+        double d;
+        sq_load(k);
+        sq_run(SLM_SEQ, sq_b);
+        d = sq_dist();
+        if (d < dmin) { dmin = d; worst = k; }
+    }
+    sq_load(0);
+    for (k = 1; k < SQM_N; k++) {                       /* each modifier alone on steps of 4 repeats (CHOP: none) */
+        double d;
+        memset(sq_v, 0, sizeof sq_v);
+        for (j = 0; j < SQ_N; j++) { sq_v[j][0] = k == SQM_CHOP ? 1 : 3; sq_v[j][1] = (int16_t)k; }
+        sq_run(SLM_SEQ, sq_b);
+        memset(sq_v, 0, sizeof sq_v);
+        for (j = 0; j < SQ_N; j++) sq_v[j][0] = k == SQM_CHOP ? 0 : 3;
+        sq_run(SLM_SEQ, sq_a);
+        d = sq_dist();
+        if (d < mmin) { mmin = d; worst = 100u + k; }
+    }
+    sq_run(0, sq_a);
+    sq_load(7);
+    sq_dep = 0;
+    sq_run(SLM_SEQ, sq_b);
+    sq_dep = 127;
+    mix0 = sq_dist();
+    sq_load(4);
+    sq_len = 7;
+    memcpy(keep, sq_v, sizeof keep);
+    kl = sq_len;
+    {   /* (as project.c keeps it: LEN, then the steps; read back by sq_put) */
+        uint8_t blk[1u + SQ_N * 5u];
+        blk[0] = (uint8_t)sq_len;
+        for (k = 0; k < SQ_N * 5u; k++) blk[1u + k] = (uint8_t)sq_v[k / 5u][k % 5u];
+        sq_load(0);
+        sq_put(blk);
+    }
+    snprintf(what, sizeof what, "SLICER SEQ: GATE shut %.5f of open %.5f; patterns differ >= %.3f, modifiers >= %.3f (worst %u); MIX 0 %.5f; LEN %d kept",
+             shut, open, dmin, mmin, worst, mix0, sq_len);
+    check(what, shut < open * 0.01 && open > 0 && dmin > 0.15 && mmin > 0.05 && mix0 < 0.1 && sq_len == kl &&
+                !memcmp(keep, sq_v, sizeof keep));
+    sq_load(0);
+}
 static void test_alive(void)
 {
     static const struct { const char *what; uint32_t eng, pi; int16_t ov[6]; uint32_t nov; int16_t id, lo, hi; int alt; } AL[] = {
@@ -1710,6 +1802,7 @@ int main(int argc, char **argv)
     test_punch();
     test_morph();
     test_alive();
+    test_seq();
     test_dlane();
     if (getenv("SPEC_DUMP"))
         spec_dump(getenv("SPEC_DUMP"));

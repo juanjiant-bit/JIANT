@@ -2804,6 +2804,12 @@ static void ui_input_frame(void)
                 br_armed = 0;
                 break;
             }
+            if (!ui.home && !ui.menu && !ui.confirm && b == B_OCTUP && cur_page()->id[3] == ID_SQ0 + 6u) {   /* (beta46) SL STEP 2:
+                                                         * LOAD's pattern into the steps */
+                sq_load((uint32_t)sq_ui[1]);
+                ui_message("PATTERN LOADED");
+                break;
+            }
             if (!ui.home && !ui.menu && !ui.confirm && b == B_OCTUP && cur_page()->id[0] == ID_RS0) {   /* (beta44) RESAMPLE */
                 rs_go = 1;
                 break;

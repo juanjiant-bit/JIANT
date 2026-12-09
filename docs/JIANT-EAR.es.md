@@ -1572,3 +1572,50 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **El nombre de la perilla cambia con el modo:** CYCLE, FADE o SKIP (`params.c ear_alt_desc`, dentro de `page_desc`). CYCLE y SKIP se guardan en el proyecto en bloques 'A' 'L', y un preset los apaga.
 - **Tests:** `test_alive` lleva cada una de estas perillas de una punta a la otra y exige que el sonido cambie.
 - **Lo que depende de otra perilla, a propósito:** BLEND, TO y MOVE de MORPH no hacen nada con MORPH en 0. TARGET es a qué slot graba REC.
+
+### 0.55 Secuenciador de stutters: SLICER en modo SEQ (beta46)
+- **El pedido:** «una especie de Gross Beat, un secuenciador de stutters: cada paso define cuántas veces se repite y puede apilar hasta 4 modificadores». Tiene que agarrar el sonido real, no sonar como un ratchet MIDI sobre la voz. Va en el master, y cada pista puede quedar adentro o afuera (por ejemplo, el bombo afuera).
+- **Dónde está:** en la sala **FX**, pestaña **STUT**. Ahí el SLICER tiene un cuarto modo, **SEQ** (OFF, GATE, STUT, SEQ).
+- **Página SLICER, en SEQ:**
+  - **MODE**
+  - **LEN:** cuántos pasos suenan (1 a 16).
+  - **RATE:** el largo de cada paso.
+  - **MIX:** cuánto efecto va sobre la mezcla. Con 0 suena igual que sin efecto.
+- **STEPS:**
+  - **STEP:** el paso que editás.
+  - **RPT:** cuántas veces se repite ese paso: OFF (pasa el sonido en vivo), 2, 3, 4, 6, 8, 12 o 16.
+  - **MOD 1, MOD 2:** dos de los cuatro modificadores del paso.
+- **STEPS 2:**
+  - **STEP**
+  - **MOD 3, MOD 4:** los otros dos modificadores.
+  - **LOAD:** elegís un patrón y apretás **OCT+**. Hay 8: ROLL, HALF, STOP, REV, SCRATCH, GATE, GATE RPT y STACK.
+- **Modificadores (se apilan):**
+  - **HALF:** mitad de velocidad, una octava abajo.
+  - **STOP:** se frena como una cinta.
+  - **REV:** al revés desde el paso.
+  - **SCR:** ida y vuelta, como un disco.
+  - **SPD:** cada repetición más rápida.
+  - **CHOP:** corta la mezcla en vivo, sin repetir.
+  - **GATE:** corta cada repetición a la mitad.
+  - **DEC:** cada repetición más baja.
+  - **LPF:** el filtro se va cerrando.
+  - **PAN:** las repeticiones van de izquierda a derecha.
+  - **CRU:** menos niveles, más sucio.
+- **Qué pistas entran:** **TRACKS** y **TRACKS 2** tienen T1 a T6 y FX (los ecos y la reverb). Con T1 en OFF, por ejemplo, el bombo sigue firme mientras todo lo demás tartamudea. **PITCH** sigue igual que antes y, en SEQ, mueve las repeticiones a partir de la segunda.
+- **Cómo funciona:**
+  - El bus del SLICER graba sin parar en un anillo μ-law estéreo de 16384 cuadros (~743 ms). Usa el mismo buffer de 32 KB que ya tenía el SLICER, así que no pide RAM nueva.
+  - Cada paso arranca justo en la grilla, con el reloj del SLICER (que tiene swing). Las repeticiones vuelven a leer el comienzo del paso.
+  - Los cortes de GATE abren en 1 ms y cierran justo en la mitad de cada repetición.
+  - Cuando el paso siguiente no tiene efecto, la mezcla vuelve sola al sonido en vivo antes del borde, así no hay clic.
+- **El dibujo:**
+  - 16 bloques con el color según RPT y franjas por cada repetición.
+  - Una marca abajo por cada modificador.
+  - El paso que suena se ve en negro y el que editás tiene una barra arriba.
+  - Abajo se lee el paso editado, por ejemplo «PASO 3 X4 STOP».
+- **Guardado:** el patrón va en el proyecto, en el bloque 'S' 'Q'. Los proyectos viejos cargan ROLL.
+- **Tests (`test_seq`):**
+  - GATE cierra justo en la grilla.
+  - Los 8 patrones suenan distinto entre sí.
+  - Cada modificador cambia el sonido.
+  - Con MIX en 0 el sonido no cambia.
+  - LEN y los pasos se guardan y vuelven iguales.

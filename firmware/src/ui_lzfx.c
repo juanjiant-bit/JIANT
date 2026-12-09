@@ -98,7 +98,7 @@ static void fxg_slicer(int32_t x, int32_t y, int32_t w, int32_t h)
         int32_t cx = x0 + (int32_t)i * cw;
         cv_rect(cx + 1, y + 12, cw - 2, h - 18, i == play ? (on ? HUD_YE : T_MID) : on ? FXG_H(102 + song.g[G_SLDEP] * 128 / 127) : T_SURF);
     }
-    str_cpy(b, mode == SL_OFF ? "OFF" : mode == SL_STUT ? "STUT" : "GATE", sizeof b);
+    str_cpy(b, mode == SL_OFF ? "OFF" : mode == SL_STUT ? "STUT" : mode == SL_SEQ ? "SEQ" : "GATE", sizeof b);
     str_cat(b, " ", 2);
     if (w > 120) str_cat(b, "\xB7 PAT ", 8);
     fmt_cat(b, song.g[G_SLPAT]);
