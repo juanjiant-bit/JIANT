@@ -1701,3 +1701,11 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **El pedido:** «Distortion está perfecto, space puede mejorar, sends también».
 - **FX › SENDS:** fondo negro y cuatro pelotas sobre las columnas de las cuatro perillas (DIST roja, DELAY celeste, SPACE lila, CHORUS verde), cada una tan grande como su envío y latiendo con lo que suena la pista. Detrás de cada una, en tenue, el tamaño máximo que puede tener. Desde arriba le caen gotas de su color, más y más rápido cuanto más envío. El nombre arriba; la perilla que se gira, con un aro crema.
 - **FX › SPACE:** fondo negro; anillos de pelotitas que salen de una pelota amarilla y llenan el dibujo. Cada anillo es de un color (celeste, lila, rosa) y sus pelotas se achican y apagan al alejarse. SIZE es hasta dónde llegan, DAMP las apaga antes, PRE deja un hueco alrededor de la pelota, WIDE los estira y MOD los ondula. Con SPRING (y los otros tipos) son cuadraditos.
+
+### 0.64 SEQ › STEP de batería: la grilla con todos los sonidos (beta56)
+- **El pedido:** «El step sequencer que sea tipo piano roll con todos los canales visibles».
+- **La grilla:** en una pista de batería, la página STEP muestra los ocho sonidos del kit a la vez: un renglón por sonido con su nombre a la izquierda (cada uno en su color) y los 16 pasos en columnas, con una línea cada cuatro.
+  - Cada golpe es una pelotita del color de su sonido. El acento es más grande y lleva aro crema; un paso con chance, más apagado. Los pasos vacíos, un puntito tenue.
+  - El sonido que elige KNOB 2 (LANE) va en un renglón más claro con el nombre en crema.
+  - El paso que suena es una banda clara; el del cursor se marca arriba y abajo; lo que pasa de LEN, oscuro.
+- Las pistas melódicas siguen con el piano roll de notas.
