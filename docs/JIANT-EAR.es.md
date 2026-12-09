@@ -1773,3 +1773,16 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - TONE elige el color (de azul oscuro a amarillo) y MIX la intensidad. PING alterna arriba y abajo; DIGITAL dibuja cuadrados y REVERSE, anillos.
 - **FX › MASTER:** las seis pistas giran como pelotitas alrededor de la pelota roja, más grandes y más cerca cuando suenan. CLIP, PUNCH y DUCK siguen como antes.
 - **FX › EQ:** 26 columnas de pelotitas que bailan con lo que suena, simétricas sobre una línea media. Cada banda las sube o las baja en su color, y su manija es una pelota grande a la altura de su ganancia.
+
+### 0.70 Páginas oscuras: espinas, glitches, ruido de color (beta62)
+- **El pedido:** «probar de agregar algunas páginas que no sean tan simples y alegres: espinas, glitches, ruido de color».
+- **FX › GATE (espinas):** antes mostraba el dibujo genérico.
+  - Dos mandíbulas de púas torcidas y con ganchos, rojas desde arriba y color hueso desde abajo, intercaladas, alrededor de un garabato amarillo que es el sonido.
+  - Mientras una compuerta está cerrada muerden: las púas se cierran sobre el sonido y lo aplastan. Cuando abre (se oye la cola), se separan.
+  - Con los dos GATE en 0 quedan abiertas.
+- **FX › STUTTER, STEPS y TRACKS (glitches):** la misma grilla de pasos, con un grano de ruido de colores encima (más denso con el STUTTER prendido). Mientras corta, bandas de la pantalla se corren de costado, cuatro por cuadro.
+- **FX › TAPE (ruido de color):**
+  - Estática de colores (el hiss), más densa y brillante con TAPE.
+  - Con WOW las filas ondulan de costado.
+  - Encima, dos bobinas negras girando, unidas por una cinta oscura.
+- El ruido cambia cada 80 ms en puntitos chicos y oscuros, nunca la pantalla entera: no cuenta como destello.
