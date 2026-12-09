@@ -1682,3 +1682,6 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **EDIT › PUNCH:** tres capas planas espejadas: BOOM cobalto detrás (la más ancha), el cuerpo rojo y SNAP amarillo adelante.
 - **SEQ › GEN:** vista previa de lo que va a sonar: seis renglones, uno por pista, con sus 16 pasos en su color; el paso que suena más claro; la tirada sacude los renglones.
 - **SEQ › STEP (pista melódica):** el piano roll a pantalla completa: renglones alternados por altura (las teclas blancas más claras, cada Do nombrado), cada nota una barra plana del largo que dura, en una tinta según su altura, el acento un punto rojo, el paso que suena una banda clara y el cursor marcado arriba y abajo. Muestra hasta 19 semitonos para que las barras se lean.
+
+### 0.60 KIT vuelve a las pelotitas que saltan (beta52)
+- **El pedido:** «En kit prefiero las pelotitas que saltan, son hermosas, simples y dinámicas». Los dientes de león de la beta51 se sacaron y EDIT › KIT (DRUM-S) vuelve a ser el de la beta49: las ocho pelotas en fila, cada una en su tinta, y cada golpe tira la suya para arriba y la deja rebotar. El fondo sigue el último golpe a lo sumo tres veces por segundo (o se queda fijo con FLASH OFF).
