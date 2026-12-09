@@ -1,16 +1,16 @@
 # JIANT FM — Manual de usuario
 
-**JIANT FM V10.9.03 · BIO Synthetic System, para el M-VAVE FM-1** (versión pública; lo que cambió desde la V10.9.02
-está en [Lo nuevo en V10.9.03](#lo-nuevo-en-v10903-desde-v10902), desde la V10.8.99 en [Lo nuevo en V10.9.02](#lo-nuevo-en-v10902-desde-v10899), desde la V10.8.96 en [Lo nuevo en V10.8.99](#lo-nuevo-en-v10899-desde-v10896), lo que cambió desde la V10.8.82 en
+**JIANT FM V10.9.07 · BIO Synthetic System, para el M-VAVE FM-1** (versión pública; lo que cambió desde la V10.9.03
+está en [Lo nuevo en V10.9.07](#lo-nuevo-en-v10907-desde-v10903), desde la V10.9.02 en [Lo nuevo en V10.9.03](#lo-nuevo-en-v10903-desde-v10902), desde la V10.8.99 en [Lo nuevo en V10.9.02](#lo-nuevo-en-v10902-desde-v10899), desde la V10.8.96 en [Lo nuevo en V10.8.99](#lo-nuevo-en-v10899-desde-v10896), lo que cambió desde la V10.8.82 en
 [Lo nuevo en V10.8.96](#lo-nuevo-en-v10896-desde-v10882); lo que cambió desde la V10.8.48 está en
 [Lo nuevo en V10.8.72](#lo-nuevo-en-v10872-desde-v10848); la V10.8.73 suma la zona extrema del OTT, DEPTH 85–100, la
 V10.8.74 la página FX › GATE y la V10.8.75 [MATH › ALGO USER](#math--algo-user-una-fórmula-propia-v10875), una fórmula propia; la V10.8.76 avisa cómo PRESETS llega a los pasos 17–64;
 la V10.8.78 suma TIME y MORPH en MATH BYTE y el RAMP como fuente de MOD, la V10.8.79 las teclas nuevas de DRONE CLAY, la
 V10.8.81 el REVERB ROOM nuevo y las barras del EQ, la V10.8.82 una segunda parte de código en la flash)
 
-> **La V10.9.03 pública** trae todo lo de las betas V10.9.00 a V10.9.03 (y antes, V10.8.83 a V10.8.99); lo que suma
+> **La V10.9.07 pública** trae todo lo de las betas V10.9.00 a V10.9.07 (y antes, V10.8.83 a V10.8.99); lo que suma
 > cada una está marcado **(V10.8.xx)** donde aparece. **Hacé un respaldo de tus proyectos antes de actualizar.** La
-> V10.9.02 sigue en el instalador (clásicas), igual que la V10.8.99, la V10.8.96 y la V10.8.82.
+> V10.9.03 sigue en el instalador (clásicas), igual que la V10.9.02, la V10.8.99, la V10.8.96 y la V10.8.82.
 
 > *English version: [MANUAL.md](MANUAL.md).*
 
@@ -47,6 +47,14 @@ versión pública) o de antes: [Qué hay de nuevo en esta versión](#qué-hay-de
 ---
 
 ## Qué hay de nuevo en esta versión
+
+### Lo nuevo en V10.9.07 (desde V10.9.03)
+
+La V10.9.07 pública; la dan el instalador y el emulador.
+
+- **Vuelven los casilleros** (como en V10.7.23), en lugar de las pelotitas: arriba, debajo de las pestañas, con el borde del color del valor, el nombre arriba a la izquierda, el valor con su unidad y la barrita. El panel y el pie vuelven a su lugar.
+- **Números y nombres más grandes en los casilleros**: el valor en letra más grande y en negrita, el nombre más grande donde entra; si la unidad no entra al lado del número, pasa al nombre (RATE·HZ).
+- **Identificador de acordes**: al tocar 3 o más notas en una pista melódica, la cabecera muestra la fundamental y el acorde con sus extensiones (44 formas: tríadas, sus, sextas, séptimas, 9, 11, 13 y alteradas; el bajo después de una barra si no es la fundamental). Las fuentes no tienen minúsculas: MIN menor, MAJ séptima mayor, - bemol, + sostenido.
 
 ### Lo nuevo en V10.9.03 (desde V10.9.02)
 

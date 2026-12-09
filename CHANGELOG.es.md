@@ -6,7 +6,8 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
-| **V10.9.03** | 2026-12-09 | **Pública** |
+| **V10.9.07** | 2026-12-09 | **Pública** |
+| **V10.9.03** | 2026-12-09 | **Pública** (ahora clásica) |
 | **V10.9.02** | 2026-12-08 | **Pública** (ahora clásica) |
 | V10.9.00 … V10.9.01 | 2026-12-08 | Beta |
 | **V10.8.99** | 2026-12-08 | **Pública** (ahora clásica) |
@@ -67,6 +68,12 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 > al final.
 
 ---
+
+## V10.9.07 — vuelven los casilleros, números y nombres más grandes, identificador de acordes (2026-12-09)
+
+- **Vuelven los casilleros** (como en V10.7.23), en lugar de las pelotitas: arriba, debajo de las pestañas, con el borde del color del valor, el nombre arriba a la izquierda, el valor con su unidad y la barrita. El panel y el pie vuelven a su lugar.
+- **Números y nombres más grandes en los casilleros**: el valor en letra más grande y en negrita, el nombre más grande donde entra; si la unidad no entra al lado del número, pasa al nombre (RATE·HZ).
+- **Identificador de acordes**: al tocar 3 o más notas en una pista melódica, la cabecera muestra la fundamental y el acorde con sus extensiones (44 formas: tríadas, sus, sextas, séptimas, 9, 11, 13 y alteradas; el bajo después de una barra si no es la fundamental). Las fuentes no tienen minúsculas: MIN menor, MAJ séptima mayor, - bemol, + sostenido.
 
 ## V10.9.03 — nombres de perillas más grandes, oruga de MATH más grande (2026-12-09)
 

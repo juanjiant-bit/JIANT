@@ -14,11 +14,17 @@ step components you can play live, a song mode you perform and record, a generat
 inside the little keyboard. It is a fork of [Felucca](https://github.com/hugelton/Felucca) 1.1.5.1 by Hügelton
 Instruments (GPL-3.0) and takes its song system from [SLOOP](https://github.com/isod89/sloop-fm1).
 
-> **Current public release: V10.9.03** (not a beta): **JIANT FM · BIO Synthetic System**. **Back up your projects
+> **Current public release: V10.9.07** (not a beta): **JIANT FM · BIO Synthetic System**. **Back up your projects
 > before updating**: save a complete backup with the editor or the installer first. If something doesn't work for you,
-> V10.9.02 is still offered in the installer (classic), as are V10.8.99, V10.8.96, V10.8.82, V10.8.76, V10.8.78, V10.8.79 and V10.8.81.
+> V10.9.03 is still offered in the installer (classic), as are V10.9.02, V10.8.99, V10.8.96, V10.8.82, V10.8.76, V10.8.78, V10.8.79 and V10.8.81.
 
-**What's new since V10.9.02**, the previous public release (V10.9.02's own list follows) (the full list: [CHANGELOG](CHANGELOG.md) · [ES](CHANGELOG.es.md)):
+**What's new since V10.9.03**, the previous public release (V10.9.03's own list follows) (the full list: [CHANGELOG](CHANGELOG.md) · [ES](CHANGELOG.es.md)):
+
+- **The cards are back** (as in V10.7.23), replacing the knob balls: at the top, under the tabs, outlined in the value's colour, the name top left, the value with its unit and the gauge. The panel and the footer are back in place.
+- **Larger numbers and names in the cards**: the value in a larger bold face, the name larger where it fits; a unit with no room beside its number goes into the name (RATE·HZ).
+- **Chord identifier**: playing 3 or more notes on a melodic track, the header shows the root and the chord with its extensions (44 shapes: triads, sus, sixths, sevenths, 9, 11, 13 and altered; the bass after a slash when it is not the root). The fonts have no lower case: MIN minor, MAJ major seventh, - flat, + sharp.
+
+**Since V10.9.02 (V10.9.03):**
 
 - **Larger knob names**: the name under each ball is drawn in a bigger font (with its unit where it fits, else the name alone).
 - **A larger MATH caterpillar.**

@@ -1,6 +1,7 @@
 # JIANT FM — User Manual
 
-**JIANT FM V10.9.03 · BIO Synthetic System, for the M-VAVE FM-1** (public release; what changed since V10.9.02 is in
+**JIANT FM V10.9.07 · BIO Synthetic System, for the M-VAVE FM-1** (public release; what changed since V10.9.03 is in
+[New in V10.9.07](#new-in-v10907-since-v10903), since V10.9.02 in
 [New in V10.9.03](#new-in-v10903-since-v10902), since V10.8.99 in
 [New in V10.9.02](#new-in-v10902-since-v10899), since V10.8.96 in
 [New in V10.8.99](#new-in-v10899-since-v10896), what changed since V10.8.82 in
@@ -10,9 +11,9 @@ FX › GATE page and V10.8.75 [MATH › ALGO USER](#math--algo-user-a-formula-of
 V10.8.78 adds MATH's TIME and BYTE MORPH and RAMP as a MOD source, V10.8.79 DRONE CLAY's new keys, V10.8.81 the new
 REVERB ROOM and EQ's bars, V10.8.82 a second code part in flash)
 
-> **Public V10.9.03** brings everything from the betas V10.9.00 to V10.9.03 (and V10.8.97 to V10.8.99 (and V10.8.83 to V10.8.96 before them);
-> what each adds is marked **(V10.8.xx)** where it appears. **Back up your projects before updating.** V10.9.02 stays
-> in the installer (classic), as do V10.8.99, V10.8.96 and V10.8.82.
+> **Public V10.9.07** brings everything from the betas V10.9.00 to V10.9.07 (and V10.8.97 to V10.8.99 (and V10.8.83 to V10.8.96 before them);
+> what each adds is marked **(V10.8.xx)** where it appears. **Back up your projects before updating.** V10.9.03 stays
+> in the installer (classic), as do V10.9.02, V10.8.99, V10.8.96 and V10.8.82.
 
 > *Versión en español: [MANUAL.es.md](MANUAL.es.md).*
 
@@ -49,6 +50,14 @@ public version) or earlier: [What's new in this version](#whats-new-in-this-vers
 ---
 
 ## What's new in this version
+
+### New in V10.9.07 (since V10.9.03)
+
+The public V10.9.07; the installer and the emulator give it.
+
+- **The cards are back** (as in V10.7.23), replacing the knob balls: at the top, under the tabs, outlined in the value's colour, the name top left, the value with its unit and the gauge. The panel and the footer are back in place.
+- **Larger numbers and names in the cards**: the value in a larger bold face, the name larger where it fits; a unit with no room beside its number goes into the name (RATE·HZ).
+- **Chord identifier**: playing 3 or more notes on a melodic track, the header shows the root and the chord with its extensions (44 shapes: triads, sus, sixths, sevenths, 9, 11, 13 and altered; the bass after a slash when it is not the root). The fonts have no lower case: MIN minor, MAJ major seventh, - flat, + sharp.
 
 ### New in V10.9.03 (since V10.9.02)
 

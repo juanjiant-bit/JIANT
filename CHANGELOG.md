@@ -6,7 +6,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
 | Version | Date | Status |
 | --- | --- | --- |
-| **V10.9.03** | 2026-12-09 | **Public** |
+| **V10.9.07** | 2026-12-09 | **Public** |
+| **V10.9.03** | 2026-12-09 | **Public** (now classic) |
 | **V10.9.02** | 2026-12-08 | **Public** (now classic) |
 | V10.9.00 … V10.9.01 | 2026-12-08 | Beta |
 | **V10.8.99** | 2026-12-08 | **Public** (now classic) |
@@ -66,6 +67,12 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 > 31 October 2026 are much older builds with the same names; they are covered under "Older versions" at the end.
 
 ---
+
+## V10.9.07 — the cards are back, larger numbers and names, a chord identifier (2026-12-09)
+
+- **The cards are back** (as in V10.7.23), replacing the knob balls: at the top, under the tabs, outlined in the value's colour, the name top left, the value with its unit and the gauge. The panel and the footer are back in place.
+- **Larger numbers and names in the cards**: the value in a larger bold face, the name larger where it fits; a unit with no room beside its number goes into the name (RATE·HZ).
+- **Chord identifier**: playing 3 or more notes on a melodic track, the header shows the root and the chord with its extensions (44 shapes: triads, sus, sixths, sevenths, 9, 11, 13 and altered; the bass after a slash when it is not the root). The fonts have no lower case: MIN minor, MAJ major seventh, - flat, + sharp.
 
 ## V10.9.03 — larger knob names, a larger MATH caterpillar (2026-12-09)
 
