@@ -1627,3 +1627,17 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - En STUT y GATE, el color aparece en los pasos que cortan.
   - La franja de las perillas no cambia, así se lee siempre.
   - Cómo funciona: `pl_flash` (ui_play.c) cambia `ux.bg` y `ux.text` solo mientras dibuja la cabecera y el dibujo, y los vuelve a poner como estaban.
+
+### 0.56 Destellos: como mucho 3 por segundo, y FLASH en el menú (beta48)
+- **Por qué:** un comentario en YouTube: «careful with the blue / red flashes and epilepsy triggers». Para cuidar la epilepsia fotosensible, la regla de WCAG 2.3.1 es no más de 3 destellos en un segundo. Antes, la página EDIT podía cambiar el fondo entero hasta 8 veces por segundo, una vez por golpe, y el stutter de beta47 todavía más: GATE a 1/16 pasaba a negro unas 8 veces por segundo.
+- **El límite, en todo el aparato y siempre prendido:**
+  - El fondo de un dibujo cambia de color como mucho cada 334 ms. Si la música va más rápido, el fondo se queda en el color que tiene y se saltea los golpes del medio.
+  - Esto vale para las escenas de cada golpe (`fl_scene`), el fondo del kit que sigue al último golpe (`fl_hold`), el DELAY (cada eco dura como mínimo 334 ms en el dibujo) y el stutter.
+  - El stutter ya no pasa a negro con GATE o CHOP, y las repeticiones ya no se alternan claro y oscuro. El corte se ve en los bloques, no en el fondo.
+  - Las formas que se mueven arriba del fondo no cambian.
+- **MENU › DISPLAY › FLASH:**
+  - **SOFT** (de fábrica): cada color nuevo entra de a poco, en unos 100 ms.
+  - **ON:** el mismo límite, con el cambio seco.
+  - **OFF:** el fondo no cambia nunca; solo se mueven las formas. El stutter no pinta la pantalla.
+  - Se guarda en los bits 3 y 4 de `ui_help_off`. Las configuraciones viejas tienen 0 ahí, así que arrancan en SOFT.
+- **Medido en el emulador**, contando los saltos de brillo del fondo, con la secuencia de fábrica sonando: EDIT pasó de 8 a 3 por segundo como máximo, y el stutter con el patrón GATE de 8 a 0.

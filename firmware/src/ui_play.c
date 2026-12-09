@@ -901,12 +901,41 @@ static void fl_blob(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t c)
         fl_span(cx - w, cx + w, y, c);
     }
 }
-static uint32_t fl_sc, fl_sat;                          /* the scene: one more at each new note (at: its time) */
+/* (beta48; a viewer: "careful with the blue / red flashes and epilepsy triggers") the picture's ground changes colour at
+ * most three times a second, whatever the music does (WCAG 2.3.1: no more than three flashes in any one second).
+ * MENU > DISPLAY > FLASH: SOFT (factory: each change fades in over ~100 ms), ON (the limit, no fade), OFF (the ground
+ * stays put: only the shapes on it move) */
+#define FL_GAP 334u                                     /* ms between two changes of the ground, at least */
+#define FL_FADE 100u                                    /* SOFT: the new ground fading in */
+static uint32_t fl_mode(void) { uint32_t m = (ui_help_off >> 3) & 3u; return m > 2u ? 0u : m; }   /* 0 SOFT, 1 OFF, 2 ON */
+static uint32_t fl_sc, fl_sat, fl_cht;                  /* the scene: one more at a new note (at: its time), at most 3 a
+                                                         * second (fl_cht: when it last moved); OFF: none */
 static uint32_t fl_scene(uint32_t at)
 {
-    if (at && at != fl_sat) { fl_sat = at; fl_sc++; }
+    if (at && at != fl_sat) {
+        fl_sat = at;
+        if (fl_mode() != 1u && anim_at - fl_cht >= FL_GAP) { fl_sc++; fl_cht = anim_at; }
+    }
     return fl_sc;
 }
+static int32_t fl_fade(uint32_t since)                  /* SOFT: how far in the new ground is, 0 .. 100 */
+{
+    uint32_t e = anim_at - since;
+    return fl_mode() || e >= FL_FADE ? 100 : (int32_t)(e * 100u / FL_FADE);
+}
+static uint16_t fl_sink(uint32_t i)                     /* a scene's ink (i: the scene, plus a step): faded in from the last */
+{
+    int32_t p = fl_fade(fl_cht);
+    return p >= 100 ? FL_INK[i % 6u] : ux_mix(FL_INK[(i + 5u) % 6u], FL_INK[i % 6u], p);
+}
+static uint32_t fl_hv = 8u, fl_hp = 8u, fl_ht;          /* a held pick (the kit's last lane, the stutter's step; 8 none):
+                                                         * the same limit; fl_hp the one before */
+static uint32_t fl_hold(uint32_t want)
+{
+    if (want != fl_hv && anim_at - fl_ht >= FL_GAP) { fl_hp = fl_hv; fl_hv = want; fl_ht = anim_at; }
+    return fl_hv;
+}
+static uint16_t fl_hmix(uint16_t now, uint16_t was) { int32_t p = fl_fade(fl_ht); return p >= 100 ? now : ux_mix(was, now, p); }
 static int32_t fl_e;                                    /* the loudness, smoothed: quick up, slower down (0 .. 1000) */
 static int32_t fl_env(uint32_t ti)
 {
@@ -935,7 +964,7 @@ static void fl_spring(int32_t cx, int32_t half, int32_t yc, int32_t am, uint32_t
         ry = PL_Q(4) + pk * am * 16 / 256 * (in ? 100 : 50) / 100;
         ry += ry * op / 400;
         fl_loop(PL_Q(px), PL_Q(yc), PL_Q(5) + op / 30, ry, in ? th : th / 2,
-                0, in ? fl_ink(s + R[(i / 5u) % 4u]) : ux_mix(bg, pl_ink(bg), 40));
+                0, in ? fl_sink(s + R[(i / 5u) % 4u]) : ux_mix(bg, pl_ink(bg), 40));
     }
 }
 /* a row of beads along y from xa to xb (px), running: way 1 rightwards, -1 left, 2 there and back; the head an arrow */
@@ -991,10 +1020,10 @@ static void pm_sample(void)
     } else
         memset(fl_pk, 0, sizeof fl_pk);
     s = fl_scene(last);
-    bg = fl_ink(s);
+    bg = fl_sink(s);
     ink = pl_ink(bg);
     pl_sq(0, 0, 240, PL_MID_H, bg);
-    fl_blob(PL_Q(120), PL_Q(62), PL_Q(34 + ex * 70 / 1000), PL_Q(34 + ex * 70 / 1000), fl_ink(s + 2u));
+    fl_blob(PL_Q(120), PL_Q(62), PL_Q(34 + ex * 70 / 1000), PL_Q(34 + ex * 70 / 1000), fl_sink(s + 2u));
     half = 46 + ex * 66 / 1000;                         /* (silent: gathered; sounding: across the screen) */
     am = 12 + ex * 22 / 1000;
     for (k = 0; k < 2u; k++) {                          /* START and the end: posts */
@@ -1051,7 +1080,7 @@ static void pm_grain(void)
     if (sm && sm->fr && grain_slot(t) < SMP_N) fl_peaks(sm, 72);
     else memset(fl_pk, 0, sizeof fl_pk);
     s = fl_scene(pl_th[ti]) + 3u;
-    bg = fl_ink(s);
+    bg = fl_sink(s);
     ink = pl_ink(bg);
     pl_sq(0, 0, 240, PL_MID_H, bg);
     for (k = 0; k < GR_NV && t->engine == ENGI_GRAIN; k++) {
@@ -1082,14 +1111,14 @@ static void pm_grain(void)
             fx = ev->slot[0] >= SMP_LIVE ? 1000 - (int32_t)(((w + fr - f) % fr) * 1000u / fr) : (int32_t)(f * 1000u / fr);
             x = 12 + 216 * fx / 1000 + g->pan / 3;
             r = (a < 128 ? a : 256 - a) * PL_Q(10 + size * 30 / 127) / 128 + PL_Q(4);
-            fl_blob(PL_Q(x), PL_Q(84 - a * 66 / 256), r, r, g->inc < 0 ? fl_ink(s + 5u) : inc > lw + lw / 2u ? fl_ink(s + 1u) : fl_ink(s + 2u));
+            fl_blob(PL_Q(x), PL_Q(84 - a * 66 / 256), r, r, g->inc < 0 ? fl_sink(s + 5u) : inc > lw + lw / 2u ? fl_sink(s + 1u) : fl_sink(s + 2u));
         }
     }
     if (!nb)                                            /* (idle: the region breathing) */
         for (k = 0; k < 3u; k++) {
             int32_t ph = (int32_t)((anim_at / 7u + k * 340u) % 1000u), r = 14 + (ph < 500 ? ph : 1000 - ph) * 26 / 500;
             fl_blob(PL_Q(12 + 216 * (lo + (hi - lo) * (int32_t)(1u + k * 2u) / 6) / 1000), PL_Q(70 - ph * 40 / 1000),
-                    PL_Q(r), PL_Q(r), fl_ink(s + 1u + k));
+                    PL_Q(r), PL_Q(r), fl_sink(s + 1u + k));
         }
     fl_wave(fl_pk, 72, 12, 228, 104, 12, (uint32_t)(72 * lo / 1000), (uint32_t)(72 * hi / 1000 + 1), 72u, ink,
             ux_mix(bg, ink, 35));
@@ -1687,7 +1716,10 @@ static void pm_kit(void)
     uint16_t bg, ink;
     for (k = 0; k < 8u; k++)
         if (pl_lh[k] && (last == 8u || (int32_t)(pl_lh[k] - lt) > 0)) { last = k; lt = pl_lh[k]; }
-    bg = last < 8u ? fk_col(last) : T_BG;
+    {   /* (beta48: the ground follows the hits at most 3 times a second; FLASH OFF: it stays) */
+        uint32_t h = fl_mode() == 1u ? 8u : fl_hold(last), p = fl_mode() == 1u ? 8u : fl_hp;
+        bg = fl_hmix(h < 8u ? fk_col(h) : T_BG, p < 8u ? fk_col(p) : T_BG);
+    }
     ink = pl_ink(bg);
     pl_sq(0, 0, 240, PL_MID_H, bg);
     for (o = 0; o < 8u; o++) {                          /* (the one hit last on top) */
@@ -1717,7 +1749,10 @@ static void pm_dsnd(void)
     uint16_t bg, ink;
     for (k = 0; k < 8u; k++)
         if (pl_lh[k] && (last == 8u || (int32_t)(pl_lh[k] - lt) > 0)) { last = k; lt = pl_lh[k]; }
-    bg = last < 8u ? fk_col(last) : T_BG;
+    {   /* (beta48: the ground follows the hits at most 3 times a second; FLASH OFF: it stays) */
+        uint32_t h = fl_mode() == 1u ? 8u : fl_hold(last), p = fl_mode() == 1u ? 8u : fl_hp;
+        bg = fl_hmix(h < 8u ? fk_col(h) : T_BG, p < 8u ? fk_col(p) : T_BG);
+    }
     ink = pl_ink(bg);
     pl_sq(0, 0, 240, PL_MID_H, bg);
     for (k = 0; k < 8u; k++) {
@@ -1806,7 +1841,7 @@ static void pm_rec(void)
     uint32_t s = fl_scene(pl_rdone) + 2u;
     int32_t gone = pl_alive(pl_rdone) ? (int32_t)((anim_at - pl_rdone) * 256u / PL_LIFE) : 256;
     const smp_t *sm = &smp[k];
-    uint16_t bg = st == RQ_REC ? RM_RED : st == RQ_WAIT ? RM_YEL : fl_ink(s), ink;
+    uint16_t bg = st == RQ_REC ? RM_RED : st == RQ_WAIT ? RM_YEL : fl_sink(s), ink;
     int16_t lv[48];
     char b[24];
     ink = pl_ink(bg);
@@ -1823,7 +1858,7 @@ static void pm_rec(void)
         for (i = 0; i < 48u; i++) lv[i] = fl_pk[i];
         if (gone < 256) {                               /* (the take in: a new ink over it from the right) */
             int32_t r = gone * 300 / 256;
-            fl_blob(PL_Q(228), PL_Q(58), PL_Q(r), PL_Q(r), fl_ink(s + 1u));
+            fl_blob(PL_Q(228), PL_Q(58), PL_Q(r), PL_Q(r), fl_sink(s + 1u));
         }
     } else {
         memset(lv, 0, sizeof lv);
@@ -1861,7 +1896,7 @@ C2_FN static void pm_trim(void)
     int32_t a = tm_v[0] < tm_v[1] ? tm_v[0] : tm_v[1], z = tm_v[0] < tm_v[1] ? tm_v[1] : tm_v[0];
     int32_t xa = 12 + 216 * a / 100, xb = 12 + 216 * z / 100;
     uint32_t s = fl_scene(pl_th[(uint32_t)(t - trk) % NTRK]);
-    uint16_t bg = fl_ink(s), cut = RM_CREAM, ink = pl_ink(bg);
+    uint16_t bg = fl_sink(s), cut = RM_CREAM, ink = pl_ink(bg);
     static const char *const DO[3] = {"OCT+ ?", "OCT+ CUT", "OCT+ SAVE"};
     char b[32];
     if (sm->fr) fl_peaks(sm, 72); else memset(fl_pk, 0, sizeof fl_pk);
@@ -1911,7 +1946,7 @@ C2_FN static void pm_punch(void)
     uint32_t ti = song.sel % NTRK, s = fl_scene(pl_th[ti]);
     const int16_t *pk = ds_pk[ti];
     int32_t x, rev = pl_th[ti] ? (int32_t)(anim_at - pl_th[ti]) * 240 / 260 : 240, knee = 40 - pk[DP_DRIVE] * 22 / 100;
-    uint16_t bg = fl_ink(s), c1 = fl_ink(s + 2u), c2 = ux_mix(fl_ink(s + 4u), RM_BLACK, 30);
+    uint16_t bg = fl_sink(s), c1 = fl_sink(s + 2u), c2 = ux_mix(fl_sink(s + 4u), RM_BLACK, 30);
     pl_sq(0, 0, 240, PL_MID_H, bg);
     if (rev > 240 || rev < 0) rev = 240;
     for (x = 0; x < rev; x += 3) {
@@ -1933,7 +1968,7 @@ C2_FN static void pm_mo(void)
 {
     uint32_t ti = song.sel % NTRK, s = fl_scene(pl_th[ti]), k = (uint32_t)clamp(mo_v[ti][1], 0, 15), bl = (uint32_t)mo_v[ti][2] & 3u;
     int32_t m = clamp(mo_v[ti][0], 0, 100), ra, rb, xa = 60, xb = 180;
-    uint16_t bg = fl_ink(s), ca = fl_ink(s + 2u), cb = fl_ink(s + 4u), ink = pl_ink(bg);
+    uint16_t bg = fl_sink(s), ca = fl_sink(s + 2u), cb = fl_sink(s + 4u), ink = pl_ink(bg);
     const smp_t *sm = &smp[k];
     char b[24];
     if (mo_v[ti][3] > 0) {                              /* (MOVE: where the triangle is now) */
@@ -1969,7 +2004,7 @@ C2_FN static void pm_rs(void)
     const track_t *t = TSEL;
     uint32_t st = srec.st, k = st != RQ_OFF ? srec.slot : rs_v[2] > 0 ? (uint32_t)(rs_v[2] - 1) % SMP_N : ear_target(t) % SMP_N, i;
     uint32_t s = fl_scene(pl_rdone) + 1u, src = st != RQ_OFF ? srec.src : (uint32_t)clamp(rs_v[0], 0, 9);
-    uint16_t bg = st == RQ_WAIT ? RM_YEL : fl_ink(s), ink = pl_ink(bg);
+    uint16_t bg = st == RQ_WAIT ? RM_YEL : fl_sink(s), ink = pl_ink(bg);
     const smp_t *sm = &smp[k];
     char b[24];
     pl_sq(0, 0, 240, 92, bg);
@@ -2003,20 +2038,17 @@ C2_FN static void pm_rs(void)
  * see; GATE's and CHOP's shut half black); STUT and GATE: their ink on a step that cuts. None: 0 */
 static int pl_flash(uint16_t *bg)
 {
-    uint32_t mode = (uint32_t)song.g[G_SLMODE] & 3u, r;
-    uint16_t c;
-    if (!mode || !song.playing || pl_kind() != PM_SLCR) return 0;
-    if (mode != SL_SEQ) {
-        if (!((sl_pattern() >> (sl.idx % 16u)) & 1u)) return 0;
-        *bg = fl_ink(2);
-        return 1;
+    uint32_t mode = (uint32_t)song.g[G_SLMODE] & 3u, want = 8u, h, p;
+    if (fl_mode() == 1u || pl_kind() != PM_SLCR) return 0;   /* (FLASH OFF: never) */
+    if (mode && song.playing) {                         /* (beta48: no black gate, no shading each repeat: the step's
+                                                         * ink, at most 3 changes a second, faded in) */
+        if (mode != SL_SEQ) want = (sl_pattern() >> (sl.idx % 16u)) & 1u ? 1u : 8u;
+        else if (sq.fx) want = (uint32_t)clamp(sq_v[sq.i % SQ_N][0], 0, 7);
     }
-    if (!sq.fx) return 0;
-    if ((sq.m & (1u << SQM_GATE | 1u << SQM_CHOP)) && sq.kk * 2u >= sq.L) { *bg = RM_BLACK; return 1; }
-    r = (uint32_t)clamp(sq_v[sq.i % SQ_N][0], 0, 7);
-    c = fl_ink(r + 1u);
-    if ((sq.c & 1u) && sq.L >= 1000u) c = ux_mix(c, RM_BLACK, 25);
-    *bg = c;
+    h = fl_hold(want);
+    p = fl_hp;
+    if (h == 8u && (p == 8u || fl_fade(fl_ht) >= 100)) return 0;
+    *bg = fl_hmix(h < 8u ? fl_ink(h + 1u) : ux.bg, p < 8u ? fl_ink(p + 1u) : ux.bg);
     return 1;
 }
 C2_FN static void pm_slcr(void)
@@ -2106,6 +2138,7 @@ C2_FN static void pm_echo(void)
         if (amp[n] > 1400) amp[n] = 1400;
         if (amp[n] < 110) break;
     }
+    if (per < FL_GAP) per = FL_GAP;                     /* (beta48: a new ground at most 3 times a second) */
     cyc = per * (uint32_t)(n + 2);
     t = anim_at % cyc;
     base = anim_at / cyc * 2u + off;
@@ -2115,11 +2148,12 @@ C2_FN static void pm_echo(void)
     bg = fl_ink(base + (uint32_t)k + 5u);
     nw = fl_ink(base + (uint32_t)k);
     if (bg == nw) bg = fl_ink(base + (uint32_t)k + 2u);
-    pl_sq(0, 0, 240, PL_MID_H, k < n ? bg : fl_ink(base + (uint32_t)n + 5u));
+    if (fl_mode() == 1u) bg = nw = fl_ink(off + 5u);    /* (FLASH OFF: one ground, the ball bounces on it) */
+    pl_sq(0, 0, 240, PL_MID_H, k < n || fl_mode() == 1u ? bg : fl_ink(base + (uint32_t)n + 5u));
     if (k >= n) return;
     hx0 = 20 + k * dx;
     hy0 = ping && (k & 1) ? 10 : 110;
-    {   /* the hit's ink spreading out from it */
+    if (fl_mode() != 1u) {   /* the hit's ink spreading out from it */
         int32_t e = 256 - (256 - (int32_t)u) * (256 - (int32_t)u) / 256, R = PL_Q(4) + e * PL_Q(280) / 256;
         if (typ == 1u) {
             int32_t q = R >> 3;
@@ -2281,29 +2315,33 @@ static void pm_engine(void)
     const track_t *t = TSEL;
     uint32_t ti = (uint32_t)(t - trk) % NTRK, e = t->engine, s = fl_scene(pl_th[ti]) + fl_base(e), k;
     int32_t v[4], ex = fl_env(ti), i;
-    uint16_t bg = fl_ink(s);
+    uint16_t bg = fl_sink(s);
     for (k = 0; k < 4u; k++) v[k] = pl_has(k) ? pl_r(k) : 500;
     pl_sq(0, 0, 240, PL_MID_H, bg);
     if (e == ENGI_SAMPLE) {                             /* the spring: KNOB 1 how tall, 2 how long, 3 how thick, 4 the lean */
         static const uint8_t R[4] = {1, 3, 4, 5};
         int32_t n = 9 + v[1] * 14 / 1000, half = 40 + v[1] * 64 / 1000 + ex * 14 / 1000, ry = 16 + v[0] * 30 / 1000 + ex * 12 / 1000;
         int32_t th = PL_Q(2) + v[2] * PL_Q(7) / 1000, sh = (v[3] - 500) * 200 / 1000;
-        fl_blob(PL_Q(120), PL_Q(60), PL_Q(30 + ex * 60 / 1000 + v[0] * 20 / 1000), PL_Q(30 + ex * 60 / 1000 + v[0] * 20 / 1000), fl_ink(s + 2u));
+        fl_blob(PL_Q(120), PL_Q(60), PL_Q(30 + ex * 60 / 1000 + v[0] * 20 / 1000), PL_Q(30 + ex * 60 / 1000 + v[0] * 20 / 1000), fl_sink(s + 2u));
         for (i = 0; i < n; i++)
-            fl_loop(PL_Q(120 - half + 2 * half * i / (n - 1)), PL_Q(60), PL_Q(7), PL_Q(ry), th, sh, fl_ink(s + R[(uint32_t)i * 4u / (uint32_t)n]));
+            fl_loop(PL_Q(120 - half + 2 * half * i / (n - 1)), PL_Q(60), PL_Q(7), PL_Q(ry), th, sh, fl_sink(s + R[(uint32_t)i * 4u / (uint32_t)n]));
     } else if (e == ENGI_GRAIN) {                       /* discs: KNOB 1 how many, 2 how big, 3 how far apart, 4 how fast */
         int32_t n = 3 + v[0] * 5 / 1000, r = 16 + v[1] * 26 / 1000 + ex * 10 / 1000, sp = 8 + v[2] * 70 / 1000;
         uint32_t rot = anim_at * (uint32_t)(2 + v[3] * 14 / 1000);
         for (i = 0; i < n; i++) {
             uint32_t a = (uint32_t)i * 65536u / (uint32_t)n + rot;
             fl_blob(PL_Q(120) + sp * og_cos(a & 0xFFFFu) / 2048, PL_Q(60) + sp * og_sin(a & 0xFFFFu) / 4096, PL_Q(r), PL_Q(r),
-                    fl_ink(s + 1u + (uint32_t)i % 5u));
+                    fl_sink(s + 1u + (uint32_t)i % 5u));
         }
     } else if (e == ENGI_DRUM) {                        /* the balls: each as big as its knob (KNOB 1 .. 4 twice), hits bounce */
         uint32_t last = 8u, lt = 0, o;
         for (k = 0; k < 8u; k++)
             if (pl_lh[k] && (last == 8u || (int32_t)(pl_lh[k] - lt) > 0)) { last = k; lt = pl_lh[k]; }
-        if (last < 8u) { bg = fk_col(last); pl_sq(0, 0, 240, PL_MID_H, bg); }
+        if (last < 8u && fl_mode() != 1u) {             /* (beta48: at most 3 a second) */
+            uint32_t h = fl_hold(last);
+            bg = fl_hmix(h < 8u ? fk_col(h) : bg, fl_hp < 8u ? fk_col(fl_hp) : bg);
+            pl_sq(0, 0, 240, PL_MID_H, bg);
+        }
         for (o = 0; o < 8u; o++) {
             int32_t sq = 0, hy = 0, r = PL_Q(12 + v[o & 3u] * 12 / 1000), rx, ry;
             uint16_t c;
@@ -2322,7 +2360,7 @@ static void pm_engine(void)
         int32_t fr = str_eq(cur_page()->title, "EDIT 1") && t->p[P_E2], off = fr ? 0 : (int32_t)(anim_at / 40u % (uint32_t)gap);
         for (i = -1; i <= n; i++) {
             int32_t y = i * gap + off + gap / 2 - h / 2;
-            uint16_t c = fl_ink(s + 1u + (uint32_t)(i + 6) % 5u);
+            uint16_t c = fl_sink(s + 1u + (uint32_t)(i + 6) % 5u);
             pl_sq(0, y, 240, h, c);
         }
         fl_blob(PL_Q(120), PL_Q(60), PL_Q(24 + ex * 40 / 1000), PL_Q(24 + ex * 40 / 1000), pl_ink(bg));
@@ -2337,14 +2375,14 @@ static void pm_morph(void)
     uint32_t s = fl_scene(pl_th[ti]) + 1u;
     int32_t st = 0, mo = clamp(t->p[P_E4], 0, 127), ex = fl_env(ti);
     uint32_t lane = drums_lane(t, ear_last_note[ti] ? ear_last_note[ti] : 36u, &st), sl[2];
-    uint16_t bg = fl_ink(s), ink = pl_ink(bg);
+    uint16_t bg = fl_sink(s), ink = pl_ink(bg);
     char b[24];
     sl[0] = kit * 8u + lane;
     sl[1] = to ? to - 1u : (kit ^ 1u) * 8u + lane;
     pl_sq(0, 0, 240, PL_MID_H, bg);
     for (k = 0; k < 2u; k++) {
         int32_t w = k ? mo : 127 - mo, r = 18 + w * 46 / 127 + ex * 8 / 1000;
-        fl_blob(PL_Q(k ? 160 : 80), PL_Q(64), PL_Q(r), PL_Q(r), fl_ink(s + (k ? 3u : 1u)));
+        fl_blob(PL_Q(k ? 160 : 80), PL_Q(64), PL_Q(r), PL_Q(r), fl_sink(s + (k ? 3u : 1u)));
     }
     for (k = 0; k < 2u; k++) {
         const smp_t *sm = smp_get(sl[k]);

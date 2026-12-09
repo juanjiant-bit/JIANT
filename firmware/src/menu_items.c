@@ -7,7 +7,7 @@
  * controls (HOLD: the layer threshold, KNOB ACCEL, FX LATCH, BPM LOCK; 1.2: SCALE LEDS, the keys), the sound (SPEAKER EQ: FLAT LOWCUT BASS+,
  * USB LEVEL; 1.1: CLICK, CLICK LEVEL, COUNT-IN), USB SERIAL, RESTORE LAST (1.2), then CALIBRATION (the setup screen: HARDWARE CALIBRATION) and ABOUT, the two rows with no
  * value (MI_VALUES: the rows before them hold one). 1.0.5: in four tabs (MI_TAB). */
-enum { MI_COLOR, MI_SCOPE, MI_LARGE, MI_ANIM, MI_LEDS, MI_SCROFF, MI_SAVER, MI_HELP, MI_PRSCR, MI_LCD, MI_HOLD, MI_ACCEL, MI_LATCH, MI_BPMLOCK, MI_SCLLED, MI_MIDIOUT,
+enum { MI_COLOR, MI_SCOPE, MI_LARGE, MI_ANIM, MI_LEDS, MI_SCROFF, MI_SAVER, MI_HELP, MI_PRSCR, MI_FLASH, MI_LCD, MI_HOLD, MI_ACCEL, MI_LATCH, MI_BPMLOCK, MI_SCLLED, MI_MIDIOUT,
        MI_MIDIMAP, MI_LEARN, MI_VEL, MI_VELMIN, MI_AT, MI_VLEARN, MI_LOWCUT, MI_USB,
        MI_CLICK, MI_CLKLVL, MI_COUNTIN, MI_TRACKS, MI_LOAD, MI_OCTBEND, MI_SERIAL, MI_RESTORE, MI_CPU, MI_CLOCK, MI_BT, MI_PANEL, MI_ABOUT, MI_COUNT };   /* (1.1: the
                                                                                              * metronome's rows in AUDIO; 1.2: RESTORE LAST in
@@ -16,7 +16,7 @@ enum { MI_COLOR, MI_SCOPE, MI_LARGE, MI_ANIM, MI_LEDS, MI_SCROFF, MI_SAVER, MI_H
                                                                                              * SAVE > TOOLS > CLEAR PROJECT the one place) */
 #define MI_VALUES MI_PANEL
 static const char MI_NAME[] =   /* (V10.8.69: packed, str_nth; was a table of pointers) */
-    "COLOR\0" "SCOPE\0" "LARGE\0" "ANIM\0" "LEDS\0" "SCREEN OFF\0" "SAVER\0" "HELP\0" "PRESETS\0" "PANEL\0"
+    "COLOR\0" "SCOPE\0" "LARGE\0" "ANIM\0" "LEDS\0" "SCREEN OFF\0" "SAVER\0" "HELP\0" "PRESETS\0" "FLASH\0" "PANEL\0"
     "HOLD\0" "KNOB ACCEL\0" "FX LATCH\0" "BPM LOCK\0" "SCALE LEDS\0" "MIDI OUT\0" "MIDI MAP\0" "LEARN\0"
     "VELOCITY\0" "VEL MIN\0" "AFTERTOUCH\0" "VEL LEARN\0" "SPEAKER EQ\0" "USB LEVEL\0" "CLICK\0"
     "CLICK LEVEL\0" "COUNT-IN\0" "TRACKS\0" "LOAD\0" "OCT BEND\0" "USB\0" "RESTORE LAST\0" "CPU CORES\0"
@@ -38,6 +38,7 @@ static const uint8_t MI_TAB[MI_COUNT] = {
     MTAB_DISPLAY,                                                           /* SAVER (V10.8.56: ui.c vis_scr) */
     MTAB_DISPLAY,                                                           /* HELP (V10.7.60: a knob's meaning in the header) */
     MTAB_DISPLAY,                                                           /* PRESETS (V10.7.81: SCROLL, or the PRESETS menu) */
+    MTAB_DISPLAY,                                                           /* FLASH (beta48: SOFT OFF ON, ui_play.c fl_mode) */
     MTAB_DISPLAY,                                                           /* PANEL (V10.8.63: AUTO A B, lcd.c) */
     MTAB_CONTROL, MTAB_CONTROL, MTAB_CONTROL, MTAB_CONTROL,                 /* HOLD KNOB ACCEL FX LATCH BPM LOCK */
     MTAB_CONTROL,                                                           /* SCALE LEDS (1.2) */
@@ -191,7 +192,7 @@ static const menu_flag_t *menu_flag(uint32_t row)
 static uint32_t menu_n(uint32_t row)
 {
     const vel_row_t *vr = vel_row(row);
-    return row == MI_COLOR ? NPALETTES : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD || row == MI_BT || row == MI_HELP ? 3u :
+    return row == MI_COLOR ? NPALETTES : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD || row == MI_BT || row == MI_HELP || row == MI_FLASH ? 3u :
            row == MI_HOLD || row == MI_MIDIOUT || row == MI_LEARN ? 4u : vr ? vr->n : row == MI_OCTBEND ? 8u : row == MI_MIDIMAP ? MLM_N : row == MI_USB ? 6u : row == MI_SERIAL ? 5u + FELUCCA_USB_HOST : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF ? NELEM(SCROFF_N) : 2u;
 }
 static uint32_t menu_get(uint32_t row)
@@ -208,6 +209,7 @@ static uint32_t menu_get(uint32_t row)
     case MI_SCOPE: return ui_scope != 0u;
     case MI_HELP: return ui_help_off & 1u ? 0u : ui_help_off & 4u ? 2u : 1u;   /* (beta43) OFF, ES, EN */
     case MI_PRSCR: return (ui_help_off >> 1) & 1u;   /* (V10.7.81, the owner) */
+    case MI_FLASH: return ((ui_help_off >> 3) & 3u) % 3u;   /* (beta48) SOFT (0, older settings), OFF, ON */
     case MI_LOWCUT: return settings.lowcut % 3u;
     case MI_USB: return (ui_prefs & PREF_USB_FIXED) ? 1u + usb_lvl % 5u : 0u;
     case MI_SERIAL: return usb_host_want ? 5u : usb_out == 3u ? 4u : usb_out == 2u ? 3u : usb_out ? 2u : (ui_prefs & PREF_SERIAL_OFF) ? 1u : 0u;
@@ -242,6 +244,7 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     case MI_SCOPE: return SCOPEOPT_N[v & 1u];
     case MI_HELP: return v % 3u == 2u ? "EN" : v % 3u ? "ES" : "OFF";   /* (beta43) the help's language */
     case MI_PRSCR: return v & 1u ? "MENU" : "SCROLL";
+    case MI_FLASH: return v % 3u == 1u ? "OFF" : v % 3u ? "ON" : "SOFT";
     case MI_LOWCUT: return SPK_EQ[v % 3u];
     case MI_USB: return str_nth(USBLVL_N, (unsigned)(v % 6u));
     case MI_SERIAL: return USBOUT_N[v % 6u];
@@ -297,6 +300,7 @@ static void menu_put(uint32_t row, uint32_t v)
         break;
     case MI_SCOPE: ui_scope = (uint8_t)(v & 1u); ui.force = 1; break;
     case MI_HELP: ui_help_off = (uint8_t)((ui_help_off & ~5u) | (v % 3u == 0u) | (v % 3u == 2u) << 2); ui.force = 1; break;
+    case MI_FLASH: ui_help_off = (uint8_t)((ui_help_off & ~0x18u) | (v % 3u) << 3); ui.force = 1; break;   /* (beta48) */
     case MI_PRSCR: ui_help_off = (uint8_t)((ui_help_off & ~2u) | (v & 1u) << 1); break;   /* (V10.7.81) PRESETS: the knob
                                                         * opens SAVE > PRESETS (bit 1; 0, older settings: SCROLL) */   /* (V10.7.60) */   /* (0.9.7) the EDIT pages so from the next frame */
     case MI_LOWCUT: settings.lowcut = v; fx_lowcut = (uint8_t)v; break;
