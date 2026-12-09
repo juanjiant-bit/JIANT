@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# JIANT FM for the standalone MPCs and the Force, published by hand (Actions > mpc-live release > Run workflow): the
+# zip that mpc-live.yml builds (both generations), its .sha256 and the Open MPC catalog entry (jiant-fm.json, the
+# alt_os entry pointing at this zip) attached to a GitHub pre-release tagged ports-live-<version>, its notes
+# ports/mpc-live/release/NOTES.md. Only the MPC Live zip: nothing of the MPC Sample or the plugins. A tag already
+# released keeps its files and only takes the notes again.
+name: mpc-live release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "the version, as V10.8.92-live1"
+        required: true
+        default: V10.8.92-live1
+permissions:
+  contents: write
+jobs:
+  build:
+    uses: ./.github/workflows/mpc-live.yml
+    with:
+      release_version: ${{ inputs.version }}
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: JIANT-FM-MPC
+          path: dist
+      - name: the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ inputs.version }}
+        run: |
+          TAG="ports-live-$V"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file ports/mpc-live/release/NOTES.md
+            echo "$TAG already released: its notes taken again"
+            exit 0
+          fi
+          mkdir -p up
+          Z="JIANT-FM-MPC-$V.zip"
+          find dist -name "$Z" -exec cp {} up/ \;
+          find dist -name "$Z.sha256" -exec cp {} up/ \;
+          find dist -name jiant-fm.json -exec cp {} up/ \;
+          ls -l up
+          [ -f "up/$Z" ] && [ -f "up/$Z.sha256" ] && [ -f up/jiant-fm.json ] || { echo "no MPC zip for $V"; exit 1; }
+          (cd up && sha256sum -c "$Z.sha256")
+          grep -q "releases/download/$TAG/$Z" up/jiant-fm.json
+          gh release create "$TAG" up/* --target "$GITHUB_SHA" --prerelease \
+            --title "JIANT FM $V for the MPC and Force (preview)" --notes-file ports/mpc-live/release/NOTES.md

@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# JIANT FM on the standalone MPCs and the Force (ports/mpc-live): the host build and its tests (a fake device: the
+# surface maps, the app with JIANT booted, the launcher on a stand-in MPC, the device loop on ALSA's null PCM), the
+# armv7 (Gen1, Force) and aarch64 (Gen2) builds with zig cc, both run under qemu-user, and the release zip as this
+# run's artifact. (The plugins are not built here: sold separately.)
+name: mpc-live
+on:
+  workflow_dispatch:
+  workflow_call:          # (mpc-live-release.yml: the same build, named for a release)
+    inputs:
+      release_version:
+        type: string
+        default: ""
+  push:
+    paths:
+      - "ports/mpc-live/**"
+      - "ports/core/**"
+      - "ports/mpc-sample/src/jiant/**"
+      - "firmware/src/**"
+      - "web/emu/felucca_web.c"
+      - ".github/workflows/mpc-live.yml"
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1 ziglang==0.17.1
+      - name: tools (ALSA for the device loop's test, qemu-user and the ARM glibcs to run the cross builds)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2t64 alsa-utils qemu-user-static \
+            libc6-armhf-cross libc6-arm64-cross file
+      - name: generated headers
+        run: python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+      - name: host build and tests
+        run: ports/mpc-live/build.sh test
+      - name: armv7 and aarch64 (zig cc, glibc 2.36)
+        run: |
+          ports/mpc-live/build.sh armv7
+          ports/mpc-live/build.sh aarch64
+          for a in armv7 aarch64; do
+            readelf -d build/mpc-live/$a/jiant-fm | grep NEEDED
+            v=$(readelf -V build/mpc-live/$a/jiant-fm | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+            echo "$a needs $v"
+            [ "$(printf '%s\nGLIBC_2.36\n' "$v" | sort -V | tail -1)" = GLIBC_2.36 ]
+          done
+      - name: the cross builds under qemu-user (--version, --selftest)
+        run: ports/mpc-live/build.sh qemu
+      - name: the release zip
+        run: |
+          V="${{ inputs.release_version }}"; [ -n "$V" ] || V="V10.8.92-live0${GITHUB_RUN_NUMBER}"   # (CI: not a release)
+          python3 ports/mpc-live/tools/make_release.py "$V" --armv7 build/mpc-live/armv7/jiant-fm \
+            --aarch64 build/mpc-live/aarch64/jiant-fm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JIANT-FM-MPC
+          path: |
+            ports/mpc-live/dist/*.zip
+            ports/mpc-live/dist/*.sha256
+            ports/mpc-live/catalog/jiant-fm.json
+            build/mpc-live/host/headless/*.png
