@@ -531,7 +531,7 @@ static uint32_t pl_mid_kind;
 enum { PM_NONE, PM_HOME, PM_SAMPLE, PM_GRAIN, PM_ENV, PM_LFO, PM_FX, PM_STEP, PM_MIX, PM_ROWS, PM_TEMPO, PM_LIB, PM_PARTS,
        PM_USER, PM_PRESETS, PM_SCALE, PM_HARM, PM_SCENE, PM_RING, PM_NOTE, PM_MSEQ, PM_GEN, PM_KIT, PM_REC,
        PM_ECHO, PM_SPACE, PM_DIST, PM_CHOR, PM_MST, PM_EQ, PM_TAPE, PM_SCULPT, PM_MORPH, PM_DSND, PM_TRIM, PM_PUNCH, PM_MO, PM_RS,
-       PM_SLCR };
+       PM_SLCR, PM_ARP };
 static uint32_t pl_kind(void)
 {
     const page_t *pg = cur_page();
@@ -574,8 +574,10 @@ static uint32_t pl_kind(void)
     case GR_SLOTS: return save_level() == SV_PROJ ? PM_PARTS : PM_LIB;
     case GR_USER: return PM_USER;
     case GR_BROWSE: return PM_PRESETS;
-    case GR_TOOLS: case GR_ARP: return PM_ROWS;
+    case GR_TOOLS: return PM_ROWS;
+    case GR_ARP: return PM_ARP;                         /* (beta59) */
     case GR_NONE:
+        if (pg->fam == FAM_ARP) return PM_ARP;
         if (str_eq(pg->title, "GLOBAL")) return PM_TEMPO;
         if (pg->fam == FAM_FX) {                        /* (beta20) the FX's objects */
             if (str_eq(pg->title, "DLY") || str_eq(pg->title, "DLY 2") || str_eq(pg->title, "DLY 3")) return PM_ECHO;
@@ -2409,6 +2411,54 @@ static void pm_sculpt(void)
         }
     }
 }
+/* (beta59, the owner: "le hace falta una animacion a arp") ARP: the held notes as a stair of balls, low to high across
+ * OCT octaves, each column as tall as its pitch and in its note's colour; a cream ball hops to the column sounding (a
+ * CHORD's others lit too). Nothing held: C E G over two octaves, the ball walking up and down them. The MODE on a pill */
+static void pm_arp(void)
+{
+    static uint32_t hop_t0, hop_to;
+    static int32_t hop_x0, hop_y0, hop_x, hop_y;
+    const track_t *t = TSEL;
+    uint8_t L[16];
+    uint32_t n = t->nheld, o = t->p[P_AOCT] > 0 ? (uint32_t)t->p[P_AOCT] : 1u, i, j, N, cur = 0xFFu, lo, sp;
+    if (!n) { L[0] = 60; L[1] = 64; L[2] = 67; n = 3; o = 2; }
+    else for (i = 0; i < n; i++) {                      /* low to high */
+        uint8_t v = t->held[i];
+        for (j = i; j && L[j - 1u] > v; j--) L[j] = L[j - 1u];
+        L[j] = v;
+    }
+    if (o > 4u) o = 4u;
+    N = n * o > 32u ? 32u : n * o;
+    lo = L[0];
+    sp = L[n - 1u] + 12u * (o - 1u) - lo;
+    if (!sp) sp = 1;
+    int32_t W = 224 / (int32_t)N, r = W / 2 - 1 > 7 ? 7 : W / 2 - 1;
+    if (r < 2) r = 2;
+    pl_ground(RM_BLACK);
+    if (!t->nheld) { uint32_t k = fm1_ms / 260u % (2u * N - 2u); cur = k < N ? k : 2u * N - 2u - k; }
+    for (i = 0; i < N; i++) {
+        uint32_t p = L[i % n] + 12u * (i / n), lit = i == cur || (t->nheld && (p == t->arp_note || p == t->arp_ch[0] || p == t->arp_ch[1] || p == t->arp_ch[2]));
+        int32_t x = 8 + W * (int32_t)i + W / 2, top = 136 - 18 - (int32_t)((p - lo) * 100u / sp), y;
+        uint16_t c = PL_NI[p % 12u % 7u];
+        if (!lit) c = ux_mix(RM_BLACK, c, 55);
+        else if (cur == 0xFFu) cur = i;
+        for (y = 136; y > top; y -= 2 * r + 3) pl_disc(PL_Q(x), PL_Q(y), PL_Q(r), c, 256, 0);
+        pl_disc(PL_Q(x), PL_Q(top), PL_Q(r + 2), c, 256, 0);
+        if (i == cur && i != hop_to) { hop_x0 = hop_x; hop_y0 = hop_y; hop_to = i; hop_t0 = fm1_ms; }
+        if (i == hop_to) { hop_x = x; hop_y = top - r - 13; }
+    }
+    if (cur != 0xFFu) {                                 /* the ball: a hop of 140 ms from where it was */
+        int32_t u = (int32_t)(fm1_ms - hop_t0), bx = hop_x, by = hop_y;
+        if (u < 140 && hop_x0) { bx = hop_x0 + (hop_x - hop_x0) * u / 140; by = hop_y0 + (hop_y - hop_y0) * u / 140 - 28 * 4 * u * (140 - u) / 19600; }
+        pl_disc(PL_Q(bx), PL_Q(by), PL_Q(10), RM_CREAM, 256, 0);
+    }
+    {
+        const char *m = str_nth((const char *)N_AMODE, (uint32_t)t->p[P_AMODE]);
+        int32_t w = text_w(&AF_S, m) + 16;
+        pl_pill(8, PL_YT + 6, w, 18, RM_CREAM, pl_px(8, PL_YT + 6));
+        pl_text_f(8 + w / 2, PL_YT + 15, &AF_S, m, RM_BLACK, RM_CREAM);
+    }
+}
 /* the object's signature: what it shows (it is drawn again when that changes) */
 static uint32_t pm_sig(uint32_t kind)
 {
@@ -2421,7 +2471,7 @@ static uint32_t pm_sig(uint32_t kind)
             h = h * 31u + trk_level(k) * 3u + (uint32_t)trk[k].p[P_MUTE] + (song.playing ? seq_src(&trk[k], trk[k].seq_idx) * 101u : 0u);
         break;
     case PM_GRAIN: h += (uint32_t)t->p[P_E4] * 7u + (uint32_t)t->p[P_E2] * 131u + (uint32_t)t->p[P_E3] * 1031u + anim_tk / 3u * 2654435761u; break;
-    case PM_SAMPLE: case PM_KIT: h += anim_tk / 3u * 2654435761u; break;   /* (beta37: always moving) */
+    case PM_SAMPLE: case PM_KIT: case PM_ARP: h += anim_tk / 3u * 2654435761u; break;   /* (beta37: always moving) */
     case PM_DSND:
         h += anim_tk / 3u * 2654435761u;
         for (k = 0; k < DV_NLANE * DL_N; k++) h = h * 31u + (uint32_t)ds_le[song.sel % NTRK][k / DL_N][k % DL_N];
@@ -2607,6 +2657,7 @@ static int play_mid(void)
     case PM_MO: pm_mo(); break;
     case PM_RS: pm_rs(); break;
     case PM_SLCR: pm_slcr(); break;
+    case PM_ARP: pm_arp(); break;
     case PM_ECHO: pm_echo(); break;
     case PM_SPACE: pm_space(); break;
     case PM_DIST: pm_dist(); break;

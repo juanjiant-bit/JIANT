@@ -1732,3 +1732,11 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - Si no corresponde a ninguno, muestra las notas (C C# D).
 - **Escritura:** la letra de la pantalla es solo mayúsculas, así que menor se escribe MIN (DMIN7) y bemol con guion, como en la notación de jazz (G7-9, BMIN7-5).
 - Las pistas DRUM-S no se analizan.
+
+### 0.67 Animación del ARP (beta59)
+- **El pedido:** «le hace falta una animación a arp».
+- **ARP y ARP 2 tienen su dibujo**, antes mostraban filas de valores:
+  - Las notas sostenidas forman una escalera de pelotitas, de grave a agudo, repetida en las octavas de OCT. Cada columna es tan alta como su nota y del color de su nota.
+  - Una pelota crema salta (140 ms) a la columna que está sonando; en CHORD se encienden todas las que suenan juntas.
+  - Sin notas sostenidas: DO MI SOL en dos octavas, con la pelota subiendo y bajando, para que la pantalla nunca quede vacía.
+  - El modo (UP, DN, WALK...) en una píldora arriba a la izquierda.
