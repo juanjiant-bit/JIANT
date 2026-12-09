@@ -1220,22 +1220,26 @@ static void pm_lfo(void)
             break;
         }
 }
-/* FX SENDS: the posters' bars crossing, each as wide as its send: DIST across, DELAY down, SPACE and CHORUS the two
- * diagonals; where they cross they overprint; a legend at the left, its colour and its name */
+/* (beta55, the owner: "sends puede mejorar") FX SENDS: four balls over the four knobs' columns, each its send's ink
+ * and as big as its send, on the night; the track's sound falls into each as drops, as many and as fast as its send and
+ * as loud as the track plays; behind each, faint, how big it can get; its name over it */
 static void pm_fx(void)
 {
-    static const uint16_t C[4] = {RM_YEL, RM_SKY, RM_PINK, RM_GREEN};
+    static const uint16_t C[4] = {RM_RED, RM_SKY, RM_LILAC, RM_GREEN};
     static const char N[4][7] = {"DIST", "DELAY", "SPACE", "CHORUS"};
-    static const int8_t B[4][4] = {{-74, 0, 74, 0}, {0, -60, 0, 60}, {-52, 52, 52, -52}, {-52, -52, 52, 52}};
-    uint32_t i;
+    uint32_t i, k;
+    int32_t ex = fl_env(song.sel % NTRK);
+    pl_ground(RM_BLACK);
     for (i = 0; i < 4u; i++) {
-        int32_t w = 4 + pl_r(i) * 34 / 1000;
-        pl_band(162 + B[i][0], 64 + B[i][1], 162 + B[i][2], 64 + B[i][3], w, C[i]);
-    }
-    for (i = 0; i < 4u; i++) {
-        int32_t y = 16 + (int32_t)i * 16;
-        cv_rect(10, y - 5, 14, 10, C[i]);
-        cv_text_on(30, PL_CAPY(S, y), &AF_S, N[i], pl_card[i].hot ? T_TEXT : pl_faint(65), T_BG);
+        int32_t x = 30 + 60 * (int32_t)i, v = pl_r(i), r = 5 + v * 21 / 1000 + ex * v / 1000 * 4 / 1000, yb = 92, n = 2 + v / 90;
+        pl_disc(PL_Q(x) + 8, PL_Q(yb), PL_Q(27), ux_mix(RM_BLACK, C[i], 22), 256, 0);   /* (how big it can get) */
+        for (k = 0; k < (uint32_t)n && v; k++) {        /* the drops falling into it */
+            int32_t y = PL_YT + 24 + (int32_t)((anim_at * (uint32_t)(4 + v / 50) / 100u + k * 211u) % (uint32_t)(yb - PL_YT - 24));
+            pl_disc(PL_Q(x + (int32_t)(pl_hash(k * 13u + i) % 13u) - 6), PL_Q(y), PL_Q(3), C[i], 256, 0);
+        }
+        pl_disc(PL_Q(x) + 8, PL_Q(yb), PL_Q(r), C[i], 256, 0);
+        if (pl_card[i].hot) pl_ring(PL_Q(x) + 8, PL_Q(yb), PL_Q(31), 24, RM_CREAM, 256);
+        pl_text_c(x, PL_YT + 11, &AF_S, 0, N[i], pl_card[i].hot ? RM_CREAM : C[i], RM_BLACK);
     }
 }
 /* SEQ STEP: the 16 steps as dots: full a note, a ring a rest; the step edited red with its number */
@@ -2115,27 +2119,34 @@ C2_FN static void pm_echo(void)
     if (ping) y += (hy0 > 60 ? -r : r) * (256 - (int32_t)u) / 256 + (hy1 > 60 ? -r : r) * (int32_t)u / 256;
     fl_blob(PL_Q(x), PL_Q(y), PL_Q(r), PL_Q(r), ink);
 }
-/* REVERB, REVERB 2: the space. Ripples out of a ball, dots on rings as far as SIZE, fading sooner with DAMP; PRE leaves
- * a gap round the ball, WIDE stretches them, MOD wobbles them; SPRING (and the rest) pixels */
+/* (beta55, the owner: "space puede mejorar") REVERB, REVERB 2: the space as rings of balls going out of a yellow
+ * ball over the night, filling the picture: as far as SIZE, smaller and dimmer as they go and gone sooner with DAMP,
+ * PRE a gap round the ball, WIDE stretching them, MOD wobbling them; each ring an ink (sky, lilac, pink); SPRING
+ * (and the rest): squares */
 C2_FN static void pm_space(void)
 {
-    int32_t sz = pl_g(G_RSIZE), dm = pl_g(G_RDAMP), pre = pl_g(G_RPRE), md = pl_g(G_RMOD), wd = pl_g(G_RWIDE), k, mx = 26 + sz * 90 / 1000, g = 12 + pre * 18 / 1000;
-    uint32_t typ = (uint32_t)song.g[G_RTYPE];
+    static const uint16_t RC[3] = {RM_SKY, RM_LILAC, RM_PINK};
+    int32_t sz = pl_g(G_RSIZE), dm = pl_g(G_RDAMP), pre = pl_g(G_RPRE), md = pl_g(G_RMOD), wd = pl_g(G_RWIDE), k,
+            mx = 40 + sz * 120 / 1000, g = 18 + pre * 26 / 1000;
+    uint32_t typ = (uint32_t)song.g[G_RTYPE], cy = (uint32_t)(anim_at / 12u);
+    pl_ground(RM_BLACK);
     for (k = 0; k < 6; k++) {
-        int32_t r = g + (int32_t)((anim_at / 14u + (uint32_t)k * (uint32_t)mx / 6u) % (uint32_t)mx), f = 100 - (r - g) * 100 / mx, i, n;
-        f = f * (1000 - dm / 2) / 1000 - (r - g) * dm / 1000 / 2;
-        if (f <= 4) continue;
-        n = 8 + r / 2;
+        uint32_t ph = cy + (uint32_t)k * (uint32_t)mx / 6u, ring = ph / (uint32_t)mx;
+        int32_t r = g + (int32_t)(ph % (uint32_t)mx), f = 1000 - (r - g) * 1000 / mx, i, n, d;
+        f = f - (r - g) * dm / mx;                      /* (DAMP: gone sooner) */
+        if (f <= 60) continue;
+        d = PL_Q(1) + f * PL_Q(5) / 1000;
+        n = 6 + r / 5;
         for (i = 0; i < n; i++) {
-            uint32_t a = (uint32_t)i * 65536u / (uint32_t)n + (uint32_t)k * 3000u;
-            int32_t w = r + md * og_sin((a * 3u + anim_at * 20u) & 0xFFFFu) / 32768 * 6 / 1000;
-            int32_t x = 120 + w * og_cos(a & 0xFFFFu) / 32768 * (1000 + wd) / 1000, y = 64 + w * og_sin(a & 0xFFFFu) / 32768 * 3 / 5;
-            uint16_t c = ux_mix(T_BG, pl_tone(1000 - (r - g) * 1000 / mx - dm / 3), 30 + f * 70 / 100);
-            if (typ) pl_sq(x / 3 * 3, y / 3 * 3, 3, 3, c);
-            else pl_disc(PL_Q(x), PL_Q(y), 22, c, 256, 0);
+            uint32_t a = (uint32_t)i * 65536u / (uint32_t)n + ring * 5000u;
+            int32_t w = r + md * og_sin((a * 3u + anim_at * 20u) & 0xFFFFu) / 32768 * 10 / 1000;
+            int32_t x = 120 + w * og_cos(a & 0xFFFFu) / 32768 * (1000 + wd) / 1000, y = 60 + w * og_sin(a & 0xFFFFu) / 32768 * 3 / 4;
+            uint16_t c = ux_mix(RM_BLACK, RC[ring % 3u], 25 + f * 75 / 1000);
+            if (typ) pl_sq(x - d / 16, y - d / 16, d / 8 + 1, d / 8 + 1, c);
+            else pl_disc(PL_Q(x), PL_Q(y), d, c, 256, 0);
         }
     }
-    pl_disc(PL_Q(120), PL_Q(64), PL_Q(9), RM_YEL, 256, 3);
+    pl_disc(PL_Q(120), PL_Q(60), PL_Q(12), RM_YEL, 256, 0);
 }
 /* (beta51, the owner's mock "una onda que se va enredando") FX DIST: three red waves, tidy with little DIST, a tangled
  * scribble at full; TYPE how sharp their corners (SOFT round, HARD and FOLD broken); TONE their red toward orange;
