@@ -1189,9 +1189,13 @@ static __attribute__((noinline)) void cin_keep(track_t *t, uint32_t note, uint32
 }
 
 static uint8_t in_norec;                            /* (0.6.84) input_on plays without recording (key_next) */
+static uint32_t ch_keys[4];                         /* (beta58) the notes played and held (keys, MIDI), a melodic part's:
+                                                     * the chord the screen names (ui_play.c pl_chord) */
+static uint32_t ch_gen;                             /* (.. bumped at each change) */
 static void input_on(track_t *t, uint32_t note, uint32_t vel)
 {
     last_note = (uint8_t)note;
+    if (!drum_track(t)) { ch_keys[(note >> 5) & 3u] |= 1u << (note & 31u); ch_gen++; }
     if (cin_left)
         cin_keep(t, note, vel);
     if (t->p[P_AMODE] == AM_TRNS) {                 /* ARP TRNS: the key transposes the sequence */
@@ -1213,6 +1217,8 @@ static void input_off(track_t *t, uint32_t note)
 {
     if (midi_note_held(t, note))
         return;
+    ch_keys[(note >> 5) & 3u] &= ~(1u << (note & 31u));
+    ch_gen++;
     if (cin_left) {                                 /* a kept note let go before step 1: recorded, then let go */
         uint32_t i = trk_index(t), k;
         for (k = 0; k < cin_n[i]; k++)

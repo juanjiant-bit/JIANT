@@ -1722,3 +1722,13 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
     - PERC: el medio de B, sin ruido.
     - Cada carril con su caída corta (de 40 ms el hat cerrado a 270 ms el abierto).
 - En el emulador las tres mezclas suenan (MORPH al 100 %, 6 s): XFADE pico 0,20, SCALE 0,23, HIT 0,14, sin valores inválidos.
+
+### 0.66 Identificador de acordes (beta58)
+- **El pedido:** «cada vez que tocás 3 o más notas, que aparezca la root y el acorde con su extensión escrito en la pantalla en un cartelito, y que incluya acordes complejos».
+- **Qué hace:** con 3 o más notas distintas sostenidas en una pista melódica (teclas o MIDI IN), arriba al centro de la pantalla PLAY aparece un cartel negro con el nombre del acorde. Queda mientras se sostiene y 1,5 s después de soltar.
+- **Cómo lo nombra:**
+  - Prueba cada nota como fundamental contra 47 formas: tríadas, sus, 6, 7, maj7, m7b5, dim7, add9, 9, 11, 13, alteradas (b9, #9, #11, b13, b5, #5, 7alt) y combinaciones (13#11, 7b9b13, mMaj9...).
+  - Acepta la quinta omitida, como se toca en los voicings. Si el bajo no es la fundamental, lo escribe como inversión (C/E).
+  - Si no corresponde a ninguno, muestra las notas (C C# D).
+- **Escritura:** la letra de la pantalla es solo mayúsculas, así que menor se escribe MIN (DMIN7) y bemol con guion, como en la notación de jazz (G7-9, BMIN7-5).
+- Las pistas DRUM-S no se analizan.
