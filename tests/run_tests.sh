@@ -533,6 +533,9 @@ for m in pro elite; do
         python3 tests/smk_pkg_test.py "$P" "${N}_909" "build/smk37-$m/felucca.bin" $STOCK
 done
 
+# the word-accessed overlays (ui.c anim_st in gfx.c dc_hash) on 4 bytes in every linked image (the SMK-37's V10.8.92 crash)
+run "linked images: ui.c anim_st (in dc_hash) on a 4-byte boundary (no misaligned word access)" python3 tests/pool_align_test.py \
+    $(ls build/felucca.elf build/smk37-pro/felucca.elf build/smk37-elite/felucca.elf 2>/dev/null)
 run "installer CLI (fm1_install.py) against a simulated FM-1" python3 tests/install_test.py
 run "navigation map (docs/navigation-map*.svg) matches the firmware's chains" python3 tools/gen_nav_map.py --check
 
