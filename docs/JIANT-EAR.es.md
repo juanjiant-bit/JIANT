@@ -1553,3 +1553,22 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - Sirve, por ejemplo, para grabar MAIN en el slot 12 y después poner MORPH TO 12.
   - Dibujo: la fuente en grande, una flecha de pelotas que va hacia el slot y, mientras graba, la pantalla que se llena de rojo.
 - **Lugar en la flash:** los dibujos de las páginas menos usadas (FX, TRIM, PUNCH, MORPH, RESAMPLE) y las tablas de ayuda pasaron al segmento de Bluetooth (`C2_FN`, `C2_RO`, detrás de `bt_hw_seg()`). Así quedan ~10 KB libres en la imagen.
+
+### 0.54 Ninguna perilla muerta (beta45)
+- **El pedido:** «hay muchos modos en las engines que dejan inútiles varios parámetros, eso no puede pasar; siempre todos los knobs deben poder hacer algo; si tiene un feedback, en cada modo debe aplicarse al sonido».
+- **Cómo se buscó:** un banco de prueba en la computadora que, en cada motor y cada modo, lleva cada perilla de una punta a la otra y compara los dos sonidos. Cada render corre en un proceso aparte, así el azar no tapa el resultado.
+- **Antes había perillas que no hacían nada en algunos modos:**
+  - **SAMPLER:** SLICES (fuera de SLICE), XFADE (fuera de LOOP), y STRETCH y SHIFT (en REV y PING).
+  - **GRAIN:** FEEDBACK (sobre un slot), FORMANT (en CLOUD) y DENSITY (en OSC).
+  - **EXT:** GAIN y WIDTH (con THRU en OFF).
+- **Qué hacen ahora:**
+  - **SAMPLER, SLICES fuera de SLICE → CYCLE:** el sample se corta en 2 a 16 partes y cada nota toca la siguiente, en su MODE. En OFF suena como antes. Es un valor propio de la pista (`ear_alt`), así los proyectos viejos no cambian.
+  - **SAMPLER, XFADE fuera de LOOP → FADE:** apaga el final de la región, o sea la cola. En PING baja el volumen en cada vuelta. Usa el mismo valor guardado.
+  - **SAMPLER, STRETCH y SHIFT en REV y PING:** los granos leen hacia donde va el sample.
+  - **GRAIN, FEEDBACK sobre un slot:** cada grano se repite desde donde empezó, cada vez más bajo (hasta 90 %). Es un eco granular, como el que ya hacía con LIVE y MST. Con SHIMMER, las repeticiones suben de octava.
+  - **GRAIN, FORMANT en CLOUD:** transpone los granos ±2 octavas sin mover el lugar ni el tiempo.
+  - **GRAIN, DENSITY en OSC → SKIP:** saltea periodos al azar, así el sonido se entrecorta y aparece una octava abajo.
+  - **EXT, GAIN y WIDTH:** ahora también afectan a las voces, con THRU en ON o en OFF.
+- **El nombre de la perilla cambia con el modo:** CYCLE, FADE o SKIP (`params.c ear_alt_desc`, dentro de `page_desc`). CYCLE y SKIP se guardan en el proyecto en bloques 'A' 'L', y un preset los apaga.
+- **Tests:** `test_alive` lleva cada una de estas perillas de una punta a la otra y exige que el sonido cambie.
+- **Lo que depende de otra perilla, a propósito:** BLEND, TO y MOVE de MORPH no hacen nada con MORPH en 0. TARGET es a qué slot graba REC.

@@ -1177,12 +1177,43 @@ static __attribute__((noinline)) const param_desc_t *page_desc_v(uint32_t id, in
     }
 }
 static uint8_t eu_hold;                                 /* (ui_euclid.c: OCT+ held on a page with a knob under it) */
+/* (beta45, the owner: "siempre todos los knobs deben poder hacer algo") a knob a mode would leave doing nothing gets
+ * another job there: SAMPLER's SLICES out of SLICE is CYCLE (each note the next slice, OFF .. 16: ear.c ear_alt), its
+ * XFADE out of LOOP is FADE (the region's end to 0: the same value); GRAIN's DENSITY on OSC is SKIP (a period's grain
+ * left out at its odds) */
+static const char *const N_ALT_CYC[] = {"OFF", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
+                                        "16", 0};
+static const param_desc_t ALT_DESC[3] = {{"CYCLE", F_ENUM, 0, 15, 0, N_ALT_CYC}, {"SKIP", F_PCT, 0, 100, 0, 0},
+                                         {"FADE", F_PCT, 0, 127, 20, 0}};
+static const param_desc_t *ear_alt_desc(uint32_t id, int16_t **valp)
+{
+    track_t *t = TSEL;
+    uint32_t e = eng_idx(t->eng_req), ti = trk_slot(t) % NTRK, mode = (uint32_t)clamp(t->p[P_E3], 0, 5);
+    if (e == ENGI_SAMPLE && id == P_LN2 && mode != SM_SLICE) {
+        *valp = &ear_alt[ti][0];
+        return &ALT_DESC[0];
+    }
+    if (e == ENGI_SAMPLE && id == P_MORPH && mode != SM_LOOP) {
+        *valp = &t->p[P_MORPH];
+        return &ALT_DESC[2];
+    }
+    if (e == ENGI_GRAIN && id == P_E3 && ear_x(t, GRAIN_X, GX_PLAY) == GP_OSC) {
+        *valp = &ear_alt[ti][1];
+        return &ALT_DESC[1];
+    }
+    return 0;
+}
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
 {
     uint32_t id = pg->id[slot];
     if (id == 0xFFu) {
         *valp = 0;
         return 0;
+    }
+    if (pg->fam == FAM_EDIT && (id == P_LN2 || id == P_MORPH || id == P_E3)) {   /* (beta45) */
+        const param_desc_t *d = ear_alt_desc(id, valp);
+        if (d)
+            return d;
     }
     if (id == ID_GAIN || (pg->scope == SC_ENGINE && pg->fam == FAM_EDIT &&
                           (eu_hold && slot == 3u && pg->id[0] == P_E0))) {   /* (V10.8.38, the owner) every engine's

@@ -1579,6 +1579,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         memset(ds_le[trk_slot(t)], 0, sizeof ds_le[0]);   /* (beta36) its sounds as the kit has them */
     }
     memset(mo_v[trk_slot(t)], 0, sizeof mo_v[0]);      /* (beta44) MORPH off */
+    memset(ear_alt[trk_slot(t)], 0, sizeof ear_alt[0]);   /* (beta45) CYCLE, SKIP off */
     {   /* the sends */
         static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
         const preset_t *pr = &e->presets[pi];

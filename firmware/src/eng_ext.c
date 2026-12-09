@@ -57,6 +57,9 @@ static void ext_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, co
     const int16_t *p = t->p;
     uint32_t fr = s->fr, F = fr << 16, W, D, rate, hs, head, i, off = ear_off();
     int32_t lvl = clamp(p[P_E7], 0, 127) * 258, k = ear_tone_k(clamp(p[P_E5], -64, 63) + 64), d = clamp(p[P_E6], 0, 127);
+    int32_t g = clamp(p[P_E1], 0, 127), pan = clamp(ev->pan * clamp(p[P_E3], 0, 127) / 64, -64, 64);
+    lvl = (int32_t)(((int64_t)lvl * (g * g * 4 / 9)) >> 12);   /* (beta45: GAIN and WIDTH the voices' too, THRU on or
+                                                         * off: the input's level, how far apart they are) */
     W = (441u / 2u + (uint32_t)ear_x(t, EXT_X, 0) * 18u) << 16;   /* 10 .. 113 ms (the ring's frames, 22.05 kHz) */
     D = (64u + (uint32_t)ear_x(t, EXT_X, 1) * ((fr - 1024u - (W >> 16)) / 127u)) << 16;
     rate = ear_x(t, EXT_X, 2) ? 32768u : ear_rate(m->inc, s, 0);
@@ -77,8 +80,8 @@ static void ext_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, co
         x = (xa * (int32_t)fa + xb * (int32_t)(256u - fa)) >> 8;
         x = ear_destroy(&ev->td, ear_tone(&ev->td, x, k), d);
         x = voice_amp(mulq15(x, lvl), m, i);
-        if (ev->pan)
-            ear_pan(out, i, x, ev->pan, off);
+        if (pan)
+            ear_pan(out, i, x, pan, off);
         else
             out[i] += x;
         la += hs;                                       /* the head goes on, the read at rate: the lag between */

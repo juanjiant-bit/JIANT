@@ -282,6 +282,12 @@ static uint32_t ear_comb(track_t *t, int32_t *out, uint32_t n, int32_t fb, uint3
     return 1;
 }
 
+/* (beta45, the owner: "siempre todos los knobs deben poder hacer algo") the knobs a mode gives another job, a part's
+ * own (0: off): [0] SAMPLER's CYCLE (SLICES out of SLICE: each note the next slice), [1] GRAIN's SKIP (DENSITY on
+ * OSC: a period's grain left out at its odds). params.c ear_alt_desc, project.c 'A' 'L' */
+#define ALT_N 2u
+static int16_t ear_alt[NTRK][ALT_N];
+static uint8_t ear_cyc[NTRK];                           /* CYCLE: the slice the next note plays */
 /* ---------------------------------------------------------------- (beta44) MORPH on SAMPLER, GRAIN and EXT --- */
 /* (the owner: "una pagina de morph en todos los motores") EDIT > MORPH: a second sound under the part, slot TO read from
  * each note (its pitch the note's, from the slot's root), looping while the part sounds; MORPH how far the part goes
