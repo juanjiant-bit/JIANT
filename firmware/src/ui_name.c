@@ -388,7 +388,11 @@ static void nm_title(char *b)
  * the black keys' five functions; the breadcrumb at the foot (OCT- CANCEL). No icons */
 static void nm_card(uint32_t c, const char *l, const char *v, uint16_t vc)
 {
-    text_column(c, l, v, vc);                           /* (V10.8.93) a ball, as every knob's */
+    cv_begin(CARD_W, LZ_CARD_H, T_BG);
+    card_line(0, 0, CARD_W, LZ_CARD_H, 5, vc, 1);      /* (V10.7.23) no box: its line in the value's colour */
+    cv_text(5, CARD_XY - AF_X_CAP_Y + 1, &AF_X, l, T_MID);
+    cv_text(5, 17 - AF_M_CAP_Y, &AF_M, v, vc);
+    cv_blit((uint32_t)CARD_X(c), LZ_CARD_Y);
 }
 static void nm_draw_field(void)
 {
@@ -475,8 +479,6 @@ static __attribute__((noinline)) void nm_draw_panel(void)
 }
 static void nm_draw_foot(void)
 {
-    if (!LZ_FOOT_H)                                     /* (V10.8.93: no lens footer; OCT+ on its ball) */
-        return;
     cv_begin(240, LZ_FOOT_H, T_BG);
     cv_text(6, CRUMB_Y, &AF_X, nm.kind == NK_LYRIC ? "K3 DICE \xB7 OCT- CANCEL" :   /* (0.8.5: playing too) */
             transport_busy() ? "STOP TO SAVE" :

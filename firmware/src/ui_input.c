@@ -2295,7 +2295,7 @@ static void dice_panel(void)
                 cv_pset(4 + i, 147 - j, T_BG); cv_pset(235 - i, 147 - j, T_BG);
             }
     }
-    cv_blit(0, LZ_GRAPH_Y);                            /* (V10.8.93: the balls' band at the bottom now) */
+    cv_blit(0, LZ_CARD_Y);
 }
 static int dk_back(uint32_t kind, uint32_t k)           /* CANCEL: 0 done */
 {

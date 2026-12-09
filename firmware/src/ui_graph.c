@@ -1265,10 +1265,8 @@ static void page_flash_draw(void)
         str_cpy(sub + 3, en, sizeof sub - 3u);
     }
     if (lz_on()) {                                   /* (0.8.5) a lens page: its breadcrumb lit (the tabs say the level) */
-        if (!foot_h())                               /* (V10.8.93: none; the tabs say it) */
-            return;
         cv_begin(240, foot_h(), T_BG);
-        draw_crumbs(CRUMB_Y, dim ? T_MID : T_TEXT, dim ? T_MID : T_TEXT);
+        draw_crumbs(CRUMB_Y + LZ_FOOT_Y - (int32_t)foot_y(), dim ? T_MID : T_TEXT, dim ? T_MID : T_TEXT);
         cv_blit(0, foot_y());
         return;
     }

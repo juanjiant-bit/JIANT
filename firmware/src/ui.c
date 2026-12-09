@@ -304,39 +304,34 @@ static int32_t ratio_of(int32_t min, int32_t max, int32_t v)
 }
 static int32_t ratio_d(const param_desc_t *d, int32_t v) { return ratio_of(d->min, d->max, v); }   /* (0.9.7, flash) */
 #define RATIO(d, v) ratio_d((d), (int32_t)(v))
-/* layout (V10.8.93, JIANT BIO): header 0..24, the panel 28..150 (a SURF area; the graphs live in it), the footer 150..182,
- * the knobs' balls 182..240 (57 px at x 3 + 59 c); BG between them. The lens pages: the level tabs 26..38, the panel
- * 42..182, no footer, the balls 182..240 */
+/* layout: header 0..24, four cards 28..72 (57 px at x 3 + 59 c),
+ * the panel 76..198 (a SURF area; the graphs live in it), footer 202..240; BG between them. (0.8.5) The SEQ pages
+ * (LENTE): its level tabs 28..41, the cards 44..88, the panel 92..214, the footer's second row 218..240 */
 #define Y_HEAD 0
 #define H_HEAD 24
-#define Y_LABEL 182                   /* the cards */
-#define Y_SEP_END 240
+#define Y_LABEL 28                    /* the cards */
+#define Y_SEP_END 72
 #define CARD_W 57
-#define CARD_H 58
+#define CARD_H 44
 #define CARD_X(c) (3 + 59 * (int32_t)(c))
-#define Y_GRAPH 28                    /* the panel */
+#define Y_GRAPH 76                    /* the panel */
 #define H_GRAPH 122
-#define Y_FOOT 150
-#define H_FOOT 32
+#define Y_FOOT 202
+#define H_FOOT 38
 /* (0.8.5) the lens pages (LENTE: SEQ, SAVE, FX) laid out as the approved mock-up: the header's rule at 22, the level
- * tabs 26..38; (V10.8.93) the panel 42..182 (140 tall, as before), the balls 182..240, no footer (was 225..239) */
+ * tabs 26..38, the cards 42..79 (38 tall), the panel 84..223, the footer one line 225..239 (a breadcrumb) */
 #define LT_Y 26                       /* the level tabs (ui_draw.c draw_tabs): three, x 4 + 78 l, 76 wide */
 #define LT_H 13
-#define LZ_CARD_Y 182
-#define LZ_CARD_H 58
-#define LZ_GRAPH_Y 42
+#define LZ_CARD_Y 42
+#define LZ_CARD_H 38
+#define LZ_GRAPH_Y 84
 #define LZ_GRAPH_H 140
-#define LZ_FOOT_Y 182
-#define LZ_FOOT_H 0 
+#define LZ_FOOT_Y 225
+#define LZ_FOOT_H 15
 #define HEAD_RULE_Y 22                /* (0.8.5) the header's rule (every page): a LINE row in the header's strip */
 /* MENU > LARGE (large_kind below): on the value pages the cards are tall (28..132) and the panel a strip
  * (136..198); elsewhere (lists, rolls, layers) the layout above, its card labels in M */
 #define LG_CARD_H 104
-#define LG_CARD_Y 28                  /* (V10.8.93) the tall cards at the top: 28.., a lens's 42..; the footer kept at the */
-#define LZ_LG_CARD_Y 42               /* bottom (202 / 225), as before the balls */
-#define LG_FOOT_Y 202
-#define LZ_LG_FOOT_Y 225
-#define LZ_LG_FOOT_H 15
 #define LG_Y_GRAPH 136
 #define LG_H_GRAPH 62
 #define LZ_LG_Y_GRAPH 150                 /* (0.8.5) .. under a lens's tabs: the tall cards 42..146, the strip 150..212 */
@@ -616,12 +611,9 @@ static uint32_t large_kind(void)
 }
 /* the geometry of the page shown: the cards' height, the panel's top and height. (0.8.5) A lens page (lz_on): the
  * mock-up's (LZ_*), under its level tabs; a layer's map over it: the usual layout */
-/* (V10.8.93, JIANT BIO, the approved mock-up) the knobs' balls in the bottom band (182..240); a lens page's panel 42..182,
- * no footer (its tabs say where it is); another page's panel 28..150, its footer 150..182. MENU > LARGE's tall cards keep
- * the top (28 / 42 .. 132 / 146) and its footer the bottom (202 / 225) */
-static uint32_t card_y(void) { return large_kind() == LK_TALL ? (lz_on() ? LZ_LG_CARD_Y : LG_CARD_Y) : Y_LABEL; }
-static uint32_t foot_y(void) { return large_kind() == LK_TALL ? (lz_on() ? LZ_LG_FOOT_Y : LG_FOOT_Y) : lz_on() ? LZ_FOOT_Y : Y_FOOT; }
-static uint32_t foot_h(void) { return large_kind() == LK_TALL ? (lz_on() ? LZ_LG_FOOT_H : 240u - LG_FOOT_Y) : lz_on() ? LZ_FOOT_H : H_FOOT; }
+static uint32_t card_y(void) { return lz_on() ? LZ_CARD_Y : Y_LABEL; }
+static uint32_t foot_y(void) { return lz_on() ? LZ_FOOT_Y : Y_FOOT; }
+static uint32_t foot_h(void) { return lz_on() ? LZ_FOOT_H : H_FOOT; }
 static uint32_t card_h(void) { return large_kind() == LK_TALL ? LG_CARD_H : lz_on() ? LZ_CARD_H : CARD_H; }
 static uint32_t graph_y(void)
 {
