@@ -6,7 +6,8 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
-| **V10.9.02** | 2026-12-08 | **Pública** |
+| **V10.9.03** | 2026-12-09 | **Pública** |
+| **V10.9.02** | 2026-12-08 | **Pública** (ahora clásica) |
 | V10.9.00 … V10.9.01 | 2026-12-08 | Beta |
 | **V10.8.99** | 2026-12-08 | **Pública** (ahora clásica) |
 | V10.8.97 … V10.8.98 | 2026-12-07 … 12-08 | Beta |
@@ -66,6 +67,11 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 > al final.
 
 ---
+
+## V10.9.03 — nombres de perillas más grandes, oruga de MATH más grande (2026-12-09)
+
+- **Nombres de perillas más grandes**: el nombre debajo de cada bola usa una letra más grande (con su unidad donde entra, si no el nombre solo).
+- **La oruga de MATH más grande.**
 
 ## V10.9.02 — KITS de usuario, ANIMAL › DOG, USB MIDI + audio, nombres de presets, criaturas vivas (2026-12-08)
 

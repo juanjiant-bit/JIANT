@@ -14,11 +14,16 @@ step components you can play live, a song mode you perform and record, a generat
 inside the little keyboard. It is a fork of [Felucca](https://github.com/hugelton/Felucca) 1.1.5.1 by Hügelton
 Instruments (GPL-3.0) and takes its song system from [SLOOP](https://github.com/isod89/sloop-fm1).
 
-> **Current public release: V10.9.02** (not a beta): **JIANT FM · BIO Synthetic System**. **Back up your projects
+> **Current public release: V10.9.03** (not a beta): **JIANT FM · BIO Synthetic System**. **Back up your projects
 > before updating**: save a complete backup with the editor or the installer first. If something doesn't work for you,
-> V10.8.99 is still offered in the installer (classic), as are V10.8.96, V10.8.82, V10.8.76, V10.8.78, V10.8.79 and V10.8.81.
+> V10.9.02 is still offered in the installer (classic), as are V10.8.99, V10.8.96, V10.8.82, V10.8.76, V10.8.78, V10.8.79 and V10.8.81.
 
-**What's new since V10.8.99**, the previous public release (V10.8.99's own list follows) (the full list: [CHANGELOG](CHANGELOG.md) · [ES](CHANGELOG.es.md)):
+**What's new since V10.9.02**, the previous public release (V10.9.02's own list follows) (the full list: [CHANGELOG](CHANGELOG.md) · [ES](CHANGELOG.es.md)):
+
+- **Larger knob names**: the name under each ball is drawn in a bigger font (with its unit where it fits, else the name alone).
+- **A larger MATH caterpillar.**
+
+**Since V10.8.99 (V10.9.02):**
 
 - **User drum kits**: a DRUM preset saved on SAVE › USER keeps the whole DRUM-X kit; it shows as **U01–U32** after the factory kits.
 - **ANIMAL › DOG** (MODE 5): barks with the keyboard's pitch, GROWL, SIZE from a small yap to a big woof, HOWL a howl (or a whine below 0); factory presets **DOG** and **HOWL**.

@@ -6,7 +6,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
 | Version | Date | Status |
 | --- | --- | --- |
-| **V10.9.02** | 2026-12-08 | **Public** |
+| **V10.9.03** | 2026-12-09 | **Public** |
+| **V10.9.02** | 2026-12-08 | **Public** (now classic) |
 | V10.9.00 … V10.9.01 | 2026-12-08 | Beta |
 | **V10.8.99** | 2026-12-08 | **Public** (now classic) |
 | V10.8.97 … V10.8.98 | 2026-12-07 … 12-08 | Beta |
@@ -65,6 +66,11 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 > 31 October 2026 are much older builds with the same names; they are covered under "Older versions" at the end.
 
 ---
+
+## V10.9.03 — larger knob names, a larger MATH caterpillar (2026-12-09)
+
+- **Larger knob names**: the name under each ball is drawn in a bigger font (with its unit where it fits, else the name alone).
+- **A larger MATH caterpillar.**
 
 ## V10.9.02 — user drum kits, ANIMAL › DOG, USB MIDI + audio, preset names, living creatures (2026-12-08)
 

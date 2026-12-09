@@ -1,16 +1,16 @@
 # JIANT FM — Manual de usuario
 
-**JIANT FM V10.9.02 · BIO Synthetic System, para el M-VAVE FM-1** (versión pública; lo que cambió desde la V10.8.99
-está en [Lo nuevo en V10.9.02](#lo-nuevo-en-v10902-desde-v10899), desde la V10.8.96 en [Lo nuevo en V10.8.99](#lo-nuevo-en-v10899-desde-v10896), lo que cambió desde la V10.8.82 en
+**JIANT FM V10.9.03 · BIO Synthetic System, para el M-VAVE FM-1** (versión pública; lo que cambió desde la V10.9.02
+está en [Lo nuevo en V10.9.03](#lo-nuevo-en-v10903-desde-v10902), desde la V10.8.99 en [Lo nuevo en V10.9.02](#lo-nuevo-en-v10902-desde-v10899), desde la V10.8.96 en [Lo nuevo en V10.8.99](#lo-nuevo-en-v10899-desde-v10896), lo que cambió desde la V10.8.82 en
 [Lo nuevo en V10.8.96](#lo-nuevo-en-v10896-desde-v10882); lo que cambió desde la V10.8.48 está en
 [Lo nuevo en V10.8.72](#lo-nuevo-en-v10872-desde-v10848); la V10.8.73 suma la zona extrema del OTT, DEPTH 85–100, la
 V10.8.74 la página FX › GATE y la V10.8.75 [MATH › ALGO USER](#math--algo-user-una-fórmula-propia-v10875), una fórmula propia; la V10.8.76 avisa cómo PRESETS llega a los pasos 17–64;
 la V10.8.78 suma TIME y MORPH en MATH BYTE y el RAMP como fuente de MOD, la V10.8.79 las teclas nuevas de DRONE CLAY, la
 V10.8.81 el REVERB ROOM nuevo y las barras del EQ, la V10.8.82 una segunda parte de código en la flash)
 
-> **La V10.9.02 pública** trae todo lo de las betas V10.9.00 a V10.9.02 (y antes, V10.8.83 a V10.8.99); lo que suma
+> **La V10.9.03 pública** trae todo lo de las betas V10.9.00 a V10.9.03 (y antes, V10.8.83 a V10.8.99); lo que suma
 > cada una está marcado **(V10.8.xx)** donde aparece. **Hacé un respaldo de tus proyectos antes de actualizar.** La
-> V10.8.99 sigue en el instalador (clásicas), igual que la V10.8.96 y la V10.8.82.
+> V10.9.02 sigue en el instalador (clásicas), igual que la V10.8.99, la V10.8.96 y la V10.8.82.
 
 > *English version: [MANUAL.md](MANUAL.md).*
 
@@ -47,6 +47,13 @@ versión pública) o de antes: [Qué hay de nuevo en esta versión](#qué-hay-de
 ---
 
 ## Qué hay de nuevo en esta versión
+
+### Lo nuevo en V10.9.03 (desde V10.9.02)
+
+La V10.9.03 pública; la dan el instalador y el emulador.
+
+- **Nombres de perillas más grandes**: el nombre debajo de cada bola usa una letra más grande (con su unidad donde entra, si no el nombre solo).
+- **La oruga de MATH más grande.**
 
 ### Lo nuevo en V10.9.02 (desde V10.8.99)
 
