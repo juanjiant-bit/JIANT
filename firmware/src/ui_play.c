@@ -14,11 +14,11 @@
 
 #define PL_TOP_H 22u                                    /* (beta49, B4: one row of blocks; was 48) */
 #define PL_MID_Y 22u
-#define PL_MID_H 142u
-#define PL_MID_PAD 11u                                  /* (the pictures drawn for 120 rows: centred in the 142, their
+#define PL_MID_H 174u
+#define PL_MID_PAD 27u                                  /* (the pictures drawn for 120 rows: centred in the 174, their
                                                          * ground to the edges: pl_ground) */
-#define PL_BOT_Y 164u
-#define PL_BOT_H 76u
+#define PL_BOT_Y 196u
+#define PL_BOT_H 44u
 #define PL_HOME_Y 22u                                   /* HOME's balls: from here */
 
 /* ---------------------------------------------------------------- shapes --- */
@@ -329,42 +329,53 @@ static uint16_t pl_ball(uint32_t c)                     /* knob c's ball: the ro
     return bc == T_BG ? ux_mix(T_BG, T_TEXT, 20) : bc;
 }
 static void pl_sq(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c);
-/* (beta49, B4: "la franja es el medidor") the four knobs as columns over the physical knobs, 60 px each, edge to edge,
- * 1 px of black between: each its room's ink up to where the value stands and the same ink darker above it (a value
- * with no range: all of it), its name at the top, the value under it in the largest face that fits; the one turning:
- * its name on a black tag; an action (LOAD, SAVE): OCT+ under its name */
+/* (beta50, the owner: "las barras ... extremadamente altas, tapan animaciones ... los numeros muy chiquitos ... no me
+ * gusta la diferenciacion con el color mas oscuro ... me gustaban los circulos") the four knobs as a low strip over the
+ * physical knobs, 60 px each, 1 px of black between: each one flat ink of its room, its name small at the top, the
+ * value big under it, and where the value stands a ball on a thin line along the bottom (a value with no range: no
+ * line); the one turning: its name on a black tag; an action (LOAD, SAVE): OCT+ under its name */
+static const aafont_t *pl_vface(const char *s, int32_t w)
+{
+    const char *p;
+    for (p = s; *p && glyph_at(&AF_V, (uint8_t)*p) >= 0; p++) {}
+    return !*p && text_w(&AF_V, s) <= w ? &AF_V : pl_face(s, w);
+}
 static void play_bot(void)
 {
     static uint32_t drawn;
     uint32_t c, sig = pl_cards_sig() + room_now * 7919u;
     if (!ui.force && sig == drawn) return;
     drawn = sig;
+    cv_oy = 0;
     cv_begin(240, PL_BOT_H, RM_BLACK);
     for (c = 0; c < 4u; c++) {
         const char *l = pl_card[c].l, *v = pl_card[c].v;
-        int32_t x = 60 * (int32_t)c + (c ? 1 : 0), w = c ? 59 : 60, h = PL_BOT_H, lv;
-        uint16_t bc = room_k[c & 3u] == T_BG ? ux_mix(T_BG, T_TEXT, 22) : room_k[c & 3u], dc = ux_mix(bc, RM_BLACK, 32), ik = pl_ink(bc);
+        int32_t x = 60 * (int32_t)c + (c ? 1 : 0), w = c ? 59 : 60, h = PL_BOT_H, ly = h - 6;
+        uint16_t bc = room_k[c & 3u] == T_BG ? ux_mix(T_BG, T_TEXT, 22) : room_k[c & 3u], ik = pl_ink(bc);
         const aafont_t *f;
         char b[16];
         if (!l[0] && !v[0]) { pl_sq(x, 0, w, h, ux_mix(T_BG, T_TEXT, 8)); continue; }
-        lv = pl_card[c].r >= 0 && v[0] ? 3 + (h - 3) * pl_card[c].r / 1000 : h;
-        pl_sq(x, 0, w, h - lv, dc);
-        pl_sq(x, h - lv, w, lv, bc);
-        f = pl_face(l, w - 10);
-        text_fit(b, sizeof b, l, f, w - 10);
+        pl_sq(x, 0, w, h, bc);
+        f = &AF_S;
+        text_fit(b, sizeof b, l, f, w - 8);
         if (pl_card[c].hot) {                           /* (the one turning: its name on a black tag) */
             int32_t tw = text_w(f, b) + 8;
-            pl_sq(x, 0, tw < w ? tw : w, 17, RM_BLACK);
-            cv_text_on(x + 4, f == &AF_L ? PL_CAPY(L, 8) : f == &AF_M ? PL_CAPY(M, 8) : PL_CAPY(S, 8), f, b, bc, RM_BLACK);
+            pl_sq(x, 0, tw < w ? tw : w, 14, RM_BLACK);
+            cv_text_on(x + 4, PL_CAPY(S, 7), f, b, bc, RM_BLACK);
         } else
-            cv_text_on(x + 4, f == &AF_L ? PL_CAPY(L, 9) : f == &AF_M ? PL_CAPY(M, 9) : PL_CAPY(S, 9), f, b, h - lv <= 17 ? ik : pl_ink(dc), h - lv <= 17 ? bc : dc);
+            cv_text_on(x + 4, PL_CAPY(S, 7), f, b, ik, bc);
         {
             const char *vs = v[0] ? v : "OCT+";
-            int32_t cy = 44;
-            uint16_t under = h - lv <= cy ? bc : dc;
-            f = pl_face(vs, w - 8);
-            text_fit(b, sizeof b, vs, f, w - 8);
-            cv_text_on(x + 4, f == &AF_L ? PL_CAPY(L, cy) : f == &AF_M ? PL_CAPY(M, cy) : PL_CAPY(S, cy), f, b, under == bc ? ik : pl_ink(dc), under);
+            int32_t cy = pl_card[c].r >= 0 && v[0] ? 24 : 27, tw;
+            f = pl_vface(vs, w - 6);
+            text_fit(b, sizeof b, vs, f, w - 6);
+            tw = text_w(f, b);
+            cv_text_on(x + (w - tw) / 2, f == &AF_V ? PL_CAPY(V, cy) : f == &AF_L ? PL_CAPY(L, cy) : f == &AF_M ? PL_CAPY(M, cy) : PL_CAPY(S, cy), f, b, ik, bc);
+        }
+        if (pl_card[c].r >= 0 && v[0]) {               /* (the ball on its line: where the value stands) */
+            int32_t r = pl_card[c].r < 0 ? 0 : pl_card[c].r > 1000 ? 1000 : pl_card[c].r, bx = x + 7 + (w - 14) * r / 1000;
+            pl_sq(x + 6, ly, w - 12, 1, ux_mix(bc, ik, 45));
+            pl_disc(PL_Q(bx) + 8, PL_Q(ly) + 8, PL_Q(4), ik, 256, 0);
         }
     }
     cv_blit(0, PL_BOT_Y);
@@ -1316,7 +1327,7 @@ static void pl_row(uint32_t c, int32_t x0, int32_t x1, int32_t y)
 static void pm_rows(void)
 {
     uint32_t c;
-    for (c = 0; c < 4u; c++) pl_row(c, 12, 228, 2 + 32 * (int32_t)c);
+    for (c = 0; c < 4u; c++) pl_row(c, 12, 228, 12 - (int32_t)PL_MID_PAD + 42 * (int32_t)c);   /* (beta50: the 174 rows) */
 }
 /* GLO GLOBAL: the tempo a big ball that bounces on the beat, its number inside; SWING, CLOCK, TUNE as rows beside it */
 static void pm_tempo(void)
@@ -1334,7 +1345,7 @@ static void pm_tempo(void)
     fmt_int(b, bpm);
     cv_text_on(58 + ink_in(&AF_V, b, 0), 68 - up - AF_V_CAP_H / 2 - AF_V_CAP_Y, &AF_V, b, pl_ink(bc), pl_px(58, 68 - up));
     pl_text_c(58, 68 - up + 20, &AF_S, 0, "BPM", pl_ink(bc), pl_px(58, 68 - up + 20));
-    for (c = 1; c < 4u; c++) pl_row(c, 112, 228, 4 + 40 * ((int32_t)c - 1));
+    for (c = 1; c < 4u; c++) pl_row(c, 112, 228, 14 - (int32_t)PL_MID_PAD + 50 * ((int32_t)c - 1));
 }
 /* SAVE PROJECTS: the eight projects as balls over the knobs' columns, full where they hold music (their parts A-D the
  * four dots under them), the one open ringed, the one picked with dashes */
@@ -1421,10 +1432,10 @@ static void pm_presets(void)
 {
     uint32_t total, cur = preset_pos(&total), i, first, k, e;
     if (!total) { pl_text_c(120, 64, &AF_M, 1, "NO PRESETS", pl_faint(50), T_BG); return; }
-    first = cur < 2u ? 0u : cur - 2u;
-    if (total > 5u && first + 5u > total) first = total - 5u;
-    for (i = first; i < total && i < first + 5u; i++) {
-        int32_t y = 2 + (int32_t)(i - first) * 25;
+    first = cur < 3u ? 0u : cur - 3u;                   /* (beta50: seven, the 174 rows) */
+    if (total > 7u && first + 7u > total) first = total - 7u;
+    for (i = first; i < total && i < first + 7u; i++) {
+        int32_t y = 3 - (int32_t)PL_MID_PAD + (int32_t)(i - first) * 24;
         int sel = i == cur;
         char nm[13];
         e = preset_at(i, &k);
