@@ -2347,6 +2347,49 @@ static int dlg_notice(void)
     return dlg_on() && !(ui.confirm >= CF_DICE_SOUND && ui.confirm <= CF_DICE_FX) && !ui.uboot && !ui.menu && !name_on();
 }
 static void ui_draw_body(uint32_t counting);
+/* (V10.9.04, the owner: "cada vez que tocás 3 o más notas aparezca la root y el acorde con su extensión escrito en la
+ * pantalla, que incluya acordes complejos") the keys held on a melodic track named in the header while they are held:
+ * the root, the chord's kind and its extensions, the bass after a slash when it is another note. The fonts have no
+ * lower case: MIN minor, MAJ major seventh, - and + a flat or a sharp extension (jazz charts' way). The shapes: ui_arp.c
+ * (out of .rodata there, the sound's tables where they were) */
+static __attribute__((noinline)) void chord_say(void)
+{
+    uint32_t k, pc = 0, lo = 128, n = 0, r, i, m, best = 99, bi = 0, br = 0;
+    char b[24];
+    if (!kb_prev || song.grid)
+        return;
+    for (k = 0; k < 27u; k++)                           /* the selected track's sounding keys */
+        if ((kb_prev >> k & 1u) && kb_on[k] && kb_note[k] != KB_SILENT && kb_trk[k] == song.sel) {
+            pc |= 1u << kb_note[k] % 12u;
+            lo = kb_note[k] < lo ? kb_note[k] : lo;
+            n++;
+        }
+    if (n < 3u || drum_track(&trk[song.sel]) || __builtin_popcount(pc) < 3)
+        return;
+    for (r = 0; r < 12u; r++) {                         /* each held note as the root: the shape's best fit, */
+        if (!(pc >> r & 1u))                            /* the bass as the root first, a fuller shape before */
+            continue;
+        m = (pc >> r | pc << (12u - r)) & 0xFFFu;
+        for (i = 0; i < sizeof CHORD_M / sizeof CHORD_M[0]; i++) {
+            uint32_t c = CHORD_M[i], s;
+            if (m != c && !((c & 0x80u) && m == (c & ~0x80u)))
+                continue;
+            s = (r != lo % 12u) * 2u + (m != c);
+            if (s < best)
+                best = s, bi = i, br = r;
+        }
+    }
+    if (best == 99u)
+        return;
+    str_cpy(b, CHORD_NN[br], sizeof b);
+    if (CHORD_S[bi][0] >= 'A')                         /* (C MIN7, C MAJ7, C SUS4: a word apart; C7, C6/9 not) */
+        str_cat(b, " ", 2u);
+    str_cat(b, CHORD_S[bi], 10u);
+    if (br != lo % 12u)
+        str_cat(b, "/", 2u), str_cat(b, CHORD_NN[lo % 12u], 3u);
+    if (ui.msg_t < 8u || !str_eq(ui.msg, b))            /* shown while held; a change said at once */
+        ui_message(b);
+}
 static __attribute__((noinline)) void ui_timers(void)   /* (V10.8.71, flash: one for the page's and a layer's) a frame's */
 {                                                       /* messages and pop-ups: the second message (ui_notices) */
     if (ui.msg_t && !--ui.msg_t && ui.msg2[0]) {
@@ -2361,6 +2404,7 @@ static __attribute__((noinline)) void ui_timers(void)   /* (V10.8.71, flash: one
 }
 static void ui_draw_page(uint32_t counting)
 {
+    chord_say();                                        /* (V10.9.04) the keys' chord named */
     if (dlg_notice()) {
         const int16_t R[3][4] = {{0, LT_Y, 240, (int16_t)DLG_TAB_H}, {14, 66, 212, 140}, {0, LZ_FOOT_Y, 240, LZ_FOOT_H}};
         uint8_t f = ui.force;

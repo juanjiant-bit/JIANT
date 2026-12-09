@@ -14502,6 +14502,36 @@ int main(void)
         bad += check("V10.8.65 a knob turned: its page's name with it on the footer (LFO RATE, GLOBAL BPM), then gone", ok2);
     }
 
+    {                                                   /* (V10.9.04) the keys held named as a chord in the header */
+        char m0[40];
+        ui_power_on();
+        set_engine_of(TSEL, ENGI_ANALOG);
+        TSEL->engine = TSEL->eng_req;
+        go_home(); frames(200);
+        ui.msg_t = 0;
+        fm1_in.notes = host_notes = 1u << 0 | 1u << 4;
+        keyboard_block();
+        frame();
+        bad += check("V10.9.04 two keys: no chord said", !ui.msg_t);
+        fm1_in.notes = host_notes = 1u << 0 | 1u << 4 | 1u << 7;
+        keyboard_block();
+        frame();
+        frame();
+        str_cpy(m0, ui.msg, sizeof m0);
+        printf("ui: chord of keys 0 4 7 (%u %u %u): \"%s\"\n", kb_note[0], kb_note[4], kb_note[7], m0);
+        bad += check("V10.9.04 three keys: their chord said", ui.msg_t && (kb_note[0] % 12u != 0u || str_eq(m0, "C")));
+        fm1_in.notes = host_notes = 1u << 0 | 1u << 4 | 1u << 7 | 1u << 11;
+        keyboard_block();
+        frame();
+        frame();
+        printf("ui: chord of keys 0 4 7 11: \"%s\"\n", ui.msg);
+        bad += check("V10.9.04 a fourth key: the name changes", ui.msg_t && !str_eq(m0, ui.msg));
+        fm1_in.notes = 0;
+        keyboard_block();
+        frame();
+        ui.msg_t = 0;
+    }
+
     if (getenv("UI_SCREEN_DIR")) chain_screens(getenv("UI_SCREEN_DIR"));
     printf(bad ? "ui: %d FAILED\n" : "ui: all passed\n", bad);
     return bad ? 1 : 0;

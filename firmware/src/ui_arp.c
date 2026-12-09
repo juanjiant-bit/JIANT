@@ -56,3 +56,23 @@ static void ar_put(uint32_t k, int32_t v)
         if (arp_f(t, AF_ROT) >= v) arp_fset(t, AF_ROT, 0);
     }
 }
+
+/* (V10.9.04, ui_draw.c chord_say) the chords the keys name: each shape its intervals over the root (bit i: i semitones;
+ * a 5th left out still names it, a voicing's usual cut), its name after the root */
+static const uint16_t CHORD_M[] = {
+    0x091, 0x089, 0x049, 0x111, 0x085, 0x0A1, 0x491, 0x891,
+    0x489, 0x889, 0x449, 0x249, 0x4A1, 0x511, 0x451, 0x911,
+    0x291, 0x289, 0x095, 0x08D, 0x495, 0x895, 0x48D, 0x295,
+    0x28D, 0x493, 0x499, 0x4A5, 0x4AD, 0x4B5, 0x8D1, 0x4D1,
+    0x4D5, 0x8D5, 0x695, 0xA95, 0x6AD, 0x593, 0x591, 0x88D,
+    0x0B1, 0x0D1, 0x49B, 0x599
+};
+static const char CHORD_S[][9] = {
+    "", "MIN", "DIM", "AUG", "SUS2", "SUS4", "7", "MAJ7",
+    "MIN7", "MIN MAJ7", "MIN7-5", "DIM7", "7SUS4", "7+5", "7-5", "MAJ7+5",
+    "6", "MIN6", "ADD9", "MIN ADD9", "9", "MAJ9", "MIN9", "6/9",
+    "MIN6/9", "7-9", "7+9", "9SUS4", "MIN11", "11", "MAJ7+11", "7+11",
+    "9+11", "MAJ9+11", "13", "MAJ13", "MIN13", "7-9-13", "7-13", "MIN MAJ9",
+    "ADD11", "ADD+11", "7-9+9", "7+9-13"
+};
+static const char CHORD_NN[12][3] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
