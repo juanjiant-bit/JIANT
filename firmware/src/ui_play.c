@@ -12,12 +12,14 @@
  * The cards' values come from the pages as ever (draw_columns): draw_column records them here (pl_rec) instead of
  * drawing. Shapes: antialiased discs, rings, ellipses and round pens (Q4: 1/16 px). */
 
-#define PL_TOP_H 48u
-#define PL_MID_Y 48u
-#define PL_MID_H 120u
-#define PL_BOT_Y 168u
-#define PL_BOT_H 72u
-#define PL_HOME_Y 26u                                   /* HOME's balls: from here (no tabs) */
+#define PL_TOP_H 22u                                    /* (beta49, B4: one row of blocks; was 48) */
+#define PL_MID_Y 22u
+#define PL_MID_H 142u
+#define PL_MID_PAD 11u                                  /* (the pictures drawn for 120 rows: centred in the 142, their
+                                                         * ground to the edges: pl_ground) */
+#define PL_BOT_Y 164u
+#define PL_BOT_H 76u
+#define PL_HOME_Y 22u                                   /* HOME's balls: from here */
 
 /* ---------------------------------------------------------------- shapes --- */
 static uint32_t pl_isqrt(uint32_t v)
@@ -326,44 +328,44 @@ static uint16_t pl_ball(uint32_t c)                     /* knob c's ball: the ro
     if (pl_card[c & 3u].hot) bc = bc == RM_BLACK || T_BG == RM_BLACK ? T_ACCENT : RM_BLACK;
     return bc == T_BG ? ux_mix(T_BG, T_TEXT, 20) : bc;
 }
-/* the four balls: centres 30 + 60 c (the knobs under them), r 23 (beta36: was 20); the satellite 135 .. 405 degrees, 28
- * out, the name under; value and name each in the largest face that fits (pl_face) */
+static void pl_sq(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c);
+/* (beta49, B4: "la franja es el medidor") the four knobs as columns over the physical knobs, 60 px each, edge to edge,
+ * 1 px of black between: each its room's ink up to where the value stands and the same ink darker above it (a value
+ * with no range: all of it), its name at the top, the value under it in the largest face that fits; the one turning:
+ * its name on a black tag; an action (LOAD, SAVE): OCT+ under its name */
 static void play_bot(void)
 {
     static uint32_t drawn;
     uint32_t c, sig = pl_cards_sig() + room_now * 7919u;
     if (!ui.force && sig == drawn) return;
     drawn = sig;
-    cv_begin(240, PL_BOT_H, T_BG);
+    cv_begin(240, PL_BOT_H, RM_BLACK);
     for (c = 0; c < 4u; c++) {
         const char *l = pl_card[c].l, *v = pl_card[c].v;
-        int32_t cx = 30 + 60 * (int32_t)c, cy = 27;
-        uint16_t bc = pl_ball(c), vc = pl_ink(bc);
+        int32_t x = 60 * (int32_t)c + (c ? 1 : 0), w = c ? 59 : 60, h = PL_BOT_H, lv;
+        uint16_t bc = room_k[c & 3u] == T_BG ? ux_mix(T_BG, T_TEXT, 22) : room_k[c & 3u], dc = ux_mix(bc, RM_BLACK, 32), ik = pl_ink(bc);
         const aafont_t *f;
         char b[16];
-        if (!l[0] && !v[0]) continue;
-        if (!v[0]) {                                   /* an action (LOAD, SAVE): a ring, OCT+ does it */
-            pl_ring(PL_Q(cx) + 8, PL_Q(cy) + 8, PL_Q(21), PL_Q(4), bc, 256);
-            pl_disc(PL_Q(cx) + 8, PL_Q(cy) + 8, PL_Q(6), bc, 256, 0);
-        } else {
-            if (pl_card[c].hot)                         /* (the one being turned: a second ink under it, out of register) */
-                pl_disc(PL_Q(cx) + 8 + 64, PL_Q(cy) + 8 + 48, PL_Q(23), room_k[c & 3u] == bc ? RM_PINK : room_k[c & 3u], 256, 3);
-            pl_disc(PL_Q(cx) + 8, PL_Q(cy) + 8, PL_Q(23), bc, 256, 0);   /* (plain over it: black on a dark room too) */
+        if (!l[0] && !v[0]) { pl_sq(x, 0, w, h, ux_mix(T_BG, T_TEXT, 8)); continue; }
+        lv = pl_card[c].r >= 0 && v[0] ? 3 + (h - 3) * pl_card[c].r / 1000 : h;
+        pl_sq(x, 0, w, h - lv, dc);
+        pl_sq(x, h - lv, w, lv, bc);
+        f = pl_face(l, w - 10);
+        text_fit(b, sizeof b, l, f, w - 10);
+        if (pl_card[c].hot) {                           /* (the one turning: its name on a black tag) */
+            int32_t tw = text_w(f, b) + 8;
+            pl_sq(x, 0, tw < w ? tw : w, 17, RM_BLACK);
+            cv_text_on(x + 4, f == &AF_L ? PL_CAPY(L, 8) : f == &AF_M ? PL_CAPY(M, 8) : PL_CAPY(S, 8), f, b, bc, RM_BLACK);
+        } else
+            cv_text_on(x + 4, f == &AF_L ? PL_CAPY(L, 9) : f == &AF_M ? PL_CAPY(M, 9) : PL_CAPY(S, 9), f, b, h - lv <= 17 ? ik : pl_ink(dc), h - lv <= 17 ? bc : dc);
+        {
+            const char *vs = v[0] ? v : "OCT+";
+            int32_t cy = 44;
+            uint16_t under = h - lv <= cy ? bc : dc;
+            f = pl_face(vs, w - 8);
+            text_fit(b, sizeof b, vs, f, w - 8);
+            cv_text_on(x + 4, f == &AF_L ? PL_CAPY(L, cy) : f == &AF_M ? PL_CAPY(M, cy) : PL_CAPY(S, cy), f, b, under == bc ? ik : pl_ink(dc), under);
         }
-        if (pl_card[c].r >= 0) {                       /* the satellite: where the value stands */
-            uint32_t ang = (uint32_t)(0x6000 + (int32_t)pl_card[c].r * 0xC000 / 1000) & 0xFFFFu;   /* 135 + 270 r degrees */
-            int32_t sx = PL_Q(cx) + 8 + (og_cos(ang) * 28 * 16 >> 15), sy = PL_Q(cy) + 8 + (og_sin(ang) * 28 * 16 >> 15);
-            pl_disc(sx, sy, 72, T_TEXT, 256, 0);
-        }
-        if (v[0]) {
-            f = pl_face(v, 40);
-            text_fit(b, sizeof b, v, f, 42);
-            pl_text_f(cx, cy, f, b, vc, bc);
-        }
-        f = pl_face(l, 64);                             /* (beta27, the owner: "the names much bigger"; beta36: larger
-                                                         * still, L where it fits) */
-        text_fit(b, sizeof b, l, f, 64);
-        pl_text_f(cx, 62, f, b, pl_card[c].hot ? T_TEXT : ux_mix(T_BG, T_TEXT, 85), T_BG);
     }
     cv_blit(0, PL_BOT_Y);
 }
@@ -402,7 +404,6 @@ static void play_top_(void)
     uint8_t cnt[8];
     uint32_t lv = 0, at = 0, n = lz_on() && !pl_home_tracks() && !pl_layer ? tabs_now(nm, tab, cnt, &lv, &at) : 0u, k, sig, first = 0;
     uint16_t tc = trk_col(song.sel), mid = ux_mix(T_BG, T_TEXT, 60), pc = room_now == RM_LFO ? T_THEME : T_TEXT;
-    int32_t x;
     sub[0] = 0;
     if (ui.menu == 1) n = pl_menu_tabs(nm, tab, &lv);  /* the menu: DISPLAY CONTROL AUDIO SYSTEM */
     if (pl_layer) {                                     /* a layer: its name, HOLD (locked: LOCKED) */
@@ -435,74 +436,79 @@ static void play_top_(void)
             for (c = 0; c < 27u && !help; c++)
                 if (((fm1_in.notes & ~kb_layer) >> c & 1u) && kb_trk[c] == song.sel && kb_note[c] != KB_SILENT)
                     help = drum_lane_name(TSEL, drum_note_lane(TSEL, kb_note[c]));
-        if (help && (!n || pl_home_tracks())) {         /* (no tabs: HOME, ..: where the sound's name stands) */
-            str_cpy(sub, help, sizeof sub);
-            sig = str_hash(sig, sub);
-            help = 0;
-        }
         if (help) sig = str_hash(sig + 0x5Bu, help);
     }
     if (!ui.force && sig == drawn) return;
     drawn = sig;
-    cv_begin(240, pl_home_tracks() ? PL_HOME_Y : PL_TOP_H, T_BG);   /* (HOME: no tabs, its balls from row 26) */
-    {   /* the track's dot and number (on a ground of its colour: ringed) */
-        char d[2] = {(char)('1' + song.sel % NTRK), 0};
-        pl_disc(PL_Q(16) + 8, PL_Q(15) + 8, PL_Q(9), tc, 256, 0);
-        if (tc == T_BG) pl_ring(PL_Q(16) + 8, PL_Q(15) + 8, PL_Q(9), 24, T_TEXT, 256);
-        pl_text_c(16, 15, &AF_S, 0, d, RM_BLACK, tc);
-    }
-    {   /* the tempo at the right; playing: a triangle before it, REC: a dot */
-        int32_t w = text_w(&AF_M, bpm), bx = 232 - w;
-        cv_text_on(bx, PL_CAPY(M, 15), &AF_M, bpm, T_TEXT, T_BG);
-        x = bx - 6;
-        if (song.playing) {
-            int32_t r;
-            for (r = 0; r < 9; r++) cv_rect(x - 7, 11 + r, 1 + (4 - (r < 4 ? 4 - r : r - 4)) * 6 / 4, 1, T_TEXT);
-            x -= 11;
-        }
-        if (song.rec) {
-            pl_disc(PL_Q(x - 4) + 8, PL_Q(15) + 8, PL_Q(4), T_BG == RM_RED ? RM_BLACK : RM_RED, 256, 0);
-            x -= 11;
-        }
-    }
-    {   /* the room in heavy letters, its sound lighter after it */
-        char b[24];
-        int32_t e;
-        const aafont_t *tf = pl_face(ttl, x - 40 - 60) == &AF_L ? &AF_L : &AF_M;   /* (beta36: the room's name in L, room
-                                                         * left for the sound's) */
-        text_fit(b, sizeof b, ttl, tf, x - 40);
-        e = cv_text_on(32, tf == &AF_L ? PL_CAPY(L, 15) : PL_CAPY(M, 15), tf, b, T_TEXT, T_BG);
-        if (sub[0] && x - (e + 6) > 20) {               /* (beta29, the owner: the engine's and the sound's names bigger:
-                                                         * the medium face where they fit) */
-            const aafont_t *f = text_w(&AF_M, sub) <= x - (e + 8) - 4 ? &AF_M : &AF_S;
-            text_fit(b, sizeof b, sub, f, x - (e + 8) - 4);
-            cv_text_on(e + 8, PL_CAPY(M, 15) + AF_M_CAP_Y + AF_M_CAP_H - (f == &AF_M ? AF_M_CAP_H + AF_M_CAP_Y : AF_S_CAP_H + AF_S_CAP_Y), f, b,
-                       ui.msg_t ? T_TEXT : mid, T_BG);
-        }
-    }
-    if (help) {                                         /* (beta29) the line instead of the tabs, in a pill */
-        char b[44];
-        const aafont_t *hf = text_w(&AF_M, help) <= 224 ? &AF_M : &AF_S;   /* (beta36: the medium face where it fits) */
-        pl_pill(2, 29, 236, 19, pc, T_BG);
-        text_fit(b, sizeof b, help, hf, 226);
-        pl_text_f(120, 39, hf, b, T_BG, pc);
-    } else if (n) {   /* the tabs: words, the open one in a pill */
-        const aafont_t *tf = &AF_M;                     /* (beta36) the medium face when every tab's name fits in it */
-        if (n > 5u) { first = lv < 2u ? 0u : lv + 3u > n ? n - 5u : lv - 2u; n = 5u; }
-        for (k = 0; k < n; k++) {
-            const char *s = nm[first + k];
-            if (tab[first + k] && text_w(&AF_S, s) > 232 / (int32_t)n - 10) s = tab[first + k];
-            if (text_w(&AF_M, s) > 232 / (int32_t)n - 10) tf = &AF_S;
-        }
-        for (k = 0; k < n; k++) {
-            int32_t w = 232 / (int32_t)n, cx = 4 + w * (int32_t)k + w / 2;
-            const char *s = nm[first + k];
-            char b[16];
-            int on = first + k == lv;
-            if (tab[first + k] && text_w(&AF_S, s) > w - 10) s = tab[first + k];
-            if (on) pl_pill(cx - w / 2 + 3, 29, w - 6, 19, pc, T_BG);
-            text_fit(b, sizeof b, s, tf, w - 8);
-            pl_text_f(cx, 39, tf, b, on ? T_BG : ux_mix(T_BG, T_TEXT, room_light() ? 80 : 55), on ? pc : T_BG);
+    {   /* (beta49, the owner: "B4 ... lo de arriba que ocupe toda la pantalla, sigo viendo vacios") one row of flat blocks,
+         * edge to edge, 1 px of black between them: the track's square, a block a tab (the open one cream and wider, its
+         * page after it), the tempo (cream playing, red recording); a knob turning or a message: the middle in its ink,
+         * the words; no tabs (HOME, a layer): the room's or the sound's name */
+        uint16_t dk = ux_mix(T_BG, T_TEXT, 16), dt = ux_mix(T_BG, T_TEXT, 72), cc = tc == T_BG ? T_TEXT : tc, tb;
+        int32_t x0 = PL_TOP_H, x1 = 240 - 37, w = x1 - x0, hc = (PL_TOP_H - 1) / 2;
+        char d[2] = {(char)('1' + song.sel % NTRK), 0}, b[44];
+        const char *msg = ui.msg_t ? ui.msg : help;
+        uint16_t mc = pc;
+        uint32_t c;
+        for (c = 0; c < 4u && !ui.msg_t; c++)
+            if (pl_card[c].hot && help == pl_card[c].h) mc = room_k[c] == T_BG ? pc : room_k[c];
+        (void)mid;
+        cv_begin(240, PL_TOP_H, RM_BLACK);
+        pl_sq(0, 0, PL_TOP_H - 1, PL_TOP_H - 1, cc);      /* the track */
+        pl_text_f((PL_TOP_H - 1) / 2, hc, &AF_M, d, pl_ink(cc), cc);
+        tb = song.rec ? RM_RED : song.playing ? RM_CREAM : dk;   /* the tempo */
+        pl_sq(x1 + 1, 0, 240 - x1 - 1, PL_TOP_H - 1, tb);
+        pl_text_f(x1 + 1 + (240 - x1 - 1) / 2, hc, &AF_M, bpm, tb == dk ? T_TEXT : pl_ink(tb), tb);
+        if (msg) {                                        /* what the knob does, or a message */
+            const aafont_t *hf = text_w(&AF_M, msg) <= w - 8 ? &AF_M : &AF_S;
+            pl_sq(x0, 0, w, PL_TOP_H - 1, mc);
+            text_fit(b, sizeof b, msg, hf, w - 8);
+            pl_text_f(x0 + w / 2, hc, hf, b, pl_ink(mc), mc);
+        } else if (n) {                                   /* the tabs */
+            int32_t u, x = x0, bw;
+            if (n > 5u) { first = lv < 2u ? 0u : lv + 3u > n ? n - 5u : lv - 2u; n = 5u; }
+            u = (int32_t)n * 10 + 7;                      /* (the open one 1.7 of the others) */
+            for (k = 0; k < n; k++) {
+                int on = first + k == lv;
+                const char *s = nm[first + k];
+                bw = k + 1u == n ? x1 - x : w * (on ? 17 : 10) / u;
+                if (tab[first + k] && text_w(&AF_S, s) > bw - 4) s = tab[first + k];
+                if (on) {
+                    uint16_t bg = pc;
+                    pl_sq(x + 1, 0, bw - 1, PL_TOP_H - 1, bg);
+                    str_cpy(b, s, sizeof b);
+                    if (cnt[first + k] > 1u && text_w(&AF_S, b) + 22 <= bw - 4) {   /* its page: DELAY 2/3 */
+                        str_cat(b, " ", sizeof b);
+                        fmt_cat(b, (int32_t)at + 1);
+                        str_cat(b, "/", sizeof b);
+                        fmt_cat(b, cnt[first + k]);
+                    }
+                    {
+                        char f[24];
+                        const aafont_t *ff = text_w(&AF_M, b) <= bw - 4 ? &AF_M : &AF_S;
+                        text_fit(f, sizeof f, b, ff, bw - 4);
+                        pl_text_f(x + 1 + (bw - 1) / 2, hc, ff, f, pl_ink(bg), bg);
+                    }
+                } else {
+                    char f[16];
+                    uint32_t q;
+                    pl_sq(x + 1, 0, bw - 1, PL_TOP_H - 1, dk);
+                    str_cpy(f, s, sizeof f);                /* (cut short, no dots: SP, SEN) */
+                    for (q = str_len(f); q > 1u && text_w(&AF_S, f) > bw - 4; ) f[--q] = 0;
+                    pl_text_f(x + 1 + (bw - 1) / 2, hc, &AF_S, f, dt, dk);
+                }
+                x += bw;
+            }
+        } else {                                          /* no tabs: the name, the sound lighter after it */
+            int32_t e;
+            const aafont_t *tf = text_w(&AF_M, ttl) <= w - 10 ? &AF_M : &AF_S;
+            pl_sq(x0 + 1, 0, w - 1, PL_TOP_H - 1, dk);
+            text_fit(b, sizeof b, ttl, tf, w - 10);
+            e = cv_text_on(x0 + 6, tf == &AF_M ? PL_CAPY(M, hc) : PL_CAPY(S, hc), tf, b, T_TEXT, dk);
+            if (sub[0] && x1 - (e + 6) > 24) {
+                text_fit(b, sizeof b, sub, &AF_S, x1 - (e + 6) - 4);
+                cv_text_on(e + 6, PL_CAPY(S, hc), &AF_S, b, dt, dk);
+            }
         }
     }
     cv_blit(0, 0);
@@ -606,6 +612,16 @@ static __attribute__((noinline)) void pl_sq(int32_t x, int32_t y, int32_t w, int
         for (i = x < 0 ? 0 : x; i < x + w && i < (int32_t)cv_w; i++)
             og_plot(i, j, c, 256);
 }
+/* (beta49) a picture's ground: the whole middle, whatever the offset its picture is drawn at (PL_MID_PAD); _h: down to
+ * row h of the picture */
+static void pl_ground_h(int32_t h, uint16_t c)
+{
+    int32_t oy = cv_oy;
+    cv_oy = 0;
+    pl_sq(0, 0, 240, h + oy, c);
+    cv_oy = oy;
+}
+static void pl_ground(uint16_t c) { pl_ground_h((int32_t)cv_h, c); }
 /* a burst t ms old from (cx, cy) px: n dots out every way, slowing, falling a little, shrinking; a third in c, the rest
  * the confetti's; pw how far (16: 20 .. 70 px); px: one in three a pixel square on the 3 px grid (the glitch) */
 static __attribute__((noinline)) void pl_burst(int32_t cx, int32_t cy, uint32_t t, uint32_t s, uint32_t n, uint16_t c, int32_t pw, int px)
@@ -1022,7 +1038,7 @@ static void pm_sample(void)
     s = fl_scene(last);
     bg = fl_sink(s);
     ink = pl_ink(bg);
-    pl_sq(0, 0, 240, PL_MID_H, bg);
+    pl_ground(bg);
     fl_blob(PL_Q(120), PL_Q(62), PL_Q(34 + ex * 70 / 1000), PL_Q(34 + ex * 70 / 1000), fl_sink(s + 2u));
     half = 46 + ex * 66 / 1000;                         /* (silent: gathered; sounding: across the screen) */
     am = 12 + ex * 22 / 1000;
@@ -1082,7 +1098,7 @@ static void pm_grain(void)
     s = fl_scene(pl_th[ti]) + 3u;
     bg = fl_sink(s);
     ink = pl_ink(bg);
-    pl_sq(0, 0, 240, PL_MID_H, bg);
+    pl_ground(bg);
     for (k = 0; k < GR_NV && t->engine == ENGI_GRAIN; k++) {
         const voice_t *v = &t->v[k];
         const ear_v_t *ev = EV(t, v);
@@ -1721,7 +1737,7 @@ static void pm_kit(void)
         bg = fl_hmix(h < 8u ? fk_col(h) : T_BG, p < 8u ? fk_col(p) : T_BG);
     }
     ink = pl_ink(bg);
-    pl_sq(0, 0, 240, PL_MID_H, bg);
+    pl_ground(bg);
     for (o = 0; o < 8u; o++) {                          /* (the one hit last on top) */
         int32_t sq = 0, hy = 0, r = PL_Q(20), rx, ry;
         uint16_t c;
@@ -1754,7 +1770,7 @@ static void pm_dsnd(void)
         bg = fl_hmix(h < 8u ? fk_col(h) : T_BG, p < 8u ? fk_col(p) : T_BG);
     }
     ink = pl_ink(bg);
-    pl_sq(0, 0, 240, PL_MID_H, bg);
+    pl_ground(bg);
     for (k = 0; k < 8u; k++) {
         const int16_t *le = ds_le[ti][k];
         int32_t x = 32 + (int32_t)(k & 3u) * 58 + le[DL_PAN] / 6, y = k < 4u ? 30 : 84, sq = 0, ed = 0;
@@ -1845,7 +1861,7 @@ static void pm_rec(void)
     int16_t lv[48];
     char b[24];
     ink = pl_ink(bg);
-    pl_sq(0, 0, 240, 92, bg);
+    pl_ground_h(92, bg);
     if (st == RQ_REC || st == RQ_WAIT) {
         upto = st == RQ_REC ? srec.e.n * 48u / (srec.want | 1u) : 0u;
         for (i = 0; i < 48u; i++) lv[i] = (int16_t)pl_isqrt((uint32_t)srec_lv[i] << 8);
@@ -1900,7 +1916,7 @@ C2_FN static void pm_trim(void)
     static const char *const DO[3] = {"OCT+ ?", "OCT+ CUT", "OCT+ SAVE"};
     char b[32];
     if (sm->fr) fl_peaks(sm, 72); else memset(fl_pk, 0, sizeof fl_pk);
-    pl_sq(0, 0, 240, 92, bg);
+    pl_ground_h(92, bg);
     if (xa > 0) pl_sq(0, 0, xa, 92, cut);               /* (what CUT throws away: the other ink, whole height) */
     if (xb < 240) pl_sq(xb, 0, 240 - xb, 92, cut);
     fl_wave(fl_pk, 72, 12, 228, 56, 28, (uint32_t)(72 * a / 100), (uint32_t)((72 * z + 99) / 100), sm->fr ? 72u : 0u, ink,
@@ -1947,7 +1963,7 @@ C2_FN static void pm_punch(void)
     const int16_t *pk = ds_pk[ti];
     int32_t x, rev = pl_th[ti] ? (int32_t)(anim_at - pl_th[ti]) * 240 / 260 : 240, knee = 40 - pk[DP_DRIVE] * 22 / 100;
     uint16_t bg = fl_sink(s), c1 = fl_sink(s + 2u), c2 = ux_mix(fl_sink(s + 4u), RM_BLACK, 30);
-    pl_sq(0, 0, 240, PL_MID_H, bg);
+    pl_ground(bg);
     if (rev > 240 || rev < 0) rev = 240;
     for (x = 0; x < rev; x += 3) {
         int32_t u = x * 1000 / 240, e = 1000 - u, h, hb;
@@ -1979,7 +1995,7 @@ C2_FN static void pm_mo(void)
     ra = 12 + (100 - m) * 30 / 100;
     rb = 12 + m * 30 / 100;
     if (bl == MB_LAYER || bl == MB_RING) { xa = 120 - m * 30 / 100; xb = 120 + (100 - m) * 30 / 100; }
-    pl_sq(0, 0, 240, 92, bg);
+    pl_ground_h(92, bg);
     if (sm->fr) fl_peaks(sm, 48); else memset(fl_pk, 0, sizeof fl_pk);
     fl_wave(fl_pk, 48, 12, 228, 56, bl == MB_FOLLOW ? 8 + (int32_t)(ear_mo[ti].ef >> 9) : 8 + m / 5, 0, 48, sm->fr ? 48u : 0u, cb, cb);
     if (bl == MB_RING) {
@@ -2007,7 +2023,7 @@ C2_FN static void pm_rs(void)
     uint16_t bg = st == RQ_WAIT ? RM_YEL : fl_sink(s), ink = pl_ink(bg);
     const smp_t *sm = &smp[k];
     char b[24];
-    pl_sq(0, 0, 240, 92, bg);
+    pl_ground_h(92, bg);
     if (st == RQ_REC)
         pl_sq(0, 0, (int32_t)(srec.e.n * 240u / (srec.want | 1u)), 92, RM_RED);
     if (sm->fr && st != RQ_REC) {
@@ -2051,56 +2067,34 @@ static int pl_flash(uint16_t *bg)
     *bg = fl_hmix(h < 8u ? fl_ink(h + 1u) : ux.bg, p < 8u ? fl_ink(p + 1u) : ux.bg);
     return 1;
 }
+/* (beta49, B4: edge to edge) the stutter's 16 steps fill the whole middle, 1 px of the ground between them: each in its
+ * RPT's ink with a band a repeat; OFF dark; past LEN darker; a mark a modifier in the step's foot; the step playing
+ * hollow (its frame), the one edited a cream bar over it. GATE, STUT: the pattern's steps that cut */
 C2_FN static void pm_slcr(void)
 {
     uint32_t mode = (uint32_t)song.g[G_SLMODE] & 3u, seq = mode == SL_SEQ, len = seq ? (uint32_t)clamp(sq_len, 1, 16) : 16u;
     uint32_t sel = (uint32_t)(sq_ui[0] - 1) % SQ_N, pat = sl_pattern(), i, k;
     uint32_t play = mode && song.playing ? (seq ? sq.i : sl.idx % 16u) : 99u, edit = seq && cur_page()->id[0] == ID_SQ0;
-    char b[40];
-    const char *u;
-    pl_sq(0, 0, 240, 92, T_BG);
+    int32_t H = (int32_t)cv_h;
+    pl_sq(0, 0, 240, H, T_BG);
     for (i = 0; i < 16u; i++) {
-        int32_t x = 8 + (int32_t)i * 14, y = 20, h = 40;
+        int32_t x = (int32_t)i * 15, w = 14;
         uint32_t r = seq ? (uint32_t)clamp(sq_v[i][0], 0, 7) : 0u, on = seq ? (uint32_t)sq_fx(i) : ((pat >> i) & 1u) && mode;
         uint16_t c = i >= len ? pl_faint(8) : !on ? pl_faint(18) : pl_fl ? T_TEXT : seq ? (r ? fl_ink(r + 1u) : pl_faint(60)) : fl_ink(2);
-        pl_sq(x, y, 13, h, c);
-        if (r && i < len) {                             /* (its repeats: bands) */
+        if (i == 15u) w = 15;
+        pl_sq(x, 0, w, H, c);
+        if (r && i < len && i != play) {                /* (its repeats: bands) */
             uint32_t n = SQ_RPT[r];
-            for (k = 1; k < n; k++) pl_sq(x, y + h * (int32_t)k / (int32_t)n, 13, 1, T_BG);
+            for (k = 1; k < n; k++) pl_sq(x, H * (int32_t)k / (int32_t)n, w, 1, T_BG);
         }
         if (seq && i < len)
             for (k = 0; k < 4u; k++)
-                if (sq_v[i][k + 1u] > 0) pl_sq(x + 3, 64 + (int32_t)k * 5, 7, 3, T_TEXT);
-        if (i == play && pl_fl) {                       /* (over the step's ink: hollow, a frame) */
-            pl_sq(x, y, 13, h, T_BG);
-            pl_sq(x, y, 13, 2, T_TEXT); pl_sq(x, y + h - 2, 13, 2, T_TEXT); pl_sq(x, y, 2, h, T_TEXT); pl_sq(x + 11, y, 2, h, T_TEXT);
-        } else if (i == play) pl_sq(x, y, 13, h, RM_BLACK);
-        if (edit && i == sel) pl_sq(x, 14, 13, 3, T_TEXT);
-    }
-    str_cpy(b, N_SLCR4[mode], sizeof b);
-    str_cat(b, seq ? "  LEN " : "  PAT ", sizeof b);
-    fmt_cat(b, seq ? (int32_t)len : song.g[G_SLPAT]);
-    {
-        char r[8];
-        param_format(&GP[G_SLRATE], song.g[G_SLRATE], r, &u);
-        str_cat(b, "  ", sizeof b);
-        str_cat(b, r, sizeof b);
-    }
-    cv_text_on(8, PL_CAPY(S, 7), &AF_S, b, T_TEXT, T_BG);
-    for (i = 0, k = 0; i < NTRK; i++)                   /* (what goes in, at the right) */
-        if (song.g[G_SLT1 + i]) { b[k++] = 'T'; b[k++] = (char)('1' + i); b[k++] = ' '; }
-    b[k] = 0;
-    if (!k) str_cpy(b, "-- ", sizeof b);
-    if (song.g[G_SLFX]) str_cat(b, "+FX", sizeof b);
-    cv_text_on(232 - text_w(&AF_S, b), PL_CAPY(S, 7), &AF_S, b, pl_faint(70), T_BG);
-    if (seq) {                                          /* the step edited: its number, RPT, modifiers */
-        str_cpy(b, pl_tr("PASO ", "STEP "), sizeof b);
-        fmt_cat(b, (int32_t)sel + 1);
-        str_cat(b, sq_v[sel][0] > 0 ? "  x" : "", sizeof b);
-        if (sq_v[sel][0] > 0) fmt_cat(b, SQ_RPT[(uint32_t)clamp(sq_v[sel][0], 0, 7)]);
-        for (k = 1; k < 5u; k++)
-            if (sq_v[sel][k] > 0 && sq_v[sel][k] < (int16_t)SQM_N) { str_cat(b, "  ", sizeof b); str_cat(b, N_SQM[sq_v[sel][k]], sizeof b); }
-        cv_text_on(8, PL_CAPY(S, 86), &AF_S, b, T_TEXT, T_BG);
+                if (sq_v[i][k + 1u] > 0) pl_sq(x + 3, H - 8 - (int32_t)k * 7, w - 6, 4, i == play ? T_TEXT : pl_ink(c));
+        if (i == play) {                                /* (playing: hollow, a frame) */
+            pl_sq(x, 0, w, H, T_BG);
+            pl_sq(x, 0, w, 3, T_TEXT); pl_sq(x, H - 3, w, 3, T_TEXT); pl_sq(x, 0, 3, H, T_TEXT); pl_sq(x + w - 3, 0, 3, H, T_TEXT);
+        }
+        if (edit && i == sel) pl_sq(x, 0, w, 6, i == play ? T_TEXT : RM_CREAM == c ? RM_BLACK : RM_CREAM);
     }
 }
 
@@ -2149,7 +2143,7 @@ C2_FN static void pm_echo(void)
     nw = fl_ink(base + (uint32_t)k);
     if (bg == nw) bg = fl_ink(base + (uint32_t)k + 2u);
     if (fl_mode() == 1u) bg = nw = fl_ink(off + 5u);    /* (FLASH OFF: one ground, the ball bounces on it) */
-    pl_sq(0, 0, 240, PL_MID_H, k < n || fl_mode() == 1u ? bg : fl_ink(base + (uint32_t)n + 5u));
+    pl_ground(k < n || fl_mode() == 1u ? bg : fl_ink(base + (uint32_t)n + 5u));
     if (k >= n) return;
     hx0 = 20 + k * dx;
     hy0 = ping && (k & 1) ? 10 : 110;
@@ -2317,7 +2311,7 @@ static void pm_engine(void)
     int32_t v[4], ex = fl_env(ti), i;
     uint16_t bg = fl_sink(s);
     for (k = 0; k < 4u; k++) v[k] = pl_has(k) ? pl_r(k) : 500;
-    pl_sq(0, 0, 240, PL_MID_H, bg);
+    pl_ground(bg);
     if (e == ENGI_SAMPLE) {                             /* the spring: KNOB 1 how tall, 2 how long, 3 how thick, 4 the lean */
         static const uint8_t R[4] = {1, 3, 4, 5};
         int32_t n = 9 + v[1] * 14 / 1000, half = 40 + v[1] * 64 / 1000 + ex * 14 / 1000, ry = 16 + v[0] * 30 / 1000 + ex * 12 / 1000;
@@ -2340,7 +2334,7 @@ static void pm_engine(void)
         if (last < 8u && fl_mode() != 1u) {             /* (beta48: at most 3 a second) */
             uint32_t h = fl_hold(last);
             bg = fl_hmix(h < 8u ? fk_col(h) : bg, fl_hp < 8u ? fk_col(fl_hp) : bg);
-            pl_sq(0, 0, 240, PL_MID_H, bg);
+            pl_ground(bg);
         }
         for (o = 0; o < 8u; o++) {
             int32_t sq = 0, hy = 0, r = PL_Q(12 + v[o & 3u] * 12 / 1000), rx, ry;
@@ -2379,7 +2373,7 @@ static void pm_morph(void)
     char b[24];
     sl[0] = kit * 8u + lane;
     sl[1] = to ? to - 1u : (kit ^ 1u) * 8u + lane;
-    pl_sq(0, 0, 240, PL_MID_H, bg);
+    pl_ground(bg);
     for (k = 0; k < 2u; k++) {
         int32_t w = k ? mo : 127 - mo, r = 18 + w * 46 / 127 + ex * 8 / 1000;
         fl_blob(PL_Q(k ? 160 : 80), PL_Q(64), PL_Q(r), PL_Q(r), fl_sink(s + (k ? 3u : 1u)));
@@ -2545,6 +2539,7 @@ static int play_mid(void)
     pl_mid_kind = kind;
     pl_mid_sig = sig;
     cv_begin(240, kind == PM_HOME ? PL_BOT_Y - PL_HOME_Y : PL_MID_H, T_BG);
+    cv_oy = kind == PM_HOME || kind == PM_SLCR ? 0 : (int32_t)PL_MID_PAD;   /* (beta49: the 120-row pictures centred) */
     switch (bt_hw_seg() ? kind : PM_NONE) {               /* (beta44: the pictures in the second code segment, seg2.c:
                                                          * missing, none; the screen says REINSTALL) */
     case PM_HOME: pm_home(); break;
@@ -2587,6 +2582,7 @@ static int play_mid(void)
     case PM_DSND: pm_dsnd(); break;
     default: break;
     }
+    cv_oy = 0;
     cv_blit(0, kind == PM_HOME ? PL_HOME_Y : PL_MID_Y);
     pl_unflash();
     return 1;
