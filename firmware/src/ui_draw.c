@@ -98,7 +98,7 @@ static void draw_battery(int32_t bx)
  * middle: M's capitals rows 20..30 */
 #define BALL_R 17
 #define BALL_D (2 * BALL_R + 1)
-#define BALL_CY 25
+#define BALL_CY 23                                       /* (V10.9.03: 2 px up, room for the label in M) */
 #define BALL_O 22
 #define BALL_LY 47
 #define ROLL_Y (BALL_CY - 8)
@@ -787,8 +787,13 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
             if (!strip && curve != DJF_NOCURVE)         /* (0.9.1) the DJ FILTER: its response, under the value */
                 djf_curve(HALF_UP(COL_W) - 12, BALL_CY + 8, 25, 5, curve, ink, ux_mix(bc, ink, 35));
         }
-        if (!strip && lb[0]) {                          /* the label under it, small (AF_X), centred */
-            if (text_w(&AF_X, lb) > COL_W - 4)
+        if (!strip && lb[0]) {                          /* the label under it, centred: (V10.9.03, the owner: "los nombres de
+                                                         * los parámetros pueden ser más grandes") in M where it fits */
+            const char *ml = text_w(&AF_M, lb) <= COL_W - 1 ? lb : text_w(&AF_M, label) <= COL_W - 1 ? label : 0;
+            if (ml) {                                   /* (M: the unit too where it fits, else the name alone) */
+                GFX_HOOK_ALIGN(0, 0, COL_W, 0, AL_H, "ball label centred");
+                cv_text_in(0, CARD_H + 2 - AF_M.h, COL_W, &AF_M, ml, lc, T_BG);
+            } else if (text_w(&AF_X, lb) > COL_W - 4)
                 cv_text_fit(2, BALL_LY - AF_X_CAP_Y, &AF_X, lb, lc, T_BG, COL_W - 4);
             else {
                 GFX_HOOK_ALIGN(0, 0, COL_W, 0, AL_H, "ball label centred");
