@@ -141,9 +141,12 @@ The catalog type is **alt_os** (`device: "mpc"`): a standalone app that takes th
 with a way back (open-mpc/mpc-vst-plugins `docs/CATALOG_SPEC.md`, *Alternative OS*). Not an addin: an addin is a
 library inside the running MPC app, which keeps the screen, the audio and the pads ([RESEARCH.md](RESEARCH.md)).
 [`catalog/jiant-fm.json`](catalog/jiant-fm.json) is the entry for `catalog/alt_os.json`'s `systems`, written by
-`make_release.py` with the release zip's URL and sha256. Before it can be submitted the catalog needs a **device
-report** (`tested`: first boot, normal use, return to stock, uninstall) and the **Gen1 3.10.1 MPC binary's md5** in
-`stock_firmware` (both from a tester's `jiant-fm.log`), and a maintainer's review of the `root` flag.
+`make_release.py` with the release zip's URL and sha256 (the copy here is from a local build; the release's own
+`jiant-fm.json` asset carries the published zip's sha256 and is the one to submit). Open MPC's
+`tools/alt_os_check.py` accepts it except for what only a device and a maintainer can give: a **device report**
+(`tested`: first boot, normal use, return to stock, uninstall), then the **Gen1 3.10.1 MPC binary's md5** in
+`stock_firmware` (both from a tester's `jiant-fm.log`; the Gen2 3.10.1 one is there), and a maintainer's review of the
+`root` flag (`flags_reviewed`).
 
 ## Not verified
 

@@ -58,7 +58,7 @@ def entry(version, url, sha256, commit):
         "models": MODELS,
         "title": "JIANT FM",
         "summary": ("JIANT BIO (JIANT FM) " + version.split("-")[0] + ", the M-VAVE FM-1's open firmware, as the MPC's whole "
-                    "instrument: six-part FM, analog, drum, sample and granular engines, sequencer and song generator, "
+                    "instrument: six tracks of FM, analog, drum, sample and granular engines, sequencer and song generator, "
                     "JIANT's screen at 2x on the touch screen, the pads, Q-Links and buttons as its panel. Started from a "
                     "drive with Developer mode's AUTORUN SCRIPT (or SSH); EXIT gives the MPC app back. Not yet tried on "
                     "hardware: testers welcome."),
