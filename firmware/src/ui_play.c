@@ -1242,32 +1242,42 @@ static void pm_fx(void)
         pl_text_c(x, PL_YT + 11, &AF_S, 0, N[i], pl_card[i].hot ? RM_CREAM : C[i], RM_BLACK);
     }
 }
-/* SEQ STEP: the 16 steps as dots: full a note, a ring a rest; the step edited red with its number */
+/* (beta56, the owner: "el step sequencer que sea tipo piano roll con todos los canales visibles") SEQ STEP (a drum
+ * track): the kit as a grid, a row a sound (its name at the left, the lane KNOB 2 picked lighter), the sixteen steps
+ * across; each hit a ball in its sound's ink, an accent bigger and ringed, a chance lighter; the step playing a light
+ * band, the cursor's marked at the top and the bottom; past LEN dark */
 static void pm_step(void)
 {
     const track_t *t = TSEL;
-    uint32_t i, base = (uint32_t)ui.bank * 16u, len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), pl = song.playing ? seq_src(t, t->seq_idx) : 0xFFFFu;
-    for (i = 0; i < 16u; i++) {
-        const step_t *s = &t->step[(base + i) % NSTEP];
-        int32_t x = 24 + (int32_t)(i & 7u) * 55 / 2, y = 32 + (int32_t)(i >> 3) * 52;
-        int has = s->time == ST_NOTE && (s->n || s->hit), cur = base + i == ui.cursor;
-        uint16_t c = base + i >= len ? pl_faint(30) : T_TEXT;
-        if (base + i == pl && !cur) pl_band(x - 4, y - 20, x + 4, y + 20, 22, RM_PINK);   /* (the playhead: a slanted band) */
-        if (has) pl_disc(PL_Q(x), PL_Q(y), PL_Q(12), c, 256, 0);
-        else if (s->time == ST_TIE) pl_pill(x - 12, y - 4, 24, 8, c, T_BG);
-        else pl_ring(PL_Q(x), PL_Q(y), PL_Q(10) + 8, 40, c, 256);
-        if (has && (s->flags & SF_ACCENT || s->acc)) pl_pill(x - 5, y - 4, 10, 8, T_BG, c);
-        if (cur) {
-            char d[4];
-            fmt_int(d, (int32_t)(base + i) + 1);
-            pl_disc(PL_Q(x), PL_Q(y), PL_Q(15), RM_RED, 230, 0);
-            pl_text_c(x, y, &AF_S, 0, d, RM_CREAM, pl_px(x, y));
-        }
-        if (s->probability && s->probability < 100u) pl_disc(PL_Q(x + 8), PL_Q(y - 9), PL_Q(5), RM_COBALT, 256, 0);
+    uint32_t i, l, base = (uint32_t)ui.bank * 16u, len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), pl = song.playing ? seq_src(t, t->seq_idx) : 0xFFFFu;
+    int32_t rh = (PL_YB - PL_YT - 8) / NLANE, gy = PL_YT + 4 + (PL_YB - PL_YT - 8 - rh * NLANE) / 2, gx = 46, cw = 12;
+    pl_ground(RM_BLACK);
+    for (l = 0; l < NLANE; l++) {                       /* the rows, the names */
+        int32_t y = gy + (int32_t)l * rh;
+        int sel = l == ui.lane % NLANE;
+        pl_sq(0, y, 240, rh - 1, ux_mix(RM_BLACK, RM_CREAM, sel ? 20 : l & 1u ? 7 : 11));
+        cv_text_on(4, PL_CAPY(S, y + rh / 2), &AF_S, N_DL_LANE[l], sel ? RM_CREAM : PL_NI[l], pl_px(4, y + 2));
     }
-    cv_text_on(24, PL_CAPY(S, 113), &AF_S, "ACENTO", pl_faint(60), T_BG);
-    pl_disc(PL_Q(76), PL_Q(113), PL_Q(4), RM_COBALT, 256, 0);
-    cv_text_on(84, PL_CAPY(S, 113), &AF_S, "PROBABILIDAD", pl_faint(60), T_BG);
+    for (i = 0; i < 16u; i++) {                         /* the columns: playing, past LEN, the cursor, the beats */
+        int32_t x = gx + (int32_t)i * cw;
+        if (base + i == pl) pl_sq(x, gy, cw, rh * NLANE - 1, ux_mix(RM_BLACK, RM_CREAM, 34));
+        if (base + i >= len) pl_sq(x, gy, cw, rh * NLANE - 1, RM_BLACK);
+        if (!(i & 3u)) pl_sq(x, gy, 1, rh * NLANE - 1, RM_BLACK);
+        if (base + i == ui.cursor) { pl_sq(x + 1, PL_YT, cw - 2, 3, RM_CREAM); pl_sq(x + 1, PL_YB - 3, cw - 2, 3, RM_CREAM); }
+    }
+    for (i = 0; i < 16u && base + i < len; i++) {       /* the hits */
+        const step_t *st = &t->step[(base + i) % NSTEP];
+        uint32_t m = step_lanes_of(t, st), ac = step_accents_of(t, st);
+        int32_t x = gx + (int32_t)i * cw + cw / 2;
+        for (l = 0; l < NLANE; l++) {
+            int32_t y = gy + (int32_t)l * rh + rh / 2;
+            uint16_t c = PL_NI[l];
+            if (!((m >> l) & 1u)) { pl_disc(PL_Q(x), PL_Q(y), 14, ux_mix(RM_BLACK, RM_CREAM, 22), 256, 0); continue; }
+            if (st->probability && st->probability < 100u) c = ux_mix(RM_BLACK, c, 50);
+            if ((ac >> l) & 1u) pl_ring(PL_Q(x), PL_Q(y), PL_Q(6) + 4, 20, RM_CREAM, 256);
+            pl_disc(PL_Q(x), PL_Q(y), PL_Q((ac >> l) & 1u ? 5 : 4), c, 256, 0);
+        }
+    }
 }
 /* GLO MIX: six slanted bars, one a track, overprinted where they lean on each other, as tall as its level; a ball with
  * its number at the top (the one chosen black) */
@@ -2444,7 +2454,7 @@ static uint32_t pm_sig(uint32_t kind)
         break;
     case PM_NOTE:
     case PM_STEP:
-        h += ui.cursor * 7919u + ui.bank * 31u + (song.playing ? seq_src(t, t->seq_idx) * 13u : 0u) + (uint32_t)t->p[P_SLEN] + (uint32_t)t->p[P_SGATE] * 3u;
+        h += ui.cursor * 7919u + ui.lane * 104723u + ui.bank * 31u + (song.playing ? seq_src(t, t->seq_idx) * 13u : 0u) + (uint32_t)t->p[P_SLEN] + (uint32_t)t->p[P_SGATE] * 3u;
         for (k = 0; k < 16u; k++) {
             const step_t *s = &t->step[(ui.bank * 16u + k) % NSTEP];
             h = h * 33u + s->note[0] * 11u + s->time * 5u + s->n + s->hit * 7u + s->flags + s->acc + s->probability * 3u;
