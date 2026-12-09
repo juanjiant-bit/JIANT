@@ -1740,3 +1740,19 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - Una pelota crema salta (140 ms) a la columna que está sonando; en CHORD se encienden todas las que suenan juntas.
   - Sin notas sostenidas: DO MI SOL en dos octavas, con la pelota subiendo y bajando, para que la pantalla nunca quede vacía.
   - El modo (UP, DN, WALK...) en una píldora arriba a la izquierda.
+
+### 0.68 PROJECT, SONG y TRACK con pelotitas, la selección del SEQ a la vista, GEN de a una pista (beta60)
+- **El pedido:** «estas páginas están muy simples y aburridas (HOME TRACK, SAVE PROJECT); el modo selección del secuenciador no muestra la selección; el generador debería generar de a una pista si se activa desde SEQ».
+- **HOME › TRACK:** mostraba la última página que había quedado en pantalla (con "NO ROWS"). Ahora muestra la figura del motor de la pista: el resorte del SAMPLER, las pelotas del KIT, los discos del GRAIN o las bandas de EXT, siempre en movimiento.
+- **SAVE › PROJECT:** cada proyecto es una pelota con sus cuatro partes girando alrededor (llenas las guardadas). La elegida salta y gira más rápido. Su nombre, grande, abajo (SIN NOMBRE / VACÍO).
+- **HOME › SONG (y PART SLOTS):**
+  - Las partes A-D son pelotas grandes; la que suena salta.
+  - El arreglo es un tren de pelotas sobre una línea: cada fila, del color de su parte y tan grande como sus compases.
+  - Mientras suena la canción, una pelota crema salta sobre la fila en curso.
+  - Sin filas: una línea de puntos y "ROW: AGREGA FILAS".
+- **La selección del SEQ:** lo elegido con START/END en SEQ EDIT (SEQ sostenido), o con dos teclas de paso apretadas, se ve en el piano roll y en la grilla de batería como una franja celeste, con barras celestes arriba y abajo. Queda a la vista hasta borrarla con OCT-.
+- **GEN tira solo en la pista elegida** (ALGORITHM cambia la pista):
+  - Las demás no se tocan.
+  - Lo que genera encaja con ellas: el bajo sigue los bombos del kit tal como está, y cada pista melódica toma su papel según su orden.
+  - En el dibujo, la pista elegida está encendida y las otras apagadas.
+- Para que entre, las páginas nuevas (y ARP) van en el segundo segmento de código.

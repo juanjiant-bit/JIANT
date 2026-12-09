@@ -59,7 +59,9 @@ static void gn_put(step_t *s, const uint8_t *nt, uint32_t n, int acc)
     s->n = (uint8_t)(n < 4u ? n : 4u);
     if (acc) s->flags |= SF_ACCENT;
 }
-/* one throw on every live track */
+/* one throw on the track selected (beta60, the owner: "el generador deberia generar de a una pista si se activa desde
+ * seq"): the others worked out as before (the bass on the kit's kicks, each melodic track its role by its order), only
+ * the selected one written; the kick from the kit as it is when the kit is not the one thrown */
 static __attribute__((noinline)) void gn_make(void)
 {
     static step_t st[32];
@@ -76,6 +78,10 @@ static __attribute__((noinline)) void gn_make(void)
         int32_t walk = 2;
         gn_r = (uint32_t)gn_v[3] * 2654435761u + (ti + 1u) * 977u + sty * 40503u + 7u;
         for (i = 0; i < 32u; i++) step_clear(&st[i]);
+        if (drum_track(t) && ti != song.sel % NTRK) {  /* (a kit not thrown: its kicks as they are) */
+            if (!kick) for (i = 0; i < 32u; i++) kick |= (uint32_t)(t->step[i].time == ST_NOTE && (step_lanes_of(t, &t->step[i]) & 1u)) << i;
+            continue;
+        }
         if (drum_track(t)) {                           /* the kit: its lanes from the template, a fill at the end */
             for (i = 0; i < 32u; i++) {
                 uint32_t hit = 0, acc = 0;
@@ -119,8 +125,9 @@ static __attribute__((noinline)) void gn_make(void)
                     gn_put(&st[i], nt, 1, gn_pct(20));
                 }
             }
-            if (role == 1u && t->p[P_VOICE] != V_POLY) t->p[P_VOICE] = V_POLY;
+            if (role == 1u && ti == song.sel % NTRK && t->p[P_VOICE] != V_POLY) t->p[P_VOICE] = V_POLY;
         }
+        if (ti != song.sel % NTRK) continue;
         fm1_irq_off();
         for (i = 0; i < 32u; i++) t->step[i] = st[i];
         t->p[P_SLEN] = 32;
