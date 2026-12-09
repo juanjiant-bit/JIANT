@@ -67,12 +67,6 @@ static const uint16_t CHORD_M[] = {
     0x4D5, 0x8D5, 0x695, 0xA95, 0x6AD, 0x593, 0x591, 0x88D,
     0x0B1, 0x0D1, 0x49B, 0x599
 };
-static const char CHORD_S[][9] = {
-    "", "MIN", "DIM", "AUG", "SUS2", "SUS4", "7", "MAJ7",
-    "MIN7", "MIN MAJ7", "MIN7-5", "DIM7", "7SUS4", "7+5", "7-5", "MAJ7+5",
-    "6", "MIN6", "ADD9", "MIN ADD9", "9", "MAJ9", "MIN9", "6/9",
-    "MIN6/9", "7-9", "7+9", "9SUS4", "MIN11", "11", "MAJ7+11", "7+11",
-    "9+11", "MAJ9+11", "13", "MAJ13", "MIN13", "7-9-13", "7-13", "MIN MAJ9",
-    "ADD11", "ADD+11", "7-9+9", "7+9-13"
-};
+static const char CHORD_S[] =   /* (packed: str_nth) */
+    "\0" "MIN\0" "DIM\0" "AUG\0" "SUS2\0" "SUS4\0" "7\0" "MAJ7\0" "MIN7\0" "MIN MAJ7\0" "MIN7-5\0" "DIM7\0" "7SUS4\0" "7+5\0" "7-5\0" "MAJ7+5\0" "6\0" "MIN6\0" "ADD9\0" "MIN ADD9\0" "9\0" "MAJ9\0" "MIN9\0" "6/9\0" "MIN6/9\0" "7-9\0" "7+9\0" "9SUS4\0" "MIN11\0" "11\0" "MAJ7+11\0" "7+11\0" "9+11\0" "MAJ9+11\0" "13\0" "MAJ13\0" "MIN13\0" "7-9-13\0" "7-13\0" "MIN MAJ9\0" "ADD11\0" "ADD+11\0" "7-9+9\0" "7+9-13";
 static const char CHORD_NN[12][3] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};

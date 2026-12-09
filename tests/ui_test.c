@@ -6276,36 +6276,6 @@ static int test_bughunt_ui2(void)
 
 #ifndef UI_TEST_NO_MAIN
 /* L is a sparse face (tools/gen_aa_font.py L_CHARS): every string drawn in it has all its glyphs */
-/* (V10.8.94) the ball's satellite (ball_sat): 7 o'clock at the minimum, 12 at the middle, 5 at the maximum, on a ball and on
- * a pill a little wider ("100" in V10.8.93: 99 at 5 o'clock, 100 at the top); every step a small one, never a jump */
-static int test_ball_sat(void)
-{
-    static const int32_t BW[] = {BALL_D, BALL_D + 2, BALL_D + 8, COL_W - 2};
-    int32_t b, r, x, y, px = 0, py = 0, mid = HALF_UP(COL_W) - 3, cy = BALL_CY - 3, ok = 1, big = 0;
-    for (b = 0; b < 4; b++)
-        for (r = 0; r <= 1000; r += 5) {
-            ball_sat(r, BW[b], &x, &y);
-            if (r && (x - px) * (x - px) + (y - py) * (y - py) > 9)
-                big++;
-            if (r == 0)
-                ok &= x < mid - 8 && y > cy + 8;
-            if (r == 500)
-                ok &= x >= mid - 1 && x <= mid + 1 && y < cy - BALL_O + 2;
-            if (r == 1000)
-                ok &= x > mid + 8 && y > cy + 8;
-            ok &= x >= 0 && x <= COL_W - 7;
-            px = x;
-            py = y;
-        }
-    ball_sat(990, BALL_D + 2, &x, &y);
-    ball_sat(1000, BALL_D + 2, &px, &py);
-    ok &= (x - px) * (x - px) + (y - py) * (y - py) <= 4 && py > cy + 8;
-    ball_sat(-5, BALL_D, &x, &y);
-    ball_sat(1200, BALL_D, &px, &py);
-    ok &= x < mid && px > mid;
-    return check("ball satellite: min 7 o'clock, centre 12, max 5, 99 -> 100 no jump (ball, pill)", ok && !big);
-}
-
 static int test_large_face(void)
 {
     static const char *const FIXED[] = {"JIANT", "0123456789"};   /* ui_menu.c (ABOUT); ui_draw.c draw_uboot */
@@ -11745,17 +11715,17 @@ static int test_skin(void)
         int32_t bx = CARD_X(0) + HALF_UP(COL_W), by = LZ_CARD_Y + BALL_CY;
         o0 = lg_px(bx, by + 12);
         ok = card_y() == LZ_CARD_Y && graph_y() == LZ_GRAPH_Y && o0 != T_BG && o0 != T_RAISE &&
-             lg_px(CARD_X(0) + 1, LZ_CARD_Y + 1) == T_BG && lg_px(bx, by - BALL_R - 3) == T_BG &&
+             lg_px(CARD_X(0) + 1, LZ_CARD_Y + 1) == T_BG && lg_px(bx, LZ_CARD_Y) != T_ACCENT &&
              lg_px(LT_X(0) + LT_W / 2, LT_Y + 1) == T_THEME;
         turn(EN_K1, 1); frame();
-        ok &= lg_px(bx, by - BALL_R - 3) == T_ACCENT && lg_px(bx, by - BALL_R - 2) == T_BG;
+        ok &= lg_px(bx, LZ_CARD_Y) == T_ACCENT && lg_px(bx, LZ_CARD_Y + 2) != T_ACCENT;
         frames(2000);                                             /* (the knob at rest: no ring) */
-        ok &= lg_px(bx, by - BALL_R - 3) == T_BG;
+        ok &= lg_px(bx, LZ_CARD_Y) != T_ACCENT;
         o0 = lg_px(bx, by + 12);
         settings.palette = (settings.palette + 1u) % NPALETTES; palette_set(settings.palette); ui.force = 1; frame();
         ok &= lg_px(bx, by + 12) != o0 && lg_px(bx, by + 12) != T_BG;
     }
-    bad += check("cards (V10.8.93): balls filled with the value's colour, no box; a thin ring the knob turned; it follows the colour", ok);
+    bad += check("cards (V10.9.05): round tiles filled with the value's colour; a ring the knob turned; it follows the colour", ok);
     {   /* NAME's cards and NOTICE's: the same, a line */
         ui_power_on(); frame();
         name_open(NK_USER_SAVE, 6); ui.force = 1; frame();
@@ -11764,7 +11734,7 @@ static int test_skin(void)
              lg_px(LT_X(1) + LT_W / 2, LT_Y + 1) == T_BG;   /* (V10.8.94: the tabs not lit bare) */
         press(B_OCTDN); frame();
         ok &= !name_on();
-        bad += check("cards: NAME's four balls, no box (L6; V10.8.93)", ok);
+        bad += check("cards: NAME's four tiles (L6; V10.9.05)", ok);
     }
     {   /* (0.9.0, L8) a message longer than ui.msg: an ellipsis at its end, never cut silently; the long ones whole */
         char want[64];
@@ -12132,8 +12102,8 @@ static int test_style(void)
                 ui.force = 1; frame();
                 rule = (card_y() + card_h() + graph_y()) / 2u * 240u + 120u;
                 ok &= ux.surf != ux.bg && host_screen[rule] == swap16(T_BG) &&            /* (FLAT: SURF, no rule in the gap) */
-                      lg_px(CARD_X(0) + 2, (int32_t)(card_y() + card_h() / 2u)) == T_BG;   /* (.. the cards: V10.7.23
-                                                         * outlined, no fill) */
+                      lg_px(CARD_X(0) + 2, (int32_t)(card_y() + card_h() / 2u)) != T_BG;   /* (.. the cards: V10.9.05
+                                                         * tiles, filled to their edge) */
             }
         }
         settings_export(&p);
@@ -14355,7 +14325,6 @@ int main(void)
     bad += test_presets_back();
     bad += test_chord_peek();
     bad += test_slower();
-    bad += test_ball_sat();
     bad += test_large_face();
     bad += test_lz_home();
     bad += test_lz_edit();

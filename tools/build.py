@@ -440,6 +440,10 @@ def late_tables(files=None):
     """the generator's own constant tables (gen.c, gen_tables.c): out of .rodata like the UI's recorded ones ('n'), so a
     new one never moves the sound's merged constants after .rodata"""
     names = set()
+    if not files:                                       # (V10.9.05) the fonts' tables a new face's (V) out of .rodata too
+        names |= set(re.findall(r"^static const [^=;(]*?\b(\w+)\s*\[", (GEN / "ui_fonts.h").read_text()
+                                if (GEN / "ui_fonts.h").exists() else "", flags=re.M))
+        names.add("AF_V")                               # (V10.9.05: V's face drawn by every card now: its record late too)
     for f in files or ("gen.c", "gen_tables.c", "eng_string.c", "eng_add.c", "eng_wave.c", "wave_tables.h", "editor_wt.c", "ui_engvis.c", "ui_tools.c", "ui_arp.c"):   # (V10.8.98: the ARP's knobs)   # (V10.8.52: SEQ EDIT's)   # (0.9.9-snd5: the two engines' own
         # tables and descriptors, the creatures' new ones: out of .rodata too, the sound's tables where they were)
         txt = (FW / "src" / f).read_text()

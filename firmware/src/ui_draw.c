@@ -93,16 +93,17 @@ static void draw_battery(int32_t bx)
 #define ROLL_FRAMES 9u
 #define ROLL_SNAP 3u                                    /* frames (~45 ms) */
 #define ROLL_BPM 4u                                     /* ui.roll[]: the four cards, then the header BPM */
-/* (V10.8.93, JIANT BIO) a knob a ball in its band (57 x 58): BALL_D across, centred on row BALL_CY, its satellite (7 px) on
- * an orbit BALL_O round it, the label's capitals from row BALL_LY. The value's strip (ROLL_Y, ROLL_H) across the ball's
- * middle: M's capitals rows 20..30 */
-#define BALL_R 17
-#define BALL_D (2 * BALL_R + 1)
-#define BALL_CY 23                                       /* (V10.9.03: 2 px up, room for the label in M) */
-#define BALL_O 22
-#define BALL_LY 47
-#define ROLL_Y (BALL_CY - 8)
-#define ROLL_H 17
+/* (V10.9.05, the owner: "¿no sería más optimizado que sean como los de EAR?", "con la paleta nuestra y nuestra estética")
+ * a knob a tile, the column's whole (57 x 58), round (TILE_R), its fill the value's heat or the option's colour: the
+ * name on top (M where it fits), the value under it, as large as the column takes (V, else M, else S), centred on row
+ * TILE_VCY, the value's place a thin bar with a dot along the foot (TILE_BY). The value's strip (ROLL_Y, ROLL_H): its
+ * rows between the name and the bar. (Until V10.9.04: a ball, the name under it; the ball's rim the value's arc) */
+#define TILE_R 12
+#define TILE_VCY 31
+#define TILE_BY 48
+#define BALL_CY TILE_VCY                                /* (the tests' probe: the value's row) */
+#define ROLL_Y 19
+#define ROLL_H 26
 #define CARD_VY (ROLL_Y - 1)                            /* the value's line (M) */
 #define CARD_XY 2                                       /* (0.8.5) a lens card's label (AF_X): its line, capitals rows 3..11 */
 #define CARD_BG T_BG                                    /* (V10.7.23, the owner) a card: no fill, on the background, its shape a
@@ -539,17 +540,6 @@ static void draw_column_tall(uint32_t c, const char *label, const char *val, con
     cv_blit((uint32_t)CARD_X(c), card_y());
 }
 
-/* (V10.8.94) the satellite's top-left (7 x 7): 7 o'clock (0) through 12 (500) to 5 (1000) round the ball, the same
- * on a pill wider than the ball (its round ends pushed apart, smoothly through the top). (V10.8.93 put it on a pill's
- * top, left to right: "100", a pill, sent 99 at 5 o'clock to the top) */
-static void ball_sat(int32_t ratio, int32_t bw, int32_t *sx, int32_t *sy)
-{
-    uint32_t a = 0x6000u + (uint32_t)clamp(ratio, 0, 1000) * 49152u / 1000u;
-    int32_t co = og_cos(a);
-    *sx = clamp(HALF_UP(COL_W) - 3 + ((BALL_O * co) >> 15) + (((bw - BALL_D) / 2) * clamp(co * 4, -32768, 32767) >> 15), 0,
-                COL_W - 7);
-    *sy = BALL_CY - 3 + ((BALL_O * og_sin(a)) >> 15);
-}
 
 /* one card = one knob (V10.8.93, JIANT BIO: a ball; was [icon] LABEL / value unit / gauge in a card's line): a disc filled
  * with the value's heat (knob_col; another palette the knob's colour), the value centred on it in black or the text's
@@ -704,7 +694,10 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     key[n + 11] = (char)('A' + (x & 31));
     key[n + 12] = (char)(curve == DJF_NOCURVE ? '#' : 0x80 | ((curve + 64) & 127));   /* (0.9.1) the DJ FILTER's curve */
     key[n + 13] = 0;
-    if (str_len(val) > 3u || text_w(vf, val) > BALL_D - 6)   /* M for three characters, else S */
+    if (face_has(&AF_V, val) && text_w(&AF_V, val) <= COL_W - 6)   /* (V10.9.05, the owner: "y los números también") a number in V
+                                                         * (Inter Tight, 18 px capitals) where it fits the tile, */
+        vf = &AF_V;                                     /* else M, else S */
+    else if (text_w(vf, val) > COL_W - 6)              /* (a word in M where it fits: SNARE, TRIG) */
         vf = &AF_S;
     sig = (uint8_t)str_hash(str_hash(song.sel + TSEL->eng_req * 4u + ux.gen * 64u + lz_on() * 16u, label), unit);
     snap = ui.force || sig != ui.roll[c].sig;           /* what the value is of: label, unit, track, engine, palette */
@@ -739,66 +732,57 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     }
     if (label[0] || val[0]) {
         int32_t tw = text_w(vf, val);
-        bw = (tw + 12 > BALL_D ? tw + 12 : BALL_D) | 1; /* a ball, or a pill where the value is wider */
-        if (bw > COL_W - 2)
-            bw = COL_W - 2;
-        x = HALF_UP(COL_W - bw);
-        cv_halo = 1;                                    /* (the discs' edges blended onto what is there: ring, ball, dot) */
-        if (hot || mot || arm) {                        /* the knob turning (ACCENT), driven or armed (THEME): a thin ring */
-            uint16_t rc = hot ? T_ACCENT : T_THEME;
-            cv_rrect(x - 3, BALL_CY - BALL_R - 3, bw + 6, BALL_D + 6, BALL_R + 3, rc, T_BG);
-            cv_rrect(x - 2, BALL_CY - BALL_R - 2, bw + 4, BALL_D + 4, BALL_R + 2, T_BG, T_BG);
-        }
-        if (kid >= 0) {                                 /* "[OCT+]": an action, a ring and the keycap in it (accent: it
-                                                         * would act; DIM: it would not) */
-            uint16_t kc = vc == T_ACCENT || vc == T_DIM ? vc : T_KEY;
-            cv_rrect(x, BALL_CY - BALL_R, bw, BALL_D, BALL_R, kc, T_BG);
-            cv_rrect(x + 1, BALL_CY - BALL_R + 1, bw - 2, BALL_D - 2, BALL_R - 1, T_BG, T_BG);
-            GFX_HOOK_ALIGN(0, BALL_CY - KC_H / 2, COL_W, BALL_CY - KC_H / 2 + KC_H, AL_H, "ball keycap centred");
-            cv_halo = 0;
-            cv_keycap(HALF_UP(COL_W - kc_w((uint32_t)kid)), BALL_CY - KC_H / 2, (uint32_t)kid, kc, T_INK, T_BG);
+        uint16_t rc = kid >= 0 ? (vc == T_ACCENT || vc == T_DIM ? vc : T_KEY) : hot ? T_ACCENT : T_THEME;
+        int32_t d = kid >= 0 ? 1 : (hot || mot || arm) ? 2 : 0;   /* "[OCT+]": an action, the tile a well ringed 1 px, the
+                                                         * keycap in it (accent: it would act; DIM: it would not); the knob
+                                                         * turning (ACCENT), driven or armed (THEME): a ring, 2 px */
+        if (kid >= 0)
+            bc = T_RAISE;
+        cv_rrect(0, 0, COL_W, ch, TILE_R, d ? rc : bc, T_BG);
+        if (d)
+            cv_rrect(d, d, COL_W - 2 * d, ch - 2 * d, TILE_R - d, bc, rc);
+        if (kid >= 0) {
+            GFX_HOOK_ALIGN(0, TILE_VCY - KC_H / 2, COL_W, TILE_VCY - KC_H / 2 + KC_H, AL_H, "tile keycap centred");
+            cv_keycap(HALF_UP(COL_W - kc_w((uint32_t)kid)), TILE_VCY - KC_H / 2, (uint32_t)kid, rc, T_INK, T_RAISE);
         } else {
-            cv_rrect(x, BALL_CY - BALL_R, bw, BALL_D, BALL_R, bc, T_BG);
-            if ((hot || mot) && bw == BALL_D)           /* organic: turning or driven, its outline swells in five lobes, 1 or
-                                                         * 2 px, turned by the value (drawn with it: no frames of its own) */
-                for (i = 0; i < 5; i++) {
-                    uint32_t a = (uint32_t)clamp(ratio, 0, 1000) * 66u + (uint32_t)i * 13107u;
-                    int32_t d = (BALL_R - 4 + (i & 1)) * 16;
-                    og_node(HALF_UP(COL_W) * 16 + ((d * og_cos(a)) >> 15), BALL_CY * 16 + ((d * og_sin(a)) >> 15), 5, bc);
-                }
-            if (ratio >= 0) {
-                int32_t sx, sy;
-                ball_sat(ratio, bw, &sx, &sy);
-                cv_rrect(sx, sy, 7, 7, 3, vc == T_DIM ? T_DIM : T_TEXT, T_BG);
+            if (ratio >= 0 && curve == DJF_NOCURVE) {   /* the value's place: a thin bar, a dot on it (EAR's way) */
+                int32_t dx = 8 + clamp(ratio, 0, 1000) * (COL_W - 16) / 1000;
+                cv_rect(8, TILE_BY, COL_W - 16, 2, ux_mix(bc, ink, 30));
+                cv_halo = 1;
+                og_node(dx * 16 + 8, TILE_BY * 16 + 16, 3, ink);
+                cv_halo = 0;
             }
-            cv_halo = 0;
             if (val[0]) {
+                int32_t vy = TILE_VCY - (vf == &AF_V ? AF_V_CAP_Y + AF_V_CAP_H / 2 : vf == &AF_M ? AF_M_CAP_Y + AF_M_CAP_H / 2 :
+                                         AF_S_CAP_Y + AF_S_CAP_H / 2);   /* the capitals centred on the value's row */
                 i = HALF_UP(COL_W - tw);
-                if (vf == &AF_M) {                      /* (M: its capitals rows ry + 3 .. 13, inside the strip that rolls) */
+                if (vf != &AF_S) {                      /* (V, M: inside the strip that rolls) */
                     if (!ui.roll[c].from[0])
                         GFX_HOOK_ALIGN(0, ry, COL_W, ry + ROLL_H, AL_V, "card value in its roll window");
                     cv_bg = bc;
-                    i = roll_text(c, i, ry - 1, val, ink, vf);
-                } else if (free || tw > bw - 6)         /* (a name: ellipsised where it must be) */
-                    i = cv_free_text(x + 3, ry + 2, vf, val, ink, bc, bw - 6);
+                    i = roll_text(c, i, vy, val, ink, vf);
+                } else if (free || tw > COL_W - 6)      /* (a name: ellipsised where it must be) */
+                    i = cv_free_text(3, vy, vf, val, ink, bc, COL_W - 6);
                 else
-                    i = cv_text_on(i, ry + 2, vf, val, ink, bc);
+                    i = cv_text_on(i, vy, vf, val, ink, bc);
             }
-            if (!strip && curve != DJF_NOCURVE)         /* (0.9.1) the DJ FILTER: its response, under the value */
-                djf_curve(HALF_UP(COL_W) - 12, BALL_CY + 8, 25, 5, curve, ink, ux_mix(bc, ink, 35));
+            if (!strip && curve != DJF_NOCURVE)         /* (0.9.1) the DJ FILTER: its response, at the foot */
+                djf_curve(HALF_UP(COL_W) - 12, TILE_BY - 4, 25, 5, curve, ink, ux_mix(bc, ink, 35));
         }
-        if (!strip && lb[0]) {                          /* the label under it, centred: (V10.9.03, the owner: "los nombres de
+        if (!strip && lb[0]) {                          /* the name on top, centred: (V10.9.03, the owner: "los nombres de
                                                          * los parámetros pueden ser más grandes") in M where it fits */
-            const char *ml = text_w(&AF_M, lb) <= COL_W - 1 ? lb : text_w(&AF_M, label) <= COL_W - 1 ? label : 0;
-            if (ml) {                                   /* (M: the unit too where it fits, else the name alone) */
-                GFX_HOOK_ALIGN(0, 0, COL_W, 0, AL_H, "ball label centred");
-                cv_text_in(0, CARD_H + 2 - AF_M.h, COL_W, &AF_M, ml, lc, T_BG);
-            } else if (text_w(&AF_X, lb) > COL_W - 4)
-                cv_text_fit(2, BALL_LY - AF_X_CAP_Y, &AF_X, lb, lc, T_BG, COL_W - 4);
-            else {
-                GFX_HOOK_ALIGN(0, 0, COL_W, 0, AL_H, "ball label centred");
-                cv_text_in(0, BALL_LY - AF_X_CAP_Y, COL_W, &AF_X, lb, lc, T_BG);
-            }
+            const char *ml = text_w(&AF_M, lb) <= COL_W - 6 ? lb : text_w(&AF_M, label) <= COL_W - 6 ? label : 0;
+            const char *xl = text_w(&AF_X, lb) <= COL_W - 6 ? lb : label;
+            uint16_t nc = kid >= 0 || bc == T_LINE ? (arm || mot ? T_THEME : T_TEXT) : ink;   /* (on a fill: its ink; the ring says MOTION) */
+            const aafont_t *nf = ml ? &AF_M : &AF_X;    /* (M: the unit too where it fits, else the name alone; else X) */
+            int32_t ny = ml ? 5 - AF_M_CAP_Y : 6 - AF_X_CAP_Y;
+            if (!ml)
+                ml = xl;
+            GFX_HOOK_ALIGN(0, 0, COL_W, 0, AL_H | AL_PASS, "tile name centred");
+            if (text_w(nf, ml) > COL_W - 4)
+                cv_text_fit(2, ny, nf, ml, nc, bc, COL_W - 4);
+            else
+                cv_text_in(0, ny, COL_W, nf, ml, nc, bc);
         }
     }
     cv_oy = 0;
@@ -2355,6 +2339,7 @@ static void ui_draw_body(uint32_t counting);
 static __attribute__((noinline)) void chord_say(void)
 {
     uint32_t k, pc = 0, lo = 128, n = 0, r, i, m, best = 99, bi = 0, br = 0;
+    const char *cs;
     char b[24];
     if (!kb_prev || song.grid)
         return;
@@ -2382,9 +2367,10 @@ static __attribute__((noinline)) void chord_say(void)
     if (best == 99u)
         return;
     str_cpy(b, CHORD_NN[br], sizeof b);
-    if (CHORD_S[bi][0] >= 'A')                         /* (C MIN7, C MAJ7, C SUS4: a word apart; C7, C6/9 not) */
+    cs = str_nth(CHORD_S, bi);
+    if (cs[0] >= 'A')                         /* (C MIN7, C MAJ7, C SUS4: a word apart; C7, C6/9 not) */
         str_cat(b, " ", 2u);
-    str_cat(b, CHORD_S[bi], 10u);
+    str_cat(b, cs, 10u);
     if (br != lo % 12u)
         str_cat(b, "/", 2u), str_cat(b, CHORD_NN[lo % 12u], 3u);
     if (ui.msg_t < 8u || !str_eq(ui.msg, b))            /* shown while held; a change said at once */
