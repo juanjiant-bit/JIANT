@@ -531,11 +531,15 @@ static uint32_t pl_mid_kind;
 enum { PM_NONE, PM_HOME, PM_SAMPLE, PM_GRAIN, PM_ENV, PM_LFO, PM_FX, PM_STEP, PM_MIX, PM_ROWS, PM_TEMPO, PM_LIB, PM_PARTS,
        PM_USER, PM_PRESETS, PM_SCALE, PM_HARM, PM_SCENE, PM_RING, PM_NOTE, PM_MSEQ, PM_GEN, PM_KIT, PM_REC,
        PM_ECHO, PM_SPACE, PM_DIST, PM_CHOR, PM_MST, PM_EQ, PM_TAPE, PM_SCULPT, PM_MORPH, PM_DSND, PM_TRIM, PM_PUNCH, PM_MO, PM_RS,
-       PM_SLCR, PM_ARP };
+       PM_SLCR, PM_ARP, PM_ENG };
 static uint32_t pl_kind(void)
 {
     const page_t *pg = cur_page();
     if (pl_home_tracks()) return PM_HOME;
+    if (ui.home && ui.hlv && !ui.menu && !pl_layer) {  /* (beta60) HOME TRACK: the track's sound, its engine's figure */
+        const engine_t *e = trk_engp(TSEL);
+        return e == &ENG_SAMPLE ? PM_SAMPLE : e == &ENG_GRAIN ? PM_GRAIN : e == &ENG_DRUM ? PM_KIT : PM_ENG;
+    }
     if (pg->fam == FAM_EDIT && str_eq(pg->title, "EDIT 1")) {
         const engine_t *e = trk_engp(TSEL);
         if (e == &ENG_SAMPLE) return PM_SAMPLE;
@@ -1248,11 +1252,27 @@ static void pm_fx(void)
  * track): the kit as a grid, a row a sound (its name at the left, the lane KNOB 2 picked lighter), the sixteen steps
  * across; each hit a ball in its sound's ink, an accent bigger and ringed, a chance lighter; the step playing a light
  * band, the cursor's marked at the top and the bottom; past LEN dark */
+/* (beta60, the owner: "el modo seleccion del secuenciador no muestra la seleccion") the steps selected (SEQ EDIT's START
+ * END, or step keys held): a sky band behind them, a sky bar over and under them; 0 none, else 1 << 16 | first | last << 8 */
+static int seq_sel(const track_t *t, uint32_t *lo, uint32_t *n, uint32_t len);
+static uint32_t pl_sel(const track_t *t, uint32_t len)
+{
+    uint32_t a, n;
+    return seq_sel(t, &a, &n, len) ? 1u << 16 | a | (a + n - 1u) << 8 : 0u;
+}
+static void pl_sel_col(uint32_t sv, uint32_t st, int32_t x, int32_t w, int32_t y, int32_t h)
+{
+    if (!sv || st < (sv & 255u) || st > (sv >> 8 & 255u)) return;
+    pl_sq(x, y, w, h, ux_mix(RM_BLACK, RM_SKY, 30));
+    pl_sq(x, PL_YT, w, 4, RM_SKY);
+    pl_sq(x, PL_YB - 4, w, 4, RM_SKY);
+}
 static void pm_step(void)
 {
     const track_t *t = TSEL;
     uint32_t i, l, base = (uint32_t)ui.bank * 16u, len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), pl = song.playing ? seq_src(t, t->seq_idx) : 0xFFFFu;
     int32_t rh = (PL_YB - PL_YT - 8) / NLANE, gy = PL_YT + 4 + (PL_YB - PL_YT - 8 - rh * NLANE) / 2, gx = 46, cw = 12;
+    uint32_t sv = pl_sel(t, len);
     pl_ground(RM_BLACK);
     for (l = 0; l < NLANE; l++) {                       /* the rows, the names */
         int32_t y = gy + (int32_t)l * rh;
@@ -1262,6 +1282,7 @@ static void pm_step(void)
     }
     for (i = 0; i < 16u; i++) {                         /* the columns: playing, past LEN, the cursor, the beats */
         int32_t x = gx + (int32_t)i * cw;
+        pl_sel_col(sv, base + i, x, cw, gy, rh * NLANE - 1);
         if (base + i == pl) pl_sq(x, gy, cw, rh * NLANE - 1, ux_mix(RM_BLACK, RM_CREAM, 34));
         if (base + i >= len) pl_sq(x, gy, cw, rh * NLANE - 1, RM_BLACK);
         if (!(i & 3u)) pl_sq(x, gy, 1, rh * NLANE - 1, RM_BLACK);
@@ -1354,66 +1375,77 @@ static void pm_tempo(void)
 }
 /* SAVE PROJECTS: the eight projects as balls over the knobs' columns, full where they hold music (their parts A-D the
  * four dots under them), the one open ringed, the one picked with dashes */
-static void pm_lib(void)
+C2_FN static void pm_lib(void)   /* (beta60, the owner: "estas paginas estan muy simples y aburridas") */
 {
-    uint32_t i, j;
-    for (i = 0; i < NSONG; i++) {
-        int32_t x = 30 + 60 * (int32_t)(i % 4u), y = 24 + 64 * (int32_t)(i / 4u);
-        int cur = i == song_cur && !song_draft, pick = i == song_save_target;
+    uint32_t i, j, pk = song_save_target % NSONG;
+    char nm[16];
+    for (i = 0; i < NSONG; i++) {                       /* each project a ball, its parts as balls round it */
+        int cur = i == song_cur && !song_draft, pick = i == pk;
         uint32_t m = cur ? (uint32_t)(graph_project_used(0) | graph_project_used(1) << 1 | graph_project_used(2) << 2 | graph_project_used(3) << 3) :
                            lib.mask[i] & 15u;
-        uint16_t c = m ? (TRK_COL[i % 6u] == T_BG ? RM_COBALT : TRK_COL[i % 6u]) : T_BG;   /* ((beta18) ink, not a tint) */
+        int32_t s16 = og_sin((anim_at * (pick ? 9u : 3u) + i * 9000u) & 0xFFFFu), x = 30 + 60 * (int32_t)(i % 4u),
+                y = 14 + 56 * (int32_t)(i / 4u) - (pick ? (s16 < 0 ? -s16 : s16) * 10 / 32768 : m ? s16 * 2 / 32768 : 0);
+        uint16_t c = cur ? T_TEXT : m ? (TRK_COL[i % 6u] == T_BG ? RM_COBALT : TRK_COL[i % 6u]) : pl_faint(18);
         char d[3];
         fmt_int(d, (int32_t)i + 1);
-        if (cur) pl_disc(PL_Q(x) + 8, PL_Q(y), PL_Q(19), T_TEXT, 256, 0);   /* (the one open: black, its number paper) */
-        else pl_disc(PL_Q(x) + 8, PL_Q(y), PL_Q(19), c, 256, 0);
-        pl_ring(PL_Q(x) + 8, PL_Q(y), PL_Q(18), m || cur ? 40 : 24, T_TEXT, 256);
-        if (pick) pl_dashes(PL_Q(x) + 8, PL_Q(y), PL_Q(25));
-        pl_text_c(x, y, &AF_M, 1, d, cur ? T_BG : m ? pl_ink(c) : T_TEXT, cur ? T_TEXT : c);
-        for (j = 0; j < 4u; j++)
-            if ((m >> j) & 1u) pl_disc(PL_Q(x - 12 + 8 * (int32_t)j) + 8, PL_Q(y + 33), PL_Q(3), T_TEXT, 256, 0);
-            else pl_ring(PL_Q(x - 12 + 8 * (int32_t)j) + 8, PL_Q(y + 33), PL_Q(2), 16, T_TEXT, 256);
+        if (m || cur)
+            for (j = 0; j < 4u; j++) {                  /* the parts: full the ones kept, orbiting */
+                uint32_t an = anim_at * (pick ? 40u : 12u) + j * 16384u + i * 5000u;
+                int32_t px = x + 25 * og_cos(an & 0xFFFFu) / 32768, py = y + 19 * og_sin(an & 0xFFFFu) / 32768;
+                pl_disc(PL_Q(px) + 8, PL_Q(py), PL_Q((m >> j) & 1u ? 5 : 3), (m >> j) & 1u ? PL_NI[j] : pl_faint(30), 256, 0);
+            }
+        pl_disc(PL_Q(x) + 8, PL_Q(y), PL_Q(m || cur ? 17 : 11), c, 256, 0);
+        if (pick) pl_dashes(PL_Q(x) + 8, PL_Q(y), PL_Q(m || cur ? 31 : 17));
+        pl_text_c(x, y, &AF_M, 1, d, cur ? T_BG : m ? pl_ink(c) : pl_faint(55), c);
+    }
+    if (pk == song_cur && !song_draft) project_cur_name(nm);   /* the one picked: its name, large */
+    else str_cpy(nm, lib.name[pk], sizeof nm);
+    if (!nm[0]) str_cpy(nm, pk == song_cur || lib.mask[pk] ? pl_tr("SIN NOMBRE", "NO NAME") : pl_tr("VACIO", "EMPTY"), sizeof nm);
+    {
+        char w[24];
+        uint32_t a = 0, b = 0;
+        for (; nm[a] && b < 22u; a++) { w[b++] = nm[a]; if (nm[a] == ' ') w[b++] = ' '; }   /* (AF_L's space is thin) */
+        w[b] = 0;
+        pl_text_f(120, 132, pl_face(w, 220), w, T_TEXT, pl_px(120, 132));
     }
 }
 /* SAVE PART SLOTS: the project's four parts as big balls (the one picked dashed, the one playing bouncing), its arrange
  * under them as pills, a part's colour each, as long as its bars */
-static void pm_parts(void)
+C2_FN static void pm_parts(void)   /* (beta60) the parts as balls, the arrange a train of balls, the row playing hopped on */
 {
     uint32_t i, sel = ((uint32_t)song.g[G_SLOT] - 1u) & 3u, n = chain_config.count;
-    int32_t x = 4;
+    int32_t x = 8, y = 92, hop = og_sin((anim_at * 8u) & 0xFFFFu);
+    hop = (hop < 0 ? -hop : hop) * 12 / 32768;
     for (i = 0; i < 4u; i++) {
-        int32_t cx = 30 + 60 * (int32_t)i, cy = 28 - (live.cur == (int8_t)i && song.playing && (ui.frame & 8u) ? 3 : 0);
-        int used = graph_project_used(i);
-        uint16_t c = used ? (TRK_COL[i] == T_BG ? RM_COBALT : TRK_COL[i]) : T_BG;   /* ((beta18) ink, a black edge) */
-        char l[2] = {(char)('A' + i), 0}, b[16];
-        pl_disc(PL_Q(cx) + 8, PL_Q(cy), PL_Q(22), c, 256, 0);
-        pl_ring(PL_Q(cx) + 8, PL_Q(cy), PL_Q(21), used ? 40 : 24, T_TEXT, 256);
-        if (i == sel) pl_dashes(PL_Q(cx) + 8, PL_Q(cy), PL_Q(28));
-        cv_text_on(cx + ink_in(&AF_V, l, 0), cy - AF_V_CAP_H / 2 - AF_V_CAP_Y, &AF_V, l, used ? pl_ink(c) : T_TEXT, c);
-        if (used) {
-            const char *nm = graph_project_name(i);
-            if (!nm[0]) { fmt_int(b, (int32_t)song_bars(i)); str_cat(b, " BARS", sizeof b); nm = b; }
-            text_fit(b, sizeof b, nm, &AF_S, 58);
-        } else
-            str_cpy(b, "EMPTY", sizeof b);
-        pl_text_c(cx, 64, &AF_S, 0, b, used ? T_TEXT : pl_faint(45), T_BG);
+        int used = graph_project_used(i), on = live.cur == (int8_t)i && song.playing;
+        int32_t cx = 30 + 60 * (int32_t)i, cy = 22 - (on ? hop : 0);
+        uint16_t c = used ? (TRK_COL[i] == T_BG ? RM_COBALT : TRK_COL[i]) : pl_faint(18);
+        char l[2] = {(char)('A' + i), 0};
+        pl_disc(PL_Q(cx) + 8, PL_Q(cy), PL_Q(used ? 22 : 15), c, 256, 0);
+        if (i == sel) pl_dashes(PL_Q(cx) + 8, PL_Q(cy), PL_Q(used ? 29 : 21));
+        cv_text_on(cx + ink_in(&AF_V, l, 0), cy - AF_V_CAP_H / 2 - AF_V_CAP_Y, &AF_V, l, used ? pl_ink(c) : pl_faint(55), c);
     }
-    for (i = 0; i < n && i < CHAIN_ROWS; i++) {         /* the arrange: its rows */
+    pl_sq(0, y - 1, 240, 3, pl_faint(30));             /* the arrange: a ball a row, as big as its bars */
+    if (!n) {
+        for (i = 0; i < 12u; i++) pl_disc(PL_Q(14 + 19 * (int32_t)i), PL_Q(y), PL_Q(4), pl_faint(35), 256, 0);
+        pl_text_c(120, 126, &AF_S, 0, pl_tr("ROW: AGREGA FILAS", "ROW: ADD ROWS"), pl_faint(60), pl_px(120, 126));
+        return;
+    }
+    for (i = 0; i < n && i < CHAIN_ROWS; i++) {
         const chain_row_t *r = &chain_config.row[i];
-        int32_t w = 14 + (int32_t)r->bars * 3, y = 84 + (x + w > 236 ? 22 : 0);
-        char b[4] = {(char)('A' + (r->slot & 3u)), 0};
-        if (x + w > 236) { if (y > 84) break; x = 4; }
-        if (w > 44) w = 44;
-        {
-            int16_t q[8];
-            q[0] = (int16_t)PL_Q(x + 5); q[1] = (int16_t)PL_Q(y); q[2] = (int16_t)PL_Q(x + w + 5); q[3] = (int16_t)PL_Q(y);
-            q[4] = (int16_t)PL_Q(x + w - 5); q[5] = (int16_t)PL_Q(y + 18); q[6] = (int16_t)PL_Q(x - 5); q[7] = (int16_t)PL_Q(y + 18);
-            pl_poly(q, 4, graph_project_used(r->slot) ? (TRK_COL[r->slot & 3u] == T_BG ? RM_COBALT : TRK_COL[r->slot & 3u]) : pl_faint(14), 256);
+        int32_t rr = 6 + (int32_t)r->bars * 2;
+        char b[2] = {(char)('A' + (r->slot & 3u)), 0};
+        uint16_t c = graph_project_used(r->slot & 3u) ? (TRK_COL[r->slot & 3u] == T_BG ? RM_COBALT : TRK_COL[r->slot & 3u]) : pl_faint(30);
+        if (rr > 16) rr = 16;
+        if (x + 2 * rr > 236) { if (y > 92) break; x = 8; y = 132; pl_sq(0, y - 1, 240, 3, pl_faint(30)); }
+        pl_disc(PL_Q(x + rr), PL_Q(y), PL_Q(rr), c, 256, 0);
+        if (rr >= 9) pl_text_c(x + rr, y, &AF_S, 0, b, pl_ink(c), c);
+        if (chain.running && chain.row == i) {
+            pl_ring(PL_Q(x + rr), PL_Q(y), PL_Q(rr + 3), 24, RM_CREAM, 256);
+            pl_disc(PL_Q(x + rr), PL_Q(y - rr - 8 - hop), PL_Q(6), RM_CREAM, 256, 0);
         }
-        pl_text_c(x + w / 2, y + 9, &AF_S, 0, b, RM_BLACK, pl_px(x + w / 2, y + 9));
-        x += w - 3;                                     /* (the next leans on it: overprinted) */
+        x += 2 * rr + 4;
     }
-    if (!n) pl_text_c(120, 96, &AF_S, 0, "NO ROWS", pl_faint(50), T_BG);
 }
 /* SAVE PRESETS (the user's): the slot picked, its name large; the 32 slots as dots, full where one is kept */
 static void pm_user(void)
@@ -1538,8 +1570,10 @@ static void pm_gen(void)
     for (r = 0; r < NTRK; r++) {
         const track_t *t = &trk[r];
         uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), pl = song.playing ? seq_src(t, t->seq_idx) % 16u : 99u;
-        int32_t y = PL_YT + (int32_t)r * rh + 1, dx = sh ? (int32_t)(og_sin(fm1_ms * 900u + r * 9000u) * (int32_t)sh / 32768 / 60) : 0;
+        int me = r == song.sel % NTRK;                  /* (beta60: the track thrown; the others faint) */
+        int32_t y = PL_YT + (int32_t)r * rh + 1, dx = sh && me ? (int32_t)(og_sin(fm1_ms * 900u + r * 9000u) * (int32_t)sh / 32768 / 60) : 0;
         uint16_t c = TRK_COL[r] == RM_BLACK ? RM_CREAM : TRK_COL[r];
+        if (!me) c = ux_mix(RM_BLACK, c, 40);
         for (i = 0; i < 16u; i++) {
             const step_t *s = &t->step[i % len];
             int on = r < trk_live && s->time == ST_NOTE && (s->n || s->hit);
@@ -1605,6 +1639,7 @@ static void pm_note(void)
     const track_t *t = TSEL;
     uint32_t i, j, base = (uint32_t)ui.bank * 16u, len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), pl = song.playing ? seq_src(t, t->seq_idx) : 0xFFFFu;
     int32_t lo = 127, hi = 0, rows, rh, gy, sw = 15, n, gate = clamp(t->p[P_SGATE], 1, 127);
+    uint32_t sv = pl_sel(t, len);
     char nm[8];
     for (i = 0; i < 16u; i++) {
         const step_t *s = &t->step[(base + i) % NSTEP];
@@ -1626,6 +1661,7 @@ static void pm_note(void)
         pl_sq(0, gy + (hi - n) * rh, 240, rh, ux_mix(RM_BLACK, RM_CREAM, (0x54Au >> (n % 12)) & 1u ? 6 : n % 12 ? 13 : 19));
     for (i = 0; i < 16u; i++) {
         int32_t x = (int32_t)i * sw;
+        pl_sel_col(sv, base + i, x, sw, gy, rows * rh);
         if (base + i == pl) pl_sq(x, gy, sw, rows * rh, ux_mix(RM_BLACK, RM_CREAM, 34));
         if (base + i >= len) pl_sq(x, gy, sw, rows * rh, RM_BLACK);
         if (base + i == ui.cursor) { pl_sq(x + 1, PL_YT, sw - 2, 3, RM_CREAM); pl_sq(x + 1, PL_YB - 3, sw - 2, 3, RM_CREAM); }
@@ -2414,7 +2450,7 @@ static void pm_sculpt(void)
 /* (beta59, the owner: "le hace falta una animacion a arp") ARP: the held notes as a stair of balls, low to high across
  * OCT octaves, each column as tall as its pitch and in its note's colour; a cream ball hops to the column sounding (a
  * CHORD's others lit too). Nothing held: C E G over two octaves, the ball walking up and down them. The MODE on a pill */
-static void pm_arp(void)
+C2_FN static void pm_arp(void)
 {
     static uint32_t hop_t0, hop_to;
     static int32_t hop_x0, hop_y0, hop_x, hop_y;
@@ -2471,7 +2507,7 @@ static uint32_t pm_sig(uint32_t kind)
             h = h * 31u + trk_level(k) * 3u + (uint32_t)trk[k].p[P_MUTE] + (song.playing ? seq_src(&trk[k], trk[k].seq_idx) * 101u : 0u);
         break;
     case PM_GRAIN: h += (uint32_t)t->p[P_E4] * 7u + (uint32_t)t->p[P_E2] * 131u + (uint32_t)t->p[P_E3] * 1031u + anim_tk / 3u * 2654435761u; break;
-    case PM_SAMPLE: case PM_KIT: case PM_ARP: h += anim_tk / 3u * 2654435761u; break;   /* (beta37: always moving) */
+    case PM_SAMPLE: case PM_KIT: case PM_ARP: case PM_ENG: h += anim_tk / 3u * 2654435761u; break;   /* (beta37: always moving) */
     case PM_DSND:
         h += anim_tk / 3u * 2654435761u;
         for (k = 0; k < DV_NLANE * DL_N; k++) h = h * 31u + (uint32_t)ds_le[song.sel % NTRK][k / DL_N][k % DL_N];
@@ -2494,7 +2530,7 @@ static uint32_t pm_sig(uint32_t kind)
     case PM_SCALE: h += (uint32_t)last_note * 7u + scale_mask(t) * 131u + (uint32_t)t->p[P_ROOT]; break;
     case PM_HARM: h += (hm_now() + 1u) * 40503u * song.playing + (uint32_t)song.g[G_HPROG] * 977u + hm_n * 131u; break;
     case PM_SCENE: h += scn_on * 7u + sc_trk * 131u; for (k = 0; k < NTRK; k++) h = h * 7u + scn_role[k]; break;
-    case PM_GEN: h += (uint32_t)gn_v[3] * 7u + trk_live * 131u + (gn_t0 && fm1_ms - gn_t0 < 400u ? ui.frame : 0u); break;
+    case PM_GEN: h += (uint32_t)gn_v[3] * 7u + trk_live * 131u + song.sel * 977u + (gn_t0 && fm1_ms - gn_t0 < 400u ? ui.frame : 0u); break;
     case PM_RING: h += steps_sig(t) + (song.playing ? seq_src(t, t->seq_idx) * 13u + ui.frame / 2u : 0u); break;
     case PM_MSEQ: h += ms_ui_step * 7u; for (k = 0; k < 16u; k++) h = h * 33u + (uint32_t)t->p[P_MS0 + k]; break;
     case PM_SLCR:                                       /* (beta46) */
@@ -2504,7 +2540,7 @@ static uint32_t pm_sig(uint32_t kind)
         break;
     case PM_NOTE:
     case PM_STEP:
-        h += ui.cursor * 7919u + ui.lane * 104723u + ui.bank * 31u + (song.playing ? seq_src(t, t->seq_idx) * 13u : 0u) + (uint32_t)t->p[P_SLEN] + (uint32_t)t->p[P_SGATE] * 3u;
+        h += ui.cursor * 7919u + ui.lane * 104723u + ui.bank * 31u + (song.playing ? seq_src(t, t->seq_idx) * 13u : 0u) + (uint32_t)t->p[P_SLEN] + (uint32_t)t->p[P_SGATE] * 3u + pl_sel(t, (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP)) * 2654435761u;
         for (k = 0; k < 16u; k++) {
             const step_t *s = &t->step[(ui.bank * 16u + k) % NSTEP];
             h = h * 33u + s->note[0] * 11u + s->time * 5u + s->n + s->hit * 7u + s->flags + s->acc + s->probability * 3u;
@@ -2512,12 +2548,12 @@ static uint32_t pm_sig(uint32_t kind)
         break;
     case PM_TEMPO: h += song.playing ? fm1_ms / 40u : 0u; break;
     case PM_LIB:
-        h += song_save_target * 7u + song_cur * 131u + (uint32_t)song_draft * 3u;
+        h += song_save_target * 7u + song_cur * 131u + (uint32_t)song_draft * 3u + anim_tk / 3u * 2654435761u;
         for (k = 0; k < NSONG; k++) h = h * 33u + lib.mask[k];
         for (k = 0; k < 4u; k++) h = h * 3u + (uint32_t)graph_project_used(k);
         break;
     case PM_PARTS:
-        h += (uint32_t)song.g[G_SLOT] * 7u + chain_config.count * 131u + graph_pname_sig + (song.playing ? (ui.frame & 8u) : 0u) + (uint32_t)(live.cur + 1) * 977u;
+        h += (uint32_t)song.g[G_SLOT] * 7u + chain_config.count * 131u + graph_pname_sig + (song.playing ? anim_tk / 3u * 2654435761u + chain.row * 7u : 0u) + (uint32_t)(live.cur + 1) * 977u;
         for (k = 0; k < 4u; k++) h = h * 3u + (uint32_t)graph_project_used(k);
         for (k = 0; k < chain_config.count && k < CHAIN_ROWS; k++) h = h * 33u + chain_config.row[k].slot + chain_config.row[k].bars * 5u;
         break;
@@ -2658,6 +2694,7 @@ static int play_mid(void)
     case PM_RS: pm_rs(); break;
     case PM_SLCR: pm_slcr(); break;
     case PM_ARP: pm_arp(); break;
+    case PM_ENG: pm_engine(); break;
     case PM_ECHO: pm_echo(); break;
     case PM_SPACE: pm_space(); break;
     case PM_DIST: pm_dist(); break;
