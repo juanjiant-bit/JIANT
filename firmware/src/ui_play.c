@@ -1658,36 +1658,41 @@ static void pm_mseq(void)
         pl_disc(PL_Q(8 + 14 * (int32_t)i + 7), PL_Q(114), PL_Q(i == ms_ui_step ? 5 : 2), i == ms_ui_step ? RM_BLACK : pl_faint(45), 256, 0);
 }
 
-/* (beta51, the owner's mock "ocho dientes de leon de constelacion") DRUM-S EDIT 1 (KIT): the eight sounds as dandelions
- * at night, each on a stem of joined dots in two inks, its seeds closed on top; a hit opens its seeds all round, closing
- * again as it dies away; the sound hit last named */
+/* (beta40) DRUM-S EDIT 1 (KIT): the eight sounds as big balls in a row, overlapping, each its ink; a hit turns the
+ * whole picture that sound's colour and throws its ball up, bouncing down; its name large (beta51: the dandelions tried
+ * and dropped, the owner: "prefiero las pelotitas que saltan, son hermosas, simples y dinamicas") */
 #define FK_X(k) (22 + (int32_t)(k) * 28)
 #define FK_FLOOR 100
 static uint16_t fk_col(uint32_t k) { return k < 6u ? fl_ink(k) : k == 6u ? RM_CREAM : RM_BLACK; }
 static void pm_kit(void)
 {
-    static const uint8_t H[8] = {52, 24, 92, 14, 66, 98, 40, 104};
-    uint32_t k, last = 8u, lt = 0, j;
-    pl_ground(RM_BLACK);
+    uint32_t k, last = 8u, lt = 0, o;
+    uint16_t bg, ink;
     for (k = 0; k < 8u; k++)
         if (pl_lh[k] && (last == 8u || (int32_t)(pl_lh[k] - lt) > 0)) { last = k; lt = pl_lh[k]; }
-    for (k = 0; k < 8u; k++) {
-        int32_t x = FK_X(k) + 4, yb = PL_YB - 10, yh = yb - 40 - H[k], xm = x + (k & 1u ? 5 : -5), ym = (yb + yh) / 2 + 8, o = 0;
-        uint16_t c = PL_NI[k], c2 = PL_NI[(k + 3u) % 8u];
-        if (pl_lh[k] && anim_at - pl_lh[k] < 900u) o = 900 - (int32_t)(anim_at - pl_lh[k]);
-        pl_seg(PL_Q(x), PL_Q(yb), PL_Q(xm), PL_Q(ym), 18, c2);
-        pl_seg(PL_Q(xm), PL_Q(ym), PL_Q(x), PL_Q(yh), 18, c);
-        pl_disc(PL_Q(x), PL_Q(yb), PL_Q(3), c2, 256, 0);
-        pl_disc(PL_Q(xm), PL_Q(ym), PL_Q(3), c, 256, 0);
-        for (j = 0; j < (o ? 8u : 4u); j++) {           /* the seeds: closed, a little crown; hit, a star */
-            uint32_t a = o ? j * 8192u : 40960u + j * 5461u;
-            int32_t r = o ? 6 + o * 18 / 900 : 6, sx = PL_Q(x) + og_cos(a & 0xFFFFu) * PL_Q(r) / 32768, sy = PL_Q(yh) + og_sin(a & 0xFFFFu) * PL_Q(r) / 32768;
-            if (o) pl_seg(PL_Q(x), PL_Q(yh), sx, sy, 10, RM_CREAM);
-            pl_disc(sx, sy, PL_Q(o ? 3 : 2) + 8, PL_NI[(k + j + 1u) % 8u], 256, 0);
-        }
-        pl_disc(PL_Q(x), PL_Q(yh), PL_Q(4), c, 256, 0);
+    {   /* (beta48: the ground follows the hits at most 3 times a second; FLASH OFF: it stays) */
+        uint32_t h = fl_mode() == 1u ? 8u : fl_hold(last), p = fl_mode() == 1u ? 8u : fl_hp;
+        bg = fl_hmix(h < 8u ? fk_col(h) : T_BG, p < 8u ? fk_col(p) : T_BG);
     }
-    cv_text_on(10, PL_CAPY(L, PL_YT + 14), &AF_L, last < 8u ? N_DL_LANE[last] : "KIT", RM_CREAM, RM_BLACK);
+    ink = pl_ink(bg);
+    pl_ground(bg);
+    for (o = 0; o < 8u; o++) {                          /* (the one hit last on top) */
+        int32_t sq = 0, hy = 0, r = PL_Q(20), rx, ry;
+        uint16_t c;
+        char d[2];
+        k = last < 8u ? (last + 1u + o) % 8u : o;
+        if (pl_lh[k] && anim_at - pl_lh[k] < 2200u)
+            hy = fl_hop(anim_at - pl_lh[k], 44, &sq);
+        rx = r + r * sq / 256;
+        ry = r - r * sq / 256;
+        c = fk_col(k);
+        if (c == bg) c = ink;
+        fl_blob(PL_Q(FK_X(k)), PL_Q(FK_FLOOR) - ry - hy, rx, ry, c);
+        d[0] = (char)('1' + k);
+        d[1] = 0;
+        pl_text_c(FK_X(k), (PL_Q(FK_FLOOR) - ry - hy) >> 4, &AF_S, 0, d, pl_ink(c), c);
+    }
+    cv_text_on(10, PL_CAPY(L, 12), &AF_L, last < 8u ? N_DL_LANE[last] : "KIT", ink, bg);
 }
 /* (beta36, beta41 flat) EDIT > SOUND, SOUND 2: the kit's eight sounds, two rows of four, big flat balls each its name
  * under it; the whole picture the colour of the one hit last; the one KNOB 1 picked ringed, each as large as its
