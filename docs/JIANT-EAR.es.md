@@ -1641,3 +1641,26 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - **OFF:** el fondo no cambia nunca; solo se mueven las formas. El stutter no pinta la pantalla.
   - Se guarda en los bits 3 y 4 de `ui_help_off`. Las configuraciones viejas tienen 0 ahí, así que arrancan en SOFT.
 - **Medido en el emulador**, contando los saltos de brillo del fondo, con la secuencia de fábrica sonando: EDIT pasó de 8 a 3 por segundo como máximo, y el stutter con el patrón GATE de 8 a 0.
+
+### 0.57 La pantalla nueva: B4, la franja es el medidor (beta49)
+- **El pedido:** «Dale B4, pero que lo de arriba ocupe toda la pantalla, sigo viendo vacíos». La pantalla es muy chica, así que no tiene que quedar espacio sin usar entre el dibujo y los parámetros. El mock con las opciones está en el lienzo «EAR UI: rediseños».
+- **Reparto:** 22 px de bloques arriba, 142 de dibujo (antes 120) y 76 de franjas (antes 72 de pelotas). Entre las zonas solo hay líneas negras de 1 px.
+- **Arriba (`play_top_`):** bloques planos de borde a borde.
+  - La pista, en su color y con su número.
+  - Un bloque por pestaña. La abierta va en crema, es 1,7 veces más ancha y lleva su página («DELAY 1/3»). Las otras se recortan sin puntos suspensivos (SEN, SPAC).
+  - El tempo: crema mientras suena, rojo mientras graba.
+  - Mientras girás una perilla, el centro del renglón toma el color de esa perilla y dice qué hace. Los mensajes se muestran igual.
+  - Sin pestañas (HOME, una capa), va el nombre con el sonido más claro al lado.
+- **Abajo (`play_bot`):** cuatro columnas de 60 px sobre las perillas.
+  - Cada una se llena con el color de la sala hasta el valor (`pl_card.r`). Arriba de eso va el mismo color oscurecido un 32 %. Un valor sin recorrido la llena entera.
+  - El nombre va arriba y el valor debajo, en la letra más grande que entre.
+  - La perilla que girás lleva el nombre en una etiqueta negra.
+  - Una acción (LOAD, SAVE) dice «OCT+».
+- **El dibujo:**
+  - Los dibujos hechos para 120 filas se dibujan corridos 11 px hacia abajo (`cv_oy = PL_MID_PAD`), así quedan centrados.
+  - Su fondo cubre los 142 px (`pl_ground`, `pl_ground_h`), así no quedan franjas vacías arriba ni abajo.
+  - El de STUT (`pm_slcr`) se rehízo de borde a borde:
+    - Los 16 pasos ocupan todo el alto, con las bandas de las repeticiones y las marcas de los modificadores al pie.
+    - El paso que suena va hueco, con un marco.
+    - El paso que editás lleva una barra arriba.
+- **Pendiente:** en EDIT ya no se ve el nombre del sonido arriba (está en HOME). La idea es mostrarlo un par de segundos al cambiar de sonido, en el mismo renglón.
