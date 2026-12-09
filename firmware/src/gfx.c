@@ -143,8 +143,11 @@ static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
     return (uint16_t)out;
 }
 
+static uint8_t ux_skin, sk_dirty;                      /* (beta63) the skin (sk_c below); a change: every cell sent again */
 static void palette_set(uint32_t i)
 {
+    ux_skin = (uint8_t)(i % NPALETTES);
+    sk_dirty = 1;
     const ui_pal_t *p = &UI_PALETTES[i % NPALETTES];
     memcpy(&ux.bg, p->c, sizeof p->c);           /* the stored twelve */
     ux.k = UI_KNOBS[i % NPALETTES];
@@ -201,6 +204,56 @@ static void scr_holes(const int16_t (*r)[4], uint32_t n)
         scr_hole[i][0] = r[i][0]; scr_hole[i][1] = r[i][1]; scr_hole[i][2] = r[i][2]; scr_hole[i][3] = r[i][3];
     }
 }
+/* (JIANT EAR beta63, the owner: "habria que hacer funcionar los skins") MENU > DISPLAY > COLOR: the skin, a colour
+ * transform on what goes to the panel (the playful UI's rooms draw their own inks: every page, the header and the cards
+ * turned at once): JIANT as drawn; SELVA the hues turned (red to green); CONTRAST inverted; BRASA embers; ABISAL the
+ * hues turned the other way (red to blue); HUESO bone, one warm grey; NEON saturated. A 3 x 3 mix on 8-bit RGB (/256)
+ * and an offset; a pixel at a time into a row (two rows: one goes out while the next is made) */
+static const int16_t SK_M[7][12] = {
+    {256, 0, 0, 0, 256, 0, 0, 0, 256, 0, 0, 0},
+    {0, 0, 256, 256, 0, 0, 0, 256, 0, 0, 0, 0},
+    {-256, 0, 0, 0, -256, 0, 0, 0, -256, 255, 255, 255},
+    {256, 77, 0, 0, 192, 0, 0, 0, 77, 0, 0, 0},
+    {0, 256, 0, 0, 0, 256, 256, 0, 0, 0, 0, 0},
+    {77, 151, 28, 72, 142, 26, 63, 124, 23, 0, 0, 0},
+    {399, -121, -22, -62, 340, -22, -62, -121, 439, 0, 0, 0}};
+static uint16_t sk_c(uint16_t c)                        /* c (RGB565, as drawn) in the skin */
+{
+    static uint16_t in = 0, out = 0, sk = 0;
+    const int16_t *m = SK_M[ux_skin % 7u];
+    int32_t r, g, b, o[3], k;
+    if (c == in && sk == ux_skin) return out;
+    r = (c >> 11) << 3; r |= r >> 5; g = ((c >> 5) & 63) << 2; g |= g >> 6; b = (c & 31) << 3; b |= b >> 5;
+    for (k = 0; k < 3; k++) {
+        o[k] = (m[k * 3] * r + m[k * 3 + 1] * g + m[k * 3 + 2] * b) / 256 + m[9 + k];
+        o[k] = o[k] < 0 ? 0 : o[k] > 255 ? 255 : o[k];
+    }
+    in = c; sk = ux_skin;
+    out = (uint16_t)((o[0] >> 3) << 11 | (o[1] >> 2) << 5 | o[2] >> 3);
+    return out;
+}
+static uint16_t sk_row[2][240];
+static uint8_t sk_k;
+static void sk_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint32_t stride)
+{
+    uint32_t r, i;
+    if (!ux_skin) {
+        if (w == stride) lcd_blit(x, y, w, h, px);
+        else for (r = 0; r < h; r++) lcd_blit(x, y + r, w, 1u, px + r * stride);
+        return;
+    }
+    for (r = 0; r < h; r++) {
+        uint16_t *o = sk_row[sk_k ^= 1u];
+        const uint16_t *p = px + r * stride;
+        for (i = 0; i < w && i < 240u; i++) {
+            uint16_t v = p[i];
+            v = sk_c((uint16_t)(v >> 8 | v << 8));
+            o[i] = (uint16_t)(v >> 8 | v << 8);
+        }
+        lcd_blit(x, y + r, w, 1u, o);
+    }
+}
+static void sk_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c) { lcd_fill(x, y, w, h, ux_skin ? sk_c(c) : c); }
 /* x, y, w, h less holes k..: the parts sent (px: rows of stride pixels; else a fill of c) */
 static void scr_out(int32_t x, int32_t y, int32_t w, int32_t h, const uint16_t *px, uint32_t stride, uint16_t c, uint32_t k)
 {
@@ -209,12 +262,10 @@ static void scr_out(int32_t x, int32_t y, int32_t w, int32_t h, const uint16_t *
         return;
     if (k >= scr_nhole) {
         if (!px)
-            lcd_fill((uint32_t)x, (uint32_t)y, (uint32_t)w, (uint32_t)h, c);
-        else if ((uint32_t)w == stride)
-            lcd_blit((uint32_t)x, (uint32_t)y, (uint32_t)w, (uint32_t)h, px);
+            sk_fill((uint32_t)x, (uint32_t)y, (uint32_t)w, (uint32_t)h, c);
         else
-            for (r = 0; r < h; r++)
-                lcd_blit((uint32_t)x, (uint32_t)(y + r), (uint32_t)w, 1u, px + (uint32_t)r * stride);
+            sk_blit((uint32_t)x, (uint32_t)y, (uint32_t)w, (uint32_t)h, px, stride);
+        (void)r;
         return;
     }
     hx = scr_hole[k][0]; hy = scr_hole[k][1]; hx1 = hx + scr_hole[k][2]; hy1 = hy + scr_hole[k][3];
@@ -233,18 +284,18 @@ static void scr_out(int32_t x, int32_t y, int32_t w, int32_t h, const uint16_t *
 }
 static void scr_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
-    if (!scr_nhole) lcd_fill(x, y, w, h, c);
+    if (!scr_nhole) sk_fill(x, y, w, h, c);
     else scr_out((int32_t)x, (int32_t)y, (int32_t)w, (int32_t)h, 0, 0u, c, 0u);
 }
 static void scr_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px)
 {
-    if (!scr_nhole) lcd_blit(x, y, w, h, px);
+    if (!scr_nhole) sk_blit(x, y, w, h, px, w);
     else scr_out((int32_t)x, (int32_t)y, (int32_t)w, (int32_t)h, px, w, 0u, 0u);
 }
 #ifdef LCD_HAS_STRIDE
 static void scr_blit_stride(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint32_t stride)
 {
-    if (!scr_nhole) lcd_blit_stride(x, y, w, h, px, stride);
+    if (!scr_nhole) { if (ux_skin) sk_blit(x, y, w, h, px, stride); else lcd_blit_stride(x, y, w, h, px, stride); }
     else scr_out((int32_t)x, (int32_t)y, (int32_t)w, (int32_t)h, px, stride, 0u, 0u);
 }
 #define lcd_blit_stride scr_blit_stride
@@ -315,8 +366,9 @@ static __attribute__((noinline)) void dc_touch(uint32_t x, uint32_t y)
 }
 static void dc_frame(int all)           /* a frame of cells begins; all: every cell sent (the strips found again) */
 {
-    dc_all = (uint8_t)(all || dc_stale);
+    dc_all = (uint8_t)(all || dc_stale || sk_dirty);
     dc_stale = 0;
+    sk_dirty = 0;
     if (dc_all)
         dc_n = 0;
 }

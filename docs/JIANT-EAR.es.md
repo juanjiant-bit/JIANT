@@ -1786,3 +1786,17 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - Con WOW las filas ondulan de costado.
   - Encima, dos bobinas negras girando, unidas por una cinta oscura.
 - El ruido cambia cada 80 ms en puntitos chicos y oscuros, nunca la pantalla entera: no cuenta como destello.
+
+### 0.71 Las skins funcionan (beta63)
+- **El pedido:** «también habría que hacer funcionar los skins».
+- **Por qué no andaban:** MENU › DISPLAY › COLOR guardaba la elección, pero la interfaz de las salas dibuja con sus propias tintas fijas y nunca la leía.
+- **Ahora:** la skin se aplica como una transformación de color justo antes de mandar la imagen al display. Cambia todo a la vez: cabecera, dibujos, perillas y menú, en todas las páginas.
+  - **JIANT:** como está dibujado.
+  - **SELVA:** los tonos girados (el rojo pasa a verde, el amarillo a turquesa).
+  - **CONTRAST:** invertida (fondo claro, texto oscuro).
+  - **BRASA:** brasas, todo hacia el rojo y el naranja.
+  - **ABISAL:** los tonos girados al revés (el rojo pasa a azul, el amarillo a violeta).
+  - **HUESO:** un solo gris cálido.
+  - **NEON:** más saturada.
+- El cambio se ve al instante: girá KNOB 1 sobre COLOR. Queda guardada con la configuración.
+- Costo: dos filas de 240 píxeles en RAM (960 B). Con JIANT no se hace ninguna cuenta extra.
