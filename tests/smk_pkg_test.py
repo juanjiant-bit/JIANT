@@ -102,16 +102,20 @@ ok(bytes(plain[0x120:0x120 + len(app)]) == app and len(app) <= M.APP_SLOT,
    f"app.bin is this build's app ({len(app)} B of the {M.APP_SLOT} B slot)")
 last = max(i for i in range(0x93000) if flash[i] != 0xFF)
 ok(last < 0x93000, f"the encrypted region ends at {last + 1:#x}, inside the FM-1's app area too (< 0x93000)")
-# (V10.8.92) the second code segment, plain, in flash.bin's tail (fm1pkg_make.SMK_C2): its header ("JBC2", the payload's
-# length and CRC-32), the rest of the tail erased; the same bytes as the build's c2.bin
+# (V10.8.92) the second code segment in flash.bin's tail (fm1pkg_make.SMK_C2), (smkfix) enciphered with the chip key at
+# its offset as the app area (the CPU reads it deciphered, below the plain window FL_PLAIN_LO 0x9D000): deciphered, its
+# header ("JBC2", the payload's length and CRC-32), the rest of the tail erased; the same bytes as the build's c2.bin
 import zlib  # noqa: E402
 lo, hi = M.SMK_C2
-mg, n, crc = struct.unpack_from("<III", flash, lo)
+seg = bytearray(flash[lo:hi])
+M.sfc(seg, 0, len(seg), -(lo - 0x4000), M.KEY)
+mg, n, crc = struct.unpack_from("<III", seg, 0)
 c2 = Path(sys.argv[3]).with_name("c2.bin")
 ok((lo, hi) == (0x93000, 0x9D000) and mg == 0x3243424A and 0 < n <= hi - lo - 32 and
-   zlib.crc32(flash[lo + 32:lo + 32 + n]) & 0xFFFFFFFF == crc and flash[lo + 32 + n:hi] == b"\xff" * (hi - lo - 32 - n) and
-   (not c2.exists() or c2.read_bytes() == flash[lo:lo + 32 + n]),
-   f"the second code segment at {lo:#x}, plain ({32 + n} B of {hi - lo}), its CRC, the rest of the tail 0xFF")
+   struct.unpack_from("<I", flash, lo)[0] != 0x3243424A and
+   zlib.crc32(seg[32:32 + n]) & 0xFFFFFFFF == crc and flash[lo + 32 + n:hi] == b"\xff" * (hi - lo - 32 - n) and
+   (not c2.exists() or c2.read_bytes() == bytes(seg[:32 + n])),
+   f"the second code segment at {lo:#x}, enciphered as the app area ({32 + n} B of {hi - lo}), its CRC, the rest 0xFF")
 ok(flash[:0x4000] != b"\xff" * 0x4000, "head present (never written by JIANT's loader)")
 look = [s - 0x100 for s in range(0x5000, len(flash) + 1, 0x1000)
         if flash[s - 0x100 + 6] == 0x41 and flash[s - 0x100 + 7] == 0x54 and

@@ -51,7 +51,7 @@ What the SMK build changes:
 | USB product | `FM-1` / `FM-1 Update` | `JIANT SMK-37` / `JIANT SMK Update` |
 | flash.bin (PRCT) | 0x93000 | 0x9D000, with the stock v016 region table |
 | package entries | flash.bin, ota.bin, bt.bin, c2.bin | flash.bin, ota.bin (no Bluetooth segment; the second code segment inside flash.bin) |
-| the second code segment (V10.8.82's seg2) | flash 0xC8000-0xCFFFF, its own entry `c2.bin` | flash 0x93000-0x9CFFF: the app area's plain tail, inside flash.bin (any installer writes it with the app); it holds C2's code and the code the FM-1 keeps in its Bluetooth segment (`.btapp`), checked at power-on (`seg2.c` bt_hw_seg) |
+| the second code segment (V10.8.82's seg2) | flash 0xC8000-0xCFFFF, its own entry `c2.bin` | flash 0x93000-0x9CFFF: the app area's tail, inside flash.bin (any installer writes it with the app), enciphered with the chip key as the rest of the app area and read deciphered, as app.bin is (smkfix); it holds C2's code and the code the FM-1 keeps in its Bluetooth segment (`.btapp`), checked at power-on (`seg2.c` bt_hw_seg) |
 | WAVE's user tables U1..U6 (V10.8.84) | flash 0xD0000-0xD7FFF | flash 0xE2000-0xE9FFF (store B's spare; `core.h` WV_UBASE) |
 | the generator (GEN, RADIO, TRACK GEN, SEQ EDIT's GENERATE) | on | **off** (`FELUCCA_GEN` 0: "NO GENERATOR ON THE SMK-37"): ~23 KB the SMK needs for BIO (below) |
 | Bluetooth (`FELUCCA_BT`) | on: the segment at 0xEA000-0xFBFFF | **off** (`#error` if on): those sectors are the SMK's USRFLASH marker, store C and USR. The other code the FM-1 keeps in the segment (`.btapp`) is in the SMK's second code segment instead (V10.8.48: in the app image) |
@@ -63,17 +63,23 @@ What the SMK build changes:
 | input HAL | `hal/fm1_input.h`, `hal/fm1_adc.h` | `hal/smk_input.h` (it stands in for `fm1_adc.h`: PB6 is the LCD clock) |
 | the sound's pinned flash layout | `tools/audio_layout.txt` | `tools/audio_layout_smk37.txt` (its own, both models; `FELUCCA_REPIN=1` records it anew) |
 
-The app slot (0x8EA90 bytes) is the FM-1's. The encrypted region still ends at 0x92FFE inside the SMK's
-0x9D000 app area; its plain tail, 0x93000-0x9CFFF (40 KiB), holds the SMK's second code segment, run in place
-through the plain XIP window from 0x93000 (as the FM-1's segments are). The SMK image (V10.8.92 + SMK, Rhythmer's
-layout, TRS MIDI OUT) is **578652 B of the 584336 B slot: 5684 B free** (Elite: 578656 B, 5680 B free); the second
+The app slot (0x8EA90 bytes) is the FM-1's. app.bin's region still ends at 0x92FFE inside the SMK's 0x9D000 app
+area; its tail, 0x93000-0x9CFFF (40 KiB), holds the SMK's second code segment, enciphered with the chip key at its
+offset as the whole app area is, run in place through the SFC's decryption as app.bin is; the plain XIP window starts
+at the VM, 0x9D000 (`FL_PLAIN_LO`), set with the segment's check in `fm1_main` before `felucca_init`, as on the FM-1.
+This is the stock v016 firmware's own arrangement: its app region runs to 0x9C2D0, enciphered, with PRCT ("CODE")
+[0, 0x9D000) and the VM from 0x9D000. (6a61bb5e left the segment plain and moved the plain window down to 0x93000,
+inside the stock CODE region, first set late in the boot with the second core and the audio running; a tester's
+unit crashed right after the splash: see the commit "SMK-37: the second code segment enciphered".) The SMK image
+(V10.8.92 + SMK, Rhythmer's layout, TRS MIDI OUT) is **578660 B of the 584336 B slot: 5676 B free** (Elite: 578664 B,
+5672 B free); the second
 segment **34444 B of 40960: 6516 B free**; RAM .data+.bss 94068 B of 98304; the pool's spare 11296 B; RAM code
 38888 B of 42496. Everything SMK-only is compiled for the SMK board only (`firmware/src/smk.c`, `smk_kb.c`,
 `smk_map.h`, `smk_midi_out.h`, `hal/smk_uart_tx.h`, `#if BOARD_SMK37`).
 
 **What BIO cost on the SMK (V10.8.92).** BIO's code no longer fits one slot even on the FM-1, which moved 32 KB of it
 out (the second code segment) and keeps ~36 KB more in its Bluetooth segment. The SMK has neither flash for that: its
-plain tail is 40 KiB. So, on the SMK only:
+app area's tail is 40 KiB. So, on the SMK only:
 - the second segment holds C2's code and the FM-1's `.btapp` code (minus what an interrupt could reach or a pointer
   calls: SWARM's radio hooks, VISUAL's map, in the image);
 - in the RAM-only build `flash_ok` is the constant 0 (it never was 1 there): what only a store can do is compiled out,
@@ -219,7 +225,7 @@ The SMK's flash map (`firmware/hal/fm1_flash_map.h`, the store table in `firmwar
 | range | what | JIANT |
 |---|---|---|
 | 0x00000-0x03FFF | head (SPL, isd_config) | never written |
-| 0x04000-0x9CFFF | app area (stock PRCT) | the update loader only; (V10.8.92) 0x93000-0x9CFFF, its plain tail, the second code segment (in flash.bin) |
+| 0x04000-0x9CFFF | app area (stock PRCT) | the update loader only; (V10.8.92) 0x93000-0x9CFFF, its tail, the second code segment (in flash.bin, enciphered as the app) |
 | 0x9D000-0xBAFFF | VM | store A: settings, 4 projects (song 1), FM6 patches, autosave, voice bank, song index, presets, song 2; the owner tag `SMK37DATAJIANT` at 0xAF000 |
 | 0xBB000-0xBFFFF | VM | OTA staging; the update record at 0xBFF00 |
 | 0xC0000-0xC0FFF | BTIF (Bluetooth pairing) | **never** |
@@ -297,8 +303,9 @@ Everything that touches the SMK. In particular, new in this layout:
 - **TRS MIDI OUT**: the jack's signal on PC7, the adapter's wiring (type A in a spec sheet, not measured), the timing,
   USB MIDI beside it.
 - The image without the Bluetooth segment: the segment's app code now runs from the SMK's second code segment at
-  0x93000, in flash.bin's plain tail (the FM-1 runs the same code the same way from 0xEA000 / 0xC8000, never from
-  there); the stock updater writing that tail, and FLASH PART MISSING never showing after an install.
+  0x93000, in flash.bin's tail, enciphered and read deciphered as app.bin (the FM-1 runs the same code plain from
+  0xEA000 / 0xC8000, above its VM start); the stock updater writing that tail, and FLASH PART MISSING never showing
+  after an install.
 - From before: the SMK SPL booting this app (as the previous build did on the owner's unit), the stock updater
   accepting the package, chip key 0x980F on every unit, UBOOT, LCD orientation / SPI speed, the ADC timing
   (`adc_miss`), the pads' thresholds, the audio codec, the battery reading (mux C address 7), the Pro vs the Elite.

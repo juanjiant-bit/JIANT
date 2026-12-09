@@ -345,6 +345,12 @@ static void fm1_main(void)
     ly_en_ok = (uint8_t)bt_hw_seg();                    /* (V10.15) the segment checked (the plain XIP window set: its
                                                          * interrupts-off moment under the splash) before sing_init reads
                                                          * VOICE's English dictionary there (sing.c) */
+#elif BOARD_SMK37 && FELUCCA_SEG2
+    (void)bt_hw_seg();                                  /* (SMK-37, smkfix) as the FM-1: the plain window set (from the
+                                                         * VM, 0x9D000) and the second code segment checked here, under the
+                                                         * splash, before anything reads it and before the second core and
+                                                         * the audio start (it was first done in session_dice's
+                                                         * mod_dst_offer, both running) */
 #endif
     felucca_init();
     mf_on = 1;                                /* (V10.8.19: the output on ~100 ms after the DMA, faded in: master.c) */

@@ -170,8 +170,9 @@ int main(void)
     check("FL_JEDEC_OK: the SMK's 0xEB6014 only (not the FM-1's 0x856014 / 0xB36014, not 0, not 0xFFFFFF)",
           FL_JEDEC_OK(0xEB6014u) && !FL_JEDEC_OK(0x856014u) && !FL_JEDEC_OK(0xB36014u) && !FL_JEDEC_OK(0u) &&
           !FL_JEDEC_OK(0xFFFFFFu) && !FL_JEDEC_OK(0x1EB6014u));
-    check("(V10.8.92) FL_PLAIN_LO 0x93000: the second code segment 0x93000..0x9CFFF, the app area's tail; table 0x4060",
-          FL_PLAIN_LO == 0x93000u && FL_SEG2_LO == 0x93000u && FL_SEG2_HI == FL_APP_HI && FL_LDR_RANGE_OK(FL_SEG2_LO, 0xA000u) &&
+    check("(V10.8.92) the second code segment 0x93000..0x9CFFF, the app area's tail, below the plain window (FL_PLAIN_LO "
+          "0x9D000: read deciphered, as the app); table 0x4060",
+          FL_PLAIN_LO == 0x9D000u && FL_SEG2_LO == 0x93000u && FL_SEG2_HI == FL_APP_HI && FL_LDR_RANGE_OK(FL_SEG2_LO, 0xA000u) &&
           !FL_RANGE_OK(FL_SEG2_LO, 0x1000u) && !FL_RANGE_OK(FL_SEG2_HI - 0x1000u, 0x1000u) && !FL_STORE_OK(0x93000u, 1u) &&
           FL_RT_OFF == 0x4060u && FL_RT_LEN == 0xC0u);
 

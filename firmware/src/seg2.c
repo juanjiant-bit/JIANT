@@ -34,9 +34,11 @@ static int c2_seg_ok(void)
            st_crc32((const uint8_t *)(uintptr_t)_c2_start + 32u, len) == c2_want[2];
 }
 #if BOARD_SMK37 && !FELUCCA_BT
-/* (SMK-37) no Bluetooth segment: the second code segment alone, in flash.bin's plain tail (hal/fm1_flash_map.h
- * FL_SEG2_*: written with the app by any installer), checked once at power-on as bt_hw.c checks both on the FM-1;
- * the plain XIP window set here (WAVE's user tables read through it too) */
+/* (SMK-37) no Bluetooth segment: the second code segment alone, in flash.bin's tail (hal/fm1_flash_map.h FL_SEG2_*:
+ * written with the app by any installer, enciphered with the chip key as the rest of the app area, so read deciphered
+ * through XIP as app.bin is: below the plain window, FL_PLAIN_LO 0x9D000), checked once at power-on (main.c fm1_main,
+ * before felucca_init) as bt_hw.c checks both on the FM-1; the plain XIP window set here (WAVE's user tables, store B,
+ * read through it) */
 static uint8_t c2_seg_st;                              /* 0 not checked, 1 this build's, 3 not */
 static int bt_hw_seg(void)
 {

@@ -30,8 +30,9 @@ build.py --release do).
 --board smk37 (the M-VAVE SMK-37, same AC791N, SPL and loader; after Melodee's fm1pkg_make.py) selects the SMK's
 flash layout: flash.bin is the stock PRCT, 0x9D000 bytes, and the app area carries the stock v016 region table (VM,
 PRCT, BTIF, USRTRIM, USRFLASH, USR) byte for byte, so a later return to stock sees the same regions. app.bin's slot
-(APP_SLOT) is the FM-1's: the encrypted region still ends at 0x92FFE. (V10.8.92) The SMK's second code segment (c2.bin)
-is not an entry: it lies in flash.bin's plain tail, at 0x93000 (SMK_C2), written with the app by any installer.
+(APP_SLOT) is the FM-1's: app.bin's region still ends at 0x92FFE. (V10.8.92) The SMK's second code segment (c2.bin)
+is not an entry: it lies in flash.bin's tail, at 0x93000 (SMK_C2), enciphered as the app area, written with the app by
+any installer.
 """
 import argparse
 import os
@@ -150,8 +151,9 @@ def sdk_file(rel):
         raise SystemExit(f"fm1pkg_make: {path}: {e.strerror}. Set AC79_SDK to a JieLi AC79 SDK checkout.")
 
 
-# (V10.8.92, SMK-37) the second code segment in the SMK's flash.bin: the app area's plain tail [0x93000, 0x9D000) (the
-# enciphered app ends at 0x92FFE; hal/fm1_flash_map.h FL_SEG2_*), read through the plain XIP window from 0x93000
+# (V10.8.92, SMK-37) the second code segment in the SMK's flash.bin: the app area's tail [0x93000, 0x9D000) (app.bin's
+# region ends at 0x92FFE; hal/fm1_flash_map.h FL_SEG2_*), enciphered with the chip key at its offset as the rest of the
+# app area and read deciphered through XIP (the plain window from 0x9D000, FL_PLAIN_LO)
 SMK_C2 = (0x93000, 0x9D000)
 
 
@@ -201,7 +203,7 @@ def flash_image(app, key, c2=None):
         raise SystemExit(f"app region ends at {0x4000 + len(region):#x}, past flash.bin ({FLASH_SIZE:#x})")
     sfc(region, 0, len(region), 0, key)
     f[0x4000:0x4000 + len(region)] = region
-    if c2:                                              # (SMK-37) its second code segment, plain, in flash.bin's tail
+    if c2:                                              # (SMK-37) its second code segment, in flash.bin's tail
         if BOARD == "fm1":
             raise SystemExit("flash_image: the FM-1's c2.bin is an entry of its own (ufw), not in flash.bin")
         lo, hi = SMK_C2
@@ -210,6 +212,10 @@ def flash_image(app, key, c2=None):
                              f"{0x4000 + len(region):#x})")
         bt_check(c2, "c2.bin", lo, hi, C2_MAGIC)
         f[lo:lo + len(c2)] = c2
+        # (smkfix) enciphered with the chip key as the app area it lies in (the SFC's cipher is keyed by the offset
+        # from the app area's start, 0x4000 = XIP 0x02000000): the CPU reads it deciphered, as it reads app.bin. Left
+        # plain (6a61bb5e) it is read through the decryption as garbage wherever the plain window does not cover it
+        sfc(f, lo, len(c2), 0x4000, key)
     for s in range(0x5000, FLASH_SIZE + 1, 0x1000):     # no 4K-256 slot of the image may read as an update record
         r = f[s - 0x100:s - 0x100 + 80]                  # (what the SPL and ldr_core.c look for: magic + CRC16)
         if r[6] == 0x41 and r[7] == 0x54 and (r[0] | r[1]) and struct.unpack_from("<H", r)[0] == crc16(r[2:80]):
