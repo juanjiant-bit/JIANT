@@ -172,6 +172,9 @@ typedef struct {
                                                 * one per part with one set; absent: off */
     int8_t mo[NTRK][MO_N];                     /* (beta44) MORPH (ear.c mo_v): 'M' 'O' blocks after 'D' 'P', as those */
     int8_t al[NTRK][ALT_N];                    /* (beta45) CYCLE, SKIP (ear.c ear_alt): 'A' 'L' blocks after 'M' 'O' */
+    uint8_t sq[1u + SQ_N * 5u];                /* (beta46) the SLICER's SEQ (slicer.c): LEN, then each step's RPT and four
+                                                * modifiers; an 'S' 'Q' block after 'A' 'L'; absent: LEN 0, the factory's
+                                                * ROLL on load */
     uint32_t sum;
 } project_t;
 /* (V10.8.75) MATH USER: each track's formula (math_user.c mu_c's: its length, its bytes), FUNC's 'F' 'U' block after
@@ -670,6 +673,7 @@ static uint32_t proj_packed_size(const project_t *q)
         if (proj_any(q->mo[t], sizeof q->mo[t])) n += 3u + sizeof q->mo[t];
     for (t = 0; t < NTRK; t++)                          /* (beta45) CYCLE, SKIP */
         if (proj_any(q->al[t], sizeof q->al[t])) n += 3u + sizeof q->al[t];
+    n += q->sq[0] ? 3u + sizeof q->sq : 0u;             /* (beta46) SEQ */
     return proj_blk(0, n, 0, q->ge, sizeof q->ge);      /* (V10.8.89) GLOBAL ENVELOPE */
 }
 static int proj_split_ok(const uint8_t *s)
@@ -897,6 +901,10 @@ static int proj_pack(project_store_t *out, const project_t *q)
             b[pos++] = 'A'; b[pos++] = 'L'; b[pos++] = (uint8_t)t;
             memcpy(b + pos, q->al[t], sizeof q->al[t]); pos += sizeof q->al[t];
         }
+    if (q->sq[0]) {                                     /* (beta46) SEQ */
+        b[pos++] = 'S'; b[pos++] = 'Q'; b[pos++] = 0;
+        memcpy(b + pos, q->sq, sizeof q->sq); pos += sizeof q->sq;
+    }
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1301,6 +1309,11 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         memcpy(q->al[b[pos + 2u]], b + pos + 3u, sizeof q->al[0]);
         pos += 3u + sizeof q->al[0];
     }
+    memset(q->sq, 0, sizeof q->sq);                     /* (beta46) SEQ: as saved, else the factory's (LEN 0) */
+    while (proj_at(b, pos, room, 3u + sizeof q->sq, PB('S', 'Q')) && b[pos + 2u] == 0u) {
+        memcpy(q->sq, b + pos + 3u, sizeof q->sq);
+        pos += 3u + sizeof q->sq;
+    }
     proj_new_tracks(q, nt);                             /* (a FUNC of fewer tracks: the rest at power-on) */
     for (t = nt; t < NTRK; t++)
         memset(q->fm6[t], 0, FM6_PACKED);
@@ -1419,6 +1432,9 @@ static __attribute__((noinline)) void proj_master_put(project_t *p)
         p->mo[k / MO_N][k % MO_N] = (int8_t)mo_v[k / MO_N][k % MO_N];
     for (k = 0; k < NTRK * ALT_N; k++)                  /* (beta45) CYCLE, SKIP */
         p->al[k / ALT_N][k % ALT_N] = (int8_t)ear_alt[k / ALT_N][k % ALT_N];
+    p->sq[0] = (uint8_t)clamp(sq_len, 1, (int32_t)SQ_N);   /* (beta46) SEQ */
+    for (k = 0; k < SQ_N * 5u; k++)
+        p->sq[1u + k] = (uint8_t)sq_v[k / 5u][k % 5u];
     p->tp[0] = (uint8_t)tape_v[0]; p->tp[1] = (uint8_t)tape_v[1];
 }
 static void song_base_into(project_t *p);             /* song_main.c */
@@ -1632,6 +1648,7 @@ static int project_restore_runtime(const project_t *input)
             mo_v[k / MO_N][k % MO_N] = (int16_t)clamp(p->mo[k / MO_N][k % MO_N], 0, 100);
         for (k = 0; k < NTRK * ALT_N; k++)              /* (beta45) CYCLE, SKIP */
             ear_alt[k / ALT_N][k % ALT_N] = (int16_t)clamp(p->al[k / ALT_N][k % ALT_N], 0, 100);
+        sq_put(p->sq);                                  /* (beta46) SEQ */
         tape_v[0] = p->tp[0] > 100u ? 100 : p->tp[0]; tape_v[1] = p->tp[1] > 100u ? 100 : p->tp[1];
         proj_mx_get(p);                                 /* (V10.7.59) the MACROS' routes */
         for (k = 0; k < 4u; k++) life_v[k] = p->lf[k] > 100u ? 100 : p->lf[k];   /* (V10.7.62) LIFE */
@@ -1735,6 +1752,7 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     uint32_t i;
     for (i = 0; i < 5u; i++) kept[i] = song.g[KEEP[i]];
     for (i = 0; i < G_COUNT; i++) song.g[i] = GP[i].def;
+    sq_load(0);                                         /* (beta46) the SLICER's SEQ: ROLL */
     tape_v[0] = tape_v[1] = 0;                          /* (snd8) the master's TAPE out */
     memset(eq_v, 0, sizeof eq_v);                       /* (p9) its EQ flat; (V10.8.89) GLOBAL ENVELOPE OFF */
     life_v[0] = life_v[1] = life_v[2] = life_v[3] = 0;  /* (V10.7.62) LIFE off */

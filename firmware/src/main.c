@@ -176,6 +176,7 @@ static void felucca_init(void)
         chain_defaults(&chain_config);
     for (i = 0; i < G_COUNT; i++)
         song.g[i] = GP[i].def;
+    sq_load(0);                               /* (beta46) the SLICER's SEQ: ROLL */
     mx_defaults();                            /* (V10.7.59) the MACROS' routes */
     ott_defaults();                           /* (V10.8.71) OTT off */
     load_depth++;                             /* (the power-on loads: one outer load) */

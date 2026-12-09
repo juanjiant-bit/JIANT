@@ -274,6 +274,9 @@ static const param_desc_t TP[P_COUNT] = {
     [P_FRES] = PD("RES", F_PCT, 0, 127, 0),       /* no resonance: out of the chain (its drive: DIST, the part's) */
 };
 
+/* (JIANT EAR beta46) the SLICER's MODE: SEQ the fourth (slicer.c SL_SEQ) */
+#define SLM_SEQ 3
+static const char *const N_SLCR4[] = {"OFF", "GATE", "STUT", "SEQ", 0};
 static const param_desc_t GP[G_COUNT] = {
     [G_BPM] = PD("BPM", F_BPM, 40, 240, 120),
     [G_SWING] = PD("SWING", F_PCT, 0, 100, 0),
@@ -330,7 +333,7 @@ static const param_desc_t GP[G_COUNT] = {
     [G_DSPRY] = PD("SCATTER", F_PCT, 0, 127, 0),    /* .. their spray: each grain from a random place (0: plain delay) */
     [G_STRN] = PD("ALL TRK", F_INT, -14, 14, 0),  /* (JIANT 0.4) every sequence this many steps up / down its scale (0.6.45:
                                                   * named ALL TR, was STRN: nobody knew what moved their notes) */
-    [G_SLMODE] = PEN("MODE", N_SLCR, 0),         /* (JIANT 0.6.3) the SLICER bus (slicer.c) */
+    [G_SLMODE] = {"MODE", F_ENUM, 0, 3, 0, N_SLCR4},         /* (JIANT 0.6.3) the SLICER bus (slicer.c) */
     [G_SLPAT] = PD("PAT", F_INT, 1, 16, 1),
     [G_SLRATE] = PEN("RATE", N_SLDIV, 1),
     [G_SLDEP] = PD("DEPTH", F_PCT, 0, 127, 127),
@@ -645,6 +648,22 @@ static const param_desc_t RS_DESC[4] = {
     {"SRC", F_ENUM, 0, 9, 1, N_REC_SRC}, {"BARS", F_ENUM, 0, 5, 2, N_REC_BARS}, {"TO", F_ENUM, 0, 16, 0, N_TM_SLOT},
     {"DO", F_ENUM, 0, 1, 0, N_RS_DO},
 };
+/* (beta46) FX > SLICER in SEQ (slicer.c sq_*): SL STEP (STEP, its RPT, MOD 1, MOD 2), SL STEP 2 (STEP, MOD 3, MOD 4,
+ * LOAD: a factory pattern, OCT+); the SLICER page's PAT is LEN there, DEPTH its MIX */
+#define ID_SQ0 0xD4u
+_Static_assert(ID_RS0 + 4u <= ID_SQ0 && ID_SQ0 + 7u <= 0xDFu, "SEQ's ids past RESAMPLE's");
+#define SQ_N 16u
+static int16_t sq_v[SQ_N][5];           /* each step: RPT (0 OFF), its four modifiers (slicer.c SQM_*; project.c 'S' 'Q') */
+static int16_t sq_len = 16;             /* LEN: the steps played */
+static int16_t sq_ui[2] = {1, 0};       /* the step shown (1..16), LOAD's pick */
+static const char *const N_SQRPT[] = {"OFF", "2", "3", "4", "6", "8", "12", "16", 0};
+static const char *const N_SQM[] = {"--", "HALF", "STOP", "REV", "SCR", "SPD", "CHOP", "GATE", "DEC", "LPF", "PAN", "CRU", 0};
+static const char *const N_SQPRE[] = {"ROLL", "HALF", "STOP", "REV", "SCRATCH", "GATE", "GATE RPT", "STACK", 0};
+static const param_desc_t SQ_DESC[9] = {
+    {"STEP", F_INT, 1, 16, 1, 0}, {"RPT", F_ENUM, 0, 7, 0, N_SQRPT}, {"MOD 1", F_ENUM, 0, 11, 0, N_SQM},
+    {"MOD 2", F_ENUM, 0, 11, 0, N_SQM}, {"MOD 3", F_ENUM, 0, 11, 0, N_SQM}, {"MOD 4", F_ENUM, 0, 11, 0, N_SQM},
+    {"LOAD", F_ENUM, 0, 7, 0, N_SQPRE}, {"LEN", F_INT, 1, 16, 16, 0}, {"MIX", F_PCT, 0, 127, 127, 0},
+};
 #define ID_EQ0 0xE0u
 static const param_desc_t EQ_DESC[8] __attribute__((section(".rodata.tape"))) = {   /* (V10.8.89: GLOBAL ENVELOPE's after
                                                          * the EQ's, ENV's names and icons; flash: one table, one store) */
@@ -950,6 +969,9 @@ static const page_t PAGES[] = {
     {"CHORUS", FAM_FX, SC_GLOBAL, GR_NONE, {G_CRATE, G_CDEPTH, G_CSTER, ID_CMIX}},   /* (V10.8.36) MIX */   /* (0.6.9: STEREO) */
     /* (0.6.81) the SLICER after the buses, before MASTER: DELAY, REVERB and CHORUS nearer at hand */
     {"SLICER", FAM_FX, SC_GLOBAL, GR_SLCR, {G_SLMODE, G_SLPAT, G_SLRATE, G_SLDEP}},   /* (0.6.3) one, on a bus */
+    {"SL STEP", FAM_FX, SC_GLOBAL, GR_SLCR, {ID_SQ0, ID_SQ0 + 1u, ID_SQ0 + 2u, ID_SQ0 + 3u}},   /* (JIANT EAR beta46) SEQ's
+                                                         * steps (only in SEQ: ui.c page_visible) */
+    {"SL STEP 2", FAM_FX, SC_GLOBAL, GR_SLCR, {ID_SQ0, ID_SQ0 + 4u, ID_SQ0 + 5u, ID_SQ0 + 6u}},
     {"SL BUS", FAM_FX, SC_GLOBAL, GR_SLCR, {G_SLT1, G_SLT1 + 1, G_SLT1 + 2, G_SLT1 + 3}},   /* what goes in */
     {"SL BUS 2", FAM_FX, SC_GLOBAL, GR_SLCR, {G_SLT1 + 4, G_SLT6, G_SLFX, 0xFF}},
     {"SL PITCH", FAM_FX, SC_GLOBAL, GR_SLPIT, {0xFF, G_SLP0, G_SLPLEN, G_SLPQ}},   /* KNOB 1 the step (sl_ui_step) */
@@ -1261,7 +1283,16 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = 0;
         return 0;
     }
+    if (id - ID_SQ0 < 7u) {                           /* (beta46) SL STEP, SL STEP 2: the step shown's */
+        uint32_t k = id - ID_SQ0;
+        *valp = k == 0u ? &sq_ui[0] : k == 6u ? &sq_ui[1] : &sq_v[(uint32_t)(sq_ui[0] - 1) % SQ_N][k - 1u];
+        return &SQ_DESC[k];
+    }
     if (pg->scope == SC_GLOBAL) {
+        if (pg->graph == GR_SLCR && song.g[G_SLMODE] == SLM_SEQ && (id == G_SLPAT || id == G_SLDEP)) {   /* (beta46) */
+            *valp = id == G_SLPAT ? &sq_len : &song.g[G_SLDEP];
+            return &SQ_DESC[id == G_SLPAT ? 7u : 8u];
+        }
         if (pg->graph == GR_SLPIT && id == G_SLP0)    /* the pitch of the step shown */
             id += sl_ui_step & 15u;
         *valp = &song.g[id];

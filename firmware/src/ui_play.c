@@ -265,6 +265,19 @@ C2_RO static const char TM_HELP[] = "START\0DESDE DONDE QUEDA\0WHERE THE KEPT PA
 C2_RO static const char MO_HELP[] = "MORPH\0CUANTO VA HACIA EL OTRO SONIDO\0HOW FAR IT GOES TO THE OTHER SOUND\0"
             "TO\0EL OTRO SONIDO: UN SLOT\0THE OTHER SOUND: A SLOT\0" "BLEND\0COMO SE MEZCLAN LOS DOS\0HOW THE TWO MIX\0"
             "MOVE\0MORPH SE MUEVE SOLO, LENTO A RAPIDO\0MORPH MOVES BY ITSELF, SLOW TO FAST\0";
+/* (beta46) FX > SLICER's pages; a MOD card's words its value's (HALF, STOP ..) */
+C2_RO static const char SQ_HELP[] =
+    "MODE\0GATE CORTA, STUT REPITE, SEQ: PASOS\0GATE CUTS, STUT REPEATS, SEQ: STEPS\0" "PAT\0QUE PATRON DE 16 PASOS\0WHICH 16-STEP PATTERN\0"
+    "LEN\0CUANTOS PASOS SUENAN\0HOW MANY STEPS PLAY\0" "RATE\0EL LARGO DE CADA PASO\0HOW LONG EACH STEP IS\0"
+    "DEPTH\0CUANTO CIERRA O REPITE\0HOW MUCH IT CUTS OR REPEATS\0" "MIX\0CUANTO EFECTO SOBRE LA MEZCLA\0HOW MUCH EFFECT OVER THE MIX\0"
+    "STEP\0QUE PASO EDITAS\0WHICH STEP YOU EDIT\0" "RPT\0CUANTAS VECES SE REPITE EL PASO\0HOW MANY TIMES THE STEP REPEATS\0"
+    "LOAD\0ELEGI UN PATRON Y APRETA OCT+\0PICK A PATTERN, PRESS OCT+\0" "FX\0ECOS Y REVERB ADENTRO TAMBIEN\0ECHOES AND REVERB IN TOO\0"
+    "--\0SIN EFECTO\0NO EFFECT\0" "HALF\0MITAD DE VELOCIDAD: OCTAVA ABAJO\0HALF SPEED: AN OCTAVE DOWN\0"
+    "STOP\0SE FRENA COMO UNA CINTA\0SLOWS DOWN LIKE A TAPE\0" "REV\0AL REVES DESDE EL PASO\0BACKWARDS FROM THE STEP\0"
+    "SCR\0IDA Y VUELTA, COMO UN DISCO\0THERE AND BACK, LIKE A RECORD\0" "SPD\0CADA REPETICION MAS RAPIDA\0EACH REPEAT FASTER\0"
+    "CHOP\0CORTA LA MEZCLA EN VIVO\0CUTS THE LIVE MIX\0" "GATE\0CORTA CADA REPETICION A LA MITAD\0CUTS EACH REPEAT IN HALF\0"
+    "DEC\0CADA REPETICION MAS BAJA\0EACH REPEAT QUIETER\0" "LPF\0EL FILTRO SE VA CERRANDO\0THE FILTER CLOSES\0"
+    "PAN\0LAS REPETICIONES IZQ / DER\0THE REPEATS LEFT / RIGHT\0" "CRU\0MENOS NIVELES, MAS SUCIO\0FEWER LEVELS, DIRTIER\0";
 C2_RO static const char RS_HELP[] = "SRC\0QUE GRABAS: UN TRACK, MAIN O LA ENTRADA\0WHAT YOU RECORD: A TRACK, MAIN OR THE INPUT\0" "BARS\0CUANTO GRABA\0HOW LONG IT RECORDS\0"
             "TO\0EN QUE SLOT (THIS: EL DEL TRACK)\0INTO WHICH SLOT (THIS: THE TRACK'S)\0" "DO\0GO Y OCT+: GRABA EN EL SLOT\0GO, THEN OCT+: RECORDS INTO THE SLOT\0";
 C2_RO static const char DL_HELP[] = "SOUND\0QUE GOLPE EDITAS (O TOCALO)\0WHICH HIT YOU EDIT (OR PLAY IT)\0" "TUNE\0AFINACION DE ESTE GOLPE\0TUNING OF THIS HIT\0"
@@ -281,6 +294,11 @@ static void pl_record(uint32_t c, const char *label, const char *val, const char
         pl_card[c].h = pl_look(TM_HELP, label);
     if (cur_page()->id[0] == ID_MO0 || cur_page()->id[0] == ID_RS0)   /* (beta44) MORPH's, RESAMPLE's (TO: the slot) */
         pl_card[c].h = pl_look(cur_page()->id[0] == ID_RS0 ? RS_HELP : MO_HELP, label);
+    if (cur_page()->graph == GR_SLCR) {                 /* (beta46) the SLICER's; T1..T6: the track goes in */
+        pl_card[c].h = pl_look(SQ_HELP, label[0] == 'M' && label[1] == 'O' && label[2] == 'D' ? val : label);
+        if (label[0] == 'T' && label[1] >= '1' && label[1] <= '6' && !label[2])
+            pl_card[c].h = pl_tr("ESTA PISTA ENTRA AL SLICER", "THIS TRACK GOES INTO THE SLICER");
+    }
     if (cur_page()->id[0] == ID_DL0)                    /* (beta36) SOUND: the words for one sound of the kit */
         pl_card[c].h = pl_look(DL_HELP, label);
     if (!pl_card[c].h)
@@ -480,7 +498,8 @@ static uint32_t pl_mid_sig;
 static uint32_t pl_mid_kind;
 enum { PM_NONE, PM_HOME, PM_SAMPLE, PM_GRAIN, PM_ENV, PM_LFO, PM_FX, PM_STEP, PM_MIX, PM_ROWS, PM_TEMPO, PM_LIB, PM_PARTS,
        PM_USER, PM_PRESETS, PM_SCALE, PM_HARM, PM_SCENE, PM_RING, PM_NOTE, PM_MSEQ, PM_GEN, PM_KIT, PM_REC,
-       PM_ECHO, PM_SPACE, PM_DIST, PM_CHOR, PM_MST, PM_EQ, PM_TAPE, PM_SCULPT, PM_MORPH, PM_DSND, PM_TRIM, PM_PUNCH, PM_MO, PM_RS };
+       PM_ECHO, PM_SPACE, PM_DIST, PM_CHOR, PM_MST, PM_EQ, PM_TAPE, PM_SCULPT, PM_MORPH, PM_DSND, PM_TRIM, PM_PUNCH, PM_MO, PM_RS,
+       PM_SLCR };
 static uint32_t pl_kind(void)
 {
     const page_t *pg = cur_page();
@@ -517,6 +536,7 @@ static uint32_t pl_kind(void)
     case GR_GEN: return PM_GEN;
     case GR_EUCLID: case GR_FUGUE: return PM_RING;
     case GR_MSEQ: return PM_MSEQ;
+    case GR_SLCR: return PM_SLCR;                       /* (beta46) */
     case GR_SONG: return PM_PARTS;
     case GR_TRK: return PM_MIX;
     case GR_SLOTS: return save_level() == SV_PROJ ? PM_PARTS : PM_LIB;
@@ -1961,6 +1981,59 @@ C2_FN static void pm_rs(void)
     fl_slots(k, 1u);
 }
 
+/* (beta46) FX > SLICER (docs/JIANT-EAR.es.md 0.55): its steps as 16 blocks. SEQ: a step's ink its RPT, cut into as many
+ * bands as it repeats; a mark under it for each modifier; the step edited a bar over it, the one playing black; past LEN
+ * faint; the step edited spelled out at the foot. GATE / STUT: the pattern's open steps */
+C2_FN static void pm_slcr(void)
+{
+    uint32_t mode = (uint32_t)song.g[G_SLMODE] & 3u, seq = mode == SL_SEQ, len = seq ? (uint32_t)clamp(sq_len, 1, 16) : 16u;
+    uint32_t sel = (uint32_t)(sq_ui[0] - 1) % SQ_N, pat = sl_pattern(), i, k;
+    uint32_t play = mode && song.playing ? (seq ? sq.i : sl.idx % 16u) : 99u, edit = seq && cur_page()->id[0] == ID_SQ0;
+    char b[40];
+    const char *u;
+    pl_sq(0, 0, 240, 92, T_BG);
+    for (i = 0; i < 16u; i++) {
+        int32_t x = 8 + (int32_t)i * 14, y = 20, h = 40;
+        uint32_t r = seq ? (uint32_t)clamp(sq_v[i][0], 0, 7) : 0u, on = seq ? (uint32_t)sq_fx(i) : ((pat >> i) & 1u) && mode;
+        uint16_t c = i >= len ? pl_faint(8) : !on ? pl_faint(18) : seq ? (r ? fl_ink(r + 1u) : pl_faint(60)) : fl_ink(2);
+        pl_sq(x, y, 13, h, c);
+        if (r && i < len) {                             /* (its repeats: bands) */
+            uint32_t n = SQ_RPT[r];
+            for (k = 1; k < n; k++) pl_sq(x, y + h * (int32_t)k / (int32_t)n, 13, 1, T_BG);
+        }
+        if (seq && i < len)
+            for (k = 0; k < 4u; k++)
+                if (sq_v[i][k + 1u] > 0) pl_sq(x + 3, 64 + (int32_t)k * 5, 7, 3, T_TEXT);
+        if (i == play) pl_sq(x, y, 13, h, RM_BLACK);
+        if (edit && i == sel) pl_sq(x, 14, 13, 3, T_TEXT);
+    }
+    str_cpy(b, N_SLCR4[mode], sizeof b);
+    str_cat(b, seq ? "  LEN " : "  PAT ", sizeof b);
+    fmt_cat(b, seq ? (int32_t)len : song.g[G_SLPAT]);
+    {
+        char r[8];
+        param_format(&GP[G_SLRATE], song.g[G_SLRATE], r, &u);
+        str_cat(b, "  ", sizeof b);
+        str_cat(b, r, sizeof b);
+    }
+    cv_text_on(8, PL_CAPY(S, 7), &AF_S, b, T_TEXT, T_BG);
+    for (i = 0, k = 0; i < NTRK; i++)                   /* (what goes in, at the right) */
+        if (song.g[G_SLT1 + i]) { b[k++] = 'T'; b[k++] = (char)('1' + i); b[k++] = ' '; }
+    b[k] = 0;
+    if (!k) str_cpy(b, "-- ", sizeof b);
+    if (song.g[G_SLFX]) str_cat(b, "+FX", sizeof b);
+    cv_text_on(232 - text_w(&AF_S, b), PL_CAPY(S, 7), &AF_S, b, pl_faint(70), T_BG);
+    if (seq) {                                          /* the step edited: its number, RPT, modifiers */
+        str_cpy(b, pl_tr("PASO ", "STEP "), sizeof b);
+        fmt_cat(b, (int32_t)sel + 1);
+        str_cat(b, sq_v[sel][0] > 0 ? "  x" : "", sizeof b);
+        if (sq_v[sel][0] > 0) fmt_cat(b, SQ_RPT[(uint32_t)clamp(sq_v[sel][0], 0, 7)]);
+        for (k = 1; k < 5u; k++)
+            if (sq_v[sel][k] > 0 && sq_v[sel][k] < (int16_t)SQM_N) { str_cat(b, "  ", sizeof b); str_cat(b, N_SQM[sq_v[sel][k]], sizeof b); }
+        cv_text_on(8, PL_CAPY(S, 86), &AF_S, b, T_TEXT, T_BG);
+    }
+}
+
 /* ------------------------------------------------------ the FX and the engines' pages (beta20) --- */
 /* (docs/JIANT-EAR.es.md 0.29) Every FX page an object of its own, moving (the echoes travelling, the space rippling, the
  * wave clipped, the chorus's rings turning, the master pumping, the EQ's hills, the tape's reels), drawn from the FX's
@@ -2336,6 +2409,11 @@ static uint32_t pm_sig(uint32_t kind)
     case PM_GEN: h += (uint32_t)gn_v[3] * 7u + trk_live * 131u + (gn_t0 && fm1_ms - gn_t0 < 400u ? ui.frame : 0u); break;
     case PM_RING: h += steps_sig(t) + (song.playing ? seq_src(t, t->seq_idx) * 13u + ui.frame / 2u : 0u); break;
     case PM_MSEQ: h += ms_ui_step * 7u; for (k = 0; k < 16u; k++) h = h * 33u + (uint32_t)t->p[P_MS0 + k]; break;
+    case PM_SLCR:                                       /* (beta46) */
+        h += (uint32_t)sq_len * 7u + (uint32_t)sq_ui[0] * 131u + (song.playing && song.g[G_SLMODE] ? (sq.i + 1u) * 977u + sl.idx * 40503u : 0u);
+        for (k = 0; k < 16u; k++) h = h * 31u + (uint32_t)song.g[G_SLMODE + k];
+        for (k = 0; k < SQ_N * 5u; k++) h = h * 33u + (uint32_t)sq_v[k / 5u][k % 5u];
+        break;
     case PM_NOTE:
     case PM_STEP:
         h += ui.cursor * 7919u + ui.bank * 31u + (song.playing ? seq_src(t, t->seq_idx) * 13u : 0u) + (uint32_t)t->p[P_SLEN] + (uint32_t)t->p[P_SGATE] * 3u;
@@ -2413,6 +2491,7 @@ static int play_mid(void)
     case PM_PUNCH: pm_punch(); break;
     case PM_MO: pm_mo(); break;
     case PM_RS: pm_rs(); break;
+    case PM_SLCR: pm_slcr(); break;
     case PM_ECHO: pm_echo(); break;
     case PM_SPACE: pm_space(); break;
     case PM_DIST: pm_dist(); break;
