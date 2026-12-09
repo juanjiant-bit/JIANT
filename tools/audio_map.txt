@@ -522,7 +522,7 @@ kc_w 22 text
 kern 78 text glyph_at
 key_black 28 text
 key_next 316 text drum_oct_note dxo_on midi_local_held mo_key mo_kon trk_index
-key_off 268 text drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
+key_off 268 text * drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
 key_place 46 text key_black
 keys_mode 52 text ckeys_on cur_page grid_on keys_pg name_on pads_on
 keys_pg 56 text cur_page
@@ -928,7 +928,7 @@ pke_tgt 24 text
 pl_ball 96 text ux_mix
 pl_band 130 text pl_isqrt pl_poly
 pl_cards_sig 128 text
-pl_coil 346 text pl_seg ux_mix
+pl_curl 198 text pl_seg
 pl_dashes 166 text pl_disc
 pl_disc 298 text og_plot pl_isqrt pl_mul pl_op pl_px
 pl_env 40 text
@@ -966,13 +966,13 @@ pl_text_c 78 text cv_text_flags text_run
 pl_text_f 110 text cv_text_flags text_run
 pl_tr 24 text
 play_bot 740 text cv_begin cv_blit cv_text_flags glyph_at pl_cards_sig pl_disc pl_face pl_sq text_fit text_w ux_mix
-play_mid 20656 text bt_hw_seg cv_begin cv_blit cv_rrect cv_text_flags cv_text_r drums_lane ear_target fl_blob fl_hmix fl_hold fl_hop fl_peaks fl_scene fl_sink fl_slots fl_wave fmt_cat fmt_fix gr_smp graph_project_used hm_dg_at hm_len hm_now lfo_wave param_format pl_ball pl_band pl_cards_sig pl_coil pl_dashes pl_disc pl_face pl_faint pl_flash pl_home_tracks pl_isqrt pl_kind pl_op pl_oval pl_poly pl_px pl_ring pl_row pl_seg pl_sel pl_sq pl_text_c pl_text_f pm_arp pm_chor pm_dist pm_echo pm_engine pm_eq pm_lib pm_life pm_mac pm_mo pm_mst pm_note pm_parts pm_punch pm_rs pm_slcr pm_space pm_step pm_tape pm_trim preset_at preset_pos sound_name str_cat str_cpy str_nth text_fit text_run text_w up_name up_used ux_mix
+play_mid 20448 text bt_hw_seg cv_begin cv_blit cv_rrect cv_text_flags cv_text_r drums_lane ear_target fl_blob fl_hmix fl_hold fl_hop fl_peaks fl_scene fl_sink fl_slots fl_wave fmt_cat fmt_fix gr_smp graph_project_used hm_dg_at hm_len hm_now lfo_wave param_format pl_ball pl_band pl_cards_sig pl_curl pl_dashes pl_disc pl_face pl_faint pl_flash pl_home_tracks pl_isqrt pl_kind pl_op pl_oval pl_poly pl_px pl_ring pl_row pl_seg pl_sel pl_sq pl_text_c pl_text_f pm_arp pm_chor pm_dist pm_echo pm_engine pm_eq pm_lib pm_life pm_mac pm_mo pm_mst pm_note pm_parts pm_punch pm_rs pm_slcr pm_space pm_step pm_tape pm_trim preset_at preset_pos sound_name str_cat str_cpy str_nth text_fit text_run text_w up_name up_used ux_mix
 play_top 2998 text cv_begin cv_blit cv_text_flags drum_note_lane fmt_cat fmt_fix graph_project_used lz_fam lz_on nav_cur nav_list nav_sec pl_flash pl_home_tracks pl_sq pl_text_f sound_name str_cat str_cpy str_nth text_fit text_w ux_mix
 pm_arp 784 bt pl_disc pl_ground pl_pill pl_px pl_text_f str_nth text_w tsel_p ux_mix
 pm_chor 302 bt og_cos og_sin pl_disc pl_r pl_ring
 pm_dist 408 bt og_sin pl_ground pl_hash pl_r pl_seg ux_mix
 pm_echo 478 bt pl_disc pl_g pl_ground pl_ring pl_sq ux_mix
-pm_engine 1632 text fl_blob fl_hmix fl_hold fl_hop fl_scene fl_sink pl_coil pl_disc pl_has pl_seg pl_sq
+pm_engine 1518 text fl_blob fl_hmix fl_hold fl_hop fl_scene fl_sink pl_curl pl_disc pl_has pl_seg pl_sq
 pm_eq 496 bt clamp og_cos pl_ball pl_disc pl_env pl_ground pl_hash pl_r pl_ring ux_mix
 pm_lib 864 bt fmt_int graph_project_used og_cos og_sin pl_dashes pl_disc pl_face pl_faint pl_ink pl_px pl_text_c pl_text_f pl_tr project_cur_name str_cpy
 pm_life 530 bt og_cos og_sin pl_ball pl_disc pl_env pl_ground pl_ink pl_r pl_text_c
@@ -1101,10 +1101,10 @@ sc_track 588 text chord_build_mode input_on midi_local_held mo_key mo_kon rec_no
 scale_mask 32 text
 scale_snap 52 text scale_mask
 scale_steps 112 text scale_mask scale_snap
-scene_drum_tick 272 text div_samples trk_note_off trk_note_on
-scene_follow 140 text sc_track scene_follow_off trk_index
-scene_follow_off 82 text input_off mo_koff
-scene_key 324 text input_off kb_map midi_local_held mo_koff sc_track
+scene_drum_tick 272 text * div_samples trk_note_off trk_note_on
+scene_follow 140 text * sc_track scene_follow_off trk_index
+scene_follow_off 82 text * input_off mo_koff
+scene_key 324 text * input_off kb_map midi_local_held mo_koff sc_track
 scr_fill 44 text scr_out sk_fill
 scr_get 32 text
 scr_holes 64 text
@@ -1257,7 +1257,7 @@ step_set_lmode 56 text
 step_set_ratchet 38 text
 step_to_grid 116 text drum_lane
 steps_sig 18 text
-str_cat 24 text str_len
+str_cat 24 text * str_len
 str_cpy 40 text
 str_eq 32 text
 str_hash 20 text

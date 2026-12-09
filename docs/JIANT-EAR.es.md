@@ -1800,3 +1800,11 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - **NEON:** más saturada.
 - El cambio se ve al instante: girá KNOB 1 sobre COLOR. Queda guardada con la configuración.
 - Costo: dos filas de 240 píxeles en RAM (960 B). Con JIANT no se hace ninguna cuenta extra.
+
+### 0.72 HOME a toda altura, el resorte un rulo plano (beta64)
+- **El pedido:** «en HOME las pelotas están en la mitad de la pantalla y se desperdicia espacio usable; el resorte se deshace en cada sección, queda feísimo: hacelo plano y un rulo constante».
+- **HOME › TRACKS:** el piso bajó al fondo de la pantalla y las pelotas son más grandes (radio 14 a 20). Cada golpe las tira casi hasta arriba (antes, hasta la mitad).
+- **El resorte del SAMPLER** (EDIT 1 y las otras páginas del motor) es una sola línea continua y plana que da vueltas: todas las vueltas del mismo tamaño, sin cortes entre secciones, de un solo color.
+  - En EDIT 1, la parte del sample que se toca (START a END) va en color y el resto, apagado.
+  - Sigue estirándose con el sonido y rebotando con cada golpe.
+  - En las otras páginas: KNOB 1 la altura, KNOB 2 el largo y las vueltas, KNOB 3 el grosor, KNOB 4 qué tan abiertos los rulos.
