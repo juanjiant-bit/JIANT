@@ -1,0 +1,62 @@
+{
+  "id": "jiant-fm",
+  "device": "mpc",
+  "models": [
+    "MPC Live",
+    "MPC Live II",
+    "MPC One",
+    "MPC One+",
+    "MPC X",
+    "MPC X SE",
+    "MPC Key 37",
+    "MPC Key 61",
+    "Force",
+    "MPC Live III",
+    "MPC One G2",
+    "MPC Key G2",
+    "MPC XL"
+  ],
+  "title": "JIANT FM",
+  "summary": "JIANT BIO (JIANT FM) V10.8.92, the M-VAVE FM-1's open firmware, as the MPC's whole instrument: six tracks of FM, analog, drum, sample and granular engines, sequencer and song generator, JIANT's screen at 2x on the touch screen, the pads, Q-Links and buttons as its panel. Started from a drive with Developer mode's AUTORUN SCRIPT (or SSH); EXIT gives the MPC app back. Not yet tried on hardware: testers welcome.",
+  "author": "Juan Jiant",
+  "license": "GPL-3.0-only",
+  "repo": "juanjiant-bit/JIANT",
+  "version": "V10.8.92-live1",
+  "release": "https://github.com/juanjiant-bit/JIANT/releases/tag/ports-live-V10.8.92-live1",
+  "docs": "https://github.com/juanjiant-bit/JIANT/blob/3d363df0d83d/ports/mpc-live/README.md",
+  "screenshot": "https://raw.githubusercontent.com/juanjiant-bit/JIANT/3d363df0d83d/ports/mpc-live/docs/jiant-fm-mpc-live.png",
+  "download": {
+    "url": "https://github.com/juanjiant-bit/JIANT/releases/download/ports-live-V10.8.92-live1/JIANT-FM-MPC-V10.8.92-live1.zip",
+    "sha256": "202e4580e6f6fc0be9a37d396f8761ec1e809424431726cac86c84dafa032610"
+  },
+  "stock_firmware": [
+    {
+      "version": "3.10.1",
+      "binary_hash": "b24b7955d904a5779059287e4793ea0f"
+    }
+  ],
+  "tested": [],
+  "footprint": {
+    "rootfs_writes": false,
+    "without_media": "stock",
+    "uninstall": "Delete autorun.sh and the JIANT-FM folder from the drive (JIANT-FM/data holds the music and samples)."
+  },
+  "boot_skip": "Nothing starts by itself: MPC OS asks AUTORUN SCRIPT when the drive is inserted (Developer mode on); answer NO, or take the drive out, and the MPC stays stock.",
+  "user_data": {
+    "changes_stock_data": false,
+    "writes_outside": [
+      "/run/jiant-fm"
+    ]
+  },
+  "content": {
+    "source_complete": true,
+    "third_party_cleared": true,
+    "no_manufacturer_branding": true
+  },
+  "flags": {
+    "root": true,
+    "kernel_modules": false,
+    "usb_gadget": false,
+    "network": []
+  }
+}
