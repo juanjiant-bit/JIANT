@@ -211,9 +211,9 @@ drums_block 74 text * ear_sides
 drums_done 68 text *
 drums_keys 64 text *
 drums_lane 120 text drum_note_lane
-drums_note_on 712 text * drums_lane
+drums_note_on 1088 text * drums_lane
 drums_post 54 text * ear_comb
-drums_render 3360 text * ear_ct_step ear_rate_st ear_tone_k srd_lerp umul64
+drums_render 3800 text * ear_ct_step ear_rate_st ear_tone_k srd_lerp umul64
 duck_block 280 text
 duck_ramp 40 text
 dx_lane_muted 50 text
@@ -466,7 +466,7 @@ gr_smp 44 text
 grain_block 208 text * ear_sides
 grain_note_on 248 text * gr_smp
 grain_post 28 text *
-grain_render 3050 text * ear_rate gr_smp srd_lerp umul64
+grain_render 3034 text * ear_rate gr_smp srd_lerp umul64
 graph_project_used 182 text as_mix part_scan project_name
 grid_acc 140 text grid_hit grid_own step_accents_of step_lanes_of
 grid_hit 160 text grid_own step_clear step_lanes_of step_set_lmode
@@ -819,7 +819,7 @@ ota_rd16 10 text
 ota_rd24 16 text ota_rd16
 ota_rd32 16 text ota_rd24
 ota_read 230 text ota_idle ota_rd24 ota_rd32 ota_reply_identity ota_send_msg ota_take ota_wr32
-ota_reply_identity 48 text * ota_send_msg
+ota_reply_identity 48 text ota_send_msg
 ota_send_msg 168 text
 ota_show 240 text draw_text_box fm1_delay_ms scr_fill str_cpy
 ota_take 150 text ota_frame_done ota_frame_get ota_rd24
@@ -896,7 +896,7 @@ perf_mute 112 text mulq16 perf_hush_end
 perf_pre 42 hot_text !
 perf_press 96 text
 perf_q 172 text * perf_len
-perf_rtp 652 text pb_ring_f perf_str
+perf_rtp 640 text pb_ring_f perf_str
 perf_slot 26 text key_black key_place
 perf_str 400 text pb_loop
 perf_switch 200 text perf_len
