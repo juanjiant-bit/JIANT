@@ -350,7 +350,7 @@ fit_span 22 text
 fit_step_samples 130 text fit_span track_swing
 fit_ui_edit 372 text div_samples fit_valid step_samples trk_index
 fit_valid 14 text
-fl_blob 158 text fl_span pl_isqrt
+fl_blob 336 text og_plot pl_isqrt
 fl_erase4k_ram 868 ram_text *
 fl_fade 70 text
 fl_far 10 text
@@ -359,15 +359,12 @@ fl_hold 54 text
 fl_hop 110 text
 fl_ink 24 text
 fl_jedec_ram 332 ram_text *
-fl_loop 358 text fl_span pl_isqrt
-fl_mode 28 text
 fl_peaks 48 text pl_isqrt pl_peaks
 fl_prog_ram 936 ram_text *
 fl_read_ram 424 ram_text *
 fl_scene 66 text
 fl_sink 88 text fl_fade ux_mix
 fl_slots 674 text cv_text_flags fmt_cat fmt_fix pl_sq str_cat str_cpy text_w ux_mix
-fl_span 154 text og_plot
 fl_status_ram 364 ram_text
 fl_wave 166 text pl_sq
 fl_write 78 text ! fm1_mc_park
@@ -931,8 +928,10 @@ pke_tgt 24 text
 pl_ball 100 text ux_mix
 pl_band 130 text pl_isqrt pl_poly
 pl_cards_sig 142 text
+pl_coil 346 text pl_seg ux_mix
 pl_dashes 166 text pl_disc
 pl_disc 298 text og_plot pl_isqrt pl_mul pl_op pl_px
+pl_env 40 text
 pl_face 74 text glyph_at text_w
 pl_faint 72 text
 pl_flash 282 text fl_fade fl_hmix fl_hold pl_kind
@@ -944,7 +943,7 @@ pl_hash 30 text
 pl_home_tracks 52 text
 pl_ink 48 text
 pl_isqrt 42 text
-pl_kind 1142 text pl_home_tracks save_level
+pl_kind 1172 text pl_home_tracks save_level
 pl_look 126 text bt_hw_seg
 pl_mul 56 text
 pl_op 178 text pl_mul pl_px ux_mix
@@ -965,17 +964,19 @@ pl_text_c 78 text cv_text_flags text_run
 pl_text_f 110 text cv_text_flags text_run
 pl_tr 24 text
 play_bot 764 text cv_begin cv_blit cv_text_flags glyph_at pl_cards_sig pl_disc pl_face pl_sq text_fit text_w ux_mix
-play_mid 21904 text bt_hw_seg cv_begin cv_blit cv_rrect cv_text_flags cv_text_r drums_lane ear_target fl_blob fl_hmix fl_hold fl_hop fl_loop fl_peaks fl_scene fl_sink fl_slots fl_wave fmt_cat fmt_fix gr_smp graph_project_used hm_dg_at hm_len hm_now lfo_wave param_format pl_ball pl_band pl_cards_sig pl_dashes pl_disc pl_face pl_faint pl_flash pl_home_tracks pl_isqrt pl_kind pl_op pl_oval pl_poly pl_px pl_ring pl_row pl_seg pl_sel pl_sq pl_text_c pl_text_f pm_arp pm_chor pm_dist pm_echo pm_engine pm_eq pm_lib pm_mo pm_mst pm_note pm_parts pm_punch pm_rs pm_slcr pm_space pm_step pm_tape pm_trim preset_at preset_pos sound_name str_cat str_cpy str_nth text_fit text_run text_w up_name up_used ux_mix
+play_mid 20136 text bt_hw_seg cv_begin cv_blit cv_rrect cv_text_flags cv_text_r drums_lane ear_target fl_blob fl_hmix fl_hold fl_hop fl_peaks fl_scene fl_sink fl_slots fl_wave fmt_cat fmt_fix gr_smp graph_project_used hm_dg_at hm_len hm_now lfo_wave param_format pl_ball pl_band pl_cards_sig pl_coil pl_dashes pl_disc pl_face pl_faint pl_flash pl_home_tracks pl_isqrt pl_kind pl_op pl_oval pl_poly pl_px pl_ring pl_row pl_sel pl_sq pl_text_c pl_text_f pm_arp pm_chor pm_dist pm_echo pm_engine pm_eq pm_lib pm_life pm_mac pm_mo pm_mst pm_note pm_parts pm_punch pm_rs pm_slcr pm_space pm_step pm_tape pm_trim preset_at preset_pos sound_name str_cat str_cpy str_nth text_fit text_run text_w up_name up_used ux_mix
 play_top 2972 text cv_begin cv_blit cv_text_flags drum_note_lane fmt_cat fmt_fix graph_project_used lz_fam lz_on nav_cur nav_list nav_sec pl_flash pl_home_tracks pl_sq pl_text_f sound_name str_cat str_cpy str_nth text_fit text_w ux_mix
 pm_arp 784 bt pl_disc pl_ground pl_pill pl_px pl_text_f str_nth text_w tsel_p ux_mix
 pm_chor 302 bt og_cos og_sin pl_disc pl_r pl_ring
 pm_dist 408 bt og_sin pl_ground pl_hash pl_r pl_seg ux_mix
-pm_echo 644 bt fl_blob fl_ink fl_loop fl_mode pl_g pl_ground pl_ink pl_sq
-pm_engine 1554 text fl_blob fl_hmix fl_hold fl_hop fl_loop fl_scene fl_sink pl_disc pl_has pl_seg pl_sq
-pm_eq 530 bt clamp og_cos pl_ball pl_disc pl_faint pl_hash pl_r pl_seg
+pm_echo 478 bt pl_disc pl_g pl_ground pl_ring pl_sq ux_mix
+pm_engine 1648 text fl_blob fl_hmix fl_hold fl_hop fl_scene fl_sink pl_coil pl_disc pl_has pl_seg pl_sq
+pm_eq 496 bt clamp og_cos pl_ball pl_disc pl_env pl_ground pl_hash pl_r pl_ring ux_mix
 pm_lib 864 bt fmt_int graph_project_used og_cos og_sin pl_dashes pl_disc pl_face pl_faint pl_ink pl_px pl_text_c pl_text_f pl_tr project_cur_name str_cpy
+pm_life 530 bt og_cos og_sin pl_ball pl_disc pl_env pl_ground pl_ink pl_r pl_text_c
+pm_mac 324 bt og_sin pl_ball pl_disc pl_ground pl_hash pl_r pl_sq ux_mix
 pm_mo 632 bt clamp cv_text_on fl_blob fl_peaks fl_scene fl_sink fl_wave memset pl_disc pl_ground_h pl_ink pl_tr str_cat str_cpy
-pm_mst 304 bt pl_disc pl_r pl_ring pl_sq
+pm_mst 432 bt og_cos og_sin pl_disc pl_env pl_ground pl_r pl_ring pl_sq
 pm_note 1200 text cv_text_flags note_name pl_disc pl_px pl_sel pl_sel_col pl_sq ux_mix
 pm_parts 772 bt cv_text_on graph_project_used ink_in og_sin pl_dashes pl_disc pl_faint pl_ink pl_px pl_ring pl_sq pl_text_c pl_tr
 pm_punch 540 bt cv_text_on pl_ground pl_px pl_sq
