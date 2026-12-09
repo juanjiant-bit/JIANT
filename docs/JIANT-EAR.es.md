@@ -1696,3 +1696,8 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **El pedido:** «Grains también prefiero las pelotitas, creo que prefiero las pelotitas nomás en todo; el nuevo ENV está bien; en el LFO aplicá este de las pelotitas» (el mock «B · Pelota en la onda»).
 - **EDIT › GRAIN:** vuelve el de la beta49: la nube de discos que suben desde donde lee cada grano, sobre la forma de onda; se saca el bosque con luciérnagas.
 - **LFO:** fondo negro; la onda es un trazo grueso de discos en amarillo, rosa y verde, en tramos de un mismo color que viajan con ella, y ocupa todo el alto (DEPTH, qué tan alta); una pelota grande crema la recorre. Se saca el bosque de las betas 51 a 53. El destino sigue en la píldora de arriba.
+
+### 0.63 SENDS y SPACE con pelotas (beta55)
+- **El pedido:** «Distortion está perfecto, space puede mejorar, sends también».
+- **FX › SENDS:** fondo negro y cuatro pelotas sobre las columnas de las cuatro perillas (DIST roja, DELAY celeste, SPACE lila, CHORUS verde), cada una tan grande como su envío y latiendo con lo que suena la pista. Detrás de cada una, en tenue, el tamaño máximo que puede tener. Desde arriba le caen gotas de su color, más y más rápido cuanto más envío. El nombre arriba; la perilla que se gira, con un aro crema.
+- **FX › SPACE:** fondo negro; anillos de pelotitas que salen de una pelota amarilla y llenan el dibujo. Cada anillo es de un color (celeste, lila, rosa) y sus pelotas se achican y apagan al alejarse. SIZE es hasta dónde llegan, DAMP las apaga antes, PRE deja un hueco alrededor de la pelota, WIDE los estira y MOD los ondula. Con SPRING (y los otros tipos) son cuadraditos.
