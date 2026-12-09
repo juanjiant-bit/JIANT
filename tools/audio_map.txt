@@ -1510,7 +1510,7 @@ ramp_draw_bt 202 bt comp_arg comp_slot cv_rect ramp_curve seq_col seq_steps
 ramp_run 634 text * div_samples eng_idx motion_enabled motion_lock_at param_desc_of ramp_curve
 ratio_d 44 text
 ratio_of 52 text
-rb_make 4816 c2 al_cap apply_preset_to chain_defaults clamp dlevel dw_crv_set dw_kck_set dx_kit_load gclear gclear_all gdrum_hit gen_mix gen_pick gen_role gen_sound gkick_of gminor gplan grr gseed gtriad_ok load_begin load_end lyr_set memcpy memset motion_clear ott_put scale_mask section_store set_engine_of st_micro st_micro_set step_set_lmode steps_sig system_init track_defaults
+rb_make 5186 c2 al_cap apply_preset_to chain_defaults clamp dlevel dw_crv_set dw_kck_set dx_kit_load gclear gclear_all gdrum_hit gen_mix gen_pick gen_role gen_sound gkick_of gminor gplan grr gseed gtriad_ok load_begin load_end lyr_set memcpy memset motion_clear ott_put scale_mask section_store set_engine_of st_micro st_micro_set step_set_lmode steps_sig system_init track_defaults
 rec_clear_auto 516 text chain_busy memset motion_guard motion_restore song_busy_say str_cat str_cpy str_len ui_message
 rec_clearable 12 text tsel_p
 rec_columns 180 text draw_column empty_column fmt_int rl_name rp_get tsel_p val_col
