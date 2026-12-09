@@ -865,19 +865,19 @@ static void pm_home(void)
     ink = pl_ink(bg);
     pl_ground(bg);
     for (k = 0; k < NTRK; k++) {
-        int32_t sq = 0, hy = 0, mu = trk[k].p[P_MUTE] != 0, r = PL_Q(mu ? 9 : 12 + (int32_t)trk_level(k) * 9 / 127), rx, ry, x = 22 + 39 * (int32_t)k, y;
+        int32_t sq = 0, hy = 0, mu = trk[k].p[P_MUTE] != 0, r = PL_Q(mu ? 11 : 14 + (int32_t)trk_level(k) * 6 / 127), rx, ry, x = 21 + 40 * (int32_t)k, y;
         uint16_t c = mu ? ux_mix(bg, ink, 25) : TRK_COL[k];
         char d[2] = {(char)('1' + k), 0};
-        if (!mu && pl_th[k] && anim_at - pl_th[k] < 2200u) hy = fl_hop(anim_at - pl_th[k], 48, &sq);
+        if (!mu && pl_th[k] && anim_at - pl_th[k] < 2200u) hy = fl_hop(anim_at - pl_th[k], 84, &sq);
         if (c == bg) c = ink;
         rx = r + r * sq / 256;
         ry = r - r * sq / 256;
-        y = PL_Q(108) - ry - hy;
+        y = PL_Q(((int32_t)PL_MID_H - (int32_t)PL_MID_PAD) - 6) - ry - hy;
         if (k == sel) pl_ring(PL_Q(x), y, rx + PL_Q(5), 28, ink, 256);
         fl_blob(PL_Q(x), y, rx, ry, c);
         pl_text_c(x, y >> 4, &AF_S, 0, d, pl_ink(c), c);
     }
-    pl_sq(0, 109, 240, 2, ux_mix(bg, ink, 30));
+    pl_sq(0, ((int32_t)PL_MID_H - (int32_t)PL_MID_PAD) - 5, 240, 2, ux_mix(bg, ink, 30));
     sound_name(&trk[sel], nm);
     if (!nm[0]) str_cpy(nm, trk_engp(&trk[sel])->name, sizeof nm);
     text_fit(nm, sizeof nm, nm, &AF_L, 140);
@@ -887,51 +887,26 @@ static void pm_home(void)
                    ux_mix(bg, ink, 60), bg);
     }
 }
-/* (beta61, the owner: "los resortes de sampler mas resorte") a coil from xa to xb round yc: n turns, each ry[i] tall (Q4)
- * in col[i]; the strand behind thin and dark, the one in front thick, leaning from one turn to the next */
-static void pl_coil(int32_t xa, int32_t xb, int32_t yc, uint32_t n, const int32_t *ry, const uint16_t *col, int32_t th, uint16_t bg)
+/* (beta64, the owner: "el resorte se deshace en cada seccion ... hacelo plano y un rulo constante") the spring: one flat
+ * curl, a single line looping n times from xa to xb round yc, every loop ry px tall and rx (Q4) wide; inside lo .. hi
+ * (0 .. 1000 along it) in c, the rest in o */
+static void pl_curl(int32_t xa, int32_t xb, int32_t yc, int32_t n, int32_t ry, int32_t rx, int32_t th, int32_t lo, int32_t hi, uint16_t c, uint16_t o)
 {
-    uint32_t i, j, pass;
-    int32_t pitch = (xb - xa) * 16 / (int32_t)(n ? n : 1u);
+    int32_t j, m = n * 16, px = 0, py = 0, w = xb - xa;
     pl_sm = 0;
-    for (pass = 0; pass < 2u; pass++)
-        for (i = 0; i < n; i++) {
-            int32_t x0 = PL_Q(xa) + pitch * (int32_t)i, px = 0, py = 0;
-            for (j = 0; j <= 12u; j++) {
-                uint32_t a = j * 65536u / 12u;
-                int32_t x = x0 + pitch * (int32_t)j / 12 + pitch * 2 / 5 * og_sin(a & 0xFFFFu) / 32768, y = PL_Q(yc) - ry[i] * og_cos(a & 0xFFFFu) / 32768;
-                int front = j > 0u && j <= 6u;          /* (going down: in front) */
-                if (j && front == (pass == 1u))
-                    pl_seg(px, py, x, y, front ? th : th * 2 / 3, front ? col[i] : ux_mix(RM_BLACK, col[i], 50));
-                px = x; py = y;
-            }
-        }
+    for (j = 0; j <= m; j++) {
+        uint32_t a = (uint32_t)j * 4096u;
+        int32_t f = j * 1000 / m, x = PL_Q(xa) + PL_Q(w) * j / m - rx * og_sin(a & 0xFFFFu) / 32768, y = PL_Q(yc) - PL_Q(ry) * og_cos(a & 0xFFFFu) / 32768;
+        if (j) pl_seg(px, py, x, y, th, f >= lo && f <= hi ? c : o);
+        px = x; py = y;
+    }
 }
-/* the spring: n turns from cx - half to cx + half px round the line yc; each as tall as the sample is loud there (fl_pk,
- * np columns) up to am px; lo .. hi (0 .. 1000 of the sample) in the scene's inks, blocks of five turns each, the rest
- * the ground's ink; round a voice (bx, 0 .. 1000) the turns grow */
+/* the spring of a sample: lo .. hi (0 .. 1000) its part played, in the scene's ink; am px tall */
 static void fl_spring(int32_t cx, int32_t half, int32_t yc, int32_t am, uint32_t np, uint32_t n, int32_t lo, int32_t hi,
                       const int32_t *bx, uint32_t nb, int32_t th, uint32_t s, uint16_t bg)
 {
-    static const uint8_t R[4] = {1, 3, 4, 5};
-    int32_t ry[32];
-    uint16_t col[32];
-    uint32_t i, j;
-    if (n > 32u) n = 32u;
-    for (i = 0; i < n; i++) {
-        int32_t f = (int32_t)(i * 1000u / (n - 1u)), col_i = f * (int32_t)np / 1001, pk, op = 0;
-        int32_t in = f >= lo && f <= hi;
-        for (j = 0; j < nb; j++) {
-            int32_t d = f - bx[j];
-            d = d < 0 ? -d : d;
-            if (d < 90 && (90 - d) * 3 > op) op = (90 - d) * 3;   /* (0 .. 270) */
-        }
-        pk = (fl_pk[col_i > 0 ? col_i - 1 : 0] + 2 * fl_pk[col_i] + fl_pk[col_i + 1 < (int32_t)np ? col_i + 1 : col_i]) / 4;
-        ry[i] = PL_Q(8) + pk * am * 16 / 256 * (in ? 100 : 50) / 100;
-        ry[i] += ry[i] * op / 400;
-        col[i] = in ? fl_sink(s + R[(i / 5u) % 4u]) : ux_mix(bg, pl_ink(bg), 40);
-    }
-    pl_coil(cx - half, cx + half, yc, n, ry, col, th / 3, bg);
+    (void)np; (void)bx; (void)nb;
+    pl_curl(cx - half, cx + half, yc, (int32_t)n, 10 + am, PL_Q(2 * half) / (int32_t)n * 2 / 5, th / 2, lo, hi, fl_sink(s + 1u), ux_mix(bg, pl_ink(bg), 40));
 }
 /* a row of beads along y from xa to xb (px), running: way 1 rightwards, -1 left, 2 there and back; the head an arrow */
 static void fl_beads(int32_t xa, int32_t xb, int32_t y, int way, uint16_t c)
@@ -2294,15 +2269,11 @@ static void pm_engine(void)
     pl_ground(bg);
     if (e == ENGI_SAMPLE) {                             /* the spring: KNOB 1 how tall, 2 how long, 3 how thick, 4 the lean */
         static const uint8_t R[4] = {1, 3, 4, 5};
-        int32_t n = 5 + v[1] * 7 / 1000, half = 40 + v[1] * 64 / 1000 + ex * 14 / 1000, ry = 16 + v[0] * 30 / 1000 + ex * 12 / 1000, rr[14];
-        int32_t th = PL_Q(1) + v[2] * PL_Q(3) / 1000, sh = (v[3] - 500) * 12 / 500;
-        uint16_t cc[14];
+        int32_t n = 5 + v[1] * 7 / 1000, half = 40 + v[1] * 64 / 1000 + ex * 14 / 1000, ry = 16 + v[0] * 30 / 1000 + ex * 12 / 1000;
+        int32_t th = PL_Q(1) + v[2] * PL_Q(3) / 1000;
         fl_blob(PL_Q(120), PL_Q(60), PL_Q(30 + ex * 60 / 1000 + v[0] * 20 / 1000), PL_Q(30 + ex * 60 / 1000 + v[0] * 20 / 1000), fl_sink(s + 2u));
-        for (i = 0; i < n; i++) {                       /* (beta61: a coil; KNOB 4 a wave running through it) */
-            rr[i] = PL_Q(ry + sh * og_sin(((uint32_t)i * 9000u + anim_at * 20u) & 0xFFFFu) / 32768);
-            cc[i] = fl_sink(s + R[(uint32_t)i * 4u / (uint32_t)n]);
-        }
-        pl_coil(120 - half, 120 + half, 60, (uint32_t)n, rr, cc, th, bg);
+        (void)R;                                        /* (beta64: one flat curl; KNOB 4 how wide its loops) */
+        pl_curl(120 - half, 120 + half, 60, n, ry, PL_Q(2 * half) / n * (2 + v[3] * 5 / 1000) / 10, th, 0, 1000, fl_sink(s + 1u), fl_sink(s + 1u));
     } else if (e == ENGI_GRAIN) {                       /* discs: KNOB 1 how many, 2 how big, 3 how far apart, 4 how fast */
         int32_t n = 3 + v[0] * 5 / 1000, r = 16 + v[1] * 26 / 1000 + ex * 10 / 1000, sp = 8 + v[2] * 70 / 1000;
         uint32_t rot = anim_at * (uint32_t)(2 + v[3] * 14 / 1000);
