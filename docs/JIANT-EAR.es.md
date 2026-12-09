@@ -1685,3 +1685,9 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 
 ### 0.60 KIT vuelve a las pelotitas que saltan (beta52)
 - **El pedido:** «En kit prefiero las pelotitas que saltan, son hermosas, simples y dinámicas». Los dientes de león de la beta51 se sacaron y EDIT › KIT (DRUM-S) vuelve a ser el de la beta49: las ocho pelotas en fila, cada una en su tinta, y cada golpe tira la suya para arriba y la deja rebotar. El fondo sigue el último golpe a lo sumo tres veces por segundo (o se queda fijo con FLASH OFF).
+
+### 0.61 LFO: el bosque corre (beta53)
+- **El pedido:** «En LFO me gustaría que los árboles se muevan hacia la izquierda como si el LFO estuviese yendo rapidísimo entre los árboles, y algunos que le pasen por adelante. Las ramas no salieron bien».
+- **El bosque:** los troncos del fondo, en azul oscuro, corren hacia la izquierda; más rápido cuanto más alto está RATE (de 100 a 600 px por segundo).
+- **Los de adelante:** cada tanto pasa un árbol negro y más grueso al doble de velocidad, por delante de la luciérnaga y su estela.
+- **Las ramas:** ahora son trazos redondeados (dos por tronco, cada una con una ramita); antes eran bandas finas que casi no se veían. GRAIN usa el mismo bosque, quieto.
