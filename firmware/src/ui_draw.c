@@ -93,8 +93,8 @@ static void draw_battery(int32_t bx)
 #define ROLL_FRAMES 9u
 #define ROLL_SNAP 3u                                    /* frames (~45 ms) */
 #define ROLL_BPM 4u                                     /* ui.roll[]: the four cards, then the header BPM */
-#define ROLL_Y (lz_on() ? 14 : 18)                      /* a card's value strip: rows 18..34, its figures (21..31) in the middle, */
-#define ROLL_H 17                                       /* the label (MONO's chip: to row 17) above it, the gauge (39) below;
+#define ROLL_Y (lz_on() ? 14 : 16)                      /* (V10.9.07, the owner: "números y nombres, más que nada") a card's value strip: V's capitals (18) rows ROLL_Y + 1 .., the name in M above (4..14), the gauge under it */
+#define ROLL_H 19                                       /* the label (MONO's chip: to row 17) above it, the gauge (39) below;
                                                          * (0.8.5) a lens page's card (38 tall): rows 14..30, the figures
                                                          * 17..27, the gauge at 33) */
 #define CARD_VY (ROLL_Y - 1)                            /* the value's line (M) */
@@ -654,6 +654,8 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     const aafont_t *vf = &AF_M;
     uint32_t n, kn;
     int32_t kid = kc_tag(val, &kn);
+    const char *lb;
+    char lbu[20];
     /* (0.8.9, the 0.6 colours) a lens card's value and gauge in its knob's colour. (0.9.5) JIANT: the knob's colour its
      * value's heat (knob_col), the value lifted a fifth toward the text, as the 0.6's. (V10.7.23) Its label MID: the value
      * and the card's line stand out */
@@ -701,8 +703,22 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     key[n + 12] = (char)(curve == DJF_NOCURVE ? '#' : 0x80 | ((curve + 64) & 127));   /* (0.9.1) the DJ FILTER's curve */
     key[n + 13] = 0;
     uw = unit[0] ? text_w(&AF_S, unit) + 3 : 0;
-    if (text_w(vf, val) + uw > room)                  /* M (11) where it and its unit fit the card, else S (9); (V10.8.53)
-                                                         * the V face (14 px numbers) gone, its room */
+    lb = label;
+    if (kid < 0 && kind != LK_TALL && curve == DJF_NOCURVE && face_has(&AF_V, val) &&
+        text_w(&AF_V, val) <= room) {                   /* (V10.9.07) a number in V (bold, 18 px capitals); its unit after
+                                                         * it where it fits, else in the name where that fits ("RATE\xB7HZ"),
+                                                         * else M */
+        if (text_w(&AF_V, val) + uw > room) {
+            str_cpy(lbu, label, 12);
+            str_cat(lbu, "\xB7", 2u);
+            str_cat(lbu, unit, 7u);
+            if (text_w(&AF_S, lbu) <= COL_W - 2 - 5)
+                lb = lbu, unit = "", uw = 0;
+        }
+        if (text_w(&AF_V, val) + uw <= room)
+            vf = &AF_V;
+    }
+    if (vf == &AF_M && text_w(vf, val) + uw > room)     /* M (11) where it and its unit fit the card, else S (9) */
         vf = &AF_S;
     sig = (uint8_t)str_hash(str_hash(song.sel + TSEL->eng_req * 4u + ux.gen * 64u + lz_on() * 16u, label), unit);
     snap = ui.force || sig != ui.roll[c].sig;           /* what the value is of: label, unit, track, engine, palette */
@@ -742,37 +758,32 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
         cv_scroll = (uint8_t)strip;                     /* (0.9.0) rolling: the label again where it reaches into the value's
                                                          * strip (MONO's chip, LARGE's M labels), clipped to it */
         if (label[0]) {
-            /* the label (S, MID) at the top left, its capitals rows 4..12; MENU > LARGE on a list / graph page, a lens
-             * page or a layer (LK_LABEL): in M where it fits the card (capitals rows 4..14), else in S. A parameter
-             * MOTION drives, an armed action: THEME */
-            const aafont_t *lf = lz_on() ? &AF_X : &AF_S;   /* (MENU > LARGE on a list / graph page had it in M: the value
-                                                         * is the big one now, V) */
-            int32_t ly = lf == &AF_M ? 0 : lf == &AF_X ? CARD_XY : 1;   /* (0.8.5 a lens card: AF_X, capitals rows 5..11) */
-            int32_t cy = ly + (lf == &AF_M ? AF_M_CAP_Y : lf == &AF_X ? AF_X_CAP_Y : AF_S_CAP_Y);
-            {
-            int32_t ic = lf == &AF_X && lz_on() && kind != LK_TALL ? card_ico(label) : -1;
-            if (ic >= 0 && 10 + text_w(lf, label) <= COL_W - 2 - 5) {   /* (0.8.9) its mark, then the label */
-                card_ico_draw(lx, cy, (uint32_t)ic, lc);
-                cv_text_fit(lx + 10, ly, lf, label, lc, cb, COL_W - 2 - 15);
-            } else
-                cv_text_fit(lx, ly, lf, label, lc, cb, COL_W - 2 - 5);
-            }
+            /* the label at the top left: (V10.9.07) in M where it fits the card (capitals rows 4..14), else S (a lens:
+             * X), MID; a parameter MOTION drives, an armed action: THEME */
+            const char *q = lb;
+            const aafont_t *lf;
+            while (*q && *q != '/')                     /* (M's slash reaches the value's row: "UP/DN" small) */
+                q++;
+            lf = kind != LK_TALL && !*q && text_w(&AF_M, lb) <= COL_W - 2 - 5 ? &AF_M : lz_on() ? &AF_X : &AF_S;
+            int32_t ly = lf == &AF_M ? -1 : lf == &AF_X ? CARD_XY : 1;   /* (M: capitals rows 3..13) */
+            cv_text_fit(lx, ly, lf, lb, lc, cb, COL_W - 2 - 5);
         }
         cv_scroll = 0;
         if (kid >= 0)                                   /* "[OCT+]": the keycap (accent: it would act; DIM: it would not) */
             x = cv_keycap(5, ry + 2, (uint32_t)kid, vc == T_ACCENT || vc == T_DIM ? vc : T_KEY, T_INK, cb);
-        else if (vf != &AF_S) {                         /* (M: its capitals rows ry + 3 .. 13, inside the strip that rolls) */
+        else if (vf != &AF_S) {                         /* (V: its capitals rows ry + 1 .. 18; M: ry + 4 .. 14; inside the
+                                                         * strip that rolls) */
             if (!ui.roll[c].from[0] && val[0] && vf == &AF_M)
                 GFX_HOOK_ALIGN(0, ry, COL_W, ry + ROLL_H, AL_V, "card value in its roll window");
-            x = roll_text(c, 5, ry - 1, val, vc, vf);
+            x = roll_text(c, 5, vf == &AF_V ? ry + 1 - AF_V_CAP_Y : ry + 4 - AF_M_CAP_Y, val, vc, vf);
         } else if (free)                                /* (a name: ellipsised where it must be) */
-            x = cv_free_text(5, ry + 2, vf, val, vc, cb, room - uw);
+            x = cv_free_text(5, ry + 5 - AF_S_CAP_Y, vf, val, vc, cb, room - uw);
         else
-            x = cv_text_fit(5, ry + 2, vf, val, vc, cb, room - uw);
-        if (unit[0]) {
-            int32_t uy = ry + 2;
+            x = cv_text_fit(5, ry + 5 - AF_S_CAP_Y, vf, val, vc, cb, room - uw);
+        if (unit[0]) {                                  /* on the value's baseline (S) */
+            int32_t uy = (vf == &AF_V ? ry + 19 : vf == &AF_M ? ry + 15 : ry + 14) - AF_S_CAP_Y - AF_S_CAP_H;
             GFX_HOOK_ALIGN(0, 0, 0, uy + AF_S.asc, AL_B, "card unit on its value's baseline");
-            cv_text_on(x + 3, uy, &AF_S, unit, T_MID, cb);   /* on the value's baseline (S) */
+            cv_text_on(x + 3, uy, &AF_S, unit, T_MID, cb);
         }
         if (!strip && curve != DJF_NOCURVE && kind != LK_TALL) {   /* (0.9.1) the DJ FILTER: its response */
             uint16_t gc = hot && !lz_on() ? T_ACCENT : vc == T_DIM ? T_DIM : lz_on() ? (gk ? gk : vc) : gauge_col(ratio);
@@ -780,13 +791,8 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
         } else if (!strip && ratio >= 0) {              /* the gauge: a 2 px LINE track, the value THEME on it */
             int32_t gw = COL_W - 10, fx = ratio * gw / 1000;
             uint16_t gc = hot && !lz_on() ? T_ACCENT : vc == T_DIM ? T_DIM : lz_on() ? (gk ? gk : vc) : gauge_col(ratio);
-            if (lz_on() && kind != LK_TALL) {   /* COLORS: 3 px, rounded, as the 0.6's */
-                cv_rrect(5, ch - 6, gw, 3, 1, T_LINE, cb);
-                cv_rrect(5, ch - 6, fx < 3 ? 3 : fx, 3, 1, gc, T_LINE);
-            } else {
-                cv_rect(5, ch - 5, gw, 2, T_LINE);
-                cv_rect(5, ch - 5, fx < 2 ? 2 : fx, 2, gc);
-            }
+            cv_rrect(5, ch - 5, gw, 3, 1, T_LINE, cb);   /* (V10.9.07: 3 px, rounded, as the lens's; under the larger value) */
+            cv_rrect(5, ch - 5, fx < 3 ? 3 : fx, 3, 1, gc, T_LINE);
         }
     }
     cv_oy = 0;

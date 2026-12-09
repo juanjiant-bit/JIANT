@@ -13,11 +13,16 @@
 #define GOY 11                                       /* graphs drawn on a 100 px scale sit at y 11..111 */
 /* (0.8.9) a tile in a lens's panel (FX's modules, the menu's tabs): a rounded RAISE box (r 4), the one picked framed in
  * fc (the mock-up's card and its stroke). What lies under its words: RAISE */
-static void lz_tile(int32_t x, int32_t y, int32_t w, int32_t h, int sel, uint16_t fc)
+static BTAPP_FN void lz_tile_bt(int32_t x, int32_t y, int32_t w, int32_t h, int sel, uint16_t fc)   /* (V10.9.07: in the Bluetooth segment; lz_tile its gate) */
 {
     cv_rrect(x, y, w, h, 10, T_RAISE, cv_bg);           /* (V10.8.94, JIANT BIO: r 10, the pick a ring) */
     if (sel)
         cv_ring(x, y, w, h, 10, fc);
+}
+static void lz_tile(int32_t x, int32_t y, int32_t w, int32_t h, int sel, uint16_t fc)
+{
+    if (bt_hw_seg())
+        lz_tile_bt(x, y, w, h, sel, fc);
 }
 
 
