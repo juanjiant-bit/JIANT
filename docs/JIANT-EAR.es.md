@@ -1756,3 +1756,20 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
   - Lo que genera encaja con ellas: el bajo sigue los bombos del kit tal como está, y cada pista melódica toma su papel según su orden.
   - En el dibujo, la pista elegida está encendida y las otras apagadas.
 - Para que entre, las páginas nuevas (y ARP) van en el segundo segmento de código.
+
+### 0.69 Más movimiento: HOME estilo KIT, resorte de verdad, DELAY, MASTER, EQ, LIFE y MACROS (beta61)
+- **El pedido:** «a estas todavía les falta movimiento o rediseño para que tengan más coherencia con el resto; HOME lo llevaría más al estilo de KIT, y los resortes de SAMPLER más resorte».
+- **HOME › TRACKS:**
+  - Las seis pistas son pelotas grandes en fila, cada una de su color y del tamaño de su nivel (las muteadas, chicas y apagadas).
+  - Cuando una pista suena, su pelota salta y rebota como en KIT. El fondo toma el color de la última que sonó (como mucho 3 veces por segundo; con FLASH OFF queda fijo).
+  - La pista elegida lleva un anillo.
+- **HOME › TRACKS 2/3 (LIFE) y 3/3 (MACROS):** antes mostraban el dibujo de otra página.
+  - LIFE: las seis pistas en una ronda de pelotas que laten con su sonido. Cada perilla es una corriente de pelotitas de su color corriendo de pista a pista, tantas y tan rápidas como esté subida. STEREO abre la ronda.
+  - MACROS: cada macro es una columna de pelotitas tan alta como su valor, con una pelota grande arriba que se mueve; el recorrido posible queda marcado tenue.
+- **SAMPLER:** el resorte es ahora una espiral de verdad, con las vueltas de adelante en color y las de atrás oscuras y finas. En EDIT 1 cada golpe lo hace estirarse y encogerse hasta quedarse quieto. En las demás páginas del motor, KNOB 4 le pasa una onda.
+- **FX › DELAY:** antes la pantalla quedaba a veces toda de un color, vacía.
+  - El sonido es una pelota crema y sus repeticiones, una fila de pelotas cada vez más chicas y tenues (FEEDBACK), separadas según TIME.
+  - Cada una salta en su turno, así que una ola recorre la fila.
+  - TONE elige el color (de azul oscuro a amarillo) y MIX la intensidad. PING alterna arriba y abajo; DIGITAL dibuja cuadrados y REVERSE, anillos.
+- **FX › MASTER:** las seis pistas giran como pelotitas alrededor de la pelota roja, más grandes y más cerca cuando suenan. CLIP, PUNCH y DUCK siguen como antes.
+- **FX › EQ:** 26 columnas de pelotitas que bailan con lo que suena, simétricas sobre una línea media. Cada banda las sube o las baja en su color, y su manija es una pelota grande a la altura de su ganancia.
