@@ -1096,19 +1096,25 @@ static uint32_t ear_target(const track_t *t);           /* (smp_bank.c) */
 static const uint16_t PL_NI[8] = {RM_RED, RM_YEL, RM_PINK, RM_GREEN, RM_SKY, RM_LILAC, PL_ORANGE, RM_CREAM};
 #define PL_YT (-(int32_t)PL_MID_PAD)                    /* (a picture's top and bottom rows, its 120-row frame centred) */
 #define PL_YB ((int32_t)PL_MID_H - (int32_t)PL_MID_PAD)
-/* (beta51) a forest's trunks, edge to edge, a branch or two each, mounds at their feet: LFO's and GRAIN's */
-static void pl_trees(uint16_t c)
+/* (beta51) a forest's trunks, each with two branches and a twig, mounds at their feet: LFO's and GRAIN's; (beta53)
+ * scrolled left by off (px), wrapping every per px; w the trunks' width added (the near ones: thicker) */
+static void pl_trees(uint16_t c, int32_t off, int32_t per, int32_t w)
 {
     static const uint8_t TX[6] = {16, 66, 104, 152, 178, 220}, TW[6] = {10, 6, 12, 7, 11, 6};
-    uint32_t i;
+    uint32_t i, j;
     for (i = 0; i < 6u; i++) {
-        int32_t x = TX[i], y = 20 + (int32_t)(pl_hash(i * 31u) % 50u), d = i & 1u ? 1 : -1;
-        pl_sq(x - TW[i] / 2, PL_YT, TW[i], PL_YB - PL_YT, c);
-        pl_band(x, y, x + d * 26, y - 22, 3, c);
-        pl_band(x, y + 34, x - d * 18, y + 18, 3, c);
+        int32_t x = ((int32_t)TX[i] * per / 240 - off % per + per) % per - 30, tw = TW[i] + w;
+        if (x < -40 || x > 270) continue;
+        pl_sq(x - tw / 2, PL_YT, tw, PL_YB - PL_YT, c);
+        for (j = 0; j < 2u; j++) {
+            int32_t d = (i + j) & 1u ? 1 : -1, y = 10 + (int32_t)(pl_hash(i * 31u + j * 7u) % 70u) + (int32_t)j * 30,
+                    l = 16 + (int32_t)(pl_hash(i * 5u + j) % 14u) + w, bx = x + d * (tw / 2 + l), by = y - l * 3 / 4;
+            pl_seg(PL_Q(x), PL_Q(y), PL_Q(bx), PL_Q(by), PL_Q(2) + w * 4, c);
+            pl_seg(PL_Q(x + d * (tw / 2 + l / 2)), PL_Q(y - l * 3 / 8), PL_Q(x + d * (tw / 2 + l / 2 + 4)), PL_Q(y - l * 3 / 8 - 12), 20 + w * 3, c);
+        }
     }
-    pl_oval(PL_Q(44), PL_Q(PL_YB), PL_Q(46), PL_Q(14), c, 256);
-    pl_oval(PL_Q(196), PL_Q(PL_YB - 2), PL_Q(40), PL_Q(16), c, 256);
+    pl_oval(PL_Q(44 - off % 240 + (off % 240 > 100 ? 240 : 0)), PL_Q(PL_YB), PL_Q(46), PL_Q(14), c, 256);
+    pl_oval(PL_Q(196 - off % 240 + (off % 240 > 230 ? 240 : 0)), PL_Q(PL_YB - 2), PL_Q(40), PL_Q(16), c, 256);
 }
 /* (beta51, the owner's mock: "un bosque de noche, los granos son luciernagas") EDIT GRAIN: a forest at night, its
  * fireflies as many as DENSITY, as big as SIZE, as far from where they read as SPRAY; each grain sounding a firefly
@@ -1120,7 +1126,7 @@ static void pm_grain(void)
     int32_t pos = clamp(t->p[P_E1], 0, 127), size = clamp(t->p[P_E2], 0, 127), den = clamp(t->p[P_E3], 0, 127),
             spr = clamp(t->p[P_E4], 0, 127), px = 12 + 216 * pos / 128, d;
     pl_ground(RM_BLACK);
-    pl_trees(ux_mix(RM_BLACK, RM_CREAM, 9));
+    pl_trees(ux_mix(RM_BLACK, RM_CREAM, 9), 0, 240, 0);
     nf = 5u + (uint32_t)den * 22u / 127u;
     for (k = 0; k < nf; k++) {                          /* the fireflies: drifting round where it reads */
         uint32_t h = pl_hash(k * 97u + 5u);
@@ -1201,16 +1207,22 @@ static void pm_lfo(void)
     static const uint8_t DP[4] = {P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP};
     static const uint16_t TC[3] = {RM_YEL, RM_PINK, RM_GREEN};
     uint32_t span = 0xFFFFFFFFu / 147u, k;
-    int32_t am = 64, i;
+    int32_t am = 64, i, fo;
     for (k = 0; k < 4u; k++)
         if (str_eq(pl_card[k].l, "DEPTH") && pl_card[k].r >= 0) am = 18 + pl_card[k].r * 62 / 1000;
     pl_ground(RM_COBALT);
-    pl_trees(ux_mix(RM_BLACK, RM_COBALT, 6));
+    {   /* (beta53, the owner: "que los arboles se muevan hacia la izquierda como si el lfo estuviese yendo rapidisimo")
+         * the forest scrolling left, faster with RATE; the near trees passing in front (drawn after it) */
+        int32_t sp = 10 + (str_eq(pl_card[0].l, "RATE") && pl_card[0].r >= 0 ? pl_card[0].r * 50 / 1000 : 20);
+        fo = (int32_t)(anim_at % 1000000u) * sp / 100;
+    }
+    pl_trees(ux_mix(RM_BLACK, RM_COBALT, 40), fo, 240, 0);
     for (i = 36; i >= 1; i--) {                         /* the trail: from the oldest */
         int32_t y = PL_Q(60) - lfo_wave((track_t *)t, t->lfo_ph - (uint32_t)i * 5u * span) * am * 16 / 32768;
         pl_disc(PL_Q(176 - i * 5), y, 22 + (36 - i) * 58 / 36, TC[(uint32_t)i % 3u], 256, 0);
     }
     pl_disc(PL_Q(176), PL_Q(60) - lfo_wave((track_t *)t, t->lfo_ph) * am * 16 / 32768, PL_Q(10), RM_YEL, 256, 0);
+    pl_trees(RM_BLACK, fo * 2 + 400, 1440, 10);        /* (the near ones: twice as fast, black, one now and then) */
     for (k = 0; k < 4u; k++)                            /* where it goes: the first destination it has */
         if (t->p[DP[k]]) {
             int32_t w = text_w(&AF_S, DN[k]) + 16;
