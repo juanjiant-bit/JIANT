@@ -40,14 +40,21 @@ enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_FM6BANK 
 /* (JIANT EAR) the songs (song_chain.c): one object each, songs 1..4 OBJ_PROJECT0..3 (0x97000..0x9EFFF, the four project
  * slots' sectors), songs 5..8 OBJ_SONG1..+3 at 0xA0000..0xA7FFF; the song index (the songs' rows) at 0xD8000 / 0xD9000.
  * 0xA8000..0xD7FFF: the sample bank (smp_bank.c, 192 KiB); 0xDA000..0xDBFFF free (once the JAM takes) */
+#if BOARD_SMK37                                 /* (SMK-37, docs/SMK37-EAR.md: the bank in store B, smk_store.c) */
+#define FL_SAMPLES FL_UFL_LO
+#define FL_SAMPLES_SIZE (FL_UFL_HI - FL_UFL_LO)
+#else
 #define FL_SAMPLES 0xA8000u                    /* the sample bank's flash (smp_bank.c SB_DIR) */
 #define FL_SAMPLES_SIZE (48u * 4096u)
+#endif
 #define OBJ_FM6VB 64u                          /* the voice bank's commit records (fm6_vbank.c; >= OBJ_COUNT: st_load never
                                                 * takes one, no object takes its sector) */
 _Static_assert(OBJ_FM6VB >= OBJ_COUNT, "the voice bank's record type is no object's");
 #define ST_OBJ_BAD(obj) ((obj) >= OBJ_COUNT)   /* no object of st_load's */
+#if !BOARD_SMK37
 _Static_assert(0xA0000u + (OBJ_COUNT - OBJ_SONG1) * 2u * ST_SECTOR == FL_SAMPLES && FL_SAMPLES + FL_SAMPLES_SIZE == 0xD8000u,
                "the sample bank: after songs 5..8, up to the song index");
+#endif
 static uint32_t song_obj(uint32_t n) { return n < 4u ? OBJ_PROJECT0 + n : OBJ_SONG1 + (n - 4u); }   /* song n's object */
 
 typedef struct {
@@ -78,6 +85,9 @@ static uint32_t st_crc32_add(uint32_t c, const void *p, uint32_t n)   /* zlib CR
 }
 static uint32_t st_crc32(const void *p, uint32_t n) { return ~st_crc32_add(0xFFFFFFFFu, p, n); }
 
+#if BOARD_SMK37
+#include "smk_store.c"                         /* (SMK-37) st_sector in the SMK's windows, the store's owner tag */
+#else
 static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1) */
 {
     if (obj == OBJ_SETTINGS)
@@ -94,6 +104,7 @@ static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy 
         return 0xDC000u + (obj - OBJ_UPRESET0) * 2u * ST_SECTOR + copy * ST_SECTOR;
     return 0x97000u + (obj - OBJ_PROJECT0) * 2u * ST_SECTOR + copy * ST_SECTOR;
 }
+#endif
 
 static uint8_t st_buf[ST_PAYLOAD_MAX] __attribute__((aligned(4), section(".lowbuf")));   /* (0.9.0: app.ld LOWBUF, was
                                                    * .bss: main loop only, zeroed at boot as .bss) */

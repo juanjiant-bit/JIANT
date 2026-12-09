@@ -1918,6 +1918,15 @@ static void persist_boot(void)                    /* before settings_init / pane
 #if FELUCCA_FLASH
     persist_t p;
     uint32_t f = irq_save();
+#if BOARD_SMK37
+    /* (SMK-37, docs/SMK37.md) the store only with FELUCCA_SMK_FLASH=1 and only on the SMK's own part (0xEB6014,
+     * hal/fm1_flash_map.h FL_JEDEC_OK), in the SMK's windows; else RAM-only, as JIANT on any unknown part */
+    uint32_t id = FL_FAR(fl_jedec_ram)();
+#if FELUCCA_SMK_FLASH
+    flash_ok = FL_JEDEC_OK(id);
+#endif                                                  /* (else RAM-only: flash_ok the constant 0, storage_hw.c) */
+    fl_jedec_id = id;                                   /* (MENU > DISPLAY > PANEL AUTO: A on the SMK's part) */
+#else
     {                                                   /* a 1 MiB part, else stay RAM-only: Puya's 0x856014, or
                                                          * 0xB36014 (another maker's, the same type and capacity) in
                                                          * the units sold from late 2026 (the logo on the front). The
@@ -1927,9 +1936,17 @@ static void persist_boot(void)                    /* before settings_init / pane
         flash_ok = id == 0x856014u || id == 0xB36014u;
         fl_jedec_id = id;                               /* (V10.8.63: MENU > DISPLAY > PANEL AUTO) */
     }
+#endif
     irq_restore(f);
     if (!flash_ok)
         return;
+#if BOARD_SMK37 && FELUCCA_SMK_FLASH
+    if (st_owner_check() < 0) {                    /* never parse another ported firmware's store (storage.c): */
+        flash_ok = 0;                              /* not cleared, so RAM-only until the next boot */
+        st_foreign = 1;
+        return;
+    }
+#endif
     {
         int n = st_load(OBJ_SETTINGS, &p, sizeof p);
         if (settings_import(&p, n)) {

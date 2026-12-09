@@ -39,7 +39,10 @@ typedef struct {
 _Static_assert(sizeof(sb_ent_t) == 16u && sizeof(sb_dir_t) == 16u + 16u * SMP_N, "the bank's directory");
 static sb_dir_t sb_dir;
 
-#if FELUCCA_FLASH
+#ifndef SB_FAILED
+#define SB_FAILED "SAVE FAILED"
+#endif
+#if FELUCCA_FLASH && !(BOARD_SMK37 && !FELUCCA_SMK_FLASH)   /* (SMK-37 RAM-only: no bank, docs/SMK37-EAR.md) */
 _Static_assert(FL_STORE_OK(SB_DIR, SB_END - SB_DIR), "the sample bank: inside the store's flash, outside the code");
 _Static_assert(SB_DIR >= 0x93000u, "the sample bank: in the plain XIP window");
 _Static_assert(sizeof proj_scratch >= 4096u, "the bank's bounce: a sector");
@@ -212,7 +215,7 @@ static void tm_poll(void)
         if (song.playing || srec.st != RQ_OFF)
             ui_message("STOP TO SAVE");
         else
-            ui_message(smp_bank_save() ? "SAVE FAILED" : "SAMPLES SAVED");
+            ui_message(smp_bank_save() ? SB_FAILED : "SAMPLES SAVED");
         break;
     default:
         ui_message("DO: CUT OR SAVE");
@@ -285,7 +288,7 @@ static void smp_poll(void)
             if (song.playing || srec.st != RQ_OFF)
                 ui_message("STOP TO SAVE");
             else
-                ui_message(smp_bank_save() ? "SAVE FAILED" : "SAMPLES SAVED");
+                ui_message(smp_bank_save() ? SB_FAILED : "SAMPLES SAVED");
             break;
         case DO_CHOP: {
             static char m[24];

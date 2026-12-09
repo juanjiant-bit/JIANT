@@ -505,5 +505,7 @@ else
         run "stems from the browser build (web/emu/stems.js): a backup in, each part alone, the song once round, WAV + ZIP" node web/emu/stems_test.mjs build/emu/felucca.wasm
 fi
 
+run "SMK-37 board (docs/SMK37-EAR.md): tests/smk_tests.sh" sh tests/smk_tests.sh
+
 [ $fail -eq 0 ] && echo "ALL HOST TESTS PASSED" || { echo "HOST TESTS FAILED"; exit 1; }
 

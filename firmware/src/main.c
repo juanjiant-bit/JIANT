@@ -71,6 +71,9 @@ void fm1_timer5_irq(void)
     if (owed & 2u)
         uart_midi_poll();
 #endif
+#if BOARD_SMK37 && FELUCCA_SMK_TRS
+    smk_mo_poll();                              /* (SMK-37) TRS MIDI OUT: a byte when the last has gone */
+#endif
     owed = 0;
 }
 extern void isr_timer5(void);
@@ -315,7 +318,7 @@ static __attribute__((noinline)) void boot_splash(void)
         master_poll();
     }
 }
-#if FELUCCA_BT
+#if FELUCCA_BT || (BOARD_SMK37 && FELUCCA_SEG2)
 static uint8_t seg_ok;                                  /* the cold segments are this build's (bt_hw_seg) */
 #endif
 static void fm1_main(void)
@@ -340,7 +343,7 @@ static void fm1_main(void)
     fm1_input_init();
     fm1_adc_init();
     panel_init();
-#if FELUCCA_BT
+#if FELUCCA_BT || (BOARD_SMK37 && FELUCCA_SEG2)   /* (SMK-37: the second code segment alone, seg2.c) */
     seg_ok = (uint8_t)bt_hw_seg();                      /* (V10.15) the segment checked (the plain XIP window set: its
                                                          * interrupts-off moment under the splash) */
 #endif
@@ -355,15 +358,27 @@ static void fm1_main(void)
 #if FELUCCA_UART
     uart_midi_init();
 #endif
+#if BOARD_SMK37 && FELUCCA_SMK_TRS
+    smk_mo_init();                            /* (SMK-37) TRS MIDI OUT: UART1 TX on PC7 */
+#endif
     boot_leds();
     timer5_start();
     fm1_guard_lock_top();
     fm1_irq_enable_all();
     fm1_delay_ms(30);
+#if BOARD_SMK37
+    if (!(((fm1_in.buttons >> FM1_BTN_OCT_DOWN) & 1u) && ((fm1_in.buttons >> panel.btn[B_SAVE]) & 1u)))   /* (SMK-37:
+                                                 * OCTAVE- + BT, as the FM-1's OCT- + SAVE) */
+#else
     if (!((fm1_in.buttons & 1u) && ((fm1_in.buttons >> panel.btn[B_SAVE]) & 1u)))   /* (V10.8.63) MENU > PANEL (OCT- + SAVE held
                                                  * at power-on: A this time, in case B leaves the screen dark) */
+#endif
         lcd_panel_apply(lcd_panel_is_b(favorites.factory[15][15] & 3u, fl_jedec_id), 1);
+#if BOARD_SMK37
+    if ((fm1_in.buttons & FM1_OCT_BOTH) == FM1_OCT_BOTH) {   /* (SMK-37: OCTAVE- 4, OCTAVE+ 5) */
+#else
     if ((fm1_in.buttons & 3u) == 3u) {
+#endif
         panel_setup();                        /* OCT- + OCT+ held at power-on */
         settings_save();
     }
@@ -395,7 +410,7 @@ static void fm1_main(void)
     if (pw_crumb == PW_CR_SKIP) ui_message("SAFE START: POWER SETUP SKIPPED");
     else pw_crumb = 0;                         /* (V10.46) the UI is up: the supply setup went well */
     bt_boot(boot_clean);                       /* (V10.12) BLUETOOTH's boot guard (bt.c) */
-#if FELUCCA_BT
+#if FELUCCA_BT || (BOARD_SMK37 && FELUCCA_SEG2)
     ui.segbox = (uint8_t)!seg_ok;            /* (V10.7.22) the segment missing: said over the screen (ui_draw.c) */
 #endif
 

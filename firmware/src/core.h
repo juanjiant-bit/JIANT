@@ -1092,6 +1092,13 @@ static __attribute__((noinline, unused)) uint32_t seed_fuse(uint32_t a, uint32_t
 #define BTAPP_RO __attribute__((section(".btapp.rodata"), used))
 #define BTAPP_FN __attribute__((section(".btapp.text"), used, noinline))
 static int bt_hw_seg(void);                             /* bt_hw.c */
+#elif BOARD_SMK37 && FELUCCA_SEG2
+/* (SMK-37) no Bluetooth segment: the app's code the FM-1 keeps there (.btapp) goes to the SMK's second code segment
+ * with C2's (.c2.btapp: tools/build.py c2_check reads it as the FM-1's .btapp, run only behind bt_hw_seg()), and
+ * bt_hw_seg() checks that segment alone, in the app area's plain tail (seg2.c) */
+#define BTAPP_RO __attribute__((section(".c2.btapp.rodata")))
+#define BTAPP_FN __attribute__((section(".c2.btapp.text"), noinline))
+static int bt_hw_seg(void);                             /* seg2.c */
 #else
 #define BTAPP_RO
 #define BTAPP_FN
