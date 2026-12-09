@@ -44,7 +44,7 @@ enum { FXC_AMB, FXC_DUB, FXC_HEAVY, FXC_CUT, FXC_CLUB };
 static const rb_sty_t RB_STY[8] C2_RO = {
     /* AMBIENT 60 .. 72: no drums, a pedal, sus pads struck (no swell from silence), glass, a sparse bell */
     {15, 60, 72, 0, 20, DM_NONE, 2, FL_NONE, 0, {BA_PEDAL, BA_PEDAL, BA_FIFTHS}, {PR_SUS, PR_DREAM, PR_ONE}, 4, CS_HOLD, VM_SUS,
-     AP_GLASS, LD_SPARSE, A5(0, 70, 95, 40, 35), R6(RS(RE_WAVE, 4), RS(RE_WAVE, 14), RS(RE_MATH, 3), RS(RE_MATH, 11)), 0, RF_AMB, 0, FXC_AMB,
+     AP_GLASS, LD_SPARSE, A5(0, 70, 95, 40, 35), R6(RS(RE_WAVE, 4), RS(RE_WAVE, 14), RS(RE_MATH, 3), RS(RE_MATH, 10)), 0, RF_AMB, 0, FXC_AMB,
      {SC_MAJ, SC_DOR, SC_LYD, SC_MAJ}, {4, 5, 7, 9}, {0, 0, 0}, 36, 0, 0, {-2, 2, 6, 4}, 0, 0},
     /* DUB TECHNO: the chord stab (MATH) into the delay and a big room, a sub on the offbeat, hats only */
     {0, 118, 122, 0, 0, DM_TECHNO, 6, FL_NONE, 0, {BA_MT1, BA_OFFBEAT, BA_MT2}, {PR_MSTAB, PR_I_IV, PR_ONE}, 4, CS_DUB, VM_PLANE,
@@ -122,10 +122,49 @@ C2_IN static void rb_sound(track_t *t, uint32_t r, uint32_t code)
     }
     if (r == RL_PAD && t->p[P_ATK] > 24) t->p[P_ATK] = 24;   /* (the chord struck: its transient on the downbeat) */
 }
-/* the kit: DRUM-W's factory kit (its lanes, layers, sends, snare), the kick in front */
-C2_IN static void rb_kit(track_t *t, const rb_sty_t *S)
+/* (v1.6.1, the owner: "every station the same drum kit and synth in other patterns: four sounds, no radio, not even
+ * one artist's records") each station its own palette, an artist: its kit of four the style's, each role's sound of
+ * four (WAVE MATH HIVE; the first the style's own), then its own design (rb_design): the envelope, the filter, the
+ * drive, the place, the sends. The pools kept to sounds of the style's cost (no unison stacks) and without the struck
+ * high partials (MATH BELL, FM BELL, CHIME, CAMPANA: the chirps) */
+#define W_(p) RS(RE_WAVE, p)
+#define M_(p) RS(RE_MATH, p)
+#define H_(p) RS(RE_HIVE, p)
+static const uint8_t RB_KITS[8][4] C2_RO = {{2, 2, 2, 2}, {6, 7, 3, 1}, {2, 1, 3, 10}, {7, 1, 4, 0}, {4, 7, 1, 2}, {8, 9, 5, 3},
+                                         {8, 11, 3, 4}, {9, 3, 5, 2}};
+static const uint8_t RB_POOL[8][4][4] C2_RO = {       /* [style][bass pad lead arp][4]: the role's own engine's presets
+                                                         * (one engine's code a role: the lines model's worst block),
+                                                         * each measured without chirps */
+    {{W_(4), W_(19), W_(11), W_(8)}, {W_(14), W_(2), W_(16), W_(5)}, {M_(3), M_(10), M_(8), M_(6)}, {M_(10), M_(3), M_(8), M_(2)}},
+    {{W_(4), W_(11), W_(8), W_(19)}, {M_(5), M_(3), M_(2), M_(8)}, {0, 0, 0, 0}, {0, 0, 0, 0}},
+    {{W_(11), W_(8), W_(9), W_(19)}, {M_(5), M_(3), M_(2), M_(8)}, {M_(3), M_(10), M_(8), M_(6)}, {0, 0, 0, 0}},
+    {{M_(4), M_(2), M_(4), M_(8)}, {M_(5), M_(3), M_(2), M_(8)}, {M_(6), M_(8), M_(10), M_(3)}, {0, 0, 0, 0}},
+    {{W_(11), W_(10), W_(8), W_(12)}, {M_(5), M_(2), M_(3), M_(8)}, {M_(6), M_(8), M_(10), M_(3)}, {0, 0, 0, 0}},
+    {{W_(8), W_(12), W_(10), W_(11)}, {M_(5), M_(3), M_(2), M_(8)}, {M_(6), M_(8), M_(3), M_(10)}, {0, 0, 0, 0}},
+    {{W_(11), W_(8), W_(19), W_(9)}, {M_(5), M_(3), M_(2), M_(8)}, {M_(3), M_(10), M_(8), M_(6)}, {0, 0, 0, 0}},
+    {{W_(11), W_(8), W_(19), W_(9)}, {M_(5), M_(3), M_(2), M_(8)}, {M_(3), M_(10), M_(8), M_(6)}, {0, 0, 0, 0}}};
+#undef W_
+#undef M_
+#undef H_
+/* the station's design on a role's sound: x its own draw (the same station, the same sound) */
+C2_IN static void rb_design(track_t *t, uint32_t r, uint32_t x)
 {
-    set_engine_of(t, ENGI_DRUM); apply_preset_to(t, S->kitp); dx_kit_load(S->kitp);
+    int32_t d = (int32_t)(x & 31u) - 16, e = (int32_t)(x >> 5 & 31u) - 16;
+    t->p[P_DEC] = (int16_t)clamp(t->p[P_DEC] - (d & 15), 4, 127);   /* (shorter, never longer: the voices' overlap, the CPU) */
+    t->p[P_REL] = (int16_t)clamp(t->p[P_REL] - (e & 7), 2, 127);
+    t->p[P_FCUT] = (int16_t)clamp(t->p[P_FCUT] + (int32_t)(x >> 10 & 15u) - 10, 30, 127);
+    t->p[P_FRES] = (int16_t)clamp(t->p[P_FRES] + (int32_t)(x >> 14 & 7u), 0, 90);
+    if (r == RL_BASS) return;                           /* (the sub kept: mono, centred, dry) */
+    if (r == RL_PAD && t->p[P_ATK] > 24) t->p[P_ATK] = 24;
+    if (x >> 18 & 1u) t->p[P_DIST] = (int16_t)clamp(t->p[P_DIST] + (int32_t)(x >> 19 & 31u), 0, 60);
+    t->p[P_PAN] = (int16_t)clamp(t->p[P_PAN] + (int32_t)(x >> 24 & 63u) - 32, -64, 64);
+    t->p[P_REV] = (int16_t)clamp(t->p[P_REV] + e, 0, 110);
+    t->p[P_DLY] = (int16_t)clamp(t->p[P_DLY] + d, 0, 100);
+}
+/* the kit: DRUM-W's factory kit (its lanes, layers, sends, snare), the kick in front */
+C2_IN static void rb_kit(track_t *t, uint32_t kp)
+{
+    set_engine_of(t, ENGI_DRUM); apply_preset_to(t, kp); dx_kit_load(kp);
     t->p[P_LN0] = 127; t->p[P_LN1] = 108; t->p[P_LN2] = 110; t->p[P_LN3] = 98; t->p[P_LN4] = 104; t->p[P_LN6] = t->p[P_LN7] = 100;
 }
 /* (alien_write.c aw_ports, v1.4.7) the references' laws on the kit: SWEEP's one sine down to the key's root (PITCH: 3/4
@@ -500,8 +539,13 @@ C2_FN static uint32_t rb_make(uint32_t s, uint32_t seed)
         motion_clear(t); track_defaults(t); gclear_all(t); lyr_set(k, ""); ott_put(k, 0);
         duck_dp[k] = 0; cru_v[k] = 0; clay[k][CL_ON] = 0; memset(fg_set[k], 0, sizeof fg_set[k]);
         t->p[P_MUTE] = (int16_t)(gs.role[k] >= RL_N);
-        if (gs.role[k] == RL_DRUM) rb_kit(t, S);
-        else if (gs.role[k] < RL_N) rb_sound(t, gs.role[k], S->snd[gs.role[k]]);
+        if (gs.role[k] == RL_DRUM) rb_kit(t, RB_KITS[s % 8u][(h >> 20) % 4u]);
+        else if (gs.role[k] < RL_N) {                   /* (v1.6.1) the station's palette: its sound of the role's four */
+            uint32_t r = gs.role[k], ri = r == RL_BASS ? 0u : r == RL_PAD ? 1u : r == RL_LEAD ? 2u : r == RL_ARP ? 3u : 4u;
+            uint32_t x = (h ^ (r + 1u) * 0x9E3779B9u) * 2246822519u, c = ri < 4u ? RB_POOL[s % 8u][ri][(x >> 27) % 4u] : 0u;
+            rb_sound(t, r, c ? c : S->snd[r]);
+            if (ri < 4u) rb_design(t, r, x ^ x >> 13);
+        }
         t->p[P_ROOT] = gs.root; t->p[P_SCALE] = gs.scale;
         load_end(t);
     }
