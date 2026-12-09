@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
 # JIANT FM for the standalone MPCs and the Force (ports/mpc-live).
 #   ports/mpc-live/build.sh [host]    this machine's build: build/mpc-live/host/jiant-fm (a fake device: --headless)
-#   ports/mpc-live/build.sh test      host build, then its tests (tests/live_test.cpp, --selftest, --headless,
+#   ports/mpc-live/build.sh test      host build, then its tests (tests/live_test.cpp, launcher_test.sh, --selftest, --headless,
 #                                     --persist-write/-read), and the MPC Sample app's control-map test
 #   ports/mpc-live/build.sh armv7     Gen1 MPCs and the Force (32-bit ARM hard-float, glibc 2.36 or older needed)
 #   ports/mpc-live/build.sh aarch64   Gen2 MPCs (Live III, One, Key)
@@ -91,6 +91,8 @@ test)
             || { cat "$H/device/log.txt"; echo "the device loop did not run"; exit 1; }
         echo "device loop (ALSA null, no screen): ok"
     fi
+    # the launcher on a stand-in MPC (systemctl and friends recorded)
+    sh ports/mpc-live/tests/launcher_test.sh "$H/launcher"
     # the MPC Sample app's control map and SAMPLE BROWSER logic, which this app shares
     ${CXX:-c++} -std=c++17 -Wall -Wextra -Werror -Iports/mpc-sample/src -o "$H/panel_map_test" ports/mpc-sample/tests/panel_map_test.cpp
     "$H/panel_map_test" >/dev/null && echo "mpc-sample panel_map_test: ok"

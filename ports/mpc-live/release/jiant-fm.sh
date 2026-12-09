@@ -11,7 +11,7 @@
 D=$(cd "$(dirname "$0")" && pwd)
 LOG="$D/jiant-fm.log"
 UNIT=jiant-fm
-R=/run/jiant-fm
+R=${JIANT_FM_RUN:-/run/jiant-fm}     # (the program in RAM; another folder only for the tests)
 log() { echo "$(date '+%F %T' 2>/dev/null) $*" >> "$LOG"; logger -t jiant-fm "$*" 2>/dev/null; }
 
 case "$(uname -m)" in
