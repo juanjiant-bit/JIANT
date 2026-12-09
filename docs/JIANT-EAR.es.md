@@ -1691,3 +1691,8 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
 - **El bosque:** los troncos del fondo, en azul oscuro, corren hacia la izquierda; más rápido cuanto más alto está RATE (de 100 a 600 px por segundo).
 - **Los de adelante:** cada tanto pasa un árbol negro y más grueso al doble de velocidad, por delante de la luciérnaga y su estela.
 - **Las ramas:** ahora son trazos redondeados (dos por tronco, cada una con una ramita); antes eran bandas finas que casi no se veían. GRAIN usa el mismo bosque, quieto.
+
+### 0.62 GRAIN vuelve a las pelotas; LFO, pelota en la onda (beta54)
+- **El pedido:** «Grains también prefiero las pelotitas, creo que prefiero las pelotitas nomás en todo; el nuevo ENV está bien; en el LFO aplicá este de las pelotitas» (el mock «B · Pelota en la onda»).
+- **EDIT › GRAIN:** vuelve el de la beta49: la nube de discos que suben desde donde lee cada grano, sobre la forma de onda; se saca el bosque con luciérnagas.
+- **LFO:** fondo negro; la onda es un trazo grueso de discos en amarillo, rosa y verde, en tramos de un mismo color que viajan con ella, y ocupa todo el alto (DEPTH, qué tan alta); una pelota grande crema la recorre. Se saca el bosque de las betas 51 a 53. El destino sigue en la píldora de arriba.
