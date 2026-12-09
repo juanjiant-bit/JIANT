@@ -1664,3 +1664,9 @@ CLAP, CHAT y OHAT (los tres bancos) pasan de µ-law 8 bit a ADPCM 4 bit. El ruid
     - El paso que suena va hueco, con un marco.
     - El paso que editás lleva una barra arriba.
 - **Pendiente:** en EDIT ya no se ve el nombre del sonido arriba (está en HOME). La idea es mostrarlo un par de segundos al cambiar de sonido, en el mismo renglón.
+
+### 0.58 Franja de perillas baja, números grandes y bolita (beta50)
+- **El pedido:** «Las barras de los 4 knobs son extremadamente altas, tapan animaciones y pantallas, los números o parámetros están muy chiquitos ... no me gusta la diferenciación con el color más oscuro ... me gustaban mucho más los círculos, pero quizás es más claro con las barras».
+- **Reparto:** 22 px de bloques arriba, 174 de dibujo (antes 142) y 44 de perillas (antes 76). Los dibujos de 120 filas quedan centrados (`PL_MID_PAD` 27) y su fondo llega a los bordes. El lienzo de la pantalla (`CV_MAX`) pasa a 240 × 174 (+11,5 KB del pool, que tenía lugar).
+- **Cada perilla (`play_bot`):** un bloque de un solo color plano de la sala, sin la parte oscura. Arriba, el nombre chico. En el medio, el valor grande, en la letra de números (`AF_V`) si entra. Abajo, una línea fina con una bolita donde está el valor (la claridad de la barra con los círculos de antes). Si el valor no tiene rango, no hay línea. La que se gira lleva el nombre en una etiqueta negra. Las acciones (LOAD, SAVE) muestran OCT+.
+- **Listas con el alto nuevo:** ARP, CHORD, TOOLS y las filas de GLO se reparten en las 174 filas, y la lista de sonidos muestra 7 en lugar de 5.
