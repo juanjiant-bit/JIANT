@@ -1,6 +1,6 @@
 # JIANT FM on the Akai MPC and Force
 
-JIANT BIO **V10.8.92** (the FM-1's public firmware, JIANT FM until then: its engines, pages and songs) as the whole
+JIANT FM **V10.8.92** (the FM-1's public firmware: its engines, pages and songs) as the whole
 instrument of a standalone MPC: the firmware's core ([`ports/core`](../core), with `FELUCCA_HOST_POWER`: every track
 its own 8 voices, GEN at full size, the SAMPLE and GRAIN engines), JIANT's 240 x 240 screen at 2x in the middle of
 the MPC's 1280 x 800 touch screen, the FM-1's buttons, encoders and keys around it on the touch screen, and the MPC's

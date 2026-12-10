@@ -1,7 +1,7 @@
 JIANT FM {version} for the Akai MPC Sample
 ==========================================
 
-JIANT BIO V10.8.92, the FM-1's public firmware, as the MPC Sample's whole
+JIANT FM V10.8.92, the FM-1's public firmware, as the MPC Sample's whole
 instrument: six tracks, fifteen engines (the FM-1's thirteen: DRUM-X, ANALOG,
 PHASE, FM6, VOICE, ANIMAL, MATH, WHEEL, WEST, STRING, ADD, WAVE, EXT; and
 here SAMPLE and GRAIN), the sequencer, songs, the generator and the effects, on

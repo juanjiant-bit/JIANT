@@ -1,7 +1,7 @@
-# JIANT BIO on the M-VAVE SMK-37 Pro / Elite
+# JIANT FM on the M-VAVE SMK-37 Pro / Elite
 
 **Status: experimental.** The previous SMK-37 build (main, v0.9.18 line) has run on one owner's unit. This one is
-the port of that support to the public firmware **V10.8.92 "JIANT BIO"** (first made on V10.8.48, JIANT FM), with
+the port of that support to the public firmware JIANT FM **V10.8.92** (first made on V10.8.48), with
 **Rhythmer's control layout** (below). Everything new here was built and checked on the host only: every item marked
 *untested on hardware* must be checked on a unit.
 
