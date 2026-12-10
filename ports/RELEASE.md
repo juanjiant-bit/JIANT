@@ -4,7 +4,16 @@ GPL-3.0. **Not yet tried on an MPC Sample: testers welcome.**
 
 | File | What it is |
 | --- | --- |
-| `JIANT-FM-MPC-Sample-V10.8.92-mpc2.zip` | JIANT BIO for the **Akai MPC Sample**, started from the microSD card (README inside). |
+| `JIANT-FM-MPC-Sample-V10.8.92-mpc3.zip` | JIANT BIO for the **Akai MPC Sample**, started from the microSD card (README inside). |
+
+**Fixed in V10.8.92-mpc3:** the pads played every note at the same velocity (100), however hard they were hit. Now
+each hit plays at its own velocity, on every track and engine (chords, arp, recording and MIDI OUT too), through a curve
+made for the MPC's pads: a soft hit is clearly softer, a light-medium one already reaches high values.
+
+**New in V10.8.92-mpc3:** **SHIFT + pads 13..16** pick the pads' sensitivity: **OFF** (every hit 100), **SOFT** (the
+most sensitive), **NORMAL** (the default), **HARD**. It is the FM-1's MENU > CONTROL > **VELOCITY** (hold HOME for the
+MENU; **VEL MIN** there sets the softest hit's floor), kept on the card with the settings, and shown at the left of the
+screen. A held pad lights as bright as it was hit.
 
 **Fixed in V10.8.92-mpc2:** the fader (KNOB 4) and K1..K3 moved their parameter by the wrong amount (too far when moved
 fast, a short list at once, a wide value not to its end). Now they are absolute: bottom the minimum, top the maximum,
@@ -62,6 +71,16 @@ Problems and test reports: [Issues](https://github.com/juanjiant-bit/JIANT/issue
 **JIANT BIO V10.8.92 para la Akai MPC Sample: preview.** El último firmware público de la FM-1, V10.8.92 "JIANT BIO"
 (hasta ahora JIANT FM), como el instrumento entero de la MPC Sample, con los motores de samples que solo un CPU más
 grande puede correr. Gratis, GPL-3.0. **Todavía no se probó en una MPC Sample: buscamos testers.**
+
+**Arreglado en V10.8.92-mpc3:** los pads tocaban todas las notas con la misma velocity (100), sin importar la fuerza
+del golpe. Ahora cada golpe suena con su propia velocity, en todos los tracks y motores (acordes, arp, grabación y MIDI
+OUT también), con una curva hecha para los pads de la MPC: un golpe suave suena claramente más suave, uno medio-liviano
+ya llega a valores altos.
+
+**Nuevo en V10.8.92-mpc3:** **SHIFT + pads 13..16** eligen la sensibilidad de los pads: **OFF** (todos los golpes a
+100), **SOFT** (la más sensible), **NORMAL** (la de fábrica), **HARD**. Es MENU > CONTROL > **VELOCITY** de la FM-1
+(mantené HOME para el MENU; **VEL MIN** ahí fija el piso del golpe más suave), se guarda en la tarjeta con los ajustes y
+se ve a la izquierda de la pantalla. Un pad apretado se ilumina tan fuerte como se lo golpeó.
 
 **Arreglado en V10.8.92-mpc2:** el fader (KNOB 4) y K1..K3 movían su parámetro una cantidad equivocada (de más al moverlos
 rápido, una lista corta de una, un valor amplio sin llegar al final). Ahora son absolutos: abajo el mínimo, arriba el

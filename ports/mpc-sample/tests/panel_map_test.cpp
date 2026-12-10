@@ -30,6 +30,35 @@ int main()
     for (int i = 0; i < 3; ++i) p.button(PadBank, true, false);
     CHECK(p.window() == 3 && p.padKey(15) == 26, "bank D ends on the last key, G5");
 
+    {   // the pads' velocity: each strike carried to the core with its key (the core curves it, ports/core vel_test)
+        PanelMap v;
+        c = v.pad(2, true, 9);
+        CHECK(c.kind == Command::Keys && c.value == 1u << 2 && c.struck == 3 && c.velocity == 9,
+              "a soft hit (9): key 2 struck at 9");
+        c = v.pad(5, true, 127);
+        CHECK(c.value == (1u << 2 | 1u << 5) && c.struck == 6 && c.velocity == 127, "a hard one (127) beside it");
+        c = v.pad(2, false);
+        CHECK(c.kind == Command::Keys && c.value == 1u << 5 && c.struck == 0, "a release strikes nothing");
+        CHECK(v.pad(7, true, 0).velocity == 1 && v.pad(8, true, 200).velocity == 127, "the strike kept in 1..127");
+        v.pad(5, false); v.pad(7, false); v.pad(8, false);
+        v.button(Shift, true, false);
+        bool ok = true;
+        for (unsigned k = 0; k < kVelocityCurves; ++k) {
+            c = v.pad(kVelocityPad + k, true, 64);
+            ok = ok && c.kind == Command::Velocity && c.value == k;
+        }
+        CHECK(ok, "SHIFT + pads 13..16: VELOCITY OFF SOFT NORMAL HARD, no note");
+        v.button(Shift, false, false);
+        c = v.pad(kVelocityPad + 1, false);
+        CHECK(c.kind == Command::None, "their release plays nothing (SHIFT let go first)");
+        v.button(Shift, true, false);
+        c = v.pad(3, true, 50);
+        CHECK(c.kind == Command::Keys && c.struck == 4 && c.velocity == 50, "SHIFT + pads 1..12 still play");
+        v.button(Shift, false, false);
+        c = v.pad(15, true, 80);
+        CHECK(c.kind == Command::Keys && c.struck == 16, "pad 16 without SHIFT plays");
+    }
+
     c = p.button(PlayB, true, false);
     CHECK(c.kind == Command::Buttons && c.value == 1u << PLAY, "PLAY is PLAY");
     c = p.button(PlayB, false, false);

@@ -37,6 +37,31 @@ sound, or when the value changed elsewhere, the parameter keeps its value until 
 one detent per position, without acceleration. SHIFT + K1 is ALGORITHM (one track per position); MAIN VOLUME is
 MASTER.
 
+**The pads play at their velocity.** sample-base hands each pad's note-on with its strike as the MPC's surface sends
+it, 1..127, uncurved (sample-base `docs/HARDWARE.md`: strikes measured as low as 3; a held pad also sends polyphonic
+pressure, 0..127, not used here yet). Until V10.8.92-mpc3 the app turned the pads into the FM-1's key mask alone
+(`jiant_keys`) and the strike was dropped: the core's keys play their velocity from the FM-1's key scan (`vel_kb.h`
+`kb_velx`), which nothing here wrote, so every pad played 100. Now each pad's strike goes with its key
+(`Command::Keys` `struck`, `velocity`) and the core sets that key's velocity just before the key
+([`jiant_key_velocity`](../core/jiant_core.h)): the note takes it wherever the FM-1's sensed keys' velocity goes (every
+track and engine, chords, the arp, the recording, MIDI OUT, the matrix's VEL; each sound's EDIT > VEL after it). The
+curve is the FM-1's own MENU > CONTROL > **VELOCITY**, read as pad curves, 127 x (strike / 127) ^ gamma, then **VEL
+MIN**'s floor (20 by default) as on the FM-1:
+
+| VELOCITY | gamma | strike 3 | 12 | 24 | 40 | 64 | 96 | 127 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| SOFT | 0.3 | 53 | 72 | 84 | 95 | 106 | 118 | 127 |
+| NORMAL (default) | 0.45 | 39 | 56 | 70 | 83 | 98 | 114 | 127 |
+| HARD | 0.7 | 26 | 39 | 53 | 67 | 86 | 107 | 127 |
+| OFF | | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
+
+**SHIFT + pads 13..16** set it (OFF SOFT NORMAL HARD; their lights show which while SHIFT is held, the screen's left
+column always), or the MENU (hold HOME) > CONTROL > VELOCITY and VEL MIN; it is kept in the flash's settings, on the
+card. A held pad lights as bright as its note's velocity. Tested: `ports/core/vel_test.c` (the curves; a soft and a hard
+hit on every engine: the note's velocity and its level; OFF; the setting saved in the flash), `tests/panel_map_test.cpp`
+(the strike carried with its key, SHIFT + pads 13..16), `--persist-write` / `--persist-read` (a soft and a hard pad
+through the app; SHIFT + pad 16 coming back from the card in a new process).
+
 ## Build
 
 ```sh
@@ -49,7 +74,8 @@ Linux (or an ARM64 chroot under qemu-user) `build.sh` alone makes the MPC's bina
 (Debian bookworm, Ubuntu 22.04).
 
 The tests: the control map and the SAMPLE BROWSER's (`tests/panel_map_test.cpp`), the knobs and the fader as
-absolute controls on pages of different ranges, with pickup (`ports/core/knob_test.c`, in `ports/core/build.sh test`), a note through the whole firmware
+absolute controls on pages of different ranges, with pickup (`ports/core/knob_test.c`, in `ports/core/build.sh test`),
+the pads' velocity (`ports/core/vel_test.c`, there too), a note through the whole firmware
 (`--self-test`, which the SD boot also runs before it starts JIANT), the screen (`--preview`), the music saved on the
 card coming back in a new process (`--persist-write`, `--persist-read`), and the samples (`--samples-write`,
 `--samples-read`: slots loaded from a 24-bit 48 kHz stereo and a float 22.05 kHz mono WAV through `slots.json`, a bar of
@@ -196,7 +222,7 @@ packets, which needs checking that its output queue keeps a SysEx split that way
 ## Release
 
 ```sh
-python3 ports/mpc-sample/tools/make_release.py V10.8.92-mpc2 --binary <the ARM64 build>
+python3 ports/mpc-sample/tools/make_release.py V10.8.92-mpc3 --binary <the ARM64 build>
 ```
 
 writes `ports/mpc-sample/dist/JIANT-FM-MPC-Sample-<version>.zip`: an `autorun` folder for the top of the card (signed as

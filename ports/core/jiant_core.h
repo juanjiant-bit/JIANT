@@ -96,6 +96,22 @@ void jiant_buttons(uint32_t held);
 void jiant_keys(uint32_t held);
 void jiant_encoder(enum jiant_encoder role, int32_t steps);
 void jiant_master(uint32_t level);         /* the MASTER knob, 0..1023 */
+/* (V10.8.92-mpc3) velocity-sensing pads or keys of the host (the MPC Sample's pads): key k (0..26) struck at raw
+ * 1..127, as the controller sends it. Called just before jiant_keys sets the key's bit, the press plays at the velocity
+ * returned wherever the FM-1's sensed keys' velocity goes (seq.c KB_VEL: every track and engine, its chord, strum and
+ * arp, the recording, MIDI OUT, the matrix's VEL; each sound's EDIT > VEL amount after it). The curve is MENU > CONTROL
+ * > VELOCITY, the FM-1's own setting (kept in the flash with the settings), read as pad curves (jiant_pad_curve), then
+ * VEL MIN's floor. Without it a key plays 100, as the FM-1's keys with VELOCITY OFF. Returns the velocity, 1..127. */
+uint32_t jiant_key_velocity(uint32_t key, uint32_t raw);
+/* the pad curve alone: curve 0 OFF (every hit 100, the FM-1's VELOCITY OFF), 1 SOFT, 2 NORMAL (the default), 3 HARD:
+ * 127 x (raw / 127) ^ gamma, gamma 0.3 / 0.45 / 0.7 (a light hit reaches high values on SOFT, a hard one is needed
+ * on HARD; raw 127 is 127 on each), then floor (VEL MIN, 1..127) as the FM-1's keys: 1..127 onto floor..127 */
+uint32_t jiant_pad_curve(uint32_t curve, uint32_t floor, uint32_t raw);
+/* MENU > CONTROL > VELOCITY now (0 OFF 1 SOFT 2 NORMAL 3 HARD) and VEL MIN's floor (1..80); _set sets it as the menu
+ * does, says it on the screen and saves the settings (the flash: a port's file on its card) */
+uint32_t jiant_velocity_curve(void);
+uint32_t jiant_velocity_floor(void);
+void jiant_velocity_curve_set(uint32_t curve);
 /* KNOB 1..4 (knob 0..3) from an absolute control (a pot, a fader) at pos of 0..top, instead of jiant_encoder's
  * detents: bottom the parameter's first value, top its last, proportional between, whatever its range (a list, a
  * wide value), without KNOB ACCEL; pickup: a parameter it has not driven (another page, track, sound) follows once

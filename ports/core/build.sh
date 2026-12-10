@@ -38,6 +38,10 @@ if [ "${1:-}" = test ]; then
     $CC -O2 -ffp-contract=off -std=gnu99 -w "-DFELUCCA_VERSION=\"$VERSION\"" -Ibuild/gen -Ifirmware/src -Iports/core \
         ports/core/knob_test.c -lm -o "$OUT/knob_test"
     "$OUT/knob_test"
+    # pads with velocity (jiant_key_velocity: the MPC Sample's pads), MENU > CONTROL > VELOCITY as pad curves
+    $CC -O2 -ffp-contract=off -std=gnu99 -w "-DFELUCCA_VERSION=\"$VERSION\"" -Ibuild/gen -Ifirmware/src -Iports/core \
+        ports/core/vel_test.c -lm -o "$OUT/vel_test"
+    "$OUT/vel_test"
     # .. and the FM-1's side: that project loaded by the core built as the FM-1 is (no host power)
     $CC -O2 -ffp-contract=off -std=gnu99 -w "-DFELUCCA_VERSION=\"$VERSION\"" -Ibuild/gen -Ifirmware/src -Iports/core \
         ports/core/fm1_load_test.c -lm -o "$OUT/fm1_load_test"

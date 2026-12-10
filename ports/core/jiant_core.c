@@ -11,6 +11,7 @@
 #ifndef JIANT_NO_REAL_LOAD                   /* (web/emu/felucca_hp.c: the browser's clock is its audio's, as the emulator) */
 #define JIANT_REAL_LOAD 1
 #endif
+#include <math.h>
 #include <stdint.h>
 #include <time.h>
 #if defined(_WIN32)
@@ -240,6 +241,40 @@ JC_API void jiant_buttons(uint32_t held) { web_buttons(held); }
 JC_API void jiant_keys(uint32_t held) { web_keys(held); }
 JC_API void jiant_encoder(enum jiant_encoder role, int32_t steps) { web_enc((uint32_t)role, steps); }
 JC_API void jiant_master(uint32_t level) { web_master(level); }
+
+/* (V10.8.92-mpc3) pads with velocity (the MPC Sample's): the host's strike through MENU > CONTROL > VELOCITY as pad
+ * curves into the key's velocity (vel_kb.h kb_velx, which the FM-1's key scan writes: never here before, so every
+ * key played 100). Nothing of the firmware changes: the FM-1 and SMK-37 builds do not compile this file. */
+static const double JC_PAD_GAMMA[4] = {1.0, 0.3, 0.45, 0.7};    /* (OFF unused) SOFT NORMAL HARD */
+static const uint8_t JC_VEL_MIN[8] = {1, 10, 20, 30, 40, 50, 64, 80};   /* (vel.c VC_MIN: VEL MIN's places) */
+JC_API uint32_t jiant_pad_curve(uint32_t curve, uint32_t floor, uint32_t raw)
+{
+    uint32_t v;
+    curve &= 3u;
+    if (!curve)
+        return 100u;                                    /* (OFF: as the FM-1's keys) */
+    raw = raw < 1u ? 1u : raw > 127u ? 127u : raw;
+    floor = floor < 1u ? 1u : floor > 127u ? 127u : floor;
+    v = (uint32_t)(127.0 * pow((double)raw / 127.0, JC_PAD_GAMMA[curve]) + 0.5);
+    v = v < 1u ? 1u : v > 127u ? 127u : v;
+    return floor + (v - 1u) * (127u - floor) / 126u;   /* (vel.c vel_map's floor: no step) */
+}
+JC_API uint32_t jiant_velocity_curve(void) { return (VEL_SET ^ 0x0Au) & 3u; }      /* (vel.c vel_poll's reading) */
+JC_API uint32_t jiant_velocity_floor(void) { return JC_VEL_MIN[((VEL_SET ^ 0x0Au) >> 2) & 7u]; }
+JC_API uint32_t jiant_key_velocity(uint32_t key, uint32_t raw)
+{
+    uint32_t v = jiant_pad_curve(jiant_velocity_curve(), jiant_velocity_floor(), raw);
+    if (key < sizeof kb_velx)
+        kb_velx[key] = (uint8_t)(v ^ 100u);             /* (seq.c KB_VEL reads it at the key's press) */
+    return v;
+}
+JC_API void jiant_velocity_curve_set(uint32_t curve)
+{
+    menu_put(MI_VEL, curve & 3u);                       /* (as the menu sets it) */
+    ui_say("VELOCITY ", menu_vname(MI_VEL, curve & 3u));
+    ui.force = 1;
+    settings_save();                                    /* (as the menu's close: into the flash) */
+}
 
 /* ------------------------------------------------------------------ absolute knobs ---
  * KNOB 1..4 from a pot or a fader (jiant_knob_absolute). The FM-1's knobs are endless and relative, with KNOB ACCEL

@@ -83,6 +83,9 @@ private:
 
     // audio -> MIDI: the lights
     std::atomic<uint32_t> ledButtons_ {0}, ledKeys_ {0};
+    // audio -> MIDI, screen: each key's last velocity as the core played it (the pads' lights), VELOCITY's place
+    std::array<std::atomic<uint8_t>, jiant_port::kKeys> keyVel_ {};
+    std::atomic<uint32_t> velCurve_ {2};
 
     // audio -> service: the flash, copied 64 KiB a block once the firmware stopped writing for a while
     std::vector<uint8_t> flashCopy_;

@@ -113,8 +113,8 @@ void JiantApp::surface(const SurfaceEvent& event)
             A a = browser_.pad(unsigned(event.pad), kind == 0x90 && event.midi.value);
             if (a != A::None)
                 browser_action(a);
-            else
-                post(panel_.pad(unsigned(event.pad), kind == 0x90 && event.midi.value));
+            else                                // (the strike's velocity, 1..127: the core curves it)
+                post(panel_.pad(unsigned(event.pad), kind == 0x90 && event.midi.value, event.midi.value));
         }
         return;
     }
@@ -184,8 +184,13 @@ void JiantApp::lights(SurfaceLights& lights, Clock::time_point)
         if (browsing)                           // the browser: the slots (lit: loaded; bright: picked)
             c = p == browserSlot_.load(std::memory_order_relaxed) ? Rgb {127, 60, 0}
                 : slotFrames_[p].load(std::memory_order_relaxed) ? Rgb {30, 10, 0} : Rgb {2, 1, 0};
-        else if (held & (1u << p))
-            c = {100, 100, 100};
+        else if (panel_.shift() && p >= jiant_port::kVelocityPad)   // SHIFT: VELOCITY's four places, its own lit
+            c = p - jiant_port::kVelocityPad == velCurve_.load(std::memory_order_relaxed) ? Rgb {127, 48, 0} : Rgb {12, 12, 12};
+        else if (held & (1u << p)) {            // held: white as bright as the hit
+            unsigned v = keyVel_[key % jiant_port::kKeys].load(std::memory_order_relaxed);
+            uint8_t w = uint8_t(12 + (v ? v : 100) * 115 / 127);
+            c = {w, w, w};
+        }
         else if ((keys >> key) & 1u)
             c = {127, 48, 0};                   // JIANT's orange
         else
@@ -220,7 +225,12 @@ void JiantApp::lights(SurfaceLights& lights, Clock::time_point)
 void JiantApp::apply(const Command& c)
 {
     switch (c.kind) {
-    case Command::Keys: jiant_keys(c.value); break;
+    case Command::Keys:                         // a pad struck: its velocity first, then the key (seq.c KB_VEL)
+        if (c.struck && c.struck <= jiant_port::kKeys)
+            keyVel_[c.struck - 1u].store(uint8_t(jiant_key_velocity(c.struck - 1u, c.velocity)), std::memory_order_relaxed);
+        jiant_keys(c.value);
+        break;
+    case Command::Velocity: jiant_velocity_curve_set(c.value); break;   // SHIFT + pads 13..16 (saved in the flash)
     case Command::Buttons: jiant_buttons(c.value); break;
     case Command::Encoder: jiant_encoder(static_cast<enum jiant_encoder>(c.encoder), c.steps); break;
     case Command::Master: jiant_master(c.value); break;
@@ -275,6 +285,7 @@ void JiantApp::render(const AudioBlock& input, AudioBlock& output)
         voicesMost_.store(jiant_voices_sounding(), std::memory_order_relaxed);
     ledButtons_.store(jiant_led_buttons(), std::memory_order_relaxed);
     ledKeys_.store(jiant_led_keys(), std::memory_order_relaxed);
+    velCurve_.store(jiant_velocity_curve(), std::memory_order_relaxed);
     publish_screen();
     copy_flash_step();
 }
@@ -379,7 +390,8 @@ std::string JiantApp::status() const
            " jiant_governed=" + std::to_string(int(governed_.load())) + " slots_loaded=" +
            std::to_string([this] { unsigned n = 0; for (auto& f : slotFrames_) n += f.load() != 0; return n; }()) +
            " slot_loads=" + std::to_string(slotLoads_.load()) + " slot_saves=" + std::to_string(slotSaves_.load()) +
-           " sample_rec=" + std::to_string(recState_.load()) + " browser=" + std::to_string(int(browserOpen_.load()));
+           " sample_rec=" + std::to_string(recState_.load()) + " browser=" + std::to_string(int(browserOpen_.load())) +
+           " velocity=" + jiant_port::kVelocityName[velCurve_.load() % jiant_port::kVelocityCurves];
 }
 
 std::string JiantApp::command(const std::string& action, const std::string&, Hardware&)
@@ -437,6 +449,9 @@ void JiantApp::paint(juce::Graphics& g)
     text(juce::String::charToString(juce::juce_wchar('A' + w)), 0, 22, 40, 26, orange);
     text(key_name(first), 0, 58, 40, 11, grey);
     text(key_name(first + 15), 0, 72, 40, 11, grey);
+    text("VEL", 0, 160, 40, 10, grey);             // MENU > CONTROL > VELOCITY (SHIFT + pads 13..16)
+    text(jiant_port::kVelocityName[velCurve_.load(std::memory_order_relaxed) % jiant_port::kVelocityCurves], 0, 174, 40, 10,
+         orange);
     if (shift_.load(std::memory_order_relaxed))
         text("SHIFT", 0, 210, 40, 10, orange);
     text("JIANT", 280, 8, 40, 11, orange);

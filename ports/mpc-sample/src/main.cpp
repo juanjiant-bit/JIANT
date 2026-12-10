@@ -137,6 +137,26 @@ int persist(const char* dir, bool write)
     std::string expect = std::string(dir) + "/expect.bin";
     auto app = std::make_unique<JiantApp>(dir, 1);
     if (write) {
+        {   // the pads' velocity through the app (its queue, the core): a soft pad hit sounds softer than a hard one
+            jiant_port::PanelMap pads;
+            app->post({Command::Master, 800});
+            render_take(*app, 0.3, nullptr, -1);
+            double level[2];
+            for (int h = 0; h < 2; ++h) {
+                app->post(pads.pad(9, true, h ? 127 : 10));
+                level[h] = render_take(*app, 0.4, nullptr, -1).rms;
+                app->post(pads.pad(9, false));
+                render_take(*app, 1.5, nullptr, -1);
+            }
+            std::cout << "PADS soft hit (10) rms=" << level[0] << ", hard (127) rms=" << level[1] << '\n';
+            if (!(level[1] > level[0] * 1.3))
+                throw std::runtime_error("a hard pad hit is not louder than a soft one");
+            pads.button(jiant_port::Shift, true, false);   // SHIFT + pad 16: VELOCITY HARD, kept on the card
+            app->post(pads.pad(15, true, 90));
+            render_take(*app, 1.0, nullptr, -1);
+            if (jiant_velocity_curve() != 3)
+                throw std::runtime_error("SHIFT + pad 16 did not set VELOCITY HARD");
+        }
         jiant_generate(0, 777, 80, 2);
         render_take(*app, 4.0, nullptr, -1);
         {   // (V10.8: GEN's song is a RAM draft until SAVE > PROJECT saves it, as on the FM-1, and power-off drops it;
@@ -155,6 +175,9 @@ int persist(const char* dir, bool write)
         return 0;
     }
     render_take(*app, 0.5, nullptr, -1);
+    std::cout << "PERSIST velocity " << jiant_port::kVelocityName[jiant_velocity_curve() % 4] << '\n';
+    if (jiant_velocity_curve() != 3)
+        throw std::runtime_error("VELOCITY (SHIFT + pad 16: HARD) did not come back from the card");
     std::ifstream f(expect, std::ios::binary);
     std::vector<uint8_t> want((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>()), got = music();
     std::cout << "PERSIST read " << got.size() << " bytes of music, expected " << want.size() << '\n';

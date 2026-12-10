@@ -38,6 +38,12 @@ The MPC as the FM-1's panel
 - Pads 1-16: 16 of the FM-1's 27 keys. PAD BANK moves them: A F3-G#4,
   B A3-C5, C C#4-E5, D E4-G5 (SHIFT + PAD BANK back). The bank lights and
   the left of the screen show which.
+- The pads play at the velocity you hit them, on every track and engine.
+  SHIFT + pads 13-16 set how sensitive they are: OFF (every hit 100),
+  SOFT (the most sensitive), NORMAL (the default), HARD. It is the FM-1's
+  MENU > CONTROL > VELOCITY (hold HOME for the MENU; VEL MIN there sets
+  the softest hit's floor), kept on the card, shown at the left of the
+  screen ("VEL").
 - The three buttons above the screen: HOME, EDIT, GLO.
 - PAD FX: FX. KNOB FX: LFO. CHOP: ENV. 16 LEVELS: SCL. LOOP: ARP. SEQ: SEQ.
   SAMPLE SELECT: SAVE.
