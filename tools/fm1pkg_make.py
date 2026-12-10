@@ -27,7 +27,8 @@ build.py --release do).
 --board smk37 (the M-VAVE SMK-37, same AC791N, SPL and loader; after Melodee's fm1pkg_make.py) selects the SMK's
 flash layout: flash.bin is the stock PRCT, 0x9D000 bytes, and the app area carries the stock v016 region table (VM,
 PRCT, BTIF, USRTRIM, USRFLASH, USR) byte for byte, so a later return to stock sees the same regions. app.bin's slot
-(APP_SLOT) is the FM-1's: the encrypted region still ends at 0x92FFE.
+(APP_SLOT) is 40 KiB larger than the FM-1's (APP_SLOTS): the encrypted region ends at 0x9CFFE, as the stock v016 app's
+runs to 0x9C2D0.
 """
 import argparse
 import os
@@ -41,6 +42,11 @@ from pathlib import Path
 APP_SLOT = 0x8EA90
 FLASH_SIZE = 0x93000
 BOARD = "fm1"
+# (SMK-37, smkgen48) the SMK's app area is the stock PRCT [0, 0x9D000): its slot is the FM-1's + 0xA000, so the encrypted
+# region (the same app_area_head block, cfg_tool.bin, cfg) ends at 0x9CFFE, inside flash.bin [0, 0x9D000), enciphered
+# whole with the chip key as the stock v016 app (to 0x9C2D0) is; the plain XIP window starts at the VM (FL_PLAIN_LO
+# 0x9D000). The FM-1's stays 0x8EA90
+APP_SLOTS = {"fm1": 0x8EA90, "smk37": 0x8EA90 + 0xA000}
 # (SMK-37, after Melodee's fm1pkg_make.py) the region descriptors after app.bin / cfg_tool.bin, per board: (offset,
 # size or None for FLASH_SIZE, flags, resvd, index, 16 name bytes or a name). The bytes after the names are SDK packer
 # fields (VM size, "CODE", "AUTO"). The FM-1's are the four this file always wrote.
@@ -64,11 +70,12 @@ MODELS = {"pro": "SMK-37 Pro", "elite": "SMK-37 Elite"}
 
 def set_board(board):
     """select the flash layout of a board ("fm1", the default, or "smk37")"""
-    global BOARD, FLASH_SIZE
+    global BOARD, FLASH_SIZE, APP_SLOT
     if board not in BOARDS:
         raise SystemExit(f"fm1pkg_make: unknown board {board!r} (fm1, smk37)")
     BOARD = board
     FLASH_SIZE = BOARDS[board]
+    APP_SLOT = APP_SLOTS[board]
 
 
 KEY = 0x980F

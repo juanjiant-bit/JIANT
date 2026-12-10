@@ -114,7 +114,12 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 /* audio.c counters read by CPU5's ABOUT page; no audio IRQ in this host harness. */
 static uint32_t shed_count, audio_halves;
 static struct { uint32_t stage; } felucca_dbg;
+#ifndef FELUCCA_FLASH                   /* (smkgen48) a test with a flash model sets it: tests/smk_gen_ram_test.c */
 #define FELUCCA_FLASH 0
+#endif
+#ifdef UI_TEST_STORE                    /* (smkgen48) a test's flash model, before the UI: tests/smk_gen_ram_test.c */
+#include UI_TEST_STORE
+#endif
 #ifndef FELUCCA_VERSION
 #define FELUCCA_VERSION "TEST"
 #endif

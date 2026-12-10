@@ -58,10 +58,25 @@ What the SMK build changes:
 | input HAL | `hal/fm1_input.h`, `hal/fm1_adc.h` | `hal/smk_input.h` (it stands in for `fm1_adc.h`: PB6 is the LCD clock) |
 | the sound's pinned flash layout | `tools/audio_layout.txt` | `tools/audio_layout_smk37.txt` (its own, both models; `FELUCCA_REPIN=1` records it anew) |
 
-The app slot (0x8EA90 bytes) is the FM-1's. The encrypted region still ends at 0x92FFE inside the SMK's
-0x9D000 app area. The SMK image (V10.8.48 + SMK, Rhythmer's layout, TRS MIDI OUT) is **580664 B of the 584336 B
-slot: 3672 B free** (Elite: 580668 B, 3668 B free; the TRS jack costs ~1.2 KB); RAM .data+.bss 92828 B of 98304; the
-pool's spare 11552 B; RAM code 32184 B of 34816. Everything SMK-only is compiled for the SMK board only
+The app slot is the FM-1's (0x8EA90 bytes) plus the app area's tail, 40 KiB: **0x98A90 bytes** (`tools/fm1pkg_make.py`
+`APP_SLOTS`, the SMK's `app.ld` sized by `tools/build.py`). app.bin's encrypted region (the same app_area_head block,
+cfg_tool.bin and cfg) ends at 0x9CFFE, inside the SMK's 0x9D000 app area, enciphered whole with the chip key; the plain
+XIP window starts at the VM, 0x9D000 (`FL_PLAIN_LO`). That is the stock v016 firmware's own arrangement: its app region
+runs to 0x9C2D0, enciphered, with PRCT ("CODE") [0, 0x9D000) and the VM from 0x9D000. (Until smkgen48 the slot was the
+FM-1's and the region ended at 0x92FFE.) *The longer app region is untested on hardware.*
+
+The SMK image (V10.8.48 + SMK, Rhythmer's layout, TRS MIDI OUT, GEN) is **609736 B of the 625296 B slot: 15560 B
+free** (Elite the same); RAM .data+.bss 92908 B of 98304; the pool's spare 11552 B.
+
+**GEN in the RAM-only build (smkgen48).** GEN's OCT+ said "NO FLASH" and made nothing: `song_draft_begin`
+(`song_main.c`) refused a piece without a flash store (on the FM-1 it first commits the open project to flash before
+borrowing its RAM buffers). In the RAM-only build `flash_ok` is the constant 0, so the compiler also left the whole
+generator out of the image (~29 KB: `gen_make`, the parts' generators, the kits, the mix, the tables); the image only
+fitted the FM-1's slot (580664 B, 3672 B free) because of that. Now, on the SMK (`GEN_RAM_DRAFT`), the piece is made
+in RAM, the session's sections become the draft's and it plays at once; RADIO and CLEAR PROJECT work the same way.
+SAVE says **RAM ONLY: NOT SAVED** (`song_save.c`). With GEN linked the image is 609736 B, 25400 B over the FM-1's slot:
+hence the larger slot. `tests/smk_gen_ram_test.c` runs GEN ELECTRO (PARTS and SONG) on the UI's host build with a flash
+build and no store, and checks the notes, the sections, the sound, no flash write and the SAVE message. Everything SMK-only is compiled for the SMK board only
 (`firmware/src/smk.c`, `smk_kb.c`, `smk_map.h`, `smk_midi_out.h`, `hal/smk_uart_tx.h`, `#if BOARD_SMK37`).
 
 ## The control mapping (Rhythmer's layout)

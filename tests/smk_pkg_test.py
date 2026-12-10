@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import fm1_install as I  # noqa: E402
 import fm1pkg_make as M  # noqa: E402
+M.set_board("smk37")                   # (the SMK's slot, M.APP_SLOTS)
 
 failed = 0
 RT_OFF, RT_LEN = 0x4060, 0xC0          # the region table in flash.bin (ota.c OTA_RT_OFF / OTA_RT_LEN)
@@ -101,7 +102,8 @@ M.sfc(plain, 0, len(plain), 0, M.KEY)
 ok(bytes(plain[0x120:0x120 + len(app)]) == app and len(app) <= M.APP_SLOT,
    f"app.bin is this build's app ({len(app)} B of the {M.APP_SLOT} B slot)")
 last = max(i for i in range(len(flash)) if flash[i] != 0xFF)
-ok(last < 0x93000, f"the encrypted region ends at {last + 1:#x}, inside the FM-1's app area too (< 0x93000)")
+ok(last < 0x9D000 and M.APP_SLOT == 0x8EA90 + 0xA000,   # (smkgen48: the slot the app area's tail too, as the stock
+   f"the encrypted region ends at {last + 1:#x}, inside the app area (< 0x9D000, the VM's start)")   # v016 app's)
 ok(flash[:0x4000] != b"\xff" * 0x4000, "head present (never written by JIANT's loader)")
 look = [s - 0x100 for s in range(0x5000, len(flash) + 1, 0x1000)
         if flash[s - 0x100 + 6] == 0x41 and flash[s - 0x100 + 7] == 0x54 and

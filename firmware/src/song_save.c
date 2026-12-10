@@ -58,7 +58,11 @@ static __attribute__((noinline)) int song_save_as(uint32_t target, const char *n
     if (transport_busy()) { ui_message("STOP TO SAVE"); return 1; }
     if (!bt_hw_seg()) { seg_missing(); return 1; }
     if (target >= NSONG) { ui_message("CHOOSE ANOTHER PROJECT"); return 1; }
+#if GEN_RAM_DRAFT
+    if (!flash_ok) { ui_message("RAM ONLY: NOT SAVED"); return 1; }   /* (SMK-37 RAM-only: GEN's piece plays, unsaved) */
+#else
     if (!flash_ok) { ui_message("NO FLASH: NOT SAVED"); return 1; }
+#endif
     current = live.cur >= 0 && live.cur < 4 ? (uint32_t)live.cur : proj_cur < 4u ? proj_cur : 0u;
     project_capture(&proj_scratch);
     if (!proj_pack(&song_keep, &proj_scratch)) {

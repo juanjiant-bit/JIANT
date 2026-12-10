@@ -554,8 +554,13 @@ def build_app():
         fill them, in an XIP region 1 MiB larger (the image would not fit with the holes still empty)"""
         ld = FW / "app.ld"
         script = ld.read_text()
-        if BOARD != "fm1":          # (SMK-37) its own layout.ld, in its own folder
+        if BOARD != "fm1":          # (SMK-37) its own layout.ld, in its own folder; its slot (fm1pkg_make.APP_SLOTS)
             script = script.replace("INCLUDE build/layout.ld", f"INCLUDE {LAYOUT_LD.relative_to(SRC)}")
+            xip = re.subn(r"(XIP\s+\(rx\)\s*:\s*ORIGIN = 0x[0-9A-Fa-f]+, LENGTH = )0x[0-9A-Fa-f]+",
+                          lambda m: m[1] + f"{APP_SLOT:#X}".replace("0X", "0x"), script)
+            if xip[1] != 1:
+                raise SystemExit("app.ld: no XIP region to size for the SMK-37")
+            script = xip[0]
             ld = OUT / "app.ld"
             ld.write_text(script)
         if probe:
@@ -874,7 +879,8 @@ def check(img, syms, dis, rt):
                 errors.append(f"reference to ROM address {val:#010x}")
     if len(img) > APP_SLOT:
         errors.append(f"image {len(img)} B exceeds the app slot")
-    ld = re.search(r"XIP\s*\(rx\)\s*:\s*ORIGIN = (0x[0-9A-Fa-f]+), LENGTH = (0x[0-9A-Fa-f]+)", (FW / "app.ld").read_text())
+    ld = re.search(r"XIP\s*\(rx\)\s*:\s*ORIGIN = (0x[0-9A-Fa-f]+), LENGTH = (0x[0-9A-Fa-f]+)",
+                   ((OUT if BOARD != "fm1" else FW) / "app.ld").read_text())   # (SMK-37: its own, its slot)
     if not ld or int(ld[1], 16) != APP_XIP or int(ld[2], 16) != APP_SLOT:
         errors.append(f"app.ld XIP must be ORIGIN {APP_XIP:#x}, LENGTH {APP_SLOT:#x} (fm1pkg_make.APP_SLOT)")
 
@@ -967,7 +973,7 @@ def mmio_check():
 
 def set_board(board, model):
     """(SMK-37) the board's flags, output folder, package layout and identity"""
-    global BOARD, MODEL, OUT, LDR, PRODUCT, LAYOUT, LAYOUT_LD
+    global BOARD, MODEL, OUT, LDR, PRODUCT, LAYOUT, LAYOUT_LD, APP_SLOT
     BOARD = (board or "fm1").lower().replace("-", "")
     if BOARD not in BOARD_DEFS:
         raise SystemExit(f"BOARD={BOARD}: use fm1 or smk37")
@@ -975,6 +981,7 @@ def set_board(board, model):
     if MODEL not in fm1pkg_make.MODELS or (MODEL != "pro" and BOARD != "smk37"):
         raise SystemExit(f"MODEL={MODEL}: {' or '.join(sorted(fm1pkg_make.MODELS))}, with BOARD=smk37")
     fm1pkg_make.set_board(BOARD)
+    APP_SLOT = fm1pkg_make.APP_SLOT     # (SMK-37: the app area's tail too, fm1pkg_make.APP_SLOTS)
     if BOARD == "smk37":
         name = fm1pkg_make.MODELS[MODEL]
         BOARD_DEFS[BOARD] = ["-DBOARD_SMK37=1", f'-DSMK_MODEL="{name}"']
