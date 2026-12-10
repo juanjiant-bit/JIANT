@@ -1,4 +1,4 @@
-JIANT BIO V10.8.92 as the whole instrument of a standalone Akai MPC (Live, Live II, One, One+, X, X SE, Key 37,
+JIANT FM V10.8.92 as the whole instrument of a standalone Akai MPC (Live, Live II, One, One+, X, X SE, Key 37,
 Key 61, Force; Gen2 Live III, One G2, Key 37 G2, XL): JIANT's screen at 2x on the touch screen with the FM-1's buttons,
 encoders and keys around it, the MPC's pads, Q-Links, wheel and buttons as its panel. Free, GPL-3.0-only. Not a
 plugin: it runs in place of the MPC app while you use it, and EXIT gives the MPC app back.

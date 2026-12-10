@@ -17,7 +17,7 @@
     "MPC XL"
   ],
   "title": "JIANT FM",
-  "summary": "JIANT BIO (JIANT FM) V10.8.92, the M-VAVE FM-1's open firmware, as the MPC's whole instrument: six tracks of FM, analog, drum, sample and granular engines, sequencer and song generator, JIANT's screen at 2x on the touch screen, the pads, Q-Links and buttons as its panel. Started from a drive with Developer mode's AUTORUN SCRIPT (or SSH); EXIT gives the MPC app back. Not yet tried on hardware: testers welcome.",
+  "summary": "JIANT FM V10.8.92, the M-VAVE FM-1's open firmware, as the MPC's whole instrument: six tracks of FM, analog, drum, sample and granular engines, sequencer and song generator, JIANT's screen at 2x on the touch screen, the pads, Q-Links and buttons as its panel. Started from a drive with Developer mode's AUTORUN SCRIPT (or SSH); EXIT gives the MPC app back. Not yet tried on hardware: testers welcome.",
   "author": "Juan Jiant",
   "license": "GPL-3.0-only",
   "repo": "juanjiant-bit/JIANT",

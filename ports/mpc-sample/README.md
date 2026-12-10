@@ -1,6 +1,6 @@
 # JIANT FM on the Akai MPC Sample
 
-JIANT BIO **V10.8.92** (the FM-1's public firmware of that number, "JIANT BIO", JIANT FM until then: its engines, pages
+JIANT FM **V10.8.92** (the FM-1's public firmware of that number: its engines, pages
 and songs) as the MPC Sample's
 whole instrument, independent of any other app: the firmware's core
 ([`ports/core`](../core)) at the MPC's 44.1 kHz in 128-frame blocks (the FM-1's own block), JIANT's 240 x 240 screen in

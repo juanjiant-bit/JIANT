@@ -191,7 +191,7 @@ bool LiveApp::compose(uint32_t* px, bool force)
     // the title
     c.fill(layout::kTitle, kPanel);
     c.text(LF_M, "JIANT", 20, 12, kOrange);
-    c.text(LF_M, "BIO", 20 + c.width(LF_M, "JIANT "), 12, kWhite);
+    c.text(LF_M, "FM", 20 + c.width(LF_M, "JIANT "), 12, kWhite);
     c.text(LF_S, std::string(jiant_version()) + "  " + model().name, 160, 16, kGrey);
     c.text(LF_S, "CPU " + std::to_string(cpu) + "%", 1130, 16, governed_.load() ? kRed : kGrey, 2);
     c.fill(layout::kExit, kEdge);

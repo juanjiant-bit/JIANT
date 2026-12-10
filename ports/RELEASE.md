@@ -1,10 +1,9 @@
-**JIANT BIO V10.8.92 for the Akai MPC Sample: preview.** The FM-1's latest public firmware, V10.8.92 "JIANT BIO"
-(JIANT FM until now), as the MPC Sample's whole instrument, with the sample engines only a bigger CPU can run. Free and
+**JIANT FM V10.8.92 for the Akai MPC Sample: preview.** The FM-1's latest public firmware, JIANT FM V10.8.92, as the MPC Sample's whole instrument, with the sample engines only a bigger CPU can run. Free and
 GPL-3.0. **Not yet tried on an MPC Sample: testers welcome.**
 
 | File | What it is |
 | --- | --- |
-| `JIANT-FM-MPC-Sample-V10.8.92-mpc3.zip` | JIANT BIO for the **Akai MPC Sample**, started from the microSD card (README inside). |
+| `JIANT-FM-MPC-Sample-V10.8.92-mpc3.zip` | JIANT FM for the **Akai MPC Sample**, started from the microSD card (README inside). |
 
 **Fixed in V10.8.92-mpc3:** the pads played every note at the same velocity (100), however hard they were hit. Now
 each hit plays at its own velocity, on every track and engine (chords, arp, recording and MIDI OUT too), through a curve
@@ -19,9 +18,9 @@ screen. A held pad lights as bright as it was hit.
 fast, a short list at once, a wide value not to its end). Now they are absolute: bottom the minimum, top the maximum,
 proportional between, on every page; after a page change the parameter waits until the fader passes its value (no jumps).
 
-**New since the previous MPC preview (V10.8.48-mpc1):** the firmware up to V10.8.92, **JIANT BIO**.
+**New since the previous MPC preview (V10.8.48-mpc1):** the firmware up to **V10.8.92**.
 
-- **JIANT BIO**: the new name, and a new start, **Mitosis**: a cell born in the middle of the screen splits in two and
+- **Mitosis**, a new start: a cell born in the middle of the screen splits in two and
   writes "jiant" and "bio". The engines' beings now **wander** across their picture while they sound.
 - **WAVE**, a new wavetable engine: JIANT BYTE's 16 waves as tables, A / B MIX, POS, WARP, DETUNE, SUB, and six tables of
   your own (U1..U6) from JIANT Studio.
@@ -68,8 +67,7 @@ Problems and test reports: [Issues](https://github.com/juanjiant-bit/JIANT/issue
 
 ---
 
-**JIANT BIO V10.8.92 para la Akai MPC Sample: preview.** El último firmware público de la FM-1, V10.8.92 "JIANT BIO"
-(hasta ahora JIANT FM), como el instrumento entero de la MPC Sample, con los motores de samples que solo un CPU más
+**JIANT FM V10.8.92 para la Akai MPC Sample: preview.** El último firmware público de la FM-1, JIANT FM V10.8.92, como el instrumento entero de la MPC Sample, con los motores de samples que solo un CPU más
 grande puede correr. Gratis, GPL-3.0. **Todavía no se probó en una MPC Sample: buscamos testers.**
 
 **Arreglado en V10.8.92-mpc3:** los pads tocaban todas las notas con la misma velocity (100), sin importar la fuerza
@@ -87,9 +85,9 @@ rápido, una lista corta de una, un valor amplio sin llegar al final). Ahora son
 máximo, proporcional en el medio, en todas las páginas; al cambiar de página el parámetro espera a que el fader pase por
 su valor (sin saltos).
 
-**Nuevo desde la preview anterior para la MPC (V10.8.48-mpc1):** el firmware hasta V10.8.92, **JIANT BIO**.
+**Nuevo desde la preview anterior para la MPC (V10.8.48-mpc1):** el firmware hasta **V10.8.92**.
 
-- **JIANT BIO**: el nombre nuevo y un arranque nuevo, **Mitosis**: una célula nace en el centro de la pantalla, se parte
+- **Mitosis**, un arranque nuevo: una célula nace en el centro de la pantalla, se parte
   en dos y escribe "jiant" y "bio". Los seres de los motores ahora **pasean** por su dibujo mientras suenan.
 - **WAVE**, un motor nuevo de wavetables: las 16 ondas de JIANT BYTE como tablas, A / B MIX, POS, WARP, DETUNE, SUB, y
   seis tablas propias (U1..U6) desde JIANT Studio.
