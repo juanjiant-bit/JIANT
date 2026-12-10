@@ -86,6 +86,19 @@ app area's tail is 40 KiB. So, on the SMK only:
   the same behaviour;
 - **the generator is left out** (`FELUCCA_GEN` 0): GEN and RADIO (which need the flash store anyway), TRACK GEN and SEQ
   EDIT's GENERATE say "NO GENERATOR ON THE SMK-37". That is ~23 KB; without it the build is ~10 KB over.
+- **GEN measured again (smkgenbio).** `FELUCCA_GEN=1 ./build.sh --board smk37` (with `FELUCCA_REPIN=keep`): the
+  generator adds **28436 B to the second segment** (its generators are the FM-1's `.btapp` code) and **17696 B to the
+  slot** (GEN's screen, RADIO, the tables), plus ~2.6 KB for the RAM-only draft path (`GEN_RAM_DRAFT`, which also
+  makes CLEAR PROJECT work RAM-only): the segment 62956 B of 40960 (**21996 B over**), the image 598972 B of 584336
+  (**14636 B over**): **36.6 KB short** in all. TRACK GEN and SEQ EDIT's GENERATE alone: the segment 48240 B (7280 B
+  over), the image 593972 B (9636 B over): 16.9 KB short. What the SMK still links that it cannot use is small:
+  aftertouch / velocity routing ~0.3 KB, MIDI LEARN ~0.9 KB (Bluetooth, USB HOST, TRS MIDI IN, the console, the
+  store's writes are already out). The app area has no more room: its tail, which smkgen48 gives V10.8.48's slot
+  (GEN in, 15560 B free), holds the second segment here. The room would have to come from: the VM (0x9D000-0xBAFFF, store A,
+  120 KiB, unused by the RAM-only build, in the plain window) as a third segment, with a package entry the SMK loader
+  writes there (it refuses any but flash.bin today) and the stock VM overwritten (FELUCCA_SMK_FLASH=1 would need store
+  A elsewhere); or features of that size left out on the SMK. The RAM-only GEN path is ready: `GEN_RAM_DRAFT`
+  (`song_main.c`) follows `FELUCCA_GEN` on the SMK, and `tests/smk_gen_ram_test.c` checks it on the host.
 - `FELUCCA_SMK_FLASH=1` does **not** fit at V10.8.92 (the image ~10 KB over the slot, with FELUCCA_REPIN=1 for its
   own layout): the flash build needs more left out before it can be made again.
 

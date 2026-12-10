@@ -274,6 +274,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "ctl64 (0.9.9): the rendered notes at the sequencer's sample (MICRO-shifted steps, POLY, MONO cuts, kit hits) in blocks of CTL" "$OUT/ctl64_timing_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/gen_test" tests/gen_test.c -lm
     run "GEN (0.6.91): the song generator, every genre: deterministic, one scale, the kick anchored, the bass's roots, chord tones, forms, the screen; (0.9.9-gen1) the clean base, the archetypes, the CPU budget; (gen2) the 303 line and its legato slides, the leads' vibrato, the drums' decays; (gen3) the rules by role, the drums' share, the loudness" "$OUT/gen_test"
+    $CC -O1 -w -DGEN_RAM_DRAFT=1 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/smk_gen_ram_test" tests/smk_gen_ram_test.c -lm
+    run "SMK-37 RAM-only GEN (smkgen48): GEN ELECTRO PARTS / SONG on a flash build with no store, the piece made in RAM and played, nothing written, SAVE says RAM ONLY: NOT SAVED, CLEAR PROJECT in RAM" "$OUT/smk_gen_ram_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/gen_cpu" tests/gen_cpu.c -lm
     GEN_CPU_CHECK=1 run "GEN's CPU (V10.7.39): every genre, EXPLORE and RANDOM at full (ENERGY and every amount 100, COMPLEX 50 and 100, TRACKS 4 and 6), each piece's song timed against SAVE > TOOLS CPU TEST's: its heaviest 4 s within CPU TEST's, GEN's estimate within its limit (gen.c gcpu_est)" "$OUT/gen_cpu"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -Wno-implicit-function-declaration -o "$OUT/loop_song_test" tests/loop_song_test.c -lm

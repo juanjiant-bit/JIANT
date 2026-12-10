@@ -829,13 +829,21 @@ static int song_index_save(void)
     return 0;
 }
 
+/* (SMK-37, RAM-only by default: docs/SMK37.md) no store to commit to: GEN's piece and CLEAR PROJECT are made in RAM,
+ * the session's sections become the draft's and play at once; SAVE says it cannot (song_save.c "RAM ONLY: NOT
+ * SAVED"). On the FM-1 a missing flash refuses the draft ("NO FLASH"). tests/smk_gen_ram_test.c sets it on the host.
+ * (smkgenbio) Only with the generator in (FELUCCA_GEN): it does not fit the SMK's BIO image yet (docs/SMK37.md), and
+ * this path alone would link CLEAR PROJECT's draft (~2.6 KB) into an image with 5.6 KB left */
+#ifndef GEN_RAM_DRAFT
+#define GEN_RAM_DRAFT (BOARD_SMK37 && FELUCCA_GEN)
+#endif
 /* Commit the old project before borrowing its four RAM buffers. All later
  * generations are drafts until an explicit SAVE; no new audio storage. */
 static int song_draft_begin(void)
 {
     if (!bt_hw_seg()) { seg_missing(); return 1; }
     if (transport_busy()) { ui_message("STOP TO GENERATE"); return 1; }
-#if FELUCCA_FLASH
+#if FELUCCA_FLASH && !GEN_RAM_DRAFT
     if (!flash_ok) { ui_message("NO FLASH"); return 1; }
 #endif
     if (!song_draft) {
