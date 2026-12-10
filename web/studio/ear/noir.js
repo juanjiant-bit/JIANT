@@ -4,8 +4,8 @@
  * (no image files): a grey scene (a face under blinds, a hotel corridor, a city of white planes) put through
  * Floyd-Steinberg to 1 bit, on ONE grid of full square cells that touch (no gaps), then glitched on the same cells:
  * shifted rows, copied blocks, blocks that invert what they cover, a barcode at the foot. A new image comes in line by
- * line (an SSTV sweep, rows broken round the sweep line). Edges dissolve into black. Negatives: the whole picture
- * inverted ~70 ms, never more than once every 2.4 s (Juan's rule: at most 3 flashes a second). prefers-reduced-motion:
+ * line (an SSTV sweep, rows broken round the sweep line). Edges dissolve into black. No negatives (Juan: strobes can be dangerous
+ * for people with epilepsy): a hit pushes bands of the picture sideways ~90 ms, at most 3 times a second. prefers-reduced-motion:
  * one still image, nothing moves. Usage: <canvas data-noir="face|corridor|city|shots|glitch" data-cell="5"> and
  * NOIR.start() (noir.js, ~10 KB, no libraries). */
 (function () {
@@ -238,11 +238,18 @@
         this.hold += dt;
         const hit = Math.sin(now / 900) > .93 ? 1 : 0;      // the slow pulse: quiet, then a hit of more glitch
         bits = glitch(this.cur, W, H, r, this.amt * (.35 + hit * 1.6), this.foot, this.gx);
-        if (hit && now - NEG.t > 2400 && this.cv.dataset.neg !== "0") { NEG.t = now; this.lastNeg = now; }   // one negative for the whole page
+        if (hit && now - this.lastNeg > 333) this.lastNeg = now;   // a hit: bands of the picture run sideways (no flash; at most 3 a second)
         if (this.list.length > 1 || this.shot >= 0 || this.cv.dataset.cycle) { if (this.hold > +(this.cv.dataset.hold || 7000)) this.next(); }
       }
-      const neg = now - this.lastNeg < 70;                   // a negative: 70 ms, at most once every 2.4 s
-      this.paint(bits, neg);
+      if (now - this.lastNeg < 90) {                         // the hit's shove: ~90 ms of bands pushed to the sides
+        const rr = rng(Math.floor(this.lastNeg)), out = new Uint8Array(bits);
+        for (let b = 0, nb = 2 + Math.floor(rr() * 4); b < nb; b++) {
+          const y0 = Math.floor(rr() * H), h = 1 + Math.floor(rr() * H * .18), dx = Math.round((rr() - .5) * W * .5);
+          for (let y = y0; y < Math.min(H, y0 + h); y++) for (let x = 0; x < W; x++) out[y * W + x] = bits[y * W + ((x - dx) % W + W) % W];
+        }
+        bits = out;
+      }
+      this.paint(bits, false);
     }
     still() { this.paint(glitch(this.cur, this.W, this.H, rng(this.seed), this.amt * .5, this.foot, this.gx), false); }
     paint(bits, neg) {
@@ -252,7 +259,7 @@
     }
   }
 
-  const plates = [], NEG = { t: -1e9 };
+  const plates = [];
   let last = 0, raf = 0;
   function loop(now) {
     raf = requestAnimationFrame(loop);
