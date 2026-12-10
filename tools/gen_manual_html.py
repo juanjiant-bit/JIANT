@@ -332,6 +332,7 @@ PAGES = [
     ("byte", "manual-byte.html", "JIANT BYTE · FM-1"),
     ("smk37", "smk37.html", "SMK-37"),
     ("mpc", "mpc-sample.html", "MPC Sample"),
+    ("mpclive", "mpc-live.html", "MPC Live · Force"),
     ("ports", "ports.html", "MPC plugin · ports"),
     ("plugin", "plugin.html", "VST3 · AU · LV2"),
 ]
@@ -339,7 +340,7 @@ PAGES = [
 MD_PAGE = {"docs/MANUAL.md": "manual.html", "docs/MANUAL.es.md": "manual.es.html",
            "docs/MANUAL-EAR.md": "manual-ear.html", "docs/MANUAL-EAR.es.md": "manual-ear.es.html",
            "docs/MANUAL-BYTE.md": "manual-byte.html", "docs/MANUAL-BYTE.es.md": "manual-byte.es.html", "docs/SMK37.md": "smk37.html",
-           "ports/mpc-sample/README.md": "mpc-sample.html", "ports/README.md": "ports.html",
+           "ports/mpc-sample/README.md": "mpc-sample.html", "ports/mpc-live/README.md": "mpc-live.html", "ports/README.md": "ports.html",
            "ports/juce-plugin/README.md": "plugin.html"}
 PORT_DOCS = {
     "smk37": dict(src="docs/SMK37.md", eyebrow="Manual · M-VAVE SMK-37 Pro / Elite", shot="smk37.webp",
@@ -350,6 +351,10 @@ PORT_DOCS = {
                 title='JIANT <span class="fm">FM</span> on the MPC Sample',
                 lead="JIANT as the MPC Sample's whole instrument, started from the microSD card: its screen, pads, buttons and knobs as the FM-1's panel, with the SAMPLE and GRAIN engines, DRUM-X with samples and 16 sample slots. Preview: testers wanted.",
                 links=[("Download", "https://github.com/juanjiant-bit/JIANT/releases/tag/ports-V10.8.92-mpc1"), ("Controls", "#the-controls-on-v10892"), ("Try it in the browser", "https://juanjiant-bit.github.io/JIANT/emu/devices.html#mpc"), ("JIANT Studio", STUDIO + "#ports")]),
+    "mpclive": dict(src="ports/mpc-live/README.md", eyebrow="Manual · Akai MPC Live / One / Key / X / Force", shot="mpc-live.webp",
+                    title='JIANT <span class="fm">FM</span> on the MPC Live',
+                    lead="JIANT as a full-screen app on the standalone MPCs and the Force, launched from a USB stick in developer mode (MPC OS 3.10.1 or later): its screen at 2x on the touch screen, the pads, Q-Links and buttons as the FM-1's panel; EXIT gives the MPC app back. Not yet tried on hardware: testers wanted.",
+                    links=[("Download", "https://github.com/juanjiant-bit/JIANT/releases/tag/ports-live-V10.8.92-live1"), ("Install", "#install"), ("Controls", "#the-controls"), ("JIANT Studio", STUDIO + "#ports")]),
     "ports": dict(src="ports/README.md", eyebrow="Manual · the ports and the MPC plugin (coming soon)", shot="mpc-plugin.webp",
                   title='JIANT <span class="fm">FM</span> beyond the FM-1',
                   lead="The same firmware from the same sources on other machines: the MPC plugin for the MPC standalones (MPC OS 3.10.1+) and desktop VST2 hosts, the MPC Sample app, the desktop plugins. A song sounds the same on every one.",

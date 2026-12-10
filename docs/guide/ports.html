@@ -104,7 +104,7 @@ footer a{color:var(--mid)}
 </style>
 </head>
 <body>
-<header class="top"><div class="in"><a class="brand" href="https://juanjiant-bit.github.io/JIANT/studio/"><span class="balls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span>JIANT <b>FM</b></span><small>Manuals</small></a><nav class="docs" aria-label="Manuals"><a href="manual.html">JIANT FM · FM-1</a><a href="manual-ear.html">JIANT EAR (beta)</a><a href="manual-byte.html">JIANT BYTE · FM-1</a><a href="smk37.html">SMK-37</a><a href="mpc-sample.html">MPC Sample</a><a href="ports.html" aria-current="page">MPC plugin · ports</a><a href="plugin.html">VST3 · AU · LV2</a></nav></div></header>
+<header class="top"><div class="in"><a class="brand" href="https://juanjiant-bit.github.io/JIANT/studio/"><span class="balls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span>JIANT <b>FM</b></span><small>Manuals</small></a><nav class="docs" aria-label="Manuals"><a href="manual.html">JIANT FM · FM-1</a><a href="manual-ear.html">JIANT EAR (beta)</a><a href="manual-byte.html">JIANT BYTE · FM-1</a><a href="smk37.html">SMK-37</a><a href="mpc-sample.html">MPC Sample</a><a href="mpc-live.html">MPC Live · Force</a><a href="ports.html" aria-current="page">MPC plugin · ports</a><a href="plugin.html">VST3 · AU · LV2</a></nav></div></header>
 <div class="layout">
 <nav class="toc" aria-label="Contents"><details open><summary>Contents</summary>
 <ul>
@@ -119,14 +119,16 @@ footer a{color:var(--mid)}
 <p class="lead">The same firmware from the same sources on other machines: the MPC plugin for the MPC standalones (MPC OS 3.10.1+) and desktop VST2 hosts, the MPC Sample app, the desktop plugins. A song sounds the same on every one.</p><div class="bar"><a class="btn go" href="https://juanjiant-bit.github.io/JIANT/studio/#ports">JIANT Studio</a><a class="btn" href="https://github.com/juanjiant-bit/JIANT/blob/main/ports/README.md">GitHub</a></div></section>
 <h1 id="jiant-beyond-the-fm-1">JIANT beyond the FM-1</h1>
 <blockquote>
-<p><strong>This page describes the V10.8.92 "JIANT BIO" ports line</strong> (branch <code>ccr-5aea3961-u3bo7p-smk37</code> at commit
+<p><strong>This page describes the JIANT FM V10.8.92 ports line</strong> (branch <code>ccr-5aea3961-u3bo7p-smk37</code> at commit
 <code>6a61bb5e</code>): the SMK-37 build JIANT Studio's installer writes (<a href="smk37.html">docs/SMK37.md</a>) and the MPC Sample
 app of the release <a href="https://github.com/juanjiant-bit/JIANT/releases/tag/ports-V10.8.92-mpc1"><code>ports-V10.8.92-mpc1</code></a>
-(<a href="mpc-sample.html">mpc-sample/README.md</a>). The plugins are sold separately.</p>
+(<a href="mpc-sample.html">mpc-sample/README.md</a>), and the MPC Live / One / Key / X / Force app of the release
+<a href="https://github.com/juanjiant-bit/JIANT/releases/tag/ports-live-V10.8.92-live1"><code>ports-live-V10.8.92-live1</code></a>
+(<a href="mpc-live.html">mpc-live/README.md</a>). The plugins are sold separately.</p>
 </blockquote>
-<p>JIANT BIO (JIANT FM until V10.8.92) is meant to run whole, on its own, on more than one machine: the M-VAVE FM-1, the
+<p>JIANT FM is meant to run whole, on its own, on more than one machine: the M-VAVE FM-1, the
 M-VAVE SMK-37 Pro / Elite and the Akai MPC Sample. Every one of them plays the same firmware sources (<code>firmware/src</code>,
-here V10.8.92 "JIANT BIO"), so a song sounds the same everywhere.</p>
+here JIANT FM V10.8.92), so a song sounds the same everywhere.</p>
 <pre><code>                        firmware/src  (engines, sequencer, songs, generator, FX, UI, 240 x 240 screen)
                                   |
           +-----------------------+------------------------+
@@ -153,8 +155,13 @@ here V10.8.92 "JIANT BIO"), so a song sounds the same everywhere.</p>
 </tr>
 <tr>
 <td><a href="https://github.com/juanjiant-bit/JIANT/blob/main/ports/mpc-sample"><code>mpc-sample/</code></a></td>
-<td>JIANT BIO V10.8.92 as the MPC Sample's whole instrument, its own screen, the MPC's pads, buttons and knobs as the FM-1's panel, started from the microSD card (on keremimo's sample-base).</td>
+<td>JIANT FM V10.8.92 as the MPC Sample's whole instrument, its own screen, the MPC's pads, buttons and knobs as the FM-1's panel, started from the microSD card (on keremimo's sample-base).</td>
 <td>Builds for ARM64 (CI); runs and passes its tests on Linux; not yet tried on an MPC Sample</td>
+</tr>
+<tr>
+<td><a href="mpc-live.html"><code>mpc-live/</code></a></td>
+<td>JIANT FM V10.8.92 as the whole instrument of the standalone MPCs (Live, Live II, One, One+, X, Key, Force; Gen2 Live III, One, Key, XL): JIANT's screen at 2x on the touch screen with the FM-1's controls around it, the pads, Q-Links and buttons as its panel, started from a USB drive (MPC OS 3.10.1's Developer mode) in place of the MPC app and giving it back on EXIT.</td>
+<td>Builds for armv7 and aarch64 (CI); runs and passes its tests on Linux and under qemu-user; not yet tried on an MPC</td>
 </tr>
 <tr>
 <td>SMK-37</td>

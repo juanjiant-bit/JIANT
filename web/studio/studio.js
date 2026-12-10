@@ -82,7 +82,7 @@ const TEXT = {
     rdStarting: "Prendiendo…", rdEmuOn: "Prendiendo el emulador…",
     emuVer: "Versión", emuVerRec: "Recomendada", emuVerBetaS: "Beta", emuVerOther: "Otra versión", emuVerPinned: "La de este sitio (recomendada)", emuVerPublic: "pública", emuVerBeta: "Beta (lo último, para probar)", emuVerConfirm: "Cambiar de versión reinicia el emulador (cada versión guarda su propia memoria). ¿Seguir?",
     gPlay: "Tocar", gMake: "Crear", gLearn: "Aprender", gDevice: "Equipo",
-    heroEnter: "Entrar", heroInstall: "Instalar en mi FM-1", whisperFm: "BIO Synthetic System", whisperEar: "Todo lo que escucha, lo vuelve a imprimir", earSoon: "JIANT EAR: esta página se publica muy pronto.", leadEar: "Samples: grabá el mundo por USB, cortalo en golpes y volvé a imprimirlo en capas de color. Instalalo, manejá sus 16 samples y grabá, todo desde acá.", earPitch: "Samples como tintas: grabá por USB, cortá loops en kits con CHOP, subí tus WAV. DRUM-S, SAMPLER, GRAIN y EXT.", whisperByte: "El tiempo, hecho sonido", newsE: "Nuevo · otros aparatos", newsT: "JIANT FM en el M-VAVE SMK-37 y la Akai MPC Sample", newsP: "Preview gratis: el SMK-37 Pro / Elite con sus 37 teclas, pads, faders y ruedas (instalador por USB, y la vuelta al firmware oficial cuando quieras), y la MPC Sample con motores de samples (SAMPLE, GRAIN) desde la microSD. Todavía en prueba en aparatos reales: contanos cómo te va.", newsSmk: "Instalar en el SMK-37", newsMpc: "Descargar para la MPC Sample", newsMore: "Ver otros aparatos",
+    heroEnter: "Entrar", heroInstall: "Instalar en mi FM-1", whisperFm: "BIO Synthetic System", whisperEar: "Todo lo que escucha, lo vuelve a imprimir", earSoon: "JIANT EAR: esta página se publica muy pronto.", leadEar: "Samples: grabá el mundo por USB, cortalo en golpes y volvé a imprimirlo en capas de color. Instalalo, manejá sus 16 samples y grabá, todo desde acá.", earPitch: "Samples como tintas: grabá por USB, cortá loops en kits con CHOP, subí tus WAV. DRUM-S, SAMPLER, GRAIN y EXT.", whisperByte: "El tiempo, hecho sonido", newsE: "Nuevo · otros aparatos", newsT: "JIANT FM en el M-VAVE SMK-37, la Akai MPC Sample y la MPC Live", newsP: "Preview gratis: el SMK-37 Pro / Elite con sus 37 teclas, pads, faders y ruedas (instalador por USB, y la vuelta al firmware oficial cuando quieras), la MPC Sample con motores de samples (SAMPLE, GRAIN) desde la microSD, y la MPC Live / One / Key / X / Force como app a pantalla completa desde un pendrive (MPC OS 3.10.1+, modo desarrollador). Todavía en prueba en aparatos reales: contanos cómo te va.", newsSmk: "Instalar en el SMK-37", newsMpc: "Descargar para la MPC Sample", newsLive: "Descargar para MPC Live", newsMore: "Ver otros aparatos",
     pathFm1E: "Tengo un FM-1", pathFm1: "Conectarlo y usarlo", pathFm1T: "Instalar JIANT, editar los sonidos, guardar proyectos, grabar y mirar su pantalla.",
     pathTryE: "No tengo uno", pathTry: "Probarlo sin equipo", pathTryT: "La radio y el emulador: el FM-1 entero en el navegador, sonando ya.",
     pathLearnE: "Quiero aprender", pathLearn: "Cómo funciona", pathLearnT: "Cada motor, secuenciador y efecto, animado, y los manuales.",
@@ -244,7 +244,7 @@ const TEXT = {
     recChannels: " canales", recNotes: " notas",
     portsTitle: "JIANT FM en otros aparatos",
     portsLead: "El mismo firmware, de las mismas fuentes, en otras máquinas: una canción suena igual en todas. En las CPU grandes suma los motores SAMPLE y GRAIN, DRUM-X con samples y 8 voces por pista. Todos gratis y GPL-3.0; algunos todavía buscan quién los pruebe.",
-    shotSmk: "el panel del SMK-37 con JIANT en el emulador", shotMpc: "la MPC Sample con JIANT en el emulador",
+    shotSmk: "el panel del SMK-37 con JIANT en el emulador", shotMpc: "la MPC Sample con JIANT en el emulador", shotLive: "JIANT FM en la pantalla de la MPC Live (la compilación de prueba en Linux)",
     shotDaw: "el editor del plugin: pantalla en vivo y pistas", shotDawSound: "el editor del plugin: el sonido",
     shotDawSamples: "el editor del plugin: el explorador de samples", portsManuals: "Manuales",
     portsHow: "Cómo funcionan", portTry: "Probar en el navegador", portDownload: "Descargar", portManual: "Manual", portInstall: "Cómo instalar",
@@ -254,6 +254,8 @@ const TEXT = {
     pSmk1: "Pads con color por pista", pSmk2: "El mismo editor y los mismos sonidos que la FM-1",
     pMpcTitle: "Akai MPC Sample", pMpcText: "JIANT como el instrumento entero de la MPC Sample: su pantalla, sus pads, botones y perillas como el panel de la FM-1, arrancando desde la microSD.",
     pMpc1: "SAMPLE, GRAIN y DRUM-X con samples", pMpc2: "16 slots de samples de 60 s, grabación desde la entrada",
+    pLiveTitle: "Akai MPC Live / One / Key / X / Force", pLiveText: "JIANT FM como app a pantalla completa, lanzada desde un pendrive en modo desarrollador (MPC OS 3.10.1 o más nuevo): su pantalla en la pantalla táctil, los pads, Q-Links y botones como el panel de la FM-1. EXIT devuelve la app de la MPC.",
+    pLive1: "Todavía no se probó en un aparato real: buscamos testers", pLive2: "SAMPLE y GRAIN, y teclados MIDI por DIN y USB",
     pPlugMpcTitle: "Plugin para MPC", pPlugMpcText: "JIANT FM como instrumento dentro de las MPC standalone (MPC OS 3.10.1 o más nuevo) y de hosts VST2 de escritorio.",
     pPlugMpc1: "ARM32, ARM64 y escritorio", pPlugMpc2: "Pasa el simulador de host del SDK; falta probarlo en una MPC",
     pDawTitle: "VST3 · AU · LV2 · app", pDawText: "Para tu DAW o el iPad (AUM, GarageBand, Logic, Cubasis…), con un editor hecho para DAW: la pantalla en vivo, las seis pistas, los presets y parámetros de cada sonido, y un navegador de samples con arrastrar y soltar.",
@@ -313,7 +315,7 @@ const TEXT = {
     rdStarting: "Starting…", rdEmuOn: "Switching the emulator on…",
     emuVer: "Version", emuVerRec: "Recommended", emuVerBetaS: "Beta", emuVerOther: "Other version", emuVerPinned: "This site's (recommended)", emuVerPublic: "public", emuVerBeta: "Beta (the latest, to try)", emuVerConfirm: "Changing the version restarts the emulator (each version keeps its own memory). Go on?",
     gPlay: "Play", gMake: "Make", gLearn: "Learn", gDevice: "Device",
-    heroEnter: "Enter", heroInstall: "Install on my FM-1", whisperFm: "BIO Synthetic System", whisperEar: "Everything it hears, it prints again", earSoon: "JIANT EAR: this page is published very soon.", leadEar: "Samples: record the world over USB, cut it into hits and print it again in layers of colour. Install it, manage its 16 samples and record, all from here.", earPitch: "Samples as inks: record over USB, chop loops into kits, upload your WAVs. DRUM-S, SAMPLER, GRAIN and EXT.", whisperByte: "Time, made into sound", newsE: "New · other devices", newsT: "JIANT FM on the M-VAVE SMK-37 and the Akai MPC Sample", newsP: "A free preview: the SMK-37 Pro / Elite with its 37 keys, pads, faders and wheels (a USB installer, and the way back to the official firmware whenever you like), and the MPC Sample with sample engines (SAMPLE, GRAIN) from the microSD card. Still being tried on real devices: tell us how it goes.", newsSmk: "Install on the SMK-37", newsMpc: "Download for the MPC Sample", newsMore: "See other devices",
+    heroEnter: "Enter", heroInstall: "Install on my FM-1", whisperFm: "BIO Synthetic System", whisperEar: "Everything it hears, it prints again", earSoon: "JIANT EAR: this page is published very soon.", leadEar: "Samples: record the world over USB, cut it into hits and print it again in layers of colour. Install it, manage its 16 samples and record, all from here.", earPitch: "Samples as inks: record over USB, chop loops into kits, upload your WAVs. DRUM-S, SAMPLER, GRAIN and EXT.", whisperByte: "Time, made into sound", newsE: "New · other devices", newsT: "JIANT FM on the M-VAVE SMK-37, the Akai MPC Sample and the MPC Live", newsP: "A free preview: the SMK-37 Pro / Elite with its 37 keys, pads, faders and wheels (a USB installer, and the way back to the official firmware whenever you like), the MPC Sample with sample engines (SAMPLE, GRAIN) from the microSD card, and the MPC Live / One / Key / X / Force as a full-screen app from a USB stick (MPC OS 3.10.1+, developer mode). Still being tried on real devices: tell us how it goes.", newsSmk: "Install on the SMK-37", newsMpc: "Download for the MPC Sample", newsLive: "Download for MPC Live", newsMore: "See other devices",
     pathFm1E: "I have an FM-1", pathFm1: "Connect it and use it", pathFm1T: "Install JIANT, edit the sounds, keep projects, record and watch its screen.",
     pathTryE: "I don't have one", pathTry: "Try it without one", pathTryT: "The radio and the emulator: the whole FM-1 in the browser, playing now.",
     pathLearnE: "I want to learn", pathLearn: "How it works", pathLearnT: "Every engine, sequencer and effect, animated, and the manuals.",
@@ -475,7 +477,7 @@ const TEXT = {
     recChannels: " channels", recNotes: " notes",
     portsTitle: "JIANT FM on other devices",
     portsLead: "The same firmware from the same sources on other machines: a song sounds the same on every one. On the bigger CPUs it adds the SAMPLE and GRAIN engines, DRUM-X with samples and 8 voices a track. All free and GPL-3.0; some are still looking for testers.",
-    shotSmk: "the SMK-37's panel running JIANT in the emulator", shotMpc: "the MPC Sample running JIANT in the emulator",
+    shotSmk: "the SMK-37's panel running JIANT in the emulator", shotMpc: "the MPC Sample running JIANT in the emulator", shotLive: "JIANT FM on the MPC Live's screen (the test build on Linux)",
     shotDaw: "the plugin's editor: the live screen and tracks", shotDawSound: "the plugin's editor: the sound",
     shotDawSamples: "the plugin's editor: the sample browser", portsManuals: "Manuals",
     portsHow: "How they work", portTry: "Try it in the browser", portDownload: "Download", portManual: "Manual", portInstall: "How to install",
@@ -485,6 +487,8 @@ const TEXT = {
     pSmk1: "Pads lit in each track's colour", pSmk2: "The FM-1's editor and sounds",
     pMpcTitle: "Akai MPC Sample", pMpcText: "JIANT as the MPC Sample's whole instrument: its screen, its pads, buttons and knobs as the FM-1's panel, started from the microSD card.",
     pMpc1: "SAMPLE, GRAIN and DRUM-X with samples", pMpc2: "16 sample slots of 60 s, recording from the input",
+    pLiveTitle: "Akai MPC Live / One / Key / X / Force", pLiveText: "JIANT FM as a full-screen app, launched from a USB stick in developer mode (MPC OS 3.10.1 or newer): its screen on the touch screen, the pads, Q-Links and buttons as the FM-1's panel. EXIT gives the MPC app back.",
+    pLive1: "Not yet tried on hardware: testers wanted", pLive2: "SAMPLE and GRAIN, and MIDI keyboards on DIN and USB",
     pPlugMpcTitle: "MPC plugin", pPlugMpcText: "JIANT FM as an instrument inside the MPC standalones (MPC OS 3.10.1 or newer) and desktop VST2 hosts.",
     pPlugMpc1: "ARM32, ARM64 and desktop", pPlugMpc2: "Passes the SDK's host simulator; not yet tried on an MPC",
     pDawTitle: "VST3 · AU · LV2 · app", pDawText: "For your DAW or the iPad (AUM, GarageBand, Logic, Cubasis…), with an editor made for a DAW: the live screen, the six tracks, each sound's presets and parameters, and a sample browser with drag and drop.",
@@ -1340,7 +1344,8 @@ $("ebeditor").onclick = () => { go("ed"); const ed = edMake(); if (!ed.tracks.le
 /* JIANT FM's ports (ports/README.md): each one's state, what it is, and its links: the emulator (emu/devices.html, the
  * same origin: shown here in a frame), the download (the releases), its manual. The words are TEXT's (p<Name>...) */
 const GH = "https://github.com/juanjiant-bit/JIANT/blob/main/", RELEASES = "https://github.com/juanjiant-bit/JIANT/releases";
-const MAN = "../docs/guide/";            // the manuals in HTML (tools/gen_manual_html.py), this site's
+const MAN = "../docs/guide/";
+const LIVE_RELEASE = RELEASES + "/tag/ports-live-V10.8.92-live1";   // the MPC Live app's release            // the manuals in HTML (tools/gen_manual_html.py), this site's
 const OUTLINE = {   // a device's outline where there is no picture (the pads, the keys)
   smk: '<svg viewBox="0 0 320 120" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="312" height="112" rx="10"/><rect x="16" y="14" width="44" height="34" rx="3"/>' +
        Array.from({ length: 8 }, (_, i) => `<rect x="${72 + i * 26}" y="16" width="20" height="13" rx="2"/><rect x="${72 + i * 26}" y="34" width="20" height="13" rx="2"/>`).join("") +
@@ -1348,6 +1353,9 @@ const OUTLINE = {   // a device's outline where there is no picture (the pads, t
   mpc: '<svg viewBox="0 0 240 150" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="232" height="142" rx="12"/><rect x="16" y="16" width="86" height="54" rx="4"/>' +
        Array.from({ length: 16 }, (_, i) => `<rect x="${118 + (i % 4) * 28}" y="${16 + Math.floor(i / 4) * 31}" width="24" height="27" rx="4"/>`).join("") +
        '<circle cx="30" cy="96" r="10"/><circle cx="60" cy="96" r="10"/><circle cx="90" cy="96" r="10"/><rect x="18" y="118" width="84" height="8" rx="4"/></svg>',
+  live: '<svg viewBox="0 0 240 150" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="232" height="142" rx="12"/><rect x="14" y="14" width="104" height="66" rx="4"/>' +
+       Array.from({ length: 16 }, (_, i) => `<rect x="${130 + (i % 4) * 26}" y="${14 + Math.floor(i / 4) * 32}" width="22" height="28" rx="4"/>`).join("") +
+       Array.from({ length: 4 }, (_, i) => `<circle cx="${26 + i * 26}" cy="100" r="8"/>`).join("") + '<circle cx="66" cy="128" r="12"/></svg>',
   plug: '<svg viewBox="0 0 240 150" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="232" height="142" rx="8"/><path d="M4 26h232"/><circle cx="16" cy="15" r="3"/><circle cx="28" cy="15" r="3"/>' +
        '<rect x="18" y="40" width="60" height="92" rx="3"/><rect x="88" y="40" width="64" height="64" rx="3"/><circle cx="178" cy="54" r="12"/><circle cx="210" cy="54" r="12"/><rect x="164" y="80" width="60" height="52" rx="3"/></svg>',
 };
@@ -1359,6 +1367,10 @@ const PORTS = [
   { id: "mpc", name: "pMpcTitle", text: "pMpcText", points: ["pMpc1", "pMpc2"], state: ["stPreview", "soon"], pic: OUTLINE.mpc,
     shots: [["img/mpc.webp", "shotMpc"]], whole: true,           // (the unit stands upright: all of it shown)
     links: [["portTry", "#try:mpc"], ["portManual", MAN + "mpc-sample.html"], ["portDownload", RELEASES], ["portInstall", MAN + "mpc-sample.html#release"]] },
+  // (the MPC Live / One / Key / X / Force: a full-screen app from a USB stick; no emulator panel for it)
+  { id: "mpclive", name: "pLiveTitle", text: "pLiveText", points: ["pLive1", "pLive2"], state: ["stPreview", "soon"], pic: OUTLINE.live,
+    shots: [["img/mpc-live.webp", "shotLive"]],
+    links: [["portDownload", LIVE_RELEASE], ["portInstall", MAN + "mpc-live.html#install"], ["portManual", MAN + "mpc-live.html"]] },
   // (the plugins: coming soon, for sale; no download here)
   { id: "mpcplug", name: "pPlugMpcTitle", text: "pPlugMpcText", points: ["pPlugMpc1"], state: ["stSoon", "soon"], pic: OUTLINE.mpc,
     links: [["portManual", MAN + "ports.html#the-mpc-plugin"], ["portSoonBuy", null]] },
