@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1456" width="1000" height="1456" role="img" aria-labelledby="t d">
-<title id="t">Akai MPC Sample: JIANT FM V10.8.92 (JIANT BIO) control layout</title>
-<desc id="d">A top view of the MPC Sample: each control with its printed name and, in orange, what it does in JIANT FM V10.8.92 "JIANT BIO" (release ports-V10.8.92-mpc1), with legends for PAD BANK, SHIFT and the SAMPLE browser.</desc>
+<title id="t">Akai MPC Sample: JIANT FM V10.8.92 control layout</title>
+<desc id="d">A top view of the MPC Sample: each control with its printed name and, in orange, what it does in JIANT FM V10.8.92 (release ports-V10.8.92-mpc1), with legends for PAD BANK, SHIFT and the SAMPLE browser.</desc>
 <style>text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace}.s{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}.b{font-weight:700}</style>
 <rect width="1000" height="1456" rx="18" fill="#050409"/>
-<text x="28" y="38" font-size="24" fill="#efe6c8" text-anchor="start" class="s b">Akai MPC Sample · JIANT FM V10.8.92 BIO</text>
+<text x="28" y="38" font-size="24" fill="#efe6c8" text-anchor="start" class="s b">Akai MPC Sample · JIANT FM V10.8.92</text>
 <text x="28" y="64" font-size="14" fill="#efe6c8" text-anchor="start" class="b">PRINTED NAME</text>
 <text x="146" y="64" font-size="14" fill="#ff7a1a" text-anchor="start" class="b">JIANT FUNCTION</text>
 <text x="282" y="64" font-size="14" fill="#3fe0e6" text-anchor="start">● also in the SAMPLE browser</text>

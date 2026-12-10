@@ -1,13 +1,13 @@
 # JIANT FM on the Akai MPC Sample
 
 > **This page describes the release [`ports-V10.8.92-mpc1`](https://github.com/juanjiant-bit/JIANT/releases/tag/ports-V10.8.92-mpc1)**
-> (JIANT FM V10.8.92 "JIANT BIO" as the MPC Sample app, built from branch `ccr-5aea3961-u3bo7p-smk37` at commit
+> (JIANT FM V10.8.92 as the MPC Sample app, built from branch `ccr-5aea3961-u3bo7p-smk37` at commit
 > `6a61bb5e`): SAMPLE is engine 4, GRAIN engine 6, and the WAVE engine (new since V10.8.48-mpc1) is here too. Jump to
 > [the controls](#the-controls-on-v10892); try it in
 > [the browser emulator](https://juanjiant-bit.github.io/JIANT/emu/devices.html#mpc); more in
 > [JIANT Studio](https://juanjiant-bit.github.io/JIANT/studio/#ports).
 
-JIANT BIO **V10.8.92** (the FM-1's public firmware of that number, "JIANT BIO", JIANT FM until then: its engines, pages
+JIANT FM **V10.8.92** (the FM-1's public firmware of that number: its engines, pages
 and songs) as the MPC Sample's
 whole instrument, independent of any other app: the firmware's core
 ([`ports/core`](../core)) at the MPC's 44.1 kHz in 128-frame blocks (the FM-1's own block), JIANT's 240 x 240 screen in
@@ -27,7 +27,7 @@ threads, the SD boot and the way back to the stock app).
 
 ## The controls on V10.8.92
 
-![The MPC Sample's controls in JIANT FM V10.8.92 (JIANT BIO): each control's printed name and, in orange, what it does](../../docs/mpc-sample-controls.svg)
+![The MPC Sample's controls in JIANT FM V10.8.92: each control's printed name and, in orange, what it does](../../docs/mpc-sample-controls.svg)
 
 | MPC Sample (printed) | JIANT V10.8.92 |
 | --- | --- |

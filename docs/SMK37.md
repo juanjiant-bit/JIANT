@@ -1,8 +1,8 @@
-# JIANT BIO on the M-VAVE SMK-37 Pro / Elite
+# JIANT FM on the M-VAVE SMK-37 Pro / Elite
 
 > **This page describes the build JIANT Studio's SMK-37 installer distributes**
 > ([installer](https://juanjiant-bit.github.io/JIANT/studio/smk37/), source [web/studio/smk37](../web/studio/smk37/index.html)):
-> JIANT FM **V10.8.92 "JIANT BIO"** with SMK-37 board support and Rhythmer's control layout, built from branch
+> JIANT FM **V10.8.92** with SMK-37 board support and Rhythmer's control layout, built from branch
 > `ccr-5aea3961-u3bo7p-smk37` at commit `6a61bb5e`. On the SMK the generator is left out (GEN, RADIO, TRACK GEN and
 > SEQ EDIT's GENERATE say "NO GENERATOR ON THE SMK-37"). The FM-1's own firmware on main is a later line; this
 > SMK-37 build is not. Jump to [the controls](#the-control-mapping-rhythmers-layout); try the SMK-37 in
@@ -10,7 +10,7 @@
 > [JIANT Studio](https://juanjiant-bit.github.io/JIANT/studio/#ports).
 
 **Status: experimental.** The previous SMK-37 build (main, v0.9.18 line) has run on one owner's unit. This one is
-the port of that support to the public firmware **V10.8.92 "JIANT BIO"** (first made on V10.8.48, JIANT FM), with
+the port of that support to the public firmware JIANT FM **V10.8.92** (first made on V10.8.48), with
 **Rhythmer's control layout** (below). Everything new here was built and checked on the host only: every item marked
 *untested on hardware* must be checked on a unit.
 
@@ -96,7 +96,7 @@ plain tail is 40 KiB. So, on the SMK only:
 
 ## The control mapping (Rhythmer's layout)
 
-![The SMK-37's controls in JIANT FM V10.8.92 (JIANT BIO): each control's printed name and, in orange, what it does](smk37-controls.svg)
+![The SMK-37's controls in JIANT FM V10.8.92: each control's printed name and, in orange, what it does](smk37-controls.svg)
 
 The drawing (`tools/gen_controls_svg.py` makes it) and the table below say the same: the printed name, then what it
 is in JIANT.

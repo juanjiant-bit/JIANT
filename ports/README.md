@@ -1,13 +1,15 @@
 # JIANT beyond the FM-1
 
-> **This page describes the V10.8.92 "JIANT BIO" ports line** (branch `ccr-5aea3961-u3bo7p-smk37` at commit
+> **This page describes the JIANT FM V10.8.92 ports line** (branch `ccr-5aea3961-u3bo7p-smk37` at commit
 > `6a61bb5e`): the SMK-37 build JIANT Studio's installer writes ([docs/SMK37.md](../docs/SMK37.md)) and the MPC Sample
 > app of the release [`ports-V10.8.92-mpc1`](https://github.com/juanjiant-bit/JIANT/releases/tag/ports-V10.8.92-mpc1)
-> ([mpc-sample/README.md](mpc-sample/README.md)). The plugins are sold separately.
+> ([mpc-sample/README.md](mpc-sample/README.md)), and the MPC Live / One / Key / X / Force app of the release
+> [`ports-live-V10.8.92-live1`](https://github.com/juanjiant-bit/JIANT/releases/tag/ports-live-V10.8.92-live1)
+> ([mpc-live/README.md](mpc-live/README.md)). The plugins are sold separately.
 
-JIANT BIO (JIANT FM until V10.8.92) is meant to run whole, on its own, on more than one machine: the M-VAVE FM-1, the
+JIANT FM is meant to run whole, on its own, on more than one machine: the M-VAVE FM-1, the
 M-VAVE SMK-37 Pro / Elite and the Akai MPC Sample. Every one of them plays the same firmware sources (`firmware/src`,
-here V10.8.92 "JIANT BIO"), so a song sounds the same everywhere.
+here JIANT FM V10.8.92), so a song sounds the same everywhere.
 
 ```
                         firmware/src  (engines, sequencer, songs, generator, FX, UI, 240 x 240 screen)
@@ -24,7 +26,8 @@ here V10.8.92 "JIANT BIO"), so a song sounds the same everywhere.
 | Port | What it is | State |
 | --- | --- | --- |
 | [`core/`](core/) | The whole firmware as one C library: boot, audio, MIDI, the panel, the screen, the music saved and restored, the sample slots. The browser emulator's host layer behind a stable API ([`jiant_core.h`](core/jiant_core.h)). | Works, tested |
-| [`mpc-sample/`](mpc-sample/) | JIANT BIO V10.8.92 as the MPC Sample's whole instrument, its own screen, the MPC's pads, buttons and knobs as the FM-1's panel, started from the microSD card (on keremimo's sample-base). | Builds for ARM64 (CI); runs and passes its tests on Linux; not yet tried on an MPC Sample |
+| [`mpc-sample/`](mpc-sample/) | JIANT FM V10.8.92 as the MPC Sample's whole instrument, its own screen, the MPC's pads, buttons and knobs as the FM-1's panel, started from the microSD card (on keremimo's sample-base). | Builds for ARM64 (CI); runs and passes its tests on Linux; not yet tried on an MPC Sample |
+| [`mpc-live/`](mpc-live/README.md) | JIANT FM V10.8.92 as the whole instrument of the standalone MPCs (Live, Live II, One, One+, X, Key, Force; Gen2 Live III, One, Key, XL): JIANT's screen at 2x on the touch screen with the FM-1's controls around it, the pads, Q-Links and buttons as its panel, started from a USB drive (MPC OS 3.10.1's Developer mode) in place of the MPC app and giving it back on EXIT. | Builds for armv7 and aarch64 (CI); runs and passes its tests on Linux and under qemu-user; not yet tried on an MPC |
 | SMK-37 | JIANT on the SMK-37 Pro / Elite, bare metal like the FM-1 (`./build.sh --board smk37 --model pro\|elite`, [docs/SMK37.md](../docs/SMK37.md)). Without the generator (GEN, RADIO, TRACK GEN: the room BIO needs there). | Builds |
 
 The plugins (an MPC plugin, VST3 / AU / LV2) are not part of this line: they are sold separately (their sources in

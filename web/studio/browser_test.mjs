@@ -94,7 +94,7 @@ try {
       manuals: [...document.querySelectorAll("#portlist a")].filter((a) => a.href.includes("/docs/guide/")).length }));
     await d.click("#portlist .picopen"); await d.waitForTimeout(400);
     const open = await d.evaluate(() => document.getElementById("shotdlg").open && document.getElementById("shotimg").naturalWidth > 0);
-    ok(r.imgs.length === 3 && r.imgs.every((w) => w > 0) && r.thumbs === 3 && r.manuals === 5 && open,
+    ok(r.imgs.length === 4 && r.imgs.every((w) => w > 0) && r.thumbs === 3 && r.manuals === 7 && open,
       `other devices: ${r.imgs.length} ports with their shots, the plugin's 3, ${r.manuals} manuals in HTML, a shot opens large`);
   }
   /* projects and backups, by hand, on the simulated FM-1: the slots read, one saved; a backup kept in the browser,
