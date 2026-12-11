@@ -79,6 +79,7 @@ static int smp_bank_save(void)
             sb_dir.e[k].fmt = smp[k].fmt;
             sb_dir.e[k].root = smp[k].root;
             memcpy(sb_dir.e[k].nm, smp[k].nm, sizeof sb_dir.e[k].nm);
+            sb_dir.e[k].nm[5] = (char)smp[k].tn;     /* (beta109: the fine tune, in the name's NUL: 0 in older banks) */
             sb_dir.e[k].used = 1;
             len += smp_bytes(&smp[k]);
         }
@@ -163,6 +164,7 @@ static void smp_bank_load(void)
         s->user = 1;
         s->saved = 1;
         memcpy(s->nm, e->nm, sizeof s->nm);
+        s->tn = (int8_t)s->nm[5];
         s->nm[sizeof s->nm - 1u] = 0;
     }
 }

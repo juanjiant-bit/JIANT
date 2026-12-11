@@ -234,8 +234,8 @@ ear_ct_step 110 text
 ear_fit_x 72 text ear_nx
 ear_morph 598 text ear_rate srd_lerp
 ear_nx 22 text
-ear_rate 90 text
-ear_rate_st 86 text
+ear_rate 96 text
+ear_rate_st 92 text
 ear_sides 108 text
 ear_tone_k 36 text
 ear_x 42 text
@@ -252,7 +252,7 @@ ed_bk_write 488 text ed_bk_commit ed_bk_r32 ed_flash_stop ed_unpack7 memcpy proj
 ed_command 5356 bt apply_preset bt_hw_seg chain_busy chain_defaults chain_prepare_at chain_valid clamp desc_fmt desc_nm desc_unit ed_b ed_desc ed_flash_stop ed_known ed_load_after ed_load_before ed_menu_save ed_rv ed_send ed_shadow ed_step_put ed_step_reply ed_step_sig ed_str ed_ui_save ed_ui_state ed_v ed_val enum_orig favorite_has favorite_set lib_scan load_begin load_end memcpy memset menu_get menu_n menu_put menu_vname mod_dst_name mod_dst_offer mod_dst_scope motion_base_value motion_capture motion_clear motion_clear_locks motion_count motion_delete_event motion_djf_set motion_enabled motion_param motion_set_enabled motion_set_event motion_set_lock ota_wire_send palette_set set_engine song_save_as song_select st_read str_nth track_desc track_select trk_eng tsel_p up_grid up_load up_name_ok up_parse up_put up_rec up_set_value up_store up_used up_values
 ed_desc 72 bt tsel_p
 ed_flash_stop 90 text chain_busy fm1_wdt_feed transport_busy
-ed_handle 3018 text bt_hw_seg ed_args_ok ed_b ed_b21 ed_begin ed_bk_object ed_bk_r32 ed_bk_u32 ed_bk_write ed_command ed_flash_stop ed_pj_copy ed_pj_name ed_send ed_str ed_unpack7 fm1_wdt_feed lib_scan memcpy proj_pack project_capture project_rename settings_export smp_bank_save smp_chop smp_free song_erase_parts st_crc32 str_len transport_busy ui_message ui_say
+ed_handle 3240 text bt_hw_seg ed_args_ok ed_b ed_b21 ed_begin ed_bk_object ed_bk_r32 ed_bk_u32 ed_bk_write ed_command ed_flash_stop ed_pj_copy ed_pj_name ed_send ed_str ed_unpack7 fm1_wdt_feed lib_scan memcpy proj_pack project_capture project_rename settings_export smp_bank_save smp_chop smp_free song_erase_parts st_crc32 str_len transport_busy ui_message ui_say
 ed_known 96 bt
 ed_lm_ok 24 text
 ed_load_after 88 bt trk_eng tsel_p
@@ -396,7 +396,7 @@ fm1_irq_off 4 text
 fm1_irq_on 6 text
 fm1_lcd_wait 48 text
 fm1_led_dim_level 40 text
-fm1_main 9628 text ! autosave_poll autosave_sig boot_splash bt_get bt_hw_seg bt_prox_tick bt_set bt_start chain_defaults chain_valid cpu_clock cpu_lost cv_begin cv_blit dbg_boot dlg_on draw_confirm draw_text_box ear_nx ed_service fav_rows_new favorite_set fl_far fm1__sr_bits fm1_adc_read fm1_audio_stop fm1_delay_ms fm1_enter_uboot fm1_guard_enable fm1_guard_lock_top fm1_led_dim_level fm1_mc_hold fm1_wdt_feed fmt_cat fmt_int irq_save lcd_init lcd_panel_apply lcd_panel_is_b lcd_power lcd_sync lib_scan macro_dice master_lvl master_poll memcmp memcpy memset mx_defaults name_on ota_crc16 ota_erase ota_fread ota_jl_enc ota_memeq ota_prog ota_rd16 ota_rd32 ota_read ota_reply_identity ota_show ota_take ota_unstage ota_wr16 ota_wr32 ott_defaults palette_to_stored panel_init panel_setup power_sound_of proj_bound proj_import project_restore_runtime sb_crc scr_fill scr_get scr_holes scr_wake scr_wake_now seg_missing seq_counting settings_import settings_init settings_poll settings_save smp_bank_save smp_bytes smp_chop_find smp_factory smp_fbytes smp_free smp_get smp_go_chop smp_go_rec smp_in_arena song_base_end song_idx_touch song_index_save song_mode_restore splash_at split_cut split_track sq_load st_crc32 st_load st_read steps_sig str_cpy str_nth track_defaults track_defaults_steps transport_busy uh_task ui_draw_body ui_input ui_leds ui_message up_bank_check up_used usb_detach usb_serial_apply usb_start ux_mix vc_io
+fm1_main 9638 text ! autosave_poll autosave_sig boot_splash bt_get bt_hw_seg bt_prox_tick bt_set bt_start chain_defaults chain_valid cpu_clock cpu_lost cv_begin cv_blit dbg_boot dlg_on draw_confirm draw_text_box ear_nx ed_service fav_rows_new favorite_set fl_far fm1__sr_bits fm1_adc_read fm1_audio_stop fm1_delay_ms fm1_enter_uboot fm1_guard_enable fm1_guard_lock_top fm1_led_dim_level fm1_mc_hold fm1_wdt_feed fmt_cat fmt_int irq_save lcd_init lcd_panel_apply lcd_panel_is_b lcd_power lcd_sync lib_scan macro_dice master_lvl master_poll memcmp memcpy memset mx_defaults name_on ota_crc16 ota_erase ota_fread ota_jl_enc ota_memeq ota_prog ota_rd16 ota_rd32 ota_read ota_reply_identity ota_show ota_take ota_unstage ota_wr16 ota_wr32 ott_defaults palette_to_stored panel_init panel_setup power_sound_of proj_bound proj_import project_restore_runtime sb_crc scr_fill scr_get scr_holes scr_wake scr_wake_now seg_missing seq_counting settings_import settings_init settings_poll settings_save smp_bank_save smp_bytes smp_chop_find smp_factory smp_fbytes smp_free smp_get smp_go_chop smp_go_rec smp_in_arena song_base_end song_idx_touch song_index_save song_mode_restore splash_at split_cut split_track sq_load st_crc32 st_load st_read steps_sig str_cpy str_nth track_defaults track_defaults_steps transport_busy uh_task ui_draw_body ui_input ui_leds ui_message up_bank_check up_used usb_detach usb_serial_apply usb_start ux_mix vc_io
 fm1_mc_hold 120 text
 fm1_mc_park 96 text fm1_mc_hold
 fm1_p33_read 68 text fm1__p33_xfer
@@ -1146,7 +1146,7 @@ rp_put 72 text
 sample_amp 110 text *
 sample_block 16 text * ear_sides
 sample_done 68 text *
-sample_note_on 1328 text * umul64
+sample_note_on 1334 text * umul64
 sample_post 84 text * ear_comb ear_morph
 sample_render 3040 text * div_samples ear_ct_step ear_rate ear_rate_st ear_tone_k srd_lerp umul64
 save_level 34 text nav_cur nav_sec
@@ -1232,13 +1232,13 @@ slicer_drop 22 text
 slicer_fx 32 text slicer_on
 slicer_on 52 text
 slot_users 132 text
-smp_bank_save 686 text memcpy memset sb_crc smp_bytes smp_factory smp_fbytes smp_in_arena st_crc32 st_erase st_prog
+smp_bank_save 692 text memcpy memset sb_crc smp_bytes smp_factory smp_fbytes smp_in_arena st_crc32 st_erase st_prog
 smp_bytes 8 text
 smp_c1 238 bt ble_e_le ble_ll_addrs
-smp_chop 362 text smp_chop_find smp_free
+smp_chop 370 text smp_chop_find smp_free
 smp_chop_blk_peak 50 text srd_at
 smp_chop_find 422 text smp_chop_blk_peak
-smp_factory 96 text
+smp_factory 100 text
 smp_fbytes 14 text
 smp_free 178 text smp_bytes smp_factory smp_in_arena
 smp_free_frames 48 text
