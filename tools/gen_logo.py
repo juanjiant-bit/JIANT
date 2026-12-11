@@ -1,69 +1,76 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-"""V10.6l: the power-on logo, "jiant bio" ((V10.8.92: was "jiant fm") assets/ui-art/signature/jiant-fm-logo.jpg), as the owner writes it: his pen's
-path read off his screen recording (below), smoothed (Catmull-Rom) and resampled every ~STEP px at
-the splash's scale. Out: firmware/src/ui_signature.h, SIG_PTS x y bytes a point, a stroke starting where y has bit 7 set;
-SIG_J "bio"'s first point, SIG_ROT (SIG_EX, SIG_EY) the angle from the logo's start to it (the splash's cell divides along it).
+"""V10.6l: the power-on logo. (Bootcaps, the owner: "cambiá la animación de inicio para que sea mayúsculas"; the name
+back to JIANT FM, "BIO Synthetic System" its tagline) "JIANT" over "FM" in capitals: geometric, a round pen, an even
+stroke (the splash's spl_seg), lines and circular arcs, each stroke in the order and direction a pen writes it, its
+corners kept, resampled every ~STEP px at the splash's scale (each line or arc in equal steps). (V10.6l..V10.8.94: the
+owner's handwritten "jiant fm" / "jiant bio", read off his screen recording.) Out: firmware/src/ui_signature.h, SIG_PTS
+x y bytes a point, a stroke starting where y has bit 7 set; SIG_J "FM"'s first point, SIG_ROT (SIG_EX, SIG_EY) the
+angle from the logo's start to it (the splash's cell divides along it).
 
   gen_logo.py OUT.h [--png PREVIEW.png]
 """
 import sys, math
 
 W, H, STEP = 220, 126, 3.0
-STROKES = [   # the owner's own pen path, from his screen recording of writing it (every ink pixel timed by the frame it
-              # appeared in): in its pixels (936 x 940 canvas), in the order and direction he wrote them
-    # "jiant" in one line: the j up from its foot, over, down to its loop, up to the i's top, down, up to the a's top,
-    # the a's bowl, the n's two arches, up to the t's top, down its stem and out to the right
-    [(105, 580), (112, 515), (140, 410), (175, 340), (215, 280), (255, 240), (300, 210), (330, 201), (352, 215),
-     (362, 245), (360, 295), (350, 330), (325, 390), (290, 450), (260, 495), (250, 505), (257, 500), (280, 440),
-     (315, 380), (355, 320), (390, 285), (440, 235), (445, 229), (415, 305), (390, 370), (382, 388), (410, 345),
-     (450, 300), (490, 265), (537, 235), (525, 248), (500, 270), (483, 305), (478, 345), (485, 370), (505, 371),
-     (525, 355), (535, 325), (537, 290), (540, 270), (556, 320), (572, 367), (590, 310), (610, 262), (622, 310),
-     (635, 362), (655, 310), (677, 267), (690, 320), (702, 372), (722, 335), (740, 290), (765, 230), (785, 157),
-     (778, 200), (780, 290), (787, 365), (795, 370), (840, 340), (897, 296)],
-    [(686, 200), (780, 188), (877, 179)],                                                     # the t's bar
-    [(429, 133), (448, 153)],                                                                 # the i's dot
-    # (V10.8.92, the owner: "que la animacion diga bio donde dice fm") "bio" where "fm" was, in the same pen and size:
-    [(345, 437), (330, 485), (315, 535), (300, 585), (285, 630), (272, 660), (290, 622), (318, 588), (352, 568),
-     (385, 572), (400, 600), (388, 636), (355, 660), (312, 668), (280, 656)],                # the b in one line
-    [(500, 562), (490, 600), (480, 635), (476, 660), (492, 656), (515, 640)],                 # the i
-    [(512, 510), (522, 524)],                                                                 # its dot
-    [(640, 558), (600, 566), (572, 594), (563, 630), (578, 660), (618, 672), (660, 660), (684, 625), (680, 585),
-     (655, 561), (633, 557), (616, 564)],                                                     # the o
+C, Y2 = 220, 300                 # the capitals' height and the second line's top, in the drawing's units
+
+
+def L(*p):                        # a polyline: its corners as given
+    return [("l", p[i], p[i + 1]) for i in range(len(p) - 1)]
+
+
+def A(cx, cy, r, a0, a1):         # a circular arc, degrees (y down: 90 is the bottom), a0 to a1
+    return [("a", (cx, cy, r, a0, a1))]
+
+
+R = 52
+STROKES = [   # "JIANT": the J from its top down and round to the left; the I; the A up and down, its bar; the N in one
+              # line; the T's bar, its stem
+    L((100, 0), (100, C - R)) + A(100 - R, C - R, R, 0, 180) + L((100 - 2 * R, C - R), (100 - 2 * R, C - R - 18)),
+    L((162, 0), (162, C)),
+    L((224, C), (316, 0), (408, C)),
+    L((255, 148), (377, 148)),
+    L((464, C), (464, 0), (629, C), (629, 0)),
+    L((684, 0), (864, 0)),
+    L((774, 0), (774, C)),
+    # "FM" (from here: SIG_J), centred under it: the F from its top right, left and down; its middle bar; the M in one line
+    L((365, Y2), (225, Y2), (225, Y2 + C)),
+    L((225, Y2 + 106), (338, Y2 + 106)),
+    L((440, Y2 + C), (440, Y2), (540, Y2 + 170), (640, Y2), (640, Y2 + C)),
 ]
+FM = 7                            # "FM"'s first stroke
 
 
-def catmull(p, n):
+def walk(stroke, sc):             # the stroke's points, every ~STEP px (sc: px a unit), each piece in equal steps
     out = []
-    for i in range(len(p) - 1):
-        p0, p1, p2, p3 = p[max(i - 1, 0)], p[i], p[i + 1], p[min(i + 2, len(p) - 1)]
-        for k in range(n):
-            t = k / n
-            out.append(tuple(0.5 * (2 * p1[j] + (p2[j] - p0[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t +
-                                    (3 * p1[j] - p0[j] - 3 * p2[j] + p3[j]) * t ** 3) for j in (0, 1)))
-    out.append(p[-1])
+    for kind, *g in stroke:
+        if kind == "l":
+            (x0, y0), (x1, y1) = g
+            n = max(1, round(math.dist((x0, y0), (x1, y1)) * sc / STEP))
+            f = [(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n) for k in range(n + 1)]
+        else:
+            cx, cy, r, a0, a1 = g[0]
+            n = max(1, round(abs(a1 - a0) * math.pi / 180 * r * sc / STEP))
+            f = [(cx + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)),
+                  cy + r * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
+        out += f[1:] if out else f
     return out
 
 
 def main():
-    xs = [x for s in STROKES for x, _ in s]
-    ys = [y for s in STROKES for _, y in s]
-    pad = 8                                             # (the pen's half width, in the drawing's pixels, a margin)
+    xs, ys = [], []
+    for s in STROKES:                                   # (the box: every point at a fine step)
+        for x, y in walk(s, 1.0):
+            xs.append(x); ys.append(y)
+    pad = 8                                             # (the pen's half width, in the drawing's units, a margin)
     x0, x1, y0, y1 = min(xs) - pad, max(xs) + pad, min(ys) - pad, max(ys) + pad
     sc = min((W - 6) / (x1 - x0), (H - 6) / (y1 - y0))
     ox, oy = (W - (x1 - x0) * sc) / 2, (H - (y1 - y0) * sc) / 2
     data, n, prev = [], 0, []
     for s in STROKES:
-        c = [((x - x0) * sc + ox, (y - y0) * sc + oy) for x, y in catmull(s, 12)]
-        pts, acc = [c[0]], 0.0
-        for a, b in zip(c, c[1:]):
-            acc += math.dist(a, b)
-            if acc >= STEP:
-                pts.append(b)
-                acc = 0.0
-        if pts[-1] != c[-1]:
-            pts.append(c[-1])
+        pts = [((x - x0) * sc + ox, (y - y0) * sc + oy) for x, y in walk(s, sc)]
         q = []
         for x, y in pts:
             p = (int(round(x)), int(round(y)))
@@ -73,12 +80,12 @@ def main():
             data += [x, y | (128 if i == 0 else 0)]
             n += 1
         prev.append(q)
-    rot = math.atan2(prev[3][0][1] - prev[0][0][1], prev[3][0][0] - prev[0][0][0])   # (the j's start to the b's)
-    lines = ["/* generated by tools/gen_logo.py from assets/ui-art/signature/jiant-fm-logo.jpg: the power-on logo */",
+    rot = math.atan2(prev[FM][0][1] - prev[0][0][1], prev[FM][0][0] - prev[0][0][0])   # (the J's start to the F's)
+    lines = ["/* generated by tools/gen_logo.py: the power-on logo, JIANT over FM in capitals */",
              "#pragma once", f"#define SIG_W {W}", f"#define SIG_H {H}", f"#define SIG_N {n}",
-             f"#define SIG_J {sum(map(len, prev[:3]))}    /* (V10.8.92) \"bio\"'s first point: \"jiant\" before it */",
+             f"#define SIG_J {sum(map(len, prev[:FM]))}    /* \"FM\"'s first point: \"JIANT\" before it */",
              f"#define SIG_ROT {round(rot * 32768 / math.pi) & 0xFFFF}u"
-             "    /* the angle (16 bits) from the j's start to the b's, */",
+             "    /* the angle (16 bits) from the J's start to the F's, */",
              f"#define SIG_EX {round(math.cos(rot) * 32767)}"
              f"\n#define SIG_EY {round(math.sin(rot) * 32767)}"
              "    /* its cosine and sine (Q15) */",

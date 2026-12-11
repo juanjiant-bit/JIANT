@@ -243,17 +243,11 @@ static void lz_arc(int32_t cx, int32_t cy, int32_t r, int32_t w, int32_t f, uint
  * the theme's colour; a mutation landed, white) */
 static void graph_eco(void)
 {
-    uint32_t c, k, still = ANIM_OFF() != 0;
+    uint32_t c;
     int32_t bx[ECO_N], by[ECO_N], bot = eco_bot();
     (void)eco_step();                                   /* (the swim, once a frame) */
     (void)bg_energy();                                  /* (the output's level kept as it was read: once a frame) */
-    for (k = 0; k < 22u; k++) {                         /* the cytoplasm: granules drifting */
-        uint32_t h = k * 2654435761u;
-        int32_t gx = 10 + (int32_t)((h >> 8) % 220u + anim_fr * (1u + (h >> 28)) / 6u) % 220;   /* (still: where they were) */
-        int32_t gy = 6 + (int32_t)(((h >> 16) % (uint32_t)(bot + 6)) + (still ? 0 : (uint32_t)(bg_sin((uint32_t)(anim_fr * 300u + h)) >> 13))) %
-                         (uint32_t)(bot + 6);
-        cv_rect(gx, gy, 1 + (int32_t)(h >> 31), 1 + (int32_t)(h >> 31), ux_mix(T_SURF, T_THEME, 22 + (int32_t)(h >> 29) * 4));
-    }
+    dust(26u, 6, (uint32_t)(bot + 6));                  /* the cytoplasm: its motes wandering (ui_graph.c) */
     for (c = 0; c < ECO_N; c++) {
         eco_at(c, &bx[c], &by[c]);                      /* (codex/anim: between its last two steps) */
         bx[c] >>= 4;
@@ -535,31 +529,19 @@ static void vis_fig(int32_t cx, int32_t cy, int32_t R, uint32_t sd)
     og_wa = 256;
     cv_oy = o;
 }
-/* BEING: the track's being large, its HOME knobs as organs at the corners */
+/* (V10.8.94) the old corner dials' places (x, y of MORPH TUNE TONE DECAY): no dials now, the sound's name placed from
+ * them (x 60 = the left pair's + 30, y 129 = the lower pair's + 13), so their 16 B stay among the merged constants and
+ * the sound's constants after them where tools/audio_layout.txt records them */
 static const int16_t ORG_X[4] = {30, 210, 30, 210}, ORG_Y[4] = {28, 28, 116, 116};
-static void organ(uint32_t k, int32_t cx, int32_t cy)
-{
-    int16_t *vp;
-    const param_desc_t *d = home_param(k, &vp);
-    int32_t gx = ORG_X[k], gy = ORG_Y[k], hot = ui.hot_t && ui.hot_col == k;
-    uint16_t c = hot ? T_ACCENT : T_THEME;
-    og_quad_a(gx * 16, gy * 16, (gx + cx) * 8, gy * 16, (cx + (gx - cx) * 35 / 100) * 16, (cy + (gy - cy) * 35 / 100) * 16,
-              ux_mix(T_SURF, c, 45), 12u, 256);
-    og_node(gx * 16, gy * 16, 17, T_RAISE);
-    lz_arc(gx, gy, 14, 3, clamp(RATIO(d, enum_rank(d, *vp)), 0, 1000), T_LINE, c);
-    /* (its value stood inside the ring, cut to five letters: the card and the ring's arc say it) */
-    GFX_HOOK_ALIGN(gx - 30, 0, gx + 30, 0, AL_H, "BEING organ name centred");
-    cv_text_in(gx - 30, gy - 28, 60, &AF_X, d->label, hot ? T_ACCENT : T_MID, T_SURF);
-}
+/* BEING: the track's being large (V10.8.94, JIANT BIO: its HOME knobs' four dials at the corners gone, the balls under it
+ * say them; the being has the room) */
 static __attribute__((noinline)) void graph_home_being(void)
 {
-    uint32_t c = song.sel % NTRK, k;
+    uint32_t c = song.sel % NTRK;
     int32_t cx = 120, cy = 68, bx = cx * 16, by = cy * 16;
     (void)eco_step();
     (void)bg_energy();
     char b[16];
-    for (k = 0; k < 4u; k++)
-        organ(k, cx, cy);
     {   /* the being: graph_being's size, its HOME knobs, the track's own level */
         const genome_t *g = eco_genome(c);
         bfeat_t f;
@@ -573,7 +555,7 @@ static __attribute__((noinline)) void graph_home_being(void)
     }
     sound_name(&trk[c], b);
     GFX_HOOK_ALIGN(60, 0, 180, 0, AL_H, "BEING sound name centred");
-    cv_text_in(60, 129, 120, &AF_X, b[0] ? b : trk_engp(&trk[c])->name, T_MID, T_SURF);
+    cv_text_in(ORG_X[c & 2u] + 30, ORG_Y[2u + (c & 1u)] + 13, 120, &AF_X, b[0] ? b : trk_engp(&trk[c])->name, T_MID, T_SURF);
 }
 static void graph_home_lz(void)
 {

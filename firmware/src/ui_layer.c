@@ -1213,7 +1213,7 @@ static __attribute__((noinline)) void ly_fx_cells(void)
             w = pass ? 36 : 56;
             x = 4 + (int32_t)(n % (pass ? 6u : 4u)) * (w + 2);
             y = 3 + (pass ? 6 : (int32_t)(n / 4u)) * ch;
-            cv_rrect(x, y, w, ch - 2, 3, fill, T_SURF);
+            cv_rrect(x, y, w, ch - 2, 6, fill, T_SURF);   /* (V10.8.94: rounder) */
             cv_text_in(x, y + (ch - 2) / 2 - 4, w, &AF_X, pass ? nm + 5 : nm, ink, fill);
             n++; m += !pass;
         }
@@ -1564,9 +1564,9 @@ static void lst_chip(const char *a, const char *v, int on)
         str_cat(b, " ", sizeof b - str_len(b));
         str_cat(b, v, sizeof b - str_len(b));
     }
-    cv_rrect(x, y, 114, 13, 3, bg, T_SURF);
+    cv_rrect(x, y, 114, 13, 6, bg, T_SURF);             /* (V10.8.94, JIANT BIO: a pill, on: ringed) */
     if (on)
-        cv_rect(x, y + 2, 2, 9, T_THEME);
+        cv_ring(x, y, 114, 13, 6, T_THEME);
     cv_clip_text(x + 6, y + 3 - AF_X_CAP_Y, &AF_X, b, on ? T_TEXT : T_DIM, bg, 104);
 }
 static __attribute__((noinline)) void layer_state(uint32_t l)

@@ -139,8 +139,7 @@ static int fop_card(uint32_t slot, const char **label, char *val, const char **u
     }
     if (f == FO_STG) {
         *label = "STAGE";
-        fmt_int(val, (int32_t)fop_stg + 1);
-        *unit = STG[fop_stg & 3u];
+        str_cpy(val, STG[fop_stg & 3u], 8);             /* (V10.8.94: the stage's name in the ball, a mode; was "1" + "DEC") */
         *ratio = (int32_t)fop_stg * 333;
         *icon = ICON_ENV;
         return 1;

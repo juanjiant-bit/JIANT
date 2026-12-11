@@ -350,7 +350,8 @@ static void up_auto_name(char *b, uint32_t e, uint32_t k)
 {
     char l[4];
     e %= NENGINES;
-    str_cpy(b, ENGINES[eng_live(e)]->name, 9);   /* (a DIGITAL record plays as FM6, PHYS as ANALOG) */
+    str_cpy(b, e == ENGI_DRUM ? "KIT" : ENGINES[eng_live(e)]->name, 9);   /* (a DIGITAL record plays as FM6, PHYS as
+                                                 * ANALOG; V10.9.00 a DRUM one is a user KIT: "KIT 07") */
     up_slot_label(l, k);
     str_cat(b, " ", 2);
     str_cat(b, l + 1, 3);
@@ -405,8 +406,8 @@ static int up_store(uint32_t k, const char *name)
             int u = upf_store(k, trk_slot(TSEL));
             if (u == 2)
                 rc = 2;
-        } else if ((rc == 0 || rc == 3) && r.engine == ENGI_VOICE) {
-            int u = upf_lyric_store(k, trk_slot(TSEL));
+        } else if ((rc == 0 || rc == 3) && (r.engine == ENGI_VOICE || r.engine == ENGI_DRUM)) {
+            int u = r.engine == ENGI_DRUM ? upk_store(k) : upf_lyric_store(k, trk_slot(TSEL));   /* (V10.9.00: a KIT) */
             if (u == 2) rc = 2;
         }
         return rc;

@@ -85,19 +85,21 @@ static double kit_energy(int g)                  /* (V10.7.63) a kick on a kit a
     }
     return e;
 }
-/* (V10.8.90) LIFE 2: GEN's groove (TECHNO, seed 37), four tracks (5 and 6 muted), LIFE's knobs f t s x; its render's FNV
+/* (V10.8.90) LIFE 2: GEN's groove (TECHNO, seed 3; V10.8.93: GEN2 rewrote it, seed 37 is now another groove), four tracks (5 and 6 muted), LIFE's knobs f t s x; its render's FNV
  * hash over n blocks from PLAY; each block cb (if any) after it */
 static int32_t l2_off[MD_MASTER_END - MD_CLIP];         /* (life_block's: macro_master's offsets) */
+static uint32_t l2_bar;                                 /* (the groove's bar in blocks, at the tempo GEN gave it) */
 static void l2_groove(int f, int t, int s, int x)
 {
     uint32_t k;
     ui_power_on(); go_home(); frames(4);
     ui_rec_prefs |= PREF_SIX >> 8; rp_apply();
     song.master_q12 = 4096;
-    gp.genre = 4; gp.seed = 37; gp.energy = 60; gp.form = 0;
+    gp.genre = 4; gp.seed = 3; gp.energy = 60; gp.form = 0;
     for (k = 0; k < GP_N; k++) gp.amt[k] = 60;
     gp.complex = 50; gp.swing = GA_AUTO; gp.human = 30;
     gen_go();
+    l2_bar = 4u * FS * 60u / (uint32_t)song.g[G_BPM] / CTL;
     for (k = 4; k < NTRK; k++) trk[k].p[P_MUTE] = 1;
     life_block(l2_off);                                 /* (off first: the next block on again, no memory of before) */
     life_v[0] = (int16_t)f; life_v[1] = (int16_t)t; life_v[2] = (int16_t)s; life_v[3] = (int16_t)x;
@@ -117,7 +119,7 @@ static uint64_t l2_play(uint32_t n, void (*cb)(uint32_t))
     seq_stop(); song.playing = 0;
     return h;
 }
-#define L2_BAR (4u * FS * 60u / 121u / CTL)              /* (the groove's bar in blocks, 121 BPM) */
+#define L2_BAR l2_bar                                   /* (V10.8.93: GEN2's seed 37 is 124 BPM, no longer 121: read) */
 static int32_t l2_lo, l2_hi, l2_min, l2_max;
 static uint32_t l2_n;
 static uint8_t l2_ring[64][NTRK];
@@ -152,7 +154,8 @@ static uint64_t *l2_h;
 static int life2(void)
 {
     int bad = 0, ok;
-    static const uint64_t L0 = 0xd5e2733dd369ba43ull;   /* (V10.8.89's render of this groove, LIFE off, cc -O1) */
+    static const uint64_t L0 = 0x03b5b45ac34ba3c9ull;   /* (GEN3's groove, recorded again: this tree with 6115d1a9's gen.c, gen_tables.c and gen_loop.c renders fda0aebca55b162f; V10.8.89's render of this groove, LIFE off, cc -O1; GEN2's groove:
+                                                         * V10.8.92's mix with GEN2 renders the same, its old groove the old) */
     uint32_t i, k, mid = 0;
     double first, later;
     for (k = 0; k < 2u; k++) {                          /* (two children of one state: off, and on a block then off) */
@@ -276,7 +279,8 @@ static void l3_zero(void)
 static int life3(void)
 {
     int bad = 0, ok;
-    static const uint64_t F50 = 0xd602510491f624efull;  /* (V10.8.90's render of this groove, FILTER 50 FX 0, cc -O1) */
+    static const uint64_t F50 = 0x62eb9efef1d1792aull;  /* (GEN3's groove, recorded again: with 6115d1a9's generator a58deaa445b5c6f4; V10.8.90's render of this groove, FILTER 50 FX 0, cc -O1; GEN2's
+                                                         * groove, recorded as L0) */
     uint32_t th[3], k, e, st = 0, fo = 0;
     uint64_t h[2];
     l2_groove(50, 0, 0, 0);
@@ -379,40 +383,7 @@ int main(void)
         }
     }
     /* (V10.8.64) PUMP gone: STEREO (above, the side wider) */
-    {   /* (V10.7.63) SCENE led by a track: T1's sequence (C4, then F4 at step 8) plays T2's CHORD (its chord follows each
-         * note); the keys stay T1's own; a stop lets T2's notes go */
-        uint32_t i, k, c, got0 = 0, got1 = 0;
-        ui_power_on();
-        for (i = 0; i < NTRK; i++) {
-            track_t *t = &trk[i];
-            track_defaults_steps(t);
-            t->p[P_SLEN] = 16; t->p[P_SDIV] = 2; t->p[P_SSWING] = 0; t->p[P_SGATE] = 50;
-            if (i > 1u) t->p[P_MUTE] = 1;
-            for (k = 0; k < 16u; k++) t->step[k] = (step_t){{0}, 0, ST_REST, 0, 100};
-        }
-        for (i = 0; i < 2u; i++) { set_engine_of(&trk[i], ENGI_ANALOG); trk[i].engine = trk[i].eng_req; trk[i].p[P_SCALE] = 1; trk[i].p[P_ROOT] = 0; }
-        trk[0].step[0] = (step_t){{60u}, 1, ST_NOTE, 0, 100};
-        trk[0].step[8] = (step_t){{65u}, 1, ST_NOTE, 0, 100};
-        scn_role[0] = SC_KEEP; scn_role[1] = SC_CHORD; trk[1].p[P_AMODE] = 0; trk[1].p[P_VOICE] = V_POLY;
-        scn_on = 2;                                     /* (T1 leads) */
-        song.g[G_BPM] = 120; song.g[G_SWING] = 0;
-        seq_start(); song.playing = 1;
-        for (c = 0; c < 66150u; c += CTL) {             /* (1.5 s at 120: step 8 at 1 s, both notes) */
-            events_block(CTL);
-            for (i = 0; i < NVOICE; i++)
-                if (trk[1].v[i].active && trk[1].v[i].stage < 3u) {
-                    got0 |= trk[1].v[i].note == 60u || trk[1].v[i].note == 64u || trk[1].v[i].note == 67u;
-                    got1 |= trk[1].v[i].note == 65u || trk[1].v[i].note == 69u || trk[1].v[i].note == 72u;
-                }
-        }
-        seq_stop(); song.playing = 0;
-        events_block(CTL);
-        for (i = 0, k = 0; i < NVOICE; i++) k += trk[1].v[i].active && trk[1].v[i].stage < 3u;
-        ok = got0 && got1 && !k && !scn_fn[1][0];
-        if (!ok) printf("  scene follow: C %u F %u held after stop %u\n", got0, got1, k);
-        bad += check("SCENE led by T1's sequence: T2's CHORD follows its notes (C, then F); a stop lets it go", ok);
-        scn_on = 0; memset(scn_role, 0, sizeof scn_role);
-    }
+    /* (V10.8.99) SCENE led by a track: gone with SCENE */
     {   /* (V10.7.63) the chord SETS (SCL > CHORD past POWER): each degree its colour, in the key (C major) */
         track_t *t = &trk[0];
         uint8_t o[KB_CH + 1];

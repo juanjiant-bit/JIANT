@@ -435,6 +435,8 @@ static uint32_t gvoice(const gch_t *c, uint32_t q, int32_t lo, int32_t hi, int32
     return n;
 }
 /* the voicing family of the genre's chords */
+/* (GEN2) a sung lead playing: the chords and the arp under its window (registers apart) */
+static int gld(void) { return gs.act[RL_LEAD] && gs.g->lead != LD_NONE && gs.amt[GP_LEAD]; }
 static uint32_t gvo_mode(void)
 {
     uint32_t f = HXF(gs.hx);
@@ -830,9 +832,10 @@ static __attribute__((noinline)) void gen_acid(track_t *t, uint32_t len, int32_t
  * moved (a ghost or a soft root after a note on an off sixteenth, a weak root up the octave or to the fifth, a weak
  * note left out, a note a sixteenth late or early), the same in every bar (a riff, its own); (V10.6z10, the owner:
  * "the same bass every throw") GEN's pieces too, by COMPLEX (none to one under 20), and the leads' riffs */
-static void gba_vary(uint8_t *bc, uint32_t alen)
+static void gba_vary(uint8_t *bc, uint32_t alen, uint32_t n)   /* (GEN2: n moves; 0 COMPLEX's) */
 {
-    uint32_t n = (uint32_t)grr(gs.complex >= 20u, 2 + (int32_t)gs.complex / 40), j, tries;
+    uint32_t j, tries;
+    if (!n) n = (uint32_t)grr(gs.complex >= 20u, 2 + (int32_t)gs.complex / 40);
     for (j = 0, tries = 0; j < n && tries < 24u; tries++) {
         uint32_t p = 1u + gr() % (alen - 1u), q = (p + 1u) % alen, c = bc[p] & 15u, pc = bc[p - 1u] & 15u, op = gr() % 4u;
         if (!(p % 4u) || (bc[q] & 15u) == 1u) continue;  /* (the beats kept; a note held on kept whole) */
@@ -853,25 +856,64 @@ static __attribute__((noinline)) int glatin(void)
     uint32_t d = gs.g->drum;
     return d == DM_CUMBIA || d - DM_REGG < 2u || d - DM_CUMB2 < 5u || !gs.gi;
 }
+/* (GEN3, the owner: "basses that repeat, Depeche Mode, Yazoo") the ostinato genres' riff shaped once (its weak roots the
+ * octave, the fifth, the b7 or the b3 passing: the octave pump, root-5-octave, the sequencer's R858, 3 + 3 + 2), the same
+ * over every chord; half the pieces hold it on the tonic (a pedal) but in the chorus (C): the chords it holds under (bit
+ * j: chord j), not one with the leading tone (in the second segment: the Bluetooth one's room) */
+static __attribute__((noinline)) uint32_t gbass_ost(uint8_t *bc, uint32_t alen, uint32_t sec)
+{
+    uint32_t sh = gr() & 3u, x = gch(50) ? 8u : 4u, v, i, ped = 0, m = sh & 2u ? (sh & 1u ? 0x30402040u : 0xE4646464u) :
+                                                                          (sh & 1u ? 0x23101210u : 0x10101010u);
+    if (gch(50) && sec != 2u)
+        for (i = 0; i < gs.nch; i++) ped |= (uint32_t)!((gpcm(&gs.ch[i]) >> ((uint32_t)(gs.root + 11) % 12u)) & 1u) << i;
+    if (gch(75))
+        for (i = 0; i < alen; i++)
+            if ((bc[i] & 15u) == 2u && (v = (m >> (2u * (i & 15u))) & 3u) != 0u) bc[i] = (uint8_t)((bc[i] & 0xF0u) | (v == 1u ? 9u : v == 2u ? 6u : x));
+    return ped;
+}
+/* (GEN3) the pedal's note n at step i: its root where a semitone off the chord above (its fifth, third, seventh) */
+static __attribute__((noinline)) int32_t gbass_ped(int32_t n, int32_t root, uint32_t i)
+{
+    uint32_t m = gchord_pcs(i), p = (uint32_t)n % 12u;
+    return !((n - root) % 12) || ((m >> p) & 1u) || !((m >> (p + 1u) % 12u | m >> (p + 11u) % 12u) & 1u) ? n : root;
+}
 BTAPP_FN static void gen_bass(track_t *t, uint32_t len)   /* (V10.7.56: the segment's, as gen_pick: callers gated by bt_hw_seg) */
 {
     const ggenre_t *g = gs.g;
     const barch_t *a = &BASS_ARCH[gs.ba];
     int32_t lo = g->bass_lo;
-    uint32_t i, alen = 16u * a->bars, held = 0;
+    uint32_t i, alen = 16u * a->bars, held = 0, ped = 0, ost = GOST(gs.gi) && !gx.on;   /* (ped: bit j, the pedal held under chord j) */
     uint8_t bc[64];
+    gch_t ton = {0, 0, 0, Q_TRI, 0};                    /* (GEN3) the pedal's: the key's tonic */
     gseed(GS_BASS);
     if (gs.ba == BA_ACID) { gen_acid(t, len, lo); return; }
     memcpy(bc, &BA_STEP[a->at], alen);
-    if (!glatin()) gba_vary(bc, alen);                  /* (p5, the owner: EBM's basses were two motifs whatever the seed:
+    if (!glatin()) {                                    /* (GEN2) the riff A's (the section's seed left out), then one note
+                                                         * more moved a section (it mutates slowly, never back), and in a
+                                                         * four-bar loop its fourth bar one note its own */
+        uint32_t sec = gs.sec;
+        gs.sec = 0; gseed(GS_BASS); gs.sec = (uint8_t)sec;
+        if (ost) ped = gbass_ost(bc, alen, sec);
+        gba_vary(bc, alen, 0);
+        for (i = 0; i < sec; i++) gba_vary(bc, alen, 1);
+        if (len >= 64u && alen < 64u) {
+            for (i = alen; i < 64u; i++) bc[i] = bc[i % alen];
+            alen = 64;
+            gba_vary(bc + 48, 16, 1);
+        }
+    }
+                                                        /* (p5, the owner: EBM's basses were two motifs whatever the seed:
                                                          * its riff moved a seed, as the dice's; V10.6z10 every genre's;
                                                          * V10.7.2: the latin genres' as written) */
     for (i = 0; i < len; i++) {
         step_t *s = &t->step[i];
         char c = BA_NOTE(bc[i % alen]), f = BA_FLAG(bc[i % alen]);
         const gch_t *cc = gchord(i), *nc = gchord_next(i);
-        int32_t root, n[1], vel = 96, same = nc == cc || (nc->deg == cc->deg && nc->alt == cc->alt);
-        uint32_t fl = 0, chg = gchord_starts(i);
+        int32_t root, n[1], vel = 96, same;
+        uint32_t fl = 0, chg;
+        if ((ped >> (uint32_t)(cc - gs.ch)) & 1u) cc = nc = &ton;                   /* (GEN3: the pedal, but under a leading tone: its chord's root) */
+        same = nc == cc || (nc->deg == cc->deg && nc->alt == cc->alt);
+        chg = gchord_starts(i) && cc != &ton;
         if (chg && i % 16u && (c == '.' || c == '=') && !(GKICK(i) && g->kick_mode == KM_ANSWER)) c = 'R';   /* (a chord
                                                          * that comes in mid-bar: its root there) */
         if (c == '.') { held = 0; continue; }
@@ -907,6 +949,7 @@ BTAPP_FN static void gen_bass(track_t *t, uint32_t len)   /* (V10.7.56: the segm
         default: n[0] = root; break;                    /* R r x */
         }
         if (chg && c != 'x') n[0] = c == '8' ? root + 12 : root;   /* (0.8.3: the root at every change) */
+        if (cc == &ton) n[0] = gbass_ped(n[0], root, i);   /* (GEN3) */
         if (n[0] > lo + 26) n[0] -= 12;                /* (two octaves from the root's: the octave jumps live) */
         if (n[0] < lo - 7) n[0] += 12;
         if (c == 'r') vel = 70;
@@ -923,15 +966,16 @@ BTAPP_FN static void gen_bass(track_t *t, uint32_t len)   /* (V10.7.56: the segm
         for (i = 0; i < len; i++) {
             uint32_t j = g->kick_mode == KM_DOUBLE ? i : i + 1u;
             int32_t n[1];
+            if (!(i & 15u) && ost) gseed(GS_BASS);      /* (GEN3: an ostinato's the same every bar) */
             if (!GKICK(i) || j >= len || t->step[j].time != ST_REST || dsounding(t, j) >= 0) continue;
             if (!gch(g->kick_mode == KM_DOUBLE ? 30 + gs.amt[GP_BASS] / 4u : 35)) continue;
-            n[0] = gbass_root(lo, gchord(j));
+            n[0] = gbass_root(lo, (ped >> gci(j)) & 1u ? &ton : gchord(j));
             gnote(&t->step[j], n, 1, g->kick_mode == KM_DOUBLE ? 92 : 72, 0);
         }
     }
     if (len >= 64u && gs.complex > 30u && a->bars < 4u) {   /* the fourth bar's pickup: an approach into the next root */
         uint32_t j = 62;
-        const gch_t *cc = gchord(63), *nc = gchord(0);
+        const gch_t *cc = (ped >> gci(63)) & 1u ? &ton : gchord(63), *nc = ped & 1u ? &ton : gchord(0);
         int32_t n[1];
         if (t->step[j].time == ST_REST && t->step[j + 1u].time == ST_REST && gch(60)) {
             int32_t r = gbass_root(lo, cc);
@@ -946,6 +990,7 @@ BTAPP_FN static void gen_bass(track_t *t, uint32_t len)   /* (V10.7.56: the segm
         for (i = 0; i < len; i++) {
             step_t *s = &t->step[i];
             int keep;
+            if (!(i & 15u) && ost) gseed(GS_BASS);
             if (s->time != ST_NOTE) continue;
             keep = last >= 0 && !gin_mode(last);
             last = s->note[0];
@@ -1060,7 +1105,7 @@ BTAPP_FN static void gen_pads(track_t *t, uint32_t len)   /* (V10.7.56: the segm
         }
         if (!on) continue;
         if (gci(i) != last || !cnt || style == CS_HOLD || style == CS_SWELL || style == CS_SPARSE) {
-            cnt = gchord_at(i, style == CS_CHUG ? 46 : 48, style == CS_CHUG ? 70 : 79, n, gs.vo, &gs.nvo, mode, rootless);   /* (a
+            cnt = gchord_at(i, style == CS_CHUG ? 46 : 48, style == CS_CHUG ? 70 : gld() ? 72 : 79, n, gs.vo, &gs.nvo, mode, rootless);   /* (a
                                                          * riff's power chords low) */
             if (club && g->drum < DM_TECHHOUSE) {   /* (gen5) the CHORD MEMORY of house and
                                                          * Detroit (an M1, a Juno's): the first chord's shape, the same
@@ -1129,7 +1174,7 @@ C2_IN static void gen_arp(track_t *t, uint32_t len)   /* (the second code segmen
         idx = i / rate;
         if (!((mask >> (idx % (gs.g->spec & GSP_POLY ? 12u : 16u))) & 1u)) { k++; continue; }   /* (V10.6n: a 3:4 figure) */
         if (gci(i) != last || !cnt) {
-            cnt = gchord_at(i, 50, 74, c, gs.avo, &gs.navo, gvo_mode() == VO_PLANE ? VO_PLANE : VO_CLOSE, 0);
+            cnt = gchord_at(i, 50, gld() ? 67 : 74, c, gs.avo, &gs.navo, gvo_mode() == VO_PLANE ? VO_PLANE : VO_CLOSE, 0);
             last = gci(i);
             if (gchord_starts(i)) k = 0;                /* (0.8.3: each chord's figure from its start) */
         } else {
@@ -1138,10 +1183,11 @@ C2_IN static void gen_arp(track_t *t, uint32_t len)   /* (the second code segmen
         }
         o = ap->ord[k % no];
         j = (uint32_t)(o & 3) % cnt;
-        n[0] = c[j] + (o >= 4 ? 12 : 0);
-        while (n[0] > 79 + gs.reg) n[0] -= 12;            /* (V10.6z10: a section's register, gen_parts) */
+        n[0] = o == 8 ? gnd(c[cnt - 1u] + 1, 0) : c[j] + (o >= 4 ? 12 : 0);   /* (GEN2: 8 the tonic over the chord, the
+                                                         * counter-sequence's upper pedal) */
+        while (n[0] > (gld() ? 69 : 79) + gs.reg) n[0] -= 12;            /* (V10.6z10: a section's register, gen_parts) */
         while (n[0] < 48 + gs.reg) n[0] += 12;
-        gnote(&t->step[i], n, 1, idx % 4u == 0u || k % no == 0u ? 92 : 78, 0);
+        gnote(&t->step[i], n, 1, (idx % 4u == 0u || k % no == 0u ? 92 : 78) - (gld() ? 14 : 0), 0);   /* (GEN2: under a lead, softer) */
         if (gs.complex > 50u && gch(6)) step_set_ratchet(&t->step[i], 2);
         k++;
     }
@@ -1217,7 +1263,7 @@ static int gl_clash(int32_t d, uint32_t at)              /* a minor ninth or a t
     uint32_t iv = (gpc(d) + 12u - gchord_root_pc(at)) % 12u;
     return (iv == 1u || iv == 6u) && !gl_ct(d, at);
 }
-C2_IN static void gl_write(track_t *t, gline_t *L, uint32_t len, uint32_t legato)
+BTAPP_FN static void gl_write(track_t *t, gline_t *L, uint32_t len, uint32_t legato)   /* (GEN2: the segment's, with gen_lead) */
 {
     uint32_t i;
     for (i = 0; i < L->k; i++) {                        /* no minor ninth, no tritone over the root: a step aside, a
@@ -1312,8 +1358,6 @@ static const uint16_t GL_CELL[16] BTAPP_RO = {0x0449u, 0x0515u, 0x0151u, 0x4444u
                                      0x1249u, 0x1441u, 0x4051u, 0x0149u, 0x1454u, 0x0941u, 0x2425u};   /* (V10.8.34: four
                                                          * more, syncopated: x..x..x.x....... ..x.x.x...x.x... x.....x.x..x....
                                                          * x.x..x....x..x..) */
-enum { LB_M, LB_V, LB_R, LB_C, LB_REST };               /* a bar of the phrase: the motif, varied, the answer, the
-                                                         * continuation, a rest */
 /* (V10.6p) a riff as written (gen_tables.c BASS_ARCH's BA_RF1 ..): its codes the key's degrees from the tonic (R .. 9:
  * 0 .. 8, A -1, L -3, N 9, S -2), the tonic C4 .. B4 (the 808 cowbell's place), looped whatever the chords (the hook
  * over them, as the records: the 808 moves under it); an accent louder, a slide */
@@ -1348,7 +1392,7 @@ C2_IN static __attribute__((noinline)) void gen_riff(track_t *t, uint32_t len, u
                                                          * the bass's: R up the octave or to the fifth, a ghost, a step moved) */
     memcpy(bc, &BA_STEP[a->at], alen);
     gq ^= gs.sec * 0x2545F491u;                         /* (a section's own) */
-    gba_vary(bc, alen);
+    gba_vary(bc, alen, 0);
     for (i = 0; i < len; i++) {
         uint32_t c = bc[i % alen], f = c >> 4;
         int32_t n[1];
@@ -1358,283 +1402,147 @@ C2_IN static __attribute__((noinline)) void gen_riff(track_t *t, uint32_t len, u
         gnote(&t->step[i], n, 1, f == 1u ? 114 : f == 3u ? 62 : 94, f == 2u ? SF_SLIDE : 0u);   /* (an accent, a ghost) */
     }
 }
+/* (GEN2) the lead: one engine for every sung style (MOTIF HOOK OSTINATO MECH SPARSE TINTI), the style only its numbers.
+ * A motif of k onsets in a bar (a rhythm cell thinned; an euclid for the machines' ostinato, its two to four notes
+ * cycled; the long notes' beats), a contour of steps with one signature leap filled; developed in two-bar phrases: the
+ * call, its answer (the same rhythm, its last onsets left out: air), the second phrase the same a step higher (A A',
+ * a sequence), the first phrase closing open (the 3rd, the 5th), the loop on a stable degree. Its first note the
+ * chord's third or fifth (a ninth chord's ninth), never the root; strong steps on chord tones; each note held about half
+ * its gap (the line breathes). A section develops it: B inverted a third up, C an octave up (the chorus), D the calls
+ * alone. Its window over the chords and under C6 (the pads under it, the arp beside it) */
+#define LDP_SRC(s) ((0x1A4u >> (2u * (s))) & 3u)          /* 0 a cell, 1 an euclid, 2 long notes (MOTIF OST SPARSE TINTI MECH HOOK) */
+#define LDP_LO(s) (56 + (int32_t)((0x668616u >> (4u * (s))) & 15u))   /* the window's floor */
 BTAPP_FN static void gen_lead(track_t *t, uint32_t len)   /* (V10.7.56: the segment's, as gen_pick: callers gated by bt_hw_seg) */
 {
     const ggenre_t *g = gs.g;
-    uint32_t i, j, a = gs.amt[GP_LEAD], bars = (len + 15u) / 16u, style = g->lead, fam = HXF(gs.hx), legato = gs.energy < 34u ? 4u : 2u;
+    uint32_t i, j, a = gs.amt[GP_LEAD], bars = (len + 15u) / 16u, style = g->lead, src, k, nc, m = 0, sec = gs.sec;
+    uint8_t at[16];
+    int8_t mo[16];
+    int32_t d, pv = 0, anchor, base0, lo, dir = 1;
     gline_t L;
     gseed(GS_LEAD);
     if (style == LD_NONE) return;
     if (style >= LD_RIFF) { gen_riff(t, len, style == LD_RIFF ? gs.riff : BA_RFE); return; }
     L.k = 0;
     L.tn = 55 + ((gs.root - 55) % 12 + 12) % 12;        /* the lead's tonic (degree 0): G3 .. F#4 */
-    {   /* its window, the same in every key: Bb3 .. E5 (a motif, a hook), lower for an ostinato and long notes, higher
-         * for Part's line */
-        int32_t lo = (style == LD_OSTINATO ? 55 : style == LD_SPARSE ? 56 : style == LD_TINTI ? 60 : 58) + gs.reg, hi = lo + 17;
-        if (style == LD_OSTINATO) hi = 72 + gs.reg;
-        if (style > LD_NONE) hi = lo + 26;               /* (gen6: an archetype's octave leaps whole) */
-        for (L.dlo = -7; gnd(L.tn, L.dlo) < lo; L.dlo++) {}
-        for (L.dhi = L.dlo; gnd(L.tn, L.dhi + 1) <= hi; L.dhi++) {}
-    }
-    if (style == LD_OSTINATO) {                         /* a cell of two to four notes (repeats welcome) on an euclid, the
-                                                         * chord's tones on the beats, its last note lifted on the third bar */
-        int8_t cl[4];
-        uint32_t k = (uint32_t)grr(3, 4) + (gs.energy > 66u), rot = (uint32_t)grr(0, 3) + gs.sec, nc = (uint32_t)grr(2, 4), q = 0, bre = 0, keep = 0xFFFFu;
-        int32_t d = gl_near(&L, grr(0, 4), 0, 1);
-        for (j = 0; j < nc; j++) {
-            static const uint8_t W[5] = {25, 45, 20, 0, 10};   /* (a repeat, a step, a third, -, a fourth) */
-            uint32_t m = gpickw(W, 5);
-            if (j + 1u == nc && !m && cl[0] == d && (j < 2u || cl[1] == d)) m = 1;   /* (two notes at least) */
-            cl[j] = (int8_t)d;
-            d += (gch(50) ? 1 : -1) * (int32_t)m;
-            if (d < L.dlo + 1 || d > L.dhi - 2) d -= 2 * (d > L.dhi - 2 ? (int32_t)m : -(int32_t)m);   /* (inside, off the
-                                                         * window's edges: room for the chords' moves) */
-        }
-        for (j = 0; j < 16u; j++) if (j % 4u && gr() % 100u >= 50u + a / 2u) keep &= ~(1u << j);   /* (the same holes a bar) */
-        for (i = 0; i < len; i++) {
-            uint32_t b = i / 16u;
-            int32_t dd, sh = (int32_t)gchord(i)->deg - (int32_t)gchord(0)->deg;
-            if (i % 16u == 0u) bre = b % 4u == 3u && gch(50);   /* (the fourth bar: a breath, its second half) */
-            if (!euclid(i % 16u, k, 16, rot)) continue;
-            if (bre && i % 16u >= 8u) continue;
-            if (!((keep >> (i % 16u)) & 1u)) continue;
-            sh = (sh + 10) % 7 - 3;                     /* (-3 .. 3: the nearest way) */
-            dd = cl[q % nc] + sh + (b % 4u == 2u && q % nc == nc - 1u ? 1 : 0);
-            if (i % 4u == 0u || !gl_pal(dd)) dd = gl_near(&L, dd, i, 0);
-            gl_add(&L, i, dd, q % nc == 0u ? 98 : 82, 0);
-            if (gch(12) && L.k) L.n[L.k - 1u].fl = 1;
-            q++;
-        }
-        gl_write(t, &L, len, 1);
-        return;
-    }
-    if (style > LD_NONE) {                              /* (gen6) an archetype's motif (gen_tables.c LD_CELLS) */
-        const gcell_t *c = &LD_CELLS[style == LD_EBM && gch(50) ? 2u : style - LD_EBM];   /* (V10.6n: EBM's two shouts) */
-        int32_t o = -14, lo = c->d[0] < c->d[1] ? c->d[0] : c->d[1];
+    src = style > LD_NONE ? 3u : LDP_SRC(style);
+    lo = (src == 3u ? 58 : LDP_LO(style)) + gs.reg;
+    for (L.dlo = -7; gnd(L.tn, L.dlo) < lo; L.dlo++) {}
+    for (L.dhi = L.dlo; gnd(L.tn, L.dhi + 1) <= (lo + (src == 3u ? 26 : src == 1u ? 15 : 19) < 84 ? lo + (src == 3u ? 26 : src == 1u ? 15 : 19) : 84); L.dhi++) {}
+    if (src == 3u) {                                    /* (gen6) an archetype's motif as written (gen_tables.c LD_CELLS),
+                                                         * locked: DAF's shout, Rother's octaves, Nitzer Ebb's call */
+        const gcell_t *c = &LD_CELLS[style == LD_EBM && gch(50) ? 2u : style - LD_EBM];
+        int32_t o = -14, va = grr(-2, 3);
         uint32_t q = 0, rot = gr() & 3u, vq = gr() & 3u;
-        int32_t va = grr(-2, 3);                        /* (V10.8.41: one of its four notes a throw's own: ELECTRO's lead 4 of 24) */
-        while (lo + o < L.dlo) o += 7;                   /* (the motif from the window's floor: its octave whole) */
+        while ((c->d[0] < c->d[1] ? c->d[0] : c->d[1]) + o < L.dlo) o += 7;
         for (i = 0; i < len; i += c->every, q++) {
-            int32_t sh = (int32_t)gchord(i)->deg - (int32_t)gchord(0)->deg, dd;
-            sh = (sh + 10) % 7 - 3;                     /* (-3 .. 3: the nearest way) */
-            dd = c->d[(q + rot) % 4u] + o + sh + ((i / 16u) % 4u == 3u && q % 4u == 3u) + (q % 4u == vq ? va : 0);   /* (as written: the fourth too;
-                                                         * V10.8.41: from a throw's own note of it) */
-            gl_add(&L, i, dd, q % 4u ? 88u : 100u, 1);   /* (locked: the voice leading leaves it) */
+            int32_t sh = ((int32_t)gchord(i)->deg - (int32_t)gchord(0)->deg + 10) % 7 - 3;
+            gl_add(&L, i, c->d[(q + rot) % 4u] + o + sh + ((i / 16u) % 4u == 3u && q % 4u == 3u) + (q % 4u == vq ? va : 0), q % 4u ? 88u : 100u, 1);
             if (L.k) L.n[L.k - 1u].len = c->hold;
         }
         gl_write(t, &L, len, 1);
         return;
     }
-    if (style == LD_MECH) {                             /* a machine's figure on an euclid, moved with the chord */
-        static const int8_t MT[4][8] = {{0, 1, 2, 1, 0, 2, 4, 2}, {4, 4, 2, 1, 2, 2, 0, -1}, {0, 0, 4, 3, 2, 1, 2, 0}, {7, 6, 4, 4, 2, 4, 5, 4}};
-        const int8_t *mt = MT[gr() % 4u];
-        uint32_t k = (uint32_t)grr(4, 6) + (gs.energy > 66u), rot = (uint32_t)grr(0, 3), idx, q;
-        int32_t oo = 0, o, best = 99;
-        for (o = -7; o <= 7; o += 7) {                  /* (the figure's octave: the most of it inside the window) */
-            int32_t c = 0;
-            for (q = 0; q < 8u; q++) c += mt[q] + o < L.dlo || mt[q] + o > L.dhi;
-            if (c < best) { best = c; oo = o; }
-        }
-        for (i = 0; i < len; i++) {
-            int32_t dd, sh;
-            if (!euclid(i % 16u, k, 16, rot)) continue;
-            for (q = 0, idx = 0; q < i % 16u; q++) idx += euclid(q, k, 16, rot);
-            sh = (int32_t)gchord(i - i % 16u)->deg - (int32_t)gchord(0)->deg;
-            sh = (sh + 10) % 7 - 3;                     /* (-3 .. 3: the nearest way) */
-            dd = mt[idx % 8u] + sh + oo;
-            if (i % 4u == 0u || !gl_pal(dd)) dd = gl_near(&L, dd, i, 0);
-            gl_add(&L, i, dd, 92, 0);
-        }
-        gl_write(t, &L, len, 1);
-        return;
-    }
-    if (style == LD_SPARSE || style == LD_TINTI) {      /* long notes (SPARSE: a guide-tone line, each the chord tone
-                                                         * nearest the last, now and then a short figure stepping into it;
-                                                         * TINTI: Part's line, stepwise, a chord tone on each long note) */
-        int32_t d = gl_near(&L, style == LD_TINTI ? grr(0, 6) : 2, 0, 1), dir = gch(50) ? -1 : 1;
-        uint32_t po = 2u * (uint32_t)grr(1, 3);          /* (V10.8.41: TINTI's passing note a throw's place: NEO CLASSIC's lead 5 of 24) */
-        uint32_t fig = style == LD_SPARSE && gch(55), off = style == LD_SPARSE && gch(40) ? 4u : 0u, nlong = 0;
-        for (i = 0; i < len; i += 8u) {
-            uint32_t b = i / 16u, at = i + off, hold, last = i + 8u >= len;
-            if (at >= len) break;
-            if (style == LD_SPARSE && ((i % 16u && gr() % 100u >= a) || (b % 2u == 1u && gch(40))) && !last) continue;
-            if (style == LD_SPARSE && nlong) {
-                int32_t e, k2;                          /* (moving on: the next chord tone that way, a step or a
-                                                         * third; the same note only now and then) */
-                if (d + 2 * dir < L.dlo || d + 2 * dir > L.dhi) dir = -dir;
-                for (k2 = 1, e = d; k2 <= 3; k2++) if (gl_ct(d + dir * k2, at)) { e = d + dir * k2; break; }
-                if (e == d || (gl_ct(d, at) && gch(15))) e = gl_near(&L, d, at, dir);
-                d = e;
-                if (gch(35)) dir = -dir;
-            } else if (style == LD_SPARSE) {
-                d = gl_near(&L, d, at, 1);              /* (the first: a chord tone near the third) */
-            } else if (i % 16u == 0u) {                 /* (TINTI: the bar's long note a chord tone a step or a third
-                                                         * on; its second a step on, passing) */
-                int32_t e = d + dir;
-                if (e < L.dlo + 1 || e > L.dhi - 1) { dir = -dir; e = d + dir; }
-                d = gl_ct(e, at) ? e : gl_ct(e + dir, at) ? e + dir : gl_near(&L, e, at, dir);
-            } else {
-                at = i + po;                            /* (off the beat: a passing note) */
-                d += dir;
-                if (d < L.dlo || d > L.dhi) { dir = -dir; d += 2 * dir; }
-            }
-            if (last) d = gl_cad(&L, d, at, 1);         /* (the loop closes on the tonic) */
-            hold = style == LD_TINTI ? 6u : 12u - (gs.energy > 66u ? 4u : 0u) - off;
-            if (fig && gch(60) && nlong) {              /* the figure: one or two short notes stepping into the long one */
-                uint32_t q, nf = (uint32_t)grr(1, 2);
-                int32_t s = gch(50) ? 1 : -1;
-                for (q = 0; q < nf && at + q * 2u + 2u < len; q++) gl_add(&L, at + q * 2u, d + s * (int32_t)(nf - q), 76, 0);
-                at += nf * 2u;
-                hold = hold > nf * 2u ? hold - nf * 2u : 2u;
-            }
-            if (at >= len) break;
-            gl_add(&L, at, d, 84, last);
-            if (L.k) L.n[L.k - 1u].len = (uint8_t)hold;
-            nlong++;
-        }
-        gl_write(t, &L, len, 2);
-        return;
-    }
-    {   /* MOTIF, HOOK */
-        static const uint8_t TPL[6][4] = {{LB_M, LB_V, LB_M, LB_V},    /* a period: open, closed */
-                                          {LB_M, LB_M, LB_C, LB_V},    /* a sentence */
-                                          {LB_M, LB_M, LB_R, LB_V},    /* A A B A' */
-                                          {LB_M, LB_M, LB_M, LB_V},    /* the hook: A A A A' */
-                                          {LB_M, LB_R, LB_M, LB_R},    /* call and response */
-                                          {LB_M, LB_REST, LB_M, LB_V}};/* the dub's: space */
-        static const int8_t ARCH[6][4] = {{0, 0, 1, 0}, {0, 0, 2, 0}, {0, 0, 1, 0}, {0, 0, 0, 0}, {0, 2, 0, 3}, {0, 0, 0, 0}};   /* (V10.8.34:
-                                                         * call and response's answers a third, then a fourth over the call) */
-        uint8_t at[8], used[16] = {0};
-        int8_t mo[8];
-        uint32_t k = 3u + gs.complex / 40u + (a > 60u), nc = 0, tpl, op = gr() % 6u, ct = gr() % 4u, sig = 1u + op % 3u;   /* (V10.8.34:
-                                                         * a sixth operator, DISPL: the bar an eighth late; sig: the motif's
-                                                         * own leap, its signature) */   /* (op: the varied
-                                                         * bar's: 0 TRUNC, 1 RETRO, 2 END moved, 3 ORN, 4 AUG) */
-        int32_t anchor, d = 0, pv = 0, base0;
+    /* the rhythm: a cell thinned to k onsets (never its first), an euclid, the long notes' beats */
+    if (src == 0u) {
         uint32_t cell = GL_CELL[gr() % 16u];
-        if (a < 35u && k > 3u) k--;
+        k = 3u + gs.complex / 40u + (a > 60u) - (a < 35u);
         if (k > 6u) k = 6u;
-        tpl = style == LD_HOOK ? (gch(65) ? 4u : 2u) :
-              fam == HF_LOOP ? (gch(60) ? 3u : 5u) :
-              fam == HF_POP ? (gr() % 3u == 0u ? 1u : gch(50) ? 0u : 4u) :
-              fam == HF_JAZZ || fam == HF_JAZZY ? (gch(40) ? 1u : gch(50) ? 2u : 0u) : (gch(50) ? 0u : 1u);
-        if (gch(25)) tpl = 4u;                          /* (V10.8.34, the owner: "call and response") a question and its
-                                                         * answer (the motif, the motif turned over) a throw in four more */
-        if (gs.sec) { op = (op + gs.sec) % 6u; tpl = (tpl + gs.sec) % 6u; }   /* (V10.6z10) a section's development of the
-                                                         * same motif: another of the varied bar's operators (TRUNC RETRO
-                                                         * END ORN AUG), another phrase (the answer inverted, call and
-                                                         * response, space) */
-        for (i = 0; i < 16u; i++) if ((cell >> i) & 1u) { used[i] = 1; nc++; }
-        while (nc > k) {                                /* (thinned: a weak onset dropped, never the first) */
+        for (nc = 0, i = 0; i < 16u; i++) nc += (cell >> i) & 1u;
+        while (nc > k) {
             uint32_t p = 1u + gr() % 15u;
-            if (used[p] && (p % 4u || gch(30))) { used[p] = 0; nc--; }
+            if (((cell >> p) & 1u) && (p % 4u || gch(30))) { cell &= ~(1u << p); nc--; }
         }
-        k = nc;
-        for (j = 0, i = 0; i < 16u; i++) if (used[i]) at[j++] = (uint8_t)i;
-        for (j = 0; j < k; j++) {                       /* the contour: steps mostly, a leap turned back by a step, the
-                                                         * shape (an arch, falling, rising, a wave) leaning each move */
-            if (j) {
-                static const uint8_t W[4] = {8, 64, 22, 6};   /* (a repeat, a step, a third, a fourth or fifth) */
-                int32_t m = (int32_t)gpickw(W, 4), dir;
-                if (!m && !pv) m = 1;                   /* (never two repeats running) */
-                if (m == 3) m = gch(60) ? 3 : 4;
-                if (j == sig) m = 4 + (int32_t)(ct & 1u);   /* (V10.8.34, the owner: "personality") the motif's
-                                                         * signature: one leap of a fifth or a sixth, its place the seed's
-                                                         * (filled by the step back after it) */
+        m = cell;
+    } else if (src == 1u) {
+        uint32_t rot = (uint32_t)grr(0, 3) + sec;
+        k = (uint32_t)(style == LD_MECH ? grr(4, 6) : grr(3, 4)) + (gs.energy > 66u);
+        for (i = 0; i < 16u; i++) if (euclid(i, k, 16, rot) && (!(i % 4u) || gr() % 100u < 50u + a / 2u)) m |= 1u << i;
+    } else m = 1u | (style == LD_TINTI ? 1u << (2u * (uint32_t)grr(1, 3)) : 0u) | (gr() % 100u < a ? 0x100u : 0u);
+    if (src == 2u && style == LD_SPARSE && gch(40)) m <<= 4;   /* (off the beat: a push) */
+    for (k = 0, i = 0; i < 16u; i++) if ((m >> i) & 1u) at[k++] = (uint8_t)i;
+    /* the contour: steps mostly, the signature leap (a fifth or a sixth) filled by a step back; an ostinato's two to four
+     * notes cycled */
+    {
+        uint32_t ct = gr() % 4u, sig = 1u + gr() % 3u;
+        nc = src == 1u ? (uint32_t)grr(2, 4) : k;
+        for (d = 0, j = 0; j < k; j++) {
+            if (j && j < nc) {
+                static const uint8_t W[4] = {6, 68, 20, 6};   /* (a repeat, a step, a third, a fourth or fifth) */
+                int32_t mv = (int32_t)gpickw(W, 4), dir;
+                if (!mv && !pv) mv = 1;
+                if (mv == 3) mv = gch(60) ? 3 : 4;
+                if (j == sig && src == 0u) mv = 4 + (int32_t)(ct & 1u);
                 dir = ct == 0u ? (j <= k / 2u ? 1 : -1) : ct == 1u ? (gch(75) ? -1 : 1) : ct == 2u ? (gch(75) ? 1 : -1) : (j & 1u ? 1 : -1);
-                if (pv >= 3 || pv <= -3) { m = 1; dir = pv > 0 ? -1 : 1; }   /* (the leap filled) */
-                if (d + dir * m > 5 || d + dir * m < -4) dir = -dir;
-                pv = dir * m;
+                if (pv >= 3 || pv <= -3) { mv = 1; dir = pv > 0 ? -1 : 1; }
+                if (d + dir * mv > 6 || d + dir * mv < -4) dir = -dir;
+                pv = dir * mv;
                 d += pv;
             }
-            mo[j] = (int8_t)d;
-        }
-        {   /* the anchor: the first note a chord tone of the first chord, the motif centred in the window */
-            int32_t lo = 0, hi = 0;
-            for (j = 0; j < k; j++) { if (mo[j] < lo) lo = mo[j]; if (mo[j] > hi) hi = mo[j]; }
-            anchor = gl_near(&L, (L.dlo + L.dhi) / 2 - (lo + hi) / 2 - 1, at[0], 1);
-            if (anchor + hi > L.dhi) anchor -= 7;
-            if (anchor + lo < L.dlo) anchor += 7;
-            base0 = (int32_t)gchord(0)->deg;
-        }
-        for (i = 0; i < bars; i++) {
-            uint32_t bt = bars == 1u ? LB_M : bars == 2u ? (i ? (tpl == 4u ? LB_R : LB_V) : LB_M) : TPL[tpl][i % 4u];
-            uint32_t b0 = i * 16u, last = i + 1u == bars, cad = last ? 2u : (bars >= 4u && i % 4u == 1u && (tpl == 0u || tpl == 4u)) ? 1u : 0u;
-            int32_t sh = (int32_t)gchord(b0)->deg - base0, arch = bars >= 4u ? ARCH[tpl][i % 4u] : 0, inv = bt == LB_R;
-            uint32_t kk = k, vop = bt == LB_V ? op : 99u;
-            const gch_t *bc0 = gchord(b0);
-            int lit = gch(25);
-            sh = (sh + 10) % 7 - 3;                     /* (-3 .. 3: the nearest way) */
-            if (bt == LB_REST) continue;
-            if (i && (bc0->deg == (uint32_t)base0 ? bt != LB_C : (!lit || bt == LB_C))) {   /* (0.8.3) the motif moved to this bar's
-                                                         * chord the voice-led way: its first note the chord tone a step
-                                                         * (or a common tone) from the line's last, a step higher into the
-                                                         * climax; on the first chord again: as it was */
-                int32_t first = anchor + mo[0] + arch, pd = L.k ? L.n[L.k - 1u].d : first, c = (L.dlo + L.dhi) / 2;
-                int32_t want = arch > 0 ? 2 : pd > c ? -1 : 1;
-                sh = gl_near(&L, pd + want, b0, want) - first;
-            } else if (i && bc0->deg == (uint32_t)base0) sh = 0;
-            if (bt == LB_C && !sh) sh = 1;              /* (the continuation: a sequence up) */
-            if (vop == 0u && kk > 2u) kk--;             /* TRUNC: its last note left out */
-            if (vop == 4u) {                            /* (AUG: the notes of its first half, two at least) */
-                uint32_t q;
-                for (q = 0; q < kk && at[q] < 8u; q++) {}
-                if (q >= 2u) kk = q; else vop = 99u;
-            }
-            {   /* the bar's octave: inside the window, its first note nearest the line's last (never a note folded alone) */
-                int32_t o, bo = 0, bc = 0x7FFF, pd = L.k ? L.n[L.k - 1u].d : anchor;
-                for (o = -7; o <= 7; o += 7) {
-                    int32_t cst = 0, e;
-                    for (j = 0; j < kk; j++) {
-                        e = anchor + (inv ? -mo[j] + 2 * mo[0] : mo[j]) + sh + arch + o;
-                        cst += (e < L.dlo || e > L.dhi) * 5;
-                    }
-                    e = anchor + mo[0] + sh + arch + o - pd;
-                    cst += 2 * (e < 0 ? -e : e);
-                    if (cst < bc) { bc = cst; bo = o; }
-                }
-                sh += bo;
-            }
-            for (j = 0; j < kk; j++) {
-                uint32_t pos = b0 + (vop == 4u ? at[j] * 2u : vop == 5u ? at[j] + 2u : at[j]);   /* AUG: its first half's rhythm
-                                                         * doubled; DISPL: an eighth late */
-                int32_t mj = vop == 1u ? mo[kk - 1u - j] - mo[kk - 1u] + mo[0] : mo[j];   /* RETRO: its notes backwards
-                                                         * from its first (the rhythm kept) */
-                int32_t dd = anchor + (inv ? -mj + 2 * mo[0] : mj) + sh + arch;
-                if (vop == 4u && at[j] >= 8u) break;
-                int strong = at[j] % 8u == 0u || j == 0u, dir = j ? (mo[j] > mo[j - 1] ? 1 : -1) : 0;   /* (beats 1 and 3:
-                                                         * a chord tone; 2 and 4 one too, or a passing note, below) */
-                if (bt == LB_C && at[j] >= 8u) continue;
-                if (pos >= len) break;
-                if (vop == 2u && j + 1u == kk) dd += gch(50) ? 1 : -1;   /* END moved */
-                if (j && (mo[j] - mo[j - 1] >= 3 || mo[j - 1] - mo[j] >= 3)) dir = -dir;   /* (after a leap: the chord tone
-                                                         * on its near side, the leap never widened) */
-                if (strong && !gl_ct(dd, pos)) dd = gl_near(&L, dd, pos, inv ? -dir : dir);
-                else if (!gl_pal(dd)) dd = gl_near(&L, dd, pos, dir);
-                if (cad && j + 1u == kk) dd = gl_cad(&L, dd, pos, cad == 2u);
-                if (vop == 3u && j + 1u == kk && at[j] >= 2u && (!L.k || L.n[L.k - 1u].at + 1u < pos - 1u))
-                    gl_add(&L, pos - 1u, dd + (gch(50) ? 1 : -1), 70, 0);   /* ORN: a neighbour into the last note */
-                gl_add(&L, pos, dd, (strong ? 96u : 82u) + (arch > 0 ? 6u : 0u), cad && j + 1u == kk);
-                if (gch(8) && L.k) L.n[L.k - 1u].fl = 1;
-                if (cad == 2u && j + 1u == kk && L.k) {  /* (the close held, a breath after it) */
-                    uint32_t end = b0 + 14u < len ? b0 + 14u : len - 1u;
-                    L.n[L.k - 1u].len = (uint8_t)(end > pos ? end - pos : 0u);
-                }
-            }
-            if (bt == LB_C) {                           /* the continuation: the motif's first half twice, the second a
-                                                         * step higher (the climax) */
-                for (j = 0; j < kk; j++) {
-                    uint32_t pos = b0 + 8u + at[j];
-                    int32_t dd = anchor + mo[j] + sh + arch + 1;
-                    if (at[j] >= 8u) break;
-                    if (pos >= len) break;
-                    if ((at[j] % 4u == 0u || j == 0u) && !gl_ct(dd, pos)) dd = gl_near(&L, dd, pos, 1);
-                    gl_add(&L, pos, dd, at[j] % 4u ? 84u : 98u, 0);
-                }
+            mo[j] = (int8_t)(j < nc ? d : mo[j % nc]);
+            if (style == LD_MECH) {                     /* (a machine's figure, as written) */
+                static const int8_t MT[4][8] = {{0, 1, 2, 1, 0, 2, 4, 2}, {4, 4, 2, 1, 2, 2, 0, -1}, {0, 0, 4, 3, 2, 1, 2, 0}, {7, 6, 4, 4, 2, 4, 5, 4}};
+                mo[j] = MT[ct][j % 8u];
             }
         }
-        gl_write(t, &L, len, legato);
     }
+    {   /* the anchor: the first note the first chord's third or fifth (a ninth chord's ninth), the motif inside the window */
+        const gch_t *c0 = gchord(at[0]);
+        int32_t mlo = 0, mhi = 0, f = (int32_t)c0->deg + ((c0->q == Q_9 || c0->q == Q_ADD9) && gch(30) ? 8 : gch(60) ? 2 : 4);
+        for (j = 0; j < k; j++) { if (mo[j] < mlo) mlo = mo[j]; if (mo[j] > mhi) mhi = mo[j]; }
+        while (f + mhi > L.dhi) f -= 7;
+        while (f + mlo < L.dlo) f += 7;
+        if (f + mhi > L.dhi + 2) f -= 7 * (f + mhi - L.dhi > L.dlo - f - mlo);
+        anchor = f;
+        base0 = (int32_t)c0->deg;
+    }
+    for (i = 0; i < bars; i++) {
+        uint32_t b0 = i * 16u, ans = (i & 1u) && src != 2u, kk = k, last = i + 1u == bars;
+        int32_t sh = 0, inv = sec == 1u, rise = (i & 2u) && src == 0u ? 1 : 0, o, bo = 0, bc = 0x7FFF, pd;
+        const gch_t *bc0 = gchord(b0);
+        if (ans && src == 0u) kk -= k > 3u ? 2u : 1u;   /* (the answer: the call's rhythm, its end left as air) */
+        if (sec == 3u && ans) continue;                 /* (D: the calls alone) */
+        if (i && bc0->deg != (uint32_t)base0) {         /* the motif to this bar's chord the voice-led way: its first note
+                                                         * the chord tone a step (or a common tone) from the line's last */
+            int32_t first = anchor + mo[0], p0 = L.k ? L.n[L.k - 1u].d : first;
+            int32_t want = p0 > (L.dlo + L.dhi) / 2 ? -1 : 1;
+            if (src == 2u) {                            /* (the long notes: a guide-tone line walking one way, turned at
+                                                         * the window's edges and now and then) */
+                if (p0 + 2 * dir > L.dhi - 1 || p0 + 2 * dir < L.dlo + 1 || gch(30)) dir = -dir;
+                want = dir;
+            }
+            sh = gl_near(&L, p0 + want, b0, want) - first;
+        }
+        if (sec == 1u) sh += 2;                         /* (B: a third up, inverted) */
+        pd = L.k ? L.n[L.k - 1u].d : anchor;
+        for (o = (sec == 2u ? 7 : -7); o <= 7; o += 7) {   /* the bar's octave: inside the window, nearest the line (C: up) */
+            int32_t cst = 0, e;
+            for (j = 0; j < kk; j++) {
+                e = anchor + (inv ? 2 * mo[0] - mo[j] : mo[j]) + sh + rise + o;
+                cst += (e < L.dlo || e > L.dhi) * 5;
+            }
+            e = anchor + mo[0] + sh + rise + o - pd;
+            cst += 2 * (e < 0 ? -e : e) - (sec == 2u && o == 7) * 6;
+            if (cst < bc) { bc = cst; bo = o; }
+        }
+        sh += bo;
+        for (j = 0; j < kk; j++) {
+            uint32_t pos = b0 + at[j], cad = j + 1u == kk ? (last ? 2u : (i == 1u && bars >= 4u) ? 1u : 0u) : 0u;
+            int32_t dd = anchor + (inv ? 2 * mo[0] - mo[j] : mo[j]) + sh + rise;
+            int strong = at[j] % 8u == 0u || j == 0u || src == 2u, dir = j ? (mo[j] > mo[j - 1] ? 1 : -1) : 0;
+            if (pos >= len) break;
+            if (j && (mo[j] - mo[j - 1] >= 3 || mo[j - 1] - mo[j] >= 3)) dir = -dir;
+            if (strong && !gl_ct(dd, pos)) dd = gl_near(&L, dd, pos, inv ? -dir : dir);
+            else if (!gl_pal(dd)) dd = gl_near(&L, dd, pos, dir);
+            if (cad && src != 1u) dd = gl_cad(&L, dd, pos, cad == 2u);
+            gl_add(&L, pos, dd, (strong ? 96u : 82u) - (ans ? 6u : 0u), cad != 0u);
+            if (L.k && src == 2u) L.n[L.k - 1u].len = (uint8_t)(style == LD_TINTI ? 6u : 12u - (gs.energy > 66u ? 4u : 0u) - at[0]);
+            else if (L.k && ans && j + 1u == kk) L.n[L.k - 1u].len = (uint8_t)(b0 + 14u > pos ? b0 + 13u - pos : 0u);   /* (the answer's
+                                                         * end held, a breath before the next call) */
+            if (gch(src == 1u ? 12u : 8u) && L.k) L.n[L.k - 1u].fl = 1;
+        }
+    }
+    gl_write(t, &L, len, src == 1u ? 1u : 3u);
 }
 
 /* ------------------------------------------------------------------------------------------------- texture --- */
@@ -1692,7 +1600,8 @@ C2_IN static __attribute__((noinline)) void gen_sound(track_t *t, uint32_t role,
     gs.fm6 += e == ENGI_FM6;
     set_engine_of(t, e);
     en = trk_engp(t);
-    n = en->npresets - (en == &ENG_LOFI);              /* (V10.8.62: MATH's appended BYTE SYNC not GEN's: its picks as before) */
+    n = en->npresets - (en == &ENG_LOFI) - 2u * (en == &ENG_ANIMAL);   /* (V10.8.62: MATH's appended BYTE SYNC not GEN's: its
+                                                         * picks as before; V10.9.01: nor ANIMAL's DOG and HOWL) */
     if (!n) return;
     if (pre != 255u && !sub && gch(35) && !(role == RL_BASS && gs.g->lead == LD_EBM) && ri != SR_COWBELL)   /* (V10.6z10) a third of
                                                          * the time another of the engine's presets of the same type (EBM's
@@ -2025,8 +1934,10 @@ BTAPP_FN static void gmix_more(track_t *t, uint32_t r)   /* (the Bluetooth segme
  * master (tests/gen_peak.c, the stems' and the mix's peaks over the genres x MOOD -50 / 0 / +50) its loudest piece's mix
  * under -1 dBFS (were up to +13 dBFS, the leveler at its floor and the limiter taking the rest: the distortion); the
  * LEVELER (fx.c lev_block) brings the whole back to its loudness. The last EXPLORE's (V10.8.69: HARD BASS and KRAUT 1 dB more, the kits' punch back: their DANCE pieces -0.1 and -0.6 dBFS) */
-static const uint8_t GTRIM[] BTAPP_RO = {29, 29, 28, 21, 21, 31, 29, 14, 21, 20, 24, 19, 16, 12, 15, 19, 16, 26, 20, 19, 12, 18,
-                                         31, 24, 21, 16, 24, 17, 16, 21};   /* (V10.8.70: HOUSE 0.5 dB, METALCORE 1 dB more: grich's throws; V10.8.72: GEN's
+static const uint8_t GTRIM[] BTAPP_RO = {29, 31, 32, 21, 21, 31, 29, 14, 21, 20, 24, 23, 16, 12, 15, 19, 16, 26, 20, 19, 12, 18,
+                                         31, 24, 21, 16, 24, 17, 21, 21};   /* (GEN3: HARD BASS 2 dB more, HARD TECHNO and BREAKBEAT 1 dB: their
+                                                         * coloured chords' and arp's peaks; GEN2: BREAKBEAT and METALCORE 1 dB more: their
+                                                         * arp and chug under the higher lead; V10.8.70: HOUSE 0.5 dB, METALCORE 1 dB more: grich's throws; V10.8.72: GEN's
                                          * OTT under -1 dBFS with these, its tracks' LEVEL taken back: gen_ott) */
 _Static_assert(sizeof GTRIM == NGENRE + 1u, "GTRIM: a genre each, EXPLORE last");
 C2_IN static __attribute__((noinline)) void gen_mix(track_t *t, uint32_t r)
@@ -2472,6 +2383,28 @@ static const uint8_t SONG_T[] BTAPP_RO = {
     GSI(GT_INTRO, 1), GSI(GT_GROOVE, 1), GSI(GT_DROP, 1), GSI(GT_BREAK, 1), GSI(GT_GROOVE2, 1), GSI(GT_BUILD, 1) | GSO,
     GSI(GT_DROP, 2) | GSE, GSI(GT_OUTRO, 1), 0xFF,
 };
+/* (GEN2) the chorus's progressions (FORM PARTS' C), a minor key's degrees: VI VII i i, III VII iv VI, VI III VIIsus4 V,
+ * iv VI VIIsus4 V (the last two the raised dominant's: where the genre has it); add9 and maj7 open them, a sus4 leans
+ * into the next chord. A major key takes the first two from its relative minor (IV V vi vi, I V ii IV) */
+static const gprog_t GCHORUS[4] = {{4, {5, 6, 0, 0}, {Q_ADD9, Q_SUS4, Q_ADD9, Q_TRI}}, {4, {2, 6, 3, 5}, {Q_7, Q_TRI, Q_7, Q_ADD9}},
+                                   {4, {5, 2, 6, 4}, {Q_ADD9, Q_TRI, Q_SUS4, Q_TRI | F_MAJ}}, {4, {3, 5, 6, 4}, {Q_7, Q_ADD9, Q_SUS4, Q_TRI | F_MAJ}}};
+static __attribute__((noinline)) int gchorus(void)   /* (the app's: the second segment's room) the chorus's progression
+                                                         * in the plan's fields as the voicing mode takes it (power chords, plain
+                                                         * triads); 0: none */
+{
+    uint32_t r, o = gminor() ? 0u : 2u, nr = gminor() ? 4u : 2u, x, i;
+    if (glatin() || song.g[G_HPROG]) return 0;          /* (the latin genres' harmony their own; HARMONY's) */
+    r = gr() % nr;
+    for (x = 0; x < nr; x++) {                          /* (the drawn one, else the next the mode and the genre take) */
+        gprog_t c = GCHORUS[(r + x) % nr];
+        for (i = 0; i < 4u; i++) {
+            c.deg[i] = (int8_t)((c.deg[i] + o) % 7u);
+            c.q[i] = (uint8_t)((gs.vm == VM_POWER ? Q_POWER : gs.vm == VM_PLAIN ? Q_TRI : QQ(c.q[i])) | QF(c.q[i]));
+        }
+        if (gprog_ok(&c)) { gs.pn = c.n; memcpy(gs.pdeg, c.deg, 4); memcpy(gs.pq, c.q, 4); return 1; }
+    }
+    return 0;
+}
 static const uint8_t SONG_FAM[5] BTAPP_RO = {0, 4, 7, 9, 12};   /* the club's, the song's, hip hop's, the arc's templates (FUGA's gone) */
 /* (the song genres': hip hop's the urban drums', the dance ones' half the seeds the club's; 0xFF between) */
 static const uint8_t SONG_DM[] BTAPP_RO = {DM_REGG, DM_REGG2, DM_DEMBOW, DM_DEMB2, DM_PHONK, DM_PHONK2, DM_TRAP, DM_DRILL, DM_BOOMBAP,
@@ -2621,6 +2554,7 @@ C2_IN static void gen_parts(void)
             }
             rot = gsec_rot();
         }
+        if (form == FM_PARTS && k == 2u && pn > 1u && !gls.on && gchorus()) rot = 0;   /* (GEN2) C the chorus, its own chords */
         if (form == FM_PARTS && k == 2u && (gs.hx & HX_LIFT)) {
             static const int8_t XL[7] = {1, 3, 5, 6, -1, -3, -5};   /* (0.8.6) EXPLORE: anywhere, not a whole step */
             lift = gx.on ? XL[gr() % 7u] : 2;
@@ -2742,7 +2676,8 @@ C2_IN static void gen_parts(void)
             for (k = 0; k < NTRK; k++) if (!((allow >> gs.role[k]) & 1u)) m |= 1u << k;
             gm = f >> 4 | (t == GT_INTROK && (g->drum == DM_EBM5 || (!j && fok >> 31)) ? DXG_KICK : 0u);   /* (the owner's EBM reference: its
                                                          * intro without the kick) */
-            s = t == GT_BREAK ? 3u : t == GT_BUILD ? 2u : gls.on && t != GT_DROP ? (i >> t) & 1u : 0u;
+            s = t == GT_BREAK ? (form == FM_PARTS ? 1u : 3u) : t == GT_BUILD || (t == GT_DROP && form == FM_PARTS) ? 2u :
+                gls.on && t != GT_DROP ? (i >> t) & 1u : 0u;   /* (GEN2: PARTS' chorus its own section, C; its break B) */
             if (gls.on && t != GT_DROP && gch(30)) bars = bars > 8u ? bars / 2u : bars * 2u;   /* (MY LOOP: a seed's lengths) */
             if (t == GT_DROP && !sg && gch(50)) bars *= 2u;    /* (a drop of 16 or 32) */
             if (gls.on && t == GT_DROP) m &= gls.add;             /* (FROM LOOP: the drop the loop as it is, its own parts all in) */
@@ -2862,7 +2797,8 @@ BTAPP_FN static void gx_prog(uint32_t fam)    /* (V10.6y: gen_pick's, in the seg
                                                          * elevenths over the triads, the borrowed chords twice as often, two to four chords) */
     static const uint8_t MV[6] = {2, 5, 3, 4, 1, 6}, MW[HF_N + 1u][6] = {{10, 25, 10, 5, 25, 25}, {30, 30, 15, 15, 5, 5},
         {10, 20, 35, 25, 5, 5}, {30, 30, 15, 10, 10, 5}, {25, 25, 25, 20, 0, 5}, {0, 30, 60, 0, 0, 10}, {30, 30, 15, 15, 5, 5}};
-    uint32_t n = (uint32_t)(fam < HF_N ? 2u << (gr() & 1u) : grr(2, 4)), k, tries, d;   /* (a genre's two or four:
+    uint32_t n = (uint32_t)(fam < HF_N ? (gr() & 3u ? 4u : 2u) : grr(2, 4)), k, tries, d;   /* (GEN3: a genre's four
+                                                         * chords three times in four, was one in two) */   /* (a genre's two or four:
                                                          * its chords on the bars; the root's move: thirds, fourths, a
                                                          * step: HF_LOOP JAZZY POP COLOR CINE JAZZ, EXPLORE) */
     if ((gx.odd & GXO_POLY) && !(n & 1u)) n = 3;          /* (the cycle of 48: a chord, or three) */
@@ -2875,8 +2811,12 @@ BTAPP_FN static void gx_prog(uint32_t fam)    /* (V10.6y: gen_pick's, in the seg
                                                          * colours its harmony took: gx_genre) */
             if (f && (!gcolour(&c, f) || !gtriad_ok(&c))) f = 0;
             if (!f) { c.alt = 0; if (!gtriad_ok(&c)) continue; }
+            if (k == 3u && c.deg == gs.pdeg[1] && tries < 8u) continue;   /* (GEN3: no X A Y A, the four chords' last its own) */
             gs.pdeg[gs.pn] = c.deg;
-            gs.pq[gs.pn] = (uint8_t)((fam < HF_N ? (0x2Au >> fam) & 1u : gpickw(QW, Q_N)) | f);   /* (a genre's: Q_TRI, or Q_7
+            gs.pq[gs.pn] = (uint8_t)((fam < HF_N ? (0x2Au >> fam) & 1u ? 1u : (0x14325130u >> (4u * ((gq >> 11) & 7u))) & 15u :
+                                      gpickw(QW, Q_N)) | f);   /* (GEN3, the owner: "stranger, minor harmonies": the
+                                                         * modal loops', pop's and film's chords add9, m7 / maj7, sus4, 9, sus2
+                                                         * as often as triads; gq_fix keeps each in the mode) */   /* (a genre's: Q_TRI, or Q_7
                                                          * where its family plays sevenths: JAZZY COLOR JAZZ) */
             gs.pn++;
             break;
@@ -3074,7 +3014,8 @@ static void gen_post(void)
              * (two notes or more in a half bar) the arp is silent, and answers in its gaps; not where the lead leaves it
              * none */
             uint32_t ld = gs.trk_of[RL_LEAD], ar = gs.trk_of[RL_ARP], c = 0, kill = 0, busy = 0, j;
-            if (ld < NTRK && ar < NTRK && gs.act[RL_LEAD] && gs.act[RL_ARP] && gch(50)) {
+            if (ld < NTRK && ar < NTRK && gs.act[RL_LEAD] && gs.act[RL_ARP] && gch(GOST(gs.gi) ? 75u : 50u)) {   /* (GEN3: the
+                                                         * ostinato genres' three in four: Yazoo's sequence answering) */
                 uint32_t ll = dlen(&trk[ld]);
                 len = dlen(&trk[ar]);
                 for (k = 0; k < 2u; k++)                /* (the first pass counts the lead's busy half bars) */
@@ -3291,7 +3232,9 @@ BTAPP_FN static void gen_pick(void)
         }
         if (!glatin() && !gls.on && p->n > 1u && gch(25) && gprog_ok(&PROGF[t = 2u * HXF(g->hx) + (gr() & 1u)])) p = &PROGF[t];   /* (V10.8.34)
                                                          * the family's own two, a throw in four */
-        else if (!glatin() && !gch(p->n == 1u ? 50u : 35u)) {   /* (V10.7.2: the latin genres' progressions their own) */
+        else if (!glatin() && !gch(p->n == 1u ? 50u : p->n == 2u ? 20u : 35u)) {   /* (V10.7.2: the latin genres' progressions
+                                                         * their own; GEN3: a genre's two-chord vamp its own one throw in five,
+                                                         * else its grammar's four chords mostly) */
             gx_prog(HXF(g->hx));
             pg.n = gs.pn; memcpy(pg.deg, gs.pdeg, 4); memcpy(pg.q, gs.pq, 4);
             if (pg.n != 3u && gprog_ok(&pg)) p = &pg;      /* (a chord the mode would not take left out: never three,
@@ -3650,7 +3593,8 @@ C2_IN static __attribute__((noinline)) void gen_make(void)   /* (the second code
     song.g[G_RWIDE] = (int16_t)grr(40, 100);
     song.g[G_RDAMP] = (int16_t)grr(55, 100);
     song.g[G_RFILT] = (int16_t)grr(-40, -8);
-    song.g[G_RMOD] = (int16_t)grr(0, 60);
+    song.g[G_RMOD] = (int16_t)grr(0, song.g[G_RTYPE] == 2 ? 40 : 60);   /* (GEN3: SHIMMER's at most 40: at 57, SIZE ~100,
+                                                         * its octave loop ran away, the mix +15 dBFS: tests/gen_peak.c) */
     song.g[G_RPRE] = (int16_t)(g->rtype == 3 ? grr(0, 4) : g->rtype == 2 || g->rtype == 4 ? grr(-12, 0) : grr(0, 30));
     song.g[G_CRATE] = (int16_t)grr(10, 60);
     song.g[G_CDEPTH] = (int16_t)grr(20, 80);
@@ -4015,20 +3959,20 @@ static __attribute__((noinline)) void gen_radio(void)
             uint32_t an = k * 512u;
             s = on ? scope_buf[(w0 + (k & 127u) * 4u) & (SCOPE_N - 1u)] * 256 / pk : 0;
             r = 24 * 16 + ((s * lv * 20) >> 12);
-            if (!(k & 3u)) col = vk_heat((h - 100 + (int32_t)(k * 200u / 128u) + (int32_t)bp * 200 / 256) & 255);
+            if (!(k & 3u)) col = grd.on ? vk_heat((h - 100 + (int32_t)(k * 200u / 128u) + (int32_t)bp * 200 / 256) & 255) : T_DIM;   /* (off: one dim ring) */
             s = cx + ((og_sin(an) * r) >> 15);
             r = cy - ((og_cos(an) * r) >> 15);
             if (k) og_line_a(px, py, s, r, col, 115 + (lv * 141 >> 8));
             px = s; py = r;
         }
-        og_ring(cx, cy, 8 * 16, ux_mix(T_SURF, vk_heat(h), 50 + lv * 50 / 256));
+        og_ring(cx, cy, 8 * 16, grd.on ? ux_mix(T_SURF, vk_heat(h), 50 + lv * 50 / 256) : T_LINE);
     }
     if (top >= 0 && on) {
         sound_name(&trk[top], v);
         cv_text(124, 20, &AF_X, v[0] ? v : trk_engp(&trk[top])->name, vk_heat(h));
     }
-    cv_rect(124, 48, 82, 2, c);
-    cv_rect(124 + GMOOD * 4 / 5, 38, 3, 22, a);
+    gx_pill(124, 46, 90, GMOOD * 10, grd.on ? 0 : T_DIM);   /* (V10.8.95) the dial: MOOD a ball on a pill */
+    (void)a;
     str_cpy(v, "RADIO ", sizeof v);
     fmt_int(v + 6, grd.rn);
     cv_text(124, 78, &AF_X, v, c);
@@ -4046,7 +3990,7 @@ static void gen_panel(void)
         graph_proj();
         proj_nofoot = 0;
     }
-    cv_rect(0, 124, 240, 16, T_SURF);
+    cv_rrect(4, 124, 232, 16, 8, T_SURF, cv_bg);        /* (V10.8.95: the hint a pill) */
     if (chain.running) {
         v[0] = (char)('A' + (uint32_t)live.cur % 4u); v[1] = ' ';
         fmt_int(v + 2, (int32_t)chain.row + 1);

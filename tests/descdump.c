@@ -34,6 +34,8 @@ static void js_ints(const int32_t *v, uint32_t n)
 static void js_desc(const param_desc_t *d)
 {
     int32_t i;
+    if (d->names == N_ANIMAL_MODE)                      /* (V10.9.00) ANIMAL's MODE as the device shows it (dog_desc: */
+        d = DOG_DESC;                                   /* the five's pinned names, DOG past them) */
     printf("{\"label\":");
     js_str(d->label);
     printf(",\"fmt\":%d,\"min\":%d,\"max\":%d,\"def\":%d,\"names\":", (int)desc_fmt(d), d->min, d->max, d->def);

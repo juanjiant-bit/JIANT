@@ -50,6 +50,10 @@ typedef struct { uint16_t off; uint8_t w; const char *label; } kc_t;
 #ifndef GFX_HOOK_CELL
 #define GFX_HOOK_CELL(x0, y0, x1, y1) ((void)0)    /* a cell, card, row or button (cv_rrect): a box touching it lies inside it */
 #endif
+#ifndef GFX_HOOK_DECOR
+#define GFX_HOOK_DECOR(on) ((void)0)               /* (V10.8.94) the rounded shapes drawn while on are a picture (a tube,
+                                                    * a pill), not cells */
+#endif
 #ifndef GFX_HOOK_INK
 #define GFX_HOOK_INK(ink, bg) ((void)0)            /* a text, icon or keycap label's ink and what it is drawn on */
 #endif
@@ -430,13 +434,11 @@ static void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
             cv_px[(uint32_t)y * cv_w + (uint32_t)i] = sc;
 }
 
-/* a 1 px outline */
+static void cv_ring(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c);
+/* a 1 px outline: (V10.8.94, JIANT BIO: no square corners) a ring of radius 3 round what is there */
 static void cv_frame(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 {
-    cv_rect(x, y, w, 1, c);
-    cv_rect(x, y + h - 1, w, 1, c);
-    cv_rect(x, y, 1, h, c);
-    cv_rect(x + w - 1, y, 1, h, c);
+    cv_ring(x, y, w, h, 3, c);
 }
 
 static void cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
@@ -494,6 +496,33 @@ static uint32_t rr_cov(int32_t r, int32_t i, int32_t j)
         }
     return (uint32_t)n;
 }
+/* corner pixel (i, j) at the four corners of (x, y, w, h), c over what is there by a / 16 */
+static void cv_corners(int32_t x, int32_t y, int32_t w, int32_t h, int32_t i, int32_t j, uint16_t c, uint32_t a)
+{
+    uint32_t q;
+    for (q = 0; a && q < 4u; q++) {
+        int32_t px_ = q & 1u ? x + w - 1 - i : x + i, py = (q & 2u ? y + h - 1 - j : y + j) + cv_oy;
+        if ((uint32_t)px_ < cv_w && (uint32_t)py < cv_h) {
+            uint16_t *d = &cv_px[(uint32_t)py * cv_w + (uint32_t)px_];
+            *d = swap16(ux_mix(swap16(*d), c, (int32_t)(a * 100u / 16u)));
+        }
+    }
+}
+/* (V10.8.94, JIANT BIO) a rounded outline, 1 px, radius r, its corners anti-aliased over what is there (inside kept):
+ * frames, selections, empty cells, the halo round a picked card */
+static void cv_ring(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c)
+{
+    int32_t i, j;
+    if (r > w / 2) r = w / 2;
+    if (r > h / 2) r = h / 2;
+    cv_rect(x + r, y, w - 2 * r, 1, c);
+    cv_rect(x + r, y + h - 1, w - 2 * r, 1, c);
+    cv_rect(x, y + r, 1, h - 2 * r, c);
+    cv_rect(x + w - 1, y + r, 1, h - 2 * r, c);
+    for (j = 0; j < r; j++)
+        for (i = 0; i < r; i++)
+            cv_corners(x, y, w, h, i, j, c, rr_cov(r, i, j) - (i && j ? rr_cov(r - 1, i - 1, j - 1) : 0u));
+}
 /* a filled rectangle with rounded corners (r <= 8), the corners anti-aliased against `under` (what lies
  * behind it): the flat look's cards, panels, rows, bars and buttons */
 static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c, uint16_t under)
@@ -514,16 +543,10 @@ static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
     cv_rect(x + w - r, y + r, r, h - 2 * r, c);
     for (j = 0; j < r; j++)
         for (i = 0; i < r; i++) {
-            uint32_t a = rr_cov(r, i, j), q;
+            uint32_t a = rr_cov(r, i, j);
             uint16_t px = a >= 16u ? c : a == 0u ? under : ux_mix(under, c, (int32_t)(a * 100u / 16u));
             if (cv_halo && under == ux.bg && a < 16u) {   /* (the corners on what is there) */
-                for (q = 0; q < 4u; q++) {
-                    int32_t px_ = q & 1u ? x + w - 1 - i : x + i, py = (q & 2u ? y + h - 1 - j : y + j) + cv_oy;
-                    if ((uint32_t)px_ < cv_w && (uint32_t)py < cv_h && a) {
-                        uint16_t *d = &cv_px[(uint32_t)py * cv_w + (uint32_t)px_];
-                        *d = swap16(ux_mix(swap16(*d), c, (int32_t)(a * 100u / 16u)));
-                    }
-                }
+                cv_corners(x, y, w, h, i, j, c, a);
                 continue;
             }
             cv_pset(x + i, y + j, px);

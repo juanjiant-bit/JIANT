@@ -205,7 +205,7 @@ static uint32_t param_icon(const param_desc_t *d, int32_t v)
         return ICON_DIVISION;                 /* arp / SLICER / AUTO PAN on the tempo: a note division, not Hz */
     if (d->names == N_NOISE_MODE)
         return ICON_NOISE;                    /* NOISE's MODE is the source; its CLK the register clock */
-    if (d->names == N_ANIMAL_MODE)
+    if (d->names == N_AN_MODE6)
         return ICON_PHYS;                     /* (0.8.3) ANIMAL's MODE: the source model */
     if (d == &NOISE_CLK)
         return ICON_RATE;

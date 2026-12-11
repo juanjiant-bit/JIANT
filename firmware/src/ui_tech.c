@@ -63,10 +63,10 @@ static void tech_dest(const track_t *t)
         int32_t x = CARD_X(c) + 22, amt = tk_amt((uint32_t)c), bh = amt * half / 500, live = bh * src / 32767;
         cv_rect(x - 6, mid, 25, 1, T_RAISE);
         cv_rect(x + 6, mid - half, 1, 2 * half, T_LINE);
-        if (bh > 0) cv_rect(x, mid - bh, 13, bh, ux_mix(T_SURF, T_THEME, 35));
-        else if (bh < 0) cv_rect(x, mid, 13, -bh, ux_mix(T_SURF, T_THEME, 35));
-        if (live > 0) cv_rect(x, mid - live, 13, live, heat_col(80 + live * 170 / half));
-        else if (live < 0) cv_rect(x, mid, 13, -live, heat_col(80 - live * 170 / half));
+        if (bh)                                         /* (V10.8.94: round) */
+            cv_rrect(x, bh > 0 ? mid - bh : mid, 13, bh > 0 ? bh : -bh, 6, ux_mix(T_SURF, T_THEME, 35), cv_bg);
+        if (live)
+            cv_rrect(x, live > 0 ? mid - live : mid, 13, live > 0 ? live : -live, 6, heat_col(80 + (live > 0 ? live : -live) * 170 / half), cv_bg);
     }
     {   /* the source: its level now as a bar at the left edge */
         int32_t sh = (src < 0 ? -src : src) * half / 32767;

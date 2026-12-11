@@ -150,7 +150,7 @@
 <body class="jiant-editor">
 <main>
   <button class="lang" id="lang"></button>
-  <h1 class="jiant-wordmark"><a href="https://juanjiant-bit.github.io/JIANT/" aria-label="JIANT BIO home">JIANT<span class="fm">BIO</span></a><span class="jiant-tool">EDITOR</span></h1>
+  <h1 class="jiant-wordmark"><a href="https://juanjiant-bit.github.io/JIANT/" aria-label="JIANT FM home">JIANT<span class="fm">FM</span></a><span class="jiant-tool">EDITOR</span></h1>
   <p class="dim"><a href="../installer/" style="color:inherit" data-t="installer"></a></p>
   <!-- always visible: connection, version, sync mode, the tabs and (Sound / Sequencer / Tracks) the track selector -->
   <header class="top">
@@ -343,7 +343,7 @@
   </section>
 
   <p class="kofi" style="margin-top:24px;border-left:3px solid #ec6e50;padding:4px 0 4px 12px">If you resonate with my work, consider supporting me on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> (in Argentina: <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>). Thanks for all the good energy, hope you enjoy this little beast 🫶✨🎹</p>
-  <footer>JIANT BIO by Juan Jiant. GPL-3.0.<br>
+  <footer>JIANT FM by Juan Jiant. GPL-3.0.<br>
     <span data-t="foot"></span> M-VAVE and FM-1 are trademarks of their respective owners.<br>
     <a href="FUKIAI-LICENSE.txt" data-t="iconsCredit"></a></footer>
 </main>
@@ -1882,7 +1882,7 @@ function makeMockDevice(opt = {}) {
         P("GONG", [9, 30, 104, 127, -12, 0, 88, 30], [0, 64, 127, 90], 0, 6, 0, [[64, 0], [66, 60], [67, 0], [69, 60], [49, 16], [50, 1], [51, 4], [52, 5], [53, 9], [54, 30]])] },
     /* 14: ANIMAL (JIANT 0.8.3, src/eng_animal.c; generated from it): animal calls, five sources (MODE); the labels as the
        device shows them per MODE (animal_desc) are the device's; here the engine's own */
-    { name: "ANIMAL", titles: ["SRC", "CALL"], edit: [E("MODE", ["CMOS", "PULSE", "WHSTL", "WING", "GLOTT"], 0),
+    { name: "ANIMAL", titles: ["SRC", "CALL"], edit: [E("MODE", ["CMOS", "PULSE", "WHSTL", "WING", "GLOTT", "DOG"], 0),
         D("PRESS", F.PCT, 0, 127, 100), D("CHAOS", F.PCT, 0, 127, 0), D("SIZE", F.INT, 0, 127, 64), D("SWEEP", F.BIPCT, -64, 63, 0),
         D("RATE", F.LFOHZ, 0, 127, 80), E("GROUP", ["HOLD", "TRILL", "1+1", "1+3", "2+2", "2+6", "3+3", "3+9", "4+4", "4+12", "6+6", "8+8", "8+24", "12+12", "16+16", "32+32"], 0),
         D("TEMP", F.INT, 0, 40, 22, null, "C")],
@@ -1914,7 +1914,9 @@ function makeMockDevice(opt = {}) {
         P("BIRD FLUTE", [2, 85, 40, 64, 0, 80, 0, 22], [18, 70, 110, 55], 1, 4, 0, [[10, 0], [9, 90], [13, 2], [14, 6], [12, 50], [64, 0], [66, 30], [67, 0], [69, 20], [49, 16], [50, 1], [51, -4], [113, 100], [52, 6], [53, 11], [54, 2]]),
         P("WING HUM", [3, 60, 0, 64, 0, 40, 0, 22], [50, 80, 110, 85], 0, 5, 0, [[10, 5], [9, 20], [13, 0], [14, 20], [49, 1], [50, 5], [51, 20]]),
         P("HUM VOX", [4, 60, 6, 64, 0, 60, 0, 8], [45, 80, 115, 90], 0, 5, 0, [[10, 0], [9, 84], [13, 1], [14, 0], [12, 80], [49, 6], [50, 13], [51, 30], [52, 3], [53, 13], [54, 20]]),
-        P("PULSE TONE", [1, 127, 100, 64, 0, 80, 0, 22], [0, 70, 40, 40], 0, 6, 0, [[64, 0], [66, 40], [67, 0], [69, 30], [49, 16], [50, 2], [51, 30], [52, 3], [53, 2], [54, 20]])] },   /* (V10.6i: tools/preset_mods_js.py eng_animal.c ANIMAL_PRESETS) */
+        P("PULSE TONE", [1, 127, 100, 64, 0, 80, 0, 22], [0, 70, 40, 40], 0, 6, 0, [[64, 0], [66, 40], [67, 0], [69, 30], [49, 16], [50, 2], [51, 30], [52, 3], [53, 2], [54, 20]]),
+        P("DOG", [5, 100, 40, 64, 0, 85, 3, 10], [0, 64, 127, 30], 0, 3, 0, []),
+        P("HOWL", [5, 90, 20, 80, 50, 40, 0, 8], [6, 64, 127, 60], 1, 5, 0, [[10, 0], [9, 84], [13, 1], [14, 0], [12, 80]])] },   /* (V10.6i: tools/preset_mods_js.py eng_animal.c ANIMAL_PRESETS) */
     /* 15: EXT (V10.54 the INPUT engine, src/eng_input.c; V10.6d SWARM its fifth SOURCE): the audio input on a track */
     { name: "EXT", titles: ["EXT", "SHAPE"], edit: [E("SOURCE", ["IN 1", "IN 2", "1+2", "STEREO", "SWARM"], 0), D("GAIN", F.INT, 0, 127, 64), D("GATE", F.PCT, 0, 127, 0), E("MODE", ["THRU", "KEYS"], 0), D("WIDTH", F.PCT, 0, 127, 127), D("RING", F.PCT, 0, 127, 0), D("BITS", F.PCT, 0, 127, 0), D("RATE", F.PCT, 0, 127, 0)],
       presets: [P("IN 1", [0, 64, 0, 0, 127, 0, 0, 0], [0, 64, 127, 20], 1, 0, 0, []),

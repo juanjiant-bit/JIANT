@@ -209,7 +209,7 @@ the bit is asked for, then whenever the section, the page or the held layer chan
 the latest state). Payload (the reduced form; JIANT BYTE's 1.4 frame adds `button` and four knob labels after it, a
 client reads them only if present):
 
-- **section** (1 byte): 0 HOME, 1 EDIT, 2 SEQ, 3 FX, 4 GLO, 5 ENV, 6 LFO, 7 SCL, 8 ARP, 9 SAVE (JIANT BIO has no other
+- **section** (1 byte): 0 HOME, 1 EDIT, 2 SEQ, 3 FX, 4 GLO, 5 ENV, 6 LFO, 7 SCL, 8 ARP, 9 SAVE (JIANT FM has no other
   sections; the menu is sent as the page `MENU`).
 - **page** (string, 0-terminated): the page's name as the screen shows it (`FILTER`, `STEP FX`, `ARRANGE`,
   `DRONE CLAY`...), ASCII 32..126 (other characters as a space), 16 characters at most.
@@ -305,7 +305,7 @@ compiler's port, gives BYTE's own bytes for every formula of `web/math_fvm_gold.
 
 The device checks a formula when it arrives: every op one of the above, its operand whole, the stack never under 1
 nor over 12, one value left, a table inside its pool; and its machine stays inside its stack and its bytes whatever
-they are. Not in JIANT BIO (BYTE's, refused): `ph()` `lp()` `hp()` (a state per voice), `eu()`, FUNC's calls and
+they are. Not in JIANT FM (BYTE's, refused): `ph()` `lp()` `hp()` (a state per voice), `eu()`, FUNC's calls and
 `func{}`. A project keeps each track's formula in a block of its own (`F` `U`, after `O` `T`: an older firmware stops
 before it and loads ALGO −4 as B01); a user preset keeps ALGO USER, not the formula (the track's plays).
 
@@ -338,7 +338,7 @@ codes each. The device refuses at `WT_END` (rc 2) what BYTE's reader refuses (th
 bits, enc, the size, the CRC) and, at `WT_BEGIN` (rc 1), data past one 4 KiB sector: **32 frames of 8 bits, 16 of 16 bits
 at most**. The whole record's CRC is checked end to end at `WT_END`, the codes read back from the flash.
 
-**Stored (JIANT BIO)**: flash 0xD0000..0xD7FFF, six 4 KiB table sectors (a table's codes in one, the least erased free
+**Stored (JIANT FM)**: flash 0xD0000..0xD7FFF, six 4 KiB table sectors (a table's codes in one, the least erased free
 one) and a directory in two copies (0xD6000 / 0xD7000, its commit record written last: each slot's header, its sector, its
 generation, each sector's erases). A table is its slot's only once the directory commits: a power cut leaves the old table
 or the new one. When all six slots hold a table, the slot written is rewritten in its own sector (the one case a power cut
@@ -357,7 +357,7 @@ frames around the position blended; the POS clamped to 0 .. 127), then rounded t
 POS read as `(pos - g0) x rq >> 16`, `rq = 4096 x 65536 / gs`, within the frames. The key (the slot, its generation,
 g0, gs, na) changed, the grid is drawn again as BYTE does, **one frame each audio block**; until it is whole the voices
 read the stored frames themselves at their POS (BYTE's `wt_get`): no silence, no old grid's frames. One grid a part,
-its voices all reading it. JIANT BIO's difference: na is 6 when **B** is a user table and heard (B mixed in, FM or
+its voices all reading it. JIANT FM's difference: na is 6 when **B** is a user table and heard (B mixed in, FM or
 WARP FM); BYTE plays user tables on A only and takes na 6 when B (a formula) is FM 4 or 14 and heard (0 with SHEPARD).
 The factory tables keep their fixed grid (eight frames, POS k x 127 / 7). Kept and listed but not played (SINE): the
 16-bit format, the DRUM-W rows. A table written again (or moved, renamed, deleted) while it plays is drawn again.

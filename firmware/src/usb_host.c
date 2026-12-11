@@ -11,14 +11,17 @@
  *                         streaming IN endpoint). A failed probe waits for unplug; an idle hub is polled for changes.
  *   TIMER5 (uh_poll)      once uh.run, the SIE is the ISR's alone: EP1 IN asked for a packet (ReqPkt), read when
  *                         RxPktRdy, its channel / clock events into the MIDI ring. A stall or a run of errors sets
- *                         uh.fault; the main loop then resets the bus and looks again.
+ *                         uh.fault; the main loop then resets the bus and looks again. (V10.9) A composite device
+ *                         (MIDI IN and an audio capture: another FM-1): the audio on EP1, the MIDI IN on slot EP2,
+ *                         both polled, the same address.
  * Register sequences after the AC79 SDK's USB0 host code (usb_h_sie_init, usb_h_chirp_and_reset, usb0_h_ep_read,
  * usb_ctlXfer), as Melodee: EP0 data through ep0buf, the target in FADDR. Not driven: VBUS, low-speed devices. */
 #if FELUCCA_USB_HOST
 #include "usb_host_desc.h"
 
 enum { S_DEVCTL = 15, S_RXTYPE = 26, S_RXINTERVAL = 27 };
-enum { UH_MSG_NONE, UH_MSG_ON, UH_MSG_OFF, UH_MSG_MIDI, UH_MSG_NOMIDI, UH_MSG_LOW, UH_MSG_LOST, UH_MSG_AUDIO };
+enum { UH_MSG_NONE, UH_MSG_ON, UH_MSG_OFF, UH_MSG_MIDI, UH_MSG_NOMIDI, UH_MSG_LOW, UH_MSG_LOST, UH_MSG_AUDIO, UH_MSG_DUO };
+#define UH_AUD_MIDI 0x10u        /* (V10.9) uh.aud: a composite device, its MIDI IN on slot EP2 beside the audio on EP1 */
 #define UH_FIRST_ADDR 1u
 /* (JIANT: the app slot is full) everything of the main loop here lives in the Bluetooth segment (app.ld .btapp.text,
  * as bt.c's BTAPP_FN): run only once bt_hw_seg() said the segment is this build's (main.c); uh_poll (TIMER5) stays */
@@ -37,7 +40,8 @@ static struct {
     uint8_t hub_addr, hub_mps, hub_ports, hub_poll_port;
     uint8_t line_idle;
     uint8_t msg;                                        /* one UH_MSG_* for the main loop to show */
-    uint8_t aud;                                        /* (V10.53) the device is an audio interface: its channels (1, 2) */
+    uint8_t aud;                                        /* (V10.53) the device is an audio interface: its channels (1, 2);
+                                                         * (V10.9) | UH_AUD_MIDI: and its MIDI IN too (another FM-1) */
     volatile uint8_t errors;
     uint32_t t_ms, retry_ms, hub_poll_ms;
     volatile uint32_t pkts, events;
@@ -188,30 +192,38 @@ UH_SEG static int uh_probe(uint8_t depth, uh_midi_t *m)
     if (cls == 9u)                                      /* a hub */
         return depth == 0u ? uh_hub_probe(addr, mps, uh_cfg[5], m) : 0;
     uh.aud = 0;
-    if (!uh_parse_midi(uh_cfg, total, m) || !m->in_ep) {   /* (JIANT: input only) */
+    uint32_t mid = uh_parse_midi(uh_cfg, total, m) && m->in_ep;   /* (JIANT: input only) */
 #if FELUCCA_UAC
-        uh_aud_t a;                                     /* (V10.53) not MIDI: an audio interface's input? */
+    uh_aud_t a;                                         /* (V10.53) an audio interface's input? (V10.9) beside a MIDI IN
+                                                         * of the same configuration, in another interface (a composite
+                                                         * device: another FM-1): both opened */
+    if (uh_parse_uac(uh_cfg, total, &a) && (!mid || (a.cfg == m->cfg && a.iface != m->iface && a.ep != m->in_ep))) {
         static const uint8_t F441[3] = {0x44, 0xAC, 0x00}, F48[3] = {0x80, 0xBB, 0x00};
-        if (!uh_parse_uac(uh_cfg, total, &a))
-            return 0;
-        if (uh_ctl(addr, 0x00, 9, a.cfg, 0, 0, 0, mps) < 0 ||   /* SET_CONFIGURATION, SET_INTERFACE (the capture alt) */
+        if (uh_ctl(addr, 0x00, 9, a.cfg, 0, 0, 0, mps) < 0 ||   /* SET_CONFIGURATION, SET_INTERFACE (the MIDI alt, the capture alt) */
+            (mid && m->alt && uh_ctl(addr, 0x01, 11, m->alt, m->iface, 0, 0, mps) < 0) ||
             uh_ctl(addr, 0x01, 11, a.alt, a.iface, 0, 0, mps) < 0)
             return 0;
         if (a.setf)                                     /* SET_CUR SAMPLING_FREQ_CONTROL: 44,100, or (V10.57) 48,000 when the
                                                          * interface has no 44,100 (a refusal: tried as is) */
             uh_ctl_out(addr, 0x22, 1, 0x0100, (uint16_t)(0x80u | a.ep), a.r48 ? F48 : F441, 3);
         uin_r48 = a.r48;
-        *m = (uh_midi_t){0};
+        if (mid) {                                      /* the MIDI IN kept in the out_ fields (the host sends nothing):
+                                                         * uh_start_ep's slot EP2 */
+            m->out_ep = m->in_ep;
+            m->out_type = m->in_type;
+            m->out_interval = m->in_interval;
+        } else
+            *m = (uh_midi_t){0};
         m->in_ep = a.ep;
         m->in_type = 1;                                 /* isochronous */
         m->in_mps = a.mps;
-        uh.aud = a.ch;
+        uh.aud = (uint8_t)(a.ch | (mid ? UH_AUD_MIDI : 0u));
         uh.dev = addr;
         return 1;
-#else
-        return 0;
-#endif
     }
+#endif
+    if (!mid)
+        return 0;
     if (uh_ctl(addr, 0x00, 9, m->cfg, 0, 0, 0, mps) < 0)   /* SET_CONFIGURATION */
         return 0;
     if (m->alt && uh_ctl(addr, 0x01, 11, m->alt, m->iface, 0, 0, mps) < 0)   /* SET_INTERFACE */
@@ -284,30 +296,41 @@ UH_SEG static int uh_hub_probe(uint8_t addr, uint8_t mps, uint8_t cfgval, uh_mid
     return 0;
 }
 
-UH_SEG static void uh_start_ep(const uh_midi_t *m)
+/* (V10.9) one RX slot of the SIE asking the device's IN endpoint ep (type 1 iso, 2 bulk, 3 interrupt) into buf */
+UH_SEG static void uh_rx_slot(uint32_t n, void *buf, uint32_t type, uint32_t ep, uint32_t ival)
 {
-    sie_wr(S_FADDR, uh.dev);
-    sie_wr(S_INDEX, 1);
-#if FELUCCA_UAC
-    if (uh.aud) {                                       /* (V10.53) an audio interface: its packets into IN+OUT's buffer */
-        fm1_usb_ep_rxbuf(1, ep4rx);
-        uin.gen++;                                      /* (the reader drops what the ring held: a new stream) */
-    } else
-#endif
-    fm1_usb_ep_rxbuf(1, uh_rx);
+    sie_wr(S_INDEX, n);
+    fm1_usb_ep_rxbuf(n, buf);
     sie_wr(S_RXMAXP, 0xFF);
     sie_wr(S_RXCSR1, 0x90);                             /* clear data toggle, flush */
     sie_wr(S_RXCSR2, 0);
-    sie_wr(S_RXTYPE, (uint32_t)(m->in_type << 4 | m->in_ep));
-    sie_wr(S_RXINTERVAL, m->in_type == 3u ? m->in_interval : m->in_type == 1u ? 1u : 0u);   /* (iso: every frame) */
+    sie_wr(S_RXTYPE, type << 4 | ep);
+    sie_wr(S_RXINTERVAL, type == 3u ? ival : type == 1u ? 1u : 0u);   /* (iso: every frame) */
     sie_wr(S_RXCSR1, 0x20u);                            /* ReqPkt */
-    fm1_usb_ep_enable(1u << 1);
+}
+
+UH_SEG static void uh_start_ep(const uh_midi_t *m)
+{
+    void *buf = uh_rx;
+    sie_wr(S_FADDR, uh.dev);
+#if FELUCCA_UAC
+    if (uh.aud) {                                       /* (V10.53) an audio interface: its packets into IN+OUT's buffer */
+        buf = ep4rx;
+        uin.gen++;                                      /* (the reader drops what the ring held: a new stream) */
+        if (uh.aud & UH_AUD_MIDI)                       /* (V10.9) and its MIDI IN on slot EP2, the same address */
+            uh_rx_slot(2, uh_rx, m->out_type, m->out_ep, m->out_interval);
+    }
+#endif
+    uh_rx_slot(1, buf, m->in_type, m->in_ep, m->in_interval);
+    fm1_usb_ep_enable(uh.aud & UH_AUD_MIDI ? 3u << 1 : 1u << 1);
     uh.errors = 0;
     uh.fault = 0;
     RING_PUBLISH();
     uh.run = 1;
     uh_aud_on = uh.aud != 0u;                           /* (V10.53: audio.c reads the ring) */
     uin_feed = (uint8_t)(usb_duplex | uh_aud_on);
+    uh.msg = uh.aud > 2u ? UH_MSG_DUO : uh.aud ? UH_MSG_AUDIO : UH_MSG_MIDI;   /* (V10.9: here, for both callers) */
+    uh.tried = 0;
 }
 
 UH_SEG static void uh_session_end(void)                        /* the input stops: every note it held let go */
@@ -363,8 +386,6 @@ UH_SEG static void uh_connect(void)                            /* a device on th
     }
     if (ok) {
         uh_start_ep(&m);
-        uh.msg = uh.aud ? UH_MSG_AUDIO : UH_MSG_MIDI;
-        uh.tried = 0;
     } else {
         if (!uh.tried)
             uh.msg = UH_MSG_NOMIDI;
@@ -431,8 +452,6 @@ UH_SEG static void uh_task(uint32_t now)
                 uh_wait(100);
                 if (uh_hub_status(p, b) && uh_hub_port_probe(p, (uint32_t)(b[0] | b[1] << 8), &m)) {
                     uh_start_ep(&m);
-                    uh.msg = uh.aud ? UH_MSG_AUDIO : UH_MSG_MIDI;
-                    uh.tried = 0;
                 }
             }
         }
@@ -475,7 +494,7 @@ static void uh_poll(void)                               /* TIMER5 ISR, 2 kHz, wh
             if (n > sizeof ep4rx)
                 n = sizeof ep4rx;
             fm1_usb_rx_sync();
-            if (uh.aud == 1u) {
+            if ((uh.aud & 3u) == 1u) {                  /* (V10.9: & 3, a composite's flag aside) */
                 const uint16_t *m16 = (const uint16_t *)ep4rx;
                 uint32_t f = n / 2u > UI_MAXF_RX ? UI_MAXF_RX : n / 2u;
                 for (i = f; i--;)
@@ -486,11 +505,16 @@ static void uh_poll(void)                               /* TIMER5 ISR, 2 kHz, wh
             uh.pkts++;
             sie_wr(S_RXCSR1, 0x10u);
             sie_wr(S_RXCSR1, 0x20u);
+        } else if ((csr & 0x0Cu) || !(csr & 0x20u))
+            sie_wr(S_RXCSR1, 0x20u);
+        if (!(uh.aud & UH_AUD_MIDI))
+            return;
+        sie_wr(S_INDEX, 2);                             /* (V10.9) a composite device: its MIDI IN, slot EP2, as below */
+        csr = sie_rd(S_RXCSR1);
+        if (csr & 0x40u) {
+            uh_fail();
             return;
         }
-        if ((csr & 0x0Cu) || !(csr & 0x20u))
-            sie_wr(S_RXCSR1, 0x20u);
-        return;
     }
 #endif
     if (csr & 0x0Cu) {                                  /* Error / DataError */

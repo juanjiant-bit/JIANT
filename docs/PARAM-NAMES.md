@@ -42,5 +42,5 @@ same word no longer reads as the same control. A new word would only move the am
 ## Pages with a key picture: name not enlarged
 
 ENV, LFO, MOD, MSEQ, the FX lens pictures (SENDS, DIST, AUTO PAN, BUSES, DELAY, REVERB, CHORUS, SLICER, MASTER),
-SCL (KEY, CHORD, HARMONY, SCENE), the SEQ roll pages, EDIT's creatures, SYSTEM, MIXER, PRESETS, SAVE's pages and HOME's
+SCL (KEY, CHORD, HARMONY; SCENE removed in V10.8.99), the SEQ roll pages, EDIT's creatures, SYSTEM, MIXER, PRESETS, SAVE's pages and HOME's
 ECO / BEING / VISUAL: their picture fills the panel; the name stays in the footer.

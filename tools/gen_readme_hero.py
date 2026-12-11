@@ -10,13 +10,15 @@
 #   mkdir -p build/ui_new/ppm && cc -O1 -w -DFELUCCA_VERSION=\"v0.9.2\" -Ibuild/gen -Ifirmware/src -Itests \
 #       -o build/ui_render tests/ui_render.c -lm && build/ui_render build/ui_new && python3 tests/ui_render.py build/ui_new
 #   python3 tools/gen_readme_hero.py build/ui_new docs        (needs PIL; tests/run_tests.sh makes build/ui_new too)
+# (V10.8.96) the header is the power-on logo (JIANT over FM, firmware/src/ui_signature.h) and its tagline; it also
+# writes docs/cheatsheet/signature.png, then: node tools/render_cheatsheets.mjs
 import re, sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 R = Path(__file__).resolve().parents[1]
 U = Path(sys.argv[1] if len(sys.argv) > 1 else R / 'build/ui_new')
 OUT = Path(sys.argv[2] if len(sys.argv) > 2 else R / 'docs')
-VERSION = re.search(r'FELUCCA_VERSION "(v[^"]+)"', (R / 'firmware/src/felucca.c').read_text()).group(1)
+VERSION = re.search(r'FELUCCA_VERSION "([vV][^"]+)"', (R / 'firmware/src/felucca.c').read_text()).group(1)
 F = R / 'assets/fonts'
 def font(w, s): return ImageFont.truetype(str(F / f'ChakraPetch-{w}.ttf'), s)
 H = [(0, 210, 255), (90, 60, 255), (180, 50, 230), (240, 40, 50), (255, 122, 0), (255, 215, 0), (255, 255, 255)]
@@ -30,7 +32,7 @@ def shot(name, skin='JIANT'):                         # a screen as the firmware
     return Image.open(U / skin / f'{name}.png').convert('RGB')
 
 
-def signature(d, ox, oy, sc, width):
+def signature(im, ox, oy, sc, width, ss=4):            # (V10.8.96) the power-on logo, JIANT over FM (gen_logo.py)
     src = (R / 'firmware/src/ui_signature.h').read_text()
     nums = [int(x) for x in re.findall(r'\b\d+\b', src.split('{', 1)[1])]
     pts = [(nums[i], nums[i + 1]) for i in range(0, len(nums) - 1, 2)]
@@ -39,8 +41,15 @@ def signature(d, ox, oy, sc, width):
         if pts[i + 1][1] & 128: continue
         a = (pts[i][0], pts[i][1] & 127); b = (pts[i + 1][0], pts[i + 1][1] & 127)
         l = max(abs(b[0] - a[0]), abs(b[1] - a[1])); segs.append((a, b, L)); L += l
+    k = sc * ss; r = width * ss / 2; pad = int(r) + 2         # a round pen, as the splash draws it, drawn 4x and scaled down
+    lay = Image.new('RGB', (int(256 * k) + 2 * pad, int(128 * k) + 2 * pad), BG); d = ImageDraw.Draw(lay)
     for a, b, acc in segs:
-        d.line([(ox + a[0] * sc, oy + a[1] * sc), (ox + b[0] * sc, oy + b[1] * sc)], fill=heat(0.08 + 0.86 * acc / L), width=width)
+        c = heat(0.08 + 0.86 * acc / L)
+        d.line([(pad + a[0] * k, pad + a[1] * k), (pad + b[0] * k, pad + b[1] * k)], fill=c, width=int(2 * r))
+        for x, y in (a, b):
+            d.ellipse([pad + x * k - r, pad + y * k - r, pad + x * k + r, pad + y * k + r], fill=c)
+    lay = lay.resize((lay.width // ss, lay.height // ss), Image.LANCZOS)
+    im.paste(lay, (int(ox - pad / ss), int(oy - pad / ss)))
 
 
 def framed(im, img, x, y, s, resample=Image.NEAREST):
@@ -52,22 +61,22 @@ def framed(im, img, x, y, s, resample=Image.NEAREST):
 # ---- the hero
 W, Hh = 1600, 1900
 im = Image.new('RGB', (W, Hh), BG); d = ImageDraw.Draw(im)
-signature(d, 70, 40, 2.6, 5)
+signature(im, 70, 36, 2.2, 9)
 d.text((690, 70), "JIANT FM", font=font('Bold', 128), fill=TXT)
-d.text((696, 215), "bio-synthetic operating system for the M-VAVE FM-1", font=font('Medium', 30), fill=MID)
-d.text((696, 258), f"firmware {VERSION}  ·  synthesis · sequencing · mutation · performance", font=font('Medium', 24), fill=DIM)
+d.text((696, 215), "BIO Synthetic System", font=font('Medium', 30), fill=MID)
+d.text((696, 258), f"firmware {VERSION}  ·  for the M-VAVE FM-1", font=font('Medium', 24), fill=DIM)
 for i in range(W - 140):
     d.line([(70 + i, 330), (70 + i, 335)], fill=heat(i / (W - 140)))
 cap = font('SemiBold', 22)
 y0 = 370
-big = [('home', 'HOME · six living tracks'), ('gen_explore', 'GEN · EXPLORE, a new song idea'),
-       ('save_arrange', 'ARRANGE · the song in sections')]
+big = [('home', 'HOME · six living tracks'), ('save_clips', 'JAM · play the song, record a take'),
+       ('gen_song', 'GENERATOR · a new song idea')]
 for i, (b, c) in enumerate(big):
     x = 70 + i * 500; framed(im, shot(b), x, y0, 2); d.text((x, y0 + 492), c, font=cap, fill=heat(0.15 + 0.3 * i))
-strips = [[('lente_step_note', 'NOTE · MICRO in 64ths'), ('seq_bar', 'SEQ › BAR · PLAYHEADS'), ('key_chord', 'CHORD'),
-           ('fx_buses', 'FX › BUSES'), ('mixer', 'MIXER · DJ FILTER'), ('layer_glo_active', 'GLO held · MAP')],
-          [('v6_analog_full', 'ACID ANALOG'), ('drumx', 'DRUM-X'), ('words', 'VOICE · WORDS'), ('ed_operator', 'FM6 OPERATOR'),
-           ('reverb_reso', 'RESO REVERB'), ('home_being', 'HOME › BEING')]]
+strips = [[('save_arrange', 'ARRANGE'), ('lente_step_comp', 'STEP FX'), ('clay_on', 'DRONE CLAY'), ('dly', 'FX › DELAY'),
+           ('mixer', 'MIXER'), ('ed_focus', 'FOCUS')],
+          [('scl', 'SCL › KEY'), ('key_chord', 'SCL › CHORD'), ('env_stage', 'ENV'), ('lfo', 'LFO'),
+           ('fx_effect_reverb', 'REVERB'), ('drumx', 'DRUM-X')]]
 y1 = y0 + 545
 for r, row in enumerate(strips):
     for i, (b, c) in enumerate(row):
@@ -77,7 +86,7 @@ for r, row in enumerate(strips):
         d.text((x, y + 222), c, font=font('SemiBold', 18), fill=MID)
 y2 = y1 + 2 * 270 + 20
 cards = [("SIX RULES", "SELECT walks a section's pages;\nits button jumps group to group."),
-         ("OUTLINED CARDS", "Each knob's card a line in its\nvalue's colour, tabs, a breadcrumb."),
+         ("ROUND, IN COLOUR", "Thermal-ball knobs, pills and tabs:\neach knob its colour, a breadcrumb."),
          ("EXPLORE", "HOME + SELECT writes a whole song;\nEXPLORE breaks every rule, 43 genres."),
          ("VOICE SINGS", "Words in ES, EN and JA: each note\nthe next syllable of your lyric."),
          ("ANIMAL", "Birds, crickets, frogs, wolves:\ncalls from physical models."),
@@ -94,6 +103,12 @@ for i, (t, txt) in enumerate(cards):
 d.text((70, Hh - 50), "GPL-3.0  ·  fork of Felucca (Hügelton Instruments)  ·  song mode from SLOOP  ·  juanjiant-bit.github.io/JIANT",
        font=font('Medium', 20), fill=DIM)
 im.save(OUT / 'jiant-hero.png', optimize=True); print(OUT / 'jiant-hero.png', im.size)
+
+# ---- (V10.8.96) the cheat sheets' header logo (docs/cheatsheet/signature.png, 590 x 300): the same power-on logo
+sg = Image.new('RGB', (590, 300), BG)
+signature(sg, (590 - 220 * 2.2) / 2, (300 - 126 * 2.2) / 2, 2.2, 9)
+(OUT / 'cheatsheet').mkdir(exist_ok=True); sg.save(OUT / 'cheatsheet/signature.png', optimize=True)
+print(OUT / 'cheatsheet/signature.png', sg.size)
 
 # ---- the screens: six of them, 2x, as a grid
 sc = [('home', 'HOME · ECO'), ('save_arrange', 'SAVE › ARRANGE'), ('lente_step_note', 'SEQ › NOTE · OFF THE GRID'),

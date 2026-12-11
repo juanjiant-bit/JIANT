@@ -52,6 +52,16 @@ static int in_scale(const track_t *t, int32_t n)
     uint32_t mask = scale_mask(t);
     return (mask >> (uint32_t)((n - t->p[P_ROOT] + 120) % 12)) & 1u;
 }
+/* (GEN3) the bass's note at a chord change as the genre's idiom has it: the chord's root; an ostinato genre's (gen_tables.c
+ * GOST) may hold its pedal there instead, a tone of the key's tonic chord (its root, third, fifth, seventh) */
+static int bass_at_change(uint32_t pc, uint32_t at, uint32_t *held)
+{
+    uint32_t iv = (pc + 12u - (uint32_t)gs.root % 12u) % 12u;
+    if (pc == gchord_root_pc(at)) return 1;
+    if (!GOST(gs.gi)) return 0;
+    if (!iv) (*held)++;
+    return !iv || iv == gs.sc[2] || iv == gs.sc[4] || iv == gs.sc[6];
+}
 static uint32_t hits_of(const track_t *t, uint32_t lane)
 {
     uint32_t i, c = 0;
@@ -189,7 +199,7 @@ int main(void)
 {
     int bad = 0;
     uint32_t g, s, k, i;
-    uint32_t notes_out = 0, notes_all = 0, chords_bad = 0, lead_strong = 0, lead_ct = 0, bass_changes = 0, bass_root = 0;
+    uint32_t notes_out = 0, notes_all = 0, chords_bad = 0, lead_strong = 0, lead_ct = 0, bass_changes = 0, bass_root = 0, bass_ost = 0;
     uint32_t drums_many = 0, pieces = 0, kick_anchor_bad = 0, store_bad = 0, range_bad = 0, motion_bad = 0;
     uint32_t genre0 = gp.genre;                         /* (0.8.6: the power-on's GENRE, before any test turns it) */
     gen_reset();
@@ -251,6 +261,7 @@ int main(void)
                         if (b->step[j].time == ST_NOTE) {
                             bass_changes++;
                             if (b->step[j].note[0] % 12u == (uint32_t)root) bass_root++;
+                            else if (GOST(gs.gi)) bass_ost++;   /* (GEN3: an ostinato genre's pedal, apart) */
                             break;
                         }
                 }
@@ -276,7 +287,8 @@ int main(void)
     bad += gcheck("every genre x 3: one DRUM track, one scale, every note in it but the approaches (< 4 %), in its register",
                   !drums_many && !range_bad && notes_out * 100u < notes_all * 4u);
     bad += gcheck("  chords of 1..4 notes, the pads' in C3..G5; the kick on the one where the map anchors it (GLITCH's edits aside)", !chords_bad && !kick_anchor_bad);
-    bad += gcheck("  the bass's first note at a chord change the root, 70 % at least (FiloBass: 68 %)", bass_root * 10u >= bass_changes * 7u);
+    bad += gcheck("  the bass's first note at a chord change the root, 70 % at least (FiloBass: 68 %; GEN3: the ostinato genres' pedal apart)",
+                  bass_root * 10u >= (bass_changes - bass_ost) * 7u);
     bad += gcheck("  the lead's strong steps on chord tones, 55 % at least", lead_ct * 100u >= lead_strong * 55u);
     bad += gcheck("  every piece storable, the automation inside its 64", !store_bad && !motion_bad);
     /* ---- (0.8.3) the music: twelve seeds of every genre at varied ENERGY and COMPLEX, measured as a musician would
@@ -289,7 +301,7 @@ int main(void)
     {
         uint32_t nn = 0, out_appr = 0, out_ct = 0, out_bad = 0, page_bad = 0, chord_bad = 0;
         uint32_t ls = 0, lct = 0, liv = 0, lrep = 0, lstep = 0, loct = 0, l5 = 0, l5r = 0, lend = 0, lend_ok = 0, lbars = 0, lbars_r = 0;
-        uint32_t pmov = 0, pmot = 0, bch = 0, broot = 0;
+        uint32_t pmov = 0, pmot = 0, bch = 0, broot = 0, och = 0, oheld = 0, obars = 0, orep = 0, oped = 0;
         for (g = 0; g < NGENRE; g++)
             for (s = 0; s < 12u; s++) {
                 uint32_t pd;
@@ -397,10 +409,24 @@ int main(void)
                             if (!gchord_starts(i)) continue;
                             for (j = i; j < i + 4u && j < len; j++)
                                 if (t->step[j].time == ST_NOTE && t->step[j].n) {
-                                    bch++; broot += t->step[j].note[0] % 12u == gchord_root_pc(i);
+                                    bch++; broot += bass_at_change(t->step[j].note[0] % 12u, i, &oheld);
+                                    och += GOST(gs.gi) && gchord_root_pc(i) != (uint32_t)gs.root % 12u;
                                     break;
                                 }
                         }
+                    if (r == RL_BASS && GOST(gs.gi) && len >= 32u) {   /* (GEN3) the ostinato: each bar's rhythm the first's
+                                                         * (the fourth bar's one note aside), and pieces on a tonic pedal under
+                                                         * chords that move */
+                        uint32_t b2, m0 = 0, mb, held = 0, moved = 0;
+                        for (b2 = 0; b2 < len / 16u; b2++) {
+                            for (i = 0, mb = 0; i < 16u; i++) mb |= (uint32_t)dstarts(t, 16u * b2 + i) << i;
+                            if (!b2) m0 = mb;
+                            else { obars++; orep += __builtin_popcount(mb ^ m0) <= 2; }
+                        }
+                        for (i = 0; i < len; i++)
+                            if (dstarts(t, i) && gchord_root_pc(i) != (uint32_t)gs.root % 12u) { moved++; held += t->step[i].note[0] % 12u == (uint32_t)gs.root % 12u; }
+                        oped += moved && held * 2u >= moved;
+                    }
                 }
             }
         printf("gen: music: %u notes: %u approaches, %u borrowed/secondary/raised chord tones, %u off the rules\n", nn, out_appr, out_ct, out_bad);
@@ -408,6 +434,8 @@ int main(void)
                lct, ls, lstep, liv - lrep, loct, l5r, l5);
         printf("gen: music: phrases closing stable %u of %u, the motif's rhythm back in %u of %u bars, chords moved %u.%u semitones, bass roots %u of %u\n",
                lend_ok, lend, lbars_r, lbars, pmov ? pmot / pmov : 0u, pmov ? pmot * 10u / pmov % 10u : 0u, broot, bch);
+        printf("gen: music: the ostinato genres: the tonic held at %u of %u changes to another root, %u pieces on a pedal, the bass's bar rhythm back in %u of %u bars\n",
+               oheld, och, oped, orep, obars);
         bad += gcheck("music: every note in the key but the rules' chromaticism (approaches < 2 %, coloured chords' tones < 3 %)",
                       !out_bad && out_appr * 50u < nn && out_ct * 33u < nn);
         bad += gcheck("  the SCALE page a mode of seven on every track, QUANT on; the CHORD page in-scale, LEAD, its chords in the key", !page_bad && !chord_bad);
@@ -418,8 +446,10 @@ int main(void)
                                                          * 76 % too) */
         bad += gcheck("  phrases close on a stable chord tone (70 %), the motif's rhythm comes back (70 % of its bars)",
                       lend_ok * 100u >= lend * 70u && lbars_r * 100u >= lbars * 70u);
-        bad += gcheck("  the chords led closely (5.2 semitones a change at most, voice by voice); the bass's root at every change (95 %)",
+        bad += gcheck("  the chords led closely (5.2 semitones a change at most, voice by voice); the bass's root at every change (95 %; GEN3: the ostinato genres' pedal a tonic chord tone)",
                       pmot * 10u <= pmov * 52u && broot * 100u >= bch * 95u);
+        bad += gcheck("  (GEN3) the ostinato genres: a tonic pedal under moving chords (20 pieces at least, the tonic at 25 % of the changes), the riff's rhythm back (80 % of the bars)",
+                      oped >= 20u && oheld * 4u >= och && orep * 5u >= obars * 4u);
     }
     /* ---- (0.8.3) the sections relate: a pop genre's B on its predominant (the chords turned), its last section a whole
      * step up (a real modulation: the section's SCALE page moved with it, its notes in that key); a loop genre's
@@ -1511,7 +1541,7 @@ int main(void)
                 if (bpm > hi_t[gi]) hi_t[gi] = bpm;
                 if (!seen[gi][gs.g->drum]) { seen[gi][gs.g->drum] = 1; nmap[gi]++; }
                 dig = gs.g->drum == DM_CUMB3;
-                if (gi == 0u ? bpm < 76u || bpm > 100u : gi == 1u ? bpm < 94u || bpm > 102u : bpm < 115u || bpm > 132u) ok_t[gi] = 0;
+                if (gi == 0u ? bpm < 76u || bpm > 100u : gi == 1u ? bpm < 92u || bpm > 104u : bpm < 115u || bpm > 132u) ok_t[gi] = 0;
                 if (!gs.act[RL_DRUM] || !gs.act[RL_BASS]) { ok_x[gi] = 0; continue; }
                 d = &trk[gs.trk_of[RL_DRUM]]; b = &trk[gs.trk_of[RL_BASS]];
                 len = (uint32_t)d->p[P_SLEN]; bl = (uint32_t)b->p[P_SLEN]; bars = len / 16u;

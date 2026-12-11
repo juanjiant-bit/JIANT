@@ -28,6 +28,16 @@ FM1_INLINE void fm1_pad2(void) { __asm__ volatile("nop"); }
 #else
 FM1_INLINE void fm1_pad2(void) {}
 #endif
+/* FM1_PAD(n): n bytes of filler in a function of its own (never called), nothing on the host: a recorded section of the
+ * sound kept at its size after its code changed (V10.8.98: the ARP's, seq.c ARP_LAY) */
+#if defined(__clang__) && !defined(__EMSCRIPTEN__) && !defined(__x86_64__) && !defined(__aarch64__) && !defined(__i386__)
+#define FM1_PAD(n) __asm__ volatile(".space " #n)
+#else
+#define FM1_PAD(n) ((void)0)
+#endif
+/* FM1_KEEP(x): x's address handed to an empty asm, so the compiler keeps x as it is, used or not, and its layout with
+ * it (V10.8.99: SCENE's RAM, kept for the sound's pinned code that still reads it, seq.c scene_ram_kept) */
+#define FM1_KEEP(x) __asm__("" : : "r"(&(x)))   /* (no outputs: volatile all the same) */
 
 /* (JIANT, after Melodee's BOARD_SMK37) the target board: 0 the M-VAVE FM-1 (the default; its build gets no new flag
  * and stays byte-identical), 1 the M-VAVE SMK-37 Pro / Elite (same AC791N; tools/build.py --board smk37 sets

@@ -372,13 +372,15 @@ static const gprog_t PROGF[12] BTAPP_RO = {             /* (in the segment, with
     /* (V10.8.34, the owner: "more progressions") two more a harmony family (gen.c gen_pick: one throw in four, where the
      * mode takes it), the records' own: HF_LOOP i iv i v, i III VII iv; JAZZY the minor cycle of fourths iv7 VII7 IIImaj7
      * VImaj7, i7 VI7 iv7 v7; POP I V vi IV, vi IV I V; COLOR I bVII IV I (mixolydian's), IV I V vi; CINE i VI III V, i III
-     * iv VI; JAZZ Imaj7 IVmaj7 iii7 VI7, ii7 V7 iii7 VI7 (back to ii by its dominant) */
-                   {4, {0, 3, 0, 4}, {Q_TRI, Q_TRI, Q_TRI, Q_TRI}},
-                   {4, {0, 2, 6, 3}, {Q_TRI, Q_TRI, Q_TRI, Q_TRI}},
+     * iv VI; JAZZ Imaj7 IVmaj7 iii7 VI7, ii7 V7 iii7 VI7 (back to ii by its dominant). (GEN3, the owner: "stranger,
+     * minor harmonies, more mysterious") HF_LOOP's i(add9) iv7 VImaj7 v(sus4), i9 VImaj7 III(add9) VII(sus4); POP's
+     * i(add9) v VI7 iv(add9) (I V vi IV in major), VI(add9) iv7 i v(sus4) */
+                   {4, {0, 3, 5, 4}, {Q_ADD9, Q_7, Q_7, Q_SUS4}},
+                   {4, {0, 5, 2, 6}, {Q_9, Q_7, Q_ADD9, Q_SUS4}},
                    {4, {3, 6, 2, 5}, {Q_7, Q_7, Q_7, Q_7}},
                    {4, {0, 5, 3, 4}, {Q_7, Q_7, Q_7, Q_7}},
-                   {4, {0, 4, 5, 3}, {Q_TRI, Q_TRI, Q_TRI, Q_TRI}},
-                   {4, {5, 3, 0, 4}, {Q_TRI, Q_TRI, Q_TRI, Q_TRI}},
+                   {4, {0, 4, 5, 3}, {Q_ADD9, Q_TRI, Q_7, Q_ADD9}},
+                   {4, {5, 3, 0, 4}, {Q_ADD9, Q_7, Q_TRI, Q_SUS4}},
                    {4, {0, 6, 3, 0}, {Q_ADD9, Q_TRI | F_FLAT, Q_7, Q_ADD9}},
                    {4, {3, 0, 4, 5}, {Q_ADD9, Q_7, Q_TRI, Q_7}},
                    {4, {0, 5, 2, 4}, {Q_TRI, Q_TRI, Q_TRI, Q_TRI | F_MAJ}},
@@ -395,6 +397,11 @@ enum { HF_LOOP, HF_JAZZY, HF_POP, HF_COLOR, HF_CINE, HF_JAZZ };   /* modal loops
 #define HX_LIFT 0x40u                                   /* FORM PARTS: the last section a whole step up (a real modulation) */
 #define HX_APPR 0x80u                                   /* the lead's chromatic approach notes (a semitone into a chord tone) */
 #define HXF(h) ((h) & 7u)
+/* (GEN3, the owner: "basses that repeat, harmony more minor, Depeche Mode, Yazoo") the genres whose bass is an ostinato
+ * (gen.c gen_bass: the riff shaped once and kept over the chords, half the pieces on a tonic pedal), by GENRE's index:
+ * not MINIMAL TECHNO, CUMBIA, REGGAETON, DEMBOW, PHONK, BAILE FUNK, JAZZ, HIP HOP (their basses on the roots: the
+ * idiom's), not EXPLORE */
+#define GOST(gi) ((0x1C3FFC7Eu >> ((gi) & 31u)) & 1u)
 /* how the chords are voiced: PAD led to the nearest voicing in C3..G5 as written; PLAIN the same but triads whatever
  * the progression says; RICH sevenths and ninths added; SUS suspensions; QUART fourths; POWER root fifth octave;
  * PLANE the same shape moved in parallel (techno, impressionism) */
@@ -409,7 +416,7 @@ enum { CS_HOLD, CS_SWELL, CS_STAB, CS_PULSE, CS_DUB, CS_SKANK, CS_COMP, CS_POWER
 static const uint16_t CHUG_FIG[4] = {0x5555u, 0x6DB7u, 0x5749u, 0xDB5Bu};
 /* the arp: an order over the chord's notes (indices, +4 an octave up, -1 the end), its rate in steps, its gate */
 enum { AP_UP, AP_UPDOWN, AP_CHOP, AP_ALBERTI, AP_GLASS, AP_PULSE, AP_SEQ, AP_WALK, AP_CYCLE3, AP_CYCLE5,
-       AP_BROKEN, AP_OCTAVES, AP_N };
+       AP_BROKEN, AP_OCTAVES, AP_PEDAL, AP_N };
 typedef struct { int8_t ord[8]; uint8_t rate, gate; uint16_t mask; } garp_t;
 static const garp_t ARP[AP_N] = {
     [AP_UP]      = {{0, 1, 2, 3, 4, 5, 6, 7}, 1, 50, 0xFFFF},
@@ -426,6 +433,8 @@ static const garp_t ARP[AP_N] = {
     [AP_CYCLE5]  = {{0, 1, 2, 3, 6, -1}, 1, 55, 0xFFFF},
     [AP_BROKEN]  = {{0, 2, 1, 3, -1}, 2, 60, 0xB6DB},
     [AP_OCTAVES] = {{0, 4, 0, 4, 1, 5, 0, 4}, 1, 45, 0xFFFF},
+    [AP_PEDAL]   = {{0, 8, 1, 8, 2, 8, 1, 8}, 2, 50, 0xFFFF},   /* (GEN2) Yazoo's counter-sequence: the chord's notes in
+                                                         * eighths, each answered by the tonic above (an upper pedal) */
 };
 /* (gen5) the club's chord stabs, off the records (gen.c gen_pads): bit p the step p of the bar. The organ / M1 offbeats,
  * the piano's 3 + 3 + 2, deep house's syncopations, techno's stab a bar or its answer; the figures a genre draws from
@@ -803,7 +812,7 @@ static const ggenre_t GENRE[] = {
     /* ---- kraut, EBM */
     /* NEU! (Hallogallo), Can, Harmonia: the motorik beat, one chord, a droning guitar, the layers coming in over time */
     {"KRAUT", 118, 140, 0, {SC_MAJ, SC_MIX, SC_DOR, SC_MIN}, DM_MOTORIK, 100, KIT_SOFT, 0, HC_FLAT, FL_NONE, 0,
-     {BA_MOTORIK, BA_ROCK8, BA_PUMP8}, 33, KM_DOUBLE, 60, {PR_ONE, PR_PROG2, PR_I_VII}, 4, CS_PULSE, VM_PLAIN,
+     {BA_MOTORIK, BA_ROCK8, BA_PUMP8}, 33, KM_DOUBLE, 60, {PR_ONE, PR_PROG2, PR_I_VII}, 4, CS_PULSE, VM_PAD,   /* (GEN3: as written, was PLAIN) */
      {AP_UPDOWN, AP_GLASS}, LD_HOOK, AMT(90, 95, 45, 50, 35), {KIT_SOFT, SR_ROCKBASS, SR_GTR, SR_PLUCK, SR_LEAD}, SR_DRONE,
      0, 1, 45, DT(0, FXS_WARM), FM_ARC, 30, HF_LOOP | HX_BOR, 0},
     /* (V10.6p, the owner: "heavier and faster, pseudo-industrial, analog basses slightly detuned") DAF, Nitzer Ebb,
@@ -814,7 +823,7 @@ static const ggenre_t GENRE[] = {
      * two; no chords, dry */
     {"EBM", 118, 138, 0, {SC_PHRY, SC_MIN, SC_PHRY, SC_MIN}, DM_EBM, 100, KIT_INDUS, 0, HC_MACHINE, FL_NONE, 1,
      {BA_NITZER1, BA_DAF, BA_GALLOP}, 33, KM_SUSTAIN, 80, {PR_ONE, PR_PHRY, PR_I_VI}, 4, CS_STAB, VM_POWER,
-     {AP_SEQ, AP_OCTAVES}, LD_EBM, AMT(100, 100, 0, 20, 30), {KIT_INDUS, SR_EBMBASS, SR_STAB, SR_PLUCK, SR_CHANT}, SR_NOISE,
+     {AP_SEQ, AP_PEDAL}, LD_EBM, AMT(100, 100, 0, 20, 30), {KIT_INDUS, SR_EBMBASS, SR_STAB, SR_PLUCK, SR_CHANT}, SR_NOISE,
      1, 0, 8, DT(0, FXS_NONE), FM_PARTS, 0, HF_LOOP, GSP_HEAVY},
     /* ---- the room */
     /* Nils Frahm, Olafur Arnalds, Max Richter: a felt piano's patterns and its melody, strings held, no drums */
@@ -840,7 +849,7 @@ static const ggenre_t GENRE[] = {
      * long delay, I vi IV and I iii IV in sevenths and ninths, a dreamy line, the shimmer's reverb */
     {"DREAM POP", 68, 92, 0, {SC_DOR, SC_LYD, SC_MIX, SC_DOR}, DM_DREAM, 100, KIT_SOFT, 0, HC_FLAT, FL_NONE, 0,
      {BA_FIFTHS, BA_PEDAL, BA_FIFTHS}, 33, KM_SUSTAIN, 100, {PR_I_VII, PR_I_IV, PR_DREAM2}, 2, CS_HOLD, VM_RICH,
-     {AP_GLASS, AP_GLASS}, LD_SPARSE, AMT(35, 70, 100, 35, 60), {KIT_SOFT, SR_SUB, SR_ORGAN, SR_BELL, SR_SINEKEY}, SR_DRONE,
+     {AP_GLASS, AP_PEDAL}, LD_SPARSE, AMT(35, 70, 100, 35, 60), {KIT_SOFT, SR_SUB, SR_ORGAN, SR_BELL, SR_SINEKEY}, SR_DRONE,
      2, 3, 88, DT(0, FXS_WARM), FM_ARC, 30, HF_COLOR, GSP_WOW},   /* (V10.8.41, the owner: "more ethereal and slow": an organ's
                                                          * held two-chord vamps, modal; a bell's few long notes; the drums
                                                          * sparse and soft; the tape's wobble, the echo analog) */
@@ -978,7 +987,7 @@ static const uint8_t GMIX[][3] = {
     GMX(-1, 2, 1, 0, 7, 0),   /* HOUSE */
     GMX(-2, 4, 2, 0, 7, 0),   /* DEEP HOUSE (V10.7.2: the bass +1.5, z10's ~1.2 under) */
     GMX(-3, 1, -1, 0, 7, 0),   /* TECH HOUSE (V10.7.2: the bass +1.5, z10's ~1.6 under) */
-    GMX(-3, 4, 1, 0, 7, 5),   /* TRIBAL */
+    GMX(-3, -1, 1, 0, 7, 5),   /* TRIBAL (GEN3: the bass 1.5 dB down, LEVEL off its top: its ostinato's octaves over the drums' peak) */
     GMX(0, -3, 0, 6, 3, -2),   /* CUMBIA (the bass under the drums) (V10.8.41: the keyboard up front) (V10.8.36: the arp +4.5 dB, 21 under) */
     GMX(-1, 2, -5, 7, 6, 4),   /* REGGAETON (V10.8.41: the 808, the arp and the hook up) (V10.8.36: the hook +6 dB, 19 under the drums) (V10.7.8, the owner's reference: the drums up front, the 808 up, the pad, the hook
                                                          * and the arp under them, the pad under the arp) */
@@ -1113,10 +1122,13 @@ static const uint8_t GSUB_TR[] = {
     0,
     8, GSO(drum, DM_ROCK), GSO(bpm_lo, 112), GSO(bass[0], BA_ROCK8), GSO(bass[1], BA_MOTORIK), GSO(snd[GP_BASS], SR_ROCKBASS),
     GSO(kick_mode, KM_DOUBLE), GSO(human, 55), GSO(prog[0], PR_CYCLE),
-    18, GSO(drum, DM_SYN80), GSO(bpm_lo, 100), GSO(bpm_hi, 122), GSO(kit, KIT_909), GSO(bass[0], BA_OCTBNC),
+    20, GSO(drum, DM_SYN80), GSO(bpm_lo, 100), GSO(bpm_hi, 122), GSO(kit, KIT_909), GSO(bass[0], BA_OCTBNC),
     GSO(bass[1], BA_SYNTHW), GSO(snd[GP_BASS], SR_HOOK), GSO(snd[GP_CHORDS], SR_PAD), GSO(pads, CS_HOLD),
-    GSO(voicing, VM_PLAIN), GSO(snd[GP_LEAD], SR_LEAD), GSO(hx, HF_POP | HX_RAISE), GSO(prog[0], PR_AEOL),
-    GSO(prog[1], PR_EPIC), GSO(prog[2], PR_ANDAL), GSO(human, 0), GSO(kick_mode, KM_DOUBLE), GSO(wet, 50),
+    GSO(voicing, VM_PAD), GSO(lead, LD_HOOK), GSO(arp[0], AP_PEDAL),   /* (GEN2: synth pop's hook over Yazoo's
+                                                         * counter-sequence, the chords as written: add9, maj7) */ GSO(snd[GP_LEAD], SR_LEAD), GSO(hx, HF_POP | HX_RAISE), GSO(prog[0], PR_PROG2),
+    GSO(prog[1], PR_DEEPVI), GSO(prog[2], PR_MINOR4),   /* (GEN3: i bVI bIII bVII suspended, i9 VImaj7 VII7, i7 iv7 VII III:
+                                                         * Depeche Mode's minor loops, coloured; were the plain aeolian's,
+                                                         * the epic cadence's, the Andalusian's triads) */ GSO(human, 0), GSO(kick_mode, KM_DOUBLE), GSO(wet, 50),
 };
 
 /* ------------------------------------------------------------------------------------------- (0.8.6) EXPLORE --- */

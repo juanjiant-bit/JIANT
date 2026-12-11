@@ -1,10 +1,12 @@
-# JIANT BIO — User Manual
+# JIANT FM — User Manual
 
-**JIANT BIO V10.7.23 for the M-VAVE FM-1**
+*BIO Synthetic System*
+
+**JIANT FM V10.7.23 for the M-VAVE FM-1**
 
 > *Versión en español: [MANUAL.es.md](MANUAL.es.md).*
 
-This manual is for musicians who have just installed JIANT BIO and want to know how to play it, build songs with it
+This manual is for musicians who have just installed JIANT FM and want to know how to play it, build songs with it
 and, above all, **save their work without losing anything**. It follows the firmware as it is in that version: every
 button, knob and message is named exactly as the device shows it.
 
@@ -68,7 +70,6 @@ Everything since V10.6c, the last public version, in one list; each item links t
   [The keys in V10.6r: EXTENDED](#the-keys-extended-v106r).
 - **GENE** (HOME's generator, GEN until V10.6m) plays the owner's curated genres, CUMBIA, EBM, BAILE FUNK, PHONK, HIP
   HOP (trap, drill, pluggnb, boom bap or lofi), JAZZ at every tempo and TECHNO ROCK (rock or synth 80s) among them.
-  SCL > SCENE's DRUM role can take a kit generated for the genre (**SCENE DRUM GEN**).
 - The **thermal palette** everywhere: every note its own heat, the piano roll coloured by pitch class (V10.6w).
 - **Seven palettes, all JIANT's own** (MENU > DISPLAY > COLOR): **JIANT** (as it was, the default), **SELVA** (greens),
   **CONTRAST** (accessible: pure black and white, lighter greys, no panel tint), **BRASA** (warm), **ABISAL** (cold),
@@ -184,7 +185,7 @@ The names below are the ones the firmware uses (the HARDWARE CALIBRATION screen 
 | **ENV** | The ENV section: from elsewhere the page last shown (at power-on ENV); inside, the next group: **TRACKS → ENV → STAGE**, round. | (no layer) |
 | **LFO** | The LFO section: from elsewhere the page last shown (at power-on LFO); inside **MOD → LFO → MSEQ**, round. | **MACRO** layer: KNOB 1–4 are M1–M4. |
 | **FX** | The FX section: from elsewhere the page last shown; inside, the next module: **TRACK → BUSES → DELAY → REVERB → CHORUS → SLICER → PUNCH IN → MASTER** (MASTER · TAPE · EQ), round. | **Punch-in FX** layer. |
-| **SCL** | The SCL section (0.9.2: its own, ARP apart): **KEY → CHORD → SCENE** (V10.24). | **SCL** layer: keys set the root. |
+| **SCL** | The SCL section (0.9.2: its own, ARP apart): **KEY → CHORD → HARMONY** (V10.8.99: SCENE removed, to return redesigned). | **SCL** layer: keys set the root. |
 | **EDIT** | The EDIT section: from elsewhere the page last shown (one memory for the synths, one each for FM6 and DRUM); inside the next group: **SOUND → TONE → FOCUS** (FM6: SOUND → TONE → OPERATOR; DRUM: KIT → SOUND → LEVELS → TONE). Always EDIT (0.9.2: clearing a step is SEQ + G5, renaming SAVE + C5). A step held + EDIT still clears that step's locks. | **EDIT** layer: INIT, RECALL, DRUM-X sound mutes, SELECT the sound dice. Held + KNOB 1–4: **MOMENTARY** (the page under, put back when let go). |
 | **GLO** | The GLO section: from elsewhere the page last shown; inside **PADS → MIX → SETUP → ENV**, round (at power-on MIXER; PADS, the keys as pads, first, where LIVE was until V10.8.3; G.COMP gone in V10.8.21; SETUP holds GLOBAL, SYSTEM and KEY SPLIT; ENV, V10.8.89, the GLOBAL ENVELOPE). | **GLO** layer: mutes, solos, levels, tap tempo, UNDO. |
 | **SAVE** | The SAVE section: from elsewhere the page last shown, and USER or PART SLOTS come with their **SAVE already picked** (SAVE, OCT+, OCT+ as before); inside **TOOLS → SONG → PROJECT → SOUND**, round (V10.2: the song first; at power-on TIMELINE; V10.7.22: TOOLS, with CLEAR PROJECT, the first page, one SELECT left of TIMELINE). | **SAVE** layer: play/store parts live; C5 NAME. |
@@ -408,7 +409,7 @@ it was in 0.9.1, with its knobs and its picture (the ones 0.8.5's lenses drew).
 | **GLO** | **PADS**: PADS — **MIX**: MIXER · SENDS — **SETUP**: GLOBAL · SYSTEM · KEY SPLIT · KEY SPLIT 2 — **ENV**: GLOBAL ENVELOPE | 8 |
 | **ENV** | **ENV**: ENV · ENV DEST · ENV 2 — **STAGE**: STAGE — **TRACKS**: TRACKS (codex/coherence: last; TRACKS DEST gone, ENV DEST's twin) | 5 |
 | **LFO** | **MOD**: MOD — **LFO**: LFO · LFO DEST — **MSEQ**: MSEQ · MSEQ 2 | 5 |
-| **SCL** | **KEY**: SCL — **CHORD**: CHORD — **SCENE**: SCENE (V10.24) | 3 |
+| **SCL** | **KEY**: SCL — **CHORD**: CHORD — **HARMONY**: HARMONY (V10.8.99: SCENE removed) | 3 |
 | **ARP** | **ARP**: ARP · ARP 2 | 2 |
 | **SAVE** | **TOOLS**: TOOLS (CLEAR PROJECT first) — **SONG**: TIMELINE · ARRANGE · PARTS · CLIPS — **PROJECT**: PART SLOTS · PROJECTS — **SOUND**: USER · PRESETS | 9 |
 
@@ -540,7 +541,6 @@ since 0.6.51: every project opens as it was.
 | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 |
 | --- | --- | --- | --- | --- |
 | SCL | ROOT | SCALE | QUANT | ALL TR (0.7.6; was TRANS, and SCL 2 held ALL TR alone) |
-| SCENE (V10.24) | SCENE (OFF / ON) | TRACK (T1–T6) | ROLE (KEEP CHORD ARP BASS LEAD DRUM) | CHORD (that track's chord) |
 
 **EDIT** (per track; which pages appear depends on the engine)
 
@@ -840,6 +840,7 @@ in tune with the rest of the music.
 | **WHSTL** | PRESS, CHAOS, SIZE | SWEEP, RATE, GROUP, TEMP | birds' whistles (and a bat, transposed) |
 | **WING** | BUZZ, DRIFT, SIZE | DOPPLR, RATE, GROUP, TEMP | mosquito, bee, fly |
 | **GLOTT** | MOUTH, ROUGH, SIZE | SWEEP, RATE, GROUP, AIR | mammals: wolf, dog, roar, purr |
+| **DOG** (V10.9.00) | MOUTH, GROWL, SIZE | HOWL, RATE, GROUP, RASP | a dog: barks, growls, howls, whines |
 
 **The call's rhythm** (every mode but CMOS): **RATE** is the syllable rate (0.05–40 a second); **GROUP** how they
 group: **HOLD** (one syllable as long as the note: a coo, a howl, a drone), **TRILL** (no gaps) or *n*+*m* (*n*
@@ -876,6 +877,10 @@ octaves; above 16 syllables a second it narrows, as a bird's trill can only be t
 - **GLOTT**: a glottal pulse into two formants. **MOUTH** closed (oo) to open (aa), and darker to brighter; **ROUGH**
   in two halves of what mammals do: period doubling (a subharmonic, F0/2) up to 50 %, then a logistic map jittering each
   cycle (deterministic chaos: a roar); **AIR**: breath noise. A purr: play low (C1–C2), ROUGH halves the pitch.
+- **DOG** (V10.9.00): GLOTT's voice as a bark: the pitch drops fast from 7 semitones above the key, the formants with
+  it; **SIZE** is also the register (a small yap .. a big woof), **GROWL** GLOTT's ROUGH, **RASP** its AIR, RATE / GROUP
+  the barks (woof .. woof woof). **HOWL** above 0: a held note glides up into a howl; below 0: a whine. Its factory
+  presets (V10.9.01): **DOG** (barks in groups) and **HOWL** (a howl whose vibrato grows).
 
 **Presets** (24): CMOS BIRD, CMOS TRILL, CMOS MONKEY, CMOS BUG · CRICKET, TREE CRICKT, KATYDID, CICADA, TREEFROG, TOAD,
 BULLFROG · CANARY, CARDINAL, DOVE, OWL, PEEPER, BAT · MOSQUITO, BEE, FLY · WOLF, DOG BARK, ROAR, PURR. They are set to
@@ -1693,6 +1698,13 @@ ARP: MODE, RATE, OCT (1–4), GATE. ARP 2: SWING, PROB, HOLD, ORDER (NOTE / PLAY
 REPEAT, DNUP, UP+8, CONV, DIVG, PINKY, THUMB, WALK, CHORD, **TRNS** (the keys and incoming MIDI transpose the track's
 sequence by their distance from C4, without playing notes). **Key latch**: with MODE OFF, **HOLD ON** keeps the notes
 sounding after you let go; the next chord replaces them.
+
+**V10.8.98 – V10.8.99 modes** (after TRNS, over the held notes and their OCT octaves, on the euclidean rhythm): **HARM**
+each pass a note higher; **INV** the inversions up then down; **STACK2** each note with the one two up; **SPIRAL** from
+the middle note outward, up and down in turn; **SKIP** through the list by a stride (every note once a cycle); **MIRROR**
+up to the first note an octave over the top, then down; **BOUNCE** up and down, turning at the ends and on every accent;
+**STAIR** up, each cycle starting a note later; **CHAOS** a chaotic but repeatable walk (a logistic map); **TRIAD** each
+note's broken triad from the notes held; **SHUFFL** every note once a cycle, in a new order each cycle.
 
 ### Clearing
 
@@ -2745,9 +2757,25 @@ power-on), so **SAVE, OCT+, OCT+** saves the selected track's sound with the off
 - **KNOB 1**: the slot (U01–U32). **KNOB 2** LOAD, **KNOB 3** ERASE (asks first), **KNOB 4** SAVE (asks before
   overwriting, then NAME). Turn the knob right to pick, **OCT+** to do it. Saving and erasing need the transport stopped.
 - A user preset stores the **engine, its sound parameters and a 16-step pattern**; an FM6 sound keeps its patch.
-- It does **not** store the **DRUM-X kit** (that lives in the project sections).
 - Loading one loads the sound only.
 - Your user presets also appear when browsing with PRESETS, after the factory sounds.
+
+#### User drum kits (V10.9.00)
+
+A user preset saved from a **DRUM track** is a **user kit**: besides the DRUM sound (KIT / KIT 2 knobs) it stores the
+whole **DRUM-X kit**: the 8 sounds (both sides A and B, MODE, PMOD type, DRIVE), each sound's LAYER, FEEDBK and SEND,
+the kit's TONE, HANDS, GLUE and GAIN, X-MOD and the MATH formulas.
+
+- **Save**: select the DRUM track, **SAVE** (SAVE > USER), pick a slot with KNOB 1, **OCT+** on SAVE (KNOB 4). The
+  offered name is **KIT nn** (the slot number); type your own on the NAME screen. Same gesture as an FM6 sound.
+- **Load**: on a DRUM track, **EDIT KNOB 2** walks the factory kits and then your kits; **PRESETS** lists them at the
+  end, marked **USER**; or SAVE > USER, KNOB 2 LOAD. The kit comes back exactly as saved.
+- **Overwrite** asks first; **ERASE** (KNOB 3) asks first; RENAME keeps the kit. The 32 slots (U01–U32) are shared
+  with the other user presets and survive power-off (in the user preset flash, also in the editor's backup).
+- The kit is the section's, shared by every DRUM track: if another track is also playing DRUM-X, loading a user kit
+  loads the sound and leaves that track's kit as it is (as with a factory kit).
+- Projects and their sections keep their own kit exactly as before; a DRUM user preset saved before V10.9.00 has no
+  kit and loads as it did (the sound only).
 
 ### Saving FAQ
 
@@ -2769,7 +2797,8 @@ switching off.
 
 **Is my arrangement saved?** Yes, automatically, a couple of seconds after each change while stopped.
 
-**Where's my drum kit in a user preset?** User presets don't store the DRUM-X kit; save the project section instead.
+**Where's my drum kit in a user preset?** Since V10.9.00 a user preset saved from a DRUM track keeps the whole DRUM-X
+kit (a **user kit**, see above). One saved before only has the sound: load it, then save it again.
 
 **Can I back everything up?** Yes: the web editor's complete backup includes all 6 projects (a backup made before
 V10.6p holds 8: restoring it brings 1–6 back and says which stayed in the file) with their sections,
@@ -2919,37 +2948,18 @@ faded): a photo of that screen helps when you report a problem.
   name, open Audio MIDI Setup > MIDI Studio with the FM-1 unplugged, delete its old entry, and plug it in again. The
   web editor and the installer also accept a device still named "JIANT", "JIANT FM" or "Felucca".
 
-### SCENE: one key plays the whole band (V10.24)
+### SCENE (V10.24 – V10.8.98): removed in V10.8.99
 
-SCL › **SCENE** (SCL, then SCL again until SCENE, or SELECT). Each track gets a **role**; with **SCENE ON** every key
-you play reaches all the tracks with a role at once, each in its own way, all from that one note and the key (SCL):
-
-| Role | What the key plays on that track |
-| --- | --- |
-| **KEEP** | nothing: the track plays its own sequence (a kit is always KEEP) |
-| **CHORD** | the key's chord of the scale (the track's CHORD type; OFF: a triad); the track's voice becomes POLY |
-| **ARP** | that chord into the track's arp (the arp turns on, UP, if it was off) |
-| **BASS** | the key an octave down |
-| **LEAD** | the key an octave up |
-| **DRUM** | (a kit) the key writes a beat of its own (V10.6j; KNOB 4 STYLE: FOUR, BREAK, HALF, SPARSE, or **GEN**, V10.6r: the kit and beat GENE writes for the last genre, each key BASE, DENSE, BREAK or FILL) |
-
-- **KNOB 1** SCENE OFF / ON, **KNOB 2** the TRACK, **KNOB 3** its ROLE, **KNOB 4** that track's CHORD type; on BASS and
-  LEAD their **PATTERN** over the key's chord (V10.6j; BASS: ROOT PUMP OCTAVE R-5 WALK ROLL BOUNCE ACID; LEAD: HOOK ARC RISE
-  STEPS SPARSE BOUNCE CONVRG RANDOM; V10.6m: **GEN**, a line in the last GENE genre's style), on DRUM its STYLE.
-- At power-on SCENE is OFF and every track KEEP (V10.26). **OCT+** on this page **dices** the roles: each role goes to one
-  track at most, so two tracks never play the same thing and never two play chords (it keeps the polyphony); the kit
-  stays KEEP. **OCT−** sets every track KEEP. Turned ON with no role set, SCENE dices one. Giving a track a role another
-  track has (KNOB 3) sends that other track to KEEP. T5 and T6 need **6 TRACKS** (MENU).
-- **REC** armed and playing: every track with a role records what it played into its own steps (chords into one step,
-  the arp its notes), so one take writes the whole scene; the KEEP tracks are untouched.
-- The page shows the six tracks, their roles and the notes the last key made on each.
-- SCENE and the roles are the session's: they start OFF at power-on.
+**SCENE removed in V10.8.99, to return redesigned.** SCL › SCENE (one key playing every track given a role: KEEP CHORD
+ARP BASS LEAD DRUM, a track leading the others, PRESS) is gone, its page with it: SCL is KEY → CHORD → HARMONY. A project
+saved with SCENE on loads and plays without it (its block skipped). The song rows' scenes (ARRANGE KNOB 4, SCENE STORED)
+are another thing and stay.
 
 ### Bluetooth MIDI and PROX (V10.13–V10.20)
 
 - **Connect**: MENU › SYSTEM › **BLUETOOTH** ON (with the music stopped the first time). The row shows **ADV** (waiting) and
   **CONN** once an app is connected. Connect from a Bluetooth MIDI app on the phone or computer (it appears as
-  **JIANT BIO**); keep the app in the foreground, phones cut Bluetooth for apps in the background.
+  **JIANT FM-1**); keep the app in the foreground, phones cut Bluetooth for apps in the background.
 - **MIDI in**: what the app sends plays the FM-1 exactly as USB-MIDI does (notes, CC, program change, bend, clock with
   CLOCK USB +BT, MIDI LEARN and MAP). **MIDI out**: what MENU › CONTROL › MIDI OUT lets out (KEYS / CLOCK / ALL) goes to the app too.
   No SysEx (the editor and updates stay on USB).
@@ -2971,11 +2981,25 @@ keyboard or controller (no computer in between), alone or behind a hub. What it 
 does: notes, CC, program change, bend, the clock and start / stop (CLOCK USB +BT), MIDI LEARN and MAP.
 - **Power**: the FM-1 does not power the port. Use a keyboard with its own power supply, or put a **powered USB hub**
   between them.
-- Messages: USB HOST: PLUG A MIDI KEYBOARD, USB MIDI KEYBOARD READY, NOT A USB MIDI KEYBOARD (a device without MIDI
-  input for the FM-1), LOW SPEED: NOT SUPPORTED, USB KEYBOARD LOST (it reconnects by itself).
+- **Audio interfaces** (V10.53, experimental): a class compliant USB audio 1.0 interface, full speed, 16-bit mono or
+  stereo at 44.1 or 48 kHz: its input plays into a track with the **INPUT** engine. 24-bit only and USB audio 2.0 (high
+  speed) interfaces are not supported.
+- **Composite devices** (V10.9): a device with both a MIDI output and an audio input (another FM-1, many small
+  interfaces with MIDI) has both opened at once: its MIDI as a keyboard's (notes, clock, start / stop), its audio into
+  the INPUT track as an audio interface's. Only when both are in the same configuration; otherwise the MIDI wins, as
+  before.
+- **Two FM-1 linked**: the device FM-1 (normal USB, IN+OUT or not) with MENU › CONTROL › MIDI OUT = **CLOCK** or
+  **ALL**; on the host FM-1 HOST on, GLO › SETUP › GLOBAL **CLOCK = USB +BT**, and a track with the **INPUT** engine
+  (SOURCE STEREO). One
+  cable (and a powered hub, or the device on its own power): the host follows the device's tempo and start / stop and
+  plays its audio. The host **follows only**: it sends nothing back (no clock, no notes, no audio), so the device FM-1 is
+  the master.
+- Messages: USB HOST: PLUG A MIDI KEYBOARD, USB MIDI KEYBOARD READY, USB AUDIO IN READY: USE INPUT, USB MIDI + AUDIO IN:
+  USE INPUT (a composite device), NOT USB MIDI OR AUDIO 16BIT 44.1-48K (nothing the FM-1 can take), LOW SPEED: NOT
+  SUPPORTED, USB DEVICE LOST (it reconnects by itself).
 - While HOST is on there is no USB to a computer: no editor, no stems, no MIDI to the computer. Any other USB value turns
   it off. HOST is never saved: the FM-1 always powers on as a USB device, so the installer and the editor always work.
-- Input only: nothing is sent to the keyboard. Its code lives in the Bluetooth area of the flash (a broken install
+- Input only: nothing is sent to the device. Its code lives in the Bluetooth area of the flash (a broken install
   says USB HOST: INSTALL AGAIN). From Melodee (Kerem Kilic; the USB host enumeration by recursivefieldinstruments).
 
 ### MIDI LEARN (0.9.12)

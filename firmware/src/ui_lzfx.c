@@ -22,8 +22,8 @@
 #define FXG_TC TRK_COL[song.sel % 6u]                 /* (BYTE, the HUD: the track's colour) */
 static void hud_tag(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg)   /* a tag: s on bg */
 {
-    cv_rect(x, y, text_w(&AF_X, s) + 4, 11, bg);
-    cv_text_on(x + 2, y + 1 - AF_X_CAP_Y, &AF_X, s, fg, bg);
+    cv_rrect(x, y, text_w(&AF_X, s) + 8, 11, 5, bg, cv_bg);   /* (V10.8.94: a pill, round ends) */
+    cv_text_on(x + 4, y + 1 - AF_X_CAP_Y, &AF_X, s, fg, bg);
 }
 static int32_t fxg_en(void) { return song.playing || bg_energy() > 2 ? 32 + bg_energy() : 0; }   /* 0: still */
 static void fxg_label(int32_t x, int32_t y, const char *s, uint16_t c, int right)
@@ -46,13 +46,13 @@ static void fxg_delay(int32_t x, int32_t y, int32_t w, int32_t h)
     run = fxg_en() && n ? (int32_t)(anim_fr / 3u % (uint32_t)n) : -1;
     sp = clamp(w / (n + 1), 6, 8 + song.g[G_DTIME] * 2);
     for (a = 1000, fb = 0; fb < n && fb * sp < w; fb++, a = a * clamp(song.g[G_DFDBK], 0, 127) / 127)
-        gx_col(x + fb * sp, y + h, sp - 2 > 12 ? 12 : sp - 2, h - top, a, fb == run ? HUD_YE : fb ? 0 : FXG_TC);
+        gx_col(x + fb * sp, y + h, sp - 2 > 12 ? 12 : sp - 2, h - top, a, fb == run ? T_TEXT : fb ? 0 : FXG_TC);
     if (top) {
         param_format(&GP[G_DTIME], song.g[G_DTIME], b, &u);
         str_cat(b, " \xB7 ", 4);
         fmt_cat(b, n);
         str_cat(b, n == 1 ? " ECHO" : " ECHOES", 8);
-        hud_tag(x, y, b, T_TEXT, HUD_BL);
+        fxg_label(x, y, b, T_MID, 0);
     }
 }
 /* REVERB: its tail as columns of cells, SIZE long (SPRING rippled, CLOUD wavy), a line sweeping it while it sounds */
@@ -64,7 +64,7 @@ static void fxg_reverb(int32_t x, int32_t y, int32_t w, int32_t h)
     for (i = 0; i < w / 5; i++, e = e * k / 1000) {
         int32_t n = ty == 4 ? 750 + (bg_sin((uint32_t)i * 2048u) >> 7) : ty == 1 ? 850 + (bg_sin((uint32_t)i * 5000u) >> 8) : 1000;
         gx_col(x + i * 5, y + h, 4, h - 12, (i < 2 ? e / 2 : e) * n / 1000 * (en ? 168 + clamp(en, 0, 288) * 88 / 288 : 256) / 256,
-               i == sweep ? HUD_YE : 0);
+               i == sweep ? T_TEXT : 0);
     }
     fxg_label(x, y, PN_AT(N_RTYPE, ty), T_MID, 0);
     if (w > 120) {
@@ -93,11 +93,13 @@ static void fxg_slicer(int32_t x, int32_t y, int32_t w, int32_t h)
     int32_t cw = w / 16, x0 = x + (w - 16 * cw) / 2, lw;
     char b[32];
     const char *u;
+    GFX_HOOK_DECOR(1);                                  /* (the pills: a picture, not cells) */
     for (i = 0; i < 16u; i++) {
         int on = ((pat >> i) & 1u) && mode;
         int32_t cx = x0 + (int32_t)i * cw;
-        cv_rect(cx + 1, y + 12, cw - 2, h - 18, i == play ? (on ? HUD_YE : T_MID) : on ? FXG_H(102 + song.g[G_SLDEP] * 128 / 127) : T_SURF);
+        cv_rrect(cx + 1, y + 12, cw - 2, h - 18, cw > 17 ? 8 : (cw - 2) / 2, i == play ? (on ? HUD_YE : T_MID) : on ? FXG_H(102 + song.g[G_SLDEP] * 128 / 127) : T_SURF, cv_bg);   /* (V10.8.95: pills) */
     }
+    GFX_HOOK_DECOR(0);
     str_cpy(b, mode == SL_OFF ? "OFF" : mode == SL_STUT ? "STUT" : "GATE", sizeof b);
     str_cat(b, " ", 2);
     if (w > 120) str_cat(b, "\xB7 PAT ", 8);
@@ -133,7 +135,7 @@ static void fxg_curve(uint32_t type, int32_t x, int32_t y, int32_t s, int32_t d,
     for (i = 0; i < s; i++) {
         int32_t yy = clamp(cy - tk_dist_y(type, (i - hx) * (bip ? 131072 : 32768) / (bip ? s / 2 : s), g, d) * sc / 32767, y + 1, y + s - 2);
         if (i) cv_line_t(x + i - 1, py, x + i, yy, FXG_TC, 2);
-        if (i == lx) { cv_rect(x + i, y, 1, s, HUD_YE); cv_rect(x + i - 2, yy - 2, 5, 5, HUD_YE); }
+        if (i == lx) { cv_rect(x + i, y, 1, s, HUD_YE); cv_rrect(x + i - 3, yy - 3, 7, 7, 3, HUD_YE, cv_bg); }
         py = yy;
     }
 }
@@ -142,8 +144,7 @@ static void fxg_master(int32_t x, int32_t y, int32_t w, int32_t h)
     int32_t en = bg_energy(), lvl = song.playing || en > 2 ? 128 + en / 2 : 26, i, py = 0, duck = song.g[G_DUCK];
     int32_t rel = song.g[G_DREL], cy = y + 30, ch = h - 32;
     char b[24];
-    for (i = 0; i < w / 5; i++)                         /* (the meter a matrix) */
-        cv_rect(x + i * 5, y + 2, 4, 9, i * 5 < w * lvl / 256 ? FXG_H(40 + i * 5 * 216 / (w ? w : 1)) : T_SURF);
+    gx_pill(x, y + 3, w, lvl * 1000 / 256, 0);         /* (V10.8.95: the meter a pill) */
     str_cpy(b, "CLIP ", sizeof b);
     fmt_int(b + 5, song.g[G_CLIP]);
     if (w > 120) {
@@ -156,9 +157,8 @@ static void fxg_master(int32_t x, int32_t y, int32_t w, int32_t h)
                                                          * PUNCH's bar (its push on the peaks now), then the duck */
         int32_t s = ch;
         fxg_curve(DT_SOFT, x, cy, s, song.g[G_CLIP] * 127 / 100, lvl * 256 / 320, 0);
-        cv_rect(x + s + 6, cy, 6, s, T_RAISE);
         i = song.g[G_PUNCH] * s / 100 * (lvl - 26) / 230;
-        if (i > 0) cv_rect(x + s + 6, cy + s - i, 6, i, FXG_H(230));
+        gx_tube(x + s + 6, cy + s, 6, s, i * 1000 / s, FXG_H(230));   /* (V10.8.95: a tube) */
         x += s + 18;
         w -= s + 18;
     }
@@ -187,7 +187,7 @@ static __attribute__((noinline)) void fxg_slpitch(int32_t x, int32_t y, int32_t 
         int32_t v = eq ? eq_v[i] * 2 : song.g[G_SLP0 + i], bh = (v < 0 ? -v : v) * ((h - 10) / 2 - 4) / 24 + 2;   /* (EQ's
                                                          * +-12 dB as SL PITCH's +-24) */
         uint16_t c = i == sel ? T_THEME : i < len ? FXG_H(128 + v * 5) : T_RAISE;
-        cv_rect(x + i * cw + 1, v >= 0 ? mid - bh : mid + 1, cw - 2, bh, c);
+        cv_rrect(x + i * cw + 1, v >= 0 ? mid - bh : mid + 1, cw - 2, bh, 8, c, cv_bg);   /* (V10.8.94: round) */
     }
     fxg_label(x, y, eq ? "EQ  60 \xB7 250 \xB7 2K \xB7 8K" : song.g[G_SLPQ] ? "SL PITCH \xB7 SCL" : "SL PITCH \xB7 CHR", T_MID, 0);
 }
@@ -197,17 +197,15 @@ static void fxg_sends(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t
                                                          * cards' order) */
     static const char *const N[4] = {"CHOR", "DLY", "REV", "DIST"};   /* (V10.7.58, the owner: DIST back on SENDS) */
     static const uint8_t ID[4] = {P_CHOR, P_DLY, P_REV, P_DIST};
-    int32_t i, cw = w / 4 - 8, nr = (h - 12) / 6;
+    int32_t i, cw = 12;
     char b[8];
-    for (i = 0; i < 4; i++) {
-        int32_t v = t->p[ID[i]], bx = x + i * (w / 4), ly = y + h - 1 - v * nr * 6 / 127;
-        cv_rect(bx, y, text_w(&AF_X, N[i]) + 4, 11, HUD_BL);
-        cv_text_on(bx + 2, y + 1 - AF_X_CAP_Y, &AF_X, N[i], T_TEXT, HUD_BL);
-        gx_col(bx, y + h, cw, h - 12, v * 1000 / 127, 0);
-        cv_rect(bx - 2, ly, cw + 4, 1, HUD_YE);
+    for (i = 0; i < 4; i++) {                           /* (V10.8.94, JIANT BIO: its name small, a tube, the percent on it) */
+        int32_t v = t->p[ID[i]], bx = x + i * (w / 4), tx = bx + (w / 4 - 8 - cw) / 2;
+        cv_text_in(bx, y + 1 - AF_X_CAP_Y, w / 4 - 8, &AF_X, N[i], T_MID, cv_bg);
+        gx_tube(tx, y + h, cw, h - 26, v * 1000 / 127, 0);
         fmt_int(b, v * 100 / 127);
         str_cat(b, "%", 2);
-        cv_text_on(bx + cw / 2 - 8, (ly - 12 > y + 12 ? ly - 12 : y + 12) - AF_X_CAP_Y, &AF_X, b, HUD_YE, cv_bg);   /* (above its line) */
+        cv_text_in(bx, y + 13 - AF_X_CAP_Y, w / 4 - 8, &AF_X, b, T_TEXT, cv_bg);
     }
 }
 static void fxg_dist(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h)
@@ -288,7 +286,7 @@ static void fxg_gate(void)
     page_big("GATE", fx_gt[0] | fx_gt[1] ? 0 : "OFF");
     for (c = 0; c < 2; c++) {
         fxg_label(8 + c * 116, 44, c ? "DLY" : "REV", T_MID, 0);
-        gx_col(8 + c * 116, 136, 108, 78, fx_gt[c] * 1000 / 127, 0);
+        gx_col(8 + c * 116, 136, 36, 78, fx_gt[c] * 1000 / 127, 0);
     }
 }
 /* module m's picture */

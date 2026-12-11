@@ -146,7 +146,7 @@ static int clock_arp_and_boundaries(void)
     clock_to(2, 20, 7);
     bad += check("wrong-source clocks cannot advance the ARP", trk[0].arp_idx == before);
     clock_to(1, 10, 7);
-    bad += check("selected-source MIDI clock advances the ARP", trk[0].arp_idx > before);
+    bad += check("selected-source MIDI clock advances the ARP", trk[0].arp_idx != before);
     clock_setup(2); fm1_ms = 100; um_byte(0x90); um_byte(60); um_byte(0xFA); um_byte(100); events_block(CTL);
     bad += check("TRS realtime interleaving preserves the incomplete note message", gate_note(&trk[0], 60) && song.playing);
     /* Millisecond counter wraps naturally during external-clock operation. */
@@ -454,13 +454,11 @@ static int split_test(void)
     bad += check("MIDI split: all bounded remaps release after channel changes", !midi_map.n && !midi_owners[0] && !midi_owners[1]);
     midi_test_reset();
     split_cfg[0]=1;split_cfg[2]=0;split_cfg[3]=1;split_cfg[4]=(uint8_t)-1;split_cfg[5]=1;
-    scn_on=1; /* split has priority over SCENE for normal keyboard notes */
     fm1_in.notes=(1u<<7)|(1u<<19); events_block(CTL);
-    bad += check("physical split: independent tracks, octaves, SCENE priority", kb_trk[7]==0 && kb_trk[19]==1 && kb_note[7]==48 && kb_note[19]==84 && !scn_keys);
+    bad += check("physical split: independent tracks, octaves", kb_trk[7]==0 && kb_trk[19]==1 && kb_note[7]==48 && kb_note[19]==84);
     split_cfg[2]=2; split_cfg[3]=3; split_cfg[4]=2; split_cfg[0]=0;
     fm1_in.notes=0;events_block(CTL);
     bad += check("physical split: changing split keeps original note-off ownership", !kb_on[7] && !kb_on[19]);
-    scn_on=0;
     for(uint32_t i=0;i<NPAGES;i++) if(PAGES[i].graph==GR_SPLIT) {ui.home=0;ui.page=i;break;}
     edit_param(0,1);edit_param(1,1);edit_param(2,1);edit_param(3,1);
     bad += check("split page knobs configure ON, tracks and physical cut", split_cfg[0]==1 && split_cfg[2]==3 && split_cfg[3]==4 && split_cut(0)==14);

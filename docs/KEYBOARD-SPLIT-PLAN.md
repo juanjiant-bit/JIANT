@@ -16,7 +16,7 @@ KEY SPLIT 2:
 - MIDI CUT: first MIDI note of the high zone, 1–127 (default 60 / C4).
 
 The physical split uses the normal engine key/scale mapping. Drum keyboard mappings retain their kit lanes and use the zone octave for kit variations. MIDI drums retain incoming GM notes (octave transpose is melodic only).
-Normal split notes take priority over SCENE multi-track fan-out. Names, shortcuts, drum-grid step editing and the LIVE performance board retain their current meanings.
+Normal split notes took priority over SCENE multi-track fan-out (SCENE removed in V10.8.99, to return redesigned). Names, shortcuts, drum-grid step editing and the LIVE performance board retain their current meanings.
 
 Each held physical/MIDI note retains the track and sounding note until release, even when split, track, octave, cut or selected track changes. Sustain, bend, wheel and channel aftertouch reach the split destinations. Notes share the existing synthesis voice/CPU budget.
 

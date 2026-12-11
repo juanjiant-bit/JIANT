@@ -184,12 +184,6 @@ run "user presets (UP_PUT parser, bank round trip, versions, PHYS DRUM kept, SAM
 
 $CC -o "$OUT/input_test" tests/input_test.c
 run "keys and buttons: fast press, long release, bouncy contacts (one note each), glitches, encoders" "$OUT/input_test"
-if [ -f tests/vel_diag_test.c ]; then                # (V10.8.48's tree has no tests/vel_diag_test.c: skipped, not fatal)
-    $CC -Ibuild/gen -Ifirmware/src -o "$OUT/vel_diag_test" tests/vel_diag_test.c
-    run "velocity diagnostic (V10.6z5): the scan's ADC slots, MASTER kept, drive, presses and captures on synthetic traces" "$OUT/vel_diag_test"
-else
-    echo "== skip velocity diagnostic (no tests/vel_diag_test.c in this tree)"
-fi
 $CC -Ifirmware/src -o "$OUT/boot_lz4_test" tests/boot_lz4_test.c
 run "the boot's packed RAM code (V10.6z5): LZ4 blocks back byte for byte, the build's own too" "$OUT/boot_lz4_test"
 
@@ -201,6 +195,8 @@ $CC -o "$OUT/ble_aes_test" tests/ble_aes_test.c
 run "BLE pairing's crypto (V10.32: AES-128, c1 / s1, the LL's AES-CCM: firmware/bt/ble/ble_aes.c)" "$OUT/ble_aes_test"
 $CC -o "$OUT/usb_host_desc_test" tests/usb_host_desc_test.c
 run "USB > HOST (V10.41): a keyboard's MIDI IN found, a stick / an output-only synth refused, the event filter; (V10.53) an audio interface's 16-bit 44.1 capture" "$OUT/usb_host_desc_test"
+$CC -o "$OUT/usb_host_duo_test" tests/usb_host_duo_test.c -lm
+run "USB > HOST (V10.9) against a simulated device: another FM-1's MIDI and audio at once, a keyboard and a UM2 as before (their SIE traces)" "$OUT/usb_host_duo_test"
 $CC -o "$OUT/bt_midi_test" tests/bt_midi_test.c
 run "BLE-MIDI to and from JIANT's MIDI rings (firmware/bt/bt_midi.h, V10.13)" "$OUT/bt_midi_test"
 
@@ -293,7 +289,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/midi_control_test" tests/midi_control_test.c -lm
     run "USB/TRS clock, bend, sustain, ownership and panic recovery" "$OUT/midi_control_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/stuck_test" tests/stuck_test.c -lm
-    run "stuck notes: keys, SCENE, LATCH, ARP, MIDI IN and MIDI OUT notes end whatever changed while held; PANIC (PLAY held)" "$OUT/stuck_test"
+    run "stuck notes: keys, LATCH, ARP, MIDI IN and MIDI OUT notes end whatever changed while held; PANIC (PLAY held)" "$OUT/stuck_test"
     $CC -O1 -w -DFELUCCA_FM4=1 -Ibuild/gen -Ifirmware/src -o "$OUT/digital_test" tests/digital_test.c -lm
     run "DIGITAL (retired, built here with FELUCCA_FM4=1): operator envelopes/levels" "$OUT/digital_test"
     $CC -O2 -w -DFELUCCA_FM4=1 -Ibuild/gen -Ifirmware/src -o "$OUT/fm4_test" tests/fm4_test.c -lm
@@ -312,6 +308,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "settings: PER1..PER4 migration, palette ids and preference preservation" "$OUT/settings_test"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test" tests/ui_test.c -lm
     run "UI: sounds keep steps, undo, recording, MIDI overflow, pending saves, panel recovery, drum grid, song chain, every palette of the family; (gen3) the COMP cards whole, every value" "$OUT/ui_test"
+    $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/arp_core_test" tests/arp_core_test.c -lm
+    run "ARP core (V10.8.98, V10.8.99): modes of before as V10.8.97 played them, euclid hits, HARM INV STACK2, SPIRAL SKIP MIRROR BOUNCE STAIR CHAOS TRIAD SHUFFL, AMT 0, packing, projects" "$OUT/arp_core_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/rec_play_test" tests/rec_play_test.c -lm
     run "REC PLAY keys STOP PLAY: the take plays back (power-on, NEW PROJECT, after a GEN song in SONG mode, TIMELINE)" "$OUT/rec_play_test"
     FV=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c)   # (the splash, ABOUT: the real version)

@@ -35,7 +35,7 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "u
               "pfx.c", "master.c", "audio.c", "mod.c", "fx.c", "drumx_voice.c", "eng_drum.c", "eng_fm6.c",
               # (V10.29) the files added since, and the other engines' main-loop side (as 0.9.7's: what the
               # interrupts reach keeps -Os): EUCLID, SCENE, LIVE, MIDI LEARN, the song player, PERFORM, PLAYHEADS
-              "ui_euclid.c", "ui_scene.c", "seq_live.c", "midi_learn.c", "song_play.c", "perform.c",
+              "ui_euclid.c", "ui_harm.c", "seq_live.c", "midi_learn.c", "song_play.c", "perform.c",
               "fugue.c", "slicer.c", "voice.c", "fm6_core.c", "eng_add.c", "eng_analog.c", "eng_animal.c",
               "eng_digital.c", "eng_formant.c", "eng_lofi.c", "eng_west.c", "eng_phase.c", "eng_string.c",
               "eng_wheel.c", "bt.c", "click.c",
@@ -53,7 +53,9 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "u
               "math_user.c",
               # (V10.8.90) the files added since: GLO > PADS (its page and its keys' main-loop side), the editor's
               # wavetables, WAVE's main-loop side (what the interrupts reach keeps -Os, isr_reach)
-              "ui_pads.c", "seq_pads.c", "editor_wt.c", "eng_wave.c"]
+              "ui_pads.c", "seq_pads.c", "editor_wt.c", "eng_wave.c",
+              # (V10.8.98) the ARP's pages (its sound side is in input_size)
+              "ui_arp.c"]
 ISR_ROOTS = ("fm1_alnk0_irq", "fm1_timer5_irq")      # hal/fm1_isr.S: the audio ISR, the key / LED scan (+ USB poll)
 DEF = re.compile(r"^(?:static|void|int|uint\w*|int\w*|const)\b[^;=(]*?\b([A-Za-z_]\w*)\s*\(", re.M)
 IR_DEF = re.compile(r"^(define [^\n]*?@\"?([\w.]+)\"?\([^\n]*\)(?: unnamed_addr| local_unnamed_addr)?)( #\d+[^\n]*\{)$",
@@ -128,7 +130,8 @@ def main(src, dst):
                   "srec_finish", "srec_add",
                   # .. and a track's step (its components, its automation): once a step, a pass
                   "motion_step", "motion_unlock", "motion_restore", "seq_step",
-                  "arp_pick", "dxp_fire", "pfx_fire", "fg_play", "midi_clock_pulse", "rev_state_clear", "mo_knobs",
+                  "arp_play", "arp_next", "arp_par", "arp_f", "arp_fset", "arp_rtrig", "arpc_step", "arpc_start",
+                  "arpc_hit", "ac_at", "ac_cyc", "ac_rcp", "ac_div", "ac_mod", "ac_eu", "ac_steps", "ac_legacy", "dxp_fire", "pfx_fire", "fg_play", "midi_clock_pulse", "rev_state_clear", "mo_knobs",
                   "mo_flush_of"}
     cold_ui = {"mod_dst_ok", "mod_dst_offer_bt", "mod_dst_name_bt", "gen_value", "gen_cards_bt", "gen_panel_bt",
                "song_remove_parts", "song_copy_section",
@@ -143,7 +146,7 @@ def main(src, dst):
     # instructions there; none is in HOT_FNS or called from RAM code (build.py's RAM code size is unchanged)
     event_size = {
                   "add_note_on", "ain_note_on", "analog_desc", "analog_from_chip", "analog_from_trio",
-                  "analog_note_on", "animal_desc", "animal_init", "animal_note_on", "arp_chord", "arp_chord_off",
+                  "analog_note_on", "animal_desc", "animal_init", "animal_note_on", "arp_chord_off",
                   "arp_forget", "arp_off", "arp_owner", "arp_silence", "bt_hw_seg", "chord_auto", "chord_pick",
                   "cin_begin", "cp_order", "crash_code", "delay_zero", "drum_lane", "drum_note_lane", "drum_note_on",
                   "drum_oct_note", "drum_oct_of", "dx_mute_set", "dxo_hit", "dxo_off", "dxo_on", "dxo_part",

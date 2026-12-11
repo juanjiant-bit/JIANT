@@ -154,12 +154,14 @@ static int32_t menu_lines(const uint8_t *packed, int32_t y, int draw)
 static int32_t menu_document(int32_t y, int draw)
 {
     if (draw) {
-        cv_text(6, y + 2, &AF_L, "JIANT BIO", T_THEME);
-        cv_text(6, y + 38, &AF_S, "Firmware for the MVAVE FM-1", T_TEXT);
-        cv_text(6, y + 58, &AF_M, FELUCCA_VERSION, T_THEME);
-        cv_text_r(232, y + 61, &AF_S, __DATE__, T_MID, T_BG);
-        cv_text(6, y + 82, &AF_S, "by Juan Jiant, Argentina", T_TEXT);   /* (0.6.96: the project's own) */
-        cv_text(6, y + 100, &AF_S, "Free, GPL-3.0-only, no warranty", T_TEXT);
+        cv_text(6, y + 2, &AF_L, "JIANT FM", T_THEME);  /* (Bootcaps: the name back, its tagline under it, the
+                                                         * lines above the QR closer) */
+        cv_text(6, y + 31, &AF_S, "BIO Synthetic System", T_MID);
+        cv_text(6, y + 48, &AF_S, "Firmware for the MVAVE FM-1", T_TEXT);
+        cv_text(6, y + 65, &AF_M, FELUCCA_VERSION, T_THEME);
+        cv_text_r(232, y + 68, &AF_S, __DATE__, T_MID, T_BG);
+        cv_text(6, y + 86, &AF_S, "by Juan Jiant, Argentina", T_TEXT);   /* (0.6.96: the project's own) */
+        cv_text(6, y + 102, &AF_S, "Free, GPL-3.0-only, no warranty", T_TEXT);
         cv_text(6, y + 118, &AF_S, "Made in Argentina", T_TEXT);
         cv_text(6, y + 138, &AF_S, "github.com", T_MID);
         cv_text(6, y + 156, &AF_S, "/juanjiant-bit", T_MID);
@@ -272,9 +274,9 @@ static __attribute__((noinline)) void menu_panel(void)
             const aafont_t *font = menu_large() ? &AF_M : &AF_S;
             int32_t ty = menu_large() ? CAP_IN(M, h) : CAP_IN(S, h);
             uint16_t bg = in ? T_TINT : T_RAISE;
-            cv_rect(8, y, 224, h, bg);
+            cv_rrect(8, y, 224, h, h / 2, bg, cv_bg);   /* (V10.8.94, JIANT BIO: a pill, the pick ringed in THEME) */
             if (row == ui.menu_sel)
-                cv_rect(8, y, 3, h, T_ACCENT);
+                cv_ring(8, y, 224, h, h / 2, T_THEME);
             GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row name centred up/down");
             cv_text_on(16, y + ty, font, str_nth(MI_NAME, row), T_TEXT, bg);
             menu_val(row, v);
@@ -298,17 +300,15 @@ static __attribute__((noinline)) void menu_panel(void)
         for (k = 0; k < nv && k < 18u; k++) {
             int32_t x = 8 + (int32_t)(k % 3u) * 75, y = 16 + (int32_t)(k / 3u) * 20;
             uint16_t bg = k == cur ? T_TINT : T_RAISE;
-            cv_rect(x, y, 72, 18, bg);
-            if (k == cur) {
-                cv_rect(x, y, 72, 1, T_ACCENT); cv_rect(x, y + 17, 72, 1, T_ACCENT);
-                cv_rect(x, y, 1, 18, T_ACCENT); cv_rect(x + 71, y, 1, 18, T_ACCENT);
-            }
+            cv_rrect(x, y, 72, 18, 9, bg, cv_bg);       /* (V10.8.94: a pill, the pick ringed) */
+            if (k == cur)
+                cv_ring(x, y, 72, 18, 9, T_THEME);
             cv_clip_text(x + 4, y + 6 - AF_X_CAP_Y, &AF_X, row == MI_HOLD ? HOLD_N[k % 4u] : menu_vname(row, k),
                          k == cur ? T_TEXT : T_MID, bg, row == MI_COLOR ? 48 : 63);   /* (COLOR: CONTRAST whole, 47 px) */
             if (row == MI_COLOR) {                     /* (the palette's THEME and ACCENT) */
                 uint32_t q;
                 for (q = 0; q < 2u; q++) {
-                    cv_rect(x + 54 + (int32_t)q * 8, y + 5, 7, 8, UI_PALETTES[k % NPALETTES].c[3u + q]);
+                    cv_rrect(x + 54 + (int32_t)q * 8, y + 5, 7, 7, 3, UI_PALETTES[k % NPALETTES].c[3u + q], bg);
                 }
             }
         }
@@ -335,7 +335,6 @@ BTAPP_FN static void bt_prox_panel(const aafont_t *fx, const aafont_t *fm, const
     int32_t p = mod_prox;
     cv_text(10, 6 - AF_X_CAP_Y, fx, BPS(0), T_THEME);
     cv_text_r(228, 6 - AF_X_CAP_Y, fx, BPS(1), T_DIM, T_SURF);
-    cv_rect(10, 18, 220, 14, T_RAISE);
     heat_bar(10, 18, p * 220 / 32767, 220, 14, T_ACCENT);   /* (V10.7.7: cold to hot, the thermal palette) */
     fmt_int(b, p * 100 / 32767);
     str_cat(b, BPS(13), 2);

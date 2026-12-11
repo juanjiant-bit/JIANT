@@ -806,7 +806,7 @@ static void nrpn_doc(void)
             md_d[e][id] = *track_desc(&trk[1], id);
     }
     trk[1] = keep;
-    mdp("# JIANT BIO: the NRPN map\n\n"
+    mdp("# JIANT FM: the NRPN map\n\n"
         "<!-- Generated from firmware/src/params.c by tests/app_contract_test.c (`app-contract --write-nrpn`); the test fails\n"
         "     when this file and the firmware differ. Do not edit by hand. -->\n\n"
         "Editor protocol 1.0 (web/EDITOR_PROTOCOL.md, \"Stability contract\"). Every parameter that automation records\n"

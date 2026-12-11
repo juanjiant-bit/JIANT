@@ -32,9 +32,9 @@ static void graph_lib(void)
         int pick = i == song_save_target;
         uint16_t bg = pick ? T_TINT : T_RAISE;
         char b[4], nm[13];
-        cv_rect(x, y, 56, 66, bg);
+        cv_rrect(x, y, 56, 66, 12, bg, cv_bg);          /* (V10.8.94, JIANT BIO: round; picked, a ring) */
         if (pick)
-            cv_frame(x, y, 56, 66, T_THEME);
+            cv_ring(x, y, 56, 66, 12, T_THEME);
         fmt_int(b, (int32_t)i + 1);
         GFX_HOOK_ALIGN(0, y + 3, 0, y + 14, AL_V | AL_PASS, "library tile number");
         cv_text_on(x + 4, y + 3, &AF_X, b, cur ? T_THEME : T_DIM, bg);
@@ -52,7 +52,7 @@ static void graph_lib(void)
             char l[2] = {(char)('A' + j), 0};
             gx_chip(sx, sy, 23, 15, c, l, used ? T_INK : T_DIM);
             if (cur && (int32_t)j + 1 == song.g[G_SLOT])
-                cv_frame(sx - 1, sy - 1, 25, 17, T_TEXT);
+                cv_ring(sx - 1, sy - 1, 25, 17, 8, T_TEXT);   /* (V10.8.94: round its pill) */
         }
     }
 }
@@ -68,7 +68,7 @@ static __attribute__((noinline)) void graph_lz_tools(void)
     char b[12];
     {   /* what the action takes, a word in its scope's colour (V10.8.53: its picture, the steps, a wave, the rows, gone) */
         static const char SCW[] = "PROJECT\0" "TRACK\0" "SOUND\0" "SONG\0" "SYSTEM";   /* (V10.8.71: packed, str_nth) */
-        cv_frame(4, 4, 76, 76, col);
+        cv_ring(4, 4, 76, 76, 38, col);                 /* (V10.8.94: a circle, was a square) */
         cv_text_in(4, 38, 76, &AF_X, str_nth(SCW, (unsigned)(sc % 5u)), col, T_SURF);
     }
     for (c = 0; c < 6u; c++) {                           /* the scope's actions */
@@ -77,14 +77,13 @@ static __attribute__((noinline)) void graph_lz_tools(void)
         uint16_t bg = sel ? T_TINT : T_SURF;
         if (TL_SC[c] != sc) continue;
         n++;
-        cv_rect(88, y, 148, 24, bg);
+        cv_rrect(88, y, 148, 24, 12, bg, cv_bg);        /* (V10.8.94: a pill) */
         GFX_HOOK_ALIGN(0, y, 0, y + 12, AL_V, "tools row text centred up/down");
         cv_text_on(94, y + CAP_IN(M, 14), &AF_M, str_nth(WHAT, (unsigned)(c)), sel ? T_TEXT : T_MID, bg);
         if (c == 3u) { str_cpy(b, "ROW ", sizeof b); fmt_int(b + 4, (int32_t)ui.song_row + 1); }
-        cv_text(94, y + 15, &AF_X, c == 3u ? b : str_nth(ON, (unsigned)(c)), sel ? T_MID : T_DIM);
+        cv_text(94, y + 14, &AF_X, c == 3u ? b : str_nth(ON, (unsigned)(c)), sel ? T_MID : T_DIM);
     }
-    cv_rect(4, (int32_t)h - 20, 232, 6, T_RAISE);        /* OCT+ held: the bar */
-    if (hold > 0) cv_rect(4, (int32_t)h - 20, hold > 232 ? 232 : hold, 6, col);
+    gx_pill(4, (int32_t)h - 20, 232, hold > 0 ? (hold > 232 ? 232 : hold) * 1000 / 232 : -1, col);   /* OCT+ held: the bar */
     if (ui.act > 1u) cv_text_in(4, (int32_t)h - 11, 232, &AF_X, "HOLD OCT+", T_MID, T_SURF);   /* (V10.8.27: hints cut) */
 }
 /* the song's length and END ("120 BARS . LOOP") into b (24) */
@@ -117,7 +116,7 @@ static void song_strip(int32_t y, int32_t h, uint32_t hl, int tl)
         int32_t x = 4 + (int32_t)(acc * 232u / t), w = 4 + (int32_t)((acc + rw->bars) * 232u / t) - x - 1;
         uint16_t c = lz_sec(sl, 1, hl < 4u ? sl != hl : hl != 4u && (hl == 6u || i != ui.song_row));
         if (w < 1) w = 1;
-        cv_rect(x, y, w, h, c);
+        cv_rrect(x, y, w, h, 3, c, cv_bg);
         if (tl) {
             if (song_idx.tsrc[song_cur][i] || song_idx.tvar[song_cur][i])
                 cv_rect(x, y + h - 4, w, 4, ux_mix(T_SURF, c, 50));
@@ -129,8 +128,8 @@ static void song_strip(int32_t y, int32_t h, uint32_t hl, int tl)
             }
         }
         if (i == ui.song_row && (tl || hl < 4u)) {
-            cv_frame(x - 1, y - 1, w + 2, h + 2, T_TEXT);
-            if (tl) cv_frame(x, y, w, h, T_TEXT);
+            cv_ring(x - 1, y - 1, w + 2, h + 2, 4, T_TEXT);   /* (V10.8.95: round) */
+            if (tl) cv_ring(x, y, w, h, 3, T_TEXT);
         }
         if (chain.running && i < chain.row) played += rw->bars;
         acc += rw->bars;
@@ -152,7 +151,7 @@ static void graph_parts(void)
         int used = graph_project_used(s), loop = used && live.cur == (int8_t)s && song.playing && !chain.running;
         uint16_t c = used ? sec_col(s) : T_RAISE, ink = used ? T_INK : T_DIM;
         const char *nm = graph_project_name(s);
-        cv_rect(x, y, 114, 48, c);
+        cv_rrect(x, y, 114, 48, 14, c, cv_bg);          /* (V10.8.94, JIANT BIO: round, picked a ring) */
         b[0] = (char)('A' + s); b[1] = 0;
         cv_text_on(x + 6, y + 4, &AF_M, b, ink, c);
         if (used && song_bars(s)) {                       /* (its bars in the song) */
@@ -162,11 +161,11 @@ static void graph_parts(void)
         }
         cv_free_text(x + 6, y + 22, &AF_X, !used ? "EMPTY" : nm[0] ? nm : (dice_secs >> s) & 1u ? "GENE" : "PART", ink, c, 102);
         for (k = 0; used && k < NTRK; k++)                /* the tracks that play in it */
-            cv_rect(x + 6 + (int32_t)k * 17, y + 37, 15, 5, (part_play.b[s] >> k) & 1u ? ink : ux_mix(c, T_INK, 30));
+            cv_rrect(x + 10 + (int32_t)k * 16, y + 37, 14, 5, 2, (part_play.b[s] >> k) & 1u ? ink : ux_mix(c, T_INK, 30), c);
         if (s == ui.part || loop) {
             uint16_t rc = loop && (anim_fr / 8u) & 1u ? T_THEME : T_TEXT;
-            cv_frame(x - 2, y - 2, 118, 52, rc);
-            if (s == ui.part) cv_frame(x - 1, y - 1, 116, 50, rc);
+            cv_ring(x - 2, y - 2, 118, 52, 16, rc);
+            if (s == ui.part) cv_ring(x - 1, y - 1, 116, 50, 15, rc);
         }
     }
     if (chain_config.count)
@@ -209,7 +208,7 @@ static void jam_lanes(int32_t y, int32_t dy, int32_t h, int32_t sel)
             x1 = 24u + (p < len ? p : len) * 212u / len;
             if (x1 > x0) cv_rect((int32_t)x0, y, (int32_t)(x1 - x0), h, sec_col(s));
             if (!nx && p > rel) nx = x1;
-            if ((int32_t)i == sel) cv_frame((int32_t)x1 - 2, y - 2, 4, h + 4, T_TEXT);
+            if ((int32_t)i == sel) cv_rrect((int32_t)x1 - 2, y - 2, 4, h + 4, 2, T_TEXT, cv_bg);   /* (V10.8.95: a rounded mark) */
             x0 = x1; s = JE_S(e);
         }
         if (xe > x0) cv_rect((int32_t)x0, y, (int32_t)(xe - x0), h, sec_col(s));
@@ -241,14 +240,17 @@ static void graph_clips(void)                           /* (V10.8.2) and TAKE: t
                 char l[2] = {(char)('A' + s), 0};
                 cv_text(x + 22, 2, &AF_X, l, used ? c : T_DIM);
             }
-            cv_rect(x, y, 50, 15, lz_sec(s, used && (part_play.b[s] >> k) & 1u, -1 + 2 * (used && (part_play.b[s] >> k) & 1u)));
+            if (used && (part_play.b[s] >> k) & 1u)       /* (V10.8.94, JIANT BIO: a pill; silent, a faint dot) */
+                cv_rrect(x, y, 50, 15, 7, lz_sec(s, 1, 1), cv_bg);
+            else
+                cv_rrect(x + 22, y + 5, 6, 5, 2, ux_mix(T_BG, T_RAISE, 80), cv_bg);
             if (clip_now[k] == s + 1u) {
                 if (clip_go[k] == CLIP_STOP) clip_dash(x, y, c);
-                else { cv_frame(x, y, 50, 15, c); cv_frame(x + 1, y + 1, 48, 13, c); }
+                else { cv_ring(x, y, 50, 15, 7, c); cv_ring(x + 1, y + 1, 48, 13, 6, c); }
             } else if (clip_go[k] == s + 1u)
                 clip_dash(x, y, c);
             if (k == song.sel && s == ui.part)
-                cv_frame(x - 2, y - 2, 54, 19, T_TEXT);
+                cv_ring(x - 2, y - 2, 54, 19, 9, T_TEXT);
         }
     }
     if (full) {
@@ -258,8 +260,8 @@ static void graph_clips(void)                           /* (V10.8.2) and TAKE: t
             for (q = 0; q < 16u; q++) {
                 for (s = 0, i = 0; i < JAM_N && live.jam[i] && JE_K(live.jam[i]) != 7u; i++)
                     if (JE_K(live.jam[i]) == kk && JE_POS(live.jam[i]) <= b + q) s = JE_S(live.jam[i]);
-                cv_rect(24 + (int32_t)q * 13, 124, 12, 12, sec_col(s));
-                if (b + q == JE_POS(live.jam[take_i])) cv_frame(23 + (int32_t)q * 13, 123, 14, 14, T_TEXT);
+                cv_rrect(24 + (int32_t)q * 13, 124, 12, 12, 6, sec_col(s), cv_bg);   /* (V10.8.95: balls, the take ringed) */
+                if (b + q == JE_POS(live.jam[take_i])) cv_ring(23 + (int32_t)q * 13, 123, 14, 14, 7, T_TEXT);
             }
         }
     } else if (jam_len())
@@ -304,18 +306,18 @@ static __attribute__((noinline)) void graph_tl(void)
         cv_text(4, y + CAP_IN(X, 12), &AF_X, b, k == song.sel ? T_THEME : T_MID);
         if (k == song.sel) cv_rect(0, y + 2, 2, 8, T_THEME);
         if (!on) {
-            cv_frame(24, y, 212, 12, T_DIM);
+            cv_ring(24, y, 212, 12, 6, T_DIM);           /* (V10.8.94: pills) */
             cv_text(28, y + CAP_IN(X, 12), &AF_X, mu ? "MUTE" : "--", T_DIM);
         } else {
-            cv_rect(24, y, 212, 12, c);
+            cv_rrect(24, y, 212, 12, 6, c, cv_bg);
             if (src != sl) {
                 str_cpy(b, "FROM  ", sizeof b); b[5] = (char)('A' + src);
                 cv_text_on(28, y + CAP_IN(X, 12), &AF_X, b, ink, c);
             }
         }
         if (v > RV_MUTE) {
-            cv_rect(195, y + 1, 1, 10, T_SURF);
-            cv_rect(196, y + 1, 39, 10, T_ACCENT);
+            cv_rrect(195, y, 41, 12, 6, T_SURF, c);
+            cv_rrect(196, y + 1, 39, 10, 5, T_ACCENT, T_SURF);
             GFX_HOOK_ALIGN(196, y + 1, 235, y + 11, AL_HV, "timeline variation chip");
             cv_text_in(196, y + 1 + CAP_IN(X, 10), 39, &AF_X, str_nth(RV_NAME, v < RV_N ? v : 0), T_INK, T_ACCENT);
         }
@@ -365,10 +367,10 @@ static void graph_score(int gen)
             uint32_t src = row_src(i, k, s);
             uint16_t tc = trk_col(k);
             if (row_var(i, k) == RV_MUTE) {
-                cv_frame(x, y, w, 12, ux_mix(T_SURF, tc, 30));
+                cv_ring(x, y, w, 12, 6, ux_mix(T_SURF, tc, 30));
                 continue;
             }
-            cv_rect(x, y, w, 12, ux_mix(T_SURF, tc, i == sel ? 60 : 24));
+            cv_rrect(x, y, w, 12, 6, ux_mix(T_SURF, tc, i == sel ? 60 : 24), cv_bg);
             if (src != s && w >= 9) {                     /* another part: its letter in a pill of its colour */
                 b[0] = (char)('A' + src); b[1] = 0;
                 gx_chip(x + w / 2 - 5, y, 11, 12, sec_col(src), b, T_INK);
@@ -410,7 +412,7 @@ static void graph_proj(void)
         uint16_t c = lz_sec(i, used, used ? !pick : -1), ink = used ? T_INK : T_DIM;
         const char *nm = graph_project_name(i);
         b[0] = (char)('A' + i); b[1] = 0;
-        cv_rect(x, 2, 56, 49, c);
+        cv_rrect(x, 2, 56, 49, 14, c, cv_bg);           /* (V10.8.94, JIANT BIO: round, picked a halo) */
         GFX_HOOK_ALIGN(0, 8, 0, 19, AL_V | AL_PASS, "project section letter");
         cv_text_on(x + 6, 4, &AF_M, b, ink, c);
         if (used && !nm[0]) {                            /* (V10.8.47, the owner) no name: its bars in the song ("0 BARS": in no row) */
@@ -422,8 +424,8 @@ static void graph_proj(void)
         if (live.cur == (int8_t)i && used)
             cv_text_r(x + 52, 38, &AF_X, "PLAYING", ink, c);
         if (pick) {                                      /* (2 px, round it) */
-            cv_frame(x - 2, 0, 60, 53, T_TEXT);
-            cv_frame(x - 1, 1, 58, 51, T_TEXT);
+            cv_ring(x - 2, 0, 60, 53, 16, T_TEXT);
+            cv_ring(x - 1, 1, 58, 51, 15, T_TEXT);
         }
     }
     GFX_HOOK_ALIGN(0, 58, 0, 69, AL_V | AL_PASS, "project arrange title");
@@ -436,7 +438,7 @@ static void graph_proj(void)
                                                          * DIM on the section's colour could not be read) */
         b[0] = (char)('A' + (r->slot & 3u));
         fmt_int(b + 1, r->bars);
-        cv_rect(x, y, 27, 20, c);
+        cv_rrect(x, y, 27, 20, 10, c, cv_bg);           /* (V10.8.94: a pill) */
         cv_text_in(x, y + CAP_IN(X, 20), 27, &AF_X, b, used ? T_INK : T_DIM, c);
         if (song_idx.scene[song_cur][i].on)              /* a scene: a dot */
             cv_rect(x + 22, y + 3, 2, 2, T_TEXT);
@@ -486,7 +488,7 @@ static __attribute__((noinline)) void graph_sound(void)
         int sel = k == ui.uslot, used = up_used(k);
         uint16_t bg = sel ? T_TINT : T_RAISE;
         char b[13];
-        cv_rect(x, y, 35, 15, bg);
+        cv_rrect(x, y, 35, 15, 7, bg, cv_bg);           /* (V10.8.94: a pill, picked a ring) */
         if (used) {
             lz_mini_being(up_engine(k), x + 5, y + 7, 3, bg_col(150));
             up_name(k, b);
@@ -496,7 +498,7 @@ static __attribute__((noinline)) void graph_sound(void)
             gx_chip(x, y, 35, 15, bg, b, T_DIM);
         }
         if (sel)
-            cv_frame(x, y, 35, 15, T_THEME);
+            cv_ring(x, y, 35, 15, 7, T_THEME);
     }
 }
 /* (V10.24, the user's pick A) PRESETS in two columns: at the left the engines (their being, how many presets), the
@@ -543,7 +545,7 @@ static __attribute__((noinline)) void graph_lz_presets(void)
             en = ENGINES[e]->name;
         }
         if (sel)
-            cv_rect(90, y, 146, 14, bg);
+            cv_rrect(90, y, 146, 14, 7, bg, cv_bg);    /* (V10.8.94: the pick a pill) */
         GFX_HOOK_ALIGN(0, y, 0, y + 14, AL_V, "sound preset row centred up/down");
         cv_free_text(96, y + CAP_IN(X, 14), &AF_X, nm, sel ? T_TEXT : T_MID, bg, 92);
         if (favorite_has(e, k)) {

@@ -179,8 +179,10 @@ static void hk_text(int32_t x0, int32_t y0, int32_t x1, int32_t y1, const char *
     strncpy(pend[npend].s, s, 27);
     npend++;
 }
+static int hk_decor;                            /* GFX_HOOK_DECOR: a tube's or a pill's shapes, no cells */
 static void hk_cell(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 {
+    if (hk_decor) return;
     al_item_k(x0, y0, x1, y1, 1, "cell", 1);
     if (ncells < 64u) {
         cells[ncells][0] = (int16_t)x0; cells[ncells][1] = (int16_t)y0;
@@ -218,6 +220,7 @@ static void rules_cover(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 #define GFX_HOOK_BLIT(x, y, r0) hk_blit(x, y, r0, cv_w, cv_h)
 #define GFX_HOOK_BEGIN() (npend = ncells = 0, al_flush())
 #define GFX_HOOK_CELL(x0, y0, x1, y1) hk_cell(x0, y0, x1, y1)
+#define GFX_HOOK_DECOR(on) (hk_decor = (on))
 #define GFX_HOOK_RULE(x, y, w, h) hk_rule(x, y, w, h)
 static uint32_t nink;                           /* GFX_HOOK_INK: inks drawn on their own colour */
 static void hk_ink(uint16_t ink, uint16_t bg);
@@ -639,7 +642,7 @@ static void eng(uint32_t e) { set_engine_of(TSEL, e); }
 #define E_FM (FELUCCA_FM4 ? ENGI_DIGITAL : ENGI_FM6)
 
 enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESETS, S_PRESETS_NOFAV, S_USER, S_PHRASES, S_PROJECT, S_TOOLS,
-       S_SONG_EMPTY, S_SONG, S_STEP, S_PATTERN, S_CHANCE, S_COMP, S_COMP_TRIG, S_COMP_ECHO, S_MUTATE, S_EUMUTATE, S_SCENE, S_NUDGE, S_MORPH, S_DXIMG, S_DXSEND, S_PFLASH, S_PFLASH_HOME, S_FUGUE, S_MOTION, S_DRUM, S_DRUM_HAND, S_DRUM_CYM, S_MIXER, S_MIXER_PAN,
+       S_SONG_EMPTY, S_SONG, S_STEP, S_PATTERN, S_CHANCE, S_COMP, S_COMP_TRIG, S_COMP_ECHO, S_MUTATE, S_EUMUTATE, S_NUDGE, S_MORPH, S_DXIMG, S_DXSEND, S_PFLASH, S_PFLASH_HOME, S_FUGUE, S_MOTION, S_DRUM, S_DRUM_HAND, S_DRUM_CYM, S_MIXER, S_MIXER_PAN,
        S_ENV, S_ENVDEST, S_LFO, S_MOD, S_FX, S_SLICER, S_SLBUS, S_SLPITCH, S_DLY, S_SCL, S_SHIFT, S_ARP, S_VOICE, S_GLOBAL, S_SYSTEM,
        S_EDIT_ANALOG, S_EDIT_DIGITAL, S_OP_ENV, S_EDIT_WHEEL, S_EDIT_SAMPLE, S_EDIT_GRAIN,
        S_ALG1, S_ALG2, S_ALG3, S_ALG4, S_ALG5, S_ALG6, S_ALG7, S_ALG8, S_OP_LEVEL,
@@ -664,7 +667,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_FXL_SENDS, S_FXL_DIST, S_FXL_PAN, S_FXL_BUSES, S_FXL_DELAY, S_FXL_DELAY2, S_FXL_REVERB, S_FXL_SLICER, S_FXL_MASTER,
        S_HOME_MACROS, S_HOME_BEING, S_HOME_ROUTES, S_GEN_LEAD,
        S_ED_FILTER, S_ED_FILTER_BP, S_ED_VOICE2, S_ED_FOCUS, S_ED_FOCUS_MOD, S_ED_OPERATOR,
-       S_ENV_LZ, S_ENV_LZ_DEST, S_ENV_STAGE, S_ENV_STAGE_SUS, S_MSEQ2, S_KEY_CHORD, S_KEY_CHORD_OFF, S_KEY_ARP, S_KEY_ARP2, S_GLO_SENDS, S_GLO_PADS, S_GLO_PADS_RESET, S_GLO_GENV, S_GLO_GENV_SET, S_MENU_ROW, S_MENU_ROW_LEDS, S_LY_FX_KNOBS, S_LY_FX_STATE, S_LY_GLO_STATE, S_DLG_DICE_SOUND, S_DLG_DICE_SEQ, S_DLG_DICE_FX, S_DLG_MUT_BACK,
+       S_ENV_LZ, S_ENV_LZ_DEST, S_ENV_STAGE, S_ENV_STAGE_SUS, S_MSEQ2, S_KEY_CHORD, S_KEY_CHORD_OFF, S_KEY_ARP, S_KEY_ARP2, S_KEY_ARP_OCT, S_GLO_SENDS, S_GLO_PADS, S_GLO_PADS_RESET, S_GLO_GENV, S_GLO_GENV_SET, S_MENU_ROW, S_MENU_ROW_LEDS, S_LY_FX_KNOBS, S_LY_FX_STATE, S_LY_GLO_STATE, S_DLG_DICE_SOUND, S_DLG_DICE_SEQ, S_DLG_DICE_FX, S_DLG_MUT_BACK,
        S_DRUM_X4, S_DRUM_GHOST, S_DRUM_OCT_UP, S_DRUM_OCT_DN, S_COMP_TOUCH, S_COMP_EVEN, S_GEN_EXPLORE, S_GEN_SONG,
        S_VX_HEAD_A, S_VX_HEAD_I, S_VX_HEAD_U, S_VX_HEAD_S, S_VX_HEAD_M, S_VX_HEAD_K, S_VX_HEAD_T, S_VX_HEAD_F, S_VX_HEAD_VOWEL,
        S_VX_HEAD_HOME, S_VX_HEAD_QUIET, S_VX_BIRD, S_VX_CMOS, S_VX_INSECT, S_VX_WING, S_VX_MAMMAL, S_VX_MORPH_IB, S_VX_MORPH_BM,
@@ -674,9 +677,10 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_V6_ANALOG, S_V6_ANALOG_SQR, S_V6_ANALOG_RING, S_V6_ANALOG_QUIET, S_V6_ANALOG_HOME, S_V6_ANALOG_FULL, S_V6_FM6, S_V6_FM6_ALG32, S_V6_FM6_OP, S_V6_FM6_OP2, S_V6_FM6_ENV, S_V6_FM6_ENV_REL, S_V6_FM6_HOME, S_V6_FM6_FULL, S_V6_WHEEL, S_V6_WHEEL_FAST, S_V6_WHEEL_HOME, S_V6_WHEEL_FULL, S_V6_NOISE, S_V6_NOISE_LFSR, S_V6_NOISE_WHITE, S_V6_NOISE_HOME, S_V6_NOISE_FULL, S_V6_PHASE, S_V6_PHASE_RING, S_V6_PHASE_HOME, S_V6_PHASE_FULL, S_V6_LOFI, S_V6_LOFI_FLOAT, S_V6_LOFI_PLS, S_V6_LOFI_HOME, S_V6_LOFI_FULL, S_V6_VOICE_FULL, S_V6_ANIMAL_FULL, S_VX_TRACT_A_FULL, S_VX_TRACT_M_FULL, S_VX_TRACT_A_EDIT, S_VX_TRACT_M_EDIT, S_VX_TRACT_A_HOME, S_VX_TRACT_M_HOME, S_V6_STRING, S_V6_STRING_BOW, S_V6_STRING_HOME, S_V6_STRING_FULL, S_V6_ADD, S_V6_ADD_BELL, S_V6_ADD_HOME, S_V6_ADD_FULL, S_V6_ADD_COMB, S_V6_ADD_DECAY, S_V6_WAVE_HOME, S_V6_WAVE_POS50, S_V6_WAVE_POS100, S_V6_WAVE_EDIT, S_HOME_MUT, S_HOME_FACES,
        S_MIXER_T4, S_HOME_T4, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU,
        S_TOAST_ENV, S_TOAST_MUTATE, S_TOAST_MUTATE_HINT, S_TOAST_MOTION, S_TOAST_MOTION_LOCKS, S_TOAST_PUNCH, S_TOAST_AUTO_LIST,
-       S_TOAST_AUTO_LIST_DRUM, S_TOAST_PATTERN, S_TOAST_FM6_OP, S_TOAST_ANALOG, S_TOAST_SEQ_TIP, S_TOAST_SEQ_TIP_DRUM, S_COUNT };
+       S_TOAST_AUTO_LIST_DRUM, S_TOAST_PATTERN, S_TOAST_FM6_OP, S_TOAST_ANALOG, S_TOAST_SEQ_TIP, S_TOAST_SEQ_TIP_DRUM, S_CLAY, S_CLAY_ON, S_GEN_RADIO_OFF,
+       S_KIT_USER, S_KIT_NAME, S_KIT_SAVED, S_KIT_LIST, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "message_nofile", "presets", "presets_nofav", "user",
-    "phrases", "project", "tools", "song_empty", "song", "step", "pattern", "chance", "comp", "comp_trig", "comp_echo", "euclid", "euclid_mutate", "scene", "nudge_micro", "morph", "dx_image", "dx_send", "page_flash", "page_flash_home", "fugue", "motion", "drum",
+    "phrases", "project", "tools", "song_empty", "song", "step", "pattern", "chance", "comp", "comp_trig", "comp_echo", "euclid", "euclid_mutate", "nudge_micro", "morph", "dx_image", "dx_send", "page_flash", "page_flash_home", "fugue", "motion", "drum",
     "drum_hand", "drum_cym", "mixer", "mixer_pan", "env", "env_dest", "lfo", "mod", "fx", "slicer", "slbus", "slpitch", "dly", "scl", "shift", "arp",
     "voice", "global", "system", "edit_analog", FELUCCA_FM4 ? "edit_digital" : "edit_fm6", "op_env", "edit_wheel", "edit_voice",
     "edit_noise", "alg_1", "alg_2", "alg_3", "alg_4", "alg_5", "alg_6", "alg_7", "alg_8", "op_level", "fm6_alg_01", "fm6_alg_05", "fm6_alg_22", "fm6_alg_32", "drumx", "drumx_hit", "dx_sound", "dx_sound2", "confirm_seq", "confirm_project", "confirm_user", "confirm_pattern",
@@ -701,7 +705,7 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "fx_effect_slicer", "fx_effect_master",
     "home_macros", "home_being", "home_routes", "gen_lead",
     "ed_filter", "ed_filter_bp", "ed_voice2", "ed_focus", "ed_focus_mod", "ed_operator",
-    "env_lz", "env_lz_dest", "env_stage", "env_stage_sus", "mseq2", "key_chord", "key_chord_off", "key_arp", "key_arp2", "glo_sends", "glo_pads", "glo_pads_reset", "glo_genv", "glo_genv_set", "menu_row", "menu_row_leds", "ly_fx_knobs", "ly_fx_state", "ly_glo_state", "dlg_dice_sound", "dlg_dice_seq", "dlg_dice_fx", "euclid_modes",
+    "env_lz", "env_lz_dest", "env_stage", "env_stage_sus", "mseq2", "key_chord", "key_chord_off", "key_arp", "key_arp2", "key_arp_oct", "glo_sends", "glo_pads", "glo_pads_reset", "glo_genv", "glo_genv_set", "menu_row", "menu_row_leds", "ly_fx_knobs", "ly_fx_state", "ly_glo_state", "dlg_dice_sound", "dlg_dice_seq", "dlg_dice_fx", "euclid_modes",
     "drum_hit_x4", "drum_hit_ghost", "drum_oct_x8", "drum_oct_flam", "comp_touch", "comp_echo_even", "gen_explore", "gen_song",
     "vx_head_a", "vx_head_i", "vx_head_u", "vx_head_s", "vx_head_m", "vx_head_k", "vx_head_t", "vx_head_f", "vx_head_vowel",
     "vx_head_home", "vx_head_quiet", "vx_bird", "vx_cmos", "vx_insect", "vx_wing", "vx_mammal", "vx_morph_insect_bird", "vx_morph_bird_mammal",
@@ -711,7 +715,8 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "v6_analog", "v6_analog_sqr", "v6_analog_ring", "v6_analog_quiet", "v6_analog_home", "v6_analog_full", "v6_fm6", "v6_fm6_alg32", "v6_fm6_op", "v6_fm6_op2", "v6_fm6_env", "v6_fm6_env_rel", "v6_fm6_home", "v6_fm6_full", "v6_wheel", "v6_wheel_fast", "v6_wheel_home", "v6_wheel_full", "v6_noise", "v6_noise_lfsr", "v6_noise_white", "v6_noise_home", "v6_noise_full", "v6_phase", "v6_phase_ring", "v6_phase_home", "v6_phase_full", "v6_lofi", "v6_lofi_float", "v6_lofi_pls", "v6_lofi_home", "v6_lofi_full", "v6_voice_full", "v6_animal_full", "vx_tract_a_full", "vx_tract_m_full", "vx_tract_a_edit", "vx_tract_m_edit", "vx_tract_a_home", "vx_tract_m_home", "v6_string", "v6_string_bow", "v6_string_home", "v6_string_full", "v6_add", "v6_add_bell", "v6_add_home", "v6_add_full", "v6_add_comb", "v6_add_decay", "v6_wave_home", "v6_wave_pos50", "v6_wave_pos100", "v6_wave_edit", "home_mutate", "home_faces",
     "mixer_tracks4", "home_tracks4", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu",
     "toast_env", "toast_mutate", "toast_mutate_hint", "toast_motion", "toast_motion_locks", "toast_punch", "toast_auto_list",
-    "toast_auto_list_drum", "toast_pattern", "toast_fm6_op", "toast_analog", "toast_seq_tip", "toast_seq_tip_drum"};
+    "toast_auto_list_drum", "toast_pattern", "toast_fm6_op", "toast_analog", "toast_seq_tip", "toast_seq_tip_drum", "clay", "clay_on", "gen_radio_off",
+    "kit_user", "kit_name", "kit_saved", "kit_list"};
 
 /* the scenes of the UI design screens: the state the UI-redesign
  * prototype drew them from (its setup(): two pattern tracks, the drum pattern on track 4, a synthetic scope),
@@ -1020,10 +1025,11 @@ static void v6_scene(uint32_t e, const char *pre, const char *page, const int16_
 static void setup(int s)
 {
     memset(kb_on, 0, sizeof kb_on);               /* no key held (roll_playing holds one) */
+    memset(clay, 0, sizeof clay); memset(form_st, 0, sizeof form_st); memset(form_lit, 0, sizeof form_lit);   /* (V10.8.95: CLAY off) */
     live.req = live.cur = -1; live.mode = live.srec = live.dirty = 0; lys.nqc = 0;   /* (the song layer: off) */
     memset(clip_now, 0, sizeof clip_now); memset(clip_go, 0, sizeof clip_go);   /* (V10.6s: CLIPS, nothing known) */
     trk_live = NTRK;                              /* (the six awake but on *_tracks4) */
-    if (s >= S_TOAST_ENV) {                       /* (0.9.5) a toast over a page with words to its foot: the pill keeps clear
+    if (s >= S_TOAST_ENV && s < S_CLAY) {                       /* (0.9.5) a toast over a page with words to its foot: the pill keeps clear
                                                    * of them (or is not drawn: the header says it), never over one (hk_overlay) */
         static const uint16_t BASE[] = {S_ENV, S_MUTATE, S_MUTATE, S_MOTION, S_MOTION_LOCKS, S_COUNT, S_AUTO_LIST,
                                        S_AUTO_LIST_DRUM, S_PATTERN, S_V6_FM6_OP, S_V6_ANALOG, S_STEP, S_DRUM};   /* (0.9.6: over the creatures
@@ -1043,13 +1049,14 @@ static void setup(int s)
             ui_message("SAVED A LONG MESSAGE");
         return;
     }
-    if (s >= S_MOCK_HOME) {
+    if (s >= S_MOCK_HOME && s < S_CLAY) {
         mock_state(s);
         return;
     }
     state();
     ui_scope = 1;                                   /* (0.9.7) the scenes as before: MENU > DISPLAY > SCOPE ON (the *_full
                                                      * ones: OFF, the default, the creature on the whole EDIT panel) */
+    eu_hold = 0;                                    /* (V10.8.98: OCT+ let go; key_arp_oct holds it) */
     switch (s) {
     case S_HOME: {                                /* (0.9.9) the device's power-on parts (T1 DRUM-X, T2 VOICE, T3 ANIMAL,
                                                    * T4 LOFI, ...: ui.c power_sound_of) with state()'s steps: README's HOME */
@@ -1112,12 +1119,6 @@ static void setup(int s)
         go_title("NOTE"); ui.cursor = 0;
         TSEL->step[0] = (step_t){{60}, 1, ST_NOTE, 0, 100};
         ST_MICRO_SET(&TSEL->step[0], 12);
-        break;
-    case S_SCENE:                                       /* (V10.25) SCL > SCENE on: the six tracks' roles, a C4 played */
-        song.sel = 0; scn_on = 1; sc_trk = 5; last_note = 60;
-        { static const uint8_t R0[NTRK] = {SC_KEEP, SC_LEAD, SC_ARP, SC_DRUM, SC_BASS, SC_CHORD}; memcpy(scn_role, R0, sizeof R0); }
-        scn_pat[4] = 6; scn_dreq = 8; sc_beat();          /* (V10.6j) BASS BOUNCE; the kit's DRUM a key's beat */
-        go_title("SCENE");
         break;
     case S_CHANCE: go_page(GR_CHANCE); step_set_chance(&TSEL->step[0], 65); break;
     case S_COMP:                                        /* (0.6.39) an ARP NOTES step: UP-DN x6 over two octaves */
@@ -1226,6 +1227,13 @@ static void setup(int s)
     }
     case S_ED_FILTER: go_title("FILTER"); TSEL->p[P_E5] = 90; break;   /* (0.8.5) EDIT's lens: TONE, FILTER (ANALOG) */
     case S_ED_FILTER_BP: eng(7); go_title("FILTER"); TSEL->p[P_FTYPE] = 2; TSEL->p[P_DIST] = 60; ui.hot_col = 1; ui.hot_t = 30; break;
+    case S_CLAY: nav_scene(SEC_SEQ, "DRONE CLAY"); break;   /* (V10.8.95) SEQ > CLAY: the mass, off */
+    case S_CLAY_ON:                                     /* .. on, playing, MOD 1 struck (its axis stretched), MOD 3 squashing */
+        nav_scene(SEC_SEQ, "DRONE CLAY");
+        clay_defaults(clay[0]); clay[0][CL_ON] = 1; clay[0][CL_RATE] = 6; clay[0][CL_PIT] = 7;
+        clay[0][CL_MF(2, 0u)] = 2; clay[0][CL_MF(2, 3u)] = 100;
+        song.playing = 1; form_st[0].mv[0] = 90; form_st[0].mv[2] = -50; form_lit[0] = 1;
+        break;
     case S_ED_VOICE2: nav_put(SEC_EDIT, "MORE"); TSEL->p[P_VOICE] = 3; trk[0].v[0].stage = 2; trk[0].v[0].env = 9u << 20; break;
     case S_ED_FOCUS: case S_ED_FOCUS_MOD:              /* .. FOCUS: CUT, (MOD) M2 moving it */
         go_title("FOCUS"); ui.focus = 4;
@@ -1288,9 +1296,15 @@ static void setup(int s)
         break;
     case S_KEY_CHORD: TSEL->p[P_CHRD] = 2; TSEL->p[P_CVOI] = 1; TSEL->p[P_ROOT] = 9; TSEL->p[P_SCALE] = 2; go_title("CHORD"); break;
     case S_KEY_CHORD_OFF: go_title("CHORD"); break;
-    case S_KEY_ARP: case S_KEY_ARP2:                   /* (0.8.5) SCL . ARP's lens: ARP on (UPDN, 2 octaves), ARP 2 */
-        TSEL->p[P_AMODE] = 3; TSEL->p[P_AOCT] = 2; TSEL->p[P_ASWING] = 40; TSEL->p[P_APROB] = 100;
-        go_title(s == S_KEY_ARP ? "ARP" : "ARP 2");
+    case S_KEY_ARP: case S_KEY_ARP2: case S_KEY_ARP_OCT:   /* (0.8.5) SCL . ARP's lens: ARP on (UPDN, 2 octaves); (V10.8.98)
+                                                     * E(5,8) ROT 1, DEST TIMB AMT 60 by STEP, OCT 2 CTR; its MOD page (ARP's next: MOD is
+                                                     * LFO's title too), OCT+ held on ARP (ROT SRC E2 SWING) */
+        TSEL->p[P_AMODE] = 3; TSEL->p[P_AOCT] = 2 | ARPC_OCTR << 3; TSEL->p[P_ASWING] = 40; TSEL->p[P_APROB] = 100;
+        arp_fset(TSEL, AF_HITS, 5); arp_fset(TSEL, AF_ROT, 1); arp_fset(TSEL, AF_DEST, ARPC_D_TIMB); arp_fset(TSEL, AF_AMT, 60);
+        arp_fset(TSEL, AF_E2, 3);
+        go_title("ARP");
+        if (s == S_KEY_ARP2) { ui.page++; page_entered(); }
+        if (s == S_KEY_ARP_OCT) eu_hold = 1;
         break;           /* (0.8.5) LFO . MOD's lens: MSEQ 2 */
     case S_ED_OPERATOR: eng(ENGI_FM6); go_title("OPERATOR"); break;
     case S_GEN_EXPLORE:                                 /* (0.8.6) GEN 1/3 on EXPLORE, where it opens, after a piece */
@@ -1324,7 +1338,7 @@ static void setup(int s)
     case S_SCL: TSEL->p[P_SCALE] = 2; go_title("SCL"); break;
     case S_SHIFT: TSEL->p[P_SOFS] = -3; TSEL->p[P_POFS] = 7; TSEL->p[P_HVEL] = 80; go_title("TRACK"); break;   /* (0.6.92: TRACK) */
     case S_ARP: go_title("ARP"); break;
-    case S_VOICE: go_title("PLAY"); break;
+    case S_VOICE: go_title("PLAY"); trk[0].v[0].stage = 2; trk[0].v[0].env = 12u << 20; trk[0].v[2].stage = 3; trk[0].v[2].env = 5u << 20; break;   /* (V10.8.95: two sounding) */
     case S_GLOBAL: go_title("GLOBAL"); break;
     case S_SYSTEM: go_title("SYSTEM"); break;
     case S_EDIT_ANALOG: go_title("EDIT 1"); break;
@@ -1376,6 +1390,17 @@ static void setup(int s)
         ui.confirm = CF_DICE_ALL; gp.page = 0; gp.hot = 0;
         break;
     case S_GEN: ui.confirm = CF_DICE_ALL; gp.page = 0; gp.hot = 0; gp.genre = 1; gp.seed = 421; str_cpy(gp.last, "HOUSE 0421", sizeof gp.last); break;   /* (0.6.91) GEN */
+    /* (V10.9.00) USER KITS: a DRUM track on SAVE > USER (two kits saved), the NAME screen, SAVED, EDIT KNOB 2's list */
+    case S_KIT_USER: case S_KIT_NAME: case S_KIT_SAVED: case S_KIT_LIST:
+        song.playing = 0; eng(ENGI_DRUM); up_store(2, "BOOM ROOM"); up_store(3, 0); ui.uslot = 6;
+        if (s == S_KIT_LIST) { up_load(3); go_page(GR_BROWSE); break; }   /* PRESETS: the factory kits, then KIT 04 */
+        go_page(GR_USER);
+        if (s == S_KIT_NAME) name_open(NK_USER_SAVE, 6);
+        else if (s == S_KIT_SAVED) up_ui_named(2, 6, "MY KIT");
+        break;
+    case S_GEN_RADIO_OFF:                               /* (V10.8.95) .. RADIO OFF: one dim ring, the dial a pill */
+        ui.confirm = CF_DICE_ALL; gp.page = 3; gp.hot = 0; grd.on = 0; grd.rn = 0; grd.mood = 0;
+        break;
     case S_GEN_RADIO:                                   /* (V10.8.92) GEN 4's RADIO, ONDA: the song playing into the scope */
         gp.genre = 1; gp.form = 0; gp.seed = 421; grd.mood = 0; gen_make();   /* (a piece made, as RADIO plays one) */
         ui.confirm = CF_DICE_ALL; gp.page = 3; gp.hot = 0; grd.on = 1; grd.rn = 3; song.playing = 1; song.master_q12 = 4096;
@@ -1697,8 +1722,8 @@ static void setup(int s)
                                                          * asked for; the cell T4 C picked; SONG REC on */
             static const uint8_t NOW[NTRK] = {1, 2, 1, 1, 1, 2}, GO[NTRK] = {0, 0, 0, 3, 0, CLIP_STOP};
             memcpy(clip_now, NOW, sizeof clip_now); memcpy(clip_go, GO, sizeof clip_go);
-            song.sel = 3; ui.part = 2; live.srec = 2; song.playing = 1;
-            nav_scene(SEC_SAVE, "CLIPS");
+            song.sel = 3; ui.part = 2; song.playing = 1;   /* (V10.8.94: SONG REC off: recording, JAM shows the take) */
+            nav_scene(SEC_SAVE, "JAM");                 /* (V10.8.94: CLIPS is called JAM since V10.8.2) */
         }
         else nav_scene(SEC_SAVE, "PRESETS");
         ui.msg_t = 0;
@@ -1870,15 +1895,16 @@ static void draw(int s)
     }
     if (s == S_SPLASH) {                          /* the power-on splash (main.c, before the UI): its lines, the version
                                                    * shown FELUCCA_VERSION (run_tests.sh: src/felucca.c's) */
-        static const char WANT[] = FELUCCA_VERSION "|by Juan Jiant";   /* (JIANT 0.5: under the signature) */
+        static const char WANT[] = "BIO Synthetic System|" FELUCCA_VERSION "|by Juan Jiant";   /* (JIANT 0.5: under the
+                                                   * signature; Bootcaps: the tagline first) */
         splash_seen[0] = 0;
         in_splash = 1;
         draw_splash();
         in_splash = 0;
-        {   /* the signature written whole (spl_anim 0): its ink in its band (y 40 .. 164), the rest of the band BG */
+        {   /* the signature written whole (spl_anim 0): its ink in its band (y 24 .. 156; was 40 .. 164) */
             uint16_t bg = host_screen[0];
             uint32_t x, y, ink = 0;
-            for (y = 40; y < 164u; y++)
+            for (y = 24; y < 156u; y++)
                 for (x = 0; x < 240u; x++)
                     ink += host_screen[y * 240u + x] != bg;
             if (ink < 600u) {

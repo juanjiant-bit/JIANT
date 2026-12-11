@@ -144,10 +144,10 @@ static const nv_t CE_LFO[] = {NV("MOD", 0, 0, 0), NV("LFO", 0, 1, 1), NV("LFO 2"
                               NV("MSEQ", "MOD SEQ", 2, 2), NV("MSEQ 2", "MOD SEQ 2", 2, 2)};   /* (0.9.18: LFO 2, PHASE) */
 static const ng_t CG_LFO[] = {{"MODULATION", "MOD"}, {"LFO", 0}, {"MOD SEQUENCE", "MOD SEQ"}};   /* (V10.7.59: MOD SEQ) */
 static const nv_t CE_SCL[] = {NV("SCL", "KEY", 0, 0),   /* (codex/coherence: KEY, its group's name) */
-                               NV("CHORD", 0, 1, 1), NV("HARMONY", 0, 2, 1), NV("SCENE", 0, 3, 2)};   /* (V10.25 SCENE;
-                                                         * V10.7.66 HARMONY) */
-static const ng_t CG_SCL[] = {{"KEY", 0}, {"CHORD", 0}, {"HARMONY", "PROG"}, {"SCENE", 0}};   /* (V10.7.73: HARMONY its own tab) */
-static const nv_t CE_ARP[] = {NV("ARP", 0, 0, 2), NV("ARP 2", 0, 0, 2)};
+                               NV("CHORD", 0, 1, 1), NV("HARMONY", 0, 2, 1)};   /* (V10.7.66 HARMONY;
+                                                         * V10.8.99: SCENE gone) */
+static const ng_t CG_SCL[] = {{"KEY", 0}, {"CHORD", 0}, {"HARMONY", "PROG"}};   /* (V10.7.73: HARMONY its own tab) */
+static const nv_t CE_ARP[] = {NV("ARP", 0, 0, 2), NV("MOD", 0, 0, 2)};
 static const ng_t CG_ARP[] = {{"ARP", 0}};
 
 /* (V10.7.22, the owner: "CLEAR PROJECT in SAVE, on the first page, at the start") TOOLS SAVE's first page, its own tab,

@@ -478,6 +478,7 @@ static int songs_test(void)
 #include "song_save_cases.h"
 #include "fit_storage_cases.h"
 #include "voice_user_cases.h"
+#include "drum_kit_user_cases.h"
 #include "split_storage_cases.h"
 #include "eq_save_cases.h"
 
@@ -725,7 +726,9 @@ int main(void)
             uint32_t e;
             for (e = 0; e < NENGINES; e++)
                 if (param_desc_of(e, i)->min < (i == P_M1AMT || i == P_M2AMT || i == P_M3AMT || i == P_M4AMT ? -128 : -64) ||
-                    param_desc_of(e, i)->max > 127) {   /* (V10.8.51: a matrix AMT -128..127, its byte 192..255 the negatives) */
+                    (param_desc_of(e, i)->max > 127 && !(proj_arp(i) && param_desc_of(e, i)->max == 8191))) {   /* (V10.8.51: a
+                                                     * matrix AMT -128..127, its byte 192..255 the negatives; V10.8.98: the ARP's
+                                                     * packed five, their bits 8-12 in the 'A' 'R' block, project.c) */
                     printf("param %u engine %u: range %d..%d does not fit FUN7's byte\n", i, e,
                            param_desc_of(e, i)->min, param_desc_of(e, i)->max);
                     bad++;
@@ -871,6 +874,7 @@ int main(void)
     bad += song_save_test();
     bad += fit_storage_test();
     bad += voice_user_test();
+    bad += drum_kit_user_test();
     bad += split_storage_test();
     bad += eq_save_test();
     {

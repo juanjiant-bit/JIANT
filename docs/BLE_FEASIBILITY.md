@@ -1,4 +1,4 @@
-# Bluetooth LE for JIANT BIO: feasibility (stage 1)
+# Bluetooth LE for JIANT FM: feasibility (stage 1)
 
 Status: research only. No firmware file was changed. Date: 2026-10-31.
 Goal: (a) BLE MIDI in/out; (b) above all a **proximity sensor**: the RSSI of received BLE packets, smoothed into a
@@ -374,7 +374,7 @@ Route C2, peripheral only, MIDI not routed yet.
   area, sector by sector with verify; the last sector's tail is 0xFF. A package without it leaves the region alone.
   The record sweep already skips 0xEA000–0xFBFFF. `tests/ldr_test.c` covers it.
 - **Start.** IRQ 45 / 29 at priority 2, `fm1_rf_cal_on` with the SDK board constants for 106–108 (187 measured), then
-  `ble_init` and advertising as "JIANT BIO" with the BLE-MIDI service UUID. Only while stopped; OFF stops advertising
+  `ble_init` and advertising as "JIANT FM-1" with the BLE-MIDI service UUID. Only while stopped; OFF stops advertising
   and closes a link (the radio stays set up until power-off).
 - **Boot guard.** `bt_crumb` (`.noinit.zbt`, after every other `.noinit`): set for the start, `RUN` after it. A reset
   during the start, or a crash / watchdog reset while it ran, turns BLUETOOTH OFF at the next power-on and says so.

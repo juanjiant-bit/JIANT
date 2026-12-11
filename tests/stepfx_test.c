@@ -138,10 +138,11 @@ int main(void)
         for (k = 0; k < 6u; k++) {
             track_select(k); go_title("ENV"); frames(2);
             ui.msg_t = 0; ui.force = 1; ui_draw();
-            ok &= head_trk() && head_title(tt) == C[k] && trk_col(k) == C[k] && !memcmp(tt, "TRACK ", 6) && !memcmp(tt + 7, " / ", 3) &&
-                  tt[6] == (char)('1' + k) && str_eq(tt + 10, trk_engp(TSEL)->name) &&
-                  swap16(host_screen[(Y_HEAD + HEAD_MID) * 240 + 192]) == C[k] &&
-                  swap16(host_screen[(Y_HEAD + HEAD_MID) * 240 + HEAD_TK_X + 1]) == C[k];
+            /* (V10.8.93) the header is plain grey text now (the owner: "hay incoherencias"); the track's colour stays on the number's ball */
+            (void)head_title(tt);
+            ok &= head_trk() && trk_col(k) == C[k] && !memcmp(tt, "TRACK ", 6) && !memcmp(tt + 7, " / ", 3) &&
+                  tt[6] == (char)('1' + k) && str_eq(tt + 10, trk_engp(TSEL)->name);
+            if (!ok) printf("trk %u: '%s'\n", (unsigned)k, tt);
         }
         track_select(0); go_title("STEP"); frames(2); ok &= head_trk();
         go_title("COMP"); frames(2); ok &= head_trk();
@@ -149,7 +150,7 @@ int main(void)
         go_home(); frames(2); ok &= !head_trk();
         nav_put(SEC_HOME, "JAM"); frames(2); ok &= !head_trk();
         go_title("GLOBAL"); frames(2); ok &= !head_trk();
-        bad += check("track bar: TRACK N / ENGINE on T1..T6's colours (header and the number's box); none on HOME, GLO, JAM", ok);
+        bad += check("track bar: TRACK N / ENGINE in the header on the track's pages; none on HOME, GLO, JAM", ok);
     }
     {   /* (V10.8.14) SCL > CHORD's names: the triads of D major, "-" minor, the degree sign diminished */
         static const uint8_t PC[7] = {0, 2, 4, 5, 7, 9, 11};

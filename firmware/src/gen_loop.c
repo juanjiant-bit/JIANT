@@ -145,6 +145,8 @@ C2_IN static __attribute__((noinline)) void gls_reharm(const uint16_t (*w)[12], 
     }
     gs.pn = (uint8_t)ns;
     d = gs.hx; gs.hx = gls.hx;
+    for (i = 0; i < 3u && !gprog_ok(&gls.v); i++) gls.v = PROG[gs.g->prog[i]];   /* (GEN3: else one of the genre's
+                                                         * own the loop's mode takes: its throw's four chords may not) */
     if (!gprog_ok(&gls.v)) gls.v.n = 0;                 /* (the verse's: with the genre's colours) */
     gs.hx = (uint8_t)d;
 }
