@@ -6,40 +6,55 @@
 <title>JIANT EAR · Guía</title>
 <style>
 /* VOICE: a friend explaining the instrument, plain words, steps you can follow with the FM-1 in hand
-   IDEA: the firmware's rooms again: each part of the guide a flat colour card, steps as numbered balls
-   LAYOUT: one column for a phone; a contents row of pills, then the cards */
+   IDEA: the receiver's manual, noir: black night, white text, white planes for emphasis; (beta91) the receiver's LED panel
+         over the title (../led.js), the parts of the guide as numbered bands, steps as white squares
+   LAYOUT: one column for a phone; a contents row of outlined tags, then the parts */
 *{box-sizing:border-box;min-width:0}
-main{max-width:640px;margin:0 auto;padding:10px 18px 40px}
-.top{display:flex;align-items:center;gap:12px;margin:16px 0 4px}
+body{overflow-x:hidden}
+.gb{position:relative;height:clamp(180px,26vw,300px);overflow:hidden}
+.gb canvas{display:block;width:100%;height:100%}
+main{max-width:760px;margin:0 auto;padding:10px 20px 40px;counter-reset:part}
+.top{display:flex;align-items:center;gap:12px;margin:22px 0 8px}
 .top a{font-size:14px}
-h1{margin:0!important;font-size:38px!important}
-.sub{color:var(--dim);margin:0 0 16px}
-nav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}
-nav a{background:var(--e-ink);color:var(--e-cream);text-decoration:none;border-radius:999px;padding:5px 12px;font:800 13px/1.2 "Inter EAR",sans-serif}
-section{border-radius:26px;padding:4px 20px 16px;margin:0 0 14px;background:#fff8e6}
-section.y{background:var(--e-yel)} section.c{background:var(--e-cobalt);color:var(--e-cream)} section.p{background:var(--e-pink)}
-section.c a{color:var(--e-cream)}
-h2{font-size:22px!important;margin:16px 0 8px!important}
-h3{font:900 15px/1.2 "Inter EAR",sans-serif;text-transform:uppercase;margin:14px 0 4px}
-p,li{font-size:14.5px;line-height:1.5}
-ul{padding-left:20px;margin:4px 0}li{margin:4px 0}
-ol{list-style:none;counter-reset:s;padding:0;margin:6px 0}
-ol>li{counter-increment:s;position:relative;padding-left:36px;margin:8px 0}
-ol>li::before{content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:var(--e-ink);color:var(--e-cream);
-  display:grid;place-items:center;font:900 13px/1 "Inter EAR",sans-serif}
-section.c ol>li::before{background:var(--e-cream);color:var(--e-cobalt)}
-b.k{display:inline-block;border-radius:999px;padding:0 8px;background:var(--e-ink);color:var(--e-cream);font:800 12.5px/1.6 "Inter EAR",sans-serif}
-section.c b.k{background:var(--e-cream);color:var(--e-cobalt)}
-table{border-collapse:collapse;width:100%;font-size:13.5px;margin:6px 0}
-td,th{text-align:left;padding:5px 6px;border-bottom:1px solid rgba(0,0,0,.12);vertical-align:top}
-th{font:900 12px/1.2 "Inter EAR",sans-serif;text-transform:uppercase}
-.tip{border-radius:16px;background:rgba(255,255,255,.55);padding:8px 12px;margin:10px 0 4px;font-size:13.5px}
-section.c .tip{background:rgba(255,255,255,.14)}
-.small{font-size:13px;margin-top:22px;color:var(--dim)}
-.lang{font-size:.85em;opacity:.8}
+main h1{margin:0!important;font-size:clamp(40px,8vw,72px)!important;letter-spacing:-.02em!important;line-height:.95!important}
+.sub{margin:0 0 16px;font-size:15px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:22px 0 30px}
+nav a{border:1px solid #fff;text-decoration:none;padding:6px 10px;font:800 12px/1.2 "EAR Mono",monospace;text-transform:uppercase;letter-spacing:.06em}
+nav a:hover,nav a:focus-visible{background:#fff;color:#000!important}
+section{padding:8px 0 22px;margin:0;border-top:1px solid #fff;counter-increment:part}
+section>h2{font-size:clamp(22px,3.6vw,30px)!important;margin:22px 0 12px!important;letter-spacing:.01em!important;line-height:1.1!important}
+section>h2::before{content:counter(part,decimal-leading-zero)!important;width:auto!important;height:auto!important;background:#fff;color:#000;
+  font-size:13px;padding:5px 7px;margin-right:14px!important;vertical-align:.35em!important;letter-spacing:.08em}
+section.c{background:#fff;color:#000;padding:8px 22px 24px;margin:0 -22px;border-top:0}
+section.c a{color:#000}
+section.c a:hover{background:#000;color:#fff!important}
+section.c>h2::before{background:#000;color:#fff}
+section.p{border-top:3px solid #fff}
+h3{font:800 14px/1.25 "EAR Mono",monospace;text-transform:uppercase;letter-spacing:.06em;margin:18px 0 6px}
+section.c h3{color:#000!important}
+p,li{font-size:15px;line-height:1.6}
+ul{padding-left:20px;margin:6px 0}li{margin:5px 0}
+ul>li::marker{content:"\25A0  ";font-size:.7em}
+ol{list-style:none;counter-reset:s;padding:0;margin:8px 0}
+ol>li{counter-increment:s;position:relative;padding-left:40px;margin:10px 0}
+ol>li::before{content:counter(s);position:absolute;left:0;top:1px;width:26px;height:26px;background:#fff;color:#000;
+  display:grid;place-items:center;font:800 13px/1 "EAR Mono",monospace}
+section.c ol>li::before{background:#000;color:#fff}
+b.k{display:inline-block;padding:0 6px;border:1px solid #fff;font:800 12.5px/1.6 "EAR Mono",monospace;letter-spacing:.04em}
+section.c b.k{border-color:#000}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0}
+td,th{text-align:left;padding:7px 6px;border-bottom:1px solid #fff;vertical-align:top}
+section.c td,section.c th{border-color:#000!important;color:#000!important}
+th{font:800 12px/1.2 "EAR Mono",monospace;text-transform:uppercase}
+.tip{border:1px solid #fff;padding:10px 14px;margin:12px 0 4px;font-size:14px}
+section.c .tip{border-color:#000}
+.small{font-size:12.5px;margin-top:28px}
+.lang{font-size:.85em}
+@media (max-width:640px){main{padding:6px 16px 36px}section.c{padding:8px 16px 22px;margin:0 -16px}td,th{padding:6px 4px}}
 </style>
 </head>
 <body>
+<div class="gb"><canvas data-led="hero" data-glitch=".03" role="img" aria-label="El panel del receptor en puntos: una cúpula que sube sobre un horizonte de puntos, anillos de señal que salen"></canvas></div>
 <main>
   <p class="lang"><b>Español</b> · <a href="en.html">English</a></p>
   <div class="top"><h1>Guía de EAR</h1></div>
@@ -305,5 +320,7 @@ section.c .tip{background:rgba(255,255,255,.14)}
 
   <p class="small">GPL-3.0 · Juan Jiant · basado en Felucca (Leo Kuroshita, Hügelton Instruments) · banco OBJETO: samples de la librería libre <a href="https://drive.google.com/drive/folders/12T5M8vR0Oa6RjI6TuzUAjPpdHDKAT16o">«Stems, Loops, and Samples»</a> de <b>Guido1291</b> (compartida en Reddit, r/WeAreTheMusicMakers, para usar libremente).</p>
 </main>
+<script src="../led.js"></script>
+<script>LED.start();</script>
 </body>
 </html>

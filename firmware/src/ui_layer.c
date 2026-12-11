@@ -759,6 +759,8 @@ static __attribute__((noinline)) void layer_key(uint32_t l, uint32_t k)
     } else if (l == LAYER_REC) {
         if (!key_black(k) && p < 4u)
             rec_key(p);
+        else if (!key_black(k) && p == 4u && nav_put(SEC_SAVE, "SAMPLES"))   /* (beta79) the slots' recorder */
+            lys.used = 1;
     } else if (l == LAYER_SEQ) {
         if (!key_black(k))
             tools_key(p);
@@ -1085,8 +1087,12 @@ static uint32_t ly_keyname(uint32_t l, int blk, uint32_t p, char *nm)
         return p == LY_RECALL ? (edit_recallable() ? LS_OFF : LS_DIM) : busy;   /* (V10.6z8: RECALL in a song too) */
     }
     if (l == LAYER_REC) {
-        if (blk || p > 3u)
+        if (blk || p > 4u)
             return LS_OFF;
+        if (p == 4u) {                                  /* (beta79) the slots' recorder: SAVE > SAMPLES */
+            str_cpy(nm, "SAMPLES", 12);
+            return LS_OFF;
+        }
         if (p >= 2u) {
             str_cpy(nm, p == 2u ? "UNDO" : TSEL->p[P_HRQ] ? "Q ON" : "Q OFF", 12);
             return p == 2u ? (!undo_ok || chain_busy() ? LS_DIM : LS_OFF) : !TSEL->p[P_HRQ] ? LS_SEL : LS_OFF;
@@ -1587,6 +1593,61 @@ static __attribute__((noinline)) void layer_state(uint32_t l)
                      l == LAYER_SEQ ? k == ui.lane % NLANE : !dx_lane_muted(k));
     }
 }
+#ifdef EAR_LED
+/* (LED) a key's name in six dots' letters at most: no spaces, no "1/", then the vowels from the right */
+static void led_ab(char *d, const char *s)
+{
+    uint32_t i, j, n;
+    if (str_len(s) <= 6u) { str_cpy(d, s, 7); return; }  /* (fits: as it is, its spaces too) */
+    for (i = 0, n = 0; s[i] && n < 11u; i++) if (s[i] != ' ') d[n++] = s[i];
+    d[n] = 0;
+    for (i = 0; n > 6u && i + 1u < n; i++)
+        if (d[i] == '1' && d[i + 1u] == '/') { for (j = i; j + 2u <= n; j++) d[j] = d[j + 2u]; n -= 2u; }
+    for (i = 1; n > 6u && i < n;)
+        if (d[i] == 'A' || d[i] == 'E' || d[i] == 'I' || d[i] == 'O' || d[i] == 'U') { for (j = i; j < n; j++) d[j] = d[j + 1u]; n--; }
+        else i++;
+    d[n > 6u ? 6u : n] = 0;
+}
+static uint16_t led_st(uint32_t st)
+{
+    return st == LS_HELD || st == LS_SEL || st == LS_WAIT ? 0xFFFFu : st == LS_DIM ? 0x4A49u : 0x8C71u;
+}
+static uint32_t led_pg, led_ll = ~0u, led_t0;
+/* (LED) SCALE: the keyboard in dots, the root white, the scale mid, the rest dim; the others: their keys' names, two
+ * columns of five, in the keys' order (whites, then blacks), a page every 2.5 s when there are more */
+static __attribute__((noinline)) void lyl_keys(uint32_t l)
+{
+    char nm[12], ab[12];
+    uint32_t pass, p, n = 0, pages, i;
+    if (l == LAYER_SCL) {
+        for (p = 0; p < 16u; p++) {
+            uint32_t st = ly_keyname(l, 0, p, nm);
+            cv_rect(15 * (int32_t)p, 30, 12, 90, st == LS_SEL ? 0xFFFFu : st == LS_DIM ? 0x4A49u : 0x8C71u);
+        }
+        for (p = 0; p < 11u; p++) {
+            uint32_t st = ly_keyname(l, 1, p, nm);
+            int32_t x = 15 * (int32_t)PK_BLK[p] - 6;
+            cv_rect(x - 3, 30, 15, 54, 0);
+            cv_rect(x, 30, 9, 51, st == LS_SEL ? 0xFFFFu : st == LS_DIM ? 0x2104u : 0x8C71u);
+        }
+        return;
+    }
+    for (pass = 0; pass < 2u; pass++)                    /* (count) */
+        for (p = 0; p < (pass ? 11u : 16u); p++) { ly_keyname(l, (int)pass, p, nm); n += nm[0] != 0; }
+    pages = (n + 9u) / 10u;
+    led_pg = pages > 1u ? (fm1_ms - led_t0) / 2500u % pages : 0u;
+    for (pass = 0, i = 0; pass < 2u; pass++)
+        for (p = 0; p < (pass ? 11u : 16u); p++) {
+            uint32_t st = ly_keyname(l, (int)pass, p, nm), k;
+            if (!nm[0]) continue;
+            k = i++;
+            if (k / 10u != led_pg) continue;
+            k %= 10u;
+            led_ab(ab, nm);
+            led_text(k & 1u ? 129 : 0, 24 * (int32_t)(k >> 1), ab, led_st(st), 0, 1);
+        }
+}
+#endif
 static __attribute__((noinline)) void draw_layer(void)
 {
     uint32_t l = ui.layer % LAYER_N, sig = l * 7919u + ux.gen * 977u, k;
@@ -1630,10 +1691,23 @@ static __attribute__((noinline)) void draw_layer(void)
     else
         sig += snd_id() * 31u + (uint32_t)preset_favorite() * 13u + (uint32_t)chain_busy() * 3u + (uint32_t)(project_recall_slot() + 1) * 5u + dx_mute * 7919u +
                (uint32_t)drum_track(TSEL) * 11u + up_gen * 101u;
+#ifdef EAR_LED
+    if (ui.force) led_ll = ~0u;                         /* (opened: its first page) */
+    if (l != led_ll) { led_ll = l; led_t0 = fm1_ms; }
+    if (l != LAYER_SEQ && !(l == LAYER_FX && pk.edit)) sig += (fm1_ms - led_t0) / 2500u * 2654435761u;   /* (the list's pages) */
+#endif
     if (ui.force || sig != ui.layer_sig) {
         ui.layer_sig = sig;
+#ifdef EAR_LED
+        cv_begin(240, PL_MID_H, 0);
+        cv_bg = 0;
+#else
         cv_begin(240, PL_MID_H, T_BG);
         cv_bg = T_BG;
+#endif
+#ifdef EAR_LED
+        if (l != LAYER_SEQ && !(l == LAYER_FX && pk.edit)) lyl_keys(l); else
+#endif
         if (l == LAYER_FX && !pk.edit) ly_fx_cells();   /* (V10.7.77, the owner) FX: the effects as cells, as before 0.8.9 */
         else if (l == LAYER_SEQ) {                      /* (JIANT EAR) SEQ EDIT: the steps as balls */
             if (drum_track(TSEL)) pm_step(); else pm_note();

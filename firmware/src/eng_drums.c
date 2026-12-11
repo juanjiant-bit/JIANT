@@ -44,7 +44,7 @@ static const param_desc_t DRUMS_X[EAR_NX] = {
     {"SPREAD", F_PCT, 0, 127, 64, 0},
     {"CHOKE", F_ENUM, 0, 1, 1, N_EAR_ONOFF},
     {"DESTROY", F_PCT, 0, 127, 0, 0},
-    {"TARGET", F_ENUM, 0, 15, 0, N_EAR_SLOT},
+    EAR_X_NONE,                                         /* (beta79: TARGET gone, SAVE > SAMPLES records) */
     EAR_REC_PAGE,
     {"STRETCH", F_BIPCT, -64, 63, 0, 0},
     {"SHIFT", F_SEMI, -24, 24, 0, 0},
@@ -61,13 +61,6 @@ static const param_desc_t DRUMS_X[EAR_NX] = {
  * a key or a pad played, stopped, picks it too) */
 enum { DL_TUNE, DL_DEC, DL_LVL, DL_PAN, DL_TONE, DL_SLOT, DL_N };
 static int16_t ds_le[NTRK][DV_NLANE][DL_N];
-/* (beta42, the owner: "para los drum kits faltan modificadores que le agreguen punch") EDIT > PUNCH on DRUM-S, the
- * part's own, 0 .. 100 each, 0 none (the kit as before): PUNCH the master's PUNCH on this kit alone (the larger of the
- * two), SNAP the attack's highs up over the first ~13 ms (the click of the beater), BOOM the lows up (a one-pole low-pass
- * at ~150 Hz added back: the body, the thump), DRIVE the hit driven into a soft knee, the level held (denser, fatter).
- * Kept with the project ('D' 'P', a block per part with one set) */
-enum { DP_PUNCH, DP_SNAP, DP_BOOM, DP_DRIVE, DP_N };
-static int16_t ds_pk[NTRK][DP_N];
 static volatile uint8_t ds_hit[NTRK];                   /* the lane last hit + 1 (the UI follows it, stopped) */
 static int32_t ds_lane_any(uint32_t ti, uint32_t k)     /* lane values k of part ti: any set */
 {
@@ -95,16 +88,6 @@ static const preset_t DRUMS_PRESETS[] = {
      .mono = TAG(DRUM), PAT(12)},
 };
 
-/* (beta32) FX > MASTER's PUNCH on DRUM-S, as DRUM-X's drum bus had it (gone with it; pnch_eff read by nothing since):
- * each hit by its age, its first ~3 ms up to x1.45, its body (~15 .. 115 ms) up to x1.7, back to unity by ~180 ms,
- * driven into a soft knee: the peak held, the body denser and louder, the tail whole. Q15, p 0..100, age in samples */
-static int32_t ds_punch(uint32_t age, int32_t p)
-{
-    int32_t up = 32768 + p * 150, body = 32768 + p * 230;
-    age >>= 5;                                          /* (the shape in steps of 32 samples) */
-    return age < 4u ? up : age < 20u ? up + (body - up) * (int32_t)(age - 4u) / 16
-                       : age < 160u ? body : age < 250u ? body + (32768 - body) * (int32_t)(age - 160u) / 90 : 32768;
-}
 
 /* a note's lane and its semitones from the lane's pitch (kit.c: the GM map, the extended key map's octave) */
 static uint32_t drums_lane(const track_t *t, uint32_t note, int32_t *st)
@@ -278,7 +261,10 @@ static void drums_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
         else if (dc >= 127)
             r = 0;
         else
-            r = 65536 / (1 + dc * dc / 24);
+            r = dc >= 12 ? 65535 / (1 + dc * dc / 24) : 14000 - 4638 * dc / 12;   /* (beta87, under 12: on down to a
+                                                         * ~25 ms hit, never cut to nothing) (beta87, the owner: "length de kit a partir de 4 para abajo deja
+                                                         * de hacer efecto": 65536 made e x r / 2 reach 2^31, the decay
+                                                         * turned round and the hit rang whole) */
         dec = ((e >> 8) * (r >> 1)) >> 7;              /* (e Q24 x r Q16, in 32 bits) */
         de = -dec / (int32_t)n;
     }

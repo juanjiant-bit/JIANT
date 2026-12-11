@@ -329,10 +329,17 @@ static int32_t ratio_d(const param_desc_t *d, int32_t v) { return ratio_of(d->mi
 #define LG_H_GRAPH 62
 /* (JIANT EAR) the rooms' layout (ui_room.c): the header 0..24, the pill tabs 27..44, the panel 48..176, the four balls
  * 176..240 over the four knobs; no footer */
+#ifdef EAR_LED                                 /* (LED: the play UI's bands, ui_play.c PL_*) */
+#define RM_GRAPH_Y 27
+#define RM_GRAPH_H 120
+#define RM_CARD_Y 147
+#define RM_CARD_H 93
+#else
 #define RM_GRAPH_Y 48
 #define RM_GRAPH_H 128
 #define RM_CARD_Y 176
 #define RM_CARD_H 64
+#endif
 #define LZ_LG_Y_GRAPH 150                 /* (0.8.5) .. under a lens's tabs: the tall cards 42..146, the strip 150..212 */
 
 /* (0.9.5 .. V10.8.17) the teaching hints (EUCLID's, MUTATE's, AUTOMATION's, PUNCH LANE's, each at most twice ever, counted in
@@ -658,21 +665,22 @@ static int page_visible(uint32_t i)
     if (PAGES[i].graph == GR_SWARM || PAGES[i].graph == GR_LYRIC || PAGES[i].graph == GR_LYRSTEP ||
         PAGES[i].graph == GR_DXSND || (PAGES[i].graph >= GR_FMOP && PAGES[i].graph <= GR_FMENV))
         return 0;
-    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_PK0)   /* (beta42) PUNCH: DRUM-S's */
-        return trk_eng(TSEL) == ENGI_DRUM;
+    if (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == ID_PK0 || PAGES[i].id[0] == ID_UN0))   /* (beta42) PUNCH: DRUM-S's;
+                                                         * (beta84) every engine's; (beta86) UNISON too */
+        return 1;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_MO0)   /* (beta44) MORPH: DRUM-S has its own (EDIT 2) */
         return trk_engp(TSEL)->sampled && trk_eng(TSEL) != ENGI_DRUM;
-    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_RS0)   /* (beta44) RESAMPLE: as TRIM */
-        return trk_engp(TSEL)->page_title[3] && str_eq(trk_engp(TSEL)->page_title[3], "REC");
-    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_TM0)   /* (beta42) TRIM: the engines that record */
-        return trk_engp(TSEL)->page_title[3] && str_eq(trk_engp(TSEL)->page_title[3], "REC");
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_DL0)   /* (beta36) SOUND, SOUND 2: DRUM-S's sounds */
         return trk_eng(TSEL) == ENGI_DRUM;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_VOICE && trk_eng(TSEL) == ENGI_DRUM)
         return 0;                                       /* (V10.7.63, the owner) PLAY not a kit's (POLY GLIDE PRIO): its
                                                          * KEY MAP on SOUND 4 */
-    if (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == P_LN1 || PAGES[i].id[0] == P_LN5))
-        return trk_engp(TSEL)->xd != 0;                 /* (JIANT EAR) EDIT 3, EDIT 4: an engine's extras */
+    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_LN5)
+        return trk_engp(TSEL)->xd && ear_nx(trk_engp(TSEL)) > 4u && trk_engp(TSEL)->xd[4].names != N_REC_SRC;   /* (beta79)
+                                                         * EDIT 4 the engines' REC no more (one recorder, SAVE >
+                                                         * SAMPLES); (beta80) SAMPLER's LOOP there */
+    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_LN1)
+        return trk_engp(TSEL)->xd != 0;                 /* (JIANT EAR) EDIT 3: an engine's extras */
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_MORPH && PAGES[i].graph == GR_NONE)
         return ear_nx(trk_engp(TSEL)) > 8u;             /* (JIANT EAR) EDIT 5: SHAPE */
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_ED_PIT)
@@ -1577,10 +1585,11 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         t->p[P_TVEL] = 0;                             /* every note at 100, its ACCENTs still 127 */
     if (e == &ENG_DRUM) {                             /* (DRUM-S, a kit: its KEY MAP kept) */
         t->p[P_LRTRG] = km;
-        memset(ds_pk[trk_slot(t)], 0, sizeof ds_pk[0]);   /* (beta42) PUNCH off */
         memset(ds_le[trk_slot(t)], 0, sizeof ds_le[0]);   /* (beta36) its sounds as the kit has them */
     }
     memset(mo_v[trk_slot(t)], 0, sizeof mo_v[0]);      /* (beta44) MORPH off */
+    memset(ds_pk[trk_slot(t)], 0, sizeof ds_pk[0]);    /* (beta42; beta84 every engine's) PUNCH off */
+    un_put(trk_slot(t), 0);                            /* (beta86) UNISON off */
     memset(ear_alt[trk_slot(t)], 0, sizeof ear_alt[0]);   /* (beta45) CYCLE, SKIP off */
     {   /* the sends */
         static const uint8_t FX_DEF[4] = {0, 24, 28, 36};

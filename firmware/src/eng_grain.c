@@ -73,6 +73,15 @@ static const preset_t GRAIN_PRESETS[] = {
      MODS(P_LN1, GT_PING, P_LN2, 12, P_LN3, 100, P_MORPH, GP_OSC)},
     {.name = "VOXSYN", TRIM(4), .e = {9, 60, 10, 80, 10, 20, 0, 0}, .env = {6, 64, 127, 30}, FX(0, 10, 10, 30), .mono = 1 | TAG(LEAD),
      MODS(P_LN1, GT_FREEZE, P_MORPH, GP_OSC, P_DXIMG, 5)},
+    /* (beta80) the voices: as oscillators (the vowel the formant: FORMANT, TALKER, VOXBASS), and a cloud (WHISPER) */
+    {.name = "FORMANT", TRIM(4), .e = {8, 98, 40, 80, 0, 40, 0, 0}, .env = {20, 64, 127, 60}, FX(0, 30, 20, 60), .mono = TAG(PAD),
+     MODS(P_LN1, GT_PING, P_LN2, 10, P_LN3, 100, P_MORPH, GP_OSC)},
+    {.name = "TALKER", TRIM(4), .e = {10, 75, 50, 80, 4, 30, 0, 0}, .env = {2, 64, 127, 40}, FX(0, 10, 30, 40), .mono = 1 | TAG(LEAD),
+     MODS(P_LN1, GT_FWD, P_LN2, 35, P_LN3, 127, P_MORPH, GP_OSC)},
+    {.name = "VOXBASS", TRIM(2), .e = {12, 78, 30, 80, 0, 0, 0, 0}, .env = {0, 64, 127, 20}, FX(0, 0, 0, 10), .mono = 1 | TAG(BASS),
+     PAT(2), MODS(P_LN1, GT_FREEZE, P_MORPH, GP_OSC, P_DXIMG, -5)},
+    {.name = "WHISPER", TRIM(10), .e = {13, 20, 60, 100, 40, 100, 10, 0}, .env = {40, 64, 127, 80}, FX(0, 30, 30, 70), .mono = TAG(PAD),
+     PAT(5), MODS(P_LN1, GT_FWD, P_LN2, 15, P_LN3, 127)},
     /* (beta17) on the mix (SLOT MST): a granular delay, FEEDBACK its echoes; HALO with SHIMMER, each echo higher */
     {.name = "ECHOES", .e = {17, 40, 50, 70, 30, 90, 0, 0}, .env = {20, 64, 127, 60}, FX(0, 20, 20, 50), .mono = TAG(FX),
      MODS(P_LN1, GT_FWD, P_LN2, 0, P_LN7, 127 - 80)},
@@ -119,6 +128,7 @@ static void grain_note_on(struct track *t, voice_t *v)
     ev->pos[0] = s && s->fr ? (uint32_t)clamp(t->p[P_E1], 0, 127) * s->fr / 128u << 16 : 0u;
     ev->td.hold = -1;                                      /* (the next grain: at once; OSC: its phase about to wrap) */
     ear_last_note[(uint32_t)(t - trk) % NTRK] = v->note;
+    ear_fs[(uint32_t)(t - trk) % NTRK].age = 0;
     ear_mo_n[(uint32_t)(t - trk) % NTRK]++;
 }
 

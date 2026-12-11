@@ -9,6 +9,11 @@
  * each glyph is rasterised at 1 << psh horizontal phases (S M L 2, S M 4 until 0.9.9-snd3: drawn at a pen of +0, +1/2 px);
  * cv_text takes the phase that puts it within a phase step of its true place. Blending uses a 16-entry
  * ramp per (ink, background) pair, cached, so a pixel costs a nibble read and a store. Colours come from the theme tokens. */
+#if (!defined(EAR_COLOR) || !EAR_COLOR) && !defined(EAR_NO_LED)
+#define EAR_LED 1                       /* (JIANT EAR Noir, the owner's approved "LED v2"): the screen an 80 x 80 matrix of
+                                         * LEDs, every 3 x 3 px a dot of 2 x 2 at one of four levels (sk_blit), the type a
+                                         * 5 x 7 face on that grid (text_run) */
+#endif
 typedef struct { uint16_t off, adv; int8_t bx, by; uint8_t bw, bh; } aag_t;   /* a glyph at a phase (ag) */
 typedef struct { uint16_t off, adv; } aagh_t;   /* (0.9.0) a glyph: its phases' lowest data offset, the advance */
 typedef struct {
@@ -144,8 +149,15 @@ static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
 }
 
 static uint8_t ux_skin, sk_dirty;                      /* (beta63) the skin (sk_c below); a change: every cell sent again */
+#ifdef EAR_LED
+static uint8_t led_style;                              /* (LED, Noir: the matrix fixed; COLOR its glow: DOTS DARK GLOW) */
+#endif
 static void palette_set(uint32_t i)
 {
+#ifdef EAR_LED
+    led_style = (uint8_t)(i % 3u);
+    i = UI_JIANT_INDEX;                                /* (always the ink skin: the LED look never goes) */
+#endif
     ux_skin = (uint8_t)(i % NPALETTES);
     sk_dirty = 1;
     const ui_pal_t *p = &UI_PALETTES[i % NPALETTES];
@@ -221,8 +233,13 @@ static const int16_t SK_M[7][12] = {
  * and the greys between for what is grey (the text, the lines); a colour a halftone of white dots on black, as dense as
  * the colour is bright (a 4 x 4 Bayer screen tied to the panel's pixels): every track its own texture. COLOR (HUESO's
  * place): the colours as they were */
+#ifdef EAR_NOIR
 #define SK_INK 0u
 #define SK_ID 5u
+#else                                                   /* (JIANT EAR Color: JIANT the colours as they are, no ink) */
+#define SK_INK 255u
+#define SK_ID 0u
+#endif
 static const uint8_t SK_B[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
 static uint16_t sk_in = 1, sk_out, sk_sk = 255, sk_lv;   /* the last colour: out (solid) or lv 1..16 (dots) */
 static uint16_t sk_c(uint16_t c)                        /* c (RGB565, as drawn) in the skin; ink: sk_lv set for dots */
@@ -230,6 +247,7 @@ static uint16_t sk_c(uint16_t c)                        /* c (RGB565, as drawn) 
     const int16_t *m = SK_M[ux_skin % 7u];
     int32_t r, g, b, o[3], k, mx, mn, l;
     if (c == sk_in && sk_sk == ux_skin) return sk_out;
+    if (c == 0xF821u || c == 0x2B5Fu) { sk_in = c; sk_sk = ux_skin; sk_lv = 0; return sk_out = c; }   /* (NOIR's colour fringes: as they are) */
     r = (c >> 11) << 3; r |= r >> 5; g = ((c >> 5) & 63) << 2; g |= g >> 6; b = (c & 31) << 3; b |= b >> 5;
     sk_in = c; sk_sk = ux_skin; sk_lv = 0;
     if (ux_skin == SK_INK) {
@@ -238,6 +256,17 @@ static uint16_t sk_c(uint16_t c)                        /* c (RGB565, as drawn) 
         if (mx - mn < 40) { o[0] = o[1] = o[2] = l; }
         else if ((l = (l + mx) / 2 * 17 / 256) >= 14) { o[0] = o[1] = o[2] = 255; }        /* bright: paper */
         else { sk_lv = (uint16_t)(l < 1 ? 1 : l); o[0] = o[1] = o[2] = 0; }
+#ifdef NOIR_PAL                                         /* (a study, emulator only: flat greys instead of the dots) */
+        {
+            static const uint8_t G6[6] = {0, 48, 96, 150, 205, 255};
+            int32_t v = sk_lv ? sk_lv * 255 / 16 : o[0], q;
+            sk_lv = 0;
+            if (NOIR_PAL == 2) { for (q = 0, k = 1; k < 6; k++) if ((v > G6[k] ? v - G6[k] : G6[k] - v) < (v > G6[q] ? v - G6[q] : G6[q] - v)) q = k; v = G6[q]; }
+            else v = (v + 42) / 85 * 85;
+            if (NOIR_PAL == 3) v = 255 - v;
+            o[0] = o[1] = o[2] = v;
+        }
+#endif
     } else
         for (k = 0; k < 3; k++) {
             o[k] = (m[k * 3] * r + m[k * 3 + 1] * g + m[k * 3 + 2] * b) / 256 + m[9 + k];
@@ -254,8 +283,49 @@ static uint16_t sk_px(uint16_t v, uint32_t x, uint32_t y)        /* a pixel (as 
     if (sk_lv) v = sk_lv > SK_B[(y & 3u) * 4u + (x & 3u)] ? 0xFFFFu : 0u;
     return (uint16_t)(v >> 8 | v << 8);
 }
+#ifdef EAR_LED
+/* (LED) a block's level 0..3 from its luminance; the four lights, as sent (byte-swapped) */
+#define LED_OFF 0x1515u                                 /* #151515: an LED off, still seen */
+static const uint16_t LED_KS[3][4] = {                 /* swapped; DOTS: #151515 #4a4a4a #8c8c8c #fff, DARK: the unlit
+                                                        * #080808, GLOW: #242424 #5a5a5a #a8a8a8 #fff */
+    {0xA210u, 0x494Au, 0x718Cu, 0xFFFFu}, {0x4108u, 0x494Au, 0x718Cu, 0xFFFFu}, {0x2421u, 0xCB5Au, 0x55ADu, 0xFFFFu}};
+#define LED_K LED_KS[led_style % 3u]
+static uint32_t led_lum(uint16_t v)                      /* v as sent (swapped): 0 .. 255 */
+{
+    uint32_t c = (uint16_t)(v >> 8 | v << 8), r = (c >> 11) << 3, g = ((c >> 5) & 63u) << 2, b = (c & 31u) << 3;
+    return (77u * r + 151u * g + 28u * b) >> 8;
+}
+static uint32_t led_lv(uint32_t l) { return l > 150u ? 3u : l > 80u ? 2u : l > 28u ? 1u : 0u; }
+/* the rows y .. y + h - 1 of a rectangle at x, w wide: every 3 x 3 block of the panel (its corner at multiples of 3)
+ * one dot, its 2 x 2 lit at the level of the block's mean (the part of the block inside the rectangle), the third row
+ * and column dark */
+static void led_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint32_t stride)
+{
+    uint32_t r, i;
+    for (r = 0; r < h; r++) {
+        uint16_t *o = sk_row[sk_k ^= 1u];
+        uint32_t ay = y + r, b0 = ay - ay % 3u, j0 = b0 < y ? y : b0, j1 = b0 + 3u < y + h ? b0 + 3u : y + h;
+        uint16_t lit = 0;
+        for (i = 0; i < w && i < 240u; i++) {
+            uint32_t ax = x + i;
+            if (ay % 3u == 2u || ax % 3u == 2u) { o[i] = 0; continue; }
+            if (i == 0 || ax % 3u == 0u) {                  /* (a new block: its mean) */
+                uint32_t a0 = ax - ax % 3u, c0 = a0 < x ? x : a0, c1 = a0 + 3u < x + w ? a0 + 3u : x + w, s = 0, n = 0, jj, ii;
+                for (jj = j0; jj < j1; jj++)
+                    for (ii = c0; ii < c1; ii++) { s += led_lum(px[(jj - y) * stride + (ii - x)]); n++; }
+                lit = LED_K[led_lv(n ? s / n : 0u)];
+            }
+            o[i] = lit;
+        }
+        lcd_blit(x, ay, w, 1u, o);
+    }
+}
+#endif
 static void sk_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint32_t stride)
 {
+#ifdef EAR_LED
+    if (ux_skin == SK_INK) { led_blit(x, y, w, h, px, stride); return; }
+#endif
     uint32_t r, i;
     if (ux_skin == SK_ID) {
         if (w == stride) lcd_blit(x, y, w, h, px);
@@ -272,6 +342,17 @@ static void sk_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16
 static void sk_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
     uint32_t r, i;
+#ifdef EAR_LED
+    if (ux_skin == SK_INK && w <= 240u) {                /* (a fill: its dots, all at its colour's level) */
+        uint16_t lit = LED_K[led_lv(led_lum(swap16(c)))];
+        for (r = 0; r < h; r++) {
+            uint16_t *o = sk_row[sk_k ^= 1u];
+            for (i = 0; i < w; i++) o[i] = (y + r) % 3u == 2u || (x + i) % 3u == 2u ? 0u : lit;
+            lcd_blit(x, y + r, w, 1u, o);
+        }
+        return;
+    }
+#endif
     if (ux_skin == SK_ID) { lcd_fill(x, y, w, h, c); return; }
     c = sk_c(c);
     if (!sk_lv || w > 240u) { lcd_fill(x, y, w, h, c); return; }
@@ -840,6 +921,134 @@ static int32_t kern(const aafont_t *f, uint32_t a, uint32_t b)       /* 1/16 px 
 
 static uint32_t fold(const aafont_t *f, uint32_t c) { return c >= 'a' && c <= 'z' && f->last < 'a' ? c - 32u : c; }
 
+static const uint8_t LED_F[64][5] = {
+    {0x00, 0x00, 0x00, 0x00, 0x00},   /*   */
+    {0x00, 0x00, 0x5F, 0x00, 0x00},   /* ! */
+    {0x00, 0x03, 0x00, 0x03, 0x00},   /* " */
+    {0x14, 0x7F, 0x14, 0x7F, 0x14},   /* # */
+    {0x20, 0x2E, 0x6B, 0x3A, 0x02},   /* $ */
+    {0x63, 0x13, 0x08, 0x64, 0x63},   /* % */
+    {0x76, 0x49, 0x15, 0x62, 0x10},   /* & */
+    {0x00, 0x00, 0x03, 0x00, 0x00},   /* ' */
+    {0x00, 0x1C, 0x22, 0x41, 0x00},   /* ( */
+    {0x00, 0x41, 0x22, 0x1C, 0x00},   /* ) */
+    {0x2A, 0x1C, 0x3E, 0x1C, 0x2A},   /* * */
+    {0x08, 0x08, 0x3E, 0x08, 0x08},   /* + */
+    {0x00, 0x40, 0x30, 0x00, 0x00},   /* , */
+    {0x00, 0x08, 0x08, 0x08, 0x00},   /* - */
+    {0x00, 0x60, 0x60, 0x00, 0x00},   /* . */
+    {0x60, 0x10, 0x08, 0x04, 0x03},   /* / */
+    {0x3E, 0x51, 0x49, 0x45, 0x3E},   /* 0 */
+    {0x00, 0x42, 0x7F, 0x40, 0x00},   /* 1 */
+    {0x42, 0x61, 0x51, 0x49, 0x46},   /* 2 */
+    {0x41, 0x49, 0x49, 0x49, 0x36},   /* 3 */
+    {0x18, 0x14, 0x12, 0x7F, 0x10},   /* 4 */
+    {0x27, 0x45, 0x45, 0x45, 0x39},   /* 5 */
+    {0x3E, 0x49, 0x49, 0x49, 0x30},   /* 6 */
+    {0x01, 0x71, 0x09, 0x05, 0x03},   /* 7 */
+    {0x36, 0x49, 0x49, 0x49, 0x36},   /* 8 */
+    {0x06, 0x49, 0x49, 0x49, 0x3E},   /* 9 */
+    {0x00, 0x36, 0x36, 0x00, 0x00},   /* : */
+    {0x00, 0x46, 0x36, 0x10, 0x00},   /* ; */
+    {0x08, 0x14, 0x22, 0x41, 0x00},   /* < */
+    {0x14, 0x14, 0x14, 0x14, 0x14},   /* = */
+    {0x00, 0x41, 0x22, 0x14, 0x08},   /* > */
+    {0x02, 0x01, 0x01, 0x59, 0x06},   /* ? */
+    {0x56, 0x49, 0x75, 0x1D, 0x2E},   /* @ */
+    {0x7E, 0x09, 0x09, 0x09, 0x7E},   /* A */
+    {0x7F, 0x49, 0x49, 0x49, 0x36},   /* B */
+    {0x3E, 0x41, 0x41, 0x41, 0x22},   /* C */
+    {0x7F, 0x41, 0x41, 0x41, 0x3E},   /* D */
+    {0x7F, 0x49, 0x49, 0x49, 0x41},   /* E */
+    {0x7F, 0x09, 0x09, 0x09, 0x01},   /* F */
+    {0x3E, 0x41, 0x49, 0x49, 0x7A},   /* G */
+    {0x7F, 0x08, 0x08, 0x08, 0x7F},   /* H */
+    {0x00, 0x41, 0x7F, 0x41, 0x00},   /* I */
+    {0x30, 0x40, 0x41, 0x3F, 0x01},   /* J */
+    {0x7F, 0x08, 0x14, 0x22, 0x41},   /* K */
+    {0x7F, 0x40, 0x40, 0x40, 0x40},   /* L */
+    {0x7F, 0x02, 0x0C, 0x02, 0x7F},   /* M */
+    {0x7F, 0x04, 0x08, 0x10, 0x7F},   /* N */
+    {0x3E, 0x41, 0x41, 0x41, 0x3E},   /* O */
+    {0x7F, 0x09, 0x09, 0x09, 0x06},   /* P */
+    {0x3E, 0x41, 0x51, 0x21, 0x5E},   /* Q */
+    {0x7F, 0x09, 0x19, 0x29, 0x46},   /* R */
+    {0x46, 0x49, 0x49, 0x49, 0x31},   /* S */
+    {0x01, 0x01, 0x7F, 0x01, 0x01},   /* T */
+    {0x3F, 0x40, 0x40, 0x40, 0x3F},   /* U */
+    {0x1F, 0x20, 0x40, 0x20, 0x1F},   /* V */
+    {0x3F, 0x40, 0x38, 0x40, 0x3F},   /* W */
+    {0x63, 0x14, 0x08, 0x14, 0x63},   /* X */
+    {0x03, 0x04, 0x78, 0x04, 0x03},   /* Y */
+    {0x61, 0x51, 0x49, 0x45, 0x43},   /* Z */
+    {0x00, 0x7F, 0x41, 0x41, 0x00},   /* [ */
+    {0x41, 0x02, 0x04, 0x08, 0x10},   /* bs */
+    {0x00, 0x41, 0x41, 0x7F, 0x00},   /* ] */
+    {0x04, 0x02, 0x01, 0x02, 0x04},   /* ^ */
+    {0x40, 0x40, 0x40, 0x40, 0x40},   /* _ */
+};
+#ifdef EAR_LED
+/* (LED) the type: a 5 x 7 face, each of its dots a 3 x 3 block on the panel's grid (the output makes it one LED); a
+ * letter 6 dots on. The capitals' middle where f's were; the line's top and left snapped to the grid */
+#define LED_ADV 18
+static int32_t led_scale = 1;                           /* (2: the big figures, ui_play.c) */
+static int32_t text_w(const aafont_t *f, const char *s)
+{
+    int32_t n = (int32_t)str_len(s);
+    (void)f;
+    return n ? n * LED_ADV * led_scale - 3 * led_scale : 0;
+}
+static void led_blk(int32_t x, int32_t y, int32_t n, uint16_t v)   /* an n x n block at canvas x, y (with cv_oy) */
+{
+    int32_t i, j;
+    for (j = 0; j < n; j++) {
+        int32_t py = y + j;
+        if (py < cv_cy0 || py >= cv_cy1) continue;
+        for (i = 0; i < n; i++)
+            if ((uint32_t)(x + i) < cv_w) cv_px[(uint32_t)py * cv_w + (uint32_t)(x + i)] = v;
+    }
+}
+static void led_draw(int32_t gx, int32_t gy, const char *s, uint16_t fg, uint16_t bg, int32_t S)   /* swapped inks; gy with cv_oy */
+{
+    int32_t n, pass, k;
+    for (pass = 0; pass < 2; pass++)                     /* a ring of dark round the letters, then the letters */
+        for (n = 0; s[n]; n++) {
+            uint32_t c = (uint8_t)s[n], col, row;
+            const uint8_t *g;
+            if (c >= 'a' && c <= 'z') c -= 32u;
+            g = LED_F[c >= 32u && c < 96u ? c - 32u : (c == (uint8_t)ELLIPSIS ? '.' - 32u : 0u)];
+            for (col = 0; col < 5u; col++)
+                for (row = 0; row < 7u; row++)
+                    if (g[col] >> row & 1u) {
+                        int32_t px = gx + (n * 6 + (int32_t)col) * S, py = gy + (int32_t)row * S;
+                        if (pass) led_blk(px, py, S, fg);
+                        else if (bg != fg) for (k = 0; k < 9; k++) if (k != 4) led_blk(px + (k % 3 - 1) * 3, py + (k / 3 - 1) * 3, 3, bg);
+                    }
+        }
+}
+/* (LED) s with its top left at canvas x, y (snapped to the grid), each of the face's dots sc LEDs; fg, bg as drawn
+ * (not swapped); returns the x after its last letter */
+static int32_t led_text(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg, int32_t sc)
+{
+    int32_t gx = x - ((x % 3) + 3) % 3, gy = y + cv_oy, n = (int32_t)str_len(s);
+    gy -= ((gy % 3) + 3) % 3;
+    led_draw(gx, gy, s, swap16(fg), swap16(bg), 3 * sc);
+    return gx + n * 18 * sc - 3 * sc;
+}
+static int32_t led_w(const char *s, int32_t sc) { int32_t n = (int32_t)str_len(s); return n ? (n * 18 - 3) * sc : 0; }
+static int32_t text_run(int32_t x, int32_t y, const aafont_t *f, const char *s, const uint16_t *rv, int32_t *bb)
+{
+    int32_t S = 3 * led_scale, cy = y - f->rise + (f == &AF_L ? AF_L_CAP_Y + AF_L_CAP_H / 2 : f == &AF_V ? AF_V_CAP_Y + AF_V_CAP_H / 2 :
+            f == &AF_M ? AF_M_CAP_Y + AF_M_CAP_H / 2 : f == &AF_X ? AF_X_CAP_Y + AF_X_CAP_H / 2 + 2 : AF_S_CAP_Y + AF_S_CAP_H / 2);
+    int32_t gy = cy + cv_oy - 7 * S / 2, gx = x, n;
+    gy -= ((gy % 3) + 3) % 3;                            /* (on the grid) */
+    gx -= ((gx % 3) + 3) % 3;
+    if (rv) led_draw(gx, gy, s, rv[15], rv[0], S);
+    n = (int32_t)str_len(s);
+    bb[0] = gx; bb[1] = gy - cv_oy; bb[2] = gx + (n ? n * 6 * S - S : 0); bb[3] = gy - cv_oy + 7 * S;
+    return (n * 6 * S + (x - gx)) * 16;
+}
+#else
 static int32_t text_w(const aafont_t *f, const char *s)
 {
     int32_t pen = 0;
@@ -905,6 +1114,7 @@ static int32_t text_run(int32_t x, int32_t y, const aafont_t *f, const char *s, 
     bb[3] = y1;
     return pen;
 }
+#endif /* EAR_LED */
 /* (0.9.5) a text's ink box on the canvas (its rows with cv_oy), kept for an overlay to keep clear of (cv_txt) */
 static void cv_txt_note(int32_t x0, int32_t y0, int32_t x1, int32_t y1)
 {

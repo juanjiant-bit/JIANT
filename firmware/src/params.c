@@ -363,6 +363,7 @@ static const param_desc_t DXIMG_DESC = {"IMAGE", F_INT, 0, 127, 0, 0};       /* 
 #define ID_MU0 0xE4u                                    /* (V10.16) SEQ > MUTATE's four (EK_U0 + 0..3) */
 static const param_desc_t *eu_desc(uint32_t k, int16_t **valp);
 static const param_desc_t *sc_desc(uint32_t k, int16_t **valp);   /* (V10.25) ui_scene.c */
+#define ID_RD0 0xDBu                                    /* (beta66) SEQ > RADIO's four (ui_gen.c rd_desc): past SEQ's */
 #define ID_GN0 0xC0u                                    /* (JIANT EAR) SEQ > GEN's four (ui_gen.c gn_desc) */
 static const param_desc_t *gn_desc(uint32_t k, int16_t **valp);
 static const char *const N_CVOI[] = {"CLOSE", "LEAD", "OPEN", "+BASS", 0};
@@ -615,19 +616,24 @@ static const param_desc_t DL_DESC[7] = {
 #define ID_TM0 0xC4u
 _Static_assert(ID_GN0 + 4u <= ID_TM0 && ID_TM0 + 4u <= 0xDFu, "TRIM's ids past GEN's");
 static int16_t tm_v[4] = {0, 100, 0, 0};
-static uint8_t tm_go;                                   /* OCT+ on TRIM: its DO (ui_input.c; smp_bank.c tm_poll) */
 static const char *const N_TM_SLOT[] = {"THIS", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
                                         "15", "16", 0};
-static const char *const N_TM_DO[] = {"-", "CUT", "SAVE", 0};
+static const char *const N_TM_DO[] = {"-", "CUT", "CHOP", "RESET", "SAVE", 0};   /* (beta79: the slot's whole care here) */
 static const param_desc_t TM_DESC[4] = {
     {"START", F_PCT, 0, 100, 0, 0}, {"END", F_PCT, 0, 100, 100, 0}, {"SLOT", F_ENUM, 0, 16, 0, N_TM_SLOT},
-    {"DO", F_ENUM, 0, 2, 0, N_TM_DO},
+    {"DO", F_ENUM, 0, 4, 0, N_TM_DO},
 };
 /* (beta42) EDIT > PUNCH on DRUM-S: PUNCH SNAP BOOM DRIVE, the part's (eng_drums.c ds_pk) */
 #define ID_PK0 0xC8u
 _Static_assert(ID_TM0 + 4u <= ID_PK0 && ID_PK0 + 4u <= 0xDFu, "PUNCH's ids past TRIM's");
 static const param_desc_t PK_DESC[4] = {
     {"PUNCH", F_PCT, 0, 100, 0, 0}, {"SNAP", F_PCT, 0, 100, 0, 0}, {"BOOM", F_PCT, 0, 100, 0, 0}, {"DRIVE", F_PCT, 0, 100, 0, 0},
+};
+/* (beta86) EDIT > UNISON on every engine: DETUNE VOICES WIDTH MIX, the part's (ear.c un_v, ear_uni) */
+#define ID_UN0 0xA8u
+_Static_assert(P_COUNT < ID_UN0 && ID_UN0 + 4u <= 0xB0u, "UNISON's ids past the parameters, under OTT's");
+static const param_desc_t UN_DESC[4] = {
+    {"DETUNE", F_PCT, 0, 100, 0, 0}, {"VOICES", F_INT, 1, 4, 2, 0}, {"WIDTH", F_PCT, 0, 100, 60, 0}, {"MIX", F_PCT, 0, 100, 60, 0},
 };
 /* (beta44) EDIT > MORPH on SAMPLER GRAIN EXT: MORPH TO BLEND MOVE, the part's (ear.c mo_v, ear_morph) */
 #define ID_MO0 0xCCu
@@ -641,12 +647,17 @@ static const param_desc_t MO_DESC[4] = {
  * slot) and DO (OCT+: GO, at the next bar while playing); the REC page's RATE (smp_bank.c rs_poll) */
 #define ID_RS0 0xD0u
 _Static_assert(ID_MO0 + 4u <= ID_RS0 && ID_RS0 + 4u <= 0xDFu, "RESAMPLE's ids past MORPH's");
-static int16_t rs_v[4] = {1, 2, 0, 0};
-static uint8_t rs_go;                                   /* OCT+ on RESAMPLE (ui_input.c; smp_bank.c rs_poll) */
-static const char *const N_RS_DO[] = {"-", "GO", 0};
+/* (beta79, the owner: "si es logico poner el rec adentro de los engines o deberia ser su propio ...") SAVE > SAMPLES: the
+ * one recorder of the sixteen slots every engine plays (SAMPLER its SLOT, DRUM-S its KIT, GRAIN, RADIO): SLOT (shared
+ * with TRIM's), SRC (THIS: the selected track), BARS, RATE; OCT+ records (smp_bank.c rs_poll), OCT- calls it off. The
+ * engines' own REC pages gone. (Its ids RESAMPLE's: SRC BARS SLOT RATE) */
+static int16_t rs_v[4] = {1, 2, 0, 4};
+enum { SG_NONE, SG_REC, SG_STOP, SG_DO, SG_KREC, SG_KCHOP };   /* (smp_go: what the main loop does next) */
+static uint8_t smp_go, smp_go_k;                        /* OCT+ / OCT- on SAMPLES and TRIM, RADIO's capture into smp_go_k
+                                                         * (ui_input.c; smp_bank.c smp_go_poll) */
 static const param_desc_t RS_DESC[4] = {
-    {"SRC", F_ENUM, 0, 9, 1, N_REC_SRC}, {"BARS", F_ENUM, 0, 5, 2, N_REC_BARS}, {"TO", F_ENUM, 0, 16, 0, N_TM_SLOT},
-    {"DO", F_ENUM, 0, 1, 0, N_RS_DO},
+    {"SRC", F_ENUM, 0, 9, 1, N_REC_SRC}, {"BARS", F_ENUM, 0, 5, 2, N_REC_BARS}, {"SLOT", F_ENUM, 0, 15, 0, N_EAR_SLOT},
+    {"RATE", F_ENUM, 0, 5, 4, N_REC_RATE},
 };
 /* (beta46) FX > SLICER in SEQ (slicer.c sq_*): SL STEP (STEP, its RPT, MOD 1, MOD 2), SL STEP 2 (STEP, MOD 3, MOD 4,
  * LOAD: a factory pattern, OCT+); the SLICER page's PAT is LEN there, DEPTH its MIX */
@@ -826,7 +837,7 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_
        GR_SLCR, GR_MOD, GR_PATS, GR_SONG, GR_TOOLS, GR_CHANCE, GR_MOTION, GR_EVENTS, GR_DXSND, GR_MSEQ, GR_SLPIT,
        GR_FMOP, GR_FMOP2, GR_FMENV,
        GR_COMP, GR_EUCLID, GR_MORPH, GR_DXIMG, GR_FUGUE, GR_SHAPE, GR_PUNCH, GR_BUSES, GR_FOCUS, GR_STAGE,
-       GR_LYRIC, GR_GCOMP, GR_LIVE, GR_SCENE, GR_SONGSAVE, GR_SPLIT, GR_SPLIT2, GR_LYRSTEP, GR_TRACKGEN, GR_SWARM, GR_HARM, GR_CLAY, GR_GEN };   /* append only */   /* (0.8.5:
+       GR_LYRIC, GR_GCOMP, GR_LIVE, GR_SCENE, GR_SONGSAVE, GR_SPLIT, GR_SPLIT2, GR_LYRSTEP, GR_TRACKGEN, GR_SWARM, GR_HARM, GR_CLAY, GR_GEN, GR_RADIO };   /* append only */   /* (0.8.5:
                                                          * LENTE's EDIT > FOCUS, ENV > STAGE) */   /* (0.6.99) FX > PUNCH: the punch-in lane */   /* (JIANT 0.6.39) SEQ > COMP: the step components (ui_input.c comp_*, ui_graph.c graph_comp) */   /* (JIANT 0.6.10, from Felucca 1.5: FM6's operator pages, ui_fm6op.c) */
 
 typedef struct {
@@ -1015,11 +1026,11 @@ static const page_t PAGES[] = {
     {"SOUND 2", FAM_EDIT, SC_TRACK, GR_NONE, {ID_DL0, ID_DL0 + 4u, ID_DL0 + 5u, ID_DL0 + 6u}},   /* .. its PAN TONE SLOT */
     {"PUNCH", FAM_EDIT, SC_TRACK, GR_NONE, {ID_PK0, ID_PK0 + 1u, ID_PK0 + 2u, ID_PK0 + 3u}},   /* (beta42) DRUM-S: PUNCH
                                                          * SNAP BOOM DRIVE */
+    {"UNISON", FAM_EDIT, SC_TRACK, GR_NONE, {ID_UN0, ID_UN0 + 1u, ID_UN0 + 2u, ID_UN0 + 3u}},   /* (beta86) every engine: the analog detune */
     {"MORPH", FAM_EDIT, SC_TRACK, GR_NONE, {ID_MO0, ID_MO0 + 1u, ID_MO0 + 2u, ID_MO0 + 3u}},   /* (beta44) SAMPLER GRAIN
                                                          * EXT: MORPH TO BLEND MOVE */
-    {"RESAMPLE", FAM_EDIT, SC_TRACK, GR_NONE, {ID_RS0, ID_RS0 + 1u, ID_RS0 + 2u, ID_RS0 + 3u}},   /* (beta44) SRC BARS TO
-                                                         * DO */
-    {"TRIM", FAM_EDIT, SC_TRACK, GR_NONE, {ID_TM0, ID_TM0 + 1u, ID_TM0 + 2u, ID_TM0 + 3u}},   /* (beta42) the slot's START
+    {"SAMPLES", FAM_SAVE, SC_GLOBAL, GR_NONE, {ID_RS0 + 2u, ID_RS0, ID_RS0 + 1u, ID_RS0 + 3u}},   /* (beta79) the recorder: SLOT SRC BARS RATE */
+    {"TRIM", FAM_SAVE, SC_GLOBAL, GR_NONE, {ID_TM0, ID_TM0 + 1u, ID_RS0 + 2u, ID_TM0 + 3u}},   /* (beta79) the slot: START END SLOT DO
                                                          * END, SLOT, DO: CUT, SAVE */
     {"SOUND 3", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (JIANT 0.4) MODE, the pitch modulation, DRIVE */
     {"SOUND 4", FAM_EDIT, SC_TRACK, GR_DXSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (JIANT 0.6.54) LAYER, FEEDBK, SEND */
@@ -1082,6 +1093,8 @@ static const page_t PAGES[] = {
                                                          * HITS STEPS ROTATE, LANE / VARY (ui_euclid.c) */
     {"GEN", FAM_SEQ, SC_TRACK, GR_GEN, {ID_GN0, ID_GN0 + 1u, ID_GN0 + 2u, ID_GN0 + 3u}},   /* (JIANT EAR) the dice: STYLE
                                                          * DENS SWING SEED, the six tracks thrown (ui_gen.c) */
+    {"" /* RADIO: an engine now (beta78, eng_radio.c) */, FAM_SEQ, SC_TRACK, GR_NONE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (beta66) the stations:
+                                                         * DIAL SIGNAL FORM BARS (ui_gen.c) */
     /* (0.8.5) LENTE everywhere (ui_lens.c): pages the mock-up added, appended (the table's order is no one's index) */
     {"LEVEL", FAM_EDIT, SC_TRACK, GR_NONE, {ID_GAIN, P_LEVEL, P_PAN, 0xFF}},   /* (V10.8.44, the owner: "GAIN near the first parameters") a synth's GAIN LEVEL PAN, after EDIT (the plain MORE's row) */   /* (V10.7.60: was PLAY 2's ALLOC UNISON VEL PRIO) */   /* ALLOC, UNISON's detune (in TP since
                                                          * Felucca, on no page until 0.8.5), (after V10.7.2) VEL,
@@ -1205,13 +1218,17 @@ static uint8_t eu_hold;                                 /* (ui_euclid.c: OCT+ he
  * left out at its odds) */
 static const char *const N_ALT_CYC[] = {"OFF", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
                                         "16", 0};
-static const param_desc_t ALT_DESC[3] = {{"CYCLE", F_ENUM, 0, 15, 0, N_ALT_CYC}, {"SKIP", F_PCT, 0, 100, 0, 0},
-                                         {"FADE", F_PCT, 0, 127, 20, 0}};
+static const param_desc_t ALT_DESC[4] = {{"CYCLE", F_ENUM, 0, 15, 0, N_ALT_CYC}, {"SKIP", F_PCT, 0, 100, 0, 0},
+                                         {"FADE", F_PCT, 0, 127, 20, 0}, {"GRID", F_INT, 2, 16, 8, N_BT_GRID}};
 static const param_desc_t *ear_alt_desc(uint32_t id, int16_t **valp)
 {
     track_t *t = TSEL;
-    uint32_t e = eng_idx(t->eng_req), ti = trk_slot(t) % NTRK, mode = (uint32_t)clamp(t->p[P_E3], 0, 5);
-    if (e == ENGI_SAMPLE && id == P_LN2 && mode != SM_SLICE) {
+    uint32_t e = eng_idx(t->eng_req), ti = trk_slot(t) % NTRK, mode = (uint32_t)clamp(t->p[P_E3], 0, SM_N - 1);
+    if (e == ENGI_SAMPLE && id == P_LN2 && mode == SM_BEAT) {   /* (beta80) BEAT: the grid its pieces fall on */
+        *valp = &t->p[P_LN2];
+        return &ALT_DESC[3];
+    }
+    if (e == ENGI_SAMPLE && id == P_LN2 && mode != SM_SLICE && mode != SM_CHOP) {
         *valp = &ear_alt[ti][0];
         return &ALT_DESC[0];
     }
@@ -1288,6 +1305,14 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = k == 0u ? &sq_ui[0] : k == 6u ? &sq_ui[1] : &sq_v[(uint32_t)(sq_ui[0] - 1) % SQ_N][k - 1u];
         return &SQ_DESC[k];
     }
+    if (id - ID_RS0 < 4u) {                           /* (beta79) SAMPLES' (global pages: before song.g) */
+        *valp = &rs_v[id - ID_RS0];
+        return &RS_DESC[id - ID_RS0];
+    }
+    if (id - ID_TM0 < 4u) {                           /* (beta42) TRIM's */
+        *valp = &tm_v[id - ID_TM0];
+        return &TM_DESC[id - ID_TM0];
+    }
     if (pg->scope == SC_GLOBAL) {
         if (pg->graph == GR_SLCR && song.g[G_SLMODE] == SLM_SEQ && (id == G_SLPAT || id == G_SLDEP)) {   /* (beta46) */
             *valp = id == G_SLPAT ? &sq_len : &song.g[G_SLDEP];
@@ -1320,17 +1345,13 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = &ds_pk[song.sel % NTRK][id - ID_PK0];
         return &PK_DESC[id - ID_PK0];
     }
+    if (id - ID_UN0 < 4u) {                           /* (beta86) UNISON's */
+        *valp = &un_v[song.sel % NTRK][id - ID_UN0];
+        return &UN_DESC[id - ID_UN0];
+    }
     if (id - ID_MO0 < 4u) {                           /* (beta44) MORPH's */
         *valp = &mo_v[song.sel % NTRK][id - ID_MO0];
         return &MO_DESC[id - ID_MO0];
-    }
-    if (id - ID_RS0 < 4u) {                           /* (beta44) RESAMPLE's */
-        *valp = &rs_v[id - ID_RS0];
-        return &RS_DESC[id - ID_RS0];
-    }
-    if (id - ID_TM0 < 4u) {                           /* (beta42) TRIM's */
-        *valp = &tm_v[id - ID_TM0];
-        return &TM_DESC[id - ID_TM0];
     }
     if (id - ID_OT0 < OT_N) {                         /* (V10.8.71) FX > OTT's */
         *valp = &ott_v[song.sel % NTRK][id - ID_OT0];

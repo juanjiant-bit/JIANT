@@ -48,7 +48,7 @@ static uint32_t room_of(void)
     }
     if (ui.home)
         return RM_HOME;
-    if (cur_page()->graph == GR_GEN)
+    if (cur_page()->graph == GR_GEN || cur_page()->graph == GR_RADIO)
         return RM_GEN;
     if (cur_page()->fam == FAM_EDIT && trk_engp(TSEL) == &ENG_GRAIN)
         return RM_GRAIN;

@@ -192,6 +192,9 @@ static const menu_flag_t *menu_flag(uint32_t row)
 static uint32_t menu_n(uint32_t row)
 {
     const vel_row_t *vr = vel_row(row);
+#ifdef EAR_LED
+    if (row == MI_COLOR) return 3u;                    /* (LED: the matrix's glow) */
+#endif
     return row == MI_COLOR ? NPALETTES : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD || row == MI_BT || row == MI_HELP || row == MI_FLASH ? 3u :
            row == MI_HOLD || row == MI_MIDIOUT || row == MI_LEARN ? 4u : vr ? vr->n : row == MI_OCTBEND ? 8u : row == MI_MIDIMAP ? MLM_N : row == MI_USB ? 6u : row == MI_SERIAL ? 5u + FELUCCA_USB_HOST : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF ? NELEM(SCROFF_N) : 2u;
 }
@@ -205,7 +208,11 @@ static uint32_t menu_get(uint32_t row)
     if (vr)                                            /* (V10.6z6) */
         return ((*vr->b >> vr->sh) ^ vr->x) & vr->m;
     switch (row) {
+#ifdef EAR_LED
+    case MI_COLOR: return settings.palette % 3u;
+#else
     case MI_COLOR: return settings.palette % NPALETTES;
+#endif
     case MI_SCOPE: return ui_scope != 0u;
     case MI_HELP: return ui_help_off & 1u ? 0u : ui_help_off & 4u ? 2u : 1u;   /* (beta43) OFF, ES, EN */
     case MI_PRSCR: return (ui_help_off >> 1) & 1u;   /* (V10.7.81, the owner) */
@@ -240,7 +247,11 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     if (vr)
         return vr->nm + v % vr->n * vr->w;
     switch (row) {
+#ifdef EAR_LED
+    case MI_COLOR: return v % 3u == 1u ? "DARK" : v % 3u ? "GLOW" : "DOTS";
+#else
     case MI_COLOR: return UI_PALETTES[v % NPALETTES].name;
+#endif
     case MI_SCOPE: return SCOPEOPT_N[v & 1u];
     case MI_HELP: return v % 3u == 2u ? "EN" : v % 3u ? "ES" : "OFF";   /* (beta43) the help's language */
     case MI_PRSCR: return v & 1u ? "MENU" : "SCROLL";

@@ -172,6 +172,8 @@ typedef struct {
                                                 * one per part with one set; absent: off */
     int8_t mo[NTRK][MO_N];                     /* (beta44) MORPH (ear.c mo_v): 'M' 'O' blocks after 'D' 'P', as those */
     int8_t al[NTRK][ALT_N];                    /* (beta45) CYCLE, SKIP (ear.c ear_alt): 'A' 'L' blocks after 'M' 'O' */
+    int8_t un[NTRK][UN_N];                     /* (beta86) UNISON (ear.c un_v): 'U' 'N' blocks after 'S' 'Q', one per part
+                                                * with one set; absent: off */
     uint8_t sq[1u + SQ_N * 5u];                /* (beta46) the SLICER's SEQ (slicer.c): LEN, then each step's RPT and four
                                                 * modifiers; an 'S' 'Q' block after 'A' 'L'; absent: LEN 0, the factory's
                                                 * ROLL on load */
@@ -674,6 +676,8 @@ static uint32_t proj_packed_size(const project_t *q)
     for (t = 0; t < NTRK; t++)                          /* (beta45) CYCLE, SKIP */
         if (proj_any(q->al[t], sizeof q->al[t])) n += 3u + sizeof q->al[t];
     n += q->sq[0] ? 3u + sizeof q->sq : 0u;             /* (beta46) SEQ */
+    for (t = 0; t < NTRK; t++)                          /* (beta86) UNISON */
+        if (proj_any(q->un[t], sizeof q->un[t])) n += 3u + sizeof q->un[t];
     return proj_blk(0, n, 0, q->ge, sizeof q->ge);      /* (V10.8.89) GLOBAL ENVELOPE */
 }
 static int proj_split_ok(const uint8_t *s)
@@ -905,6 +909,11 @@ static int proj_pack(project_store_t *out, const project_t *q)
         b[pos++] = 'S'; b[pos++] = 'Q'; b[pos++] = 0;
         memcpy(b + pos, q->sq, sizeof q->sq); pos += sizeof q->sq;
     }
+    for (t = 0; t < NTRK; t++)                          /* (beta86) UNISON */
+        if (proj_any(q->un[t], sizeof q->un[t])) {
+            b[pos++] = 'U'; b[pos++] = 'N'; b[pos++] = (uint8_t)t;
+            memcpy(b + pos, q->un[t], sizeof q->un[t]); pos += sizeof q->un[t];
+        }
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1314,6 +1323,11 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         memcpy(q->sq, b + pos + 3u, sizeof q->sq);
         pos += 3u + sizeof q->sq;
     }
+    memset(q->un, 0, sizeof q->un);                     /* (beta86) UNISON: as saved, else off */
+    while (proj_at(b, pos, room, 3u + sizeof q->un[0], PB('U', 'N')) && b[pos + 2u] < NTRK) {
+        memcpy(q->un[b[pos + 2u]], b + pos + 3u, sizeof q->un[0]);
+        pos += 3u + sizeof q->un[0];
+    }
     proj_new_tracks(q, nt);                             /* (a FUNC of fewer tracks: the rest at power-on) */
     for (t = nt; t < NTRK; t++)
         memset(q->fm6[t], 0, FM6_PACKED);
@@ -1432,6 +1446,8 @@ static __attribute__((noinline)) void proj_master_put(project_t *p)
         p->mo[k / MO_N][k % MO_N] = (int8_t)mo_v[k / MO_N][k % MO_N];
     for (k = 0; k < NTRK * ALT_N; k++)                  /* (beta45) CYCLE, SKIP */
         p->al[k / ALT_N][k % ALT_N] = (int8_t)ear_alt[k / ALT_N][k % ALT_N];
+    for (k = 0; k < NTRK * UN_N; k++)                   /* (beta86) UNISON */
+        p->un[k / UN_N][k % UN_N] = (int8_t)un_v[k / UN_N][k % UN_N];
     p->sq[0] = (uint8_t)clamp(sq_len, 1, (int32_t)SQ_N);   /* (beta46) SEQ */
     for (k = 0; k < SQ_N * 5u; k++)
         p->sq[1u + k] = (uint8_t)sq_v[k / 5u][k % 5u];
@@ -1589,6 +1605,7 @@ static void sound_put(project_t *p, uint32_t k)
         mo_v[k % NTRK][i] = (int16_t)clamp(p->mo[k % NTRK][i], 0, 100);
     for (i = 0; i < ALT_N; i++)                        /* (beta45) its CYCLE, SKIP */
         ear_alt[k % NTRK][i] = (int16_t)clamp(p->al[k % NTRK][i], 0, 100);
+    un_put(k % NTRK, p->un[k % NTRK]);                 /* (beta86) its UNISON */
     fm1_irq_on();
     if (t == TSEL)
         sync_reload = 1;
@@ -1648,6 +1665,8 @@ static int project_restore_runtime(const project_t *input)
             mo_v[k / MO_N][k % MO_N] = (int16_t)clamp(p->mo[k / MO_N][k % MO_N], 0, 100);
         for (k = 0; k < NTRK * ALT_N; k++)              /* (beta45) CYCLE, SKIP */
             ear_alt[k / ALT_N][k % ALT_N] = (int16_t)clamp(p->al[k / ALT_N][k % ALT_N], 0, 100);
+        for (k = 0; k < NTRK; k++)                      /* (beta86) UNISON */
+            un_put(k, p->un[k]);
         sq_put(p->sq);                                  /* (beta46) SEQ */
         tape_v[0] = p->tp[0] > 100u ? 100 : p->tp[0]; tape_v[1] = p->tp[1] > 100u ? 100 : p->tp[1];
         proj_mx_get(p);                                 /* (V10.7.59) the MACROS' routes */
