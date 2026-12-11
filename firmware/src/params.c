@@ -660,7 +660,8 @@ _Static_assert(ID_MO0 + 4u <= ID_RS0 && ID_RS0 + 4u <= 0xDFu, "RESAMPLE's ids pa
  * engines' own REC pages gone. (Its ids RESAMPLE's: SRC BARS SLOT RATE) */
 static int16_t rs_v[4] = {1, 2, 0, 4};
 enum { SG_NONE, SG_REC, SG_STOP, SG_DO, SG_KREC, SG_KCHOP };   /* (smp_go: what the main loop does next) */
-static uint8_t smp_go, smp_go_k;                        /* OCT+ / OCT- on SAMPLES and TRIM, RADIO's capture into smp_go_k
+static uint8_t smp_go, smp_go_k, smp_go_bars = 0xFFu, smp_go_rate, srec_sync = 1u;   /* (beta102: RADIO's capture: its
+                                                         * BARS (0xFF: SAMPLES'), RATE, and the bars its start waits for) */                        /* OCT+ / OCT- on SAMPLES and TRIM, RADIO's capture into smp_go_k
                                                          * (ui_input.c; smp_bank.c smp_go_poll) */
 static const param_desc_t RS_DESC[4] = {
     {"SRC", F_ENUM, 0, 9, 1, N_REC_SRC}, {"BARS", F_ENUM, 0, 5, 2, N_REC_BARS}, {"SLOT", F_ENUM, 0, 15, 0, N_EAR_SLOT},
