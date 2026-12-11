@@ -564,7 +564,8 @@ static void play_top_(void)
                 str_cpy(r, ttl, sizeof r);
                 if (TSEL->engine == ENGI_RADIO) str_cpy(r, rdx[song.sel % NTRK].hs > 60 ? "- - -" : rd_name(&rdx[song.sel % NTRK]), sizeof r);   /* (RADIO: the style heard) */
             }
-            else { str_cat(l, ttl, sizeof l); str_cpy(r, sub[0] ? sub : bpm, sizeof r); }
+            else { str_cat(l, ttl, sizeof l); str_cpy(r, sub[0] && (!pl_layer || ui.msg_t) ? sub : bpm, sizeof r); }   /* (beta101,
+                                                         * the owner: "no muestra el bpm": a layer held, the tempo, not HOLD) */
             if (tab_at) {                               /* (a page just turned: the track, the tab, its page) */
                 l[2] = 0;
                 str_cat(l, nm[lv], sizeof l);

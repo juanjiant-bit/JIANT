@@ -1434,7 +1434,9 @@ static __attribute__((noinline)) void layer_cards(uint32_t l)
         for (c = 0; c < 4u; c++) {
             uint32_t t = c + trk_base4();
             param_format(&TP[P_LEVEL], trk[t].p[P_LEVEL], val, &unit);
-            draw_column(c, "LEVEL", val, unit, glo_sounding(t) ? VAL(c) : T_DIM, RATIO(&TP[P_LEVEL], trk[t].p[P_LEVEL]),
+            char ln[8] = "T1 LVL";                      /* (beta101: which track's: four LEVELs said nothing) */
+            ln[1] = (char)('1' + t);
+            draw_column(c, ln, val, unit, glo_sounding(t) ? VAL(c) : T_DIM, RATIO(&TP[P_LEVEL], trk[t].p[P_LEVEL]),
                         trk_icon(t, 1));
         }
     } else if (l == LAYER_SAVE) {                       /* the section, LOOP / SONG, SONG REC, the song row */
@@ -1716,6 +1718,11 @@ static __attribute__((noinline)) void draw_layer(void)
             hold_banner(bn_nm, bn_k, pfx_rec_ok());     /* 0.6 s after the key, never a latch's) */
         cv_blit(0, PL_MID_Y);
     }
+#ifdef EAR_LED
+    led_big = 0;                                        /* (beta101, the owner: "un glitch con el hold de global") HOME's
+                                                         * picture reaches lower than a layer's: the knobs' rows drawn
+                                                         * whole under it, none of HOME's left there */
+#endif
     play_bot();                                         /* (JIANT EAR) the cards as the room's balls */
 }
 
