@@ -795,7 +795,7 @@ static uint32_t lz_fam(void)                            /* which lens */
 #ifndef VIS_ON_HOOK
 #define VIS_ON_HOOK 1                           /* (tests/ui_test.c: its older checks on the lens's layout, ut_vis) */
 #endif
-static int vis_on(void) { return VIS_ON_HOOK && pd_on() && !ui.layer && !ui.menu && !name_on() && large_kind() != LK_TALL && cur_page()->graph != GR_SWARM; }
+static int vis_on(void) { return VIS_ON_HOOK && !ui.confirm && !ui.layer && !ui.menu && !name_on() && large_kind() != LK_TALL && cur_page()->graph != GR_SWARM; }
 static int lz_mock_cards(void) { return lz_on() && lz_fam() <= LZ_FX; }
 /* the tab lit: the section's group shown, the menu's tab, a layer's view */
 static uint32_t menu_tab(void);

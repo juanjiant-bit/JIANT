@@ -14593,11 +14593,11 @@ static int test_vis(void)
     ok = ui.vis == 1u && swap16(host_screen[120u * 240u + 2u]) != T_THEME;
     bad += check("V10.9.11 VISUAL page: the knob at rest, the picture back", ok);
     ui.home = 1; ui.force = 1; frame();
-    ok = ui.vis == 0u && card_y() == LZ_CARD_Y;
+    ok = ui.vis == 1u;                                  /* (PRUEBA4: every page visual, HOME too) */
     ui.home = 0; go_title("ENV"); ui.menu = 1; ui.force = 1; frame();
     ok &= ui.vis == 0u;
     ui.menu = 0; ui.force = 1; frame();
-    bad += check("V10.9.11 VISUAL page: HOME and the menu keep their layout", ok);
+    bad += check("V10.9.11 VISUAL page: HOME visual too; the menu keeps its layout", ok);
     ut_vis = 0;
     ui_power_on(); frame();
     return bad;
