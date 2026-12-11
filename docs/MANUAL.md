@@ -2879,6 +2879,9 @@ the footer **MENU · DISPLAY · SCOPE  2/33**. The header says MENU · DISPLAY.
 | AUDIO | CLICK | OFF, REC (while a track is armed and playing), ON |
 | AUDIO | CLICK LEVEL | LOW, MID, HIGH |
 | AUDIO | COUNT-IN | OFF, 1 BAR, 2 BARS |
+| AUDIO | SYNC OUT | **OFF** (default), L SYNC, R SYNC, STEREO — see [Analog sync out](#analog-sync-out-sync-out) |
+| AUDIO | SYNC PPQN | 1 … 24, **2** (default) |
+| AUDIO | SYNC INVERT | **ON** (default), OFF |
 | AUDIO | TRACKS | **4** (default), 6 |
 | AUDIO | LOAD | ECO, LITE, **FULL** (default) — the same as GLO › SYSTEM KNOB 2 |
 | AUDIO | OCT BEND | OFF, 1, **2** (default), 3, 4, 5, 7, 12 ST — (V10.6z4) the expression keys: OCT+ held on a note bends up this far, OCT− a vibrato; OFF: OCT is the octave even with a note held (see Useful combinations) |
@@ -2954,6 +2957,29 @@ faded): a photo of that screen helps when you report a problem.
 ARP BASS LEAD DRUM, a track leading the others, PRESS) is gone, its page with it: SCL is KEY → CHORD → HARMONY. A project
 saved with SCENE on loads and plays without it (its block skipped). The song rows' scenes (ARRANGE KNOB 4, SCENE STORED)
 are another thing and stay.
+
+### Analog sync out (SYNC OUT)
+
+For gear that follows pulses on an audio input, such as a Teenage Engineering **Pocket Operator** (in **SY4**, or SY5) or
+a Volca. MENU > AUDIO has three settings, kept with the unit's settings (not in a project):
+
+- **SYNC OUT**: **OFF** (the default: the line out as always), **L SYNC** (the pulses on the left channel, the music
+  summed to mono on the right: what a Pocket Operator follows), **R SYNC** (the other way round) or **STEREO** (the
+  pulses on both channels and no music: the jack carries only the sync, and the music is still on USB audio).
+- **SYNC PPQN**: how many pulses a quarter note, 1 to 24; **2** (the default) is a Pocket Operator's and a Volca's.
+- **SYNC INVERT**: **ON** (the default) or OFF. The FM-1's headphone output turns the signal upside down, so with ON the
+  Pocket Operator gets the pulse the right way up; use OFF for an output that does not invert (the browser emulator
+  through a computer).
+
+The pulses follow the sequencer (the internal clock, or CLOCK USB / TRS), the first one with the first step, and only
+while it plays: none while stopped or in a count-in, so the Pocket Operator starts and stops with the FM-1. Each pulse is
+20 ms long (shorter at a high PPQN: half the period at most) at the DAC's **full level**, and just below zero between
+them.
+
+- **MASTER does not scale the pulses.** They also come out of the **built-in speaker**, loud, whether or not a cable is
+  plugged in (the firmware cannot tell). Leave SYNC OUT on OFF when nothing is connected to the jack, and turn down or
+  unplug whatever listens to the jack before trying a setting.
+- **USB audio never carries the pulses** (nor the metronome's click): it is the music, as with SYNC OUT OFF.
 
 ### Bluetooth MIDI and PROX (V10.13–V10.20)
 

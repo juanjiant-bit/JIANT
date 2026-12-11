@@ -206,7 +206,7 @@ static const char *menu_short(uint32_t row)          /* a card's label: the row'
 {
     static const struct { uint8_t row; char s[9]; } SH[] = {
         {MI_SCROFF, "SCR OFF"}, {MI_ACCEL, "ACCEL"}, {MI_BPMLOCK, "BPM LK"}, {MI_SCLLED, "SCL LEDS"}, {MI_LOWCUT, "SPK EQ"}, {MI_USB, "USB LVL"},
-        {MI_CLKLVL, "CLICK LV"}, {MI_RESTORE, "RESTORE"}, {MI_CPU, "CORES"}, {MI_CLOCK, "CPU MHZ"}, {MI_BT, "BT"}, {MI_PANEL, "CALIBR"},
+        {MI_CLKLVL, "CLICK LV"}, {MI_PPQN, "PPQN"}, {MI_SYNCINV, "INVERT"}, {MI_RESTORE, "RESTORE"}, {MI_CPU, "CORES"}, {MI_CLOCK, "CPU MHZ"}, {MI_BT, "BT"}, {MI_PANEL, "CALIBR"},
         {MI_AT, "AFTERT"}, {MI_VLEARN, "V.LEARN"}};
     uint32_t k;
     for (k = 0; k < NELEM(SH); k++)
@@ -297,8 +297,9 @@ static __attribute__((noinline)) void menu_panel(void)
         cv_text(10, 6 - AF_X_CAP_Y, &AF_X, b, T_THEME);
         if (!nv)
             return;
-        for (k = 0; k < nv && k < 18u; k++) {
-            int32_t x = 8 + (int32_t)(k % 3u) * 75, y = 16 + (int32_t)(k / 3u) * 20;
+        uint32_t k0 = nv > 18u && cur >= 18u ? nv - 18u : 0u;   /* (SYNC PPQN's 24: the first 18 chips, or the last 18 from 19 up) */
+        for (k = k0; k < nv && k < k0 + 18u; k++) {
+            int32_t x = 8 + (int32_t)((k - k0) % 3u) * 75, y = 16 + (int32_t)((k - k0) / 3u) * 20;
             uint16_t bg = k == cur ? T_TINT : T_RAISE;
             cv_rrect(x, y, 72, 18, 9, bg, cv_bg);       /* (V10.8.94: a pill, the pick ringed) */
             if (k == cur)

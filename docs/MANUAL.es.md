@@ -3049,6 +3049,9 @@ SCOPE  2/33**. El encabezado dice MENU · DISPLAY.
 | AUDIO | CLICK | OFF, REC (mientras una pista está armada y sonando), ON |
 | AUDIO | CLICK LEVEL | LOW, MID, HIGH |
 | AUDIO | COUNT-IN | OFF, 1 BAR, 2 BARS |
+| AUDIO | SYNC OUT | **OFF** (por defecto), L SYNC, R SYNC, STEREO — ver [Salida de sincronía analógica](#salida-de-sincronía-analógica-sync-out) |
+| AUDIO | SYNC PPQN | 1 … 24, **2** (por defecto) |
+| AUDIO | SYNC INVERT | **ON** (por defecto), OFF |
 | AUDIO | TRACKS | **4** (por defecto), 6 |
 | AUDIO | LOAD | ECO, LITE, **FULL** (por defecto) — lo mismo que GLO › SYSTEM KNOB 2 |
 | AUDIO | OCT BEND | OFF, 1, **2** (por defecto), 3, 4, 5, 7, 12 ST — (V10.6z4) las teclas de expresión: OCT+ mantenido sobre una nota dobla hasta acá, OCT− un vibrato; OFF: OCT es la octava aunque haya una nota mantenida (ver Combinaciones útiles) |
@@ -3130,6 +3133,29 @@ protección desvaneció): una foto de esa pantalla ayuda cuando reportás un pro
 CHORD ARP BASS LEAD DRUM, una pista guiando a las otras, PRESS) ya no está, ni su página: SCL es KEY → CHORD → HARMONY.
 Un proyecto guardado con SCENE prendido carga y suena sin él (su bloque se saltea). Las escenas de las filas de la
 canción (ARRANGE KNOB 4, SCENE STORED) son otra cosa y siguen.
+
+### Salida de sincronía analógica (SYNC OUT)
+
+Para equipos que siguen pulsos en una entrada de audio, como un **Pocket Operator** de Teenage Engineering (en **SY4**, o
+SY5) o un Volca. MENU > AUDIO tiene tres ajustes, que quedan en la configuración de la unidad (no en un proyecto):
+
+- **SYNC OUT**: **OFF** (por defecto: la salida de línea como siempre), **L SYNC** (los pulsos en el canal izquierdo, la
+  música sumada a mono en el derecho: lo que sigue un Pocket Operator), **R SYNC** (al revés) o **STEREO** (los pulsos
+  en los dos canales y nada de música: el jack lleva solo la sincronía, y la música sigue estando en el audio USB).
+- **SYNC PPQN**: cuántos pulsos por negra, de 1 a 24; **2** (por defecto) es el de un Pocket Operator y el de un Volca.
+- **SYNC INVERT**: **ON** (por defecto) u OFF. La salida de auriculares del FM-1 da vuelta la señal, así que con ON el
+  Pocket Operator recibe el pulso del lado correcto; usá OFF con una salida que no invierte (el emulador del navegador a
+  través de una computadora).
+
+Los pulsos siguen al secuenciador (el reloj interno, o CLOCK USB / TRS), el primero con el primer paso, y solo mientras
+suena: ninguno con el transporte parado ni durante una cuenta previa, así que el Pocket Operator arranca y para con el
+FM-1. Cada pulso dura 20 ms (menos con un PPQN alto: como mucho la mitad del período) a **nivel completo** del DAC, y
+apenas por debajo de cero entre uno y otro.
+
+- **MASTER no escala los pulsos.** También salen por el **parlante incorporado**, fuertes, haya o no un cable enchufado
+  (el firmware no puede saberlo). Dejá SYNC OUT en OFF cuando no hay nada conectado al jack, y bajá o desenchufá lo que
+  escuche el jack antes de probar un ajuste.
+- **El audio USB nunca lleva los pulsos** (ni el clic del metrónomo): es la música, igual que con SYNC OUT en OFF.
 
 ### MIDI por Bluetooth y PROX (V10.13–V10.20)
 

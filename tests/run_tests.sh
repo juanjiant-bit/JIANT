@@ -329,6 +329,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "audio: overload protection, bounded fades and DMA diagnostics" "$OUT/audio_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/click_test" tests/click_test.c -lm
     run "metronome and count-in: beats sample for sample (internal and external clock), accent, level, MASTER, not in USB, count-in timing, notes onto step 1" "$OUT/click_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/sync_out_test" tests/sync_out_test.c -lm
+    run "MENU > AUDIO > SYNC OUT: OFF bit for bit, L / R SYNC mono + pulses, STEREO pulses only, PPQN 1..24 on the grid, the pulse width, none stopped, USB unchanged" "$OUT/sync_out_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fit_test" tests/fit_test.c -lm
     run "FIT: exact loop spans, live controls, projects and arrangement" "$OUT/fit_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/probability_component_test" tests/probability_component_test.c -lm

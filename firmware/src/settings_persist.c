@@ -6,7 +6,7 @@
  * bold: no longer used (one font weight); kept as it was saved, unless it holds the HOLD setting (panel.c).
  * zoom: no longer used (the large readout); kept as it was saved, unless it holds the LEDS setting (panel.c).
  * favorites.factory[15][23]: JIANT_PAL_SEEN (JIANT 0.6.81). [15][20]: SKIN (JIANT 0.8.9; 0 = COLORS; 0.9.7: 3 AIR, new settings'). [15][19]: SCOPE (0.9.7; 0 = OFF). favorites.factory[15][28..31]: CLICK / CLICK LEVEL / COUNT-IN (1.1), STYLE, MENU's flags, [31] the layers seen (0.9.5: unused, kept as saved) (bytes no
- * engine uses; 0 in older settings = every one's default); [15][27]: SCREEN OFF (1.1.5; 0 = 30 MIN, the default).
+ * engine uses; 0 in older settings = every one's default); [15][29]: SYNC OUT, SYNC PPQN, SYNC INVERT (ported from Skiff, STYLE's byte; 0 = OFF, 2 PPQN, INVERT ON); [15][27]: SCREEN OFF (1.1.5; 0 = 30 MIN, the default).
  * [15][0..12] (0.9.5 .. V10.8.17): the teaching hints' counts (gone in V10.8.18: kept as saved, unused).
  * MENU's flags (ui.c PREF_*) are append-only bits whose 0 is the default: BPM LOCK (16) is clear in every older setting
  * = unlocked, LARGE (32) = OFF, RESTORE LAST OFF (128, 1.2) = ON, read as saved (nothing to migrate, so importing twice changes nothing). */
@@ -48,8 +48,13 @@ static int settings_import(persist_t *p, int n)
                                                     * COLORS, the one skin (0, as older firmware reads it) */
     if (p->favorites.factory[15][19] > 1u)         /* SCOPE (0.9.7, ui.c ui_scope): unknown = OFF (0, older settings too) */
         p->favorites.factory[15][19] = 0;
-    p->favorites.factory[15][29] = 0;             /* STYLE (retired: 1 LINE, 2 PIXEL): FLAT, the one style (0, as older firmware
-                                                    * reads it) */
+    {   /* STYLE (retired: 1 LINE, 2 PIXEL) and since SYNC OUT, SYNC PPQN, SYNC INVERT (ui.c ui_sync, sync_out.c): the PPQN
+         * bits of a STYLE kept (1, 2) or past 26 read as 2 PPQN (0); SYNC OUT and INVERT keep their bits */
+        uint32_t b = p->favorites.factory[15][29];
+        if ((b & 31u) == 1u || (b & 31u) == 2u || (b & 31u) > 26u)
+            b &= 0xE0u;
+        p->favorites.factory[15][29] = (uint8_t)b;
+    }
     {   /* CLICK, CLICK LEVEL, COUNT-IN (ui.c ui_rec_prefs): two bits each, 3 is no value: the default (0) */
         uint32_t b = p->favorites.factory[15][28], f;
         for (f = 0; f < 3u; f++)

@@ -35,6 +35,7 @@ static const uint8_t ED_MENU[][2] = {
     {MI_LCD, 34},                                      /* (V10.8.63) PANEL AUTO / A / B, DISPLAY (lcd.c) */
     {MI_SAVER, 33},                                    /* (V10.8.56) SAVER OFF / 1 / 3 / 5 / 10 MIN, DISPLAY */                     /* (V10.7.81) PRESETS SCROLL / MENU, DISPLAY */                                     /* (V10.7.60) HELP OFF / ON, a row of DISPLAY */   /* (V10.6z6) VELOCITY, VEL MIN, AFTERTOUCH, VEL LEARN,
                                                         * rows of CONTROL (vel.c) */
+    {MI_SYNC, 35}, {MI_PPQN, 36}, {MI_SYNCINV, 37},    /* SYNC OUT, SYNC PPQN, SYNC INVERT (sync_out.c), rows of AUDIO */
 };
 #define ED_MENU_N NELEM(ED_MENU)
 
