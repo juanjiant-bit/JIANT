@@ -418,8 +418,17 @@ static void draw_head(void)
 }
 /* full redraw: the strips (header, cards, panel, footer) cover the rest; only the BG between them is filled.
  * (0.8.5, the mock-up's skin) the cards RAISE boxes: no dividers between them (LINE: its rules) */
+#ifdef EAR_LED
+static uint32_t pl_kind(void);                          /* ui_play.c */
+#endif
 static void draw_frame(void)
 {
+#ifdef EAR_LED
+    if (pl_kind() != 0u)                                /* (PM_NONE: 0) (beta95, the owner: "con golpes y knobs aparecen pantallas grises y
+                                                         * negras") the play UI's strips cover the screen: no empty frame
+                                                         * first (the FM-1's panel takes ~77 ms a screen: it was seen) */
+        return;
+#endif
     lcd_fill(0, H_HEAD, 240, 240u - H_HEAD, T_BG);      /* (JIANT EAR) the room's ground under the header */
 }
 
