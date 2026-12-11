@@ -416,7 +416,8 @@ static void play_bot(void)
         str_cpy(b, v[0] ? v : "OCT+", sizeof b);
         if ((w = led_pw(b)) <= 17) led_ptext(x0 + (60 - w * 3) / 2, yo + 21, b, k);
         else {
-            b[4] = 0;
+            for (i = n = 0; b[i]; i++) if (b[i] != ' ' && b[i] != '-') b[n++] = b[i];   /* ("1 BAR": 1BAR, "DRUM-S": DRUM) */
+            b[n > 4 ? 4 : n] = 0;
             led_stext(x0 + (60 - ((int32_t)str_len(b) * 4 - 1) * 3) / 2, yo + 27, b, k);
         }
         if (pl_card[c].r >= 0) {                         /* (the bar: 18 dots, lit to the value, the rest dim) */
@@ -1572,12 +1573,13 @@ static void pm_presets(void)
 #ifdef EAR_LED                                          /* (LED: five rows, the one playing white, another engine's its name) */
     pl_ground(LED_0);
     if (!total) { led_text(0, 0, "NO PRESETS", LED_M, LED_0, 1); return; }
-    first = cur < 2u ? 0u : cur - 2u;
-    if (total > 5u && first + 5u > total) first = total - 5u;
-    for (i = first; i < total && i < first + 5u; i++) {
-        int32_t y = (int32_t)(i - first) * 24;
+    first = cur < 1u ? 0u : cur - 1u;                   /* (beta106: four rows 30 apart, the others dimmer; five 24 apart ran
+                                                         * together) */
+    if (total > 4u && first + 4u > total) first = total - 4u;
+    for (i = first; i < total && i < first + 4u; i++) {
+        int32_t y = (int32_t)(i - first) * 30 + 3;
         char nm[13], rt[8];
-        uint16_t c = i == cur ? LED_W : LED_M;
+        uint16_t c = i == cur ? LED_W : 0x2104u;
         e = preset_at(i, &k);
         if (e == NENGINES) up_name(k, nm); else str_cpy(nm, ENGINES[e]->presets[k].name, sizeof nm);
         rt[0] = 0;
@@ -4074,13 +4076,15 @@ static void ik_slots(uint32_t k, uint32_t rate)
     fmt_cat(b, (int32_t)(smp_top * 100u / SMP_ARENA));
     str_cat(b, ff < 4096u ? pl_tr("% LLENA", "% FULL") : "%", sizeof b);
 #ifdef EAR_LED                                          /* (LED: on the second line, right; who plays it, the third) */
-    if (ff < 4096u) { str_cpy(b, "FULL", sizeof b); }
-    else { str_cpy(b, "RAM ", sizeof b); fmt_cat(b, (int32_t)(smp_top * 100u / SMP_ARENA)); str_cat(b, "%", sizeof b); }
-    led_text(240 - led_w(b, 1), ik_y0 + 27, b, ff < 4096u ? LED_W : LED_M, LED_0, 1);
-    {
-        uint32_t m = slot_users(ikm_n), t, n = 0;
-        for (t = 0; t < NTRK; t++) if (m >> t & 1u) { b[n++] = 'T'; b[n++] = (char)('1' + t); b[n++] = ' '; }
-        if (n) { b[n - 1u] = 0; led_text(3, ik_y0 + 51, b, LED_M, LED_0, 1); }
+    {                                                   /* (beta106, the owner: "cosas solapadas": the lines over the wave; now
+                                                         * one line of the small face, right: who plays it, the room) */
+        uint32_t m = slot_users(ikm_n), t, n = 0, w;
+        for (t = 0; t < NTRK && n < 6u; t++) if (m >> t & 1u) { b[n++] = 'T'; b[n++] = (char)('1' + t); b[n++] = ' '; }
+        b[n] = 0;
+        if (ff < 4096u) str_cat(b, "FULL", sizeof b);
+        else { str_cat(b, "RAM ", sizeof b); fmt_cat(b, (int32_t)(smp_top * 100u / SMP_ARENA)); str_cat(b, "%", sizeof b); }
+        w = str_len(b) * 12u - 3u;
+        led_stext(240 - (int32_t)w, ik_y0 + 27, b, ff < 4096u ? LED_W : 0x8410u);
     }
 #else
     ik_tag(-236, ik_y1 - 12, b, ff < 4096u);
@@ -4097,12 +4101,23 @@ static void ik_slots(uint32_t k, uint32_t rate)
 static void ik_wave(const int16_t *lv, uint32_t n, int32_t lo, int32_t hi, int32_t upto, int32_t am)
 {
     int32_t c, y, mid = (gm_n - 6) / 2, h;
+#ifdef EAR_LED                                          /* (beta106: under the two lines of words, over the slots) */
+    int32_t hm = (gm_n - 6 - 11) / 2 - 1;
+    mid = (gm_n - 6 + 11) / 2;
+#endif
     for (c = 0; c < gm_c && c < upto; c++) {
         h = lv[(uint32_t)c * n / (uint32_t)gm_c] * am / 256;
+#ifdef EAR_LED
+        h = h * hm / (gm_n / 2 - 5); if (h > hm) h = hm;
+#endif
         for (y = -h; y <= h; y++) if (c >= lo && c < hi ? 1 : !((c + y) & 1)) gm_set(c, mid + y);
     }
 }
+#ifdef EAR_LED
+static void ik_post(int32_t c) { int32_t y; for (y = 11; y < gm_n - 7; y++) gm_set(c, y); }
+#else
 static void ik_post(int32_t c) { int32_t y; for (y = 4; y < gm_n - 8; y++) gm_set(c, y); }
+#endif
 /* EDIT REC: the take growing as it records (the head a post), the slot's waveform when it is in; where from, large */
 static const char *const FL_SRC[] = {"USB", "MAIN", "USB+MAIN", "T1", "T2", "T3", "T4", "T5", "T6", "THIS"};
 static void pm_rec(void)
@@ -4124,7 +4139,7 @@ static void pm_rec(void)
 #ifdef EAR_LED
     str_cpy(b, st == RQ_WAIT ? "WAIT" : st == RQ_REC ? "REC " : "REC +", sizeof b);
     if (st == RQ_REC) { fmt_cat(b, (int32_t)(srec.e.n * 100u / (srec.want | 1u))); str_cat(b, "%", sizeof b); }
-    led_text(3, ik_y0 + 27, b, st != RQ_OFF ? LED_W : LED_M, LED_0, 1);
+    led_stext(3, ik_y0 + 27, b, st != RQ_OFF ? LED_W : 0x8410u);
 #else
     str_cpy(b, st == RQ_WAIT ? pl_tr("ESPERA", "WAIT") : st == RQ_REC ? "REC " : "OCT+ REC", sizeof b);
     if (st == RQ_REC) { fmt_cat(b, (int32_t)(srec.e.n * 100u / (srec.want | 1u))); str_cat(b, "%", sizeof b); }
@@ -4156,8 +4171,8 @@ C2_FN static void pm_trim(void)
     }
     ik_label(sm->fr ? sm->nm : pl_tr("VACIO", "EMPTY"), b);
 #ifdef EAR_LED
-    led_text(3, ik_y0 + 27, DO[tm_v[3] % 5] + 5, tm_v[3] % 5 != 0 ? LED_W : LED_M, LED_0, 1);   /* ("CUT"...: + on the right) */
-    if (tm_v[3] % 5) led_text(3 + led_w(DO[tm_v[3] % 5] + 5, 1) + 18, ik_y0 + 27, "+", LED_W, LED_0, 1);
+    led_stext(3, ik_y0 + 27, DO[tm_v[3] % 5] + 5, tm_v[3] % 5 != 0 ? LED_W : 0x8410u);   /* ("CUT"...: + on the right) */
+    if (tm_v[3] % 5) led_stext(3 + (int32_t)str_len(DO[tm_v[3] % 5] + 5) * 12 + 9, ik_y0 + 27, "+", LED_W);
 #else
     ik_tag(-236, ik_y0 + 8, DO[tm_v[3] % 5], tm_v[3] % 5 != 0);
 #endif
@@ -4274,14 +4289,23 @@ static void pm_scene(void)
     pl_ground(IK_K);
     for (i = 0; i < NTRK; i++) {
         const track_t *t = &trk[i];
-        int32_t y = ik_y0 + 14 + (int32_t)i * 22;
+#ifdef EAR_LED                                          /* (beta106, the owner: "tipografias encimadas": six rows 22 px apart
+                                                         * of letters 21 tall ran together; two columns of three) */
+        int32_t y = ik_y0 + 15 + (int32_t)(i % 3u) * 30, x = i < 3u ? 0 : 123;
+#else
+        int32_t y = ik_y0 + 14 + (int32_t)i * 22, x = 0;
+#endif
         uint32_t r = drum_track(t) && scn_role[i] != SC_DRUM ? SC_KEEP : scn_role[i];
         const char *rn = scn_on == 8u ? "PRESS" : scn_on >= 2u && i == scn_on - 2u ? "LEADS" : drum_track(t) && r == SC_KEEP ? "KIT" : SC_ROLE[r];
         d[0] = (char)('1' + i);
-        ik_tag(8, y, d, i < trk_live ? 0 : -1);
-        ik_tag(30, y, rn, i == sc_trk ? 1 : r == SC_KEEP ? -1 : 0);
+        ik_tag(x, y, d, i < trk_live ? 0 : -1);
+        ik_tag(x + 24, y, rn, i == sc_trk ? 1 : r == SC_KEEP ? -1 : 0);
     }
+#ifdef EAR_LED
+    ik_tag(-240, ik_y0 + 15 + 3 * 30, scn_on ? "ON" : "OFF", scn_on != 0);
+#else
     ik_tag(-236, ik_y0 + 14, scn_on ? "ON" : "OFF", scn_on != 0);
+#endif
 }
 /* RADIO (beta66): the station's face caught out of the air, as clean as it is tuned (between two: the cells lost, the
  * hiss, blocks); under it the band, a mark every station, the needle in the middle, the frequency and the style heard */
