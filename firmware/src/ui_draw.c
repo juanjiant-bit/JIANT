@@ -715,7 +715,7 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     key[n + 13] = 0;
     uw = unit[0] ? text_w(&AF_S, unit) + 3 : 0;
     lb = label;
-    if (kid < 0 && kind != LK_TALL && curve == DJF_NOCURVE && face_has(&AF_V, val) &&
+    if (kid < 0 && kind != LK_TALL && curve == DJF_NOCURVE && 0 /* (visual-ui: V off, the flash) */ && face_has(&AF_V, val) &&
         text_w(&AF_V, val) <= room) {                   /* (V10.9.07) a number in V (bold, 18 px capitals); its unit after
                                                          * it where it fits, else in the name where that fits ("RATE\xB7HZ"),
                                                          * else M */
@@ -2324,14 +2324,21 @@ static void draw_vis(void)
         return;
     drawn = (uint16_t)sig;
     cv_begin(240, VF_GY, T_BG);                         /* the top: the engine, the track and BPM small, the group */
-    f = face_has(&AF_L, e) ? &AF_L : &AF_M;
-    w = cv_text(8, 22 - (f == &AF_L ? AF_L_CAP_H + AF_L_CAP_Y : AF_M_CAP_H + AF_M_CAP_Y), f, e, T_TEXT);
     f = face_has(&AF_L, g) ? &AF_L : &AF_M;
     x = 232 - text_w(f, g);
     cv_text(x, 22 - (f == &AF_L ? AF_L_CAP_H + AF_L_CAP_Y : AF_M_CAP_H + AF_M_CAP_Y), f, g, T_THEME);
+    f = face_has(&AF_L, e) && text_w(&AF_L, e) <= x - 18 ? &AF_L : &AF_M;   /* (the engine's name: what room the group
+                                                         * leaves, smaller or cut short where it must) */
+    {
+        char en[24];
+        text_fit(en, sizeof en, e, f, x - 18);
+        w = x - 18 < 48 ? 8 : cv_text(8, 22 - (f == &AF_L ? AF_L_CAP_H + AF_L_CAP_Y : AF_M_CAP_H + AF_M_CAP_Y), f, en, T_TEXT);
+    }
     t[0] = (char)('1' + song.sel);
     t[1] = ' ';
-    fmt_int(t + 2, song.g[G_BPM]);
+    t[2] = (char)0xB7;
+    t[3] = ' ';
+    fmt_int(t + 4, song.g[G_BPM]);
     if (w + 10 + text_w(&AF_S, t) <= x - 10)            /* (where it fits between them) */
         cv_text_in(w, 22 - AF_S_CAP_H - AF_S_CAP_Y, x - w, &AF_S, t, song.playing ? T_THEME : T_MID, T_BG);
     cv_blit(0, 0);
@@ -2345,7 +2352,8 @@ static void draw_vis(void)
                 cv_rect(x, 6, 20, 2, T_THEME);
             text_fit(t, sizeof t, vz_l(c), &AF_S, 52);
             cv_text(x, 24 - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, t, c == h ? T_THEME : T_MID);
-            w = cv_text(x, 46 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, vz_v(c), T_TEXT);
+            text_fit(t, sizeof t, vz_v(c), &AF_M, 52);   /* (a long name, cut short in its column) */
+            w = cv_text(x, 46 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, t, T_TEXT);
             if (w + 2 + text_w(&AF_S, vz_u(c)) <= x + 54)
                 cv_text(w + 2, 46 - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, vz_u(c), T_MID);
         }
