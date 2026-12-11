@@ -208,7 +208,17 @@ static void smp_go_poll(void)
         return;
     smp_go = 0;
     if (g >= SG_KREC) {                                 /* (RADIO: its own slot) */
-        if (g == SG_KREC) smp_go_rec(smp_go_k % SMP_N, RS_THIS); else smp_go_chop(smp_go_k % SMP_N);
+        if (g == SG_KREC) {
+            if (smp_go_bars != 0xFFu) {                 /* (beta102) RADIO's LOOP: its bars, its RATE, from its first bar */
+                int16_t b1 = rs_v[1], r3 = rs_v[3];
+                rs_v[1] = (int16_t)smp_go_bars; rs_v[3] = (int16_t)smp_go_rate;
+                smp_go_rec(smp_go_k % SMP_N, RS_THIS);
+                rs_v[1] = b1; rs_v[3] = r3;
+            } else {
+                srec_sync = 1u;
+                smp_go_rec(smp_go_k % SMP_N, RS_THIS);
+            }
+        } else smp_go_chop(smp_go_k % SMP_N);
         return;
     }
     if (g == SG_STOP) {

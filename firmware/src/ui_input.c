@@ -1306,6 +1306,8 @@ static void edit_param(uint32_t slot, int32_t steps)
     const page_t *pg = cur_page();
     const param_desc_t *d;
     int32_t v;
+    if (TSEL->eng_req == ENGI_RADIO && pg->id[slot & 3u] == EAR_X[RX_LOOP] && TSEL->p[EAR_X[RX_LOOP]] <= 0 && steps > 0)
+        rd_cap |= (uint8_t)(1u << song.sel % NTRK);     /* (beta102) RADIO's LOOP from OFF: the song now, from its bar */
     if (eu_hold && slot == 3u && pg->id[0] == ID_EU0) {    /* (V10.8.37) EUCLID, OCT+ held: KNOB 4 MUTATE's EVERY */
         eu_every(steps);
         return;
@@ -2822,7 +2824,11 @@ static void ui_input_frame(void)
             if (!ui.home && !ui.menu && !ui.confirm && cur_page()->fam == FAM_EDIT && TSEL->eng_req == ENGI_RADIO) {   /* (beta78)
                                                          * RADIO's pages: OCT+ captures what the part plays into its
                                                          * TARGET (SAMPLES' BARS and RATE), OCT- CHOPs it into a kit */
+                uint32_t lb = (uint32_t)ear_x(TSEL, ENG_RADIO.xd, RX_LOOP);
                 smp_go_k = (uint8_t)ear_x(TSEL, ENG_RADIO.xd, 3);
+                smp_go_bars = lb ? (uint8_t)(1u + lb) : 0xFFu;   /* (beta102) LOOP 1 .. 8 BAR: SAMPLES' 1 BAR .. 8 BAR */
+                smp_go_rate = (uint8_t)ear_x(TSEL, ENG_RADIO.xd, RX_RATE);
+                srec_sync = (uint8_t)(lb ? 1u << (lb - 1u) : 1u);
                 smp_go = b == B_OCTUP ? SG_KREC : SG_KCHOP;
                 break;
             }
