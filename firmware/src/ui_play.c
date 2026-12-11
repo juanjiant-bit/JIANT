@@ -393,6 +393,8 @@ static void play_bot(void)
 #endif
     cv_begin(240, PL_BOT_H, RM_BLACK);
 #ifdef EAR_LED
+    uint32_t bars = 0;
+    for (c = 0; c < 4u; c++) bars |= (uint32_t)(pl_card[c].r >= 0 && (pl_card[c].l[0] || pl_card[c].v[0]));
     for (c = 0; c < 4u; c++) {                          /* (beta104, the owner: the knobs lie left to right, so do their
                                                          * readings) a column each over its knob: the name in the small face,
                                                          * the value, a bar of where it stands; the one turning white */
@@ -400,7 +402,7 @@ static void play_bot(void)
         char b[16];
         uint16_t k = pl_card[c].hot ? LED_W : 0x8410u, kn = pl_card[c].hot ? LED_W : 0x2104u;   /* (the panel's levels: white,
                                                          * #c8c8c8, #909090; the one turning all white) */
-        int32_t x0 = 60 * (int32_t)c, w, i, n;
+        int32_t x0 = 60 * (int32_t)c, w, i, n, yo = bars ? 6 : 15;   /* (beta105: centred in the band) */
         if (!l[0] && !v[0]) continue;
         str_cpy(b, l, sizeof b);                         /* (the name: spaces, then vowels from the end, out till 4 fit) */
         for (n = (int32_t)str_len(b), i = n - 1; n > 4 && i > 0; i--)
@@ -410,16 +412,16 @@ static void play_bot(void)
         for (i = n - 1; n > 4 && i > 0; i--)            /* (then a doubled letter: ATTCK, ATCK) */
             if (b[i] == b[i - 1]) { str_cpy(b + i, b + i + 1, 16u); n--; }
         b[n > 4 ? 4 : n] = 0;                            /* (four: a gap of five dots to the next) */
-        led_stext(x0 + (60 - ((int32_t)str_len(b) * 4 - 1) * 3) / 2, 9, b, kn);
+        led_stext(x0 + (60 - ((int32_t)str_len(b) * 4 - 1) * 3) / 2, yo, b, kn);
         str_cpy(b, v[0] ? v : "OCT+", sizeof b);
-        if ((w = led_pw(b)) <= 17) led_ptext(x0 + (60 - w * 3) / 2, 30, b, k);
+        if ((w = led_pw(b)) <= 17) led_ptext(x0 + (60 - w * 3) / 2, yo + 21, b, k);
         else {
             b[4] = 0;
-            led_stext(x0 + (60 - ((int32_t)str_len(b) * 4 - 1) * 3) / 2, 36, b, k);
+            led_stext(x0 + (60 - ((int32_t)str_len(b) * 4 - 1) * 3) / 2, yo + 27, b, k);
         }
         if (pl_card[c].r >= 0) {                         /* (the bar: 18 dots, lit to the value, the rest dim) */
             int32_t r = pl_card[c].r > 1000 ? 1000 : pl_card[c].r, m = (r * 18 + 500) / 1000;
-            for (i = 0; i < 18; i++) pl_sq(x0 + 3 + i * 3, 63, 3, 3, i < m ? k : 0x2104u);   /* (the track #909090) */
+            for (i = 0; i < 18; i++) pl_sq(x0 + 3 + i * 3, yo + 57, 3, 3, i < m ? k : 0x2104u);   /* (the track #909090) */
         }
     }
     cv_blit(0, PL_BOT_Y);
@@ -3720,7 +3722,10 @@ static void ik_mat(int32_t top, int32_t rows, int32_t nr, int32_t nc, int32_t c0
     if (cur >= 0 && cur < nc) {                         /* (the owner: "que se vea la seleccion"): the cursor's column
                                                          * framed its whole height, the cell picked boxed */
         int32_t xa = c0 + cur * cw - 1, xb = c0 + cur * cw + cw - 1;
+#ifndef EAR_LED                                         /* (beta105, the owner: "tipografias encimadas": on the LED its dashed
+                                                         * sides read as letters; the box and the line under it say it) */
         for (y = top + 1; y <= top + nr * ikm_rh; y++) { if (y & 1) { gm_set(xa, y); gm_set(xb, y); } }
+#endif
         if (ikm_sel >= 0 && ikm_sel < nr) {
             int32_t ya = top + ikm_sel * ikm_rh, yb = top + 1 + (ikm_sel + 1) * ikm_rh - (ikm_rh > 2);
             for (x = xa - 1; x <= xb + 1; x++) { gm_set(x, ya); gm_set(x, yb); }
@@ -3779,13 +3784,13 @@ static void pm_step(void)
     static const char *const LN[8] = {"KK", "SN", "CP", "CH", "OH", "TM", "RM", "PC"};   /* (large: two letters) */
     ik_g0();
     ikm_sel = (int32_t)(ui.lane % NLANE);
-    ik_mat(0, gm_n, NLANE, 16, 10, 3, ikf_step, (int32_t)(pl - ikm_b), (int32_t)(ui.cursor - ikm_b));
+    ik_mat(0, gm_n, NLANE, 16, 11, 3, ikf_step, (int32_t)(pl - ikm_b), (int32_t)(ui.cursor - ikm_b));
     gm_draw(ik_y0);
     for (l = 0; l < NLANE; l++)
 #ifdef EAR_LED                                          /* (LED: the lane picked named, the others the dots alone) */
         if (l == ui.lane % NLANE)
 #endif
-        ik_tag(3, ikm_y((int32_t)l), LN[l], l == ui.lane % NLANE ? 1 : -1);
+        ik_tag(0, ikm_y((int32_t)l), LN[l], l == ui.lane % NLANE ? 1 : -1);
 }
 /* SEQ GEN: what will sound, a row a track (the one thrown whole, the others faint) */
 static int ikf_gen(int32_t r, int32_t c)
