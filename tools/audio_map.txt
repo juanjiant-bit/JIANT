@@ -531,15 +531,15 @@ ik_kick 50 text
 ik_label 74 text led_text
 ik_ln 154 text pl_sq
 ik_mark 284 text pl_sq ux_mix
-ik_mat 630 text ! gm_set
+ik_mat 578 text ! gm_set
 ik_post 38 text gm_set
 ik_rays 612 bt og_cos og_plot og_sin pl_disc pl_ground pl_hash pl_poly pl_px pl_sq
 ik_shake 40 text ik_kick
 ik_shape 264 text
-ik_slots 384 text fmt_cat gm_draw ik_mat led_text led_w slot_users str_cat str_cpy
+ik_slots 350 text fmt_cat gm_draw ik_mat led_stext slot_users str_cat str_cpy
 ik_tag 256 text led_text led_w str_cpy
 ik_trama 292 text ! pl_ground pl_sq ux_mix
-ik_wave 156 text gm_set
+ik_wave 200 text gm_set
 ikf_arp 152 text *
 ikf_arr 54 text *
 ikf_chor 198 text * ik_dust
@@ -573,7 +573,7 @@ kb_map 356 text ! scale_mask scale_snap
 kc_w 22 text
 key_black 28 text
 key_next 292 text drum_oct_note dxo_on midi_local_held mo_key mo_kon trk_index
-key_off 258 text * drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
+key_off 258 text drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
 key_place 46 text key_black
 keys_mode 52 text ckeys_on cur_page grid_on keys_pg name_on pads_on
 keys_pg 56 text cur_page
@@ -616,6 +616,8 @@ led_lum 36 text
 led_lv 24 text
 led_put 38 text
 led_rows 154 text
+led_span 84 text
+led_stext 166 text led_blk
 led_text 130 text led_draw str_len
 led_w 24 text str_len
 len_turn 220 text memset note_len step_on ui_message
@@ -1004,8 +1006,8 @@ pl_record 680 text pl_look2 str_cpy
 pl_sq 146 text
 pl_text_f 112 text cv_text_flags text_run
 pl_tr 24 text
-play_bot 500 text cv_begin cv_blit led_text led_w pl_cards_sig str_cat str_cpy
-play_mid 12698 text bt_hw_seg cv_begin cv_blit cv_rrect cv_text_flags fc_mk fc_noise fc_tx fl_peaks fmt_cat fmt_fix gm_begin gm_blocks gm_box gm_draw gm_hit gm_ln gm_set graph_project_used hm_dg_at hm_len hm_now ik_col ik_dome ik_g0 ik_label ik_mat ik_post ik_slots ik_tag ik_wave led_glitch_on led_rows led_text led_w param_format pl_cards_sig pl_face pl_g pl_ground pl_home_tracks pl_isqrt pl_kind pl_px pl_sq pl_text_f pm_arp pm_chor pm_dist pm_engine pm_env pm_eq pm_filt pm_fx pm_gate pm_grain pm_home pm_kit pm_lfo pm_mac pm_master pm_mo pm_note pm_punch pm_sample pm_sculpt pm_slcr pm_space pm_step pm_tape pm_trim preset_at preset_pos seq_sel sound_name str_cat str_cpy str_nth text_fit up_name up_used ux_mix
+play_bot 1000 text cv_begin cv_blit led_span led_stext led_text pl_cards_sig pl_sq str_cat str_cpy
+play_mid 12716 text bt_hw_seg cv_begin cv_blit cv_rrect cv_text_flags fc_mk fc_noise fc_tx fl_peaks fmt_cat fmt_fix gm_begin gm_blocks gm_box gm_draw gm_hit gm_ln gm_set graph_project_used hm_dg_at hm_len hm_now ik_col ik_dome ik_g0 ik_label ik_mat ik_post ik_slots ik_tag ik_wave led_glitch_on led_rows led_stext led_text led_w param_format pl_cards_sig pl_face pl_g pl_ground pl_home_tracks pl_isqrt pl_kind pl_px pl_sq pl_text_f pm_arp pm_chor pm_dist pm_engine pm_env pm_eq pm_filt pm_fx pm_gate pm_grain pm_home pm_kit pm_lfo pm_mac pm_master pm_mo pm_note pm_punch pm_sample pm_sculpt pm_slcr pm_space pm_step pm_tape pm_trim preset_at preset_pos seq_sel sound_name str_cat str_cpy str_nth text_fit up_name up_used ux_mix
 play_top 2694 text cv_begin cv_blit drum_note_lane fl_fade fmt_cat fmt_fix graph_project_used led_text led_w lz_fam lz_on nav_cur nav_list nav_sec pl_home_tracks pl_kind sound_name str_cat str_cpy str_nth ux_mix
 pm_arp 320 bt gm_draw ik_g0 ik_label ik_mat str_nth tsel_p
 pm_chor 46 bt ik_shake ik_trama
@@ -1031,7 +1033,7 @@ pm_slcr 910 bt clamp cur_page ik_g pl_hash pl_sq sl_pattern sq_fx
 pm_space 426 bt ik_at ik_col ik_label og_plot pl_ground pl_hash pl_sq
 pm_step 292 text gm_draw ik_g0 ik_mat ik_tag
 pm_tape 54 bt ik_shake ik_trama
-pm_trim 508 bt clamp fl_peaks fmt_fix ik_g0 ik_label ik_post ik_slots ik_wave led_text led_w pl_tr str_cat str_cpy tsel_p
+pm_trim 498 bt clamp fl_peaks fmt_fix ik_g0 ik_label ik_post ik_slots ik_wave led_stext pl_tr str_cat str_cpy str_len tsel_p
 power_sound_of 64 text apply_preset_to init_sound_of
 preset_all_at 10 text
 preset_all_at_in 114 text pc_shown up_used
@@ -1098,8 +1100,8 @@ ramp_run 816 text * div_samples motion_enabled motion_lock_at param_desc_of trk_
 ratio_d 58 text
 rd_drum 100 text ear_rate_st
 rd_eu 36 text
-rd_gen 1664 text rd_eu rd_mut rd_rn rd_rp
-rd_mut 42 text rd_rn
+rd_gen 1650 text rd_eu rd_mut rd_rn rd_rp
+rd_mut 36 text rd_rn
 rd_next 218 text rd_gen
 rd_note 100 text
 rd_rn 62 text

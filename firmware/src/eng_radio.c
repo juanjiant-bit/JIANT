@@ -30,7 +30,7 @@ static const char *const N_RD_LOOP[] = {"OFF", "1 BAR", "2 BAR", "4 BAR", "8 BAR
 static const param_desc_t RADIO_X[8] = {
     {"PITCH", F_SEMI, -12, 12, 0, 0},
     {"SCAN", F_PCT, 0, 127, 0, 0},
-    {"RANDOM", F_PCT, 0, 127, 40, 0},
+    {"RANDOM", F_PCT, 0, 127, 24, 0},
     {"TARGET", F_ENUM, 0, 15, 14, N_EAR_SLOT},
     {"LOOP", F_ENUM, 0, 4, 0, N_RD_LOOP},
     {"START", F_INT, 1, 64, 1, 0},
@@ -126,21 +126,23 @@ static const uint8_t RD_PR[2][4][4] = {
 };
 static const int8_t RD_STP[8] = {3, -3, 4, 1, -1, 2, -2, 5};    /* (a progression's steps: fourths, fifths first) */
 static const int8_t RD_CO[7] = {-1, 1, 3, -3, 4, -4, 6};        /* (a chord moved off the scale, in semitones) */
-static const uint8_t RD_VT[8][3] = {{0, 2, 4}, {2, 4, 6}, {2, 6, 8}, {0, 3, 4}, {0, 3, 6}, {0, 1, 2}, {0, 4, 8}, {0, 4, 9}};
+static const uint8_t RD_VT[8][3] = {{0, 2, 4}, {2, 4, 7}, {4, 7, 9}, {0, 2, 6}, {0, 3, 4}, {2, 4, 6}, {0, 4, 8}, {0, 3, 6}};   /* (beta107: the triad and its
+                                                         * inversions first; the stacks only as HARMONY climbs; no cluster) */
 static const uint8_t RD_NP[8] = {2, 3, 4, 4, 4, 5, 6, 8};
 static const uint16_t RD_KP[8] = {0x1111, 0x0101, 0x0281, 0x0921, 0x0111, 0x4901, 0x1191, 0x0505};
 static const uint16_t RD_HP[6] = {0x5555, 0x4444, 0xFFFF, 0xEEEE, 0xDDDD, 0x2222};
 static const uint8_t RD_SNL[4] = {RL_SNARE, RL_CLAP, RL_RIM, RL_SNARE};
-static const uint8_t RD_HHL[5] = {RL_CHAT, RL_OHAT, RL_PERC, RL_CHAT, RL_TOM};
+static const uint8_t RD_HHL[5] = {RL_CHAT, RL_OHAT, RL_CHAT, RL_CHAT, RL_OHAT};   /* (beta107: no tom, no cowbell on the hat's
+                                                         * steps: each a pitch of its own, detuned, off the song's key) */
 static const uint8_t RD_LS[8] = {9, 11, 9, 9, 11, 9, 9, 11};   /* (the lead: the PAD or the DRONE; beta93, the owner: "los leads, acordes y
                                                          * bajos ... suenan empastados y desafinados": no voice, cowbell or tom, none has a pitch) */
-static const uint8_t RD_LLO[4] = {67, 69, 72, 74};   /* (beta93: above the chords, not in them) */
+static const uint8_t RD_LLO[4] = {67, 69, 70, 72};   /* (beta93: above the chords, not in them; beta107: an octave, no more) */
 static const uint8_t RD_LD[8] = {4, 6, 8, 3, 4, 12, 2, 1};
-static const uint8_t RD_BM[7] = {15, 3, 5, 7, 11, 12, 13};
+static const uint8_t RD_BM[7] = {15, 15, 5, 3, 7, 12, 10};   /* (beta107: the lead a phrase and its answer) */
 static const int8_t RD_MV[8] = {1, -1, 2, -2, 0, 3, -3, 5};
 /* the sections: 0 INTRO 1 A 2 B 3 BREAK 4 ABSTRACT 5 OUTRO; their layers (1 drums 2 bass 4 chords 8 lead 16 voices) */
 enum { SI, SA, SB, SBR, SAB, SO };
-static const uint8_t RD_LAY[6] = {1 | 2 | 16, 1 | 2 | 4 | 16, 31, 4 | 8 | 16, 31, 2 | 4 | 16};
+static const uint8_t RD_LAY[6] = {1 | 2, 1 | 2 | 4, 31, 4 | 8 | 16, 31, 1 | 2 | 4};   /* (beta107: the voices only in B, the break, abstract) */
 static const uint8_t RD_VOX[4] = {8, 10, 12, 13};
 static const int8_t RD_VP[8] = {0, 0, 0, -12, 0, 12, 0, -12};   /* (beta102: octaves only, no fifths: off the key) */
 enum { RS_PAD = 9, RS_DRONE = 11, RS_LOOP = 14, RS_BEAT = 15 };
@@ -153,7 +155,7 @@ static uint16_t rd_eu(uint32_t k, uint32_t rot)         /* k hits spread over 16
 }
 static uint16_t rd_mut(uint16_t m, uint32_t q, int32_t rn)   /* (RANDOM: a few steps flipped) */
 {
-    uint32_t k = (uint32_t)rn / 40u;
+    uint32_t k = (uint32_t)rn / 64u;                    /* (beta107: was / 40) */
     while (k--) m ^= (uint16_t)(1u << RN(16));
     return m;
 }
@@ -164,7 +166,7 @@ static void rd_gen(rds_t *S, uint32_t sd, uint32_t fam, int32_t H, int32_t R)
     const rsty_t *D;
     int32_t d, ab;
     S->sd = sd; S->hv = (uint8_t)H; S->rv = (uint8_t)R;
-    if (RP(R / 2 + 10)) fam = RN(7);
+    if (RP(R / 3)) fam = RN(7);                         /* (beta107: the station's family kept, but for RANDOM) */
     S->fam = S->sty = (uint8_t)fam;
     D = &RD_STY[fam];
     q = sd ^ 0x1234567u;                                /* the harmony */
@@ -175,7 +177,7 @@ static void rd_gen(rds_t *S, uint32_t sd, uint32_t fam, int32_t H, int32_t R)
     for (S->n = 0, m = 0; m < 12u; m++)
         if (RD_SCM[i] >> m & 1u) S->sc[S->n++] = (uint8_t)m;
     S->hr = (uint8_t)(RP(40) ? 32 : RP(30) ? 8 : 16);
-    if (S->n == 7u && RP(100 - H * 3 / 4)) {
+    if (S->n == 7u && RP(120 - H / 2)) {               /* (beta107: the classic progressions far more often) */
         const uint8_t *P = RD_PR[S->sc[2] == 4u][RN(4)];
         for (S->np = 4, k = 0; k < 4u; k++) S->pd[k] = P[k];
     } else {
@@ -187,22 +189,22 @@ static void rd_gen(rds_t *S, uint32_t sd, uint32_t fam, int32_t H, int32_t R)
     i = RN(m);
     for (k = 0; k < S->np; k++) {
         S->pv[k] = (uint8_t)(RP(H / 2) ? RN(m) : i);
-        S->pc[k] = (int8_t)(k && H > 64 && RP(H - 64) ? RD_CO[RN(7)] : 0);
+        S->pc[k] = (int8_t)(k && H > 96 && RP((H - 96) * 2) ? RD_CO[RN(7)] : 0);   /* (beta107: off the scale only near the top) */
     }
     q = sd ^ 0x2345678u;                                /* how the chords are played, the drums */
     S->cm = (uint8_t)RN(7);
     S->cm2 = (uint8_t)(RP(R + 30) ? RN(7) : S->cm);
-    S->kk = rd_mut(RP(R) ? rd_eu(3u + RN(4), RN(4)) : RP(40) ? RD_KP[RN(8)] : D->k, q + 1u, R);
-    S->sn = RP(R / 2) ? (RP(64) ? 0x0100 : rd_eu(2u + RN(3), 4)) : D->s;
+    S->kk = rd_mut(RP(R / 2) ? rd_eu(3u + RN(4), RN(4)) : RP(30) ? RD_KP[RN(8)] : D->k, q + 1u, R);
+    S->sn = RP(R / 3) ? (RP(64) ? 0x0100 : rd_eu(2u + RN(3), 4)) : D->s;
     S->snl = RP(64) ? D->sl : RD_SNL[RN(4)];
     S->hh = RP(64) ? D->h : RD_HP[RN(6)];
     S->hln = 16;
-    if (RP(R / 2)) { S->hln = (uint8_t)(3u + RN(5)); S->hh = (uint16_t)(1u | RN(1u << S->hln)); }
+    if (RP(R / 4)) { S->hln = (uint8_t)(3u + RN(5)); S->hh = (uint16_t)(1u | RN(1u << S->hln)); }
     else S->hh = rd_mut(S->hh, q + 2u, R);
     S->hhl = RP(64) ? D->hl : RD_HHL[RN(5)];
     S->sw = (uint8_t)(RP(50) ? RN(4) * 5u : 0u);
     S->dt = (int8_t)((int32_t)RN(5) - 2 + (R > 64 ? (int32_t)RN(9) - 4 : 0));
-    S->chop = (uint8_t)(D->chop || RP(R / 4 + 6));
+    S->chop = (uint8_t)(D->chop || RP(R / 6));
     (void)RN(2); S->cps = RS_BEAT;      /* (beta102, the owner: "muchos sonidos desafinados": the LOOP
                                                          * has notes, stretched to the tempo it went off key; the BEAT alone) */
     S->lpc = (uint8_t)RN(8);
@@ -213,8 +215,8 @@ static void rd_gen(rds_t *S, uint32_t sd, uint32_t fam, int32_t H, int32_t R)
     S->lenv = (uint8_t)RN(4);                           /* (a pluck, held, a long release, a swell) */
     S->cenv = (uint8_t)RN(4);
     S->lbm = RD_BM[RN(7)];                              /* (the bars of four it plays in: silences, answers) */
-    S->cbm = RP(R / 2 + 16) ? RD_BM[RN(7)] : 15u;
-    S->lstu = (uint8_t)(RP(R / 2 + 16) ? 25u + RN(50) : 0u);
+    S->cbm = RP(R / 3) ? RD_BM[RN(7)] : 15u;           /* (beta107: the chords every bar, but for RANDOM) */
+    S->lstu = (uint8_t)(RP(R / 3) ? 20u + RN(30) : 0u);
     S->ln = (uint8_t)(3u + RN(6));
     m = 40u + RN(40);
     for (S->ltot = 0, d = (int32_t)RN(5), k = 0; k < 8u; k++) {
@@ -225,17 +227,23 @@ static void rd_gen(rds_t *S, uint32_t sd, uint32_t fam, int32_t H, int32_t R)
         if (d < -3 || d > 9) d = (int32_t)RN(5);
     }
     q = sd ^ 0x456789Au;                                /* the form */
-    S->secb = (uint8_t)(RP(40 + R / 3) ? 4 : 8);
-    S->nsec = (uint8_t)(3u + RN(3));
-    ab = 16 + R * 2 / 3;
-    i = RP(R * R / 400);                                /* (all of it abstract) */
-    S->form[0] = SI;
-    for (k = 1; k <= S->nsec; k++)
-        S->form[k] = (uint8_t)(i || RP(ab) ? SAB : RP(30) ? SBR : (k & 1u) ^ RP(40) ? SA : SB);
-    S->form[k] = SO;
+    S->secb = (uint8_t)(RP(R / 3) ? 4 : 8);
+    {                                                   /* (beta107, the owner: "demasiado aleatorio en estructura": a form
+                                                         * from a few songs' shapes; ABSTRACT only past RANDOM 80) */
+        static const uint8_t FORM[6][6] = {{SA, SA, SB, SA, 0, 0}, {SA, SB, SA, SB, 0, 0}, {SA, SB, SBR, SB, 0, 0},
+                                           {SA, SA, SB, SBR, SA, 0}, {SA, SB, SA, SBR, SB, 0}, {SA, SB, SB, 0, 0, 0}};
+        const uint8_t *F = FORM[RN(6)];
+        ab = R > 80 ? (R - 80) * 2 : 0;
+        i = R > 110 && RP((R - 110) * 4);               /* (all of it abstract) */
+        S->form[0] = SI;
+        for (k = 1; k <= 5u && F[k - 1u]; k++)
+            S->form[k] = (uint8_t)(i || (F[k - 1u] != SA && RP(ab)) ? SAB : F[k - 1u]);
+        S->nsec = (uint8_t)(k - 1u);
+        S->form[k] = SO;
+    }
     if (i) S->sty = 7;
     S->bars = (uint8_t)((S->nsec + 2u) * S->secb);
-    S->vd = (uint8_t)(30u + RN(40) + (uint32_t)R / 3u);
+    S->vd = (uint8_t)(8u + RN(16) + (uint32_t)R / 4u);   /* (beta107: the voices now and then, not every bar) */
 }
 static void rdv_go(rdv_t *v, uint32_t sl, uint32_t pos, uint32_t inc, int32_t a, uint32_t hold, uint32_t dk, int hard)
 {
@@ -351,7 +359,7 @@ static void rd_step(rdx_t *R, uint32_t J, uint32_t st, int32_t pt, uint32_t pm)
                 static const uint8_t OPEN[3] = {0, 4, 7};      /* (beta93: abstract an open fifth, not a low cluster) */
                 uint32_t v = S->pv[c3];
                 if (sk && k != sj % S->hr / 2u) continue;
-                rd_tone(&R->v[RDV_C + k], RS_PAD, 0, rd_note(S, (int32_t)S->pd[c3] + (cm == 7u ? OPEN[k] : RD_VT[v][k]), 53, 69) + S->pc[c3] + pt,
+                rd_tone(&R->v[RDV_C + k], RS_PAD, 0, rd_note(S, (int32_t)S->pd[c3] + (cm == 7u ? OPEN[k] : RD_VT[v][k]), 52, 66) + S->pc[c3] + pt,
                         8500 - (int32_t)(r >> (k * 4) & 1023u), st * g, cm == 7u ? 2u : S->cenv);
             }
     }
@@ -372,7 +380,7 @@ static void rd_step(rdx_t *R, uint32_t J, uint32_t st, int32_t pt, uint32_t pm)
             if (bar & 2u) d = rb & 2u ? deg - m + 4 : d + 2;   /* (every other two bars: turned over, or a step up) */
             if (ty == SB) d += S->sd >> 11 & 1u ? 2 : -1;
             rd_tone(&R->v[RDV_L], lsl, S->vch && vs ? ((k * 5u + sec * 3u) % 16u * (vs->fr / 16u)) << 16 : 0u,   /* (sung: a phoneme a note) */
-                    rd_note(S, d, S->llo, S->llo + 17) + co + pt, S->vch ? 9000 : 15000, S->vch ? st : st * S->ld[k], S->vch ? 0u : S->lenv);
+                    rd_note(S, d, S->llo, S->llo + 12) + co + pt, S->vch ? 9000 : 12500, S->vch ? st : st * S->ld[k], S->vch ? 0u : S->lenv);
             R->lp0 = R->v[RDV_L].pos;
             R->lst = (uint8_t)(r % 100u < S->lstu ? 1u + (r >> 8 & 3u) : 0u);
         } else if (R->lst && R->v[RDV_L].on) {          /* (a stutter: the note again, cut short) */
