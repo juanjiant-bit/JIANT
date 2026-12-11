@@ -2317,6 +2317,15 @@ static void draw_vis(void)
     uint8_t cnt[8], gi[8];
     uint32_t lv, at, i, m, c, h = ui.hot_col & 3u, sig = ui.vis * 977u + h * 131u + ux.gen;
     int32_t z, w, f;
+    if (ui.vis == 1u) {                                 /* (the owner: "los knobs podrian ir de 1 a 4 cambiando cada 1
+                                                         * segundo") at rest the four in turn, a second each, from the
+                                                         * one last turned; a column with no knob passed over */
+        h += (fm1_ms - ui.knob_ms) / 1000u;
+        for (i = 0; i < 3u && !vz_l(h & 3u)[0]; i++)
+            h++;
+        h &= 3u;
+        sig += h * 7919u;
+    }
     nav_groups(cnt, gi, &lv, &at, &i, &m);              /* (the group's name, as tabs_now has it: never MENU or a layer here) */
     g = nav_group_name(gi[lv]);
     sig = str_hash(str_hash(sig, e), g);

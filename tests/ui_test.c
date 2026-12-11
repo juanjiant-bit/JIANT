@@ -14592,6 +14592,15 @@ static int test_vis(void)
     frames(2000);
     ok = ui.vis == 1u && swap16(host_screen[120u * 240u + 2u]) != T_THEME;
     bad += check("V10.9.11 VISUAL page: the knob at rest, the picture back", ok);
+    {   /* (PRUEBA5, the owner) at rest the four knobs in turn, a second each: the foot changes by itself */
+        uint32_t s0 = 0, s1, k, n;
+        for (k = 190u * 240u; k < 240u * 240u; k++) s0 = s0 * 31u + host_screen[k];
+        for (n = 0, s1 = s0; n < 40u && s1 == s0; n++) {
+            frames(200);
+            for (s1 = 0, k = 190u * 240u; k < 240u * 240u; k++) s1 = s1 * 31u + host_screen[k];
+        }
+        bad += check("V10.9.11 VISUAL page at rest: the knobs in turn (the foot changes by itself)", s1 != s0 && ui.vis == 1u);
+    }
     ui.home = 1; ui.force = 1; frame();
     ok = ui.vis == 1u;                                  /* (PRUEBA4: every page visual, HOME too) */
     ui.home = 0; go_title("ENV"); ui.menu = 1; ui.force = 1; frame();
