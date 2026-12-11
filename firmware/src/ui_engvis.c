@@ -2507,7 +2507,12 @@ static void vx_kit_page(const track_t *t, int32_t lane)
 {
     char b[16];
     uint32_t l;
-    vx_kit(t, 120 * 16, 73 * 16, 368, -1, lane);
+    if (ui.vis)                                         /* (visual-ui, the owner: "tiene un espacio enorme de la animacion
+                                                         * abajo sin utilizar, hay que bajarla y agrandarla": the kit lower,
+                                                         * 1.3 x, as wide as the screen holds) */
+        vx_kit(t, 120 * 16, 100 * 16, 470, -1, lane);
+    else
+        vx_kit(t, 120 * 16, 73 * 16, 368, -1, lane);
     l = lane < 0 ? vxs.last & 7u : (uint32_t)lane & 7u;
     str_cpy(b, drum_lane_abbr(t, l), sizeof b);
     str_cat(b, " \xB7 ", sizeof b - str_len(b));
