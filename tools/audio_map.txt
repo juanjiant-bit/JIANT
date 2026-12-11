@@ -433,7 +433,7 @@ ed_unpack7 138 text
 ed_v 32 c2 clamp ed_b
 ed_val 30 c2 tsel_p
 ed_wt_handle 584 text ed_b ed_bk_pack ed_bk_r32 ed_bk_u32 wt_begin wt_data wt_end wt_get wt_list_dir wt_op wt_rd32 wt_used
-edit_param 4970 text accel act_cols arp_f arp_fset bt_hw_seg chain_busy comp_knob confirm_open cur_page cursor_set djf_knob dx_knob eng_rank eng_vis eu_anchor eu_every eu_gen eu_kit eu_of ev_knob excite_turn favorite_set fit_span fit_ui_edit fm6_max fm6_set_patch focus_knob fop_byte fop_field fop_ok jam_end jam_len jam_sort knob_cap lfo_fade_restart list_turn load_put memcpy memset mo_knob mod_dst_offer motion_set_enabled pads_knob page_desc param_turn preset_step rp_apply save_level save_on select_engine settings_save song_end_row song_idx_touch split_field split_value step_edit sw_ui_knob_bt take_busy take_pick track_select trackgen_knob_bt trk_slot tsel_p ui_message undo_mark user_of
+edit_param 5038 text accel act_cols arp_f arp_fset bt_hw_seg chain_busy comp_knob confirm_open cur_page cursor_set djf_knob dx_knob eng_rank eng_vis eu_anchor eu_every eu_gen eu_kit eu_of ev_knob excite_turn favorite_set fit_span fit_ui_edit fm6_max fm6_set_patch focus_knob fop_byte fop_field fop_ok jam_end jam_len jam_sort knob_cap lfo_fade_restart list_turn load_put memcpy memset mo_knob mod_dst_offer motion_set_enabled pads_knob page_desc param_turn preset_step rp_apply save_level save_on select_engine settings_save song_end_row song_idx_touch split_field split_value step_edit sw_ui_knob_bt take_busy take_pick track_select trackgen_knob_bt trk_slot tsel_p ui_message undo_mark user_of
 edit_recallable 12 text project_recall_slot
 empty_column 22 text
 enc_drop 18 text panel_enc
@@ -457,19 +457,21 @@ eq_gain 46 text
 eu_anchor 60 text memcpy
 eu_ch 30 text eu_rnd
 eu_deg 42 text
-eu_drums 864 text eu_ch eu_hit eu_turns eu_vary eu_vc grid_acc grid_hit grid_hit_set memcpy step_clear step_lanes_of trk_index
+eu_drums 834 text eu_ch eu_hit eu_turns eu_vary eu_vc grid_acc grid_hit grid_hit_set memcpy step_clear step_lanes_of trk_index
 eu_every 94 text eu_anchor eu_of
-eu_from_src 144 text
-eu_gen 404 text eu_drums eu_from_src eu_melody eu_of eu_take load_begin load_end memcpy memset steps_sig ui_message undo_mark
+eu_fit 388 text eu_lv grid_hit grid_hit_set memcpy step_clear
+eu_gen 264 text eu_drums eu_grab eu_melody eu_mod eu_of load_begin load_end steps_sig undo_mark
+eu_grab 188 text step_lanes_of
 eu_harm 422 text memset
 eu_hit 56 text
 eu_key 564 text eu_rnd memset scale_mask
 eu_kit 146 text
-eu_melody 2272 text eu_ch eu_deg eu_harm eu_hit eu_key eu_rnd eu_turns eu_up eu_vary eu_vc memset seed_fuse step_clear
-eu_mutate 620 text eu_ch eu_gen eu_kit eu_rnd memcpy
-eu_of 82 text eu_anchor eu_kit eu_take
+eu_lv 50 text step_lanes_of step_lmode
+eu_melody 2264 text eu_ch eu_deg eu_harm eu_hit eu_key eu_rnd eu_turns eu_up eu_vary eu_vc memset seed_fuse step_clear
+eu_mod 186 text eu_fit memcpy
+eu_mutate 634 text eu_ch eu_gen eu_kit eu_rnd memcpy
+eu_of 434 text eu_anchor eu_grab eu_kit memcpy steps_sig
 eu_rnd 28 text
-eu_take 384 text eu_anchor eu_from_src memcpy step_lanes_of steps_sig
 eu_turns 28 text
 eu_up 64 text
 eu_vary 448 text eu_ch eu_rnd
@@ -925,7 +927,7 @@ kc_w 22 text
 kern 78 text glyph_at
 key_black 28 text
 key_next 328 text drum_oct_note dxo_on midi_local_held mo_key mo_kon trk_index
-key_off 272 text drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
+key_off 272 text * drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
 key_place 46 text key_black
 keys_mode 38 text ckeys_on grid_on name_on pads_on skeys_on
 keys_pg 56 text cur_page
@@ -1040,7 +1042,7 @@ ly_pick 122 text ly_meta sy_rnd
 ly_word 88 text ly_char
 lyr_get 24 text
 lyr_set 292 text sy_entry sy_tok
-lyric_pick 342 text str_cpy sy_norm_lang sy_tok sy_word tsel_p
+lyric_pick 348 text str_cpy sy_norm_lang sy_tok sy_word tsel_p
 lz_comp_mark 100 text comp_col cv_rect
 lz_fam 84 text fx_on gen_on pd_cur pd_on save_on
 lz_hint 126 text cur_page home_vis str_eq str_nth
@@ -1301,7 +1303,7 @@ pads_leds 92 text black_held key_black key_place pd_state
 pads_on 54 text cur_page name_on
 pads_sig 98 text black_held pd_state
 page_big 62 text cv_text
-page_desc 1604 text arp_f clay_desc eu_of sc_gone str_nth track_desc trk_slot tsel_p
+page_desc 1656 text arp_f clay_desc eu_of sc_gone str_nth track_desc trk_slot tsel_p
 page_desc_v 316 text
 page_entered 352 text cur_page ev_fix fmt_cat fmt_int fx_mod_of fx_trk_k lock_page_ok seq_roll_view str_cpy str_len tsel_p ui_say
 page_first 28 text
@@ -1533,10 +1535,10 @@ sc_track 336 text input_on midi_local_held mo_key mo_kon rec_note rec_on scn_not
 scale_mask 32 text
 scale_snap 52 text scale_mask
 scale_steps 112 text scale_mask scale_snap
-scene_drum_tick 272 text div_samples trk_note_off trk_note_on
+scene_drum_tick 272 text * div_samples trk_note_off trk_note_on
 scene_follow 144 text * sc_track scene_follow_off trk_index
-scene_follow_off 82 text input_off mo_koff
-scene_key 324 text input_off kb_map midi_local_held mo_koff sc_track
+scene_follow_off 82 text * input_off mo_koff
+scene_key 324 text * input_off kb_map midi_local_held mo_koff sc_track
 scene_ram_kept 24 text
 scn_notes 278 text chord_build_mode trk_index
 scope_at 238 text cv_rect scope_lod scope_seg
@@ -1641,7 +1643,7 @@ song_loop_save 258 text fmt_int memcpy proj_err proj_name_get song_copy_section 
 song_mode_restore 46 text
 song_name 50 text project_name str_cpy
 song_pg 32 text
-song_poll 1762 text cur_page fm6_adopt gl_step_at jam_add jam_cur jam_len jam_sort jam_switch memcmp memcpy memset proj_import proj_obj proj_pack project_capture project_restore_runtime snd_own song_index_save song_stage sound_put srec_stop st_load st_save str_cpy transport_busy ui_message
+song_poll 1882 text cur_page fm6_adopt gl_step_at jam_add jam_cur jam_len jam_sort jam_switch memcmp memcpy memset proj_import proj_obj proj_pack project_capture project_restore_runtime snd_own song_index_save song_stage sound_put srec_stop st_load st_save str_cpy transport_busy ui_message
 song_rec_toggle 274 text gl_step_at jam_end jam_len srec_stop ui_message
 song_remove_parts 328 bt memset
 song_save_as 786 text bt_hw_seg chain_valid fmt_int memcpy memset proj_err proj_pack project_capture row_src seg_missing song_copy_section song_index_target song_loop_save song_save_tail song_saved_index st_save transport_busy ui_message ui_say

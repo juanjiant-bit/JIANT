@@ -406,11 +406,18 @@ static void clip_seen(void)
     uint32_t k, any = 0;
     for (k = 0; k < NTRK; k++)
         any |= clip_go[k];
+    fm1_irq_off();
     for (k = 0; k < NTRK; k++) {
-        if (clip_go[k] || !any)
-            clip_now[k] = clip_go[k] ? clip_go[k] : (uint8_t)(((uint32_t)live.cur & 3u) + 1u);
+        if (clip_go[k] || !any) {
+            uint32_t c = clip_go[k] ? clip_go[k] : ((uint32_t)live.cur & 3u) + 1u;
+            if (live.srec == 2u && c != clip_now[k])     /* (V10.9.08, a user: "F3..B3 on JAM, the take does not
+                                                         * record the part change") REC: the change, on its bar */
+                jam_add(JAM_EV((gl_step_at(0) - jam_t0) & ~15u, k, c - 1u & 3u));
+            clip_now[k] = (uint8_t)c;
+        }
         clip_go[k] = 0;
     }
+    fm1_irq_on();
 }
 
 /* (V10.8) JAM: track k's sequence as it plays now into part s (its edits kept), when it differs; an empty part is

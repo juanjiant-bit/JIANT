@@ -151,6 +151,24 @@ int main(void)
         }
         jam_lock = 0;
     }
+    {   /* (V10.9.08, a user: "F3..B3 on JAM switch every track's part, the take does not record it") REC, then G3: the
+         * six tracks to B on the bar it sounds, in the take */
+        uint32_t e0, n = 0, at = ~0u;
+        nav_put(SEC_HOME, "JAM"); frame();
+        transport_req = 1; ui_input(); mix_block(o, CTL); frames(4);
+        press(B_REC); frame();
+        for (i = 0; i < 40000u && live.srec != 2u; i++) { mix_block(o, CTL); if (!(i & 63u)) frame(); }
+        e0 = live.nrec;
+        ok = live.srec == 2u && !clip_launch(NTRK, 1);
+        for (i = 0; i < 80000u && live.req >= 0; i++) mix_block(o, CTL);
+        song_poll();
+        for (i = e0; i < live.nrec; i++)
+            if (JE_K(live.jam[i]) < NTRK && JE_S(live.jam[i]) == 1u) { n++; at = JE_POS(live.jam[i]); }
+        ok &= n >= 1u && at % 16u == 0u && at >= 16u;
+        press(B_REC); frame();
+        transport_req = 2; ui_input(); mix_block(o, CTL); frames(32);
+        bad += check("JAM REC: F3..B3 (every track to a part) in the take, on the bar it sounds", ok);
+    }
     printf(bad ? "jam: %d FAILED\n" : "jam: all ok\n", bad);
     return bad != 0;
 }
