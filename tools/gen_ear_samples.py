@@ -456,7 +456,7 @@ def main(path):
         g = 0.89 / peak                               # (-1 dB: every slot at one level)
         if "LOOP" not in nm and "BREAK" not in nm and "BEAT" not in nm:   # (beta66) the tail under -48 dB of the peak cut (64 frames of it
             e = len(x)                                # kept, the fade's): ~5.6 KB of flash, nothing heard
-            while e > BLK and abs(x[e - 1]) < peak * 0.004:
+            while e > BLK and abs(x[e - 1]) < peak * 0.0056:   # (beta109: -45 dB, room for the fine tune)
                 e -= 1
             x = x[:min(len(x), e + 64)]
         n = (len(x) + BLK - 1) // BLK * BLK

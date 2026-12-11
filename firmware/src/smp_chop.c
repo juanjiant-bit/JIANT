@@ -69,6 +69,7 @@ static void smp_chop_put(uint32_t k, const smp_t *src, uint32_t b0, uint32_t b1,
     s->sh = src->sh;
     s->fmt = src->fmt;
     s->root = src->root;
+    s->tn = src->tn;
     s->user = 1;
     s->saved = 0;
     s->nm[0] = 'C'; s->nm[1] = 'U'; s->nm[2] = 'T'; s->nm[3] = (char)('1' + no); s->nm[4] = 0;

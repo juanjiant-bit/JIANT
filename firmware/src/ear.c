@@ -205,7 +205,7 @@ static uint32_t ear_rand(uint32_t ti)                   /* xorshift, the part's 
  * tuned st semitones: 1.0 at the slot's root, at its own rate (FS >> sh) */
 static uint32_t ear_rate(uint32_t inc, const smp_t *s, int32_t st)
 {
-    int32_t p = ((int32_t)s->root - st) * 16;
+    int32_t p = ((int32_t)s->root - st) * 16 + s->tn;
     uint32_t r = pitch_inc((uint32_t)clamp(p, 0, 127 * 16)) >> 12, q;
     if (!r)
         r = 1;
@@ -216,7 +216,7 @@ static uint32_t ear_rate(uint32_t inc, const smp_t *s, int32_t st)
 /* .. from semitones off the root alone (DRUM-S: its lanes, no keyboard pitch) */
 static uint32_t ear_rate_st(const smp_t *s, int32_t st16)
 {
-    uint32_t q = (pitch_inc((uint32_t)clamp(60 * 16 + st16, 0, 127 * 16)) / (pitch_inc(60u * 16u) >> 12)) << 4;
+    uint32_t q = (pitch_inc((uint32_t)clamp(60 * 16 + st16 - s->tn, 0, 127 * 16)) / (pitch_inc(60u * 16u) >> 12)) << 4;
     q >>= s->sh;
     return q > (16u << 16) ? 16u << 16 : q;
 }

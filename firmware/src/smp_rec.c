@@ -147,6 +147,7 @@ static uint32_t smp_rec_take(void)
     s->sh = srec.sh;
     s->fmt = srec.e.u ? SMP_ULAW : SMP_ADPCM;
     s->root = 60;
+    s->tn = 0;
     s->user = 1;
     s->saved = 0;
     s->nm[0] = 'R'; s->nm[1] = 'E'; s->nm[2] = 'C';

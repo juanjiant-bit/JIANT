@@ -177,7 +177,7 @@ static void sample_note_on(struct track *t, voice_t *v)
         uint32_t cy = (uint32_t)ear_x(t, SAMPLE_X, SX_CYC), w = hi - lo;
         int32_t fn = ear_x(t, SAMPLE_X, SX_FINE), va = ear_x(t, SAMPLE_X, SX_VARY);
         if (cy) {                                       /* the root's period, in the slot's frames, x 1 2 4 8 */
-            w = (0xFFFFFFFFu / (pitch_inc((uint32_t)s->root * 16u) | 1u) >> s->sh) << (cy - 1u);
+            w = (0xFFFFFFFFu / (pitch_inc((uint32_t)(s->root * 16 + s->tn)) | 1u) >> s->sh) << (cy - 1u);
             if (mode != SM_PING)
                 ev->mode = (uint8_t)(mode = SM_LOOP);
         }
