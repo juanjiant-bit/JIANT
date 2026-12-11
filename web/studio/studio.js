@@ -197,7 +197,7 @@ const TEXT = {
     smpOld: "El equipo no respondió a SAMPLES: hace falta JIANT EAR.", smpOldRead: "Este JIANT EAR no deja escuchar ni cortar desde acá: actualizalo a la beta16 o posterior (Instalar).", smpAsk: "Leé el equipo para ver sus samples.", smpReading: "Leyendo…",
     smpRam: "RAM de grabación: %f libres de %t", smpBank: "Flash de samples: %f libres de %t", smpOpts: "Al subir un archivo:", smpRate: "Calidad", smpFmt: "Formato",
     smpKitA: "slots 1–8 · el KIT A de DRUM-S", smpKitB: "slots 9–16 · el KIT B", smpFactory: "FÁBRICA", smpInRam: "EN RAM", smpSavedTag: "GUARDADO",
-    smpPlay: "▶ Escuchar", smpWav: "WAV", smpReplace: "Reemplazar", smpChop: "CHOP", smpReset: "Fábrica",
+    smpPlay: "▶ Escuchar", smpWav: "WAV", smpReplace: "Reemplazar", smpChop: "CHOP", smpReset: "Fábrica", smpTune: "Afinar", smpTuned: "Slot %n: suena en %s, afinado a esa nota.", smpTuneNone: "Slot %n: no tiene una nota estable (ruido, golpe o varias notas): queda como está.", smpTuneOld: "Este firmware no sabe afinar samples: actualizá a beta109 o más nueva.", smpNoteIs: "nota %s",
     smpChopAsk: "CHOP corta «%s» en golpes y los pone en el otro kit (slots %k), en lugar de lo que haya ahí. ¿Seguir?", smpChopDone: "CHOP: %n cortes en los slots %a–%b (en RAM: Guardar los conserva).", smpChopNone: "CHOP no encontró golpes en «%s».",
     smpResetAsk: "¿Volver el slot %n a su sonido de fábrica? Se pierde lo que tiene.", smpSaveAsk: "Se guardan en la flash los samples que están en RAM; la música se detiene un momento. ¿Seguir?", smpSavedOk: "Guardado en la flash.",
     smpUp: "Subiendo «%s»… %p %", smpUpDone: "«%s» en el slot %n. Está en RAM: Guardar lo conserva.", smpCut: " Se cortó al lugar libre.", smpErr: "No se pudo: %s", smpBusy: "Esperá a que termine lo anterior.", smpGet: "Trayendo el slot %n… %p %",
@@ -430,7 +430,7 @@ const TEXT = {
     smpOld: "The device did not answer SAMPLES: this needs JIANT EAR.", smpOldRead: "This JIANT EAR cannot be heard or chopped from here: update it to beta16 or later (Install).", smpAsk: "Read the device to see its samples.", smpReading: "Reading…",
     smpRam: "Recording RAM: %f free of %t", smpBank: "Sample flash: %f free of %t", smpOpts: "When uploading a file:", smpRate: "Quality", smpFmt: "Format",
     smpKitA: "slots 1–8 · DRUM-S's KIT A", smpKitB: "slots 9–16 · KIT B", smpFactory: "FACTORY", smpInRam: "IN RAM", smpSavedTag: "SAVED",
-    smpPlay: "▶ Listen", smpWav: "WAV", smpReplace: "Replace", smpChop: "CHOP", smpReset: "Factory",
+    smpPlay: "▶ Listen", smpWav: "WAV", smpReplace: "Replace", smpChop: "CHOP", smpReset: "Factory", smpTune: "Tune", smpTuned: "Slot %n plays %s: tuned to it.", smpTuneNone: "Slot %n has no steady note (noise, a hit or several notes): left as it is.", smpTuneOld: "This firmware cannot tune samples: update to beta109 or newer.", smpNoteIs: "note %s",
     smpChopAsk: "CHOP cuts “%s” into hits and lays them in the other kit (slots %k), replacing what is there. Go on?", smpChopDone: "CHOP: %n cuts in slots %a–%b (in RAM: Save keeps them).", smpChopNone: "CHOP found no hits in “%s”.",
     smpResetAsk: "Bring slot %n's factory sound back? What it holds is lost.", smpSaveAsk: "The samples in RAM are saved into the flash; the music stops for a moment. Go on?", smpSavedOk: "Saved to flash.",
     smpUp: "Uploading “%s”… %p %", smpUpDone: "“%s” in slot %n. It is in RAM: Save keeps it.", smpCut: " Cut to the room left.", smpErr: "Could not: %s", smpBusy: "Wait for the last thing to finish.", smpGet: "Fetching slot %n… %p %",
@@ -3829,10 +3829,10 @@ function renderSmp() {
 function smpCard(k) {
   const c = document.createElement("div"); c.className = "smpslot"; c.style.setProperty("--c", SMP_INK[k % 8]); c.dataset.k = k;
   c.innerHTML = `<div class="sn"><i>${k + 1}</i><span class="nm"></span><span class="st"></span></div><canvas width="460" height="108"></canvas><div class="meta"></div>
-    <div class="acts"><button data-a="play"></button><button data-a="wav"></button><button data-a="rep"></button><button data-a="chop"></button><button data-a="reset"></button></div><div class="prog"></div>`;
+    <div class="acts"><button data-a="play"></button><button data-a="wav"></button><button data-a="rep"></button><button data-a="chop"></button><button data-a="tune"></button><button data-a="reset"></button></div><div class="prog"></div>`;
   c.querySelector("canvas").onclick = () => smpPlay(k);
   c.querySelector(".acts").onclick = (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return;
-    ({ play: () => smpPlay(k), wav: () => smpWav(k), rep: () => { smp.target = k; $("smpfile").value = ""; $("smpfile").click(); }, chop: () => smpChop(k), reset: () => smpReset(k) })[b.dataset.a](); };
+    ({ play: () => smpPlay(k), wav: () => smpWav(k), rep: () => { smp.target = k; $("smpfile").value = ""; $("smpfile").click(); }, chop: () => smpChop(k), tune: () => smpTune(k), reset: () => smpReset(k) })[b.dataset.a](); };
   c.addEventListener("dragover", (e) => { e.preventDefault(); c.classList.add("drop"); });
   c.addEventListener("dragleave", () => c.classList.remove("drop"));
   c.addEventListener("drop", (e) => { e.preventDefault(); c.classList.remove("drop"); const f = e.dataTransfer.files && e.dataTransfer.files[0];
@@ -3844,13 +3844,15 @@ function smpCardFill(c, k) {
   c.querySelector(".nm").textContent = s.name || "—";
   const st = c.querySelector(".st"); st.className = "st" + (s.user ? (s.saved ? " saved" : " ram") : "");
   st.textContent = t(s.user ? (s.saved ? "smpSavedTag" : "smpInRam") : "smpFactory");
-  c.querySelector(".meta").textContent = `${secs.toFixed(secs < 1 ? 2 : 1)} s · ${(rate / 1000).toFixed(rate % 1000 ? 1 : 0)} kHz · ${s.fmt ? "µ-law" : "ADPCM"} · ${kb(window.EarSmp ? EarSmp.bytesOf(s.fr, s.fmt) : 0)}`;
+  c.querySelector(".meta").textContent = `${secs.toFixed(secs < 1 ? 2 : 1)} s · ${(rate / 1000).toFixed(rate % 1000 ? 1 : 0)} kHz · ${s.fmt ? "µ-law" : "ADPCM"} · ${kb(window.EarSmp ? EarSmp.bytesOf(s.fr, s.fmt) : 0)}`
+    + (window.EarSmp && EarSmp.noteName && (s.root !== 60 || s.tn) ? " · " + t("smpNoteIs").replace("%s", EarSmp.noteName(s.root, Math.round((s.tn || 0) * 100 / 16))) : "");
   const B = (a, k2) => { const b = c.querySelector(`[data-a="${a}"]`); b.textContent = t(k2); return b; };
   B("play", "smpPlay").classList.toggle("hot", smp.playing === k);
   B("wav", "smpWav"); B("rep", "smpReplace");
   B("chop", "smpChop").disabled = smp.old || s.fr < 8 * 4 * 32;
   B("reset", "smpReset").disabled = !s.user;
-  c.querySelectorAll("button").forEach((b) => { if (smp.busy) b.disabled = true; else if (b.dataset.a !== "chop" && b.dataset.a !== "reset") b.disabled = smp.old && (b.dataset.a === "play" || b.dataset.a === "wav"); });
+  B("tune", "smpTune").disabled = !s.user || smp.old;
+  c.querySelectorAll("button").forEach((b) => { if (smp.busy) b.disabled = true; else if (b.dataset.a !== "chop" && b.dataset.a !== "reset" && b.dataset.a !== "tune") b.disabled = smp.old && (b.dataset.a === "play" || b.dataset.a === "wav"); });
   smpDraw(c.querySelector("canvas"), w && w.key === smpKey(s) ? w.pcm : null, SMP_INK[k % 8], k);
 }
 /* the wave as a print: the ink's envelope, mirrored, and a black line slipping out of register over it */
@@ -3938,9 +3940,10 @@ function smpUpload(k, file) {
     const s = smp.list.slots[k], room = smp.list.arenaFree + (s.user && !s.saved ? E.bytesOf(s.fr, s.fmt) : 0);
     const p = E.prepare(E.toMono(ch), buf.sampleRate, { sh: +$("smprate").value, fmt: +$("smpfmt").value, room });
     const name = file.name.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9 ]/g, "").slice(0, 5) || "SMP";
-    await E.upload(smpSend(L, 2500), k, p, name, 60, (f) => smpSay(t("smpUp").replace("%s", file.name).replace("%p", Math.round(f * 100))));
+    const pt = E.pitchOf ? E.pitchOf(E.toMono(ch), buf.sampleRate) : null;   /* (beta109: the note it plays, the slot tuned to it) */
+    await E.upload(smpSend(L, 2500), k, p, name, pt ? pt.root : 60, (f) => smpSay(t("smpUp").replace("%s", file.name).replace("%p", Math.round(f * 100))), pt ? pt.tn : 0);
     smp.wave[k] = null;
-    smpSay(t("smpUpDone").replace("%s", file.name).replace("%n", k + 1) + (p.cut ? t("smpCut") : ""));
+    smpSay(t("smpUpDone").replace("%s", file.name).replace("%n", k + 1) + (p.cut ? t("smpCut") : "") + (pt ? " " + t("smpNoteIs").replace("%s", E.noteName(pt.root, pt.cents)) + "." : ""));
   });
 }
 /* the library: Guido1291's "Stems, Loops, and Samples" (lib/library.json), to hear, to download and to send to a slot */
@@ -4006,6 +4009,19 @@ function smpChop(k) {
     if (a[1] !== 0) throw new Error(EarSmp.RC[a[1]] || "rc " + a[1]);
     for (let j = 0; j < 8; j++) smp.wave[a[3] + j] = null;
     smpSay(t("smpChopDone").replace("%n", a[2]).replace("%a", a[3] + 1).replace("%b", a[3] + a[2]));
+  });
+}
+/* (beta109) a slot's note measured here (its bytes back, YIN: smpwav.js pitchOf) and sent (TUNE): a recording made on
+ * the device, an older upload */
+function smpTune(k) {
+  return smpOp(async (L) => {
+    const w = await smpFetch(k, true); if (!w) return;
+    const p = EarSmp.pitchOf(w.pcm, w.rate);
+    if (!p) { smpSay(t("smpTuneNone").replace("%n", k + 1)); return; }
+    const a = await smpSend(L)(EarSmp.req.tune(k, p.root, p.tn));
+    if (a[1] === 1) { smpSay(t("smpTuneOld")); return; }
+    if (a[1]) throw new Error(EarSmp.RC[a[1]] || "rc " + a[1]);
+    smpSay(t("smpTuned").replace("%n", k + 1).replace("%s", EarSmp.noteName(p.root, p.cents)));
   });
 }
 function smpReset(k) {
