@@ -70,7 +70,7 @@ section.c .tip{border-color:#000}
   <section id="que">
     <h2>What JIANT EAR is</h2>
     <p>It's a firmware for the <b>M-VAVE FM-1</b> that turns it into a <b>sample box</b>. Six tracks, each one
-    with one of four engines that play recorded sounds. The sounds come from the factory, get recorded on the device or are uploaded from your computer.</p>
+    with one of five engines that play recorded sounds. The sounds come from the factory, get recorded on the device or are uploaded from your computer.</p>
     <ul>
       <li><b>16 sound slots</b> and <b>3 factory banks</b>: OBJETO, DURO and GOLPE.</li>
       <li><b>Record on the device</b> whatever comes in over USB or whatever is playing (resample), in time with the bar.</li>
@@ -88,7 +88,7 @@ section.c .tip{border-color:#000}
       <li>The buttons open the <b>rooms</b>: HOME, EDIT, ENV, LFO, FX, SEQ, SCL, ARP, GLO, SAVE. Each room has its own colour.</li>
       <li><b class="k">SELECT</b> steps through the room's pages. At the top there's a row of blocks: the track, a block per tab (the open one in cream, with its page, e.g. DELAY 1/3) and the tempo. While you turn a knob, the row takes its colour and says what it does.</li>
       <li><b class="k">KNOB 1–4</b> move the four blocks at the bottom of the screen. Each block shows the name and the value in big type, and a small ball on a line marks where the knob is.</li>
-      <li><b class="k">PRESETS</b> browses the track's sounds. The list runs through all four engines, so PRESETS also changes the engine.</li>
+      <li><b class="k">PRESETS</b> browses the track's sounds. The list runs through all five engines, so PRESETS also changes the engine.</li>
       <li><b class="k">OCT+</b> and <b class="k">OCT−</b> confirm or cancel when the screen asks.</li>
       <li><b>Out of ideas?</b> In HOME, <b class="k">OCT+</b> rolls a different Euclidean pattern on every track: drums with their density and rotation, and the melodic tracks as bass, chords, melody and arpeggio. Keep pressing until you like something; <b class="k">OCT−</b> undoes. Fine-tune it afterwards in SEQ › EUCLID.</li>
     </ul>
@@ -155,7 +155,7 @@ section.c .tip{border-color:#000}
   </section>
 
   <section id="motores">
-    <h2>The four engines</h2>
+    <h2>The five engines</h2>
     <p>Each engine has EDIT pages. They all have a <b>REC</b> page (SRC, BARS, RATE, DO): in EDIT, turn <b class="k">SELECT</b> until you see it.</p>
     <table>
       <tr><th>Engine</th><th>What it does</th><th>Pages</th></tr>
@@ -167,6 +167,8 @@ section.c .tip{border-color:#000}
         <td>CLOUD (SLOT, LIVE or MST, POS, SIZE, DENSITY) · SPRAY · TRAVEL · REC · OSC FB (PLAY, FORMANT, FEEDBACK, SHIMMER)</td></tr>
       <tr><td><b>EXT</b></td><td>Processes whatever comes in over USB live: tunes it to the keys, freezes it, dirties it up.</td>
         <td>INPUT (THRU, GAIN, FREEZE, WIDTH) · PROCESS · VOICES · REC</td></tr>
+      <tr><td><b>RADIO</b></td><td>The receiver: a hundred stations on a dial (87.50–107.48 MHz), each playing songs made of the sample slots, never the same twice; static between stations. OCT+ captures what it plays into TARGET at the next bar; OCT− chops TARGET into a kit.</td>
+        <td>AIR (DIAL, EXTREME, GAIN, KEYS: GATE, AIR, SEEK) · PROCESS (FEEDBK, TONE, DESTROY, PARTS) · STATION (PITCH, SCAN, RANDOM, TARGET)</td></tr>
     </table>
     <p>Tracks at power-on: DRUM-S, SAMPLER (bass), SAMPLER, GRAIN, SAMPLER and EXT.</p>
     <p><b>SHAPE in SAMPLER.</b> <b>STRETCH</b> lengthens or shortens the sample without changing pitch (×4 either way). <b>SHIFT</b> changes pitch ±24 semitones without changing length. <b>CONTRAST</b> turned up lowers the quiet parts (drier and choppier) and turned down raises them (the sustained tail). The first 10 ms always sound as recorded, so the attack isn't lost. They don't act in REV or PING. Presets: <b>SLOWPAD</b> and <b>OCTKEYS</b>.</p>
@@ -181,7 +183,7 @@ section.c .tip{border-color:#000}
     <h2>Samples: slots and banks</h2>
     <ul>
       <li>There are <b>16 slots</b>. Slots 1 to 8 are the kit (KICK, SNARE, CLAP, CHAT, OHAT, TOM, RIM, PERC). Slots 9 to 16 are the
-      sounds to play: KEYS, PAD, LEAD, BASS, BELL, AIR, LOOP, FX.</li>
+      sounds to play: VOZ1, PAD, VOZ2, DRONE, VOZ3, VOZ4, LOOP, BEAT (voices, a pad, a drone and two beats, the same in every bank).</li>
       <li>There are <b>3 factory banks</b>, and you pick one in <b>SAVE › TOOLS › BANK</b>. The chosen bank is saved with the project.
         <ul>
           <li><b>OBJETO</b> (the default at power-on): in slots 1 to 8, a classic analog drum machine, synthesized (kick with pitch drop, snare, clap, closed and open hats, tom, rim and cowbell); in 9 to 16, piano, a string section, a synth lead, a synth bass, a bell, a pad, a drum loop and a wobble, taken from the stems of the free library <a href="https://drive.google.com/drive/folders/12T5M8vR0Oa6RjI6TuzUAjPpdHDKAT16o">"Stems, Loops, and Samples"</a> by <b>Guido1291</b> (shared on Reddit, r/WeAreTheMusicMakers, free to use).</li>
