@@ -1093,20 +1093,20 @@ project_restore_runtime 1786 text apply_preset_to dx_mute_set ear_fit_x fit_vali
 project_used 8 text
 quiet_tail_lv 120 text voice_held
 radio_note_on 66 text *
-radio_post 2308 text * div_samples ear_comb ear_tone_k rd_gen rd_next rd_step srd_lerp
+radio_post 2510 text * div_samples ear_comb ear_tone_k rd_gen rd_next rd_step srd_lerp
 radio_render 2 text *
 ramp 256 text
 ramp_run 816 text * div_samples motion_enabled motion_lock_at param_desc_of trk_index
 ratio_d 58 text
 rd_drum 100 text ear_rate_st
 rd_eu 36 text
-rd_gen 1650 text rd_eu rd_mut rd_rn rd_rp
+rd_gen 1740 text rd_eu rd_mut rd_rn rd_rp
 rd_mut 36 text rd_rn
 rd_next 218 text rd_gen
 rd_note 100 text
 rd_rn 62 text
 rd_rp 22 text rd_rn
-rd_step 2342 text ear_rate_st rd_drum rd_eu rd_note rd_tone rd_vox
+rd_step 2604 text ear_rate_st rd_drum rd_eu rd_note rd_tone rd_vox
 rd_tone 162 text ear_rate_st
 rd_vox 116 text ear_rate_st
 rec_clear_auto 582 text chain_busy memset motion_guard motion_restore str_cat str_cpy str_len trk_index ui_message

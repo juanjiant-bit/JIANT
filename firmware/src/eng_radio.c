@@ -30,7 +30,7 @@ static const char *const N_RD_LOOP[] = {"OFF", "1 BAR", "2 BAR", "4 BAR", "8 BAR
 static const param_desc_t RADIO_X[8] = {
     {"PITCH", F_SEMI, -12, 12, 0, 0},
     {"SCAN", F_PCT, 0, 127, 0, 0},
-    {"RANDOM", F_PCT, 0, 127, 24, 0},
+    {"WEIRD", F_PCT, 0, 127, 24, 0},                  /* (beta108, the owner: "lo pone mucho mas frenetico, raro, mas idm") */
     {"TARGET", F_ENUM, 0, 15, 14, N_EAR_SLOT},
     {"LOOP", F_ENUM, 0, 4, 0, N_RD_LOOP},
     {"START", F_INT, 1, 64, 1, 0},
@@ -74,7 +74,7 @@ typedef struct {
 typedef struct {
     uint32_t sd;
     uint16_t kk, sn, hh;
-    uint8_t fam, key, n, np, hr, cm, cm2, snl, hhl, hln, sw, chop, cps, ls, llo, ln, ltot, lenv, cenv, lbm, cbm, lstu, vch, bars, secb, nsec, vd, lpc, hv, rv, sty;
+    uint8_t fam, key, n, np, hr, cm, cm2, snl, hhl, hln, sw, chop, cps, ls, llo, ln, ltot, lenv, cenv, lbm, cbm, lstu, vch, bars, secb, nsec, vd, lpc, hv, rv, sty, rch;
     int8_t dt;
     uint8_t sc[8], pd[8], pv[8], form[10], ld[8];
     int8_t pc[8], mot[8];
@@ -89,6 +89,8 @@ typedef struct {
     uint8_t k, ok, sty, lst;
     uint16_t u15, lpos;                                 /* (beta102) the song's number (SONG); the loop's step last played */
     uint8_t lpo;                                        /* (LOOP as it was) */
+    uint8_t rq, rdv, cs;                                /* (beta108) the drums rolled this step (a bit a voice), in rdv parts;
+                                                         * cs: the break's slice a roll goes back to */
 } rdx_t;
 static volatile uint8_t rd_cap;                        /* (beta102) LOOP turned on from OFF (ui_input.c edit_param), a bit a track */
 static rdx_t rdx[NTRK] __attribute__((section(".pool")));
@@ -199,12 +201,14 @@ static void rd_gen(rds_t *S, uint32_t sd, uint32_t fam, int32_t H, int32_t R)
     S->snl = RP(64) ? D->sl : RD_SNL[RN(4)];
     S->hh = RP(64) ? D->h : RD_HP[RN(6)];
     S->hln = 16;
-    if (RP(R / 4)) { S->hln = (uint8_t)(3u + RN(5)); S->hh = (uint16_t)(1u | RN(1u << S->hln)); }
+    if (RP(R / 4 + (R > 56 ? R - 56 : 0))) { S->hln = (uint8_t)(3u + RN(5)); S->hh = (uint16_t)(1u | RN(1u << S->hln)); }
     else S->hh = rd_mut(S->hh, q + 2u, R);
     S->hhl = RP(64) ? D->hl : RD_HHL[RN(5)];
     S->sw = (uint8_t)(RP(50) ? RN(4) * 5u : 0u);
     S->dt = (int8_t)((int32_t)RN(5) - 2 + (R > 64 ? (int32_t)RN(9) - 4 : 0));
-    S->chop = (uint8_t)(D->chop || RP(R / 6));
+    S->chop = (uint8_t)(D->chop || RP(R / 6 + (R > 48 ? R - 48 : 0)));   /* (WEIRD: the break cut up) */
+    S->rch = (uint8_t)(R > 32 ? (R - 32) * 5 / 4 : 0);           /* (WEIRD: the drums rolled, 32nds .. 64ths) */
+    if (R > 80 && RP(R - 64)) S->hh = (uint16_t)(S->hh | rd_eu(9u + RN(6), RN(16)));   /* (and the hat busier) */
     (void)RN(2); S->cps = RS_BEAT;      /* (beta102, the owner: "muchos sonidos desafinados": the LOOP
                                                          * has notes, stretched to the tempo it went off key; the BEAT alone) */
     S->lpc = (uint8_t)RN(8);
@@ -216,7 +220,7 @@ static void rd_gen(rds_t *S, uint32_t sd, uint32_t fam, int32_t H, int32_t R)
     S->cenv = (uint8_t)RN(4);
     S->lbm = RD_BM[RN(7)];                              /* (the bars of four it plays in: silences, answers) */
     S->cbm = RP(R / 3) ? RD_BM[RN(7)] : 15u;           /* (beta107: the chords every bar, but for RANDOM) */
-    S->lstu = (uint8_t)(RP(R / 3) ? 20u + RN(30) : 0u);
+    S->lstu = (uint8_t)(RP(R / 3 + (R > 64 ? R - 64 : 0)) ? 20u + RN(30) + (uint32_t)(R > 64 ? R - 64 : 0) / 2u : 0u);
     S->ln = (uint8_t)(3u + RN(6));
     m = 40u + RN(40);
     for (S->ltot = 0, d = (int32_t)RN(5), k = 0; k < 8u; k++) {
@@ -233,8 +237,8 @@ static void rd_gen(rds_t *S, uint32_t sd, uint32_t fam, int32_t H, int32_t R)
         static const uint8_t FORM[6][6] = {{SA, SA, SB, SA, 0, 0}, {SA, SB, SA, SB, 0, 0}, {SA, SB, SBR, SB, 0, 0},
                                            {SA, SA, SB, SBR, SA, 0}, {SA, SB, SA, SBR, SB, 0}, {SA, SB, SB, 0, 0, 0}};
         const uint8_t *F = FORM[RN(6)];
-        ab = R > 80 ? (R - 80) * 2 : 0;
-        i = R > 110 && RP((R - 110) * 4);               /* (all of it abstract) */
+        ab = R > 112 ? (R - 112) * 3 : 0;               /* (beta108: WEIRD frantic, not sparse: ABSTRACT only at its top) */
+        i = 0;
         S->form[0] = SI;
         for (k = 1; k <= 5u && F[k - 1u]; k++)
             S->form[k] = (uint8_t)(i || (F[k - 1u] != SA && RP(ab)) ? SAB : F[k - 1u]);
@@ -300,6 +304,7 @@ static void rd_step(rdx_t *R, uint32_t J, uint32_t st, int32_t pt, uint32_t pm)
         return;
     }
     R->sty = S->sty;
+    R->rq = 0;
     sec = bar / S->secb; bis = bar % S->secb; ty = S->form[sec]; ab = ty == SAB;
     lay = pm == 31u || pm == 30u ? RD_LAY[ty] & pm : pm;
     r = rd_h(S->sd ^ sj * 0x9E3779B1u);
@@ -322,16 +327,29 @@ static void rd_step(rdx_t *R, uint32_t J, uint32_t st, int32_t pt, uint32_t pm)
                 if (s && s->fr >= 512u) {
                     uint32_t c = (r >> 8 & 3u) ? i : (r >> 12) & 15u, fs = s->fr / 16u;
                     if (bis == S->secb - 1u && i >= 12u) c = 4u + (i & 1u) * 8u;
-                    rdv_go(&R->v[RDV_K], S->cps, (c * fs) << 16, ((uint32_t)s->fr << 12) / st, 30000, st * 2u - 64u, 63000u, 1);
+                    uint32_t inc = ((uint32_t)s->fr << 12) / st;
+                    if (S->rv > 64u && !(r >> 27 & 3u)) inc *= 2u;   /* (WEIRD: a slice an octave up, twice as quick) */
+                    rdv_go(&R->v[RDV_K], S->cps, (c * fs) << 16, inc, 30000, st * 2u - 64u, 63000u, 1);
+                    R->cs = (uint8_t)c;
+                    if ((r >> 13) % 128u < S->rch) { R->rq = 1u << RDV_K; R->rdv = (uint8_t)(2u + (r >> 17) % 3u); }
                 }
             }
         } else {
             if (S->kk >> i & 1u) rd_drum(&R->v[RDV_K], RL_KICK, a, 0);   /* (beta102: the kick as recorded, under the bass) */
             if (ty != SI) {
                 if (S->sn >> i & 1u) rd_drum(&R->v[RDV_S], S->snl, a * 4 / 5, S->dt);
-                else if (bis == S->secb - 1u && i >= 12u && rb & 1u) rd_drum(&R->v[RDV_S], S->snl, 9000 + (int32_t)(i - 12u) * 5000, S->dt);
+                else if ((bis == S->secb - 1u || (S->rv > 64u && (bis & 3u) == 3u)) && i >= 12u && rb & 1u) {
+                    rd_drum(&R->v[RDV_S], S->snl, 9000 + (int32_t)(i - 12u) * 5000, S->dt);
+                    if (S->rch) { R->rq |= 1u << RDV_S; R->rdv = (uint8_t)(2u + (i & 1u)); }   /* (the fill rolled) */
+                }
             }
             if (S->hh >> (S->hln == 16u ? i : sj % S->hln) & 1u) rd_drum(&R->v[RDV_H], S->hhl, i & 2u ? a / 2 : a / 3, S->dt);
+            if ((r >> 13) % 128u < S->rch) {            /* (WEIRD: a roll, 32nds .. 64ths: the hat, the snare, now and
+                                                         * then the kick) */
+                R->rq |= (uint8_t)((S->hh >> (S->hln == 16u ? i : sj % S->hln) & 1u ? 1u << RDV_H : 0u) | (ty != SI && S->sn >> i & 1u ? 1u << RDV_S : 0u) |
+                                   (S->kk >> i & 1u && !(r >> 21 & 3u) ? 1u << RDV_K : 0u));
+                R->rdv = (uint8_t)(2u + (r >> 17) % 3u);
+            }
         }
     }
     if (lay & 2u) {
@@ -514,6 +532,14 @@ static uint32_t radio_post(struct track *t, int32_t *out, uint32_t n)
                 rd_step(R, R->j, st, pt, pm);
             }
             for (k = 0; k < RDV_N; k++) vs[k] = R->v[k].on ? smp_get(R->v[k].sl) : 0;
+        } else if (R->rq && R->rdv && R->u && R->u % (st / R->rdv) == 0u) {   /* (beta108: a roll's next hit) */
+            for (k = RDV_K; k <= RDV_H; k++)
+                if (R->rq >> k & 1u) {
+                    rdv_t *v = &R->v[k];
+                    vs[k] = smp_get(v->sl);
+                    v->pos = k == RDV_K && R->S.chop && vs[k] ? (R->cs * (vs[k]->fr / 16u)) << 16 : 0u;
+                    v->r.ok = 0; v->on = 1; v->a = v->a * 3 / 4; v->e = v->a;
+                }
         }
         if (++R->u >= st) { R->u = 0; R->j++; }
         {
