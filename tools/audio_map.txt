@@ -1088,14 +1088,14 @@ project_restore_runtime 1784 text apply_preset_to dx_mute_set ear_fit_x fit_vali
 project_used 8 text
 quiet_tail_lv 120 text voice_held
 radio_note_on 66 text *
-radio_post 4452 text * div_samples ear_comb ear_rate_st ear_tone_k rd_drum rd_eu rd_gen rd_next rd_note rd_tone rd_vox srd_lerp
+radio_post 4430 text * div_samples ear_comb ear_rate_st ear_tone_k rd_drum rd_eu rd_gen rd_next rd_note rd_tone rd_vox srd_lerp
 radio_render 2 text *
 ramp 256 text
 ramp_run 816 text * div_samples motion_enabled motion_lock_at param_desc_of trk_index
 ratio_d 58 text
 rd_drum 100 text ear_rate_st
 rd_eu 36 text
-rd_gen 1740 text rd_eu rd_mut rd_rn rd_rp
+rd_gen 1672 text rd_eu rd_mut rd_rn rd_rp
 rd_mut 42 text rd_rn
 rd_next 178 text rd_gen
 rd_note 100 text
@@ -1156,7 +1156,7 @@ scale_mask 32 text
 scale_snap 52 text scale_mask
 scale_steps 112 text scale_mask scale_snap
 scene_drum_tick 276 text div_samples trk_note_off trk_note_on
-scene_follow 140 text sc_track scene_follow_off trk_index
+scene_follow 140 text * sc_track scene_follow_off trk_index
 scene_follow_off 82 text input_off mo_koff
 scene_key 324 text input_off kb_map midi_local_held mo_koff sc_track
 scr_fill 44 text scr_out sk_fill
