@@ -151,6 +151,8 @@ static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
 static uint8_t ux_skin, sk_dirty;                      /* (beta63) the skin (sk_c below); a change: every cell sent again */
 #ifdef EAR_LED
 static uint8_t led_style;                              /* (LED, Noir: the matrix fixed; COLOR its glow: DOTS DARK GLOW) */
+static uint8_t led_gap_ok;                              /* (beta99) the dark rows already dark on the panel: not sent again
+                                                         * (a whole-screen fill writes them: the boot's, main.c) */
 #endif
 static void palette_set(uint32_t i)
 {
@@ -315,8 +317,8 @@ static void led_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
     while (ay < y + h) {
         uint32_t b0 = ay - ay % 3u, l0 = ay, l1 = b0 + 2u < y + h ? b0 + 2u : y + h, jm;
         uint16_t *o = sk_row[sk_k ^= 1u], lit = 0;
-        if (ay % 3u == 2u) {                            /* the dark row */
-            lcd_fill(x, ay, w, 1u, 0u);
+        if (ay % 3u == 2u) {                            /* the dark row (beta99: dark already, nothing sent) */
+            if (!led_gap_ok) lcd_fill(x, ay, w, 1u, 0u);
             ay++;
             continue;
         }
@@ -367,10 +369,23 @@ static void sk_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
                                                          * made once, a block row's lit rows in one window) */
         uint16_t lit = LED_K[led_lv(led_lum(swap16(c)))], *o = sk_row[sk_k ^= 1u];
         uint32_t ay = y;
+        if (!x && !y && w == 240u && h == 240u) {      /* (a whole screen: every dark row written, then known dark) */
+            led_gap_ok = 0;
+            for (i = 0; i < w; i++) o[i] = (x + i) % 3u == 2u ? 0u : lit;
+            for (; ay < 240u; ay++)
+                if (ay % 3u == 2u) lcd_fill(0, ay, 240u, 1u, 0u);
+#ifdef LCD_HAS_STRIDE
+                else if (ay % 3u == 0u) { lcd_blit_stride(0, ay, 240u, 2u, o, 0u); ay++; }
+#else
+                else lcd_blit(0, ay, 240u, 1u, o);
+#endif
+            led_gap_ok = 1;
+            return;
+        }
         for (i = 0; i < w; i++) o[i] = (x + i) % 3u == 2u ? 0u : lit;
         while (ay < y + h) {
             uint32_t n = ay % 3u == 2u ? 1u : (ay % 3u == 0u && ay + 1u < y + h ? 2u : 1u);
-            if (ay % 3u == 2u) lcd_fill(x, ay, w, 1u, 0u);
+            if (ay % 3u == 2u) { if (!led_gap_ok) lcd_fill(x, ay, w, 1u, 0u); }
 #ifdef LCD_HAS_STRIDE
             else lcd_blit_stride(x, ay, w, n, o, 0u);
 #else
