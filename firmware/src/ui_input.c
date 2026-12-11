@@ -2810,17 +2810,20 @@ static void ui_input_frame(void)
                 ui_message("PATTERN LOADED");
                 break;
             }
-            if (!ui.home && !ui.menu && !ui.confirm && b == B_OCTUP && cur_page()->id[0] == ID_RS0) {   /* (beta44) RESAMPLE */
-                rs_go = 1;
+            if (!ui.home && !ui.menu && !ui.confirm && cur_page()->id[0] == ID_RS0 + 2u) {   /* (beta79) SAVE > SAMPLES:
+                                                         * OCT+ records, OCT- calls it off (smp_bank.c smp_go_poll) */
+                smp_go = b == B_OCTUP ? SG_REC : SG_STOP;
                 break;
             }
-            if (!ui.home && !ui.menu && !ui.confirm && b == B_OCTUP && cur_page()->id[0] == ID_TM0) {   /* (beta42) TRIM */
-                tm_go = 1;
+            if (!ui.home && !ui.menu && !ui.confirm && b == B_OCTUP && cur_page()->id[0] == ID_TM0) {   /* TRIM: its DO */
+                smp_go = SG_DO;
                 break;
             }
-            if (!ui.home && !ui.menu && !ui.confirm && b == B_OCTUP && str_eq(pl_card[3].l, "DO")) {   /* (JIANT EAR) a REC
-                                                         * page: OCT+ does what DO picked (smp_poll) */
-                ear_go = 1;
+            if (!ui.home && !ui.menu && !ui.confirm && cur_page()->fam == FAM_EDIT && TSEL->eng_req == ENGI_RADIO) {   /* (beta78)
+                                                         * RADIO's pages: OCT+ captures what the part plays into its
+                                                         * TARGET (SAMPLES' BARS and RATE), OCT- CHOPs it into a kit */
+                smp_go_k = (uint8_t)ear_x(TSEL, ENG_RADIO.xd, 3);
+                smp_go = b == B_OCTUP ? SG_KREC : SG_KCHOP;
                 break;
             }
             if (!ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_GEN) {   /* (JIANT EAR) GEN: OCT+ another

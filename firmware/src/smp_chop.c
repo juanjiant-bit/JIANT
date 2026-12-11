@@ -25,7 +25,7 @@ static uint32_t smp_chop_blk_peak(srd_t *r, const smp_t *s, uint32_t b)
     return m;
 }
 /* slot s's hits: their blocks, in order, into at[] (CHOP_MAX at most); their number */
-static uint32_t smp_chop_find(const smp_t *s, uint16_t *at)
+static uint32_t smp_chop_find(const smp_t *s, uint16_t *at, uint32_t max)   /* (beta80: max, SAMPLER BEAT 16) */
 {
     static uint16_t cb[CHOP_CAND], cs[CHOP_CAND];
     srd_t r;
@@ -49,7 +49,7 @@ static uint32_t smp_chop_find(const smp_t *s, uint16_t *at)
         }
         hist[b % 6u] = p;
     }
-    while (n > CHOP_MAX) {                              /* the weakest out, until eight */
+    while (n > max) {                                   /* the weakest out, until eight (max) */
         for (k = 0, i = 1; i < n; i++) if (cs[i] < cs[k]) k = i;
         for (j = k; j + 1u < n; j++) { cb[j] = cb[j + 1u]; cs[j] = cs[j + 1u]; }
         n--;
@@ -85,7 +85,7 @@ static int32_t smp_chop(uint32_t src, uint32_t *dst0)
     src %= SMP_N;
     *dst0 = d0;
     if (!smp[src].fr) return 0;
-    n = smp_chop_find(&smp[src], at);
+    n = smp_chop_find(&smp[src], at, CHOP_MAX);
     if (n < 3u && smp[src].fr >= CHOP_MAX * 4u * SMP_BLK) {   /* (a wall of sound, no hits standing out: eight even
                                                          * cuts, as a sampler's grid) */
         for (i = 0; i < CHOP_MAX; i++) at[i] = (uint16_t)(i * (smp[src].fr / SMP_BLK) / CHOP_MAX);
