@@ -2326,14 +2326,10 @@ static void vis_name(int32_t x, int32_t y, const char *s, uint16_t fg, int32_t m
     }
 }
 static uint32_t vis_sig(void)
-{                                                       /* (visual-ui) what the words over the picture show */
-    const page_t *pg = cur_page();
-    uint8_t cnt[8], gi[8];
-    uint32_t lv, at, i, m, c, sig = ui.vis * 977u + (ui.hot_col & 3u) * 131u + ux.gen + song.playing * 7u +
-                                    song.sel * 313u + (uint32_t)song.g[G_BPM] * 101u;
-    nav_groups(cnt, gi, &lv, &at, &i, &m);
-    sig = str_hash(str_hash(sig, pg->fam == FAM_GLO || pg->fam == FAM_TRK || pg->fam == FAM_SAVE ? pg->title :
-                                 trk_engp(TSEL)->name), nav_group_name(gi[lv]));
+{                                                       /* (visual-ui) what the words over the picture show (the page, the
+                                                         * engine: graph_signature's) */
+    uint32_t c, sig = ui.vis * 977u + (ui.hot_col & 3u) * 131u + ux.gen + song.playing * 7u + song.sel * 313u +
+                      (uint32_t)song.g[G_BPM] * 101u;
     for (c = 0; c < 4u; c++)
         sig = str_hash(str_hash(str_hash(sig, vz_l(c)), vz_v(c)), vz_u(c));
     return sig;
