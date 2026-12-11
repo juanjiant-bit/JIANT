@@ -289,16 +289,18 @@ static uint16_t sk_px(uint16_t v, uint32_t x, uint32_t y)        /* a pixel (as 
 #ifdef EAR_LED
 /* (LED) a block's level 0..3 from its luminance; the four lights, as sent (byte-swapped) */
 #define LED_OFF 0x1515u                                 /* #151515: an LED off, still seen */
-static const uint16_t LED_KS[3][4] = {                 /* swapped; DOTS: #151515 #4a4a4a #8c8c8c #fff, DARK: the unlit
-                                                        * #080808, GLOW: #242424 #5a5a5a #a8a8a8 #fff */
-    {0xA210u, 0x494Au, 0x718Cu, 0xFFFFu}, {0x4108u, 0x494Au, 0x718Cu, 0xFFFFu}, {0x2421u, 0xCB5Au, 0x55ADu, 0xFFFFu}};
+static const uint16_t LED_KS[3][4] = {                 /* swapped; DOTS: #151515 #707070 #c8c8c8 #fff, DARK: the unlit
+                                                        * #080808, GLOW: #242424 #5a5a5a #a8a8a8 #fff (beta97, the owner on
+                                                        * the FM-1: "lo siento un poco apagado": a dot lights 4 of its 9 px,
+                                                        * the greys up from #4a4a4a #8c8c8c) */
+    {0xA210u, 0x8E73u, 0x59CEu, 0xFFFFu}, {0x4108u, 0x8E73u, 0x59CEu, 0xFFFFu}, {0x2421u, 0xCB5Au, 0x55ADu, 0xFFFFu}};
 #define LED_K LED_KS[led_style % 3u]
 static uint32_t led_lum(uint16_t v)                      /* v as sent (swapped): 0 .. 255 */
 {
     uint32_t c = (uint16_t)(v >> 8 | v << 8), r = (c >> 11) << 3, g = ((c >> 5) & 63u) << 2, b = (c & 31u) << 3;
     return (77u * r + 151u * g + 28u * b) >> 8;
 }
-static uint32_t led_lv(uint32_t l) { return l > 150u ? 3u : l > 80u ? 2u : l > 28u ? 1u : 0u; }
+static uint32_t led_lv(uint32_t l) { return l > 130u ? 3u : l > 64u ? 2u : l > 24u ? 1u : 0u; }   /* (beta97: was 150 80 28) */
 /* the rows y .. y + h - 1 of a rectangle at x, w wide: every 3 x 3 block of the panel (its corner at multiples of 3)
  * one dot, its 2 x 2 lit at the level of the block's mean (the part of the block inside the rectangle), the third row
  * and column dark */
