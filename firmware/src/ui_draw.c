@@ -2319,10 +2319,7 @@ static void draw_vis(void)
         return;
     drawn = (uint16_t)sig;
     if (ui.vis == 1u) {
-        cv_begin(240, VF_GY, T_BG);
-        cv_text(8, 9 - AF_M_CAP_Y, &AF_M, e, T_TEXT);
-        cv_text_r(232, 9 - AF_M_CAP_Y, &AF_M, g, T_THEME, T_BG);
-        cv_blit(0, 0);
+        lcd_fill(0, H_HEAD, 240, VF_GY - H_HEAD, T_BG);   /* (the owner, the test: the header back, its minimal facts) */
         cv_begin(240, 240u - VF_GY - VF_GH, T_BG);
         w = text_w(&AF_M, vz_u(h)) + text_w(&AF_M, vz_l(h)) + 26;
         for (z = 4; z > 2 && text_w(&AF_M, vz_v(h)) * z + w > 236; z--)
@@ -2330,7 +2327,9 @@ static void draw_vis(void)
         w = text_w(&AF_M, vz_v(h)) * z;
         vis_zt(6, 50 - (AF_M_CAP_Y + 11) * z, (uint32_t)z, vz_v(h), T_TEXT, T_BG, 0);
         w = cv_text(w + 14, 39 - AF_M_CAP_Y, &AF_M, vz_u(h), T_THEME);
-        cv_text(w + (vz_u(h)[0] ? 6 : 0), 39 - AF_M_CAP_Y, &AF_M, vz_l(h), T_THEME);
+        w = cv_text(w + (vz_u(h)[0] ? 6 : 0), 39 - AF_M_CAP_Y, &AF_M, vz_l(h), T_THEME);
+        if (w + 12 + text_w(&AF_M, g) <= 232)           /* the page's name at the right, where it fits */
+            cv_text_r(232, 39 - AF_M_CAP_Y, &AF_M, g, T_MID, T_BG);
         cv_blit(0, VF_GY + VF_GH);
         return;
     }
@@ -2344,10 +2343,10 @@ static void draw_vis(void)
         str_cpy(v, vz_v(c), sizeof v);
         str_cat(v, vz_u(c), sizeof v - str_len(v));
         cv_begin(158, 60, T_BG);
-        cv_text(10, 7 - AF_S_CAP_Y, &AF_X, vz_l(c), c == h ? T_THEME : T_MID);
+        cv_text(10, 5 - AF_M_CAP_Y, &AF_M, vz_l(c), c == h ? T_THEME : T_MID);   /* (the owner: larger) */
         w = text_w(&AF_M, v);
         z = w * 3 <= 140 ? 3 : w * 2 <= 140 ? 2 : 1;
-        vis_zt(150 - w * z, 52 - (AF_M_CAP_Y + 11) * z, (uint32_t)z, v, T_TEXT, T_BG, 0);
+        vis_zt(150 - w * z, 54 - (AF_M_CAP_Y + 11) * z, (uint32_t)z, v, T_TEXT, T_BG, 0);
         cv_rect(10, 59, 140, 1, T_LINE);
         cv_blit(82, c * 60u);
     }
@@ -2567,11 +2566,15 @@ static void ui_draw_body(uint32_t counting)
     }
     cursor_fix();
     if (ui.vis) {                                       /* (V10.9.11) the visual page: its own, whole */
-        if (ui.vis == 1u)
+        if (ui.vis == 1u) {
+            draw_head();                                /* (its own signature: drawn when it changes) */
             draw_graph();                               /* (first: its canvas the whole of cv_px, the words after it) */
+        }
         lcd_sync();                                     /* (the blit still reading cv_px's tail) */
         draw_columns();
         draw_vis();
+        if (ui.vis == 2u && (ui.frame & 1u))            /* (the owner: the poster a little longer: twice) */
+            ui.hot_t++;
         ui_timers();
         ui.force = 0;
         return;
