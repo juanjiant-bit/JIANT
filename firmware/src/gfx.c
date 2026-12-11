@@ -233,7 +233,10 @@ static const int16_t SK_M[7][12] = {
  * and the greys between for what is grey (the text, the lines); a colour a halftone of white dots on black, as dense as
  * the colour is bright (a 4 x 4 Bayer screen tied to the panel's pixels): every track its own texture. COLOR (HUESO's
  * place): the colours as they were */
-#ifdef EAR_NOIR
+#if !defined(EAR_COLOR) || !EAR_COLOR                  /* (beta95: Noir, as core.h says it; core.h comes after gfx.c in
+                                                         * felucca.c, so EAR_NOIR was not yet defined here on the FM-1: the
+                                                         * device drew the raw canvas, no dots, since beta65; the emulator
+                                                         * includes core.h first) */
 #define SK_INK 0u
 #define SK_ID 5u
 #else                                                   /* (JIANT EAR Color: JIANT the colours as they are, no ink) */

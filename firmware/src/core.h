@@ -20,6 +20,9 @@
                                   * JIANT EAR Color, the pictures in colour (beta64's); else JIANT EAR Noir, the ink */
 #define EAR_NOIR 1
 #endif
+#if defined(EAR_NOIR) && defined(SK_INK) && SK_INK != 0u   /* (beta95) gfx.c chose the skin without knowing it is Noir */
+#error "gfx.c: EAR Noir's ink skin not selected"
+#endif
 #ifndef FELUCCA_FM4
 #define FELUCCA_FM4 0            /* the DIGITAL engine (eng_digital.c, four-operator FM): kept in the tree, not built
                                   * by default; replaced by FM6, its sounds convert (fm4_convert.c) */
