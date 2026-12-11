@@ -2360,13 +2360,26 @@ static void draw_vis(void)
     }
     if (ui.vis != 1u) {                                 /* a knob turned: its value large over the names, as the
                                                          * reference: its unit and name in THEME */
-        w = text_w(&AF_M, vz_u(h)) + text_w(&AF_M, vz_l(h)) + 26;
-        for (z = 4; z > 1 && text_w(&AF_M, vz_v(h)) * z + w > 236; z--)
-            ;
+        int32_t nz, vw = text_w(&AF_M, vz_v(h)), lw = text_w(&AF_M, vz_l(h));   /* (the owner: "el nombre del
+                                                         * parametro grande deberia ser mas grande": the name twice M's
+                                                         * size where it fits with the value at least 3x) */
+        w = text_w(&AF_M, vz_u(h)) + 26;
+        for (nz = 2;; nz--) {
+            for (z = 4; z > 1 && vw * z + w + lw * nz > 236; z--)
+                ;
+            if (nz == 1 || (z > nz && vw * z + w + lw * nz <= 236))
+                break;
+        }
         vis_zt(6, 48 - (AF_M_CAP_Y + AF_M_CAP_H) * z, (uint32_t)z, vz_v(h), T_TEXT, T_BG, 0);
-        x = text_w(&AF_M, vz_v(h)) * z + 14;
+        x = vw * z + 14;
         x = cv_text(x, 48 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, vz_u(h), T_THEME);
-        cv_text(x + (vz_u(h)[0] ? 8 : 0), 48 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, vz_l(h), T_THEME);
+        x += vz_u(h)[0] ? 8 : 0;
+        if (nz == 2)
+            vis_zt(x, 48 - (AF_M_CAP_Y + AF_M_CAP_H) * 2, 2u, vz_l(h), T_THEME, T_BG, 0);
+        else {
+            text_fit(t, sizeof t, vz_l(h), &AF_M, 236 - x);
+            cv_text(x, 48 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, t, T_THEME);
+        }
     }
     cv_blit(0, VF_GY + VF_GH);
 }
