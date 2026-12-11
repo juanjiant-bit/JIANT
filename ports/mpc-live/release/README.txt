@@ -1,7 +1,7 @@
 JIANT FM {version} for the Akai MPC and Force
 =============================================
 
-JIANT FM V10.8.92, the M-VAVE FM-1's open firmware, as the whole instrument
+JIANT FM V10.9.07, the M-VAVE FM-1's open firmware, as the whole instrument
 of a standalone MPC: six tracks, the FM-1's engines plus SAMPLE and GRAIN, the
 sequencer, songs, the generator and the effects, JIANT's own screen twice its
 size in the middle of the touch screen, the FM-1's buttons, encoders and keys

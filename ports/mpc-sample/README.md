@@ -1,6 +1,6 @@
 # JIANT FM on the Akai MPC Sample
 
-JIANT FM **V10.8.92** (the FM-1's public firmware of that number: its engines, pages
+JIANT FM **V10.9.07** (the FM-1's public firmware of that number: its engines, pages
 and songs) as the MPC Sample's
 whole instrument, independent of any other app: the firmware's core
 ([`ports/core`](../core)) at the MPC's 44.1 kHz in 128-frame blocks (the FM-1's own block), JIANT's 240 x 240 screen in
@@ -18,9 +18,9 @@ threads, the SD boot and the way back to the stock app).
 | [`src/main.cpp`](src/main.cpp) | the runtime, and the tools: `--self-test`, `--preview`, `--persist-write` / `--persist-read`, `--samples-write` / `--samples-read` |
 | [`release/README.txt`](release/README.txt) | what the user reads: install, the controls, where the music is kept |
 
-## The controls on V10.8.92
+## The controls on V10.9.07
 
-The FM-1's panel has the same 14 buttons and 7 encoders on V10.8.92 as before, so the map is the same (the table at the
+The FM-1's panel has the same 14 buttons and 7 encoders on V10.9.07 as before, so the map is the same (the table at the
 top of `panel_map.h`): the pages new since V10.8.48 (WAVE's, MATH's MORE with TIME, ALGO B and MORPH, FX > OTT and
 GATE, GLO > PADS and GLOBAL ENVELOPE, HOME's LIFE, SEQ EDIT ...) are reached as on the FM-1, with SELECT (the wheel)
 and the section buttons. The [manual](../../docs/MANUAL.md) is the FM-1's.
@@ -222,7 +222,7 @@ packets, which needs checking that its output queue keeps a SysEx split that way
 ## Release
 
 ```sh
-python3 ports/mpc-sample/tools/make_release.py V10.8.92-mpc3 --binary <the ARM64 build>
+python3 ports/mpc-sample/tools/make_release.py V10.9.07-mpc1 --binary <the ARM64 build>
 ```
 
 writes `ports/mpc-sample/dist/JIANT-FM-MPC-Sample-<version>.zip`: an `autorun` folder for the top of the card (signed as

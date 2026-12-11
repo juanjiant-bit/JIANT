@@ -55,7 +55,7 @@ jobs:
         run: ports/mpc-live/build.sh qemu
       - name: the release zip
         run: |
-          V="${{ inputs.release_version }}"; [ -n "$V" ] || V="V10.8.92-live0${GITHUB_RUN_NUMBER}"   # (CI: not a release)
+          V="${{ inputs.release_version }}"; [ -n "$V" ] || V="V10.9.07-live0${GITHUB_RUN_NUMBER}"   # (CI: not a release)
           python3 ports/mpc-live/tools/make_release.py "$V" --armv7 build/mpc-live/armv7/jiant-fm \
             --aarch64 build/mpc-live/aarch64/jiant-fm
       - uses: actions/upload-artifact@v4

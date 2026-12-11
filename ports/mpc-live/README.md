@@ -1,6 +1,6 @@
 # JIANT FM on the Akai MPC and Force
 
-JIANT FM **V10.8.92** (the FM-1's public firmware: its engines, pages and songs) as the whole
+JIANT FM **V10.9.07** (the FM-1's public firmware: its engines, pages and songs) as the whole
 instrument of a standalone MPC: the firmware's core ([`ports/core`](../core), with `FELUCCA_HOST_POWER`: every track
 its own 8 voices, GEN at full size, the SAMPLE and GRAIN engines), JIANT's 240 x 240 screen at 2x in the middle of
 the MPC's 1280 x 800 touch screen, the FM-1's buttons, encoders and keys around it on the touch screen, and the MPC's
@@ -30,8 +30,8 @@ entries itself.)
 
 **By hand:**
 
-1. Download `JIANT-FM-MPC-V10.8.92-live1.zip` from the release
-   [`ports-live-V10.8.92-live1`](https://github.com/juanjiant-bit/JIANT/releases/tag/ports-live-V10.8.92-live1).
+1. Download `JIANT-FM-MPC-V10.9.07-live1.zip` from the release
+   [`ports-live-V10.9.07-live1`](https://github.com/juanjiant-bit/JIANT/releases/tag/ports-live-V10.9.07-live1).
 2. Unzip it onto the top level of a FAT32 / exFAT USB drive or SD card: `autorun.sh` and the `JIANT-FM` folder at its
    root.
 3. **Save your MPC project** (JIANT stops the MPC app).
@@ -118,7 +118,7 @@ ports/mpc-live/build.sh test       # Linux: the host build (a fake device) and i
 ports/mpc-live/build.sh armv7      # Gen1 MPCs and the Force    (zig cc: pip install ziglang)
 ports/mpc-live/build.sh aarch64    # Gen2 MPCs
 ports/mpc-live/build.sh qemu       # both under qemu-user: --version and --selftest
-ports/mpc-live/build.sh release V10.8.92-live1   # ports/mpc-live/dist/JIANT-FM-MPC-V10.8.92-live1.zip
+ports/mpc-live/build.sh release V10.9.07-live1   # ports/mpc-live/dist/JIANT-FM-MPC-V10.9.07-live1.zip
 ```
 
 The cross builds use zig's clang against glibc 2.36 (MPC OS 3.10.1 has 2.39) with libc++ linked in: the binaries need

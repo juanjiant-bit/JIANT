@@ -87,13 +87,13 @@ def entry(version, url, sha256, commit):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("version", help="such as V10.8.92-live1")
+    ap.add_argument("version", help="such as V10.9.07-live1")
     ap.add_argument("--armv7", required=True)
     ap.add_argument("--aarch64", required=True)
     ap.add_argument("--allow-dirty", action="store_true", help="package uncommitted changes (not for sending)")
     a = ap.parse_args()
     if not VERSION.fullmatch(a.version):
-        raise SystemExit("version: like V10.8.92-live1")
+        raise SystemExit("version: like V10.9.07-live1")
     if git("status", "--porcelain", "--untracked-files=no") and not a.allow_dirty:
         raise SystemExit("commit first: a release names the commit its source is at")
     commit = git("rev-parse", "--short=12", "HEAD")

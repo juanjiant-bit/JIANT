@@ -1,42 +1,34 @@
-**JIANT FM V10.8.92 for the Akai MPC Sample: preview.** The FM-1's latest public firmware, JIANT FM V10.8.92, as the MPC Sample's whole instrument, with the sample engines only a bigger CPU can run. Free and
+**JIANT FM V10.9.07 for the Akai MPC Sample: preview.** The FM-1's latest public firmware, JIANT FM V10.9.07, as the MPC Sample's whole instrument, with the sample engines only a bigger CPU can run. Free and
 GPL-3.0. **Not yet tried on an MPC Sample: testers welcome.**
 
 | File | What it is |
 | --- | --- |
-| `JIANT-FM-MPC-Sample-V10.8.92-mpc3.zip` | JIANT FM for the **Akai MPC Sample**, started from the microSD card (README inside). |
+| `JIANT-FM-MPC-Sample-V10.9.07-mpc1.zip` | JIANT FM for the **Akai MPC Sample**, started from the microSD card (README inside). |
 
-**Fixed in V10.8.92-mpc3:** the pads played every note at the same velocity (100), however hard they were hit. Now
-each hit plays at its own velocity, on every track and engine (chords, arp, recording and MIDI OUT too), through a curve
-made for the MPC's pads: a soft hit is clearly softer, a light-medium one already reaches high values.
+**New since the previous MPC preview (V10.8.92-mpc3):** the firmware up to **V10.9.07**.
 
-**New in V10.8.92-mpc3:** **SHIFT + pads 13..16** pick the pads' sensitivity: **OFF** (every hit 100), **SOFT** (the
-most sensitive), **NORMAL** (the default), **HARD**. It is the FM-1's MENU > CONTROL > **VELOCITY** (hold HOME for the
-MENU; **VEL MIN** there sets the softest hit's floor), kept on the card with the settings, and shown at the left of the
-screen. A held pad lights as bright as it was hit.
+- **A euclidean and harmonic ARP**: the ARP page is **MODE, HITS, STEPS, OCT** (1–4, UP, DN or CTR), the MOD page
+  **RATE, GATE, DEST, AMT**; OCT+ held gives **ROT, SRC, E2, SWING**. New modes **HARM, INV, STACK2, SPIRAL, SKIP,
+  MIRROR, BOUNCE, STAIR, CHAOS, TRIAD, SHUFFL**; each hit can move TIMB, DEC, PAN, CUT, VEL, GATE, RATCH or OCT. A
+  double tap on ARP is **LATCH**. Old songs sound the same.
+- **A chord identifier**: three keys or more held, the chord is named in the header (root, quality and extensions,
+  slash chords too).
+- **USER KITS**: a DRUM track saved on SAVE > USER keeps its whole DRUM-X kit (the 8 sounds, MODE, LAYER, SEND, TONE,
+  GLUE, GAIN, MATH ...), listed after the factory kits and at the end of PRESETS.
+- **ANIMAL > DOG**, a fifth mode: barks from small yaps to big woofs, GROWL, RASP, and with HOWL a held note glides
+  into a howl (or a whine); factory presets **DOG** and **HOWL**. PRESETS now says the preset's name when it loads one.
+- **GEN rewritten**: a new groove, an ostinato or pedal bass, minor and modal harmonies.
+- **A new look**: round shapes everywhere, option knobs in a flat colour per state (OFF dark, ON violet, each option
+  its own), the knobs' cards back at the top with larger numbers and names, coloured dots that drift like microscopic
+  beings behind the pages, the engines' creatures (snails, FM bugs, ANALOG's being) more alive and floating, no floor
+  line under them.
+- **SCL > SCENE is gone** (to come back redesigned): SCL is KEY → CHORD → HARMONY; a project saved with SCENE loads and
+  plays without it.
 
-**Fixed in V10.8.92-mpc2:** the fader (KNOB 4) and K1..K3 moved their parameter by the wrong amount (too far when moved
-fast, a short list at once, a wide value not to its end). Now they are absolute: bottom the minimum, top the maximum,
-proportional between, on every page; after a page change the parameter waits until the fader passes its value (no jumps).
-
-**New since the previous MPC preview (V10.8.48-mpc1):** the firmware up to **V10.8.92**.
-
-- **Mitosis**, a new start: a cell born in the middle of the screen splits in two and
-  writes "jiant" and "bio". The engines' beings now **wander** across their picture while they sound.
-- **WAVE**, a new wavetable engine: JIANT BYTE's 16 waves as tables, A / B MIX, POS, WARP, DETUNE, SUB, and six tables of
-  your own (U1..U6) from JIANT Studio.
-- **MATH**: formulas of your own (**USER**), **TIME** (KEY / LOCK / TEMPO), **WAVE SYNC**, and **BYTE MORPH** between two
-  formulas (ALGO B).
-- **SEQ EDIT at your fingertips**: KNOB 4 moves the selection at once (NUDGE, ROTATE, SHIFT, TRANSP, OCTAVE, STRETCH),
-  one UNDO a turn; STRETCH, SQUEEZE, REPEAT, DUP, GENERATE and RANDOM; RAMP as a modulation source.
-- **LIFE** grows up: extreme at 100, a slow memory and a ring that mutates every 4 bars; **LIFE FX** plays the sends
-  (dub throws, tail cuts, space that opens up, send sequences that stretch).
-- **GLO > PADS** (the keys as pads: PLAY, MUTE, RESET), **GLO > ENV** (one GLOBAL ENVELOPE for every track),
-  **FX > OTT** (a two-band compressor on each track), **FX > GATE**, the **DJ FILTER** on FX + KNOB 1, **REPEAT** on the
-  beat, **SAVE LOOP** into one part of a project.
-- **GENE** from JIANT BYTE's generator (song plans, grich, OTT on the electronic genres) and **RADIO ONDA**: the scope
-  as an orbit around the knob, coloured by the loudest track; HOME > **VISUAL**, the screen saver.
-- **DRONE CLAY**'s keys play notes and record its strikes; a new **ROOM** reverb; a quieter, cleaner mix (no bitcrushed
-  tails at any MASTER level).
+**Still in this preview, from V10.8.92-mpc2 / mpc3:** the pads play at the velocity they are hit with (a curve made
+for the MPC's pads), **SHIFT + pads 13..16** pick their sensitivity (**OFF**, **SOFT**, **NORMAL**, **HARD**: the
+FM-1's MENU > CONTROL > VELOCITY, kept on the card); the fader (KNOB 4) and K1..K3 are absolute (bottom the minimum,
+top the maximum, waiting for the fader to pass the value after a page change).
 
 **Only on the MPC Sample's bigger CPU** (not on the FM-1):
 
@@ -50,7 +42,7 @@ proportional between, on every page; after a page change the parameter waits unt
   `JIANT/Samples` on the card.
 
 A project made on the MPC opens on an FM-1: SAMPLE and GRAIN tracks play as ANALOG there, DRUM-X as its synth kit.
-Projects of V10.8.48-mpc1 open here with their GRAIN tracks as GRAIN.
+Projects of the earlier MPC previews open here with their SAMPLE and GRAIN tracks as they were.
 
 **Install (microSD card):**
 
@@ -67,44 +59,34 @@ Problems and test reports: [Issues](https://github.com/juanjiant-bit/JIANT/issue
 
 ---
 
-**JIANT FM V10.8.92 para la Akai MPC Sample: preview.** El último firmware público de la FM-1, JIANT FM V10.8.92, como el instrumento entero de la MPC Sample, con los motores de samples que solo un CPU más
+**JIANT FM V10.9.07 para la Akai MPC Sample: preview.** El último firmware público de la FM-1, JIANT FM V10.9.07, como el instrumento entero de la MPC Sample, con los motores de samples que solo un CPU más
 grande puede correr. Gratis, GPL-3.0. **Todavía no se probó en una MPC Sample: buscamos testers.**
 
-**Arreglado en V10.8.92-mpc3:** los pads tocaban todas las notas con la misma velocity (100), sin importar la fuerza
-del golpe. Ahora cada golpe suena con su propia velocity, en todos los tracks y motores (acordes, arp, grabación y MIDI
-OUT también), con una curva hecha para los pads de la MPC: un golpe suave suena claramente más suave, uno medio-liviano
-ya llega a valores altos.
+**Nuevo desde la preview anterior para la MPC (V10.8.92-mpc3):** el firmware hasta **V10.9.07**.
 
-**Nuevo en V10.8.92-mpc3:** **SHIFT + pads 13..16** eligen la sensibilidad de los pads: **OFF** (todos los golpes a
-100), **SOFT** (la más sensible), **NORMAL** (la de fábrica), **HARD**. Es MENU > CONTROL > **VELOCITY** de la FM-1
-(mantené HOME para el MENU; **VEL MIN** ahí fija el piso del golpe más suave), se guarda en la tarjeta con los ajustes y
-se ve a la izquierda de la pantalla. Un pad apretado se ilumina tan fuerte como se lo golpeó.
+- **Un ARP euclídeo y armónico**: la página ARP es **MODE, HITS, STEPS, OCT** (1–4, UP, DN o CTR), la página MOD
+  **RATE, GATE, DEST, AMT**; con OCT+ apretado, **ROT, SRC, E2, SWING**. Modos nuevos **HARM, INV, STACK2, SPIRAL,
+  SKIP, MIRROR, BOUNCE, STAIR, CHAOS, TRIAD, SHUFFL**; cada golpe puede mover TIMB, DEC, PAN, CUT, VEL, GATE, RATCH u
+  OCT. Doble toque en ARP es **LATCH**. Los temas viejos suenan igual.
+- **Un identificador de acordes**: con tres teclas o más apretadas, el acorde aparece en la cabecera (fundamental,
+  tipo y extensiones, también acordes con bajo).
+- **USER KITS**: una pista DRUM guardada en SAVE > USER guarda su kit DRUM-X entero (los 8 sonidos, MODE, LAYER, SEND,
+  TONE, GLUE, GAIN, MATH ...), en la lista después de los kits de fábrica y al final de PRESETS.
+- **ANIMAL > DOG**, un quinto modo: ladridos de chiquitos a enormes, GROWL, RASP, y con HOWL una nota sostenida sube
+  hasta un aullido (o un gemido); presets de fábrica **DOG** y **HOWL**. PRESETS ahora dice el nombre del preset al
+  cargarlo.
+- **GEN reescrito**: un groove nuevo, bajo ostinato o pedal, armonías menores y modales.
+- **Un look nuevo**: formas redondas en todo, knobs de opción con un color plano por estado (OFF oscuro, ON violeta,
+  cada opción el suyo), las tarjetas de los knobs otra vez arriba con números y nombres más grandes, puntitos de
+  colores que se mueven como seres microscópicos detrás de las páginas, los bichos de los motores (caracoles, bichitos
+  de FM, el ser de ANALOG) más vivos y flotando, sin línea de piso.
+- **SCL > SCENE ya no está** (vuelve rediseñado): SCL es KEY → CHORD → HARMONY; un proyecto guardado con SCENE carga y
+  suena sin él.
 
-**Arreglado en V10.8.92-mpc2:** el fader (KNOB 4) y K1..K3 movían su parámetro una cantidad equivocada (de más al moverlos
-rápido, una lista corta de una, un valor amplio sin llegar al final). Ahora son absolutos: abajo el mínimo, arriba el
-máximo, proporcional en el medio, en todas las páginas; al cambiar de página el parámetro espera a que el fader pase por
-su valor (sin saltos).
-
-**Nuevo desde la preview anterior para la MPC (V10.8.48-mpc1):** el firmware hasta **V10.8.92**.
-
-- **Mitosis**, un arranque nuevo: una célula nace en el centro de la pantalla, se parte
-  en dos y escribe "jiant" y "bio". Los seres de los motores ahora **pasean** por su dibujo mientras suenan.
-- **WAVE**, un motor nuevo de wavetables: las 16 ondas de JIANT BYTE como tablas, A / B MIX, POS, WARP, DETUNE, SUB, y
-  seis tablas propias (U1..U6) desde JIANT Studio.
-- **MATH**: fórmulas propias (**USER**), **TIME** (KEY / LOCK / TEMPO), **WAVE SYNC** y **BYTE MORPH** entre dos
-  fórmulas (ALGO B).
-- **SEQ EDIT al toque**: KNOB 4 mueve la selección en el momento (NUDGE, ROTATE, SHIFT, TRANSP, OCTAVE, STRETCH), un
-  UNDO por giro; STRETCH, SQUEEZE, REPEAT, DUP, GENERATE y RANDOM; RAMP como fuente de modulación.
-- **LIFE** crece: extrema en 100, con memoria lenta y un anillo que muta cada 4 compases; **LIFE FX** toca los envíos
-  (tiros dub, cortes de colas, espacio que se abre, secuencias de envíos que se estiran).
-- **GLO > PADS** (las teclas como pads: PLAY, MUTE, RESET), **GLO > ENV** (una ENVOLVENTE GLOBAL para todas las
-  pistas), **FX > OTT** (un compresor de dos bandas en cada pista), **FX > GATE**, el **DJ FILTER** en FX + KNOB 1,
-  **REPEAT** a tiempo, **SAVE LOOP** en una sola parte de un proyecto.
-- **GENE** con el generador de JIANT BYTE (planes de tema, grich, OTT en los géneros electrónicos) y **RADIO ONDA**: el
-  scope como una órbita alrededor de la perilla, del color de la pista que más suena; HOME > **VISUAL**, el protector
-  de pantalla.
-- Las teclas de **DRONE CLAY** tocan notas y graban sus golpes; un **ROOM** nuevo; una mezcla más limpia (sin colas con
-  bitcrush a ningún nivel de MASTER).
+**Sigue en esta preview, de V10.8.92-mpc2 / mpc3:** los pads suenan con la velocity del golpe (una curva hecha para
+los pads de la MPC), **SHIFT + pads 13..16** eligen su sensibilidad (**OFF**, **SOFT**, **NORMAL**, **HARD**: MENU >
+CONTROL > VELOCITY de la FM-1, guardada en la tarjeta); el fader (KNOB 4) y K1..K3 son absolutos (abajo el mínimo,
+arriba el máximo, esperando que el fader pase por el valor después de cambiar de página).
 
 **Solo en el CPU más grande de la MPC Sample** (no en la FM-1):
 
@@ -119,7 +101,7 @@ su valor (sin saltos).
   `JIANT/Samples` en la tarjeta.
 
 Un proyecto hecho en la MPC abre en una FM-1: las pistas SAMPLE y GRAIN suenan ahí como ANALOG, DRUM-X como su kit
-sintetizado. Los proyectos de V10.8.48-mpc1 abren acá con sus pistas GRAIN como GRAIN.
+sintetizado. Los proyectos de las previews anteriores para la MPC abren acá con sus pistas SAMPLE y GRAIN como estaban.
 
 **Instalación (tarjeta microSD):**
 

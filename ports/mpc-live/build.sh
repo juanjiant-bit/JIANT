@@ -107,7 +107,7 @@ qemu)
     qemu_run aarch64 qemu-aarch64 "${AARCH64_SYSROOT:-/usr/aarch64-linux-gnu}"
     ;;
 release)
-    V="${2:?a version, as V10.8.92-live1}"
+    V="${2:?a version, as V10.9.07-live1}"
     cross armv7
     cross aarch64
     shift 2

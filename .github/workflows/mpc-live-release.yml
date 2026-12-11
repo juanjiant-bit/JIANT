@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "the version, as V10.8.92-live1"
+        description: "the version, as V10.9.07-live1"
         required: true
-        default: V10.8.92-live1
+        default: V10.9.07-live1
 permissions:
   contents: write
 jobs:
