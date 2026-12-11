@@ -2302,6 +2302,13 @@ static void vis_zt(int32_t x, int32_t y, uint32_t z, const char *s, uint16_t fg,
         cv_text_on(x, y, &AF_M, s, fg, bg);
     cv_zm = 0;
 }
+static const aafont_t *vis_lf(const char *s, int m) { return !m && face_has(&AF_L, s) ? &AF_L : &AF_M; }
+static int32_t vis_lab(int32_t x, int32_t b, const char *s, uint16_t c, int m)
+{                                                       /* (the owner: "un poco chicos todavia") a name in L where L has
+                                                         * its glyphs (no % or Z) and m is 0, else M; its capitals' foot on row b */
+    const aafont_t *f = vis_lf(s, m);
+    return cv_text(x, f == &AF_L ? b - AF_L_CAP_H - AF_L_CAP_Y : b - AF_M_CAP_H - AF_M_CAP_Y, f, s, c);
+}
 static void draw_vis(void)
 {
     static uint16_t drawn __attribute__((section(".pool.vis")));   /* (in the pool's spare bytes) */
@@ -2309,7 +2316,7 @@ static void draw_vis(void)
     const char *g, *e = pg->fam == FAM_GLO || pg->fam == FAM_TRK || pg->fam == FAM_SAVE ? pg->title : trk_engp(TSEL)->name;
     uint8_t cnt[8], gi[8];
     uint32_t lv, at, i, m, c, h = ui.hot_col & 3u, sig = ui.vis * 977u + h * 131u + ux.gen;
-    int32_t z, w;
+    int32_t z, w, f;
     nav_groups(cnt, gi, &lv, &at, &i, &m);              /* (the group's name, as tabs_now has it: never MENU or a layer here) */
     g = nav_group_name(gi[lv]);
     sig = str_hash(str_hash(sig, e), g);
@@ -2321,13 +2328,17 @@ static void draw_vis(void)
     if (ui.vis == 1u) {
         lcd_fill(0, H_HEAD, 240, VF_GY - H_HEAD, T_BG);   /* (the owner, the test: the header back, its minimal facts) */
         cv_begin(240, 240u - VF_GY - VF_GH, T_BG);
-        w = text_w(&AF_M, vz_u(h)) + text_w(&AF_M, vz_l(h)) + 26;
-        for (z = 4; z > 2 && text_w(&AF_M, vz_v(h)) * z + w > 236; z--)
-            ;                                           /* (a long value smaller: its name beside it on the screen) */
+        for (f = 0; f < 2; f++) {                       /* (the names in L, else M where L leaves no room) */
+            w = text_w(vis_lf(vz_u(h), f), vz_u(h)) + text_w(vis_lf(vz_l(h), f), vz_l(h)) + 26;
+            for (z = 4; z > 2 && text_w(&AF_M, vz_v(h)) * z + w > 236; z--)
+                ;                                       /* (a long value smaller: its name beside it on the screen) */
+            if (text_w(&AF_M, vz_v(h)) * z + w <= 236)
+                break;
+        }
         w = text_w(&AF_M, vz_v(h)) * z;
         vis_zt(6, 50 - (AF_M_CAP_Y + 11) * z, (uint32_t)z, vz_v(h), T_TEXT, T_BG, 0);
-        w = cv_text(w + 14, 39 - AF_M_CAP_Y, &AF_M, vz_u(h), T_THEME);
-        w = cv_text(w + (vz_u(h)[0] ? 6 : 0), 39 - AF_M_CAP_Y, &AF_M, vz_l(h), T_THEME);
+        w = vis_lab(w + 14, 50, vz_u(h), T_THEME, f);
+        w = vis_lab(w + (vz_u(h)[0] ? 6 : 0), 50, vz_l(h), T_THEME, f);
         if (w + 12 + text_w(&AF_M, g) <= 232)           /* the page's name at the right, where it fits */
             cv_text_r(232, 39 - AF_M_CAP_Y, &AF_M, g, T_MID, T_BG);
         cv_blit(0, VF_GY + VF_GH);
@@ -2343,7 +2354,7 @@ static void draw_vis(void)
         str_cpy(v, vz_v(c), sizeof v);
         str_cat(v, vz_u(c), sizeof v - str_len(v));
         cv_begin(158, 60, T_BG);
-        cv_text(10, 5 - AF_M_CAP_Y, &AF_M, vz_l(c), c == h ? T_THEME : T_MID);   /* (the owner: larger) */
+        vis_lab(10, 16, vz_l(c), c == h ? T_THEME : T_MID, text_w(&AF_L, vz_l(c)) > 140);   /* (the owner: larger) */
         w = text_w(&AF_M, v);
         z = w * 3 <= 140 ? 3 : w * 2 <= 140 ? 2 : 1;
         vis_zt(150 - w * z, 54 - (AF_M_CAP_Y + 11) * z, (uint32_t)z, v, T_TEXT, T_BG, 0);
