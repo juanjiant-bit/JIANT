@@ -184,7 +184,7 @@ draw_column 2048 text card_line cv_begin cv_blit cv_keycap cv_pset cv_rect cv_rr
 draw_columns 6384 text act_cols act_ready card_mot_of comp_columns cur_page draw_act_column draw_column drum_lane_name empty_column enum_rank ev_fix ev_id_ok ev_row ev_rows fit_span fmt_frac fmt_int focus_k focus_slot gauge_column graph_project_used grid_hit_of home_macros home_param hot_gauge_column hot_text_column hot_unit_column jam_card list_get lock_held lock_id macro_cards memset mod_dst_name mod_dst_scope motion_base_value motion_count motion_enabled motion_lock_count motion_lock_get note_len note_name pads_cards page_desc param_format pf_column preset_favorite preset_pos ratio_d row_slot row_var save_level song_end_row split_field split_value st_micro step_accents_of step_lanes_of step_on str_cat str_cpy str_len str_nth text_column track_desc trk_level tsel_p unit_column up_slot_label up_used val_col
 draw_confirm 1946 text card_line cv_begin cv_blit cv_pset cv_rect cv_rrect cv_text cv_text_in cv_text_on dice_side fmt_cat graph_project_used led_text led_w nav_sec project_name scr_fill str_cat str_cpy str_len str_nth tsel_p up_name up_slot_label
 draw_countin 370 text cv_begin cv_blit cv_key_hint draw_text_box kh_ink lcd_sync scr_fill str_cpy
-draw_frame 32 text scr_fill
+draw_frame 38 text pl_kind scr_fill
 draw_head 2214 text batt_shown cur_page cv_begin cv_blit cv_rect cv_rrect cv_text cv_text_fit cv_text_in cv_text_r fmt_cat fmt_int graph_project_used head_load head_msg head_trk project_cur_name roll_note roll_text seq_counting sound_name str_cat str_cpy str_hash str_len text_ink text_w trk_engp tsel_p
 draw_layer 1878 text bn_on bn_set chain_busy cv_begin cv_blit cv_rrect cv_text_in cv_text_up glo_drums hold_banner key_black key_place layer_cards ly_fx_cells ly_keyname lyl_keys perf_avail pfx_rec_ok pk_fill play_bot pm_note pm_step preset_favorite project_recall_slot rec_clearable seq_src tsel_p ux_mix
 draw_menu 1120 text bt_hw_rxdiag bt_hw_status bt_prox_panel cv_begin cv_blit draw_frame draw_head fmt_frac gauge_column menu_document menu_get menu_n menu_panel menu_scroll_max menu_set menu_short menu_tab menu_val mtab_first mtab_rows play_bot play_top text_column text_w
@@ -573,7 +573,7 @@ kb_map 356 text ! scale_mask scale_snap
 kc_w 22 text
 key_black 28 text
 key_next 290 text drum_oct_note dxo_on midi_local_held mo_key mo_kon trk_index
-key_off 278 text drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
+key_off 278 text * drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
 key_place 46 text key_black
 keys_mode 52 text ckeys_on cur_page grid_on keys_pg name_on pads_on
 keys_pg 56 text cur_page
@@ -1155,10 +1155,10 @@ sc_track 596 text chord_build_mode input_on midi_local_held mo_key mo_kon rec_no
 scale_mask 32 text
 scale_snap 52 text scale_mask
 scale_steps 112 text scale_mask scale_snap
-scene_drum_tick 276 text div_samples trk_note_off trk_note_on
-scene_follow 140 text * sc_track scene_follow_off trk_index
-scene_follow_off 82 text input_off mo_koff
-scene_key 324 text input_off kb_map midi_local_held mo_koff sc_track
+scene_drum_tick 276 text * div_samples trk_note_off trk_note_on
+scene_follow 140 text sc_track scene_follow_off trk_index
+scene_follow_off 82 text * input_off mo_koff
+scene_key 324 text * input_off kb_map midi_local_held mo_koff sc_track
 scr_fill 44 text scr_out sk_fill
 scr_get 32 text
 scr_holes 64 text
