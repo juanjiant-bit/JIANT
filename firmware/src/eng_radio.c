@@ -114,8 +114,9 @@ static const uint16_t RD_KP[8] = {0x1111, 0x0101, 0x0281, 0x0921, 0x0111, 0x4901
 static const uint16_t RD_HP[6] = {0x5555, 0x4444, 0xFFFF, 0xEEEE, 0xDDDD, 0x2222};
 static const uint8_t RD_SNL[4] = {RL_SNARE, RL_CLAP, RL_RIM, RL_SNARE};
 static const uint8_t RD_HHL[5] = {RL_CHAT, RL_OHAT, RL_PERC, RL_CHAT, RL_TOM};
-static const uint8_t RD_LS[8] = {9, 11, 9, RL_PERC, RL_TOM, 8, 10, 12};   /* (the lead: PAD DRONE PAD PERC TOM VOZ1 VOZ2 VOZ3) */
-static const uint8_t RD_LLO[4] = {55, 60, 64, 67};
+static const uint8_t RD_LS[8] = {9, 11, 9, 9, 11, 9, 9, 11};   /* (the lead: the PAD or the DRONE; beta93, the owner: "los leads, acordes y
+                                                         * bajos ... suenan empastados y desafinados": no voice, cowbell or tom, none has a pitch) */
+static const uint8_t RD_LLO[4] = {67, 69, 72, 74};   /* (beta93: above the chords, not in them) */
 static const uint8_t RD_LD[8] = {4, 6, 8, 3, 4, 12, 2, 1};
 static const uint8_t RD_BM[7] = {15, 3, 5, 7, 11, 12, 13};
 static const int8_t RD_MV[8] = {1, -1, 2, -2, 0, 3, -3, 5};
@@ -188,8 +189,7 @@ static void rd_gen(rds_t *S, uint32_t sd, uint32_t fam, int32_t H, int32_t R)
     S->lpc = (uint8_t)RN(8);
     q = sd ^ 0x3456789u;                                /* the lead */
     S->ls = RP(15) ? 255u : RD_LS[RN(R > 40 ? 8 : 3)];
-    S->vch = (uint8_t)(RP(24 + R / 3) ? RD_VOX[RN(4)] : 0u);   /* (beta90: the lead sung, a voice cut in syllables) */
-    if (S->ls == 8u || S->ls == 10u || S->ls == 12u) S->vch = S->ls;   /* (a voice as the lead: phonemes too, never held) */
+    S->vch = 0u;                                        /* (beta93: never sung: a voice has no pitch; the voices stay the fx layer) */
     S->llo = RD_LLO[RN(4)];
     S->lenv = (uint8_t)RN(4);                           /* (a pluck, held, a long release, a swell) */
     S->cenv = (uint8_t)RN(4);
@@ -307,7 +307,7 @@ static void rd_step(rdx_t *R, uint32_t J, uint32_t st, int32_t pt, uint32_t pm)
         }
     }
     if (lay & 2u) {
-        int32_t n = rd_note(S, deg, 33, 47) + co;
+        int32_t n = rd_note(S, deg, 36, 50) + co;     /* (beta93: C2 .. D3, the DRONE not two octaves down) */
         if (ab ? !(bar & 1u) && !i : D->b >> i & 1u) {
             if (i && (r & 7u) == 0u) n += (r & 8u) ? 12 : 7;
             rdv_go(&R->v[RDV_B], RS_DRONE, 0, rd_rate(RS_DRONE, n + pt), 26000, st * (ab ? 32u : D->bg ? D->bg : 2u), 65300u, 0);
@@ -328,10 +328,11 @@ static void rd_step(rdx_t *R, uint32_t J, uint32_t st, int32_t pt, uint32_t pm)
         }
         if (tr && (cm == 7u || S->cbm >> (bar & 3u) & 1u))
             for (k = 0; k < 3u; k++) {
-                uint32_t v = cm == 7u ? 5u : S->pv[c3];
+                static const uint8_t OPEN[3] = {0, 4, 7};      /* (beta93: abstract an open fifth, not a low cluster) */
+                uint32_t v = S->pv[c3];
                 if (sk && k != sj % S->hr / 2u) continue;
-                rd_tone(&R->v[RDV_C + k], cm == 7u ? RS_DRONE : RS_PAD, 0, rd_note(S, (int32_t)S->pd[c3] + RD_VT[v][k], 55, 74) + S->pc[c3] + pt - (cm == 7u) * 12,
-                        10000 - (int32_t)(r >> (k * 4) & 1023u), st * g, cm == 7u ? 2u : S->cenv);
+                rd_tone(&R->v[RDV_C + k], RS_PAD, 0, rd_note(S, (int32_t)S->pd[c3] + (cm == 7u ? OPEN[k] : RD_VT[v][k]), 53, 69) + S->pc[c3] + pt,
+                        8500 - (int32_t)(r >> (k * 4) & 1023u), st * g, cm == 7u ? 2u : S->cenv);
             }
     }
     if (lay & 8u && S->ls != 255u && S->lbm >> (bar & 3u) & 1u) {   /* (the lead: its phrase, answered, over the chords) */
@@ -449,7 +450,7 @@ static uint32_t radio_post(struct track *t, int32_t *out, uint32_t n)
     lvl = lvl * lvl * 4 / 9;                            /* (96: x 1, Q12) */
     pt = ear_x(t, RADIO_X, 0);
     pm = RD_PM[clamp(p[P_E7], 0, 6)];
-    lpc = 4200 + R->S.lpc * 1100;
+    lpc = 9000 + R->S.lpc * 1400;                      /* (beta93: was 4200 + 1100 a step: the chords and the bass in mud) */
     sw = st * R->S.sw / 64u;
     for (i = 0; i < n; i++) {
         int32_t x, tn, fx, nzv = ((int32_t)(noise32(&R->nz) >> 16) - 32768) * hs >> 12;   /* (beta88: the static a quarter of what it was, the owner: "bajale el volumen al noise") */
