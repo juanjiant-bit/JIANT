@@ -2329,6 +2329,7 @@ int main(int argc, char **argv)
     const char *out = argc > 1 ? argv[1] : "build/ui_new";
     char path[600];
     uint32_t p, s;
+    ut_vis = 1;                                         /* (V10.9.09) the pages as the device draws them: visual first */
     static const char *const SHOW[] = {"JIANT", "SELVA", "CONTRAST", "BRASA", "ABISAL", "HUESO", "NEON"};   /* (the family: all seven) */
     snprintf(path, sizeof path, "%s/report.txt", out);
     rep = fopen(path, "w");

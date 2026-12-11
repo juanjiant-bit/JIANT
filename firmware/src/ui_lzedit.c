@@ -39,15 +39,15 @@ static __attribute__((noinline)) void graph_sound_lz(const track_t *t)
         if (!vx_draw(t, 4, 2, 232, (int32_t)cv_h - 4, -1))
             graph_being_at(t, 120 * 16, ((int32_t)cv_h / 2) * 16, 34 * 16);
     } else {
-        if (!vx_draw(t, 8, 14, 108, 112, -1))          /* (0.9.4 / 0.9.6: the engines' own creatures: ui_engvis.c) */
-            graph_being_at(t, 60 * 16, 68 * 16, 22 * 16);
+        if (!vx_draw(t, 8, 14, 108, (int32_t)cv_h - 28, -1))          /* (0.9.4 / 0.9.6: the engines' own creatures: ui_engvis.c) */
+            graph_being_at(t, 60 * 16, ((int32_t)cv_h / 2 - 2) * 16, 22 * 16);
         cv_rect(0, 0, 4, (int32_t)cv_h, T_BG);
         cv_rect(116, 0, 60, (int32_t)cv_h, T_SURF);
         /* (V10.7.19, the owner: the users like the trace on the background) no tile behind the scope in any skin
          * (COLORS drew a RAISE card): the trace and its title on the panel itself */
         GFX_HOOK_ALIGN(0, ty + 4, 0, ty + 4 + AF_X_CAP_H, AL_V | AL_PASS, "EDIT scope title");
         cv_text_on(x, ty + 4 - AF_X_CAP_Y, &AF_X, "SCOPE", T_TEXT, T_SURF);
-        scope_at(x + 4, w - 8, ty + 68, 48, T_THEME);
+        scope_at(x + 4, w - 8, (int32_t)cv_h / 2, (int32_t)cv_h / 2 - 22, T_THEME);   /* (V10.9.09: as tall as the panel) */
     }
     /* (the page's name stood at the top left and the sound's at the foot: the breadcrumb and the header say them) */
 }

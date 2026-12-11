@@ -127,7 +127,7 @@ static void graph_adsr(const track_t *t, uint16_t c)
             cv_text_on(x - 1, y + 1 - AF_X_CAP_Y, &AF_X, L4[q], 0x0000u, T_TEXT);
             param_format(track_desc(t, pg->id[q]), t->p[pg->id[q]], vb, &u);
             str_cat(vb, u, sizeof vb - str_len(vb));
-            if (graph_ht == 100 && (q < 3 || x + 8 + text_w(&AF_X, vb) < 236))   /* (MENU > LARGE's strip: the tags only) */
+            if (graph_ht >= 100 && (q < 3 || x + 8 + text_w(&AF_X, vb) < 236))   /* (MENU > LARGE's strip: the tags only) */
                 cv_text(x + 8, y + 1 - AF_X_CAP_Y, &AF_X, vb, T_MID);
         }
     }
@@ -2106,6 +2106,7 @@ static void draw_graph(void)
     if (drift_on())
         graph_drift();
     cv_oy = GOY;                                     /* graphs on a 100 px scale */
+    graph_ht = ui.vis ? 126 : 100;                   /* (V10.9.09: the visual page's, 150 tall: the same pictures taller) */
     if (strip_kind() != SK_NONE && (ui.home || pg->graph != GR_CLAY)) { /* Clay also draws its key card in LARGE. */
         uint32_t k = strip_kind();
         cv_oy = k == SK_ADSR || k == SK_LFO ? 3 : 0;
@@ -2128,7 +2129,6 @@ static void draw_graph(void)
             if (!ok && pg->graph == GR_HARM) graph_harm();   /* (V10.7.70) HARMONY: its chords */
             else if (!ok) graph_title();
         }
-        graph_ht = 100;
     } else if (ui.confirm == CF_DICE_ALL) {          /* (0.8.5) GEN, HOME's lens's last level (gen.c) */
         cv_oy = 0;
         gen_panel();
