@@ -2343,29 +2343,33 @@ static void draw_vis(void)
         cv_text_in(w, 22 - AF_S_CAP_H - AF_S_CAP_Y, x - w, &AF_S, t, song.playing ? T_THEME : T_MID, T_BG);
     cv_blit(0, 0);
     cv_begin(240, 240u - VF_GY - VF_GH, T_BG);
-    if (ui.vis == 1u) {                                 /* at rest: the four, small: the name, the value under it */
-        for (c = 0; c < 4u; c++) {
-            x = (int32_t)c * 60 + 6;
-            if (!vz_l(c)[0])
-                continue;
-            if (c == h)
-                cv_rect(x, 6, 20, 2, T_THEME);
-            text_fit(t, sizeof t, vz_l(c), &AF_S, 52);
-            cv_text(x, 24 - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, t, c == h ? T_THEME : T_MID);
-            text_fit(t, sizeof t, vz_v(c), &AF_M, 52);   /* (a long name, cut short in its column) */
-            w = cv_text(x, 46 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, t, T_TEXT);
+    for (c = 0; c < 4u; c++) {                          /* the four names, small, each in its place, at rest and turning
+                                                         * alike (the owner: "por lo menos los nombres abreviado
+                                                         * chiquitos cada uno en su lugar"); the knob last turned THEME,
+                                                         * a line over it */
+        x = (int32_t)c * 60 + 6;
+        if (!vz_l(c)[0])
+            continue;
+        if (c == h)
+            cv_rect(x, 1, 20, 2, T_THEME);
+        text_fit(t, sizeof t, vz_l(c), &AF_S, 52);
+        cv_text(x, 16 - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, t, c == h ? T_THEME : T_MID);
+        if (ui.vis == 1u) {                             /* at rest: the values under them */
+            text_fit(t, sizeof t, vz_v(c), &AF_M, 52);  /* (a long name, cut short in its column) */
+            w = cv_text(x, 42 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, t, T_TEXT);
             if (w + 2 + text_w(&AF_S, vz_u(c)) <= x + 54)
-                cv_text(w + 2, 46 - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, vz_u(c), T_MID);
+                cv_text(w + 2, 42 - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, vz_u(c), T_MID);
         }
-    } else {                                            /* a knob turned: it, large, as the reference: the value, its
-                                                         * unit and name in THEME */
+    }
+    if (ui.vis != 1u) {                                 /* a knob turned: its value large under the names, as the
+                                                         * reference: its unit and name in THEME */
         w = text_w(&AF_M, vz_u(h)) + text_w(&AF_M, vz_l(h)) + 26;
-        for (z = 4; z > 2 && text_w(&AF_M, vz_v(h)) * z + w > 236; z--)
+        for (z = 3; z > 1 && text_w(&AF_M, vz_v(h)) * z + w > 236; z--)
             ;
-        vis_zt(6, 52 - (AF_M_CAP_Y + AF_M_CAP_H) * z, (uint32_t)z, vz_v(h), T_TEXT, T_BG, 0);
+        vis_zt(6, 55 - (AF_M_CAP_Y + AF_M_CAP_H) * z, (uint32_t)z, vz_v(h), T_TEXT, T_BG, 0);
         x = text_w(&AF_M, vz_v(h)) * z + 14;
-        x = cv_text(x, 52 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, vz_u(h), T_THEME);
-        cv_text(x + (vz_u(h)[0] ? 8 : 0), 52 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, vz_l(h), T_THEME);
+        x = cv_text(x, 55 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, vz_u(h), T_THEME);
+        cv_text(x + (vz_u(h)[0] ? 8 : 0), 55 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, vz_l(h), T_THEME);
     }
     cv_blit(0, VF_GY + VF_GH);
 }
