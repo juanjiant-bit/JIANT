@@ -788,10 +788,27 @@ const EMBEDDED = `h1.jiant-wordmark,.jiant-wordmark,p.kofi,.kofi,body>main>foote
   main{padding-top:8px!important} a{color:inherit}`;
 /* the emulator inside Studio: its version box, edition line, key hints and bar are Studio's already (the pills, the title,
    the bar above); the page's ground goes so the panel sits on Studio's own; Switch on a pill */
-const EMU_EMBED = `#jv-bar,#jv-note,#edition-info,main>p.keys,main>#emubar{display:none!important}
+const EMU_EMBED = `:root{color-scheme:dark!important} #jv-bar,#jv-note,#edition-info,main>p.keys,main>#emubar,main>#stems{display:none!important}
   html,body,html:root[data-skin] body,html:root[data-skin]{background:transparent!important} main{padding-top:0!important;padding-bottom:0!important}
   .start button,#go{border-radius:999px!important;background:#f2ecdc!important;color:#111!important;font:800 16px/1 system-ui,sans-serif!important;
     letter-spacing:.04em;text-transform:uppercase;padding:14px 26px!important}`;
+/* the emulator's panel dressed as its firmware (the FM-1 drawn by the page is all variables and classes): FM the round
+   BIO look (plum, pill buttons, the four knobs filled like V10.8.96's), BYTE black with its violet line and heat;
+   EAR's own page is already noir */
+const EMU_SKIN = {
+  fm: `:root{--body:#15111d;--tray:#0c0a12;--part:#251f31;--edge:#3b3350;--label:#efe6c8;--lit:#ffc66b;--green:#7be0a8}
+    .face.btn{rx:22px} .face.key{fill:#0c0a12;stroke:#3b3350} .lit .slit{fill:#c9a2ff;filter:none} .dim .slit{fill:#5a4f73}
+    .device svg text{font-family:"Instrument Sans",system-ui,sans-serif;font-weight:700} .device svg>rect:first-child{stroke:#3b3350;stroke-width:2}
+    .device svg>g:nth-of-type(5)>circle:nth-of-type(2){fill:#ffc66b;stroke:none}
+    .device svg>g:nth-of-type(6)>circle:nth-of-type(2){fill:#3a2bd0;stroke:none}
+    .device svg>g:nth-of-type(7)>circle:nth-of-type(2){fill:#2a2a30;stroke:#b57cff}
+    .device svg>g:nth-of-type(8)>circle:nth-of-type(2){fill:#ff4a3a;stroke:none}`,
+  byte: `:root{--body:#050307;--tray:#0d0915;--part:#120d1c;--edge:#a77bff;--label:#f2f0f7;--lit:#ffb21a;--green:#6bff9e}
+    .face.btn{rx:4px;stroke-width:1px} .face.key{fill:#07050b;stroke:#4a3670} .lit .slit{fill:#ff7a1a;filter:none} .dim .slit{fill:#4a3670}
+    .device svg text{font-family:"Silkscreen",monospace;font-weight:400} .device svg>rect:first-child{stroke:#a77bff;stroke-opacity:.45;stroke-width:2}
+    .device svg>g:nth-of-type(n+5):nth-of-type(-n+8)>circle:nth-of-type(2){stroke:#ff7a1a;stroke-width:3}`,
+  ear: "",
+};
 function dress(iframe) {
   try {
     const d = iframe.contentDocument;
@@ -803,7 +820,7 @@ function dress(iframe) {
       l.href = "https://fonts.googleapis.com/css2?family=Michroma&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=Silkscreen&family=VT323&display=swap";
       d.head.append(l);
     }
-    s.textContent = DRESS[state.fw] + EMBEDDED + (iframe === frames.emu.el ? EMU_EMBED : "");
+    s.textContent = DRESS[state.fw] + EMBEDDED + (iframe === frames.emu.el ? EMU_EMBED + (EMU_SKIN[state.fw] || "") : "");
     d.documentElement.dataset.skin = state.fw;          // (the editor's own design layer, editor.html #jiant-skin: the firmware's look)
   } catch (_) { /* another origin: its own look */ }
 }
