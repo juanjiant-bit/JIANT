@@ -1563,10 +1563,10 @@ static void edit_param(uint32_t slot, int32_t steps)
                                                          * pick down / up; OCT+ does it (its dialog first) */
         int32_t a = ui.act ? (int32_t)ui.act - 1 : 0, sc = TL_SC[a];   /* (V10.24) KNOB 1 the scope (its first), the */
         if (slot == 0u && ui.act) {                      /* others the action (across the scopes) */
-            sc = clamp(sc + (steps > 0 ? 1 : -1), 0, 4);
+            sc = clamp(sc + (steps > 0 ? 1 : -1), 0, 3);   /* (V10.9.11: SYSTEM's CPU TEST gone, the flash) */
             for (a = 0; TL_SC[a] != sc; a++) {}
         } else if (ui.act)
-            a = clamp(a + (steps > 0 ? 1 : -1), 0, 5);
+            a = clamp(a + (steps > 0 ? 1 : -1), 0, 4);
         ui.act = (uint8_t)(a + 1);
         return;
     }
@@ -1733,8 +1733,7 @@ static void tools_arm(void)
         ui_message(c == 3u ? "NOTHING TO DELETE" : "NOTHING TO CLEAR");
         return;
     }
-    tl_kind = (uint8_t)(c == 1u ? CF_CLEAR_SEQ : c == 2u ? CF_INIT_SOUND : c == 3u ? CF_DEL_ROW :
-                        c == 5u ? CF_CPU_TEST : CF_CLEAR_SONG);
+    tl_kind = (uint8_t)(c == 1u ? CF_CLEAR_SEQ : c == 2u ? CF_INIT_SOUND : c == 3u ? CF_DEL_ROW : CF_CLEAR_SONG);
     tl_trk = (uint8_t)(c == 3u ? ui.song_row : song.sel);
     tl_t0 = fm1_ms | 1u;
 }
@@ -2877,11 +2876,6 @@ static void ui_input_frame(void)
                     song_idx_touch();
                     ui.song_row = 0;
                     ui_message("SONG CLEARED");
-                }
-            } else if (kind == CF_CPU_TEST) {           /* (0.6.83) SAVE > TOOLS 6: the heaviest song (UNDO: back) */
-                if (!chain_busy()) {
-                    cpu_test_song();
-                    ui_message("CPU TEST: PRESS PLAY");
                 }
             } else if (kind == CF_INIT_SYS) {           /* (0.6.40) SAVE > TOOLS: everything as at power-on; */
                 if (!project_clear()) {                 /* (V10.7.22) CLEAR PROJECT, stopped (project.c) */

@@ -409,10 +409,6 @@ static void draw_frame(void)
 {
     uint32_t i, ch = card_h(), gy = graph_y(), gh = graph_h(), cy = card_y(), fy = foot_y();   /* (MENU > LARGE: tall
                                                          * cards, a strip; 0.8.5 a lens page: the mock-up's) */
-    if (ui.vis) {                                       /* (V10.9.08) the panel on top: under it, the bar or nothing */
-        lcd_fill(0, VF_GY + VF_GH, 240, 240u - VF_GY - VF_GH, T_BG);
-        return;
-    }
     lcd_fill(0, H_HEAD, 240, cy - H_HEAD, T_BG);
     lcd_fill(0, cy + ch, 240, gy - cy - ch, T_BG);
     lcd_fill(0, gy + gh, 240, fy - gy - gh, T_BG);
@@ -573,6 +569,11 @@ static void card_ico_draw(int32_t x, int32_t y, uint32_t i, uint16_t c)
                 cv_pset(x + (int32_t)b, y + (int32_t)r, c);
 }
 static struct { int16_t r; uint8_t b; char l[12], v[16]; } ly_card[4];   /* (b: bipolar) */
+#define VZ ((char *)(cv_px + CV_MAX) - 120u)   /* (V10.9.11) the visual page's four: label, value, unit (draw_column,
+                                                 * draw_vis), in cv_px's tail (gfx.c CV_ZB): the pool as it was */
+#define vz_l(c) (VZ + (c) * 12u)
+#define vz_v(c) (VZ + 48u + (c) * 12u)
+#define vz_u(c) (VZ + 96u + (c) * 6u)
 /* (0.9.1) GLO > MIXER KNOB 4, the DJ FILTER (fx.c djf_block): its value as "OFF", or the cutoff ("800", "1.2k", "12k")
  * with its side for unit ("LP" / "HP"); its card draws the response (djf_curve) where the gauge would be */
 #define DJF_NOCURVE 0x7FFF
@@ -639,6 +640,12 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
 {
     card_bip = (uint8_t)(ratio >= 0 && ratio == ratio_last.r && ratio_last.bip);   /* (its ratio from RATIO: bipolar?) */
     ratio_last.bip = 0;
+    if (ui.vis && c < 4u) {                             /* (V10.9.11) the visual page: its words, drawn by draw_vis */
+        str_cpy(vz_l(c), label, 12);
+        str_cpy(vz_v(c), val, 12);
+        str_cpy(vz_u(c), unit, 6);
+        return;
+    }
     if (ui.layer && c < 4u) {
         ly_card[c].r = (int16_t)ratio;
         ly_card[c].b = card_bip;
@@ -708,7 +715,7 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     key[n + 13] = 0;
     uw = unit[0] ? text_w(&AF_S, unit) + 3 : 0;
     lb = label;
-    if (kid < 0 && kind != LK_TALL && curve == DJF_NOCURVE && face_has(&AF_V, val) &&
+    if (kid < 0 && kind != LK_TALL && curve == DJF_NOCURVE && 0 /* (V10.9.11-PRUEBA: V off, the flash) */ && face_has(&AF_V, val) &&
         text_w(&AF_V, val) <= room) {                   /* (V10.9.07) a number in V (bold, 18 px capitals); its unit after
                                                          * it where it fits, else in the name where that fits ("RATE\xB7HZ"),
                                                          * else M */
@@ -756,8 +763,7 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
             return;
         }
         cv_begin(COL_W, (uint32_t)ch, T_BG);
-        if (!ui.vis)                                    /* (V10.9.08: the bar's columns, no box) */
-            card_line(0, 0, COL_W, ch, lz_on() ? 5 : 0, oc, lw);   /* (the lens's rounded, the others' square) */
+        card_line(0, 0, COL_W, ch, lz_on() ? 5 : 0, oc, lw);   /* (the lens's rounded, the others' square) */
     }
     if (label[0] || val[0]) {
         cv_scroll = (uint8_t)strip;                     /* (0.9.0) rolling: the label again where it reaches into the value's
@@ -952,9 +958,9 @@ static void draw_tabs(void)
                    n * 7919u;
     for (k = 0; k < n; k++)
         sig = (sig ^ str_hash(cnt[k], nm[k])) * 16777619u;
-    if (!ui.force && sig == drawn)
+    if (!ui.force && (uint16_t)sig == drawn)
         return;
-    drawn = sig;
+    drawn = (uint16_t)sig;
     k = tab_first(n, lv);                               /* (more than TAB_SHOWN groups: those round the one lit) */
     tabs_paint(n > TAB_SHOWN ? TAB_SHOWN : n, lv - k, nm + k, tab + k, cnt + k, at);
     if (n > TAB_SHOWN) {                                /* .. and a mark at the side where more lie */
@@ -1527,8 +1533,8 @@ static void draw_columns(void)
         return;
     }
     if (cur_page()->graph == GR_TOOLS) {                 /* (V10.24) KNOB 1 the scope, KNOB 2 the action; OCT+ held */
-        static const char *const SC[5] = {"PROJECT", "TRACK", "SOUND", "SONG", "SYSTEM"};
-        static const char *const AC[6] = {"CLEAR", "CLEAR", "INIT", "DEL ROW", "CLEAR", "CPU"};
+        static const char *const SC[4] = {"PROJECT", "TRACK", "SOUND", "SONG"};
+        static const char *const AC[5] = {"CLEAR", "CLEAR", "INIT", "DEL ROW", "CLEAR"};
         uint32_t a = ui.act ? ui.act - 1u : 0u;
         text_column(0, "TARGET", ui.act ? SC[TL_SC[a]] : "--", ui.act ? VAL(0u) : T_DIM);   /* (codex/coherence: was SCOPE,
                                                          * MENU's oscilloscope) */
@@ -2085,9 +2091,6 @@ static void confirm_text(char *a, char *b)
     case CF_CLEAR_ALL:
         str_cpy(a, "CLEAR ALL SEQUENCES?", 24);
         break;
-    case CF_CPU_TEST:                                /* (0.6.83) SAVE > TOOLS 6 */
-        str_cpy(a, "CPU TEST SONG?", 24);
-        break;
     case CF_INIT_SYS:                                /* (0.6.40) SAVE > TOOLS; (V10.7.22) CLEAR PROJECT, MENU > INIT */
         str_cpy(a, "CLEAR PROJECT?", 24);
         break;
@@ -2283,6 +2286,71 @@ static void lz_frame_end(void)
         draw_foot();
     draw_tabs();
     ui.force = 0;
+}
+/* (V10.9.11, the owner's mock-ups: "Esto es lo que quiero") the visual page: no header, no tabs, no footer. At rest the
+ * engine's name and the group's on top, the panel 32..182, under it the knob last turned: its value large, its unit and
+ * name in THEME. A knob turned: the poster, the whole screen: a THEME band at the left with the engine's name up it, the
+ * four knobs in rows at the right, the name small, the value large, a line under each. M's glyphs zoomed (cv_zm) */
+static void vis_zt(int32_t x, int32_t y, uint32_t z, const char *s, uint16_t fg, uint16_t bg, int up)
+{                                                       /* M's s, z x round (x, y) (gfx.c cv_zm); up: up the canvas */
+    cv_zm = (uint8_t)z;
+    cv_zx0 = (int16_t)x;
+    cv_zy0 = (int16_t)(y + cv_oy);
+    if (up)
+        cv_text_up(x, y, &AF_M, s, fg, bg, 240 / (int32_t)z);
+    else
+        cv_text_on(x, y, &AF_M, s, fg, bg);
+    cv_zm = 0;
+}
+static void draw_vis(void)
+{
+    static uint16_t drawn __attribute__((section(".pool.vis")));   /* (in the pool's spare bytes) */
+    const page_t *pg = cur_page();                      /* (head_trk's, here: no HOME, MENU or layer) */
+    const char *g, *e = pg->fam == FAM_GLO || pg->fam == FAM_TRK || pg->fam == FAM_SAVE ? pg->title : trk_engp(TSEL)->name;
+    uint8_t cnt[8], gi[8];
+    uint32_t lv, at, i, m, c, h = ui.hot_col & 3u, sig = ui.vis * 977u + h * 131u + ux.gen;
+    int32_t z, w;
+    nav_groups(cnt, gi, &lv, &at, &i, &m);              /* (the group's name, as tabs_now has it: never MENU or a layer here) */
+    g = nav_group_name(gi[lv]);
+    sig = str_hash(str_hash(sig, e), g);
+    for (c = 0; c < 4u; c++)
+        sig = str_hash(str_hash(str_hash(sig, vz_l(c)), vz_v(c)), vz_u(c));
+    if (!ui.force && (uint16_t)sig == drawn)
+        return;
+    drawn = (uint16_t)sig;
+    if (ui.vis == 1u) {
+        cv_begin(240, VF_GY, T_BG);
+        cv_text(8, 9 - AF_M_CAP_Y, &AF_M, e, T_TEXT);
+        cv_text_r(232, 9 - AF_M_CAP_Y, &AF_M, g, T_THEME, T_BG);
+        cv_blit(0, 0);
+        cv_begin(240, 240u - VF_GY - VF_GH, T_BG);
+        w = text_w(&AF_M, vz_u(h)) + text_w(&AF_M, vz_l(h)) + 26;
+        for (z = 4; z > 2 && text_w(&AF_M, vz_v(h)) * z + w > 236; z--)
+            ;                                           /* (a long value smaller: its name beside it on the screen) */
+        w = text_w(&AF_M, vz_v(h)) * z;
+        vis_zt(6, 50 - (AF_M_CAP_Y + 11) * z, (uint32_t)z, vz_v(h), T_TEXT, T_BG, 0);
+        w = cv_text(w + 14, 39 - AF_M_CAP_Y, &AF_M, vz_u(h), T_THEME);
+        cv_text(w + (vz_u(h)[0] ? 6 : 0), 39 - AF_M_CAP_Y, &AF_M, vz_l(h), T_THEME);
+        cv_blit(0, VF_GY + VF_GH);
+        return;
+    }
+    cv_begin(82, 240, T_THEME);                         /* the band: the name up it, from the foot */
+    z = 220 / (text_w(&AF_M, e) + 1);
+    z = z > 4 ? 4 : z < 1 ? 1 : z;
+    vis_zt(16 - AF_M_CAP_Y * z, 232, (uint32_t)z, e, T_BG, T_THEME, 1);
+    cv_blit(0, 0);
+    for (c = 0; c < 4u; c++) {                          /* the four, a row each */
+        char v[20];
+        str_cpy(v, vz_v(c), sizeof v);
+        str_cat(v, vz_u(c), sizeof v - str_len(v));
+        cv_begin(158, 60, T_BG);
+        cv_text(10, 7 - AF_S_CAP_Y, &AF_X, vz_l(c), c == h ? T_THEME : T_MID);
+        w = text_w(&AF_M, v);
+        z = w * 3 <= 140 ? 3 : w * 2 <= 140 ? 2 : 1;
+        vis_zt(150 - w * z, 52 - (AF_M_CAP_Y + 11) * z, (uint32_t)z, v, T_TEXT, T_BG, 0);
+        cv_rect(10, 59, 140, 1, T_LINE);
+        cv_blit(82, c * 60u);
+    }
 }
 static void ui_draw_page(uint32_t counting);
 static void ui_draw(void)
@@ -2498,13 +2566,22 @@ static void ui_draw_body(uint32_t counting)
         page_entered();
     }
     cursor_fix();
+    if (ui.vis) {                                       /* (V10.9.11) the visual page: its own, whole */
+        if (ui.vis == 1u)
+            draw_graph();                               /* (first: its canvas the whole of cv_px, the words after it) */
+        lcd_sync();                                     /* (the blit still reading cv_px's tail) */
+        draw_columns();
+        draw_vis();
+        ui_timers();
+        ui.force = 0;
+        return;
+    }
     if (ui.force)
         draw_frame();
     felucca_dbg.stage = 3;
     draw_head();
     felucca_dbg.stage = 4;
-    if (ui.vis != 1u)
-        draw_columns();
+    draw_columns();
     felucca_dbg.stage = 5;
     draw_graph();
     ui_timers();
@@ -2513,7 +2590,7 @@ static void ui_draw_body(uint32_t counting)
                                                          * footer, which says the same: the header, the cards and
                                                          * the graph stay in sight */
         page_flash_draw();
-    if (!pf_on && ui.vis != 2u)                         /* (its end: the footer back at once; V10.9.08 the bar over it) */
+    if (!pf_on)                                         /* (its end: the footer back at once) */
         draw_foot();
     if (lz_on())                                        /* (0.8.5) a lens page: the level's tabs on top */
         draw_tabs();

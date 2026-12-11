@@ -612,12 +612,11 @@ static uint32_t large_kind(void)
 }
 /* the geometry of the page shown: the cards' height, the panel's top and height. (0.8.5) A lens page (lz_on): the
  * mock-up's (LZ_*), under its level tabs; a layer's map over it: the usual layout */
-/* (V10.9.08, the owner: "visual primero") an EDIT/ENV/LFO/SCL/GLO lens page: the panel 42..192, the four knobs a bar of
- * columns under it (196..234) while one turns (ui.hot_t), the footer alone otherwise; ui.vis: ui_draw.c ui_draw_page */
-#define VF_GY 42u
+/* (V10.9.08, the owner: "visual primero"; V10.9.11 his mock-ups) an EDIT/ENV/LFO/SCL/GLO lens page: the panel 32..182
+ * under the names, the knob last turned under it; a knob turning (ui.hot_t): the poster (ui_draw.c draw_vis, ui.vis) */
+#define VF_GY 32u
 #define VF_GH 150u
-#define VF_CY 196u
-static uint32_t card_y(void) { return ui.vis ? VF_CY : lz_on() ? LZ_CARD_Y : Y_LABEL; }
+static uint32_t card_y(void) { return lz_on() ? LZ_CARD_Y : Y_LABEL; }
 static uint32_t foot_y(void) { return lz_on() ? LZ_FOOT_Y : Y_FOOT; }
 static uint32_t foot_h(void) { return lz_on() ? LZ_FOOT_H : H_FOOT; }
 static uint32_t card_h(void) { return large_kind() == LK_TALL ? LG_CARD_H : lz_on() ? LZ_CARD_H : CARD_H; }
@@ -796,7 +795,7 @@ static uint32_t lz_fam(void)                            /* which lens */
 #ifndef VIS_ON_HOOK
 #define VIS_ON_HOOK 1                           /* (tests/ui_test.c: its older checks on the lens's layout, ut_vis) */
 #endif
-static int vis_on(void) { return VIS_ON_HOOK && pd_on() && !ui.layer && !ui.menu && !name_on() && large_kind() != LK_TALL; }
+static int vis_on(void) { return VIS_ON_HOOK && pd_on() && !ui.layer && !ui.menu && !name_on() && large_kind() != LK_TALL && cur_page()->graph != GR_SWARM; }
 static int lz_mock_cards(void) { return lz_on() && lz_fam() <= LZ_FX; }
 /* the tab lit: the section's group shown, the menu's tab, a layer's view */
 static uint32_t menu_tab(void);
@@ -929,7 +928,7 @@ static uint8_t br_armed;
 static uint32_t tl_t0;                              /* (V10.24) TOOLS: OCT+ held since (0: not), its action and track */
 static uint8_t tl_kind, tl_trk;
 #define TL_HOLD 900u                                /* (ms: held this long, it is done; no dialog) */
-static const uint8_t TL_SC[6] = {0, 1, 2, 3, 3, 4};  /* (V10.24) TOOLS' actions' scopes: (V10.7.22) PROJECT (CLEAR PROJECT,
+static const uint8_t TL_SC[5] = {0, 1, 2, 3, 3};  /* (V10.9.11: SYSTEM's CPU TEST gone, the flash) */  /* (V10.24) TOOLS' actions' scopes: (V10.7.22) PROJECT (CLEAR PROJECT,
                                                      * the first) TRACK SOUND SONG SYSTEM */                            /* (V10.24) PRESETS: an UNDO mark taken at the browse's first turn */
 static void page_entered(void)
 {
@@ -2208,8 +2207,8 @@ static const char *act_name(uint32_t c)          /* column c's action (the foote
     if (cur_page()->graph == GR_LYRSTEP) return "PLACE";
     if (cur_page()->graph == GR_TRACKGEN) return "MAKE";
     if (cur_page()->graph == GR_TOOLS) {
-        static const char actions[] = "CLEAR\0" "CLEAR\0" "INIT\0" "DELETE\0" "CLEAR\0" "INIT";   /* (V10.8.71: packed, str_nth) */
-        return str_nth(actions, (unsigned)(c < 6u ? c : 5u));
+        static const char actions[] = "CLEAR\0" "CLEAR\0" "INIT\0" "DELETE\0" "CLEAR";   /* (V10.8.71: packed, str_nth) */
+        return str_nth(actions, (unsigned)(c < 5u ? c : 4u));
     }
     if (cur_page()->graph == GR_SONG)                   /* (0.8.5) SAVE's lens: OCT+ adds a row (PLAY plays); PARTS: */
         return SONG_PARTS(cur_page()) ? "LOOP" : SONG_CLIPS(cur_page()) ? "GO" : SONG_TAKE(cur_page()) ? "NEW" : "ADD";   /* the part loops; CLIPS: the cell */
@@ -2239,9 +2238,9 @@ static int act_ready(void)
     if (cur_page()->graph == GR_LYRSTEP) return !chain_busy() && lyr_get(song.sel)[0];
     if (cur_page()->graph == GR_TRACKGEN) return !chain_busy() && trackgen_ok(TSEL);
     if (cur_page()->graph == GR_TOOLS)                  /* one case per action: CLEAR PROJECT (stopped), CLEAR SEQ, INIT,
-                                                         * DELETE ROW, CLEAR SONG, CPU TEST */
+                                                         * DELETE ROW, CLEAR SONG */
         return !c ? !transport_busy() : !chain_busy() && (c == 1u ? track_clearable(TSEL) :
-                                 c == 2u || c >= 5u ? 1 : c == 3u ? ui.song_row < chain_config.count : chain_config.count != 0u);
+                                 c == 2u ? 1 : c == 3u ? ui.song_row < chain_config.count : chain_config.count != 0u);
     if (SONG_PARTS(cur_page()) || SONG_CLIPS(cur_page()))
         return project_used(ui.part);
     if (SONG_TAKE(cur_page()))

@@ -95,6 +95,14 @@ static void (*cv_vm)(int32_t *p, uint16_t *c) __attribute__((section(".pool")));
 static int16_t cv_cy0, cv_cy1;   /* text clip: canvas rows cv_cy0 .. cv_cy1 - 1 (cv_begin: the whole canvas) */
 static uint8_t cv_flip;          /* cv_alpha_hc: the cell mirrored left <-> right (the header's metronome, ui_draw.c) */
 static uint8_t cv_turn;          /* cv_alpha_hc: the cell turned a quarter left (cv_text_up) */
+static uint8_t cv_zm __attribute__((section(".pool.vis")));   /* (0, 1: off) (V10.9.11) cv_alpha_hc: a Huffman face's glyph cv_zm times larger, smoothed (the visual
+                                 * page's poster: ui_draw.c draw_vis), its place cv_zx0 + (x - cv_zx0) x cv_zm (the same in y):
+                                 * text_run and cv_text_up as they are, the text cv_zm x round its origin */
+#define CV_ZB_N (40u * 40u)      /* .. its coverage, decoded: in cv_px's tail (the pool as it was; the canvases drawn
+                                  * meanwhile small: ui_draw.c draw_vis's), under the visual page's words (VZ) */
+#define CV_ZB ((uint8_t *)(cv_px + CV_MAX) - 120u - CV_ZB_N)
+#define cv_zx0 (((int16_t *)CV_ZB)[-2])
+#define cv_zy0 (((int16_t *)CV_ZB)[-1])
 /* (0.9.5) the texts drawn on the canvas since cv_begin (their ink boxes, canvas rows: x0 y0 x1 y1), so an overlay (ui_graph.c
  * toast_pill) can keep clear of them; past CV_NTXT the last one grows to take the rest in */
 #define CV_NTXT 32u
@@ -641,6 +649,31 @@ static const uint16_t *hc_lut(const uint8_t *hc)
     return hc_tab[k].lut;
 }
 
+/* (V10.9.11) a glyph cv_zm x from its coverage (CV_ZB): bilinear, each output pixel from the four nearest of the glyph's
+ * (16ths), the edge kept sharp; turned as cv_turn has it. Out of the recorded layout (new code goes after the tables) */
+static __attribute__((noinline)) void cv_zoom_out(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint16_t *rv)
+{
+    uint32_t z = cv_zm, ox, oy;
+    x = cv_zx0 + (x - cv_zx0) * (int32_t)z;
+    y = cv_zy0 + (y - cv_zy0) * (int32_t)z;
+    for (oy = 0; oy < h * z; oy++)
+        for (ox = 0; ox < w * z; ox++) {
+            int32_t sx = (int32_t)((ox * 16u + 8u) / z) - 8, sy = (int32_t)((oy * 16u + 8u) / z) - 8, q[4], k, v;
+            int32_t fx = sx & 15, fy = sy & 15, px, py;
+            for (k = 0; k < 4; k++) {
+                int32_t ix = (sx >> 4) + (k & 1), iy = (sy >> 4) + (k >> 1);
+                q[k] = (uint32_t)ix < w && (uint32_t)iy < h ? CV_ZB[(uint32_t)iy * w + (uint32_t)ix] : 0;
+            }
+            v = ((q[0] * (16 - fx) + q[1] * fx) * (16 - fy) + (q[2] * (16 - fx) + q[3] * fx) * fy + 128) >> 8;
+            v = v * 2 - 8;                       /* (the edge kept sharp: twice the slope round the middle) */
+            v = v < 0 ? 0 : v > 15 ? 15 : v;
+            px = cv_turn ? x + (int32_t)oy : x + (int32_t)ox;
+            py = cv_turn ? y - (int32_t)ox : y + (int32_t)oy;
+            if (v && (uint32_t)px < cv_w && py >= cv_cy0 && py < cv_cy1)
+                cv_px[(uint32_t)py * cv_w + (uint32_t)px] = rv[v];
+        }
+}
+
 static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t *d, const uint8_t *hc,
                         const uint16_t *rv)
 {
@@ -680,7 +713,11 @@ static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint
                 run = (s >> 4) + 1u;
             }
             n = run < w - gx ? run : w - gx;
-            if (v && cv_turn) {                      /* (cv_text_up) turned a quarter left: column x + its row, row y - its column */
+            if (cv_zm > 1u) {                        /* (V10.9.11) the coverage kept, drawn larger below */
+                uint32_t k;
+                for (k = 0; k < n; k++)
+                    CV_ZB[gy * w + gx + k] = (uint8_t)v;   /* (M glyphs: under 40 x 40) */
+            } else if (v && cv_turn) {                      /* (cv_text_up) turned a quarter left: column x + its row, row y - its column */
                 uint32_t k;
                 for (k = 0; k < n; k++) {
                     int32_t px = x + (int32_t)gy, py = y - (int32_t)(gx + k);
@@ -698,6 +735,8 @@ static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint
             run -= n;
         }
     }
+    if (cv_zm > 1u && w * h <= CV_ZB_N)
+        cv_zoom_out(x, y, w, h, rv);
     GFX_HOOK_PIXELS(w * h);
 }
 
@@ -889,6 +928,10 @@ static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char
     cv_txt_note(b[0], b[1] + cv_oy, b[2], b[3] + cv_oy);
     if (GFX_HOOKS && b[2] > b[0]) {
         int32_t y0 = b[1], y1 = b[3];
+        if (cv_zm > 1u) {                            /* (V10.9.11) zoomed (cv_zoom_out): its box as drawn */
+            b[0] = cv_zx0 + (b[0] - cv_zx0) * cv_zm, b[2] = cv_zx0 + (b[2] - cv_zx0) * cv_zm;
+            y0 = cv_zy0 + (y0 + cv_oy - cv_zy0) * cv_zm - cv_oy, y1 = cv_zy0 + (y1 + cv_oy - cv_zy0) * cv_zm - cv_oy;
+        }
         if (b[0] < 0 || b[2] > (int32_t)cv_w || y0 + cv_oy < cv_cy0 || y1 + cv_oy > cv_cy1)
             flags |= 2u;                             /* cut by the canvas */
         if (cv_scroll) {                             /* a scrolled view: what lands on the screen is its visible part */
@@ -1029,8 +1072,15 @@ static int32_t cv_text_up(int32_t x, int32_t y, const aafont_t *f, const char *s
         pen += adv;
     }
     cv_txt_note(x0, y0, x1, y1);
-    if (GFX_HOOKS && x1 > x0)
-        GFX_HOOK_TEXT(x0, y0, x1, y1, s0, 0u);
+    if (GFX_HOOKS && x1 > x0) {                      /* (V10.9.11) a scrolled view (the poster's band, in halves): its part */
+        if (cv_zm > 1u) {                            /* (zoomed: its box as drawn) */
+            x0 = cv_zx0 + (x0 - cv_zx0) * cv_zm, x1 = cv_zx0 + (x1 - cv_zx0) * cv_zm;
+            y0 = cv_zy0 + (y0 - cv_zy0) * cv_zm, y1 = cv_zy0 + (y1 - cv_zy0) * cv_zm;
+        }
+        if (cv_scroll && y0 < cv_cy0) y0 = cv_cy0;
+        if (cv_scroll && y1 > cv_cy1) y1 = cv_cy1;
+        GFX_HOOK_TEXT(x0, y0, x1, y1, s0, cv_scroll ? 32u : 0u);
+    }
     (void)x0; (void)y0; (void)x1; (void)y1; (void)s0;
     return pen;
 }

@@ -2241,14 +2241,16 @@ static int test_init_system(void)
         bad += check("  V10.7.22 PROJECTS > ERASE of the open project (a draft too): no steps, rows or sections left", ok2);
         ui_power_on();
     }
-    {   /* (0.6.83) TOOLS 6 CPU TEST: the heaviest song on every live track (the last one the kit), UNDO: back */
-        uint32_t k, sig0, ok2, kit = 0, comps = 1;
-        trk[0].step[2] = (step_t){{60}, 1, ST_NOTE, 0, 100};
+    {   /* (0.6.83) the CPU TEST song (V10.9.11: TOOLS 6 gone, the flash; the host's CPU tests play it): the heaviest
+         * song on every live track (the last one the kit) */
+        uint32_t k, ok2, kit = 0, comps = 1;
         song.g[G_BPM] = 97;
-        sig0 = steps_sig(&trk[0]);
-        go_title("TOOLS"); tools_pick(6); tools_hold();
-        ok2 = 1;
-        ok2 &= !ui.confirm && msg_is("CPU TEST: PRESS PLAY") && song.g[G_BPM] == 160 && song.g[G_RTYPE] == 4;
+        go_title("TOOLS"); tools_pick(5);
+        turn(EN_K2, 4);
+        ok2 = ui.act == 5u;                             /* (TOOLS: five actions, CLEAR SONG the last; past it nothing) */
+        bad += check("V10.9.11 TOOLS: five actions, CPU TEST gone", ok2);
+        cpu_test_song();
+        ok2 = song.g[G_BPM] == 160 && song.g[G_RTYPE] == 4;
         for (k = 0; k < trk_live; k++) {
             kit += drum_track(&trk[k]);
             comps &= trk[k].step[0].comp != 0 && trk[k].p[P_SLEN] == 32;
@@ -2256,9 +2258,8 @@ static int test_init_system(void)
         ok2 &= kit == 1u && comps && trk[0].step[1].n == 4u && trk[0].step[1].comp2 != 0;
         project_capture(&proj_scratch);
         ok2 &= proj_pack(&proj_wire, &proj_scratch) != 0;   /* (storable) */
-        bad += check("TOOLS 6 CPU TEST: four-note chords, two components a step, the kit; storable", ok2);
-        ok2 = !undo_do() && steps_sig(&trk[0]) == sig0 && song.g[G_BPM] == 97;
-        bad += check("  UNDO after CPU TEST: the music back", ok2);
+        bad += check("CPU TEST's song: four-note chords, two components a step, the kit; storable", ok2);
+        ui_power_on();
         song.g[G_BPM] = GP[G_BPM].def;
     }
     return bad;
@@ -14562,15 +14563,15 @@ static uint32_t card_ink(uint32_t c, uint16_t col)      /* pixels of colour col 
             n += swap16(host_screen[y * 240u + x]) == col;
     return n;
 }
-/* (V10.9.08, the owner: "visual primero ... que aparezca la barra con esta estetica de los 4 knobs cuando tocas uno",
- * "Columnas"): an EDIT / ENV lens page, its panel 42..192; the four knobs a bar of columns (no box) under it only while
- * one turns; at rest the footer alone; HOME, a layer, the menu and LARGE as before */
-static int vis_rows_ink(uint32_t y0, uint32_t y1)
+/* (V10.9.08 "visual primero"; V10.9.11, the owner's mock-ups: "Esto es lo que quiero"): an EDIT / ENV lens page, no
+ * header, no tabs, no footer: the engine's and the group's names on top, the panel 32..182, the knob last turned large
+ * under it; a knob turning: the poster (a THEME band with the engine's name, the four in rows); HOME and the menu as before */
+static uint32_t vis_ink(uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1, uint16_t bg)
 {
     uint32_t x, y, n = 0;
     for (y = y0; y < y1; y++)
-        for (x = 0; x < 240u; x++)
-            n += host_screen[y * 240u + x] != host_screen[0 * 240u + 239u] && swap16(host_screen[y * 240u + x]) != T_BG;
+        for (x = x0; x < x1; x++)
+            n += swap16(host_screen[y * 240u + x]) != bg;
     return n;
 }
 static int test_vis(void)
@@ -14578,24 +14579,25 @@ static int test_vis(void)
     int bad = 0, ok;
     ut_vis = 1;
     ui_power_on(); go_title("ENV"); ui.force = 1; frames(200);
-    ok = ui.vis == 1u && graph_y() == VF_GY && graph_h() == VF_GH && card_y() == VF_CY && vis_rows_ink(VF_CY, LZ_FOOT_Y) == 0 &&
-         vis_rows_ink(LZ_FOOT_Y, 240u) > 0;
-    bad += check("V10.9.08 VISUAL page at rest: the panel 42..192, no cards under it, the footer", ok);
+    ok = ui.vis == 1u && graph_y() == VF_GY && graph_h() == VF_GH && vis_ink(0, 0, 120, VF_GY, T_BG) > 20u &&
+         vis_ink(120, 0, 240, VF_GY, T_BG) > 20u && vis_ink(0, VF_GY + VF_GH, 120, 240, T_BG) > 100u &&
+         swap16(host_screen[5u * 240u + 120u]) == T_BG;
+    bad += check("V10.9.11 VISUAL page at rest: the names on top (no header), the panel, the knob last turned large under it", ok);
     turn(EN_K2, 1); frame();
-    ok = ui.vis == 2u && vis_rows_ink(VF_CY, VF_CY + LZ_CARD_H) > 200u &&
-         swap16(host_screen[(VF_CY + LZ_CARD_H / 2u) * 240u + (uint32_t)CARD_X(0)]) == T_BG &&
-         swap16(host_screen[(VF_CY + 1u) * 240u + (uint32_t)CARD_X(0) + COL_W / 2u]) == T_BG &&
-         vis_rows_ink(VF_CY + LZ_CARD_H, 240u) == 0;
-    bad += check("V10.9.08 VISUAL page, a knob turned: the four columns under the panel, no box, the footer gone", ok);
+    ok = ui.vis == 2u && swap16(host_screen[120u * 240u + 2u]) == T_THEME && swap16(host_screen[2u * 240u + 2u]) == T_THEME &&
+         vis_ink(0, 0, 82, 240, T_THEME) > 300u;
+    for (uint32_t r = 0; r < 4u; r++)
+        ok &= vis_ink(90, r * 60u + 20u, 236, r * 60u + 56u, T_BG) > 100u;
+    bad += check("V10.9.11 VISUAL page, a knob turned: the poster (THEME band, the engine's name up it, four rows large)", ok);
     frames(2000);
-    ok = ui.vis == 1u && vis_rows_ink(VF_CY, LZ_FOOT_Y) == 0 && vis_rows_ink(LZ_FOOT_Y, 240u) > 0;
-    bad += check("V10.9.08 VISUAL page: the knob at rest, the bar gone, the footer back", ok);
+    ok = ui.vis == 1u && swap16(host_screen[120u * 240u + 2u]) != T_THEME;
+    bad += check("V10.9.11 VISUAL page: the knob at rest, the picture back", ok);
     ui.home = 1; ui.force = 1; frame();
     ok = ui.vis == 0u && card_y() == LZ_CARD_Y;
     ui.home = 0; go_title("ENV"); ui.menu = 1; ui.force = 1; frame();
     ok &= ui.vis == 0u;
     ui.menu = 0; ui.force = 1; frame();
-    bad += check("V10.9.08 VISUAL page: HOME and the menu keep their layout", ok);
+    bad += check("V10.9.11 VISUAL page: HOME and the menu keep their layout", ok);
     ut_vis = 0;
     ui_power_on(); frame();
     return bad;
