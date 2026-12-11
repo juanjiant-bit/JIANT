@@ -2282,13 +2282,21 @@ static VX_SEG void vx_gx(const track_t *t, const int32_t *A, int32_t en_home, co
             vx_curve(&f, q, 24, 1, 20 + pa / 4);
         }
         for (i = 0; i < n * 2u; i++) { uint32_t a = i * 65536u / (n * 2u); vx_line(&f, cx, cy, cx + ((og_cos(a) * R) >> 15), cy + ((og_sin(a) * R * 4 / 5) >> 15), 30 + pa / 4); }
-        x = cx + (pc - 128) * 3; y = cy - 40 + sway / 4;
+        x = cx + (pc - 128) * 3; y = cy - 40 + sway / 4;   /* (visual-ui, the owner: "la arana un poco mas anatomica", the
+                                                         * cocoon gone: a head, an abdomen behind it, eight legs bent at the
+                                                         * knee, the front pairs reaching up, the back ones down) */
+        r = 125 + (en * 60 >> 8);
         for (j = -1; j <= 1; j += 2)
-            for (i = 0; i < 4u; i++) vx_line(&f, x, y, x + j * (90 + (int32_t)i * 20), y - 90 + (int32_t)i * 60, 125 + (en * 60 >> 8));
-        vx_ring(&f, x, y, 70, 70, 150 + (en * 60 >> 8));
-        vx_dot(&f, x - 20, y - 10, 24, 255); vx_dot(&f, x + 20, y - 10, 24, 255);
-        vx_line(&f, cx + 34 * 16, cy, cx + 34 * 16, cy + R, 40);
-        vx_ring(&f, cx + 34 * 16, cy + R + 60, 50 + pc / 4, 90 + pc / 4, 60 + ((p[P_E5] * (77 + en) / 127) * 170 >> 8));
+            for (i = 0; i < 4u; i++) {                  /* (each leg: out to its knee, raised, then to its foot; the two
+                                                         * front pairs forward, the two back ones back) */
+                int32_t mid = (i + 1u) & 2u;            /* (the middle pairs: out further, the front and back: long) */
+                X = x + j * (mid ? 156 : 93); Y = y - 186 + (int32_t)i * 90;
+                vx_line(&f, x, y, X, Y, r);
+                vx_line(&f, X, Y, x + j * (mid ? 276 : 93), y + (i < 2u ? -1 : 1) * (mid ? 117 : 285), r);
+            }
+        vx_ring(&f, x, y + 158, 112, 142, 150 + (en * 60 >> 8));
+        vx_ring(&f, x, y, 82, 75, 150 + (en * 60 >> 8));
+        vx_dot(&f, x - 27, y - 27, 30, 255); vx_dot(&f, x + 27, y - 27, 30, 255);
         break;
     }
     }

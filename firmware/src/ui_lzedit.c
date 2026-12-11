@@ -38,9 +38,9 @@ static __attribute__((noinline)) void graph_sound_lz(const track_t *t)
     if (!ui_scope) {
         const engine_t *e = trk_engp(t);                /* (visual-ui, the owner: each creature its own size round
                                                          * (120, 106), Q8: "West esta chico, y todos los otros menos cuerda
-                                                         * enormes") */
-        int32_t k = e == &ENG_ANALOG ? 397 : e == &ENG_WEST ? 384 : e == &ENG_ADD || e == &ENG_INPUT ? 192 :
-                    e == &ENG_STRING ? 256 : 300, w = 232 * k >> 8, h = 236 * k >> 8;
+                                                         * enormes"; STRING's web "que ocupe toda la pantalla") */
+        int32_t k = e == &ENG_ANALOG ? 397 : e == &ENG_WEST ? 320 : e == &ENG_ADD || e == &ENG_INPUT ? 192 :
+                    e == &ENG_STRING ? 470 : 300, w = 232 * k >> 8, h = 236 * k >> 8;
         if (ui.vis ? !vx_draw(t, 120 - w / 2, 106 - h / 2, w, h, -1) : !vx_draw(t, 4, 2, 232, (int32_t)cv_h - 4, -1))
             graph_being_at(t, 120 * 16, ((int32_t)cv_h / 2) * 16, 34 * 16);
     } else {
