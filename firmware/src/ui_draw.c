@@ -2287,10 +2287,9 @@ static void lz_frame_end(void)
     draw_tabs();
     ui.force = 0;
 }
-/* (V10.9.11, the owner's mock-ups: "Esto es lo que quiero") the visual page: no header, no tabs, no footer. At rest the
- * engine's name and the group's on top, the panel 32..182, under it the knob last turned: its value large, its unit and
- * name in THEME. A knob turned: the poster, the whole screen: a THEME band at the left with the engine's name up it, the
- * four knobs in rows at the right, the name small, the value large, a line under each. M's glyphs zoomed (cv_zm) */
+/* (V10.9.11, the owner's mock-ups: "Esto es lo que quiero") the visual page: the header, the panel 32..182, under it
+ * the four knobs in boxes, the name small; a knob turned: four blocks side by side, the value large, the name up the
+ * block. M's glyphs zoomed (cv_zm) */
 static void vis_zt(int32_t x, int32_t y, uint32_t z, const char *s, uint16_t fg, uint16_t bg, int up)
 {                                                       /* M's s, z x round (x, y) (gfx.c cv_zm); up: up the canvas */
     cv_zm = (uint8_t)z;
@@ -2302,74 +2301,56 @@ static void vis_zt(int32_t x, int32_t y, uint32_t z, const char *s, uint16_t fg,
         cv_text_on(x, y, &AF_M, s, fg, bg);
     cv_zm = 0;
 }
-static const aafont_t *vis_lf(const char *s, int m) { return !m && face_has(&AF_L, s) ? &AF_L : &AF_M; }
-static int32_t vis_lab(int32_t x, int32_t b, const char *s, uint16_t c, int m)
-{                                                       /* (the owner: "un poco chicos todavia") a name in L where L has
-                                                         * its glyphs (no % or Z) and m is 0, else M; its capitals' foot on row b */
-    const aafont_t *f = vis_lf(s, m);
-    return cv_text(x, f == &AF_L ? b - AF_L_CAP_H - AF_L_CAP_Y : b - AF_M_CAP_H - AF_M_CAP_Y, f, s, c);
-}
 static void draw_vis(void)
-{
+{                                                       /* (PRUEBA7, the owner: "No esta funcionando esta visualizacion,
+                                                         * es confusa ... 4 casilleros grandes abajo la animacion grande!
+                                                         * Los nombres chicos abajo, con la pantalla despejada, y cuando
+                                                         * los moves aparecen los 4 bloques con numeros grandes ordenados
+                                                         * horizontalmente las palabras verticales ... Rotadas") */
     static uint16_t drawn __attribute__((section(".pool.vis")));   /* (in the pool's spare bytes) */
-    const page_t *pg = cur_page();                      /* (head_trk's, here: no HOME, MENU or layer) */
-    const char *g, *e = pg->fam == FAM_GLO || pg->fam == FAM_TRK || pg->fam == FAM_SAVE ? pg->title : trk_engp(TSEL)->name;
-    uint8_t cnt[8], gi[8];
-    uint32_t lv, at, i, m, c, h = ui.hot_col & 3u, sig = ui.vis * 977u + h * 131u + ux.gen;
-    int32_t z, w, f;
-    if (ui.vis == 1u) {                                 /* (the owner: "los knobs podrian ir de 1 a 4 cambiando cada 1
-                                                         * segundo"; "que vaya 1 2 3 4 1 2 3 4 ... asi uno sabe que
-                                                         * tiene la pagina") at rest the four in order, a second each;
-                                                         * a column with no knob passed over */
-        h = fm1_ms / 1000u;
-        for (i = 0; i < 3u && !vz_l(h & 3u)[0]; i++)
-            h++;
-        h &= 3u;
-        sig += h * 7919u;
-    }
-    nav_groups(cnt, gi, &lv, &at, &i, &m);              /* (the group's name, as tabs_now has it: never MENU or a layer here) */
-    g = nav_group_name(gi[lv]);
-    sig = str_hash(str_hash(sig, e), g);
+    uint32_t c, h = ui.hot_col & 3u, sig = ui.vis * 977u + h * 131u + ux.gen;
+    int32_t z, w;
     for (c = 0; c < 4u; c++)
         sig = str_hash(str_hash(str_hash(sig, vz_l(c)), vz_v(c)), vz_u(c));
     if (!ui.force && (uint16_t)sig == drawn)
         return;
     drawn = (uint16_t)sig;
-    if (ui.vis == 1u) {
-        lcd_fill(0, H_HEAD, 240, VF_GY - H_HEAD, T_BG);   /* (the owner, the test: the header back, its minimal facts) */
+    if (ui.vis == 1u) {                                 /* at rest: the panel, under it the four names, bulky (M twice),
+                                                         * cut short where they do not fit, in the knob's colour */
+        lcd_fill(0, H_HEAD, 240, VF_GY - H_HEAD, T_BG);
         cv_begin(240, 240u - VF_GY - VF_GH, T_BG);
-        for (f = 0; f < 2; f++) {                       /* (the names in L, else M where L leaves no room) */
-            w = text_w(vis_lf(vz_u(h), f), vz_u(h)) + text_w(vis_lf(vz_l(h), f), vz_l(h)) + 26;
-            for (z = 4; z > 2 && text_w(&AF_M, vz_v(h)) * z + w > 236; z--)
-                ;                                       /* (a long value smaller: its name beside it on the screen) */
-            if (text_w(&AF_M, vz_v(h)) * z + w <= 236)
-                break;
+        for (c = 0; c < 4u; c++) {
+            char n[12];
+            uint32_t k;
+            str_cpy(n, vz_l(c), sizeof n);
+            n[3] = 0;                                   /* (the owner: "pueden estar abreviado") its first
+                                                         * three, as synths have them (WAV DET VOW), fewer where wide */
+            for (k = 3u; k > 1u && text_w(&AF_M, n) * 2 > 58; )
+                n[--k] = 0;
+            w = text_w(&AF_M, n) * 2;
+            vis_zt((int32_t)c * 60 + 30 - w / 2, 40 - (AF_M_CAP_Y + AF_M_CAP_H) * 2, 2u, n, c == h ? T_K(c) :
+                   ux_mix(T_K(c), T_BG, 30), T_BG, 0);
         }
-        w = text_w(&AF_M, vz_v(h)) * z;
-        vis_zt(6, 50 - (AF_M_CAP_Y + 11) * z, (uint32_t)z, vz_v(h), T_TEXT, T_BG, 0);
-        w = vis_lab(w + 14, 50, vz_u(h), T_THEME, f);
-        w = vis_lab(w + (vz_u(h)[0] ? 6 : 0), 50, vz_l(h), T_THEME, f);
-        if (w + 12 + text_w(&AF_M, g) <= 232)           /* the page's name at the right, where it fits */
-            cv_text_r(232, 39 - AF_M_CAP_Y, &AF_M, g, T_MID, T_BG);
         cv_blit(0, VF_GY + VF_GH);
         return;
     }
-    cv_begin(82, 240, T_THEME);                         /* the band: the name up it, from the foot */
-    z = 220 / (text_w(&AF_M, e) + 1);
-    z = z > 4 ? 4 : z < 1 ? 1 : z;
-    vis_zt(16 - AF_M_CAP_Y * z, 232, (uint32_t)z, e, T_BG, T_THEME, 1);
-    cv_blit(0, 0);
-    for (c = 0; c < 4u; c++) {                          /* the four, a row each */
-        char v[20];
-        str_cpy(v, vz_v(c), sizeof v);
-        str_cat(v, vz_u(c), sizeof v - str_len(v));
-        cv_begin(158, 60, T_BG);
-        vis_lab(10, 16, vz_l(c), c == h ? T_THEME : T_MID, text_w(&AF_L, vz_l(c)) > 140);   /* (the owner: larger) */
-        w = text_w(&AF_M, v);
-        z = w * 3 <= 140 ? 3 : w * 2 <= 140 ? 2 : 1;
-        vis_zt(150 - w * z, 54 - (AF_M_CAP_Y + 11) * z, (uint32_t)z, v, T_TEXT, T_BG, 0);
-        cv_rect(10, 59, 140, 1, T_LINE);
-        cv_blit(82, c * 60u);
+    for (c = 0; c < 4u; c++) {                          /* a knob turned: four blocks side by side in the knobs' colours
+                                                         * (the one turned bright), the value large on top, its unit
+                                                         * under it, the name large up the block */
+        uint16_t bg = !vz_l(c)[0] ? T_SURF : c == h ? T_K(c) : ux_mix(T_K(c), T_BG, 45);
+        int32_t b;
+        cv_begin(60, 240, T_BG);
+        cv_rrect(2, 2, 56, 236, 8, bg, T_BG);
+        if (vz_l(c)[0]) {
+            w = text_w(&AF_M, vz_v(c));
+            z = w * 3 <= 50 ? 3 : w * 2 <= 54 ? 2 : 1;
+            b = 14 + AF_M_CAP_H * z;
+            vis_zt(30 - w * z / 2, b - (AF_M_CAP_Y + AF_M_CAP_H) * z, (uint32_t)z, vz_v(c), T_BG, bg, 0);
+            cv_text_in(2, b + 8 - AF_S_CAP_Y, 56, &AF_S, vz_u(c), T_BG, bg);
+            z = text_w(&AF_M, vz_l(c)) * 3 <= 160 ? 3 : text_w(&AF_M, vz_l(c)) * 2 <= 160 ? 2 : 1;
+            vis_zt(30 - AF_M_CAP_H * z / 2 - AF_M_CAP_Y * z, 228, (uint32_t)z, vz_l(c), T_BG, bg, 1);
+        }
+        cv_blit(c * 60u, 0);
     }
 }
 static void ui_draw_page(uint32_t counting);
