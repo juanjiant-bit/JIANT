@@ -295,7 +295,8 @@ static const uint16_t LED_KS[3][4] = {                 /* swapped; DOTS: #151515
                                                         * #080808, GLOW: #242424 #5a5a5a #a8a8a8 #fff (beta97, the owner on
                                                         * the FM-1: "lo siento un poco apagado": a dot lights 4 of its 9 px,
                                                         * the greys up from #4a4a4a #8c8c8c) */
-    {0xA210u, 0x8E73u, 0x59CEu, 0xFFFFu}, {0x4108u, 0x8E73u, 0x59CEu, 0xFFFFu}, {0x2421u, 0xCB5Au, 0x55ADu, 0xFFFFu}};
+    {0xA210u, 0x9294u, 0x59CEu, 0xFFFFu}, {0x4108u, 0x9294u, 0x59CEu, 0xFFFFu},   /* (beta101: the dim #909090, was #707070:
+                                                        * "paginas secundarias que no tienen contraste") */ {0x2421u, 0xCB5Au, 0x55ADu, 0xFFFFu}};
 #define LED_K LED_KS[led_style % 3u]
 static uint32_t led_lum(uint16_t v)                      /* v as sent (swapped): 0 .. 255 */
 {
@@ -315,24 +316,40 @@ static void led_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
     uint32_t ay = y, i;
     if (w > 240u) w = 240u;
     while (ay < y + h) {
-        uint32_t b0 = ay - ay % 3u, l0 = ay, l1 = b0 + 2u < y + h ? b0 + 2u : y + h, jm;
+        uint32_t b0 = ay - ay % 3u, l0 = ay, l1 = b0 + 2u < y + h ? b0 + 2u : y + h;
         uint16_t *o = sk_row[sk_k ^= 1u], lit = 0;
         if (ay % 3u == 2u) {                            /* the dark row (beta99: dark already, nothing sent) */
             if (!led_gap_ok) lcd_fill(x, ay, w, 1u, 0u);
             ay++;
             continue;
         }
-        jm = (l0 + (l1 > l0 ? l1 - 1u : l0)) / 2u;      /* (the block row's middle lit row inside the rectangle) */
-        for (i = 0; i < w; i++) {
-            uint32_t ax = x + i;
-            if (ax % 3u == 2u) { o[i] = 0; continue; }
-            if (i == 0 || ax % 3u == 0u) {              /* (a new block: its middle pixel) */
-                uint32_t a0 = ax - ax % 3u, c0 = a0 < x ? x : a0, c1 = a0 + 2u < x + w ? a0 + 2u : x + w;
-                uint16_t v = px[(jm - y) * stride + ((c0 + c1 - 1u) / 2u - x)];
-                if (v != led_lc_c || led_lc_s != led_style) { led_lc_c = v; led_lc_s = led_style; led_lc_v = LED_K[led_lv(led_lum(v))]; }
-                lit = led_lc_v;
+        {   /* (beta101, the owner: "paginas secundarias que no tienen contraste") a block's light: the brightest of its
+             * diagonal's three pixels (beta98's one pixel, its corner, lost every thin line off it: any line across the
+             * block, either way, crosses the diagonal); the rows and columns inside the rectangle */
+            const uint16_t *r3[3];
+            uint32_t k;
+            for (k = 0; k < 3u; k++) {
+                uint32_t ry = b0 + k < y ? y : b0 + k >= y + h ? y + h - 1u : b0 + k;
+                r3[k] = px + (ry - y) * stride;
             }
-            o[i] = lit;
+            for (i = 0; i < w; i++) {
+                uint32_t ax = x + i;
+                if (ax % 3u == 2u) { o[i] = 0; continue; }
+                if (i == 0 || ax % 3u == 0u) {          /* (a new block) */
+                    uint32_t a0 = ax - ax % 3u, cx[3];
+                    uint16_t v, v1, v2;
+                    for (k = 0; k < 3u; k++) cx[k] = a0 + k < x ? 0u : a0 + k >= x + w ? w - 1u : a0 + k - x;
+                    v = r3[0][cx[0]]; v1 = r3[1][cx[1]]; v2 = r3[2][cx[2]];
+                    if (v1 != v || v2 != v) {           /* (all one: a flat block, most of them) */
+                        uint32_t m = led_lum(v), m1 = led_lum(v1), m2 = led_lum(v2);
+                        if (m1 > m) { v = v1; m = m1; }
+                        if (m2 > m) v = v2;
+                    }
+                    if (v != led_lc_c || led_lc_s != led_style) { led_lc_c = v; led_lc_s = led_style; led_lc_v = LED_K[led_lv(led_lum(v))]; }
+                    lit = led_lc_v;
+                }
+                o[i] = lit;
+            }
         }
 #ifdef LCD_HAS_STRIDE
         lcd_blit_stride(x, l0, w, l1 - l0, o, 0u);      /* (its lit rows: one window, the line twice) */
