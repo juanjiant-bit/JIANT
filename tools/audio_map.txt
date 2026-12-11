@@ -547,12 +547,12 @@ ikf_cols 104 text *
 ikf_ds 136 text *
 ikf_env 176 text *
 ikf_eq 126 text *
+ikf_filt 424 text *
 ikf_gen 148 text *
 ikf_harm 44 text * hm_len
 ikf_key 72 text *
 ikf_lfo 294 text * lfo_wave
 ikf_lib 86 text *
-ikf_mix 96 text *
 ikf_ms 64 text *
 ikf_note 168 text *
 ikf_part 82 text * graph_project_used
@@ -573,7 +573,7 @@ kb_map 356 text ! scale_mask scale_snap
 kc_w 22 text
 key_black 28 text
 key_next 292 text drum_oct_note dxo_on midi_local_held mo_key mo_kon trk_index
-key_off 258 text drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
+key_off 258 text * drum_oct_note dxo_off input_off midi_local_held mo_koff rec_release trk_index trk_note_off
 key_place 46 text key_black
 keys_mode 52 text ckeys_on cur_page grid_on keys_pg name_on pads_on
 keys_pg 56 text cur_page
@@ -993,7 +993,7 @@ pl_hash 30 text
 pl_home_tracks 52 text
 pl_ink 48 text
 pl_isqrt 42 text
-pl_kind 1206 text pl_home_tracks save_level
+pl_kind 1216 text pl_home_tracks save_level
 pl_look2 160 text bt_hw_seg hc_str
 pl_mul 56 text
 pl_op 180 text pl_mul pl_px ux_mix
@@ -1005,7 +1005,7 @@ pl_sq 146 text
 pl_text_f 112 text cv_text_flags text_run
 pl_tr 24 text
 play_bot 500 text cv_begin cv_blit led_text led_w pl_cards_sig str_cat str_cpy
-play_mid 12702 text bt_hw_seg cv_begin cv_blit cv_rrect cv_text_flags fc_mk fc_noise fc_tx fl_peaks fmt_cat fmt_fix gm_begin gm_blocks gm_box gm_draw gm_hit gm_ln gm_set graph_project_used hm_dg_at hm_len hm_now ik_col ik_dome ik_g0 ik_label ik_mat ik_post ik_slots ik_tag ik_wave led_glitch_on led_rows led_text led_w param_format pl_cards_sig pl_face pl_g pl_ground pl_home_tracks pl_isqrt pl_kind pl_px pl_sq pl_text_f pm_arp pm_chor pm_dist pm_engine pm_env pm_eq pm_fx pm_gate pm_grain pm_home pm_kit pm_lfo pm_mac pm_master pm_mo pm_note pm_punch pm_sample pm_sculpt pm_slcr pm_space pm_step pm_tape pm_trim preset_at preset_pos seq_sel sound_name str_cat str_cpy str_nth text_fit up_name up_used ux_mix
+play_mid 12698 text bt_hw_seg cv_begin cv_blit cv_rrect cv_text_flags fc_mk fc_noise fc_tx fl_peaks fmt_cat fmt_fix gm_begin gm_blocks gm_box gm_draw gm_hit gm_ln gm_set graph_project_used hm_dg_at hm_len hm_now ik_col ik_dome ik_g0 ik_label ik_mat ik_post ik_slots ik_tag ik_wave led_glitch_on led_rows led_text led_w param_format pl_cards_sig pl_face pl_g pl_ground pl_home_tracks pl_isqrt pl_kind pl_px pl_sq pl_text_f pm_arp pm_chor pm_dist pm_engine pm_env pm_eq pm_filt pm_fx pm_gate pm_grain pm_home pm_kit pm_lfo pm_mac pm_master pm_mo pm_note pm_punch pm_sample pm_sculpt pm_slcr pm_space pm_step pm_tape pm_trim preset_at preset_pos seq_sel sound_name str_cat str_cpy str_nth text_fit up_name up_used ux_mix
 play_top 2694 text cv_begin cv_blit drum_note_lane fl_fade fmt_cat fmt_fix graph_project_used led_text led_w lz_fam lz_on nav_cur nav_list nav_sec pl_home_tracks pl_kind sound_name str_cat str_cpy str_nth ux_mix
 pm_arp 320 bt gm_draw ik_g0 ik_label ik_mat str_nth tsel_p
 pm_chor 46 bt ik_shake ik_trama
@@ -1013,6 +1013,7 @@ pm_dist 188 bt ik_kick ik_rays
 pm_engine 336 text ik_label pl_ground pl_sq ux_mix
 pm_env 14 bt
 pm_eq 14 bt
+pm_filt 14 bt
 pm_fx 14 bt
 pm_gate 410 text ik_mark pl_ground pl_sq ux_mix
 pm_grain 864 bt clamp ear_x gr_smp grain_slot ik_g ik_label ik_shape pl_ground pl_sq pl_tr smp_live_w tsel_p

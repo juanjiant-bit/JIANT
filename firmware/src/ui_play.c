@@ -675,7 +675,7 @@ static uint32_t pl_mid_kind;
 enum { PM_NONE, PM_HOME, PM_SAMPLE, PM_GRAIN, PM_ENV, PM_LFO, PM_FX, PM_STEP, PM_MIX, PM_ROWS, PM_TEMPO, PM_LIB, PM_PARTS,
        PM_USER, PM_PRESETS, PM_SCALE, PM_HARM, PM_SCENE, PM_RING, PM_NOTE, PM_MSEQ, PM_GEN, PM_RADIO, PM_KIT, PM_REC,
        PM_ECHO, PM_SPACE, PM_DIST, PM_CHOR, PM_MST, PM_EQ, PM_TAPE, PM_SCULPT, PM_MORPH, PM_DSND, PM_TRIM, PM_PUNCH, PM_MO, PM_RS,
-       PM_SLCR, PM_ARP, PM_ENG, PM_LIFE, PM_MAC, PM_GATE };
+       PM_SLCR, PM_ARP, PM_ENG, PM_LIFE, PM_MAC, PM_GATE, PM_FILT };
 static uint32_t pl_kind(void)
 {
     const page_t *pg = cur_page();
@@ -699,6 +699,8 @@ static uint32_t pl_kind(void)
     if (pg->id[0] == ID_RS0 + 2u)
         return PM_REC;                                  /* (beta79) SAVE > SAMPLES */
 #ifdef EAR_NOIR
+    if (pg->fam == FAM_EDIT && pg->id[0] == P_FTYPE)    /* (beta103) FILTER: its response */
+        return PM_FILT;
     if (pg->fam == FAM_EDIT && pg->id[0] != ID_DL0) {   /* (beta85, the owner: "que todas las animaciones muestren algo del
                                                          * engine que representan") every page of the sound: its engine's */
         const engine_t *e = trk_engp(TSEL);
@@ -3955,14 +3957,25 @@ static int ikf_mix(int32_t r, int32_t c)
     if (trk[c].p[P_MUTE]) return r == 9 ? 0 : -1;
     return 9 - r < (int32_t)trk_level((uint32_t)c) * 10 / 128 + 1 ? (uint32_t)c == song.sel % NTRK ? 3 : 1 : -1;
 }
-static void pm_mix(void)
+static void pm_mix(void)   /* (beta103, the owner: "las barras de mixer deberian ser mas finas") a track a thin fader: its
+                            * rail a dim line, the level three dots wide on it, the one picked white, the others grey;
+                            * muted: the rail alone, a dot at its foot */
 {
     uint32_t k;
     char d[2] = {0, 0};
-    ik_g0();
-    ik_mat(0, gm_n - 4, 10, NTRK, 0, 10, ikf_mix, -1, -1);
-    gm_draw(ik_y0);
-    for (k = 0; k < NTRK; k++) { d[0] = (char)('1' + k); ik_tag((int32_t)k * 40 + 16, ik_y1 - 8, d, k == song.sel % NTRK ? 1 : -1); }
+    int32_t top = ik_y0 + 6, base = ik_y1 - 20;
+    (void)ikf_mix;
+    pl_ground(IK_K);
+    for (k = 0; k < NTRK; k++) {
+        int32_t xc = (int32_t)k * 40 + 18, h = (base - top) * (int32_t)trk_level(k) / 127, y;
+        int on = k == song.sel % NTRK;
+        for (y = top; y < base; y += 6) pl_sq(xc + 3, y, 3, 3, ik_g(28));
+        if (trk[k].p[P_MUTE]) { pl_sq(xc, base - 3, 9, 3, ik_g(55)); }
+        else if (h > 0) pl_sq(xc, base - h, 9, h, on ? IK_W : ik_g(62));
+        if (on) pl_sq(xc - 6, base + 3, 21, 3, IK_W);   /* (the one the knobs edit: underlined) */
+        d[0] = (char)('1' + k);
+        ik_tag(xc + 1, ik_y1 - 8, d, on ? 1 : -1);
+    }
 }
 /* SAVE PRESETS (the user's): the 32 slots, a block where one is kept, the one picked framed; its name */
 static int ikf_user(int32_t r, int32_t c)
@@ -4560,6 +4573,30 @@ static int32_t ikf_eq(int32_t x, int32_t y)
     return y >= c && y - c < 12 ? 1000 : 0;
 }
 C2_FN static void pm_eq(void) { ik_trama(8, ikf_eq, IK_SOLID); }
+/* (beta103, the owner: "habria que sumar un grafico de filtro") FILTER: the response, a hill of pixels over the octaves
+ * (left the lows): LP flat then falling past CUT, HP its mirror, BP a peak at CUT, COMB its teeth (COMB- between them);
+ * RES the bump at CUT; the sound shaking its top */
+static int32_t ikf_filt(int32_t x, int32_t y)
+{
+    int32_t ty = clamp(TSEL->p[P_FTYPE], 0, 4), xc = 12 + ik_v[1] * 216 / 1000, r = ik_v[2], d = (x - xc) * 1000 / 40, a, h, pk;
+    int32_t base = ik_y1 - 4, top = ik_y0 + 6;
+    a = d < 0 ? -d : d;                                  /* (octaves from CUT, x 1000) */
+    if (ty == 0) h = d <= 0 ? 1000 : 1000 - d * 2 / 3;
+    else if (ty == 1) h = d >= 0 ? 1000 : 1000 + d * 2 / 3;
+    else if (ty == 2) h = 1000 - a * (900 + r * 2) / 1000;
+    else {                                               /* (COMB: teeth every CUT's spacing) */
+        int32_t sp = 14 + (1000 - ik_v[1]) * 40 / 1000, ph = (x % sp) * 65536 / sp;
+        h = 500 + og_cos((uint32_t)(ty == 4 ? ph + 32768 : ph)) * (300 + r * 2 / 5) / 32768;
+    }
+    pk = ty < 3 && a < 400 ? r * (400 - a) / 400 * 3 / 4 : 0;   /* (RES: the bump at CUT) */
+    h += pk;
+    if (h < 0) h = 0;
+    h = h * (base - top) / 1350 + ik_e * 12 / 1000;
+    if (h > base - top) h = base - top;
+    if (x / 8 == xc / 8 && (y / 8) % 2 == 0) return 1000;  /* (CUT: a dotted line up) */
+    return y >= base - h && y <= base ? 1000 : 0;
+}
+C2_FN static void pm_filt(void) { ik_trama(6, ikf_filt, IK_SOLID); }
 /* the sound as it goes: the loudest track's loudness, a column a frame (a scope, 64 columns, newest last), and a
  * wobble so it reads as a wave (white on the night, mirrored round mid) */
 static uint8_t ik_hist[64];
@@ -5082,6 +5119,9 @@ static int play_mid(void)
     case PM_MST: pm_mst(); break;
 #endif /* ! EAR_NOIR */
     case PM_EQ: pm_eq(); break;
+#ifdef EAR_NOIR
+    case PM_FILT: pm_filt(); break;
+#endif
     case PM_TAPE: pm_tape(); break;
     case PM_SCULPT: pm_sculpt(); break;
 #ifndef EAR_NOIR
