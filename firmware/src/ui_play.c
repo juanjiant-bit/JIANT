@@ -393,21 +393,34 @@ static void play_bot(void)
 #endif
     cv_begin(240, PL_BOT_H, RM_BLACK);
 #ifdef EAR_LED
-    for (c = 0; c < 4u; c++) {                          /* (LED) the knobs: a row each, the name left, the value right; the
-                                                         * one turning white, the others mid */
+    for (c = 0; c < 4u; c++) {                          /* (beta104, the owner: the knobs lie left to right, so do their
+                                                         * readings) a column each over its knob: the name in the small face,
+                                                         * the value, a bar of where it stands; the one turning white */
         const char *l = pl_card[c].l, *v = pl_card[c].v;
         char b[16];
-        uint16_t k = pl_card[c].hot ? LED_W : LED_M;
-        int32_t y = 24 * (int32_t)c, vw, room;
+        uint16_t k = pl_card[c].hot ? LED_W : 0x8410u, kn = pl_card[c].hot ? LED_W : 0x2104u;   /* (the panel's levels: white,
+                                                         * #c8c8c8, #909090; the one turning all white) */
+        int32_t x0 = 60 * (int32_t)c, w, i, n;
         if (!l[0] && !v[0]) continue;
+        str_cpy(b, l, sizeof b);                         /* (the name: spaces, then vowels from the end, out till 4 fit) */
+        for (n = (int32_t)str_len(b), i = n - 1; n > 4 && i > 0; i--)
+            if (b[i] == ' ' || b[i] == '.') { str_cpy(b + i, b + i + 1, 16u); n--; }
+        for (i = n - 1; n > 4 && i > 0; i--)
+            if (b[i] == 'A' || b[i] == 'E' || b[i] == 'I' || b[i] == 'O' || b[i] == 'U') { str_cpy(b + i, b + i + 1, 16u); n--; }
+        for (i = n - 1; n > 4 && i > 0; i--)            /* (then a doubled letter: ATTCK, ATCK) */
+            if (b[i] == b[i - 1]) { str_cpy(b + i, b + i + 1, 16u); n--; }
+        b[n > 4 ? 4 : n] = 0;                            /* (four: a gap of five dots to the next) */
+        led_stext(x0 + (60 - ((int32_t)str_len(b) * 4 - 1) * 3) / 2, 9, b, kn);
         str_cpy(b, v[0] ? v : "OCT+", sizeof b);
-        if (str_len(b) > 7u) b[7] = 0;
-        vw = led_w(b, 1);
-        led_text(240 - vw, y, b, k, LED_0, 1);
-        room = (240 - vw - 18) / 18;                     /* (the name: the letters that fit before it) */
-        str_cpy(b, l, sizeof b);
-        if ((int32_t)str_len(b) > room) b[room > 0 ? room : 0] = 0;
-        led_text(0, y, b, k, LED_0, 1);
+        if ((w = led_pw(b)) <= 17) led_ptext(x0 + (60 - w * 3) / 2, 30, b, k);
+        else {
+            b[4] = 0;
+            led_stext(x0 + (60 - ((int32_t)str_len(b) * 4 - 1) * 3) / 2, 36, b, k);
+        }
+        if (pl_card[c].r >= 0) {                         /* (the bar: 18 dots, lit to the value, the rest dim) */
+            int32_t r = pl_card[c].r > 1000 ? 1000 : pl_card[c].r, m = (r * 18 + 500) / 1000;
+            for (i = 0; i < 18; i++) pl_sq(x0 + 3 + i * 3, 63, 3, 3, i < m ? k : 0x2104u);   /* (the track #909090) */
+        }
     }
     cv_blit(0, PL_BOT_Y);
     return;
