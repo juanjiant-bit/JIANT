@@ -302,27 +302,42 @@ static uint32_t led_lum(uint16_t v)                      /* v as sent (swapped):
 }
 static uint32_t led_lv(uint32_t l) { return l > 130u ? 3u : l > 64u ? 2u : l > 24u ? 1u : 0u; }   /* (beta97: was 150 80 28) */
 /* the rows y .. y + h - 1 of a rectangle at x, w wide: every 3 x 3 block of the panel (its corner at multiples of 3)
- * one dot, its 2 x 2 lit at the level of the block's mean (the part of the block inside the rectangle), the third row
- * and column dark */
+ * one dot, its 2 x 2 lit at the level of the block, the third row and column dark. (beta97, the owner on the FM-1: "gasta
+ * muchisima cpu") the LED UI draws on the grid of 3: a block's level from one pixel of it (the middle of its part inside
+ * the rectangle; was the mean of nine, each block twice), a block row's line made once and sent for both its lit rows in
+ * one window (LCD_HAS_STRIDE: stride 0), the dark row a fill */
+static uint16_t led_lc_c = 1, led_lc_v;                 /* (the last colour and its light, in style led_lc_s) */
+static uint8_t led_lc_s;
 static void led_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint32_t stride)
 {
-    uint32_t r, i;
-    for (r = 0; r < h; r++) {
-        uint16_t *o = sk_row[sk_k ^= 1u];
-        uint32_t ay = y + r, b0 = ay - ay % 3u, j0 = b0 < y ? y : b0, j1 = b0 + 3u < y + h ? b0 + 3u : y + h;
-        uint16_t lit = 0;
-        for (i = 0; i < w && i < 240u; i++) {
+    uint32_t ay = y, i;
+    if (w > 240u) w = 240u;
+    while (ay < y + h) {
+        uint32_t b0 = ay - ay % 3u, l0 = ay, l1 = b0 + 2u < y + h ? b0 + 2u : y + h, jm;
+        uint16_t *o = sk_row[sk_k ^= 1u], lit = 0;
+        if (ay % 3u == 2u) {                            /* the dark row */
+            lcd_fill(x, ay, w, 1u, 0u);
+            ay++;
+            continue;
+        }
+        jm = (l0 + (l1 > l0 ? l1 - 1u : l0)) / 2u;      /* (the block row's middle lit row inside the rectangle) */
+        for (i = 0; i < w; i++) {
             uint32_t ax = x + i;
-            if (ay % 3u == 2u || ax % 3u == 2u) { o[i] = 0; continue; }
-            if (i == 0 || ax % 3u == 0u) {                  /* (a new block: its mean) */
-                uint32_t a0 = ax - ax % 3u, c0 = a0 < x ? x : a0, c1 = a0 + 3u < x + w ? a0 + 3u : x + w, s = 0, n = 0, jj, ii;
-                for (jj = j0; jj < j1; jj++)
-                    for (ii = c0; ii < c1; ii++) { s += led_lum(px[(jj - y) * stride + (ii - x)]); n++; }
-                lit = LED_K[led_lv(n ? s / n : 0u)];
+            if (ax % 3u == 2u) { o[i] = 0; continue; }
+            if (i == 0 || ax % 3u == 0u) {              /* (a new block: its middle pixel) */
+                uint32_t a0 = ax - ax % 3u, c0 = a0 < x ? x : a0, c1 = a0 + 2u < x + w ? a0 + 2u : x + w;
+                uint16_t v = px[(jm - y) * stride + ((c0 + c1 - 1u) / 2u - x)];
+                if (v != led_lc_c || led_lc_s != led_style) { led_lc_c = v; led_lc_s = led_style; led_lc_v = LED_K[led_lv(led_lum(v))]; }
+                lit = led_lc_v;
             }
             o[i] = lit;
         }
-        lcd_blit(x, ay, w, 1u, o);
+#ifdef LCD_HAS_STRIDE
+        lcd_blit_stride(x, l0, w, l1 - l0, o, 0u);      /* (its lit rows: one window, the line twice) */
+#else
+        for (i = l0; i < l1; i++) lcd_blit(x, i, w, 1u, o);
+#endif
+        ay = l1;
     }
 }
 #endif
@@ -348,12 +363,20 @@ static void sk_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
     uint32_t r, i;
 #ifdef EAR_LED
-    if (ux_skin == SK_INK && w <= 240u) {                /* (a fill: its dots, all at its colour's level) */
-        uint16_t lit = LED_K[led_lv(led_lum(swap16(c)))];
-        for (r = 0; r < h; r++) {
-            uint16_t *o = sk_row[sk_k ^= 1u];
-            for (i = 0; i < w; i++) o[i] = (y + r) % 3u == 2u || (x + i) % 3u == 2u ? 0u : lit;
-            lcd_blit(x, y + r, w, 1u, o);
+    if (ux_skin == SK_INK && w <= 240u) {                /* (a fill: its dots, all at its colour's level; beta97: the line
+                                                         * made once, a block row's lit rows in one window) */
+        uint16_t lit = LED_K[led_lv(led_lum(swap16(c)))], *o = sk_row[sk_k ^= 1u];
+        uint32_t ay = y;
+        for (i = 0; i < w; i++) o[i] = (x + i) % 3u == 2u ? 0u : lit;
+        while (ay < y + h) {
+            uint32_t n = ay % 3u == 2u ? 1u : (ay % 3u == 0u && ay + 1u < y + h ? 2u : 1u);
+            if (ay % 3u == 2u) lcd_fill(x, ay, w, 1u, 0u);
+#ifdef LCD_HAS_STRIDE
+            else lcd_blit_stride(x, ay, w, n, o, 0u);
+#else
+            else for (r = 0; r < n; r++) lcd_blit(x, ay + r, w, 1u, o);
+#endif
+            ay += n;
         }
         return;
     }

@@ -911,10 +911,22 @@ def c2_check(syms, dis):
                 graph[cur].add(o)
     # a segment function's address stored as data (a table the app calls through: no gate can be checked there)
     c2_addr = {a: n for a, _, n in starts if n in c2}
+    # (JIANT EAR beta98) the factory samples' PCM (EAR_SMP, in .text) holds no addresses: a word of audio that happens to
+    # equal one (beta98: ed_ui_state's, 0x020f2090, inside a sample) is not a table
+    pcm = []
+    for ln in syms.splitlines():
+        p = ln.split()
+        if len(p) >= 5 and p[-1] == "EAR_SMP" and p[-3] == ".text":
+            pcm.append((int(p[0], 16), int(p[0], 16) + int(p[-2], 16)))
+    text_at = next((int(p[0], 16) for p in (ln.split() for ln in syms.splitlines())
+                    if len(p) >= 4 and p[-1] == ".text" and " d " in f" {' '.join(p)} "), None)   # .text's section symbol
     for blob in ("text.bin", "data.bin", "bt.bin"):
         b = (OUT / blob).read_bytes() if (OUT / blob).exists() else b""
         for o in range(0, len(b) - 3, 2):
             w = int.from_bytes(b[o:o + 4], "little")
+            if w in c2_addr and blob == "text.bin" and text_at is not None and \
+                    any(lo <= text_at + o and text_at + o + 4 <= hi for lo, hi in pcm):
+                continue
             if w in c2_addr:
                 errors.append(f"c2: {c2_addr[w]}'s address is stored in {blob} (a table the app calls through: the "
                               "segment's code is called directly, behind bt_hw_seg())")
