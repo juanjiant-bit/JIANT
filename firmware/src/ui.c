@@ -1963,7 +1963,9 @@ static const param_desc_t *home_param(uint32_t k, int16_t **vp)
         *vp = (home_vis() ? vis_v : life_v) + (k & 3u);
         return (home_vis() ? VIS_DESC : LIFE_DESC) + (k & 3u);
     }
-    if (!ui.hlv && !ui.hset[0]) {                      /* (JIANT EAR) TRACKS: the track's mix, as the mock-up's */
+    if (!ui.hlv && !ui.hset[0] && TSEL->engine != ENGI_RADIO) {   /* (JIANT EAR) TRACKS: the track's mix, as the mock-up's;
+                                                         * (beta92, the owner: "quise cambiar la estacion y no respondio el
+                                                         * knob") a RADIO track keeps its own: KNOB 1 the DIAL */
         static const uint8_t MIX_ID[4] = {P_LEVEL, P_PAN, P_DLY, P_REV};
         id = MIX_ID[k & 3u];
     }

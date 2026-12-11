@@ -556,6 +556,9 @@ static int32_t param_turn(const param_desc_t *d, int32_t v, int32_t steps)
     const uint8_t *o = enum_order(d);
     uint32_t k, i, w = (uint32_t)(d->max - d->min + 1);
     if (d->fmt == F_PCTINV) steps = -steps;         /* (right: more chance, less skipped) */
+    if (d->fmt == F_INT && d->min == 0 && d->max == 999 && !d->names)   /* (beta92) RADIO's DIAL: a station a detent (it took
+                                                         * 10; the owner: "no respondio el knob"), from the nearest one */
+        return clamp((v + 5) / 10 * 10 + steps * 10, 0, 990);
     if (o)
         return o[clamp(enum_rank(d, v) - d->min + steps, 0, d->max - d->min)] + d->min;
     if (d->fmt == F_INT && d->names && (i = name_of(d, v, &k), k < w)) {   /* (p1, main 0.9.16) a name a detent (VOICE's
