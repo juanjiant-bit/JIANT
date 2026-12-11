@@ -25,11 +25,14 @@ __attribute__((used, section(".rodata.c2want"))) static const volatile uint32_t 
 
 /* the segment installed is this build's: its header and the CRC-32 of its payload as read in place equal c2_want (the
  * plain window already set: bt_hw_seg) */
+#ifndef FL_C2_END
+#define FL_C2_END FL_SEG2_HI                           /* (the SMK-37's RAM-only build: its VM part too, fm1_flash_map.h) */
+#endif
 static int c2_seg_ok(void)
 {
     uint32_t len = c2_want[1];
     (void)c2_head;
-    return c2_want[0] == 0x544E5743u && len && len <= FL_SEG2_HI - FL_SEG2_LO - 32u && _c2_start[0] == C2_SEG_MAGIC &&
+    return c2_want[0] == 0x544E5743u && len && len <= FL_C2_END - FL_SEG2_LO - 32u && _c2_start[0] == C2_SEG_MAGIC &&
            _c2_start[1] == len && _c2_start[2] == c2_want[2] &&
            st_crc32((const uint8_t *)(uintptr_t)_c2_start + 32u, len) == c2_want[2];
 }

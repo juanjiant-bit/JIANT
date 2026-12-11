@@ -26,6 +26,10 @@
  *      length 0xFF (an older JIANT's song 7 objects there go); [0xD0000, 0xD8000) and the rest of Felucca's store are
  *      never written; a package without one leaves the region as it is (the app then finds no segment of its build
  *      and keeps GEN, the editor and the rest behind bt_hw_seg() off);
+ *   3d. (V10.9.07, the SMK-37's RAM-only build: hal/fm1_flash_map.h FL_SEG3) with a "c3.bin" entry (type 202): the
+ *      second code segment's VM part (it goes on from the app area's tail at 0x9D000, plain), checked in 2b by its
+ *      entry's CRC16 (no header: the app checks the whole segment's CRC-32) and written the same way at
+ *      [FL_SEG3_LO, FL_SEG3_HI), its sectors past its length 0xFF; any other build refuses it (-14);
  *   4. asks 0xF0000000 ("success"), then invalidates the update record (RAM
  *      and flash: 4K boundary - 256 between 0x93000 and 0xFC000, outside
  *      Felucca's store, where only user data lives) so the SPL boots the new
@@ -70,6 +74,14 @@ _Static_assert(LDR_APP_HI == 0x9D000u && LDR_REC_HI == 0xC0000u && LDR_DATA_HI =
 #define LDR_C2_TYPE 201u                        /* its UFW entry, "c2.bin" */
 #define LDR_C2_MAGIC 0x3243424Au                /* "JBC2": its header's first word (src/seg2.c c2_head) */
 #define LDR_C2_NSEC ((LDR_C2_HI - LDR_C2_LO) >> 12)
+#define LDR_C3_TYPE 202u                        /* (V10.9.07, SMK-37 RAM-only) its UFW entry, "c3.bin" */
+#if BOARD_SMK37 && defined FL_SEG3_LO
+#define LDR_C3_LO FL_SEG3_LO                    /* the second segment's VM part (hal/fm1_flash_map.h) */
+#define LDR_C3_HI FL_SEG3_HI
+#define LDR_C3_NSEC ((LDR_C3_HI - LDR_C3_LO) >> 12)
+_Static_assert(LDR_C3_LO >= LDR_DATA_LO && LDR_C3_HI <= LDR_DATA_HI,
+               "SMK loader: the VM part inside the range its record scan leaves alone");
+#endif
 
 static int ldr_fread(uint32_t off, void *p, uint32_t n);
 static int ldr_erase(uint32_t off);
@@ -149,7 +161,11 @@ static int ldr_check_bt(uint32_t off, uint32_t len, uint32_t want, uint16_t *sc,
         n = len - i > 512u ? 512u : len - i;
         if (ota_read(off + i, b, n))
             return -7;
+#ifdef LDR_C3_LO
+        if (!i && magic && ota_rd32(b) != magic)         /* (magic 0: the SMK's c3.bin, no header) */
+#else
         if (!i && ota_rd32(b) != magic)
+#endif
             return magic == LDR_BT_MAGIC ? -15 : -17;    /* not a segment */
         crc = ota_crc16(b, n, crc);
         sc[i >> 12] = (uint16_t)ota_crc16(b, n, (i & 0xFFFu) ? sc[i >> 12] : 0u);
@@ -160,7 +176,11 @@ static int ldr_check_bt(uint32_t off, uint32_t len, uint32_t want, uint16_t *sc,
         n = 512u - (i & 511u);
         sc[i >> 12] = (uint16_t)ota_crc16(b, n, (i & 0xFFFu) ? sc[i >> 12] : 0u);
     }
+#ifdef LDR_C3_LO
+    return crc == want ? 0 : magic == LDR_BT_MAGIC ? -16 : magic ? -18 : -21;
+#else
     return crc == want ? 0 : magic == LDR_BT_MAGIC ? -16 : -18;
+#endif
 }
 
 /* 3. one sector: [src, src + n) of the package (n <= 4 KiB, the rest 0xFF) as checked in 2b (want), else read again;
@@ -206,8 +226,14 @@ static int ldr_session(void)
 {
     static uint8_t hdr[0x400], sec[0x1000], cur[0x1000];
     static uint16_t sc[LDR_NSEC], bsc[LDR_BT_NSEC], csc[LDR_C2_NSEC];
+#ifdef LDR_C3_LO
+    static uint16_t c3sc[LDR_C3_NSEC];
+#endif
     uint32_t i, k, fl_off, fl_size, ota_off, ota_len, key, s, want = ~0u, done = 0;   /* (no CRC16: no flash.bin entry) */
     uint32_t bt_off = 0, bt_len = 0, bt_want = 0, c2_off = 0, c2_len = 0, c2_want = 0, total;
+#if BOARD_SMK37
+    uint32_t c3_off = 0, c3_len = 0, c3_want = 0;
+#endif
     int rc;
     /* 1. UFW header + entry list (ota.c; it leaves the entries decoded in hdr) */
     if ((rc = ota_ufw(hdr, &fl_off, &fl_size, &ota_off, &ota_len)) != 0)
@@ -228,6 +254,13 @@ static int ldr_session(void)
             c2_len = ota_rd32(e + 12);
             c2_want = ota_rd16(e + 4u);
         }
+#if BOARD_SMK37
+        if (ota_rd16(e) == LDR_C3_TYPE && ota_memeq(e + 0x40, (const uint8_t *)"c3.bin", 7)) {
+            c3_off = ota_rd32(e + 8);                    /* (V10.9.07, SMK-37) the second segment's VM part */
+            c3_len = ota_rd32(e + 12);
+            c3_want = ota_rd16(e + 4u);
+        }
+#endif
     }
     if (bt_off && (bt_len <= 32u || bt_len > LDR_BT_HI - LDR_BT_LO))
         return -14;
@@ -237,9 +270,19 @@ static int ldr_session(void)
     if (c2_off)                                          /* (SMK-37, BIO's seg2) its second code segment is inside */
         return -14;                                      /* flash.bin (the app area's plain tail, FL_SEG2_*), never an entry */
 #endif
+#ifdef LDR_C3_LO
+    if (c3_off && (!c3_len || c3_len > LDR_C3_HI - LDR_C3_LO))
+        return -20;
+#elif BOARD_SMK37
+    if (c3_off)                                          /* (only the SMK-37's RAM-only build has the VM part: */
+        return -14;                                      /* FELUCCA_SMK_FLASH=1 keeps its store A there) */
+#endif
     if (c2_off && (c2_len <= 32u || c2_len > LDR_C2_HI - LDR_C2_LO))
         return -19;
     total = LDR_APP_HI - LDR_APP_LO + ((bt_len + 0xFFFu) & ~0xFFFu) + (c2_off ? LDR_C2_HI - LDR_C2_LO : 0u);
+#ifdef LDR_C3_LO
+    total += c3_off ? LDR_C3_HI - LDR_C3_LO : 0u;
+#endif
     /* 2. the package's app area must decrypt with this chip's key */
     if ((rc = ldr_chip_key(&key)) != 0)
         return -40 + rc;
@@ -263,6 +306,10 @@ static int ldr_session(void)
         return rc;
     if (c2_off && (rc = ldr_check_bt(c2_off, c2_len, c2_want, csc, sec, LDR_C2_MAGIC, LDR_C2_HI - LDR_C2_LO)) != 0)
         return rc;
+#ifdef LDR_C3_LO
+    if (c3_off && (rc = ldr_check_bt(c3_off, c3_len, c3_want, c3sc, sec, 0u, LDR_C3_HI - LDR_C3_LO)) != 0)
+        return rc;
+#endif
     /* 3. app area, sector by sector */
     for (s = LDR_APP_LO; s < LDR_APP_HI; s += 0x1000u) {
         if ((rc = ldr_sector(s, fl_off + s, 0x1000u, sc[(s - LDR_APP_LO) >> 12], sec, cur)) != 0)
@@ -286,6 +333,17 @@ static int ldr_session(void)
         done += 0x1000u;
         ldr_progress(done, total);
     }
+#ifdef LDR_C3_LO
+    /* 3d. (V10.9.07, SMK-37 RAM-only) the second segment's VM part, all of [FL_SEG3_LO, FL_SEG3_HI) (past its length:
+     * erased, 0xFF), after the app */
+    for (k = 0; c3_off && k < LDR_C3_HI - LDR_C3_LO; k += 0x1000u) {
+        if ((rc = ldr_sector(LDR_C3_LO + k, c3_off + k, k >= c3_len ? 0u : c3_len - k > 0x1000u ? 0x1000u : c3_len - k,
+                             c3sc[k >> 12], sec, cur)) != 0)
+            return rc;
+        done += 0x1000u;
+        ldr_progress(done, total);
+    }
+#endif
     /* 4. finish: the host confirms, the record goes, the SPL boots the app */
     for (i = 0; i < 4u; i++)
         if (!ota_read(0xF0000000u, sec, 8))

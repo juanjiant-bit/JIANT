@@ -345,6 +345,33 @@ LAYOUT_CST = OUT / "layout_cst.ld"      # (seg2) app.ld: the place of the sound'
 CST_BASE = {}                           # (FM) each merged pool's start as compile_hot laid it out (size: offset), see layout_ld
 
 
+# (V10.9.07, SMK-37 RAM-only build) the app's cold functions that only the second code segment's code calls (GEN's
+# helpers, WAVE's and the beings' figures, ...: tools/smk_c2_moves.txt, made by tools/smk_c2_moves.py from a build's
+# call graph), moved into the segment (section .c2.text, after the optimiser as HOT_FNS, so the code is the same):
+# the room the generator needs in the slot. c2_check holds them to the segment's rules like any C2_FN: a caller
+# outside the segment that is not a checked gate (C2_GATES), an interrupt, core 1 or RAM code reaching one, or its
+# address stored as data fails the build. The FM-1 build never reads the list
+SMK_C2_MOVES = SRC / "tools" / "smk_c2_moves.txt"
+
+
+def smk_c2_moves(ir):
+    names = [ln.split()[0] for ln in SMK_C2_MOVES.read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+    found = set()
+
+    def put(m):
+        if ' section "' in m.group(1):
+            return m.group(0)
+        found.add(m.group(2))
+        return f'{m.group(1)} section ".c2.text" {{'
+    for i in range(0, len(names), 200):
+        ir = re.sub(r'^(define [^\n]*?@"?(' + "|".join(map(re.escape, names[i:i + 200])) + r')"?\([^\n]*?)\s*\{$', put, ir,
+                    flags=re.M)
+    gone = sorted(set(names) - found)
+    print(f"smk: {len(found)} of the {len(names)} functions of tools/smk_c2_moves.txt moved into the second segment" +
+          (f" (not in this build: {gone[:6]})" if gone else ""), flush=True)
+    return ir
+
+
 def map_inputs(text):
     """the linker map's input sections: [(section, address, size, object)]"""
     out, pend = [], None
@@ -583,6 +610,8 @@ def build_app():
             ir, n = hot_sections((OUT / "felucca_opt.ll").read_text())
             if n != len(HOT_FNS):
                 raise SystemExit(f"hot RAM code: {n} of the {len(HOT_FNS)} functions found in the IR ({HOT_FNS})")
+            if smk_seg3():          # (V10.9.07, SMK-37) cold code only the second segment calls, into it
+                ir = smk_c2_moves(ir)
             hot_ir = ir
         else:
             tc("cc", *cf, "-c", OUT / "felucca_size.ll", "-o", OUT / "felucca.o")
@@ -854,6 +883,18 @@ def c2_board():
     area's plain tail (inside flash.bin: fm1pkg_make.SMK_C2)"""
     global C2_BASE, C2_END
     C2_BASE, C2_END = (0xC8000, 0xD0000) if BOARD == "fm1" else fm1pkg_make.SMK_C2
+    if smk_seg3():                  # (V10.9.07) the RAM-only SMK's segment goes on into the VM (fm1pkg_make.SMK_C3)
+        C2_END = fm1pkg_make.SMK_C3[1]
+
+
+def smk_seg3():
+    """(V10.9.07, SMK-37) the build whose second segment goes on into the VM: the RAM-only one with the generator
+    (core.h FELUCCA_GEN: on unless FELUCCA_SMK_FLASH=1)"""
+    if BOARD != "smk37":
+        return False
+    flash = os.environ.get("FELUCCA_SMK_FLASH") == "1"
+    gen = os.environ.get("FELUCCA_GEN")
+    return (gen == "1" if gen in ("0", "1") else not flash) and not flash and os.environ.get("FELUCCA_SEG2") != "0"
 
 
 def c2_segment(img, symv):
@@ -956,6 +997,9 @@ def c2_check(syms, dis):
         b = (OUT / blob).read_bytes() if (OUT / blob).exists() else b""
         for o in range(0, len(b) - 3, 2):
             w = int.from_bytes(b[o:o + 4], "little")
+            if w in c2_addr and blob == "text.bin" and owner(APP_XIP + o) and owner(APP_XIP + o + 3):
+                continue                # (V10.9.07) inside a function's instructions: an address the code takes is
+                # in the graph below (objdump names it), so these four bytes are only an instruction that reads as one
             if w in c2_addr:
                 errors.append(f"c2: {c2_addr[w]}'s address is stored in {blob} (a table the app calls through: the "
                               "segment's code is called directly, behind bt_hw_seg())")
@@ -1301,8 +1345,9 @@ def main():
     c2 = (OUT / "c2.bin").read_bytes() if (OUT / "c2.bin").exists() else None
     if BOARD == "fm1":
         pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY), ota, PRODUCT, (OUT / "bt.bin").read_bytes(), c2)
-    else:                           # (SMK-37) no bt.bin; its second code segment inside flash.bin (fm1pkg_make SMK_C2)
-        pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY, c2), ota, PRODUCT)
+    else:                           # (SMK-37) no bt.bin; its second code segment inside flash.bin (fm1pkg_make SMK_C2),
+        # (V10.9.07) its VM part, if any, the entry c3.bin (fm1pkg_make SMK_C3)
+        pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY, c2), ota, PRODUCT, c3=fm1pkg_make.smk_c3(c2))
     (OUT / name).write_bytes(pkg)
     print(f"app      {OUT / 'felucca.bin'}  {len(img)} B")
     print(f"loader   {LDR / 'ota.bin'}  {len(ota)} B")

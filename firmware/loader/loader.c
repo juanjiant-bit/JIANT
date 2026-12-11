@@ -22,9 +22,9 @@
 #include "fm1_time.h"
 #include "fm1_sys.h"
 #if BOARD_SMK37
-/* (SMK-37) the loader may write the app area [0x4000, 0x9D000) and erase update records in the OTA area
- * [0xBB000, 0xC0000) only (hal/fm1_flash_map.h FL_LDR_RANGE_OK); the RAM driver's FL_PROTECTED refuses the head,
- * BTIF / USRTRIM, USR and key_mac on top of it */
+/* (SMK-37) the loader may write the app area [0x4000, 0x9D000), (V10.9.07, the RAM-only build) the second segment's
+ * VM part [0x9D000, 0xAD000), and erase update records in the OTA area [0xBB000, 0xC0000) only (hal/fm1_flash_map.h
+ * FL_LDR_RANGE_OK); the RAM driver's FL_PROTECTED refuses the head, BTIF / USRTRIM, USR and key_mac on top of it */
 #define FL_RANGE_OK(off, n) FL_LDR_RANGE_OK(off, n)
 #else
 /* the loader may write the app area and erase update records; never the head, nor Felucca's store
@@ -38,6 +38,10 @@
 /* (seg2) the second code segment whole, and nothing of the store around it (the user wavetables' 0xD0000 up) */
 _Static_assert(FL_RANGE_OK(FL_SEG2_LO, FL_SEG2_HI - FL_SEG2_LO) && !FL_RANGE_OK(FL_SEG2_HI, 1u) &&
                !FL_RANGE_OK(FL_SEG2_LO - 1u, 1u), "the loader's window: the second code segment, not the store");
+#endif
+#if BOARD_SMK37 && defined FL_SEG3_LO                  /* (V10.9.07) the VM part whole, nothing of the VM past it */
+_Static_assert(FL_RANGE_OK(FL_SEG3_LO, FL_SEG3_HI - FL_SEG3_LO) && !FL_RANGE_OK(FL_SEG3_HI, 1u),
+               "the SMK loader's window: the app area and the VM part, not the store");
 #endif
 #include "../src/libc.c"
 #include "../src/usb.c"

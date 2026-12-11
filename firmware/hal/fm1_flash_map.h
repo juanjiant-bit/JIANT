@@ -16,6 +16,9 @@
  *                    (tools/fm1pkg_make.py SMK_C2) and read, as all the app's code, through the SFC's decryption: the
  *                    plain XIP window starts above it, at the VM (FL_PLAIN_LO 0x9D000, as V10.8.48)
  *   0x9D000-0xBAFFF  VM: JIANT's store A (storage.c; the owner tag at 0xAF000)           FL_DATA
+ *     0x9D000-0xACFFF  (V10.9.07, RAM-only build) the second code segment's VM part (FL_SEG3): the segment goes on
+ *                    past the app area into the VM, plain (the plain window, FL_PLAIN_LO), its own package entry
+ *                    c3.bin written by the update loader; the store is never written by the RAM-only build
  *   0xBB000-0xBFFFF  VM: M-UPGRADE loader staging + the update record at 0xBFF00 (ota.c) FL_OTA
  *   0xC0000-0xC0FFF  BTIF (BT pairing)                              NEVER
  *   0xC1000-0xC1FFF  USRTRIM (the keys' / pads' factory calibration "trimdat")   NEVER
@@ -56,6 +59,20 @@
                                                     * 0x93000, its segment plain: see docs/SMK37.md) */
 #define FL_SEG2_LO      0x00093000u                /* (V10.8.92, BIO's seg2) the second code segment: the app area's */
 #define FL_SEG2_HI      0x0009D000u                /* tail, enciphered, in flash.bin (tools/fm1pkg_make.py SMK_C2) */
+/* (V10.9.07, the generator on the SMK) the RAM-only build's second code segment goes on into the VM, which that build
+ * never stores in: [FL_SEG3_LO, FL_SEG3_HI), plain (above FL_PLAIN_LO, read as the FM-1 reads its plain segments above
+ * its VM start), written only by the update loader from the package's c3.bin (tools/fm1pkg_make.py SMK_C3), all of
+ * its sectors (past the segment's end 0xFF). A FELUCCA_SMK_FLASH=1 build keeps its store A there: no FL_SEG3 */
+#ifndef FELUCCA_SMK_FLASH
+#define FELUCCA_SMK_FLASH 0
+#endif
+#if !FELUCCA_SMK_FLASH
+#define FL_SEG3_LO      0x0009D000u
+#define FL_SEG3_HI      0x000AD000u
+#define FL_C2_END       FL_SEG3_HI                 /* the second segment's end, its VM part with it */
+#else
+#define FL_C2_END       FL_SEG2_HI
+#endif
 #define FL_WT_LO        0x000E2000u                /* (V10.8.92) WAVE's user wavetables: six sectors and the directory's */
 #define FL_WT_HI        0x000EA000u                /* pair (editor_wt.c; store B's spare, below the stock marker) */
 #define FL_DATA_LO      0x0009D000u                /* JIANT's store A */
@@ -93,8 +110,19 @@ _Static_assert(FL_OTA_HI == FL_CAL_LO && FL_DATA_HI == FL_OTA_LO && FL_APP_HI ==
 _Static_assert(FL_SEG2_LO >= FL_APP_LO && FL_SEG2_HI == FL_APP_HI && FL_PLAIN_LO >= FL_SEG2_HI &&
                FL_SEG2_LO % 0x1000u == 0u && FL_WT_LO >= FL_UFL_LO && FL_WT_HI == FL_UFL_HI,
                "SMK: the second code segment in the app area's tail, below the plain window; the user wavetables in store B's spare");
+#ifdef FL_SEG3_LO
+_Static_assert(FL_SEG3_LO == FL_SEG2_HI && FL_SEG3_LO == FL_PLAIN_LO && FL_SEG3_LO == FL_DATA_LO &&
+               FL_SEG3_HI <= FL_DATA_HI && FL_SEG3_HI % 0x1000u == 0u && FL_WIN_SAFE(FL_SEG3_LO, FL_SEG3_HI),
+               "SMK: the second segment's VM part right after the app area, plain, inside the VM's store A, clear of "
+               "every protected range");
+/* the update loader (loader.c): the app area, (RAM-only build) the second segment's VM part, and the update record's
+ * sectors (the OTA area) only */
+#define FL_LDR_RANGE_OK(off, n) (FL_IN(off, n, FL_APP_LO, FL_APP_HI) || FL_IN(off, n, FL_SEG3_LO, FL_SEG3_HI) || \
+                                 FL_IN(off, n, FL_OTA_LO, FL_OTA_HI))
+#else
 /* the update loader (loader.c): the app area, and the update record's sectors (the OTA area) only */
 #define FL_LDR_RANGE_OK(off, n) (FL_IN(off, n, FL_APP_LO, FL_APP_HI) || FL_IN(off, n, FL_OTA_LO, FL_OTA_HI))
+#endif
 /* JIANT's own store: FL_DATA, FL_UFL and FL_GAP (never the marker's sector) */
 #define FL_STORE_OK(off, n) (FL_IN(off, n, FL_DATA_LO, FL_DATA_HI) || FL_IN(off, n, FL_UFL_LO, FL_UFL_HI) || \
                              FL_IN(off, n, FL_GAP_LO, FL_GAP_HI))

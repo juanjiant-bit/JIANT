@@ -155,6 +155,22 @@ def sdk_file(rel):
 # region ends at 0x92FFE; hal/fm1_flash_map.h FL_SEG2_*), enciphered with the chip key at its offset as the rest of the
 # app area and read deciphered through XIP (the plain window from 0x9D000, FL_PLAIN_LO)
 SMK_C2 = (0x93000, 0x9D000)
+# (V10.9.07, SMK-37 RAM-only build: the generator) the segment goes on past the app area into the VM, which that build
+# never stores in: [0x9D000, 0xAD000) (hal/fm1_flash_map.h FL_SEG3_*), plain (the plain XIP window starts there, as
+# the FM-1's plain segments lie above its VM start), its bytes past SMK_C2's an entry of their own, "c3.bin" (type
+# 202), written there by the SMK's update loader (ldr_core.c 3d); a segment that fits SMK_C2 has no c3.bin
+SMK_C3 = (0x9D000, 0xAD000)
+C3_TYPE = 202
+
+
+def smk_c3(c2):
+    """(SMK-37) the second segment's bytes past the app area's tail (the VM part, c3.bin), or None"""
+    n = SMK_C2[1] - SMK_C2[0]
+    if not c2 or len(c2) <= n:
+        return None
+    if len(c2) > SMK_C3[1] - SMK_C2[0]:
+        raise SystemExit(f"c2: {len(c2)} B, past the VM part's end ({SMK_C3[1]:#x})")
+    return bytes(c2[n:])
 
 
 def flash_image(app, key, c2=None):
@@ -210,7 +226,8 @@ def flash_image(app, key, c2=None):
         if 0x4000 + len(region) > lo or hi > FLASH_SIZE:
             raise SystemExit(f"c2: [{lo:#x}, {hi:#x}) is not in flash.bin's tail (the app region ends at "
                              f"{0x4000 + len(region):#x})")
-        bt_check(c2, "c2.bin", lo, hi, C2_MAGIC)
+        bt_check(c2, "c2.bin", lo, SMK_C3[1], C2_MAGIC)   # (whole: its VM part's look-alikes too)
+        c2 = c2[:hi - lo]                               # (V10.9.07: the rest, plain, is c3.bin: smk_c3)
         f[lo:lo + len(c2)] = c2
         # (smkfix) enciphered with the chip key as the app area it lies in (the SFC's cipher is keyed by the offset
         # from the app area's start, 0x4000 = XIP 0x02000000): the CPU reads it deciphered, as it reads app.bin. Left
@@ -257,16 +274,22 @@ def c2_check(c2):
     bt_check(c2, "c2.bin", C2_BASE, C2_END, C2_MAGIC)
 
 
-def ufw(flash, ota, product, bt=None, c2=None):
+def ufw(flash, ota, product, bt=None, c2=None, c3=None):
     files = [(0, "flash.bin", flash), (100, "ota.bin", ota)]
     if c2 and BOARD != "fm1":
         raise SystemExit("ufw: the SMK-37's c2.bin goes inside flash.bin (flash_image), never an entry")
+    if c3 and BOARD == "fm1":
+        raise SystemExit("ufw: c3.bin is the SMK-37's (its second segment's VM part)")
     if bt:
         bt_check(bt)
         files.append((BT_TYPE, "bt.bin", bt))
     if c2:
         c2_check(c2)
         files.append((C2_TYPE, "c2.bin", c2))
+    if c3:                                              # (V10.9.07, SMK-37) the second segment's VM part
+        if len(c3) > SMK_C3[1] - SMK_C3[0]:
+            raise SystemExit(f"c3.bin: {len(c3)} B, more than [{SMK_C3[0]:#x}, {SMK_C3[1]:#x})")
+        files.append((C3_TYPE, "c3.bin", c3))
     off, ents, data = 0x400, [], bytearray()
     for i, (typ, name, d) in enumerate(files):
         off = (off + 0xFF) & ~0xFF
@@ -328,7 +351,7 @@ def main():
         pkg = ufw(flash_image(a.app.read_bytes(), a.key), a.ota.read_bytes(), a.product, a.bt.read_bytes() if a.bt else None,
                   c2)
     else:
-        pkg = ufw(flash_image(a.app.read_bytes(), a.key, c2), a.ota.read_bytes(), a.product)
+        pkg = ufw(flash_image(a.app.read_bytes(), a.key, c2), a.ota.read_bytes(), a.product, c3=smk_c3(c2))
     a.out.write_bytes(pkg)
     print(f"package {a.out}: {len(pkg)} B, identity {a.product}, chip key {a.key:#06x}")
 

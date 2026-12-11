@@ -8,7 +8,9 @@
  *   smk_ldr_test OLD_SMK.fwsc NEW_SMK.fwsc FM1.fwsc
  * Checks: the install writes the app area [0x4000, 0x9D000) only, clears the record in the OTA area, keeps every
  * other byte; the FM-1's package (flash.bin 0x93000) and a package whose region table is not the device's are
- * refused before anything is erased. */
+ * refused before anything is erased. (V10.9.07) A package with c3.bin (the RAM-only build's second segment's VM part)
+ * writes [0x9D000, 0xAD000) too, its bytes then 0xFF, the rest of the VM untouched; a damaged c3.bin is refused
+ * before anything is erased. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -135,6 +137,20 @@ static uint32_t flash_off(const uint8_t *lg)
     }
     return 0;
 }
+static uint32_t entry_of(const uint8_t *lg, uint32_t type, uint32_t *len)   /* (V10.9.07) an entry's offset, 0 none */
+{
+    uint8_t h[0x400];
+    uint32_t i, n;
+    memcpy(h, lg, sizeof h);
+    ota_jl_enc(h, 0x40);
+    n = ota_rd16(h + 8);
+    for (i = 0; i < n; i++) {
+        uint8_t *e = h + 0x40 + i * 0x50u;
+        ota_jl_enc(e, 0x50);
+        if (ota_rd16(e) == type) { *len = ota_rd32(e + 12); return ota_rd32(e + 8); }
+    }
+    return 0;
+}
 static int bad;
 static void check(const char *what, int ok) { printf("smk ldr: %-90s %s\n", what, ok ? "ok" : "FAIL"); bad += !ok; }
 static int same(uint32_t lo, uint32_t hi) { return !memcmp(nor + lo, ref + lo, hi - lo); }
@@ -191,6 +207,18 @@ int main(int argc, char **argv)
     rc = ldr_session();
     check("a region table not the device's refused (-14), nothing erased", rc == -14 && erases == 0);
     nor[FL_RT_OFF + 7] ^= 0x01u;
+    {   /* (V10.9.07) a damaged c3.bin: refused before anything is erased */
+        uint32_t c3n = 0, c3o = entry_of(logical, 202u, &c3n);
+        if (c3o) {
+            logical[c3o + c3n / 2u] ^= 0x10u;
+            erases = 0;
+            rc = ldr_session();
+            check("a damaged c3.bin (the second segment's VM part) refused (-21), nothing erased",
+                  rc == -21 && erases == 0 && same(0, 0x100000u));
+            logical[c3o + c3n / 2u] ^= 0x10u;
+        } else
+            printf("smk ldr: (no c3.bin in this package: the VM part's checks skipped)\n");
+    }
     /* the install */
     erases = refused = record_cleared = 0;
     rc = ldr_session();
@@ -199,7 +227,17 @@ int main(int argc, char **argv)
     check("app area 0x4000-0x9CFFF == the new package's flash.bin", !memcmp(nor + 0x4000, logical + nfo + 0x4000, 0x9D000 - 0x4000));
     check("the head [0, 0x4000) untouched", same(0, 0x4000u));
     check("the update record at 0xBFF00 cleared (RAM and flash)", record_cleared && nor[0xBFF06] == 0xFF);
-    check("store A (0x9D000-0xBAFFF), its record look-alike included, untouched", same(0x9D000u, 0xBB000u));
+    {
+        uint32_t c3n = 0, c3o = entry_of(logical, 202u, &c3n), k, ff = 1;
+        if (c3o) {
+            for (k = 0x9D000u + c3n; k < 0xAD000u; k++)
+                ff &= nor[k] == 0xFFu;
+            check("c3.bin at 0x9D000 (plain), the rest of [0x9D000, 0xAD000) 0xFF (its record look-alike gone with it)",
+                  !memcmp(nor + 0x9D000, logical + c3o, c3n) && ff);
+            check("store A past the VM part (0xAD000-0xBAFFF) untouched", same(0xAD000u, 0xBB000u));
+        } else
+            check("store A (0x9D000-0xBAFFF), its record look-alike included, untouched", same(0x9D000u, 0xBB000u));
+    }
     check("BTIF, USRTRIM (their record look-alikes included), USRFLASH, the marker, store C, USR, key_mac untouched",
           same(0xC0000u, 0x100000u));
     check("the OTA area: only the record's sector erased", same(0xBB000u, 0xBF000u));

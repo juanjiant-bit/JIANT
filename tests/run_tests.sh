@@ -516,7 +516,7 @@ a = open("build/smk37-pro/felucca.bin", "rb").read(); o = open("build/smk37-pro/
 b = open("build/bt.bin", "rb").read(); open(sys.argv[1], "wb").write(m.ufw(m.flash_image(a, m.KEY), o, "SMK-37 Pro_909", b))' \
         "$OUT/smk_bt.fwsc" 2>/dev/null || rm -f "$OUT/smk_bt.fwsc"
     $CC -DBOARD_SMK37=1 -Ifirmware/hal -o "$OUT/smk_ldr_test" tests/smk_ldr_test.c
-    run "SMK-37 update loader: the app area 0x4000-0x9CFFF only, the record at 0xBFF00, FM-1 and Bluetooth packages refused" \
+    run "SMK-37 update loader: the app area 0x4000-0x9CFFF and c3.bin at 0x9D000-0xACFFF only, the record at 0xBFF00, FM-1 and Bluetooth packages and a damaged c3.bin refused" \
         "$OUT/smk_ldr_test" "$OUT/smk_old.fwsc" build/smk37-pro/felucca-smk37-pro.fwsc build/felucca.fwsc \
         $( [ -f "$OUT/smk_bt.fwsc" ] && echo "$OUT/smk_bt.fwsc")
 fi

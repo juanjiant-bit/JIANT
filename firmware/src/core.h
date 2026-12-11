@@ -392,12 +392,17 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
 #define ENGI_WAVE 9u              /* eng_wave.c: the wavetable, JIANT BYTE's (PHYS's number) */
 #ifndef FELUCCA_GEN
 #if defined BOARD_SMK37 && BOARD_SMK37
-#define FELUCCA_GEN 0            /* (SMK-37, V10.8.92) 0: no generator (GEN, RADIO, TRACK GEN, SEQ EDIT's GENERATE; GEN and
-                                  * RADIO need the flash store anyway): its ~23 KB are the room BIO needs on the SMK, whose
-                                  * image has the code the FM-1 keeps in its Bluetooth segment (docs/SMK37.md) */
+/* (SMK-37) V10.8.92: 0, no generator (GEN, RADIO, TRACK GEN, SEQ EDIT's GENERATE): it did not fit BIO's image. V10.9.07:
+ * in the RAM-only build (the default) the generator is in, its code in the second code segment, which goes on into
+ * the VM that build never stores in (hal/fm1_flash_map.h FL_SEG3, tools/build.py SMK_C2_MOVES), GEN's piece made in
+ * RAM (song_main.c GEN_RAM_DRAFT). FELUCCA_SMK_FLASH=1 keeps its store A in the VM: no generator (docs/SMK37.md) */
+#define FELUCCA_GEN (!FELUCCA_SMK_FLASH)
 #else
 #define FELUCCA_GEN 1
 #endif
+#endif
+#if defined BOARD_SMK37 && BOARD_SMK37 && FELUCCA_GEN && FELUCCA_SMK_FLASH
+#error "the SMK-37's generator lives in the VM part of its second code segment (FL_SEG3), where FELUCCA_SMK_FLASH=1 keeps its store"
 #endif
 #define GEN_OFF_MSG "NO GENERATOR ON THE SMK-37"   /* (FELUCCA_GEN 0: gen.c gen_go, gen_track.c, ui_tools.c) */
 #if BOARD_SMK37

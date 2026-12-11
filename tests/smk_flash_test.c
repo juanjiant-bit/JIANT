@@ -163,10 +163,21 @@ int main(void)
     check("the stock marker's sector 0xEA000: its whole-sector erase only (the release), never a store window",
           FL_GUARD(0xEA000u, 0x1000u) && !FL_STORE_OK(0xEA000u, 0x1000u) && !FL_GUARD(0xEA000u, 256u) &&
           !FL_GUARD(0xEAF00u, 256u) && !FL_STORE_OK(0xEAFF8u, 8u) && FL_STOCKTAG_OFF == 0xEAFF8u);
+#if FELUCCA_SMK_FLASH
     check("loader: the app area 0x4000-0x9CFFF and the OTA area 0xBB000-0xBFFFF only",
           FL_LDR_RANGE_OK(0x4000u, 0x1000u) && FL_LDR_RANGE_OK(0x9C000u, 0x1000u) && FL_LDR_RANGE_OK(0xBF000u, 0x1000u) &&
           FL_LDR_RANGE_OK(0xBB000u, 0x1000u) && !FL_LDR_RANGE_OK(0x9D000u, 0x1000u) && !FL_LDR_RANGE_OK(0xBA000u, 0x1000u) &&
           !FL_LDR_RANGE_OK(0xC0000u, 0x1000u) && !FL_LDR_RANGE_OK(0xC2000u, 0x1000u) && !FL_LDR_RANGE_OK(0x3000u, 0x1000u));
+#else
+    check("loader (RAM-only build): the app area 0x4000-0x9CFFF, the second segment's VM part 0x9D000-0xACFFF (V10.9.07) "
+          "and the OTA area 0xBB000-0xBFFFF only",
+          FL_LDR_RANGE_OK(0x4000u, 0x1000u) && FL_LDR_RANGE_OK(0x9C000u, 0x1000u) && FL_LDR_RANGE_OK(0xBF000u, 0x1000u) &&
+          FL_LDR_RANGE_OK(0xBB000u, 0x1000u) && FL_LDR_RANGE_OK(0x9D000u, 0x1000u) && FL_LDR_RANGE_OK(0xAC000u, 0x1000u) &&
+          FL_SEG3_LO == 0x9D000u && FL_SEG3_HI == 0xAD000u && FL_C2_END == FL_SEG3_HI &&
+          !FL_LDR_RANGE_OK(0xAD000u, 0x1000u) && !FL_LDR_RANGE_OK(0xAF000u, 0x1000u) && !FL_LDR_RANGE_OK(0xBA000u, 0x1000u) &&
+          !FL_LDR_RANGE_OK(0xAC000u, 0x2000u) && !FL_LDR_RANGE_OK(0x9C000u, 0x2000u) &&
+          !FL_LDR_RANGE_OK(0xC0000u, 0x1000u) && !FL_LDR_RANGE_OK(0xC2000u, 0x1000u) && !FL_LDR_RANGE_OK(0x3000u, 0x1000u));
+#endif
     check("FL_JEDEC_OK: the SMK's 0xEB6014 only (not the FM-1's 0x856014 / 0xB36014, not 0, not 0xFFFFFF)",
           FL_JEDEC_OK(0xEB6014u) && !FL_JEDEC_OK(0x856014u) && !FL_JEDEC_OK(0xB36014u) && !FL_JEDEC_OK(0u) &&
           !FL_JEDEC_OK(0xFFFFFFu) && !FL_JEDEC_OK(0x1EB6014u));
