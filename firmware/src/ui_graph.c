@@ -2019,56 +2019,62 @@ static __attribute__((noinline)) void dx_wave_draw(uint32_t fm)
             py = y;
         }
 }
-/* (V10.8.95, the owner: "DRONE CLAY debería ser una masa que se mueve con cada modificador, cada golpe la estira para un
- * eje, hacelo lineal") SEQ > CLAY: the clay itself, a mass in three nested lines as the creatures are (no fill). DRONE
- * its size (the low drone the big one), PITCH its lobes, RATE its ripple (and, running, how fast it breathes), SEED the
- * axes' turn; the MOD chosen's EUCLID (its LINE) bumps on its rim, its axis' two poles marked. Each modulator its own
- * axis (45 degrees apart): what it adds now (form_st.mv, its strike decaying as its DECAY), times its AMOUNT, stretches
- * the mass along it, linearly, and squeezes it across (negative: squashed along it); a DEST OFF one none. Off: dim and
- * still; stopped: still (draw_graph's hash: the clock only while it runs) */
+/* (V10.9.14, the owner: "en reposo es una esfera y se estira muchísimo con cada golpe de cada modificador, cada
+ * modificador mueve un eje virtual"; was V10.8.95's mass, one stretch for all) SEQ > CLAY: the clay a being, as the
+ * creatures are (two lines, a face). At rest a sphere: DRONE its size (the low drone the big one), PITCH its lobes,
+ * RATE its ripple (and, running, how fast it breathes), SEED the axes' turn. Each modulator its own axis (45 degrees
+ * apart): what it adds now (form_st.mv, its AMOUNT in it already) pulls the clay out along it, both ways, up to three
+ * times its size (negative: pushed in a little); every MOD's axis its two poles, out with its pull, hot as it strikes, the one
+ * chosen bigger. Struck it shuts its eyes, pulled it opens its mouth. Off: dim and still; stopped: still */
 static C2_FN void clay_mass(uint32_t tr, uint32_t run)   /* (in the second segment: the slot's room) */
 {
     const clay_t *c = clay[tr];
-    uint32_t sel = (uint32_t)clay_km[tr] & 3u, m, i, k, e = (uint32_t)clamp(c[CL_MF(sel, 2u)], 0, CLAY_NEU - 1), n = 16, hits = 0;
+    uint32_t sel = (uint32_t)clay_km[tr] & 3u, m, i, k, lit = form_lit[tr], on = c[CL_ON] != 0;
     uint32_t sd = (uint32_t)clamp(c[CL_SEED], 0, 127) * 516u, rate = (uint32_t)clamp(c[CL_RATE], 0, CLAY_NRES);
     uint32_t ph = (run ? anim_fr * (180u + 40u * rate) : 0u) + sd * 2u, lob = 2u + (uint32_t)(clamp(c[CL_PIT], -24, 36) + 24) / 15u;
-    int32_t gh = (int32_t)graph_h(), cy = gh * 8 + 64, R = (38 - 4 * clamp(c[CL_OCT], 0, 3)) * gh * 16 / 140, M[4] = {256, 0, 0, 256}, tot = 0, a = 0, b = 0, sl = 0;
-    memcpy(&hits, c + CL_LN + 4u * sel, 4u);
-    if (!hits && e > 1u)                                 /* (no LINE: its EUCLID; clay_form.c form_hit's, not called: the
-                                                         * sound's own stays inlined) */
-        for (n = CLAY_EUK[e][1], i = 0; i < n; i++) hits |= (uint32_t)(i * CLAY_EUK[e][0] % n < CLAY_EUK[e][0]) << i;
-    for (m = 0; m < 4u; m++) {                           /* each MOD a linear stretch along its axis, a squeeze across */
-        int32_t x = og_cos(m * 8192u + sd) >> 7, y = og_sin(m * 8192u + sd) >> 7, v;
-        v = c[CL_ON] && c[CL_MF(m, 0u)] ? clamp(form_st[tr].mv[m], -128, 127) * clamp(c[CL_MF(m, 3u)], 0, 127) / 127 : 0;
-        M[0] += (5 * v * (x * x >> 8) >> 9) - v / 2;
-        M[1] += 5 * v * (x * y >> 8) >> 9;
-        M[3] += (5 * v * (y * y >> 8) >> 9) - v / 2;
-        tot += v < 0 ? -v : v;
-        if (m == sel) { a = x; b = y; sl = c[CL_MF(m, 0u)] ? v : -999; }
+    int32_t gh = (int32_t)graph_h(), cy = gh * 8 + 64, R = (30 - 4 * clamp(c[CL_OCT], 0, 3)) * gh * 16 / 120, v[4], tot = 0, x, y, q;
+    for (m = 0; m < 4u; m++) {
+        v[m] = on && c[CL_MF(m, 0u)] ? clamp(form_st[tr].mv[m], -24, 128) : 0;
+        tot += v[m] < 0 ? -v[m] : v[m];
     }
-    for (k = 0; k < 3u; k++) {                           /* three nested lines, the inner hotter */
-        int32_t r = R * (256 - 70 * (int32_t)k) >> 8, px = 0, py = 0;
-        uint16_t col = vx_col(c[CL_ON] ? 80 + 50 * (int32_t)k + (tot >> 1) : 26 + 8 * (int32_t)k);
-        for (i = 0; i <= 36u; i++) {
-            uint32_t th = (i % 36u) * 1820u, j = (th * n + 32768u) >> 16;
-            int32_t rr = r + ((r * (6 + (int32_t)rate)) / 160 * og_sin(lob * th + ph + k * 7000u) >> 15), x, y;
-            if (hits >> (j % n) & 1u)                     /* (a hit of the MOD chosen: a bump at its step) */
-                rr += (r / 9) * (og_cos((th * n - (j << 16)) & 0xFFFFu) + 32768) >> 16;
-            x = rr * og_cos(th) >> 15;
-            y = rr * og_sin(th) >> 15;
-            rr = 120 * 16 + ((M[0] * x + M[1] * y) >> 8);   /* (M symmetric) */
-            y = cy + ((M[1] * x + M[3] * y) >> 8);
-            x = rr;
+    for (k = 0; k < 2u; k++) {                           /* the body: two lines, the inner hotter */
+        int32_t r = R * (256 - 80 * (int32_t)k) >> 8, px = 0, py = 0;
+        uint16_t col = vx_col(on ? 110 + 70 * (int32_t)k + (tot >> 2) : 26 + 8 * (int32_t)k);
+        for (i = 0; i <= 48u; i++) {
+            uint32_t th = (i % 48u) * 1366u;
+            int32_t rr = r + ((r * (4 + (int32_t)rate)) / 160 * og_sin(lob * th + ph + k * 9000u) >> 15);
+            for (m = 0; m < 4u; m++) {                   /* each MOD's pull: a lobe along its axis (cos^8), both ways */
+                q = og_cos(th - m * 8192u - sd);
+                q = q * q >> 15;
+                q = q * q >> 15;
+                q = q * q >> 15;
+                rr += (r * v[m] >> 6) * q >> 15;
+            }
+            if (rr < r / 3) rr = r / 3;
+            x = 120 * 16 + (rr * og_cos(th) >> 15);
+            y = clamp(cy + (rr * og_sin(th) >> 15), 24, gh * 16 - 8);
             if (i) og_line_a(px, py, x, y, col, 256);
             px = x;
             py = y;
         }
     }
-    if (sl > -999)                                       /* the MOD chosen's axis: its two poles, hot when it strikes */
-        for (k = 0; k < 2u; k++) {
-            int32_t q = (k ? -1 : 1) * (R + R / 3 + (R * (sl < 0 ? 0 : sl) >> 7));
-            og_node(120 * 16 + (a * q >> 8), cy + (b * q >> 8), 2, vx_col(c[CL_ON] ? (form_lit[tr] >> sel & 1u ? 240 : 120) : 30));
-        }
+    for (m = 0; m < 4u; m++)                             /* every MOD's axis: its poles (a DEST OFF one none) */
+        if (v[m] || (on && c[CL_MF(m, 0u)]))
+            for (k = 0; k < 2u; k++) {
+                q = (k ? -1 : 1) * (R + R / 2 + (R * (v[m] > 0 ? v[m] : 0) >> 6));
+                og_node(120 * 16 + (og_cos(m * 8192u + sd) * q >> 15), clamp(cy + (og_sin(m * 8192u + sd) * q >> 15), 24, gh * 16 - 8),
+                        m == sel ? 2 : 1, vx_col(lit >> m & 1u ? 250 : m == sel ? 160 : 80));
+            }
+    x = R * 9 / 25;                                      /* the face: the eyes (shut, struck), the mouth (open, pulled) */
+    y = cy - R / 5;
+    for (k = 0; k < 2u; k++) {
+        q = 120 * 16 + (k ? x : -x);
+        if (lit) og_line_a(q - 40, y, q + 40, y, vx_col(on ? 240 : 40), 256);
+        else og_node(q, y, 2, vx_col(on ? 240 : 40));
+    }
+    q = tot * R >> 14;
+    if (q > 1) og_node(120 * 16, y + R / 2, q > 4 ? 4 : q, vx_col(on ? 210 : 40));
+    else og_line_a(120 * 16 - R / 7, y + R / 2, 120 * 16 + R / 7, y + R / 2, vx_col(on ? 160 : 40), 256);
 }
 static void draw_vis_over(void);
 static uint32_t vis_sig(void);
