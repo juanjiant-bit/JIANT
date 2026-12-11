@@ -1362,7 +1362,7 @@ $("ebeditor").onclick = () => { go("ed"); const ed = edMake(); if (!ed.tracks.le
  * same origin: shown here in a frame), the download (the releases), its manual. The words are TEXT's (p<Name>...) */
 const GH = "https://github.com/juanjiant-bit/JIANT/blob/main/", RELEASES = "https://github.com/juanjiant-bit/JIANT/releases";
 const MAN = "../docs/guide/";
-const LIVE_RELEASE = RELEASES + "/tag/ports-live-V10.8.92-live1";   // the MPC Live app's release            // the manuals in HTML (tools/gen_manual_html.py), this site's
+const LIVE_RELEASE = RELEASES + "/tag/ports-live-V10.9.07-live1";   // the MPC Live app's release            // the manuals in HTML (tools/gen_manual_html.py), this site's
 const OUTLINE = {   // a device's outline where there is no picture (the pads, the keys)
   smk: '<svg viewBox="0 0 320 120" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="312" height="112" rx="10"/><rect x="16" y="14" width="44" height="34" rx="3"/>' +
        Array.from({ length: 8 }, (_, i) => `<rect x="${72 + i * 26}" y="16" width="20" height="13" rx="2"/><rect x="${72 + i * 26}" y="34" width="20" height="13" rx="2"/>`).join("") +

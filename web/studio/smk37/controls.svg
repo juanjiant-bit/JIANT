@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1012" width="1200" height="1012" role="img" aria-labelledby="t d">
-<title id="t">M-VAVE SMK-37: JIANT FM V10.8.92 control layout</title>
-<desc id="d">A top view of the SMK-37 Pro / Elite: each control with its printed name and, in orange, what it does in JIANT FM V10.8.92 (Rhythmer's layout), with legends for KNOB BANK, FADER BANK and the combos. No generator on the SMK-37 (GEN, RADIO, TRACK GEN).</desc>
+<title id="t">M-VAVE SMK-37: JIANT FM V10.9.07 control layout</title>
+<desc id="d">A top view of the SMK-37 Pro / Elite: each control with its printed name and, in orange, what it does in JIANT FM V10.9.07 (Rhythmer's layout), with legends for KNOB BANK, FADER BANK and the combos. No generator on the SMK-37 (GEN, RADIO, TRACK GEN).</desc>
 <style>text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace}.s{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}.b{font-weight:700}</style>
 <rect width="1200" height="1012" rx="18" fill="#050409"/>
-<text x="28" y="40" font-size="24" fill="#efe6c8" text-anchor="start" class="s b">M-VAVE SMK-37 Pro / Elite · JIANT FM V10.8.92</text>
+<text x="28" y="40" font-size="24" fill="#efe6c8" text-anchor="start" class="s b">M-VAVE SMK-37 Pro / Elite · JIANT FM V10.9.07</text>
 <text x="28" y="64" font-size="15" fill="#efe6c8" text-anchor="start" class="b">PRINTED NAME</text>
 <text x="152" y="64" font-size="15" fill="#ff7a1a" text-anchor="start" class="b">JIANT FUNCTION</text>
 <text x="1172" y="64" font-size="15" fill="#a39cba" text-anchor="end">Rhythmer's layout · docs/SMK37.md</text>
@@ -346,6 +346,6 @@
 <text x="821.333" y="880.04" font-size="15" fill="#efe6c8" text-anchor="start">wheels: the selected track</text>
 <text x="821.333" y="901.34" font-size="15" fill="#efe6c8" text-anchor="start">TRS MIDI OUT: as MENU › CONTROL</text>
 <text x="821.333" y="922.64" font-size="15" fill="#efe6c8" text-anchor="start">  › MIDI OUT, track n = channel n</text>
-<text x="600" y="968" font-size="15" fill="#b870ff" text-anchor="middle" class="b">NO GENERATOR ON THE SMK-37 (GEN, RADIO, TRACK GEN, SEQ EDIT's GENERATE): the room BIO needs there</text>
+<text x="600" y="968" font-size="15" fill="#b870ff" text-anchor="middle" class="b">GEN, RADIO, TRACK GEN: generated in RAM (they play, not kept at power-off: RAM ONLY: NOT SAVED)</text>
 <text x="600" y="998" font-size="13.5" fill="#a39cba" text-anchor="middle">A drawing of where the controls are, not the product's look. M-VAVE and SMK-37 are trademarks of their owners.</text>
 </svg>

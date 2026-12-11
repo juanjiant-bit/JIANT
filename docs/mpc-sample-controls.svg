@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1456" width="1000" height="1456" role="img" aria-labelledby="t d">
-<title id="t">Akai MPC Sample: JIANT FM V10.8.92 control layout</title>
-<desc id="d">A top view of the MPC Sample: each control with its printed name and, in orange, what it does in JIANT FM V10.8.92 (release ports-V10.8.92-mpc1), with legends for PAD BANK, SHIFT and the SAMPLE browser.</desc>
+<title id="t">Akai MPC Sample: JIANT FM V10.9.07 control layout</title>
+<desc id="d">A top view of the MPC Sample: each control with its printed name and, in orange, what it does in JIANT FM V10.9.07 (release ports-V10.9.07-mpc1), with legends for PAD BANK, SHIFT and the SAMPLE browser.</desc>
 <style>text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace}.s{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}.b{font-weight:700}</style>
 <rect width="1000" height="1456" rx="18" fill="#050409"/>
-<text x="28" y="38" font-size="24" fill="#efe6c8" text-anchor="start" class="s b">Akai MPC Sample · JIANT FM V10.8.92</text>
+<text x="28" y="38" font-size="24" fill="#efe6c8" text-anchor="start" class="s b">Akai MPC Sample · JIANT FM V10.9.07</text>
 <text x="28" y="64" font-size="14" fill="#efe6c8" text-anchor="start" class="b">PRINTED NAME</text>
 <text x="146" y="64" font-size="14" fill="#ff7a1a" text-anchor="start" class="b">JIANT FUNCTION</text>
 <text x="282" y="64" font-size="14" fill="#3fe0e6" text-anchor="start">● also in the SAMPLE browser</text>
-<text x="972" y="64" font-size="14" fill="#a39cba" text-anchor="end">ports-V10.8.92-mpc1</text>
+<text x="972" y="64" font-size="14" fill="#a39cba" text-anchor="end">ports-V10.9.07-mpc1</text>
 <rect x="55" y="92" width="891" height="1074.6" rx="16" fill="#0d0b14" stroke="rgba(239,230,200,.18)" stroke-width="1.5"/>
 <rect x="68.5" y="116.3" width="864" height="275.4" rx="8" fill="#040307" stroke="rgba(184,112,255,.3)" stroke-width="1.4"/>
 <circle cx="168.4" cy="254" r="36" fill="#100f17" stroke="rgba(239,230,200,.5)" stroke-width="1.6"/>

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-"""The control layouts of the ports (JIANT FM V10.8.92 line: the SMK-37 installer's build, release
-ports-V10.8.92-mpc1): a schematic top view of each device, every control with
+"""The control layouts of the ports (JIANT FM V10.9.07 line: the SMK-37 installer's build, release
+ports-V10.9.07-mpc1): a schematic top view of each device, every control with
 the name printed on it (cream) and what it is in JIANT (orange), and the modes' legends.
 
   docs/smk37-controls.svg        the M-VAVE SMK-37 Pro / Elite (docs/SMK37.md: Rhythmer's layout)
@@ -87,11 +87,11 @@ def key_names(lo_midi, n):
 def smk():
     W, H = 1200, 1012
     F, FT = 15, 14.7             # text sizes: 15 (11.25 px at 900 px wide), 14.7 for the tightest (11 px)
-    s = Svg(W, H, "M-VAVE SMK-37: JIANT FM V10.8.92 control layout",
+    s = Svg(W, H, "M-VAVE SMK-37: JIANT FM V10.9.07 control layout",
             "A top view of the SMK-37 Pro / Elite: each control with its printed name and, in orange, what it does "
-            "in JIANT FM V10.8.92 (Rhythmer's layout), with legends for KNOB BANK, FADER BANK and the combos. "
+            "in JIANT FM V10.9.07 (Rhythmer's layout), with legends for KNOB BANK, FADER BANK and the combos. "
             "No generator on the SMK-37 (GEN, RADIO, TRACK GEN).")
-    s.text(28, 40, "M-VAVE SMK-37 Pro / Elite · JIANT FM V10.8.92", 24, CREAM, "start", "s b")
+    s.text(28, 40, "M-VAVE SMK-37 Pro / Elite · JIANT FM V10.9.07", 24, CREAM, "start", "s b")
     s.text(28, 64, "PRINTED NAME", F, CREAM, "start", "b")
     s.text(152, 64, "JIANT FUNCTION", F, ORG, "start", "b")
     s.text(W - 28, 64, "Rhythmer's layout · docs/SMK37.md", F, DIM, "end")
@@ -230,8 +230,8 @@ def smk():
         "TRS MIDI OUT: as MENU › CONTROL",
         "\u00a0\u00a0› MIDI OUT, track n = channel n",
     ], F)
-    s.text(W / 2, H - 44, "NO GENERATOR ON THE SMK-37 (GEN, RADIO, TRACK GEN, SEQ EDIT's GENERATE): "
-           "the room BIO needs there", F, VIO, cls="b")
+    s.text(W / 2, H - 44, "GEN, RADIO, TRACK GEN: generated in RAM (they play, not kept at power-off: "
+           "RAM ONLY: NOT SAVED)", F, VIO, cls="b")
     s.text(W / 2, H - 14, "A drawing of where the controls are, not the product's look. M-VAVE and SMK-37 are "
            "trademarks of their owners.", 13.5, DIM)
     return s.done()
@@ -245,14 +245,14 @@ def mpc():
     X = lambda v: OX + SC * v    # noqa: E731
     Y = lambda v: OY + SC * v    # noqa: E731
     D = lambda v: SC * v         # noqa: E731
-    s = Svg(W, H, "Akai MPC Sample: JIANT FM V10.8.92 control layout",
+    s = Svg(W, H, "Akai MPC Sample: JIANT FM V10.9.07 control layout",
             "A top view of the MPC Sample: each control with its printed name and, in orange, what it does in "
-            "JIANT FM V10.8.92 (release ports-V10.8.92-mpc1), with legends for PAD BANK, SHIFT and the SAMPLE browser.")
-    s.text(28, 38, "Akai MPC Sample · JIANT FM V10.8.92", 24, CREAM, "start", "s b")
+            "JIANT FM V10.9.07 (release ports-V10.9.07-mpc1), with legends for PAD BANK, SHIFT and the SAMPLE browser.")
+    s.text(28, 38, "Akai MPC Sample · JIANT FM V10.9.07", 24, CREAM, "start", "s b")
     s.text(28, 64, "PRINTED NAME", F, CREAM, "start", "b")
     s.text(146, 64, "JIANT FUNCTION", F, ORG, "start", "b")
     s.text(282, 64, "● also in the SAMPLE browser", F, CYAN, "start")
-    s.text(W - 28, 64, "ports-V10.8.92-mpc1", F, DIM, "end")
+    s.text(W - 28, 64, "ports-V10.9.07-mpc1", F, DIM, "end")
     s.rect(X(0), Y(0), D(990), D(1194), rx=16, fill=BODY, stroke="rgba(239,230,200,.18)", sw=1.5)
     s.rect(X(15), Y(27), D(960), D(306), rx=8, fill="#040307", stroke="rgba(184,112,255,.3)", sw=1.4)
 

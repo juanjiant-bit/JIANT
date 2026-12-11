@@ -1,13 +1,13 @@
 # JIANT FM on the Akai MPC Sample
 
-> **This page describes the release [`ports-V10.8.92-mpc1`](https://github.com/juanjiant-bit/JIANT/releases/tag/ports-V10.8.92-mpc1)**
-> (JIANT FM V10.8.92 as the MPC Sample app, built from branch `ccr-5aea3961-u3bo7p-smk37` at commit
+> **This page describes the release [`ports-V10.9.07-mpc1`](https://github.com/juanjiant-bit/JIANT/releases/tag/ports-V10.9.07-mpc1)**
+> (JIANT FM V10.9.07 as the MPC Sample app, built from branch `ccr-5aea3961-u3bo7p-smk37` at commit
 > `6a61bb5e`): SAMPLE is engine 4, GRAIN engine 6, and the WAVE engine (new since V10.8.48-mpc1) is here too. Jump to
 > [the controls](#the-controls-on-v10892); try it in
 > [the browser emulator](https://juanjiant-bit.github.io/JIANT/emu/devices.html#mpc); more in
 > [JIANT Studio](https://juanjiant-bit.github.io/JIANT/studio/#ports).
 
-JIANT FM **V10.8.92** (the FM-1's public firmware of that number: its engines, pages
+JIANT FM **V10.9.07** (the FM-1's public firmware of that number: its engines, pages
 and songs) as the MPC Sample's
 whole instrument, independent of any other app: the firmware's core
 ([`ports/core`](../core)) at the MPC's 44.1 kHz in 128-frame blocks (the FM-1's own block), JIANT's 240 x 240 screen in
@@ -25,11 +25,11 @@ threads, the SD boot and the way back to the stock app).
 | [`src/main.cpp`](src/main.cpp) | the runtime, and the tools: `--self-test`, `--preview`, `--persist-write` / `--persist-read`, `--samples-write` / `--samples-read` |
 | [`release/README.txt`](release/README.txt) | what the user reads: install, the controls, where the music is kept |
 
-## The controls on V10.8.92
+## The controls on V10.9.07
 
-![The MPC Sample's controls in JIANT FM V10.8.92: each control's printed name and, in orange, what it does](../../docs/mpc-sample-controls.svg)
+![The MPC Sample's controls in JIANT FM V10.9.07: each control's printed name and, in orange, what it does](../../docs/mpc-sample-controls.svg)
 
-| MPC Sample (printed) | JIANT V10.8.92 |
+| MPC Sample (printed) | JIANT V10.9.07 |
 | --- | --- |
 | pads 1..16 (1 bottom left) | 16 of the FM-1's 27 keys (F3..G5), with velocity |
 | PAD BANK | the pads' window: A F3..G#4, B A3..C5, C C#4..E5, D E4..G5 (SHIFT + PAD BANK: back); the letter at the screen's left |
@@ -49,7 +49,7 @@ threads, the SD boot and the way back to the stock app).
 | ERASE, MUTE, NOTE REPEAT, TAP TEMPO | nothing (ERASE clears a slot in the browser) |
 | MIDI in, DIN and USB | channels 1..6 play tracks 1..6; MIDI clock follows GLO > CLOCK |
 
-The FM-1's panel has the same 14 buttons and 7 encoders on V10.8.92 as before, so the map is the same (the table at the
+The FM-1's panel has the same 14 buttons and 7 encoders on V10.9.07 as before, so the map is the same (the table at the
 top of `panel_map.h`): the pages new since V10.8.48 (WAVE's, MATH's MORE with TIME, ALGO B and MORPH, FX > OTT and
 GATE, GLO > PADS and GLOBAL ENVELOPE, HOME's LIFE, SEQ EDIT ...) are reached as on the FM-1, with SELECT (the wheel)
 and the section buttons. The [manual](../../docs/MANUAL.md) is the FM-1's.
@@ -79,7 +79,7 @@ no voices shared out, GEN's songs not made lighter), the load measured on the MP
 guard gives way only if that CPU runs short; CPU on the screen), and 16 sample slots of up to 60 s each (mono or stereo, 44.1 kHz) and plays them three ways: the **SAMPLE** engine (one shot,
 experimental), the **GRAIN** engine (granular) and a sample layer on every sound of **DRUM-X**. On the FM-1 none of this
 exists: a project made here opens there with SAMPLE and GRAIN tracks as ANALOG (SAMPLE is engine 4, GRAIN engine 6,
-both numbers retired on the FM-1; since V10.8.92 they are stored as ANALOG tracks, which the FM-1 loads, their own
+both numbers retired on the FM-1; since V10.9.07 they are stored as ANALOG tracks, which the FM-1 loads, their own
 engine in a last block it never reads; GRAIN was engine 9 in V10.8.48-mpc1, WAVE's now: such a project still loads
 its GRAIN here) and DRUM-X as its synthesized kit (the layer's values sit in slots a DRUM track never reads there). The extra values of SAMPLE and GRAIN sit in the slots SWARM keeps its own in.
 
@@ -212,7 +212,7 @@ packets, which needs checking that its output queue keeps a SysEx split that way
 ## Release
 
 ```sh
-python3 ports/mpc-sample/tools/make_release.py V10.8.92-mpc1 --binary <the ARM64 build>
+python3 ports/mpc-sample/tools/make_release.py V10.9.07-mpc1 --binary <the ARM64 build>
 ```
 
 writes `ports/mpc-sample/dist/JIANT-FM-MPC-Sample-<version>.zip`: an `autorun` folder for the top of the card (signed as
