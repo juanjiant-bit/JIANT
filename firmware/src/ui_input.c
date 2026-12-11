@@ -2869,8 +2869,10 @@ static void ui_input_frame(void)
                 vis_new(1);
                 break;
             }
-            if (ui.home && !fm1_in.notes && !ui.menu && !ui.confirm && !home_vis()) {   /* (0.31) HOME: OCT+ every track
-                                                         * a EUCLID idea (ui_euclid.c eu_dice), OCT- back */
+            if (ui.home && !fm1_in.notes && !ui.menu && !ui.confirm && !home_vis() && !drum_track(TSEL)) {   /* (0.31) HOME:
+                                                         * OCT+ every track a EUCLID idea (ui_euclid.c eu_dice), OCT- back;
+                                                         * (beta94, the owner: "the kit's rolls and fills are gone") a kit
+                                                         * track keeps its octaves: FLAM / KICK / FILLS / RATCH SETS */
                 if (b == B_OCTUP) eu_dice(); else undo_ui();
                 break;
             }
