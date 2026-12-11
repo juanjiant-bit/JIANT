@@ -2301,8 +2301,32 @@ static void vis_zt(int32_t x, int32_t y, uint32_t z, const char *s, uint16_t fg,
         cv_text_on(x, y, &AF_M, s, fg, bg);
     cv_zm = 0;
 }
+static void vis_name(int32_t x, int32_t y, const char *s, uint16_t fg)
+{                                                       /* (the owner: "las palabras chiquitas ... mas bulky y separadas
+                                                         * asi se leen desde mas lejos") a knob's name at the foot: M
+                                                         * spaced 2 where it fits its column, else S spaced, else S cut */
+    const aafont_t *f = &AF_M;
+    char ch[2] = {0, 0}, t[16];
+    int32_t sp = 2, n = 0, foot = y;
+    while (s[n])
+        n++;
+    if (text_w(f, s) + sp * (n - 1) > 52)
+        f = &AF_S;
+    if (text_w(f, s) + sp * (n - 1) > 52)
+        sp = 1;
+    if (text_w(f, s) + sp * (n - 1) > 52) {
+        text_fit(t, sizeof t, s, &AF_S, 52);
+        cv_text(x, foot - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, t, fg);
+        return;
+    }
+    y = foot - (f == &AF_M ? AF_M_CAP_H + AF_M_CAP_Y : AF_S_CAP_H + AF_S_CAP_Y);
+    for (; *s; s++) {
+        ch[0] = *s;
+        x = cv_text(x, y, f, ch, fg) + sp;
+    }
+}
 static void draw_vis(void)
-{                                                       /* (PRUEBA8, the owner's reference: the engine's name and the
+{                                                      /* (PRUEBA8, the owner's reference: the engine's name and the
                                                          * group's on top, the panel, "12 CT DETUNE" large under it; "que
                                                          * los parametros y sus numeros esten chiquitos abajo y se
                                                          * agranden cuando los moves") */
@@ -2349,8 +2373,7 @@ static void draw_vis(void)
         x = (int32_t)c * 60 + 6;
         if (!vz_l(c)[0])
             continue;
-        text_fit(t, sizeof t, vz_l(c), &AF_S, 52);
-        cv_text(x, 62 - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, t, c == h ? T_THEME : T_MID);
+        vis_name(x, 64, vz_l(c), c == h ? T_THEME : T_MID);
         if (ui.vis == 1u) {                             /* at rest: the values over them, small */
             text_fit(t, sizeof t, vz_v(c), &AF_M, 52);  /* (a long name, cut short in its column) */
             w = cv_text(x, 46 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, t, T_TEXT);
