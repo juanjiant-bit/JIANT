@@ -1096,6 +1096,53 @@ static int32_t led_text(int32_t x, int32_t y, const char *s, uint16_t fg, uint16
     return gx + n * 18 * sc - 3 * sc;
 }
 static int32_t led_w(const char *s, int32_t sc) { int32_t n = (int32_t)str_len(s); return n ? (n * 18 - 3) * sc : 0; }
+static const uint16_t LED_S[64] = {   /* (beta104) a 3x5 face for the knob columns: bit col*5+row */
+    0x0000, 0x02E0, 0x0C03, 0x7D5F, 0x27F2, 0x4C99, 0x6AAA, 0x0060,
+    0x45C0, 0x01D1, 0x288A, 0x11C4, 0x0110, 0x1084, 0x0200, 0x0C98,
+    0x7E3F, 0x43F2, 0x4AB9, 0x2AB1, 0x7C87, 0x26B7, 0x76BE, 0x0FA1,
+    0x7EBF, 0x3EB7, 0x0140, 0x0150, 0x4544, 0x294A, 0x1151, 0x0AA1,
+    0x5AAE, 0x78BE, 0x2ABF, 0x462E, 0x3A3F, 0x46BF, 0x04BF, 0x762E,
+    0x7C9F, 0x47F1, 0x3E08, 0x6C9F, 0x421F, 0x7CDF, 0x783F, 0x3A2E,
+    0x08BF, 0x5B2E, 0x68BF, 0x26B2, 0x07E1, 0x7E1F, 0x3E0F, 0x7D9F,
+    0x6C9B, 0x0F83, 0x4EB9, 0x023F, 0x6083, 0x7E20, 0x0822, 0x4210,
+};
+static uint32_t led_span(uint32_t c, uint32_t *f0)    /* (beta104) a 5x7 letter's lit columns: its first, how many */
+{
+    const uint8_t *g = LED_F[c >= 'a' && c <= 'z' ? c - 64u : c >= 32u && c < 96u ? c - 32u : 0u];
+    uint32_t a = 5u, b = 0u, k;
+    for (k = 0; k < 5u; k++) if (g[k]) { if (a > k) a = k; b = k + 1u; }
+    *f0 = a < 5u ? a : 0u;
+    return a < 5u ? b - a : 2u;
+}
+static int32_t led_pw(const char *s)                    /* the dots s takes, letters packed one dot apart */
+{
+    int32_t w = 0; uint32_t f;
+    for (; *s; s++) w += (int32_t)led_span((uint8_t)*s, &f) + (s[1] ? 1 : 0);
+    return w;
+}
+static void led_ptext(int32_t x, int32_t y, const char *s, uint16_t fg)   /* s packed, top left at canvas x, y */
+{
+    char one[2] = {0, 0};
+    uint32_t f, w;
+    for (; *s; s++) {
+        w = led_span((uint8_t)*s, &f);
+        one[0] = *s;
+        led_text(x - (int32_t)f * 3, y, one, fg, fg, 1);
+        x += ((int32_t)w + 1) * 3;
+    }
+}
+static void led_stext(int32_t x, int32_t y, const char *s, uint16_t fg)   /* s in the 3x5 face, top left at canvas x, y */
+{
+    int32_t gx = x - ((x % 3) + 3) % 3, gy = y + cv_oy, k;
+    uint16_t v = swap16(fg);
+    gy -= ((gy % 3) + 3) % 3;
+    for (; *s; s++, gx += 12) {
+        uint32_t c = (uint8_t)*s, g;
+        if (c >= 'a' && c <= 'z') c -= 32u;
+        g = LED_S[c >= 32u && c < 96u ? c - 32u : 0u];
+        for (k = 0; k < 15; k++) if (g >> k & 1u) led_blk(gx + k / 5 * 3, gy + k % 5 * 3, 3, v);
+    }
+}
 static int32_t text_run(int32_t x, int32_t y, const aafont_t *f, const char *s, const uint16_t *rv, int32_t *bb)
 {
     int32_t S = 3 * led_scale, cy = y - f->rise + (f == &AF_L ? AF_L_CAP_Y + AF_L_CAP_H / 2 : f == &AF_V ? AF_V_CAP_Y + AF_V_CAP_H / 2 :
