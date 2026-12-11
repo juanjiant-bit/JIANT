@@ -409,6 +409,10 @@ static void draw_frame(void)
 {
     uint32_t i, ch = card_h(), gy = graph_y(), gh = graph_h(), cy = card_y(), fy = foot_y();   /* (MENU > LARGE: tall
                                                          * cards, a strip; 0.8.5 a lens page: the mock-up's) */
+    if (ui.vis) {                                       /* (V10.9.08) the panel on top: under it, the bar or nothing */
+        lcd_fill(0, VF_GY + VF_GH, 240, 240u - VF_GY - VF_GH, T_BG);
+        return;
+    }
     lcd_fill(0, H_HEAD, 240, cy - H_HEAD, T_BG);
     lcd_fill(0, cy + ch, 240, gy - cy - ch, T_BG);
     lcd_fill(0, gy + gh, 240, fy - gy - gh, T_BG);
@@ -752,7 +756,8 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
             return;
         }
         cv_begin(COL_W, (uint32_t)ch, T_BG);
-        card_line(0, 0, COL_W, ch, lz_on() ? 5 : 0, oc, lw);   /* (the lens's rounded, the others' square) */
+        if (!ui.vis)                                    /* (V10.9.08: the bar's columns, no box) */
+            card_line(0, 0, COL_W, ch, lz_on() ? 5 : 0, oc, lw);   /* (the lens's rounded, the others' square) */
     }
     if (label[0] || val[0]) {
         cv_scroll = (uint8_t)strip;                     /* (0.9.0) rolling: the label again where it reaches into the value's
@@ -2396,6 +2401,9 @@ static __attribute__((noinline)) void ui_timers(void)   /* (V10.8.71, flash: one
 }
 static void ui_draw_page(uint32_t counting)
 {
+    uint8_t v = (uint8_t)(vis_on() ? 1 + !!ui.hot_t : 0);   /* (V10.9.08) the visual page's bar shown or gone: all again */
+    if (v != ui.vis)
+        ui.vis = v, ui.force = 1;
     chord_say();                                        /* (V10.9.04) the keys' chord named */
     if (dlg_notice()) {
         const int16_t R[3][4] = {{0, LT_Y, 240, (int16_t)DLG_TAB_H}, {14, 66, 212, 140}, {0, LZ_FOOT_Y, 240, LZ_FOOT_H}};
@@ -2495,7 +2503,8 @@ static void ui_draw_body(uint32_t counting)
     felucca_dbg.stage = 3;
     draw_head();
     felucca_dbg.stage = 4;
-    draw_columns();
+    if (ui.vis != 1u)
+        draw_columns();
     felucca_dbg.stage = 5;
     draw_graph();
     ui_timers();
@@ -2504,7 +2513,7 @@ static void ui_draw_body(uint32_t counting)
                                                          * footer, which says the same: the header, the cards and
                                                          * the graph stay in sight */
         page_flash_draw();
-    if (!pf_on)                                         /* (its end: the footer back at once) */
+    if (!pf_on && ui.vis != 2u)                         /* (its end: the footer back at once; V10.9.08 the bar over it) */
         draw_foot();
     if (lz_on())                                        /* (0.8.5) a lens page: the level's tabs on top */
         draw_tabs();

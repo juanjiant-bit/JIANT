@@ -125,6 +125,8 @@ static struct { uint32_t stage; } felucca_dbg;
 static int ut_wander = 1;                                 /* (V10.8.92) the creatures' wander (ui_engvis.c vx_draw): off where a
                                                           * check measures a creature's ink at fixed pixels */
 #define VX_WANDER_ON ut_wander
+static int ut_vis;                                       /* (V10.9.08) the visual page: its own tests set it */
+#define VIS_ON_HOOK ut_vis
 #define UI_NO_DRIFT 1                                    /* (0.6.61) no drifting granules: frames compared pixel by pixel */
 #endif
 #ifndef PF_MS                                            /* (0.6.58) no page name drawn: the tests read the screen */
@@ -13058,6 +13060,7 @@ static int dlg_tab_lit(uint32_t l)
 }
 static int test_toasts(void);
 static int test_card_heat(void);
+static int test_vis(void);
 static int test_lz_dialogs(void)
 {
     int bad = 0, ok;
@@ -13083,6 +13086,7 @@ static int test_lz_dialogs(void)
     (void)x; (void)y; (void)acc;
     bad += test_toasts();                               /* (0.9.5: the toast a pill over the live page; was boxed alone in it) */
     bad += test_card_heat();
+    bad += test_vis();
     ui_power_on();
     return bad;
 }
@@ -14557,6 +14561,44 @@ static uint32_t card_ink(uint32_t c, uint16_t col)      /* pixels of colour col 
         for (x = (uint32_t)CARD_X(c); x < (uint32_t)(CARD_X(c) + COL_W); x++)
             n += swap16(host_screen[y * 240u + x]) == col;
     return n;
+}
+/* (V10.9.08, the owner: "visual primero ... que aparezca la barra con esta estetica de los 4 knobs cuando tocas uno",
+ * "Columnas"): an EDIT / ENV lens page, its panel 42..192; the four knobs a bar of columns (no box) under it only while
+ * one turns; at rest the footer alone; HOME, a layer, the menu and LARGE as before */
+static int vis_rows_ink(uint32_t y0, uint32_t y1)
+{
+    uint32_t x, y, n = 0;
+    for (y = y0; y < y1; y++)
+        for (x = 0; x < 240u; x++)
+            n += host_screen[y * 240u + x] != host_screen[0 * 240u + 239u] && swap16(host_screen[y * 240u + x]) != T_BG;
+    return n;
+}
+static int test_vis(void)
+{
+    int bad = 0, ok;
+    ut_vis = 1;
+    ui_power_on(); go_title("ENV"); ui.force = 1; frames(200);
+    ok = ui.vis == 1u && graph_y() == VF_GY && graph_h() == VF_GH && card_y() == VF_CY && vis_rows_ink(VF_CY, LZ_FOOT_Y) == 0 &&
+         vis_rows_ink(LZ_FOOT_Y, 240u) > 0;
+    bad += check("V10.9.08 VISUAL page at rest: the panel 42..192, no cards under it, the footer", ok);
+    turn(EN_K2, 1); frame();
+    ok = ui.vis == 2u && vis_rows_ink(VF_CY, VF_CY + LZ_CARD_H) > 200u &&
+         swap16(host_screen[(VF_CY + LZ_CARD_H / 2u) * 240u + (uint32_t)CARD_X(0)]) == T_BG &&
+         swap16(host_screen[(VF_CY + 1u) * 240u + (uint32_t)CARD_X(0) + COL_W / 2u]) == T_BG &&
+         vis_rows_ink(VF_CY + LZ_CARD_H, 240u) == 0;
+    bad += check("V10.9.08 VISUAL page, a knob turned: the four columns under the panel, no box, the footer gone", ok);
+    frames(2000);
+    ok = ui.vis == 1u && vis_rows_ink(VF_CY, LZ_FOOT_Y) == 0 && vis_rows_ink(LZ_FOOT_Y, 240u) > 0;
+    bad += check("V10.9.08 VISUAL page: the knob at rest, the bar gone, the footer back", ok);
+    ui.home = 1; ui.force = 1; frame();
+    ok = ui.vis == 0u && card_y() == LZ_CARD_Y;
+    ui.home = 0; go_title("ENV"); ui.menu = 1; ui.force = 1; frame();
+    ok &= ui.vis == 0u;
+    ui.menu = 0; ui.force = 1; frame();
+    bad += check("V10.9.08 VISUAL page: HOME and the menu keep their layout", ok);
+    ut_vis = 0;
+    ui_power_on(); frame();
+    return bad;
 }
 static int test_card_heat(void)
 {

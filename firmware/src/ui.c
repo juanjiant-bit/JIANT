@@ -361,6 +361,7 @@ static struct {
     uint8_t plk_src;             /* parameter locks (ui_input.c lock_*): the sound page whose KNOB 1..4 a step held
                                   * locks, PAGES index + 1; 0 = HOME's four */
     uint8_t plk_lane, plk_trk;   /* .. the grid: the lane and the track of the hits plk_rm takes away */
+    uint8_t vis;                 /* (V10.9.08, ui_draw.c) the visual page's bar: 0 none, 1 gone, 2 shown (in the padding) */
     uint64_t plk_rm, plk_acc;    /* .. the grid's step keys pressed on a hit (bit = step): it goes when the key is let
                                   * go, unless the key was held for a lock (its accent: plk_acc) */
     uint8_t hot_col, hot_t;      /* column whose knob was just turned (drawn white) */
@@ -611,17 +612,22 @@ static uint32_t large_kind(void)
 }
 /* the geometry of the page shown: the cards' height, the panel's top and height. (0.8.5) A lens page (lz_on): the
  * mock-up's (LZ_*), under its level tabs; a layer's map over it: the usual layout */
-static uint32_t card_y(void) { return lz_on() ? LZ_CARD_Y : Y_LABEL; }
+/* (V10.9.08, the owner: "visual primero") an EDIT/ENV/LFO/SCL/GLO lens page: the panel 42..192, the four knobs a bar of
+ * columns under it (196..234) while one turns (ui.hot_t), the footer alone otherwise; ui.vis: ui_draw.c ui_draw_page */
+#define VF_GY 42u
+#define VF_GH 150u
+#define VF_CY 196u
+static uint32_t card_y(void) { return ui.vis ? VF_CY : lz_on() ? LZ_CARD_Y : Y_LABEL; }
 static uint32_t foot_y(void) { return lz_on() ? LZ_FOOT_Y : Y_FOOT; }
 static uint32_t foot_h(void) { return lz_on() ? LZ_FOOT_H : H_FOOT; }
 static uint32_t card_h(void) { return large_kind() == LK_TALL ? LG_CARD_H : lz_on() ? LZ_CARD_H : CARD_H; }
 static uint32_t graph_y(void)
 {
-    return large_kind() == LK_TALL ? (lz_on() ? LZ_LG_Y_GRAPH : LG_Y_GRAPH) : lz_on() ? LZ_GRAPH_Y : Y_GRAPH;
+    return ui.vis ? VF_GY : large_kind() == LK_TALL ? (lz_on() ? LZ_LG_Y_GRAPH : LG_Y_GRAPH) : lz_on() ? LZ_GRAPH_Y : Y_GRAPH;
 }
 static uint32_t graph_h(void)
 {
-    return large_kind() == LK_TALL ? LG_H_GRAPH : lz_on() ? LZ_GRAPH_H : H_GRAPH;
+    return ui.vis ? VF_GH : large_kind() == LK_TALL ? LG_H_GRAPH : lz_on() ? LZ_GRAPH_H : H_GRAPH;
 }
 static int face_has(const aafont_t *f, const char *s)   /* every glyph of s in a sparse face (L; V, the figures') */
 {
@@ -787,6 +793,10 @@ static uint32_t lz_fam(void)                            /* which lens */
         return LZ_EDIT + pd_cur();
     return save_on() ? LZ_SAVE : fx_on() ? LZ_FX : LZ_SEQ;
 }
+#ifndef VIS_ON_HOOK
+#define VIS_ON_HOOK 1                           /* (tests/ui_test.c: its older checks on the lens's layout, ut_vis) */
+#endif
+static int vis_on(void) { return VIS_ON_HOOK && pd_on() && !ui.layer && !ui.menu && !name_on() && large_kind() != LK_TALL; }
 static int lz_mock_cards(void) { return lz_on() && lz_fam() <= LZ_FX; }
 /* the tab lit: the section's group shown, the menu's tab, a layer's view */
 static uint32_t menu_tab(void);
