@@ -90,6 +90,10 @@ static uint32_t cv_w, cv_h;
 static uint16_t cv_bg;           /* what cv_begin cleared the canvas to */
 static uint8_t cv_scroll;        /* 1: drawing a scrolled view (its text may run past the canvas) */
 static int32_t cv_oy;            /* y offset for graph drawing */
+static int32_t cv_by;            /* (visual-ui) a band's offset: the canvas rows -cv_by .. -cv_by + cv_hb - 1 of a picture
+                                  * cv_h tall (the visual page's whole screen in bands, cv_band); 0 otherwise */
+static uint32_t cv_hb;           /* the rows the canvas holds (cv_h but in a band) */
+#define cv_oy_set(v) (cv_oy = cv_by + (v))   /* (the bands: every cv_oy the graph and the words write, through this) */
 static void (*cv_vm)(int32_t *p, uint16_t *c) __attribute__((section(".pool")));   /* (V10.8.67, in the pool) HOME > VISUAL's map (ui_lzhome.c vis_mp): while set, every line
                                                   * and box drawn passes through it (Q4 points; the colour once a line) */
 static int16_t cv_cy0, cv_cy1;   /* text clip: canvas rows cv_cy0 .. cv_cy1 - 1 (cv_begin: the whole canvas) */
@@ -190,6 +194,8 @@ static void cv_begin(uint32_t w, uint32_t h, uint16_t bg)
     GFX_HOOK_BEGIN();
     cv_w = w;
     cv_h = h;
+    cv_hb = h;
+    cv_by = 0;
     cv_cy0 = 0;
     cv_cy1 = (int16_t)h;
     cv_bg = bg;
@@ -274,6 +280,23 @@ static void cv_blit(uint32_t x, uint32_t y)
     lcd_blit(x, y, cv_w, cv_h, cv_px);
 }
 
+/* (visual-ui, the owner: "que se pierda la idea de objeto chiquito en el medio de la pantalla y se sienta como pantalla
+ * con animacion") a band of a picture h tall: its rows r0 .. r0 + rows - 1 on a canvas rows tall, drawn as the whole
+ * (cv_h: h, its layout), sent with cv_band_blit */
+static void cv_band(uint32_t h, uint32_t r0, uint32_t rows, uint16_t bg)
+{
+    cv_begin(240, rows, bg);
+    cv_h = h;
+    cv_by = -(int32_t)r0;
+    cv_oy = cv_by;
+}
+static void cv_band_blit(uint32_t y)
+{
+    cv_h = cv_hb;
+    cv_by = 0;
+    cv_oy = 0;
+    cv_blit(0, y);
+}
 /* canvas rows r0 .. cv_h-1 only, to screen row y + r0 */
 static void cv_blit_from(uint32_t x, uint32_t y, uint32_t r0)
 {
@@ -411,7 +434,7 @@ static __attribute__((noinline)) void cv_blit_cells(uint32_t x, uint32_t y)   /*
 static inline void cv_pset(int32_t x, int32_t y, uint16_t c)
 {
     y += cv_oy;
-    if ((uint32_t)x < cv_w && (uint32_t)y < cv_h)
+    if ((uint32_t)x < cv_w && (uint32_t)y < cv_hb)
         cv_px[(uint32_t)y * cv_w + (uint32_t)x] = swap16(c);
 }
 
@@ -426,8 +449,8 @@ static void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
         y = 0;
     if (x1 > (int32_t)cv_w)
         x1 = (int32_t)cv_w;
-    if (y1 > (int32_t)cv_h)
-        y1 = (int32_t)cv_h;
+    if (y1 > (int32_t)cv_hb)
+        y1 = (int32_t)cv_hb;
     for (; y < y1; y++)
         for (i = x; i < x1; i++)
             cv_px[(uint32_t)y * cv_w + (uint32_t)i] = sc;
@@ -501,7 +524,7 @@ static void cv_corners(int32_t x, int32_t y, int32_t w, int32_t h, int32_t i, in
     uint32_t q;
     for (q = 0; a && q < 4u; q++) {
         int32_t px_ = q & 1u ? x + w - 1 - i : x + i, py = (q & 2u ? y + h - 1 - j : y + j) + cv_oy;
-        if ((uint32_t)px_ < cv_w && (uint32_t)py < cv_h) {
+        if ((uint32_t)px_ < cv_w && (uint32_t)py < cv_hb) {
             uint16_t *d = &cv_px[(uint32_t)py * cv_w + (uint32_t)px_];
             *d = swap16(ux_mix(swap16(*d), c, (int32_t)(a * 100u / 16u)));
         }

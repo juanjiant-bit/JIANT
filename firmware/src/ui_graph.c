@@ -1721,7 +1721,7 @@ static void knob_arc(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const 
             for (m = 0; m < 4; m++) {                /* top right, bottom right, bottom left, top left */
                 int32_t s = m == 0 ? q : m == 1 ? 512 - q : m == 2 ? q - 512 : -q;
                 int32_t px = m < 2 ? x + r + i : x + r - 1 - i, py = (m == 0 || m == 3 ? y + r - 1 - j : y + r + j) + cv_oy;
-                if (s < -KA_END || s > KA_END || (uint32_t)px >= cv_w || (uint32_t)py >= cv_h)
+                if (s < -KA_END || s > KA_END || (uint32_t)px >= cv_w || (uint32_t)py >= cv_hb)
                     continue;
                 cv_px[(uint32_t)py * cv_w + (uint32_t)px] = (s >= lo && s <= hi ? rv : rt)[a];
             }
@@ -2070,46 +2070,17 @@ static C2_FN void clay_mass(uint32_t tr, uint32_t run)   /* (in the second segme
             og_node(120 * 16 + (a * q >> 8), cy + (b * q >> 8), 2, vx_col(c[CL_ON] ? (form_lit[tr] >> sel & 1u ? 240 : 120) : 30));
         }
 }
-static void draw_graph(void)
+static void draw_vis_over(void);
+static uint32_t vis_sig(void);
+static void graph_body(const page_t *pg, const track_t *t, uint16_t c)
 {
-    const page_t *pg = cur_page();
-    const track_t *t = TSEL;
-    uint16_t c = ACC, surf;
-    uint32_t sig;
-    if (!ui.home && pg->graph == GR_TRK) {
-        draw_tracks();
-        return;
-    }
-    sig = graph_signature();
-    if (!ui.force && sig == ui.graph_sig)
-        return;
-    {   /* (0.6.57) LOAD LITE / ECO: the panel's animation (the beings, the scope, LFO, the envelope's dot, a turn
-         * redrawing a curve) at most every 50 / 70 ms (~20 / 14 frames a second, FULL: as fast as it changes), so the
-         * main loop keeps its time for the keys, the knobs and the LCD. A new page, track or engine: at once */
-        static uint32_t gr_ms, gr_key;
-        uint32_t key = ui.page * 7u + song.sel * 131u + ui.home * 3u + TSEL->eng_req * 1031u;
-        uint32_t lim = ui_hold ? 95u : sys_load == LOAD_ECO ? 70u : sys_load ? 50u : 0u;   /* (codex/anim: under load ~10
-                                                      * a second, as SLOW's panel was drawn, the pictures where the clock
-                                                      * has them) */
-        if (!ui.force && key == gr_key && fm1_ms - gr_ms < lim)
-            return;                                  /* (graph_sig stays: drawn on a later frame) */
-        gr_key = key;
-        gr_ms = fm1_ms;
-    }
-    ui.graph_sig = sig;
-    cv_begin(240, graph_h(), T_BG);
-    surf = ux.surf;                                  /* no panel box in any skin: the picture on the background, as AIR's
-                                                      * (COLORS had a rounded SURF panel, 4 .. 236). What the panel's
-                                                      * inside clears and writes on T_SURF lands on the background */
-    ux.surf = ux.bg;
-    cv_bg = T_SURF;                                  /* (text drawn with cv_text lands on it) */
     if (drift_on())
         graph_drift();
-    cv_oy = GOY;                                     /* graphs on a 100 px scale */
-    graph_ht = ui.vis ? 126 : 100;                   /* (V10.9.09: the visual page's, 150 tall: the same pictures taller) */
+    cv_oy_set(GOY);                                     /* graphs on a 100 px scale */
+    graph_ht = ui.vis ? 216 : 100;                   /* (visual-ui: the whole screen, 240 tall; V10.9.09: the visual page's, 150 tall: the same pictures taller) */
     if (strip_kind() != SK_NONE && (ui.home || pg->graph != GR_CLAY)) { /* Clay also draws its key card in LARGE. */
         uint32_t k = strip_kind();
-        cv_oy = k == SK_ADSR || k == SK_LFO ? 3 : 0;
+        cv_oy_set(k == SK_ADSR || k == SK_LFO ? 3 : 0);
         graph_ht = LG_H_GRAPH - 6;
         if (k == SK_SCOPE) {                         /* (V10.8, testers: LARGE hid the animations) HOME: the tracks'
                                                       * creatures in a row, the scope only if none has one */
@@ -2130,14 +2101,14 @@ static void draw_graph(void)
             else if (!ok) graph_title();
         }
     } else if (ui.confirm == CF_DICE_ALL) {          /* (0.8.5) GEN, HOME's lens's last level (gen.c) */
-        cv_oy = 0;
+        cv_oy_set(0);
         gen_panel();
     } else if (ui.home) {
-        cv_oy = 0;
+        cv_oy_set(0);
         graph_home_lz();                             /* (0.8.5: HOME's lens, ECO / BEING; JIANT 0.5: the system's
                                                       * beings, was the scope) */
     } else if (pg->graph == GR_CLAY) {
-        cv_oy = 0;
+        cv_oy_set(0);
         uint32_t tr = trk_index(t), event = clay_key_event, m = (uint32_t)clay_km[tr] & 3u, ln;   /* (V10.8.79) the key's card:
                                                          * its MOD's SHAPE, the MOD and its DEST; under it the MOD's line or
                                                          * EUCLID, REC when the strike went on the line */
@@ -2162,33 +2133,33 @@ static void draw_graph(void)
         cv_text_r(234, 4, &AF_X, event & 128u ? "REC" : event ? title : ln ? "LINE" : "EUCLID", T_THEME, cv_bg);
         if (bt_hw_seg()) clay_mass(tr, clay_live(t, tr));   /* (the segment missing: the words alone) */
     } else if (pg->graph == GR_HARM) {               /* (V10.7.70) SCL > HARMONY: the progression's chords */
-        cv_oy = 0;
+        cv_oy_set(0);
         graph_harm();
     } else if (pg->graph == GR_EUCLID) {             /* (V10.6) SEQ > EUCLID / MODES: the ring, the lanes or the notes */
-        cv_oy = 0;
+        cv_oy_set(0);
         graph_euclid(t);
     } else if (seq_roll_view(pg)) {                  /* (0.9.9-seq2b) every SEQ page: the roll (a kit: the grid), its marks */
-        cv_oy = 0;
+        cv_oy_set(0);
         if (drum_track(t))
             graph_grid(t, c);
         else
             graph_roll(t, c);
         seq_overlay(t, pg);
     } else if (lz_on() && lz_fam() == LZ_SAVE) {     /* (0.8.5) SAVE's lens */
-        cv_oy = 0;
+        cv_oy_set(0);
         graph_save_lz(pg);
     } else if (lz_on() && lz_fam() == LZ_FX) {       /* (0.8.5) FX's lens */
-        cv_oy = 0;
+        cv_oy_set(0);
         graph_fx_lz(t, pg);
-    } else if (lz_on() && lz_fam() == LZ_EDIT && (cv_oy = 0, graph_edit_lz(t, pg))) {   /* (0.8.5) EDIT's (ui_lzedit.c) */
-    } else if (lz_on() && lz_fam() == LZ_ENV && (cv_oy = 0, graph_env_lz(t, pg))) {     /* .. ENV's (ui_lzpage.c) */
-    } else if (lz_on() && lz_fam() == LZ_MOD && (cv_oy = 0, graph_mod_lz(t, pg))) {     /* .. LFO . MOD's */
-    } else if (lz_on() && lz_fam() == LZ_KEY && (cv_oy = 0, graph_key_lz(t, pg))) {     /* .. SCL . ARP's */
+    } else if (lz_on() && lz_fam() == LZ_EDIT && (cv_oy_set(0), graph_edit_lz(t, pg))) {   /* (0.8.5) EDIT's (ui_lzedit.c) */
+    } else if (lz_on() && lz_fam() == LZ_ENV && (cv_oy_set(0), graph_env_lz(t, pg))) {     /* .. ENV's (ui_lzpage.c) */
+    } else if (lz_on() && lz_fam() == LZ_MOD && (cv_oy_set(0), graph_mod_lz(t, pg))) {     /* .. LFO . MOD's */
+    } else if (lz_on() && lz_fam() == LZ_KEY && (cv_oy_set(0), graph_key_lz(t, pg))) {     /* .. SCL . ARP's */
     } else if (lz_on() && lz_fam() == LZ_GLO && pg->id[0] == G_TRKS) {               /* .. GLO's SYSTEM */
-        cv_oy = 0;
+        cv_oy_set(0);
         graph_system();
     } else {
-        cv_oy = GOY;
+        cv_oy_set(GOY);
         switch (pg->graph) {
         case GR_ADSR:
             graph_adsr(t, c);
@@ -2198,7 +2169,7 @@ static void draw_graph(void)
             break;
         case GR_ROLL:
         case GR_TRACKGEN:
-            cv_oy = 0;
+            cv_oy_set(0);
             if (drum_track(t))
                 graph_grid(t, c);
             else
@@ -2212,7 +2183,7 @@ static void draw_graph(void)
             if (fop_ok()) vx_fm6env(t);
             break;
         case GR_DXSND:                               /* EDIT > SOUND: the kit's lanes, the sound edited singled out */
-            cv_oy = 0;
+            cv_oy_set(0);
             if (str_eq(pg->title, "SOUND 3") && dx_fml[dx_ui_lane & 7u])   /* (V10.8.70: no read past a short title) */
                 dx_wave_draw(dx_fml[dx_ui_lane & 7u]);   /* (V10.7.76, the owner) SOUND 3, a formula: its wavetable */
             else if (pg->title[0] == 'S')            /* (0.9.4) SOUND 1..4: the drum kit, the sound edited lit (ui_engvis.c) */
@@ -2230,7 +2201,7 @@ static void draw_graph(void)
             }
             if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_DRUM) {   /* (0.8.5: WHEEL's and FM6's EDIT 1
                                                       * and 2 their beings, as every synth's: EDIT's lens, SOUND) */
-                cv_oy = 0;
+                cv_oy_set(0);
                 if (pg->id[0] == P_E0)               /* (0.9.4) KIT: the kit's beings (ui_engvis.c); KIT 2 the colony */
                     vx_kit_page(t, -1);
                 else
@@ -2240,9 +2211,9 @@ static void draw_graph(void)
             else if ((pg->scope == SC_ENGINE || pg->id[0] == P_FM1_LEVEL) && trk_eng(t) == ENGI_DIGITAL)
                 graph_fm(t, c);                      /* (OP LEVEL too: the levels on the chart) */
 #endif
-            else if (pg->scope == SC_ENGINE) { cv_oy = 0; graph_being(t); }   /* (JIANT 0.5: the being, was the scope) */
+            else if (pg->scope == SC_ENGINE) { cv_oy_set(0); graph_being(t); }   /* (JIANT 0.5: the being, was the scope) */
             else {                                   /* the FX, DEST, VOICE, GLOBAL pages: their graphs (else the scope) */
-                cv_oy = 0;
+                cv_oy_set(0);
                 if (!graph_tech(t, pg)) {             /* (V10.8.65, the owner: "cuánto se puede agrandar el nombre de lo
                                                       * que hace la página") no picture of its own: its name large, the
                                                       * scope under it */
@@ -2253,6 +2224,65 @@ static void draw_graph(void)
             break;
         }
     }
+}
+static void draw_graph(void)
+{
+    const page_t *pg = cur_page();
+    const track_t *t = TSEL;
+    uint16_t c = ACC, surf;
+    uint32_t sig;
+    if (!ui.home && pg->graph == GR_TRK) {
+        draw_tracks();
+        return;
+    }
+    sig = graph_signature();
+    if (ui.vis)                                      /* (visual-ui: the words over it too) */
+        sig = sig * 31u + vis_sig();
+    if (!ui.force && sig == ui.graph_sig)
+        return;
+    {   /* (0.6.57) LOAD LITE / ECO: the panel's animation (the beings, the scope, LFO, the envelope's dot, a turn
+         * redrawing a curve) at most every 50 / 70 ms (~20 / 14 frames a second, FULL: as fast as it changes), so the
+         * main loop keeps its time for the keys, the knobs and the LCD. A new page, track or engine: at once */
+        static uint32_t gr_ms, gr_key;
+        uint32_t key = ui.page * 7u + song.sel * 131u + ui.home * 3u + TSEL->eng_req * 1031u;
+        uint32_t lim = ui_hold ? 95u : sys_load == LOAD_ECO ? 70u : sys_load ? 50u : 0u;   /* (codex/anim: under load ~10
+                                                      * a second, as SLOW's panel was drawn, the pictures where the clock
+                                                      * has them) */
+        if (!ui.force && key == gr_key && fm1_ms - gr_ms < lim)
+            return;                                  /* (graph_sig stays: drawn on a later frame) */
+        gr_key = key;
+        gr_ms = fm1_ms;
+    }
+    ui.graph_sig = sig;
+    if (ui.vis) {                                    /* (visual-ui) the whole screen, in two bands, the words over it */
+        uint32_t s;
+        for (s = 0; s < 2u; s++) {
+            cv_band(240u, s * 120u, 120u, T_BG);
+            surf = ux.surf;
+            ux.surf = ux.bg;
+            cv_bg = T_SURF;
+            cv_cy0 = (int16_t)(s ? 0 : 24);             /* (the panel's own words kept out of the top line's and the
+                                                         * foot's rows: the words there are the page's) */
+            cv_cy1 = (int16_t)(s ? 54 : 120);
+            graph_body(pg, t, c);
+            cv_cy0 = 0;
+            cv_cy1 = 120;
+            cv_oy_set(0);
+            ux.surf = surf;
+            if (toast_on())
+                toast_pill();
+            draw_vis_over();
+            cv_band_blit(s * 120u);
+        }
+        return;
+    }
+    cv_begin(240, graph_h(), T_BG);
+    surf = ux.surf;                                  /* no panel box in any skin: the picture on the background, as AIR's
+                                                      * (COLORS had a rounded SURF panel, 4 .. 236). What the panel's
+                                                      * inside clears and writes on T_SURF lands on the background */
+    ux.surf = ux.bg;
+    cv_bg = T_SURF;                                  /* (text drawn with cv_text lands on it) */
+    graph_body(pg, t, c);
     cv_oy = 0;
     ux.surf = surf;
     if (toast_on())                                  /* (0.9.5) a toast: a small pill near the panel's foot, over the page,

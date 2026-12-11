@@ -858,7 +858,7 @@ C2_GATES = {
     "trackgen_make": "gen_track.c: TRACK GEN (trackgen_run) after bt_hw_seg(), else seg_missing()",
     "gen_go": "gen.c: GEN (gen_make, gcpu_fit) after bt_hw_seg(), else seg_missing()",
     "vx_draw": "ui_engvis.c: WAVE's figure (vx_wave) after bt_hw_seg(), else the being",
-    "draw_graph": "ui_graph.c: SEQ > CLAY's mass (clay_mass) after bt_hw_seg(), else the words alone",
+    "graph_body": "ui_graph.c (visual-ui: draw_graph's body): SEQ > CLAY's mass (clay_mass) after bt_hw_seg(), else the words alone",
 }
 
 
@@ -954,7 +954,7 @@ def c2_check(syms, dis):
 # (0.9.9-stab) felucca-bsp docs/CPU.md: on the AC79 a 32 x 32 -> 64-bit multiply inlined beside loads (most of all 16-bit
 # ones) now and then leaves a register a bit off; src/core.h's helpers (mul64 ...) hold the audio path's. These keep theirs:
 # once a block or a frame, 64 x 64-bit products or the UI (the SDK's own 64-bit printf digits are the same case: not hot)
-MUL64_SKIP = {"djf_coef", "draw_graph", "graph_adsr", "vx_arc", "fm1_main", "fugue_tick", "midi_clock_pulse", "seq_step"}
+MUL64_SKIP = {"djf_coef", "draw_graph", "graph_body", "graph_adsr", "vx_arc", "fm1_main", "fugue_tick", "midi_clock_pulse", "seq_step"}
 
 
 def mul64_near_loads(dis, window=4):

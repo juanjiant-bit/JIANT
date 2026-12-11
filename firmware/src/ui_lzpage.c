@@ -133,13 +133,13 @@ static int graph_mod_lz(const track_t *t, const page_t *pg)
         graph_mod_net(t);
     else if (pg->graph == GR_LFO) {
         lfo_cap(t, 10, 6, 1);
-        cv_oy = GOY + 12;
+        cv_oy_set(GOY + 12);
         graph_lfo(t, T_THEME);
     } else if (pg->id[0] == P_LD_PIT)
         graph_lfodest(t, pg);
     else if (pg->graph == GR_MSEQ || pg->id[0] == P_MSDIV) {
         mseq_cap(t, pg);
-        cv_oy = GOY + 12;
+        cv_oy_set(GOY + 12);
         graph_mseq(t, T_THEME);
     } else
         return 0;

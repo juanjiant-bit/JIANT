@@ -2325,29 +2325,36 @@ static void vis_name(int32_t x, int32_t y, const char *s, uint16_t fg)
         x = cv_text(x, y, f, ch, fg) + sp;
     }
 }
-static void draw_vis(void)
+static uint32_t vis_sig(void)
+{                                                       /* (visual-ui) what the words over the picture show */
+    const page_t *pg = cur_page();
+    uint8_t cnt[8], gi[8];
+    uint32_t lv, at, i, m, c, sig = ui.vis * 977u + (ui.hot_col & 3u) * 131u + ux.gen + song.playing * 7u +
+                                    song.sel * 313u + (uint32_t)song.g[G_BPM] * 101u;
+    nav_groups(cnt, gi, &lv, &at, &i, &m);
+    sig = str_hash(str_hash(sig, pg->fam == FAM_GLO || pg->fam == FAM_TRK || pg->fam == FAM_SAVE ? pg->title :
+                                 trk_engp(TSEL)->name), nav_group_name(gi[lv]));
+    for (c = 0; c < 4u; c++)
+        sig = str_hash(str_hash(str_hash(sig, vz_l(c)), vz_v(c)), vz_u(c));
+    return sig;
+}
+static void draw_vis_over(void)
 {                                                      /* (PRUEBA8, the owner's reference: the engine's name and the
-                                                         * group's on top, the panel, "12 CT DETUNE" large under it; "que
+                                                         * group's on top, "12 CT DETUNE" large at the foot; "que
                                                          * los parametros y sus numeros esten chiquitos abajo y se
-                                                         * agranden cuando los moves") */
-    static uint16_t drawn __attribute__((section(".pool.vis")));   /* (in the pool's spare bytes) */
+                                                         * agranden cuando los moves"; visual-ui: over the picture, the
+                                                         * whole screen, "que se pierda la idea de objeto chiquito en el
+                                                         * medio"; drawn in each band, ui_graph.c draw_graph) */
     const page_t *pg = cur_page();
     const char *g, *e = pg->fam == FAM_GLO || pg->fam == FAM_TRK || pg->fam == FAM_SAVE ? pg->title : trk_engp(TSEL)->name;
     const aafont_t *f;
     uint8_t cnt[8], gi[8];
     char t[16];
-    uint32_t lv, at, i, m, c, h = ui.hot_col & 3u, sig = ui.vis * 977u + h * 131u + ux.gen + song.playing * 7u +
-                                 song.sel * 313u + (uint32_t)song.g[G_BPM] * 101u;
+    uint32_t lv, at, i, m, c, h = ui.hot_col & 3u;
     int32_t z, w, x;
     nav_groups(cnt, gi, &lv, &at, &i, &m);
     g = nav_group_name(gi[lv]);
-    sig = str_hash(str_hash(sig, e), g);
-    for (c = 0; c < 4u; c++)
-        sig = str_hash(str_hash(str_hash(sig, vz_l(c)), vz_v(c)), vz_u(c));
-    if (!ui.force && (uint16_t)sig == drawn)
-        return;
-    drawn = (uint16_t)sig;
-    cv_begin(240, VF_GY, T_BG);                         /* the top: the engine, the track and BPM small, the group */
+    cv_oy_set(0);                                          /* the top: the engine, the track and BPM small, the group */
     f = face_has(&AF_L, g) ? &AF_L : &AF_M;
     x = 232 - text_w(f, g);
     cv_text(x, 18 - (f == &AF_L ? AF_L_CAP_H + AF_L_CAP_Y : AF_M_CAP_H + AF_M_CAP_Y), f, g, T_THEME);
@@ -2365,8 +2372,7 @@ static void draw_vis(void)
     fmt_int(t + 4, song.g[G_BPM]);
     if (w + 10 + text_w(&AF_S, t) <= x - 10)            /* (where it fits between them) */
         cv_text_in(w, 18 - AF_S_CAP_H - AF_S_CAP_Y, x - w, &AF_S, t, song.playing ? T_THEME : T_MID, T_BG);
-    cv_blit(0, 0);
-    cv_begin(240, 240u - VF_GY - VF_GH, T_BG);
+    cv_oy_set(174);                                        /* the foot (66 rows) */
     for (c = 0; c < 4u; c++) {                          /* the four names at the foot, small, each in its place (the
                                                          * owner: "prefiero que los nombres queden abajo, el numero bien
                                                          * grande"); the knob last turned THEME */
@@ -2404,7 +2410,7 @@ static void draw_vis(void)
             cv_text(x, 48 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, t, T_THEME);
         }
     }
-    cv_blit(0, VF_GY + VF_GH);
+    cv_oy_set(0);
 }
 static void ui_draw_page(uint32_t counting);
 static void ui_draw(void)
@@ -2621,12 +2627,11 @@ static void ui_draw_body(uint32_t counting)
     }
     cursor_fix();
     if (ui.vis) {                                       /* (V10.9.11) the visual page: its own, whole */
-        draw_graph();                                   /* (first: its canvas the whole of cv_px, the words after it;
-                                                         * PRUEBA8: the panel at rest and turning alike, the top line
-                                                         * draw_vis's own) */
-        lcd_sync();                                     /* (the blit still reading cv_px's tail) */
-        draw_columns();
-        draw_vis();
+        lcd_sync();                                     /* (the blit still reading cv_px) */
+        draw_columns();                                 /* (the words first, in cv_px's tail: the bands, 240 x 120, leave
+                                                         * it alone) */
+        draw_graph();                                   /* (visual-ui: the whole screen in two bands, the words over it:
+                                                         * draw_vis_over) */
         if (ui.vis == 2u && (ui.frame & 3u))            /* (the owner: "que esten mas tiempo los valores en
                                                          * pantalla": the value large four times as long) */
             ui.hot_t++;

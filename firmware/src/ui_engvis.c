@@ -1336,7 +1336,7 @@ static VX_CODE void vx_fm6_page(const track_t *t, uint32_t sel, int op2)
     uint32_t hot = ui.hot_t ? (uint32_t)cur_page()->id[ui.hot_col & 3u] : 0u;
     char b[16] = {'A', 'L', 'G', ' ', (char)('0' + (alg + 1u) / 10u), (char)('0' + (alg + 1u) % 10u), 0};
     char fq[16] = {'O', 'P', (char)('1' + sel), ' ', 0};
-    cv_oy = 0;
+    cv_oy_set(0);
     vx_fm6(t, A, -1, sel, op2);
     if (!t->p[P_E0])
         str_cpy(b + 6, " PAT", 5);
@@ -1358,7 +1358,7 @@ static VX_CODE void vx_fm6env(const track_t *t)
     uint32_t mt = vxs.mt[4], age = vx_age(t, 4, 0), ko = fop_op % 6u, st;
     char b[24] = {'O', 'P', (char)('1' + ko), 0};
     (void)en;
-    cv_oy = 0;
+    cv_oy_set(0);
     vxs.kc = 1;
     vx_fm_ops(t, &o);
 #define VFY(l) (22 * 16 - (int32_t)(l) * 42 * 16 / 99)

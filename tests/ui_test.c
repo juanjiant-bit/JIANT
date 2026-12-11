@@ -14588,14 +14588,14 @@ static int test_vis(void)
     int bad = 0, ok;
     ut_vis = 1;
     ui_power_on(); go_title("ENV"); ui.force = 1; frames(200);
-    ok = ui.vis == 1u && graph_y() == VF_GY && graph_h() == VF_GH && vis_ink(0, 0, 120, VF_GY, T_BG) > 20u &&
-         vis_ink(120, 0, 240, VF_GY, T_BG) > 20u && vis_ink(0, VF_GY + VF_GH, 120, 240, T_BG) > 100u &&
+    ok = ui.vis == 1u && graph_y() == VF_GY && graph_h() == VF_GH && vis_ink(0, 0, 120, 24u, T_BG) > 20u &&
+         vis_ink(120, 0, 240, 24u, T_BG) > 20u && vis_ink(0, 174u, 120, 240, T_BG) > 100u &&
          swap16(host_screen[5u * 240u + 120u]) == T_BG;
-    bad += check("visual-ui at rest: the engine and the group on top, the panel, the four under it", ok);
+    bad += check("visual-ui at rest: the engine and the group on top, the picture the whole screen (VF_GY 0, VF_GH 240), the four at its foot", ok);
     turn(EN_K2, 1); frame();                            /* (the owner's reference: the value large over the names, the
                                                          * panel kept) */
-    ok = ui.vis == 2u && vis_ink(0, VF_GY + VF_GH, 120, VF_GY + VF_GH + 50u, T_BG) > 300u &&
-         vis_ink(0, VF_GY, 240, VF_GY + VF_GH, T_BG) > 100u;
+    ok = ui.vis == 2u && vis_ink(0, 174u, 120, 224u, T_BG) > 300u &&
+         vis_ink(0, 24u, 240, 174u, T_BG) > 100u;
     bad += check("visual-ui, a knob turned: its value large over the names, the panel kept", ok);
     frames(1500);
     ok = ui.vis == 2u;                                  /* ("que esten mas tiempo los valores en pantalla") */
