@@ -2272,7 +2272,7 @@ static VX_SEG void vx_gx(const track_t *t, const int32_t *A, int32_t en_home, co
     case GK_CHAIN: vx_gchain(t, &f, mt, age, en, sq, pa, pb, pc); break;
     case GK_WEB: {                                       /* a spider on its web: the rings the string's wave, POS its place
                                                          * on the top thread, its cocoon under it */
-        int32_t cx = -6 * 16, cy = -6 * 16, R = 44 * 16;
+        int32_t cx = 0, cy = -6 * 16, R = 44 * 16;      /* (visual-ui: centred, the cocoon gone) */
         for (j = 1; j <= 4; j++) {
             for (i = 0; i < 24u; i++) {
                 uint32_t a = i * 65536u / 24u;
@@ -2466,7 +2466,8 @@ static void vx_wander(const track_t *t, int32_t *x, int32_t *y, int32_t *w, int3
 static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h, int32_t en_home)
 {
     const engine_t *e = trk_engp(t);
-    if (VX_WANDER_ON && en_home < 0 && !vx_small && e != &ENG_ADD && e != &ENG_WAVE)   /* (ADD's crown, WAVE's relief: pictures, not beings;
+    if (VX_WANDER_ON && en_home < 0 && !vx_small && e != &ENG_ADD && e != &ENG_WAVE && (!ui.vis || e == &ENG_LOFI))   /* (visual-ui, the owner:
+                                                         * "podrian dejar de moverse en el espacio, con excepcion de la oruga") */   /* (ADD's crown, WAVE's relief: pictures, not beings;
                                                          * LARGE's strip: too small to wander) */
         vx_wander(t, &x, &y, &w, &h);
     int32_t A[4] = {x, y, w, h}, cx = x * 16 + w * 8, cy = y * 16 + h * 8, s;
