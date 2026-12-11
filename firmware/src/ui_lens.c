@@ -50,7 +50,7 @@ static const nv_t CE_HOME[] = {NV(0, "TRACKS", 0, 0), NV(0, "LIFE", 0, 0), NV(0,
                                NV("ARRANGE", 0, 2, SV_PROJ), NV("ARRANGE 2", 0, 2, SV_PROJ)};   /* (JIANT EAR) the light song: its
                                                          * rows, then a row's tracks (JAM, TAKE gone) */
 static const ng_t CG_HOME[] = {{"TRACKS", 0}, {"TRACK", 0}, {"SONG", 0}};
-static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("PUNCH", 0, 0, 0), NV("UNISON", 0, 0, 0), NV("EDIT 4", 0, 0, 0), NV("EDIT 2", 0, 0, 0),   /* (beta80) SAMPLER LOOP by its SAMPLE */
+static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("TUNE", 0, 0, 0), NV("PUNCH", 0, 0, 0), NV("UNISON", 0, 0, 0), NV("EDIT 4", 0, 0, 0), NV("EDIT 2", 0, 0, 0),   /* (beta80) SAMPLER LOOP by its SAMPLE */
                                NV("SOUND", 0, 0, 0), NV("SOUND 2", 0, 0, 0),   /* (beta84: PUNCH second, every engine's) (beta36)
                                                          * DRUM-S: each sound of the kit */
                               NV("EDIT 5", 0, 0, 0), NV("EDIT 6", 0, 0, 0),   /* (EAR) SHAPE, TEXTURE */

@@ -245,9 +245,13 @@ static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, 
             smp_live_hold = 1;
     }
     {
-        const grain_t *all = ear_gr[ti][0];
-        for (k = 0; k < GR_NV * GR_N; k++)
-            re += all[k].on;
+        for (k = 0; k < GR_NV; k++)                     /* (beta100: the live voices' grains only: a finished voice's
+                                                         * stayed counted and took the 4th note's whole budget) */
+            if (t->v[k].active) {
+                const grain_t *vg = ear_gr[ti][k];
+                for (i = 0; i < GR_N; i++)
+                    re += vg[i].on;
+            }
         busy = re;
         if (v->stage == 3u)                             /* (a voice let go: half of them while another is held, the
                                                          * held ones first; alone, its cloud goes on through ENV's

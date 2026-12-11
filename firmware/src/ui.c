@@ -668,6 +668,8 @@ static int page_visible(uint32_t i)
     if (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == ID_PK0 || PAGES[i].id[0] == ID_UN0))   /* (beta42) PUNCH: DRUM-S's;
                                                          * (beta84) every engine's; (beta86) UNISON too */
         return 1;
+    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_TRANS)   /* (beta100) GRAIN's TUNE */
+        return trk_eng(TSEL) == ENGI_GRAIN;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_MO0)   /* (beta44) MORPH: DRUM-S has its own (EDIT 2) */
         return trk_engp(TSEL)->sampled && trk_eng(TSEL) != ENGI_DRUM;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_DL0)   /* (beta36) SOUND, SOUND 2: DRUM-S's sounds */
