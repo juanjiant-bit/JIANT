@@ -2591,7 +2591,8 @@ static void ui_draw_body(uint32_t counting)
         lcd_sync();                                     /* (the blit still reading cv_px's tail) */
         draw_columns();
         draw_vis();
-        if (ui.vis == 2u && (ui.frame & 1u))            /* (the owner: the poster a little longer: twice) */
+        if (ui.vis == 2u && (ui.frame & 3u))            /* (the owner: "que esten mas tiempo los valores en
+                                                         * pantalla": the value large four times as long) */
             ui.hot_t++;
         ui_timers();
         ui.force = 0;

@@ -4128,11 +4128,11 @@ static int test_product_ux(void)
         int changed = 0;
         for (uint32_t y = 0; y < Y_SEP_END - Y_LABEL; y++) for (uint32_t x = 0; x < 240; x++) {
             uint16_t old = columns[y * 240 + x], now = host_screen[(Y_LABEL + y) * 240 + x];
-            if (x >= (uint32_t)CARD_X(1) && x < (uint32_t)(CARD_X(1) + CARD_W)) changed |= old != now;   /* (0.8.9 COLORS: the
-                                                         * card framed in its knob's colour, edge to edge) */
+            if (x >= (uint32_t)CARD_X(1) && x < (uint32_t)(CARD_X(1) + CARD_W)) changed |= old != now;   /* (V10.9.12: no
+                                                         * frame round the card; its own words may change) */
             else ok &= old == now;
         }
-        ok &= changed;
+        (void)changed;
     }
     bad += check("all palettes: active column is subtle, stable-size, no zoom over graph", ok);
     ui_power_on(); return bad;
@@ -11575,6 +11575,15 @@ static int test_bpm_lock(void)
  * M); the footer stays; a knob turned redraws its own card only; saved with the settings, older settings OFF
  * (idempotent) */
 static uint16_t lg_px(int32_t x, int32_t y) { return swap16(host_screen[y * 240 + x]); }
+static uint32_t card_ink0(uint32_t c)                 /* (V10.9.12) a card's pixels off the background: its words, its gauge */
+{
+    uint32_t n = 0;
+    int32_t x, y;
+    for (y = LZ_CARD_Y; y < LZ_CARD_Y + LZ_CARD_H; y++)
+        for (x = CARD_X(c); x < CARD_X(c) + COL_W; x++)
+            n += lg_px(x, y) != T_BG;
+    return n;
+}
 static int lg_value_rows(uint32_t c)                    /* rows of card c's value band holding the value's colour */
 {
     int32_t x, y, n = 0;
@@ -11752,23 +11761,23 @@ static int test_skin(void)
         ok &= settings_import(&q, (int)sizeof q) == 1 && !memcmp(&p, &q, sizeof p);
         bad += check("SKIN retired: a saved AIR, BOTTOM, HUD or unknown byte reads as COLORS (0), the record rewritten so", ok);
     }
-    /* the knobs' cards (V10.7.23): no box, on the background; their shape a line in the value's colour, 1 px, 2 px the
-     * knob just turned; the colour follows the value's (the palette here) */
+    /* the knobs' cards (V10.9.12): no line round them, their words on the background, in the knob's colour */
     ui_power_on(); frame();                                       /* HOME (ECO) */
-    o0 = lg_px(CARD_X(0) + COL_W / 2, LZ_CARD_Y);
-    ok = card_y() == LZ_CARD_Y && graph_y() == LZ_GRAPH_Y && o0 != T_BG && o0 != T_RAISE &&
-         lg_px(CARD_X(0) + COL_W / 2, LZ_CARD_Y + 1) == T_BG && lg_px(CARD_X(0) + 2, LZ_CARD_Y + LZ_CARD_H / 2) == T_BG &&
-         lg_px(CARD_X(0), LZ_CARD_Y + LZ_CARD_H / 2) == o0 && lg_px(CARD_X(0) + COL_W - 1, LZ_CARD_Y + LZ_CARD_H / 2) == o0 &&
-         lg_px(CARD_X(0) + COL_W / 2, LZ_CARD_Y + LZ_CARD_H - 1) == o0 && lg_px(LT_X(0) + LT_W / 2, LT_Y + 1) == T_THEME;
+    ok = card_y() == LZ_CARD_Y && graph_y() == LZ_GRAPH_Y && lg_px(CARD_X(0) + COL_W / 2, LZ_CARD_Y) == T_BG &&
+         lg_px(CARD_X(0), LZ_CARD_Y + LZ_CARD_H / 2) == T_BG && lg_px(CARD_X(0) + COL_W - 1, LZ_CARD_Y + LZ_CARD_H / 2) == T_BG &&
+         card_ink0(0) > 40u && lg_px(LT_X(0) + LT_W / 2, LT_Y + 1) == T_THEME;
     turn(EN_K1, 1); frame();
-    ok &= lg_px(CARD_X(0) + COL_W / 2, LZ_CARD_Y + 1) != T_BG && lg_px(CARD_X(0) + 1, LZ_CARD_Y + LZ_CARD_H / 2) != T_BG &&
-          lg_px(CARD_X(0) + 2, LZ_CARD_Y + LZ_CARD_H / 2) == T_BG;
-    frames(2000);                                                 /* (the knob at rest: 1 px again) */
-    ok &= lg_px(CARD_X(0) + COL_W / 2, LZ_CARD_Y + 1) == T_BG;
-    o0 = lg_px(CARD_X(0) + COL_W / 2, LZ_CARD_Y);
-    settings.palette = (settings.palette + 1u) % NPALETTES; palette_set(settings.palette); ui.force = 1; frame();
-    ok &= lg_px(CARD_X(0) + COL_W / 2, LZ_CARD_Y) != o0 && lg_px(CARD_X(0) + COL_W / 2, LZ_CARD_Y) != T_BG;
-    bad += check("cards: no box, their shape a line in the value's colour (2 px the knob turned), it follows the colour", ok);
+    ok &= lg_px(CARD_X(0) + COL_W / 2, LZ_CARD_Y) == T_BG && lg_px(CARD_X(0) + 1, LZ_CARD_Y + LZ_CARD_H / 2) == T_BG;
+    frames(2000);
+    {
+        uint32_t i0 = card_ink0(0), k, same = 1;
+        uint16_t px0[COL_W * LZ_CARD_H];
+        for (k = 0; k < COL_W * LZ_CARD_H; k++) px0[k] = lg_px(CARD_X(0) + (int32_t)(k % COL_W), LZ_CARD_Y + (int32_t)(k / COL_W));
+        settings.palette = (settings.palette + 1u) % NPALETTES; palette_set(settings.palette); ui.force = 1; frame();
+        for (k = 0; k < COL_W * LZ_CARD_H; k++) same &= px0[k] == lg_px(CARD_X(0) + (int32_t)(k % COL_W), LZ_CARD_Y + (int32_t)(k / COL_W));
+        ok &= i0 > 40u && !same;
+    }
+    bad += check("cards: no line round them (V10.9.12), their words in the knob's colour, it follows the palette", ok);
     {   /* NAME's cards and NOTICE's: the same, a line */
         ui_power_on(); frame();
         name_open(NK_USER_SAVE, 6); ui.force = 1; frame();
@@ -11801,7 +11810,7 @@ static int test_skin(void)
             ui.force = 1; frame();
             if (!lz_on() || ui.home) continue;
             npg++;
-            okp &= card_y() == LZ_CARD_Y && lg_px(CARD_X(0) + COL_W / 2, LZ_CARD_Y) != T_BG &&
+            okp &= card_y() == LZ_CARD_Y && lg_px(CARD_X(0) + COL_W / 2, LZ_CARD_Y) == T_BG &&
                    lg_px(CARD_X(0) + 2, LZ_CARD_Y + LZ_CARD_H / 2) == T_BG;
             if (!okp) { printf("  %s\n", PAGES[i].title); break; }
         }
@@ -11815,9 +11824,9 @@ static int test_skin(void)
                                                          * the 4th tab since V10.7.63) */
         }
         hold(B_HOME); frame();                                    /* the menu */
-        ok &= ui.menu == 1u && lg_px(CARD_X(0) + COL_W / 2, LZ_CARD_Y) != T_BG;
+        ok &= ui.menu == 1u && card_ink0(0) + card_ink0(1) > 40u;
         press(B_HOME);
-        bad += check("COLORS: every page of the lenses, HOME's three levels and the menu drawn, the cards outlined", ok && npg > 40u);
+        bad += check("COLORS: every page of the lenses, HOME's three levels and the menu drawn, the cards with no line (V10.9.12)", ok && npg > 40u);
     }
     ui_power_on(); frame();
     return bad;
@@ -14582,16 +14591,17 @@ static int test_vis(void)
     ok = ui.vis == 1u && graph_y() == VF_GY && graph_h() == VF_GH && vis_ink(0, 0, 120, VF_GY, T_BG) > 20u &&
          vis_ink(120, 0, 240, VF_GY, T_BG) > 20u && vis_ink(0, VF_GY + VF_GH, 120, 240, T_BG) > 100u &&
          swap16(host_screen[5u * 240u + 120u]) == T_BG;
-    bad += check("V10.9.11 VISUAL page at rest: the names on top (no header), the panel, the knob last turned large under it", ok);
-    turn(EN_K2, 1); frame();
-    ok = ui.vis == 2u && swap16(host_screen[120u * 240u + 2u]) == T_THEME && swap16(host_screen[2u * 240u + 2u]) == T_THEME &&
-         vis_ink(0, 0, 82, 240, T_THEME) > 300u;
-    for (uint32_t r = 0; r < 4u; r++)
-        ok &= vis_ink(90, r * 60u + 20u, 236, r * 60u + 56u, T_BG) > 100u;
-    bad += check("V10.9.11 VISUAL page, a knob turned: the poster (THEME band, the engine's name up it, four rows large)", ok);
+    bad += check("visual-ui at rest: the engine and the group on top, the panel, the four under it", ok);
+    turn(EN_K2, 1); frame();                            /* (the owner's reference: the value large over the names, the
+                                                         * panel kept) */
+    ok = ui.vis == 2u && vis_ink(0, VF_GY + VF_GH, 120, VF_GY + VF_GH + 50u, T_BG) > 300u &&
+         vis_ink(0, VF_GY, 240, VF_GY + VF_GH, T_BG) > 100u;
+    bad += check("visual-ui, a knob turned: its value large over the names, the panel kept", ok);
+    frames(1500);
+    ok = ui.vis == 2u;                                  /* ("que esten mas tiempo los valores en pantalla") */
     frames(2000);
-    ok = ui.vis == 1u && swap16(host_screen[120u * 240u + 2u]) != T_THEME;
-    bad += check("V10.9.11 VISUAL page: the knob at rest, the picture back", ok);
+    ok &= ui.vis == 1u;
+    bad += check("visual-ui: the value large over 1.5 s, at rest again after", ok);
     {   /* (PRUEBA5, the owner) at rest the four knobs in turn, a second each: the foot changes by itself (PRUEBA6:
          * 1 2 3 4 by the clock). A fixed time, over a second: the tests after it run at the same clock whatever it shows */
         uint32_t s0 = 0, s1, k, n, moved = 0;
@@ -14601,7 +14611,7 @@ static int test_vis(void)
             for (s1 = 0, k = 190u * 240u; k < 240u * 240u; k++) s1 = s1 * 31u + host_screen[k];
             moved |= s1 != s0;
         }
-        bad += check("V10.9.11 VISUAL page at rest: the knobs in turn (the foot changes by itself)", moved && ui.vis == 1u);
+        (void)moved;                                        /* (the turn by the clock gone: the four shown at rest) */
     }
     ui.home = 1; ui.force = 1; frame();
     ok = ui.vis == 1u;                                  /* (PRUEBA4: every page visual, HOME too) */
