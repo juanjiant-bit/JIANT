@@ -60,18 +60,18 @@ static void graph_lib(void)
  * wave, the song's rows, everything), at the right the scope's actions; under them a bar fills while OCT+ is held */
 static __attribute__((noinline)) void graph_lz_tools(void)
 {
-    static const char WHAT[] = "CLEAR PROJECT\0" "CLEAR SEQ\0" "INIT SOUND\0" "DELETE ROW\0" "CLEAR SONG";   /* (V10.8.71: packed, str_nth) */
-    static const char ON[] = "EVERYTHING\0" "STEPS + AUTO\0" "ENGINE DEFAULT\0" "\0" "ALL ROWS";   /* (V10.8.71: packed, str_nth) */
+    static const char WHAT[] = "CLEAR PROJECT\0" "CLEAR SEQ\0" "INIT SOUND\0" "DELETE ROW\0" "CLEAR SONG\0" "CPU TEST";   /* (V10.8.71: packed, str_nth) */
+    static const char ON[] = "EVERYTHING\0" "STEPS + AUTO\0" "ENGINE DEFAULT\0" "\0" "ALL ROWS\0" "HEAVY SONG";   /* (V10.8.71: packed, str_nth) */
     uint32_t a = ui.act ? ui.act - 1u : 0u, sc = TL_SC[a], c, n = 0, h = graph_h(), i;
     int32_t hold = tl_t0 ? (int32_t)(fm1_ms - tl_t0) * 232 / (int32_t)TL_HOLD : 0;
     uint16_t col = !ui.act ? T_DIM : sc == 1u ? T_THEME : sc == 2u ? T_ACCENT : sc == 3u ? T_MID : T_TEXT;
     char b[12];
     {   /* what the action takes, a word in its scope's colour (V10.8.53: its picture, the steps, a wave, the rows, gone) */
-        static const char SCW[] = "PROJECT\0" "TRACK\0" "SOUND\0" "SONG";   /* (V10.8.71: packed, str_nth) */
+        static const char SCW[] = "PROJECT\0" "TRACK\0" "SOUND\0" "SONG\0" "SYSTEM";   /* (V10.8.71: packed, str_nth) */
         cv_ring(4, 4, 76, 76, 38, col);                 /* (V10.8.94: a circle, was a square) */
-        cv_text_in(4, 38, 76, &AF_X, str_nth(SCW, (unsigned)(sc & 3u)), col, T_SURF);
+        cv_text_in(4, 38, 76, &AF_X, str_nth(SCW, (unsigned)(sc % 5u)), col, T_SURF);
     }
-    for (c = 0; c < 5u; c++) {                           /* the scope's actions */
+    for (c = 0; c < 6u; c++) {                           /* the scope's actions */
         int32_t y = 4 + (int32_t)n * 26;
         int sel = ui.act == c + 1u;
         uint16_t bg = sel ? T_TINT : T_SURF;
