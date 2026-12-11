@@ -216,7 +216,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_ROOT] = PD("ROOT", F_NOTE, 0, 11, 0),
     [P_SCALE] = PEN("SCALE", N_SCALE, 0),
     [P_QUANT] = PEN("QUANT", N_QUANT, 0),
-    [P_TRANS] = PD("TRANS", F_SEMI, -24, 24, 0),
+    [P_TRANS] = PD("TRANS", F_SEMI, -36, 36, 0),   /* (beta100: +-3 octaves, GRAIN's TUNE) */
     [P_SLEN] = PD("LEN", F_STEPS, 1, NSTEP, 16),
     [P_SDIV] = PEN("DIV", N_DIV, 2),
     [P_SSWING] = PD("SWING", F_PCT, 0, 100, 0),
@@ -392,6 +392,10 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         return &GP[G_DJF];
     if (id == P_SIMG)                                 /* (V10.49) a track's STEREO IMAGE */
         return &SIMG_DESC;
+    if (id == P_TRANS && eng_idx(t->eng_req) == ENGI_GRAIN) {   /* (beta100) GRAIN's TUNE page: the part's TRANS */
+        static const param_desc_t GR_TUNE = PD("TUNE", F_SEMI, -36, 36, 0);
+        return &GR_TUNE;
+    }
     if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
         const engine_t *e = ENGINES[eng_idx(t->eng_req)];
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
@@ -1158,6 +1162,10 @@ static const page_t PAGES[] = {
                                                          * CONTRAST DENSITY VARIA in ENV DEST's PITCH SHAPE LOOP (nothing on
                                                          * DRUM-S: its own envelope, ear.c EAR_X), its FILTER (the kit's ENV on
                                                          * the part's filter) the fourth; ENV DEST gone on DRUM-S (ui.c) */
+    /* (beta100, the owner: "grain no tiene tune, no se puede bajar octavas para hacer bajos") GRAIN's TUNE, after its
+     * CLOUD: the part's TRANS (every note, the keys and the sequence alike, +-3 octaves), FORMANT (EDIT 5's), GLIDE
+     * (PLAY's), DETUNE (EDIT 2's) */
+    {"TUNE", FAM_EDIT, SC_TRACK, GR_NONE, {P_TRANS, P_DXIMG, P_GLIDE, P_E6}},
 };
 #define SPLIT_PAGE(pg) ((uint32_t)((pg)->graph - GR_SPLIT) < 2u)
 #define FIT_PAGE(pg) ((pg)->graph == GR_STEPS && (pg)->id[1] == 0xFFu)   /* RHYTHM (BAR: KNOB 2 LEN) */

@@ -471,7 +471,7 @@ gr_smp 44 text
 grain_block 208 text * ear_sides
 grain_note_on 268 text * gr_smp
 grain_post 28 text *
-grain_render 3028 text * ear_rate gr_smp srd_lerp umul64
+grain_render 3036 text * ear_rate gr_smp srd_lerp umul64
 grain_slot 22 text
 graph_project_used 182 text as_mix part_scan project_name
 grid_acc 140 text grid_hit grid_own step_accents_of step_lanes_of
@@ -762,7 +762,7 @@ mod_dst_offer 32 text bt_hw_seg
 mod_dst_offer_bt 2 bt
 mod_dst_ok 64 bt track_desc
 mod_dst_scope 28 text
-mod_end 62 text *
+mod_end 62 text
 mod_midi 54 text
 mod_param 34 text
 mod_track_desc 72 text !
@@ -902,7 +902,7 @@ page_entered 526 text cur_page ev_fix fmt_cat fmt_int lens_on lock_page_ok str_c
 page_first 28 text
 page_go 66 text cursor_set tsel_p
 page_tap 348 text chain_busy cp_held cp_keys_used cur_page lock_held motion_clear_locks tsel_p
-page_visible 558 text ear_nx trk_eng trk_engp tsel_p
+page_visible 586 text ear_nx trk_eng trk_engp tsel_p
 palette_from_stored 38 text
 palette_set 98 text memcpy ux_mix
 palette_to_stored 26 text
@@ -1116,7 +1116,7 @@ rec_len 64 text
 rec_note 60 text live_swap rec_note_at
 rec_note_at 932 text div_samples rec_drum rec_repeats seq_src st_micro_set step_samples step_set_lmode trk_vmode
 rec_on 134 text trk_index
-rec_release 90 text * live_swap rec_end
+rec_release 90 text live_swap rec_end
 rec_repeats 170 text seq_src step_ratchet
 rec_set 40 text rp_get rp_put
 rec_tap 358 text chain_busy cp_held cp_keys_used cur_page grid_on seq_counting tsel_p ui_message undo_mark
@@ -1347,7 +1347,7 @@ track_clearable 30 text motion_count seq_is_empty
 track_comb 656 text pitch_inc soft_knee
 track_defaults 26 text
 track_defaults_steps 106 text chain_busy motion_reset step_clear trk_index
-track_desc 160 text ! ear_nx
+track_desc 180 text ! ear_nx
 track_dist 816 hot_text ! dist_amp dist_shape
 track_filter 460 text tf_run
 track_follow_peak 314 text *
