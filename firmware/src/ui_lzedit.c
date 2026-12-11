@@ -36,7 +36,9 @@ static __attribute__((noinline)) void graph_sound_lz(const track_t *t)
     /* (V10.7.15, the owner) no parameter list beside the being: the knobs' cards above say the same. SCOPE OFF (the
      * default): the creature (or the generic being) on the whole panel; SCOPE ON: the being left, the scope tall right */
     if (!ui_scope) {
-        if (!vx_draw(t, 4, 2, 232, (int32_t)cv_h - 4, -1))
+        if (ui.vis ? !vx_draw(t, -60, -77, 360, 366, -1)   /* (visual-ui, the owner: the creatures "grandiosas": 1.55 x,
+                                                         * round (120, 106), past the screen's sides where they reach) */
+                   : !vx_draw(t, 4, 2, 232, (int32_t)cv_h - 4, -1))
             graph_being_at(t, 120 * 16, ((int32_t)cv_h / 2) * 16, 34 * 16);
     } else {
         if (!vx_draw(t, 8, 14, 108, (int32_t)cv_h - 28, -1))          /* (0.9.4 / 0.9.6: the engines' own creatures: ui_engvis.c) */

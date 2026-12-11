@@ -2301,7 +2301,7 @@ static void vis_zt(int32_t x, int32_t y, uint32_t z, const char *s, uint16_t fg,
         cv_text_on(x, y, &AF_M, s, fg, bg);
     cv_zm = 0;
 }
-static void vis_name(int32_t x, int32_t y, const char *s, uint16_t fg)
+static void vis_name(int32_t x, int32_t y, const char *s, uint16_t fg, int32_t mw)
 {                                                       /* (the owner: "las palabras chiquitas ... mas bulky y separadas
                                                          * asi se leen desde mas lejos") a knob's name at the foot: M
                                                          * spaced 2 where it fits its column, else S spaced, else S cut */
@@ -2310,12 +2310,12 @@ static void vis_name(int32_t x, int32_t y, const char *s, uint16_t fg)
     int32_t sp = 2, n = 0, foot = y;
     while (s[n])
         n++;
-    if (text_w(f, s) + sp * (n - 1) > 52)
+    if (text_w(f, s) + sp * (n - 1) > mw)
         f = &AF_S;
-    if (text_w(f, s) + sp * (n - 1) > 52)
+    if (text_w(f, s) + sp * (n - 1) > mw)
         sp = 1;
-    if (text_w(f, s) + sp * (n - 1) > 52) {
-        text_fit(t, sizeof t, s, &AF_S, 52);
+    if (text_w(f, s) + sp * (n - 1) > mw) {
+        text_fit(t, sizeof t, s, &AF_S, mw);
         cv_text(x, foot - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, t, fg);
         return;
     }
@@ -2372,6 +2372,9 @@ static void draw_vis_over(void)
     fmt_int(t + 4, song.g[G_BPM]);
     if (w + 10 + text_w(&AF_S, t) <= x - 10)            /* (where it fits between them) */
         cv_text_in(w, 18 - AF_S_CAP_H - AF_S_CAP_Y, x - w, &AF_S, t, song.playing ? T_THEME : T_MID, T_BG);
+    if (toast_on())                                     /* (the owner: the engine's or the preset's name "arriba justo abajo
+                                                         * del titulo, con la nueva tipografia bulky": no pill) */
+        vis_name(8, 44, ui.msg, T_ACCENT, 224);
     cv_oy_set(174);                                        /* the foot (66 rows) */
     for (c = 0; c < 4u; c++) {                          /* the four names at the foot, small, each in its place (the
                                                          * owner: "prefiero que los nombres queden abajo, el numero bien
@@ -2379,7 +2382,7 @@ static void draw_vis_over(void)
         x = (int32_t)c * 60 + 6;
         if (!vz_l(c)[0])
             continue;
-        vis_name(x, 64, vz_l(c), c == h ? T_THEME : T_MID);
+        vis_name(x, 64, vz_l(c), c == h ? T_THEME : T_MID, 52);
         if (ui.vis == 1u) {                             /* at rest: the values over them, small */
             text_fit(t, sizeof t, vz_v(c), &AF_M, 52);  /* (a long name, cut short in its column) */
             w = cv_text(x, 46 - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, t, T_TEXT);

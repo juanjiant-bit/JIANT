@@ -2269,8 +2269,6 @@ static void draw_graph(void)
             cv_cy1 = 120;
             cv_oy_set(0);
             ux.surf = surf;
-            if (toast_on())
-                toast_pill();
             draw_vis_over();
             cv_band_blit(s * 120u);
         }
