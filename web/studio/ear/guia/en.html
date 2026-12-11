@@ -6,13 +6,13 @@
 <title>JIANT EAR · Guide</title>
 <style>
 /* VOICE: a friend explaining the instrument, plain words, steps you can follow with the FM-1 in hand
-   IDEA: the receiver's manual, noir: black night, white text, white planes for emphasis; a city of white planes caught from the air
-         over the title (../noir.js), the parts of the guide as numbered bands, steps as white squares
+   IDEA: the receiver's manual, noir: black night, white text, white planes for emphasis; (beta91) the receiver's LED panel
+         over the title (../led.js), the parts of the guide as numbered bands, steps as white squares
    LAYOUT: one column for a phone; a contents row of outlined tags, then the parts */
 *{box-sizing:border-box;min-width:0}
 body{overflow-x:hidden}
-.gb{position:relative;height:clamp(180px,26vw,300px);overflow:hidden;border-bottom:1px solid #fff}
-.gb canvas{position:absolute;left:0;top:0;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.gb{position:relative;height:clamp(180px,26vw,300px);overflow:hidden}
+.gb canvas{display:block;width:100%;height:100%}
 main{max-width:760px;margin:0 auto;padding:10px 20px 40px;counter-reset:part}
 .top{display:flex;align-items:center;gap:12px;margin:22px 0 8px}
 .top a{font-size:14px}
@@ -55,7 +55,10 @@ section.c .tip{border-color:#000}
 <style id="ear-skin">
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
- * (JIANT EAR) NOIR: the site as the receiver's screen. Pure black night, white text and white planes, no greys, no colour.
+ * (JIANT EAR) LED (beta91, the owner: "actualiza la pagina con esta estetica"): the site as the receiver's dot panel, over
+ * the NOIR skin. A page of unlit dots (#151515 on black, as the device's LED_OFF) under everything; the device's four
+ * lights (#151515 #4a4a4a #8c8c8c #fff) as the only inks; the band on top a row of dots with one lit needle.
+ * (NOIR, before:) the site as the receiver's screen. Pure black night, white text and white planes, no greys, no colour.
  * Emphasis by inversion (white block, black text) or a 1px white line. Type: JetBrains Mono (SIL OFL 1.1,
  * fonts/OFL-JetBrainsMono.txt), cut to Latin, as "EAR Mono"; bold uppercase for labels. Put into every page before </head>
  * (installer, editor, emulator, velocity, guide, front page), the faces inlined. */
@@ -72,6 +75,9 @@ section.c .tip{border-color:#000}
   color-scheme: dark !important;
 }
 html, body { background: #000 !important; color: #fff !important; }
+/* (LED) the panel's unlit dots under every page */
+html { background: radial-gradient(circle at 3px 3px, #151515 0 2px, transparent 2.2px) 0 0 / 6px 6px, #000 !important; }
+body { background: transparent !important; }
 body { margin: 0; }
 body { font-family: "EAR Mono", ui-monospace, Menlo, Consolas, monospace !important; font-weight: 400 !important;
        letter-spacing: 0; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
@@ -90,10 +96,10 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
   outline: 1px solid #fff !important; outline-offset: 3px !important; }
 
 /* the dial: a band of station ticks over every page, a fixed needle at the centre */
-.ear-band { position: relative; height: 22px; margin: 0; border-bottom: 1px solid #fff;
-  background: repeating-linear-gradient(90deg, #fff 0 1px, transparent 1px 10px) bottom / 100% 6px no-repeat,
-              repeating-linear-gradient(90deg, #fff 0 1px, transparent 1px 50px) bottom / 100% 12px no-repeat; }
-.ear-band i { position: absolute; left: 50%; bottom: -1px; width: 3px; height: 21px; margin-left: -1px; background: #fff; }
+.ear-band { position: relative; height: 18px; margin: 0;
+  background: radial-gradient(circle at 3px 3px, #4a4a4a 0 2px, transparent 2.2px) 0 6px / 6px 6px repeat-x; }
+.ear-band i { position: absolute; left: 50%; top: 0; width: 6px; height: 18px; margin-left: -3px;
+  background: radial-gradient(circle at 3px 3px, #fff 0 2px, transparent 2.2px) 0 0 / 6px 6px repeat-y; }
 .ear-band b { position: absolute; left: 50%; top: 3px; margin-left: 10px; font: 800 10px/1 "EAR Mono", monospace; letter-spacing: .12em;
   background: #000; padding: 0 5px; }
 
@@ -207,7 +213,7 @@ kbd { background: #000 !important; border: 1px solid #fff !important; border-rad
 </style>
 </head>
 <body><div class="ear-band" aria-hidden="true"><i></i></div>
-<div class="gb"><canvas data-noir="city" data-seed="7" data-glitch=".8" data-foot=".7" data-bleed='{"l":.2,"r":.2,"t":.05,"b":.35}' role="img" aria-label="A city of white planes, in one-bit dots"></canvas></div>
+<div class="gb"><canvas data-led="hero" data-glitch=".03" role="img" aria-label="The receiver's panel in dots: a dome rising over a dotted horizon, rings of signal going out"></canvas></div>
 <main>
   <p class="lang"><a href="./">Español</a> · <b>English</b></p>
   <div class="top"><h1>EAR Guide</h1></div>
@@ -473,7 +479,7 @@ kbd { background: #000 !important; border: 1px solid #fff !important; border-rad
 
   <p class="small">GPL-3.0 · Juan Jiant · based on Felucca (Leo Kuroshita, Hügelton Instruments) · OBJETO bank: samples from the free library <a href="https://drive.google.com/drive/folders/12T5M8vR0Oa6RjI6TuzUAjPpdHDKAT16o">"Stems, Loops, and Samples"</a> by <b>Guido1291</b> (shared on Reddit, r/WeAreTheMusicMakers, free to use).</p>
 </main>
-<script src="../noir.js"></script>
-<script>NOIR.start();</script>
+<script src="../led.js"></script>
+<script>LED.start();</script>
 </body>
 </html>
