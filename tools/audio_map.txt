@@ -499,7 +499,7 @@ home_is 54 text home_level
 home_level 18 text
 home_life 6 text
 home_macros 6 text
-home_param 106 text home_life trk_engp tsel_p
+home_param 118 text home_life trk_engp tsel_p
 hot_gauge_column 34 text gauge_column val_col
 hot_text_column 26 text val_col
 hot_unit_column 34 text unit_column val_col
@@ -914,7 +914,7 @@ param_fit 20 text
 param_format 842 text desc_nm desc_unit fmt_fix fmt_int name_of str_cpy str_nth
 param_kept 52 text
 param_store_def 18 text param_desc_of
-param_turn 250 text enum_order enum_rank name_of
+param_turn 302 text enum_order enum_rank name_of
 params_by_count 58 text
 part_all 134 text part_win seq_release song_base_begin song_base_end
 part_dice 480 text apply_preset_to chain_busy confirm_open dk_vis_take drum_elsewhere rng snd_role_of track_desc trk_eng tsel_p undo_mark
