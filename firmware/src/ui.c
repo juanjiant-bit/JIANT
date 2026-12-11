@@ -614,7 +614,7 @@ static uint32_t large_kind(void)
  * mock-up's (LZ_*), under its level tabs; a layer's map over it: the usual layout */
 /* (V10.9.08, the owner: "visual primero"; V10.9.11 his mock-ups) an EDIT/ENV/LFO/SCL/GLO lens page: the panel 32..182
  * under the names, the knob last turned under it; a knob turning (ui.hot_t): the poster (ui_draw.c draw_vis, ui.vis) */
-#define VF_GY 32u
+#define VF_GY 24u   /* (the owner: "las visuales lo mas grandes posibles": the top line 24, the foot 66) */
 #define VF_GH 150u
 static uint32_t card_y(void) { return lz_on() ? LZ_CARD_Y : Y_LABEL; }
 static uint32_t foot_y(void) { return lz_on() ? LZ_FOOT_Y : Y_FOOT; }
