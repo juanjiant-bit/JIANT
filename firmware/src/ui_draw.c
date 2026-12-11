@@ -2318,9 +2318,10 @@ static void draw_vis(void)
     uint32_t lv, at, i, m, c, h = ui.hot_col & 3u, sig = ui.vis * 977u + h * 131u + ux.gen;
     int32_t z, w, f;
     if (ui.vis == 1u) {                                 /* (the owner: "los knobs podrian ir de 1 a 4 cambiando cada 1
-                                                         * segundo") at rest the four in turn, a second each, from the
-                                                         * one last turned; a column with no knob passed over */
-        h += (fm1_ms - ui.knob_ms) / 1000u;
+                                                         * segundo"; "que vaya 1 2 3 4 1 2 3 4 ... asi uno sabe que
+                                                         * tiene la pagina") at rest the four in order, a second each;
+                                                         * a column with no knob passed over */
+        h = fm1_ms / 1000u;
         for (i = 0; i < 3u && !vz_l(h & 3u)[0]; i++)
             h++;
         h &= 3u;
