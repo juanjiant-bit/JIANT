@@ -2371,7 +2371,8 @@ static void ui_input_frame(void)
     for (k = 0; k < NTRK; k++)                          /* a retired engine's sound any other way (core.h): ANALOG */
         if (eng_gone(trk[k].eng_req))
             set_engine_of(&trk[k], ENGI_PHYS_TO);
-    perf_latch_on = fx_latch & 1u;                      /* (MENU > FX LATCH; a settings load sets it too) */
+    perf_latch_on = fx_latch & 1u;
+    perf_pkeys = (uint8_t)((ui_help_off >> 5) & 1u);                      /* (MENU > FX LATCH; a settings load sets it too) */
     fx_usb_fixed = (ui_prefs & PREF_USB_FIXED) != 0u;   /* (MENU > USB LEVEL: fx.c, audio.c) */
     fx_usb_gain = USB_GAIN[fx_usb_fixed ? usb_lvl % 5u : 0u];   /* (0.7.0) .. and its attenuation (usb.c uac_tap) */
     mo_lvl = (uint8_t)(midi_out_mode & 3u);             /* (0.6.72) MENU > MIDI OUT (seq.c) */
