@@ -495,7 +495,7 @@ at 1..3 and hides 6 5 8: what it sets still plays the right kit, and the device 
 | 22 WATCH | on (0/1; v4: 3 = also `TRACK_CHANGED`; 1.0: bit 2 `TRANSPORT`, bit 3 `PUNCH`, bit 4 `MUTATE`; V10.8.33: bit 5 `UI`) | the bits it took: on (bit 0), bit 1 (v4 firmware), bits 2..4 (1.0 firmware; older answers 3 or 1), bit 5 (V10.8.33 on). While on, the device pushes cmds 23, 24, 26 (and 32 with bit 1, 40 / 41 / 42 / 43 with bits 2 / 3 / 4 / 5) |
 | 23 CHANGED (push) | — | scope, id, v14 |
 | 24 RELOAD (push) | — | engine, preset, then (v3) the selected track |
-| 25 PING | — | 0 |
+| 25 PING | — | 0, then (V10.9.14) the audio's load now (Q8 / 2: × 200 / 256 for %), its peak since power-on (% / 2), the late halves and the voices shed (7 bits each, wrapping): JIANT Studio's CPU TEST reads them while its song plays; older firmware: 0 alone |
 | 26 STEP_CHANGED (push) | — | index, then (v3) the selected track |
 
 | cmd (v3) | Request args | Reply args |

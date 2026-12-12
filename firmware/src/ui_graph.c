@@ -2072,9 +2072,8 @@ static C2_FN void clay_mass(uint32_t tr, uint32_t run)   /* (in the second segme
         if (lit) og_line_a(q - 40, y, q + 40, y, vx_col(on ? 240 : 40), 256);
         else og_node(q, y, 2, vx_col(on ? 240 : 40));
     }
-    q = tot * R >> 14;
-    if (q > 1) og_node(120 * 16, y + R / 2, q > 4 ? 4 : q, vx_col(on ? 210 : 40));
-    else og_line_a(120 * 16 - R / 7, y + R / 2, 120 * 16 + R / 7, y + R / 2, vx_col(on ? 160 : 40), 256);
+    q = (tot * R >> 14) + 1;
+    og_node(120 * 16, y + R / 2, q > 4 ? 4 : q, vx_col(on ? 210 : 40));
 }
 static void draw_vis_over(void);
 static uint32_t vis_sig(void);
