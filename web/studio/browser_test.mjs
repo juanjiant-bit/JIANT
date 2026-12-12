@@ -115,6 +115,18 @@ try {
     ok(before[0] !== before[1] && afterB === before[0] && rows.length === 1 && /2 (songs|canciones)/.test(rows[0]) && /(restored|restaurado)/i.test(stat),
       `projects: slots read (${before.join(", ")}), B saved; a backup kept (${rows[0]}), restored: "${stat}"`);
   }
+  /* (V10.9.14) CPU TEST over USB: the music kept, the test song sent, PLAY (the simulated load up), 30 s measured, the
+     music back */
+  {
+    const q = await page("?mock=1#proj", { width: 1280, height: 900 });
+    q.on("dialog", (d) => d.accept());
+    await q.evaluate((v) => window.studioGo(v), "proj"); await q.waitForTimeout(600);
+    await q.click("#cpugo"); await q.waitForTimeout(3000);
+    const asked = await q.textContent("#cpustat");
+    await q.evaluate(() => { window.__mockLoad = 62; }); await q.waitForTimeout(33000);
+    const res = await q.textContent("#cpures"), stat = await q.textContent("#cpustat");
+    ok(/PLAY/.test(asked) && /^(PASA|PASS)/.test(res) && /6[0-9] %/.test(res) && /(volvió|back)/.test(stat), `CPU TEST: "${asked}" -> "${res}", "${stat}"`);
+  }
   /* wavetables (BYTE): a WAV of a gliding saw into 8 frames, sent to USER 3 of the simulated device, read back */
   {
     const q = await page("?mock=1&fw=byte#wt", { width: 1280, height: 900 });

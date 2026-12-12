@@ -134,6 +134,11 @@ const TEXT = {
     wtBusy: "El equipo está guardando: probá de nuevo en un momento.", wtSlotBad: "Esa ranura no existe en el equipo.",
     tourV_wtT: "Wavetables", tourV_wt: "Convertí cualquier sonido en una wavetable para WAVE de JIANT BYTE y mandala al equipo.", tourV_wtH: "Funciona mejor con sonidos sostenidos: una voz, una cuerda, un drone.",
     vProj: "Proyectos", projTitle: "Proyectos y backups",
+    cpuTitle: "CPU TEST", cpuHelp: "El tema más pesado que la FM-1 tiene que tocar limpio (4 pistas, 160 BPM, todos los efectos). Studio guarda tu música, manda el tema, vos apretás PLAY y mide 30 segundos; después vuelve tu música. No escribe nada en la memoria.",
+    cpuGo: "Empezar CPU TEST", cpuStop: "Cortar", cpuRescue: "Devolver mi música", cpuNoDev: "Conectá la FM-1 por USB (el emulador no sirve para medir).", cpuOld: "Hace falta el firmware V10.9.14 o más nuevo.",
+    cpuConfirm: "Se reemplaza la música actual por el tema del test mientras dura (tu música vuelve al terminar). ¿Seguimos?", cpuSaving: "Guardando tu música…", cpuSending: "Mandando el tema del test…",
+    cpuPlay: "Apretá PLAY en la FM-1.", cpuMeasuring: "Midiendo: faltan %s s · carga ahora %n %", cpuBack: "Devolviendo tu música…", cpuDone: "Listo: tu música volvió.", cpuBackFail: "No pude devolver tu música (%s): tocá «Devolver mi música».",
+    cpuPass: "PASA · carga media %a %, máxima %m % · cortes %l · voces recortadas %v · pico desde que se prendió %p %", cpuFail: "NO PASA · carga media %a %, máxima %m % · cortes %l · voces recortadas %v · pico desde que se prendió %p %",
     projLead: "Tus proyectos y backups. Un backup guarda todo (la música actual, las canciones con sus secciones, los sonidos de usuario y los ajustes) en este navegador y, si querés, en un archivo. Restaurarlo lo devuelve al aparato tal cual. Funciona con la FM-1 conectada o con el emulador.",
     bkNow: "Hacer backup ahora", bkImport: "Importar archivo…", bkAlsoFile: "Descargar también el archivo", bkLibTitle: "Backups", bkLibHelp: "Guardados en este navegador (no se suben a ningún lado). Descargá los importantes: si se borran los datos del navegador, se pierden.",
     bkEmpty: "Todavía no hay backups. «Hacer backup ahora» guarda el primero.", bkDownload: "Descargar", bkRestore: "Restaurar", bkDelete: "Borrar",
@@ -367,6 +372,11 @@ const TEXT = {
     wtBusy: "The device is saving: try again in a moment.", wtSlotBad: "That slot does not exist on the device.",
     tourV_wtT: "Wavetables", tourV_wt: "Turn any sound into a wavetable for JIANT BYTE's WAVE and send it to the device.", tourV_wtH: "Works best with held sounds: a voice, a string, a drone.",
     vProj: "Projects", projTitle: "Projects and backups",
+    cpuTitle: "CPU TEST", cpuHelp: "The heaviest song the FM-1 must play cleanly (4 tracks, 160 BPM, every effect). Studio keeps your music, sends the song, you press PLAY and it measures 30 seconds; then your music comes back. Nothing is written to flash.",
+    cpuGo: "Start CPU TEST", cpuStop: "Stop", cpuRescue: "Bring my music back", cpuNoDev: "Connect the FM-1 over USB (the emulator cannot measure).", cpuOld: "Needs firmware V10.9.14 or newer.",
+    cpuConfirm: "The current music is replaced by the test song while it runs (yours comes back at the end). Go on?", cpuSaving: "Keeping your music…", cpuSending: "Sending the test song…",
+    cpuPlay: "Press PLAY on the FM-1.", cpuMeasuring: "Measuring: %s s left · load now %n %", cpuBack: "Bringing your music back…", cpuDone: "Done: your music is back.", cpuBackFail: "Could not bring your music back (%s): press “Bring my music back”.",
+    cpuPass: "PASS · load avg %a %, max %m % · dropouts %l · voices shed %v · peak since power-on %p %", cpuFail: "FAIL · load avg %a %, max %m % · dropouts %l · voices shed %v · peak since power-on %p %",
     projLead: "Your projects and backups. A backup keeps everything (the current music, the songs and their sections, the user sounds and the settings) in this browser and, if you want, in a file. Restoring it puts it back on the device as it was. Works with the FM-1 connected or with the emulator.",
     bkNow: "Back up now", bkImport: "Import a file…", bkAlsoFile: "Also download the file", bkLibTitle: "Backups", bkLibHelp: "Kept in this browser (nothing is uploaded). Download the ones that matter: clearing the browser's data loses them.",
     bkEmpty: "No backups yet. “Back up now” keeps the first.", bkDownload: "Download", bkRestore: "Restore", bkDelete: "Delete",
@@ -1761,6 +1771,100 @@ async function restore(b) {
 }
 async function loadList() { proj.list = await bkDb.all(); renderProj(); }
 $("bkgo").addEventListener("click", backupNow);
+/* ---- (V10.9.14, the owner: "Se puede hacer el cpu test con jiant studio directamente via usb") CPU TEST: the heaviest
+ * song (song_dice.c cpu_test_song, TRACKS 4, 160 BPM) sent as the current music (BACKUP_PUT object 0), the owner plays
+ * it, PING's load read four times a second for 30 s; then the music that was there put back. Nothing written to flash */
+const CPU_SONG = "eNrtV19r01AUP0272NURuxFGqzXGTbCClBn7N71tbpImzC7UwqJokaaSPIhMKEMEddg9jD745ovIXvShH2C++ZYHP4J+AL/JvFu6rHEP24O4IvldLrnn3N+5l0N+OZyorQc6XAL4Ah4igABDhwwEWTIBuLE/iJj3oKMP39Ind/85xAXgLXg3tpK0Oto0P271vnU3t4a7+pqiKobRNPYJDvZ39lbypapDwTJAgdjzO3uFCsLODDNLHzoIQ6zLGnEcM+6WxDoJOWaUkaQGGHcKZRQ4oyjW5MAtVUnRA4x8uSoFzqjUcCNwi1Cs1AKMUrWuBM4Ic/nbucxBxMpyyG4D3CRmeS5PgcWxyO54jpXYKgVP61lkI89RTTUyYLGsYFueQ4mbJERYbtlrY0ZGpKCXTqu+I/6EAptAIIhdXLoOcCtl3mtpvNbmeZ5LHAia8QWOsYuH0ljQshZKOczlTLlQ51+bLwuTtfkXmJ+ff3ovT9bmdm9XDwUd5nKWXBLnL2jSEfHXgOE9iwc8ckeenLWWJg+PlLz9wdmHSPxw+ZUsf8BPrzuZP8UM46YibjpKJ1w9UTpds/vYr5tH1AtT8V1A2u9Z4lG87b5wm7a+PrjfNQPMyCmDYN3AsuzKHtoy/gMNA2gI8X8gSl5ol0wD4+SsvhpjGedRAs1kuXy7k1vAz/QYgtzALII4MBIOLPZebgDTf0OW9V5/A5r9VykuqzDFG8hgm1ekBJPM6SmWQ4sYbi/RDSjmMv4f6wS+m+zr35bnDVE=";
+const cpu = { on: false, keep: null, stop: null };
+const cpuSay = (s) => { $("cpustat").textContent = s; };
+async function cpuSongBytes() {
+  const z = Uint8Array.from(atob(CPU_SONG), (c) => c.charCodeAt(0));
+  return new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+}
+async function cpuPut(req, bytes) {
+  const put = async (args) => { const a = await req([67, args], { timeout: 4000 }); if (a[2]) throw new Error("rc " + a[2]); };
+  await put([0, 0, ...bkU32(bytes.length), ...bkU32(bkCrc(bytes))]);
+  for (let off = 0; off < bytes.length; off += 256) await put([1, 0, ...bkU32(off), ...bkPack(bytes.subarray(off, off + 256))]);
+  await put([2, 0]);
+}
+async function cpuGet(req) {
+  const o = bkManifestAll(await req([65, []], { timeout: 8000, retries: 1 }))[0], size = o.size, bytes = new Uint8Array(size);   // (the current music, id 0)
+  for (let off = 0; off < size; off += 256) {
+    const n = Math.min(256, size - off), a = await req([66, [0, ...bkU32(off), n & 127, n >>> 7]], { timeout: 2500, retries: 2, match: (r) => r[0] === 0 && bkR32(r, 2) === off });
+    if (a[1]) throw new Error("rc " + a[1]);
+    bytes.set(bkUnpack(a.slice(9), n), off);
+  }
+  if (bkCrc(bytes) !== o.crc) throw new Error("crc");
+  return bytes;
+}
+const cpuPing = async (L) => { const a = await L.link.request(CMD.PING, [], 800); return a.length >= 5 ? { now: a[1] * 200 / 256, peak: a[2] * 2, late: a[3], shed: a[4] } : null; };
+const cpuSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function cpuRun() {
+  if (cpu.on) { cpu.stop = true; return; }
+  const L = projLink();
+  if (!L || state.target !== "fm1") { cpuSay(t("cpuNoDev")); return; }
+  const first = await cpuPing(L).catch(() => null);
+  if (!first) { cpuSay(t("cpuOld")); return; }
+  if (!confirm(t("cpuConfirm"))) return;
+  cpu.on = true; cpu.stop = false; renderCpu();
+  const req = bkRequest(L.link);
+  await exclusive(async () => {
+    try {
+      cpuSay(t("cpuSaving"));
+      cpu.keep = await cpuGet(req);
+      try { localStorage.setItem("jiant-cpu-keep", btoa(String.fromCharCode(...cpu.keep))); } catch (_) {}
+      cpuSay(t("cpuSending"));
+      await cpuPut(req, await cpuSongBytes());
+      cpuSay(t("cpuPlay"));
+      let idle = (await cpuPing(L)).now, s = null, t0 = 0;
+      for (;;) {                                      // the owner's PLAY: the load up; then 30 s
+        await cpuSleep(250);
+        if (cpu.stop) break;
+        const p = await cpuPing(L).catch(() => null);
+        if (!p) continue;
+        if (!s) { if (p.now >= idle + 8 || p.now >= 25) { s = { from: p, n: 0, sum: 0, max: 0 }; t0 = Date.now(); } else { idle = Math.min(idle, p.now); continue; } }
+        s.n++; s.sum += p.now; s.max = Math.max(s.max, p.now); s.last = p;
+        const left = 30 - Math.floor((Date.now() - t0) / 1000);
+        cpuSay(t("cpuMeasuring").replace("%s", left).replace("%n", Math.round(p.now)));
+        if (left <= 0) break;
+      }
+      if (s && s.last && !cpu.stop) {
+        const late = (s.last.late - s.from.late + 128) & 127, shed = (s.last.shed - s.from.shed + 128) & 127, avg = s.sum / s.n;
+        const ok = !late && s.max < 90;
+        $("cpures").hidden = false;
+        $("cpures").textContent = t(ok ? "cpuPass" : "cpuFail").replace("%a", Math.round(avg)).replace("%m", Math.round(s.max))
+          .replace("%l", late).replace("%v", shed).replace("%p", s.last.peak);
+      }
+    } catch (e) { cpuSay(t("bkFail").replace("%s", e.message)); }
+    finally {
+      if (cpu.keep) {
+        try { cpuSay(t("cpuBack")); await cpuPut(req, cpu.keep); cpu.keep = null; try { localStorage.removeItem("jiant-cpu-keep"); } catch (_) {} cpuSay(t("cpuDone")); }
+        catch (e) { cpuSay(t("cpuBackFail").replace("%s", e.message)); }
+      }
+      cpu.on = false; renderCpu();
+    }
+  });
+}
+async function cpuRescue() {                          // a test cut short (the page closed): the music that was there back
+  const L = projLink(); let k = null;
+  try { k = localStorage.getItem("jiant-cpu-keep"); } catch (_) {}
+  if (!L || !k) return;
+  await exclusive(async () => {
+    try { await cpuPut(bkRequest(L.link), Uint8Array.from(atob(k), (c) => c.charCodeAt(0))); localStorage.removeItem("jiant-cpu-keep"); cpuSay(t("cpuDone")); }
+    catch (e) { cpuSay(t("cpuBackFail").replace("%s", e.message)); }
+  });
+  renderCpu();
+}
+function renderCpu() {
+  if (!$("cpugo")) return;
+  let k = null; try { k = localStorage.getItem("jiant-cpu-keep"); } catch (_) {}
+  $("cpugo").textContent = t(cpu.on ? "cpuStop" : "cpuGo");
+  $("cpugo").disabled = !cpu.on && (!projLink() || state.busy || proj.working || state.target !== "fm1");
+  $("cpurescue").hidden = !k || cpu.on;
+}
+$("cpugo").addEventListener("click", cpuRun);
+$("cpurescue").addEventListener("click", cpuRescue);
+
 $("bkimport").addEventListener("click", () => $("bkfile").click());
 $("bkfile").addEventListener("change", async () => {
   const f = $("bkfile").files[0]; $("bkfile").value = "";
@@ -1801,6 +1905,7 @@ function renderProj() {
   if (!$("v-proj")) return;
   const can = !!projLink() && !state.busy && !proj.working;
   $("bkgo").disabled = !can; $("slotsread").disabled = !can; $("bkimport").disabled = proj.working;
+  renderCpu();
   $("slotshelp").textContent = t("slotsHelp");
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const btn = (k, cls, f, dis) => { const b = el("button", "btn" + (cls ? " " + cls : ""), t(k)); b.type = "button"; b.disabled = !!dis; b.addEventListener("click", f); return b; };
@@ -3569,7 +3674,7 @@ function mockAccess() {
       const s = (x) => [...x].map((c) => c.charCodeAt(0)).concat(0), e = (v) => [(v + 8192) & 127, (v + 8192) >> 7];
       deliver(frame(5, [f.a[0], f.a[1], 0, ...e(0), ...e(127), ...e(64), ...s("CUT"), ...s("")])); return;
     }
-    if (f.cmd === CMD.PING) { deliver(frame(CMD.PING, [])); return; }
+    if (f.cmd === CMD.PING) { const l = window.__mockLoad || 20; deliver(frame(CMD.PING, [0, Math.round(l * 128 / 100), l >> 1, window.__mockLate || 0, 0])); return; }   // (CPU TEST: the load)
     if (f.cmd === 9) {                                          // PROJECT: 0 load, 1 save, 2 query
       const [op, k] = f.a;
       if (op === 1) slots[k] = true;
