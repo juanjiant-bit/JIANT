@@ -67,6 +67,8 @@ static volatile int8_t perf_k[4];     /* (codex/djfx) the old knob macros, gone:
                                        * still reads [3], DEPTH) */
 static volatile uint32_t kb_layer;    /* ISR: the keys held that are the layer's, a bit per key */
 static volatile uint32_t perf_held;   /* ISR: the effects held (PF_*) */
+static volatile uint8_t perf_pkeys;     /* main: (beta110) MENU > AUDIO > PUNCH KEYS ON: the keys with a MIDI or LOOP
+                                         * punch-in are its, on the selected track, without FX (seq.c pk_punch) */
 static volatile uint8_t perf_latch_on;   /* main: MENU > FX LATCH ON (#40): a key with FX toggles its effect */
 static volatile uint32_t perf_latched;   /* ISR: the effects latched (FX LATCH; main clears it: OCT-, the menu) */
 static volatile uint32_t perf_act;    /* ISR: .. running (a 1/16 one from its start on) */

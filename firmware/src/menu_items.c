@@ -9,7 +9,7 @@
  * value (MI_VALUES: the rows before them hold one). 1.0.5: in four tabs (MI_TAB). */
 enum { MI_COLOR, MI_SCOPE, MI_LARGE, MI_ANIM, MI_LEDS, MI_SCROFF, MI_SAVER, MI_HELP, MI_PRSCR, MI_FLASH, MI_LCD, MI_HOLD, MI_ACCEL, MI_LATCH, MI_BPMLOCK, MI_SCLLED, MI_MIDIOUT,
        MI_MIDIMAP, MI_LEARN, MI_VEL, MI_VELMIN, MI_AT, MI_VLEARN, MI_LOWCUT, MI_USB,
-       MI_CLICK, MI_CLKLVL, MI_COUNTIN, MI_TRACKS, MI_LOAD, MI_OCTBEND, MI_SERIAL, MI_RESTORE, MI_CPU, MI_CLOCK, MI_BT, MI_PANEL, MI_ABOUT, MI_COUNT };   /* (1.1: the
+       MI_CLICK, MI_CLKLVL, MI_COUNTIN, MI_TRACKS, MI_LOAD, MI_OCTBEND, MI_PUNCHK, MI_SERIAL, MI_RESTORE, MI_CPU, MI_CLOCK, MI_BT, MI_PANEL, MI_ABOUT, MI_COUNT };   /* (1.1: the
                                                                                              * metronome's rows in AUDIO; 1.2: RESTORE LAST in
                                                                                              * SYSTEM, SCALE LEDS in CONTROL; 0.9.9-stab: CPU
                                                                                              * CLOCK in SYSTEM; codex/coherence: INIT SYSTEM gone,
@@ -19,7 +19,7 @@ static const char MI_NAME[] =   /* (V10.8.69: packed, str_nth; was a table of po
     "COLOR\0" "SCOPE\0" "LARGE\0" "ANIM\0" "LEDS\0" "SCREEN OFF\0" "SAVER\0" "HELP\0" "PRESETS\0" "FLASH\0" "PANEL\0"
     "HOLD\0" "KNOB ACCEL\0" "FX LATCH\0" "BPM LOCK\0" "SCALE LEDS\0" "MIDI OUT\0" "MIDI MAP\0" "LEARN\0"
     "VELOCITY\0" "VEL MIN\0" "AFTERTOUCH\0" "VEL LEARN\0" "SPEAKER EQ\0" "USB LEVEL\0" "CLICK\0"
-    "CLICK LEVEL\0" "COUNT-IN\0" "TRACKS\0" "LOAD\0" "OCT BEND\0" "USB\0" "RESTORE LAST\0" "CPU CORES\0"
+    "CLICK LEVEL\0" "COUNT-IN\0" "TRACKS\0" "LOAD\0" "OCT BEND\0" "PUNCH KEYS\0" "USB\0" "RESTORE LAST\0" "CPU CORES\0"
     "CPU CLOCK\0" "BLUETOOTH\0" "CALIBRATION\0" "ABOUT";
 /* 1.0.5: the MENU's tabs (ui_menu.c: ALGORITHM steps between them, PRESETS among one tab's rows; the editor gets a
  * row's tab after its MENU_DESC reply). A tab's rows follow each other in MI order (tests/ui_test.c checks it); at
@@ -52,6 +52,7 @@ static const uint8_t MI_TAB[MI_COUNT] = {
     MTAB_AUDIO,                                                             /* LOAD (JIANT 0.6.30; p1, as main 0.9.12: was
                                                                              * SYSTEM's, whose tile holds seven rows) */
     MTAB_AUDIO,                                                             /* OCT BEND (V10.6z4: CONTROL's eight are full) */
+    MTAB_AUDIO,                                                             /* (beta110) PUNCH KEYS (CONTROL's twelve full) */
     MTAB_SYSTEM, MTAB_SYSTEM, MTAB_SYSTEM, MTAB_SYSTEM,                     /* USB SERIAL, RESTORE LAST, CPU CORES (p1,
                                                                              * main 0.9.12), CPU CLOCK (0.9.9-stab) */
     MTAB_SYSTEM,                                                            /* BLUETOOTH (V10.12, bt.c) */
@@ -125,7 +126,7 @@ static const char OCTBEND_N[] = "OFF\0" "1 ST\0" "2 ST\0" "3 ST\0" "4 ST\0" "5 S
  * floor, AFTERTOUCH's sensitivity (OFF: none), VEL LEARN (RESET: the calibration's seeds back, then ON) */
 /* each: its settings byte, the field's shift, mask and ^ (its stored form), its count, its names (w bytes apart) */
 typedef struct { uint8_t *b; uint8_t sh, m, x, n, w; const char *nm; } vel_row_t;
-static const vel_row_t VEL_ROW[6] = {{&VEL_SET, 0, 3, 2, 4, 7, "OFF\0\0\0\0SOFT\0\0\0NORMAL\0HARD"},
+static const vel_row_t VEL_ROW[7] = {{&VEL_SET, 0, 3, 2, 4, 7, "OFF\0\0\0\0SOFT\0\0\0NORMAL\0HARD"},
                                      {&VEL_SET, 2, 7, 2, 8, 3, "1\0\00010\00020\00030\00040\00050\00064\00080"},
                                      {&VEL_SET2, 4, 15, 5, 11, 4, "OFF\0" "1\0\0\0" "2\0\0\0" "3\0\0\0" "4\0\0\0" "5\0\0\0" "6\0\0\0"
                                                                   "7\0\0\0" "8\0\0\0" "9\0\0\0" "10\0"},   /* (V10.7.23: AFTERTOUCH
@@ -133,7 +134,8 @@ static const vel_row_t VEL_ROW[6] = {{&VEL_SET, 0, 3, 2, 4, 7, "OFF\0\0\0\0SOFT\
                                                          * in bits 0-1 read once: settings_persist.c settings_fix15) */
                                      {&VEL_SET2, 2, 3, 0, 3, 6, "ON\0\0\0\0OFF\0\0\0RESET"},
                                      {&vis_scr, 4, 7, 2, 5, 7, "OFF\0\0\0\0" "1 MIN\0\0" "3 MIN\0\0" "5 MIN\0\0" "10 MIN"},
-                                     {&lcd_pnl, 0, 3, 0, 3, 5, "AUTO\0A\0\0\0\0B"}};   /* (V10.8.63) PANEL: AUTO A B (lcd.c) */   /* (V10.8.56)
+                                     {&lcd_pnl, 0, 3, 0, 3, 5, "AUTO\0A\0\0\0\0B"},
+                                     {&ui_help_off, 5, 1, 0, 2, 4, "OFF\0ON"}};   /* (beta110) PUNCH KEYS, bit 5 (seq.c pk_punch) */   /* (V10.8.63) PANEL: AUTO A B (lcd.c) */   /* (V10.8.56)
                                                          * SAVER, the same kind of row (ui.c VIS_MIN: 5..7 read as 3 MIN) */
 /* (V10.8.63) MENU > DISPLAY > PANEL: 0 AUTO (B on the late-2026 units: flash 0xB36014), 1 A, 2 B; id the flash's JEDEC id
  * at boot (lcd.c fl_jedec_id; 0: none read, A). 1: B (lcd.c lcd_panel_apply) */
@@ -144,7 +146,7 @@ static uint32_t lcd_panel_is_b(uint32_t mode, uint32_t id)
 static const vel_row_t *vel_row(uint32_t row)
 {
     return row >= MI_VEL && row <= MI_VLEARN ? &VEL_ROW[row - MI_VEL] : row == MI_SAVER ? &VEL_ROW[4] :
-           row == MI_LCD ? &VEL_ROW[5] : 0;
+           row == MI_LCD ? &VEL_ROW[5] : row == MI_PUNCHK ? &VEL_ROW[6] : 0;
 }
 /* (JIANT 0.9.9-stab, as 0.9.12) MENU > SYSTEM > CPU CLOCK: 360 MHZ (the default: the boot stage's clock, M-VAVE's V15
  * runs it so with the core rails at 1.60 / 1.38 V, hal/fm1_sys.h fm1_rails_boot) or 320 MHZ (JieLi's rated clock, as

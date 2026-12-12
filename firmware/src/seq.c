@@ -1586,6 +1586,23 @@ static __attribute__((noinline)) void perf_kpress(uint32_t k, int down)
     }
 }
 static void (*const volatile PERF_KP)(uint32_t, int) = perf_kpress;   /* (keyboard_block: its reach) */
+/* (beta110, JIANT FM's CLAY KEYS ON, the owner: punch-ins light and strong) MENU > AUDIO > PUNCH KEYS ON: key k down
+ * without FX, its effect a MIDI one or LOOP 3 (OCT- OCT+ HALF .. RND, LP3: the white keys D4 .. F5, G#4, or the
+ * editor's), the effect on the selected track alone while held; let go through kb_layer, as an FX key (perf_kpress).
+ * A LATCH or QUANT key, the editor open, any other key: a note, as ever. 1: the key is the effect's */
+static __attribute__((noinline)) int pk_punch(uint32_t k)
+{
+    uint32_t e = perf_key(k), s = perf_slot(k), b, i;
+    if (e >= PF_N || !(PF_BIT(e) & (PF_MIDI | PF_LOOPS)) || pk.edit || (s < PK_KEYS && pk.e[s] && (pk.o[s] >> 4 & 3u)))
+        return 0;
+    b = PF_BIT(e);
+    pk.exd |= b; pk.exs |= b;
+    for (i = 0; i < NTRK; i++)
+        pk.mt[i] = i == song.sel ? pk.mt[i] | b : pk.mt[i] & ~b;
+    perf_press(e, 1);
+    return 1;
+}
+static int (*volatile PK_PUNCH)(uint32_t) = pk_punch;   /* (not const: rodata would move the sound's pinned tables) */
 
 /* (0.6.14) LATCH: ARP OFF and ARP 2's HOLD ON, the keys' notes keep sounding when let go; the first key of the next
  * chord (no key down) lets the latched ones go. In the arp's note list (held / nheld / arp_phys, unused with ARP OFF);
@@ -1934,6 +1951,11 @@ static void keyboard_block(void)
                 kb_layer |= 1u << k;
                 if (fx)
                     PERF_KP(k, 1);                /* (V10.7.65: its MODE, the editor) */
+                continue;
+            }
+            if (perf_pkeys && !song.grid && PK_PUNCH(k)) {   /* (beta110) PUNCH KEYS: an effect key, the track's */
+                kb_note[k] = KB_SILENT;
+                kb_layer |= 1u << k;
                 continue;
             }
             if (song.grid >= 2u) {                /* NAME (ui_name.c): every key types, none sounds; (p2) 3: GLO > LIVE
