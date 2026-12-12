@@ -2114,28 +2114,14 @@ static void graph_body(const page_t *pg, const track_t *t, uint16_t c)
                                                       * beings, was the scope) */
     } else if (pg->graph == GR_CLAY) {
         cv_oy_set(0);
-        uint32_t tr = trk_index(t), event = clay_key_event, m = (uint32_t)clay_km[tr] & 3u, ln;   /* (V10.8.79) the key's card:
-                                                         * its MOD's SHAPE, the MOD and its DEST; under it the MOD's line or
-                                                         * EUCLID, REC when the strike went on the line */
-        const char *title = pg->title;
-        char detail[24] = "MOD 1";
-        if (((event >> 10) & 7u) != tr || !event)
-            event = 0;
-        else {
-            int16_t *value;
-            const param_desc_t *d;
-            m = (event >> 8) & 3u;
-            title = str_nth(PNE, event & 127u);
-            d = clay_desc(t, CL_MF(m, 0), &value);
-            str_cat(detail, " > ", sizeof detail - str_len(detail));
-            str_cat(detail, d->names[clamp(*value, d->min, d->max)], sizeof detail - str_len(detail));
-        }
+        uint32_t tr = trk_index(t), m = (uint32_t)clay_km[tr] & 3u, ln;   /* (V10.9.14: the keys the punch-ins: the card the
+                                                         * MOD the pages edit and its LINE or EUCLID; was V10.8.79's key card,
+                                                         * the shape struck and its DEST) */
+        char detail[6] = "MOD 1";
         detail[4] = (char)('1' + m);
-        if (!clay_keys(t))
-            str_cpy(detail, "CLAY KEYS OFF", sizeof detail);
         memcpy(&ln, clay[tr] + CL_LN + 4u * m, 4u);
-        cv_text(6, 4, &AF_X, detail, T_DIM);             /* (V10.8.95) the words small, the clay in the middle */
-        cv_text_r(234, 4, &AF_X, event & 128u ? "REC" : event ? title : ln ? "LINE" : "EUCLID", T_THEME, cv_bg);
+        cv_text(6, 4, &AF_X, clay_keys(t) ? detail : "KEYS OFF", T_DIM);
+        cv_text_r(234, 4, &AF_X, ln ? "LINE" : "EUCLID", T_THEME, cv_bg);
         if (bt_hw_seg()) clay_mass(tr, clay_live(t, tr));   /* (the segment missing: the words alone) */
     } else if (pg->graph == GR_HARM) {               /* (V10.7.70) SCL > HARMONY: the progression's chords */
         cv_oy_set(0);

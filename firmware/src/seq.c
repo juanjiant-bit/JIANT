@@ -1608,6 +1608,8 @@ static __attribute__((noinline)) void perf_kpress(uint32_t k, int down)
     }
 }
 static void (*const volatile PERF_KP)(uint32_t, int) = perf_kpress;   /* (keyboard_block: its reach) */
+static int clay_pk(uint32_t k);                       /* (clay.c, V10.9.14: DRONE CLAY's keys the punch-ins on its track) */
+static int (*volatile CLAY_PK)(uint32_t) = clay_pk;   /* (in the RAM: the sound's tables stay where they were) */
 
 /* (0.6.14) LATCH: ARP OFF and ARP 2's HOLD ON, the keys' notes keep sounding when let go; the first key of the next
  * chord (no key down) lets the latched ones go. In the arp's note list (held / nheld / arp_phys, unused with ARP OFF);
@@ -1951,6 +1953,12 @@ static void keyboard_block(void)
             kb_trk[k] = song.sel;
             if (kb_asleep) {                      /* (SCREEN OFF: the wake press is swallowed) */
                 kb_note[k] = KB_SILENT;
+                continue;
+            }
+            if (!lay && !song.grid && CLAY_PK(k)) {   /* (V10.9.14) DRONE CLAY ON, KEYS ON: a punch-in on its track, let
+                                                   * go as a layer's key */
+                kb_note[k] = KB_SILENT;
+                kb_layer |= 1u << k;
                 continue;
             }
             if (lay) {                            /* a layer's button held (or locked): the key is the layer's */
