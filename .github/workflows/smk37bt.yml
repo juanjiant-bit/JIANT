@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # JIANT FM for the M-VAVE SMK-37 Pro / Elite (docs/SMK37.md), from a smk37/ branch: the packages of both models, JIANT FM
 # and the MIDI CONTROLLER ones (FELUCCA_SMK_CTL=1: they start as a controller), the flash room and the SMK's host tests.
-# With Bluetooth (docs/SMK37.md). An artifact only: publishes nothing, writes no branch.
+# With Bluetooth (docs/SMK37.md). An artifact, and the files-only branch smk37bt-out. Publishes nothing.
 name: SMK-37 Bluetooth build
 on:
   push:
     branches: ["smk37bt/v*"]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: smk37bt-${{ github.ref }}
   cancel-in-progress: true
@@ -95,3 +95,11 @@ jobs:
         with:
           name: smk37bt
           path: out/
+      - name: The packages on smk37bt-out (files only)
+        shell: bash
+        run: |
+          set -e
+          git config user.name "SMK-37 build"; git config user.email "smk37-build@users.noreply.github.com"
+          rm -rf /tmp/o && cp -r out /tmp/o && git worktree add -f --detach /tmp/ob HEAD && cd /tmp/ob
+          git checkout -q --orphan smk37bt-out && git rm -rqf . && cp -r /tmp/o/. . && git add -A
+          git commit -qm "SMK-37 Bluetooth build of $GITHUB_SHA" && git push -q -f origin HEAD:refs/heads/smk37bt-out
