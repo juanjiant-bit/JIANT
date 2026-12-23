@@ -15,7 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class Smk {
-    static final int HEAD = 0x4000, APP_END = 0x9D000, C3_END = 0xAD000, RT = 0x4060, RT_LEN = 0xC0;
+    static final int HEAD = 0x4000, APP_END = 0x9D000, C3_END = 0xAD000, BT_END = 0xBA000, RT = 0x4060, RT_LEN = 0xC0;
 
     static final class Refused extends Exception { Refused(String m) { super(m); } }
 
@@ -23,7 +23,7 @@ final class Smk {
         String product, model;      // "SMK-37 Pro_909", "SMK-37 Pro"
         boolean stock, backup;
         byte[] flash;               // [0, end): what goes at each address (from HEAD up)
-        int end;                    // APP_END, or C3_END with the second segment's VM part (a copy: too)
+        int end;                    // APP_END, C3_END with the second segment's VM part, or (0.4) BT_END with Bluetooth behind it (a copy: too)
     }
 
     static String sha(byte[] d, int off, int len) {
@@ -101,13 +101,20 @@ final class Smk {
         if (fl[1] < APP_END || fl[1] > JlUboot.FLASH) throw new Refused("El firmware no tiene la forma de uno del SMK-37.");
         if (!r.stock && fl[1] != APP_END) throw new Refused("Paquete de la comunidad con otra forma: no lo escribo.");
         if (entry(img, 200) != null || entry(img, 201) != null) throw new Refused("Es un paquete del FM-1, no del SMK-37.");
-        if (c3 != null && (r.stock || c3[1] < 1 || c3[1] > C3_END - APP_END)) throw new Refused("Segundo segmento con otra forma.");
-        r.end = c3 != null ? C3_END : APP_END;
+        if (c3 != null && (r.stock || c3[1] < 1 || c3[1] > BT_END - APP_END)) throw new Refused("Segundo segmento con otra forma.");
+        r.end = c3 == null ? APP_END : c3[1] <= C3_END - APP_END ? C3_END : BT_END;
         r.flash = new byte[r.end];
         Arrays.fill(r.flash, (byte) 0xFF);
         System.arraycopy(img, fl[0], r.flash, 0, APP_END);
         if (c3 != null) System.arraycopy(img, c3[0], r.flash, APP_END, c3[1]);
         if (!areaOk(r.flash)) throw new Refused("El firmware no es para este chip.");
+        if (r.end == BT_END) {                                           // (0.4) the Bluetooth segment whole: "JBT1", its length, its CRC-32
+            int n = u32(r.flash, C3_END + 4);
+            java.util.zip.CRC32 c = new java.util.zip.CRC32();
+            if (u32(r.flash, C3_END) != 0x3154424A || n < 1 || n > BT_END - C3_END - 32) throw new Refused("La parte de Bluetooth tiene otra forma.");
+            c.update(r.flash, C3_END + 32, n);
+            if ((int) c.getValue() != u32(r.flash, C3_END + 8)) throw new Refused("La parte de Bluetooth está dañada (CRC).");
+        }
         return r;
     }
     /** a copy made by this app, to put back */
@@ -116,8 +123,8 @@ final class Smk {
         r.model = check(d);
         r.product = "la copia guardada (" + installed(d) + ")";
         r.backup = true;
-        r.end = C3_END;
-        r.flash = Arrays.copyOf(d, C3_END);
+        r.end = BT_END;
+        r.flash = Arrays.copyOf(d, BT_END);
         return r;
     }
 

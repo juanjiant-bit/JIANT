@@ -3,7 +3,7 @@
 // JieLi WL82 UBOOT1.00 / LoaderV2 over USB Bulk-Only Transport, straight from the phone: rescue/firmware/src/jieli_uboot.c
 // and pio_host.c in Java (after kagaimiq's jl-uboot-tool). The loader (wl82loader.bin) runs in RAM. Writes: whole 4 KiB
 // sectors inside [WRITE_MIN, WRITE_END) only, refused here whatever the caller asks: never the boot head (0..0x3FFF), the
-// update records' sector, the Bluetooth pairing, the factory calibration, the key map or the stock resources (0xAD000..).
+// update records' sector, the Bluetooth pairing, the factory calibration, the key map or the stock resources (0xBA000..).
 // No Android classes: test/ runs it against a simulated SMK-37.
 package fm.jiant.smkrescue;
 
@@ -11,7 +11,7 @@ import java.io.IOException;
 import java.util.Arrays;
 
 final class JlUboot {
-    static final int SECTOR = 0x1000, IO = 512, FLASH = 0x100000, WRITE_MIN = 0x4000, WRITE_END = 0xAD000;
+    static final int SECTOR = 0x1000, IO = 512, FLASH = 0x100000, WRITE_MIN = 0x4000, WRITE_END = 0xBA000;
     static final int LOADER_LEN = 24064;
     static final String LOADER_SHA = "d41da6126760c9d66660bcc0cac8d27d221806c5e369a8036921efe68dca5376";
     static final int CHIP_KEY = 0x980F;

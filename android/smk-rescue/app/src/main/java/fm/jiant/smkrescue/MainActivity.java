@@ -304,7 +304,7 @@ public class MainActivity extends Activity {
         if (boot == null || now == null || copy == null) throw new IOException("El teclado ya no está conectado");
         if (!im.backup) Smk.fits(im, copy);
         runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Escribir " + im.product)
-                .setMessage("Se reemplaza el firmware del teclado. Esta app todavía no se probó en un SMK-37 real: si algo sale mal puede quedar sin arrancar hasta repararlo.\n\n"
+                .setMessage("Se reemplaza el firmware del teclado. El Bluetooth todavía no se probó en un SMK-37 real: si algo sale mal puede quedar sin arrancar hasta repararlo.\n\n"
                         + "Que el teclado tenga batería y no toques el cable. Son unos minutos.")
                 .setNegativeButton("Cancelar", null).setPositiveButton("Escribir", (x, y) -> run(() -> write(im))).show());
     }
