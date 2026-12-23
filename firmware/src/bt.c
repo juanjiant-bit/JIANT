@@ -52,7 +52,7 @@ static uint32_t bt_hw_rxdiag(void) { return 0; }
  * the MIDI input ring as USB's (source 1: CLK USB follows its clock; LEARN, ROUT, MIDI MAP alike). The BLE interrupts
  * (priority 2) are preempted by TIMER5, the ring's other producer (USB, TRS): the interrupts off around it (core 1 takes
  * none). In the segment: only its interrupts call it */
-BTAPP_FN void bt_midi_rx(uint32_t pkt)
+BTAPP_FN_IMG void bt_midi_rx(uint32_t pkt)                 /* (the BLE interrupt calls it: in the image on the SMK) */
 {
     uint32_t ie = fm1_icfg() & 0x200u;
     fm1_irq_off();

@@ -117,14 +117,27 @@ c3 = b""
 if M.C3_TYPE in ents:                  # (V10.9.07) its VM part: plain, the entry c3.bin
     o3, n3, crc3 = ents[M.C3_TYPE]
     c3 = bytes(image[o3:o3 + n3])
-    ok(M.crc16(c3) == crc3 and 0 < n3 <= M.SMK_C3[1] - M.SMK_C3[0] and M.SMK_C3 == (0x9D000, 0xAD000) and
-       32 + n == hi - lo + n3, f"c3.bin: the segment's VM part, {n3} B of [{M.SMK_C3[0]:#x}, {M.SMK_C3[1]:#x}), plain, "
-       "its CRC16, flash.bin's tail full before it")
     look3 = [M.SMK_C3[0] + s - 0x100 for s in range(0x1000, len(c3) + 0x1000, 0x1000)
              if (c3 + b"\xff" * 0x1000)[s - 0x100 + 6:s - 0x100 + 8] == b"AT" and
              struct.unpack_from("<H", c3 + b"\xff" * 0x1000, s - 0x100)[0] ==
              M.crc16((c3 + b"\xff" * 0x1000)[s - 0x100 + 2:s - 0x100 + 80])]
     ok(not look3, "no 4K-256 slot of c3.bin (at 0x9D000) reads as an update record")
+    ok(M.crc16(c3) == crc3, "c3.bin: its CRC16")
+    bto = M.SMK_BT[0] - M.SMK_C3[0]
+    if n3 > bto:                       # (V10.9.56-bt) the Bluetooth segment behind the second one's part
+        bt, part = c3[bto:], 32 + n - (hi - lo)
+        ok(M.SMK_BT == (0xAD000, 0xBA000) and len(bt) <= M.SMK_BT[1] - M.SMK_BT[0] and
+           struct.unpack_from("<III", bt) == (0x3154424A, len(bt) - 32, zlib.crc32(bt[32:]) & 0xFFFFFFFF) and
+           bt == Path(sys.argv[3]).with_name("bt.bin").read_bytes() and b"JIANT SMK-37\0" in bt and b"JIANT FM-1\0" not in bt,
+           f"the Bluetooth segment at {M.SMK_BT[0]:#x}, plain: {len(bt)} B, its CRC, this build's, its own name")
+        want = struct.pack("<III", 0x544E5742, len(bt) - 32, zlib.crc32(bt[32:]) & 0xFFFFFFFF)
+        ok(app.count(want) == 1, "the app asks for exactly this Bluetooth segment")
+        ok(part > 0 and c3[part:bto] == b"\xff" * (bto - part), "0xFF between the two segments")
+        c3 = c3[:part]
+        n3 = part
+    ok(0 < n3 <= M.SMK_C3[1] - M.SMK_C3[0] and M.SMK_C3 == (0x9D000, 0xAD000) and
+       32 + n == hi - lo + n3, f"c3.bin: the segment's VM part, {n3} B of [{M.SMK_C3[0]:#x}, {M.SMK_C3[1]:#x}), plain, "
+       "its CRC16, flash.bin's tail full before it")
 whole = bytes(seg) + c3 if c3 else bytes(seg[:32 + n])
 ok((lo, hi) == (0x93000, 0x9D000) and mg == 0x3243424A and 0 < n <= M.SMK_C3[1] - lo - 32 and
    struct.unpack_from("<I", flash, lo)[0] != 0x3243424A and
@@ -138,7 +151,7 @@ look = [s - 0x100 for s in range(0x5000, len(flash) + 1, 0x1000)
         if flash[s - 0x100 + 6] == 0x41 and flash[s - 0x100 + 7] == 0x54 and
         struct.unpack_from("<H", flash, s - 0x100)[0] == M.crc16(flash[s - 0x100 + 2:s - 0x100 + 80])]
 ok(not look, "no 4K-256 slot of flash.bin reads as an update record")
-ok(len(raw) < 0x9D000 + 0x10000 + len(c3), f"package {len(raw)} B")
+ok(len(raw) < 0x9D000 + 0x10000 + (ents[M.C3_TYPE][1] if M.C3_TYPE in ents else 0), f"package {len(raw)} B")
 if len(sys.argv) > 4:                  # the stock M-VAVE v016 package of the same model: data only, read here
     sraw = Path(sys.argv[4]).read_bytes()
     _, _, sflash, _ = flash_of(sraw)

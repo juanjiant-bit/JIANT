@@ -169,13 +169,14 @@ int main(void)
           FL_LDR_RANGE_OK(0xBB000u, 0x1000u) && !FL_LDR_RANGE_OK(0x9D000u, 0x1000u) && !FL_LDR_RANGE_OK(0xBA000u, 0x1000u) &&
           !FL_LDR_RANGE_OK(0xC0000u, 0x1000u) && !FL_LDR_RANGE_OK(0xC2000u, 0x1000u) && !FL_LDR_RANGE_OK(0x3000u, 0x1000u));
 #else
-    check("loader (RAM-only build): the app area 0x4000-0x9CFFF, the second segment's VM part 0x9D000-0xACFFF (V10.9.07) "
+    check("loader (RAM-only build): the app area 0x4000-0x9CFFF, the second segment's VM part and Bluetooth 0x9D000-0xB9FFF "
           "and the OTA area 0xBB000-0xBFFFF only",
           FL_LDR_RANGE_OK(0x4000u, 0x1000u) && FL_LDR_RANGE_OK(0x9C000u, 0x1000u) && FL_LDR_RANGE_OK(0xBF000u, 0x1000u) &&
           FL_LDR_RANGE_OK(0xBB000u, 0x1000u) && FL_LDR_RANGE_OK(0x9D000u, 0x1000u) && FL_LDR_RANGE_OK(0xAC000u, 0x1000u) &&
-          FL_SEG3_LO == 0x9D000u && FL_SEG3_HI == 0xAD000u && FL_C2_END == FL_SEG3_HI &&
-          !FL_LDR_RANGE_OK(0xAD000u, 0x1000u) && !FL_LDR_RANGE_OK(0xAF000u, 0x1000u) && !FL_LDR_RANGE_OK(0xBA000u, 0x1000u) &&
-          !FL_LDR_RANGE_OK(0xAC000u, 0x2000u) && !FL_LDR_RANGE_OK(0x9C000u, 0x2000u) &&
+          FL_SEG3_LO == 0x9D000u && FL_SEG3_HI == 0xBA000u && FL_C2_END == 0xAD000u &&
+          FL_EXT_LO == FL_C2_END && FL_EXT_HI == FL_SEG3_HI && FL_LDR_RANGE_OK(0xAD000u, 0x1000u) && FL_LDR_RANGE_OK(0xB9000u, 0x1000u) &&
+          !FL_LDR_RANGE_OK(0xBA000u, 0x1000u) &&
+          !FL_LDR_RANGE_OK(0xB9000u, 0x2000u) && !FL_LDR_RANGE_OK(0x9C000u, 0x2000u) &&
           !FL_LDR_RANGE_OK(0xC0000u, 0x1000u) && !FL_LDR_RANGE_OK(0xC2000u, 0x1000u) && !FL_LDR_RANGE_OK(0x3000u, 0x1000u));
 #endif
     check("FL_JEDEC_OK: the SMK's 0xEB6014 only (not the FM-1's 0x856014 / 0xB36014, not 0, not 0xFFFFFF)",

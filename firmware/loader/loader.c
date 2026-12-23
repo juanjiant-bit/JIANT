@@ -23,7 +23,7 @@
 #include "fm1_sys.h"
 #if BOARD_SMK37
 /* (SMK-37) the loader may write the app area [0x4000, 0x9D000), (V10.9.07, the RAM-only build) the second segment's
- * VM part [0x9D000, 0xAD000), and erase update records in the OTA area [0xBB000, 0xC0000) only (hal/fm1_flash_map.h
+ * VM part and the Bluetooth segment behind it [0x9D000, 0xBA000), and erase update records in the OTA area [0xBB000, 0xC0000) only (hal/fm1_flash_map.h
  * FL_LDR_RANGE_OK); the RAM driver's FL_PROTECTED refuses the head, BTIF / USRTRIM, USR and key_mac on top of it */
 #define FL_RANGE_OK(off, n) FL_LDR_RANGE_OK(off, n)
 #else

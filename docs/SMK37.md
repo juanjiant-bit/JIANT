@@ -55,7 +55,7 @@ What the SMK build changes:
 | the second code segment (V10.8.82's seg2) | flash 0xC8000-0xCFFFF, its own entry `c2.bin` | flash 0x93000-0x9CFFF: the app area's tail, inside flash.bin (any installer writes it with the app), enciphered with the chip key as the rest of the app area and read deciphered, as app.bin is (smkfix); it holds C2's code and the code the FM-1 keeps in its Bluetooth segment (`.btapp`), checked at power-on (`seg2.c` bt_hw_seg). (V10.9.07, RAM-only build) it goes on into the VM: 0x9D000-0xACFFF, plain, the entry `c3.bin` (below) |
 | WAVE's user tables U1..U6 (V10.8.84) | flash 0xD0000-0xD7FFF | flash 0xE2000-0xE9FFF (store B's spare; `core.h` WV_UBASE) |
 | the generator (GEN, RADIO, TRACK GEN, SEQ EDIT's GENERATE) | on | **on** (V10.9.07, the RAM-only build: its code in the second segment's VM part, the piece made in RAM, below); off with `FELUCCA_SMK_FLASH=1` ("NO GENERATOR ON THE SMK-37") |
-| Bluetooth (`FELUCCA_BT`) | on: the segment at 0xEA000-0xFBFFF | **off** (`#error` if on): those sectors are the SMK's USRFLASH marker, store C and USR. The other code the FM-1 keeps in the segment (`.btapp`) is in the SMK's second code segment instead (V10.8.48: in the app image) |
+| Bluetooth (`FELUCCA_BT`) | on: the segment at 0xEA000-0xFBFFF | **on** in the RAM-only build (V10.9.56-bt): the segment in the VM's rest, 0xAD000-0xB9FFF, plain, behind the second code segment's VM part in the same `c3.bin`; it advertises as **JIANT SMK-37**. Off (`#error`) with `FELUCCA_SMK_FLASH=1`, whose store A is there. The other code the FM-1 keeps in the segment (`.btapp`) stays in the SMK's second code segment. *The radio is untested on an SMK-37.* |
 | USB HOST (`FELUCCA_USB_HOST`) | on | off (the keybed is the keyboard; its flash is needed) |
 | TRS MIDI IN (UART1, PH8) | on | off: PH8 is a key-matrix row on the SMK (`#error` if turned on) |
 | TRS MIDI OUT (`FELUCCA_SMK_TRS`) | none | on: UART1 TX on PC7, following MENU > CONTROL > MIDI OUT |
@@ -273,6 +273,16 @@ Felucca `smk37` branch, its porting reference (`docs/01-hardware.md`) and Rhythm
 | pedal: mux C 6, ~985 with nothing plugged | analysis | kept (either polarity from its power-on reading) |
 | button LEDs, SEQ REC's at 0x1b | verified for the LEDs driven | identical (the table's 17 / 18 order as confirmed on a unit) |
 | TRS MIDI OUT: UART1 TX, PC7, BAUD 383 | analysis | new, as Rhythmer's |
+
+### Bluetooth (V10.9.56-bt)
+
+MENU > SYSTEM > BLUETOOTH, as on the FM-1: OFF at every power-on (the RAM-only build keeps no settings), ON starts the
+radio with the music stopped; MIDI both ways, in the MIDI CONTROLLER mode too. Its start has the FM-1's boot guard: a
+hang in it resets the keyboard, which comes up with BLUETOOTH OFF. The keyboard's own **BT** key stays SAVE.
+
+Installed by the update loader or JIANT SMK Rescue 0.4 or newer (0.3 refuses the longer `c3.bin`). It overwrites
+0xAD000-0xB9FFF of the VM, stock's own data (Rescue's copy has it). BTIF, USRTRIM and the rest are never written. The
+radio calibrates itself at each start (hal/fm1_rf_cal.h); the stock pairing is not read.
 
 ## Flash: RAM-only by default
 

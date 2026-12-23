@@ -575,10 +575,12 @@ def build_app():
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC", "FELUCCA_CONSOLE_VERBOSE",
                  "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_FM4",
-                 "FELUCCA_CDC_DEFAULT", "FELUCCA_BT", "FELUCCA_SEG2", "FELUCCA_GEN"):   # (GEN: core.h)
+                 "FELUCCA_CDC_DEFAULT", *(["FELUCCA_BT"] if BOARD == "fm1" else []), "FELUCCA_SEG2", "FELUCCA_GEN"):   # (GEN: core.h)
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
+    if BOARD != "fm1":
+        flags.append(f"-DFELUCCA_BT={int(smk_bt())}")
     v = os.environ.get("FELUCCA_USB_LAYOUT")   # firmware/src/usb.c: how the USB composite presents itself (#67), 0..3
     if v in ("0", "1", "2", "3"):
         flags.append(f"-DFELUCCA_USB_LAYOUT={v}")
@@ -597,7 +599,8 @@ def build_app():
            ("cc", "-c", FW / "hal" / "fm1_vec.S", "-o", OUT / "fm1_vec.o"),
            ("cc", "-c", FW / "hal" / "fm1_isr.S", "-o", OUT / "fm1_isr.o"),
            # (V10.12) the Bluetooth segment, a unit of its own at -Os (app.ld BTSEG: flash 0xEA000, outside the slot)
-           ("cc", *CFLAGS, "-fdata-sections", "-Wno-undefined-internal", "-Ifirmware/hal", "-Ifirmware/bt/ble", "-c",
+           ("cc", *CFLAGS, "-fdata-sections", "-Wno-undefined-internal", "-Ifirmware/hal", "-Ifirmware/bt/ble",
+            *(['-DBLE_DEVICE_NAME="JIANT SMK-37"'] if BOARD != "fm1" else []), "-c",
             FW / "bt" / "bt_seg.c", "-o", OUT / "bt_seg.o"),
            cmain)
     if size:
@@ -618,7 +621,7 @@ def build_app():
             tc("cc", *cf, "-c", OUT / "felucca_size.ll", "-o", OUT / "felucca.o")
     elf = OUT / "felucca.elf"
     objs = (OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o", OUT / "felucca.o", OUT / "bt_seg.o")
-    if BOARD != "fm1":              # (SMK-37) no Bluetooth segment: its flash (0xEA000..) is the SMK's USRFLASH / USR
+    if BOARD != "fm1" and not smk_bt():     # (SMK-37 with a store) no Bluetooth segment: no flash for it
         objs = objs[:-1]
 
     def link(probe=False):
@@ -636,6 +639,10 @@ def build_app():
                 raise SystemExit("app.ld: no C2SEG region to move for the SMK-37")
             script = c2[0].replace("*(.c2.text) *(.c2.rodata)",   # (core.h BTAPP_FN on the SMK: the FM-1's .btapp)
                                    "*(.c2.text) *(.c2.rodata) *(.c2.btapp.text) *(.c2.btapp.rodata)")
+            script, nb = re.subn(r"(BTSEG\s+\(rx\)\s*:\s*ORIGIN = )0x[0-9A-Fa-f]+(, LENGTH = )0x[0-9A-Fa-f]+",
+                                 lambda m: f"{m[1]}{fm1pkg_make.FM1_XIP(BT_BASE):#x}{m[2]}{BT_END - BT_BASE:#x}", script)
+            if nb != 1:
+                raise SystemExit("app.ld: no BTSEG region to move for the SMK-37")
             ld = OUT / "app.ld"
             ld.write_text(script)
         if probe:
@@ -644,6 +651,7 @@ def build_app():
                               lambda m: m[1] + hex(int(m[2], 16) + 0x100000), script)
             if BOARD != "fm1":      # (SMK-37) its second segment right after the slot: past the larger region here
                 probe_ld = re.sub(r"(C2SEG\s+\(rx\)\s*:\s*ORIGIN = )0x[0-9A-Fa-f]+", lambda m: m[1] + "0x02300000", probe_ld)
+                probe_ld = re.sub(r"(BTSEG\s+\(rx\)\s*:\s*ORIGIN = )0x[0-9A-Fa-f]+", lambda m: m[1] + "0x02340000", probe_ld)
             ld.write_text(probe_ld)
         tc("pi32v2/bin/ld", "-T", ld, *objs, "-o", elf, "-Map", OUT / "felucca.map")
         return (OUT / "felucca.map").read_text(), tc("common/bin/objdump", "-t", elf)
@@ -846,10 +854,10 @@ def build_app():
     img += stream
     print(f"boot: RAM code and data {raw_total} B packed to {len(stream)} B (LZ4, unpacked by fm1_cstart)")
     img += b"\xff" * (-len(img) % 4)
-    if BOARD == "fm1":
+    if BOARD == "fm1" or smk_bt():
         bt_segment(img, symv)
     elif (OUT / "bt.bin").exists() and (OUT / "bt.bin").stat().st_size:
-        raise SystemExit("bt: a Bluetooth segment in an SMK-37 build (FELUCCA_BT must be 0 there)")
+        raise SystemExit("bt: a Bluetooth segment in an SMK-37 build with a store (FELUCCA_BT must be 0 there)")
     c2_segment(img, symv)
     (OUT / "felucca.bin").write_bytes(img)
     return bytes(img), syms, dis, rt
@@ -880,7 +888,7 @@ def bt_segment(img, symv):
     if struct.unpack_from("<I", img, at)[0] != BT_WANT:
         raise SystemExit("bt_want: no BWNT marker in the image")
     struct.pack_into("<II", img, at + 4, len(payload), crc)
-    fm1pkg_make.bt_check(bytes(seg))
+    fm1pkg_make.bt_check(bytes(seg), "bt.bin", BT_BASE, BT_END)
     (OUT / "bt.bin").write_bytes(seg)
     print(f"bt: segment {len(seg)} B at {BT_BASE:#x} ({-(-len(seg) // 4096)} of {(BT_END - BT_BASE) // 4096} sectors), "
           f"crc {crc:08x} -> build/bt.bin")
@@ -894,8 +902,10 @@ C2_BASE, C2_END, C2_HEAD, C2_MAGIC, C2_WANT = 0xC8000, 0xD0000, 32, 0x3243424A, 
 def c2_board():
     """(SMK-37) the board's second code segment: the FM-1's at 0xC8000 (its own package entry), the SMK's in its app
     area's plain tail (inside flash.bin: fm1pkg_make.SMK_C2)"""
-    global C2_BASE, C2_END
+    global C2_BASE, C2_END, BT_BASE, BT_END
     C2_BASE, C2_END = (0xC8000, 0xD0000) if BOARD == "fm1" else fm1pkg_make.SMK_C2
+    if BOARD != "fm1":
+        BT_BASE, BT_END = fm1pkg_make.SMK_BT
     if smk_seg3():                  # (V10.9.07) the RAM-only SMK's segment goes on into the VM (fm1pkg_make.SMK_C3)
         C2_END = fm1pkg_make.SMK_C3[1]
 
@@ -908,6 +918,11 @@ def smk_seg3():
     flash = os.environ.get("FELUCCA_SMK_FLASH") == "1"
     gen = os.environ.get("FELUCCA_GEN")
     return (gen == "1" if gen in ("0", "1") else not flash) and not flash and os.environ.get("FELUCCA_SEG2") != "0"
+
+
+def smk_bt():
+    """(V10.9.56-bt, SMK-37) the build with Bluetooth: the RAM-only one (its segment in the VM, FL_EXT_*), unless FELUCCA_BT=0"""
+    return smk_seg3() and os.environ.get("FELUCCA_BT") != "0"
 
 
 def c2_segment(img, symv):
@@ -1362,7 +1377,8 @@ def main():
         pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY), ota, PRODUCT, (OUT / "bt.bin").read_bytes(), c2)
     else:                           # (SMK-37) no bt.bin; its second code segment inside flash.bin (fm1pkg_make SMK_C2),
         # (V10.9.07) its VM part, if any, the entry c3.bin (fm1pkg_make SMK_C3)
-        pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY, c2), ota, PRODUCT, c3=fm1pkg_make.smk_c3(c2))
+        pkg = fm1pkg_make.ufw(fm1pkg_make.flash_image(img, fm1pkg_make.KEY, c2), ota, PRODUCT,
+                              c3=fm1pkg_make.smk_c3(c2, (OUT / "bt.bin").read_bytes() if smk_bt() else None))
     (OUT / name).write_bytes(pkg)
     print(f"app      {OUT / 'felucca.bin'}  {len(img)} B")
     print(f"loader   {LDR / 'ota.bin'}  {len(ota)} B")

@@ -68,8 +68,12 @@
 #endif
 #if !FELUCCA_SMK_FLASH
 #define FL_SEG3_LO      0x0009D000u
-#define FL_SEG3_HI      0x000AD000u
-#define FL_C2_END       FL_SEG3_HI                 /* the second segment's end, its VM part with it */
+#define FL_SEG3_HI      0x000BA000u                /* (V10.9.56-bt: was 0xAD000, the second segment's part alone) */
+#define FL_C2_END       0x000AD000u                /* the second segment's end, its VM part with it */
+/* the Bluetooth segment (firmware/bt/bt_seg.c; the FM-1's at 0xEA000) after it, in the same c3.bin, plain. 0xBA000 on
+ * is left as it was: a sector before the OTA area */
+#define FL_EXT_LO       FL_C2_END
+#define FL_EXT_HI       FL_SEG3_HI
 #else
 #define FL_C2_END       FL_SEG2_HI
 #endif

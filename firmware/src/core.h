@@ -1127,7 +1127,7 @@ static __attribute__((noinline, unused)) uint32_t seed_fuse(uint32_t a, uint32_t
     h ^= (k + 1u) * 0x9E3779B9u; h ^= h >> 16; h *= 0x7FEB352Du; h ^= h >> 15; h *= 0x846CA68Bu; h ^= h >> 16;
     return h ? h : 1u;
 }
-#if FELUCCA_BT
+#if FELUCCA_BT && !BOARD_SMK37                          /* (the SMK keeps .btapp in its second segment, Bluetooth or not) */
 #define BTAPP_RO __attribute__((section(".btapp.rodata"), used))
 #define BTAPP_FN __attribute__((section(".btapp.text"), used, noinline))
 #define BTAPP_FN_IMG BTAPP_FN

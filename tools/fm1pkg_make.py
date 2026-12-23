@@ -160,12 +160,20 @@ SMK_C2 = (0x93000, 0x9D000)
 # the FM-1's plain segments lie above its VM start), its bytes past SMK_C2's an entry of their own, "c3.bin" (type
 # 202), written there by the SMK's update loader (ldr_core.c 3d); a segment that fits SMK_C2 has no c3.bin
 SMK_C3 = (0x9D000, 0xAD000)
+# (V10.9.56-bt) the Bluetooth segment right after it, in the same c3.bin (the second segment's part filled up with 0xFF):
+# hal/fm1_flash_map.h FL_EXT_*
+SMK_BT = (0xAD000, 0xBA000)
 C3_TYPE = 202
 
 
-def smk_c3(c2):
-    """(SMK-37) the second segment's bytes past the app area's tail (the VM part, c3.bin), or None"""
+def smk_c3(c2, bt=None):
+    """(SMK-37) the second segment's bytes past the app area's tail (the VM part, c3.bin), or None; bt: the Bluetooth
+    segment behind them, at SMK_BT"""
     n = SMK_C2[1] - SMK_C2[0]
+    if bt:
+        bt_check(bt, "bt.bin", *SMK_BT)
+        part = smk_c3(c2) or b""
+        return part + b"\xFF" * (SMK_BT[0] - SMK_C3[0] - len(part)) + bytes(bt)
     if not c2 or len(c2) <= n:
         return None
     if len(c2) > SMK_C3[1] - SMK_C2[0]:
@@ -287,8 +295,8 @@ def ufw(flash, ota, product, bt=None, c2=None, c3=None):
         c2_check(c2)
         files.append((C2_TYPE, "c2.bin", c2))
     if c3:                                              # (V10.9.07, SMK-37) the second segment's VM part
-        if len(c3) > SMK_C3[1] - SMK_C3[0]:
-            raise SystemExit(f"c3.bin: {len(c3)} B, more than [{SMK_C3[0]:#x}, {SMK_C3[1]:#x})")
+        if len(c3) > SMK_BT[1] - SMK_C3[0]:
+            raise SystemExit(f"c3.bin: {len(c3)} B, more than [{SMK_C3[0]:#x}, {SMK_BT[1]:#x})")
         files.append((C3_TYPE, "c3.bin", c3))
     off, ents, data = 0x400, [], bytearray()
     for i, (typ, name, d) in enumerate(files):

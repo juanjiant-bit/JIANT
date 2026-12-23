@@ -9,7 +9,7 @@
  * Checks: the install writes the app area [0x4000, 0x9D000) only, clears the record in the OTA area, keeps every
  * other byte; the FM-1's package (flash.bin 0x93000) and a package whose region table is not the device's are
  * refused before anything is erased. (V10.9.07) A package with c3.bin (the RAM-only build's second segment's VM part)
- * writes [0x9D000, 0xAD000) too, its bytes then 0xFF, the rest of the VM untouched; a damaged c3.bin is refused
+ * writes [0x9D000, 0xBA000) too, its bytes then 0xFF, the rest of the VM untouched; a damaged c3.bin is refused
  * before anything is erased. */
 #include <stdint.h>
 #include <stdio.h>
@@ -230,11 +230,11 @@ int main(int argc, char **argv)
     {
         uint32_t c3n = 0, c3o = entry_of(logical, 202u, &c3n), k, ff = 1;
         if (c3o) {
-            for (k = 0x9D000u + c3n; k < 0xAD000u; k++)
+            for (k = 0x9D000u + c3n; k < 0xBA000u; k++)
                 ff &= nor[k] == 0xFFu;
-            check("c3.bin at 0x9D000 (plain), the rest of [0x9D000, 0xAD000) 0xFF (its record look-alike gone with it)",
+            check("c3.bin at 0x9D000 (plain), the rest of [0x9D000, 0xBA000) 0xFF (its record look-alike gone with it)",
                   !memcmp(nor + 0x9D000, logical + c3o, c3n) && ff);
-            check("store A past the VM part (0xAD000-0xBAFFF) untouched", same(0xAD000u, 0xBB000u));
+            check("store A past the VM part (0xBA000-0xBAFFF) untouched", same(0xBA000u, 0xBB000u));
         } else
             check("store A (0x9D000-0xBAFFF), its record look-alike included, untouched", same(0x9D000u, 0xBB000u));
     }

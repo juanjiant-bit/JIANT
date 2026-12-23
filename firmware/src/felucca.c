@@ -48,8 +48,9 @@
 #endif
 #ifndef FELUCCA_BT
 #if BOARD_SMK37
-#define FELUCCA_BT 0             /* (SMK-37) off: the Bluetooth segment's sectors (0xEA000..) are the SMK's USRFLASH marker,
-                                  * store C and USR (docs/SMK37.md); its pairing lives in BTIF, never written */
+#define FELUCCA_BT 0             /* (SMK-37) tools/build.py says 1 for the RAM-only build: the segment in the VM's rest
+                                  * (hal/fm1_flash_map.h FL_EXT_*: 0xAD000, not the FM-1's 0xEA000, which is the SMK's USRFLASH marker,
+                                  * store C and USR); the stock pairing lives in BTIF, never written */
 #else
 #define FELUCCA_BT 1             /* (V10.12) MENU > SYSTEM > BLUETOOTH: bt.c, bt_hw.c, the segment firmware/bt/bt_seg.c */
 #endif
@@ -60,8 +61,8 @@
 #if FELUCCA_SMK_TRS && !BOARD_SMK37
 #error "FELUCCA_SMK_TRS is the SMK-37's jack (PC7 is the FM-1's LCD chip select)"
 #endif
-#if BOARD_SMK37 && FELUCCA_BT
-#error "SMK-37: the Bluetooth segment would land on the SMK's USRFLASH / USR; FELUCCA_BT must be 0"
+#if BOARD_SMK37 && FELUCCA_BT && FELUCCA_SMK_FLASH
+#error "SMK-37: the Bluetooth segment lies in the VM, where a FELUCCA_SMK_FLASH=1 build keeps its store A"
 #endif
 #ifndef FELUCCA_USB_HOST
 #if BOARD_SMK37
