@@ -73,6 +73,10 @@
 #else
 #define FL_C2_END       FL_SEG2_HI
 #endif
+#ifdef SMK_BT_MEASURE                              /* (measurement only) the Bluetooth segment in the VM's rest, which the */
+#define FL_EXT_LO       0x000AD000u                /* RAM-only build stores nothing in; not in FL_LDR_RANGE_OK: no loader */
+#define FL_EXT_HI       0x000BB000u                /* of this build can write it */
+#endif
 #define FL_WT_LO        0x000E2000u                /* (V10.8.92) WAVE's user wavetables: six sectors and the directory's */
 #define FL_WT_HI        0x000EA000u                /* pair (editor_wt.c; store B's spare, below the stock marker) */
 #define FL_DATA_LO      0x0009D000u                /* JIANT's store A */

@@ -60,7 +60,7 @@
 #if FELUCCA_SMK_TRS && !BOARD_SMK37
 #error "FELUCCA_SMK_TRS is the SMK-37's jack (PC7 is the FM-1's LCD chip select)"
 #endif
-#if BOARD_SMK37 && FELUCCA_BT
+#if BOARD_SMK37 && FELUCCA_BT && !defined SMK_BT_MEASURE   /* (SMK_BT_MEASURE: tools/build.py --measure-bt, a link to measure, never a package) */
 #error "SMK-37: the Bluetooth segment would land on the SMK's USRFLASH / USR; FELUCCA_BT must be 0"
 #endif
 #ifndef FELUCCA_USB_HOST

@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Mide si el Bluetooth entra en el SMK-37. No arma paquetes, no publica nada, no escribe en el repositorio.
+name: medir SMK-37 Bluetooth
+on:
+  push:
+    branches: ["medir/smk37-bluetooth"]
+permissions:
+  contents: read
+jobs:
+  medir:
+    runs-on: ubuntu-24.04
+    env:
+      AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+      JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+      FELUCCA_REPIN: keep
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.jieli
+            ~/fw-AC79_AIoT_SDK/cpu/wl82/tools
+          key: jieli-ac79-v1.2.1
+      - name: JieLi toolchain and pinned SDK
+        run: |
+          set -euo pipefail
+          retry() { for d in 0 5 15 30; do sleep "$d"; "$@" && return 0; done; return 1; }
+          test -x "$JIELI_TOOLCHAIN/pi32v2/bin/clang" || retry sh tools/get_toolchain.sh "$HOME/.jieli"
+          T="$AC79_SDK/cpu/wl82/tools"
+          if [ ! -s "$T/uboot.boot" ] || [ ! -s "$T/cfg_tool.bin" ] || [ ! -s "$T/cfg/eq_cfg_hw.bin" ]; then
+            git clone --filter=blob:none --no-checkout https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$AC79_SDK"
+            git -C "$AC79_SDK" sparse-checkout set --no-cone /cpu/wl82/tools/uboot.boot /cpu/wl82/tools/cfg_tool.bin /cpu/wl82/tools/cfg/eq_cfg_hw.bin
+            retry git -C "$AC79_SDK" checkout d179b4484759423312073f5fbb232501aa491047
+          fi
+      - name: Sin y con Bluetooth
+        run: |
+          mkdir -p out
+          for m in base bt; do
+            git checkout -q tools/audio_layout_smk37.txt
+            x=""; [ $m = bt ] && x="--measure-bt"
+            python3 tools/build.py --board smk37 $x > out/$m.log 2>&1; echo "salida $m: $?"
+            D="$JIELI_TOOLCHAIN/common/bin/objdump"
+            echo "##### $m"; tail -60 out/$m.log | cut -c1-600
+            echo "=== elf $m"; "$D" -h build/smk37-pro/felucca.elf | tee out/$m.sections
+            echo "=== bt_seg.o"; "$D" -h build/smk37-pro/bt_seg.o | awk 'NF>3 && $3!="00000000"' | tee out/$m.btseg
+            "$D" -t build/smk37-pro/felucca.elf > out/$m.syms; rm -f build/smk37-pro/felucca.elf
+          done; true
+      - uses: actions/upload-artifact@v4
+        with: { name: medicion, path: out/ }

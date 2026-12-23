@@ -571,8 +571,13 @@ def layout_check(rows, mapt, symt):
     return moved
 
 
+MEASURE_BT = False              # (--measure-bt, SMK-37) link the Bluetooth segment too, print the room, make no package
+
+
 def build_app():
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
+    if MEASURE_BT:
+        flags += ["-DSMK_BT_MEASURE=1", "-DFELUCCA_BT=1"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC", "FELUCCA_CONSOLE_VERBOSE",
                  "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_FM4",
                  "FELUCCA_CDC_DEFAULT", "FELUCCA_BT", "FELUCCA_SEG2", "FELUCCA_GEN"):   # (GEN: core.h)
@@ -618,7 +623,7 @@ def build_app():
             tc("cc", *cf, "-c", OUT / "felucca_size.ll", "-o", OUT / "felucca.o")
     elf = OUT / "felucca.elf"
     objs = (OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o", OUT / "felucca.o", OUT / "bt_seg.o")
-    if BOARD != "fm1":              # (SMK-37) no Bluetooth segment: its flash (0xEA000..) is the SMK's USRFLASH / USR
+    if BOARD != "fm1" and not MEASURE_BT:   # (SMK-37) no Bluetooth segment: its flash (0xEA000..) is the SMK's USRFLASH / USR
         objs = objs[:-1]
 
     def link(probe=False):
@@ -636,6 +641,11 @@ def build_app():
                 raise SystemExit("app.ld: no C2SEG region to move for the SMK-37")
             script = c2[0].replace("*(.c2.text) *(.c2.rodata)",   # (core.h BTAPP_FN on the SMK: the FM-1's .btapp)
                                    "*(.c2.text) *(.c2.rodata) *(.c2.btapp.text) *(.c2.btapp.rodata)")
+            if MEASURE_BT:
+                script, nb = re.subn(r"(BTSEG\s+\(rx\)\s*:\s*ORIGIN = )0x[0-9A-Fa-f]+(, LENGTH = )0x[0-9A-Fa-f]+",
+                                     lambda m: f"{m[1]}{fm1pkg_make.FM1_XIP(BT_BASE):#x}{m[2]}{BT_END - BT_BASE:#x}", script)
+                if nb != 1:
+                    raise SystemExit("app.ld: no BTSEG region to move")
             ld = OUT / "app.ld"
             ld.write_text(script)
         if probe:
@@ -644,6 +654,8 @@ def build_app():
                               lambda m: m[1] + hex(int(m[2], 16) + 0x100000), script)
             if BOARD != "fm1":      # (SMK-37) its second segment right after the slot: past the larger region here
                 probe_ld = re.sub(r"(C2SEG\s+\(rx\)\s*:\s*ORIGIN = )0x[0-9A-Fa-f]+", lambda m: m[1] + "0x02300000", probe_ld)
+                if MEASURE_BT:
+                    probe_ld = re.sub(r"(BTSEG\s+\(rx\)\s*:\s*ORIGIN = )0x[0-9A-Fa-f]+", lambda m: m[1] + "0x02340000", probe_ld)
             ld.write_text(probe_ld)
         tc("pi32v2/bin/ld", "-T", ld, *objs, "-o", elf, "-Map", OUT / "felucca.map")
         return (OUT / "felucca.map").read_text(), tc("common/bin/objdump", "-t", elf)
@@ -846,7 +858,7 @@ def build_app():
     img += stream
     print(f"boot: RAM code and data {raw_total} B packed to {len(stream)} B (LZ4, unpacked by fm1_cstart)")
     img += b"\xff" * (-len(img) % 4)
-    if BOARD == "fm1":
+    if BOARD == "fm1" or MEASURE_BT:
         bt_segment(img, symv)
     elif (OUT / "bt.bin").exists() and (OUT / "bt.bin").stat().st_size:
         raise SystemExit("bt: a Bluetooth segment in an SMK-37 build (FELUCCA_BT must be 0 there)")
@@ -1313,7 +1325,7 @@ def set_board(board, model):
 
 
 def main():
-    global PRODUCT, VERSION
+    global PRODUCT, VERSION, MEASURE_BT, BT_BASE, BT_END
     ap = argparse.ArgumentParser()
     ap.add_argument("--release", metavar="X.Y", help="release build: identity FM-1_9XY, version string vX.Y")
     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")
@@ -1321,10 +1333,15 @@ def main():
                     help="target board: fm1 (default) or smk37, the M-VAVE SMK-37 (default: $BOARD, else fm1)")
     ap.add_argument("--model", choices=sorted(fm1pkg_make.MODELS), default=None,
                     help="smk37: the model's name, pro (default) or elite (default: $MODEL, else pro)")
+    ap.add_argument("--measure-bt", action="store_true", help="smk37: link the Bluetooth segment to measure it; no package")
     a = ap.parse_args()
     board = a.board or os.environ.get("BOARD") or "fm1"
     set_board(board, a.model or (os.environ.get("MODEL") if board.lower() == "smk37" else None))
     name = "felucca.fwsc" if BOARD == "fm1" else f"felucca-smk37-{MODEL}.fwsc"
+    if a.measure_bt:
+        if BOARD != "smk37" or not smk_seg3():
+            raise SystemExit("--measure-bt: the RAM-only SMK-37 build only")
+        MEASURE_BT, BT_BASE, BT_END = True, 0xAD000, 0xBB000
     if a.release:                   # one digit each: the identity has room for two (X.Y.Z and X.Y.Z.W keep X.Y's)
         m = re.fullmatch(r"(\d)\.(\d)(?:\.\d){0,2}(-[A-Za-z0-9]+)?", a.release)
         if not m:
@@ -1355,6 +1372,9 @@ def main():
         print("  ok   ", n)
     for e in errors:
         print("  FAIL ", e)
+    if MEASURE_BT:
+        print(f"measure: {len(errors)} checks failed; no package is made")
+        return 0
     if errors:
         raise SystemExit("build: checks failed")
     c2 = (OUT / "c2.bin").read_bytes() if (OUT / "c2.bin").exists() else None
