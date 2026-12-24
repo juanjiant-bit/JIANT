@@ -92,51 +92,56 @@ static uint32_t st_crc32(const void *p, uint32_t n) { return ~st_crc32_add(0xFFF
 #if BOARD_SMK37
 /* (SMK-37, hal/fm1_flash_map.h) the stock region table keeps the head, BTIF / USRTRIM 0xC0000..0xC1FFF (the keys'
  * factory calibration), USR 0xF4000..0xFDFFF and key_mac, and its app area runs to 0x9D000; JIANT's objects are the
- * FM-1's, only their places differ, in three windows (after Melodee's store; 78 of its 79 sectors):
- *   store A, FL_DATA 0x9D000..0xBAFFF (the stock VM): 0x9D000 the settings pair; 0x9F000..0xA6FFF the four projects
- *     (song 1); 0xA7000 / 0xA8000 the user presets' FM6 patches (OBJ_UPFM6); 0xA9000 / 0xAA000 the autosave;
- *     0xAB000 the FM6 voice bank (fm6_vbank.c FVB_HOME); 0xAC000 / 0xAD000 the song index; 0xAE000 (A) + 0xBA000 (B)
- *     song 2's section 4; 0xAF000 the store owner tag (st_owner_check); 0xB0000..0xB3FFF the user preset banks;
- *     0xB4000..0xB9FFF song 2's sections 1..3
- *   store B, FL_UFL 0xC2000..0xE9FFF (USRFLASH below its end marker): (V10.8: six songs) songs 3..6 (16 pairs,
- *     0xC2000..0xE1FFF); 0xE2000..0xE9FFF spare
+ * FM-1's, only their places differ, in three windows. V10.9.57: the VM's first 64 KiB (0x9D000..0xACFFF) is the
+ * generator's code (the second segment's VM part, hal FL_SEG3), so store A is the 14 sectors after it, and the
+ * projects and songs moved to store B; songs 5 and 6 have no place and stay in RAM (ST_OBJ_BAD below):
+ *   store A, FL_DATA 0xAD000..0xBAFFF (the stock VM): 0xAD000 the settings pair; 0xAF000 the store owner tag
+ *     (st_owner_check: the same place in every port); 0xB0000 / 0xB1000 the autosave; 0xB2000 / 0xB3000 the song
+ *     index; 0xB4000 / 0xB5000 the user presets' FM6 patches (OBJ_UPFM6); 0xB6000 the FM6 voice bank (fm6_vbank.c
+ *     FVB_HOME); 0xB7000..0xBAFFF the two user preset banks
+ *   store B, FL_UFL 0xC2000..0xE9FFF (USRFLASH below its end marker): 0xC2000..0xC9FFF the four projects (song 1),
+ *     0xCA000..0xE1FFF songs 2..4 (four section pairs each); 0xE2000..0xE9FFF WAVE's user tables and their directory
  *   0xEA000 the stock end marker's sector: never data (FL_STOCKTAG, only erased whole as the release below)
  *   store C, FL_GAP 0xEB000..0xF3FFF (unlisted, below USR): (V10.8) the songs' JAM takes (OBJ_JAM) 0xEB000 / 0xEC000;
  *     0xED000..0xF3FFF spare
  * tests/smk_flash_test.c checks every object's pair against the windows, the tag and each other. */
 #define ST_SMK_TAG 0xAF000u
-#define ST_SMK_VBANK 0xAB000u                      /* (fm6_vbank.c FVB_HOME) */
+#define ST_SMK_VBANK 0xB6000u                      /* (fm6_vbank.c FVB_HOME) */
+#define ST_SMK_SONGS 4u                            /* (V10.9.57) songs 1..4 stored; 5, 6 RAM only (song_save.c) */
+#define ST_SMK_NOHOME(obj) ((obj) >= OBJ_SONG1 + (ST_SMK_SONGS - 1u) * 4u && (obj) < OBJ_COUNT)
+#undef ST_OBJ_BAD
+#define ST_OBJ_BAD(obj) (((obj) >= OBJ_COUNT && (obj) != OBJ_JAM && (obj) != OBJ_WTDIR) || ST_SMK_NOHOME(obj))
 static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1) */
 {
     if (obj == OBJ_SETTINGS)
-        return 0x9D000u + copy * ST_SECTOR;
+        return 0xAD000u + copy * ST_SECTOR;
     if (obj == OBJ_FM6BANK || obj == OBJ_UPFM6)          /* (the same pair, as the FM-1's) */
-        return 0xA7000u + copy * ST_SECTOR;
+        return 0xB4000u + copy * ST_SECTOR;
     if (obj == OBJ_AUTOSAVE)
-        return 0xA9000u + copy * ST_SECTOR;
+        return 0xB0000u + copy * ST_SECTOR;
     if (obj == OBJ_SONGIDX)
-        return 0xAC000u + copy * ST_SECTOR;
+        return 0xB2000u + copy * ST_SECTOR;
     if (obj == OBJ_JAM)
         return FL_GAP_LO + copy * ST_SECTOR;
     if (obj == OBJ_WTDIR)                                /* (V10.8.92) WAVE's user tables' directory (editor_wt.c) */
         return FL_WT_LO + 6u * ST_SECTOR + copy * ST_SECTOR;
     if (obj >= OBJ_SONG1) {
         uint32_t j = (obj - OBJ_SONG1) % (OBJ_COUNT - OBJ_SONG1);   /* (song - 2) * 4 + section, 0..19 */
-        if (j < 3u)
-            return 0xB4000u + j * 2u * ST_SECTOR + copy * ST_SECTOR;
-        if (j == 3u)
-            return copy ? 0xBA000u : 0xAE000u;
-        return FL_UFL_LO + (j - 4u) * 2u * ST_SECTOR + copy * ST_SECTOR;
+        if (j >= (ST_SMK_SONGS - 1u) * 4u)               /* (songs 5, 6: no place; ST_OBJ_BAD refuses them first, */
+            return FL_DATA_LO;                           /* a read here only ever sees the settings' sector) */
+        return FL_UFL_LO + (4u + j) * 2u * ST_SECTOR + copy * ST_SECTOR;
     }
     if (obj >= OBJ_UPRESET0)
-        return 0xB0000u + (obj - OBJ_UPRESET0) * 2u * ST_SECTOR + copy * ST_SECTOR;
-    return 0x9F000u + (obj - OBJ_PROJECT0) * 2u * ST_SECTOR + copy * ST_SECTOR;
+        return 0xB7000u + (obj - OBJ_UPRESET0) * 2u * ST_SECTOR + copy * ST_SECTOR;
+    return FL_UFL_LO + (obj - OBJ_PROJECT0) * 2u * ST_SECTOR + copy * ST_SECTOR;
 }
 _Static_assert(OBJ_COUNT - OBJ_SONG1 == 20u && OBJ_UPRESET0 - OBJ_PROJECT0 == 4u && OBJ_FM6BANK - OBJ_UPRESET0 == 2u &&
                OBJ_JAM >= OBJ_COUNT && OBJ_JAM != OBJ_FM6VB,
                "SMK store: st_sector's table is laid out for 4 projects, 2 preset banks, 20 song objects and the JAM");
-_Static_assert(FL_UFL_LO + 16u * 2u * 0x1000u <= FL_WT_LO && FL_WT_LO + 8u * 0x1000u == FL_UFL_HI && FL_GAP_LO + 2u * 0x1000u <= FL_GAP_HI &&
-               ST_SMK_TAG >= FL_DATA_LO && ST_SMK_TAG < FL_DATA_HI, "SMK store: the windows and the table disagree");
+_Static_assert(FL_DATA_LO == 0xAD000u && FL_DATA_HI == 0xBB000u && 0xB7000u + 4u * 0x1000u == FL_DATA_HI &&
+               FL_UFL_LO + (4u + (ST_SMK_SONGS - 1u) * 4u) * 2u * 0x1000u == FL_WT_LO && FL_WT_LO + 8u * 0x1000u == FL_UFL_HI &&
+               FL_GAP_LO + 2u * 0x1000u <= FL_GAP_HI && ST_SMK_TAG >= FL_DATA_LO && ST_SMK_TAG < FL_DATA_HI,
+               "SMK store: the windows and the table disagree");
 
 /* The owner of the store (after Melodee's storage.c st_owner_check). Several FM-1 firmwares are ported to the SMK-37
  * with the same store windows, each with its own formats: a firmware must never parse another's data. The sector

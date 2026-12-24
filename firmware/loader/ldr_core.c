@@ -44,13 +44,13 @@
  * plus the ota.c hooks (frames, time, idle). */
 #if BOARD_SMK37
 /* (SMK-37, after Melodee's ldr_core.c; hal/fm1_flash_map.h) the app area is the stock PRCT [0x4000, 0x9D000); the
- * record scan covers only the VM below BTIF [0x9D000, 0xC0000) minus JIANT's store A [0x9D000, 0xBB000): the OTA
+ * record scan covers only the VM below BTIF [0x9D000, 0xC0000) minus the VM part and store A [0x9D000, 0xBB000): the OTA
  * area. It never reaches BTIF / USRTRIM, USRFLASH, USR or key_mac */
 #define LDR_APP_LO FL_APP_LO
 #define LDR_APP_HI FL_APP_HI
 #define LDR_REC_LO FL_APP_HI
 #define LDR_REC_HI FL_CAL_LO
-#define LDR_DATA_LO FL_DATA_LO
+#define LDR_DATA_LO FL_SEG3_LO                  /* (V10.9.57) the VM part and store A: [0x9D000, 0xBB000) as before */
 #define LDR_DATA_HI FL_DATA_HI
 _Static_assert(LDR_APP_HI == 0x9D000u && LDR_REC_HI == 0xC0000u && LDR_DATA_HI == FL_OTA_LO,
                "SMK loader: the app area, and records in the OTA area only");

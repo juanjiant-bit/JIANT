@@ -14,7 +14,9 @@
  *     bank's sector, the stock mapping in USRFLASH kept until the first write there, its marker released exactly
  *     once; erases and programs aimed at each forbidden range refused; afterwards every protected byte, the app area
  *     and the OTA area byte-identical;
- *   - FL_JEDEC_OK: the SMK's 0xEB6014 only. */
+ *   - FL_JEDEC_OK: the SMK's 0xEB6014 and (V10.9.57) the FM-1's 0x856014 / 0xB36014 (an owner's SMK-37 Pro has 0x856014);
+ *   - (V10.9.57) store A after the generator's VM part 0x9D000-0xACFFF, which no store write reaches; songs 5 and 6
+ *     have no place (their saves refused before any write, their loads empty). */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -154,33 +156,27 @@ int main(void)
     check("wrapping ranges refused (off + n past 4 GiB lands low on the 1 MiB part)",
           !FL_GUARD(0xBB000u, 0xFFFFF000u) && !FL_LDR_RANGE_OK(0x9D000u, 0xFFFFFF00u) && FL_PROTECTED(0xBB000u, 0xFFFFF000u) &&
           !FL_GUARD(0xFFFFFF00u, 0x200u) && FL_PROTECTED(0xFFFFFF00u, 0x200u) && FL_PROTECTED(0x100000u, 0x100u));
-    check("app windows: FL_DATA 0x9D000-0xBAFFF, FL_OTA 0xBB000-0xBFFFF, FL_UFL 0xC2000-0xE9FFF, FL_GAP 0xEB000-0xF3FFF",
-          FL_GUARD(0x9D000u, 0x1000u) && FL_GUARD(0xBA000u, 0x1000u) && FL_GUARD(0xBF000u, 0x1000u) &&
+    check("app windows: FL_DATA 0xAD000-0xBAFFF, FL_OTA 0xBB000-0xBFFFF, FL_UFL 0xC2000-0xE9FFF, FL_GAP 0xEB000-0xF3FFF",
+          FL_GUARD(0xAD000u, 0x1000u) && FL_GUARD(0xBA000u, 0x1000u) && FL_GUARD(0xBF000u, 0x1000u) &&
+          !FL_GUARD(0x9D000u, 0x1000u) && !FL_GUARD(0xAC000u, 0x1000u) && !FL_GUARD(0xAC000u, 0x2000u) &&
           FL_GUARD(0xC2000u, 0x1000u) && FL_GUARD(0xE9000u, 0x1000u) && FL_GUARD(0xEB000u, 0x1000u) &&
           FL_GUARD(0xF3000u, 0x1000u) && !FL_GUARD(0xF4000u, 0x1000u) && !FL_GUARD(0xFE000u, 0x1000u) &&
           !FL_GUARD(0x9C000u, 0x1000u) &&
-          allowed == (0xC0000u - 0x9D000u + 0xEA000u - 0xC2000u + 0x1000u + 0xF4000u - 0xEB000u) / 0x1000u);
+          allowed == (0xC0000u - 0xAD000u + 0xEA000u - 0xC2000u + 0x1000u + 0xF4000u - 0xEB000u) / 0x1000u);
     check("the stock marker's sector 0xEA000: its whole-sector erase only (the release), never a store window",
           FL_GUARD(0xEA000u, 0x1000u) && !FL_STORE_OK(0xEA000u, 0x1000u) && !FL_GUARD(0xEA000u, 256u) &&
           !FL_GUARD(0xEAF00u, 256u) && !FL_STORE_OK(0xEAFF8u, 8u) && FL_STOCKTAG_OFF == 0xEAFF8u);
-#if FELUCCA_SMK_FLASH
-    check("loader: the app area 0x4000-0x9CFFF and the OTA area 0xBB000-0xBFFFF only",
-          FL_LDR_RANGE_OK(0x4000u, 0x1000u) && FL_LDR_RANGE_OK(0x9C000u, 0x1000u) && FL_LDR_RANGE_OK(0xBF000u, 0x1000u) &&
-          FL_LDR_RANGE_OK(0xBB000u, 0x1000u) && !FL_LDR_RANGE_OK(0x9D000u, 0x1000u) && !FL_LDR_RANGE_OK(0xBA000u, 0x1000u) &&
-          !FL_LDR_RANGE_OK(0xC0000u, 0x1000u) && !FL_LDR_RANGE_OK(0xC2000u, 0x1000u) && !FL_LDR_RANGE_OK(0x3000u, 0x1000u));
-#else
-    check("loader (RAM-only build): the app area 0x4000-0x9CFFF, the second segment's VM part 0x9D000-0xACFFF (V10.9.07) "
+    check("loader (both builds, V10.9.57): the app area 0x4000-0x9CFFF, the second segment's VM part 0x9D000-0xACFFF "
           "and the OTA area 0xBB000-0xBFFFF only",
           FL_LDR_RANGE_OK(0x4000u, 0x1000u) && FL_LDR_RANGE_OK(0x9C000u, 0x1000u) && FL_LDR_RANGE_OK(0xBF000u, 0x1000u) &&
           FL_LDR_RANGE_OK(0xBB000u, 0x1000u) && FL_LDR_RANGE_OK(0x9D000u, 0x1000u) && FL_LDR_RANGE_OK(0xAC000u, 0x1000u) &&
-          FL_SEG3_LO == 0x9D000u && FL_SEG3_HI == 0xAD000u && FL_C2_END == FL_SEG3_HI &&
+          FL_SEG3_LO == 0x9D000u && FL_SEG3_HI == 0xAD000u && FL_C2_END == FL_SEG3_HI && FL_DATA_LO == FL_SEG3_HI &&
           !FL_LDR_RANGE_OK(0xAD000u, 0x1000u) && !FL_LDR_RANGE_OK(0xAF000u, 0x1000u) && !FL_LDR_RANGE_OK(0xBA000u, 0x1000u) &&
           !FL_LDR_RANGE_OK(0xAC000u, 0x2000u) && !FL_LDR_RANGE_OK(0x9C000u, 0x2000u) &&
           !FL_LDR_RANGE_OK(0xC0000u, 0x1000u) && !FL_LDR_RANGE_OK(0xC2000u, 0x1000u) && !FL_LDR_RANGE_OK(0x3000u, 0x1000u));
-#endif
-    check("FL_JEDEC_OK: the SMK's 0xEB6014 only (not the FM-1's 0x856014 / 0xB36014, not 0, not 0xFFFFFF)",
-          FL_JEDEC_OK(0xEB6014u) && !FL_JEDEC_OK(0x856014u) && !FL_JEDEC_OK(0xB36014u) && !FL_JEDEC_OK(0u) &&
-          !FL_JEDEC_OK(0xFFFFFFu) && !FL_JEDEC_OK(0x1EB6014u));
+    check("FL_JEDEC_OK: 0xEB6014, 0x856014 and 0xB36014 (V10.9.57) only (not 0, not 0xFFFFFF, not another part)",
+          FL_JEDEC_OK(0xEB6014u) && FL_JEDEC_OK(0x856014u) && FL_JEDEC_OK(0xB36014u) && !FL_JEDEC_OK(0u) &&
+          !FL_JEDEC_OK(0xFFFFFFu) && !FL_JEDEC_OK(0x1EB6014u) && !FL_JEDEC_OK(0xEF4015u) && !FL_JEDEC_OK(0x856015u));
     check("(V10.8.92) the second code segment 0x93000..0x9CFFF, the app area's tail, below the plain window (FL_PLAIN_LO "
           "0x9D000: read deciphered, as the app); table 0x4060",
           FL_PLAIN_LO == 0x9D000u && FL_SEG2_LO == 0x93000u && FL_SEG2_HI == FL_APP_HI && FL_LDR_RANGE_OK(FL_SEG2_LO, 0xA000u) &&
@@ -196,6 +192,7 @@ int main(void)
         owner[ST_SMK_VBANK >> 12] = 0xF1;
         for (o = 0; o <= OBJ_COUNT; o++) {             /* (OBJ_COUNT: here OBJ_JAM, V10.8's JAM takes) */
             if (o == OBJ_FM6BANK) continue;            /* (OBJ_UPFM6's pair: one object retired into the other) */
+            if (o < OBJ_COUNT && ST_OBJ_BAD(o)) continue;   /* (V10.9.57: songs 5, 6, no place) */
             for (c = 0; c < 2u; c++) {
                 uint32_t at = st_sector(o == OBJ_COUNT ? OBJ_JAM : o, c);
                 n++;
@@ -205,13 +202,21 @@ int main(void)
                 owner[at >> 12] = (uint8_t)o;
             }
         }
-        check("storage.c: 62 copies (31 objects x A/B: V10.8's 6 songs and the JAM) in FL_DATA / FL_UFL / FL_GAP, off OTA",
-              n == 62u && outside == 0 && OBJ_COUNT - OBJ_SONG1 == 20u);
-        check("storage.c: no two copies share a sector, nor the owner tag 0xAF000 or the voice bank 0xAB000",
-              overlap == 0 && owner[0xAF] == 0xF0 && owner[0xAB] == 0xF1);
-        check("storage.c: OBJ_FM6BANK and OBJ_UPFM6 one pair (as the FM-1's); the settings at 0x9D000 / 0x9E000",
+        check("storage.c: 46 copies (23 objects x A/B: songs 1..4 and the JAM) in FL_DATA / FL_UFL / FL_GAP, off OTA",
+              n == 46u && outside == 0 && OBJ_COUNT - OBJ_SONG1 == 20u);
+        check("storage.c: no two copies share a sector, nor the owner tag 0xAF000 or the voice bank 0xB6000",
+              overlap == 0 && owner[0xAF] == 0xF0 && owner[0xB6] == 0xF1);
+        check("storage.c: OBJ_FM6BANK and OBJ_UPFM6 one pair (as the FM-1's); the settings at 0xAD000 / 0xAE000",
               st_sector(OBJ_FM6BANK, 0) == st_sector(OBJ_UPFM6, 0) && st_sector(OBJ_FM6BANK, 1) == st_sector(OBJ_UPFM6, 1) &&
-              st_sector(OBJ_SETTINGS, 0) == 0x9D000u && st_sector(OBJ_SETTINGS, 1) == 0x9E000u);
+              st_sector(OBJ_SETTINGS, 0) == 0xAD000u && st_sector(OBJ_SETTINGS, 1) == 0xAE000u);
+        for (o = 0, k = 0; o < OBJ_COUNT; o++)
+            k += ST_OBJ_BAD(o) && o >= OBJ_SONG1 + 12u;
+        check("storage.c: songs 5 and 6 (8 objects) have no place; songs 1..4, settings and presets do",
+              k == 8u && !ST_OBJ_BAD(OBJ_SONG1 + 11u) && ST_OBJ_BAD(OBJ_SONG1 + 12u) && ST_OBJ_BAD(OBJ_COUNT - 1u) &&
+              !ST_OBJ_BAD(OBJ_PROJECT0) && !ST_OBJ_BAD(OBJ_SETTINGS) && !ST_OBJ_BAD(OBJ_JAM) && !ST_OBJ_BAD(OBJ_WTDIR));
+        for (s = FL_SEG3_LO, k = 0; s < FL_SEG3_HI; s += 0x1000u)
+            k += owner[s >> 12] != 0xFF;
+        check("storage.c: no object's copy in the generator's VM part 0x9D000..0xACFFF", k == 0);
         for (c = 0; c < 2u; c++) {                     /* (V10.8.92) WAVE's user tables' directory, and its six tables */
             uint32_t at = st_sector(OBJ_WTDIR, c);
             outside += !FL_STORE_OK(at, 0x1000u) || (at & 0xFFFu) || FL_PROTECTED(at, 0x1000u) || at == FL_STOCKTAG_LO;
@@ -237,44 +242,59 @@ int main(void)
     refused = net_refused = erases = tag_erases = 0;
     k = (uint32_t)st_owner_check();
     check("first boot over another port's store: cleared (A, C), the intact stock mapping in USRFLASH kept, tagged JIANT",
-          k == 1u && nor[0x9D000u] == 0xFF && nor[0xEB000u] == 0xFF && nor[0xF3FFFu] == 0xFF &&
+          k == 1u && nor[0xAD000u] == 0xFF && nor[0xEB000u] == 0xFF && nor[0xF3FFFu] == 0xFF &&
           same(0xC2000u, 0xEB000u) && st_stock_intact() && tag_erases == 0 &&
           !memcmp(nor + ST_SMK_TAG, "SMK37DATAJIANT\0", 16) && refused == 0 && net_refused == 0);
-    check("... nothing outside the store windows touched: head, app area, OTA area, BTIF, USRTRIM, USR, key_mac",
-          all_protected_same() && same(0x4000u, 0x9D000u) && same(0xBB000u, 0xC0000u));
+    check("... nothing outside the store windows touched: head, app area, VM part, OTA area, BTIF, USRTRIM, USR, key_mac",
+          all_protected_same() && same(0x4000u, 0xAD000u) && same(0xBB000u, 0xC0000u));
     check("... and at the next boot (ours now): nothing erased", (erases = 0, st_owner_check() == 0) && erases == 0);
-    for (o = 0; o < OBJ_SONG1 + 4u; o++) {         /* everything outside USRFLASH first: the stock mapping stays */
-        if (o == OBJ_FM6BANK) continue;
+    for (o = 0; o < OBJ_SONG1; o++) {              /* everything outside USRFLASH first (store A): the stock mapping stays */
+        if (o == OBJ_FM6BANK || (o >= OBJ_PROJECT0 && o < OBJ_UPRESET0)) continue;   /* (V10.9.57: projects in B) */
         for (k = 0; k < sizeof payload; k++) payload[k] = (uint8_t)(k * 7u + o);
         if (st_save(o, payload, sizeof payload) || st_save(o, payload, sizeof payload)) break;
     }
     check("every object outside USRFLASH saved twice (both copies): the stock mapping and its marker kept",
-          o == OBJ_SONG1 + 4u && st_stock_intact() && tag_erases == 0 && refused == 0 && net_refused == 0);
+          o == OBJ_SONG1 && st_stock_intact() && tag_erases == 0 && refused == 0 && net_refused == 0);
     o = OBJ_JAM;                                    /* (V10.8) the JAM takes (store C) */
     for (k = 0; k < sizeof payload; k++) payload[k] = (uint8_t)(k * 5u + o);
     k = st_save(o, payload, sizeof payload) == 0 && st_save(o, payload, sizeof payload) == 0;
     check("the JAM takes (store C) saved: the stock mapping still kept", k && st_stock_intact() && tag_erases == 0);
-    for (o = OBJ_SONG1 + 4u; o < OBJ_COUNT; o++) {   /* songs 3..6: USRFLASH */
+    for (o = OBJ_PROJECT0; o < OBJ_SONG1 + 12u; o = o + 1u == OBJ_UPRESET0 ? OBJ_SONG1 : o + 1u) {   /* songs 1..4: USRFLASH */
         for (k = 0; k < sizeof payload; k++) payload[k] = (uint8_t)(k * 3u + o);
         if (st_save(o, payload, sizeof payload) || st_save(o, payload, sizeof payload)) break;
     }
-    check("songs 3..6 into USRFLASH: the marker's sector erased first, exactly once",
-          o == OBJ_COUNT && tag_erases == 1u && !st_stock_tagged() && nor[0xEAFF8u] == 0xFF &&
+    check("songs 1..4 (the projects, songs 2..4) into USRFLASH: the marker's sector erased first, exactly once",
+          o == OBJ_SONG1 + 12u && tag_erases == 1u && !st_stock_tagged() && nor[0xEAFF8u] == 0xFF &&
           refused == 0 && net_refused == 0);
+    memcpy(ref, nor, sizeof nor);
+    for (o = OBJ_SONG1 + 12u, k = 1; o < OBJ_COUNT; o++)   /* songs 5, 6: refused, nothing written */
+        k &= st_save(o, payload, sizeof payload) != 0 && st_load(o, back, sizeof back) < 0;
+    check("songs 5 and 6: every save refused and every load empty, the flash unchanged",
+          k && !memcmp(nor, ref, sizeof nor) && net_refused == 0);
+    device();                                       /* (back to the reference for the checks below: the device as shipped */
+    memcpy(ref, nor, sizeof nor);                   /* again, the store written over it as above) */
+    (void)st_owner_check();
+    for (o = 0; o <= OBJ_COUNT; o++) {
+        uint32_t ob = o == OBJ_COUNT ? OBJ_JAM : o, mul = o == OBJ_COUNT ? 5u : o >= OBJ_PROJECT0 && o < OBJ_UPRESET0 ? 3u : o < OBJ_SONG1 ? 7u : 3u;
+        if (o == OBJ_FM6BANK || ST_OBJ_BAD(ob)) continue;
+        for (k = 0; k < sizeof payload; k++) payload[k] = (uint8_t)(k * mul + ob);
+        (void)st_save(ob, payload, sizeof payload); (void)st_save(ob, payload, sizeof payload);
+    }
     {
         uint32_t good = 1;
         for (o = 0; o <= OBJ_COUNT; o++) {
-            uint32_t ob = o == OBJ_COUNT ? OBJ_JAM : o, mul = o == OBJ_COUNT ? 5u : o < OBJ_SONG1 + 4u ? 7u : 3u;
-            if (o == OBJ_FM6BANK) continue;
+            uint32_t ob = o == OBJ_COUNT ? OBJ_JAM : o, mul = o == OBJ_COUNT ? 5u : o >= OBJ_PROJECT0 && o < OBJ_UPRESET0 ? 3u : o < OBJ_SONG1 ? 7u : 3u;
+            if (o == OBJ_FM6BANK || ST_OBJ_BAD(ob)) continue;
             for (k = 0; k < sizeof payload; k++) payload[k] = (uint8_t)(k * mul + ob);
             good &= st_load(ob, back, sizeof back) == (int)sizeof back && !memcmp(back, payload, sizeof back);
         }
         check("every object loads back", (int)good);
     }
-    check("the voice bank's sector (fm6_vbank.c FVB_HOME 0xAB000): erase + program pass the guards",
+    check("the voice bank's sector (fm6_vbank.c FVB_HOME 0xB6000): erase + program pass the guards",
           st_erase(ST_SMK_VBANK) == 0 && st_prog(ST_SMK_VBANK + 224u, payload, 600u) == 0 && net_refused == 0);
     {   /* aimed at every forbidden range: refused by st_erase / st_prog, and by the driver's own net */
         static const uint32_t BAD[] = {0x0u, 0x1000u, 0x3000u, 0x3F00u, 0x4000u, 0x50000u, 0x9C000u, 0x9CF00u,
+                                       0x9D000u, 0xA4000u, 0xAC000u, 0xACF00u,   /* (V10.9.57: the generator's VM part) */
                                        0xBB000u, 0xBFF00u, 0xC0000u, 0xC0F00u, 0xC1000u, 0xC1F00u, 0xEA000u, 0xEAF00u,
                                        0xF4000u, 0xF8000u, 0xFD000u, 0xFDF00u, 0xFE000u, 0xFF000u, 0xFFF00u,
                                        0x100000u, 0x1C0000u, 0xFFFFF000u};
@@ -286,12 +306,12 @@ int main(void)
             if (protected_byte(a & 0xFFFFFu) || a >= 0x100000u)
                 ok &= drv_erase(a & ~0xFFFu) != 0 && drv_prog(a, payload, 16u) != 0;
         }
-        check("erase / program of the head, the app area, OTA, BTIF, USRTRIM, the marker, USR, 0xFE000, key_mac, wraps: refused",
+        check("erase / program of the head, the app area, the VM part, OTA, BTIF, USRTRIM, the marker, USR, 0xFE000, key_mac, wraps: refused",
               ok && refused > before && net_refused > nb);
     }
     check("after it all: head, BTIF, USRTRIM, USR, 0xFE000, key_mac byte-identical", all_protected_same());
-    check("after it all: the app area 0x4000-0x9CFFF and the OTA area 0xBB000-0xBFFFF byte-identical",
-          same(0x4000u, 0x9D000u) && same(0xBB000u, 0xC0000u));
+    check("after it all: the app area 0x4000-0x9CFFF, the VM part 0x9D000-0xACFFF and the OTA area byte-identical",
+          same(0x4000u, 0xAD000u) && same(0xBB000u, 0xC0000u));
     {   /* the owner check's other cases */
         device();
         memset(nor + 0xC2000u, 0x33, 0x2000u);      /* USRFLASH holds something else under the marker */

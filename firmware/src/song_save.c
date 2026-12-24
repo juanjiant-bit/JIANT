@@ -111,6 +111,9 @@ static __attribute__((noinline)) int song_save_as(uint32_t target, const char *n
     if (target >= NSONG) { ui_message("CHOOSE ANOTHER PROJECT"); return 1; }
 #if GEN_RAM_DRAFT
     if (!flash_ok) { ui_message("RAM ONLY: NOT SAVED"); return 1; }   /* (SMK-37 RAM-only: GEN's piece plays, unsaved) */
+#if BOARD_SMK37
+    if (target >= ST_SMK_SONGS) { ui_message("SONGS 5-6: RAM ONLY"); return 1; }   /* (V10.9.57, storage.c) */
+#endif
 #else
     if (!flash_ok) { ui_message("NO FLASH: NOT SAVED"); return 1; }
 #endif

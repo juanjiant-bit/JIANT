@@ -902,12 +902,11 @@ def c2_board():
 
 def smk_seg3():
     """(V10.9.07, SMK-37) the build whose second segment goes on into the VM: the RAM-only one with the generator
-    (core.h FELUCCA_GEN: on unless FELUCCA_SMK_FLASH=1)"""
+    (core.h FELUCCA_GEN: on; V10.9.57 the one that stores too, its store A after the VM part)"""
     if BOARD != "smk37":
         return False
-    flash = os.environ.get("FELUCCA_SMK_FLASH") == "1"
     gen = os.environ.get("FELUCCA_GEN")
-    return (gen == "1" if gen in ("0", "1") else not flash) and not flash and os.environ.get("FELUCCA_SEG2") != "0"
+    return gen != "0" and os.environ.get("FELUCCA_SEG2") != "0"
 
 
 def c2_segment(img, symv):
