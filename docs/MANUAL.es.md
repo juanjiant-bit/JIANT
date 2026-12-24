@@ -1,7 +1,7 @@
 # JIANT FM — Manual de usuario
 
 **JIANT FM V10.9.26 · BIO Synthetic System, para el M-VAVE FM-1** (versión pública; la beta V10.9.51 está en
-[Lo nuevo en la beta V10.9.51](#lo-nuevo-en-la-beta-v10963-desde-v10926), lo que cambió desde la V10.9.20
+[Lo nuevo en la beta V10.9.51](#lo-nuevo-en-la-beta-v10964-desde-v10926), lo que cambió desde la V10.9.20
 está en [Lo nuevo en V10.9.26](#lo-nuevo-en-v10926-desde-v10925), desde la V10.9.07 en [Lo nuevo en V10.9.20](#lo-nuevo-en-v10920-desde-v10907), desde la V10.9.03 en [Lo nuevo en V10.9.07](#lo-nuevo-en-v10907-desde-v10903), desde la V10.9.02 en [Lo nuevo en V10.9.03](#lo-nuevo-en-v10903-desde-v10902), desde la V10.8.99 en [Lo nuevo en V10.9.02](#lo-nuevo-en-v10902-desde-v10899), desde la V10.8.96 en [Lo nuevo en V10.8.99](#lo-nuevo-en-v10899-desde-v10896), lo que cambió desde la V10.8.82 en
 [Lo nuevo en V10.8.96](#lo-nuevo-en-v10896-desde-v10882); lo que cambió desde la V10.8.48 está en
 [Lo nuevo en V10.8.72](#lo-nuevo-en-v10872-desde-v10848); la V10.8.73 suma la zona extrema del OTT, DEPTH 85–100, la
@@ -49,10 +49,12 @@ versión pública) o de antes: [Qué hay de nuevo en esta versión](#qué-hay-de
 
 ## Qué hay de nuevo en esta versión
 
-### Lo nuevo en la beta V10.9.63 (desde V10.9.26)
+### Lo nuevo en la beta V10.9.64 (desde V10.9.26)
 
-La beta V10.9.63 (la beta del instalador y el emulador del sitio) trae todo lo de las betas V10.9.28 a V10.9.63.
+La beta V10.9.64 (la beta del instalador y el emulador del sitio) trae todo lo de las betas V10.9.28 a V10.9.64.
 
+- **Cambiar de proyecto en marcha** (V10.9.64): LOAD de SAVE › PROJECTS entra en el compás siguiente, con las colas
+  sonando; ver [Cambiar de proyecto](#cambiar-de-proyecto).
 - **Solo a mano** (V10.9.63): **MENU › SYSTEM › GENERATIVE OFF** esconde todos los generadores automáticos (GENERATOR,
   EUCLID, TRACK GEN, las acciones al azar de SEQ EDIT, los dados), y se guarda al apagar; ver [13](#13-sistema-tracks-load-y-el-menu).
 - **MUTANT más liviano para la CPU** (V10.9.62): MUTANT vuelve a costar lo de V10.9.58 (cerca de un 15 % menos que V10.9.61) y suena
@@ -1461,7 +1463,7 @@ click; las notas siguen.
   de ANALOG y de PHASE ya no. (V10.8.49) El KIT 2 de DRUM-X ya no tiene un GAIN propio: el de LEVEL es el único. Un
   kit o un proyecto guardado con ese gain suena igual que antes.
 - **ANALOG**: dos osciladores. WAVE: SAW, SQR, TRI, SIN, PWM, SYNC, RING, SAW3, **PLS3** (beta V10.9.48: SAW3 y PLS3
-  se reemplazan por **ACID**, una voz estilo TB-303, ver [Lo nuevo en la beta](#lo-nuevo-en-la-beta-v10963-desde-v10926)) (V10.22: tres pulsos, el oscilador 3 desafinado al revés;
+  se reemplazan por **ACID**, una voz estilo TB-303, ver [Lo nuevo en la beta](#lo-nuevo-en-la-beta-v10964-desde-v10926)) (V10.22: tres pulsos, el oscilador 3 desafinado al revés;
   MORPH fija el ancho de pulso). Desde V10.7.21 tiene una sola página, **OSC**: WAVE, DETUNE, MIX e **INT**, el intervalo del oscilador 2 (±24 semitonos); en **SAW3** y **PLS3** (V10.7.22) la página es WAVE, INT, **INT 3** (el intervalo propio del oscilador 3, V10.39; sin ruido en esas dos formas de onda) y DETUNE. CUT y RES están en FILTER, NOISE, DRIVE (y MIX en SAW3 / PLS3) en FOCUS, MORPH y DRIFT en MORE, GAIN en LEVEL (V10.8.44). Una elección al azar (GEN, los dados) deja INT e INT 3 en
   0, cuarta, quinta u octava (V10.38). Su filtro es por voz.
 - **FM6**: un motor FM de seis operadores (msfa, de Dexed), 32 algoritmos dibujados en pantalla, cuatro voces por
@@ -3780,8 +3782,14 @@ vez para guardar de nuevo. Una parte vacía se guarda directo.
   **KNOB 4** SAVE + OCT+ escribe ahí el tema que tenés, **KNOB 3** ERASE + OCT+ lo vacía.
 - Con **KNOB 1 de la capa SAVE** (mantené SAVE, girá, soltá) cambia el proyecto **y su sección A pasa a ser la
   música** (si tiene una). La música anterior se reemplaza y **UNDO no la puede traer de vuelta** — guardala antes.
-- Las dos cosas necesitan el transporte parado (**STOP TO CHANGE PROJECT** / **STOP TO CHANGE SONG**). Las secciones
-  guardadas con la capa SAVE se escriben en la flash antes del cambio.
+- **Tocando** (V10.9.64): LOAD (SAVE › PROJECTS) y la KNOB 1 de la capa SAVE cambian de proyecto **en el compás
+  siguiente**, sin parar: si sonaba una canción, arranca la canción del proyecto nuevo desde su primera fila; si no, queda
+  en loop su primera parte con música (la pantalla dice el nombre y **NEXT BAR**). Las colas no se cortan: las notas
+  terminan en su release y el reverb y el delay siguen. El **tempo y los efectos quedan** como estaban (los del proyecto
+  nuevo entran cuando lo abrís parado). Las partes guardadas tocando (SAVE + C4–F4) llegan a la flash recién al parar, así
+  que hasta entonces dice **STOP: PARTS NOT IN FLASH**. La KNOB 1 de SAVE › PROJECT (abrir sin cargar) sigue necesitando
+  el transporte parado (**STOP TO CHANGE PROJECT**).
+- Parado, las secciones guardadas con la capa SAVE se escriben en la flash antes del cambio.
 
 ### Poner nombres (la pantalla NAME)
 

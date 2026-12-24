@@ -1,7 +1,7 @@
 # JIANT FM — User Manual
 
 **JIANT FM V10.9.26 · BIO Synthetic System, for the M-VAVE FM-1** (public release; the beta V10.9.51 is in
-[New in the beta V10.9.51](#new-in-the-beta-v10963-since-v10926), what changed since V10.9.20 is in
+[New in the beta V10.9.51](#new-in-the-beta-v10964-since-v10926), what changed since V10.9.20 is in
 [New in V10.9.26](#new-in-v10926-since-v10925), since V10.9.07 in
 [New in V10.9.20](#new-in-v10920-since-v10907), since V10.9.03 in
 [New in V10.9.07](#new-in-v10907-since-v10903), since V10.9.02 in
@@ -54,10 +54,12 @@ public version) or earlier: [What's new in this version](#whats-new-in-this-vers
 
 ## What's new in this version
 
-### New in the beta V10.9.63 (since V10.9.26)
+### New in the beta V10.9.64 (since V10.9.26)
 
-The beta V10.9.63 (the installer's beta and the site's emulator) brings everything from the betas V10.9.28 to V10.9.63.
+The beta V10.9.64 (the installer's beta and the site's emulator) brings everything from the betas V10.9.28 to V10.9.64.
 
+- **Change project while playing** (V10.9.64): SAVE › PROJECTS LOAD goes in on the next bar, the tails ringing on; see
+  [Switching projects](#switching-projects).
 - **Manual only** (V10.9.63): **MENU › SYSTEM › GENERATIVE OFF** hides every automatic generator (GENERATOR, EUCLID,
   TRACK GEN, SEQ EDIT's random actions, the dice), kept after power-off; see [13](#13-system-tracks-load-and-the-menu).
 - **MUTANT lighter on the CPU** (V10.9.62): MUTANT costs what it did in V10.9.58 again (about 15 % less than V10.9.61) and sounds the
@@ -1410,7 +1412,7 @@ before loads as it was. PROGRAM CHANGE keeps 0.9.8's numbers (see [14](#14-midi-
   (V10.8.49) DRUM-X's KIT 2 no longer has a GAIN of its own: LEVEL's is the one. A kit or project saved with that
   gain still sounds as it did.
 - **ANALOG**: two oscillators. WAVE: SAW, SQR, TRI, SIN, PWM, SYNC, RING, SAW3, **PLS3** (beta V10.9.48: SAW3 and PLS3
-  are replaced by **ACID**, a TB-303-style voice, see [New in the beta](#new-in-the-beta-v10963-since-v10926)) (V10.22: three pulses, oscillator 3 detuned the other way;
+  are replaced by **ACID**, a TB-303-style voice, see [New in the beta](#new-in-the-beta-v10964-since-v10926)) (V10.22: three pulses, oscillator 3 detuned the other way;
   MORPH sets the pulse width). Since V10.7.21 it has one page, **OSC**: WAVE, DETUNE, MIX and **INT**, oscillator 2's interval (±24 semitones); in **SAW3** and **PLS3** (V10.7.22) the page is WAVE, INT, **INT 3** (oscillator 3's own interval, V10.39; no noise in those two WAVEs) and DETUNE. CUT and RES are on FILTER, NOISE, DRIVE (and MIX in SAW3 / PLS3) on FOCUS, MORPH and DRIFT on MORE, GAIN on LEVEL (V10.8.44). A random choice (GEN, the dice) keeps INT and INT 3 at 0, a fourth, a fifth or an octave
   (V10.38). Its filter is per voice.
 - **FM6**: a six-operator FM engine (Dexed's msfa), 32 algorithms drawn on screen, four voices per track. The knobs of its two pages, **ALGO** (ALG, FEEDBK, MOD, RATIO) and **PATCH** (SLOT, MOD ENV, VEL MOD, SPREAD), are macros over the patch. **SLOT**: the factory patches F1–F8, OWN (an edited or imported patch) and B1–B32
@@ -3604,8 +3606,14 @@ An empty part is saved at once.
   **KNOB 4** SAVE + OCT+ writes the song you have into it, **KNOB 3** ERASE + OCT+ empties it.
 - With the **SAVE layer's KNOB 1** (hold SAVE, turn, let go) the project changes **and its section A becomes the
   music** (if it has one). The previous music is replaced and **UNDO cannot bring it back** — save it first.
-- Both need the transport stopped (**STOP TO CHANGE PROJECT** / **STOP TO CHANGE SONG**). Sections stored with the
-  SAVE layer are written to flash before switching.
+- **Playing** (V10.9.64): LOAD (SAVE › PROJECTS) and the SAVE layer's KNOB 1 change project **on the next bar**, without
+  stopping: if a song was playing, the new project's song starts from its first row; otherwise its first part with
+  music loops (the screen says the name and **NEXT BAR**). The tails are not cut: the notes ring out in their release
+  and the reverb and delay go on. The **tempo and the effects stay** as they were (the new project's come in when you
+  open it stopped). Parts stored while playing (SAVE + C4–F4) reach the flash only when you stop, so until then it says
+  **STOP: PARTS NOT IN FLASH**. KNOB 1 on SAVE › PROJECT (open without loading) still needs the transport stopped
+  (**STOP TO CHANGE PROJECT**).
+- Stopped, sections stored with the SAVE layer are written to flash before switching.
 
 ### Naming (the NAME screen)
 
