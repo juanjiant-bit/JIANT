@@ -353,7 +353,7 @@ CST_BASE = {}                           # (FM) each merged pool's start as compi
 # outside the segment that is not a checked gate (C2_GATES), an interrupt, core 1 or RAM code reaching one, or its
 # address stored as data fails the build. The FM-1 build never reads the list
 SMK_C2_MOVES = SRC / "tools" / "smk_c2_moves.txt"
-SMK_C2_STAY_FLASH = {"settings_save"}   # (V10.9.57) moves the storing SMK build keeps in the slot
+SMK_C2_STAY_FLASH = {"settings_save", "up_grid"}   # (V10.9.57) moves the storing SMK build keeps in the slot
 
 
 def smk_c2_moves(ir):
