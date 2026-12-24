@@ -647,6 +647,8 @@ recipes: [
 
 // ------------------------------------------------------------------------------------------- what's new (README's changelog, digested)
 news: [
+  {v: "V10.9.63 (beta)", items: [
+    ["MENU › SYSTEM › GENERATIVE OFF: el FM-1 solo para programar a mano, sin generadores ni dados (se guarda al apagar).", "MENU › SYSTEM › GENERATIVE OFF: the FM-1 for programming by hand only, no generators or dice (kept after power-off)."]]},
   {v: "V10.9.62 (beta)", items: [
     ["MUTANT usa cerca de un 15 % menos de CPU y suena igual: menos crujidos con varias pistas MUTANT.", "MUTANT uses about 15 % less CPU and sounds the same: fewer crackles with several MUTANT tracks."],
     ["El instalador vuelve a mostrar qué trae cada versión.", "The installer shows what each version brings again."]]},
