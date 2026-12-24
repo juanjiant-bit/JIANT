@@ -831,12 +831,19 @@ static int song_draft_begin(void)
 static int song_switch(uint32_t n, int load_a)
 {
     char nm[PROJ_NAME_LEN + 1u];
-    uint32_t k;
+    uint32_t k, go = 0;
     if (n >= NSONG || (n == song_cur && !song_draft))
         return 1;
     if (transport_busy()) {
-        ui_message(load_a ? "STOP TO CHANGE SONG" : "STOP TO CHANGE PROJECT");
-        return 1;
+        /* (V10.9.64, a user: "no se puede pasar de proyecto a proyecto en marcha"; the owner: "que las colas no se corten")
+         * playing, a saved project: its parts read from flash now (short IRQ-off reads, the audio keeps up), its song or
+         * part A in on the next bar as a live jump (the voices released, the reverb and delay ringing on, the tempo and
+         * effects kept); the index into flash once stopped (song_poll). Parts stored while playing: not in flash yet */
+        if (!load_a || !song.playing || song_draft || live.srec || live.dirty) {
+            ui_message(live.dirty && song.playing ? "STOP: PARTS NOT IN FLASH" : load_a ? "STOP TO CHANGE SONG" : "STOP TO CHANGE PROJECT");
+            return 1;
+        }
+        go = chain.running && !chain.loop ? 2u : 1u;
     }
     if (song_draft) {
         song_draft = 0; live.dirty = 0;
@@ -849,7 +856,7 @@ static int song_switch(uint32_t n, int load_a)
     song_cur = (uint8_t)n;
     chain_config = song_idx.rows[n];
     jam_load();                                         /* (V10.8) its JAM take */
-    if (song_index_save()) {                          /* (failed: written again by song_poll) */
+    if (go || song_index_save()) {                    /* (failed, or playing: written by song_poll) */
         song_idx_dirty = 1;
         song_idx_t = fm1_ms;
     }
@@ -863,6 +870,18 @@ static int song_switch(uint32_t n, int load_a)
     ui.song_row = 0;
     live.cur = -1;
     live.req = -1;
+    if (go) {                                         /* (V10.9.64) playing: in on the next bar */
+        if (go == 1u || !chain_config.count)
+            live.mode = 0, go = 1;                    /* (a song played: the new song, else part A looping) */
+        chain_cut();
+        for (k = 0; k < 3u && !project_used(k); k++)
+            ;                                         /* (the first part with music) */
+        if (go == 2u ? chain_goto(0, 0) : section_jump(k))
+            return 0;                                 /* (nothing to play: the music plays on, the project open) */
+        song_name(nm);
+        ui_say(nm, " NEXT BAR");
+        return 0;
+    }
     if (load_a && project_used(0))
         (void)section_load(0);
     else

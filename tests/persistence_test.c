@@ -431,9 +431,16 @@ static int songs_test(void)
          chain_config.count == 1u && chain_config.row[0].bars == 3u && live.cur == 0;
     bad += check("songs: back to song 1: its sections, its rows, its section A as the music", ok);
     song.playing = 1;
-    ok = song_select(1) != 0 && song_cur == 0 && str_eq(ui.msg, "STOP TO CHANGE SONG");
+    live.dirty = 1;
+    ok = song_select(1) != 0 && song_cur == 0 && str_eq(ui.msg, "STOP: PARTS NOT IN FLASH");
+    live.dirty = 0;
+    trk[0].p[P_SLEN] = 9;
+    ok &= song_select(1) == 0 && song_cur == 1 && live.req == 1 && sec_stage.ready && trk[0].p[P_SLEN] == 9 &&
+          !project_used(0) && project_used(1) && song_idx_dirty;   /* (V10.9.64: playing, its part B on the next bar) */
     song.playing = 0;
-    bad += check("songs: no change while playing", ok);
+    live.req = -1; sec_stage.ready = 0;
+    ok &= song_select(0) == 0 && song_cur == 0;
+    bad += check("songs: playing, another project's first part in on the next bar (parts not in flash: stop first)", ok);
     ok = song_select(1) == 0;
     memset(proj_slot, 0, sizeof proj_slot);             /* a power-off */
     song_cur = 0;
