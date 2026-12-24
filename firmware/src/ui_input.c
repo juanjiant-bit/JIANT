@@ -2946,11 +2946,11 @@ static void ui_input_frame(void)
         int32_t ps;
         if (!ui.menu && !dlg_on() && !name_on() && (f != FAM_COUNT || hb) && f != FAM_GLO &&
             (ps = panel_enc(EN_SELECT)) != 0) {
-            uint32_t k = f == FAM_EDIT ? CF_DICE_SOUND : 
+            uint32_t k = f == FAM_EDIT && !gen_off() ? CF_DICE_SOUND : 
                          0u;                    /* (V10.7.66, the owner: FX + SELECT's dice gone) */
             if (f == FAM_COUNT) {                       /* HOME held: GEN, HOME's generator */
                 ui.home_t0 |= 2u;
-                if (!pj_sel_ms || fm1_ms - pj_sel_ms > 400u) {
+                if ((!pj_sel_ms || fm1_ms - pj_sel_ms > 400u) && !gen_off()) {
                     if (home_macros()) {                /* (V10.8.64, the owner) HOME > MACROS: HOME + SELECT the macros'
                                                          * dice (their routes on the tracks sounding, their values), one UNDO */
                         undo_mark();

@@ -508,7 +508,7 @@ static void se_knob(uint32_t k, int32_t d)
     d = d > 0 ? 1 : -1;
     (void)seq_sel(TSEL, &lo, &n, len);
     a = lo; b = lo + n - 1u;
-    if (k == 2u) { act = (uint32_t)clamp((int32_t)act + d, 0, SE_N - 1); se_st = (int16_t)((se_st & 128) | act); se_md = SE[act].def; return; }
+    if (k == 2u) { int32_t t = (int32_t)act; do t += d; while (t >= 0 && t < SE_N && se_rnd(t)); if (t >= 0 && t < SE_N) act = (uint32_t)t; se_st = (int16_t)((se_st & 128) | act); se_md = SE[act].def; return; }
     if (k == 3u && (b = (uint32_t)se_live(act)) != 0u) {   /* (V10.8.92) a move (b: 2 a turn going on): done now, a
                                                          * detent at a time (STRETCH: x2 -> x3 is SQUEEZE /2 then
                                                          * STRETCH x3), the selection with it; the amount the turn's so
@@ -678,7 +678,7 @@ static void session_dice(uint32_t seed)
     rng_state ^= seed * 2654435761u;
     if (!rng_state)
         rng_state = 0x1234567u;
-    macro_dice(0);
+    if (!gen_off()) macro_dice(0);
 }
 
 /* GLO's white keys after the SOLOs (F3 ..): unmute all, tap tempo; KNOB 1..4: the levels from track trk_base4() */

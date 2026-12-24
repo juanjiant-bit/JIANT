@@ -453,6 +453,9 @@ enum { CF_NONE, CF_CLEAR_SEQ, CF_CLEAR_TRK, CF_OVR_PROJ, CF_OVR_USER, CF_LOAD_PA
  * (ui.force), then DISPON (lcd_power(2)) */
 #define ui_scr (favorites.factory[15][27])
 #define ui_help_off (favorites.factory[15][31])   /* (V10.7.60) MENU > DISPLAY > HELP: bit 0 OFF (0, older settings: ON) */
+/* (V10.9.63, a user: "no automatic generation, only manual") MENU > SYSTEM > GENERATIVE OFF: bit 5 (0, older settings: ON).
+ * OFF: no GENERATOR, TRACK GEN, EUCLID / MODES or their EVERY, SEQ EDIT's random actions, sound or macro dice */
+#define gen_off() ((favorites.factory[15][31] >> 5) & 1u)
 #define SCR_DEF 0u                                     /* NEVER (1.1.5.1; 1.1.5: 30 MIN) */
 static const uint8_t SCR_CODE[5] = {0, 2, 1, 4, 7};    /* the stored byte of NEVER 5 15 30 60 MIN (1.1.5: 3 2 1 0 7) */
 static const uint8_t SCR_DEC[8] = {0, 2, 1, 0, 3, 0, 0, 4};   /* .. and back (3: 1.1.5's NEVER; 5, 6 unknown) */
@@ -697,6 +700,7 @@ static int page_visible(uint32_t i)
         uint32_t e = trk_eng(TSEL);
         return e == ENGI_ANALOG || ENGINES[e] == &ENG_PHASE;   /* (0.6.81: every ANALOG WAVE) */
     }
+    if ((PAGES[i].graph == GR_EUCLID || PAGES[i].graph == GR_TRACKGEN) && gen_off()) return 0;   /* (V10.9.63) GENERATIVE OFF */
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
     if (PAGES[i].graph == GR_SWARM)                     /* (V10.6z6) FAR / NEAR: a SWARM track's */
         return trk_eng(TSEL) == ENGI_INPUT && TSEL->p[P_E0] == AIN_SW;

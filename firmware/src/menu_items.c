@@ -9,7 +9,7 @@
  * value (MI_VALUES: the rows before them hold one). 1.0.5: in four tabs (MI_TAB). */
 enum { MI_COLOR, MI_SCOPE, MI_LARGE, MI_ANIM, MI_LEDS, MI_SCROFF, MI_SAVER, MI_HELP, MI_PRSCR, MI_LCD, MI_HOLD, MI_ACCEL, MI_LATCH, MI_BPMLOCK, MI_SCLLED, MI_MIDIOUT,
        MI_MIDIMAP, MI_LEARN, MI_VEL, MI_VELMIN, MI_AT, MI_VLEARN, MI_LOWCUT, MI_USB,
-       MI_CLICK, MI_CLKLVL, MI_COUNTIN, MI_TRACKS, MI_LOAD, MI_OCTBEND, MI_SERIAL, MI_RESTORE, MI_CPU, MI_CLOCK, MI_BT, MI_PANEL, MI_ABOUT, MI_COUNT };   /* (1.1: the
+       MI_CLICK, MI_CLKLVL, MI_COUNTIN, MI_TRACKS, MI_LOAD, MI_OCTBEND, MI_SERIAL, MI_RESTORE, MI_CPU, MI_CLOCK, MI_BT, MI_GENOFF, MI_PANEL, MI_ABOUT, MI_COUNT };   /* (1.1: the
                                                                                              * metronome's rows in AUDIO; 1.2: RESTORE LAST in
                                                                                              * SYSTEM, SCALE LEDS in CONTROL; 0.9.9-stab: CPU
                                                                                              * CLOCK in SYSTEM; codex/coherence: INIT SYSTEM gone,
@@ -20,7 +20,7 @@ static const char MI_NAME[] =   /* (V10.8.69: packed, str_nth; was a table of po
     "HOLD\0" "KNOB ACCEL\0" "FX LATCH\0" "BPM LOCK\0" "SCALE LEDS\0" "MIDI OUT\0" "MIDI MAP\0" "LEARN\0"
     "VELOCITY\0" "VEL MIN\0" "AFTERTOUCH\0" "VEL LEARN\0" "SPEAKER EQ\0" "USB LEVEL\0" "CLICK\0"
     "CLICK LEVEL\0" "COUNT-IN\0" "TRACKS\0" "LOAD\0" "OCT BEND\0" "USB\0" "RESTORE LAST\0" "CPU CORES\0"
-    "CPU CLOCK\0" "BLUETOOTH\0" "CALIBRATION\0" "ABOUT";
+    "CPU CLOCK\0" "BLUETOOTH\0" "GENERATIVE\0" "CALIBRATION\0" "ABOUT";
 /* 1.0.5: the MENU's tabs (ui_menu.c: ALGORITHM steps between them, PRESETS among one tab's rows; the editor gets a
  * row's tab after its MENU_DESC reply). A tab's rows follow each other in MI order (tests/ui_test.c checks it); at
  * most MTAB_ROWS each (the page does not scroll: ui_menu.c fits them). A new row joins a tab here, a new tab is
@@ -54,6 +54,7 @@ static const uint8_t MI_TAB[MI_COUNT] = {
     MTAB_SYSTEM, MTAB_SYSTEM, MTAB_SYSTEM, MTAB_SYSTEM,                     /* USB SERIAL, RESTORE LAST, CPU CORES (p1,
                                                                              * main 0.9.12), CPU CLOCK (0.9.9-stab) */
     MTAB_SYSTEM,                                                            /* BLUETOOTH (V10.12, bt.c) */
+    MTAB_SYSTEM,                                                            /* GENERATIVE (V10.9.63, a user: "only manual") */
     MTAB_SYSTEM,                                                            /* CALIBRATION */
     MTAB_SYSTEM,                                                            /* ABOUT (codex/coherence: INIT SYSTEM, 0.6.58, gone:
                                                                              * the same dialog as SAVE > TOOLS > CLEAR PROJECT) */
@@ -209,6 +210,7 @@ static uint32_t menu_get(uint32_t row)
     case MI_SCOPE: return ui_scope != 0u;
     case MI_HELP: return !(ui_help_off & 1u);
     case MI_PRSCR: return (ui_help_off >> 1) & 1u;   /* (V10.7.81, the owner) */
+    case MI_GENOFF: return gen_off();
     case MI_LOWCUT: return settings.lowcut % 3u;
     case MI_USB: return (ui_prefs & PREF_USB_FIXED) ? 1u + usb_lvl % 5u : 0u;
     case MI_SERIAL: return usb_host_want ? 5u : usb_out == 3u ? 4u : usb_out == 2u ? 3u : usb_out ? 2u : (ui_prefs & PREF_SERIAL_OFF) ? 1u : 0u;
@@ -242,6 +244,7 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     case MI_COLOR: return UI_PALETTES[v % NPALETTES].name;
     case MI_SCOPE: case MI_HELP: return SCOPEOPT_N[v & 1u];
     case MI_PRSCR: return v & 1u ? "MENU" : "SCROLL";
+    case MI_GENOFF: return SCOPEOPT_N[~v & 1u];
     case MI_LOWCUT: return SPK_EQ[v % 3u];
     case MI_USB: return str_nth(USBLVL_N, (unsigned)(v % 6u));
     case MI_SERIAL: return USBOUT_N[v % 6u];
@@ -297,7 +300,8 @@ static void menu_put(uint32_t row, uint32_t v)
         break;
     case MI_SCOPE: ui_scope = (uint8_t)(v & 1u); ui.force = 1; break;
     case MI_HELP: ui_help_off = (uint8_t)((ui_help_off & ~1u) | !(v & 1u)); break;
-    case MI_PRSCR: ui_help_off = (uint8_t)((ui_help_off & ~2u) | (v & 1u) << 1); break;   /* (V10.7.81) PRESETS: the knob
+    case MI_PRSCR: ui_help_off = (uint8_t)((ui_help_off & ~2u) | (v & 1u) << 1); break;
+    case MI_GENOFF: ui_help_off = (uint8_t)((ui_help_off & ~0x20u) | (v & 1u) << 5); ui.force = 1; break;   /* (V10.7.81) PRESETS: the knob
                                                         * opens SAVE > PRESETS (bit 1; 0, older settings: SCROLL) */   /* (V10.7.60) */   /* (0.9.7) the EDIT pages so from the next frame */
     case MI_LOWCUT: settings.lowcut = v; fx_lowcut = (uint8_t)v; break;
     case MI_USB:                                   /* (at once; every frame too: ui_input) */

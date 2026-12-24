@@ -187,7 +187,7 @@ static uint32_t nv_page(uint32_t sec, uint32_t e)
 }
 static int nv_ok(uint32_t sec, uint32_t e)   /* (V10.7.59, the owner: HOME > MACROS gone, the FX layer's knobs are the macros) */
 {
-    return sec == SEC_HOME && !CE_HOME[e < NELEM(CE_HOME) ? e : 0].t ? e < NELEM(CE_HOME) : nv_page(sec, e) < NPAGES;   /* (V10.8.56:
+    return sec == SEC_HOME && !CE_HOME[e < NELEM(CE_HOME) ? e : 0].t ? e < (gen_off() ? HE_GEN : NELEM(CE_HOME)) : nv_page(sec, e) < NPAGES;   /* (V10.8.56:
                                                          * VISUAL in ROUTES' place) */   /* (V10.7.66:
                                                          * ROUTES, the macros, gone: FX > PUNCH IN's only) */   /* (V10.7.62:
                                                          * ECO's second, LIFE; V10.7.63 the song's pages) */

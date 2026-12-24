@@ -145,6 +145,9 @@ static const se_t SE[SE_N] = {
     {"TRANSP", -48, 48, 0, 's'}, {"OCTAVE", -8, 8, 0, 's'}, {"THIN", 5, 100, 25, '%'},
     {"INVERT", 0, 0, 0, 0}, {"STUTTER", 2, 4, 2, 'x'}, {"ARP", 0, 3, 0, 'a'}, {"MUTATE", 5, 100, 25, '%'},
     {"GEN", 0, 0, 0, 'g'}, {"RANDOM", 0, 3, 2, 'r'}};
+/* (V10.9.63) MENU > SYSTEM > GENERATIVE OFF: the random actions (VEL RND NOTE RND HUMANIZE THIN MUTATE GEN RANDOM) gone */
+#define se_rnd(a) (gen_off() && ((1u << SE_VEL | 1u << SE_NOTES | 1u << SE_HUMAN | 1u << SE_THIN | 1u << SE_MUTATE | \
+                                  1u << SE_GEN | 1u << SE_RAND) >> (a) & 1u))
 #define sel_of(k) (clay_sp[2u + (k) % NTRK])
 #define se_st (clay_sp[8])                              /* the ACTION | KNOB 1 / 2 MOVE and WIDTH << 7 */
 #define se_md (clay_sp[9])                              /* its amount */
@@ -233,6 +236,7 @@ static __attribute__((noinline)) void se_do(uint32_t a, int32_t m)
     uint64_t was = tl_used(t, len);
     const char *msg = 0;
     if (chain_busy()) { ui_message("SONG PLAYS: STOP IT TO EDIT"); return; }
+    if (a < SE_N && se_rnd(a)) return;                  /* (V10.9.63: GENERATIVE OFF, an action picked before) */
     if (a == SE_CSTEP) { seq_clr_step(); return; }
     if (dr && (1u << SE_NOTES | 1u << SE_TRANSP | 1u << SE_OCT | 1u << SE_INVERT | 1u << SE_ARP) >> a & 1u) {
         ui_message("NOTES ONLY"); return; }
