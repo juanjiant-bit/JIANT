@@ -92,7 +92,8 @@ jobs:
           cc -O1 -w -DBOARD_SMK37=1 -DFELUCCA_SMK_FLASH=1 -Ifirmware/hal -o build/host/flash1 tests/smk_flash_test.c
           build/host/flash1 | tail -2
           for m in pro elite; do
-            FELUCCA_SMK_FLASH=1 python3 tools/build.py --board smk37 --model $m 2>&1 | tee out/build-save-$m.log
+            R=; [ $m = pro ] && R=keep                 # (its own sound layout, recorded by its Pro build: the store's code moves the UI)
+            FELUCCA_REPIN=$R FELUCCA_SMK_FLASH=1 python3 tools/build.py --board smk37 --model $m 2>&1 | tee out/build-save-$m.log
             N="SMK-37 Pro"; [ $m = elite ] && N="SMK-37 Elite"
             python3 tests/smk_pkg_test.py build/smk37-$m/felucca-smk37-$m.fwsc "${N}_909" build/smk37-$m/felucca.bin
             cp build/smk37-$m/felucca-smk37-$m.fwsc out/save/felucca-smk37-$m-SAVE.fwsc
