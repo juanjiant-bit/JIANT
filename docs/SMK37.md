@@ -1,7 +1,7 @@
 # JIANT FM on the M-VAVE SMK-37 Pro / Elite
 
 **Status: experimental.** The previous SMK-37 build (main, v0.9.18 line) has run on one owner's unit. This one is
-the port of that support to the public firmware JIANT FM **V10.9.56** (first made on V10.8.48, then V10.8.92 and
+the port of that support to the public firmware JIANT FM **V10.9.57** (first made on V10.8.48, then V10.8.92 and
 V10.9.07; the numbers below that say V10.9.07 are that build's), with
 **Rhythmer's control layout** (below). Everything new here was built and checked on the host only: every item marked
 *untested on hardware* must be checked on a unit.
@@ -283,8 +283,16 @@ JEDEC check, `storage_hw.c` and `ota_hw.c` refuse every erase and write at compi
 An update from JIANT's own M-UPGRADE entry is off too, because it needs the flash. As on the FM-1, any unknown flash
 chip also gives RAM-only.
 
-`FELUCCA_SMK_FLASH=1` turns the store on. It does so only on the SMK's own flash part (JEDEC 0xEB6014) and only in
+`FELUCCA_SMK_FLASH=1` turns the store on (the SAVE packages, `out/save/` of smk37.yml). It does so only on the SMK's
+flash parts (JEDEC 0xEB6014, and since V10.9.57 0x856014 / 0xB36014: an owner's SMK-37 Pro has 0x856014) and only in
 the SMK's map. *Untested on hardware.*
+
+V10.9.57: the storing build keeps the generator. Its VM part stays at 0x9D000-0xACFFF (written by the update loader
+only, never by the store), so store A is the 14 sectors after it, 0xAD000-0xBAFFF: settings, the owner tag (0xAF000,
+the same place in every port), autosave, song index, the presets' FM6 patches, the voice bank (0xB6000) and the two
+preset banks. The four projects (song 1) and songs 2..4 moved to store B (0xC2000-0xE1FFF). **Songs 5 and 6 have no
+place**: SAVE there says "SONGS 5-6: RAM ONLY" (storage.c ST_OBJ_BAD refuses their objects before any write). JIANT
+SMK Rescue writes only up to 0xACFFF, so changing firmware with it keeps what was saved.
 
 The SMK's flash map (`firmware/hal/fm1_flash_map.h`, the store table in `firmware/src/storage.c`):
 
@@ -292,12 +300,12 @@ The SMK's flash map (`firmware/hal/fm1_flash_map.h`, the store table in `firmwar
 |---|---|---|
 | 0x00000-0x03FFF | head (SPL, isd_config) | never written |
 | 0x04000-0x9CFFF | app area (stock PRCT) | the update loader only; (V10.8.92) 0x93000-0x9CFFF, its tail, the second code segment (in flash.bin, enciphered as the app) |
-| 0x9D000-0xACFFF | VM | (V10.9.07, RAM-only build) the second code segment's VM part, plain, the package's `c3.bin`: the update loader only. (`FELUCCA_SMK_FLASH=1`: store A's start, below) |
-| 0x9D000-0xBAFFF | VM | store A: settings, 4 projects (song 1), FM6 patches, autosave, voice bank, song index, presets, song 2; the owner tag `SMK37DATAJIANT` at 0xAF000 |
+| 0x9D000-0xACFFF | VM | the second code segment's VM part (the generator), plain, the package's `c3.bin`: the update loader only (V10.9.57: both builds) |
+| 0xAD000-0xBAFFF | VM | store A (V10.9.57): settings, autosave, song index, FM6 patches, voice bank, presets; the owner tag `SMK37DATAJIANT` at 0xAF000 |
 | 0xBB000-0xBFFFF | VM | OTA staging; the update record at 0xBFF00 |
 | 0xC0000-0xC0FFF | BTIF (Bluetooth pairing) | **never** |
 | 0xC1000-0xC1FFF | USRTRIM (factory calibration) | **never** |
-| 0xC2000-0xE9FFF | USRFLASH (the stock key mapping) | store B: songs 3..6 (V10.8 has six songs) at 0xC2000-0xE1FFF, only after the marker release; (V10.8.92) WAVE's user tables U1..U6 at 0xE2000-0xE7FFF and their directory (OBJ_WTDIR) at 0xE8000 / 0xE9000 |
+| 0xC2000-0xE9FFF | USRFLASH (the stock key mapping) | store B: (V10.9.57) the 4 projects (song 1) and songs 2..4 at 0xC2000-0xE1FFF, only after the marker release; (V10.8.92) WAVE's user tables U1..U6 at 0xE2000-0xE7FFF and their directory (OBJ_WTDIR) at 0xE8000 / 0xE9000 |
 | 0xEA000-0xEAFFF | USRFLASH's end marker `usrdata` at 0xEAFF8 | erased once, as a whole sector, before the first write into store B, so that stock rebuilds its mapping |
 | 0xEB000-0xF3FFF | unlisted | store C: V10.8's JAM takes (OBJ_JAM) at 0xEB000 / 0xEC000; 0xED000-0xF3FFF spare |
 | 0xF4000-0xFDFFF | USR (stock resources, for a return to stock) | **never** |
