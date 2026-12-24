@@ -353,10 +353,15 @@ CST_BASE = {}                           # (FM) each merged pool's start as compi
 # outside the segment that is not a checked gate (C2_GATES), an interrupt, core 1 or RAM code reaching one, or its
 # address stored as data fails the build. The FM-1 build never reads the list
 SMK_C2_MOVES = SRC / "tools" / "smk_c2_moves.txt"
+SMK_C2_STAY_FLASH = {"settings_save"}   # (V10.9.57) moves the storing SMK build keeps in the slot
 
 
 def smk_c2_moves(ir):
     names = [ln.split()[0] for ln in SMK_C2_MOVES.read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+    if os.environ.get("FELUCCA_SMK_FLASH") == "1":
+        # (V10.9.57) the build that stores: settings_save is a stub only the second segment calls in the RAM-only build
+        # (the list's), but the real store here, called from the slot (fm1_main, edit_param, ...): it stays there
+        names = [n for n in names if n not in SMK_C2_STAY_FLASH]
     found = set()
 
     def put(m):
