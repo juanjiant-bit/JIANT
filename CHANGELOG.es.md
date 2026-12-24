@@ -6,6 +6,7 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
+| V10.9.63 | 2026-12-24 | Beta (la beta del instalador) |
 | V10.9.62 | 2026-12-24 | Versión pública (la primera del instalador, el emulador del sitio) |
 | V10.9.61 | 2026-12-22 | Versión pública (anterior a la V10.9.62) |
 | V10.9.60 | 2026-12-22 | Versión pública (anterior a la V10.9.61) |
@@ -90,6 +91,10 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 
 ---
 
+## V10.9.63 (beta) — GENERATIVE ON / OFF (2026-12-24)
+
+- **MENU › SYSTEM › GENERATIVE** (un usuario: programar solo a mano): OFF esconde GENERATOR de HOME, EUCLID / MODES de SEQ (su EVERY se detiene) y TRACK GEN, saltea las acciones al azar de SEQ EDIT (VEL RND, NOTE RND, HUMANIZE, THIN, MUTATE, GEN, RANDOM), apaga los dados de sonido y de macros (EDIT / HOME + SELECT) y las rutas de macros al azar al encender. ON de fábrica, se guarda al apagar.
+
 ## V10.9.62 (beta) — MUTANT más liviano para la CPU (2026-12-24)
 
 - **MUTANT**: cerca de un 15 % menos de CPU (otra vez lo de V10.9.58): la saturación de BODY una cúbica, el antialiasing solo cerca de un salto, los formantes sin recorte, los niveles de la cadena leídos una muestra de cada cuatro; el sonido a menos de 0,2 dB.
@@ -165,7 +170,7 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 
 ## V10.9.47 (beta) — la canción en tres gestos, MUTANT, DRUM-X REF, ROOM y GRAIN (2026-12-19)
 
-Todo lo de las betas V10.9.28 a V10.9.47 (ver el manual, [Lo nuevo en la beta V10.9.48](docs/MANUAL.es.md#lo-nuevo-en-la-beta-v10962-desde-v10926)):
+Todo lo de las betas V10.9.28 a V10.9.47 (ver el manual, [Lo nuevo en la beta V10.9.48](docs/MANUAL.es.md#lo-nuevo-en-la-beta-v10963-desde-v10926)):
 
 - **La canción en tres gestos**: SAVE + F3–B3 captura la música en la parte A–D, PLAY + F3–B3 toca una parte, REC + F3–B3 escribe la canción de a una vuelta (C4 deshace, D4 vacía, la canción se ve grande); SAVE + REC guarda todo; SAVE + KNOB 3 PLAY: PART / SONG. Ya no están: la cadena rápida, SAVE + C4–F4 y OVERWRITE?, el RECALL de SAVE + OCT−, SONG REC, las teclas CLEAR / UNDO / Q de REC.
 - **MUTANT**, un motor de bajos de dubstep en el lugar de ADDITIVE; WHEEL suma los BARS aditivos 16–19.
