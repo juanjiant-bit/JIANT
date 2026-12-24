@@ -1,0 +1,92 @@
+In file included from firmware/src/felucca.c:144:
+firmware/src/gfx.c:901:22: warning: unused variable 'd0' [-Wunused-variable]
+        int32_t pos, d0, d1;
+                     ^
+firmware/src/gfx.c:901:26: warning: unused variable 'd1' [-Wunused-variable]
+        int32_t pos, d0, d1;
+                         ^
+firmware/src/gfx.c:895:19: warning: unused variable 'step' [-Wunused-variable]
+    const int32_t step = 16 >> f->psh;
+                  ^
+In file included from firmware/src/felucca.c:161:
+firmware/src/seq.c:2317:74: warning: unused variable 'ti' [-Wunused-variable]
+    uint32_t i, k, len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u, ti = trk_index(t) % NTRK;
+                                                                         ^
+firmware/src/seq.c:2447:14: warning: unused variable 'g' [-Wunused-variable]
+    uint32_t g = 0, gm = 0, ps, grep = 0, chord = 0, fb = 0, fj = 0, fl = 0, fn = 60;
+             ^
+In file included from firmware/src/felucca.c:169:
+In file included from firmware/src/ui_graph.c:74:
+firmware/src/ui_engvis.c:1254:13: warning: unused variable 'en' [-Wunused-variable]
+    int32_t en = vx_level(t, 4, en_home), x0 = 9999, x1 = -9999, y0 = 9999, s, k, j, fb;   /* (V10.9.02, the owner: no arrow, "para que estén más flotando") */
+            ^
+firmware/src/ui_engvis.c:2111:47: warning: unused variable 'r' [-Wunused-variable]
+    int32_t j, q[2 * 25], x = 0, y = 0, X, Y, r;
+                                              ^
+In file included from firmware/src/felucca.c:169:
+firmware/src/ui_graph.c:162:110: warning: unused variable 'i' [-Wunused-variable]
+    int32_t cy = graph_ht / 2, a = 38 * graph_ht / 100, ox = PANEL_X0 + a + 6, x0 = ox + a + 12, x, py = cy, i;
+                                                                                                             ^
+In file included from firmware/src/felucca.c:169:
+In file included from firmware/src/ui_graph.c:2000:
+firmware/src/ui_lzsave.c:65:85: warning: unused variable 'i' [-Wunused-variable]
+    uint32_t a = ui.act ? ui.act - 1u : 0u, sc = TL_SC[a], c, n = 0, h = graph_h(), i;
+                                                                                    ^
+In file included from firmware/src/felucca.c:172:
+firmware/src/ui_input.c:1725:18: warning: unused variable 'end' [-Wunused-variable]
+        uint32_t end = song_end_row();                  /* (0.6.22) the rows, + ADD, then the song's END */
+                 ^
+firmware/src/ui_input.c:2529:14: warning: unused variable 'i' [-Wunused-variable]
+    uint32_t i, kind = ui.confirm;
+             ^
+In file included from firmware/src/felucca.c:172:
+In file included from firmware/src/ui_input.c:2596:
+firmware/src/gen.c:2362:9: warning: 'GSO' macro redefined [-Wmacro-redefined]
+#define GSO 0x40u                                        /* a seed's half */
+        ^
+firmware/src/gen_tables.c:1073:9: note: previous definition is here
+#define GSO(f, v) (uint8_t)__builtin_offsetof(ggenre_t, f), (uint8_t)(v)
+        ^
+In file included from firmware/src/felucca.c:173:
+firmware/src/ui_layer.c:1263:31: warning: unused variable 'o' [-Wunused-variable]
+        uint32_t b = 1u << m, o = pk.mo[m];
+                              ^
+13 warnings generated.
+size: 1983 main-loop functions built for size (235 not in this build; 848 reached from an interrupt kept -Os)
+loader: image 9700 B at 0x1c0a800, bss end 0x1c0fb14
+loader: ota.bin 8246 B
+face S: ChakraPetch-Medium.ttf 12px h16 base12  73 glyphs x 1  data 1603 B + table 365 B + kern 308 B (81 pairs) = 2285 B   digit adv 7.00px
+face M: InterTight[wght].ttf@600 15px h19 base15  73 glyphs x 1  data 2518 B + table 365 B + kern 436 B (145 pairs) = 3328 B   digit adv 9.00px
+face L: Michroma-Regular.ttf 18px h26 base21  41 glyphs x 1  data 2377 B + table 205 B + kern 98 B (7 pairs) = 2720 B   digit adv 18.00px
+face V: InterTight[wght].ttf@700 22px h28 base22  13 glyphs x 1  data 722 B + table 65 B + kern 2 B (0 pairs) = 801 B   digit adv 14.00px
+fonts total 9134 B  -> /home/runner/work/JIANT/JIANT/build/gen/ui_fonts.h
+about: 1631 -> 1172 bytes; notices preserved; depth 6
+2 extra bytes in post.stringData array
+2 extra bytes in post.stringData array
+icons: x_oct_up: symbol_pitch_up not in the font yet, using control_arrow_up
+icons: x_oct_dn: symbol_pitch_down not in the font yet, using control_arrow_down
+icons 12px: 105 cells, 4248 B
+icons 16px: 38 cells, 2504 B
+icons 24px: 14 cells, 1368 B
+icons code: 57 B
+icons total 8177 B -> /home/runner/work/JIANT/JIANT/build/gen/ui_icons.h   (87 legacy names + 36 new)
+keycaps: 28 pills, data 2384 B (Huffman; 4792 B as nibbles) + table 224 B; knob arcs 584 B = 3192 B -> /home/runner/work/JIANT/JIANT/build/gen/ui_keycaps.h
+gen_ui_shapes: /home/runner/work/JIANT/JIANT/build/gen/ui_shapes.h (10861 bytes of points)
+lyrics: 46 phonemes; English dictionary 1593 words, 10987 B (Huffman/pairs; 15637 B as bytes); banks ES 306 EN 268 JA 169 words -> /home/runner/work/JIANT/JIANT/build/gen/felucca_lyrics.h
+fm6 patches: 8 -> /home/runner/work/JIANT/JIANT/build/gen/felucca_fm6.h
+drum maps: 43 maps, 5 pools, 129 distinct lanes, 1418 B; DICE's bars: 0, 0 distinct lanes, 4 B; bass archetypes 55, 1092 B -> /home/runner/work/JIANT/JIANT/build/gen/gen_drum_maps.h, /home/runner/work/JIANT/JIANT/build/gen/dice_bars.h, /home/runner/work/JIANT/JIANT/build/gen/gen_bass.h
+smk: 117 of the 118 functions of tools/smk_c2_moves.txt moved into the second segment (not in this build: ['gbass_tone'])
+divisions: 14 by a constant turned into multiplies (DIV_FNS)
+strings: 425 shared with a longer one (2156 B)
+layout gap: fm1_mc_hold exceeds pinned address by 8 B; preceding UI: fm1_clk_320, fault_flags
+layout gap: ain_follow exceeds pinned address by 148 B; preceding UI: arp_pick, arp_chord
+layout gap: sine_i exceeds pinned address by 62 B; preceding UI: fm1_p33_read, fm1_enter_uboot, boot_lz4, fm1_power_field, fm1_guard_enable, fm1_mc_park, irq_save, fl_far, ux_mix, palette_set, fav_rows_new, usb_replug, usb_serial_apply, lcd_seq, lcd_init, spl_ease, spl_pt, heat_col, og_neutral, og_plot, spl_disc, spl_seg
+layout gap: motion_enabled exceeds pinned address by 4 B; preceding UI: sy_entry, fm6_max, fm6_sanitize, fm6_unpack, fm6_set_patch, chain_busy, motion_rebase, motion_clear, motion_reset, step_clear, track_defaults_steps
+layout gap: comp_any exceeds pinned address by 216 B; preceding UI: ota_frame_get, ed_lm_ok, ed_args_ok, ed_str, seq_counting, transport_busy, proj_hash, proj_sum, motion_valid, proj_ok, param_store_def, proj_pdef, params_by_count, mu_algo_in, step_set_ratchet, proj_at, proj_get, proj_bits, proj_tp, proj_eq, proj_split_ok, proj_mx_put, clay_pack, mu_check, dx_kit_ok, proj_name_get, proj_unpack_c, proj_engines_ok, eng_phys_old, proj_fm4, west_from_noise, proj_phys_gone, proj_import, project_used, project_name, lib_scan, ed_flash_stop, mom_base, motion_djf_value, fm6_pack, motion_base_value, ott_get, proj_master_put, project_capture, proj_djf_events, proj_mf_tracks, proj_gl_used, proj_any, proj_blk, proj_fg_used, proj_lyr_len, proj_fm_kept, step_lm_any, proj_step_empty
+layout gap: trk_slot exceeds pinned address by 1740 B; preceding UI: lyr_set, lfo_fade_restart, project_restore_runtime, upf_empty, ed_bk_commit, ed_unpack7, ed_bk_write, wt_begin, wt_data, wt_end, wt_op, wt_get, ed_wt_handle, up_rec, up_valid, up_used, upf_fm6, upf_tag, upf_pk_get, upf_get, fm6_neutral, upf_pk_put, upf_set, vel_row, menu_n, menu_flag, scr_get, rp_get, cpu_get, menu_get, menu_vname, rp_apply, rp_put, load_put, cpu_put, seg_missing, bt_start, menu_put, motion_delete_event, motion_set_lock, motion_clear_locks
+layout gap: analog_note_on exceeds pinned address by 1602 B; preceding UI: vx_kit_page, graph_colony, sing_up, graph_sing, graph_pads, tk, graph_tech, dc_cell, dc_send, cv_blit_cells, panel_send, page_flash_draw, ui_draw_body, fm1_main, fm1_cstart
+layout gap: arp_f exceeds pinned address by 80 B; preceding UI: pd_stop, pd_tick, pads_block
+layout gap: dog_note_on exceeds pinned address by 56 B; preceding UI: proj_ar, scene_ram_kept, upk_bits, upf_put, preset_say, sc_gone, arp_fset, rr_cov, cv_corners, gx_tube, gx_pill, dust_w, dust, cv_ring, vx_lnz, vx_life, chord_say, drift_on, clay_live
+layout gap: drum_ext exceeds pinned address by 56 B; preceding UI: ott_defaults, fm6_init, track_defaults, power_sound_of, song_index_save, gls_hash, song_index_target, system_init, comp_migrate, song_draft_begin, chain_play_ui, song_poll
+build/smk37-pro/layout.ld:12 cannot move location counter backwards (from 0000000002001514 to 000000000200150c)
+build: pi32v2/bin/ld failed
