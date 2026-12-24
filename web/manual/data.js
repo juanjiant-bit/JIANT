@@ -647,6 +647,8 @@ recipes: [
 
 // ------------------------------------------------------------------------------------------- what's new (README's changelog, digested)
 news: [
+  {v: "V10.9.64 (beta)", items: [
+    ["Cambiá de proyecto tocando: LOAD en SAVE › PROJECTS entra en el compás siguiente y las colas no se cortan.", "Change project while playing: LOAD on SAVE › PROJECTS goes in on the next bar, the tails ringing on."]]},
   {v: "V10.9.63 (beta)", items: [
     ["MENU › SYSTEM › GENERATIVE OFF: el FM-1 solo para programar a mano, sin generadores ni dados (se guarda al apagar).", "MENU › SYSTEM › GENERATIVE OFF: the FM-1 for programming by hand only, no generators or dice (kept after power-off)."]]},
   {v: "V10.9.62 (beta)", items: [
