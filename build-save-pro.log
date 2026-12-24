@@ -78,15 +78,25 @@ drum maps: 43 maps, 5 pools, 129 distinct lanes, 1418 B; DICE's bars: 0, 0 disti
 smk: 117 of the 118 functions of tools/smk_c2_moves.txt moved into the second segment (not in this build: ['gbass_tone'])
 divisions: 14 by a constant turned into multiplies (DIV_FNS)
 strings: 425 shared with a longer one (2156 B)
-layout gap: fm1_mc_hold exceeds pinned address by 8 B; preceding UI: fm1_clk_320, fault_flags
-layout gap: ain_follow exceeds pinned address by 148 B; preceding UI: arp_pick, arp_chord
-layout gap: sine_i exceeds pinned address by 62 B; preceding UI: fm1_p33_read, fm1_enter_uboot, boot_lz4, fm1_power_field, fm1_guard_enable, fm1_mc_park, irq_save, fl_far, ux_mix, palette_set, fav_rows_new, usb_replug, usb_serial_apply, lcd_seq, lcd_init, spl_ease, spl_pt, heat_col, og_neutral, og_plot, spl_disc, spl_seg
-layout gap: motion_enabled exceeds pinned address by 4 B; preceding UI: sy_entry, fm6_max, fm6_sanitize, fm6_unpack, fm6_set_patch, chain_busy, motion_rebase, motion_clear, motion_reset, step_clear, track_defaults_steps
-layout gap: comp_any exceeds pinned address by 216 B; preceding UI: ota_frame_get, ed_lm_ok, ed_args_ok, ed_str, seq_counting, transport_busy, proj_hash, proj_sum, motion_valid, proj_ok, param_store_def, proj_pdef, params_by_count, mu_algo_in, step_set_ratchet, proj_at, proj_get, proj_bits, proj_tp, proj_eq, proj_split_ok, proj_mx_put, clay_pack, mu_check, dx_kit_ok, proj_name_get, proj_unpack_c, proj_engines_ok, eng_phys_old, proj_fm4, west_from_noise, proj_phys_gone, proj_import, project_used, project_name, lib_scan, ed_flash_stop, mom_base, motion_djf_value, fm6_pack, motion_base_value, ott_get, proj_master_put, project_capture, proj_djf_events, proj_mf_tracks, proj_gl_used, proj_any, proj_blk, proj_fg_used, proj_lyr_len, proj_fm_kept, step_lm_any, proj_step_empty
-layout gap: trk_slot exceeds pinned address by 1740 B; preceding UI: lyr_set, lfo_fade_restart, project_restore_runtime, upf_empty, ed_bk_commit, ed_unpack7, ed_bk_write, wt_begin, wt_data, wt_end, wt_op, wt_get, ed_wt_handle, up_rec, up_valid, up_used, upf_fm6, upf_tag, upf_pk_get, upf_get, fm6_neutral, upf_pk_put, upf_set, vel_row, menu_n, menu_flag, scr_get, rp_get, cpu_get, menu_get, menu_vname, rp_apply, rp_put, load_put, cpu_put, seg_missing, bt_start, menu_put, motion_delete_event, motion_set_lock, motion_clear_locks
-layout gap: analog_note_on exceeds pinned address by 1602 B; preceding UI: vx_kit_page, graph_colony, sing_up, graph_sing, graph_pads, tk, graph_tech, dc_cell, dc_send, cv_blit_cells, panel_send, page_flash_draw, ui_draw_body, fm1_main, fm1_cstart
-layout gap: arp_f exceeds pinned address by 80 B; preceding UI: pd_stop, pd_tick, pads_block
-layout gap: dog_note_on exceeds pinned address by 56 B; preceding UI: proj_ar, scene_ram_kept, upk_bits, upf_put, preset_say, sc_gone, arp_fset, rr_cov, cv_corners, gx_tube, gx_pill, dust_w, dust, cv_ring, vx_lnz, vx_life, chord_say, drift_on, clay_live
-layout gap: drum_ext exceeds pinned address by 56 B; preceding UI: ott_defaults, fm6_init, track_defaults, power_sound_of, song_index_save, gls_hash, song_index_target, system_init, comp_migrate, song_draft_begin, chain_play_ui, song_poll
-build/smk37-pro/layout.ld:12 cannot move location counter backwards (from 0000000002001514 to 000000000200150c)
-build: pi32v2/bin/ld failed
+layout: recorded 1697 code sections, 40 runs of the sound pinned
+divisions: 14 by a constant turned into multiplies (DIV_FNS)
+strings: 425 shared with a longer one (2156 B)
+divisions: 14 by a constant turned into multiplies (DIV_FNS)
+strings: 425 shared with a longer one (2156 B)
+divisions: 14 by a constant turned into multiplies (DIV_FNS)
+strings: 425 shared with a longer one (2156 B)
+layout packing: 32874 B gaps, 6 B padding, 37 UI tables/strings packed
+UI string candidates: 26
+layout: 40 runs of the sound pinned, 652 functions and 299 tables recorded; holes 32874 B, 37 UI tables moved into them, 6 B left as padding
+boot: RAM code and data 38188 B packed to 32495 B (LZ4, unpacked by fm1_cstart)
+c2: segment 81972 B at 0x93000 (21 of 26 sectors, 24524 B free), crc 5772f2be -> build/smk37-pro/c2.bin (inside flash.bin)
+  ok    64-bit multiplies inlined beside loads (felucca-bsp docs/CPU.md: may corrupt a register; move them into src/core.h's mul64 helpers): perf_str (3 sites, a load 1 insn away), fit_ui_edit (1 site, a load 1 insn away), lofi_float (1 site, a load 2 insns away), lofi_byte (1 site, a load 2 insns away), wave_render (3 sites, a load 1 insn away), mix_part_m0 (1 site, a load 1 insn away, 16-bit)
+  ok    no soft-double routine linked
+  ok    .ram_text: 1065 insns, no calls
+  ok    image 571912 B of the 584336 B slot (12424 B free); RAM .data+.bss 95084 B of 98304; pool 290348 B, spare 12224 B
+  ok    LOWBUF 32652 B of 32768 B (linker-enforced)
+  ok    RAM code 37240 B of 42496; 161 calls into the image, the farthest smk_ctl_in with 62018 B of reach to spare (the image's end: -98872 B)
+  ok    c2: 216 functions (79766 B) in the second segment, none reached by an interrupt, core 1 or RAM code (798 functions reached); 6 gates into it from the slot
+  ok    register access: hal/ only (src/, loader/ clean)
+  FAIL  c2: calls into the second segment from functions not checked for bt_hw_seg() (tools/build.py C2_GATES): bt_start -> settings_save; cpu_boot -> settings_save; edit_param -> settings_save; fav_rows_new -> settings_save; fm1_main -> settings_save; layer_let_go -> settings_save; list_turn -> settings_save; menu_close -> settings_save
+build: checks failed
