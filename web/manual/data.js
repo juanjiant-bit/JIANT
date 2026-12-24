@@ -647,6 +647,9 @@ recipes: [
 
 // ------------------------------------------------------------------------------------------- what's new (README's changelog, digested)
 news: [
+  {v: "V10.9.62 (beta)", items: [
+    ["MUTANT usa cerca de un 15 % menos de CPU y suena igual: menos crujidos con varias pistas MUTANT.", "MUTANT uses about 15 % less CPU and sounds the same: fewer crackles with several MUTANT tracks."],
+    ["El instalador vuelve a mostrar qué trae cada versión.", "The installer shows what each version brings again."]]},
   {v: "V10.9.61 (beta)", items: [
     ["MUTANT: wobbles de filtro LP y NOTCH. ANIMAL: SIZE siempre en tono y RATE a tempo.", "MUTANT: LP and NOTCH filter wobbles. ANIMAL: SIZE always in key, RATE in time."],
     ["WHEEL: el modo ADD completo, diez espectros con TILT, ODD y STRCH.", "WHEEL: ADD in full, ten spectra with TILT, ODD and STRCH."]]},

@@ -6,6 +6,7 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
 | Version | Date | Status |
 | --- | --- | --- |
+| V10.9.62 | 2026-12-24 | Beta (the installer's beta) |
 | V10.9.61 | 2026-12-22 | Public release (the installer's first, the site's emulator) |
 | V10.9.60 | 2026-12-22 | Public release (before V10.9.61) |
 | V10.9.59 | 2026-12-22 | Beta (the installer's beta) |
@@ -88,6 +89,11 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 
 ---
 
+## V10.9.62 (beta) — MUTANT lighter on the CPU (2026-12-24)
+
+- **MUTANT**: about 15 % less CPU (V10.9.58's cost again): BODY's saturation a cubic, the band-limiting only near an edge, the formants unclamped, the chain's levels read a sample in four; the sound within 0.2 dB.
+- **Installer**: "What's new" in the version list again for V10.9.26 to V10.9.62.
+
 ## V10.9.61 (beta) — MUTANT's filter wobbles, ANIMAL in key and in time, WHEEL's ADD in full (2026-12-22)
 
 - **MUTANT**: VOWEL LP and NOTCH; presets LP WOB, NEURO.
@@ -158,7 +164,7 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 
 ## V10.9.47 (beta) — the song in three gestures, MUTANT, DRUM-X REF, ROOM and GRAIN (2026-12-19)
 
-Everything from the betas V10.9.28 to V10.9.47 (see the manual, [New in the beta V10.9.48](docs/MANUAL.md#new-in-the-beta-v10961-since-v10926)):
+Everything from the betas V10.9.28 to V10.9.47 (see the manual, [New in the beta V10.9.48](docs/MANUAL.md#new-in-the-beta-v10962-since-v10926)):
 
 - **The song in three gestures**: SAVE + F3–B3 captures the music into part A–D, PLAY + F3–B3 plays a part, REC + F3–B3 writes the song a pass at a time (C4 undo, D4 clear, the song shown large); SAVE + REC saves everything; SAVE + KNOB 3 PLAY: PART / SONG. Gone: the quick chain, SAVE + C4–F4 and OVERWRITE?, SAVE + OCT− RECALL, SONG REC, REC's CLEAR / UNDO / Q keys.
 - **MUTANT**, a dubstep bass engine in ADDITIVE's place; WHEEL's additive BARS 16–19.
