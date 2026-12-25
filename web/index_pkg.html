@@ -823,7 +823,7 @@ const versions = meta.versions && meta.versions.length ? meta.versions : [{ vers
 /* (V10.9.66, the owner: "que se pueda instalar automáticamente desde Studio") JIANT Studio's engine picker: ?custom=KEY
  * (the relay's build of the beta without the engines picked, ?off= their names) first in the list, its package from the
  * relay alone (STUDIO_RELAY, the Cloudflare Worker: tools/studio_worker) */
-const STUDIO_RELAY = "";
+const STUDIO_RELAY = "https://jiant-studio.juanjiant.workers.dev";
 try {
   const q = new URLSearchParams(location.search), key = (q.get("custom") || "").replace(/[^0-9a-f]/g, "").slice(0, 12);
   if (STUDIO_RELAY && key.length === 12) {

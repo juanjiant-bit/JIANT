@@ -3909,7 +3909,7 @@ applyLang();
 /* the owner: "un traqueo de la memoria disponible del FM-1 ... cuánto ocupa cada motor, qué sacar, qué poner"; built by
  * the relay (tools/studio_worker, a Cloudflare Worker: GitHub Actions' engine-build.yml), installed in the installer's
  * frame (?custom=KEY). STUDIO_RELAY empty: the page shows the sizes and says the builder is not connected */
-const STUDIO_RELAY = "";
+const STUDIO_RELAY = "https://jiant-studio.juanjiant.workers.dev";
 const EG = [   // the build's names (core.h FELUCCA_ENG_*), the device's (INFO), a colour, a line each
   { id: "ANALOG", nm: "ANALOG", c: "#e07a2c", es: "Sustractivo de dos osciladores, ACID 303, SYNC, RING.", en: "Two-oscillator subtractive, ACID 303, SYNC, RING." },
   { id: "DRUM", nm: "DRUM-X", c: "#c0392b", es: "El kit de 8 sonidos, REF, MATH, GLUE.", en: "The 8-sound kit, REF, MATH, GLUE.", wes: "Sin DRUM-X no hay kits: GEN arma las baterías con otro motor.", wen: "Without DRUM-X there are no kits: GEN builds its drums on another engine." },
