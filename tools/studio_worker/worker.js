@@ -6,9 +6,10 @@
 //   GET  /status/<key>                          -> {"key", "status": "ready" | "building" | "failed" | "unknown", "url"?}
 //   GET  /fw/<key>                              -> the .fwsc package
 //   GET  /sizes                                 -> every engine's flash (the newest eng-sizes* release's engine-sizes.json)
+//   GET  /check                                 -> what the token can reach (the base, the runs), for setting it up
 // Secrets / vars (wrangler.toml, `wrangler secret put GH_TOKEN`): GH_TOKEN (a fine-grained token: this repository,
 // Actions read and write, Contents read), REPO ("juanjiant-bit/JIANT"), ORIGINS (the Studio's origins, comma separated).
-const ENGINES = ["PHASE", "LOFI", "FORMANT", "WHEEL", "STRING", "WAVE", "WEST", "FM6", "MUTANT", "ANIMAL", "INPUT"];
+const ENGINES = ["ANALOG", "DRUM", "PHASE", "LOFI", "FORMANT", "WHEEL", "STRING", "WAVE", "WEST", "FM6", "MUTANT", "ANIMAL", "INPUT"];
 const MAX_RUNNING = 3;
 
 function cors(env, req) {
@@ -96,6 +97,13 @@ export default {
         const r = await asset(env, a.id);
         return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/octet-stream",
           "Content-Disposition": `attachment; filename="${a.name}"`, ...cors(env, req) } });
+      }
+      if (req.method === "GET" && url.pathname === "/check") {
+        const c = await gh(env, "/contents/web/PREVIEW?ref=main", { headers: { "Accept": "application/vnd.github.raw" } });
+        const w = await gh(env, "/actions/workflows/engine-build.yml");
+        const rr = await gh(env, "/actions/workflows/engine-build.yml/runs?per_page=1");
+        return json(env, req, { repo: env.REPO, token: !!env.GH_TOKEN, base: c.status, workflow: w.status, runs: rr.status,
+                                origins: env.ORIGINS || "" });
       }
       if (req.method === "GET" && url.pathname === "/sizes") {
         const r = await gh(env, "/releases?per_page=50");
