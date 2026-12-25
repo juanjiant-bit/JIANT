@@ -72,6 +72,7 @@ static void gen_full_now(void)
             if (*w == 'v') for (k = 0; k < NTRK; k++) { if (trk[k].eng_req != ENGI_DRUM && trk[k].p[P_VOICE] == V_POLY) (void)0; }
             if (*w == 'r') song.g[G_RTYPE] = (int16_t)atoi(w + 1);
             if (*w == 'q') song.g[G_RRATE] = (int16_t)atoi(w + 1);
+            if (*w == 'L') for (k = 0; k < 4u; k++) life_v[k] = (int16_t)atoi(w + 1);   /* (V10.9.55: LIFE's four) */
         }
     }
 }
