@@ -3927,7 +3927,7 @@ const EG = [   // the build's names (core.h FELUCCA_ENG_*), the device's (INFO),
 ];
 // core.h ENGI_FALLBACK: the engine a left-out engine's sounds play as (the first kept, in this order)
 const EG_FALLBACK = ["ANALOG", "PHASE", "WAVE", "WEST", "WHEEL", "STRING", "FM6", "MUTANT", "LOFI", "FORMANT", "ANIMAL", "DRUM", "INPUT"];
-const eg = { off: new Set(), sizes: null, key: "", st: "", url: "", poll: 0 };
+const eg = { off: new Set(), sizes: null, key: "", st: "", url: "", poll: 0, err: "" };
 try { JSON.parse(localStorage.getItem("jiant.studio.engoff") || "[]").forEach((x) => { if (!EG.some((e) => e.id === x && e.lock)) eg.off.add(x); }); } catch (_) {}
 const egKB = (b) => (b / 1024).toFixed(1).replace(".", lang === "en" ? "." : ",") + " KB";
 const fmtS = (k, ...a) => a.reduce((s, x) => s.replace("%s", x), t(k));
@@ -3977,7 +3977,7 @@ function egRender() {
   const fb = EG_FALLBACK.find((id) => !eg.off.has(id)), fbn = fb && EG.find((e) => e.id === fb).nm;
   $("egsum").textContent = !fb ? t("egNone") : offNames.length ? fmtS("egSum", offNames.join(", ")) + " · " + fmtS("egAs", fbn) : t("egSumNone");
   $("egbuild").disabled = !STUDIO_RELAY || !offNames.length || !fb || free < 0 || eg.st === "building";
-  $("egst").textContent = !STUDIO_RELAY ? t("egNoRelay") : eg.st ? t({ building: "egBuilding", ready: "egReady", failed: "egFail", busy: "egBusy" }[eg.st] || "egFail") : "";
+  $("egst").textContent = !STUDIO_RELAY ? t("egNoRelay") : eg.st ? t({ building: "egBuilding", ready: "egReady", failed: "egFail", busy: "egBusy" }[eg.st] || "egFail") + (eg.st === "failed" && eg.err ? ` (${eg.err})` : "") : "";
   $("eginstall").hidden = $("egdown").hidden = eg.st !== "ready";
   if (eg.st === "ready") $("egdown").href = eg.url;
 }
@@ -3986,9 +3986,9 @@ async function egBuild() {
   eg.st = "building"; egRender();
   try {
     const r = await fetch(`${STUDIO_RELAY}/build`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ off: [...eg.off] }) });
-    const j = await r.json(); eg.key = j.key || ""; eg.st = j.status === "ready" ? "ready" : j.status === "busy" ? "busy" : j.status === "building" ? "building" : "failed";
+    const j = await r.json(); eg.err = j.error || (r.ok ? "" : `HTTP ${r.status}`); eg.key = j.key || ""; eg.st = j.status === "ready" ? "ready" : j.status === "busy" ? "busy" : j.status === "building" ? "building" : "failed";
     eg.url = j.url || (eg.key ? `${STUDIO_RELAY}/fw/${eg.key}` : "");
-  } catch (_) { eg.st = "failed"; }
+  } catch (e) { eg.st = "failed"; eg.err = String(e && e.message || e); }
   egRender();
   clearInterval(eg.poll);
   if (eg.st === "building") eg.poll = setInterval(async () => {
