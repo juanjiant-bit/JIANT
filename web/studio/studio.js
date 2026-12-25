@@ -60,6 +60,7 @@ const TEXT = {
     tourLang: "Cambiá entre español e inglés.",
     tourEnd: "Esta guía vuelve cuando quieras con este botón.", 
     siteLink: "El sitio de %s: qué es, sus pantallas y su historia →", vLearn: "Cómo funciona", lrIndex: "Índice", lrIndexLead: "Todo, de un vistazo: tocá cualquier elemento para abrir su página. Con ← y → pasás al siguiente.", lrTitleFm: "JIANT FM por dentro", lrTitleByte: "JIANT BYTE por dentro", lrTry: "Probarlo en el emulador", lrWhere: "En la FM-1: ", lrSince: "desde %s", lrNone: "Esta guía todavía se está escribiendo.",
+    vEng: "Motores", egSub: "Elegí qué motores tiene adentro tu FM-1.", egBeta: "beta · sobre la beta de JIANT FM", egLead: "La memoria del FM-1 es fija: cada motor ocupa una parte. Sacá los que no usás y el lugar queda libre para otros (más adelante, motores nuevos y más pesados). Armamos tu firmware en la nube en unos minutos y lo instalás desde acá. Los sonidos de un motor que sacaste suenan como el primero que queda (ANALOG, si está).", egMem: "Memoria del FM-1 (flash del firmware)", egFree: "%s libres de %s", egOver: "Te pasás por %s: sacá algún motor más", egDev: "Tu FM-1: %s · motores adentro: %s", egNoDev: "Conectá tu FM-1 para ver qué motores tiene ahora.", egBuild: "Armar mi firmware", egBuilding: "Compilando en GitHub… (unos 5 minutos; podés seguir usando Studio)", egReady: "Listo: tu firmware está armado.", egFail: "No se pudo compilar. Probá de nuevo en un rato.", egBusy: "Hay muchas compilaciones en curso: probá en unos minutos.", egNoRelay: "El armador todavía no está conectado (falta el servicio de compilación).", egInstall: "Instalar en mi FM-1", egDown: "Descargar .fwsc", egLocked: "adentro por ahora", egAs: "sus sonidos suenan como %s", egNone: "Dejá por lo menos un motor adentro.", egNote: "FM6 todavía no se puede sacar: sin él, el código de GEN y del editor no entra en su lugar (lo estamos resolviendo). Antes de instalar, el instalador hace un backup de tus proyectos.", egSum: "Sacás: %s", egSumNone: "Todos los motores adentro (es la beta tal cual).", egAlways: "siempre adentro", egSizes: "Tamaños medidos sobre la beta %s.", egNoSizes: "Los tamaños todavía no están medidos.",
     vRescue: "Rescate", rsTitle: "Para un FM-1 que no enciende.", rsBeta: "experimental · sin probar en hardware",
     rsLead: "Para un FM-1 que no enciende o que la computadora no ve por USB (hard brick). Una placa RP2040 de pocos dólares hace todo sola: se conecta al USB-C del FM-1 con tres cables y le vuelve a escribir el firmware. Sin Python ni terminal: Studio arma el archivo para la placa.",
     rsFirstT: "Antes de empezar", rsFirst: "Si el FM-1 enciende y la computadora lo ve (aunque esté trabado o suene raro), no hace falta esto: usá Instalar, que lo actualiza por USB.", rsToInstall: "Ir a Instalar",
@@ -304,6 +305,7 @@ const TEXT = {
     tourLang: "Switch between Spanish and English.",
     tourEnd: "This tour comes back whenever you want with this button.", 
     siteLink: "%s's site: what it is, its screens and its story →", vLearn: "How it works", lrIndex: "Index", lrIndexLead: "Everything at a glance: tap any element to open its page. ← and → go to the next one.", lrTitleFm: "Inside JIANT FM", lrTitleByte: "Inside JIANT BYTE", lrTry: "Try it in the emulator", lrWhere: "On the FM-1: ", lrSince: "since %s", lrNone: "This guide is still being written.",
+    vEng: "Engines", egSub: "Pick which engines live inside your FM-1.", egBeta: "beta · on JIANT FM's beta", egLead: "The FM-1's memory is fixed: each engine takes a part of it. Leave out the ones you do not use and their room is free for others (later on, new and heavier engines). Your firmware is built in the cloud in a few minutes and installed from here. A left-out engine's sounds play as the first one kept (ANALOG, when it is in).", egMem: "FM-1 memory (the firmware's flash)", egFree: "%s free of %s", egOver: "%s over: leave out another engine", egDev: "Your FM-1: %s · engines inside: %s", egNoDev: "Connect your FM-1 to see which engines it has now.", egBuild: "Build my firmware", egBuilding: "Building on GitHub… (about 5 minutes; keep using Studio meanwhile)", egReady: "Done: your firmware is built.", egFail: "The build failed. Try again in a while.", egBusy: "Many builds are running: try again in a few minutes.", egNoRelay: "The builder is not connected yet (its build service is missing).", egInstall: "Install on my FM-1", egDown: "Download .fwsc", egLocked: "inside for now", egAs: "their sounds play as %s", egNone: "Keep one engine inside at least.", egNote: "FM6 cannot be left out yet: without it GEN's and the editor's code does not fit its room (being worked on). Before writing, the installer backs your projects up.", egSum: "Left out: %s", egSumNone: "Every engine inside (the beta as it is).", egAlways: "always inside", egSizes: "Sizes measured on the beta %s.", egNoSizes: "The sizes are not measured yet.",
     vRescue: "Rescue", rsTitle: "For an FM-1 that does not turn on.", rsBeta: "experimental · not tried on hardware yet",
     rsLead: "For an FM-1 that does not turn on, or that the computer does not see over USB (hard brick). A few-dollar RP2040 board does it all by itself: wired to the FM-1's USB-C with three wires, it writes the firmware again. No Python, no terminal: Studio makes the board's file.",
     rsFirstT: "Before you start", rsFirst: "If the FM-1 turns on and the computer sees it (even stuck or sounding wrong), you do not need this: use Install, which updates it over USB.", rsToInstall: "Go to Install",
@@ -705,7 +707,7 @@ try {
 } catch (_) {}
 
 /* ------------------------------------------------------------------------------------- views, firmware, target */
-const VIEWS = ["home", "emu", "radio", "screen", "vis", "lab", "wt", "smp", "editor", "proj", "pe", "midi", "rec", "ed", "install", "bk", "an", "rescue", "ports", "learn", "docs", "cc"];
+const VIEWS = ["home", "emu", "radio", "screen", "vis", "lab", "wt", "smp", "editor", "proj", "pe", "midi", "rec", "ed", "install", "bk", "an", "rescue", "ports", "eng", "learn", "docs", "cc"];
 function go(view, push = true) {
   if (!VIEWS.includes(view)) view = "home";
   state.view = view;
@@ -3671,6 +3673,7 @@ function render() {
   if (state.view === "smp") renderSmp();
   if (state.view === "learn") renderLearn();
   if (state.view === "rescue") { if (!rsStarted) rs.src = state.fw; rsRender(); }
+  if (state.view === "eng") egRender();
   if (state.view === "docs" && docsFor !== state.fw + lang) { docsFor = state.fw + lang; renderDocs(); }
 }
 
@@ -3902,6 +3905,108 @@ document.documentElement.dataset.skin = state.fw;
 const fromHash = (location.hash || "").replace(/^#/, "").split("?")[0].split("/")[0];
 lrRoute(location.hash);
 applyLang();
+/* ------------------------------------------------------------------- (V10.9.66) MOTORES: the engine picker */
+/* the owner: "un traqueo de la memoria disponible del FM-1 ... cuánto ocupa cada motor, qué sacar, qué poner"; built by
+ * the relay (tools/studio_worker, a Cloudflare Worker: GitHub Actions' engine-build.yml), installed in the installer's
+ * frame (?custom=KEY). STUDIO_RELAY empty: the page shows the sizes and says the builder is not connected */
+const STUDIO_RELAY = "https://jiant-studio.juanjiant.workers.dev";
+const EG = [   // the build's names (core.h FELUCCA_ENG_*), the device's (INFO), a colour, a line each
+  { id: "ANALOG", nm: "ANALOG", c: "#e07a2c", es: "Sustractivo de dos osciladores, ACID 303, SYNC, RING.", en: "Two-oscillator subtractive, ACID 303, SYNC, RING." },
+  { id: "DRUM", nm: "DRUM-X", c: "#c0392b", es: "El kit de 8 sonidos, REF, MATH, GLUE.", en: "The 8-sound kit, REF, MATH, GLUE.", wes: "Sin DRUM-X no hay kits: GEN arma las baterías con otro motor.", wen: "Without DRUM-X there are no kits: GEN builds its drums on another engine." },
+  { id: "PHASE", nm: "PHASE", c: "#d4ac0d", es: "Distorsión de fase (estilo Casio CZ).", en: "Phase distortion (Casio CZ style)." },
+  { id: "FM6", nm: "FM6", c: "#2e86c1", lock: 1, es: "FM de 6 operadores (DX7).", en: "6-operator FM (DX7)." },
+  { id: "FORMANT", nm: "VOICE", c: "#af7ac5", es: "Voz que canta y habla, palabras.", en: "A voice that sings and speaks, words." },
+  { id: "ANIMAL", nm: "ANIMAL", c: "#27ae60", es: "Pájaros, grillos, ranas, perros.", en: "Birds, crickets, frogs, dogs." },
+  { id: "LOFI", nm: "MATH", c: "#16a085", es: "Bytebeat y fórmulas FLOAT.", en: "Bytebeat and FLOAT formulas." },
+  { id: "WHEEL", nm: "WHEEL", c: "#ca6f1e", es: "Órgano de ruedas fónicas, rotor, ADD.", en: "Tonewheel organ, rotor, ADD." },
+  { id: "WEST", nm: "WEST", c: "#a04000", es: "West coast: wavefolder y low pass gate.", en: "West coast: wavefolder and low pass gate." },
+  { id: "STRING", nm: "STRING", c: "#7d6608", es: "Cuerdas físicas (Karplus-Strong).", en: "Physical strings (Karplus-Strong)." },
+  { id: "MUTANT", nm: "MUTANT", c: "#884ea0", es: "Bajos de dubstep que hablan, segunda onda.", en: "Talking dubstep basses, a second wave." },
+  { id: "WAVE", nm: "WAVE", c: "#1f618d", es: "Wavetables (10 de fábrica + 6 tuyas).", en: "Wavetables (10 factory + 6 of yours)." },
+  { id: "INPUT", nm: "EXT", c: "#566573", es: "La entrada de audio en una pista.", en: "The audio input on a track." },
+];
+// core.h ENGI_FALLBACK: the engine a left-out engine's sounds play as (the first kept, in this order)
+const EG_FALLBACK = ["ANALOG", "PHASE", "WAVE", "WEST", "WHEEL", "STRING", "FM6", "MUTANT", "LOFI", "FORMANT", "ANIMAL", "DRUM", "INPUT"];
+const eg = { off: new Set(), sizes: null, key: "", st: "", url: "", poll: 0 };
+try { JSON.parse(localStorage.getItem("jiant.studio.engoff") || "[]").forEach((x) => { if (!EG.some((e) => e.id === x && e.lock)) eg.off.add(x); }); } catch (_) {}
+const egKB = (b) => (b / 1024).toFixed(1).replace(".", lang === "en" ? "." : ",") + " KB";
+const fmtS = (k, ...a) => a.reduce((s, x) => s.replace("%s", x), t(k));
+async function egSizes() {
+  if (eg.sizes || eg.loading || eg.tried) return;
+  eg.loading = eg.tried = true;
+  const tries = [STUDIO_RELAY && `${STUDIO_RELAY}/sizes`, "engine-sizes.json"].filter(Boolean);
+  for (const u of tries) {
+    try { const r = await fetch(u, { cache: "no-cache" }); if (r.ok) { eg.sizes = await r.json(); break; } } catch (_) {}
+  }
+  eg.loading = false;
+  egRender();
+}
+function egRender() {
+  if (!$("eglist")) return;
+  egSizes();
+  const S = eg.sizes, sz = (id) => Math.max((S && S.engines && S.engines[id]) || 0, 0);
+  const slot = S ? S.slot : 0, base = S ? S.image : 0;
+  const freed = [...eg.off].reduce((a, id) => a + sz(id), 0), used = base - freed, free = slot - used;
+  // the bar: each engine kept its share, then the rest of the firmware, the free room
+  const bar = $("egbar"); bar.textContent = "";
+  if (S) {
+    const inEng = EG.filter((e) => !eg.off.has(e.id)), engSum = inEng.reduce((a, e) => a + sz(e.id), 0);
+    const seg = (w, bg, title, cls) => { const d = document.createElement("span"); d.style.width = (100 * w / slot) + "%"; if (bg) d.style.background = bg; if (cls) d.className = cls; d.title = title; bar.appendChild(d); };
+    seg(base - EG.reduce((a, e) => a + sz(e.id), 0), "#bdb7a6", lang === "es" ? "JIANT FM (pantalla, efectos, secuenciador)" : "JIANT FM (screen, effects, sequencer)");
+    inEng.forEach((e) => seg(sz(e.id), e.c, `${e.nm} ${egKB(sz(e.id))}`));
+    seg(Math.max(free, 0), "", fmtS("egFree", egKB(Math.max(free, 0)), egKB(slot)), "egfreeseg");
+    if (free < 0) seg(-free, "", fmtS("egOver", egKB(-free)), "egover");
+    void engSum;
+  }
+  $("egfree").textContent = !S ? t("egNoSizes") : free >= 0 ? fmtS("egFree", egKB(free), egKB(slot)) : fmtS("egOver", egKB(-free));
+  const d = state.dev;
+  $("egdev").textContent = d && d.kind === "fm" && d.engines ? fmtS("egDev", d.version || "", d.engines.filter((x) => x && x !== "-").join(" · ")) :
+    t("egNoDev") + (S && S.commit ? " " + fmtS("egSizes", S.commit.slice(0, 7)) : "");
+  const list = $("eglist"); list.textContent = "";
+  EG.forEach((e) => {
+    const on = !eg.off.has(e.id), c = document.createElement("div");
+    c.className = "card egcard" + (e.lock ? " fixed" : ""); c.setAttribute("aria-pressed", String(on)); c.tabIndex = 0;
+    c.innerHTML = `<div class="egrow"><b><span class="egsw" style="background:${e.c}"></span>${e.nm}</b><span class="egsz">${e.lock ? t("egLocked") : S && S.engines && S.engines[e.id] > 0 ? egKB(sz(e.id)) : S ? "?" : "…"}</span></div><span class="dim">${lang === "es" ? e.es : e.en}</span>${!on && e.wes ? `<span class="egwarn">${lang === "es" ? e.wes : e.wen}</span>` : ""}`;
+    if (!e.lock) {
+      const flip = () => { on ? eg.off.add(e.id) : eg.off.delete(e.id); eg.url = ""; eg.st = ""; try { localStorage.setItem("jiant.studio.engoff", JSON.stringify([...eg.off])); } catch (_) {} egRender(); };
+      c.addEventListener("click", flip); c.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); flip(); } });
+    }
+    list.appendChild(c);
+  });
+  const offNames = EG.filter((e) => eg.off.has(e.id)).map((e) => e.nm);
+  const fb = EG_FALLBACK.find((id) => !eg.off.has(id)), fbn = fb && EG.find((e) => e.id === fb).nm;
+  $("egsum").textContent = !fb ? t("egNone") : offNames.length ? fmtS("egSum", offNames.join(", ")) + " · " + fmtS("egAs", fbn) : t("egSumNone");
+  $("egbuild").disabled = !STUDIO_RELAY || !offNames.length || !fb || free < 0 || eg.st === "building";
+  $("egst").textContent = !STUDIO_RELAY ? t("egNoRelay") : eg.st ? t({ building: "egBuilding", ready: "egReady", failed: "egFail", busy: "egBusy" }[eg.st] || "egFail") : "";
+  $("eginstall").hidden = $("egdown").hidden = eg.st !== "ready";
+  if (eg.st === "ready") $("egdown").href = eg.url;
+}
+async function egBuild() {
+  if (!STUDIO_RELAY) return;
+  eg.st = "building"; egRender();
+  try {
+    const r = await fetch(`${STUDIO_RELAY}/build`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ off: [...eg.off] }) });
+    const j = await r.json(); eg.key = j.key || ""; eg.st = j.status === "ready" ? "ready" : j.status === "busy" ? "busy" : j.status === "building" ? "building" : "failed";
+    eg.url = j.url || (eg.key ? `${STUDIO_RELAY}/fw/${eg.key}` : "");
+  } catch (_) { eg.st = "failed"; }
+  egRender();
+  clearInterval(eg.poll);
+  if (eg.st === "building") eg.poll = setInterval(async () => {
+    try {
+      const j = await (await fetch(`${STUDIO_RELAY}/status/${eg.key}`, { cache: "no-store" })).json();
+      if (j.status === "ready" || j.status === "failed") { clearInterval(eg.poll); eg.st = j.status; eg.url = j.url || `${STUDIO_RELAY}/fw/${eg.key}`; egRender(); }
+    } catch (_) {}
+  }, 20000);
+}
+$("egbuild").addEventListener("click", egBuild);
+$("eginstall").addEventListener("click", () => {
+  // the installer's frame with the build first in its list (its package from the relay alone: STUDIO_RELAY there too)
+  const off = EG.filter((e) => eg.off.has(e.id)).map((e) => e.id).join(",");
+  state.fw = "fm"; frames.install.fw = "fm";
+  frames.install.el.src = toolUrl("fm", "installer", `?custom=${eg.key}&off=${off}`);
+  go("install");
+});
+
 go(QS.get("view") || (VIEWS.includes(fromHash) ? fromHash : state.view), false);
 
 /* ------------------------------------------------------------------------------------------------ the six sectors */
@@ -3909,7 +4014,7 @@ go(QS.get("view") || (VIEWS.includes(fromHash) ? fromHash : state.view), false);
  * five at most, all in sight: nothing opens over the page and nothing scrolls sideways. */
 const SPACES = [
   { k: "Play", v: ["emu", "radio", "screen", "vis"], ic: '<path d="M7 5l12 7-12 7z"/>' },
-  { k: "Sound", v: ["lab", "wt", "smp", "editor"], ic: '<path d="M3 12h3l2-7 4 14 3-10 2 3h4"/>' },
+  { k: "Sound", v: ["lab", "wt", "smp", "editor", "eng"], ic: '<path d="M3 12h3l2-7 4 14 3-10 2 3h4"/>' },
   { k: "Song", v: ["proj", "pe", "midi"], ic: '<path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="1.6"/><circle cx="15" cy="18" r="1.6"/>' },
   { k: "Audio", v: ["rec", "ed"], ic: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>' },
   { k: "Device", v: ["install", "bk", "an", "rescue", "ports"], ic: '<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M7 10h4M7 14h10"/>' },
@@ -3987,7 +4092,7 @@ const FIND = [
   ["midi", "mid archivo pista notas importar file track notes"], ["rec", "grabacion wav stems pistas audio usb daw toma recording take"],
   ["ed", "editor de audio daw recortar fundido exportar mezcla editor trim fade export mixer"], ["install", "firmware actualizar version beta update flash"],
   ["bk", "copia seguridad restaurar guardar todo archivo copy restore save everything"], ["an", "analisis cpu test carga cortes diagnostico raro crash analysis load glitch"],
-  ["rescue", "brick no enciende muerto rp2040 revivir dead unbrick"], ["ports", "smk-37 mpc sample live vst plugin au lv2 ipad teclado keyboard"],
+  ["rescue", "brick no enciende muerto rp2040 revivir dead unbrick"], ["eng", "motores engines memoria flash armar custom sacar poner analog drum mutant"], ["ports", "smk-37 mpc sample live vst plugin au lv2 ipad teclado keyboard"],
   ["learn", "aprender explicacion motores efectos vivo tutorial engines effects live"], ["docs", "manual guia pdf hoja de ayuda cheat sheet guide"], ["cc", "nrpn controlador learn controller"],
 ];
 const FINDIN = [   // [page, element to bring into sight, es, en, words]
@@ -4633,3 +4738,4 @@ function earHero(W, H, seed) {
     g.globalAlpha = 1; g.fillStyle = g.createPattern(grain, "repeat"); g.fillRect(0, 0, W, H);
   } };
 }
+

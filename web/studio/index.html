@@ -1233,6 +1233,21 @@
     #sheet.top { top: 0; bottom: auto; border-width: 0 0 2px; max-height: 60svh; animation: none; } .connbar { margin-top: 4px; padding: 6px 16px; }
     main { padding-top: 14px; } body.onhome main { padding-top: 24px; }
   }
+
+  /* (V10.9.66) MOTORES: the engine picker */
+  .egbar{display:flex;height:26px;border:2px solid currentColor;border-radius:6px;overflow:hidden;margin:10px 0 6px}
+  .egbar span{height:100%;border-right:1px solid rgba(0,0,0,.35);min-width:2px}
+  .egbar .egfreeseg{background:repeating-linear-gradient(45deg,transparent 0 6px,rgba(0,0,0,.08) 6px 12px)}
+  .egbar .egover{background:#c0392b}
+  .egbarhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .eglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:12px 0}
+  .egcard{display:flex;flex-direction:column;gap:6px;cursor:pointer}
+  .egcard[aria-pressed="false"]{opacity:.45}
+  .egcard .egrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .egcard .egsw{width:14px;height:14px;border-radius:3px;display:inline-block;margin-right:6px;vertical-align:-2px}
+  .egcard .egwarn{font-size:12px;color:#ff8a65;font-weight:600}
+  .egcard .egsz{font-variant-numeric:tabular-nums}
+  .egcard.fixed{cursor:default}
 </style>
 </head>
 <body>
@@ -1250,6 +1265,7 @@
       <button data-go="lab" data-t="vLab"></button>
       <button data-go="wt" data-t="vWt"></button>
       <button data-go="smp" data-t="vSmp"></button>
+      <button data-go="eng" data-t="vEng"></button>
       <button data-go="editor" data-t="vEditor"></button>
       <button data-go="proj" data-t="vProj"></button>
       <button data-go="pe" data-t="vPe"></button>
@@ -1751,6 +1767,20 @@
   </section>
 
   <!-- ======================================================================================= rescue (FM-1 Rescue) -->
+  <section class="view" id="v-eng" hidden>
+    <div class="viewhead"><div><h1 data-t="vEng"></h1><p class="vsub" data-t="egSub"></p></div>
+      <span class="badge warn" data-t="egBeta"></span></div>
+    <p class="lead" data-t="egLead"></p>
+    <div class="card egmem"><div class="egbarhead"><b data-t="egMem"></b><span id="egfree"></span></div>
+      <div class="egbar" id="egbar" role="img"></div><p class="dim" id="egdev"></p></div>
+    <div class="eglist" id="eglist"></div>
+    <div class="card egact"><p id="egsum"></p>
+      <button class="btn" type="button" id="egbuild" data-t="egBuild"></button>
+      <p class="rsst" id="egst"></p>
+      <p><button class="btn" type="button" id="eginstall" data-t="egInstall" hidden></button>
+         <a class="btn ghost" id="egdown" data-t="egDown" hidden download></a></p>
+      <p class="dim" data-t="egNote"></p></div>
+  </section>
   <section class="view" id="v-rescue" hidden>
     <div class="viewhead"><div><h1 data-t="vRescue"></h1><p class="vsub" data-t="rsTitle"></p></div>
       <span class="badge warn" data-t="rsBeta"></span></div>

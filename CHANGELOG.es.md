@@ -6,7 +6,8 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
-| V10.9.65 | 2026-12-25 | Beta (la beta del instalador) |
+| V10.9.66 | 2026-12-25 | Beta (la beta del instalador) |
+| V10.9.65 | 2026-12-25 | Beta |
 | V10.9.64 | 2026-12-24 | Beta |
 | V10.9.63 | 2026-12-24 | Beta |
 | V10.9.62 | 2026-12-24 | Versión pública (la primera del instalador, el emulador del sitio) |
@@ -92,6 +93,12 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 > al final.
 
 ---
+
+## V10.9.66 (beta) — elegí tus motores (2026-12-25)
+
+- **JIANT Studio › SONIDOS › MOTORES** (el dueño: "cada usuario puede personalizar qué motores tiene adentro del FM-1"): la flash del FM-1 como una barra, lo que ocupa cada motor; sacá los que no usás y su lugar queda libre (más adelante, para motores nuevos y más pesados). El firmware se arma en la nube en unos minutos y se descarga o se instala desde Studio.
+- Se puede sacar cualquier motor menos FM6 (por ahora: sin él, el código de GEN y del editor no entra en su lugar). ANALOG y DRUM-X también: los sonidos de un motor que sacaste suenan con el primer motor que queda (ANALOG, si está); sin DRUM-X no hay kits y GEN arma las baterías con otro motor.
+- El firmware con todos los motores es el de V10.9.65, bit por bit.
 
 ## V10.9.65 (beta) — MUTANT: definición, SUB, segunda onda (2026-12-25)
 
@@ -183,7 +190,7 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 
 ## V10.9.47 (beta) — la canción en tres gestos, MUTANT, DRUM-X REF, ROOM y GRAIN (2026-12-19)
 
-Todo lo de las betas V10.9.28 a V10.9.47 (ver el manual, [Lo nuevo en la beta V10.9.48](docs/MANUAL.es.md#lo-nuevo-en-la-beta-v10965-desde-v10926)):
+Todo lo de las betas V10.9.28 a V10.9.47 (ver el manual, [Lo nuevo en la beta V10.9.48](docs/MANUAL.es.md#lo-nuevo-en-la-beta-v10966-desde-v10926)):
 
 - **La canción en tres gestos**: SAVE + F3–B3 captura la música en la parte A–D, PLAY + F3–B3 toca una parte, REC + F3–B3 escribe la canción de a una vuelta (C4 deshace, D4 vacía, la canción se ve grande); SAVE + REC guarda todo; SAVE + KNOB 3 PLAY: PART / SONG. Ya no están: la cadena rápida, SAVE + C4–F4 y OVERWRITE?, el RECALL de SAVE + OCT−, SONG REC, las teclas CLEAR / UNDO / Q de REC.
 - **MUTANT**, un motor de bajos de dubstep en el lugar de ADDITIVE; WHEEL suma los BARS aditivos 16–19.

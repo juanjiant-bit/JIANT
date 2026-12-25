@@ -360,6 +360,7 @@ Object.assign(TEXT.ja, {
   editionSample: "SAMPLE: ADD の代わりにサンプルを再生します。エディターから読み込めます。エディション変更前にプロジェクトをバックアップしてください。",
   editionAdd: "ADDITIVE: 加算合成を使います。SAMPLE はありません。変更前にバックアップしてください。",
   editionStandard: "安定版（おすすめ）。SAMPLE と ADDITIVE は以前のバージョンの一覧にあります。変更前にプロジェクトをバックアップしてください。",
+  editionCustom: "Your JIANT FM from Studio\u2019s engine picker: the beta without the engines you left out (their sounds play as ANALOG). Back up your projects first.",
 });
 Object.assign(TEXT.en, {
   intro: "Connect the FM-1 by USB. (Works in Chrome or Edge on a computer; Chrome on Android may work too. Not on iPhone/iPad.)",
@@ -401,6 +402,7 @@ Object.assign(TEXT.en, {
   editionSample: "SAMPLE: sample playback replaces ADD. Load samples in the web editor. Back up projects before switching editions; ADD sounds are not converted into samples.",
   editionAdd: "ADDITIVE: additive synthesis, without SAMPLE. Features depend on the selected revision. Back up projects before switching editions; sample audio is not converted into additive sounds.",
   editionStandard: "The stable version, the one we recommend. SAMPLE (samples) and ADDITIVE (additive synthesis) are in the list of earlier versions. Back up your projects before changing versions.",
+  editionCustom: "Your JIANT FM from Studio\u2019s engine picker: the beta without the engines you left out (their sounds play as ANALOG). Back up your projects first.",
   chStable: "Public installer: the stable version, and earlier ones.", chPreview: "PREVIEW channel: main as it is now, not approved yet.",
   toPreview: "Preview installer (next version)", toStable: "Stable installer",
   bootCheck: "Is it in boot mode (WL80UBOOT)?",
@@ -583,6 +585,7 @@ TEXT.es = {
   editionSample: "SAMPLE: reproduce samples en lugar de ADD. Cargalos desde el editor web. Hacé backup antes de cambiar de edición; los sonidos ADD no se convierten en samples.",
   editionAdd: "ADDITIVE: síntesis aditiva, sin SAMPLE. Las funciones dependen de la revisión elegida. Hacé backup antes de cambiar de edición; los samples no se convierten en sonidos aditivos.",
   editionStandard: "La versión estable, la que recomendamos. SAMPLE (samples) y ADDITIVE (síntesis aditiva) están en la lista de versiones anteriores. Hacé backup de tus proyectos antes de cambiar de versión.",
+  editionCustom: "Tu JIANT FM del armador de motores de Studio: la beta sin los motores que sacaste (sus sonidos suenan como ANALOG). Hacé un backup de tus proyectos antes",
   chStable: "Instalador público: versión estable y ediciones alternativas.", chPreview: "Canal PREVIEW: main tal como está ahora, todavía sin aprobar.",
   toPreview: "Instalador preview (la próxima versión)", toStable: "Instalador estable",
   bootCheck: "¿Está en modo boot (WL80UBOOT)?",
@@ -817,6 +820,18 @@ window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault
 
 /* (0.6.46) the version to install: the current one or one of the last few (make_site.py PREV_DIR) */
 const versions = meta.versions && meta.versions.length ? meta.versions : [{ version: meta.version, pkg: meta.pkg }];
+/* (V10.9.66, the owner: "que se pueda instalar automáticamente desde Studio") JIANT Studio's engine picker: ?custom=KEY
+ * (the relay's build of the beta without the engines picked, ?off= their names) first in the list, its package from the
+ * relay alone (STUDIO_RELAY, the Cloudflare Worker: tools/studio_worker) */
+const STUDIO_RELAY = "https://jiant-studio.juanjiant.workers.dev";
+try {
+  const q = new URLSearchParams(location.search), key = (q.get("custom") || "").replace(/[^0-9a-f]/g, "").slice(0, 12);
+  if (STUDIO_RELAY && key.length === 12) {
+    const off = (q.get("off") || "").toUpperCase().replace(/[^A-Z0-9,]/g, "").split(",").filter(Boolean);
+    versions.unshift({ version: (versions[0] && versions[0].version || meta.version) + "-" + key, pkg: `${STUDIO_RELAY}/fw/${key}`,
+                       edition: "CUSTOM" + (off.length ? " −" + off.join(" −") : ""), product: versions[0] && versions[0].product, status: "beta" });
+  }
+} catch (_) {}
 /* (0.9.9-beta1) each version's own package identity (the 0.6 line is FM-1_900, later ones FM-1_909): the device must
  * report it after the install */
 const productOfVersion = (v) => v.product || meta.product;
@@ -834,7 +849,8 @@ function fillVersions() {
 }
 function showEdition() {
   const v = versions[+$("ver").value] || versions[0];
-  $("edition-info").textContent = t((v.edition || "").startsWith("SAMPLE") ? "editionSample" : (v.edition || "").startsWith("ADDITIVE") ? "editionAdd" : "editionStandard");
+  $("edition-info").textContent = (v.edition || "").startsWith("CUSTOM") ? t("editionCustom") :
+    t((v.edition || "").startsWith("SAMPLE") ? "editionSample" : (v.edition || "").startsWith("ADDITIVE") ? "editionAdd" : "editionStandard");
 }
 async function loadVersion(i) {
   const v = versions[i] || versions[0], epoch = ++loadEpoch;
