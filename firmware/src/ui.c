@@ -1644,7 +1644,7 @@ static const uint8_t *preset_order(const engine_t *e, uint32_t *n)
 {
     if (e == ENGP_LOFI) { *n = sizeof MATH_ORDER; return MATH_ORDER; }   /* (eng_lofi.c) */
     if (e == ENGP_ANIMAL) { *n = sizeof ANIMAL_ORDER; return ANIMAL_ORDER; }
-    if (e == &ENG_ANALOG) { *n = sizeof ANALOG_ORDER; return ANALOG_ORDER; }
+    if (e == ENGP_ANALOG) { *n = sizeof ANALOG_ORDER; return ANALOG_ORDER; }
     if (e == ENGP_FORMANT) { *n = sizeof VOICE_ORDER; return VOICE_ORDER; }
     if (e == ENGP_STRING) { *n = sizeof STRING_ORDER; return STRING_ORDER; }
     if (e == ENGP_PHASE) { *n = sizeof PHASE_ORDER; return PHASE_ORDER; }
@@ -1759,9 +1759,9 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     t->p[P_VOICE] = PR_MONO(&e->presets[pi]) ? V_LEGATO : V_POLY;   /* mono presets keep the legato feel */
     if (PR_TAG(&e->presets[pi]) == PT_BASS)           /* (VEL, the owner: a bass is better even) a bass's VEL 0 %: */
         t->p[P_TVEL] = 0;                             /* every note at 100, its ACCENTs still 127 */
-    if (e == ENGP_LOFI || e == &ENG_DRUM) {           /* (V10.6d) MATH: RTRG on, each note the formula from its start; */
-        t->p[P_LRTRG] = e == &ENG_DRUM ? km : 1;
-        t->p[P_MALGB] = e == &ENG_DRUM ? 127 : 0;     /* (byte-morph) MATH's ALGO B B01 (DRUM: TP's, as before) */
+    if (e == ENGP_LOFI || e == ENGP_DRUM) {           /* (V10.6d) MATH: RTRG on, each note the formula from its start; */
+        t->p[P_LRTRG] = e == ENGP_DRUM ? km : 1;
+        t->p[P_MALGB] = e == ENGP_DRUM ? 127 : 0;     /* (byte-morph) MATH's ALGO B B01 (DRUM: TP's, as before) */
         t->p[P_MTIME] = e == ENGP_LOFI;               /* (math-pitch) TIME LOCK (MT_LOCK): the note its pitch, not its
                                                          * rhythm (DRUM's IMAGE: 0, as the loop above left it) */
     }
@@ -1806,7 +1806,7 @@ static void set_engine_of(track_t *t, uint32_t ei)
 #endif
     load_begin(t, LOAD_SOUND);
     fm1_irq_off();
-    if (e == &ENG_DRUM)                               /* (V10.6r) DRUM-X: the EXTENDED key map (a kit's load keeps it) */
+    if (e == ENGP_DRUM)                               /* (V10.6r) DRUM-X: the EXTENDED key map (a kit's load keeps it) */
         t->p[P_DKEYMODE] = 1;
     t->eng_req = (uint8_t)(ei % NENGINES);
     for (i = 0; i < 8u; i++)
@@ -1833,7 +1833,7 @@ static void apply_preset(uint32_t pi)                 /* the selected track's so
                                                        * section's kit: apply_preset_to alone) */
         uint32_t o = drum_elsewhere(TSEL);
         if (!o)
-            dx_kit_load(pi % ENG_DRUM.npresets);
+            dx_kit_load(FELUCCA_ENG_DRUM ? pi % ENGP_DRUM->npresets : 0u);
         else {                                         /* (0.8.1, reported: browsing T5's sounds past the kits changed T4's
                                                         * drums) the kit is shared: another track's stays as it is */
             static char m[16] = "KIT OF T? KEPT";

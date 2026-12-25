@@ -407,10 +407,10 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         return id == P_MTIME ? &LOFI_TIME : t->p[P_E1] == RW_FLOAT ? &NONE_DESC : id == P_MALGB ? &LOFI_BALGB : &LOFI_FMRPH;
     if (id == MOT_DJF)                                /* (0.9.1) a DJ FILTER record (motion.c): the global's */
         return &GP[G_DJF];
-    if (id == P_SIMG && ENGINES[eng_idx(t->eng_req)] != &ENG_DRUM)   /* (V10.49) a synth's STEREO IMAGE (codex/coherence:
+    if (id == P_SIMG && ENGINES[eng_idx(t->eng_req)] != ENGP_DRUM)   /* (V10.49) a synth's STEREO IMAGE (codex/coherence:
                                                          * PLAY 2's KNOB 4; EXT: none, its voice is one) */
         return ENGINES[eng_idx(t->eng_req)] == ENGP_INPUT ? &NONE_DESC : &SIMG_DESC;
-    if (id == P_DKEYMODE && ENGINES[eng_idx(t->eng_req)] == &ENG_DRUM) return &DKEYMODE_DESC;
+    if (id == P_DKEYMODE && ENGINES[eng_idx(t->eng_req)] == ENGP_DRUM) return &DKEYMODE_DESC;
     if ((id == P_VLANG || id == P_VLYR || id == P_VCONS) && ENGINES[eng_idx(t->eng_req)] == ENGP_FORMANT)
         return id == P_VLANG ? &VLANG_DESC : id == P_VLYR ? &VLYR_DESC : &VCONS_DESC;
     if (id - P_MTBW < 3u && ENGINES[eng_idx(t->eng_req)] == ENGP_MUTANT)   /* (V10.9.65) MUTANT's B MODE AMT */
@@ -1197,7 +1197,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         id - ID_GE0 < 4u)   /* (0.9.18) the LFO's MODE and PHASE;
                                                          * (snd8) the master's TAPE; (p9) its EQ */
         return page_desc_v(id, valp);
-    if (ENGINES[eng_idx(TSEL->eng_req)] == &ENG_DRUM && pg->fam == FAM_EDIT && pg->scope == SC_ENGINE &&
+    if (ENGINES[eng_idx(TSEL->eng_req)] == ENGP_DRUM && pg->fam == FAM_EDIT && pg->scope == SC_ENGINE &&
         ((slot == 1u && (id == P_E1 || id == P_E5)) || (slot >= 2u && id >= P_E6))) {   /* (V10.7.63, the owner) a kit's
                                                          * KIT  MORPH ATTACK TONE DECAY (TUNE off the panel, kept)
                                                          * KIT 2 NOISE BODY GLUE GAIN (KIT 3, BUS, gone: its GLUE here; its
@@ -1214,7 +1214,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = &dx_glue;
         return &GLUE_DESC;
     }
-    if (ENGINES[eng_idx(TSEL->eng_req)] == &ENG_DRUM && pg->fam == FAM_EDIT && slot == 3u && id == P_SIMG &&
+    if (ENGINES[eng_idx(TSEL->eng_req)] == ENGP_DRUM && pg->fam == FAM_EDIT && slot == 3u && id == P_SIMG &&
         pg->title[0] == 'F') {                          /* (V10.7.63) a kit's FILTER: its IMAGE (STEREO gone; DIST: SENDS's) */
         *valp = &TSEL->p[P_DXIMG];
         return &DXIMG_DESC;

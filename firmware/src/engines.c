@@ -60,11 +60,14 @@ static const engine_t ENG_GONE = {
     .render = phys_gone_render,
     .knob = {P_E0, P_E1, P_E2, P_E3},
 };
-#define ENGI_PHYS_TO 0u          /* the engine a retired engine's sound plays as: ANALOG (its first preset) */
+#define ENGI_PHYS_TO ENGI_FALLBACK /* the engine a retired engine's sound plays as: ANALOG (its first preset; V10.9.66: the
+                                  * first kept, ANALOG left out) */
 
 /* (V10.9.66) an engine named outside its file: its engine_t, or a mark nothing is (an engine left out of the build: its
  * code and tables then unreferenced, out by the linker) */
 static const engine_t ENG_OFF_MARK = {.name = "-"};
+#define ENGP_ANALOG (FELUCCA_ENG_ANALOG ? &ENG_ANALOG : &ENG_OFF_MARK)
+#define ENGP_DRUM (FELUCCA_ENG_DRUM ? &ENG_DRUM : &ENG_OFF_MARK)
 #define ENGP_PHASE (FELUCCA_ENG_PHASE ? &ENG_PHASE : &ENG_OFF_MARK)
 #define ENGP_LOFI (FELUCCA_ENG_LOFI ? &ENG_LOFI : &ENG_OFF_MARK)
 #define ENGP_FORMANT (FELUCCA_ENG_FORMANT ? &ENG_FORMANT : &ENG_OFF_MARK)
@@ -78,7 +81,7 @@ static const engine_t ENG_OFF_MARK = {.name = "-"};
 #define ENGP_INPUT (FELUCCA_ENG_INPUT ? &ENG_INPUT : &ENG_OFF_MARK)
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
 static const engine_t *const ENGINES[NENGINES] = {
-    &ENG_ANALOG,                 /* 0 */
+    FELUCCA_ENG_ANALOG ? &ENG_ANALOG : &ENG_GONE,                 /* 0 */
 #if FELUCCA_FM4
     &ENG_DIGITAL,                /* 1 (ENGI_DIGITAL) */
 #else
@@ -92,7 +95,7 @@ static const engine_t *const ENGINES[NENGINES] = {
     FELUCCA_ENG_WHEEL ? &ENG_WHEEL : &ENG_GONE,                  /* 7 */
     FELUCCA_ENG_STRING ? &ENG_STRING : &ENG_GONE,                 /* 8 (ENGI_STRING, 0.9.9-snd5; GRAIN's, retired in JIANT: its sounds play as STRING's) */
     FELUCCA_ENG_WAVE ? &ENG_WAVE : &ENG_GONE,                   /* 9 (ENGI_WAVE; PHYS's, retired in TONIC: a sound stored as PHYS's plays as ANALOG) */
-    &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
+    FELUCCA_ENG_DRUM ? &ENG_DRUM : &ENG_GONE,                   /* 10 (ENGI_DRUM) */
     FELUCCA_ENG_WEST ? &ENG_WEST : &ENG_GONE,                   /* 11 */
     FELUCCA_ENG_FM6 ? &ENG_FM6 : &ENG_GONE,                    /* 12 (ENGI_FM6) */
     FELUCCA_ENG_MUTANT ? &ENG_MUTANT : &ENG_GONE,                 /* 13 (ENGI_MUTANT, V10.9.31; ADD's, retired in V10.9.30; SLICE's before it) */
@@ -117,8 +120,12 @@ static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES ? e : 0u; }
  * LOFI ANALOG FM6); 0.9.8's ANALOG FM6 PHASE LOFI VOICE WHEEL NOISE DRUM ANIMAL is what PROGRAM CHANGE keeps
  * (ENGINE_PC_ORDER) */
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
+#if FELUCCA_ENG_DRUM
     ENGI_DRUM,                   /* DRUM (DRUM-X) */
+#endif
+#if FELUCCA_ENG_ANALOG
     ENGI_ANALOG,                 /* ANALOG */
+#endif
     
 #if FELUCCA_ENG_PHASE
     ENGI_PHASE,
@@ -180,7 +187,9 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
  * numbers kept), so a MIDI rig's program numbers name the sounds they named before the display order changed; the
  * PRESETS list itself follows ENGINE_ORDER (ui.c preset_all_at_in) */
 static const uint8_t ENGINE_PC_ORDER[NENG_SHOWN] = {
-    ENGI_ANALOG, 
+#if FELUCCA_ENG_ANALOG
+    ENGI_ANALOG,
+#endif
 #if FELUCCA_ENG_FM6
     ENGI_FM6,
 #endif
@@ -208,7 +217,9 @@ static const uint8_t ENGINE_PC_ORDER[NENG_SHOWN] = {
 #if FELUCCA_ENG_WEST
     ENGI_WEST,
 #endif
-    ENGI_DRUM, 
+#if FELUCCA_ENG_DRUM
+    ENGI_DRUM,
+#endif
 #if FELUCCA_ENG_ANIMAL
     ENGI_ANIMAL,
 #endif
@@ -241,7 +252,7 @@ static int eng_ok(uint32_t e) { return e < NENGINES && (FELUCCA_FM4 || e != ENGI
 /* the engine a stored engine number plays on: DIGITAL (without FELUCCA_FM4) FM6, a retired one ANALOG, a bad number ANALOG */
 static uint32_t eng_live(uint32_t e)
 {
-    return e >= NENGINES ? 0u : eng_gone(e) ? ENGI_PHYS_TO : !eng_ok(e) ? ENGI_FM6 : e;
+    return e >= NENGINES ? ENGI_FALLBACK : eng_gone(e) ? ENGI_PHYS_TO : !eng_ok(e) ? ENGI_FM6 : e;
 }
 static uint32_t eng_vis(uint32_t n) { return ENGINE_ORDER[n % NENG_SHOWN]; }
 static uint32_t eng_rank(uint32_t e)

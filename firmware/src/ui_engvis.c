@@ -2014,7 +2014,7 @@ static VX_SEG void vx_input(const track_t *t, const int32_t *A, int32_t en_home)
 enum { GK_CELL, GK_TUBES, GK_SNAIL, GK_CHAIN, GK_WEB };
 typedef struct { const engine_t *e; uint8_t k, kind, n, pa, pb, pc, uk; int8_t dy; } vxg_t;
 static const vxg_t VX_G[] = {
-    {&ENG_ANALOG, 3, GK_CELL, 3, 4, 5, 6, 112, 32},      /* CUT RES DRIVE */
+    {ENGP_ANALOG, 3, GK_CELL, 3, 4, 5, 6, 112, 32},      /* CUT RES DRIVE */
     {ENGP_WHEEL, 5, GK_TUBES, 9, 6, 5, 4, 100, 0},       /* DRIVE CLICK PERC */
     {ENGP_PHASE, 7, GK_SNAIL, 96, 2, 7, 6, 110, 48},     /* DCW FB SUB */
     {ENGP_LOFI, 8, GK_CHAIN, 8, 1, 2, 3, 120, 0},   /* (V10.9.03, the owner: "la oruga debería ser más grande"; V10.9.17: "más chica, que se mantenga más dentro de la pantalla pero puede salirse un poco": its racetrack, 172 -> 120, inside the screen but for a little) */
@@ -2380,7 +2380,7 @@ static C2_FN int vx_wave(const track_t *t, const int32_t *A)
 }
 typedef struct { const engine_t *e; void (*f)(const track_t *, const int32_t *, int32_t); } vxe_t;
 #if !VX_GX
-static const vxe_t VX_F[] = {{&ENG_ANALOG, vx_analog}, {ENGP_WHEEL, vx_wheel}, {ENGP_WEST, vx_west}, {ENGP_PHASE, vx_phase},
+static const vxe_t VX_F[] = {{ENGP_ANALOG, vx_analog}, {ENGP_WHEEL, vx_wheel}, {ENGP_WEST, vx_west}, {ENGP_PHASE, vx_phase},
                              {ENGP_LOFI, vx_lofi}, {ENGP_STRING, vx_string}};   /* (0.9.9-snd5; V10.7.13+: ADD's gone, room for
                                                          * FORM MY LOOP: it draws the being) */
 #endif
@@ -2414,7 +2414,7 @@ static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h,
         vx_wander(t, &x, &y, &w, &h);
     int32_t A[4] = {x, y, w, h}, cx = x * 16 + w * 8, cy = y * 16 + h * 8, s;
     if (!bt_hw_seg() && (e == ENGP_LOFI || e == ENGP_ANIMAL || e == ENGP_STRING || e == ENGP_PHASE ||
-                         (VX_GX && (e == &ENG_ANALOG || e == ENGP_WHEEL))))
+                         (VX_GX && (e == ENGP_ANALOG || e == ENGP_WHEEL))))
         return 0;                                        /* (V10.48: those creatures live in the segment; V10.6g PHASE's too) */
     if (e == ENGP_FORMANT) {                             /* (the tract ~80 x 62 units about (-20, 37): the crown off) */
         s = vx_fit(w, h, 80, 62);

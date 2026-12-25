@@ -21,10 +21,17 @@
                                   * by default; replaced by FM6, its sounds convert (fm4_convert.c) */
 #endif
 /* (V10.9.66, the owner: "que cada usuario pueda personalizar qué motores tiene adentro del FM-1", JIANT Studio's
- * engine picker) each engine but ANALOG and DRUM-X can be left out of a build (tools/build.py FELUCCA_ENGINES, the
+ * engine picker) each engine can be left out (ANALOG and DRUM-X too: then a sound of a left-out engine plays as
+ * ENGI_FALLBACK's, the first engine kept) of a build (tools/build.py FELUCCA_ENGINES, the
  * Studio's builds): its slot in engines.c ENGINES[] ENG_GONE's (its sounds, a project's, a user preset's, ANALOG's
  * first, eng_gone), never offered, its code and tables out by the linker (the rest names it through ENGP_*). 1 every
  * one: the build as before, bit for bit */
+#ifndef FELUCCA_ENG_ANALOG
+#define FELUCCA_ENG_ANALOG 1
+#endif
+#ifndef FELUCCA_ENG_DRUM
+#define FELUCCA_ENG_DRUM 1
+#endif
 #ifndef FELUCCA_ENG_PHASE
 #define FELUCCA_ENG_PHASE 1
 #endif
@@ -58,7 +65,7 @@
 #ifndef FELUCCA_ENG_INPUT
 #define FELUCCA_ENG_INPUT 1
 #endif
-#define FELUCCA_ENG_OFF_N (!FELUCCA_ENG_PHASE + !FELUCCA_ENG_LOFI + !FELUCCA_ENG_FORMANT + !FELUCCA_ENG_WHEEL + !FELUCCA_ENG_STRING + !FELUCCA_ENG_WAVE + !FELUCCA_ENG_WEST + !FELUCCA_ENG_FM6 + !FELUCCA_ENG_MUTANT + !FELUCCA_ENG_ANIMAL + !FELUCCA_ENG_INPUT)
+#define FELUCCA_ENG_OFF_N (!FELUCCA_ENG_ANALOG + !FELUCCA_ENG_DRUM + !FELUCCA_ENG_PHASE + !FELUCCA_ENG_LOFI + !FELUCCA_ENG_FORMANT + !FELUCCA_ENG_WHEEL + !FELUCCA_ENG_STRING + !FELUCCA_ENG_WAVE + !FELUCCA_ENG_WEST + !FELUCCA_ENG_FM6 + !FELUCCA_ENG_MUTANT + !FELUCCA_ENG_ANIMAL + !FELUCCA_ENG_INPUT)
 #define NENGINES 16              /* the stores' engine numbers 0..15 (engines.c ENGINES[], append-only; 0.8.3: 14 ANIMAL;
                                   * 0.9.9-snd5: STRING and ADD in the retired GRAIN's 8 and SLICE's 13; V10.54: 15 INPUT) */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
@@ -437,6 +444,15 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
 #define ENGI_PHYS 9u              /* (retired in TONIC: an old sound of it plays as ANALOG, eng_phys_old) */
 #define ENGI_WAVE 9u              /* eng_wave.c: the wavetable, JIANT BYTE's (PHYS's number) */
 #define ENGI_DRUM 10u
+/* (V10.9.66) the engine a sound of a left-out or retired engine plays as (its first preset): ANALOG, or the first kept */
+#define ENGI_FALLBACK (FELUCCA_ENG_ANALOG ? 0u : FELUCCA_ENG_PHASE ? 2u : FELUCCA_ENG_WAVE ? 9u : FELUCCA_ENG_WEST ? 11u : \
+                       FELUCCA_ENG_WHEEL ? 7u : FELUCCA_ENG_STRING ? 8u : FELUCCA_ENG_FM6 ? 12u : FELUCCA_ENG_MUTANT ? 13u : \
+                       FELUCCA_ENG_LOFI ? 3u : FELUCCA_ENG_FORMANT ? 5u : FELUCCA_ENG_ANIMAL ? 14u : FELUCCA_ENG_DRUM ? 10u : 15u)
+#if !(FELUCCA_ENG_ANALOG || FELUCCA_ENG_PHASE || FELUCCA_ENG_WAVE || FELUCCA_ENG_WEST || FELUCCA_ENG_WHEEL || FELUCCA_ENG_STRING || \
+      FELUCCA_ENG_FM6 || FELUCCA_ENG_MUTANT || FELUCCA_ENG_LOFI || FELUCCA_ENG_FORMANT || FELUCCA_ENG_ANIMAL || FELUCCA_ENG_DRUM || \
+      FELUCCA_ENG_INPUT)
+#error "a build needs one engine at least"
+#endif
 #define ENGI_GRAIN 8u
 #define ENGI_SLICE 13u
 #define ENGI_SAMPLE 4u
@@ -463,7 +479,8 @@ static inline int eng_gone(uint32_t e)
            (!FELUCCA_ENG_STRING && e == ENGI_STRING) || (!FELUCCA_ENG_WAVE && e == ENGI_WAVE) ||
            (!FELUCCA_ENG_WEST && e == ENGI_WEST) || (!FELUCCA_ENG_FM6 && e == 12u) ||
            (!FELUCCA_ENG_MUTANT && e == ENGI_MUTANT) || (!FELUCCA_ENG_ANIMAL && e == ENGI_ANIMAL) ||
-           (!FELUCCA_ENG_INPUT && e == ENGI_INPUT);   /* (V10.9.66: an engine left out of the build) */   /* (0.9.9-snd5: GRAIN's 8 and SLICE's 13 are STRING and ADD; 9, PHYS's,
+           (!FELUCCA_ENG_INPUT && e == ENGI_INPUT) ||
+           (!FELUCCA_ENG_ANALOG && e == ENGI_ANALOG) || (!FELUCCA_ENG_DRUM && e == ENGI_DRUM);   /* (V10.9.66: an engine left out of the build) */   /* (0.9.9-snd5: GRAIN's 8 and SLICE's 13 are STRING and ADD; 9, PHYS's,
                                                   * WAVE's: eng_phys_old) */
 }
 /* (WAVE) engine 9 was PHYS (retired in TONIC) and is WAVE now: a record stored before WAVE that names it is PHYS's, and

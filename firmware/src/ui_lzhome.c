@@ -310,7 +310,7 @@ static VX_SEG int vis_ok(uint32_t k)
 {
     const track_t *t = &trk[k % NTRK];
     const engine_t *e = trk_engp(t);
-    return trk_eng(t) == ENGI_DRUM || trk_eng(t) == ENGI_FM6 || e == &ENG_ANALOG ||
+    return trk_eng(t) == ENGI_DRUM || trk_eng(t) == ENGI_FM6 || e == ENGP_ANALOG ||
            (e == ENGP_PHASE || e == ENGP_LOFI || e == ENGP_STRING || e == ENGP_FORMANT || e == ENGP_ANIMAL);
 }
 static VX_SEG uint32_t vis_pick(uint32_t from)          /* the next track from `from` with a being (0: none) */

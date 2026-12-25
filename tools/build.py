@@ -537,14 +537,16 @@ def layout_check(rows, mapt, symt):
     return moved
 
 
-ENGINES_OPTIONAL = ("PHASE", "LOFI", "FORMANT", "WHEEL", "STRING", "WAVE", "WEST", "FM6", "MUTANT", "ANIMAL", "INPUT")
+ENGINES_OPTIONAL = ("ANALOG", "DRUM", "PHASE", "LOFI", "FORMANT", "WHEEL", "STRING", "WAVE", "WEST", "FM6", "MUTANT", "ANIMAL", "INPUT")
 def engines_off():
     """FELUCCA_ENGINES_OFF: the optional engines left out (their core.h names; MATH LOFI, VOICE FORMANT, EXT INPUT too)"""
-    alias = {"MATH": "LOFI", "VOICE": "FORMANT", "EXT": "INPUT"}
+    alias = {"MATH": "LOFI", "VOICE": "FORMANT", "EXT": "INPUT", "DRUMX": "DRUM", "DRUM-X": "DRUM"}
     want = [alias.get(x.strip().upper(), x.strip().upper()) for x in os.environ.get("FELUCCA_ENGINES_OFF", "").split(",") if x.strip()]
     bad = [x for x in want if x not in ENGINES_OPTIONAL]
     if bad:
-        raise SystemExit(f"FELUCCA_ENGINES_OFF: no optional engine {bad} (ANALOG and DRUM are always in)")
+        raise SystemExit(f"FELUCCA_ENGINES_OFF: no engine {bad}")
+    if set(want) >= set(ENGINES_OPTIONAL):
+        raise SystemExit("FELUCCA_ENGINES_OFF: a build needs one engine at least")
     return set(want)
 def build_app():
     flags = [*CFLAGS, "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]

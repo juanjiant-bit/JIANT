@@ -328,9 +328,9 @@ static __attribute__((noinline)) void proj_add_old(project_t *q)
     uint32_t k, i, hit = 0;
     for (k = 0; k < NTRK; k++)
         if (eng_add_old(q->t[k].engine, q->phys < PROJ_MUTANT)) {
-            q->t[k].engine = ENGI_ANALOG;
+            q->t[k].engine = ENGI_PHYS_TO;
             q->t[k].preset = 0;
-            for (i = 0; i < 8u; i++) q->t[k].p[P_E0 + i] = ENGINES[ENGI_ANALOG]->presets[0].e[i];
+            for (i = 0; i < 8u; i++) q->t[k].p[P_E0 + i] = ENGINES[ENGI_PHYS_TO]->presets[0].e[i];
             hit = 1;
         }
     if (hit)

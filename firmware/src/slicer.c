@@ -97,7 +97,7 @@ static int32_t sl_pitch(uint32_t i)
     if (!song.g[G_SLPQ] || !s)
         return s;
     for (k = 0; k < NTRK; k++)
-        if (ENGINES[eng_idx(trk[k].eng_req)] != &ENG_DRUM) {
+        if (ENGINES[eng_idx(trk[k].eng_req)] != ENGP_DRUM) {
             mask = scale_mask(&trk[k]) & 0xFFFu;
             break;
         }

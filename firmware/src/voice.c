@@ -366,7 +366,7 @@ static __attribute__((noinline)) void track_filter(track_t *t, int32_t *out, uin
  * whole filter (track_filter). Its own function: the audio ISR's loop stays as it was */
 static __attribute__((noinline)) void track_post(track_t *t, const engine_t *e, int32_t *out, uint32_t n)
 {
-    if (e == &ENG_ANALOG)
+    if (e == ENGP_ANALOG)
         track_filter(t, out, n, 1, t->p[P_E4], t->p[P_E5]);
     else
         track_filter(t, out, n, e == ENGP_LOFI, t->p[P_FCUT], t->p[P_FRES]);
@@ -1321,7 +1321,7 @@ static void voice_begin(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     v->pn_dbend = t->dbend;
     v->pn_dbt = t->dbt;
     v->pn_tch = (uint8_t)(dx_in_tch ? dx_in_tch : t->dtch);
-    if (e == &ENG_DRUM && drum_note_lane(t, note) == DV_KICK)
+    if (e == ENGP_DRUM && drum_note_lane(t, note) == DV_KICK)
         duck_hit = 1;                                   /* (DUCK: the kick's, as drum_note_on tells it; this block's) */
     v->active = 1;
     v->gate = 1;
@@ -1929,10 +1929,10 @@ static uint32_t voice_block(track_t *t, const engine_t *e, voice_t *v, int32_t *
     m.shape = (64 << 8) + ((c->lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
     if (MOD.on)                                     /* the modulation matrix (mod.c) */
         mod_voice(t, v, &m, fsum);
-    if (kt_v[c->ti] && (e == &ENG_ANALOG || e == ENGP_LOFI)) {   /* (V10.8.37) KEY TRK on a voice's own filter: its
+    if (kt_v[c->ti] && (e == ENGP_ANALOG || e == ENGP_LOFI)) {   /* (V10.8.37) KEY TRK on a voice's own filter: its
                                                          * whole cut (CUT, what moves it), ANALOG's own quarter out */
-        int32_t b = (e == &ENG_ANALOG ? p[P_E4] << 8 : p[P_FCUT] << 8);
-        m.cutoff = kt_cut(kt_v[c->ti], b + m.cutoff, v->pitch16) - b - (e == &ENG_ANALOG ? (v->pitch16 - 60 * 16) << 2 : 0);
+        int32_t b = (e == ENGP_ANALOG ? p[P_E4] << 8 : p[P_FCUT] << 8);
+        m.cutoff = kt_cut(kt_v[c->ti], b + m.cutoff, v->pitch16) - b - (e == ENGP_ANALOG ? (v->pitch16 - 60 * 16) << 2 : 0);
     }
     vo_off_c[MC_CPU() & 1u] = (uint8_t)off;
     {
@@ -1978,7 +1978,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     int32_t tune_fine = (song.g[G_TUNE] * 16 - tune * 100) * 2367 / 16000;   /* rest, in 1/4096 (1 ct = 2.367) */
     int32_t bend, bend16, bend_fine;
     uint32_t ti = (uint32_t)(t - trk);
-    if (ENGINES[eng_idx(t->eng_req)] == &ENG_DRUM) {
+    if (ENGINES[eng_idx(t->eng_req)] == ENGP_DRUM) {
         midi_bend_q8[ti] = midi_bend_target[ti] = 0;
     } else {
         int32_t d = midi_bend_target[ti] - midi_bend_q8[ti];
@@ -2014,7 +2014,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     drum_side_begin(t, n);
     if (e->block)                                       /* the engine's per-part work (WHEEL: bars, rotor) */
         e->block(t);
-    damt = e == &ENG_DRUM ? 0 : 127 - clamp(p[P_DRIFT], 0, 127);   /* (0.7.8) DRIFT, 127 stored = 0 % */
+    damt = e == ENGP_DRUM ? 0 : 127 - clamp(p[P_DRIFT], 0, 127);   /* (0.7.8) DRIFT, 127 stored = 0 % */
     if (damt)
         drift_clk[ti]++;
     {
@@ -2062,10 +2062,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     }
     if (e == ENGP_INPUT)                                /* (V10.54) INPUT, PLAY THRU: the input (eng_input.c) */
         nr += AIN_THRU(t, out, n);                     /* (through a pointer: track_render runs from RAM too) */
-    if (nr && e == &ENG_DRUM)                           /* (0.6.16) DRUM-X: DRV and the knee on the kit's sum */
+    if (nr && e == ENGP_DRUM)                           /* (0.6.16) DRUM-X: DRV and the knee on the kit's sum */
         drum_bus(t, out, n);
     if (nr && (t->p[P_FTYPE] || t->p[P_FCUT] < 127 || t->p[P_FRES] || tf_on[(uint32_t)(t - trk) % NTRK] ||
-               ((e == ENGP_WHEEL || e == &ENG_DRUM) && (t->p[P_LD_FLT] || t->p[P_ED_FLT])) ||   /* (0.6.81: their
+               ((e == ENGP_WHEEL || e == ENGP_DRUM) && (t->p[P_LD_FLT] || t->p[P_ED_FLT])) ||   /* (0.6.81: their
                                                          * only filter, for the LFO / ENV -> FILTER) */
                tf_xb[(uint32_t)(t - trk) % NTRK] || tf_cmb[(uint32_t)(t - trk) % NTRK]))
         /* (JIANT 0.5) the FILTER (track_post); 0.6.8: and a block more to leave the chain (track_filter's fade) */

@@ -2456,7 +2456,7 @@ static __attribute__((noinline)) void track_follow_peak(const track_t *t, const 
         if (l > pl) pl = l;
         if (r > pr) pr = r;
     }
-    if (ENGINES[t->engine] != &ENG_DRUM) level = mulq15(level, duck_g1);
+    if (ENGINES[t->engine] != ENGP_DRUM) level = mulq15(level, duck_g1);
     pl = ((pl >> 2) * level) >> 10; pr = ((pr >> 2) * level) >> 10;
     pl = pl * (64 - (pan > 0 ? pan : 0)) >> 6;
     pr = pr * (64 + (pan < 0 ? pan : 0)) >> 6;
@@ -2571,7 +2571,7 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
         int32_t pre[CTL];
         if (fx_stems)                                   /* (0.7.1) the part's stem: what it adds to the mix */
             stem_pre(pre, ol, or_, n);
-        if ((duck_g0 < 32767 || duck_g1 < 32767) && ENGINES[t->engine] != &ENG_DRUM)   /* DUCK: the kick's */
+        if ((duck_g0 < 32767 || duck_g1 < 32767) && ENGINES[t->engine] != ENGP_DRUM)   /* DUCK: the kick's */
             lq = duck_ramp(l0 >> 8, mp_lvl[ti] >> 8, &dl);
         track_dist(t, b, n);
         if (ott_on(ti)) {                               /* (V10.8.71, BYTE's) OTT, after it (through a register: the RAM
@@ -2900,7 +2900,7 @@ static __attribute__((noinline)) uint32_t mc_split(uint32_t c1)   /* c1: what co
         const track_t *t = &trk[i];
         uint32_t bit = 1u << i;
         unit[i] = bit; cost[i] = 0;
-        if (ENGINES[t->engine] == &ENG_DRUM) dep[0] |= bit;
+        if (ENGINES[t->engine] == ENGP_DRUM) dep[0] |= bit;
         if (ENGINES[t->engine] == ENGP_FORMANT && mc_voice_noise(t)) dep[1] |= bit;
         if ((t->p[P_APDEP] && t->p[P_APWAVE] >= 4) || t->xf_on) dep[2] |= bit;
         if (mc_rng_part(i)) fixed |= bit;
