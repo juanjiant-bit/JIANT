@@ -8241,16 +8241,17 @@ static int test_rec_layer(void)
     rec_down(); frames(512);
     {
         uint32_t a = leds_at(0), b = leds_at(250), w0 = 1u << white(0), w1 = 1u << white(1);
-        ok = ((a ^ b) & (w0 | w1)) == (w0 | w1) && !(a & b) && !((a | b) & ~(w0 | w1));
+        uint32_t w4 = 1u << white(RK_CAP), w5 = 1u << white(RK_REPLY);   /* (fm1-lab) C4 CAPTURE, D4 REPLY breathe too */
+        ok = ((a ^ b) & (w0 | w1 | w4 | w5)) == (w0 | w1 | w4 | w5) && !(a & b) && !((a | b) & ~(w0 | w1 | w4 | w5));
         rp_put(RP_CLICK, 2);
         a = leds_at(0); b = leds_at(250);
-        ok &= (a & b) == w1 && (a ^ b) == w0;
+        ok &= (a & b) == w1 && (a ^ b) == (w0 | w4 | w5);
         track_defaults_steps(TSEL);
         a = leds_at(0); b = leds_at(250);
         ok &= !((a | b) & w0);
     }
     rec_up();
-    bad += check("  LEDs: CLEAR breathes (dark when empty), CLICK lit when on", ok);
+    bad += check("  LEDs: CLEAR breathes (dark when empty), CLICK lit when on, CAPTURE + REPLY breathe", ok);
 
     return bad;
 }

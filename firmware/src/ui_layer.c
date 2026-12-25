@@ -405,11 +405,53 @@ static void rec_set(uint32_t r, uint32_t v)
     rp_put(RL_F[r], v);
     lys.rp_dirty = 1;
 }
+/* (fm1-lab) C4: CAPTURE (seq_capture.c), what was played without REC into the steps; UNDO as a take */
+#define RK_CAP 4u
+/* (fm1-lab) D4: REPLY (seq_markov.c), Markov call-and-response into the selected synth track */
+#define RK_REPLY 5u
+static void rec_capture(void)
+{
+    int r;
+    if (chain_busy()) {
+        ui_message("STOP TO EDIT");
+        return;
+    }
+    r = cap_run(0);
+    if (r == CAPR_OK) {
+        undo_mark();                                    /* (UNDO: REC held alone, GLO + G4) */
+        r = cap_run(1);
+    }
+    ui_message(r == CAPR_OK ? "CAPTURED" : r == CAPR_ARP ? "CAPTURE: ARP OFF" : "NOTHING PLAYED");
+    ui.force = 1;
+}
+static void rec_reply(void)
+{
+    int r;
+    if (chain_busy()) {
+        ui_message("STOP TO EDIT");
+        return;
+    }
+    r = mkv_run(0);
+    if (r == MKVR_OK) {
+        undo_mark();
+        r = mkv_run(1);
+    }
+    ui_message(r == MKVR_OK ? "REPLIED" : r == MKVR_DRUM ? "SYNTH ONLY" : "NOTHING PLAYED");
+    ui.force = 1;
+}
 static void rec_key(uint32_t p)
 {
     uint32_t r = p - 1u, v;
     if (p == 0u) {
         rec_clear();
+        return;
+    }
+    if (p == RK_CAP) {
+        rec_capture();
+        return;
+    }
+    if (p == RK_REPLY) {
+        rec_reply();
         return;
     }
     v = (rp_get(RL_F[r]) + 1u) % 3u;                    /* the next value, round */
@@ -604,7 +646,7 @@ static void layer_key(uint32_t l, uint32_t k)
         else
             confirm_open(p == LY_INIT ? CF_INIT_SOUND : CF_RECALL_SOUND, song.sel);   /* (the dialog closes the layer) */
     } else if (l == LAYER_REC) {
-        if (!key_black(k) && p < 1u + RL_N)
+        if (!key_black(k) && (p < 1u + RL_N || p == RK_CAP || p == RK_REPLY))
             rec_key(p);
     } else if (l == LAYER_SEQ) {
         if (!key_black(k) && p == TL_STEP)
@@ -825,6 +867,8 @@ static uint32_t layer_leds(uint32_t *br)
         } else if (l == LAYER_REC && !b && p < 1u + RL_N) {   /* the click on: lit, else it breathes; CLEAR: */
             on = p == 1u && rp_get(RP_CLICK) != 0u;    /* something to clear, not while a song plays */
             can = p ? 1u : !chain_busy() && rec_clearable();
+        } else if (l == LAYER_REC && !b && (p == RK_CAP || p == RK_REPLY)) {   /* CAPTURE / REPLY: breathes, not while a song plays */
+            can = !chain_busy();
         }
         m |= on << k;
         n |= (can & !on) << k;
@@ -984,6 +1028,14 @@ static uint32_t ly_keyname(uint32_t l, int blk, uint32_t p, char *nm)
         return busy;
     }
     if (l == LAYER_REC) {
+        if (!blk && p == RK_CAP) {                      /* (fm1-lab) CAPTURE */
+            str_cpy(nm, "CAPTURE", 12);
+            return chain_busy() ? LS_DIM : LS_OFF;
+        }
+        if (!blk && p == RK_REPLY) {                    /* (fm1-lab) REPLY */
+            str_cpy(nm, "REPLY", 12);
+            return chain_busy() ? LS_DIM : LS_OFF;
+        }
         if (blk || p > RL_N)
             return LS_OFF;
         str_cpy(nm, p ? "CLICK " : "CLEAR", 12);
