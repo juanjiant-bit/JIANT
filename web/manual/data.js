@@ -647,6 +647,8 @@ recipes: [
 
 // ------------------------------------------------------------------------------------------- what's new (README's changelog, digested)
 news: [
+  {v: "V10.9.65 (beta)", items: [
+    ["MUTANT con más definición, SUB (un EQ de graves en lugar de ATTACK) y EDIT › MORE: una segunda onda (incluye fórmulas de FLOAT) con modos MIX 5TH OCT SUB RING FM SYNC XOR.", "MUTANT with more definition, SUB (a low-end EQ in ATTACK's place) and EDIT › MORE: a second wave (FLOAT formulas too) with MIX 5TH OCT SUB RING FM SYNC XOR modes."]]},
   {v: "V10.9.64 (beta)", items: [
     ["Cambiá de proyecto tocando: LOAD en SAVE › PROJECTS entra en el compás siguiente y las colas no se cortan.", "Change project while playing: LOAD on SAVE › PROJECTS goes in on the next bar, the tails ringing on."]]},
   {v: "V10.9.63 (beta)", items: [

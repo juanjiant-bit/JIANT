@@ -6,7 +6,8 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
-| V10.9.64 | 2026-12-24 | Beta (la beta del instalador) |
+| V10.9.65 | 2026-12-25 | Beta (la beta del instalador) |
+| V10.9.64 | 2026-12-24 | Beta |
 | V10.9.63 | 2026-12-24 | Beta |
 | V10.9.62 | 2026-12-24 | Versión pública (la primera del instalador, el emulador del sitio) |
 | V10.9.61 | 2026-12-22 | Versión pública (anterior a la V10.9.62) |
@@ -92,6 +93,13 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 
 ---
 
+## V10.9.65 (beta) — MUTANT: definición, SUB, segunda onda (2026-12-25)
+
+- **Definición** (el dueño, eligiendo la versión C de oído): un shelf de presencia sobre el polo de BODY, los agudos de la CHAIN a 12000 y hasta +12 dB, formantes más angostos (KQ 400), BODY 120, el objetivo de los graves de la voz 2500.
+- **SUB** en la perilla de ATTACK (el dueño: "un EQ en toda la zona grave en vez de una capa de sub, más natural"): un shelf de graves (polo ~65 Hz) después del clipper, sin DC, saturado redondo; se va el sub de seno. Se van las consonantes y arranques de ATTACK; el ATTACK 0–5 de un proyecto suena como SUB +0–+5.
+- **EDIT › MORE** (el dueño: "formas de onda más complejas, de FLOAT y WAVE", "doble forma de onda con modos de interacción"): B (las seis de MUTANT o diez fórmulas de FLOAT), MODE (MIX 5TH OCT SUB RING FM FM2:1 SYNC XOR), AMT. Las tablas de WAVE todavía no (necesitan 2 KB de RAM por parte decodificadas).
+- Las listas de MUTANT empaquetadas (flash); CPU con B apagada ~10 % menos que V10.9.64, con B ~+25 %.
+
 ## V10.9.64 (beta) — cambiar de proyecto en marcha (2026-12-24)
 
 - **LOAD de SAVE › PROJECTS tocando** (un usuario: las canciones limitadas a un proyecto): el otro proyecto entra en el compás siguiente: su canción desde la primera fila si sonaba una canción, si no su primera parte con música en loop. Las colas siguen (releases, reverb, delay); el tempo y los efectos quedan. Las partes guardadas tocando tienen que llegar antes a la flash (STOP: PARTS NOT IN FLASH).
@@ -175,7 +183,7 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 
 ## V10.9.47 (beta) — la canción en tres gestos, MUTANT, DRUM-X REF, ROOM y GRAIN (2026-12-19)
 
-Todo lo de las betas V10.9.28 a V10.9.47 (ver el manual, [Lo nuevo en la beta V10.9.48](docs/MANUAL.es.md#lo-nuevo-en-la-beta-v10964-desde-v10926)):
+Todo lo de las betas V10.9.28 a V10.9.47 (ver el manual, [Lo nuevo en la beta V10.9.48](docs/MANUAL.es.md#lo-nuevo-en-la-beta-v10965-desde-v10926)):
 
 - **La canción en tres gestos**: SAVE + F3–B3 captura la música en la parte A–D, PLAY + F3–B3 toca una parte, REC + F3–B3 escribe la canción de a una vuelta (C4 deshace, D4 vacía, la canción se ve grande); SAVE + REC guarda todo; SAVE + KNOB 3 PLAY: PART / SONG. Ya no están: la cadena rápida, SAVE + C4–F4 y OVERWRITE?, el RECALL de SAVE + OCT−, SONG REC, las teclas CLEAR / UNDO / Q de REC.
 - **MUTANT**, un motor de bajos de dubstep en el lugar de ADDITIVE; WHEEL suma los BARS aditivos 16–19.
