@@ -3787,7 +3787,8 @@ static int32_t click_beat_now(void)
 /* (stuck notes) PANIC (PLAY held, ui_input.c): every voice of every track ends (a short fade), the keys, the SCENE keys, the
  * latched chords, the arps, the punch-in repeats and the MIDI notes held are forgotten (a key or note let go later does
  * nothing), every note sent on ends and CC123 goes out on the tracks' channels (MIDI OUT not OFF); then the MIDI owners
- * are dropped as after a lost note-off (midi_in_overflow, below) */
+ * are dropped as after a lost note-off (midi_in_overflow, below); (V10.9.67) the reverb's, the delay's and the chorus's
+ * lines silenced (fx_trip, fx_bad 2) */
 static volatile uint8_t panic_all;
 static uint8_t ovf_pr;                             /* the tracks a lost MIDI note-off releases (events_block's pr) */
 static void panic_do(void)
@@ -3806,6 +3807,7 @@ static void panic_do(void)
         mo_koff(i >> 7, i & 127u);
     scn_keys = kb_lt = 0;
     midi_in_overflow = 1;
+    fx_bad = 2;                                        /* (V10.9.67, the owner) the reverb's and the delay's tails too */
 }
 static __attribute__((noinline)) void panic_block(void)   /* (mo_block, before events_block's panic_req) */
 {

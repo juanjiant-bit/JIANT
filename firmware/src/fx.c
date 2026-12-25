@@ -3010,7 +3010,7 @@ static __attribute__((noinline)) void mc_lost(void)    /* core 1 given up mid-jo
  * state could ring for seconds or grow through the feedback; no check word can catch that */
 static __attribute__((noinline)) void fx_trip(uint32_t c1, uint32_t n)
 {
-    uint32_t i;
+    uint32_t i, hush = fx_bad == 2u;                     /* (V10.9.67) 2: PANIC's (seq.c panic_do), the tails cut too */
     for (i = 0; i < n; i++)
         fx_wet[i] = fx_sl[i] = 0;
     for (i = 0; i < CTL; i++)
@@ -3028,8 +3028,8 @@ static __attribute__((noinline)) void fx_trip(uint32_t c1, uint32_t n)
     dly_used = 0;
     rest_ph = 6;                                         /* (all of it silenced here) */
     fx_bad = 0;
-    fx_trips++;
-    if (c1) {
+    fx_trips += !hush;
+    if (c1 && !hush) {
 #if FELUCCA_DUAL_CORE
         fm1_mc_lost = 1u;                                /* CORES 1 (BAD READ) */
         fm1_mc_hold();
