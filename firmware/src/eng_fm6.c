@@ -100,14 +100,7 @@ static uint32_t fm6_max(uint32_t i)
 }
 
 /* every value inside its range (a name byte outside 32..126 becomes a space) */
-/* (V10.9.66) the patch helpers the editor (second segment) and the FM4 converter (Bluetooth segment) share: with FM6
- * left out of a build (FELUCCA_ENG_FM6 0) their one caller left would take them in, past those segments' room */
-#if FELUCCA_ENG_FM6
-#define FM6_SHARED
-#else
-#define FM6_SHARED __attribute__((noinline))
-#endif
-FM6_SHARED static void fm6_sanitize(uint8_t *v)
+static void fm6_sanitize(uint8_t *v)
 {
     uint32_t i;
     for (i = 0; i < FP_SIZE; i++) {
@@ -120,7 +113,7 @@ FM6_SHARED static void fm6_sanitize(uint8_t *v)
 }
 
 /* 128-byte packed record (the 32-voice bank's) -> 155-byte voice; bits a record does not use are ignored */
-FM6_SHARED static void fm6_unpack(const uint8_t *b, uint8_t *v)
+static void fm6_unpack(const uint8_t *b, uint8_t *v)
 {
     uint32_t k, i;
     for (k = 0; k < 6u; k++) {
@@ -156,7 +149,7 @@ FM6_SHARED static void fm6_unpack(const uint8_t *b, uint8_t *v)
 }
 
 /* 155-byte voice -> 128-byte packed record (7-bit bytes: it travels in SysEx as it is) */
-FM6_SHARED static void fm6_pack(const uint8_t *v, uint8_t *b)
+static void fm6_pack(const uint8_t *v, uint8_t *b)
 {
     uint32_t k, i;
     for (k = 0; k < 6u; k++) {
@@ -185,7 +178,7 @@ FM6_SHARED static void fm6_pack(const uint8_t *v, uint8_t *b)
 
 /* ---------------------------------------------------- the track's patch --- */
 /* track tr's patch = v (155 bytes, sanitized). Main loop: the ISR takes it at its next block */
-FM6_SHARED static void fm6_set_patch(uint32_t tr, const uint8_t *v)
+static void fm6_set_patch(uint32_t tr, const uint8_t *v)
 {
     uint8_t s[FP_SIZE + 1u];
     tr %= NTRK;
@@ -221,14 +214,14 @@ static int fm6_load_slot(uint32_t tr, uint32_t s)
  * B1..B32) plays as its file has it: the macros ALG FB MOD RATIO MEG VMOD DETUNE back to none. A preset's macros are
  * set for its factory patch (HARD BASS: FB +2, MOD +25) and left on a foreign voice they drove its modulators into
  * aliasing noise: 25..40 dB more of it on most DX7 voices (the ROM and Synprez banks through the whole mix) */
-FM6_SHARED static void fm6_neutral(uint32_t tr)
+static void fm6_neutral(uint32_t tr)
 {
     uint32_t k;
     for (k = 0; k < 7u; k++)
         trk[tr % NTRK].p[P_E0 + k] = 0;
 }
 
-FM6_SHARED static void fm6_adopt(uint32_t tr)
+static void fm6_adopt(uint32_t tr)
 {
     track_t *t = &trk[tr % NTRK];
     int32_t s = t->p[P_E7];

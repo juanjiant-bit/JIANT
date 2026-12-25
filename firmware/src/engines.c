@@ -22,6 +22,15 @@ static const int8_t R_WFOLD[] = {P_GLIDE, 12, MMOD(1, PS_MODW, PD_E(0), 40), MMO
 #include "eng_wheel.c"
 #include "eng_drum.c"           /* DRUM: the 8-lane DRUM-X kit (drumx_voice.c) */
 #include "eng_west.c"
+#if !FELUCCA_ENG_FM6            /* (V10.9.66) FM6 left out: the patch helpers the editor (second segment) and the FM4
+                                 * converter (Bluetooth segment) share kept out of line, past those segments' room else */
+static void fm6_sanitize(uint8_t *v) __attribute__((noinline));
+static void fm6_unpack(const uint8_t *b, uint8_t *v) __attribute__((noinline));
+static void fm6_pack(const uint8_t *v, uint8_t *b) __attribute__((noinline));
+static void fm6_set_patch(uint32_t tr, const uint8_t *v) __attribute__((noinline));
+static void fm6_neutral(uint32_t tr) __attribute__((noinline));
+static void fm6_adopt(uint32_t tr) __attribute__((noinline));
+#endif
 #include "eng_fm6.c"            /* FM6: 6-operator FM, msfa ported (fm6_core.c, Apache-2.0) */
 #include "eng_animal.c"         /* (JIANT 0.8.3) ANIMAL: animal calls (CMOS PULSE WHSTL WING GLOTT) */
 #include "eng_string.c"         /* (JIANT 0.9.9-snd5) STRING: Karplus-Strong, in the COMB's lines (engine 8) */
