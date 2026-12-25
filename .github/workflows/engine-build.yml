@@ -7,7 +7,7 @@ name: JIANT FM engine picker build
 on:
   workflow_dispatch:
     inputs:
-      off:
+      engines:
         description: "engines left out, comma separated (PHASE LOFI FORMANT WHEEL STRING WAVE WEST FM6 MUTANT ANIMAL INPUT), or 'sizes'"
         required: true
         default: ""
@@ -58,7 +58,7 @@ jobs:
         env:
           AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
           JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
-          OFF: ${{ inputs.off }}
+          OFF: ${{ inputs.engines }}
           KEY: ${{ inputs.key }}
         run: |
           set -euo pipefail
@@ -101,4 +101,4 @@ jobs:
           tag="eng-$KEY"
           gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$tag" out/* --target "$(git rev-parse HEAD)" --title "JIANT FM engine picker $KEY" \
-            --notes "A JIANT FM build from JIANT Studio's engine picker (${{ inputs.off }}). GPL-3.0; source: this commit." --prerelease
+            --notes "A JIANT FM build from JIANT Studio's engine picker (${{ inputs.engines }}). GPL-3.0; source: this commit." --prerelease
