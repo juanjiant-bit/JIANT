@@ -15,7 +15,7 @@ static void mok(int c, const char *w) { printf("mutant: %-96s %s\n", w, c ? "ok"
 #define MN (FS * 2u)
 #define FR 882u                                          /* (20 ms frames) */
 static int32_t yb[MN];
-static int cut_force = -1, vowel_force = -1, pat_force = -1, comb_force = -1, drive_force = -1;
+static int cut_force = -1, vowel_force = -1, pat_force = -1, comb_force = -1000 /* (SUB: -64 .. 63; -1000 the preset's) */, drive_force = -1;
 static void play(uint32_t pi, int amount, int speed, int wave, uint32_t n)   /* (-1: the preset's) */
 {
     static int32_t blk[CTL];
@@ -31,7 +31,7 @@ static void play(uint32_t pi, int amount, int speed, int wave, uint32_t n)   /* 
     if (cut_force >= 0) t->p[P_E7] = (int16_t)cut_force;
     if (vowel_force >= 0) t->p[P_E7] = (int16_t)vowel_force;
     if (pat_force >= 0) t->p[P_E4] = (int16_t)pat_force;
-    if (comb_force >= 0) t->p[P_E3] = (int16_t)comb_force;
+    if (comb_force > -1000) t->p[P_E3] = (int16_t)comb_force;
     if (drive_force >= 0) t->p[P_E2] = (int16_t)drive_force;
     trk_note_on(t, 36, 110);
     while (got < n) {
@@ -138,18 +138,23 @@ int main(void)
         snprintf(line, sizeof line, "the vowels each their own spectrum, held (the nearest two %.1f dB a band apart)", mn);
         mok(mn > 1.5, line);
     }
-    {   /* (V10.9.45) ATTACK: T a consonant, a noise burst at the note's start (its first 10 ms brighter than OFF's) */
-        double h[2]; uint32_t a2, k;
-        for (a2 = 0; a2 < 2u; a2++) {
-            double e = 0;
-            comb_force = a2 ? 1 : 0;                     /* (P_E3: ATTACK, OFF / T) */
+    {   /* (V10.9.65, the owner: "un parámetro de sub que aumente con un eq toda la zona grave") SUB, on ATTACK's knob: the
+         * low band's shelf, -64 none, +63 the most; the mids as they were (the shelf under ~100 Hz) */
+        double lo[3], mi[3]; int sv[3] = {-64, 0, 63}; uint32_t a2, f;
+        for (a2 = 0; a2 < 3u; a2++) {
+            comb_force = sv[a2];
             play(0, 0, -1, 0, MN);
-            for (k = 1; k < FS / 100u; k++) { double dd = (double)yb[k] - yb[k - 1]; e += dd * dd; }
-            h[a2] = e;
+            lo[a2] = mi[a2] = 0;
+            {   /* (the note's fundamental, C2, a DFT bin over the held part; the mids a frame's band) */
+                double re = 0, im = 0; uint32_t k;
+                for (k = FS / 4u; k < MN; k++) { double a = 2.0 * M_PI * 65.406 * k / FS; re += yb[k] * cos(a); im += yb[k] * sin(a); }
+                lo[a2] = sqrt(re * re + im * im);
+            }
+            for (f = 10; f < 30u; f++) mi[a2] += band(f, 800, 1600);
         }
-        comb_force = -1;
-        snprintf(line, sizeof line, "ATTACK T: the note's first 10 ms brighter (%.3g, OFF %.3g)", h[1], h[0]);
-        mok(h[1] > 1.5 * h[0], line);
+        comb_force = -1000;
+        snprintf(line, sizeof line, "SUB: the lows up (-64 %.3g, 0 %.3g, +63 %.3g), the mids near (%.2f)", lo[0], lo[1], lo[2], mi[2] / mi[0]);
+        mok(lo[1] > 1.8 * lo[0] && lo[2] > 1.25 * lo[1] && mi[2] < 2.0 * mi[0] && mi[2] > 0.5 * mi[0], line);
     }
     {   /* (V10.9.31) WHEEL's spectra: BARS 16 HARM (every harmonic), 17 ODD (the odd ones only) */
         double h2[2], h3[2];
