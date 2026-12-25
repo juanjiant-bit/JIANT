@@ -3999,11 +3999,14 @@ async function egBuild() {
   }, 20000);
 }
 $("egbuild").addEventListener("click", egBuild);
-$("eginstall").addEventListener("click", () => {
-  // the installer's frame with the build first in its list (its package from the relay alone: STUDIO_RELAY there too)
+$("eginstall").addEventListener("click", async () => {
+  // the installer's frame with the build first in its list (its package from the relay alone: STUDIO_RELAY there too),
+  // named after the newest beta of firmware/VERSION_NOTES.json (the one the relay builds on)
   const off = EG.filter((e) => eg.off.has(e.id)).map((e) => e.id).join(",");
+  let v = "";
+  try { const d = await (await fetch("../firmware/VERSION_NOTES.json", { cache: "no-cache" })).json(); v = Object.keys(d.versions || {}).filter((k) => d.versions[k].status === "beta").pop() || ""; } catch (_) {}
   state.fw = "fm"; frames.install.fw = "fm";
-  frames.install.el.src = toolUrl("fm", "installer", `?custom=${eg.key}&off=${off}`);
+  frames.install.el.src = toolUrl("fm", "installer", `?custom=${eg.key}&off=${off}` + (v ? `&v=${encodeURIComponent(v)}` : ""));
   go("install");
 });
 
