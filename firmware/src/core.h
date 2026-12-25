@@ -474,14 +474,18 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
  * set as DRUM first: drum_from_perc) */
 static inline int eng_gone(uint32_t e)
 {
-    return e == ENGI_SAMPLE || e == ENGI_TRIO || (!FELUCCA_ENG_PHASE && e == ENGI_PHASE) || (!FELUCCA_ENG_LOFI && e == ENGI_LOFI) ||
-           (!FELUCCA_ENG_FORMANT && e == ENGI_VOICE) || (!FELUCCA_ENG_WHEEL && e == ENGI_WHEEL) ||
-           (!FELUCCA_ENG_STRING && e == ENGI_STRING) || (!FELUCCA_ENG_WAVE && e == ENGI_WAVE) ||
-           (!FELUCCA_ENG_WEST && e == ENGI_WEST) || (!FELUCCA_ENG_FM6 && e == 12u) ||
-           (!FELUCCA_ENG_MUTANT && e == ENGI_MUTANT) || (!FELUCCA_ENG_ANIMAL && e == ENGI_ANIMAL) ||
-           (!FELUCCA_ENG_INPUT && e == ENGI_INPUT) ||
-           (!FELUCCA_ENG_ANALOG && e == ENGI_ANALOG) || (!FELUCCA_ENG_DRUM && e == ENGI_DRUM);   /* (V10.9.66: an engine left out of the build) */   /* (0.9.9-snd5: GRAIN's 8 and SLICE's 13 are STRING and ADD; 9, PHYS's,
-                                                  * WAVE's: eng_phys_old) */
+#if FELUCCA_ENG_OFF_N
+    /* (V10.9.66) engines left out: one mask, as cheap as the build with every engine (the compares, inlined in every
+     * place that asks, grew GEN and the editor past their segments' room) */
+    return e < 16u && ((1u << ENGI_SAMPLE | 1u << ENGI_TRIO |
+                        (!FELUCCA_ENG_ANALOG) << 0 | (!FELUCCA_ENG_PHASE) << 2 | (!FELUCCA_ENG_LOFI) << 3 |
+                        (!FELUCCA_ENG_FORMANT) << 5 | (!FELUCCA_ENG_WHEEL) << 7 | (!FELUCCA_ENG_STRING) << 8 |
+                        (!FELUCCA_ENG_WAVE) << 9 | (!FELUCCA_ENG_DRUM) << 10 | (!FELUCCA_ENG_WEST) << 11 |
+                        (!FELUCCA_ENG_FM6) << 12 | (!FELUCCA_ENG_MUTANT) << 13 | (!FELUCCA_ENG_ANIMAL) << 14 |
+                        (!FELUCCA_ENG_INPUT) << 15) >> e & 1u);
+#else
+    return e == ENGI_SAMPLE || e == ENGI_TRIO;
+#endif
 }
 /* (WAVE) engine 9 was PHYS (retired in TONIC) and is WAVE now: a record stored before WAVE that names it is PHYS's, and
  * plays as ANALOG as before (a user preset of a layout before 4: upreset.c; a project of before PROJ_WAVE: project.c);
