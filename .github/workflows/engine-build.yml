@@ -72,8 +72,11 @@ jobs:
           }
           explain() {  # a failed build: what grew in the segments against the build with every engine
             segs > /tmp/seg_off.txt; cp build/felucca.map /tmp/map_off.txt 2>/dev/null || true
+            "$JIELI_TOOLCHAIN/common/bin/objdump" -d build/felucca.o > /tmp/dis_off.txt 2>/dev/null || true
             FELUCCA_REPIN=keep FELUCCA_ENGINES_OFF="" python3 tools/build.py > /tmp/b0.log 2>&1 || true
             segs > /tmp/seg_all.txt; cp build/felucca.map /tmp/map_all.txt 2>/dev/null || true
+            "$JIELI_TOOLCHAIN/common/bin/objdump" -d build/felucca.o > /tmp/dis_all.txt 2>/dev/null || true
+            python3 tools/seg_grow.py /tmp/dis_all.txt /tmp/dis_off.txt >&2 || true
             echo "segments, all engines -> [$1] left out:" >&2
             diff /tmp/seg_all.txt /tmp/seg_off.txt | head -300 >&2 || true
             echo "map, input sections of .bt / .c2 (all, then left out):" >&2
