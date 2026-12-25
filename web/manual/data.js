@@ -647,6 +647,8 @@ recipes: [
 
 // ------------------------------------------------------------------------------------------- what's new (README's changelog, digested)
 news: [
+  {v: "V10.9.66 (beta)", items: [
+    ["Elegí tus motores: JIANT Studio › SONIDOS › MOTORES muestra cuánto ocupa cada uno, arma en la nube un firmware sin los que no usás y lo instala.", "Pick your engines: JIANT Studio › SOUNDS › ENGINES shows what each one takes, builds in the cloud a firmware without the ones you do not use and installs it."]]},
   {v: "V10.9.65 (beta)", items: [
     ["MUTANT con más definición, SUB (un EQ de graves en lugar de ATTACK) y EDIT › MORE: una segunda onda (incluye fórmulas de FLOAT) con modos MIX 5TH OCT SUB RING FM SYNC XOR.", "MUTANT with more definition, SUB (a low-end EQ in ATTACK's place) and EDIT › MORE: a second wave (FLOAT formulas too) with MIX 5TH OCT SUB RING FM SYNC XOR modes."]]},
   {v: "V10.9.64 (beta)", items: [

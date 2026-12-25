@@ -6,7 +6,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
 | Version | Date | Status |
 | --- | --- | --- |
-| V10.9.65 | 2026-12-25 | Beta (the installer's beta) |
+| V10.9.66 | 2026-12-25 | Beta (the installer's beta) |
+| V10.9.65 | 2026-12-25 | Beta |
 | V10.9.64 | 2026-12-24 | Beta |
 | V10.9.63 | 2026-12-24 | Beta |
 | V10.9.62 | 2026-12-24 | Public release (the installer's first, the site's emulator) |
@@ -91,6 +92,12 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 > 31 October 2026 are much older builds with the same names; they are covered under "Older versions" at the end.
 
 ---
+
+## V10.9.66 (beta) — pick your engines (2026-12-25)
+
+- **JIANT Studio › SOUNDS › ENGINES** (the owner: "each user can choose which engines live inside the FM-1"): the FM-1's flash as a bar, what each engine takes; leave out the ones you do not use and the room is free (later on, for new and heavier engines). The firmware is built in the cloud in a few minutes, then downloaded or installed from Studio.
+- Every engine can be left out but FM6 (for now: without it GEN's and the editor's code does not fit its room). ANALOG and DRUM-X too: a left-out engine's sounds play as the first engine kept (ANALOG when it is in); without DRUM-X there are no kits and GEN builds its drums on another engine.
+- The firmware with every engine is V10.9.65's, bit for bit.
 
 ## V10.9.65 (beta) — MUTANT: definition, SUB, a second wave (2026-12-25)
 
