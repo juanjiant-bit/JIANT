@@ -1,7 +1,7 @@
 # JIANT FM — Manual de usuario
 
 **JIANT FM V10.9.26 · BIO Synthetic System, para el M-VAVE FM-1** (versión pública; la beta V10.9.51 está en
-[Lo nuevo en la beta V10.9.51](#lo-nuevo-en-la-beta-v10964-desde-v10926), lo que cambió desde la V10.9.20
+[Lo nuevo en la beta V10.9.51](#lo-nuevo-en-la-beta-v10965-desde-v10926), lo que cambió desde la V10.9.20
 está en [Lo nuevo en V10.9.26](#lo-nuevo-en-v10926-desde-v10925), desde la V10.9.07 en [Lo nuevo en V10.9.20](#lo-nuevo-en-v10920-desde-v10907), desde la V10.9.03 en [Lo nuevo en V10.9.07](#lo-nuevo-en-v10907-desde-v10903), desde la V10.9.02 en [Lo nuevo en V10.9.03](#lo-nuevo-en-v10903-desde-v10902), desde la V10.8.99 en [Lo nuevo en V10.9.02](#lo-nuevo-en-v10902-desde-v10899), desde la V10.8.96 en [Lo nuevo en V10.8.99](#lo-nuevo-en-v10899-desde-v10896), lo que cambió desde la V10.8.82 en
 [Lo nuevo en V10.8.96](#lo-nuevo-en-v10896-desde-v10882); lo que cambió desde la V10.8.48 está en
 [Lo nuevo en V10.8.72](#lo-nuevo-en-v10872-desde-v10848); la V10.8.73 suma la zona extrema del OTT, DEPTH 85–100, la
@@ -49,10 +49,21 @@ versión pública) o de antes: [Qué hay de nuevo en esta versión](#qué-hay-de
 
 ## Qué hay de nuevo en esta versión
 
-### Lo nuevo en la beta V10.9.64 (desde V10.9.26)
+### Lo nuevo en la beta V10.9.65 (desde V10.9.26)
 
-La beta V10.9.64 (la beta del instalador y el emulador del sitio) trae todo lo de las betas V10.9.28 a V10.9.64.
+La beta V10.9.65 (la beta del instalador y el emulador del sitio) trae todo lo de las betas V10.9.28 a V10.9.65.
 
+- **MUTANT con definición, SUB y una segunda onda** (V10.9.65):
+  - **Definición**: el habla por encima del cuerpo (un shelf de presencia), los agudos pueden subir hasta +12 dB, vocales
+    más marcadas, menos BODY y menos graves en la voz para que el bajo de abajo quede limpio.
+  - **SUB** en la KNOB 4 de SOUND (antes ATTACK; se van sus consonantes T K CH y los arranques W Y): un EQ que sube toda la
+    zona grave de la voz misma, redondeada como un ampli, en lugar de una capa de seno aparte. 0 es más o menos el peso
+    del sub de antes, −64 nada, +63 lo máximo.
+  - **EDIT › MORE** (página nueva): **B** una segunda onda (OFF; WUB SAW GROWL SQR FM3:1 DROP; o diez fórmulas de FLOAT de
+    MATH: WALK PLUCK FOLD ODD BYTE FM5:2 SWAY SUBFM DRIVE XOR, que avanzan en las semicorcheas de la canción), **MODE**
+    cómo se cruza con WAVE (MIX, 5TH, OCT, SUB una octava abajo, RING, FM y FM2:1 (B en la fase de WAVE), SYNC (B
+    reiniciada por WAVE, AMT su razón 1–8: el barrido de sync), XOR) y **AMT** (su proporción, el índice de FM o la razón de
+    sync; el yoy lo sube como sube MORPH). Un preset de MUTANT carga con B en OFF.
 - **Cambiar de proyecto en marcha** (V10.9.64): LOAD de SAVE › PROJECTS entra en el compás siguiente, con las colas
   sonando; ver [Cambiar de proyecto](#cambiar-de-proyecto).
 - **Solo a mano** (V10.9.63): **MENU › SYSTEM › GENERATIVE OFF** esconde todos los generadores automáticos (GENERATOR,
@@ -164,7 +175,7 @@ La beta V10.9.64 (la beta del instalador y el emulador del sitio) trae todo lo d
   **COUNT-IN FREE** (V10.9.29): PLAY con una pista armada graba una toma libre, PLAY otra vez cierra el loop y su
   largo fija el tempo. Un proyecto abre en **LOOP**: PLAY repite la parte.
 - **MUTANT** (V10.9.31 – V10.9.45), motor 13 en el lugar de ADDITIVE: un generador de bajos de dubstep. SOUND:
-  **WAVE** (WUB, SAW, GROWL, SQR; V10.9.50: FM 3:1, DROP), **MORPH**, **DRIVE**, **ATTACK** (OFF, T, K, CH, W, Y: la consonante de cada yoy);
+  **WAVE** (WUB, SAW, GROWL, SQR; V10.9.50: FM 3:1, DROP), **MORPH**, **DRIVE**, **SUB** (V10.9.65, antes ATTACK: un EQ de toda la zona grave);
   YOY: **PATTERN** (qué pasos hablan), **SPEED** (un yoy por paso desde el comienzo de la nota), **AMOUNT**, **VOWEL**
   (tres formantes: EE EH AH OH OO, W, Y). Una **CHAIN** interna (tres bandas niveladas como OTT apilados, después un
   clipper) le da cuerpo. Presets YOY, WUB, GROWL, RIDDIM, METAL, CRUSH, TALKER, YOI, WAH, SQUELCH, OI BOI (V10.9.50: WOW, YOYO, STUTTER, DROP, BELL, RISE). Un sonido
@@ -1463,7 +1474,7 @@ click; las notas siguen.
   de ANALOG y de PHASE ya no. (V10.8.49) El KIT 2 de DRUM-X ya no tiene un GAIN propio: el de LEVEL es el único. Un
   kit o un proyecto guardado con ese gain suena igual que antes.
 - **ANALOG**: dos osciladores. WAVE: SAW, SQR, TRI, SIN, PWM, SYNC, RING, SAW3, **PLS3** (beta V10.9.48: SAW3 y PLS3
-  se reemplazan por **ACID**, una voz estilo TB-303, ver [Lo nuevo en la beta](#lo-nuevo-en-la-beta-v10964-desde-v10926)) (V10.22: tres pulsos, el oscilador 3 desafinado al revés;
+  se reemplazan por **ACID**, una voz estilo TB-303, ver [Lo nuevo en la beta](#lo-nuevo-en-la-beta-v10965-desde-v10926)) (V10.22: tres pulsos, el oscilador 3 desafinado al revés;
   MORPH fija el ancho de pulso). Desde V10.7.21 tiene una sola página, **OSC**: WAVE, DETUNE, MIX e **INT**, el intervalo del oscilador 2 (±24 semitonos); en **SAW3** y **PLS3** (V10.7.22) la página es WAVE, INT, **INT 3** (el intervalo propio del oscilador 3, V10.39; sin ruido en esas dos formas de onda) y DETUNE. CUT y RES están en FILTER, NOISE, DRIVE (y MIX en SAW3 / PLS3) en FOCUS, MORPH y DRIFT en MORE, GAIN en LEVEL (V10.8.44). Una elección al azar (GEN, los dados) deja INT e INT 3 en
   0, cuarta, quinta u octava (V10.38). Su filtro es por voz.
 - **FM6**: un motor FM de seis operadores (msfa, de Dexed), 32 algoritmos dibujados en pantalla, cuatro voces por

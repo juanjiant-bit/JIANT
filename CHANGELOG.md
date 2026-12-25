@@ -6,7 +6,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
 | Version | Date | Status |
 | --- | --- | --- |
-| V10.9.64 | 2026-12-24 | Beta (the installer's beta) |
+| V10.9.65 | 2026-12-25 | Beta (the installer's beta) |
+| V10.9.64 | 2026-12-24 | Beta |
 | V10.9.63 | 2026-12-24 | Beta |
 | V10.9.62 | 2026-12-24 | Public release (the installer's first, the site's emulator) |
 | V10.9.61 | 2026-12-22 | Public release (before V10.9.62) |
@@ -91,6 +92,13 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 
 ---
 
+## V10.9.65 (beta) — MUTANT: definition, SUB, a second wave (2026-12-25)
+
+- **Definition** (the owner, picking version C by ear): a presence shelf over BODY's pole, the CHAIN's highs to 12000 and up to +12 dB, the formants sharper (KQ 400), BODY 120, the voice's low band's target 2500.
+- **SUB** on ATTACK's knob (the owner: "an EQ on the whole low end instead of a sub layer, more natural"): a low shelf (~65 Hz pole) after the clipper, the DC kept out, saturated round; the sine sub gone. ATTACK's consonants and onsets gone; a project's ATTACK 0–5 plays as SUB +0–+5.
+- **EDIT › MORE** (the owner: "more complex waveforms, from FLOAT and WAVE", "two waveforms with interaction modes"): B (MUTANT's six or ten FLOAT formulas), MODE (MIX 5TH OCT SUB RING FM FM2:1 SYNC XOR), AMT. WAVE's tables not yet (they need 2 KB of RAM a part decoded).
+- MUTANT's lists packed (flash); CPU with B off about 10 % under V10.9.64, with B on about +25 %.
+
 ## V10.9.64 (beta) — change project while playing (2026-12-24)
 
 - **SAVE › PROJECTS LOAD while playing** (a user: songs limited to one project): the other project goes in on the next bar: its song from the first row if a song was playing, else its first part with music looping. Tails ring on (releases, reverb, delay); tempo and effects stay. Parts stored while playing must reach the flash first (STOP: PARTS NOT IN FLASH).
@@ -174,7 +182,7 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 
 ## V10.9.47 (beta) — the song in three gestures, MUTANT, DRUM-X REF, ROOM and GRAIN (2026-12-19)
 
-Everything from the betas V10.9.28 to V10.9.47 (see the manual, [New in the beta V10.9.48](docs/MANUAL.md#new-in-the-beta-v10964-since-v10926)):
+Everything from the betas V10.9.28 to V10.9.47 (see the manual, [New in the beta V10.9.48](docs/MANUAL.md#new-in-the-beta-v10965-since-v10926)):
 
 - **The song in three gestures**: SAVE + F3–B3 captures the music into part A–D, PLAY + F3–B3 plays a part, REC + F3–B3 writes the song a pass at a time (C4 undo, D4 clear, the song shown large); SAVE + REC saves everything; SAVE + KNOB 3 PLAY: PART / SONG. Gone: the quick chain, SAVE + C4–F4 and OVERWRITE?, SAVE + OCT− RECALL, SONG REC, REC's CLEAR / UNDO / Q keys.
 - **MUTANT**, a dubstep bass engine in ADDITIVE's place; WHEEL's additive BARS 16–19.
