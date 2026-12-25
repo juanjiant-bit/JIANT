@@ -66,10 +66,21 @@ jobs:
           python3 -c "import sys;sys.path.insert(0,'tools');import build;build.generate()"
           mkdir -p out
           size() { grep -o "image [0-9]* B of the [0-9]* B slot" "$1" | tail -1; }
+          segs() {  # the second and the Bluetooth segments' symbols, from the objects (the link may have failed)
+            find build -name '*.o' -exec "$JIELI_TOOLCHAIN/common/bin/objdump" -t {} \; 2>/dev/null |
+              awk '$0 ~ /\.(c2|btapp)\./ {print $NF, $(NF-1), $(NF-2)}' | sort
+          }
+          explain() {  # a failed build: what grew in the segments against the build with every engine
+            segs > /tmp/seg_off.txt
+            FELUCCA_REPIN=keep FELUCCA_ENGINES_OFF="" python3 tools/build.py > /tmp/b0.log 2>&1 || true
+            segs > /tmp/seg_all.txt
+            echo "segments, all engines -> [$1] left out:" >&2
+            diff /tmp/seg_all.txt /tmp/seg_off.txt | head -80 >&2 || true
+          }
           one() {   # $1 the engines off; the log's image size
             rm -rf build/out 2>/dev/null || true
             git checkout -- tools/audio_layout.txt
-            FELUCCA_REPIN=keep FELUCCA_ENGINES_OFF="$1" python3 tools/build.py > /tmp/b.log 2>&1 || { echo "build without [$1] failed:" >&2; grep -v "^\s*$" /tmp/b.log | tail -60 >&2; return 1; }
+            FELUCCA_REPIN=keep FELUCCA_ENGINES_OFF="$1" python3 tools/build.py > /tmp/b.log 2>&1 || { echo "build without [$1] failed:" >&2; grep -v "^\s*$" /tmp/b.log | tail -60 >&2; [ -n "$1" ] && grep -q overflowed /tmp/b.log && explain "$1"; return 1; }
             size /tmp/b.log
           }
           if [ "$OFF" = sizes ]; then
