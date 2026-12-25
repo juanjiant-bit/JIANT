@@ -192,8 +192,8 @@ static __attribute__((noinline)) void mt_pose(uint32_t vi, int32_t g, tsvf_t *f,
  * FLOAT's formulas (eng_lofi.c lofi_float, their steps on the song's 16ths from the note), and how it meets A: MIX
  * (unison) 5TH OCT SUB (B a fifth / an octave up, an octave down, AMT its share), RING (A x B), FM (B into A's phase,
  * AMT the index) FM 2:1 (B an octave up), SYNC (B restarted by A, AMT its ratio 1 .. 8: the sync sweep; B alone), XOR
- * (the bits crossed), FOLD (A folded by B). The gesture takes AMT up as it does MORPH; B's phase v->ph[2] */
-enum { MB_MIX, MB_5TH, MB_OCT, MB_SUB, MB_RING, MB_FM, MB_FM2, MB_SYNC, MB_XOR, MB_FOLD, MB_N };
+ * (the bits crossed). The gesture takes AMT up as it does MORPH; B's phase v->ph[2] */
+enum { MB_MIX, MB_5TH, MB_OCT, MB_SUB, MB_RING, MB_FM, MB_FM2, MB_SYNC, MB_XOR, MB_N };
 static const uint8_t MT_BF[10] = {1, 10, 12, 19, 22, 23, 28, 36, 43, 44};   /* (FLOAT's formulas: FM WALK .. XOR) */
 #define MT_NB (1u + MT_NW + 10u)
 static const param_desc_t MT_BDESC[3] = {{"B", F_ENUM, 0, MT_NB - 1, 0, N_MTB}, {"MODE", F_ENUM, 0, MB_N - 1, 0, N_MTBM},
@@ -274,12 +274,7 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                                                          * phase's top bit) */
             if (bw && bm != MB_FM && bm != MB_FM2) {
                 int32_t c = bm == MB_RING ? x * bx >> 15 : bm == MB_XOR ? (x ^ bx) & ~1023 : bx;
-                if (bm == MB_FOLD) {
-                    c = x + (bx * ba >> 7);
-                    c = c > 32767 ? 65534 - c : c < -32767 ? -65534 - c : c;
-                    x = c;
-                } else
-                    x += (c - x) * (bm == MB_SYNC ? 256 : ba) >> 8;
+                x += (c - x) * (bm == MB_SYNC ? 256 : ba) >> 8;
             }
         }
         mo += dm;
