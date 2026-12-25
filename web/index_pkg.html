@@ -828,8 +828,9 @@ try {
   const q = new URLSearchParams(location.search), key = (q.get("custom") || "").replace(/[^0-9a-f]/g, "").slice(0, 12);
   if (STUDIO_RELAY && key.length === 12) {
     const off = (q.get("off") || "").toUpperCase().replace(/[^A-Z0-9,]/g, "").split(",").filter(Boolean);
-    versions.unshift({ version: (versions[0] && versions[0].version || meta.version) + "-" + key, pkg: `${STUDIO_RELAY}/fw/${key}`,
-                       edition: "CUSTOM" + (off.length ? " −" + off.join(" −") : ""), product: versions[0] && versions[0].product, status: "beta" });
+    const bv = /^V[0-9][0-9.]*$/.test(q.get("v") || "") ? q.get("v") : (versions[0] && versions[0].version || meta.version);
+    versions.unshift({ version: bv + "-" + key, pkg: `${STUDIO_RELAY}/fw/${key}`,
+                       edition: "CUSTOM" + (off.length ? " −" + off.map((x) => ({ INPUT: "EXT", LOFI: "MATH", FORMANT: "VOICE", DRUM: "DRUM-X" })[x] || x).join(" −") : ""), product: versions[0] && versions[0].product, status: "beta" });
   }
 } catch (_) {}
 /* (0.9.9-beta1) each version's own package identity (the 0.6 line is FM-1_900, later ones FM-1_909): the device must
