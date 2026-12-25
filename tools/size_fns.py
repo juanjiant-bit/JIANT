@@ -55,7 +55,10 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "u
               # wavetables, WAVE's main-loop side (what the interrupts reach keeps -Os, isr_reach)
               "ui_pads.c", "seq_pads.c", "editor_wt.c", "eng_wave.c",
               # (V10.8.98) the ARP's pages (its sound side is in input_size)
-              "ui_arp.c"]
+              "ui_arp.c",
+              # (V10.9.65, flash for MUTANT's PRESENCE) the last files outside the list: their main-loop side (presets'
+              # and pages' helpers; what an interrupt reaches keeps -Os, isr_reach)
+              "eng_mutant.c", "drumx_ref.c", "arp_core.c", "dsp.c", "felucca.c"]
 ISR_ROOTS = ("fm1_alnk0_irq", "fm1_timer5_irq")      # hal/fm1_isr.S: the audio ISR, the key / LED scan (+ USB poll)
 DEF = re.compile(r"^(?:static|void|int|uint\w*|int\w*|const)\b[^;=(]*?\b([A-Za-z_]\w*)\s*\(", re.M)
 IR_DEF = re.compile(r"^(define [^\n]*?@\"?([\w.]+)\"?\([^\n]*\)(?: unnamed_addr| local_unnamed_addr)?)( #\d+[^\n]*\{)$",
