@@ -537,6 +537,15 @@ def layout_check(rows, mapt, symt):
     return moved
 
 
+ENGINES_OPTIONAL = ("PHASE", "LOFI", "FORMANT", "WHEEL", "STRING", "WAVE", "WEST", "FM6", "MUTANT", "ANIMAL", "INPUT")
+def engines_off():
+    """FELUCCA_ENGINES_OFF: the optional engines left out (their core.h names; MATH LOFI, VOICE FORMANT, EXT INPUT too)"""
+    alias = {"MATH": "LOFI", "VOICE": "FORMANT", "EXT": "INPUT"}
+    want = [alias.get(x.strip().upper(), x.strip().upper()) for x in os.environ.get("FELUCCA_ENGINES_OFF", "").split(",") if x.strip()]
+    bad = [x for x in want if x not in ENGINES_OPTIONAL]
+    if bad:
+        raise SystemExit(f"FELUCCA_ENGINES_OFF: no optional engine {bad} (ANALOG and DRUM are always in)")
+    return set(want)
 def build_app():
     flags = [*CFLAGS, "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC", "FELUCCA_CONSOLE_VERBOSE",
@@ -545,6 +554,12 @@ def build_app():
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
+    # (V10.9.66, JIANT Studio's engine picker) FELUCCA_ENGINES_OFF="WHEEL,ANIMAL": those engines left out of the build
+    # (core.h FELUCCA_ENG_*: their slots ENG_GONE's, their code out by the linker); FELUCCA_ENG_<NAME>=0 the same, one
+    for e in ENGINES_OPTIONAL:
+        v = "0" if e in engines_off() else os.environ.get(f"FELUCCA_ENG_{e}")
+        if v in ("0", "1"):
+            flags.append(f"-DFELUCCA_ENG_{e}={v}")
     v = os.environ.get("FELUCCA_USB_LAYOUT")   # firmware/src/usb.c: how the USB composite presents itself (#67), 0..3
     if v in ("0", "1", "2", "3"):
         flags.append(f"-DFELUCCA_USB_LAYOUT={v}")

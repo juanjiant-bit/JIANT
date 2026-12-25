@@ -20,10 +20,49 @@
 #define FELUCCA_FM4 0            /* the DIGITAL engine (eng_digital.c, four-operator FM): kept in the tree, not built
                                   * by default; replaced by FM6, its sounds convert (fm4_convert.c) */
 #endif
+/* (V10.9.66, the owner: "que cada usuario pueda personalizar qué motores tiene adentro del FM-1", JIANT Studio's
+ * engine picker) each engine but ANALOG and DRUM-X can be left out of a build (tools/build.py FELUCCA_ENGINES, the
+ * Studio's builds): its slot in engines.c ENGINES[] ENG_GONE's (its sounds, a project's, a user preset's, ANALOG's
+ * first, eng_gone), never offered, its code and tables out by the linker (the rest names it through ENGP_*). 1 every
+ * one: the build as before, bit for bit */
+#ifndef FELUCCA_ENG_PHASE
+#define FELUCCA_ENG_PHASE 1
+#endif
+#ifndef FELUCCA_ENG_LOFI
+#define FELUCCA_ENG_LOFI 1
+#endif
+#ifndef FELUCCA_ENG_FORMANT
+#define FELUCCA_ENG_FORMANT 1
+#endif
+#ifndef FELUCCA_ENG_WHEEL
+#define FELUCCA_ENG_WHEEL 1
+#endif
+#ifndef FELUCCA_ENG_STRING
+#define FELUCCA_ENG_STRING 1
+#endif
+#ifndef FELUCCA_ENG_WAVE
+#define FELUCCA_ENG_WAVE 1
+#endif
+#ifndef FELUCCA_ENG_WEST
+#define FELUCCA_ENG_WEST 1
+#endif
+#ifndef FELUCCA_ENG_FM6
+#define FELUCCA_ENG_FM6 1
+#endif
+#ifndef FELUCCA_ENG_MUTANT
+#define FELUCCA_ENG_MUTANT 1
+#endif
+#ifndef FELUCCA_ENG_ANIMAL
+#define FELUCCA_ENG_ANIMAL 1
+#endif
+#ifndef FELUCCA_ENG_INPUT
+#define FELUCCA_ENG_INPUT 1
+#endif
+#define FELUCCA_ENG_OFF_N (!FELUCCA_ENG_PHASE + !FELUCCA_ENG_LOFI + !FELUCCA_ENG_FORMANT + !FELUCCA_ENG_WHEEL + !FELUCCA_ENG_STRING + !FELUCCA_ENG_WAVE + !FELUCCA_ENG_WEST + !FELUCCA_ENG_FM6 + !FELUCCA_ENG_MUTANT + !FELUCCA_ENG_ANIMAL + !FELUCCA_ENG_INPUT)
 #define NENGINES 16              /* the stores' engine numbers 0..15 (engines.c ENGINES[], append-only; 0.8.3: 14 ANIMAL;
                                   * 0.9.9-snd5: STRING and ADD in the retired GRAIN's 8 and SLICE's 13; V10.54: 15 INPUT) */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
-#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - 2)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
+#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - 2 - FELUCCA_ENG_OFF_N)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
                                                 * in the display order of engines.c ENGINE_ORDER (JIANT SAMPLE 4 and
                                                 * TRIO 6: retired; PHYS 9 is WAVE's now) */
 /* (JIANT 0.6.71) the second core (hal/fm1_multicore.h; fx.c mix_block hands it some synth tracks). MC_CPU(): the core
@@ -419,7 +458,12 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
  * set as DRUM first: drum_from_perc) */
 static inline int eng_gone(uint32_t e)
 {
-    return e == ENGI_SAMPLE || e == ENGI_TRIO;   /* (0.9.9-snd5: GRAIN's 8 and SLICE's 13 are STRING and ADD; 9, PHYS's,
+    return e == ENGI_SAMPLE || e == ENGI_TRIO || (!FELUCCA_ENG_PHASE && e == ENGI_PHASE) || (!FELUCCA_ENG_LOFI && e == ENGI_LOFI) ||
+           (!FELUCCA_ENG_FORMANT && e == ENGI_VOICE) || (!FELUCCA_ENG_WHEEL && e == ENGI_WHEEL) ||
+           (!FELUCCA_ENG_STRING && e == ENGI_STRING) || (!FELUCCA_ENG_WAVE && e == ENGI_WAVE) ||
+           (!FELUCCA_ENG_WEST && e == ENGI_WEST) || (!FELUCCA_ENG_FM6 && e == 12u) ||
+           (!FELUCCA_ENG_MUTANT && e == ENGI_MUTANT) || (!FELUCCA_ENG_ANIMAL && e == ENGI_ANIMAL) ||
+           (!FELUCCA_ENG_INPUT && e == ENGI_INPUT);   /* (V10.9.66: an engine left out of the build) */   /* (0.9.9-snd5: GRAIN's 8 and SLICE's 13 are STRING and ADD; 9, PHYS's,
                                                   * WAVE's: eng_phys_old) */
 }
 /* (WAVE) engine 9 was PHYS (retired in TONIC) and is WAVE now: a record stored before WAVE that names it is PHYS's, and

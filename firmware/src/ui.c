@@ -698,14 +698,14 @@ static int page_visible(uint32_t i)
         return 0;                                       /* (0.6.30) LOAD ECO: no SLICER, no chorus: their pages gone */
     if (PAGES[i].graph == GR_MORPH) {                   /* (0.6.45) MORPH: ANALOG's waves, PHASE (V10.6d: MATH none) */
         uint32_t e = trk_eng(TSEL);
-        return e == ENGI_ANALOG || ENGINES[e] == &ENG_PHASE;   /* (0.6.81: every ANALOG WAVE) */
+        return e == ENGI_ANALOG || ENGINES[e] == ENGP_PHASE;   /* (0.6.81: every ANALOG WAVE) */
     }
     if ((PAGES[i].graph == GR_EUCLID || PAGES[i].graph == GR_TRACKGEN) && gen_off()) return 0;   /* (V10.9.63) GENERATIVE OFF */
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
     if (PAGES[i].graph == GR_SWARM)                     /* (V10.6z6) FAR / NEAR: a SWARM track's */
         return trk_eng(TSEL) == ENGI_INPUT && TSEL->p[P_E0] == AIN_SW;
     if (PAGES[i].graph == GR_LYRIC || PAGES[i].graph == GR_LYRSTEP)
-        return trk_engp(TSEL) == &ENG_FORMANT;
+        return trk_engp(TSEL) == ENGP_FORMANT;
     if (PAGES[i].graph == GR_DXSND)                     /* (a kit's SOUND 1..4, X-MOD) */
         return trk_eng(TSEL) == ENGI_DRUM;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_VOICE && trk_eng(TSEL) == ENGI_DRUM)
@@ -717,12 +717,12 @@ static int page_visible(uint32_t i)
     if (PAGES[i].graph >= GR_FMOP && PAGES[i].graph <= GR_FMENV)   /* (0.6.10) OPERATOR, OP ENV, OPERATOR 2: FM6's */
         return trk_eng(TSEL) == ENGI_FM6;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_MTBW)   /* (V10.9.65) MUTANT's second wave */
-        return trk_engp(TSEL) == &ENG_MUTANT;
+        return trk_engp(TSEL) == ENGP_MUTANT;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_WRDEP)   /* (0.7.8) ROTOR: WHEEL's */
-        return trk_engp(TSEL) == &ENG_WHEEL;
+        return trk_engp(TSEL) == ENGP_WHEEL;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_LRTRG && PAGES[i].title[0] == 'M')   /* (0.6.12) RETRIG: LOFI BYTE /
                                                          * FLOAT's (V10.7.60: its MORE) */
-        return trk_engp(TSEL) == &ENG_LOFI && TSEL->p[P_E1] >= RW_BYTE;
+        return trk_engp(TSEL) == ENGP_LOFI && TSEL->p[P_E1] >= RW_BYTE;
     if (PAGES[i].scope == SC_ENGINE && PAGES[i].fam == FAM_EDIT)   /* (V10.7.21) ANALOG: its own EDIT 1 (INT in NOISE's
                                                          * place), no EDIT 2; every other engine EDIT 1 and EDIT 2 */
     {
@@ -1642,16 +1642,16 @@ static const uint8_t ANIMAL_ORDER[] = {24, 25, 5, 27, 13, 15, 26, 12, 28, 6, 9, 
 _Static_assert(sizeof ANIMAL_ORDER == NELEM(ANIMAL_PRESETS), "ANIMAL's browsing order: every preset once");
 static const uint8_t *preset_order(const engine_t *e, uint32_t *n)
 {
-    if (e == &ENG_LOFI) { *n = sizeof MATH_ORDER; return MATH_ORDER; }   /* (eng_lofi.c) */
-    if (e == &ENG_ANIMAL) { *n = sizeof ANIMAL_ORDER; return ANIMAL_ORDER; }
+    if (e == ENGP_LOFI) { *n = sizeof MATH_ORDER; return MATH_ORDER; }   /* (eng_lofi.c) */
+    if (e == ENGP_ANIMAL) { *n = sizeof ANIMAL_ORDER; return ANIMAL_ORDER; }
     if (e == &ENG_ANALOG) { *n = sizeof ANALOG_ORDER; return ANALOG_ORDER; }
-    if (e == &ENG_FORMANT) { *n = sizeof VOICE_ORDER; return VOICE_ORDER; }
-    if (e == &ENG_STRING) { *n = sizeof STRING_ORDER; return STRING_ORDER; }
-    if (e == &ENG_PHASE) { *n = sizeof PHASE_ORDER; return PHASE_ORDER; }
-    if (e == &ENG_WEST) { *n = sizeof WEST_ORDER; return WEST_ORDER; }
-    if (e == &ENG_FM6) { *n = sizeof FM6_ORDER; return FM6_ORDER; }
-    if (e == &ENG_WHEEL) { *n = sizeof WHEEL_ORDER; return WHEEL_ORDER; }
-    if (e == &ENG_WAVE) { *n = sizeof WAVE_ORDER; return WAVE_ORDER; }
+    if (e == ENGP_FORMANT) { *n = sizeof VOICE_ORDER; return VOICE_ORDER; }
+    if (e == ENGP_STRING) { *n = sizeof STRING_ORDER; return STRING_ORDER; }
+    if (e == ENGP_PHASE) { *n = sizeof PHASE_ORDER; return PHASE_ORDER; }
+    if (e == ENGP_WEST) { *n = sizeof WEST_ORDER; return WEST_ORDER; }
+    if (e == ENGP_FM6) { *n = sizeof FM6_ORDER; return FM6_ORDER; }
+    if (e == ENGP_WHEEL) { *n = sizeof WHEEL_ORDER; return WHEEL_ORDER; }
+    if (e == ENGP_WAVE) { *n = sizeof WAVE_ORDER; return WAVE_ORDER; }
     *n = 0;
     return 0;
 }
@@ -1759,15 +1759,15 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     t->p[P_VOICE] = PR_MONO(&e->presets[pi]) ? V_LEGATO : V_POLY;   /* mono presets keep the legato feel */
     if (PR_TAG(&e->presets[pi]) == PT_BASS)           /* (VEL, the owner: a bass is better even) a bass's VEL 0 %: */
         t->p[P_TVEL] = 0;                             /* every note at 100, its ACCENTs still 127 */
-    if (e == &ENG_LOFI || e == &ENG_DRUM) {           /* (V10.6d) MATH: RTRG on, each note the formula from its start; */
+    if (e == ENGP_LOFI || e == &ENG_DRUM) {           /* (V10.6d) MATH: RTRG on, each note the formula from its start; */
         t->p[P_LRTRG] = e == &ENG_DRUM ? km : 1;
         t->p[P_MALGB] = e == &ENG_DRUM ? 127 : 0;     /* (byte-morph) MATH's ALGO B B01 (DRUM: TP's, as before) */
-        t->p[P_MTIME] = e == &ENG_LOFI;               /* (math-pitch) TIME LOCK (MT_LOCK): the note its pitch, not its
+        t->p[P_MTIME] = e == ENGP_LOFI;               /* (math-pitch) TIME LOCK (MT_LOCK): the note its pitch, not its
                                                          * rhythm (DRUM's IMAGE: 0, as the loop above left it) */
     }
-    if (e == &ENG_MUTANT)                             /* (V10.9.65) B OFF, MIX, 0 (the lane levels' 127 there) */
+    if (e == ENGP_MUTANT)                             /* (V10.9.65) B OFF, MIX, 0 (the lane levels' 127 there) */
         t->p[P_MTBW] = t->p[P_MTBM] = t->p[P_MTBA] = 0;
-    if (e == &ENG_FORMANT) {                          /* (0.8.5) VOICE's words: LANG, LYRIC (0: its vowels) */
+    if (e == ENGP_FORMANT) {                          /* (0.8.5) VOICE's words: LANG, LYRIC (0: its vowels) */
         t->p[P_VLANG] = (int16_t)(e->presets[pi].xp & 3u);
         t->p[P_VLYR] = (int16_t)(e->presets[pi].xp >> 2);
         t->p[P_VCONS] = 127;                            /* (V10.6y) CONS 100 % (a DRUM part's lane level before) */

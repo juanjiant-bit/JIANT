@@ -62,6 +62,20 @@ static const engine_t ENG_GONE = {
 };
 #define ENGI_PHYS_TO 0u          /* the engine a retired engine's sound plays as: ANALOG (its first preset) */
 
+/* (V10.9.66) an engine named outside its file: its engine_t, or a mark nothing is (an engine left out of the build: its
+ * code and tables then unreferenced, out by the linker) */
+static const engine_t ENG_OFF_MARK = {.name = "-"};
+#define ENGP_PHASE (FELUCCA_ENG_PHASE ? &ENG_PHASE : &ENG_OFF_MARK)
+#define ENGP_LOFI (FELUCCA_ENG_LOFI ? &ENG_LOFI : &ENG_OFF_MARK)
+#define ENGP_FORMANT (FELUCCA_ENG_FORMANT ? &ENG_FORMANT : &ENG_OFF_MARK)
+#define ENGP_WHEEL (FELUCCA_ENG_WHEEL ? &ENG_WHEEL : &ENG_OFF_MARK)
+#define ENGP_STRING (FELUCCA_ENG_STRING ? &ENG_STRING : &ENG_OFF_MARK)
+#define ENGP_WAVE (FELUCCA_ENG_WAVE ? &ENG_WAVE : &ENG_OFF_MARK)
+#define ENGP_WEST (FELUCCA_ENG_WEST ? &ENG_WEST : &ENG_OFF_MARK)
+#define ENGP_FM6 (FELUCCA_ENG_FM6 ? &ENG_FM6 : &ENG_OFF_MARK)
+#define ENGP_MUTANT (FELUCCA_ENG_MUTANT ? &ENG_MUTANT : &ENG_OFF_MARK)
+#define ENGP_ANIMAL (FELUCCA_ENG_ANIMAL ? &ENG_ANIMAL : &ENG_OFF_MARK)
+#define ENGP_INPUT (FELUCCA_ENG_INPUT ? &ENG_INPUT : &ENG_OFF_MARK)
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
 static const engine_t *const ENGINES[NENGINES] = {
     &ENG_ANALOG,                 /* 0 */
@@ -70,27 +84,27 @@ static const engine_t *const ENGINES[NENGINES] = {
 #else
     &ENG_FM4_GONE,               /* 1: reserved (DIGITAL, retired: its sounds convert to FM6, fm4_convert.c) */
 #endif
-    &ENG_PHASE,                  /* 2 */
-    &ENG_LOFI,                   /* 3 */
+    FELUCCA_ENG_PHASE ? &ENG_PHASE : &ENG_GONE,                  /* 2 */
+    FELUCCA_ENG_LOFI ? &ENG_LOFI : &ENG_GONE,                   /* 3 */
     &ENG_GONE,                   /* 4: reserved (SAMPLE, retired in JIANT) */
-    &ENG_FORMANT,                /* 5 VOICE (eng_formant.c: "voice" is a sounding note in voice.c) */
+    FELUCCA_ENG_FORMANT ? &ENG_FORMANT : &ENG_GONE,                /* 5 VOICE (eng_formant.c: "voice" is a sounding note in voice.c) */
     &ENG_GONE,                   /* 6: reserved (TRIO, folded into ANALOG in JIANT 0.4: core.h analog_from_trio) */
-    &ENG_WHEEL,                  /* 7 */
-    &ENG_STRING,                 /* 8 (ENGI_STRING, 0.9.9-snd5; GRAIN's, retired in JIANT: its sounds play as STRING's) */
-    &ENG_WAVE,                   /* 9 (ENGI_WAVE; PHYS's, retired in TONIC: a sound stored as PHYS's plays as ANALOG) */
+    FELUCCA_ENG_WHEEL ? &ENG_WHEEL : &ENG_GONE,                  /* 7 */
+    FELUCCA_ENG_STRING ? &ENG_STRING : &ENG_GONE,                 /* 8 (ENGI_STRING, 0.9.9-snd5; GRAIN's, retired in JIANT: its sounds play as STRING's) */
+    FELUCCA_ENG_WAVE ? &ENG_WAVE : &ENG_GONE,                   /* 9 (ENGI_WAVE; PHYS's, retired in TONIC: a sound stored as PHYS's plays as ANALOG) */
     &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
-    &ENG_WEST,                   /* 11 */
-    &ENG_FM6,                    /* 12 (ENGI_FM6) */
-    &ENG_MUTANT,                 /* 13 (ENGI_MUTANT, V10.9.31; ADD's, retired in V10.9.30; SLICE's before it) */
-    &ENG_ANIMAL,                 /* 14 (ENGI_ANIMAL, JIANT 0.8.3) */
-    &ENG_INPUT,                  /* 15 (ENGI_INPUT, V10.54) */
+    FELUCCA_ENG_WEST ? &ENG_WEST : &ENG_GONE,                   /* 11 */
+    FELUCCA_ENG_FM6 ? &ENG_FM6 : &ENG_GONE,                    /* 12 (ENGI_FM6) */
+    FELUCCA_ENG_MUTANT ? &ENG_MUTANT : &ENG_GONE,                 /* 13 (ENGI_MUTANT, V10.9.31; ADD's, retired in V10.9.30; SLICE's before it) */
+    FELUCCA_ENG_ANIMAL ? &ENG_ANIMAL : &ENG_GONE,                 /* 14 (ENGI_ANIMAL, JIANT 0.8.3) */
+    FELUCCA_ENG_INPUT ? &ENG_INPUT : &ENG_GONE,                  /* 15 (ENGI_INPUT, V10.54) */
 };
 
 /* Cold voice weights for admission and core assignment, until the part has a measured render time.
  * WEST's heavy patch runs about 1.2 times the ANALOG reference (tests/cpu_baseline_vg.txt). */
 static inline uint32_t eng_voice_weight(const engine_t *e)
 {
-    return e == &ENG_FM6 || e == &ENG_WEST ? 4u : e == &ENG_LOFI ? 2u : 3u;
+    return e == ENGP_FM6 || e == ENGP_WEST ? 4u : e == ENGP_LOFI ? 2u : 3u;
 }
 
 /* a track's engine number as an index (the audio paths: a compare, cheaper than % NENGINES; a bad number: 0) */
@@ -105,15 +119,59 @@ static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES ? e : 0u; }
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
     ENGI_DRUM,                   /* DRUM (DRUM-X) */
     ENGI_ANALOG,                 /* ANALOG */
-    ENGI_PHASE,                  /* PHASE */
-    ENGI_FM6,                    /* FM6 */
-    ENGI_VOICE,                  /* VOICE */
-    ENGI_ANIMAL,                 /* ANIMAL */
-    ENGI_LOFI, ENGI_WHEEL,       /* MATH (was LOFI) WHEEL */
-    ENGI_WEST,                  /* WEST */
-    ENGI_STRING, ENGI_MUTANT,    /* (0.9.9-snd5) STRING; (V10.9.31) MUTANT in ADD's place */
-    ENGI_WAVE,                   /* the wavetable */
-    ENGI_INPUT,                  /* (V10.54) the audio input */
+    
+#if FELUCCA_ENG_PHASE
+    ENGI_PHASE,
+#endif
+                     /* PHASE */
+    
+#if FELUCCA_ENG_FM6
+    ENGI_FM6,
+#endif
+                       /* FM6 */
+    
+#if FELUCCA_ENG_FORMANT
+    ENGI_VOICE,
+#endif
+                     /* VOICE */
+    
+#if FELUCCA_ENG_ANIMAL
+    ENGI_ANIMAL,
+#endif
+                    /* ANIMAL */
+    
+#if FELUCCA_ENG_LOFI
+    ENGI_LOFI,
+#endif
+    
+#if FELUCCA_ENG_WHEEL
+    ENGI_WHEEL,
+#endif
+          /* MATH (was LOFI) WHEEL */
+    
+#if FELUCCA_ENG_WEST
+    ENGI_WEST,
+#endif
+                     /* WEST */
+    
+#if FELUCCA_ENG_STRING
+    ENGI_STRING,
+#endif
+    
+#if FELUCCA_ENG_MUTANT
+    ENGI_MUTANT,
+#endif
+       /* (0.9.9-snd5) STRING; (V10.9.31) MUTANT in ADD's place */
+    
+#if FELUCCA_ENG_WAVE
+    ENGI_WAVE,
+#endif
+                      /* the wavetable */
+    
+#if FELUCCA_ENG_INPUT
+    ENGI_INPUT,
+#endif
+                     /* (V10.54) the audio input */
 #if FELUCCA_FM4
     ENGI_DIGITAL,                /* DIGITAL (retired, FELUCCA_FM4 builds only): after the rest */
 #endif
@@ -122,15 +180,59 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
  * numbers kept), so a MIDI rig's program numbers name the sounds they named before the display order changed; the
  * PRESETS list itself follows ENGINE_ORDER (ui.c preset_all_at_in) */
 static const uint8_t ENGINE_PC_ORDER[NENG_SHOWN] = {
-    ENGI_ANALOG, ENGI_FM6,
+    ENGI_ANALOG, 
+#if FELUCCA_ENG_FM6
+    ENGI_FM6,
+#endif
+   
 #if FELUCCA_FM4
     ENGI_DIGITAL,
 #endif
-    ENGI_PHASE, ENGI_LOFI, ENGI_VOICE, ENGI_WHEEL, ENGI_WEST, ENGI_DRUM, ENGI_ANIMAL,
-    ENGI_STRING,                 /* (0.9.9-snd5: after ANIMAL, every number before kept; V10.9.30: ADD retired) */
-    ENGI_INPUT,                  /* (V10.54) */
-    ENGI_WAVE,                   /* (after INPUT: every number before kept) */
-    ENGI_MUTANT,                 /* (V10.9.31: last, every number before kept) */
+    
+#if FELUCCA_ENG_PHASE
+    ENGI_PHASE,
+#endif
+    
+#if FELUCCA_ENG_LOFI
+    ENGI_LOFI,
+#endif
+    
+#if FELUCCA_ENG_FORMANT
+    ENGI_VOICE,
+#endif
+    
+#if FELUCCA_ENG_WHEEL
+    ENGI_WHEEL,
+#endif
+    
+#if FELUCCA_ENG_WEST
+    ENGI_WEST,
+#endif
+    ENGI_DRUM, 
+#if FELUCCA_ENG_ANIMAL
+    ENGI_ANIMAL,
+#endif
+   
+    
+#if FELUCCA_ENG_STRING
+    ENGI_STRING,
+#endif
+                    /* (0.9.9-snd5: after ANIMAL, every number before kept; V10.9.30: ADD retired) */
+    
+#if FELUCCA_ENG_INPUT
+    ENGI_INPUT,
+#endif
+                     /* (V10.54) */
+    
+#if FELUCCA_ENG_WAVE
+    ENGI_WAVE,
+#endif
+                      /* (after INPUT: every number before kept) */
+    
+#if FELUCCA_ENG_MUTANT
+    ENGI_MUTANT,
+#endif
+                    /* (V10.9.31: last, every number before kept) */
 };
 
 /* the engines one can pick (engine 1 only with FELUCCA_FM4), in ENGINE_ORDER: eng_ok(e), the n-th of them

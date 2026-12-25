@@ -2015,10 +2015,10 @@ enum { GK_CELL, GK_TUBES, GK_SNAIL, GK_CHAIN, GK_WEB };
 typedef struct { const engine_t *e; uint8_t k, kind, n, pa, pb, pc, uk; int8_t dy; } vxg_t;
 static const vxg_t VX_G[] = {
     {&ENG_ANALOG, 3, GK_CELL, 3, 4, 5, 6, 112, 32},      /* CUT RES DRIVE */
-    {&ENG_WHEEL, 5, GK_TUBES, 9, 6, 5, 4, 100, 0},       /* DRIVE CLICK PERC */
-    {&ENG_PHASE, 7, GK_SNAIL, 96, 2, 7, 6, 110, 48},     /* DCW FB SUB */
-    {&ENG_LOFI, 8, GK_CHAIN, 8, 1, 2, 3, 120, 0},   /* (V10.9.03, the owner: "la oruga debería ser más grande"; V10.9.17: "más chica, que se mantenga más dentro de la pantalla pero puede salirse un poco": its racetrack, 172 -> 120, inside the screen but for a little) */
-    {&ENG_STRING, 7, GK_WEB, 6, 2, 4, 3, 95, 0},         /* BRIGHT STRETCH POS */
+    {ENGP_WHEEL, 5, GK_TUBES, 9, 6, 5, 4, 100, 0},       /* DRIVE CLICK PERC */
+    {ENGP_PHASE, 7, GK_SNAIL, 96, 2, 7, 6, 110, 48},     /* DCW FB SUB */
+    {ENGP_LOFI, 8, GK_CHAIN, 8, 1, 2, 3, 120, 0},   /* (V10.9.03, the owner: "la oruga debería ser más grande"; V10.9.17: "más chica, que se mantenga más dentro de la pantalla pero puede salirse un poco": its racetrack, 172 -> 120, inside the screen but for a little) */
+    {ENGP_STRING, 7, GK_WEB, 6, 2, 4, 3, 95, 0},         /* BRIGHT STRETCH POS */
 };
 static int32_t vx_gw(int32_t i) { return vxs.wv[i & 127]; }   /* the wave out, Q12 (-4096 .. 4096) */
 static __attribute__((noinline)) void vx_gsnail(const track_t *t, const vxf_t *fp, uint32_t mt, uint32_t age, int32_t en, int32_t sq,
@@ -2380,8 +2380,8 @@ static C2_FN int vx_wave(const track_t *t, const int32_t *A)
 }
 typedef struct { const engine_t *e; void (*f)(const track_t *, const int32_t *, int32_t); } vxe_t;
 #if !VX_GX
-static const vxe_t VX_F[] = {{&ENG_ANALOG, vx_analog}, {&ENG_WHEEL, vx_wheel}, {&ENG_WEST, vx_west}, {&ENG_PHASE, vx_phase},
-                             {&ENG_LOFI, vx_lofi}, {&ENG_STRING, vx_string}};   /* (0.9.9-snd5; V10.7.13+: ADD's gone, room for
+static const vxe_t VX_F[] = {{&ENG_ANALOG, vx_analog}, {ENGP_WHEEL, vx_wheel}, {ENGP_WEST, vx_west}, {ENGP_PHASE, vx_phase},
+                             {ENGP_LOFI, vx_lofi}, {ENGP_STRING, vx_string}};   /* (0.9.9-snd5; V10.7.13+: ADD's gone, room for
                                                          * FORM MY LOOP: it draws the being) */
 #endif
 /* (V10.8.92, the owner: "que los seres se muevan más por la pantalla") the creature wanders its rectangle: drawn in one
@@ -2408,35 +2408,35 @@ static void vx_wander(const track_t *t, int32_t *x, int32_t *y, int32_t *w, int3
 static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h, int32_t en_home)
 {
     const engine_t *e = trk_engp(t);
-    if (VX_WANDER_ON && en_home < 0 && !vx_small && e != &ENG_WAVE && (!UI_VISUAL_ACTIVE || e == &ENG_LOFI))   /* (visual-ui, the owner:
+    if (VX_WANDER_ON && en_home < 0 && !vx_small && e != ENGP_WAVE && (!UI_VISUAL_ACTIVE || e == ENGP_LOFI))   /* (visual-ui, the owner:
                                                          * "podrian dejar de moverse en el espacio, con excepcion de la oruga") */   /* (ADD's crown, WAVE's relief: pictures, not beings;
                                                          * LARGE's strip: too small to wander) */
         vx_wander(t, &x, &y, &w, &h);
     int32_t A[4] = {x, y, w, h}, cx = x * 16 + w * 8, cy = y * 16 + h * 8, s;
-    if (!bt_hw_seg() && (e == &ENG_LOFI || e == &ENG_ANIMAL || e == &ENG_STRING || e == &ENG_PHASE ||
-                         (VX_GX && (e == &ENG_ANALOG || e == &ENG_WHEEL))))
+    if (!bt_hw_seg() && (e == ENGP_LOFI || e == ENGP_ANIMAL || e == ENGP_STRING || e == ENGP_PHASE ||
+                         (VX_GX && (e == &ENG_ANALOG || e == ENGP_WHEEL))))
         return 0;                                        /* (V10.48: those creatures live in the segment; V10.6g PHASE's too) */
-    if (e == &ENG_FORMANT) {                             /* (the tract ~80 x 62 units about (-20, 37): the crown off) */
+    if (e == ENGP_FORMANT) {                             /* (the tract ~80 x 62 units about (-20, 37): the crown off) */
         s = vx_fit(w, h, 80, 62);
         vx_voice(t, cx + 5 * s / 4, cy - 37 * s / 16, s, en_home);
     } else if (trk_eng(t) == ENGI_DRUM) {    /* (the kit ~128 x 92) */
         s = vx_fit(w, h, 128, 92);
         vx_kit(t, cx - (s >> 4), cy + (48 * s >> 8), s, en_home, -1);
-    } else if (e == &ENG_INPUT) {                       /* (V10.54) the inputs' meters */
+    } else if (e == ENGP_INPUT) {                       /* (V10.54) the inputs' meters */
         if (!bt_hw_seg())
             return 0;
         vx_input(t, A, en_home);
-    } else if (e == &ENG_ANIMAL)                        /* (the animal ~103 x 78) */
+    } else if (e == ENGP_ANIMAL)                        /* (the animal ~103 x 78) */
         vx_animal(t, cx, cy, vx_fit(w, h, 103, 78), en_home);
     else if (trk_eng(t) == ENGI_FM6)
         vx_fm6(t, A, en_home, 6u, 0);
-    else if (e == &ENG_WAVE) {                          /* (V10.8.86) the relief, in the second segment */
+    else if (e == ENGP_WAVE) {                          /* (V10.8.86) the relief, in the second segment */
         if (!bt_hw_seg() || !vx_wave(t, A))
             return 0;
     } else {                                               /* (0.9.9-snd5: the creatures drawn the same way, a table) */
         uint32_t i;
 #if VX_GX
-        if (e == &ENG_WEST) { vx_west(t, A, en_home); return 1; }   /* (WEST keeps its own: a diagram, not a being) */
+        if (e == ENGP_WEST) { vx_west(t, A, en_home); return 1; }   /* (WEST keeps its own: a diagram, not a being) */
         for (i = 0; i < NELEM(VX_G) && VX_G[i].e != e; i++) {}
         if (i == NELEM(VX_G))
             return 0;

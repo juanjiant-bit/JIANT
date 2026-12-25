@@ -401,7 +401,7 @@ static const param_desc_t VLYR_DESC = {"LYRIC", F_ENUM, 0, LYR_N - 1, 0, N_LYRIC
 static const param_desc_t VCONS_DESC = {"CONS", F_INT, 0, 127, 127, 0};   /* (V10.6y) P_VCONS: 127 = 100 % (core.h) */
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
-    if ((id == P_MTIME || id == P_MALGB || id == P_MMRPH) && ENGINES[eng_idx(t->eng_req)] == &ENG_LOFI)   /* (math-pitch)
+    if ((id == P_MTIME || id == P_MALGB || id == P_MMRPH) && ENGINES[eng_idx(t->eng_req)] == ENGP_LOFI)   /* (math-pitch)
                                                          * MATH's TIME, in DRUM's IMAGE slot; (byte-morph) BYTE's ALGO B
                                                          * and MORPH (core.h; FLOAT: its own, P_E0 P_E6) */
         return id == P_MTIME ? &LOFI_TIME : t->p[P_E1] == RW_FLOAT ? &NONE_DESC : id == P_MALGB ? &LOFI_BALGB : &LOFI_FMRPH;
@@ -409,18 +409,18 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         return &GP[G_DJF];
     if (id == P_SIMG && ENGINES[eng_idx(t->eng_req)] != &ENG_DRUM)   /* (V10.49) a synth's STEREO IMAGE (codex/coherence:
                                                          * PLAY 2's KNOB 4; EXT: none, its voice is one) */
-        return ENGINES[eng_idx(t->eng_req)] == &ENG_INPUT ? &NONE_DESC : &SIMG_DESC;
+        return ENGINES[eng_idx(t->eng_req)] == ENGP_INPUT ? &NONE_DESC : &SIMG_DESC;
     if (id == P_DKEYMODE && ENGINES[eng_idx(t->eng_req)] == &ENG_DRUM) return &DKEYMODE_DESC;
-    if ((id == P_VLANG || id == P_VLYR || id == P_VCONS) && ENGINES[eng_idx(t->eng_req)] == &ENG_FORMANT)
+    if ((id == P_VLANG || id == P_VLYR || id == P_VCONS) && ENGINES[eng_idx(t->eng_req)] == ENGP_FORMANT)
         return id == P_VLANG ? &VLANG_DESC : id == P_VLYR ? &VLYR_DESC : &VCONS_DESC;
-    if (id - P_MTBW < 3u && ENGINES[eng_idx(t->eng_req)] == &ENG_MUTANT)   /* (V10.9.65) MUTANT's B MODE AMT */
+    if (id - P_MTBW < 3u && ENGINES[eng_idx(t->eng_req)] == ENGP_MUTANT)   /* (V10.9.65) MUTANT's B MODE AMT */
         return &MT_BDESC[id - P_MTBW];
     if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
         const engine_t *e = ENGINES[eng_idx(t->eng_req)];
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
         return d ? d : &e->edit[id - P_E0];
     }
-    if (id == P_LRTRG && ENGINES[eng_idx(t->eng_req)] == &ENG_LOFI)   /* (0.6.12) LOFI's RTRG in DIGITAL's slot */
+    if (id == P_LRTRG && ENGINES[eng_idx(t->eng_req)] == ENGP_LOFI)   /* (0.6.12) LOFI's RTRG in DIGITAL's slot */
         return &LOFI_RTRG;
     if (id == P_TCHAN && !(FELUCCA_FM4 && t->eng_req % NENGINES == ENGI_DIGITAL))   /* (0.6.37) SHIFT's CHANCE */
         return &TRK_CHANCE;
@@ -501,7 +501,7 @@ static int param_kept(uint32_t i)
  * loaded */
 static int32_t param_fit(const param_desc_t *d, int32_t v)
 {
-    if (d == &ENG_LOFI.edit[2] && v >= MU_ALGO && v <= 191)   /* (V10.8.75) MATH's ALGO: USER (a formula of one's own,
+    if (d == &ENGP_LOFI->edit[2] && v >= MU_ALGO && v <= 191)   /* (V10.8.75) MATH's ALGO: USER (a formula of one's own,
                                                          * -4 .. -1) and B33 .. B48 (128 .. 191, the knob's) kept: the
                                                          * stored range was edit[]'s 0 .. 127 (a load cut them to B32) */
         return v;
@@ -1159,7 +1159,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return 0;
     }
     if (id == ID_GAIN || (pg->scope == SC_ENGINE && pg->fam == FAM_EDIT &&
-                          ((id == P_E6 && ENGINES[eng_idx(TSEL->eng_req)] == &ENG_WHEEL) ||
+                          ((id == P_E6 && ENGINES[eng_idx(TSEL->eng_req)] == ENGP_WHEEL) ||
                            (eu_hold && slot == 3u && pg->id[0] == P_E0)))) {   /* (V10.8.38, the owner) every engine's
                                                          * EDIT 1, OCT+ held: KNOB 4 the track's GAIN (its card says so) */   /* (V10.7.64) GAIN: ANALOG's MORE, WHEEL's
                                                          * COLOR (DRIVE's place; their DRIVE off the panel, kept) */
