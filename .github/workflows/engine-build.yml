@@ -77,7 +77,7 @@ jobs:
             base=$(one "" | awk '{print $2}'); slot=$(size /tmp/b.log | awk '{print $6}')
             echo "{\"commit\": \"$(git rev-parse HEAD)\", \"slot\": $slot, \"image\": $base, \"engines\": {" > out/engine-sizes.json
             sep=""
-            for e in PHASE LOFI FORMANT WHEEL STRING WAVE WEST FM6 MUTANT ANIMAL INPUT; do
+            for e in ANALOG DRUM PHASE LOFI FORMANT WHEEL STRING WAVE WEST FM6 MUTANT ANIMAL INPUT; do
               if s=$(one "$e" | awk '{print $2}') && [ -n "$s" ]; then d=$((base - s)); else d=-1; fi
               echo "$e: $d B"
               printf '%s"%s": %d' "$sep" "$e" "$d" >> out/engine-sizes.json; sep=", "
