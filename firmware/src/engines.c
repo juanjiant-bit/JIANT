@@ -30,6 +30,14 @@ static void fm6_pack(const uint8_t *v, uint8_t *b) __attribute__((noinline));
 static void fm6_set_patch(uint32_t tr, const uint8_t *v) __attribute__((noinline));
 static void fm6_neutral(uint32_t tr) __attribute__((noinline));
 static void fm6_adopt(uint32_t tr) __attribute__((noinline));
+static int32_t fm6_scaleout(int32_t ol) __attribute__((noinline));
+static uint32_t fm6_carriers(uint32_t a) __attribute__((noinline));
+static int32_t fm6_bank_slot(int32_t s) __attribute__((noinline));
+static int fm6_slot_ok(int32_t s) __attribute__((noinline));
+static uint32_t fm6_max(uint32_t i) __attribute__((noinline));
+static void fm6_track_loaded(const track_t *t) __attribute__((noinline));
+static void fm6_init_voice(track_t *t) __attribute__((noinline));
+static void fm6_poll(void) __attribute__((noinline));
 #endif
 #include "eng_fm6.c"            /* FM6: 6-operator FM, msfa ported (fm6_core.c, Apache-2.0) */
 #include "eng_animal.c"         /* (JIANT 0.8.3) ANIMAL: animal calls (CMOS PULSE WHSTL WING GLOTT) */
