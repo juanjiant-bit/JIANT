@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# (V10.9.66, the owner: "que cada usuario pueda personalizar qué motores tiene adentro del FM-1") JIANT Studio's engine
+# picker: a firmware with the engines a user left out (tools/build.py FELUCCA_ENGINES_OFF), published as a release of
+# its own (tag eng-<key>: the package, its manifest), or the flash each engine takes (sizes: one build per engine left
+# out, tag eng-sizes). Started by the Studio's relay (tools/studio_worker: workflow_dispatch), never by a push.
+name: JIANT FM engine picker build
+on:
+  workflow_dispatch:
+    inputs:
+      off:
+        description: "engines left out, comma separated (PHASE LOFI FORMANT WHEEL STRING WAVE WEST FM6 MUTANT ANIMAL INPUT), or 'sizes'"
+        required: true
+        default: ""
+      key:
+        description: "the release's key (the relay's hash of the base commit and the engines)"
+        required: true
+      ref:
+        description: "the commit or branch to build"
+        required: false
+        default: feature/v10.9.31-mutant
+permissions:
+  contents: write
+concurrency:
+  group: engine-build-${{ inputs.key }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1
+      - name: JieLi toolchain cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.jieli
+            ~/fw-AC79_AIoT_SDK/cpu/wl82/tools
+          key: jieli-ac79-v1.2.1
+      - name: Toolchain and SDK
+        run: |
+          retry() { for d in 0 5 15 30; do sleep $d; "$@" && return 0; done; return 1; }
+          T=$HOME/fw-AC79_AIoT_SDK/cpu/wl82/tools
+          [ -e "$HOME/.jieli/toolchain" ] || retry sh tools/get_toolchain.sh "$HOME/.jieli"
+          if [ ! -s "$T/uboot.boot" ] || [ ! -s "$T/cfg_tool.bin" ] || [ ! -s "$T/cfg/eq_cfg_hw.bin" ]; then
+            retry git clone --filter=blob:none --no-checkout https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK"
+            cd "$HOME/fw-AC79_AIoT_SDK"
+            git sparse-checkout set --no-cone /cpu/wl82/tools/uboot.boot /cpu/wl82/tools/cfg_tool.bin /cpu/wl82/tools/cfg/eq_cfg_hw.bin
+            retry git checkout d179b4484759423312073f5fbb232501aa491047
+          fi
+          test -s "$T/uboot.boot" && test -s "$T/cfg_tool.bin" && test -s "$T/cfg/eq_cfg_hw.bin"
+      - name: Build
+        env:
+          AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+          JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+          OFF: ${{ inputs.off }}
+          KEY: ${{ inputs.key }}
+        run: |
+          set -euo pipefail
+          python3 -c "import sys;sys.path.insert(0,'tools');import build;build.generate()"
+          mkdir -p out
+          size() { grep -o "image [0-9]* B of the [0-9]* B slot" "$1" | tail -1; }
+          one() {   # $1 the engines off; the log's image size
+            rm -rf build/out 2>/dev/null || true
+            git checkout -- tools/audio_layout.txt
+            FELUCCA_REPIN=keep FELUCCA_ENGINES_OFF="$1" python3 tools/build.py > /tmp/b.log 2>&1 || { tail -40 /tmp/b.log; return 1; }
+            size /tmp/b.log
+          }
+          if [ "$OFF" = sizes ]; then
+            # every engine's flash: the build with it left out against the build with all (the slot's free bytes too)
+            base=$(one "" | awk '{print $2}'); slot=$(size /tmp/b.log | awk '{print $6}')
+            echo "{\"commit\": \"$(git rev-parse HEAD)\", \"slot\": $slot, \"image\": $base, \"engines\": {" > out/engine-sizes.json
+            sep=""
+            for e in PHASE LOFI FORMANT WHEEL STRING WAVE WEST FM6 MUTANT ANIMAL INPUT; do
+              s=$(one "$e" | awk '{print $2}')
+              echo "$e: $((base - s)) B"
+              printf '%s"%s": %d' "$sep" "$e" "$((base - s))" >> out/engine-sizes.json; sep=", "
+            done
+            echo "}}" >> out/engine-sizes.json
+            cat out/engine-sizes.json
+          else
+            line=$(one "$OFF")
+            echo "$line"
+            set -- $line
+            cp build/felucca.fwsc "out/JIANT-FM-$KEY.fwsc"
+            printf '{"key": "%s", "commit": "%s", "off": "%s", "image": %s, "slot": %s}\n' \
+              "$KEY" "$(git rev-parse HEAD)" "$OFF" "$2" "$6" > out/manifest.json
+            cat out/manifest.json
+          fi
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEY: ${{ inputs.key }}
+        run: |
+          set -euo pipefail
+          tag="eng-$KEY"
+          gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$tag" out/* --target "$(git rev-parse HEAD)" --title "JIANT FM engine picker $KEY" \
+            --notes "A JIANT FM build from JIANT Studio's engine picker (${{ inputs.off }}). GPL-3.0; source: this commit." --prerelease
