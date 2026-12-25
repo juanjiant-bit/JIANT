@@ -1,0 +1,7 @@
+name = "jiant-studio"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+REPO = "juanjiant-bit/JIANT"
+ORIGINS = "https://juanjiant-bit.github.io"

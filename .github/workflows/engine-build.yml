@@ -4,6 +4,7 @@
 # its own (tag eng-<key>: the package, its manifest), or the flash each engine takes (sizes: one build per engine left
 # out, tag eng-sizes). Started by the Studio's relay (tools/studio_worker: workflow_dispatch), never by a push.
 name: JIANT FM engine picker build
+run-name: engine picker ${{ inputs.key }} (${{ inputs.engines }})
 on:
   workflow_dispatch:
     inputs:
@@ -68,7 +69,7 @@ jobs:
           one() {   # $1 the engines off; the log's image size
             rm -rf build/out 2>/dev/null || true
             git checkout -- tools/audio_layout.txt
-            FELUCCA_REPIN=keep FELUCCA_ENGINES_OFF="$1" python3 tools/build.py > /tmp/b.log 2>&1 || { tail -40 /tmp/b.log; return 1; }
+            FELUCCA_REPIN=keep FELUCCA_ENGINES_OFF="$1" python3 tools/build.py > /tmp/b.log 2>&1 || { echo "build without [$1] failed:" >&2; grep -v "^\s*$" /tmp/b.log | tail -60 >&2; return 1; }
             size /tmp/b.log
           }
           if [ "$OFF" = sizes ]; then
@@ -77,9 +78,9 @@ jobs:
             echo "{\"commit\": \"$(git rev-parse HEAD)\", \"slot\": $slot, \"image\": $base, \"engines\": {" > out/engine-sizes.json
             sep=""
             for e in PHASE LOFI FORMANT WHEEL STRING WAVE WEST FM6 MUTANT ANIMAL INPUT; do
-              s=$(one "$e" | awk '{print $2}')
-              echo "$e: $((base - s)) B"
-              printf '%s"%s": %d' "$sep" "$e" "$((base - s))" >> out/engine-sizes.json; sep=", "
+              if s=$(one "$e" | awk '{print $2}') && [ -n "$s" ]; then d=$((base - s)); else d=-1; fi
+              echo "$e: $d B"
+              printf '%s"%s": %d' "$sep" "$e" "$d" >> out/engine-sizes.json; sep=", "
             done
             echo "}}" >> out/engine-sizes.json
             cat out/engine-sizes.json
