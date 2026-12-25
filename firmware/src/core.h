@@ -123,6 +123,11 @@ static const char PNE[] =
     /* N_ANALOG_WAVE (eng_analog.c) */ "SAW\0" "SQR\0" "TRI\0" "SIN\0" "PWM\0" "SYNC\0" "RING\0" "ACID\0"
     /* CLAY_RESN (clay_form.c; V10.8.74) */ "HOLD\0" "1/64\0" "1/32\0" "1/16\0" "1/8\0" "1/4\0" "1/2\0" "1BAR\0" "2BAR\0" "4BAR\0" "1/32D\0" "1/16D\0" "1/8D\0" "1/4D\0" "1/2D\0" "1/32T\0" "1/16T\0" "1/8T\0" "1/4T\0" "1/2T\0" "1/5\0" "1/10\0" "1/20\0" "1/7\0" "1/14\0" "1/28\0"
     /* N_CHIP N_RWAVE (eng_lofi.c), N_MTIME (params.c; math-pitch: packed, was three tables of pointers) */ "4BIT\0" "4B/2\0" "8BIT\0" "1BIT\0" "-\0" "-\0" "-\0" "-\0" "-\0" "BYTE\0" "FLOAT\0" "SYNC\0" "KEY\0" "LOCK\0" "TEMPO\0"
+    /* N_MTVW (eng_mutant.c; V10.9.65) */ "YOY\0" "YAH\0" "WOW\0" "OI\0" "YEA\0" "WAH\0" "YOU\0" "EOW\0" "AYE\0" "OUI\0" "YER\0" "WAE\0" "IHA\0" "UHI\0" "LP\0" "NOTCH\0"
+    /* N_MTPAT (eng_mutant.c; V10.9.65) */ "STEADY\0" "E3\0" "E5\0" "OFFBEAT\0" "WOW\0" "YOYO\0" "STUTTER\0" "RISE\0"
+    /* N_MTSPD (eng_mutant.c; V10.9.65) */ "1/2\0" "1/4\0" "1/8\0" "1/8T\0" "1/16\0" "1/32\0"
+    /* N_MTB (eng_mutant.c; V10.9.65) */ "OFF\0" "WUB\0" "SAW\0" "GROWL\0" "SQUARE\0" "FM 3:1\0" "DROP\0" "FM WALK\0" "FM PLUCK\0" "FOLDED\0" "ODD\0" "BYTE\0" "FM 5:2\0" "FM SWAY\0" "SUB FM\0" "DRIVEN\0" "XOR\0"
+    /* N_MTBM (eng_mutant.c; V10.9.65) */ "MIX\0" "5TH\0" "OCT\0" "SUB\0" "RING\0" "FM\0" "FM 2:1\0" "SYNC\0" "XOR\0" "FOLD\0"
     /* N_ENGNAME (params.c; the last: its second name by the build) */ "ANALOG\0"
 #if FELUCCA_FM4
     "DIGITAL\0"
@@ -174,8 +179,14 @@ static const char PNE[] =
 #define N_CHIP ((const char *const *)(PNE + 2133))
 #define N_RWAVE ((const char *const *)(PNE + 2153))
 #define N_MTIME ((const char *const *)(PNE + 2179))
-#define N_ENGNAME ((const char *const *)(PNE + 2194))
+#define N_ENGNAME ((const char *const *)(PNE + 2471))
 #define N_ENGNAME_N 16u
+#define N_MTVW ((const char *const *)(PNE + 2189))
+#define N_MTPAT ((const char *const *)(PNE + 2253))
+#define N_MTSPD ((const char *const *)(PNE + 2296))
+#define N_MTB ((const char *const *)(PNE + 2323))
+#define N_MTBM ((const char *const *)(PNE + 2426))
+
 static inline uint32_t desc_fmt(const param_desc_t *d) { return d->fmt >= F_INT_CT ? (uint32_t)F_INT : d->fmt; }
 static inline const char *desc_unit(const param_desc_t *d)   /* F_INT_CT .. F_REG64's, else 0 */
 {

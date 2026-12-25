@@ -196,9 +196,6 @@ static __attribute__((noinline)) void mt_pose(uint32_t vi, int32_t g, tsvf_t *f,
 enum { MB_MIX, MB_5TH, MB_OCT, MB_SUB, MB_RING, MB_FM, MB_FM2, MB_SYNC, MB_XOR, MB_FOLD, MB_N };
 static const uint8_t MT_BF[10] = {1, 10, 12, 19, 22, 23, 28, 36, 43, 44};   /* (FLOAT's formulas: FM WALK .. XOR) */
 #define MT_NB (1u + MT_NW + 10u)
-static const char *const N_MTB[MT_NB] = {"OFF", "WUB", "SAW", "GROWL", "SQUARE", "FM 3:1", "DROP", "FM WALK", "FM PLUCK",
-                                         "FOLDED", "ODD", "BYTE", "FM 5:2", "FM SWAY", "SUB FM", "DRIVEN", "XOR"};
-static const char *const N_MTBM[MB_N] = {"MIX", "5TH", "OCT", "SUB", "RING", "FM", "FM 2:1", "SYNC", "XOR", "FOLD"};
 static const param_desc_t MT_BDESC[3] = {{"B", F_ENUM, 0, MT_NB - 1, 0, N_MTB}, {"MODE", F_ENUM, 0, MB_N - 1, 0, N_MTBM},
                                          {"AMT", F_PCT, 0, 127, 0, 0}};
 static __attribute__((noinline)) int32_t lofi_float(uint32_t f, uint32_t t, uint32_t x, int32_t *aux);   /* (eng_lofi.c) */
@@ -355,10 +352,6 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     }
     v->s[7] = (int32_t)(((uint32_t)(clamp(sh, -65536, 65534) >> 1) << 16) | dclk);
 }
-static const char *const N_MTPAT[MT_NPAT] = {"STEADY", "E3", "E5", "OFFBEAT", "WOW", "YOYO", "STUTTER", "RISE"};
-static const char *const N_MTSPD[6] = {"1/2", "1/4", "1/8", "1/8T", "1/16", "1/32"};
-static const char *const N_MTVW[16] = {"YOY", "YAH", "WOW", "OI", "YEA", "WAH", "YOU", "EOW", "AYE", "OUI", "YER", "WAE", "IHA", "UHI",
-                                       "LP", "NOTCH"};   /* (V10.9.61: the classic wobble, a filter's, no mouth) */
 /* {WAVE, MORPH, DRIVE, SUB, PATTERN, SPEED, AMOUNT, VOWEL}, {A D S R}, fenv, mono */
 static const preset_t MUTANT_PRESETS[] = {
     {"YOY", {25, 70, 88, 5, 0, 2, 127, 0}, {0, 64, 127, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2)},   /* (ATTACK Y) */
