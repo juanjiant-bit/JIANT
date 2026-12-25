@@ -296,6 +296,13 @@ enum {                          /* per-track parameters */
 /* (V10.6z4) a synth's expression keys as the sequencer recorded them (seq.c kx_block, ui_input.c kx_frame), in DRUM-X's
  * lane 8 level (127 every synth part holds): 127 - (bit 0 OCT- VIBRATO, bit 1 OCT+ BEND), automation only */
 #define P_XPR P_LN7
+/* (V10.9.65, the owner: "formas de onda más complejas ... de float y wave", "doble forma de onda con modos de
+ * interacción") MUTANT's EDIT > MORE, its second wave, in DRUM-X's lane 3..5 level slots (127 every synth part holds
+ * there: a MUTANT track of before, B past its list, OFF; a MUTANT preset sets them 0, ui.c apply_preset_to): B (OFF,
+ * MUTANT's six, FLOAT's ten), MODE (MIX 5TH OCT SUB RING FM FM 2:1 SYNC XOR FOLD), AMT (its share / index / ratio) */
+#define P_MTBW P_LN2
+#define P_MTBM P_LN3
+#define P_MTBA P_LN4
 static inline uint32_t vcons_rank(int32_t v) { return ((uint32_t)v + 33u) & 127u; }
 static inline uint32_t vcons_q6(int32_t v)
 {

@@ -156,6 +156,25 @@ int main(void)
         snprintf(line, sizeof line, "SUB: the lows up (-64 %.3g, 0 %.3g, +63 %.3g), the mids near (%.2f)", lo[0], lo[1], lo[2], mi[2] / mi[0]);
         mok(lo[1] > 1.8 * lo[0] && lo[2] > 1.25 * lo[1] && mi[2] < 2.0 * mi[0] && mi[2] > 0.5 * mi[0], line);
     }
+    {   /* (V10.9.65, the owner: "doble forma de onda con modos de interacción") EDIT > MORE: B and its MODE; OFF the sound
+         * as it was, each mode its own spectrum, every one in range */
+        static int32_t ref[MN];
+        double dmin = 1e30, peak = 0; uint32_t bm, k;
+        track_t *t = &trk[0];
+        play(0, 0, -1, 0, MN); memcpy(ref, yb, sizeof ref);
+        for (bm = 0; bm < MB_N; bm++) {
+            double d = 0;
+            memset(trk, 0, sizeof trk); host_tracks_init(); host_preset(t, ENGI_MUTANT, 0);
+            t->p[P_CHOR] = t->p[P_DLY] = t->p[P_REV] = 0; t->p[P_E6] = 0; t->p[P_E0] = 0;
+            t->p[P_MTBW] = bm & 1u ? 9 : 2; t->p[P_MTBM] = (int16_t)bm; t->p[P_MTBA] = 90;
+            trk_note_on(t, 36, 110);
+            for (k = 0; k < MN; k += CTL) { uint32_t i; static int32_t blk[CTL]; track_render(t, blk, CTL); deq_beat += (uint32_t)(65536u * 2u * CTL / FS);
+                for (i = 0; i < CTL && k + i < MN; i++) { double q = blk[i] - ref[k + i]; d += q * q; if (fabs((double)blk[i]) > peak) peak = fabs((double)blk[i]); } }
+            if (d < dmin) dmin = d;
+        }
+        snprintf(line, sizeof line, "MORE: B each MODE away from OFF (the nearest %.3g), the peak %.0f", dmin, peak);
+        mok(dmin > 1e9 && peak < 120000.0, line);
+    }
     {   /* (V10.9.31) WHEEL's spectra: BARS 16 HARM (every harmonic), 17 ODD (the odd ones only) */
         double h2[2], h3[2];
         uint32_t s2;

@@ -187,12 +187,28 @@ static __attribute__((noinline)) void mt_pose(uint32_t vi, int32_t g, tsvf_t *f,
         gn[i] = MT_VW[a].g[i] + ((MT_VW[b].g[i] - MT_VW[a].g[i]) * g >> 15);
     }
 }
+/* (V10.9.65, the owner: "formas de onda más complejas, podría pedir de otros engines tipo float", "doble forma de onda
+ * con modos de interacción") the second wave B (EDIT > MORE: core.h P_MTBW P_MTBM P_MTBA): OFF, MUTANT's six, or ten of
+ * FLOAT's formulas (eng_lofi.c lofi_float, their steps on the song's 16ths from the note), and how it meets A: MIX
+ * (unison) 5TH OCT SUB (B a fifth / an octave up, an octave down, AMT its share), RING (A x B), FM (B into A's phase,
+ * AMT the index) FM 2:1 (B an octave up), SYNC (B restarted by A, AMT its ratio 1 .. 8: the sync sweep; B alone), XOR
+ * (the bits crossed), FOLD (A folded by B). The gesture takes AMT up as it does MORPH; B's phase v->ph[2] */
+enum { MB_MIX, MB_5TH, MB_OCT, MB_SUB, MB_RING, MB_FM, MB_FM2, MB_SYNC, MB_XOR, MB_FOLD, MB_N };
+static const uint8_t MT_BF[10] = {1, 10, 12, 19, 22, 23, 28, 36, 43, 44};   /* (FLOAT's formulas: FM WALK .. XOR) */
+#define MT_NB (1u + MT_NW + 10u)
+static const char *const N_MTB[MT_NB] = {"OFF", "WUB", "SAW", "GROWL", "SQUARE", "FM 3:1", "DROP", "FM WALK", "FM PLUCK",
+                                         "FOLDED", "ODD", "BYTE", "FM 5:2", "FM SWAY", "SUB FM", "DRIVEN", "XOR"};
+static const char *const N_MTBM[MB_N] = {"MIX", "5TH", "OCT", "SUB", "RING", "FM", "FM 2:1", "SYNC", "XOR", "FOLD"};
+static const param_desc_t MT_BDESC[3] = {{"B", F_ENUM, 0, MT_NB - 1, 0, N_MTB}, {"MODE", F_ENUM, 0, MB_N - 1, 0, N_MTBM},
+                                         {"AMT", F_PCT, 0, 127, 0, 0}};
+static __attribute__((noinline)) int32_t lofi_float(uint32_t f, uint32_t t, uint32_t x, int32_t *aux);   /* (eng_lofi.c) */
 static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
     int32_t mo = clamp(p[P_E1] + ((m->shape - (64 << 8)) >> 8), 0, 127), am = clamp(p[P_E6], 0, 127), md, dg;
     int32_t md0, wb, mb, dm, gt, dgt, cgn[3], gn[3], fr, hm;
-    uint32_t pat, pi, sp, cq, ea[3], w0, w1, i, b = deq_beat, d, inc = m->inc, inc2, ds;
+    uint32_t pat, pi, sp, cq, ea[3], w0, w1, i, b = deq_beat, d, inc = m->inc, inc2, ds, bw, bm, binc;
+    int32_t ba, aux = 0;
     int32_t dv = clamp(p[P_E2], 0, 127), drv = 4096 + dv * 240, sub = clamp(p[P_E3] + 64, 0, 127) * MT_SUBK;   /* (SUB: the
                                                          * low shelf, Q8; +0 near the old sine's weight) */
     uint32_t vi = (uint32_t)clamp(p[P_E7], 0, 15);
@@ -218,6 +234,15 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     inc2 = inc + (inc >> 12) * (uint32_t)(2 + (mb + ((127 - mb) * md >> 15)) / 8);   /* (the twin: up to ~0.4 %) */
     /* the hold at the references' ~5 kHz on the note's cycle (ds steps a cycle, R / f0: its images stay harmonics) */
     mt_dt = inc >> 16;
+    {   /* B: its wave, mode, amount (the gesture takes it up), its phase's step */
+        uint32_t bw0 = (uint32_t)p[P_MTBW];
+        bw = bw0 < MT_NB ? bw0 : 0u;
+        bm = (uint32_t)clamp(p[P_MTBM], 0, MB_N - 1);
+        ba = clamp(p[P_MTBA], 0, 127) * 2;
+        ba += (256 - ba) * md >> 15;                     /* (Q8, 0 .. 256) */
+        binc = bm == MB_5TH ? inc + (inc >> 1) : bm == MB_OCT || bm == MB_FM2 ? inc << 1 : bm == MB_SUB ? inc >> 1 :
+               bm == MB_SYNC ? inc + (inc >> 8) * (uint32_t)(ba * 7) : inc;   /* (SYNC: 1 .. 8) */
+    }
     /* (V10.9.59-60) the hold past DRIVE MT_HOLD0 (64; it was from 8, at once), its share 0 -> 5/8 from there to 127 (its
      * images harmonic: the grit), the crush past 110 (CRUSH and its kind there; it was from 64) */
     ds = dv > MT_HOLD0 ? 5080u * 97391u / (inc | 1u) : 0u;
@@ -238,7 +263,28 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     dgt = ((mt_gate((uint32_t)v->s[2], sp, pat, am, pi) << 8) - gt) / (int32_t)(n ? n : 1u);   /* (the chop's ramp, Q23) */
     for (i = 0; i < n; i++) {
         int32_t mi = mb + ((127 - mb) * (mo >> 7) >> 15), x, y, xi, sm;
-        x = mt_mix(w0, w1, fr, v->ph[0], v->ph[1], (v->ph[0] >> 1) | (uint32_t)v->s[5] << 31, mi);   /* (s[5]: the half phase's top bit) */
+        {   /* A (B first: FM bends A's phase), then the two met */
+            int32_t bx = 0;
+            uint32_t pa = v->ph[0];
+            if (bw) {
+                uint32_t pb = v->ph[2];
+                bx = bw <= MT_NW ? mt_osc(bw - 1u, pb, pb, pb >> 1, mi)
+                                 : lofi_float(MT_BF[bw - 1u - MT_NW], (uint32_t)v->s[2] >> 3, pb >> 19, &aux);
+                v->ph[2] = pb + binc;
+                if (bm == MB_FM || bm == MB_FM2) pa += (uint32_t)(bx * ba) << 10;   /* (the index: up to 2 turns) */
+            }
+            x = mt_mix(w0, w1, fr, pa, v->ph[1], (v->ph[0] >> 1) | (uint32_t)v->s[5] << 31, mi);   /* (s[5]: the half
+                                                         * phase's top bit) */
+            if (bw && bm != MB_FM && bm != MB_FM2) {
+                int32_t c = bm == MB_RING ? x * bx >> 15 : bm == MB_XOR ? (x ^ bx) & ~1023 : bx;
+                if (bm == MB_FOLD) {
+                    c = x + (bx * ba >> 7);
+                    c = c > 32767 ? 65534 - c : c < -32767 ? -65534 - c : c;
+                    x = c;
+                } else
+                    x += (c - x) * (bm == MB_SYNC ? 256 : ba) >> 8;
+            }
+        }
         mo += dm;
         x = softclip(x * drv >> 12) >> 1;
         /* TALK: the three formants, each its band x k (its peak 1) x its gain, over a little of the source (.4) */
@@ -293,7 +339,10 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                                                          * the sum under the clamp's 40000) */
         }
         y = clamp(y, -40000, 40000) * (gt >> 8) >> 15; gt += dgt;   /* (the chop, the sub with it; 32-bit) */
-        if (v->ph[0] + inc < v->ph[0]) v->s[5] ^= 1;     /* (V10.9.50: the cycle's wrap, the half phase on) */
+        if (v->ph[0] + inc < v->ph[0]) {                 /* (V10.9.50: the cycle's wrap, the half phase on) */
+            v->s[5] ^= 1;
+            if (bm == MB_SYNC) v->ph[2] = 0;             /* (V10.9.65: SYNC, B restarted) */
+        }
         v->ph[0] += inc; v->ph[1] += inc2;
         out[i] += voice_amp(y >> 1, m, i) << 1;
     }

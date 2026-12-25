@@ -413,6 +413,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
     if (id == P_DKEYMODE && ENGINES[eng_idx(t->eng_req)] == &ENG_DRUM) return &DKEYMODE_DESC;
     if ((id == P_VLANG || id == P_VLYR || id == P_VCONS) && ENGINES[eng_idx(t->eng_req)] == &ENG_FORMANT)
         return id == P_VLANG ? &VLANG_DESC : id == P_VLYR ? &VLYR_DESC : &VCONS_DESC;
+    if (id - P_MTBW < 3u && ENGINES[eng_idx(t->eng_req)] == &ENG_MUTANT)   /* (V10.9.65) MUTANT's B MODE AMT */
+        return &MT_BDESC[id - P_MTBW];
     if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
         const engine_t *e = ENGINES[eng_idx(t->eng_req)];
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
@@ -1100,6 +1102,8 @@ static const page_t PAGES[] = {
     {"OTT", FAM_FX, SC_TRACK, GR_NONE, {ID_OT0, ID_OT0 + 1u, ID_OT0 + 2u, ID_OT0 + 3u}},   /* (V10.8.71, BYTE's) the track's
                                                          * two-band up / down compressor (FX > TRACK's fourth, after AUTO
                                                          * PAN; last: the rows' indices kept) */
+    {"MORE", FAM_EDIT, SC_TRACK, GR_NONE, {P_MTBW, P_MTBM, P_MTBA, 0xFF}},   /* (V10.9.65) MUTANT's second wave: B MODE AMT
+                                                         * (last: the rows' indices kept; ui.c page_visible) */
 };
 #define SPLIT_PAGE(pg) ((uint32_t)((pg)->graph - GR_SPLIT) < 2u)
 #define FIT_PAGE(pg) ((pg)->graph == GR_STEPS && (pg)->id[1] == 0xFFu)   /* RHYTHM (BAR: KNOB 2 LEN) */

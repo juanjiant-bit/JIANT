@@ -716,6 +716,8 @@ static int page_visible(uint32_t i)
                !(FELUCCA_FM4 && trk_eng(TSEL) == ENGI_DIGITAL);
     if (PAGES[i].graph >= GR_FMOP && PAGES[i].graph <= GR_FMENV)   /* (0.6.10) OPERATOR, OP ENV, OPERATOR 2: FM6's */
         return trk_eng(TSEL) == ENGI_FM6;
+    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_MTBW)   /* (V10.9.65) MUTANT's second wave */
+        return trk_engp(TSEL) == &ENG_MUTANT;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_WRDEP)   /* (0.7.8) ROTOR: WHEEL's */
         return trk_engp(TSEL) == &ENG_WHEEL;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_LRTRG && PAGES[i].title[0] == 'M')   /* (0.6.12) RETRIG: LOFI BYTE /
@@ -1763,6 +1765,8 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         t->p[P_MTIME] = e == &ENG_LOFI;               /* (math-pitch) TIME LOCK (MT_LOCK): the note its pitch, not its
                                                          * rhythm (DRUM's IMAGE: 0, as the loop above left it) */
     }
+    if (e == &ENG_MUTANT)                             /* (V10.9.65) B OFF, MIX, 0 (the lane levels' 127 there) */
+        t->p[P_MTBW] = t->p[P_MTBM] = t->p[P_MTBA] = 0;
     if (e == &ENG_FORMANT) {                          /* (0.8.5) VOICE's words: LANG, LYRIC (0: its vowels) */
         t->p[P_VLANG] = (int16_t)(e->presets[pi].xp & 3u);
         t->p[P_VLYR] = (int16_t)(e->presets[pi].xp >> 2);
