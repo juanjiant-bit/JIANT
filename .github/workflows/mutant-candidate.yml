@@ -66,6 +66,8 @@ jobs:
             timeout 120 "/tmp/$suite"
           done
           FELUCCA_REPIN=keep python3 tools/build.py
+          echo "== the largest code symbols (flash headroom work) =="
+          "$JIELI_TOOLCHAIN/common/bin/objdump" -t build/felucca.elf | awk '$4 ~ /text|rodata/ {print strtonum("0x"$5), $NF}' | sort -rn | head -400 || true
       - name: Stage firmware
         run: |
           mkdir -p stage/build
