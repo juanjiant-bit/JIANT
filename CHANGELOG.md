@@ -6,7 +6,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
 | Version | Date | Status |
 | --- | --- | --- |
-| V10.9.68 | 2026-12-26 | Beta (the installer's beta) |
+| V10.9.69 | 2026-12-26 | Beta (the installer's beta) |
+| V10.9.68 | 2026-12-26 | Beta |
 | V10.9.66 | 2026-12-25 | Beta |
 | V10.9.65 | 2026-12-25 | Beta |
 | V10.9.64 | 2026-12-24 | Beta |
@@ -93,6 +94,12 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 > 31 October 2026 are much older builds with the same names; they are covered under "Older versions" at the end.
 
 ---
+
+## V10.9.69 (beta) — palm mute and bend on ELÉCTRICA (2026-12-26)
+
+- **OCT- is a palm mute** on an ELÉCTRICA track (the owner: "OCT- should momentarily turn the release on and off for more realistic staccato or open takes"): held, the strings are damped in ~12 ms (they last ~0.2 s, darker); let go, they ring open. It works with a note sounding or not. There it is no vibrato and no octave down: the octave is EDIT › LEVEL › OCTAVE.
+- **OCT+ on a note**, MENU › AUDIO › OCT BEND's bend, rises in ~120 ms on ELÉCTRICA (300 ms on the other engines).
+- Both are recorded as automation, as ever. Without ELÉCTRICA in the firmware nothing changes.
 
 ## V10.9.68 (beta) — DRUM-R and ELÉCTRICA, to add from Studio (2026-12-26)
 

@@ -6,7 +6,8 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
-| V10.9.68 | 2026-12-26 | Beta (la beta del instalador) |
+| V10.9.69 | 2026-12-26 | Beta (la beta del instalador) |
+| V10.9.68 | 2026-12-26 | Beta |
 | V10.9.66 | 2026-12-25 | Beta |
 | V10.9.65 | 2026-12-25 | Beta |
 | V10.9.64 | 2026-12-24 | Beta |
@@ -94,6 +95,12 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 > al final.
 
 ---
+
+## V10.9.69 (beta) — palm mute y bend en ELÉCTRICA (2026-12-26)
+
+- **OCT- es un palm mute** en una pista ELÉCTRICA (el dueño: "OCT- debería activar/desactivar momentáneamente el release para tomas más realistas de staccato o notas abiertas"): mantenido, las cuerdas se apagan en ~12 ms (duran ~0,2 s y más oscuras); al soltar, suenan abiertas. Funciona con una nota sonando o no. Ahí no hay vibrato ni octava abajo: la octava está en EDIT › LEVEL › OCTAVE.
+- **OCT+ sobre una nota**, el bend de MENU › AUDIO › OCT BEND, sube en ~120 ms en ELÉCTRICA (300 ms en los otros motores).
+- Los dos se graban como automatización, como siempre. Sin ELÉCTRICA en el firmware, nada cambia.
 
 ## V10.9.68 (beta) — DRUM-R y ELÉCTRICA, para sumar desde Studio (2026-12-26)
 

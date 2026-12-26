@@ -647,6 +647,8 @@ recipes: [
 
 // ------------------------------------------------------------------------------------------- what's new (README's changelog, digested)
 news: [
+  {v: "V10.9.69 (beta)", items: [
+    ["ELÉCTRICA: OCT- mantenido es un palm mute (cuerdas apagadas al instante, abiertas al soltar) y OCT+ sobre una nota un bend más rápido.", "ELÉCTRICA: OCT- held is a palm mute (strings damped at once, open when let go) and OCT+ on a note a quicker bend."]]},
   {v: "V10.9.68 (beta)", items: [
     ["DRUM-R: ocho voces REAL en DRUM-X (golpes rearmados de una batería grabada) y ELÉCTRICA: EBASS y EGTR en STRING (pastilla, ampli, caja, acordes rasgueados). Se suman desde JIANT Studio › SONIDOS › MOTORES.", "DRUM-R: eight REAL voices in DRUM-X (hits rebuilt from a recorded kit) and ELÉCTRICA: EBASS and EGTR in STRING (pickup, amp, cabinet, strummed chords). Added from JIANT Studio › SOUNDS › ENGINES."],
     ["PANIC (PLAY mantenido) corta también las colas del reverb, el delay y el chorus.", "PANIC (PLAY held) cuts the reverb's, the delay's and the chorus's tails too."]]},
