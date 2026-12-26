@@ -330,6 +330,8 @@ jobs:
           # (studio) JIANT EAR, a separate sample firmware, as a beta: its own site built (web/ear/make_site.sh on its
           # branch) and kept here whole: the emulator, the installer, the editor
           if [ -d web/studio/ear ]; then cp -r web/studio/ear build/pages/studio/ear; fi
+          # (studio) JIANT 0πZ, the OP-Z engines: their installer and its sources (web/studio/opz)
+          if [ -d web/studio/opz ]; then cp -r web/studio/opz build/pages/studio/opz; fi
           # (videos) the presentation videos: Studio's home and the front page play them from here
           if [ -d web/studio/video ]; then cp -r web/studio/video build/pages/studio/video; fi
           if [ -d web/studio/lib ]; then cp -r web/studio/lib build/pages/studio/lib; fi   # (the sample library: Samples tab)

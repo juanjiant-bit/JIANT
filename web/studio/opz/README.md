@@ -1,0 +1,9 @@
+# JIANT 0πZ
+
+`index.html`: the installer (one file: the app and its twelve engines). A modified build of [zoon](https://github.com/sinedied/zoon)
+(GPL-3.0-or-later, Yohan Lasorsa) with JIANT's engines, look and texts, made in December 2026. `jiant-0pz-fuentes.zip`: its
+complete source (the patch over zoon's commit c15372afc6434544d12d65f5e8ea5f8e4a4019f5 and the engines). Licences: `LICENSE`,
+`THIRD_PARTY_NOTICES.md`. An independent project, not made or endorsed by teenage engineering, nor by zoon.
+
+Built outside this repository; a new version replaces both files together. Studio's home (`#opznews`) and its other devices
+page link here.

@@ -375,6 +375,15 @@
   @media (prefers-reduced-motion: reduce) { .herocue { animation: none; } #herocv { transition: none; } }
   .paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 18px 0 22px; }
   .news { margin: 18px 0 6px; padding: 16px 18px; border-left: 3px solid var(--hud); } .news h3 { margin: 6px 0 4px; font: 18px/1.2 var(--display); } .news p { margin: 0 0 10px; color: var(--dim); font-size: 14px; } .news .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  /* JIANT 0πZ: its wordmark, its engines as inks */
+  .news.opz h3 { margin: 10px 0 8px; line-height: 0; } .news.opz h3 img { width: min(330px, 100%); height: auto; }
+  .news.opz p.opzlead { color: inherit; font: 700 19px/1.3 var(--body); max-width: 34ch; margin-bottom: 8px; } .news.opz p { max-width: 74ch; }
+  .opzeng { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; } .opzeng i { font: 700 11px/1 var(--mono, monospace); letter-spacing: .06em; padding: 6px 8px; border-radius: 99px; color: #050409; background: #ffd21a; }
+  .opzeng i:nth-child(6n+2) { background: #ff8fd8; } .opzeng i:nth-child(6n+3) { background: #5cc8ff; } .opzeng i:nth-child(6n+4) { background: #ff7a3c; } .opzeng i:nth-child(6n+5) { background: #b9a2ff; } .opzeng i:nth-child(6n) { background: #2fd08a; }
+  .news.opz p.opzwarn { margin: 12px 0 0; font-size: 13px; }
+  :root:not([data-skin="byte"]) .news.opz { background: linear-gradient(90deg, rgba(167,123,255,.26), rgba(255,210,26,.10)); }
+  :root[data-skin="ear"] .news.opz { background: #0b0810; color: #efe6c8; } :root[data-skin="ear"] .news.opz p { color: #b7aec9; } :root[data-skin="ear"] .news.opz p.opzlead { color: #efe6c8; }
+  html:root[data-skin="ear"] .news.opz { background: #0b0810; color: #efe6c8; } html:root[data-skin="ear"] .news.opz p { color: #b7aec9; } html:root[data-skin="ear"] .news.opz p.opzlead { color: #efe6c8; }
   .pathcard { text-align: left; background: var(--panel); border: var(--border) solid var(--line); padding: 16px 18px; cursor: pointer; color: var(--fg); position: relative; }
   .pathcard h3 { margin: 6px 0 4px; font: 18px/1.2 var(--display); } .pathcard p { margin: 0; color: var(--dim); font-size: 14px; }
   .pathcard:hover { border-color: var(--hud); box-shadow: 0 0 18px color-mix(in srgb, var(--hud) 25%, transparent); }
@@ -1328,6 +1337,15 @@
       <span class="herocue" aria-hidden="true"></span>
     </div>
     <svg class="wavelines" id="wavelines" viewBox="0 0 600 64" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="card news opz" id="opznews" role="note">
+      <span class="eyebrow" data-t="opzE"></span>
+      <h3><img src="img/opz-logo.svg" alt="JIANT 0πZ" width="330" height="36"></h3>
+      <p class="opzlead" data-t="opzT"></p>
+      <p data-t="opzP"></p>
+      <div class="opzeng" aria-hidden="true"><i>DRUM-X</i><i>ANALOG</i><i>WAVE</i><i>MATH</i><i>FM6</i><i>ELÉCTRICA</i><i>SMP</i><i>DUB</i><i>VERB</i><i>TAPE</i><i>VOICE</i><i>BUS</i></div>
+      <div class="row"><a class="btn" href="opz/index.html" data-t="opzGo"></a><a class="btn ghost" href="opz/jiant-0pz-fuentes.zip" download data-t="opzSrc"></a></div>
+      <p class="opzwarn" data-t="opzW"></p>
+    </div>
     <div class="card news" id="homenews" role="note">
       <span class="eyebrow" data-t="newsE"></span>
       <h3 data-t="newsT"></h3>
