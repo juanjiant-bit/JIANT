@@ -70,6 +70,17 @@ int main(int argc, char **argv)
       play(pidx("E.GTR CLEAN"), LD, 1, -1, 127); for (k = FS / 10u; k < FS; k++) { b += (double)buf[k] * buf[k]; if (fabs((double)buf[k]) > pb) pb = fabs((double)buf[k]); }
       a = pa / sqrt(a / (FS - FS / 10u)); b = pb / sqrt(b / (FS - FS / 10u));
       snprintf(w, sizeof w, "DRIVE up: compressed (crest %.2f -> %.2f)", a, b); ok(b < a, w); }
+    { double o = 0, m = 0, oh = 0, mh = 0; uint32_t k;   /* (V10.9.69) OCT- held: a palm mute, the note shorter and darker */
+      uint8_t pmn[1] = {40};
+      memset(elec_pm, 0, sizeof elec_pm); play(pidx("E.GTR CLEAN"), pmn, 1, -1, -1);
+      for (k = FS / 4u; k < FS / 2u; k++) o += fabs((double)buf[k]);
+      for (k = FS / 4u + 1u; k < FS / 2u; k++) oh += fabs((double)buf[k] - buf[k - 1]);
+      elec_pm[0] = 65535u; play(pidx("E.GTR CLEAN"), pmn, 1, -1, -1); elec_pm[0] = 0;
+      for (k = FS / 4u; k < FS / 2u; k++) m += fabs((double)buf[k]);
+      for (k = FS / 4u + 1u; k < FS / 2u; k++) mh += fabs((double)buf[k] - buf[k - 1]);
+      snprintf(w, sizeof w, "palm mute: 0.25 .. 0.5 s at %.3f of the open string's, its highs %.2f of its level", m / o, (mh / m) / (oh / o));
+      ok(m < 0.25 * o && mh / m < oh / o, w);
+      ok(elec_trk(&trk[0]) && !elec_trk(&trk[1]), "elec_trk: the ELECTRICA track, not another"); }
     printf("elec: %d fail\n", bad);
     return bad != 0;
 }

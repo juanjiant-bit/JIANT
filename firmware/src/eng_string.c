@@ -45,6 +45,11 @@ typedef struct { int16_t z[5][4]; int32_t sag, di, tl, age, strum; } elec_t;   /
                                                           * scale: the pool's room) */
 static elec_t elec_z[NTRK][6] __attribute__((section(".pool")));   /* (the RAM is full: the pool's; six voices, as the lines) */
 static uint8_t elec_dir[NTRK] __attribute__((section(".pool")));                           /* (the strum's direction, turned each chord) */
+/* (V10.9.69, the owner: "OCT- debería activar/desactivar momentáneamente el release ... staccato o notas abiertas")
+ * OCT- on an ELÉCTRICA track a palm mute: held, every string damped (its loss up, its highs down) in ~12 ms, open again
+ * when let go; seq.c kx_block its ramp (0..65535, OCT-'s, no vibrato there), ui_input.c oct_key the key */
+static uint16_t elec_pm[NTRK] __attribute__((section(".pool")));
+static inline int elec_trk(const track_t *t) { return t->engine == ENGI_STRING && t->p[P_E0] >= SX_EB && t->p[P_E0] < SX_NE; }
 static inline int32_t elec_bq(int16_t *z, const int32_t *c, int32_t x)   /* (x, y at half scale, int16) */
 {
     int32_t y = (int32_t)((mul64(c[0], x) + mul64(c[1], z[0]) + mul64(c[2], z[1]) - mul64(c[3], z[2]) - mul64(c[4], z[3])) >> 28);
@@ -61,6 +66,8 @@ static inline int32_t elec_sat(int32_t x)               /* tanh within ~2 % (a c
 }
 static const param_desc_t STR_ELEC[3] = {
     {"DRIVE", F_PCT, 0, 127, 40, 0}, {"TONE", F_PCT, 0, 127, 64, 0}, {"STRUM", F_PCT, 0, 127, 40, 0}};
+#else
+#define elec_trk(t) 0
 #endif
 /* (p10) FDBK: a guitar's feedback. Plucked as PLUCK, then an amp hears the string and plays it back into it: the BODY
  * page becomes the amp's. GAIN how much comes back, DIST the amp's drive (a soft clip: the loop's own limiter),
@@ -221,6 +228,9 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     const int32_t el = 0;
 #endif
     uint32_t ft = 0, mv = v->ph[0];
+#if FELUCCA_ELEC
+    const int32_t pm = el ? (int32_t)elec_pm[(uint32_t)(t - trk) % NTRK] : 0;   /* (V10.9.69: the palm mute, 0..65535) */
+#endif
     int32_t br = clamp(p[P_E2] + ((m->shape - (64 << 8)) >> 8), 0, 127), a;
 #if FELUCCA_ELEC
     if (el) br = clamp(br - (int32_t)(e->age >> 13), 0, 127);   /* (its highs die first: BRIGHT down ~5 a second) */
@@ -228,6 +238,7 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     a = 5000 + br * 218;
 #if FELUCCA_ELEC
     if (el) a = 22000 + br * 84;                         /* (a steel string: bright, its loss a pass far less than a nylon's) */
+    if (pm) a -= (int32_t)(((int64_t)(a - 12000) * pm) >> 16);   /* (muted: the palm on it, darker) */
 #endif
     int32_t s15 = clamp(p[P_E4], 0, 127) * 193, comp, dly, di, fr, g, pk = 0;
     if (fb) {                                            /* (p10) FDBK: the BODY page is the amp's */
@@ -274,6 +285,12 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         if ((v->ph[1] >> 16) < 512u)                     /* (under ~-36 dB: damped out, no limit cycle left ringing) */
             g = (g * 29000) >> 15;
     }
+#if FELUCCA_ELEC
+    if (pm) {                                            /* (V10.9.69) the palm mute: the string's decay ~0.2 s */
+        int32_t gm = (g * str_gain(per << d, 30)) >> 15;
+        g += (int32_t)(((int64_t)(gm - g) * pm) >> 16);
+    }
+#endif
     uint32_t vsh = VH_SH(), st;                         /* (V10.7.56, voice.c voice_half: half 2) at half the rate the loop
                                                          * still runs on the full rate's time (its line, its period, no
                                                          * resampling at a change of rate: in tune, seamless); each output

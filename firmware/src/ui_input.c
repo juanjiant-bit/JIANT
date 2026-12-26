@@ -2139,6 +2139,13 @@ static __attribute__((noinline)) void oct_key(uint32_t b, uint32_t both)
         kx_g[b == B_OCTUP] |= (uint8_t)m;
         return;
     }
+#if FELUCCA_ELEC
+    if (b == B_OCTDN && elec_trk(TSEL) && (fm1_in.buttons & both) != both) {   /* (V10.9.69) ELÉCTRICA: OCT- the palm mute,
+                                                         * held, with a note or not (its octave: EDIT > LEVEL OCTAVE) */
+        kx_g[0] |= (uint8_t)(m | 1u << song.sel);
+        return;
+    }
+#endif
     if ((fm1_in.buttons & both) == both)
         song.octave = 0;
     else

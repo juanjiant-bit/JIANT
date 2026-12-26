@@ -295,12 +295,17 @@ static __attribute__((noinline)) void kx_block(void)
         g = ((kx_g[0] >> i) & 1u) | ((kx_g[1] >> i) & 1u) << 1 | (g & 3u);
         if (drum_track(&trk[i]))
             g = 0;
+        x = FELUCCA_ELEC && elec_trk(&trk[i]);      /* (V10.9.69) ELÉCTRICA: OCT- its palm mute (~12 ms), OCT+ a bend of ~120 ms */
         for (k = 0; k < 2u; k++)
-            kx_amt[i][k] = (uint16_t)clamp(kx_amt[i][k] + ((g >> k) & 1u ? 1 : -1) * (k ? KX_STEP(300) : KX_STEP(200)), 0, 65535);
+            kx_amt[i][k] = (uint16_t)clamp(kx_amt[i][k] + ((g >> k) & 1u ? 1 : -1) * (x ? (k ? KX_STEP(120) : KX_STEP(12)) : (k ? KX_STEP(300) : KX_STEP(200))), 0, 65535);
+#if FELUCCA_ELEC
+        elec_pm[i] = x ? kx_amt[i][0] : 0u;
+#endif
+        q = x;
         kx_ph[i] = (uint16_t)(kx_amt[i][0] ? kx_ph[i] + 65536u * 11u * CTL / 2u / (uint32_t)FS : 0u);   /* 5.5 Hz, from its middle */
         g = kx_route(i);                            /* (V10.7.22) a route from OCT- (bit 0) / OCT+ (bit 1): not the pitch */
         x = g & 2u ? 0 : kx_shape(i, 1u);           /* the bend: smoothstep, Q12 (0..4096) */
-        v = g & 1u ? 0 : kx_shape(i, 0u);           /* the vibrato: a sine, near enough (Q15) */
+        v = g & 1u || q ? 0 : kx_shape(i, 0u);      /* the vibrato: a sine, near enough (Q15); ELÉCTRICA none */
         kx_q8[i] = ((90 * (int32_t)kx_amt[i][0] >> 16) * v >> 15) + ((int32_t)kx_semi * x >> 4);
         if (mo_lvl != MO_ALL)
             continue;
