@@ -41,13 +41,15 @@ static const int32_t ELEC_BQ[2][5][5] = {
     {{6781786, 13563572, 6781786, -441432402, 200124089}, {269098957, -534571597, 265503162, -534571597, 266166663}, {266810923, -525265858, 258935116, -525265858, 257310583}, {271155024, -497943721, 236861399, -497943721, 239580966}, {16954595, 33909189, 16954595, -322478010, 121860933}},   /* bass: lp 2400 Hz Q1.15 +0.0 dB; pk 75 Hz Q1.00 +4.0 dB; pk 300 Hz Q1.20 -3.0 dB; pk 1400 Hz Q1.60 +1.5 dB; lp 4200 Hz Q0.75 +0.0 dB */
     {{14234338, 28468675, 14234338, -385530608, 174032502}, {269160786, -533288980, 264193695, -533288980, 264919025}, {264841529, -516467818, 252552357, -516467818, 248958430}, {274543426, -483883220, 225700335, -483883220, 231808305}, {20978035, 41956070, 20978035, -289237274, 104713959}},   /* gtr: lp 3600 Hz Q1.15 +0.0 dB; pk 110 Hz Q1.00 +3.0 dB; pk 420 Hz Q1.00 -4.0 dB; pk 1800 Hz Q1.50 +2.5 dB; lp 4800 Hz Q0.72 +0.0 dB */
 };
-typedef struct { int32_t z[5][4], sag, di, tl, age, strum; } elec_t;   /* (z: each biquad's x1 x2 y1 y2) */
-static elec_t elec_z[NTRK][NVOICE] __attribute__((section(".pool")));   /* (the RAM is full: the pool's) */
+typedef struct { int16_t z[5][4]; int32_t sag, di, tl, age, strum; } elec_t;   /* (z: each biquad's x1 x2 y1 y2, at half
+                                                          * scale: the pool's room) */
+static elec_t elec_z[NTRK][6] __attribute__((section(".pool")));   /* (the RAM is full: the pool's; six voices, as the lines) */
 static uint8_t elec_dir[NTRK] __attribute__((section(".pool")));                           /* (the strum's direction, turned each chord) */
-static inline int32_t elec_bq(int32_t *z, const int32_t *c, int32_t x)
+static inline int32_t elec_bq(int16_t *z, const int32_t *c, int32_t x)   /* (x, y at half scale, int16) */
 {
     int32_t y = (int32_t)((mul64(c[0], x) + mul64(c[1], z[0]) + mul64(c[2], z[1]) - mul64(c[3], z[2]) - mul64(c[4], z[3])) >> 28);
-    z[1] = z[0]; z[0] = x; z[3] = z[2]; z[2] = y;
+    y = clamp(y, -32767, 32767);
+    z[1] = z[0]; z[0] = (int16_t)clamp(x, -32767, 32767); z[3] = z[2]; z[2] = (int16_t)y;
     return y;
 }
 static inline int32_t elec_sat(int32_t x)               /* tanh within ~2 % (a clamped Pade: x (27 + x^2) / (27 + 9 x^2)), Q15 */
@@ -55,7 +57,7 @@ static inline int32_t elec_sat(int32_t x)               /* tanh within ~2 % (a c
     int32_t x2;
     x = clamp(x, -3 * 32768, 3 * 32768);
     x2 = (int32_t)(mul64(x, x) >> 15);
-    return (int32_t)(mul64(x, 27 * 32768 + x2) / (27 * 32768 + 9 * x2));
+    return x * ((27 * 32768 + x2) >> 7) / ((27 * 32768 + 9 * x2) >> 7);   /* (32-bit: no 64-bit division here) */
 }
 static const param_desc_t STR_ELEC[3] = {
     {"DRIVE", F_PCT, 0, 127, 40, 0}, {"TONE", F_PCT, 0, 127, 64, 0}, {"STRUM", F_PCT, 0, 127, 40, 0}};
@@ -146,9 +148,9 @@ static void string_note_on(track_t *t, voice_t *v)
 #if FELUCCA_ELEC
     if (mode >= SX_EB) {                                 /* (V10.9.68) ELÉCTRICA: fingers (a soft bump), a pick (its
                                                           * triangle); strummed after the notes struck with it */
-        uint32_t tk = (uint32_t)(t - trk) % NTRK, vi = (uint32_t)(v - t->v) % NVOICE, j, rank = 0;
+        uint32_t tk = (uint32_t)(t - trk) % NTRK, vi = (uint32_t)(v - t->v) % 6u, j, rank = 0;
         elec_t *e = &elec_z[tk][vi];
-        for (j = 0; j < NVOICE; j++)
+        for (j = 0; j < 6u; j++)
             if (j != vi && t->v[j].active && elec_z[tk][j].age == 0) rank++;
         if (!rank) elec_dir[tk] ^= 1u;                   /* (a chord's first: down, then up, in turn) */
         if (!v->env) memset(e, 0, sizeof *e);
@@ -209,7 +211,7 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     int32_t fb = p[P_E0] == SX_FDBK, fk = 0, fdr = 0, fdo = 0, fol = 0, fz0 = 0, mvo = 0;
 #if FELUCCA_ELEC
     int32_t el = p[P_E0] >= SX_EB && p[P_E0] < SX_NE, eb = p[P_E0] == SX_EB, edrv = 0, etone = 0, ptap = 0;
-    elec_t *e = &elec_z[(uint32_t)(t - trk) % NTRK][(uint32_t)(v - t->v) % NVOICE];
+    elec_t *e = &elec_z[(uint32_t)(t - trk) % NTRK][(uint32_t)(v - t->v) % 6u];
     if (el) {
         bow = 0; body = 0;
         edrv = 4096 + clamp(p[P_E5], 0, 127) * (eb ? 160 : 1100);   /* (Q12: x1 .. x6 a bass, x1 .. x35 a guitar) */
@@ -338,15 +340,18 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
 #endif
         if (el && !ELEC_NOPOST) {                       /* the pickup, the amp, the cabinet */
             const int32_t (*C)[5] = ELEC_BQ[!eb];
-            int32_t c = s - b[(w + SL - (uint32_t)ptap) % SL], x, lv;
-            c += (int32_t)(mul64((int32_t)(mul64(c, c) >> 15), 11469) >> 15);   /* (a coil's asymmetry: + 0.35 x^2) */
+            int32_t c = (s - b[(w + SL - (uint32_t)ptap) % SL]) >> 1, x, lv;   /* (half scale: the int16 states) */
+            c += (int32_t)(mul64((int32_t)(mul64(c, c) >> 14), 11469) >> 15);   /* (a coil's asymmetry: + 0.35 x^2) */
             c = elec_bq(e->z[0], C[0], c);                /* (its resonance) */
-            x = (int32_t)(mul64(c, edrv) >> 12);
-            x = x > 0 ? (int32_t)(mul64(x, 32768) / (32768 + x)) : (int32_t)(mul64(x, 32768) / (32768 - (x * 3 >> 2)));   /* (a triode: soft, uneven) */
+            x = (int32_t)(mul64(c, edrv) >> 11);         /* (back to full scale, driven) */
+            x = clamp(x, -(1 << 22), 1 << 22);
+            x = x > 0 ? (x << 7) / ((32768 + x) >> 8) : (x << 7) / ((32768 - (x * 3 >> 2)) >> 8);   /* (a triode: soft, uneven; 32-bit) */
             lv = x < 0 ? -x : x;
             e->sag += (int32_t)(mul64(lv - e->sag, lv > e->sag ? 98 : 7) >> 15);   /* (the supply sagging: ~7 ms in, ~150 ms out) */
-            x = elec_sat((int32_t)(mul64(x, 49152) / (32768 + (e->sag * clamp(p[P_E5], 0, 127) >> 9))));   /* (its sag: down to -4 dB driven hard) */
-            for (uint32_t q = 1; q < 5u; q++) x = elec_bq(e->z[q], C[q], x);   /* (the cabinet) */
+            x = elec_sat(((x * 3 >> 1) << 10) / ((32768 + (e->sag * clamp(p[P_E5], 0, 127) >> 9)) >> 5));   /* (its sag: down to -4 dB driven hard) */
+            x >>= 1;
+            for (uint32_t q = 1; q < 5u; q++) x = elec_bq(e->z[q], C[q], x);   /* (the cabinet, half scale) */
+            x <<= 1;
             e->tl += (int32_t)(mul64(x - e->tl, 9000) >> 15);   /* TONE: under 64 darker, over it brighter (~2 kHz) */
             x += (int32_t)(mul64(x - e->tl, (etone - 64) * 512) >> 15);
             if (eb) { e->di += (int32_t)(mul64(s - e->di, 6554) >> 15); x = (int32_t)((mul64(x, 19661) + mul64(e->di, 18022)) >> 15); }   /* (the bass's DI under the cab) */
