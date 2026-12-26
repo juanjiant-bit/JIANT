@@ -1137,8 +1137,10 @@ def check(img, syms, dis, rt):
     notes.append(f"LOWBUF {sym('_low_end') - sym('_low_start')} B of 32768 B (linker-enforced)")
     if bss > 96 * 1024:
         errors.append("RAM region overflow")
-    if POOL_END - pool_top < 8192:                # keep >= 8 KiB of the pool spare
-        errors.append(f"pool headroom {POOL_END - pool_top} B < 8192 B")
+    room = int(os.environ.get("FELUCCA_POOL_HEADROOM", "8192"))   # (V10.9.68) keep >= 8 KiB of the pool spare (a margin
+    # to grow in: nothing runs there); a Studio build with extra engines (engine-build.yml) keeps 1 KiB
+    if POOL_END - pool_top < room:
+        errors.append(f"pool headroom {POOL_END - pool_top} B < {room} B")
     # (JIANT 0.6.78) the RAM code at the pool's top: a call reaches +-4 MiB (app.ld), so from the lowest RAM code
     # address the XIP image must end within 4 MiB; and the room left for RAM code
     # (0.7.5) what must be in reach is what RAM code calls, not the whole image: the calls in .ram_text (none),

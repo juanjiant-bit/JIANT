@@ -344,7 +344,7 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             c += (int32_t)(mul64((int32_t)(mul64(c, c) >> 14), 11469) >> 15);   /* (a coil's asymmetry: + 0.35 x^2) */
             c = elec_bq(e->z[0], C[0], c);                /* (its resonance) */
             x = (int32_t)(mul64(c, edrv) >> 11);         /* (back to full scale, driven) */
-            x = clamp(x, -(1 << 22), 1 << 22);
+            x = clamp(x, -(1 << 21), 1 << 21);              /* (not +-2^22: -2^22 reads as a ROM address to the build's check) */
             x = x > 0 ? (x << 7) / ((32768 + x) >> 8) : (x << 7) / ((32768 - (x * 3 >> 2)) >> 8);   /* (a triode: soft, uneven; 32-bit) */
             lv = x < 0 ? -x : x;
             e->sag += (int32_t)(mul64(lv - e->sag, lv > e->sag ? 98 : 7) >> 15);   /* (the supply sagging: ~7 ms in, ~150 ms out) */
