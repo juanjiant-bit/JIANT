@@ -53,6 +53,8 @@ jobs:
           /tmp/free_loop
           cc -O1 -w -Wno-implicit-function-declaration -Ibuild/gen -Ifirmware/src tests/drumx_ref_test.c -lm -o /tmp/drumx_ref
           /tmp/drumx_ref
+          cc -O1 -w -Wno-implicit-function-declaration -Ibuild/gen -Ifirmware/src tests/drumx_real_test.c -lm -o /tmp/drumx_real
+          /tmp/drumx_real
           cc -O1 -w -Wno-implicit-function-declaration -Ibuild/gen -Ifirmware/src -Itests tests/mutant_test.c -lm -o /tmp/mutant
           /tmp/mutant
           cc -O1 -w -Wno-implicit-function-declaration -Ibuild/gen -Ifirmware/src tests/mutant_store_test.c -lm -o /tmp/mutant_store

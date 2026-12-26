@@ -1,0 +1,257 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
+/* DRUM-R (V10.9.68, the owner: "un drum machine que emule textura y comportamiento de drums reales"): DRUM-X's REAL
+ * voices, a sound's WAVE past the REF ones (dx_fml DXR_RLB ..: R KICK, R SNARE, R CLAP, R HATCL, R HATOP, R TOM, R RIM,
+ * R OBJECT). Not samples: each hit rebuilt from what an analysis of a recorded one found (tools/drumr, drumx_real_kit.h):
+ *   its modes      up to 8 decaying sines (complex rotations, Q27 state, Q30 coefficients) at half the rate, linearly
+ *                  back up; the low ones' glide (a skin's pitch falling as it settles) on their coefficients every 16
+ *   its attack     the first 7 ms of what the modes leave, as recorded (mu-law), read at the pitch's rate
+ *   its texture    12 bands' levels over time (the wires, the cymbal's wash, the room): random-phase frames of 256
+ *                  points, hop 64, hann, overlap-added (a real inverse FFT: 128 complex points), each bin's level
+ *                  log-interpolated between the bands
+ *   its force      the velocity's tilt as the recordings' own soft hits had it against the hard one (a soft kick darker,
+ *                  a snare's ghost a touch brighter: its wires); the level as every DRUM-X sound's
+ * The knobs (64: as recorded): PITCH +-1 octave (R TOM: which of three toms, then +-4 semitones), PMOD the glide (0
+ * none, 64 the recording's, 127 x2), DECAY the rings' length (x0.4 .. x2.4; R HATCL: tight, closed, loose; R HATOP: half,
+ * open), NOISE the texture's level (+-9 dB), COLOR the brightness (+-0.4 octave a decade; R SNARE: the centre, the edge;
+ * R OBJECT: wood, plate, glass, a drop). A voice's state its own (dxr_v, a lane's), ~0.8 KB. FELUCCA_DRUMR (core.h): 0 it
+ * is not built (the default image), 1 it is (a Studio build that leaves engines out for its ~16 KB). */
+#if FELUCCA_DRUMR
+#include "drumx_real_kit.h"
+#define DXR_RLN 8u
+#define DXR_RLB (DR_BASE + DR_N)                         /* (dx_fml: 54 .. 61) */
+#define DXR_NF 256u
+#define DXR_HOP 64u
+#define DXR_HANN(i) ((32768 - sine_i(((uint32_t)(i) << 24) + 0x40000000u)) >> 1)   /* (Q15) */
+typedef struct {
+    int32_t zr[8], zi[8], c[8], s[8], r30[8];
+    uint32_t w[8], t, rng;
+    int32_t ratio16, dsc16, tilt16, ngl16, glq16, y0, y1;
+    uint16_t m, fi, np; uint8_t nlow, hit, tex;
+    uint8_t e0[12], e1[12];                              /* the texture's stored frames fi and fi + 1 */
+    int16_t ola[DXR_NF]; uint8_t op;                     /* (op: the ring's place, 0 .. 255) */
+} dxr_t;
+static dxr_t dxr_v[8];
+static int32_t dxr_re[DXR_NF / 2u], dxr_im[DXR_NF / 2u];   /* (the FFT's: one at a time) */
+/* 2^(x / 65536), Q16 (dx_pow2 for the fraction, shifts for the octaves; x in -30 .. 15 octaves) */
+static int32_t dxr_exp2(int32_t x)
+{
+    int32_t e = x >> 16; uint32_t m = dx_pow2(((uint32_t)x & 0xFFFFu) >> 4);   /* (Q16 in [1, 2)) */
+    return e >= 15 ? 0x7FFFFFFF : e >= 0 ? (int32_t)(m << e) : e > -31 ? (int32_t)(m >> -e) : 0;
+}
+/* log2(x), Q16 (x > 0): the octave, the mantissa's on a quadratic (~0.005 octaves at worst) */
+static int32_t dxr_log2(uint32_t x)
+{
+    int32_t e = 31 - __builtin_clz(x | 1u); uint32_t f = e >= 16 ? x >> (e - 16) : x << (16 - e);   /* Q16 in [1, 2) */
+    int32_t t = (int32_t)(f - 65536u);                   /* log2(1 + t) ~ t (1.3758 - 0.3758 t), Q16 */
+    return (e << 16) + (int32_t)(mul64(t, 90163 - (int32_t)(mul64(t, 24628) >> 16)) >> 16);
+}
+static int32_t dxr_frame(uint32_t i)                     /* a stored frame's place (256-sample frames): dense for 70 ms,
+                                                          * then every 4th, 12th, 24th, 48th (export_lite3.py FT) */
+{
+    static const uint16_t ST[4] = {4, 12, 24, 48}, UP[4] = {44, 140, 284, 65535};
+    int32_t x = 12; uint32_t k;
+    if (i < 12u) return (int32_t)i;
+    i -= 12u;
+    for (k = 0; k < 4u; k++) {
+        uint32_t c = (UP[k] - (uint32_t)x + ST[k] - 1u) / ST[k];
+        if (i < c || k == 3u) return x + (int32_t)(i * ST[k]);
+        i -= c; x += (int32_t)(c * ST[k]);
+    }
+    return x;
+}
+static void dxr_row(dxr_t *r, const dxr_hit_t *h, uint32_t i, uint8_t *row, const uint8_t *prev)   /* stored frame i */
+{
+    uint32_t b;
+    if (i < 12u) { for (b = 0; b < 12u; b++) row[b] = h->e[i * 12u + b]; return; }
+    for (b = 0; b < 12u; b++, r->np++) {                 /* (4-bit steps of 1 dB from the frame before) */
+        int32_t q = (h->e[144u + (r->np >> 1)] >> (r->np & 1u ? 4 : 0)) & 15, v = prev[b] + 2 * (q >= 8 ? q - 16 : q);
+        row[b] = (uint8_t)clamp(v, 0, 255);
+    }
+}
+static void dxr_trig(dxr_t *r, const dxr_hit_t *h, uint32_t hit, int32_t semis16, int32_t dsc16, int32_t tilt16, int32_t ngl16, int32_t glq16)
+{
+    uint32_t k, rng = r->rng ? r->rng : 0x9E3779B9u;
+    memset(r, 0, sizeof *r);
+    r->rng = rng; r->hit = (uint8_t)hit; r->tex = 1;
+    semis16 += (int32_t)(noise32((int32_t *)&r->rng) >> 23) - 256;   /* (+-4 cents: no two alike) */
+    r->ratio16 = dxr_exp2(semis16 / 12); r->dsc16 = dsc16; r->tilt16 = tilt16; r->ngl16 = ngl16; r->glq16 = glq16;
+    for (k = 0; k < h->nm; k++) {
+        const dxr_mode_t *M = &h->m[k];
+        int32_t lg = (int32_t)(mul64(M->adb, 65536 / 256) * 1000 / 6021);   /* (dB x256 -> log2 Q16) */
+        lg += (int32_t)(mul64(dxr_log2(M->f4 / 4u + 1u) - dxr_log2(1000u), tilt16) >> 16);
+        int32_t a = (int32_t)(mul64(h->peak13, dxr_exp2(lg)) >> 2);   /* (Q13 x Q16 >> 2: Q27) */
+        uint32_t ph = (uint32_t)((int32_t)M->ph << 16);  /* (Q15 of pi: a turn 2^32) */
+        r->zr[k] = (int32_t)(mul64(a, sine_i(ph + 0x40000000u)) >> 15); r->zi[k] = (int32_t)(mul64(a, sine_i(ph)) >> 15);
+        /* the decay a sample at half the rate: 2^-(d log2(e) / 22050 / dsc) */
+        int32_t dl = (int32_t)((int64_t)M->d8 * (65536 / 8) * 1443 / 1000 / (FS / 2u));
+        dl = (int32_t)(((int64_t)dl << 16) / dsc16);
+        r->r30[k] = dxr_exp2(-dl) << 14;
+        r->w[k] = (uint32_t)(umul64(umul64(M->f4, (uint32_t)r->ratio16) >> 2, (uint32_t)(4294967296ull / (FS / 2u))) >> 16);
+        if (M->f4 < h->m[0].f4 * 16u / 5u) r->nlow = (uint8_t)(k + 1u);   /* (the skin's: below 3.2 x the lowest) */
+    }
+    dxr_row(r, h, 0, r->e0, r->e0); dxr_row(r, h, h->nfr > 1u ? 1u : 0u, r->e1, r->e0);
+}
+/* one texture frame, added at the ring */
+static void dxr_tex(dxr_t *r, const dxr_hit_t *h)
+{
+    int32_t L[12], fp, att, u, span, lpk, lr, k;
+    uint32_t b, i;
+    fp = (int32_t)((int64_t)r->m * DXR_HOP * r->ratio16 >> 8);   /* (Q16 frames of 256) */
+    att = (int32_t)(((uint32_t)(h->nraw > 384u ? 384u : h->nraw) << 16) >> 8);
+    if (fp > att) fp = att + (int32_t)(((int64_t)(fp - att) << 16) / r->dsc16);
+    r->m++;
+    if (fp > (dxr_frame(h->nfr - 1u) + 4) << 16) { r->tex = 0; return; }
+    while (r->fi + 1u < h->nfr && (dxr_frame(r->fi + 1u) << 16) <= fp) {   /* (on to the frames it is between) */
+        for (b = 0; b < 12u; b++) r->e0[b] = r->e1[b];
+        r->fi++;
+        if (r->fi + 1u < h->nfr) dxr_row(r, h, r->fi + 1u, r->e1, r->e0);
+    }
+    span = (dxr_frame(r->fi + 1u) - dxr_frame(r->fi)) << 16;
+    u = r->fi + 1u < h->nfr && span ? (int32_t)(((int64_t)(fp - (dxr_frame(r->fi) << 16)) << 16) / span) : 0;
+    u = clamp(u, 0, 65536);
+    lpk = dxr_log2(h->peak13) + (11 << 16);              /* (the peak Q13 -> Q24) */
+    for (b = 0; b < 12u; b++) {                          /* each band's level, log2 Q16 of Q24 */
+        int32_t q = r->e0[b] * 65536 + (int32_t)(((int64_t)(r->e1[b] - r->e0[b]) * u));
+        L[b] = lpk - (int32_t)((int64_t)q * 1000 / 12041) + r->ngl16 + (int32_t)(mul64(DXR_BLOG[b] - DXR_L1K, r->tilt16) >> 16);
+    }
+    /* each bin's level (k = 0 .. 128): its frequency back through the pitch, between the bands' centres; then the
+     * real inverse FFT's split: Z_k = (X_k + X*_{128-k}) + i e^{i 2 pi k / 256} (X_k - X*_{128-k}) */
+    lr = dxr_log2((uint32_t)r->ratio16) - (16 << 16);
+    {
+        static int32_t xr[DXR_NF / 2u + 1u], xi[DXR_NF / 2u + 1u];
+        for (i = 0, b = 0; i <= DXR_NF / 2u; i++) {
+            int32_t lf = DXR_BIN[i] - lr, lg, mg = 0;
+            uint32_t ph = noise32((int32_t *)&r->rng);
+            if (i && lf > DXR_BLOG[0] - 65536) {
+                while (b + 2u < 12u && DXR_BLOG[b + 1u] < lf) b++;
+                if (lf <= DXR_BLOG[0]) lg = L[0];
+                else if (lf >= DXR_BLOG[11]) lg = L[11];
+                else lg = L[b] + (int32_t)(((int64_t)(L[b + 1u] - L[b]) * (lf - DXR_BLOG[b])) / (DXR_BLOG[b + 1u] - DXR_BLOG[b]));
+                mg = dxr_exp2(lg - (16 << 16));          /* (Q24) */
+            }
+            xr[i] = (int32_t)(mul64(mg, sine_i(ph + 0x40000000u)) >> 15); xi[i] = (int32_t)(mul64(mg, sine_i(ph)) >> 15);
+        }
+        xi[0] = xi[DXR_NF / 2u] = 0;
+        for (k = 0; k < (int32_t)(DXR_NF / 2u); k++) {
+            int32_t ar = xr[k], ai = xi[k], br = xr[DXR_NF / 2u - (uint32_t)k], bi = -xi[DXR_NF / 2u - (uint32_t)k];   /* (b: X*_{128-k}) */
+            int32_t er = (ar + br) >> 1, ei = (ai + bi) >> 1, dr = (ar - br) >> 1, di = (ai - bi) >> 1;
+            uint32_t tw = (uint32_t)k << 24; int32_t c = sine_i(tw + 0x40000000u), s = sine_i(tw);
+            int32_t orr = (int32_t)((mul64(dr, c) - mul64(di, s)) >> 15), oi = (int32_t)((mul64(dr, s) + mul64(di, c)) >> 15);
+            dxr_re[k] = er - oi; dxr_im[k] = ei + orr;   /* (E + i O, halved: no overflow) */
+        }
+    }
+    {                                                    /* the 128-point inverse FFT, >> 1 a stage */
+        uint32_t n = DXR_NF / 2u, j, len;
+        for (i = 1, j = 0; i < n; i++) { uint32_t bb = n >> 1; for (; j & bb; bb >>= 1) j ^= bb; j |= bb;
+            if (i < j) { int32_t t = dxr_re[i]; dxr_re[i] = dxr_re[j]; dxr_re[j] = t; t = dxr_im[i]; dxr_im[i] = dxr_im[j]; dxr_im[j] = t; } }
+        for (len = 2; len <= n; len <<= 1)
+            for (i = 0; i < n; i += len)
+                for (k = 0; k < (int32_t)(len >> 1); k++) {
+                    uint32_t ph = (uint32_t)k * (0x80000000u / (len >> 1)) * 1u, p = i + (uint32_t)k, q = p + (len >> 1);
+                    int32_t wr = sine_i(ph + 0x40000000u), wi = sine_i(ph);
+                    int32_t tr = (int32_t)((mul64(dxr_re[q], wr) - mul64(dxr_im[q], wi)) >> 15), ti = (int32_t)((mul64(dxr_re[q], wi) + mul64(dxr_im[q], wr)) >> 15);
+                    dxr_re[q] = (dxr_re[p] - tr) >> 1; dxr_im[q] = (dxr_im[p] - ti) >> 1; dxr_re[p] = (dxr_re[p] + tr) >> 1; dxr_im[p] = (dxr_im[p] + ti) >> 1;
+                }
+    }
+    /* x[2n] = re, x[2n+1] = im; the level as the analysis' (scipy's istft x 1.68, the 1024-point levels on 256: x 287 on
+     * an FFT / 256; here / 128 and halved at the split: x 287), windowed, onto the ring */
+    for (i = 0; i < DXR_NF; i++) {
+        int32_t x = i & 1u ? dxr_im[i >> 1] : dxr_re[i >> 1], idx = (int32_t)((r->op + i) & 255u);
+        int32_t y = (int32_t)(mul64(x, 287 * (int32_t)DXR_HANN(i)) >> 24);   /* (Q24 x Q15 -> Q15) */
+        r->ola[idx] = (int16_t)clamp(r->ola[idx] + y, -32768, 32767);
+    }
+}
+static __attribute__((noinline)) void dx_real(const dx_lane_t *L, dx_voice_t *v, uint32_t m, int32_t morph, int32_t tune16,
+                                              int32_t dofs, int32_t *y, uint32_t n)
+{
+    dxr_t *r = &dxr_v[(L - dx_kit) & 7];
+    const dxr_lane_t *D = &DXR_L[m & 7u];
+    const dxr_hit_t *h;
+    int32_t q[DXP_N], z = 0;
+    uint32_t i, k;
+    if (!v->live && !v->trig) { for (i = 0; i < n; i++) y[i] = 0; return; }
+    morph = clamp(morph, 0, 127);
+    for (k = 0; k < DXP_N; k++) q[k] = L->a[k] + ((L->b[k] - L->a[k]) * morph) / 127;
+    q[DXP_DECAY] = clamp(q[DXP_DECAY] + dofs, 0, 127);
+    if (v->trig) {                                       /* a hit: which articulation, the knobs, the force */
+        uint32_t ai = 0; int32_t semis16, x, u, tilt16;
+        if (D->sel == 1u) { x = q[DXP_PITCH] * D->na * 65536 / 129; ai = (uint32_t)x >> 16; semis16 = ((x & 0xFFFF) - 32768) * 8; }
+        else semis16 = (q[DXP_PITCH] - 64) * 12288;      /* (+-1 octave) */
+        semis16 += tune16 * 4096;                        /* (tune16: 16 a semitone) */
+        if (D->sel == 2u) ai = (uint32_t)q[DXP_DECAY] * D->na / 129u;
+        if (D->sel == 3u) ai = (uint32_t)q[DXP_COLOR] * D->na / 129u;
+        h = &DXR_H[D->art[ai < D->na ? ai : 0u]];
+        u = 127 - clamp(v->sv ? v->sv : 127, 0, 127);    /* (sv 0: a full hit) */
+        tilt16 = D->sel == 3u ? 0 : (q[DXP_COLOR] - 64) * 819;   /* (+-0.4 log2 an octave) */
+        tilt16 += (int32_t)(h->vt4 * (65536 / 4) * 1000 / 6021) * u / 127;   /* (dB / octave x4 -> log2 an octave) */
+        dxr_trig(r, h, (uint32_t)(h - DXR_H), semis16, D->sel == 2u ? 65536 : (int32_t)dxr_exp2((q[DXP_DECAY] - 64) * 1280),
+                 tilt16, (q[DXP_NOISE] - 64) * 1536, q[DXP_PMOD] * 1024);
+        v->trig = 0; v->live = 1;
+    }
+    h = &DXR_H[r->hit];
+    {
+        int32_t lvl = h->lvl8, raw_n = h->nraw;
+        /* (Q16 output samples) where the texture's frames start, where the attack ends, where the texture fades in */
+        uint64_t st_out = ((uint64_t)(h->nraw > 384u ? h->nraw - 384u : 0u) << 32) / (uint32_t)r->ratio16;
+        uint64_t nr_out = ((uint64_t)h->nraw << 32) / (uint32_t)r->ratio16, fl = (256ull << 32) / (uint32_t)r->ratio16, w0 = nr_out > fl ? nr_out - fl : 0u;
+        for (i = 0; i < n; i++, r->t++) {
+            int32_t s;
+            if (!(r->t & 1u)) {                          /* the modes, at half the rate */
+                int64_t acc = 0;
+                if (!(r->t & 31u)) {                     /* their rotations (the glide) every 16 of their samples */
+                    int32_t gl = 0;
+                    if (h->g12 && r->glq16) {            /* g PMOD e^(-t ratio / tau) */
+                        int64_t x = (int64_t)r->t * r->ratio16 / FS * 1000000 / h->tau_us * 94548 >> 16;   /* (log2: t / tau / ln 2, Q16) */
+                        gl = x > (30 << 16) ? 0 : (int32_t)(mul64((int32_t)(mul64(h->g12 << 4, r->glq16) >> 16), dxr_exp2(-x)) >> 16);
+                    }
+                    for (k = 0; k < h->nm; k++) {
+                        uint32_t w = k < r->nlow ? (uint32_t)(umul64(r->w[k], (uint32_t)(65536 + gl)) >> 16) : r->w[k];
+                        r->c[k] = (int32_t)(mul64(sine_i(w + 0x40000000u), r->r30[k]) >> 15); r->s[k] = (int32_t)(mul64(sine_i(w), r->r30[k]) >> 15);
+                    }
+                }
+                for (k = 0; k < h->nm; k++) {
+                    int32_t zr = (int32_t)((mul64(r->zr[k], r->c[k]) - mul64(r->zi[k], r->s[k])) >> 30);
+                    r->zi[k] = (int32_t)((mul64(r->zr[k], r->s[k]) + mul64(r->zi[k], r->c[k])) >> 30); r->zr[k] = zr; acc += zr;
+                }
+                r->y0 = r->y1; r->y1 = (int32_t)(acc >> 12);   /* (Q27 -> Q15) */
+                s = r->y0;
+            } else s = (r->y0 + r->y1) >> 1;
+            {                                            /* the attack, read at the pitch's rate */
+                uint32_t ti = (uint32_t)umul64(r->t, (uint32_t)r->ratio16), j = ti >> 16;
+                if ((int32_t)j < raw_n - 1) {
+                    int32_t a0 = h->a[j], a1 = h->a[j + 1u], ra, rb, f = (int32_t)(ti & 0xFFFFu);
+                    /* mu-law back: (256^|q / 127| - 1) / 255 */
+                    ra = a0 ? (a0 < 0 ? -1 : 1) * ((dxr_exp2((a0 < 0 ? -a0 : a0) * 8 * 65536 / 127) - 65536) / 255) : 0;
+                    rb = a1 ? (a1 < 0 ? -1 : 1) * ((dxr_exp2((a1 < 0 ? -a1 : a1) * 8 * 65536 / 127) - 65536) / 255) : 0;
+                    ra += (int32_t)(mul64(rb - ra, f) >> 16);   /* (Q16) */
+                    ra = (int32_t)(mul64(ra, h->rs13) >> 14);   /* (Q16 x Q13 >> 14: Q15) */
+                    if ((int32_t)j > raw_n - 256) ra = ra * (raw_n - (int32_t)j) / 256;
+                    s += ra;
+                }
+            }
+            if (((uint64_t)r->t << 16) >= st_out) {                /* the texture */
+                int32_t tx;
+                if (!(r->t & (DXR_HOP - 1u)) || r->m == 0u) { if (r->tex) dxr_tex(r, h); }
+                tx = r->ola[r->op]; r->ola[r->op] = 0; r->op++;
+                if (((uint64_t)r->t << 16) < w0) tx = 0;
+                else if (((uint64_t)r->t << 16) < nr_out) tx = (int32_t)((int64_t)tx * (int64_t)(((uint64_t)r->t << 16) - w0) / (int64_t)(nr_out - w0));
+                s += tx;
+            }
+            s = s * lvl >> 8;
+            y[i] = s; z |= s;
+        }
+    }
+    {
+        uint32_t a = 0;                                  /* (the modes' size, Q27: rung out under ~-84 dB) */
+        for (k = 0; k < h->nm; k++) a += (uint32_t)(r->zr[k] < 0 ? -r->zr[k] : r->zr[k]) + (uint32_t)(r->zi[k] < 0 ? -r->zi[k] : r->zi[k]);
+        if (v->choke) {                                  /* (choked: out over the block) */
+            int32_t g = 32768, dg = 32768 / (int32_t)(n ? n : 1u);
+            for (i = 0; i < n; i++, g -= dg) y[i] = (int32_t)(mul64(y[i], g) >> 15);
+            v->live = 0; v->choke = 0;
+        } else if (!r->tex && a < (1u << 13) && r->t > h->nraw + 2048u) v->live = 0;
+    }
+    v->ea = v->live ? (z ? 1 << 30 : 1 << 28) : 0;
+    v->hl = n ? y[n - 1u] : 0;
+}
+#endif
