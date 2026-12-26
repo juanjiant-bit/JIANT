@@ -647,6 +647,9 @@ recipes: [
 
 // ------------------------------------------------------------------------------------------- what's new (README's changelog, digested)
 news: [
+  {v: "V10.9.68 (beta)", items: [
+    ["DRUM-R: ocho voces REAL en DRUM-X (golpes rearmados de una batería grabada) y ELÉCTRICA: EBASS y EGTR en STRING (pastilla, ampli, caja, acordes rasgueados). Se suman desde JIANT Studio › SONIDOS › MOTORES.", "DRUM-R: eight REAL voices in DRUM-X (hits rebuilt from a recorded kit) and ELÉCTRICA: EBASS and EGTR in STRING (pickup, amp, cabinet, strummed chords). Added from JIANT Studio › SOUNDS › ENGINES."],
+    ["PANIC (PLAY mantenido) corta también las colas del reverb, el delay y el chorus.", "PANIC (PLAY held) cuts the reverb's, the delay's and the chorus's tails too."]]},
   {v: "V10.9.66 (beta)", items: [
     ["Elegí tus motores: JIANT Studio › SONIDOS › MOTORES muestra cuánto ocupa cada uno, arma en la nube un firmware sin los que no usás y lo instala.", "Pick your engines: JIANT Studio › SOUNDS › ENGINES shows what each one takes, builds in the cloud a firmware without the ones you do not use and installs it."]]},
   {v: "V10.9.65 (beta)", items: [
