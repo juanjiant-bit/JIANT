@@ -60,7 +60,7 @@ const TEXT = {
     tourLang: "Cambiá entre español e inglés.",
     tourEnd: "Esta guía vuelve cuando quieras con este botón.", 
     siteLink: "El sitio de %s: qué es, sus pantallas y su historia →", vLearn: "Cómo funciona", lrIndex: "Índice", lrIndexLead: "Todo, de un vistazo: tocá cualquier elemento para abrir su página. Con ← y → pasás al siguiente.", lrTitleFm: "JIANT FM por dentro", lrTitleByte: "JIANT BYTE por dentro", lrTry: "Probarlo en el emulador", lrWhere: "En la FM-1: ", lrSince: "desde %s", lrNone: "Esta guía todavía se está escribiendo.",
-    vEng: "Motores", egSub: "Elegí qué motores tiene adentro tu FM-1.", egBeta: "beta · sobre la beta de JIANT FM", egLead: "La memoria del FM-1 es fija: cada motor ocupa una parte. Sacá los que no usás y el lugar queda libre para otros (más adelante, motores nuevos y más pesados). Armamos tu firmware en la nube en unos minutos y lo instalás desde acá. Los sonidos de un motor que sacaste suenan como el primero que queda (ANALOG, si está).", egMem: "Memoria del FM-1 (flash del firmware)", egFree: "%s libres de %s", egOver: "Te pasás por %s: sacá algún motor más", egDev: "Tu FM-1: %s · motores adentro: %s", egNoDev: "Conectá tu FM-1 para ver qué motores tiene ahora.", egBuild: "Armar mi firmware", egBuilding: "Compilando en GitHub… (unos 5 minutos; podés seguir usando Studio)", egReady: "Listo: tu firmware está armado.", egFail: "No se pudo compilar. Probá de nuevo en un rato.", egBusy: "Hay muchas compilaciones en curso: probá en unos minutos.", egNoRelay: "El armador todavía no está conectado (falta el servicio de compilación).", egInstall: "Instalar en mi FM-1", egDown: "Descargar .fwsc", egLocked: "adentro por ahora", egAs: "sus sonidos suenan como %s", egNone: "Dejá por lo menos un motor adentro.", egNote: "FM6 todavía no se puede sacar: sin él, el código de GEN y del editor no entra en su lugar (lo estamos resolviendo). Antes de instalar, el instalador hace un backup de tus proyectos.", egSum: "Sacás: %s", egSumNone: "Todos los motores adentro (es la beta tal cual).", egAlways: "siempre adentro", egSizes: "Tamaños medidos sobre la beta %s.", egNoSizes: "Los tamaños todavía no están medidos.",
+    vEng: "Motores", egSub: "Elegí qué motores tiene adentro tu FM-1.", egBeta: "beta · sobre la beta de JIANT FM", egLead: "La memoria del FM-1 es fija: cada motor ocupa una parte. Sacá los que no usás y el lugar queda libre para otros, como los motores nuevos DRUM-R y ELÉCTRICA (abajo). Armamos tu firmware en la nube en unos minutos y lo instalás desde acá. Los sonidos de un motor que sacaste suenan como el primero que queda (ANALOG, si está).", egMem: "Memoria del FM-1 (flash del firmware)", egFree: "%s libres de %s", egOver: "Te pasás por %s: sacá algún motor más", egDev: "Tu FM-1: %s · motores adentro: %s", egNoDev: "Conectá tu FM-1 para ver qué motores tiene ahora.", egBuild: "Armar mi firmware", egBuilding: "Compilando en GitHub… (unos 5 minutos; podés seguir usando Studio)", egReady: "Listo: tu firmware está armado.", egFail: "No se pudo compilar. Probá de nuevo en un rato.", egBusy: "Hay muchas compilaciones en curso: probá en unos minutos.", egNoRelay: "El armador todavía no está conectado (falta el servicio de compilación).", egInstall: "Instalar en mi FM-1", egDown: "Descargar .fwsc", egLocked: "adentro por ahora", egAs: "sus sonidos suenan como %s", egNone: "Dejá por lo menos un motor adentro.", egNote: "FM6 todavía no se puede sacar: sin él, el código de GEN y del editor no entra en su lugar (lo estamos resolviendo). Antes de instalar, el instalador hace un backup de tus proyectos.", egSum: "Sacás: %s", egSumNone: "Todos los motores adentro (es la beta tal cual).", egAlways: "siempre adentro", egSizes: "Tamaños medidos sobre la beta %s.", egNoSizes: "Los tamaños todavía no están medidos.", egNew: "nuevo", egNeeds: "Vive adentro de %s: dejalo adentro para sumarlo.", egAdd: "Sumás: %s", egXHead: "Motores nuevos para sumar",
     vRescue: "Rescate", rsTitle: "Para un FM-1 que no enciende.", rsBeta: "experimental · sin probar en hardware",
     rsLead: "Para un FM-1 que no enciende o que la computadora no ve por USB (hard brick). Una placa RP2040 de pocos dólares hace todo sola: se conecta al USB-C del FM-1 con tres cables y le vuelve a escribir el firmware. Sin Python ni terminal: Studio arma el archivo para la placa.",
     rsFirstT: "Antes de empezar", rsFirst: "Si el FM-1 enciende y la computadora lo ve (aunque esté trabado o suene raro), no hace falta esto: usá Instalar, que lo actualiza por USB.", rsToInstall: "Ir a Instalar",
@@ -307,7 +307,7 @@ const TEXT = {
     tourLang: "Switch between Spanish and English.",
     tourEnd: "This tour comes back whenever you want with this button.", 
     siteLink: "%s's site: what it is, its screens and its story →", vLearn: "How it works", lrIndex: "Index", lrIndexLead: "Everything at a glance: tap any element to open its page. ← and → go to the next one.", lrTitleFm: "Inside JIANT FM", lrTitleByte: "Inside JIANT BYTE", lrTry: "Try it in the emulator", lrWhere: "On the FM-1: ", lrSince: "since %s", lrNone: "This guide is still being written.",
-    vEng: "Engines", egSub: "Pick which engines live inside your FM-1.", egBeta: "beta · on JIANT FM's beta", egLead: "The FM-1's memory is fixed: each engine takes a part of it. Leave out the ones you do not use and their room is free for others (later on, new and heavier engines). Your firmware is built in the cloud in a few minutes and installed from here. A left-out engine's sounds play as the first one kept (ANALOG, when it is in).", egMem: "FM-1 memory (the firmware's flash)", egFree: "%s free of %s", egOver: "%s over: leave out another engine", egDev: "Your FM-1: %s · engines inside: %s", egNoDev: "Connect your FM-1 to see which engines it has now.", egBuild: "Build my firmware", egBuilding: "Building on GitHub… (about 5 minutes; keep using Studio meanwhile)", egReady: "Done: your firmware is built.", egFail: "The build failed. Try again in a while.", egBusy: "Many builds are running: try again in a few minutes.", egNoRelay: "The builder is not connected yet (its build service is missing).", egInstall: "Install on my FM-1", egDown: "Download .fwsc", egLocked: "inside for now", egAs: "their sounds play as %s", egNone: "Keep one engine inside at least.", egNote: "FM6 cannot be left out yet: without it GEN's and the editor's code does not fit its room (being worked on). Before writing, the installer backs your projects up.", egSum: "Left out: %s", egSumNone: "Every engine inside (the beta as it is).", egAlways: "always inside", egSizes: "Sizes measured on the beta %s.", egNoSizes: "The sizes are not measured yet.",
+    vEng: "Engines", egSub: "Pick which engines live inside your FM-1.", egBeta: "beta · on JIANT FM's beta", egLead: "The FM-1's memory is fixed: each engine takes a part of it. Leave out the ones you do not use and their room is free for others, such as the new engines DRUM-R and ELÉCTRICA (below). Your firmware is built in the cloud in a few minutes and installed from here. A left-out engine's sounds play as the first one kept (ANALOG, when it is in).", egMem: "FM-1 memory (the firmware's flash)", egFree: "%s free of %s", egOver: "%s over: leave out another engine", egDev: "Your FM-1: %s · engines inside: %s", egNoDev: "Connect your FM-1 to see which engines it has now.", egBuild: "Build my firmware", egBuilding: "Building on GitHub… (about 5 minutes; keep using Studio meanwhile)", egReady: "Done: your firmware is built.", egFail: "The build failed. Try again in a while.", egBusy: "Many builds are running: try again in a few minutes.", egNoRelay: "The builder is not connected yet (its build service is missing).", egInstall: "Install on my FM-1", egDown: "Download .fwsc", egLocked: "inside for now", egAs: "their sounds play as %s", egNone: "Keep one engine inside at least.", egNote: "FM6 cannot be left out yet: without it GEN's and the editor's code does not fit its room (being worked on). Before writing, the installer backs your projects up.", egSum: "Left out: %s", egSumNone: "Every engine inside (the beta as it is).", egAlways: "always inside", egSizes: "Sizes measured on the beta %s.", egNoSizes: "The sizes are not measured yet.", egNew: "new", egNeeds: "It lives inside %s: keep it in to add this.", egAdd: "Added: %s", egXHead: "New engines to add",
     vRescue: "Rescue", rsTitle: "For an FM-1 that does not turn on.", rsBeta: "experimental · not tried on hardware yet",
     rsLead: "For an FM-1 that does not turn on, or that the computer does not see over USB (hard brick). A few-dollar RP2040 board does it all by itself: wired to the FM-1's USB-C with three wires, it writes the firmware again. No Python, no terminal: Studio makes the board's file.",
     rsFirstT: "Before you start", rsFirst: "If the FM-1 turns on and the computer sees it (even stuck or sounding wrong), you do not need this: use Install, which updates it over USB.", rsToInstall: "Go to Install",
@@ -3932,9 +3932,15 @@ const EG = [   // the build's names (core.h FELUCCA_ENG_*), the device's (INFO),
   { id: "WAVE", nm: "WAVE", c: "#1f618d", es: "Wavetables (10 de fábrica + 6 tuyas).", en: "Wavetables (10 factory + 6 of yours)." },
   { id: "INPUT", nm: "EXT", c: "#566573", es: "La entrada de audio en una pista.", en: "The audio input on a track." },
 ];
+// (V10.9.68) the engines a build can put in (engine-build.yml extras): each lives inside another, kept with it
+const EGX = [
+  { id: "DRUMR", nm: "DRUM-R", in: "DRUM", c: "#e74c3c", sz: 15532, es: "Batería real: golpes rearmados de grabaciones (bombo, snare, hats, toms, objetos). Nuevas voces REAL en SOUND 3 › WAVE de DRUM-X.", en: "Real drums: hits rebuilt from recordings (kick, snare, hats, toms, objects). New REAL voices in DRUM-X's SOUND 3 › WAVE." },
+  { id: "ELEC", nm: "ELÉCTRICA", in: "STRING", c: "#b9770e", sz: 1896, es: "Bajo y guitarra eléctricos: pastilla, ampli y caja, acordes rasgueados. EXCITE EBASS / EGTR de STRING.", en: "Electric bass and guitar: pickup, amp and cabinet, strummed chords. STRING's EBASS / EGTR EXCITE." },
+];
 // core.h ENGI_FALLBACK: the engine a left-out engine's sounds play as (the first kept, in this order)
 const EG_FALLBACK = ["ANALOG", "PHASE", "WAVE", "WEST", "WHEEL", "STRING", "FM6", "MUTANT", "LOFI", "FORMANT", "ANIMAL", "DRUM", "INPUT"];
-const eg = { off: new Set(), sizes: null, key: "", st: "", url: "", poll: 0, err: "" };
+const eg = { off: new Set(), on: new Set(), sizes: null, key: "", st: "", url: "", poll: 0, err: "" };
+try { JSON.parse(localStorage.getItem("jiant.studio.engon") || "[]").forEach((x) => { if (EGX.some((e) => e.id === x)) eg.on.add(x); }); } catch (_) {}
 try { JSON.parse(localStorage.getItem("jiant.studio.engoff") || "[]").forEach((x) => { if (!EG.some((e) => e.id === x && e.lock)) eg.off.add(x); }); } catch (_) {}
 const egKB = (b) => (b / 1024).toFixed(1).replace(".", lang === "en" ? "." : ",") + " KB";
 const fmtS = (k, ...a) => a.reduce((s, x) => s.replace("%s", x), t(k));
@@ -3952,8 +3958,11 @@ function egRender() {
   if (!$("eglist")) return;
   egSizes();
   const S = eg.sizes, sz = (id) => Math.max((S && S.engines && S.engines[id]) || 0, 0);
+  const xsz = (x) => (S && S.extras && S.extras[x.id] > 0 ? S.extras[x.id] : x.sz);
+  [...eg.on].forEach((id) => { const x = EGX.find((e) => e.id === id); if (!x || eg.off.has(x.in)) eg.on.delete(id); });   // (its home engine left out: not in)
   const slot = S ? S.slot : 0, base = S ? S.image : 0;
-  const freed = [...eg.off].reduce((a, id) => a + sz(id), 0), used = base - freed, free = slot - used;
+  const added = EGX.filter((x) => eg.on.has(x.id)).reduce((a, x) => a + xsz(x), 0);
+  const freed = [...eg.off].reduce((a, id) => a + sz(id), 0), used = base - freed + added, free = slot - used;
   // the bar: each engine kept its share, then the rest of the firmware, the free room
   const bar = $("egbar"); bar.textContent = "";
   if (S) {
@@ -3961,6 +3970,7 @@ function egRender() {
     const seg = (w, bg, title, cls) => { const d = document.createElement("span"); d.style.width = (100 * w / slot) + "%"; if (bg) d.style.background = bg; if (cls) d.className = cls; d.title = title; bar.appendChild(d); };
     seg(base - EG.reduce((a, e) => a + sz(e.id), 0), "#bdb7a6", lang === "es" ? "JIANT FM (pantalla, efectos, secuenciador)" : "JIANT FM (screen, effects, sequencer)");
     inEng.forEach((e) => seg(sz(e.id), e.c, `${e.nm} ${egKB(sz(e.id))}`));
+    EGX.filter((x) => eg.on.has(x.id)).forEach((x) => seg(xsz(x), x.c, `${x.nm} ${egKB(xsz(x))}`));
     seg(Math.max(free, 0), "", fmtS("egFree", egKB(Math.max(free, 0)), egKB(slot)), "egfreeseg");
     if (free < 0) seg(-free, "", fmtS("egOver", egKB(-free)), "egover");
     void engSum;
@@ -3980,10 +3990,26 @@ function egRender() {
     }
     list.appendChild(c);
   });
+  const xl = $("egxlist");
+  if (xl) {
+    xl.textContent = "";
+    EGX.forEach((x) => {
+      const on = eg.on.has(x.id), home = EG.find((e) => e.id === x.in), hold = eg.off.has(x.in), c = document.createElement("div");
+      c.className = "card egcard egx" + (hold ? " fixed" : ""); c.setAttribute("aria-pressed", String(on)); c.tabIndex = 0;
+      c.innerHTML = `<div class="egrow"><b><span class="egsw" style="background:${x.c}"></span>${x.nm} <span class="egnew">${t("egNew")}</span></b><span class="egsz">+${egKB(xsz(x))}</span></div><span class="dim">${lang === "es" ? x.es : x.en}</span>${hold ? `<span class="egwarn">${fmtS("egNeeds", home ? home.nm : x.in)}</span>` : ""}`;
+      if (!hold) {
+        const flip = () => { on ? eg.on.delete(x.id) : eg.on.add(x.id); eg.url = ""; eg.st = ""; try { localStorage.setItem("jiant.studio.engon", JSON.stringify([...eg.on])); } catch (_) {} egRender(); };
+        c.addEventListener("click", flip); c.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); flip(); } });
+      }
+      xl.appendChild(c);
+    });
+  }
+  const onNames = EGX.filter((x) => eg.on.has(x.id)).map((x) => x.nm);
   const offNames = EG.filter((e) => eg.off.has(e.id)).map((e) => e.nm);
   const fb = EG_FALLBACK.find((id) => !eg.off.has(id)), fbn = fb && EG.find((e) => e.id === fb).nm;
-  $("egsum").textContent = !fb ? t("egNone") : offNames.length ? fmtS("egSum", offNames.join(", ")) + " · " + fmtS("egAs", fbn) : t("egSumNone");
-  $("egbuild").disabled = !STUDIO_RELAY || !offNames.length || !fb || free < 0 || eg.st === "building";
+  $("egsum").textContent = !fb ? t("egNone") : (offNames.length ? fmtS("egSum", offNames.join(", ")) + " · " + fmtS("egAs", fbn) : onNames.length ? "" : t("egSumNone")) +
+    (onNames.length ? (offNames.length ? " · " : "") + fmtS("egAdd", onNames.join(", ")) : "");
+  $("egbuild").disabled = !STUDIO_RELAY || !(offNames.length || onNames.length) || !fb || free < 0 || eg.st === "building";
   $("egst").textContent = !STUDIO_RELAY ? t("egNoRelay") : eg.st ? t({ building: "egBuilding", ready: "egReady", failed: "egFail", busy: "egBusy" }[eg.st] || "egFail") + (eg.st === "failed" && eg.err ? ` (${eg.err})` : "") : "";
   $("eginstall").hidden = $("egdown").hidden = eg.st !== "ready";
   if (eg.st === "ready") $("egdown").href = eg.url;
@@ -3992,7 +4018,7 @@ async function egBuild() {
   if (!STUDIO_RELAY) return;
   eg.st = "building"; egRender();
   try {
-    const r = await fetch(`${STUDIO_RELAY}/build`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ off: [...eg.off] }) });
+    const r = await fetch(`${STUDIO_RELAY}/build`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ off: [...eg.off], on: [...eg.on] }) });
     const j = await r.json(); eg.err = j.error || (r.ok ? "" : `HTTP ${r.status}`); eg.key = j.key || ""; eg.st = j.status === "ready" ? "ready" : j.status === "busy" ? "busy" : j.status === "building" ? "building" : "failed";
     eg.url = j.url || (eg.key ? `${STUDIO_RELAY}/fw/${eg.key}` : "");
   } catch (e) { eg.st = "failed"; eg.err = String(e && e.message || e); }
@@ -4009,11 +4035,11 @@ $("egbuild").addEventListener("click", egBuild);
 $("eginstall").addEventListener("click", async () => {
   // the installer's frame with the build first in its list (its package from the relay alone: STUDIO_RELAY there too),
   // named after the newest beta of firmware/VERSION_NOTES.json (the one the relay builds on)
-  const off = EG.filter((e) => eg.off.has(e.id)).map((e) => e.id).join(",");
+  const off = EG.filter((e) => eg.off.has(e.id)).map((e) => e.id).join(","), on = EGX.filter((x) => eg.on.has(x.id)).map((x) => x.id).join(",");
   let v = "";
   try { const d = await (await fetch("../firmware/VERSION_NOTES.json", { cache: "no-cache" })).json(); v = Object.keys(d.versions || {}).filter((k) => d.versions[k].status === "beta").pop() || ""; } catch (_) {}
   state.fw = "fm"; frames.install.fw = "fm";
-  frames.install.el.src = toolUrl("fm", "installer", `?custom=${eg.key}&off=${off}` + (v ? `&v=${encodeURIComponent(v)}` : ""));
+  frames.install.el.src = toolUrl("fm", "installer", `?custom=${eg.key}&off=${off}` + (on ? `&on=${on}` : "") + (v ? `&v=${encodeURIComponent(v)}` : ""));
   go("install");
 });
 

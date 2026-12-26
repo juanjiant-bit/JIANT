@@ -6,7 +6,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
 | Version | Date | Status |
 | --- | --- | --- |
-| V10.9.66 | 2026-12-25 | Beta (the installer's beta) |
+| V10.9.68 | 2026-12-26 | Beta (the installer's beta) |
+| V10.9.66 | 2026-12-25 | Beta |
 | V10.9.65 | 2026-12-25 | Beta |
 | V10.9.64 | 2026-12-24 | Beta |
 | V10.9.63 | 2026-12-24 | Beta |
@@ -92,6 +93,14 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 > 31 October 2026 are much older builds with the same names; they are covered under "Older versions" at the end.
 
 ---
+
+## V10.9.68 (beta) — DRUM-R and ELÉCTRICA, to add from Studio (2026-12-26)
+
+- **New engines to add** in JIANT Studio › SOUNDS › ENGINES (the owner: "a JIANT FM with electric and DRUM-R available in Studio"): tap the card, Studio shows what it takes and, when it does not fit, which engine to leave out. The everyday firmware does not have them: there is no room in its memory.
+- **DRUM-R** (the owner: "a drum machine that emulates the texture and behaviour of real drums"): eight new voices in DRUM-X › SOUND 3 › WAVE, after the REF ones: R KICK, R SNARE, R CLAP, R HATCL, R HATOP, R TOM, R RIM and R OBJECT. Not samples: each hit is rebuilt from an analysis of a recorded kit (Karoryfer's Gogodze Phu Vol II, CC0): its resonances, its attack's first 7 ms and its texture (wires, cymbal, room). The force changes the timbre as in the recordings (a soft kick darker, a snare ghost with its wires). DRUM-X's knobs, 64 as recorded: PITCH ±1 octave (R TOM: which of three toms), PMOD the skin's glide, DECAY the length (R HATCL: tight, closed, loose; R HATOP: half, open), NOISE the texture, COLOR the brightness (R SNARE: centre, edge; R OBJECT: wood, plate, glass, a drop). It takes ~15.5 KB: a big engine has to go (VOICE, WAVE…).
+- **ELÉCTRICA** (the owner: "a more realistic electric bass and guitar"): two new STRING EXCITEs, **EBASS** (fingers) and **EGTR** (a pick): a steel string (losing its highs as it rings, a touch sharp while loud) into a pickup (its resonance), an amp (a valve, the supply sagging) and a cabinet (4x10 the bass, with its DI; 1x12 the guitar). Chords come strummed, down then up. The BODY page becomes DRIVE, TONE and STRUM. Presets E.BASS, E.BASS DRIVE, E.GTR CLEAN, E.GTR CRUNCH and E.GTR LEAD. It takes ~1.9 KB; up to six voices a track.
+- **PANIC** (PLAY held) cuts the reverb's, the delay's and the chorus's tails too (V10.9.67).
+- Without DRUM-R or ELÉCTRICA the firmware is V10.9.66's, but for PANIC.
 
 ## V10.9.66 (beta) — pick your engines (2026-12-25)
 

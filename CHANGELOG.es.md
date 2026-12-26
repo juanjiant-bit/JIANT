@@ -6,7 +6,8 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
-| V10.9.66 | 2026-12-25 | Beta (la beta del instalador) |
+| V10.9.68 | 2026-12-26 | Beta (la beta del instalador) |
+| V10.9.66 | 2026-12-25 | Beta |
 | V10.9.65 | 2026-12-25 | Beta |
 | V10.9.64 | 2026-12-24 | Beta |
 | V10.9.63 | 2026-12-24 | Beta |
@@ -93,6 +94,14 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 > al final.
 
 ---
+
+## V10.9.68 (beta) — DRUM-R y ELÉCTRICA, para sumar desde Studio (2026-12-26)
+
+- **Motores nuevos para sumar** en JIANT Studio › SONIDOS › MOTORES (el dueño: "una versión de JIANT FM con eléctrica y DRUM-R disponible en Studio"): tocás la tarjeta, Studio te muestra cuánto ocupa y, si no entra, qué motor sacar. El firmware de siempre no los trae: no hay lugar en la memoria.
+- **DRUM-R** (el dueño: "un drum machine que emule textura y comportamiento de drums reales"): ocho voces nuevas en DRUM-X › SOUND 3 › WAVE, después de las REF: R KICK, R SNARE, R CLAP, R HATCL, R HATOP, R TOM, R RIM y R OBJECT. No son samples: cada golpe se rearma a partir del análisis de una batería grabada (Gogodze Phu Vol II de Karoryfer, CC0): sus resonancias, los primeros 7 ms del ataque y la textura (bordona, platillo, sala). La fuerza cambia el timbre como en las grabaciones (un bombo suave más oscuro, un ghost de snare con bordona). Los knobs de DRUM-X con 64 como lo grabado: PITCH ±1 octava (R TOM: cuál de tres toms), PMOD el glide del parche, DECAY lo largo (R HATCL: tight, cerrado, flojo; R HATOP: medio, abierto), NOISE la textura, COLOR el brillo (R SNARE: centro, borde; R OBJECT: madera, placa, vidrio, gota). Ocupa ~15,5 KB: hay que sacar un motor grande (VOICE, WAVE…).
+- **ELÉCTRICA** (el dueño: "un bajo y una guitarra eléctrica más realistas"): dos EXCITE nuevos en STRING, **EBASS** (dedos) y **EGTR** (púa): una cuerda de acero (pierde los agudos a medida que suena, un poco aguda mientras suena fuerte) en una pastilla (su resonancia), un ampli (válvula, la fuente que cae) y una caja (4x10 el bajo, con DI; 1x12 la guitarra). Los acordes salen rasgueados, una vez hacia abajo y otra hacia arriba. La página BODY pasa a ser DRIVE, TONE y STRUM. Presets E.BASS, E.BASS DRIVE, E.GTR CLEAN, E.GTR CRUNCH y E.GTR LEAD. Ocupa ~1,9 KB; hasta seis voces por pista.
+- **PANIC** (PLAY mantenido) corta también las colas del reverb, el delay y el chorus (V10.9.67).
+- Sin DRUM-R ni ELÉCTRICA el firmware es el de V10.9.66, salvo PANIC.
 
 ## V10.9.66 (beta) — elegí tus motores (2026-12-25)
 

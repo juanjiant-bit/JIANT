@@ -1248,6 +1248,8 @@
   .egbar span{height:100%;border-right:1px solid rgba(0,0,0,.35);min-width:2px}
   .egbar .egfreeseg{background:repeating-linear-gradient(45deg,transparent 0 6px,rgba(0,0,0,.08) 6px 12px)}
   .egbar .egover{background:#c0392b}
+  .egnew{font-size:.7em;letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border:1px solid currentColor;border-radius:9px;margin-left:6px;vertical-align:2px}
+  .eghead{margin:18px 0 0}
   .egbarhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .eglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:12px 0}
   .egcard{display:flex;flex-direction:column;gap:6px;cursor:pointer}
@@ -1792,6 +1794,8 @@
     <div class="card egmem"><div class="egbarhead"><b data-t="egMem"></b><span id="egfree"></span></div>
       <div class="egbar" id="egbar" role="img"></div><p class="dim" id="egdev"></p></div>
     <div class="eglist" id="eglist"></div>
+    <h3 class="eghead" data-t="egXHead"></h3>
+    <div class="eglist" id="egxlist"></div>
     <div class="card egact"><p id="egsum"></p>
       <button class="btn" type="button" id="egbuild" data-t="egBuild"></button>
       <p class="rsst" id="egst"></p>
