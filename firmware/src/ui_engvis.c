@@ -1849,13 +1849,13 @@ static VX_SEG void vx_string(const track_t *t, const int32_t *A, int32_t en_home
         rx = og_cos(a);
         ry = og_sin(a) * 4 / 5;
         if (live) {
-            n = str_period(pitch_inc((uint32_t)clamp(v->pitch_cur, 0, 2047)), &d) >> 8;
+            n = str_period(pitch_inc((uint32_t)clamp(v->pitch_cur, 0, 2047)), &d, str_sl(t)) >> 8;
             n = n < 2u ? 2u : n;
-            w = v->ph[1] % ST_SL;
+            w = (v->ph[1] & 255u) % str_sl(t);
             if ((int32_t)i == nw) { th = a; ux = rx; uy = ry; if (v->gate && p[P_E7]) bow = 1; }
         }
         for (j = 0; j <= 20; j++) {
-            int32_t s = live && j && j < 20 ? b[(w + ST_SL - n + (uint32_t)j * n / 21u) % ST_SL] : 0, dd = s * 7 >> 11;
+            int32_t s = live && j && j < 20 ? b[(w + str_sl(t) - n + (uint32_t)j * n / 21u) % str_sl(t)] : 0, dd = s * 7 >> 11;
             pk = s > pk ? s : -s > pk ? -s : pk;
             q[2 * j] = cx + ((rx * R * j / 20 * 16) >> 15) - ((ry * dd) >> 15);
             q[2 * j + 1] = cy + ((ry * R * j / 20 * 16) >> 15) + ((rx * dd) >> 15);

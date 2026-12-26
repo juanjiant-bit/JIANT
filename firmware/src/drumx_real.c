@@ -31,8 +31,8 @@ typedef struct {
     uint8_t e0[12], e1[12];                              /* the texture's stored frames fi and fi + 1 */
     int16_t ola[DXR_NF]; uint8_t op;                     /* (op: the ring's place, 0 .. 255) */
 } dxr_t;
-static dxr_t dxr_v[8];
-static int32_t dxr_re[DXR_NF / 2u], dxr_im[DXR_NF / 2u];   /* (the FFT's: one at a time) */
+static dxr_t dxr_v[8] __attribute__((section(".pool")));   /* (the RAM is full: the pool's) */
+static int32_t dxr_re[DXR_NF / 2u] __attribute__((section(".pool"))), dxr_im[DXR_NF / 2u] __attribute__((section(".pool")));   /* (the FFT's: one at a time) */
 /* 2^(x / 65536), Q16 (dx_pow2 for the fraction, shifts for the octaves; x in -30 .. 15 octaves) */
 static int32_t dxr_exp2(int32_t x)
 {
@@ -119,7 +119,7 @@ static void dxr_tex(dxr_t *r, const dxr_hit_t *h)
      * real inverse FFT's split: Z_k = (X_k + X*_{128-k}) + i e^{i 2 pi k / 256} (X_k - X*_{128-k}) */
     lr = dxr_log2((uint32_t)r->ratio16) - (16 << 16);
     {
-        static int32_t xr[DXR_NF / 2u + 1u], xi[DXR_NF / 2u + 1u];
+        static int32_t xr[DXR_NF / 2u + 1u] __attribute__((section(".pool"))), xi[DXR_NF / 2u + 1u] __attribute__((section(".pool")));
         for (i = 0, b = 0; i <= DXR_NF / 2u; i++) {
             int32_t lf = DXR_BIN[i] - lr, lg, mg = 0;
             uint32_t ph = noise32((int32_t *)&r->rng);

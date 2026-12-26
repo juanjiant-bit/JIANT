@@ -42,8 +42,8 @@ static const int32_t ELEC_BQ[2][5][5] = {
     {{14234338, 28468675, 14234338, -385530608, 174032502}, {269160786, -533288980, 264193695, -533288980, 264919025}, {264841529, -516467818, 252552357, -516467818, 248958430}, {274543426, -483883220, 225700335, -483883220, 231808305}, {20978035, 41956070, 20978035, -289237274, 104713959}},   /* gtr: lp 3600 Hz Q1.15 +0.0 dB; pk 110 Hz Q1.00 +3.0 dB; pk 420 Hz Q1.00 -4.0 dB; pk 1800 Hz Q1.50 +2.5 dB; lp 4800 Hz Q0.72 +0.0 dB */
 };
 typedef struct { int32_t z[5][4], sag, di, tl, age, strum; } elec_t;   /* (z: each biquad's x1 x2 y1 y2) */
-static elec_t elec_z[NTRK][NVOICE];
-static uint8_t elec_dir[NTRK];                           /* (the strum's direction, turned each chord) */
+static elec_t elec_z[NTRK][NVOICE] __attribute__((section(".pool")));   /* (the RAM is full: the pool's) */
+static uint8_t elec_dir[NTRK] __attribute__((section(".pool")));                           /* (the strum's direction, turned each chord) */
 static inline int32_t elec_bq(int32_t *z, const int32_t *c, int32_t x)
 {
     int32_t y = (int32_t)((mul64(c[0], x) + mul64(c[1], z[0]) + mul64(c[2], z[1]) - mul64(c[3], z[2]) - mul64(c[4], z[3])) >> 28);
@@ -76,9 +76,19 @@ static const param_desc_t *string_desc(const track_t *t, uint32_t k)
     return k >= 3u && t->p[P_E0] == SX_FDBK ? &STR_AMP[k - 3u] : 0;
 }
 
+/* (V10.9.68) a voice's line: 128 (eight voices), ELÉCTRICA's 168 (six: 1008 of the part's 1024; a seventh and eighth
+ * voice share the first two's), its strings at the full or half rate down to ~130 Hz */
+static uint32_t str_sl(const track_t *t)
+{
+#if FELUCCA_ELEC
+    if (t->p[P_E0] >= SX_EB) return 168u;
+#endif
+    (void)t; return ST_SL;
+}
 static int16_t *str_line(const track_t *t, const voice_t *v)
 {
-    return comb_buf[(uint32_t)(t - trk) % NTRK] + ((uint32_t)(v - t->v) % NVOICE) * ST_SL;
+    uint32_t sl = str_sl(t);
+    return comb_buf[(uint32_t)(t - trk) % NTRK] + ((uint32_t)(v - t->v) % (sl == ST_SL ? NVOICE : 6u)) * sl;
 }
 /* 2^-x, x Q8 (0 .. 16 octaves), Q16 (a quadratic between the octaves: 0.3 % at worst) */
 static uint32_t str_exp2n(uint32_t x)
@@ -90,15 +100,16 @@ static uint32_t str_exp2n(uint32_t x)
     return y >> i;
 }
 /* the loop's period (Q8, in the loop's samples) at phase increment inc, and its rate's shift (a pass every 2^d) */
-static uint32_t str_period(uint32_t inc, uint32_t *d)
+static uint32_t str_period(uint32_t inc, uint32_t *d, uint32_t sl)
 {
+    const uint32_t ST_MAXP_ = (sl - 6u) << 8;
     uint32_t per = 0xFFFFFFFFu / ((inc >> 8) | 1u), k = 0;
-    while (per > ST_MAXP && k < 5u) {
+    while (per > ST_MAXP_ && k < 5u) {
         per >>= 1;
         k++;
     }
     *d = k;
-    return per > ST_MAXP ? ST_MAXP : per;
+    return per > ST_MAXP_ ? ST_MAXP_ : per;
 }
 /* the loop's gain (Q15) for a T60 of 50 ms x 2^(DECAY / 16) at a period of real Q8 samples: g = 2^-(9.97 T / T60) */
 static int32_t str_gain(uint32_t real, int32_t decay)
@@ -128,7 +139,8 @@ static void string_note_on(track_t *t, voice_t *v)
 {
     const int16_t *p = t->p;
     int16_t *b = str_line(t, v);
-    uint32_t d, per = str_period(pitch_inc((uint32_t)clamp(v->pitch16, 0, 2047)), &d), n = per >> 8, mode = (uint32_t)p[P_E0] % SX_NE;
+    const uint32_t SL = str_sl(t);
+    uint32_t d, per = str_period(pitch_inc((uint32_t)clamp(v->pitch16, 0, 2047)), &d, SL), n = per >> 8, mode = (uint32_t)p[P_E0] % SX_NE;
     uint32_t i, w, pp, wd;
     int32_t pos = clamp(p[P_E3], 0, 127);
 #if FELUCCA_ELEC
@@ -153,7 +165,7 @@ static void string_note_on(track_t *t, voice_t *v)
     int32_t nz = (int32_t)(v->note * 2654435761u + 0x9E37u) | 1, nz2, lp = 0, lp2 = 0, amp = 9000 + v->vel * 90, sum = 0, k, mean;
     int32_t br = clamp(p[P_E2] + v->vel / 4 - 16, 0, 127);
     if (!v->env) {                                       /* (from silence: the line and the loop at rest) */
-        for (i = 0; i < ST_SL; i++)
+        for (i = 0; i < SL; i++)
             b[i] = 0;
         for (i = 0; i < 8u; i++)
             v->s[i] = 0;
@@ -167,10 +179,10 @@ static void string_note_on(track_t *t, voice_t *v)
     wd = mode == SX_HAMMER ? n / 8u + 1u : n / 3u + 1u;
     k = 4000 + br * 225;                                 /* (PLUCK's noise low-passed, brighter with BRIGHT and the velocity) */
     nz2 = nz;
-    w = v->ph[1] % ST_SL;
+    w = (v->ph[1] & 255u) % SL;
     for (i = 0; i < n; i++) {                            /* (the noises at POS: less what a pick there leaves, the same
                                                          * noise POS samples behind: a comb, without a buffer) */
-        uint32_t q = (w + ST_SL - n + i) % ST_SL;
+        uint32_t q = (w + SL - n + i) % SL;
         int32_t e = str_exc(mode, i, n, pp, wd, (int32_t)(noise32(&nz) >> 17) - 16384, &lp, k);
         if (mode <= SX_PLUCK && pos && i >= pp)
             e -= str_exc(mode, i - pp, n, pp, wd, (int32_t)(noise32(&nz2) >> 17) - 16384, &lp2, k);
@@ -180,7 +192,7 @@ static void string_note_on(track_t *t, voice_t *v)
     }
     mean = sum / (int32_t)n;                             /* (no DC in the loop) */
     for (i = 0; i < n; i++) {
-        uint32_t q = (w + ST_SL - n + i) % ST_SL;
+        uint32_t q = (w + SL - n + i) % SL;
         b[q] = (int16_t)clamp(b[q] - mean, -32767, 32767);
     }
     v->ph[0] = (uint32_t)nz;
@@ -190,7 +202,8 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
 {
     const int16_t *p = t->p;
     int16_t *b = str_line(t, v);
-    uint32_t d, per = str_period(m->inc, &d), D = 1u << d, i, w = v->ph[1] % ST_SL, cnt = (v->ph[1] >> 8) & 63u;
+    const uint32_t SL = str_sl(t);
+    uint32_t d, per = str_period(m->inc, &d, SL), D = 1u << d, i, w = (v->ph[1] & 255u) % SL, cnt = (v->ph[1] >> 8) & 63u;
     int32_t lp = v->s[0], r1 = v->s[1], apx = v->s[2], apy = v->s[3], y0 = v->s[4], y1 = v->s[5], bl = v->s[6], bb = v->s[7];
     int32_t dc = (int32_t)v->ph[2], nst = (int32_t)v->ph[0] | 1, bow = v->gate ? clamp(p[P_E7], 0, 127) : 0, body = clamp(p[P_E5], 0, 127), bf;
     int32_t fb = p[P_E0] == SX_FDBK, fk = 0, fdr = 0, fdo = 0, fol = 0, fz0 = 0, mvo = 0;
@@ -240,7 +253,7 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
 #if FELUCCA_ELEC
     if (el) {                                            /* (the tension's curve: a touch sharp while loud, ~10 / 20 cents) */
         dly -= (int32_t)(mul64(dly, (int32_t)(v->ph[1] >> 16)) >> (eb ? 22 : 23));
-        ptap = clamp((int32_t)(((per >> 8) * (eb ? 46u : 31u)) >> 8), 1, (int32_t)ST_SL - 2);   /* (the pickup: 0.18 / 0.12 of the string) */
+        ptap = clamp((int32_t)(((per >> 8) * (eb ? 46u : 31u)) >> 8), 1, (int32_t)SL - 2);   /* (the pickup: 0.18 / 0.12 of the string) */
     }
 #endif
     if (dly < (2 << 8))
@@ -250,8 +263,8 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     ft = 1u + (((uint32_t)di * (12u + 2u * (uint32_t)clamp(p[P_E6] + mvo + (fb ? (m->shape - (64 << 8)) >> 8 : 0), 0, 127))) >> 8);
     /* SPEAKR: 0.05 .. 1 period back; (par11) LFO / ENV -> SHAPE move it too: the guitar walked to and from the amp, the
      * feedback jumping from harmonic to harmonic */
-    if (ft > ST_SL - 2u)
-        ft = ST_SL - 2u;
+    if (ft > SL - 2u)
+        ft = SL - 2u;
     g = str_gain(per << d, p[P_E1]);
     if (!v->gate && !fb) {                               /* (p5) let go: RELEASE the damper (FDBK: the ADSR's) (low: a palm mute; high: it
                                                          * rings its DECAY out) */
@@ -272,16 +285,16 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         if (el && e->strum > 0) { e->strum--; continue; }   /* (strummed: this string's turn not yet) */
 #endif
         if (++cnt >= D) {                                /* a pass of the loop */
-            int32_t x0 = b[(w + ST_SL - (uint32_t)di) % ST_SL], x1 = b[(w + ST_SL - (uint32_t)di - 1u) % ST_SL];
+            int32_t x0 = b[(w + SL - (uint32_t)di) % SL], x1 = b[(w + SL - (uint32_t)di - 1u) % SL];
             int32_t r = x0 + (((x1 - x0) * fr) >> 8), x, yy;
-            x = (r + r1) >> 1;
+            x = el ? (r * 3 + r1) >> 2 : (r + r1) >> 1;   /* (V10.9.68 ELÉCTRICA: a lighter average, a steel string's highs) */
             r1 = r;
             if (bow)                                     /* BOW (p5): noise into the loop before its low-pass, so what
                                                          * sounds is the string, not a layer of noise over it */
                 x += (((int32_t)(noise32(&nst) >> 20) - (int32_t)(noise32(&nst) >> 20)) * bow) >> 7;
             if (fk) {                                    /* the amp: the string heard SPEAKR back, driven into a soft
                                                          * clip (3x - x^3) / 2, played back into the string */
-                int32_t c = b[(w + ST_SL - ft) % ST_SL];
+                int32_t c = b[(w + SL - ft) % SL];
                 bb += (c - bb) >> 5;                     /* (its DC tracked and taken out: none builds up in the loop) */
                 c = clamp(((c - bb) * fdr) >> 8, -32767, 32767);
                 c = (3 * c - ((((c * c) >> 15) * c) >> 15)) >> 1;
@@ -294,7 +307,7 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             yy = apy * g / 32768;                        /* (towards 0: no limit cycle left ringing) */
             yy = clamp(yy, -32767, 32767);
             b[w] = (int16_t)yy;
-            w = (w + 1u) % ST_SL;
+            w = (w + 1u) % SL;
             y0 = y1;
             y1 = yy;
             cnt = 0;
@@ -320,16 +333,19 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                                                          * level was taken twice, here and in fol, -15 dB more) */
         }
 #if FELUCCA_ELEC
-        if (el) {                                        /* the pickup, the amp, the cabinet */
+#ifndef ELEC_NOPOST
+#define ELEC_NOPOST 0
+#endif
+        if (el && !ELEC_NOPOST) {                       /* the pickup, the amp, the cabinet */
             const int32_t (*C)[5] = ELEC_BQ[!eb];
-            int32_t c = s - b[(w + ST_SL - (uint32_t)ptap) % ST_SL], x, lv;
+            int32_t c = s - b[(w + SL - (uint32_t)ptap) % SL], x, lv;
             c += (int32_t)(mul64((int32_t)(mul64(c, c) >> 15), 11469) >> 15);   /* (a coil's asymmetry: + 0.35 x^2) */
             c = elec_bq(e->z[0], C[0], c);                /* (its resonance) */
             x = (int32_t)(mul64(c, edrv) >> 12);
             x = x > 0 ? (int32_t)(mul64(x, 32768) / (32768 + x)) : (int32_t)(mul64(x, 32768) / (32768 - (x * 3 >> 2)));   /* (a triode: soft, uneven) */
             lv = x < 0 ? -x : x;
             e->sag += (int32_t)(mul64(lv - e->sag, lv > e->sag ? 98 : 7) >> 15);   /* (the supply sagging: ~7 ms in, ~150 ms out) */
-            x = elec_sat((int32_t)(mul64(x, 49152) / (32768 + (e->sag * clamp(p[P_E5], 0, 127) >> 7))));
+            x = elec_sat((int32_t)(mul64(x, 49152) / (32768 + (e->sag * clamp(p[P_E5], 0, 127) >> 9))));   /* (its sag: down to -4 dB driven hard) */
             for (uint32_t q = 1; q < 5u; q++) x = elec_bq(e->z[q], C[q], x);   /* (the cabinet) */
             e->tl += (int32_t)(mul64(x - e->tl, 9000) >> 15);   /* TONE: under 64 darker, over it brighter (~2 kHz) */
             x += (int32_t)(mul64(x - e->tl, (etone - 64) * 512) >> 15);
@@ -407,11 +423,11 @@ static const preset_t STRING_PRESETS[] = {
      MODS(P_LRATE, 84, P_LD_PIT, 1, P_LFADE, 80, MMOD(1, PS_AT, PD_E(4), 25))},
 #if FELUCCA_ELEC
     /* (V10.9.68) ELÉCTRICA: DRIVE TONE STRUM on the BODY page */
-    {"E.BASS", {SX_EB, 70, 70, 40, 4, 30, 60, 0}, {0, 64, 127, 100}, 0, 1 | TAG(BASS), FX(0, 0, 0, 10), PAT(1), .mod = R_PLUCKED},
-    {"E.BASS DRIVE", {SX_EB, 64, 80, 30, 4, 100, 70, 0}, {0, 64, 127, 96}, 0, 1 | TAG(BASS), FX(0, 0, 0, 10), PAT(1), .mod = R_PLUCKED},
-    {"E.GTR CLEAN", {SX_EG, 78, 80, 28, 6, 8, 64, 40}, {0, 64, 127, 104}, 0, TAG(PLUCK), FX(0, 25, 10, 30), PAT(3), .mod = R_PLUCKED},
-    {"E.GTR CRUNCH", {SX_EG, 82, 78, 24, 6, 70, 60, 50}, {0, 64, 127, 104}, 0, TAG(PLUCK), FX(0, 10, 20, 25), PAT(3), .mod = R_PLUCKED},
-    {"E.GTR LEAD", {SX_EG, 100, 74, 20, 8, 118, 70, 0}, {0, 64, 127, 110}, 0, TAG(LEAD), FX(0, 10, 35, 30), PAT(4), .mod = R_PLUCKED},
+    {"E.BASS", {SX_EB, 86, 70, 40, 4, 30, 60, 0}, {0, 64, 127, 100}, 0, 1 | TAG(BASS), FX(0, 0, 0, 10), PAT(1)},
+    {"E.BASS DRIVE", {SX_EB, 82, 80, 30, 4, 100, 70, 0}, {0, 64, 127, 96}, 0, 1 | TAG(BASS), FX(0, 0, 0, 10), PAT(1)},
+    {"E.GTR CLEAN", {SX_EG, 98, 80, 28, 6, 8, 64, 40}, {0, 64, 127, 104}, 0, TAG(PLUCK), FX(0, 25, 10, 30), PAT(3)},
+    {"E.GTR CRUNCH", {SX_EG, 100, 78, 24, 6, 70, 60, 50}, {0, 64, 127, 94}, 0, TAG(PLUCK), FX(0, 10, 20, 25), PAT(3)},
+    {"E.GTR LEAD", {SX_EG, 112, 74, 20, 8, 118, 70, 0}, {0, 64, 127, 92}, 0, TAG(LEAD), FX(0, 10, 35, 30), PAT(4)},
 #endif
 };
 /* (V10.6i) the browsing order: to play, then the experiments, then INIT */
