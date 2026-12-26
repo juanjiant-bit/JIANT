@@ -93,7 +93,7 @@ jobs:
           one() {   # $1 the engines off, $2 the extras in; the log's image size
             rm -rf build/out 2>/dev/null || true
             git checkout -- tools/audio_layout.txt
-            FELUCCA_DRUMR=$(on DRUMR "${2:-}") FELUCCA_ELEC=$(on ELEC "${2:-}") FELUCCA_REPIN=keep FELUCCA_ENGINES_OFF="$1" python3 tools/build.py > /tmp/b.log 2>&1 || { echo "build without [$1] failed:" >&2; grep -v "^\s*$" /tmp/b.log | tail -60 >&2; [ -n "$1" ] && grep -q overflowed /tmp/b.log && explain "$1"; return 1; }
+            FELUCCA_POOL_HEADROOM=$([ -n "${2:-}" ] && echo 1024 || echo 8192) FELUCCA_DRUMR=$(on DRUMR "${2:-}") FELUCCA_ELEC=$(on ELEC "${2:-}") FELUCCA_REPIN=keep FELUCCA_ENGINES_OFF="$1" python3 tools/build.py > /tmp/b.log 2>&1 || { echo "build without [$1] failed:" >&2; grep -v "^\s*$" /tmp/b.log | tail -60 >&2; [ -n "$1" ] && grep -q overflowed /tmp/b.log && explain "$1"; return 1; }
             size /tmp/b.log
           }
           if [ "$OFF" = sizes ]; then
@@ -110,7 +110,8 @@ jobs:
             # (V10.9.68) each extra engine's flash: the build with it and the smallest engines out against the same
             # without it (put in: more bytes; -1 when it does not build)
             for x in DRUMR ELEC; do
-              if a=$(one "INPUT,PHASE,WHEEL,STRING,WEST,MUTANT" "" | awk '{print $2}') && b=$(one "INPUT,PHASE,WHEEL,STRING,WEST,MUTANT" "$x" | awk '{print $2}') && [ -n "$b" ]; then d=$((b - a)); else d=-1; fi
+              keep=$([ "$x" = ELEC ] && echo "INPUT,PHASE,WHEEL,WEST,MUTANT,FORMANT" || echo "INPUT,PHASE,WHEEL,STRING,WEST,MUTANT,FORMANT")   # (ELÉCTRICA lives in STRING)
+              if a=$(one "$keep" "" | awk '{print $2}') && b=$(one "$keep" "$x" | awk '{print $2}') && [ -n "$b" ]; then d=$((b - a)); else d=-1; fi
               echo "+$x: $d B"
               printf '%s"%s": %d' "$sep" "$x" "$d" >> out/engine-sizes.json; sep=", "
             done
