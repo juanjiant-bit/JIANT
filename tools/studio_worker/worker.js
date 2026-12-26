@@ -10,6 +10,7 @@
 // Secrets / vars (wrangler.toml, `wrangler secret put GH_TOKEN`): GH_TOKEN (a fine-grained token: this repository,
 // Actions read and write, Contents read), REPO ("juanjiant-bit/JIANT"), ORIGINS (the Studio's origins, comma separated).
 const ENGINES = ["ANALOG", "DRUM", "PHASE", "LOFI", "FORMANT", "WHEEL", "STRING", "WAVE", "WEST", "FM6", "MUTANT", "ANIMAL", "INPUT"];
+const EXTRAS = ["DRUMR", "ELEC"];   // (V10.9.68) engines a build can put in: DRUM-R (in DRUM-X), ELÉCTRICA (in STRING)
 const MAX_RUNNING = 3;
 
 function cors(env, req) {
@@ -69,8 +70,9 @@ export default {
       if (req.method === "POST" && url.pathname === "/build") {
         const body = await req.json().catch(() => ({}));
         const off = [...new Set((body.off || []).map(x => String(x).toUpperCase()))].filter(x => ENGINES.includes(x)).sort();
+        const on = [...new Set((body.on || []).map(x => String(x).toUpperCase()))].filter(x => EXTRAS.includes(x)).sort();
         const base = await baseCommit(env);
-        const key = (await sha256hex(base + ":" + off.join(","))).slice(0, 12);
+        const key = (await sha256hex(base + ":" + off.join(",") + (on.length ? "+" + on.join(",") : ""))).slice(0, 12);
         const rel = await release(env, key);
         if (rel) return json(env, req, { key, status: "ready", url: `${url.origin}/fw/${key}` });
         const all = await runs(env);
@@ -78,7 +80,7 @@ export default {
         if (mine && mine.status !== "completed") return json(env, req, { key, status: "building" });
         if (all.filter(w => w.status !== "completed").length >= MAX_RUNNING) return json(env, req, { key, status: "busy" }, 429);
         const d = await gh(env, "/actions/workflows/engine-build.yml/dispatches", {
-          method: "POST", body: JSON.stringify({ ref: "main", inputs: { engines: off.join(","), key, ref: base } }) });
+          method: "POST", body: JSON.stringify({ ref: "main", inputs: { engines: off.join(","), key, ref: base, extras: on.join(",") } }) });
         if (!d.ok) return json(env, req, { key, status: "failed", error: `dispatch ${d.status}` }, 502);
         return json(env, req, { key, status: "building" });
       }
