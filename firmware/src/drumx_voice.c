@@ -145,7 +145,7 @@ static const uint8_t DX_FC[10] = {22, 35, 6, 15, 9, 1, 44, 21, 4, 11};
 static const char *const DX_FCN[10] = {"DEEP", "WOOD", "WARP", "PIPE", "GRIT", "CHOP", "GLASS", "ZAP", "BUZZ", "HISS"};
 static const uint8_t DX_FNEAR[49] = {0, 1, 11, 6, 4, 22, 6, 1, 21, 9, 6, 11, 35, 11, 44, 15, 4, 35, 9, 35, 35, 21, 22, 11, 4,
                                      6, 6, 6, 15, 11, 11, 6, 35, 1, 11, 35, 9, 9, 15, 9, 9, 44, 21, 35, 44, 21, 9, 4, 11};
-#define DX_NW (4u + DR_N + 10u)                         /* WAVE's list: SINE FM METAL BELL, the REF voices, the ten */
+#define DX_NW (4u + DR_N + DX_NRL + 10u)                  /* WAVE's list: SINE FM METAL BELL, the REF voices, the REAL ones, the ten */
 static uint8_t dx_cur_ln;                               /* (V10.7.74) the sound dx_run_fx renders */
 static __attribute__((noinline)) uint32_t dx_frt_q12(uint32_t ln) { return DX_FRT[(dx_frt[ln & 7u] + 3u) % 24u]; }   /* (V10.7.75) */
 static __attribute__((noinline)) void dx_layer(dx_voice_t *v, int32_t *y, uint32_t n, uint32_t *php, uint32_t *ph2p,
@@ -283,6 +283,7 @@ static __attribute__((noinline)) int dx_scrape(dx_voice_t *v, int32_t *y, uint32
     return ((sp + n) * sinc) >> 16 > kl;
 }
 #include "drumx_ref.c"                                   /* (V10.9.30) the REF voices: BYTE's radio drums */
+#include "drumx_real.c"                                  /* (V10.9.68) the REAL voices: DRUM-R (FELUCCA_DRUMR) */
 static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *v, int32_t morph, int32_t tune16,
                                              int32_t dofs, int32_t cofs, int32_t nofs, int32_t warp, int32_t fm, int32_t *y,
                                              uint32_t n, uint32_t feedback)
@@ -300,6 +301,12 @@ static __attribute__((noinline)) void dx_run_fx(const dx_lane_t *L, dx_voice_t *
         dx_ref(L, v, dx_fml[ln] - DR_BASE, morph, tune16, dofs, y, nf);
         return;
     }
+#if FELUCCA_DRUMR
+    if (dx_fml[ln] >= DXR_RLB && dx_fml[ln] < DXR_RLB + DXR_RLN && L == dx_kit + ln) {   /* (V10.9.68) a REAL voice */
+        dx_real(L, v, dx_fml[ln] - DXR_RLB, morph, tune16, dofs, y, nf);
+        return;
+    }
+#endif
     if (!v->live && !v->trig) {
         for (i = 0; i < n; i++)
             y[i] = 0;

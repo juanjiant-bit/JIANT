@@ -16,11 +16,14 @@ static const char DX_LANE_ABBR[] = "BD\0" "SD\0" "CP\0" "CH\0" "OH\0" "TM\0" "RS
 static uint32_t dx_wpos(uint32_t mode, uint32_t fm)
 {
     uint32_t k;
+#if FELUCCA_DRUMR
+    if (fm >= DXR_RLB && fm < DXR_RLB + DXR_RLN) return 4u + DR_N + (fm - DXR_RLB);   /* (V10.9.68) the REAL voices */
+#endif
     if (fm >= DR_BASE) return 4u + (fm - DR_BASE) % DR_N;
     if (!fm || fm > 48u) return mode & 3u;
     for (k = 0; k < 9u && DX_FC[k] != DX_FNEAR[fm]; k++)
         ;
-    return 4u + DR_N + k;
+    return 4u + DR_N + DX_NRL + k;
 }
 
 /* a key struck on the track (seq.c key_on: last_note) picks the sound it plays */
@@ -84,7 +87,9 @@ static __attribute__((noinline)) void dx_knob(const page_t *pg, uint32_t k, int3
                                                          * MATH formula the FM's modulator; COLOR its index) */
             int32_t w = clamp((int32_t)dx_wpos(m, dx_fml[dx_ui_lane & 7u]) + d, 0, (int32_t)DX_NW - 1);   /* (V10.9.52b, the owner:
                                                          * BYTE's REF voices right after the four, then the ten families) */
-            dx_fml[dx_ui_lane & 7u] = (uint8_t)(w < 4 ? 0 : w < 4 + (int32_t)DR_N ? DR_BASE + (uint32_t)w - 4u : DX_FC[w - 4 - (int32_t)DR_N]);
+            dx_fml[dx_ui_lane & 7u] = (uint8_t)(w < 4 ? 0 : w < 4 + (int32_t)DR_N ? DR_BASE + (uint32_t)w - 4u :
+                                                w < 4 + (int32_t)(DR_N + DX_NRL) ? DR_BASE + DR_N + (uint32_t)w - 4u - DR_N :   /* (V10.9.68: REAL) */
+                                                DX_FC[w - 4 - (int32_t)(DR_N + DX_NRL)]);
             m = (m & ~3u) | (uint32_t)(w <= 3 ? w : DXW_FM);   /* (a formula: the FM's loop) */
         }
         else if (k == 2u) {
@@ -160,10 +165,21 @@ static void dx_cards(const page_t *pg)
             static const char *const RF[DR_N] = {"KICK 1", "KICK 2", "SNARE 1", "SNARE 2", "TOM"};   /* (V10.9.30) */
             uint32_t fm = dx_fml[dx_ui_lane & 7u];
             uint32_t w = dx_wpos(m, fm);
-            hot_gauge_column(1, "WAVE", w < 4u ? W[w] : w < 4u + DR_N ? RF[w - 4u] : DX_FCN[w - 4u - DR_N],
+#if FELUCCA_DRUMR
+            static const char *const RL[8] = {"R KICK", "R SNARE", "R CLAP", "R HATCL", "R HATOP", "R TOM", "R RIM", "R OBJECT"};   /* (V10.9.68) */
+#define DX_RLN(k) RL[k]
+#else
+#define DX_RLN(k) ""
+#endif
+            hot_gauge_column(1, "WAVE", w < 4u ? W[w] : w < 4u + DR_N ? RF[w - 4u] : w < 4u + DR_N + DX_NRL ? DX_RLN(w - 4u - DR_N) : DX_FCN[w - 4u - DR_N - DX_NRL],
                              (int32_t)w * 1000 / (int32_t)(DX_NW - 1u));
         }
         draw_column(2, "FILTER", F[f], (m >> 4) & 1u ? "SHORT" : "", VAL(2u), (int32_t)(f * 2u + ((m >> 4) & 1u)) * 1000 / 7, ICON_TONE);
+#if FELUCCA_DRUMR
+        if (dx_fml[dx_ui_lane & 7u] >= DXR_RLB)          /* (V10.9.68) a REAL voice: KNOB 4 nothing */
+            hot_gauge_column(3, "REAL", "DRUM-R", 1000);
+        else
+#endif
         if (dx_fml[dx_ui_lane & 7u] >= DR_BASE)         /* (V10.9.30) a REF voice: KNOB 4 nothing */
             hot_gauge_column(3, "REF", "BYTE", 1000);
         else if (dx_fml[dx_ui_lane & 7u])               /* (V10.7.75) a formula: its RATIO */
@@ -180,7 +196,7 @@ static void dx_cards(const page_t *pg)
         fmt_int(val, v[DXP_NOISE]);
         hot_gauge_column(1, "NOISE", val, v[DXP_NOISE] * 1000 / 127);
         fmt_int(val, v[DXP_COLOR]);
-        hot_gauge_column(2, dx_fml[dx_ui_lane & 7u] >= DR_BASE ? "DRIVE" : dx_fml[dx_ui_lane & 7u] ? "MOD AMT" : "COLOR", val, v[DXP_COLOR] * 1000 / 127);   /* (V10.7.75) */
+        hot_gauge_column(2, dx_fml[dx_ui_lane & 7u] >= DR_BASE + DR_N ? "COLOR" : dx_fml[dx_ui_lane & 7u] >= DR_BASE ? "DRIVE" : dx_fml[dx_ui_lane & 7u] ? "MOD AMT" : "COLOR", val, v[DXP_COLOR] * 1000 / 127);   /* (V10.7.75; V10.9.68 REAL: COLOR) */
         if ((dx_ui_lane & 7u) == DV_CLAP) {             /* (V10.7.63) the CLAP's HANDS */
             fmt_int(val, (int32_t)dx_hands);
             gauge_column(3, "HANDS", dx_hands ? val : "OFF", dx_hands ? VAL(3u) : T_DIM, (int32_t)dx_hands * 1000 / 15);

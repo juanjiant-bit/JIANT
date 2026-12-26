@@ -1283,7 +1283,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     }
     memset(q->dx_fml, 0, sizeof q->dx_fml);            /* (V10.7.74) DRUM-X's MATH modulators: as saved, else none */
     if (proj_at(b, pos, room, 18u, PB('D', 'F'))) {
-        for (i = 0; i < 16u; i++) q->dx_fml[i] = b[pos + 2u + i] <= (i < 8u ? DR_BASE + DR_N - 1u : 23u) ? b[pos + 2u + i] : 0u;   /* (V10.9.30: the REF voices) */
+        for (i = 0; i < 16u; i++) q->dx_fml[i] = b[pos + 2u + i] <= (i < 8u ? DR_BASE + DR_N + DX_NRL - 1u : 23u) ? b[pos + 2u + i] : 0u;   /* (V10.9.30: the REF voices; V10.9.68 the REAL ones, when built) */
         pos += 18u;
     }
     memset(q->clay, 0, sizeof q->clay);                 /* (V10.8.21) DRONE CLAY: as saved, else off */

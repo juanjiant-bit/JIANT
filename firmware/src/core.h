@@ -26,6 +26,12 @@
  * Studio's builds): its slot in engines.c ENGINES[] ENG_GONE's (its sounds, a project's, a user preset's, ANALOG's
  * first, eng_gone), never offered, its code and tables out by the linker (the rest names it through ENGP_*). 1 every
  * one: the build as before, bit for bit */
+/* (V10.9.68) DRUM-R: DRUM-X's REAL voices (drumx_real.c: ~16 KB of code and its kit), 0 in the default image (no room
+ * in it), 1 in a Studio build that leaves engines out for it */
+#ifndef FELUCCA_DRUMR
+#define FELUCCA_DRUMR 0
+#endif
+#define DX_NRL (FELUCCA_DRUMR ? 8u : 0u)                  /* (its eight in SOUND 3 > WAVE's list) */
 #ifndef FELUCCA_ENG_ANALOG
 #define FELUCCA_ENG_ANALOG 1
 #endif

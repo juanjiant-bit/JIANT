@@ -21,6 +21,45 @@
 static int16_t comb_buf[NTRK][1024] __attribute__((section(".pool")));   /* (voice.c: the COMB's lines, COMB_LEN) */
 /* (V10.8.72) N_STR_EXC: core.h PNE (packed, str_nth) */   /* (five letters: a knob's cell) */
 enum { SX_NOISE, SX_PLUCK, SX_PICK, SX_HAMMER, SX_MALLET, SX_FDBK, SX_N };
+/* (V10.9.68, the owner: "un bajo y una guitarra eléctrica más realistas") ELÉCTRICA (FELUCCA_ELEC): two more EXCITEs,
+ * E.BASS (fingers) and E.GTR (a pick), the string an electric one's. Its loss darker as it rings (a string's highs die
+ * first), its pitch a touch sharp while loud (the tension's curve), played into a pickup (the string heard at the
+ * pickup's place: a comb, a coil's soft asymmetry, its resonance at 2.4 / 3.6 kHz) and an amp (a triode's soft clip
+ * into a cabinet: 4x10 / 1x12 as four biquads; the bass with its DI under it). Chords strummed: the notes struck
+ * together come one after the other (STRUM: 0 together .. ~25 ms a string), down and up in turn. The BODY page the
+ * amp's: DRIVE, TONE (the cabinet's top), STRUM. State its own (elec_z: ~2.3 KB, when built) */
+#ifndef FELUCCA_ELEC
+#define FELUCCA_ELEC 0
+#endif
+#define SX_EB SX_N
+#define SX_EG (SX_N + 1)
+#define SX_NE (SX_N + 2 * FELUCCA_ELEC)                  /* (the EXCITEs there are) */
+#if FELUCCA_ELEC
+static const char N_STR_EXC_E[] = "NOISE\0" "PLUCK\0" "PICK\0" "HAMMR\0" "STICK\0" "FDBK\0" "E.BASS\0" "E.GTR";
+/* the pickup's resonance, then the cabinet (Q28 b0 b1 b2 a1 a2, 44.1 kHz) */
+static const int32_t ELEC_BQ[2][5][5] = {
+    {{6781786, 13563572, 6781786, -441432402, 200124089}, {269098957, -534571597, 265503162, -534571597, 266166663}, {266810923, -525265858, 258935116, -525265858, 257310583}, {271155024, -497943721, 236861399, -497943721, 239580966}, {16954595, 33909189, 16954595, -322478010, 121860933}},   /* bass: lp 2400 Hz Q1.15 +0.0 dB; pk 75 Hz Q1.00 +4.0 dB; pk 300 Hz Q1.20 -3.0 dB; pk 1400 Hz Q1.60 +1.5 dB; lp 4200 Hz Q0.75 +0.0 dB */
+    {{14234338, 28468675, 14234338, -385530608, 174032502}, {269160786, -533288980, 264193695, -533288980, 264919025}, {264841529, -516467818, 252552357, -516467818, 248958430}, {274543426, -483883220, 225700335, -483883220, 231808305}, {20978035, 41956070, 20978035, -289237274, 104713959}},   /* gtr: lp 3600 Hz Q1.15 +0.0 dB; pk 110 Hz Q1.00 +3.0 dB; pk 420 Hz Q1.00 -4.0 dB; pk 1800 Hz Q1.50 +2.5 dB; lp 4800 Hz Q0.72 +0.0 dB */
+};
+typedef struct { int32_t z[5][4], sag, di, tl, age, strum; } elec_t;   /* (z: each biquad's x1 x2 y1 y2) */
+static elec_t elec_z[NTRK][NVOICE];
+static uint8_t elec_dir[NTRK];                           /* (the strum's direction, turned each chord) */
+static inline int32_t elec_bq(int32_t *z, const int32_t *c, int32_t x)
+{
+    int32_t y = (int32_t)((mul64(c[0], x) + mul64(c[1], z[0]) + mul64(c[2], z[1]) - mul64(c[3], z[2]) - mul64(c[4], z[3])) >> 28);
+    z[1] = z[0]; z[0] = x; z[3] = z[2]; z[2] = y;
+    return y;
+}
+static inline int32_t elec_sat(int32_t x)               /* tanh within ~2 % (a clamped Pade: x (27 + x^2) / (27 + 9 x^2)), Q15 */
+{
+    int32_t x2;
+    x = clamp(x, -3 * 32768, 3 * 32768);
+    x2 = (int32_t)(mul64(x, x) >> 15);
+    return (int32_t)(mul64(x, 27 * 32768 + x2) / (27 * 32768 + 9 * x2));
+}
+static const param_desc_t STR_ELEC[3] = {
+    {"DRIVE", F_PCT, 0, 127, 40, 0}, {"TONE", F_PCT, 0, 127, 64, 0}, {"STRUM", F_PCT, 0, 127, 40, 0}};
+#endif
 /* (p10) FDBK: a guitar's feedback. Plucked as PLUCK, then an amp hears the string and plays it back into it: the BODY
  * page becomes the amp's. GAIN how much comes back, DIST the amp's drive (a soft clip: the loop's own limiter),
  * SPEAKR where along the period the speaker's sound meets the string (which harmonic it blooms into), BLOOM how slowly
@@ -31,6 +70,9 @@ static const param_desc_t STR_AMP[5] = {
     {"SPEAKR", F_PCT, 0, 127, 40, 0}, {"BLOOM", F_PCT, 0, 127, 40, 0}};
 static const param_desc_t *string_desc(const track_t *t, uint32_t k)
 {
+#if FELUCCA_ELEC
+    if (k >= 5u && t->p[P_E0] >= SX_EB) return &STR_ELEC[k - 5u];   /* (V10.9.68) ELÉCTRICA: the BODY page the amp's */
+#endif
     return k >= 3u && t->p[P_E0] == SX_FDBK ? &STR_AMP[k - 3u] : 0;
 }
 
@@ -86,9 +128,23 @@ static void string_note_on(track_t *t, voice_t *v)
 {
     const int16_t *p = t->p;
     int16_t *b = str_line(t, v);
-    uint32_t d, per = str_period(pitch_inc((uint32_t)clamp(v->pitch16, 0, 2047)), &d), n = per >> 8, mode = (uint32_t)p[P_E0] % SX_N;
+    uint32_t d, per = str_period(pitch_inc((uint32_t)clamp(v->pitch16, 0, 2047)), &d), n = per >> 8, mode = (uint32_t)p[P_E0] % SX_NE;
     uint32_t i, w, pp, wd;
     int32_t pos = clamp(p[P_E3], 0, 127);
+#if FELUCCA_ELEC
+    if (mode >= SX_EB) {                                 /* (V10.9.68) ELÉCTRICA: fingers (a soft bump), a pick (its
+                                                          * triangle); strummed after the notes struck with it */
+        uint32_t tk = (uint32_t)(t - trk) % NTRK, vi = (uint32_t)(v - t->v) % NVOICE, j, rank = 0;
+        elec_t *e = &elec_z[tk][vi];
+        for (j = 0; j < NVOICE; j++)
+            if (j != vi && t->v[j].active && elec_z[tk][j].age == 0) rank++;
+        if (!rank) elec_dir[tk] ^= 1u;                   /* (a chord's first: down, then up, in turn) */
+        if (!v->env) memset(e, 0, sizeof *e);
+        e->age = 0;
+        e->strum = (int32_t)rank * clamp(p[P_E7], 0, 127) * (elec_dir[tk] ? 9 : 6);   /* (~25 / 17 ms a string at 127) */
+        mode = mode == SX_EB ? SX_MALLET : SX_PICK;
+    }
+#endif
     if (mode == SX_FDBK) {                               /* (p10) plucked; the feedback grows again from 0 */
         mode = SX_PLUCK;
         v->s[6] = 0;
@@ -138,8 +194,26 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     int32_t lp = v->s[0], r1 = v->s[1], apx = v->s[2], apy = v->s[3], y0 = v->s[4], y1 = v->s[5], bl = v->s[6], bb = v->s[7];
     int32_t dc = (int32_t)v->ph[2], nst = (int32_t)v->ph[0] | 1, bow = v->gate ? clamp(p[P_E7], 0, 127) : 0, body = clamp(p[P_E5], 0, 127), bf;
     int32_t fb = p[P_E0] == SX_FDBK, fk = 0, fdr = 0, fdo = 0, fol = 0, fz0 = 0, mvo = 0;
+#if FELUCCA_ELEC
+    int32_t el = p[P_E0] >= SX_EB && p[P_E0] < SX_NE, eb = p[P_E0] == SX_EB, edrv = 0, etone = 0, ptap = 0;
+    elec_t *e = &elec_z[(uint32_t)(t - trk) % NTRK][(uint32_t)(v - t->v) % NVOICE];
+    if (el) {
+        bow = 0; body = 0;
+        edrv = 4096 + clamp(p[P_E5], 0, 127) * (eb ? 160 : 1100);   /* (Q12: x1 .. x6 a bass, x1 .. x35 a guitar) */
+        etone = clamp(p[P_E6], 0, 127);
+    }
+#else
+    const int32_t el = 0;
+#endif
     uint32_t ft = 0, mv = v->ph[0];
-    int32_t br = clamp(p[P_E2] + ((m->shape - (64 << 8)) >> 8), 0, 127), a = 5000 + br * 218;
+    int32_t br = clamp(p[P_E2] + ((m->shape - (64 << 8)) >> 8), 0, 127), a;
+#if FELUCCA_ELEC
+    if (el) br = clamp(br - (int32_t)(e->age >> 13), 0, 127);   /* (its highs die first: BRIGHT down ~5 a second) */
+#endif
+    a = 5000 + br * 218;
+#if FELUCCA_ELEC
+    if (el) a = 22000 + br * 84;                         /* (a steel string: bright, its loss a pass far less than a nylon's) */
+#endif
     int32_t s15 = clamp(p[P_E4], 0, 127) * 193, comp, dly, di, fr, g, pk = 0;
     if (fb) {                                            /* (p10) FDBK: the BODY page is the amp's */
         int32_t mk = clamp(p[P_E3], 0, 127), dv = clamp(p[P_E5], 0, 127);
@@ -163,6 +237,12 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     }
     comp = 128 + ((32768 - a) << 8) / a + ((32768 + s15) << 8) / (32768 - s15);   /* the average's, the low-pass's, the allpass's delays */
     dly = (int32_t)per - comp;
+#if FELUCCA_ELEC
+    if (el) {                                            /* (the tension's curve: a touch sharp while loud, ~10 / 20 cents) */
+        dly -= (int32_t)(mul64(dly, (int32_t)(v->ph[1] >> 16)) >> (eb ? 22 : 23));
+        ptap = clamp((int32_t)(((per >> 8) * (eb ? 46u : 31u)) >> 8), 1, (int32_t)ST_SL - 2);   /* (the pickup: 0.18 / 0.12 of the string) */
+    }
+#endif
     if (dly < (2 << 8))
         dly = 2 << 8;
     di = dly >> 8;
@@ -188,6 +268,9 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         n = CTL;
     for (st = 0; st < (n << vsh); st++) {              /* (st: the full rate's samples; i the output's) */
         int32_t s;
+#if FELUCCA_ELEC
+        if (el && e->strum > 0) { e->strum--; continue; }   /* (strummed: this string's turn not yet) */
+#endif
         if (++cnt >= D) {                                /* a pass of the loop */
             int32_t x0 = b[(w + ST_SL - (uint32_t)di) % ST_SL], x1 = b[(w + ST_SL - (uint32_t)di - 1u) % ST_SL];
             int32_t r = x0 + (((x1 - x0) * fr) >> 8), x, yy;
@@ -236,12 +319,33 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             s = (c * fol) >> 15;                         /* (V10.23, a tester: "FDBK barely heard": the bloom's
                                                          * level was taken twice, here and in fol, -15 dB more) */
         }
+#if FELUCCA_ELEC
+        if (el) {                                        /* the pickup, the amp, the cabinet */
+            const int32_t (*C)[5] = ELEC_BQ[!eb];
+            int32_t c = s - b[(w + ST_SL - (uint32_t)ptap) % ST_SL], x, lv;
+            c += (int32_t)(mul64((int32_t)(mul64(c, c) >> 15), 11469) >> 15);   /* (a coil's asymmetry: + 0.35 x^2) */
+            c = elec_bq(e->z[0], C[0], c);                /* (its resonance) */
+            x = (int32_t)(mul64(c, edrv) >> 12);
+            x = x > 0 ? (int32_t)(mul64(x, 32768) / (32768 + x)) : (int32_t)(mul64(x, 32768) / (32768 - (x * 3 >> 2)));   /* (a triode: soft, uneven) */
+            lv = x < 0 ? -x : x;
+            e->sag += (int32_t)(mul64(lv - e->sag, lv > e->sag ? 98 : 7) >> 15);   /* (the supply sagging: ~7 ms in, ~150 ms out) */
+            x = elec_sat((int32_t)(mul64(x, 49152) / (32768 + (e->sag * clamp(p[P_E5], 0, 127) >> 7))));
+            for (uint32_t q = 1; q < 5u; q++) x = elec_bq(e->z[q], C[q], x);   /* (the cabinet) */
+            e->tl += (int32_t)(mul64(x - e->tl, 9000) >> 15);   /* TONE: under 64 darker, over it brighter (~2 kHz) */
+            x += (int32_t)(mul64(x - e->tl, (etone - 64) * 512) >> 15);
+            if (eb) { e->di += (int32_t)(mul64(s - e->di, 6554) >> 15); x = (int32_t)((mul64(x, 19661) + mul64(e->di, 18022)) >> 15); }   /* (the bass's DI under the cab) */
+            s = clamp(x, -65536, 65536);
+        }
+#endif
         dc += ((s << 12) - dc) >> (10u - vsh);                    /* (the output's DC blocked: ~7 Hz; Q12, what sticks under a
                                                          * quarter of a step: rounded away) */
         s -= (dc + 2048) >> 12;
         pk = s > pk ? s : -s > pk ? -s : pk;
         out[i] += voice_amp(s, m, i);
     }
+#if FELUCCA_ELEC
+    if (el) e->age += n << vsh;                          /* (its samples rung) */
+#endif
     v->ph[0] = fb ? mv : (uint32_t)nst;
     v->ph[1] = w | cnt << 8 | (uint32_t)(pk > 65535 ? 65535 : pk) << 16;   /* (p5: the block's peak, string_done) */
     v->ph[2] = (uint32_t)dc;
@@ -301,9 +405,20 @@ static const preset_t STRING_PRESETS[] = {
      MODS(P_LWAVE, LW_SH, P_LRATE, -11, P_LD_SHP, 30, MMOD(1, PS_MODW, PD_E(5), 40))},   /* harmonics jump */
     {"EBOW", {SX_FDBK, 127, 44, 40, 50, 20, 64, 90}, {20, 64, 67, 100}, 0, TAG(LEAD), FX(0, 20, 30, 40), PAT(5),
      MODS(P_LRATE, 84, P_LD_PIT, 1, P_LFADE, 80, MMOD(1, PS_AT, PD_E(4), 25))},
+#if FELUCCA_ELEC
+    /* (V10.9.68) ELÉCTRICA: DRIVE TONE STRUM on the BODY page */
+    {"E.BASS", {SX_EB, 70, 70, 40, 4, 30, 60, 0}, {0, 64, 127, 100}, 0, 1 | TAG(BASS), FX(0, 0, 0, 10), PAT(1), .mod = R_PLUCKED},
+    {"E.BASS DRIVE", {SX_EB, 64, 80, 30, 4, 100, 70, 0}, {0, 64, 127, 96}, 0, 1 | TAG(BASS), FX(0, 0, 0, 10), PAT(1), .mod = R_PLUCKED},
+    {"E.GTR CLEAN", {SX_EG, 78, 80, 28, 6, 8, 64, 40}, {0, 64, 127, 104}, 0, TAG(PLUCK), FX(0, 25, 10, 30), PAT(3), .mod = R_PLUCKED},
+    {"E.GTR CRUNCH", {SX_EG, 82, 78, 24, 6, 70, 60, 50}, {0, 64, 127, 104}, 0, TAG(PLUCK), FX(0, 10, 20, 25), PAT(3), .mod = R_PLUCKED},
+    {"E.GTR LEAD", {SX_EG, 100, 74, 20, 8, 118, 70, 0}, {0, 64, 127, 110}, 0, TAG(LEAD), FX(0, 10, 35, 30), PAT(4), .mod = R_PLUCKED},
+#endif
 };
 /* (V10.6i) the browsing order: to play, then the experiments, then INIT */
 static const uint8_t STRING_ORDER[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9,   /* to play */
+#if FELUCCA_ELEC
+                                       16, 17, 18, 19, 20,             /* (V10.9.68) ELÉCTRICA */
+#endif
                                        15, 12, 13, 14, 11,             /* experiments */
                                        10};                            /* INIT */
 _Static_assert(sizeof STRING_ORDER == NELEM(STRING_PRESETS), "STRING's browsing order: every preset once");
@@ -312,7 +427,11 @@ static const engine_t ENG_STRING = {
     .name = "STRING",
     .page_title = {"STRING", "BODY"},
     .edit = {
+#if FELUCCA_ELEC
+        {"EXCITE", F_ENUM, 0, SX_NE - 1, SX_PLUCK, (const char *const *)N_STR_EXC_E},   /* (V10.9.68: E.BASS, E.GTR) */
+#else
         {"EXCITE", F_ENUM, 0, SX_N - 1, SX_PLUCK, N_STR_EXC},
+#endif
         {"DECAY", F_PCT, 0, 127, 72, 0},
         {"BRIGHT", F_PCT, 0, 127, 60, 0},
         {"POS", F_PCT, 0, 127, 28, 0},
