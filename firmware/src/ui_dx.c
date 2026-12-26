@@ -177,7 +177,7 @@ static void dx_cards(const page_t *pg)
         draw_column(2, "FILTER", F[f], (m >> 4) & 1u ? "SHORT" : "", VAL(2u), (int32_t)(f * 2u + ((m >> 4) & 1u)) * 1000 / 7, ICON_TONE);
 #if FELUCCA_DRUMR
         if (dx_fml[dx_ui_lane & 7u] >= DXR_RLB)          /* (V10.9.68) a REAL voice: KNOB 4 nothing */
-            hot_gauge_column(3, "REAL", "DRUM-R", 1000);
+            hot_gauge_column(3, "REAL", "REC", 1000);   /* (recorded; "DRUM-R" does not fit the column) */
         else
 #endif
         if (dx_fml[dx_ui_lane & 7u] >= DR_BASE)         /* (V10.9.30) a REF voice: KNOB 4 nothing */

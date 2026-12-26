@@ -35,7 +35,7 @@ enum { SX_NOISE, SX_PLUCK, SX_PICK, SX_HAMMER, SX_MALLET, SX_FDBK, SX_N };
 #define SX_EG (SX_N + 1)
 #define SX_NE (SX_N + 2 * FELUCCA_ELEC)                  /* (the EXCITEs there are) */
 #if FELUCCA_ELEC
-static const char N_STR_EXC_E[] = "NOISE\0" "PLUCK\0" "PICK\0" "HAMMR\0" "STICK\0" "FDBK\0" "E.BASS\0" "E.GTR";
+static const char *const N_STR_EXC_E[] = {"NOISE", "PLUCK", "PICK", "HAMMR", "STICK", "FDBK", "EBASS", "EGTR"};   /* (pointers: a packed list must be PNB's or PNE's, params.c desc_nm) */
 /* the pickup's resonance, then the cabinet (Q28 b0 b1 b2 a1 a2, 44.1 kHz) */
 static const int32_t ELEC_BQ[2][5][5] = {
     {{6781786, 13563572, 6781786, -441432402, 200124089}, {269098957, -534571597, 265503162, -534571597, 266166663}, {266810923, -525265858, 258935116, -525265858, 257310583}, {271155024, -497943721, 236861399, -497943721, 239580966}, {16954595, 33909189, 16954595, -322478010, 121860933}},   /* bass: lp 2400 Hz Q1.15 +0.0 dB; pk 75 Hz Q1.00 +4.0 dB; pk 300 Hz Q1.20 -3.0 dB; pk 1400 Hz Q1.60 +1.5 dB; lp 4200 Hz Q0.75 +0.0 dB */
@@ -449,7 +449,7 @@ static const engine_t ENG_STRING = {
     .page_title = {"STRING", "BODY"},
     .edit = {
 #if FELUCCA_ELEC
-        {"EXCITE", F_ENUM, 0, SX_NE - 1, SX_PLUCK, (const char *const *)N_STR_EXC_E},   /* (V10.9.68: E.BASS, E.GTR) */
+        {"EXCITE", F_ENUM, 0, SX_NE - 1, SX_PLUCK, N_STR_EXC_E},   /* (V10.9.68: E.BASS, E.GTR) */
 #else
         {"EXCITE", F_ENUM, 0, SX_N - 1, SX_PLUCK, N_STR_EXC},
 #endif
