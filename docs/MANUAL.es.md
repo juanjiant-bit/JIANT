@@ -1,7 +1,7 @@
 # JIANT FM — Manual de usuario
 
 **JIANT FM V10.9.26 · BIO Synthetic System, para el M-VAVE FM-1** (versión pública; la beta V10.9.51 está en
-[Lo nuevo en la beta V10.9.68](#lo-nuevo-en-la-beta-v10968-desde-v10926), lo que cambió desde la V10.9.20
+[Lo nuevo en la beta V10.9.69](#lo-nuevo-en-la-beta-v10969-desde-v10926), lo que cambió desde la V10.9.20
 está en [Lo nuevo en V10.9.26](#lo-nuevo-en-v10926-desde-v10925), desde la V10.9.07 en [Lo nuevo en V10.9.20](#lo-nuevo-en-v10920-desde-v10907), desde la V10.9.03 en [Lo nuevo en V10.9.07](#lo-nuevo-en-v10907-desde-v10903), desde la V10.9.02 en [Lo nuevo en V10.9.03](#lo-nuevo-en-v10903-desde-v10902), desde la V10.8.99 en [Lo nuevo en V10.9.02](#lo-nuevo-en-v10902-desde-v10899), desde la V10.8.96 en [Lo nuevo en V10.8.99](#lo-nuevo-en-v10899-desde-v10896), lo que cambió desde la V10.8.82 en
 [Lo nuevo en V10.8.96](#lo-nuevo-en-v10896-desde-v10882); lo que cambió desde la V10.8.48 está en
 [Lo nuevo en V10.8.72](#lo-nuevo-en-v10872-desde-v10848); la V10.8.73 suma la zona extrema del OTT, DEPTH 85–100, la
@@ -49,9 +49,9 @@ versión pública) o de antes: [Qué hay de nuevo en esta versión](#qué-hay-de
 
 ## Qué hay de nuevo en esta versión
 
-### Lo nuevo en la beta V10.9.68 (desde V10.9.26)
+### Lo nuevo en la beta V10.9.69 (desde V10.9.26)
 
-La beta V10.9.68 (la beta del instalador y el emulador del sitio) trae todo lo de las betas V10.9.28 a V10.9.68.
+La beta V10.9.69 (la beta del instalador y el emulador del sitio) trae todo lo de las betas V10.9.28 a V10.9.69.
 
 - **DRUM-R y ELÉCTRICA** (V10.9.68), dos motores nuevos que sumás desde JIANT Studio › SONIDOS › MOTORES › "Motores
   nuevos para sumar" (el firmware de siempre no los trae: no hay lugar). **DRUM-R**: ocho voces REAL en DRUM-X › SOUND 3
@@ -60,6 +60,10 @@ La beta V10.9.68 (la beta del instalador y el emulador del sitio) trae todo lo d
   forma del hi-hat, COLOR el centro o el borde del snare y el material de R OBJECT, PITCH cuál tom. **ELÉCTRICA**: en
   STRING, EXCITE **EBASS** y **EGTR**: cuerda de acero, pastilla, ampli y caja; BODY pasa a DRIVE, TONE y STRUM (el
   rasgueo de los acordes); cinco presets.
+- **ELÉCTRICA tocable** (V10.9.69): en una pista ELÉCTRICA, **OCT-** mantenido es un **palm mute** (las cuerdas se
+  apagan y oscurecen al instante; al soltar suenan abiertas otra vez), con una nota sonando o no; ahí no hay vibrato ni
+  octava abajo (la octava: EDIT › LEVEL › OCTAVE). **OCT+** sobre una nota es el bend de MENU › AUDIO › OCT BEND, más
+  rápido que en los otros motores. Los dos se graban como automatización.
 - **PANIC** (V10.9.67): PLAY mantenido corta también las colas del reverb, el delay y el chorus.
 
 - **Elegí tus motores** (V10.9.66): JIANT Studio › SONIDOS › MOTORES muestra la memoria (flash) del FM-1 como una barra
@@ -1488,7 +1492,7 @@ click; las notas siguen.
   de ANALOG y de PHASE ya no. (V10.8.49) El KIT 2 de DRUM-X ya no tiene un GAIN propio: el de LEVEL es el único. Un
   kit o un proyecto guardado con ese gain suena igual que antes.
 - **ANALOG**: dos osciladores. WAVE: SAW, SQR, TRI, SIN, PWM, SYNC, RING, SAW3, **PLS3** (beta V10.9.48: SAW3 y PLS3
-  se reemplazan por **ACID**, una voz estilo TB-303, ver [Lo nuevo en la beta](#lo-nuevo-en-la-beta-v10968-desde-v10926)) (V10.22: tres pulsos, el oscilador 3 desafinado al revés;
+  se reemplazan por **ACID**, una voz estilo TB-303, ver [Lo nuevo en la beta](#lo-nuevo-en-la-beta-v10969-desde-v10926)) (V10.22: tres pulsos, el oscilador 3 desafinado al revés;
   MORPH fija el ancho de pulso). Desde V10.7.21 tiene una sola página, **OSC**: WAVE, DETUNE, MIX e **INT**, el intervalo del oscilador 2 (±24 semitonos); en **SAW3** y **PLS3** (V10.7.22) la página es WAVE, INT, **INT 3** (el intervalo propio del oscilador 3, V10.39; sin ruido en esas dos formas de onda) y DETUNE. CUT y RES están en FILTER, NOISE, DRIVE (y MIX en SAW3 / PLS3) en FOCUS, MORPH y DRIFT en MORE, GAIN en LEVEL (V10.8.44). Una elección al azar (GEN, los dados) deja INT e INT 3 en
   0, cuarta, quinta u octava (V10.38). Su filtro es por voz.
 - **FM6**: un motor FM de seis operadores (msfa, de Dexed), 32 algoritmos dibujados en pantalla, cuatro voces por
