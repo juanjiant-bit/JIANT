@@ -1364,8 +1364,9 @@
         </div>
         <div id="rmp1" role="tabpanel" aria-labelledby="rmt1"><video id="rmvid" controls playsinline preload="none" poster="img/jiant-room.webp"></video></div>
         <div id="rmp2" role="tabpanel" aria-labelledby="rmt2" hidden><ul class="rmlist">
-          <li style="--c:#ff5a42"><b><span class="es">26 motores y un sampler</span><span class="en">26 engines and a sampler</span></b><span class="es">Batería, bajos, FM, wavetables, y congas, cuerdas, bronces y saxo grabados de instrumentos reales.</span><span class="en">Drums, basses, FM, wavetables, plus congas, strings, brass and sax recorded from real instruments.</span></li>
+          <li style="--c:#ff5a42"><b><span class="es">29 motores y un sampler</span><span class="en">29 engines and a sampler</span></b><span class="es">Batería, bajos, FM, wavetables, y congas, cuerdas, bronces y saxo grabados de instrumentos reales.</span><span class="en">Drums, basses, FM, wavetables, plus congas, strings, brass and sax recorded from real instruments.</span></li>
           <li style="--c:#ffe14a"><b><span class="es">Todo se toca con un dedo</span><span class="en">Everything plays with one finger</span></b><span class="es">Cada plano XY mueve el sonido mientras suena. El gesto queda grabado y se repite.</span><span class="en">Every XY surface moves the sound while it plays. The gesture is recorded and loops.</span></li>
+          <li style="--c:#b9a2ff"><b><span class="es">Diseño de sonido</span><span class="en">Sound design</span></b><span class="es">Unísono de siete voces, chorus, flanger, phaser, trémolo, vibrato, filtros, shimmer y una reverb enorme.</span><span class="en">Seven-voice unison, chorus, flanger, phaser, tremolo, vibrato, filters, shimmer and a huge reverb.</span></li>
           <li style="--c:#ff8f2b"><b><span class="es">Escribir o improvisar</span><span class="en">Write or improvise</span></b><span class="es">Piano roll, pads, arpegios y acordes en la escala que elijas.</span><span class="en">Piano roll, pads, arpeggios and chords in the scale you choose.</span></li>
           <li style="--c:#3fd0ff"><b><span class="es">Beats que cambian solos</span><span class="en">Beats that change by themselves</span></b><span class="es">Ritmo euclidiano, Mutar, Marea y Quiebre. Una esquina siempre devuelve tu beat.</span><span class="en">Euclidean Rhythm, Mutate, Tide and Break. One corner always brings your beat back.</span></li>
           <li style="--c:#4be07a"><b><span class="es">MIDI y grabación</span><span class="en">MIDI and recording</span></b><span class="es">USB y Bluetooth, sincronía entre celulares, y exportás la mezcla y los stems.</span><span class="en">USB and Bluetooth, sync between phones, and mix and stem export.</span></li>
@@ -1377,7 +1378,7 @@
           const $r = (i) => document.getElementById(i), T = [$r("rmt1"), $r("rmt2")], P = [$r("rmp1"), $r("rmp2")], v = $r("rmvid");
           const go = (k, f) => { T.forEach((b, i) => { b.setAttribute("aria-selected", i === k); b.tabIndex = i === k ? 0 : -1; P[i].hidden = i !== k; }); if (k) v.pause(); if (f) T[k].focus(); };
           T.forEach((b, i) => { b.addEventListener("click", () => go(i)); b.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") go(1 - i, true); }); });
-          const src = () => { const u = "video/jiant-room-" + (document.documentElement.lang === "es" ? "es" : "en") + ".mp4"; if (v.getAttribute("src") !== u) v.setAttribute("src", u); };
+          const src = () => { const u = "video/jiant-room-" + (document.documentElement.lang === "es" ? "es" : "en") + ".mp4?v=2"; if (v.getAttribute("src") !== u) v.setAttribute("src", u); };
           src(); new MutationObserver(src).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
         })();
       </script>
