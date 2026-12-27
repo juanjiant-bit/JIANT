@@ -36,15 +36,15 @@ firmware/src/ui_layer.c:1277:31: warning: unused variable 'o' [-Wunused-variable
         uint32_t b = 1u << m, o = pk.mo[m];
                               ^
 10 warnings generated.
-size: 1465 main-loop functions built for size (522 not in this build; 629 reached from an interrupt kept -Os)
-loader: image 8896 B at 0x1c0a800, bss end 0x1c0f7c4
-loader: ota.bin 7604 B
+size: 1466 main-loop functions built for size (522 not in this build; 629 reached from an interrupt kept -Os)
+loader: image 9048 B at 0x1c0a800, bss end 0x1c0f864
+loader: ota.bin 7631 B
 face S: 110 10px h13 base10  73 glyphs x 1  data 1616 B + table 365 B + kern 862 B (358 pairs) = 2852 B   digit adv 6.00px
 face M: 100 14px h18 base14  73 glyphs x 1  data 2459 B + table 365 B + kern 942 B (398 pairs) = 3775 B   digit adv 9.00px
 face L: 100 18px h23 base18  43 glyphs x 1  data 2214 B + table 215 B + kern 364 B (138 pairs) = 2835 B   digit adv 11.00px
 face V: 100 19px h24 base19  16 glyphs x 1  data 1252 B + table 80 B + kern 2 B (0 pairs) = 1349 B   digit adv 12.00px
 fonts total 10811 B  -> /home/runner/work/JIANT/JIANT/build/gen/ui_fonts.h
-about: 1631 -> 1172 bytes; notices preserved; depth 6
+about: 1643 -> 1185 bytes; notices preserved; depth 6
 2 extra bytes in post.stringData array
 2 extra bytes in post.stringData array
 icons: x_oct_up: symbol_pitch_up not in the font yet, using control_arrow_up
@@ -59,21 +59,21 @@ gen_ui_shapes: /home/runner/work/JIANT/JIANT/build/gen/ui_shapes.h (10861 bytes 
 ear samples: unchanged
 pack_help: 7688 B of text -> 4870 B
 divisions: 0 by a constant turned into multiplies (DIV_FNS)
-strings: 326 shared with a longer one (1608 B)
-layout packing: 6816 B gaps, 2 B padding, 16 UI tables/strings packed
+strings: 325 shared with a longer one (1603 B)
+layout packing: 6816 B gaps, 2 B padding, 17 UI tables/strings packed
 UI string candidates: 26
-layout: 24 runs of the sound pinned, 480 functions and 200 tables recorded; holes 6816 B, 16 UI tables moved into them, 2 B left as padding
-boot: RAM code and data 37336 B packed to 31929 B (LZ4, unpacked by fm1_cstart)
-c2: segment 30560 B at 0x93000 (8 of 10 sectors, 10400 B free), crc 317067bc -> build/smk37-elite/c2.bin (inside flash.bin)
+layout: 24 runs of the sound pinned, 480 functions and 202 tables recorded; holes 6816 B, 17 UI tables moved into them, 2 B left as padding
+boot: RAM code and data 37336 B packed to 31928 B (LZ4, unpacked by fm1_cstart)
+c2: segment 30576 B at 0x93000 (8 of 10 sectors, 10384 B free), crc c0721999 -> build/smk37-elite/c2.bin (inside flash.bin)
   ok    64-bit multiplies inlined beside loads (felucca-bsp docs/CPU.md: may corrupt a register; move them into src/core.h's mul64 helpers): pm_trim (1 site, a load 1 insn away), fm1_alnk0_irq (1 site, a load 2 insns away), fit_ui_edit (1 site, a load 1 insn away), sample_render (3 sites, a load 2 insns away), ear_comb (1 site, a load 1 insn away), grain_render (1 site, a load 1 insn away), drums_render (1 site, a load 1 insn away), ds_synth (1 site, a load 1 insn away) ...
   ok    no soft-double routine linked
   ok    .ram_text: 1065 insns, no calls
   ok    no 32-bit or 16-bit access found at a misaligned RAM address
-  ok    image 579916 B of the 584336 B slot (4420 B free); RAM .data+.bss 93628 B of 98304; pool 290420 B, spare 12160 B
+  ok    image 573808 B of the 584336 B slot (10528 B free); RAM .data+.bss 93628 B of 98304; pool 290420 B, spare 12160 B
   ok    LOWBUF 32292 B of 32768 B (linker-enforced)
-  ok    RAM code 36568 B of 42496; 163 calls into the image, the farthest ds_punch with 182426 B of reach to spare (the image's end: -107440 B)
-  ok    c2: 65 functions (23956 B) in the second segment, none reached by an interrupt, core 1 or RAM code (731 functions reached); 5 gates into it from the slot
+  ok    RAM code 36568 B of 42496; 163 calls into the image, the farthest ds_punch with 182356 B of reach to spare (the image's end: -101336 B)
+  ok    c2: 65 functions (23956 B) in the second segment, none reached by an interrupt, core 1 or RAM code (727 functions reached); 5 gates into it from the slot
   ok    register access: hal/ only (src/, loader/ clean)
-app      /home/runner/work/JIANT/JIANT/build/smk37-elite/felucca.bin  579916 B
-loader   /home/runner/work/JIANT/JIANT/build/smk37-elite/loader/ota.bin  7604 B
-package  /home/runner/work/JIANT/JIANT/build/smk37-elite/ear-smk37-elite.fwsc  651720 B, identity SMK-37 Elite_809, board smk37, flash.bin 0x9d000
+app      /home/runner/work/JIANT/JIANT/build/smk37-elite/felucca.bin  573808 B
+loader   /home/runner/work/JIANT/JIANT/build/smk37-elite/loader/ota.bin  7631 B
+package  /home/runner/work/JIANT/JIANT/build/smk37-elite/ear-smk37-elite.fwsc  651747 B, identity SMK-37 Elite_809, board smk37, flash.bin 0x9d000
