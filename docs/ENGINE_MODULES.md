@@ -60,3 +60,25 @@ offset 0   magic "JENG", abi (u16), engine number (u8), slot (u8)
 4. **Pool por lugar** para WAVE y FM6, y motores nuevos y más pesados que no entran hoy.
 
 La compilación a pedido de V10.9.66 sigue funcionando mientras tanto.
+
+## Pendiente: el idioma de la pantalla (pedido de usuarios, 2026-12-26)
+
+Que al armar el firmware en Studio se pueda elegir el idioma de los textos del FM-1 (castellano además de inglés), como
+hoy se eligen los motores. Lo pidió un usuario de México en YouTube y hay mucha gente de habla hispana usando JIANT.
+
+- **Un idioma por compilación**: la flash no tiene lugar para los dos. El armador compila con `FELUCCA_LANG=es` y los
+  textos salen de una tabla por idioma (los nombres de parámetros, menús, avisos y la ayuda de pantalla).
+- **Anchos**: muchos nombres entran justo en sus columnas de 240×240. Cada texto en castellano lleva su ancho máximo y
+  un test que lo mide con la fuente del firmware (como ui_test con los nombres de DRUM-R y ELÉCTRICA).
+- **Qué no se traduce**: nombres de motores y de sonidos (DRUM-R, ELÉCTRICA, presets) y lo que ya es un nombre propio.
+- **Primer paso**: juntar todos los textos visibles del firmware en un solo archivo y medir cuántos bytes ocupa la tabla.
+
+### Paso 1 hecho (2026-12-26): `tools/lang/collect.py` → `tools/lang/strings_en.tsv`
+
+- **Frases** (avisos, menús, ayudas: lo que hay que traducir): ~535 textos distintos, **~7,3 KB**.
+- **Etiquetas cortas** (DECAY, LFO, POLY, CUTOFF...): ~1400 textos, ~9,2 KB. En castellano se usan igual: quedan en
+  inglés salvo las que sean palabras comunes (STOP, SAVE, YES/NO...), a elegir a mano.
+- **Nombres** (sonidos, presets, motores): ~520, no se traducen.
+- Un firmware en castellano cambia la tabla de frases por la suya: el castellano sale ~20–30 % más largo, así que
+  suma **~1,5–2,5 KB** de flash. Entra sacando un motor chico, o con lo que libere el editor de firmware.
+- La clasificación es automática (por archivo y forma del texto): falta revisarla a mano antes de traducir.

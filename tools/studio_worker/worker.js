@@ -74,15 +74,15 @@ export default {
         const base = await baseCommit(env);
         const key = (await sha256hex(base + ":" + off.join(",") + (on.length ? "+" + on.join(",") : ""))).slice(0, 12);
         const rel = await release(env, key);
-        if (rel) return json(env, req, { key, status: "ready", url: `${url.origin}/fw/${key}` });
+        if (rel) return json(env, req, { key, on, status: "ready", url: `${url.origin}/fw/${key}` });
         const all = await runs(env);
         const mine = runOf(all, key);
-        if (mine && mine.status !== "completed") return json(env, req, { key, status: "building" });
-        if (all.filter(w => w.status !== "completed").length >= MAX_RUNNING) return json(env, req, { key, status: "busy" }, 429);
+        if (mine && mine.status !== "completed") return json(env, req, { key, on, status: "building" });
+        if (all.filter(w => w.status !== "completed").length >= MAX_RUNNING) return json(env, req, { key, on, status: "busy" }, 429);
         const d = await gh(env, "/actions/workflows/engine-build.yml/dispatches", {
           method: "POST", body: JSON.stringify({ ref: "main", inputs: { engines: off.join(","), key, ref: base, extras: on.join(",") } }) });
-        if (!d.ok) return json(env, req, { key, status: "failed", error: `dispatch ${d.status}` }, 502);
-        return json(env, req, { key, status: "building" });
+        if (!d.ok) return json(env, req, { key, on, status: "failed", error: `dispatch ${d.status}` }, 502);
+        return json(env, req, { key, on, status: "building" });   // (`on`: the engines added, so the Studio knows this relay adds them)
       }
       if (req.method === "GET" && url.pathname.startsWith("/status/")) {
         const key = url.pathname.slice(8).replace(/[^0-9a-f]/g, "").slice(0, 12);

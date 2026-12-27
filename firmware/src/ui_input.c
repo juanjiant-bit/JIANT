@@ -982,11 +982,11 @@ static int cp_paste_rec(void)
  * TIEs, over empty steps only; 0.8.4: STEP's KNOB 3, len_turn). EDIT deletes what is in focus (page_tap) */
 /* (0.8.4) a note's length d steps longer or shorter, its notes kept (a tester: no way to lengthen a recorded note but
  * TIE by TIE): longer, the steps after it TIEs (over RESTs and empty steps; the next note stops it: NEXT NOTE), up to
- * 16 steps or LEN, round past LEN's end as it plays (as step recording writes them); shorter, its last TIEs RESTs. Its
+ * LEN (V10.9.70; 16 before), round past LEN's end as it plays (as step recording writes them); shorter, its last TIEs RESTs. Its
  * length after */
 static uint32_t len_turn(track_t *t, uint32_t c, int32_t d)
 {
-    uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u, l = note_len(t, c, len), max = len < 16u ? len : 16u;
+    uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u, l = note_len(t, c, len), max = len;   /* (V10.9.70, a tester: "how do you make a note longer than 16 steps?") up to LEN, was 16 */
     if (c >= len)
         return 1;                                       /* (past LEN: nothing plays it) */
     for (; d > 0 && l < max; d--, l++) {
@@ -1130,7 +1130,7 @@ static __attribute__((noinline)) void step_edit(uint32_t slot, int32_t steps)
         last_note = st->note[0];
         ui_preview();
         break;
-    case 2: {                                             /* TIME (0.8.4), one range: REST < TIE < NOTE < 2 ST .. 16 ST;
+    case 2: {                                             /* TIME (0.8.4), one range: REST < TIE < NOTE < 2 ST .. LEN ST (V10.9.70; 16 before);
                                                            * right a NOTE longer (len_turn), left shorter, then a TIE, a
                                                            * REST (one detent at a time past NOTE: a fast turn stops there) */
         uint32_t len = TSEL->p[P_SLEN] > 0 ? (uint32_t)TSEL->p[P_SLEN] : 1u;
@@ -2832,18 +2832,13 @@ static void ui_input_frame(void)
     mom_poll();                                         /* (0.9.9-seq2e) MOMENTARY's glide back, its header tag */
     {   /* (JIANT 0.6.5) RESO's PITCH and FOLW live in PRE's and DAMP's slots: into RESO a ROOM's values become theirs
          * (DAMP past FOLW's T6: OFF; PRE past 14: 14), out of it the reverb's own defaults back */
-        static uint8_t rt0 = 0xFFu;
         uint32_t rt = (uint32_t)song.g[G_RTYPE];
         /* (V10.9.31: RESO gone) PRE (ROOM) and AIR (CLOUD) share the slot: from one to the other it starts at 0 */
-        if (rev_follow) {                               /* (V10.9.69) a project loaded, GEN's song: its PRE is its own (it
-            rev_follow = 0;                             * was 0 after loading one whose TYPE differed from the one playing) */
-            rt0 = (uint8_t)rt;
-        }
-        if (rt0 != 0xFFu && rt0 != rt)
+        if (rev_rt0 != 0xFFu && rev_rt0 != rt)
             song.g[G_RPRE] = 0;
         if (rt != 1u && song.g[G_RPRE] < 0) song.g[G_RPRE] = 0;
         if (rt == 1u && song.g[G_RPRE] > 24) song.g[G_RPRE] = 24;
-        rt0 = (uint8_t)rt;
+        rev_rt0 = (uint8_t)rt;
     }
 #if !FELUCCA_FM4
     for (k = 0; k < NTRK; k++)                          /* a DIGITAL sound any other way (the paths convert it */
@@ -2999,7 +2994,11 @@ static void ui_input_frame(void)
             }
             pj_sel_ms = fm1_ms | 1u;
         } else if (f != FAM_COUNT && !ui.menu && !dlg_on() && !name_on() && !ly_used && (s = panel_enc(EN_PRESET)) != 0) {
-            btn_used(FAM_BTN[f]);                       /* (0.9.2, rule 3) a button held + PRESETS: nothing (until 0.9.1
+            if (f == FAM_EDIT)                          /* (V10.9.70, a tester: "turning preset also leaves the hold EDIT
+                                                         * menu") EDIT + PRESETS: no tap after, its layer kept open */
+                ui.pg_down &= (uint16_t)~(1u << panel.btn[FAM_BTN[f]]);
+            else
+                btn_used(FAM_BTN[f]);                   /* (0.9.2, rule 3) a button held + PRESETS: nothing (until 0.9.1
                                                          * its pages); no tap after, no map while held. (A layer already
                                                          * used: PRESETS stays its, dropped) */
             if (f == FAM_EDIT && !mom_on)               /* (V10.7) but EDIT + PRESETS: the next / previous engine (not

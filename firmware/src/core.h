@@ -22,8 +22,6 @@
 #define FELUCCA_HOST_POWER 0
 #endif
 #define VOICES_ALL (FELUCCA_HOST_POWER ? NPART * NVOICE : NVOICE)   /* the voices all parts may share at most */
-static uint8_t rev_follow;      /* (V10.9.69, ports/core_test) a project loaded / GEN's song / the reset: the reverb's TYPE taken
-                                 * as it comes (ui_input.c), its PRE kept; only a TYPE turned by hand starts PRE at 0 */
 #define NSTEP 64
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later).
                                   * Rendered in blocks of CTL samples (felucca_tables.h, tools/gen_tables.py: 64 since 0.9.9
@@ -90,6 +88,9 @@ static uint8_t rev_follow;      /* (V10.9.69, ports/core_test) a project loaded 
 #define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - 2 - FELUCCA_ENG_OFF_N + 2 * !!FELUCCA_HOST_POWER)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
                                                 * in the display order of engines.c ENGINE_ORDER (JIANT SAMPLE 4 and
                                                 * TRIO 6: retired; PHYS 9 is WAVE's now; ports/: SAMPLE 4 and GRAIN 6 too) */
+static uint8_t rev_rt0 = 0xFFu; /* (ui_input.c) the reverb's TYPE of the last frame; 0xFF (V10.9.69: set so by a project loaded
+                                 * and GEN's song) takes the TYPE as it comes, its PRE kept: only a TYPE turned by hand
+                                 * starts PRE at 0 */
 /* (JIANT 0.6.71) the second core (hal/fm1_multicore.h; fx.c mix_block hands it some synth tracks). MC_CPU(): the core
  * running this, for the scratch each core has its own of (fx.c part_buf and the mix, mod.c's matrix, fm6_core.c's
  * buses, voice.c's filter flags). The host (tests): no second core; mc_host runs its jobs at once, as core 1 */

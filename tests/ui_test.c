@@ -5221,12 +5221,24 @@ static int test_quick_layers(void)
                 btn_down(LB[q]); turn(EN_PRESET, 1); frame();
                 for (f2 = 0, mx = 0; f2 < 120u; f2++) { frame(); mx |= ui.layer; }
                 btn_up(LB[q]); frames(100);
-                ok &= !mx && !ui.layer && ui.home;      /* (0.9.2: no page either: PRESETS did nothing, no tap) */
+                ok &= (LB[q] == B_EDIT || !mx) && !ui.layer && ui.home;   /* (0.9.2: no page either: PRESETS did nothing,
+                                                         * no tap; V10.9.70: EDIT's layer may open, its engine jump) */
                 btn_down(LB[q]); frames(800);
                 ok &= ui.layer != 0;
                 btn_up(LB[q]); frames(200);
             }
             bad += check("  0.6.7: PRESETS turned as the button goes down: no map at HOLD while held, no page (0.9.2); held again: the layer", ok);
+            ui_power_on(); go_home(); frames(64);       /* (V10.9.70, a tester: "turning preset also leaves the hold EDIT
+                                                         * menu") EDIT held, its layer open: PRESETS jumps an engine and the
+                                                         * layer stays; let go: no page */
+            btn_down(B_EDIT); frames(800);
+            ok = ui.layer != 0;
+            {   uint32_t e0 = TSEL->eng_req;
+                turn(EN_PRESET, 1); frames(30);
+                ok &= ui.layer != 0 && TSEL->eng_req != e0; }
+            btn_up(B_EDIT); frames(200);
+            ok &= !ui.layer && ui.home;
+            bad += check("V10.9.70: EDIT held + PRESETS: the next engine, EDIT's layer kept open; let go, no page", ok);
         }
     }
     /* GLO: mutes latch (lit = sounding), SOLO while held, UNMUTE ALL, TAP, levels, OCT- */
@@ -10596,12 +10608,16 @@ static int test_step_len(void)
     t->step[0] = (step_t){.note = {60}, .n = 1, .time = ST_NOTE, .vel = 100};
     cursor_set(0);
     for (k = 0; k < 20u; k++) turn(EN_K3, 1);
-    ok &= note_len(t, 0, 32) == 16u && t->step[15].time == ST_TIE && t->step[16].time == ST_REST;
-    t->step[20].time = ST_NOTE;                         /* an empty NOTE: nothing to lengthen */
-    cursor_set(20);
+    ok &= note_len(t, 0, 32) == 21u && t->step[20].time == ST_TIE && t->step[21].time == ST_REST;   /* (V10.9.70: past 16) */
+    for (k = 0; k < 20u; k++) turn(EN_K3, 1);
+    ok &= note_len(t, 0, 32) == 32u && t->step[31].time == ST_TIE;   /* (the whole of LEN at most) */
+    for (k = 0; k < 11u; k++) turn(EN_K3, -1);
+    ok &= note_len(t, 0, 32) == 21u && t->step[21].time == ST_REST;
+    t->step[25].time = ST_NOTE;                         /* an empty NOTE: nothing to lengthen */
+    cursor_set(25);
     turn(EN_K3, 1);
-    ok &= t->step[20].time == ST_NOTE && t->step[21].time == ST_REST;
-    bad += check("STEP KNOB 3: at most LEN (never over itself) and 16 steps; an empty NOTE stays", ok);
+    ok &= t->step[25].time == ST_NOTE && t->step[26].time == ST_REST;
+    bad += check("STEP KNOB 3: at most LEN (never over itself; V10.9.70: past 16 steps); an empty NOTE stays", ok);
     ui_power_on();
     return bad;
 }

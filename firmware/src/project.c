@@ -1805,7 +1805,7 @@ static int project_restore_runtime(const project_t *input)
     for (i = 0; i < G_COUNT; i++)
         if (i != G_SLOT && i != G_LOAD && i != G_SAVE)
             song.g[i] = (int16_t)clamp(p->g[i], GP[i].min, GP[i].max);
-    rev_follow = 1;                                     /* (V10.9.69: its reverb's PRE kept, ui_input.c) */
+    rev_rt0 = 0xFFu;                                    /* (V10.9.69: its reverb's PRE kept, ui_input.c) */
     for (k = 0; k < NTRK; k++) {
         track_t *t = &trk[k];
         t->seq_fit = fit_valid(p->fit[k]);
@@ -1873,7 +1873,6 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     uint32_t i;
     for (i = 0; i < 5u; i++) kept[i] = song.g[KEEP[i]];
     for (i = 0; i < G_COUNT; i++) song.g[i] = GP[i].def;
-    rev_follow = 1;
     tape_v[0] = tape_v[1] = 0;                          /* (snd8) the master's TAPE out */
     memset(eq_v, 0, sizeof eq_v);                       /* (p9) its EQ flat; (V10.8.89) GLOBAL ENVELOPE OFF */
     life_v[0] = life_v[1] = life_v[2] = life_v[3] = 0;  /* (V10.7.62) LIFE off */

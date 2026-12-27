@@ -1,0 +1,4722 @@
+kind	where	len	text
+skip	audio.c:23	7	.noinit
+skip	bt.c:31	11	.noinit.zbt
+skip	bt.c:96	25	BLUETOOTH FAILED TO START
+skip	bt.c:103	10	STOP FIRST
+skip	bt.c:121	3	OFF
+skip	bt.c:123	7	MISSING
+skip	bt.c:123	6	FAILED
+skip	bt.c:123	2	ON
+skip	bt.c:125	3	AIR
+skip	bt.c:125	4	CONN
+skip	bt.c:125	3	ADV
+skip	bt.c:146	27	BLUETOOTH OFF: START FAILED
+skip	bt.c:146	27	BLUETOOTH OFF AFTER A CRASH
+skip	bt_hw.c:16	14	.rodata.btwant
+label	clay.c:187	3	OFF
+label	clay.c:187	2	ON
+label	clay.c:188	4	SONG
+label	clay.c:188	4	FREE
+phrase	clay.c:188	10	SONG NOKEY
+phrase	clay.c:188	10	FREE NOKEY
+label	clay.c:196	3	OFF
+label	clay.c:196	5	PITCH
+label	clay.c:196	6	CUTOFF
+label	clay.c:196	5	SHAPE
+label	clay.c:196	6	VOLUME
+label	clay.c:196	3	PAN
+label	clay.c:196	4	DIST
+label	clay.c:196	6	CHORUS
+label	clay.c:196	5	DELAY
+label	clay.c:197	6	REVERB
+phrase	clay.c:197	8	LFO RATE
+label	clay.c:197	7	VIBRATO
+phrase	clay.c:197	9	VOICE CUT
+label	clay.c:197	5	LEVEL
+name	clay.c:204	3	MOD
+name	clay.c:210	4	CLAY
+name	clay.c:220	5	DRONE
+name	clay.c:221	4	RATE
+name	clay.c:222	3	RUN
+label	clay.c:223	5	PITCH
+label	clay.c:224	4	SEED
+name	clay.c:234	4	DEST
+name	clay.c:236	5	SHAPE
+name	clay.c:237	6	EUCLID
+label	clay.c:238	6	AMOUNT
+label	clay.c:239	5	DECAY
+name	clay.c:240	4	RATE
+phrase	clay.c:265	13	DRONE CLAY ON
+label	clay_form.c:38	4	SINE
+label	clay_form.c:38	5	DRIFT
+label	clay_form.c:38	6	SPRING
+label	clay_form.c:38	6	STAIRS
+label	clay_form.c:38	6	BOUNCE
+phrase	clay_form.c:38	6	EXP UP
+phrase	clay_form.c:38	6	LOG DN
+label	clay_form.c:38	5	CHAOS
+label	clay_form.c:38	5	SWEEP
+phrase	clay_form.c:38	8	RND GATE
+label	clay_form.c:38	7	TRIPLET
+label	clay_form.c:39	4	KICK
+label	clay_form.c:39	5	SNARE
+label	clay_form.c:39	3	HAT
+phrase	clay_form.c:39	8	OPEN HAT
+label	clay_form.c:39	4	CLAP
+label	clay_form.c:39	3	RIM
+label	clay_form.c:39	3	TOM
+label	clay_form.c:39	3	ZAP
+label	clay_form.c:39	6	BITHAT
+phrase	clay_form.c:39	8	NOISE DN
+label	clay_form.c:39	5	SWELL
+label	clay_form.c:39	5	CRASH
+phrase	clay_form.c:40	7	RAMP UP
+phrase	clay_form.c:40	7	RAMP DN
+label	clay_form.c:40	3	TRI
+label	clay_form.c:40	4	GATE
+phrase	clay_form.c:40	6	ENV UP
+phrase	clay_form.c:40	6	ENV DN
+label	clay_form.c:40	5	RISER
+label	clay_form.c:40	7	STUTTER
+phrase	clay_form.c:40	7	STUT UP
+label	clay_form.c:40	4	DOWN
+label	clay_form.c:40	2	UP
+label	clay_form.c:40	4	REST
+phrase	clay_form.c:41	6	ARP UP
+phrase	clay_form.c:41	6	ARP DN
+phrase	clay_form.c:41	8	ARP UPDN
+phrase	clay_form.c:41	7	ARP RND
+label	clay_form.c:41	7	CHORD m
+label	clay_form.c:41	7	CHORD M
+label	clay_form.c:41	4	SUS4
+label	clay_form.c:41	7	CLUSTER
+label	clay_form.c:41	4	+OCT
+label	clay_form.c:41	4	+5TH
+phrase	clay_form.c:41	8	GLIDE DN
+label	clay_form.c:42	7	FM x1/2
+label	clay_form.c:42	5	FM x1
+label	clay_form.c:42	7	FM x1.5
+label	clay_form.c:42	5	FM x2
+label	clay_form.c:42	5	FM x3
+label	clay_form.c:42	5	FM x5
+label	clay_form.c:42	5	FM x7
+skip	console.c:43	16	0123456789ABCDEF
+skip	console.c:121	31	usage: memr ADDR [LEN<=256]\r\n
+skip	console.c:129	56	only RAM 01C00000-01C80000 and XIP 02000000-02100000\r\n
+skip	console.c:151	53	usage: flr OFFSET [LEN<=256]   (0x93000..0xFFFFF)\r\n
+skip	console.c:161	23	flash not available\r\n
+skip	console.c:182	7	uac_alt
+skip	console.c:183	6	uac_hz
+skip	console.c:184	13	uac_rate_sets
+skip	console.c:185	10	uac_starts
+skip	console.c:186	8	uac_pkts
+skip	console.c:187	11	uac_rate_hz
+skip	console.c:188	13	uac_underruns
+skip	console.c:189	19	uac_repeats_made_up
+skip	console.c:190	12	uac_overruns
+skip	console.c:191	10	uac_missed
+skip	console.c:192	10	uac_stalls
+skip	console.c:193	10	uac_adj_up
+skip	console.c:194	12	uac_adj_down
+skip	console.c:195	8	uac_fill
+skip	console.c:196	11	uac_fill_lo
+skip	console.c:197	11	uac_fill_hi
+skip	console.c:199	9	uac_core1
+skip	console.c:207	6	jiant 
+skip	console.c:210	9	uptime_ms
+skip	console.c:211	7	cpu_pct
+skip	console.c:212	12	audio_max_us
+skip	console.c:213	10	audio_late
+skip	console.c:214	11	voices_shed
+skip	console.c:215	11	guard_trips
+skip	console.c:216	12	load_avg_pct
+skip	console.c:217	10	audio_lost
+skip	console.c:218	15	voices_given_up
+skip	console.c:219	14	voices_trimmed
+skip	console.c:220	13	voices_stolen
+skip	console.c:221	11	load_steals
+skip	console.c:222	5	cpu2 
+skip	console.c:225	9	cpu2_jobs
+skip	console.c:226	11	cpu2_tracks
+skip	console.c:228	16	cpu2_wait_max_us
+skip	console.c:230	8	fx_trips
+skip	console.c:231	5	track
+skip	console.c:232	8	batt_raw
+skip	console.c:233	7	engine 
+skip	console.c:236	7	preset 
+skip	console.c:239	3	bpm
+skip	console.c:240	7	playing
+skip	console.c:241	5	boots
+skip	console.c:242	10	usb_resets
+skip	console.c:243	7	usb_sof
+skip	console.c:244	12	usb_suspends
+skip	console.c:245	11	usb_retries
+skip	console.c:246	9	usb_frame
+skip	console.c:247	16	usb_frame_stalls
+skip	console.c:248	17	usb_max_gap_polls
+skip	console.c:249	12	midi_rx_pkts
+skip	console.c:250	12	midi_tx_pkts
+skip	console.c:254	12	uart_enabled
+skip	console.c:256	13	uart_rx_bytes
+skip	console.c:257	12	uart_rx_msgs
+skip	console.c:258	13	uart_rx_drops
+skip	console.c:261	5	flash
+skip	console.c:268	5	magic
+skip	console.c:268	6	halves
+skip	console.c:268	6	max_us
+skip	console.c:268	6	nested
+skip	console.c:268	8	in_audio
+skip	console.c:268	4	late
+skip	console.c:269	10	timer_irqs
+skip	console.c:269	9	ui_frames
+skip	console.c:269	7	last_us
+skip	console.c:269	6	cpu_q8
+skip	console.c:269	5	boots
+skip	console.c:270	5	stage
+skip	console.c:270	4	page
+skip	console.c:270	4	home
+skip	console.c:270	10	prev_stage
+skip	console.c:270	9	prev_page
+skip	console.c:271	9	prev_home
+skip	console.c:271	8	prev_rst
+skip	console.c:271	11	prev_frames
+skip	console.c:290	9	window_ms
+skip	console.c:291	11	ticks_per_s
+skip	console.c:292	10	gap_max_us
+skip	console.c:293	44	gap_hist <.15 .3 .6 1.2 2.4 4.8 9.6 more ms:
+skip	console.c:299	16	tick_cost_avg_ns
+skip	console.c:300	16	tick_cost_max_us
+skip	console.c:301	17	tick_cpu_permille
+skip	console.c:302	12	dim_pulse_ns
+skip	console.c:303	8	dim_bits
+skip	console.c:304	16	led_on_permille:
+skip	console.c:309	18	\r\nled_on_max_us:
+skip	console.c:314	32	\r\nenc moves/lost/detent state:
+skip	console.c:326	11	key_presses
+skip	console.c:327	16	key_press_avg_us
+skip	console.c:328	16	key_press_max_us
+skip	console.c:329	9	key_notes
+skip	console.c:330	17	key_noteon_avg_us
+skip	console.c:331	17	key_noteon_max_us
+skip	console.c:332	14	key_dac_avg_us
+skip	console.c:333	14	key_dac_max_us
+skip	console.c:335	10	timer_irqs
+skip	console.c:336	6	nested
+skip	console.c:349	5	last 
+skip	console.c:354	19	no crash record\r\n
+skip	console.c:357	5	count
+skip	console.c:358	3	vec
+skip	console.c:359	2	pc
+skip	console.c:360	4	rets
+skip	console.c:361	3	emu
+skip	console.c:362	2	sp
+skip	console.c:363	3	psr
+skip	console.c:364	9	uptime_ms
+skip	console.c:365	5	early
+skip	console.c:386	14	vel on, drive 
+skip	console.c:386	7	vel off
+skip	console.c:389	15	  adc_timeouts 
+skip	console.c:391	9	  master 
+skip	console.c:398	4	help
+skip	console.c:399	45	status  dbg  crash  vel on|off  uboot yes\r\n
+skip	console.c:401	47	inp  params  memr ADDR [LEN]  flr OFF [LEN]\r\n
+skip	console.c:404	6	status
+skip	console.c:406	3	dbg
+skip	console.c:408	5	crash
+skip	console.c:410	3	vel
+skip	console.c:413	3	inp
+skip	console.c:415	6	params
+skip	console.c:417	4	memr
+skip	console.c:420	3	flr
+skip	console.c:424	5	uboot
+skip	console.c:425	3	yes
+skip	console.c:426	18	entering UBOOT\r\n
+skip	console.c:429	20	type 'uboot yes'\r\n
+skip	console.c:432	12	? (help)\r\n
+skip	console.c:438	10	\r\nJIANT 
+skip	console.c:440	23	 console - 'help'\r\n> 
+label	core.h:157	6	KICK\0
+label	core.h:157	7	SNARE\0
+label	core.h:157	5	HAT\0
+phrase	core.h:157	10	OPEN HAT\0
+label	core.h:157	6	CLAP\0
+label	core.h:157	5	RIM\0
+label	core.h:157	5	TOM\0
+label	core.h:157	5	ZAP\0
+label	core.h:157	8	BITHAT\0
+phrase	core.h:157	10	NOISE DN\0
+label	core.h:157	7	SWELL\0
+label	core.h:157	7	CRASH\0
+label	core.h:157	6	SINE\0
+label	core.h:157	7	DRIFT\0
+label	core.h:157	8	SPRING\0
+label	core.h:157	8	STAIRS\0
+label	core.h:157	8	BOUNCE\0
+phrase	core.h:157	8	EXP UP\0
+phrase	core.h:157	8	LOG DN\0
+label	core.h:157	7	CHAOS\0
+label	core.h:157	7	SWEEP\0
+phrase	core.h:157	10	RND GATE\0
+label	core.h:157	9	TRIPLET\0
+phrase	core.h:157	9	RAMP UP\0
+phrase	core.h:157	9	RAMP DN\0
+label	core.h:157	5	TRI\0
+label	core.h:157	6	GATE\0
+phrase	core.h:157	8	ENV UP\0
+phrase	core.h:157	8	ENV DN\0
+label	core.h:157	7	RISER\0
+label	core.h:157	9	STUTTER\0
+phrase	core.h:157	9	STUT UP\0
+label	core.h:157	6	DOWN\0
+label	core.h:157	4	UP\0
+label	core.h:157	6	REST\0
+phrase	core.h:157	8	ARP UP\0
+phrase	core.h:157	8	ARP DN\0
+phrase	core.h:157	10	ARP UPDN\0
+phrase	core.h:157	9	ARP RND\0
+label	core.h:157	9	CHORD m\0
+label	core.h:157	9	CHORD M\0
+label	core.h:157	6	SUS4\0
+label	core.h:157	9	CLUSTER\0
+label	core.h:157	6	+OCT\0
+label	core.h:157	6	+5TH\0
+phrase	core.h:157	10	GLIDE DN\0
+label	core.h:157	9	FM x1/2\0
+label	core.h:157	7	FM x1\0
+label	core.h:157	9	FM x1.5\0
+label	core.h:157	7	FM x2\0
+label	core.h:157	7	FM x3\0
+label	core.h:157	7	FM x5\0
+label	core.h:157	7	FM x7\0
+label	core.h:158	6	FUSE\0
+label	core.h:160	6	HOLD\0
+label	core.h:160	7	TRILL\0
+label	core.h:161	7	FLUTE\0
+label	core.h:161	7	MELLO\0
+label	core.h:161	7	HOLLW\0
+label	core.h:161	7	SMOOT\0
+label	core.h:161	6	3BAR\0
+label	core.h:161	7	BLUES\0
+label	core.h:161	7	GOSPL\0
+label	core.h:161	6	ROCK\0
+label	core.h:161	6	TOPS\0
+label	core.h:161	7	CLARI\0
+label	core.h:161	6	REED\0
+label	core.h:161	7	STRNG\0
+label	core.h:161	7	CHAPL\0
+label	core.h:161	7	BRITE\0
+label	core.h:161	6	BASS\0
+label	core.h:161	6	FULL\0
+label	core.h:162	6	HARM\0
+label	core.h:162	5	ODD\0
+label	core.h:162	6	WIDE\0
+label	core.h:162	6	BELL\0
+label	core.h:162	5	BAR\0
+label	core.h:162	6	DRUM\0
+label	core.h:162	7	PRIME\0
+label	core.h:162	7	FIFTH\0
+label	core.h:162	5	SUB\0
+label	core.h:162	7	PLATE\0
+label	core.h:163	5	PAT\0
+label	core.h:164	5	OWN\0
+label	core.h:165	6	USER\0
+label	core.h:166	6	USER\0
+label	core.h:167	6	TEXT\0
+phrase	core.h:167	12	TEXT FIXED\0
+label	core.h:168	6	THRU\0
+label	core.h:168	6	KEYS\0
+label	core.h:169	7	NOISE\0
+label	core.h:169	7	PLUCK\0
+label	core.h:169	6	PICK\0
+label	core.h:169	7	HAMMR\0
+label	core.h:169	7	STICK\0
+label	core.h:169	6	FDBK\0
+label	core.h:170	5	OFF\0
+label	core.h:170	5	2ND\0
+label	core.h:170	5	3RD\0
+label	core.h:170	7	2SOFT\0
+label	core.h:170	7	3SOFT\0
+label	core.h:170	7	2SLOW\0
+label	core.h:170	7	3SLOW\0
+label	core.h:171	5	OFF\0
+label	core.h:171	4	ES\0
+label	core.h:171	4	EN\0
+label	core.h:171	4	JA\0
+label	core.h:171	4	RU\0
+label	core.h:171	4	DE\0
+label	core.h:171	4	FR\0
+label	core.h:171	4	ZH\0
+label	core.h:171	4	PT\0
+label	core.h:171	4	GN\0
+label	core.h:172	6	LOVE\0
+label	core.h:172	7	NIGHT\0
+label	core.h:172	5	SEA\0
+label	core.h:172	5	SKY\0
+label	core.h:172	5	ANY\0
+label	core.h:172	6	ROAD\0
+label	core.h:172	7	DREAM\0
+label	core.h:172	6	FIRE\0
+label	core.h:173	6	FREE\0
+label	core.h:174	5	OFF\0
+label	core.h:174	4	UP\0
+label	core.h:174	4	DN\0
+label	core.h:174	6	UPDN\0
+label	core.h:174	5	RND\0
+label	core.h:174	5	ORD\0
+label	core.h:174	8	REPEAT\0
+label	core.h:174	6	DNUP\0
+label	core.h:174	6	UP+8\0
+label	core.h:174	6	CONV\0
+label	core.h:174	6	DIVG\0
+label	core.h:174	7	PINKY\0
+label	core.h:174	7	THUMB\0
+label	core.h:174	6	WALK\0
+label	core.h:174	7	CHORD\0
+label	core.h:174	6	TRNS\0
+label	core.h:175	5	CHR\0
+label	core.h:175	5	MAJ\0
+label	core.h:175	5	MIN\0
+label	core.h:175	5	DOR\0
+label	core.h:175	5	MIX\0
+label	core.h:175	5	PEN\0
+label	core.h:175	6	MPEN\0
+label	core.h:175	6	HARM\0
+label	core.h:175	6	PHRY\0
+label	core.h:175	5	LYD\0
+label	core.h:175	5	LOC\0
+label	core.h:175	5	MEL\0
+label	core.h:175	7	BLUES\0
+label	core.h:175	7	WHOLE\0
+label	core.h:175	7	DIMHW\0
+label	core.h:175	7	DIMWH\0
+label	core.h:176	7	BASIC\0
+label	core.h:176	7	EXTRA\0
+label	core.h:176	6	KICK\0
+label	core.h:176	7	SNARE\0
+label	core.h:176	6	CLAP\0
+phrase	core.h:176	7	HH CL\0
+phrase	core.h:176	7	HH OP\0
+label	core.h:176	5	TOM\0
+label	core.h:176	5	RIM\0
+label	core.h:176	6	BELL\0
+label	core.h:177	5	SAW\0
+label	core.h:177	5	SQR\0
+label	core.h:177	5	PLS\0
+label	core.h:177	6	DSIN\0
+label	core.h:177	6	SPLS\0
+label	core.h:177	6	RSAW\0
+label	core.h:177	6	RTRI\0
+label	core.h:177	6	RTRP\0
+label	core.h:178	5	SAW\0
+label	core.h:178	5	SQR\0
+label	core.h:178	5	TRI\0
+label	core.h:178	5	SIN\0
+label	core.h:178	5	PWM\0
+label	core.h:178	6	SYNC\0
+label	core.h:178	6	RING\0
+label	core.h:178	6	ACID\0
+label	core.h:179	6	HOLD\0
+label	core.h:179	6	1BAR\0
+label	core.h:179	6	2BAR\0
+label	core.h:179	6	4BAR\0
+label	core.h:180	6	4BIT\0
+label	core.h:180	6	8BIT\0
+label	core.h:180	6	1BIT\0
+label	core.h:180	6	BYTE\0
+label	core.h:180	7	FLOAT\0
+label	core.h:180	6	SYNC\0
+label	core.h:180	5	KEY\0
+label	core.h:180	6	LOCK\0
+label	core.h:180	7	TEMPO\0
+label	core.h:181	5	YOY\0
+label	core.h:181	5	YAH\0
+label	core.h:181	5	WOW\0
+label	core.h:181	4	OI\0
+label	core.h:181	5	YEA\0
+label	core.h:181	5	WAH\0
+label	core.h:181	5	YOU\0
+label	core.h:181	5	EOW\0
+label	core.h:181	5	AYE\0
+label	core.h:181	5	OUI\0
+label	core.h:181	5	YER\0
+label	core.h:181	5	WAE\0
+label	core.h:181	5	IHA\0
+label	core.h:181	5	UHI\0
+label	core.h:181	4	LP\0
+label	core.h:181	7	NOTCH\0
+label	core.h:182	8	STEADY\0
+label	core.h:182	9	OFFBEAT\0
+label	core.h:182	5	WOW\0
+label	core.h:182	6	YOYO\0
+label	core.h:182	9	STUTTER\0
+label	core.h:182	6	RISE\0
+label	core.h:184	5	OFF\0
+label	core.h:184	5	WUB\0
+label	core.h:184	5	SAW\0
+label	core.h:184	7	GROWL\0
+label	core.h:184	5	SQR\0
+label	core.h:184	7	FM3:1\0
+label	core.h:184	6	DROP\0
+label	core.h:184	6	WALK\0
+label	core.h:184	7	PLUCK\0
+label	core.h:184	6	FOLD\0
+label	core.h:184	5	ODD\0
+label	core.h:184	6	BYTE\0
+label	core.h:184	7	FM5:2\0
+label	core.h:184	6	SWAY\0
+label	core.h:184	7	SUBFM\0
+label	core.h:184	7	DRIVE\0
+label	core.h:184	5	XOR\0
+label	core.h:185	5	MIX\0
+label	core.h:185	5	5TH\0
+label	core.h:185	5	OCT\0
+label	core.h:185	5	SUB\0
+label	core.h:185	6	RING\0
+label	core.h:185	4	FM\0
+label	core.h:185	7	FM2:1\0
+label	core.h:185	6	SYNC\0
+label	core.h:185	5	XOR\0
+label	core.h:186	8	ANALOG\0
+label	core.h:188	9	DIGITAL\0
+label	core.h:192	7	PHASE\0
+label	core.h:192	6	MATH\0
+label	core.h:192	7	VOICE\0
+label	core.h:192	7	WHEEL\0
+label	core.h:192	8	STRING\0
+label	core.h:192	6	WAVE\0
+label	core.h:192	6	DRUM\0
+label	core.h:192	6	WEST\0
+label	core.h:192	5	FM6\0
+label	core.h:192	5	ADD\0
+label	core.h:192	8	ANIMAL\0
+label	core.h:192	5	EXT\0
+skip	core.h:248	2	ct
+skip	core.h:248	2	st
+skip	core.h:986	34	MOT_DJF past every track parameter
+skip	core.h:994	18	motion disk layout
+skip	core.h:1164	6	memory
+skip	core.h:1168	7	.noinit
+skip	core.h:1181	13	.btapp.rodata
+skip	core.h:1182	11	.btapp.text
+skip	core.h:1200	8	.c2.text
+skip	core.h:1201	8	.c2.text
+skip	core.h:1202	10	.c2.rodata
+skip	cpu_safe.c:31	15	.rodata.cpusafe
+skip	cpu_safe.c:46	16	0123456789ABCDEF
+skip	cpu_safe.c:56	20	MAILDZSTPCWRMMBU??WD
+skip	cpu_safe.c:119	18	UNTIL SWITCHED OFF
+skip	cpu_safe.c:122	26	SWITCH OFF AND ON TO APPLY
+skip	cpu_safe.c:123	6	1 CORE
+skip	cpu_safe.c:123	7	2 CORES
+skip	cpu_safe.c:123	7	360 MHZ
+skip	cpu_safe.c:123	7	320 MHZ
+skip	cpu_safe.c:137	25	CORES 1 (AFTER 2 CRASHES)
+skip	cpu_safe.c:137	23	CORES 1 (AFTER A CRASH)
+skip	cpu_safe.c:137	22	CORES 1 (MENU > CORES)
+skip	drumx_real.c:34	5	.pool
+skip	drumx_real.c:35	5	.pool
+skip	drumx_real.c:35	5	.pool
+skip	drumx_real.c:122	5	.pool
+skip	drumx_real.c:122	5	.pool
+label	drumx_voice.c:145	4	DEEP
+label	drumx_voice.c:145	4	WOOD
+label	drumx_voice.c:145	4	WARP
+label	drumx_voice.c:145	4	PIPE
+label	drumx_voice.c:145	4	GRIT
+label	drumx_voice.c:145	4	CHOP
+label	drumx_voice.c:145	5	GLASS
+label	drumx_voice.c:145	3	ZAP
+label	drumx_voice.c:145	4	BUZZ
+label	drumx_voice.c:145	4	HISS
+skip	drumx_voice.c:223	12	.data.dx_kit
+skip	drumx_voice.c:229	12	.data.dx_lay
+skip	drumx_voice.c:736	22	GLITCH FM the last kit
+skip	editor.c:228	4	MENU
+skip	editor.c:362	28	the special ids: 7-bit bytes
+skip	editor_backup.c:19	32	the songs' ids, the index staged
+skip	editor_backup.c:27	14	backup staging
+skip	editor_backup.c:28	30	backup staging: the song index
+skip	editor_backup.c:340	15	PROJECT DELETED
+skip	editor_backup.c:340	13	PROJECT MOVED
+skip	editor_backup.c:340	14	PROJECT COPIED
+skip	editor_menu.c:74	4	SKIN
+skip	editor_menu.c:74	5	STYLE
+skip	editor_menu.c:74	6	COLORS
+skip	editor_menu.c:74	4	FLAT
+skip	editor_wt.c:35	33	the wavetables' flash and staging
+skip	editor_wt.c:36	41	eng_wave.c reads the slots where they are
+skip	editor_wt.c:42	5	.pool
+name	eng_add.c:136	9	ADD ORGAN
+name	eng_add.c:138	7	ADD SAW
+name	eng_add.c:140	6	HOLLOW
+name	eng_add.c:142	8	INIT ADD
+name	eng_add.c:143	4	BELL
+name	eng_add.c:145	5	RADIO
+name	eng_add.c:148	5	VIBES
+name	eng_add.c:150	5	GLASS
+name	eng_add.c:152	8	SKIN TOM
+name	eng_add.c:154	7	AIR PAD
+name	eng_add.c:156	5	SWELL
+name	eng_add.c:158	7	SUB ADD
+name	eng_add.c:160	9	PRIME ORG
+name	eng_add.c:162	5	QUINT
+name	eng_add.c:164	5	DRONE
+name	eng_add.c:166	4	GONG
+skip	eng_add.c:173	39	ADD's browsing order: every preset once
+name	eng_add.c:176	3	ADD
+name	eng_add.c:177	8	SPECTRUM
+name	eng_add.c:177	6	MOTION
+name	eng_add.c:179	4	MODE
+name	eng_add.c:180	5	MORPH
+name	eng_add.c:181	6	BRIGHT
+name	eng_add.c:182	7	PARTIAL
+name	eng_add.c:183	5	SHIFT
+name	eng_add.c:184	4	COMB
+name	eng_add.c:185	5	DECAY
+name	eng_add.c:186	6	MOTION
+name	eng_analog.c:15	5	DECAY
+name	eng_analog.c:15	6	SQUARE
+name	eng_analog.c:16	7	ENV MOD
+name	eng_analog.c:374	8	SAW LEAD
+name	eng_analog.c:377	8	SOFT PAD
+name	eng_analog.c:380	8	SQR BASS
+name	eng_analog.c:381	7	PWM STR
+name	eng_analog.c:383	4	ACID
+name	eng_analog.c:386	8	SINE KEY
+name	eng_analog.c:388	4	RAVE
+name	eng_analog.c:391	8	SUB BASS
+name	eng_analog.c:393	5	PLUCK
+name	eng_analog.c:394	8	INIT SAW
+name	eng_analog.c:395	8	INIT PWM
+name	eng_analog.c:396	7	STRINGS
+name	eng_analog.c:399	9	SYNC LEAD
+name	eng_analog.c:402	9	RING BELL
+name	eng_analog.c:405	8	FAT BASS
+name	eng_analog.c:409	8	JUNO PAD
+name	eng_analog.c:411	5	REESE
+name	eng_analog.c:414	6	HOOVER
+name	eng_analog.c:417	8	DUB STAB
+name	eng_analog.c:420	5	CELLO
+name	eng_analog.c:422	9	ARP PLUCK
+name	eng_analog.c:423	9	MOOG LEAD
+name	eng_analog.c:425	8	DARK PAD
+name	eng_analog.c:428	10	GLASS KEYS
+name	eng_analog.c:430	9	ORGAN SQR
+name	eng_analog.c:434	11	808 COWBELL
+name	eng_analog.c:437	10	303 SQUARE
+skip	eng_analog.c:445	42	ANALOG's browsing order: every preset once
+name	eng_analog.c:448	6	ANALOG
+name	eng_analog.c:449	3	OSC
+name	eng_analog.c:449	3	FLT
+name	eng_analog.c:451	4	WAVE
+name	eng_analog.c:452	6	DETUNE
+name	eng_analog.c:453	3	MIX
+name	eng_analog.c:454	5	NOISE
+name	eng_analog.c:455	3	CUT
+name	eng_analog.c:456	3	RES
+name	eng_analog.c:457	5	DRIVE
+name	eng_analog.c:458	3	INT
+name	eng_animal.c:49	4	CMOS
+name	eng_animal.c:49	5	PULSE
+name	eng_animal.c:49	5	WHSTL
+name	eng_animal.c:49	4	WING
+name	eng_animal.c:49	5	GLOTT
+name	eng_animal.c:56	5	TOUCH
+name	eng_animal.c:56	6	COUPLE
+name	eng_animal.c:57	4	SIZE
+name	eng_animal.c:57	6	STICKY
+name	eng_animal.c:58	5	GROUP
+name	eng_animal.c:58	2	FM
+name	eng_animal.c:59	5	CLICK
+name	eng_animal.c:59	4	RESO
+name	eng_animal.c:60	6	DETUNE
+name	eng_animal.c:61	4	BUZZ
+name	eng_animal.c:61	5	DRIFT
+name	eng_animal.c:62	6	DOPPLR
+name	eng_animal.c:63	5	MOUTH
+name	eng_animal.c:63	5	ROUGH
+name	eng_animal.c:64	3	AIR
+name	eng_animal.c:65	4	SIZE
+skip	eng_animal.c:555	11	.rodata.dog
+name	eng_animal.c:556	4	CMOS
+name	eng_animal.c:556	5	PULSE
+name	eng_animal.c:556	5	WHSTL
+name	eng_animal.c:556	4	WING
+name	eng_animal.c:556	5	GLOTT
+name	eng_animal.c:556	3	DOG
+name	eng_animal.c:558	4	MODE
+name	eng_animal.c:559	5	GROWL
+name	eng_animal.c:559	4	HOWL
+name	eng_animal.c:559	4	RASP
+name	eng_animal.c:619	9	CMOS BIRD
+name	eng_animal.c:620	10	CMOS TRILL
+name	eng_animal.c:621	10	CMOS STORM
+name	eng_animal.c:623	11	DAWN CHORUS
+name	eng_animal.c:625	7	CRICKET
+name	eng_animal.c:626	7	OCARINA
+name	eng_animal.c:628	11	CRICKET PLK
+name	eng_animal.c:629	6	CICADA
+name	eng_animal.c:630	10	INIT PULSE
+name	eng_animal.c:631	10	GLASS FROG
+name	eng_animal.c:633	8	BULLFROG
+name	eng_animal.c:634	6	CANARY
+name	eng_animal.c:635	9	SWARM PAD
+name	eng_animal.c:637	8	HUM BASS
+name	eng_animal.c:639	3	OWL
+name	eng_animal.c:640	9	BUZZ LEAD
+name	eng_animal.c:643	9	HIVE MIND
+name	eng_animal.c:646	11	SWAMP MACHN
+name	eng_animal.c:648	10	INIT GLOTT
+name	eng_animal.c:649	10	INIT WHSTL
+name	eng_animal.c:650	4	WOLF
+name	eng_animal.c:651	8	DOG BARK
+name	eng_animal.c:652	4	ROAR
+name	eng_animal.c:653	4	PURR
+name	eng_animal.c:654	7	WHISTLE
+name	eng_animal.c:656	10	BIRD FLUTE
+name	eng_animal.c:659	8	WING HUM
+name	eng_animal.c:661	7	HUM VOX
+name	eng_animal.c:664	10	PULSE TONE
+name	eng_animal.c:669	3	DOG
+name	eng_animal.c:670	4	HOWL
+name	eng_animal.c:673	10	TRILL 16TH
+name	eng_animal.c:674	9	CHIRP 8TH
+name	eng_animal.c:678	6	ANIMAL
+name	eng_animal.c:679	8	CREATURE
+name	eng_animal.c:679	6	HABITS
+name	eng_animal.c:681	4	MODE
+name	eng_animal.c:683	5	PRESS
+name	eng_animal.c:684	5	CHAOS
+name	eng_animal.c:685	4	SIZE
+name	eng_animal.c:686	5	SWEEP
+name	eng_animal.c:687	4	RATE
+name	eng_animal.c:688	5	GROUP
+name	eng_animal.c:689	4	TEMP
+name	eng_digital.c:259	7	DIGITAL
+name	eng_digital.c:260	3	OPS
+name	eng_digital.c:260	3	MOD
+name	eng_digital.c:261	3	ALG
+name	eng_digital.c:261	3	IDX
+name	eng_digital.c:261	4	MDEC
+name	eng_digital.c:261	2	FB
+name	eng_drum.c:142	6	FLAM\0
+name	eng_drum.c:142	7	GHOST\0
+name	eng_drum.c:142	7	SHORT\0
+name	eng_drum.c:142	12	DRUM-X KIT\0
+name	eng_drum.c:142	12	REPEAT 1/2\0
+name	eng_drum.c:142	8	REPEAT\0
+name	eng_drum.c:142	10	RATCHET x2
+name	eng_drum.c:181	6	FLAM\0
+name	eng_drum.c:181	8	FX KIT\0
+name	eng_drum.c:181	12	KICK / TOM\0
+name	eng_drum.c:181	12	DRUM-X KIT\0
+name	eng_drum.c:181	7	FILLS\0
+name	eng_drum.c:181	12	RATCH SETS\0
+name	eng_drum.c:181	10	RATCH SETS
+name	eng_drum.c:185	6	 CHROM
+name	eng_drum.c:214	4	BD\0
+name	eng_drum.c:214	4	SD\0
+name	eng_drum.c:214	4	CP\0
+name	eng_drum.c:214	4	CH\0
+name	eng_drum.c:214	4	OH\0
+name	eng_drum.c:214	4	TM\0
+name	eng_drum.c:214	4	RS\0
+name	eng_drum.c:214	2	CB
+skip	eng_drum.c:623	9	.bss.tape
+skip	eng_drum.c:624	9	.bss.tape
+name	eng_drum.c:726	6	DRUM-X
+name	eng_drum.c:727	8	909 CLUB
+name	eng_drum.c:728	8	808 BOOM
+name	eng_drum.c:729	9	LOFI DUST
+name	eng_drum.c:731	10	INDUSTRIAL
+name	eng_drum.c:733	8	ACOUSTIC
+name	eng_drum.c:734	9	DUB ROOTS
+name	eng_drum.c:736	10	TECHNO RAW
+name	eng_drum.c:738	6	BREAKS
+name	eng_drum.c:739	7	HIP HOP
+name	eng_drum.c:740	10	LATIN PERC
+name	eng_drum.c:741	9	GLITCH FM
+name	eng_drum.c:742	8	MATH LAB
+skip	eng_drum.c:744	39	a DRUM preset a kit (MATH LAB DRUM-X's)
+name	eng_drum.c:791	4	DRUM
+name	eng_drum.c:792	3	KIT
+name	eng_drum.c:792	5	KIT 2
+name	eng_drum.c:794	5	MORPH
+name	eng_drum.c:795	4	TUNE
+name	eng_drum.c:796	4	TONE
+name	eng_drum.c:797	5	DECAY
+name	eng_drum.c:798	5	NOISE
+name	eng_drum.c:799	4	SNAP
+name	eng_drum.c:802	4	ROLL
+name	eng_drum.c:803	5	DRIVE
+skip	eng_fm6.c:66	5	.pool
+skip	eng_fm6.c:67	5	.pool
+skip	eng_fm6.c:490	21	a SLOT name per value
+name	eng_fm6.c:499	7	TINE EP
+name	eng_fm6.c:501	4	BELL
+name	eng_fm6.c:503	7	FM BASS
+name	eng_fm6.c:505	5	BRASS
+name	eng_fm6.c:507	3	PAD
+name	eng_fm6.c:509	7	MARIMBA
+name	eng_fm6.c:511	5	ORGAN
+name	eng_fm6.c:513	5	PLUCK
+name	eng_fm6.c:518	7	FM LEAD
+name	eng_fm6.c:520	8	SQR LEAD
+name	eng_fm6.c:522	8	FM GROWL
+name	eng_fm6.c:524	9	INIT SINE
+name	eng_fm6.c:525	10	BELL CLOUD
+name	eng_fm6.c:528	9	HARD BASS
+name	eng_fm6.c:530	10	GLASS RAIN
+skip	eng_fm6.c:536	39	FM6's browsing order: every preset once
+name	eng_fm6.c:539	3	FM6
+name	eng_fm6.c:540	4	ALGO
+name	eng_fm6.c:540	5	PATCH
+name	eng_fm6.c:542	3	ALG
+name	eng_fm6.c:543	6	FEEDBK
+name	eng_fm6.c:544	3	MOD
+name	eng_fm6.c:545	5	RATIO
+name	eng_fm6.c:546	7	MOD ENV
+name	eng_fm6.c:547	7	VEL MOD
+name	eng_fm6.c:548	6	SPREAD
+name	eng_fm6.c:550	4	SLOT
+skip	eng_formant.c:123	11	.bss.fmt_f5
+name	eng_formant.c:357	3	POS
+name	eng_formant.c:357	5	THEME
+name	eng_formant.c:357	5	ARTIC
+name	eng_formant.c:358	4	LOOP
+name	eng_formant.c:505	9	CHOIR AAH
+name	eng_formant.c:507	8	VOX LEAD
+name	eng_formant.c:509	8	WOW BASS
+name	eng_formant.c:511	10	INIT VOWEL
+name	eng_formant.c:512	7	OOH PAD
+name	eng_formant.c:514	5	CHANT
+name	eng_formant.c:516	8	TALK BOX
+name	eng_formant.c:522	9	CANTOR ES
+name	eng_formant.c:523	10	CANTORA ES
+name	eng_formant.c:525	9	SINGER EN
+name	eng_formant.c:526	6	UTA JA
+name	eng_formant.c:528	10	WORD CHOIR
+name	eng_formant.c:530	7	SCAT EN
+name	eng_formant.c:532	8	ROBOT EN
+name	eng_formant.c:534	10	WHISPER JA
+skip	eng_formant.c:541	41	VOICE's browsing order: every preset once
+name	eng_formant.c:544	5	VOICE
+name	eng_formant.c:545	6	VOWELS
+name	eng_formant.c:545	6	SOURCE
+name	eng_formant.c:547	5	VOWEL
+name	eng_formant.c:548	6	VOWEL2
+name	eng_formant.c:549	4	TALK
+name	eng_formant.c:550	5	SHIFT
+name	eng_formant.c:551	4	BUZZ
+name	eng_formant.c:552	6	BREATH
+name	eng_formant.c:553	4	RESO
+name	eng_formant.c:554	4	RAND
+name	eng_input.c:22	4	IN 1
+name	eng_input.c:22	4	IN 2
+name	eng_input.c:22	6	STEREO
+name	eng_input.c:22	5	SWARM
+skip	eng_input.c:126	10	.bss.swarm
+skip	eng_input.c:132	10	.bss.swarm
+skip	eng_input.c:132	10	.bss.swarm
+skip	eng_input.c:183	10	.bss.swarm
+skip	eng_input.c:191	10	.bss.swarm
+skip	eng_input.c:192	10	.bss.swarm
+skip	eng_input.c:193	10	.bss.swarm
+skip	eng_input.c:193	10	.bss.swarm
+skip	eng_input.c:199	10	.bss.swarm
+skip	eng_input.c:200	10	.bss.swarm
+skip	eng_input.c:200	10	.bss.swarm
+skip	eng_input.c:201	10	.bss.swarm
+skip	eng_input.c:207	10	.bss.swarm
+name	eng_input.c:608	6	SOURCE
+name	eng_input.c:608	5	PLUCK
+name	eng_input.c:608	2	FM
+name	eng_input.c:609	4	MODE
+name	eng_input.c:609	5	IMAGE
+name	eng_input.c:609	5	DRIFT
+name	eng_input.c:610	6	OCTAVE
+name	eng_input.c:610	5	CHAOS
+name	eng_input.c:653	4	IN 1
+name	eng_input.c:654	4	IN 2
+name	eng_input.c:655	6	IN 1+2
+name	eng_input.c:656	9	STEREO IN
+name	eng_input.c:657	8	MIC GATE
+name	eng_input.c:658	8	SPACE IN
+name	eng_input.c:659	11	TRANCE GATE
+name	eng_input.c:660	7	RING IN
+name	eng_input.c:661	8	CRUSH IN
+name	eng_input.c:664	5	SWARM
+name	eng_input.c:665	11	SWARM PLUCK
+name	eng_input.c:666	11	SWARM CHOIR
+name	eng_input.c:670	3	EXT
+name	eng_input.c:671	5	INPUT
+name	eng_input.c:671	5	COLOR
+name	eng_input.c:673	6	SOURCE
+name	eng_input.c:674	4	GAIN
+name	eng_input.c:675	4	GATE
+name	eng_input.c:676	4	MODE
+name	eng_input.c:677	5	WIDTH
+name	eng_input.c:678	4	RING
+name	eng_input.c:679	4	BITS
+name	eng_input.c:680	4	RATE
+skip	eng_lofi.c:34	5	.pool
+name	eng_lofi.c:102	4	ALGO
+name	eng_lofi.c:104	4	ALGO
+name	eng_lofi.c:105	4	ALGO
+name	eng_lofi.c:107	6	MOTION
+name	eng_lofi.c:108	4	ALGO
+name	eng_lofi.c:109	6	ALGO B
+name	eng_lofi.c:110	5	MORPH
+name	eng_lofi.c:111	6	ALGO B
+name	eng_lofi.c:118	6	FEEDBK
+name	eng_lofi.c:439	5	OFF\0
+name	eng_lofi.c:439	7	4 BAR\0
+name	eng_lofi.c:439	7	2 BAR\0
+name	eng_lofi.c:439	7	1 BAR\0
+name	eng_lofi.c:440	4	LOOP
+name	eng_lofi.c:530	8	BYTEBEAT
+name	eng_lofi.c:532	8	BYTE VAR
+name	eng_lofi.c:534	9	BYTE BENT
+name	eng_lofi.c:538	9	MATH KEYS
+name	eng_lofi.c:540	9	MATH BASS
+name	eng_lofi.c:542	8	MATH PAD
+name	eng_lofi.c:544	9	MATH LEAD
+name	eng_lofi.c:546	9	MATH BELL
+name	eng_lofi.c:550	9	BYTE TONE
+name	eng_lofi.c:553	10	INIT FLOAT
+name	eng_lofi.c:556	9	FLOAT ARP
+name	eng_lofi.c:558	9	FLOAT PAD
+name	eng_lofi.c:562	9	BYTE SYNC
+skip	eng_lofi.c:569	40	MATH's browsing order: every preset once
+name	eng_lofi.c:572	4	MATH
+name	eng_lofi.c:573	7	FORMULA
+name	eng_lofi.c:573	6	MOTION
+name	eng_lofi.c:575	4	CHIP
+name	eng_lofi.c:576	4	WAVE
+name	eng_lofi.c:577	4	ALGO
+name	eng_lofi.c:579	7	VARIANT
+name	eng_lofi.c:580	6	MOTION
+name	eng_lofi.c:581	4	GRIT
+name	eng_lofi.c:582	4	BEND
+name	eng_lofi.c:583	4	LOOP
+skip	eng_mutant.c:57	11	.eu_keep.mt
+name	eng_mutant.c:199	4	MODE
+name	eng_mutant.c:200	3	AMT
+name	eng_mutant.c:352	3	YOY
+name	eng_mutant.c:353	3	WUB
+name	eng_mutant.c:354	5	GROWL
+name	eng_mutant.c:355	6	RIDDIM
+name	eng_mutant.c:356	5	METAL
+name	eng_mutant.c:357	5	CRUSH
+name	eng_mutant.c:359	6	TALKER
+name	eng_mutant.c:360	3	YOI
+name	eng_mutant.c:361	3	WAH
+name	eng_mutant.c:362	7	SQUELCH
+name	eng_mutant.c:363	6	OI BOI
+name	eng_mutant.c:366	3	WOW
+name	eng_mutant.c:367	4	YOYO
+name	eng_mutant.c:368	7	STUTTER
+name	eng_mutant.c:369	4	DROP
+name	eng_mutant.c:370	4	BELL
+name	eng_mutant.c:371	4	RISE
+name	eng_mutant.c:374	6	LP WOB
+name	eng_mutant.c:375	5	NEURO
+name	eng_mutant.c:378	6	MUTANT
+name	eng_mutant.c:379	5	SOUND
+name	eng_mutant.c:379	3	YOY
+name	eng_mutant.c:381	4	WAVE
+name	eng_mutant.c:382	5	MORPH
+name	eng_mutant.c:383	5	DRIVE
+name	eng_mutant.c:384	3	SUB
+name	eng_mutant.c:386	7	PATTERN
+name	eng_mutant.c:387	5	SPEED
+name	eng_mutant.c:388	6	AMOUNT
+name	eng_mutant.c:389	5	VOWEL
+name	eng_phase.c:14	3	MIX
+name	eng_phase.c:14	4	RING
+name	eng_phase.c:208	5	BRASS
+name	eng_phase.c:210	5	ORGAN
+name	eng_phase.c:212	6	STRING
+name	eng_phase.c:214	10	RESO DROPS
+name	eng_phase.c:217	10	BELL TOWER
+name	eng_phase.c:219	4	WIRE
+name	eng_phase.c:223	5	GROWL
+name	eng_phase.c:225	7	FB BASS
+name	eng_phase.c:228	8	CZ PIANO
+name	eng_phase.c:230	9	GLASS PAD
+name	eng_phase.c:232	9	DIGI STAB
+name	eng_phase.c:233	8	INIT SAW
+name	eng_phase.c:234	7	VOX PAD
+name	eng_phase.c:236	4	HARP
+name	eng_phase.c:237	7	PD LEAD
+name	eng_phase.c:239	9	RING KEYS
+skip	eng_phase.c:245	41	PHASE's browsing order: every preset once
+name	eng_phase.c:248	5	PHASE
+name	eng_phase.c:249	5	WAVES
+name	eng_phase.c:249	5	SHAPE
+name	eng_phase.c:251	4	WAVE
+name	eng_phase.c:252	5	WAVE2
+name	eng_phase.c:253	6	BRIGHT
+name	eng_phase.c:254	3	ENV
+name	eng_phase.c:255	6	DETUNE
+name	eng_phase.c:256	4	LINE
+name	eng_phase.c:257	3	SUB
+name	eng_phase.c:258	6	FEEDBK
+skip	eng_string.c:21	5	.pool
+name	eng_string.c:38	5	NOISE
+name	eng_string.c:38	5	PLUCK
+name	eng_string.c:38	4	PICK
+name	eng_string.c:38	5	HAMMR
+name	eng_string.c:38	5	STICK
+name	eng_string.c:38	4	FDBK
+name	eng_string.c:38	5	EBASS
+name	eng_string.c:38	4	EGTR
+skip	eng_string.c:46	5	.pool
+skip	eng_string.c:47	5	.pool
+skip	eng_string.c:51	5	.pool
+name	eng_string.c:68	5	DRIVE
+name	eng_string.c:68	4	TONE
+name	eng_string.c:68	5	STRUM
+name	eng_string.c:77	4	MOVE
+name	eng_string.c:78	4	GAIN
+name	eng_string.c:78	4	DIST
+name	eng_string.c:79	6	SPEAKR
+name	eng_string.c:79	5	BLOOM
+name	eng_string.c:419	5	NYLON
+name	eng_string.c:420	9	STEEL GTR
+name	eng_string.c:421	4	HARP
+name	eng_string.c:423	4	KOTO
+name	eng_string.c:425	5	BANJO
+name	eng_string.c:426	5	PIANO
+name	eng_string.c:428	8	DULCIMER
+name	eng_string.c:429	7	MARIMBA
+name	eng_string.c:430	10	PLUCK BASS
+name	eng_string.c:432	5	BOWED
+name	eng_string.c:435	11	INIT STRING
+name	eng_string.c:436	9	METAL STR
+name	eng_string.c:438	8	FEEDBACK
+name	eng_string.c:440	8	SHOEGAZE
+name	eng_string.c:442	6	SQUEAL
+name	eng_string.c:444	4	EBOW
+name	eng_string.c:448	6	E.BASS
+name	eng_string.c:449	12	E.BASS DRIVE
+name	eng_string.c:450	11	E.GTR CLEAN
+name	eng_string.c:451	12	E.GTR CRUNCH
+name	eng_string.c:452	10	E.GTR LEAD
+skip	eng_string.c:462	42	STRING's browsing order: every preset once
+name	eng_string.c:465	6	STRING
+name	eng_string.c:466	6	STRING
+name	eng_string.c:466	4	BODY
+name	eng_string.c:469	6	EXCITE
+name	eng_string.c:471	6	EXCITE
+name	eng_string.c:473	5	DECAY
+name	eng_string.c:474	6	BRIGHT
+name	eng_string.c:475	3	POS
+name	eng_string.c:476	7	STRETCH
+name	eng_string.c:477	4	BODY
+name	eng_string.c:478	4	SIZE
+name	eng_string.c:479	3	BOW
+name	eng_wave.c:36	4	SINE
+name	eng_wave.c:36	5	SAWSQ
+name	eng_wave.c:36	3	PWM
+name	eng_wave.c:36	5	BRITE
+name	eng_wave.c:36	5	ORGAN
+name	eng_wave.c:36	2	FM
+name	eng_wave.c:36	5	VOCAL
+name	eng_wave.c:36	4	FOLD
+name	eng_wave.c:36	4	SYNC
+name	eng_wave.c:36	4	RESO
+skip	eng_wave.c:39	45	WAVE's names: the factory tables, then U1..U6
+name	eng_wave.c:40	3	OFF
+name	eng_wave.c:40	4	SYNC
+name	eng_wave.c:40	4	BEND
+name	eng_wave.c:40	6	MIRROR
+name	eng_wave.c:40	5	QUANT
+name	eng_wave.c:40	2	FM
+skip	eng_wave.c:48	5	.pool
+skip	eng_wave.c:58	5	.pool
+skip	eng_wave.c:62	5	.pool
+name	eng_wave.c:445	9	INIT WAVE
+name	eng_wave.c:446	7	FM KEYS
+name	eng_wave.c:448	7	SAW PAD
+name	eng_wave.c:450	9	SYNC LEAD
+name	eng_wave.c:452	8	SUB BASS
+name	eng_wave.c:454	9	BIT TABLE
+name	eng_wave.c:456	7	FM BELL
+name	eng_wave.c:458	7	FORMANT
+name	eng_wave.c:460	5	REESE
+name	eng_wave.c:462	9	ACID BASS
+name	eng_wave.c:465	8	FM GROWL
+name	eng_wave.c:468	8	808 BOOM
+name	eng_wave.c:470	6	WOBBLE
+name	eng_wave.c:472	9	SWEEP PAD
+name	eng_wave.c:474	9	MORPH PAD
+name	eng_wave.c:476	9	GLASS PAD
+name	eng_wave.c:478	9	PWM STRNG
+name	eng_wave.c:480	8	SUPERSAW
+name	eng_wave.c:482	7	SHIMMER
+name	eng_wave.c:484	10	DARK DRONE
+name	eng_wave.c:486	8	FM PLUCK
+name	eng_wave.c:488	9	METAL PLK
+name	eng_wave.c:490	8	YAH LEAD
+name	eng_wave.c:492	5	CHIME
+name	eng_wave.c:494	9	RESO RISE
+name	eng_wave.c:496	9	HYPER SAW
+skip	eng_wave.c:502	40	WAVE's browsing order: every preset once
+skip	eng_wave.c:503	38	WAVE's stars: four bytes (favorites.c)
+name	eng_wave.c:506	4	WAVE
+name	eng_wave.c:507	4	WAVE
+name	eng_wave.c:507	5	OSC B
+name	eng_wave.c:510	3	POS
+name	eng_wave.c:511	4	WARP
+name	eng_wave.c:512	3	AMT
+name	eng_wave.c:514	3	MIX
+name	eng_wave.c:515	6	DETUNE
+name	eng_wave.c:516	3	SUB
+name	eng_west.c:297	4	WIND
+name	eng_west.c:300	4	RAIN
+name	eng_west.c:303	6	ARCADE
+name	eng_west.c:306	5	METAL
+name	eng_west.c:307	3	SEA
+name	eng_west.c:309	8	HISS PAD
+name	eng_west.c:311	10	INIT NOISE
+name	eng_west.c:312	8	TAPE AIR
+name	eng_west.c:315	10	WEST PLUCK
+name	eng_west.c:318	5	BONGO
+name	eng_west.c:320	7	MARIMBA
+name	eng_west.c:322	9	WEST BELL
+name	eng_west.c:324	7	GAMELAN
+name	eng_west.c:326	9	FOLD BASS
+name	eng_west.c:328	11	RUBBER BASS
+name	eng_west.c:330	9	WEST LEAD
+name	eng_west.c:332	9	FOLD LEAD
+name	eng_west.c:335	10	FOLD DRONE
+name	eng_west.c:338	10	DUST DRONE
+name	eng_west.c:340	9	INIT WEST
+skip	eng_west.c:346	40	WEST's browsing order: every preset once
+name	eng_west.c:350	4	WEST
+name	eng_west.c:351	4	FOLD
+name	eng_west.c:351	4	GATE
+name	eng_west.c:353	4	FOLD
+name	eng_west.c:354	4	SKEW
+name	eng_west.c:355	3	MOD
+name	eng_west.c:356	5	RATIO
+name	eng_west.c:357	4	GATE
+name	eng_west.c:358	5	DECAY
+name	eng_west.c:359	3	RES
+name	eng_west.c:360	4	DUST
+name	eng_wheel.c:64	3	OFF
+name	eng_wheel.c:64	4	SLOW
+name	eng_wheel.c:64	4	FAST
+name	eng_wheel.c:157	4	TILT
+name	eng_wheel.c:157	3	ODD
+name	eng_wheel.c:157	5	STRCH
+name	eng_wheel.c:359	10	FULL ORGAN
+name	eng_wheel.c:360	9	JAZZ PERC
+name	eng_wheel.c:361	6	GOSPEL
+name	eng_wheel.c:363	10	SOFT FLUTE
+name	eng_wheel.c:365	10	ROCK DRIVE
+name	eng_wheel.c:368	10	PEDAL BASS
+name	eng_wheel.c:369	10	DRIVE LEAD
+name	eng_wheel.c:373	11	DUST CHAPEL
+name	eng_wheel.c:376	10	WAVE ORGAN
+name	eng_wheel.c:377	10	INIT ORGAN
+name	eng_wheel.c:379	9	ADD SWEEP
+name	eng_wheel.c:381	9	ADD BELLS
+skip	eng_wheel.c:385	41	WHEEL's browsing order: every preset once
+name	eng_wheel.c:388	5	WHEEL
+name	eng_wheel.c:389	8	DRAWBARS
+name	eng_wheel.c:389	5	COLOR
+name	eng_wheel.c:391	4	BARS
+name	eng_wheel.c:393	3	SUB
+name	eng_wheel.c:394	4	BODY
+name	eng_wheel.c:395	3	TOP
+name	eng_wheel.c:396	4	PERC
+name	eng_wheel.c:397	5	CLICK
+name	eng_wheel.c:398	5	DRIVE
+name	eng_wheel.c:399	5	SPEED
+label	engines.c:297	4	ACID
+label	engines.c:299	7	OFFBEAT
+label	engines.c:301	6	MELODY
+label	engines.c:303	4	LEAD
+label	engines.c:305	3	PAD
+label	engines.c:307	4	KEYS
+label	engines.c:309	4	BELL
+label	engines.c:311	3	SUB
+label	engines.c:314	4	CHOP
+label	engines.c:316	7	STUTTER
+label	engines.c:318	6	SLICES
+label	engines.c:321	4	BEAT
+label	engines.c:325	3	ARP
+phrase	engines.c:328	8	BOOM BAP
+label	felucca.c:49	8	FM-1_900
+label	fm4_convert.c:77	7	E.PIANO
+label	fm4_convert.c:78	4	BELL
+label	fm4_convert.c:79	4	BASS
+label	fm4_convert.c:80	5	BRASS
+label	fm4_convert.c:81	5	ORGAN
+label	fm4_convert.c:82	3	PAD
+label	fm4_convert.c:83	7	MARIMBA
+phrase	fm4_convert.c:84	8	FUNK KEY
+skip	fm4_convert.c:87	15	DIGITAL presets
+name	fm4_convert.c:374	7	4OP ALG
+skip	fm6_core.c:82	31	compact FM6 envelope RAM budget
+skip	fm6_vbank.c:37	21	FM6 voice bank header
+skip	fm6_vbank.c:39	40	the sector's tail (0xF00..) stays erased
+skip	fm6_vbank.c:44	5	.pool
+skip	fm6_vbank.c:56	23	the payload fits st_buf
+label	fugue.c:24	5	OFF\0
+label	fugue.c:27	5	FWD\0
+label	fugue.c:27	5	REV\0
+label	fugue.c:27	6	PING\0
+label	fugue.c:27	3	RND
+skip	fx.c:13	5	.pool
+skip	fx.c:15	43	DLY_LEN: a power of two, whole 32 KB chunks
+skip	fx.c:16	5	.pool
+skip	fx.c:38	5	.pool
+skip	fx.c:39	11	ROOM's ring
+skip	fx.c:50	5	.pool
+skip	fx.c:53	24	the reverb models' lines
+skip	fx.c:298	9	.bss.tape
+skip	fx.c:440	5	.pool
+skip	fx.c:506	9	.bss.tape
+skip	fx.c:509	12	.rodata.tape
+skip	fx.c:511	12	.rodata.tape
+skip	fx.c:518	12	.rodata.tape
+skip	fx.c:587	8	.bss.djf
+skip	fx.c:1721	5	.pool
+skip	fx.c:1722	5	.pool
+skip	fx.c:1723	5	.pool
+phrase	fx.c:3046	23	CORES 1 (SINCE A FAULT)
+phrase	fx.c:3046	18	CORES 1 (BAD READ)
+phrase	fx.c:3046	19	CORES 1 (NO ANSWER)
+phrase	fx.c:3047	15	CORES 1 (FAULT)
+label	fx.c:3049	7	CORES 2
+phrase	fx.c:3051	25	CORES 1 (REC AT POWER-ON)
+phrase	fx.c:3054	18	CORES 1 (NO START)
+label	fx.c:3056	7	CORES 2
+label	fx.c:3056	7	CORES 1
+skip	gen.c:53	9	.bss.dice
+skip	gen.c:79	9	.bss.dice
+skip	gen.c:156	8	.bss.gls
+skip	gen.c:833	16	.=R23456789ALNSx
+skip	gen.c:834	4	.asg
+skip	gen.c:1405	20	\xff\xfd\x09\xfe\x00
+skip	gen.c:1959	33	GTRIM: a genre each, EXPLORE last
+skip	gen.c:2131	32	GOTT: a genre each, EXPLORE last
+name	gen.c:2777	7	EXPLORE
+skip	gen.c:3297	11	.rodata.ebm
+skip	gen.c:3326	9	.bss.dice
+label	gen.c:3706	6	GENE: 
+phrase	gen.c:3707	24	NO EMPTY TRACK: ARRANGED
+phrase	gen.c:3752	14	GENE: NEXT BAR
+label	gen.c:3814	5	GENRE
+label	gen.c:3814	4	SEED
+label	gen.c:3814	6	ENERGY
+label	gen.c:3814	4	FORM
+label	gen.c:3814	5	DRUMS
+label	gen.c:3814	4	BASS
+label	gen.c:3814	6	CHORDS
+label	gen.c:3814	3	ARP
+label	gen.c:3815	4	LEAD
+label	gen.c:3815	7	COMPLEX
+label	gen.c:3815	5	SWING
+label	gen.c:3815	5	HUMAN
+label	gen.c:3815	3	KEY
+label	gen.c:3815	5	ENTRY
+label	gen.c:3815	5	RADIO
+label	gen.c:3815	4	MOOD
+label	gen.c:3816	4	LOOP
+label	gen.c:3816	5	PARTS
+label	gen.c:3816	4	SONG
+phrase	gen.c:3816	7	MY LOOP
+label	gen.c:3876	4	CALM
+label	gen.c:3876	5	DANCE
+label	gen.c:3876	3	MID
+label	gen.c:3876	2	ON
+label	gen.c:3876	3	OFF
+label	gen.c:3877	5	BUILD
+label	gen.c:3877	3	ALL
+label	gen.c:3877	4	KEEP
+label	gen.c:3877	3	NEW
+name	gen.c:3881	7	EXPLORE
+name	gen.c:3881	6	RANDOM
+label	gen.c:3890	4	AUTO
+label	gen.c:3891	3	OFF
+label	gen.c:3992	6	RADIO 
+label	gen.c:4015	5	DRAFT
+label	gen.c:4015	7	PLAYING
+phrase	gen.c:4015	10	SONG READY
+label	gen.c:4015	5	READY
+skip	gen.c:4016	30	 \xB7 SAVE KEEPS \xB7 OCT+ NEW
+skip	gen.c:4016	29	 \xB7 OCT+ NEW \xB7 OCT- BACK
+skip	gen.c:4042	5	.pool
+label	gen.c:4121	9	RESOUND #
+phrase	gen.c:4126	18	NOTHING TO RESOUND
+skip	gen_loop.c:30	8	.bss.gls
+phrase	gen_loop.c:209	17	THE LOOP IS EMPTY
+name	gen_tables.c:213	16	RRRRRRRRRRRRRRRR
+skip	gen_tables.c:216	16	.RRR.RRR.RRR.RRR
+name	gen_tables.c:221	16	R.R.R.R.R.R.R.Sx
+name	gen_tables.c:222	16	RRRRRRRRRRRRRRRR
+name	gen_tables.c:236	16	RRRRRRR8RRRRRR8R
+skip	gen_tables.c:238	16	..R..RR...R..R.8
+name	gen_tables.c:240	32	RR8RRR8RRR8RRR3RRR8RRR8RRR8RR2R8
+name	gen_tables.c:241	16	R.RR.R8.R.RR.R3.
+name	gen_tables.c:244	16	R.RRR.RRR.RRR.RR
+name	gen_tables.c:253	32	R==....L==R==..LR==....L==R==.4=
+name	gen_tables.c:286	16	R3R4R5R4R3R2R3RA
+name	gen_tables.c:287	32	LR35853R23423AR=535875423R2AR=..
+skip	gen_tables.c:294	16	.RRR.RRR.RRR.RRR
+skip	gen_tables.c:294	16	..aa..aa..aa..aa
+skip	gen_tables.c:295	16	.RRR.RRR.RRR.RRR
+skip	gen_tables.c:295	16	.aaa.aaa.aaa.aaa
+skip	gen_tables.c:296	16	.RRx.RRx.RRx.RRx
+skip	gen_tables.c:296	16	.ag..ag..ag..ag.
+name	gen_tables.c:302	32	R.RRRRR.2.22222.S.SSSSS.A.AAAAA.
+name	gen_tables.c:303	16	R.R2R..RR..R3.RR
+skip	gen_tables.c:303	16	...aa..gg...a...
+name	gen_tables.c:635	6	ARCADE
+name	gen_tables.c:635	8	BYTEBEAT
+name	gen_tables.c:635	6	GOSPEL
+name	gen_tables.c:635	10	ROCK DRIVE
+name	gen_tables.c:635	5	METAL
+name	gen_tables.c:635	8	BYTE VAR
+name	gen_tables.c:635	9	FLOAT ARP
+name	gen_tables.c:636	9	BYTE TONE
+name	gen_tables.c:636	4	INIT
+name	gen_tables.c:692	14	MINIMAL TECHNO
+name	gen_tables.c:698	11	HARD TECHNO
+name	gen_tables.c:704	9	HARD BASS
+name	gen_tables.c:712	5	HOUSE
+name	gen_tables.c:718	10	DEEP HOUSE
+name	gen_tables.c:725	10	TECH HOUSE
+name	gen_tables.c:731	6	TRIBAL
+name	gen_tables.c:744	6	CUMBIA
+name	gen_tables.c:755	9	REGGAETON
+name	gen_tables.c:769	6	DEMBOW
+name	gen_tables.c:777	7	ELECTRO
+name	gen_tables.c:782	9	BREAKBEAT
+name	gen_tables.c:787	11	DRUM & BASS
+name	gen_tables.c:796	10	IDM GLITCH
+name	gen_tables.c:803	11	IDM AMBIENT
+name	gen_tables.c:809	9	IDM WEIRD
+name	gen_tables.c:815	5	KRAUT
+name	gen_tables.c:825	3	EBM
+name	gen_tables.c:831	11	NEO CLASSIC
+name	gen_tables.c:838	13	ELECTRO METAL
+name	gen_tables.c:844	11	TECHNO ROCK
+name	gen_tables.c:851	9	DREAM POP
+name	gen_tables.c:863	5	PHONK
+name	gen_tables.c:873	10	BAILE FUNK
+name	gen_tables.c:885	4	JAZZ
+name	gen_tables.c:894	7	HIP HOP
+name	gen_tables.c:901	7	DUBSTEP
+name	gen_tables.c:907	8	SHOEGAZE
+name	gen_tables.c:916	9	METALCORE
+name	gen_tables.c:923	10	ACID HOUSE
+skip	gen_tables.c:958	24	GGRAM: a grammar a genre
+skip	gen_tables.c:982	41	GCHAR: its traits a genre, EXPLORE's last
+skip	gen_tables.c:1027	19	GMIX: a mix a genre
+skip	gen_track.c:7	14	.data.trackgen
+label	gen_track.c:8	4	BASS
+label	gen_track.c:8	6	CHORDS
+label	gen_track.c:8	4	LEAD
+label	gen_track.c:8	3	ARP
+name	gen_track.c:25	5	GENRE
+name	gen_track.c:25	7	EXPLORE
+name	gen_track.c:25	6	RANDOM
+label	gen_track.c:26	4	SEED
+label	gen_track.c:27	4	BUSY
+label	gen_track.c:27	4	ROLE
+label	gen_track.c:28	6	ENERGY
+skip	gen_track.c:41	51	track generator main-stack budget (15.75 KiB stack)
+phrase	gen_track.c:42	19	STOP THE SONG FIRST
+phrase	gen_track.c:92	15	TRACK GENERATED
+skip	gfx.c:88	5	.pool
+skip	gfx.c:97	5	.pool
+skip	gfx.c:102	9	.pool.vis
+skip	gfx.c:113	7	.lowbuf
+skip	gfx.c:115	5	.pool
+skip	gfx.c:116	5	.pool
+skip	gfx.c:332	5	.pool
+skip	gfx.c:333	5	.pool
+skip	gfx.c:334	5	.pool
+skip	gfx.c:335	5	.pool
+skip	gfx.c:336	5	.pool
+skip	gfx.c:657	7	.lowbuf
+skip	gfx.c:1140	5	.pool
+skip	gfx.c:1202	34	key hint word on its keycap's line
+skip	gfx.c:1263	21	one-shot line centred
+skip	gz.h:13	5	.pool
+skip	gz.h:14	7	.bss.gz
+skip	icons.c:31	19	track cushion digit
+skip	icons.c:84	4	icon
+skip	icons.c:103	25	header icon on its middle
+skip	icons.c:120	5	LEVEL
+skip	icons.c:120	3	ATK
+skip	icons.c:120	3	DEC
+skip	icons.c:120	3	SUS
+skip	icons.c:121	3	REL
+skip	icons.c:121	6	FILTER
+skip	icons.c:121	5	PITCH
+skip	icons.c:121	5	SHAPE
+skip	icons.c:122	2	FX
+skip	icons.c:122	4	RATE
+skip	icons.c:122	4	WAVE
+skip	icons.c:122	5	PHASE
+skip	icons.c:123	4	FADE
+skip	icons.c:123	3	AMP
+skip	icons.c:125	4	MODE
+skip	icons.c:125	3	OCT
+skip	icons.c:125	4	GATE
+skip	icons.c:125	5	SWING
+skip	icons.c:126	4	PROB
+skip	icons.c:126	4	HOLD
+skip	icons.c:126	5	ORDER
+skip	icons.c:126	4	ROOT
+skip	icons.c:127	5	SCALE
+skip	icons.c:127	5	QUANT
+skip	icons.c:127	5	TRANS
+skip	icons.c:127	3	LEN
+skip	icons.c:128	3	DIV
+skip	icons.c:128	4	VOIC
+skip	icons.c:130	4	DIST
+skip	icons.c:130	6	CHORUS
+skip	icons.c:130	3	DLY
+skip	icons.c:130	3	REV
+skip	icons.c:131	4	POLY
+skip	icons.c:131	5	GLIDE
+skip	icons.c:131	7	GL TYPE
+skip	icons.c:131	9	NOTE PRIO
+skip	icons.c:131	6	UNISON
+skip	icons.c:132	11	VOICE ORDER
+skip	icons.c:132	3	PAN
+skip	icons.c:132	4	MUTE
+skip	icons.c:134	3	BPM
+skip	icons.c:134	5	CLOCK
+skip	icons.c:134	4	TUNE
+skip	icons.c:134	4	TIME
+skip	icons.c:135	6	FEEDBK
+skip	icons.c:135	5	COLOR
+skip	icons.c:135	3	MIX
+skip	icons.c:135	4	SIZE
+skip	icons.c:136	4	DAMP
+skip	icons.c:136	4	TYPE
+skip	icons.c:136	5	DEPTH
+skip	icons.c:136	4	MIDI
+skip	icons.c:137	4	SYNC
+skip	icons.c:137	5	ROUTE
+skip	icons.c:137	3	CPU
+skip	icons.c:137	4	SLOT
+skip	icons.c:138	4	LOAD
+skip	icons.c:138	4	SAVE
+skip	icons.c:138	3	ENG
+skip	icons.c:138	9	CLEAR SEQ
+skip	icons.c:139	4	INIT
+skip	icons.c:139	5	ERASE
+skip	icons.c:139	2	CH
+skip	icons.c:141	6	DETUNE
+skip	icons.c:141	5	NOISE
+skip	icons.c:141	3	CUT
+skip	icons.c:141	3	RES
+skip	icons.c:142	5	DRIVE
+skip	icons.c:142	3	KTR
+skip	icons.c:142	3	ALG
+skip	icons.c:143	3	IDX
+skip	icons.c:143	4	MDEC
+skip	icons.c:144	6	FEEDBK
+skip	icons.c:144	4	CHIP
+skip	icons.c:144	4	DUTY
+skip	icons.c:144	5	CRUSH
+skip	icons.c:145	3	SWP
+skip	icons.c:145	3	VIB
+skip	icons.c:145	3	ARP
+skip	icons.c:145	4	TONE
+skip	icons.c:146	3	SET
+skip	icons.c:146	4	BITS
+skip	icons.c:146	4	LOOP
+skip	icons.c:146	5	WAVE2
+skip	icons.c:147	6	BRIGHT
+skip	icons.c:147	3	ENV
+skip	icons.c:147	4	LINE
+skip	icons.c:147	3	SUB
+skip	icons.c:148	4	FOLD
+skip	icons.c:148	4	WAV#
+skip	icons.c:148	5	DECAY
+skip	icons.c:148	4	INT2
+skip	icons.c:149	4	INT3
+skip	icons.c:149	2	PW
+skip	icons.c:150	4	BARS
+skip	icons.c:150	4	BODY
+skip	icons.c:150	3	TOP
+skip	icons.c:150	4	PERC
+skip	icons.c:151	5	CLICK
+skip	icons.c:151	5	SPEED
+skip	icons.c:151	6	SPREAD
+skip	icons.c:152	3	SRC
+skip	icons.c:152	5	START
+skip	icons.c:152	4	PTCH
+skip	icons.c:152	4	DCAY
+skip	icons.c:153	3	POS
+skip	icons.c:153	5	DENSE
+skip	icons.c:153	4	SPRD
+skip	icons.c:154	5	MODEL
+skip	icons.c:154	4	STRC
+skip	icons.c:154	4	BRIT
+skip	icons.c:154	3	BOW
+skip	icons.c:154	3	EXC
+skip	icons.c:155	4	HARM
+skip	icons.c:155	4	BEND
+skip	icons.c:155	4	CHRD
+skip	icons.c:155	4	SYMP
+skip	icons.c:156	4	SNAP
+skip	icons.c:156	3	KIT
+skip	icons.c:156	4	KICK
+skip	icons.c:157	5	VOWEL
+skip	icons.c:157	6	VOWEL2
+skip	icons.c:157	4	TALK
+skip	icons.c:157	5	SHIFT
+skip	icons.c:158	4	BUZZ
+skip	icons.c:158	6	BREATH
+skip	icons.c:158	4	RESO
+skip	icons.c:158	4	RAND
+skip	icons.c:159	4	FREQ
+skip	icons.c:159	3	TRK
+skip	icons.c:159	5	DRIFT
+skip	icons.c:160	3	MOD
+skip	icons.c:160	5	RATIO
+skip	icons.c:160	7	MOD ENV
+skip	icons.c:160	7	VEL MOD
+skip	icons.c:161	5	PRESS
+skip	icons.c:161	5	CHAOS
+skip	icons.c:161	5	SWEEP
+skip	icons.c:161	5	GROUP
+skip	icons.c:161	4	TEMP
+skip	icons.c:162	5	TOUCH
+skip	icons.c:162	6	COUPLE
+skip	icons.c:162	4	SIZE
+skip	icons.c:162	6	STICKY
+skip	icons.c:162	2	FM
+skip	icons.c:163	6	DOPPLR
+skip	icons.c:163	5	MOUTH
+skip	icons.c:163	5	ROUGH
+skip	icons.c:163	3	AIR
+skip	icons.c:164	6	EXCITE
+skip	icons.c:164	6	BRIGHT
+skip	icons.c:164	7	STRETCH
+skip	icons.c:164	4	EVEN
+skip	icons.c:164	4	PEAK
+skip	icons.c:165	6	FORMNT
+skip	icons.c:168	4	NOTE
+skip	icons.c:168	4	STEP
+skip	icons.c:168	4	FLAG
+skip	icons.c:168	3	ACC
+skip	icons.c:168	4	LANE
+skip	icons.c:168	3	HIT
+skip	icons.c:168	3	SLD
+skip	icons.c:168	3	USB
+skip	icons.c:169	5	TRACK
+skip	icons.c:170	3	PAT
+skip	icons.c:186	3	SIN
+skip	icons.c:186	3	TRI
+skip	icons.c:186	3	SAW
+skip	icons.c:186	3	SQR
+skip	icons.c:187	3	PLS
+skip	icons.c:187	3	PWM
+skip	icons.c:187	4	NOIS
+skip	icons.c:188	4	DSIN
+skip	icons.c:188	4	SPLS
+skip	icons.c:188	4	RSAW
+skip	icons.c:188	4	RTRI
+skip	icons.c:189	4	RTRP
+skip	icons.c:198	4	WAVE
+skip	icons.c:198	5	WAVE2
+skip	icons.c:246	6	ANALOG
+skip	icons.c:248	7	DIGITAL
+skip	icons.c:250	5	PHASE
+skip	icons.c:250	4	MATH
+skip	icons.c:251	6	SAMPLE
+skip	icons.c:251	5	VOICE
+skip	icons.c:251	4	TRIO
+skip	icons.c:251	5	WHEEL
+skip	icons.c:252	5	SLICE
+skip	icons.c:253	5	GRAIN
+skip	icons.c:254	4	PHYS
+skip	icons.c:255	4	DRUM
+skip	icons.c:256	5	NOISE
+skip	icons.c:257	3	FM6
+skip	icons.c:258	6	ANIMAL
+skip	icons.c:259	6	STRING
+skip	icons.c:260	3	ADD
+skip	icons.c:261	3	EXT
+skip	lcd.c:24	12	.pool.mirror
+skip	main.c:87	16	0123456789ABCDEF
+skip	main.c:111	3	WR 
+skip	main.c:112	4	 RD 
+skip	main.c:136	4	VEC 
+skip	main.c:136	3	PC 
+skip	main.c:136	4	EMU 
+skip	main.c:136	4	DBG 
+skip	main.c:136	5	RETS 
+skip	main.c:136	3	SP 
+skip	main.c:136	4	USP 
+skip	main.c:136	4	SSP 
+skip	main.c:136	6	C2 PC 
+skip	main.c:152	11	JIANT CRASH
+skip	main.c:156	5	 OF 2
+skip	main.c:156	5	 OF 1
+skip	main.c:199	7	.noinit
+skip	main.c:206	11	.noinit.zbt
+skip	main.c:302	21	CORE 2 FAILED: 1 CORE
+skip	main.c:391	25	2 CORES OFF AFTER A CRASH
+skip	main.c:392	31	SAFE START: POWER SETUP SKIPPED
+skip	main.c:411	32	USB HOST: PLUG A MIDI KEYBOARD\0
+skip	main.c:411	14	USB HOST OFF\0
+skip	main.c:411	25	USB MIDI KEYBOARD READY\0
+skip	main.c:412	38	NOT USB MIDI OR AUDIO 16BIT 44.1-48K\0
+skip	main.c:412	26	LOW SPEED: NOT SUPPORTED\0
+skip	main.c:412	17	USB DEVICE LOST\0
+skip	main.c:413	31	USB AUDIO IN READY: USE INPUT\0
+skip	main.c:414	30	USB MIDI + AUDIO IN: USE INPUT
+skip	main.c:444	16	UPDATE CANCELLED
+skip	main.c:457	5	UBOOT
+skip	main.c:481	11	UBOOT (USB)
+label	menu_items.c:19	7	COLOR\0
+label	menu_items.c:19	7	SCOPE\0
+label	menu_items.c:19	7	LARGE\0
+label	menu_items.c:19	6	ANIM\0
+label	menu_items.c:19	6	LEDS\0
+phrase	menu_items.c:19	12	SCREEN OFF\0
+label	menu_items.c:19	7	SAVER\0
+label	menu_items.c:19	6	HELP\0
+label	menu_items.c:19	9	PRESETS\0
+label	menu_items.c:19	7	PANEL\0
+label	menu_items.c:20	6	HOLD\0
+phrase	menu_items.c:20	12	KNOB ACCEL\0
+phrase	menu_items.c:20	10	FX LATCH\0
+phrase	menu_items.c:20	10	BPM LOCK\0
+phrase	menu_items.c:20	12	SCALE LEDS\0
+phrase	menu_items.c:20	10	MIDI OUT\0
+phrase	menu_items.c:20	10	MIDI MAP\0
+label	menu_items.c:20	7	LEARN\0
+label	menu_items.c:21	10	VELOCITY\0
+phrase	menu_items.c:21	9	VEL MIN\0
+phrase	menu_items.c:21	12	AFTERTOUCH\0
+phrase	menu_items.c:21	11	VEL LEARN\0
+phrase	menu_items.c:21	12	SPEAKER EQ\0
+phrase	menu_items.c:21	11	USB LEVEL\0
+label	menu_items.c:21	7	CLICK\0
+phrase	menu_items.c:22	13	CLICK LEVEL\0
+label	menu_items.c:22	10	COUNT-IN\0
+label	menu_items.c:22	8	TRACKS\0
+label	menu_items.c:22	6	LOAD\0
+phrase	menu_items.c:22	10	OCT BEND\0
+label	menu_items.c:22	5	USB\0
+phrase	menu_items.c:22	14	RESTORE LAST\0
+phrase	menu_items.c:22	11	CPU CORES\0
+phrase	menu_items.c:23	11	CPU CLOCK\0
+label	menu_items.c:23	11	BLUETOOTH\0
+phrase	menu_items.c:23	12	GENERATIVE\0
+phrase	menu_items.c:23	13	CALIBRATION\0
+label	menu_items.c:23	5	ABOUT
+name	menu_items.c:31	7	DISPLAY
+name	menu_items.c:31	7	CONTROL
+name	menu_items.c:31	5	AUDIO
+name	menu_items.c:31	6	SYSTEM
+label	menu_items.c:76	3	OFF
+label	menu_items.c:76	2	ON
+label	menu_items.c:83	3	OFF
+label	menu_items.c:83	2	ON
+label	menu_items.c:84	2	ON
+label	menu_items.c:84	3	OFF
+label	menu_items.c:85	2	ON
+label	menu_items.c:85	3	OFF
+label	menu_items.c:86	3	OFF
+label	menu_items.c:86	2	ON
+label	menu_items.c:87	3	OFF
+label	menu_items.c:87	2	ON
+label	menu_items.c:88	3	OFF
+label	menu_items.c:88	2	ON
+label	menu_items.c:90	3	OFF
+label	menu_items.c:90	2	ON
+label	menu_items.c:97	4	FLAT
+label	menu_items.c:97	6	LOWCUT
+label	menu_items.c:97	5	BASS+
+label	menu_items.c:100	8	MASTER\0
+label	menu_items.c:100	7	FIXED\0
+label	menu_items.c:100	7	-6 dB\0
+label	menu_items.c:100	8	-12 dB\0
+label	menu_items.c:100	8	-18 dB\0
+label	menu_items.c:100	6	-24 dB
+label	menu_items.c:108	7	CONSOLE
+label	menu_items.c:108	5	AUDIO
+label	menu_items.c:108	6	STEREO
+label	menu_items.c:108	5	STEMS
+label	menu_items.c:108	6	IN+OUT
+label	menu_items.c:108	8	STEMS+IN
+label	menu_items.c:108	4	HOST
+label	menu_items.c:113	3	OFF
+label	menu_items.c:113	3	REC
+label	menu_items.c:113	2	ON
+label	menu_items.c:114	3	LOW
+label	menu_items.c:114	3	MID
+label	menu_items.c:114	4	HIGH
+label	menu_items.c:115	3	OFF
+label	menu_items.c:115	5	1 BAR
+label	menu_items.c:115	6	2 BARS
+label	menu_items.c:115	4	FREE
+label	menu_items.c:117	5	NEVER
+label	menu_items.c:117	5	5 MIN
+label	menu_items.c:117	6	15 MIN
+label	menu_items.c:117	6	30 MIN
+label	menu_items.c:117	6	60 MIN
+label	menu_items.c:120	6	KEYS\0
+label	menu_items.c:120	7	CLOCK\0
+label	menu_items.c:120	5	ALL\0
+label	menu_items.c:120	3	OFF
+label	menu_items.c:123	5	OFF\0
+label	menu_items.c:123	6	1 ST\0
+label	menu_items.c:123	6	2 ST\0
+label	menu_items.c:123	6	3 ST\0
+label	menu_items.c:123	6	4 ST\0
+label	menu_items.c:123	6	5 ST\0
+label	menu_items.c:123	6	7 ST\0
+label	menu_items.c:123	5	12 ST
+phrase	menu_items.c:128	33	OFF\0\0\0\0SOFT\0\0\0NORMAL\0HARD
+label	menu_items.c:130	5	OFF\0
+phrase	menu_items.c:134	24	ON\0\0\0\0OFF\0\0\0RESET
+label	menu_items.c:135	11	OFF\0\0\0\0
+label	menu_items.c:135	9	1 MIN\0\0
+label	menu_items.c:135	9	3 MIN\0\0
+label	menu_items.c:135	9	5 MIN\0\0
+label	menu_items.c:135	6	10 MIN
+phrase	menu_items.c:136	16	AUTO\0A\0\0\0\0B
+label	menu_items.c:246	4	MENU
+label	menu_items.c:246	6	SCROLL
+label	menu_items.c:291	7	PANEL B
+label	menu_items.c:291	7	PANEL A
+name	menu_items.c:340	2	ON
+skip	midi_control.c:33	7	.lowbuf
+skip	midi_control.c:340	5	.pool
+skip	midi_learn.c:18	14	.rodata.mlearn
+label	midi_learn.c:18	7	FACTORY
+phrase	midi_learn.c:18	10	CUSTOM ADD
+label	midi_learn.c:18	6	CUSTOM
+skip	midi_learn.c:19	14	.rodata.mlearn
+label	midi_learn.c:19	3	OFF
+phrase	midi_learn.c:19	9	SEL TRACK
+phrase	midi_learn.c:19	9	FIXED TRK
+phrase	midi_learn.c:19	9	CLEAR ALL
+phrase	midi_learn.c:90	13	LEARN CLEARED
+phrase	midi_learn.c:90	15	NOTHING LEARNED
+phrase	midi_learn.c:92	18	LEARN: TURN A KNOB
+phrase	midi_learn.c:92	16	, SELECTED TRACK
+label	midi_learn.c:99	4	SEL 
+label	midi_learn.c:125	6	LEARN 
+label	midi_learn.c:129	5	 = CC
+phrase	midi_learn.c:132	11	: SEND A CC
+label	midi_learn.c:152	9	 RESERVED
+phrase	midi_learn.c:152	12	: LEARN FULL
+skip	mod.c:49	10	.bss.swarm
+skip	mod.c:94	9	.bss.tape
+skip	mod.c:94	9	.bss.tape
+skip	mod.c:95	9	.bss.tape
+skip	mod.c:96	9	.bss.tape
+skip	mod.c:97	9	.bss.tape
+skip	mod.c:114	9	.bss.tape
+phrase	mod.c:128	30	N_MSRC / N_MDST == MS_* / MD_*
+skip	mod.c:131	56	core.h PS_* / PD_* (a preset's MOD slots) == MS_* / MD_*
+skip	mod.c:132	30	core.h LW_*: params.c N_LWAVE6
+skip	mod.c:133	24	matrix slots: 3 ids each
+skip	mod.c:139	30	matrix UI bitsets hold all IDs
+skip	mod.c:238	7	.bss.kx
+label	mod.c:1120	6	FB+MOD
+label	mod.c:1121	7	BR+SIZE
+skip	motion.c:21	8	.bss.djf
+skip	motion.c:22	8	.bss.djf
+skip	ota.c:214	10	LOADER.BIN
+skip	ota.c:285	16	FELUCCA-LOADER-1
+skip	ota.c:338	7	success
+skip	ota.c:371	12	ota-FM-1_015
+skip	ota_hw.c:26	7	PACKAGE
+skip	ota_hw.c:26	10	CHECK HEAD
+skip	ota_hw.c:26	6	LOADER
+skip	ota_hw.c:26	7	CONFIRM
+skip	ota_hw.c:26	7	RESTART
+skip	ota_hw.c:29	6	UPDATE
+skip	ota_hw.c:35	10	DRY RUN OK
+skip	ota_hw.c:38	9	FAILED  -
+label	panel.c:14	4	FX\0
+label	panel.c:14	5	SCL\0
+label	panel.c:14	5	ENV\0
+label	panel.c:14	5	LFO\0
+label	panel.c:14	6	EDIT\0
+label	panel.c:14	5	GLO\0
+label	panel.c:14	6	HOME\0
+label	panel.c:14	6	SAVE\0
+label	panel.c:14	5	ARP\0
+label	panel.c:14	5	SEQ\0
+label	panel.c:14	6	PLAY\0
+label	panel.c:14	5	REC\0
+label	panel.c:14	6	OCT-\0
+label	panel.c:14	4	OCT+
+label	panel.c:16	8	SELECT\0
+label	panel.c:16	11	ALGORITHM\0
+label	panel.c:16	9	PRESETS\0
+label	panel.c:16	8	KNOB 1\0
+label	panel.c:16	8	KNOB 2\0
+label	panel.c:16	8	KNOB 3\0
+name	panel.c:16	6	KNOB 4
+skip	panel.c:25	7	.noinit
+skip	panel.c:73	7	.noinit
+name	panel.c:99	6	DIM HI
+name	panel.c:99	3	INV
+name	panel.c:99	3	OFF
+name	panel.c:99	6	DIM LO
+label	params.c:8	5	OFF\0
+label	params.c:9	5	OFF\0
+label	params.c:9	7	PEDAL\0
+label	params.c:9	8	I-bVII\0
+label	params.c:9	6	I-VI\0
+label	params.c:9	6	I-IV\0
+label	params.c:9	6	I-II\0
+label	params.c:9	7	I-III\0
+label	params.c:9	6	IV-I\0
+label	params.c:9	6	AXIS\0
+label	params.c:9	8	TRANCE\0
+label	params.c:9	9	MINOR 4\0
+label	params.c:9	9	ANDALUZ\0
+label	params.c:9	6	EPIC\0
+label	params.c:9	9	CADENCE\0
+label	params.c:9	6	DEEP\0
+phrase	params.c:9	9	DEEP VI\0
+label	params.c:9	8	II-V-I\0
+label	params.c:9	5	SUS\0
+label	params.c:9	5	POP\0
+label	params.c:9	10	PHRYGIAN\0
+label	params.c:9	9	ELECTRO\0
+label	params.c:9	7	DREAM\0
+label	params.c:9	9	DREAM 2\0
+label	params.c:9	6	TURN\0
+label	params.c:9	6	STAB\0
+phrase	params.c:9	10	NEO SOUL\0
+label	params.c:9	10	NEOSOUL2\0
+label	params.c:9	8	JAZZ 2\0
+label	params.c:9	8	JAZZ 3\0
+label	params.c:9	7	IDM 1\0
+label	params.c:9	7	IDM 2\0
+label	params.c:9	8	LYDIAN\0
+label	params.c:9	6	PROG\0
+label	params.c:11	6	NONE\0
+label	params.c:12	7	1 BAR\0
+label	params.c:12	8	2 BARS\0
+label	params.c:12	8	4 BARS\0
+label	params.c:13	5	OFF\0
+label	params.c:13	6	SNAP\0
+label	params.c:13	7	WHITE\0
+label	params.c:13	5	SEQ\0
+label	params.c:14	6	POLY\0
+label	params.c:14	6	MONO\0
+label	params.c:14	5	LEG\0
+label	params.c:14	5	UNI\0
+label	params.c:15	6	RATE\0
+label	params.c:15	6	TIME\0
+label	params.c:16	6	LAST\0
+label	params.c:16	5	LOW\0
+label	params.c:16	6	HIGH\0
+label	params.c:17	5	ROT\0
+label	params.c:17	7	REUSE\0
+label	params.c:18	6	NOTE\0
+label	params.c:18	6	PLAY\0
+label	params.c:19	5	INT\0
+label	params.c:19	8	USB+BT\0
+label	params.c:19	5	TRS\0
+label	params.c:20	5	USB\0
+label	params.c:20	5	TRS\0
+label	params.c:21	7	CH1-6\0
+label	params.c:21	5	SEL\0
+label	params.c:22	4	GO\0
+label	params.c:23	5	OFF\0
+label	params.c:23	6	GATE\0
+label	params.c:23	6	STUT\0
+label	params.c:25	5	CHR\0
+label	params.c:25	5	SCL\0
+label	params.c:26	6	FREE\0
+label	params.c:26	6	BEAT\0
+label	params.c:27	6	4BAR\0
+label	params.c:27	6	2BAR\0
+label	params.c:27	6	1BAR\0
+label	params.c:30	6	TRIG\0
+label	params.c:30	6	FREE\0
+label	params.c:32	7	MIXED\0
+label	params.c:32	9	THERMAL\0
+label	params.c:32	10	ORG/BLUE\0
+label	params.c:32	9	GRN/RED\0
+label	params.c:32	7	AMBER\0
+label	params.c:32	6	MONO\0
+label	params.c:33	5	OFF\0
+label	params.c:34	5	OFF\0
+label	params.c:34	5	LFO\0
+label	params.c:34	5	ENV\0
+label	params.c:34	5	VEL\0
+label	params.c:34	5	KEY\0
+label	params.c:34	6	RAND\0
+label	params.c:34	6	MODW\0
+label	params.c:34	4	AT\0
+label	params.c:34	6	EXPR\0
+label	params.c:34	6	MSEQ\0
+label	params.c:34	7	NOISE\0
+label	params.c:34	6	PROX\0
+label	params.c:34	6	ENV2\0
+phrase	params.c:34	8	IN ENV\0
+label	params.c:34	8	T1 ENV\0
+label	params.c:34	8	T2 ENV\0
+label	params.c:34	8	T3 ENV\0
+label	params.c:34	8	T4 ENV\0
+label	params.c:34	8	T5 ENV\0
+label	params.c:34	8	T6 ENV\0
+label	params.c:34	6	OCT+\0
+label	params.c:34	6	OCT-\0
+label	params.c:34	6	RAMP\0
+label	params.c:35	5	OFF\0
+label	params.c:35	7	PITCH\0
+label	params.c:35	5	CUT\0
+label	params.c:35	5	SHP\0
+label	params.c:35	5	AMP\0
+label	params.c:35	5	PAN\0
+label	params.c:35	6	DIST\0
+label	params.c:35	5	CHO\0
+label	params.c:35	5	DLY\0
+label	params.c:35	5	REV\0
+label	params.c:35	8	L.RATE\0
+label	params.c:35	7	L.PIT\0
+label	params.c:35	6	CLIP\0
+label	params.c:35	6	PNCH\0
+label	params.c:35	7	D.TIM\0
+label	params.c:35	6	D.FB\0
+label	params.c:35	7	D.TON\0
+label	params.c:35	7	D.MIX\0
+label	params.c:35	7	R.SIZ\0
+label	params.c:35	7	R.DMP\0
+label	params.c:35	7	C.RAT\0
+label	params.c:35	7	C.DEP\0
+label	params.c:35	7	F.CUT\0
+label	params.c:35	7	LEVEL\0
+label	params.c:36	5	OFF\0
+label	params.c:36	7	TRIAD\0
+label	params.c:36	5	7TH\0
+label	params.c:36	6	ADD9\0
+label	params.c:36	6	SUS2\0
+label	params.c:36	6	SUS4\0
+label	params.c:36	5	MAJ\0
+label	params.c:36	5	MIN\0
+label	params.c:36	6	MAJ7\0
+label	params.c:36	6	MIN7\0
+label	params.c:36	7	POWER\0
+label	params.c:36	5	POP\0
+label	params.c:36	6	JAZZ\0
+label	params.c:36	6	SOUL\0
+label	params.c:36	7	DREAM\0
+label	params.c:36	7	QUART\0
+label	params.c:37	6	SOFT\0
+label	params.c:37	6	HARD\0
+label	params.c:37	6	FOLD\0
+label	params.c:37	7	CRUSH\0
+label	params.c:37	6	RECT\0
+label	params.c:37	5	AMP\0
+label	params.c:37	6	RING\0
+label	params.c:37	7	STEPS\0
+label	params.c:37	5	XOR\0
+label	params.c:37	5	WOB\0
+label	params.c:37	7	SFOLD\0
+label	params.c:37	5	SAT\0
+label	params.c:38	5	SIN\0
+label	params.c:38	5	TRI\0
+label	params.c:38	5	SAW\0
+label	params.c:38	5	SQR\0
+label	params.c:38	7	DRIFT\0
+label	params.c:39	4	LP\0
+label	params.c:39	4	HP\0
+label	params.c:39	4	BP\0
+label	params.c:39	6	COMB\0
+label	params.c:39	7	COMB-\0
+label	params.c:40	6	ROOM\0
+label	params.c:40	7	GRAIN\0
+label	params.c:41	6	2BAR\0
+label	params.c:41	6	4BAR\0
+label	params.c:41	5	5ms\0
+label	params.c:41	5	6ms\0
+label	params.c:41	5	7ms\0
+label	params.c:41	5	8ms\0
+label	params.c:41	5	9ms\0
+label	params.c:41	6	10ms\0
+label	params.c:41	6	11ms\0
+label	params.c:41	6	12ms\0
+label	params.c:41	6	13ms\0
+label	params.c:41	6	15ms\0
+label	params.c:41	6	17ms\0
+label	params.c:41	6	19ms\0
+label	params.c:41	6	21ms\0
+label	params.c:41	6	24ms\0
+label	params.c:41	6	27ms\0
+label	params.c:41	6	31ms\0
+label	params.c:41	6	35ms\0
+label	params.c:41	6	39ms\0
+label	params.c:41	6	44ms\0
+label	params.c:41	6	50ms\0
+label	params.c:41	6	56ms\0
+label	params.c:41	6	64ms\0
+label	params.c:41	6	72ms\0
+label	params.c:41	6	81ms\0
+label	params.c:41	6	91ms\0
+label	params.c:41	7	103ms\0
+label	params.c:41	7	116ms\0
+label	params.c:41	7	131ms\0
+label	params.c:41	7	148ms\0
+label	params.c:41	7	167ms\0
+label	params.c:41	7	189ms\0
+label	params.c:41	7	213ms\0
+label	params.c:41	7	241ms\0
+label	params.c:41	7	272ms\0
+label	params.c:41	7	307ms\0
+label	params.c:41	7	346ms\0
+label	params.c:41	7	391ms\0
+label	params.c:41	7	441ms\0
+label	params.c:41	7	498ms\0
+label	params.c:41	7	562ms\0
+label	params.c:41	7	634ms\0
+label	params.c:41	7	716ms\0
+label	params.c:41	7	808ms\0
+label	params.c:41	7	912ms\0
+label	params.c:130	6	4BAR\0
+label	params.c:130	6	2BAR\0
+label	params.c:130	6	1BAR\0
+label	params.c:131	6	8BAR\0
+label	params.c:131	5	16BAR
+label	params.c:160	3	OFF
+label	params.c:160	2	ON
+label	params.c:161	6	ANALOG
+label	params.c:161	7	DIGITAL
+label	params.c:161	6	REVERS
+skip	params.c:184	43	preset_t.mod names a parameter in an int8_t
+label	params.c:193	5	LEVEL
+label	params.c:194	3	ATK
+label	params.c:195	3	DEC
+label	params.c:196	3	SUS
+label	params.c:197	3	REL
+label	params.c:198	6	FILTER
+label	params.c:199	5	PITCH
+label	params.c:200	5	SHAPE
+label	params.c:201	4	LOOP
+label	params.c:202	4	RATE
+label	params.c:203	4	WAVE
+label	params.c:204	5	PHASE
+label	params.c:206	4	FADE
+label	params.c:207	5	PITCH
+label	params.c:208	6	FILTER
+label	params.c:209	5	SHAPE
+label	params.c:210	3	AMP
+label	params.c:211	4	MODE
+label	params.c:213	4	RATE
+label	params.c:214	3	OCT
+label	params.c:216	4	GATE
+label	params.c:217	5	SWING
+label	params.c:218	4	PROB
+label	params.c:219	4	HOLD
+label	params.c:220	5	ORDER
+label	params.c:221	4	ROOT
+label	params.c:222	5	SCALE
+label	params.c:223	5	QUANT
+label	params.c:224	5	TRANS
+label	params.c:225	3	LEN
+label	params.c:226	3	DIV
+label	params.c:227	5	SWING
+label	params.c:228	4	GATE
+label	params.c:229	4	DIST
+label	params.c:230	6	CHORUS
+label	params.c:231	3	DLY
+label	params.c:232	3	REV
+label	params.c:233	4	POLY
+label	params.c:234	5	GLIDE
+phrase	params.c:235	7	GL TYPE
+phrase	params.c:236	9	NOTE PRIO
+phrase	params.c:237	11	VOICE ORDER
+label	params.c:238	6	UNISON
+label	params.c:240	3	PAN
+label	params.c:241	4	MUTE
+label	params.c:242	5	DEPTH
+label	params.c:243	4	RATE
+label	params.c:244	4	WAVE
+label	params.c:245	4	SYNC
+label	params.c:246	3	SRC
+label	params.c:246	4	DEST
+label	params.c:247	3	AMT
+label	params.c:253	3	ATK
+label	params.c:254	3	DEC
+label	params.c:255	3	SUS
+label	params.c:256	3	REL
+label	params.c:257	5	LEVEL
+label	params.c:260	6	ROTATE
+label	params.c:261	5	PITCH
+label	params.c:264	4	KICK
+label	params.c:264	5	SNARE
+label	params.c:264	4	CLAP
+phrase	params.c:264	5	HH CL
+phrase	params.c:265	5	HH OP
+label	params.c:265	3	TOM
+label	params.c:265	3	RIM
+label	params.c:265	4	BELL
+label	params.c:267	4	TYPE
+label	params.c:269	4	TONE
+label	params.c:270	3	LEN
+label	params.c:271	3	DIV
+label	params.c:272	4	SLEW
+label	params.c:273	5	LEVEL
+label	params.c:277	4	TYPE
+label	params.c:278	3	CUT
+label	params.c:279	3	RES
+label	params.c:283	3	BPM
+label	params.c:284	5	SWING
+label	params.c:285	5	CLOCK
+label	params.c:286	4	TUNE
+label	params.c:287	4	TIME
+label	params.c:288	6	FEEDBK
+label	params.c:289	4	TONE
+label	params.c:291	3	MIX
+label	params.c:292	4	SIZE
+label	params.c:293	4	DAMP
+label	params.c:294	4	RATE
+label	params.c:295	5	DEPTH
+label	params.c:296	4	MIDI
+label	params.c:297	3	REL
+label	params.c:298	5	ROUTE
+label	params.c:299	3	CPU
+label	params.c:300	4	SLOT
+phrase	params.c:301	7	DJ FILT
+label	params.c:302	4	LOAD
+label	params.c:303	4	SAVE
+name	params.c:304	3	ENG
+label	params.c:305	4	CLIP
+phrase	params.c:306	9	CLEAR SEQ
+label	params.c:307	4	INIT
+label	params.c:309	4	TYPE
+label	params.c:312	5	PUNCH
+label	params.c:313	4	DUCK
+label	params.c:315	6	STEREO
+label	params.c:316	4	WIDE
+label	params.c:317	4	TYPE
+label	params.c:318	4	PING
+label	params.c:319	3	LEN
+label	params.c:320	3	RES
+label	params.c:321	5	RIGHT
+label	params.c:322	4	PROG
+label	params.c:323	6	LENGTH
+label	params.c:324	6	EVOLVE
+label	params.c:325	4	SKIP
+label	params.c:326	5	DRIVE
+label	params.c:327	3	MOD
+label	params.c:328	3	MOD
+label	params.c:329	4	RATE
+label	params.c:330	3	PRE
+label	params.c:331	4	FILT
+label	params.c:332	4	WIDE
+label	params.c:333	5	PITCH
+label	params.c:334	7	SCATTER
+phrase	params.c:335	7	ALL TRK
+label	params.c:337	4	MODE
+label	params.c:338	3	PAT
+label	params.c:339	4	RATE
+label	params.c:340	5	DEPTH
+label	params.c:343	2	FX
+label	params.c:344	3	LEN
+label	params.c:345	5	QUANT
+label	params.c:346	5	PITCH
+label	params.c:346	5	PITCH
+label	params.c:347	5	PITCH
+label	params.c:347	5	PITCH
+label	params.c:348	5	PITCH
+label	params.c:348	5	PITCH
+label	params.c:349	5	PITCH
+label	params.c:349	5	PITCH
+label	params.c:350	5	PITCH
+label	params.c:350	5	PITCH
+label	params.c:351	5	PITCH
+label	params.c:351	5	PITCH
+label	params.c:352	5	PITCH
+label	params.c:352	5	PITCH
+label	params.c:353	5	PITCH
+label	params.c:353	5	PITCH
+label	params.c:356	7	RESTART
+label	params.c:357	4	TIME
+label	params.c:358	6	CHANCE
+label	params.c:361	5	C.LEN
+label	params.c:362	5	IMAGE
+skip	params.c:367	50	DRONE CLAY's ids between the parameters and GAIN's
+label	params.c:379	5	CLOSE
+label	params.c:379	4	LEAD
+label	params.c:379	4	OPEN
+label	params.c:379	5	+BASS
+label	params.c:381	5	CHORD
+label	params.c:381	7	VOICING
+label	params.c:381	5	STRUM
+label	params.c:383	3	ATK
+label	params.c:383	3	DEC
+label	params.c:383	3	SUS
+label	params.c:384	3	REL
+label	params.c:386	5	HUMAN
+label	params.c:386	4	TIME
+label	params.c:386	4	GATE
+phrase	params.c:388	8	REC GRID
+label	params.c:389	5	DRIFT
+label	params.c:390	3	VEL
+label	params.c:392	5	DEPTH
+label	params.c:392	4	DUST
+label	params.c:393	4	LANG
+name	params.c:395	7	KEY MAP
+label	params.c:397	5	IMAGE
+label	params.c:400	5	LYRIC
+label	params.c:401	4	CONS
+skip	params.c:625	50	GLOBAL ENV's ids between the parameters and CLAY's
+skip	params.c:627	12	.rodata.tape
+label	params.c:629	3	LOW
+phrase	params.c:629	6	LO MID
+phrase	params.c:629	6	HI MID
+label	params.c:629	4	HIGH
+label	params.c:630	3	ATK
+label	params.c:630	3	DEC
+label	params.c:630	3	SUS
+label	params.c:631	3	REL
+skip	params.c:633	9	.bss.tape
+skip	params.c:638	12	.rodata.tape
+label	params.c:645	4	AUTO
+label	params.c:650	3	USB
+label	params.c:651	3	+BT
+label	params.c:661	4	FREE
+label	params.c:674	3	OFF
+skip	params.c:711	2	ms
+skip	params.c:714	2	ms
+label	params.c:733	2	Hz
+label	params.c:740	2	Hz
+label	params.c:743	3	kHz
+label	params.c:749	3	OFF
+label	params.c:752	2	dB
+skip	params.c:763	2	st
+label	params.c:771	3	BPM
+label	params.c:781	4	STEP
+label	params.c:817	6	TRACKS
+skip	params.c:833	9	.bss.tape
+label	params.c:836	3	ECO
+label	params.c:836	4	LITE
+label	params.c:836	4	FULL
+label	params.c:837	4	LOAD
+label	params.c:845	4	MODE
+label	params.c:846	5	PHASE
+skip	params.c:852	12	.rodata.tape
+label	params.c:852	4	TAPE
+skip	params.c:853	12	.rodata.tape
+label	params.c:853	3	WOW
+skip	params.c:855	9	.bss.tape
+label	params.c:866	5	MACRO
+label	params.c:866	4	DEST
+label	params.c:866	6	AMOUNT
+label	params.c:867	5	DESTS
+label	params.c:875	6	FILTER
+label	params.c:875	6	TIMBRE
+label	params.c:876	6	STEREO
+label	params.c:876	2	FX
+skip	params.c:877	9	.bss.tape
+label	params.c:881	7	DENSITY
+label	params.c:881	6	WOBBLE
+label	params.c:882	7	PALETTE
+label	params.c:882	5	REACT
+skip	params.c:883	9	.bss.tape
+skip	params.c:884	9	.bss.tape
+skip	params.c:893	49	OTT's ids between the parameters and GLOBAL ENV's
+skip	params.c:894	12	.rodata.tape
+label	params.c:895	5	DEPTH
+label	params.c:895	4	TIME
+label	params.c:895	5	UP/DN
+label	params.c:896	6	X-OVER
+skip	params.c:897	9	.bss.tape
+label	params.c:917	3	ENV
+phrase	params.c:918	8	ENV DEST
+label	params.c:919	3	LFO
+phrase	params.c:920	8	LFO DEST
+label	params.c:921	3	MOD
+label	params.c:922	6	MACROS
+label	params.c:924	4	MSEQ
+label	params.c:925	6	MSEQ 2
+label	params.c:926	2	FX
+label	params.c:928	6	MASTER
+label	params.c:930	4	TAPE
+label	params.c:931	2	EQ
+label	params.c:932	4	DIST
+phrase	params.c:933	8	AUTO PAN
+label	params.c:934	5	BUSES
+label	params.c:935	3	DLY
+label	params.c:936	5	DLY 2
+label	params.c:937	5	DLY 3
+label	params.c:939	6	REVERB
+label	params.c:940	8	REVERB 2
+label	params.c:941	4	GATE
+label	params.c:945	6	CHORUS
+label	params.c:947	6	SLICER
+phrase	params.c:948	6	SL BUS
+phrase	params.c:949	8	SL BUS 2
+phrase	params.c:950	8	SL PITCH
+phrase	params.c:951	8	PUNCH IN
+label	params.c:953	3	SCL
+label	params.c:955	5	CHORD
+label	params.c:956	7	HARMONY
+label	params.c:961	6	EDIT 1
+label	params.c:962	6	EDIT 2
+label	params.c:963	5	WORDS
+label	params.c:969	4	MORE
+label	params.c:971	4	MORE
+label	params.c:973	4	MORE
+label	params.c:978	5	X-MOD
+label	params.c:981	8	OPERATOR
+phrase	params.c:982	6	OP ENV
+phrase	params.c:983	10	OPERATOR 2
+label	params.c:984	6	FILTER
+label	params.c:985	6	FILTER
+label	params.c:987	5	SOUND
+label	params.c:988	7	SOUND 2
+label	params.c:989	7	SOUND 3
+label	params.c:990	7	SOUND 4
+label	params.c:993	7	OP1 ENV
+label	params.c:994	7	OP2 ENV
+label	params.c:995	7	OP3 ENV
+label	params.c:996	7	OP4 ENV
+phrase	params.c:997	8	OP LEVEL
+label	params.c:998	4	PLAY
+label	params.c:1000	6	GLOBAL
+label	params.c:1001	6	SYSTEM
+phrase	params.c:1003	8	MIDI OUT
+phrase	params.c:1005	9	KEY SPLIT
+phrase	params.c:1006	11	KEY SPLIT 2
+phrase	params.c:1007	10	LYRIC STEP
+phrase	params.c:1008	9	TRACK GEN
+phrase	params.c:1009	15	GLOBAL ENVELOPE
+name	params.c:1014	7	PRESETS
+name	params.c:1015	4	USER
+label	params.c:1016	7	PROJECT
+label	params.c:1018	7	ARRANGE
+label	params.c:1019	5	TOOLS
+label	params.c:1020	3	ARP
+label	params.c:1023	3	MOD
+label	params.c:1030	4	STEP
+label	params.c:1031	7	PATTERN
+label	params.c:1032	4	NOTE
+label	params.c:1034	4	COMP
+label	params.c:1035	6	COMP 2
+label	params.c:1036	9	PLAYHEADS
+label	params.c:1041	5	TRACK
+label	params.c:1043	5	MIXER
+phrase	params.c:1046	10	AUTOMATION
+phrase	params.c:1047	9	AUTO LIST
+label	params.c:1048	6	EUCLID
+label	params.c:1051	5	LEVEL
+label	params.c:1055	5	FOCUS
+label	params.c:1059	5	SENDS
+label	params.c:1064	5	MODES
+label	params.c:1066	5	LFO 2
+label	params.c:1067	4	PADS
+label	params.c:1073	5	ENV 2
+label	params.c:1076	6	RHYTHM
+label	params.c:1084	5	SWARM
+label	params.c:1086	7	SWARM 2
+label	params.c:1087	6	EDIT 1
+label	params.c:1090	6	EDIT 1
+label	params.c:1092	6	EDIT 2
+phrase	params.c:1098	10	DRONE CLAY
+phrase	params.c:1099	8	CLAY MOD
+phrase	params.c:1100	11	CLAY RHYTHM
+phrase	params.c:1101	9	CLAY TIME
+label	params.c:1102	3	OTT
+label	params.c:1105	4	MORE
+label	params.c:1114	3	PRE
+label	params.c:1115	3	AIR
+label	params.c:1117	4	SHIM
+label	params.c:1118	4	DIFF
+label	params.c:1119	4	RATE
+label	params.c:1166	4	GAIN
+label	params.c:1172	3	REV
+label	params.c:1172	3	DLY
+label	params.c:1173	4	GATE
+label	params.c:1179	3	MIX
+label	params.c:1184	5	NOISE
+label	params.c:1205	4	GLUE
+label	params.c:1207	4	ROLL
+label	params.c:1207	3	OTT
+skip	perform.c:43	45	PF bits: the lane, the scenes, the PUNCH push
+skip	perform.c:53	25	the REPEAT loop in sl_buf
+skip	perform.c:91	5	.pool
+skip	perform.c:297	5	.pool
+skip	perform.c:297	5	.pool
+skip	perform.c:556	49	STRETCH: the triangles' sum is ST_G / 2 = 1 << 10
+skip	project.c:168	25	the global lane as stored
+skip	project.c:188	32	FUN7 globals retain original IDs
+skip	project.c:189	17	FUNB / FUN7 sizes
+skip	project.c:190	36	the kit's place: FUNA's, 96 bytes on
+skip	project.c:193	51	the new globals in the punch-in block's spare bytes
+skip	project.c:194	30	marker 3 holds ten new globals
+skip	project.c:196	43	the punch-in lane after the serialized part
+skip	project.c:199	7	.noinit
+phrase	project.c:527	22	SAVE FORMAT ERROR 0 T0
+phrase	project.c:528	9	PART FULL
+skip	project.c:681	30	the ARP's packed ones in a row
+skip	project.c:1377	5	.pool
+skip	project.c:1380	5	.pool
+skip	project.c:1396	5	.pool
+phrase	project.c:1443	27	OLD PROJECT: OPEN IN STUDIO
+phrase	project.c:1552	12	STOP TO SAVE
+phrase	project.c:1560	10	SAVE ERROR
+label	project.c:1571	5	SAVED
+phrase	project.c:1575	20	PART STORED IN DRAFT
+phrase	project.c:1575	16	SAVED (NO FLASH)
+phrase	project.c:1598	12	STOP TO SAVE
+phrase	project.c:1602	10	EMPTY SLOT
+phrase	project.c:1608	10	SAVE ERROR
+name	project.c:1616	7	RENAMED
+phrase	project.c:1618	18	RENAMED (NO FLASH)
+label	project.c:1827	6	LOADED
+skip	project.c:1833	7	.lowbuf
+phrase	project.c:1918	13	STOP TO CLEAR
+phrase	project.c:1925	15	PROJECT CLEARED
+phrase	project.c:2025	27	OLD PROJECT: OPEN IN STUDIO
+phrase	project.c:2025	10	EMPTY SLOT
+skip	project.c:2189	5	.pool
+phrase	project.c:2266	16	TOO FULL TO SAVE
+phrase	project.c:2268	13	PART 90% FULL
+label	project.c:2319	8	RESTORED
+skip	project.c:2335	37	project does not fit one flash sector
+skip	project.c:2336	36	settings do not fit one flash sector
+skip	seg2.c:20	8	.c2_head
+skip	seg2.c:24	14	.rodata.c2want
+skip	seq.c:6	5	.pool
+skip	seq.c:139	5	.pool
+skip	seq.c:139	5	.pool
+skip	seq.c:210	5	.pool
+skip	seq.c:211	5	.pool
+skip	seq.c:255	28	vel_kb.h VK_NTRK: the tracks
+skip	seq.c:654	47	the MODE's stored numbers: the core's past TRNS
+label	seq.c:667	5	ARF_P
+skip	seq.c:733	6	.text.
+skip	seq.c:856	11	.eu_keep.fr
+skip	seq.c:1824	5	.pool
+skip	seq.c:1904	5	.pool
+skip	seq.c:1905	5	.pool
+skip	seq.c:1921	5	.pool
+skip	seq.c:1921	5	.pool
+skip	seq_live.c:62	5	.pool
+skip	seq_pads.c:22	9	.bss.pads
+skip	seq_preview.c:8	5	.pool
+skip	seq_preview.c:9	5	.pool
+skip	seq_preview.c:10	5	.pool
+skip	sing.c:46	13	.btapp.rodata
+skip	sing.c:53	58	sing.c PHON[]: one row a phoneme, in gen_lyrics.py's order
+skip	sing.c:63	22	a LYRIC name per value
+skip	sing.c:73	5	.pool
+label	sing.c:566	5	DNA\0
+label	sing.c:566	5	VDN\0
+label	sing.c:566	5	DNV\0
+label	sing.c:566	5	PDN\0
+label	sing.c:566	6	CDNV\0
+label	sing.c:566	7	DNPDN\0
+label	sing.c:566	6	VPDN\0
+label	sing.c:566	4	NV\0
+label	sing.c:566	4	PDNA
+label	sing.c:569	6	CVDN\0
+label	sing.c:569	5	DAN\0
+label	sing.c:569	6	PDAN\0
+label	sing.c:569	7	DNPDN\0
+label	sing.c:569	4	CV\0
+label	sing.c:569	5	VDN\0
+label	sing.c:569	5	PDN\0
+label	sing.c:569	5	DNPAN
+label	sing.c:572	5	NPV\0
+label	sing.c:572	6	ANPV\0
+label	sing.c:572	5	NPN\0
+label	sing.c:572	7	NPNPV\0
+label	sing.c:572	4	AN\0
+label	sing.c:572	4	NPAN
+label	sing.c:575	4	la\0
+label	sing.c:575	4	le\0
+label	sing.c:575	4	li\0
+label	sing.c:575	4	lo\0
+label	sing.c:575	4	lu\0
+label	sing.c:575	4	na\0
+label	sing.c:575	4	ne\0
+label	sing.c:575	4	no\0
+label	sing.c:575	4	ma\0
+label	sing.c:575	4	me\0
+label	sing.c:575	4	mo\0
+label	sing.c:575	4	pa\0
+label	sing.c:575	4	pe\0
+label	sing.c:575	4	po\0
+label	sing.c:575	4	ta\0
+label	sing.c:576	4	te\0
+label	sing.c:576	4	to\0
+label	sing.c:576	4	ba\0
+label	sing.c:576	4	bo\0
+label	sing.c:576	4	da\0
+label	sing.c:576	4	do\0
+label	sing.c:576	4	ra\0
+label	sing.c:576	4	ri\0
+label	sing.c:576	4	sa\0
+label	sing.c:576	4	so\0
+label	sing.c:576	4	ya\0
+label	sing.c:576	4	yo\0
+skip	sing.c:576	5	cha\0
+label	sing.c:576	4	fa\0
+label	sing.c:576	4	ga\0
+label	sing.c:577	4	go\0
+skip	sing.c:577	5	lan\0
+skip	sing.c:577	5	son\0
+skip	sing.c:577	5	tin\0
+skip	sing.c:577	5	bal\0
+skip	sing.c:577	5	mar\0
+skip	sing.c:577	5	sol\0
+skip	sing.c:577	5	dum\0
+skip	sing.c:577	3	pam
+skip	sing.c:580	5	doo\0
+skip	sing.c:580	5	bee\0
+skip	sing.c:580	5	dah\0
+skip	sing.c:580	5	bop\0
+skip	sing.c:580	5	wah\0
+skip	sing.c:580	5	dum\0
+skip	sing.c:580	5	dat\0
+skip	sing.c:580	5	dot\0
+skip	sing.c:580	5	day\0
+skip	sing.c:580	6	shoo\0
+label	sing.c:580	4	la\0
+label	sing.c:580	4	na\0
+skip	sing.c:580	6	yeah\0
+skip	sing.c:581	2	oh
+label	sing.c:584	4	ra\0
+label	sing.c:584	4	ri\0
+label	sing.c:584	4	ru\0
+label	sing.c:584	4	re\0
+label	sing.c:584	4	ro\0
+label	sing.c:584	4	na\0
+label	sing.c:584	4	ni\0
+label	sing.c:584	4	nu\0
+label	sing.c:584	4	ne\0
+label	sing.c:584	4	no\0
+label	sing.c:584	4	ta\0
+label	sing.c:584	4	te\0
+label	sing.c:584	4	to\0
+label	sing.c:584	4	ka\0
+label	sing.c:584	4	ki\0
+label	sing.c:585	4	ku\0
+label	sing.c:585	4	ke\0
+label	sing.c:585	4	ko\0
+label	sing.c:585	4	sa\0
+skip	sing.c:585	5	shi\0
+label	sing.c:585	4	su\0
+label	sing.c:585	4	se\0
+label	sing.c:585	4	so\0
+label	sing.c:585	4	ma\0
+label	sing.c:585	4	mi\0
+label	sing.c:585	4	mu\0
+label	sing.c:585	4	me\0
+label	sing.c:585	4	mo\0
+label	sing.c:585	4	ha\0
+label	sing.c:585	4	hi\0
+label	sing.c:586	4	fu\0
+label	sing.c:586	4	he\0
+label	sing.c:586	4	ho\0
+label	sing.c:586	4	ya\0
+label	sing.c:586	4	yu\0
+label	sing.c:586	4	yo\0
+label	sing.c:586	4	wa\0
+label	sing.c:586	4	pa\0
+label	sing.c:586	4	pi\0
+label	sing.c:586	4	pu\0
+label	sing.c:586	4	pe\0
+label	sing.c:586	4	po\0
+skip	sing.c:671	5	.pool
+skip	sing.c:675	12	.bss.sing_io
+skip	sing.c:676	13	.bss.sy_quick
+skip	sing.c:730	2	la
+skip	sing.c:730	2	oh
+skip	sing.c:730	2	ra
+skip	sing.c:731	5	.pool
+skip	sing.c:732	5	.pool
+skip	sing.c:733	5	.pool
+skip	sing.c:739	5	.pool
+skip	sing.c:744	26	sw_t wn wnsy wph: an entry
+skip	sing.c:745	5	.pool
+skip	sing.c:851	2	la
+skip	sing.c:876	2	na
+skip	sing_ext.c:14	4	shch
+skip	sing_ext.c:14	3	sch
+skip	sing_ext.c:14	3	eau
+skip	sing_ext.c:14	3	oeu
+skip	sing_ext.c:15	2	zh
+skip	sing_ext.c:15	2	kh
+skip	sing_ext.c:15	2	sh
+skip	sing_ext.c:16	2	ch
+skip	sing_ext.c:16	2	ch
+skip	sing_ext.c:16	2	ch
+skip	sing_ext.c:17	2	ts
+skip	sing_ext.c:17	2	yu
+skip	sing_ext.c:17	2	ya
+skip	sing_ext.c:18	2	yo
+skip	sing_ext.c:18	2	ye
+skip	sing_ext.c:19	2	ei
+skip	sing_ext.c:19	2	ie
+skip	sing_ext.c:19	2	eu
+skip	sing_ext.c:20	2	ae
+skip	sing_ext.c:20	2	oe
+skip	sing_ext.c:20	2	ue
+skip	sing_ext.c:21	2	ei
+skip	sing_ext.c:21	2	eh
+skip	sing_ext.c:22	2	ou
+skip	sing_ext.c:22	2	eu
+skip	sing_ext.c:22	2	oi
+skip	sing_ext.c:23	2	gn
+skip	sing_ext.c:23	2	nh
+skip	sing_ext.c:23	2	lh
+skip	sing_ext.c:24	2	ny
+skip	sing_ext.c:24	2	ng
+skip	sing_ext.c:70	108	lyubov\0serdtse\0noch\0luna\0more\0volna\0nebo\0zvezda\0mir\0pesnya\0doroga\0veter\0son\0mechta\0ogon\0iskra
+skip	sing_ext.c:71	104	liebe\0herz\0nacht\0mond\0meer\0welle\0himmel\0stern\0welt\0lied\0weg\0wind\0traum\0schlaf\0feuer\0licht
+skip	sing_ext.c:72	106	amour\0coeur\0nuit\0lune\0mer\0vague\0ciel\0soleil\0monde\0chanson\0route\0vent\0reve\0dormir\0feu\0flamme
+skip	sing_ext.c:73	82	ai\0xin\0ye\0yue\0hai\0lang\0tian\0xing\0ren\0ge\0lu\0feng\0meng\0shui\0huo\0guang
+skip	sing_ext.c:74	107	amor\0corasa~o\0noite\0lua\0mar\0onda\0ceu\0estrela\0mundo\0canto\0caminho\0vento\0sonho\0dormir\0fogo\0luz
+skip	sing_ext.c:75	107	mborayhu\0coraso~\0pyhare\0jasy\0para\0y\0yvaga\0mbyja\0ava\0purahei\0tape\0yvytu\0kerana\0ke\0tata\0tesape
+skip	slicer.c:55	5	.pool
+label	song_chain.c:57	6	MUTE\0
+label	song_chain.c:57	6	THIN\0
+label	song_chain.c:57	6	FILL\0
+label	song_chain.c:57	6	HALF\0
+label	song_chain.c:57	5	REV\0
+label	song_chain.c:57	7	SHIFT\0
+label	song_chain.c:57	6	OCT+\0
+label	song_chain.c:57	6	OCT-\0
+label	song_chain.c:57	7	VAR 1\0
+label	song_chain.c:57	7	VAR 2\0
+label	song_chain.c:58	7	VAR 3\0
+label	song_chain.c:58	5	VAR 4
+skip	song_chain.c:105	7	.lowbuf
+skip	song_chain.c:106	5	.pool
+skip	song_chain.c:113	8	.bss.snd
+skip	song_chain.c:113	8	.bss.snd
+skip	song_chain.c:115	8	.bss.snd
+skip	song_chain.c:149	7	.lowbuf
+skip	song_chain.c:149	7	.lowbuf
+skip	song_chain.c:150	7	.lowbuf
+skip	song_chain.c:160	7	.lowbuf
+skip	song_chain.c:161	7	.lowbuf
+skip	song_chain.c:179	7	.lowbuf
+skip	song_chain.c:180	7	.lowbuf
+skip	song_chain.c:181	7	.lowbuf
+skip	song_chain.c:182	7	.lowbuf
+skip	song_main.c:6	5	.pool
+name	song_main.c:68	5	SONG 
+phrase	song_main.c:324	14	ADD A SONG ROW
+phrase	song_main.c:324	10	STOP FIRST
+phrase	song_main.c:324	10	PART EMPTY
+phrase	song_main.c:328	14	ADD A SONG ROW
+phrase	song_main.c:337	10	PART EMPTY
+phrase	song_main.c:351	19	STOP THE SONG FIRST
+phrase	song_main.c:355	9	 IS EMPTY
+label	song_main.c:361	5	PART 
+phrase	song_main.c:369	9	 NEXT BAR
+phrase	song_main.c:380	10	PART EMPTY
+phrase	song_main.c:393	9	PART FULL
+phrase	song_main.c:406	8	NEXT BAR
+label	song_main.c:521	6	SAVED 
+phrase	song_main.c:589	10	TRACK DONE
+phrase	song_main.c:654	7	NO TAKE
+phrase	song_main.c:698	9	TAKE FULL
+phrase	song_main.c:713	12	ROUND UNDONE
+phrase	song_main.c:729	19	STOP THE SONG FIRST
+phrase	song_main.c:742	9	REC TRACK
+phrase	song_main.c:742	7	REC OFF
+phrase	song_main.c:753	16	JAM REC NEXT BAR
+phrase	song_main.c:753	13	JAM REC: PLAY
+label	song_main.c:779	8	PROJECTS
+phrase	song_main.c:780	16	STOP TO SAVE ALL
+phrase	song_main.c:781	10	SAVE ERROR
+phrase	song_main.c:781	9	ALL SAVED
+phrase	song_main.c:808	16	STOP TO GENERATE
+phrase	song_main.c:810	8	NO FLASH
+phrase	song_main.c:813	10	SAVE ERROR
+phrase	song_main.c:843	24	STOP: PARTS NOT IN FLASH
+phrase	song_main.c:843	19	STOP TO CHANGE SONG
+phrase	song_main.c:843	22	STOP TO CHANGE PROJECT
+phrase	song_main.c:852	10	SAVE ERROR
+phrase	song_main.c:882	9	 NEXT BAR
+label	song_main.c:895	9	PROJECT  
+phrase	song_main.c:943	8	SONG END
+phrase	song_save.c:87	17	SAVE ERROR: RETRY
+phrase	song_save.c:94	17	SAVE ERROR: RETRY
+phrase	song_save.c:97	11	SAVED LOOP 
+skip	song_save.c:108	36	song index fits existing staging RAM
+phrase	song_save.c:109	12	STOP TO SAVE
+phrase	song_save.c:111	22	CHOOSE ANOTHER PROJECT
+phrase	song_save.c:112	19	NO FLASH: NOT SAVED
+phrase	song_save.c:113	13	CHOOSE A PART
+phrase	song_save.c:127	19	INVALID ARRANGEMENT
+phrase	song_save.c:129	12	MISSING PART
+phrase	song_save.c:132	12	MISSING PART
+phrase	song_save.c:135	16	SAVE INDEX ERROR
+phrase	song_save.c:143	17	SAVE ERROR: RETRY
+phrase	song_save.c:146	16	SAVE INDEX ERROR
+phrase	song_save.c:149	17	SAVE ERROR: RETRY
+phrase	song_save.c:154	17	SAVE ERROR: RETRY
+phrase	song_save.c:178	11	SAVED LOOP 
+phrase	song_save.c:178	11	SAVED SONG 
+phrase	song_save.c:183	19	NO FLASH: NOT SAVED
+phrase	song_save.c:223	13	STOP TO ERASE
+phrase	song_save.c:225	16	SAVE INDEX ERROR
+phrase	song_save.c:228	20	NO FLASH: NOT ERASED
+phrase	song_save.c:251	11	PART ERASED
+phrase	song_save.c:251	14	PROJECT ERASED
+phrase	song_save.c:257	18	ERASE ERROR: RETRY
+skip	storage.c:54	43	the voice bank's record type is no object's
+skip	storage.c:58	59	the sample bank: songs 7, 8's sectors, up to the song index
+skip	storage.c:61	81	(seg2) the second code segment: the reserve's first half, no storage object in it
+skip	storage.c:70	28	storage commit record layout
+skip	storage.c:113	7	.lowbuf
+skip	ui.c:32	5	.pool
+skip	ui.c:50	5	.pool
+skip	ui.c:94	14	.rodata.ptlist
+label	ui.c:94	3	ALL
+label	ui.c:94	3	FAV
+label	ui.c:94	4	USER
+label	ui.c:94	4	BASS
+label	ui.c:94	4	LEAD
+label	ui.c:95	3	PAD
+label	ui.c:95	4	KEYS
+label	ui.c:95	5	PLUCK
+label	ui.c:95	4	BELL
+label	ui.c:95	3	VOX
+label	ui.c:95	4	DRUM
+label	ui.c:95	2	FX
+skip	ui.c:764	5	.pool
+skip	ui.c:765	5	.pool
+label	ui.c:769	5	DELAY
+label	ui.c:769	6	REVERB
+label	ui.c:769	6	CHORUS
+label	ui.c:769	6	SLICER
+phrase	ui.c:769	8	PUNCH IN
+label	ui.c:769	6	MASTER
+label	ui.c:770	5	DLY\0
+label	ui.c:770	8	REVERB\0
+label	ui.c:770	8	CHORUS\0
+label	ui.c:770	8	SLICER\0
+phrase	ui.c:770	10	PUNCH IN\0
+label	ui.c:770	6	MASTER
+label	ui.c:784	4	FX\0
+label	ui.c:784	6	DIST\0
+phrase	ui.c:784	10	AUTO PAN\0
+label	ui.c:784	3	OTT
+label	ui.c:872	8	VISUAL #
+phrase	ui.c:878	18	FLASH PART MISSING
+phrase	ui.c:882	26	REINSTALL: JIANT INSTALLER
+label	ui.c:972	7	A EMPTY
+label	ui.c:974	8	PATTERN 
+phrase	ui.c:976	14	ADD A SONG ROW
+phrase	ui.c:976	10	STOP FIRST
+label	ui.c:1038	4	 OF 
+phrase	ui.c:1040	15	PRESETS: STEPS 
+label	ui.c:1073	5	OFF\0
+label	ui.c:1073	5	ARP\0
+label	ui.c:1073	5	SEQ\0
+label	ui.c:1073	6	OCT+\0
+label	ui.c:1073	6	OCT-\0
+label	ui.c:1073	9	RATCHET\0
+label	ui.c:1073	9	STUTTER\0
+label	ui.c:1073	6	MUTE\0
+label	ui.c:1073	7	TRANS\0
+label	ui.c:1073	8	RANDOM\0
+label	ui.c:1073	6	FILL\0
+label	ui.c:1074	6	RAMP\0
+label	ui.c:1074	7	SOUND\0
+label	ui.c:1074	6	BEND\0
+label	ui.c:1074	7	SHIFT\0
+label	ui.c:1074	7	CHORD\0
+label	ui.c:1074	4	TRIG
+label	ui.c:1076	8	ALWAYS\0
+label	ui.c:1076	5	1ST\0
+label	ui.c:1076	6	!1ST\0
+label	ui.c:1076	6	FILL\0
+label	ui.c:1076	7	!FILL\0
+label	ui.c:1076	5	PRE\0
+label	ui.c:1076	6	!PRE\0
+label	ui.c:1076	5	NEI\0
+label	ui.c:1076	6	!NEI\0
+label	ui.c:1077	4	ELSE
+label	ui.c:1162	4	UP\0
+label	ui.c:1162	6	DOWN\0
+label	ui.c:1162	7	UP-DN\0
+label	ui.c:1162	3	RND
+label	ui.c:1163	4	ON\0
+label	ui.c:1163	7	SHORT\0
+label	ui.c:1163	7	GHOST\0
+label	ui.c:1163	4	FLAM
+label	ui.c:1167	6	FLAT\0
+label	ui.c:1167	6	FADE\0
+label	ui.c:1167	4	RISE
+label	ui.c:1173	6	SCALE 
+label	ui.c:1173	6	NOTES 
+label	ui.c:1178	4	FROM
+label	ui.c:1178	4	PING
+label	ui.c:1178	4	LOOP
+label	ui.c:1179	7	OCTAVES
+label	ui.c:1180	4	RATE
+label	ui.c:1181	5	EVERY
+label	ui.c:1181	5	STEPS
+label	ui.c:1181	4	STEP
+label	ui.c:1182	4	MODE
+label	ui.c:1182	3	CUT
+label	ui.c:1182	4	MUTE
+label	ui.c:1184	4	MOVE
+label	ui.c:1185	3	FIX
+label	ui.c:1187	5	RANGE
+label	ui.c:1187	3	DEG
+label	ui.c:1192	7	SNARE\0
+label	ui.c:1192	6	TOMS\0
+label	ui.c:1192	6	HATS\0
+label	ui.c:1192	6	KICK\0
+label	ui.c:1192	7	CLAPS\0
+label	ui.c:1192	7	BREAK\0
+label	ui.c:1192	5	RIM\0
+label	ui.c:1192	3	MIX
+label	ui.c:1193	6	ROLL\0
+label	ui.c:1193	4	UP\0
+label	ui.c:1193	6	DOWN\0
+label	ui.c:1193	8	OCTAVE\0
+label	ui.c:1193	9	TRIPLET\0
+label	ui.c:1193	6	FADE\0
+label	ui.c:1193	8	RANDOM\0
+label	ui.c:1193	4	RISE
+label	ui.c:1194	4	BANK
+label	ui.c:1196	6	RANDOM
+label	ui.c:1197	5	STAIR
+label	ui.c:1201	5	LIN\0
+label	ui.c:1201	5	EXP\0
+label	ui.c:1201	5	LOG\0
+label	ui.c:1201	7	STEPS\0
+label	ui.c:1201	6	ZIGZAG
+label	ui.c:1202	6	KNOB\0
+label	ui.c:1202	6	HOLD\0
+label	ui.c:1202	6	PING\0
+label	ui.c:1202	5	OPP\0
+phrase	ui.c:1202	9	OP HOLD\0
+phrase	ui.c:1202	7	OP PING
+label	ui.c:1210	3	HIT
+label	ui.c:1211	5	CHORD
+label	ui.c:1213	4	MOVE
+label	ui.c:1213	4	BEND
+label	ui.c:1215	2	ST
+label	ui.c:1243	7	STUTTER
+phrase	ui.c:1243	10	STUTTER /2
+phrase	ui.c:1243	10	STUTTER /4
+phrase	ui.c:1243	10	RATCHET x2
+phrase	ui.c:1243	10	RATCHET x3
+phrase	ui.c:1243	10	RATCHET x4
+phrase	ui.c:1244	10	RATCHET x8
+phrase	ui.c:1244	6	ARP UP
+phrase	ui.c:1244	8	ARP DOWN
+phrase	ui.c:1244	11	ARP UP-DOWN
+phrase	ui.c:1244	9	OCTAVE UP
+phrase	ui.c:1244	11	OCTAVE DOWN
+label	ui.c:1244	6	RANDOM
+phrase	ui.c:1245	12	TRANSPOSE +2
+label	ui.c:1245	5	CHORD
+label	ui.c:1245	4	MUTE
+skip	ui.c:1325	30	GRID_HIT: --, ON and the modes
+label	ui.c:1627	7	LOADED 
+skip	ui.c:1642	42	ANIMAL's browsing order: every preset once
+phrase	ui.c:1839	14	KIT OF T? KEPT
+name	ui.c:1921	7	ENGINE 
+phrase	ui.c:2088	11	USER SOUNDS
+phrase	ui.c:2151	27	NO USER SOUNDS: SAVE > USER
+phrase	ui.c:2151	12	NO FAVORITES
+label	ui.c:2160	5	LIST 
+label	ui.c:2278	4	LOAD
+label	ui.c:2278	5	ERASE
+label	ui.c:2278	4	SAVE
+label	ui.c:2280	5	CLEAR
+label	ui.c:2282	4	TYPE
+label	ui.c:2283	5	PLACE
+label	ui.c:2284	4	MAKE
+label	ui.c:2286	7	CLEAR\0
+label	ui.c:2286	7	CLEAR\0
+label	ui.c:2286	6	INIT\0
+label	ui.c:2286	8	DELETE\0
+label	ui.c:2286	5	CLEAR
+phrase	ui.c:2290	8	COPY BAR
+label	ui.c:2290	3	ADD
+label	ui.c:2292	4	LOAD
+label	ui.c:2296	5	ERASE
+label	ui.c:2297	5	CLEAR
+label	ui.c:2297	4	INIT
+label	ui.c:2297	4	PLAY
+label	ui.c:2297	4	LOAD
+label	ui.c:2297	4	SAVE
+label	ui_arp.c:8	3	OFF
+label	ui_arp.c:8	2	UP
+label	ui_arp.c:8	2	DN
+label	ui_arp.c:8	4	UPDN
+label	ui_arp.c:8	3	RND
+label	ui_arp.c:8	3	ORD
+label	ui_arp.c:8	6	REPEAT
+label	ui_arp.c:8	4	DNUP
+label	ui_arp.c:8	4	UP+8
+label	ui_arp.c:8	4	CONV
+label	ui_arp.c:8	4	DIVG
+label	ui_arp.c:9	5	PINKY
+label	ui_arp.c:9	5	THUMB
+label	ui_arp.c:9	4	WALK
+label	ui_arp.c:9	5	CHORD
+label	ui_arp.c:9	4	TRNS
+label	ui_arp.c:9	4	HARM
+label	ui_arp.c:9	3	INV
+label	ui_arp.c:9	6	STACK2
+label	ui_arp.c:9	6	SPIRAL
+label	ui_arp.c:9	4	SKIP
+label	ui_arp.c:10	6	MIRROR
+label	ui_arp.c:10	6	BOUNCE
+label	ui_arp.c:10	5	STAIR
+label	ui_arp.c:10	5	CHAOS
+label	ui_arp.c:10	5	TRIAD
+label	ui_arp.c:10	6	SHUFFL
+label	ui_arp.c:11	4	2 UP
+label	ui_arp.c:11	4	3 UP
+label	ui_arp.c:11	4	4 UP
+label	ui_arp.c:11	4	2 DN
+label	ui_arp.c:11	4	3 DN
+label	ui_arp.c:11	4	4 DN
+label	ui_arp.c:11	5	2 CTR
+label	ui_arp.c:11	5	3 CTR
+label	ui_arp.c:11	5	4 CTR
+label	ui_arp.c:12	3	OFF
+label	ui_arp.c:12	4	TIMB
+label	ui_arp.c:12	3	DEC
+label	ui_arp.c:12	3	PAN
+label	ui_arp.c:12	3	CUT
+label	ui_arp.c:12	3	VEL
+label	ui_arp.c:12	4	GATE
+label	ui_arp.c:12	5	RATCH
+label	ui_arp.c:12	3	OCT
+label	ui_arp.c:12	2	TD
+label	ui_arp.c:12	2	TP
+label	ui_arp.c:12	2	DP
+label	ui_arp.c:12	3	TDP
+label	ui_arp.c:13	4	STEP
+label	ui_arp.c:13	4	NOTE
+label	ui_arp.c:13	3	OCT
+label	ui_arp.c:13	3	ACC
+label	ui_arp.c:13	3	RND
+label	ui_arp.c:14	4	MODE
+label	ui_arp.c:14	4	HITS
+label	ui_arp.c:15	5	STEPS
+label	ui_arp.c:15	3	OCT
+label	ui_arp.c:16	4	GATE
+label	ui_arp.c:16	4	DEST
+label	ui_arp.c:17	3	AMT
+label	ui_arp.c:17	3	ROT
+label	ui_arp.c:18	3	SRC
+label	ui_arp.c:18	5	SWING
+label	ui_arp.c:71	5	MIN\0
+label	ui_arp.c:71	5	DIM\0
+label	ui_arp.c:71	5	AUG\0
+label	ui_arp.c:71	6	SUS2\0
+label	ui_arp.c:71	6	SUS4\0
+label	ui_arp.c:71	6	MAJ7\0
+label	ui_arp.c:71	6	MIN7\0
+phrase	ui_arp.c:71	10	MIN MAJ7\0
+label	ui_arp.c:71	8	MIN7-5\0
+label	ui_arp.c:71	6	DIM7\0
+label	ui_arp.c:71	7	7SUS4\0
+label	ui_arp.c:71	8	MAJ7+5\0
+label	ui_arp.c:71	6	MIN6\0
+label	ui_arp.c:71	6	ADD9\0
+phrase	ui_arp.c:71	10	MIN ADD9\0
+label	ui_arp.c:71	6	MAJ9\0
+label	ui_arp.c:71	6	MIN9\0
+label	ui_arp.c:71	8	MIN6/9\0
+label	ui_arp.c:71	7	9SUS4\0
+label	ui_arp.c:71	7	MIN11\0
+label	ui_arp.c:71	9	MAJ7+11\0
+label	ui_arp.c:71	9	MAJ9+11\0
+label	ui_arp.c:71	7	MAJ13\0
+label	ui_arp.c:71	7	MIN13\0
+phrase	ui_arp.c:71	10	MIN MAJ9\0
+label	ui_arp.c:71	7	ADD11\0
+label	ui_arp.c:71	8	ADD+11\0
+skip	ui_being.c:70	5	.pool
+label	ui_being.c:160	3	CUT
+label	ui_being.c:161	3	RES
+label	ui_being.c:161	4	RESO
+label	ui_being.c:162	6	DETUNE
+label	ui_being.c:162	4	SPRD
+label	ui_being.c:162	5	DTUNE
+label	ui_being.c:163	5	NOISE
+label	ui_being.c:163	4	RAND
+label	ui_being.c:163	6	BREATH
+label	ui_being.c:163	5	CRUSH
+label	ui_being.c:164	4	WAVE
+phrase	ui_draw.c:251	15	ABOUT / CREDITS
+skip	ui_draw.c:251	10	MENU \xB7 
+label	ui_draw.c:257	10	TRACK 1 / 
+name	ui_draw.c:274	7	NO NAME
+skip	ui_draw.c:296	25	header text on its middle
+skip	ui_draw.c:299	25	header text on its middle
+label	ui_draw.c:316	3	OCT
+skip	ui_draw.c:317	25	header text on its middle
+label	ui_draw.c:318	3	OCT
+skip	ui_draw.c:320	25	header text on its middle
+skip	ui_draw.c:363	30	header track number in its box
+skip	ui_draw.c:368	25	header text on its middle
+skip	ui_draw.c:390	25	header text on its middle
+skip	ui_draw.c:479	20	large card knob pill
+skip	ui_draw.c:488	34	large card icon on its pill's line
+skip	ui_draw.c:497	24	large card label centred
+skip	ui_draw.c:501	25	large card keycap centred
+skip	ui_draw.c:517	24	large card value centred
+skip	ui_draw.c:522	23	large card unit centred
+label	ui_draw.c:551	3	CUT
+label	ui_draw.c:551	4	FREQ
+label	ui_draw.c:551	3	RES
+label	ui_draw.c:551	4	PEAK
+label	ui_draw.c:551	3	ATK
+label	ui_draw.c:551	3	REL
+label	ui_draw.c:551	3	DEC
+label	ui_draw.c:551	5	DECAY
+label	ui_draw.c:552	4	WAVE
+label	ui_draw.c:552	5	WAVE2
+label	ui_draw.c:552	5	SHAPE
+label	ui_draw.c:552	6	DETUNE
+label	ui_draw.c:552	3	MIX
+label	ui_draw.c:552	5	LEVEL
+label	ui_draw.c:552	5	NOISE
+label	ui_draw.c:552	5	CRUSH
+label	ui_draw.c:553	4	STEP
+label	ui_draw.c:553	3	LEN
+label	ui_draw.c:553	4	NOTE
+label	ui_draw.c:553	5	PITCH
+label	ui_draw.c:553	4	TUNE
+label	ui_draw.c:553	4	ROOT
+label	ui_draw.c:553	4	TYPE
+label	ui_draw.c:553	4	MODE
+label	ui_draw.c:554	4	TIME
+label	ui_draw.c:554	6	ACCENT
+label	ui_draw.c:554	4	FLAG
+label	ui_draw.c:554	4	SIZE
+label	ui_draw.c:554	5	DEPTH
+label	ui_draw.c:554	3	AMT
+skip	ui_draw.c:584	8	.bss.djf
+label	ui_draw.c:590	3	OFF
+label	ui_draw.c:603	2	LP
+label	ui_draw.c:603	2	HP
+label	ui_draw.c:631	3	OFF
+label	ui_draw.c:633	2	ON
+skip	ui_draw.c:730	4	\xB7
+skip	ui_draw.c:794	29	card value in its roll window
+skip	ui_draw.c:802	33	card unit on its value's baseline
+label	ui_draw.c:862	4	OCT+
+label	ui_draw.c:869	5	OCT+ 
+phrase	ui_draw.c:871	11	OCT- CANCEL
+label	ui_draw.c:871	9	OCT- BACK
+skip	ui_draw.c:913	33	group tab name centred in its tab
+label	ui_draw.c:936	3	MAP
+label	ui_draw.c:983	6	HOME\0
+label	ui_draw.c:983	5	ENV\0
+label	ui_draw.c:983	5	LFO\0
+label	ui_draw.c:983	4	FX\0
+label	ui_draw.c:983	5	SCL\0
+label	ui_draw.c:983	6	EDIT\0
+label	ui_draw.c:983	5	GLO\0
+label	ui_draw.c:983	6	SAVE\0
+label	ui_draw.c:983	5	ARP\0
+label	ui_draw.c:983	5	SEQ\0
+label	ui_draw.c:983	3	GLO
+label	ui_draw.c:989	4	HOME
+skip	ui_draw.c:995	6	 \xB7 
+skip	ui_draw.c:1001	10	MENU \xB7 
+skip	ui_draw.c:1003	6	 \xB7 
+label	ui_draw.c:1008	4	FX\0
+label	ui_draw.c:1008	5	GLO\0
+label	ui_draw.c:1008	5	SCL\0
+label	ui_draw.c:1008	6	EDIT\0
+label	ui_draw.c:1008	5	SEQ\0
+label	ui_draw.c:1008	5	REC\0
+label	ui_draw.c:1008	6	SAVE\0
+label	ui_draw.c:1008	3	LFO
+skip	ui_draw.c:1010	9	 \xB7 MAP
+skip	ui_draw.c:1018	6	 \xB7 
+skip	ui_draw.c:1020	6	 \xB7 
+label	ui_draw.c:1022	6	ACCENT
+skip	ui_draw.c:1126	29	footer breadcrumb on its line
+skip	ui_draw.c:1128	29	footer breadcrumb on its line
+label	ui_draw.c:1155	8	EDIT 1\0
+phrase	ui_draw.c:1155	15	HOLD: K4 GAIN\0
+label	ui_draw.c:1155	8	FILTER\0
+phrase	ui_draw.c:1155	18	HOLD: K2 KEY TRK\0
+label	ui_draw.c:1155	8	EUCLID\0
+skip	ui_draw.c:1155	28	MUTATE \xB7 HOLD: K4 EVERY\0
+label	ui_draw.c:1155	9	PRESETS\0
+label	ui_draw.c:1155	6	KEEP\0
+phrase	ui_draw.c:1156	10	PUNCH IN\0
+label	ui_draw.c:1156	8	EDITOR\0
+phrase	ui_draw.c:1156	11	TRACK GEN\0
+label	ui_draw.c:1156	6	MAKE\0
+label	ui_draw.c:1156	9	ARRANGE\0
+phrase	ui_draw.c:1156	9	ADD ROW\0
+label	ui_draw.c:1156	6	TAKE\0
+label	ui_draw.c:1156	4	GO\0
+label	ui_draw.c:1156	8	SYSTEM\0
+label	ui_draw.c:1156	4	OPEN
+phrase	ui_draw.c:1163	10	NEW FIGURE
+skip	ui_draw.c:1165	25	COPY BAR \xB7 F3-B3 PAINT
+label	ui_draw.c:1185	4	LIFE
+label	ui_draw.c:1215	4	HOME
+skip	ui_draw.c:1242	24	footer step bars centred
+name	ui_draw.c:1265	3	ENG
+label	ui_draw.c:1267	3	No.
+name	ui_draw.c:1268	3	FAV
+name	ui_draw.c:1268	2	ON
+name	ui_draw.c:1268	3	OFF
+name	ui_draw.c:1288	8	ACTION 2
+name	ui_draw.c:1288	6	ACTION
+label	ui_draw.c:1291	6	LENGTH
+label	ui_draw.c:1291	3	BAR
+label	ui_draw.c:1291	2	ST
+label	ui_draw.c:1293	6	LENGTH
+label	ui_draw.c:1297	4	MONO
+label	ui_draw.c:1298	4	POLY
+label	ui_draw.c:1298	4	COND
+label	ui_draw.c:1302	4	COND
+label	ui_draw.c:1321	3	OFF
+phrase	ui_draw.c:1332	7	AT ONCE
+label	ui_draw.c:1332	3	BAR
+label	ui_draw.c:1342	3	SEQ
+label	ui_draw.c:1376	5	PARAM
+label	ui_draw.c:1379	3	SRC
+label	ui_draw.c:1379	3	OFF
+label	ui_draw.c:1381	3	AMT
+label	ui_draw.c:1385	3	AMT
+label	ui_draw.c:1396	4	PART
+label	ui_draw.c:1399	3	ROW
+label	ui_draw.c:1402	4	BARS
+label	ui_draw.c:1403	4	PLAY
+label	ui_draw.c:1403	4	SONG
+label	ui_draw.c:1403	4	PART
+label	ui_draw.c:1408	5	TRACK
+label	ui_draw.c:1410	4	PART
+label	ui_draw.c:1411	6	SWITCH
+label	ui_draw.c:1412	4	TAKE
+label	ui_draw.c:1412	3	REC
+label	ui_draw.c:1412	3	ARM
+label	ui_draw.c:1412	4	LOCK
+label	ui_draw.c:1412	4	FREE
+label	ui_draw.c:1422	4	TAKE
+label	ui_draw.c:1426	6	CHANGE
+label	ui_draw.c:1430	4	WHEN
+label	ui_draw.c:1432	4	PART
+label	ui_draw.c:1434	4	BARS
+label	ui_draw.c:1440	3	ROW
+label	ui_draw.c:1445	3	ROW
+label	ui_draw.c:1447	4	PART
+label	ui_draw.c:1449	4	BARS
+label	ui_draw.c:1451	4	 VAR
+phrase	ui_draw.c:1457	35	SONG\0T1\0T2\0T3\0T4\0T5\0T6\0SCENE
+label	ui_draw.c:1458	3	END
+label	ui_draw.c:1459	3	ADD
+label	ui_draw.c:1461	3	BAR
+label	ui_draw.c:1462	5	TRACK
+label	ui_draw.c:1465	6	REPEAT
+label	ui_draw.c:1467	4	STOP
+label	ui_draw.c:1468	3	END
+label	ui_draw.c:1473	4	PART
+label	ui_draw.c:1474	4	BARS
+label	ui_draw.c:1481	4	PART
+name	ui_draw.c:1482	3	VAR
+label	ui_draw.c:1486	5	SCENE
+label	ui_draw.c:1486	2	ON
+label	ui_draw.c:1491	4	PART
+label	ui_draw.c:1493	4	BARS
+label	ui_draw.c:1499	4	HEAD
+label	ui_draw.c:1500	4	RATE
+label	ui_draw.c:1501	3	DIR
+label	ui_draw.c:1504	5	INTVL
+label	ui_draw.c:1504	3	DEG
+label	ui_draw.c:1526	3	ADD
+label	ui_draw.c:1531	3	ROW
+label	ui_draw.c:1533	4	STEP
+label	ui_draw.c:1535	5	PARAM
+label	ui_draw.c:1536	5	VALUE
+label	ui_draw.c:1540	5	PARAM
+label	ui_draw.c:1543	5	VALUE
+label	ui_draw.c:1543	4	LOCK
+label	ui_draw.c:1543	4	RAMP
+label	ui_draw.c:1543	4	AUTO
+label	ui_draw.c:1548	4	PLAY
+label	ui_draw.c:1548	2	ON
+label	ui_draw.c:1548	3	OFF
+label	ui_draw.c:1550	5	EVENT
+label	ui_draw.c:1552	4	LOCK
+label	ui_draw.c:1553	5	CLEAR
+label	ui_draw.c:1557	7	PROJECT
+label	ui_draw.c:1557	5	TRACK
+label	ui_draw.c:1557	5	SOUND
+label	ui_draw.c:1557	4	SONG
+label	ui_draw.c:1558	5	CLEAR
+label	ui_draw.c:1558	5	CLEAR
+label	ui_draw.c:1558	4	INIT
+phrase	ui_draw.c:1558	7	DEL ROW
+label	ui_draw.c:1558	5	CLEAR
+label	ui_draw.c:1560	6	TARGET
+label	ui_draw.c:1562	6	ACTION
+label	ui_draw.c:1564	2	DO
+label	ui_draw.c:1564	4	OCT+
+label	ui_draw.c:1572	5	LEVEL
+label	ui_draw.c:1574	3	PAN
+label	ui_draw.c:1575	4	MUTE
+phrase	ui_draw.c:1577	7	DJ FILT
+label	ui_draw.c:1577	3	BPM
+label	ui_draw.c:1586	4	NONE
+label	ui_draw.c:1591	3	No.
+name	ui_draw.c:1592	3	ENG
+name	ui_draw.c:1593	3	FAV
+name	ui_draw.c:1593	2	ON
+name	ui_draw.c:1593	3	OFF
+label	ui_draw.c:1594	4	LIST
+label	ui_draw.c:1601	3	PAT
+label	ui_draw.c:1602	4	LOAD
+label	ui_draw.c:1609	4	STEP
+label	ui_draw.c:1610	4	WORD
+phrase	ui_draw.c:1610	7	NO TEXT
+label	ui_draw.c:1611	4	SYLL
+label	ui_draw.c:1611	4	AUTO
+label	ui_draw.c:1612	5	PLACE
+label	ui_draw.c:1621	7	SPLIT\0
+phrase	ui_draw.c:1621	9	LOW TRK\0
+phrase	ui_draw.c:1621	10	HIGH TRK\0
+phrase	ui_draw.c:1621	9	KEY CUT\0
+phrase	ui_draw.c:1621	9	LOW OCT\0
+phrase	ui_draw.c:1621	10	HIGH OCT\0
+phrase	ui_draw.c:1621	9	MIDI CH\0
+phrase	ui_draw.c:1621	8	MIDI CUT
+label	ui_draw.c:1627	2	ON
+label	ui_draw.c:1627	3	OFF
+label	ui_draw.c:1633	4	SPAN
+label	ui_draw.c:1634	3	FIT
+label	ui_draw.c:1634	2	ON
+label	ui_draw.c:1634	3	OFF
+label	ui_draw.c:1644	4	PART
+name	ui_draw.c:1645	5	ERASE
+label	ui_draw.c:1648	7	PROJECT
+label	ui_draw.c:1649	5	ERASE
+label	ui_draw.c:1651	9	PLAY/EDIT
+label	ui_draw.c:1651	4	LOAD
+label	ui_draw.c:1652	4	SAVE
+label	ui_draw.c:1658	4	SLOT
+label	ui_draw.c:1659	4	LOAD
+label	ui_draw.c:1660	5	ERASE
+label	ui_draw.c:1661	4	SAVE
+label	ui_draw.c:1667	4	STEP
+label	ui_draw.c:1669	5	PITCH
+label	ui_draw.c:1670	3	LEN
+label	ui_draw.c:1672	5	QUANT
+label	ui_draw.c:1679	4	STEP
+label	ui_draw.c:1681	5	LEVEL
+label	ui_draw.c:1682	3	LEN
+label	ui_draw.c:1683	4	SLEW
+label	ui_draw.c:1706	4	SLOT
+label	ui_draw.c:1707	3	SRC
+name	ui_draw.c:1708	6	MASTER
+name	ui_draw.c:1708	5	VOICE
+name	ui_draw.c:1708	5	TRACK
+label	ui_draw.c:1709	3	AMT
+name	ui_draw.c:1743	4	LANE
+label	ui_draw.c:1744	3	HIT
+label	ui_draw.c:1745	3	ACC
+label	ui_draw.c:1745	2	ON
+label	ui_draw.c:1755	5	CHORD
+label	ui_draw.c:1755	3	ALL
+label	ui_draw.c:1756	5	NOTE 
+label	ui_draw.c:1759	4	GRID
+label	ui_draw.c:1761	4	STEP
+label	ui_draw.c:1762	5	FOCUS
+label	ui_draw.c:1763	5	PITCH
+label	ui_draw.c:1764	4	MOVE
+label	ui_draw.c:1765	5	MICRO
+label	ui_draw.c:1769	4	NOTE
+label	ui_draw.c:1769	3	TIE
+label	ui_draw.c:1769	4	REST
+label	ui_draw.c:1791	3	ACC
+label	ui_draw.c:1791	3	SLD
+label	ui_draw.c:1800	4	NOTE
+label	ui_draw.c:1801	4	TIME
+label	ui_draw.c:1801	2	ST
+label	ui_draw.c:1806	3	VEL
+label	ui_draw.c:1812	3	DLY
+label	ui_draw.c:1812	3	REV
+label	ui_draw.c:1812	3	CHO
+label	ui_draw.c:1812	3	SLC
+label	ui_draw.c:1821	3	BAR
+label	ui_draw.c:1842	3	ECO
+phrase	ui_draw.c:2012	14	UPDATE MODE IN
+phrase	ui_draw.c:2015	16	LET GO TO CANCEL
+skip	ui_draw.c:2017	24	update-mode keys centred
+phrase	ui_draw.c:2019	16	LET GO TO CANCEL
+phrase	ui_draw.c:2033	18	REINSTALL WITH THE
+phrase	ui_draw.c:2034	20	JIANT WEB INSTALLER:
+skip	ui_draw.c:2035	29	juanjiant-bit.github.io/JIANT
+phrase	ui_draw.c:2037	17	ANY KEY: CONTINUE
+label	ui_draw.c:2054	8	COUNT-IN
+phrase	ui_draw.c:2055	10	BAR 1 OF 2
+label	ui_draw.c:2058	5	1 BAR
+label	ui_draw.c:2064	4	STOP
+label	ui_draw.c:2066	4	STOP
+phrase	ui_draw.c:2084	14	CLEAR TRACK 1?
+phrase	ui_draw.c:2088	16	LOOP TO PROJECT 
+phrase	ui_draw.c:2088	18	OVERWRITE PROJECT 
+phrase	ui_draw.c:2093	23	THE REST: KEEP OR CLEAR
+phrase	ui_draw.c:2098	20	OVERWRITE PROJECT A?
+phrase	ui_draw.c:2101	20	SONG PATTERN CHANGES
+phrase	ui_draw.c:2104	16	DELETE SONG ROW?
+phrase	ui_draw.c:2107	17	CLEAR SONG ORDER?
+phrase	ui_draw.c:2110	17	INIT SOUND + KIT?
+phrase	ui_draw.c:2110	17	INITIALIZE SOUND?
+phrase	ui_draw.c:2113	20	CLEAR ALL SEQUENCES?
+phrase	ui_draw.c:2116	14	CLEAR PROJECT?
+phrase	ui_draw.c:2121	15	KEEP DICED KIT?
+phrase	ui_draw.c:2121	17	KEEP DICED SOUND?
+phrase	ui_draw.c:2124	16	DICE EVERYTHING?
+phrase	ui_draw.c:2127	19	RECALL SOUND + KIT?
+phrase	ui_draw.c:2127	19	RECALL SAVED SOUND?
+phrase	ui_draw.c:2130	20	CLEAR T1 AUTOMATION?
+phrase	ui_draw.c:2133	17	CLEAR T1 STEP FX?
+label	ui_draw.c:2136	10	OVERWRITE 
+phrase	ui_draw.c:2142	14	ERASE PROJECT 
+phrase	ui_draw.c:2143	21	ALL A-D + ARRANGEMENT
+phrase	ui_draw.c:2146	13	ERASE PART A?
+label	ui_draw.c:2151	6	ERASE 
+phrase	ui_draw.c:2157	18	CLEAR T1 SEQUENCE?
+name	ui_draw.c:2202	6	NOTICE
+name	ui_draw.c:2202	4	DICE
+name	ui_draw.c:2202	4	NAME
+skip	ui_draw.c:2211	6	 \xB7 
+skip	ui_draw.c:2213	6	 \xB7 
+label	ui_draw.c:2243	5	SOUND
+label	ui_draw.c:2243	3	SEQ
+label	ui_draw.c:2243	3	LFO
+label	ui_draw.c:2243	2	FX
+label	ui_draw.c:2253	4	OCT-
+label	ui_draw.c:2254	6	CANCEL
+label	ui_draw.c:2255	4	OCT+
+label	ui_draw.c:2256	2	OK
+label	ui_draw.c:2258	4	DICE
+label	ui_draw.c:2258	3	KIT
+skip	ui_draw.c:2267	23	dialog question centred
+skip	ui_draw.c:2272	21	dialog detail centred
+label	ui_draw.c:2277	5	OCT -
+label	ui_draw.c:2277	5	CLEAR
+label	ui_draw.c:2277	6	CANCEL
+label	ui_draw.c:2277	2	NO
+label	ui_draw.c:2278	5	OCT +
+label	ui_draw.c:2278	4	KEEP
+label	ui_draw.c:2278	3	YES
+label	ui_draw.c:2282	6	NOTICE
+phrase	ui_draw.c:2282	17	OTHER KEY CANCELS
+label	ui_draw.c:2282	7	CONFIRM
+skip	ui_draw.c:2390	6	 \xB7 
+label	ui_dx.c:13	4	BD\0
+label	ui_dx.c:13	4	SD\0
+label	ui_dx.c:13	4	CP\0
+label	ui_dx.c:13	4	CH\0
+label	ui_dx.c:13	4	OH\0
+label	ui_dx.c:13	4	TM\0
+label	ui_dx.c:13	4	RS\0
+label	ui_dx.c:13	2	CB
+label	ui_dx.c:124	3	OFF
+label	ui_dx.c:124	3	CHO
+label	ui_dx.c:124	3	DLY
+label	ui_dx.c:124	3	REV
+label	ui_dx.c:131	5	OFF\0
+label	ui_dx.c:131	6	4BAR\0
+label	ui_dx.c:131	6	2BAR\0
+label	ui_dx.c:131	6	1BAR\0
+label	ui_dx.c:132	6	SINE\0
+label	ui_dx.c:132	5	TRI\0
+label	ui_dx.c:132	5	SAW\0
+label	ui_dx.c:132	6	RAMP\0
+label	ui_dx.c:133	4	RATE
+label	ui_dx.c:135	5	DEPTH
+label	ui_dx.c:136	5	SHAPE
+label	ui_dx.c:138	4	RAND
+label	ui_dx.c:148	5	SOUND
+label	ui_dx.c:153	4	SIDE
+label	ui_dx.c:156	4	SEND
+phrase	ui_dx.c:157	7	KEY MAP
+label	ui_dx.c:161	5	DECAY
+label	ui_dx.c:161	4	LONG
+label	ui_dx.c:161	5	NOISE
+label	ui_dx.c:161	4	SINE
+label	ui_dx.c:161	4	SINE
+label	ui_dx.c:161	2	FM
+label	ui_dx.c:161	5	METAL
+label	ui_dx.c:161	4	BELL
+label	ui_dx.c:162	2	LP
+label	ui_dx.c:162	2	BP
+label	ui_dx.c:162	2	HP
+label	ui_dx.c:162	5	GUIRO
+label	ui_dx.c:165	6	KICK 1
+label	ui_dx.c:165	6	KICK 2
+label	ui_dx.c:165	7	SNARE 1
+label	ui_dx.c:165	7	SNARE 2
+label	ui_dx.c:165	3	TOM
+label	ui_dx.c:169	6	R KICK
+label	ui_dx.c:169	7	R SNARE
+label	ui_dx.c:169	6	R CLAP
+label	ui_dx.c:169	7	R HATCL
+label	ui_dx.c:169	7	R HATOP
+label	ui_dx.c:169	5	R TOM
+label	ui_dx.c:169	5	R RIM
+label	ui_dx.c:169	8	R OBJECT
+label	ui_dx.c:174	4	WAVE
+label	ui_dx.c:177	6	FILTER
+label	ui_dx.c:177	5	SHORT
+label	ui_dx.c:180	4	REAL
+label	ui_dx.c:180	3	REC
+label	ui_dx.c:184	3	REF
+label	ui_dx.c:184	4	BYTE
+label	ui_dx.c:190	5	RATIO
+label	ui_dx.c:192	5	P.ENV
+label	ui_dx.c:197	5	NOISE
+label	ui_dx.c:199	5	COLOR
+label	ui_dx.c:199	5	DRIVE
+phrase	ui_dx.c:199	7	MOD AMT
+label	ui_dx.c:199	5	COLOR
+label	ui_dx.c:202	5	HANDS
+label	ui_dx.c:202	3	OFF
+label	ui_dx.c:206	6	SCRAPE
+label	ui_dx.c:206	4	PMOD
+label	ui_dx.c:210	5	PITCH
+label	ui_dx.c:212	5	DECAY
+label	ui_dx.c:216	5	LEVEL
+label	ui_dx.c:252	6	RATE\0
+label	ui_dx.c:252	6	MOVE\0
+label	ui_dx.c:252	6	TONE\0
+label	ui_dx.c:252	7	NOISE\0
+label	ui_dx.c:252	5	MOD\0
+label	ui_dx.c:252	4	WAVE
+label	ui_dx.c:255	4	SIDE
+label	ui_dx.c:255	4	NEAR
+label	ui_dx.c:255	3	FAR
+skip	ui_engvis.c:69	5	.pool
+label	ui_engvis.c:1342	4	 PAT
+label	ui_engvis.c:1352	3	ATK
+label	ui_engvis.c:1352	3	DEC
+label	ui_engvis.c:1352	3	SUS
+label	ui_engvis.c:1352	3	REL
+label	ui_engvis.c:1510	5	MOD\0
+label	ui_engvis.c:1510	5	OSC\0
+label	ui_engvis.c:1510	6	FOLD\0
+label	ui_engvis.c:1510	3	LPG
+label	ui_engvis.c:1963	5	ALONE
+label	ui_engvis.c:1963	4	AIR 
+label	ui_engvis.c:1963	5	PROX 
+phrase	ui_engvis.c:1968	7	AIR OFF
+skip	ui_engvis.c:2467	6	 \xB7 
+label	ui_engvis.c:2472	3	KIT
+skip	ui_euclid.c:36	5	.pool
+skip	ui_euclid.c:41	8	.eu_keep
+label	ui_euclid.c:495	3	ALL
+label	ui_euclid.c:495	2	BD
+label	ui_euclid.c:495	2	SD
+label	ui_euclid.c:495	2	CP
+label	ui_euclid.c:495	2	CH
+label	ui_euclid.c:495	2	OH
+label	ui_euclid.c:495	2	TM
+label	ui_euclid.c:495	2	RS
+label	ui_euclid.c:495	2	CB
+label	ui_euclid.c:496	9	CONTOUR\0
+label	ui_euclid.c:496	7	RANGE\0
+label	ui_euclid.c:496	7	MOTIF\0
+label	ui_euclid.c:496	6	VARY\0
+label	ui_euclid.c:496	8	ACCENT\0
+label	ui_euclid.c:496	7	GHOST\0
+label	ui_euclid.c:496	9	RATCHET\0
+label	ui_euclid.c:496	4	VARY
+label	ui_euclid.c:497	4	WALK
+label	ui_euclid.c:497	2	UP
+label	ui_euclid.c:497	4	DOWN
+label	ui_euclid.c:497	4	ARCH
+label	ui_euclid.c:497	4	WAVE
+label	ui_euclid.c:497	4	LEAP
+label	ui_euclid.c:497	6	RANDOM
+label	ui_euclid.c:498	3	OFF
+label	ui_euclid.c:499	6	MELODY
+label	ui_euclid.c:499	6	CHORDS
+label	ui_euclid.c:499	4	BASS
+label	ui_euclid.c:499	3	ARP
+label	ui_euclid.c:508	5	HITS%
+label	ui_euclid.c:508	7	DENSITY
+label	ui_euclid.c:509	4	HITS
+label	ui_euclid.c:510	5	STEPS
+label	ui_euclid.c:511	6	ROTATE
+name	ui_euclid.c:512	4	LANE
+name	ui_euclid.c:513	4	ROLE
+phrase	ui_euclid.c:550	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_euclid.c:623	27	SONG PLAYS: STOP IT TO EDIT
+label	ui_euclid.c:627	7	MUTATED
+label	ui_euclid.c:627	6	ANCHOR
+phrase	ui_euclid.c:634	13	NEW VARIATION
+phrase	ui_euclid.c:634	16	VARIATION BEFORE
+label	ui_euclid.c:652	7	EVERY 1
+label	ui_euclid.c:652	7	EVERY 2
+label	ui_euclid.c:652	7	EVERY 4
+label	ui_euclid.c:652	7	EVERY 8
+label	ui_events.c:39	4	ENV 
+label	ui_events.c:39	4	LFO 
+label	ui_events.c:41	5	LEVEL
+label	ui_events.c:41	5	GLIDE
+label	ui_events.c:95	3	ADD
+label	ui_events.c:96	4	AUTO
+label	ui_events.c:96	4	LOCK
+phrase	ui_events.c:111	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_events.c:187	14	ALREADY LISTED
+phrase	ui_events.c:191	15	AUTOMATION FULL
+phrase	ui_events.c:197	10	LOCK ADDED
+phrase	ui_events.c:204	15	AUTOMATION ONLY
+phrase	ui_events.c:206	10	NOW A LOCK
+phrase	ui_events.c:206	14	NOW AUTOMATION
+phrase	ui_events.c:218	17	NOTHING TO DELETE
+label	ui_events.c:226	7	DELETED
+label	ui_fm6op.c:120	3	 HZ
+label	ui_fm6op.c:120	4	 KHZ
+label	ui_fm6op.c:127	3	ATK
+label	ui_fm6op.c:127	3	DEC
+label	ui_fm6op.c:127	3	SUS
+label	ui_fm6op.c:127	3	REL
+label	ui_fm6op.c:133	2	OP
+label	ui_fm6op.c:141	5	STAGE
+label	ui_fm6op.c:153	6	COARSE
+label	ui_fm6op.c:158	2	HZ
+label	ui_fm6op.c:164	4	FINE
+label	ui_fm6op.c:169	6	OUTPUT
+label	ui_fm6op.c:169	5	LEVEL
+label	ui_fm6op.c:173	4	MODE
+label	ui_fm6op.c:174	5	FIXED
+label	ui_fm6op.c:174	5	RATIO
+label	ui_fm6op.c:178	6	DETUNE
+phrase	ui_fm6op.c:184	7	KEY VEL
+label	ui_fm6op.c:188	4	RATE
+label	ui_graph.c:182	6	PHASE 
+label	ui_graph.c:184	6	VALUE 
+phrase	ui_graph.c:227	8	LANG OFF
+skip	ui_graph.c:231	6	 \xB7 
+skip	ui_graph.c:234	6	 \xB7 
+label	ui_graph.c:239	4	 SYL
+phrase	ui_graph.c:335	12	PWM  WIDTH\0
+phrase	ui_graph.c:335	13	SYNC  RATIO\0
+phrase	ui_graph.c:335	13	RING  RATIO\0
+phrase	ui_graph.c:335	14	SAW3  SPREAD\0
+phrase	ui_graph.c:335	11	PLS3  WIDTH
+skip	ui_graph.c:588	34	LENTE bar number at its cell's top
+phrase	ui_graph.c:717	7	ALL TR 
+skip	ui_graph.c:725	24	ALL TR on the bars' line
+skip	ui_graph.c:828	22	drum lane fill centred
+skip	ui_graph.c:831	33	drum lane label on its hits' line
+skip	ui_graph.c:1006	34	DIGITAL operator number in its box
+label	ui_graph.c:1079	4	GRID
+skip	ui_graph.c:1134	25	large strip title centred
+label	ui_graph.c:1167	6	BLACK 
+label	ui_graph.c:1167	4	KEY 
+label	ui_graph.c:1171	3	REC
+label	ui_graph.c:1270	4	HOME
+skip	ui_graph.c:1393	33	toast message centred in its pill
+phrase	ui_graph.c:1641	14	ANALOG\0ANLG\0
+phrase	ui_graph.c:1643	15	DIGITAL\0DGTL\0
+phrase	ui_graph.c:1645	13	PHASE\0PHAS\0
+phrase	ui_graph.c:1645	14	SAMPLE\0SMPL\0
+phrase	ui_graph.c:1645	13	VOICE\0VOCL\0
+phrase	ui_graph.c:1645	13	WHEEL\0WHEL\0
+phrase	ui_graph.c:1646	13	GRAIN\0GRAN\0
+phrase	ui_graph.c:1646	13	NOISE\0NOIS\0
+phrase	ui_graph.c:1646	13	SLICE\0SLCE\0
+phrase	ui_graph.c:1646	14	ANIMAL\0ANML\0
+phrase	ui_graph.c:1646	14	STRING\0STRG\0
+skip	ui_graph.c:1661	29	list row text centred up/down
+skip	ui_graph.c:1664	29	list row text centred up/down
+skip	ui_graph.c:1777	33	mixer badge on the cushion's line
+skip	ui_graph.c:1784	35	mixer MUTE badge on the name's line
+label	ui_graph.c:1819	3	OFF
+label	ui_graph.c:1859	3	OFF
+label	ui_graph.c:2127	5	MOD 1
+phrase	ui_graph.c:2130	8	KEYS OFF
+label	ui_graph.c:2131	4	LINE
+label	ui_graph.c:2131	6	EUCLID
+label	ui_graph.c:2185	7	SOUND 3
+phrase	ui_graph.c:2247	12	GLOBAL SWING
+label	ui_harm.c:25	2	II
+label	ui_harm.c:25	3	III
+label	ui_harm.c:25	2	IV
+label	ui_harm.c:25	2	VI
+label	ui_harm.c:25	3	VII
+skip	ui_harm.c:32	4	\xB0
+phrase	ui_harm.c:57	8	PROG OFF
+phrase	ui_input.c:569	14	STOP TO RECORD
+phrase	ui_input.c:573	15	[SEQ] TO RECORD
+phrase	ui_input.c:580	16	KEYS WRITE STEPS
+phrase	ui_input.c:584	16	LANE KEYS RECORD
+phrase	ui_input.c:586	16	KEYS RECORD LIVE
+phrase	ui_input.c:643	27	SONG PLAYS: STOP IT TO EDIT
+label	ui_input.c:694	7	RATE x2
+label	ui_input.c:694	9	RATE x3/2
+label	ui_input.c:694	9	RATE x2/3
+label	ui_input.c:694	7	REVERSE
+label	ui_input.c:694	9	PING-PONG
+label	ui_input.c:694	6	RANDOM
+label	ui_input.c:694	4	THIN
+label	ui_input.c:694	6	GIRO -
+label	ui_input.c:695	6	GIRO +
+phrase	ui_input.c:785	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:810	8	NO LOCKS
+phrase	ui_input.c:816	13	LOCKS CLEARED
+phrase	ui_input.c:816	8	NO LOCKS
+label	ui_input.c:892	4	SEL 
+label	ui_input.c:916	5	COPY 
+phrase	ui_input.c:926	18	DRUM <-> NOTES: NO
+label	ui_input.c:946	6	CLEAR 
+label	ui_input.c:946	4	DUP 
+label	ui_input.c:946	6	PASTE 
+phrase	ui_input.c:952	14	NOTHING COPIED
+phrase	ui_input.c:953	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:954	7	NO ROOM
+phrase	ui_input.c:967	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:988	9	NEXT NOTE
+phrase	ui_input.c:1021	12	NO NOTE HERE
+phrase	ui_input.c:1029	12	NO NOTE HERE
+phrase	ui_input.c:1037	20	BLOCKED: A LONG NOTE
+phrase	ui_input.c:1045	20	BLOCKED: A LONG NOTE
+phrase	ui_input.c:1055	20	BLOCKED: A LONG NOTE
+phrase	ui_input.c:1056	22	BLOCKED: 4 NOTES THERE
+phrase	ui_input.c:1068	12	NO NOTE HERE
+phrase	ui_input.c:1081	12	NO NOTE HERE
+phrase	ui_input.c:1132	12	NO NOTE HERE
+phrase	ui_input.c:1172	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:1183	24	LOCK A PARAM OR MOD>RAMP
+phrase	ui_input.c:1187	12	ACTION FIRST
+phrase	ui_input.c:1246	11	NO MOD DEST
+phrase	ui_input.c:1255	17	MOD: 4 SLOTS USED
+phrase	ui_input.c:1356	18	SONG FULL: 16 ROWS
+phrase	ui_input.c:1400	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:1420	18	SONG FULL: 16 ROWS
+phrase	ui_input.c:1436	9	 IS EMPTY
+phrase	ui_input.c:1443	14	LAST PASS AWAY
+phrase	ui_input.c:1446	10	SONG EMPTY
+skip	ui_input.c:1459	37	CLAY KEYS ON \xB7 OFF: SEQ>CLAY NOKEY
+phrase	ui_input.c:1467	26	FREE REC: PLAY CLOSES LOOP
+phrase	ui_input.c:1471	17	FREE LOOP DROPPED
+phrase	ui_input.c:1472	26	FREE REC: PLAY CLOSES LOOP
+phrase	ui_input.c:1474	14	LOOP SET: BPM 
+phrase	ui_input.c:1481	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:1482	6	NO BAR
+phrase	ui_input.c:1484	13	NO BAR BEFORE
+phrase	ui_input.c:1489	12	CELL CLEARED
+phrase	ui_input.c:1535	8	THE SONG
+phrase	ui_input.c:1549	16	THE SONG GOES ON
+phrase	ui_input.c:1551	8	LOOP ROW
+phrase	ui_input.c:1581	6	NO ROW
+phrase	ui_input.c:1582	12	SCENE STORED
+phrase	ui_input.c:1583	13	SCENE CLEARED
+phrase	ui_input.c:1676	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:1715	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:1716	6	NO ROW
+phrase	ui_input.c:1739	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:1754	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:1877	14	16 ROUTES USED
+phrase	ui_input.c:1929	18	6 TRACKS: MORE CPU
+phrase	ui_input.c:1929	22	4 TRACKS: T5-T6 ASLEEP
+phrase	ui_input.c:1941	12	FULL: ALL FX
+phrase	ui_input.c:1941	16	LITE: LIGHTER FX
+phrase	ui_input.c:1941	21	ECO: NO SLICER/CHORUS
+phrase	ui_input.c:1959	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:1961	17	NOTHING TO DELETE
+phrase	ui_input.c:1961	16	NOTHING TO CLEAR
+phrase	ui_input.c:1977	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:1987	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:1988	18	TYPE A LYRIC FIRST
+phrase	ui_input.c:1991	15	AUTOMATION FULL
+phrase	ui_input.c:1991	18	CANNOT PLACE LYRIC
+label	ui_input.c:1993	6	PLACED
+phrase	ui_input.c:1993	12	PLACED: AUTO
+phrase	ui_input.c:2002	13	STOP TO CLEAR
+phrase	ui_input.c:2027	27	SONG PLAYS: STOP IT TO EDIT
+label	ui_input.c:2028	7	16 ROWS
+phrase	ui_input.c:2039	14	ROW DUPLICATED
+phrase	ui_input.c:2039	9	ROW ADDED
+phrase	ui_input.c:2043	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:2060	12	STOP TO SAVE
+phrase	ui_input.c:2071	13	STOP TO ERASE
+phrase	ui_input.c:2080	12	STOP TO SAVE
+phrase	ui_input.c:2089	13	STOP TO ERASE
+phrase	ui_input.c:2090	10	EMPTY PART
+phrase	ui_input.c:2107	12	STOP TO SAVE
+phrase	ui_input.c:2114	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:2120	10	SOUND INIT
+name	ui_input.c:2213	2	FX
+name	ui_input.c:2213	4	EDIT
+name	ui_input.c:2213	3	ENV
+name	ui_input.c:2213	3	LFO
+label	ui_input.c:2214	3	SCL
+label	ui_input.c:2214	3	ARP
+label	ui_input.c:2214	3	MIX
+phrase	ui_input.c:2216	27	SONG PLAYS: STOP IT TO EDIT
+label	ui_input.c:2241	3	NO 
+phrase	ui_input.c:2243	19	 AUTOMATION CLEARED
+phrase	ui_input.c:2243	11	 AUTOMATION
+label	ui_input.c:2258	4	ARP 
+label	ui_input.c:2260	4	 OCT
+label	ui_input.c:2262	4	LEN 
+label	ui_input.c:2263	6	 STEPS
+label	ui_input.c:2263	5	 STEP
+label	ui_input.c:2397	4	BAR 
+label	ui_input.c:2401	8	  NEXT: 
+label	ui_input.c:2405	3	ADD
+label	ui_input.c:2405	3	END
+label	ui_input.c:2418	4	BAR 
+label	ui_input.c:2422	7	  STEP 
+name	ui_input.c:2429	7	PRESETS
+phrase	ui_input.c:2453	14	KIT OF T? KEPT
+phrase	ui_input.c:2483	9	KIT DICED
+phrase	ui_input.c:2501	11	SOUND DICED
+label	ui_input.c:2541	3	NOW
+label	ui_input.c:2541	6	BEFORE
+phrase	ui_input.c:2585	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:2593	9	KIT DICED
+phrase	ui_input.c:2593	11	SOUND DICED
+skip	ui_input.c:2612	5	.pool
+phrase	ui_input.c:2663	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:2674	12	ARP LATCH ON
+phrase	ui_input.c:2674	13	ARP LATCH OFF
+phrase	ui_input.c:2694	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:2705	12	NOTE DELETED
+phrase	ui_input.c:2711	12	STEP CLEARED
+phrase	ui_input.c:2723	15	AUTOMATION FULL
+phrase	ui_input.c:2731	11	MIDI IN -> 
+label	ui_input.c:2769	5	OFF\0
+label	ui_input.c:2769	5	LFO\0
+label	ui_input.c:2769	10	ENVELOPE\0
+label	ui_input.c:2769	10	VELOCITY\0
+phrase	ui_input.c:2769	11	KEY TRACK\0
+label	ui_input.c:2769	8	RANDOM\0
+phrase	ui_input.c:2769	11	MOD WHEEL\0
+phrase	ui_input.c:2769	12	AFTERTOUCH\0
+phrase	ui_input.c:2770	12	EXPRESSION\0
+label	ui_input.c:2770	9	MACRO 1\0
+label	ui_input.c:2770	9	MACRO 2\0
+label	ui_input.c:2770	9	MACRO 3\0
+label	ui_input.c:2770	9	MACRO 4\0
+phrase	ui_input.c:2770	14	MOD SEQUENCE\0
+label	ui_input.c:2770	7	NOISE\0
+label	ui_input.c:2770	11	PROXIMITY\0
+phrase	ui_input.c:2771	12	ENVELOPE 2\0
+phrase	ui_input.c:2771	13	INPUT LEVEL\0
+label	ui_input.c:2771	10	T1 LEVEL\0
+label	ui_input.c:2771	10	T2 LEVEL\0
+label	ui_input.c:2771	10	T3 LEVEL\0
+label	ui_input.c:2771	10	T4 LEVEL\0
+label	ui_input.c:2771	10	T5 LEVEL\0
+label	ui_input.c:2772	10	T6 LEVEL\0
+label	ui_input.c:2772	10	OCT+ KEY\0
+label	ui_input.c:2772	10	OCT- KEY\0
+phrase	ui_input.c:2772	9	STEP RAMP
+label	ui_input.c:2774	5	OFF\0
+label	ui_input.c:2774	7	PITCH\0
+phrase	ui_input.c:2774	15	FILTER CUTOFF\0
+label	ui_input.c:2774	7	SHAPE\0
+label	ui_input.c:2774	5	AMP\0
+label	ui_input.c:2774	5	PAN\0
+phrase	ui_input.c:2774	11	DIST SEND\0
+phrase	ui_input.c:2774	13	CHORUS SEND\0
+phrase	ui_input.c:2774	12	DELAY SEND\0
+phrase	ui_input.c:2775	13	REVERB SEND\0
+phrase	ui_input.c:2775	10	LFO RATE\0
+label	ui_input.c:2775	9	VIBRATO\0
+phrase	ui_input.c:2775	13	MASTER CLIP\0
+phrase	ui_input.c:2776	14	MASTER PUNCH\0
+phrase	ui_input.c:2776	12	DELAY TIME\0
+phrase	ui_input.c:2776	16	DELAY FEEDBACK\0
+phrase	ui_input.c:2776	12	DELAY TONE\0
+phrase	ui_input.c:2776	11	DELAY MIX\0
+phrase	ui_input.c:2776	13	REVERB SIZE\0
+phrase	ui_input.c:2777	13	REVERB DAMP\0
+phrase	ui_input.c:2777	13	CHORUS RATE\0
+phrase	ui_input.c:2777	14	CHORUS DEPTH\0
+phrase	ui_input.c:2777	11	FX FILTER\0
+label	ui_input.c:2777	7	LEVEL\0
+label	ui_input.c:2777	9	MACRO 1\0
+label	ui_input.c:2777	9	MACRO 2\0
+label	ui_input.c:2778	9	MACRO 3\0
+label	ui_input.c:2778	7	MACRO 4
+phrase	ui_input.c:2858	7	ALL TR 
+label	ui_input.c:2861	4	 DEG
+phrase	ui_input.c:2868	14	T5-T6 ASLEEP: 
+phrase	ui_input.c:2895	20	PANIC: ALL NOTES OFF
+phrase	ui_input.c:2934	18	HOLD OCT+ TO DO IT
+phrase	ui_input.c:2965	11	DICE MACROS
+phrase	ui_input.c:3128	15	PROJECT CHANGED
+phrase	ui_input.c:3145	15	STEP FX CLEARED
+phrase	ui_input.c:3145	10	NO STEP FX
+phrase	ui_input.c:3149	18	AUTOMATION CLEARED
+phrase	ui_input.c:3160	11	ROW DELETED
+phrase	ui_input.c:3170	12	SONG CLEARED
+phrase	ui_input.c:3188	11	ALL CLEARED
+phrase	ui_input.c:3201	14	INIT, KIT KEPT
+phrase	ui_input.c:3201	10	SOUND INIT
+phrase	ui_input.c:3206	13	NOTHING SAVED
+phrase	ui_input.c:3207	14	SOUND RECALLED
+label	ui_input.c:3216	9	1 CLEARED
+label	ui_input.c:3218	6	TRACK 
+phrase	ui_input.c:3221	10	T1 CLEARED
+phrase	ui_input.c:3234	10	CAN'T UNDO
+phrase	ui_input.c:3235	10	SOUND BACK
+phrase	ui_input.c:3283	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:3308	14	NOTHING BEFORE
+phrase	ui_input.c:3309	10	SOUND KEPT
+phrase	ui_input.c:3310	14	NOTHING BEFORE
+phrase	ui_input.c:3310	12	SOUND BEFORE
+phrase	ui_input.c:3315	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:3329	17	KNOB 4: DJ FILTER
+phrase	ui_input.c:3329	11	KNOB 4: BPM
+phrase	ui_input.c:3403	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:3405	17	NOTHING TO DELETE
+phrase	ui_input.c:3437	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_input.c:3530	20	HARDWARE CALIBRATION
+skip	ui_input.c:3533	25	calibration title centred
+phrase	ui_input.c:3538	15	ANY KEY: CANCEL
+name	ui_input.c:3558	5	PRESS
+name	ui_input.c:3576	10	TURN RIGHT
+phrase	ui_input.c:3604	15	SETUP CANCELLED
+label	ui_layer.c:55	9	[FX] HOLD
+label	ui_layer.c:55	7	EFFECTS
+phrase	ui_layer.c:55	14	DJ FILT, M2-M4
+label	ui_layer.c:56	9	[GLO] SET
+label	ui_layer.c:56	7	RESTART
+label	ui_layer.c:56	4	DONE
+label	ui_layer.c:56	7	G4 UNDO
+label	ui_layer.c:58	9	[SCL] SET
+label	ui_layer.c:58	4	ROOT
+label	ui_layer.c:58	4	DONE
+phrase	ui_layer.c:59	10	[EDIT] SET
+label	ui_layer.c:59	4	DICE
+label	ui_layer.c:59	5	TWEAK
+phrase	ui_layer.c:59	13	INIT / RECALL
+phrase	ui_layer.c:61	10	[SEQ] EDIT
+phrase	ui_layer.c:61	5	DO IT
+phrase	ui_layer.c:61	9	ALL STEPS
+label	ui_layer.c:61	8	F#5 UNDO
+phrase	ui_layer.c:63	10	[REC] SONG
+label	ui_layer.c:63	4	SONG
+label	ui_layer.c:63	4	DONE
+phrase	ui_layer.c:64	11	[SAVE] SONG
+label	ui_layer.c:64	4	PLAY
+label	ui_layer.c:64	4	SAVE
+phrase	ui_layer.c:65	11	[LFO] MACRO
+label	ui_layer.c:65	4	DICE
+phrase	ui_layer.c:65	12	DICE / CLEAR
+label	ui_layer.c:68	3	SCL
+label	ui_layer.c:70	7	PATTERN
+label	ui_layer.c:76	8	ON / OFF
+phrase	ui_layer.c:76	14	DJ FILT, M2-M4
+phrase	ui_layer.c:76	7	ALL OFF
+label	ui_layer.c:77	4	DICE
+label	ui_layer.c:77	4	DONE
+label	ui_layer.c:120	11	[FX] HOLD\0
+phrase	ui_layer.c:120	12	[FX] LATCH\0
+phrase	ui_layer.c:120	11	[FX] LOCKED
+phrase	ui_layer.c:173	11	FX UNLOCKED
+label	ui_layer.c:269	9	MOMENTARY
+phrase	ui_layer.c:275	18	NOT MOMENTARY HERE
+phrase	ui_layer.c:284	10	16 AT MOST
+phrase	ui_layer.c:292	10	16 AT MOST
+label	ui_layer.c:308	9	MOMENTARY
+label	ui_layer.c:318	9	MOMENTARY
+phrase	ui_layer.c:368	25	FX LOCKED: [FX] TO UNLOCK
+label	ui_layer.c:448	8	PROJECTS
+phrase	ui_layer.c:465	15	TAP: CLK IS EXT
+phrase	ui_layer.c:492	9	ALL STEPS
+phrase	ui_layer.c:496	11	NO SUCH BAR
+phrase	ui_layer.c:545	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_layer.c:548	15	NOTHING TO UNDO
+phrase	ui_layer.c:551	20	UNDONE (AGAIN: REDO)
+label	ui_layer.c:559	5	CLICK
+phrase	ui_layer.c:585	14	PLAY: THE SONG
+phrase	ui_layer.c:585	14	PLAY: THE PART
+phrase	ui_layer.c:590	24	NAME: ON USER OR PROJECT
+label	ui_layer.c:699	6	 MUTED
+label	ui_layer.c:699	3	 ON
+label	ui_layer.c:702	6	 MUTED
+label	ui_layer.c:702	3	 ON
+phrase	ui_layer.c:710	11	ALL UNMUTED
+label	ui_layer.c:720	5	ROOT 
+label	ui_layer.c:723	6	 MUTED
+label	ui_layer.c:723	3	 ON
+phrase	ui_layer.c:726	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_layer.c:728	13	NOTHING SAVED
+label	ui_layer.c:743	5	LANE 
+phrase	ui_layer.c:789	14	PLAY: THE SONG
+phrase	ui_layer.c:789	14	PLAY: THE PART
+label	ui_layer.c:796	8	PROJECT 
+phrase	ui_layer.c:797	12	LET GO: OPEN
+phrase	ui_layer.c:805	9	REC GRID 
+label	ui_layer.c:829	6	RESYNC
+phrase	ui_layer.c:835	19	RESTART: CLK IS EXT
+label	ui_layer.c:838	7	RESTART
+phrase	ui_layer.c:869	10	FX ALL OFF
+phrase	ui_layer.c:873	17	PLAY A PART FIRST
+label	ui_layer.c:945	9	RPT 1/8\0
+label	ui_layer.c:945	10	RPT 1/16\0
+label	ui_layer.c:945	10	RPT 1/32\0
+label	ui_layer.c:945	9	REVERSE\0
+label	ui_layer.c:945	8	FREEZE\0
+label	ui_layer.c:945	6	OCT-\0
+label	ui_layer.c:945	6	OCT+\0
+label	ui_layer.c:945	11	1/2 TEMPO\0
+label	ui_layer.c:945	6	DEC-\0
+label	ui_layer.c:946	6	DEC+\0
+label	ui_layer.c:946	10	STUT 1/8\0
+label	ui_layer.c:946	11	STUT 1/16\0
+label	ui_layer.c:946	6	ATK+\0
+label	ui_layer.c:946	5	ARP\0
+label	ui_layer.c:946	6	RANDOM
+label	ui_layer.c:952	4	KICK
+label	ui_layer.c:952	5	SNARE
+label	ui_layer.c:952	3	HAT
+label	ui_layer.c:952	4	PERC
+label	ui_layer.c:1021	7	MUTE T1
+label	ui_layer.c:1032	7	SOLO T1
+label	ui_layer.c:1036	6	UNMUTE
+label	ui_layer.c:1036	3	TAP
+label	ui_layer.c:1036	4	UNDO
+label	ui_layer.c:1036	7	RESOUND
+label	ui_layer.c:1059	8	INIT+KIT
+label	ui_layer.c:1059	4	INIT
+label	ui_layer.c:1059	7	RCL+KIT
+label	ui_layer.c:1059	6	RECALL
+label	ui_layer.c:1065	4	UNDO
+label	ui_layer.c:1065	5	CLEAR
+label	ui_layer.c:1073	6	SAVE A
+label	ui_layer.c:1077	4	SONG
+label	ui_layer.c:1077	4	PART
+label	ui_layer.c:1077	7	ARRANGE
+name	ui_layer.c:1078	4	NAME
+phrase	ui_layer.c:1099	19	TAP F3-B3: THE SONG
+skip	ui_layer.c:1108	42	SONG: F3-B3 ADD \xB7 C4 UNDO \xB7 D4 CLEAR
+skip	ui_layer.c:1114	36	TRACK: SEQ+F3 CLEAR \xB7 GLO+G4 UNDO
+skip	ui_layer.c:1138	24	layer key's note centred
+phrase	ui_layer.c:1184	8	REC GRID
+label	ui_layer.c:1184	3	OFF
+label	ui_layer.c:1224	3	CUT
+label	ui_layer.c:1224	6	FILTER
+label	ui_layer.c:1224	5	PITCH
+label	ui_layer.c:1224	7	VIBRATO
+label	ui_layer.c:1224	6	TIMBRE
+label	ui_layer.c:1224	6	VOLUME
+label	ui_layer.c:1224	3	PAN
+label	ui_layer.c:1225	4	DIST
+label	ui_layer.c:1225	6	CHORUS
+label	ui_layer.c:1225	5	DELAY
+label	ui_layer.c:1225	6	REVERB
+phrase	ui_layer.c:1225	8	LFO RATE
+label	ui_layer.c:1225	8	EDIT1 K1
+label	ui_layer.c:1225	8	EDIT1 K2
+label	ui_layer.c:1225	8	EDIT1 K3
+label	ui_layer.c:1225	8	EDIT1 K4
+label	ui_layer.c:1226	8	EDIT2 K1
+label	ui_layer.c:1226	8	EDIT2 K2
+label	ui_layer.c:1226	8	EDIT2 K3
+label	ui_layer.c:1226	8	EDIT2 K4
+phrase	ui_layer.c:1227	8	DLY TIME
+phrase	ui_layer.c:1227	8	DLY FDBK
+phrase	ui_layer.c:1227	8	DLY TONE
+phrase	ui_layer.c:1227	7	DLY MIX
+phrase	ui_layer.c:1228	8	REV SIZE
+phrase	ui_layer.c:1228	8	REV DAMP
+phrase	ui_layer.c:1228	8	CHO RATE
+phrase	ui_layer.c:1228	8	CHO DPTH
+label	ui_layer.c:1231	8	LOOP 3\0
+phrase	ui_layer.c:1231	10	PITCH UP\0
+phrase	ui_layer.c:1231	10	PITCH DN\0
+phrase	ui_layer.c:1231	11	TAPE STOP\0
+label	ui_layer.c:1231	7	STRETCH
+name	ui_layer.c:1232	7	MUTE T1
+name	ui_layer.c:1232	7	STRETCH
+phrase	ui_layer.c:1233	8	CLR AUTO
+label	ui_layer.c:1300	4	HOLD
+phrase	ui_layer.c:1300	7	RAMP UP
+phrase	ui_layer.c:1300	7	RAMP DN
+label	ui_layer.c:1300	4	DROP
+label	ui_layer.c:1300	4	SINE
+label	ui_layer.c:1300	7	STUTTER
+phrase	ui_layer.c:1300	8	STUT ACC
+label	ui_layer.c:1300	5	PAT 1
+label	ui_layer.c:1301	5	PAT 2
+label	ui_layer.c:1301	5	PAT 3
+label	ui_layer.c:1301	5	PAT 4
+label	ui_layer.c:1302	4	HOLD
+label	ui_layer.c:1302	5	LATCH
+label	ui_layer.c:1302	5	QUANT
+label	ui_layer.c:1303	5	1 BAR
+label	ui_layer.c:1303	6	2 BARS
+label	ui_layer.c:1303	6	4 BARS
+label	ui_layer.c:1303	6	8 BARS
+phrase	ui_layer.c:1321	10	HOLD A KEY
+label	ui_layer.c:1347	3	ALL
+label	ui_layer.c:1347	3	SYN
+label	ui_layer.c:1347	3	DRM
+label	ui_layer.c:1352	4	SLOT
+label	ui_layer.c:1359	4	WHAT
+label	ui_layer.c:1362	3	HOW
+label	ui_layer.c:1366	6	AMOUNT
+label	ui_layer.c:1367	4	TIME
+label	ui_layer.c:1371	3	HOW
+label	ui_layer.c:1372	6	TARGET
+phrase	ui_layer.c:1378	12	SAVED SLOT A
+phrase	ui_layer.c:1384	10	HOLD A KEY
+label	ui_layer.c:1406	6	SLOT A
+phrase	ui_layer.c:1423	7	DJ FILT
+label	ui_layer.c:1429	5	LEVEL
+label	ui_layer.c:1435	4	SONG
+label	ui_layer.c:1435	4	NEXT
+label	ui_layer.c:1438	4	PART
+label	ui_layer.c:1439	4	PLAY
+label	ui_layer.c:1439	4	SONG
+label	ui_layer.c:1439	4	PART
+label	ui_layer.c:1441	4	ROWS
+label	ui_layer.c:1450	4	MOVE
+label	ui_layer.c:1450	5	START
+label	ui_layer.c:1450	3	ALL
+label	ui_layer.c:1452	5	WIDTH
+label	ui_layer.c:1452	3	END
+label	ui_layer.c:1452	3	ALL
+label	ui_layer.c:1453	6	ACTION
+label	ui_layer.c:1455	4	MODE
+label	ui_layer.c:1455	6	AMOUNT
+label	ui_layer.c:1455	5	64THS
+label	ui_layer.c:1455	2	BY
+skip	ui_layer.c:1491	33	layer KNOBS gauge's words centred
+skip	ui_layer.c:1499	6	 \xB7 
+skip	ui_layer.c:1504	31	layer KNOBS keys' words centred
+skip	ui_layer.c:1508	5	.pool
+label	ui_layer.c:1529	4	FX\0
+label	ui_layer.c:1529	5	GLO\0
+label	ui_layer.c:1529	5	SCL\0
+label	ui_layer.c:1529	6	EDIT\0
+label	ui_layer.c:1529	5	SEQ\0
+label	ui_layer.c:1529	5	REC\0
+label	ui_layer.c:1529	6	SAVE\0
+label	ui_layer.c:1529	3	LFO
+skip	ui_layer.c:1533	10	 \xB7 HELD
+phrase	ui_layer.c:1536	11	[FX] LOCKED
+label	ui_layer.c:1540	6	LOOP 3
+phrase	ui_layer.c:1540	9	TAPE STOP
+phrase	ui_layer.c:1540	8	PITCH UP
+phrase	ui_layer.c:1540	8	PITCH DN
+label	ui_layer.c:1540	7	STRETCH
+label	ui_layer.c:1542	4	LOCK
+phrase	ui_layer.c:1543	8	FX LATCH
+label	ui_layer.c:1543	2	ON
+label	ui_layer.c:1543	3	OFF
+label	ui_layer.c:1551	4	MUTE
+label	ui_layer.c:1551	6	ASLEEP
+label	ui_layer.c:1551	2	ON
+label	ui_layer.c:1554	4	MUTE
+label	ui_layer.c:1554	2	ON
+label	ui_layer.c:1555	4	UNDO
+label	ui_layer.c:1555	5	READY
+label	ui_layer.c:1556	7	RESOUND
+label	ui_layer.c:1559	5	ARMED
+name	ui_layer.c:1560	5	CLICK
+label	ui_layer.c:1561	8	COUNT-IN
+label	ui_layer.c:1564	4	SONG
+label	ui_layer.c:1566	4	PART
+label	ui_layer.c:1567	4	SONG
+label	ui_layer.c:1567	4	PART
+label	ui_layer.c:1570	3	ROW
+phrase	ui_layer.c:1572	9	BARS LEFT
+label	ui_layer.c:1585	4	LANE
+label	ui_layer.c:1585	4	MUTE
+label	ui_layer.c:1585	2	ON
+label	ui_lens.c:37	6	HOME\0
+label	ui_lens.c:37	6	EDIT\0
+label	ui_lens.c:37	5	SEQ\0
+label	ui_lens.c:37	4	FX\0
+label	ui_lens.c:37	5	GLO\0
+label	ui_lens.c:37	5	ENV\0
+label	ui_lens.c:37	5	LFO\0
+label	ui_lens.c:37	5	SCL\0
+label	ui_lens.c:37	5	ARP\0
+label	ui_lens.c:37	4	SAVE
+label	ui_lens.c:51	9	ECOSYSTEM
+label	ui_lens.c:51	4	LIFE
+label	ui_lens.c:51	6	MACROS
+label	ui_lens.c:53	5	BEING
+label	ui_lens.c:53	6	VISUAL
+label	ui_lens.c:54	7	ARRANGE
+phrase	ui_lens.c:56	11	GENERATOR 1
+phrase	ui_lens.c:56	11	GENERATOR 2
+phrase	ui_lens.c:56	11	GENERATOR 3
+phrase	ui_lens.c:57	11	GENERATOR 4
+label	ui_lens.c:58	9	ECOSYSTEM
+label	ui_lens.c:58	3	ECO
+label	ui_lens.c:58	5	BEING
+label	ui_lens.c:58	4	SONG
+label	ui_lens.c:58	9	GENERATOR
+label	ui_lens.c:58	4	GENE
+label	ui_lens.c:59	6	EDIT 1
+label	ui_lens.c:59	6	EDIT 2
+label	ui_lens.c:59	5	LEVEL
+label	ui_lens.c:59	6	FILTER
+label	ui_lens.c:59	5	WORDS
+label	ui_lens.c:60	5	SWARM
+label	ui_lens.c:60	7	SWARM 2
+label	ui_lens.c:60	5	FOCUS
+label	ui_lens.c:60	4	MORE
+label	ui_lens.c:60	4	PLAY
+label	ui_lens.c:64	5	SOUND
+label	ui_lens.c:64	4	TONE
+label	ui_lens.c:64	5	FOCUS
+label	ui_lens.c:64	4	PLAY
+label	ui_lens.c:65	6	EDIT 1
+label	ui_lens.c:65	6	EDIT 2
+label	ui_lens.c:65	5	LEVEL
+label	ui_lens.c:65	6	FILTER
+label	ui_lens.c:66	8	OPERATOR
+phrase	ui_lens.c:66	6	OP ENV
+phrase	ui_lens.c:66	10	OPERATOR 2
+label	ui_lens.c:66	4	MORE
+label	ui_lens.c:67	4	PLAY
+label	ui_lens.c:68	5	SOUND
+label	ui_lens.c:68	4	TONE
+label	ui_lens.c:68	8	OPERATOR
+label	ui_lens.c:68	3	OPS
+label	ui_lens.c:68	4	PLAY
+label	ui_lens.c:69	6	EDIT 1
+label	ui_lens.c:69	3	KIT
+label	ui_lens.c:69	6	EDIT 2
+label	ui_lens.c:69	5	KIT 2
+label	ui_lens.c:69	5	LEVEL
+label	ui_lens.c:70	5	SOUND
+label	ui_lens.c:70	7	SOUND 2
+label	ui_lens.c:70	7	SOUND 3
+label	ui_lens.c:70	7	SOUND 4
+label	ui_lens.c:71	5	X-MOD
+phrase	ui_lens.c:71	9	CROSS MOD
+label	ui_lens.c:71	6	FILTER
+label	ui_lens.c:74	3	KIT
+label	ui_lens.c:74	5	SOUND
+label	ui_lens.c:74	4	TONE
+label	ui_lens.c:76	6	EDIT 1
+label	ui_lens.c:76	6	EDIT 2
+label	ui_lens.c:76	6	FILTER
+label	ui_lens.c:76	4	MORE
+label	ui_lens.c:77	4	PLAY
+label	ui_lens.c:77	7	OP1 ENV
+label	ui_lens.c:77	7	OP2 ENV
+label	ui_lens.c:77	7	OP3 ENV
+label	ui_lens.c:78	7	OP4 ENV
+phrase	ui_lens.c:78	8	OP LEVEL
+label	ui_lens.c:79	5	SOUND
+label	ui_lens.c:79	4	TONE
+label	ui_lens.c:79	8	OPERATOR
+label	ui_lens.c:79	3	OPS
+label	ui_lens.c:85	4	STEP
+label	ui_lens.c:85	4	NOTE
+label	ui_lens.c:86	7	PATTERN
+label	ui_lens.c:86	6	LENGTH
+label	ui_lens.c:86	6	RHYTHM
+label	ui_lens.c:86	5	TRACK
+label	ui_lens.c:87	6	EUCLID
+label	ui_lens.c:87	5	MODES
+label	ui_lens.c:88	9	PLAYHEADS
+label	ui_lens.c:89	4	COMP
+phrase	ui_lens.c:89	7	STEP FX
+label	ui_lens.c:89	6	COMP 2
+phrase	ui_lens.c:89	9	STEP FX 2
+phrase	ui_lens.c:89	10	AUTOMATION
+phrase	ui_lens.c:90	9	AUTO LIST
+phrase	ui_lens.c:90	10	LYRIC STEP
+phrase	ui_lens.c:90	9	TRACK GEN
+phrase	ui_lens.c:91	10	DRONE CLAY
+phrase	ui_lens.c:91	8	CLAY MOD
+phrase	ui_lens.c:91	11	CLAY RHYTHM
+phrase	ui_lens.c:92	9	CLAY TIME
+label	ui_lens.c:93	4	STEP
+label	ui_lens.c:93	7	PATTERN
+label	ui_lens.c:93	3	PAT
+label	ui_lens.c:93	6	EUCLID
+label	ui_lens.c:93	4	EUCL
+label	ui_lens.c:93	9	PLAYHEADS
+label	ui_lens.c:93	4	HEAD
+phrase	ui_lens.c:94	7	STEP FX
+label	ui_lens.c:94	3	SFX
+label	ui_lens.c:94	4	AUTO
+phrase	ui_lens.c:94	9	TRACK GEN
+label	ui_lens.c:94	3	GEN
+phrase	ui_lens.c:94	10	DRONE CLAY
+label	ui_lens.c:94	4	CLAY
+label	ui_lens.c:97	2	FX
+label	ui_lens.c:97	5	SENDS
+label	ui_lens.c:97	4	DIST
+phrase	ui_lens.c:97	8	AUTO PAN
+label	ui_lens.c:98	3	OTT
+label	ui_lens.c:99	5	BUSES
+label	ui_lens.c:99	3	DLY
+label	ui_lens.c:99	5	DLY 2
+label	ui_lens.c:100	5	DLY 3
+label	ui_lens.c:100	6	REVERB
+label	ui_lens.c:100	8	REVERB 2
+label	ui_lens.c:101	4	GATE
+label	ui_lens.c:102	6	CHORUS
+label	ui_lens.c:102	6	SLICER
+phrase	ui_lens.c:102	6	SL BUS
+phrase	ui_lens.c:103	8	SL BUS 2
+phrase	ui_lens.c:103	8	SL PITCH
+phrase	ui_lens.c:103	8	PUNCH IN
+label	ui_lens.c:103	6	MACROS
+label	ui_lens.c:104	6	MASTER
+label	ui_lens.c:104	4	TAPE
+label	ui_lens.c:105	2	EQ
+label	ui_lens.c:107	5	TRACK
+label	ui_lens.c:107	3	TRK
+label	ui_lens.c:107	5	BUSES
+label	ui_lens.c:107	3	BUS
+label	ui_lens.c:107	5	DELAY
+label	ui_lens.c:107	3	DLY
+label	ui_lens.c:107	6	REVERB
+label	ui_lens.c:107	3	REV
+label	ui_lens.c:107	6	CHORUS
+label	ui_lens.c:107	3	CHO
+label	ui_lens.c:108	6	SLICER
+label	ui_lens.c:108	3	SLC
+phrase	ui_lens.c:108	8	PUNCH IN
+label	ui_lens.c:108	3	PCH
+label	ui_lens.c:108	6	MASTER
+label	ui_lens.c:108	3	MST
+label	ui_lens.c:109	4	PADS
+label	ui_lens.c:111	5	MIXER
+label	ui_lens.c:111	5	SENDS
+label	ui_lens.c:113	6	GLOBAL
+label	ui_lens.c:114	6	SYSTEM
+phrase	ui_lens.c:114	9	KEY SPLIT
+phrase	ui_lens.c:114	11	KEY SPLIT 2
+phrase	ui_lens.c:114	8	MIDI OUT
+phrase	ui_lens.c:115	15	GLOBAL ENVELOPE
+label	ui_lens.c:119	4	PADS
+label	ui_lens.c:119	5	MIXER
+label	ui_lens.c:119	3	MIX
+label	ui_lens.c:119	5	SETUP
+label	ui_lens.c:119	8	ENVELOPE
+label	ui_lens.c:119	3	ENV
+label	ui_lens.c:121	3	ENV
+phrase	ui_lens.c:121	8	ENV DEST
+label	ui_lens.c:121	5	ENV 2
+label	ui_lens.c:125	3	ENV
+label	ui_lens.c:126	3	MOD
+label	ui_lens.c:126	3	LFO
+label	ui_lens.c:126	5	LFO 2
+phrase	ui_lens.c:126	8	LFO DEST
+label	ui_lens.c:127	4	MSEQ
+phrase	ui_lens.c:127	7	MOD SEQ
+label	ui_lens.c:127	6	MSEQ 2
+phrase	ui_lens.c:127	9	MOD SEQ 2
+phrase	ui_lens.c:128	10	MODULATION
+label	ui_lens.c:128	3	MOD
+label	ui_lens.c:128	3	LFO
+phrase	ui_lens.c:128	12	MOD SEQUENCE
+phrase	ui_lens.c:128	7	MOD SEQ
+name	ui_lens.c:129	3	SCL
+name	ui_lens.c:129	3	KEY
+label	ui_lens.c:130	5	CHORD
+label	ui_lens.c:130	7	HARMONY
+label	ui_lens.c:132	3	KEY
+label	ui_lens.c:132	5	CHORD
+label	ui_lens.c:132	7	HARMONY
+label	ui_lens.c:132	4	PROG
+label	ui_lens.c:133	3	ARP
+label	ui_lens.c:133	3	MOD
+label	ui_lens.c:134	3	ARP
+label	ui_lens.c:141	5	TOOLS
+label	ui_lens.c:142	7	PROJECT
+phrase	ui_lens.c:142	10	PART SLOTS
+label	ui_lens.c:142	7	PROJECT
+label	ui_lens.c:142	8	PROJECTS
+name	ui_lens.c:143	4	USER
+name	ui_lens.c:143	7	PRESETS
+label	ui_lens.c:144	5	TOOLS
+label	ui_lens.c:144	7	PROJECT
+label	ui_lens.c:144	5	SOUND
+label	ui_lens.c:410	6	MELODY
+skip	ui_lzedit.c:57	16	EDIT scope title
+label	ui_lzedit.c:58	5	SCOPE
+phrase	ui_lzedit.c:73	12	KEY TRK 50\0
+phrase	ui_lzedit.c:73	13	KEY TRK 100\0
+phrase	ui_lzedit.c:73	12	KEY TRK NOTE
+skip	ui_lzedit.c:102	15	 \xB7 PER VOICE
+skip	ui_lzedit.c:102	17	 \xB7 ON THE PART
+label	ui_lzedit.c:126	6	 VOICE
+label	ui_lzedit.c:126	7	 VOICES
+skip	ui_lzedit.c:138	12	 \xB7 ALLOC 
+skip	ui_lzedit.c:138	11	 \xB7 PRIO 
+label	ui_lzedit.c:142	6	GLIDE 
+label	ui_lzedit.c:188	5	MOD: 
+skip	ui_lzedit.c:190	6	 \xB7 
+phrase	ui_lzedit.c:196	6	NO MOD
+skip	ui_lzfx.c:52	6	 \xB7 
+label	ui_lzfx.c:54	5	 ECHO
+label	ui_lzfx.c:54	7	 ECHOES
+label	ui_lzfx.c:71	4	PRE 
+label	ui_lzfx.c:73	3	 MS
+label	ui_lzfx.c:85	7	STEREO 
+label	ui_lzfx.c:103	3	OFF
+label	ui_lzfx.c:103	4	STUT
+label	ui_lzfx.c:103	4	GATE
+skip	ui_lzfx.c:105	9	\xB7 PAT 
+skip	ui_lzfx.c:110	6	 \xB7 
+label	ui_lzfx.c:120	5	NONE 
+label	ui_lzfx.c:121	3	+FX
+label	ui_lzfx.c:148	5	CLIP 
+skip	ui_lzfx.c:151	12	 \xB7 PUNCH 
+label	ui_lzfx.c:153	4	DUCK
+skip	ui_lzfx.c:192	31	EQ  60 \xB7 250 \xB7 2K \xB7 8K
+skip	ui_lzfx.c:192	17	SL PITCH \xB7 SCL
+skip	ui_lzfx.c:192	17	SL PITCH \xB7 CHR
+label	ui_lzfx.c:198	4	CHOR
+label	ui_lzfx.c:198	3	DLY
+label	ui_lzfx.c:198	3	REV
+label	ui_lzfx.c:198	4	DIST
+label	ui_lzfx.c:219	5	TONE 
+skip	ui_lzfx.c:243	6	 \xB7 
+label	ui_lzfx.c:265	3	OTT
+label	ui_lzfx.c:265	3	OFF
+label	ui_lzfx.c:269	4	HIGH
+label	ui_lzfx.c:269	3	LOW
+label	ui_lzfx.c:275	3	 dB
+label	ui_lzfx.c:286	4	GATE
+label	ui_lzfx.c:286	3	OFF
+label	ui_lzfx.c:288	3	DLY
+label	ui_lzfx.c:288	3	REV
+label	ui_lzfx.c:324	2	FX
+skip	ui_lzfx.c:341	14	FX module name
+label	ui_lzfx.c:346	3	ECO
+label	ui_lzhome.c:275	3	OTT
+label	ui_lzhome.c:280	4	LIFE
+label	ui_lzhome.c:280	6	MACROS
+label	ui_lzhome.c:280	2	ON
+label	ui_lzhome.c:280	3	OFF
+phrase	ui_lzhome.c:280	16	HOME+SELECT DICE
+skip	ui_lzhome.c:553	24	BEING sound name centred
+name	ui_lzpage.c:60	3	OFF
+skip	ui_lzpage.c:75	6	 \xB7 
+skip	ui_lzpage.c:81	10	 \xB7 FREE
+skip	ui_lzpage.c:81	10	 \xB7 TRIG
+label	ui_lzpage.c:122	4	DIV 
+phrase	ui_lzpage.c:126	13	MOD SRC: STEP
+label	ui_lzpage.c:127	4	LEN 
+label	ui_lzpage.c:164	9	CHROMATIC
+label	ui_lzpage.c:164	5	MAJOR
+label	ui_lzpage.c:164	5	MINOR
+label	ui_lzpage.c:164	6	DORIAN
+phrase	ui_lzpage.c:164	10	MIXOLYDIAN
+phrase	ui_lzpage.c:164	10	PENTATONIC
+phrase	ui_lzpage.c:164	11	MINOR PENTA
+phrase	ui_lzpage.c:165	12	HARMONIC MIN
+label	ui_lzpage.c:165	8	PHRYGIAN
+label	ui_lzpage.c:165	6	LYDIAN
+label	ui_lzpage.c:165	7	LOCRIAN
+phrase	ui_lzpage.c:165	11	MELODIC MIN
+label	ui_lzpage.c:165	5	BLUES
+phrase	ui_lzpage.c:165	10	WHOLE TONE
+phrase	ui_lzpage.c:166	14	DIM HALF-WHOLE
+phrase	ui_lzpage.c:166	14	DIM WHOLE-HALF
+label	ui_lzpage.c:206	5	 DIM7
+label	ui_lzpage.c:206	9	 HALF-DIM
+label	ui_lzpage.c:206	4	 DIM
+label	ui_lzpage.c:206	4	 AUG
+label	ui_lzpage.c:206	5	 SUS4
+label	ui_lzpage.c:206	5	 SUS2
+label	ui_lzpage.c:206	5	 MIN7
+phrase	ui_lzpage.c:206	9	 MIN MAJ7
+label	ui_lzpage.c:206	4	 MIN
+label	ui_lzpage.c:206	5	 MAJ7
+label	ui_lzpage.c:207	4	 MAJ
+label	ui_lzpage.c:218	5	 ADD9
+phrase	ui_lzpage.c:239	10	DRUM TRACK
+phrase	ui_lzpage.c:239	8	NOT POLY
+phrase	ui_lzpage.c:246	7	 IN KEY
+phrase	ui_lzpage.c:247	9	CHORD OFF
+skip	ui_lzpage.c:284	6	 \xB7 
+skip	ui_lzpage.c:287	10	 \xB7 OCT 
+phrase	ui_lzpage.c:295	7	ARP OFF
+label	ui_lzpage.c:336	3	ECO
+label	ui_lzpage.c:336	4	LITE
+label	ui_lzpage.c:336	4	FULL
+phrase	ui_lzpage.c:355	12	 TRACKS PLAY
+label	ui_lzpage.c:367	4	CPU 
+skip	ui_lzsave.c:39	19	library tile number
+label	ui_lzsave.c:46	4	USED
+phrase	ui_lzsave.c:63	15	CLEAR PROJECT\0
+phrase	ui_lzsave.c:63	11	CLEAR SEQ\0
+phrase	ui_lzsave.c:63	12	INIT SOUND\0
+phrase	ui_lzsave.c:63	12	DELETE ROW\0
+phrase	ui_lzsave.c:63	10	CLEAR SONG
+phrase	ui_lzsave.c:64	12	EVERYTHING\0
+phrase	ui_lzsave.c:64	14	STEPS + AUTO\0
+phrase	ui_lzsave.c:64	16	ENGINE DEFAULT\0
+phrase	ui_lzsave.c:64	8	ALL ROWS
+label	ui_lzsave.c:70	9	PROJECT\0
+label	ui_lzsave.c:70	7	TRACK\0
+label	ui_lzsave.c:70	7	SOUND\0
+label	ui_lzsave.c:70	4	SONG
+skip	ui_lzsave.c:81	30	tools row text centred up/down
+label	ui_lzsave.c:83	4	ROW 
+phrase	ui_lzsave.c:87	9	HOLD OCT+
+skip	ui_lzsave.c:94	11	 BARS \xB7 
+phrase	ui_lzsave.c:95	10	END REPEAT
+label	ui_lzsave.c:97	4	STOP
+skip	ui_lzsave.c:126	21	timeline block letter
+label	ui_lzsave.c:159	5	 BARS
+label	ui_lzsave.c:162	5	EMPTY
+label	ui_lzsave.c:162	4	GENE
+label	ui_lzsave.c:162	4	PART
+phrase	ui_lzsave.c:174	12	NO SONG ROWS
+label	ui_lzsave.c:218	3	YOU
+label	ui_lzsave.c:229	3	REC
+phrase	ui_lzsave.c:288	7	NO ROWS
+phrase	ui_lzsave.c:293	9	LOOP ROW 
+label	ui_lzsave.c:293	4	ROW 
+skip	ui_lzsave.c:305	18	timeline track row
+label	ui_lzsave.c:310	4	MUTE
+label	ui_lzsave.c:314	6	FROM  
+skip	ui_lzsave.c:321	23	timeline variation chip
+skip	ui_lzsave.c:325	32	KEYS: F3-D4 MUTE \xB7 F4-B4 FROM
+phrase	ui_lzsave.c:385	7	NO ROWS
+label	ui_lzsave.c:389	4	ROW 
+label	ui_lzsave.c:396	3	END
+phrase	ui_lzsave.c:411	13	  TFHRS+-1234
+label	ui_lzsave.c:445	3	END
+label	ui_lzsave.c:482	3	END
+phrase	ui_lzsave.c:483	18	ADD: OCT+ OR F3-B3
+label	ui_lzsave.c:489	6	SILENT
+skip	ui_lzsave.c:491	15	SCENE \xB7 ROW 
+label	ui_lzsave.c:491	4	ROW 
+label	ui_lzsave.c:498	4	BAR 
+skip	ui_lzsave.c:502	7	 \xB7 -
+skip	ui_lzsave.c:525	22	project section letter
+label	ui_lzsave.c:529	5	 BARS
+label	ui_lzsave.c:532	5	EMPTY
+label	ui_lzsave.c:534	7	PLAYING
+skip	ui_lzsave.c:540	21	project arrange title
+phrase	ui_lzsave.c:541	18	ARRANGE  PART+BARS
+skip	ui_lzsave.c:562	19	project song length
+phrase	ui_lzsave.c:563	7	NO ROWS
+skip	ui_lzsave.c:586	19	sound track centred
+phrase	ui_lzsave.c:636	12	NO FAVORITES
+label	ui_lzsave.c:651	4	USER
+skip	ui_lzsave.c:658	32	sound preset row centred up/down
+skip	ui_lzsave.c:661	33	sound preset star centred up/down
+skip	ui_lzsave.c:665	32	sound preset row centred up/down
+skip	ui_menu.c:41	17	\002THE PROJECT\0
+skip	ui_menu.c:42	123	\001Made in Argentina by Juan Jiant, visual artist and musician, a dad of two: an independent project, free for everyone.\0
+skip	ui_menu.c:43	42	\004Manual, emulator, installer, editor:\0
+skip	ui_menu.c:44	35	\003juanjiant-bit.github.io/JIANT\0
+skip	ui_menu.c:45	36	\003Videos: youtube.com/@JUANJIANT\0
+skip	ui_menu.c:46	23	\004Support the work:\0
+skip	ui_menu.c:47	25	\003ko-fi.com/juanjiant\0
+skip	ui_menu.c:48	40	\003cafecito.app/juanjiant (Argentina)\0
+skip	ui_menu.c:49	104	\004Free software, GPL-3.0-only: the full notices and the sources it builds on travel with the source.\0
+skip	ui_menu.c:51	13	\002CREDITS\0
+skip	ui_menu.c:52	20	\010SOUNDS + FONTS\0
+skip	ui_menu.c:53	78	\001CrispyZebra (PHASE waveforms), the DRUM voices, the Sample Pack: GPL-3.0\0
+skip	ui_menu.c:54	27	\001Fukiai icon font: MIT\0
+skip	ui_menu.c:55	15	\010DUAL CORE\0
+skip	ui_menu.c:56	59	\001Melodee (keremimo), fm1-x0x (Charles Vestal): GPL-3.0\0
+skip	ui_menu.c:57	33	\003github.com/keremimo/melodee\0
+skip	ui_menu.c:58	38	\003github.com/charlesvestal/fm1-x0x\0
+skip	ui_menu.c:59	15	\010BLUETOOTH\0
+skip	ui_menu.c:60	104	\001Optimist BLE stack, Henri David: GPL-3.0 / MPL-2.0; radio: Melodee, felucca-bsp, JieLi: Apache-2.0\0
+skip	ui_menu.c:61	30	\003github.com/w0ts/optimist\0
+skip	ui_menu.c:62	18	\010TESTING, CPU\0
+skip	ui_menu.c:63	20	\001praztalfractal\0
+skip	ui_menu.c:64	34	\003github.com/gospodindilly-ops\0
+skip	ui_menu.c:65	14	\010KLATTSCH\0
+skip	ui_menu.c:66	21	\001Tony Gies / MIT\0
+skip	ui_menu.c:67	31	\003github.com/tgies/klattsch\0
+skip	ui_menu.c:68	18	\010DEXED + MSFA\0
+skip	ui_menu.c:69	34	\001Pascal Gauthier, Google Inc.\0
+skip	ui_menu.c:70	38	\001msfa: Apache-2.0, Dexed: GPL-3.0\0
+skip	ui_menu.c:71	30	\003github.com/asb2m10/dexed\0
+skip	ui_menu.c:72	17	\010INTER TIGHT\0
+skip	ui_menu.c:73	31	\001The Inter Project Authors\0
+skip	ui_menu.c:74	31	\001SIL Open Font License 1.1\0
+skip	ui_menu.c:75	33	\003github.com/rsms/inter-tight\0
+skip	ui_menu.c:76	22	\010VSCO-2 CE + VCSL\0
+skip	ui_menu.c:77	33	\001Versilian Studios / CC0 1.0\0
+skip	ui_menu.c:78	35	\003github.com/sgossner/VSCO-2-CE\0
+skip	ui_menu.c:79	30	\003github.com/sgossner/VCSL\0
+skip	ui_menu.c:80	11	\010VOICE\0
+skip	ui_menu.c:81	28	\001Dennis H. Klatt (1980)\0
+skip	ui_menu.c:82	30	\003doi.org/10.1121/1.383940\0
+skip	ui_menu.c:83	50	\001Hillenbrand, Getty, Clark and Wheeler (1995)\0
+skip	ui_menu.c:84	30	\003doi.org/10.1121/1.411872\0
+skip	ui_menu.c:85	14	\010CMU DICT\0
+skip	ui_menu.c:86	47	\001Carnegie Mellon University / BSD-2-Clause\0
+skip	ui_menu.c:87	34	\003github.com/cmusphinx/cmudict\0
+skip	ui_menu.c:88	23	\013LICENSES + SOURCE\0
+skip	ui_menu.c:89	38	\001DRUM + own samples: GPL-3.0-only\0
+skip	ui_menu.c:90	83	\001Fonts and icons: their licences travel with the source and the release files.\0
+skip	ui_menu.c:91	17	\001NO WARRANTY\0
+skip	ui_menu.c:92	29	\007Full notices in source:\0
+skip	ui_menu.c:93	36	\003github.com/juanjiant-bit/JIANT\0
+name	ui_menu.c:157	8	JIANT FM
+skip	ui_menu.c:159	20	BIO Synthetic System
+skip	ui_menu.c:160	27	Firmware for the MVAVE FM-1
+skip	ui_menu.c:163	24	by Juan Jiant, Argentina
+skip	ui_menu.c:164	31	Free, GPL-3.0-only, no warranty
+skip	ui_menu.c:165	17	Made in Argentina
+skip	ui_menu.c:166	10	github.com
+skip	ui_menu.c:167	14	/juanjiant-bit
+label	ui_menu.c:168	6	/JIANT
+phrase	ui_menu.c:174	10	LAST CRASH
+label	ui_menu.c:175	4	NONE
+name	ui_menu.c:203	4	OPEN
+phrase	ui_menu.c:208	7	SCR OFF
+label	ui_menu.c:208	5	ACCEL
+phrase	ui_menu.c:208	6	BPM LK
+phrase	ui_menu.c:208	8	SCL LEDS
+phrase	ui_menu.c:208	6	SPK EQ
+phrase	ui_menu.c:208	7	USB LVL
+phrase	ui_menu.c:209	8	CLICK LV
+label	ui_menu.c:209	7	RESTORE
+label	ui_menu.c:209	5	CORES
+phrase	ui_menu.c:209	7	CPU MHZ
+label	ui_menu.c:209	2	BT
+label	ui_menu.c:209	6	CALIBR
+label	ui_menu.c:210	6	AFTERT
+label	ui_menu.c:210	7	V.LEARN
+name	ui_menu.c:224	3	TAB
+label	ui_menu.c:225	3	ROW
+skip	ui_menu.c:256	26	menu tab tile name centred
+label	ui_menu.c:259	5	 ROWS
+skip	ui_menu.c:280	29	menu row name centred up/down
+skip	ui_menu.c:322	8	.bss.bpc
+skip	ui_menu.c:325	21	BLUETOOTH \xB7 PROX\0
+phrase	ui_menu.c:325	14	SELECT: BACK\0
+phrase	ui_menu.c:325	15	NOT CONNECTED\0
+phrase	ui_menu.c:325	16	NOT CALIBRATED\0
+phrase	ui_menu.c:325	23	OCT-  FAR: PHONE AWAY\0
+phrase	ui_menu.c:326	26	OCT+  NEAR: PHONE ON THE\0
+phrase	ui_menu.c:326	26	FM-1, TOP LEFT (ANTENNA)\0
+phrase	ui_menu.c:326	14	PROX FAR SET\0
+phrase	ui_menu.c:326	15	PROX NEAR SET\0
+label	ui_menu.c:326	8	LEVEL \0
+label	ui_menu.c:327	9	   RAW \0
+label	ui_menu.c:327	6	FAR \0
+label	ui_menu.c:327	10	   NEAR \0
+label	ui_menu.c:327	9	K1 MIN \0
+label	ui_menu.c:327	12	%  K2 MAX \0
+label	ui_menu.c:327	10	%  K3 SPD 
+phrase	ui_menu.c:347	16	0123456789ABCDEF
+label	ui_menu.c:350	3	WLH
+phrase	ui_menu.c:363	16	0123456789ABCDEF
+phrase	ui_menu.c:368	17	HOLD STILL: NEAR 
+phrase	ui_menu.c:368	16	HOLD STILL: FAR 
+phrase	ui_menu.c:409	13	HOLD STILL...
+phrase	ui_menu.c:443	22	FAR AND NEAR TOO CLOSE
+label	ui_menu.c:481	6	SCROLL
+label	ui_menu.c:481	4	BACK
+label	ui_name.c:33	4	AB\0
+label	ui_name.c:33	4	CD\0
+label	ui_name.c:33	4	EF\0
+label	ui_name.c:33	4	GH\0
+label	ui_name.c:33	5	IJK\0
+label	ui_name.c:33	4	LM\0
+label	ui_name.c:33	4	NO\0
+label	ui_name.c:33	4	PQ\0
+label	ui_name.c:33	4	RS\0
+label	ui_name.c:33	4	TU\0
+label	ui_name.c:33	4	VW\0
+label	ui_name.c:33	5	XYZ\0
+phrase	ui_name.c:36	43	 ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._/#+
+skip	ui_name.c:50	5	.pool
+phrase	ui_name.c:91	12	TYPE A LYRIC
+label	ui_name.c:98	4	LOOP
+label	ui_name.c:98	4	SONG
+label	ui_name.c:110	9	PROJECT A
+phrase	ui_name.c:128	10	EMPTY SLOT
+phrase	ui_name.c:130	12	STOP TO SAVE
+name	ui_name.c:146	10	LYRIC FULL
+name	ui_name.c:146	9	NAME FULL
+phrase	ui_name.c:271	9	LYRIC SET
+phrase	ui_name.c:271	13	LYRIC CLEARED
+phrase	ui_name.c:276	12	STOP TO SAVE
+label	ui_name.c:339	4	LOOP
+label	ui_name.c:339	4	SONG
+phrase	ui_name.c:371	21	SAVE LOOP TO PROJECT 
+phrase	ui_name.c:371	21	SAVE SONG TO PROJECT 
+name	ui_name.c:376	5	SAVE 
+name	ui_name.c:376	5	NAME 
+label	ui_name.c:378	7	LYRIC T
+label	ui_name.c:401	6	CURSOR
+label	ui_name.c:403	4	CHAR
+label	ui_name.c:408	6	LOOP A
+label	ui_name.c:408	4	SONG
+label	ui_name.c:410	5	SCOPE
+label	ui_name.c:412	3	LEN
+label	ui_name.c:413	5	OCT +
+label	ui_name.c:413	3	SET
+label	ui_name.c:413	4	SAVE
+label	ui_name.c:413	5	WRITE
+label	ui_name.c:426	3	ABC
+skip	ui_name.c:440	29	name field letter in its cell
+skip	ui_name.c:458	27	name keys' row in the panel
+skip	ui_name.c:464	30	name white key letters centred
+skip	ui_name.c:470	27	name keys' row in the panel
+skip	ui_name.c:472	40	name black key name / use centred across
+skip	ui_name.c:474	40	name black key name / use centred across
+label	ui_name.c:475	5	SPACE
+label	ui_name.c:476	3	DEL
+label	ui_name.c:476	3	ABC
+skip	ui_name.c:483	24	K3 DICE \xB7 OCT- CANCEL
+phrase	ui_name.c:484	12	STOP TO SAVE
+phrase	ui_name.c:485	11	OCT- CANCEL
+skip	ui_pads.c:24	14	.rodata.n.pads
+phrase	ui_pads.c:53	10	 TO STEP 1
+label	ui_pads.c:99	6	MODE\0
+label	ui_pads.c:99	7	START\0
+label	ui_pads.c:99	7	QUANT\0
+label	ui_pads.c:99	5	LATCH
+label	ui_pads.c:100	6	PLAY\0
+label	ui_pads.c:100	6	MUTE\0
+label	ui_pads.c:100	7	RESET\0
+label	ui_pads.c:100	9	RESTART\0
+label	ui_pads.c:100	8	RESUME\0
+label	ui_pads.c:100	5	OFF\0
+label	ui_pads.c:100	5	OFF\0
+label	ui_pads.c:100	2	ON
+phrase	ui_pads.c:134	24	PADS PLAY THEIR TRACKS\0
+phrase	ui_pads.c:134	26	PADS UNMUTE THEIR TRACKS\0
+phrase	ui_pads.c:134	24	PADS MUTE THEIR TRACKS\0
+phrase	ui_pads.c:135	28	PADS SEND TRACKS TO STEP 1\0
+phrase	ui_pads.c:135	32	TAP A PAD: ITS TRACK TO STEP 1\0
+phrase	ui_pads.c:135	27	HOLD A PAD: ITS TRACK MUTED
+label	ui_pads.c:142	4	PADS
+phrase	ui_pads.c:145	42	BLACK 1 + PAD: RESET   BLACK 2 + PAD: MUTE
+label	ui_tools.c:141	7	STRETCH
+label	ui_tools.c:141	7	SQUEEZE
+label	ui_tools.c:141	6	REPEAT
+label	ui_tools.c:141	5	NUDGE
+label	ui_tools.c:142	6	ROTATE
+label	ui_tools.c:142	5	SHIFT
+label	ui_tools.c:142	7	REVERSE
+label	ui_tools.c:142	3	DUP
+label	ui_tools.c:143	4	COPY
+label	ui_tools.c:143	5	PASTE
+label	ui_tools.c:143	5	CLEAR
+phrase	ui_tools.c:143	8	CLR AUTO
+phrase	ui_tools.c:144	8	CLR STEP
+phrase	ui_tools.c:144	7	VEL RND
+phrase	ui_tools.c:144	8	NOTE RND
+label	ui_tools.c:144	8	HUMANIZE
+label	ui_tools.c:145	6	TRANSP
+label	ui_tools.c:145	6	OCTAVE
+label	ui_tools.c:145	4	THIN
+label	ui_tools.c:146	6	INVERT
+label	ui_tools.c:146	7	STUTTER
+label	ui_tools.c:146	3	ARP
+label	ui_tools.c:146	6	MUTATE
+label	ui_tools.c:147	3	GEN
+label	ui_tools.c:147	6	RANDOM
+label	ui_tools.c:187	6	INSERT
+label	ui_tools.c:187	4	OVER
+label	ui_tools.c:188	2	UP
+label	ui_tools.c:188	4	DOWN
+label	ui_tools.c:188	5	UP+DN
+label	ui_tools.c:188	6	RANDOM
+name	ui_tools.c:189	3	ANY
+label	ui_tools.c:191	4	FILL
+phrase	ui_tools.c:214	19	NUDGE: AT ITS LIMIT
+phrase	ui_tools.c:214	8	NO NOTES
+label	ui_tools.c:215	7	NUDGE +
+label	ui_tools.c:215	6	NUDGE 
+label	ui_tools.c:218	9	HUMANIZED
+phrase	ui_tools.c:238	27	SONG PLAYS: STOP IT TO EDIT
+phrase	ui_tools.c:242	10	NOTES ONLY
+phrase	ui_tools.c:250	7	NO ROOM
+phrase	ui_tools.c:256	14	NOTHING COPIED
+phrase	ui_tools.c:304	9	TOO SHORT
+phrase	ui_tools.c:304	16	64 STEPS ALREADY
+phrase	ui_tools.c:315	11	AT THE EDGE
+phrase	ui_tools.c:331	16	NOTHING TO CLEAR
+phrase	ui_tools.c:401	15	NOTHING TO UNDO
+label	ui_tools.c:403	6	REDONE
+label	ui_tools.c:403	6	UNDONE
+label	ui_tools.c:405	5	REDO 
+label	ui_tools.c:405	5	UNDO 
+label	ui_tools.c:423	8	 CLEARED
+label	ui_tools.c:431	9	 REVERSED
+phrase	ui_tools.c:434	11	 EVERY STEP
+label	ui_tools.c:434	10	 EVERY 2ND
+label	ui_tools.c:434	10	 EVERY 4TH
+label	ui_tools.c:434	8	 CLEARED
+label	ui_tools.c:505	5	TRACK
+phrase	ui_tools.c:505	7	MIDI CH
+label	ui_tools.c:505	6	OCTAVE
+skip	up_fm6.c:34	61	user preset FM6 patches layout (at most ST_PAYLOAD_MAX, 3840)
+skip	up_fm6.c:35	32	upf_tag: the name at bytes 4..15
+skip	up_fm6.c:36	5	.pool
+skip	up_fm6.c:140	47	VOICE lyric fits the existing auxiliary payload
+label	up_fm6.c:147	4	LYR1
+label	up_fm6.c:177	4	LYR1
+skip	up_fm6.c:188	60	a user KIT: 88 + 23 bytes of 8 bits, 80 of 7, 8 of 6, 8 of 5
+skip	upreset.c:53	41	WEST marker must follow the packed values
+skip	upreset.c:56	51	user presets: the parameters before the OTT's bytes
+skip	upreset.c:69	25	user preset record layout
+skip	upreset.c:70	27	user preset record: P_COUNT
+skip	upreset.c:71	60	user preset record: the FM and VEL marks past the parameters
+skip	upreset.c:72	7	.lowbuf
+phrase	upreset.c:298	12	STOP TO SAVE
+name	upreset.c:356	3	KIT
+phrase	upreset.c:559	10	EMPTY SLOT
+phrase	upreset.c:563	12	STOP TO SAVE
+label	upreset.c:570	7	LOADED 
+phrase	upreset.c:575	17	ERASED (NO FLASH)
+phrase	upreset.c:575	18	RENAMED (NO FLASH)
+phrase	upreset.c:575	16	SAVED (NO FLASH)
+phrase	upreset.c:577	11	ERASE ERROR
+phrase	upreset.c:577	10	SAVE ERROR
+name	upreset.c:579	7	ERASED 
+name	upreset.c:579	8	RENAMED 
+name	upreset.c:579	6	SAVED 
+skip	usb.c:98	58	the ring holds the band, two renders and a packet (48 kHz)
+skip	usb.c:103	46	the ring holds the band, a render and a packet
+skip	usb.c:107	19	the 10-channel ring
+skip	usb.c:108	5	.pool
+skip	usb.c:148	5	.pool
+skip	usb.c:177	26	the history holds a window
+skip	usb.c:191	5	.pool
+skip	usb.c:195	5	.pool
+skip	usb.c:211	8	.c1_text
+skip	usb.c:399	57	the largest packet fits wMaxPacketSize (full speed: 1023)
+skip	usb_host.c:28	11	.btapp.text
+skip	vel.c:49	6	memory
+skip	vel_kb.h:7	7	.bss.kx
+skip	voice.c:63	5	.pool
+skip	voice.c:72	5	.pool
+skip	voice.c:597	5	.pool
+skip	voice.c:599	5	.pool
+skip	voice.c:1969	7	.bss.kx
