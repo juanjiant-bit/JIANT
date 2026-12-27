@@ -14,7 +14,9 @@
 // Actions read and write, Contents read), REPO ("juanjiant-bit/JIANT"), ORIGINS (the Studio's origins, comma separated).
 const ENGINES = ["ANALOG", "DRUM", "PHASE", "LOFI", "FORMANT", "WHEEL", "STRING", "WAVE", "WEST", "FM6", "MUTANT", "ANIMAL", "INPUT"];
 const FEATS = ["GEN"];   // (V10.9.72) parts of JIANT a build can leave out, sent among the engines off (tools/build.py)
-const EXTRAS = ["DRUMR", "ELEC"];   // (V10.9.68) engines a build can put in: DRUM-R (in DRUM-X), ELÉCTRICA (in STRING)
+const EXTRAS = ["DRUMR", "ELEC", "SAMPLER"];   // (V10.9.68) engines a build can put in: DRUM-R (in DRUM-X), ELÉCTRICA (in STRING);
+                                                // (V10.9.73) SAMPLER (engine 4: the FM-1 only, its bank in songs 5-6's flash)
+const EXTRAS_FM1 = ["SAMPLER"];
 const MAX_RUNNING = 3;
 const BOARDS = ["fm1", "smk37-pro", "smk37-elite", "smk37-pro-save", "smk37-elite-save"];   // (V10.9.71)
 
@@ -83,8 +85,9 @@ export default {
       if (req.method === "POST" && url.pathname === "/build") {
         const body = await req.json().catch(() => ({}));
         const off = [...new Set((body.off || []).map(x => String(x).toUpperCase()))].filter(x => ENGINES.includes(x) || FEATS.includes(x)).sort();
-        const on = [...new Set((body.on || []).map(x => String(x).toUpperCase()))].filter(x => EXTRAS.includes(x)).sort();
         const board = BOARDS.includes(String(body.board || "fm1")) ? String(body.board || "fm1") : "fm1";
+        const on = [...new Set((body.on || []).map(x => String(x).toUpperCase()))]
+          .filter(x => EXTRAS.includes(x) && (board === "fm1" || !EXTRAS_FM1.includes(x))).sort();
         const base = board === "fm1" ? await baseCommit(env) : await smkBase(env);
         const key = (await sha256hex(base + ":" + off.join(",") + (on.length ? "+" + on.join(",") : "") +
                                      (board === "fm1" ? "" : "@" + board))).slice(0, 12);

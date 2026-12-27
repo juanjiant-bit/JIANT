@@ -2033,7 +2033,12 @@ static __attribute__((noinline)) void dx_wave_draw(uint32_t fm)
  * apart): what it adds now (form_st.mv, its AMOUNT in it already) pulls the clay out along it, both ways, up to three
  * times its size (negative: pushed in a little); every MOD's axis its two poles, out with its pull, hot as it strikes, the one
  * chosen bigger. Struck it shuts its eyes, pulled it opens its mouth. Off: dim and still; stopped: still */
+#if FELUCCA_SAMPLER                                     /* (V10.9.73) SAMPLER's firmware: the segment full (GEN grows
+                                                         * by ~230 B there), CLAY's mass in the slot (its engines out) */
+static __attribute__((noinline)) void clay_mass(uint32_t tr, uint32_t run)
+#else
 static C2_FN void clay_mass(uint32_t tr, uint32_t run)   /* (in the second segment: the slot's room) */
+#endif
 {
     const clay_t *c = clay[tr];
     uint32_t sel = (uint32_t)clay_km[tr] & 3u, m, i, k, lit = form_lit[tr], on = c[CL_ON] != 0;
