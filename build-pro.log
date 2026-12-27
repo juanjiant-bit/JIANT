@@ -78,14 +78,14 @@ drum maps: 43 maps, 5 pools, 129 distinct lanes, 1418 B; DICE's bars: 0, 0 disti
 smk: 117 of the 118 functions of tools/smk_c2_moves.txt moved into the second segment (not in this build: ['gbass_tone'])
 divisions: 14 by a constant turned into multiplies (DIV_FNS)
 strings: 421 shared with a longer one (2150 B)
-layout: recorded 1633 code sections, 40 runs of the sound pinned
+layout: recorded 1633 code sections, 37 runs of the sound pinned
 divisions: 14 by a constant turned into multiplies (DIV_FNS)
 strings: 421 shared with a longer one (2150 B)
 divisions: 14 by a constant turned into multiplies (DIV_FNS)
 strings: 421 shared with a longer one (2150 B)
 divisions: 14 by a constant turned into multiplies (DIV_FNS)
 strings: 421 shared with a longer one (2150 B)
-layout packing: 31916 B gaps, 8 B padding, 36 UI tables/strings packed
+layout packing: 31916 B gaps, 3 B padding, 37 UI tables/strings packed
 UI string candidates: 29
-layout: 40 runs of the sound pinned, 657 functions and 295 tables recorded; holes 31916 B, 36 UI tables moved into them, 8 B left as padding
+layout: 37 runs of the sound pinned, 657 functions and 295 tables recorded; holes 31916 B, 37 UI tables moved into them, 3 B left as padding
 layout: the sound's code or tables moved (FELUCCA_REPIN=1 records the layout anew, only after a change to the sound itself): pfx_note.R 0x2073858 -> 0x2073860; DRUM_LANE_NOTE 0x2073860 -> 0x2073868; SCT_FADER 0x2073868 -> 0x2073870; fill_apply.UP 0x2073870 -> 0x2073878; GFX_ID 0x2073878 -> 0x2073880; SW_WT 0x2073880 -> 0x2073888 ...
