@@ -814,9 +814,16 @@ def build_app():
         fills, hole, lost = layout_fills(rows, sym_table(syms), map_inputs(mapt), aligns, reach)
         print(f"layout packing: {hole} B gaps, {lost} B padding, {sum(map(len, fills.values()))} UI tables/strings packed", flush=True)
         print("UI string candidates:", sum(1 for n in aligns if n.startswith(".str")), flush=True)
+        probe_ins = map_inputs(mapt)
         layout_ld(rows, fills)
         mapt, syms = link()
         moved = layout_check(rows, mapt, sym_table(syms))
+        if moved:   # (V10.9.69) what sits before the first table that moved, in the probe and in the final link
+            lo = int(moved[0].split()[1], 16)
+            for tag, ins in (("probe", probe_ins), ("final", map_inputs(mapt))):
+                for n, a_, sz, o in ins:
+                    if lo - 0x60 <= a_ <= lo + 0x10:
+                        print(f"  {tag} {a_:#x} {sz:5d} {n} {o}", flush=True)
         new = [n for n in reach if f".text.{n}" in {s[0] for s in map_inputs(mapt)}
                and n not in {name for _, _, name in rows}]
         print(f"layout: {sum(1 for r in rows if r[1] == '@')} runs of the sound pinned, "
