@@ -647,6 +647,8 @@ recipes: [
 
 // ------------------------------------------------------------------------------------------- what's new (README's changelog, digested)
 news: [
+  {v: "V10.9.70 (beta)", items: [
+    ["En STEP, TIME alarga una nota hasta el largo del patrón (hasta 64 pasos). EDIT + PRESETS cambia de motor sin cerrar la tarjeta de EDIT.", "On STEP, TIME lengthens a note up to the pattern's length (up to 64 steps). EDIT + PRESETS changes engine without closing EDIT's card."]]},
   {v: "V10.9.69 (beta)", items: [
     ["ELÉCTRICA: OCT- mantenido es un palm mute (cuerdas apagadas al instante, abiertas al soltar) y OCT+ sobre una nota un bend más rápido.", "ELÉCTRICA: OCT- held is a palm mute (strings damped at once, open when let go) and OCT+ on a note a quicker bend."]]},
   {v: "V10.9.68 (beta)", items: [

@@ -6,7 +6,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
 | Version | Date | Status |
 | --- | --- | --- |
-| V10.9.69 | 2026-12-26 | Beta (the installer's beta) |
+| V10.9.70 | 2026-12-27 | Beta (the installer's beta) |
+| V10.9.69 | 2026-12-26 | Beta |
 | V10.9.68 | 2026-12-26 | Beta |
 | V10.9.66 | 2026-12-25 | Beta |
 | V10.9.65 | 2026-12-25 | Beta |
@@ -94,6 +95,11 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 > 31 October 2026 are much older builds with the same names; they are covered under "Older versions" at the end.
 
 ---
+
+## V10.9.70 (beta) — long notes and EDIT + PRESETS (2026-12-27)
+
+- **Notes longer than 16 steps**: on STEP, KNOB 3 (TIME) lengthens a note up to the pattern's length (LEN, up to 64 steps). Asked for on Discord.
+- **EDIT held + PRESETS** jumps engine to engine without closing EDIT's card (it closed before). Letting EDIT go changes no page, as before.
 
 ## V10.9.69 (beta) — palm mute and bend on ELÉCTRICA (2026-12-26)
 
