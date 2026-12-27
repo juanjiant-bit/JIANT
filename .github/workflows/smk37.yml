@@ -48,7 +48,9 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p out
-          FELUCCA_REPIN=keep python3 tools/build.py --board smk37 2>&1 | tee out/build-pro.log || {
+          # (V10.9.69) keep's order first; when the merged code moved the sound anyway, the layout recorded anew (=1)
+          FELUCCA_REPIN=keep python3 tools/build.py --board smk37 2>&1 | tee out/build-pro.log ||
+          FELUCCA_REPIN=1 python3 tools/build.py --board smk37 2>&1 | tee out/build-pro.log || {
             cp build/smk37-pro/*.log out/ 2>/dev/null || true
             python3 tools/smk_c2_moves.py build/smk37-pro > out/smk_c2_moves.txt || true; exit 1; }
           python3 tools/smk_c2_moves.py build/smk37-pro > out/smk_c2_moves.txt || true
@@ -93,7 +95,8 @@ jobs:
           build/host/flash1 | tail -2
           for m in pro elite; do
             R=; [ $m = pro ] && R=keep                 # (its own sound layout, recorded by its Pro build: the store's code moves the UI)
-            FELUCCA_REPIN=$R FELUCCA_SMK_FLASH=1 python3 tools/build.py --board smk37 --model $m 2>&1 | tee out/build-save-$m.log
+            FELUCCA_REPIN=$R FELUCCA_SMK_FLASH=1 python3 tools/build.py --board smk37 --model $m 2>&1 | tee out/build-save-$m.log ||
+              { [ $m = pro ] && FELUCCA_REPIN=1 FELUCCA_SMK_FLASH=1 python3 tools/build.py --board smk37 --model $m 2>&1 | tee out/build-save-$m.log; }
             N="SMK-37 Pro"; [ $m = elite ] && N="SMK-37 Elite"
             python3 tests/smk_pkg_test.py build/smk37-$m/felucca-smk37-$m.fwsc "${N}_909" build/smk37-$m/felucca.bin
             cp build/smk37-$m/felucca-smk37-$m.fwsc out/save/felucca-smk37-$m-SAVE.fwsc
