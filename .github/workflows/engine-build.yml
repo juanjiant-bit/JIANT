@@ -20,7 +20,7 @@ on:
         required: false
         default: feature/v10.9.31-mutant
       extras:
-        description: "(V10.9.68) the extra engines put in, comma separated (DRUMR ELEC: tools/build.py FELUCCA_DRUMR, FELUCCA_ELEC)"
+        description: "(V10.9.68) the extra engines put in, comma separated (DRUMR ELEC SAMPLER: tools/build.py FELUCCA_DRUMR, FELUCCA_ELEC, FELUCCA_SAMPLER)"
         required: false
         default: ""
       board:
@@ -107,7 +107,7 @@ jobs:
           one() {   # $1 the engines off, $2 the extras in; the log's image size
             rm -rf build/out 2>/dev/null || true
             git checkout -- "$LAYOUT"
-            b() { FELUCCA_SMK_FLASH=$SAVE FELUCCA_POOL_HEADROOM=$([ -n "${2:-}" ] && echo 1024 || echo 8192) FELUCCA_DRUMR=$(on DRUMR "${2:-}") FELUCCA_ELEC=$(on ELEC "${2:-}") FELUCCA_REPIN=$3 FELUCCA_ENGINES_OFF="$1" python3 tools/build.py $BARGS > /tmp/b.log 2>&1; }
+            b() { FELUCCA_SMK_FLASH=$SAVE FELUCCA_POOL_HEADROOM=$([ -n "${2:-}" ] && echo 1024 || echo 8192) FELUCCA_DRUMR=$(on DRUMR "${2:-}") FELUCCA_ELEC=$(on ELEC "${2:-}") FELUCCA_SAMPLER=$(on SAMPLER "${2:-}") FELUCCA_REPIN=$3 FELUCCA_ENGINES_OFF="$1" python3 tools/build.py $BARGS > /tmp/b.log 2>&1; }
             # (the SMK-37: its layout recorded anew when keep's order no longer holds the sound, as smk37.yml)
             b "$1" "${2:-}" keep || { [ "$BOARD" != fm1 ] && git checkout -- "$LAYOUT" && b "$1" "${2:-}" 1; } || { echo "build without [$1] failed:" >&2; grep -v "^\s*$" /tmp/b.log | tail -60 >&2; [ -n "$1" ] && grep -q overflowed /tmp/b.log && explain "$1"; return 1; }
             size /tmp/b.log
@@ -125,7 +125,7 @@ jobs:
             printf '}, "extras": {' >> out/engine-sizes.json; sep=""
             # (V10.9.68) each extra engine's flash: the build with it and the smallest engines out against the same
             # without it (put in: more bytes; -1 when it does not build)
-            for x in DRUMR ELEC; do
+            for x in DRUMR ELEC SAMPLER; do
               keep=$([ "$x" = ELEC ] && echo "INPUT,PHASE,WHEEL,WEST,MUTANT,FORMANT" || echo "INPUT,PHASE,WHEEL,STRING,WEST,MUTANT,FORMANT")   # (ELÉCTRICA lives in STRING)
               if a=$(one "$keep" "" | awk '{print $2}') && b=$(one "$keep" "$x" | awk '{print $2}') && [ -n "$b" ]; then d=$((b - a)); else d=-1; fi
               echo "+$x: $d B"
