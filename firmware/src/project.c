@@ -1844,7 +1844,6 @@ static __attribute__((noinline)) void system_init(void)   /* (snd8: out of its c
     uint32_t i;
     for (i = 0; i < 5u; i++) kept[i] = song.g[KEEP[i]];
     for (i = 0; i < G_COUNT; i++) song.g[i] = GP[i].def;
-    rev_follow = 1;
     tape_v[0] = tape_v[1] = 0;                          /* (snd8) the master's TAPE out */
     memset(eq_v, 0, sizeof eq_v);                       /* (p9) its EQ flat; (V10.8.89) GLOBAL ENVELOPE OFF */
     life_v[0] = life_v[1] = life_v[2] = life_v[3] = 0;  /* (V10.7.62) LIFE off */
