@@ -72,3 +72,13 @@ hoy se eligen los motores. Lo pidió un usuario de México en YouTube y hay much
   un test que lo mide con la fuente del firmware (como ui_test con los nombres de DRUM-R y ELÉCTRICA).
 - **Qué no se traduce**: nombres de motores y de sonidos (DRUM-R, ELÉCTRICA, presets) y lo que ya es un nombre propio.
 - **Primer paso**: juntar todos los textos visibles del firmware en un solo archivo y medir cuántos bytes ocupa la tabla.
+
+### Paso 1 hecho (2026-12-26): `tools/lang/collect.py` → `tools/lang/strings_en.tsv`
+
+- **Frases** (avisos, menús, ayudas: lo que hay que traducir): ~535 textos distintos, **~7,3 KB**.
+- **Etiquetas cortas** (DECAY, LFO, POLY, CUTOFF...): ~1400 textos, ~9,2 KB. En castellano se usan igual: quedan en
+  inglés salvo las que sean palabras comunes (STOP, SAVE, YES/NO...), a elegir a mano.
+- **Nombres** (sonidos, presets, motores): ~520, no se traducen.
+- Un firmware en castellano cambia la tabla de frases por la suya: el castellano sale ~20–30 % más largo, así que
+  suma **~1,5–2,5 KB** de flash. Entra sacando un motor chico, o con lo que libere el editor de firmware.
+- La clasificación es automática (por archivo y forma del texto): falta revisarla a mano antes de traducir.
