@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # JIANT SMK Rescue (android/smk-rescue): its tests against a simulated SMK-37 with the real packages, then the APK with
-# JIANT FM and (0.3) JIANT BYTE for the SMK-37 inside (each repo's smk37-out branch: smk37.yml's packages, by their SHA-256). The APK goes to the
+# JIANT FM (0.4: also the one that stores), (0.3) JIANT BYTE and (0.4) JIANT EAR for the SMK-37 inside (each repo's smk37-out branch: smk37.yml's packages, by their SHA-256). The APK goes to the
 # smk-rescue-out branch (files only). Publishes nothing on the site.
 name: SMK rescue
 on:
@@ -11,8 +11,10 @@ on:
 permissions:
   contents: write
 env:
-  FM_VERSION: V10.9.56
-  FM_COMMIT: 6d77c2266ce817a7e34be7a96c1f3b9c50a39350
+  FM_VERSION: V10.9.69
+  FM_COMMIT: 2a075d44473c7e89e00a917ae5edf5c3459ad5ea
+  EAR_VERSION: beta129
+  EAR_COMMIT: 7ffd4494b03fa3844151b5cc206e8597c942da5d   # (0.4) smk37/ear-beta129's smk37-out-ear
   BYTE_VERSION: v1.9.7
   BYTE_COMMIT: 8b5c42c7d1403f4ef5c84268a27672668fa53d47   # (0.3) JIANT-BYTE smk37/byte-v1.9.6's smk37-out
   OLD: 966fa0621722178388482e89f96091cc0a044498   # (v0.9.18, the first SMK release: the tests' installed firmware)
@@ -42,6 +44,7 @@ jobs:
           for m in pro elite; do
             cp /tmp/fw/felucca-smk37-$m.fwsc $A/smk37-$m.fwsc
             cp /tmp/fw/midi/felucca-smk37-$m-MIDI.fwsc $A/smk37-$m-MIDI.fwsc
+            cp /tmp/fw/save/felucca-smk37-$m-SAVE.fwsc $A/smk37-$m-SAVE.fwsc   # (0.4) the one that stores
             git show "$OLD:web/studio/smk37/felucca-smk37-$m.fwsc" > /tmp/old-$m.fwsc
           done
           echo "$FM_VERSION" > $A/version.txt
@@ -53,6 +56,14 @@ jobs:
             cp /tmp/bfw/midi/felucca-smk37-$m-MIDI.fwsc $A/smk37-byte-$m-MIDI.fwsc
           done
           echo "$BYTE_VERSION" > $A/byte-version.txt
+          git fetch -q --depth 1 origin smk37-out-ear && git worktree add -f /tmp/efw FETCH_HEAD   # (0.4) JIANT EAR
+          test "$(cat /tmp/efw/SOURCE_COMMIT)" = "$EAR_COMMIT"
+          (cd /tmp/efw && sha256sum -c SHA256SUMS)
+          for m in pro elite; do
+            cp /tmp/efw/ear-smk37-$m.fwsc $A/smk37-ear-$m.fwsc
+            cp /tmp/efw/midi/ear-smk37-$m-MIDI.fwsc $A/smk37-ear-$m-MIDI.fwsc
+          done
+          echo "$EAR_VERSION" > $A/ear-version.txt
           cp LICENSE $A/LICENSE-GPL-3.0.txt; cp LICENSES/Apache-2.0.txt $A/LICENSE-Apache-2.0.txt
       - name: the tests
         run: |

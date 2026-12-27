@@ -275,14 +275,18 @@ public class MainActivity extends Activity {
         String model = Smk.check(copy), was = Smk.installed(copy);
         String ver = new String(all(getAssets().open("version.txt")), "UTF-8").trim();
         String bver = new String(all(getAssets().open("byte-version.txt")), "UTF-8").trim();   // (0.3)
+        String ever = new String(all(getAssets().open("ear-version.txt")), "UTF-8").trim();    // (0.4)
         String p = model.endsWith("Elite") ? "elite" : "pro";
         show("Copia guardada", "Teclado: " + model + "\nTenía instalado: " + was + "\nLa copia está en Descargas/JIANT-SMK37.\n\n¿Qué le pongo?\n"
                 + "Lo que elijas reemplaza el firmware. La calibración de fábrica no se toca.", YEL);
         runOnUiThread(() -> {
             button("JIANT FM " + ver + "\nsinte + modo controlador MIDI", ORA, () -> pick(p));
             button("JIANT FM " + ver + " · MIDI\narranca siempre como controlador", ORA, () -> pick(p + "-MIDI"));
+            button("JIANT FM " + ver + " · GUARDA (beta)\najustes, presets y canciones 1 a 4; sin probar en un teclado", ORA, () -> pick(p + "-SAVE"));
             button("JIANT BYTE " + bver + " (beta)\nsinte + modo controlador MIDI", ORA, () -> pick("byte-" + p));
             button("JIANT BYTE " + bver + " · MIDI (beta)\narranca siempre como controlador", ORA, () -> pick("byte-" + p + "-MIDI"));
+            button("JIANT EAR " + ever + " (beta)\nel sampler, sin probar en un teclado", ORA, () -> pick("ear-" + p));
+            button("JIANT EAR " + ever + " · MIDI (beta)\narranca siempre como controlador", ORA, () -> pick("ear-" + p + "-MIDI"));
             button("Un archivo .fwsc\n(el oficial de M-VAVE u otro)", CARD, () -> startActivityForResult(
                     new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 1));
             if (!Arrays.equals(now, copy)) button("Volver a la copia", CARD, () -> run(() -> confirm(Smk.ofBackup(copy))));
