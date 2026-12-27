@@ -1455,6 +1455,16 @@ static void song_tap(uint32_t p)
     ar_bar = (uint16_t)ar_max();
     ar_sync();
 }
+extern volatile uint8_t clay_pk_said;
+static uint8_t clay_told;                               /* (V10.9.58) the tracks told so far, a power-on */
+static void clay_poll(void)                             /* (V10.9.58, each frame) the first CLAY punch-in key of a track:
+                                                         * why no note */
+{
+    if (clay_pk_said & (uint8_t)~clay_told) {
+        clay_told |= clay_pk_said;
+        ui_message("CLAY KEYS ON \xB7 OFF: SEQ>CLAY NOKEY");
+    }
+}
 static void fr_poll(void)                               /* (V10.9.29, each frame) COUNT-IN FREE's take: what came of it */
 {
     static uint8_t was;
@@ -2135,6 +2145,13 @@ static __attribute__((noinline)) void oct_key(uint32_t b, uint32_t both)
         kx_g[b == B_OCTUP] |= (uint8_t)m;
         return;
     }
+#if FELUCCA_ELEC
+    if (b == B_OCTDN && elec_trk(TSEL) && (fm1_in.buttons & both) != both) {   /* (V10.9.69) ELÉCTRICA: OCT- the palm mute,
+                                                         * held, with a note or not (its octave: EDIT > LEVEL OCTAVE) */
+        kx_g[0] |= (uint8_t)(m | 1u << song.sel);
+        return;
+    }
+#endif
     if ((fm1_in.buttons & both) == both)
         song.octave = 0;
     else
@@ -2481,7 +2498,7 @@ static void sound_dice_of(track_t *t, int quiet)
             continue;
         if (d->fmt == F_ENUM)
             t->p[P_E0 + i] = (int16_t)(rng() % 3u ? t->p[P_E0 + i] : d->min + (int32_t)(rng() % (uint32_t)(d->max - d->min + 1 -
-                                       (d == &ENG_LOFI.edit[1]))));   /* (V10.8.62: MATH's WAVE SYNC not diced: BYTE or FLOAT as before) */
+                                       (d == &ENGP_LOFI->edit[1]))));   /* (V10.8.62: MATH's WAVE SYNC not diced: BYTE or FLOAT as before) */
         else if (d->fmt == F_SEMI)                      /* (V10.38) an interval: 0, 4th, 5th, octave, up or down */
             t->p[P_E0 + i] = (int16_t)semi_pick(rng(), d->min, d->max);
         else
@@ -2874,7 +2891,8 @@ static void ui_input_frame(void)
     if (!ui.menu)
         usb_serial_apply();                             /* (MENU > USB SERIAL: when the menu has closed) */
     if (scr_input(pressed, notes))                      /* MENU > SCREEN OFF: dark, or the wake gesture: swallowed */
-        return;                                         /* (before the buttons' timers: no tap or hold after it) */
+        return;
+    clay_poll();                                         /* (before the buttons' timers: no tap or hold after it) */
     home = btn_hold(&ui.home_t0, B_HOME, now, 1);
     rec = btn_hold(&ui.rec_t0, B_REC, now, 0);          /* (a tap; held, the REC layer: ui_layer.c) */
     seq = btn_hold(&ui.seq_t0, B_SEQ, now, !ui.menu && !dlg_on());
@@ -2951,11 +2969,11 @@ static void ui_input_frame(void)
         int32_t ps;
         if (!ui.menu && !dlg_on() && !name_on() && (f != FAM_COUNT || hb) && f != FAM_GLO &&
             (ps = panel_enc(EN_SELECT)) != 0) {
-            uint32_t k = f == FAM_EDIT ? CF_DICE_SOUND : 
+            uint32_t k = f == FAM_EDIT && !gen_off() ? CF_DICE_SOUND : 
                          0u;                    /* (V10.7.66, the owner: FX + SELECT's dice gone) */
             if (f == FAM_COUNT) {                       /* HOME held: GEN, HOME's generator */
                 ui.home_t0 |= 2u;
-                if (!pj_sel_ms || fm1_ms - pj_sel_ms > 400u) {
+                if ((!pj_sel_ms || fm1_ms - pj_sel_ms > 400u) && !gen_off()) {
                     if (home_macros()) {                /* (V10.8.64, the owner) HOME > MACROS: HOME + SELECT the macros'
                                                          * dice (their routes on the tracks sounding, their values), one UNDO */
                         undo_mark();

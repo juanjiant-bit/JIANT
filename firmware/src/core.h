@@ -30,13 +30,64 @@
 #define FELUCCA_FM4 0            /* the DIGITAL engine (eng_digital.c, four-operator FM): kept in the tree, not built
                                   * by default; replaced by FM6, its sounds convert (fm4_convert.c) */
 #endif
+/* (V10.9.66, the owner: "que cada usuario pueda personalizar qué motores tiene adentro del FM-1", JIANT Studio's
+ * engine picker) each engine can be left out (ANALOG and DRUM-X too: then a sound of a left-out engine plays as
+ * ENGI_FALLBACK's, the first engine kept) of a build (tools/build.py FELUCCA_ENGINES, the
+ * Studio's builds): its slot in engines.c ENGINES[] ENG_GONE's (its sounds, a project's, a user preset's, ANALOG's
+ * first, eng_gone), never offered, its code and tables out by the linker (the rest names it through ENGP_*). 1 every
+ * one: the build as before, bit for bit */
+/* (V10.9.68) DRUM-R: DRUM-X's REAL voices (drumx_real.c: ~16 KB of code and its kit), 0 in the default image (no room
+ * in it), 1 in a Studio build that leaves engines out for it */
+#ifndef FELUCCA_DRUMR
+#define FELUCCA_DRUMR 0
+#endif
+#define DX_NRL (FELUCCA_DRUMR ? 8u : 0u)                  /* (its eight in SOUND 3 > WAVE's list) */
+#ifndef FELUCCA_ENG_ANALOG
+#define FELUCCA_ENG_ANALOG 1
+#endif
+#ifndef FELUCCA_ENG_DRUM
+#define FELUCCA_ENG_DRUM 1
+#endif
+#ifndef FELUCCA_ENG_PHASE
+#define FELUCCA_ENG_PHASE 1
+#endif
+#ifndef FELUCCA_ENG_LOFI
+#define FELUCCA_ENG_LOFI 1
+#endif
+#ifndef FELUCCA_ENG_FORMANT
+#define FELUCCA_ENG_FORMANT 1
+#endif
+#ifndef FELUCCA_ENG_WHEEL
+#define FELUCCA_ENG_WHEEL 1
+#endif
+#ifndef FELUCCA_ENG_STRING
+#define FELUCCA_ENG_STRING 1
+#endif
+#ifndef FELUCCA_ENG_WAVE
+#define FELUCCA_ENG_WAVE 1
+#endif
+#ifndef FELUCCA_ENG_WEST
+#define FELUCCA_ENG_WEST 1
+#endif
+#ifndef FELUCCA_ENG_FM6
+#define FELUCCA_ENG_FM6 1
+#endif
+#ifndef FELUCCA_ENG_MUTANT
+#define FELUCCA_ENG_MUTANT 1
+#endif
+#ifndef FELUCCA_ENG_ANIMAL
+#define FELUCCA_ENG_ANIMAL 1
+#endif
+#ifndef FELUCCA_ENG_INPUT
+#define FELUCCA_ENG_INPUT 1
+#endif
+#define FELUCCA_ENG_OFF_N (!FELUCCA_ENG_ANALOG + !FELUCCA_ENG_DRUM + !FELUCCA_ENG_PHASE + !FELUCCA_ENG_LOFI + !FELUCCA_ENG_FORMANT + !FELUCCA_ENG_WHEEL + !FELUCCA_ENG_STRING + !FELUCCA_ENG_WAVE + !FELUCCA_ENG_WEST + !FELUCCA_ENG_FM6 + !FELUCCA_ENG_MUTANT + !FELUCCA_ENG_ANIMAL + !FELUCCA_ENG_INPUT)
 #define NENGINES 16              /* the stores' engine numbers 0..15 (engines.c ENGINES[], append-only; 0.8.3: 14 ANIMAL;
                                   * 0.9.9-snd5: STRING and ADD in the retired GRAIN's 8 and SLICE's 13; V10.54: 15 INPUT) */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
-#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - 2 + 2 * !!FELUCCA_HOST_POWER)   /* the engines one can pick: PRESETS, the
-                                                * EDIT layer, the editor, in the display order of engines.c
-                                                * ENGINE_ORDER (JIANT SAMPLE 4 and TRIO 6: retired; PHYS 9 is WAVE's
-                                                * now; ports/: SAMPLE 4 and GRAIN 6 too) */
+#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - 2 - FELUCCA_ENG_OFF_N + 2 * !!FELUCCA_HOST_POWER)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
+                                                * in the display order of engines.c ENGINE_ORDER (JIANT SAMPLE 4 and
+                                                * TRIO 6: retired; PHYS 9 is WAVE's now; ports/: SAMPLE 4 and GRAIN 6 too) */
 /* (JIANT 0.6.71) the second core (hal/fm1_multicore.h; fx.c mix_block hands it some synth tracks). MC_CPU(): the core
  * running this, for the scratch each core has its own of (fx.c part_buf and the mix, mod.c's matrix, fm6_core.c's
  * buses, voice.c's filter flags). The host (tests): no second core; mc_host runs its jobs at once, as core 1 */
@@ -134,6 +185,11 @@ static const char PNE[] =
     /* N_ANALOG_WAVE (eng_analog.c) */ "SAW\0" "SQR\0" "TRI\0" "SIN\0" "PWM\0" "SYNC\0" "RING\0" "ACID\0"
     /* CLAY_RESN (clay_form.c; V10.8.74) */ "HOLD\0" "1/64\0" "1/32\0" "1/16\0" "1/8\0" "1/4\0" "1/2\0" "1BAR\0" "2BAR\0" "4BAR\0" "1/32D\0" "1/16D\0" "1/8D\0" "1/4D\0" "1/2D\0" "1/32T\0" "1/16T\0" "1/8T\0" "1/4T\0" "1/2T\0" "1/5\0" "1/10\0" "1/20\0" "1/7\0" "1/14\0" "1/28\0"
     /* N_CHIP N_RWAVE (eng_lofi.c), N_MTIME (params.c; math-pitch: packed, was three tables of pointers) */ "4BIT\0" "4B/2\0" "8BIT\0" "1BIT\0" "-\0" "-\0" "-\0" "-\0" "-\0" "BYTE\0" "FLOAT\0" "SYNC\0" "KEY\0" "LOCK\0" "TEMPO\0"
+    /* N_MTVW (eng_mutant.c; V10.9.65) */ "YOY\0" "YAH\0" "WOW\0" "OI\0" "YEA\0" "WAH\0" "YOU\0" "EOW\0" "AYE\0" "OUI\0" "YER\0" "WAE\0" "IHA\0" "UHI\0" "LP\0" "NOTCH\0"
+    /* N_MTPAT (eng_mutant.c; V10.9.65) */ "STEADY\0" "E3\0" "E5\0" "OFFBEAT\0" "WOW\0" "YOYO\0" "STUTTER\0" "RISE\0"
+    /* N_MTSPD (eng_mutant.c; V10.9.65) */ "1/2\0" "1/4\0" "1/8\0" "1/8T\0" "1/16\0" "1/32\0"
+    /* N_MTB (eng_mutant.c; V10.9.65) */ "OFF\0" "WUB\0" "SAW\0" "GROWL\0" "SQR\0" "FM3:1\0" "DROP\0" "WALK\0" "PLUCK\0" "FOLD\0" "ODD\0" "BYTE\0" "FM5:2\0" "SWAY\0" "SUBFM\0" "DRIVE\0" "XOR\0"
+    /* N_MTBM (eng_mutant.c; V10.9.65) */ "MIX\0" "5TH\0" "OCT\0" "SUB\0" "RING\0" "FM\0" "FM2:1\0" "SYNC\0" "XOR\0"
     /* N_ENGNAME (params.c; the last: its second name by the build) */ "ANALOG\0"
 #if FELUCCA_FM4
     "DIGITAL\0"
@@ -185,8 +241,14 @@ static const char PNE[] =
 #define N_CHIP ((const char *const *)(PNE + 2133))
 #define N_RWAVE ((const char *const *)(PNE + 2153))
 #define N_MTIME ((const char *const *)(PNE + 2179))
-#define N_ENGNAME ((const char *const *)(PNE + 2194))
+#define N_ENGNAME ((const char *const *)(PNE + 2447))
 #define N_ENGNAME_N 16u
+#define N_MTVW ((const char *const *)(PNE + 2189))
+#define N_MTPAT ((const char *const *)(PNE + 2253))
+#define N_MTSPD ((const char *const *)(PNE + 2296))
+#define N_MTB ((const char *const *)(PNE + 2323))
+#define N_MTBM ((const char *const *)(PNE + 2408))
+
 static inline uint32_t desc_fmt(const param_desc_t *d) { return d->fmt >= F_INT_CT ? (uint32_t)F_INT : d->fmt; }
 static inline const char *desc_unit(const param_desc_t *d)   /* F_INT_CT .. F_REG64's, else 0 */
 {
@@ -307,6 +369,13 @@ enum {                          /* per-track parameters */
 /* (V10.6z4) a synth's expression keys as the sequencer recorded them (seq.c kx_block, ui_input.c kx_frame), in DRUM-X's
  * lane 8 level (127 every synth part holds): 127 - (bit 0 OCT- VIBRATO, bit 1 OCT+ BEND), automation only */
 #define P_XPR P_LN7
+/* (V10.9.65, the owner: "formas de onda más complejas ... de float y wave", "doble forma de onda con modos de
+ * interacción") MUTANT's EDIT > MORE, its second wave, in DRUM-X's lane 3..5 level slots (127 every synth part holds
+ * there: a MUTANT track of before, B past its list, OFF; a MUTANT preset sets them 0, ui.c apply_preset_to): B (OFF,
+ * MUTANT's six, FLOAT's ten), MODE (MIX 5TH OCT SUB RING FM FM 2:1 SYNC XOR FOLD), AMT (its share / index / ratio) */
+#define P_MTBW P_LN2
+#define P_MTBM P_LN3
+#define P_MTBA P_LN4
 static inline uint32_t vcons_rank(int32_t v) { return ((uint32_t)v + 33u) & 127u; }
 static inline uint32_t vcons_q6(int32_t v)
 {
@@ -409,6 +478,15 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
 #define WV_UBASE 0xD0000u         /* .. (the FM-1) 0xD0000..0xD7FFF, hal/fm1_flash.h */
 #endif
 #define ENGI_DRUM 10u
+/* (V10.9.66) the engine a sound of a left-out or retired engine plays as (its first preset): ANALOG, or the first kept */
+#define ENGI_FALLBACK (FELUCCA_ENG_ANALOG ? 0u : FELUCCA_ENG_PHASE ? 2u : FELUCCA_ENG_WAVE ? 9u : FELUCCA_ENG_WEST ? 11u : \
+                       FELUCCA_ENG_WHEEL ? 7u : FELUCCA_ENG_STRING ? 8u : FELUCCA_ENG_FM6 ? 12u : FELUCCA_ENG_MUTANT ? 13u : \
+                       FELUCCA_ENG_LOFI ? 3u : FELUCCA_ENG_FORMANT ? 5u : FELUCCA_ENG_ANIMAL ? 14u : FELUCCA_ENG_DRUM ? 10u : 15u)
+#if !(FELUCCA_ENG_ANALOG || FELUCCA_ENG_PHASE || FELUCCA_ENG_WAVE || FELUCCA_ENG_WEST || FELUCCA_ENG_WHEEL || FELUCCA_ENG_STRING || \
+      FELUCCA_ENG_FM6 || FELUCCA_ENG_MUTANT || FELUCCA_ENG_LOFI || FELUCCA_ENG_FORMANT || FELUCCA_ENG_ANIMAL || FELUCCA_ENG_DRUM || \
+      FELUCCA_ENG_INPUT)
+#error "a build needs one engine at least"
+#endif
 #define ENGI_GRAIN 8u
 #define ENGI_SLICE 13u
 #define ENGI_SAMPLE 4u
@@ -437,9 +515,18 @@ static inline int eng_gone(uint32_t e)
 #if FELUCCA_HOST_POWER                   /* (ports/) SAMPLE (4) and GRAIN (6) again, on the samples of smp_slots.c */
     (void)e;
     return 0;
+#elif FELUCCA_ENG_OFF_N
+    /* (V10.9.66) engines left out: one mask, as cheap as the build with every engine (the compares, inlined in every
+     * place that asks, grew GEN and the editor past their segments' room) */
+    return e < 16u && ((1u << ENGI_SAMPLE | 1u << ENGI_TRIO |
+                        (!FELUCCA_ENG_ANALOG) << 0 | (!FELUCCA_ENG_PHASE) << 2 | (!FELUCCA_ENG_LOFI) << 3 |
+                        (!FELUCCA_ENG_FORMANT) << 5 | (!FELUCCA_ENG_WHEEL) << 7 | (!FELUCCA_ENG_STRING) << 8 |
+                        (!FELUCCA_ENG_WAVE) << 9 | (!FELUCCA_ENG_DRUM) << 10 | (!FELUCCA_ENG_WEST) << 11 |
+                        (!FELUCCA_ENG_FM6) << 12 | (!FELUCCA_ENG_MUTANT) << 13 | (!FELUCCA_ENG_ANIMAL) << 14 |
+                        (!FELUCCA_ENG_INPUT) << 15) >> e & 1u);
+#else
+    return e == ENGI_SAMPLE || e == ENGI_TRIO;
 #endif
-    return e == ENGI_SAMPLE || e == ENGI_TRIO;   /* (0.9.9-snd5: GRAIN's 8 and SLICE's 13 are STRING and ADD; 9, PHYS's,
-                                                  * WAVE's: eng_phys_old) */
 }
 /* (WAVE) engine 9 was PHYS (retired in TONIC) and is WAVE now: a record stored before WAVE that names it is PHYS's, and
  * plays as ANALOG as before (a user preset of a layout before 4: upreset.c; a project of before PROJ_WAVE: project.c);

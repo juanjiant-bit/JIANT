@@ -508,7 +508,7 @@ static void se_knob(uint32_t k, int32_t d)
     d = d > 0 ? 1 : -1;
     (void)seq_sel(TSEL, &lo, &n, len);
     a = lo; b = lo + n - 1u;
-    if (k == 2u) { act = (uint32_t)clamp((int32_t)act + d, 0, SE_N - 1); se_st = (int16_t)((se_st & 128) | act); se_md = SE[act].def; return; }
+    if (k == 2u) { int32_t t = (int32_t)act; do t += d; while (t >= 0 && t < SE_N && se_rnd(t)); if (t >= 0 && t < SE_N) act = (uint32_t)t; se_st = (int16_t)((se_st & 128) | act); se_md = SE[act].def; return; }
     if (k == 3u && (b = (uint32_t)se_live(act)) != 0u) {   /* (V10.8.92) a move (b: 2 a turn going on): done now, a
                                                          * detent at a time (STRETCH: x2 -> x3 is SQUEEZE /2 then
                                                          * STRETCH x3), the selection with it; the amount the turn's so
@@ -678,7 +678,7 @@ static void session_dice(uint32_t seed)
     rng_state ^= seed * 2654435761u;
     if (!rng_state)
         rng_state = 0x1234567u;
-    macro_dice(0);
+    if (!gen_off()) macro_dice(0);
 }
 
 /* GLO's white keys after the SOLOs (F3 ..): unmute all, tap tempo; KNOB 1..4: the levels from track trk_base4() */
@@ -1105,7 +1105,13 @@ static void ly_song(void)
         cv_rrect(x, y, 52, 26, 8, ux_mix(T_SURF, T_THEME, 40), T_SURF);
         cv_text_in(x, y + 3, 52, &AF_M, b, T_TEXT, ux_mix(T_SURF, T_THEME, 40));
     }
-    cv_text_in(4, (int32_t)gh - 16, 232, &AF_X, "F3-B3 + A-D  \xB7  C4 UNDO  \xB7  D4 CLEAR", T_MID, T_SURF);
+    cv_text_in(4, (int32_t)gh - (n > 8u ? 16 : 28), 232, &AF_X, "SONG: F3-B3 ADD \xB7 C4 UNDO \xB7 D4 CLEAR", T_MID,
+               T_SURF);                                 /* (V10.9.57: a song past two lines of passes, this line alone) */
+    if (n > 8u)
+        return;
+    /* (V10.9.57, users: "how do I erase the track now?", "will not let you erase or undo") REC no longer clears or undoes
+     * a track: where that went */
+    cv_text_in(4, (int32_t)gh - 16, 232, &AF_X, "TRACK: SEQ+F3 CLEAR \xB7 GLO+G4 UNDO", T_DIM, T_SURF);
 }
 /* a key's fill and its name's ink by its state (named: n) */
 static uint16_t pk_fill(uint32_t st, int blk, int n, uint16_t *ink)

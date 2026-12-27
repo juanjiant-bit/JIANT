@@ -323,7 +323,7 @@ static __attribute__((noinline)) void graph_morph(const track_t *t)
     const char *n0 = "", *n1 = "";
     char b[24];
     pd_t pa, pb;
-    if (ENGINES[e] == &ENG_PHASE) {
+    if (ENGINES[e] == ENGP_PHASE) {
         uint32_t dcw = (uint32_t)(p[P_E2] << 8) * 65535u / (127u << 8);
         pos = (int32_t)(p[P_E0] & 7) * 256 + p[P_MORPH] * 768 / 127;
         dcw = (dcw * 56000u) >> 16;
@@ -356,7 +356,7 @@ static __attribute__((noinline)) void graph_morph(const track_t *t)
     for (i = 0; i <= 110u; i++) {
         uint32_t ph = (uint32_t)(i % 110u) * (0xFFFFFFFFu / 110u), inc = 0xFFFFFFFFu / 220u;
         int32_t s, x = PANEL_X0 + (int32_t)i * 2, y;
-        if (ENGINES[e] == &ENG_PHASE) {
+        if (ENGINES[e] == ENGP_PHASE) {
             s = pd_wave(&pa, ph >> 16);
             if (f) s += ((pd_wave(&pb, ph >> 16) - s) * f) >> 8;
         } else
@@ -1500,7 +1500,7 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
             h = (h ^ ((uint32_t)fg_set[ti][k].rate | (uint32_t)fg_set[ti][k].dir << 4 | (uint32_t)(uint8_t)fg_set[ti][k].ivl << 8 |
                       (song.playing ? (uint32_t)fg_head[ti][k].idx << 16 : 0u))) * 16777619u;
     }
-    if (pg->graph == GR_LYRIC || (pg->scope == SC_ENGINE && trk_engp(t) == &ENG_FORMANT &&
+    if (pg->graph == GR_LYRIC || (pg->scope == SC_ENGINE && trk_engp(t) == ENGP_FORMANT &&
                                   t->p[P_VLANG])) {   /* (0.8.5) the syllable, the phoneme, the formants, the gains */
         const sing_t *s = sing_view(t);
         h = (h ^ ((uint32_t)s->nsy << 16 | (uint32_t)s->i << 8 | (uint32_t)s->np)) * 16777619u;
@@ -1508,10 +1508,10 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
                   (uint32_t)((s->ga | s->gf) >> 12))) * 16777619u;
         h = (h ^ str_hash(lyr_gen[trk_slot(t)], s->w)) * 16777619u;
     }
-    if (pg->fam == FAM_EDIT && trk_engp(t) == &ENG_INPUT)   /* (V10.54) INPUT: its meters live */
+    if (pg->fam == FAM_EDIT && trk_engp(t) == ENGP_INPUT)   /* (V10.54) INPUT: its meters live */
         h = (h ^ ((uint32_t)(ain_pk[0] >> 10) | (uint32_t)(ain_pk[1] >> 10) << 6 | (uint32_t)(mod_follow >> 10) << 12 |
                   (uint32_t)(ain_gg[trk_slot(t)] >> 12) << 18)) * 16777619u;
-    if (pg->fam == FAM_EDIT && trk_engp(t) == &ENG_INPUT && t->p[P_E0] == AIN_SW)   /* (SWARM: it moves every frame) */
+    if (pg->fam == FAM_EDIT && trk_engp(t) == ENGP_INPUT && t->p[P_E0] == AIN_SW)   /* (SWARM: it moves every frame) */
         h ^= anim_fr * 2654435761u;
     if (pg->graph >= GR_FMOP && pg->graph <= GR_FMENV)   /* (0.9.6) FM6's operators: the colony lives, as the beings */
         h ^= anim_fr / 2u * 2246822519u;
@@ -1537,7 +1537,7 @@ static __attribute__((noinline)) uint32_t graph_signature(void)
         h = (h ^ ((uint32_t)cs->carg2 | (uint32_t)cs->cnm[0] << 8 | (uint32_t)cs->cnm[1] << 16 | comp_slot() << 24)) *
             16777619u;                                  /* (0.6.82) COMP 2; (seq2d) the N:Ms */
     }
-    if (pg->scope == SC_ENGINE && (trk_engp(t) == &ENG_WHEEL || trk_eng(t) == ENGI_FM6 ||
+    if (pg->scope == SC_ENGINE && (trk_engp(t) == ENGP_WHEEL || trk_eng(t) == ENGI_FM6 ||
                                    (FELUCCA_FM4 && trk_eng(t) == ENGI_DIGITAL)))
         h ^= (ui.hot_t ? ui.hot_col + 1u : 0u) * 65537u;
     if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_DRUM)
@@ -2193,7 +2193,7 @@ static void graph_body(const page_t *pg, const track_t *t, uint16_t c)
             graph_sing(t);
             break;
         default:
-            if (pg->scope == SC_ENGINE && trk_engp(t) == &ENG_FORMANT && t->p[P_VLANG]) {
+            if (pg->scope == SC_ENGINE && trk_engp(t) == ENGP_FORMANT && t->p[P_VLANG]) {
                 graph_sing(t);                       /* (0.8.5) VOICE singing: its words on its pages */
                 break;
             }

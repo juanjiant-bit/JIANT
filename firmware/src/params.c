@@ -401,7 +401,7 @@ static const param_desc_t VLYR_DESC = {"LYRIC", F_ENUM, 0, LYR_N - 1, 0, N_LYRIC
 static const param_desc_t VCONS_DESC = {"CONS", F_INT, 0, 127, 127, 0};   /* (V10.6y) P_VCONS: 127 = 100 % (core.h) */
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
-    if ((id == P_MTIME || id == P_MALGB || id == P_MMRPH) && ENGINES[eng_idx(t->eng_req)] == &ENG_LOFI)   /* (math-pitch)
+    if ((id == P_MTIME || id == P_MALGB || id == P_MMRPH) && ENGINES[eng_idx(t->eng_req)] == ENGP_LOFI)   /* (math-pitch)
                                                          * MATH's TIME, in DRUM's IMAGE slot; (byte-morph) BYTE's ALGO B
                                                          * and MORPH (core.h; FLOAT: its own, P_E0 P_E6) */
         return id == P_MTIME ? &LOFI_TIME : t->p[P_E1] == RW_FLOAT ? &NONE_DESC : id == P_MALGB ? &LOFI_BALGB : &LOFI_FMRPH;
@@ -414,18 +414,20 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
             return x;
     }
 #endif
-    if (id == P_SIMG && ENGINES[eng_idx(t->eng_req)] != &ENG_DRUM)   /* (V10.49) a synth's STEREO IMAGE (codex/coherence:
+    if (id == P_SIMG && ENGINES[eng_idx(t->eng_req)] != ENGP_DRUM)   /* (V10.49) a synth's STEREO IMAGE (codex/coherence:
                                                          * PLAY 2's KNOB 4; EXT: none, its voice is one) */
-        return ENGINES[eng_idx(t->eng_req)] == &ENG_INPUT ? &NONE_DESC : &SIMG_DESC;
-    if (id == P_DKEYMODE && ENGINES[eng_idx(t->eng_req)] == &ENG_DRUM) return &DKEYMODE_DESC;
-    if ((id == P_VLANG || id == P_VLYR || id == P_VCONS) && ENGINES[eng_idx(t->eng_req)] == &ENG_FORMANT)
+        return ENGINES[eng_idx(t->eng_req)] == ENGP_INPUT ? &NONE_DESC : &SIMG_DESC;
+    if (id == P_DKEYMODE && ENGINES[eng_idx(t->eng_req)] == ENGP_DRUM) return &DKEYMODE_DESC;
+    if ((id == P_VLANG || id == P_VLYR || id == P_VCONS) && ENGINES[eng_idx(t->eng_req)] == ENGP_FORMANT)
         return id == P_VLANG ? &VLANG_DESC : id == P_VLYR ? &VLYR_DESC : &VCONS_DESC;
+    if (id - P_MTBW < 3u && ENGINES[eng_idx(t->eng_req)] == ENGP_MUTANT)   /* (V10.9.65) MUTANT's B MODE AMT */
+        return &MT_BDESC[id - P_MTBW];
     if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
         const engine_t *e = ENGINES[eng_idx(t->eng_req)];
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
         return d ? d : &e->edit[id - P_E0];
     }
-    if (id == P_LRTRG && ENGINES[eng_idx(t->eng_req)] == &ENG_LOFI)   /* (0.6.12) LOFI's RTRG in DIGITAL's slot */
+    if (id == P_LRTRG && ENGINES[eng_idx(t->eng_req)] == ENGP_LOFI)   /* (0.6.12) LOFI's RTRG in DIGITAL's slot */
         return &LOFI_RTRG;
     if (id == P_TCHAN && !(FELUCCA_FM4 && t->eng_req % NENGINES == ENGI_DIGITAL))   /* (0.6.37) SHIFT's CHANCE */
         return &TRK_CHANCE;
@@ -506,7 +508,7 @@ static int param_kept(uint32_t i)
  * loaded */
 static int32_t param_fit(const param_desc_t *d, int32_t v)
 {
-    if (d == &ENG_LOFI.edit[2] && v >= MU_ALGO && v <= 191)   /* (V10.8.75) MATH's ALGO: USER (a formula of one's own,
+    if (d == &ENGP_LOFI->edit[2] && v >= MU_ALGO && v <= 191)   /* (V10.8.75) MATH's ALGO: USER (a formula of one's own,
                                                          * -4 .. -1) and B33 .. B48 (128 .. 191, the knob's) kept: the
                                                          * stored range was edit[]'s 0 .. 127 (a load cut them to B32) */
         return v;
@@ -667,10 +669,11 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_named = 1;
         return;
     }
-    if (d->fmt == F_REG64) {                            /* (V10.6d) ANIMAL's SIZE: semitones from the key */
-        static const param_desc_t SEMI = {0, F_SEMI, 0, 0, 0, 0};
+    if (d->fmt == F_REG64) {                            /* (V10.6d) ANIMAL's SIZE: (V10.9.61) the scale's degrees from the
+                                                         * key, a degree 2 steps (eng_animal.c an_qreg) */
+        static const param_desc_t SEMI = {0, F_INT, 0, 0, 0, 0};
         d = &SEMI;
-        v = 64 - v;
+        v = (64 - v) / 2;
     }
     if (d >= GENV_DESC && d < GENV_DESC + 4) {          /* (V10.8.89) GLOBAL ENV: OFF, else its factor x0.25 .. x3.97 */
         int32_t f = GENV_F[v < 0 ? -v : v];
@@ -1106,6 +1109,8 @@ static const page_t PAGES[] = {
     {"OTT", FAM_FX, SC_TRACK, GR_NONE, {ID_OT0, ID_OT0 + 1u, ID_OT0 + 2u, ID_OT0 + 3u}},   /* (V10.8.71, BYTE's) the track's
                                                          * two-band up / down compressor (FX > TRACK's fourth, after AUTO
                                                          * PAN; last: the rows' indices kept) */
+    {"MORE", FAM_EDIT, SC_TRACK, GR_NONE, {P_MTBW, P_MTBM, P_MTBA, 0xFF}},   /* (V10.9.65) MUTANT's second wave: B MODE AMT
+                                                         * (last: the rows' indices kept; ui.c page_visible) */
 #if FELUCCA_HOST_POWER
     /* (ports/) the sample engines' pages beyond EDIT 1 / 2 (their values in other engines' slots: engines.c hp_xdesc),
      * each its engine's only (ui.c page_visible); last, so the FM-1's pages keep their indices. HP_PAGE0 the first */
@@ -1174,7 +1179,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return 0;
     }
     if (id == ID_GAIN || (pg->scope == SC_ENGINE && pg->fam == FAM_EDIT &&
-                          ((id == P_E6 && ENGINES[eng_idx(TSEL->eng_req)] == &ENG_WHEEL) ||
+                          ((id == P_E6 && ENGINES[eng_idx(TSEL->eng_req)] == ENGP_WHEEL) ||
                            (eu_hold && slot == 3u && pg->id[0] == P_E0)))) {   /* (V10.8.38, the owner) every engine's
                                                          * EDIT 1, OCT+ held: KNOB 4 the track's GAIN (its card says so) */   /* (V10.7.64) GAIN: ANALOG's MORE, WHEEL's
                                                          * COLOR (DRIVE's place; their DRIVE off the panel, kept) */
@@ -1212,7 +1217,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         id - ID_GE0 < 4u)   /* (0.9.18) the LFO's MODE and PHASE;
                                                          * (snd8) the master's TAPE; (p9) its EQ */
         return page_desc_v(id, valp);
-    if (ENGINES[eng_idx(TSEL->eng_req)] == &ENG_DRUM && pg->fam == FAM_EDIT && pg->scope == SC_ENGINE &&
+    if (ENGINES[eng_idx(TSEL->eng_req)] == ENGP_DRUM && pg->fam == FAM_EDIT && pg->scope == SC_ENGINE &&
         ((slot == 1u && (id == P_E1 || id == P_E5)) || (slot >= 2u && id >= P_E6))) {   /* (V10.7.63, the owner) a kit's
                                                          * KIT  MORPH ATTACK TONE DECAY (TUNE off the panel, kept)
                                                          * KIT 2 NOISE BODY GLUE GAIN (KIT 3, BUS, gone: its GLUE here; its
@@ -1229,7 +1234,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = &dx_glue;
         return &GLUE_DESC;
     }
-    if (ENGINES[eng_idx(TSEL->eng_req)] == &ENG_DRUM && pg->fam == FAM_EDIT && slot == 3u && id == P_SIMG &&
+    if (ENGINES[eng_idx(TSEL->eng_req)] == ENGP_DRUM && pg->fam == FAM_EDIT && slot == 3u && id == P_SIMG &&
         pg->title[0] == 'F') {                          /* (V10.7.63) a kit's FILTER: its IMAGE (STEREO gone; DIST: SENDS's) */
         *valp = &TSEL->p[P_DXIMG];
         return &DXIMG_DESC;

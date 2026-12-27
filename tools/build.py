@@ -576,14 +576,32 @@ def layout_check(rows, mapt, symt):
     return moved
 
 
+ENGINES_OPTIONAL = ("ANALOG", "DRUM", "PHASE", "LOFI", "FORMANT", "WHEEL", "STRING", "WAVE", "WEST", "FM6", "MUTANT", "ANIMAL", "INPUT")
+def engines_off():
+    """FELUCCA_ENGINES_OFF: the optional engines left out (their core.h names; MATH LOFI, VOICE FORMANT, EXT INPUT too)"""
+    alias = {"MATH": "LOFI", "VOICE": "FORMANT", "EXT": "INPUT", "DRUMX": "DRUM", "DRUM-X": "DRUM"}
+    want = [alias.get(x.strip().upper(), x.strip().upper()) for x in os.environ.get("FELUCCA_ENGINES_OFF", "").split(",") if x.strip()]
+    bad = [x for x in want if x not in ENGINES_OPTIONAL]
+    if bad:
+        raise SystemExit(f"FELUCCA_ENGINES_OFF: no engine {bad}")
+    if set(want) >= set(ENGINES_OPTIONAL):
+        raise SystemExit("FELUCCA_ENGINES_OFF: a build needs one engine at least")
+    return set(want)
 def build_app():
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC", "FELUCCA_CONSOLE_VERBOSE",
                  "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_FM4",
-                 "FELUCCA_CDC_DEFAULT", "FELUCCA_BT", "FELUCCA_SEG2", "FELUCCA_GEN"):   # (GEN: core.h)
+                 "FELUCCA_CDC_DEFAULT", "FELUCCA_BT", "FELUCCA_SEG2", "FELUCCA_GEN",   # (GEN: core.h)
+                 "FELUCCA_DRUMR", "FELUCCA_ELEC"):   # (V10.9.68: the extra engines, Studio's picker: engine-build.yml extras)
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
+    # (V10.9.66, JIANT Studio's engine picker) FELUCCA_ENGINES_OFF="WHEEL,ANIMAL": those engines left out of the build
+    # (core.h FELUCCA_ENG_*: their slots ENG_GONE's, their code out by the linker); FELUCCA_ENG_<NAME>=0 the same, one
+    for e in ENGINES_OPTIONAL:
+        v = "0" if e in engines_off() else os.environ.get(f"FELUCCA_ENG_{e}")
+        if v in ("0", "1"):
+            flags.append(f"-DFELUCCA_ENG_{e}={v}")
     v = os.environ.get("FELUCCA_USB_LAYOUT")   # firmware/src/usb.c: how the USB composite presents itself (#67), 0..3
     if v in ("0", "1", "2", "3"):
         flags.append(f"-DFELUCCA_USB_LAYOUT={v}")
@@ -1207,8 +1225,10 @@ def check(img, syms, dis, rt):
     notes.append(f"LOWBUF {sym('_low_end') - sym('_low_start')} B of 32768 B (linker-enforced)")
     if bss > 96 * 1024:
         errors.append("RAM region overflow")
-    if POOL_END - pool_top < 8192:                # keep >= 8 KiB of the pool spare
-        errors.append(f"pool headroom {POOL_END - pool_top} B < 8192 B")
+    room = int(os.environ.get("FELUCCA_POOL_HEADROOM", "8192"))   # (V10.9.68) keep >= 8 KiB of the pool spare (a margin
+    # to grow in: nothing runs there); a Studio build with extra engines (engine-build.yml) keeps 1 KiB
+    if POOL_END - pool_top < room:
+        errors.append(f"pool headroom {POOL_END - pool_top} B < {room} B")
     # (JIANT 0.6.78) the RAM code at the pool's top: a call reaches +-4 MiB (app.ld), so from the lowest RAM code
     # address the XIP image must end within 4 MiB; and the room left for RAM code
     # (0.7.5) what must be in reach is what RAM code calls, not the whole image: the calls in .ram_text (none),
