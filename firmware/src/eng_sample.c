@@ -43,8 +43,8 @@ static const preset_t SAMPLE_PRESETS[] = {
 #define SV_HI(v) ((uint32_t)(v)->s[1] >> 16)
 #define SV_MODE(v) ((uint32_t)(v)->s[5] & 0xFFu)
 #define SV_SLOT(v) ((uint32_t)(v)->s[5] >> 8 & 0xFFu)
-#define SV_DIR 0x10000                                  /* s[5]: backwards (REV, PING's way back) */
-#define SV_DONE 0x20000                                 /* s[5]: the region played (ONE, REV, SLICE): silence */
+#define SV_DIR (1 << 16)                                 /* s[5]: backwards (REV, PING's way back) */
+#define SV_DONE (2 << 16)                                /* s[5]: the region played (ONE, REV, SLICE): silence */
 
 /* the rate a frame at Q16 for a voice at inc (pitch_inc of its note), st semitones up: the slot's root its own */
 static uint32_t smp_rate(uint32_t inc, const smp_t *s, int32_t st)
