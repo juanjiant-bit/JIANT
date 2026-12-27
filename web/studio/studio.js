@@ -777,7 +777,7 @@ const emuV = () => state.emuVer ?? "";
 /* (V10.9.69) the installer's version: the public one or the beta's (preview/webapp/installer, web/PREVIEW's), FM only */
 let instCh = "stable";
 try { if (localStorage.getItem("jiant.studio.instch") === "beta") instCh = "beta"; } catch (_) {}
-const BETA_VER = "V10.9.70";
+const BETA_VER = "V10.9.71";
 function ichRender() {
   const row = $("ichrow"); if (!row) return;
   row.hidden = state.fw !== "fm";
@@ -3952,8 +3952,8 @@ const EG = [   // the build's names (core.h FELUCCA_ENG_*), the device's (INFO),
 ];
 // (V10.9.68) the engines a build can put in (engine-build.yml extras): each lives inside another, kept with it
 const EGX = [
-  { id: "DRUMR", nm: "DRUM-R", in: "DRUM", c: "#e74c3c", sz: 15532, es: "Batería real: golpes rearmados de grabaciones (bombo, snare, hats, toms, objetos). Nuevas voces REAL en SOUND 3 › WAVE de DRUM-X.", en: "Real drums: hits rebuilt from recordings (kick, snare, hats, toms, objects). New REAL voices in DRUM-X's SOUND 3 › WAVE." },
-  { id: "ELEC", nm: "ELÉCTRICA", in: "STRING", c: "#b9770e", sz: 1896, es: "Bajo y guitarra eléctricos: pastilla, ampli y caja, acordes rasgueados. EXCITE EBASS / EGTR de STRING.", en: "Electric bass and guitar: pickup, amp and cabinet, strummed chords. STRING's EBASS / EGTR EXCITE." },
+  { id: "DRUMR", nm: "DRUM-R", in: "DRUM", c: "#e74c3c", sz: 15532, es: "Batería real sintetizada (bombo, snare, hats, toms, objetos). En el FM-1: el preset DRUM-R, el último de DRUM-X, y las voces REAL en SOUND 3 › WAVE.", en: "Real drums, synthesized (kick, snare, hats, toms, objects). On the FM-1: the DRUM-R preset, DRUM-X's last, and the REAL voices in SOUND 3 › WAVE." },
+  { id: "ELEC", nm: "ELÉCTRICA", in: "STRING", c: "#b9770e", sz: 1896, es: "Bajo y guitarra eléctricos: pastilla, ampli y caja, acordes rasgueados. En el FM-1: los presets E.BASS a E.GTR LEAD de STRING (EXCITE EBASS / EGTR).", en: "Electric bass and guitar: pickup, amp and cabinet, strummed chords. On the FM-1: STRING's presets E.BASS to E.GTR LEAD (EXCITE EBASS / EGTR)." },
 ];
 // core.h ENGI_FALLBACK: the engine a left-out engine's sounds play as (the first kept, in this order)
 const EG_FALLBACK = ["ANALOG", "PHASE", "WAVE", "WEST", "WHEEL", "STRING", "FM6", "MUTANT", "LOFI", "FORMANT", "ANIMAL", "DRUM", "INPUT"];
