@@ -647,6 +647,8 @@ recipes: [
 
 // ------------------------------------------------------------------------------------------- what's new (README's changelog, digested)
 news: [
+  {v: "V10.9.72 (beta)", items: [
+    ["GEN se puede sacar del firmware desde Studio › MOTORES: libera ~27 KB.", "GEN can be left out of the firmware in Studio › ENGINES: it frees ~27 KB."]]},
   {v: "V10.9.71 (beta)", items: [
     ["DRUM-R aparece como el último preset de DRUM-X (sus ocho voces REAL).", "DRUM-R shows up as DRUM-X's last preset (its eight REAL voices)."]]},
   {v: "V10.9.70 (beta)", items: [
