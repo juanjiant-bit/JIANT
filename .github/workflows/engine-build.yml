@@ -4,7 +4,7 @@
 # its own (tag eng-<key>: the package, its manifest), or the flash each engine takes (sizes: one build per engine left
 # out, tag eng-sizes). Started by the Studio's relay (tools/studio_worker: workflow_dispatch), never by a push.
 name: JIANT FM engine picker build
-run-name: engine picker ${{ inputs.key }} (${{ inputs.engines }}${{ inputs.extras && format(' +{0}', inputs.extras) || '' }})
+run-name: engine picker ${{ inputs.key }} (${{ inputs.engines }}${{ inputs.extras && format(' +{0}', inputs.extras) || '' }}${{ inputs.board && inputs.board != 'fm1' && format(' {0}', inputs.board) || '' }})
 on:
   workflow_dispatch:
     inputs:
@@ -23,6 +23,10 @@ on:
         description: "(V10.9.68) the extra engines put in, comma separated (DRUMR ELEC: tools/build.py FELUCCA_DRUMR, FELUCCA_ELEC)"
         required: false
         default: ""
+      board:
+        description: "(V10.9.71) fm1, or the SMK-37: smk37-pro, smk37-elite, smk37-pro-save, smk37-elite-save (-save: the build that stores, FELUCCA_SMK_FLASH=1); ref then an SMK port's commit (web/SMK_BASE)"
+        required: false
+        default: fm1
 permissions:
   contents: write
 concurrency:
@@ -66,8 +70,18 @@ jobs:
           OFF: ${{ inputs.engines }}
           EXTRAS: ${{ inputs.extras }}
           KEY: ${{ inputs.key }}
+          BOARD: ${{ inputs.board || 'fm1' }}
         run: |
           set -euo pipefail
+          # (V10.9.71) the SMK-37: its model and whether it stores, its own sound layout and package
+          case "$BOARD" in
+            fm1) BARGS=""; LAYOUT=tools/audio_layout.txt; PKG=build/felucca.fwsc; NAME="JIANT-FM-$KEY.fwsc"; SAVE=0;;
+            smk37-pro|smk37-elite|smk37-pro-save|smk37-elite-save)
+              M=${BOARD#smk37-}; M=${M%-save}; SAVE=0; case "$BOARD" in *-save) SAVE=1;; esac
+              BARGS="--board smk37 --model $M"; LAYOUT=tools/audio_layout_smk37.txt
+              PKG=build/smk37-$M/felucca-smk37-$M.fwsc; NAME="JIANT-FM-$BOARD-$KEY.fwsc";;
+            *) echo "::error::no board $BOARD"; exit 1;;
+          esac
           python3 -c "import sys;sys.path.insert(0,'tools');import build;build.generate()"
           mkdir -p out
           size() { grep -o "image [0-9]* B of the [0-9]* B slot" "$1" | tail -1; }
@@ -92,14 +106,16 @@ jobs:
           on() { case ",$2," in *",$1,"*) echo 1;; *) echo 0;; esac; }   # (an extra engine in the list $2)
           one() {   # $1 the engines off, $2 the extras in; the log's image size
             rm -rf build/out 2>/dev/null || true
-            git checkout -- tools/audio_layout.txt
-            FELUCCA_POOL_HEADROOM=$([ -n "${2:-}" ] && echo 1024 || echo 8192) FELUCCA_DRUMR=$(on DRUMR "${2:-}") FELUCCA_ELEC=$(on ELEC "${2:-}") FELUCCA_REPIN=keep FELUCCA_ENGINES_OFF="$1" python3 tools/build.py > /tmp/b.log 2>&1 || { echo "build without [$1] failed:" >&2; grep -v "^\s*$" /tmp/b.log | tail -60 >&2; [ -n "$1" ] && grep -q overflowed /tmp/b.log && explain "$1"; return 1; }
+            git checkout -- "$LAYOUT"
+            b() { FELUCCA_SMK_FLASH=$SAVE FELUCCA_POOL_HEADROOM=$([ -n "${2:-}" ] && echo 1024 || echo 8192) FELUCCA_DRUMR=$(on DRUMR "${2:-}") FELUCCA_ELEC=$(on ELEC "${2:-}") FELUCCA_REPIN=$3 FELUCCA_ENGINES_OFF="$1" python3 tools/build.py $BARGS > /tmp/b.log 2>&1; }
+            # (the SMK-37: its layout recorded anew when keep's order no longer holds the sound, as smk37.yml)
+            b "$1" "${2:-}" keep || { [ "$BOARD" != fm1 ] && git checkout -- "$LAYOUT" && b "$1" "${2:-}" 1; } || { echo "build without [$1] failed:" >&2; grep -v "^\s*$" /tmp/b.log | tail -60 >&2; [ -n "$1" ] && grep -q overflowed /tmp/b.log && explain "$1"; return 1; }
             size /tmp/b.log
           }
           if [ "$OFF" = sizes ]; then
             # every engine's flash: the build with it left out against the build with all (the slot's free bytes too)
             base=$(one "" | awk '{print $2}'); slot=$(size /tmp/b.log | awk '{print $6}')
-            echo "{\"commit\": \"$(git rev-parse HEAD)\", \"slot\": $slot, \"image\": $base, \"engines\": {" > out/engine-sizes.json
+            echo "{\"commit\": \"$(git rev-parse HEAD)\", \"board\": \"$BOARD\", \"slot\": $slot, \"image\": $base, \"engines\": {" > out/engine-sizes.json
             sep=""
             for e in ANALOG DRUM PHASE LOFI FORMANT WHEEL STRING WAVE WEST FM6 MUTANT ANIMAL INPUT; do
               if s=$(one "$e" | awk '{print $2}') && [ -n "$s" ]; then d=$((base - s)); else d=-1; fi
@@ -121,18 +137,23 @@ jobs:
             line=$(one "$OFF" "$EXTRAS")
             echo "$line"
             set -- $line
-            cp build/felucca.fwsc "out/JIANT-FM-$KEY.fwsc"
-            printf '{"key": "%s", "commit": "%s", "off": "%s", "extras": "%s", "image": %s, "slot": %s}\n' \
-              "$KEY" "$(git rev-parse HEAD)" "$OFF" "$EXTRAS" "$2" "$6" > out/manifest.json
+            if [ "$BOARD" != fm1 ]; then   # (the SMK-37's package checks: its identity, the stock layout, no record lookalike)
+              N="SMK-37 Pro"; [ "$M" = elite ] && N="SMK-37 Elite"
+              python3 tests/smk_pkg_test.py "$PKG" "${N}_909" "build/smk37-$M/felucca.bin"
+            fi
+            cp "$PKG" "out/$NAME"
+            printf '{"key": "%s", "commit": "%s", "board": "%s", "off": "%s", "extras": "%s", "image": %s, "slot": %s}\n' \
+              "$KEY" "$(git rev-parse HEAD)" "$BOARD" "$OFF" "$EXTRAS" "$2" "$6" > out/manifest.json
             cat out/manifest.json
           fi
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           KEY: ${{ inputs.key }}
+          BOARD: ${{ inputs.board || 'fm1' }}
         run: |
           set -euo pipefail
           tag="eng-$KEY"
           gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$tag" out/* --target "$(git rev-parse HEAD)" --title "JIANT FM engine picker $KEY" \
+          gh release create "$tag" out/* --target "$(git rev-parse HEAD)" --title "JIANT FM engine picker $KEY$([ "$BOARD" != fm1 ] && echo " ($BOARD)")" \
             --notes "A JIANT FM build from JIANT Studio's engine picker (${{ inputs.engines }}). GPL-3.0; source: this commit." --prerelease
