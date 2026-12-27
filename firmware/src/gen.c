@@ -3604,7 +3604,8 @@ C2_IN static __attribute__((noinline)) void gen_make(void)   /* (the second code
     song.g[G_DMOD] = (int16_t)(wet >= 70u ? grr(20, 50) : g->human >= 40u && gch(50) ? grr(10, 36) : 0);   /* (0.6.97: the
                                                          * tape's wobble on the long tails) */
     /* (the grain delay's PITCH and SPRAY, ALL TR: 0, the clean base's) */
-    song.g[G_RTYPE] = (int16_t)(gcpu_lite > 1u ? 0u : GRT_NOW[g->rtype % 5u]);   /* (V10.7.39, gcpu_fit: CLOUD's
+    song.g[G_RTYPE] = (int16_t)(gcpu_lite > 1u ? 0u : GRT_NOW[g->rtype % 5u]);
+    rev_follow = 1;                                     /* (V10.9.69: the PRE below kept, ui_input.c) */   /* (V10.7.39, gcpu_fit: CLOUD's
                                                          * grains given up for SHIMR's wash for the CPU) */
     song.g[G_RSIZE] = (int16_t)clamp(grr(40, 80) + (int32_t)wet / 2, 0, 127);
     song.g[G_RRATE] = (int16_t)grr(10, 60);

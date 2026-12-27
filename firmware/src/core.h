@@ -22,6 +22,8 @@
 #define FELUCCA_HOST_POWER 0
 #endif
 #define VOICES_ALL (FELUCCA_HOST_POWER ? NPART * NVOICE : NVOICE)   /* the voices all parts may share at most */
+static uint8_t rev_follow;      /* (V10.9.69, ports/core_test) a project loaded / GEN's song / the reset: the reverb's TYPE taken
+                                 * as it comes (ui_input.c), its PRE kept; only a TYPE turned by hand starts PRE at 0 */
 #define NSTEP 64
 #define HALF_FRAMES 128          /* I2S half buffer: 2.9 ms at 44.1 kHz (a key waits 0..1 half, then plays 1 half later).
                                   * Rendered in blocks of CTL samples (felucca_tables.h, tools/gen_tables.py: 64 since 0.9.9
