@@ -1776,7 +1776,7 @@ static int project_restore_runtime(const project_t *input)
     for (i = 0; i < G_COUNT; i++)
         if (i != G_SLOT && i != G_LOAD && i != G_SAVE)
             song.g[i] = (int16_t)clamp(p->g[i], GP[i].min, GP[i].max);
-    rev_follow = 1;                                     /* (V10.9.69: its reverb's PRE kept, ui_input.c) */
+    rev_rt0 = 0xFFu;                                    /* (V10.9.69: its reverb's PRE kept, ui_input.c) */
     for (k = 0; k < NTRK; k++) {
         track_t *t = &trk[k];
         t->seq_fit = fit_valid(p->fit[k]);

@@ -78,8 +78,9 @@
 #define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - 2 - FELUCCA_ENG_OFF_N)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
                                                 * in the display order of engines.c ENGINE_ORDER (JIANT SAMPLE 4 and
                                                 * TRIO 6: retired; PHYS 9 is WAVE's now) */
-static uint8_t rev_follow;      /* (V10.9.69) a project loaded / GEN's song / the reset: the reverb's TYPE taken as it comes
-                                 * (ui_input.c), its PRE kept; only a TYPE turned by hand starts PRE at 0 */
+static uint8_t rev_rt0 = 0xFFu; /* (ui_input.c) the reverb's TYPE of the last frame; 0xFF (V10.9.69: set so by a project loaded
+                                 * and GEN's song) takes the TYPE as it comes, its PRE kept: only a TYPE turned by hand
+                                 * starts PRE at 0 */
 /* (JIANT 0.6.71) the second core (hal/fm1_multicore.h; fx.c mix_block hands it some synth tracks). MC_CPU(): the core
  * running this, for the scratch each core has its own of (fx.c part_buf and the mix, mod.c's matrix, fm6_core.c's
  * buses, voice.c's filter flags). The host (tests): no second core; mc_host runs its jobs at once, as core 1 */

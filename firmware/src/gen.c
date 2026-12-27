@@ -3606,7 +3606,7 @@ C2_IN static __attribute__((noinline)) void gen_make(void)   /* (the second code
     /* (the grain delay's PITCH and SPRAY, ALL TR: 0, the clean base's) */
     song.g[G_RTYPE] = (int16_t)(gcpu_lite > 1u ? 0u : GRT_NOW[g->rtype % 5u]);   /* (V10.7.39, gcpu_fit: CLOUD's
                                                          * grains given up for SHIMR's wash for the CPU) */
-    rev_follow = 1;                                     /* (V10.9.69: the PRE below kept, ui_input.c) */
+    rev_rt0 = 0xFFu;                                    /* (V10.9.69: the PRE below kept, ui_input.c) */
     song.g[G_RSIZE] = (int16_t)clamp(grr(40, 80) + (int32_t)wet / 2, 0, 127);
     song.g[G_RRATE] = (int16_t)grr(10, 60);
     song.g[G_RWIDE] = (int16_t)grr(40, 100);

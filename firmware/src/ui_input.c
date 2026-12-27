@@ -2816,18 +2816,13 @@ static void ui_input_frame(void)
     mom_poll();                                         /* (0.9.9-seq2e) MOMENTARY's glide back, its header tag */
     {   /* (JIANT 0.6.5) RESO's PITCH and FOLW live in PRE's and DAMP's slots: into RESO a ROOM's values become theirs
          * (DAMP past FOLW's T6: OFF; PRE past 14: 14), out of it the reverb's own defaults back */
-        static uint8_t rt0 = 0xFFu;
         uint32_t rt = (uint32_t)song.g[G_RTYPE];
         /* (V10.9.31: RESO gone) PRE (ROOM) and AIR (CLOUD) share the slot: from one to the other it starts at 0 */
-        if (rev_follow) {                               /* (V10.9.69) a project loaded, GEN's song: its PRE is its own (it
-            rev_follow = 0;                             * was 0 after loading one whose TYPE differed from the one playing) */
-            rt0 = (uint8_t)rt;
-        }
-        if (rt0 != 0xFFu && rt0 != rt)
+        if (rev_rt0 != 0xFFu && rev_rt0 != rt)
             song.g[G_RPRE] = 0;
         if (rt != 1u && song.g[G_RPRE] < 0) song.g[G_RPRE] = 0;
         if (rt == 1u && song.g[G_RPRE] > 24) song.g[G_RPRE] = 24;
-        rt0 = (uint8_t)rt;
+        rev_rt0 = (uint8_t)rt;
     }
 #if !FELUCCA_FM4
     for (k = 0; k < NTRK; k++)                          /* a DIGITAL sound any other way (the paths convert it */
