@@ -83,4 +83,5 @@ if [ -n "$ELFS" ]; then
     run "linked images: ui.c anim_st (in dc_hash) and smp.c's arena on a 4-byte boundary (no misaligned word access)" \
         python3 tests/pool_align_test.py $ELFS
 fi
+${CC:-cc} -O1 -Wall -Wno-unused-function -o /tmp/smk_usb_midi_test tests/smk_usb_midi_test.c && /tmp/smk_usb_midi_test || fail=1   # (V10.9.56) USB > MIDI
 [ $fail -eq 0 ] && echo "SMK-37 HOST TESTS PASSED" || { echo "SMK-37 HOST TESTS FAILED"; exit 1; }
