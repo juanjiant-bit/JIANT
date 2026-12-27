@@ -1,7 +1,7 @@
 # JIANT FM — User Manual
 
 **JIANT FM V10.9.26 · BIO Synthetic System, for the M-VAVE FM-1** (public release; the beta V10.9.51 is in
-[New in the beta V10.9.72](#new-in-the-beta-v10972-since-v10926), what changed since V10.9.20 is in
+[New in the beta V10.9.73](#new-in-the-beta-v10973-since-v10926), what changed since V10.9.20 is in
 [New in V10.9.26](#new-in-v10926-since-v10925), since V10.9.07 in
 [New in V10.9.20](#new-in-v10920-since-v10907), since V10.9.03 in
 [New in V10.9.07](#new-in-v10907-since-v10903), since V10.9.02 in
@@ -54,9 +54,15 @@ public version) or earlier: [What's new in this version](#whats-new-in-this-vers
 
 ## What's new in this version
 
-### New in the beta V10.9.72 (since V10.9.26)
+### New in the beta V10.9.73 (since V10.9.26)
 
-The beta V10.9.72 (the installer's beta and the site's emulator) brings everything from the betas V10.9.28 to V10.9.72.
+The beta V10.9.73 (the installer's beta and the site's emulator) brings everything from the betas V10.9.28 to V10.9.73.
+
+- **SAMPLER** (V10.9.73), an engine you add in Studio › ENGINES: it records and plays 8 sample slots. EDIT 1: SLOT,
+  START, LENGTH, MODE (ONE, GATE, LOOP, PING, REV, SLICE). EDIT 2: TUNE, SRC (IN: the USB audio input; MAIN: what the
+  FM-1 plays; IN+MAIN), BARS (a beat to 4 bars) and DO. OCT+ does the DO: REC records into the SLOT (playing: from the
+  next bar), SAVE keeps the samples (stopped), RESET empties the slot; OCT- stops a take. With SAMPLER the firmware has
+  4 songs (5 and 6 keep the samples) and the delay reaches half as far.
 
 - **DRUM-R and ELÉCTRICA** (V10.9.68), two new engines you add from JIANT Studio › SOUNDS › ENGINES › "New engines to
   add" (the everyday firmware does not have them: no room). **DRUM-R**: eight REAL voices in DRUM-X › SOUND 3 › WAVE

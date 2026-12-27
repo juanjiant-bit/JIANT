@@ -1,7 +1,7 @@
 # JIANT FM — Manual de usuario
 
 **JIANT FM V10.9.26 · BIO Synthetic System, para el M-VAVE FM-1** (versión pública; la beta V10.9.51 está en
-[Lo nuevo en la beta V10.9.72](#lo-nuevo-en-la-beta-v10972-desde-v10926), lo que cambió desde la V10.9.20
+[Lo nuevo en la beta V10.9.73](#lo-nuevo-en-la-beta-v10973-desde-v10926), lo que cambió desde la V10.9.20
 está en [Lo nuevo en V10.9.26](#lo-nuevo-en-v10926-desde-v10925), desde la V10.9.07 en [Lo nuevo en V10.9.20](#lo-nuevo-en-v10920-desde-v10907), desde la V10.9.03 en [Lo nuevo en V10.9.07](#lo-nuevo-en-v10907-desde-v10903), desde la V10.9.02 en [Lo nuevo en V10.9.03](#lo-nuevo-en-v10903-desde-v10902), desde la V10.8.99 en [Lo nuevo en V10.9.02](#lo-nuevo-en-v10902-desde-v10899), desde la V10.8.96 en [Lo nuevo en V10.8.99](#lo-nuevo-en-v10899-desde-v10896), lo que cambió desde la V10.8.82 en
 [Lo nuevo en V10.8.96](#lo-nuevo-en-v10896-desde-v10882); lo que cambió desde la V10.8.48 está en
 [Lo nuevo en V10.8.72](#lo-nuevo-en-v10872-desde-v10848); la V10.8.73 suma la zona extrema del OTT, DEPTH 85–100, la
@@ -49,9 +49,15 @@ versión pública) o de antes: [Qué hay de nuevo en esta versión](#qué-hay-de
 
 ## Qué hay de nuevo en esta versión
 
-### Lo nuevo en la beta V10.9.72 (desde V10.9.26)
+### Lo nuevo en la beta V10.9.73 (desde V10.9.26)
 
-La beta V10.9.72 (la beta del instalador y el emulador del sitio) trae todo lo de las betas V10.9.28 a V10.9.72.
+La beta V10.9.73 (la beta del instalador y el emulador del sitio) trae todo lo de las betas V10.9.28 a V10.9.73.
+
+- **SAMPLER** (V10.9.73), un motor que sumás desde Studio › MOTORES: graba y toca 8 lugares de samples. EDIT 1: SLOT,
+  START, LENGTH, MODE (ONE, GATE, LOOP, PING, REV, SLICE). EDIT 2: TUNE, SRC (IN: la entrada de audio USB; MAIN: lo que
+  suena el FM-1; IN+MAIN), BARS (un tiempo a 4 compases) y DO. OCT+ hace el DO: REC graba en el SLOT (sonando, desde el
+  compás siguiente), SAVE guarda los samples (con la música parada), RESET vacía el lugar; OCT- corta una toma. Con
+  SAMPLER el firmware tiene 4 canciones (la 5 y la 6 guardan los samples) y el delay llega a la mitad.
 
 - **DRUM-R y ELÉCTRICA** (V10.9.68), dos motores nuevos que sumás desde JIANT Studio › SONIDOS › MOTORES › "Motores
   nuevos para sumar" (el firmware de siempre no los trae: no hay lugar). **DRUM-R**: ocho voces REAL en DRUM-X › SOUND 3
