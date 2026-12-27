@@ -1384,7 +1384,7 @@ $("ebeditor").onclick = () => { go("ed"); const ed = edMake(); if (!ed.tracks.le
  * same origin: shown here in a frame), the download (the releases), its manual. The words are TEXT's (p<Name>...) */
 const GH = "https://github.com/juanjiant-bit/JIANT/blob/main/", RELEASES = "https://github.com/juanjiant-bit/JIANT/releases";
 const MAN = "../docs/guide/";
-const LIVE_RELEASE = RELEASES + "/tag/ports-live-V10.9.07-live1";   // the MPC Live app's release            // the manuals in HTML (tools/gen_manual_html.py), this site's
+const LIVE_RELEASE = RELEASES + "/tag/ports-live-V10.9.69-live1";   // the MPC Live app's release            // the manuals in HTML (tools/gen_manual_html.py), this site's
 const OUTLINE = {   // a device's outline where there is no picture (the pads, the keys)
   smk: '<svg viewBox="0 0 320 120" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="312" height="112" rx="10"/><rect x="16" y="14" width="44" height="34" rx="3"/>' +
        Array.from({ length: 8 }, (_, i) => `<rect x="${72 + i * 26}" y="16" width="20" height="13" rx="2"/><rect x="${72 + i * 26}" y="34" width="20" height="13" rx="2"/>`).join("") +
@@ -1408,7 +1408,7 @@ const PORTS = [
     links: [["portTry", "#try:smk37"], ["portManual", MAN + "smk37.html"], ["portBuild", GH + "docs/SMK37.md"], ["smkInstaller", "smk37/index.html"], ["smkRescue", "smk37/index.html#actualizar"]] },
   { id: "mpc", name: "pMpcTitle", text: "pMpcText", points: ["pMpc1", "pMpc2"], state: ["stPreview", "soon"], pic: OUTLINE.mpc,
     shots: [["img/mpc.webp", "shotMpc"]], whole: true,           // (the unit stands upright: all of it shown)
-    links: [["portTry", "#try:mpc"], ["portManual", MAN + "mpc-sample.html"], ["portDownload", RELEASES], ["portInstall", MAN + "mpc-sample.html#release"]] },
+    links: [["portTry", "#try:mpc"], ["portManual", MAN + "mpc-sample.html"], ["portDownload", RELEASES + "/tag/ports-V10.9.69-mpc1"], ["portInstall", MAN + "mpc-sample.html#release"]] },
   // (the MPC Live / One / Key / X / Force: a full-screen app from a USB stick; no emulator panel for it)
   { id: "mpclive", name: "pLiveTitle", text: "pLiveText", points: ["pLive1", "pLive2"], state: ["stPreview", "soon"], pic: OUTLINE.live,
     shots: [["img/mpc-live.webp", "shotLive"]],
