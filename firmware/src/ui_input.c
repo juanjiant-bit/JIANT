@@ -2819,6 +2819,10 @@ static void ui_input_frame(void)
         static uint8_t rt0 = 0xFFu;
         uint32_t rt = (uint32_t)song.g[G_RTYPE];
         /* (V10.9.31: RESO gone) PRE (ROOM) and AIR (CLOUD) share the slot: from one to the other it starts at 0 */
+        if (rev_follow) {                               /* (V10.9.69) a project loaded, GEN's song: its PRE is its own (it
+            rev_follow = 0;                             * was 0 after loading one whose TYPE differed from the one playing) */
+            rt0 = (uint8_t)rt;
+        }
         if (rt0 != 0xFFu && rt0 != rt)
             song.g[G_RPRE] = 0;
         if (rt != 1u && song.g[G_RPRE] < 0) song.g[G_RPRE] = 0;
