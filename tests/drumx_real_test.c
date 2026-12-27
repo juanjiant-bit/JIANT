@@ -65,6 +65,13 @@ int main(int argc, char **argv)
       snprintf(w, sizeof w, "R HATCL tight shorter than loose (%u vs %u)", a, b); rok(a < b, w); }
     { double a, b; render(1, DXP_NOISE, 64, 0, RN, &end); a = energy(FS / 20u, FS / 4u); render(1, DXP_NOISE, 10, 0, RN, &end); b = energy(FS / 20u, FS / 4u);
       snprintf(w, sizeof w, "R SNARE NOISE down: less texture (%.3g vs %.3g)", b, a); rok(b < a, w); }
+    { uint32_t l, ok = 1, n = ENGP_DRUM->npresets;       /* (V10.9.71) DRUM-R's kit preset: the last DRUM preset, every lane REAL */
+      ok = n == DX_NKIT + 2u && !strcmp(ENGP_DRUM->presets[n - 1u].name, "DRUM-R");
+      dx_kit_load(n - 1u);
+      for (l = 0; l < 8u; l++) ok &= dx_fml[l] == DXR_RLB + l && dx_kit[l].a[DXP_PITCH] == 64;
+      dx_kit_load(0u);
+      ok &= dx_fml[0] < DXR_RLB;
+      rok(ok, "the DRUM-R preset: the last DRUM preset, its eight lanes the REAL voices; DRUM-X's kit back after"); }
     printf("drumx real: %d fail\n", bad);
     return bad != 0;
 }

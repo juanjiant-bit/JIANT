@@ -740,8 +740,12 @@ static const preset_t DRUM_PRESETS[] = {                /* (0.7.2) one a factory
     {"LATIN PERC", {60, 64, 64, 64, 64, 0, 0, 0}, {0, 100, 127, 100}, 0, TAG(DRUM), FX(0, 0, 0, 0), PAT(12), .mod = R_KIT},   /* (V10.7.8) */
     {"GLITCH FM", {60, 66, 84, 50, 64, 30, 0, 50}, {0, 100, 127, 100}, 0, TAG(DRUM), FX(12, 0, 0, 0), PAT(12), .mod = R_KIT},   /* (V10.7.79) */
     {"MATH LAB", {64, 64, 70, 60, 60, 0, 20, 20}, {0, 100, 127, 100}, 0, TAG(DRUM), FX(0, 0, 10, 0), PAT(12), .mod = R_KIT},   /* (V10.7.79: DRUM-X's kit) */
+#if FELUCCA_DRUMR
+    {"DRUM-R", DRUM_KIT_E, {0, 100, 127, 100}, 0, TAG(DRUM), FX(0, 0, 0, 0), PAT(12), .mod = R_KIT},   /* (V10.9.71, testers:
+                                                         * "the new drums weren't there") DRUM-R's kit: its eight REAL voices */
+#endif
 };
-_Static_assert(sizeof DRUM_PRESETS / sizeof DRUM_PRESETS[0] == DX_NKIT + 1u, "a DRUM preset a kit (MATH LAB DRUM-X's)");
+_Static_assert(sizeof DRUM_PRESETS / sizeof DRUM_PRESETS[0] == DX_NKIT + 1u + FELUCCA_DRUMR, "a DRUM preset a kit (MATH LAB DRUM-X's; DRUM-R's last)");
 /* (V10.9.30, the owner: "snare and toms terrible, the kick could be better") a factory kit's KICK, SNARE and TOM the
  * REF voices (drumx_ref.c: BYTE's radio drums), their knobs at the reference's (64) and MORPH's B a harder hit:
  * bit 0 KICK 2 (else KICK 1), bit 1 SNARE 2 (else SNARE 1), bit 7 the kit's own (LATIN PERC: congas, a guiro; the MATH
@@ -768,7 +772,18 @@ static void dx_kit_load(uint32_t k)
 {
     const dx_kit_t *K;
     uint32_t l, f;
-    k %= DX_NKIT + 1u;
+    k %= DX_NKIT + 1u + FELUCCA_DRUMR;
+#if FELUCCA_DRUMR
+    if (k == DX_NKIT + 1u) {                            /* (V10.9.71) DRUM-R's kit: DRUM-X's, its eight lanes the REAL voices
+                                                         * (R KICK .. R OBJECT), their knobs as recorded (64) */
+        dx_kit_load(0u);
+        for (l = 0; l < 8u; l++) {
+            dx_fml[l] = (uint8_t)(DXR_RLB + l); dx_frt[l] = 0;
+            for (f = 0; f < DXP_N; f++) dx_kit[l].a[f] = dx_kit[l].b[f] = 64;
+        }
+        return;
+    }
+#endif
     K = &DX_KITS[k > DXK_GLFM ? 0u : k];
     memcpy(dx_kit, K->lane, sizeof dx_kit);
     memcpy(dx_lay, K->lay, sizeof dx_lay);
