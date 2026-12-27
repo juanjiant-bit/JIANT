@@ -11,8 +11,8 @@ on:
 permissions:
   contents: write
 env:
-  FM_VERSION: V10.9.69
-  FM_COMMIT: 2a075d44473c7e89e00a917ae5edf5c3459ad5ea
+  FM_VERSION: V10.9.71
+  FM_COMMIT: 712be56004bc99884a76c3123d1b066625fb5174
   EAR_VERSION: beta129
   EAR_COMMIT: 7ffd4494b03fa3844151b5cc206e8597c942da5d   # (0.4) smk37/ear-beta129's smk37-out-ear
   BYTE_VERSION: v1.9.7

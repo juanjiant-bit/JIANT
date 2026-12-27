@@ -4,7 +4,7 @@ App de Android que cambia el firmware de un **M-VAVE SMK-37 Pro / Elite que ya t
 el SMK-37 no escriben en su memoria, así que no pueden actualizarse ni volver a M-VAVE por USB (docs/SMK37.md). Esta app
 usa el modo de arranque del chip (WL80UBOOT, 4C4A:8057), con el teléfono y un cable OTG. No hace falta un RP2040.
 
-> **Estado: 0.4 (trae JIANT FM V10.9.69, también la versión que guarda, beta; JIANT BYTE v1.9.7 y JIANT EAR beta129, cada uno normal o arrancando como controlador MIDI). En un SMK-37 Pro real entró a UBOOT y contestó (clave 980F, memoria 856014); leer y escribir, sin probar.** El protocolo es el de `rescue/firmware` (FM-1); la lógica está probada
+> **Estado: 0.5 (trae JIANT FM V10.9.71, también la versión que guarda, beta; JIANT BYTE v1.9.7 y JIANT EAR beta129, cada uno normal o arrancando como controlador MIDI). En un SMK-37 Pro real entró a UBOOT y contestó (clave 980F, memoria 856014); leer y escribir, sin probar.** El protocolo es el de `rescue/firmware` (FM-1); la lógica está probada
 > contra un SMK-37 simulado (`test/run.sh`). Bajo tu responsabilidad.
 
 ## Uso
