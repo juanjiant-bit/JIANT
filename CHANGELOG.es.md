@@ -6,7 +6,8 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
-| V10.9.71 | 2026-12-27 | Beta (la beta del instalador) |
+| V10.9.72 | 2026-12-27 | Beta (la beta del instalador) |
+| V10.9.71 | 2026-12-27 | Beta |
 | V10.9.70 | 2026-12-27 | Beta |
 | V10.9.69 | 2026-12-26 | Beta |
 | V10.9.68 | 2026-12-26 | Beta |
@@ -97,6 +98,10 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 > al final.
 
 ---
+
+## V10.9.72 (beta) — firmware sin GEN (2026-12-27)
+
+- **GEN se puede sacar del firmware** desde Studio › SONIDOS › MOTORES ("Otras partes de JIANT"): libera ~27 KB, más que cualquier motor, para sumar otros. Se van las páginas GEN de HOME y TRACK GEN; quedan el secuenciador, EUCLID, los DICE de sonido y las secciones de las canciones.
 
 ## V10.9.71 (beta) — el preset DRUM-R (2026-12-27)
 

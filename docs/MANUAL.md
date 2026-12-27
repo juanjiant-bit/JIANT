@@ -1,7 +1,7 @@
 # JIANT FM — User Manual
 
 **JIANT FM V10.9.26 · BIO Synthetic System, for the M-VAVE FM-1** (public release; the beta V10.9.51 is in
-[New in the beta V10.9.71](#new-in-the-beta-v10971-since-v10926), what changed since V10.9.20 is in
+[New in the beta V10.9.72](#new-in-the-beta-v10972-since-v10926), what changed since V10.9.20 is in
 [New in V10.9.26](#new-in-v10926-since-v10925), since V10.9.07 in
 [New in V10.9.20](#new-in-v10920-since-v10907), since V10.9.03 in
 [New in V10.9.07](#new-in-v10907-since-v10903), since V10.9.02 in
@@ -54,9 +54,9 @@ public version) or earlier: [What's new in this version](#whats-new-in-this-vers
 
 ## What's new in this version
 
-### New in the beta V10.9.71 (since V10.9.26)
+### New in the beta V10.9.72 (since V10.9.26)
 
-The beta V10.9.71 (the installer's beta and the site's emulator) brings everything from the betas V10.9.28 to V10.9.71.
+The beta V10.9.72 (the installer's beta and the site's emulator) brings everything from the betas V10.9.28 to V10.9.72.
 
 - **DRUM-R and ELÉCTRICA** (V10.9.68), two new engines you add from JIANT Studio › SOUNDS › ENGINES › "New engines to
   add" (the everyday firmware does not have them: no room). **DRUM-R**: eight REAL voices in DRUM-X › SOUND 3 › WAVE
@@ -65,6 +65,8 @@ The beta V10.9.71 (the installer's beta and the site's emulator) brings everythi
   articulation, COLOR the snare's centre or edge and R OBJECT's material, PITCH which tom. **ELÉCTRICA**: in STRING,
   EXCITE **EBASS** and **EGTR**: a steel string, a pickup, an amp and a cabinet; BODY becomes DRIVE, TONE and STRUM (the
   chords' strum); five presets.
+- **Firmware without GEN** (V10.9.72): in Studio › ENGINES, "Other parts of JIANT" › GEN leaves it out and frees
+  ~27 KB. HOME's GEN pages and TRACK GEN go; the rest stays.
 - **Where the new engines are** (V10.9.71): DRUM-R is DRUM-X's last preset (and its REAL voices are in SOUND 3 ›
   WAVE); ELÉCTRICA is STRING's presets E.BASS to E.GTR LEAD. Only if you added them in Studio › ENGINES.
 - **Long notes and EDIT + PRESETS** (V10.9.70): on STEP, KNOB 3 (TIME) lengthens a note up to the pattern's length
@@ -1445,7 +1447,7 @@ before loads as it was. PROGRAM CHANGE keeps 0.9.8's numbers (see [14](#14-midi-
   (V10.8.49) DRUM-X's KIT 2 no longer has a GAIN of its own: LEVEL's is the one. A kit or project saved with that
   gain still sounds as it did.
 - **ANALOG**: two oscillators. WAVE: SAW, SQR, TRI, SIN, PWM, SYNC, RING, SAW3, **PLS3** (beta V10.9.48: SAW3 and PLS3
-  are replaced by **ACID**, a TB-303-style voice, see [New in the beta](#new-in-the-beta-v10971-since-v10926)) (V10.22: three pulses, oscillator 3 detuned the other way;
+  are replaced by **ACID**, a TB-303-style voice, see [New in the beta](#new-in-the-beta-v10972-since-v10926)) (V10.22: three pulses, oscillator 3 detuned the other way;
   MORPH sets the pulse width). Since V10.7.21 it has one page, **OSC**: WAVE, DETUNE, MIX and **INT**, oscillator 2's interval (±24 semitones); in **SAW3** and **PLS3** (V10.7.22) the page is WAVE, INT, **INT 3** (oscillator 3's own interval, V10.39; no noise in those two WAVEs) and DETUNE. CUT and RES are on FILTER, NOISE, DRIVE (and MIX in SAW3 / PLS3) on FOCUS, MORPH and DRIFT on MORE, GAIN on LEVEL (V10.8.44). A random choice (GEN, the dice) keeps INT and INT 3 at 0, a fourth, a fifth or an octave
   (V10.38). Its filter is per voice.
 - **FM6**: a six-operator FM engine (Dexed's msfa), 32 algorithms drawn on screen, four voices per track. The knobs of its two pages, **ALGO** (ALG, FEEDBK, MOD, RATIO) and **PATCH** (SLOT, MOD ENV, VEL MOD, SPREAD), are macros over the patch. **SLOT**: the factory patches F1–F8, OWN (an edited or imported patch) and B1–B32
