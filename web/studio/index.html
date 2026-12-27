@@ -1250,6 +1250,7 @@
   .egbar .egover{background:#c0392b}
   .egnew{font-size:.7em;letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border:1px solid currentColor;border-radius:9px;margin-left:6px;vertical-align:2px}
   .eghead{margin:18px 0 0}
+  .ichrow{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 14px}
   .egbarhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .eglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:12px 0}
   .egcard{display:flex;flex-direction:column;gap:6px;cursor:pointer}
@@ -1425,6 +1426,8 @@
   <section class="view" id="v-install" hidden>
     <div class="viewhead"><div><h1 data-t="vInstall"></h1><p class="vsub" id="insttitle"></p></div>
       <span class="seg" role="group" aria-label="Firmware"><button data-fw="fm" aria-pressed="true">JIANT FM</button><button data-fw="byte" aria-pressed="false">JIANT BYTE</button><button data-fw="ear" aria-pressed="false">JIANT EAR</button></span></div>
+    <div class="ichrow" id="ichrow"><span class="seg" role="group" aria-label="Version"><button data-ich="stable" aria-pressed="true" data-t="ichStable"></button><button data-ich="beta" aria-pressed="false" data-t="ichBeta"></button></span>
+      <span class="dim" id="ichnote"></span></div>
     <p class="note safe" data-t="instSafe"></p>
     <div class="framebox"><iframe id="f-install" title="Installer" loading="lazy"></iframe></div>
   </section>
@@ -1956,6 +1959,6 @@
 </div>
 <footer><span data-t="foot"></span> · <a href="../">JIANT FM</a> (<a href="https://github.com/juanjiant-bit/JIANT">GitHub</a>) · <a href="../../JIANT-BYTE/">JIANT BYTE</a> (<a href="https://github.com/juanjiant-bit/JIANT-BYTE">GitHub</a>) · GPL-3.0</footer>
 <script src="ear/webapp/editor/smpwav.js"></script>
-<script type="module" src="studio.js?v=10969-opz15"></script>
+<script type="module" src="studio.js?v=10969-opz15-ich"></script>
 </body>
 </html>
