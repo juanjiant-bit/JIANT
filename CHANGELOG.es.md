@@ -6,7 +6,8 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
-| V10.9.69 | 2026-12-26 | Beta (la beta del instalador) |
+| V10.9.70 | 2026-12-27 | Beta (la beta del instalador) |
+| V10.9.69 | 2026-12-26 | Beta |
 | V10.9.68 | 2026-12-26 | Beta |
 | V10.9.66 | 2026-12-25 | Beta |
 | V10.9.65 | 2026-12-25 | Beta |
@@ -95,6 +96,11 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 > al final.
 
 ---
+
+## V10.9.70 (beta) — notas largas y EDIT + PRESETS (2026-12-27)
+
+- **Notas más largas que 16 pasos**: en STEP, KNOB 3 (TIME) alarga una nota hasta el largo del patrón (LEN, hasta 64 pasos). Pedido en el Discord.
+- **EDIT mantenido + PRESETS** salta de motor en motor sin cerrar la tarjeta de EDIT (antes se cerraba). Al soltar EDIT no cambia de página, como antes.
 
 ## V10.9.69 (beta) — palm mute y bend en ELÉCTRICA (2026-12-26)
 

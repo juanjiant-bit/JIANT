@@ -777,7 +777,7 @@ const emuV = () => state.emuVer ?? "";
 /* (V10.9.69) the installer's version: the public one or the beta's (preview/webapp/installer, web/PREVIEW's), FM only */
 let instCh = "stable";
 try { if (localStorage.getItem("jiant.studio.instch") === "beta") instCh = "beta"; } catch (_) {}
-const BETA_VER = "V10.9.69";
+const BETA_VER = "V10.9.70";
 function ichRender() {
   const row = $("ichrow"); if (!row) return;
   row.hidden = state.fw !== "fm";
