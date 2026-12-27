@@ -17,6 +17,7 @@
 #include "eng_sample.c"
 #include "eng_drums.c"
 #include "eng_grain.c"
+#include "eng_resyn.c"             /* (JIANT EAR beta130) RESYN: a slot as a synth */
 #include "eng_ext.c"
 #include "ear_spec.c"           /* (EAR) a slot's spectrum for the pages (the shaping's picture) */
 
@@ -50,7 +51,8 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_DRUM,                   /* 10 (ENGI_DRUM): DRUM-S */
     &ENG_GONE,
     &ENG_RADIO,                  /* 12 (ENGI_RADIO, beta78) */
-    &ENG_GONE, &ENG_GONE,
+    &ENG_RESYN,                  /* 13 (ENGI_RESYN, beta130) */
+    &ENG_GONE,
     &ENG_EXT,                    /* 15 (ENGI_INPUT): EXT */
 };
 
@@ -61,8 +63,8 @@ static inline uint32_t eng_voice_weight(const engine_t *e) { (void)e; return 2u;
 static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES ? e : 0u; }
 
 /* the order the engines are shown in (PRESETS, the EDIT layer's keys, the editor's list) and PROGRAM CHANGE's */
-static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {ENGI_DRUM, ENGI_SAMPLE, ENGI_GRAIN, ENGI_INPUT, ENGI_RADIO};
-static const uint8_t ENGINE_PC_ORDER[NENG_SHOWN] = {ENGI_DRUM, ENGI_SAMPLE, ENGI_GRAIN, ENGI_INPUT, ENGI_RADIO};
+static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {ENGI_DRUM, ENGI_SAMPLE, ENGI_GRAIN, ENGI_RESYN, ENGI_INPUT, ENGI_RADIO};
+static const uint8_t ENGINE_PC_ORDER[NENG_SHOWN] = {ENGI_DRUM, ENGI_SAMPLE, ENGI_GRAIN, ENGI_RESYN, ENGI_INPUT, ENGI_RADIO};
 
 /* the engines one can pick, in ENGINE_ORDER: eng_ok(e), the n-th of them eng_vis(n), e's place among them eng_rank(e),
  * the next / previous one eng_step(e, dir) (wraps) */

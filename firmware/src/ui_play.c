@@ -744,11 +744,11 @@ static uint32_t pl_kind(void)
     if (ui.home && !ui.hlv && !ui.menu && !pl_layer) return ui.hset[0] == 1u ? PM_LIFE : PM_MAC;   /* (beta61) */
     if (ui.home && ui.hlv && !ui.menu && !pl_layer) {  /* (beta60) HOME TRACK: the track's sound, its engine's figure */
         const engine_t *e = trk_engp(TSEL);
-        return e == &ENG_SAMPLE ? PM_SAMPLE : e == &ENG_GRAIN ? PM_GRAIN : e == &ENG_DRUM ? PM_KIT : e == &ENG_RADIO ? PM_RADIO : PM_ENG;
+        return e == &ENG_SAMPLE || e == &ENG_RESYN ? PM_SAMPLE : e == &ENG_GRAIN ? PM_GRAIN : e == &ENG_DRUM ? PM_KIT : e == &ENG_RADIO ? PM_RADIO : PM_ENG;
     }
     if (pg->fam == FAM_EDIT && str_eq(pg->title, "EDIT 1")) {
         const engine_t *e = trk_engp(TSEL);
-        if (e == &ENG_SAMPLE) return PM_SAMPLE;
+        if (e == &ENG_SAMPLE || e == &ENG_RESYN) return PM_SAMPLE;
         if (e == &ENG_GRAIN) return PM_GRAIN;
         if (e == &ENG_DRUM) return PM_KIT;              /* (beta18) */
         if (e == &ENG_RADIO) return PM_RADIO;           /* (beta78: the receiver's dial) */
@@ -765,7 +765,7 @@ static uint32_t pl_kind(void)
     if (pg->fam == FAM_EDIT && pg->id[0] != ID_DL0) {   /* (beta85, the owner: "que todas las animaciones muestren algo del
                                                          * engine que representan") every page of the sound: its engine's */
         const engine_t *e = trk_engp(TSEL);
-        return e == &ENG_SAMPLE ? PM_SAMPLE : e == &ENG_GRAIN ? PM_GRAIN : e == &ENG_DRUM ? PM_KIT : e == &ENG_RADIO ? PM_RADIO : PM_ENG;
+        return e == &ENG_SAMPLE || e == &ENG_RESYN ? PM_SAMPLE : e == &ENG_GRAIN ? PM_GRAIN : e == &ENG_DRUM ? PM_KIT : e == &ENG_RADIO ? PM_RADIO : PM_ENG;
     }
 #endif
     if (pg->fam == FAM_EDIT && pg->id[0] == ID_PK0)
@@ -1170,11 +1170,15 @@ static void pm_sample(void)
     char b[24];
     const aafont_t *f;
     static const char *const MN[SM_N] = {"ONE", "GATE", "LOOP", "PING", "REV", "SLICE", "BEAT", "CHOP", "FREEZE"};
+    const int rz = t->engine == ENGI_RESYN;            /* (beta130) RESYN: the slot, POS to RANGE, its voices' places */
+    const char *mn;
+    if (rz) { ln = ear_x(t, RESYN_X, 0); mode = 0; }
+    mn = rz ? N_RS_MODE[clamp(t->p[P_E2], 0, 2)] : MN[mode];
     lo = st * 1000 / 128;
     hi = lo + (ln + 1) * (1000 - lo) / 128;
     if (sm && sm->fr) {
         fl_peaks(sm, 32);
-        for (k = 0; k < NVOICE && t->engine == ENGI_SAMPLE; k++) {   /* where each voice reads */
+        for (k = 0; k < NVOICE && (t->engine == ENGI_SAMPLE || rz); k++) {   /* where each voice reads */
             const voice_t *v = &t->v[k];
             const ear_v_t *ev = EV(t, v);
             if ((int32_t)(pl_lh[k & 7u] - last) > 0) last = pl_lh[k & 7u];
@@ -1222,9 +1226,9 @@ static void pm_sample(void)
         cv_text_on(e + 6, PL_CAPY(S, 13), &AF_S, d, ink, bg);
     }
     {   /* MODE: a pill on the right */
-        int32_t w = text_w(&AF_M, MN[mode]) + 16;
+        int32_t w = text_w(&AF_M, mn) + 16;
         pl_pill(232 - w, 2, w, 18, ink, bg);
-        pl_text_f(232 - w / 2, 11, &AF_M, MN[mode], bg, ink);
+        pl_text_f(232 - w / 2, 11, &AF_M, mn, bg, ink);
     }
 }
 #endif /* ! EAR_NOIR */
@@ -4367,7 +4371,7 @@ static uint32_t slot_users(uint32_t k)
     for (ti = 0; ti < trk_live && ti < NTRK; ti++) {
         const track_t *t = &trk[ti];
         uint32_t e = t->eng_req, s = (uint32_t)clamp(t->p[P_E0], 0, 16);
-        if (((e == ENGI_SAMPLE || e == ENGI_GRAIN) && s == k) || (e == ENGI_DRUM && (k >> 3) == (s & 1u)) ||
+        if (((e == ENGI_SAMPLE || e == ENGI_GRAIN || e == ENGI_RESYN) && s == k) || (e == ENGI_DRUM && (k >> 3) == (s & 1u)) ||
             (e == ENGI_RADIO && rd_xc(ti)->k == k))
             m |= 1u << ti;
     }
@@ -4779,12 +4783,14 @@ C2_FN static void pm_sample(void)
     static const char *const MN[SM_N] = {"ONE", "GATE", "LOOP", "PING", "REV", "SLICE", "BEAT", "CHOP", "FREEZE"};
     int32_t lo = t->p[P_E1] * 240 / 128, hi, bx[NVOICE], nb = 0, x, mid = (ik_y0 + ik_y1) / 2 + 8, am, kk = ik_kick(500);
     char b[16];
-    hi = lo + (t->p[P_E2] + 1) * (240 - lo) / 128;
+    const int rz = t->engine == ENGI_RESYN;            /* (beta130) RESYN: the slot, POS to RANGE, its voices' places */
+    if (rz) mode = 0;
+    hi = lo + ((rz ? ear_x(t, RESYN_X, 0) : t->p[P_E2]) + 1) * (240 - lo) / 128;
     pl_ground(IK_K);
     am = 40 + ik_e * 22 / 1000 + kk * og_sin((ik_t * 70u) & 0xFFFFu) / 32768 * 8 / 1000;   /* (a hit: it shivers) */
     if (sm && sm->fr) {
         ik_shape(sm);
-        for (k = 0; k < NVOICE && t->engine == ENGI_SAMPLE; k++) {
+        for (k = 0; k < NVOICE && (t->engine == ENGI_SAMPLE || rz); k++) {
             const voice_t *v = &t->v[k];
             const ear_v_t *ev = EV(t, v);
             if (v->active && !ev->done && ev->slot[0] == slot)
@@ -4811,7 +4817,7 @@ C2_FN static void pm_sample(void)
         pl_sq(px - 3 + (int32_t)k * 2, ik_y1 - 8, 6, 6, pl_card[1u + k].hot ? IK_W : ik_g(60));
     }
     str_cpy(b, sm && sm->fr ? sm->nm : pl_tr("VACIO", "EMPTY"), 12);
-    ik_label(b, MN[mode]);
+    ik_label(b, rz ? N_RS_MODE[clamp(t->p[P_E2], 0, 2)] : MN[mode]);
 }
 /* the other engines, and EDIT's pages with no figure of their own (beta65, the owner: "glitches frenéticos", then
  * "los glitch para lo otro", on the one grid): tears across the night thrown again every 45 ms, as many as K4 and the

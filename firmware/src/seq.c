@@ -359,7 +359,7 @@ static int32_t scale_steps(const track_t *t, int32_t n, int32_t d)
 static int32_t kb_home(const track_t *t)
 {
     const smp_t *s;
-    if (t->engine != ENGI_GRAIN && (t->engine != ENGI_SAMPLE || ear_x(t, SAMPLE_X, 0) != SK_PITCH))
+    if (t->engine != ENGI_GRAIN && t->engine != ENGI_RESYN && (t->engine != ENGI_SAMPLE || ear_x(t, SAMPLE_X, 0) != SK_PITCH))
         return 0;
     s = smp_get((uint32_t)clamp(t->p[P_E0], 0, GR_MST));
     return s && s->fr ? 12 * (((int32_t)s->root + 66) / 12 - 10) : 0;

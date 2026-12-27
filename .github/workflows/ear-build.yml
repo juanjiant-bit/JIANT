@@ -4,7 +4,7 @@
 name: EAR build
 on:
   push:
-    branches: ["ear/beta119*"]
+    branches: ["ear/beta119*", "ear/beta130*"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -76,7 +76,7 @@ jobs:
         with:
           name: ear-build
           path: out/
-      - name: The packages on ear-out/beta129 (a branch of files only, new commits)
+      - name: The packages on ear-out/beta130 (a branch of files only, new commits)
         if: success()
         shell: bash
         run: |
@@ -85,4 +85,4 @@ jobs:
           rm -rf /tmp/o && mkdir /tmp/o && cp out/*.fwsc out/*.wasm out/SHA256SUMS out/SOURCE_COMMIT /tmp/o/
           git init -q /tmp/ob && cd /tmp/ob && cp /tmp/o/* . && git add -A && git -c user.name="EAR build" -c user.email="ear-build@users.noreply.github.com" commit -qm "EAR build of $GITHUB_SHA"
           AUTH=$(git -C "$GITHUB_WORKSPACE" config --get http.https://github.com/.extraheader || true)
-          git -c http.https://github.com/.extraheader="$AUTH" push -q -f "https://github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/ear-out/beta129
+          git -c http.https://github.com/.extraheader="$AUTH" push -q -f "https://github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/ear-out/beta130
