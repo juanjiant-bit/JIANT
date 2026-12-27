@@ -701,6 +701,7 @@ static int page_visible(uint32_t i)
         return e == ENGI_ANALOG || ENGINES[e] == ENGP_PHASE;   /* (0.6.81: every ANALOG WAVE) */
     }
     if ((PAGES[i].graph == GR_EUCLID || PAGES[i].graph == GR_TRACKGEN) && gen_off()) return 0;   /* (V10.9.63) GENERATIVE OFF */
+    if (PAGES[i].graph == GR_TRACKGEN && !FELUCCA_FEAT_GEN) return 0;   /* (V10.9.72) GEN left out of the build: TRACK GEN too */
     if(PAGES[i].graph==GR_TRACKGEN) return trackgen_ok(TSEL);
     if (PAGES[i].graph == GR_SWARM)                     /* (V10.6z6) FAR / NEAR: a SWARM track's */
         return trk_eng(TSEL) == ENGI_INPUT && TSEL->p[P_E0] == AIN_SW;

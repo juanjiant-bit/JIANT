@@ -2604,7 +2604,11 @@ static int dice_kind(uint32_t c) { return c == CF_DICE_SOUND; }
 static void macro_dice(uint32_t mode);
 static int16_t sl_root = -1, sl_scale, sl_quant;      /* (scale_link: the song's scale) */
 #include "song_dice.c"                             /* (0.6.26) DICE ALL: a song-idea generator */
+#if FELUCCA_FEAT_GEN
 #include "gen.c"                                   /* (0.6.91) GEN: the song generator and its screen (HOME + SELECT) */
+#else
+#include "gen_off.c"                               /* (V10.9.67) GEN left out: its names inert */
+#endif
 
 /* HOME / REC / SAVE: tap on release, hold 0.7 s fires once. t0 = press time | 1,
  * bit 1 = fired (or swallowed: then the release is no tap either) */

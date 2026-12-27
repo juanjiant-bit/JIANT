@@ -32,6 +32,11 @@
 #define FELUCCA_DRUMR 0
 #endif
 #define DX_NRL (FELUCCA_DRUMR ? 8u : 0u)                  /* (its eight in SOUND 3 > WAVE's list) */
+/* (V10.9.72, the owner: "decidir que otras cosas se van o se quedan"; "voy a probar de hacer un firmware sin el gen") the parts
+ * of JIANT a build can leave out: GEN (gen.c, gen_loop.c, gen_track.c, gen_tables.c), gen_off.c its names inert */
+#ifndef FELUCCA_FEAT_GEN
+#define FELUCCA_FEAT_GEN 1
+#endif
 #ifndef FELUCCA_ENG_ANALOG
 #define FELUCCA_ENG_ANALOG 1
 #endif

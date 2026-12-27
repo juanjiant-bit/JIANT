@@ -538,10 +538,15 @@ def layout_check(rows, mapt, symt):
 
 
 ENGINES_OPTIONAL = ("ANALOG", "DRUM", "PHASE", "LOFI", "FORMANT", "WHEEL", "STRING", "WAVE", "WEST", "FM6", "MUTANT", "ANIMAL", "INPUT")
+FEATURES_OPTIONAL = ("GEN",)   # (V10.9.72) parts of JIANT a build can leave out, named in FELUCCA_ENGINES_OFF too (core.h FELUCCA_FEAT_*)
+def features_off():
+    """the FEATURES_OPTIONAL named in FELUCCA_ENGINES_OFF (Studio's picker passes them with the engines)"""
+    return {x.strip().upper() for x in os.environ.get("FELUCCA_ENGINES_OFF", "").split(",")} & set(FEATURES_OPTIONAL)
 def engines_off():
     """FELUCCA_ENGINES_OFF: the optional engines left out (their core.h names; MATH LOFI, VOICE FORMANT, EXT INPUT too)"""
     alias = {"MATH": "LOFI", "VOICE": "FORMANT", "EXT": "INPUT", "DRUMX": "DRUM", "DRUM-X": "DRUM"}
-    want = [alias.get(x.strip().upper(), x.strip().upper()) for x in os.environ.get("FELUCCA_ENGINES_OFF", "").split(",") if x.strip()]
+    want = [alias.get(x.strip().upper(), x.strip().upper()) for x in os.environ.get("FELUCCA_ENGINES_OFF", "").split(",")
+            if x.strip() and x.strip().upper() not in FEATURES_OPTIONAL]
     bad = [x for x in want if x not in ENGINES_OPTIONAL]
     if bad:
         raise SystemExit(f"FELUCCA_ENGINES_OFF: no engine {bad}")
@@ -563,6 +568,9 @@ def build_app():
         v = "0" if e in engines_off() else os.environ.get(f"FELUCCA_ENG_{e}")
         if v in ("0", "1"):
             flags.append(f"-DFELUCCA_ENG_{e}={v}")
+    for f in FEATURES_OPTIONAL:                     # (V10.9.72) GEN left out: FELUCCA_FEAT_GEN=0 (gen_off.c)
+        if f in features_off():
+            flags.append(f"-DFELUCCA_FEAT_{f}=0")
     v = os.environ.get("FELUCCA_USB_LAYOUT")   # firmware/src/usb.c: how the USB composite presents itself (#67), 0..3
     if v in ("0", "1", "2", "3"):
         flags.append(f"-DFELUCCA_USB_LAYOUT={v}")
