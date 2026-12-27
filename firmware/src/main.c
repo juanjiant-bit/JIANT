@@ -326,6 +326,9 @@ static void fm1_main(void)
         wt_boot();                                      /* (WAVE, 1.7) the user wavetables checked (editor_wt.c) */
     }
 #endif
+#if FELUCCA_SAMPLER
+    smp_bank_load();                                    /* (V10.9.73) SAMPLER: the saved samples, played from the flash */
+#endif
     settings_init();
     prefs_update();                                     /* (JIANT 0.6.44) FX LATCH ON by default, once */
     usb_serial_apply();                                 /* (#67: the saved USB SERIAL before usb_start) */
@@ -497,6 +500,9 @@ static void fm1_main(void)
         bt_tick();                                    /* (V10.12) BLUETOOTH ON saved: the radio, once stopped (bt.c) */
         autosave_poll();                              /* (1.2) the music, stopped and idle: project.c */
         song_poll();                                  /* the song: the next section staged, the music back after it */
+#if FELUCCA_SAMPLER
+        smp_poll();                                   /* (V10.9.73) SAMPLER: a recording done, its pages' DO */
+#endif
         felucca_dbg.stage = 2;
         ui_leds();
         ui_hold_poll();                               /* (0.9.9-beta4) playing past 60 % of the render: the UI slow, past

@@ -53,7 +53,10 @@ enum { OBJ_SETTINGS, OBJ_PROJECT0, OBJ_UPRESET0 = OBJ_PROJECT0 + 4, OBJ_FM6BANK 
                                                 * Felucca's 32 was a song object here) */
 _Static_assert(OBJ_FM6VB >= OBJ_COUNT, "the voice bank's record type is no object's");
 #define OBJ_WTDIR 66u                          /* (WAVE, 1.7) the user wavetables' directory: 0xD6000 / 0xD7000 (editor_wt.c) */
-#define ST_OBJ_BAD(obj) ((obj) >= OBJ_COUNT && (obj) != OBJ_JAM && (obj) != OBJ_WTDIR)   /* no object of st_load's */
+/* (V10.9.73) a firmware with SAMPLER (core.h FELUCCA_SAMPLER): songs 5 and 6's sectors are the sample bank's (smp_bank.c):
+ * no object of theirs read or written (their songs empty, a save there refused) */
+#define ST_OBJ_SMP(obj) (FELUCCA_SAMPLER && (obj) >= OBJ_SONG1 + (NSONG_USE - 1u) * 4u && (obj) < OBJ_COUNT)
+#define ST_OBJ_BAD(obj) (((obj) >= OBJ_COUNT && (obj) != OBJ_JAM && (obj) != OBJ_WTDIR) || ST_OBJ_SMP(obj))   /* no object of st_load's */
 _Static_assert(0xA0000u + (OBJ_COUNT - OBJ_SONG1) * 2u * ST_SECTOR == FL_SAMPLES && FL_SAMPLES + FL_SAMPLES_SIZE == 0xD8000u,
                "the sample bank: songs 7, 8's sectors, up to the song index");
 #ifdef FL_SEG2_LO

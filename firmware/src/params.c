@@ -144,7 +144,12 @@ enum { AV_MODE, AV_HITS, AV_STEPS, AV_OCT, AV_GATE, AV_DEST, AV_AMT, AV_ROT, AV_
 /* (0.8.4) the delay's line (fx.c dly_buf): DLY_LEN samples of int16, the one constant of its size. 32768 (64 KB): the full
  * rate to 0.74 s, half to 1.49 s, a quarter to 2.97 s; 65536 (128 KB): 1.49 / 2.97 / 5.94 s */
 #ifndef DLY_LEN
+#if FELUCCA_SAMPLER
+#define DLY_LEN 16384u                                  /* (V10.9.73) SAMPLER: 32 KB, the other 32 KB the recorder's (smp.c
+                                                         * SMP_ARENA): 0.37 s at full rate, 0.74 at half, 1.49 at a quarter */
+#else
 #define DLY_LEN 32768u
+#endif
 #endif
 #define DT_DOT (DLY_LEN >= 65536u ? 70u : 64u)          /* the first dotted one */
 typedef char dt_dot_ok[N_DTIME_N == DT_DOT + 3u ? 1 : -1];

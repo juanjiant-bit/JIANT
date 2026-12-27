@@ -20,11 +20,13 @@ static __attribute__((noinline)) void fav_rows_new(void)
 }
 /* (WAVE) engine e's stars: its own row, WAVE's (9: PHYS's row holds the crash log, cpu_safe.c CRASH_LOG) the first four
  * bytes of TRIO's retired one (bt.c uses its bytes 19 ..; cleared once: ui.c prefs_update, revision 7) */
+/* (V10.9.73) SAMPLER's (4: its row the velocity's, vel.c VC_ROW) TRIO's byte 4 (its eight presets) */
 static uint8_t *fav_row(uint32_t engine)
 {
-    return engine == ENGI_WAVE ? favorites.factory[ENGI_TRIO] : favorites.factory[engine];
+    return engine == ENGI_WAVE ? favorites.factory[ENGI_TRIO] : FELUCCA_SAMPLER && engine == ENGI_SAMPLE ? &favorites.factory[ENGI_TRIO][4] :
+           favorites.factory[engine];
 }
-#define FAV_MAX(e) ((e) == ENGI_WAVE ? 32u : 256u)
+#define FAV_MAX(e) ((e) == ENGI_WAVE ? 32u : FELUCCA_SAMPLER && (e) == ENGI_SAMPLE ? 8u : 256u)
 static int favorite_has(uint32_t engine, uint32_t preset)
 {
     if (engine == NENGINES)

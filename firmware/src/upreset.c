@@ -98,9 +98,9 @@ static void up_migrate(up_rec_t *r)
                                                          * plays ANALOG, eng_live) */
     if (eng_phys_old(r->engine, r->ver < 4u))           /* (WAVE) a PHYS sound of before (engine 9 is WAVE's now): a
                                                          * retired engine's, ANALOG's first preset as it was */
-        r->engine = ENGI_SAMPLE;
+        r->engine = FELUCCA_SAMPLER ? ENGI_TRIO : ENGI_SAMPLE;   /* (V10.9.73: SAMPLER's 4; TRIO's as retired) */
     if (eng_add_old(r->engine, r->ver != UP_VER_MT))   /* (V10.9.31) an ADD sound of before (13 is MUTANT's now): the same */
-        r->engine = ENGI_SAMPLE;
+        r->engine = FELUCCA_SAMPLER ? ENGI_TRIO : ENGI_SAMPLE;   /* (V10.9.73: SAMPLER's 4; TRIO's as retired) */
     if (r->ver >= 4u && r->np <= UP_VEL_AT && r->packed[UP_VEL_AT] != UP_VEL_MARK) {   /* (V10.7.6) VEL 100 % */
         if (P_TVEL + 8u < r->np && r->engine != ENGI_DIGITAL) up_set_value(r, P_TVEL, 127);   /* (DIGITAL: its OP4) */
         r->packed[UP_VEL_AT] = UP_VEL_MARK;

@@ -47,6 +47,10 @@ static void fm6_poll(void) __attribute__((noinline));
 #include "eng_mutant.c"         /* (V10.9.31) MUTANT LITE: BYTE's MUTANT, small (engine 13) */
 #include "eng_input.c"          /* (V10.54) INPUT: the audio input on a track (engine 15) */
 #include "eng_wave.c"           /* WAVE: the wavetable, JIANT BYTE's, in PHYS's 9 (its tables in the COMB's lines) */
+#if FELUCCA_SAMPLER
+#include "smp.c"                /* (V10.9.73) SAMPLER's slots (JIANT EAR's) */
+#include "eng_sample.c"         /* (V10.9.73) SAMPLER: engine 4 */
+#endif
 #include "fm4_convert.c"        /* DIGITAL's tables, and its sounds -> FM6 */
 #if FELUCCA_FM4
 #include "eng_digital.c"        /* DIGITAL: four-operator FM (retired; FELUCCA_FM4=1 builds it) */
@@ -106,7 +110,12 @@ static const engine_t *const ENGINES[NENGINES] = {
 #endif
     FELUCCA_ENG_PHASE ? &ENG_PHASE : &ENG_GONE,                  /* 2 */
     FELUCCA_ENG_LOFI ? &ENG_LOFI : &ENG_GONE,                   /* 3 */
+#if FELUCCA_SAMPLER
+    &ENG_SAMPLE,                 /* 4 (V10.9.73) SAMPLER (eng_sample.c, Studio's extra); reserved without it (SAMPLE, retired
+                                  * in JIANT) */
+#else
     &ENG_GONE,                   /* 4: reserved (SAMPLE, retired in JIANT) */
+#endif
     FELUCCA_ENG_FORMANT ? &ENG_FORMANT : &ENG_GONE,                /* 5 VOICE (eng_formant.c: "voice" is a sounding note in voice.c) */
     &ENG_GONE,                   /* 6: reserved (TRIO, folded into ANALOG in JIANT 0.4: core.h analog_from_trio) */
     FELUCCA_ENG_WHEEL ? &ENG_WHEEL : &ENG_GONE,                  /* 7 */
@@ -196,6 +205,9 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
     ENGI_INPUT,
 #endif
                      /* (V10.54) the audio input */
+#if FELUCCA_SAMPLER
+    ENGI_SAMPLE,                 /* (V10.9.73) SAMPLER, Studio's extra: after INPUT */
+#endif
 #if FELUCCA_FM4
     ENGI_DIGITAL,                /* DIGITAL (retired, FELUCCA_FM4 builds only): after the rest */
 #endif
@@ -259,6 +271,9 @@ static const uint8_t ENGINE_PC_ORDER[NENG_SHOWN] = {
     
 #if FELUCCA_ENG_MUTANT
     ENGI_MUTANT,
+#endif
+#if FELUCCA_SAMPLER
+    ENGI_SAMPLE,                 /* (V10.9.73) last: every number before kept */
 #endif
                     /* (V10.9.31: last, every number before kept) */
 };

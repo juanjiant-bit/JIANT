@@ -39,6 +39,11 @@ static struct { volatile uint32_t notes, buttons; } fm1_in;
  * it as a NOR) */
 static uint8_t host_wt[0x8000];
 #define WV_FLASH(off) ((const uint8_t *)host_wt + ((uint32_t)(off) - 0xD0000u))
+#if FELUCCA_SAMPLER                             /* (V10.9.73) smp.c: the audio's interrupt off around a move (the test's:
+                                                 * sampler_test.c, ui_test.c) */
+static void fm1_irq_off(void);
+static void fm1_irq_on(void);
+#endif
 #include "../firmware/src/engines.c"
 /* (V10.6o) DRUM-X's kit has no initializer any more (the firmware's power-on sets it): the host starts with the factory
  * kit as the firmware's tracks do, before any test runs (__attribute: __attribute__ is defined away above) */
@@ -57,6 +62,9 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #include "../firmware/src/midi_uart.c"                /* TRS MIDI IN: its parser (um_byte) feeds midi_in_q */
 #include "../firmware/src/song_chain.c"
 #include "../firmware/src/seq.c"
+#if FELUCCA_SAMPLER
+#include "../firmware/src/smp_rec.c"            /* (V10.9.73) SAMPLER's recorder (sampler_test.c) */
+#endif
 #define inst (trk[0])                   /* the single-part renders below: part 1 */
 
 static void wav_hdr(FILE *f, uint32_t frames)

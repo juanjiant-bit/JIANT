@@ -791,7 +791,7 @@ static void layer_knob(uint32_t k, int32_t s)
         if (k == 0u) {
             char b[4];
             lys.song = (uint8_t)(clamp((int32_t)(lys.song ? lys.song - 1u : song_cur) + (s > 0 ? 1 : -1), 0,
-                                       NSONG - 1) + 1);
+                                       NSONG_USE - 1) + 1);
             fmt_int(b, lys.song);
             ui_say("PROJECT ", b);                      /* (V10.8.54: in when SAVE lets go) */
             str_cpy(ui.msg2, "LET GO: OPEN", sizeof ui.msg2);
@@ -1432,7 +1432,7 @@ static __attribute__((noinline)) void layer_cards(uint32_t l)
     } else if (l == LAYER_SAVE) {                       /* the section, LOOP / SONG, SONG REC, the song row */
         uint32_t n = lys.song ? lys.song - 1u : song_cur;
         fmt_int(val, (int32_t)n + 1);
-        draw_column(0, "SONG", val, n != song_cur ? "NEXT" : "", VAL(0u), (int32_t)(n * 1000u / (NSONG - 1u)),
+        draw_column(0, "SONG", val, n != song_cur ? "NEXT" : "", VAL(0u), (int32_t)(n * 1000u / (NSONG_USE - 1u)),
                     ICON_X_SONG);
         val[0] = live.cur >= 0 ? (char)('A' + live.cur) : '-'; val[1] = 0;
         text_column(1, "PART", val, live.cur >= 0 ? VAL(1u) : T_DIM);

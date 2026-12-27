@@ -40,6 +40,9 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
         uin_on = 0;
 #endif
     mix_block(out, n);
+#if FELUCCA_SAMPLER
+    smp_tap(out, n);                                    /* (V10.9.73) SAMPLER's recorder: the input, the main out */
+#endif
 #if FELUCCA_UAC
 #ifdef UAC_TAP8
     if (fx_stems)                                       /* (0.7.1) MENU > USB STEMS: 8 channels (fx.c stem_buf) */

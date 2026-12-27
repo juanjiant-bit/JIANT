@@ -1727,7 +1727,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         return;
     }
 #endif
-    if (trk_eng(t) == ENGI_SAMPLE && pi == SMP_SET_PERC) {   /* SAMPLE preset 4 was PERC (retired, a stored */
+    if (!FELUCCA_SAMPLER && trk_eng(t) == ENGI_SAMPLE && pi == SMP_SET_PERC) {   /* SAMPLE preset 4 was PERC (retired, a stored */
         set_engine_of(t, ENGI_DRUM);                  /* number: the editor's PRESET, a favourite): DRUM's kit */
         return;                                       /* (core.h drum_from_perc) */
     }
@@ -2102,7 +2102,7 @@ static void midi_pc_poll(void)
         midi_song_req = 0;
         if (n < 4u)
             (void)section_jump(n);
-        else if (n >= 16u && n < 16u + NSONG)
+        else if (n >= 16u && n < 16u + NSONG_USE)
             (void)song_select(n - 16u);
     }
     for (i = 0; i < NTRK; i++)

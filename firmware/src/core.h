@@ -28,6 +28,10 @@
  * one: the build as before, bit for bit */
 /* (V10.9.68) DRUM-R: DRUM-X's REAL voices (drumx_real.c: ~16 KB of code and its kit), 0 in the default image (no room
  * in it), 1 in a Studio build that leaves engines out for it */
+#ifndef FELUCCA_SAMPLER
+#define FELUCCA_SAMPLER 0        /* (V10.9.73) SAMPLER (Studio's extra, from JIANT EAR): engine 4 plays and records samples
+                                  * (smp.c, eng_sample.c); songs 5, 6 its bank (storage.c ST_OBJ_SMP), the delay half (params.c) */
+#endif
 #ifndef FELUCCA_DRUMR
 #define FELUCCA_DRUMR 0
 #endif
@@ -80,7 +84,7 @@
 #define NENGINES 16              /* the stores' engine numbers 0..15 (engines.c ENGINES[], append-only; 0.8.3: 14 ANIMAL;
                                   * 0.9.9-snd5: STRING and ADD in the retired GRAIN's 8 and SLICE's 13; V10.54: 15 INPUT) */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
-#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - 2 - FELUCCA_ENG_OFF_N)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
+#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - 2 + FELUCCA_SAMPLER - FELUCCA_ENG_OFF_N)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
                                                 * in the display order of engines.c ENGINE_ORDER (JIANT SAMPLE 4 and
                                                 * TRIO 6: retired; PHYS 9 is WAVE's now) */
 static uint8_t rev_rt0 = 0xFFu; /* (ui_input.c) the reverb's TYPE of the last frame; 0xFF (V10.9.69: set so by a project loaded
@@ -491,14 +495,14 @@ static inline int eng_gone(uint32_t e)
 #if FELUCCA_ENG_OFF_N
     /* (V10.9.66) engines left out: one mask, as cheap as the build with every engine (the compares, inlined in every
      * place that asks, grew GEN and the editor past their segments' room) */
-    return e < 16u && ((1u << ENGI_SAMPLE | 1u << ENGI_TRIO |
+    return e < 16u && ((!FELUCCA_SAMPLER << ENGI_SAMPLE | 1u << ENGI_TRIO |
                         (!FELUCCA_ENG_ANALOG) << 0 | (!FELUCCA_ENG_PHASE) << 2 | (!FELUCCA_ENG_LOFI) << 3 |
                         (!FELUCCA_ENG_FORMANT) << 5 | (!FELUCCA_ENG_WHEEL) << 7 | (!FELUCCA_ENG_STRING) << 8 |
                         (!FELUCCA_ENG_WAVE) << 9 | (!FELUCCA_ENG_DRUM) << 10 | (!FELUCCA_ENG_WEST) << 11 |
                         (!FELUCCA_ENG_FM6) << 12 | (!FELUCCA_ENG_MUTANT) << 13 | (!FELUCCA_ENG_ANIMAL) << 14 |
                         (!FELUCCA_ENG_INPUT) << 15) >> e & 1u);
 #else
-    return e == ENGI_SAMPLE || e == ENGI_TRIO;
+    return (e == ENGI_SAMPLE && !FELUCCA_SAMPLER) || e == ENGI_TRIO;
 #endif
 }
 /* (WAVE) engine 9 was PHYS (retired in TONIC) and is WAVE now: a record stored before WAVE that names it is PHYS's, and

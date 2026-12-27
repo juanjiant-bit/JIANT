@@ -1820,7 +1820,7 @@ sect:
     if (pg->graph == GR_SLOTS && slot == 0u) {            /* (0.6.12) KNOB 1 the project: its sections, the music kept */
         if (save_level() == SV_LIB) {                     /* (V10.7.20) PROJECTS: KNOB 1 picks a project, nothing opened:
                                                          * LOAD opens it, SAVE writes there, ERASE empties it */
-            song_save_target = (uint8_t)clamp((int32_t)song_save_target + (steps > 0 ? 1 : -1), 0, (int32_t)NSONG - 1);
+            song_save_target = (uint8_t)clamp((int32_t)song_save_target + (steps > 0 ? 1 : -1), 0, (int32_t)NSONG_USE - 1);
             ui.force = 1;
         }
         return;
@@ -3319,6 +3319,15 @@ static void ui_input_frame(void)
                 br_armed = 0;
                 break;
             }
+#if FELUCCA_SAMPLER
+            if (!ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_ENGINE && TSEL->eng_req == ENGI_SAMPLE &&
+                (b == B_OCTDN || cur_page()->id[0] != P_E0)) {
+                smp_go = b == B_OCTUP ? SG_DO : SG_STOP;   /* (V10.9.73) SAMPLER's pages: OCT+ its DO (REC SAVE RESET),
+                                                         * OCT- a recording called off (smp_bank.c smp_poll); EDIT 1's
+                                                         * OCT+ when let go (below: held, KNOB 4 the GAIN) */
+                break;
+            }
+#endif
             if (!ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_COMP && b == B_OCTDN && !fm1_in.notes) {
                 if (chain_busy()) ui_message("SONG PLAYS: STOP IT TO EDIT");   /* (V10.7.62) STEP FX: OCT- clears the */
                 else confirm_open(CF_CLEAR_COMP, song.sel);                    /* track's (a dialog) */
@@ -3373,6 +3382,10 @@ static void ui_input_frame(void)
                                                          * now, unless KNOB 4 turned under it (EVERY) or the page left */
         if (eu_hold == 1u && !ui.home && !ui.menu && !ui.confirm) {
             if (cur_page()->id[0] == ID_EU0) eu_pend = 7;
+#if FELUCCA_SAMPLER
+            else if (cur_page()->scope == SC_ENGINE && TSEL->eng_req == ENGI_SAMPLE) smp_go = SG_DO;   /* (V10.9.73)
+                                                         * SAMPLER's EDIT 1: its DO, not the octave */
+#endif
             else oct_key(B_OCTUP, ~0u);                 /* (FILTER, EDIT 1: the octave, nothing turned under it) */
         }
         eu_hold = 0;

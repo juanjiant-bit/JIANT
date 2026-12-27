@@ -108,7 +108,7 @@ static __attribute__((noinline)) int song_save_as(uint32_t target, const char *n
     _Static_assert(sizeof(song_index_t) <= sizeof proj_wire_u.raw, "song index fits existing staging RAM");
     if (transport_busy()) { ui_message("STOP TO SAVE"); return 1; }
     if (!bt_hw_seg()) { seg_missing(); return 1; }
-    if (target >= NSONG) { ui_message("CHOOSE ANOTHER PROJECT"); return 1; }
+    if (target >= NSONG_USE) { ui_message("CHOOSE ANOTHER PROJECT"); return 1; }
     if (!flash_ok) { ui_message("NO FLASH: NOT SAVED"); return 1; }
     if (SSL_PART(song_save_loop) + 1u > 4u) { ui_message("CHOOSE A PART"); return 1; }
     current = live.cur >= 0 && live.cur < 4 ? (uint32_t)live.cur : proj_cur < 4u ? proj_cur : 0u;

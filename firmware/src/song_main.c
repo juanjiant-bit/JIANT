@@ -36,8 +36,9 @@ static void song_index_load(void)
         song_idx.version = SONG_IDX_V;
         for (k = 0; k < NSONG_IDX; k++)
             song_rows_fix(&song_idx.rows[k]);
-        if (song_idx.cur >= NSONG)                  /* (V10.6p) an older index on song 7 or 8 (retired): song 6 */
-            song_idx.cur = NSONG - 1u;
+        if (song_idx.cur >= NSONG_USE)              /* (V10.6p) an older index on song 7 or 8 (retired): song 6; (V10.9.73)
+                                                     * SAMPLER: 5 or 6, the first */
+            song_idx.cur = NSONG_USE < NSONG ? 0u : NSONG - 1u;
         song_cur = song_idx.cur;
         return;
     }
@@ -832,7 +833,7 @@ static int song_switch(uint32_t n, int load_a)
 {
     char nm[PROJ_NAME_LEN + 1u];
     uint32_t k, go = 0;
-    if (n >= NSONG || (n == song_cur && !song_draft))
+    if (n >= NSONG_USE || (n == song_cur && !song_draft))
         return 1;
     if (transport_busy()) {
         /* (V10.9.64, a user: "no se puede pasar de proyecto a proyecto en marcha"; the owner: "que las colas no se corten")
