@@ -87,5 +87,7 @@ divisions: 14 by a constant turned into multiplies (DIV_FNS)
 strings: 421 shared with a longer one (2150 B)
 layout packing: 31916 B gaps, 3 B padding, 37 UI tables/strings packed
 UI string candidates: 29
+  probe 0x2073810   376 .rodata.cst8 build/smk37-pro/felucca.o
+  final 0x2073810   376 .rodata.cst8 build/smk37-pro/felucca.o
 layout: 37 runs of the sound pinned, 657 functions and 295 tables recorded; holes 31916 B, 37 UI tables moved into them, 3 B left as padding
 layout: the sound's code or tables moved (FELUCCA_REPIN=1 records the layout anew, only after a change to the sound itself): pfx_note.R 0x2073858 -> 0x2073860; DRUM_LANE_NOTE 0x2073860 -> 0x2073868; SCT_FADER 0x2073868 -> 0x2073870; fill_apply.UP 0x2073870 -> 0x2073878; GFX_ID 0x2073878 -> 0x2073880; SW_WT 0x2073880 -> 0x2073888 ...
