@@ -6,7 +6,8 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
-| V10.9.70 | 2026-12-27 | Beta (la beta del instalador) |
+| V10.9.71 | 2026-12-27 | Beta (la beta del instalador) |
+| V10.9.70 | 2026-12-27 | Beta |
 | V10.9.69 | 2026-12-26 | Beta |
 | V10.9.68 | 2026-12-26 | Beta |
 | V10.9.66 | 2026-12-25 | Beta |
@@ -96,6 +97,10 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 > al final.
 
 ---
+
+## V10.9.71 (beta) — el preset DRUM-R (2026-12-27)
+
+- Con DRUM-R en el firmware, los presets de DRUM-X terminan con **DRUM-R**: el kit con sus ocho voces REAL. Así se encuentra entre los presets, como los de ELÉCTRICA (E.BASS a E.GTR LEAD en STRING). Varios usuarios armaron su firmware y no encontraban los motores nuevos.
 
 ## V10.9.70 (beta) — notas largas y EDIT + PRESETS (2026-12-27)
 
