@@ -1,11 +1,14 @@
-**JIANT FM V10.9.69 for the Akai MPC Sample: preview.** The FM-1's latest firmware, JIANT FM V10.9.69, as the MPC Sample's whole instrument, with the sample engines only a bigger CPU can run. Free and
+**JIANT FM V10.9.71 for the Akai MPC Sample: preview.** The FM-1's latest firmware, JIANT FM V10.9.71, as the MPC Sample's whole instrument, with the sample engines only a bigger CPU can run. Free and
 GPL-3.0. **Not yet tried on an MPC Sample: testers welcome.**
 
 | File | What it is |
 | --- | --- |
-| `JIANT-FM-MPC-Sample-V10.9.69-mpc1.zip` | JIANT FM for the **Akai MPC Sample**, started from the microSD card (README inside). |
+| `JIANT-FM-MPC-Sample-V10.9.71-mpc1.zip` | JIANT FM for the **Akai MPC Sample**, started from the microSD card (README inside). |
 
-**New since the previous MPC preview (V10.9.07-mpc1):** the firmware up to **V10.9.69**.
+**New since the previous MPC preview (V10.9.69-mpc1):** the firmware up to **V10.9.71**: STEP takes notes up to the
+pattern's LEN (it was 16), and EDIT held + PRESETS keeps EDIT's layer open.
+
+**Since V10.9.07-mpc1:** the firmware up to **V10.9.69**.
 
 - **MUTANT**, a new engine in ADD's place: a growling voice of formants, a downsampler and drives, with its own CHAIN
   (three OTTs, an EQ, a clipper) and a second wave (MORE: B MODE AMT).
@@ -72,10 +75,13 @@ Problems and test reports: [Issues](https://github.com/juanjiant-bit/JIANT/issue
 
 ---
 
-**JIANT FM V10.9.69 para la Akai MPC Sample: preview.** El último firmware de la FM-1, JIANT FM V10.9.69, como el instrumento entero de la MPC Sample, con los motores de samples que solo un CPU más
+**JIANT FM V10.9.71 para la Akai MPC Sample: preview.** El último firmware de la FM-1, JIANT FM V10.9.71, como el instrumento entero de la MPC Sample, con los motores de samples que solo un CPU más
 grande puede correr. Gratis, GPL-3.0. **Todavía no se probó en una MPC Sample: buscamos testers.**
 
-**Nuevo desde la preview anterior para la MPC (V10.9.07-mpc1):** el firmware hasta **V10.9.69**.
+**Nuevo desde la preview anterior para la MPC (V10.9.69-mpc1):** el firmware hasta **V10.9.71**: STEP carga notas
+hasta el largo del patrón (LEN; antes hasta 16), y EDIT apretado + PRESETS deja abierta la capa de EDIT.
+
+**Desde V10.9.07-mpc1:** el firmware hasta **V10.9.69**.
 
 - **MUTANT**, un motor nuevo en el lugar de ADD: una voz que gruñe, con formantes, un downsampler y saturaciones, su
   propia CHAIN (tres OTT, un EQ, un clipper) y una segunda onda (MORE: B MODE AMT).
