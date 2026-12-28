@@ -560,7 +560,7 @@ def build_app():
                  "FELUCCA_CDC_DEFAULT", "FELUCCA_BT", "FELUCCA_SEG2",
                  "FELUCCA_DRUMR", "FELUCCA_ELEC", "FELUCCA_SAMPLER"):   # (V10.9.68: the extra engines, Studio's picker: engine-build.yml extras)
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
-        if v in ("0", "1"):
+        if v in ("0", "1") or (flag == "FELUCCA_SAMPLER" and v in ("2", "3")):   # (V10.9.73: SAMPLER's bank, core.h)
             flags.append(f"-D{flag}={v}")
     # (V10.9.66, JIANT Studio's engine picker) FELUCCA_ENGINES_OFF="WHEEL,ANIMAL": those engines left out of the build
     # (core.h FELUCCA_ENG_*: their slots ENG_GONE's, their code out by the linker); FELUCCA_ENG_<NAME>=0 the same, one

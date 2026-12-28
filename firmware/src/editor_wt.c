@@ -340,6 +340,12 @@ static __attribute__((noinline)) int ed_wt_handle(uint32_t cmd, const uint8_t *a
     uint32_t rc, s, i, id;
     if (cmd < ED_WT_LIST || cmd > ED_WT_GET)
         return 0;
+#if FELUCCA_SAMPLER == 3
+    ed_b(1); ed_b(5); ed_b(0); ed_b(0); ed_b(0);          /* (V10.9.73) SAMPLER's bank in their flash: no user tables (LIST:
+                                                         * none, every other command refused) */
+    (void)a; (void)n;
+    return 1;
+#endif
     s = n ? a[0] : 127u;
     switch (cmd) {
     case ED_WT_LIST: {                               /* 1 (the format), rc, nslot, nsec, free, 25 B a slot (its gen and

@@ -2,7 +2,8 @@
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (V10.9.73) SAMPLER's recordings kept: the flash bank, and its pages' DO (JIANT EAR beta128 smp_bank.c, cut down).
  *
- * THE BANK: songs 5 and 6's flash, 0xB8000..0xC7FFF, 64 KB (storage.c ST_OBJ_SMP: no song object there in a SAMPLER
+ * THE BANK (FELUCCA_SAMPLER 1; 2: songs 3 .. 6's, 0xA8000..0xC7FFF, 128 KB; 3: the user wavetables', 0xD0000..0xD7FFF,
+ * 32 KB): songs 5 and 6's flash, 0xB8000..0xC7FFF, 64 KB (storage.c ST_OBJ_SMP: no song object there in a SAMPLER
  * firmware). 0xB8000 its directory (each slot's place, length, rate, format, root and name; the data's CRC, its own),
  * 0xB9000..0xC7FFF the data, 60 KB: ~2.8 s of 8-bit at 22 kHz, ~4.5 s of ADPCM. The slots it holds play from it IN
  * PLACE, through the plain XIP window: no RAM spent on them, the arena free again for recording. A firmware without
@@ -14,9 +15,17 @@
  * down over the ones RESET left, in their order; then the arena's recordings, as many as fit), a sector at a time
  * through a 4 KB bounce (proj_scratch: main-loop work, never the audio's), then the directory. The arena's recordings
  * saved move to the bank (their slots play from the flash), the arena empties. */
-#define SB_DIR 0xB8000u
-#define SB_DATA (SB_DIR + 0x1000u)
+#if FELUCCA_SAMPLER == 3
+#define SB_DIR 0xD0000u                                 /* (the user wavetables' flash: their tables and directory) */
+#define SB_END 0xD8000u
+#elif FELUCCA_SAMPLER == 2
+#define SB_DIR 0xA8000u                                 /* (songs 3 .. 6's) */
 #define SB_END 0xC8000u
+#else
+#define SB_DIR 0xB8000u                                 /* (songs 5, 6's) */
+#define SB_END 0xC8000u
+#endif
+#define SB_DATA (SB_DIR + 0x1000u)
 #define SB_SIZE (SB_END - SB_DATA)
 #define SB_MAGIC 0x31534D4Au                            /* "JMS1" */
 typedef struct {
@@ -35,8 +44,9 @@ static sb_dir_t sb_dir __attribute__((section(".pool")));
 
 #if FELUCCA_FLASH
 _Static_assert(FL_STORE_OK(SB_DIR, SB_END - SB_DIR), "the sample bank: inside the store's flash, outside the code");
-_Static_assert(SB_DIR == 0xA0000u + (NSONG_USE - 1u) * 4u * 2u * ST_SECTOR && SB_END == FL_SAMPLES,
-               "the sample bank: songs 5 and 6's sectors (storage.c ST_OBJ_SMP)");
+_Static_assert(FELUCCA_SAMPLER == 3 ? SB_DIR == FL_SAMPLES + FL_SAMPLES_SIZE / 2u && SB_END == FL_SAMPLES + FL_SAMPLES_SIZE :
+               SB_DIR == 0xA0000u + (NSONG_USE - 1u) * 4u * 2u * ST_SECTOR && SB_END == FL_SAMPLES,
+               "the sample bank: the songs' sectors left out, or the user wavetables' (storage.c ST_OBJ_SMP)");
 _Static_assert(sizeof proj_scratch >= 4096u, "the bank's bounce: a sector");
 static uint32_t sb_crc(void)
 {

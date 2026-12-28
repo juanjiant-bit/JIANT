@@ -25,7 +25,7 @@ static chain_config_t chain_config;           /* the current song's rows */
                                               * (in RAM they were lost, and every section looked the player's) */
 #define NSONG 6u                              /* songs: four sections each (storage.c: where they are kept). (V10.6p) 8
                                               * before: 7 and 8's flash is the drum sample bank's now (storage.c FL_SAMPLES) */
-#define NSONG_USE (FELUCCA_SAMPLER ? 4u : NSONG)   /* (V10.9.73) the songs one can pick: with SAMPLER 5 and 6's flash the
+#define NSONG_USE (FELUCCA_SAMPLER == 1 ? 4u : FELUCCA_SAMPLER == 2 ? 2u : NSONG)   /* (V10.9.73) the songs one can pick: with SAMPLER 5 and 6's flash the
                                               * samples' (storage.c ST_OBJ_SMP); NSONG stays the stores' layout */
 #define NSONG_IDX 8u                          /* (V10.6p) the index's room, as before: its layout (flash, backups) kept;
                                               * rows 7, 8 unused, kept valid for an older firmware's restore */

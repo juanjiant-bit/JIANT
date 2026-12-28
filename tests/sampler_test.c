@@ -5,7 +5,9 @@
  * as recorded, an octave up twice as fast; REV backwards, LOOP on while held, SLICE a key's eighth; NO ROOM once the
  * arena is full; RESET empties a slot; songs 5 and 6 no objects (the bank's flash); the delay half.
  *   sampler_test DIR: also DIR/sampler_take.raw (16-bit, 44.1 kHz) */
-#define FELUCCA_SAMPLER 1
+#ifndef FELUCCA_SAMPLER
+#define FELUCCA_SAMPLER 1                                /* (2: songs 3 .. 6 the bank, 3: the user wavetables) */
+#endif
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
@@ -94,7 +96,8 @@ int main(int argc, char **argv)
     ok(r == 1 && !srec.cut && smp[0].sh == 1 && smp[0].fr >= 44064, w);
     play(0, SM_ONE, 60, 2500);
     { uint32_t c = xings(FS / 10u, FS * 19u / 10u); snprintf(w, sizeof w, ".. it plays as recorded (crossings in 1.8 s %u: ~1588)", c); ok(c > 1570 && c < 1605, w); }
-    ok(NSONG_USE == 4u && DLY_LEN == 16384u, "four songs to pick, the delay's line half");
+    ok(NSONG_USE == (FELUCCA_SAMPLER == 1 ? 4u : FELUCCA_SAMPLER == 2 ? 2u : 6u) && DLY_LEN == 16384u,
+       "the songs to pick (1: four, 2: two, 3: six), the delay's line half");
     printf("sampler: %s (%d failed)\n", bad ? "FAIL" : "all ok", bad);
     return bad != 0;
 }

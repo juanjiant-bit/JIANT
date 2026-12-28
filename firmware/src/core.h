@@ -30,7 +30,9 @@
  * in it), 1 in a Studio build that leaves engines out for it */
 #ifndef FELUCCA_SAMPLER
 #define FELUCCA_SAMPLER 0        /* (V10.9.73) SAMPLER (Studio's extra, from JIANT EAR): engine 4 plays and records samples
-                                  * (smp.c, eng_sample.c); songs 5, 6 its bank (storage.c ST_OBJ_SMP), the delay half (params.c) */
+                                  * (smp.c, eng_sample.c), the delay half (params.c); its bank (smp_bank.c, storage.c
+                                  * ST_OBJ_SMP): 1 songs 5, 6's flash (64 KB), 2 songs 3 .. 6's (128 KB), 3 the user
+                                  * wavetables' (32 KB: WAVE's U1 .. U6 gone) */
 #endif
 #ifndef FELUCCA_DRUMR
 #define FELUCCA_DRUMR 0
