@@ -16,6 +16,7 @@ material in it:
   bt.bin     (V10.12, optional) the Bluetooth segment, written by that loader at 0xEA000
   c2.bin     (seg2, optional) the second code segment, written by that loader at 0xC8000 (all of
              [0xC8000, 0xD0000): its sectors past the segment erased)
+  bt.flash, c2.flash  type 101 views of those same bytes, including erased tails, for m-flasher
 
 The layout values (offsets, flags, descriptor addresses, header fields) are
 facts of the FM-1 flash layout and the SDK file formats.
@@ -201,39 +202,49 @@ def c2_check(c2):
 
 
 def ufw(flash, ota, product, bt=None, c2=None):
-    files = [(0, "flash.bin", flash), (100, "ota.bin", ota)]
+    logical = bytearray(b"\xFF" * 0x400)
+    files, resources = [], []
+
+    def add(typ, name, data, addr=None, span=None):
+        logical.extend(b"\xFF" * (-len(logical) % 0x100))
+        off = len(logical)
+        files.append((typ, name, off, len(data), 0))
+        logical.extend(data)
+        if addr is not None:
+            # m-flasher reads whole sectors at the destination in entry +0x14. Share the
+            # loader's payload, but include exactly the 0xFF tail ldr_core.c writes.
+            pad = span - len(data) if span is not None else -len(data) % 0x1000
+            logical.extend(b"\xFF" * pad)
+            resources.append((101, name.removesuffix(".bin") + ".flash", off, len(data) + pad, addr))
+
+    add(0, "flash.bin", flash)
+    add(100, "ota.bin", ota)
     if bt:
         bt_check(bt)
-        files.append((BT_TYPE, "bt.bin", bt))
+        add(BT_TYPE, "bt.bin", bt, BT_BASE)
     if c2:
         c2_check(c2)
-        files.append((C2_TYPE, "c2.bin", c2))
-    off, ents, data = 0x400, [], bytearray()
-    for i, (typ, name, d) in enumerate(files):
-        off = (off + 0xFF) & ~0xFF
+        add(C2_TYPE, "c2.bin", c2, C2_BASE, C2_END - C2_BASE)
+
+    # Keep the loader's original entries first, with their unpadded lengths and CRCs.
+    entries = files + resources
+    lst = bytearray()
+    for i, (typ, name, off, size, addr) in enumerate(entries):
         e = bytearray(0x50)
-        struct.pack_into("<HHHHIII", e, 0, typ, i, crc16(d), 0, off, len(d), (len(d) + 31) & ~31)
+        crc = crc16(logical[off:off + size])
+        struct.pack_into("<HHHHIIII", e, 0, typ, i, crc, 0, off, size, (size + 31) & ~31, addr)
         e[0x40:0x40 + len(name)] = name.encode()
-        ents.append((e, off, d))
-        off += len(d)
-    total = off
+        enc(e, 0, 0x50)
+        lst += e
     hdr = bytearray(0x40)
-    struct.pack_into("<IH", hdr, 4, total, len(files))
+    struct.pack_into("<IH", hdr, 4, len(logical), len(entries))
     struct.pack_into("<HHH", hdr, 10, 0x0004, 0x0200, 0)     # header fields as written by the SDK packer
     hdr[16:16 + len(UFW_CHIP)] = UFW_CHIP
-    lst = bytearray()
-    for e, _, _ in ents:
-        x = bytearray(e)
-        enc(x, 0, 0x50)
-        lst += x
     struct.pack_into("<H", hdr, 2, crc16(lst))
     struct.pack_into("<H", hdr, 0, crc16(hdr[2:0x40]))
     enc(hdr, 0, 0x40)
-    logical = bytearray(b"\xFF" * total)
     logical[0:0x40] = hdr
     logical[0x40:0x40 + len(lst)] = lst
-    for e, o, d in ents:
-        logical[o:o + len(d)] = d
     # .fwsc: one marker byte after each of the first 20 0x2F-byte blocks (the identity)
     if len(product) > 20 or any((ord(c) + i + 1) & 0xFF == 0x7D for i, c in enumerate(product)):
         raise SystemExit(f"product {product!r}: at most 20 characters, none encoding to the unused marker")
