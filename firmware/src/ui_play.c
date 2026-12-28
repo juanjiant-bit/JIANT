@@ -480,8 +480,7 @@ static void play_bot(void)
         if (!pl_card[c].l[0] && !pl_card[c].v[0]) continue;
         led_fit(vb, sizeof vb, vs, &AF_M, 55 * 3 / 4);
         tw = text_w(&AF_M, vb);
-        if (2 * tw > 53 && pnu * 2 > pde * 3) { pnu = 3; pde = 2; }
-        if (3 * tw > 106 && pnu * 3 > pde * 4) { pnu = 4; pde = 3; }
+        if (2 * tw > 53) { pnu = 3; pde = 2; }   /* (beta134: then L, crisp, not M scaled: the 9 and 6 kept) */
     }
 #endif
     for (c = 0; c < 4u; c++) {
@@ -490,12 +489,23 @@ static void play_bot(void)
         uint16_t bc = room_k[c & 3u] == T_BG ? ux_mix(T_BG, T_TEXT, 22) : room_k[c & 3u], ik = pl_ink(bc);
 #if defined(NOIR4) || defined(EAR_LED)                  /* (the four tones: a card dark grey, white ink; the one turning white;
                                                          * beta126 LED: crisp, #151515, the one turning white) */
-        bc = pl_card[c].hot ? 0xFFFFu : 0x10A2u; ik = pl_card[c].hot ? 0x0000u : 0xFFFFu;
+        bc = pl_card[c].hot ? 0xFFFFu : 0x18E3u; ik = pl_card[c].hot ? 0x0000u : 0xFFFFu;   /* (beta134: #1c1c1c, the round card seen) */
 #endif
         const aafont_t *f;
         char b[16];
+#ifdef EAR_LED                                          /* (beta134, the owner's "Lisa redondeada": a rounded card, its name
+                                                         * small and grey above the value, a bar under it) */
+        if (!l[0] && !v[0]) continue;
+        cv_rrect(x + 2, 1, w - 4, h - 2, 8, bc, RM_BLACK);
+        f = &AF_S;
+        led_fit(b, sizeof b, l, f, w - 8);
+        cv_text_on(x + (w - text_w(f, b)) / 2, PL_CAPY(S, 6), f, b, pl_card[c].hot ? 0x0000u : 0x9CD3u, bc);
+        if (0)
+#else
         if (!l[0] && !v[0]) { pl_sq(x, 0, w, h, ux_mix(T_BG, T_TEXT, 8)); continue; }
         pl_sq(x, 0, w, h, bc);
+#endif
+        {
         f = &PL_LF;
 #ifdef EAR_LED
         led_fit(b, sizeof b, l, f, w - 4);              /* (beta131: one face, shortened, never smaller) */
@@ -513,16 +523,22 @@ static void play_bot(void)
             cv_text_on(x + 4, PL_CAPY(S, 7) + (f != &AF_S) * (PL_CAPY(M, 8) - PL_CAPY(S, 7)), f, b, bc, RM_BLACK);
         } else
             cv_text_on(x + 4, PL_CAPY(S, 7) + (f != &AF_S) * (PL_CAPY(M, 8) - PL_CAPY(S, 7)), f, b, ik, bc);
+        }
         {
             const char *vs = v[0] ? v : "OCT+";
 #ifdef EAR_LED
-            int32_t cy = (int32_t)PL_BOT_H / 2 + 6, tw;   /* (beta126: the value big in the card's middle) */
+            int32_t cy = (int32_t)PL_BOT_H / 2 + 8, tw;   /* (beta126: the value big in the card's middle; beta134 under the name) */
 #else
             int32_t cy = (pl_card[c].r >= 0 && v[0] ? 24 : 27) + (int32_t)PL_BOT_H - 44, tw;
 #endif
 #ifdef EAR_LED                                          /* (beta127 M doubled; beta131 the page's one size, shortened to fit) */
-            led_fit(b, sizeof b, vs, &AF_M, (w - 4) * pde / pnu);
-            pl_big(x + w / 2, cy - 3, b, ik, bc, pnu, pde, x + 1, x + w - 1);
+            if (pnu == 2) {
+                led_fit(b, sizeof b, vs, &AF_M, (w - 4) / 2);
+                pl_big(x + w / 2, cy - 3, b, ik, bc, 2, 1, x + 1, x + w - 1);
+            } else {
+                led_fit(b, sizeof b, vs, &AF_L, w - 6);
+                cv_text_on(x + (w - text_w(&AF_L, b)) / 2, PL_CAPY(L, cy - 3), &AF_L, b, ik, bc);
+            }
             if (0)
 #endif
             {
@@ -540,6 +556,14 @@ static void play_bot(void)
 #endif
             }
         }
+#ifdef EAR_LED
+        if (pl_card[c].r >= 0 && v[0]) {               /* (beta134: a bar, rounded, filled to the value) */
+            int32_t r = pl_card[c].r > 1000 ? 1000 : pl_card[c].r, bw = (w - 16) * r / 1000;
+            cv_rrect(x + 8, h - 12, w - 16, 5, 2, pl_card[c].hot ? 0xB596u : 0x3186u, bc);
+            if (bw >= 3) cv_rrect(x + 8, h - 12, bw, 5, 2, pl_card[c].hot ? 0x0000u : 0x9CD3u, pl_card[c].hot ? 0xB596u : 0x3186u);
+        }
+        if (0)
+#endif
         if (pl_card[c].r >= 0 && v[0]) {               /* (the ball on its line: where the value stands) */
             int32_t r = pl_card[c].r < 0 ? 0 : pl_card[c].r > 1000 ? 1000 : pl_card[c].r, bx = x + 7 + (w - 14) * r / 1000;
 #ifdef NOIR4
@@ -4044,6 +4068,27 @@ static void pm_step(void)
     ikm_t = t; ikm_b = (uint32_t)ui.bank * 16u; ikm_n = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP);
     static const char *const LN[8] = {"KK", "SN", "CP", "CH", "OH", "TM", "RM", "PC"};   /* (large: two letters) */
     ik_g0();
+#ifdef EAR_LED                                          /* (beta134, "Lisa redondeada": the lane picked, its 16 steps as pills
+                                                         * in two rows; a hit filled (ACCENT white), the playhead a ring in
+                                                         * it, the cursor a bar under it) */
+    {
+        int32_t i, y0 = ik_y0 + 6, hh = (ik_y1 - ik_y0 - 22) / 2, p = (int32_t)(pl - ikm_b), cu = (int32_t)(ui.cursor - ikm_b);
+        uint32_t ln = ui.lane % NLANE;
+        (void)l; (void)LN;
+        for (i = 0; i < 16; i++) {
+            int32_t x = 2 + (i % 8) * 30, y = y0 + (i / 8) * (hh + 8), v = ikf_step((int32_t)ln, i);
+            uint16_t col = v < 0 ? IK_K : v & 1 ? (v & 2 ? IK_W : ik_g(78)) : ik_g(14);
+            if (v < 0) continue;
+            cv_rrect(x, y, 26, hh, 8, col, IK_K);
+            if (i == p) {
+                cv_rrect(x + 4, y + 4, 18, hh - 8, 6, v & 1 ? IK_K : IK_W, col);
+                cv_rrect(x + 7, y + 7, 12, hh - 14, 4, col, v & 1 ? IK_K : IK_W);
+            }
+            if (i == cu) pl_sq(x + 2, y + hh + 2, 22, 3, IK_W);
+        }
+        return;
+    }
+#endif
     ikm_sel = (int32_t)(ui.lane % NLANE);
     ik_mat(0, gm_n, NLANE, 16, 11, 3, ikf_step, (int32_t)(pl - ikm_b), (int32_t)(ui.cursor - ikm_b));
     gm_draw(ik_y0);
@@ -4840,12 +4885,13 @@ C2_FN static void pm_sample(void)
             if (v->active && !ev->done && ev->slot[0] == slot)
                 bx[nb++] = (int32_t)((ev->pos[0] >> 16) % sm->fr * 240u / sm->fr);
         }
-        pl_sq(0, mid, 240, 1, ik_g(25));
-        for (x = 0; x < 240; x++) {
-            int32_t y0 = mid - ik_mx[x] * am / 127, y1 = mid - ik_mn[x] * am / 127, in = x >= lo && x < hi, lit = 0, i;
+        for (x = 0; x < 240; x += 4) {                  /* (beta134 "Lisa redondeada": bars 3 px, rounded, a gap between) */
+            int32_t mx = ik_mx[x], mn = ik_mn[x], j, y0, y1, in = x >= lo && x < hi, lit = 0, i;
+            for (j = 1; j < 4; j++) { if (ik_mx[x + j] > mx) mx = ik_mx[x + j]; if (ik_mn[x + j] < mn) mn = ik_mn[x + j]; }
+            y0 = mid - mx * am / 127; y1 = mid - mn * am / 127;
+            if (y1 - y0 < 3) { y0 = mid - 1; y1 = mid + 1; }
             for (i = 0; i < nb; i++) { int32_t d = bx[i] - x; if (mode == 4u) d = -d; if (d >= 0 && d < 28) lit = 1; }
-            if (!in && (x & 1)) continue;
-            pl_sq(x, y0, 1, y1 - y0 + 1, lit ? IK_W : in ? ik_g(78) : ik_g(30));
+            cv_rrect(x, y0, 3, y1 - y0 + 1, 1, lit ? IK_W : in ? ik_g(80) : ik_g(22), IK_K);
         }
         for (k = 0; k < (uint32_t)nb; k++) { pl_sq(bx[k], ik_y0 + 26, 1, ik_y1 - ik_y0 - 30, IK_W); pl_sq(bx[k] - 2, ik_y0 + 24, 5, 4, IK_W); }
         if (nb) ik_mark(bx[0], mid, 26);                /* (the sight on the reading) */
@@ -5633,7 +5679,7 @@ static int play_mid(void)
 #endif
 #ifdef EAR_LED
     led_half = 1; led_scan = led_scan_n; led_nz = led_nz_n;
-    led_plain = (uint8_t)(kind == PM_KIT || kind == PM_DSND || (kind != PM_HOME && pc_at) || ((kind == PM_REC || kind == PM_TRIM) && fl_gon()));
+    led_plain = (uint8_t)(kind == PM_KIT || kind == PM_DSND || kind == PM_SAMPLE || kind == PM_STEP || (kind != PM_HOME && pc_at) || ((kind == PM_REC || kind == PM_TRIM) && fl_gon()));
 #endif
     cv_blit(0, kind == PM_HOME ? PL_HOME_Y : PL_MID_Y);
 #ifdef EAR_LED
