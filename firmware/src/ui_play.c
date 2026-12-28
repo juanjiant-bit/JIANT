@@ -4321,7 +4321,7 @@ C2_FN static void pm_mix(void)   /* (beta103, the owner: "las barras de mixer de
 {
     uint32_t k;
     char d[2] = {0, 0};
-    int32_t top = ik_y0 + 6, base = ik_y1 - 20;
+    int32_t top = ik_y0 + 6, base = ik_y1 - 30;   /* (beta135: the numbers whole under the faders) */
     (void)ikf_mix;
     pl_ground(IK_K);
     for (k = 0; k < NTRK; k++) {
@@ -4329,10 +4329,10 @@ C2_FN static void pm_mix(void)   /* (beta103, the owner: "las barras de mixer de
         int on = k == song.sel % NTRK;
         for (y = top; y < base; y += 6) pl_sq(xc + 3, y, 3, 3, ik_g(28));
         if (trk[k].p[P_MUTE]) { pl_sq(xc, base - 3, 9, 3, ik_g(55)); }
-        else if (h > 0) pl_sq(xc, base - h, 9, h, on ? IK_W : ik_g(62));
-        if (on) pl_sq(xc - 6, base + 3, 21, 3, IK_W);   /* (the one the knobs edit: underlined) */
+        else if (h > 0) cv_rrect(xc, base - h, 9, h, 4, on ? IK_W : ik_g(62), IK_K);   /* (beta135: rounded) */
+        if (on) pl_sq(xc - 6, ik_y1 - 4, 21, 3, IK_W);   /* (the one the knobs edit: underlined) */
         d[0] = (char)('1' + k);
-        ik_tag(xc + 1, ik_y1 - 8, d, on ? 1 : -1);
+        ik_tag(xc + 1, ik_y1 - 20, d, on ? 1 : -1);
     }
 }
 /* SAVE PRESETS (the user's): the 32 slots, a block where one is kept, the one picked framed; its name */
@@ -5026,7 +5026,7 @@ static int32_t ikf_env(int32_t x, int32_t y)
     if (y < ye) return 0;
     return y > base ? 0 : 1000 - (y - ye) * 9;
 }
-C2_FN static void pm_env(void) { ik_trama(8, ikf_env, IK_SOLID); }
+C2_FN static void pm_env(void) { ik_trama(2, ikf_env, IK_SOLID); }   /* (beta135 "Lisa": 2 px, smooth) */
 /* LFO: the wave a band of pixels travelling, a cloud riding it where it is now */
 static int32_t ikf_lfo(int32_t x, int32_t y)
 {
@@ -5038,7 +5038,7 @@ static int32_t ikf_lfo(int32_t x, int32_t y)
     d = y - w; if (d < 0) d = -d;
     return (d < 8 ? 1000 : 0) + ik_blob(x, y, 150, mid - lfo_wave(t, t->lfo_ph) * am / 32768, 20, 900);
 }
-C2_FN static void pm_lfo(void) { ik_trama(8, ikf_lfo, IK_SOLID); }
+C2_FN static void pm_lfo(void) { ik_trama(2, ikf_lfo, IK_SOLID); }
 /* columns of pixels, as tall as the four knobs (SENDS, the macros, EQ's bands), the sound shaking their tops */
 static int32_t ikf_cols(int32_t x, int32_t y)
 {
@@ -5046,7 +5046,16 @@ static int32_t ikf_cols(int32_t x, int32_t y)
     if (x % 60 < 8 || x % 60 > 51) return 0;
     return y < top ? 0 : 1000;
 }
-C2_FN static void pm_fx(void) { ik_trama(8, ikf_cols, IK_SOLID); }
+C2_FN static void pm_fx(void)                           /* (beta135 "Lisa": four rounded bars, the sound shaking their tops) */
+{
+    int32_t k;
+    pl_ground(IK_K);
+    for (k = 0; k < 4; k++) {
+        int32_t h = (ik_y1 - ik_y0 - 8) * (280 + ik_v[k] * 720 / 1000) / 1000 + ik_e * 20 / 1000;
+        if (h > ik_y1 - ik_y0 - 4) h = ik_y1 - ik_y0 - 4;
+        cv_rrect(k * 60 + 8, ik_y1 - h, 44, h + 8, 10, pl_card[k].hot ? IK_W : ik_g(80), IK_K);
+    }
+}
 C2_FN static void pm_mac(void) { ik_trama(8, ikf_cols, IK_SOLID); }
 /* EQ: the bands a curve of pixels over the night (each knob a band's hill) */
 static int32_t ikf_eq(int32_t x, int32_t y)
@@ -5679,7 +5688,7 @@ static int play_mid(void)
 #endif
 #ifdef EAR_LED
     led_half = 1; led_scan = led_scan_n; led_nz = led_nz_n;
-    led_plain = (uint8_t)(kind == PM_KIT || kind == PM_DSND || kind == PM_SAMPLE || kind == PM_STEP || (kind != PM_HOME && pc_at) || ((kind == PM_REC || kind == PM_TRIM) && fl_gon()));
+    led_plain = (uint8_t)(kind == PM_KIT || kind == PM_DSND || kind == PM_SAMPLE || kind == PM_STEP || kind == PM_ENV || kind == PM_LFO || kind == PM_FX || kind == PM_MIX || (kind != PM_HOME && pc_at) || ((kind == PM_REC || kind == PM_TRIM) && fl_gon()));
 #endif
     cv_blit(0, kind == PM_HOME ? PL_HOME_Y : PL_MID_Y);
 #ifdef EAR_LED
