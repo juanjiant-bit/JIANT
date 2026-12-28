@@ -75,6 +75,23 @@ async function runs(env) {
   const r = await gh(env, "/actions/workflows/engine-build.yml/runs?per_page=30");
   return r.ok ? (await r.json()).workflow_runs || [] : [];
 }
+// (V10.9.74) a failed build's reason: the workflow's "::error::reason=..." annotation (engine-build.yml one()):
+// TOO_BIG (over: the bytes past the slot), RAM, SEG, MISSING (an extra asked for, not built), OTHER
+async function failReason(env, run) {
+  try {
+    const j = await gh(env, `/actions/runs/${run.id}/jobs`);
+    if (!j.ok) return {};
+    for (const job of (await j.json()).jobs || []) {
+      const a = await gh(env, `/check-runs/${job.id}/annotations`);
+      if (!a.ok) continue;
+      for (const x of await a.json()) {
+        const m = /reason=([A-Z_]+)(?: over=(\d+))?(?: extra=([A-Z0-9]+))?/.exec(x.message || "");
+        if (m) return { reason: m[1], ...(m[2] ? { over: +m[2] } : {}), ...(m[3] ? { extra: m[3] } : {}) };
+      }
+    }
+  } catch (_) {}
+  return {};
+}
 const runOf = (all, key) => all.find(w => (w.name || w.display_title || "").includes(key) || (w.display_title || "").includes(key));
 
 export default {
@@ -110,7 +127,9 @@ export default {
         if (await release(env, key)) return json(env, req, { key, status: "ready", url: `${url.origin}/fw/${key}` });
         const mine = runOf(await runs(env), key);
         if (!mine) return json(env, req, { key, status: "unknown" });
-        return json(env, req, { key, status: mine.status !== "completed" ? "building" : mine.conclusion === "success" ? "ready" : "failed" });
+        if (mine.status !== "completed") return json(env, req, { key, status: "building" });
+        if (mine.conclusion === "success") return json(env, req, { key, status: "ready" });
+        return json(env, req, { key, status: "failed", ...(await failReason(env, mine)) });
       }
       if (req.method === "GET" && url.pathname.startsWith("/fw/")) {
         const key = url.pathname.slice(4).replace(/[^0-9a-f]/g, "").slice(0, 12);
