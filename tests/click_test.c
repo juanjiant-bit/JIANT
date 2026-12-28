@@ -451,6 +451,51 @@ static void ext_clock(void)
     check("external clock: PLAY on the FM-1 starts as before (as a Start), never a count-in", song.playing && !seq_counting());
 }
 
+/* (V10.9.74) the external clock with three pulses lost in the second bar (Bluetooth): the sequence behind by three
+ * pulses, for good; a Song Position Pointer at the fifth bar's top puts it back within a bar (gradually: no jump), and
+ * one that agrees changes nothing; stopped, an SPP is where Continue counts from */
+static void spp_resync(int send_spp, uint32_t *err_out)
+{
+    uint32_t p = 0, b, sent_start = 0, lost = 0;
+    double pulse = 22050.0 / 24.0;
+    fresh(); grid_track();
+    song.g[G_CLOCK] = 1;
+    run(B32(4));
+    for (b = 0; b < ceil_div(QB * 32u, CTL); b++) {
+        double now = (double)nb * CTL;
+        if (!sent_start && b == 10u) { midi_enqueue(0xFu | 0xFAu << 8, 1u); sent_start = 1; }
+        while (sent_start && 10.0 * CTL + p * pulse <= now + CTL - 1) {
+            if (p >= 130u && p < 133u) lost++;                   /* (the second bar: three pulses never arrive) */
+            else midi_enqueue(0xFu | 0xF8u << 8, 1u);
+            if (send_spp && (p + 1u) % 384u == 0u) {             /* (every four bars: the next pulse's place) */
+                uint32_t sp = (p + 1u) / 6u;
+                midi_enqueue(3u | 0xF2u << 8 | (sp & 127u) << 16 | (sp >> 7) << 24, 1u);
+            }
+            p++;
+        }
+        run(1);
+    }
+    {   /* where the sequence is against the pulses sent: in pulses */
+        int32_t at = (int32_t)midi_clock.npulse + midi_clock.off_p;   /* (the pulse the phase is at, corrections in) */
+        *err_out = (uint32_t)abs(at - (int32_t)(p - 1u)) + (midi_clock.adj ? 100u : 0u);
+    }
+}
+static void spp(void)
+{
+    uint32_t e0, e1;
+    spp_resync(0, &e0);
+    spp_resync(1, &e1);
+    printf("click: SPP: three pulses lost: %u behind without SPP, %u with SPP every 4 bars\n", e0, e1);
+    check("external clock, three pulses lost: behind for good without SPP", e0 == 3u);
+    check("external clock, three pulses lost: an SPP every 4 bars puts the sequence back", e1 == 0u);
+    fresh(); song.g[G_CLOCK] = 1; run(B32(2));
+    midi_enqueue(3u | 0xF2u << 8 | (16u << 16), 1u);            /* stopped: bar 2 (16 sixteenths) */
+    run(1);
+    midi_enqueue(0xFu | 0xFBu << 8, 1u);
+    run(1);
+    check("external clock: an SPP stopped, then Continue: its count from the master's place", midi_clock.npulse == 96u);
+}
+
 #ifndef CLICK_TEST_NO_MAIN                             /* (tests/free_loop_test.c: the harness alone) */
 int main(void)
 {
@@ -458,6 +503,7 @@ int main(void)
     timing();
     sound();
     modes();
+    spp();
     usb_clean();
     count_in();
     count_in_notes();
