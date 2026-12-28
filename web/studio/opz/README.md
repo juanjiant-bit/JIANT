@@ -13,5 +13,8 @@ Studio's own `flat.js`, `overprint.js`, `specimen.js`, `life.js`; each punch-in 
 its light), the tracks as an arrangement, and the microphone's monitor. Its source is
 `monitor/` in the sources.
 
+`JIANT-0PZ.apk`: the live screen as an Android app (fm.jiant.opz), with native USB MIDI, Bluetooth LE MIDI and sound over the cable;
+no internet permission. Its source is `android/` in the sources; the signing key is not there: the owner keeps it.
+
 Built outside this repository; a new version replaces both files together. Studio's home (`#opznews`) and its other devices
 page link here.
