@@ -3152,6 +3152,19 @@
         ${d.length?k`<div>${d}</div>`:null}
       </div>
     </oz-sheet>`}};customElements.define(`oz-slot-picker`,t_);var n_=`audio/*,.aif,.aiff,.aifc,.wav,.mp3,.flac,.ogg,.m4a`,r_=[{name:`drums`,tracks:[0,1,2,3]},{name:`synths`,tracks:[4,5,6,7]},{name:`effects`,tracks:[8,9,10,11]}],i_=class extends M{static properties={only:{state:!0},picking:{state:!0},backupsOpen:{state:!0}};#e=new Vf(this,q.store);#t=!1;#n=new ResizeObserver(e=>{for(let t of e)a_(t.target)});#r=null;static styles=[Z,o`
+    .zoon {
+      margin-top: var(--s4);
+      padding: var(--s3) 0;
+      border-block: 1px solid var(--rule);
+      font-size: var(--text-md);
+      line-height: 1.5;
+      color: var(--ink-2);
+      max-width: 62ch;
+    }
+    .zoon b {
+      color: var(--ink);
+    }
+
       :host {
         display: grid;
         gap: var(--s6);
@@ -3465,6 +3478,9 @@
           ${[`connect`,`backup and install`,`switch it off and on`].map((e,t)=>k`<li class=${c>t||t===2&&s?`past`:c===t?`now`:``} aria-current=${c===t?`step`:`false`}>${e}</li>`)}
         </ol>
         ${s?null:k`<p class="note">It saves a backup in your downloads before it touches anything. Keep the cable in and this page open until it is done.</p>`}
+        <p class="zoon"><b>Thank you, zoon.</b> None of this would be possible without the
+          <a href="https://github.com/sinedied/zoon" target="_blank" rel="noreferrer">zoon project</a>, by Yohan Lasorsa: open
+          source engines for the OP-Z. <a href="https://github.com/sinedied/zoon" target="_blank" rel="noreferrer">See it on GitHub</a></p>
       </section>
       <section class="map" aria-labelledby="map">
         <div>
