@@ -382,18 +382,22 @@ static const aafont_t *pl_vface(const char *s, int32_t w)
 }
 #ifdef EAR_NOIR
 #define PL_LUM(c) (((c) >> 10 & 62) + ((c) >> 5 & 63) + ((c) << 1 & 62))
-static void pl_big(int32_t xc, int32_t cy, const char *t, uint16_t ik, uint16_t bg)   /* t in M twice as big, its
-                                                         * capitals centred on (xc, cy), each px ink or ground: drawn small
-                                                         * under the strip (rows nobody sees), then each px made four */
+static void pl_big(int32_t xc, int32_t cy, const char *t, uint16_t ik, uint16_t bg, int32_t nu, int32_t de, int32_t xa,
+                   int32_t xb)                          /* t in M nu/de as big (2/1, 3/2, 4/3), its capitals centred on
+                                                         * (xc, cy), each px ink or ground, inside xa .. xb: drawn small under
+                                                         * the strip (rows nobody sees), then each px scaled */
 {
     uint32_t h0 = cv_h;
     int32_t sy = (int32_t)h0 + 12, tw = text_w(&AF_M, t), x0 = 120 - tw / 2, dx, dy, gi = PL_LUM(ik), gb = PL_LUM(bg);
+    int32_t hw = tw * nu / (2 * de) + 3, hh = 8 * nu / de + 2;
     cv_h = h0 + 24u; cv_cy1 = (int16_t)cv_h;
     pl_sq(0, (int32_t)h0, 240, 24, bg);
     cv_text_on(x0, PL_CAPY(M, sy), &AF_M, t, ik, bg);
     cv_h = h0; cv_cy1 = (int16_t)h0;
-    for (dy = cy - 15; dy < cy + 15; dy++) for (dx = xc - tw - 4; dx < xc + tw + 4; dx++) {
-        int32_t g = PL_LUM(swap16(cv_px[(uint32_t)(sy + (dy - cy + 64) / 2 - 32) * cv_w + (uint32_t)(120 + (dx - xc + 256) / 2 - 128)])), e = g - gi, f = g - gb;
+    if (xa < xc - hw) xa = xc - hw;
+    if (xb > xc + hw) xb = xc + hw;
+    for (dy = cy - hh; dy < cy + hh; dy++) for (dx = xa; dx < xb; dx++) {
+        int32_t g = PL_LUM(swap16(cv_px[(uint32_t)(sy + (dy - cy + 64 * nu) * de / nu - 64 * de) * cv_w + (uint32_t)(120 + (dx - xc + 256 * nu) * de / nu - 256 * de)])), e = g - gi, f = g - gb;
         if (dx >= 0 && dx < 240 && dy >= 0 && dy < (int32_t)h0) cv_px[(uint32_t)dy * cv_w + (uint32_t)dx] = swap16(4 * e * e < f * f ? ik : bg);   /* (ink only where clearly ink: the thin gaps kept open) */
     }
 }
@@ -411,7 +415,28 @@ static uint8_t led_big;
 static char led_hm[24];
 #endif
 #ifdef EAR_LED
-static const char LED_AB[] = "CHANCE\0PROB\0CONTOUR\0CONT\0DETUNE\0DTUN\0HIGH OCT\0OCT+\0LOW OCT\0OCT-\0HIGH TRK\0TRK+\0LOW TRK\0TRK-\0KEY CUT\0KCUT\0LEADER\0LEAD\0MIDI CH\0CH\0MIDI CUT\0MCUT\0REC GRID\0GRID\0ROTATE\0ROT\0STRETCH\0STRE\0VOICES\0VOIC\0TRACKS\0TRKS\0TRACK\0TRK\0CLEAR\0CLR\0ALL TRK\0ALL\0FEEDBK\0FEED\0INTUNE\0TUNE\0RECURR\0EVRY\0";
+static const char LED_AB[] = "CHANCE\0PROB\0CONTOUR\0CONT\0DETUNE\0DTUN\0HIGH OCT\0OCT+\0LOW OCT\0OCT-\0HIGH TRK\0TRK+\0LOW TRK\0TRK-\0KEY CUT\0KCUT\0LEADER\0LEAD\0MIDI CH\0CH\0MIDI CUT\0MCUT\0REC GRID\0GRID\0ROTATE\0ROT\0STRETCH\0STRE\0VOICES\0VOIC\0TRACKS\0TRKS\0TRACK\0TRK\0CLEAR\0CLR\0ALL TRK\0ALL\0FEEDBK\0FEED\0INTUNE\0TUNE\0RECURR\0EVRY\0SPECTRAL\0SPEC\0PROJECT\0PROJ\0";
+/* (beta131, the owner: "letras de distinto tamaño", "valores pegados o cortados") a card's word in its one face, shortened to
+ * fit instead of shrunk: LED_AB's short form, then its vowels after the first letter from the end, then cut */
+static void led_fit(char *b, uint32_t n, const char *s, const aafont_t *f, int32_t w)
+{
+    const char *p;
+    uint32_t k, q;
+    str_cpy(b, s, n);
+    if (text_w(f, b) <= w) return;
+    for (p = LED_AB; *p; p += str_len(p) + 1u) {
+        const char *r = p + str_len(p) + 1u;
+        for (k = 0; s[k] && s[k] == p[k]; k++) {}
+        if (!s[k] && k >= 3u) { str_cpy(b, r, n); break; }   /* (s the word, or its start: a card's value comes cut) */
+        p = r;
+    }
+    for (k = str_len(b); k > 1u && text_w(f, b) > w; k--) {
+        char c = b[k - 1u];
+        if (c == 'A' || c == 'E' || c == 'I' || c == 'O' || c == 'U')
+            for (q = k - 1u; b[q]; q++) b[q] = b[q + 1u];
+    }
+    for (q = str_len(b); q > 1u && text_w(f, b) > w; ) b[--q] = 0;
+}
 #endif
 static void play_bot(void)
 {
@@ -435,7 +460,7 @@ static void play_bot(void)
                 break;
             }
         if (str_len(b) > 13u) b[13] = 0;
-        led_text(0, 12, b, c < 4u ? LED_W : LED_D, LED_0, 1);
+        led_text(3, 12, b, c < 4u ? LED_W : LED_D, LED_0, 1);
         cv_blit(0, 27 + LED_HM_H);
         return;
     }
@@ -443,6 +468,20 @@ static void play_bot(void)
     cv_begin(240, PL_BOT_H, RM_BLACK);
 #ifdef EAR_LED
     led_aa = 1;
+#endif
+#ifdef EAR_LED
+    /* (beta131) the values a page all one size: twice M if all four fit, else 3/2, else 4/3 (shortened to fit that) */
+    int32_t pnu = 2, pde = 1;
+    for (c = 0; c < 4u; c++) {
+        char vb[16];
+        const char *vs = pl_card[c].v[0] ? pl_card[c].v : "OCT+";
+        int32_t tw;
+        if (!pl_card[c].l[0] && !pl_card[c].v[0]) continue;
+        led_fit(vb, sizeof vb, vs, &AF_M, 55 * 3 / 4);
+        tw = text_w(&AF_M, vb);
+        if (2 * tw > 53 && pnu * 2 > pde * 3) { pnu = 3; pde = 2; }
+        if (3 * tw > 106 && pnu * 3 > pde * 4) { pnu = 4; pde = 3; }
+    }
 #endif
     for (c = 0; c < 4u; c++) {
         const char *l = pl_card[c].l, *v = pl_card[c].v;
@@ -457,8 +496,12 @@ static void play_bot(void)
         if (!l[0] && !v[0]) { pl_sq(x, 0, w, h, ux_mix(T_BG, T_TEXT, 8)); continue; }
         pl_sq(x, 0, w, h, bc);
         f = &PL_LF;
+#ifdef EAR_LED
+        led_fit(b, sizeof b, l, f, w - 4);              /* (beta131: one face, shortened, never smaller) */
+#else
         if (text_w(f, l) > w - 8) f = &AF_S;            /* (beta85, the owner: "se cortan"): the whole name, smaller */
         text_fit(b, sizeof b, l, f, w - 8);
+#endif
 #if defined(NOIR4) || defined(EAR_LED)
         if (0) {
 #else
@@ -476,11 +519,10 @@ static void play_bot(void)
 #else
             int32_t cy = (pl_card[c].r >= 0 && v[0] ? 24 : 27) + (int32_t)PL_BOT_H - 44, tw;
 #endif
-#ifdef EAR_NOIR                                         /* (beta127, the owner: "los numeros y letras muy chicas": M doubled) */
-            tw = text_w(&AF_M, vs);
-            if (2 * tw <= w - 2) {  /* (the value twice as big: M's capitals 24 px) */
-                pl_big(x + w / 2, cy - 3, vs, ik, bc);
-            } else
+#ifdef EAR_LED                                          /* (beta127 M doubled; beta131 the page's one size, shortened to fit) */
+            led_fit(b, sizeof b, vs, &AF_M, (w - 4) * pde / pnu);
+            pl_big(x + w / 2, cy - 3, b, ik, bc, pnu, pde, x + 1, x + w - 1);
+            if (0)
 #endif
             {
 #ifdef EAR_LED
@@ -625,7 +667,8 @@ static void play_top_(void)
                 str_cat(l, nm[lv], sizeof l);
             }
             if (str_len(l) > 11u) l[11] = 0;                  /* (beta116: the meter at the right) */
-            led_text(0, 0, l, LED_X, LED_0, 1);
+            while (str_len(l) > 1u && 3 + led_w(l, 1) > 201) l[str_len(l) - 1u] = 0;
+            led_text(3, 0, l, LED_X, LED_0, 1);
             /* (beta116, the owner's "señal": right, what the ear picks up, a bar a track as loud as it plays; the tempo
              * left of it on HOME and MIX alone, RADIO's style on RADIO; the sound's name the picture's) */
             for (k = 0; k < NTRK; k++) {
@@ -633,7 +676,7 @@ static void play_top_(void)
                 for (j = 0; j < 7; j++) pl_sq(204 + (int32_t)k * 6, 18 - j * 3, 3, 3, j < hb ? LED_X : 0x2104u);
             }
             if (!(room_now == RM_EDIT || room_now == RM_GRAIN ? TSEL->engine == ENGI_RADIO : (room_now == RM_HOME || room_now == RM_GLO) && !(sub[0] && (!pl_layer || ui.msg_t)))) r[0] = 0;
-            while (r[0] && led_w(l, 1) + 6 + led_w(r, 1) > 201) r[str_len(r) - 1u] = 0;   /* (what fits left of the meter) */
+            while (r[0] && 3 + led_w(l, 1) + 6 + led_w(r, 1) > 201) r[str_len(r) - 1u] = 0;   /* (what fits left of the meter) */
             if (str_len(r) >= 3u || (r[0] && str_len(r) == str_len(bpm))) led_text(201 - led_w(r, 1), 0, r, LED_D, LED_0, 1);
         }
         for (k = 0, off = 0; k < n; k++, off += 6)        /* (UI-clear: where am I: under the words a dot a page, a group

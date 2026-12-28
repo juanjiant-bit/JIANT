@@ -20,7 +20,7 @@
  * EDIT 3 MOVE    RANGE, TRAVEL, ROOT, SPREAD  EDIT 4 REC    SRC, BARS, RATE, DO (a slot recorded, then made a synth)
  *
  * Each voice's state lives where GRAIN keeps a voice's grains (eng_grain.c ear_gr: a part is one engine at a time) */
-static const char *const N_RS_MODE[] = {"TABLE", "STRCH", "SPECT", 0};
+static const char *const N_RS_MODE[] = {"TABLE", "STRETCH", "SPECTRAL", 0};
 enum { RZ_TABLE, RZ_STRETCH, RZ_SPEC };
 static const char *const N_RS_TRAVEL[] = {"FWD", "PING", 0};
 static const param_desc_t RESYN_X[8] = {
