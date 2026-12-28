@@ -167,6 +167,7 @@ static void resyn_note_on(struct track *t, voice_t *v)
     for (k = 0; k < 2u; k++)
         R->u.t.st[k] = ev->pos[0];
     ear_last_note[ti] = v->note;
+    ear_fs[ti].age = 0;                                 /* (beta133) FAT's PUNCH and SNAP: from this note */
 }
 
 /* the voice's place: FWD or PING across RANGE from POS, mv Q16 frames a block */
