@@ -65,9 +65,9 @@ static void test_in(void)
     IN(0x80, 0x81, 0xF2, 0x10, 0x20, 0x82, 0xF6, 0x83, 0xF3, 0x01, 0x84, 0xFE, 0x85, 0xFF, 0x86, 0xF1, 0x12);
     check("in: SONG POSITION kept (V10.9.74: the clock's), TUNE REQUEST, SONG SELECT, ACTIVE SENSING, RESET, MTC dropped",
           nseen == 6 && nring == 1 && ring[0] == P(3, 0xF2, 0x10, 0x20));
-    check("in: a channel message with a data octet over 127 dropped (as USB)",
-          !bt_midi_accept(P(9, 0x90, 0x80, 1)) && !bt_midi_accept(P(9, 0x90, 1, 0x80)) &&
-              !bt_midi_accept(P(9, 0x80, 1, 1)) && bt_midi_accept(P(0xD, 0xD0, 0x10, 0)) == P(0xD, 0xD0, 0x10, 0));
+    check("in: the decoder's channel messages and SONG POSITION kept, SONG SELECT / TUNE REQUEST dropped (its data octets: < 128 by the codec)",
+          bt_midi_accept(P(0xD, 0xD0, 0x10, 0)) == P(0xD, 0xD0, 0x10, 0) && bt_midi_accept(P(3, 0xF2, 1, 2)) == P(3, 0xF2, 1, 2) &&
+              !bt_midi_accept(P(2, 0xF3, 1, 0)) && !bt_midi_accept(P(5, 0xF6, 0, 0)));
     nring = 0;
     IN(0x40, 0x80, 0x90, 0x3C, 0x64);                                         /* no header bit: not a packet */
     check("in: a packet without a valid header ignored", nring == 0);
