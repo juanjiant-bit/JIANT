@@ -452,7 +452,7 @@ static void ext_clock(void)
 }
 
 /* (V10.9.74) the external clock with three pulses lost in the second bar (Bluetooth): the sequence behind by three
- * pulses, for good; a Song Position Pointer every four bars puts it back (gradually: no jump), one that agrees changing
+ * pulses, for good; a Song Position Pointer every four bars puts it back (the sequence waiting or catching up), one that agrees changing
  * nothing */
 static void spp_resync(int send_spp, uint32_t *err_out)
 {
@@ -477,7 +477,7 @@ static void spp_resync(int send_spp, uint32_t *err_out)
     }
     {   /* where the sequence is against the pulses sent: in pulses */
         int32_t at = (int32_t)midi_clock.npulse;            /* (the pulse the phase is at, corrections in) */
-        *err_out = (uint32_t)abs(at - (int32_t)(p - 1u)) + (midi_clock.adj ? 100u : 0u);
+        *err_out = (uint32_t)abs(at - (int32_t)(p - 1u)) ;
     }
 }
 static void spp(void)

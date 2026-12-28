@@ -8,7 +8,6 @@ static struct {
     uint32_t pulse_samples, interp_q8, tempo_ms;
     uint8_t mode, have_pulse, tempo_valid, tempo_n;
     uint32_t npulse;                                    /* (V10.9.74) the pulse the phase is at (Start: 0; SPP's corrections in) */
-    int32_t adj;                                        /* (V10.9.74) SPP's correction: samples still to go */
 } midi_clock;
 
 /* (V10.33) the tempo of what leads: the pulses' times over up to two beats (48 pulses: a millisecond in a second,
@@ -21,7 +20,6 @@ static void mck_reset(void) { mck_n = 0; mck_sm = 0; }
 static __attribute__((noinline)) void midi_clock_transport(uint32_t status, uint32_t ms)
 {
     mck_reset();
-    midi_clock.adj = 0;
     if (status == 0xFAu) {                         /* Start: step zero */
         midi_clock.npulse = 0;
         midi_clock.pos = midi_clock.rendered = midi_clock.rem = 0;
@@ -87,15 +85,10 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms)
     }
     if (song.playing) {
         if (midi_clock.have_pulse) {
-            int32_t ps = (int32_t)(beat_samples() / 24u), s = midi_clock.adj;
             q = beat_samples() + midi_clock.rem;
             midi_clock.pos += q / 24u;
             midi_clock.rem = q % 24u;
             midi_clock.npulse++;
-            s = s > ps / 4 ? ps / 4 : s < -ps / 4 ? -ps / 4 : s;   /* (V10.9.74) SPP's correction a quarter of a pulse a
-                                                         * pulse: 25 % faster or slower until in place, no jump */
-            midi_clock.pos += (uint32_t)s;
-            midi_clock.adj -= s;
         }
         midi_clock.have_pulse = 1;
     }
@@ -108,7 +101,8 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms)
 
 /* (V10.9.74) a Song Position Pointer (F2: sixteenths from the song's top, the next pulse's place), playing: where the
  * master says the next pulse is, against where the FM-1's pulses put it; the difference (within a 4/4 bar: the beat's
- * phase, not which bar) made up gradually (midi_clock_pulse). A lost or a doubled pulse (Bluetooth from a phone, two
+ * phase, not which bar) made up at once: ahead, the sequence waits for it; behind, it catches up within a block or two
+ * (midi_clock_advance: an eighth of a second a block at most). A lost or a doubled pulse (Bluetooth from a phone, two
  * clocks on one port) no longer leaves the sequence shifted for good: a master that sends SPP every few bars puts it
  * back (JIANT Clock). Stopped, or before the first pulse: nothing (Start counts from the top) */
 static __attribute__((noinline)) void midi_clock_spp(uint32_t spp)
@@ -120,7 +114,7 @@ static __attribute__((noinline)) void midi_clock_spp(uint32_t spp)
     if (e >= 48u)
         e -= 96u;
     midi_clock.npulse += e;
-    midi_clock.adj += (int32_t)e * (int32_t)(beat_samples() / 24u);
+    midi_clock.pos += e * (beat_samples() / 24u);
 }
 
 static uint32_t midi_clock_advance(uint32_t now)

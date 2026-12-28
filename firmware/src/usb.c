@@ -1065,12 +1065,9 @@ static void midi_in_event(uint32_t pkt)                 /* one USB-MIDI event pa
         midi_enqueue(0xFu | st << 8, 1u);
         return;
     }
-    if (cin == 3u && st == 0xF2u && !(pkt & 0x80800000u)) {   /* (V10.9.74) Song Position Pointer (seq.c midi_clock_spp) */
-        midi_enqueue(pkt, 1u);
-        return;
-    }
-    if (cin >= 8u && cin <= 0xEu && (st >> 4) == cin && !((pkt >> 16) & 0x80u) &&
-        ((cin == 0xCu || cin == 0xDu) || !(pkt & 0x80000000u))) {
+    if ((cin >= 8u && cin <= 0xEu && (st >> 4) == cin && !((pkt >> 16) & 0x80u) &&
+         ((cin == 0xCu || cin == 0xDu) || !(pkt & 0x80000000u))) ||
+        (pkt & 0x8080FFFFu) == 0xF203u) {               /* (V10.9.74: or a Song Position Pointer: seq.c midi_clock_spp) */
         midi_enqueue(pkt, 1u);
     }
 }
