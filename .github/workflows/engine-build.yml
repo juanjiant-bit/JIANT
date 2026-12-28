@@ -122,24 +122,28 @@ jobs:
           }
           if [ "$OFF" = sizes ]; then
             # every engine's flash: the build with it left out against the build with all (the slot's free bytes too)
-            base=$(one "" | awk '{print $2}'); slot=$(size /tmp/b.log | awk '{print $6}')
-            echo "{\"commit\": \"$(git rev-parse HEAD)\", \"board\": \"$BOARD\", \"slot\": $slot, \"image\": $base, \"engines\": {" > out/engine-sizes.json
-            sep=""
-            for e in ANALOG DRUM PHASE LOFI FORMANT WHEEL STRING WAVE WEST FM6 MUTANT ANIMAL INPUT; do
-              if s=$(one "$e" | awk '{print $2}') && [ -n "$s" ]; then d=$((base - s)); else d=-1; fi
-              echo "$e: $d B"
-              printf '%s"%s": %d' "$sep" "$e" "$d" >> out/engine-sizes.json; sep=", "
+            spare() { grep -oE "spare [0-9]+ B" /tmp/b.log | tail -1 | tr -dc 0-9; }   # (V10.9.74) the pool's free bytes
+            base=$(one "" | awk '{print $2}'); slot=$(size /tmp/b.log | awk '{print $6}'); bsp=$(spare)
+            echo "{\"commit\": \"$(git rev-parse HEAD)\", \"board\": \"$BOARD\", \"slot\": $slot, \"image\": $base, \"pool_spare\": ${bsp:-0}, \"pool_min\": 1024, \"engines\": {" > out/engine-sizes.json
+            sep=""; pools=""
+            for e in ANALOG DRUM PHASE LOFI FORMANT WHEEL STRING WAVE WEST FM6 MUTANT ANIMAL INPUT GEN; do
+              if s=$(one "$e" | awk '{print $2}') && [ -n "$s" ]; then d=$((base - s)); p=$(( $(spare) - bsp )); else d=-1; p=0; fi
+              echo "$e: $d B (pool +$p B)"
+              printf '%s"%s": %d' "$sep" "$e" "$d" >> out/engine-sizes.json; pools="$pools$sep\"$e\": $p"; sep=", "
             done
-            printf '}, "extras": {' >> out/engine-sizes.json; sep=""
+            printf '}, "pool": {%s}, "extras": {' "$pools" >> out/engine-sizes.json; sep=""; pools=""
             # (V10.9.68) each extra engine's flash: the build with it and the smallest engines out against the same
-            # without it (put in: more bytes; -1 when it does not build)
+            # without it (put in: more bytes; -1 when it does not build); (V10.9.74) and its pool's bytes
             for x in DRUMR ELEC SAMPLER; do
               keep=$([ "$x" = ELEC ] && echo "INPUT,PHASE,WHEEL,WEST,MUTANT,FORMANT" || echo "INPUT,PHASE,WHEEL,STRING,WEST,MUTANT,FORMANT")   # (ELÉCTRICA lives in STRING)
-              if a=$(one "$keep" "" | awk '{print $2}') && b=$(one "$keep" "$x" | awk '{print $2}') && [ -n "$b" ]; then d=$((b - a)); else d=-1; fi
-              echo "+$x: $d B"
-              printf '%s"%s": %d' "$sep" "$x" "$d" >> out/engine-sizes.json; sep=", "
+              d=-1; p=0
+              if a=$(one "$keep" "" | awk '{print $2}'); then asp=$(spare)
+                if b=$(one "$keep" "$x" | awk '{print $2}') && [ -n "$b" ]; then d=$((b - a)); p=$(( asp - $(spare) )); fi
+              fi
+              echo "+$x: $d B (pool $p B)"
+              printf '%s"%s": %d' "$sep" "$x" "$d" >> out/engine-sizes.json; pools="$pools$sep\"$x\": $p"; sep=", "
             done
-            echo "}}" >> out/engine-sizes.json
+            printf '}, "pool_extras": {%s}}\n' "$pools" >> out/engine-sizes.json
             cat out/engine-sizes.json
           else
             if ! line=$(one "$OFF" "$EXTRAS"); then why; exit 1; fi   # (V10.9.74: why, for Studio)
