@@ -6,7 +6,8 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
-| V10.9.73 | 2026-12-27 | Beta (la beta del instalador) |
+| V10.9.74 | 2026-12-28 | Beta (la beta del instalador) |
+| V10.9.73 | 2026-12-27 | Beta |
 | V10.9.72 | 2026-12-27 | Beta |
 | V10.9.71 | 2026-12-27 | Beta |
 | V10.9.70 | 2026-12-27 | Beta |
@@ -99,6 +100,11 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 > al final.
 
 ---
+
+## V10.9.74 (beta) — el clock externo se reacomoda (2026-12-28)
+
+- **Song Position Pointer**: con el clock externo (USB o Bluetooth), el FM-1 lee el mensaje MIDI que dice en qué parte de la canción está el que manda. Si se perdió o se duplicó un pulso (pasa con el Bluetooth del celu, o con dos aparatos mandando clock), la secuencia vuelve a su lugar en el compás, en vez de quedar corrida para siempre. Hace falta que el que manda el clock mande ese mensaje cada tantos compases (JIANT Clock lo va a mandar).
+- SAMPLER junto con DRUM-R ahora entra (antes fallaba el armado sin GEN): SAMPLER graba en 1 KB menos.
 
 ## V10.9.73 (beta) — SAMPLER (2026-12-27)
 
