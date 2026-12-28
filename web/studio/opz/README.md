@@ -8,8 +8,9 @@ complete source (the patch over zoon's commit c15372afc6434544d12d65f5e8ea5f8e4a
 `cheatsheets.html` and the two PDFs: every engine and effect on eight pages, Spanish and English, made from the engines' own data
 (`cheat-sheets/` in the sources).
 
-`screen.html`: eyes for the OP-Z, over USB or Bluetooth, read only. The eye (every engine, effect and punch-in named and drawn; the
-MOTION track picks its scene, LIGHTS its light), the tracks as an arrangement, and the microphone's monitor. Its source is
+`screen.html`: eyes for the OP-Z, over USB or Bluetooth, read only. Live (each engine is one of JIANT EYES' worlds,
+Studio's own `flat.js`, `overprint.js`, `specimen.js`, `life.js`; each punch-in bends it and is named; MOTION picks the world, LIGHTS
+its light), the tracks as an arrangement, and the microphone's monitor. Its source is
 `monitor/` in the sources.
 
 Built outside this repository; a new version replaces both files together. Studio's home (`#opznews`) and its other devices
