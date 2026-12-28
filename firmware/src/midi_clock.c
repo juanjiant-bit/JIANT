@@ -105,7 +105,7 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms)
  * (midi_clock_advance: an eighth of a second a block at most). A lost or a doubled pulse (Bluetooth from a phone, two
  * clocks on one port) no longer leaves the sequence shifted for good: a master that sends SPP every few bars puts it
  * back (JIANT Clock). Stopped, or before the first pulse: nothing (Start counts from the top) */
-static __attribute__((noinline)) void midi_clock_spp(uint32_t spp)
+static inline __attribute__((always_inline)) void midi_clock_spp(uint32_t spp)   /* (in its caller: the RAM code, the image's room) */
 {
     uint32_t e;
     if (!song.playing || !midi_clock.have_pulse)
