@@ -216,7 +216,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_ROOT] = PD("ROOT", F_NOTE, 0, 11, 0),
     [P_SCALE] = PEN("SCALE", N_SCALE, 0),
     [P_QUANT] = PEN("QUANT", N_QUANT, 0),
-    [P_TRANS] = PD("TRANS", F_SEMI, -36, 36, 0),   /* (beta100: +-3 octaves, GRAIN's TUNE) */
+    [P_TRANS] = PD("TUNE", F_SEMI, -36, 36, 0),   /* (beta100: +-3 octaves, GRAIN's TUNE) */
     [P_SLEN] = PD("LEN", F_STEPS, 1, NSTEP, 16),
     [P_SDIV] = PEN("DIV", N_DIV, 2),
     [P_SSWING] = PD("SWING", F_PCT, 0, 100, 0),
@@ -392,10 +392,6 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         return &GP[G_DJF];
     if (id == P_SIMG)                                 /* (V10.49) a track's STEREO IMAGE */
         return &SIMG_DESC;
-    if (id == P_TRANS && eng_idx(t->eng_req) == ENGI_GRAIN) {   /* (beta100) GRAIN's TUNE page: the part's TRANS */
-        static const param_desc_t GR_TUNE = PD("TUNE", F_SEMI, -36, 36, 0);
-        return &GR_TUNE;
-    }
     if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
         const engine_t *e = ENGINES[eng_idx(t->eng_req)];
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
@@ -1030,14 +1026,15 @@ static const page_t PAGES[] = {
     {"OP ENV", FAM_EDIT, SC_TRACK, GR_FMENV, {0xFF, 0xFF, 0xFF, 0xFF}},     /* bytes of the track's patch (ui_fm6op.c): */
     {"OPERATOR 2", FAM_EDIT, SC_TRACK, GR_FMOP2, {0xFF, 0xFF, 0xFF, 0xFF}}, /* CRS FINE LEVEL / STG RATE LEVEL / MODE DTUN VEL */
     {"FILTER", FAM_EDIT, SC_TRACK, GR_NONE, {P_FTYPE, P_E4, P_E5, P_SIMG}},   /* (V10.7.64, the owner: IMAGE up front, DRV off the panel) */   /* (JIANT 0.5) ANALOG: TYPE CUT RES DRV */
-    {"FILTER", FAM_EDIT, SC_TRACK, GR_NONE, {P_FTYPE, P_FCUT, P_FRES, P_SIMG}},   /* (V10.7.64: IMAGE; the DIST SENDS's only) */   /* .. every other engine's (on the part;
+    {"FILTER", FAM_EDIT, SC_TRACK, GR_NONE, {P_FTYPE, P_FCUT, P_FRES, ID_GAIN}},   /* (beta132: GAIN, LEVEL's page gone) */   /* (V10.7.64: IMAGE; the DIST SENDS's only) */   /* .. every other engine's (on the part;
                                                          * DRV: the part's DIST, after it) */
     {"SOUND", FAM_EDIT, SC_TRACK, GR_NONE, {ID_DL0, ID_DL0 + 1u, ID_DL0 + 2u, ID_DL0 + 3u}},   /* (beta36) DRUM-S: a sound of
                                                          * the kit (KNOB 1), its TUNE DECAY LEVEL */
     {"SOUND 2", FAM_EDIT, SC_TRACK, GR_NONE, {ID_DL0, ID_DL0 + 4u, ID_DL0 + 5u, ID_DL0 + 6u}},   /* .. its PAN TONE SLOT */
-    {"PUNCH", FAM_EDIT, SC_TRACK, GR_NONE, {ID_PK0, ID_PK0 + 1u, ID_PK0 + 2u, ID_PK0 + 3u}},   /* (beta42) DRUM-S: PUNCH
+    {"FAT", FAM_EDIT, SC_TRACK, GR_NONE, {ID_PK0, ID_PK0 + 3u, ID_UN0, ID_UN0 + 2u}},   /* (beta132, the owner: "demasiadas páginas")
+                                                         * PUNCH DRIVE, UNISON's DETUNE WIDTH */   /* (beta42) DRUM-S: PUNCH
                                                          * SNAP BOOM DRIVE */
-    {"UNISON", FAM_EDIT, SC_TRACK, GR_NONE, {ID_UN0, ID_UN0 + 1u, ID_UN0 + 2u, ID_UN0 + 3u}},   /* (beta86) every engine: the analog detune */
+    {"FAT 2", FAM_EDIT, SC_TRACK, GR_NONE, {ID_PK0 + 1u, ID_PK0 + 2u, ID_UN0 + 1u, ID_UN0 + 3u}},   /* (beta132) SNAP BOOM, UNISON's VOICES MIX */   /* (beta86) every engine: the analog detune */
     {"MORPH", FAM_EDIT, SC_TRACK, GR_NONE, {ID_MO0, ID_MO0 + 1u, ID_MO0 + 2u, ID_MO0 + 3u}},   /* (beta44) SAMPLER GRAIN
                                                          * EXT: MORPH TO BLEND MOVE */
     {"SAMPLES", FAM_SAVE, SC_GLOBAL, GR_NONE, {ID_RS0 + 2u, ID_RS0, ID_RS0 + 1u, ID_RS0 + 3u}},   /* (beta79) the recorder: SLOT SRC BARS RATE */
@@ -1052,7 +1049,7 @@ static const page_t PAGES[] = {
     {"OP3 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM3_ATK, P_FM3_DEC, P_FM3_SUS, P_FM3_REL}},
     {"OP4 ENV", FAM_EDIT, SC_TRACK, GR_ADSR, {P_FM4_ATK, P_FM4_DEC, P_FM4_SUS, P_FM4_REL}},
     {"OP LEVEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_LEVEL, P_FM2_LEVEL, P_FM3_LEVEL, P_FM4_LEVEL}},
-    {"PLAY", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, P_GLIDE, P_DETUNE, P_TVEL}},   /* (V10.7.64: PLAY and MORE one page; GL MODE off the panel) */   /* (V10.7.60, the owner: IMAGE at hand, NOTE PRIO to PLAY 2) */   /* (codex/coherence: was VOICE) POLY GLIDE
+    {"PLAY", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, P_GLIDE, P_TRANS, P_TVEL}},   /* (beta132: TUNE, was UNISON's detune: FAT's now) */   /* (V10.7.64: PLAY and MORE one page; GL MODE off the panel) */   /* (V10.7.60, the owner: IMAGE at hand, NOTE PRIO to PLAY 2) */   /* (codex/coherence: was VOICE) POLY GLIDE
                                                          * GL MODE PRIO */
     {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_CLOCK, G_TUNE}},
     {"SYSTEM", FAM_GLO, SC_GLOBAL, GR_NONE, {G_TRKS, G_LOADP, G_ROUTE, G_INFO}},   /* (0.6.18) TRACKS 4 / 6; (0.6.30)
@@ -1111,7 +1108,7 @@ static const page_t PAGES[] = {
                                                          * Felucca, on no page until 0.8.5), (after V10.7.2) VEL,
                                                          * (codex/coherence) IMAGE, the voices across (POLY; V10.49's STEREO
                                                          * page gone; was VOICE 2) */
-    {"FOCUS", FAM_EDIT, SC_TRACK, GR_FOCUS, {0xFF, 0xFF, 0xFF, 0xFF}},   /* EDIT's detail on a synth: PARAM (E1..E8), its
+    {"FOCUS", FAM_LFO, SC_TRACK, GR_FOCUS, {0xFF, 0xFF, 0xFF, 0xFF}},   /* EDIT's detail on a synth: PARAM (E1..E8), its
                                                          * VALUE, the MOD slot aimed at it: SRC AMT (ui_input.c focus_knob) */
     {"" /* STAGE */, FAM_ENV, SC_TRACK, GR_STAGE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* ENV's detail: STAGE (ATK DEC SUS REL), its
                                                          * value (ui_input.c stage_knob; codex/coherence: LOOP, ENV DEST's) */
@@ -1274,6 +1271,14 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     if (id == 0xFFu) {
         *valp = 0;
         return 0;
+    }
+    if (pg->fam == FAM_EDIT && id == P_ED_FLT && pg->id[0] == P_ED_PIT) {   /* (beta132) TEXTURE's fourth: an engine's
+                                                         * sixteenth extra or nothing (it was ENV DEST's FILTER, by mistake) */
+        const engine_t *e = ENGINES[eng_idx(TSEL->eng_req)];
+        if (!e->xd || ear_nx(e) < 16u) {
+            *valp = 0;
+            return 0;
+        }
     }
     if (pg->fam == FAM_EDIT && (id == P_LN2 || id == P_MORPH || id == P_E3)) {   /* (beta45) */
         const param_desc_t *d = ear_alt_desc(id, valp);

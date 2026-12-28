@@ -675,16 +675,18 @@ static int page_visible(uint32_t i)
     if (PAGES[i].graph == GR_SWARM || PAGES[i].graph == GR_LYRIC || PAGES[i].graph == GR_LYRSTEP ||
         PAGES[i].graph == GR_DXSND || (PAGES[i].graph >= GR_FMOP && PAGES[i].graph <= GR_FMENV))
         return 0;
-    if (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == ID_PK0 || PAGES[i].id[0] == ID_UN0))   /* (beta42) PUNCH: DRUM-S's;
+    if (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == ID_PK0 || PAGES[i].id[0] == ID_PK0 + 1u))   /* (beta42) PUNCH: DRUM-S's;
                                                          * (beta84) every engine's; (beta86) UNISON too */
         return 1;
-    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_TRANS)   /* (beta100) GRAIN's TUNE */
-        return trk_eng(TSEL) == ENGI_GRAIN;
+    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_TRANS)   /* (beta100) GRAIN's TUNE; (beta132) gone: its TUNE on
+                                                         * PLAY, FORMANT on OSC FB, GLIDE on PLAY, DETUNE on SPRAY */
+        return 0;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_MO0)   /* (beta44) MORPH: DRUM-S has its own (EDIT 2) */
-        return trk_engp(TSEL)->sampled && trk_eng(TSEL) != ENGI_DRUM;
+        return trk_engp(TSEL)->sampled && trk_eng(TSEL) != ENGI_DRUM && trk_eng(TSEL) != ENGI_RESYN;   /* (beta132: not RESYN's,
+                                                         * it runs no MORPH) */
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == ID_DL0)   /* (beta36) SOUND, SOUND 2: DRUM-S's sounds */
         return trk_eng(TSEL) == ENGI_DRUM;
-    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_VOICE && trk_eng(TSEL) == ENGI_DRUM)
+    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_VOICE && (trk_eng(TSEL) == ENGI_DRUM || trk_eng(TSEL) == ENGI_RADIO))
         return 0;                                       /* (V10.7.63, the owner) PLAY not a kit's (POLY GLIDE PRIO): its
                                                          * KEY MAP on SOUND 4 */
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_LN5)

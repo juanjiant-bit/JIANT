@@ -50,17 +50,20 @@ static const nv_t CE_HOME[] = {NV(0, "TRACKS", 0, 0), NV(0, "LIFE", 0, 0), NV(0,
                                NV("ARRANGE", 0, 2, SV_PROJ), NV("ARRANGE 2", 0, 2, SV_PROJ)};   /* (JIANT EAR) the light song: its
                                                          * rows, then a row's tracks (JAM, TAKE gone) */
 static const ng_t CG_HOME[] = {{"TRACKS", 0}, {"TRACK", 0}, {"SONG", 0}};
-static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("TUNE", 0, 0, 0), NV("PUNCH", 0, 0, 0), NV("UNISON", 0, 0, 0), NV("EDIT 4", 0, 0, 0), NV("EDIT 2", 0, 0, 0),   /* (beta80) SAMPLER LOOP by its SAMPLE */
+static const nv_t CE_SYN[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 4", 0, 0, 0), NV("EDIT 2", 0, 0, 0),   /* (beta132, the owner:
+                                                         * "demasiadas páginas que no hacen nada": TUNE PUNCH UNISON LEVEL
+                                                         * gone; the engine's, then TONE (FILTER FAT FAT 2), then PLAY;
+                                                         * FOCUS LFO's) */   /* (beta80) SAMPLER LOOP by its SAMPLE */
                                NV("SOUND", 0, 0, 0), NV("SOUND 2", 0, 0, 0), NV("SOUND 3", 0, 0, 0),   /* (beta84: PUNCH second, every engine's) (beta36)
                                                          * DRUM-S: each sound of the kit */
                               NV("EDIT 5", 0, 0, 0), NV("EDIT 6", 0, 0, 0),   /* (EAR) SHAPE, TEXTURE */
                               NV("EDIT 3", 0, 0, 0), NV("MORPH", 0, 0, 0),
-                              NV("LEVEL", 0, 1, 0), NV("FILTER", 0, 1, 1), NV("FOCUS", 0, 2, 2),
-                              NV("PLAY", 0, 3, 1)};   /* (JIANT EAR) the engine's four pages (EDIT 4: REC), then the part's */   /* (V10.7.80, the owner: MORE before PLAY) */   /* (V10.7.60:
+                              NV("FILTER", "TONE", 1, 1), NV("FAT", 0, 1, 1), NV("FAT 2", 0, 1, 1),
+                              NV("PLAY", 0, 2, 1)};   /* (JIANT EAR) the engine's four pages (EDIT 4: REC), then the part's */   /* (V10.7.80, the owner: MORE before PLAY) */   /* (V10.7.60:
                                                          * MORPH RETRIG ROTOR and PLAY 2 one MORE) */   /* (the
                                                          * voices' pages last, after the sound's (the user); codex/coherence:
                                                          * PLAY, was VOICE (the engine's name too); STEREO's IMAGE on PLAY 2) */
-static const ng_t CG_SYN[] = {{"SOUND", 0}, {"TONE", 0}, {"FOCUS", 0}, {"PLAY", 0}};
+static const ng_t CG_SYN[] = {{"SOUND", 0}, {"TONE", 0}, {"PLAY", 0}};
 static const nv_t CE_FM6[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0), NV("LEVEL", 0, 0, 0), NV("FILTER", 0, 1, 1),
                               NV("OPERATOR", 0, 2, 2), NV("OP ENV", 0, 2, 2), NV("OPERATOR 2", 0, 2, 2), NV("MORE", 0, 3, 1),
                               NV("PLAY", 0, 3, 1)};
@@ -113,6 +116,7 @@ static const nv_t CE_ENV[] = {NV("ENV", 0, 0, 1), NV("ENV 2", 0, 0, 1), NV("ENV 
                                                          * (TRACKS DEST, ENV DEST's twin, gone) */
 static const ng_t CG_ENV[] = {{"AMP", 0}, {"DEST", 0}};
 static const nv_t CE_LFO[] = {NV("LFO", 0, 0, 1), NV("LFO 2", 0, 0, 1), NV("LFO DEST", 0, 0, 1), NV("MOD", 0, 1, 0),
+                              NV("FOCUS", 0, 1, 0),   /* (beta132) EDIT's FOCUS here: a parameter under a source */
                               NV("MSEQ", "MOD SEQ", 2, 2), NV("MSEQ 2", "MOD SEQ 2", 2, 2)};   /* (0.9.18: LFO 2, PHASE) */
 static const ng_t CG_LFO[] = {{"LFO", 0}, {"MOD", 0}, {"MOD SEQ", 0}};   /* (V10.7.59: MOD SEQ) */
 static const nv_t CE_SCL[] = {NV("SCL", "KEY", 0, 0),   /* (codex/coherence: KEY, its group's name) */

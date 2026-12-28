@@ -324,9 +324,10 @@ static void pl_record(uint32_t c, const char *label, const char *val, const char
     (void)unit;                                         /* (the mock-up's balls: the value alone) */
     if (c >= 4u) return;
     pl_card[c].h = 0;
-    if (cur_page()->id[0] == ID_TM0 || cur_page()->id[0] == ID_PK0)   /* (beta42) TRIM's words, PUNCH's */
+    if (cur_page()->id[0] == ID_TM0 || cur_page()->id[0] == ID_PK0 || cur_page()->id[0] == ID_PK0 + 1u)   /* (beta42) TRIM's
+                                                         * words, PUNCH's; (beta132) FAT's: PUNCH's, UNISON's in MORPH's */
         pl_card[c].h = pl_look(TM_HELP, label);
-    if (cur_page()->id[0] == ID_UN0)                    /* (beta86) UNISON's (in MORPH's words) */
+    if ((cur_page()->id[0] == ID_PK0 || cur_page()->id[0] == ID_PK0 + 1u) && !pl_card[c].h)
         pl_card[c].h = pl_look(MO_HELP, label);
     if (cur_page()->id[0] == ID_MO0 || cur_page()->id[0] == ID_RS0 + 2u)   /* (beta44) MORPH's, (beta79) SAMPLES' */
         pl_card[c].h = pl_look(cur_page()->id[0] != ID_MO0 ? RS_HELP : MO_HELP, label);
