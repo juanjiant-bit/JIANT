@@ -20,9 +20,8 @@ static inline uint32_t bt_midi_accept(uint32_t pkt)
     uint32_t cin = pkt & 15u, st = pkt >> 8 & 0xFFu;
     if (cin == 0xFu)
         return st == 0xF8u || st == 0xFAu || st == 0xFBu || st == 0xFCu ? 0xFu | st << 8 : 0u;
-    if (cin == 3u)                                      /* (V10.9.74) Song Position Pointer */
-        return st == 0xF2u && !(pkt & 0x80800000u) ? pkt : 0u;
-    return cin >= 8u && cin <= 0xEu && st >> 4 == cin && !(pkt & 0x80800000u) ? pkt : 0u;
+    return ((cin >= 8u && cin <= 0xEu && st >> 4 == cin) || st == 0xF2u) && !(pkt & 0x80800000u) ? pkt : 0u;   /* (V10.9.74:
+                                                         * F2, Song Position Pointer, the decoder's only one with it) */
 }
 
 /* MIDI OUT's copy for Bluetooth: one producer (the audio interrupt, which preempts the BLE ones), one consumer */
