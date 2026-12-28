@@ -105,6 +105,13 @@ jobs:
           }
           on() { case ",$2," in *",$1,"*) echo 1;; *) echo 0;; esac; }   # (an extra engine in the list $2)
           sv() { case ",$1," in *",SAMPLERW,"*) echo 3;; *",SAMPLER2,"*) echo 2;; *",SAMPLER,"*) echo 1;; *) echo 0;; esac; }   # (V10.9.73: SAMPLER's bank: songs 5-6, 3-6, the wavetables)
+          why() {   # (V10.9.74) the failure's reason for JIANT Studio (studio worker failReason): an annotation
+            if grep -q "exceeds the app slot" /tmp/b.log; then
+              o=$(grep -oE "\(-[0-9]+ B free\)" /tmp/b.log | head -1 | tr -dc 0-9); echo "::error::reason=TOO_BIG over=${o:-0}"
+            elif grep -qE "pool headroom|\.data\+\.bss .* exceeds|RAM .* exceeds" /tmp/b.log; then echo "::error::reason=RAM"
+            elif grep -q "overflowed" /tmp/b.log; then echo "::error::reason=SEG"
+            else echo "::error::reason=OTHER"; fi
+          }
           one() {   # $1 the engines off, $2 the extras in; the log's image size
             rm -rf build/out 2>/dev/null || true
             git checkout -- "$LAYOUT"
@@ -135,9 +142,17 @@ jobs:
             echo "}}" >> out/engine-sizes.json
             cat out/engine-sizes.json
           else
-            line=$(one "$OFF" "$EXTRAS")
+            if ! line=$(one "$OFF" "$EXTRAS"); then why; exit 1; fi   # (V10.9.74: why, for Studio)
             echo "$line"
             set -- $line
+            # (V10.9.74) what Studio asked for is what was built: each extra's own symbol in the firmware (users got builds
+            # without the engines they added, from an old relay): a build missing one fails here, never reaches the FM-1
+            syms=$( { cat build/felucca.map 2>/dev/null; find build -name '*.o' -exec "$JIELI_TOOLCHAIN/common/bin/objdump" -t {} \; 2>/dev/null; } | grep -oE "\b(dxr_v|elec_pm|smp_arena)\b" | sort -u | tr '\n' ' ')
+            echo "extras' symbols in the build: ${syms:-none}"
+            for x in $(echo "$EXTRAS" | tr ',' ' '); do
+              case "$x" in DRUMR) m=dxr_v;; ELEC) m=elec_pm;; SAMPLER*) m=smp_arena;; *) m="";; esac
+              if [ -n "$m" ] && ! echo " $syms " | grep -q " $m "; then echo "::error::reason=MISSING extra=$x ($x was asked for but is not in the firmware)"; exit 1; fi
+            done
             if [ "$BOARD" != fm1 ]; then   # (the SMK-37's package checks: its identity, the stock layout, no record lookalike)
               N="SMK-37 Pro"; [ "$M" = elite ] && N="SMK-37 Elite"
               python3 tests/smk_pkg_test.py "$PKG" "${N}_909" "build/smk37-$M/felucca.bin"
