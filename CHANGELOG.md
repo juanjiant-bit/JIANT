@@ -102,7 +102,9 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 ## V10.9.73 (beta) — SAMPLER (2026-12-27)
 
 - **SAMPLER**, a new engine you add in Studio › SOUNDS › ENGINES (the usual firmware does not have it; it comes from JIANT EAR). It plays 8 sample slots: SLOT, START, LENGTH and MODE (ONE, GATE, LOOP, PING, REV, SLICE: each key an eighth). Its second page records: TUNE, SRC (IN, the USB audio input; MAIN, what the FM-1 plays; IN+MAIN), BARS (a beat to 4 bars, from the next bar while playing) and DO. **OCT+** does the DO (REC records into the SLOT, SAVE keeps everything in the memory, RESET empties the slot) and **OCT-** stops a take. The quality is the best that fits: 22 kHz 8-bit, or 4-bit for longer takes.
-- What it costs: a firmware with SAMPLER has 4 songs (5 and 6 keep the samples, 64 KB, ~3 to 5 s) and the delay reaches half as far (0.37 s at full rate; 1.49 s at a quarter). To fit, about 7 KB of engines must go (ANIMAL, say, or GEN). The usual firmware does not change.
+- **Studio › SAMPLE PACKS** loads SAMPLER's 8 slots from the computer, as on EAR (the pack's KIT A).
+- **Where they are kept** is picked on SAMPLER's card: songs 5-6 (64 KB, 4 songs left), songs 3-6 (128 KB, ~6 to 10 s, 2 left) or your wavetables (32 KB, ~1.5 to 2.5 s: all 6 songs stay and WAVE loses U1 to U6).
+- What it costs: a firmware with SAMPLER in songs 5-6 has 4 songs (5 and 6 keep the samples, 64 KB, ~3 to 5 s) and the delay reaches half as far (0.37 s at full rate; 1.49 s at a quarter). To fit, about 7 KB of engines must go (ANIMAL, say, or GEN). The usual firmware does not change.
 
 ## V10.9.72 (beta) — firmware without GEN (2026-12-27)
 

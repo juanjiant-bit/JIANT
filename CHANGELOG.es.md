@@ -103,7 +103,9 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 ## V10.9.73 (beta) — SAMPLER (2026-12-27)
 
 - **SAMPLER**, un motor nuevo que sumás desde Studio › SONIDOS › MOTORES (el firmware de siempre no lo trae; viene de JIANT EAR). Toca 8 lugares de samples: SLOT, START, LENGTH y MODE (ONE, GATE, LOOP, PING, REV, SLICE: cada tecla un octavo). En su segunda página graba: TUNE, SRC (IN, la entrada de audio USB; MAIN, lo que suena el FM-1; IN+MAIN), BARS (un tiempo a 4 compases, desde el compás siguiente si está sonando) y DO. **OCT+** hace el DO (REC graba en el SLOT, SAVE guarda todo en la memoria, RESET vacía el lugar) y **OCT-** corta una toma. La calidad es la mejor que entra: 22 kHz 8 bits, o 4 bits para tomas más largas.
-- Lo que cuesta: en un firmware con SAMPLER hay 4 canciones (la 5 y la 6 guardan los samples, 64 KB, ~3 a 5 s) y el delay llega a la mitad (0,37 s a velocidad completa; 1,49 s a un cuarto). Para que entre hay que sacar unos 7 KB de motores (por ejemplo ANIMAL, o GEN). El firmware de siempre no cambia.
+- **Studio › SAMPLE PACKS** carga los 8 lugares de SAMPLER desde la compu, como en EAR (KIT A del pack).
+- **Dónde se guardan** se elige en la tarjeta de SAMPLER: canciones 5-6 (64 KB, quedan 4 canciones), canciones 3-6 (128 KB, ~6 a 10 s, quedan 2) o tus wavetables (32 KB, ~1,5 a 2,5 s: quedan las 6 canciones y WAVE pierde U1 a U6).
+- Lo que cuesta: en un firmware con SAMPLER en canciones 5-6 hay 4 canciones (la 5 y la 6 guardan los samples, 64 KB, ~3 a 5 s) y el delay llega a la mitad (0,37 s a velocidad completa; 1,49 s a un cuarto). Para que entre hay que sacar unos 7 KB de motores (por ejemplo ANIMAL, o GEN). El firmware de siempre no cambia.
 
 ## V10.9.72 (beta) — firmware sin GEN (2026-12-27)
 
