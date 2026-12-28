@@ -383,23 +383,46 @@ static const aafont_t *pl_vface(const char *s, int32_t w)
 }
 #ifdef EAR_NOIR
 #define PL_LUM(c) (((c) >> 10 & 62) + ((c) >> 5 & 63) + ((c) << 1 & 62))
+static uint8_t pl_big_l;
 static void pl_big(int32_t xc, int32_t cy, const char *t, uint16_t ik, uint16_t bg, int32_t nu, int32_t de, int32_t xa,
                    int32_t xb)                          /* t in M nu/de as big (2/1, 3/2, 4/3), its capitals centred on
                                                          * (xc, cy), each px ink or ground, inside xa .. xb: drawn small under
                                                          * the strip (rows nobody sees), then each px scaled */
 {
     uint32_t h0 = cv_h;
-    int32_t sy = (int32_t)h0 + 12, tw = text_w(&AF_M, t), x0 = 120 - tw / 2, dx, dy, gi = PL_LUM(ik), gb = PL_LUM(bg);
-    int32_t hw = tw * nu / (2 * de) + 3, hh = 8 * nu / de + 2;
+    const aafont_t *F = pl_big_l ? &AF_L : &AF_M;       /* (beta136: L the source, the bigger one, when its glyphs hold t) */
+    int32_t sy = (int32_t)h0 + 12, tw = text_w(F, t), x0 = 120 - tw / 2, dx, dy, gi = PL_LUM(ik), gb = PL_LUM(bg);
+    int32_t hw = tw * nu / (2 * de) + 3, hh = (pl_big_l ? 10 : 8) * nu / de + 2;
     cv_h = h0 + 24u; cv_cy1 = (int16_t)cv_h;
     pl_sq(0, (int32_t)h0, 240, 24, bg);
-    cv_text_on(x0, PL_CAPY(M, sy), &AF_M, t, ik, bg);
+    cv_text_on(x0, pl_big_l ? PL_CAPY(L, sy) : PL_CAPY(M, sy), F, t, ik, bg);
     cv_h = h0; cv_cy1 = (int16_t)h0;
     if (xa < xc - hw) xa = xc - hw;
     if (xb > xc + hw) xb = xc + hw;
-    for (dy = cy - hh; dy < cy + hh; dy++) for (dx = xa; dx < xb; dx++) {
-        int32_t g = PL_LUM(swap16(cv_px[(uint32_t)(sy + (dy - cy + 64 * nu) * de / nu - 64 * de) * cv_w + (uint32_t)(120 + (dx - xc + 256 * nu) * de / nu - 256 * de)])), e = g - gi, f = g - gb;
-        if (dx >= 0 && dx < 240 && dy >= 0 && dy < (int32_t)h0) cv_px[(uint32_t)dy * cv_w + (uint32_t)dx] = swap16(4 * e * e < f * f ? ik : bg);   /* (ink only where clearly ink: the thin gaps kept open) */
+    {   /* (beta136: read between the small one's pixels (bilinear), then a sharp edge: smooth curves at x2 and x3, the 9 a 9) */
+        int16_t lut[64 * 3];
+        int32_t k, dg = gi - gb ? gi - gb : 1;
+        for (k = 0; k < 64 * 3; k++) { int32_t q = (k - gb) * 256 / dg; lut[k] = (int16_t)(q < 0 ? 0 : q > 256 ? 256 : q); }
+        for (dy = cy - hh; dy < cy + hh; dy++) {
+            int32_t vq = ((2 * (dy - cy) + 1) * 128 * de) / nu + sy * 256 - 128, iy = vq >> 8, fy = vq & 255, i1;
+            if (dy < 0 || dy >= (int32_t)h0) continue;
+            if (iy < (int32_t)h0) iy = (int32_t)h0;
+            i1 = iy + 1 < (int32_t)h0 + 24 ? iy + 1 : iy;
+            for (dx = xa; dx < xb; dx++) {
+                int32_t uq = ((2 * (dx - xc) + 1) * 128 * de) / nu + 120 * 256 - 128, ix = uq >> 8, fx = uq & 255, j1, t, a;
+                const uint16_t *r0 = cv_px + (uint32_t)iy * cv_w, *r1 = cv_px + (uint32_t)i1 * cv_w;
+                if (dx < 0 || dx >= 240) continue;
+                if (ix < 0) ix = 0;
+                j1 = ix + 1 < 240 ? ix + 1 : ix;
+                t = ((lut[PL_LUM(swap16(r0[ix]))] * (256 - fx) + lut[PL_LUM(swap16(r0[j1]))] * fx) * (256 - fy) +
+                     (lut[PL_LUM(swap16(r1[ix]))] * (256 - fx) + lut[PL_LUM(swap16(r1[j1]))] * fx) * fy) >> 16;
+                a = (t - 150) * 2 + 128; a = a < 0 ? 0 : a > 256 ? 256 : a;   /* (the edge a little inside the ink: the 9 and 6 kept open) */
+                cv_px[(uint32_t)dy * cv_w + (uint32_t)dx] = swap16((uint16_t)(
+                    (((bg >> 11) * (256 - a) + (ik >> 11) * a) >> 8) << 11 |
+                    ((((bg >> 5) & 63) * (256 - a) + ((ik >> 5) & 63) * a) >> 8) << 5 |
+                    (((bg & 31) * (256 - a) + (ik & 31) * a) >> 8)));
+            }
+        }
     }
 }
 #define PL_LF AF_M                                      /* (the cards' names, their tag) */
@@ -472,7 +495,7 @@ static void play_bot(void)
 #endif
 #ifdef EAR_LED
     /* (beta131) the values a page all one size: twice M if all four fit, else 3/2, else 4/3 (shortened to fit that) */
-    int32_t pnu = 2, pde = 1;
+    int32_t pnu = 2, pde = 1, big3 = 1;
     for (c = 0; c < 4u; c++) {
         char vb[16];
         const char *vs = pl_card[c].v[0] ? pl_card[c].v : "OCT+";
@@ -481,6 +504,7 @@ static void play_bot(void)
         led_fit(vb, sizeof vb, vs, &AF_M, 55 * 3 / 4);
         tw = text_w(&AF_M, vb);
         if (2 * tw > 53) { pnu = 3; pde = 2; }   /* (beta134: then L, crisp, not M scaled: the 9 and 6 kept) */
+        if (3 * tw > 54) big3 = 0;              /* (beta136, the owner: "agranda los numeros todo lo que se pueda": M x 3 when all four fit) */
     }
 #endif
     for (c = 0; c < 4u; c++) {
@@ -527,17 +551,24 @@ static void play_bot(void)
         {
             const char *vs = v[0] ? v : "OCT+";
 #ifdef EAR_LED
-            int32_t cy = (int32_t)PL_BOT_H / 2 + 8, tw;   /* (beta126: the value big in the card's middle; beta134 under the name) */
+            int32_t cy = (int32_t)PL_BOT_H / 2 + 2, tw;   /* (beta126: the value big in the card's middle; beta134 under the name; beta136 over the bar) */
 #else
             int32_t cy = (pl_card[c].r >= 0 && v[0] ? 24 : 27) + (int32_t)PL_BOT_H - 44, tw;
 #endif
 #ifdef EAR_LED                                          /* (beta127 M doubled; beta131 the page's one size, shortened to fit) */
-            if (pnu == 2) {
-                led_fit(b, sizeof b, vs, &AF_M, (w - 4) / 2);
-                pl_big(x + w / 2, cy - 3, b, ik, bc, 2, 1, x + 1, x + w - 1);
-            } else {
-                led_fit(b, sizeof b, vs, &AF_L, w - 6);
-                cv_text_on(x + (w - text_w(&AF_L, b)) / 2, PL_CAPY(L, cy - 3), &AF_L, b, ik, bc);
+            (void)pnu; (void)big3;                      /* (beta136, the owner: "agranda los numeros todo lo que se pueda":
+                                                         * each card's value as big as the card holds it, L read smooth) */
+            {
+                int32_t k, low = 0, lw, nu2, de2;
+                for (k = 0; vs[k]; k++) if (vs[k] >= 'a' && vs[k] <= 'z') low = 1;
+                pl_big_l = (uint8_t)!low;
+                str_cpy(b, vs, sizeof b);
+                lw = text_w(pl_big_l ? &AF_L : &AF_M, b);
+                if (lw > w - 8) { led_fit(b, sizeof b, vs, pl_big_l ? &AF_L : &AF_M, w - 8); lw = text_w(pl_big_l ? &AF_L : &AF_M, b); }
+                nu2 = w - 14; de2 = lw ? lw : 1;
+                if (nu2 * (pl_big_l ? 18 : 13) > de2 * 40) { nu2 = 40; de2 = pl_big_l ? 18 : 13; }   /* (no taller than 44 px) */
+                pl_big(x + w / 2, cy - 4, b, ik, bc, nu2, de2, x + 1, x + w - 1);
+                pl_big_l = 0;
             }
             if (0)
 #endif
@@ -558,9 +589,10 @@ static void play_bot(void)
         }
 #ifdef EAR_LED
         if (pl_card[c].r >= 0 && v[0]) {               /* (beta134: a bar, rounded, filled to the value) */
-            int32_t r = pl_card[c].r > 1000 ? 1000 : pl_card[c].r, bw = (w - 16) * r / 1000;
-            cv_rrect(x + 8, h - 12, w - 16, 5, 2, pl_card[c].hot ? 0xB596u : 0x3186u, bc);
-            if (bw >= 3) cv_rrect(x + 8, h - 12, bw, 5, 2, pl_card[c].hot ? 0x0000u : 0x9CD3u, pl_card[c].hot ? 0xB596u : 0x3186u);
+            int32_t r = pl_card[c].r > 1000 ? 1000 : pl_card[c].r, bw = (w - 12) * r / 1000;   /* (beta136: thick, the card's width) */
+            cv_rrect(x + 6, h - 18, w - 12, 10, 5, pl_card[c].hot ? 0xB596u : 0x3186u, bc);
+            if (bw >= 6) cv_rrect(x + 6, h - 18, bw, 10, 5, pl_card[c].hot ? 0x0000u : 0xFFFFu, pl_card[c].hot ? 0xB596u : 0x3186u);
+            else if (bw > 0) pl_sq(x + 6, h - 16, 3, 6, pl_card[c].hot ? 0x0000u : 0xFFFFu);
         }
         if (0)
 #endif
