@@ -7,7 +7,7 @@
  *                  back up; the low ones' glide (a skin's pitch falling as it settles) on their coefficients every 16
  *   its attack     the first 7 ms of what the modes leave, as recorded (mu-law), read at the pitch's rate
  *   its texture    12 bands' levels over time (the wires, the cymbal's wash, the room): random-phase frames of 256
- *                  points, hop 64, hann, overlap-added (a real inverse FFT: 128 complex points), each bin's level
+ *                  points, hop 64, a sine window, overlap-added (a real inverse FFT: 128 complex points), each bin's level
  *                  log-interpolated between the bands
  *   its force      the velocity's tilt as the recordings' own soft hits had it against the hard one (a soft kick darker,
  *                  a snare's ghost a touch brighter: its wires); the level as every DRUM-X sound's
@@ -18,11 +18,18 @@
  * is not built (the default image), 1 it is (a Studio build that leaves engines out for its ~16 KB). */
 #if FELUCCA_DRUMR
 #include "drumx_real_kit.h"
+/* (V10.9.75, Balto: "drum R is buggy, animations lag and the sounds clash"): cos(2 pi k / 128), Q15: the texture's
+ * twiddles, its random phases and its window from a table (were ~640 interpolated sines a frame), its products in pairs */
+static const int16_t DXR_COS[128] = {32767, 32729, 32610, 32413, 32138, 31786, 31357, 30853, 30274, 29622, 28899, 28106, 27246, 26320, 25330, 24279, 23170, 22006, 20788, 19520, 18205, 16846, 15447, 14010, 12540, 11039, 9512, 7962, 6393, 4808, 3212, 1608, 0, -1608, -3212, -4808, -6393, -7962, -9512, -11039, -12540, -14010, -15447, -16846, -18205, -19520, -20788, -22006, -23170, -24279, -25330, -26320, -27246, -28106, -28899, -29622, -30274, -30853, -31357, -31786, -32138, -32413, -32610, -32729, -32768, -32729, -32610, -32413, -32138, -31786, -31357, -30853, -30274, -29622, -28899, -28106, -27246, -26320, -25330, -24279, -23170, -22006, -20788, -19520, -18205, -16846, -15447, -14010, -12540, -11039, -9512, -7962, -6393, -4808, -3212, -1608, 0, 1608, 3212, 4808, 6393, 7962, 9512, 11039, 12540, 14010, 15447, 16846, 18205, 19520, 20788, 22006, 23170, 24279, 25330, 26320, 27246, 28106, 28899, 29622, 30274, 30853, 31357, 31786, 32138, 32413, 32610, 32729};
+#ifndef DXR_TEXMIN
+#define DXR_TEXMIN 4                                     /* (a frame whose peak, at the hit's level, is under ~-78 dB: the texture's last) */
+#endif
 #define DXR_RLN 8u
 #define DXR_RLB (DR_BASE + DR_N)                         /* (dx_fml: 54 .. 61) */
-#define DXR_NF 128u                                      /* (the texture's frames: 128 points, hop 32; the pool's room) */
-#define DXR_HOP 32u
-#define DXR_HANN(i) ((32768 - sine_i(((uint32_t)(i) << 25) + 0x40000000u)) >> 1)   /* (Q15, 128 points) */
+#define DXR_NF 128u                                      /* (the texture's frames: 128 points; the pool's room) */
+#define DXR_HOP 64u                                      /* (V10.9.75: hop 64, was 32 with a hann: half the FFTs) */
+/* a sine window, sin(pi (n + 1/2) / 128): its squares sum to 1 at hop 64, the frames' noise at a steady power */
+static const int16_t DXR_SINW[128] = {402, 1206, 2009, 2811, 3612, 4410, 5205, 5998, 6786, 7571, 8351, 9126, 9896, 10659, 11417, 12167, 12910, 13645, 14372, 15090, 15800, 16499, 17189, 17869, 18537, 19195, 19841, 20475, 21096, 21705, 22301, 22884, 23452, 24007, 24547, 25072, 25582, 26077, 26556, 27019, 27466, 27896, 28310, 28706, 29085, 29447, 29791, 30117, 30424, 30714, 30985, 31237, 31470, 31685, 31880, 32057, 32213, 32351, 32469, 32567, 32646, 32705, 32745, 32765, 32765, 32745, 32705, 32646, 32567, 32469, 32351, 32213, 32057, 31880, 31685, 31470, 31237, 30985, 30714, 30424, 30117, 29791, 29447, 29085, 28706, 28310, 27896, 27466, 27019, 26556, 26077, 25582, 25072, 24547, 24007, 23452, 22884, 22301, 21705, 21096, 20475, 19841, 19195, 18537, 17869, 17189, 16499, 15800, 15090, 14372, 13645, 12910, 12167, 11417, 10659, 9896, 9126, 8351, 7571, 6786, 5998, 5205, 4410, 3612, 2811, 2009, 1206, 402};
 typedef struct {
     int32_t zr[8], zi[8], c[8], s[8], r30[8];
     uint32_t w[8], t, rng;
@@ -122,22 +129,23 @@ static void dxr_tex(dxr_t *r, const dxr_hit_t *h)
         static int32_t xr[DXR_NF / 2u + 1u] __attribute__((section(".pool"))), xi[DXR_NF / 2u + 1u] __attribute__((section(".pool")));
         for (i = 0, b = 0; i <= DXR_NF / 2u; i++) {
             int32_t lf = DXR_BIN[i * 2u] - lr, lg, mg = 0;   /* (bin i of 128: 2i of the 256-point table) */
-            uint32_t ph = noise32((int32_t *)&r->rng);
+            uint32_t ph = noise32((int32_t *)&r->rng) >> 25;   /* (V10.9.75: a random phase of 128, the table's) */
             if (i && lf > DXR_BLOG[0] - 65536) {
                 while (b + 2u < 12u && DXR_BLOG[b + 1u] < lf) b++;
                 if (lf <= DXR_BLOG[0]) lg = L[0];
                 else if (lf >= DXR_BLOG[11]) lg = L[11];
-                else lg = L[b] + (int32_t)(mul64(L[b + 1u] - L[b], ((lf - DXR_BLOG[b]) << 14) / (DXR_BLOG[b + 1u] - DXR_BLOG[b])) >> 14);
+                else lg = L[b] + (int32_t)(mul64(L[b + 1u] - L[b], (int32_t)((uint32_t)(lf - DXR_BLOG[b]) * 24912u >> 16)) >> 14);   /* (the bands 43100 apart: x 2^14 / 43100) */
                 mg = dxr_exp2(lg - (16 << 16));          /* (Q24) */
             }
-            xr[i] = (int32_t)(mul64(mg, sine_i(ph + 0x40000000u)) >> 15); xi[i] = (int32_t)(mul64(mg, sine_i(ph)) >> 15);
+            if (mg) { xr[i] = (int32_t)(mul64(mg, DXR_COS[ph]) >> 15); xi[i] = (int32_t)(mul64(mg, DXR_COS[(ph - 32u) & 127u]) >> 15); }
+            else xr[i] = xi[i] = 0;
         }
         xi[0] = xi[DXR_NF / 2u] = 0;
         for (k = 0; k < (int32_t)(DXR_NF / 2u); k++) {
             int32_t ar = xr[k], ai = xi[k], br = xr[DXR_NF / 2u - (uint32_t)k], bi = -xi[DXR_NF / 2u - (uint32_t)k];   /* (b: X*_{128-k}) */
             int32_t er = (ar + br) >> 1, ei = (ai + bi) >> 1, dr = (ar - br) >> 1, di = (ai - bi) >> 1;
-            uint32_t tw = (uint32_t)k << 25; int32_t c = sine_i(tw + 0x40000000u), s = sine_i(tw);   /* (e^{i 2 pi k / 128}) */
-            int32_t orr = (int32_t)((mul64(dr, c) - mul64(di, s)) >> 15), oi = (int32_t)((mul64(dr, s) + mul64(di, c)) >> 15);
+            int32_t c = DXR_COS[k], s = DXR_COS[(k - 32) & 127];   /* (e^{i 2 pi k / 128}) */
+            int32_t orr = (int32_t)(mac2_64(dr, c, di, -s) >> 15), oi = (int32_t)(mac2_64(dr, s, di, c) >> 15);
             dxr_re[k] = er - oi; dxr_im[k] = ei + orr;   /* (E + i O, halved: no overflow) */
         }
     }
@@ -145,22 +153,39 @@ static void dxr_tex(dxr_t *r, const dxr_hit_t *h)
         uint32_t n = DXR_NF / 2u, j, len;
         for (i = 1, j = 0; i < n; i++) { uint32_t bb = n >> 1; for (; j & bb; bb >>= 1) j ^= bb; j |= bb;
             if (i < j) { int32_t t = dxr_re[i]; dxr_re[i] = dxr_re[j]; dxr_re[j] = t; t = dxr_im[i]; dxr_im[i] = dxr_im[j]; dxr_im[j] = t; } }
-        for (len = 2; len <= n; len <<= 1)
+        for (i = 0; i < n; i += 4u) {                    /* (V10.9.75) the first two stages, their twiddles 1 and i: no products */
+            int32_t a0r = dxr_re[i], a0i = dxr_im[i], a1r = dxr_re[i + 1u], a1i = dxr_im[i + 1u];
+            int32_t a2r = dxr_re[i + 2u], a2i = dxr_im[i + 2u], a3r = dxr_re[i + 3u], a3i = dxr_im[i + 3u];
+            int32_t b0r = (a0r + a1r) >> 1, b0i = (a0i + a1i) >> 1, b1r = (a0r - a1r) >> 1, b1i = (a0i - a1i) >> 1;
+            int32_t b2r = (a2r + a3r) >> 1, b2i = (a2i + a3i) >> 1, b3r = (a2r - a3r) >> 1, b3i = (a2i - a3i) >> 1;
+            dxr_re[i] = (b0r + b2r) >> 1; dxr_im[i] = (b0i + b2i) >> 1; dxr_re[i + 2u] = (b0r - b2r) >> 1; dxr_im[i + 2u] = (b0i - b2i) >> 1;
+            /* (b3 x e^{i pi / 2} = i b3: (-b3i, b3r)) */
+            dxr_re[i + 1u] = (b1r - b3i) >> 1; dxr_im[i + 1u] = (b1i + b3r) >> 1; dxr_re[i + 3u] = (b1r + b3i) >> 1; dxr_im[i + 3u] = (b1i - b3r) >> 1;
+        }
+        for (len = 8; len <= n; len <<= 1) {
+            uint32_t st = 128u / len;                    /* (e^{i 2 pi k / len}: the table's k 128 / len) */
             for (i = 0; i < n; i += len)
                 for (k = 0; k < (int32_t)(len >> 1); k++) {
-                    uint32_t ph = (uint32_t)k * (0x80000000u / (len >> 1)) * 1u, p = i + (uint32_t)k, q = p + (len >> 1);
-                    int32_t wr = sine_i(ph + 0x40000000u), wi = sine_i(ph);
-                    int32_t tr = (int32_t)((mul64(dxr_re[q], wr) - mul64(dxr_im[q], wi)) >> 15), ti = (int32_t)((mul64(dxr_re[q], wi) + mul64(dxr_im[q], wr)) >> 15);
+                    uint32_t p = i + (uint32_t)k, q = p + (len >> 1), ix = (uint32_t)k * st;
+                    int32_t wr = DXR_COS[ix], wi = DXR_COS[(ix - 32u) & 127u];
+                    int32_t tr = (int32_t)(mac2_64(dxr_re[q], wr, dxr_im[q], -wi) >> 15), ti = (int32_t)(mac2_64(dxr_re[q], wi, dxr_im[q], wr) >> 15);
                     dxr_re[q] = (dxr_re[p] - tr) >> 1; dxr_im[q] = (dxr_im[p] - ti) >> 1; dxr_re[p] = (dxr_re[p] + tr) >> 1; dxr_im[p] = (dxr_im[p] + ti) >> 1;
                 }
+        }
     }
     /* x[2n] = re, x[2n+1] = im; the level as the analysis' (scipy's istft x 1.68: on 256 points x 287 of an FFT / 256;
      * on 128, the 1024-point levels x sqrt(8) and / 1.5 the overlap: x 203 of an FFT / 128, here / 64 and halved at
      * the split), windowed, onto the ring */
-    for (i = 0; i < DXR_NF; i++) {
-        int32_t x = i & 1u ? dxr_im[i >> 1] : dxr_re[i >> 1], idx = (int32_t)((r->op + i) & (DXR_NF - 1u));
-        int32_t y = (int32_t)(mul64(x, 203 * (int32_t)DXR_HANN(i)) >> 24);   /* (Q24 x Q15 -> Q15) */
-        r->ola[idx] = (int16_t)clamp(r->ola[idx] + y, -32768, 32767);
+    {
+        int32_t pk = 0;
+        for (i = 0; i < DXR_NF; i++) {
+            int32_t x = i & 1u ? dxr_im[i >> 1] : dxr_re[i >> 1], idx = (int32_t)((r->op + i) & (DXR_NF - 1u));
+            int32_t y = (int32_t)(mul64(x, 249 * (int32_t)DXR_SINW[i]) >> 24);   /* (Q24 x Q15 -> Q15; the hann's 203 x sqrt(1.5): the same power) */
+            r->ola[idx] = (int16_t)clamp(r->ola[idx] + y, -32768, 32767);
+            pk |= y < 0 ? -y : y;
+        }
+        /* (V10.9.75) past the attack's frames, a frame under hearing the texture's last: its CPU free, the voice ends */
+        if (r->fi >= 12u && (pk * h->lvl8 >> 8) < DXR_TEXMIN) r->tex = 0;
     }
 }
 static __attribute__((noinline)) void dx_real(const dx_lane_t *L, dx_voice_t *v, uint32_t m, int32_t morph, int32_t tune16,
@@ -213,8 +238,8 @@ static __attribute__((noinline)) void dx_real(const dx_lane_t *L, dx_voice_t *v,
                     }
                 }
                 for (k = 0; k < h->nm; k++) {
-                    int32_t zr = (int32_t)((mul64(r->zr[k], r->c[k]) - mul64(r->zi[k], r->s[k])) >> 30);
-                    r->zi[k] = (int32_t)((mul64(r->zr[k], r->s[k]) + mul64(r->zi[k], r->c[k])) >> 30); r->zr[k] = zr; acc += zr;
+                    int32_t zr = (int32_t)(mac2_64(r->zr[k], r->c[k], r->zi[k], -r->s[k]) >> 30);
+                    r->zi[k] = (int32_t)(mac2_64(r->zr[k], r->s[k], r->zi[k], r->c[k]) >> 30); r->zr[k] = zr; acc += zr;
                 }
                 r->y0 = r->y1; r->y1 = (int32_t)(acc >> 12);   /* (Q27 -> Q15) */
                 s = r->y0;
