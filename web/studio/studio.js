@@ -275,7 +275,7 @@ const TEXT = {
     pDaw1: "Hasta 8 JIANT en una sesión, cada uno el suyo", pDaw2: "La app standalone responde al editor web (con un cable MIDI virtual)",
     pDaw3: "VST3 (macOS, Windows, Linux), AU y AUv3 (macOS, iPadOS), LV2 (Linux), standalone",
     foot: "JIANT Studio, de Juan Jiant",
-    spPlay: "Tocar", spSound: "Sonidos", spSong: "Canciones", spAudio: "Audio", spHelp: "Ayuda", navSectors: "Sectores", navViews: "Funciones del sector", chipNone: "Conectar", wt1: "Elegí un sonido", wt2: "Escuchala", wt3: "Mandala al FM-1", wtDropHelp: "WAV, MP3, AIFF… o soltalo acá. Mejor un sonido sostenido: una voz, una cuerda.", wtWait: "Cuando elijas un sonido, acá ves y escuchás tu wavetable.", wtToFm: "Usar JIANT FM", wtSendTo: "Mandar a %s", wtOver: "%s ya tiene «%n». ¿Reemplazarla?", wtWhere: "Para usarla en el FM-1: motor WAVE, perilla A, elegí %s. POS recorre los cuadros.", wtStopped: "Está sonando y no se pudo parar: apretá STOP en el FM-1 y probá de nuevo.", wtFlash: "El FM-1 no pudo guardarla en su memoria. Probá de nuevo.", wtCorrupt: "Llegó con errores y el FM-1 la rechazó: lo que había en ese lugar sigue igual. Probá de nuevo.", wtFmt: "Esa tabla tiene un formato que Studio no abre.", pkTab: "Armar un pack", pkTabDev: "Lo que hay en el FM-1", pkName: "Nombre del pack", pkNew: "MI PACK", pkSend: "Mandar al FM-1", pkSave: "Guardar .zip", pkOpen: "Abrir .zip", pkClear: "Vaciar", pkPlay: "▶ Escuchar", pkEmpty: "vacío", pkSize: "%n de 16 sonidos · %s de %t", pkToEar: "Pasar a EAR para mandarlo", pkConn: "Conectar para mandarlo", pkLen: "Largo", pkWhole: "entero", pkCut: "Los sonidos de más de %s s se cortan ahí.", pkBig: "No entra: sacá sonidos, acortalos o bajá la calidad.", pkPadE: "Pad %p: elegí un archivo, o tocá + en un sonido de la librería.", pkPick: "Elegir archivos", pkChange: "Cambiar", pkDel: "Quitar", pkGet: "Escuchar", pkAdd: "Agregar al pad %p", pkAdded: "«%s» en el pad %p.", pkFull: "El pack está completo: elegí un pad para reemplazar.", pkClearAsk: "¿Vaciar los 16 pads? Lo que no guardaste en un .zip se pierde.", pkNeedEar: "Los samples suenan en JIANT EAR, el firmware sampler. Podés armar el pack ahora y mandarlo después.", pkSendAsk: "Se reemplazan estos lugares del FM-1 y quedan guardados: %s. Pará la música antes. ¿Seguir?", pkSending: "Mandando %a de %b: «%s»…", pkKeeping: "Guardando en la memoria del FM-1…", pkDone: "Listo: «%s» está en el FM-1. En JIANT EAR: motor DRUM-S, KIT A o KIT B.", pkStop: "Se cortó en «%s»: %e. Los anteriores ya están en el FM-1.", pkBad: "Ese archivo no es un pack: hace falta un .zip guardado desde acá, o con WAV sin comprimir.", pkOpened: "Abierto: «%s», %n sonidos.", pkNoAudio: "No pude leer «%s».", smpToEar: "Usar JIANT EAR", smpConnect: "Conectar",
+    spPlay: "Tocar", spSound: "Sonidos", spSong: "Canciones", spAudio: "Audio", spHelp: "Ayuda", navSectors: "Sectores", navViews: "Funciones del sector", chipNone: "Conectar", wt1: "Elegí un sonido", wt2: "Escuchala", wt3: "Mandala al FM-1", wtDropHelp: "WAV, MP3, AIFF… o soltalo acá. Mejor un sonido sostenido: una voz, una cuerda.", wtWait: "Cuando elijas un sonido, acá ves y escuchás tu wavetable.", wtToFm: "Usar JIANT FM", wtSendTo: "Mandar a %s", wtOver: "%s ya tiene «%n». ¿Reemplazarla?", wtWhere: "Para usarla en el FM-1: motor WAVE, perilla A, elegí %s. POS recorre los cuadros.", wtStopped: "Está sonando y no se pudo parar: apretá STOP en el FM-1 y probá de nuevo.", wtFlash: "El FM-1 no pudo guardarla en su memoria. Probá de nuevo.", wtCorrupt: "Llegó con errores y el FM-1 la rechazó: lo que había en ese lugar sigue igual. Probá de nuevo.", wtFmt: "Esa tabla tiene un formato que Studio no abre.", pkTab: "Armar un pack", pkTabDev: "Lo que hay en el FM-1", pkName: "Nombre del pack", pkNew: "MI PACK", pkSend: "Mandar al FM-1", pkSave: "Guardar .zip", pkOpen: "Abrir .zip", pkClear: "Vaciar", pkPlay: "▶ Escuchar", pkEmpty: "vacío", pkSize: "%n de 16 sonidos · %s de %t", pkToEar: "Pasar a EAR para mandarlo", pkConn: "Conectar para mandarlo", pkLen: "Largo", pkWhole: "entero", pkCut: "Los sonidos de más de %s s se cortan ahí.", pkBig: "No entra: sacá sonidos, acortalos o bajá la calidad.", pkPadE: "Pad %p: elegí un archivo, o tocá + en un sonido de la librería.", pkPick: "Elegir archivos", pkChange: "Cambiar", pkDel: "Quitar", pkGet: "Escuchar", pkAdd: "Agregar al pad %p", pkAdded: "«%s» en el pad %p.", pkFull: "El pack está completo: elegí un pad para reemplazar.", pkClearAsk: "¿Vaciar los 16 pads? Lo que no guardaste en un .zip se pierde.", pkNeedEar: "Los samples suenan en JIANT EAR, el firmware sampler. Podés armar el pack ahora y mandarlo después.", pkSendAsk: "Se reemplazan estos lugares del FM-1 y quedan guardados: %s. Pará la música antes. ¿Seguir?", pkSending: "Mandando %a de %b: «%s»…", pkKeeping: "Guardando en la memoria del FM-1…", pkDone: "Listo: «%s» está en el FM-1. En JIANT EAR: motor DRUM-S, KIT A o KIT B.", pkStop: "Se cortó en «%s»: %e. Los anteriores ya están en el FM-1.", pkBad: "Ese archivo no es un pack: hace falta un .zip guardado desde acá, o con WAV sin comprimir.", pkOpened: "Abierto: «%s», %n sonidos.", pkNoAudio: "No pude leer «%s».", smpToEar: "Usar JIANT EAR", smpToSampler: "Sumar SAMPLER (MOTORES)", smpNoSampler: "Tu JIANT FM no tiene SAMPLER: sumalo en SONIDOS › MOTORES (8 lugares, en las canciones 5 y 6).", pkToSampler: "Sumar SAMPLER para mandarlo", smpConnect: "Conectar",
     vMidi: "Traer MIDI", vBk: "Backups", vCc: "Mapa MIDI", sProj: "Las 6 canciones guardadas en el equipo: nombre, copia, archivo.", sBk: "Todo el equipo en una copia, y de vuelta.", sMidi: "Un archivo .mid a las pistas del FM-1.", sWt: "Convertí cualquier sonido en una onda para el motor WAVE.", sCc: "Qué CC y NRPN mueve cada perilla.", connT: "¿Con qué trabajás?", fsOpen: "Buscar una función", fsPh: "¿Qué querés hacer? wavetable, pack, backup…", fsNone: "No encontré nada con esas palabras.", ebOut: "Exportar", tourWelcomeT: "JIANT Studio", tourFwT: "El firmware", tourPlayT: "Tocar", tourPlay: "El emulador, la radio, la pantalla en grande y los visuales.", tourSoundT: "Sonidos", tourSound: "Presets, wavetables, sample packs y el editor con todas las perillas.", tourSongT: "Canciones", tourSong: "Tus proyectos, el arreglo de cada uno y archivos MIDI para traer.", tourAudioT: "Audio", tourAudio: "Grabar lo que suena, y después cortarlo y mezclarlo.", tourDeviceT: "Equipo", tourDevice: "Instalar, hacer backups, chequear y rescatar el FM-1.", tourHelpT: "Ayuda", tourHelp: "Cómo funciona cada cosa, los manuales y el mapa MIDI.", tourFindT: "Buscar", tourV_midi: "Un archivo .mid a las pistas.", tourV_bk: "Copia completa del equipo, y restaurarla.", tourV_cc: "Los CC y NRPN de cada perilla.",
   },
   en: {
@@ -522,7 +522,7 @@ const TEXT = {
     pDaw1: "Up to 8 JIANTs in one session, each its own", pDaw2: "The standalone app answers the web editor (through a virtual MIDI cable)",
     pDaw3: "VST3 (macOS, Windows, Linux), AU and AUv3 (macOS, iPadOS), LV2 (Linux), standalone",
     foot: "JIANT Studio, by Juan Jiant",
-    spPlay: "Play", spSound: "Sounds", spSong: "Songs", spAudio: "Audio", spHelp: "Help", navSectors: "Sectors", navViews: "The sector's functions", chipNone: "Connect", wt1: "Pick a sound", wt2: "Hear it", wt3: "Send it to the FM-1", wtDropHelp: "WAV, MP3, AIFF… or drop it here. A held sound works best: a voice, a string.", wtWait: "Once you pick a sound, your wavetable is seen and heard here.", wtToFm: "Use JIANT FM", wtSendTo: "Send to %s", wtOver: "%s already holds “%n”. Replace it?", wtWhere: "To use it on the FM-1: WAVE engine, knob A, pick %s. POS sweeps the frames.", wtStopped: "It is playing and could not be stopped: press STOP on the FM-1 and try again.", wtFlash: "The FM-1 could not write it to its memory. Try again.", wtCorrupt: "It arrived with errors and the FM-1 refused it: that slot is as it was. Try again.", wtFmt: "That table is in a format Studio cannot open.", pkTab: "Build a pack", pkTabDev: "What is on the FM-1", pkName: "Pack name", pkNew: "MY PACK", pkSend: "Send to the FM-1", pkSave: "Save .zip", pkOpen: "Open .zip", pkClear: "Empty", pkPlay: "▶ Listen", pkEmpty: "empty", pkSize: "%n of 16 sounds · %s of %t", pkToEar: "Switch to EAR to send it", pkConn: "Connect to send it", pkLen: "Length", pkWhole: "whole", pkCut: "Sounds longer than %s s are cut there.", pkBig: "It does not fit: take sounds out, shorten them or lower the quality.", pkPadE: "Pad %p: choose a file, or tap + on a library sound.", pkPick: "Choose files", pkChange: "Change", pkDel: "Take out", pkGet: "Listen", pkAdd: "Add to pad %p", pkAdded: "“%s” on pad %p.", pkFull: "The pack is full: pick a pad to replace.", pkClearAsk: "Empty all 16 pads? What you did not save as a .zip is lost.", pkNeedEar: "Samples play on JIANT EAR, the sampler firmware. Build the pack now, send it later.", pkSendAsk: "These slots of the FM-1 are replaced and kept: %s. Stop the music first. Go on?", pkSending: "Sending %a of %b: “%s”…", pkKeeping: "Keeping it in the FM-1's memory…", pkDone: "Done: “%s” is on the FM-1. In JIANT EAR: DRUM-S engine, KIT A or KIT B.", pkStop: "It stopped at “%s”: %e. The ones before it are on the FM-1.", pkBad: "That file is not a pack: it takes a .zip saved here, or one with stored WAVs.", pkOpened: "Opened: “%s”, %n sounds.", pkNoAudio: "Could not read “%s”.", smpToEar: "Use JIANT EAR", smpConnect: "Connect",
+    spPlay: "Play", spSound: "Sounds", spSong: "Songs", spAudio: "Audio", spHelp: "Help", navSectors: "Sectors", navViews: "The sector's functions", chipNone: "Connect", wt1: "Pick a sound", wt2: "Hear it", wt3: "Send it to the FM-1", wtDropHelp: "WAV, MP3, AIFF… or drop it here. A held sound works best: a voice, a string.", wtWait: "Once you pick a sound, your wavetable is seen and heard here.", wtToFm: "Use JIANT FM", wtSendTo: "Send to %s", wtOver: "%s already holds “%n”. Replace it?", wtWhere: "To use it on the FM-1: WAVE engine, knob A, pick %s. POS sweeps the frames.", wtStopped: "It is playing and could not be stopped: press STOP on the FM-1 and try again.", wtFlash: "The FM-1 could not write it to its memory. Try again.", wtCorrupt: "It arrived with errors and the FM-1 refused it: that slot is as it was. Try again.", wtFmt: "That table is in a format Studio cannot open.", pkTab: "Build a pack", pkTabDev: "What is on the FM-1", pkName: "Pack name", pkNew: "MY PACK", pkSend: "Send to the FM-1", pkSave: "Save .zip", pkOpen: "Open .zip", pkClear: "Empty", pkPlay: "▶ Listen", pkEmpty: "empty", pkSize: "%n of 16 sounds · %s of %t", pkToEar: "Switch to EAR to send it", pkConn: "Connect to send it", pkLen: "Length", pkWhole: "whole", pkCut: "Sounds longer than %s s are cut there.", pkBig: "It does not fit: take sounds out, shorten them or lower the quality.", pkPadE: "Pad %p: choose a file, or tap + on a library sound.", pkPick: "Choose files", pkChange: "Change", pkDel: "Take out", pkGet: "Listen", pkAdd: "Add to pad %p", pkAdded: "“%s” on pad %p.", pkFull: "The pack is full: pick a pad to replace.", pkClearAsk: "Empty all 16 pads? What you did not save as a .zip is lost.", pkNeedEar: "Samples play on JIANT EAR, the sampler firmware. Build the pack now, send it later.", pkSendAsk: "These slots of the FM-1 are replaced and kept: %s. Stop the music first. Go on?", pkSending: "Sending %a of %b: “%s”…", pkKeeping: "Keeping it in the FM-1's memory…", pkDone: "Done: “%s” is on the FM-1. In JIANT EAR: DRUM-S engine, KIT A or KIT B.", pkStop: "It stopped at “%s”: %e. The ones before it are on the FM-1.", pkBad: "That file is not a pack: it takes a .zip saved here, or one with stored WAVs.", pkOpened: "Opened: “%s”, %n sounds.", pkNoAudio: "Could not read “%s”.", smpToEar: "Use JIANT EAR", smpToSampler: "Add SAMPLER (ENGINES)", smpNoSampler: "Your JIANT FM has no SAMPLER: add it in SOUNDS › ENGINES (8 slots, in songs 5 and 6).", pkToSampler: "Add SAMPLER to send it", smpConnect: "Connect",
     vMidi: "MIDI import", vBk: "Backups", vCc: "MIDI map", sProj: "The 6 songs kept on the device: name, copy, file.", sBk: "The whole device in one copy, and back.", sMidi: "A .mid file onto the FM-1's tracks.", sWt: "Turn any sound into a wave for the WAVE engine.", sCc: "The CC and NRPN of each knob.", connT: "What are you working with?", fsOpen: "Find a function", fsPh: "What do you want to do? wavetable, pack, backup…", fsNone: "Nothing found with those words.", ebOut: "Export", tourWelcomeT: "JIANT Studio", tourFwT: "The firmware", tourPlayT: "Play", tourPlay: "The emulator, the radio, the big screen and the visuals.", tourSoundT: "Sounds", tourSound: "Presets, wavetables, sample packs and the editor with every knob.", tourSongT: "Songs", tourSong: "Your projects, each one's arrangement, and MIDI files to bring in.", tourAudioT: "Audio", tourAudio: "Record what plays, then cut and mix it.", tourDeviceT: "Device", tourDevice: "Install, back up, check and rescue the FM-1.", tourHelpT: "Help", tourHelp: "How each thing works, the manuals and the MIDI map.", tourFindT: "Find", tourV_midi: "A .mid file onto the tracks.", tourV_bk: "A full copy of the device, and restoring it.", tourV_cc: "The CC and NRPN of each knob.",
   },
 };
@@ -4303,6 +4303,10 @@ try { const c = document.createElement("canvas"); c.width = c.height = 160; cons
   for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
   g.putImageData(im, 0, 0); document.documentElement.style.setProperty("--grain", `url(${c.toDataURL("image/png")})`); } catch (_) {}
 
+/* (V10.9.73) JIANT FM with SAMPLER (its engine 4 named so in INFO: a Studio extra) takes the samples as EAR does: eight slots */
+const smpFm = () => state.fw === "fm" && !!state.dev && (state.dev.engines || []).includes("SAMPLER");
+const smpOn = () => state.fw === "ear" || smpFm();
+const smpSlots = () => (smpFm() ? 8 : 16);
 /* ------------------------------------------------------------------------- JIANT EAR: the sample manager (Samples)
  * The 16 slots over the editor's SysEx (cmd 110, EAR's firmware/src/editor_smp.c; the codec and the requests are EAR's own
  * smpwav.js, loaded beside this page as window.EarSmp): LIST, READ a slot (hear it, its wave, a WAV), a file into a slot
@@ -4322,24 +4326,26 @@ function renderSmp() {
   $("pack").hidden = smp.mode !== "pack"; $("smpdev").hidden = smp.mode === "pack";
   if (smp.mode === "pack") renderPack();
   libLoad(); libRender();
-  const ear = state.fw === "ear", con = !!projLink();
-  $("smpfix").hidden = ear && con; $("smpfix").textContent = t(ear ? "smpConnect" : "smpToEar");
+  const ear = smpOn(), con = !!projLink();
+  $("smpfix").hidden = ear && con; $("smpfix").textContent = t(ear ? "smpConnect" : state.fw === "fm" ? (state.dev ? "smpToSampler" : "smpConnect") : "smpToEar");
   $("smpread").hidden = $("smpsave").hidden = !(ear && con);
   if (smp.mode === "pack") return;
   if (!window.__smpReady || !$("v-smp")) return;
   const E = window.EarSmp, L = projLink();
-  $("smpread").disabled = $("smpsave").disabled = state.fw !== "ear" || !L || smp.busy;
-  if (state.fw !== "ear") { $("smpbody").hidden = true; smpSay(t("smpNoEar")); return; }
+  $("smpread").disabled = $("smpsave").disabled = !smpOn() || !L || smp.busy;
+  if (!smpOn()) { $("smpbody").hidden = true; smpSay(t(state.fw === "fm" ? "smpNoSampler" : "smpNoEar")); return; }
   if (!L) { $("smpbody").hidden = true; smpSay(t("smpNoDev")); return; }
   if (!smp.list) { $("smpbody").hidden = true; if (!smp.busy && !$("smpstat").textContent) smpSay(t("smpAsk")); if (!smp.busy && !smp.tried) { smp.tried = true; smpRead(); } return; }
   $("smpbody").hidden = false;
-  const l = smp.list, ramT = 50940, bankT = 188 * 1024;
+  const l = smp.list, ramT = smpFm() ? 32760 : 50940, bankT = smpFm() ? 61440 : 188 * 1024;
   $("smpram").textContent = t("smpRam").replace("%f", kb(l.arenaFree)).replace("%t", kb(ramT));
   $("smpbank").textContent = t("smpBank").replace("%f", kb(l.bankFree)).replace("%t", kb(bankT));
   $("smprambar").style.width = (100 * (1 - l.arenaFree / ramT)).toFixed(1) + "%";
   $("smpbankbar").style.width = (100 * (1 - l.bankFree / bankT)).toFixed(1) + "%";
   for (const [g, a] of [["smpgridA", 0], ["smpgridB", 8]]) {
     const box = $(g);
+    box.hidden = a >= l.n;                                       // (JIANT FM's SAMPLER: eight slots, no KIT B)
+    if (a >= l.n) continue;
     while (box.children.length < 8) box.append(smpCard(a + box.children.length));
     for (let k = a; k < a + 8; k++) smpCardFill(box.children[k - a], k);
   }
@@ -4368,9 +4374,9 @@ function smpCardFill(c, k) {
   const B = (a, k2) => { const b = c.querySelector(`[data-a="${a}"]`); b.textContent = t(k2); return b; };
   B("play", "smpPlay").classList.toggle("hot", smp.playing === k);
   B("wav", "smpWav"); B("rep", "smpReplace");
-  B("chop", "smpChop").disabled = smp.old || s.fr < 8 * 4 * 32;
+  B("chop", "smpChop").disabled = smp.old || smpFm() || s.fr < 8 * 4 * 32;
   B("reset", "smpReset").disabled = !s.user;
-  B("tune", "smpTune").disabled = !s.user || smp.old;
+  B("tune", "smpTune").disabled = !s.user || smp.old || smpFm();
   c.querySelectorAll("button").forEach((b) => { if (smp.busy) b.disabled = true; else if (b.dataset.a !== "chop" && b.dataset.a !== "reset" && b.dataset.a !== "tune") b.disabled = smp.old && (b.dataset.a === "play" || b.dataset.a === "wav"); });
   smpDraw(c.querySelector("canvas"), w && w.key === smpKey(s) ? w.pcm : null, SMP_INK[k % 8], k);
 }
@@ -4392,7 +4398,7 @@ function smpDraw(cv, pcm, ink, k) {
 }
 async function smpRead() {
   const L = projLink(), E = window.EarSmp;
-  if (!L || !E || state.fw !== "ear") return renderSmp();
+  if (!L || !E || !smpOn()) return renderSmp();
   if (smp.busy) return smpSay(t("smpBusy"));
   smp.busy = true; smpSay(t("smpReading")); renderSmp();
   try {
@@ -4527,7 +4533,7 @@ async function libGet(f, n) {
 function libRender() {
   const D = LIB.data, box = $("liblist"), tabs = $("libtabs");
   if (!D || !box) return;
-  const pack = smp.mode === "pack", can = pack || !!(smp.list && projLink() && state.fw === "ear"), key = [LIB.folder, LIB.playing, can, lang, smp.busy, smp.mode, pack ? pk.sel : 0].join("|");
+  const pack = smp.mode === "pack", can = pack || !!(smp.list && projLink() && smpOn()), key = [LIB.folder, LIB.playing, can, lang, smp.busy, smp.mode, pack ? pk.sel : 0].join("|");
   if (LIB.drawn === key) return; LIB.drawn = key;
   tabs.replaceChildren(...D.folders.map((fo, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = fo.name;
     b.title = t("libItems").replace("%n", fo.items.length); b.setAttribute("aria-pressed", String(i === LIB.folder));
@@ -4589,14 +4595,14 @@ function smpReset(k) {
 $("smpread").onclick = () => { smp.list = null; smp.wave = {}; smpRead(); };
 $("smpsave").onclick = () => { if (!smp.list || !confirm(t("smpSaveAsk"))) return;
   smpOp(async (L) => { const a = await smpSend(L, 9000)(EarSmp.req.save()); if (a[1]) throw new Error(EarSmp.RC[a[1]]); smpSay(t("smpSavedOk")); }); };
-$("smpfix").onclick = () => { if (state.fw !== "ear") { setFw("ear"); renderSmp(); } else openConn(); };
+$("smpfix").onclick = () => { if (state.fw === "fm" && state.dev && !smpOn()) go("eng"); else if (!smpOn() && state.fw !== "fm") { setFw("ear"); renderSmp(); } else openConn(); };
 
 /* ---- a sample pack: sixteen pads (KIT A, KIT B) filled here with no device in sight, from files or the library, heard,
  * kept in this browser as they change, saved and opened as a .zip of plain files (pack.json: the name and each pad's), and
  * sent whole to JIANT EAR: each sound an upload into its slot, the RAM emptied into the flash (SAVE) whenever the next one
  * would not fit, and once at the end */
 const PAD_ROLE = ["KICK", "SNARE", "CLAP", "CHAT", "OHAT", "TOM", "RIM", "PERC"];       // (DRUM-S's order)
-const PK_BANK = 188 * 1024;
+const pkBank = () => (state.fw === "fm" ? 61440 : 188 * 1024);   // (JIANT FM's SAMPLER: songs 5-6's 60 KB)
 const pk = { name: "", pads: Array(16).fill(null), sel: 0, src: null, playing: -1, loaded: false, working: false, bufs: new Map() };
 const padName = (k) => (k < 8 ? "A" : "B") + (k % 8 + 1);
 const pkDb = (() => {                                             // (one record, the pack being built; nothing kept where IndexedDB is not allowed)
@@ -4612,9 +4618,9 @@ async function pkBuf(p) { if (!pk.bufs.has(p.data)) pk.bufs.set(p.data, await pk
 /* what the pack takes on the device at the quality picked (32 frames: 20 bytes in ADPCM, 32 in mu-law) */
 const pkSecs = (p) => Math.min(p.secs, p.max || Infinity);      // (max: the length picked for the pad, 0 the whole sound)
 const pkFrames = (p) => Math.ceil(pkSecs(p) * (44100 >> +$("smprate").value) / 32) * 32;
-const PK_RAM = 50940 - 64;                                      // (one sound at most: it goes through the RAM; longer, its end is cut)
-const pkRate = () => (+$("smpfmt").value ? 1 : 20 / 32), pkMax = () => PK_RAM / pkRate() / (44100 >> +$("smprate").value);
-const pkBytes = (p) => Math.min(PK_RAM, pkFrames(p) * pkRate());
+const pkRam = () => (state.fw === "fm" ? 32760 : 50940) - 64;                                      // (one sound at most: it goes through the RAM; longer, its end is cut)
+const pkRate = () => (+$("smpfmt").value ? 1 : 20 / 32), pkMax = () => pkRam() / pkRate() / (44100 >> +$("smprate").value);
+const pkBytes = (p) => Math.min(pkRam(), pkFrames(p) * pkRate());
 async function pkPut(k, data, name) {
   data = data instanceof ArrayBuffer ? data : await data.arrayBuffer();
   const p = { name: name.replace(/\.[^.]+$/, "").trim() || "SMP", ext: (/\.([a-z0-9]+)$/i.exec(name) || [0, "wav"])[1].toLowerCase(), data, secs: 0 };
@@ -4673,14 +4679,14 @@ async function pkFile(p) {
 function renderPack() {
   if (!$("pkA")) return;
   if (!pk.loaded) { pk.loaded = true; pkDb.get().then((d) => { if (d && !pkCount() && Array.isArray(d.pads) && d.pads.length === 16) { pk.name = d.name || ""; pk.pads = d.pads; const n = pkNext(0); pk.sel = Math.max(0, n); LIB.drawn = ""; if (state.view === "smp") renderSmp(); } }); }
-  const n = pkCount(), used = pk.pads.reduce((m, p) => m + (p ? pkBytes(p) : 0), 0), fits = used <= PK_BANK, lk = state.fw === "ear" && projLink(), off = pk.working || smp.busy;
+  const n = pkCount(), used = pk.pads.reduce((m, p) => m + (p ? pkBytes(p) : 0), 0), fits = used <= pkBank(), lk = smpOn() && projLink(), off = pk.working || smp.busy;
   if (document.activeElement !== $("pkname")) $("pkname").value = pk.name;
   $("pkname").placeholder = t("pkNew");
-  $("pksize").textContent = t("pkSize").replace("%n", n).replace("%s", kb(Math.round(used))).replace("%t", kb(PK_BANK)) + (!fits ? ". " + t("pkBig") : pk.pads.some((x) => x && pkSecs(x) > pkMax()) ? ". " + t("pkCut").replace("%s", pkMax().toFixed(1)) : "");
-  $("pksizebar").style.width = Math.min(100, used / PK_BANK * 100) + "%"; $("pksizebar").classList.toggle("over", !fits);
-  $("pksend").textContent = t(state.fw !== "ear" ? "pkToEar" : lk ? "pkSend" : "pkConn");
+  $("pksize").textContent = t("pkSize").replace("%n", n).replace("%s", kb(Math.round(used))).replace("%t", kb(pkBank())) + (!fits ? ". " + t("pkBig") : pk.pads.some((x) => x && pkSecs(x) > pkMax()) ? ". " + t("pkCut").replace("%s", pkMax().toFixed(1)) : "");
+  $("pksizebar").style.width = Math.min(100, used / pkBank() * 100) + "%"; $("pksizebar").classList.toggle("over", !fits);
+  $("pksend").textContent = t(!smpOn() ? (state.fw === "fm" ? (state.dev ? "pkToSampler" : "pkConn") : "pkToEar") : lk ? "pkSend" : "pkConn");
   $("pksend").disabled = off || (lk && (!n || !fits)); $("pksave").disabled = off || !n; $("pkopen").disabled = off; $("pkclear").disabled = off || !n;
-  $("pkhint").hidden = state.fw === "ear";
+  $("pkhint").hidden = smpOn() || state.fw === "fm";
   for (const [id, base] of [["pkA", 0], ["pkB", 8]]) {
     const box = $(id), had = box.contains(document.activeElement) ? document.activeElement.dataset.pad : null;
     box.replaceChildren(...PAD_ROLE.map((role, j) => { const k = base + j, p = pk.pads[k], b = document.createElement("button");
@@ -4725,9 +4731,10 @@ $("pkfile").onchange = async () => {
   LIB.drawn = ""; renderSmp();
 };
 $("pksend").onclick = async () => {
-  if (state.fw !== "ear") { setFw("ear"); return; }
+  if (state.fw === "fm" && state.dev && !smpOn()) { go("eng"); return; }
+  if (!smpOn() && state.fw !== "fm") { setFw("ear"); return; }
   if (!projLink()) { openConn(); return; }
-  const E = window.EarSmp, todo = pk.pads.flatMap((p, k) => (p ? [k] : [])); if (!E || !todo.length || pk.working) return;
+  const E = window.EarSmp, todo = pk.pads.flatMap((p, k) => (p && k < smpSlots() ? [k] : [])); if (!E || !todo.length || pk.working) return;
   if (!confirm(t("pkSendAsk").replace("%s", todo.map(padName).join(" ")))) return;
   pkStop(); pk.working = true; let at = "";
   const save = async () => { smpSay(t("pkKeeping")); await smpOp(async (L) => { const a = await smpSend(L, 9000)(E.req.save()); if (a[1]) throw new Error(E.RC[a[1]]); }); if (smp.err) throw new Error(smp.err); };

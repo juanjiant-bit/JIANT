@@ -20,7 +20,7 @@ on:
         required: false
         default: feature/v10.9.31-mutant
       extras:
-        description: "(V10.9.68) the extra engines put in, comma separated (DRUMR ELEC SAMPLER: tools/build.py FELUCCA_DRUMR, FELUCCA_ELEC, FELUCCA_SAMPLER)"
+        description: "(V10.9.68) the extra engines put in, comma separated (DRUMR ELEC SAMPLER SAMPLER2 SAMPLERW: tools/build.py FELUCCA_DRUMR, FELUCCA_ELEC, FELUCCA_SAMPLER 1 2 3)"
         required: false
         default: ""
       board:
@@ -104,10 +104,11 @@ jobs:
             done
           }
           on() { case ",$2," in *",$1,"*) echo 1;; *) echo 0;; esac; }   # (an extra engine in the list $2)
+          sv() { case ",$1," in *",SAMPLERW,"*) echo 3;; *",SAMPLER2,"*) echo 2;; *",SAMPLER,"*) echo 1;; *) echo 0;; esac; }   # (V10.9.73: SAMPLER's bank: songs 5-6, 3-6, the wavetables)
           one() {   # $1 the engines off, $2 the extras in; the log's image size
             rm -rf build/out 2>/dev/null || true
             git checkout -- "$LAYOUT"
-            b() { FELUCCA_SMK_FLASH=$SAVE FELUCCA_POOL_HEADROOM=$([ -n "${2:-}" ] && echo 1024 || echo 8192) FELUCCA_DRUMR=$(on DRUMR "${2:-}") FELUCCA_ELEC=$(on ELEC "${2:-}") FELUCCA_SAMPLER=$(on SAMPLER "${2:-}") FELUCCA_REPIN=$3 FELUCCA_ENGINES_OFF="$1" python3 tools/build.py $BARGS > /tmp/b.log 2>&1; }
+            b() { FELUCCA_SMK_FLASH=$SAVE FELUCCA_POOL_HEADROOM=$([ -n "${2:-}" ] && echo 1024 || echo 8192) FELUCCA_DRUMR=$(on DRUMR "${2:-}") FELUCCA_ELEC=$(on ELEC "${2:-}") FELUCCA_SAMPLER=$(sv "${2:-}") FELUCCA_REPIN=$3 FELUCCA_ENGINES_OFF="$1" python3 tools/build.py $BARGS > /tmp/b.log 2>&1; }
             # (the SMK-37: its layout recorded anew when keep's order no longer holds the sound, as smk37.yml)
             b "$1" "${2:-}" keep || { [ "$BOARD" != fm1 ] && git checkout -- "$LAYOUT" && b "$1" "${2:-}" 1; } || { echo "build without [$1] failed:" >&2; grep -v "^\s*$" /tmp/b.log | tail -60 >&2; [ -n "$1" ] && grep -q overflowed /tmp/b.log && explain "$1"; return 1; }
             size /tmp/b.log
