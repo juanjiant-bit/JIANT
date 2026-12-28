@@ -420,6 +420,9 @@ static int ed_flash_stop(void)
 #include "editor_preferences.c"
 #include "editor_backup.c"
 #include "editor_wt.c"                 /* (WAVE, 1.7) the user wavetables (101..106), in the app slot */
+#if FELUCCA_SAMPLER
+#include "editor_smp.c"                /* (V10.9.73) SAMPLER's samples (110: Studio's SAMPLE PACKS), in the app slot */
+#endif
 #include "editor_fm6.c"
 #include "editor_menu.c"
 #include "editor_screen.c"          /* the screen mirror (78, 79) */
@@ -515,6 +518,9 @@ static void ed_info(void)
     ed_b(0x52); ed_b(1); ed_b(4);   /* RATCH: a step's ratchet (1..4 hits) after its chance */
     ed_b(0x4C); ed_b(1); ed_b(1);   /* 1.1 parameter locks: MOTION ops 5..7, the kinds after the records */
     ed_b(0x56); ed_b(1); ed_b(FM6_NBANK);   /* (JIANT 0.6.11, Felucca 1.4.1) FM6's voice bank: cmds 74..77, SLOT 9..40 */
+#if FELUCCA_SAMPLER
+    ed_b(0x57); ed_b(1); ed_b(SMP_N);   /* (V10.9.73) 'W': SAMPLES (cmd 110, editor_smp.c), SAMPLER's slots */
+#endif
     ed_b(0x4A); ed_b(1); ed_b(1);   /* (JIANT 0.6.62) 'J': this is JIANT (the web installer writes over it, web/index_pkg.html) */
     ed_b(0x4F); ed_b(1); ed_b(LM_N);   /* (0.8.5) 'O': the DRUM-X octaves, a step's lane modes 0..6 after its ratchet */
     ed_b(0x58); ed_b(1); ed_b(bt_hw_seg() ? 1u : 2u);   /* (1.3) 'X': the Bluetooth segment (flash 0xEA000: GEN, the
@@ -1011,6 +1017,9 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     if (cmd == ED_INFO) { ed_info(); ed_send(); return; }
     if (ed_backup_handle(cmd, a, na)) { ed_send(); return; }
     if (ed_wt_handle(cmd, a, na)) { ed_send(); return; }   /* (WAVE, 1.7) */
+#if FELUCCA_SAMPLER
+    if (ed_smp_handle(cmd, a, na)) { ed_send(); return; }   /* (V10.9.73) SAMPLER's samples (editor_smp.c) */
+#endif
     if (bt_hw_seg())                                    /* the rest: the second code segment's */
         ed_command(cmd, a, na);
 }

@@ -49,6 +49,9 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 static void panel_setup(void) {}
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"
+#if FELUCCA_SAMPLER
+#include "../firmware/src/smp_bank.c"           /* (V10.9.73) SAMPLER's bank (no flash here: its stubs) */
+#endif
 
 static uint32_t flash_ok = 1;
 static void audio_silence(void) {}
@@ -251,6 +254,38 @@ static int preferences(void)
 
 /* (0.8.5) LYRIC (39): a track's lyric, read and written; ASCII kept, control bytes as spaces, cut at 63 (rc 1); a
  * project's capture / restore carries it (the runtime's FUNC 'L' 'Y' block) */
+#if FELUCCA_SAMPLER
+/* (V10.9.73) SAMPLES (110) on a SAMPLER firmware: LIST the eight slots, a slot loaded BEGIN / DATA / END as Studio's
+ * SAMPLE PACKS send it, READ back the same bytes, RESET empties it; DATA out of order refused */
+static int sampler_protocol(void)
+{
+    int bad = 0, ok;
+    uint8_t a[600], d[128], p[160];
+    uint32_t n, k, m;
+    reset();
+    for (k = 0; k < SMP_N; k++) smp_free(k);
+    a[0] = 0; n = request(ED_SMP, a, 1);
+    ok = host_wire[5] == 0 && host_wire[6] == 0 && host_wire[7] == SMP_N && ed_u21(host_wire + 8) == SMP_ARENA;
+    bad += check("SAMPLES LIST: eight slots, the whole arena free", ok);
+    for (k = 0; k < 128u; k++) d[k] = (uint8_t)(k * 37u + 11u);
+    a[0] = 1; a[1] = 3; a[2] = SMP_ULAW; a[3] = 1; a[4] = 60; a[5] = 0; a[6] = 1; a[7] = 0; memcpy(a + 8, "KICK ", 5);
+    request(ED_SMP, a, 13); ok = host_wire[5] == 1 && host_wire[6] == 0;
+    a[0] = 2; a[1] = 64; a[2] = 0; a[3] = 0; m = pack7(d, 64, a + 4); request(ED_SMP, a, 4 + m); ok &= host_wire[6] == 5;   /* (a gap) */
+    a[1] = 0; request(ED_SMP, a, 4 + m); ok &= host_wire[6] == 0;
+    a[1] = 64; m = pack7(d + 64, 64, a + 4); request(ED_SMP, a, 4 + m); ok &= host_wire[6] == 0;
+    a[0] = 3; request(ED_SMP, a, 1); ok &= host_wire[6] == 0 && smp[3].fr == 128 && smp[3].fmt == SMP_ULAW && smp_top == 128;
+    bad += check("SAMPLES BEGIN / DATA / END: slot 4 plays it (a gap refused)", ok);
+    a[0] = 6; a[1] = 3; a[2] = 0; a[3] = 0; a[4] = 0; a[5] = 0; a[6] = 1; a[7] = 0; request(ED_SMP, a, 8);
+    ok = host_wire[6] == 0;
+    { uint32_t o = 7, j = 0; while (j < 128u) { uint32_t q = 128u - j < 7u ? 128u - j : 7u, mm = host_wire[o++], i;
+        for (i = 0; i < q; i++) p[j + i] = (uint8_t)(host_wire[o++] | ((mm >> i) & 1u) << 7); j += q; }
+      ok &= !memcmp(p, d, 128); }
+    bad += check("SAMPLES READ: the slot's bytes back", ok);
+    a[0] = 5; a[1] = 3; request(ED_SMP, a, 2);
+    bad += check("SAMPLES RESET: the slot empty, the arena free", host_wire[6] == 0 && !smp[3].fr && !smp_top);
+    return bad;
+}
+#endif
 static int vm_read(void)
 {   /* (V10.10) VM_READ (80): 256 B of 0xE7000 + 256 x i as nibbles, i < 48 only; nothing else of the flash */
     int bad = 0, ok = 1;
@@ -1140,7 +1175,11 @@ int main(void)
 {
     int bad = preferences() + motion_locks() + framing() + uart_recovery() + steps() + stop_failures() + song_protocol() + malformed_saves() +
               fm6_patches() + user_preset_roundtrip() + live_sync() + usb_burst() + menu_protocol() + drum_kit_retired() +
-              lyric_protocol() + vm_read() + seg_gone();
+              lyric_protocol() + vm_read() + seg_gone()
+#if FELUCCA_SAMPLER
+              + sampler_protocol()
+#endif
+              ;
     printf("%s\n", bad ? "EDITOR TEST FAILED" : "editor test passed");
     return bad != 0;
 }
