@@ -777,7 +777,7 @@ const emuV = () => state.emuVer ?? "";
 /* (V10.9.69) the installer's version: the public one or the beta's (preview/webapp/installer, web/PREVIEW's), FM only */
 let instCh = "stable";
 try { if (localStorage.getItem("jiant.studio.instch") === "beta") instCh = "beta"; } catch (_) {}
-const BETA_VER = "V10.9.74";
+const BETA_VER = "V10.9.75";
 function ichRender() {
   const row = $("ichrow"); if (!row) return;
   row.hidden = state.fw !== "fm";
@@ -3958,7 +3958,7 @@ const EG = [   // the build's names (core.h FELUCCA_ENG_*), the device's (INFO),
  * own % is SAVE > TOOLS > CPU TEST's). Building a firmware does not change the CPU: what sounds does */
 const EGCPU = { ANALOG: [1.00, 1.28], DRUM: [0.72, 0.80], PHASE: [0.96, 1.13], FM6: [0.76, 0.83], FORMANT: [0.84, 0.92],
   ANIMAL: [0.62, 1.07], LOFI: [1.27, 1.45], WHEEL: [0.82, 1.10], WEST: [1.30, 1.45], STRING: [0.97, 1.16], MUTANT: [2.37, 2.70],
-  WAVE: [1.05, 2.13], INPUT: [0.19, 0.53], DRUMR: [0.66, 0.66], ELEC: [3.09, 3.10], SAMPLER: [0.78, 0.81] };
+  WAVE: [1.05, 2.13], INPUT: [0.19, 0.53], DRUMR: [1.21, 3.13], ELEC: [3.09, 3.10], SAMPLER: [0.78, 0.81] };
 const EGF = [
   { id: "GEN", nm: "GEN", c: "#5d6d7e", fb: 27460, es: "El generador de canciones (HOME › GEN y TRACK GEN). Sin él queda todo lo demás: el secuenciador, EUCLID, los DICE de sonido.", en: "The song generator (HOME › GEN and TRACK GEN). Without it everything else stays: the sequencer, EUCLID, the sound DICE." },
 ];

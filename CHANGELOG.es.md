@@ -6,7 +6,8 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
-| V10.9.74 | 2026-12-28 | Beta (la beta del instalador) |
+| V10.9.75 | 2026-12-28 | Beta (la beta del instalador) |
+| V10.9.74 | 2026-12-28 | Beta |
 | V10.9.73 | 2026-12-27 | Beta |
 | V10.9.72 | 2026-12-27 | Beta |
 | V10.9.71 | 2026-12-27 | Beta |
@@ -100,6 +101,10 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 > al final.
 
 ---
+
+## V10.9.75 (beta) — DRUM-R más liviano (2026-12-28)
+
+- **DRUM-R usa menos de la mitad de CPU**: cada golpe de batería real que suena cuesta la mitad que antes, así que la pantalla ya no se traba y los golpes encimados ya no se pisan. El sonido es el mismo.
 
 ## V10.9.74 (beta) — el clock externo se reacomoda (2026-12-28)
 

@@ -6,7 +6,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
 | Version | Date | Status |
 | --- | --- | --- |
-| V10.9.74 | 2026-12-28 | Beta (the installer's beta) |
+| V10.9.75 | 2026-12-28 | Beta (the installer's beta) |
+| V10.9.74 | 2026-12-28 | Beta |
 | V10.9.73 | 2026-12-27 | Beta |
 | V10.9.72 | 2026-12-27 | Beta |
 | V10.9.71 | 2026-12-27 | Beta |
@@ -99,6 +100,10 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 > 31 October 2026 are much older builds with the same names; they are covered under "Older versions" at the end.
 
 ---
+
+## V10.9.75 (beta) — DRUM-R lighter (2026-12-28)
+
+- **DRUM-R uses less than half the CPU**: each real drum that sounds costs about half of before, so the screen no longer lags and hits on top of each other no longer clash. The sound is the same.
 
 ## V10.9.74 (beta) — the external clock gets back in place (2026-12-28)
 
