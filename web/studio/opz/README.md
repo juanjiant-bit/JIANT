@@ -8,5 +8,8 @@ complete source (the patch over zoon's commit c15372afc6434544d12d65f5e8ea5f8e4a
 `cheatsheets.html` and the two PDFs: every engine and effect on eight pages, Spanish and English, made from the engines' own data
 (`cheat-sheets/` in the sources).
 
+`screen.html`: the live screen (the OP-Z drawn as it plays, over USB or Bluetooth, read only) and the monitor (where the
+microphone goes, what is sounding). Its source is `monitor/` in the sources.
+
 Built outside this repository; a new version replaces both files together. Studio's home (`#opznews`) and its other devices
 page link here.
