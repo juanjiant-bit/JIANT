@@ -1122,7 +1122,8 @@ static void graph_drum(const track_t *t, int32_t sel)
     }
 }
 
-static void graph_title(void)
+static C2_FN void graph_title(void)                     /* (V10.9.74: in the second segment, the slot's room; graph_body its
+                                                         * gate: the segment missing, no title) */
 {
     char ti[20];
     const aafont_t *f = &AF_L;
@@ -2115,7 +2116,7 @@ static void graph_body(const page_t *pg, const track_t *t, uint16_t c)
             ok = pg->fam == FAM_EDIT && vx_draw(t, 8, 2, 224, (int32_t)graph_ht - 4, -1);   /* (V10.8) EDIT: the creature */
             vx_small = 0;
             if (!ok && pg->graph == GR_HARM) graph_harm();   /* (V10.7.70) HARMONY: its chords */
-            else if (!ok) graph_title();
+            else if (!ok && bt_hw_seg()) graph_title();
         }
     } else if (ui.confirm == CF_DICE_ALL) {          /* (0.8.5) GEN, HOME's lens's last level (gen.c) */
         cv_oy_set(0);
