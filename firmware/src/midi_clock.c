@@ -17,25 +17,8 @@ static struct {
 #define MCK_N 48u
 static uint32_t mck_t[MCK_N + 1u], mck_n, mck_sm;      /* the pulses' ms, how many, a beat's ms (Q8, smoothed) */
 static void mck_reset(void) { mck_n = 0; mck_sm = 0; }
-/* (V10.9.74) F2, a Song Position Pointer (ms: its value, sixteenths from the song's top, the next pulse's place),
- * playing: where the master says the next pulse is, against where the FM-1's pulses put it; the difference (within a 4/4
- * bar: the beat's phase, not which bar) made up at once: ahead, the sequence waits for it; behind, it catches up within
- * a block or two (midi_clock_advance: an eighth of a second a block at most). A lost or a doubled pulse (Bluetooth from
- * a phone, two clocks on one port) no longer leaves the sequence shifted for good: a master that sends SPP every few
- * bars puts it back (JIANT Clock). Stopped, or before the first pulse: nothing (Start counts from the top) */
 static __attribute__((noinline)) void midi_clock_transport(uint32_t status, uint32_t ms)
 {
-    if (status == 0xF2u) {
-        uint32_t e;
-        if (song.playing && midi_clock.have_pulse) {
-            e = (ms * 6u + 96u * 4096u - midi_clock.npulse - 1u) % 96u;   /* (0 .. 95: 48 and over, the FM-1 ahead) */
-            if (e >= 48u)
-                e -= 96u;
-            midi_clock.npulse += e;
-            midi_clock.pos += e * (beat_samples() / 24u);
-        }
-        return;
-    }
     mck_reset();
     if (status == 0xFAu) {                         /* Start: step zero */
         midi_clock.npulse = 0;
@@ -114,6 +97,24 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms)
                                                          * room: interpolate up to it, never past the next pulse) */
     midi_clock.interp_q8 = (uint32_t)((uint64_t)FS * 256u / 1000u);   /* samples a ms, Q8: as the tempo, not each pulse's jitter */
     midi_clock.last_ms = ms;
+}
+
+/* (V10.9.74) a Song Position Pointer (F2: sixteenths from the song's top, the next pulse's place), playing: where the
+ * master says the next pulse is, against where the FM-1's pulses put it; the difference (within a 4/4 bar: the beat's
+ * phase, not which bar) made up at once: ahead, the sequence waits for it; behind, it catches up within a block or two
+ * (midi_clock_advance: an eighth of a second a block at most). A lost or a doubled pulse (Bluetooth from a phone, two
+ * clocks on one port) no longer leaves the sequence shifted for good: a master that sends SPP every few bars puts it
+ * back (JIANT Clock). Stopped, or before the first pulse: nothing (Start counts from the top) */
+static __attribute__((noinline)) void midi_clock_spp(uint32_t spp)
+{
+    uint32_t e;
+    if (!song.playing || !midi_clock.have_pulse)
+        return;
+    e = (spp * 6u + 96u * 4096u - midi_clock.npulse - 1u) % 96u;   /* (0 .. 95: 48 and over, the FM-1 ahead) */
+    if (e >= 48u)
+        e -= 96u;
+    midi_clock.npulse += e;
+    midi_clock.pos += e * (beat_samples() / 24u);
 }
 
 static uint32_t midi_clock_advance(uint32_t now)

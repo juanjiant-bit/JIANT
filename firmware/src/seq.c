@@ -3952,12 +3952,15 @@ static void events_block(uint32_t n)
         uint32_t d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu;
         uint32_t source = midi_in_source[at] ? midi_in_source[at] : 1u, ms = midi_in_ms[at];
         mi_r++;
-        if (status >= 0xF8u || status == 0xF2u) {    /* (V10.9.74: F2, Song Position Pointer, the clock's master's) */
+        if (status == 0xF2u) {                        /* (V10.9.74) Song Position Pointer: the clock's master's */
+            if (clock_mode == source)
+                midi_clock_spp(d1 | d2 << 7);
+        } else if (status >= 0xF8u) {
             if (clock_mode == source) {
                 if (status == 0xF8u)
                     midi_clock_pulse(ms);
                 else
-                    midi_clock_transport(status, status == 0xF2u ? d1 | d2 << 7 : ms);
+                    midi_clock_transport(status, ms);
             }
         } else
             midi_event(st, ch, d1, d2);
