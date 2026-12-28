@@ -21,7 +21,12 @@
 #define SMP_MAXFR 65504u             /* a slot's frames at most (whole blocks, < 65536) */
 enum { SMP_ADPCM, SMP_ULAW };        /* smp_t fmt */
 #ifndef SMP_ARENA
+#if FELUCCA_DRUMR
+#define SMP_ARENA 31700u             /* (V10.9.74) with DRUM-R: 1585 blocks, ~1 KB less (DRUM-R's state in the pool too: the
+                                      * pool's 1 KB headroom kept, tools/build.py) */
+#else
 #define SMP_ARENA 32760u             /* 1638 blocks (the delay's 32 KB, params.c) */
+#endif
 #endif
 _Static_assert(SMP_ARENA % SMP_BB == 0u && SMP_ARENA % 4u == 0u, "the arena: whole blocks, words");
 
