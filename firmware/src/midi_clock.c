@@ -7,9 +7,8 @@ static struct {
     uint32_t pos, rendered, last_ms, start_ms, rem, interval_ms;
     uint32_t pulse_samples, interp_q8, tempo_ms;
     uint8_t mode, have_pulse, tempo_valid, tempo_n;
-    uint32_t npulse;                                    /* (V10.9.74) the pulse the phase is at (Start: 0; SPP: its own) */
-    int32_t off_p, adj;                                 /* (V10.9.74) SPP's corrections: in pulses, all; samples still to go */
-    uint32_t spp;                                       /* (V10.9.74) a Song Position Pointer while stopped, + 1 (0: none) */
+    uint32_t npulse;                                    /* (V10.9.74) the pulse the phase is at (Start: 0; SPP's corrections in) */
+    int32_t adj;                                        /* (V10.9.74) SPP's correction: samples still to go */
 } midi_clock;
 
 /* (V10.33) the tempo of what leads: the pulses' times over up to two beats (48 pulses: a millisecond in a second,
@@ -22,18 +21,15 @@ static void mck_reset(void) { mck_n = 0; mck_sm = 0; }
 static __attribute__((noinline)) void midi_clock_transport(uint32_t status, uint32_t ms)
 {
     mck_reset();
-    midi_clock.off_p = midi_clock.adj = 0;
+    midi_clock.adj = 0;
     if (status == 0xFAu) {                         /* Start: step zero */
         midi_clock.npulse = 0;
-        midi_clock.spp = 0;
         midi_clock.pos = midi_clock.rendered = midi_clock.rem = 0;
         midi_clock.have_pulse = midi_clock.tempo_valid = 0;
         midi_clock.interval_ms = 0;
         midi_clock.start_ms = ms;
         seq_start();
     } else if (status == 0xFBu) {                  /* Continue: preserve the step */
-        midi_clock.npulse = midi_clock.spp ? (midi_clock.spp - 1u) * 6u : midi_clock.npulse + midi_clock.have_pulse;
-        midi_clock.spp = 0;                        /* (V10.9.74: the master's place, SPP's, the phase's count from it) */
         midi_clock.pos = midi_clock.rendered;
         midi_clock.rem = 0;
         midi_clock.have_pulse = midi_clock.tempo_valid = 0;
@@ -110,26 +106,21 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms)
     midi_clock.last_ms = ms;
 }
 
-/* (V10.9.74) a Song Position Pointer (F2: sixteenths from the song's top, the next pulse's place). Stopped: kept for
- * Continue. Playing: where the master says the next pulse is, against where the FM-1's pulses put it; the difference
- * (taken within a 4/4 bar: the beat's phase, not which bar) made up gradually (midi_clock_pulse). A lost or a doubled
- * pulse (Bluetooth from a phone, two clocks on one port) no longer leaves the sequence shifted: a master that sends SPP
- * every few bars puts it back (JIANT Clock) */
+/* (V10.9.74) a Song Position Pointer (F2: sixteenths from the song's top, the next pulse's place), playing: where the
+ * master says the next pulse is, against where the FM-1's pulses put it; the difference (within a 4/4 bar: the beat's
+ * phase, not which bar) made up gradually (midi_clock_pulse). A lost or a doubled pulse (Bluetooth from a phone, two
+ * clocks on one port) no longer leaves the sequence shifted for good: a master that sends SPP every few bars puts it
+ * back (JIANT Clock). Stopped, or before the first pulse: nothing (Start counts from the top) */
 static __attribute__((noinline)) void midi_clock_spp(uint32_t spp)
 {
-    int32_t e;
-    if (!song.playing) {
-        midi_clock.spp = spp + 1u;
+    uint32_t e;
+    if (!song.playing || !midi_clock.have_pulse)
         return;
-    }
-    if (!midi_clock.have_pulse)
-        return;
-    e = (int32_t)(spp * 6u) - (int32_t)(midi_clock.npulse + 1u) - midi_clock.off_p;
-    e = ((e % 96) + 96 + 48) % 96 - 48;                 /* (-48 .. 47 pulses: half a bar either way) */
-    if (!e)
-        return;
-    midi_clock.off_p += e;
-    midi_clock.adj += e * (int32_t)(beat_samples() / 24u);
+    e = (spp * 6u + 96u * 4096u - midi_clock.npulse - 1u) % 96u;   /* (0 .. 95: 48 and over, the FM-1 ahead) */
+    if (e >= 48u)
+        e -= 96u;
+    midi_clock.npulse += e;
+    midi_clock.adj += (int32_t)e * (int32_t)(beat_samples() / 24u);
 }
 
 static uint32_t midi_clock_advance(uint32_t now)
