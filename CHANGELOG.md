@@ -112,6 +112,8 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 - **CHORD with QUANT OFF keeps the note you press** outside the scale and builds the rest of the chord in the scale.
 - **The drum mixer is back**: EDIT › LEVELS and LEVELS 2 show the kit's eight volumes together.
 - **SEQ EDIT now names each key** on the keyboard map (CLEAR, ALL, BAR 1–4, LANE CLR/REV/FILL, DUP, DO IT, COPY, PASTE, NUDGE, UNDO).
+- **GLO › MIXER: KNOB 4 remembers BPM or DJ FILTER** (OCT+ switches it) after a power-off.
+- Fixes: ANIMAL (CMOS) at an extreme HYST no longer reads past its table; the piano roll's lit keys on high rows.
 
 ## V10.9.76 (beta) — DRUM-R and ELÉCTRICA lighter (2026-12-29)
 

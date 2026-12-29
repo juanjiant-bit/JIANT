@@ -113,6 +113,8 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 - **CHORD con QUANT OFF respeta la nota que tocás** fuera de la escala y arma el resto del acorde en la escala.
 - **Volvió el mixer de la batería**: EDIT › LEVELS y LEVELS 2 muestran los ocho volúmenes del kit juntos.
 - **SEQ EDIT ahora muestra qué hace cada tecla** en el mapa del teclado (CLEAR, ALL, BAR 1–4, LANE CLR/REV/FILL, DUP, DO IT, COPY, PASTE, NUDGE, UNDO).
+- **GLO › MIXER: el KNOB 4 recuerda BPM o DJ FILTER** (OCT+ lo cambia) después de apagar.
+- Arreglos: ANIMAL (CMOS) con HYST extremo ya no lee fuera de su tabla; las teclas iluminadas del piano roll en filas altas.
 
 ## V10.9.76 (beta) — DRUM-R y ELÉCTRICA más livianos (2026-12-29)
 
