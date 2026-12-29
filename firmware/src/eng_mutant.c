@@ -89,12 +89,12 @@ static const int32_t MT_CTL[3] = {46444, 53902, 55851};   /* (V10.9.76: mt_log2 
 #if 0
 static const int32_t MT_CT[3] = {MT_CT_};   /* (V10.9.59: the highs' 6000, were 9000; V10.9.60: the mids' (the body) 9000, were 7000) */     /* (the bands' targets, their mean |x|: low, mid (the body), high) */
 #endif
-static __attribute__((noinline)) int32_t mt_log2(uint32_t u)   /* log2 u, Q12 (~0.01 octave) */
+static __attribute__((noinline, minsize)) int32_t mt_log2(uint32_t u)   /* log2 u, Q12 (~0.01 octave) */
 {
     int32_t n = 31 - __builtin_clz(u | 1u), f = (int32_t)(((u << (31 - n)) >> 19) & 0xFFFu);
     return (n << 12) + f + ((f * (4096 - f)) >> 13) * 11 / 8;   /* (log2 (1 + f) ~ f + .34 f (1 - f)) */
 }
-static void mutant_note_on(track_t *t, voice_t *v)
+static __attribute__((minsize)) void mutant_note_on(track_t *t, voice_t *v)
 {
     if (!v->env) {
         v->ph[0] = v->ph[1] = v->ph[2] = 0; v->s[5] = 0;
@@ -147,7 +147,7 @@ static __attribute__((noinline)) int32_t mt_osc(uint32_t w, uint32_t ph, uint32_
 }
 /* (V10.9.38, the reference's chops) the gate at the note's beat q (Q15): with a PATTERN, its steps sound and the rest
  * a third as loud (V10.9.39), each step cut its last eighth (the gap that makes the chop); STEADY never cut */
-static __attribute__((noinline)) int32_t mt_gate(uint32_t q, uint32_t sp, uint32_t pat, int32_t am, uint32_t pi)
+static __attribute__((noinline, minsize)) int32_t mt_gate(uint32_t q, uint32_t sp, uint32_t pat, int32_t am, uint32_t pi)
 {
     uint32_t pos = (q >> 1) * sp, f = pos & 0xFFFFu;
     int32_t fa;
@@ -171,7 +171,7 @@ static __attribute__((noinline)) int32_t mt_mix(uint32_t w0, uint32_t w1, int32_
     return fr ? x + ((mt_osc(w1, ph, ph2, hp, mo) - x) * fr >> 8) : x;
 }
 /* the gesture at the note's beat q (Q16): its step's "yoy" if PATTERN says that step, times AMOUNT (0 .. 32767) */
-static __attribute__((noinline)) int32_t mt_curve(uint32_t q, uint32_t sp, uint32_t pat, int32_t am, uint32_t pi)
+static __attribute__((noinline, minsize)) int32_t mt_curve(uint32_t q, uint32_t sp, uint32_t pat, int32_t am, uint32_t pi)
 {
     uint32_t pos = (q >> 1) * sp, f = pos & 0xFFFFu, c, k = 1u;   /* (the steps, Q16: q x sp / 2; f within the step) */
     if (pat && !((pat >> ((pos >> 16) & 15u)) & 1u)) return 0;
@@ -205,7 +205,7 @@ static const uint8_t MT_BF[10] = {1, 10, 12, 19, 22, 23, 28, 36, 43, 44};   /* (
 static const param_desc_t MT_BDESC[3] = {{"B", F_ENUM, 0, MT_NB - 1, 0, N_MTB}, {"MODE", F_ENUM, 0, MB_N - 1, 0, N_MTBM},
                                          {"AMT", F_PCT, 0, 127, 0, 0}};
 static __attribute__((noinline)) int32_t lofi_float(uint32_t f, uint32_t t, uint32_t x, int32_t *aux);   /* (eng_lofi.c) */
-static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+static __attribute__((minsize)) void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
     int32_t mo = clamp(p[P_E1] + ((m->shape - (64 << 8)) >> 8), 0, 127), am = clamp(p[P_E6], 0, 127), md;
@@ -319,7 +319,7 @@ static inline __attribute__((always_inline)) void mt_coef(tsvf_t *c, int32_t cut
 }
 /* (V10.9.76) the part's stages on the voices' sum (voice.c track_render, after its voices): TALK, BODY, the hold, the
  * crush, the CHAIN, SUB, the chop, at the newest voice's gesture and cycle; the sum at the loudest voice's level */
-static __attribute__((noinline)) void mutant_bus(track_t *t, int32_t *out, uint32_t n)
+static __attribute__((noinline, minsize)) void mutant_bus(track_t *t, int32_t *out, uint32_t n)
 {
     const int16_t *p = t->p;
     uint32_t c = MC_CPU() & 1u, i, ea[3], ds, cq, dclk, inc;
