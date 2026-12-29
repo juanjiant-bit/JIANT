@@ -67,13 +67,18 @@ jobs:
           /tmp/grain
           cc -O1 -w -Wno-implicit-function-declaration -Ibuild/gen -Ifirmware/src tests/project_test.c -lm -o /tmp/project
           /tmp/project
+          # (V10.9.77) the whole UI suite (1052 checks: SONG, LISTs, layers, pages), not only its two parts
+          cc -O1 -w -Wno-implicit-function-declaration -Ibuild/gen -Ifirmware/src tests/ui_test.c -lm -o /tmp/ui_all
+          timeout 900 /tmp/ui_all | tail -1 | tee /tmp/ui_all.txt; grep -q "all passed" /tmp/ui_all.txt
+          cc -O1 -w -Wno-implicit-function-declaration -Ibuild/gen -Ifirmware/src -Itests tests/drumx_ref_test.c -lm -o /tmp/drumx_ref2 && /tmp/drumx_ref2 > /dev/null
           for suite in loop_song song_generator song_draft gen; do
             cc -O1 -w -Wno-implicit-function-declaration -Ibuild/gen -Ifirmware/src "tests/${suite}_test.c" -lm -o "/tmp/$suite"
             timeout 120 "/tmp/$suite"
           done
           FELUCCA_REPIN=keep python3 tools/build.py
           echo "== the largest code symbols (flash headroom work) =="
-          "$JIELI_TOOLCHAIN/common/bin/objdump" -t build/felucca.elf | awk '$4 ~ /text|rodata/ {print strtonum("0x"$5), $NF}' | sort -rn | head -400 || true
+          "$JIELI_TOOLCHAIN/common/bin/objdump" -t build/felucca.elf | awk '$4 ~ /text|rodata/ {print strtonum("0x"$5), $NF}' | sort -rn > /tmp/syms.txt || true
+          head -400 /tmp/syms.txt   # (V10.9.77: no pipe into head: a SIGPIPE failed a run)
       - name: Stage firmware
         run: |
           mkdir -p stage/build

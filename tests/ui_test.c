@@ -3792,8 +3792,10 @@ static int test_chain(void)
     chain_config.count = 2;
     chain_config.row[0] = (chain_row_t){0, 2};
     chain_config.row[1] = (chain_row_t){3, 1};
-    bad += check("SONG missing source: refuses before changing any track", chain_prepare() == 6 && !chain.armed &&
-        !memcmp(trk[0].step, before[0], sizeof before[0]));
+    /* (V10.9.77: song_main.c "a missing part is silent in ARRANGE": the row plays, its tracks muted, not refused) */
+    bad += check("SONG missing source: the row plays silent, no track changed before it starts", chain_prepare() == 0 &&
+        chain.armed && !memcmp(trk[0].step, before[0], sizeof before[0]));
+    chain.armed = 0; transport_req = 0;                 /* (not started: the rest as before) */
     chain_config.row[1].slot = 1;
     project_save(2);
     project_load(2);

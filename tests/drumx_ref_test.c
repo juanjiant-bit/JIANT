@@ -76,7 +76,7 @@ int main(int argc, char **argv)
         for (z = 0; z < DXP_N; z++) L.a[z] = L.b[z] = 64;
         L.a[DXP_PITCH] = L.b[DXP_PITCH] = 16; L.a[DXP_PMOD] = L.b[DXP_PMOD] = 0;
         memset(&v, 0, sizeof v); v.trig = 1;
-        for (got = 0; got < RN; got += 64u) dx_ref(&L, &v, DR_KICK2, 0, 0, 0, yb + got, 64u);
+        for (got = 0; got + 64u <= RN; got += 64u) dx_ref(&L, &v, DR_KICK2, 0, 0, 0, yb + got, 64u);
         z = zc(FS / 10u, FS / 5u);
         snprintf(line, sizeof line, "V10.9.52 a REF KICK at PITCH 16, PMOD 0: the classic SINE's ~65 Hz (%u crossings in 0.1 s)", z);
         rok(z >= 11u && z <= 16u, line);   /* (both ways: ~13) */

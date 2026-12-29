@@ -671,7 +671,7 @@ static void pr_keys(const track_t *t, uint32_t held)
         pr_lit(t, pr_head_step(t, k), k ? fg_set[ti][k - 1u].ivl : 0, pr_head_col(k), lit);
     for (r = 0; r < PR_ROWS && r < PR_MAXR; r++) {
         int32_t n = (int32_t)proll.lo + PR_ROWS - 1 - r, y = PR_Y0 + r * PR_RH;
-        uint16_t kc = (held >> r) & 1u ? T_ACCENT : lit[r] ? lit[r] : PR_KB[n % 12] ? T_BG : T_MID;
+        uint16_t kc = r < 32 && ((held >> r) & 1u) ? T_ACCENT : lit[r] ? lit[r] : PR_KB[n % 12] ? T_BG : T_MID;
         cv_rect(PR_KX, y, PR_KW, PR_RH - 1, kc);
         if ((n - t->p[P_ROOT] + 120) % 12 == 0)
             cv_rect(PR_KX - 3, y, 2, PR_RH - 1, T_THEME);
