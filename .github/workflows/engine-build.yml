@@ -20,7 +20,7 @@ on:
         required: false
         default: feature/v10.9.31-mutant
       extras:
-        description: "(V10.9.68) the extra engines put in, comma separated (DRUMR ELEC SAMPLER SAMPLER2 SAMPLERW MUTANT CLAY PERF: tools/build.py FELUCCA_DRUMR, FELUCCA_ELEC, FELUCCA_SAMPLER 1 2 3, FELUCCA_ENG_MUTANT, FELUCCA_FEAT_CLAY, FELUCCA_FEAT_PERF)"
+        description: "(V10.9.68) the extra engines put in, comma separated (DRUMR ELEC SAMPLER SAMPLER2 SAMPLERW MUTANT CLAY PERF HIVE: tools/build.py FELUCCA_DRUMR, FELUCCA_ELEC, FELUCCA_SAMPLER 1 2 3, FELUCCA_ENG_MUTANT, FELUCCA_FEAT_CLAY, FELUCCA_FEAT_PERF, FELUCCA_HIVE)"
         required: false
         default: ""
       board:
@@ -115,7 +115,7 @@ jobs:
           one() {   # $1 the engines off, $2 the extras in; the log's image size
             rm -rf build/out 2>/dev/null || true
             git checkout -- "$LAYOUT"
-            b() { FELUCCA_SMK_FLASH=$SAVE FELUCCA_POOL_HEADROOM=$([ -n "${2:-}" ] && echo 1024 || echo 8192) FELUCCA_DRUMR=$(on DRUMR "${2:-}") FELUCCA_ELEC=$(on ELEC "${2:-}") FELUCCA_SAMPLER=$(sv "${2:-}") FELUCCA_ENG_MUTANT=$(on MUTANT "${2:-}") FELUCCA_FEAT_CLAY=$(on CLAY "${2:-}") FELUCCA_FEAT_PERF=$(on PERF "${2:-}") FELUCCA_REPIN=$3 FELUCCA_ENGINES_OFF="$1" python3 tools/build.py $BARGS > /tmp/b.log 2>&1; }
+            b() { FELUCCA_SMK_FLASH=$SAVE FELUCCA_POOL_HEADROOM=$([ -n "${2:-}" ] && echo 1024 || echo 8192) FELUCCA_DRUMR=$(on DRUMR "${2:-}") FELUCCA_ELEC=$(on ELEC "${2:-}") FELUCCA_SAMPLER=$(sv "${2:-}") FELUCCA_ENG_MUTANT=$(on MUTANT "${2:-}") FELUCCA_FEAT_CLAY=$(on CLAY "${2:-}") FELUCCA_FEAT_PERF=$(on PERF "${2:-}") FELUCCA_HIVE=$(on HIVE "${2:-}") FELUCCA_REPIN=$3 FELUCCA_ENGINES_OFF="$1" python3 tools/build.py $BARGS > /tmp/b.log 2>&1; }
             # (the SMK-37: its layout recorded anew when keep's order no longer holds the sound, as smk37.yml)
             b "$1" "${2:-}" keep || { [ "$BOARD" != fm1 ] && git checkout -- "$LAYOUT" && b "$1" "${2:-}" 1; } || { echo "build without [$1] failed:" >&2; grep -v "^\s*$" /tmp/b.log | tail -60 >&2; [ -n "$1" ] && grep -q overflowed /tmp/b.log && explain "$1"; return 1; }
             size /tmp/b.log
@@ -134,7 +134,7 @@ jobs:
             printf '}, "pool": {%s}, "extras": {' "$pools" >> out/engine-sizes.json; sep=""; pools=""
             # (V10.9.68) each extra engine's flash: the build with it and the smallest engines out against the same
             # without it (put in: more bytes; -1 when it does not build); (V10.9.74) and its pool's bytes
-            for x in DRUMR ELEC SAMPLER MUTANT CLAY PERF; do   # (V10.9.77: MUTANT, DRONE CLAY, PERFORM's audio effects extras too)
+            for x in DRUMR ELEC SAMPLER MUTANT CLAY PERF HIVE; do   # (V10.9.77: MUTANT, DRONE CLAY, PERFORM's audio effects extras too; V10.9.78 BYTE's HIVE)
               keep=$([ "$x" = ELEC ] && echo "INPUT,PHASE,WHEEL,WEST,FORMANT" || echo "INPUT,PHASE,WHEEL,STRING,WEST,FORMANT")   # (ELÉCTRICA lives in STRING)
               d=-1; p=0
               if a=$(one "$keep" "" | awk '{print $2}'); then asp=$(spare)
@@ -151,10 +151,10 @@ jobs:
             set -- $line
             # (V10.9.74) what Studio asked for is what was built: each extra's own symbol in the firmware (users got builds
             # without the engines they added, from an old relay): a build missing one fails here, never reaches the FM-1
-            syms=$( { cat build/felucca.map 2>/dev/null; find build -name '*.o' -exec "$JIELI_TOOLCHAIN/common/bin/objdump" -t {} \; 2>/dev/null; } | grep -oE "\b(dxr_v|elec_pm|smp_arena|mutant_bus|clay_mass|perf_buf)\b" | sort -u | tr '\n' ' ')
+            syms=$( { cat build/felucca.map 2>/dev/null; find build -name '*.o' -exec "$JIELI_TOOLCHAIN/common/bin/objdump" -t {} \; 2>/dev/null; } | grep -oE "\b(dxr_v|elec_pm|smp_arena|mutant_bus|clay_mass|perf_buf|hv_modes)\b" | sort -u | tr '\n' ' ')
             echo "extras' symbols in the build: ${syms:-none}"
             for x in $(echo "$EXTRAS" | tr ',' ' '); do
-              case "$x" in DRUMR) m=dxr_v;; ELEC) m=elec_pm;; SAMPLER*) m=smp_arena;; MUTANT) m=mutant_bus;; CLAY) m=clay_mass;; PERF) m=perf_buf;; *) m="";; esac
+              case "$x" in DRUMR) m=dxr_v;; ELEC) m=elec_pm;; SAMPLER*) m=smp_arena;; MUTANT) m=mutant_bus;; CLAY) m=clay_mass;; PERF) m=perf_buf;; HIVE) m=hv_modes;; *) m="";; esac
               if [ -n "$m" ] && ! echo " $syms " | grep -q " $m "; then echo "::error::reason=MISSING extra=$x ($x was asked for but is not in the firmware)"; exit 1; fi
             done
             if [ "$BOARD" != fm1 ]; then   # (the SMK-37's package checks: its identity, the stock layout, no record lookalike)
