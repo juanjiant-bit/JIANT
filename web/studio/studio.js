@@ -777,7 +777,7 @@ const emuV = () => state.emuVer ?? "";
 /* (V10.9.69) the installer's version: the public one or the beta's (preview/webapp/installer, web/PREVIEW's), FM only */
 let instCh = "stable";
 try { if (localStorage.getItem("jiant.studio.instch") === "beta") instCh = "beta"; } catch (_) {}
-const BETA_VER = "V10.9.76";
+const BETA_VER = "V10.9.77";
 function ichRender() {
   const row = $("ichrow"); if (!row) return;
   row.hidden = state.fw !== "fm";
@@ -3946,7 +3946,6 @@ const EG = [   // the build's names (core.h FELUCCA_ENG_*), the device's (INFO),
   { id: "WHEEL", nm: "WHEEL", c: "#ca6f1e", es: "Órgano de ruedas fónicas, rotor, ADD.", en: "Tonewheel organ, rotor, ADD." },
   { id: "WEST", nm: "WEST", c: "#a04000", es: "West coast: wavefolder y low pass gate.", en: "West coast: wavefolder and low pass gate." },
   { id: "STRING", nm: "STRING", c: "#7d6608", es: "Cuerdas físicas (Karplus-Strong).", en: "Physical strings (Karplus-Strong)." },
-  { id: "MUTANT", nm: "MUTANT", c: "#884ea0", es: "Bajos de dubstep que hablan, segunda onda.", en: "Talking dubstep basses, a second wave." },
   { id: "WAVE", nm: "WAVE", c: "#1f618d", es: "Wavetables (10 de fábrica + 6 tuyas).", en: "Wavetables (10 factory + 6 of yours)." },
   { id: "INPUT", nm: "EXT", c: "#566573", es: "La entrada de audio en una pista.", en: "The audio input on a track." },
 ];
@@ -3956,7 +3955,7 @@ const EG = [   // the build's names (core.h FELUCCA_ENG_*), the device's (INFO),
  * what each engine costs the CPU while it sounds: 8 notes held (DRUM-X, DRUM-R: 8 hits), the median over its presets and
  * the heaviest, against ANALOG's median (callgrind on the host, the block's fixed part taken off: relative, the FM-1's
  * own % is SAVE > TOOLS > CPU TEST's). Building a firmware does not change the CPU: what sounds does */
-const EGCPU = { ANALOG:[1.00,1.36], DRUM:[0.52,0.66], PHASE:[0.90,1.12], FM6:[0.67,0.75], FORMANT:[0.82,0.85], ANIMAL:[0.51,1.09], LOFI:[1.33,1.50], WHEEL:[0.80,1.20], WEST:[1.35,1.51], STRING:[0.86,1.04], MUTANT:[2.37,2.70], WAVE:[1.01,2.30], INPUT:[0.04,0.39], DRUMR:[1.22,1.65], ELEC:[1.98,3.12], SAMPLER:[0.78,0.81] };
+const EGCPU = { ANALOG:[1.00,1.36], DRUM:[0.52,0.66], PHASE:[0.90,1.12], FM6:[0.67,0.75], FORMANT:[0.82,0.85], ANIMAL:[0.51,1.09], LOFI:[1.33,1.50], WHEEL:[0.80,1.20], WEST:[1.35,1.51], STRING:[0.86,1.04], MUTANT:[1.29,1.41], WAVE:[1.01,2.30], INPUT:[0.04,0.39], DRUMR:[1.22,1.65], ELEC:[1.98,3.12], SAMPLER:[0.78,0.81] };
 const EGF = [
   { id: "GEN", nm: "GEN", c: "#5d6d7e", fb: 27460, es: "El generador de canciones (HOME › GEN y TRACK GEN). Sin él queda todo lo demás: el secuenciador, EUCLID, los DICE de sonido.", en: "The song generator (HOME › GEN and TRACK GEN). Without it everything else stays: the sequencer, EUCLID, the sound DICE." },
 ];
@@ -3966,6 +3965,10 @@ const EGX = [
   { id: "SAMPLER", nm: "SAMPLER", in: "", c: "#16a085", sz: 6600, es: "Grabá y tocá samples: 8 lugares, desde la entrada USB o lo que suena el FM-1 (resampleo), con ONE, GATE, LOOP, PING, REV y SLICE. En el FM-1: el motor SAMPLER (OCT+ graba, guarda o vacía; OCT- corta la toma).", en: "Record and play samples: 8 slots, from the USB input or what the FM-1 plays (resampling), with ONE, GATE, LOOP, PING, REV and SLICE. On the FM-1: the SAMPLER engine (OCT+ records, saves or empties; OCT- stops a take).", wes: "Con SAMPLER: 4 canciones (la 5 y la 6 guardan ~3 a 5 s de samples) y el delay llega a la mitad (0,37 s a velocidad completa).", wen: "With SAMPLER: 4 songs (5 and 6 keep ~3 to 5 s of samples) and the delay reaches half as far (0.37 s at full rate).",
     wes2: "Con SAMPLER: 2 canciones (de la 3 a la 6 guardan ~6 a 10 s de samples) y el delay llega a la mitad (0,37 s a velocidad completa).", wen2: "With SAMPLER: 2 songs (3 to 6 keep ~6 to 10 s of samples) and the delay reaches half as far (0.37 s at full rate).",
     wesW: "Con SAMPLER: las 6 canciones, sin tus wavetables U1 a U6 de WAVE (su lugar guarda ~1,5 a 2,5 s de samples) y el delay llega a la mitad.", wenW: "With SAMPLER: all 6 songs, without your WAVE wavetables U1 to U6 (their room keeps ~1.5 to 2.5 s of samples) and the delay reaches half as far." },
+  // (V10.9.77, the owner: "drone clay y perform ... achicar y rediseñar mutant y sacarlo del firmware por defecto")
+  { id: "MUTANT", nm: "MUTANT", in: "", smk: 1, c: "#884ea0", sz: 4300, es: "Bajos de dubstep que hablan (TALK, BODY, CHAIN), rediseñado: la mitad de CPU con acordes. Sin él, un sonido MUTANT suena como el primero de ANALOG.", en: "Talking dubstep basses (TALK, BODY, CHAIN), redesigned: half the CPU with chords. Without it a MUTANT sound plays as ANALOG's first." },
+  { id: "CLAY", nm: "DRONE CLAY", in: "", smk: 1, c: "#a569bd", sz: 9000, es: "El drone con cuatro moduladores por pista (SEQ › DRONE CLAY). Sin él, sus páginas no aparecen y lo guardado en los proyectos queda intacto.", en: "The drone with four modulators a track (SEQ › DRONE CLAY). Without it its pages are hidden and what projects saved stays as it was." },
+  { id: "PERF", nm: "PERFORM FX", in: "", smk: 1, c: "#5dade2", sz: 7000, es: "Los efectos de audio de la capa FX: REPEAT, REVERSE, FREEZE, TAPE STOP, PITCH y STRETCH. Sin ellos la capa FX sigue con los efectos sobre las notas, LOOP 3, los mutes y las teclas PARAM.", en: "The FX layer's audio effects: REPEAT, REVERSE, FREEZE, TAPE STOP, PITCH and STRETCH. Without them the FX layer keeps the effects on the notes, LOOP 3, the mutes and the PARAM keys." },
   { id: "ELEC", nm: "ELÉCTRICA", in: "STRING", c: "#b9770e", sz: 1896, es: "Bajo y guitarra eléctricos: pastilla, ampli y caja, acordes rasgueados. En el FM-1: los presets E.BASS a E.GTR LEAD de STRING (EXCITE EBASS / EGTR).", en: "Electric bass and guitar: pickup, amp and cabinet, strummed chords. On the FM-1: STRING's presets E.BASS to E.GTR LEAD (EXCITE EBASS / EGTR)." },
 ];
 // core.h ENGI_FALLBACK: the engine a left-out engine's sounds play as (the first kept, in this order)
@@ -3978,7 +3981,7 @@ eg.board = "fm1"; eg.save = false; eg.sizesBy = {}; eg.triedBy = {};   // (V10.9
 try { const b = localStorage.getItem("jiant.studio.engboard"); if (["fm1", "smk37-pro", "smk37-elite"].includes(b)) eg.board = b; eg.save = localStorage.getItem("jiant.studio.engsave") === "1"; } catch (_) {}
 const egBk = () => eg.board === "fm1" ? "fm1" : eg.board + (eg.save ? "-save" : "");   // the relay's board
 const egSmk = () => eg.board !== "fm1";
-const egXOk = (x) => !egSmk() || x.in !== "";   // (SAMPLER, its bank in the FM-1's songs flash: the FM-1 only)
+const egXOk = (x) => !egSmk() || x.in !== "" || x.smk;   // (SAMPLER, its bank in the FM-1's songs flash: the FM-1 only)
 const egOnIds = () => [...eg.on].filter((x) => egXOk(EGX.find((e) => e.id === x) || {})).map((x) => (x === "SAMPLER" ? eg.bank : x));
 const egOffIds = () => [...eg.off].filter((x) => !egSmk() || EG.some((e) => e.id === x));   // (GEN left out: the FM-1 only)
 try { JSON.parse(localStorage.getItem("jiant.studio.engon") || "[]").forEach((x) => { if (EGX.some((e) => e.id === x)) eg.on.add(x); }); } catch (_) {}

@@ -6,6 +6,7 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
 | Version | Date | Status |
 | --- | --- | --- |
+| V10.9.77 | 2026-12-29 | Beta (the installer's beta) |
 | V10.9.76 | 2026-12-29 | Beta (the installer's beta) |
 | V10.9.75 | 2026-12-28 | Beta (the installer's beta) |
 | V10.9.74 | 2026-12-28 | Beta |
@@ -101,6 +102,14 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 > 31 October 2026 are much older builds with the same names; they are covered under "Older versions" at the end.
 
 ---
+
+## V10.9.77 (beta) — A lighter firmware: CLAY, PERFORM and MUTANT as extras (2026-12-29)
+
+- **DRONE CLAY, the FX layer's audio effects (REPEAT, REVERSE, FREEZE, TAPE STOP, PITCH, STRETCH) and MUTANT leave the default firmware** and become extras in Studio › Engines. The FX layer keeps its note effects, LOOP 3, the mutes and the PARAM keys. A project with DRONE CLAY keeps it as saved; a MUTANT track plays as ANALOG's first preset until you build a firmware with MUTANT.
+- **MUTANT redesigned**: TALK, BODY, the chain and the crush run once per track instead of once per voice. Chords cost half the CPU (1.3x ANALOG instead of 2.4x); one note sounds the same.
+- **The PRESETS LIST is per track** (BASS on one, DRUM on another, say).
+- **Holding REC and letting go no longer UNDOes/REDOes** by accident; UNDO stays on GLO + G4.
+- **CHORD with QUANT OFF keeps the note you press** outside the scale and builds the rest of the chord in the scale.
 
 ## V10.9.76 (beta) — DRUM-R and ELÉCTRICA lighter (2026-12-29)
 

@@ -6,6 +6,7 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
+| V10.9.77 | 2026-12-29 | Beta (la beta del instalador) |
 | V10.9.76 | 2026-12-29 | Beta (la beta del instalador) |
 | V10.9.75 | 2026-12-28 | Beta (la beta del instalador) |
 | V10.9.74 | 2026-12-28 | Beta |
@@ -102,6 +103,14 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 > al final.
 
 ---
+
+## V10.9.77 (beta) — Firmware más liviano: CLAY, PERFORM y MUTANT como extras (2026-12-29)
+
+- **DRONE CLAY, los efectos de audio de la capa FX (REPEAT, REVERSE, FREEZE, TAPE STOP, PITCH, STRETCH) y MUTANT salen del firmware por defecto** y pasan a ser extras en Studio › Motores. La capa FX sigue con los efectos sobre las notas, LOOP 3, los mutes y las teclas PARAM. Un proyecto con DRONE CLAY lo conserva tal cual; una pista MUTANT suena como el primer preset de ANALOG hasta que armes un firmware con MUTANT.
+- **MUTANT rediseñado**: TALK, BODY, la cadena y el crush corren una vez por pista en vez de una vez por voz. Los acordes gastan la mitad de CPU (1,3× ANALOG en vez de 2,4×); una nota suena igual.
+- **El LIST de PRESETS es por pista** (por ejemplo BASS en una y DRUM en otra).
+- **Mantener REC y soltar ya no hace UNDO/REDO** por accidente; el UNDO queda en GLO + G4.
+- **CHORD con QUANT OFF respeta la nota que tocás** fuera de la escala y arma el resto del acorde en la escala.
 
 ## V10.9.76 (beta) — DRUM-R y ELÉCTRICA más livianos (2026-12-29)
 
