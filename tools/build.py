@@ -560,7 +560,7 @@ def build_app():
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC", "FELUCCA_CONSOLE_VERBOSE",
                  "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_FM4",
                  "FELUCCA_CDC_DEFAULT", "FELUCCA_BT", "FELUCCA_SEG2",
-                 "FELUCCA_DRUMR", "FELUCCA_ELEC", "FELUCCA_SAMPLER",
+                 "FELUCCA_DRUMR", "FELUCCA_ELEC", "FELUCCA_SAMPLER", "FELUCCA_HIVE", "FELUCCA_RADIO",   # (V10.9.78: BYTE's HIVE, RADIO)
                  "FELUCCA_FEAT_CLAY", "FELUCCA_FEAT_PERF"):   # (V10.9.77: DRONE CLAY, the FX layer's audio effects: extras)   # (V10.9.68: the extra engines, Studio's picker: engine-build.yml extras)
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1") or (flag == "FELUCCA_SAMPLER" and v in ("2", "3")):   # (V10.9.73: SAMPLER's bank, core.h)

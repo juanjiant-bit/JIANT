@@ -57,11 +57,19 @@ static struct { uint8_t on, rn, go, arm; int8_t mood; int16_t bpm0; } grd __attr
  * song 3083): a track its engine's own cost (in eighths), the voices the piece keeps sounding GCPU_VOX each, the reverb's
  * type over SHIMR's (in eighths). Fitted to GEN's pieces measured (tests/gen_cpu.c: every genre at full and as it opens,
  * TRACKS 4 and 6, the heaviest 4 s of each piece's song) */
-static const uint8_t GCPU_ENG[NENGINES] = {5, 5, 3, 0, 5, 10, 5, 0, 16, 5, 74, 1, 16, 5, 0, 5};   /* (ANALOG -
+static const uint8_t GCPU_ENG[NENGINES] = {5, 5, 3, 0, 5, 10, 5, 0, 16, 5, 74, 1, 16, 5, 0, 5
+#if FELUCCA_XENG
+                                           , 10, 5   /* (V10.9.78) HIVE, RADIO */
+#endif
+                                           };   /* (ANALOG -
                                                          * PHASE MATH - VOICE - WHEEL STRING WAVE DRUM WEST FM6 ADD ANIMAL EXT;
                                                          * V10.9.52: refitted, the DRUM-X kit's cost its own track's) */
 #define GCPU_VOX 116u                                   /* (V10.9.52) a voice sounding, ANALOG's (the engines' own below) */
-static const uint16_t GCPU_VOXE[NENGINES] = {116, 116, 105, 128, 116, 74, 116, 51, 117, 116, 0, 163, 60, 116, 347, 116};   /*
+static const uint16_t GCPU_VOXE[NENGINES] = {116, 116, 105, 128, 116, 74, 116, 51, 117, 116, 0, 163, 60, 116, 347, 116
+#if FELUCCA_XENG
+                                             , 116, 116   /* (V10.9.78) HIVE, RADIO */
+#endif
+                                             };   /*
                                                          * (V10.9.52, the owner: "glitchea en el generador") a voice's cost by
                                                          * its engine: WEST's folder and vactrol the dearest of the common ones */
 static const uint8_t GCPU_REV[2] = {7, 22};             /* ROOM CLOUD (V10.9.31: SPRING SHIMR RESO gone) */

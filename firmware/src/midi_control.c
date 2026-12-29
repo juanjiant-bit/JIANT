@@ -259,6 +259,9 @@ static const uint8_t MIDI_CC_ENG[NENGINES] = {
     0x32, 0x24, 0x30, 0x17, 0x30,                     /* (snd5) STRING BRIGHT DECAY, (WAVE: was PHYS BRIT) WAVE POS AMT, DRUM TONE, WEST FOLD RES (V10.7.56; was NOISE's FREQ RES: RATIO, a list), FM6 MLVL */
     0x26,                                             /* (snd5) ADD BRIGHT FORMNT */
     0x23, 0x00,  /* (V10.54: then INPUT, none) */  /* ANIMAL PRESS (TOUCH CLICK BUZZ MOUTH), CHAOS (COUPLE Q DRIFT ROUGH) */
+#if FELUCCA_XENG
+    0x61, 0x00,                                       /* (V10.9.78) HIVE BRIGHT DECAY, RADIO none */
+#endif
 };
 /* a CC's value 0..top (127, or an NRPN's 16383) over parameter id's range of track t (d), as a knob sets it;
  * AUTOMATION records it */

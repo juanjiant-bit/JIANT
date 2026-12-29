@@ -420,6 +420,11 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         return id == P_VLANG ? &VLANG_DESC : id == P_VLYR ? &VLYR_DESC : &VCONS_DESC;
     if (id - P_MTBW < 3u && ENGINES[eng_idx(t->eng_req)] == ENGP_MUTANT)   /* (V10.9.65) MUTANT's B MODE AMT */
         return &MT_BDESC[id - P_MTBW];
+#if FELUCCA_HIVE
+    if (id - P_HVMAT < 4u && ENGINES[eng_idx(t->eng_req)] == &ENG_HIVE)   /* (V10.9.78) HIVE's MATERIAL SOURCE FORMULA / PAD
+                                                         * TUNE / VAR (eng_hive.c) */
+        return hv_desc(t, id);
+#endif
     if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
         const engine_t *e = ENGINES[eng_idx(t->eng_req)];
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
@@ -1109,7 +1114,16 @@ static const page_t PAGES[] = {
                                                          * PAN; last: the rows' indices kept) */
     {"MORE", FAM_EDIT, SC_TRACK, GR_NONE, {P_MTBW, P_MTBM, P_MTBA, 0xFF}},   /* (V10.9.65) MUTANT's second wave: B MODE AMT
                                                          * (last: the rows' indices kept; ui.c page_visible) */
+#if FELUCCA_HIVE
+    /* (V10.9.78) HIVE's pages, BYTE's: BODY (MATERIAL DECAY BRIGHT STIFF), STRIKE (SOURCE, its pick, GRAIN LENGTH) and
+     * TOUCH as MORE (PLACE SPREAD BITE, TUNE / VAR); HIVE's alone (ui.c page_visible); last: the rows' indices kept */
+    {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_HVMAT, P_E0, P_E5, P_E3}},
+    {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_HVSRC, P_HVSEL, P_E2, P_E4}},
+    {"MORE", FAM_EDIT, SC_TRACK, GR_NONE, {P_E6, P_E1, P_E7, P_HVTUN}},
+#endif
 };
+#define PG_ED1(pg) ((pg)->id[0] == P_E0 || (FELUCCA_HIVE && (pg)->id[0] == P_HVMAT && (pg)->scope == SC_ENGINE))   /* (V10.9.78)
+                                                         * an engine's EDIT 1 by its first knob (HIVE's MATERIAL) */
 #define SPLIT_PAGE(pg) ((uint32_t)((pg)->graph - GR_SPLIT) < 2u)
 #define FIT_PAGE(pg) ((pg)->graph == GR_STEPS && (pg)->id[1] == 0xFFu)   /* RHYTHM (BAR: KNOB 2 LEN) */
 #define BAR_PAGE(pg) 0                                   /* (V10.8.38, the owner) SEQ > BAR gone (its row kept: the index) */
@@ -1165,7 +1179,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     }
     if (id == ID_GAIN || (pg->scope == SC_ENGINE && pg->fam == FAM_EDIT &&
                           ((id == P_E6 && ENGINES[eng_idx(TSEL->eng_req)] == ENGP_WHEEL) ||
-                           (eu_hold && slot == 3u && pg->id[0] == P_E0)))) {   /* (V10.8.38, the owner) every engine's
+                           (eu_hold && slot == 3u && PG_ED1(pg))))) {   /* (V10.8.38, the owner) every engine's
                                                          * EDIT 1, OCT+ held: KNOB 4 the track's GAIN (its card says so) */   /* (V10.7.64) GAIN: ANALOG's MORE, WHEEL's
                                                          * COLOR (DRIVE's place; their DRIVE off the panel, kept) */
         static const param_desc_t TGAIN_DESC = {"GAIN", F_INT, 0, 12, 0, 0};
