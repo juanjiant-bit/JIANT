@@ -37,6 +37,17 @@
 #ifndef FELUCCA_DRUMR
 #define FELUCCA_DRUMR 0
 #endif
+/* (V10.9.78, the owner: "hacer JIANT FM como el portador de todos los motores de las 3 versiones") JIANT BYTE's engines
+ * a Studio build can put in: HIVE (eng_hive.c: a body struck or blown, twelve modes, or four strings) engine 16, RADIO
+ * engine 17; with either the stores' engine numbers go to 17 (NENGINES 18; a firmware without them plays such a sound
+ * as ENGI_FALLBACK's first, as any number past its own) */
+#ifndef FELUCCA_HIVE
+#define FELUCCA_HIVE 0
+#endif
+#ifndef FELUCCA_RADIO
+#define FELUCCA_RADIO 0
+#endif
+#define FELUCCA_XENG (FELUCCA_HIVE || FELUCCA_RADIO)
 #define DX_NRL (FELUCCA_DRUMR ? 8u : 0u)                  /* (its eight in SOUND 3 > WAVE's list) */
 /* (V10.9.72, the owner: "decidir que otras cosas se van o se quedan"; "voy a probar de hacer un firmware sin el gen") the parts
  * of JIANT a build can leave out: GEN (gen.c, gen_loop.c, gen_track.c, gen_tables.c), gen_off.c its names inert */
@@ -93,10 +104,10 @@
 #define FELUCCA_ENG_INPUT 1
 #endif
 #define FELUCCA_ENG_OFF_N (!FELUCCA_ENG_ANALOG + !FELUCCA_ENG_DRUM + !FELUCCA_ENG_PHASE + !FELUCCA_ENG_LOFI + !FELUCCA_ENG_FORMANT + !FELUCCA_ENG_WHEEL + !FELUCCA_ENG_STRING + !FELUCCA_ENG_WAVE + !FELUCCA_ENG_WEST + !FELUCCA_ENG_FM6 + !FELUCCA_ENG_MUTANT + !FELUCCA_ENG_ANIMAL + !FELUCCA_ENG_INPUT)
-#define NENGINES 16              /* the stores' engine numbers 0..15 (engines.c ENGINES[], append-only; 0.8.3: 14 ANIMAL;
+#define NENGINES (FELUCCA_XENG ? 18 : 16)   /* (V10.9.78: 18 with HIVE or RADIO) the stores' engine numbers 0..15 (engines.c ENGINES[], append-only; 0.8.3: 14 ANIMAL;
                                   * 0.9.9-snd5: STRING and ADD in the retired GRAIN's 8 and SLICE's 13; V10.54: 15 INPUT) */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
-#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - 2 + FELUCCA_SAMPLER - FELUCCA_ENG_OFF_N)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
+#define NENG_SHOWN (16 - !FELUCCA_FM4 - 2 + FELUCCA_SAMPLER + FELUCCA_HIVE + FELUCCA_RADIO - FELUCCA_ENG_OFF_N)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
                                                 * in the display order of engines.c ENGINE_ORDER (JIANT SAMPLE 4 and
                                                 * TRIO 6: retired; PHYS 9 is WAVE's now) */
 static uint8_t rev_rt0 = 0xFFu; /* (ui_input.c) the reverb's TYPE of the last frame; 0xFF (V10.9.69: set so by a project loaded
@@ -390,6 +401,12 @@ enum {                          /* per-track parameters */
 #define P_MTBW P_LN2
 #define P_MTBM P_LN3
 #define P_MTBA P_LN4
+/* (V10.9.78) HIVE's MATERIAL SOURCE FORMULA / PAD and TUNE / VAR (eng_hive.c), in DRUM-X's lane 3..6 level slots as
+ * MUTANT's B MODE AMT (a HIVE preset sets them, ui.c apply_preset_to: 0 each one not named) */
+#define P_HVMAT P_LN2
+#define P_HVSRC P_LN3
+#define P_HVSEL P_LN4
+#define P_HVTUN P_LN5
 static inline uint32_t vcons_rank(int32_t v) { return ((uint32_t)v + 33u) & 127u; }
 static inline uint32_t vcons_q6(int32_t v)
 {
@@ -486,6 +503,8 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
 #define ENGI_GRAIN 8u
 #define ENGI_SLICE 13u
 #define ENGI_SAMPLE 4u
+#define ENGI_HIVE 16u            /* (V10.9.78) eng_hive.c (FELUCCA_HIVE): JIANT BYTE's HIVE */
+#define ENGI_RADIO 17u           /* (V10.9.78) RADIO (FELUCCA_RADIO): JIANT BYTE's radio sampler */
 #define ENGI_ANIMAL 14u          /* (JIANT 0.8.3) eng_animal.c */
 #define ENGI_STRING 8u           /* (JIANT 0.9.9-snd5) eng_string.c: Karplus-Strong (GRAIN's number, retired in JIANT) */
 #define ENGI_INPUT 15u           /* (V10.54) eng_input.c: the audio input */
@@ -512,9 +531,10 @@ static inline int eng_gone(uint32_t e)
                         (!FELUCCA_ENG_FORMANT) << 5 | (!FELUCCA_ENG_WHEEL) << 7 | (!FELUCCA_ENG_STRING) << 8 |
                         (!FELUCCA_ENG_WAVE) << 9 | (!FELUCCA_ENG_DRUM) << 10 | (!FELUCCA_ENG_WEST) << 11 |
                         (!FELUCCA_ENG_FM6) << 12 | (!FELUCCA_ENG_MUTANT) << 13 | (!FELUCCA_ENG_ANIMAL) << 14 |
-                        (!FELUCCA_ENG_INPUT) << 15) >> e & 1u);
+                        (!FELUCCA_ENG_INPUT) << 15) >> e & 1u) || (e == ENGI_HIVE && !FELUCCA_HIVE) || (e == ENGI_RADIO && !FELUCCA_RADIO);
 #else
-    return (e == ENGI_SAMPLE && !FELUCCA_SAMPLER) || e == ENGI_TRIO;
+    return (e == ENGI_SAMPLE && !FELUCCA_SAMPLER) || e == ENGI_TRIO || (FELUCCA_XENG && ((e == ENGI_HIVE && !FELUCCA_HIVE) ||
+                                                                        (e == ENGI_RADIO && !FELUCCA_RADIO)));
 #endif
 }
 /* (WAVE) engine 9 was PHYS (retired in TONIC) and is WAVE now: a record stored before WAVE that names it is PHYS's, and

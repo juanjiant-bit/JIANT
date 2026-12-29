@@ -133,6 +133,10 @@ static void host_preset_values(track_t *t, uint32_t e, uint32_t pi, const preset
     }
     for (i = 0; i < 4u; i++)
         t->p[P_DIST + i] = (int16_t)(p->fx[i] ? p->fx[i] - 1 : FX_DEF[i]);
+#if FELUCCA_HIVE
+    if (ENGINES[e] == &ENG_HIVE)                  /* (V10.9.78) HIVE's lists (ui.c apply_preset_to) */
+        t->p[P_HVMAT] = t->p[P_HVSRC] = t->p[P_HVSEL] = t->p[P_HVTUN] = 0;
+#endif
     preset_mods(t, p);                            /* (V10.6i) its movement (ui.c apply_preset_to) */
     fm6_track_loaded(t);                          /* FM6: the preset's patch (ui.c apply_preset_to) */
 }

@@ -51,6 +51,9 @@ static void fm6_poll(void) __attribute__((noinline));
 #include "smp.c"                /* (V10.9.73) SAMPLER's slots (JIANT EAR's) */
 #include "eng_sample.c"         /* (V10.9.73) SAMPLER: engine 4 */
 #endif
+#if FELUCCA_HIVE
+static const engine_t ENG_HIVE;          /* (V10.9.78) eng_hive.c, at this file's end (it asks eng_idx) */
+#endif
 #include "fm4_convert.c"        /* DIGITAL's tables, and its sounds -> FM6 */
 #if FELUCCA_FM4
 #include "eng_digital.c"        /* DIGITAL: four-operator FM (retired; FELUCCA_FM4=1 builds it) */
@@ -127,6 +130,18 @@ static const engine_t *const ENGINES[NENGINES] = {
     FELUCCA_ENG_MUTANT ? &ENG_MUTANT : &ENG_GONE,                 /* 13 (ENGI_MUTANT, V10.9.31; ADD's, retired in V10.9.30; SLICE's before it) */
     FELUCCA_ENG_ANIMAL ? &ENG_ANIMAL : &ENG_GONE,                 /* 14 (ENGI_ANIMAL, JIANT 0.8.3) */
     FELUCCA_ENG_INPUT ? &ENG_INPUT : &ENG_GONE,                  /* 15 (ENGI_INPUT, V10.54) */
+#if FELUCCA_XENG
+#if FELUCCA_HIVE
+    &ENG_HIVE,                   /* 16 (ENGI_HIVE, V10.9.78: JIANT BYTE's) */
+#else
+    &ENG_GONE,                   /* 16: HIVE, not in this build */
+#endif
+#if FELUCCA_RADIO
+    &ENG_RADIO,                  /* 17 (ENGI_RADIO, V10.9.78: JIANT BYTE's) */
+#else
+    &ENG_GONE,                   /* 17: RADIO, not in this build */
+#endif
+#endif
 };
 
 /* Cold voice weights for admission and core assignment, until the part has a measured render time.
@@ -208,6 +223,12 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #if FELUCCA_SAMPLER
     ENGI_SAMPLE,                 /* (V10.9.73) SAMPLER, Studio's extra: after INPUT */
 #endif
+#if FELUCCA_HIVE
+    ENGI_HIVE,                   /* (V10.9.78) Studio's extras, BYTE's: after the rest */
+#endif
+#if FELUCCA_RADIO
+    ENGI_RADIO,
+#endif
 #if FELUCCA_FM4
     ENGI_DIGITAL,                /* DIGITAL (retired, FELUCCA_FM4 builds only): after the rest */
 #endif
@@ -274,6 +295,12 @@ static const uint8_t ENGINE_PC_ORDER[NENG_SHOWN] = {
 #endif
 #if FELUCCA_SAMPLER
     ENGI_SAMPLE,                 /* (V10.9.73) last: every number before kept */
+#endif
+#if FELUCCA_HIVE
+    ENGI_HIVE,                   /* (V10.9.78) after it */
+#endif
+#if FELUCCA_RADIO
+    ENGI_RADIO,
 #endif
                     /* (V10.9.31: last, every number before kept) */
 };
@@ -370,3 +397,6 @@ static const uint8_t TRK_OLD[NPART][3] = {{0, 4, 0}, {ENGI_FM6, 4, 0}, {0, 24, 0
 /* (V10.6h) LOFI PULSE LD (a chip sound, retired with MATH) as ANALOG ORGAN SQR: its square, one oscillator */
 static uint32_t trk_old_engine(uint32_t i) { return TRK_OLD[i % NPART][0]; }
 static uint32_t trk_def_engine(uint32_t i) { return TRK_DEF[i % NPART][0]; }
+#if FELUCCA_HIVE
+#include "eng_hive.c"           /* (V10.9.78) HIVE: JIANT BYTE's (engine 16; its bodies and strings in the COMB's lines) */
+#endif

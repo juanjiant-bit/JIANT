@@ -662,7 +662,7 @@ static __attribute__((noinline)) int vis_full(void)
     const page_t *pg = cur_page();
     uint32_t g = pg->graph;
     return ui.home || g == GR_CLAY || g == GR_TRK || (g == GR_DXSND && pg->title[0] == 'S') || g - GR_FMOP < 2u ||
-           (pg->scope == SC_ENGINE && pg->id[0] == P_E0);
+           (pg->scope == SC_ENGINE && PG_ED1(pg));
 }
 static uint32_t graph_y(void)
 {
@@ -728,6 +728,12 @@ static int page_visible(uint32_t i)
                !(FELUCCA_FM4 && trk_eng(TSEL) == ENGI_DIGITAL);
     if (PAGES[i].graph >= GR_FMOP && PAGES[i].graph <= GR_FMENV)   /* (0.6.10) OPERATOR, OP ENV, OPERATOR 2: FM6's */
         return trk_eng(TSEL) == ENGI_FM6;
+#if FELUCCA_HIVE
+    if (PAGES[i].fam == FAM_EDIT && ((PAGES[i].scope == SC_ENGINE && PAGES[i].id[0] == P_HVMAT) || PAGES[i].id[0] == P_HVSRC || PAGES[i].id[3] == P_HVTUN))
+        return trk_eng(TSEL) == ENGI_HIVE;              /* (V10.9.78) HIVE's BODY STRIKE TOUCH, its alone */
+    if (trk_eng(TSEL) == ENGI_HIVE && PAGES[i].scope == SC_ENGINE && PAGES[i].fam == FAM_EDIT)
+        return 0;                                       /* (.. the others' EDIT 1 and EDIT 2 not its) */
+#endif
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_MTBW)   /* (V10.9.65) MUTANT's second wave */
         return trk_engp(TSEL) == ENGP_MUTANT;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_WRDEP)   /* (0.7.8) ROTOR: WHEEL's */
@@ -1779,6 +1785,11 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     }
     if (e == ENGP_MUTANT)                             /* (V10.9.65) B OFF, MIX, 0 (the lane levels' 127 there) */
         t->p[P_MTBW] = t->p[P_MTBM] = t->p[P_MTBA] = 0;
+#if FELUCCA_HIVE
+    if (e == &ENG_HIVE)                               /* (V10.9.78) MATERIAL SOURCE FORMULA TUNE: BAR MATH B01 5+9 unless
+                                                         * its MODS name them (the lane levels' 127 there) */
+        t->p[P_HVMAT] = t->p[P_HVSRC] = t->p[P_HVSEL] = t->p[P_HVTUN] = 0;
+#endif
     if (e == ENGP_FORMANT) {                          /* (0.8.5) VOICE's words: LANG, LYRIC (0: its vowels) */
         t->p[P_VLANG] = (int16_t)(e->presets[pi].xp & 3u);
         t->p[P_VLYR] = (int16_t)(e->presets[pi].xp >> 2);

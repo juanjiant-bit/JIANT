@@ -1067,8 +1067,8 @@ static int test_eumutate(void)
             set_engine_of(TSEL, e); TSEL->engine = TSEL->eng_req;
             ti = song.sel % NTRK;
             open_family(FAM_EDIT); frame();
-            { uint32_t g; for (g = 0; g < 24u && !(cur_page()->scope == SC_ENGINE && cur_page()->id[0] == P_E0); g++) { turn(EN_SELECT, -1); frames(4); } }
-            one = cur_page()->fam == FAM_EDIT && cur_page()->scope == SC_ENGINE && cur_page()->id[0] == P_E0 && nav_cur() == 0u;
+            { uint32_t g; for (g = 0; g < 24u && !(cur_page()->scope == SC_ENGINE && (cur_page()->id[0] == P_E0 || (FELUCCA_HIVE && cur_page()->id[0] == P_HVMAT))); g++) { turn(EN_SELECT, -1); frames(4); } }
+            one = cur_page()->fam == FAM_EDIT && cur_page()->scope == SC_ENGINE && (cur_page()->id[0] == P_E0 || (FELUCCA_HIVE && cur_page()->id[0] == P_HVMAT)) && nav_cur() == 0u;
             id3 = cur_page()->id[3];
             v3 = TSEL->p[id3]; oct = song.octave; trk_gain[ti] = 0;
             fm1_in.buttons |= ub; host_pressed |= ub; frame();
@@ -1098,7 +1098,7 @@ static int test_eumutate(void)
         set_engine_of(TSEL, ENGI_INPUT); TSEL->engine = TSEL->eng_req;
         TSEL->p[P_E0] = AIN_SW; TSEL->p[P_E3] = 0;
         open_family(FAM_EDIT); frame();
-        { uint32_t g; for (g = 0; g < 24u && !(cur_page()->scope == SC_ENGINE && cur_page()->id[0] == P_E0); g++) { turn(EN_SELECT, -1); frames(4); } }
+        { uint32_t g; for (g = 0; g < 24u && !(cur_page()->scope == SC_ENGINE && (cur_page()->id[0] == P_E0 || (FELUCCA_HIVE && cur_page()->id[0] == P_HVMAT))); g++) { turn(EN_SELECT, -1); frames(4); } }
         ok = cur_page()->id[3] == P_E3;
         turn(EN_K4, 2); frame(); ui.force = 1; ui_draw();
         ok &= TSEL->p[P_E3] == 2 && strstr(ui.col[3], ">T1") != 0 && !strncmp(ui.col[3], "MODE", 4);
