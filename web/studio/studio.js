@@ -4001,7 +4001,7 @@ function egRender() {
   egSizes();
   const smk = egSmk();
   $("egboard").value = eg.board; $("egsave").checked = eg.save; $("egsavel").hidden = $("egsmknote").hidden = !smk;
-  if ($("egflist")) $("egflist").hidden = smk;
+  if ($("egflist")) { $("egflist").hidden = smk; const h = $("egflist").previousElementSibling; if (h && /^H\d$/.test(h.tagName)) h.hidden = smk; }
   eg.sizes = eg.sizesBy[egBk()] || null;
   const S = eg.sizes, sz = (id) => Math.max((S && S.engines && S.engines[id] > 0 && S.engines[id]) || (EGF.find((f) => f.id === id) || {}).fb || 0, 0);
   const xsz = (x) => (S && S.extras && S.extras[x.id] > 0 ? S.extras[x.id] : x.sz);
