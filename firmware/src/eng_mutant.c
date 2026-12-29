@@ -64,7 +64,7 @@ static struct { int32_t ch[5], f[6], bd, lw, dc, sh; uint32_t dclk; } mt_mx[NTRK
 static int32_t mt_acc[2][CTL] __attribute__((section(".pool")));   /* (the .bss full) */
 /* the newest voice's (age .. dgt); fa0 fa1 fk the first voice's level ramp (one voice: its wave as it is, wt 0), m0 m1
  * the loudest's (the sum weighted, wt 1); in .eu_keep (the pool's headroom), cleared by mutant_note_on from silence */
-static struct { uint32_t age, ph, inc; int32_t mo, dm, md, gt, dgt, fa0, fa1, m0, m1; uint8_t k, fk, used, wt; } mt_ld[2]
+static struct { uint32_t age, ph, inc; int32_t mo, dm, md, gt, dgt, fa0, fa1, m0, m1, cg[3]; uint8_t k, fk, used, wt; } mt_ld[2]
     __attribute__((section(".eu_keep.mtl")));
 #define MT_RAMP(a0, a1, i) ((a0) + ((((a1) - (a0)) * (int32_t)(i) + (((((a1) - (a0)) * (int32_t)(i)) >> 31) & (CTL - 1))) >> CTL_LOG2))   /* (amp_at's) */
 #ifndef MT_CT_
@@ -257,7 +257,18 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             for (j = L->fk; j < CTL; j++) mt_acc[c][j] = mt_acc[c][j] * MT_RAMP(L->fa0, L->fa1, j - L->fk) >> 2;
             L->m0 = L->fa0; L->m1 = L->fa1; L->wt = 1;
         }
-        if (!L->used) { L->fa0 = m->amp0; L->fa1 = m->amp1; L->fk = (uint8_t)off; }
+        if (!L->used) {                                  /* (the first voice: its level; the CHAIN's gains for the bus,
+                                                         * from its bands' levels: p DRIVE's, three OTTs at the top; here,
+                                                         * in the flash: the bus's RAM code reaches not every function) */
+            __typeof__(&mt_mx[0]) X = &mt_mx[(uint32_t)(t - trk) % NTRK];
+            uint32_t j;
+            L->fa0 = m->amp0; L->fa1 = m->amp1; L->fk = (uint8_t)off;
+            for (j = 0; j < 3u; j++) {
+                int32_t o = (dv * 115 >> 7) * (mt_log2((uint32_t)MT_CT[j]) - mt_log2((uint32_t)X->ch[2 + j] + 16u)) >> 7;
+                L->cg[j] = (int32_t)(dx_pow2((uint32_t)(16384 + clamp(o, -3 * 4096, j == 2u ? MT_HIMAX : 3 * 4096))) >> 8);   /* (Q12;
+                                                         * V10.9.59: the highs lifted +6 dB at most, were +18: the fizz) */
+            }
+        }
         else { if (m->amp0 > L->m0) L->m0 = m->amp0; if (m->amp1 > L->m1) L->m1 = m->amp1; }
         if (!L->used || v->age >= L->age) {
             L->used = 1; L->age = v->age; L->k = (uint8_t)off; L->ph = v->ph[0]; L->inc = inc;
@@ -325,15 +336,7 @@ static __attribute__((noinline)) void mutant_bus(track_t *t, int32_t *out, uint3
     cq = dv > 110 ? (uint32_t)((dv - 110) * L->md >> 15) * 6u / 17u : 0u;   /* (the bitcrush: up to 6 bits off) */
     hm = dv > MT_HOLD0 ? (dv - MT_HOLD0) * 5 * 256 / ((127 - MT_HOLD0) * 8) : 0;   /* (the hold's share, Q8: 5/8 at 127) */
     dg = 4096 + dv * 96;                                 /* (the CHAIN's clipper) */
-    {   /* the CHAIN's gains for this block, from its bands' levels (p: DRIVE's, three OTTs at the top) */
-        uint32_t j;
-        for (j = 0; j < 3u; j++) {
-            int32_t o = (dv * 115 >> 7) * (mt_log2((uint32_t)MT_CT[j]) - mt_log2((uint32_t)ch[2 + j] + 16u)) >> 7;
-            cgn[j] = (int32_t)(dx_pow2((uint32_t)(16384 + clamp(o, -3 * 4096, j == 2u ? MT_HIMAX : 3 * 4096))) >> 8);   /* (Q12;
-                                                         * V10.9.59: the highs lifted +6 dB at most, were +18: the fizz) */
-            ea[j] = 0;
-        }
-    }
+    cgn[0] = L->cg[0]; cgn[1] = L->cg[1]; cgn[2] = L->cg[2]; ea[0] = ea[1] = ea[2] = 0;   /* (the CHAIN's gains: mutant_render's) */
     for (i = 0; i < n; i++) {
         int32_t A = wt ? MT_RAMP(L->m0, L->m1, i) : i < L->fk ? 0 : MT_RAMP(L->fa0, L->fa1, i - L->fk), x, y, xi, sm;   /* (the loudest's level) */
         x = !wt ? acc[i] : A >= 4 ? acc[i] / (A >> 2) : 0;   /* (the sum at the loudest's level) */
