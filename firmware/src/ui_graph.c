@@ -32,7 +32,7 @@ static int32_t graph_ht = 100;
 #include "ui_gx.c"                                   /* (V10.8.53) the pictures' shared engine */
 static uint32_t proj_hash(const void *p, uint32_t n);   /* (project.c: FNV-1a) */
 /* (V10.8.95) DRONE CLAY sounding: ON, the track not muted, the transport playing (or RUN FREE) */
-static int clay_live(const track_t *t, uint32_t tr) { return clay[tr][CL_ON] && !t->p[P_MUTE] && (song.playing || clay[tr][CL_RUN] & 1); }
+static int clay_live(const track_t *t, uint32_t tr) { return FELUCCA_FEAT_CLAY && clay[tr][CL_ON] && !t->p[P_MUTE] && (song.playing || clay[tr][CL_RUN] & 1); }
 static uint16_t heat_col(int32_t v);
 static uint16_t note_col(uint32_t n);                /* (V10.6i) ui_lzpage.c: a note's own colour */
 #include "ui_harm.c"                                 /* SCL > PROG: HARMONY's picture (V10.8.99: ui_scene.c, SCENE gone) */
@@ -2135,7 +2135,7 @@ static void graph_body(const page_t *pg, const track_t *t, uint16_t c)
         memcpy(&ln, clay[tr] + CL_LN + 4u * m, 4u);
         cv_text(6, 4, &AF_X, clay_keys(t) ? detail : "KEYS OFF", T_DIM);
         cv_text_r(234, 4, &AF_X, ln ? "LINE" : "EUCLID", T_THEME, cv_bg);
-        if (bt_hw_seg()) clay_mass(tr, clay_live(t, tr));   /* (the segment missing: the words alone) */
+        if (FELUCCA_FEAT_CLAY && bt_hw_seg()) clay_mass(tr, clay_live(t, tr));   /* (the segment missing: the words alone) */
     } else if (pg->graph == GR_HARM) {               /* (V10.7.70) SCL > HARMONY: the progression's chords */
         cv_oy_set(0);
         graph_harm();

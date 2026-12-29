@@ -2064,6 +2064,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         nr += AIN_THRU(t, out, n);                     /* (through a pointer: track_render runs from RAM too) */
     if (nr && e == ENGP_DRUM)                           /* (0.6.16) DRUM-X: DRV and the knee on the kit's sum */
         drum_bus(t, out, n);
+#if FELUCCA_ENG_MUTANT
+    if (nr && e == ENGP_MUTANT)                         /* (V10.9.76) MUTANT: its stages after the waves, on their sum */
+        mutant_bus(t, out, n);
+#endif
 #if FELUCCA_ELEC
     if (nr && e == ENGP_STRING && t->p[P_E0] == SX_EG)  /* (V10.9.76) ELÉCTRICA's guitar: its cabinet on the strings' sum */
         elec_bus(t, out, n);

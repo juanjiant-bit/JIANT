@@ -1262,7 +1262,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return eu_desc(id - ID_EU0, valp);
     if (id >= 0xE8u && id < 0xECu)                    /* (V10.25 SCENE's ids, V10.8.99 gone: on no page) */
         return sc_gone(valp);
-    if (id >= ID_CL0 && id <= ID_CL0 + CL_SEL)        /* (V10.8.21) DRONE CLAY's (seq.c clay.c clay_page_desc) */
+    if (FELUCCA_FEAT_CLAY && id >= ID_CL0 && id <= ID_CL0 + CL_SEL)        /* (V10.8.21) DRONE CLAY's (seq.c clay.c clay_page_desc) */
         return clay_page_desc(TSEL, id - ID_CL0, valp);
     if (id - ID_OT0 < OT_N) {                         /* (V10.8.71) FX > OTT's */
         *valp = &ott_v[song.sel % NTRK][id - ID_OT0];

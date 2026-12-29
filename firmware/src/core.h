@@ -43,6 +43,16 @@
 #ifndef FELUCCA_FEAT_GEN
 #define FELUCCA_FEAT_GEN 1
 #endif
+/* (V10.9.77, the owner: "drone clay y perform ... sacarlo del firmware por defecto") Studio extras, out of the default
+ * firmware (felucca.c sets them 0; the host's tests build them in): PERF the FX layer's audio effects (perform.c: REPEAT,
+ * REVERSE, FREEZE, TAPE STOP, PITCH, STRETCH; the keys on the notes, LOOP 3, the mutes and the PARAM keys stay), CLAY
+ * DRONE CLAY (clay.c, clay_form.c) */
+#ifndef FELUCCA_FEAT_PERF
+#define FELUCCA_FEAT_PERF 1
+#endif
+#ifndef FELUCCA_FEAT_CLAY
+#define FELUCCA_FEAT_CLAY 1
+#endif
 #ifndef FELUCCA_ENG_ANALOG
 #define FELUCCA_ENG_ANALOG 1
 #endif

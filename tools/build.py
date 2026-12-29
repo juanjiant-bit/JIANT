@@ -211,7 +211,9 @@ HOT_LO = (
     # the matrix's block and a voice's routes, every part's; a part's FILTER (tf_run); the parts' split (mc_split) and
     # core 1's join; the DRUM parts' sides (DRUM-X's every block); the macros' master; the buses' tone; the leveler
     "mod_begin", "mod_voice", "tf_run", "mc_split", "mc_join", "drum_side_begin", "macro_master", "tone_set",
-    "lev_block")
+    "lev_block",
+    # (V10.9.76) MUTANT's stages on its voices' sum, once a part (eng_mutant.c mutant_bus): faster
+    "mutant_bus")
 HOT_FNS = HOT_FNS + HOT_LO
 
 
@@ -558,7 +560,8 @@ def build_app():
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC", "FELUCCA_CONSOLE_VERBOSE",
                  "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_FM4",
                  "FELUCCA_CDC_DEFAULT", "FELUCCA_BT", "FELUCCA_SEG2",
-                 "FELUCCA_DRUMR", "FELUCCA_ELEC", "FELUCCA_SAMPLER"):   # (V10.9.68: the extra engines, Studio's picker: engine-build.yml extras)
+                 "FELUCCA_DRUMR", "FELUCCA_ELEC", "FELUCCA_SAMPLER",
+                 "FELUCCA_FEAT_CLAY", "FELUCCA_FEAT_PERF"):   # (V10.9.77: DRONE CLAY, the FX layer's audio effects: extras)   # (V10.9.68: the extra engines, Studio's picker: engine-build.yml extras)
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1") or (flag == "FELUCCA_SAMPLER" and v in ("2", "3")):   # (V10.9.73: SAMPLER's bank, core.h)
             flags.append(f"-D{flag}={v}")
@@ -601,7 +604,8 @@ def build_app():
             # nothing across sections), so they come out as they were, only in RAM (app.ld)
             tc("cc", *cf, "-S", "-emit-llvm", "-c", OUT / "felucca_size.ll", "-o", OUT / "felucca_opt.ll")
             ir, n = hot_sections((OUT / "felucca_opt.ll").read_text())
-            if n != len(HOT_FNS):
+            want = len(HOT_FNS) - (("MUTANT" in engines_off()) or os.environ.get("FELUCCA_ENG_MUTANT") != "1")   # (V10.9.77:
+            if n < want:                                                # MUTANT an extra: its mutant_bus not there)
                 raise SystemExit(f"hot RAM code: {n} of the {len(HOT_FNS)} functions found in the IR ({HOT_FNS})")
             hot_ir = ir
         else:

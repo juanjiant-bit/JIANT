@@ -579,7 +579,7 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     mod_t *const mp = &MOD;                          /* (0.6.71) this core's */
     const int16_t *p = t->p;
     int32_t lfo, off[NMSLOT + MX_N + LF_N + 1u + 4u];
-    uint32_t k, j, n, tr = (uint32_t)(t - trk) % NTRK, cl = clay[tr][CL_ON] != 0;
+    uint32_t k, j, n, tr = (uint32_t)(t - trk) % NTRK, cl = FELUCCA_FEAT_CLAY && clay[tr][CL_ON] != 0;
     mp->on = 0;
     for (k = 0; k < NMSLOT; k++)
         if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k])
@@ -679,7 +679,7 @@ static __attribute__((noinline)) void wv_span(const track_t *t, int32_t base, in
     uint32_t k, full;
     int32_t d = (p[P_LD_SHP] < 0 ? -p[P_LD_SHP] : p[P_LD_SHP]) + (p[P_ED_SHP] < 0 ? -p[P_ED_SHP] : p[P_ED_SHP]), v;
     FM1_ADDR(a, clay);
-    full = ((const clay_t (*)[52])a)[(uint32_t)(t - trk) % NTRK][CL_ON] != 0;
+    full = FELUCCA_FEAT_CLAY && ((const clay_t (*)[52])a)[(uint32_t)(t - trk) % NTRK][CL_ON] != 0;
     for (k = 0; k < NMSLOT; k++)
         if (p[P_M1SRC + 3u * k])
             wv_span_add((uint32_t)p[P_M1DST + 3u * k], p[P_M1AMT + 3u * k], &d, &full);

@@ -209,7 +209,7 @@ int8_t clay_kr[NTRK];                                /* (V10.8.31 .. 78: a degre
 static int32_t clay_vk(uint32_t tr, uint32_t k) { return clamp(form_st[tr % NTRK].mv[k & 3u] * 256, -32767, 32767); }
 static uint8_t clay_dn[NTRK], clay_nn[NTRK];          /* the drone's note sounding, a NOTE gesture's (0: none) */
 static uint32_t clay_lr[NTRK];                        /* the drone's last strike (RATE's step, its low 16 bits) */
-static int clay_on(uint32_t tr) { return tr < NTRK && clay[tr][CL_ON]; }
+static int clay_on(uint32_t tr) { return FELUCCA_FEAT_CLAY && tr < NTRK && clay[tr][CL_ON]; }   /* (V10.9.77: a Studio extra) */
 /* the knob's SHAPE order -> FORM's shape: the HITS (12..23) first, then the TABLES (0..11), then the rest */
 static uint32_t clay_sh(int32_t i) { uint32_t k = (uint32_t)clamp(i, 0, FORM_NSH - 1); return k < 12u ? k + 12u : k < 24u ? k - 12u : k; }
 static int clay_is_hit(const clay_t *c, uint32_t m) { return clay_sh(c[CL_MF(m, 1u)]) / 12u == FPG_HIT; }

@@ -1902,7 +1902,7 @@ sect:
         else *vp = (int16_t)v;
         excite_turn(TSEL, vp, was);
     }
-    if (vp >= clay_ui && vp < clay_ui + CLAY_NF) {      /* (V10.8.21, BYTE's) DRONE CLAY's settings, their view (clay.c clay_put) */
+    if (FELUCCA_FEAT_CLAY && vp >= clay_ui && vp < clay_ui + CLAY_NF) {      /* (V10.8.21, BYTE's) DRONE CLAY's settings, their view (clay.c clay_put) */
         clay_put(song.sel, (uint32_t)(vp - clay_ui), was_clay, v);
         return;
     }

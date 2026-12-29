@@ -65,6 +65,8 @@ static void clay_strike(uint32_t tr, track_t *t, form_st_t *st, uint32_t m, uint
 static __attribute__((noinline)) void clay_tick(uint32_t n)
 {
     uint32_t s16 = div_samples(2), bps = beat_samples(), b, tr, k, playing = song.playing && clk_pos != CLK_START;
+    if (!FELUCCA_FEAT_CLAY)                             /* (V10.9.77) DRONE CLAY left out of the build: nothing a block */
+        return;
     if (playing)                                        /* (Q16 beats from PLAY: the bar's start; wraps at 16384 bars) */
         b = ((clk_n & 0x3FFFFu) << 14) + (clk_pos << 14) / (s16 ? s16 : 1u);
     else

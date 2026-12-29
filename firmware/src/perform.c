@@ -147,6 +147,9 @@ static uint32_t perf_len(uint32_t e) { return e <= PF_R32 ? beat_samples() / PF_
 /* the effects that can run at the tempo: a REPEAT longer than the loop cannot */
 static uint32_t perf_avail(void)
 {
+#if !FELUCCA_FEAT_PERF                  /* (V10.9.77) the audio effects left out: the keys on the notes, the loops, the mutes */
+    return PF_MIDI | PF_LOOPS | PF_MUTE;
+#endif
     uint32_t e, m = ~0u, b = beat_samples();
     for (e = PF_R8; e <= PF_R32; e++)
         if (b > 2u * PB_MAX * PF_DEN[e])   /* (V10.59: longer than the loop: at 11 kHz, pf.q 2) */
@@ -182,6 +185,7 @@ static void perf_press(uint32_t e, int down)
 
 static void perf_start(void) { pf.ph = 0; pf.sync = 1; pfx_lph = 0; }   /* seq_start: a 1/16 starts with the transport */
 
+#if FELUCCA_FEAT_PERF
 /* the SLICER's recordings dropped (when the buffer is taken and given back) */
 static void perf_drop_slicer(void) { slicer_drop(); }
 
@@ -274,6 +278,7 @@ static void perf_buf_select(uint32_t e)
     pf.src = PF_N;                                  /* fade out, then the next one (perf_seg) */
     pf.next = (uint8_t)e;
 }
+#endif
 
 /* each block, after the keys (seq.c) and before the parts: what runs, the 1/16, the filters, the mutes.
  * Returns 1 when a stage has something to do */
@@ -323,6 +328,7 @@ static uint32_t (*const volatile PERF_PK)(uint32_t) = pk_step;   /* (out of perf
  * stay with the bar (Fatboy Slim's stutter); one no longer than the loop a REPEAT has recorded (a roll, 1/8 -> 1/16 ->
  * 1/32) needs no recording: on the 1/16, read where the bar is (perf_grid). Out of perf_begin's RAM code. (The buffer
  * is the SLICER's until a press: nothing recorded before it, so a press just after the beat waits for the next one) */
+#if FELUCCA_FEAT_PERF
 static __attribute__((noinline)) void perf_q(uint32_t q, uint32_t bnd)
 {
     uint32_t e, n = pf.split;
@@ -341,6 +347,7 @@ static __attribute__((noinline)) void perf_q(uint32_t q, uint32_t bnd)
     }
     pf.act |= q;
 }
+#endif
 static __attribute__((noinline)) int perf_begin(uint32_t n)
 {
     uint32_t held = perf_kill ? 0u : (perf_held | perf_latched | PERF_PK(n) | (perf_solo ? (~(uint32_t)perf_solo & ((1u << NTRK) - 1u)) << PF_M1 : 0u)) & perf_avail() & ~(PF_MIDI | PF_LOOPS);
@@ -373,12 +380,16 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
     pf.act0 = pf.act;
     q = held & PF_Q & ~pf.act;
     pf.split = n;
+#if FELUCCA_FEAT_PERF
     if (q) {                                        /* (V10.8.86: REPEAT on the beat; through a register: out of the RAM
                                                      * code's reach, no constant moved: tools/audio_layout.txt) */
         void (*f)(uint32_t, uint32_t) = perf_q;
         FM1_OPAQUE(f);
         f(q, bnd);
     }
+#else
+    (void)q; (void)bnd;
+#endif
     perf_act = pf.act;
     if (pf.act & PF_BIT(PF_FRZ))                    /* (V10.7.59) FREEZE: the reverb's SIZE at its top (mod.c's offset,
                                                      * written again every block: let go, the user's; perf_pre: nothing
@@ -419,6 +430,7 @@ static __attribute__((noinline)) void perf_mute(uint32_t k, int32_t *b, uint32_t
         perf_hush_end(k);
 }
 
+#if FELUCCA_FEAT_PERF
 /* (V10.7.59) FREEZE: nothing new sent into the reverb (its SIZE at the top: perf_begin), in and out over 2.9 ms */
 static __attribute__((noinline)) void perf_frz(int32_t *sr, uint32_t n)
 {
@@ -429,19 +441,25 @@ static __attribute__((noinline)) void perf_frz(int32_t *sr, uint32_t n)
         sr[i] = mulq16(sr[i], (uint32_t)(32768 - pf.fz) << 1);
     }
 }
+#endif
 /* before the buses: FREEZE on the reverb's send (codex/djfx: THROW, the dry mix into the sends, gone; the arguments
  * kept: fx.c's call as it was) */
 static __attribute__((noinline)) void perf_pre(const int32_t *ml, const int32_t *mr, const int32_t *bl, const int32_t *br,
                                                int32_t *sd, int32_t *sr, uint32_t n)
 {
     (void)ml; (void)mr; (void)bl; (void)br; (void)sd;
+#if !FELUCCA_FEAT_PERF
+    (void)sr; (void)n;
+#else
     if ((pf.act & PF_BIT(PF_FRZ)) || pf.fz) {       /* (V10.7.59, through a register: out of the RAM code's reach) */
         void (*f)(int32_t *, uint32_t) = perf_frz;
         FM1_OPAQUE(f);
         f(sr, n);
     }
+#endif
 }
 
+#if FELUCCA_FEAT_PERF
 /* x towards y by w (Q15, 32768 = y) */
 static inline int32_t pf_mix(int32_t x, int32_t y, int32_t w)
 {
@@ -683,10 +701,15 @@ static __attribute__((noinline)) void perf_buf(int32_t *pl, int32_t *pr)
 }
 
 static __attribute__((noinline)) void perf_switch(uint32_t a) { perf_buf_select(perf_pick(a)); }
+#endif
 
 /* after the master level: the buffer effect on l / r (stereo, Q15) */
 static __attribute__((noinline)) void perf_block(int32_t *bl, int32_t *br, uint32_t n)
 {
+#if !FELUCCA_FEAT_PERF                  /* (V10.9.77) no buffer effect: the mutes alone keep the layer busy */
+    (void)bl; (void)br; (void)n;
+    pf.busy = pf.act || pf.mute;
+#else
     uint32_t i, a = pf.act0;
     if (pf.split)
         perf_switch(a);
@@ -702,4 +725,5 @@ static __attribute__((noinline)) void perf_block(int32_t *bl, int32_t *br, uint3
         br[i] = r;
     }
     pf.busy = pf.act || pf.mode != BM_NONE || pf.w || pf.fz || pf.mute;
+#endif
 }
