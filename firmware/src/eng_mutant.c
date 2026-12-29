@@ -64,7 +64,7 @@ static struct { int32_t ch[5], f[6], bd, lw, dc, sh; uint32_t dclk; } mt_mx[NTRK
 static int32_t mt_acc[2][CTL] __attribute__((section(".pool")));   /* (the .bss full) */
 /* the newest voice's (age .. dgt); fa0 fa1 fk the first voice's level ramp (one voice: its wave as it is, wt 0), m0 m1
  * the loudest's (the sum weighted, wt 1); in .eu_keep (the pool's headroom), cleared by mutant_note_on from silence */
-static struct { uint32_t age, ph, inc; int32_t mo, dm, md, gt, dgt, m0, m1, cg[3]; uint8_t k, used; } mt_ld[2]
+static struct { uint32_t age, ph, inc; int32_t mo, dm, md, gt, dgt, m0, m1, cg[3]; uint8_t used; } mt_ld[2]
     __attribute__((section(".eu_keep.mtl")));
 #define MT_RAMP(a0, a1, i) ((a0) + ((((a1) - (a0)) * (int32_t)(i) + (((((a1) - (a0)) * (int32_t)(i)) >> 31) & (CTL - 1))) >> CTL_LOG2))   /* (amp_at's) */
 #ifndef MT_CT_
@@ -257,7 +257,7 @@ static __attribute__((minsize)) void mutant_render(track_t *t, voice_t *v, int32
         if (m->amp0 > L->m0) L->m0 = m->amp0;
         if (m->amp1 > L->m1) L->m1 = m->amp1;
         if (!L->used || v->age >= L->age) {
-            L->used = 1; L->age = v->age; L->k = (uint8_t)off; L->ph = v->ph[0]; L->inc = inc;
+            L->used = 1; L->age = v->age; L->ph = v->ph[0]; L->inc = inc;
             L->mo = mo; L->dm = dm; L->md = md; L->gt = gt; L->dgt = dgt;
         }
         for (i = 0; i < n; i++) {
@@ -319,7 +319,7 @@ static inline __attribute__((always_inline)) void mt_coef(tsvf_t *c, int32_t cut
 static __attribute__((noinline, minsize)) void mutant_bus(track_t *t, int32_t *out, uint32_t n)
 {
     const int16_t *p = t->p;
-    uint32_t c = MC_CPU() & 1u, i, ea[3], ds, cq, k, dclk, inc;
+    uint32_t c = MC_CPU() & 1u, i, ea[3], ds, cq, dclk, inc;
     int32_t *acc = mt_acc[c];
     __typeof__(&mt_ld[0]) L = &mt_ld[c];
     __typeof__(&mt_mx[0]) X = &mt_mx[(uint32_t)(t - trk) % NTRK];
@@ -330,10 +330,10 @@ static __attribute__((noinline, minsize)) void mutant_bus(track_t *t, int32_t *o
     if (!L->used) return;
     L->used = 0;
     if (n > CTL) n = CTL;
-    k = L->k; inc = L->inc; mo = L->mo - (int32_t)k * L->dm; gt = L->gt - (int32_t)k * L->dgt; dclk = X->dclk;   /* (the newest voice's ramps run back to the block's start) */
+    inc = L->inc; mo = L->mo; gt = L->gt; dclk = X->dclk;   /* (the newest voice's ramps from the block's start) */
     {
     int32_t dm = L->dm, dgt = L->dgt, bd = X->bd, lw = X->lw, dc = X->dc, c0 = ch[0], c1 = ch[1];
-    uint32_t ph = L->ph - k * inc;
+    uint32_t ph = L->ph;
     /* (V10.9.59-60) the hold past DRIVE MT_HOLD0 (64), its share 0 -> 5/8 from there to 127 (its images harmonic: the
      * grit), the crush past 110 (CRUSH and its kind there) */
     ds = dv > MT_HOLD0 ? 5080u * 97391u / (inc | 1u) : 0u;
