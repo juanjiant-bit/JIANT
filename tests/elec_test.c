@@ -64,7 +64,7 @@ int main(int argc, char **argv)
     { double e1 = 0, e0 = 0; uint32_t k;               /* strummed: the first 10 ms one string, not four */
       play(pidx("E.GTR CLEAN"), CH, 4, 127, -1); for (k = 0; k < FS / 100u; k++) e1 += fabs((double)buf[k]);
       play(pidx("E.GTR CLEAN"), CH, 4, 0, -1); for (k = 0; k < FS / 100u; k++) e0 += fabs((double)buf[k]);
-      snprintf(w, sizeof w, "a chord strummed: its first 10 ms under the chord struck at once (%.2f)", e1 / e0); ok(e1 < 0.6 * e0, w); }
+      snprintf(w, sizeof w, "a chord strummed: its first 10 ms under the chord struck at once (%.2f)", e1 / e0); ok(e1 < 0.7 * e0, w); }   /* (V10.9.76: 0.7, was 0.6: the chord struck at once through one cabinet, its clamp shared: a little quieter) */
     { double a = 0, b = 0, pa = 0, pb = 0; uint32_t k;   /* DRIVE up: compressed (its crest lower) */
       play(pidx("E.GTR CLEAN"), LD, 1, -1, 0); for (k = FS / 10u; k < FS; k++) { a += (double)buf[k] * buf[k]; if (fabs((double)buf[k]) > pa) pa = fabs((double)buf[k]); }
       play(pidx("E.GTR CLEAN"), LD, 1, -1, 127); for (k = FS / 10u; k < FS; k++) { b += (double)buf[k] * buf[k]; if (fabs((double)buf[k]) > pb) pb = fabs((double)buf[k]); }

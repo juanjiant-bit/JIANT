@@ -52,10 +52,38 @@ static uint16_t elec_pm[NTRK] __attribute__((section(".pool")));
 static inline int elec_trk(const track_t *t) { return t->engine == ENGI_STRING && t->p[P_E0] >= SX_EB && t->p[P_E0] < SX_NE; }
 static inline int32_t elec_bq(int16_t *z, const int32_t *c, int32_t x)   /* (x, y at half scale, int16) */
 {
-    int32_t y = (int32_t)((mul64(c[0], x) + mul64(c[1], z[0]) + mul64(c[2], z[1]) - mul64(c[3], z[2]) - mul64(c[4], z[3])) >> 28);
+    int32_t y = (int32_t)((mac2_64(c[0], x, c[1], z[0]) + mac2_64(c[2], z[1], -c[3], z[2]) - mul64(c[4], z[3])) >> 28);   /* (V10.9.76: in pairs) */
     y = clamp(y, -32767, 32767);
     z[1] = z[0]; z[0] = (int16_t)clamp(x, -32767, 32767); z[3] = z[2]; z[2] = (int16_t)y;
     return y;
+}
+/* (V10.9.76, PSn: "DRUM-R and the guitar thing is taking a loot of cpu") the guitar's cabinet and TONE, linear, once a
+ * part on its strings' sum (voice.c track_render): a strummed chord's six cabinets one; its states the part's, at full
+ * scale (32-bit: the sum's room); the bass keeps its own (its DI under the cab) */
+#ifndef ELEC_CBK
+#define ELEC_CBK 48000                                  /* (the old per-string cabinet's int16 ceiling, 65534, at a voice's level: x 0.733) */
+#endif
+static struct { int32_t z[4][4], tl, dc; } elec_cb[NTRK] __attribute__((section(".pool")));
+static __attribute__((noinline)) void elec_bus(const track_t *t, int32_t *out, uint32_t n)
+{
+    __typeof__(&elec_cb[0]) B = &elec_cb[(uint32_t)(t - trk) % NTRK];
+    int32_t et = (clamp(t->p[P_E6], 0, 127) - 64) * 512, tl = B->tl, dc = B->dc;
+    uint32_t i, q;
+    for (i = 0; i < n; i++) {
+        int32_t x = out[i];
+        for (q = 0; q < 4u; q++) {
+            const int32_t *c = ELEC_BQ[1][q + 1u];
+            int32_t *z = B->z[q], y = (int32_t)((mac2_64(c[0], x, c[1], z[0]) + mac2_64(c[2], z[1], -c[3], z[2]) - mul64(c[4], z[3])) >> 28);
+            y = clamp(y, -ELEC_CBK, ELEC_CBK);      /* (each section at one string's old ceiling: its grit kept) */
+            z[1] = z[0]; z[0] = x; z[3] = z[2]; z[2] = y; x = y;
+        }
+        tl += (int32_t)(mul64(x - tl, 9000) >> 15);     /* TONE: under 64 darker, over it brighter (~2 kHz) */
+        x += (int32_t)(mul64(x - tl, et) >> 15);
+        x = clamp(x, -ELEC_CBK, ELEC_CBK);               /* (the old string's clamp after its cabinet) */
+        dc += ((x << 12) - dc) >> 10;                    /* (the DC blocked here: ~7 Hz) */
+        out[i] = x - ((dc + 2048) >> 12);
+    }
+    B->tl = tl; B->dc = dc;
 }
 static inline int32_t elec_sat(int32_t x)               /* tanh within ~2 % (a clamped Pade: x (27 + x^2) / (27 + 9 x^2)), Q15 */
 {
@@ -161,6 +189,11 @@ static void string_note_on(track_t *t, voice_t *v)
             if (j != vi && t->v[j].active && elec_z[tk][j].age == 0) rank++;
         if (!rank) elec_dir[tk] ^= 1u;                   /* (a chord's first: down, then up, in turn) */
         if (!v->env) memset(e, 0, sizeof *e);
+        {   /* (V10.9.76) the part silent: its cabinet from rest */
+            uint32_t j, any = 0;
+            for (j = 0; j < NVOICE; j++) any |= (uint32_t)(t->v[j].active && t->v[j].env && &t->v[j] != v);
+            if (!any) memset(&elec_cb[tk], 0, sizeof elec_cb[0]);
+        }
         e->age = 0;
         e->strum = (int32_t)rank * clamp(p[P_E7], 0, 127) * (elec_dir[tk] ? 9 : 6);   /* (~25 / 17 ms a string at 127) */
         mode = mode == SX_EB ? SX_MALLET : SX_PICK;
@@ -366,20 +399,28 @@ static void string_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             lv = x < 0 ? -x : x;
             e->sag += (int32_t)(mul64(lv - e->sag, lv > e->sag ? 98 : 7) >> 15);   /* (the supply sagging: ~7 ms in, ~150 ms out) */
             x = elec_sat(((x * 3 >> 1) << 10) / ((32768 + (e->sag * clamp(p[P_E5], 0, 127) >> 9)) >> 5));   /* (its sag: down to -4 dB driven hard) */
-            x >>= 1;
-            for (uint32_t q = 1; q < 5u; q++) x = elec_bq(e->z[q], C[q], x);   /* (the cabinet, half scale) */
-            x <<= 1;
-            e->tl += (int32_t)(mul64(x - e->tl, 9000) >> 15);   /* TONE: under 64 darker, over it brighter (~2 kHz) */
-            x += (int32_t)(mul64(x - e->tl, (etone - 64) * 512) >> 15);
-            if (eb) { e->di += (int32_t)(mul64(s - e->di, 6554) >> 15); x = (int32_t)((mul64(x, 19661) + mul64(e->di, 18022)) >> 15); }   /* (the bass's DI under the cab) */
+            if (eb) {                                    /* (the bass: its own cabinet, TONE and DI) */
+                x >>= 1;
+                for (uint32_t q = 1; q < 5u; q++) x = elec_bq(e->z[q], C[q], x);   /* (the cabinet, half scale) */
+                x <<= 1;
+                e->tl += (int32_t)(mul64(x - e->tl, 9000) >> 15);   /* TONE: under 64 darker, over it brighter (~2 kHz) */
+                x += (int32_t)(mul64(x - e->tl, (etone - 64) * 512) >> 15);
+                e->di += (int32_t)(mul64(s - e->di, 6554) >> 15); x = (int32_t)(mac2_64(x, 19661, e->di, 18022) >> 15);   /* (the bass's DI under the cab) */
+            }                                            /* (the guitar: its cabinet and TONE the part's, elec_bus) */
             s = clamp(x, -65536, 65536);
         }
 #endif
         dc += ((s << 12) - dc) >> (10u - vsh);                    /* (the output's DC blocked: ~7 Hz; Q12, what sticks under a
                                                          * quarter of a step: rounded away) */
-        s -= (dc + 2048) >> 12;
-        pk = s > pk ? s : -s > pk ? -s : pk;
-        out[i] += voice_amp(s, m, i);
+        {
+            int32_t sb = s - ((dc + 2048) >> 12);
+            pk = sb > pk ? sb : -sb > pk ? -sb : pk;
+#if FELUCCA_ELEC
+            if (el && !eb) sb = s;                       /* (V10.9.76: the guitar's DC with it into the part's cabinet, as
+                                                         * into its own before: elec_bus blocks it after) */
+#endif
+            out[i] += voice_amp(sb, m, i);
+        }
     }
 #if FELUCCA_ELEC
     if (el) e->age += n << vsh;                          /* (its samples rung) */
