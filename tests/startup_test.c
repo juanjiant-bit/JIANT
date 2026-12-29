@@ -56,7 +56,7 @@ static int startup_case(int saved, int restore, int noprefs)
      * an index from before has 0 there, so it is written once, the rows, bars, END and scenes as they were. An empty
      * flash gets the default index so, tag and all) */
     want.rows[want.cur].rsv[2] = (uint8_t)(SONG_MODE_TAG | (live.mode ? 1u : 0u));
-    want.rsv[1] = 1;                                   /* (V10.6p: songs 7, 8's retirement checked, written with it) */
+    /* (V10.9.77: song_retired gone, song_main.c moves an index on a retired song itself: rsv[1] not written) */
     ok &= !memcmp(&chain_config, &want.rows[want.cur], sizeof chain_config);
     ok &= st_load(OBJ_SONGIDX, &got, sizeof got) == (int)sizeof got && !memcmp(&got, &want, sizeof got);
     printf("startup: %s, RESTORE LAST %s: rows, bars, END, scenes and flash %s\n",

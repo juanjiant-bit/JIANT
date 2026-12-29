@@ -100,20 +100,8 @@ int main(void)
         chain_config.rsv[2] = SONG_MODE_TAG | 1u;
         song_mode_restore();
     }
-    bad += check("power-on after a saved GEN song (SONG mode kept): PLAY records the loop", live.mode && rp_take());
-    rp_power_on(); rp_gen(); track_select(1); n = rp_notes(1);
-    {   /* SAVE > TIMELINE with the song: PLAY loops its row, STOP brings the recorded loop back */
-        uint32_t i;
-        for (i = 0; i < NPAGES && !SONG_TRK(&PAGES[i]); i++) {}
-        ui.home = 0; ui.page = (uint8_t)i; page_entered(); frame();
-        press(B_REC); rp_run(300);
-        bad += check("  TIMELINE: REC asks for SEQ, nothing armed", msg_is("[SEQ] TO RECORD") && !song.rec);
-        press(B_PLAY); rp_run(1200);
-        bad += check("  TIMELINE: PLAY loops its row", chain.running && song.playing);
-        press(B_PLAY); rp_run(300);
-        bad += check("  TIMELINE: PLAY again, the song goes on", chain.running && !chain.hold && msg_is("THE SONG GOES ON"));
-        press(B_PLAY); rp_run(600);
-        bad += check("  TIMELINE: STOP, the take is back", !song.playing && rp_notes(1) == n);
-    }
+    /* (V10.9.29c, the owner: "LOOP por defecto": a project opens in LOOP, the mode saved but not restored) */
+    bad += check("power-on after a saved GEN song: LOOP (the owner's default), PLAY records the loop", !live.mode && rp_take());
+    /* (V10.9.77: SAVE > TIMELINE gone since V10.8, its checks with it) */
     return bad != 0;
 }

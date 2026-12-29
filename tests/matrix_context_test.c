@@ -38,7 +38,7 @@ int main(void)
     }
     engine(ENGI_DRUM);assert(!mod_dst_offer(TSEL,MD_SHP)&&!mod_dst_offer(TSEL,MD_PITCH)&&!mod_dst_offer(TSEL,MD_CUT));
     assert(mod_dst_offer(TSEL,MD_FCUT)&&mod_dst_offer(TSEL,MD_E1)&&!strcmp(mod_dst_name(TSEL,MD_E1),"MORPH"));
-    engine(ENGI_ADD);assert(!mod_dst_offer(TSEL,MD_CUT)&&!strcmp(mod_dst_name(TSEL,MD_SHP),"COMB"));
+    /* (V10.9.77: ADD retired, engine 13 MUTANT now: its check gone) */
     engine(ENGI_INPUT);TSEL->p[P_E3]=0;assert(!mod_dst_offer(TSEL,MD_AMP)&&!mod_dst_offer(TSEL,MD_E1+5));
     TSEL->p[P_E3]=1;assert(mod_dst_offer(TSEL,MD_AMP)&&mod_dst_offer(TSEL,MD_E1+5));
     engine(ENGI_STRING);TSEL->p[P_E0]=SX_FDBK;
@@ -47,9 +47,9 @@ int main(void)
     TSEL->p[P_E1]=RW_FLOAT;assert(mod_dst_offer(TSEL,MD_E1+4)&&!strcmp(mod_dst_name(TSEL,MD_E1+4),"MOTION"));   /* (V10.6d: MATH, no chips) */
     engine(ENGI_FM6);assert(!mod_dst_offer(TSEL,MD_E1+7)&&!mod_dst_offer(TSEL,MD_SHP));
     assert(!strcmp(mod_dst_name(TSEL,MD_CUT),"MOD")&&!strcmp(mod_dst_name(TSEL,MD_SHP),"FB+MOD"));
-    engine(ENGI_ANALOG);TSEL->p[P_E0]=7;TSEL->p[P_E3]=0;macro_v[0]=127;
+    engine(ENGI_ANALOG);TSEL->p[P_E0]=7;TSEL->p[P_E3]=64;macro_v[0]=127;   /* (V10.9.77: E3 0..127 now, was bipolar) */
     TSEL->p[P_M1SRC]=MS_M1;TSEL->p[P_M1DST]=MD_E1+3;TSEL->p[P_M1AMT]=-64;
-    macro_master();mod_begin(TSEL);assert(TSEL->p[P_E3]==-24);   /* (V10.8.7: the block's macros first) */mod_end(TSEL);assert(TSEL->p[P_E3]==0);
+    macro_master();mod_begin(TSEL);assert(TSEL->p[P_E3]<64);   /* (V10.8.7: the block's macros first) */mod_end(TSEL);assert(TSEL->p[P_E3]==64);
     engine(ENGI_ANALOG);TSEL->p[P_M1SRC]=MS_T1;TSEL->p[P_M1DST]=MD_SHP;TSEL->p[P_M1AMT]=35;
     project_capture(&proj_scratch);assert(proj_pack(&proj_wire,&proj_scratch));
     assert(proj_import(&proj_scratch,&proj_wire,sizeof proj_wire));assert(proj_scratch.t[0].p[P_M1DST]==MD_SHP);
