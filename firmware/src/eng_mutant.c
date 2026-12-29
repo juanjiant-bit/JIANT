@@ -59,17 +59,14 @@ static struct { int32_t ch[5], f[6], bd, lw, dc, sh; uint32_t dclk; } mt_mx[NTRK
  * waves (A, B, DRIVE's curve); TALK, BODY, the hold, the crush, the CHAIN, SUB and the chop run once a part, on their
  * sum (mutant_bus, voice.c track_render): with one note as before, with a chord a fraction of it. The sum taken at
  * the loudest voice's level (each voice weighted by its own over it, the bus's out at it): one note's level and
- * timbre as before, the CHAIN driven as hard as by one note. mt_acc / mt_amx a core's (two parts render at once);
+ * timbre as before, the CHAIN driven as hard as by one note. mt_acc a core's (two parts render at once);
  * mt_ld the newest voice's gesture, chop and cycle for the bus */
-static struct {                                         /* (.eu_keep, as mt_mx: the .bss and the pool full; not cleared at
-                                                         * boot: mutant_note_on clears it, from silence) */
-    int32_t acc[2][CTL];
-    uint16_t amx[2][CTL];
-    struct { uint32_t age, k, ph, inc, used, wt; int32_t mo, dm, md, gt, dgt; } ld[2];
-} mt_bs __attribute__((section(".eu_keep.mtb")));
-#define mt_acc mt_bs.acc
-#define mt_amx mt_bs.amx
-#define mt_ld mt_bs.ld   /* (wt: the sum weighted; one voice: its wave as it is) */
+static int32_t mt_acc[2][CTL] __attribute__((section(".pool")));   /* (the .bss full) */
+/* the newest voice's (age .. dgt); fa0 fa1 fk the first voice's level ramp (one voice: its wave as it is, wt 0), m0 m1
+ * the loudest's (the sum weighted, wt 1); in .eu_keep (the pool's headroom), cleared by mutant_note_on from silence */
+static struct { uint32_t age, ph, inc; int32_t mo, dm, md, gt, dgt, fa0, fa1, m0, m1; uint8_t k, fk, used, wt; } mt_ld[2]
+    __attribute__((section(".eu_keep.mtl")));
+#define MT_RAMP(a0, a1, i) ((a0) + ((((a1) - (a0)) * (int32_t)(i) + (((((a1) - (a0)) * (int32_t)(i)) >> 31) & (CTL - 1))) >> CTL_LOG2))   /* (amp_at's) */
 #ifndef MT_CT_
 #define MT_CT_ 2500, 9000, 12000
 #endif
@@ -99,7 +96,7 @@ static void mutant_note_on(track_t *t, voice_t *v)
     if (!v->env) {
         v->ph[0] = v->ph[1] = v->ph[2] = 0; v->s[5] = 0; v->s[0] = 0;
         memset(&mt_mx[(uint32_t)(t - trk) % NTRK], 0, sizeof mt_mx[0]);   /* (the CHAIN, the formants from rest) */
-        memset(&mt_bs, 0, sizeof mt_bs);                 /* (V10.9.76: the bus's sums; core 0, between blocks) */
+        memset(mt_ld, 0, sizeof mt_ld);                  /* (V10.9.76: the bus's; core 0, between blocks) */
     }
     v->s[2] = 0;                                         /* (the gesture from the note's start: its beats) */
     v->s[3] = (int32_t)deq_beat;
@@ -254,15 +251,17 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     {   /* (V10.9.76) the newest voice: its gesture, chop and cycle the bus's */
         uint32_t c = MC_CPU() & 1u, off = vo_off_c[c];
         int32_t *acc = mt_acc[c] + off;
-        uint16_t *amx = mt_amx[c] + off;
-        if (mt_ld[c].used && !mt_ld[c].wt) {            /* (a second voice: the first's wave weighted by its level) */
+        __typeof__(&mt_ld[0]) L = &mt_ld[c];
+        if (L->used && !L->wt) {                         /* (a second voice: the first's wave weighted by its level) */
             uint32_t j;
-            for (j = 0; j < CTL; j++) mt_acc[c][j] = mt_acc[c][j] * mt_amx[c][j] >> 2;
-            mt_ld[c].wt = 1;
+            for (j = L->fk; j < CTL; j++) mt_acc[c][j] = mt_acc[c][j] * MT_RAMP(L->fa0, L->fa1, j - L->fk) >> 2;
+            L->m0 = L->fa0; L->m1 = L->fa1; L->wt = 1;
         }
-        if (!mt_ld[c].used || v->age >= mt_ld[c].age) {
-            mt_ld[c].used = 1; mt_ld[c].age = v->age; mt_ld[c].k = off; mt_ld[c].ph = v->ph[0]; mt_ld[c].inc = inc;
-            mt_ld[c].mo = mo; mt_ld[c].dm = dm; mt_ld[c].md = md; mt_ld[c].gt = gt; mt_ld[c].dgt = dgt;
+        if (!L->used) { L->fa0 = m->amp0; L->fa1 = m->amp1; L->fk = (uint8_t)off; }
+        else { if (m->amp0 > L->m0) L->m0 = m->amp0; if (m->amp1 > L->m1) L->m1 = m->amp1; }
+        if (!L->used || v->age >= L->age) {
+            L->used = 1; L->age = v->age; L->k = (uint8_t)off; L->ph = v->ph[0]; L->inc = inc;
+            L->mo = mo; L->dm = dm; L->md = md; L->gt = gt; L->dgt = dgt;
         }
         uint32_t wt = mt_ld[c].wt;
         for (i = 0; i < n; i++) {
@@ -286,12 +285,8 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             }
             mo += dm;
             x = softclip(x * drv >> 12) >> 1;
-            a = amp_at(m, i);                            /* (its level: Q15) */
-            if (!wt) acc[i] = x, amx[i] = (uint16_t)a;   /* (one voice: as it is) */
-            else {
-                acc[i] += x * a >> 2;                    /* (|x| < 2^14: eight voices within 2^30) */
-                if ((uint32_t)a > amx[i]) amx[i] = (uint16_t)a;
-            }
+            if (!wt) acc[i] = x;                         /* (one voice: as it is) */
+            else { a = amp_at(m, i); acc[i] += x * a >> 2; }   /* (its level, Q15; |x| < 2^14: eight voices within 2^30) */
             if (v->ph[0] + inc < v->ph[0]) {             /* (V10.9.50: the cycle's wrap, the half phase on) */
                 v->s[5] ^= 1;
                 if (bm == MB_SYNC) v->ph[2] = 0;         /* (V10.9.65: SYNC, B restarted) */
@@ -309,7 +304,6 @@ static __attribute__((noinline)) void mutant_bus(track_t *t, int32_t *out, uint3
     const int16_t *p = t->p;
     uint32_t c = MC_CPU() & 1u, i, ea[3], ds, cq, k, dclk, inc;
     int32_t *acc = mt_acc[c];
-    uint16_t *amx = mt_amx[c];
     __typeof__(&mt_ld[0]) L = &mt_ld[c];
     __typeof__(&mt_mx[0]) X = &mt_mx[(uint32_t)(t - trk) % NTRK];
     int32_t *ch = X->ch, cgn[3], gn[3], hm, dg, mo, gt, sh = X->sh;
@@ -318,7 +312,7 @@ static __attribute__((noinline)) void mutant_bus(track_t *t, int32_t *out, uint3
     tsvf_t fx[3];
     if (!L->used) return;
     L->used = 0;
-    if (!L->wt) for (i = n; i < CTL; i++) acc[i] = 0, amx[i] = 0;   /* (nothing past n: as it was) */
+    for (i = n; i < CTL; i++) acc[i] = 0;              /* (nothing past n) */
     if (n > CTL) n = CTL;
     k = L->k; inc = L->inc; mo = L->mo - (int32_t)k * L->dm; gt = L->gt - (int32_t)k * L->dgt; dclk = X->dclk;   /* (the newest voice's ramps run back to the block's start) */
     {
@@ -341,9 +335,9 @@ static __attribute__((noinline)) void mutant_bus(track_t *t, int32_t *out, uint3
         }
     }
     for (i = 0; i < n; i++) {
-        int32_t A = amx[i], x, y, xi, sm;
+        int32_t A = wt ? MT_RAMP(L->m0, L->m1, i) : i < L->fk ? 0 : MT_RAMP(L->fa0, L->fa1, i - L->fk), x, y, xi, sm;   /* (the loudest's level) */
         x = !wt ? acc[i] : A >= 4 ? acc[i] / (A >> 2) : 0;   /* (the sum at the loudest's level) */
-        acc[i] = 0; amx[i] = 0;
+        acc[i] = 0;
         mo += dm;                                        /* (the gesture's ramp, as the voice's) */
         /* TALK: the three formants, each its band x k (its peak 1) x its gain, over a little of the source (.4) */
         xi = x >> 2;
