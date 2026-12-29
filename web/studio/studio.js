@@ -660,7 +660,9 @@ async function find() {
         return;
       } catch (_) { link.close(); input.onmidimessage = null; }
     }
-    state.found = t("foundNot");
+    /* (V10.9.77, PSn's Galaxy S23: "still not working") what the browser sees, to tell a missing port from a silent one */
+    const nm = (l) => l.map((p) => p.name || "?").join(", ") || "—";
+    state.found = t("foundNot") + ` [MIDI in: ${nm(live(acc.inputs))} · out: ${nm(live(acc.outputs))} · tried ${pairs.length}]`;
   } catch (e) { state.found = t(e.code || "foundNot"); }
   finally { state.looking = false; render(); }
 }
