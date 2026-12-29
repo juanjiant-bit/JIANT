@@ -144,7 +144,7 @@ static int32_t str_exc(uint32_t mode, uint32_t i, uint32_t n, uint32_t pp, uint3
         return dx < (int32_t)wd ? (16384 + sine_i(0x40000000u + (uint32_t)dx * (0x80000000u / wd))) >> 1 : 0;
     }
 }
-static __attribute__((minsize)) void string_note_on(track_t *t, voice_t *v)   /* (V10.9.76: for size) */
+static void string_note_on(track_t *t, voice_t *v)
 {
     const int16_t *p = t->p;
     int16_t *b = str_line(t, v);

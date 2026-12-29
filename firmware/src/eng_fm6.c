@@ -388,7 +388,7 @@ static fm6_note_t *fm6_note_of(track_t *t, voice_t *v)
 }
 
 static uint32_t vel_sound(const track_t *t, const voice_t *v);   /* (voice.c: VEL, the velocity the sound takes) */
-static __attribute__((minsize)) void fm6_note_on(track_t *t, voice_t *v)   /* (V10.9.76: a note's, for size: the slot's room) */
+static void fm6_note_on(track_t *t, voice_t *v)
 {
     fm6_note_t *n = fm6_note_of(t, v);
     uint32_t tr = (uint32_t)(t - trk);

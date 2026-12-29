@@ -145,6 +145,8 @@ def main(src, dst):
     # (built -O1 -fno-inline: every function's own instructions): together they are < 0.1 % of the audio path's
     # instructions there; none is in HOT_FNS or called from RAM code (build.py's RAM code size is unchanged)
     event_size = {
+                  # (V10.9.76) MUTANT's note start and its once-a-block helpers (the gesture, the chop, the levels' log2)
+                  "mutant_note_on", "mt_curve", "mt_gate", "mt_log2",
                   "add_note_on", "ain_note_on", "analog_desc", "analog_from_chip", "analog_from_trio",
                   "analog_note_on", "animal_desc", "animal_init", "animal_note_on", "arp_chord_off",
                   "arp_forget", "arp_off", "arp_owner", "arp_silence", "bt_hw_seg", "chord_auto", "chord_pick",
