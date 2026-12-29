@@ -192,7 +192,7 @@ static inline int32_t mt_bp(const tsvf_t *c, int32_t in, int32_t *st)
 }
 /* the three formants at the gesture g (Q15): the vowel pair's closed -> open; their coefficients and gains (Q8)
  * (V10.9.65: ATTACK's onsets W and Y gone with it, SUB on its knob) */
-static __attribute__((noinline)) void mt_pose(uint32_t vi, int32_t g, tsvf_t *f, int32_t *gn)
+static inline __attribute__((always_inline)) void mt_pose(uint32_t vi, int32_t g, tsvf_t *f, int32_t *gn)
 {
     uint32_t i, a = MT_VP[vi][0], b = MT_VP[vi][1];
     for (i = 0; i < 3u; i++) {
