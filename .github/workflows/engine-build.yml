@@ -151,7 +151,7 @@ jobs:
             set -- $line
             # (V10.9.74) what Studio asked for is what was built: each extra's own symbol in the firmware (users got builds
             # without the engines they added, from an old relay): a build missing one fails here, never reaches the FM-1
-            syms=$( { cat build/felucca.map 2>/dev/null; find build -name '*.o' -exec "$JIELI_TOOLCHAIN/common/bin/objdump" -t {} \; 2>/dev/null; } | grep -oE "\b(dxr_v|elec_pm|smp_arena|mutant_bus|clay_mass|perf_buf|hv_modes)\b" | sort -u | tr '\n' ' ')
+            syms=$( { cat build/felucca.map 2>/dev/null; find build -name '*.o' -exec "$JIELI_TOOLCHAIN/common/bin/objdump" -t {} \; 2>/dev/null; } | grep -oE "\b(dxr_v|elec_pm|smp_arena|mutant_bus|clay_mass|perf_buf|hv_modes)\b" | sort -u | tr '\n' ' ' || true)   # (V10.9.78: none, a build with no extra, is no failure: grep's 1 under pipefail ended such builds since V10.9.77)
             echo "extras' symbols in the build: ${syms:-none}"
             for x in $(echo "$EXTRAS" | tr ',' ' '); do
               case "$x" in DRUMR) m=dxr_v;; ELEC) m=elec_pm;; SAMPLER*) m=smp_arena;; MUTANT) m=mutant_bus;; CLAY) m=clay_mass;; PERF) m=perf_buf;; HIVE) m=hv_modes;; *) m="";; esac
