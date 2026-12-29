@@ -1478,7 +1478,9 @@ static int seq_is_empty(const track_t *t)
  * RECALL (docs/TONIC-SONG-PLAN.md) brings a section back as it was stored instead. */
 enum { LOAD_SOUND = 1, LOAD_PAT = 2 };
 static uint8_t load_depth;       /* loads nest (an engine jump loads its first preset): the outer one counts */
-static uint8_t mix_k4;           /* (V10.8.38, the owner) GLO > MIXER's KNOB 4: 0 BPM, 1 the DJ FILTER (OCT+ there turns it) */
+#define mix_k4 (favorites.factory[15][10])   /* (V10.8.38, the owner) GLO > MIXER's KNOB 4: 0 BPM, 1 the DJ FILTER (OCT+ there
+                                  * turns it); (V10.9.77, a user: "an option ... Knob 4: BPM / Filter") kept with the settings:
+                                  * a byte of engine 15's row no star reaches, 0 (BPM) in every older record */
 static uint32_t pat_sig[NTRK];   /* steps_sig of the pattern the last pattern load put into each track: such
                                   * steps, untouched, are replaced by the next pattern without asking */
 static uint8_t pat_last[NTRK];   /* that pattern's list index + 1, 0 = none */

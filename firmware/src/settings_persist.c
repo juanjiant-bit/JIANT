@@ -25,6 +25,7 @@ static __attribute__((noinline)) void settings_fix15(uint8_t *f)
 {
     if (f[27] > 7u)                                 /* SCREEN OFF (1.1.5, ui.c SCR_CODE): unknown = 0 (NEVER since 1.1.5.1) */
         f[27] = 0;
+    f[10] &= 1u;                                    /* (V10.9.77) GLO > MIXER KNOB 4: 0 BPM, 1 DJ FILTER (ui.c mix_k4) */
     if (f[16] > 7u)                                 /* OCT BEND (V10.6z4, ui.c oct_xp): unknown = 2 ST (0) */
         f[16] = 0;
     if (!(f[14] >> 4) && ((f[14] ^ 2u) & 3u) != 2u) {   /* (V10.7.23) AFTERTOUCH OFF 1..10 in bits 4-7: an older
