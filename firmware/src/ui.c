@@ -466,6 +466,7 @@ enum { CF_NONE, CF_CLEAR_SEQ, CF_CLEAR_TRK, CF_OVR_PROJ, CF_OVR_USER, CF_LOAD_PA
 /* (V10.9.63, a user: "no automatic generation, only manual") MENU > SYSTEM > GENERATIVE OFF: bit 5 (0, older settings: ON).
  * OFF: no GENERATOR, TRACK GEN, EUCLID / MODES or their EVERY, SEQ EDIT's random actions, sound or macro dice */
 #define gen_off() ((favorites.factory[15][31] >> 5) & 1u)
+#define rec_undo_off() ((favorites.factory[15][31] >> 6) & 1u)   /* (V10.9.77, PSn) MENU > SYSTEM > REC UNDO OFF (0: ON, as before) */
 #define SCR_DEF 0u                                     /* NEVER (1.1.5.1; 1.1.5: 30 MIN) */
 static const uint8_t SCR_CODE[5] = {0, 2, 1, 4, 7};    /* the stored byte of NEVER 5 15 30 60 MIN (1.1.5: 3 2 1 0 7) */
 static const uint8_t SCR_DEC[8] = {0, 2, 1, 0, 3, 0, 0, 4};   /* .. and back (3: 1.1.5's NEVER; 5, 6 unknown) */

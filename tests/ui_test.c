@@ -2851,7 +2851,7 @@ static int test_menu_tabs(void)
     ui_prefs = 0;
     bad += check("MENU tabs: DISPLAY CONTROL AUDIO SYSTEM (7 12 8 8 rows: V10.9.63 GENERATIVE; V10.7.60 HELP; STYLE retired; codex/coherence INIT SYSTEM gone; 0.8.9 SKIN, retired V10.7.23; 0.9.7 SCOPE, 0.9.9-stab CPU CLOCK, p1 CPU CORES, MIDI MAP, LEARN, LOAD in AUDIO; V10.12 BLUETOOTH; V10.6z4 OCT BEND in AUDIO; V10.6z6 VELOCITY VEL MIN AFTERTOUCH VEL LEARN in CONTROL), each in a run, their rows and values fit the lens's panel",
                  ok && MTAB_COUNT == 4u && str_eq(MTAB_NAME[0], "DISPLAY") && mtab_rows(MTAB_DISPLAY) == 10u &&   /* (V10.7.81: PRESETS; V10.8.56: SAVER; V10.8.63: PANEL) */
-                 mtab_rows(MTAB_CONTROL) == 12u && mtab_rows(MTAB_AUDIO) == 8u && mtab_rows(MTAB_SYSTEM) == 8u);   /* (V10.9.63: GENERATIVE; 0.6.58: INIT SYSTEM;
+                 mtab_rows(MTAB_CONTROL) == 12u && mtab_rows(MTAB_AUDIO) == 8u && mtab_rows(MTAB_SYSTEM) == 9u);   /* (V10.9.63: GENERATIVE; 0.6.58: INIT SYSTEM;
                                                                          * 0.6.72: MIDI OUT in CONTROL; 0.9.9-stab: CPU CLOCK in SYSTEM) */
 
     ui_power_on();
@@ -3020,9 +3020,9 @@ static int test_menu_tabs(void)
     hold(B_HOME);
     frame();
     ok = ui.menu == 1 && ui.mlv == 1u && lz_on() && lz_fam() == LZ_MENU && lz_tabs() == 4u && lz_tab_lit(0) &&
-         lz_crumb_is("MENU \xB7 DISPLAY \xB7 COLOR") && lz_count_is("1/38");
+         lz_crumb_is("MENU \xB7 DISPLAY \xB7 COLOR") && lz_count_is("1/39");
     turn(EN_SELECT, 1); frame();
-    ok &= ui.mlv == 1u && lz_tab_lit(0) && lz_crumb_is("MENU \xB7 DISPLAY \xB7 SCOPE") && lz_count_is("2/38");
+    ok &= ui.mlv == 1u && lz_tab_lit(0) && lz_crumb_is("MENU \xB7 DISPLAY \xB7 SCOPE") && lz_count_is("2/39");
     turn(EN_ALGO, 1); frame();
     ok &= menu_tab() == MTAB_CONTROL && lz_tab_lit(1) && lz_crumb_is("MENU \xB7 CONTROL \xB7 HOLD");
     turn(EN_SELECT, 2); frame();
@@ -3031,7 +3031,7 @@ static int test_menu_tabs(void)
     ok &= (fx_latch & 1u) != 0u;
     turn(EN_K3, -1); frame();
     menu_close();
-    bad += check("0.9.2 MENU: four tabs (the row's lit), MENU . TAB . ROW and n/33 (STYLE retired; codex/coherence: INIT SYSTEM gone; 0.9.7: SCOPE; 0.9.9-stab: CPU CLOCK; p1: CPU CORES, MIDI MAP, LEARN; V10.12: BLUETOOTH; V10.6z4: OCT BEND; V10.6z6: the keys' four; V10.7.23: SKIN retired); ALGORITHM the tab, any knob the value", ok && MI_COUNT == 38u);   /* (V10.9.63: GENERATIVE; V10.7.81: PRESETS; V10.8.56: SAVER; V10.8.63: PANEL) */
+    bad += check("0.9.2 MENU: four tabs (the row's lit), MENU . TAB . ROW and n/33 (STYLE retired; codex/coherence: INIT SYSTEM gone; 0.9.7: SCOPE; 0.9.9-stab: CPU CLOCK; p1: CPU CORES, MIDI MAP, LEARN; V10.12: BLUETOOTH; V10.6z4: OCT BEND; V10.6z6: the keys' four; V10.7.23: SKIN retired); ALGORITHM the tab, any knob the value", ok && MI_COUNT == 39u);   /* (V10.9.63: GENERATIVE; V10.7.81: PRESETS; V10.8.56: SAVER; V10.8.63: PANEL) */
     {   /* (V10.7.81, the owner) MENU > DISPLAY > PRESETS: SCROLL (the default) loads the next sound; MENU opens the
          * PRESETS list first (the sound kept), then scrolls it */
         uint32_t p0;
@@ -5165,7 +5165,13 @@ static int test_quick_layers(void)
             step_clear(&TSEL->step[0]);
             ok = !ON0;
             btn_down(B_REC); frames(600); btn_up(B_REC); frames(64);
-            ok &= !ON0 && !msg_is("UNDONE (AGAIN: REDO)");   /* (V10.9.77, PSn: it fired by accident: GLO + G4 alone) */
+            ok &= ON0 && msg_is("UNDONE (AGAIN: REDO)") && !song.rec;
+            btn_down(B_REC); frames(600); btn_up(B_REC); frames(64);
+            ok &= !ON0;
+            menu_put(MI_RECUNDO, 0u);                   /* (V10.9.77, PSn) MENU > SYSTEM > REC UNDO OFF: nothing */
+            btn_down(B_REC); frames(600); btn_up(B_REC); frames(64);
+            ok &= !ON0 && menu_get(MI_RECUNDO) == 0u && str_eq(menu_vname(MI_RECUNDO, 1u), "ON");
+            menu_put(MI_RECUNDO, 1u);
             btn_down(B_REC); frames(600); turn(EN_K2, 1); frame(); btn_up(B_REC); frames(64);
             ok &= !ON0;
             press(B_REC); frames(64);
@@ -5173,7 +5179,7 @@ static int test_quick_layers(void)
             if (song.rec) press(B_REC);
             frames(64);
 #undef ON0
-            bad += check("V10.9.77 REC held alone and let go: no UNDO (GLO + G4's); with a knob or tapped: nothing", ok);
+            bad += check("V10.7 REC held alone, let go: UNDO; held again: REDO; (V10.9.77) MENU REC UNDO OFF: nothing; with a knob or tapped: no UNDO", ok);
         }
         {   /* (0.6.67) a button held + SELECT: ENV (no dice of its own) its pages, the turn's last detents after letting
              * go swallowed; SEQ, LFO, FX their dice under KEEP? (CANCEL: what was; OK: kept); GLO + SELECT the tempo */
