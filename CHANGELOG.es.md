@@ -111,6 +111,8 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 - **El LIST de PRESETS es por pista** (por ejemplo BASS en una y DRUM en otra).
 - **Mantener REC y soltar ya no hace UNDO/REDO** por accidente; el UNDO queda en GLO + G4.
 - **CHORD con QUANT OFF respeta la nota que tocás** fuera de la escala y arma el resto del acorde en la escala.
+- **Volvió el mixer de la batería**: EDIT › LEVELS y LEVELS 2 muestran los ocho volúmenes del kit juntos.
+- **SEQ EDIT ahora muestra qué hace cada tecla** en el mapa del teclado (CLEAR, ALL, BAR 1–4, LANE CLR/REV/FILL, DUP, DO IT, COPY, PASTE, NUDGE, UNDO).
 
 ## V10.9.76 (beta) — DRUM-R y ELÉCTRICA más livianos (2026-12-29)
 

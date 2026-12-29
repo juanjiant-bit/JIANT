@@ -627,6 +627,14 @@
     "rec_no_undo": {
       "es": "Mantener REC ya no hace UNDO (GLO + G4)",
       "en": "Holding REC no longer UNDOes (GLO + G4)"
+    },
+    "drum_levels_back": {
+      "es": "EDIT › LEVELS: los volúmenes del kit juntos (el mixer de la batería)",
+      "en": "EDIT › LEVELS: the kit's volumes together (the drum mixer)"
+    },
+    "seq_key_legend": {
+      "es": "SEQ EDIT nombra cada tecla en el mapa",
+      "en": "SEQ EDIT names each key on the map"
     }
   },
   "versions": {
@@ -14956,7 +14964,9 @@
         "extras_77",
         "list_per_track",
         "chord_quant_off",
-        "rec_no_undo"
+        "rec_no_undo",
+        "drum_levels_back",
+        "seq_key_legend"
       ],
       "hasnt": [
         "eng_noise",

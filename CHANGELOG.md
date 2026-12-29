@@ -110,6 +110,8 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 - **The PRESETS LIST is per track** (BASS on one, DRUM on another, say).
 - **Holding REC and letting go no longer UNDOes/REDOes** by accident; UNDO stays on GLO + G4.
 - **CHORD with QUANT OFF keeps the note you press** outside the scale and builds the rest of the chord in the scale.
+- **The drum mixer is back**: EDIT › LEVELS and LEVELS 2 show the kit's eight volumes together.
+- **SEQ EDIT now names each key** on the keyboard map (CLEAR, ALL, BAR 1–4, LANE CLR/REV/FILL, DUP, DO IT, COPY, PASTE, NUDGE, UNDO).
 
 ## V10.9.76 (beta) — DRUM-R and ELÉCTRICA lighter (2026-12-29)
 
