@@ -109,12 +109,13 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 - **DRONE CLAY, los efectos de audio de la capa FX (REPEAT, REVERSE, FREEZE, TAPE STOP, PITCH, STRETCH) y MUTANT salen del firmware por defecto** y pasan a ser extras en Studio › Motores. La capa FX sigue con los efectos sobre las notas, LOOP 3, los mutes y las teclas PARAM. Un proyecto con DRONE CLAY lo conserva tal cual; una pista MUTANT suena como el primer preset de ANALOG hasta que armes un firmware con MUTANT.
 - **MUTANT rediseñado**: TALK, BODY, la cadena y el crush corren una vez por pista en vez de una vez por voz. Los acordes gastan la mitad de CPU (1,3× ANALOG en vez de 2,4×); una nota suena igual.
 - **El LIST de PRESETS es por pista** (por ejemplo BASS en una y DRUM en otra).
-- **Mantener REC y soltar ya no hace UNDO/REDO** por accidente; el UNDO queda en GLO + G4.
 - **CHORD con QUANT OFF respeta la nota que tocás** fuera de la escala y arma el resto del acorde en la escala.
 - **Volvió el mixer de la batería**: EDIT › LEVELS y LEVELS 2 muestran los ocho volúmenes del kit juntos.
 - **SEQ EDIT ahora muestra qué hace cada tecla** en el mapa del teclado (CLEAR, ALL, BAR 1–4, LANE CLR/REV/FILL, DUP, DO IT, COPY, PASTE, NUDGE, UNDO).
 - **GLO › MIXER: el KNOB 4 recuerda BPM o DJ FILTER** (OCT+ lo cambia) después de apagar.
 - Arreglos: ANIMAL (CMOS) con HYST extremo ya no lee fuera de su tabla; las teclas iluminadas del piano roll en filas altas.
+- **MENU › SYSTEM › REC UNDO**: mantener REC y soltar vuelve a hacer UNDO/REDO (como antes); en OFF ya no lo hace y el UNDO queda en GLO + G4.
+- MUTANT por MIDI: CC74 va a MORPH y CC71 a DRIVE (antes CC71 saltaba el SPEED).
 
 ## V10.9.76 (beta) — DRUM-R y ELÉCTRICA más livianos (2026-12-29)
 

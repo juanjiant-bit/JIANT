@@ -108,12 +108,13 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 - **DRONE CLAY, the FX layer's audio effects (REPEAT, REVERSE, FREEZE, TAPE STOP, PITCH, STRETCH) and MUTANT leave the default firmware** and become extras in Studio › Engines. The FX layer keeps its note effects, LOOP 3, the mutes and the PARAM keys. A project with DRONE CLAY keeps it as saved; a MUTANT track plays as ANALOG's first preset until you build a firmware with MUTANT.
 - **MUTANT redesigned**: TALK, BODY, the chain and the crush run once per track instead of once per voice. Chords cost half the CPU (1.3x ANALOG instead of 2.4x); one note sounds the same.
 - **The PRESETS LIST is per track** (BASS on one, DRUM on another, say).
-- **Holding REC and letting go no longer UNDOes/REDOes** by accident; UNDO stays on GLO + G4.
 - **CHORD with QUANT OFF keeps the note you press** outside the scale and builds the rest of the chord in the scale.
 - **The drum mixer is back**: EDIT › LEVELS and LEVELS 2 show the kit's eight volumes together.
 - **SEQ EDIT now names each key** on the keyboard map (CLEAR, ALL, BAR 1–4, LANE CLR/REV/FILL, DUP, DO IT, COPY, PASTE, NUDGE, UNDO).
 - **GLO › MIXER: KNOB 4 remembers BPM or DJ FILTER** (OCT+ switches it) after a power-off.
 - Fixes: ANIMAL (CMOS) at an extreme HYST no longer reads past its table; the piano roll's lit keys on high rows.
+- **MENU › SYSTEM › REC UNDO**: holding REC and letting go does UNDO/REDO again (as before); OFF turns it off, UNDO stays on GLO + G4.
+- MUTANT over MIDI: CC74 goes to MORPH and CC71 to DRIVE (CC71 used to jump its SPEED).
 
 ## V10.9.76 (beta) — DRUM-R and ELÉCTRICA lighter (2026-12-29)
 

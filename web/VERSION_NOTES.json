@@ -625,8 +625,8 @@
       "en": "CHORD with QUANT OFF keeps the key you press"
     },
     "rec_no_undo": {
-      "es": "Mantener REC ya no hace UNDO (GLO + G4)",
-      "en": "Holding REC no longer UNDOes (GLO + G4)"
+      "es": "MENU › SYSTEM › REC UNDO: ON (mantener REC hace UNDO) u OFF",
+      "en": "MENU › SYSTEM › REC UNDO: ON (holding REC UNDOes) or OFF"
     },
     "drum_levels_back": {
       "es": "EDIT › LEVELS: los volúmenes del kit juntos (el mixer de la batería)",
