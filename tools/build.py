@@ -212,9 +212,8 @@ HOT_LO = (
     # core 1's join; the DRUM parts' sides (DRUM-X's every block); the macros' master; the buses' tone; the leveler
     "mod_begin", "mod_voice", "tf_run", "mc_split", "mc_join", "drum_side_begin", "macro_master", "tone_set",
     "lev_block",
-    # (V10.9.76) MUTANT (eng_mutant.c): its stages on its voices' sum, once a part (mutant_bus), and its voices' render:
-    # faster (not through the flash's cache), and the image's room
-    "mutant_bus", "mutant_render")
+    # (V10.9.76) MUTANT's stages on its voices' sum, once a part (eng_mutant.c mutant_bus): faster, and the image's room
+    "mutant_bus")
 HOT_FNS = HOT_FNS + HOT_LO
 
 

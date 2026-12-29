@@ -183,7 +183,7 @@ static __attribute__((noinline, minsize)) int32_t mt_curve(uint32_t q, uint32_t 
     return (int32_t)((uint32_t)am * ((uint32_t)(32768 - SINE[(((f * k) >> 6) + 256u) & 1023u]) >> 1) >> 7);
 }
 /* a band pass on the trapezoidal SVF (dsp.c tsvf_lp's, its band output) */
-static inline int32_t mt_bp(const tsvf_t *c, int32_t in, int32_t *st)
+static inline __attribute__((always_inline)) int32_t mt_bp(const tsvf_t *c, int32_t in, int32_t *st)
 {
     int32_t v3 = in - st[1], v1 = (c->a1 * st[0] + c->a2 * v3) >> 13, v2 = st[1] + ((c->a2 * st[0] + c->a3 * v3) >> 13);
     st[0] = 2 * v1 - st[0]; st[1] = 2 * v2 - st[1];     /* (V10.9.62: unclamped, the CPU's; their peak ~37,000 over every
@@ -293,9 +293,30 @@ static __attribute__((minsize)) void mutant_render(track_t *t, voice_t *v, int32
 }
 
 /* {WAVE, MORPH, DRIVE, SUB, PATTERN, SPEED, AMOUNT, VOWEL}, {A D S R}, fenv, mono */
+/* (V10.9.76) the bus's soft clip and coefficients, dsp.c's, inlined there (built for size: called, they would be the
+ * flash's, out of the RAM code's reach) */
+static inline __attribute__((always_inline)) int32_t mt_sclip(int32_t x)
+{
+    int32_t a = x < 0 ? -x : x, i = a >> 8, y;
+    y = i >= 256 ? TANH_Q15[256] : TANH_Q15[i] + (((TANH_Q15[i + 1] - TANH_Q15[i]) * (a & 255)) >> 8);
+    return x < 0 ? -y : y;
+}
+static inline __attribute__((always_inline)) void mt_coef(tsvf_t *c, int32_t cut, int32_t k)
+{
+    int32_t i, g, den;
+    cut = clamp(cut, 0, 127 << 8);
+    i = cut >> 8;
+    g = SVF_G[i];
+    if (i < 127)
+        g += ((SVF_G[i + 1] - g) * (cut & 255)) >> 8;
+    den = 4096 + ((g * (g + k)) >> 12);
+    c->a1 = (int32_t)((4096u << 13) / (uint32_t)den);
+    c->a2 = (c->a1 * g) >> 12;
+    c->a3 = (c->a2 * g) >> 12;
+}
 /* (V10.9.76) the part's stages on the voices' sum (voice.c track_render, after its voices): TALK, BODY, the hold, the
  * crush, the CHAIN, SUB, the chop, at the newest voice's gesture and cycle; the sum at the loudest voice's level */
-static __attribute__((noinline)) void mutant_bus(track_t *t, int32_t *out, uint32_t n)
+static __attribute__((noinline, minsize)) void mutant_bus(track_t *t, int32_t *out, uint32_t n)
 {
     const int16_t *p = t->p;
     uint32_t c = MC_CPU() & 1u, i, ea[3], ds, cq, k, dclk, inc;
@@ -339,7 +360,7 @@ static __attribute__((noinline)) void mutant_bus(track_t *t, int32_t *out, uint3
                                                          * gesture opens (~150 Hz .. 4.5 kHz); NOTCH: a band cut sweeping
                                                          * 300 Hz .. 3 kHz (hollow, neuro) */
                     cut = vi == 14u ? 8300 + (17700 * g >> 15) : 11900 + (12000 * g >> 15), kq = vi == 14u ? 1300 : 2600;
-                tsvf_coef_k(&fx[j], cut, kq);
+                mt_coef(&fx[j], cut, kq);
                 if (vi >= 14u) break;
             }
         }
@@ -376,11 +397,11 @@ static __attribute__((noinline)) void mutant_bus(track_t *t, int32_t *out, uint3
                 ea[0] += (uint32_t)(lo < 0 ? -lo : lo); ea[1] += (uint32_t)(mi2 < 0 ? -mi2 : mi2); ea[2] += (uint32_t)(hi < 0 ? -hi : hi);
             }
             y = (lo * cgn[0] + mi2 * cgn[1] + hi * cgn[2]) >> 12;
-            y = softclip(clamp(y, -120000, 120000) * dg >> 12) >> 1;   /* (the clipper) */
+            y = mt_sclip(clamp(y, -120000, 120000) * dg >> 12) >> 1;   /* (the clipper) */
         }
         {   /* (V10.9.65) SUB: a low shelf after the clipper (~150 Hz, clean); dc the part's DC (~10 Hz: kept out of it) */
             lw += (y - lw) * MT_SUBC >> 15; dc += (y - dc) * 47 >> 15;
-            y += softclip((lw - dc) * sub >> 8) * 5 >> 3;        /* (the lows saturated round, as an amp's) */
+            y += mt_sclip((lw - dc) * sub >> 8) * 5 >> 3;        /* (the lows saturated round, as an amp's) */
         }
         y = clamp(y, -40000, 40000) * (gt >> 8) >> 15;   /* (the chop, the sub with it; 32-bit) */
         gt += dgt;
