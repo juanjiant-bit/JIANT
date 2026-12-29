@@ -77,6 +77,7 @@ static int settings_import(persist_t *p, int n)
     settings_leds = (uint8_t)leds_from_stored(p->zoom);
 #ifdef FELUCCA_FAVORITES
     memcpy(&favorites, &p->favorites, sizeof favorites);
+    list_tk_on = 0;                                 /* (V10.9.77) the tracks' own LISTs: the settings' one again */
     favorites.filter = favorites.filter == 1u;
 #if defined(FM4_NPRESETS) && !FELUCCA_FM4
     {   /* DIGITAL's starred presets (engine 1, retired) -> the FM6 presets that cover them (fm4_convert.c) */

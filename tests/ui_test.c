@@ -202,6 +202,7 @@ static void ui_power_on(void)
     /* (V10.8.74) the session's views system_init clears, at 0 as the device's .bss is at power-on: FX > GATE's page puts
      * the soak's knobs on the GATE, and what it leaves must not outlive a power-on (it did not, by luck, before) */
     fx_gt[0] = fx_gt[1] = 0; cho_mix = 0; dx_gain = 0;
+    list_tk_on = 0;                                 /* (V10.9.77: the tracks' own PRESETS LISTs, the .bss) */
     memset(trk_gain, 0, sizeof trk_gain); memset(kt_v, 0, sizeof kt_v); memset(dnz_v, 0, sizeof dnz_v);
     tape_v[0] = tape_v[1] = 0; memset(eq_v, 0, sizeof eq_v); memset(life_v, 0, sizeof life_v);
     memset(clay, 0, sizeof clay); memset(clay_b0, 0, sizeof clay_b0); memset(clay_pq, 0, sizeof clay_pq);
@@ -5162,9 +5163,7 @@ static int test_quick_layers(void)
             step_clear(&TSEL->step[0]);
             ok = !ON0;
             btn_down(B_REC); frames(600); btn_up(B_REC); frames(64);
-            ok &= ON0 && msg_is("UNDONE (AGAIN: REDO)") && !song.rec;
-            btn_down(B_REC); frames(600); btn_up(B_REC); frames(64);
-            ok &= !ON0;
+            ok &= !ON0 && !msg_is("UNDONE (AGAIN: REDO)");   /* (V10.9.77, PSn: it fired by accident: GLO + G4 alone) */
             btn_down(B_REC); frames(600); turn(EN_K2, 1); frame(); btn_up(B_REC); frames(64);
             ok &= !ON0;
             press(B_REC); frames(64);
@@ -5172,7 +5171,7 @@ static int test_quick_layers(void)
             if (song.rec) press(B_REC);
             frames(64);
 #undef ON0
-            bad += check("V10.7 REC held alone, let go: UNDO; held again: REDO; with a knob or tapped: no UNDO", ok);
+            bad += check("V10.9.77 REC held alone and let go: no UNDO (GLO + G4's); with a knob or tapped: nothing", ok);
         }
         {   /* (0.6.67) a button held + SELECT: ENV (no dice of its own) its pages, the turn's last detents after letting
              * go swallowed; SEQ, LFO, FX their dice under KEEP? (CANCEL: what was; OK: kept); GLO + SELECT the tempo */
@@ -10436,6 +10435,7 @@ static int test_chord(void)
         uint8_t out[KB_CH];
         uint32_t s, r, m, note, bads = 0;
         t->p[P_CVOI] = CV_CLOSE; t->p[P_CSTR] = 0;
+        t->p[P_QUANT] = QN_SNAP;                        /* (V10.9.77: QUANT OFF keeps a key outside the scale: below) */
         for (s = 0; s < 6u; s++)
             for (r = 0; r < 12u; r++)
                 for (m = CD_TRI; m <= CD_SUS4; m++)
@@ -10466,6 +10466,18 @@ static int test_chord(void)
         t->p[P_SCALE] = 2; t->p[P_CHRD] = CD_TRI;
         if (bads) printf("  chord: %u tones off the scale or missing\n", bads);
         bad += check("CHORD (0.8.3) in PEN MPEN BLUES WHOLE DIMHW DIMWH: every tone in the scale, real chords (sus, aug, dim)", ok && !bads);
+        {   /* (V10.9.77, PSn) QUANT OFF, C major TRIAD: A#3 (58) plays A# under A minor's C E; QUANT SNAP: A minor */
+            uint8_t o2[KB_CH];
+            uint32_t c2;
+            t->p[P_SCALE] = 1; t->p[P_ROOT] = 0; t->p[P_CHRD] = CD_TRI; t->p[P_QUANT] = QN_OFF;
+            c2 = chord_build(t, 58, o2);
+            ok = c2 == 3u && o2[0] == 58u && o2[1] == 60u && o2[2] == 64u;
+            t->p[P_QUANT] = QN_SNAP;
+            c2 = chord_build(t, 58, o2);
+            ok &= c2 == 3u && o2[0] == 57u && o2[1] == 60u && o2[2] == 64u;
+            t->p[P_QUANT] = QN_OFF;
+            bad += check("V10.9.77 CHORD with QUANT OFF: a key outside the scale its own note, the rest the scale's chord", ok);
+        }
     }
     t->p[P_CSTR] = 0; t->p[P_VOICE] = V_MONO;
     key_down(k); events_block(CTL); n = chord_sounding(t, nn); key_up(k); events_block(CTL);
@@ -11314,6 +11326,13 @@ static int test_preset_types(void)
     frame();
     ok &= list_get() == 0u && !favorites.filter;
     bad += check("PRESETS LIST: ALL FAV USER BASS .. FX (KNOB 4, no wrap); BASS lists every engine's basses only; a type ALL again at power-on, FAV and USER kept", ok);
+    {   /* (V10.9.77, PSn) each track its own LIST */
+        uint32_t was = song.sel;
+        song.sel = 0; list_put(3); song.sel = 1; list_put(10);
+        ok = list_get() == 10u; song.sel = 0; ok &= list_get() == 3u; song.sel = 2; ok &= list_get() == 10u;
+        song.sel = 1; list_put(0); song.sel = 0; list_put(0); song.sel = (uint8_t)was;
+        bad += check("V10.9.77 PRESETS LIST a track's own (BASS on T1, DRUM on T2), the others the last chosen", ok);
+    }
     {   /* (V10.7.22, the owner) LIST USER: PRESETS walks the user's own presets alone, wherever it is turned; none: says so */
         uint32_t s, i, seen = 0, only = 1;
         up_rec_t r;

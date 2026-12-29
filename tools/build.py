@@ -604,9 +604,11 @@ def build_app():
             # nothing across sections), so they come out as they were, only in RAM (app.ld)
             tc("cc", *cf, "-S", "-emit-llvm", "-c", OUT / "felucca_size.ll", "-o", OUT / "felucca_opt.ll")
             ir, n = hot_sections((OUT / "felucca_opt.ll").read_text())
-            want = len(HOT_FNS) - (("MUTANT" in engines_off()) or os.environ.get("FELUCCA_ENG_MUTANT") != "1")   # (V10.9.77:
-            if n < want:                                                # MUTANT an extra: its mutant_bus not there)
-                raise SystemExit(f"hot RAM code: {n} of the {len(HOT_FNS)} functions found in the IR ({HOT_FNS})")
+            # (V10.9.77) an extra left out: its RAM code not there (MUTANT's mutant_bus; PERFORM's empty stages folded away)
+            opt = {"mutant_bus", "perf_pre", "perf_block", "perf_begin"}
+            have = set(re.findall(r"^define [^\n]*?@(\w+)\(", ir, flags=re.M)) & set(HOT_FNS)
+            if set(HOT_FNS) - have - opt:
+                raise SystemExit(f"hot RAM code: {n} of the {len(HOT_FNS)} functions found in the IR (missing {sorted(set(HOT_FNS) - have - opt)})")
             hot_ir = ir
         else:
             tc("cc", *cf, "-c", OUT / "felucca_size.ll", "-o", OUT / "felucca.o")

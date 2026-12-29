@@ -515,6 +515,10 @@ static uint32_t chord_build_mode(const track_t *t, uint32_t root, uint8_t *out, 
             if (mode == CD_ADD9 && (x = CPK(S9)) >= 0) nt[n++] = r + x;
 #undef CPK
         }
+        if (t->p[P_QUANT] == QN_OFF && n)       /* (V10.9.77, PSn: "QUANT off + CHORD, keep the A# I press, the rest in
+                                                 * key") a key outside the scale: its own note the chord's lowest, the
+                                                 * rest the chord of the scale note under it */
+            nt[0] = (int32_t)root;
     }
     if (vc == CV_OPEN && n > 2u)
         nt[1] += 12;

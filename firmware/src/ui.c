@@ -93,12 +93,22 @@ static uint32_t up_gen;                      /* bumped on every user bank change
 #define LIST_N (PT_N + 1u)                       /* ALL FAV USER BASS .. FX: the last one's index */
 static const char *const N_LIST[LIST_N + 1u] __attribute__((section(".rodata.ptlist"))) = {"ALL", "FAV", "USER", "BASS", "LEAD",
                                                                                          "PAD", "KEYS", "PLUCK", "BELL", "VOX", "DRUM", "FX"};
-static uint32_t list_get(void)
+/* (V10.9.77, PSn: "SAVE 5/5 LIST should be per track") each track its own LIST once chosen on it (list_tk, bit k of
+ * list_tk_on: set), the others the last one chosen (the one kept over a power-off, as before) */
+static uint8_t list_tk[NTRK], list_tk_on;
+static uint32_t list_glob(void)
 {
     return list_type == PT_N ? LIST_USER : list_type && list_type < PT_N ? list_type + 2u : favorites.filter ? 1u : 0u;
 }
+static uint32_t list_get(void)
+{
+    uint32_t k = song.sel % NTRK;
+    return (list_tk_on >> k) & 1u ? list_tk[k] : list_glob();
+}
 static void list_put(uint32_t v)
 {
+    list_tk[song.sel % NTRK] = (uint8_t)v;
+    list_tk_on |= (uint8_t)(1u << (song.sel % NTRK));
     favorites.filter = v == 1u;
     list_type = (uint8_t)(v == LIST_USER ? PT_N : v > LIST_USER && v <= LIST_N ? v - 2u : 0u);
 }

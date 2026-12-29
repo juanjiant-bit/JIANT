@@ -369,11 +369,7 @@ static __attribute__((noinline)) void layer_let_go(uint32_t quiet)
         quiet = 0;
         ui.force = 1;
     }
-    if (ui.ly == LAYER_REC && (ui.ly_t0 & LY_OPEN) && !(ui.ly_t0 & (LY_DEAD | LY_COMBO)) && !lys.used &&
-        layer_allowed()) {                              /* (V10.7) REC held alone and let go: UNDO (again: REDO) */
-        undo_ui();
-        quiet = 0;
-    }
+    /* (V10.9.77, PSn: "HOLD REC = undo/redo fires by accident") REC held alone and let go no longer UNDOes: GLO + G4 */
     if (ui.ly == LAYER_EDIT && mom_on)                  /* (0.9.9-seq2e) MOMENTARY: what was touched glides back */
         mom_release();
     if (lys.rp_dirty) {                                 /* REC: its settings kept, as MENU does when it closes */
