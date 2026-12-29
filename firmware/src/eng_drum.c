@@ -286,7 +286,7 @@ static voice_t *drum_reuse(track_t *t, uint32_t note)
     return v->active && (uint32_t)v->s[0] == lane ? v : 0;
 }
 
-static __attribute__((noinline)) void drum_note_on(track_t *t, voice_t *v)
+static __attribute__((noinline, minsize)) void drum_note_on(track_t *t, voice_t *v)
 {
     drum_lane_t *K = drum_kit_of(t), *L;
     uint32_t i = (uint32_t)(v - t->v), lane;

@@ -246,7 +246,7 @@ static void wheel_block(track_t *t)
     }
 }
 
-static void wheel_note_on(track_t *t, voice_t *v)
+static __attribute__((minsize)) void wheel_note_on(track_t *t, voice_t *v)   /* (V10.9.76: for size) */
 {
     uint32_t vi = (uint32_t)(v - t->v) % NVOICE, k, held = 0;
     drw_vc_t *V = &drw_v[drw_part(t)][vi];
