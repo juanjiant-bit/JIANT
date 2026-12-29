@@ -86,12 +86,12 @@ static struct { uint32_t age, ph, inc; int32_t mo, dm, md, gt, dgt, m0, m1, cg[3
 #define MT_HIMAX 8192
 #endif
 static const int32_t MT_CT[3] = {MT_CT_};   /* (V10.9.59: the highs' 6000, were 9000; V10.9.60: the mids' (the body) 9000, were 7000) */     /* (the bands' targets, their mean |x|: low, mid (the body), high) */
-static __attribute__((noinline)) int32_t mt_log2(uint32_t u)   /* log2 u, Q12 (~0.01 octave) */
+static __attribute__((noinline, minsize)) int32_t mt_log2(uint32_t u)   /* log2 u, Q12 (~0.01 octave) */
 {
     int32_t n = 31 - __builtin_clz(u | 1u), f = (int32_t)(((u << (31 - n)) >> 19) & 0xFFFu);
     return (n << 12) + f + ((f * (4096 - f)) >> 13) * 11 / 8;   /* (log2 (1 + f) ~ f + .34 f (1 - f)) */
 }
-static void mutant_note_on(track_t *t, voice_t *v)
+static __attribute__((minsize)) void mutant_note_on(track_t *t, voice_t *v)
 {
     if (!v->env) {
         v->ph[0] = v->ph[1] = v->ph[2] = 0; v->s[5] = 0; v->s[0] = 0;
@@ -144,7 +144,7 @@ static __attribute__((noinline)) int32_t mt_osc(uint32_t w, uint32_t ph, uint32_
 }
 /* (V10.9.38, the reference's chops) the gate at the note's beat q (Q15): with a PATTERN, its steps sound and the rest
  * a third as loud (V10.9.39), each step cut its last eighth (the gap that makes the chop); STEADY never cut */
-static __attribute__((noinline)) int32_t mt_gate(uint32_t q, uint32_t sp, uint32_t pat, int32_t am, uint32_t pi)
+static __attribute__((noinline, minsize)) int32_t mt_gate(uint32_t q, uint32_t sp, uint32_t pat, int32_t am, uint32_t pi)
 {
     uint32_t pos = (q >> 1) * sp, f = pos & 0xFFFFu;
     int32_t fa;
@@ -168,7 +168,7 @@ static __attribute__((noinline)) int32_t mt_mix(uint32_t w0, uint32_t w1, int32_
     return fr ? x + ((mt_osc(w1, ph, ph2, hp, mo) - x) * fr >> 8) : x;
 }
 /* the gesture at the note's beat q (Q16): its step's "yoy" if PATTERN says that step, times AMOUNT (0 .. 32767) */
-static __attribute__((noinline)) int32_t mt_curve(uint32_t q, uint32_t sp, uint32_t pat, int32_t am, uint32_t pi)
+static __attribute__((noinline, minsize)) int32_t mt_curve(uint32_t q, uint32_t sp, uint32_t pat, int32_t am, uint32_t pi)
 {
     uint32_t pos = (q >> 1) * sp, f = pos & 0xFFFFu, c, k = 1u;   /* (the steps, Q16: q x sp / 2; f within the step) */
     if (pat && !((pat >> ((pos >> 16) & 15u)) & 1u)) return 0;
@@ -202,7 +202,7 @@ static const uint8_t MT_BF[10] = {1, 10, 12, 19, 22, 23, 28, 36, 43, 44};   /* (
 static const param_desc_t MT_BDESC[3] = {{"B", F_ENUM, 0, MT_NB - 1, 0, N_MTB}, {"MODE", F_ENUM, 0, MB_N - 1, 0, N_MTBM},
                                          {"AMT", F_PCT, 0, 127, 0, 0}};
 static __attribute__((noinline)) int32_t lofi_float(uint32_t f, uint32_t t, uint32_t x, int32_t *aux);   /* (eng_lofi.c) */
-static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+static __attribute__((minsize)) void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
     int32_t mo = clamp(p[P_E1] + ((m->shape - (64 << 8)) >> 8), 0, 127), am = clamp(p[P_E6], 0, 127), md;
@@ -247,14 +247,15 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                                                          * in the flash: the bus's RAM code reaches not every function) */
             __typeof__(&mt_mx[0]) X = &mt_mx[(uint32_t)(t - trk) % NTRK];
             uint32_t j;
-            L->m0 = m->amp0; L->m1 = m->amp1;
+            L->m0 = L->m1 = 0;
             for (j = 0; j < 3u; j++) {
                 int32_t o = (dv * 115 >> 7) * (mt_log2((uint32_t)MT_CT[j]) - mt_log2((uint32_t)X->ch[2 + j] + 16u)) >> 7;
                 L->cg[j] = (int32_t)(dx_pow2((uint32_t)(16384 + clamp(o, -3 * 4096, j == 2u ? MT_HIMAX : 3 * 4096))) >> 8);   /* (Q12;
                                                          * V10.9.59: the highs lifted +6 dB at most, were +18: the fizz) */
             }
         }
-        else { if (m->amp0 > L->m0) L->m0 = m->amp0; if (m->amp1 > L->m1) L->m1 = m->amp1; }
+        if (m->amp0 > L->m0) L->m0 = m->amp0;
+        if (m->amp1 > L->m1) L->m1 = m->amp1;
         if (!L->used || v->age >= L->age) {
             L->used = 1; L->age = v->age; L->k = (uint8_t)off; L->ph = v->ph[0]; L->inc = inc;
             L->mo = mo; L->dm = dm; L->md = md; L->gt = gt; L->dgt = dgt;
@@ -307,7 +308,6 @@ static __attribute__((noinline)) void mutant_bus(track_t *t, int32_t *out, uint3
     tsvf_t fx[3];
     if (!L->used) return;
     L->used = 0;
-    for (i = n; i < CTL; i++) acc[i] = 0;              /* (nothing past n) */
     if (n > CTL) n = CTL;
     k = L->k; inc = L->inc; mo = L->mo - (int32_t)k * L->dm; gt = L->gt - (int32_t)k * L->dgt; dclk = X->dclk;   /* (the newest voice's ramps run back to the block's start) */
     {
@@ -328,7 +328,7 @@ static __attribute__((noinline)) void mutant_bus(track_t *t, int32_t *out, uint3
         mo += dm;                                        /* (the gesture's ramp, as the voice's) */
         /* TALK: the three formants, each its band x k (its peak 1) x its gain, over a little of the source (.4) */
         xi = x >> 2;
-        if (!((i - k) & 15u) || !i) {                    /* (the pose every 16 samples from the newest voice's start, the
+        if (!(i & 15u)) {                                /* (the pose every 16 samples, the
                                                          * gesture's ramp; one coefficient site for both kinds) */
             int32_t g = (mo >> 7) > 32767 ? 32767 : mo >> 7;
             uint32_t j, vv = vi < 14u ? vi : 0u, va = MT_VP[vv][0], vb = MT_VP[vv][1];
@@ -395,7 +395,7 @@ static __attribute__((noinline)) void mutant_bus(track_t *t, int32_t *out, uint3
             *e += mn > *e ? (mn - *e) >> 1 : (mn - *e) >> 4;
         }
     }
-    X->sh = clamp(sh, -65536, 65534); X->dclk = dclk;
+    X->sh = sh; X->dclk = dclk;
 }
 static const preset_t MUTANT_PRESETS[] = {
     {"YOY", {25, 70, 88, 5, 0, 2, 127, 0}, {0, 64, 127, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2)},   /* (ATTACK Y) */
