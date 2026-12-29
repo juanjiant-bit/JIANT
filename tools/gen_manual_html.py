@@ -210,10 +210,29 @@ FW = {
                       "es": "El FM-1 como caja de samples: cuatro motores que tocan sonidos grabados (DRUM-S, SAMPLER, GRAIN, EXT), 16 slots, "
                             "REC y CHOP en el aparato. Cada página, perilla y mensaje con el nombre que muestra el aparato."}),
 }
+FW["first"] = dict(brand="FM", ess=None, title='JIANT <span class="fm">FM</span>', inter="https://juanjiant-bit.github.io/JIANT/manual/",
+    ui={"en": {"title": "JIANT FM — Your first 10 minutes", "toc": "Contents", "dl": "Download", "other": ("Español", "first-10-minutes.es.html"),
+               "new": ("Full manual", "manual.html"), "self": "first-10-minutes.html"},
+        "es": {"title": "JIANT FM — Tus primeros 10 minutos", "toc": "Índice", "dl": "Descargar", "other": ("English", "first-10-minutes.html"),
+               "new": ("Manual completo", "manual.es.html"), "self": "first-10-minutes.es.html"}},
+    eyebrow={"en": "First 10 minutes · M-VAVE FM-1", "es": "Primeros 10 minutos · M-VAVE FM-1"},
+    lead={"en": "A beat, a melody, your own sound, a live effect and a saved song, in ten minutes and five stops.",
+          "es": "Un ritmo, una melodía, un sonido tuyo, un efecto en vivo y una canción guardada, en diez minutos y cinco paradas."})
+FW["news"] = dict(brand="FM", ess=None, title='JIANT <span class="fm">FM</span>', inter="https://juanjiant-bit.github.io/JIANT/manual/",
+    ui={"en": {"title": "JIANT FM — What's new", "toc": "Versions", "dl": "Download", "other": ("Español", "whats-new.es.html"),
+               "new": ("Full manual", "manual.html"), "self": "whats-new.html"},
+        "es": {"title": "JIANT FM — Novedades", "toc": "Versiones", "dl": "Descargar", "other": ("English", "whats-new.html"),
+               "new": ("Manual completo", "manual.es.html"), "self": "whats-new.es.html"}},
+    eyebrow={"en": "What's new · M-VAVE FM-1", "es": "Novedades · M-VAVE FM-1"},
+    lead={"en": "What each version of JIANT FM added, newest first.", "es": "Lo que sumó cada versión de JIANT FM, de la más nueva a la más vieja."})
 # the full manuals the generator makes: (firmware, language, source, page in docs/guide)
 MANUALS = [
     ("fm", "en", "docs/MANUAL.md", "manual.html"),
     ("fm", "es", "docs/MANUAL.es.md", "manual.es.html"),
+    ("first", "en", "docs/FIRST-10-MINUTES.md", "first-10-minutes.html"),
+    ("first", "es", "docs/FIRST-10-MINUTES.es.md", "first-10-minutes.es.html"),
+    ("news", "en", "docs/WHATS-NEW.md", "whats-new.html"),
+    ("news", "es", "docs/WHATS-NEW.es.md", "whats-new.es.html"),
     ("ear", "en", "docs/MANUAL-EAR.md", "manual-ear.html"),
     ("ear", "es", "docs/MANUAL-EAR.es.md", "manual-ear.es.html"),
     ("byte", "en", "docs/MANUAL-BYTE.md", "manual-byte.html"),
@@ -342,6 +361,8 @@ PAGES = [
 MD_PAGE = {"docs/MANUAL.md": "manual.html", "docs/MANUAL.es.md": "manual.es.html",
            "docs/MANUAL-EAR.md": "manual-ear.html", "docs/MANUAL-EAR.es.md": "manual-ear.es.html",
            "docs/MANUAL-BYTE.md": "manual-byte.html", "docs/MANUAL-BYTE.es.md": "manual-byte.es.html", "docs/SMK37.md": "smk37.html",
+           "docs/FIRST-10-MINUTES.md": "first-10-minutes.html", "docs/FIRST-10-MINUTES.es.md": "first-10-minutes.es.html",
+           "docs/WHATS-NEW.md": "whats-new.html", "docs/WHATS-NEW.es.md": "whats-new.es.html",
            "ports/mpc-sample/README.md": "mpc-sample.html", "ports/mpc-live/README.md": "mpc-live.html", "ports/README.md": "ports.html",
            "ports/juce-plugin/README.md": "plugin.html"}
 PORT_DOCS = {

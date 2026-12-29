@@ -1,11 +1,11 @@
 # JIANT FM — Primeros pasos
 
-**Para JIANT FM V10.8.48 en el M-VAVE FM-1.** Esta guía es para quien nunca usó un sintetizador ni un secuenciador
+**Para JIANT FM V10.9.78 en el M-VAVE FM-1.** Esta guía es para quien nunca usó un sintetizador ni un secuenciador
 de pasos. Son seis recorridos cortos. Cada uno dice **qué** vas a hacer, **por qué** (la idea en una frase) y **cómo**
 (botón por botón), y termina con un **si no suena o te perdiste**. Los nombres en **negrita** son exactamente los que
 muestra el equipo. Cuando quieras el detalle completo, está en el [manual](MANUAL.es.md).
 
-> *English version: [FIRST-STEPS.md](FIRST-STEPS.md).*
+> *English version: [FIRST-STEPS.md](FIRST-STEPS.md).* · ¿Apurado? [Tus primeros 10 minutos](FIRST-10-MINUTES.es.md).
 
 - [Antes de empezar: el panel en una página](#antes-de-empezar-el-panel-en-una-página)
 - [1. Tu primer ritmo con EUCLID](#1-tu-primer-ritmo-con-euclid)
@@ -120,7 +120,7 @@ y EUCLID puede escribir melodías usando solo esas notas.
 
 4. Apretá **SEQ** (vuelve a EUCLID). En una pista melódica, **KNOB 1** es **HITS** (cuántas notas), **KNOB 2 STEPS**,
    **KNOB 3 ROTATE** y **KNOB 4 ROLE**: **MELODY**, **CHORDS**, **BASS** o **ARP**. Probá HITS 5 y ROLE **MELODY**.
-5. **SELECT** un clic a la derecha: **MELODY**. **CONTOUR** le da la forma (UP, ARCH, WAVE…) y **RANGE** cuántas notas
+5. **SELECT** un clic a la derecha: **MODES**. **KNOB 1 CONTOUR** le da la forma (UP, ARCH, WAVE…) y **KNOB 2 RANGE** cuántas notas
    abarca. Con **OCT+** sale otra melodía con los mismos ajustes.
 6. Para el bajo: **ALGORITHM** a **T4**, en **EUCLID** poné **ROLE BASS** y HITS 4.
 
@@ -147,45 +147,36 @@ y EUCLID puede escribir melodías usando solo esas notas.
 
 ## 3. Tu primer tema
 
-**Qué.** Dos versiones de tu loop, guardadas, y una lista que las toca en orden.
+**Qué.** Dos versiones de tu loop, guardadas, y una canción que las toca en orden.
 
 **Por qué.** Una **parte** (A, B, C o D) es una foto completa de la música: los sonidos, los pasos, el tempo y los
-efectos. **ARRANGE** es una lista de filas, y cada fila dice "esta parte, tantos compases". Así se arma un tema.
+efectos. Una **canción** son las partes en orden, una pasada cada una. Todo se hace con tres botones mantenidos:
+**SAVE** captura, **PLAY** toca una parte, **REC** escribe la canción.
 
 **Cómo**
 
-1. **Primero, un proyecto vacío.** Al prender, la música arranca vacía, pero queda abierto **el último proyecto que
-   usaste**. Si guardás ahí, reemplazás lo que tenía. Pará la música, apretá **SAVE** y girá **SELECT** hasta
-   **PROJECTS**. Con **KNOB 1** elegí un proyecto cuyas cuatro fichas A–D estén oscuras (vacías). Girá **KNOB 2**
-   (**LOAD**) a la derecha hasta que su tarjeta diga **OCT+** y apretá **OCT+**. Tu música sigue igual, y lo que
-   guardes ahora va a ese proyecto.
-2. Apretá **PLAY**. Mantené **SAVE** y apretá **C4**: la pantalla dice **SAVED A**.
+1. **Primero, un proyecto vacío.** Al prender, la música arranca vacía pero sigue abierto **el último proyecto que
+   usaste**: si guardás ahí, reemplazás sus partes. Pará la música, mantené **SAVE**, girá **KNOB 1** hasta un
+   proyecto con los cuatro chips A–D apagados y soltá SAVE. Un proyecto vacío conserva la música que tenés, y desde
+   ahora lo que guardes va ahí. (Uno que tiene música carga su parte A.)
+2. Apretá **PLAY**. Mantené **SAVE** y apretá **F3**: la pantalla dice **SAVED A**. (**G3**, **A3**, **B3**: partes
+   B, C, D.) Seguí editando: la parte queda como la capturaste.
 3. Cambiá algo. Por ejemplo, mutá la batería en EUCLID con **OCT+**, o silenciá la pista 2 con **GLO** + la segunda
-   tecla negra. Después mantené **SAVE** y apretá **D4**: **SAVED B**.
-4. Para escucharlas: **SAVE + F3** toca la A y **SAVE + G3** la B, cada una desde el compás siguiente.
-5. Pará con **PLAY**. Mantené **SAVE** y apretá **G5**: se abre **ARRANGE** y dice **NO ROWS**.
-6. Apretá **OCT+**: **ROW ADDED** (una fila de la parte A, de 4 compases). Con **KNOB 3 BARS** elegís cuántos compases.
-   Apretá **OCT+** otra vez (se copia la fila) y poné esa fila en la parte **B** con **KNOB 2 PART**. Repetí para
-   armar, por ejemplo, A · B · A · B.
-7. Apretá **PLAY**: el tema suena desde el principio. Con **PLAY** otra vez para, y vuelve la música que tenías antes
-   (**SONG END**).
-8. Si querés elegir cómo termina, llevá **KNOB 1** más allá de la última fila (**+ ADD** y después **END**) y elegí
-   **STOP**, **x2…x8** o **REPEAT** con **KNOB 2**.
-9. Dejalo parado unos segundos. Las partes guardadas con SAVE + tecla pasan a la memoria cuando parás, y ARRANGE se
-   guarda solo unos 2 segundos después de cada cambio, con la música parada.
-
-> **En la beta (desde V10.9.47) son tres gestos.** Mantené **SAVE** y apretá **F3** para capturar la música como parte A
-> (G3–B3: B–D); seguí editando, la parte queda como la capturaste. Mantené **PLAY** y apretá **G3** para tocar la
-> parte B en el compás siguiente. Mantené **REC** y tocá las partes en orden (F3 F3 G3 F3…): cada toque suma una vuelta
-> a la canción, **C4** saca la última, **D4** la vacía, y la canción se ve grande. Después mantené **SAVE**, girá
-> **KNOB 3** a **SONG** y apretá **PLAY**. **SAVE + REC** guarda todo. (En la beta ya no está SAVE + C4…F4.)
+   tecla negra. Después **SAVE + G3**: **SAVED B**.
+4. Para escucharlas: mantené **PLAY** y apretá **F3** (A) o **G3** (B). La parte entra en el compás siguiente.
+5. Mantené **REC** y tocá las partes en orden: **F3 F3 G3 F3** da A · A · B · A. Cada toque suma una pasada y la
+   canción se ve en grande. **C4** saca la última pasada, **D4** vacía la canción.
+6. Mantené **SAVE** y apretá **D5** (o girá **KNOB 3**) hasta que diga **PLAY: THE SONG**. Apretá **PLAY**: la
+   canción suena desde el principio. **SAVE + D5** otra vez vuelve a **PLAY: THE PART**.
+7. Pará y **SAVE + REC**: **ALL SAVED**. Las partes y la canción también se escriben solas un par de segundos después
+   de parar, así que la regla es simple: **pará antes de apagar**.
+8. ¿Querés más control (compases por parte, variaciones, escenas)? **SAVE + G5** abre la página de la canción,
+   **ARRANGE**: mirá [el manual, § 7](MANUAL.es.md).
 
 **Si no suena o te perdiste**
 
-- **PART EMPTY**: una fila apunta a una parte que no guardaste.
-- **ADD A SONG ROW**: ARRANGE no tiene filas todavía.
-- Para borrar una fila: parado, en ARRANGE, **KNOB 1** a la fila, **OCT−** (**DELETE SONG ROW?**) y **OCT+**. No se
-  puede deshacer.
+- **SONG PLAYS: STOP IT TO EDIT**: está sonando la canción. Parala, o **SAVE + D5** para que PLAY toque la parte.
+- ¿Capturaste en la parte equivocada? **GLO + G4** te devuelve lo que esa parte tenía antes.
 
 ---
 
@@ -270,8 +261,9 @@ tecla.
 | Qué | Cómo se guarda |
 | --- | --- |
 | La música de ahora | No se guarda sola. Guardala en una parte. |
-| Una parte A–D | **SAVE + C4…F4** (rápido, también sonando) o **SAVE › PART SLOTS** (con nombre, parado). |
-| ARRANGE (las filas) | Sola, unos 2 segundos después de cada cambio, con la música parada. |
+| Una parte A–D | **SAVE + F3…B3** (una captura, también sonando) o **SAVE › PART SLOTS** (con nombre, parado). Va a la memoria sola al parar. |
+| La canción (REC + F3…B3, ARRANGE) | Sola, unos 2 segundos después de cada cambio, con la música parada. |
+| Todo, ya | **SAVE + REC** (parado): **ALL SAVED**. |
 | Un tema entero en otro proyecto | **SAVE › PROJECTS**, **KNOB 4 SAVE** (parado). |
 | Un sonido suelto | **SAVE › USER** (32 lugares). |
 | La copia automática | Solo si activás **MENU › SYSTEM › RESTORE** (RESTORE LAST, que viene en OFF). Escribe 10 s después del último cambio, con la música parada, y nunca al apagar. |
@@ -284,8 +276,9 @@ trabajando en él como en cualquier proyecto, abrilo: **PROJECTS**, **KNOB 1** a
 
 > ### ⚠ Antes de guardar encima de un tema
 >
-> - **SAVE + C4…F4** y **SAVE + OCT+** no preguntan nada: reemplazan esa parte al instante (**SAVED A**).
-> - **Al prender** queda abierto el último proyecto que usaste. Un SAVE + C4 sobre la música nueva pisa su parte A.
+> - **SAVE + F3…B3** y **SAVE + OCT+** no preguntan nada: reemplazan esa parte al instante (**SAVED A**).
+>   **GLO + G4** enseguida te devuelve la parte como estaba.
+> - **Al prender** queda abierto el último proyecto que usaste. Un SAVE + F3 sobre la música nueva pisa su parte A.
 >   Antes, abrí un proyecto vacío (recorrido 3, paso 1).
 > - En **PART SLOTS**, si la parte ya tiene algo, pregunta **OVERWRITE PROJECT A?** (dice PROJECT y la letra de la
 >   parte). **OCT+** te lleva a NAME, y en NAME todavía podés cancelar con **OCT−**. **OCT+** en NAME escribe.
@@ -296,7 +289,7 @@ trabajando en él como en cualquier proyecto, abrilo: **PROJECTS**, **KNOB 1** a
 > - Después del **GENERATOR**, SAVE propone el proyecto que tenías abierto. Elegí otro con **KNOB 1**.
 > - Mantener **SAVE** y girar **KNOB 1** cambia de proyecto y carga su parte A: la música que no guardaste se pierde,
 >   y UNDO no la recupera.
-> - **UNDO no deshace un guardado.**
+> - **UNDO no deshace un guardado en PROJECTS o PART SLOTS.**
 > - Si guardaste con SAVE + tecla mientras sonaba, **pará antes de apagar**: recién ahí pasa a la memoria.
 > - Para tener todo a salvo: hacé un backup completo con el editor web (**Save backup**). Ver
 >   [el manual, § 15](MANUAL.es.md#15-herramientas-web-emulador-instalador-editor-backup).

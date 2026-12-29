@@ -444,6 +444,7 @@ footer .tm{flex-basis:100%;letter-spacing:0}
       <span class="go" data-i18n="mi_go">Open the manual →</span>
     </a>
     <div class="docs">
+      <a class="doc brk" id="first10" href="docs/guide/first-10-minutes.html"><span class="t">START</span><h3 data-i18n="m0_h">Your first 10 minutes</h3><p data-i18n="m0_p">A beat, a melody, a sound, a live effect and a saved song. No video needed.</p><span class="go" data-i18n="m0_go">first-10-minutes.html →</span></a>
       <a class="doc brk" href="docs/guide/manual.html"><span class="t">EN</span><h3 data-i18n="m1_h">User manual</h3><p data-i18n="m1_p">Every page, layer and engine, in English.</p><span class="go">manual.html →</span></a>
       <a class="doc brk" href="docs/guide/manual.es.html"><span class="t">ES</span><h3 data-i18n="m2_h">Manual de usuario</h3><p data-i18n="m2_p">The same manual, in Spanish.</p><span class="go">manual.es.html →</span></a>
       <a class="doc brk" href="https://juanjiant-bit.github.io/JIANT/docs/cheatsheet-controls.pdf" target="_blank" rel="noopener"><span class="t">PDF</span><h3 data-i18n="m3_h">Controls cheat sheet</h3><p data-i18n="m3_p">Buttons, layers and combinations on one page.</p><span class="go">cheatsheet-controls.pdf ↗</span></a>
@@ -713,6 +714,7 @@ const BEAT=60/118,BAR=4*BEAT;
     nv6_o:'pantalla',nv6_h:'La pantalla dice dónde',nv6_p:'Arriba las pestañas son los grupos de la sección, un punto por página; abajo, SECCIÓN · GRUPO · página y n/N.',
     m_eb:'Aprender',m_h2:'Manual y cheat sheets',m_in:'El manual completo explica cada página y cada perilla. Las cheat sheets resumen los controles y las páginas de sonido en una hoja cada una, para tener al lado del FM-1.',
     mi_k:'Nuevo · manual interactivo',mi_h:'El manual interactivo',mi_p:'Tocá cualquier control del FM-1 y mirá qué hace solo, mantenido y en combinación, con las pantallas reales del firmware. Buscá cada comando, seguí recetas paso a paso, ponete al día con las novedades.',mi_go:'Abrir el manual →',
+    m0_h:'Tus primeros 10 minutos',m0_p:'Un ritmo, una melodía, un sonido, un efecto en vivo y una canción guardada. Sin video.',m0_go:'first-10-minutes.es.html →',
     m1_h:'User manual',m1_p:'Cada página, capa y motor, en inglés.',m2_h:'Manual de usuario',m2_p:'El mismo manual, en castellano.',m3_h:'Cheat sheet de controles',m3_p:'Botones, capas y combinaciones en una página.',m4_h:'Cheat sheet de sonido',m4_p:'Motores, filtro, envolventes y efectos en una página.',
     n_eb:'Lo que viene',n_h2:'Próximas actualizaciones',n_in:'Lo que se está construyendo y probando en el laboratorio ahora. Las fechas dependen de las pruebas en FM-1 reales.',
     r1:'Placas de audio en USB HOST, Bluetooth AIR',r2:'Producto aparte, muy pronto',r3:'Visuales en vivo',r4:'Buses de FX A–D, ruteados por pista',r5:'JIANT en el SMK',r_test:'EN PRUEBA',r_test2:'SALIÓ · 1.0',r_lab:'EN EL LAB',r_lab2:'EN EL LAB',r_plan:'PLANEADO',r_more:'más ideas de la comunidad',
@@ -939,7 +941,7 @@ const BEAT=60/118,BAR=4*BEAT;
     document.querySelectorAll('[data-i18n]').forEach(el=>{const v=d[el.getAttribute('data-i18n')];if(typeof v==='string')el.textContent=v;});
     document.querySelectorAll('.lang button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===l)));
     const nm=document.getElementById('navmap'),nl=document.getElementById('navmap-link'),sf=l==='es'?'.es':'';
-    if(nm){nm.src='docs/navigation-map'+sf+'.png';}if(nl){nl.href='docs/navigation-map'+sf+'.svg';}
+    if(nm){nm.src='docs/navigation-map'+sf+'.png';}const f10=document.getElementById('first10');if(f10){f10.href='docs/guide/first-10-minutes'+sf+'.html';}if(nl){nl.href='docs/navigation-map'+sf+'.svg';}
     try{localStorage.setItem('jiant-lang',l);}catch(e){}}
   document.querySelectorAll('.lang button').forEach(b=>b.addEventListener('click',()=>set(b.dataset.lang)));
   let l=null;try{l=localStorage.getItem('jiant-lang');}catch(e){}

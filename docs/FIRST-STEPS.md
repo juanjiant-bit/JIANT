@@ -1,11 +1,11 @@
 # JIANT FM — First steps
 
-**For JIANT FM V10.8.48 on the M-VAVE FM-1.** This guide is for someone who has never used a synth or a step
+**For JIANT FM V10.9.78 on the M-VAVE FM-1.** This guide is for someone who has never used a synth or a step
 sequencer. It has six short tours. Each one says **what** you will do, **why** (the idea in one sentence) and **how**
 (button by button), and ends with an **if it doesn't sound, or you're lost** tip. The names in **bold** are exactly the
 ones the device shows. The full detail is in the [manual](MANUAL.md).
 
-> *Versión en español: [FIRST-STEPS.es.md](FIRST-STEPS.es.md).*
+> *Versión en español: [FIRST-STEPS.es.md](FIRST-STEPS.es.md).* · In a hurry? [Your first 10 minutes](FIRST-10-MINUTES.md).
 
 - [Before you start: the panel on one page](#before-you-start-the-panel-on-one-page)
 - [1. Your first beat with EUCLID](#1-your-first-beat-with-euclid)
@@ -120,8 +120,8 @@ can write melodies using only those notes.
 
 4. Press **SEQ** (back to EUCLID). On a melodic track **KNOB 1** is **HITS** (how many notes), then **KNOB 2 STEPS**,
    **KNOB 3 ROTATE** and **KNOB 4 ROLE**: **MELODY**, **CHORDS**, **BASS** or **ARP**. Try HITS 5 and ROLE **MELODY**.
-5. **SELECT** one click right: **MELODY**. **CONTOUR** gives the melody its shape (UP, ARCH, WAVE…) and **RANGE** how
-   many notes it spans. **OCT+** gives another melody with the same settings.
+5. **SELECT** one click right: **MODES**. **KNOB 1 CONTOUR** gives the melody its shape (UP, ARCH, WAVE…) and
+   **KNOB 2 RANGE** how many notes it spans. **OCT+** gives another melody with the same settings.
 6. For the bass: **ALGORITHM** to **T4**, and on **EUCLID** set **ROLE BASS** and HITS 4.
 
 **How: or record it yourself**
@@ -147,45 +147,36 @@ can write melodies using only those notes.
 
 ## 3. Your first song
 
-**What.** Two versions of your loop, saved, and a list that plays them in order.
+**What.** Two versions of your loop, saved, and a song that plays them in order.
 
 **Why.** A **part** (A, B, C or D) is a complete snapshot of the music: the sounds, the steps, the tempo and the
-effects. **ARRANGE** is a list of rows, and each row says "this part, for this many bars". That is how a song is built.
+effects. A **song** is the parts in order, one pass each. Three held buttons do it all: **SAVE** captures, **PLAY**
+plays a part, **REC** writes the song.
 
 **How**
 
-1. **First, an empty project.** At power-on the music starts empty, but **the last project you used** is still open.
-   If you save there, you replace what it had. Stop the music, press **SAVE** and turn **SELECT** to **PROJECTS**.
-   With **KNOB 1** pick a project whose four A–D chips are dark (empty). Turn **KNOB 2** (**LOAD**) right until its
-   card says **OCT+**, and press **OCT+**. Your music stays as it is, and from now on what you save goes into that
-   project.
-2. Press **PLAY**. Hold **SAVE** and press **C4**: the screen says **SAVED A**.
+1. **First, an empty project.** At power-on the music starts empty, but **the last project you used** is still open:
+   saving there replaces its parts. Stop the music, hold **SAVE**, turn **KNOB 1** to a project whose four A–D chips
+   are dark, and let go of SAVE. An empty project keeps the music you have, and from now on what you save goes into
+   it. (A project that has music loads its part A instead.)
+2. Press **PLAY**. Hold **SAVE** and press **F3**: the screen says **SAVED A**. (**G3**, **A3**, **B3**: parts B, C,
+   D.) Keep editing: the part stays as you captured it.
 3. Change something. For example, mutate the drums on EUCLID with **OCT+**, or mute track 2 with **GLO** + the second
-   black key. Then hold **SAVE** and press **D4**: **SAVED B**.
-4. To hear them: **SAVE + F3** plays A and **SAVE + G3** plays B, each one from the next bar.
-5. Stop with **PLAY**. Hold **SAVE** and press **G5**: **ARRANGE** opens and says **NO ROWS**.
-6. Press **OCT+**: **ROW ADDED** (a row of part A, 4 bars long). **KNOB 3 BARS** sets how many bars it lasts. Press
-   **OCT+** again (the row is copied) and set that row to part **B** with **KNOB 2 PART**. Repeat until you have, for
-   example, A · B · A · B.
-7. Press **PLAY**: the song plays from the top. **PLAY** again stops it, and the music you had before comes back
-   (**SONG END**).
-8. To choose how it ends, turn **KNOB 1** past the last row (**+ ADD**, then **END**) and pick **STOP**, **x2…x8** or
-   **REPEAT** with **KNOB 2**.
-9. Leave it stopped for a few seconds. Parts saved with SAVE + a key go to memory once you stop, and ARRANGE saves
-   itself about 2 seconds after each change, while stopped.
-
-> **In the beta (since V10.9.47) it takes three gestures.** Hold **SAVE** and press **F3** to capture the music as part A
-> (G3–B3: B–D); keep editing, the part stays as captured. Hold **PLAY** and press **G3** to play part B on the next
-> bar. Hold **REC** and tap the parts in order (F3 F3 G3 F3…): each tap adds one pass to the song, **C4** takes the
-> last one away, **D4** empties it, and the song is shown large. Then hold **SAVE**, turn **KNOB 3** to **SONG** and
-> press **PLAY**. **SAVE + REC** saves everything. (SAVE + C4…F4 is gone in the beta.)
+   black key. Then **SAVE + G3**: **SAVED B**.
+4. To hear them: hold **PLAY** and press **F3** (A) or **G3** (B). The part comes in on the next bar.
+5. Hold **REC** and tap the parts in order: **F3 F3 G3 F3** gives A · A · B · A. Each tap adds one pass, and the song
+   is shown large. **C4** takes the last pass away, **D4** empties the song.
+6. Hold **SAVE** and press **D5** (or turn **KNOB 3**) until it says **PLAY: THE SONG**. Press **PLAY**: the song plays
+   from the top. **SAVE + D5** again goes back to **PLAY: THE PART**.
+7. Stop, then **SAVE + REC**: **ALL SAVED**. The parts and the song also go to memory by themselves a couple of seconds
+   after you stop, so the rule is simple: **stop before you power off**.
+8. Want more control (bars per part, variations, scenes)? **SAVE + G5** opens the song page, **ARRANGE**: see
+   [the manual, § 7](MANUAL.md#7-arrange-songs-sections-and-scenes).
 
 **If it doesn't sound, or you're lost**
 
-- **PART EMPTY**: a row points at a part you haven't saved.
-- **ADD A SONG ROW**: ARRANGE has no rows yet.
-- To delete a row: stopped, on ARRANGE, **KNOB 1** to the row, **OCT−** (**DELETE SONG ROW?**), then **OCT+**. It
-  cannot be undone.
+- **SONG PLAYS: STOP IT TO EDIT**: the song is playing. Stop it, or **SAVE + D5** so PLAY plays the part.
+- A capture went into the wrong part? **GLO + G4** gives back what that part had before.
 
 ---
 
@@ -270,8 +261,9 @@ much of it goes into each effect. A **punch-in** is an effect that lasts only wh
 | What | How it is saved |
 | --- | --- |
 | The music now | Not by itself. Save it into a part. |
-| A part A–D | **SAVE + C4…F4** (quick, also while playing) or **SAVE › PART SLOTS** (with a name, stopped). |
-| ARRANGE (the rows) | By itself, about 2 seconds after each change, while stopped. |
+| A part A–D | **SAVE + F3…B3** (a capture, also while playing) or **SAVE › PART SLOTS** (with a name, stopped). Into memory by itself once stopped. |
+| The song (REC + F3…B3, ARRANGE) | By itself, about 2 seconds after each change, while stopped. |
+| Everything, now | **SAVE + REC** (stopped): **ALL SAVED**. |
 | A whole song into another project | **SAVE › PROJECTS**, **KNOB 4 SAVE** (stopped). |
 | A single sound | **SAVE › USER** (32 slots). |
 | The automatic copy | Only if you turn on **MENU › SYSTEM › RESTORE** (RESTORE LAST, OFF by default). It writes 10 s after the last change, while stopped, and never at power-off. |
@@ -284,8 +276,9 @@ it like any other project, open it: **PROJECTS**, **KNOB 1** to the project, **K
 
 > ### ⚠ Before you save over a song
 >
-> - **SAVE + C4…F4** and **SAVE + OCT+** never ask: they replace that part at once (**SAVED A**).
-> - **At power-on** the last project you used is open. A SAVE + C4 of new music writes over its part A. Open an empty
+> - **SAVE + F3…B3** and **SAVE + OCT+** never ask: they replace that part at once (**SAVED A**). **GLO + G4** right
+>   after gives the part back as it was.
+> - **At power-on** the last project you used is open. A SAVE + F3 of new music writes over its part A. Open an empty
 >   project first (tour 3, step 1).
 > - On **PART SLOTS**, if the part already holds something, it asks **OVERWRITE PROJECT A?** (it says PROJECT plus
 >   the part's letter). **OCT+** takes you to NAME, and you can still cancel there with **OCT−**. **OCT+** on NAME
@@ -297,7 +290,7 @@ it like any other project, open it: **PROJECTS**, **KNOB 1** to the project, **K
 > - After the **GENERATOR**, SAVE offers the project you had open. Pick another one with **KNOB 1**.
 > - Holding **SAVE** and turning **KNOB 1** switches project and loads its part A: unsaved music is lost, and UNDO
 >   can't bring it back.
-> - **UNDO does not undo a save.**
+> - **UNDO does not undo a save into PROJECTS or PART SLOTS.**
 > - If you saved with SAVE + a key while playing, **stop before you power off**: only then does it reach memory.
 > - To keep everything safe, make a complete backup with the web editor (**Save backup**). See
 >   [the manual, § 15](MANUAL.md#15-web-tools-emulator-installer-editor-backup).
