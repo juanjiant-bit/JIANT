@@ -64,7 +64,7 @@ static struct { int32_t ch[5], f[6], bd, lw, dc, sh; uint32_t dclk; } mt_mx[NTRK
 static int32_t mt_acc[2][CTL] __attribute__((section(".pool")));   /* (the .bss full) */
 /* the newest voice's (age .. dgt); fa0 fa1 fk the first voice's level ramp (one voice: its wave as it is, wt 0), m0 m1
  * the loudest's (the sum weighted, wt 1); in .eu_keep (the pool's headroom), cleared by mutant_note_on from silence */
-static struct { uint32_t age, ph, inc; int32_t mo, dm, md, gt, dgt, fa0, fa1, m0, m1, cg[3]; uint8_t k, fk, used, wt; } mt_ld[2]
+static struct { uint32_t age, ph, inc; int32_t mo, dm, md, gt, dgt, m0, m1, cg[3]; uint8_t k, used; } mt_ld[2]
     __attribute__((section(".eu_keep.mtl")));
 #define MT_RAMP(a0, a1, i) ((a0) + ((((a1) - (a0)) * (int32_t)(i) + (((((a1) - (a0)) * (int32_t)(i)) >> 31) & (CTL - 1))) >> CTL_LOG2))   /* (amp_at's) */
 #ifndef MT_CT_
@@ -190,16 +190,6 @@ static inline int32_t mt_bp(const tsvf_t *c, int32_t in, int32_t *st)
                                                          * preset, vowel and note at full DRIVE, the products' room 262,000) */
     return v1;
 }
-/* the three formants at the gesture g (Q15): the vowel pair's closed -> open; their coefficients and gains (Q8)
- * (V10.9.65: ATTACK's onsets W and Y gone with it, SUB on its knob) */
-static inline __attribute__((always_inline)) void mt_pose(uint32_t vi, int32_t g, tsvf_t *f, int32_t *gn)
-{
-    uint32_t i, a = MT_VP[vi][0], b = MT_VP[vi][1];
-    for (i = 0; i < 3u; i++) {
-        tsvf_coef_k(&f[i], MT_VW[a].c[i] + ((MT_VW[b].c[i] - MT_VW[a].c[i]) * g >> 15), MT_KQ);
-        gn[i] = MT_VW[a].g[i] + ((MT_VW[b].g[i] - MT_VW[a].g[i]) * g >> 15);
-    }
-}
 /* (V10.9.65, the owner: "formas de onda más complejas, podría pedir de otros engines tipo float", "doble forma de onda
  * con modos de interacción") the second wave B (EDIT > MORE: core.h P_MTBW P_MTBM P_MTBA): OFF, MUTANT's six, or ten of
  * FLOAT's formulas (eng_lofi.c lofi_float, their steps on the song's 16ths from the note), and how it meets A: MIX
@@ -252,17 +242,12 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         uint32_t c = MC_CPU() & 1u, off = vo_off_c[c];
         int32_t *acc = mt_acc[c] + off;
         __typeof__(&mt_ld[0]) L = &mt_ld[c];
-        if (L->used && !L->wt) {                         /* (a second voice: the first's wave weighted by its level) */
-            uint32_t j;
-            for (j = L->fk; j < CTL; j++) mt_acc[c][j] = mt_acc[c][j] * MT_RAMP(L->fa0, L->fa1, j - L->fk) >> 2;
-            L->m0 = L->fa0; L->m1 = L->fa1; L->wt = 1;
-        }
         if (!L->used) {                                  /* (the first voice: its level; the CHAIN's gains for the bus,
                                                          * from its bands' levels: p DRIVE's, three OTTs at the top; here,
                                                          * in the flash: the bus's RAM code reaches not every function) */
             __typeof__(&mt_mx[0]) X = &mt_mx[(uint32_t)(t - trk) % NTRK];
             uint32_t j;
-            L->fa0 = m->amp0; L->fa1 = m->amp1; L->fk = (uint8_t)off;
+            L->m0 = m->amp0; L->m1 = m->amp1;
             for (j = 0; j < 3u; j++) {
                 int32_t o = (dv * 115 >> 7) * (mt_log2((uint32_t)MT_CT[j]) - mt_log2((uint32_t)X->ch[2 + j] + 16u)) >> 7;
                 L->cg[j] = (int32_t)(dx_pow2((uint32_t)(16384 + clamp(o, -3 * 4096, j == 2u ? MT_HIMAX : 3 * 4096))) >> 8);   /* (Q12;
@@ -274,7 +259,6 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             L->used = 1; L->age = v->age; L->k = (uint8_t)off; L->ph = v->ph[0]; L->inc = inc;
             L->mo = mo; L->dm = dm; L->md = md; L->gt = gt; L->dgt = dgt;
         }
-        uint32_t wt = mt_ld[c].wt;
         for (i = 0; i < n; i++) {
             int32_t mi = mb + ((127 - mb) * (mo >> 7) >> 15), x, a;
             {   /* A (B first: FM bends A's phase), then the two met */
@@ -296,8 +280,8 @@ static void mutant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             }
             mo += dm;
             x = softclip(x * drv >> 12) >> 1;
-            if (!wt) acc[i] = x;                         /* (one voice: as it is) */
-            else { a = amp_at(m, i); acc[i] += x * a >> 2; }   /* (its level, Q15; |x| < 2^14: eight voices within 2^30) */
+            a = amp_at(m, i);                            /* (its level, Q15) */
+            acc[i] += x * a >> 2;                        /* (|x| < 2^14: eight voices within 2^30) */
             if (v->ph[0] + inc < v->ph[0]) {             /* (V10.9.50: the cycle's wrap, the half phase on) */
                 v->s[5] ^= 1;
                 if (bm == MB_SYNC) v->ph[2] = 0;         /* (V10.9.65: SYNC, B restarted) */
@@ -328,7 +312,7 @@ static __attribute__((noinline)) void mutant_bus(track_t *t, int32_t *out, uint3
     k = L->k; inc = L->inc; mo = L->mo - (int32_t)k * L->dm; gt = L->gt - (int32_t)k * L->dgt; dclk = X->dclk;   /* (the newest voice's ramps run back to the block's start) */
     {
     int32_t dm = L->dm, dgt = L->dgt, bd = X->bd, lw = X->lw, dc = X->dc, c0 = ch[0], c1 = ch[1];
-    uint32_t wt = L->wt, ph = L->ph - k * inc;
+    uint32_t ph = L->ph - k * inc;
     /* (V10.9.59-60) the hold past DRIVE MT_HOLD0 (64), its share 0 -> 5/8 from there to 127 (its images harmonic: the
      * grit), the crush past 110 (CRUSH and its kind there) */
     ds = dv > MT_HOLD0 ? 5080u * 97391u / (inc | 1u) : 0u;
@@ -338,23 +322,31 @@ static __attribute__((noinline)) void mutant_bus(track_t *t, int32_t *out, uint3
     dg = 4096 + dv * 96;                                 /* (the CHAIN's clipper) */
     cgn[0] = L->cg[0]; cgn[1] = L->cg[1]; cgn[2] = L->cg[2]; ea[0] = ea[1] = ea[2] = 0;   /* (the CHAIN's gains: mutant_render's) */
     for (i = 0; i < n; i++) {
-        int32_t A = wt ? MT_RAMP(L->m0, L->m1, i) : i < L->fk ? 0 : MT_RAMP(L->fa0, L->fa1, i - L->fk), x, y, xi, sm;   /* (the loudest's level) */
-        x = !wt ? acc[i] : A >= 4 ? acc[i] / (A >> 2) : 0;   /* (the sum at the loudest's level) */
+        int32_t A = MT_RAMP(L->m0, L->m1, i), x, y, xi, sm;   /* (the loudest's level) */
+        x = A >= 4 ? acc[i] / (A >> 2) : 0;              /* (the sum at the loudest's level) */
         acc[i] = 0;
         mo += dm;                                        /* (the gesture's ramp, as the voice's) */
         /* TALK: the three formants, each its band x k (its peak 1) x its gain, over a little of the source (.4) */
         xi = x >> 2;
-        if (vi >= 14u) {                                 /* (V10.9.61) LP: the classic wobble, a resonant low pass the
+        if (!((i - k) & 15u) || !i) {                    /* (the pose every 16 samples from the newest voice's start, the
+                                                         * gesture's ramp; one coefficient site for both kinds) */
+            int32_t g = (mo >> 7) > 32767 ? 32767 : mo >> 7;
+            uint32_t j, vv = vi < 14u ? vi : 0u, va = MT_VP[vv][0], vb = MT_VP[vv][1];
+            for (j = 0; j < 3u; j++) {
+                int32_t cut = MT_VW[va].c[j] + ((MT_VW[vb].c[j] - MT_VW[va].c[j]) * g >> 15), kq = MT_KQ;
+                gn[j] = MT_VW[va].g[j] + ((MT_VW[vb].g[j] - MT_VW[va].g[j]) * g >> 15);
+                if (vi >= 14u)                           /* (V10.9.61) LP: the classic wobble, a resonant low pass the
                                                          * gesture opens (~150 Hz .. 4.5 kHz); NOTCH: a band cut sweeping
                                                          * 300 Hz .. 3 kHz (hollow, neuro) */
-            int32_t g = (mo >> 7) > 32767 ? 32767 : mo >> 7, bp;
-            if (!((i - k) & 15u) || !i)
-                tsvf_coef_k(&fx[0], vi == 14u ? 8300 + (17700 * g >> 15) : 11900 + (12000 * g >> 15), vi == 14u ? 1300 : 2600);
-            bp = mt_bp(&fx[0], xi, &X->f[0]);
+                    cut = vi == 14u ? 8300 + (17700 * g >> 15) : 11900 + (12000 * g >> 15), kq = vi == 14u ? 1300 : 2600;
+                tsvf_coef_k(&fx[j], cut, kq);
+                if (vi >= 14u) break;
+            }
+        }
+        if (vi >= 14u) {
+            int32_t bp = mt_bp(&fx[0], xi, &X->f[0]);
             y = vi == 14u ? X->f[1] * 3 : x - ((bp * 2600 >> 12) << 2);
         } else {
-            if (!((i - k) & 15u) || !i)                  /* (the pose every 16 samples from the newest voice's start, the gesture's ramp) */
-                mt_pose(vi, (mo >> 7) > 32767 ? 32767 : mo >> 7, fx, gn);
             sm = ((mt_bp(&fx[0], xi, &X->f[0]) * MT_KQ >> 12) * gn[0] + (mt_bp(&fx[1], xi, &X->f[2]) * MT_KQ >> 12) * gn[1] +
                   (mt_bp(&fx[2], xi, &X->f[4]) * MT_KQ >> 12) * gn[2]) >> 8;
             y = (x * 102 >> 8) + (sm * 14304 >> 8);
@@ -404,7 +396,6 @@ static __attribute__((noinline)) void mutant_bus(track_t *t, int32_t *out, uint3
         }
     }
     X->sh = clamp(sh, -65536, 65534); X->dclk = dclk;
-    L->wt = 0;
 }
 static const preset_t MUTANT_PRESETS[] = {
     {"YOY", {25, 70, 88, 5, 0, 2, 127, 0}, {0, 64, 127, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 0), PAT(2)},   /* (ATTACK Y) */
