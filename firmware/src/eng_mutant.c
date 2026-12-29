@@ -64,7 +64,7 @@ static struct { int32_t ch[5], f[6], bd, lw, dc, sh; uint32_t dclk; } mt_mx[NTRK
 static int32_t mt_acc[2][CTL] __attribute__((section(".pool")));   /* (the .bss full) */
 /* the newest voice's (age .. dgt); fa0 fa1 fk the first voice's level ramp (one voice: its wave as it is, wt 0), m0 m1
  * the loudest's (the sum weighted, wt 1); in .eu_keep (the pool's headroom), cleared by mutant_note_on from silence */
-static struct { uint32_t ph, inc; int32_t mo, dm, md, gt, dgt, m0, m1, cg[3]; uint8_t used; } mt_ld[2]
+static struct { uint32_t age, ph, inc; int32_t mo, dm, md, gt, dgt, m0, m1, cg[3]; uint8_t used; } mt_ld[2]
     __attribute__((section(".eu_keep.mtl")));
 #define MT_RAMP(a0, a1, i) ((a0) + ((((a1) - (a0)) * (int32_t)(i) + (((((a1) - (a0)) * (int32_t)(i)) >> 31) & (CTL - 1))) >> CTL_LOG2))   /* (amp_at's) */
 #ifndef MT_CT_
@@ -259,8 +259,8 @@ static __attribute__((minsize)) void mutant_render(track_t *t, voice_t *v, int32
         }
         if (m->amp0 > L->m0) L->m0 = m->amp0;
         if (m->amp1 > L->m1) L->m1 = m->amp1;
-        {                                                /* (the last voice rendered: its gesture, chop and cycle) */
-            L->used = 1; L->ph = v->ph[0]; L->inc = inc;
+        if (!L->used || v->age >= L->age) {
+            L->used = 1; L->age = v->age; L->ph = v->ph[0]; L->inc = inc;
             L->mo = mo; L->dm = dm; L->md = md; L->gt = gt; L->dgt = dgt;
         }
         for (i = 0; i < n; i++) {
@@ -385,17 +385,20 @@ static __attribute__((noinline, minsize)) void mutant_bus(track_t *t, int32_t *o
                 y += (u - cc - (cc * 3 >> 4)) * MT_BODY >> 8;
             }
         }
-        {   uint32_t sg = ((ph >> 20) * ds) >> 12;       /* (the voice's cycle's step; no hold, ds 0: hm 0 too) */
-            if (sg != dclk) dclk = sg, sh = y; }
+        if (!ds) sh = y;
+        else { uint32_t sg = ((ph >> 20) * ds) >> 12;    /* (the newest voice's cycle's step) */
+               if (sg != dclk) dclk = sg, sh = y; }
         ph += inc;
         y += (sh - y) * hm >> 8;                         /* (the hold, up to 5/8 in: its images ~-8 dB) */
-        y = y >> cq << cq;
+        y = cq ? y >> cq << cq : y;
         y = clamp(y, -200000, 200000) >> 1;
         {   /* the CHAIN: three bands, each to its target, then the clipper */
             int32_t lo, mi2, hi;
             c0 += (y - c0) * 700 >> 15; c1 += (y - c1) * MT_SPL >> 15;
             lo = c0; mi2 = c1 - c0; hi = y - c1;
-            ea[0] += (uint32_t)(lo < 0 ? -lo : lo); ea[1] += (uint32_t)(mi2 < 0 ? -mi2 : mi2); ea[2] += (uint32_t)(hi < 0 ? -hi : hi);
+            if (!(i & 3u)) {                             /* (V10.9.62: the levels a sample in four, the CPU's) */
+                ea[0] += (uint32_t)(lo < 0 ? -lo : lo); ea[1] += (uint32_t)(mi2 < 0 ? -mi2 : mi2); ea[2] += (uint32_t)(hi < 0 ? -hi : hi);
+            }
             y = (lo * cgn[0] + mi2 * cgn[1] + hi * cgn[2]) >> 12;
             y = mt_sclip(clamp(y, -120000, 120000) * dg >> 12) >> 1;   /* (the clipper) */
         }
@@ -412,7 +415,7 @@ static __attribute__((noinline, minsize)) void mutant_bus(track_t *t, int32_t *o
     {   /* the bands' levels: their block's mean, up at once, down ~25 ms */
         uint32_t j;
         for (j = 0; j < 3u; j++) {
-            int32_t mn = (int32_t)(ea[j] / (n ? n : 1u)), *e = &ch[2 + j];
+            int32_t mn = (int32_t)(ea[j] * 4u / (n ? n : 1u)), *e = &ch[2 + j];
             *e += mn > *e ? (mn - *e) >> 1 : (mn - *e) >> 4;
         }
     }
