@@ -207,7 +207,7 @@ static const char *menu_short(uint32_t row)          /* a card's label: the row'
     static const struct { uint8_t row; char s[9]; } SH[] = {
         {MI_SCROFF, "SCR OFF"}, {MI_ACCEL, "ACCEL"}, {MI_BPMLOCK, "BPM LK"}, {MI_SCLLED, "SCL LEDS"}, {MI_LOWCUT, "SPK EQ"}, {MI_USB, "USB LVL"},
         {MI_CLKLVL, "CLICK LV"}, {MI_RESTORE, "RESTORE"}, {MI_CPU, "CORES"}, {MI_CLOCK, "CPU MHZ"}, {MI_BT, "BT"}, {MI_PANEL, "CALIBR"},
-        {MI_AT, "AFTERT"}, {MI_VLEARN, "V.LEARN"}};
+        {MI_AT, "AFTERT"}, {MI_VLEARN, "V.LEARN"}, {MI_GENOFF, "GEN"}, {MI_RECUNDO, "R.UNDO"}};   /* (V10.9.77: the cards cut them) */
     uint32_t k;
     for (k = 0; k < NELEM(SH); k++)
         if (SH[k].row == row)

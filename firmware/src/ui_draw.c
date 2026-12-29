@@ -2318,14 +2318,21 @@ static void vis_zt(int32_t x, int32_t y, uint32_t z, const char *s, uint16_t fg,
     cv_zm = 0;
 }
 /* the width vis_name draws s in, mw at most (its face and spacing as vis_name picks them) */
+static int32_t vis_chars_w(const aafont_t *f, const char *s)   /* (V10.9.77) as vis_name draws it: a letter at a time */
+{
+    char ch[2] = {0, 0};
+    int32_t w = 0;
+    for (; *s; s++) ch[0] = *s, w += text_w(f, ch);
+    return w;
+}
 static int32_t vis_name_w(const char *s, int32_t mw)
 {
     int32_t n = 0, w;
     while (s[n])
         n++;
-    if ((w = text_w(&AF_M, s) + 2 * (n - 1)) <= mw) return w;
-    if ((w = text_w(&AF_S, s) + 2 * (n - 1)) <= mw) return w;
-    if ((w = text_w(&AF_S, s) + (n - 1)) <= mw) return w;
+    if (text_w(&AF_M, s) + 2 * (n - 1) <= mw) return (w = vis_chars_w(&AF_M, s) + 2 * (n - 1)) < mw ? w : mw;
+    if (text_w(&AF_S, s) + 2 * (n - 1) <= mw) return (w = vis_chars_w(&AF_S, s) + 2 * (n - 1)) < mw ? w : mw;
+    if (text_w(&AF_S, s) + (n - 1) <= mw) return (w = vis_chars_w(&AF_S, s) + (n - 1)) < mw ? w : mw;
     return mw;
 }
 static void vis_name(int32_t x, int32_t y, const char *s, uint16_t fg, int32_t mw)
@@ -2347,6 +2354,8 @@ static void vis_name(int32_t x, int32_t y, const char *s, uint16_t fg, int32_t m
         return;
     }
     y = foot - (f == &AF_M ? AF_M_CAP_H + AF_M_CAP_Y : AF_S_CAP_H + AF_S_CAP_Y);
+    if (x + vis_chars_w(f, s) + sp * (n - 1) > 238)   /* (V10.9.77, the UI lint: "DECAY", "KEY MAP" cut at the right) */
+        x = 238 - vis_chars_w(f, s) - sp * (n - 1);
     for (; *s; s++) {
         ch[0] = *s;
         x = cv_text(x, y, f, ch, fg) + sp;
@@ -2457,6 +2466,10 @@ static void draw_vis_over(void)
             int32_t mw = ui.vis != 1u ? (c == h ? 132 : 44) : 58, base = ui.vis != 1u ? 40 : 34, to = x;
             uint16_t vc = knob_col(c, vz_r[c], (vz_b >> c) & 1u);
             x += cw[c] + gap;                           /* (the next one's place) */
+            if (to + cw[c] > 236)                       /* (V10.9.77, the UI lint: "DECAY", "KEY MAP", "124 BPM" cut at the
+                                                         * right edge when the four are wider than the screen) the last
+                                                         * ones pulled in */
+                to = 236 - cw[c] < 4 ? 4 : 236 - cw[c];
             if (!vz_l(c)[0])
                 continue;
             if (vz_xf != ui.frame) {                    /* (the owner: "si se puede hacer con transicion seria hermoso")
@@ -2473,7 +2486,8 @@ static void draw_vis_over(void)
                 text_fit(t, sizeof t, vz_v(c), &AF_M, mw);
                 w = cv_text(x, base - AF_M_CAP_H - AF_M_CAP_Y, &AF_M, t, vc);
             }
-            if (uw2[c])
+            if (uw2[c] && w + 2 + uw2[c] <= 240)        /* (V10.9.77: "124 BPM" cut at the right: no room, no unit; the
+                                                         * name under it says it) */
                 cv_text(w + 2, base - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, vz_u(c), T_MID);
             vis_name(x, 54, vz_l(c), c == h && ui.vis != 1u ? vc : T_MID, mw);
             }
