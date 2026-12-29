@@ -2064,6 +2064,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         nr += AIN_THRU(t, out, n);                     /* (through a pointer: track_render runs from RAM too) */
     if (nr && e == ENGP_DRUM)                           /* (0.6.16) DRUM-X: DRV and the knee on the kit's sum */
         drum_bus(t, out, n);
+#if FELUCCA_ENG_MUTANT
+    if (nr && e == ENGP_MUTANT)                         /* (V10.9.76) MUTANT: its stages after the waves, on their sum */
+        mutant_bus(t, out, n);
+#endif
     if (nr && (t->p[P_FTYPE] || t->p[P_FCUT] < 127 || t->p[P_FRES] || tf_on[(uint32_t)(t - trk) % NTRK] ||
                ((e == ENGP_WHEEL || e == ENGP_DRUM) && (t->p[P_LD_FLT] || t->p[P_ED_FLT])) ||   /* (0.6.81: their
                                                          * only filter, for the LFO / ENV -> FILTER) */
