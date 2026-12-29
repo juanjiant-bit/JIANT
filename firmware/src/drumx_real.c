@@ -21,6 +21,9 @@
 /* (V10.9.75, Balto: "drum R is buggy, animations lag and the sounds clash"): cos(2 pi k / 128), Q15: the texture's
  * twiddles, its random phases and its window from a table (were ~640 interpolated sines a frame), its products in pairs */
 static const int16_t DXR_COS[128] = {32767, 32729, 32610, 32413, 32138, 31786, 31357, 30853, 30274, 29622, 28899, 28106, 27246, 26320, 25330, 24279, 23170, 22006, 20788, 19520, 18205, 16846, 15447, 14010, 12540, 11039, 9512, 7962, 6393, 4808, 3212, 1608, 0, -1608, -3212, -4808, -6393, -7962, -9512, -11039, -12540, -14010, -15447, -16846, -18205, -19520, -20788, -22006, -23170, -24279, -25330, -26320, -27246, -28106, -28899, -29622, -30274, -30853, -31357, -31786, -32138, -32413, -32610, -32729, -32768, -32729, -32610, -32413, -32138, -31786, -31357, -30853, -30274, -29622, -28899, -28106, -27246, -26320, -25330, -24279, -23170, -22006, -20788, -19520, -18205, -16846, -15447, -14010, -12540, -11039, -9512, -7962, -6393, -4808, -3212, -1608, 0, 1608, 3212, 4808, 6393, 7962, 9512, 11039, 12540, 14010, 15447, 16846, 18205, 19520, 20788, 22006, 23170, 24279, 25330, 26320, 27246, 28106, 28899, 29622, 30274, 30853, 31357, 31786, 32138, 32413, 32610, 32729};
+#ifndef DXR_TEXN
+#define DXR_TEXN 3u                                      /* (the textures at once) */
+#endif
 #ifndef DXR_TEXMIN
 #define DXR_TEXMIN 4                                     /* (a frame whose peak, at the hit's level, is under ~-78 dB: the texture's last) */
 #endif
@@ -81,6 +84,15 @@ static void dxr_trig(dxr_t *r, const dxr_hit_t *h, uint32_t hit, int32_t semis16
     uint32_t k, rng = r->rng ? r->rng : 0x9E3779B9u;
     memset(r, 0, sizeof *r);
     r->rng = rng; r->hit = (uint8_t)hit; r->tex = 1;
+    {   /* (V10.9.76, PSn: "changed the drums to DRUM-R by accident, and it froze the FM-1") at most DXR_TEXN textures
+         * sound at once: past them the oldest ends (its frames windowed: its last fades within 64 samples, no click),
+         * its modes ring on. The textures are DRUM-R's CPU (its FFTs): eight hits on top of each other no longer
+         * take the FM-1 past its time */
+        uint32_t j, n = 0, old = 8u, t = 0;
+        for (j = 0; j < 8u; j++)
+            if (&dxr_v[j] != r && dxr_v[j].tex) { n++; if (dxr_v[j].t >= t) t = dxr_v[j].t, old = j; }
+        if (n >= DXR_TEXN && old < 8u) dxr_v[old].tex = 0;
+    }
     semis16 += (int32_t)(noise32((int32_t *)&r->rng) >> 23) - 256;   /* (+-4 cents: no two alike) */
     r->ratio16 = dxr_exp2(semis16 / 12); r->dsc16 = dsc16; r->tilt16 = tilt16; r->ngl16 = ngl16; r->glq16 = glq16;
     for (k = 0; k < h->nm; k++) {
