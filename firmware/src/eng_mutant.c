@@ -61,9 +61,9 @@ static struct { int32_t ch[5], f[6], bd, lw, dc, sh; uint32_t dclk; } mt_mx[NTRK
  * the loudest voice's level (each voice weighted by its own over it, the bus's out at it): one note's level and
  * timbre as before, the CHAIN driven as hard as by one note. mt_acc / mt_amx a core's (two parts render at once);
  * mt_ld the newest voice's gesture, chop and cycle for the bus */
-static int32_t mt_acc[2][CTL];
-static uint16_t mt_amx[2][CTL];
-static struct { uint32_t age, k, ph, inc, used, wt; int32_t mo, dm, md, gt, dgt; } mt_ld[2];   /* (wt: the sum weighted; one voice: its wave as it is) */
+static int32_t mt_acc[2][CTL] __attribute__((section(".pool")));   /* (in the pool: the RAM's .bss full) */
+static uint16_t mt_amx[2][CTL] __attribute__((section(".pool")));
+static struct { uint32_t age, k, ph, inc, used, wt; int32_t mo, dm, md, gt, dgt; } mt_ld[2] __attribute__((section(".pool")));   /* (wt: the sum weighted; one voice: its wave as it is) */
 #ifndef MT_CT_
 #define MT_CT_ 2500, 9000, 12000
 #endif
