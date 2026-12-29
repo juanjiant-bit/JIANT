@@ -14,7 +14,8 @@
 // Actions read and write, Contents read), REPO ("juanjiant-bit/JIANT"), ORIGINS (the Studio's origins, comma separated).
 const ENGINES = ["ANALOG", "DRUM", "PHASE", "LOFI", "FORMANT", "WHEEL", "STRING", "WAVE", "WEST", "FM6", "MUTANT", "ANIMAL", "INPUT"];
 const FEATS = ["GEN"];   // (V10.9.72) parts of JIANT a build can leave out, sent among the engines off (tools/build.py)
-const EXTRAS = ["DRUMR", "ELEC", "SAMPLER", "SAMPLER2", "SAMPLERW", "MUTANT", "CLAY", "PERF"];   // (V10.9.77: MUTANT, DRONE CLAY, PERFORM's audio effects out of the default)
+const EXTRAS = ["DRUMR", "ELEC", "SAMPLER", "SAMPLER2", "SAMPLERW", "MUTANT", "CLAY", "PERF", "HIVE"];   // (V10.9.78: JIANT BYTE's HIVE)
+const FM1_ONLY = ["HIVE"];   // (V10.9.78: not in the SMK-37's port yet)   // (V10.9.77: MUTANT, DRONE CLAY, PERFORM's audio effects out of the default)
                                                   // (V10.9.68) engines a build can put in: DRUM-R (in DRUM-X), ELÉCTRICA (in STRING);
                                                 // (V10.9.73) SAMPLER (engine 4: the FM-1 only, its bank in songs 5-6's flash)
 const EXTRAS_FM1 = ["SAMPLER", "SAMPLER2", "SAMPLERW"];   // (one of them: its bank in songs 5-6, 3-6, the wavetables)
@@ -105,7 +106,7 @@ export default {
         const off = [...new Set((body.off || []).map(x => String(x).toUpperCase()))].filter(x => ENGINES.includes(x) || FEATS.includes(x)).sort();
         const board = BOARDS.includes(String(body.board || "fm1")) ? String(body.board || "fm1") : "fm1";
         const on = [...new Set((body.on || []).map(x => String(x).toUpperCase()))]
-          .filter(x => EXTRAS.includes(x) && (board === "fm1" || !EXTRAS_FM1.includes(x)))
+          .filter(x => EXTRAS.includes(x) && (board === "fm1" || (!EXTRAS_FM1.includes(x) && !FM1_ONLY.includes(x))))
           .filter((x, i, a) => !EXTRAS_FM1.includes(x) || a.find(y => EXTRAS_FM1.includes(y)) === x).sort();
         const base = board === "fm1" ? await baseCommit(env) : await smkBase(env);
         const key = (await sha256hex(base + ":" + off.join(",") + (on.length ? "+" + on.join(",") : "") +
