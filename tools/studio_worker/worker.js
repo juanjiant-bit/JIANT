@@ -14,7 +14,8 @@
 // Actions read and write, Contents read), REPO ("juanjiant-bit/JIANT"), ORIGINS (the Studio's origins, comma separated).
 const ENGINES = ["ANALOG", "DRUM", "PHASE", "LOFI", "FORMANT", "WHEEL", "STRING", "WAVE", "WEST", "FM6", "MUTANT", "ANIMAL", "INPUT"];
 const FEATS = ["GEN"];   // (V10.9.72) parts of JIANT a build can leave out, sent among the engines off (tools/build.py)
-const EXTRAS = ["DRUMR", "ELEC", "SAMPLER", "SAMPLER2", "SAMPLERW"];   // (V10.9.68) engines a build can put in: DRUM-R (in DRUM-X), ELÉCTRICA (in STRING);
+const EXTRAS = ["DRUMR", "ELEC", "SAMPLER", "SAMPLER2", "SAMPLERW", "MUTANT", "CLAY", "PERF"];   // (V10.9.77: MUTANT, DRONE CLAY, PERFORM's audio effects out of the default)
+                                                  // (V10.9.68) engines a build can put in: DRUM-R (in DRUM-X), ELÉCTRICA (in STRING);
                                                 // (V10.9.73) SAMPLER (engine 4: the FM-1 only, its bank in songs 5-6's flash)
 const EXTRAS_FM1 = ["SAMPLER", "SAMPLER2", "SAMPLERW"];   // (one of them: its bank in songs 5-6, 3-6, the wavetables)
 const MAX_RUNNING = 3;
