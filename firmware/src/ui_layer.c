@@ -1062,6 +1062,20 @@ static uint32_t ly_keyname(uint32_t l, int blk, uint32_t p, char *nm)
         if (p < 4u) nm[2] = (char)('A' + p);
         return (p < 4u ? project_used(p) : chain_config.count != 0u) ? LS_OFF : LS_DIM;
     }
+    if (l == LAYER_SEQ) {                               /* (V10.9.77, uvetres: "a legend of what each key does in the SEQ hold
+                                                         * options") SEQ EDIT's keys named on the map (tools_key) */
+        static const char SQW[] = "CLEAR\0ALL\0MOVE\0BAR 1\0BAR 2\0BAR 3\0BAR 4\0CLR AUTO\0LANE CLR\0LANE REV\0LANE FILL\0DUP\0DO IT\0"
+                                  "COPY\0PASTE\0CLR STEP";
+        if (blk) {
+            if (p == 8u || p == 9u) { str_cpy(nm, p == 9u ? "NUDGE >" : "NUDGE <", 12); return LS_OFF; }
+            if (p == 10u) { str_cpy(nm, "UNDO", 12); return LS_OFF; }
+            if (p < NLANE && drum_track(TSEL)) { str_cpy(nm, drum_lane_abbr(TSEL, p), 12); return p == ui.lane % NLANE ? LS_SEL : LS_OFF; }
+            return LS_OFF;
+        }
+        if (p > 15u) return LS_OFF;
+        str_cpy(nm, p == 2u && (se_st & 128) ? "START/END" : str_nth(SQW, p), 12);
+        return (p >= 8u && p <= 10u && !drum_track(TSEL)) ? LS_DIM : LS_OFF;
+    }
     if (l == LAYER_SAVE) {
         if (blk)
             return LS_OFF;

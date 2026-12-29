@@ -720,6 +720,8 @@ static int page_visible(uint32_t i)
         return trk_engp(TSEL) == ENGP_FORMANT;
     if (PAGES[i].graph == GR_DXSND)                     /* (a kit's SOUND 1..4, X-MOD) */
         return trk_eng(TSEL) == ENGI_DRUM;
+    if (PAGES[i].fam == FAM_EDIT && (PAGES[i].id[0] == P_LN0 || PAGES[i].id[0] == P_LN4))
+        return trk_eng(TSEL) == ENGI_DRUM;              /* (V10.9.77) LEVELS, LEVELS 2: the kit's eight volumes, a DRUM track's */
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_VOICE && trk_eng(TSEL) == ENGI_DRUM)
         return 0;                                       /* (V10.7.63, the owner) PLAY not a kit's (POLY GLIDE PRIO): its
                                                          * KEY MAP on SOUND 4 */

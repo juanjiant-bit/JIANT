@@ -68,6 +68,7 @@ static const nv_t CE_FM6[] = {NV("EDIT 1", 0, 0, 0), NV("EDIT 2", 0, 0, 0), NV("
 static const ng_t CG_FM6[] = {{"SOUND", 0}, {"TONE", 0}, {"OPERATOR", "OPS"}, {"PLAY", 0}};
 static const nv_t CE_DRM[] = {NV("EDIT 1", "KIT", 0, 0), NV("EDIT 2", "KIT 2", 0, 0), NV("LEVEL", 0, 0, 0),   /* (V10.7.63, the owner: 8 pages) */
                               NV("SOUND", 0, 1, 2), NV("SOUND 2", 0, 1, 2), NV("SOUND 3", 0, 1, 2), NV("SOUND 4", 0, 1, 2),
+                              NV("LEVELS", 0, 1, 2), NV("LEVELS 2", 0, 1, 2),   /* (V10.9.77, users: "bring back the drum mixer") */
                               NV("X-MOD", "CROSS MOD", 2, 1), NV("FILTER", 0, 2, 1)};   /* ("too many pages":
                                                          * 13 -> 8; LEVELS' levels on SOUND, STEREO's IMAGE on FILTER, BUS's
                                                          * GLUE on KIT 2, PLAY's KEY MAP on SOUND 4) */

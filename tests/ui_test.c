@@ -5021,7 +5021,7 @@ static int test_edit_cycle(void)
 #endif
     {   /* #97: a DRUM track's lane levels on EDIT > LANES (KICK SNARE CLAP HATCL) and LANES 2 (HATOP TOM RIM BELL) */
         /* (161d079, 2026-10-28: KIT 4, the KEY MAP, after KIT 3 in the KIT group) */
-        static const char *const CH_K[] = {"KIT", "KIT 2", "LEVEL", "SOUND", "SOUND 2", "SOUND 3", "SOUND 4", "CROSS MOD",
+        static const char *const CH_K[] = {"KIT", "KIT 2", "LEVEL", "SOUND", "SOUND 2", "SOUND 3", "SOUND 4", "LEVELS", "LEVELS 2", "CROSS MOD",
                                            "FILTER"};   /* (V10.7.63, the owner: 13 -> 8; BUS, PLAY, LEVELS, STEREO gone) */
         static const char *const TP_K[] = {"SOUND", "CROSS MOD"};
         set_engine_of(TSEL, ENGI_DRUM);
@@ -13671,6 +13671,8 @@ static uint32_t coh_key(const page_t *pg, uint32_t k)
         return 1u + P_DKEYMODE;
     if (id == P_SIMG && !page_desc(pg, k, &cv))
         return 0;
+    if (id == P_SIMG && page_desc(pg, k, &cv) == &DXIMG_DESC)   /* (V10.9.77: a kit's FILTER, its IMAGE: not KICK's LEVEL) */
+        return 1u + P_DXIMG;
     if (pg->scope == SC_TRK)
         return TRK[k & 3u];
     if (id == ID_ALLTR)
