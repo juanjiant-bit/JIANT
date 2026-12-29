@@ -6,6 +6,7 @@ Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión m
 
 | Versión | Fecha | Estado |
 | --- | --- | --- |
+| V10.9.76 | 2026-12-29 | Beta (la beta del instalador) |
 | V10.9.75 | 2026-12-28 | Beta (la beta del instalador) |
 | V10.9.74 | 2026-12-28 | Beta |
 | V10.9.73 | 2026-12-27 | Beta |
@@ -101,6 +102,12 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 > al final.
 
 ---
+
+## V10.9.76 (beta) — DRUM-R y ELÉCTRICA más livianos (2026-12-29)
+
+- **DRUM-R ya no cuelga el FM-1** cuando suenan muchos golpes juntos: suenan como mucho tres texturas de batería real a la vez (la cola de ruido de la más vieja se apaga; su cuerpo sigue sonando). Ocho golpes juntos gastan la cuarta parte que hace dos días.
+- **La guitarra de ELÉCTRICA usa un tercio menos de CPU**: el gabinete del amplificador corre una vez por pista y no una vez por cuerda. Una nota suena igual; un acorde pasa por un solo gabinete, como un amplificador real.
+- El gráfico de CPU de Studio ahora mide cada motor solo, sin los efectos de sus presets.
 
 ## V10.9.75 (beta) — DRUM-R más liviano (2026-12-28)
 

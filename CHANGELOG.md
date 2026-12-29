@@ -6,6 +6,7 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
 | Version | Date | Status |
 | --- | --- | --- |
+| V10.9.76 | 2026-12-29 | Beta (the installer's beta) |
 | V10.9.75 | 2026-12-28 | Beta (the installer's beta) |
 | V10.9.74 | 2026-12-28 | Beta |
 | V10.9.73 | 2026-12-27 | Beta |
@@ -100,6 +101,12 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 > 31 October 2026 are much older builds with the same names; they are covered under "Older versions" at the end.
 
 ---
+
+## V10.9.76 (beta) — DRUM-R and ELÉCTRICA lighter (2026-12-29)
+
+- **DRUM-R no longer freezes the FM-1** when many hits ring together: at most three real-drum textures sound at once (the oldest one's noise tail fades out; its body keeps ringing). Eight hits together now cost a quarter of what they did two days ago.
+- **ELÉCTRICA's guitar uses a third less CPU**: the amp cabinet runs once per track instead of once per string. One note sounds the same; a chord goes through one cabinet, like a real amp.
+- Studio's CPU chart now measures each engine alone, without its presets' effects.
 
 ## V10.9.75 (beta) — DRUM-R lighter (2026-12-28)
 
