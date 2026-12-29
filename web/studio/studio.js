@@ -642,7 +642,11 @@ async function find() {
       const link = new Link(output, onScreenData);
       input.onmidimessage = (e) => link.receive(e.data);
       try {
-        const info = parseInfo(await link.request(CMD.INFO, [], 900));
+        /* (V10.9.77, users: "Studio doesn't find my FM-1 on the phone, the PC works") a phone's USB MIDI answers later
+         * (Android's SysEx through its MIDI service): a second, longer try before this pair is given up */
+        let info;
+        try { info = parseInfo(await link.request(CMD.INFO, [], 900)); }
+        catch (_) { info = parseInfo(await link.request(CMD.INFO, [], 3000)); }
         if (!info.jiant) throw new Error("not JIANT");
         letGo();
         /* does it mirror its screen? (78 SCREEN, op 0: firmware before the mirror sends no reply) */
