@@ -85,7 +85,10 @@ static struct { uint32_t age, ph, inc; int32_t mo, dm, md, gt, dgt, m0, m1, cg[3
 #ifndef MT_HIMAX
 #define MT_HIMAX 8192
 #endif
+static const int32_t MT_CTL[3] = {46444, 53902, 55851};   /* (V10.9.76: mt_log2 of the targets 2500 9000 12000, its own values) */
+#if 0
 static const int32_t MT_CT[3] = {MT_CT_};   /* (V10.9.59: the highs' 6000, were 9000; V10.9.60: the mids' (the body) 9000, were 7000) */     /* (the bands' targets, their mean |x|: low, mid (the body), high) */
+#endif
 static __attribute__((noinline, minsize)) int32_t mt_log2(uint32_t u)   /* log2 u, Q12 (~0.01 octave) */
 {
     int32_t n = 31 - __builtin_clz(u | 1u), f = (int32_t)(((u << (31 - n)) >> 19) & 0xFFFu);
@@ -94,7 +97,7 @@ static __attribute__((noinline, minsize)) int32_t mt_log2(uint32_t u)   /* log2 
 static __attribute__((minsize)) void mutant_note_on(track_t *t, voice_t *v)
 {
     if (!v->env) {
-        v->ph[0] = v->ph[1] = v->ph[2] = 0; v->s[5] = 0; v->s[0] = 0;
+        v->ph[0] = v->ph[1] = v->ph[2] = 0; v->s[5] = 0;
         memset(&mt_mx[(uint32_t)(t - trk) % NTRK], 0, sizeof mt_mx[0]);   /* (the CHAIN, the formants from rest) */
         memset(mt_ld, 0, sizeof mt_ld);                  /* (V10.9.76: the bus's; core 0, between blocks) */
     }
@@ -249,7 +252,7 @@ static __attribute__((minsize)) void mutant_render(track_t *t, voice_t *v, int32
             uint32_t j;
             L->m0 = L->m1 = 0;
             for (j = 0; j < 3u; j++) {
-                int32_t o = (dv * 115 >> 7) * (mt_log2((uint32_t)MT_CT[j]) - mt_log2((uint32_t)X->ch[2 + j] + 16u)) >> 7;
+                int32_t o = (dv * 115 >> 7) * (MT_CTL[j] - mt_log2((uint32_t)X->ch[2 + j] + 16u)) >> 7;
                 L->cg[j] = (int32_t)(dx_pow2((uint32_t)(16384 + clamp(o, -3 * 4096, j == 2u ? MT_HIMAX : 3 * 4096))) >> 8);   /* (Q12;
                                                          * V10.9.59: the highs lifted +6 dB at most, were +18: the fizz) */
             }
