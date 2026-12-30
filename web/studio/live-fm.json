@@ -2711,74 +2711,6 @@
     "learn": "fm6"
    }
   },
-  "ADD": {
-   "MODE": {
-    "es": {
-     "what": "Elige el espectro: HARM, ODD, WIDE, BELL, BAR, DRUM, PRIME, FIFTH, SUB o PLATE.",
-     "how": "HARM y ODD para tonos de órgano y clarinete; BELL, BAR y PLATE para campanas y metales."
-    },
-    "en": {
-     "what": "Picks the spectrum: HARM, ODD, WIDE, BELL, BAR, DRUM, PRIME, FIFTH, SUB or PLATE.",
-     "how": "HARM and ODD for organ and clarinet tones; BELL, BAR and PLATE for bells and metals."
-    },
-    "learn": "add"
-   },
-   "MORPH": {
-    "es": {
-     "what": "Pasa del espectro elegido en MODE al siguiente.",
-     "how": "Movelo con un LFO lento o la ENV para un sonido que cambia de color mientras suena."
-    },
-    "en": {
-     "what": "Slides from the spectrum chosen in MODE into the next one.",
-     "how": "Move it with a slow LFO or the ENV for a sound that changes colour as it plays."
-    },
-    "learn": "add"
-   },
-   "BRIGHT": {
-    "es": {
-     "what": "Cuánto pesan los parciales agudos del espectro.",
-     "how": "Bajalo para sonidos redondos tipo flauta; subilo para un espectro brillante. PARTIAL limita cuántos suenan."
-    },
-    "en": {
-     "what": "How much weight the upper partials of the spectrum carry.",
-     "how": "Lower it for round, flute-like sounds; raise it for a bright spectrum. PARTIAL limits how many sound."
-    },
-    "learn": "add"
-   },
-   "SHIFT": {
-    "es": {
-     "what": "Corre los parciales: hacia abajo estira sus proporciones; hacia arriba les suma los mismos Hz a todos, inarmónico como un ring o una radio.",
-     "how": "En 0 queda como lo da MODE; movelo un poco para metales y campanas, mucho para sonidos raros."
-    },
-    "en": {
-     "what": "Shifts the partials: downward it stretches their ratios; upward it adds the same Hz to every one, inharmonic like a ring modulator or a radio.",
-     "how": "At 0 it stays as MODE gives it; move it a little for metals and bells, a lot for strange sounds."
-    },
-    "learn": "add"
-   },
-   "DECAY": {
-    "es": {
-     "what": "Cuánto resuena cada parcial; los agudos se apagan antes que los graves. En 127 la nota se sostiene.",
-     "how": "Bajalo para golpes que se vuelven redondos al morir, como una campana o un piano; en 127 el sonido queda mientras mantengas la nota."
-    },
-    "en": {
-     "what": "How long each partial rings; the upper ones die away before the lower ones. At 127 the note is held.",
-     "how": "Lower it for hits that turn round as they fade, like a bell or piano; at 127 the sound stays as long as you hold the note."
-    },
-    "learn": "add"
-   },
-   "MOTION": {
-    "es": {
-     "what": "El movimiento propio del espectro: hacia abajo BLOOM (los parciales agudos entran más tarde), hacia arriba SHIMMER (cada parcial deriva lento por su cuenta).",
-     "how": "En 0 queda quieto; BLOOM para ataques que se abren, SHIMMER para pads que nunca suenan igual."
-    },
-    "en": {
-     "what": "The spectrum's own motion: downward BLOOM (the upper partials come in later), upward SHIMMER (each partial wanders slowly on its own).",
-     "how": "At 0 it stays still; BLOOM for attacks that open up, SHIMMER for pads that never sound the same."
-    },
-    "learn": "add"
-   }
-  },
   "VOICE": {
    "SHIFT": {
     "es": {
@@ -2992,6 +2924,276 @@
      "how": "At 0 the timbre stays clean; how much of it you hear also depends on how many devices there are and how near."
     },
     "learn": "swarm"
+   }
+  },
+  "SAMPLER": {
+   "SLOT": {
+    "es": {
+     "what": "Cuál de los ocho samples toca y graba.",
+     "how": "Elegí uno vacío para grabar."
+    },
+    "en": {
+     "what": "Which of the eight samples plays and records.",
+     "how": "Pick an empty one to record."
+    },
+    "learn": "sampler"
+   },
+   "START": {
+    "es": {
+     "what": "Dónde empieza el sample.",
+     "how": "Subilo para saltear el silencio del principio."
+    },
+    "en": {
+     "what": "Where the sample starts.",
+     "how": "Raise it to skip the silence at the start."
+    },
+    "learn": "sampler"
+   },
+   "LENGTH": {
+    "es": {
+     "what": "Cuánto del sample suena.",
+     "how": "Bajalo para un golpe corto."
+    },
+    "en": {
+     "what": "How much of the sample plays.",
+     "how": "Lower it for a short hit."
+    },
+    "learn": "sampler"
+   },
+   "MODE": {
+    "es": {
+     "what": "Cómo se toca: ONE entero, GATE mientras mantenés, LOOP, PING (ida y vuelta), REV al revés, SLICE en tajadas por tecla.",
+     "how": "SLICE para cortar un loop de batería en las teclas."
+    },
+    "en": {
+     "what": "How it plays: ONE whole, GATE while held, LOOP, PING (back and forth), REV reversed, SLICE in slices across the keys.",
+     "how": "SLICE to cut a drum loop across the keys."
+    },
+    "learn": "sampler"
+   },
+   "TUNE": {
+    "es": {
+     "what": "La afinación del sample, en semitonos.",
+     "how": "Afinalo con el resto antes de tocarlo melódico."
+    },
+    "en": {
+     "what": "The sample's tuning, in semitones.",
+     "how": "Tune it to the rest before playing it melodically."
+    },
+    "learn": "sampler"
+   },
+   "SRC": {
+    "es": {
+     "what": "Qué graba: IN (la entrada), MAIN (lo que suena) o los dos.",
+     "how": "MAIN para samplear tu propio loop."
+    },
+    "en": {
+     "what": "What it records: IN (the input), MAIN (what is playing) or both.",
+     "how": "MAIN to sample your own loop."
+    },
+    "learn": "sampler"
+   },
+   "BARS": {
+    "es": {
+     "what": "Cuánto graba: de un tiempo a 4 compases; arranca en el compás siguiente.",
+     "how": "1 compás para loops, un tiempo para golpes."
+    },
+    "en": {
+     "what": "How long it records: a beat to 4 bars, starting on the next bar.",
+     "how": "1 bar for loops, a beat for hits."
+    },
+    "learn": "sampler"
+   },
+   "DO": {
+    "es": {
+     "what": "Qué hace OCT+: REC graba, SAVE guarda en la memoria, RESET borra el slot. OCT− cancela.",
+     "how": "Grabá, escuchá y recién ahí SAVE."
+    },
+    "en": {
+     "what": "What OCT+ does: REC records, SAVE keeps it in memory, RESET clears the slot. OCT− calls it off.",
+     "how": "Record, listen, then SAVE."
+    },
+    "learn": "sampler"
+   }
+  },
+  "MUTANT": {
+   "WAVE": {
+    "es": {
+     "what": "La onda de la voz.",
+     "how": "Movela para cambiar el carácter del growl."
+    },
+    "en": {
+     "what": "The voice's wave.",
+     "how": "Move it to change the growl's character."
+    },
+    "learn": "mutant"
+   },
+   "MORPH": {
+    "es": {
+     "what": "Cuánto se dobla la onda (el índice de FM).",
+     "how": "Más alto, más agresivo."
+    },
+    "en": {
+     "what": "How far the wave bends (the FM index).",
+     "how": "Higher, more aggressive."
+    },
+    "learn": "mutant"
+   },
+   "DRIVE": {
+    "es": {
+     "what": "La saturación y la profundidad de la cadena (tres OTT y un clipper).",
+     "how": "Subilo para que pegue más."
+    },
+    "en": {
+     "what": "The drive and the chain's depth (three OTTs and a clipper).",
+     "how": "Raise it for more punch."
+    },
+    "learn": "mutant"
+   },
+   "SUB": {
+    "es": {
+     "what": "El EQ de los graves.",
+     "how": "Subilo para más peso, bajalo si embarra."
+    },
+    "en": {
+     "what": "The low band's EQ.",
+     "how": "Raise it for weight, lower it if it gets muddy."
+    },
+    "learn": "mutant"
+   },
+   "PATTERN": {
+    "es": {
+     "what": "El gesto de las vocales: WOW, YOYO, STUTTER, RISE…",
+     "how": "Elegí el movimiento y ajustá SPEED."
+    },
+    "en": {
+     "what": "The vowels' gesture: WOW, YOYO, STUTTER, RISE…",
+     "how": "Pick the movement, then set SPEED."
+    },
+    "learn": "mutant"
+   },
+   "SPEED": {
+    "es": {
+     "what": "A qué velocidad, en tiempo, se mueve el gesto.",
+     "how": "1/8 o 1/16 para el wobble clásico."
+    },
+    "en": {
+     "what": "How fast, in time, the gesture moves.",
+     "how": "1/8 or 1/16 for the classic wobble."
+    },
+    "learn": "mutant"
+   },
+   "AMOUNT": {
+    "es": {
+     "what": "Cuánto se abre el gesto.",
+     "how": "En 0 queda un tono quieto y brillante."
+    },
+    "en": {
+     "what": "How far the gesture opens.",
+     "how": "At 0 a still, bright tone."
+    },
+    "learn": "mutant"
+   },
+   "VOWEL": {
+    "es": {
+     "what": "El par de vocales que dice: YOY, YAH, WOW…",
+     "how": "Probá varias: cada una habla distinto."
+    },
+    "en": {
+     "what": "The pair of vowels it says: YOY, YAH, WOW…",
+     "how": "Try several: each talks differently."
+    },
+    "learn": "mutant"
+   }
+  },
+  "HIVE": {
+   "DECAY": {
+    "es": {
+     "what": "Cuánto resuena el cuerpo.",
+     "how": "Largo para campanas, corto para maderas."
+    },
+    "en": {
+     "what": "How long the body rings.",
+     "how": "Long for bells, short for wood."
+    },
+    "learn": "hive"
+   },
+   "SPREAD": {
+    "es": {
+     "what": "Cuánto se separan sus modos.",
+     "how": "Más, más inarmónico."
+    },
+    "en": {
+     "what": "How far its modes spread.",
+     "how": "More, more inharmonic."
+    },
+    "learn": "hive"
+   },
+   "GRAIN": {
+    "es": {
+     "what": "La aspereza del material.",
+     "how": "Subilo para vidrio y metal."
+    },
+    "en": {
+     "what": "The material's grain.",
+     "how": "Raise it for glass and metal."
+    },
+    "learn": "hive"
+   },
+   "STIFF": {
+    "es": {
+     "what": "La rigidez: estira los parciales hacia arriba.",
+     "how": "Alto para placas y barras."
+    },
+    "en": {
+     "what": "The stiffness: stretches the partials upward.",
+     "how": "High for plates and bars."
+    },
+    "learn": "hive"
+   },
+   "LENGTH": {
+    "es": {
+     "what": "Cuánto dura el golpe o el soplido.",
+     "how": "Largo para sonidos soplados."
+    },
+    "en": {
+     "what": "How long the strike or the breath lasts.",
+     "how": "Long for blown sounds."
+    },
+    "learn": "hive"
+   },
+   "BRIGHT": {
+    "es": {
+     "what": "El brillo del golpe.",
+     "how": "Bajalo para un golpe suave."
+    },
+    "en": {
+     "what": "The strike's brightness.",
+     "how": "Lower it for a soft strike."
+    },
+    "learn": "hive"
+   },
+   "PLACE": {
+    "es": {
+     "what": "Dónde se golpea el cuerpo.",
+     "how": "Cerca del borde, más armónicos."
+    },
+    "en": {
+     "what": "Where the body is struck.",
+     "how": "Near the edge, more overtones."
+    },
+    "learn": "hive"
+   },
+   "BITE": {
+    "es": {
+     "what": "El mordisco del ataque.",
+     "how": "Subilo para que se oiga el golpe."
+    },
+    "en": {
+     "what": "The attack's bite.",
+     "how": "Raise it to hear the strike."
+    },
+    "learn": "hive"
    }
   }
  }

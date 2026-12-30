@@ -1,8 +1,8 @@
 {
   "firmware": "fm",
   "intro": {
-    "es": "JIANT FM convierte el FM-1 en un instrumento vivo: seis pistas, once motores de síntesis sin samples más uno para señales de afuera, un secuenciador de 64 pasos, efectos, un generador y un modo canción, todo adentro del tecladito y sin computadora. Es bio-generativo, morfeable y evolutivo: los sonidos se transforman, las pistas se mueven entre sí y la música cambia mientras tocás, para no quedar preso de un loop eterno donde solo sube y baja un cutoff. Aprendés seis reglas una vez y ya conocés todo el sinte.",
-    "en": "JIANT FM turns the FM-1 into a living instrument: six tracks, eleven synthesis engines with no samples plus one for outside signals, a 64-step sequencer, effects, a generator and a song mode, all inside the little keyboard and with no computer. It is bio-generative, morphable and evolving: sounds transform, tracks move each other and the music changes as you play, so you are never stuck in an endless loop where only a cutoff goes up and down. Learn six rules once and you know the whole synth."
+    "es": "JIANT FM convierte el FM-1 en un instrumento vivo: seis pistas, once motores de síntesis sin samples más uno para señales de afuera, un secuenciador de 64 pasos, efectos, un generador y un modo canción, todo adentro del tecladito y sin computadora; y con JIANT Studio armás tu propio firmware con los motores que quieras y extras como DRUM-R, ELÉCTRICA, SAMPLER, MUTANT o HIVE. Es bio-generativo, morfeable y evolutivo: los sonidos se transforman, las pistas se mueven entre sí y la música cambia mientras tocás, para no quedar preso de un loop eterno donde solo sube y baja un cutoff. Aprendés seis reglas una vez y ya conocés todo el sinte.",
+    "en": "JIANT FM turns the FM-1 into a living instrument: six tracks, eleven synthesis engines with no samples plus one for outside signals, a 64-step sequencer, effects, a generator and a song mode, all inside the little keyboard and with no computer; and with JIANT Studio you build a firmware of your own with the engines you want and extras such as DRUM-R, ELÉCTRICA, SAMPLER, MUTANT or HIVE. It is bio-generative, morphable and evolving: sounds transform, tracks move each other and the music changes as you play, so you are never stuck in an endless loop where only a cutoff goes up and down. Learn six rules once and you know the whole synth."
   },
   "sectors": [
     {
@@ -240,6 +240,41 @@
             "kind": "save",
             "params": {}
           }
+        },
+        {
+          "id": "custom",
+          "name": "ENGINES · EXTRAS",
+          "tag": {
+            "es": "Tu propio firmware",
+            "en": "Your own firmware"
+          },
+          "statement": {
+            "es": "Cada FM-1 puede llevar adentro los motores que su dueño elija: JIANT Studio arma el firmware en la nube con lo que marcás y lo instala.",
+            "en": "Every FM-1 can carry the engines its owner picks: JIANT Studio builds the firmware in the cloud from what you tick and installs it."
+          },
+          "how": {
+            "es": [
+              "Cualquier motor menos FM6 se puede sacar: libera espacio y CPU. Un sonido de un motor que no está suena como el primero de ANALOG.",
+              "Extras para sumar: DRUM-R, ELÉCTRICA, SAMPLER, MUTANT, HIVE, DRONE CLAY y PERFORM FX (los efectos de audio de la capa FX). GEN también se puede sacar (~27 KB).",
+              "La página muestra cuánto ocupa y cuánta CPU gasta cada motor, y avisa si lo elegido no entra.",
+              "Siempre podés volver a instalar la beta estándar."
+            ],
+            "en": [
+              "Any engine but FM6 can be left out, freeing room and CPU. A sound from an engine that isn't there plays as ANALOG's first.",
+              "Extras to add: DRUM-R, ELÉCTRICA, SAMPLER, MUTANT, HIVE, DRONE CLAY and PERFORM FX (the FX layer's audio effects). GEN can be left out too (~27 KB).",
+              "The page shows each engine's size and CPU, and tells you when your pick doesn't fit.",
+              "You can always install the standard beta again."
+            ]
+          },
+          "where": {
+            "es": "JIANT Studio › ENGINES",
+            "en": "JIANT Studio › ENGINES"
+          },
+          "anim": {
+            "kind": "pages",
+            "params": {}
+          },
+          "since": "V10.9.66"
         }
       ]
     },
@@ -305,13 +340,13 @@
           },
           "how": {
             "es": [
-              "WAVE: SAW, SQR, TRI, SIN, PWM, SYNC, RING, SAW3 y PLS3 (tres sierras o tres pulsos; en la beta V10.9.48 ACID, una voz estilo TB-303, en su lugar).",
+              "WAVE: SAW, SQR, TRI, SIN, PWM, SYNC, RING y ACID (V10.9.48: una voz TB-303 con su DECAY, su ENV MOD y su ACCENT; PLAY › GLIDE es su slide; reemplazó a SAW3 y PLS3).",
               "DETUNE y MIX mezclan los dos osciladores; INT fija el intervalo del segundo (±24 semitonos), INT 3 el del tercero.",
               "En MORE, MORPH desliza la onda hacia las siguientes (SAW › SQR › TRI › SIN); DRIFT hace derivar afinación y filtro de cada voz.",
               "Su filtro es por voz: CUT y RES barren cada nota por separado; NOISE y DRIVE están en FOCUS; GAIN (0–12 dB) está en la página LEVEL, con LEVEL y PAN (V10.8.44, como en todos los motores; antes en MORE), y OCT+ mantenido + KNOB 4 en EDIT 1 también lo alcanza."
             ],
             "en": [
-              "WAVE: SAW, SQR, TRI, SIN, PWM, SYNC, RING, SAW3 and PLS3 (three saws or three pulses; in the beta V10.9.48 ACID, a TB-303-style voice, in their place).",
+              "WAVE: SAW, SQR, TRI, SIN, PWM, SYNC, RING and ACID (V10.9.48: a TB-303 voice with its own DECAY, ENV MOD and ACCENT; PLAY › GLIDE is its slide; it replaced SAW3 and PLS3).",
               "DETUNE and MIX blend the two oscillators; INT sets the second one's interval (±24 semitones), INT 3 the third's.",
               "On MORE, MORPH slides the wave toward the next ones (SAW › SQR › TRI › SIN); DRIFT lets each voice's tuning and filter wander.",
               "Its filter is per voice: CUT and RES sweep each note on its own; NOISE and DRIVE live on FOCUS; GAIN (0–12 dB) is on the LEVEL page, with LEVEL and PAN (V10.8.44, as on every engine; MORE before), and OCT+ held + KNOB 4 on EDIT 1 reaches it too."
@@ -634,12 +669,14 @@
             "es": [
               "BARS elige la registración; SUB, BODY y TOP la tiñen por zonas.",
               "PERC es el golpe de percusión (2ND, 3RD, suave o lento); CLICK el click de tecla; GAIN sube el nivel (DRIVE, la saturación, está en FOCUS).",
-              "SPEED es el rotor: OFF, SLOW o FAST; en EDIT › MORE, DEPTH es cuánto gira y DUST el crujido de un órgano viejo."
+              "SPEED es el rotor: OFF, SLOW o FAST; en EDIT › MORE, DEPTH es cuánto gira y DUST el crujido de un órgano viejo.",
+              "También es aditivo (V10.9.61): BARS pasando los 16 registros llega a los diez espectros de ADD, con TILT, ODD y STRCH (presets ADD SWEEP y ADD BELLS)."
             ],
             "en": [
               "BARS picks the registration; SUB, BODY and TOP colour it by range.",
               "PERC is the percussion strike (2ND, 3RD, soft or slow); CLICK the key click; GAIN lifts the level (DRIVE, the overdrive, lives on FOCUS).",
-              "SPEED is the rotor: OFF, SLOW or FAST; on EDIT › MORE, DEPTH is how much it spins and DUST the crackle of an old organ."
+              "SPEED is the rotor: OFF, SLOW or FAST; on EDIT › MORE, DEPTH is how much it spins and DUST the crackle of an old organ.",
+              "It is additive too (V10.9.61): BARS past the 16 registrations reaches ADD's ten spectra, with TILT, ODD and STRCH (presets ADD SWEEP and ADD BELLS)."
             ]
           },
           "where": {
@@ -724,39 +761,177 @@
           "since": "0.9.9"
         },
         {
-          "id": "add",
-          "name": "ADD",
+          "id": "drum-r",
+          "name": "DRUM-R",
           "tag": {
-            "es": "Síntesis aditiva",
-            "en": "Additive synthesis"
+            "es": "Batería real, sin samples",
+            "en": "Real drums, with no samples"
           },
           "statement": {
-            "es": "Un sonido armado parcial por parcial, como luz descompuesta en colores: diez espectros que se deslizan uno en otro y se mueven solos.",
-            "en": "A sound built partial by partial, like light split into colours: ten spectra that slide into each other and move on their own."
+            "es": "Las voces REAL de DRUM-X: cada golpe reconstruido a partir de una grabación analizada (CC0), con sus modos, su ataque y su textura. Suena a parche y madera, pero se sintetiza.",
+            "en": "DRUM-X's REAL voices: each hit rebuilt from an analysed recording (CC0), its modes, its attack and its texture. It sounds like skin and wood, but it is synthesized."
           },
           "how": {
             "es": [
-              "MODE elige el espectro: HARM, ODD, WIDE, BELL, BAR, DRUM, PRIME, FIFTH, SUB, PLATE.",
-              "MORPH pasa de un espectro a otro; BRIGHT y PARTIAL cuántos parciales suenan.",
-              "SHIFT estira los parciales; COMB talla muescas; DECAY deja morir primero los agudos; MOTION barre el espectro."
+              "En SOUND 3 › WAVE: R KICK … R OBJECT; los presets de DRUM terminan con el kit DRUM-R.",
+              "Las perillas son las clásicas de DRUM-X: PITCH, DECAY, NOISE, COLOR.",
+              "Como mucho tres texturas a la vez (V10.9.76): con los ocho golpes juntos usa la mitad de CPU que antes.",
+              "Es un extra de Studio."
             ],
             "en": [
-              "MODE picks the spectrum: HARM, ODD, WIDE, BELL, BAR, DRUM, PRIME, FIFTH, SUB, PLATE.",
-              "MORPH moves from one spectrum to another; BRIGHT and PARTIAL set how many partials sound.",
-              "SHIFT stretches the partials; COMB carves notches; DECAY lets the highs die first; MOTION sweeps the spectrum."
+              "In SOUND 3 › WAVE: R KICK … R OBJECT; DRUM's presets end with the DRUM-R kit.",
+              "The knobs are DRUM-X's classic ones: PITCH, DECAY, NOISE, COLOR.",
+              "At most three textures at once (V10.9.76): with all eight hits it uses half the CPU it did.",
+              "A Studio extra."
             ]
           },
           "where": {
-            "es": "PRESETS recorre sus sonidos; EDIT + PRESETS salta de motor; sus perillas en EDIT",
-            "en": "PRESETS browses its sounds; EDIT + PRESETS jumps between engines; its knobs on EDIT"
+            "es": "EDIT › SOUND 3 › WAVE, o el kit DRUM-R en PRESETS. En un firmware con el extra (JIANT Studio › ENGINES)",
+            "en": "EDIT › SOUND 3 › WAVE, or the DRUM-R kit in PRESETS. In a firmware with the extra (JIANT Studio › ENGINES)"
           },
           "anim": {
-            "kind": "additive",
-            "params": {
-              "partials": 10
-            }
+            "kind": "drum",
+            "params": {}
           },
-          "since": "0.9.9"
+          "since": "V10.9.68"
+        },
+        {
+          "id": "electrica",
+          "name": "ELÉCTRICA",
+          "tag": {
+            "es": "Bajo y guitarra eléctricos",
+            "en": "Electric bass and guitar"
+          },
+          "statement": {
+            "es": "Los E.BASS y E.GTR de STRING: una cuerda de acero en un micrófono, un ampli y una caja, con los acordes rasgueados.",
+            "en": "STRING's E.BASS and E.GTR: a steel string into a pickup, an amp and a cabinet, with chords strummed."
+          },
+          "how": {
+            "es": [
+              "Presets E.BASS … E.GTR LEAD entre los de STRING.",
+              "Página BODY: DRIVE (el ampli), TONE y STRUM (cuánto tarda el rasgueo).",
+              "OCT− mantenido apaga las cuerdas con la palma (palm mute) y se abren al soltar; OCT+ sobre una nota la estira (bend, ~120 ms).",
+              "Una sola caja por pista (V10.9.76): un tercio menos de CPU. Es un extra de Studio."
+            ],
+            "en": [
+              "Presets E.BASS … E.GTR LEAD among STRING's.",
+              "BODY page: DRIVE (the amp), TONE and STRUM (how long the strum takes).",
+              "OCT− held damps every string with the palm (palm mute), open again when let go; OCT+ on a note bends it (~120 ms).",
+              "One cabinet per track (V10.9.76): a third less CPU. A Studio extra."
+            ]
+          },
+          "where": {
+            "es": "Los presets de STRING (E.BASS …) y EDIT › BODY. En un firmware con el extra (JIANT Studio › ENGINES)",
+            "en": "STRING's presets (E.BASS …) and EDIT › BODY. In a firmware with the extra (JIANT Studio › ENGINES)"
+          },
+          "anim": {
+            "kind": "string",
+            "params": {}
+          },
+          "since": "V10.9.68"
+        },
+        {
+          "id": "sampler",
+          "name": "SAMPLER",
+          "tag": {
+            "es": "Grabar y tocar samples",
+            "en": "Record and play samples"
+          },
+          "statement": {
+            "es": "El motor 4 graba lo que entra o lo que suena y lo toca en el teclado: ocho slots que se guardan en el equipo.",
+            "en": "Engine 4 records what comes in or what plays and plays it on the keys: eight slots kept on the device."
+          },
+          "how": {
+            "es": [
+              "Página SAMPLE: SLOT, START, LENGTH y MODE (ONE, GATE, LOOP, PING, REV, SLICE).",
+              "Página REC: TUNE, SRC (IN, MAIN o IN+MAIN), BARS (de un tiempo a 4 compases, arranca en el compás siguiente) y DO: OCT+ hace REC, SAVE o RESET; OCT− lo cancela.",
+              "Graba en la otra mitad de la memoria del delay (en ese firmware el delay llega a 0,37 s); SAVE los guarda en la flash de las canciones 5 y 6 (quedan cuatro canciones).",
+              "Es un extra de Studio."
+            ],
+            "en": [
+              "SAMPLE page: SLOT, START, LENGTH and MODE (ONE, GATE, LOOP, PING, REV, SLICE).",
+              "REC page: TUNE, SRC (IN, MAIN or IN+MAIN), BARS (a beat to 4 bars, starting on the next bar) and DO: OCT+ does REC, SAVE or RESET; OCT− calls it off.",
+              "It records into the delay's other half (in that firmware the delay reaches 0.37 s); SAVE keeps them in songs 5 and 6's flash (four songs left).",
+              "A Studio extra."
+            ]
+          },
+          "where": {
+            "es": "Elegí SAMPLER con EDIT + PRESETS; EDIT › SAMPLE y REC. En un firmware con el extra (JIANT Studio › ENGINES)",
+            "en": "Pick SAMPLER with EDIT + PRESETS; EDIT › SAMPLE and REC. In a firmware with the extra (JIANT Studio › ENGINES)"
+          },
+          "anim": {
+            "kind": "input",
+            "params": {}
+          },
+          "since": "V10.9.73"
+        },
+        {
+          "id": "mutant",
+          "name": "MUTANT",
+          "tag": {
+            "es": "El growl de dubstep",
+            "en": "The dubstep growl"
+          },
+          "statement": {
+            "es": "El MUTANT de JIANT BYTE: un bajo que habla, con vocales que se abren y cierran al ritmo y una cadena de tres OTT y un clipper que le da cuerpo.",
+            "en": "JIANT BYTE's MUTANT: a bass that talks, its vowels opening and closing in time and a chain of three OTTs and a clipper giving it body."
+          },
+          "how": {
+            "es": [
+              "SOUND: WAVE, MORPH, DRIVE (también la profundidad de la cadena) y SUB.",
+              "YOY: PATTERN (WOW, YOYO, STUTTER, RISE…), SPEED, AMOUNT y VOWEL (YOY, YAH, WOW…). MORE: una segunda onda, MODE y AMT.",
+              "Presets como WOW, YOYO, STUTTER, DROP, BELL, RISER y los de TALK.",
+              "Desde la V10.9.77 es un extra de Studio y más liviano: ocho notas gastan casi lo mismo que en ANALOG."
+            ],
+            "en": [
+              "SOUND: WAVE, MORPH, DRIVE (the chain's depth too) and SUB.",
+              "YOY: PATTERN (WOW, YOYO, STUTTER, RISE…), SPEED, AMOUNT and VOWEL (YOY, YAH, WOW…). MORE: a second wave, MODE and AMT.",
+              "Presets such as WOW, YOYO, STUTTER, DROP, BELL, RISER and the TALK ones.",
+              "Since V10.9.77 a Studio extra, and lighter: eight notes cost about what ANALOG's do."
+            ]
+          },
+          "where": {
+            "es": "EDIT + PRESETS hasta MUTANT; EDIT › SOUND y YOY. En un firmware con el extra (JIANT Studio › ENGINES)",
+            "en": "EDIT + PRESETS to MUTANT; EDIT › SOUND and YOY. In a firmware with the extra (JIANT Studio › ENGINES)"
+          },
+          "anim": {
+            "kind": "voice",
+            "params": {}
+          },
+          "since": "V10.9.31"
+        },
+        {
+          "id": "hive",
+          "name": "HIVE",
+          "tag": {
+            "es": "Cuerpos golpeados o soplados",
+            "en": "Bodies struck or blown"
+          },
+          "statement": {
+            "es": "El HIVE de JIANT BYTE: un cuerpo que se golpea o se sopla (barra, campana, parche, placa, vidrio, madera…) o cuatro cuerdas, y el golpe puede ser una fórmula de MATH o un pad del kit.",
+            "en": "JIANT BYTE's HIVE: a body struck or blown (bar, bell, skin, plate, glass, wood…) or four strings, its strike a MATH formula or a pad of the kit."
+          },
+          "how": {
+            "es": [
+              "Doce materiales: BAR, BELL, SKIN, PLATE, GLASS, WOOD, BYTES… y STRNG, cuatro cuerdas.",
+              "BODY: DECAY, SPREAD, GRAIN, STIFF; STRIKE: LENGTH, BRIGHT, PLACE, BITE; TOUCH en MORE.",
+              "Doce presets. Beta V10.9.78, extra de Studio."
+            ],
+            "en": [
+              "Twelve materials: BAR, BELL, SKIN, PLATE, GLASS, WOOD, BYTES… and STRNG, four strings.",
+              "BODY: DECAY, SPREAD, GRAIN, STIFF; STRIKE: LENGTH, BRIGHT, PLACE, BITE; TOUCH on MORE.",
+              "Twelve presets. Beta V10.9.78, a Studio extra."
+            ]
+          },
+          "where": {
+            "es": "EDIT + PRESETS hasta HIVE; EDIT › BODY y STRIKE. En un firmware con el extra (JIANT Studio › ENGINES)",
+            "en": "EDIT + PRESETS to HIVE; EDIT › BODY and STRIKE. In a firmware with the extra (JIANT Studio › ENGINES)"
+          },
+          "anim": {
+            "kind": "string",
+            "params": {}
+          },
+          "since": "V10.9.78"
         },
         {
           "id": "ext",
@@ -1322,14 +1497,14 @@
             "es": [
               "Apretá REC para armar la pista y PLAY: lo que tocás entra en overdub; parado, las teclas escriben pasos.",
               "Los giros de perilla se graban como automatización de la pista.",
-              "REC GRID (SEQ › TRACK, o KNOB 2 con REC mantenido) cuantiza dónde empiezan las notas; en 0 % conserva tu timing, y REC + B3 lo prende o lo apaga.",
-              "CLICK (OFF / REC / ON) y COUNT-IN en MENU › AUDIO; REC mantenido y soltado solo es UNDO."
+              "REC GRID (SEQ › TRACK) cuantiza dónde empiezan las notas; en 0 % respeta tu tiempo.",
+              "CLICK (OFF / REC / ON) y COUNT-IN en MENU › AUDIO; mantener REC y soltarlo solo es UNDO (MENU › SYSTEM › REC UNDO). Las teclas de la capa REC son de la canción."
             ],
             "en": [
               "Press REC to arm the track and PLAY: what you play goes in as overdub; stopped, the keys write steps.",
               "Knob turns are recorded as the track's automation.",
-              "REC GRID (SEQ › TRACK, or KNOB 2 with REC held) quantizes where notes start; at 0 % it keeps your timing, and REC + B3 switches it on or off.",
-              "CLICK (OFF / REC / ON) and COUNT-IN on MENU › AUDIO; REC held and let go alone is UNDO."
+              "REC GRID (SEQ › TRACK) quantizes where notes start; at 0 % it keeps your timing.",
+              "CLICK (OFF / REC / ON) and COUNT-IN on MENU › AUDIO; REC held and let go alone is UNDO (MENU › SYSTEM › REC UNDO). The REC layer's keys are the song's."
             ]
           },
           "where": {
@@ -1385,7 +1560,7 @@
         },
         {
           "id": "modes",
-          "name": "MODES · MELODY",
+          "name": "MODES",
           "tag": {
             "es": "Lo que se suma al ritmo",
             "en": "What adds to the rhythm"
@@ -1397,20 +1572,20 @@
           "how": {
             "es": [
               "DRUM-X: ACCENT (un segundo euclidiano de acentos), GHOST (golpes suaves), RATCHET (algunos x2 / x4), VARY.",
-              "Melódica (la página dice MELODY): CONTOUR (WALK, UP, DOWN, ARCH, WAVE, LEAP, RANDOM), RANGE (2–15 notas), MOTIF (OFF, 2, 3, 4, 8) y VARY.",
+              "Melódica : CONTOUR (WALK, UP, DOWN, ARCH, WAVE, LEAP, RANDOM), RANGE (2–15 notas), MOTIF (OFF, 2, 3, 4, 8) y VARY.",
               "ROLE (en la perilla 4 de EUCLID): MELODY, CHORDS, BASS o ARP, siguiendo la armonía de las otras pistas.",
               "VARY afloja la grilla pareja: corre golpes de lugar, sin agregar ni sacar; OCT+ una variación nueva, OCT− la anterior."
             ],
             "en": [
               "DRUM-X: ACCENT (a second euclidean of accents), GHOST (soft hits), RATCHET (some x2 / x4), VARY.",
-              "Melodic (the page reads MELODY): CONTOUR (WALK, UP, DOWN, ARCH, WAVE, LEAP, RANDOM), RANGE (2–15 notes), MOTIF (OFF, 2, 3, 4, 8) and VARY.",
+              "Melodic: CONTOUR (WALK, UP, DOWN, ARCH, WAVE, LEAP, RANDOM), RANGE (2–15 notes), MOTIF (OFF, 2, 3, 4, 8) and VARY.",
               "ROLE (on EUCLID's knob 4): MELODY, CHORDS, BASS or ARP, following the other tracks' harmony.",
               "VARY loosens the even grid: it moves hits, never adding or dropping any; OCT+ a new variation, OCT− the one before."
             ]
           },
           "where": {
-            "es": "SEQ › MODES (MELODY en una pista melódica)",
-            "en": "SEQ › MODES (MELODY on a melodic track)"
+            "es": "SEQ › MODES",
+            "en": "SEQ › MODES"
           },
           "anim": {
             "kind": "modes",
@@ -2080,16 +2255,18 @@
           },
           "how": {
             "es": [
-              "Mantené FX: el teclado se vuelve un mapa, cada tecla con el nombre de su efecto y las macros M1–M4 en las perillas; las negras 1–6 mutean T1–T6 mientras las mantenés.",
-              "RPT 1/8 · 1/16 · 1/32, REVERSE, FREEZE (la cola de la reverb congelada), OCT− / OCT+, 1/2 TEMPO, TAPE STOP, STUT, PITCH UP / DN, ARP, RANDOM, STRETCH…",
-              "Las perillas con FX mantenido son las macros M1–M4.",
-              "Con REC armado y sonando, los efectos de nota se graban en el carril de punch-in de la parte; FX + G5 (CLR AUTO) lo borra."
+              "Mantené FX: el teclado se vuelve un mapa con el nombre de cada efecto; las teclas negras 1–6 silencian T1–T6 mientras las mantenés.",
+              "Sobre las notas, en todo firmware: OCT− / OCT+, 1/2 TEMPO, DEC, STUT 1/8 · 1/16, ATK+, ARP, RANDOM y LOOP 3 (G#4).",
+              "Sobre el audio, el extra PERFORM FX desde la V10.9.77 (en el firmware estándar se ven atenuadas): RPT 1/8 · 1/16 · 1/32, REVERSE, FREEZE, TAPE STOP, PITCH UP / DN y STRETCH.",
+              "Con FX apretado, KNOB 1 es el filtro DJ general y KNOB 2–4 las macros M2–M4; al soltar FX vuelven.",
+              "Con REC armado y sonando, los efectos se graban en el carril punch-in de la parte; FX + G5 (CLR AUTO) lo borra."
             ],
             "en": [
-              "Hold FX: the keyboard becomes a map, each key named by its effect, the macros M1–M4 on the knobs; black keys 1–6 mute T1–T6 while held.",
-              "RPT 1/8 · 1/16 · 1/32, REVERSE, FREEZE (the reverb's tail frozen), OCT− / OCT+, 1/2 TEMPO, TAPE STOP, STUT, PITCH UP / DN, ARP, RANDOM, STRETCH…",
-              "The knobs with FX held are the macros M1–M4.",
-              "With REC armed and playing, note effects are recorded into the part's punch-in lane; FX + G5 (CLR AUTO) clears it."
+              "Hold FX: the keyboard becomes a map, each key named by its effect; black keys 1–6 mute T1–T6 while held.",
+              "On the notes, in every firmware: OCT− / OCT+, 1/2 TEMPO, DEC, STUT 1/8 · 1/16, ATK+, ARP, RANDOM and LOOP 3 (G#4).",
+              "On the audio, the PERFORM FX extra since V10.9.77 (dimmed in the standard firmware): RPT 1/8 · 1/16 · 1/32, REVERSE, FREEZE, TAPE STOP, PITCH UP / DN and STRETCH.",
+              "With FX held, KNOB 1 is the master DJ filter and KNOB 2–4 the macros M2–M4; they go back when FX is let go.",
+              "With REC armed and playing, the effects are recorded into the part's punch-in lane; FX + G5 (CLR AUTO) clears it."
             ]
           },
           "where": {
@@ -2685,7 +2862,8 @@
               "OCT+ arma la pieza; con los ajustes sin tocar tira otra semilla, y girando una perilla cambia solo esa parte.",
               "RADIO (GENERATOR 4, V10.8.39): en ON, cuando termina la pieza generada (un loop: cada 16, 8 o 4 compases según el tempo, V10.8.45) arma sola la siguiente y entra en la barra de compás; un STOP en el último compás para; MOOD, de CALM a DANCE, mueve la energía, la batería y, con RANDOM, qué géneros salen; hacia CALM la pieza se acorta (sus filas hasta un 40 % en −50) y los loops de RADIO duran la mitad. Ninguno se guarda con el proyecto.",
               "Desde V10.8.43–V10.8.48 las partes viven: secciones de la mitad de largo que no vuelven idénticas, LFOs lentos y libres en el filtro y la forma, envolventes reales por rol (los leads con poco sustain y release largo), cada parte su tipo de filtro (BP o HP con KEY TRK 100) y el GAIN de la pista compensando el nivel.",
-              "SEQ › TRACK GEN escribe solo la pista elegida: GENRE, SEED, ROLE (BUSY en un kit) y ENERGY; OCT+ la arma (MAKE)."
+              "SEQ › TRACK GEN escribe solo la pista elegida: GENRE, SEED, ROLE (BUSY en un kit) y ENERGY; OCT+ la arma (MAKE).",
+              "Lo que hace es un borrador: SAVE + REC lo guarda como proyecto. Desde la V10.9.72 se puede sacar de un firmware a medida (~27 KB)."
             ],
             "en": [
               "GENRE: EXPLORE (every rule broken), RANDOM or one of 29 genres: MINIMAL TECHNO, HOUSE, CUMBIA, REGGAETON, DEMBOW, IDM AMBIENT, JAZZ, HIP HOP, PHONK, DUBSTEP…",
@@ -2694,7 +2872,8 @@
               "OCT+ builds the piece; with settings untouched it throws a new seed, and turning one knob changes only that part.",
               "RADIO (GENERATOR 4, V10.8.39): ON, when the generated piece ends (a loop: every 16, 8 or 4 bars by tempo, V10.8.45) it makes the next one by itself, in on the bar line; a STOP in the last bar stops; MOOD, from CALM to DANCE, moves the energy, the drums and, with RANDOM, which genres come up; towards CALM the piece gets shorter (its rows down to about 40 % at −50) and RADIO's loops last half as long. Neither is saved with the project.",
               "Since V10.8.43–V10.8.48 the parts live: sections half as long that never come back identical, slow free LFOs on the filter and the shape, real envelopes by role (leads with little sustain and a long release), each part its own filter type (BP or HP with KEY TRK 100) and the track's GAIN making up the level.",
-              "SEQ › TRACK GEN writes the chosen track alone: GENRE, SEED, ROLE (BUSY on a kit) and ENERGY; OCT+ makes it (MAKE)."
+              "SEQ › TRACK GEN writes the chosen track alone: GENRE, SEED, ROLE (BUSY on a kit) and ENERGY; OCT+ makes it (MAKE).",
+              "What it makes is a draft: SAVE + REC keeps it as a project. Since V10.9.72 it can be left out of a firmware of your own (~27 KB)."
             ]
           },
           "where": {
@@ -2759,7 +2938,8 @@
               "CLAY RHYTHM: cada MOD con su RATE (de 1/64 a 4BAR, con puntillo, tresillos, polirritmos), EUCLID y DECAY, cuánto dura cada golpe.",
               "CLAY TIME: RUN SONG (con el transporte) o FREE (siempre) y SEED; los modos NOKEY les devuelven las teclas a las notas.",
               "Con CLAY prendido, las blancas F3–C5 golpean gestos en el MOD elegido (OCT elige la familia) y las últimas siete teclas fijan el grado del drone; cuatro barras bajo el osciloscopio muestran cada MOD.",
-              "En MONO o LEGATO le cede la voz a los pasos y vuelve después; en POLY suenan juntos."
+              "En MONO o LEGATO le cede la voz a los pasos y vuelve después; en POLY suenan juntos.",
+              "Desde la V10.9.77 es un extra de Studio: en el firmware estándar sus páginas no aparecen y el CLAY de un proyecto queda guardado como estaba."
             ],
             "en": [
               "DRONE CLAY: CLAY ON, DRONE its octave on the track's ROOT, PITCH (−24 … +36 semitones) and RATE: HOLD sustains it, otherwise it is struck again on that grid.",
@@ -2767,12 +2947,13 @@
               "CLAY RHYTHM: each MOD has its own RATE (1/64 to 4BAR, dotted, triplets, polyrhythms), EUCLID and DECAY, how long each strike lasts.",
               "CLAY TIME: RUN SONG (with the transport) or FREE (always) and SEED; the NOKEY modes give the keys back to notes.",
               "With CLAY on, white keys F3–C5 strike gestures on the chosen MOD (OCT picks the family) and the last seven keys set the drone's degree; four bars under the scope show each MOD.",
-              "On MONO or LEGATO it yields the voice to the steps and comes back; on POLY they sound together."
+              "On MONO or LEGATO it yields the voice to the steps and comes back; on POLY they sound together.",
+              "Since V10.9.77 a Studio extra: the standard firmware hides its pages and keeps a project's CLAY as stored."
             ]
           },
           "where": {
-            "es": "SEQ › DRONE CLAY, CLAY MOD, CLAY RHYTHM, CLAY TIME",
-            "en": "SEQ › DRONE CLAY, CLAY MOD, CLAY RHYTHM, CLAY TIME"
+            "es": "SEQ › DRONE CLAY, CLAY MOD, CLAY RHYTHM, CLAY TIME (con el extra DRONE CLAY)",
+            "en": "SEQ › DRONE CLAY, CLAY MOD, CLAY RHYTHM, CLAY TIME (with the DRONE CLAY extra)"
           },
           "anim": {
             "kind": "drone",
@@ -2893,12 +3074,12 @@
           "how": {
             "es": [
               "GLO mantenido + G4: UNDO; otra vez, rehacer.",
-              "O mantené REC solo y soltalo sin tocar nada más.",
+              "O mantené REC solo y soltalo sin tocar nada más (MENU › SYSTEM › REC UNDO, prendido de fábrica; apagalo si se dispara sin querer).",
               "Cubre dados, RESOUND, un guardado sobre una parte, cada acción de SEQ EDIT, pistas borradas, NEW PROJECT, INIT, RECALL, una parte cargada, un pegado de pasos y lo que arma el generador."
             ],
             "en": [
               "GLO held + G4: UNDO; again, redo.",
-              "Or hold REC alone and let it go without touching anything else.",
+              "Or hold REC alone and let it go without touching anything else (MENU › SYSTEM › REC UNDO, on by default; turn it off if it fires by accident).",
               "It covers dice, RESOUND, a save over a part, each SEQ EDIT action, cleared tracks, NEW PROJECT, INIT, RECALL, a loaded part, a paste of steps and what the generator builds."
             ]
           },
@@ -2962,37 +3143,38 @@
         },
         {
           "id": "live-sections",
-          "name": "SAVE + F3–B3",
+          "name": "SAVE · PLAY · REC + F3–B3",
           "tag": {
             "es": "Saltar de parte en vivo",
             "en": "Jumping parts live"
           },
           "statement": {
-            "es": "Las partes se pueden cambiar en vivo y entran en el compás siguiente. En ARRANGE, F3–B3 escribe la parte elegida en cada compás.",
-            "en": "Sections can change live and come in on the next bar. In ARRANGE, F3–B3 writes the chosen section into each bar."
+            "es": "Una canción en cuatro gestos: capturar, tocar, escribir y guardar, sin parar la música.",
+            "en": "A song in four gestures: capture, play, write and save, without stopping the music."
           },
           "how": {
             "es": [
-              "Mantené SAVE: F3–B3 tocan la parte A–D en el compás siguiente (parado, al instante).",
-              "Varias en una misma mantenida: una cadena rápida que gira en loop.",
-              "C4–F4 (SAVE A–D) guardan la música en A–D (SAVED A); OCT+ guarda en la que suena, OCT− la recupera. F3 y después D4 copia la parte A en B.",
-              "D5 elige qué toca PLAY: PART (el loop) o SONG."
+              "SAVE + F3–B3 captura la música de ahora en la parte A–D (SAVED A), sonando o no; GLO + G4 devuelve la parte como estaba.",
+              "PLAY + F3–B3 toca una parte en el compás siguiente (parado: desde el principio).",
+              "REC + F3–B3 suma una pasada de una parte a la canción; C4 saca la última, D4 la vacía; la canción se dibuja en grande.",
+              "SAVE + D5 (o KNOB 3) elige qué toca PLAY: THE PART o THE SONG. SAVE + REC, parado, escribe todo en la memoria (ALL SAVED)."
             ],
             "en": [
-              "Hold SAVE: F3–B3 play part A–D on the next bar (stopped, at once).",
-              "Several in one hold: a quick chain that loops.",
-              "C4–F4 (SAVE A–D) store the music in A–D (SAVED A); OCT+ stores into the playing one, OCT− brings it back. F3 then D4 copies part A into B.",
-              "D5 sets what PLAY plays: PART (the loop) or SONG."
+              "SAVE + F3–B3 captures the music now into part A–D (SAVED A), playing or not; GLO + G4 gives the part back as it was.",
+              "PLAY + F3–B3 plays a part on the next bar (stopped: from the top).",
+              "REC + F3–B3 adds a pass of a part to the song; C4 takes the last away, D4 empties it; the song is drawn large.",
+              "SAVE + D5 (or KNOB 3) picks what PLAY plays: THE PART or THE SONG. SAVE + REC, stopped, writes everything to memory (ALL SAVED)."
             ]
           },
           "where": {
-            "es": "Mantené SAVE",
-            "en": "Hold SAVE"
+            "es": "Mantené SAVE, PLAY o REC y tocá F3–B3",
+            "en": "Hold SAVE, PLAY or REC and press F3–B3"
           },
           "anim": {
             "kind": "scene",
             "params": {}
-          }
+          },
+          "since": "V10.9.47"
         },
         {
           "id": "arrange",
@@ -3007,21 +3189,21 @@
           },
           "how": {
             "es": [
-              "Hasta 16 filas, cada una una parte que suena 1–64 compases.",
-              "KNOB 1 la fila, KNOB 2 su parte, KNOB 3 sus compases, KNOB 4 guarda o borra su escena; OCT+ agrega una copia de la fila, OCT− borra.",
-              "END: STOP, x2–x8 o REPEAT (el pie: 40 BARS · END REPEAT).",
-              "PLAY toca el tema desde el principio; al terminar vuelve la música que tenías."
+              "Una grilla por compás: KNOB 1 el compás, KNOB 2 el carril (SONG, T1–T6, SCENE); en la celda de una pista KNOB 3 su parte y KNOB 4 su variación.",
+              "F3–B3 pintan una parte y avanzan; OCT+ copia la celda del compás anterior, OCT− vuelve a la de la fila.",
+              "Abajo, la canción entera: cada fila con el color y la letra de su parte y la línea que avanza; sonando, BAR n/N y el tiempo que falta. PRESETS se mueve un compás por clic (V10.9.55).",
+              "PLAY toca la canción desde el principio."
             ],
             "en": [
-              "Up to 16 rows, each a part playing for 1–64 bars.",
-              "KNOB 1 the row, KNOB 2 its part, KNOB 3 its bars, KNOB 4 stores or clears its scene; OCT+ adds a copy of the row, OCT− deletes.",
-              "END: STOP, x2–x8 or REPEAT (the footer: 40 BARS · END REPEAT).",
-              "PLAY plays the song from the start; when it ends the music you had comes back."
+              "A grid by the bar: KNOB 1 the bar, KNOB 2 the lane (SONG, T1–T6, SCENE); on a track's cell KNOB 3 its part and KNOB 4 its variation.",
+              "F3–B3 paint a part and step on; OCT+ copies the bar before's cell, OCT− goes back to the row's own.",
+              "Below, the whole song: each row its part's colour and letter and the playhead a line; playing, BAR n/N and the time left. PRESETS moves a bar a detent (V10.9.55).",
+              "PLAY plays the song from the top."
             ]
           },
           "where": {
-            "es": "HOME › ARRANGE",
-            "en": "HOME › ARRANGE"
+            "es": "SAVE + G5 (ARRANGE)",
+            "en": "SAVE + G5 (ARRANGE)"
           },
           "anim": {
             "kind": "song",
