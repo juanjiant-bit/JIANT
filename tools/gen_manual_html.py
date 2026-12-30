@@ -225,6 +225,13 @@ FW["news"] = dict(brand="FM", ess=None, title='JIANT <span class="fm">FM</span>'
                "new": ("Manual completo", "manual.es.html"), "self": "whats-new.es.html"}},
     eyebrow={"en": "What's new · M-VAVE FM-1", "es": "Novedades · M-VAVE FM-1"},
     lead={"en": "What each version of JIANT FM added, newest first.", "es": "Lo que sumó cada versión de JIANT FM, de la más nueva a la más vieja."})
+FW["faq"] = dict(brand="FM", ess=None, title='JIANT <span class="fm">FM</span>', inter="https://juanjiant-bit.github.io/JIANT/manual/",
+    ui={"en": {"title": "JIANT FM — FAQ", "toc": "Contents", "dl": "Download", "other": ("Español", "faq.es.html"),
+               "new": ("Full manual", "manual.html"), "self": "faq.html"},
+        "es": {"title": "JIANT FM — Preguntas frecuentes", "toc": "Índice", "dl": "Descargar", "other": ("English", "faq.html"),
+               "new": ("Manual completo", "manual.es.html"), "self": "faq.es.html"}},
+    eyebrow={"en": "FAQ · M-VAVE FM-1", "es": "Preguntas frecuentes · M-VAVE FM-1"},
+    lead={"en": "What testers asked, with the answer that works today.", "es": "Lo que preguntaron los testers, con la respuesta que vale hoy."})
 # the full manuals the generator makes: (firmware, language, source, page in docs/guide)
 MANUALS = [
     ("fm", "en", "docs/MANUAL.md", "manual.html"),
@@ -233,6 +240,8 @@ MANUALS = [
     ("first", "es", "docs/FIRST-10-MINUTES.es.md", "first-10-minutes.es.html"),
     ("news", "en", "docs/WHATS-NEW.md", "whats-new.html"),
     ("news", "es", "docs/WHATS-NEW.es.md", "whats-new.es.html"),
+    ("faq", "en", "docs/FAQ.md", "faq.html"),
+    ("faq", "es", "docs/FAQ.es.md", "faq.es.html"),
     ("ear", "en", "docs/MANUAL-EAR.md", "manual-ear.html"),
     ("ear", "es", "docs/MANUAL-EAR.es.md", "manual-ear.es.html"),
     ("byte", "en", "docs/MANUAL-BYTE.md", "manual-byte.html"),
@@ -363,6 +372,7 @@ MD_PAGE = {"docs/MANUAL.md": "manual.html", "docs/MANUAL.es.md": "manual.es.html
            "docs/MANUAL-BYTE.md": "manual-byte.html", "docs/MANUAL-BYTE.es.md": "manual-byte.es.html", "docs/SMK37.md": "smk37.html",
            "docs/FIRST-10-MINUTES.md": "first-10-minutes.html", "docs/FIRST-10-MINUTES.es.md": "first-10-minutes.es.html",
            "docs/WHATS-NEW.md": "whats-new.html", "docs/WHATS-NEW.es.md": "whats-new.es.html",
+           "docs/FAQ.md": "faq.html", "docs/FAQ.es.md": "faq.es.html",
            "ports/mpc-sample/README.md": "mpc-sample.html", "ports/mpc-live/README.md": "mpc-live.html", "ports/README.md": "ports.html",
            "ports/juce-plugin/README.md": "plugin.html"}
 PORT_DOCS = {

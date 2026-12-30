@@ -10,7 +10,7 @@ Este manual es para músicos que acaban de instalar JIANT FM y quieren saber có
 y, sobre todo, **cómo guardar su trabajo sin perder nada**. Sigue el firmware tal como está en esa versión: cada
 botón, perilla y mensaje aparece nombrado exactamente como lo muestra el equipo.
 
-> *¿Recién empezás? Arrancá por [Tus primeros 10 minutos](FIRST-10-MINUTES.es.md) y después [Primeros pasos](FIRST-STEPS.es.md): seis recorridos cortos, botón por botón.*
+> *¿Recién empezás? Arrancá por [Tus primeros 10 minutos](FIRST-10-MINUTES.es.md) y después [Primeros pasos](FIRST-STEPS.es.md): seis recorridos cortos, botón por botón. Dudas: [preguntas frecuentes](FAQ.es.md).*
 
 Si vas a leer un solo capítulo, leé [12. Guardar y cargar](#12-guardar-y-cargar). Si venís de la V10.6c (la última
 versión pública) o de antes: [Qué hay de nuevo en esta versión](WHATS-NEW.es.md).

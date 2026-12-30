@@ -97,4 +97,4 @@ teclas en una página.
 - **SONG PLAYS: STOP IT TO EDIT**: está sonando una canción. Parala, o **SAVE + D5** para que PLAY toque la parte.
 - Sin envío no hay efecto: revisá **FX › SENDS**.
 - **STOP TO SAVE ALL**: primero pará con **PLAY**.
-- ¿Seguís trabado? Mirá la [sección de problemas del manual interactivo](https://juanjiant-bit.github.io/JIANT/manual/).
+- ¿Seguís trabado? Las [preguntas frecuentes](FAQ.es.md) tienen lo que preguntaron los testers, y el [manual interactivo](https://juanjiant-bit.github.io/JIANT/manual/) su sección de problemas.

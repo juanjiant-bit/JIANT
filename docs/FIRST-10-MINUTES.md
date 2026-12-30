@@ -93,4 +93,4 @@ and the [cheat sheet](cheatsheet-controls.pdf) has every key on one page.
 - **SONG PLAYS: STOP IT TO EDIT**: a song is playing. Stop it, or **SAVE + D5** so PLAY plays the part.
 - No send, no effect: check **FX › SENDS**.
 - **STOP TO SAVE ALL**: stop first with **PLAY**.
-- Still stuck? See the [interactive manual's troubleshooting](https://juanjiant-bit.github.io/JIANT/manual/).
+- Still stuck? The [FAQ](FAQ.md) has the questions testers asked, and the [interactive manual](https://juanjiant-bit.github.io/JIANT/manual/) its troubleshooting.

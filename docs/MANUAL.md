@@ -10,7 +10,7 @@ This manual is for musicians who have just installed JIANT FM and want to know h
 and, above all, **save their work without losing anything**. It follows the firmware as it is in that version: every
 button, knob and message is named exactly as the device shows it.
 
-> *New to it? Start with [Your first 10 minutes](FIRST-10-MINUTES.md), then [First steps](FIRST-STEPS.md): six short tours, button by button.*
+> *New to it? Start with [Your first 10 minutes](FIRST-10-MINUTES.md), then [First steps](FIRST-STEPS.md): six short tours, button by button. Questions: [FAQ](FAQ.md).*
 
 If you only read one chapter, read [12. Saving and loading](#12-saving-and-loading). Coming from V10.6c (the last
 public version) or earlier: [What's new in this version](WHATS-NEW.md).

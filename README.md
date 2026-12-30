@@ -206,6 +206,7 @@ Removed to make room: GLO › LIVE, STRETCH, MUTATE, the sequence dice, GLOBAL C
 | **Your first 10 minutes** · **Tus primeros 10 minutos** (start here · empezá acá) | [Read online](https://juanjiant-bit.github.io/JIANT/docs/guide/first-10-minutes.html) · [Markdown](docs/FIRST-10-MINUTES.md) | [Ver online](https://juanjiant-bit.github.io/JIANT/docs/guide/first-10-minutes.es.html) · [Markdown](docs/FIRST-10-MINUTES.es.md) |
 | **First steps** · **Primeros pasos** (for beginners · para empezar) | [Read](docs/FIRST-STEPS.md) | [Leer](docs/FIRST-STEPS.es.md) |
 | **What's new, every version** · **Novedades de cada versión** | [Read](docs/WHATS-NEW.md) | [Leer](docs/WHATS-NEW.es.md) |
+| **FAQ** · **Preguntas frecuentes** | [Read online](https://juanjiant-bit.github.io/JIANT/docs/guide/faq.html) · [Markdown](docs/FAQ.md) | [Ver online](https://juanjiant-bit.github.io/JIANT/docs/guide/faq.es.html) · [Markdown](docs/FAQ.es.md) |
 | **MIDI guide** · **Guía MIDI** (keyboards, CCs, clock, a Circuit Tracks recipe · teclados, CC, clock, una receta con el Circuit Tracks) | [Read](docs/MIDI.md) | [Leer](docs/MIDI.es.md) |
 | **Full manual** · **Manual completo** (with the essential commands) | [Read online](https://juanjiant-bit.github.io/JIANT/docs/guide/manual.html) · [Download](https://github.com/juanjiant-bit/JIANT/raw/main/docs/guide/manual.html) | [Ver online](https://juanjiant-bit.github.io/JIANT/docs/guide/manual.es.html) · [Descargar](https://github.com/juanjiant-bit/JIANT/raw/main/docs/guide/manual.es.html) |
 
