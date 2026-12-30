@@ -12193,7 +12193,7 @@ static int test_scope(void)
 static int test_menu_prefs(void)
 {
     int bad = 0, ok = 1;
-    uint32_t k, j, seen = 0;
+    uint32_t k, j; uint64_t seen = 0;   /* (V10.9.77: 39 MENU items, past 32 bits) */
     static uint16_t shot[MTAB_COUNT][240 * 240];
     ui_power_on();
     ui_prefs = 0;
@@ -12208,10 +12208,10 @@ static int test_menu_prefs(void)
     }
     turn(EN_ALGO, -4);
     for (j = 0; j < MI_COUNT; j++) {
-        seen |= 1u << ui.menu_sel;
+        seen |= 1ull << ui.menu_sel;
         turn(EN_SELECT, 1);
     }
-    ok &= seen == (1u << MI_COUNT) - 1u && ui.menu_sel == MI_COUNT - 1u;
+    ok &= seen == (1ull << MI_COUNT) - 1ull && ui.menu_sel == MI_COUNT - 1u;
     turn(EN_SELECT, -40);
     ok &= ui.menu_sel == 0u;
     bad += check("0.9.2 MENU: SELECT reaches every row, ALGORITHM each tab's first, each tab a page of its own (was PRESETS)", ok);

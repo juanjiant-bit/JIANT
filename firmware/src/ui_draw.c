@@ -2330,9 +2330,11 @@ static int32_t vis_name_w(const char *s, int32_t mw)
     int32_t n = 0, w;
     while (s[n])
         n++;
-    if (text_w(&AF_M, s) + 2 * (n - 1) <= mw) return (w = vis_chars_w(&AF_M, s) + 2 * (n - 1)) < mw ? w : mw;
-    if (text_w(&AF_S, s) + 2 * (n - 1) <= mw) return (w = vis_chars_w(&AF_S, s) + 2 * (n - 1)) < mw ? w : mw;
-    if (text_w(&AF_S, s) + (n - 1) <= mw) return (w = vis_chars_w(&AF_S, s) + (n - 1)) < mw ? w : mw;
+    (void)w;                                            /* (V10.9.78) the width as drawn, not capped at mw: the face picked
+                                                         * by the word's width, drawn a letter at a time, can be wider */
+    if (text_w(&AF_M, s) + 2 * (n - 1) <= mw) return vis_chars_w(&AF_M, s) + 2 * (n - 1);
+    if (text_w(&AF_S, s) + 2 * (n - 1) <= mw) return vis_chars_w(&AF_S, s) + 2 * (n - 1);
+    if (text_w(&AF_S, s) + (n - 1) <= mw) return vis_chars_w(&AF_S, s) + (n - 1);
     return mw;
 }
 static void vis_name(int32_t x, int32_t y, const char *s, uint16_t fg, int32_t mw)
@@ -2373,6 +2375,8 @@ static uint32_t vis_sig(void)
                                                          * gliding: drawn again) */
     return sig;
 }
+#define VZ_GAP 8                                        /* (V10.9.78) at rest, the least gap between two names that reads
+                                                         * as two (names spaced 2 px a letter) */
 /* The visual page keeps its context and parameters in the open space. */
 static void draw_vis_over(void)
 {
@@ -2430,7 +2434,7 @@ static void draw_vis_over(void)
                                                          * palette its knob's colour) */
     {   /* each column's face and width first (its value with its unit, or its name, the wider), then the four spread
          * with equal gaps across the screen (the owner: "equitativo y proporcional") */
-        int32_t cw[4] = {0, 0, 0, 0}, kind[4], zz[4], vw2[4], uw2[4], gap, tot = 0, n = 0;
+        int32_t cw[4] = {0, 0, 0, 0}, kind[4], zz[4], vw2[4], uw2[4], nmw[4] = {58, 58, 58, 58}, gap, tot = 0, n = 0;
         for (m = 0; m < 2u; m++)                        /* (the three small ones first; then the one turning, in the room
                                                          * they leave with 6 px gaps) */
         for (c = 0; c < 4u; c++) {
@@ -2458,6 +2462,20 @@ static void draw_vis_over(void)
             nw = vis_name_w(vz_l(c), mw);
             cw[c] = vw2[c] + uw2[c] > nw ? vw2[c] + uw2[c] : nw;
             tot += cw[c];
+        }
+        if (ui.vis == 1u && n > 1 && tot + VZ_GAP * (n - 1) > 232) {   /* (V10.9.78, every page swept: KEY SPLIT's "HIGH
+                                                         * TRK" into "KEY CUT", CHORD's "STRUM" into "TRANS") the four wider
+                                                         * than the screen: a name that sets its column's width tried
+                                                         * narrower (S, closer) until they fit */
+            for (int32_t lim = 50; lim >= 36 && tot + VZ_GAP * (n - 1) > 232; lim -= 7)
+                for (c = 0; c < 4u && tot + VZ_GAP * (n - 1) > 232; c++) {
+                    int32_t nw;
+                    if (!vz_l(c)[0] || cw[c] <= vw2[c] + uw2[c] || cw[c] <= lim)
+                        continue;
+                    nw = vis_name_w(vz_l(c), lim);
+                    nw = nw > vw2[c] + uw2[c] ? nw : vw2[c] + uw2[c];
+                    if (nw < cw[c]) { tot -= cw[c] - nw; cw[c] = nw; nmw[c] = lim; }
+                }
         }
         gap = n > 1 ? (232 - tot) / (n - 1) : 0;
         if (gap < 3)
@@ -2489,7 +2507,7 @@ static void draw_vis_over(void)
             if (uw2[c] && w + 2 + uw2[c] <= 240)        /* (V10.9.77: "124 BPM" cut at the right: no room, no unit; the
                                                          * name under it says it) */
                 cv_text(w + 2, base - AF_S_CAP_H - AF_S_CAP_Y, &AF_S, vz_u(c), T_MID);
-            vis_name(x, 54, vz_l(c), c == h && ui.vis != 1u ? vc : T_MID, mw);
+            vis_name(x, 54, vz_l(c), c == h && ui.vis != 1u ? vc : T_MID, ui.vis == 1u ? nmw[c] : mw);
             }
         }
         vz_xf = ui.frame;

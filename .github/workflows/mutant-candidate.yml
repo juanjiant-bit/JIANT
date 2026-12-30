@@ -71,6 +71,9 @@ jobs:
           cc -O1 -w -Wno-implicit-function-declaration -Ibuild/gen -Ifirmware/src tests/ui_test.c -lm -o /tmp/ui_all
           timeout 900 /tmp/ui_all | tail -1 | tee /tmp/ui_all.txt; grep -q "all passed" /tmp/ui_all.txt
           cc -O1 -w -Wno-implicit-function-declaration -Ibuild/gen -Ifirmware/src -Itests tests/drumx_ref_test.c -lm -o /tmp/drumx_ref2 && /tmp/drumx_ref2 > /dev/null
+          # (V10.9.78) every page in the visual layout, the columns in place: nothing over another, nothing past the edge
+          cc -O1 -w -Wno-implicit-function-declaration -DFELUCCA_VERSION='"CI"' -Ibuild/gen -Ifirmware/src -Itests tests/vis_lint_test.c -lm -o /tmp/vis_lint
+          /tmp/vis_lint | tail -3
           for suite in loop_song song_generator song_draft gen; do
             cc -O1 -w -Wno-implicit-function-declaration -Ibuild/gen -Ifirmware/src "tests/${suite}_test.c" -lm -o "/tmp/$suite"
             timeout 120 "/tmp/$suite"
