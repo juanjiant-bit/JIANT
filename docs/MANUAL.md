@@ -836,7 +836,7 @@ before loads as it was. PROGRAM CHANGE keeps 0.9.8's numbers (see [14](#14-midi-
   (V10.8.49) DRUM-X's KIT 2 no longer has a GAIN of its own: LEVEL's is the one. A kit or project saved with that
   gain still sounds as it did.
 - **ANALOG**: two oscillators. WAVE: SAW, SQR, TRI, SIN, PWM, SYNC, RING, SAW3, **PLS3** (beta V10.9.48: SAW3 and PLS3
-  are replaced by **ACID**, a TB-303-style voice, see [New in the beta](#new-in-the-beta-v10972-since-v10926)) (V10.22: three pulses, oscillator 3 detuned the other way;
+  are replaced by **ACID**, a TB-303-style voice, see [What's new](WHATS-NEW.md)) (V10.22: three pulses, oscillator 3 detuned the other way;
   MORPH sets the pulse width). Since V10.7.21 it has one page, **OSC**: WAVE, DETUNE, MIX and **INT**, oscillator 2's interval (±24 semitones); in **SAW3** and **PLS3** (V10.7.22) the page is WAVE, INT, **INT 3** (oscillator 3's own interval, V10.39; no noise in those two WAVEs) and DETUNE. CUT and RES are on FILTER, NOISE, DRIVE (and MIX in SAW3 / PLS3) on FOCUS, MORPH and DRIFT on MORE, GAIN on LEVEL (V10.8.44). A random choice (GEN, the dice) keeps INT and INT 3 at 0, a fourth, a fifth or an octave
   (V10.38). Its filter is per voice.
 - **FM6**: a six-operator FM engine (Dexed's msfa), 32 algorithms drawn on screen, four voices per track. The knobs of its two pages, **ALGO** (ALG, FEEDBK, MOD, RATIO) and **PATCH** (SLOT, MOD ENV, VEL MOD, SPREAD), are macros over the patch. **SLOT**: the factory patches F1–F8, OWN (an edited or imported patch) and B1–B32
@@ -3012,7 +3012,7 @@ An empty part is saved at once.
 - **A section to another letter**: PLAY/EDIT it, then SAVE it into the other letter (SAVE › PART SLOTS); or, playing,
   hold SAVE and press F3 (PLAY A), then D4 (SAVE B). See [Copy, paste and duplicate](#copy-paste-and-duplicate).
 - **The whole song to another project** ("save as"): stopped, SAVE › PROJECTS, **KNOB 1** to the other project (it is
-  not opened), **KNOB 4** SAVE, **OCT+** (see [SAVE SONG AS](#save-song-as-save--project)). A project with music asks
+  not opened), **KNOB 4** SAVE, **OCT+** (see SAVE › PROJECTS). A project with music asks
   **OVERWRITE PROJECT n?** first. On the NAME screen **KNOB 3** picks SONG (everything) or LOOP (the music now, alone);
   the screen says **SAVED SONG n** (or **SAVED LOOP n**).
   **(V10.8.86)** NAME opens at once (no question before it); KNOB 3 picks **SONG** or **LOOP A**, **LOOP B**,

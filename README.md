@@ -2534,7 +2534,7 @@ The HUD skin, fixed (every finding of the HUD audit), and a faster screen there.
   TRS jack is not possible (the jack is an input only) and neither is Bluetooth MIDI (it needs JieLi's closed SDK).
 
 ### v0.6.71
-- **Both cores** (experimental, [details](#both-cores-dual-core)): the FM-1's chip has two cores and JIANT used one. Now, while the first renders its
+- **Both cores** (experimental): the FM-1's chip has two cores and JIANT used one. Now, while the first renders its
   tracks, the second renders some synth tracks of its own (the drums stay on the first), whichever has less to do;
   the sound is bit for bit the one core's (a test checks it). The way to start it safely and the guard for units that
   cannot run it come from Melodee (keremimo) and fm1-x0x (Charles Vestal), GPL-3.0: if the second core reads a wrong
@@ -2853,7 +2853,7 @@ Feedback from users (YouTube, Reddit):
   - **ECO**: LITE, and every reverb a light SPRING (0.6.70: a shorter chain), **no SLICER** (its tracks go straight
     to the mix) and **no chorus**: their pages disappear until you leave ECO. Every synth track plays at most
     **4 voices** (the drums as ever), **6** between all tracks (8 otherwise), and the load budget steps in sooner.
-  - Since 0.6.71 the second core takes part of the synth work ([both cores](#both-cores-dual-core)): FULL goes much
+  - Since 0.6.71 the second core takes part of the synth work (both cores): FULL goes much
     further before LOAD is needed.
   - The cards of what's swapped say **LITE** or **ECO** under their value.
   - Why CPU and not RAM: the firmware reserves all its memory at boot, so nothing can be freed while it runs. What runs

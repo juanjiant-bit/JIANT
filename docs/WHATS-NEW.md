@@ -573,7 +573,7 @@ Everything since V10.6c, the last public version, in one list; each item links t
 
 **Songs**
 - SAVE opens on the song: **TIMELINE**, **PARTS** and **CLIPS** (V10.6o, V10.6s), then SECTIONS. See
-  [TIMELINE, PARTS and CLIPS](MANUAL.md#timeline-parts-and-clips-save--song).
+  [TIMELINE, PARTS and CLIPS](MANUAL.md).
 - **A song keeps the sounds you change while it plays** (V10.6z8); EDIT > **RECALL** brings a track's section sound back.
 - **SAVE SONG AS** copies a whole song into another project (SAVE > PROJECT).
 

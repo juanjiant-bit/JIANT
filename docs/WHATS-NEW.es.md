@@ -603,7 +603,7 @@ Todo lo que cambió desde la V10.6c, la última versión pública, en una lista;
 
 **Canciones**
 - SAVE abre en el tema: **TIMELINE**, **PARTS** y **CLIPS** (V10.6o, V10.6s), después SECTIONS. Ver
-  [TIMELINE, PARTS y CLIPS](MANUAL.es.md#timeline-parts-y-clips-save--song).
+  [TIMELINE, PARTS y CLIPS](MANUAL.es.md).
 - **Un tema conserva los sonidos que cambiás mientras suena** (V10.6z8); EDIT > **RECALL** trae de vuelta el sonido de
   la sección en una pista.
 - **SAVE SONG AS** copia un tema entero a otro proyecto (SAVE > PROJECT).
