@@ -104,6 +104,12 @@ Antes de instalar, revisá los apartados **Compatibilidad**.
 
 ---
 
+## V10.9.78 (beta) — HIVE, y un repaso (2026-12-30)
+
+- **HIVE** (de JIANT BYTE) como extra de Studio: un cuerpo golpeado o soplado (barra, campana, parche, placa, vidrio, madera…) o cuatro cuerdas; páginas BODY, STRIKE y TOUCH; doce presets.
+- **Los nombres de la página visual ya no se pisan** cuando los cuatro no entran en la pantalla (KEY SPLIT, KEY SPLIT 2, CHORD, PADS): los más anchos se achican hasta que quede un espacio claro.
+- En cada compilación corre un test de todas las páginas en el modo visual, y el test del MENU vuelve a revisar las 39 opciones.
+
 ## V10.9.77 (beta) — Firmware más liviano: CLAY, PERFORM y MUTANT como extras (2026-12-29)
 
 - **DRONE CLAY, los efectos de audio de la capa FX (REPEAT, REVERSE, FREEZE, TAPE STOP, PITCH, STRETCH) y MUTANT salen del firmware por defecto** y pasan a ser extras en Studio › Motores. La capa FX sigue con los efectos sobre las notas, LOOP 3, los mutes y las teclas PARAM. Un proyecto con DRONE CLAY lo conserva tal cual; una pista MUTANT suena como el primer preset de ANALOG hasta que armes un firmware con MUTANT.

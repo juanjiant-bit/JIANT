@@ -103,6 +103,12 @@ The sections marked **Compatibility notes** are the ones to check before you ins
 
 ---
 
+## V10.9.78 (beta) — HIVE, and a review (2026-12-30)
+
+- **HIVE** (from JIANT BYTE) as a Studio extra: a body struck or blown (bar, bell, skin, plate, glass, wood…) or four strings; pages BODY, STRIKE, TOUCH; twelve presets.
+- **The visual page's names no longer run into each other** when the four don't fit the screen (KEY SPLIT, KEY SPLIT 2, CHORD, PADS): the widest ones go smaller until there is a clear gap.
+- A test of every page in the visual layout now runs on each build, and the MENU test checks all 39 items again.
+
 ## V10.9.77 (beta) — A lighter firmware: CLAY, PERFORM and MUTANT as extras (2026-12-29)
 
 - **DRONE CLAY, the FX layer's audio effects (REPEAT, REVERSE, FREEZE, TAPE STOP, PITCH, STRETCH) and MUTANT leave the default firmware** and become extras in Studio › Engines. The FX layer keeps its note effects, LOOP 3, the mutes and the PARAM keys. A project with DRONE CLAY keeps it as saved; a MUTANT track plays as ANALOG's first preset until you build a firmware with MUTANT.
