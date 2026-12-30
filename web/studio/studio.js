@@ -90,7 +90,7 @@ const TEXT = {
     pathFm1E: "Tengo un FM-1", pathFm1: "Conectarlo y usarlo", pathFm1T: "Instalar JIANT, editar los sonidos, guardar proyectos, grabar y mirar su pantalla.",
     pathTryE: "No tengo uno", pathTry: "Probarlo sin equipo", pathTryT: "La radio y el emulador: el FM-1 entero en el navegador, sonando ya.",
     pathLearnE: "Quiero aprender", pathLearn: "Cómo funciona", pathLearnT: "Cada motor, secuenciador y efecto, animado, y los manuales.",
-    cNone: "Sin equipo conectado.", cFm1: "FM-1 conectado: %s", cBusy: "El FM-1 está ocupado (instalando o en otra pestaña).", cLooking: "Buscando el FM-1…",
+    cNone: "Sin equipo conectado.", cFm1: "FM-1 conectado: %s", cBusy: "El FM-1 está ocupado (instalando o en otra pestaña).", cLooking: "Buscando el FM-1…", cLookPerm: "Buscando el FM-1… el navegador espera que permitas el acceso MIDI (el aviso arriba, junto a la dirección).", cLookPort: " Probando el par de puertos %s.",
     cEmuOn: "Usando el emulador (encendido).", cEmuOff: "Usando el emulador (apagado).", cFind: "Buscar mi FM-1", cUseEmu: "Usar el emulador", cUseFm1: "Usar mi FM-1", cOpenEmu: "Abrir el emulador",
     pjTitle: "Biblioteca de proyectos", pjRead: "Leer los proyectos", pjAsk: "Leé los proyectos del FM-1: sus nombres y qué partes A–D tienen.", pjHelp: "Escribí un nombre y tocá Enter: cambia en el FM-1 al instante. Antes de pisar o borrar, se baja una copia de lo que había.",
     pjOld: "El FM-1 no respondió: la biblioteca necesita JIANT FM V10.8.54 o posterior, o una versión de JIANT BYTE que la tenga (en camino).", pjUnnamed: "sin nombre", pjName: "Nombre del proyecto", pjOpen: "ABIERTO",
@@ -337,7 +337,7 @@ const TEXT = {
     pathFm1E: "I have an FM-1", pathFm1: "Connect it and use it", pathFm1T: "Install JIANT, edit the sounds, keep projects, record and watch its screen.",
     pathTryE: "I don't have one", pathTry: "Try it without one", pathTryT: "The radio and the emulator: the whole FM-1 in the browser, playing now.",
     pathLearnE: "I want to learn", pathLearn: "How it works", pathLearnT: "Every engine, sequencer and effect, animated, and the manuals.",
-    cNone: "No device connected.", cFm1: "FM-1 connected: %s", cBusy: "The FM-1 is busy (installing or in another tab).", cLooking: "Looking for the FM-1…",
+    cNone: "No device connected.", cFm1: "FM-1 connected: %s", cBusy: "The FM-1 is busy (installing or in another tab).", cLooking: "Looking for the FM-1…", cLookPerm: "Looking for the FM-1… the browser is waiting for you to allow MIDI access (the prompt up by the address bar).", cLookPort: " Trying port pair %s.",
     cEmuOn: "Using the emulator (on).", cEmuOff: "Using the emulator (off).", cFind: "Find my FM-1", cUseEmu: "Use the emulator", cUseFm1: "Use my FM-1", cOpenEmu: "Open the emulator",
     pjTitle: "Project library", pjRead: "Read the projects", pjAsk: "Read the FM-1's projects: their names and which parts A–D they hold.", pjHelp: "Type a name and press Enter: it changes on the FM-1 at once. Before anything is overwritten or deleted, a copy of it is downloaded.",
     pjOld: "The FM-1 did not answer: the library needs JIANT FM V10.8.54 or later, or a JIANT BYTE version with it (on its way).", pjUnnamed: "untitled", pjName: "Project name", pjOpen: "OPEN",
@@ -631,14 +631,20 @@ async function midiAccess() {
 }
 async function find() {
   if (state.looking || state.busy) return;
-  state.looking = true; state.found = ""; render();
+  state.looking = true; state.found = ""; state.lookStep = ""; render();
+  /* (V10.9.78, maxiwiliano: "Buscando el FM-1…" and nothing more) which part of the search it is in: still waiting for the
+   * browser's MIDI permission, or the port pair it is trying */
+  const permT = setTimeout(() => { if (state.looking && !state.lookStep) { state.lookStep = "perm"; render(); } }, 3000);
   try {
     const acc = await midiAccess();
+    clearTimeout(permT); state.lookStep = ""; render();
     const live = (m) => [...m.values()].filter((p) => p.state !== "disconnected");
     let ins = live(acc.inputs).filter((p) => PORT_RE.test(p.name || "")), outs = live(acc.outputs).filter((p) => PORT_RE.test(p.name || ""));
     if (!ins.length || !outs.length) { ins = live(acc.inputs); outs = live(acc.outputs); }
     const pairs = ins.flatMap((input) => outs.map((output) => ({ input, output, s: input.name === output.name ? 1 : 0 }))).sort((x, y) => y.s - x.s);
+    let pk = 0;
     for (const { input, output } of pairs) {
+      state.lookStep = `${++pk}/${pairs.length}`; render();
       const link = new Link(output, onScreenData);
       input.onmidimessage = (e) => link.receive(e.data);
       try {
@@ -664,7 +670,7 @@ async function find() {
     const nm = (l) => l.map((p) => p.name || "?").join(", ") || "—";
     state.found = t("foundNot") + ` [MIDI in: ${nm(live(acc.inputs))} · out: ${nm(live(acc.outputs))} · tried ${pairs.length}]`;
   } catch (e) { state.found = t(e.code || "foundNot"); }
-  finally { state.looking = false; render(); }
+  finally { clearTimeout(permT); state.looking = false; state.lookStep = ""; render(); }
 }
 /* "JIANT BYTE v0.16", "JIANT FM V10.8.21": the firmware's name once (its INFO says "JIANT BYTE v0.16" or "JIANT V10.8.21") */
 /* on a phone a view's lead shows three lines, the rest behind "more"; on a computer it opens the emulator's options */
@@ -3608,7 +3614,7 @@ function renderConn() {
   const dot = $("conndot"), acts = [];
   if (emu) { dot.className = "dot" + (on ? " ok" : ""); $("conntext").textContent = t(on ? "cEmuOn" : "cEmuOff"); if (!on) acts.push(["cOpenEmu", () => go("emu")]); acts.push(["cUseFm1", () => setTarget("fm1")]); }
   else if (state.busy) { dot.className = "dot warn"; $("conntext").textContent = t("cBusy"); }
-  else if (state.looking) { dot.className = "dot warn"; $("conntext").textContent = t("cLooking"); }
+  else if (state.looking) { dot.className = "dot warn"; $("conntext").textContent = state.lookStep === "perm" ? t("cLookPerm") : t("cLooking") + (state.lookStep ? t("cLookPort").replace("%s", state.lookStep) : ""); }
   else if (d) { dot.className = "dot ok"; $("conntext").textContent = t("cFm1").replace("%s", devName(d)); }
   else { dot.className = "dot"; $("conntext").textContent = t("cNone"); acts.push(["cFind", () => $("find").click()], ["cUseEmu", () => setTarget("emu")]); }
   $("connacts").replaceChildren(...acts.map(([k, f]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t(k); b.onclick = f; return b; }));
