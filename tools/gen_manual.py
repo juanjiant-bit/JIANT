@@ -100,6 +100,17 @@ PAGE_SHOT = {
              'TIMELINE': 'save_timeline', 'PROJECTS': 'save_library',
              'TOOLS': 'save_tools'},
 }
+# (V10.9.78) the pages added since, rendered by tools/render_manual_shots.c
+for _k, _v in {'SEQ': {'RHYTHM': 'pg_rhythm', 'TRACK GEN': 'pg_track_gen', 'CLAY MOD': 'pg_clay_mod',
+                       'CLAY RHYTHM': 'pg_clay_rhythm', 'CLAY TIME': 'pg_clay_time', 'DRONE CLAY': 'clay', 'STEP FX': 'lente_step_comp',
+                       'STEP FX 2': 'lente_step_comp2'},
+               'FX': {'OTT': 'pg_ott', 'GATE': 'pg_gate', 'PUNCH IN': 'pg_punch_in', 'MACROS': 'pg_fx_macros'},
+               'GLO': {'PADS': 'pg_pads', 'KEY SPLIT': 'pg_key_split', 'KEY SPLIT 2': 'pg_key_split2', 'MIDI OUT': 'pg_midi_out',
+                       'GLOBAL ENVELOPE': 'pg_global_env'},
+               'ENV': {'ENV 2': 'pg_env2'}, 'SCL': {'KEY': 'pg_key', 'HARMONY': 'pg_harmony'}, 'ARP': {'MOD': 'pg_arp_mod'},
+               'LFO': {'MOD SEQ': 'mseq', 'MOD SEQ 2': 'mseq2'},
+               'CE_SYN': {'LEVEL': 'pg_level', 'MORE': 'pg_more', 'PLAY': 'pg_play'}}.items():
+    PAGE_SHOT.setdefault(_k, {}).update(_v)
 # Page names follow the public firmware's navigation tables (web/STABLE).
 # Some render names retain their historical filenames.
 PAGE_SHOT["HOME"] = {

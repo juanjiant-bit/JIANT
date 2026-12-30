@@ -17,6 +17,14 @@ int main(int argc, char **argv)
         {"save_presets", SEC_SAVE, "PRESETS"}, {"clay", SEC_SEQ, "DRONE CLAY"},
         {"lente_step_comp", SEC_SEQ, "STEP FX"}, {"lente_step_comp2", SEC_SEQ, "STEP FX 2"},
         {"mseq", SEC_LFO, "MOD SEQ"}, {"mseq2", SEC_LFO, "MOD SEQ 2"},
+        /* (V10.9.78) the pages the map had no screen for */
+        {"pg_rhythm", SEC_SEQ, "RHYTHM"}, {"pg_track_gen", SEC_SEQ, "TRACK GEN"},
+        {"pg_clay_mod", SEC_SEQ, "CLAY MOD"}, {"pg_clay_rhythm", SEC_SEQ, "CLAY RHYTHM"}, {"pg_clay_time", SEC_SEQ, "CLAY TIME"},
+        {"pg_ott", SEC_FX, "OTT"}, {"pg_gate", SEC_FX, "GATE"}, {"pg_punch_in", SEC_FX, "PUNCH IN"}, {"pg_fx_macros", SEC_FX, "MACROS"},
+        {"pg_pads", SEC_GLO, "PADS"}, {"pg_key_split", SEC_GLO, "KEY SPLIT"}, {"pg_key_split2", SEC_GLO, "KEY SPLIT 2"},
+        {"pg_midi_out", SEC_GLO, "MIDI OUT"}, {"pg_global_env", SEC_GLO, "GLOBAL ENVELOPE"},
+        {"pg_env2", SEC_ENV, "ENV 2"}, {"pg_key", SEC_SCL, "KEY"}, {"pg_harmony", SEC_SCL, "HARMONY"}, {"pg_arp_mod", SEC_ARP, "MOD"},
+        {"pg_level", SEC_EDIT, "LEVEL"}, {"pg_more", SEC_EDIT, "MORE"}, {"pg_play", SEC_EDIT, "PLAY"},
     };
     unsigned i;
     if (argc != 2) return 2;
@@ -29,7 +37,9 @@ int main(int argc, char **argv)
         }
         pal(UI_JIANT_INDEX);
         ui_scope = 0;
-        draw(S_SAVE_PROJ);
+        for (unsigned f = 0; f < 12u; f++)              /* (V10.9.78) the columns glide into place over ~8 frames: the
+                                                         * screen once they are there */
+            draw(S_SAVE_PROJ);
         write_ppm(argv[1], "JIANT", scenes[i].file);
     }
     return 0;

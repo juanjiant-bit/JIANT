@@ -69,8 +69,8 @@ ok(!miss.length && !odd.length, `every word in Spanish and English (${used.size}
 const views = [...page.matchAll(/<button data-go="(\w+)" data-t="v\w+"[^>]*>/g)].map((m) => m[1]);
 const sectors = vm.runInNewContext("[" + /const SPACES = \[([\s\S]*?)\n\];/.exec(js)[1] + "]").map((s) => s.v);
 const listed = /const VIEWS = \[([^\]]*)\]/.exec(js)[1].split(",").map((x) => x.trim().replace(/"/g, ""));
-ok(views.length === 21 && views.every((v) => page.includes(`id="v-${v}"`)) && eq(["home", ...views].sort(), listed.sort()), `twenty-one pages and the home, a section each (${views.join(" ")})`);
-ok(sectors.length === 6 && sectors.every((v) => v.length <= 5) && eq(sectors.flat(), views), "the bar: six sectors, five pages at most, each page in one of them");
+ok(views.length === 22 && views.every((v) => page.includes(`id="v-${v}"`)) && eq(["home", ...views].sort(), listed.sort()), `twenty-two pages and the home (V10.9.66: ENGINES), a section each (${views.join(" ")})`);
+ok(sectors.length === 6 && sectors.every((v) => v.length <= 5) && eq(sectors.flat().sort(), [...views].sort()), "the bar: six sectors, five pages at most, each page in one of them");
 /* other devices: every card's words, and its links (the emulator's panels exist in devices.html) */
 const devices = readFileSync(join(HERE, "..", "emu", "devices.html"), "utf8");
 const portKeys = [...js.matchAll(/\b(p[A-Z]\w+|st[A-Z]\w*|port[A-Z]\w+)"/g)].map((m) => m[1]).filter((k) => !/^(portlist|pic)$/.test(k));
