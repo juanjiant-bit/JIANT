@@ -70,7 +70,7 @@ const CHAPTERS = [
     { id: "go", do: "SEQ", shot: 'euclid' },
     { id: "density", do: "KNOB 1", shot: 'euclid' },
     { id: "lane", do: "KNOB 4", shot: 'euclid' },
-    { id: "modes", do: "SELECT", shot: 'euclid_modes' },
+    { id: "modes2", do: "SELECT", shot: 'euclid_modes' },
     { id: "vary", do: "OCT+", shot: 'euclid' },
     { id: "mutate", do: "KNOB 4", shot: 'euclid_modes' },
     { id: "melodic", do: "SCL", shot: 'scl' } ] },
@@ -80,7 +80,7 @@ const CHAPTERS = [
     { id: "solo", do: "GLO+F3", layer: "GLO", shot: 'layer_glo_active' },
     { id: "tempo", do: "GLO+SELECT", shot: 'global' },
     { id: "fx", do: "FX", shot: 'fx_buses' },
-    { id: "punch", do: "FX+F3", layer: "FX", shot: 'perform_held' },
+    { id: "punch2", do: "FX+B4", layer: "FX", shot: 'perform_held' },
     { id: "mano", do: "GLO", shot: 'live_mano' } ] },
   { id: "mod", steps: [
     { id: "env", do: "ENV", shot: 'env' },
@@ -91,13 +91,13 @@ const CHAPTERS = [
     { id: "arp", do: "ARP", shot: 'key_arp' } ] },
   { id: "song", steps: [
     { id: "idea", shot: 'save_arrange' },
-    { id: "sections", do: "SAVE", shot: 'save_project' },
-    { id: "storea", do: "OCT+", shot: 'save_project' },
-    { id: "storeb", do: "KNOB 1", shot: 'save_project' },
+    { id: "sections", do: "SAVE+F3", layer: "SAVE", shot: 'layer_song' },
+    { id: "storea", do: "SAVE+G3", layer: "SAVE", shot: 'layer_song' },
+    { id: "storeb", do: "PLAY+G3", shot: 'home' },
     { id: "arrange", do: "HOME", shot: 'save_arrange' },
     { id: "timeline", do: "KNOB 2", shot: 'save_arrange' },
-    { id: "live", do: "REC", shot: 'save_arrange' },
-    { id: "projects", shot: 'save_library' } ] },
+    { id: "live", do: "REC+F3", layer: "REC", shot: 'layer_song_chain' },
+    { id: "projects", do: "SAVE+REC", layer: "SAVE", shot: 'save_library' } ] },
   { id: "connect", steps: [
     { id: "menu", do: "HOME", shot: 'menu' },
     { id: "tracks", do: "GLO", shot: 'system' },
@@ -108,7 +108,41 @@ const CHAPTERS = [
   { id: "next", steps: [
     { id: "cheat", shot: 'home' },
     { id: "search", shot: 'home' },
-    { id: "done", shot: 'home' } ] }
+    { id: "done", shot: 'home' } ] },
+  // RECIPES (recipe: true): short ones for one job, each on its own; the tour does not run on from one into the next
+  { id: "r_beat", recipe: true, steps: [
+    { id: "track", do: "ALGORITHM", shot: 'home' },
+    { id: "euclid", do: "SEQ", shot: 'euclid' },
+    { id: "lane", do: "KNOB 4", shot: 'euclid' },
+    { id: "density", do: "KNOB 1", shot: 'euclid' },
+    { id: "play", do: "PLAY", shot: 'euclid' },
+    { id: "mutate", do: "OCT+", shot: 'euclid' } ] },
+  { id: "r_bass", recipe: true, steps: [
+    { id: "track", do: "ALGORITHM", shot: 'home' },
+    { id: "key", do: "SCL", shot: 'scl' },
+    { id: "role", do: "SEQ", shot: 'euclid' },
+    { id: "hits", do: "KNOB 1", shot: 'euclid' } ] },
+  { id: "r_record", recipe: true, steps: [
+    { id: "quant", do: "SCL", shot: 'scl' },
+    { id: "play", do: "PLAY", shot: 'home' },
+    { id: "rec", do: "REC", shot: 'home' },
+    { id: "notes", do: "C4", shot: 'home' },
+    { id: "undo", do: "GLO+G4", layer: "GLO", shot: 'layer_glo_active' } ] },
+  { id: "r_drop", recipe: true, steps: [
+    { id: "filter", do: "FX+KNOB 1", layer: "FX", shot: 'ly_fx_knobs' },
+    { id: "roll", do: "FX+B4", layer: "FX", shot: 'perform_held' },
+    { id: "cut", do: "FX+F#3", layer: "FX", shot: 'perform_held' },
+    { id: "loop", do: "FX+G#4", layer: "FX", shot: 'perform_held' } ] },
+  { id: "r_kit", recipe: true, steps: [
+    { id: "track", do: "ALGORITHM", shot: 'home' },
+    { id: "levels", do: "EDIT", shot: 'pg_levels' },
+    { id: "kick", do: "KNOB 1", shot: 'pg_levels' },
+    { id: "dice", do: "EDIT+SELECT", shot: 'dlg_dice_sound' } ] },
+  { id: "r_gen", recipe: true, steps: [
+    { id: "open", do: "HOME+SELECT", shot: 'gen_explore' },
+    { id: "make", do: "OCT+", shot: 'gen' },
+    { id: "keep", do: "SAVE+REC", layer: "SAVE", shot: 'save_library' },
+    { id: "where", do: "KNOB 1", shot: 'save_library' } ] }
 ];
 
 // the questions: where each one lands (chapter.step)
@@ -116,8 +150,9 @@ const QUESTIONS = [
   { id: "q_sound", go: "sound.browse" }, { id: "q_lost", go: "nav.rule1" }, { id: "q_undo", go: "gen.undo" },
   { id: "q_song", go: "gen.open" }, { id: "q_melody", go: "seq.steprec" }, { id: "q_beat", go: "euclid.go" },
   { id: "q_save", go: "song.sections" }, { id: "q_chain", go: "song.arrange" }, { id: "q_mute", go: "mix.mutes" },
-  { id: "q_live", go: "mix.punch" }, { id: "q_tempo", go: "mix.tempo" }, { id: "q_daw", go: "connect.usb" },
-  { id: "q_tracks", go: "connect.tracks" }, { id: "q_engine", go: "edit.engines" }
+  { id: "q_live", go: "mix.punch2" }, { id: "q_tempo", go: "mix.tempo" }, { id: "q_daw", go: "connect.usb" },
+  { id: "q_tracks", go: "connect.tracks" }, { id: "q_engine", go: "edit.engines" },
+  { id: "q_drop", go: "r_drop.filter" }, { id: "q_keepgen", go: "r_gen.open" }, { id: "q_levels", go: "r_kit.levels" }
 ];
 
 const LANGS = ["es", "en", "pt", "fr", "ja", "zh"];
@@ -133,11 +168,14 @@ function tx(lang, kind, id, field) {
 const flat = [];
 CHAPTERS.forEach((c, ci) => c.steps.forEach((s, si) => flat.push({ ...s, ch: c.id, ci, si, key: c.id + "." + s.id })));
 const indexOf = (key) => flat.findIndex((s) => s.key === key);
+/* the tour's own end (the last step of the last chapter that is not a recipe), and a step that ends a recipe */
+const mainLast = flat.reduce((n, s, i) => (CHAPTERS[s.ci].recipe ? n : i), 0);
+const endsRecipe = (i) => !!(flat[i] && CHAPTERS[flat[i].ci].recipe && flat[i].si === CHAPTERS[flat[i].ci].steps.length - 1);
 /* the controls a step names, in order: "SEQ+G5" -> SEQ, G5; "STEP+KNOB 2" -> KNOB 2 (a step held is a key of the grid) */
 function targets(step) {
   if (!step || !step.do) return [];
   return (String(step.do).match(/OCT[+-]|[^+]+/g) || []).map((x) => x.trim()).filter((x) => x && x !== "STEP");
 }
 
-G.JTOUR = { CHAPTERS, QUESTIONS, LANGS, flat, indexOf, targets, tx };
+G.JTOUR = { CHAPTERS, QUESTIONS, LANGS, flat, indexOf, targets, tx, mainLast, endsRecipe };
 })(typeof window !== "undefined" ? window : globalThis);

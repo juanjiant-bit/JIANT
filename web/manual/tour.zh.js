@@ -3,6 +3,8 @@
 // The tutorial's words in Simplified Chinese (tour.js: the steps; [X] = the control X's keycap).
 (window.JTOUR_TEXT = window.JTOUR_TEXT || {}).zh = {
 ui: {
+  t_recipes: "配方",
+  t_rdone: "配方完成。选择另一个配方或上面的章节。",
   t_eb: "教程 · 从这里开始", t_h2: "一步一步学会 JIANT",
   t_in: "带你完整走一遍整个系统。每一步，FM-1 示意图都会点亮要操作的位置，屏幕会显示你将看到的画面。点一下即可继续，也可以按“下一步”。你还可以直接跳到某一章或某个问题。",
   t_on: "教程", t_off: "自由探索", t_next: "下一步", t_prev: "上一步", t_skip: "跳过此步",
@@ -12,6 +14,12 @@ ui: {
   t_emu: "在模拟器里试玩", t_progress: "已完成"
 },
 chapters: {
+  r_beat: { t: "30 秒做一个节拍", d: "底鼓、军鼓和镲，一页搞定。" },
+  r_bass: { t: "合拍的贝斯线", d: "来自音阶的音符，配合底鼓。" },
+  r_record: { t: "现场录一段旋律", d: "跟着循环弹奏，不会弹错音。" },
+  r_drop: { t: "铺垫和 drop", d: "按住 FX：滤波、切碎、切掉、drop。" },
+  r_kit: { t: "平衡鼓组", d: "每个鼓的音量，以及随机的新鼓组。" },
+  r_gen: { t: "保留生成的歌", d: "生成后存成一个项目。" },
   welcome: { t: "欢迎", d: "JIANT 是什么，以及这个教程怎么用。" },
   panel: { t: "面板", d: "FM-1 的旋钮、按键和琴键。" },
   sound: { t: "你的第一个声音", d: "选音轨、换音色、演奏并改造它。" },
@@ -27,6 +35,35 @@ chapters: {
   next: { t: "继续学习", d: "想了解更多时去哪里找。" }
 },
 steps: {
+  "euclid.modes2": { t: "MODES", d: "[SELECT] 向右一格：MODES。在 DRUM-X 上：ACCENT、GHOST、RATCHET、VARY。在旋律轨上：CONTOUR（旋律的形状）、RANGE（音域）、MOTIF 和 VARY。" },
+  "mix.punch2": { t: "Punch-in：现场效果", d: "按住 [FX] 并按住 [B4]：STUT 1/8，按住期间音符被切碎。其他作用于音符的：F4 1/2 TEMPO、G#4 LOOP 3、D4/E4 一个八度、E5 ARP。音频类（REPEAT、REVERSE、FREEZE、TAPE STOP、PITCH、STRETCH）是 PERFORM FX 扩展，在标准固件中显示为暗色。按住 FX 时，KNOB 1 是 DJ 滤波器，KNOB 2–4 是宏 M2–M4。" },
+  "r_drop.filter": { t: "关闭滤波器", d: "按住 [FX] 并慢慢转动 [KNOB 1]：总 DJ 滤波器，用于铺垫。松开 FX 就回到原来的位置。" },
+  "r_drop.roll": { t: "切碎", d: "继续按住 FX，按住 [B4]（STUT 1/8），再按住 [C5]（STUT 1/16）：音符越切越快。松开后照常继续。" },
+  "r_drop.cut": { t: "去掉鼓", d: "继续按住 FX，按住第一个黑键 [F#3]：按住期间 T1 静音。后面的黑键静音 T2–T6。" },
+  "r_drop.loop": { t: "Drop", d: "继续按住 FX，按住 [G#4]（LOOP 3）：音乐在三步上循环。然后一次全部松开：drop。" },
+  "r_beat.track": { t: "鼓轨", d: "把 [ALGORITHM] 转到 T1，即鼓组（DRUM-X）。" },
+  "r_beat.euclid": { t: "EUCLID 页面", d: "按 [SEQ]，转动 SELECT，直到最下面一行显示 SEQ · EUCLID · EUCLID。" },
+  "r_beat.lane": { t: "所有鼓一起", d: "把 [KNOB 4] LANE 转到 ALL：一个旋钮同时写出底鼓、军鼓和镲。" },
+  "r_beat.density": { t: "密度", d: "把 [KNOB 1] DENSITY 转到 3 或 4。KNOB 2 STEPS 和 KNOB 3 ROTATE 改变律动。" },
+  "r_beat.play": { t: "播放", d: "按 [PLAY]。速度：按住 GLO 并转动 SELECT。" },
+  "r_beat.mutate": { t: "另一个版本", d: "按 [OCT+]：图案变化。[OCT-] 回到你设定的样子。喜欢吗？按住 SAVE 并按 F3，存为 A 段。" },
+  "r_bass.track": { t: "贝斯轨", d: "把 [ALGORITHM] 转到 T4，用 PRESETS 选一个贝斯。" },
+  "r_bass.key": { t: "调", d: "按 [SCL]：KNOB 1 ROOT 是主音，KNOB 2 SCALE 是音阶（MIN 或 PEN 最稳）。所有轨道都跟随它。" },
+  "r_bass.role": { t: "贝斯角色", d: "按 [SEQ]，用 SELECT 转到 EUCLID。KNOB 4 ROLE 设为 BASS：音符来自音阶。" },
+  "r_bass.hits": { t: "留出空间", d: "把 [KNOB 1] HITS 设在 3 到 5 之间。KNOB 3 ROTATE 让音符相对底鼓移动。" },
+  "r_record.quant": { t: "只有对的音", d: "按 [SCL]，把 KNOB 3 QUANT 转到 WHITE：白键沿音阶走，黑键不发声。" },
+  "r_record.play": { t: "开始循环", d: "按 [PLAY]：音乐开始播放。" },
+  "r_record.rec": { t: "录音", d: "点一下 [REC]：标题栏出现一个圆点。现在弹的内容会写进循环。" },
+  "r_record.notes": { t: "弹奏", d: "弹 [C4]、[E4]、[G4]… 循环每转一圈都会叠加音符。再点 REC 停止录音。" },
+  "r_record.undo": { t: "弹错了", d: "按住 [GLO] 并按 [G4]：UNDO。再按一次：重做。" },
+  "r_kit.track": { t: "鼓轨", d: "把 [ALGORITHM] 转到 T1。" },
+  "r_kit.levels": { t: "LEVELS", d: "按 [EDIT]，用 SELECT 转到 LEVELS：KNOB 1–4 是 KICK、SNARE、CLAP 和 HH CL。LEVELS 2 是 HH OP、TOM、RIM 和 BELL。" },
+  "r_kit.kick": { t: "某个鼓大声一点", d: "转动 [KNOB 1]：播放时调大或调小底鼓。" },
+  "r_kit.dice": { t: "随机的新鼓组", d: "按住 [EDIT] 并转动 [SELECT]：声音骰子。OCT+ OK 保留，OCT− CANCEL 恢复原来的。" },
+  "r_gen.open": { t: "打开生成器", d: "按住 [HOME] 并转动 [SELECT]：生成器。KNOB 1 或 PRESETS 选择曲风。" },
+  "r_gen.make": { t: "生成一首", d: "按 [OCT+]：一整首歌。PLAY 试听，再按 OCT+ 换一首。" },
+  "r_gen.keep": { t: "这是草稿", d: "生成的内容不会自动保存。停止后按住 [SAVE] 并按 [REC]：打开 PROJECTS。" },
+  "r_gen.where": { t: "存到哪里", d: "用 [KNOB 1] 选一个空项目，KNOB 4 设为 SAVE，按 OCT+，在 NAME 画面再按 OCT+：SAVED SONG。" },
   "welcome.hello": { t: "你好，这里是 JIANT FM", d: "JIANT 是一款免费固件，把 M-VAVE FM-1 变成一件完整的乐器：六条音轨、十二种合成引擎、64 步音序器、效果器、调制，乃至整首歌曲，全都不需要电脑。这个教程会一步一步带你走完。" },
   "welcome.how": { t: "使用方法", d: "每一步，示意图都会点亮你要操作的位置。现在试试：点一下 [SELECT] 旋钮。当某一步写着“按住 A 再点 B”时，先点 A，再点 B，按这个顺序。" },
   "welcome.emu": { t: "没有 FM-1？没关系", d: "如果 FM-1 不在手边，本页底部有模拟器：同一套固件在浏览器里运行。电脑按键可以当按键用（1 … = FX … REC），也可以当琴键用（Z 到 ' 以及 Q 到 O）。你可以在另一个标签页打开模拟器，跟着教程操作。" },
@@ -127,6 +164,9 @@ steps: {
   "next.done": { t: "完成！", d: "你已经走完了 JIANT 的全部内容。在“自由探索”中点示意图上的任意控件，就能看到它的所有功能；也可以随时回到任意一章。" }
 },
 questions: {
+  q_drop: { q: "怎么做铺垫和 drop？" },
+  q_keepgen: { q: "怎么保留生成器做的歌？" },
+  q_levels: { q: "怎么改变单个鼓的音量？" },
   q_sound: { q: "怎么换音色？" }, q_lost: { q: "我迷路了，怎么回去？" }, q_undo: { q: "怎么撤销？" },
   q_song: { q: "怎么快速做一首歌？" }, q_melody: { q: "怎么录一段旋律？" }, q_beat: { q: "怎么做一段节拍？" },
   q_save: { q: "怎么保存？" }, q_chain: { q: "怎么把段落串起来？" }, q_mute: { q: "怎么静音一条音轨？" },

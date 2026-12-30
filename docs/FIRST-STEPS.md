@@ -238,10 +238,11 @@ much of it goes into each effect. A **punch-in** is an effect that lasts only wh
 **How: punch-ins**
 
 4. With the music playing, hold **FX**: the keyboard is drawn with the name of each effect.
-5. Still holding FX, hold **F3** (**RPT 1/8**): the loop repeats in eighths. Let go and it comes back exactly as it
-   was. Try **C4** (**FREEZE**), **A#4** (**TAPE STOP**) and **F4** (**1/2 TEMPO**).
-6. The first six black keys mute **T1** to **T6** while you hold them. With FX held, the four knobs move the macros
-   **M1–M4**.
+5. Still holding FX, hold **B4** (**STUT 1/8**): the notes stutter. Let go and they play on as before. Try **F4**
+   (**1/2 TEMPO**) and **G#4** (**LOOP 3**). The audio ones, **F3** (**RPT 1/8**), **C4** (**FREEZE**), **A#4**
+   (**TAPE STOP**) and the others drawn dimmed, are the **PERFORM FX** extra (JIANT Studio › ENGINES).
+6. The first six black keys mute **T1** to **T6** while you hold them. With FX held, **KNOB 1** is the master DJ
+   filter and **KNOB 2–4** move the macros **M2–M4**; let go of FX and they go back.
 7. To keep both hands free, hold **FX** until the map appears and let go without touching anything: it stays
    **[FX] LOCKED**. Press **FX** again to release it.
 

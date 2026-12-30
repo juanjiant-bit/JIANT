@@ -3,6 +3,8 @@
 // The tutorial's words in French (tour.js: the steps; [X] = the control X's keycap).
 (window.JTOUR_TEXT = window.JTOUR_TEXT || {}).fr = {
 ui: {
+  t_recipes: "Recettes",
+  t_rdone: "Recette terminée. Choisissez une autre recette ou un chapitre plus haut.",
   t_eb: "Tutoriel · commence ici", t_h2: "Apprends JIANT pas à pas",
   t_in: "Une visite guidée de tout le système. À chaque étape, le dessin du FM-1 allume ce qu'il faut toucher et l'écran montre ce que tu vas voir. Touche-le pour avancer, ou utilise Suivant. Tu peux aussi sauter à un chapitre ou à une question.",
   t_on: "Tutoriel", t_off: "Exploration libre", t_next: "Suivant", t_prev: "Retour", t_skip: "Passer l'étape",
@@ -12,6 +14,12 @@ ui: {
   t_emu: "Essaie dans l'émulateur", t_progress: "fait"
 },
 chapters: {
+  r_beat: { t: "Un rythme en 30 secondes", d: "Grosse caisse, caisse claire et charleston depuis une seule page." },
+  r_bass: { t: "Une basse qui colle", d: "Des notes de la gamme, contre la grosse caisse." },
+  r_record: { t: "Enregistrer une mélodie en direct", d: "Jouez sur la boucle ; rien ne sonne faux." },
+  r_drop: { t: "Une montée et un drop", d: "Filtre, bégaiement, coupure et drop, en tenant FX." },
+  r_kit: { t: "Équilibrer la batterie", d: "Le niveau de chaque fût, et un kit nouveau au hasard." },
+  r_gen: { t: "Garder un morceau généré", d: "Générer, puis l'enregistrer comme projet." },
   welcome: { t: "Bienvenue", d: "Ce qu'est JIANT et comment marche ce tutoriel." },
   panel: { t: "Le panneau", d: "Les potards, boutons et touches du FM-1." },
   sound: { t: "Ton premier son", d: "Choisis une piste, change le son, joue-le et façonne-le." },
@@ -27,6 +35,35 @@ chapters: {
   next: { t: "Pour aller plus loin", d: "Où chercher quand tu en veux plus." }
 },
 steps: {
+  "euclid.modes2": { t: "MODES", d: "[SELECT] un cran à droite : MODES. Sur DRUM-X : ACCENT, GHOST, RATCHET, VARY. Sur une piste mélodique : CONTOUR (la forme de la mélodie), RANGE (combien de notes elle couvre), MOTIF et VARY." },
+  "mix.punch2": { t: "Punch-in : effets en direct", d: "Tenez [FX] et tenez [B4] : STUT 1/8, les notes bégaient tant que vous tenez. D'autres sur les notes : F4 1/2 TEMPO, G#4 LOOP 3, D4/E4 une octave, E5 ARP. Ceux d'audio (REPEAT, REVERSE, FREEZE, TAPE STOP, PITCH, STRETCH) sont l'extra PERFORM FX, estompés dans le firmware standard. Avec FX, KNOB 1 est le filtre DJ et KNOB 2–4 les macros M2–M4." },
+  "r_drop.filter": { t: "Fermer le filtre", d: "Tenez [FX] et tournez [KNOB 1] lentement : le filtre DJ général, pour la montée. FX relâché, il revient où il était." },
+  "r_drop.roll": { t: "Bégaiement", d: "Toujours en tenant FX, tenez [B4] (STUT 1/8), puis [C5] (STUT 1/16) : les notes bégaient de plus en plus vite. Relâchez et elles continuent comme avant." },
+  "r_drop.cut": { t: "Enlever la batterie", d: "Toujours en tenant FX, tenez la première touche noire, [F#3] : T1 est muette tant que vous la tenez. Les noires suivantes coupent T2–T6." },
+  "r_drop.loop": { t: "Le drop", d: "Toujours en tenant FX, tenez [G#4] (LOOP 3) : la musique tourne sur trois pas. Puis relâchez tout d'un coup : le drop." },
+  "r_beat.track": { t: "La piste de batterie", d: "Tournez [ALGORITHM] jusqu'à T1, la batterie (DRUM-X)." },
+  "r_beat.euclid": { t: "La page EUCLID", d: "Touchez [SEQ] et tournez SELECT jusqu'à ce que la dernière ligne affiche SEQ · EUCLID · EUCLID." },
+  "r_beat.lane": { t: "Toute la batterie à la fois", d: "Tournez [KNOB 4] LANE sur ALL : un seul bouton écrit grosse caisse, caisse claire et charleston." },
+  "r_beat.density": { t: "Combien ça joue", d: "Tournez [KNOB 1] DENSITY sur 3 ou 4. KNOB 2 STEPS et KNOB 3 ROTATE changent le groove." },
+  "r_beat.play": { t: "Jouez-le", d: "Touchez [PLAY]. Le tempo : tenez GLO et tournez SELECT." },
+  "r_beat.mutate": { t: "Une autre version", d: "Touchez [OCT+] : le motif mute. [OCT-] revient à ce que vous aviez réglé. Ça vous plaît ? Tenez SAVE et touchez F3 pour le garder comme partie A." },
+  "r_bass.track": { t: "La piste de basse", d: "Tournez [ALGORITHM] jusqu'à T4 et choisissez une basse avec PRESETS." },
+  "r_bass.key": { t: "La tonalité", d: "Touchez [SCL] : KNOB 1 ROOT est la note de base, KNOB 2 SCALE la gamme (MIN ou PEN sont sûres). Toutes les pistes la suivent." },
+  "r_bass.role": { t: "Le rôle de basse", d: "Touchez [SEQ] et tournez SELECT jusqu'à EUCLID. KNOB 4 ROLE sur BASS : les notes viennent de la gamme." },
+  "r_bass.hits": { t: "De l'air", d: "Tournez [KNOB 1] HITS entre 3 et 5. KNOB 3 ROTATE décale les notes contre la grosse caisse." },
+  "r_record.quant": { t: "Seulement des notes justes", d: "Touchez [SCL] et tournez KNOB 3 QUANT sur WHITE : les touches blanches parcourent la gamme et les noires restent muettes." },
+  "r_record.play": { t: "Lancer la boucle", d: "Touchez [PLAY] : la musique tourne." },
+  "r_record.rec": { t: "Enregistrer", d: "Touchez [REC] : un point apparaît dans l'en-tête. Ce que vous jouez maintenant s'écrit dans la boucle." },
+  "r_record.notes": { t: "Jouer", d: "Jouez [C4], [E4], [G4]… Chaque tour de boucle ajoute des notes. Touchez REC à nouveau pour arrêter l'enregistrement." },
+  "r_record.undo": { t: "Une mauvaise prise", d: "Tenez [GLO] et touchez [G4] : UNDO. Encore une fois : rétablir." },
+  "r_kit.track": { t: "La piste de batterie", d: "Tournez [ALGORITHM] jusqu'à T1." },
+  "r_kit.levels": { t: "LEVELS", d: "Touchez [EDIT] et tournez SELECT jusqu'à LEVELS : KNOB 1–4 sont KICK, SNARE, CLAP et HH CL. LEVELS 2 a HH OP, TOM, RIM et BELL." },
+  "r_kit.kick": { t: "Un fût plus fort", d: "Tournez [KNOB 1] : la grosse caisse, plus forte ou plus douce, pendant qu'elle joue." },
+  "r_kit.dice": { t: "Un kit nouveau au hasard", d: "Tenez [EDIT] et tournez [SELECT] : le dé du son. OCT+ OK le garde, OCT− CANCEL rend le vôtre." },
+  "r_gen.open": { t: "Ouvrir le générateur", d: "Tenez [HOME] et tournez [SELECT] : le générateur. KNOB 1 ou PRESETS choisit un genre." },
+  "r_gen.make": { t: "En faire un", d: "Touchez [OCT+] : un morceau entier. PLAY pour l'écouter, OCT+ encore pour un autre." },
+  "r_gen.keep": { t: "C'est un brouillon", d: "Ce qu'il fait ne va pas en mémoire tout seul. Arrêtez, tenez [SAVE] et touchez [REC] : PROJECTS s'ouvre." },
+  "r_gen.where": { t: "Où il va", d: "Tournez [KNOB 1] jusqu'à un projet vide, KNOB 4 sur SAVE, OCT+, et OCT+ encore sur l'écran NAME : SAVED SONG." },
   "welcome.hello": { t: "Salut, voici JIANT FM", d: "JIANT est un firmware libre qui transforme le M-VAVE FM-1 en instrument complet : six pistes, douze moteurs de synthèse, un séquenceur de 64 pas, des effets, de la modulation et des morceaux entiers, sans ordinateur. Ce tutoriel te fait tout découvrir, pas à pas." },
   "welcome.how": { t: "Comment ça marche", d: "À chaque étape, le dessin allume ce que tu dois toucher. Essaie tout de suite : touche le potard [SELECT]. Quand une étape dit « maintiens A et touche B », touche A puis B, dans cet ordre." },
   "welcome.emu": { t: "Pas de FM-1 ? Pas de souci", d: "Si ton FM-1 n'est pas sous la main, l'émulateur est en bas de cette page : le même firmware qui tourne dans le navigateur. Les touches de l'ordinateur servent de boutons (1 … = FX … REC) et de clavier (Z à ' et Q à O). Tu peux suivre le tutoriel avec l'émulateur ouvert dans un autre onglet." },
@@ -127,6 +164,9 @@ steps: {
   "next.done": { t: "Terminé !", d: "Tu as fait le tour de tout JIANT. Touche n'importe quelle commande du dessin en Exploration libre pour voir tout ce qu'elle fait, ou reviens à un chapitre quand tu veux." }
 },
 questions: {
+  q_drop: { q: "Comment faire une montée et un drop ?" },
+  q_keepgen: { q: "Comment garder ce que le générateur a fait ?" },
+  q_levels: { q: "Comment changer le volume d'un seul fût ?" },
   q_sound: { q: "Comment je change le son ?" }, q_lost: { q: "Je suis perdu, comment je reviens ?" }, q_undo: { q: "Comment j'annule ?" },
   q_song: { q: "Comment je fais un morceau vite fait ?" }, q_melody: { q: "Comment j'enregistre une mélodie ?" }, q_beat: { q: "Comment je fais un beat ?" },
   q_save: { q: "Comment je sauvegarde ?" }, q_chain: { q: "Comment j'enchaîne des parties ?" }, q_mute: { q: "Comment je coupe une piste ?" },

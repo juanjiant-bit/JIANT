@@ -3,6 +3,8 @@
 // The tutorial's words in Portuguese (Brazil) (tour.js: the steps; [X] = the control X's keycap).
 (window.JTOUR_TEXT = window.JTOUR_TEXT || {}).pt = {
 ui: {
+  t_recipes: "Receitas",
+  t_rdone: "Receita pronta. Escolha outra receita ou um capítulo acima.",
   t_eb: "Tutorial · comece aqui", t_h2: "Aprenda o JIANT passo a passo",
   t_in: "Um passeio guiado pelo sistema inteiro. Em cada passo, o desenho do FM-1 acende o que tocar e a tela mostra o que você vai ver. Toque para seguir, ou use Próximo. Você também pode pular para um capítulo ou uma pergunta.",
   t_on: "Tutorial", t_off: "Explorar livre", t_next: "Próximo", t_prev: "Voltar", t_skip: "Pular passo",
@@ -12,6 +14,12 @@ ui: {
   t_emu: "Teste no emulador", t_progress: "feito"
 },
 chapters: {
+  r_beat: { t: "Uma batida em 30 segundos", d: "Bumbo, caixa e chimbal numa só página." },
+  r_bass: { t: "Um baixo que encaixa", d: "Notas da escala, contra o bumbo." },
+  r_record: { t: "Gravar uma melodia ao vivo", d: "Toque sobre o loop; nada soa errado." },
+  r_drop: { t: "Uma subida e um drop", d: "Filtro, gagueira, corte e drop, segurando FX." },
+  r_kit: { t: "Equilibrar a bateria", d: "O volume de cada tambor, e um kit novo por acaso." },
+  r_gen: { t: "Guardar uma música gerada", d: "Gerar e salvar como projeto." },
   welcome: { t: "Boas-vindas", d: "O que é o JIANT e como funciona este tutorial." },
   panel: { t: "O painel", d: "Os knobs, botões e teclas do FM-1." },
   sound: { t: "Seu primeiro som", d: "Escolha uma track, troque o som, toque e dê forma a ele." },
@@ -27,6 +35,35 @@ chapters: {
   next: { t: "Continue aprendendo", d: "Onde procurar quando quiser mais." }
 },
 steps: {
+  "euclid.modes2": { t: "MODES", d: "[SELECT] um clique à direita: MODES. No DRUM-X: ACCENT, GHOST, RATCHET, VARY. Numa faixa melódica: CONTOUR (a forma da melodia), RANGE (quantas notas abrange), MOTIF e VARY." },
+  "mix.punch2": { t: "Punch-in: efeitos ao vivo", d: "Segure [FX] e segure [B4]: STUT 1/8, as notas gaguejam enquanto você segura. Outras sobre as notas: F4 1/2 TEMPO, G#4 LOOP 3, D4/E4 uma oitava, E5 ARP. As de áudio (REPEAT, REVERSE, FREEZE, TAPE STOP, PITCH, STRETCH) são o extra PERFORM FX, esmaecidas no firmware padrão. Com FX, KNOB 1 é o filtro DJ e KNOB 2–4 as macros M2–M4." },
+  "r_drop.filter": { t: "Fechar o filtro", d: "Segure [FX] e gire [KNOB 1] devagar: o filtro DJ geral, para a subida. Ao soltar FX ele volta para onde estava." },
+  "r_drop.roll": { t: "Gaguejar", d: "Ainda segurando FX, segure [B4] (STUT 1/8) e depois [C5] (STUT 1/16): as notas gaguejam cada vez mais rápido. Ao soltar seguem como antes." },
+  "r_drop.cut": { t: "Tirar a bateria", d: "Ainda segurando FX, segure a primeira tecla preta, [F#3]: T1 fica mudo enquanto você segura. As pretas seguintes silenciam T2–T6." },
+  "r_drop.loop": { t: "O drop", d: "Ainda segurando FX, segure [G#4] (LOOP 3): a música gira sobre três passos. Depois solte tudo de uma vez: o drop." },
+  "r_beat.track": { t: "A faixa de bateria", d: "Gire [ALGORITHM] até T1, a bateria (DRUM-X)." },
+  "r_beat.euclid": { t: "A página EUCLID", d: "Toque [SEQ] e gire SELECT até a última linha mostrar SEQ · EUCLID · EUCLID." },
+  "r_beat.lane": { t: "Toda a bateria junta", d: "Gire [KNOB 4] LANE até ALL: um só knob escreve bumbo, caixa e chimbal." },
+  "r_beat.density": { t: "Quanto acontece", d: "Gire [KNOB 1] DENSITY para 3 ou 4. KNOB 2 STEPS e KNOB 3 ROTATE mudam o groove." },
+  "r_beat.play": { t: "Tocar", d: "Toque [PLAY]. O andamento: segure GLO e gire SELECT." },
+  "r_beat.mutate": { t: "Outra versão", d: "Toque [OCT+]: o padrão muda. [OCT-] volta ao que você ajustou. Gostou? Segure SAVE e toque F3 para guardar como parte A." },
+  "r_bass.track": { t: "A faixa de baixo", d: "Gire [ALGORITHM] até T4 e escolha um baixo com PRESETS." },
+  "r_bass.key": { t: "A tonalidade", d: "Toque [SCL]: KNOB 1 ROOT é a nota base, KNOB 2 SCALE a escala (MIN ou PEN são seguras). Todas as faixas a seguem." },
+  "r_bass.role": { t: "O papel de baixo", d: "Toque [SEQ] e gire SELECT até EUCLID. KNOB 4 ROLE em BASS: as notas vêm da escala." },
+  "r_bass.hits": { t: "Espaço para respirar", d: "Gire [KNOB 1] HITS entre 3 e 5. KNOB 3 ROTATE desloca as notas contra o bumbo." },
+  "r_record.quant": { t: "Só notas certas", d: "Toque [SCL] e gire KNOB 3 QUANT até WHITE: as teclas brancas percorrem a escala e as pretas ficam mudas." },
+  "r_record.play": { t: "Iniciar o loop", d: "Toque [PLAY]: a música roda." },
+  "r_record.rec": { t: "Gravar", d: "Toque [REC]: aparece um ponto no cabeçalho. O que você tocar agora é escrito no loop." },
+  "r_record.notes": { t: "Tocar", d: "Toque [C4], [E4], [G4]… Cada volta do loop soma notas. Toque REC de novo para parar de gravar." },
+  "r_record.undo": { t: "Uma tomada ruim", d: "Segure [GLO] e toque [G4]: UNDO. De novo: refazer." },
+  "r_kit.track": { t: "A faixa de bateria", d: "Gire [ALGORITHM] até T1." },
+  "r_kit.levels": { t: "LEVELS", d: "Toque [EDIT] e gire SELECT até LEVELS: KNOB 1–4 são KICK, SNARE, CLAP e HH CL. LEVELS 2 tem HH OP, TOM, RIM e BELL." },
+  "r_kit.kick": { t: "Um tambor mais alto", d: "Gire [KNOB 1]: o bumbo, mais alto ou mais baixo, enquanto toca." },
+  "r_kit.dice": { t: "Um kit novo por acaso", d: "Segure [EDIT] e gire [SELECT]: o dado do som. OCT+ OK mantém, OCT− CANCEL devolve o seu." },
+  "r_gen.open": { t: "Abrir o gerador", d: "Segure [HOME] e gire [SELECT]: o gerador. KNOB 1 ou PRESETS escolhem um gênero." },
+  "r_gen.make": { t: "Fazer um", d: "Toque [OCT+]: uma música inteira. PLAY para ouvir, OCT+ de novo para outra." },
+  "r_gen.keep": { t: "É um rascunho", d: "O que ele faz não vai para a memória sozinho. Pare, segure [SAVE] e toque [REC]: abre PROJECTS." },
+  "r_gen.where": { t: "Para onde vai", d: "Gire [KNOB 1] até um projeto vazio, KNOB 4 em SAVE, OCT+, e OCT+ de novo na tela NAME: SAVED SONG." },
   "welcome.hello": { t: "Olá, este é o JIANT FM", d: "O JIANT é um firmware livre que transforma o M-VAVE FM-1 num instrumento completo: seis tracks, doze motores de síntese, um sequenciador de 64 passos, efeitos, modulação e músicas inteiras, sem precisar de computador. Este tutorial mostra tudo, passo a passo." },
   "welcome.how": { t: "Como funciona", d: "Em cada passo, o desenho acende o que você tem que tocar. Teste agora: toque no knob [SELECT]. Quando um passo disser \"segure A e toque B\", toque A e depois B, nessa ordem." },
   "welcome.emu": { t: "Sem FM-1? Sem problema", d: "Se o seu FM-1 não estiver por perto, o emulador está no fim desta página: o mesmo firmware rodando no navegador. As teclas do computador funcionam como botões (1 … = FX … REC) e como teclado (Z até ' e Q até O). Dá para seguir o tutorial com o emulador aberto em outra aba." },
@@ -127,6 +164,9 @@ steps: {
   "next.done": { t: "Pronto!", d: "Você passou pelo JIANT inteiro. Toque qualquer controle do desenho no Explorar livre para ver tudo o que ele faz, ou volte a qualquer capítulo quando quiser." }
 },
 questions: {
+  q_drop: { q: "Como faço uma subida e um drop?" },
+  q_keepgen: { q: "Como guardo o que o gerador fez?" },
+  q_levels: { q: "Como mudo o volume de um só tambor?" },
   q_sound: { q: "Como eu troco o som?" }, q_lost: { q: "Me perdi, como eu volto?" }, q_undo: { q: "Como eu desfaço?" },
   q_song: { q: "Como eu faço uma música rápida?" }, q_melody: { q: "Como eu gravo uma melodia?" }, q_beat: { q: "Como eu faço uma batida?" },
   q_save: { q: "Como eu salvo?" }, q_chain: { q: "Como eu encadeio partes?" }, q_mute: { q: "Como eu muto uma track?" },

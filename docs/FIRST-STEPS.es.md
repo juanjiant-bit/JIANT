@@ -238,10 +238,11 @@ tecla.
 **Cómo: punch-ins**
 
 4. Con la música sonando, mantené **FX**: el teclado se dibuja con el nombre de cada efecto.
-5. Sin soltar FX, mantené **F3** (**RPT 1/8**): el loop se repite en octavos. Soltá y vuelve exactamente como estaba.
-   Probá **C4** (**FREEZE**), **A#4** (**TAPE STOP**) y **F4** (**1/2 TEMPO**).
-6. Las primeras seis teclas negras silencian **T1** a **T6** mientras las tenés apretadas. Con FX apretado, las cuatro
-   perillas mueven los macros **M1–M4**.
+5. Sin soltar FX, mantené **B4** (**STUT 1/8**): las notas tartamudean. Soltá y siguen como antes. Probá **F4**
+   (**1/2 TEMPO**) y **G#4** (**LOOP 3**). Las de audio, **F3** (**RPT 1/8**), **C4** (**FREEZE**), **A#4**
+   (**TAPE STOP**) y las otras que se ven atenuadas, son el extra **PERFORM FX** (JIANT Studio › ENGINES).
+6. Las primeras seis teclas negras silencian **T1** a **T6** mientras las tenés apretadas. Con FX apretado, **KNOB 1**
+   es el filtro DJ general y **KNOB 2–4** mueven los macros **M2–M4**; al soltar FX vuelven.
 7. Si querés tener las dos manos libres, mantené **FX** hasta que aparezca el mapa y soltalo sin tocar nada: queda
    **[FX] LOCKED**. Apretá **FX** otra vez para liberarlo.
 

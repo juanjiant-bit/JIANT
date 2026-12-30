@@ -57,12 +57,12 @@ la pantalla dibuja el teclado con el nombre de cada tecla. Al soltar, las teclas
 ## Minuto 7–8 · Espacio y efectos en vivo
 
 1. Apretá **FX**: **SENDS**. **KNOB 3 REV** manda la pista a la reverb y **KNOB 2 DLY** al eco.
-2. Mantené **FX** y mantené **F3** (**RPT 1/8**): el loop se repite. Al soltar vuelve exactamente como estaba. Probá
-   **C4 FREEZE** y **F4 1/2 TEMPO**. Las primeras seis teclas negras silencian **T1–T6** mientras las mantenés.
-3. Con **FX** apretado, **KNOB 1** es el filtro DJ general.
+2. Mantené **FX** y mantené **B4** (**STUT 1/8**): las notas tartamudean. Al soltar siguen como antes. Probá **F4**
+   (**1/2 TEMPO**) y **G#4** (**LOOP 3**). Las primeras seis teclas negras silencian **T1–T6** mientras las mantenés.
+3. Con **FX** apretado, **KNOB 1** es el filtro DJ general. Al soltar FX vuelve a donde estaba.
 
-> Los punch-ins de audio (REPEAT, REVERSE, FREEZE, TAPE STOP, PITCH, STRETCH) son el extra **PERFORM FX**. Si armaste
-> un firmware a medida sin él, las teclas muestran solo **MUTE**. Se agrega en JIANT Studio › ENGINES.
+> Los punch-ins de audio (REPEAT, REVERSE, FREEZE, TAPE STOP, PITCH, STRETCH) son el extra **PERFORM FX**: el firmware
+> estándar dibuja esas teclas atenuadas. Para tenerlas, armá un firmware con PERFORM FX en JIANT Studio › ENGINES.
 
 ## Minuto 8–10 · Una canción, guardada
 

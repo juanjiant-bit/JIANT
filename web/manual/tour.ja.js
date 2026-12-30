@@ -3,6 +3,8 @@
 // The tutorial's words in Japanese (tour.js: the steps; [X] = the control X's keycap).
 (window.JTOUR_TEXT = window.JTOUR_TEXT || {}).ja = {
 ui: {
+  t_recipes: "レシピ",
+  t_rdone: "レシピ完了。別のレシピか上のチャプターを選んでください。",
   t_eb: "チュートリアル · ここから", t_h2: "JIANT を一歩ずつ覚えよう",
   t_in: "システム全体をガイド付きでひと回りします。各ステップで FM-1 の図が触れる場所を光らせ、画面には実際に表示されるものが映ります。触れると先へ進みます。「次へ」でも進めます。章や質問へジャンプすることもできます。",
   t_on: "チュートリアル", t_off: "自由に探索", t_next: "次へ", t_prev: "戻る", t_skip: "このステップを飛ばす",
@@ -12,6 +14,12 @@ ui: {
   t_emu: "エミュレーターで試す", t_progress: "完了"
 },
 chapters: {
+  r_beat: { t: "30秒でビート", d: "キック、スネア、ハットを1ページで。" },
+  r_bass: { t: "合うベースライン", d: "スケールの音で、キックに合わせて。" },
+  r_record: { t: "メロディをライブで録音", d: "ループに合わせて弾く。外れた音は出ない。" },
+  r_drop: { t: "ビルドアップとドロップ", d: "FXを押したまま、フィルター、スタッター、カット、ドロップ。" },
+  r_kit: { t: "ドラムのバランス", d: "各ドラムの音量と、偶然の新しいキット。" },
+  r_gen: { t: "生成した曲を残す", d: "生成して、プロジェクトとして保存。" },
   welcome: { t: "ようこそ", d: "JIANT とは何か、このチュートリアルの使い方。" },
   panel: { t: "パネル", d: "FM-1 のノブ、ボタン、鍵盤。" },
   sound: { t: "はじめての音", d: "トラックを選び、音色を変え、弾いて、形を変えます。" },
@@ -27,6 +35,35 @@ chapters: {
   next: { t: "さらに学ぶ", d: "もっと知りたいときに見る場所。" }
 },
 steps: {
+  "euclid.modes2": { t: "MODES", d: "[SELECT] を右に1クリックで MODES。DRUM-X では ACCENT、GHOST、RATCHET、VARY。メロディトラックでは CONTOUR（メロディの形）、RANGE（音域）、MOTIF、VARY。" },
+  "mix.punch2": { t: "パンチイン：ライブエフェクト", d: "[FX] を押したまま [B4] を押さえると STUT 1/8、押さえている間ノートが刻まれます。ノート系は他に F4 1/2 TEMPO、G#4 LOOP 3、D4/E4 オクターブ、E5 ARP。オーディオ系（REPEAT、REVERSE、FREEZE、TAPE STOP、PITCH、STRETCH）は PERFORM FX エクストラで、標準ファームウェアでは薄く表示されます。FX を押したまま KNOB 1 は DJ フィルター、KNOB 2–4 はマクロ M2–M4。" },
+  "r_drop.filter": { t: "フィルターを閉じる", d: "[FX] を押したまま [KNOB 1] をゆっくり回すとマスターのDJフィルター。ビルドアップに。FX を離すと元に戻ります。" },
+  "r_drop.roll": { t: "スタッター", d: "FX を押したまま [B4]（STUT 1/8）、次に [C5]（STUT 1/16）を押さえると、ノートがどんどん速く刻まれます。離すと元どおり続きます。" },
+  "r_drop.cut": { t: "ドラムを抜く", d: "FX を押したまま最初の黒鍵 [F#3] を押さえると、その間 T1 がミュート。次の黒鍵で T2–T6。" },
+  "r_drop.loop": { t: "ドロップ", d: "FX を押したまま [G#4]（LOOP 3）を押さえると、音楽が3ステップで回ります。そして全部を一度に離すとドロップ。" },
+  "r_beat.track": { t: "ドラムトラック", d: "[ALGORITHM] を T1（ドラムキット DRUM-X）に回します。" },
+  "r_beat.euclid": { t: "EUCLID ページ", d: "[SEQ] を押し、最下行が SEQ · EUCLID · EUCLID になるまで SELECT を回します。" },
+  "r_beat.lane": { t: "ドラム全部まとめて", d: "[KNOB 4] LANE を ALL に。1つのノブでキック、スネア、ハットを書きます。" },
+  "r_beat.density": { t: "密度", d: "[KNOB 1] DENSITY を3か4に。KNOB 2 STEPS と KNOB 3 ROTATE でグルーヴが変わります。" },
+  "r_beat.play": { t: "再生", d: "[PLAY] を押します。テンポは GLO を押したまま SELECT を回します。" },
+  "r_beat.mutate": { t: "別のバージョン", d: "[OCT+] でパターンが変化。[OCT-] で設定に戻ります。気に入ったら SAVE を押したまま F3 でパートAに保存。" },
+  "r_bass.track": { t: "ベーストラック", d: "[ALGORITHM] を T4 に回し、PRESETS でベースを選びます。" },
+  "r_bass.key": { t: "キー", d: "[SCL] を押します。KNOB 1 ROOT が基音、KNOB 2 SCALE がスケール（MIN か PEN が無難）。全トラックが従います。" },
+  "r_bass.role": { t: "ベースの役割", d: "[SEQ] を押し SELECT で EUCLID へ。KNOB 4 ROLE を BASS に。音はスケールから出ます。" },
+  "r_bass.hits": { t: "間をあける", d: "[KNOB 1] HITS を3〜5に。KNOB 3 ROTATE でキックに対して音をずらします。" },
+  "r_record.quant": { t: "正しい音だけ", d: "[SCL] を押し KNOB 3 QUANT を WHITE に。白鍵がスケールをたどり、黒鍵は鳴りません。" },
+  "r_record.play": { t: "ループを開始", d: "[PLAY] を押すと音楽が流れます。" },
+  "r_record.rec": { t: "録音", d: "[REC] を押すとヘッダーに点が出ます。今弾く音がループに書き込まれます。" },
+  "r_record.notes": { t: "弾く", d: "[C4]、[E4]、[G4]… を弾きます。ループが回るたびに音が重なります。もう一度 REC で録音終了。" },
+  "r_record.undo": { t: "失敗テイク", d: "[GLO] を押したまま [G4]：UNDO。もう一度でやり直し。" },
+  "r_kit.track": { t: "ドラムトラック", d: "[ALGORITHM] を T1 に回します。" },
+  "r_kit.levels": { t: "LEVELS", d: "[EDIT] を押し SELECT で LEVELS へ。KNOB 1–4 は KICK、SNARE、CLAP、HH CL。LEVELS 2 は HH OP、TOM、RIM、BELL。" },
+  "r_kit.kick": { t: "1つのドラムを大きく", d: "[KNOB 1] を回すと、再生中にキックの音量が変わります。" },
+  "r_kit.dice": { t: "偶然の新しいキット", d: "[EDIT] を押したまま [SELECT] を回すとサウンドのダイス。OCT+ OK で決定、OCT− CANCEL で元に戻ります。" },
+  "r_gen.open": { t: "ジェネレーターを開く", d: "[HOME] を押したまま [SELECT] を回すとジェネレーター。KNOB 1 か PRESETS でジャンルを選びます。" },
+  "r_gen.make": { t: "作る", d: "[OCT+] で曲がまるごとできます。PLAY で試聴、もう一度 OCT+ で別の曲。" },
+  "r_gen.keep": { t: "下書きです", d: "作った曲は自動では保存されません。停止して [SAVE] を押したまま [REC]：PROJECTS が開きます。" },
+  "r_gen.where": { t: "保存先", d: "[KNOB 1] で空のプロジェクトを選び、KNOB 4 を SAVE、OCT+、NAME 画面でもう一度 OCT+：SAVED SONG。" },
   "welcome.hello": { t: "こんにちは、JIANT FM です", d: "JIANT は M-VAVE FM-1 を完全な楽器に変える無料のファームウェアです。6 トラック、12 のシンセシスエンジン、64 ステップのシーケンサー、エフェクト、モジュレーション、そして曲づくりまで、パソコンなしでこなせます。このチュートリアルで、そのすべてを一歩ずつ案内します。" },
   "welcome.how": { t: "使い方", d: "各ステップで、図が触れるべき場所を光らせます。さっそく [SELECT] ノブに触れてみてください。「A を押さえて B に触れる」とあるときは、A、次に B の順に触れます。" },
   "welcome.emu": { t: "FM-1 がなくても大丈夫", d: "FM-1 が手元にない場合は、このページの下にエミュレーターがあります。同じファームウェアがブラウザで動きます。パソコンのキーがボタン（1 … = FX … REC）と鍵盤（Z〜' と Q〜O）になります。エミュレーターを別のタブで開いたまま、チュートリアルを進められます。" },
@@ -127,6 +164,9 @@ steps: {
   "next.done": { t: "完了！", d: "JIANT をひと通り見てきました。「自由に探索」で図のどの操作子に触れても、その役割がすべてわかります。好きなときにどの章にも戻ってきてください。" }
 },
 questions: {
+  q_drop: { q: "ビルドアップとドロップはどうやる？" },
+  q_keepgen: { q: "ジェネレーターが作った曲を残すには？" },
+  q_levels: { q: "ドラム1つの音量を変えるには？" },
   q_sound: { q: "音色を変えるには？" }, q_lost: { q: "迷子になりました。どうやって戻る？" }, q_undo: { q: "元に戻すには？" },
   q_song: { q: "手早く曲を作るには？" }, q_melody: { q: "メロディーを録音するには？" }, q_beat: { q: "ビートを作るには？" },
   q_save: { q: "保存するには？" }, q_chain: { q: "パートをつなげるには？" }, q_mute: { q: "トラックをミュートするには？" },

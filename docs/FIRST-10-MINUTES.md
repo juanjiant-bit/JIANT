@@ -55,12 +55,12 @@ the screen draws the keyboard with each key's name. Let go and the keys play aga
 ## Minute 7–8 · Space and live effects
 
 1. Press **FX**: **SENDS**. **KNOB 3 REV** puts the track in the reverb, **KNOB 2 DLY** in the echo.
-2. Hold **FX** and hold **F3** (**RPT 1/8**): the loop repeats. Let go and it comes back exactly as it was. Try
-   **C4 FREEZE** and **F4 1/2 TEMPO**. The first six black keys mute **T1–T6** while held.
-3. Still holding **FX**, **KNOB 1** is the master DJ filter.
+2. Hold **FX** and hold **B4** (**STUT 1/8**): the notes stutter. Let go and they play on as before. Try **F4**
+   (**1/2 TEMPO**) and **G#4** (**LOOP 3**). The first six black keys mute **T1–T6** while held.
+3. Still holding **FX**, **KNOB 1** is the master DJ filter. Let go of FX and it goes back to where it was.
 
-> The audio punch-ins (REPEAT, REVERSE, FREEZE, TAPE STOP, PITCH, STRETCH) are the **PERFORM FX** extra. If you built
-> a custom firmware without it, the keys show **MUTE** only. Add it in JIANT Studio › ENGINES.
+> The audio punch-ins (REPEAT, REVERSE, FREEZE, TAPE STOP, PITCH, STRETCH) are the **PERFORM FX** extra: the
+> standard firmware draws those keys dimmed. To have them, build a firmware with PERFORM FX in JIANT Studio › ENGINES.
 
 ## Minute 8–10 · A song, saved
 

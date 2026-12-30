@@ -395,23 +395,30 @@ function renderTourBar() {
   if (!box || !TOUR) return;
   box.hidden = false;
   const st = TOUR.flat[tour.i];
-  const chips = TOUR.CHAPTERS.map((c, ci) => {
+  const chip = (c, ci, num) => {
     const n = c.steps.length, d = c.steps.filter((s) => tour.done.has(c.id + "." + s.id)).length;
-    return `<button type="button" data-tch="${ci}" aria-pressed="${tour.on && st.ci === ci}"${d === n ? ' class="full"' : ""}><i>${ci + 1}</i>${esc(TOUR.tx(lang, "chapters", c.id, "t"))}${d === n ? " ✓" : ""}</button>`;
-  }).join("");
+    return `<button type="button" data-tch="${ci}" aria-pressed="${tour.on && st.ci === ci}"${d === n ? ' class="full"' : ""}><i>${num}</i>${esc(TOUR.tx(lang, "chapters", c.id, "t"))}${d === n ? " ✓" : ""}</button>`;
+  };
+  let nm = 0, nr = 0;
+  const chips = TOUR.CHAPTERS.map((c, ci) => c.recipe ? "" : chip(c, ci, ++nm)).join("");
+  const recipes = TOUR.CHAPTERS.map((c, ci) => c.recipe ? chip(c, ci, "R" + (++nr)) : "").join("");
   const qs = TOUR.QUESTIONS.map((q) => `<button type="button" data-tq="${q.go}">${esc(TOUR.tx(lang, "questions", q.id, "q"))}</button>`).join("");
-  const pct = Math.round(tour.done.size * 100 / TOUR.flat.length);
+  const main = TOUR.flat.filter((x) => !TOUR.CHAPTERS[x.ci].recipe), pct = Math.round(main.filter((x) => tour.done.has(x.key)).length * 100 / main.length);
   const open = box.querySelector("details.tqs") && box.querySelector("details.tqs").open;
   box.innerHTML = `<div class="tmode" role="group" aria-label="${esc(tu("t_on"))}">
       <button type="button" data-tmode="on" aria-pressed="${tour.on}">${esc(tu("t_on"))}</button><button type="button" data-tmode="off" aria-pressed="${!tour.on}">${esc(tu("t_off"))}</button>
       <span class="tpct" aria-hidden="true"><b style="width:${pct}%"></b></span><span class="tpcn">${pct}% ${esc(tu("t_progress"))}</span></div>
     <p class="tlab">${esc(tu("t_chapters"))}</p><div class="tch">${chips}</div>
+    ${recipes ? `<p class="tlab">${esc(tu("t_recipes"))}</p><div class="tch trc">${recipes}</div>` : ""}
     <details class="tqs"${open ? " open" : ""}><summary>${esc(tu("t_questions"))}</summary><div class="tq">${qs}</div></details>`;
   $$("[data-ti]").forEach((e) => { e.textContent = tu(e.dataset.ti); });
 }
 function renderTour(ok) {
   const st = TOUR.flat[tour.i], ch = TOUR.CHAPTERS[st.ci], tg = TOUR.targets(st);
-  const inCh = ch.steps.length, last = tour.i === TOUR.flat.length - 1;
+  const inCh = ch.steps.length, last = tour.i === TOUR.mainLast, rEnd = TOUR.endsRecipe(tour.i);
+  let num = 0;
+  for (let c = 0; c <= st.ci; c++) if (!!TOUR.CHAPTERS[c].recipe === !!ch.recipe) num++;
+  const chNum = ch.recipe ? esc(tu("t_recipes")) + " R" + num : String(num);
   layer = st.layer || "";
   paintLayer();
   tourMarks();
@@ -421,16 +428,17 @@ function renderTour(ok) {
     const parts = tg.map((t, n) => `<span class="${n < tour.k ? "ok" : n === tour.k ? "nx" : ""}">${n === 0 && tg.length > 1 ? esc(tu("t_hold")) + " " : ""}${rich("[" + t + "]")}</span>`);
     todo = `<p class="tdo">${esc(tu("t_do"))} ${parts.join(' <span class="plus">+</span> ')}</p>`;
   } else todo = `<p class="tdo dim">${esc(tu("t_free"))}</p>`;
-  $("#info").innerHTML = `<p class="ikind">${st.ci + 1}. ${esc(TOUR.tx(lang, "chapters", ch.id, "t"))} · ${esc(tu("t_step"))} ${st.si + 1} ${esc(tu("t_of"))} ${inCh}</p>
+  $("#info").innerHTML = `<p class="ikind">${chNum}. ${esc(TOUR.tx(lang, "chapters", ch.id, "t"))} · ${esc(tu("t_step"))} ${st.si + 1} ${esc(tu("t_of"))} ${inCh}</p>
     <div class="tbar" aria-hidden="true"><b style="width:${Math.round((st.si + 1) * 100 / inCh)}%"></b></div>
     <h3 class="ttitle">${esc(TOUR.tx(lang, "steps", st.key, "t"))}</h3>
     <p class="ttext">${rich(TOUR.tx(lang, "steps", st.key, "d"))}</p>
     ${todo}
     <p class="tok" role="status"${ok ? "" : " hidden"}>${esc(tu("t_good"))}</p>
     ${last ? `<p class="ttext">${esc(tu("t_finish"))}</p><p><a class="btn hot" href="#emu">${esc(tu("t_emu"))}</a></p>` : ""}
+    ${rEnd ? `<p class="ttext">${esc(tu("t_rdone"))}</p>` : ""}
     ${st.shot ? `<figure class="ishot"><img src="${shotSrc(st.shot)}" alt="${esc(u("screen"))}: ${esc(st.shot)}" width="240" height="240" loading="lazy" data-zoom><figcaption>${u("screen")}</figcaption></figure>` : ""}
-    <div class="tnav"><button type="button" class="ghost" data-tgo="-1"${tour.i ? "" : " disabled"}>← ${esc(tu("t_prev"))}</button>
-      ${last ? `<button type="button" class="ghost" data-trestart>${esc(tu("t_restart"))}</button>` : `<button type="button" class="btn hot" data-tgo="1">${esc(tu("t_next"))} →</button>`}</div>`;
+    <div class="tnav"><button type="button" class="ghost" data-tgo="-1"${tour.i && !(ch.recipe && st.si === 0) ? "" : " disabled"}>← ${esc(tu("t_prev"))}</button>
+      ${last ? `<button type="button" class="ghost" data-trestart>${esc(tu("t_restart"))}</button>` : rEnd ? "" : `<button type="button" class="btn hot" data-tgo="1">${esc(tu("t_next"))} →</button>`}</div>`;
   if (tg[tour.k]) tourScrollTo(tg[tour.k]);
 }
 function tourGo(i, fromUser) {
@@ -456,7 +464,7 @@ function tourTouch(id) {
   renderTour(true);
   renderTourBar();
   tourSave();
-  if (tour.i < TOUR.flat.length - 1) tour.timer = setTimeout(() => tourGo(tour.i + 1), 1400);
+  if (tour.i !== TOUR.mainLast && !TOUR.endsRecipe(tour.i) && tour.i < TOUR.flat.length - 1) tour.timer = setTimeout(() => tourGo(tour.i + 1), 1400);
 }
 function tourMode(on) {
   tour.on = !!(on && TOUR);

@@ -3,6 +3,8 @@
 // The tutorial's words in English (tour.js: the steps; [X] = the control X's keycap).
 (window.JTOUR_TEXT = window.JTOUR_TEXT || {}).en = {
 ui: {
+  t_recipes: "Recipes",
+  t_rdone: "Recipe done. Pick another recipe or a chapter above.",
   t_eb: "Tutorial · start here", t_h2: "Learn JIANT step by step",
   t_in: "A guided walk through the whole system. At each step the FM-1 drawing lights what to touch and the screen shows what you will see. Touch it to go on, or use Next. You can also jump to a chapter or a question.",
   t_on: "Tutorial", t_off: "Free explore", t_next: "Next", t_prev: "Back", t_skip: "Skip step",
@@ -12,6 +14,12 @@ ui: {
   t_emu: "Try it in the emulator", t_progress: "done"
 },
 chapters: {
+  r_beat: { t: "A beat in 30 seconds", d: "Kick, snare and hats from one page." },
+  r_bass: { t: "A bassline that fits", d: "Notes from the scale, against the kick." },
+  r_record: { t: "Record a melody live", d: "Play over the loop; nothing sounds wrong." },
+  r_drop: { t: "A build-up and a drop", d: "Filter, stutter, cut and drop, holding FX." },
+  r_kit: { t: "Balance the drums", d: "Each drum's level, and a new kit by chance." },
+  r_gen: { t: "Keep a generated song", d: "Generate, then save it as a project." },
   welcome: { t: "Welcome", d: "What JIANT is and how this tutorial works." },
   panel: { t: "The panel", d: "The FM-1's knobs, buttons and keys." },
   sound: { t: "Your first sound", d: "Pick a track, change the sound, play it and reshape it." },
@@ -27,6 +35,35 @@ chapters: {
   next: { t: "Keep learning", d: "Where to look when you want more." }
 },
 steps: {
+  "euclid.modes2": { t: "MODES", d: "[SELECT] one detent right: MODES. On DRUM-X: ACCENT, GHOST, RATCHET, VARY. On a melodic track: CONTOUR (the melody's shape), RANGE (how many notes it spans), MOTIF and VARY." },
+  "mix.punch2": { t: "Punch-in: live effects", d: "Hold [FX] and hold [B4]: STUT 1/8, the notes stutter while you hold it. Others on the notes: F4 1/2 TEMPO, G#4 LOOP 3, D4/E4 an octave, E5 ARP. The audio ones (REPEAT, REVERSE, FREEZE, TAPE STOP, PITCH, STRETCH) are the PERFORM FX extra, dimmed in the standard firmware. With FX, KNOB 1 is the DJ filter and KNOB 2–4 the macros M2–M4." },
+  "r_drop.filter": { t: "Close the filter", d: "Hold [FX] and turn [KNOB 1] slowly: the master DJ filter, for the build-up. Let go of FX and it goes back to where it was." },
+  "r_drop.roll": { t: "Stutter", d: "Still holding FX, hold [B4] (STUT 1/8), then [C5] (STUT 1/16): the notes stutter, faster and faster. Let go and they play on as before." },
+  "r_drop.cut": { t: "Take the drums out", d: "Still holding FX, hold the first black key, [F#3]: T1 is muted while you hold it. The next black keys mute T2–T6." },
+  "r_drop.loop": { t: "The drop", d: "Still holding FX, hold [G#4] (LOOP 3): the music circles on three steps. Then let go of everything at once: the drop." },
+  "r_beat.track": { t: "The drum track", d: "Turn [ALGORITHM] to T1, the drum kit (DRUM-X)." },
+  "r_beat.euclid": { t: "The EUCLID page", d: "Touch [SEQ] and turn SELECT until the bottom line reads SEQ · EUCLID · EUCLID." },
+  "r_beat.lane": { t: "All the drums at once", d: "Turn [KNOB 4] LANE to ALL: one knob writes kick, snare and hats together." },
+  "r_beat.density": { t: "How busy", d: "Turn [KNOB 1] DENSITY to 3 or 4. KNOB 2 STEPS and KNOB 3 ROTATE change the groove." },
+  "r_beat.play": { t: "Play it", d: "Touch [PLAY]. The tempo: hold GLO and turn SELECT." },
+  "r_beat.mutate": { t: "Another version", d: "Touch [OCT+]: the pattern mutates. [OCT-] goes back to what you dialled. Like it? Hold SAVE and touch F3 to keep it as part A." },
+  "r_bass.track": { t: "The bass track", d: "Turn [ALGORITHM] to T4 and pick a bass with PRESETS." },
+  "r_bass.key": { t: "The key", d: "Touch [SCL]: KNOB 1 ROOT is the home note, KNOB 2 SCALE the scale (MIN or PEN are safe). Every track follows it." },
+  "r_bass.role": { t: "The bass role", d: "Touch [SEQ] and turn SELECT to EUCLID. KNOB 4 ROLE to BASS: the notes come from the scale." },
+  "r_bass.hits": { t: "Room to breathe", d: "Turn [KNOB 1] HITS between 3 and 5. KNOB 3 ROTATE slides the notes against the kick." },
+  "r_record.quant": { t: "Only right notes", d: "Touch [SCL] and turn KNOB 3 QUANT to WHITE: the white keys walk the scale and the black ones are silent." },
+  "r_record.play": { t: "Start the loop", d: "Touch [PLAY]: the music runs." },
+  "r_record.rec": { t: "Record", d: "Tap [REC]: a dot appears in the header. What you play now is written into the loop." },
+  "r_record.notes": { t: "Play", d: "Play [C4], [E4], [G4]… Each pass of the loop adds notes. Tap REC again to stop recording." },
+  "r_record.undo": { t: "A wrong take", d: "Hold [GLO] and touch [G4]: UNDO. Touch it again to redo." },
+  "r_kit.track": { t: "The drum track", d: "Turn [ALGORITHM] to T1." },
+  "r_kit.levels": { t: "LEVELS", d: "Touch [EDIT] and turn SELECT to LEVELS: KNOB 1–4 are KICK, SNARE, CLAP and HH CL. LEVELS 2 has HH OP, TOM, RIM and BELL." },
+  "r_kit.kick": { t: "One drum louder", d: "Turn [KNOB 1]: the kick, louder or softer, while it plays." },
+  "r_kit.dice": { t: "A new kit by chance", d: "Hold [EDIT] and turn [SELECT]: the sound dice. OCT+ OK keeps it, OCT− CANCEL brings back yours." },
+  "r_gen.open": { t: "Open the generator", d: "Hold [HOME] and turn [SELECT]: the generator. KNOB 1 or PRESETS picks a genre." },
+  "r_gen.make": { t: "Make one", d: "Touch [OCT+]: a whole song. PLAY to hear it, OCT+ again for another." },
+  "r_gen.keep": { t: "It's a draft", d: "What it makes doesn't go to memory by itself. Stop, hold [SAVE] and touch [REC]: PROJECTS opens." },
+  "r_gen.where": { t: "Where it goes", d: "Turn [KNOB 1] to an empty project, KNOB 4 to SAVE, OCT+, and OCT+ again on the NAME screen: SAVED SONG." },
   "welcome.hello": { t: "Hello, this is JIANT FM", d: "JIANT is a free firmware that turns the M-VAVE FM-1 into a complete instrument: six tracks, twelve synthesis engines, a 64-step sequencer, effects, modulation and whole songs, no computer needed. This tutorial walks you through all of it, step by step." },
   "welcome.how": { t: "How it works", d: "At each step the drawing lights what you have to touch. Try it now: touch the [SELECT] knob. When a step says \"hold A and touch B\", touch A and then B, in that order." },
   "welcome.emu": { t: "No FM-1? No problem", d: "If your FM-1 isn't at hand, the emulator is at the bottom of this page: the same firmware running in the browser. Computer keys work as buttons (1 … = FX … REC) and as the keyboard (Z to ' and Q to O). You can follow the tutorial with the emulator open in another tab." },
@@ -127,6 +164,9 @@ steps: {
   "next.done": { t: "Done!", d: "You've walked through all of JIANT. Touch any control on the drawing in Free explore to see everything it does, or come back to any chapter whenever you like." }
 },
 questions: {
+  q_drop: { q: "How do I do a build-up and a drop?" },
+  q_keepgen: { q: "How do I keep what the generator made?" },
+  q_levels: { q: "How do I change one drum's volume?" },
   q_sound: { q: "How do I change the sound?" }, q_lost: { q: "I'm lost, how do I get back?" }, q_undo: { q: "How do I undo?" },
   q_song: { q: "How do I make a quick song?" }, q_melody: { q: "How do I record a melody?" }, q_beat: { q: "How do I make a beat?" },
   q_save: { q: "How do I save?" }, q_chain: { q: "How do I chain parts?" }, q_mute: { q: "How do I mute a track?" },
