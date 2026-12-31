@@ -399,7 +399,7 @@ static void scr_wake_now(void)                         /* main.c: the crash scre
     scrn.idle = fm1_ms;
 }
 /* ui_input, every pass: 1 = the pass is swallowed (the screen dark or waking, or the wake gesture going on) */
-static int scr_input(uint32_t pressed, uint32_t notes)
+static __attribute__((noinline)) int scr_input(uint32_t pressed, uint32_t notes)
 {
     uint32_t held = fm1_in.buttons | fm1_in.notes, k;
     int32_t moved = 0;
@@ -422,7 +422,7 @@ static int scr_input(uint32_t pressed, uint32_t notes)
     return 0;
 }
 /* ui_draw, every frame: 1 = draw it */
-static int scr_frame(void)
+static __attribute__((noinline)) int scr_frame(void)
 {
     uint32_t lim = SCR_MIN[scr_get()] * 60000u;
     if (ui.confirm || ui.uboot || seq_counting()) {    /* (never dark under these) */
@@ -489,7 +489,7 @@ static uint32_t lz_on(void);
 static uint32_t lz_fam(void);
 static int lz_mock_cards(void);
 static int name_on(void);                       /* (ui_name.c) */
-static uint32_t large_kind(void)
+static __attribute__((noinline)) uint32_t large_kind(void)
 {
     uint32_t g;
     if (!(ui_prefs & PREF_LARGE))
@@ -511,25 +511,32 @@ static int lz_low(void) { return ux.skin && lz_on() && !(ui_prefs & PREF_LARGE);
 /* (0.9.17) .. with the knobs' row on top, under the tabs: AIR; HUD on the SEQ pages (the values over the pattern's pictures,
  * as AIR and COLORS: the owner's "parameters on top") */
 static int lz_top(void);
-static int hud_home(void);
-static uint32_t card_y(void)
+static __attribute__((noinline)) int hud_home(void);
+static const uint8_t UI_LAY[8][6] = {
+    {Y_LABEL, CARD_H, Y_GRAPH, H_GRAPH, Y_FOOT, H_FOOT},
+    {Y_LABEL, LG_CARD_H, LG_Y_GRAPH, LG_H_GRAPH, Y_FOOT, H_FOOT},
+    {LZ_CARD_Y, LZ_CARD_H, LZ_GRAPH_Y, LZ_GRAPH_H, LZ_FOOT_Y, LZ_FOOT_H},
+    {LZ_CARD_Y, LG_CARD_H, LZ_LG_Y_GRAPH, LG_H_GRAPH, LZ_FOOT_Y, LZ_FOOT_H},
+    {LB_CARD_Y, LB_CARD_H, LB_GRAPH_Y, LB_GRAPH_H, LZ_FOOT_Y, LZ_FOOT_H},
+    {LA_CARD_Y, LB_CARD_H, LA_GRAPH_Y, LB_GRAPH_H, LZ_FOOT_Y, LZ_FOOT_H},
+    {LB_CARD_Y, LB_CARD_H, LB_GRAPH_Y - 1u, LB_CARD_Y - LB_GRAPH_Y + 1u, LZ_FOOT_Y - 1u, LZ_FOOT_H + 1u},
+    {LA_HOME_CARD_Y, LB_CARD_H, LA_HOME_GRAPH_Y, LB_CARD_Y - LB_GRAPH_Y + 1u, LZ_FOOT_Y - 1u, LZ_FOOT_H + 1u},
+};
+static __attribute__((noinline)) uint32_t ui_lay(uint32_t field)
 {
-    return lz_low() ? (lz_top() ? (hud_home() ? LA_HOME_CARD_Y : LA_CARD_Y) : LB_CARD_Y) : lz_on() ? LZ_CARD_Y : Y_LABEL;
+    uint32_t m;
+    if (!lz_on()) m = large_kind() == LK_TALL ? 1u : 0u;
+    else if (large_kind() == LK_TALL) m = 3u;
+    else if (!lz_low()) m = 2u;
+    else m = (hud_home() ? 6u : 4u) + (uint32_t)(lz_top() != 0);
+    return UI_LAY[m][field];
 }
-static uint32_t foot_y(void) { return hud_home() ? LZ_FOOT_Y - 1u : lz_on() ? LZ_FOOT_Y : Y_FOOT; }
-static uint32_t foot_h(void) { return hud_home() ? LZ_FOOT_H + 1u : lz_on() ? LZ_FOOT_H : H_FOOT; }
-static uint32_t card_h(void) { return large_kind() == LK_TALL ? LG_CARD_H : lz_low() ? LB_CARD_H : lz_on() ? LZ_CARD_H : CARD_H; }
-static uint32_t graph_y(void)
-{
-    int air = lz_top();
-    return large_kind() == LK_TALL ? (lz_on() ? LZ_LG_Y_GRAPH : LG_Y_GRAPH) : hud_home() ? (air ? LA_HOME_GRAPH_Y : LB_GRAPH_Y - 1u) :
-           lz_low() ? (air ? LA_GRAPH_Y : LB_GRAPH_Y) : lz_on() ? LZ_GRAPH_Y : Y_GRAPH;
-}
-static uint32_t graph_h(void)
-{
-    return large_kind() == LK_TALL ? LG_H_GRAPH : hud_home() ? LB_CARD_Y - LB_GRAPH_Y + 1u : lz_low() ? LB_GRAPH_H :
-           lz_on() ? LZ_GRAPH_H : H_GRAPH;
-}
+static uint32_t card_y(void) { return ui_lay(0); }
+static uint32_t card_h(void) { return ui_lay(1); }
+static uint32_t graph_y(void) { return ui_lay(2); }
+static uint32_t graph_h(void) { return ui_lay(3); }
+static uint32_t foot_y(void) { return ui_lay(4); }
+static uint32_t foot_h(void) { return ui_lay(5); }
 static int large_face_has(const char *s)                /* every glyph of s in the sparse L face */
 {
     for (; *s; s++)
@@ -553,7 +560,7 @@ static uint32_t layer_btn(void);
 
 /* FM operator pages belong to DIGITAL; they never appear on other instruments (without FELUCCA_FM4: never). LANES /
  * LANES 2 a DRUM track's (its lane levels); SOUND / SOUND 2 a DRUM track's (DRUM-X: ui_dx.c) */
-static int page_visible(uint32_t i)
+static __attribute__((noinline)) int page_visible(uint32_t i)
 {
 #if FELUCCA_HOST_POWER
     if (i >= HP_PAGE0 && i < NPAGES)                    /* (ports/) SAMPLE's TRIG REC, GRAIN's TRAVEL SOURCE PITCH, DRUM-X's
@@ -620,7 +627,7 @@ static void page_flash(void);
 static const char *const FX_MOD[FX_NMOD] = {"DELAY", "REVERB", "CHORUS", "SLICER", "MASTER", "PUNCH"};
 static const char *const FX_MHEAD[FX_NMOD] = {"DLY", "REVERB", "CHORUS", "SLICER", "MASTER", "PUNCH"};   /* its first page */
 static const uint8_t FX_MN[FX_NMOD] = {3, 2, 1, 4, 1, 1};   /* its pages, one after another in PAGES */
-static int page_visible(uint32_t i);
+static __attribute__((noinline)) int page_visible(uint32_t i);
 static int fx_on(void) { return !ui.home && !page_over && PAGES[ui.page].fam == FAM_FX; }
 static uint32_t fx_page(const char *title)
 {
@@ -668,8 +675,8 @@ static uint32_t lens_level(void)                        /* SEQ: the level the pa
     return g == GR_PATS || g == GR_SONG ? LV_PAT : g == GR_CHANCE ? LV_STEP : nav_lv();
 }
 static int home_lz(void) { return (ui.home && !ui.menu && !dlg_on()) || gen_on(); }   /* (GEN: HOME's) */
-static uint32_t lz_on(void) { return ((lens_on() || save_on() || fx_on() || pd_on() || home_lz()) && !ui.layer && !name_on()) || ui.menu == 1u || (ui.layer && !ui.menu); }
-static uint32_t lz_fam(void)                            /* which lens */
+static __attribute__((noinline)) uint32_t lz_on(void) { return ((lens_on() || save_on() || fx_on() || pd_on() || home_lz()) && !ui.layer && !name_on()) || ui.menu == 1u || (ui.layer && !ui.menu); }
+static __attribute__((noinline)) uint32_t lz_fam(void)                            /* which lens */
 {
     if (ui.menu == 1u)                                  /* (0.8.5) the menu (ui_menu.c) */
         return LZ_MENU;
@@ -685,7 +692,7 @@ static int lz_mock_cards(void) { return lz_on() && lz_fam() <= LZ_FX; }
 static int lz_top(void) { return lz_low() && (ux.skin == SKIN_AIR || lz_fam() == LZ_SEQ); }   /* (0.9.17, card_y) */
 /* (MENU > LARGE: their cards as they are; 0.9.0: not under the count-in or UPDATE MODE's countdown, which cover the page:
  * their header on BG, as every other page's) */
-static int hud_home(void)
+static __attribute__((noinline)) int hud_home(void)
 {
     return skin_hud() && !ui.uboot && !seq_counting() && lz_low() && lz_fam() == LZ_HOME && home_level() == 0u;   /* (0.9.7 AIR too) */
 }
@@ -736,7 +743,7 @@ static int transport_busy(void)
     fm1_irq_on();
     return busy;
 }
-static void chain_play_ui(void)
+static __attribute__((noinline)) void chain_play_ui(void)
 {
     uint32_t rc = chain_prepare();
     if (!rc) {
@@ -839,10 +846,10 @@ static const char *const EV_NAMES[EV_N] = {"ALWAYS", "1:2", "2:2", "SKIP", "1:3"
                                            "1:8", "FIRST", "!FIRST"};   /* (0.6.92) EVERY */
 /* (0.6.92) a part of the step as a note value: n parts a step of the track's DIV (1/16: x2 1/32, x3 1/32T, x4 1/64 ..;
  * a triplet or a bar's DIV, or an odd count: "xn") */
+static const uint8_t DIV_BASE[10] = {4, 8, 16, 32, 0, 0, 2, 1, 0, 0};   /* N_DIV: 1/4 1/8 1/16 1/32 8T 16T 1/2 1/1 2BAR 4BAR */
 static void rate_name(const track_t *t, uint32_t n, char *b)
 {
-    static const uint8_t BASE[10] = {4, 8, 16, 32, 0, 0, 2, 1, 0, 0};   /* N_DIV: 1/4 1/8 1/16 1/32 8T 16T 1/2 1/1 2BAR 4BAR */
-    uint32_t d = (uint32_t)clamp(t->p[P_SDIV], 0, 9), base = BASE[d], v = 0;
+    uint32_t d = (uint32_t)clamp(t->p[P_SDIV], 0, 9), base = DIV_BASE[d], v = 0;
     const char *tr = "";
     if (n == 1u && base) { str_cpy(b, N_DIV[d], 8); return; }
     if (base && (n == 2u || n == 4u || n == 8u)) v = base * n;
@@ -854,8 +861,7 @@ static void rate_name(const track_t *t, uint32_t n, char *b)
  * track's DIV (at 1/16 a synth's 2 3 4 6 8: 1/8 1/8T 1/16 1/16T 1/32); else "/d" */
 static void rat_rate_name(const track_t *t, uint32_t d, char *b)
 {
-    static const uint8_t BASE[10] = {4, 8, 16, 32, 0, 0, 2, 1, 0, 0};
-    uint32_t w = trk_kit(t) ? RAT_WKIT : RAT_WMEL, n = BASE[(uint32_t)clamp(t->p[P_SDIV], 0, 9)] * d, v = n / w;
+    uint32_t w = trk_kit(t) ? RAT_WKIT : RAT_WMEL, n = DIV_BASE[(uint32_t)clamp(t->p[P_SDIV], 0, 9)] * d, v = n / w;
     const char *tr = "";
     if (n % w || !v || (v & (v - 1u))) {
         if (n % w == 0u && v % 3u == 0u && !((v / 3u * 2u) & (v / 3u * 2u - 1u))) { v = v / 3u * 2u; tr = "T"; }
@@ -1133,9 +1139,10 @@ static void load_begin(track_t *t, uint32_t what)
         return;
     if (what & LOAD_SOUND) {                      /* (0.6.13) the sound as it is: the fade of what sounds renders
                                                    * with it (voice.c xf_snap), unless one is fading on it now */
-        uint32_t k = trk_index(t);
+        uint32_t k = trk_index(t), i;
         if (xf_snap_t == 0xFFu || !trk[xf_snap_t % NTRK].xf_on) {
-            memcpy(xf_snap, t->p, sizeof xf_snap);
+            for (i = 0; i < P_COUNT; i++)
+                xf_snap[i] = (int8_t)t->p[i];
             xf_snap_t = (uint8_t)k;
         }
     }
@@ -1641,7 +1648,7 @@ static void preset_go(uint32_t n)                    /* load list index n into t
 /* (JIANT 0.6.72) PROGRAM CHANGE (midi_control.c midi_pc_req): the list's n-th sound into the track whose channel it
  * came on, the selection kept; out of the list's range, nothing. (0.9.9) The list as the PRESETS page shows it
  * (engines.c ENGINE_ORDER: DRUM-X first). Every frame (ui_input) */
-static void midi_pc_poll(void)
+static __attribute__((noinline)) void midi_pc_poll(void)
 {
     uint32_t i, sel = song.sel;
     if (midi_song_req) {                               /* (0.6.80) channel 16: 0..3 a section, 16..23 a project */
@@ -1780,7 +1787,7 @@ static uint32_t dx_sig(void);
  * shift the octave */
 static int go_id(uint32_t id) { return id == G_LOAD || id == G_SAVE || id == G_CLRSEQ || id == G_INITSND; }
 
-static uint32_t act_cols(void)                   /* the columns that are actions, a bit each; 0 = not such a page */
+static __attribute__((noinline)) uint32_t act_cols(void)                   /* the columns that are actions, a bit each; 0 = not such a page */
 {
     const page_t *pg = cur_page();
     uint32_t c, m = 0;
@@ -1818,7 +1825,7 @@ static uint32_t act_col(void)
     return !ui.home && cur_page()->graph == GR_PATS ? 2u : ui.act;
 }
 
-static const char *act_name(uint32_t c)          /* column c's action (the footer hint) */
+static __attribute__((noinline)) const char *act_name(uint32_t c)          /* column c's action (the footer hint) */
 {
     static const char *const UP_GO[3] = {"LOAD", "ERASE", "SAVE"};
     uint32_t id = cur_page()->id[c & 3u];
@@ -1840,7 +1847,7 @@ static const char *act_name(uint32_t c)          /* column c's action (the foote
 
 /* the picked action would do something now (OCT+ breathes): another pattern, a used slot, stopped for
  * a flash write, steps to clear */
-static int act_ready(void)
+static __attribute__((noinline)) int act_ready(void)
 {
     uint32_t c = act_col(), s = song.sel, id;
     if (!c--)

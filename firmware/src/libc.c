@@ -2,18 +2,43 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* The few libc routines the compiler may call implicitly (struct copies,
  * zeroing). Freestanding: no other libc. */
-void *memset(void *d, int c, unsigned n)
+/* Aligned words here can hold objects of any effective type. */
+typedef uint32_t mem_word_t __attribute__((__may_alias__));
+
+__attribute__((noinline)) void *memset(void *d, int c, unsigned n)
 {
     unsigned char *p = d;
+    unsigned char b = (unsigned char)c;
+    if (n >= 8u && (((uintptr_t)p & 3u) == 0u)) {
+        uint32_t w = (uint32_t)b;
+        mem_word_t *wp = (mem_word_t *)d;
+        w |= w << 8;
+        w |= w << 16;
+        while (n >= 4u) {
+            *wp++ = w;
+            n -= 4u;
+        }
+        p = (unsigned char *)wp;
+    }
     while (n--)
-        *p++ = (unsigned char)c;
+        *p++ = b;
     return d;
 }
 
-void *memcpy(void *d, const void *s, unsigned n)
+__attribute__((noinline)) void *memcpy(void *d, const void *s, unsigned n)
 {
     unsigned char *p = d;
     const unsigned char *q = s;
+    if (n >= 8u && ((((uintptr_t)p | (uintptr_t)q) & 3u) == 0u)) {
+        mem_word_t *wp = (mem_word_t *)d;
+        const mem_word_t *wq = (const mem_word_t *)s;
+        while (n >= 4u) {
+            *wp++ = *wq++;
+            n -= 4u;
+        }
+        p = (unsigned char *)wp;
+        q = (const unsigned char *)wq;
+    }
     while (n--)
         *p++ = *q++;
     return d;

@@ -21,9 +21,13 @@ static uint32_t ed_bk_song_obj(uint32_t s, uint32_t k) { return s ? OBJ_SONG1 + 
 #define ED_BK_N ((uint32_t)sizeof ED_BK_IDS)
 #define ED_BK_MAX ((uint32_t)sizeof proj_wire_u.raw)
 #define ED_BK_RAW (proj_wire_u.raw)  /* reuse the existing serialized main-loop scratch */
-static uint8_t ed_bk_buf[256];       /* a PUT's chunk, unpacked */
 _Static_assert(sizeof proj_wire_u.raw >= sizeof(upf_t) && sizeof proj_wire_u.raw >= sizeof(fm6_bank_t), "backup staging");
-static persist_t ed_bk_settings;
+/* Starting PUT invalidates LIST's settings snapshot. A settings commit
+ * replaces the whole snapshot from ED_BK_RAW after the last chunk. */
+static union {
+    persist_t settings;
+    uint8_t chunk[256];
+} ed_bk;
 static uint8_t ed_bk_valid, ed_bk_put, ed_bk_id, ed_bk_gen;
 static uint32_t ed_bk_len, ed_bk_crc, ed_bk_pos, ed_bk_ms, ed_bk_usb;
 static void ed_bk_u32(uint32_t n) { for (uint32_t i = 0; i < 5u; i++) ed_b((n >> (i * 7u)) & 127u); }
@@ -45,7 +49,7 @@ static const uint8_t *ed_bk_object(uint32_t id, uint32_t *len)
 {
     *len = 0;
     if (id == 0u) { *len = sizeof(project_store_t); return ED_BK_RAW; }
-    if (id == 1u) { *len = sizeof ed_bk_settings; return (const uint8_t *)&ed_bk_settings; }
+    if (id == 1u) { *len = sizeof ed_bk.settings; return (const uint8_t *)&ed_bk.settings; }
     if (id >= 2u && id <= 5u) {
         if (project_used(id - 2u)) *len = sizeof proj_slot[0];
         return (const uint8_t *)&proj_slot[id - 2u];
@@ -91,11 +95,11 @@ static uint32_t ed_bk_capture(void)
     if (!proj_pack((project_store_t *)ED_BK_RAW, &proj_scratch)) return 2;
     ed_bk_gen = ++proj_wire_gen;
 #if FELUCCA_FLASH
-    ed_bk_settings = persist_saved;                 /* fields absent from this build survive */
+    ed_bk.settings = persist_saved;                 /* fields absent from this build survive */
 #else
-    memset(&ed_bk_settings, 0, sizeof ed_bk_settings);
+    memset(&ed_bk.settings, 0, sizeof ed_bk.settings);
 #endif
-    settings_export(&ed_bk_settings);
+    settings_export(&ed_bk.settings);
     ed_bk_put = 0; ed_bk_valid = 1; ed_bk_usb = usb.resets;
     return 0;
 }
@@ -195,11 +199,11 @@ static uint32_t ed_bk_commit(void)
             proj_cur = PROJ_NO_SLOT;                     /* (another project there now: the music keeps its name) */
         if (ed_bk_len) memcpy(&proj_slot[ed_bk_id - 2u], raw, ed_bk_len);
     } else if (ed_bk_id == 1u) {
-        memcpy(&ed_bk_settings, raw, sizeof ed_bk_settings);
-        settings_import(&ed_bk_settings, sizeof ed_bk_settings);
+        memcpy(&ed_bk.settings, raw, sizeof ed_bk.settings);
+        settings_import(&ed_bk.settings, sizeof ed_bk.settings);
         panel_init(); settings_init(); palette_set(settings.palette);
 #if FELUCCA_FLASH
-        persist_saved = ed_bk_settings; persist_pending = 0;
+        persist_saved = ed_bk.settings; persist_pending = 0;
 #endif
     } else {
         uint32_t b = ed_bk_id - 6u;
@@ -247,10 +251,10 @@ static uint32_t ed_bk_write(const uint8_t *a, uint32_t n)
         uint32_t rc = ed_bk_commit(); ed_bk_put = 0; return rc;
     }
     if (n < 9u || a[6] > 15u || ed_bk_r32(a + 2) != ed_bk_pos) return 1;
-    uint32_t count = ed_unpack7(a + 7, n - 7u, ed_bk_buf, sizeof ed_bk_buf);
+    uint32_t count = ed_unpack7(a + 7, n - 7u, ed_bk.chunk, sizeof ed_bk.chunk);
     if (!count || count > ed_bk_len - ed_bk_pos) return 1;
     if (ed_flash_stop()) return 3;
-    memcpy(ED_BK_RAW + ed_bk_pos, ed_bk_buf, count); ed_bk_pos += count;
+    memcpy(ED_BK_RAW + ed_bk_pos, ed_bk.chunk, count); ed_bk_pos += count;
     return 0;
 }
 static int ed_backup_handle(uint32_t cmd, const uint8_t *a, uint32_t n)

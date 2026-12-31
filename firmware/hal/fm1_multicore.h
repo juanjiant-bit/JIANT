@@ -181,10 +181,10 @@ static inline int fm1_mc_done(uint32_t job)    /* (0.8.9) job (fm1_mc_box.job wh
 
 static inline int fm1_mc_wait(void)
 {
-    uint32_t t0 = FM1_C1_T4(), w;
+    uint32_t t0 = FM1_C1_T4(), want = fm1_mc_box.job, w;
     for (;;) {
         FM1_C1_SYNC();
-        if (fm1_mc_box.done == fm1_mc_box.job)
+        if (fm1_mc_box.done == want)
             break;
         if (fm1_mc_box.bad || fm1_core1_fault.count || FM1_C1_T4() - t0 > 24000u * 8u) {   /* 8 ms: far past a block */
             fm1_mc_lost = fm1_mc_box.bad ? 1u : fm1_core1_fault.count ? 3u : 2u;

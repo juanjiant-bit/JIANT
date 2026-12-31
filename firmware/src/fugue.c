@@ -96,14 +96,14 @@ static void fg_play(track_t *t, fg_head_t *h, const fg_set_t *f, uint32_t i, uin
             h->note[h->n++] = DRUM_LANE_NOTE[k];
     for (k = 0; k < h->n; k++)
         seq_note_on(t, h->note[k], vel);
-    h->off = (uint32_t)((uint64_t)steplen * (uint32_t)clamp(t->p[P_SGATE], 1, 127) / 128u);
+    h->off = (steplen * (uint32_t)clamp(t->p[P_SGATE], 1, 127)) >> 7;
     if (h->off < CTL)
         h->off = CTL;
 }
 /* once a block a track (seq_tick, after the sequencer): each head on */
 static __attribute__((noinline)) void fugue_tick(track_t *t, uint32_t n, uint32_t period, uint32_t len)
 {
-    uint32_t ti = (uint32_t)(t - trk) % NTRK, k;
+    uint32_t ti = trk_index(t), k;
     for (k = 0; k < FG_HEADS; k++) {
         const fg_set_t *f = &fg_set[ti][k];
         fg_head_t *h = &fg_head[ti][k];
@@ -116,7 +116,7 @@ static __attribute__((noinline)) void fugue_tick(track_t *t, uint32_t n, uint32_
         }
         if (!f->rate || f->rate >= FG_NRATE || !len)
             continue;
-        steplen = (uint32_t)((uint64_t)period * FG_DEN[f->rate] / FG_NUM[f->rate]);
+        steplen = (period * FG_DEN[f->rate]) / FG_NUM[f->rate];
         if (steplen < CTL)
             steplen = CTL;
         if (h->pos == 0x7FFFFFFFu)                       /* (the start: its first step now) */

@@ -58,10 +58,10 @@ static song_index_t song_idx;
 static uint8_t song_cur;                      /* the song whose sections proj_slot holds (0: the four project slots) */
 #define SEC_LIVE 0xFEu                /* sec_stage.row: a live jump (the song layer), not a song row */
 typedef struct {                      /* a track of a section, as the ISR puts it in */
-    int16_t p[P_COUNT];
-    uint8_t engine, preset;
     step_t step[NSTEP];
     uint8_t fm6[FP_SIZE + 1u];        /* (unpacked: eng_fm6.c fm6_set_patch) */
+    int8_t p[P_COUNT];                /* all track params fit [-64, 127] (project.c proj_pack) */
+    uint8_t engine, preset;
 } sec_trk_t;
 static struct {
     sec_trk_t t[NTRK];

@@ -10,10 +10,16 @@
  * what would sound without it: the latest automation event of the pass up to that step, else the sound's own value
  * (motion_unlock). A lock lasts the whole step, its RATCH parts too; swing only moves the step's start. */
 static motion_store_t motion;
-static int16_t motion_base[NTRK][P_COUNT];
+static int8_t motion_base[NTRK][P_COUNT];
 static uint32_t motion_active[NTRK][(P_COUNT + 31u) / 32u];
 static uint32_t motion_locked[NTRK][(P_COUNT + 31u) / 32u];   /* the ids a lock holds now (put back at the next step) */
 static uint8_t motion_base_valid, motion_full;
+static void motion_save_base(uint32_t k, const track_t *t)
+{
+    uint32_t id;
+    for (id = 0; id < P_COUNT; id++)
+        motion_base[k][id] = (int8_t)t->p[id];
+}
 /* (0.9.1) the DJ FILTER's records (MOT_DJF): the global's value before they moved it (the knob's), and the tracks whose
  * record moved it this pass (bit per track; 0: song.g[G_DJF] is the knob's own) */
 static int16_t motion_djf_base __attribute__((section(".bss.djf")));   /* (as fx.c's djf: out of the merged statics) */
@@ -143,19 +149,26 @@ static int16_t motion_base_value(const track_t *t, uint32_t id)
 }
 static void motion_restore(track_t *t)
 {
-    uint32_t k = trk_index(t), id, f = motion_guard();
-    for (id = 0; id < P_COUNT; id++)
-        if ((motion_active[k][id / 32u] >> (id % 32u)) & 1u) t->p[id] = motion_base[k][id];
+    uint32_t k = trk_index(t), w, f = motion_guard();
+    for (w = 0; w < (P_COUNT + 31u) / 32u; w++) {
+        uint32_t m = motion_active[k][w];
+        while (m) {
+            uint32_t id = w * 32u + (uint32_t)__builtin_ctz(m);
+            m &= m - 1u;
+            if (id < P_COUNT)
+                t->p[id] = motion_base[k][id];
+        }
+        motion_active[k][w] = 0;
+        motion_locked[k][w] = 0;
+    }
     motion_djf_off(k);
-    memset(motion_active[k], 0, sizeof motion_active[k]);
-    memset(motion_locked[k], 0, sizeof motion_locked[k]);
     motion_unguard(f);
 }
 static void motion_rebase(track_t *t)
 {
     uint32_t k = trk_index(t), f = motion_guard();
     motion_restore(t);
-    memcpy(motion_base[k], t->p, sizeof t->p);
+    motion_save_base(k, t);
     motion_base_valid = (uint8_t)((motion_base_valid & ~(1u << k)) | (song.playing ? 1u << k : 0u));
     motion_unguard(f);
 }
@@ -164,7 +177,7 @@ static void motion_begin(void)
     uint32_t k;
     for (k = 0; k < NTRK; k++) {
         motion_restore(&trk[k]);
-        memcpy(motion_base[k], trk[k].p, sizeof trk[k].p);
+        motion_save_base(k, &trk[k]);
     }
     motion_base_valid = (1u << NTRK) - 1u;
 }
@@ -261,7 +274,7 @@ static int motion_capture(track_t *t, uint32_t id, int16_t value)
         /* A live edit becomes a new base, even when an earlier motion value is
          * currently sounding. Subsequent recorded events can still override it. */
         f = motion_guard();
-        if ((motion_base_valid >> k) & 1u) motion_base[k][id] = value;
+        if ((motion_base_valid >> k) & 1u) motion_base[k][id] = (int8_t)value;
         motion_unguard(f);
         return 0;
     }
@@ -297,24 +310,29 @@ static void motion_djf_set(track_t *t, int16_t v)
  * own value */
 static __attribute__((noinline)) void motion_unlock(track_t *t, uint32_t step, const motion_store_t *m)
 {
-    uint32_t k = trk_index(t), id, i;
-    for (id = 0; id < P_COUNT; id++) {
-        int32_t best = -1;
-        int16_t v;
-        if (!((motion_locked[k][id / 32u] >> (id % 32u)) & 1u))
-            continue;
-        v = motion_base[k][id];
-        for (i = 0; i < m->count; i++) {
-            const motion_event_t *e = &m->event[i];
-            int32_t s = (int32_t)MOTION_STEP(e);
-            if (MOTION_TRK(e) != k || e->param != id || s > (int32_t)step || s <= best)
-                continue;                               /* (e->param == id: automation only, no MOTION_LOCK) */
-            best = s;
-            v = (int16_t)param_fit(param_desc_of(eng_idx(t->eng_req), id), MOTION_VAL(e));
+    uint32_t k = trk_index(t), w, i;
+    for (w = 0; w < (P_COUNT + 31u) / 32u; w++) {
+        uint32_t lm = motion_locked[k][w];
+        motion_locked[k][w] = 0;
+        while (lm) {
+            uint32_t id = w * 32u + (uint32_t)__builtin_ctz(lm);
+            int32_t best = -1;
+            int16_t v;
+            lm &= lm - 1u;
+            if (id >= P_COUNT)
+                continue;
+            v = motion_base[k][id];
+            for (i = 0; i < m->count; i++) {
+                const motion_event_t *e = &m->event[i];
+                int32_t s = (int32_t)MOTION_STEP(e);
+                if (MOTION_TRK(e) != k || e->param != id || s > (int32_t)step || s <= best)
+                    continue;                           /* (e->param == id: automation only, no MOTION_LOCK) */
+                best = s;
+                v = (int16_t)param_fit(param_desc_of(eng_idx(t->eng_req), id), MOTION_VAL(e));
+            }
+            t->p[id] = v;
         }
-        t->p[id] = v;
     }
-    memset(motion_locked[k], 0, sizeof motion_locked[k]);
 }
 /* step `step` of track t starts (seq.c seq_tick); play: it plays (its chance passed): its locks apply */
 static __attribute__((noinline)) void motion_step(track_t *t, uint32_t step, const motion_store_t *m, uint32_t play)
@@ -322,7 +340,7 @@ static __attribute__((noinline)) void motion_step(track_t *t, uint32_t step, con
     uint32_t k = trk_index(t), i, w, any = 0;
     if (!((m->on >> k) & 1u)) return;
     if (!((motion_base_valid >> k) & 1u)) {
-        memcpy(motion_base[k], t->p, sizeof t->p);
+        motion_save_base(k, t);
         motion_base_valid |= (uint8_t)(1u << k);
     }
     for (w = 0; w < (P_COUNT + 31u) / 32u; w++)

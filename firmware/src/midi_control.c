@@ -61,7 +61,9 @@ static void midi_expression_channel(uint32_t ch)
 /* a MIDI note of track t sounds note */
 static int midi_note_held(const track_t *t, uint32_t note)
 {
-    uint32_t ch, id = trk_index(t) + 1u;
+    uint32_t ch, ti = trk_index(t), id = ti + 1u;
+    if (!midi_owners[ti])
+        return 0;
     for (ch = 0; ch < 16u; ch++)
         if ((mn_get(ch, note) & 0x7u) == id)
             return 1;

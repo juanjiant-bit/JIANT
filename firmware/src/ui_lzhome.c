@@ -34,7 +34,7 @@ static struct {
  * isotherms' colours by its level (c0 outer .. c2), its last hit's time (fm1_ms, low 16 bits: the eyes shut 0.1 s), its face's EF_*
  * (fl); init: the hits' times set. (Sized as the 0.9.6 critters were, in their place: the RAM's layout and so the sound
  * code's addressing as they were; EH_N the beings' room, ECO_N used) */
-#define EH_N 36u
+#define EH_N ECO_N
 static struct {
     uint16_t c0[EH_N], c1[EH_N], c2[EH_N], ms[EH_N];
     uint8_t fl[EH_N];

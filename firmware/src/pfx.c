@@ -147,8 +147,14 @@ static uint32_t pfx_rec_held;                           /* (0.6.28) the effects 
                                                          * lane (a latched one wrote itself on every step it passed) */
 static __attribute__((noinline)) void pfx_block(uint32_t n, uint32_t held)
 {
-    uint32_t k, b = beat_samples(), lane = 0, raw = pfx_rec_held, nw;
+    uint32_t k, b, lane = 0, raw = pfx_rec_held, nw;
     pfx_blk++;
+    if (!held && !pfx_any && !song.playing && !pfx_clr) {
+        pfx_qon = 0;
+        pfx_lfx = 0;
+        return;
+    }
+    b = beat_samples();
     pfx_qon &= held;                                    /* (JIANT) let go: at once; pressed: on the next 1/16 */
     nw = held & ~pfx_qon;
     if (nw) {

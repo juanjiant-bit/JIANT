@@ -26,7 +26,7 @@ extern uint32_t _low_start[], _low_end[];                /* (0.6.78) main-loop b
 __attribute__((noinline)) void fm1_timer5_irq(void)
 {
     static uint32_t sub, owed;
-    uint32_t t0 = fm1_ticks(), usb_due = sub % 5u == 0u;
+    uint32_t t0 = fm1_ticks(), usb_due = sub == 0u;
     fm1_timer5_ack();
     felucca_dbg.timer_irqs++;
     fm1_input_tick();
@@ -42,10 +42,10 @@ __attribute__((noinline)) void fm1_timer5_irq(void)
     if (usb_due)
         owed |= 1u;                             /* 2 kHz: all USB SIE traffic lives here */
 #if FELUCCA_UART
-    if (sub % 5u == 2u)
+    if (sub == 2u)
         owed |= 2u;                             /* 2 kHz: <= ~7 bytes per call at 31250 baud */
 #endif
-    if (++sub == 10u)
+    if (++sub == 5u)
         sub = 0;
     if (felucca_dbg.in_audio) {
         felucca_dbg.nested++;
@@ -77,7 +77,7 @@ void fm1_timer5_top(void)
 }
 extern void isr_timer5(void);
 
-static void timer5_start(void)                 /* OSC /4 = 6 MHz, PRD 600 -> 10 kHz */
+static __attribute__((noinline)) void timer5_start(void)                 /* OSC /4 = 6 MHz, PRD 600 -> 10 kHz */
 {
     fm1_timer5_start(isr_timer5, 4);   /* above ALNK0 (3): the scan nests into the render (see fm1_timer5_irq) */
 }
@@ -86,7 +86,7 @@ static void timer5_start(void)                 /* OSC /4 = 6 MHz, PRD 600 -> 10 
  * and how many ran; the short code (cpu_safe.c crash_code: the cause, then the vector); then VEC PC EMU DBG RETS, the
  * five numbers of every crash screen since Felucca (up to 0.9.11 unlabelled, in this order). 4 s, then a reset; the
  * next boot logs it into the settings (cpu_boot) and, with both cores at work, turns 2 CORES off */
-static void fm1_fault(const fm1_crash_t *c)
+static __attribute__((noinline)) void fm1_fault(const fm1_crash_t *c)
 {
     static const char L[5][6] = {"VEC ", "PC ", "EMU ", "DBG ", "RETS "};
     const uint32_t v[5] = {c->vec, c->pc, c->emu, c->dbg, c->rets};
@@ -130,7 +130,7 @@ static void fm1_fault(const fm1_crash_t *c)
 
 /* power-on: the parts with their power-on sounds (0.9.9: T1 DRUM-X, T2 VOICE, T3 ANIMAL, T4 LOFI, T5 ANALOG, T6 FM6,
  * engines.c TRK_DEF; as INIT SYSTEM: ui.c power_sound_of); the sequencers empty. RESTORE LAST ON brings the last session back after (autosave_boot) */
-static void felucca_init(void)
+static __attribute__((noinline)) void felucca_init(void)
 {
     uint32_t i;
     if (song_idx.magic == SONG_MAGIC && song_cur < NSONG && chain_valid(&song_idx.rows[song_cur]))
@@ -162,7 +162,7 @@ static void felucca_init(void)
 static uint32_t crash_seen __attribute__((section(".noinit")));   /* fm1_crash.count at the last boot */
 static uint8_t boot_clean;                    /* no crash, hang (WDT) or failed boot before this one (boot_leds):
                                                * the sweep runs and the autosave is restored (project.c autosave_boot) */
-static void boot_leds(void)
+static __attribute__((noinline)) void boot_leds(void)
 {
     uint32_t crashed = fm1_crash.magic == FM1_CRASH_MAGIC && fm1_crash.count != crash_seen;
     crash_seen = fm1_crash.count;
@@ -228,7 +228,21 @@ static __attribute__((noinline)) void cpu_clock(void)
 #endif
 }
 
-static void fm1_main(void)
+static __attribute__((noinline)) void enter_uboot(const char *label, uint32_t pre_ms)
+{
+    fm1_audio_stop();
+    scr_wake_now();
+    lcd_fill(0, 0, 240, 240, T_BG);
+    draw_text_box(0, 110, 240, &AF_M, label, T_THEME, 1);
+    if (pre_ms)
+        fm1_delay_ms(pre_ms);
+    usb_detach();
+    fm1_delay_ms(30);
+    bootguard.pending = 0;                  /* intentional reset: not a failed boot */
+    fm1_enter_uboot();
+}
+
+static __attribute__((noinline)) uint32_t boot_init(void)
 {
     uint32_t ms, said;
     persist_boot();
@@ -312,6 +326,13 @@ static void fm1_main(void)
     scrn.idle = fm1_ms;                        /* (MENU > SCREEN OFF: from here) */
     if (said)                                  /* (0.9.12) cpu_boot */
         cpu_off("2 CORES OFF AFTER A CRASH");
+    return said;
+}
+
+static void fm1_main(void)
+{
+    uint32_t said = boot_init();
+    (void)said;
 
     for (;;) {
         uint32_t m = fm1_ms;
@@ -353,14 +374,7 @@ static void fm1_main(void)
                     ui.force = 1;
                 }
             } else if (fm1_ms - t0 > 5000u) {
-                fm1_audio_stop();
-                scr_wake_now();
-                lcd_fill(0, 0, 240, 240, T_BG);
-                draw_text_box(0, 110, 240, &AF_M, "UBOOT", T_THEME, 1);
-                usb_detach();
-                fm1_delay_ms(30);
-                bootguard.pending = 0;                  /* intentional reset: not a failed boot */
-                fm1_enter_uboot();
+                enter_uboot("UBOOT", 0);
             }
         }
 #if FELUCCA_OTA
@@ -376,17 +390,8 @@ static void fm1_main(void)
             ui.force = 1;
         }
 #endif
-        if (usb.uboot_req) {                            /* SysEx F0 22 24 35 7D F7 from the host */
-            fm1_audio_stop();
-            scr_wake_now();
-            lcd_fill(0, 0, 240, 240, T_BG);
-            draw_text_box(0, 110, 240, &AF_M, "UBOOT (USB)", T_THEME, 1);
-            fm1_delay_ms(20);
-            usb_detach();
-            fm1_delay_ms(30);
-            bootguard.pending = 0;
-            fm1_enter_uboot();
-        }
+        if (usb.uboot_req)                              /* SysEx F0 22 24 35 7D F7 from the host */
+            enter_uboot("UBOOT (USB)", 20);
 #if FELUCCA_CDC
         cdc_task();
 #endif

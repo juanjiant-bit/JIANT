@@ -3,7 +3,9 @@
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
  * JIANT (FELUCCA TONIC): after SLOOP 2.4.1's song (isod89/sloop-fm1, GPL-3.0). */
 /* The song, the main loop's part (song_chain.c: what it is). Included by project.c. */
-static project_store_t song_keep __attribute__((section(".pool")));   /* the music as it was before PLAY */
+/* alias onto undo_st[1] (-3,840 B .pool): undo_st[1] is transient swap scratch in undo_do(), which is guarded
+ * against chain_busy() || chain.ended (the exact lifetime of song_keep) */
+#define song_keep (undo_st[1])
 
 /* ---- the songs (NSONG, four sections each: storage.c) */
 static uint8_t song_idx_dirty;                    /* the index changed (rows, the current song), not in flash yet */
@@ -78,7 +80,7 @@ static int song_stage(uint32_t s, uint32_t row)
         d->preset = (uint8_t)(ENGINES[e]->npresets ? (t->preset >= PROJ_DEF_KEEP ? 0u : t->preset) % ENGINES[e]->npresets
                                                    : 0u);
         for (i = 0; i < P_COUNT; i++)
-            d->p[i] = (int16_t)param_fit(param_desc_of(e, i), t->p[i]);
+            d->p[i] = (int8_t)param_fit(param_desc_of(e, i), t->p[i]);
         memcpy(d->step, t->step, sizeof d->step);
         proj_steps(d->step, e);
         fm6_unpack(p->fm6[k], d->fm6);

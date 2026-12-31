@@ -175,8 +175,9 @@ static int live_swap(track_t *t)
 static __attribute__((noinline)) void live_q(uint32_t n)
 {
     uint32_t s16, i, st, b16, bb, pa = 0;
-    for (i = 0; i < NTRK; i++)                          /* (0.9.18) 1/2 TEMPO, RANDOM held (pfx.c) */
-        pa |= (trk[i].pfx & (PFX_HALF | PFX_RND) ? 1u : 0u) << i;
+    if (pfx_any)
+        for (i = 0; i < NTRK; i++)                      /* (0.9.18) 1/2 TEMPO, RANDOM held (pfx.c) */
+            pa |= (trk[i].pfx & (PFX_HALF | PFX_RND) ? 1u : 0u) << i;
     if (!(lv.busy | lv.act | pa | lv.pfa))
         return;
     lv.pfa = (uint8_t)pa;

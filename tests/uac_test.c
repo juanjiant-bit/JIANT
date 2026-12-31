@@ -762,7 +762,7 @@ static double rnd_x(int64_t i, void *ctx)                 /* input frame i: nois
 }
 
 /* (0.8.9) the 0.7 .. 0.8.8 resampler (uac_tap48's loop: 80 phases, 80..159 read backwards; the table's 80 phases
- * checked exactly above), the one the 160-phase RAM table and the four-tap loop must equal bit for bit */
+ * checked exactly above), the one the mirrored history and the four-tap loop must equal bit for bit */
 static int16_t old_l[64], old_r[64];
 static uint32_t old_w, old_ph;
 static uint32_t old_block(const int32_t *in, uint32_t n, int32_t *l, int32_t *r)
@@ -802,7 +802,7 @@ static void test_resampler(void)
     char s[160];
 
     proto_init();
-    /* the table (0.8.9: built in RAM from the flash's differences, all 160 phases): each phase sums to 1 << 30 and is
+    /* the table (80 stored phases and their mirrors): each phase sums to 1 << 30 and is
      * the prototype computed here (oldest input first); phases 0..79 the generator's exactly (its checksum) */
     rs_reset();
     {
@@ -811,8 +811,9 @@ static void test_resampler(void)
             int64_t t = 0;
             for (k = 0; k < UAC_FIR_N; k++) {
                 double want = H[i + RL * (RN - 1u - k)] * (1 << 30);
-                t += rs_tab[i][k];
-                if (fabs(rs_tab[i][k] - want) > 2e-5 * (1 << 30))
+                int32_t tap = i < UAC_FIR_L / 2u ? rs_tab[i][k] : rs_tab[UAC_FIR_L - 1u - i][UAC_FIR_N - 1u - k];
+                t += tap;
+                if (fabs(tap - want) > 2e-5 * (1 << 30))
                     tab_ok = 0;
                 if (i < UAC_FIR_L / 2u)
                     chk += (uint64_t)(i * UAC_FIR_N + k + 1u) * (uint64_t)(int64_t)rs_tab[i][k];
@@ -820,7 +821,7 @@ static void test_resampler(void)
             sum_ok &= t == (int64_t)1 << 30;
         }
         check("FIR table = sinc x Kaiser (24 x 160 taps, beta 9, 22 kHz); phases sum to 1.0", tab_ok && sum_ok);
-        check("  the RAM table from the flash's third differences: exactly the generator's (UAC_FIR_CHK)", chk == UAC_FIR_CHK);
+        check("  the RAM table from the flash's fourth differences: exactly the generator's (UAC_FIR_CHK)", chk == UAC_FIR_CHK);
     }
 
     /* every frame against the double-precision resampler: noise (period 1000), +-1 LSB */

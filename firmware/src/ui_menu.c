@@ -189,7 +189,7 @@ static int32_t prf_row(int32_t y, int draw, const char *name, uint32_t k)
     }
     return y + 18;
 }
-static int32_t prof_document(int32_t y, int draw)
+static __attribute__((noinline)) int32_t prof_document(int32_t y, int draw)
 {
     static const char *const NM[] = {"SEQUENCER", "FX BUSES", "REVERB ", "DELAY+CHORUS", "CORE 0 WAITS", "FX LAYER..CLIP",
                                      "MASTER", "USB+OUTPUT", "CORE 1 BUSY", "TIMER5 IN IT", "WHOLE HALF", "TIMER5 ALL",
@@ -225,44 +225,67 @@ static int32_t prof_document(int32_t y, int draw)
     return menu_text(FELUCCA_VERSION, y, T_MID, draw) + 4;
 }
 
-static int32_t menu_document(int32_t y, int draw)
+typedef struct { const char *text; uint8_t dy, kind; } doc_line_t;
+static int32_t doc_lines(const doc_line_t *ls, uint32_t n, int32_t y, int draw)
 {
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        y = menu_text(ls[i].text, y + ls[i].dy,
+                      ls[i].kind == MC_TITLE ? T_THEME : ls[i].kind == MC_URL ? T_MID : T_TEXT, draw);
+    return y;
+}
+static __attribute__((noinline)) int32_t menu_document(int32_t y, int draw)
+{
+    static const struct { uint8_t dy, mid; const char *s; } ABOUT_HDR[] = {
+        {38, 0, "Firmware for the MVAVE FM-1"},
+        {82, 0, "by Juan Jiant, Argentina"},            /* (0.6.96: the project's own) */
+        {100, 0, "Free, GPL-3.0-only, no warranty"},
+        {118, 0, "Made in Argentina"},
+        {138, 1, "github.com"},
+        {156, 1, "/juanjiant-bit"},
+        {174, 1, "/JIANT"},
+    };
+    static const doc_line_t DOC_PROJ[] = {
+        {"THE PROJECT", 0, MC_TITLE},
+        {"Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)", 0, MC_TEXT},   /* (0.9.12) */
+        {"Made in Argentina by Juan Jiant, visual artist and musician, a dad of two: an independent project, free for everyone.", 0, MC_TEXT},
+        {"Manual, emulator, installer, editor:", 4, MC_TEXT},
+        {"juanjiant-bit.github.io/JIANT", 0, MC_URL},
+        {"Videos: youtube.com/@JUANJIANT", 0, MC_URL},
+        {"Support the work:", 4, MC_TEXT},
+        {"jiantsound.gumroad.com/l/irnjjm", 0, MC_URL},
+        {"cafecito.app/juanjiant (Argentina)", 0, MC_URL},
+        {"Free software, GPL-3.0-only: the full notices and the sources it builds on travel with the source.", 4, MC_TEXT},
+    };
+    static const doc_line_t DOC_LIC[] = {
+        {"LICENSES + SOURCE", 12, MC_TITLE},
+        {"DRUM + own samples: GPL-3.0-only", 0, MC_TEXT},
+        {"Fonts and icons: their licences travel with the source and the release files.", 0, MC_TEXT},
+        {"NO WARRANTY", 0, MC_TEXT},
+        {"Full notices in source:", 8, MC_TEXT},
+        {"github.com/juanjiant-bit/JIANT", 0, MC_URL},
+    };
     uint32_t i;
     if (ui.menu == 3)
         return prof_document(y, draw);
     if (draw) {
         cv_text(6, y + 2, &AF_L, "JIANT FM", T_THEME);
-        cv_text(6, y + 38, &AF_S, "Firmware for the MVAVE FM-1", T_TEXT);
         cv_text(6, y + 58, &AF_M, FELUCCA_VERSION, T_THEME);
         cv_text_r(232, y + 61, &AF_S, __DATE__, T_MID, T_BG);
-        cv_text(6, y + 82, &AF_S, "by Juan Jiant, Argentina", T_TEXT);   /* (0.6.96: the project's own) */
-        cv_text(6, y + 100, &AF_S, "Free, GPL-3.0-only, no warranty", T_TEXT);
-        cv_text(6, y + 118, &AF_S, "Made in Argentina", T_TEXT);
-        cv_text(6, y + 138, &AF_S, "github.com", T_MID);
-        cv_text(6, y + 156, &AF_S, "/juanjiant-bit", T_MID);
-        cv_text(6, y + 174, &AF_S, "/JIANT", T_MID);
+        for (i = 0; i < NELEM(ABOUT_HDR); i++)
+            cv_text(6, y + ABOUT_HDR[i].dy, &AF_S, ABOUT_HDR[i].s, ABOUT_HDR[i].mid ? T_MID : T_TEXT);
         draw_about_qr(158, y + 122);
     }
-    y = menu_text("THE PROJECT", y + 216, T_THEME, draw);
-    y = menu_text("Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)", y, T_TEXT, draw);   /* (0.9.12) */
-    y = menu_text("Made in Argentina by Juan Jiant, visual artist and musician, a dad of two: an independent project, free for everyone.", y, T_TEXT, draw);
-    y = menu_text("Manual, emulator, installer, editor:", y + 4, T_TEXT, draw);
-    y = menu_text("juanjiant-bit.github.io/JIANT", y, T_MID, draw);
-    y = menu_text("Videos: youtube.com/@JUANJIANT", y, T_MID, draw);
-    y = menu_text("Support the work:", y + 4, T_TEXT, draw);
-    y = menu_text("jiantsound.gumroad.com/l/irnjjm", y, T_MID, draw);
-    y = menu_text("cafecito.app/juanjiant (Argentina)", y, T_MID, draw);
-    y = menu_text("Free software, GPL-3.0-only: the full notices and the sources it builds on travel with the source.", y + 4, T_TEXT, draw);
-    y -= 216;
+    y = doc_lines(DOC_PROJ, NELEM(DOC_PROJ), y + 216, draw);
     {   /* (0.6.17) the audio's load since power-on (voice.c load_diag): to tell what happened when it clicked */
-        char b[40], n[12];
-        y = menu_text("AUDIO LOAD", y + 216, T_THEME, draw);
-        str_cpy(b, "NOW ", sizeof b); fmt_int(n, (int32_t)((song.cpu_q8 * 100u) >> 8)); str_cpy(b + str_len(b), n, 8);
-        str_cpy(b + str_len(b), "%  PEAK ", 10); fmt_int(n, (int32_t)load_diag.peak); str_cpy(b + str_len(b), n, 8);
+        char b[40];
+        y = menu_text("AUDIO LOAD", y, T_THEME, draw);
+        str_cpy(b, "NOW ", sizeof b); fmt_int(b + str_len(b), (int32_t)((song.cpu_q8 * 100u) >> 8));
+        str_cpy(b + str_len(b), "%  PEAK ", 10); fmt_int(b + str_len(b), (int32_t)load_diag.peak);
         str_cpy(b + str_len(b), "%", 2);
         y = menu_text(b, y, T_TEXT, draw);
-        str_cpy(b, "LATE ", sizeof b); fmt_int(n, (int32_t)load_diag.late); str_cpy(b + str_len(b), n, 12);
-        str_cpy(b + str_len(b), "  SHED ", 8); fmt_int(n, (int32_t)load_diag.shed); str_cpy(b + str_len(b), n, 12);
+        str_cpy(b, "LATE ", sizeof b); fmt_int(b + str_len(b), (int32_t)load_diag.late);
+        str_cpy(b + str_len(b), "  SHED ", 8); fmt_int(b + str_len(b), (int32_t)load_diag.shed);
         y = menu_text(b, y, T_TEXT, draw);
         y = menu_text(cpu_status(), y, T_TEXT, draw);   /* (0.6.71) the second core (fx.c; 0.9.12: cpu_safe.c) */
         y = menu_text(cpu_is_320() ? "CPU 320 MHZ" : "CPU 360 MHZ", y, T_TEXT, draw);   /* (0.9.12) the clock now */
@@ -273,9 +296,9 @@ static int32_t menu_document(int32_t y, int draw)
     {   /* (0.9.12) the last crash kept (cpu_safe.c crash_log; MANUAL: Troubleshooting) */
         char b[CRASH_LOG_N + 1u];
         y = menu_text("LAST CRASH", y + 4, T_THEME, draw);
-        y = menu_text(crash_log_get(b) ? b : "NONE", y, T_TEXT, draw) - 216 + 8;
+        y = menu_text(crash_log_get(b) ? b : "NONE", y, T_TEXT, draw);
     }
-    y = menu_text("CREDITS", y + 216, T_THEME, draw) + 8;
+    y = menu_text("CREDITS", y + 8, T_THEME, draw) + 8;
     for (i = 0; i < NELEM(MENU_CREDITS); i++) {
         const menu_credit_t *c = &MENU_CREDITS[i];
         const char *text = c->text;
@@ -285,18 +308,21 @@ static int32_t menu_document(int32_t y, int draw)
         if (!text[0]) y += 8;
         else y = menu_text(text, y, c->kind == MC_TITLE ? T_THEME : c->kind == MC_URL ? T_MID : T_TEXT, draw);
     }
-    y = menu_text("LICENSES + SOURCE", y + 12, T_THEME, draw);
-    y = menu_text("DRUM + own samples: GPL-3.0-only", y, T_TEXT, draw);
-    y = menu_text("Fonts and icons: their licences travel with the source and the release files.", y, T_TEXT, draw);
-    y = menu_text("NO WARRANTY", y, T_TEXT, draw);
-    y = menu_text("Full notices in source:", y + 8, T_TEXT, draw);
-    y = menu_text("github.com/juanjiant-bit/JIANT", y, T_MID, draw);
-    return y + 4;
+    return doc_lines(DOC_LIC, NELEM(DOC_LIC), y, draw) + 4;
 }
 static int32_t menu_scroll_max(void)
 {
-    int32_t h = menu_document(0, 0);
-    return h > MENU_DOC_H ? h - MENU_DOC_H : 0;
+    static uint32_t key;
+    static int32_t cached;
+    uint32_t k = fnv(2166136261u ^ ((uint32_t)ui.menu << 8) ^ (uint32_t)cpu_cfg ^ ((uint32_t)cpt_res << 16),
+                     CRASH_LOG, CRASH_LOG_N);
+    if (!k) k = 1u;
+    if (k != key) {
+        int32_t h = menu_document(0, 0);
+        cached = h > MENU_DOC_H ? h - MENU_DOC_H : 0;
+        key = k;
+    }
+    return cached;
 }
 
 /* (0.9.18) The MENU's settings as the rest of the system's pages (until 0.9.17 a list of rows, any knob the row's value,
@@ -459,7 +485,7 @@ static void menu_panel(void)
         cv_free_text(26, y + 20 - AF_X_CAP_Y, &AF_X, menu_help(r), T_DIM, bg, 202);
     }
 }
-static void draw_menu(void)
+static __attribute__((noinline)) void draw_menu(void)
 {
     uint32_t sig;
     if (ui.menu == 1) {                                /* (the message's and the knob's timers: the page path's lz_frame_end) */
@@ -541,7 +567,7 @@ static void enc_drop(void)                             /* knob turns nobody take
         panel_enc(k);
 }
 
-static void menu_close(void)
+static __attribute__((noinline)) void menu_close(void)
 {
     settings_save();                                   /* palette / panel table, if changed */
     ui.menu = 0;
@@ -561,7 +587,7 @@ static void menu_page_go(uint32_t p)
     ui.menu_sel = MPAGE[p].row[0];
     ui.hot_t = 0;
 }
-static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_taps */
+static __attribute__((noinline)) void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_taps */
 {
     int32_t s;
     uint32_t k, up = (oct >> 1) & 1u, dn = oct & 1u;

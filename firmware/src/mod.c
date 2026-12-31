@@ -137,7 +137,7 @@ static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
     case MS_STEP:
         return t->ms_v;
     case MS_NOISE:                                      /* (0.7.8) a random wander, a new point every ~46 ms, eased */
-        return drift_noise((uint32_t)(t - trk) * 7919u + 0x1234u, mns_clk, 6u);
+        return drift_noise(trk_index(t) * 7919u + 0x1234u, mns_clk, 6u);
     default:
         return macro_v[(s - MS_M1) & 3u] * 258;
     }
@@ -183,26 +183,30 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
 {
     mod_t *const mp = &MOD;                          /* (0.6.71) this core's */
     const int16_t *p = t->p;
+    const param_desc_t *pds[NMSLOT];
     int32_t lfo, off[NMSLOT];
-    uint32_t k, j;
+    uint32_t k, j, first = NMSLOT, step_on = 0;
     mp->on = 0;
-    for (k = 0; k < NMSLOT; k++)
-        if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k])
-            break;
-    if (k == NMSLOT)
+    for (k = 0; k < NMSLOT; k++) {
+        int16_t s = p[P_M1SRC + 3u * k], d = p[P_M1DST + 3u * k], a = p[P_M1AMT + 3u * k];
+        if (s && a) {
+            if (d && first == NMSLOT)
+                first = k;
+            if (s == MS_STEP)
+                step_on = 1;
+        }
+    }
+    if (first == NMSLOT)
         return 0;
     lfo = mulq15(t->lfo_val, t->lfo_fade);              /* (the LFO of the block before: track_render ticks it) */
-    for (j = k; j < NMSLOT; j++)
-        if (p[P_M1SRC + 3u * j] == MS_STEP && p[P_M1AMT + 3u * j]) {
-            ms_tick(t);                                 /* (once, for every slot reading it) */
-            break;
-        }
+    if (step_on)
+        ms_tick(t);                                     /* (once, for every slot reading it) */
     mp->on = 1;
     mp->amp = 0;
     mp->nv = mp->nk = 0;
     mp->pit = mp->cut = mp->shp = 0;
     mp->gain = 32767;
-    for (; k < NMSLOT; k++) {
+    for (k = first; k < NMSLOT; k++) {
         uint32_t s = (uint32_t)p[P_M1SRC + 3u * k], d = (uint32_t)p[P_M1DST + 3u * k];
         int32_t a = p[P_M1AMT + 3u * k], x;
         if (!s || !d || !a || s >= MS_N || d >= MD_CLIP)   /* (the master's: macro_master) */
@@ -227,6 +231,7 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
             if (j == mp->nk) {
                 mp->kid[j] = (uint8_t)id;
                 mp->keep[j] = p[id];
+                pds[j] = pd;
                 off[j] = 0;
                 mp->nk++;
             }
@@ -236,7 +241,7 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     }
     for (j = 0; j < mp->nk; j++) {
         uint32_t id = mp->kid[j];
-        const param_desc_t *pd = id >= P_E0 ? &ENGINES[t->engine]->edit[id - P_E0] : &TP[id];
+        const param_desc_t *pd = pds[j];
         int32_t lo = pd->min, hi = pd->max;
         if (id == P_LRATE)                              /* (0.6.51) the LFO's RATE moved within its kind: free / in time */
             lo = mp->keep[j] < 0 ? lo : 0, hi = mp->keep[j] < 0 ? -1 : hi;
@@ -247,18 +252,21 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
 
 /* (JIANT) once an audio block, before the parts (fx.c): CLIP and PUNCH as the master plays them, the stored
  * values plus every track's slots on them (per-voice sources: the latest note-on's value; LFO: the block before) */
+static uint8_t macro_mst_dirty;
 static __attribute__((noinline)) void macro_master(void)
 {
     int32_t off[MD_N - MD_CLIP] = {0};
-    uint32_t i, k;
+    uint32_t i, k, any = 0;
     mns_clk++;
     for (i = 0; i < NTRK; i++) {
         const track_t *t = &trk[i];
+        const int16_t *p = t->p;
         for (k = 0; k < NMSLOT; k++) {
-            uint32_t s = (uint32_t)t->p[P_M1SRC + 3u * k], d = (uint32_t)t->p[P_M1DST + 3u * k];
-            int32_t a = t->p[P_M1AMT + 3u * k], v;
+            uint32_t s = (uint32_t)p[P_M1SRC + 3u * k], d = (uint32_t)p[P_M1DST + 3u * k];
+            int32_t a = p[P_M1AMT + 3u * k], v;
             if (!s || !a || s >= MS_N || d < MD_CLIP || d >= MD_N)
                 continue;
+            any = 1;
             v = (mod_tsrc(t, s, mulq15(t->lfo_val, t->lfo_fade)) * a) >> 6;   /* Q15: AMT 64 at a full source = the range */
             if (d <= MD_PNCH)
                 off[d - MD_CLIP] += (v * 100) >> 15;
@@ -270,6 +278,12 @@ static __attribute__((noinline)) void macro_master(void)
             }
         }
     }
+    if (!any && !macro_mst_dirty) {
+        clip_eff = song.g[G_CLIP];
+        pnch_eff = song.g[G_PUNCH];
+        return;
+    }
+    macro_mst_dirty = (uint8_t)any;
     clip_eff = (int16_t)clamp(song.g[G_CLIP] + off[0], 0, 100);
     pnch_eff = (int16_t)clamp(song.g[G_PUNCH] + off[1], 0, 100);
     for (k = 0; k < 8u; k++)

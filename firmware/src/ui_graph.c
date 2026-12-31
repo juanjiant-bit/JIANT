@@ -60,6 +60,31 @@ static void lz_uline(int32_t x, int32_t y, const aafont_t *f, const char *s, uin
         cv_rect(x, y, text_w(f, s) - 1, 1, c);
 }
 
+/* compact string-building helpers shared across ui_graph.c, ui_engvis.c, ui_lzhome.c, ui_draw.c */
+static void str_cat(char *d, uint32_t cap, const char *s)
+{
+    uint32_t n = str_len(d);
+    if (n < cap)
+        str_cpy(d + n, s, cap - n);
+}
+static void str_cat_dot(char *d, uint32_t cap, const char *s)
+{
+    str_cat(d, cap, " \xB7 ");
+    str_cat(d, cap, s);
+}
+static void str_cat_int(char *d, uint32_t cap, int32_t v)
+{
+    char t[12];
+    fmt_int(t, v);
+    str_cat(d, cap, t);
+}
+static void fmt_frac(char *d, uint32_t cap, int32_t a, int32_t b)
+{
+    fmt_int(d, a);
+    str_cat(d, cap, "/");
+    str_cat_int(d, cap, b);
+}
+
 /* the height ADSR and LFO are drawn on: 100 px, or (MENU > LARGE's strip: draw_graph) the strip's ~ 56 */
 static int32_t graph_ht = 100;
 #include "ui_organic.c"                              /* JIANT FM's organic line art (drawn by code) */
@@ -92,7 +117,7 @@ static uint16_t heat_y(int32_t y, int32_t y0, int32_t y1, uint16_t c)
 /* Matches voice.c: attack is linear, decay and release are exponential
  * (env += (target - env) * k each tick, ~99 % after the set time). Time
  * axis is the parameter value (the times themselves are exponential). */
-static void graph_adsr(const track_t *t, uint16_t c)
+static __attribute__((noinline)) void graph_adsr(const track_t *t, uint16_t c)
 {
     const page_t *pg = cur_page();
     int32_t a = 4 + t->p[pg->id[0]] * 50 / 127, d = 6 + t->p[pg->id[1]] * 50 / 127, r = 6 + t->p[pg->id[3]] * 60 / 127;
@@ -145,7 +170,7 @@ static void graph_adsr(const track_t *t, uint16_t c)
 
 /* LFO: the wave as it runs (JIANT 0.5): the phase now at the playhead (a quarter in), two cycles across, scrolling
  * at the LFO's own rate; behind the playhead dimmer (what it played), the level now a dot, its depth after FADE */
-static void graph_lfo(const track_t *t, uint16_t c)
+static __attribute__((noinline)) void graph_lfo(const track_t *t, uint16_t c)
 {
     int32_t x, cy = graph_ht / 2, a = 38 * graph_ht / 100, py = cy, xp = PANEL_W / 4;
     uint32_t span = 0xFFFFFFFFu / (PANEL_W / 2u), ph = t->lfo_ph - (uint32_t)xp * span;
@@ -175,7 +200,7 @@ static void graph_lfo(const track_t *t, uint16_t c)
  * height; under it the two waves it is between */
 /* (0.6.48) EDIT > IMAGE (a DRUM track): the eight sounds from left to right as IMAGE places them (as wide as DRV,
  * DIST and the FILTER let it play: dx_img_k), a row each, the kick on top, on a line from the middle */
-static void graph_dximg(const track_t *t)
+static __attribute__((noinline)) void graph_dximg(const track_t *t)
 {
     static const char *const AB[DV_NLANE] = {"BD", "SD", "CP", "CH", "OH", "TM", "RS", "CB"};
     int32_t img = clamp(t->p[P_DXIMG], 0, 127), k = img ? dx_img_k(t) : 0, cx = PANEL_X0 + PANEL_W / 2;
@@ -203,7 +228,7 @@ static void sing_up(char *d, const char *s, uint32_t n)
         d[i] = (char)(s[i] >= 'a' && s[i] <= 'z' ? s[i] - 32 : s[i]);
     d[i] = 0;
 }
-static void graph_sing(const track_t *t)
+static __attribute__((noinline)) void graph_sing(const track_t *t)
 {
     /* (0.8.7) in EDIT's lens (TONE . WORDS): no frame, the captions and chips in the 5 x 7 face as the lens panels'
      * (ui_lzedit.c), the word in M; the vowel chart a square well at the right, the voicing and noise under it */
@@ -219,15 +244,12 @@ static void graph_sing(const track_t *t)
         return;
     }
     str_cpy(b, N_LANG[lang], sizeof b);
-    str_cpy(b + str_len(b), " \xB7 ", 4);
-    str_cpy(b + str_len(b), lyr == 0u && !lyr_get((uint32_t)(t - trk))[0] ? "W1" : N_LYRIC[lyr], 8);
-    if (lyr <= LYR_NW && (lyr || !lyr_get((uint32_t)(t - trk))[0])) {
-        str_cpy(b + str_len(b), " \xB7 ", 4);
-        str_cpy(b + str_len(b), N_THEME[(uint32_t)clamp(t->p[P_E1], 0, 127) >> 4], 8);
-    }
+    str_cat_dot(b, sizeof b, lyr == 0u && !lyr_get((uint32_t)(t - trk))[0] ? "W1" : N_LYRIC[lyr]);
+    if (lyr <= LYR_NW && (lyr || !lyr_get((uint32_t)(t - trk))[0]))
+        str_cat_dot(b, sizeof b, N_THEME[(uint32_t)clamp(t->p[P_E1], 0, 127) >> 4]);
     cv_clip_text(PANEL_X0, 6 - AF_X_CAP_Y, &AF_X, b, T_TEXT, bg, lw - 30);   /* the source */
     fmt_int(b, s->nsy);
-    str_cpy(b + str_len(b), " SYL", 5);
+    str_cat(b, sizeof b, " SYL");
     cv_text_r(cx0 - 10, 6 - AF_X_CAP_Y, &AF_X, b, T_DIM, bg);
     sing_up(b, s->w[0] ? s->w : "-", sizeof b);          /* the word */
     cv_free_text(PANEL_X0, 20, &AF_M, b, T_TEXT, bg, lw);
@@ -273,7 +295,7 @@ static void graph_sing(const track_t *t)
     cv_rect(cx0 + 10, 110, (cw - 10) * clamp(nn, 0, 100) / 100, 3, T_ACCENT);
 }
 
-static void graph_morph(const track_t *t)
+static __attribute__((noinline)) void graph_morph(const track_t *t)
 {
     const int16_t *p = t->p;
     uint32_t e = trk_eng(t), i, a0 = 0, a1 = 0;
@@ -327,7 +349,7 @@ static void graph_morph(const track_t *t)
         px = x; py = y;
     }
     str_cpy(b, n0, sizeof b);
-    if (f && a1 != a0) { str_cpy(b + str_len(b), " > ", 4); str_cpy(b + str_len(b), n1, 8); }
+    if (f && a1 != a0) { str_cat(b, sizeof b, " > "); str_cat(b, sizeof b, n1); }
     cv_text(PANEL_X0 + 2, 90, &AF_S, b, T_MID);
 }
 
@@ -559,7 +581,7 @@ static void pr_bars(const step_t *st, int32_t x, int32_t w, uint16_t c, int acc_
             pr_split(x, y, w, PR_RH - 1, c ? c : lz_note(st, acc, ACC), hits);
     }
 }
-static void graph_roll(const track_t *t, uint16_t c)
+static __attribute__((noinline)) void graph_roll(const track_t *t, uint16_t c)
 {
     uint32_t i, len = (uint32_t)t->p[P_SLEN], base = ui.bank * 16u, ncol, mask = scale_mask(t), held = pr_held();
     uint64_t locks = motion_lock_steps(trk_index(t));
@@ -665,7 +687,7 @@ static void graph_roll(const track_t *t, uint16_t c)
  * accent; a RATCH step's: its 2..4 parts as bars), an empty step a dot (brighter on the beats and on the selected lane); the selected lane is
  * underlaid RAISE, the cursor framed in TEXT; a TEXT bar over the step playing. (0.8.5) LENTE's BAR: the bars' strip
  * over it, the lanes 15 px under it */
-static void graph_grid(const track_t *t, uint16_t c)
+static __attribute__((noinline)) void graph_grid(const track_t *t, uint16_t c)
 {
     uint32_t l, i, len = (uint32_t)t->p[P_SLEN], base = ui.bank * 16u;
     uint64_t locks = motion_lock_steps(trk_index(t));
@@ -818,7 +840,7 @@ static const uint16_t FM_MOD[8] = {0x0842, 0x00C2, 0x004A, 0x0806, 0x0802, 0x088
  * Carriers THEME with INK numerals, modulators RAISE with THEME ones; an operator at LEVEL 0: DIM numeral.
  * Routes by IDX: DIM at 0, MID, THEME from 64; op 4's feedback loop MID (DIM at FB 0). The knob just turned
  * (an operator's ratio or level, IDX, FB): ACCENT. Junction dots where routes split or merge. */
-static void graph_fm(const track_t *t, uint16_t c)
+static __attribute__((noinline)) void graph_fm(const track_t *t, uint16_t c)
 {
     uint32_t alg = (uint32_t)t->p[P_E0] & 7u, k, j, mods = FM_MOD[alg], car = 0, hop = 9;
     uint32_t hot = ui.hot_t ? (uint32_t)cur_page()->id[ui.hot_col & 3u] : 0u;
@@ -927,15 +949,15 @@ static void page_title(char *ti)
             }
     str_cpy(ti, pt ? pt : grid_on() && roll_view(pg) ? "GRID" : nb, 12);
     if (n > 1) {
-        str_cpy(ti + str_len(ti), " ", 4);
-        fmt_int(ti + str_len(ti), (int32_t)k);
-        str_cpy(ti + str_len(ti), "/", 4);
-        fmt_int(ti + str_len(ti), (int32_t)n);
+        str_cat(ti, 20, " ");
+        str_cat_int(ti, 20, (int32_t)k);
+        str_cat(ti, 20, "/");
+        str_cat_int(ti, 20, (int32_t)n);
     }
     if (roll_view(pg) && !drum_track(t)) {          /* the piano roll: its tinted rows' scale ("C MIN") */
         str_cpy(ti, N_NOTE[(uint32_t)t->p[P_ROOT] % 12u], 4);
-        str_cpy(ti + str_len(ti), " ", 4);
-        str_cpy(ti + str_len(ti), N_SCALE[clamp(t->p[P_SCALE], 0, (int32_t)(sizeof N_SCALE / sizeof N_SCALE[0]) - 1)], 8);
+        str_cat(ti, 20, " ");
+        str_cat(ti, 20, N_SCALE[clamp(t->p[P_SCALE], 0, (int32_t)(sizeof N_SCALE / sizeof N_SCALE[0]) - 1)]);
     }
 }
 /* the strip's title: L centred (M when L lacks a glyph or is too wide) */
@@ -954,32 +976,7 @@ static uint16_t heat_col(int32_t v)
     return ux_mix(H[k], H[k + 1], (v * 6 - k * 256) * 100 / 256);
 }
 
-/* DRUM (DRUM-X): the eight sounds as columns, each as high and as hot as its hit now (a muted one crossed); the MORPH
- * A .. B above. sel: the sound edited (EDIT > SOUND), its name in the theme colour; -1 none */
-static void graph_drum(const track_t *t, int32_t sel)
-{
-    const drum_lane_t *K = drum_kit_of(t);
-    int32_t morph = clamp(t->p[P_E0] + dx_mot_v, 0, 127), mx = 30 + morph * 180 / 127;   /* (0.5.1: X-MOD live) */
-    uint32_t l;
-    cv_rect(30, 12, 180, 1, T_LINE);
-    cv_rect(30, 11, mx - 30, 3, heat_col(morph * 2));
-    cv_text(12, 8, &AF_S, "A", morph < 64 ? T_THEME : T_DIM);
-    cv_text_r(226, 8, &AF_S, "B", morph >= 64 ? T_THEME : T_DIM, T_SURF);
-    for (l = 0; l < 8u; l++) {
-        int32_t x = 18 + (int32_t)l * 26, e = K && K[l].x.live ? K[l].x.ea >> 22 : 0, h = 4 + e * 66 / 256;
-        int muted = dx_lane_muted(l);
-        cv_rect(x, 94 - 70, 16, 70, T_SURF);
-        cv_rect(x + 7, 24, 2, 70, T_LINE);
-        if (!muted)
-            cv_rect(x, 94 - h, 16, h, e ? heat_col(e) : T_DIM);
-        else {
-            cv_rect(x + 2, 58, 12, 1, T_DIM);
-        }
-        cv_text_in(x - 4, 100, 24, &AF_S, drum_lane_abbr(t, l), sel == (int32_t)l ? T_THEME : muted ? T_DIM : T_MID, T_SURF);
-    }
-}
-
-static void graph_title(void)
+static __attribute__((noinline)) void graph_title(void)
 {
     char ti[20];
     const aafont_t *f = &AF_L;
@@ -1071,7 +1068,7 @@ static int drift_on(void)
            g != GR_STEPS && g != GR_CHANCE && g != GR_BROWSE && g != GR_USER && g != GR_SLOTS && g != GR_EVENTS &&
            g != GR_SONG && g != GR_TOOLS && g != GR_PATS;
 }
-static void graph_drift(void)
+static __attribute__((noinline)) void graph_drift(void)
 {
     uint32_t k, gh = graph_h();
     for (k = 0; k < 14u; k++) {
@@ -1127,7 +1124,7 @@ static int32_t toast_row(int32_t x, int32_t w)
             return y;
     return -1;
 }
-static void toast_pill(void)
+static __attribute__((noinline)) void toast_pill(void)
 {
     int32_t w = clamp(text_w(&AF_S, ui.msg) + 16, 40, 224), x = 120 - w / 2, y = toast_row(x, w);
     uint8_t hl = cv_halo;
@@ -1150,7 +1147,7 @@ static void toast_pill(void)
 static void sound_name(const track_t *t, char *b);   /* (ui_draw.c) */
 static void gen_panel(void);                         /* (0.8.5) gen.c: GEN in HOME's lens */
 static uint32_t gen_draw_sig(void);
-static uint32_t graph_signature(void)
+static __attribute__((noinline)) uint32_t graph_signature(void)
 {
     const page_t *pg = cur_page();
     const track_t *t = TSEL;
@@ -1371,7 +1368,7 @@ static void list_row(int32_t y, int sel, const char *tag, uint16_t tc, const cha
 }
 
 /* SEQ > PATTERNS: the pattern list around the one picked ("03  MELODY", "U07  MY BASS") */
-static void graph_pats(void)
+static __attribute__((noinline)) void graph_pats(void)
 {
     uint32_t n = pat_count(), cur = pat_pick();
     int32_t row, first = clamp((int32_t)cur - 3, 0, (int32_t)n > 7 ? (int32_t)n - 7 : 0);
@@ -1410,47 +1407,6 @@ static int32_t meter_px(int32_t a)                   /* |sample| (Q15) -> px: 60
     return clamp((v - 48) * (TS_MH - 2) / 80, 0, TS_MH - 2);
 }
 
-/* a knob's ring: 270 degrees (7:30 .. 4:30 o'clock), 2 px, anti-aliased, from the quadrant mask of its size
- * (tools/gen_aa_keycaps.py: coverage and angle; the other three quadrants mirror it, no trigonometry here).
- * Box top-left (x, y), outer radius r. Angles: 1/1024 turn from 12 o'clock, clockwise, -384 .. 384; the value
- * arc is lo .. hi (in vc), the rest of the ring the track (tr); bg lies under the ring */
-#define KA_END 384
-static void knob_arc(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const uint8_t *ang, int32_t lo, int32_t hi,
-                     uint16_t tr, uint16_t vc, uint16_t bg)
-{
-    const uint16_t *rt = ramp(tr, bg), *rv = ramp(vc, bg);
-    int32_t i, j, m;
-    for (j = 0; j < r; j++)
-        for (i = 0; i < r; i++) {
-            uint32_t k = (uint32_t)(j * r + i), a = (cov[k >> 1] >> ((k & 1u) ? 0 : 4)) & 15u;
-            int32_t q = ang[k];
-            if (!a)
-                continue;
-            for (m = 0; m < 4; m++) {                /* top right, bottom right, bottom left, top left */
-                int32_t s = m == 0 ? q : m == 1 ? 512 - q : m == 2 ? q - 512 : -q;
-                int32_t px = m < 2 ? x + r + i : x + r - 1 - i, py = (m == 0 || m == 3 ? y + r - 1 - j : y + r + j) + cv_oy;
-                if (s < -KA_END || s > KA_END || (uint32_t)px >= cv_w || (uint32_t)py >= cv_h)
-                    continue;
-                cv_px[(uint32_t)py * cv_w + (uint32_t)px] = (s >= lo && s <= hi ? rv : rt)[a];
-            }
-        }
-}
-/* value v of lo..hi as an arc: from the start, or (bipolar, lo < 0) from 12 o'clock with a 1 px nub at 0 */
-static void knob(int32_t x, int32_t y, int32_t r, const uint8_t *cov, const uint8_t *ang, int32_t v, int32_t lo,
-                 int32_t hi, uint16_t vc)
-{
-    int32_t a0, a1;
-    if (lo < 0) {
-        int32_t s = v * KA_END / (v < 0 ? -lo : hi);
-        a0 = (s < 0 ? s : 0) - 8;
-        a1 = (s > 0 ? s : 0) + 8;
-    } else {
-        a0 = -KA_END;
-        a1 = v > lo ? -KA_END + (v - lo) * 2 * KA_END / (hi - lo) : -KA_END - 1;
-    }
-    knob_arc(x, y, r, cov, ang, a0, a1, T_RAISE, vc, T_SURF);
-}
-
 static uint32_t trk_level(uint32_t c) { return (uint32_t)trk[c].p[P_LEVEL] & 127u; }   /* LEVEL 0..127 */
 
 static void trk_short_name(uint32_t c, char *b)      /* the track's sound, b holds 13 */
@@ -1470,7 +1426,7 @@ static void trk_short_name(uint32_t c, char *b)      /* the track's sound, b hol
  * the output meter under it (MID); a muted track DIM */
 #define TSS_GY 40                                    /* the LEVEL gauge, 3 px */
 #define TSS_MY 48                                    /* the meter, 3 px */
-static void track_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint32_t arm, uint32_t hot, uint32_t lvl,
+static __attribute__((noinline)) void track_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint32_t arm, uint32_t hot, uint32_t lvl,
                         const char *b)
 {
     int32_t gw = CARD_W - 10, m = ts.meter[c] * gw / (TS_MH - 2), fx = (int32_t)lvl * gw / 127;
@@ -1503,7 +1459,7 @@ static void track_strip(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, ui
  * beside it, PAN (from the middle) and the REV send as the two bars under it */
 #define T6_W 38
 #define T6_X(c) (3 + 39 * (int32_t)(c))
-static void track_col6(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint32_t hot, uint32_t lvl, int32_t pan,
+static __attribute__((noinline)) void track_col6(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uint32_t hot, uint32_t lvl, int32_t pan,
                        int32_t rv, const char *b)
 {
     char v[8];
@@ -1548,7 +1504,7 @@ static void track_col6(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uin
         cv_rect(4, sy, 12, 3, sc);
     }
     if (lvl) {
-        int32_t d = LEVEL_DB_X10[lvl];
+        int32_t d = (lvl - 112) * 5;
         fmt_int(v, (d + (d < 0 ? -5 : 5)) / 10);
     } else {
         str_cpy(v, "OFF", sizeof v);
@@ -1565,7 +1521,7 @@ static void track_col6(uint32_t c, uint32_t sel, uint32_t st, uint32_t mute, uin
         cv_rect(4, 113, rv * pw / 127 + 1, 3, mute ? T_DIM : hot == 3u ? T_ACCENT : heat_col(40 + rv * 3 / 2));
     cv_blit((uint32_t)T6_X(c), lz_on() ? graph_y() + 9u : Y_GRAPH);   /* (0.8.5: GLO's lens, the panel under the cards) */
 }
-static void draw_tracks(void)
+static __attribute__((noinline)) void draw_tracks(void)
 {
     uint32_t c, sk = strip_kind() == SK_TRK, six = !sk;   /* (0.6.80: the six columns with every COLOR and STYLE;
                                                          * MENU > LARGE: four, bigger) */
@@ -1590,7 +1546,6 @@ static void draw_tracks(void)
         uint32_t hot = sel && ui.hot_t ? ui.hot_col + 1u : 0u;   /* the knob just turned (hot_col + 1): 1 LEVEL, 2 PAN,
                                                                 * 3 REV (4: the DJ FILTER, on its card) */
         int32_t pk = t->peak, m, pan = clamp(t->p[P_PAN], -64, 63), rv = clamp(t->p[P_REV], 0, 127);
-        uint16_t vc = mute ? T_DIM : T_THEME;
         char b[16];
         t->peak = 0;
         trk_short_name(c, b);
@@ -1605,81 +1560,23 @@ static void draw_tracks(void)
         if (!ui.force && sig == ts.col[c - b4])
             continue;
         ts.col[c - b4] = sig;
-        if (sk) {
+        if (sk)
             track_strip(c, sel, st, mute, arm, hot, lvl, b);
-            continue;
-        }
-        if (six) {
-            track_col6(c, sel, st, mute, hot, lvl, pan, rv, b);
-            continue;
-        }
-        cv_begin(CARD_W, H_GRAPH, T_BG);
-        cv_rrect(0, 0, CARD_W, H_GRAPH, 5, T_SURF, T_BG);
-        cv_trk(4, 5, 16, c, sel ? T_ACCENT : T_MID, T_SURF);
-        if (st)
-            GFX_HOOK_ALIGN(0, 5, 0, 21, AL_V, "mixer badge on the cushion's line");
-        if (st == 1u || st == 2u)                    /* REC (recording) / ARM (armed, stopped) */
-            cv_keycap(53 - kc_w(st == 1u ? KC_REC : KC_ARM), 6, st == 1u ? KC_REC : KC_ARM, st == 1u ? T_REC : T_ACCENT,
-                      T_INK, T_SURF);
-        else if (st)                                 /* muted */
-            cv_keycap(53 - kc_w(KC_MUTE), 6, KC_MUTE, T_KEY, T_INK, T_SURF);
-        if (mute && arm)                             /* armed and muted: MUTE in place of the name */
-            GFX_HOOK_ALIGN(0, 21 + AF_S_CAP_Y, 0, 21 + AF_S_CAP_Y + AF_S_CAP_H, AL_V,
-                           "mixer MUTE badge on the name's line");
-        if (mute && arm)                             /* (on the name's capitals) */
-            cv_keycap(5, 21 + AF_S_CAP_Y + HALF_UP(AF_S_CAP_H - KC_H), KC_MUTE, T_KEY, T_INK, T_SURF);
         else
-            cv_free_text(5, 21, &AF_S, b, mute ? T_DIM : sel ? T_TEXT : T_MID, T_SURF, CARD_W - 10);
-        {   /* (the JIANT style: track_col6) */
-        {   /* LEVEL: the knob, its dB inside (OFF at 0), and the meter of the output */
-            char v[8];
-            knob(KB_X, KB_Y, KNOB_BIG_R, KNOB_BIG_COV, KNOB_BIG_ANG, (int32_t)lvl, 0, 127, hot == 1u ? T_ACCENT : vc);
-            if (lvl) {
-                int32_t d = LEVEL_DB_X10[lvl];
-                fmt_int(v, (d + (d < 0 ? -5 : 5)) / 10);
-                GFX_HOOK_ALIGN(KB_X, 0, KB_X + 2 * KNOB_BIG_R, 0, AL_H, "mixer level text centred across");
-                cv_text_in(KB_X, KB_Y + KNOB_BIG_R + 5, 2 * KNOB_BIG_R, &AF_S, "dB", T_DIM, T_SURF);
-            } else {
-                str_cpy(v, "OFF", sizeof v);
-            }
-            GFX_HOOK_ALIGN(KB_X, KB_Y, KB_X + 2 * KNOB_BIG_R, KB_Y + 2 * KNOB_BIG_R, AL_HV, "mixer level value in its knob");
-            cv_text_in(KB_X, KB_Y + CAP_IN(S, 2 * KNOB_BIG_R), 2 * KNOB_BIG_R, &AF_S, v, hot == 1u ? T_ACCENT : lvl ? vc : T_DIM, T_SURF);
-            cv_rrect(45, TS_MY, 4, TS_MH, 2, T_RAISE, T_SURF);
-            if (ts.meter[c])
-                cv_rrect(45, TS_MY + TS_MH - 1 - ts.meter[c], 4, ts.meter[c] + 1, ts.meter[c] >= 4 ? 2 : 0, T_MID, T_RAISE);
-        }
-        {   /* PAN (from the centre) and the REV send: captions, knobs, values */
-            char v[8];
-            uint16_t pc = hot == 2u ? T_ACCENT : vc, rc = hot == 3u ? T_ACCENT : vc;
-            GFX_HOOK_ALIGN(15 - KNOB_SMALL_R, 0, 15 + KNOB_SMALL_R, 0, AL_H, "mixer caption over its knob");
-            cv_text_in(15 - KNOB_SMALL_R, 72, 2 * KNOB_SMALL_R, &AF_S, "PAN", T_DIM, T_SURF);   /* (by their ink) */
-            GFX_HOOK_ALIGN(42 - KNOB_SMALL_R, 0, 42 + KNOB_SMALL_R, 0, AL_H, "mixer caption over its knob");
-            cv_text_in(42 - KNOB_SMALL_R, 72, 2 * KNOB_SMALL_R, &AF_S, "REV", T_DIM, T_SURF);
-            knob(15 - KNOB_SMALL_R, KS_Y, KNOB_SMALL_R, KNOB_SMALL_COV, KNOB_SMALL_ANG, pan, -64, 63, pc);
-            knob(42 - KNOB_SMALL_R, KS_Y, KNOB_SMALL_R, KNOB_SMALL_COV, KNOB_SMALL_ANG, rv, 0, 127, rc);
-            v[0] = '+';                              /* the cards' numbers, without the % */
-            fmt_int(pan > 0 ? v + 1 : v, pan * 100 / 64);
-            GFX_HOOK_ALIGN(15 - KNOB_SMALL_R, 0, 15 + KNOB_SMALL_R, 0, AL_H, "mixer value under its knob");
-            cv_text_in(15 - KNOB_SMALL_R, KS_Y + 17, 2 * KNOB_SMALL_R, &AF_S, v, pc, T_SURF);
-            fmt_int(v, (rv * 100 + 63) / 127);
-            GFX_HOOK_ALIGN(42 - KNOB_SMALL_R, 0, 42 + KNOB_SMALL_R, 0, AL_H, "mixer value under its knob");
-            cv_text_in(42 - KNOB_SMALL_R, KS_Y + 17, 2 * KNOB_SMALL_R, &AF_S, v, rc, T_SURF);
-        }
-        }
-        cv_blit((uint32_t)CARD_X(c - b4), Y_GRAPH);
+            track_col6(c, sel, st, mute, hot, lvl, pan, rv, b);
     }
 }
 /* oscilloscope of the output, triggered on a rising zero crossing: a RAISE centre line, the trace 2 px (in silence
  * a flat line on it; MENU > SCREEN OFF keeps it from staying on the panel for hours) */
-static void scope_at(int32_t x0, int32_t pw, int32_t cy, int32_t a, uint16_t c);
+static __attribute__((noinline)) void scope_at(int32_t x0, int32_t pw, int32_t cy, int32_t a, uint16_t c);
 static void graph_scope(uint16_t c)
 {
     scope_at(PANEL_X0, PANEL_W, (int32_t)cv_h / 2, cv_h == H_GRAPH ? 46 : (int32_t)cv_h / 2 - 6, c);   /* (LARGE: the strip) */
 }
 /* .. pw px wide from x0, about the line cy, +-a px (0.8.5: EDIT's SOUND, in its well) */
-static void scope_at(int32_t x0, int32_t pw, int32_t cy, int32_t a, uint16_t c)
+static __attribute__((noinline)) void scope_at(int32_t x0, int32_t pw, int32_t cy, int32_t a, uint16_t c)
 {
-    static int16_t snap[SCOPE_N];
+    int16_t snap[SCOPE_N];
     uint32_t w = scope_w, i, trig = 0;
     int32_t py = cy, x, peak = 1500;
     for (i = 0; i < SCOPE_N; i++) {
@@ -1707,7 +1604,7 @@ static void scope_at(int32_t x0, int32_t pw, int32_t cy, int32_t a, uint16_t c)
 /* SONG: the rows, each a section (the saved project A..D, sounds and steps) and its bars (song_chain.c) */
 /* (JIANT) MSEQ: the 16 levels as bars (past LEN dim), the step KNOB 1 picked framed, the one playing in the accent, and
  * the level the matrix reads now (STEP, slewed) as a line */
-static void graph_mseq(const track_t *t, uint16_t c)
+static __attribute__((noinline)) void graph_mseq(const track_t *t, uint16_t c)
 {
     uint32_t i, len = t->p[P_MSLEN] > 0 ? (uint32_t)t->p[P_MSLEN] : 1u;
     uint32_t per = div_samples((uint32_t)t->p[P_MSDIV]), now = song.playing && per ? ms_clock / per % len : 0xFFu;
@@ -1759,7 +1656,7 @@ static void seq_col(uint32_t dr, uint32_t i, int32_t *x, int32_t *w)
     *x = dr ? 40 + (int32_t)i * 12 : PR_CX(i);
     *w = dr ? 10 : PR_CWI(i);
 }
-static void seq_overlay(const track_t *t, const page_t *pg)
+static __attribute__((noinline)) void seq_overlay(const track_t *t, const page_t *pg)
 {
     uint32_t dr = drum_track(t), len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), base = ui.bank * 16u, i, k, ti = song.sel % NTRK;
     int32_t top = dr ? 19 : PR_Y0, bot = dr ? 19 + 8 * 15 - 1 : PR_Y0 + PR_ROWS * PR_RH, x, w;
@@ -1825,8 +1722,8 @@ static void seq_overlay(const track_t *t, const page_t *pg)
             while (b < 32u && !(sb && (now + b) % sb == 0u) && !(qb && (now + b) % qb == 0u))
                 b++;
             str_cpy(m, "NEXT ", sizeof m);
-            fmt_int(m + 5, (int32_t)b);
-            str_cpy(m + str_len(m), b > 1u ? " BARS" : " BAR", 6);
+            str_cat_int(m, sizeof m, (int32_t)b);
+            str_cat(m, sizeof m, b > 1u ? " BARS" : " BAR");
         }
         w = text_w(&AF_X, m) + 8;
         cv_rect(PR_RX + PR_RW - w, bot - 13, w, 13, T_RAISE);

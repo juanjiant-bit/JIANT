@@ -53,6 +53,17 @@ static int32_t dx_mot_v;
 static uint32_t dx_mot_rng = 0x9E3779B9u;
 
 static drum_lane_t drum_kit[NPART][DV_NLANE];   /* (0.6.53: in .bss, was .pool: the pool kept for the FX lines) */
+static dx_clap_t dx_clap[NPART + 1];            /* CLAP's HANDS state (only DV_CLAP; +1 fallback for standalone voice) */
+static dx_clap_t *dx_clap_of(const dx_voice_t *v)
+{
+    if ((const uint8_t *)v >= (const uint8_t *)drum_kit &&
+        (const uint8_t *)v < (const uint8_t *)(drum_kit + NPART)) {
+        uint32_t d = (uint32_t)((const uint8_t *)v - (const uint8_t *)drum_kit);
+        uint32_t m = (uint32_t)((1ULL << 32) / sizeof(drum_kit[0])) + 1u;
+        return &dx_clap[(uint32_t)(((uint64_t)d * m) >> 32)];
+    }
+    return &dx_clap[NPART];
+}
 
 /* The group mutes (JIANT): KICK (the kick), SNARE (snare and clap), HAT (both hats), PERCS (tom, rim, bell), on every
  * DRUM track. A section's (project.c keeps them with its DRUM-X kit, the song stages them); set live on the
@@ -210,7 +221,7 @@ static void step_to_grid(step_t *s)
 
 static drum_lane_t *drum_kit_of(const track_t *t)
 {
-    return t >= &trk[0] && t < &trk[NPART] ? drum_kit[t - trk] : 0;
+    return t >= &trk[0] && t < &trk[NPART] ? drum_kit[trk_index(t)] : 0;
 }
 
 /* the lane voice v plays, 0 when it plays none (any more) */
@@ -330,16 +341,27 @@ typedef struct {
     int32_t sl[CTL], sr[CTL], sb[3][CTL];                /* what each side gives up; each bus's feed */
     int8_t lpan[DV_NLANE];                               /* this block's pans, -64 (left) .. 64, at its end */
     int8_t lpan0[DV_NLANE];                              /* (0.6.81) .. and at its start: each ramped across the block */
+#if !FELUCCA_DUAL_CORE
     uint8_t xon;                                         /* this part's render: bit 0 the image, bits 1..3 a bus fed */
+#endif
 } dx_core_t;
+#if FELUCCA_DUAL_CORE
+/* mc_split() in fx.c always assigns all ENG_DRUM parts to one core, so only one buffer set is needed;
+ * dx_xon stays per-core because voice.c track_render clears dx_xon on both cores */
+static dx_core_t dx_core[1];
+static uint8_t dx_xon_c[2];
+#define DXC (dx_core[0])
+#define dx_xon (dx_xon_c[MC_CPU() & 1u])
+#else
 static dx_core_t dx_core[2];
 #define DXC (dx_core[MC_CPU() & 1u])
+#define dx_xon (DXC.xon)
+#endif
 #define dx_sl (DXC.sl)
 #define dx_sr (DXC.sr)
 #define dx_sb (DXC.sb)
 #define dx_lpan (DXC.lpan)
 #define dx_lpan0 (DXC.lpan0)
-#define dx_xon (DXC.xon)
 static int8_t dx_pcur[NTRK][DV_NLANE];                   /* (0.6.81) each part's pans as they are, slewed toward the
                                                           * knob's: a turn of IMAGE jumped a sound across (a click) */
 #define DX_PSLEW 2                                       /* (a pan's step a block at most: across in ~45 ms) */
@@ -372,7 +394,7 @@ static __attribute__((noinline)) void drum_side_begin(const track_t *t, uint32_t
     int32_t img = clamp(t->p[P_DXIMG], 0, 127), k = img ? dx_img_k(t) : 0;
     uint32_t l, i, on = 0;
     dx_core_t *dc = &DXC;                                /* (0.7.9: this core's, read once) */
-    int8_t *pc = dx_pcur[(uint32_t)(t - trk) % NTRK];
+    int8_t *pc = dx_pcur[trk_index(t)];
     for (l = 0; l < DV_NLANE; l++) {
         int32_t p = img ? dx_img_pan(l, img) * k >> 8 : 0, p0 = pc[l];
         p = p0 + clamp(p - p0, -DX_PSLEW, DX_PSLEW);
@@ -384,7 +406,7 @@ static __attribute__((noinline)) void drum_side_begin(const track_t *t, uint32_t
         if (DXS_BUS(dx_snd[l]) && DXS_AMT(dx_snd[l]))
             on |= 1u << DXS_BUS(dx_snd[l]);
     }
-    dc->xon = (uint8_t)on;
+    dx_xon = (uint8_t)on;
     if (n > CTL)
         n = CTL;
     if (on & 1u)
@@ -398,17 +420,16 @@ static __attribute__((noinline)) void drum_side_begin(const track_t *t, uint32_t
 /* lane l's sides and bus this block (drum_render's loop feeds them as it adds the hit to the part): 0 when none. (0.6.81)
  * g[0..3]: what it gives up of the left at the block's start and end, of the right at its start and end (a pan crossing
  * the middle within a block fades out of one side into the other) */
-static int32_t dx_dump[CTL];                             /* (the bus not fed: a sink, so the loop has no branch) */
 static __attribute__((noinline)) int drum_side_of(dx_core_t *dc, uint32_t l, int32_t *g, int32_t **d2, int32_t *a)
 {
     int32_t p0 = dc->lpan0[l & 7u], p1 = dc->lpan[l & 7u];
     uint32_t b = DXS_BUS(dx_snd[l & 7u]);
     *a = b ? DXS_AMT(dx_snd[l & 7u]) : 0;
-    if (!(dc->xon & 1u))
+    if (!(dx_xon & 1u))
         p0 = p1 = 0;
     g[0] = p0 > 0 ? p0 : 0; g[1] = p1 > 0 ? p1 : 0;
     g[2] = p0 < 0 ? -p0 : 0; g[3] = p1 < 0 ? -p1 : 0;
-    *d2 = *a ? dc->sb[b - 1u] : dx_dump;
+    *d2 = *a ? dc->sb[b - 1u] : 0;
     return p0 || p1 || *a;
 }
 /* the voice's output loop with them: the hit into the part, its side and its bus at once (the pan steady this block:
@@ -416,27 +437,34 @@ static __attribute__((noinline)) int drum_side_of(dx_core_t *dc, uint32_t l, int
 static __attribute__((noinline)) void drum_side_add(int32_t *y, int32_t *out, uint32_t n, const vmod_t *m, int32_t *d1,
                                                     int32_t g, int32_t *d2, int32_t a)
 {
+    amp_ramp_t ar;
     uint32_t i;
+    amp_ramp_init(&ar, m);
     for (i = 0; i < n; i++) {
-        int32_t s = y[i], o = voice_amp(s + (s >> 2), m, i) << 1;
+        int32_t s = y[i], o = mulq15(mulq15(s + (s >> 2), amp_ramp_next(&ar)), VOICE_FS) << 1;
         out[i] += o;
-        d1[i] += (o * g) >> 6;
-        d2[i] += (o * a) >> 6;
+        if (d1)
+            d1[i] += (o * g) >> 6;
+        if (d2)
+            d2[i] += (o * a) >> 6;
     }
 }
 /* (0.6.81) .. its pan moving (IMAGE turned): both sides fed, each ramped across the block (only while it slews) */
 static __attribute__((noinline)) void drum_side_ramp(dx_core_t *dc, int32_t *y, int32_t *out, uint32_t n,
                                                      const vmod_t *m, const int32_t *g, int32_t *d2, int32_t a)
 {
+    amp_ramp_t ar;
     uint32_t i;
     int32_t gl = g[0] << CTL_LOG2, dgl = g[1] - g[0], gr = g[2] << CTL_LOG2, dgr = g[3] - g[2];   /* (Q6 + CTL_LOG2) */
     int32_t *sl = dc->sl, *sr = dc->sr;                  /* (this core's) */
+    amp_ramp_init(&ar, m);
     for (i = 0; i < n; i++, gl += dgl, gr += dgr) {
-        int32_t s = y[i], o = voice_amp(s + (s >> 2), m, i) << 1;
+        int32_t s = y[i], o = mulq15(mulq15(s + (s >> 2), amp_ramp_next(&ar)), VOICE_FS) << 1;
         out[i] += o;
         sl[i] += (o * gl) >> (6 + CTL_LOG2);
         sr[i] += (o * gr) >> (6 + CTL_LOG2);
-        d2[i] += (o * a) >> 6;
+        if (d2)
+            d2[i] += (o * a) >> 6;
     }
 }
 
@@ -447,7 +475,7 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t y[CTL], pb0 = 4096, pb1 = 4096;
     int32_t lv = clamp(p[P_LN0 + ((uint32_t)v->s[0] & (DV_NLANE - 1u))], 0, 127);
     if (((uint32_t)v->s[0] & (DV_NLANE - 1u)) == DV_BELL)   /* (JIANT 0.6.49) the cowbell 4 dB under the others: it */
-        lv = lv * 100 / 127;                                  /* stood out of every kit (its LEVEL at 100 % is this) */
+        lv = (lv * 6451) >> 13;                               /* stood out of every kit (its LEVEL at 100 % is this) */
     uint32_t i;
     int32_t lfo_pit, lfo_shp;
     vmod_t ml;                                           /* (only its amplitude ramp is read: voice_amp) */
@@ -463,8 +491,8 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
             return;
         }
         L->mg = (uint8_t)(g0 - 1u);
-        ml.amp0 = m->amp0 * (int32_t)g0 / (int32_t)DXG_FADE;
-        ml.amp1 = m->amp1 * (int32_t)(g0 - 1u) / (int32_t)DXG_FADE;
+        ml.amp0 = (m->amp0 * (int32_t)g0) >> 3;
+        ml.amp1 = (m->amp1 * (int32_t)(g0 - 1u)) >> 3;
         m = &ml;
     }
     if (L->fl == 2u)                                     /* (0.8.5) FLAM: its velocity back a block before the hit
@@ -531,17 +559,21 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     {
         int32_t *d2, g[4], a;
         dx_core_t *dc = &DXC;                            /* (0.7.8: this core's, read once) */
-        if (dc->xon && drum_side_of(dc, (uint32_t)v->s[0], g, &d2, &a)) {   /* (0.6.48) IMAGE, SEND: the same loop */
+        if (dx_xon && drum_side_of(dc, (uint32_t)v->s[0], g, &d2, &a)) {   /* (0.6.48) IMAGE, SEND: the same loop */
             if (g[0] != g[1] || g[2] != g[3])
                 drum_side_ramp(dc, y, out, n, m, g, d2, a);
             else
-                drum_side_add(y, out, n, m, g[0] ? dc->sl : g[2] ? dc->sr : dx_dump, g[0] | g[2], d2, a);
+                drum_side_add(y, out, n, m, g[0] ? dc->sl : g[2] ? dc->sr : 0, g[0] | g[2], d2, a);
             return;
         }
     }
-    for (i = 0; i < n; i++) {                            /* x1.25 */
-        int32_t s = y[i];
-        out[i] += voice_amp(s + (s >> 2), m, i) << 1;
+    {
+        amp_ramp_t ar;
+        amp_ramp_init(&ar, m);
+        for (i = 0; i < n; i++) {                        /* x1.25 */
+            int32_t s = y[i];
+            out[i] += mulq15(mulq15(s + (s >> 2), amp_ramp_next(&ar)), VOICE_FS) << 1;
+        }
     }
 }
 
@@ -549,10 +581,11 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
  * and the knee (were each hit's: eight lanes, two curves a sample each; now the bus's, a glue) */
 static __attribute__((noinline)) void drum_bus(const track_t *t, int32_t *out, uint32_t n)
 {
-    int32_t drv = t->p[P_E7], g = 0, mk = 0, k = 4096, *sl = dx_sl, *sr = dx_sr;
+    dx_core_t *dc = &DXC;
+    int32_t drv = t->p[P_E7], g = 0, mk = 0, k = 4096, *sl = dc->sl, *sr = dc->sr;
     uint32_t i, side = (dx_xon & 1u) != 0u;
     if (drv > 0) {
-        g = 4096 + drv * 3 * 4096 / 127;
+        g = 4096 + (((int32_t)clamp(drv, 0, 127) * 792625) >> 13);
         mk = (int32_t)((19661u << 15) / (uint32_t)softclip((19661 * g) >> 12));
         k = (g * mk) >> 15;                              /* (the curve's slope at 0: a quiet sum's gain) */
     }

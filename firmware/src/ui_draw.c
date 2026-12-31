@@ -12,7 +12,7 @@ static void draw_menu(void);
 static int name_on(void);                              /* NAME (ui_name.c) */
 static uint64_t lock_held(void);                       /* parameter locks: the steps held on STEP (ui_input.c) */
 static void name_draw(void);
-static void fill_around(const int16_t (*r)[4], uint32_t n);   /* (0.9.0) BG round a screen's strips */
+static __attribute__((noinline)) void fill_around(const int16_t (*r)[4], uint32_t n);   /* (0.9.0) BG round a screen's strips */
 
 /* --------------------------------------------------------- drawing --- */
 #define COL_W CARD_W                                  /* a card: 57 x 44 at x 3 + 59 c, y 28 */
@@ -145,7 +145,7 @@ static void roll_note(uint32_t k, const char *a, const char *b, int snap)
 /* s (M) at x, y with field k's roll: each character at its pen in s (the digits are tabular and never kerned,
  * so the old value has the same pens); a rolling digit has moved o of the strip's h rows (ROLL_EASE, one frame
  * later per place from the right), clipped to the strip. The roll's last frame clears it: the static text. */
-static int32_t roll_text(uint32_t k, int32_t x, int32_t y, const char *s, uint16_t fg)
+static __attribute__((noinline)) int32_t roll_text(uint32_t k, int32_t x, int32_t y, const char *s, uint16_t fg)
 {
     const aafont_t *f = &AF_M;                         /* (0.8.5: the header's BPM in S; 0.8.9, the skins' mock-up: in M) */
     uint32_t e = (uint8_t)(ui.frame - ui.roll[k].t0) + 1u, i, p = 0;
@@ -237,7 +237,7 @@ static void head_transport(void)
 }
 static void sound_name(const track_t *t, char *b);
 /* the centre's words (b holds 40) and their colour */
-static uint16_t head_title(char *b)
+static __attribute__((noinline)) uint16_t head_title(char *b)
 {
     const page_t *pg = cur_page();
     int glob = !ui.home && !ui.layer && (pg->graph == GR_SLOTS || pg->graph == GR_SONG || pg->graph == GR_TOOLS ||
@@ -245,7 +245,7 @@ static uint16_t head_title(char *b)
     if (ui.menu) {                                      /* (0.8.5) the menu: "MENU . DISPLAY", "ABOUT / CREDITS" */
         str_cpy(b, ui.menu == 2 ? "ABOUT / CREDITS" : ui.menu == 3 ? "ABOUT / PROFILE" : "MENU \xB7 ", 40);
         if (ui.menu == 1)
-            str_cpy(b + str_len(b), MTAB_NAME[menu_tab()], 16);
+            str_cat(b, 40, MTAB_NAME[menu_tab()]);
         return T_MID;
     }
     b[0] = 'T';
@@ -261,12 +261,11 @@ static uint16_t head_title(char *b)
             str_cpy(nm, graph_project_name(0), sizeof nm);        /* library's), else the slot's last loaded / saved */
         else
             project_cur_name(nm);
-        str_cpy(b + str_len(b), " ", 2);
-        str_cpy(b + str_len(b), nm[0] ? nm : "NO NAME", 16);
+        str_cat(b, 40, " ");
+        str_cat(b, 40, nm[0] ? nm : "NO NAME");
         return T_MID;
     }
-    str_cpy(b + 2, " \xB7 ", 4);
-    str_cpy(b + str_len(b), trk_engp(TSEL)->name, 12);
+    str_cat_dot(b, 40, trk_engp(TSEL)->name);
     sound_name(TSEL, b + str_len(b) + 1u);
     if (b[str_len(b) + 1u])
         b[str_len(b)] = ' ';
@@ -274,7 +273,7 @@ static uint16_t head_title(char *b)
 }
 /* a message / a layer's label at x, or centred on x 120 (x < 0), at most maxw px with its
  * icon (ui.c MSG_NOFILE: the accent's) */
-static void head_msg(int32_t x, int32_t maxw)
+static __attribute__((noinline)) void head_msg(int32_t x, int32_t maxw)
 {
     const char *m = ui.msg_t ? ui.msg : layer_head();
     int icon = m[0] == MSG_NOFILE[0];
@@ -291,7 +290,7 @@ static void head_msg(int32_t x, int32_t maxw)
     cv_free_text(x, HEAD_XY, &AF_X, m + icon, ui.msg_t ? T_TEXT : T_THEME, T_BG, maxw - iw);
 }
 /* the octave, or the song row while a song plays, its right end at HEAD_GRP_R; its left end */
-static int32_t head_group(void)
+static __attribute__((noinline)) int32_t head_group(void)
 {
     char b[8];
     int32_t x, x0;
@@ -318,7 +317,7 @@ static int32_t head_group(void)
     cv_text(x, HEAD_SY, &AF_S, b, T_THEME);
     return x0;
 }
-static void draw_head(void)
+static __attribute__((noinline)) void draw_head(void)
 {
     char b[16], ttl[40];
     head_geo_t g;
@@ -434,7 +433,7 @@ static void draw_rules(uint32_t y, uint32_t h)
 }
 /* full redraw: the strips (header, cards, panel, footer) cover the rest; only the BG between them is filled.
  * (0.8.5, the mock-up's skin) the cards RAISE boxes: no dividers between them (LINE: its rules) */
-static void draw_frame(void)
+static __attribute__((noinline)) void draw_frame(void)
 {
     uint32_t i, ch = card_h(), gy = graph_y(), gh = graph_h(), cy = card_y(), fy = foot_y();   /* (MENU > LARGE: tall
                                                          * cards, a strip; 0.8.5 a lens page: the mock-up's) */
@@ -501,14 +500,13 @@ static uint16_t value_col(uint16_t vc, int32_t ratio)
 static uint8_t card_free_next;                          /* (0.8.5) the next draw_column's value is a name: free text */
 static uint8_t card_arm_next;                           /* (0.8.5) the next draw_column is an action armed (OCT+ does it):
                                                          * the card TINT, its label THEME, as the mock-up's */
-static void draw_column_tall(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc, int32_t ratio,
-                             uint32_t icon, int hot, int mot, int32_t kid)
+static __attribute__((noinline)) void draw_column_tall(uint32_t c, const char *label, const char *val, const char *unit,
+                                                       uint16_t vc, int32_t ratio, int hot, int mot, int32_t kid)
 {
     uint16_t lc = hot ? T_ACCENT : mot ? T_THEME : T_MID;
     const aafont_t *lf = &AF_M, *vf = &AF_L;
     int32_t ly = LG_LY, vy, lw = 0, mw;
     char k[3] = {'K', (char)('1' + c), 0};
-    uint32_t ic = mot ? ICON_X_MOTION : icon, isz = 16u;
     cv_begin(COL_W, LG_CARD_H, T_BG);
     cv_rrect(0, 0, COL_W, LG_CARD_H, 4, T_SURF, T_BG);
     {   /* the knob: "K1" .. "K4" on a pill */
@@ -522,7 +520,6 @@ static void draw_column_tall(uint32_t c, const char *label, const char *val, con
         cv_blit((uint32_t)CARD_X(c), card_y());
         return;
     }
-    (void)ic; (void)isz;
     if (mot && label[0]) {                              /* (0.8.5: no icons) MOTION: a dot on the pill's line */
         GFX_HOOK_ALIGN(0, LG_MY, 0, LG_MY + LG_MH, AL_V, "large card icon on its pill's line");
         cv_rrect(COL_W - 5 - 12, LG_MY + HALF_UP(LG_MH - 8), 8, 8, -4, hot ? T_ACCENT : T_THEME, T_SURF);
@@ -611,10 +608,27 @@ static int32_t card_ico(const char *label)            /* its mark, -1 none */
 static void card_ico_draw(int32_t x, int32_t y, uint32_t i, uint16_t c)
 {
     uint32_t r, b;
+    uint16_t sc = swap16(c);
     for (r = 0; r < 7u; r++)
         for (b = 0; b < 7u; b++)
             if ((CARD_ICO[i][r] >> (6u - b)) & 1u)
-                cv_pset(x + (int32_t)b, y + (int32_t)r, c);
+                cv_pset_s(x + (int32_t)b, y + (int32_t)r, sc);
+}
+static void card_ico_halo(int32_t x, int32_t y, uint32_t i, uint16_t c)
+{
+    uint32_t dil[11] = {0}, r, b;
+    uint16_t sc = swap16(c);
+    for (r = 0; r < 7u; r++) {
+        uint32_t v = (uint32_t)CARD_ICO[i][r] << 2;
+        if (v) {
+            uint32_t d3 = v | (v << 1) | (v >> 1), d5 = d3 | (v << 2) | (v >> 2);
+            dil[r] |= d3; dil[r + 1] |= d5; dil[r + 2] |= d5; dil[r + 3] |= d5; dil[r + 4] |= d3;
+        }
+    }
+    for (r = 0; r < 11u; r++)
+        for (b = 0; b < 11u; b++)
+            if ((dil[r] >> (10u - b)) & 1u)
+                cv_pset_s(x - 2 + (int32_t)b, y - 2 + (int32_t)r, sc);
 }
 static struct { int16_t r; uint8_t b; char l[12], v[16]; } ly_card[4];   /* (b: bipolar) */
 /* (0.9.1) GLO > MIXER KNOB 4, the DJ FILTER (fx.c djf_block): its value as "OFF", or the cutoff ("800", "1.2k", "12k")
@@ -661,8 +675,8 @@ static void djf_curve(int32_t x, int32_t y, int32_t w, int32_t rows, int32_t v, 
         py = cy;
     }
 }
-static void draw_column(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc,
-                        int32_t ratio, uint32_t icon)
+static __attribute__((noinline)) void draw_col(uint32_t c, const char *label, const char *val, const char *unit,
+                                               uint16_t vc, int32_t ratio)
 {
     card_bip = (uint8_t)(ratio >= 0 && ratio == ratio_last.r && ratio_last.bip);   /* (its ratio from RATIO: bipolar?) */
     ratio_last.bip = 0;
@@ -671,7 +685,7 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
         ly_card[c].b = card_bip;
         str_cpy(ly_card[c].l, label, sizeof ly_card[c].l);
         str_cpy(ly_card[c].v, val, sizeof ly_card[c].v);
-        str_cpy(ly_card[c].v + str_len(ly_card[c].v), unit, sizeof ly_card[c].v - str_len(ly_card[c].v));
+        str_cat(ly_card[c].v, sizeof ly_card[c].v, unit);
     }
     char key[56];
     int hot = c == ui.hot_col && ui.hot_t, named = fmt_named, mot = card_mot_next && label[0], strip, snap;
@@ -686,7 +700,7 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     int32_t ox = hud ? CARD_X(c) - (int32_t)c * 60 : 0, cw = hud ? 60 : COL_W;   /* (HUD's HOME: the row whole, 4 x 60) */
     int32_t x, lx = 5 + ox, uw, room = COL_W - 8, ch = (int32_t)card_h(), ry = ROLL_Y;
     const aafont_t *vf = &AF_M;
-    uint32_t n, kn, hk;
+    uint32_t n, kn;
     int32_t kid = kc_tag(val, &kn);
     /* (0.8.9, the skins: the 0.6 colours) a lens card's value and gauge in its knob's colour (the knob turned: its card
      * framed in it, COLORS; its label TEXT, BOTTOM / HUD); the label TEXT on COLORS' cards, MID in the knob row. (0.9.5)
@@ -712,7 +726,6 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     card_mot = (uint8_t)((card_mot & ~(1u << c)) | (uint32_t)mot << c);
     if (str_eq(unit, label))
         unit = "";                                      /* "BPM 124 BPM", "USB OFF USB": the label says it */
-    (void)icon;                                         /* (0.8.5, the mock-up: no icons on the cards) */
     str_cpy(key, label, 12);                            /* cache key: texts + colour + gauge */
     str_cpy(key + str_len(key), "|", 2);
     str_cpy(key + str_len(key), val, 14);
@@ -771,7 +784,7 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
             ui.roll[c].from[0] = 0;
         str_cpy(ui.col[c], key, sizeof ui.col[c]);
         if (kind == LK_TALL) {
-            draw_column_tall(c, label, val, unit, vc, ratio, icon, hot, mot, kid);
+            draw_column_tall(c, label, val, unit, vc, ratio, hot, mot, kid);
             return;
         }
         if (low) {                                      /* (0.8.9) BOTTOM, HUD: no box (HUD's HOME: on the beings) */
@@ -815,8 +828,8 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
                 int32_t ic = lf == &AF_X && lz_on() && kind != LK_TALL && !ui.menu ? card_ico(label) : -1;   /* (0.9.18: the
                                                          * MENU's settings no mark: LEVEL's was the only one) */
                 if (ic >= 0 && 10 + text_w(lf, label) <= COL_W - 2 - 5) {   /* (0.8.9) its mark, then the label */
-                    for (hk = 0; cv_halo && hk < HALO_N; hk++)   /* (0.9.0: outlined as the words, 2 px) */
-                        card_ico_draw(lx + HALO_X[hk], cy + HALO_Y[hk], (uint32_t)ic, T_BG);
+                    if (cv_halo)                        /* (0.9.0: 1-pass dilated 2 px BG halo) */
+                        card_ico_halo(lx, cy, (uint32_t)ic, T_BG);
                     card_ico_draw(lx, cy, (uint32_t)ic, low ? (hot ? vc : lc) : lc);
                     cv_text_fit(lx + 10, ly, lf, label, lc, cb, COL_W - 2 - 15);
                 } else
@@ -873,13 +886,25 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
         cv_blit((uint32_t)CARD_X(c), card_y() + (strip ? (uint32_t)ry : 0u));
 }
 
+/* compat wrapper dropping the dead 7th icon argument for all external callers */
+#define draw_column(c, label, val, unit, vc, ratio, icon) draw_col(c, label, val, unit, vc, ratio)
+static void col_txt(uint32_t c, const char *label, const char *val, uint16_t vc)
+{
+    draw_col(c, label, val, "", vc, -1);
+}
+static void col_blank(uint32_t c)
+{
+    draw_col(c, "", "", "", T_THEME, -1);
+}
+
 /* an action's column (act_cols): picked, the OCT+ keycap (accent while it would do something); else "--" */
-static void draw_act_column(uint32_t c, const char *label, uint16_t vc, uint32_t icon)   /* icon: ICON_AUTO = by label */
+static void draw_act_col(uint32_t c, const char *label, uint16_t vc)
 {
     int picked = act_col() == c + 1u;
     card_arm_next = (uint8_t)picked;                    /* (0.8.5, the mock-up: the armed card TINT, OCT+ its value) */
-    draw_column(c, label, picked ? "OCT+" : "", "", picked ? (act_ready() ? T_TEXT : T_DIM) : vc, -1, icon);
+    col_txt(c, label, picked ? "OCT+" : "", picked ? (act_ready() ? T_TEXT : T_DIM) : vc);
 }
+#define draw_act_column(c, label, vc, icon) draw_act_col(c, label, vc)
 
 /* action pages: the footer's first row says what OCT+ and OCT- do ("OCT+ LOAD   OCT- BACK") */
 static void foot_hint(char *a, char *b)
@@ -985,7 +1010,7 @@ static uint32_t tabs_now(const char **nm, const char **tab, uint8_t *cnt, uint32
     }
     return n;
 }
-static void draw_tabs(void)
+static __attribute__((noinline)) void draw_tabs(void)
 {
     static uint32_t drawn;
     const char *nm[8], *tab[8];
@@ -1156,7 +1181,7 @@ static __attribute__((noinline)) void draw_crumbs(int32_t y, uint16_t fg, uint16
         cv_free_text(x, y, f, b + k, last, T_BG, mx - x);
     }
 }
-static void draw_foot(void)
+static __attribute__((noinline)) void draw_foot(void)
 {
     char s[48], ti[20];
     const track_t *t = TSEL;
@@ -1224,13 +1249,299 @@ static void engine_columns(void)
     fmt_int(val, (int32_t)cur + 1);
     str_cpy(u, "/", 8);
     fmt_int(u + 1, (int32_t)total);
-    draw_column(0, "ENG", ENGINES[e]->name, "", VAL(0u), (int32_t)eng_rank(e) * 1000 / (NENG_SHOWN > 1 ? NENG_SHOWN - 1 : 1),
-                engine_icon(ENGINES[e]->name));
-    draw_column(1, "No.", val, u, VAL(1u), total > 1u ? (int32_t)(cur * 1000u / (total - 1u)) : 0, ICON_NONE);
-    draw_column(2, "FAV", preset_favorite() ? "ON" : "OFF", "", VAL(2u), -1, ICON_X_STAR);
-    draw_column(3, "", "", "", T_THEME, -1, ICON_NONE);
+    draw_col(0, "ENG", ENGINES[e]->name, "", VAL(0u), (int32_t)eng_rank(e) * 1000 / (NENG_SHOWN > 1 ? NENG_SHOWN - 1 : 1));
+    draw_col(1, "No.", val, u, VAL(1u), total > 1u ? (int32_t)(cur * 1000u / (total - 1u)) : 0);
+    col_txt(2, "FAV", preset_favorite() ? "ON" : "OFF", VAL(2u));
+    col_blank(3);
 }
-static void draw_columns(void)
+static __attribute__((noinline)) void cols_focus(void)
+{
+    char val[12];
+    const char *unit;
+    uint32_t k = focus_k();
+    int32_t j = focus_slot(k);
+    int16_t *vp = &TSEL->p[P_E0 + k];
+    const param_desc_t *d = track_desc(TSEL, P_E0 + k);
+    param_format(d, *vp, val, &unit);
+    draw_col(0, "PARAM", d->label, "", VAL(0u), (int32_t)k * 1000 / 7);
+    card_mot_of(vp);
+    draw_col(1, d->label, val, unit, VAL(1u), RATIO(d, enum_rank(d, *vp)));
+    col_txt(2, "SRC", j < 0 ? "OFF" : N_MSRC[clamp(TSEL->p[P_M1SRC + 3u * (uint32_t)j], 0, MS_N - 1)],
+            j < 0 ? T_DIM : VAL(2u));
+    if (j < 0)
+        col_txt(3, "AMT", "--", T_DIM);
+    else {
+        const param_desc_t *da = track_desc(TSEL, P_M1AMT + 3u * (uint32_t)j);
+        int16_t a = TSEL->p[P_M1AMT + 3u * (uint32_t)j];
+        param_format(da, a, val, &unit);
+        draw_col(3, "AMT", val, unit, a ? VAL(3u) : T_DIM, RATIO(da, a));
+    }
+}
+static __attribute__((noinline)) void cols_stage(void)
+{
+    char val[12];
+    const char *unit;
+    uint32_t id = P_ATK + (ui.stage & 3u);
+    int16_t *vp = &TSEL->p[id];
+    draw_col(0, "STAGE", TP[id].label, "", VAL(0u), (int32_t)(ui.stage & 3u) * 1000 / 3);
+    param_format(&TP[id], *vp, val, &unit);
+    card_mot_of(vp);
+    draw_col(1, TP[id].label, val, unit, VAL(1u), RATIO(&TP[id], *vp));
+    param_format(&TP[P_ELOOP], TSEL->p[P_ELOOP], val, &unit);
+    draw_col(2, TP[P_ELOOP].label, val, unit, VAL(2u), RATIO(&TP[P_ELOOP], TSEL->p[P_ELOOP]));
+    col_txt(3, "", "", T_DIM);
+}
+static __attribute__((noinline)) void cols_song(void)
+{
+    char val[12];
+    uint32_t row = ui.song_row < CHAIN_ROWS ? ui.song_row : CHAIN_ROWS - 1u;
+    int used = row < chain_config.count;
+    if (ui.song_row >= song_end_row()) {            /* (0.6.22) the song's END: STOP / x2 .. x8 / LOOP */
+        uint32_t e = SONG_END(&chain_config);
+        col_txt(0, "ROW", "END", VAL(0u));
+        if (e == SONG_FOREVER) str_cpy(val, "LOOP", sizeof val);
+        else if (e >= 2u) { val[0] = 'x'; fmt_int(val + 1, (int32_t)e); }
+        else str_cpy(val, "STOP", sizeof val);
+        col_txt(1, "END", val, VAL(1u));
+        col_blank(2);
+        col_blank(3);
+        return;
+    }
+    if (row == chain_config.count) str_cpy(val, "ADD", sizeof val);
+    else fmt_frac(val, sizeof val, (int32_t)row + 1, (int32_t)chain_config.count);   /* (0.8.5, the mock-up: "2/6") */
+    col_txt(0, "ROW", val, VAL(0u));
+    if (used) { val[0] = (char)('A' + chain_config.row[row].slot); val[1] = 0; }
+    else str_cpy(val, "--", sizeof val);
+    col_txt(1, "SECT", val, used ? VAL(1u) : T_DIM);
+    if (used) fmt_int(val, chain_config.row[row].bars);
+    else str_cpy(val, "--", sizeof val);
+    col_txt(2, "BARS", val, used ? VAL(2u) : T_DIM);
+    col_txt(3, "SCENE", used && song_idx.scene[song_cur][row].on ? "ON" : "--",
+            used && song_idx.scene[song_cur][row].on ? VAL(3u) : T_DIM);   /* (JIANT) */
+}
+static __attribute__((noinline)) void cols_shape(void)
+{
+    char val[12];
+    int32_t k = shp_k(), r = (int32_t)shp_rep(), ofs = TSEL->p[P_SOFS];
+    val[0] = k > 0 ? 'x' : '/';
+    fmt_int(val + 1, k > 0 ? k : -k);
+    draw_col(0, "STRETCH", val, "", k != 1 ? VAL(0u) : T_DIM, (int32_t)shp_i * 1000 / 14);
+    if (r == 1) str_cpy(val, "OFF", sizeof val);
+    else if (r) { val[0] = 'x'; fmt_int(val + 1, r); }
+    else str_cpy(val, "TO 64", sizeof val);
+    draw_col(1, "REPEAT", val, "", r != 1 ? VAL(1u) : T_DIM, (int32_t)shp_r * 1000 / 8);
+    col_txt(2, "NUDGE", "< >", VAL(2u));
+    val[0] = ofs > 0 ? '+' : 0;
+    fmt_int(val + (ofs > 0), ofs);
+    card_mot_of(&TSEL->p[P_SOFS]);
+    draw_col(3, "ROTATE", val, "ST", ofs ? VAL(3u) : T_DIM, (ofs + 32) * 1000 / 64);
+}
+static __attribute__((noinline)) void cols_fugue(void)
+{
+    char val[12];
+    const fg_set_t *f = &fg_set[song.sel % NTRK][fg_ui % FG_HEADS];
+    fmt_int(val, (int32_t)(fg_ui % FG_HEADS) + 2);
+    draw_col(0, "HEAD", val, "", VAL(0u), (int32_t)(fg_ui % FG_HEADS) * 500);
+    draw_col(1, "RATE", N_FGRATE[f->rate % FG_NRATE], "", f->rate ? VAL(1u) : T_DIM, (int32_t)f->rate * 1000 / 9);
+    draw_col(2, "DIR", N_FGDIR[f->dir & 3u], "", f->rate ? VAL(2u) : T_DIM, (int32_t)(f->dir & 3u) * 333);
+    val[0] = f->ivl > 0 ? '+' : 0;
+    fmt_int(val + (f->ivl > 0), f->ivl);
+    draw_col(3, "INTVL", val, "DEG", f->rate ? VAL(3u) : T_DIM, (int32_t)(f->ivl + 14) * 1000 / 28);
+}
+static __attribute__((noinline)) void cols_comp(void)
+{
+    char val[12];
+    const step_t *cs = &TSEL->step[ui.cursor];
+    uint32_t v = comp_view(), ca = comp_arg(cs), k = comp_slot();
+    static const char *const ORD[4] = {"UP", "DOWN", "UP-DN", "RND"};
+    fmt_int(val, (int32_t)ui.cursor + 1);
+    col_txt(0, "STEP", val, VAL(0u));
+    col_txt(1, v == COMP_ARPN || v == COMP_ARPQ ? "ARP" : "TYPE", COMP_NAMES[v], v ? VAL(1u) : T_DIM);
+    if (v == COMP_CHANCE) {
+        fmt_int(val, (int32_t)step_chance(cs));
+        draw_col(2, "CHANCE", val, "%", VAL(2u), -1);
+    } else if (v == COMP_RATCH) {                  /* (0.9.18) x1 .. x8, FLAT FADE RISE */
+        static const char *const SH[3] = {"FLAT", "FADE", "RISE"};
+        uint32_t r = rat_ui(cs, k);
+        val[0] = 'x'; fmt_int(val + 1, r ? 2 + (int32_t)((r - 1u) % 7u) : 1);
+        draw_col(2, "RATCH", val, r ? SH[(r - 1u) / 7u % 3u] : "", r ? VAL(2u) : T_DIM, -1);
+    } else if (v == COMP_TRIG) {
+        const uint8_t *c = CP_TRIGS[ca % CP_NTRIG];
+        if (!c[0]) str_cpy(val, c[1] == 1u ? "FIRST" : "!1ST", sizeof val);
+        else { val[0] = (char)('0' + c[0]); val[1] = ':'; val[2] = (char)('0' + c[1]); val[3] = 0; }
+        col_txt(2, "COND", val, VAL(2u));
+    } else if (v == COMP_WALK || v == COMP_OCT) {  /* (0.6.98) MODE and RANGE in one: the range as the unit (OCT:
+                                                 * 0.9.18, CLIMB's octaves) */
+        static const char *const WM[4] = {"UP", "DOWN", "UP-DN", "RND"};
+        char u[8];
+        str_cpy(val, WM[CP_WMODE(ca)], sizeof val);
+        fmt_int(u, v == COMP_OCT ? (int32_t)CP_WRNG(ca) + 1 : (int32_t)CP_WDEGS[CP_WRNG(ca)]);
+        str_cat(u, sizeof u, v == COMP_OCT ? " OCT" : " DEG");
+        draw_col(2, "MODE", val, u, VAL(2u), -1);
+    } else if (v == COMP_ARPN || v == COMP_ARPQ) {  /* (0.6.92) an ARP: ORDER and RANGE in one (the range as the label) */
+        char lb[10];
+        fmt_int(lb, (int32_t)CP_RNG(ca) + 1);
+        str_cat(lb, sizeof lb, " OCT");             /* (an ARP of one note: itself and that many above) */
+        col_txt(2, lb, ORD[CP_ORD(ca)], VAL(2u));
+    } else if (v != COMP_OFF) {                    /* (0.6.42) the others' one value */
+        int32_t a = (int32_t)ca;
+        const char *lb = "", *un = "";
+        val[0] = 0;
+        switch (v) {
+        case COMP_RAND: lb = "RANGE"; fmt_int(val, a); un = "DEG"; break;
+        case COMP_TONAL: lb = "SHIFT"; a -= 7; val[0] = a < 0 ? '-' : '+'; fmt_int(val + 1, a < 0 ? -a : a); un = "DEG"; break;
+        case COMP_BEND: lb = "BEND"; a -= 12; val[0] = a < 0 ? '-' : '+'; fmt_int(val + 1, a < 0 ? -a : a); un = "ST"; break;
+        case COMP_PULSE: lb = "EVERY"; fmt_int(val, 1 + a % 4); un = a ? "STEPS" : "STEP"; break;
+        case COMP_JUMP: lb = "TO STEP"; fmt_int(val, (int32_t)CP_JTO(a) + 1); break;
+        default: break;
+        }
+        if (lb[0]) draw_col(2, lb, val, un, VAL(2u), -1);
+        else col_blank(2);
+    } else
+        col_blank(2);
+    if (v == COMP_WALK || v == COMP_OCT) {         /* (0.6.98) RATE: a move every so many loops */
+        uint32_t r = CP_WRATES[CP_WRATE(ca) % CP_NWRATE];
+        fmt_int(val, (int32_t)r);
+        draw_col(3, "EVERY", val, r == 1u ? "LOOP" : "LOOPS", VAL(3u), -1);
+    } else if (v == COMP_ARPN) {                   /* (0.9.18) RATE, a note value; the laps it plays on */
+        static const char *const RN[4] = {"1/4", "1/8", "1/16", "1/32"};
+        uint32_t ev = ST_EVERY(cs) % EV_N;
+        str_cpy(val, RN[ARP_DIVI[CP_RATE(ca)] % 4u], sizeof val);   /* (N_DIV: 0 1/4 .. 3 1/32) */
+        draw_col(3, "RATE", val, ev ? EV_NAMES[ev] : "", VAL(3u), -1);
+    } else if (v == COMP_ARPQ && k == 0u) {        /* (0.9.17) LAP: the note it plays this pass of the pattern */
+        uint32_t lap = song.playing ? TSEL->loops : 0u, c = COMP_CP[v];
+        if (CP_ORD(ca) == 3u)                      /* (RND: a new one each lap, not known before) */
+            str_cpy(val, "RND", sizeof val);
+        else if (drum_track(TSEL)) {
+            uint8_t kn[4 + NLANE];
+            str_cpy(val, cp_kit_arp(TSEL, cs, c, ca, lap, kn) ? drum_lane_abbr(TSEL, drum_lane(kn[0])) : "-",
+                    sizeof val);
+        } else
+            note_name(val, cp_arp_note(TSEL, cs, c, ca, lap));
+        col_txt(3, "LAP", val, VAL(3u));
+    } else if (v == COMP_RATCH) {                  /* (0.6.82) the hits' spacing; (0.9.18) and the pitch step */
+        static const char *const PN[4] = {"", "+1 DEG", "-1 DEG", "+OCT"};
+        uint32_t pit = rat_pit_of(cs, k);
+        if (CT_DIV(cs)) rat_rate_name(TSEL, CT_DIVS[CT_DIV(cs) % CT_NDIV], val); else str_cpy(val, "FIT", sizeof val);
+        draw_col(3, "RATE", val, PN[pit & 3u], CT_DIV(cs) || pit ? VAL(3u) : T_DIM, -1);
+    } else {                                       /* (0.6.92) EVERY: the loops the step's components play on */
+        uint32_t ev = ST_EVERY(cs) % EV_N;
+        col_txt(3, "EVERY", EV_NAMES[ev], ev ? VAL(3u) : T_DIM);
+    }
+}
+static __attribute__((noinline)) void cols_events(void)
+{
+    char val[12];
+    const char *unit;
+    const track_t *t = TSEL;
+    uint8_t idx[MOTION_MAX];
+    uint32_t n = ev_rows(idx), r = ev_row(n), step, id;
+    int16_t v;
+    char nm[12];
+    const param_desc_t *d;
+    if (r < n) {
+        const motion_event_t *e = &motion.event[idx[r]];
+        fmt_frac(val, sizeof val, (int32_t)r + 1, (int32_t)n);
+        step = MOTION_STEP(e);
+        id = MOTION_ID(e);
+        v = MOTION_VAL(e);
+    } else {
+        ev_fix();
+        str_cpy(val, "ADD", sizeof val);
+        step = ui.ev_step;
+        id = ui.ev_id;
+        v = id < P_COUNT ? motion_base_value(t, id) : 0;
+    }
+    col_txt(0, "ROW", val, VAL(0u));
+    fmt_int(val, (int32_t)step + 1);
+    col_txt(1, "STEP", val, r < n || step < (uint32_t)t->p[P_SLEN] ? VAL(1u) : T_DIM);
+    if ((id >= P_COUNT && id != MOT_DJF) || !ev_id_ok(t, id)) {
+        col_txt(2, "PARAM", "--", T_DIM);
+        col_txt(3, "VALUE", "--", T_DIM);
+        return;
+    }
+    ev_name(t, id, nm);
+    col_txt(2, "PARAM", nm, VAL(2u));
+    d = track_desc(t, id);
+    param_format(d, v, val, &unit);
+    draw_col(3, r == n ? "VALUE" : (motion.event[idx[r]].param & MOTION_LOCK) ? "LOCK" : "AUTO", val, unit,
+             r < n ? VAL(3u) : T_DIM, RATIO(d, enum_rank(d, v)));
+}
+static __attribute__((noinline)) void cols_trk(void)
+{
+    char val[12];
+    const char *unit;
+    const track_t *t = TSEL;
+    uint32_t lvl = trk_level(song.sel);
+    param_format(&TP[P_LEVEL], (int32_t)lvl, val, &unit);   /* (0: OFF) */
+    card_mot_of(&TSEL->p[P_LEVEL]);
+    draw_col(0, "LEVEL", val, unit, lvl && !t->p[P_MUTE] ? VAL(0u) : T_DIM, (int32_t)lvl * 1000 / 127);
+    param_format(&TP[P_PAN], t->p[P_PAN], val, &unit);
+    card_mot_of(&TSEL->p[P_PAN]);
+    draw_col(1, "PAN", val, unit, VAL(1u), RATIO(&TP[P_PAN], t->p[P_PAN]));
+    param_format(&TP[P_REV], t->p[P_REV], val, &unit);
+    card_mot_of(&TSEL->p[P_REV]);
+    draw_col(2, "REV", val, unit, VAL(2u), RATIO(&TP[P_REV], t->p[P_REV]));
+    djf_format(song.g[G_DJF], val, &unit);          /* (0.9.1) KNOB 4: the master DJ FILTER (was the track's MUTE) */
+    card_mot_next = (uint8_t)motion_djf_any();
+    card_curve_next = (int16_t)(song.g[G_DJF] + 256);
+    draw_col(3, "DJ FILT", val, unit, VAL(3u), RATIO(&GP[G_DJF], song.g[G_DJF]));
+}
+static __attribute__((noinline)) void cols_step_note(void)
+{
+    const step_t *st = &seq_steps(TSEL)[ui.cursor];
+    uint32_t kit = drum_track(TSEL), on = st->time == ST_NOTE && (kit ? st->hit != 0u : st->n != 0u);
+    uint32_t f = on && !kit && ui.pr_focus <= st->n ? ui.pr_focus : 0u;
+    int32_t m = ST_MICRO(st);
+    char fo[8], pn[8], sn[8], mo[10];
+    if (!f) str_cpy(fo, on && !kit && st->n > 1u ? "CHORD" : "ALL", 8);
+    else { str_cpy(fo, "NOTE ", 8); fmt_int(fo + 5, (int32_t)f); }
+    if (on && !kit) note_name(pn, st->note[f ? f - 1u : 0u]); else str_cpy(pn, "--", 8);
+    fmt_int(sn, (int32_t)ui.cursor + 1);
+    if (!m) str_cpy(mo, on ? "GRID" : "--", sizeof mo);
+    else { mo[0] = m < 0 ? '-' : '+'; fmt_int(mo + 1, m < 0 ? -m : m); str_cat(mo, sizeof mo, "/64"); }   /* (0.9.1) */
+    if (kit) col_txt(0, "STEP", sn, VAL(0u));
+    else col_txt(0, "FOCUS", fo, on ? VAL(0u) : T_DIM);
+    col_txt(1, "PITCH", pn, on && !kit ? VAL(1u) : T_DIM);
+    draw_col(2, "MOVE", kit ? "--" : sn, kit ? "" : "<>", on && !kit ? VAL(2u) : T_DIM, -1);
+    draw_col(3, "MICRO", mo, "", on && m ? VAL(3u) : T_DIM, on ? (m - MICRO_MIN) * 1000 / (MICRO_MAX - MICRO_MIN) : -1);
+}
+static __attribute__((noinline)) void cols_step(void)
+{
+    static const char *const TIME_N[3] = {"NOTE", "TIE", "REST"};
+    static const char *const FLAG_N[4] = {"-", "ACC", "SLD", "A+S"};
+    const step_t *st = &seq_steps(TSEL)[ui.cursor];
+    char val[12], u[8], sn[8], sl[8], tv[8];
+    uint32_t cnt = st->n, first = st->note[0], l;
+    uint32_t nl = st->time == ST_NOTE && st->n ? note_len(TSEL, ui.cursor, (uint32_t)clamp(TSEL->p[P_SLEN], 1, NSTEP)) : 1u;
+    for (l = NLANE; l-- > 0;)                         /* (lane hits count as their notes) */
+        if ((st->hit >> l) & 1u) {
+            cnt++;
+            if (!st->n)
+                first = DRUM_LANE_NOTE[l];
+        }
+    if (cnt) {
+        note_name(val, first);
+        u[0] = 0;
+        if (cnt > 1) {
+            str_cpy(u, "+", 8);
+            fmt_int(u + 1, (int32_t)cnt - 1);
+        }
+    } else {
+        str_cpy(val, "--", 12);
+        u[0] = 0;
+    }
+    fmt_int(sn, (int32_t)ui.cursor + 1);
+    str_cpy(sl, "/", 8);
+    fmt_int(sl + 1, TSEL->p[P_SLEN]);
+    if (nl > 1u) fmt_int(tv, (int32_t)nl);            /* (0.8.4) a NOTE's length: 3 ST (NOTE: one step) */
+    else str_cpy(tv, TIME_N[st->time % 3u], sizeof tv);
+    draw_col(0, "STEP", sn, sl, VAL(0u), -1);
+    draw_col(1, "NOTE", val, u, step_on(st) ? VAL(1u) : T_DIM, -1);
+    draw_col(2, "TIME", tv, nl > 1u ? "ST" : "", VAL(2u), -1);
+    col_txt(3, "FLAG", FLAG_N[(st->flags & SF_ACCENT ? 1u : 0u) | (st->flags & SF_SLIDE ? 2u : 0u)], VAL(3u));
+}
+static __attribute__((noinline)) void draw_columns(void)
 {
     uint32_t c;
     char val[12];
@@ -1240,7 +1551,7 @@ static void draw_columns(void)
         static const char *const M[4] = {"M1", "M2", "M3", "M4"};
         for (c = 0; c < 4u; c++) {
             fmt_int(val, macro_v[c] * 100 / 127);
-            draw_column(c, M[c], val, "%", VAL(c), macro_v[c] * 1000 / 127, ICON_MIX);
+            draw_col(c, M[c], val, "%", VAL(c), macro_v[c] * 1000 / 127);
         }
         return;
     }
@@ -1250,294 +1561,61 @@ static void draw_columns(void)
             const param_desc_t *d = home_param(c, &vp);
             param_format(d, *vp, val, &unit);
             card_mot_of(vp);
-            draw_column(c, d->label, val, unit, VAL(c), RATIO(d, enum_rank(d, *vp)), param_icon(d, *vp));
+            draw_col(c, d->label, val, unit, VAL(c), RATIO(d, enum_rank(d, *vp)));
         }
         return;
     }
-    if (cur_page()->graph == GR_LIVE) {                /* (0.9.11) GLO > LIVE (ui_live.c) */
-        live_cards();
-        return;
-    }
-    if (cur_page()->graph == GR_FOCUS) {               /* (0.8.5) EDIT > FOCUS: PARAM, its value, SRC, AMT */
-        uint32_t k = focus_k();
-        int32_t j = focus_slot(k);
-        int16_t *vp = &TSEL->p[P_E0 + k];
-        const param_desc_t *d = track_desc(TSEL, P_E0 + k);
-        param_format(d, *vp, val, &unit);
-        draw_column(0, "PARAM", d->label, "", VAL(0u), (int32_t)k * 1000 / 7, ICON_NONE);
-        card_mot_of(vp);
-        draw_column(1, d->label, val, unit, VAL(1u), RATIO(d, enum_rank(d, *vp)), ICON_NONE);
-        draw_column(2, "SRC", j < 0 ? "OFF" : N_MSRC[clamp(TSEL->p[P_M1SRC + 3u * (uint32_t)j], 0, MS_N - 1)], "",
-                    j < 0 ? T_DIM : VAL(2u), -1, ICON_NONE);
-        if (j < 0)
-            draw_column(3, "AMT", "--", "", T_DIM, -1, ICON_NONE);
-        else {
-            const param_desc_t *da = track_desc(TSEL, P_M1AMT + 3u * (uint32_t)j);
-            int16_t a = TSEL->p[P_M1AMT + 3u * (uint32_t)j];
-            param_format(da, a, val, &unit);
-            draw_column(3, "AMT", val, unit, a ? VAL(3u) : T_DIM, RATIO(da, a), ICON_NONE);
-        }
-        return;
-    }
-    if (cur_page()->graph == GR_STAGE) {               /* (0.8.5) ENV > STAGE: the stage, its value, LOOP */
-        uint32_t id = P_ATK + (ui.stage & 3u);
-        int16_t *vp = &TSEL->p[id];
-        draw_column(0, "STAGE", TP[id].label, "", VAL(0u), (int32_t)(ui.stage & 3u) * 1000 / 3, ICON_NONE);
-        param_format(&TP[id], *vp, val, &unit);
-        card_mot_of(vp);
-        draw_column(1, TP[id].label, val, unit, VAL(1u), RATIO(&TP[id], *vp), ICON_NONE);
-        param_format(&TP[P_ELOOP], TSEL->p[P_ELOOP], val, &unit);
-        draw_column(2, TP[P_ELOOP].label, val, unit, VAL(2u), RATIO(&TP[P_ELOOP], TSEL->p[P_ELOOP]), ICON_NONE);
-        draw_column(3, "", "", "", T_DIM, -1, ICON_NONE);
-        return;
-    }
-    if (cur_page()->graph == GR_DXSND) {               /* EDIT > SOUND (ui_dx.c) */
-        dx_cards(cur_page());
-        return;
-    }
-    if (DX_KIT3(cur_page())) {                         /* (0.6.54) EDIT > KIT 3 */
-        dx_kit3_cards();
-        return;
-    }
-    if (cur_page()->graph == GR_SONG) {
-        uint32_t row = ui.song_row < CHAIN_ROWS ? ui.song_row : CHAIN_ROWS - 1u;
-        int used = row < chain_config.count;
-        if (ui.song_row >= song_end_row()) {            /* (0.6.22) the song's END: STOP / x2 .. x8 / LOOP */
-            uint32_t e = SONG_END(&chain_config);
-            draw_column(0, "ROW", "END", "", VAL(0u), -1, ICON_X_SONG);
-            if (e == SONG_FOREVER) str_cpy(val, "LOOP", sizeof val);
-            else if (e >= 2u) { val[0] = 'x'; fmt_int(val + 1, (int32_t)e); }
-            else str_cpy(val, "STOP", sizeof val);
-            draw_column(1, "END", val, "", VAL(1u), -1, ICON_LOOP);
-            draw_column(2, "", "", "", T_THEME, -1, ICON_NONE);
-            draw_column(3, "", "", "", T_THEME, -1, ICON_NONE);
-            return;
-        }
-        if (row == chain_config.count) str_cpy(val, "ADD", sizeof val);
-        else {                                          /* (0.8.5, the mock-up: "2/6") */
-            fmt_int(val, (int32_t)row + 1);
-            str_cpy(val + str_len(val), "/", 2);
-            fmt_int(val + str_len(val), (int32_t)chain_config.count);
-        }
-        draw_column(0, "ROW", val, "", VAL(0u), -1, ICON_X_SONG);
-        if (used) { val[0] = (char)('A' + chain_config.row[row].slot); val[1] = 0; }
-        else str_cpy(val, "--", sizeof val);
-        draw_column(1, "SECT", val, "", used ? VAL(1u) : T_DIM, -1, ICON_X_PATTERN);
-        if (used) fmt_int(val, chain_config.row[row].bars);
-        else str_cpy(val, "--", sizeof val);
-        draw_column(2, "BARS", val, "", used ? VAL(2u) : T_DIM, -1, ICON_AUTO);
-        draw_column(3, "SCENE", used && song_idx.scene[song_cur][row].on ? "ON" : "--", "",
-                    used && song_idx.scene[song_cur][row].on ? VAL(3u) : T_DIM, -1, ICON_MIX);   /* (JIANT) */
-        return;
-    }
-    if (cur_page()->graph == GR_SHAPE) {               /* (0.6.85) STRETCH REPEAT NUDGE; (0.6.92) ROTATE, done on the turn */
-        int32_t k = shp_k(), r = (int32_t)shp_rep(), ofs = TSEL->p[P_SOFS];
-        val[0] = k > 0 ? 'x' : '/';
-        fmt_int(val + 1, k > 0 ? k : -k);
-        draw_column(0, "STRETCH", val, "", k != 1 ? VAL(0u) : T_DIM, (int32_t)shp_i * 1000 / 14, ICON_X_REPEAT);
-        if (r == 1) str_cpy(val, "OFF", sizeof val);
-        else if (r) { val[0] = 'x'; fmt_int(val + 1, r); }
-        else str_cpy(val, "TO 64", sizeof val);
-        draw_column(1, "REPEAT", val, "", r != 1 ? VAL(1u) : T_DIM, (int32_t)shp_r * 1000 / 8, ICON_X_PATTERN);
-        draw_column(2, "NUDGE", "< >", "", VAL(2u), -1, ICON_ORDER);
-        val[0] = ofs > 0 ? '+' : 0;
-        fmt_int(val + (ofs > 0), ofs);
-        card_mot_of(&TSEL->p[P_SOFS]);
-        draw_column(3, "ROTATE", val, "ST", ofs ? VAL(3u) : T_DIM, (ofs + 32) * 1000 / 64, ICON_ORDER);
-        return;
-    }
-    if (cur_page()->graph == GR_FUGUE) {               /* (0.6.52) HEAD RATE DIR INTERVAL */
-        const fg_set_t *f = &fg_set[song.sel % NTRK][fg_ui % FG_HEADS];
-        fmt_int(val, (int32_t)(fg_ui % FG_HEADS) + 2);
-        draw_column(0, "HEAD", val, "", VAL(0u), (int32_t)(fg_ui % FG_HEADS) * 500, ICON_X_PATTERN);
-        draw_column(1, "RATE", N_FGRATE[f->rate % FG_NRATE], "", f->rate ? VAL(1u) : T_DIM, (int32_t)f->rate * 1000 / 9,
-                    ICON_RATE);
-        draw_column(2, "DIR", N_FGDIR[f->dir & 3u], "", f->rate ? VAL(2u) : T_DIM, (int32_t)(f->dir & 3u) * 333, ICON_ORDER);
-        val[0] = f->ivl > 0 ? '+' : 0;
-        fmt_int(val + (f->ivl > 0), f->ivl);
-        draw_column(3, "INTVL", val, "DEG", f->rate ? VAL(3u) : T_DIM, (int32_t)(f->ivl + 14) * 1000 / 28, ICON_PITCH);
-        return;
-    }
-    if (cur_page()->graph == GR_COMP) {                /* (0.6.39) STEP TYPE and the TYPE's two values */
-        const step_t *cs = &TSEL->step[ui.cursor];
-        uint32_t v = comp_view(), ca = comp_arg(cs), k = comp_slot();
-        static const char *const ORD[4] = {"UP", "DOWN", "UP-DN", "RND"};
-        fmt_int(val, (int32_t)ui.cursor + 1);
-        draw_column(0, "STEP", val, "", VAL(0u), -1, ICON_AUTO);
-        draw_column(1, v == COMP_ARPN || v == COMP_ARPQ ? "ARP" : "TYPE", COMP_NAMES[v], "", v ? VAL(1u) : T_DIM, -1,
-                    v == COMP_CHANCE ? ICON_PROB : v == COMP_RATCH ? ICON_X_REPEAT : ICON_ARP);
-        if (v == COMP_CHANCE) {
-            fmt_int(val, (int32_t)step_chance(cs));
-            draw_column(2, "CHANCE", val, "%", VAL(2u), -1, ICON_PROB);
-        } else if (v == COMP_RATCH) {                  /* (0.9.18) x1 .. x8, FLAT FADE RISE */
-            static const char *const SH[3] = {"FLAT", "FADE", "RISE"};
-            uint32_t r = rat_ui(cs, k);
-            val[0] = 'x'; fmt_int(val + 1, r ? 2 + (int32_t)((r - 1u) % 7u) : 1);
-            draw_column(2, "RATCH", val, r ? SH[(r - 1u) / 7u % 3u] : "", r ? VAL(2u) : T_DIM, -1, ICON_X_REPEAT);
-        } else if (v == COMP_TRIG) {
-            const uint8_t *c = CP_TRIGS[ca % CP_NTRIG];
-            if (!c[0]) str_cpy(val, c[1] == 1u ? "FIRST" : "!1ST", sizeof val);
-            else { val[0] = (char)('0' + c[0]); val[1] = ':'; val[2] = (char)('0' + c[1]); val[3] = 0; }
-            draw_column(2, "COND", val, "", VAL(2u), -1, ICON_PROB);
-        } else if (v == COMP_WALK || v == COMP_OCT) {  /* (0.6.98) MODE and RANGE in one: the range as the unit (OCT:
-                                                     * 0.9.18, CLIMB's octaves) */
-            static const char *const WM[4] = {"UP", "DOWN", "UP-DN", "RND"};
-            char u[8];
-            str_cpy(val, WM[CP_WMODE(ca)], sizeof val);
-            fmt_int(u, v == COMP_OCT ? (int32_t)CP_WRNG(ca) + 1 : (int32_t)CP_WDEGS[CP_WRNG(ca)]);
-            str_cpy(u + str_len(u), v == COMP_OCT ? " OCT" : " DEG", 5);
-            draw_column(2, "MODE", val, u, VAL(2u), -1, ICON_ORDER);
-        } else if (v == COMP_ARPN || v == COMP_ARPQ) {  /* (0.6.92) an ARP: ORDER and RANGE in one (the range as the label) */
-            char lb[10];
-            fmt_int(lb, (int32_t)CP_RNG(ca) + 1);
-            str_cpy(lb + str_len(lb), " OCT", 5);       /* (an ARP of one note: itself and that many above) */
-            draw_column(2, lb, ORD[CP_ORD(ca)], "", VAL(2u), -1, ICON_ORDER);
-        } else if (v != COMP_OFF) {                    /* (0.6.42) the others' one value */
-            static const char *const OCTN[6] = {"+1", "-1", "+1/2", "-1/2", "ALT", "RND"};
-            int32_t a = (int32_t)ca;
-            const char *lb = "", *un = "";
-            val[0] = 0;
-            switch (v) {
-            case COMP_RAND: lb = "RANGE"; fmt_int(val, a); un = "DEG"; break;
-            case COMP_OCT: lb = "MODE"; str_cpy(val, OCTN[a % 6], sizeof val); un = "OCT"; break;
-            case COMP_TONAL: lb = "SHIFT"; a -= 7; val[0] = a < 0 ? '-' : '+'; fmt_int(val + 1, a < 0 ? -a : a); un = "DEG"; break;
-            case COMP_BEND: lb = "BEND"; a -= 12; val[0] = a < 0 ? '-' : '+'; fmt_int(val + 1, a < 0 ? -a : a); un = "ST"; break;
-            case COMP_PULSE: lb = "EVERY"; fmt_int(val, 1 + a % 4); un = a ? "STEPS" : "STEP"; break;
-            case COMP_JUMP: lb = "TO STEP"; fmt_int(val, (int32_t)CP_JTO(a) + 1); break;
-            default: break;
-            }
-            if (lb[0]) draw_column(2, lb, val, un, VAL(2u), -1, ICON_X_REPEAT);
-            else draw_column(2, "", "", "", T_THEME, -1, ICON_NONE);
-        } else
-            draw_column(2, "", "", "", T_THEME, -1, ICON_NONE);
-        if (v == COMP_WALK || v == COMP_OCT) {         /* (0.6.98) RATE: a move every so many loops */
-            uint32_t r = CP_WRATES[CP_WRATE(ca) % CP_NWRATE];
-            fmt_int(val, (int32_t)r);
-            draw_column(3, "EVERY", val, r == 1u ? "LOOP" : "LOOPS", VAL(3u), -1, ICON_RATE);
-        } else if (v == COMP_ARPN) {                   /* (0.9.18) RATE, a note value; the laps it plays on */
-            static const char *const RN[4] = {"1/4", "1/8", "1/16", "1/32"};
-            uint32_t ev = ST_EVERY(cs) % EV_N;
-            str_cpy(val, RN[ARP_DIVI[CP_RATE(ca)] % 4u], sizeof val);   /* (N_DIV: 0 1/4 .. 3 1/32) */
-            draw_column(3, "RATE", val, ev ? EV_NAMES[ev] : "", VAL(3u), -1, ICON_RATE);
-        } else if (v == COMP_ARPQ && k == 0u) {        /* (0.9.17) LAP: the note it plays this pass of the pattern */
-            uint32_t lap = song.playing ? TSEL->loops : 0u, c = COMP_CP[v];
-            if (CP_ORD(ca) == 3u)                      /* (RND: a new one each lap, not known before) */
-                str_cpy(val, "RND", sizeof val);
-            else if (drum_track(TSEL)) {
-                uint8_t kn[4 + NLANE];
-                str_cpy(val, cp_kit_arp(TSEL, cs, c, ca, lap, kn) ? drum_lane_abbr(TSEL, drum_lane(kn[0])) : "-",
-                        sizeof val);
-            } else
-                note_name(val, cp_arp_note(TSEL, cs, c, ca, lap));
-            draw_column(3, "LAP", val, "", VAL(3u), -1, ICON_RATE);
-        } else if (v == COMP_RATCH) {                  /* (0.6.82) the hits' spacing; (0.9.18) and the pitch step */
-            static const char *const PN[4] = {"", "+1 DEG", "-1 DEG", "+OCT"};
-            uint32_t pit = rat_pit_of(cs, k);
-            if (CT_DIV(cs)) rat_rate_name(TSEL, CT_DIVS[CT_DIV(cs) % CT_NDIV], val); else str_cpy(val, "FIT", sizeof val);
-            draw_column(3, "RATE", val, PN[pit & 3u], CT_DIV(cs) || pit ? VAL(3u) : T_DIM, -1, ICON_RATE);
-        } else {                                       /* (0.6.92) EVERY: the loops the step's components play on */
-            uint32_t ev = ST_EVERY(cs) % EV_N;
-            draw_column(3, "EVERY", EV_NAMES[ev], "", ev ? VAL(3u) : T_DIM, -1, ICON_PROB);
-        }
-        return;
-    }
+    if (cur_page()->graph == GR_LIVE) { live_cards(); return; }
+    if (cur_page()->graph == GR_FOCUS) { cols_focus(); return; }
+    if (cur_page()->graph == GR_STAGE) { cols_stage(); return; }
+    if (cur_page()->graph == GR_DXSND) { dx_cards(cur_page()); return; }
+    if (DX_KIT3(cur_page())) { dx_kit3_cards(); return; }
+    if (cur_page()->graph == GR_SONG) { cols_song(); return; }
+    if (cur_page()->graph == GR_SHAPE) { cols_shape(); return; }
+    if (cur_page()->graph == GR_FUGUE) { cols_fugue(); return; }
+    if (cur_page()->graph == GR_COMP) { cols_comp(); return; }
     if (cur_page()->graph == GR_CHANCE) {              /* STEP CHANCE RATCH: the cursor step's, of all of it */
         const step_t *cs = &TSEL->step[ui.cursor];
         int rplays = cs->time == ST_NOTE && (cs->n || cs->hit);   /* RATCH does nothing on a REST, a TIE, empty: DIM */
         fmt_int(val, (int32_t)ui.cursor + 1);
-        draw_column(0, "STEP", val, "", VAL(0u), -1, ICON_AUTO);
+        col_txt(0, "STEP", val, VAL(0u));
         fmt_int(val, (int32_t)step_chance(&TSEL->step[ui.cursor]));
-        draw_column(1, "CHANCE", val, "%", VAL(1u), -1, ICON_PROB);   /* the die */
+        draw_col(1, "CHANCE", val, "%", VAL(1u), -1);   /* the die */
         val[0] = 'x';                                  /* x1 .. x4 */
         val[1] = (char)('0' + step_ratchet(&TSEL->step[ui.cursor]));
         val[2] = 0;
-        draw_column(2, "RATCH", val, "", rplays ? VAL(2u) : T_DIM, -1, ICON_X_REPEAT);
-        draw_column(3, "", "", "", T_THEME, -1, ICON_NONE);
+        col_txt(2, "RATCH", val, rplays ? VAL(2u) : T_DIM);
+        col_blank(3);
         return;
     }
-    if (cur_page()->graph == GR_EVENTS) {              /* AUTO LIST (ui_events.c): ROW STEP PARAM VALUE */
-        const track_t *t = TSEL;
-        uint8_t idx[MOTION_MAX];
-        uint32_t n = ev_rows(idx), r = ev_row(n), step, id;
-        int16_t v;
-        char nm[12];
-        const param_desc_t *d;
-        if (r < n) {
-            const motion_event_t *e = &motion.event[idx[r]];
-            fmt_int(val, (int32_t)r + 1);
-            str_cpy(val + str_len(val), "/", 4);
-            fmt_int(val + str_len(val), (int32_t)n);
-            step = MOTION_STEP(e);
-            id = MOTION_ID(e);
-            v = MOTION_VAL(e);
-        } else {
-            ev_fix();
-            str_cpy(val, "ADD", sizeof val);
-            step = ui.ev_step;
-            id = ui.ev_id;
-            v = id < P_COUNT ? motion_base_value(t, id) : 0;
-        }
-        draw_column(0, "ROW", val, "", VAL(0u), -1, ICON_AUTO);
-        fmt_int(val, (int32_t)step + 1);
-        draw_column(1, "STEP", val, "", r < n || step < (uint32_t)t->p[P_SLEN] ? VAL(1u) : T_DIM, -1, ICON_AUTO);
-        if ((id >= P_COUNT && id != MOT_DJF) || !ev_id_ok(t, id)) {
-            draw_column(2, "PARAM", "--", "", T_DIM, -1, ICON_AUTO);
-            draw_column(3, "VALUE", "--", "", T_DIM, -1, ICON_AUTO);
-            return;
-        }
-        ev_name(t, id, nm);
-        draw_column(2, "PARAM", nm, "", VAL(2u), -1, ICON_AUTO);
-        d = track_desc(t, id);
-        param_format(d, v, val, &unit);
-        draw_column(3, r == n ? "VALUE" : (motion.event[idx[r]].param & MOTION_LOCK) ? "LOCK" : "AUTO", val, unit,
-                    r < n ? VAL(3u) : T_DIM, RATIO(d, enum_rank(d, v)), param_icon(d, v));
-        return;
-    }
+    if (cur_page()->graph == GR_EVENTS) { cols_events(); return; }
     if (cur_page()->graph == GR_PUNCH) {               /* (0.6.99) the punch-in lane: LEN, RES, its state, CLEAR */
         uint32_t n = 0, i;
         for (i = 0; i < 64u; i++) n += pfx_lane_at(i) != 0u;
         fmt_int(val, song.g[G_PFXLEN]);
-        draw_column(0, "LEN", val, "ST", VAL(0u), RATIO(&GP[G_PFXLEN], song.g[G_PFXLEN]), ICON_AUTO);
-        draw_column(1, "RES", N_PFXRES[(uint32_t)clamp(song.g[G_PFXRES], 0, 2)], "", VAL(1u), -1, ICON_RATE);
+        draw_col(0, "LEN", val, "ST", VAL(0u), RATIO(&GP[G_PFXLEN], song.g[G_PFXLEN]));
+        col_txt(1, "RES", N_PFXRES[(uint32_t)clamp(song.g[G_PFXRES], 0, 2)], VAL(1u));
         fmt_int(val, (int32_t)n);
-        draw_column(2, pfx_rec_ok() ? "REC" : song.playing ? "PLAY" : "STEPS", pfx_rec_ok() ? "ON" : song.playing ? "ON" : val, "",
-                    pfx_rec_ok() ? T_ACCENT : T_MID, -1, pfx_rec_ok() ? ICON_X_REC : ICON_NONE);
-        draw_act_column(3, "CLEAR", n ? T_MID : T_DIM, ICON_X_MOTION_DEL);
+        col_txt(2, pfx_rec_ok() ? "REC" : song.playing ? "PLAY" : "STEPS", pfx_rec_ok() ? "ON" : song.playing ? "ON" : val,
+                pfx_rec_ok() ? T_ACCENT : T_MID);
+        draw_act_col(3, "CLEAR", n ? T_MID : T_DIM);
         return;
     }
     if (cur_page()->graph == GR_MOTION) {
-        draw_column(0, "PLAY", motion_enabled(TSEL) ? "ON" : "OFF", "", VAL(0u), -1, motion_icon());
+        col_txt(0, "PLAY", motion_enabled(TSEL) ? "ON" : "OFF", VAL(0u));
         fmt_int(val, (int32_t)(motion_count(TSEL) - motion_lock_count(TSEL)));
-        draw_column(1, "EVENT", val, "", T_MID, -1, ICON_NONE);
+        col_txt(1, "EVENT", val, T_MID);
         fmt_int(val, (int32_t)motion_lock_count(TSEL));   /* parameter locks (SEQ > STEP: a step held, a knob) */
-        draw_column(2, "LOCK", val, "", T_MID, -1, ICON_NONE);
-        draw_act_column(3, "CLEAR", T_MID, ICON_X_MOTION_DEL);
+        col_txt(2, "LOCK", val, T_MID);
+        draw_act_col(3, "CLEAR", T_MID);
         return;
     }
     if (cur_page()->graph == GR_TOOLS) {
         static const char *const labels[] = {"PAT", "SOUND", "ROW", "SONG"};
-        static const uint8_t icons[] = {ICON_AUTO, ICON_AUTO, ICON_X_SONG, ICON_X_SONG};   /* ROW, SONG: the song's */
-        for (c = 0; c < 4u; c++) draw_act_column(c, labels[c], VAL(c), icons[c]);
+        for (c = 0; c < 4u; c++) draw_act_col(c, labels[c], VAL(c));
         return;
     }
-    if (cur_page()->scope == SC_TRK) {                 /* LEVEL PAN REV of the selected track, the DJ FILTER */
-        const track_t *t = TSEL;
-        uint32_t lvl = trk_level(song.sel);
-        param_format(&TP[P_LEVEL], (int32_t)lvl, val, &unit);   /* (0: OFF) */
-        card_mot_of(&TSEL->p[P_LEVEL]);
-        draw_column(0, "LEVEL", val, unit, lvl && !t->p[P_MUTE] ? VAL(0u) : T_DIM, (int32_t)lvl * 1000 / 127, ICON_AUTO);
-        param_format(&TP[P_PAN], t->p[P_PAN], val, &unit);
-        card_mot_of(&TSEL->p[P_PAN]);
-        draw_column(1, "PAN", val, unit, VAL(1u), RATIO(&TP[P_PAN], t->p[P_PAN]), param_icon(&TP[P_PAN], t->p[P_PAN]));
-        param_format(&TP[P_REV], t->p[P_REV], val, &unit);
-        card_mot_of(&TSEL->p[P_REV]);
-        draw_column(2, "REV", val, unit, VAL(2u), RATIO(&TP[P_REV], t->p[P_REV]), ICON_AUTO);
-        djf_format(song.g[G_DJF], val, &unit);          /* (0.9.1) KNOB 4: the master DJ FILTER (was the track's MUTE) */
-        card_mot_next = (uint8_t)motion_djf_any();
-        card_curve_next = (int16_t)(song.g[G_DJF] + 256);
-        draw_column(3, "DJ FILT", val, unit, VAL(3u), RATIO(&GP[G_DJF], song.g[G_DJF]), ICON_AUTO);
-        return;
-    }
+    if (cur_page()->scope == SC_TRK) { cols_trk(); return; }
     if (cur_page()->graph == GR_BROWSE) {
         uint32_t total, cur = preset_pos(&total);
         char u[8];
@@ -1547,20 +1625,20 @@ static void draw_columns(void)
         fmt_int(u + 1, (int32_t)total);
         if (!total || (cur + 1u >= 100u && total >= 100u)) u[0] = 0;   /* (0.7.0) "147/155" is too wide for the card: the
                                                          * number alone past 99 (every engine's presets counted) */
-        draw_column(0, "No.", val, u, VAL(0u), -1, ICON_NONE);
-        draw_column(1, "ENG", ENGINES[TSEL->eng_req]->name, "", VAL(1u), -1, engine_icon(ENGINES[TSEL->eng_req]->name));
-        draw_column(2, "FAV", preset_favorite() ? "ON" : "OFF", "", VAL(2u), -1, ICON_X_STAR);
-        draw_column(3, "LIST", N_LIST[list_get()], "", VAL(3u), -1, ICON_X_FOLDER);
+        draw_col(0, "No.", val, u, VAL(0u), -1);
+        col_txt(1, "ENG", ENGINES[TSEL->eng_req]->name, VAL(1u));
+        col_txt(2, "FAV", preset_favorite() ? "ON" : "OFF", VAL(2u));
+        col_txt(3, "LIST", N_LIST[list_get()], VAL(3u));
         return;
     }
     if (cur_page()->graph == GR_PATS) {                  /* PAT, then LOAD (a GO button) */
         uint32_t n = pat_count(), k = pat_pick();
         char tag[4], nm[13];
         pat_label(k, tag, nm);
-        draw_column(0, "PAT", tag, "", VAL(0u), (int32_t)k * 1000 / (int32_t)(n > 1u ? n - 1u : 1u), ICON_X_PATTERN);
-        draw_act_column(1, "LOAD", T_THEME, ICON_AUTO);
-        draw_column(2, "", "", "", T_THEME, -1, ICON_AUTO);
-        draw_column(3, "", "", "", T_THEME, -1, ICON_AUTO);
+        draw_col(0, "PAT", tag, "", VAL(0u), (int32_t)k * 1000 / (int32_t)(n > 1u ? n - 1u : 1u));
+        draw_act_col(1, "LOAD", T_THEME);
+        col_blank(2);
+        col_blank(3);
         return;
     }
     if (cur_page()->graph == GR_SLOTS) {                 /* (0.6.12) PROJECT, SECT A-D, then LOAD and SAVE */
@@ -1569,54 +1647,54 @@ static void draw_columns(void)
         if (save_level() == SV_PROJ) {                   /* (0.8.5) SAVE > PROJECT's SECTIONS: SECT, its NAME */
             const char *nm;
             val[0] = (char)('A' + (k & 3u)); val[1] = 0;
-            draw_column(0, "SECT", val, "", VAL(0u), (int32_t)(k & 3u) * 1000 / 3, ICON_AUTO);
+            draw_col(0, "SECT", val, "", VAL(0u), (int32_t)(k & 3u) * 1000 / 3);
             nm = used ? graph_project_name(k) : "";
             card_free_next = 1;
-            draw_column(1, "NAME", !used ? "--" : nm[0] ? nm : "USED", "", used ? T_THEME : T_DIM, -1, ICON_NONE);
+            col_txt(1, "NAME", !used ? "--" : nm[0] ? nm : "USED", used ? T_THEME : T_DIM);
         } else {
             fmt_int(val, (int32_t)song_cur + 1);
-            draw_column(0, "PROJECT", val, "", VAL(0u), (int32_t)song_cur * 1000 / (int32_t)(NSONG - 1u), ICON_X_SONG);
+            draw_col(0, "PROJECT", val, "", VAL(0u), (int32_t)song_cur * 1000 / (int32_t)(NSONG - 1u));
             val[0] = (char)('A' + (k & 3u)); val[1] = 0;
-            draw_column(1, "SECT", val, "", VAL(1u), (int32_t)(k & 3u) * 1000 / 3, ICON_AUTO);
+            draw_col(1, "SECT", val, "", VAL(1u), (int32_t)(k & 3u) * 1000 / 3);
         }
-        draw_act_column(2, "LOAD", used ? T_THEME : T_DIM, ICON_AUTO);
-        draw_act_column(3, "SAVE", T_THEME, ICON_AUTO);
+        draw_act_col(2, "LOAD", used ? T_THEME : T_DIM);
+        draw_act_col(3, "SAVE", T_THEME);
         return;
     }
     if (cur_page()->graph == GR_USER) {                  /* SLOT, then three GO buttons */
         int used = up_used(ui.uslot);
         up_slot_label(val, ui.uslot);
-        draw_column(0, "SLOT", val, "", VAL(0u), (int32_t)ui.uslot * 1000 / (int32_t)(UP_SLOTS - 1u), ICON_AUTO);
-        draw_act_column(1, "LOAD", used ? T_THEME : T_DIM, ICON_AUTO);
-        draw_act_column(2, "ERASE", used ? T_THEME : T_DIM, ICON_AUTO);
-        draw_act_column(3, "SAVE", T_THEME, ICON_AUTO);
+        draw_col(0, "SLOT", val, "", VAL(0u), (int32_t)ui.uslot * 1000 / (int32_t)(UP_SLOTS - 1u));
+        draw_act_col(1, "LOAD", used ? T_THEME : T_DIM);
+        draw_act_col(2, "ERASE", used ? T_THEME : T_DIM);
+        draw_act_col(3, "SAVE", T_THEME);
         return;
     }
     if (cur_page()->graph == GR_SLPIT) {                 /* (JIANT 0.6.3) STEP, its PIT, LEN, QNT */
         uint32_t id = G_SLP0 + (sl_ui_step & 15u);
         fmt_int(val, (int32_t)sl_ui_step + 1);
-        draw_column(0, "STEP", val, "/16", sl_ui_step < (uint32_t)song.g[G_SLPLEN] ? VAL(0u) : T_DIM,
-                    (int32_t)sl_ui_step * 1000 / 15, ICON_AUTO);
+        draw_col(0, "STEP", val, "/16", sl_ui_step < (uint32_t)song.g[G_SLPLEN] ? VAL(0u) : T_DIM,
+                 (int32_t)sl_ui_step * 1000 / 15);
         param_format(&GP[id], song.g[id], val, &unit);
-        draw_column(1, "PITCH", val, unit, song.g[id] ? VAL(1u) : T_DIM, RATIO(&GP[id], song.g[id]), ICON_AUTO);
+        draw_col(1, "PITCH", val, unit, song.g[id] ? VAL(1u) : T_DIM, RATIO(&GP[id], song.g[id]));
         param_format(&GP[G_SLPLEN], song.g[G_SLPLEN], val, &unit);
-        draw_column(2, "LEN", val, unit, VAL(2u), RATIO(&GP[G_SLPLEN], song.g[G_SLPLEN]), ICON_AUTO);
+        draw_col(2, "LEN", val, unit, VAL(2u), RATIO(&GP[G_SLPLEN], song.g[G_SLPLEN]));
         param_format(&GP[G_SLPQ], song.g[G_SLPQ], val, &unit);
-        draw_column(3, "QUANT", val, unit, VAL(3u), -1, ICON_AUTO);
+        draw_col(3, "QUANT", val, unit, VAL(3u), -1);
         return;
     }
     if (cur_page()->graph == GR_MSEQ) {                  /* (JIANT) STEP, its LVL, LEN, SLEW */
         const track_t *t = TSEL;
         uint32_t id = P_MS0 + (ms_ui_step & 15u);
         fmt_int(val, (int32_t)ms_ui_step + 1);
-        draw_column(0, "STEP", val, "/16", ms_ui_step < (uint32_t)t->p[P_MSLEN] ? VAL(0u) : T_DIM,
-                    (int32_t)ms_ui_step * 1000 / 15, ICON_AUTO);
+        draw_col(0, "STEP", val, "/16", ms_ui_step < (uint32_t)t->p[P_MSLEN] ? VAL(0u) : T_DIM,
+                 (int32_t)ms_ui_step * 1000 / 15);
         param_format(&TP[id], t->p[id], val, &unit);
-        draw_column(1, "LEVEL", val, unit, VAL(1u), RATIO(&TP[id], t->p[id]), ICON_LEVEL);
+        draw_col(1, "LEVEL", val, unit, VAL(1u), RATIO(&TP[id], t->p[id]));
         param_format(&TP[P_MSLEN], t->p[P_MSLEN], val, &unit);
-        draw_column(2, "LEN", val, unit, VAL(2u), RATIO(&TP[P_MSLEN], t->p[P_MSLEN]), ICON_AUTO);
+        draw_col(2, "LEN", val, unit, VAL(2u), RATIO(&TP[P_MSLEN], t->p[P_MSLEN]));
         param_format(&TP[P_MSSLW], t->p[P_MSSLW], val, &unit);
-        draw_column(3, "SLEW", val, unit, t->p[P_MSSLW] ? VAL(3u) : T_DIM, RATIO(&TP[P_MSSLW], t->p[P_MSSLW]), ICON_GLIDE);
+        draw_col(3, "SLEW", val, unit, t->p[P_MSSLW] ? VAL(3u) : T_DIM, RATIO(&TP[P_MSSLW], t->p[P_MSSLW]));
         return;
     }
     if (fop_page(cur_page()->graph)) {                   /* (0.6.10) FM6: OP, then three of its bytes (ui_fm6op.c) */
@@ -1626,11 +1704,11 @@ static void draw_columns(void)
             uint32_t ic;
             int on;
             if (!fop_ok()) {                             /* (the engine changed before ui_draw left the page) */
-                draw_column(c, "", "", "", T_THEME, -1, ICON_NONE);
+                col_blank(c);
                 continue;
             }
             on = fop_card(c, &lb, val, &u, &r, &ic);
-            draw_column(c, lb, val, u, on ? VAL(c) : T_DIM, r, ic);
+            draw_col(c, lb, val, u, on ? VAL(c) : T_DIM, r);
         }
         return;
     }
@@ -1639,11 +1717,11 @@ static void draw_columns(void)
         uint32_t id = P_M1SRC + 3u * mod_ui_slot;
         int32_t s = t->p[id], d = t->p[id + 1u], a = t->p[id + 2u];
         fmt_int(val, (int32_t)mod_ui_slot + 1);
-        draw_column(0, "SLOT", val, "/4", VAL(0u), (int32_t)mod_ui_slot * 1000 / 3, mod_src_icon(MS_OFF));   /* (the mod icon) */
-        draw_column(1, "SRC", N_MSRC[clamp(s, 0, MS_N - 1)], "", s ? VAL(1u) : T_DIM, -1, mod_src_icon(s));
-        draw_column(2, "DEST", mod_dst_name(t, d), "", d ? VAL(2u) : T_DIM, -1, mod_dst_icon(t, d));
+        draw_col(0, "SLOT", val, "/4", VAL(0u), (int32_t)mod_ui_slot * 1000 / 3);
+        col_txt(1, "SRC", N_MSRC[clamp(s, 0, MS_N - 1)], s ? VAL(1u) : T_DIM);
+        col_txt(2, "DEST", mod_dst_name(t, d), d ? VAL(2u) : T_DIM);
         param_format(&TP[id + 2u], a, val, &unit);
-        draw_column(3, "AMT", val, unit, a ? VAL(3u) : T_DIM, RATIO(&TP[id + 2u], a), mod_src_icon(MS_OFF));
+        draw_col(3, "AMT", val, unit, a ? VAL(3u) : T_DIM, RATIO(&TP[id + 2u], a));
         return;
     }
     if (cur_page()->graph == GR_ROLL && lock_held()) {   /* a step held: what KNOB 1..4 lock (ui_input.c lock_turn) */
@@ -1657,7 +1735,7 @@ static void draw_columns(void)
             int16_t v;
             int on;
             if (id == 0xFFu) {
-                draw_column(c, "", "", "", T_THEME, -1, ICON_AUTO);
+                col_blank(c);
                 continue;
             }
             d = track_desc(TSEL, id);
@@ -1665,7 +1743,7 @@ static void draw_columns(void)
             if (!on)
                 v = motion_base_value(TSEL, id);      /* not locked: the sound's own, DIM */
             param_format(d, v, val, &unit);
-            draw_column(c, d->label, val, unit, on ? VAL(c) : T_DIM, RATIO(d, enum_rank(d, v)), param_icon(d, v));
+            draw_col(c, d->label, val, unit, on ? VAL(c) : T_DIM, RATIO(d, enum_rank(d, v)));
         }
         return;
     }
@@ -1676,87 +1754,28 @@ static void draw_columns(void)
         fmt_int(sn, (int32_t)ui.cursor + 1);
         str_cpy(sl, "/", 8);
         fmt_int(sl + 1, TSEL->p[P_SLEN]);
-        draw_column(0, "STEP", sn, sl, VAL(0u), -1, ICON_AUTO);
-        draw_column(1, "LANE", drum_lane_name(TSEL, ui.lane), "", VAL(1u), -1, ICON_AUTO);
-        draw_column(2, "HIT", GRID_HIT[grid_hit_of(st, ui.lane)], "", on ? VAL(2u) : T_DIM, -1, ICON_AUTO);   /* (0.8.5: its mode) */
-        draw_column(3, "ACC", ac ? "ON" : "--", "", ac ? VAL(3u) : T_DIM, -1, ICON_AUTO);
+        draw_col(0, "STEP", sn, sl, VAL(0u), -1);
+        col_txt(1, "LANE", drum_lane_name(TSEL, ui.lane), VAL(1u));
+        col_txt(2, "HIT", GRID_HIT[grid_hit_of(st, ui.lane)], on ? VAL(2u) : T_DIM);   /* (0.8.5: its mode) */
+        col_txt(3, "ACC", ac ? "ON" : "--", ac ? VAL(3u) : T_DIM);
         return;
     }
-    if (cur_page()->scope == SC_STEP && cur_page()->id[0] == 4u) {   /* (0.6.81) SEQ > NOTE: FOCUS PITCH MOVE; (0.6.92) MICRO
-                                                         * (the step off the grid, 0.6.88's TIMING; on a kit: STEP and MICRO) */
-        const step_t *st = &seq_steps(TSEL)[ui.cursor];
-        uint32_t kit = drum_track(TSEL), on = st->time == ST_NOTE && (kit ? st->hit != 0u : st->n != 0u);
-        uint32_t f = on && !kit && ui.pr_focus <= st->n ? ui.pr_focus : 0u;
-        int32_t m = ST_MICRO(st);
-        char fo[8], pn[8], sn[8], mo[10];
-        if (!f) str_cpy(fo, on && !kit && st->n > 1u ? "CHORD" : "ALL", 8);
-        else { str_cpy(fo, "NOTE ", 8); fmt_int(fo + 5, (int32_t)f); }
-        if (on && !kit) note_name(pn, st->note[f ? f - 1u : 0u]); else str_cpy(pn, "--", 8);
-        fmt_int(sn, (int32_t)ui.cursor + 1);
-        if (!m) str_cpy(mo, on ? "GRID" : "--", sizeof mo);
-        else { mo[0] = m < 0 ? '-' : '+'; fmt_int(mo + 1, m < 0 ? -m : m); str_cpy(mo + str_len(mo), "/64", 4); }   /* (0.9.1) */
-        if (kit) draw_column(0, "STEP", sn, "", VAL(0u), -1, ICON_AUTO);
-        else draw_column(0, "FOCUS", fo, "", on ? VAL(0u) : T_DIM, -1, ICON_AUTO);
-        draw_column(1, "PITCH", pn, "", on && !kit ? VAL(1u) : T_DIM, -1, ICON_AUTO);
-        draw_column(2, "MOVE", kit ? "--" : sn, kit ? "" : "<>", on && !kit ? VAL(2u) : T_DIM, -1, ICON_AUTO);
-        draw_column(3, "MICRO", mo, "", on && m ? VAL(3u) : T_DIM, on ? (m - MICRO_MIN) * 1000 / (MICRO_MAX - MICRO_MIN) : -1,
-                    ICON_ORDER);
-        return;
-    }
-    if (cur_page()->scope == SC_STEP) {
-        static const char *const TIME_N[3] = {"NOTE", "TIE", "REST"};
-        const step_t *st = &seq_steps(TSEL)[ui.cursor];
-        char u[8];
-        uint32_t cnt = st->n, first = st->note[0], l;
-        for (l = NLANE; l-- > 0;)                         /* (lane hits count as their notes) */
-            if ((st->hit >> l) & 1u) {
-                cnt++;
-                if (!st->n)
-                    first = DRUM_LANE_NOTE[l];
-            }
-        if (cnt) {
-            note_name(val, first);
-            u[0] = 0;
-            if (cnt > 1) {
-                str_cpy(u, "+", 8);
-                fmt_int(u + 1, (int32_t)cnt - 1);
-            }
-        } else {
-            str_cpy(val, "--", 12);
-            u[0] = 0;
-        }
-        {
-            static const char *const FLAG_N[4] = {"-", "ACC", "SLD", "A+S"};
-            char sn[8], sl[8], tv[8];
-            uint32_t nl = st->time == ST_NOTE && st->n ? note_len(TSEL, ui.cursor, (uint32_t)clamp(TSEL->p[P_SLEN], 1, NSTEP)) : 1u;
-            fmt_int(sn, (int32_t)ui.cursor + 1);
-            str_cpy(sl, "/", 8);
-            fmt_int(sl + 1, TSEL->p[P_SLEN]);
-            if (nl > 1u) fmt_int(tv, (int32_t)nl);            /* (0.8.4) a NOTE's length: 3 ST (NOTE: one step) */
-            else str_cpy(tv, TIME_N[st->time % 3u], sizeof tv);
-            draw_column(0, "STEP", sn, sl, VAL(0u), -1, ICON_AUTO);
-            draw_column(1, "NOTE", val, u, step_on(st) ? VAL(1u) : T_DIM, -1, ICON_AUTO);
-            draw_column(2, "TIME", tv, nl > 1u ? "ST" : "", VAL(2u), -1, ICON_AUTO);
-            draw_column(3, "FLAG", FLAG_N[(st->flags & SF_ACCENT ? 1u : 0u) | (st->flags & SF_SLIDE ? 2u : 0u)], "",
-                        VAL(3u), -1, ICON_AUTO);
-        }
-        return;
-    }
+    if (cur_page()->scope == SC_STEP && cur_page()->id[0] == 4u) { cols_step_note(); return; }
+    if (cur_page()->scope == SC_STEP) { cols_step(); return; }
     for (c = 0; c < 4u; c++) {
         int16_t *vp;
         const param_desc_t *d = page_desc(cur_page(), c, &vp);
         if (!d || !d->label || d->label[0] == '-') {
-            draw_column(c, "", "", "", T_THEME, -1, ICON_AUTO);
+            col_blank(c);
             continue;
         }
         if (cur_page()->id[c] == G_MIDI && cur_page()->scope == SC_GLOBAL) {
             str_cpy(val, !usb.up ? "OFF" : usb.config ? "MIDI" : usb.setups ? "ENUM" : usb.sof_seen ? "BUS" : "WAIT", 12);
-            unit = "USB";
-            draw_column(c, "USB", val, unit, T_THEME, -1, ICON_AUTO);
+            draw_col(c, "USB", val, "USB", T_THEME, -1);
             continue;
         }
         if ((act_cols() >> c) & 1u) {
-            draw_act_column(c, d->label, T_THEME, ICON_AUTO);
+            draw_act_col(c, d->label, T_THEME);
             continue;
         }
         if (cur_page()->id[c] == G_INFO && cur_page()->scope == SC_GLOBAL) {
@@ -1772,8 +1791,8 @@ static void draw_columns(void)
                 unit = "ECO";                           /* (0.6.30) no chorus: the send goes nowhere */
         }
         card_mot_of(vp);                                /* (a global: never) */
-        draw_column(c, d->label, val, unit, vp == &lphase_ui && TSEL->p[P_LPHASE] < 0 ? T_DIM : VAL(c), d->fmt == F_ENUM && d->max < 2 ? -1 : RATIO(d, enum_rank(d, *vp)),
-                    param_icon(d, *vp));
+        draw_col(c, d->label, val, unit, vp == &lphase_ui && TSEL->p[P_LPHASE] < 0 ? T_DIM : VAL(c),
+                 d->fmt == F_ENUM && d->max < 2 ? -1 : RATIO(d, enum_rank(d, *vp)));
     }
 }
 
@@ -1831,7 +1850,7 @@ static void sig_pt(uint32_t j, uint32_t s, uint32_t e, int32_t *x, int32_t *y)
 }
 /* (0.5.2) the splash's creatures: three beings swimming in from outside, round the signature, warmer as it is
  * written (w 0..256), pulsing once it is; granules of cytoplasm drifting. Nothing kept: all from ms */
-static void splash_beings(uint32_t ms, int32_t w)
+static __attribute__((noinline)) void splash_beings(uint32_t ms, int32_t w)
 {
     static const uint8_t SP[3] = {0, 1, 7};
     uint32_t k, in = ms < 500u ? ms * 256u / 500u : 256u;
@@ -1854,10 +1873,14 @@ static void splash_beings(uint32_t ms, int32_t w)
         being_lines(g, &f, cx, cy, r, en, ms * 220u + k * 20000u);
     }
 }
+static int32_t sig_cr(int32_t p0, int32_t p1, int32_t p2, int32_t p3, int32_t t, int32_t t2, int32_t t3)
+{
+    return (2 * p1 * 256 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t3) >> 9;
+}
 /* the signature up to px of its length (>= sig_len(): whole) at ms after the start: beings behind it; each stroke a
  * smooth curve (Catmull-Rom through its smoothed points, 4 steps a span), the pen round, thin at a stroke's ends and
  * full in its middle; the pen's tip a glowing nucleus (0.5.2: it was straight segments of a 2 px pen) */
-static void splash_sig(int32_t px, uint32_t ms)
+static __attribute__((noinline)) void splash_sig(int32_t px, uint32_t ms)
 {
     int32_t tot = sig_len(), acc = 0, x0 = (240 - SIG_W) / 2 * 16, y0 = 6 * 16, tipx = -1, tipy = 0;
     uint32_t s = 0, e, j, q;
@@ -1878,10 +1901,8 @@ static void splash_sig(int32_t px, uint32_t ms)
             ly = p1y;
             for (q = 1; q <= 4u; q++) {                  /* Catmull-Rom, t = q / 4 (Q8) */
                 int32_t t = (int32_t)q * 64, t2 = t * t >> 8, t3 = t2 * t >> 8, part = acc + L * (int32_t)q / 4;
-                int32_t cxp = (2 * p1x * 256 + (p2x - p0x) * t + (2 * p0x - 5 * p1x + 4 * p2x - p3x) * t2 +
-                               (3 * p1x - p0x - 3 * p2x + p3x) * t3) >> 9;
-                int32_t cyp = (2 * p1y * 256 + (p2y - p0y) * t + (2 * p0y - 5 * p1y + 4 * p2y - p3y) * t2 +
-                               (3 * p1y - p0y - 3 * p2y + p3y) * t3) >> 9;
+                int32_t cxp = sig_cr(p0x, p1x, p2x, p3x, t, t2, t3);
+                int32_t cyp = sig_cr(p0y, p1y, p2y, p3y, t, t2, t3);
                 int32_t u = (int32_t)(j - s) * 256 / (int32_t)(e - s ? e - s : 1u) + (int32_t)q * 64 / (int32_t)(e - s ? e - s : 1u);
                 int32_t wd = 6 + (bg_sin((uint32_t)u * 128u) * 13 >> 15);   /* (half width, Q4: thin ends, full middle) */
                 int32_t dx = cxp - lx, dy = cyp - ly, dl = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
@@ -1915,7 +1936,7 @@ static void splash_sig(int32_t px, uint32_t ms)
     }
     cv_blit(0, SPL_SY);
 }
-static void draw_splash(void)
+static __attribute__((noinline)) void draw_splash(void)
 {
     uint32_t k;
     lcd_fill(0, 0, 240, 240, T_BG);
@@ -1936,7 +1957,7 @@ static void splash_write(uint32_t ms)
 }
 
 /* UPDATE MODE countdown (main.c: OCT- + OCT+ held): over everything, the menu and the dialogs too */
-static void draw_uboot(void)
+static __attribute__((noinline)) void draw_uboot(void)
 {
     static uint8_t shown;
     char d[4] = {(char)('0' + ui.uboot % 10u), 0, 0, 0};
@@ -1964,7 +1985,7 @@ static void draw_uboot(void)
  * PLAY stops it. Drawn again on each beat (seq.c's state; the header stays live) */
 #define CI_Y 88                                       /* the cells: 4 x 48 px, 8 px apart, 72 tall */
 #define CI_H 72
-static void draw_countin(void)
+static __attribute__((noinline)) void draw_countin(void)
 {
     static uint32_t shown;
     uint32_t total = cin_total, e = total - cin_left, j, sig = total * 64u + e + 1u;
@@ -2023,7 +2044,7 @@ static void draw_countin(void)
 #define DLG_Y 62
 #define DLG_W 208
 #define DLG_H 116
-static void confirm_text(char *a, char *b)
+static __attribute__((noinline)) void confirm_text(char *a, char *b)
 {
     uint32_t k = ui.confirm_trk;
     b[0] = 0;
@@ -2121,7 +2142,7 @@ static void gen_cards(void);                            /* (0.8.5) gen.c: GEN in
 static void dice_panel(void);                            /* (ui_input.c: what the dice had, what it has) */
 /* (0.9.0) BG under the header everywhere but in the n rectangles {x, y, w, h} the screen is about to draw (a dialog's, NAME's
  * strips): a band at a time between their edges, the gaps across it (was all of it filled, then drawn over: ~1.7 screens) */
-static void fill_around(const int16_t (*r)[4], uint32_t n)
+static __attribute__((noinline)) void fill_around(const int16_t (*r)[4], uint32_t n)
 {
     int32_t ys[2 + 2 * 8], ny = 0, i, j, k;
     ys[ny++] = H_HEAD;
@@ -2188,7 +2209,7 @@ static void dlg_button(int32_t x, int32_t y, int32_t w, const char *k, const cha
     cv_text_on(x + 6, y + 16 - AF_M_CAP_Y, &AF_M, a, yes ? T_ACCENT : T_TEXT, bg);
     cv_rect(x + 6, y + 30, w - 12, yes ? 2 : 1, yes ? T_ACCENT : T_LINE);
 }
-static void draw_confirm(void)
+static __attribute__((noinline)) void draw_confirm(void)
 {
     char a[24], b[24];
     const aafont_t *tf = &AF_M;
@@ -2263,7 +2284,7 @@ static void style_apply(void)
 
 /* (0.8.5) the end of a lens screen drawn outside the page path (GEN): the second message, the timers, the footer and the
  * tabs */
-static void lz_frame_end(void)
+static __attribute__((noinline)) void lz_frame_end(void)
 {
     if (ui.msg_t && !--ui.msg_t && ui.msg2[0]) {
         str_cpy(ui.msg, ui.msg2, sizeof ui.msg);
@@ -2282,7 +2303,7 @@ static void lz_frame_end(void)
     ui.force = 0;
 }
 static void ui_draw_page(uint32_t counting);
-static void ui_draw(void)
+static __attribute__((noinline)) void ui_draw(void)
 {
     static uint8_t counting;
     style_apply();
@@ -2305,7 +2326,7 @@ static int dlg_notice(void)
 {
     return dlg_on() && !(ui.confirm >= CF_DICE_SOUND && ui.confirm <= CF_DICE_FX) && !ui.uboot && !ui.menu && !name_on();
 }
-static void ui_draw_body(uint32_t counting);
+static __attribute__((noinline)) void ui_draw_body(uint32_t counting);
 static void ui_draw_page(uint32_t counting)
 {
     if (dlg_notice()) {
@@ -2326,7 +2347,7 @@ static void ui_draw_page(uint32_t counting)
     hint_tick();
     ui_draw_body(counting);
 }
-static void ui_draw_body(uint32_t counting)
+static __attribute__((noinline)) void ui_draw_body(uint32_t counting)
 {
     int skip = 0;
     if (ui.hint_pg && ui.hint_pg != (ui.home ? 255u : ui.page + 1u)) {   /* (0.9.0) a layer's hint: its own page's only */

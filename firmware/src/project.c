@@ -348,6 +348,23 @@ static void proj_phys(project_t *q)
     q->sum = proj_sum(q);
 }
 
+/* drop motion events on tracks in `hit` for EDIT params (and optionally DIGITAL OP ENV params), then rehash */
+static __attribute__((noinline)) void proj_motion_drop(project_t *q, uint32_t hit, int fm_ops)
+{
+    uint32_t i, n;
+    for (i = n = 0; i < q->motion.count && i < MOTION_MAX; i++) {
+        const motion_event_t *e = &q->motion.event[i];
+        uint32_t id = MOTION_ID(e);
+        if (((hit >> MOTION_TRK(e)) & 1u) && (id >= P_E0 || (fm_ops && id >= P_FM1_ATK && id <= P_FM4_LEVEL)))
+            continue;
+        q->motion.event[n++] = *e;
+    }
+    for (i = n; i < q->motion.count && i < MOTION_MAX; i++)
+        memset(&q->motion.event[i], 0, sizeof q->motion.event[i]);
+    q->motion.count = (uint8_t)n;
+    q->sum = proj_sum(q);
+}
+
 /* DIGITAL tracks (engine 1; without FELUCCA_FM4) -> FM6 with the converted patch as the track's own (fm4_convert.c,
  * whatever format the project is: the conversion runs on every load, the stored record keeps what it holds until it
  * is saved again). Their motion events on the EDIT values or the OP ENV values go: DIGITAL's meanings do not carry
@@ -355,7 +372,7 @@ static void proj_phys(project_t *q)
 static void proj_fm4(project_t *q)
 {
 #if !FELUCCA_FM4
-    uint32_t k, i, n, hit = 0;
+    uint32_t k, i, hit = 0;
     for (k = 0; k < NTRK; k++) {
         proj_trk_t *d = &q->t[k];
         uint8_t v[FP_SIZE + 1u];
@@ -371,18 +388,8 @@ static void proj_fm4(project_t *q)
             d->preset = (uint8_t)pr;
         hit |= 1u << k;
     }
-    if (!hit)
-        return;
-    for (i = n = 0; i < q->motion.count && i < MOTION_MAX; i++) {
-        const motion_event_t *e = &q->motion.event[i];
-        if (((hit >> MOTION_TRK(e)) & 1u) && (MOTION_ID(e) >= P_E0 || (MOTION_ID(e) >= P_FM1_ATK && MOTION_ID(e) <= P_FM4_LEVEL)))
-            continue;
-        q->motion.event[n++] = *e;
-    }
-    for (i = n; i < q->motion.count && i < MOTION_MAX; i++)
-        memset(&q->motion.event[i], 0, sizeof q->motion.event[i]);
-    q->motion.count = (uint8_t)n;
-    q->sum = proj_sum(q);
+    if (hit)
+        proj_motion_drop(q, hit, 1);
 #else
     (void)q;
 #endif
@@ -395,7 +402,7 @@ static void proj_fm4(project_t *q)
 static void proj_phys_gone(project_t *q)
 {
     const preset_t *pr = &ENGINES[ENGI_PHYS_TO]->presets[0];
-    uint32_t k, i, n, hit = 0;
+    uint32_t k, i, hit = 0;
     for (k = 0; k < NTRK; k++) {
         proj_trk_t *d = &q->t[k];
         if (!eng_gone(d->engine))
@@ -418,18 +425,8 @@ static void proj_phys_gone(project_t *q)
             d->preset = 0;
         hit |= 1u << k;
     }
-    if (!hit)
-        return;
-    for (i = n = 0; i < q->motion.count && i < MOTION_MAX; i++) {
-        const motion_event_t *e = &q->motion.event[i];
-        if (((hit >> MOTION_TRK(e)) & 1u) && MOTION_ID(e) >= P_E0)
-            continue;
-        q->motion.event[n++] = *e;
-    }
-    for (i = n; i < q->motion.count && i < MOTION_MAX; i++)
-        memset(&q->motion.event[i], 0, sizeof q->motion.event[i]);
-    q->motion.count = (uint8_t)n;
-    q->sum = proj_sum(q);
+    if (hit)
+        proj_motion_drop(q, hit, 0);
 }
 
 /* SAMPLE tracks of the retired PERC set (SET 4) -> DRUM with its default kit (see the top; core.h drum_from_perc,
@@ -437,7 +434,7 @@ static void proj_phys_gone(project_t *q)
  * Their motion events on the EDIT values go. Idempotent */
 static void proj_perc(project_t *q)
 {
-    uint32_t k, i, n, hit = 0;
+    uint32_t k, hit = 0;
     for (k = 0; k < NTRK; k++) {
         proj_trk_t *d = &q->t[k];
         if (!drum_from_perc(d->engine, &d->p[P_E0]))
@@ -447,18 +444,8 @@ static void proj_perc(project_t *q)
             d->preset = 0;
         hit |= 1u << k;
     }
-    if (!hit)
-        return;
-    for (i = n = 0; i < q->motion.count && i < MOTION_MAX; i++) {
-        const motion_event_t *e = &q->motion.event[i];
-        if (((hit >> MOTION_TRK(e)) & 1u) && MOTION_ID(e) >= P_E0)
-            continue;
-        q->motion.event[n++] = *e;
-    }
-    for (i = n; i < q->motion.count && i < MOTION_MAX; i++)
-        memset(&q->motion.event[i], 0, sizeof q->motion.event[i]);
-    q->motion.count = (uint8_t)n;
-    q->sum = proj_sum(q);
+    if (hit)
+        proj_motion_drop(q, hit, 0);
 }
 
 /* a format 4 project (n bytes in *v4) -> slot q as format 6 */
@@ -546,7 +533,7 @@ static int proj_from_v1(project_t *q, const project_v1_t *v1, int n)
 }
 
 /* n bytes of a stored project (any format) -> slot q as format 6; 0 = not a project */
-static int proj_unpack(project_t *q, const uint8_t *b, uint32_t size);
+static __attribute__((noinline)) int proj_unpack(project_t *q, const uint8_t *b, uint32_t size);
 /* the init patch on every track (a project of a format before FUN8), the factory DRUM-X kit (before FUNA) */
 static void proj_fm6_init(project_t *q)
 {
@@ -563,9 +550,9 @@ static void proj_fm6_init(project_t *q)
     memset(q->fugue, 0, sizeof q->fugue);              /* (0.6.52: no FUGUE) */
     q->sum = proj_sum(q);
 }
-static int proj_import_old(project_t *q, const void *b, int n);
+static __attribute__((noinline)) int proj_import_old(project_t *q, const void *b, int n);
 static int proj_import_any(project_t *q, const void *b, int n);
-static int proj_unpack_c(project_t *q, const uint8_t *b);
+static __attribute__((noinline)) int proj_unpack_c(project_t *q, const uint8_t *b);
 /* every track's engine one this firmware has (DIGITAL, 1, is one: it converts): a project of another number
  * is not one (it never was: no engine number past the last was ever stored) */
 static int proj_engines_ok(const project_t *q)
@@ -663,7 +650,7 @@ static int proj_import_any(project_t *q, const void *b, int n)
     }
     return 1;
 }
-static int proj_import_old(project_t *q, const void *b, int n)
+static __attribute__((noinline)) int proj_import_old(project_t *q, const void *b, int n)
 {
     if (n == (int)sizeof(project_v5_t) || n == (int)sizeof(project_v6_t)) {
         const project_v5_t *v = b;
@@ -749,7 +736,7 @@ static uint32_t proj_step_x(const step_t *s, uint32_t *nn)   /* its x byte (0: n
            (s->comp2 || s->cwhen || s->ctime ? 32u : 0u) |   /* (0.6.82) the second, WHEN, DIV / LEN: four more */
            (step_lm_any(s) ? 64u : 0u);                 /* (0.8.5) the lanes' modes: three more (firmware before refuses) */
 }
-static uint32_t proj_step_size(const step_t *s)
+static __attribute__((unused)) uint32_t proj_step_size(const step_t *s)
 {
     uint32_t nn, x = proj_step_x(s, &nn);
     return 2u + nn + (x ? 1u + (x & 1u ? 2u : 0u) + (x & 2u ? 1u : 0u) + (x & 16u ? 2u : 0u) + (x & 32u ? 4u : 0u) +
@@ -829,45 +816,138 @@ static uint32_t proj_bits(uint32_t m)
         n += m & 1u;
     return n;
 }
-static uint32_t proj_packed_size(const project_t *q)
+/* single-pass FUNC body emitter: b == 0 measures exact byte size up to the tail; b != 0 writes bytes */
+static __attribute__((noinline)) uint32_t proj_emit(uint8_t *b, const project_t *q)
 {
-    uint32_t n = 68u + sizeof q->chain + 4u + q->motion.count * sizeof q->motion.event[0] + 2u + G_SL_N, t, i;
-    if (proj_djf_events(&q->motion))                    /* (0.9.1) the DJ FILTER's records: their block's head */
-        n += 3u;
-    if (proj_mf_tracks(q))                              /* (0.9.1) MICRO's 64ths: their block */
-        n += 3u + 16u * proj_bits(proj_mf_tracks(q));
-    {   /* (0.9.18) 'S' 'X': its head, each track's map, two bytes a step */
-        uint32_t ns, m = proj_sx_tracks(q, &ns);
-        if (m) n += 3u + 8u * proj_bits(m) + 2u * ns;
-    }
-    if (q->g[G_DMOD] != GP[G_DMOD].def)                 /* (0.6.86) the delay's MOD's, when not the default */
-        n += 3u;
-    if (q->g[G_DTYPE] || q->g[G_DPING])                 /* (0.6.90) its TYPE and PING-PONG's */
-        n += 4u;
-    if (q->g[G_PFXLEN] != 64 || q->g[G_PFXRES] != 1)    /* (0.6.99) the punch-in lane's LEN and RES, when not the default */
-        n += 4u;
-    for (i = 0; i < sizeof q->dx_snd; i++)              /* (0.6.48) the SENDs' block, when one is set */
-        if (q->dx_snd[i]) { n += 2u + sizeof q->dx_snd; break; }
-    for (i = 0; i < sizeof q->dx_lay; i++)              /* (0.6.49) the LAYERs' */
-        if (q->dx_lay[i]) { n += 2u + sizeof q->dx_lay; break; }
-    if (proj_fg_used(q))                                /* (0.6.52) FUGUE's */
-        n += 2u + sizeof q->fugue;
-    for (t = 0; t < NTRK; t++)                          /* (0.8.5) the lyrics' */
-        if (proj_lyr_len(q->lyr[t]))
-            n += 4u + proj_lyr_len(q->lyr[t]);
+    uint32_t pos = 68u, t, i, nd, mf, sx;
+#define EMIT1(v) do { if (b) b[pos] = (uint8_t)(v); pos++; } while (0)
+#define EMITN(p, n) do { uint32_t _n = (n); if (b) memcpy(b + pos, (p), _n); pos += _n; } while (0)
     for (t = 0; t < NTRK; t++) {
-        uint32_t e = q->t[t].engine < NENGINES ? q->t[t].engine : 0u;
-        n += 3u + PROJC_PMAP + 8u + (proj_fm_kept(q, t) ? FM6_PACKED : 0u);
+        uint32_t e = q->t[t].engine < NENGINES ? q->t[t].engine : 0u, map, fm = (uint32_t)proj_fm_kept(q, t);
+        EMIT1(e); EMIT1(q->t[t].preset); EMIT1(fm);
+        if (fm) EMITN(q->fm6[t], FM6_PACKED);
+        map = pos;
+        pos += PROJC_PMAP;
         for (i = 0; i < P_COUNT; i++)
-            n += q->t[t].p[i] != proj_pdef(e, i);
-        for (i = 0; i < NSTEP; i++)
-            n += proj_step_empty(&q->t[t].step[i]) ? 0u : proj_step_size(&q->t[t].step[i]);
+            if (q->t[t].p[i] != proj_pdef(e, i)) {
+                if (b) b[map + i / 8u] |= (uint8_t)(1u << (i & 7u));
+                EMIT1(q->t[t].p[i] + 64);
+            }
+        map = pos;
+        pos += 8u;                                      /* (the steps' map, filled below) */
+        for (i = 0; i < NSTEP; i++) {
+            const step_t *s = &q->t[t].step[i];
+            uint32_t r = step_ratchet(s) - 1u, nn, x, j;   /* (what proj_unpack_c checks, so a saved project always
+                                                         * loads: notes and velocity 0..127, accents only on hits) */
+            if (proj_step_empty(s))
+                continue;
+            x = proj_step_x(s, &nn);
+            if (b) b[map + i / 8u] |= (uint8_t)(1u << (i & 7u));
+            EMIT1(s->n | s->time << 3 | (s->flags & 3u) << 5 | (x ? 128u : 0u));
+            if (x) EMIT1(x);
+            for (j = 0; j < nn; j++)
+                EMIT1(s->note[j] > 127u ? 127u : s->note[j]);
+            EMIT1((s->vel > 127u ? 127u : s->vel) | (r & 1u) << 7);
+            if (x & 1u) { EMIT1(s->hit); EMIT1(s->acc & s->hit); }
+            if (x & 2u) EMIT1(s->probability);
+            if (x & 16u) { EMIT1(s->comp); EMIT1(s->comp == CP_ECHO ? s->carg & ~CP_ECHO_X : s->carg); }
+            if (x & 32u) {
+                EMIT1(s->comp2); EMIT1(s->comp2 == CP_ECHO ? s->carg2 & ~CP_ECHO_X : s->carg2);
+                EMIT1(s->cwhen); EMIT1(s->ctime);
+            }
+            if (x & 64u) { EMIT1(s->lm[0]); EMIT1(s->lm[1]); EMIT1(s->lm[2]); }
+        }
     }
-    return n;
+    EMITN(&q->chain, sizeof q->chain);
+    nd = proj_djf_events(&q->motion);
+    if (b) {
+        memcpy(b + pos, &q->motion, 4u);
+        b[pos] = (uint8_t)(q->motion.count - nd);
+    }
+    pos += 4u;
+    for (i = 0; i < q->motion.count && i < MOTION_MAX; i++)
+        if (MOTION_ID(&q->motion.event[i]) != MOT_DJF)
+            EMITN(&q->motion.event[i], sizeof q->motion.event[0]);
+    EMIT1('S'); EMIT1('L');                             /* (0.6.3) the SLICER's globals (biased bytes) */
+    for (i = 0; i < G_SL_N; i++)
+        EMIT1(clamp(q->g[G_SLMODE + i], -64, 127) + 64);
+    for (i = 0; i < sizeof q->dx_snd && !q->dx_snd[i]; i++)
+        ;
+    if (i < sizeof q->dx_snd) {                         /* (0.6.48) the kit's SENDs, when one is set */
+        EMIT1('D'); EMIT1('S');
+        EMITN(q->dx_snd, sizeof q->dx_snd);
+    }
+    for (i = 0; i < sizeof q->dx_lay && !q->dx_lay[i]; i++)
+        ;
+    if (i < sizeof q->dx_lay) {                         /* (0.6.49) the kit's LAYERs and FEEDBKs */
+        EMIT1('D'); EMIT1('L');
+        EMITN(q->dx_lay, sizeof q->dx_lay);
+    }
+    if (proj_fg_used(q)) {                              /* (0.6.52) FUGUE's heads */
+        EMIT1('F'); EMIT1('G');
+        EMITN(q->fugue, sizeof q->fugue);
+    }
+    if (q->g[G_DMOD] != GP[G_DMOD].def) {               /* (0.6.86) the delay's MOD (biased), when not the default */
+        EMIT1('D'); EMIT1('M');
+        EMIT1(clamp(q->g[G_DMOD], 0, 127) + 64);
+    }
+    if (q->g[G_DTYPE] || q->g[G_DPING]) {               /* (0.6.90) the delay's TYPE, PING-PONG */
+        EMIT1('D'); EMIT1('T');
+        EMIT1(clamp(q->g[G_DTYPE], 0, 1)); EMIT1(clamp(q->g[G_DPING], 0, 1));
+    }
+    if (q->g[G_PFXLEN] != 64 || q->g[G_PFXRES] != 1) {  /* (0.6.99) the punch-in lane's LEN (1..64) and RES */
+        EMIT1('P'); EMIT1('X');
+        EMIT1(clamp(q->g[G_PFXLEN], 1, 64)); EMIT1(clamp(q->g[G_PFXRES], 0, 2));
+    }
+    for (t = 0; t < NTRK; t++) {                        /* (0.8.5) VOICE's lyrics, last: older firmware stops before */
+        uint32_t n = proj_lyr_len(q->lyr[t]);
+        if (!n)
+            continue;
+        EMIT1('L'); EMIT1('Y'); EMIT1(t); EMIT1(n);
+        EMITN(q->lyr[t], n);
+    }
+    if (nd) {                                           /* (0.9.1) the DJ FILTER's records, after the lyrics */
+        EMIT1('M'); EMIT1('G'); EMIT1(nd);
+        for (i = 0; i < q->motion.count && i < MOTION_MAX; i++)
+            if (MOTION_ID(&q->motion.event[i]) == MOT_DJF)
+                EMITN(&q->motion.event[i], sizeof q->motion.event[0]);
+    }
+    if ((mf = proj_mf_tracks(q)) != 0u) {               /* (0.9.1) MICRO's 64ths, last */
+        EMIT1('M'); EMIT1('F'); EMIT1(mf);
+        for (t = 0; t < NTRK; t++) {
+            if (!((mf >> t) & 1u))
+                continue;
+            if (b)
+                for (i = 0; i < NSTEP; i++)
+                    b[pos + i / 4u] |= (uint8_t)(((q->t[t].step[i].flags & SF_MFINE) >> SF_MFINE_SH) << (2u * (i & 3u)));
+            pos += 16u;
+        }
+    }
+    if ((sx = proj_sx_tracks(q, 0)) != 0u) {            /* (0.9.18) 'S' 'X', the very last: what firmware before skips */
+        uint32_t map;
+        EMIT1('S'); EMIT1('X'); EMIT1(sx);
+        for (t = 0; t < NTRK; t++) {
+            if (!((sx >> t) & 1u))
+                continue;
+            map = pos;
+            pos += 8u;
+            for (i = 0; i < NSTEP; i++) {
+                uint32_t sx0 = proj_sx0(&q->t[t].step[i]);
+                if (!sx0)
+                    continue;
+                if (b) b[map + i / 8u] |= (uint8_t)(1u << (i & 7u));
+                EMIT1(sx0); EMIT1(0);
+            }
+        }
+    }
+#undef EMIT1
+#undef EMITN
+    return pos;
 }
-static int proj_pack(project_store_t *out, const project_t *q)
+static uint32_t proj_packed_size(const project_t *q) { return proj_emit(0, q); }
+static __attribute__((noinline)) int proj_pack(project_store_t *out, const project_t *q)
 {
-    uint8_t *b = out->raw; uint32_t pos = 68u, t, i; uint32_t magic = PROJ_MAGIC, size = PROJ_STORE_SIZE, sum;
+    uint8_t *b = out->raw; uint32_t t, i; uint32_t magic = PROJ_MAGIC, size = PROJ_STORE_SIZE, sum;
     proj_full = 0;
     for (t = 0; t < NTRK; t++) {                        /* the values first: out untouched when one is wrong */
         if (q->t[t].engine >= NENGINES) return 0;
@@ -882,139 +962,11 @@ static int proj_pack(project_store_t *out, const project_t *q)
         }
     }
     if (!chain_valid(&q->chain) || !motion_valid(&q->motion) || P_COUNT > 127u || !dx_kit_ok(q->dx)) return 0;
-    if (proj_packed_size(q) > PROJC_PFX_OFF) { proj_full = 1; return 0; }
+    if (proj_emit(0, q) > PROJC_PFX_OFF) { proj_full = 1; return 0; }
     memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
     memcpy(b + 8, q->g, G_NSTORE * 2u); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[66] = P_COUNT;
     b[67] = NTRK;
-    for (t = 0; t < NTRK; t++) {
-        uint32_t e = q->t[t].engine, map, fm = (uint32_t)proj_fm_kept(q, t);
-        b[pos++] = (uint8_t)e; b[pos++] = q->t[t].preset; b[pos++] = (uint8_t)fm;
-        if (fm) { memcpy(b + pos, q->fm6[t], FM6_PACKED); pos += FM6_PACKED; }
-        map = pos;
-        pos += PROJC_PMAP;
-        for (i = 0; i < P_COUNT; i++)
-            if (q->t[t].p[i] != proj_pdef(e, i)) {
-                b[map + i / 8u] |= (uint8_t)(1u << (i & 7u));
-                b[pos++] = (uint8_t)(q->t[t].p[i] + 64);
-            }
-        map = pos;
-        pos += 8u;                                      /* (the steps' map, filled below) */
-        for (i = 0; i < NSTEP; i++) {
-            const step_t *s = &q->t[t].step[i];
-            uint32_t r = step_ratchet(s) - 1u, nn, x, j;   /* (what proj_unpack_c checks, so a saved project always
-                                                         * loads: notes and velocity 0..127, accents only on hits) */
-            if (proj_step_empty(s))
-                continue;
-            x = proj_step_x(s, &nn);
-            b[map + i / 8u] |= (uint8_t)(1u << (i & 7u));
-            b[pos++] = (uint8_t)(s->n | s->time << 3 | (s->flags & 3u) << 5 | (x ? 128u : 0u));
-            if (x)
-                b[pos++] = (uint8_t)x;
-            for (j = 0; j < nn; j++)
-                b[pos++] = s->note[j] > 127u ? 127u : s->note[j];
-            b[pos++] = (uint8_t)((s->vel > 127u ? 127u : s->vel) | (r & 1u) << 7);
-            if (x & 1u) { b[pos++] = s->hit; b[pos++] = s->acc & s->hit; }
-            if (x & 2u) b[pos++] = s->probability;
-            if (x & 16u) { b[pos++] = s->comp; b[pos++] = (uint8_t)(s->comp == CP_ECHO ? s->carg & ~CP_ECHO_X : s->carg); }
-            if (x & 32u) {
-                b[pos++] = s->comp2; b[pos++] = (uint8_t)(s->comp2 == CP_ECHO ? s->carg2 & ~CP_ECHO_X : s->carg2);
-                b[pos++] = s->cwhen; b[pos++] = s->ctime;
-            }
-            if (x & 64u) { b[pos++] = s->lm[0]; b[pos++] = s->lm[1]; b[pos++] = s->lm[2]; }
-        }
-    }
-    memcpy(b + pos, &q->chain, sizeof q->chain); pos += sizeof q->chain;
-    {   /* the motion: its head (the count without the DJ FILTER's records), the others in order */
-        uint32_t nd = proj_djf_events(&q->motion);
-        memcpy(b + pos, &q->motion, 4u);
-        b[pos] = (uint8_t)(q->motion.count - nd);
-        pos += 4u;
-        for (i = 0; i < q->motion.count; i++)
-            if (MOTION_ID(&q->motion.event[i]) != MOT_DJF) {
-                memcpy(b + pos, &q->motion.event[i], sizeof q->motion.event[0]);
-                pos += sizeof q->motion.event[0];
-            }
-    }
-    b[pos++] = 'S'; b[pos++] = 'L';                     /* (0.6.3) the SLICER's globals (biased bytes) */
-    for (i = 0; i < G_SL_N; i++)
-        b[pos++] = (uint8_t)(clamp(q->g[G_SLMODE + i], -64, 127) + 64);
-    for (i = 0; i < sizeof q->dx_snd && !q->dx_snd[i]; i++)
-        ;
-    if (i < sizeof q->dx_snd) {                         /* (0.6.48) the kit's SENDs, when one is set */
-        b[pos++] = 'D'; b[pos++] = 'S';
-        memcpy(b + pos, q->dx_snd, sizeof q->dx_snd);
-        pos += sizeof q->dx_snd;
-    }
-    for (i = 0; i < sizeof q->dx_lay && !q->dx_lay[i]; i++)
-        ;
-    if (i < sizeof q->dx_lay) {                         /* (0.6.49) the kit's LAYERs and FEEDBKs */
-        b[pos++] = 'D'; b[pos++] = 'L';
-        memcpy(b + pos, q->dx_lay, sizeof q->dx_lay);
-        pos += sizeof q->dx_lay;
-    }
-    if (proj_fg_used(q)) {                              /* (0.6.52) FUGUE's heads */
-        b[pos++] = 'F'; b[pos++] = 'G';
-        memcpy(b + pos, q->fugue, sizeof q->fugue);
-        pos += sizeof q->fugue;
-    }
-    if (q->g[G_DMOD] != GP[G_DMOD].def) {               /* (0.6.86) the delay's MOD (biased), when not the default */
-        b[pos++] = 'D'; b[pos++] = 'M';
-        b[pos++] = (uint8_t)(clamp(q->g[G_DMOD], 0, 127) + 64);
-    }
-    if (q->g[G_DTYPE] || q->g[G_DPING]) {               /* (0.6.90) the delay's TYPE, PING-PONG */
-        b[pos++] = 'D'; b[pos++] = 'T';
-        b[pos++] = (uint8_t)clamp(q->g[G_DTYPE], 0, 1); b[pos++] = (uint8_t)clamp(q->g[G_DPING], 0, 1);
-    }
-    if (q->g[G_PFXLEN] != 64 || q->g[G_PFXRES] != 1) {  /* (0.6.99) the punch-in lane's LEN (1..64) and RES */
-        b[pos++] = 'P'; b[pos++] = 'X';
-        b[pos++] = (uint8_t)clamp(q->g[G_PFXLEN], 1, 64); b[pos++] = (uint8_t)clamp(q->g[G_PFXRES], 0, 2);
-    }
-    for (t = 0; t < NTRK; t++) {                        /* (0.8.5) VOICE's lyrics, last: older firmware stops before */
-        uint32_t n = proj_lyr_len(q->lyr[t]);
-        if (!n)
-            continue;
-        b[pos++] = 'L'; b[pos++] = 'Y'; b[pos++] = (uint8_t)t; b[pos++] = (uint8_t)n;
-        memcpy(b + pos, q->lyr[t], n);
-        pos += n;
-    }
-    if (proj_djf_events(&q->motion)) {                  /* (0.9.1) the DJ FILTER's records, after the lyrics: firmware
-                                                         * before stops reading at the block, the rest loads */
-        b[pos++] = 'M'; b[pos++] = 'G'; b[pos++] = (uint8_t)proj_djf_events(&q->motion);
-        for (i = 0; i < q->motion.count; i++)
-            if (MOTION_ID(&q->motion.event[i]) == MOT_DJF) {
-                memcpy(b + pos, &q->motion.event[i], sizeof q->motion.event[0]);
-                pos += sizeof q->motion.event[0];
-            }
-    }
-    if (proj_mf_tracks(q)) {                            /* (0.9.1) MICRO's 64ths, last */
-        uint32_t m = proj_mf_tracks(q);
-        b[pos++] = 'M'; b[pos++] = 'F'; b[pos++] = (uint8_t)m;
-        for (t = 0; t < NTRK; t++) {
-            if (!((m >> t) & 1u))
-                continue;
-            for (i = 0; i < NSTEP; i++)
-                b[pos + i / 4u] |= (uint8_t)(((q->t[t].step[i].flags & SF_MFINE) >> SF_MFINE_SH) << (2u * (i & 3u)));
-            pos += 16u;
-        }
-    }
-    if (proj_sx_tracks(q, 0)) {                         /* (0.9.18) 'S' 'X', the very last: what firmware before skips */
-        uint32_t m = proj_sx_tracks(q, 0), map;
-        b[pos++] = 'S'; b[pos++] = 'X'; b[pos++] = (uint8_t)m;
-        for (t = 0; t < NTRK; t++) {
-            if (!((m >> t) & 1u))
-                continue;
-            map = pos;
-            pos += 8u;
-            for (i = 0; i < NSTEP; i++) {
-                const step_t *s = &q->t[t].step[i];
-                if (!proj_sx0(s))
-                    continue;
-                b[map + i / 8u] |= (uint8_t)(1u << (i & 7u));
-                b[pos++] = (uint8_t)proj_sx0(s);
-                b[pos++] = 0;
-            }
-        }
-    }
+    (void)proj_emit(b, q);
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1093,8 +1045,43 @@ static int proj_pack_vb(project_store_t *out, const project_t *q)
     return 1;
 }
 #endif
+/* shared tail unpack for FUNC and FUN7..FUNB: extended globals, punch-in lane, macros, DRUM-X kit, and name */
+static __attribute__((noinline)) void proj_unpack_gx(project_t *q, const uint8_t *b, uint32_t gx_off, int has_gx)
+{
+    uint32_t i, gm = has_gx ? b[gx_off] : 0u;
+    uint32_t n = gm == 1u ? 5u : gm == 2u ? 9u : 10u;
+    for (i = G_NSTORE; i < G_COUNT; i++)
+        q->g[i] = gm && gm <= 3u && i < G_NSTORE + n
+                      ? (int16_t)clamp((int32_t)b[gx_off + 1u + i - G_NSTORE] - 64, GP[i].min, GP[i].max) : GP[i].def;
+}
+static __attribute__((noinline)) int proj_unpack_tail(project_t *q, const uint8_t *b, uint32_t dx_off, uint32_t name_off, int has_va)
+{
+    uint32_t i;
+    char n[PROJ_NAME_LEN + 1u];
+    if (has_va) {
+        uint32_t lo = dx_off - 48u;
+        memcpy(q->pfx_lane, b + lo, sizeof q->pfx_lane);
+        q->pfx_ltgt = b[lo + sizeof q->pfx_lane] > 2u ? 0u : b[lo + sizeof q->pfx_lane];
+        for (i = 0; i < 4u; i++)
+            q->macro[i] = b[lo + sizeof q->pfx_lane + 1u + i] & 127u;
+        memcpy(q->dx, b + dx_off, sizeof q->dx);
+        if (!dx_kit_ok(q->dx)) return 0;
+        q->dx_mute = (uint16_t)((b[dx_off + sizeof q->dx] & DXG_ALL) | b[dx_off + sizeof q->dx + 1u] << 8);
+        memcpy(q->dx_mot, b + dx_off + sizeof q->dx + 3u, sizeof q->dx_mot);
+        q->dx_tone = b[dx_off + sizeof q->dx + 7u];
+        q->dx_hands = b[dx_off + sizeof q->dx] >> 4;
+        q->dx_mot[XM_RATE] = q->dx_mot[XM_RATE] > 8u ? 0u : q->dx_mot[XM_RATE];
+        q->dx_mot[XM_DPTH] &= 127u;
+        q->dx_mot[XM_SHPE] = q->dx_mot[XM_SHPE] > 4u ? 0u : q->dx_mot[XM_SHPE];
+        q->dx_mot[XM_RAND] &= 127u;
+    } else {
+        memcpy(q->dx, DX_KIT_DEF, sizeof q->dx);
+    }
+    memcpy(q->name, n, proj_name_get(n, b + name_off));
+    return 1;
+}
 /* a FUNC store (3840 bytes) -> q; 0 = not one (its hash, a value out of range, a length past its room) */
-static int proj_unpack_c(project_t *q, const uint8_t *b)
+static __attribute__((noinline)) int proj_unpack_c(project_t *q, const uint8_t *b)
 {
     uint32_t pos = 68u, t, i, size, sum, np = b[66], nt = b[67], room = PROJC_PFX_OFF;
     memcpy(&size, b + 4, 4); memcpy(&sum, b + PROJ_STORE_SIZE - 4u, 4);
@@ -1102,11 +1089,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
         return 0;
     memset(q, 0, sizeof *q); q->magic = PROJ_MAGIC; q->size = sizeof *q;
     memcpy(q->g, b + 8, G_NSTORE * 2u); q->sel = b[62];
-    for (i = G_NSTORE; i < G_COUNT; i++) {
-        uint32_t gm = b[PROJC_GX_OFF];
-        q->g[i] = gm && gm <= 3u && i < G_NSTORE + (gm == 1u ? 5u : gm == 2u ? 9u : 10u)
-                      ? (int16_t)clamp((int32_t)b[PROJC_GX_OFF + 1u + i - G_NSTORE] - 64, GP[i].min, GP[i].max) : GP[i].def;
-    }
+    proj_unpack_gx(q, b, PROJC_GX_OFF, 1);
     q->parts = b[63]; q->phys = b[64];
     for (t = 0; t < nt; t++) {
         int16_t values[P_COUNT], def[P_COUNT];
@@ -1298,24 +1281,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     proj_new_tracks(q, nt);                             /* (a FUNC of fewer tracks: the rest at power-on) */
     for (t = nt; t < NTRK; t++)
         memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);
-    memcpy(q->pfx_lane, b + PROJC_PFX_OFF, sizeof q->pfx_lane);
-    q->pfx_ltgt = b[PROJC_PFX_OFF + sizeof q->pfx_lane] > 2u ? 0u : b[PROJC_PFX_OFF + sizeof q->pfx_lane];
-    for (i = 0; i < 4u; i++)
-        q->macro[i] = b[PROJC_PFX_OFF + sizeof q->pfx_lane + 1u + i] & 127u;
-    memcpy(q->dx, b + PROJC_DX_OFF, sizeof q->dx);
-    if (!dx_kit_ok(q->dx)) return 0;
-    q->dx_mute = (uint16_t)((b[PROJC_DX_OFF + sizeof q->dx] & DXG_ALL) | b[PROJC_DX_OFF + sizeof q->dx + 1u] << 8);
-    memcpy(q->dx_mot, b + PROJC_DX_OFF + sizeof q->dx + 3u, sizeof q->dx_mot);
-    q->dx_tone = b[PROJC_DX_OFF + sizeof q->dx + 7u];
-    q->dx_hands = b[PROJC_DX_OFF + sizeof q->dx] >> 4;   /* (0.7.9) */
-    q->dx_mot[XM_RATE] = q->dx_mot[XM_RATE] > 8u ? 0u : q->dx_mot[XM_RATE];
-    q->dx_mot[XM_DPTH] &= 127u;
-    q->dx_mot[XM_SHPE] = q->dx_mot[XM_SHPE] > 4u ? 0u : q->dx_mot[XM_SHPE];
-    q->dx_mot[XM_RAND] &= 127u;
-    {
-        char n[PROJ_NAME_LEN + 1u];
-        memcpy(q->name, n, proj_name_get(n, b + PROJ_NAME_OFF));
-    }
+    if (!proj_unpack_tail(q, b, PROJC_DX_OFF, PROJ_NAME_OFF, 1)) return 0;
     q->parts = NPART;
     q->sum = proj_sum(q);
     return 1;
@@ -1338,7 +1304,7 @@ static int proj_motion_ids(motion_store_t *m, uint32_t np)
 }
 /* a stored FUNA (st = PROJ_STORE_SIZE), FUN9 (PROJ_STORE_V9: no kit, the factory one), FUN8 (PROJ_STORE_V8: as FUN9,
  * its tail 64 bytes shorter) or FUN7 (PROJ_STORE_V7: no patches, the init one) */
-static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
+static __attribute__((noinline)) int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
 {
     uint32_t pos = 68u, t, i, magic, size, sum, np = b[66], v7 = st == PROJ_STORE_V7;
     uint32_t vb = st == PROJ_STORE_SIZE, va = vb || st == PROJ_STORE_VA;   /* (va: FUNA or FUNB, the kit's layout) */
@@ -1352,11 +1318,7 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
         return 0;
     memset(q, 0, sizeof *q); q->magic = PROJ_MAGIC; q->size = sizeof *q;
     memcpy(q->g, b + 8, G_NSTORE * 2u); q->sel = b[62];
-    for (i = G_NSTORE; i < G_COUNT; i++) {              /* the new globals: FUNB's (marker 1: the first five, 2: nine, 3: ten), */
-        uint32_t gm = vb ? b[end - 48u + 37u] : 0u;     /* else their defaults */
-        q->g[i] = gm && gm <= 3u && i < G_NSTORE + (gm == 1u ? 5u : gm == 2u ? 9u : 10u)
-                      ? (int16_t)clamp((int32_t)b[end - 48u + 38u + i - G_NSTORE] - 64, GP[i].min, GP[i].max) : GP[i].def;
-    }
+    proj_unpack_gx(q, b, end - 48u + 37u, (int)vb);
     q->parts = b[63]; q->phys = b[64];
     if (v7 && (q->g[G_RTYPE] < 0 || q->g[G_RTYPE] > 1))   /* a FUN7 may still hold the old drum channel there */
         proj_rtype_room(q->g);
@@ -1390,28 +1352,7 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
             for (i = 0; i < FM6_PACKED; i++)
                 q->fm6[t][i] = b[fm6_off + t * FM6_PACKED + i] & 0x7Fu;
     }
-    memset(q->pfx_lane, 0, sizeof q->pfx_lane);
-    q->pfx_ltgt = 0;
-    memset(q->macro, 0, sizeof q->macro);
-    if (va) {                                           /* the punch-in lane (JIANT's; a FUN9's spare is zeros) */
-        uint32_t lo = end - 48u;
-        memcpy(q->pfx_lane, b + lo, sizeof q->pfx_lane);
-        q->pfx_ltgt = b[lo + sizeof q->pfx_lane] > 2u ? 0u : b[lo + sizeof q->pfx_lane];
-        for (i = 0; i < 4u; i++)                        /* the macros (0 before them) */
-            q->macro[i] = b[lo + sizeof q->pfx_lane + 1u + i] & 127u;
-    }
-    if (va) {                                           /* the DRUM-X kit (a broken one: not a project) */
-        memcpy(q->dx, b + end, sizeof q->dx);
-        if (!dx_kit_ok(q->dx)) return 0;
-        q->dx_mute = (uint16_t)((b[end + sizeof q->dx] & DXG_ALL) | b[end + sizeof q->dx + 1u] << 8);
-        memcpy(q->dx_mot, b + end + sizeof q->dx + 3u, sizeof q->dx_mot);
-        q->dx_tone = b[end + sizeof q->dx + 7u];
-        q->dx_hands = b[end + sizeof q->dx] >> 4;      /* (0.7.9) */
-        q->dx_mot[XM_RATE] = q->dx_mot[XM_RATE] > 8u ? 0u : q->dx_mot[XM_RATE];   /* (out of range: off) */
-        q->dx_mot[XM_DPTH] &= 127u;
-        q->dx_mot[XM_SHPE] = q->dx_mot[XM_SHPE] > 4u ? 0u : q->dx_mot[XM_SHPE];
-        q->dx_mot[XM_RAND] &= 127u;
-    }
+    if (!proj_unpack_tail(q, b, end, name_off, (int)va)) return 0;
     if (!va || b[end + sizeof q->dx + 2u] < 1u || b[end + sizeof q->dx + 2u] > 4u)   /* written before SHIFT: */
         for (t = 0; t < PROJ_LT; t++)                      /* its chord keys are no offset */
             q->t[t].p[P_SOFS] = q->t[t].p[P_POFS] = 0;
@@ -1428,21 +1369,7 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
         for (t = 0; t < PROJ_LT; t++)
             if (q->t[t].engine == 3u && q->t[t].p[P_E1] >= 5)
                 q->t[t].p[P_E4] = 64, q->t[t].p[P_E5] = 0;
-    if (!va) {
-        memcpy(q->dx, DX_KIT_DEF, sizeof q->dx);
-        q->dx_mute = 0;
-        memset(q->dx_mot, 0, sizeof q->dx_mot);
-        q->dx_tone = 0;
-        q->dx_hands = 0;
-    }
-    memset(q->dx_snd, 0, sizeof q->dx_snd);            /* (0.6.48: none before FUNC's block) */
-    memset(q->dx_lay, 0, sizeof q->dx_lay);            /* (0.6.49: none: the kit as it sounded) */
-    memset(q->fugue, 0, sizeof q->fugue);              /* (0.6.52) */
     proj_new_tracks(q, PROJ_LT);                       /* (JIANT 0.6: tracks 5, 6 their power-on sounds) */
-    {
-        char n[PROJ_NAME_LEN + 1u];
-        memcpy(q->name, n, proj_name_get(n, b + name_off));
-    }
     q->sum = proj_sum(q); proj_drums_to_part(q); proj_phys(q);
     return 1;
 }
@@ -1698,41 +1625,47 @@ static int project_recall_sound(uint32_t slot, uint32_t k)
     sound_put(p, k);
     return 0;
 }
-/* track k's sound (engine, sound parameters, FM6 patch; DRUM: the DRUM-X kit) from project p; the rest plays on */
-static void sound_put(project_t *p, uint32_t k)
+static __attribute__((noinline)) void proj_dx_load(const project_t *p)
 {
-    track_t *t = &trk[k % NTRK];
-    const proj_trk_t *s;
-    uint32_t i, e;
-    proj_phys(p);                                       /* (as project_restore_runtime: the old formats' tracks) */
-    proj_fm4(p);
-    proj_perc(p);
-    proj_phys_gone(p);
-    s = &p->t[k % NTRK];
-    e = s->engine;
-    load_begin(t, LOAD_SOUND);
-    panic_req |= (uint8_t)(1u << (k % NTRK));
-    fm1_irq_off();
+    memcpy(dx_kit, dx_kit_ok(p->dx) ? p->dx : DX_KIT_DEF, sizeof dx_kit);
+    memcpy(dx_mot, p->dx_mot, sizeof dx_mot);
+    dx_tone = p->dx_tone;
+    dx_hands = p->dx_hands & 15u;
+    memcpy(dx_snd, p->dx_snd, sizeof dx_snd);
+    memcpy(dx_lay, p->dx_lay, sizeof dx_lay);
+}
+static __attribute__((noinline)) void proj_load_track_params(track_t *t, const proj_trk_t *s, const uint8_t *fm6,
+                                                             uint32_t k, int sound_only)
+{
+    uint32_t i, e = s->engine;
+    uint8_t v[FP_SIZE + 1u];
     t->eng_req = (uint8_t)e;
     t->user = 0;
     t->preset = (uint8_t)(ENGINES[e]->npresets ? (s->preset >= PROJ_DEF_KEEP ? 0u : s->preset) % ENGINES[e]->npresets : 0u);
     for (i = 0; i < P_COUNT; i++)
-        if (!param_kept(i))
+        if (!sound_only || !param_kept(i))
             t->p[i] = (int16_t)param_fit(param_desc_of(e, i), s->p[i]);
-    {
-        uint8_t v[FP_SIZE + 1u];
-        fm6_unpack(p->fm6[k % NTRK], v);
-        fm6_set_patch(k % NTRK, v);
-        fm6_adopt(k % NTRK);
-    }
-    if (e == ENGI_DRUM) {
-        memcpy(dx_kit, dx_kit_ok(p->dx) ? p->dx : DX_KIT_DEF, sizeof dx_kit);
-        memcpy(dx_mot, p->dx_mot, sizeof dx_mot);
-        dx_tone = p->dx_tone;
-        dx_hands = p->dx_hands & 15u;
-        memcpy(dx_snd, p->dx_snd, sizeof dx_snd);
-        memcpy(dx_lay, p->dx_lay, sizeof dx_lay);
-    }
+    fm6_unpack(fm6, v);
+    fm6_set_patch(k, v);
+    fm6_adopt(k);
+}
+/* track k's sound (engine, sound parameters, FM6 patch; DRUM: the DRUM-X kit) from project p; the rest plays on */
+static void sound_put(project_t *p, uint32_t k)
+{
+    uint32_t tk = k % NTRK;
+    track_t *t = &trk[tk];
+    const proj_trk_t *s;
+    proj_phys(p);                                       /* (as project_restore_runtime: the old formats' tracks) */
+    proj_fm4(p);
+    proj_perc(p);
+    proj_phys_gone(p);
+    s = &p->t[tk];
+    load_begin(t, LOAD_SOUND);
+    panic_req |= (uint8_t)(1u << tk);
+    fm1_irq_off();
+    proj_load_track_params(t, s, p->fm6[tk], tk, 1);
+    if (s->engine == ENGI_DRUM)
+        proj_dx_load(p);
     fm1_irq_on();
     if (t == TSEL)
         sync_reload = 1;
@@ -1771,13 +1704,8 @@ static int project_restore_runtime(const project_t *input)
     seq_stop();
     transport_req = 0;
     chain.ended = 0;                                    /* (a song stopped by this load: the load wins, song_poll keeps out) */
-    memcpy(dx_kit, dx_kit_ok(p->dx) ? p->dx : DX_KIT_DEF, sizeof dx_kit);   /* (the section's DRUM-X kit) */
+    proj_dx_load(p);                                    /* (the section's DRUM-X kit, X-MOD, TONE, HANDS, SENDs, LAYERs) */
     dx_mute_set(p->dx_mute);
-    memcpy(dx_mot, p->dx_mot, sizeof dx_mot);           /* (0.5.1: the kit's X-MOD) */
-    dx_tone = p->dx_tone;                               /* (0.6.36: its TONE) */
-    dx_hands = p->dx_hands & 15u;                       /* (0.7.9: its HANDS) */
-    memcpy(dx_snd, p->dx_snd, sizeof dx_snd);           /* (0.6.48: its SENDs) */
-    memcpy(dx_lay, p->dx_lay, sizeof dx_lay);           /* (0.6.49: its LAYERs) */
     fg_load(p);                                         /* (0.6.52: its FUGUE) */
     memcpy(pfx_lane, p->pfx_lane, sizeof pfx_lane);    /* (the section's punch-in lane) */
     pfx_ltgt = p->pfx_ltgt > 2u ? 0u : p->pfx_ltgt;
@@ -1800,13 +1728,7 @@ static int project_restore_runtime(const project_t *input)
     for (k = 0; k < NTRK; k++) {
         track_t *t = &trk[k];
         const proj_trk_t *s = &p->t[k];
-        uint32_t e = s->engine;                         /* (< NENGINES: proj_engines_ok) */
-        t->eng_req = (uint8_t)e;
-        t->user = 0;                                    /* (no user preset slot is saved) */
-        for (i = 0; i < P_COUNT; i++) {                 /* every value back inside its range (param_fit) */
-            const param_desc_t *d = param_desc_of(e, i);
-            t->p[i] = (int16_t)param_fit(d, s->p[i]);
-        }
+        proj_load_track_params(t, s, p->fm6[k], k, 0);
         if (!FELUCCA_FM4) {   /* (0.6.92) HUMAN is one amount (P_HVEL): a project of 0.6.87 .. 0.6.91 with VEL, TIME and
                                * GATE apart keeps the largest of them (not DIGITAL's operator slots, FELUCCA_FM4) */
             int16_t m = t->p[P_HVEL];
@@ -1815,15 +1737,8 @@ static int project_restore_runtime(const project_t *input)
             t->p[P_HVEL] = m;
             t->p[P_HTIM] = t->p[P_HGAT] = 127;
         }
-        t->preset = (uint8_t)(ENGINES[e]->npresets ? (s->preset >= PROJ_DEF_KEEP ? 0u : s->preset) % ENGINES[e]->npresets : 0u);
         memcpy(t->step, s->step, sizeof t->step);
-        proj_steps(t->step, e);
-        {   /* the project's own FM6 patch, never reloaded from SLOT: F n if it is that factory patch, else OWN */
-            uint8_t v[FP_SIZE + 1u];
-            fm6_unpack(p->fm6[k], v);
-            fm6_set_patch(k, v);
-            fm6_adopt(k);
-        }
+        proj_steps(t->step, s->engine);
     }
     song.sel = (uint8_t)(p->sel < NTRK ? p->sel : 0u);
     if (!proj_lfo_keep)
@@ -2124,7 +2039,7 @@ static __attribute__((noinline)) void perf_mut_poll(void)
     for (k = 0; k < NTRK; k++)
         mut.sig[k] = steps_sig(&trk[k]);
 }
-static void mutate_poll(void)
+static __attribute__((noinline)) void mutate_poll(void)
 {
     uint32_t en = mut_enabled(), k, nx, anc;
     perf_mut_poll();
@@ -2190,7 +2105,7 @@ static int undo_do(void)                                /* 0: done */
 {
     char name[PROJ_NAME_LEN + 1u];
     uint8_t cur = proj_cur, play = song.playing;
-    if (!undo_ok)
+    if (!undo_ok || chain_busy() || chain.ended)
         return 1;
     project_capture(&proj_scratch);
     if (!proj_pack(&undo_st[1], &proj_scratch) || !proj_import(&proj_scratch, &undo_st[0], sizeof undo_st[0]))
@@ -2467,28 +2382,32 @@ static void proj_fill_poll(uint32_t sig)
         proj_fill.said = (uint8_t)(pct > 100u ? 2u : pct >= 90u ? (proj_fill.said ? proj_fill.said : 1u) : pct < 85u ? 0u : proj_fill.said);
     }
 }
-static void autosave_poll(void)
+static __attribute__((noinline)) void autosave_poll(void)
 {
     static uint32_t fill_poll;
-    if (fm1_ms - fill_poll >= 250u) {                   /* (JIANT 0.6) how full the music is, flash or not */
-        fill_poll = fm1_ms;
-        proj_fill_poll(autosave_sig());
+    uint32_t now = fm1_ms, sig = 0;
+    int have_sig = 0;
+    if (now - fill_poll >= 250u) {                      /* (JIANT 0.6) how full the music is, flash or not */
+        fill_poll = now;
+        sig = autosave_sig();
+        have_sig = 1;
+        proj_fill_poll(sig);
     }
 #if FELUCCA_FLASH
-    uint32_t sig;
-    if (!flash_ok || fm1_ms - as.poll < AS_POLL_MS)
+    if (!flash_ok || now - as.poll < AS_POLL_MS)
         return;
-    as.poll = fm1_ms;
-    sig = autosave_sig();
+    as.poll = now;
+    if (!have_sig)
+        sig = autosave_sig();
     if (sig != as.seen || !autosave_quiet()) {
         as.seen = sig;
-        as.t = fm1_ms;
+        as.t = now;
         return;
     }
-    if (sig == as.saved || !(ui_prefs & PREF_RESTORE_ON) || fm1_ms - as.t < AS_IDLE_MS ||
-        (as.wrote && fm1_ms - as.last < (as.err ? AS_RETRY_MS : AS_GAP_MS)))
+    if (sig == as.saved || !(ui_prefs & PREF_RESTORE_ON) || now - as.t < AS_IDLE_MS ||
+        (as.wrote && now - as.last < (as.err ? AS_RETRY_MS : AS_GAP_MS)))
         return;
-    as.last = fm1_ms;
+    as.last = now;
     as.wrote = 1;
     project_capture(&proj_scratch);
     proj_wire_gen++;
@@ -2497,6 +2416,8 @@ static void autosave_poll(void)
         as.saved = sig;
         as.writes++;
     }
+#else
+    (void)sig; (void)have_sig;
 #endif
 }
 

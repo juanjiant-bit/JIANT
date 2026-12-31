@@ -32,8 +32,8 @@ static uint16_t og_col(uint32_t k)
     default: return T_TEXT;
     }
 }
-/* c over the canvas pixel at (x, y) with coverage a (0..256) */
-static inline void og_plot(int32_t x, int32_t y, uint16_t c, int32_t a)
+/* c (pre-unpacked cr, cg, cb, neutral flag cn, byte-swapped sc) over the canvas pixel at (x, y) with coverage a (0..256) */
+static inline void og_plot_pre(int32_t x, int32_t y, int32_t cr, int32_t cg, int32_t cb, int cn, uint16_t sc, int32_t a)
 {
     uint16_t *p, o;
     uint32_t r, g, b;
@@ -42,42 +42,71 @@ static inline void og_plot(int32_t x, int32_t y, uint16_t c, int32_t a)
         return;
     p = &cv_px[(uint32_t)y * cv_w + (uint32_t)x];
     if (a >= 256) {
-        *p = swap16(c);
+        *p = sc;
         return;
     }
     o = swap16(*p);
-    r = (o >> 11) + ((((int32_t)(c >> 11) - (int32_t)(o >> 11)) * a) >> 8);
-    if (og_neutral(o) && og_neutral(c)) {                /* grey over grey stays grey */
+    r = (o >> 11) + (((cr - (int32_t)(o >> 11)) * a) >> 8);
+    if (cn && og_neutral(o)) {                           /* grey over grey stays grey */
         *p = swap16((uint16_t)(r << 11 | r << 6 | r));
         return;
     }
-    g = ((o >> 5) & 63u) + ((((int32_t)((c >> 5) & 63u) - (int32_t)((o >> 5) & 63u)) * a) >> 8);
-    b = (o & 31u) + ((((int32_t)(c & 31u) - (int32_t)(o & 31u)) * a) >> 8);
+    g = ((o >> 5) & 63u) + (((cg - (int32_t)((o >> 5) & 63u)) * a) >> 8);
+    b = (o & 31u) + (((cb - (int32_t)(o & 31u)) * a) >> 8);
     *p = swap16((uint16_t)(r << 11 | g << 5 | b));
+}
+/* c over the canvas pixel at (x, y) with coverage a (0..256) */
+static inline void og_plot(int32_t x, int32_t y, uint16_t c, int32_t a)
+{
+    og_plot_pre(x, y, c >> 11, (c >> 5) & 63u, c & 31u, og_neutral(c), swap16(c), a);
 }
 /* an antialiased line between Q4 points, at strength a (0..256) */
 static void og_line_a(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int32_t a)
 {
-    int32_t dx = x1 - x0, dy = y1 - y0, adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy, t, g, p, e, f;
+    int32_t dx = x1 - x0, dy = y1 - y0, adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy, t, g, p, p0, e, f;
+    int32_t cr, cg, cb;
+    int cn;
+    uint16_t sc;
+    if (a <= 0)
+        return;
+    cr = c >> 11;
+    cg = (c >> 5) & 63u;
+    cb = c & 31u;
+    cn = og_neutral(c);
+    sc = swap16(c);
     if (adx >= ady) {                                    /* along x: y in Q8, two pixels per column */
+        int32_t y;
         if (x0 > x1) { t = x0; x0 = x1; x1 = t; t = y0; y0 = y1; y1 = t; }
         g = adx ? ((y1 - y0) << 8) / (x1 - x0) : 0;      /* dy / dx, Q8 */
+        p0 = x0 >> 4;
         e = x1 >> 4;
-        for (p = x0 >> 4; p <= e && p - (x0 >> 4) < 480; p++) {
-            int32_t y = (y0 << 4) + g * (p - (x0 >> 4)) - 128;   /* (pixel centres) */
+        if (e > p0 + 479) e = p0 + 479;
+        p = p0 < 0 ? 0 : p0;
+        if (e >= (int32_t)cv_w) e = (int32_t)cv_w - 1;
+        if (p > e)
+            return;
+        y = (y0 << 4) + g * (p - p0) - 128;              /* (pixel centres, integer DDA) */
+        for (; p <= e; p++, y += g) {
             f = y & 255;
-            og_plot(p, y >> 8, c, ((256 - f) * a) >> 8);
-            og_plot(p, (y >> 8) + 1, c, (f * a) >> 8);
+            og_plot_pre(p, y >> 8, cr, cg, cb, cn, sc, ((256 - f) * a) >> 8);
+            og_plot_pre(p, (y >> 8) + 1, cr, cg, cb, cn, sc, (f * a) >> 8);
         }
     } else {
+        int32_t x, lo = -cv_oy, hi = (int32_t)cv_h - 1 - cv_oy;
         if (y0 > y1) { t = x0; x0 = x1; x1 = t; t = y0; y0 = y1; y1 = t; }
         g = ((x1 - x0) << 8) / (y1 - y0);
+        p0 = y0 >> 4;
         e = y1 >> 4;
-        for (p = y0 >> 4; p <= e && p - (y0 >> 4) < 480; p++) {
-            int32_t x = (x0 << 4) + g * (p - (y0 >> 4)) - 128;
+        if (e > p0 + 479) e = p0 + 479;
+        p = p0 < lo ? lo : p0;
+        if (e > hi) e = hi;
+        if (p > e)
+            return;
+        x = (x0 << 4) + g * (p - p0) - 128;
+        for (; p <= e; p++, x += g) {
             f = x & 255;
-            og_plot(x >> 8, p, c, ((256 - f) * a) >> 8);
-            og_plot((x >> 8) + 1, p, c, (f * a) >> 8);
+            og_plot_pre(x >> 8, p, cr, cg, cb, cn, sc, ((256 - f) * a) >> 8);
+            og_plot_pre((x >> 8) + 1, p, cr, cg, cb, cn, sc, (f * a) >> 8);
         }
     }
 }

@@ -64,9 +64,9 @@ static uint32_t noise_inc(int32_t p)
     return sh && inc >= 0x80000000u >> (sh - 1u) ? 0xFFFFFFFFu : inc << sh;
 }
 
-static uint32_t isqrt32(uint32_t x)
+static __attribute__((noinline)) uint32_t isqrt32(uint32_t x)
 {
-    uint32_t r = 0, b = 1u << 30;
+    uint32_t r = 0, b = 1u << 24;
     while (b > x)
         b >>= 2;
     while (b) {
@@ -101,8 +101,15 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     int32_t res = p[P_E3], drft = p[P_E6], crsh = mode < NZ_LFSR ? p[P_E7] : 0;
     int32_t ic1 = v->s[0], ic2 = v->s[1], rng = v->s[2], b0 = v->s[4], b1 = v->s[5], b2 = v->s[6], br = v->s[7];
     uint32_t ph = v->ph[0], reg = v->ph[1];         /* state in locals: out[] may alias v->s[] */
-    int32_t drift = (int32_t)v->ph[2], d16 = 0, gain = 32767, gq, colr, cut, k, a1, a2, a3, g, bpg, mix, cf, thr = 0;
+    int32_t drift = (int32_t)v->ph[2], d16 = 0, gain = 32767, gq, colr, cut, k, a1, a2, a3, bpg, mix, cf, thr = 0;
     uint32_t inc = 0, taps = NOISE_TAPS[sel];
+    const uint32_t *seq_w = NOISE_SEQ[sel].w;
+    uint32_t seq_len = NOISE_SEQ[sel].len;
+    int32_t seq_hi = NOISE_SEQ[sel].hi, seq_lo = NOISE_SEQ[sel].lo;
+    uint32_t chold = 1u + ((uint32_t)crsh >> 3);
+    uint32_t csh = (uint32_t)crsh <= 32767u ? ((uint32_t)crsh * 5958u) >> 16 : (uint32_t)(crsh / 11);
+    tsvf_t flt;
+    amp_ramp_t ar;
     /* drift: a new random target every 0.7..3 s, followed with a 0.7 s lag */
     if (drft) {
         int32_t tg = v->s[3] >> 16, cnt = v->s[3] & 0xFFFF;
@@ -122,13 +129,11 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     /* FREQ (+ FLT), key-tracked by TRK around C4, the drift: SVF cutoff units (256 an index, 0.86 st) */
     cut = (p[P_E2] << 8) + m->cutoff + (((m->pitch16 - 60 * 16) * p[P_E4] * 151) >> 10) + ((d16 * 4785) >> 8);
     cut = clamp(cut, 0, 127 << 8);
-    g = SVF_G[cut >> 8];
-    if (cut < (127 << 8))
-        g += ((SVF_G[(cut >> 8) + 1] - g) * (cut & 255)) >> 8;
-    k = 8192 - res * 7800 / 127;                      /* damping, Q12: 2.0 .. 0.1 */
-    a1 = (int32_t)((4096u << 13) / (uint32_t)(4096 + ((g * (g + k)) >> 12)));
-    a2 = (a1 * g) >> 12;
-    a3 = (a2 * g) >> 12;
+    k = (uint32_t)res <= 127u ? 8192 - ((res * 4025046) >> 16) : 8192 - res * 7800 / 127;   /* damping, Q12: 2.0 .. 0.1 */
+    tsvf_coef_k(&flt, cut, k);
+    a1 = flt.a1;
+    a2 = flt.a2;
+    a3 = flt.a3;
     bpg = (int32_t)isqrt32((uint32_t)k << 12);        /* band-pass x 1.5 sqrt(damping): its level holds with the Q */
     mix = res * 258;                                  /* low-pass -> band-pass, Q15 */
     {   /* level: make up most of what the filter takes from white noise (less for pink and brown), +12 dB for
@@ -163,6 +168,7 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     } else if (mode == NZ_META) {
         inc = p[P_E7] || d16 ? noise_inc(m->pitch16 + p[P_E7] * 16 + d16) : m->inc;
     }
+    amp_ramp_init(&ar, m);
     for (i = 0; i < n; i++) {
         int32_t w, x, v1, v2, v3, y;
         switch (mode) {
@@ -185,9 +191,9 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
             break;
         }
         default: {
-            uint32_t j = ((ph >> 16) * NOISE_SEQ[sel].len) >> 16;
+            uint32_t j = ((ph >> 16) * seq_len) >> 16;
             ph += inc;
-            w = (NOISE_SEQ[sel].w[j >> 5] >> (j & 31u)) & 1u ? NOISE_SEQ[sel].hi : NOISE_SEQ[sel].lo;
+            w = (seq_w[j >> 5] >> (j & 31u)) & 1u ? seq_hi : seq_lo;
             break;
         }
         }
@@ -221,12 +227,12 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         }
         if (crsh) {                                   /* hold 1..16 samples, 16 .. 4 bits */
             if ((int32_t)--ph <= 0 || ph > 16u) {
-                ph = 1u + (uint32_t)crsh / 8u;
-                reg = (uint32_t)(y >> (crsh / 11) << (crsh / 11));
+                ph = chold;
+                reg = (uint32_t)((y >> csh) << csh);
             }
             y = (int32_t)reg;
         }
-        out[i] += voice_amp(y, m, i);
+        *out++ += mulq15(mulq15(y, amp_ramp_next(&ar)), VOICE_FS);
     }
     v->s[0] = ic1;
     v->s[1] = ic2;

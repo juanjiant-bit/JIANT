@@ -105,7 +105,27 @@ _Static_assert(UA_HI + HALF_FRAMES + UA_MAXF < UA_N, "the ring holds the band, a
                                   * (0.8.0) 5 the stems with the host's audio in (10 x 16 bit: STEMS+IN) */
 #define UA_NF10 409u             /* (0.8.0) STEMS+IN: the ring's frames, the 8-channel ring's words / 5 (the pool kept) */
 _Static_assert(UA_HI + UA_PAD_STEMS + HALF_FRAMES + UA_MAXF < UA_NF10 && UA_NF10 * 5u <= UA_N * 4u, "the 10-channel ring");
+#if FELUCCA_UAC_48K
+#include "uac_fir.h"
+#define RS_H 32u
+/* Stereo (44.1 / 48 kHz) uses only ua_ring[0..UA_N-1] (2 KiB); STEMS/STEMS+IN is 44.1 kHz only and never
+ * touches rs_in or rs_tab. Sharing the tail with rs_in + rs_tab saves 6 KiB of .pool RAM. */
+static union {
+    uint32_t stems[UA_N * 4u];                          /* 8 KiB: STEMS / STEMS+IN (44.1 kHz) */
+    struct {
+        uint32_t stereo[UA_N];                          /* 2 KiB: stereo ring */
+        uint32_t rs_in[HALF_FRAMES];                    /* 512 B: 48 kHz input half */
+        int32_t rs_tab[UAC_FIR_L / 2u][UAC_FIR_N];      /* phase 159 - p is phase p reversed */
+        int16_t hist[2][4u * RS_H];                     /* forward and reversed, L then R in each */
+    } s;
+} ua_mem __attribute__((section(".pool")));
+#define ua_ring ua_mem.stems
+#define rs_in ua_mem.s.rs_in
+#define rs_tab ua_mem.s.rs_tab
+static uint8_t rs_tab_ok;
+#else
 static uint32_t ua_ring[UA_N * 4u] __attribute__((section(".pool")));   /* (8 KiB: in the pool, zeroed at boot) */
+#endif
 #ifndef UAC_STEMS
 #define UAC_STEMS() 0            /* (a build without fx.c: the host tests of USB alone) */
 #endif
@@ -115,7 +135,8 @@ static uint32_t ua_ring[UA_N * 4u] __attribute__((section(".pool")));   /* (8 Ki
  * the free-running index wraps every 2^32 frames, 27 hours of streaming: one glitch then) */
 static inline uint32_t ua_slot(uint32_t f) { return UA_FW == 5u ? f % UA_NF10 : f & (UA_N - 1u); }
 static volatile uint32_t ua_w, ua_r;
-static uint32_t ep4tx[UA_MAXF * UA_W] __attribute__((aligned(4)));
+_Static_assert(46u * UA_W >= UA_MAXF, "ep4tx fits 48 kHz stereo and 44.1 kHz 10-ch stems");
+static uint32_t ep4tx[46u * UA_W] __attribute__((aligned(4)));
 static struct {
     volatile uint8_t alt;        /* streaming interface setting: 1 = the host records */
     volatile uint8_t r48;        /* the host's rate (SET_CUR): 1 = 48 kHz, 0 = 44.1 (bus reset) */
@@ -164,23 +185,16 @@ static struct {
 } uin;
 #define USB_DUPLEX usb_duplex
 #if FELUCCA_UAC_48K
-#include "uac_fir.h"
-/* the resampler's input history: the last 32 frames, written twice so a window of UAC_FIR_N never wraps */
-#define RS_H 32u
+/* Duplicate each channel so a window never wraps. Reverse the history too:
+ * both halves of the phase cycle use the same forward four-tap loop. */
 _Static_assert(RS_H >= UAC_FIR_N && (RS_H & (RS_H - 1u)) == 0 && UAC_FIR_N % 4u == 0u, "the history holds a window");
 static struct {
-    int16_t l[2u * RS_H], r[2u * RS_H];   /* r right after l (the FIR loop reads both from one pointer) */
     uint32_t w;                  /* input frames written */
     uint32_t ph;                 /* the next output's phase, 0..159 (its newest input frame: the next written) */
 #if FELUCCA_UAC_TONE
     uint32_t tone;
 #endif
 } rs;
-/* (0.8.9) all 160 phases in RAM (the pool, built from the 80 in the flash the first time the ring primes at 48 kHz):
- * one forward loop, no flash reads (the table no longer pushes the render's code out of the cache), and core 1 can
- * run it outside the audio ISR, with the flash off */
-static int32_t rs_tab[UAC_FIR_L][UAC_FIR_N] __attribute__((section(".pool")));   /* (15 KiB) */
-static uint32_t rs_in[HALF_FRAMES] __attribute__((section(".pool")));            /* a half (CORES 2) or a block, 16-bit L | R */
 static struct {
     uint8_t c1;                  /* this stream resamples on core 1, a half at a time (chosen when it primes) */
     volatile uint8_t busy;       /* a half handed to core 1, not yet in the ring */
@@ -1210,25 +1224,26 @@ static void ep3_tx(void)                                /* <= 63 bytes per packe
 /* ---- the audio input: audio.c produces (render start, then each block), TIMER5 consumes ---- */
 #if FELUCCA_UAC_48K
 static void uac_collect(int wait);
-static void uac_rs_init(void)                           /* the resampler from silence; its table built once */
+static __attribute__((noinline)) void uac_rs_init(void)   /* the resampler from silence; its table built once */
 {
     uint32_t i, p;
-    for (i = 0; i < 2u * RS_H; i++)
-        rs.l[i] = rs.r[i] = 0;
+    for (i = 0; i < 4u * RS_H; i++)
+        ua_mem.s.hist[0][i] = ua_mem.s.hist[1][i] = 0;
     rs.w = rs.ph = 0;
-    if (rs_tab[0][UAC_FIR_N / 2u - 1u])                 /* (the pool is zeroed at boot) */
+    if (rs_tab_ok)
         return;
     for (i = 0; i < UAC_FIR_N; i++) {                   /* each tap along the phases: its differences summed back */
-        int32_t x = UAC_FIR0[0][i], a = UAC_FIR0[1][i], b = UAC_FIR0[2][i];
+        int32_t x = UAC_FIR0[0][i], a = UAC_FIR0[1][i], b = UAC_FIR0[2][i], t = UAC_FIR3_0[i];
         for (p = 0; p < UAC_FIR_L / 2u; p++) {
             rs_tab[p][i] = x;
-            rs_tab[UAC_FIR_L - 1u - p][UAC_FIR_N - 1u - i] = x;   /* (phase 159 - p: phase p backwards) */
             x += a;
             a += b;
-            if (p < UAC_FIR_L / 2u - 3u)
-                b += UAC_FIR3[i][p];
+            b += t;
+            if (p < UAC_FIR_L / 2u - 4u)
+                t += UAC_FIR4[i][p];
         }
     }
+    rs_tab_ok = 1;
 }
 #endif
 static __attribute__((noinline)) void uac_render_start(void)   /* audio ISR, before a half buffer renders */
@@ -1249,12 +1264,15 @@ static __attribute__((noinline)) void uac_render_start(void)   /* audio ISR, bef
         return;
     }
     if (!uac.go || uac.ring48 != uac.r48) {             /* (re)start: silence ahead, then this render */
-        uint32_t r = ua_r, i, prime = UA_PRIME + (UA_FW > 1u ? UA_PAD_STEMS : 0u);
+        uint32_t fw = UA_FW, nf = fw == 5u ? UA_NF10 : UA_N;
+        uint32_t r = ua_r, i, j, slot, prime = UA_PRIME + (fw > 1u ? UA_PAD_STEMS : 0u);
         uac.go = 0;
         uac.owe = 0;
 #if FELUCCA_UAC_48K
         if (rq.busy)                                    /* (a half still on core 1: prime when it is in) */
             return;
+        if (fw > 1u)
+            rs_tab_ok = 0;                              /* STEMS overwrites ua_mem.stems[UA_N..] */
         uac.ring48 = uac.r48;
         rq.c1 = 0;
         if (uac.ring48) {                               /* the resampler starts from silence */
@@ -1263,8 +1281,14 @@ static __attribute__((noinline)) void uac_render_start(void)   /* audio ISR, bef
             uac_rs_init();
         }
 #endif
-        for (i = 0; i < prime * UA_FW; i++)
-            ua_ring[ua_slot(r + i / UA_FW) * UA_FW + i % UA_FW] = 0;
+        slot = fw == 5u ? r % UA_NF10 : r & (UA_N - 1u);
+        for (i = 0; i < prime; i++) {
+            uint32_t *p = &ua_ring[slot * fw];
+            for (j = 0; j < fw; j++)
+                p[j] = 0;
+            if (++slot == nf || (fw == 5u && r + i + 1u == 0u))
+                slot = 0;
+        }
         RING_PUBLISH();
         ua_w = r + prime;
         uac.fill_min = prime;
@@ -1303,13 +1327,15 @@ static UAC_C1_TEXT uint32_t uac_rs_run(const uint32_t *in, uint32_t n, uint32_t 
         ph = 0;
     for (i = 0; i < n; i++) {
         uint32_t f = in[i], s = h & (RS_H - 1u);
-        rs.l[s] = rs.l[s + RS_H] = (int16_t)f;
-        rs.r[s] = rs.r[s + RS_H] = (int16_t)(f >> 16);
+        int16_t *a = ua_mem.s.hist[0] + s, *b = ua_mem.s.hist[1] + (RS_H - 1u - s);
+        a[0] = a[RS_H] = b[0] = b[RS_H] = (int16_t)f;
+        a[2u * RS_H] = a[3u * RS_H] = b[2u * RS_H] = b[3u * RS_H] = (int16_t)(f >> 16);
         h++;
         s = (h - UAC_FIR_N) & (RS_H - 1u);              /* the window: oldest .. this frame */
         do {
-            const int16_t *x = &rs.l[s];                /* R: x[2 * RS_H] */
-            const int32_t *c = rs_tab[ph];
+            uint32_t rev = ph >= UAC_FIR_L / 2u;
+            const int16_t *x = ua_mem.s.hist[rev] + (rev ? (-h & (RS_H - 1u)) : s);
+            const int32_t *c = rs_tab[rev ? UAC_FIR_L - 1u - ph : ph];
             int64_t al = 0, ar = 0;
             int32_t yl, yr;
             for (j = UAC_FIR_N / 4u; j; j--, x += 4, c += 4) {
@@ -1355,7 +1381,7 @@ static UAC_C1_TEXT void uac_rs_job(uint32_t a)          /* core 1: the half core
  * half dropped, the ring primed again */
 static void uac_collect(int lost)
 {
-    uint32_t k = rq.k;
+    uint32_t k;
     if (!rq.busy)
         return;
     if (!UAC_C1_DONE(rq.job)) {
@@ -1363,6 +1389,7 @@ static void uac_collect(int lost)
             rq.busy = uac.go = 0;
         return;
     }
+    k = rq.k;                                           /* read the result only after observing completion */
     rq.busy = 0;
     if (k <= UA_REND48 + 1u) {                          /* (a wrong word from core 1: the half dropped) */
         RING_PUBLISH();
@@ -1464,21 +1491,24 @@ static __attribute__((noinline)) void uac_tap(const int32_t *out, uint32_t n)   
  * reference the host finds its latency against) */
 static __attribute__((noinline)) void uac_tap8(uint32_t n)
 {
-    uint32_t w = ua_w, i, k;
-    if (!uac.feed)
+    uint32_t w = ua_w, i, k, fw = UA_FW, nf = fw == 5u ? UA_NF10 : UA_N, slot;
+    if (!uac.feed || !uac.go)                           /* a pending 48 kHz job still owns the shared ring */
         return;
-    if (UA_NF - (w - ua_r) < n) {
+    if (nf - (w - ua_r) < n) {
         uac.overruns++;
         return;
     }
+    slot = fw == 5u ? w % UA_NF10 : w & (UA_N - 1u);
     for (i = 0; i < n; i++) {
-        uint32_t *f = &ua_ring[ua_slot(w + i) * UA_FW];
+        uint32_t *f = &ua_ring[slot * fw];
         for (k = 0; k < 3u; k++)
             f[k] = (uint32_t)(uint16_t)uac_s16(stem_buf[2u * k][i]) | (uint32_t)(uint16_t)uac_s16(stem_buf[2u * k + 1u][i]) << 16;
         f[3] = (uint32_t)(uint16_t)uac_s16(stem_fx[0][i]) | (uint32_t)(uint16_t)uac_s16(stem_fx[1][i]) << 16;
-        if (UA_FW == 5u)
+        if (fw == 5u)
             f[4] = (uint32_t)(uint16_t)uac_s16(stem_buf[6][i]) |
                    (uint32_t)(uint16_t)(uin_on ? (int16_t)((uin_l[i] + uin_r[i]) >> 1) : 0) << 16;
+        if (++slot == nf || (fw == 5u && w + i + 1u == 0u))
+            slot = 0;
     }
     RING_PUBLISH();
     ua_w = w + n;
@@ -1491,16 +1521,19 @@ static __attribute__((noinline)) void uac_tap8(uint32_t n)
  * the millisecond instead of skipped (a skip is a step in a soloed stem: a click). Each 16-bit channel of each word */
 static __attribute__((noinline)) void uac_squeeze(uint32_t *d, uint32_t r, uint32_t n)
 {
-    uint32_t i, j, fw = UA_FW, st = (16384u << 8) / (n + 1u), q = st;
+    uint32_t i, j, fw = UA_FW, nf = fw == 5u ? UA_NF10 : UA_N, st = (16384u << 8) / (n + 1u), q = st;
+    uint32_t slot = fw == 5u ? r % UA_NF10 : r & (UA_N - 1u);
     for (i = 0; i < n; i++, q += st) {
-        const uint32_t *a = &ua_ring[ua_slot(r + i) * fw], *b = &ua_ring[ua_slot(r + i + 1u) * fw];
+        uint32_t next = (slot + 1u == nf || (fw == 5u && r + i + 1u == 0u)) ? 0u : slot + 1u;
+        const uint32_t *a = &ua_ring[slot * fw], *b = &ua_ring[next * fw];
         int32_t w = (int32_t)(q >> 8);                  /* (i + 1) / (n + 1), Q14 */
         for (j = 0; j < fw; j++) {
             int32_t al = (int16_t)a[j], ah = (int16_t)(a[j] >> 16);
             int32_t l = al + ((((int32_t)(int16_t)b[j] - al) * w + 8192) >> 14);
             int32_t h = ah + ((((int32_t)(int16_t)(b[j] >> 16) - ah) * w + 8192) >> 14);
-            d[i * fw + j] = (uint32_t)(uint16_t)l | (uint32_t)(uint16_t)h << 16;
+            *d++ = (uint32_t)(uint16_t)l | (uint32_t)(uint16_t)h << 16;
         }
+        slot = next;
     }
 }
 
@@ -1508,7 +1541,8 @@ static __attribute__((noinline)) void uac_squeeze(uint32_t *d, uint32_t r, uint3
  * primed, silence. An empty ring repeats the last frame. Returns the frame count. */
 static uint32_t uac_packet(uint32_t *d)
 {
-    uint32_t n = 44u, r, fill, k, i, pad = UA_FW > 1u ? UA_PAD_STEMS : 0u, lo = UA_LO + pad, hi = UA_HI + pad;
+    uint32_t fw = UA_FW, nf = fw == 5u ? UA_NF10 : UA_N;
+    uint32_t n = 44u, r, fill, k, i, pad = fw > 1u ? UA_PAD_STEMS : 0u, lo = UA_LO + pad, hi = UA_HI + pad;
 #if FELUCCA_UAC_48K
     if (uac.r48) {                                      /* 48 frames a ms, no pattern */
         n = 48u;
@@ -1524,7 +1558,7 @@ static uint32_t uac_packet(uint32_t *d)
         }
     }
     if (!uac.go || uac.ring48 != uac.r48) {             /* not primed (at this rate) yet */
-        for (i = 0; i < n * UA_FW; i++)
+        for (i = 0; i < n * fw; i++)
             d[i] = 0;
         return n;
     }
@@ -1546,22 +1580,33 @@ static uint32_t uac_packet(uint32_t *d)
         ua_r = r + n + 1u;
         uac.pkts++;
         uac.frames += n;
-        for (i = 0; i < UA_FW; i++)
-            uac.last[i] = d[(n - 1u) * UA_FW + i];
+        for (i = 0; i < fw; i++)
+            uac.last[i] = d[(n - 1u) * fw + i];
         return n;
     }
     k = fill < n ? fill : n;
     {
-        uint32_t fw = UA_FW, j;
-        for (i = 0; i < k; i++)
-            for (j = 0; j < fw; j++)
-                d[i * fw + j] = ua_ring[ua_slot(r + i) * fw + j];
+        uint32_t j, slot = fw == 5u ? r % UA_NF10 : r & (UA_N - 1u);
+        uint32_t *dst = d;
+        if (fw == 1u) {
+            for (i = 0; i < k; i++)
+                *dst++ = ua_ring[(r + i) & (UA_N - 1u)];
+        } else {
+            for (i = 0; i < k; i++) {
+                const uint32_t *src = &ua_ring[slot * fw];
+                for (j = 0; j < fw; j++)
+                    *dst++ = src[j];
+                if (++slot == nf || (fw == 5u && r + i + 1u == 0u))
+                    slot = 0;
+            }
+        }
         if (k < n) {
+            const uint32_t *rep = k ? &d[(k - 1u) * fw] : uac.last;
             uac.underruns++;
             uac.owe += n - k;
             for (; i < n; i++)
                 for (j = 0; j < fw; j++)
-                    d[i * fw + j] = k ? d[(k - 1u) * fw + j] : uac.last[j];
+                    *dst++ = rep[j];
         }
         for (j = 0; j < fw; j++)
             uac.last[j] = d[(n - 1u) * fw + j];
@@ -1742,7 +1787,7 @@ static __attribute__((noinline)) void uac_in_fill(uint32_t n)
 #endif
 #endif
 
-static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
+static __attribute__((noinline)) void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
 {
     uint32_t iu, it, ir;
     if (!usb.up)
@@ -1929,6 +1974,10 @@ static __attribute__((unused)) void usb_stems_switch(uint32_t on)
         return;
     usb_replug();
     uac.go = 0;                                         /* the ring restarts in the new frame size */
+#if FELUCCA_UAC_48K
+    if (on)
+        rs_tab_ok = 0;
+#endif
     usb_stems = (uint8_t)on;
 }
 /* (0.7.5) MENU > USB IN+OUT: re-enumerates with the audio output as well (on) or without it, as usb_stems_switch */

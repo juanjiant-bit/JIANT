@@ -27,19 +27,19 @@ static void con_putc(char c)
     co_w++;
 }
 
-static void con_puts(const char *s)
+static __attribute__((noinline)) void con_puts(const char *s)
 {
     while (*s)
         con_putc(*s++);
 }
 
-static void con_hex(uint32_t v, uint32_t digits)
+static __attribute__((noinline)) void con_hex(uint32_t v, uint32_t digits)
 {
     while (digits--)
         con_putc("0123456789ABCDEF"[(v >> (digits * 4u)) & 15u]);
 }
 
-static void con_dec(int32_t v)
+static __attribute__((noinline)) void con_dec(int32_t v)
 {
     char b[12];
     uint32_t n = 0, u = v < 0 ? (uint32_t)-v : (uint32_t)v;
@@ -52,7 +52,7 @@ static void con_dec(int32_t v)
         con_putc(b[--n]);
 }
 
-static void con_kv(const char *k, int32_t v)            /* "key value\r\n" */
+static __attribute__((noinline)) void con_kv(const char *k, int32_t v)   /* "key value\r\n" */
 {
     con_puts(k);
     con_putc(' ');
@@ -60,11 +60,19 @@ static void con_kv(const char *k, int32_t v)            /* "key value\r\n" */
     con_puts("\r\n");
 }
 
-static void con_kx(const char *k, uint32_t v)
+static __attribute__((noinline)) void con_kx(const char *k, uint32_t v)
 {
     con_puts(k);
     con_puts(" 0x");
     con_hex(v, 8);
+    con_puts("\r\n");
+}
+
+static __attribute__((noinline)) void con_ks(const char *k, const char *v)
+{
+    con_puts(k);
+    con_putc(' ');
+    con_puts(v);
     con_puts("\r\n");
 }
 
@@ -106,10 +114,25 @@ static int con_word(const char **p, const char *w)       /* match a whole word *
     return 1;
 }
 
-static void con_memr(const char *p)
+static __attribute__((noinline)) void con_dump(uint32_t a, const uint8_t *b, uint32_t n, uint32_t digits)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        if (i % 16u == 0) {
+            con_hex(a + i, digits);
+            con_putc(':');
+        }
+        con_putc(' ');
+        con_hex(b ? b[i] : fm1_peek8(a + i), 2);
+        if (i % 16u == 15u || i + 1u == n)
+            con_puts("\r\n");
+    }
+}
+
+static __attribute__((noinline)) void con_memr(const char *p)
 {
     int ok, ok2;
-    uint32_t a = con_num(&p, &ok), n = con_num(&p, &ok2), i;
+    uint32_t a = con_num(&p, &ok), n = con_num(&p, &ok2);
     if (!ok) {
         con_puts("usage: memr ADDR [LEN<=256]\r\n");
         return;
@@ -122,24 +145,15 @@ static void con_memr(const char *p)
         con_puts("only RAM 01C00000-01C80000 and XIP 02000000-02100000\r\n");
         return;
     }
-    for (i = 0; i < n; i++) {
-        if (i % 16u == 0) {
-            con_hex(a + i, 8);
-            con_putc(':');
-        }
-        con_putc(' ');
-        con_hex(fm1_peek8(a + i), 2);
-        if (i % 16u == 15u || i + 1u == n)
-            con_puts("\r\n");
-    }
+    con_dump(a, 0, n, 8);
 }
 
 #if FELUCCA_FLASH
-static void con_flr(const char *p)                  /* flash read over SPI (no XIP decryption) */
+static __attribute__((noinline)) void con_flr(const char *p)   /* flash read over SPI (no XIP decryption) */
 {
-    static uint8_t b[256];
+    uint8_t b[256];
     int ok, ok2;
-    uint32_t a = con_num(&p, &ok), n = con_num(&p, &ok2), i;
+    uint32_t a = con_num(&p, &ok), n = con_num(&p, &ok2);
     if (!ok || a < 0x93000u || a >= 0x100000u) {
         con_puts("usage: flr OFFSET [LEN<=256]   (0x93000..0xFFFFF)\r\n");
         return;
@@ -154,51 +168,45 @@ static void con_flr(const char *p)                  /* flash read over SPI (no X
         con_puts("flash not available\r\n");
         return;
     }
-    for (i = 0; i < n; i++) {
-        if (i % 16u == 0) {
-            con_hex(a + i, 6);
-            con_putc(':');
-        }
-        con_putc(' ');
-        con_hex(b[i], 2);
-        if (i % 16u == 15u || i + 1u == n)
-            con_puts("\r\n");
-    }
+    con_dump(a, b, n, 6);
 }
 #endif
 
 #if FELUCCA_UAC
-static void con_uac(void)                              /* USB audio input: stream state and glitches */
+static __attribute__((noinline)) void con_ukv(const char *k, int32_t v)
+{
+    con_puts("uac_");
+    con_kv(k, v);
+}
+static __attribute__((noinline)) void con_uac(void)    /* USB audio input: stream state and glitches */
 {
     uint32_t p = uac.pkts, base = uac.r48 ? 48u : 44u;
-    con_kv("uac_alt", uac.alt);
-    con_kv("uac_hz", uac.r48 ? 48000 : 44100);      /* the rate the host set (SET_CUR; 44100 until it does) */
-    con_kv("uac_rate_sets", (int32_t)uac.rate_sets);
-    con_kv("uac_starts", (int32_t)uac.starts);
-    con_kv("uac_pkts", (int32_t)p);
-    con_kv("uac_rate_hz", p ? (int32_t)base * 1000 + (int32_t)(uac.frames - base * p) * 1000 / (int32_t)p : 0);   /* < 5 h */
-    con_kv("uac_underruns", (int32_t)uac.underruns);   /* (packets short of frames: the last one repeated, never dropped) */
-    con_kv("uac_repeats_made_up", (int32_t)uac.repaid); /* (0.8.9) repeated frames skipped later: the stream in time */
-    con_kv("uac_overruns", (int32_t)uac.overruns);
-    con_kv("uac_missed", (int32_t)uac.missed);
-    con_kv("uac_stalls", (int32_t)uac.stalls);
-    con_kv("uac_adj_up", (int32_t)uac.adj_up);
-    con_kv("uac_adj_down", (int32_t)uac.adj_down);
-    con_kv("uac_fill", (int32_t)uac.fill_min);
-    con_kv("uac_fill_lo", uac.fill_lo == 0xFFFFFFFFu ? -1 : (int32_t)uac.fill_lo);
-    con_kv("uac_fill_hi", (int32_t)uac.fill_hi);
+    con_ukv("alt", uac.alt);
+    con_ukv("hz", uac.r48 ? 48000 : 44100);      /* the rate the host set (SET_CUR; 44100 until it does) */
+    con_ukv("rate_sets", (int32_t)uac.rate_sets);
+    con_ukv("starts", (int32_t)uac.starts);
+    con_ukv("pkts", (int32_t)p);
+    con_ukv("rate_hz", p ? (int32_t)base * 1000 + (int32_t)(uac.frames - base * p) * 1000 / (int32_t)p : 0);   /* < 5 h */
+    con_ukv("underruns", (int32_t)uac.underruns);   /* (packets short of frames: the last one repeated, never dropped) */
+    con_ukv("repeats_made_up", (int32_t)uac.repaid); /* (0.8.9) repeated frames skipped later: the stream in time */
+    con_ukv("overruns", (int32_t)uac.overruns);
+    con_ukv("missed", (int32_t)uac.missed);
+    con_ukv("stalls", (int32_t)uac.stalls);
+    con_ukv("adj_up", (int32_t)uac.adj_up);
+    con_ukv("adj_down", (int32_t)uac.adj_down);
+    con_ukv("fill", (int32_t)uac.fill_min);
+    con_ukv("fill_lo", uac.fill_lo == 0xFFFFFFFFu ? -1 : (int32_t)uac.fill_lo);
+    con_ukv("fill_hi", (int32_t)uac.fill_hi);
 #if FELUCCA_UAC_48K
-    con_kv("uac_core1", rq.c1);                         /* (0.8.9) 48 kHz resampled on the second core */
+    con_ukv("core1", rq.c1);                         /* (0.8.9) 48 kHz resampled on the second core */
 #endif
 }
 #endif
 
-static void con_status(void)
+static __attribute__((noinline)) void con_status(void)
 {
     const engine_t *e = trk_engp(TSEL);
-    con_puts("jiant ");
-    con_puts(FELUCCA_VERSION);
-    con_puts("\r\n");
+    con_ks("jiant", FELUCCA_VERSION);
     con_kv("uptime_ms", (int32_t)fm1_ms);
     con_kv("cpu_pct", (int32_t)(song.cpu_q8 * 100u / 256u));
     con_kv("audio_max_us", (int32_t)felucca_dbg.max_us);
@@ -208,9 +216,7 @@ static void con_status(void)
     con_kv("voices_given_up", (int32_t)voice_kills);    /* (0.8.9) events, one a voice: the three below */
     con_kv("voices_trimmed", (int32_t)voice_trims);     /* the load budget: a tail already under -50 dB, inaudible */
     con_kv("voices_stolen", (int32_t)(voice_kills - voice_trims - shed_count));   /* for a new note, the 8 all busy */
-    con_puts("cpu2 ");                                  /* (0.6.72) the second core (fx.c mc_status) */
-    con_puts(mc_status());
-    con_puts("\r\n");
+    con_ks("cpu2", mc_status());                        /* (0.6.72) the second core (fx.c mc_status) */
     con_kv("cpu2_jobs", (int32_t)mc_jobs);              /* blocks it rendered parts in */
     con_kv("cpu2_tracks", (int32_t)mc_mask_last);       /* the last block's, a bit a track */
 #if FELUCCA_DUAL_CORE
@@ -219,12 +225,8 @@ static void con_status(void)
     con_kv("fx_trips", (int32_t)fx_trips);              /* (0.6.76) the buses muted and reset, out of range (fx_trip) */
     con_kv("track", (int32_t)song.sel + 1);
     con_kv("batt_raw", song.batt_raw);
-    con_puts("engine ");
-    con_puts(e->name);
-    con_puts("\r\n");
-    con_puts("preset ");
-    con_puts(TSEL->preset < e->npresets ? e->presets[TSEL->preset].name : "-");
-    con_puts("\r\n");
+    con_ks("engine", e->name);
+    con_ks("preset", TSEL->preset < e->npresets ? e->presets[TSEL->preset].name : "-");
     con_kv("bpm", song.g[G_BPM]);
     con_kv("playing", song.playing);
     con_kv("boots", (int32_t)felucca_dbg.boots);
@@ -251,7 +253,7 @@ static void con_status(void)
 #endif
 }
 
-static void con_dbg(void)
+static __attribute__((noinline)) void con_dbg(void)
 {
     const uint32_t *w = (const uint32_t *)&felucca_dbg;
     static const char *const NAMES[] = {"magic", "halves", "max_us", "nested", "in_audio", "late",
@@ -270,7 +272,7 @@ static void con_dbg(void)
 /* input scan (hal/fm1_input.h fm1_in_stat) since the last `inp`, then cleared: tick gaps (= LED
  * on-time of a column), per-column LED share in 1/1000, the tick cost, the dim pulse (its average width and the
  * bits of the 595 shift it spans), encoder transitions */
-static void con_inp(void)
+static __attribute__((noinline)) void con_inp(void)
 {
     static uint32_t t_last;
     uint32_t now = fm1_ticks(), win = now - t_last, i, k;
@@ -331,24 +333,24 @@ static void con_inp(void)
 }
 #endif
 
-static void con_crash(void)
+static __attribute__((noinline)) void con_crash(void)
 {
+    static const char *const RK[6] = {"vec", "pc", "rets", "emu", "sp", "psr"};
+    uint32_t rv[6], i;
     if (fm1_crash.magic != FM1_CRASH_MAGIC) {
         con_puts("no crash record\r\n");
         return;
     }
+    rv[0] = fm1_crash.vec; rv[1] = fm1_crash.pc; rv[2] = fm1_crash.rets;
+    rv[3] = fm1_crash.emu; rv[4] = fm1_crash.sp; rv[5] = fm1_crash.psr;
     con_kv("count", (int32_t)fm1_crash.count);
-    con_kx("vec", fm1_crash.vec);
-    con_kx("pc", fm1_crash.pc);
-    con_kx("rets", fm1_crash.rets);
-    con_kx("emu", fm1_crash.emu);
-    con_kx("sp", fm1_crash.sp);
-    con_kx("psr", fm1_crash.psr);
+    for (i = 0; i < 6u; i++)
+        con_kx(RK[i], rv[i]);
     con_kv("uptime_ms", (int32_t)fm1_crash.uptime_ms);
     con_kv("early", (int32_t)fm1_crash.early);
 }
 
-static void con_params(void)
+static __attribute__((noinline)) void con_params(void)
 {
     uint32_t i;
     for (i = 0; i < P_COUNT; i++) {
@@ -361,21 +363,24 @@ static void con_params(void)
 
 static void con_exec(const char *p)
 {
-    if (con_word(&p, "help") || con_word(&p, "?"))
-        con_puts("status  dbg  inp  crash  params  memr ADDR [LEN]  flr OFF [LEN]  uboot yes\r\n");
-    else if (con_word(&p, "status"))
-        con_status();
-    else if (con_word(&p, "dbg"))
-        con_dbg();
-    else if (con_word(&p, "crash"))
-        con_crash();
+    static const struct { const char *name; void (*fn)(void); } CMDS[] = {
+        {"status", con_status}, {"dbg", con_dbg}, {"crash", con_crash},
 #if !BOARD_SMK37
-    else if (con_word(&p, "inp"))
-        con_inp();
+        {"inp", con_inp},
 #endif
-    else if (con_word(&p, "params"))
-        con_params();
-    else if (con_word(&p, "memr"))
+        {"params", con_params},
+    };
+    uint32_t i;
+    if (con_word(&p, "help") || con_word(&p, "?")) {
+        con_puts("status  dbg  inp  crash  params  memr ADDR [LEN]  flr OFF [LEN]  uboot yes\r\n");
+        return;
+    }
+    for (i = 0; i < sizeof CMDS / sizeof CMDS[0]; i++)
+        if (con_word(&p, CMDS[i].name)) {
+            CMDS[i].fn();
+            return;
+        }
+    if (con_word(&p, "memr"))
         con_memr(p);
 #if FELUCCA_FLASH
     else if (con_word(&p, "flr"))
@@ -392,7 +397,7 @@ static void con_exec(const char *p)
         con_puts("? (help)\r\n");
 }
 
-static void cdc_task(void)                              /* main loop */
+static __attribute__((noinline)) void cdc_task(void)                              /* main loop */
 {
     if (cdc.dtr && !con.dtr_seen) {
         con_puts("\r\nJIANT ");

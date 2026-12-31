@@ -36,7 +36,7 @@ static int32_t lfo_wave(track_t *t, uint32_t ph)
 static uint32_t lfo_rand(track_t *t)
 {
     uint32_t s = t->lfo_rnd ? t->lfo_rnd : 0x9E3779B9u;
-    if ((uint32_t)(t - trk) < LFO_SHARED_RNG)
+    if (trk_index(t) < LFO_SHARED_RNG)
         return rng();
     s ^= s << 13;
     s ^= s >> 17;
@@ -53,7 +53,7 @@ static uint16_t comb_w[NTRK];
 static int16_t comb_p16[NTRK];
 static __attribute__((noinline)) void track_comb(track_t *t, int32_t *out, uint32_t n, int32_t cut, int32_t res)
 {
-    uint32_t ti = (uint32_t)(t - trk) % NTRK, i, per, age = 0, w = comb_w[ti];
+    uint32_t ti = trk_index(t), i, per, age = 0, w = comb_w[ti];
     int32_t p16 = comb_p16[ti], fb = 16000 + res * 130, g = 32768 - fb;
     int16_t *b = comb_buf[ti];
     for (i = 0; i < NVOICE; i++)                        /* the newest note sounding */
@@ -130,7 +130,7 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
                                              int32_t dw, uint32_t own, int32_t ccut, int32_t cres)
 {
     const int16_t *p = t->p;
-    uint32_t ti = (uint32_t)(t - trk) % NTRK, i;
+    uint32_t ti = trk_index(t), i;
     int32_t cut = p[P_FCUT] << 8, envq = 0, ic1 = tf_ic1[ti], ic2 = tf_ic2[ti], k;
     tsvf_t c;
     if (ft == FT_COMB) {
@@ -160,8 +160,8 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
             ic1 = 0;
             ic2 = out[0];
         }
-        tsvf_coef(&c, cut, p[P_FRES]);
-        k = 8192 - p[P_FRES] * 7600 / 127;
+        k = tsvf_damp(p[P_FRES]);
+        tsvf_coef_k(&c, cut, k);
         for (i = 0; i < n; i++) {
             int32_t x = out[i], y, w = (int32_t)((i + 1u) << (12 - CTL_LOG2));   /* 0 .. 1 over the block, Q12 */
             int32_t v3 = x - ic2, v1 = (c.a1 * ic1 + c.a2 * v3) >> 13, v2 = ic2 + ((c.a2 * ic1 + c.a3 * v3) >> 13);
@@ -190,11 +190,10 @@ static __attribute__((noinline)) void tf_run(track_t *t, int32_t *out, uint32_t 
 /* the FILTER after the voices. (0.6.81) A TYPE turned crossfades over TF_XB blocks from the one playing (the TYPE held
  * until it is done): between LP HP BP inside the SVF; into or out of the COMB (or into it from no filter) both run, the
  * old on a copy (was: one block, and the COMB left out: a step each way) */
-static int32_t tf_tmp[CTL];
 static __attribute__((noinline)) void track_filter(track_t *t, int32_t *out, uint32_t n, uint32_t own, int32_t ccut,
                                                    int32_t cres)
 {
-    uint32_t ti = (uint32_t)(t - trk) % NTRK, r = (uint32_t)t->p[P_FTYPE] & 3u, ft, fo, i;
+    uint32_t ti = trk_index(t), r = (uint32_t)t->p[P_FTYPE] & 3u, ft, fo, i;
     uint32_t act = (tf_on[ti] && !own) || tf_cmb[ti];
     int32_t w0, dw;
     if (own && r != FT_COMB)
@@ -220,6 +219,7 @@ static __attribute__((noinline)) void track_filter(track_t *t, int32_t *out, uin
     if (fo != TF_DRY && fo != FT_COMB && ft != FT_COMB && !own) {
         tf_run(t, out, n, ft, fo, w0, dw, own, ccut, cres);   /* (one SVF, two of its outputs) */
     } else {
+        int32_t tf_tmp[CTL];
         for (i = 0; i < n; i++)
             tf_tmp[i] = out[i];
         if (fo != TF_DRY)
@@ -474,14 +474,17 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             return voice_reuse(t, &t->v[i]);
         nfree += !t->v[i].active;
     }
-    if (nfree && (voices_busy() >= voice_cap() || load_tight)) {   /* (0.6.16: the load budget too; 0.6.18: a dying tail) */
-        track_t *vp = 0;
-        uint32_t full = voices_busy() >= voice_cap(), k = full ? voice_victim(t, 0, &vp) : quiet_tail(&vp);
-        if (k < np && vp == t)
-            return &t->v[k];                            /* our own: restart it in place (no click) */
-        if (k < NVOICE) {
-            voice_kill(&vp->v[k]);
-            voice_trims += !full;                       /* (the load budget's quiet tail, not a steal) */
+    if (nfree) {                                        /* (0.6.16: the load budget too; 0.6.18: a dying tail) */
+        uint32_t full = voices_busy() >= voice_cap();
+        if (full || load_tight) {
+            track_t *vp = 0;
+            uint32_t k = full ? voice_victim(t, 0, &vp) : quiet_tail(&vp);
+            if (k < np && vp == t)
+                return &t->v[k];                        /* our own: restart it in place (no click) */
+            if (k < NVOICE) {
+                voice_kill(&vp->v[k]);
+                voice_trims += !full;                   /* (the load budget's quiet tail, not a steal) */
+            }
         }
     }
     if (t->p[P_ALLOC] || t->p[P_GLIDE]) {
@@ -498,12 +501,17 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             }
         }
     } else {
-        for (i = 0; i < np && best == np; i++) {
-            uint32_t k = (t->rr + i) % np;
-            if (!t->v[k].active)
+        uint32_t k = t->rr < np ? t->rr : t->rr % np;
+        for (i = 0; i < np; i++) {
+            if (!t->v[k].active) {
                 best = k;
+                break;
+            }
+            if (++k >= np)
+                k = 0;
         }
-        t->rr = (uint8_t)((best == np ? t->rr : best) + 1u) % np;
+        k = (best == np ? t->rr : best) + 1u;
+        t->rr = (uint8_t)(k >= np ? k % np : k);
     }
     if (best < np)
         return &t->v[best];
@@ -678,12 +686,12 @@ static volatile uint8_t asleep_hit;                     /* (0.6.28) a note went 
                                                          * silenced track's voices end, it costs nothing) */
 static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
 {
-    uint32_t any = 0, i, mode = trk_vmode(t);
-    if ((uint32_t)(t - trk) >= trk_live && !t->p[P_MUTE]) {
+    uint32_t any = 0, i, mode = trk_vmode(t), ti = trk_index(t);
+    if (ti >= trk_live && !t->p[P_MUTE]) {
         asleep_hit = 1;                                 /* (0.6.28) a note for a track asleep: the UI says so */
         return;
     }
-    if (t->p[P_MUTE] || ((trk_hush >> ((uint32_t)(t - trk) % NTRK)) & 1u) ||
+    if (t->p[P_MUTE] || ((trk_hush >> ti) & 1u) ||
         (t->engine == ENGI_DRUM && drum_muted(note)))   /* (DRUM: its group mutes) */
         return;
     if (pfx_note(t, note, vel))                         /* the punch-in effects (pfx.c): a repeat holds the track */
@@ -883,7 +891,7 @@ static void engine_block(track_t *t)
 /* (0.6.13) the sound a track had before a load (ui.c load_begin, the main loop, before it writes the new values): the
  * fade renders with all of it, not only its engine's values (pe_old): the filter, its envelope, the LFO .. as they were.
  * One at a time (a load is one track's; a section's six: the others fade on pe_old as before) */
-static int16_t xf_snap[P_COUNT];
+static int8_t xf_snap[P_COUNT];
 static volatile uint8_t xf_snap_t = 0xFFu;              /* its track, 0xFF none */
 /* (0.6.13) a sound loaded (a preset, a user preset, a section: seq.c panic_req): what still sounds fades out over
  * XF_BLOCKS on the values it had (as an engine switch does), not its release on the new sound's (its filter, its
@@ -900,7 +908,7 @@ static void trk_fade_out(track_t *t)
         t->xf_on = 1;
         t->xf = t->xf_len = t->eng_req != t->engine ? XF_ENG : XF_BLOCKS;   /* (0.6.41: another engine, longer) */
         t->xf_dip = 0;
-    } else if (xf_snap_t == (uint32_t)(t - trk)) {
+    } else if (xf_snap_t == trk_index(t)) {
         xf_snap_t = 0xFFu;                              /* (nothing to fade: no snapshot left for a later one) */
     }
 }
@@ -962,40 +970,70 @@ static uint32_t drift_clk[NTRK];
 /* render one block of a part into out (cleared here); returns the voices rendered */
 /* Channel bend is live performance state, outside projects/presets. Q8 semitones. */
 static int32_t midi_bend_q8[NTRK], midi_bend_target[NTRK];
+static uint32_t track_render_body(track_t *t, int32_t *out, uint32_t n, uint32_t ti, uint32_t fade);
+static __attribute__((noinline)) uint32_t track_render_snap(track_t *t, int32_t *out, uint32_t n, uint32_t ti)
+{
+    int16_t p_new[P_COUNT];
+    uint32_t i, nr;
+    memcpy(p_new, t->p, sizeof p_new);
+    for (i = 0; i < P_COUNT; i++)
+        t->p[i] = xf_snap[i];
+    nr = track_render_body(t, out, n, ti, 1u);
+    memcpy(t->p, p_new, sizeof p_new);
+    if (!--t->xf)
+        xf_snap_t = 0xFFu;                              /* (faded out: the snapshot done with) */
+    return nr;
+}
 static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 {
-    const engine_t *e = ENGINES[t->engine];
-    const int16_t *p = t->p;
-    uint32_t i;
-    int32_t lfo = mulq15(t->lfo_val, t->lfo_fade);
-    /* TUNE in cents: whole 1/16 semitones in the pitch, the rest as a fine factor (no dead zone) */
-    int32_t tune = song.g[G_TUNE] >= 0 ? song.g[G_TUNE] * 16 / 100 : -((-song.g[G_TUNE] * 16 + 99) / 100);
-    int32_t tune_fine = (song.g[G_TUNE] * 16 - tune * 100) * 2367 / 16000;   /* rest, in 1/4096 (1 ct = 2.367) */
-    int32_t bend, bend16, bend_fine;
-    uint32_t ti = (uint32_t)(t - trk);
-    if (ENGINES[eng_idx(t->eng_req)] == &ENG_DRUM) {
-        midi_bend_q8[ti] = midi_bend_target[ti] = 0;
-    } else {
-        int32_t d = midi_bend_target[ti] - midi_bend_q8[ti];
-        /* ~6 ms smoothing, with an exact landing (no permanent small offset). */
-        midi_bend_q8[ti] += d > 0 ? (d < 4 ? d : (d + 3) / 4) : (d > -4 ? d : (d - 3) / 4);
-    }
-    bend = midi_bend_q8[ti];
-    bend16 = bend >= 0 ? bend / 16 : -((-bend + 15) / 16);
-    bend_fine = (bend - bend16 * 16) * 2367 / 2560;
-    uint32_t nr = 0, fade = t->xf_on && t->xf, snap = fade && xf_snap_t == ti;
-    int32_t damt;
-    int16_t pe_new[8], p_new[P_COUNT];
-    for (i = 0; i < n; i++)
-        out[i] = 0;
-    if (snap) {                                         /* (0.6.13) a sound load: the whole sound as it was */
-        memcpy(p_new, t->p, sizeof p_new);
-        memcpy(t->p, xf_snap, sizeof p_new);
-    } else if (fade)                                    /* engine switch: the old engine, its own values */
+    uint32_t ti = trk_index(t), fade = t->xf_on && t->xf;
+    if (fade) {
+        if (xf_snap_t == ti)
+            return track_render_snap(t, out, n, ti);
+        int16_t pe_new[8];
+        uint32_t i, nr;
         for (i = 0; i < 8u; i++) {
             pe_new[i] = t->p[P_E0 + i];
             t->p[P_E0 + i] = t->pe_old[i];
         }
+        nr = track_render_body(t, out, n, ti, 1u);
+        for (i = 0; i < 8u; i++)
+            t->p[P_E0 + i] = pe_new[i];
+        t->xf--;
+        return nr;
+    }
+    return track_render_body(t, out, n, ti, 0u);
+}
+static uint32_t track_render_body(track_t *t, int32_t *out, uint32_t n, uint32_t ti, uint32_t fade)
+{
+    const engine_t *e = ENGINES[t->engine];
+    const int16_t *p = t->p;
+    uint32_t i, nr = 0;
+    int32_t lfo = mulq15(t->lfo_val, t->lfo_fade);
+    /* TUNE in cents: whole 1/16 semitones in the pitch, the rest as a fine factor (no dead zone) */
+    int32_t gt = song.g[G_TUNE], tune = 0, tune_fine = 0;
+    int32_t bend = 0, bend16 = 0, bend_fine = 0;
+    int32_t damt;
+    if (gt) {
+        tune = gt >= 0 ? gt * 16 / 100 : -((-gt * 16 + 99) / 100);
+        tune_fine = (gt * 16 - tune * 100) * 2367 / 16000;   /* rest, in 1/4096 (1 ct = 2.367) */
+    }
+    if (midi_bend_q8[ti] | midi_bend_target[ti]) {
+        if (ENGINES[eng_idx(t->eng_req)] == &ENG_DRUM) {
+            midi_bend_q8[ti] = midi_bend_target[ti] = 0;
+        } else {
+            int32_t d = midi_bend_target[ti] - midi_bend_q8[ti];
+            /* ~6 ms smoothing, with an exact landing (no permanent small offset). */
+            midi_bend_q8[ti] += d > 0 ? (d < 4 ? d : (d + 3) / 4) : (d > -4 ? d : (d - 3) / 4);
+        }
+        bend = midi_bend_q8[ti];
+        if (bend) {
+            bend16 = bend >= 0 ? bend >> 4 : -((-bend + 15) >> 4);
+            bend_fine = (bend - bend16 * 16) * 2367 / 2560;
+        }
+    }
+    for (i = 0; i < n; i++)
+        out[i] = 0;
     track_lfo_tick(t);
     {   /* (0.6.50) MORPH slewed (at most 3 of the knob's steps a block) and ramped by the engines across the block */
         int32_t g = clamp(p[P_MORPH], 0, 127) << 8, c = t->mo_cur;
@@ -1089,20 +1127,13 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     }
     if (nr && e == &ENG_DRUM)                           /* (0.6.16) DRUM-X: DRV and the knee on the kit's sum */
         drum_bus(t, out, n);
-    if (nr && (t->p[P_FTYPE] || t->p[P_FCUT] < 127 || t->p[P_FRES] || tf_on[(uint32_t)(t - trk) % NTRK] ||
+    if (nr && (t->p[P_FTYPE] || t->p[P_FCUT] < 127 || t->p[P_FRES] || tf_on[ti] ||
                ((e == &ENG_WHEEL || e == &ENG_DRUM) && (t->p[P_LD_FLT] || t->p[P_ED_FLT])) ||   /* (0.6.81: their
                                                          * only filter, for the LFO / ENV -> FILTER) */
-               tf_xb[(uint32_t)(t - trk) % NTRK] || tf_cmb[(uint32_t)(t - trk) % NTRK]))
+               tf_xb[ti] || tf_cmb[ti]))
         /* (JIANT 0.5) the FILTER (track_post); 0.6.8: and a block more to leave the chain (track_filter's fade) */
         track_post(t, e, out, n);
-    if (snap)
-        memcpy(t->p, p_new, sizeof p_new);
-    else if (fade)
-        for (i = 0; i < 8u; i++)
-            t->p[P_E0 + i] = pe_new[i];
     if (!fade && t->xin)
         t->xin--;                                       /* (0.6.41) the fade-in's next block */
-    if (fade && !--t->xf && snap)
-        xf_snap_t = 0xFFu;                              /* (faded out: the snapshot done with) */
     return nr;
 }
