@@ -1,0 +1,688 @@
+{
+  "schema": "open-xy.catalog-packages",
+  "schema_version": 1,
+  "device": "op-xy",
+  "format": 4,
+  "interface": "1.8",
+  "imports": {
+    "open-xy": "1.8"
+  },
+  "packages": [
+    {
+      "id": "jiantanalog",
+      "name": "jiantanalog",
+      "kind": "synth",
+      "file": "jiantanalog.xymod",
+      "bytes": 58592,
+      "sha256": "fd44e67748a8e6950b4a7e9ca6ea2cbcb97e77fbdc3e929c7245824658db054d",
+      "crc32": "cef1ee71",
+      "format": 4,
+      "interface": "1.0",
+      "imports": {
+        "open-xy": "1.0"
+      },
+      "version": "0.0.0",
+      "sdk": "2.0",
+      "own_page": true,
+      "has_gui_part": true,
+      "has_l2": true,
+      "needs": [
+        "content.artwork",
+        "content.presets",
+        "content.catalog"
+      ],
+      "memory": {
+        "audio": {
+          "code": 25596,
+          "data": 0,
+          "working": 4651,
+          "load_overhead": 91360
+        },
+        "gui": {
+          "code": 9250,
+          "data": 122,
+          "working": 4612,
+          "load_overhead": 91360,
+          "page": 772
+        }
+      },
+      "content": [
+        {
+          "path": "display/jiantanalog.svg",
+          "bytes": 16841
+        },
+        {
+          "path": "presets/jiantanalog/default.json",
+          "bytes": 1342
+        }
+      ],
+      "licence": "GPL-3.0",
+      "description": "Eight oscillator voices through two filters: a clean pair of poles, or an acid ladder.",
+      "title": "Analog"
+    },
+    {
+      "id": "jiantanimal",
+      "name": "jiantanimal",
+      "kind": "synth",
+      "file": "jiantanimal.xymod",
+      "bytes": 75600,
+      "sha256": "a94fbf7e95a77e1db81281aabaf928a1292acd39d92875370fcf4116839f38b2",
+      "crc32": "6be0b116",
+      "format": 4,
+      "interface": "1.0",
+      "imports": {
+        "open-xy": "1.0"
+      },
+      "version": "0.0.0",
+      "sdk": "2.0",
+      "own_page": true,
+      "has_gui_part": true,
+      "has_l2": true,
+      "needs": [
+        "content.artwork",
+        "content.presets",
+        "content.catalog"
+      ],
+      "memory": {
+        "audio": {
+          "code": 24680,
+          "data": 0,
+          "working": 4795,
+          "load_overhead": 108368
+        },
+        "gui": {
+          "code": 20258,
+          "data": 122,
+          "working": 5540,
+          "load_overhead": 108368,
+          "page": 996
+        }
+      },
+      "content": [
+        {
+          "path": "display/jiantanimal.svg",
+          "bytes": 20687
+        },
+        {
+          "path": "presets/jiantanimal/default.json",
+          "bytes": 1341
+        }
+      ],
+      "licence": "GPL-3.0",
+      "description": "Twenty-four animals, none of them a sample: a small body, and a call of syllables.",
+      "title": "Animal"
+    },
+    {
+      "id": "jiantchords",
+      "name": "jiantchords",
+      "kind": "synth",
+      "file": "jiantchords.xymod",
+      "bytes": 45024,
+      "sha256": "850727723223d8db50f6c15740a9d1f81cc91496c9cc94d70afc766cddb3d389",
+      "crc32": "99427a0c",
+      "format": 4,
+      "interface": "1.0",
+      "imports": {
+        "open-xy": "1.0"
+      },
+      "version": "0.0.0",
+      "sdk": "2.0",
+      "own_page": true,
+      "has_gui_part": true,
+      "has_l2": true,
+      "needs": [
+        "content.artwork",
+        "content.presets",
+        "content.catalog"
+      ],
+      "memory": {
+        "audio": {
+          "code": 5212,
+          "data": 0,
+          "working": 5587,
+          "load_overhead": 77792
+        },
+        "gui": {
+          "code": 9606,
+          "data": 122,
+          "working": 5364,
+          "load_overhead": 77792,
+          "page": 1444
+        }
+      },
+      "content": [
+        {
+          "path": "display/jiantchords.svg",
+          "bytes": 22370
+        },
+        {
+          "path": "presets/jiantchords/default.json",
+          "bytes": 1343
+        }
+      ],
+      "licence": "GPL-3.0",
+      "description": "A key is a chord; a held key is a progression with a rhythm of its own, in the song's time.",
+      "title": "Chords"
+    },
+    {
+      "id": "jiantdrumx",
+      "name": "jiantdrumx",
+      "kind": "drum",
+      "file": "jiantdrumx.xymod",
+      "bytes": 96032,
+      "sha256": "91de5642e353b8bcfbea2cb6f4a63a82281fca49bff7be91bf12a569a1f1e70d",
+      "crc32": "e9d92fb4",
+      "format": 4,
+      "interface": "1.0",
+      "imports": {
+        "open-xy": "1.0"
+      },
+      "version": "0.0.0",
+      "sdk": "2.0",
+      "own_page": true,
+      "has_gui_part": false,
+      "has_l2": true,
+      "needs": [
+        "content.artwork",
+        "content.presets",
+        "content.catalog"
+      ],
+      "memory": {
+        "audio": {
+          "code": 37886,
+          "data": 14798,
+          "working": 0,
+          "load_overhead": 128800
+        },
+        "gui": {
+          "code": 37886,
+          "data": 14798,
+          "working": 0,
+          "load_overhead": 128800,
+          "page": 0
+        }
+      },
+      "content": [
+        {
+          "path": "display/jiantdrumx.svg",
+          "bytes": 43669
+        },
+        {
+          "path": "presets/jiantdrumx/default.json",
+          "bytes": 1350
+        }
+      ],
+      "licence": "GPL-3.0",
+      "description": "Nine kits of eight sounds, none of them a sample: a kick to a cowbell on every eight keys.",
+      "title": "DrumX"
+    },
+    {
+      "id": "jiantelectric",
+      "name": "jiantelectric",
+      "kind": "synth",
+      "file": "jiantelectric.xymod",
+      "bytes": 55072,
+      "sha256": "48c0624509afda62baaa09ec3b0f37420ffcb71b260b0bce342ae58e20c1f71e",
+      "crc32": "331a5db4",
+      "format": 4,
+      "interface": "1.0",
+      "imports": {
+        "open-xy": "1.0"
+      },
+      "version": "0.0.0",
+      "sdk": "2.0",
+      "own_page": true,
+      "has_gui_part": true,
+      "has_l2": true,
+      "needs": [
+        "content.artwork",
+        "content.presets",
+        "content.catalog"
+      ],
+      "memory": {
+        "audio": {
+          "code": 8320,
+          "data": 0,
+          "working": 11347,
+          "load_overhead": 87840
+        },
+        "gui": {
+          "code": 11410,
+          "data": 122,
+          "working": 6288,
+          "load_overhead": 87840,
+          "page": 756
+        }
+      },
+      "content": [
+        {
+          "path": "display/jiantelectric.svg",
+          "bytes": 28404
+        },
+        {
+          "path": "presets/jiantelectric/default.json",
+          "bytes": 1339
+        }
+      ],
+      "licence": "GPL-3.0",
+      "description": "An electric bass, an upright and an electric guitar, string by string, with the amp and its speaker.",
+      "title": "Strings"
+    },
+    {
+      "id": "jiantfm6",
+      "name": "jiantfm6",
+      "kind": "synth",
+      "file": "jiantfm6.xymod",
+      "bytes": 74032,
+      "sha256": "2c038bed2b849419a2de5a6262bca522f42fbcbf74f2b27ae3ed978201fdb807",
+      "crc32": "a80fa660",
+      "format": 4,
+      "interface": "1.0",
+      "imports": {
+        "open-xy": "1.0"
+      },
+      "version": "0.0.0",
+      "sdk": "2.0",
+      "own_page": true,
+      "has_gui_part": true,
+      "has_l2": true,
+      "needs": [
+        "content.artwork",
+        "content.presets",
+        "content.catalog"
+      ],
+      "memory": {
+        "audio": {
+          "code": 20492,
+          "data": 0,
+          "working": 4687,
+          "load_overhead": 106800
+        },
+        "gui": {
+          "code": 12678,
+          "data": 122,
+          "working": 6652,
+          "load_overhead": 106800,
+          "page": 868
+        }
+      },
+      "content": [
+        {
+          "path": "display/jiantfm6.svg",
+          "bytes": 33581
+        },
+        {
+          "path": "presets/jiantfm6/default.json",
+          "bytes": 1333
+        }
+      ],
+      "licence": "GPL-3.0",
+      "description": "Six operators in three pairs, each a modulator with its own fall on a carrier with its own.",
+      "title": "FM6"
+    },
+    {
+      "id": "jiantmath",
+      "name": "jiantmath",
+      "kind": "synth",
+      "file": "jiantmath.xymod",
+      "bytes": 82864,
+      "sha256": "7ae66c84fe15ba7b02b4dba0bcc2495efee04da11a9f7179bf85d9dd8430a1ee",
+      "crc32": "fd0d0d11",
+      "format": 4,
+      "interface": "1.0",
+      "imports": {
+        "open-xy": "1.0"
+      },
+      "version": "0.0.0",
+      "sdk": "2.0",
+      "own_page": true,
+      "has_gui_part": true,
+      "has_l2": true,
+      "needs": [
+        "content.artwork",
+        "content.presets",
+        "content.catalog"
+      ],
+      "memory": {
+        "audio": {
+          "code": 20732,
+          "data": 0,
+          "working": 4471,
+          "load_overhead": 115632
+        },
+        "gui": {
+          "code": 11766,
+          "data": 122,
+          "working": 10572,
+          "load_overhead": 115632,
+          "page": 1124
+        }
+      },
+      "content": [
+        {
+          "path": "display/jiantmath.svg",
+          "bytes": 42167
+        },
+        {
+          "path": "presets/jiantmath/default.json",
+          "bytes": 1336
+        }
+      ],
+      "licence": "GPL-3.0",
+      "description": "Formulas of smooth functions of the time: the note in tune, the song's clock in the slow half of each.",
+      "title": "Math"
+    },
+    {
+      "id": "jiantmodal",
+      "name": "jiantmodal",
+      "kind": "synth",
+      "file": "jiantmodal.xymod",
+      "bytes": 55040,
+      "sha256": "1ef7876447440bb2833dbfa6963b1a37452543794b7984544f8c9b1cc3d8f541",
+      "crc32": "d9d1399c",
+      "format": 4,
+      "interface": "1.0",
+      "imports": {
+        "open-xy": "1.0"
+      },
+      "version": "0.0.0",
+      "sdk": "2.0",
+      "own_page": true,
+      "has_gui_part": true,
+      "has_l2": true,
+      "needs": [
+        "content.artwork",
+        "content.presets",
+        "content.catalog"
+      ],
+      "memory": {
+        "audio": {
+          "code": 20416,
+          "data": 0,
+          "working": 5119,
+          "load_overhead": 87808
+        },
+        "gui": {
+          "code": 10206,
+          "data": 122,
+          "working": 4800,
+          "load_overhead": 87808,
+          "page": 868
+        }
+      },
+      "content": [
+        {
+          "path": "display/jiantmodal.svg",
+          "bytes": 17556
+        },
+        {
+          "path": "presets/jiantmodal/default.json",
+          "bytes": 1334
+        }
+      ],
+      "licence": "GPL-3.0",
+      "description": "Things that are struck: sixteen objects from a kalimba to a gong, from wood to metal.",
+      "title": "Modal"
+    },
+    {
+      "id": "jiantmutant",
+      "name": "jiantmutant",
+      "kind": "synth",
+      "file": "jiantmutant.xymod",
+      "bytes": 63984,
+      "sha256": "630c2259588a36169210924fd43ab97038cb16f232e69dcb87d98b0d2854077f",
+      "crc32": "156fb53b",
+      "format": 4,
+      "interface": "1.0",
+      "imports": {
+        "open-xy": "1.0"
+      },
+      "version": "0.0.0",
+      "sdk": "2.0",
+      "own_page": true,
+      "has_gui_part": true,
+      "has_l2": true,
+      "needs": [
+        "content.artwork",
+        "content.presets",
+        "content.catalog"
+      ],
+      "memory": {
+        "audio": {
+          "code": 24020,
+          "data": 0,
+          "working": 5047,
+          "load_overhead": 96752
+        },
+        "gui": {
+          "code": 10794,
+          "data": 122,
+          "working": 5688,
+          "load_overhead": 96752,
+          "page": 996
+        }
+      },
+      "content": [
+        {
+          "path": "display/jiantmutant.svg",
+          "bytes": 21561
+        },
+        {
+          "path": "presets/jiantmutant/default.json",
+          "bytes": 1341
+        }
+      ],
+      "licence": "GPL-3.0",
+      "description": "A dense wave through a mouth that says two vowels in time, over a clean sub.",
+      "title": "Mutant"
+    },
+    {
+      "id": "jiantvocal",
+      "name": "jiantvocal",
+      "kind": "synth",
+      "file": "jiantvocal.xymod",
+      "bytes": 65776,
+      "sha256": "09349e95b1c83bd81f2e9c16ac8639c9ea822b959f6cc5092b0b19f61cd13bae",
+      "crc32": "9857aa2b",
+      "format": 4,
+      "interface": "1.0",
+      "imports": {
+        "open-xy": "1.0"
+      },
+      "version": "0.0.0",
+      "sdk": "2.0",
+      "own_page": true,
+      "has_gui_part": true,
+      "has_l2": true,
+      "needs": [
+        "content.artwork",
+        "content.presets",
+        "content.catalog"
+      ],
+      "memory": {
+        "audio": {
+          "code": 22756,
+          "data": 0,
+          "working": 4975,
+          "load_overhead": 98544
+        },
+        "gui": {
+          "code": 13270,
+          "data": 122,
+          "working": 5548,
+          "load_overhead": 98544,
+          "page": 868
+        }
+      },
+      "content": [
+        {
+          "path": "display/jiantvocal.svg",
+          "bytes": 22313
+        },
+        {
+          "path": "presets/jiantvocal/default.json",
+          "bytes": 1336
+        }
+      ],
+      "licence": "GPL-3.0",
+      "description": "A throat into three formants side by side: sung vowels, from a solo to an alien.",
+      "title": "Vocal"
+    },
+    {
+      "id": "jiantwave",
+      "name": "jiantwave",
+      "kind": "synth",
+      "file": "jiantwave.xymod",
+      "bytes": 79712,
+      "sha256": "3b82f27ddb38d7df67d1e0a7d5ec429fc2a74f239d97cc08ada91c2cb3c9db6c",
+      "crc32": "109d177f",
+      "format": 4,
+      "interface": "1.0",
+      "imports": {
+        "open-xy": "1.0"
+      },
+      "version": "0.0.0",
+      "sdk": "2.0",
+      "own_page": true,
+      "has_gui_part": true,
+      "has_l2": true,
+      "needs": [
+        "content.artwork",
+        "content.presets",
+        "content.catalog"
+      ],
+      "memory": {
+        "audio": {
+          "code": 25736,
+          "data": 0,
+          "working": 5695,
+          "load_overhead": 112480
+        },
+        "gui": {
+          "code": 22726,
+          "data": 122,
+          "working": 5200,
+          "load_overhead": 112480,
+          "page": 1188
+        }
+      },
+      "content": [
+        {
+          "path": "display/jiantwave.svg",
+          "bytes": 19363
+        },
+        {
+          "path": "presets/jiantwave/default.json",
+          "bytes": 1338
+        }
+      ],
+      "licence": "GPL-3.0",
+      "description": "Ten wavetables, eight ways to warp them, and scenes that move both by themselves.",
+      "title": "Wave"
+    },
+    {
+      "id": "jiantwest",
+      "name": "jiantwest",
+      "kind": "synth",
+      "file": "jiantwest.xymod",
+      "bytes": 65808,
+      "sha256": "4f043e52d2de0da9267ac27dfd8477b1d07d7bc79d754ca7d3b9cee5018866fe",
+      "crc32": "bf44496d",
+      "format": 4,
+      "interface": "1.0",
+      "imports": {
+        "open-xy": "1.0"
+      },
+      "version": "0.0.0",
+      "sdk": "2.0",
+      "own_page": true,
+      "has_gui_part": true,
+      "has_l2": true,
+      "needs": [
+        "content.artwork",
+        "content.presets",
+        "content.catalog"
+      ],
+      "memory": {
+        "audio": {
+          "code": 20184,
+          "data": 0,
+          "working": 4831,
+          "load_overhead": 98576
+        },
+        "gui": {
+          "code": 11658,
+          "data": 122,
+          "working": 6532,
+          "load_overhead": 98576,
+          "page": 964
+        }
+      },
+      "content": [
+        {
+          "path": "display/jiantwest.svg",
+          "bytes": 27139
+        },
+        {
+          "path": "presets/jiantwest/default.json",
+          "bytes": 1342
+        }
+      ],
+      "licence": "GPL-3.0",
+      "description": "One sine bent by another, folded over itself, through a low pass gate that opens and goes out like a light.",
+      "title": "West"
+    },
+    {
+      "id": "jiantwheel",
+      "name": "jiantwheel",
+      "kind": "synth",
+      "file": "jiantwheel.xymod",
+      "bytes": 75776,
+      "sha256": "d666a9020955a7b9e8983d187b67cb85f88c7690eb600e0cb7b3ae320ecbad49",
+      "crc32": "f4d2eeb6",
+      "format": 4,
+      "interface": "1.0",
+      "imports": {
+        "open-xy": "1.0"
+      },
+      "version": "0.0.0",
+      "sdk": "2.0",
+      "own_page": true,
+      "has_gui_part": true,
+      "has_l2": true,
+      "needs": [
+        "content.artwork",
+        "content.presets",
+        "content.catalog"
+      ],
+      "memory": {
+        "audio": {
+          "code": 20000,
+          "data": 0,
+          "working": 5335,
+          "load_overhead": 108544
+        },
+        "gui": {
+          "code": 11762,
+          "data": 122,
+          "working": 8936,
+          "load_overhead": 108544,
+          "page": 868
+        }
+      },
+      "content": [
+        {
+          "path": "display/jiantwheel.svg",
+          "bytes": 37657
+        },
+        {
+          "path": "presets/jiantwheel/default.json",
+          "bytes": 1343
+        }
+      ],
+      "licence": "GPL-3.0",
+      "description": "Eight drawbars through a rotating speaker, and eight spectra that move by themselves.",
+      "title": "Wheel"
+    }
+  ]
+}
