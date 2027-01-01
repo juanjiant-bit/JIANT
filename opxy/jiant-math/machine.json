@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "sdk": "^2.0",
+  "kind": "synth",
+  "description": "Formulas of smooth functions of the time: the note in tune, the song's clock in the slow half of each.",
+  "presetDefaults": {
+    "amp": {
+      "attack": 0,
+      "decay": 0,
+      "sustain": 32767,
+      "release": 7000
+    }
+  }
+}

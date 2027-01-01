@@ -1,0 +1,458 @@
+{
+  "schema": 2,
+  "id": "jiantwave",
+  "name": "Wave",
+  "parameters": [
+    {
+      "id": "scene",
+      "label": "Scene",
+      "default": 0.03125,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "saws",
+            "label": "Saws"
+          },
+          {
+            "id": "pwm",
+            "label": "PWM"
+          },
+          {
+            "id": "sync",
+            "label": "Sync"
+          },
+          {
+            "id": "vocal",
+            "label": "Vocal"
+          },
+          {
+            "id": "talk",
+            "label": "Talk"
+          },
+          {
+            "id": "pipe",
+            "label": "Pipe"
+          },
+          {
+            "id": "glass",
+            "label": "Glass"
+          },
+          {
+            "id": "fm",
+            "label": "FM"
+          },
+          {
+            "id": "brght",
+            "label": "Brght"
+          },
+          {
+            "id": "fold",
+            "label": "Fold"
+          },
+          {
+            "id": "steps",
+            "label": "Steps"
+          },
+          {
+            "id": "reso",
+            "label": "Reso"
+          },
+          {
+            "id": "robo",
+            "label": "Robo"
+          },
+          {
+            "id": "choir",
+            "label": "Choir"
+          },
+          {
+            "id": "bells",
+            "label": "Bells"
+          },
+          {
+            "id": "hive",
+            "label": "Hive"
+          }
+        ]
+      },
+      "slot": 0
+    },
+    {
+      "id": "pos",
+      "label": "Pos",
+      "default": 0.3,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 1
+    },
+    {
+      "id": "warp",
+      "label": "Warp",
+      "default": 0.3,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 2
+    },
+    {
+      "id": "move",
+      "label": "Move",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 3
+    },
+    {
+      "id": "table",
+      "label": "Table",
+      "default": 0.045454545454545456,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "own",
+            "label": "Own"
+          },
+          {
+            "id": "grow",
+            "label": "Grow"
+          },
+          {
+            "id": "n1",
+            "label": "1"
+          },
+          {
+            "id": "n2",
+            "label": "2"
+          },
+          {
+            "id": "n3",
+            "label": "3"
+          },
+          {
+            "id": "n4",
+            "label": "4"
+          },
+          {
+            "id": "n5",
+            "label": "5"
+          },
+          {
+            "id": "n6",
+            "label": "6"
+          },
+          {
+            "id": "n7",
+            "label": "7"
+          },
+          {
+            "id": "n8",
+            "label": "8"
+          },
+          {
+            "id": "n9",
+            "label": "9"
+          }
+        ]
+      },
+      "slot": 4,
+      "control": 0
+    },
+    {
+      "id": "type",
+      "label": "Type",
+      "default": 0.05555555555555555,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "own",
+            "label": "Own"
+          },
+          {
+            "id": "fm",
+            "label": "FM"
+          },
+          {
+            "id": "sync",
+            "label": "Sync"
+          },
+          {
+            "id": "bend",
+            "label": "Bend"
+          },
+          {
+            "id": "mirr",
+            "label": "Mirr"
+          },
+          {
+            "id": "sub",
+            "label": "Sub"
+          },
+          {
+            "id": "formt",
+            "label": "Formt"
+          },
+          {
+            "id": "ring",
+            "label": "Ring"
+          },
+          {
+            "id": "step",
+            "label": "Step"
+          }
+        ]
+      },
+      "slot": 5,
+      "control": 1
+    },
+    {
+      "id": "wide",
+      "label": "Wide",
+      "default": 0.16,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 6,
+      "control": 2
+    },
+    {
+      "id": "drive",
+      "label": "Drive",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 7,
+      "control": 3
+    }
+  ],
+  "presets": {
+    "Saws": {
+      "scene": 0.03125,
+      "pos": 0.3,
+      "warp": 0.3,
+      "move": 0.5,
+      "table": 0.045454545454545456,
+      "type": 0.05555555555555555,
+      "wide": 0.2,
+      "drive": 0
+    },
+    "PWM Pad": {
+      "scene": 0.09375,
+      "pos": 0.3,
+      "warp": 0.4,
+      "move": 0.6,
+      "table": 0.045454545454545456,
+      "type": 0.05555555555555555,
+      "wide": 0.2,
+      "drive": 0
+    },
+    "Sync Fall": {
+      "scene": 0.15625,
+      "pos": 0.3,
+      "warp": 0.5,
+      "move": 0.6,
+      "table": 0.045454545454545456,
+      "type": 0.05555555555555555,
+      "wide": 0.16,
+      "drive": 0.1
+    },
+    "Vocal": {
+      "scene": 0.21875,
+      "pos": 0.4,
+      "warp": 0.3,
+      "move": 0.6,
+      "table": 0.045454545454545456,
+      "type": 0.05555555555555555,
+      "wide": 0.2,
+      "drive": 0
+    },
+    "Organ": {
+      "scene": 0.34375,
+      "pos": 0.3,
+      "warp": 0.3,
+      "move": 0.4,
+      "table": 0.045454545454545456,
+      "type": 0.05555555555555555,
+      "wide": 0.16,
+      "drive": 0
+    },
+    "Glass": {
+      "scene": 0.40625,
+      "pos": 0.3,
+      "warp": 0.2,
+      "move": 0.5,
+      "table": 0.045454545454545456,
+      "type": 0.05555555555555555,
+      "wide": 0.25,
+      "drive": 0
+    },
+    "FM Fall": {
+      "scene": 0.46875,
+      "pos": 0.3,
+      "warp": 0.4,
+      "move": 0.6,
+      "table": 0.045454545454545456,
+      "type": 0.05555555555555555,
+      "wide": 0.16,
+      "drive": 0.1
+    },
+    "Steps": {
+      "scene": 0.65625,
+      "pos": 0.3,
+      "warp": 0.4,
+      "move": 0.6,
+      "table": 0.045454545454545456,
+      "type": 0.05555555555555555,
+      "wide": 0.16,
+      "drive": 0.1
+    },
+    "Choir": {
+      "scene": 0.84375,
+      "pos": 0.3,
+      "warp": 0.2,
+      "move": 0.5,
+      "table": 0.045454545454545456,
+      "type": 0.05555555555555555,
+      "wide": 0.4,
+      "drive": 0
+    },
+    "Hive": {
+      "scene": 0.96875,
+      "pos": 0.3,
+      "warp": 0.4,
+      "move": 0.6,
+      "table": 0.045454545454545456,
+      "type": 0.05555555555555555,
+      "wide": 0.6,
+      "drive": 0.1
+    }
+  },
+  "resources": {
+    "voiceBytes": 192,
+    "voiceAlignment": 4,
+    "voiceCapacity": 8,
+    "sharedBytes": 0,
+    "outputPeakQ31": 1073741824,
+    "display": {
+      "paths": 7,
+      "points": 36,
+      "nodes": 50,
+      "texts": 18,
+      "palette": 16,
+      "affine": 1,
+      "stateBytes": 108,
+      "stateAlignment": 4
+    },
+    "transport": 1
+  },
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "scene",
+        false,
+        [
+          "saws",
+          "pwm",
+          "sync",
+          "vocal",
+          "talk",
+          "pipe",
+          "glass",
+          "fm",
+          "brght",
+          "fold",
+          "steps",
+          "reso",
+          "robo",
+          "choir",
+          "bells",
+          "hive"
+        ]
+      ],
+      [
+        "pos",
+        false,
+        []
+      ],
+      [
+        "warp",
+        false,
+        []
+      ],
+      [
+        "move",
+        false,
+        []
+      ],
+      [
+        "table",
+        false,
+        [
+          "own",
+          "grow",
+          "n1",
+          "n2",
+          "n3",
+          "n4",
+          "n5",
+          "n6",
+          "n7",
+          "n8",
+          "n9"
+        ]
+      ],
+      [
+        "type",
+        false,
+        [
+          "own",
+          "fm",
+          "sync",
+          "bend",
+          "mirr",
+          "sub",
+          "formt",
+          "ring",
+          "step"
+        ]
+      ],
+      [
+        "wide",
+        false,
+        []
+      ],
+      [
+        "drive",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
+}

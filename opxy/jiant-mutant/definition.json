@@ -1,0 +1,399 @@
+{
+  "schema": 2,
+  "id": "jiantmutant",
+  "name": "Mutant",
+  "parameters": [
+    {
+      "id": "mutant",
+      "label": "Mutant",
+      "default": 0.09375,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "yoy",
+            "label": "Yoy"
+          },
+          {
+            "id": "wub",
+            "label": "Wub"
+          },
+          {
+            "id": "grwl",
+            "label": "Grwl"
+          },
+          {
+            "id": "ridm",
+            "label": "Ridm"
+          },
+          {
+            "id": "metal",
+            "label": "Metal"
+          },
+          {
+            "id": "crsh",
+            "label": "Crsh"
+          },
+          {
+            "id": "oiboi",
+            "label": "OiBoi"
+          },
+          {
+            "id": "squel",
+            "label": "Squel"
+          },
+          {
+            "id": "wow",
+            "label": "Wow"
+          },
+          {
+            "id": "yoyo",
+            "label": "Yoyo"
+          },
+          {
+            "id": "stutr",
+            "label": "Stutr"
+          },
+          {
+            "id": "drop",
+            "label": "Drop"
+          },
+          {
+            "id": "bell",
+            "label": "Bell"
+          },
+          {
+            "id": "rise",
+            "label": "Rise"
+          },
+          {
+            "id": "lp",
+            "label": "LP"
+          },
+          {
+            "id": "nerv",
+            "label": "Nerv"
+          }
+        ]
+      },
+      "slot": 0
+    },
+    {
+      "id": "speed",
+      "label": "Speed",
+      "default": 0.4375,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "n1bar",
+            "label": "1bar"
+          },
+          {
+            "id": "n1_2",
+            "label": "1/2"
+          },
+          {
+            "id": "n1_4",
+            "label": "1/4"
+          },
+          {
+            "id": "n1_8",
+            "label": "1/8"
+          },
+          {
+            "id": "n1_8t",
+            "label": "1/8T"
+          },
+          {
+            "id": "n1_16",
+            "label": "1/16"
+          },
+          {
+            "id": "n1_16t",
+            "label": "1/16T"
+          },
+          {
+            "id": "n1_32",
+            "label": "1/32"
+          }
+        ]
+      },
+      "slot": 1
+    },
+    {
+      "id": "dirt",
+      "label": "Dirt",
+      "default": 0.4,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 2
+    },
+    {
+      "id": "mouth",
+      "label": "Mouth",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 3
+    },
+    {
+      "id": "bend",
+      "label": "Bend",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 4,
+      "control": 0
+    },
+    {
+      "id": "sub",
+      "label": "Sub",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 5,
+      "control": 1
+    },
+    {
+      "id": "crush",
+      "label": "Crush",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 6,
+      "control": 2
+    },
+    {
+      "id": "drive",
+      "label": "Drive",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 7,
+      "control": 3
+    }
+  ],
+  "presets": {
+    "Wub": {
+      "mutant": 0.09375,
+      "speed": 0.4375,
+      "dirt": 0.4,
+      "mouth": 0.5,
+      "bend": 0.5,
+      "sub": 0.5,
+      "crush": 0,
+      "drive": 0
+    },
+    "Yoy": {
+      "mutant": 0.03125,
+      "speed": 0.4375,
+      "dirt": 0.5,
+      "mouth": 0.5,
+      "bend": 0.5,
+      "sub": 0.5,
+      "crush": 0,
+      "drive": 0.1
+    },
+    "Growl": {
+      "mutant": 0.15625,
+      "speed": 0.4375,
+      "dirt": 0.6,
+      "mouth": 0.45,
+      "bend": 0.6,
+      "sub": 0.5,
+      "crush": 0.1,
+      "drive": 0.2
+    },
+    "Riddim": {
+      "mutant": 0.21875,
+      "speed": 0.4375,
+      "dirt": 0.5,
+      "mouth": 0.5,
+      "bend": 0.5,
+      "sub": 0.5,
+      "crush": 0,
+      "drive": 0.1
+    },
+    "Metal": {
+      "mutant": 0.28125,
+      "speed": 0.6875,
+      "dirt": 0.6,
+      "mouth": 0.55,
+      "bend": 0.6,
+      "sub": 0.4,
+      "crush": 0.2,
+      "drive": 0.2
+    },
+    "Oi Boi": {
+      "mutant": 0.40625,
+      "speed": 0.4375,
+      "dirt": 0.4,
+      "mouth": 0.5,
+      "bend": 0.5,
+      "sub": 0.5,
+      "crush": 0,
+      "drive": 0
+    },
+    "Slow Wow": {
+      "mutant": 0.53125,
+      "speed": 0.1875,
+      "dirt": 0.3,
+      "mouth": 0.45,
+      "bend": 0.5,
+      "sub": 0.6,
+      "crush": 0,
+      "drive": 0
+    },
+    "Stutter": {
+      "mutant": 0.65625,
+      "speed": 0.3125,
+      "dirt": 0.5,
+      "mouth": 0.5,
+      "bend": 0.5,
+      "sub": 0.5,
+      "crush": 0.1,
+      "drive": 0.1
+    },
+    "Low Pass": {
+      "mutant": 0.90625,
+      "speed": 0.4375,
+      "dirt": 0.4,
+      "mouth": 0.5,
+      "bend": 0.5,
+      "sub": 0.6,
+      "crush": 0,
+      "drive": 0
+    },
+    "Nerve": {
+      "mutant": 0.96875,
+      "speed": 0.5625,
+      "dirt": 0.7,
+      "mouth": 0.5,
+      "bend": 0.6,
+      "sub": 0.5,
+      "crush": 0.2,
+      "drive": 0.3
+    }
+  },
+  "resources": {
+    "voiceBytes": 120,
+    "voiceAlignment": 4,
+    "voiceCapacity": 8,
+    "sharedBytes": 0,
+    "outputPeakQ31": 1073741824,
+    "display": {
+      "paths": 4,
+      "points": 64,
+      "nodes": 65,
+      "texts": 17,
+      "palette": 16,
+      "affine": 1,
+      "stateBytes": 108,
+      "stateAlignment": 4
+    },
+    "transport": 1
+  },
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "mutant",
+        false,
+        [
+          "yoy",
+          "wub",
+          "grwl",
+          "ridm",
+          "metal",
+          "crsh",
+          "oiboi",
+          "squel",
+          "wow",
+          "yoyo",
+          "stutr",
+          "drop",
+          "bell",
+          "rise",
+          "lp",
+          "nerv"
+        ]
+      ],
+      [
+        "speed",
+        false,
+        [
+          "n1bar",
+          "n1_2",
+          "n1_4",
+          "n1_8",
+          "n1_8t",
+          "n1_16",
+          "n1_16t",
+          "n1_32"
+        ]
+      ],
+      [
+        "dirt",
+        false,
+        []
+      ],
+      [
+        "mouth",
+        false,
+        []
+      ],
+      [
+        "bend",
+        false,
+        []
+      ],
+      [
+        "sub",
+        false,
+        []
+      ],
+      [
+        "crush",
+        false,
+        []
+      ],
+      [
+        "drive",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
+}

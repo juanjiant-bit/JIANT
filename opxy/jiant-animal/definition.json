@@ -1,0 +1,399 @@
+{
+  "schema": 2,
+  "id": "jiantanimal",
+  "name": "Animal",
+  "parameters": [
+    {
+      "id": "animal",
+      "label": "Animal",
+      "default": 0.3541666666666667,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "crick",
+            "label": "Crick"
+          },
+          {
+            "id": "tcrik",
+            "label": "Tcrik"
+          },
+          {
+            "id": "katyd",
+            "label": "Katyd"
+          },
+          {
+            "id": "cicad",
+            "label": "Cicad"
+          },
+          {
+            "id": "treef",
+            "label": "TreeF"
+          },
+          {
+            "id": "toad",
+            "label": "Toad"
+          },
+          {
+            "id": "bullf",
+            "label": "BullF"
+          },
+          {
+            "id": "peck",
+            "label": "Peck"
+          },
+          {
+            "id": "cnry",
+            "label": "Cnry"
+          },
+          {
+            "id": "crdnl",
+            "label": "Crdnl"
+          },
+          {
+            "id": "dove",
+            "label": "Dove"
+          },
+          {
+            "id": "owl",
+            "label": "Owl"
+          },
+          {
+            "id": "peep",
+            "label": "Peep"
+          },
+          {
+            "id": "bat",
+            "label": "Bat"
+          },
+          {
+            "id": "cbird",
+            "label": "CBird"
+          },
+          {
+            "id": "monk",
+            "label": "Monk"
+          },
+          {
+            "id": "cbug",
+            "label": "CBug"
+          },
+          {
+            "id": "mosq",
+            "label": "Mosq"
+          },
+          {
+            "id": "bee",
+            "label": "Bee"
+          },
+          {
+            "id": "dog",
+            "label": "Dog"
+          },
+          {
+            "id": "wolf",
+            "label": "Wolf"
+          },
+          {
+            "id": "lion",
+            "label": "Lion"
+          },
+          {
+            "id": "purr",
+            "label": "Purr"
+          },
+          {
+            "id": "whal",
+            "label": "Whal"
+          }
+        ]
+      },
+      "slot": 0
+    },
+    {
+      "id": "size",
+      "label": "Size",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 1
+    },
+    {
+      "id": "mood",
+      "label": "Mood",
+      "default": 0.1,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 2
+    },
+    {
+      "id": "rate",
+      "label": "Rate",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 3
+    },
+    {
+      "id": "rough",
+      "label": "Rough",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 4,
+      "control": 0
+    },
+    {
+      "id": "tone",
+      "label": "Tone",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 5,
+      "control": 1
+    },
+    {
+      "id": "air",
+      "label": "Air",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 6,
+      "control": 2
+    },
+    {
+      "id": "drive",
+      "label": "Drive",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 7,
+      "control": 3
+    }
+  ],
+  "presets": {
+    "Canary": {
+      "animal": 0.3541666666666667,
+      "size": 0.5,
+      "mood": 0.1,
+      "rate": 0.5,
+      "rough": 0.5,
+      "tone": 0.5,
+      "air": 0,
+      "drive": 0
+    },
+    "Cricket": {
+      "animal": 0.020833333333333332,
+      "size": 0.5,
+      "mood": 0,
+      "rate": 0.5,
+      "rough": 0.5,
+      "tone": 0.5,
+      "air": 0,
+      "drive": 0
+    },
+    "Tree Frog": {
+      "animal": 0.1875,
+      "size": 0.5,
+      "mood": 0.1,
+      "rate": 0.5,
+      "rough": 0.5,
+      "tone": 0.5,
+      "air": 0,
+      "drive": 0
+    },
+    "Bullfrog": {
+      "animal": 0.2708333333333333,
+      "size": 0.5,
+      "mood": 0.1,
+      "rate": 0.5,
+      "rough": 0.5,
+      "tone": 0.5,
+      "air": 0,
+      "drive": 0
+    },
+    "Owl": {
+      "animal": 0.4791666666666667,
+      "size": 0.5,
+      "mood": 0.05,
+      "rate": 0.5,
+      "rough": 0.5,
+      "tone": 0.5,
+      "air": 0.1,
+      "drive": 0
+    },
+    "Bird Machine": {
+      "animal": 0.6041666666666666,
+      "size": 0.5,
+      "mood": 0.2,
+      "rate": 0.5,
+      "rough": 0.5,
+      "tone": 0.5,
+      "air": 0,
+      "drive": 0.1
+    },
+    "Dog": {
+      "animal": 0.8125,
+      "size": 0.5,
+      "mood": 0.2,
+      "rate": 0.5,
+      "rough": 0.5,
+      "tone": 0.5,
+      "air": 0,
+      "drive": 0.1
+    },
+    "Wolf": {
+      "animal": 0.8541666666666666,
+      "size": 0.5,
+      "mood": 0.1,
+      "rate": 0.5,
+      "rough": 0.5,
+      "tone": 0.5,
+      "air": 0.1,
+      "drive": 0
+    },
+    "Lion": {
+      "animal": 0.8958333333333334,
+      "size": 0.4,
+      "mood": 0.4,
+      "rate": 0.5,
+      "rough": 0.5,
+      "tone": 0.5,
+      "air": 0.1,
+      "drive": 0.3
+    },
+    "Whale": {
+      "animal": 0.9791666666666666,
+      "size": 0.5,
+      "mood": 0.1,
+      "rate": 0.4,
+      "rough": 0.5,
+      "tone": 0.5,
+      "air": 0.1,
+      "drive": 0
+    }
+  },
+  "resources": {
+    "voiceBytes": 92,
+    "voiceAlignment": 4,
+    "voiceCapacity": 8,
+    "sharedBytes": 0,
+    "outputPeakQ31": 1073741824,
+    "display": {
+      "paths": 4,
+      "points": 64,
+      "nodes": 61,
+      "texts": 17,
+      "palette": 16,
+      "affine": 1,
+      "stateBytes": 108,
+      "stateAlignment": 4
+    }
+  },
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "animal",
+        false,
+        [
+          "crick",
+          "tcrik",
+          "katyd",
+          "cicad",
+          "treef",
+          "toad",
+          "bullf",
+          "peck",
+          "cnry",
+          "crdnl",
+          "dove",
+          "owl",
+          "peep",
+          "bat",
+          "cbird",
+          "monk",
+          "cbug",
+          "mosq",
+          "bee",
+          "dog",
+          "wolf",
+          "lion",
+          "purr",
+          "whal"
+        ]
+      ],
+      [
+        "size",
+        false,
+        []
+      ],
+      [
+        "mood",
+        false,
+        []
+      ],
+      [
+        "rate",
+        false,
+        []
+      ],
+      [
+        "rough",
+        false,
+        []
+      ],
+      [
+        "tone",
+        false,
+        []
+      ],
+      [
+        "air",
+        false,
+        []
+      ],
+      [
+        "drive",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
+}

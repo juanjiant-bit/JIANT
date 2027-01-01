@@ -1,0 +1,187 @@
+<g id="jiantwheel_panel">
+<circle cx="350" cy="162" r="0.6" fill="#4a4a5c"/>
+<circle cx="367" cy="209" r="0.6" fill="#4a4a5c"/>
+<circle cx="367" cy="55" r="0.6" fill="#4a4a5c"/>
+<circle cx="74" cy="136" r="0.6" fill="#4a4a5c"/>
+<circle cx="168" cy="210" r="0.6" fill="#4a4a5c"/>
+<circle cx="444" cy="134" r="0.6" fill="#4a4a5c"/>
+<circle cx="360" cy="120" r="0.6" fill="#4a4a5c"/>
+<circle cx="370" cy="203" r="0.6" fill="#4a4a5c"/>
+<circle cx="211" cy="176" r="0.6" fill="#4a4a5c"/>
+<circle cx="345" cy="182" r="0.6" fill="#4a4a5c"/>
+<circle cx="75" cy="97" r="0.6" fill="#4a4a5c"/>
+<circle cx="38" cy="125" r="0.6" fill="#4a4a5c"/>
+<circle cx="27" cy="47" r="0.6" fill="#4a4a5c"/>
+<circle cx="318" cy="200" r="0.6" fill="#4a4a5c"/>
+<circle cx="75" cy="153" r="0.6" fill="#4a4a5c"/>
+<circle cx="190" cy="143" r="0.6" fill="#4a4a5c"/>
+<path d="M10,47.859 L46,47.859 L46,60.555 L10,60.555 Z" fill="#a06cff"/>
+<text transform="matrix(1 0 0 1 14 57.82)" fill="#000000" font-family="UniversNextPro-Light" font-size="10px">BARS</text>
+<path d="M0,203.2 L480,203.2 L480,203.8 L0,203.8 Z" fill="#34343f"/>
+<text transform="matrix(1 0 0 1 406 216.5)" fill="#6a6a7c" font-family="UniversNextPro-Light" font-size="9px">JIANT WHEEL</text>
+<path id="jiantwheel_node_0" transform="matrix(1 0 0 1 240 128)" d="M0,-30 Q5.798,-29.147 11.481,-27.716 Q16.51,-24.709 21.213,-21.213 Q24.709,-16.51 27.716,-11.481 Q29.147,-5.798 30,0 Q29.147,5.798 27.716,11.481 Q24.709,16.51 21.213,21.213 Q16.51,24.709 11.481,27.716 Q5.798,29.147 0,30 Q-5.798,29.147 -11.481,27.716 Q-16.51,24.709 -21.213,21.213 Q-24.709,16.51 -27.716,11.481 Q-29.147,5.798 -30,0 Q-29.147,-5.798 -27.716,-11.481 Q-24.709,-16.51 -21.213,-21.213 Q-16.51,-24.709 -11.481,-27.716" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_node_1" transform="matrix(1 0 0 1 240 128)" d="M0,-32 Q6.184,-31.09 12.246,-29.564 Q17.611,-26.357 22.627,-22.627 Q26.357,-17.611 29.564,-12.246 Q31.09,-6.184 32,0 Q31.09,6.184 29.564,12.246 Q26.357,17.611 22.627,22.627 Q17.611,26.357 12.246,29.564 Q6.184,31.09 0,32 Q-6.184,31.09 -12.246,29.564 Q-17.611,26.357 -22.627,22.627 Q-26.357,17.611 -29.564,12.246 Q-31.09,6.184 -32,0 Q-31.09,-6.184 -29.564,-12.246 Q-26.357,-17.611 -22.627,-22.627 Q-17.611,-26.357 -12.246,-29.564" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_node_2" transform="matrix(1 0 0 1 240 128)" d="M0,-34 Q6.571,-33.033 13.011,-31.412 Q18.712,-28.004 24.042,-24.042 Q28.004,-18.712 31.412,-13.011 Q33.033,-6.571 34,0 Q33.033,6.571 31.412,13.011 Q28.004,18.712 24.042,24.042 Q18.712,28.004 13.011,31.412 Q6.571,33.033 0,34 Q-6.571,33.033 -13.011,31.412 Q-18.712,28.004 -24.042,24.042 Q-28.004,18.712 -31.412,13.011 Q-33.033,6.571 -34,0 Q-33.033,-6.571 -31.412,-13.011 Q-28.004,-18.712 -24.042,-24.042 Q-18.712,-28.004 -13.011,-31.412" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_node_3" transform="matrix(1 0 0 1 240 128)" d="M0,-36 Q6.957,-34.976 13.777,-33.26 Q19.812,-29.651 25.456,-25.456 Q29.651,-19.812 33.26,-13.777 Q34.976,-6.957 36,0 Q34.976,6.957 33.26,13.777 Q29.651,19.812 25.456,25.456 Q19.812,29.651 13.777,33.26 Q6.957,34.976 0,36 Q-6.957,34.976 -13.777,33.26 Q-19.812,29.651 -25.456,25.456 Q-29.651,19.812 -33.26,13.777 Q-34.976,6.957 -36,0 Q-34.976,-6.957 -33.26,-13.777 Q-29.651,-19.812 -25.456,-25.456 Q-19.812,-29.651 -13.777,-33.26" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_node_4" transform="matrix(1 0 0 1 240 128)" d="M0,-38 Q7.344,-36.919 14.542,-35.107 Q20.913,-31.299 26.87,-26.87 Q31.299,-20.913 35.107,-14.542 Q36.919,-7.344 38,0 Q36.919,7.344 35.107,14.542 Q31.299,20.913 26.87,26.87 Q20.913,31.299 14.542,35.107 Q7.344,36.919 0,38 Q-7.344,36.919 -14.542,35.107 Q-20.913,31.299 -26.87,26.87 Q-31.299,20.913 -35.107,14.542 Q-36.919,7.344 -38,0 Q-36.919,-7.344 -35.107,-14.542 Q-31.299,-20.913 -26.87,-26.87 Q-20.913,-31.299 -14.542,-35.107" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_node_5" transform="matrix(1 0 0 1 240 128)" d="M0,-40 Q7.73,-38.862 15.307,-36.955 Q22.014,-32.946 28.284,-28.284 Q32.946,-22.014 36.955,-15.307 Q38.862,-7.73 40,0 Q38.862,7.73 36.955,15.307 Q32.946,22.014 28.284,28.284 Q22.014,32.946 15.307,36.955 Q7.73,38.862 0,40 Q-7.73,38.862 -15.307,36.955 Q-22.014,32.946 -28.284,28.284 Q-32.946,22.014 -36.955,15.307 Q-38.862,7.73 -40,0 Q-38.862,-7.73 -36.955,-15.307 Q-32.946,-22.014 -28.284,-28.284 Q-22.014,-32.946 -15.307,-36.955" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_node_6" transform="matrix(1 0 0 1 240 128)" d="M0,-42 Q8.117,-40.805 16.073,-38.803 Q23.114,-34.593 29.698,-29.698 Q34.593,-23.114 38.803,-16.073 Q40.805,-8.117 42,0 Q40.805,8.117 38.803,16.073 Q34.593,23.114 29.698,29.698 Q23.114,34.593 16.073,38.803 Q8.117,40.805 0,42 Q-8.117,40.805 -16.073,38.803 Q-23.114,34.593 -29.698,29.698 Q-34.593,23.114 -38.803,16.073 Q-40.805,8.117 -42,0 Q-40.805,-8.117 -38.803,-16.073 Q-34.593,-23.114 -29.698,-29.698 Q-23.114,-34.593 -16.073,-38.803" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_node_7" transform="matrix(1 0 0 1 240 128)" d="M0,-44 Q8.503,-42.749 16.838,-40.651 Q24.215,-36.241 31.113,-31.113 Q36.241,-24.215 40.651,-16.838 Q42.749,-8.503 44,0 Q42.749,8.503 40.651,16.838 Q36.241,24.215 31.113,31.113 Q24.215,36.241 16.838,40.651 Q8.503,42.749 0,44 Q-8.503,42.749 -16.838,40.651 Q-24.215,36.241 -31.113,31.113 Q-36.241,24.215 -40.651,16.838 Q-42.749,8.503 -44,0 Q-42.749,-8.503 -40.651,-16.838 Q-36.241,-24.215 -31.113,-31.113 Q-24.215,-36.241 -16.838,-40.651" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_node_16" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_17" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_18" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_19" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_20" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_21" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_22" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_23" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_24" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_25" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_26" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_27" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_28" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_29" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_30" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_31" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_32" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_33" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_34" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_35" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_36" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_37" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_38" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_39" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_40" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_41" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_42" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_43" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_44" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_45" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_46" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_47" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_48" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_49" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_50" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_51" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_52" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_53" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_54" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_55" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_56" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_57" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_58" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_59" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_60" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_61" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_62" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_63" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L32,-0.5 L32,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_8" transform="matrix(1 0 0 1 240 128)" d="M0,-41.319 L4.324,-41.14 L8.57,-40.321 L12.653,-38.943 L16.523,-37.111 L20.16,-34.919 L23.563,-32.432 L26.725,-29.682 L29.62,-26.67 L32.197,-23.393 L34.395,-19.858 L36.157,-16.098 L37.453,-12.169 L38.295,-8.14 L38.731,-4.071 L38.833,0 L38.664,4.064 L38.26,8.132 L37.605,12.219 L36.637,16.312 L35.262,20.358 L33.387,24.257 L30.955,27.872 L27.966,31.059 L24.486,33.702 L20.633,35.737 L16.55,37.173 L12.373,38.079 L8.197,38.563 L4.071,38.738 L0,38.681 L-4.038,38.422 L-8.063,37.931 L-12.068,37.141 L-16.016,35.973 L-19.84,34.363 L-23.459,32.289 L-26.805,29.77 L-29.832,26.861 L-32.524,23.63 L-34.887,20.142 L-36.927,16.441 L-38.631,12.552 L-39.957,8.493 L-40.83,4.291 L-41.167,0 L-40.898,-4.299 L-39.992,-8.501 L-38.479,-12.503 L-36.447,-16.227 L-34.021,-19.642 L-31.334,-22.766 L-28.497,-25.659 L-25.565,-28.392 L-22.537,-31.02 L-19.367,-33.545 L-15.989,-35.911 L-12.349,-38.006 L-8.436,-39.688 L-4.291,-40.824 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_node_9" transform="matrix(1 0 0 1 240 128)" d="M0,-41.319 L4.324,-41.14 L8.57,-40.321 L12.653,-38.943 L16.523,-37.111 L20.16,-34.919 L23.563,-32.432 L26.725,-29.682 L29.62,-26.67 L32.197,-23.393 L34.395,-19.858 L36.157,-16.098 L37.453,-12.169 L38.295,-8.14 L38.731,-4.071 L38.833,0 L38.664,4.064 L38.26,8.132 L37.605,12.219 L36.637,16.312 L35.262,20.358 L33.387,24.257 L30.955,27.872 L27.966,31.059 L24.486,33.702 L20.633,35.737 L16.55,37.173 L12.373,38.079 L8.197,38.563 L4.071,38.738 L0,38.681 L-4.038,38.422 L-8.063,37.931 L-12.068,37.141 L-16.016,35.973 L-19.84,34.363 L-23.459,32.289 L-26.805,29.77 L-29.832,26.861 L-32.524,23.63 L-34.887,20.142 L-36.927,16.441 L-38.631,12.552 L-39.957,8.493 L-40.83,4.291 L-41.167,0 L-40.898,-4.299 L-39.992,-8.501 L-38.479,-12.503 L-36.447,-16.227 L-34.021,-19.642 L-31.334,-22.766 L-28.497,-25.659 L-25.565,-28.392 L-22.537,-31.02 L-19.367,-33.545 L-15.989,-35.911 L-12.349,-38.006 L-8.436,-39.688 L-4.291,-40.824 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_node_10" transform="matrix(1 0 0 1 240 128)" d="M0,-41.319 L4.324,-41.14 L8.57,-40.321 L12.653,-38.943 L16.523,-37.111 L20.16,-34.919 L23.563,-32.432 L26.725,-29.682 L29.62,-26.67 L32.197,-23.393 L34.395,-19.858 L36.157,-16.098 L37.453,-12.169 L38.295,-8.14 L38.731,-4.071 L38.833,0 L38.664,4.064 L38.26,8.132 L37.605,12.219 L36.637,16.312 L35.262,20.358 L33.387,24.257 L30.955,27.872 L27.966,31.059 L24.486,33.702 L20.633,35.737 L16.55,37.173 L12.373,38.079 L8.197,38.563 L4.071,38.738 L0,38.681 L-4.038,38.422 L-8.063,37.931 L-12.068,37.141 L-16.016,35.973 L-19.84,34.363 L-23.459,32.289 L-26.805,29.77 L-29.832,26.861 L-32.524,23.63 L-34.887,20.142 L-36.927,16.441 L-38.631,12.552 L-39.957,8.493 L-40.83,4.291 L-41.167,0 L-40.898,-4.299 L-39.992,-8.501 L-38.479,-12.503 L-36.447,-16.227 L-34.021,-19.642 L-31.334,-22.766 L-28.497,-25.659 L-25.565,-28.392 L-22.537,-31.02 L-19.367,-33.545 L-15.989,-35.911 L-12.349,-38.006 L-8.436,-39.688 L-4.291,-40.824 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_node_11" transform="matrix(1 0 0 1 240 128)" d="M0,-41.319 L4.324,-41.14 L8.57,-40.321 L12.653,-38.943 L16.523,-37.111 L20.16,-34.919 L23.563,-32.432 L26.725,-29.682 L29.62,-26.67 L32.197,-23.393 L34.395,-19.858 L36.157,-16.098 L37.453,-12.169 L38.295,-8.14 L38.731,-4.071 L38.833,0 L38.664,4.064 L38.26,8.132 L37.605,12.219 L36.637,16.312 L35.262,20.358 L33.387,24.257 L30.955,27.872 L27.966,31.059 L24.486,33.702 L20.633,35.737 L16.55,37.173 L12.373,38.079 L8.197,38.563 L4.071,38.738 L0,38.681 L-4.038,38.422 L-8.063,37.931 L-12.068,37.141 L-16.016,35.973 L-19.84,34.363 L-23.459,32.289 L-26.805,29.77 L-29.832,26.861 L-32.524,23.63 L-34.887,20.142 L-36.927,16.441 L-38.631,12.552 L-39.957,8.493 L-40.83,4.291 L-41.167,0 L-40.898,-4.299 L-39.992,-8.501 L-38.479,-12.503 L-36.447,-16.227 L-34.021,-19.642 L-31.334,-22.766 L-28.497,-25.659 L-25.565,-28.392 L-22.537,-31.02 L-19.367,-33.545 L-15.989,-35.911 L-12.349,-38.006 L-8.436,-39.688 L-4.291,-40.824 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_node_12" transform="matrix(1 0 0 1 240 128)" d="M0,-41.319 L4.324,-41.14 L8.57,-40.321 L12.653,-38.943 L16.523,-37.111 L20.16,-34.919 L23.563,-32.432 L26.725,-29.682 L29.62,-26.67 L32.197,-23.393 L34.395,-19.858 L36.157,-16.098 L37.453,-12.169 L38.295,-8.14 L38.731,-4.071 L38.833,0 L38.664,4.064 L38.26,8.132 L37.605,12.219 L36.637,16.312 L35.262,20.358 L33.387,24.257 L30.955,27.872 L27.966,31.059 L24.486,33.702 L20.633,35.737 L16.55,37.173 L12.373,38.079 L8.197,38.563 L4.071,38.738 L0,38.681 L-4.038,38.422 L-8.063,37.931 L-12.068,37.141 L-16.016,35.973 L-19.84,34.363 L-23.459,32.289 L-26.805,29.77 L-29.832,26.861 L-32.524,23.63 L-34.887,20.142 L-36.927,16.441 L-38.631,12.552 L-39.957,8.493 L-40.83,4.291 L-41.167,0 L-40.898,-4.299 L-39.992,-8.501 L-38.479,-12.503 L-36.447,-16.227 L-34.021,-19.642 L-31.334,-22.766 L-28.497,-25.659 L-25.565,-28.392 L-22.537,-31.02 L-19.367,-33.545 L-15.989,-35.911 L-12.349,-38.006 L-8.436,-39.688 L-4.291,-40.824 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_node_13" transform="matrix(1 0 0 1 240 128)" d="M0,-41.319 L4.324,-41.14 L8.57,-40.321 L12.653,-38.943 L16.523,-37.111 L20.16,-34.919 L23.563,-32.432 L26.725,-29.682 L29.62,-26.67 L32.197,-23.393 L34.395,-19.858 L36.157,-16.098 L37.453,-12.169 L38.295,-8.14 L38.731,-4.071 L38.833,0 L38.664,4.064 L38.26,8.132 L37.605,12.219 L36.637,16.312 L35.262,20.358 L33.387,24.257 L30.955,27.872 L27.966,31.059 L24.486,33.702 L20.633,35.737 L16.55,37.173 L12.373,38.079 L8.197,38.563 L4.071,38.738 L0,38.681 L-4.038,38.422 L-8.063,37.931 L-12.068,37.141 L-16.016,35.973 L-19.84,34.363 L-23.459,32.289 L-26.805,29.77 L-29.832,26.861 L-32.524,23.63 L-34.887,20.142 L-36.927,16.441 L-38.631,12.552 L-39.957,8.493 L-40.83,4.291 L-41.167,0 L-40.898,-4.299 L-39.992,-8.501 L-38.479,-12.503 L-36.447,-16.227 L-34.021,-19.642 L-31.334,-22.766 L-28.497,-25.659 L-25.565,-28.392 L-22.537,-31.02 L-19.367,-33.545 L-15.989,-35.911 L-12.349,-38.006 L-8.436,-39.688 L-4.291,-40.824 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_node_14" transform="matrix(1 0 0 1 240 128)" d="M0,-41.319 L4.324,-41.14 L8.57,-40.321 L12.653,-38.943 L16.523,-37.111 L20.16,-34.919 L23.563,-32.432 L26.725,-29.682 L29.62,-26.67 L32.197,-23.393 L34.395,-19.858 L36.157,-16.098 L37.453,-12.169 L38.295,-8.14 L38.731,-4.071 L38.833,0 L38.664,4.064 L38.26,8.132 L37.605,12.219 L36.637,16.312 L35.262,20.358 L33.387,24.257 L30.955,27.872 L27.966,31.059 L24.486,33.702 L20.633,35.737 L16.55,37.173 L12.373,38.079 L8.197,38.563 L4.071,38.738 L0,38.681 L-4.038,38.422 L-8.063,37.931 L-12.068,37.141 L-16.016,35.973 L-19.84,34.363 L-23.459,32.289 L-26.805,29.77 L-29.832,26.861 L-32.524,23.63 L-34.887,20.142 L-36.927,16.441 L-38.631,12.552 L-39.957,8.493 L-40.83,4.291 L-41.167,0 L-40.898,-4.299 L-39.992,-8.501 L-38.479,-12.503 L-36.447,-16.227 L-34.021,-19.642 L-31.334,-22.766 L-28.497,-25.659 L-25.565,-28.392 L-22.537,-31.02 L-19.367,-33.545 L-15.989,-35.911 L-12.349,-38.006 L-8.436,-39.688 L-4.291,-40.824 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_node_15" transform="matrix(1 0 0 1 240 128)" d="M0,-41.319 L4.324,-41.14 L8.57,-40.321 L12.653,-38.943 L16.523,-37.111 L20.16,-34.919 L23.563,-32.432 L26.725,-29.682 L29.62,-26.67 L32.197,-23.393 L34.395,-19.858 L36.157,-16.098 L37.453,-12.169 L38.295,-8.14 L38.731,-4.071 L38.833,0 L38.664,4.064 L38.26,8.132 L37.605,12.219 L36.637,16.312 L35.262,20.358 L33.387,24.257 L30.955,27.872 L27.966,31.059 L24.486,33.702 L20.633,35.737 L16.55,37.173 L12.373,38.079 L8.197,38.563 L4.071,38.738 L0,38.681 L-4.038,38.422 L-8.063,37.931 L-12.068,37.141 L-16.016,35.973 L-19.84,34.363 L-23.459,32.289 L-26.805,29.77 L-29.832,26.861 L-32.524,23.63 L-34.887,20.142 L-36.927,16.441 L-38.631,12.552 L-39.957,8.493 L-40.83,4.291 L-41.167,0 L-40.898,-4.299 L-39.992,-8.501 L-38.479,-12.503 L-36.447,-16.227 L-34.021,-19.642 L-31.334,-22.766 L-28.497,-25.659 L-25.565,-28.392 L-22.537,-31.02 L-19.367,-33.545 L-15.989,-35.911 L-12.349,-38.006 L-8.436,-39.688 L-4.291,-40.824 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<circle id="jiantwheel_node_64" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="8" fill="none" stroke="#ffffff" stroke-width="1.1"/>
+<circle id="jiantwheel_node_65" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="8" fill="none" stroke="#ffffff" stroke-width="1.1"/>
+<circle id="jiantwheel_node_66" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="8" fill="none" stroke="#ffffff" stroke-width="1.1"/>
+<circle id="jiantwheel_node_67" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="8" fill="none" stroke="#ffffff" stroke-width="1.1"/>
+<circle id="jiantwheel_node_68" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="8" fill="none" stroke="#ffffff" stroke-width="1.1"/>
+<circle id="jiantwheel_node_69" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="8" fill="none" stroke="#ffffff" stroke-width="1.1"/>
+<circle id="jiantwheel_node_70" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="8" fill="none" stroke="#ffffff" stroke-width="1.1"/>
+<circle id="jiantwheel_node_71" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="8" fill="none" stroke="#ffffff" stroke-width="1.1"/>
+<circle id="jiantwheel_node_72" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_73" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_74" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_75" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_76" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_77" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_78" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_79" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_80" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_81" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_82" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_83" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_84" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_85" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_86" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_87" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_88" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_89" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_90" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_91" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_92" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_93" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_94" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_95" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_96" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_97" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_98" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_99" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_100" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_101" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path d="M0,0 L480,0 L480,40 L0,40 Z" fill="#000000"/>
+<path id="jiantwheel_node_102" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_103" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_104" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_105" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_106" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_107" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_108" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_109" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_110" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_111" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_112" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_113" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_114" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_115" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_116" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_117" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwheel_node_118" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_119" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_120" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_121" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwheel_node_122" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<text id="jiantwheel_text_0" transform="matrix(1 0 0 1 5 10)" fill="#29bee7" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwheel_text_1" transform="matrix(1 0 0 1 125 10)" fill="#a06cff" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwheel_text_2" transform="matrix(1 0 0 1 245 10)" fill="#ff4a4a" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwheel_text_3" transform="matrix(1 0 0 1 365 10)" fill="#ffd339" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwheel_text_4" transform="matrix(1 0 0 1 65 17.4)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="20px">-</text>
+<text id="jiantwheel_text_5" transform="matrix(1 0 0 1 185 17.4)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="20px">-</text>
+<text id="jiantwheel_text_6" transform="matrix(1 0 0 1 305 17.4)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="20px">-</text>
+<text id="jiantwheel_text_7" transform="matrix(1 0 0 1 425 17.4)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="20px">-</text>
+<text id="jiantwheel_text_8" transform="matrix(1 0 0 1 5 33)" fill="#5c5c6c" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwheel_text_9" transform="matrix(1 0 0 1 125 33)" fill="#5c5c6c" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwheel_text_10" transform="matrix(1 0 0 1 245 33)" fill="#5c5c6c" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwheel_text_11" transform="matrix(1 0 0 1 365 33)" fill="#5c5c6c" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwheel_text_12" transform="matrix(1 0 0 1 65 33)" fill="#8a8a9c" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<text id="jiantwheel_text_13" transform="matrix(1 0 0 1 185 33)" fill="#8a8a9c" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<text id="jiantwheel_text_14" transform="matrix(1 0 0 1 305 33)" fill="#8a8a9c" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<text id="jiantwheel_text_15" transform="matrix(1 0 0 1 425 33)" fill="#8a8a9c" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<text id="jiantwheel_text_16" transform="matrix(1 0 0 1 53 201)" fill="#c8c8d4" font-family="UniversNextPro-Light" font-size="8px">-</text>
+<text id="jiantwheel_text_17" transform="matrix(1 0 0 1 105 201)" fill="#c8c8d4" font-family="UniversNextPro-Light" font-size="8px">-</text>
+<text id="jiantwheel_text_18" transform="matrix(1 0 0 1 157 201)" fill="#c8c8d4" font-family="UniversNextPro-Light" font-size="8px">-</text>
+<text id="jiantwheel_text_19" transform="matrix(1 0 0 1 209 201)" fill="#c8c8d4" font-family="UniversNextPro-Light" font-size="8px">-</text>
+<text id="jiantwheel_text_20" transform="matrix(1 0 0 1 261 201)" fill="#c8c8d4" font-family="UniversNextPro-Light" font-size="8px">-</text>
+<text id="jiantwheel_text_21" transform="matrix(1 0 0 1 313 201)" fill="#c8c8d4" font-family="UniversNextPro-Light" font-size="8px">-</text>
+<text id="jiantwheel_text_22" transform="matrix(1 0 0 1 365 201)" fill="#c8c8d4" font-family="UniversNextPro-Light" font-size="8px">-</text>
+<text id="jiantwheel_text_23" transform="matrix(1 0 0 1 417 201)" fill="#c8c8d4" font-family="UniversNextPro-Light" font-size="8px">-</text>
+<text id="jiantwheel_text_24" transform="matrix(1 0 0 1 10 216)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<path id="jiantwheel_palette_0" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#000000" stroke="#000000" stroke-width="1.2"/>
+<path id="jiantwheel_palette_1" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#3a3a44" stroke="#3a3a44" stroke-width="1.2"/>
+<path id="jiantwheel_palette_2" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#2f7fd0" stroke="#2f7fd0" stroke-width="1.2"/>
+<path id="jiantwheel_palette_3" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#29bee7" stroke="#29bee7" stroke-width="1.2"/>
+<path id="jiantwheel_palette_4" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#5a63ff" stroke="#5a63ff" stroke-width="1.2"/>
+<path id="jiantwheel_palette_5" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#a06cff" stroke="#a06cff" stroke-width="1.2"/>
+<path id="jiantwheel_palette_6" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#ff4a4a" stroke="#ff4a4a" stroke-width="1.2"/>
+<path id="jiantwheel_palette_7" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#ff8a18" stroke="#ff8a18" stroke-width="1.2"/>
+<path id="jiantwheel_palette_8" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#ffd339" stroke="#ffd339" stroke-width="1.2"/>
+<path id="jiantwheel_palette_9" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#061522" stroke="#2aa6e0" stroke-width="1.35"/>
+<path id="jiantwheel_palette_10" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#150d33" stroke="#8a5cff" stroke-width="1.35"/>
+<path id="jiantwheel_palette_11" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#360e18" stroke="#ff4a4a" stroke-width="1.35"/>
+<path id="jiantwheel_palette_12" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#4c220a" stroke="#ff8a18" stroke-width="1.35"/>
+<path id="jiantwheel_palette_13" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwheel_palette_14" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#5a5a6a" stroke="#5a5a6a" stroke-width="1.2"/>
+<path id="jiantwheel_palette_15" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#63470d" stroke="#ffd339" stroke-width="1.35"/>
+</g>

@@ -1,0 +1,419 @@
+{
+  "schema": 2,
+  "id": "jiantmath",
+  "name": "Math",
+  "parameters": [
+    {
+      "id": "formula",
+      "label": "Formla",
+      "default": 0.40625,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "tide",
+            "label": "Tide"
+          },
+          {
+            "id": "breth",
+            "label": "Breth"
+          },
+          {
+            "id": "drift",
+            "label": "Drift"
+          },
+          {
+            "id": "glass",
+            "label": "Glass"
+          },
+          {
+            "id": "octs",
+            "label": "Octs"
+          },
+          {
+            "id": "fifth",
+            "label": "Fifth"
+          },
+          {
+            "id": "minor",
+            "label": "Minor"
+          },
+          {
+            "id": "major",
+            "label": "Major"
+          },
+          {
+            "id": "sus",
+            "label": "Sus"
+          },
+          {
+            "id": "penta",
+            "label": "Penta"
+          },
+          {
+            "id": "tune",
+            "label": "Tune"
+          },
+          {
+            "id": "bells",
+            "label": "Bells"
+          },
+          {
+            "id": "pulse",
+            "label": "Pulse"
+          },
+          {
+            "id": "rise",
+            "label": "Rise"
+          },
+          {
+            "id": "dice",
+            "label": "Dice"
+          },
+          {
+            "id": "gale",
+            "label": "Gale"
+          }
+        ]
+      },
+      "slot": 0
+    },
+    {
+      "id": "energy",
+      "label": "Energy",
+      "default": 0.4,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 1
+    },
+    {
+      "id": "rate",
+      "label": "Rate",
+      "default": 0.65625,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "n2bar",
+            "label": "2bar"
+          },
+          {
+            "id": "n1bar",
+            "label": "1bar"
+          },
+          {
+            "id": "n3_4",
+            "label": "3/4"
+          },
+          {
+            "id": "n1_2",
+            "label": "1/2"
+          },
+          {
+            "id": "n3_8",
+            "label": "3/8"
+          },
+          {
+            "id": "n1_4",
+            "label": "1/4"
+          },
+          {
+            "id": "n3_16",
+            "label": "3/16"
+          },
+          {
+            "id": "n1_8",
+            "label": "1/8"
+          },
+          {
+            "id": "n3_32",
+            "label": "3/32"
+          },
+          {
+            "id": "n1_8t",
+            "label": "1/8T"
+          },
+          {
+            "id": "n1_16",
+            "label": "1/16"
+          },
+          {
+            "id": "n3_64",
+            "label": "3/64"
+          },
+          {
+            "id": "n1_16t",
+            "label": "1/16T"
+          },
+          {
+            "id": "n1_32",
+            "label": "1/32"
+          },
+          {
+            "id": "n1_32t",
+            "label": "1/32T"
+          },
+          {
+            "id": "n1_64",
+            "label": "1/64"
+          }
+        ]
+      },
+      "slot": 2
+    },
+    {
+      "id": "gate",
+      "label": "Gate",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 3
+    },
+    {
+      "id": "ratio",
+      "label": "Ratio",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 4,
+      "control": 0
+    },
+    {
+      "id": "fold",
+      "label": "Fold",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 5,
+      "control": 1
+    },
+    {
+      "id": "ring",
+      "label": "Ring",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 6,
+      "control": 2
+    },
+    {
+      "id": "drive",
+      "label": "Drive",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 7,
+      "control": 3
+    }
+  ],
+  "presets": {
+    "Minor Arp": {
+      "formula": 0.40625,
+      "energy": 0.4,
+      "rate": 0.65625,
+      "gate": 0.5,
+      "ratio": 0.5,
+      "fold": 0,
+      "ring": 0,
+      "drive": 0
+    },
+    "Tide": {
+      "formula": 0.03125,
+      "energy": 0.4,
+      "rate": 0.21875,
+      "gate": 0.5,
+      "ratio": 0.5,
+      "fold": 0,
+      "ring": 0,
+      "drive": 0
+    },
+    "Drift Bells": {
+      "formula": 0.71875,
+      "energy": 0.4,
+      "rate": 0.46875,
+      "gate": 0.5,
+      "ratio": 0.5,
+      "fold": 0,
+      "ring": 0.1,
+      "drive": 0
+    },
+    "Penta Run": {
+      "formula": 0.59375,
+      "energy": 0.35,
+      "rate": 0.65625,
+      "gate": 0.6,
+      "ratio": 0.5,
+      "fold": 0,
+      "ring": 0,
+      "drive": 0
+    },
+    "Old Bytebeat": {
+      "formula": 0.65625,
+      "energy": 0.5,
+      "rate": 0.65625,
+      "gate": 0.5,
+      "ratio": 0.5,
+      "fold": 0.2,
+      "ring": 0,
+      "drive": 0.1
+    },
+    "Pulse Bass": {
+      "formula": 0.78125,
+      "energy": 0.55,
+      "rate": 0.65625,
+      "gate": 0.5,
+      "ratio": 0.5,
+      "fold": 0.1,
+      "ring": 0,
+      "drive": 0.3
+    },
+    "Rise": {
+      "formula": 0.84375,
+      "energy": 0.5,
+      "rate": 0.34375,
+      "gate": 0.5,
+      "ratio": 0.5,
+      "fold": 0,
+      "ring": 0,
+      "drive": 0
+    },
+    "Gale": {
+      "formula": 0.96875,
+      "energy": 0.6,
+      "rate": 0.65625,
+      "gate": 0.5,
+      "ratio": 0.5,
+      "fold": 0.2,
+      "ring": 0.2,
+      "drive": 0.2
+    }
+  },
+  "resources": {
+    "voiceBytes": 56,
+    "voiceAlignment": 4,
+    "voiceCapacity": 8,
+    "sharedBytes": 0,
+    "outputPeakQ31": 1073741824,
+    "display": {
+      "paths": 4,
+      "points": 64,
+      "nodes": 197,
+      "texts": 17,
+      "palette": 16,
+      "affine": 1,
+      "stateBytes": 108,
+      "stateAlignment": 4
+    },
+    "transport": 1
+  },
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "formula",
+        false,
+        [
+          "tide",
+          "breth",
+          "drift",
+          "glass",
+          "octs",
+          "fifth",
+          "minor",
+          "major",
+          "sus",
+          "penta",
+          "tune",
+          "bells",
+          "pulse",
+          "rise",
+          "dice",
+          "gale"
+        ]
+      ],
+      [
+        "energy",
+        false,
+        []
+      ],
+      [
+        "rate",
+        false,
+        [
+          "n2bar",
+          "n1bar",
+          "n3_4",
+          "n1_2",
+          "n3_8",
+          "n1_4",
+          "n3_16",
+          "n1_8",
+          "n3_32",
+          "n1_8t",
+          "n1_16",
+          "n3_64",
+          "n1_16t",
+          "n1_32",
+          "n1_32t",
+          "n1_64"
+        ]
+      ],
+      [
+        "gate",
+        false,
+        []
+      ],
+      [
+        "ratio",
+        false,
+        []
+      ],
+      [
+        "fold",
+        false,
+        []
+      ],
+      [
+        "ring",
+        false,
+        []
+      ],
+      [
+        "drive",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
+}

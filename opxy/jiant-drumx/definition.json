@@ -1,0 +1,180 @@
+{
+  "schema": 2,
+  "id": "jiantdrumx",
+  "name": "DrumX",
+  "parameters": [
+    {
+      "id": "kit",
+      "label": "Kit",
+      "default": 0.05,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 0
+    },
+    {
+      "id": "tune",
+      "label": "Tune",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 1
+    },
+    {
+      "id": "length",
+      "label": "Length",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 2
+    },
+    {
+      "id": "color",
+      "label": "Color",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 3
+    },
+    {
+      "id": "strike",
+      "label": "Strike",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 4,
+      "control": 0
+    },
+    {
+      "id": "morph",
+      "label": "Morph",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 5,
+      "control": 1
+    },
+    {
+      "id": "drive",
+      "label": "Drive",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 6,
+      "control": 2
+    },
+    {
+      "id": "fold",
+      "label": "Fold",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 7,
+      "control": 3
+    }
+  ],
+  "presets": {},
+  "resources": {
+    "voiceBytes": 104,
+    "voiceAlignment": 4,
+    "voiceCapacity": 8,
+    "sharedBytes": 4,
+    "outputPeakQ31": 1073741824,
+    "display": {
+      "paths": 0,
+      "points": 0,
+      "nodes": 102,
+      "texts": 17,
+      "palette": 16,
+      "affine": 1,
+      "stateBytes": 108,
+      "stateAlignment": 4
+    },
+    "modelCount": 8,
+    "outputGainDb": 4
+  },
+  "savedOrder": {
+    "parameters": [
+      [
+        "kit",
+        false,
+        []
+      ],
+      [
+        "tune",
+        false,
+        []
+      ],
+      [
+        "length",
+        false,
+        []
+      ],
+      [
+        "color",
+        false,
+        []
+      ],
+      [
+        "strike",
+        false,
+        []
+      ],
+      [
+        "morph",
+        false,
+        []
+      ],
+      [
+        "drive",
+        false,
+        []
+      ],
+      [
+        "fold",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
+}

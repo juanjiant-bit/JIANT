@@ -1,0 +1,151 @@
+<!doctype html>
+<!-- JIANT for the OP-XY. GPL-3.0-or-later. Copyright (C) 2026-2027 JIANT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>JIANT for OP-XY · 13 free sound machines</title>
+<meta name="description" content="Twelve synths and a drum kit for the teenage engineering OP-XY, through Open-XY. Free, open source, and looking for its first testers.">
+<meta name="theme-color" content="#050409">
+<style>
+:root{--bg:#050409;--ink:#f3f1fa;--dim:#a39fb5;--line:#2a2735;--card:#0d0b14;--b:#29bee7;--v:#a06cff;--r:#ff4a4a;--y:#ffd339;--g:#3ddc84}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main,header,footer{max-width:1080px;margin:0 auto;padding:0 20px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:18px;padding-bottom:18px}
+header a{color:var(--ink);text-decoration:none;font-weight:700;letter-spacing:.02em}
+.lang{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.lang button{background:none;border:0;color:var(--dim);font:inherit;font-size:14px;padding:10px 14px;min-height:44px;cursor:pointer}.lang button[aria-pressed=true]{background:var(--ink);color:#000;font-weight:700}
+h1{font-size:clamp(38px,8vw,76px);line-height:1;letter-spacing:-.03em;margin:34px 0 18px;max-width:12ch;text-wrap:balance}
+h2{font-size:clamp(27px,4.6vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}h3{margin:0 0 6px;font-size:19px}
+p{max-width:64ch;margin:0 0 14px}.dim{color:var(--dim)}section{padding:54px 0;border-top:1px solid var(--line)}section:first-of-type{border:0;padding-top:0}
+a{color:var(--b)}video,img{display:block;width:100%;height:auto;border-radius:10px;background:#000}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px;border-radius:8px;border:1px solid var(--y);background:var(--y);color:#000;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}.btn.q{background:none;color:var(--ink);border-color:#56516a}.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.warn{border:1px solid var(--r);border-radius:10px;padding:16px 18px;background:#1b080c;margin:22px 0}.warn p:last-child{margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:26px 20px;margin-top:26px}.m img{border:1px solid var(--line)}.m h3{margin-top:12px}.m p{font-size:15px;color:var(--dim);margin:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin:22px 0}
+table{width:100%;border-collapse:collapse;font-size:16px}td,th{text-align:left;padding:10px 8px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:400;color:var(--dim);width:42%}
+.verdict{font-size:19px;font-weight:700;padding:14px 16px;border-radius:8px;margin:0 0 14px;background:#191524}.verdict.ok{background:#0b2a19;color:#7ff0b0}.verdict.bad{background:#33090f;color:#ffb0b0}.verdict.mid{background:#2e2406;color:#ffe48a}
+ol.steps{list-style:none;margin:26px 0 0;padding:0;counter-reset:s}ol.steps>li{counter-increment:s;position:relative;padding:0 0 28px 56px}ol.steps>li:before{content:counter(s);position:absolute;left:0;top:-2px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#000;background:var(--b)}ol.steps>li:nth-child(4n+2):before{background:var(--v)}ol.steps>li:nth-child(4n+3):before{background:var(--r)}ol.steps>li:nth-child(4n):before{background:var(--y)}
+.tests{margin-top:14px}.t{display:grid;grid-template-columns:1fr auto auto auto;gap:8px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.t b{font-weight:600}.t .hd{font-size:13px;color:var(--dim);min-width:64px}
+.tri{width:64px;min-height:44px;border-radius:8px;border:1px solid #56516a;background:none;color:var(--dim);font:inherit;font-size:14px;cursor:pointer}.tri[data-v="1"]{background:var(--g);border-color:var(--g);color:#000;font-weight:700}.tri[data-v="2"]{background:var(--r);border-color:var(--r);color:#000;font-weight:700}
+textarea{width:100%;min-height:190px;background:#000;color:var(--ink);border:1px solid #56516a;border-radius:8px;padding:12px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}label{display:block;font-weight:600;margin:0 0 8px}
+select{background:#000;color:var(--ink);border:1px solid #56516a;border-radius:8px;font:inherit;padding:10px;min-height:48px}
+footer{padding-top:30px;padding-bottom:60px;border-top:1px solid var(--line);font-size:15px;color:var(--dim)}
+[data-l]{display:none}html[lang=en] [data-l=en],html[lang=es] [data-l=es]{display:revert}
+@media(max-width:560px){.t{grid-template-columns:1fr 1fr 1fr}.t b{grid-column:1/-1}.t .hd:first-child{display:none}.tri{width:100%}section{padding:42px 0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><a href="../index.html">JIANT Studio</a><div class="lang" role="group" aria-label="Language"><button type="button" data-set="en">English</button><button type="button" data-set="es">Español</button></div></header>
+<main>
+<section>
+<h1><span data-l="en">13 machines for the OP-XY</span><span data-l="es">13 motores para la OP-XY</span></h1>
+<p data-l="en">Twelve synths and a drum kit, each with its own living screen. Free and open source, built with Open-XY.</p>
+<p data-l="es">Doce sintes y una batería, cada uno con su propia pantalla viva. Gratis y de código abierto, hechos con Open-XY.</p>
+<video controls playsinline preload="metadata" poster="poster.jpg" src="video.mp4"></video>
+<div class="row"><a class="btn" href="#check"><span data-l="en">Check my OP-XY</span><span data-l="es">Analizar mi OP-XY</span></a><a class="btn q" href="#install"><span data-l="en">How to install</span><span data-l="es">Cómo instalar</span></a><a class="btn q" href="#report"><span data-l="en">Send a comment</span><span data-l="es">Mandar un comentario</span></a></div>
+<div class="warn"><p data-l="en"><b>Nobody has run these on a real OP-XY yet.</b> I don't own one. They compile for its processor and pass Open-XY's checks, but what you hear in the video is the simulator. If you go first, back up your projects, and know that modified firmware can lose data or damage a device.</p><p data-l="es"><b>Todavía nadie los corrió en una OP-XY real.</b> Yo no tengo una. Compilan para su procesador y pasan las pruebas de Open-XY, pero lo que se escucha en el video es el simulador. Si sos el primero, hacé copia de tus proyectos, y tené en cuenta que un firmware modificado puede perder datos o dañar el equipo.</p></div>
+</section>
+<section id="machines"><h2><span data-l="en">What's inside</span><span data-l="es">Qué trae</span></h2><div class="grid" id="grid"></div></section>
+
+<section id="check"><h2><span data-l="en">Check your OP-XY</span><span data-l="es">Analizá tu OP-XY</span></h2>
+<p data-l="en">Plug it in by USB, switched on as usual, and press the button. The page asks it which system and bootloader it has, and tells you if you can go on. It only asks; it changes nothing.</p>
+<p data-l="es">Conectala por USB, prendida como siempre, y tocá el botón. La página le pregunta qué sistema y qué arranque tiene, y te dice si podés seguir. Solo pregunta: no cambia nada.</p>
+<div class="row"><button class="btn" id="go" type="button"><span data-l="en">Check it now</span><span data-l="es">Analizar ahora</span></button></div>
+<div class="panel" aria-live="polite"><p class="verdict" id="verdict"></p><table><tbody id="facts"></tbody></table></div>
+<p class="dim" data-l="en">Your OP-XY also answers with its serial number. This page throws it away: it isn't shown, kept or sent.</p>
+<p class="dim" data-l="es">La OP-XY también contesta con su número de serie. Esta página lo descarta: no lo muestra, no lo guarda y no lo manda.</p>
+</section>
+
+<section id="install"><h2><span data-l="en">Install</span><span data-l="es">Instalar</span></h2>
+<p data-l="en">You need OS 1.2.1, a USB data cable, and desktop Chrome or Edge. Never install 1.2.5 or later with TE Boot if you want this: it can't be undone.</p>
+<p data-l="es">Hace falta el sistema 1.2.1, un cable USB de datos, y Chrome o Edge en una computadora. Si querés esto, nunca instales la 1.2.5 o posterior con TE Boot: no tiene vuelta atrás.</p>
+<ol class="steps">
+<li><h3><span data-l="en">Back up your projects</span><span data-l="es">Hacé copia de tus proyectos</span></h3><p data-l="en">Copy them to your computer first. Then run the check above.</p><p data-l="es">Copialos a la computadora antes que nada. Después hacé el análisis de arriba.</p></li>
+<li><h3><span data-l="en">Install XY Forever</span><span data-l="es">Instalá XY Forever</span></h3><p data-l="en">It keeps the official system next to the new one, so you can switch back. Follow <a href="https://xy-forever.trappar.com/install/" target="_blank" rel="noopener">its install page</a> (<a href="https://github.com/trappar/xy-forever/blob/main/docs/guide/install.md" target="_blank" rel="noopener">written guide</a>).</p><p data-l="es">Guarda el sistema oficial al lado del nuevo, así podés volver. Seguí <a href="https://xy-forever.trappar.com/install/" target="_blank" rel="noopener">su página de instalación</a> (<a href="https://github.com/trappar/xy-forever/blob/main/docs/guide/install.md" target="_blank" rel="noopener">guía escrita, en inglés</a>).</p></li>
+<li><h3><span data-l="en">Add Open-XY, the beta</span><span data-l="es">Sumá Open-XY, la beta</span></h3><p data-l="en">Use the <a href="https://beta.open-xy.com/install.html" target="_blank" rel="noopener">beta builder</a> and choose “I already have XY Forever”. It has to be the beta: the stable one can't load machines from separate files yet. Keep a few of its machines or none, as you like.</p><p data-l="es">Usá el <a href="https://beta.open-xy.com/install.html" target="_blank" rel="noopener">armador beta</a> y elegí “I already have XY Forever”. Tiene que ser la beta: la estable todavía no carga motores desde archivos sueltos. Dejá los motores de ellos que quieras, o ninguno.</p></li>
+<li><h3><span data-l="en">Drop in the JIANT machines</span><span data-l="es">Agregá los motores JIANT</span></h3><p data-l="en">Download the ZIP and open it. Switch the OP-XY on holding ▶, connect at <a href="https://xy-forever.trappar.com" target="_blank" rel="noopener">xy-forever.trappar.com</a>, go to <b>Mods</b> and drop the <code>.xymod</code> files there. Start with one or two.</p><p data-l="es">Bajá el ZIP y abrilo. Prendé la OP-XY con ▶ apretado, conectala en <a href="https://xy-forever.trappar.com" target="_blank" rel="noopener">xy-forever.trappar.com</a>, entrá a <b>Mods</b> y arrastrá ahí los archivos <code>.xymod</code>. Empezá con uno o dos.</p><div class="row"><a class="btn" href="JIANT-OP-XY-machines.zip" download><span data-l="en">Download the 13 machines</span><span data-l="es">Bajar los 13 motores</span></a></div></li>
+<li><h3><span data-l="en">Restart and play</span><span data-l="es">Reiniciá y tocá</span></h3><p data-l="en">Start Open-XY and open the instrument list on a synth track. DRUM-X is on the drum side.</p><p data-l="es">Arrancá Open-XY y abrí la lista de instrumentos en una pista de sinte. DRUM-X está del lado de las baterías.</p></li>
+</ol>
+<h3><span data-l="en">If something goes wrong</span><span data-l="es">Si algo sale mal</span></h3>
+<p data-l="en">Switch on holding ▶ and pick OP-XY 1.2.1 to be back on the official system, or turn the machine off on the Mods page. If Open-XY crashes twice with mods on, it keeps them off by itself. More in <a href="https://github.com/trappar/xy-forever/blob/main/docs/guide/troubleshooting.md" target="_blank" rel="noopener">XY Forever's troubleshooting</a>.</p>
+<p data-l="es">Prendé con ▶ apretado y elegí OP-XY 1.2.1 para volver al sistema oficial, o apagá el motor en la página Mods. Si Open-XY se cuelga dos veces con mods prendidos, los deja apagados solo. Más en <a href="https://github.com/trappar/xy-forever/blob/main/docs/guide/troubleshooting.md" target="_blank" rel="noopener">la ayuda de XY Forever</a> (en inglés).</p>
+</section>
+
+<section id="report"><h2><span data-l="en">Test it and tell me</span><span data-l="es">Probalo y contame</span></h2>
+<p data-l="en">Tap each box for what you tried: once for good, twice for bad. Two minutes with one machine already helps a lot.</p>
+<p data-l="es">Tocá cada casillero de lo que probaste: una vez si anda bien, dos si anda mal. Dos minutos con un solo motor ya ayudan muchísimo.</p>
+<div class="tests" id="tests"></div>
+<div class="panel"><label for="ch"><span data-l="en">Play a test phrase on the OP-XY</span><span data-l="es">Tocar una frase de prueba en la OP-XY</span></label><p class="dim" data-l="en">So everyone tests with the same notes: a slow note, a fast run, and four notes at once. Pick the track that has the machine.</p><p class="dim" data-l="es">Así todos prueban con las mismas notas: una larga, una corrida rápida y cuatro juntas. Elegí la pista que tiene el motor.</p><div class="row"><select id="ch" aria-label="Track"></select><button class="btn q" id="phrase" type="button"><span data-l="en">Play it</span><span data-l="es">Tocarla</span></button></div><p id="phraseSay" class="dim" role="status"></p></div>
+<label for="rep"><span data-l="en">Your report: this is exactly what gets sent. Edit it if you want.</span><span data-l="es">Tu informe: se manda exactamente esto. Cambialo si querés.</span></label>
+<textarea id="rep" spellcheck="false"></textarea>
+<div class="row"><a class="btn" id="send" target="_blank" rel="noopener" href="https://tally.so/r/PRlLbV"><span data-l="en">Write and send your comment</span><span data-l="es">Escribir y mandar tu comentario</span></a><button class="btn q" id="copy" type="button"><span data-l="en">Copy the report</span><span data-l="es">Copiar el informe</span></button></div>
+<p id="copySay" class="dim" role="status"></p>
+<p class="dim" data-l="en">No OP-XY? Comments about the sound and the screens in the video are just as welcome.</p><p class="dim" data-l="es">¿No tenés OP-XY? Los comentarios sobre el sonido y las pantallas del video también sirven.</p>
+</section>
+
+<section id="source"><h2><span data-l="en">Source and thanks</span><span data-l="es">Fuentes y gracias</span></h2>
+<p data-l="en">Everything is GPL-3.0-or-later: <a href="JIANT-OP-XY-source.zip" download>download the source</a>. Built with the <a href="https://github.com/etcetc000/open-xy" target="_blank" rel="noopener">Open-XY SDK</a> (MIT) and made installable by <a href="https://github.com/trappar/xy-forever" target="_blank" rel="noopener">XY Forever</a> (MIT). Thank you both.</p>
+<p data-l="es">Todo es GPL-3.0-or-later: <a href="JIANT-OP-XY-source.zip" download>bajá las fuentes</a>. Hecho con el <a href="https://github.com/etcetc000/open-xy" target="_blank" rel="noopener">SDK de Open-XY</a> (MIT) e instalable gracias a <a href="https://github.com/trappar/xy-forever" target="_blank" rel="noopener">XY Forever</a> (MIT). Gracias a los dos.</p>
+</section>
+</main>
+<footer><p data-l="en">JIANT, Open-XY and XY Forever are independent projects, not made or endorsed by teenage engineering. No warranty.</p><p data-l="es">JIANT, Open-XY y XY Forever son proyectos independientes, no hechos ni respaldados por teenage engineering. Sin garantía.</p></footer>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),T=(en,es)=>document.documentElement.lang==='es'?es:en;
+const M=[['modal','MODAL','Bells, woods and metals: sixteen struck objects.','Campanas, maderas y metales: dieciséis objetos golpeados.'],['west','WEST','A wave that folds, through a gate made of light.','Una onda que se pliega, a través de una compuerta de luz.'],['wheel','WHEEL','An organ with a spinning speaker.','Un órgano con parlante giratorio.'],['fm6','FM6','Six operators in three pairs, from electric piano to growl.','Seis operadores en tres pares, del piano eléctrico al gruñido.'],['math','MATH','Formulas that play, with arpeggios and slow tides.','Fórmulas que suenan, con arpegios y mareas lentas.'],['vocal','VOCAL','A throat that sings its vowels.','Una garganta que canta vocales.'],['mutant','MUTANT','Basses with a mouth, in time with the beat.','Bajos con boca, a tiempo con el pulso.'],['analog','ANALOG','Eight oscillators and two filters, one of them acid.','Ocho osciladores y dos filtros, uno ácido.'],['wave','WAVE','Wavetables that move, bent eight ways.','Tablas de ondas que se mueven, dobladas de ocho formas.'],['chords','CHORDS','One key, a whole progression with rhythm.','Una tecla, una progresión entera con ritmo.'],['animal','ANIMAL','24 animals, from cricket to whale.','24 animales, del grillo a la ballena.'],['electric','STRINGS','Basses and guitars, plucked, slapped and driven.','Bajos y guitarras, pulsados, con slap y con distorsión.'],['drumx','DRUM-X','A drum kit that morphs between nine kits.','Una batería que se transforma entre nueve kits.']];
+let store={};try{store=JSON.parse(localStorage.getItem('jiant-opxy')||'{}')}catch(e){}
+const keep=()=>{try{localStorage.setItem('jiant-opxy',JSON.stringify(store))}catch(e){}};
+store.t=store.t||{};let id=null,state='idle',edited=false,out=null;
+// ---- the OP-XY's own greeting over USB MIDI: the request frame is a constant of its protocol (Open-XY SDK, tools/benchmark.py)
+const TABLE=Uint8Array.from('ead496a8122c6e507f41033d87b9fbc5a59bd9e75d63211f300e4c72c8f6b48a744a08368cb2f0cee1df9da31927655b3b054779c3fdbf81ae90d2ec56682a14b38dcff14b75370926185a64dee0a29cfcc280be043a78466957152b91afedd32d13516fd5eba997b886c4fa407e3c02625c1e209aa4e6d8f7c98bb50f31734d5866241aa09edce2cdf3b18f350b497717296b55efd193ad82bcfec07a440638c6f8ba843e00427c536d2f11ab95d7e989b7f5cb714f0d331c22605ee4da98a6013f7d43f9c785bb94aae8d66c52102e4e70320cb688caf4dbe5a799231d5f619fa1e3dd67591b250a347648f2cc8eb0d0eeac922816546a457b3907bd83c1ff'.match(/../g),x=>parseInt(x,16));
+const HEAD=[0xf0,0,0x20,0x76,0x21,0x66];
+const crc=b=>b.reduce((c,x)=>TABLE[c^x],0);
+function cobs(b){const o=[];let p=[];for(const x of b){if(!x){o.push(p.length+1,...p);p=[]}else{p.push(x);if(p.length===254){o.push(255,...p);p=[]}}}o.push(p.length+1,...p);return o}
+function uncobs(b){const o=[];let i=0;while(i<b.length){const n=b[i++];if(!n||i+n-1>b.length)throw Error('cobs');o.push(...b.slice(i,i+n-1));i+=n-1;if(n<255&&i<b.length)o.push(0)}return o}
+function pack(b){const o=[];for(let i=0;i<b.length;i+=7){const g=b.slice(i,i+7);o.push(g.reduce((m,x,j)=>m|(x>>7)<<j,0),...g.map(x=>x&127))}return o}
+function unpack(b){const o=[];for(let i=0;i<b.length;i+=8){const m=b[i];b.slice(i+1,i+8).forEach((x,j)=>o.push(x|(m>>j&1)<<7))}return o}
+function frame(route,cmd,seq){const b=[route,seq,cmd,0];return [...HEAD,...pack([...cobs([...b,crc(b)]),0]),0xf7]}
+function reader(found){let pend=[];return d=>{d=[...d];if(d.length<8||HEAD.some((x,i)=>d[i]!==x))return;try{pend.push(...unpack(d.slice(6,-1)))}catch(e){return}if(pend.length>8192)pend=[];let z;while((z=pend.indexOf(0))>=0){const c=pend.slice(0,z);pend=pend.slice(z+1);if(!c.length)continue;try{const f=uncobs(c);if(f.length<5||f.length!==f[3]+5||crc(f.slice(0,-1))!==f[f.length-1])continue;if(f[2]===10)found(new TextDecoder().decode(Uint8Array.from(f.slice(4,-1))))}catch(e){}}}}
+// only these fields are ever read: never the serial number
+function fields(text){const o={};for(const x of text.replace(/\0/g,'').trim().split(';')){const i=x.indexOf(':');if(i<0)continue;const k=x.slice(0,i).trim();if(['product','mode','os_version','sw_version','bl_version'].includes(k))o[k]=x.slice(i+1).trim().slice(0,60)}return o}
+const ver=t=>{const m=/(\d+)\.(\d+)\.(\d+)/.exec(t||'');return m&&[+m[1],+m[2],+m[3]]};
+// the same rule as XY Forever's installer: bootloader 1000.0.20 is 1.2.1's, 1000.0.23 is 1.2.5's
+function judge(f){const b=ver(f.bl_version),o=ver(f.os_version||f.sw_version);
+ if(f.product&&f.product!=='OP-XY')return['bad','This isn’t an OP-XY.','Esto no es una OP-XY.'];
+ if(!b||b[0]!==1000||b[1]!==0||b[2]>20&&b[2]!==23)return['mid','I don’t know this bootloader. Don’t install yet; send me the report.','No conozco este arranque. No instales todavía; mandame el informe.'];
+ if(b[2]===23)return['bad','It has the 1.2.5 bootloader: custom systems can’t run on it, and it can’t go back.','Tiene el arranque de la 1.2.5: no puede correr sistemas modificados, y no tiene vuelta atrás.'];
+ if(b[2]<20||o&&(o[0]-1||o[1]-2||o[2]-1)<0)return['mid','It’s older than 1.2.1. Update to exactly 1.2.1 first, not to the latest.','Es anterior a la 1.2.1. Actualizala primero exactamente a la 1.2.1, no a la última.'];
+ return['ok','Bootloader 1.2.1. You can go on to the install steps.','Arranque 1.2.1. Podés seguir con la instalación.']}
+const ua=navigator.userAgent,mobile=/Android|iPhone|iPad|Mobile/i.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1),br=(/Edg\/(\d+)/.exec(ua)&&'Edge '+RegExp.$1)||(/OPR\/(\d+)/.exec(ua)&&'Opera '+RegExp.$1)||(/Firefox\/(\d+)/.exec(ua)&&'Firefox '+RegExp.$1)||(/Chrome\/(\d+)/.exec(ua)&&'Chrome '+RegExp.$1)||(/Version\/(\d+).*Safari/.exec(ua)&&'Safari '+RegExp.$1)||'?',os=/Windows/.test(ua)?'Windows':/Android/.test(ua)?'Android':/iPhone|iPad/.test(ua)||mobile&&/Mac/.test(ua)?'iOS':/Mac/.test(ua)?'macOS':/Linux/.test(ua)?'Linux':'?';
+const midi=!!navigator.requestMIDIAccess,serial='serial'in navigator;
+function facts(){const y=T('Yes','Sí'),n=T('No','No'),f=id||{};const R=[[T('Browser','Navegador'),br+', '+os],[T('Can talk to the OP-XY (Web MIDI)','Puede hablar con la OP-XY (Web MIDI)'),midi?y:n],[T('Can install (Web Serial, on a computer)','Puede instalar (Web Serial, en computadora)'),serial&&!mobile?y:T('No: use Chrome or Edge on a computer','No: usá Chrome o Edge en una computadora')]];
+ if(id)R.push([T('Device','Equipo'),f.product||'?'],[T('System','Sistema'),f.os_version||f.sw_version||'?'],[T('Bootloader','Arranque'),f.bl_version||'?'],[T('Mode','Modo'),f.mode||'?']);
+ const tb=$('#facts');tb.textContent='';for(const[a,b]of R){const r=tb.insertRow(),h=document.createElement('th');h.scope='row';h.textContent=a;r.append(h);r.insertCell().textContent=b}
+ const S={idle:['','Not checked yet.','Sin analizar todavía.'],wait:['','Asking your OP-XY…','Preguntándole a tu OP-XY…'],nomidi:['mid','This browser can’t talk to the OP-XY. Use Chrome or Edge on a computer.','Este navegador no puede hablar con la OP-XY. Usá Chrome o Edge en una computadora.'],denied:['mid','The browser wasn’t allowed to use MIDI. Allow it and press again.','El navegador no tuvo permiso para usar MIDI. Permitilo y tocá de nuevo.'],none:['mid','No OP-XY found. Check that the cable carries data and that it’s switched on, not in file transfer.','No encuentro la OP-XY. Fijate que el cable sea de datos y que esté prendida, no en transferencia de archivos.'],quiet:['mid','I can see it, but it didn’t answer. Close other apps that use it, unplug, plug in and press again.','La veo, pero no contestó. Cerrá otros programas que la usen, desconectala, conectala y tocá de nuevo.']};
+ const v=state==='done'?judge(f):S[state];const p=$('#verdict');p.className='verdict '+v[0];p.textContent=T(v[1],v[2])}
+async function check(){const go=$('#go');if(!midi){state='nomidi';facts();report();return}go.disabled=true;state='wait';id=null;out=null;facts();
+ try{let a;try{a=await navigator.requestMIDIAccess({sysex:true})}catch(e){state='denied';return}
+  const P=/OP[\s_-]*XY/i,i=[...a.inputs.values()].find(p=>P.test(p.name||'')),o=[...a.outputs.values()].find(p=>P.test(p.name||''));if(!i||!o){state='none';return}
+  await Promise.all([i.open(),o.open()]);out=o;let got;const answer=new Promise(r=>got=r),rd=reader(t=>got(fields(t))),h=e=>rd(e.data);i.addEventListener('midimessage',h);
+  o.send(frame(0x21,5,1));await new Promise(r=>setTimeout(r,400));o.send(frame(0x21,9,2));
+  id=await Promise.race([answer,new Promise(r=>setTimeout(()=>r(null),3500))]);i.removeEventListener('midimessage',h);state=id?'done':'quiet'}
+ catch(e){state='quiet'}finally{go.disabled=false;facts();report()}}
+// ---- tests and report
+const COL=[['s','Sound','Sonido'],['p','Screen','Pantalla'],['k','Knobs','Perillas']],SAY=[['–','–'],['Good','Bien'],['Bad','Mal']];
+function tests(){const d=$('#tests');d.textContent='';const h=document.createElement('div');h.className='t';h.innerHTML='<span class="hd"></span>'+COL.map(c=>`<span class="hd" style="text-align:center">${T(c[1],c[2])}</span>`).join('');d.append(h);
+ for(const m of M){const r=document.createElement('div');r.className='t';const b=document.createElement('b');b.textContent=m[1];r.append(b);for(const c of COL){const k=m[0]+c[0],x=document.createElement('button');x.type='button';x.className='tri';const draw=()=>{const v=store.t[k]||0;x.dataset.v=v;x.textContent=T(...SAY[v]);x.setAttribute('aria-label',`${m[1]}, ${T(c[1],c[2])}: ${v?T(...SAY[v]):T('not tried','sin probar')}`)};x.onclick=()=>{store.t[k]=((store.t[k]||0)+1)%3;keep();draw();report()};draw();r.append(x)}d.append(r)}}
+function report(){if(edited)return;const L=['JIANT for OP-XY, machines v1'];if(id)L.push(`OP-XY: OS ${id.os_version||id.sw_version||'?'}, bootloader ${id.bl_version||'?'}, mode ${id.mode||'?'}`);else L.push('OP-XY: not checked');L.push(`Browser: ${br}, ${os}`);
+ for(const m of M){const a=COL.map(c=>[c[1],store.t[m[0]+c[0]]||0]).filter(x=>x[1]);if(a.length)L.push(`${m[1]}: `+a.map(x=>`${x[0].toLowerCase()} ${SAY[x[1]][0].toLowerCase()}`).join(', '))}
+ $('#rep').value=L.join('\n');link()}
+function link(){$('#send').href='https://tally.so/r/PRlLbV?report='+encodeURIComponent($('#rep').value.slice(0,1500))}
+$('#rep').addEventListener('input',()=>{edited=true;link()});
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#rep').value);$('#copySay').textContent=T('Copied.','Copiado.')}catch(e){$('#rep').select();$('#copySay').textContent=T('Selected: copy it with your keyboard.','Seleccionado: copialo con el teclado.')}};
+$('#phrase').onclick=()=>{const say=$('#phraseSay');if(!out){say.textContent=T('Check your OP-XY first, with the button above.','Primero analizá tu OP-XY con el botón de arriba.');return}const c=+$('#ch').value,t=performance.now()+80,N=(n,a,l)=>{out.send([0x90|c,n,100],t+a);out.send([0x80|c,n,0],t+a+l)};N(48,0,1800);[60,63,67,70,72,70,67,63].forEach((n,i)=>N(n,2200+i*150,120));[48,60,63,67].forEach(n=>N(n,3800,2400));say.textContent=T('Playing for six seconds.','Suena durante seis segundos.')};
+function lang(l){document.documentElement.lang=l;store.l=l;keep();document.querySelectorAll('[data-set]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.set===l));
+ $('#grid').innerHTML=M.map(m=>`<article class="m"><img loading="lazy" width="960" height="440" src="img/${m[0]}.webp" alt="${T('Screen of','Pantalla de')} ${m[1]}"><h3>${m[1]}</h3><p>${T(m[2],m[3])}</p></article>`).join('');
+ const s=$('#ch'),v=s.value||'0';s.innerHTML=Array.from({length:8},(_,i)=>`<option value="${i}">${T('Track','Pista')} ${i+1}</option>`).join('');s.value=v;tests();facts();report()}
+document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>lang(b.dataset.set));$('#go').onclick=check;
+lang(store.l||(/^es/i.test(navigator.language)?'es':'en'));
+</script>
+</body></html>

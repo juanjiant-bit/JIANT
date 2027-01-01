@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "sdk": "^2.0",
+  "kind": "drum",
+  "description": "Nine kits of eight sounds, none of them a sample: a kick to a cowbell on every eight keys.",
+  "presetDefaults": {
+    "amp": {
+      "attack": 0,
+      "decay": 0,
+      "sustain": 32767,
+      "release": 32767
+    }
+  }
+}

@@ -332,6 +332,8 @@ jobs:
           if [ -d web/studio/ear ]; then cp -r web/studio/ear build/pages/studio/ear; fi
           # (studio) JIANT 0πZ, the OP-Z engines: their installer and its sources (web/studio/opz)
           if [ -d web/studio/opz ]; then cp -r web/studio/opz build/pages/studio/opz; fi
+          # (studio) the OP-XY machines: what they are, the device check, how to install, comments (web/studio/opxy)
+          if [ -d web/studio/opxy ]; then cp -r web/studio/opxy build/pages/studio/opxy; fi
           # (studio) JIANT ROOM, the Android app: what's new, tutorials and the cheat sheet (web/studio/room)
           if [ -d web/studio/room ]; then cp -r web/studio/room build/pages/studio/room; fi
           # (videos) the presentation videos: Studio's home and the front page play them from here
