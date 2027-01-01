@@ -12,6 +12,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
+      - run: git config --global core.autocrlf false   # (the drawings keep their line ends: the same bytes on any computer)
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
