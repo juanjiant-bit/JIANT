@@ -6,7 +6,7 @@ on:
     branches: [opxy]
     paths: ['opxy/**', 'tools/opxy/**', '.github/workflows/opxy-machines.yml']
 permissions:
-  contents: read
+  contents: write   # (only for its own output branch, opxy-out)
 jobs:
   build:
     runs-on: windows-latest
@@ -25,3 +25,10 @@ jobs:
           python "$GITHUB_WORKSPACE/tools/opxy/pack.py" . "$GITHUB_WORKSPACE/opxy" "$RUNNER_TEMP/xymod"
       - uses: actions/upload-artifact@v4
         with: { name: JIANT-OP-XY-machines, path: '${{ runner.temp }}/xymod/' , if-no-files-found: error }
+      - shell: bash
+        env: { TOKEN: '${{ github.token }}' }
+        run: |
+          cd "$RUNNER_TEMP/xymod"
+          git init -q -b opxy-out && git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "OP-XY machines built from $GITHUB_SHA"
+          git push -q -f "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" opxy-out
