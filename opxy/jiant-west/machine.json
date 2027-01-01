@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "sdk": "^2.0",
+  "kind": "synth",
+  "description": "One sine bent by another, folded over itself, through a low pass gate that opens and goes out like a light.",
+  "presetDefaults": {
+    "amp": {
+      "attack": 0,
+      "decay": 0,
+      "sustain": 32767,
+      "release": 9000
+    }
+  }
+}

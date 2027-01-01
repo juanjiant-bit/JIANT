@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "sdk": "^2.0",
+  "kind": "synth",
+  "description": "Ten wavetables, eight ways to warp them, and scenes that move both by themselves.",
+  "presetDefaults": {
+    "amp": {
+      "attack": 0,
+      "decay": 0,
+      "sustain": 32767,
+      "release": 9000
+    }
+  }
+}

@@ -1,0 +1,361 @@
+{
+  "schema": 2,
+  "id": "jiantfm6",
+  "name": "FM6",
+  "parameters": [
+    {
+      "id": "inst",
+      "label": "Inst",
+      "default": 0.03125,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "epian",
+            "label": "EPian"
+          },
+          {
+            "id": "bell",
+            "label": "Bell"
+          },
+          {
+            "id": "mari",
+            "label": "Mari"
+          },
+          {
+            "id": "glass",
+            "label": "Glass"
+          },
+          {
+            "id": "bass",
+            "label": "Bass"
+          },
+          {
+            "id": "slap",
+            "label": "Slap"
+          },
+          {
+            "id": "brass",
+            "label": "Brass"
+          },
+          {
+            "id": "strng",
+            "label": "Strng"
+          },
+          {
+            "id": "pipe",
+            "label": "Pipe"
+          },
+          {
+            "id": "clav",
+            "label": "Clav"
+          },
+          {
+            "id": "harp",
+            "label": "Harp"
+          },
+          {
+            "id": "choir",
+            "label": "Choir"
+          },
+          {
+            "id": "koto",
+            "label": "Koto"
+          },
+          {
+            "id": "metal",
+            "label": "Metal"
+          },
+          {
+            "id": "grwl",
+            "label": "Grwl"
+          },
+          {
+            "id": "void",
+            "label": "Void"
+          }
+        ]
+      },
+      "slot": 0
+    },
+    {
+      "id": "bright",
+      "label": "Bright",
+      "default": 0.45,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 1
+    },
+    {
+      "id": "decay",
+      "label": "Decay",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 2
+    },
+    {
+      "id": "ratio",
+      "label": "Ratio",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 3
+    },
+    {
+      "id": "fdbk",
+      "label": "Fdbk",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 4,
+      "control": 0
+    },
+    {
+      "id": "motion",
+      "label": "Motion",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 5,
+      "control": 1
+    },
+    {
+      "id": "wide",
+      "label": "Wide",
+      "default": 0.25,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 6,
+      "control": 2
+    },
+    {
+      "id": "drive",
+      "label": "Drive",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 7,
+      "control": 3
+    }
+  ],
+  "presets": {
+    "E Piano": {
+      "inst": 0.03125,
+      "bright": 0.4,
+      "decay": 0.5,
+      "ratio": 0.5,
+      "fdbk": 0,
+      "motion": 0,
+      "wide": 0.25,
+      "drive": 0
+    },
+    "Bell": {
+      "inst": 0.09375,
+      "bright": 0.4,
+      "decay": 0.5,
+      "ratio": 0.5,
+      "fdbk": 0,
+      "motion": 0.1,
+      "wide": 0.3,
+      "drive": 0
+    },
+    "Marimba": {
+      "inst": 0.15625,
+      "bright": 0.45,
+      "decay": 0.45,
+      "ratio": 0.5,
+      "fdbk": 0,
+      "motion": 0,
+      "wide": 0.25,
+      "drive": 0
+    },
+    "Glass Pad": {
+      "inst": 0.21875,
+      "bright": 0.5,
+      "decay": 0.8,
+      "ratio": 0.5,
+      "fdbk": 0,
+      "motion": 0.5,
+      "wide": 0.5,
+      "drive": 0
+    },
+    "FM Bass": {
+      "inst": 0.28125,
+      "bright": 0.55,
+      "decay": 0.5,
+      "ratio": 0.5,
+      "fdbk": 0.1,
+      "motion": 0,
+      "wide": 0.2,
+      "drive": 0.2
+    },
+    "Slap": {
+      "inst": 0.34375,
+      "bright": 0.5,
+      "decay": 0.45,
+      "ratio": 0.5,
+      "fdbk": 0.1,
+      "motion": 0,
+      "wide": 0.25,
+      "drive": 0.15
+    },
+    "Brass": {
+      "inst": 0.40625,
+      "bright": 0.45,
+      "decay": 0.7,
+      "ratio": 0.5,
+      "fdbk": 0,
+      "motion": 0.2,
+      "wide": 0.35,
+      "drive": 0.1
+    },
+    "Koto": {
+      "inst": 0.78125,
+      "bright": 0.5,
+      "decay": 0.5,
+      "ratio": 0.5,
+      "fdbk": 0,
+      "motion": 0,
+      "wide": 0.25,
+      "drive": 0
+    },
+    "Growl": {
+      "inst": 0.90625,
+      "bright": 0.65,
+      "decay": 0.7,
+      "ratio": 0.5,
+      "fdbk": 0.3,
+      "motion": 0.6,
+      "wide": 0.4,
+      "drive": 0.4
+    },
+    "Void": {
+      "inst": 0.96875,
+      "bright": 0.5,
+      "decay": 0.9,
+      "ratio": 0.5,
+      "fdbk": 0,
+      "motion": 0.8,
+      "wide": 0.8,
+      "drive": 0
+    }
+  },
+  "resources": {
+    "voiceBytes": 80,
+    "voiceAlignment": 4,
+    "voiceCapacity": 8,
+    "sharedBytes": 0,
+    "outputPeakQ31": 1073741824,
+    "display": {
+      "paths": 6,
+      "points": 0,
+      "nodes": 77,
+      "texts": 17,
+      "palette": 16,
+      "affine": 1,
+      "quadratic": 1,
+      "commands": 21,
+      "stateBytes": 108,
+      "stateAlignment": 4
+    }
+  },
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "inst",
+        false,
+        [
+          "epian",
+          "bell",
+          "mari",
+          "glass",
+          "bass",
+          "slap",
+          "brass",
+          "strng",
+          "pipe",
+          "clav",
+          "harp",
+          "choir",
+          "koto",
+          "metal",
+          "grwl",
+          "void"
+        ]
+      ],
+      [
+        "bright",
+        false,
+        []
+      ],
+      [
+        "decay",
+        false,
+        []
+      ],
+      [
+        "ratio",
+        false,
+        []
+      ],
+      [
+        "fdbk",
+        false,
+        []
+      ],
+      [
+        "motion",
+        false,
+        []
+      ],
+      [
+        "wide",
+        false,
+        []
+      ],
+      [
+        "drive",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
+}

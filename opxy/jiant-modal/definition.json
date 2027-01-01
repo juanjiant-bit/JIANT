@@ -1,0 +1,360 @@
+{
+  "schema": 2,
+  "id": "jiantmodal",
+  "name": "Modal",
+  "parameters": [
+    {
+      "id": "object",
+      "label": "Object",
+      "default": 0,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "kalimba",
+            "label": "Kalim"
+          },
+          {
+            "id": "marimba",
+            "label": "Mari"
+          },
+          {
+            "id": "wood",
+            "label": "Wood"
+          },
+          {
+            "id": "vibes",
+            "label": "Vibes"
+          },
+          {
+            "id": "glock",
+            "label": "Glock"
+          },
+          {
+            "id": "tubes",
+            "label": "Tube"
+          },
+          {
+            "id": "church",
+            "label": "Bell"
+          },
+          {
+            "id": "bowl",
+            "label": "Bowl"
+          },
+          {
+            "id": "glass",
+            "label": "Glass"
+          },
+          {
+            "id": "gamelan",
+            "label": "Gaml"
+          },
+          {
+            "id": "gong",
+            "label": "Gong"
+          },
+          {
+            "id": "plate",
+            "label": "Plate"
+          },
+          {
+            "id": "skin",
+            "label": "Skin"
+          },
+          {
+            "id": "pan",
+            "label": "Pan"
+          },
+          {
+            "id": "drop",
+            "label": "Drop"
+          },
+          {
+            "id": "cosmos",
+            "label": "Cosm"
+          }
+        ]
+      },
+      "slot": 0
+    },
+    {
+      "id": "material",
+      "label": "Matter",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "slot": 1,
+      "unit": "none",
+      "caption": "stock00to99"
+    },
+    {
+      "id": "strike",
+      "label": "Strike",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "slot": 2,
+      "unit": "none",
+      "caption": "stock00to99"
+    },
+    {
+      "id": "ring",
+      "label": "Ring",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "slot": 3,
+      "unit": "none",
+      "caption": "stock00to99"
+    },
+    {
+      "id": "mallet",
+      "label": "Mallet",
+      "control": 0,
+      "default": 0.6,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "slot": 4,
+      "unit": "none",
+      "caption": "stock00to99"
+    },
+    {
+      "id": "knock",
+      "label": "Knock",
+      "control": 1,
+      "default": 0.4,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "slot": 5,
+      "unit": "none",
+      "caption": "stock00to99"
+    },
+    {
+      "id": "bend",
+      "label": "Bend",
+      "control": 2,
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "slot": 6,
+      "unit": "none",
+      "caption": "stock00to99"
+    },
+    {
+      "id": "shimmer",
+      "label": "Shimmer",
+      "control": 3,
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "slot": 7,
+      "unit": "none",
+      "caption": "stock00to99"
+    }
+  ],
+  "presets": {
+    "Kalimba": {
+      "object": 0.03125,
+      "material": 0.5,
+      "strike": 0,
+      "ring": 0.5,
+      "mallet": 0.6,
+      "knock": 0.4,
+      "bend": 0,
+      "shimmer": 0
+    },
+    "Marimba": {
+      "object": 0.09375,
+      "material": 0.5,
+      "strike": 0,
+      "ring": 0.5,
+      "mallet": 0.5,
+      "knock": 0.5,
+      "bend": 0,
+      "shimmer": 0
+    },
+    "Soft Vibes": {
+      "object": 0.21875,
+      "material": 0.5,
+      "strike": 0.1,
+      "ring": 0.6,
+      "mallet": 0.35,
+      "knock": 0.2,
+      "bend": 0,
+      "shimmer": 0.15
+    },
+    "Tubular": {
+      "object": 0.34375,
+      "material": 0.55,
+      "strike": 0,
+      "ring": 0.6,
+      "mallet": 0.7,
+      "knock": 0.4,
+      "bend": 0,
+      "shimmer": 0.1
+    },
+    "Temple Bowl": {
+      "object": 0.46875,
+      "material": 0.5,
+      "strike": 0,
+      "ring": 0.7,
+      "mallet": 0.4,
+      "knock": 0.1,
+      "bend": 0,
+      "shimmer": 0.3
+    },
+    "Gamelan": {
+      "object": 0.59375,
+      "material": 0.5,
+      "strike": 0.2,
+      "ring": 0.55,
+      "mallet": 0.7,
+      "knock": 0.5,
+      "bend": 0,
+      "shimmer": 0.25
+    },
+    "Slow Gong": {
+      "object": 0.65625,
+      "material": 0.5,
+      "strike": 0,
+      "ring": 0.65,
+      "mallet": 0.6,
+      "knock": 0.4,
+      "bend": 0,
+      "shimmer": 0.2
+    },
+    "Drum Skin": {
+      "object": 0.78125,
+      "material": 0.45,
+      "strike": 0.3,
+      "ring": 0.45,
+      "mallet": 0.6,
+      "knock": 0.6,
+      "bend": 0.5,
+      "shimmer": 0
+    },
+    "Rain": {
+      "object": 0.90625,
+      "material": 0.55,
+      "strike": 0,
+      "ring": 0.5,
+      "mallet": 0.6,
+      "knock": 0.3,
+      "bend": 0,
+      "shimmer": 0
+    },
+    "Cosmos": {
+      "object": 0.96875,
+      "material": 0.6,
+      "strike": 0.15,
+      "ring": 0.75,
+      "mallet": 0.6,
+      "knock": 0.2,
+      "bend": 0,
+      "shimmer": 0.6
+    }
+  },
+  "resources": {
+    "voiceBytes": 128,
+    "voiceAlignment": 4,
+    "voiceCapacity": 8,
+    "sharedBytes": 0,
+    "outputPeakQ31": 1073741824,
+    "display": {
+      "paths": 4,
+      "points": 64,
+      "nodes": 41,
+      "texts": 17,
+      "palette": 16,
+      "affine": 1,
+      "stateBytes": 108,
+      "stateAlignment": 4
+    },
+    "outputGainDb": 6
+  },
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "object",
+        false,
+        [
+          "kalimba",
+          "marimba",
+          "wood",
+          "vibes",
+          "glock",
+          "tubes",
+          "church",
+          "bowl",
+          "glass",
+          "gamelan",
+          "gong",
+          "plate",
+          "skin",
+          "pan",
+          "drop",
+          "cosmos"
+        ]
+      ],
+      [
+        "material",
+        false,
+        []
+      ],
+      [
+        "strike",
+        false,
+        []
+      ],
+      [
+        "ring",
+        false,
+        []
+      ],
+      [
+        "mallet",
+        false,
+        []
+      ],
+      [
+        "knock",
+        false,
+        []
+      ],
+      [
+        "bend",
+        false,
+        []
+      ],
+      [
+        "shimmer",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
+}

@@ -1,0 +1,27 @@
+# JIANT's machines for the OP-XY, built with Open-XY's own reviewed compiler (Windows is the SDK's release platform)
+name: OP-XY machines
+on:
+  workflow_dispatch:
+  push:
+    branches: [opxy]
+    paths: ['opxy/**', 'tools/opxy/**', '.github/workflows/opxy-machines.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git init -q ../open-xy && cd ../open-xy
+          git fetch -q --depth 1 https://github.com/etcetc000/open-xy 85c637cbde6b859b80170fa17755c3b5820231af && git checkout -q FETCH_HEAD
+          python -m pip install -q numpy==2.3.5
+          python sdk.py toolchain fetch
+          python "$GITHUB_WORKSPACE/tools/opxy/pack.py" . "$GITHUB_WORKSPACE/opxy" "$RUNNER_TEMP/xymod"
+      - uses: actions/upload-artifact@v4
+        with: { name: JIANT-OP-XY-machines, path: '${{ runner.temp }}/xymod/' , if-no-files-found: error }

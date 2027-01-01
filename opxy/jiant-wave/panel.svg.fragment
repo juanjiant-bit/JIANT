@@ -1,0 +1,117 @@
+<g id="jiantwave_panel">
+<circle cx="192" cy="106" r="0.6" fill="#4a4a5c"/>
+<circle cx="264" cy="166" r="0.6" fill="#4a4a5c"/>
+<circle cx="414" cy="77" r="0.6" fill="#4a4a5c"/>
+<circle cx="296" cy="176" r="0.6" fill="#4a4a5c"/>
+<circle cx="49" cy="202" r="0.6" fill="#4a4a5c"/>
+<circle cx="409" cy="189" r="0.6" fill="#4a4a5c"/>
+<circle cx="288" cy="117" r="0.6" fill="#4a4a5c"/>
+<circle cx="261" cy="97" r="0.6" fill="#4a4a5c"/>
+<circle cx="302" cy="153" r="0.6" fill="#4a4a5c"/>
+<circle cx="350" cy="125" r="0.6" fill="#4a4a5c"/>
+<circle cx="84" cy="210" r="0.6" fill="#4a4a5c"/>
+<circle cx="435" cy="174" r="0.6" fill="#4a4a5c"/>
+<circle cx="16" cy="133" r="0.6" fill="#4a4a5c"/>
+<circle cx="319" cy="141" r="0.6" fill="#4a4a5c"/>
+<circle cx="31" cy="58" r="0.6" fill="#4a4a5c"/>
+<circle cx="216" cy="168" r="0.6" fill="#4a4a5c"/>
+<path d="M10,47.859 L56,47.859 L56,60.555 L10,60.555 Z" fill="#2b3dff"/>
+<text transform="matrix(1 0 0 1 14 57.82)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="10px">TABLE</text>
+<path d="M366,47.859 L412,47.859 L412,60.555 L366,60.555 Z" fill="#ff3434"/>
+<text transform="matrix(1 0 0 1 370 57.82)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="10px">PHASE</text>
+<path d="M366,64.852 L373,64.852 L373,66.023 L366,66.023 Z" fill="#2b3dff"/>
+<path d="M365.4,65.438 L366.6,65.438 L366.6,72.273 L365.4,72.273 Z" fill="#2b3dff"/>
+<path d="M463,64.852 L470,64.852 L470,66.023 L463,66.023 Z" fill="#2b3dff"/>
+<path d="M469.4,65.438 L470.6,65.438 L470.6,72.273 L469.4,72.273 Z" fill="#2b3dff"/>
+<path d="M366,166.414 L373,166.414 L373,167.586 L366,167.586 Z" fill="#2b3dff"/>
+<path d="M365.4,160.164 L366.6,160.164 L366.6,167 L365.4,167 Z" fill="#2b3dff"/>
+<path d="M463,166.414 L470,166.414 L470,167.586 L463,167.586 Z" fill="#2b3dff"/>
+<path d="M469.4,160.164 L470.6,160.164 L470.6,167 L469.4,167 Z" fill="#2b3dff"/>
+<path d="M0,203.2 L480,203.2 L480,203.8 L0,203.8 Z" fill="#34343f"/>
+<text transform="matrix(1 0 0 1 406 216.5)" fill="#6a6a7c" font-family="UniversNextPro-Light" font-size="9px">JIANT WAVE</text>
+<path id="jiantwave_node_0" transform="matrix(1 0 0 1 240 128)" d="M0,-30 L5.209,-29.544 L10.261,-28.191 L15,-25.981 L19.284,-22.981 L22.981,-19.284 L25.981,-15 L28.191,-10.261 L29.544,-5.209 L30,0 L29.544,5.209 L28.191,10.261 L25.981,15 L22.981,19.284 L19.284,22.981 L15,25.981 L10.261,28.191 L5.209,29.544 L0,30 L-5.209,29.544 L-10.261,28.191 L-15,25.981 L-19.284,22.981 L-22.981,19.284 L-25.981,15 L-28.191,10.261 L-29.544,5.209 L-30,0 L-29.544,-5.209 L-28.191,-10.261 L-25.981,-15 L-22.981,-19.284 L-19.284,-22.981 L-15,-25.981 L-10.261,-28.191 L-5.209,-29.544 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwave_node_1" transform="matrix(1 0 0 1 240 128)" d="M0,-32 L5.557,-31.514 L10.945,-30.07 L16,-27.713 L20.569,-24.513 L24.513,-20.569 L27.713,-16 L30.07,-10.945 L31.514,-5.557 L32,0 L31.514,5.557 L30.07,10.945 L27.713,16 L24.513,20.569 L20.569,24.513 L16,27.713 L10.945,30.07 L5.557,31.514 L0,32 L-5.557,31.514 L-10.945,30.07 L-16,27.713 L-20.569,24.513 L-24.513,20.569 L-27.713,16 L-30.07,10.945 L-31.514,5.557 L-32,0 L-31.514,-5.557 L-30.07,-10.945 L-27.713,-16 L-24.513,-20.569 L-20.569,-24.513 L-16,-27.713 L-10.945,-30.07 L-5.557,-31.514 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwave_node_2" transform="matrix(1 0 0 1 240 128)" d="M0,-34 L5.904,-33.483 L11.629,-31.95 L17,-29.445 L21.855,-26.046 L26.046,-21.855 L29.445,-17 L31.95,-11.629 L33.483,-5.904 L34,0 L33.483,5.904 L31.95,11.629 L29.445,17 L26.046,21.855 L21.855,26.046 L17,29.445 L11.629,31.95 L5.904,33.483 L0,34 L-5.904,33.483 L-11.629,31.95 L-17,29.445 L-21.855,26.046 L-26.046,21.855 L-29.445,17 L-31.95,11.629 L-33.483,5.904 L-34,0 L-33.483,-5.904 L-31.95,-11.629 L-29.445,-17 L-26.046,-21.855 L-21.855,-26.046 L-17,-29.445 L-11.629,-31.95 L-5.904,-33.483 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwave_node_3" transform="matrix(1 0 0 1 240 128)" d="M0,-36 L6.251,-35.453 L12.313,-33.829 L18,-31.177 L23.14,-27.578 L27.578,-23.14 L31.177,-18 L33.829,-12.313 L35.453,-6.251 L36,0 L35.453,6.251 L33.829,12.313 L31.177,18 L27.578,23.14 L23.14,27.578 L18,31.177 L12.313,33.829 L6.251,35.453 L0,36 L-6.251,35.453 L-12.313,33.829 L-18,31.177 L-23.14,27.578 L-27.578,23.14 L-31.177,18 L-33.829,12.313 L-35.453,6.251 L-36,0 L-35.453,-6.251 L-33.829,-12.313 L-31.177,-18 L-27.578,-23.14 L-23.14,-27.578 L-18,-31.177 L-12.313,-33.829 L-6.251,-35.453 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwave_node_4" transform="matrix(1 0 0 1 240 128)" d="M0,-38 L6.599,-37.423 L12.997,-35.708 L19,-32.909 L24.426,-29.11 L29.11,-24.426 L32.909,-19 L35.708,-12.997 L37.423,-6.599 L38,0 L37.423,6.599 L35.708,12.997 L32.909,19 L29.11,24.426 L24.426,29.11 L19,32.909 L12.997,35.708 L6.599,37.423 L0,38 L-6.599,37.423 L-12.997,35.708 L-19,32.909 L-24.426,29.11 L-29.11,24.426 L-32.909,19 L-35.708,12.997 L-37.423,6.599 L-38,0 L-37.423,-6.599 L-35.708,-12.997 L-32.909,-19 L-29.11,-24.426 L-24.426,-29.11 L-19,-32.909 L-12.997,-35.708 L-6.599,-37.423 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwave_node_5" transform="matrix(1 0 0 1 240 128)" d="M0,-40 L6.946,-39.392 L13.681,-37.588 L20,-34.641 L25.712,-30.642 L30.642,-25.712 L34.641,-20 L37.588,-13.681 L39.392,-6.946 L40,0 L39.392,6.946 L37.588,13.681 L34.641,20 L30.642,25.712 L25.712,30.642 L20,34.641 L13.681,37.588 L6.946,39.392 L0,40 L-6.946,39.392 L-13.681,37.588 L-20,34.641 L-25.712,30.642 L-30.642,25.712 L-34.641,20 L-37.588,13.681 L-39.392,6.946 L-40,0 L-39.392,-6.946 L-37.588,-13.681 L-34.641,-20 L-30.642,-25.712 L-25.712,-30.642 L-20,-34.641 L-13.681,-37.588 L-6.946,-39.392 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwave_node_6" transform="matrix(1 0 0 1 240 128)" d="M0,-42 L7.293,-41.362 L14.365,-39.467 L21,-36.373 L26.997,-32.174 L32.174,-26.997 L36.373,-21 L39.467,-14.365 L41.362,-7.293 L42,0 L41.362,7.293 L39.467,14.365 L36.373,21 L32.174,26.997 L26.997,32.174 L21,36.373 L14.365,39.467 L7.293,41.362 L0,42 L-7.293,41.362 L-14.365,39.467 L-21,36.373 L-26.997,32.174 L-32.174,26.997 L-36.373,21 L-39.467,14.365 L-41.362,7.293 L-42,0 L-41.362,-7.293 L-39.467,-14.365 L-36.373,-21 L-32.174,-26.997 L-26.997,-32.174 L-21,-36.373 L-14.365,-39.467 L-7.293,-41.362 Z" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwave_node_7" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_8" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_9" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_10" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_11" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_12" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_13" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_14" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_15" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_16" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_17" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwave_node_18" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwave_node_19" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwave_node_20" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwave_node_21" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwave_node_22" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwave_node_23" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwave_node_24" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwave_node_25" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwave_node_26" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwave_node_27" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwave_node_28" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path d="M0,0 L480,0 L480,40 L0,40 Z" fill="#000000"/>
+<path id="jiantwave_node_29" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_30" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_31" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_32" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_33" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_34" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_35" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_36" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_37" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_38" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_39" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_40" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_41" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_42" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_43" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_44" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantwave_node_45" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwave_node_46" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwave_node_47" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwave_node_48" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantwave_node_49" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<text id="jiantwave_text_0" transform="matrix(1 0 0 1 5 10)" fill="#4f6bff" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwave_text_1" transform="matrix(1 0 0 1 125 10)" fill="#a06cff" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwave_text_2" transform="matrix(1 0 0 1 245 10)" fill="#ff3434" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwave_text_3" transform="matrix(1 0 0 1 365 10)" fill="#ffd23c" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwave_text_4" transform="matrix(1 0 0 1 65 17.4)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="20px">-</text>
+<text id="jiantwave_text_5" transform="matrix(1 0 0 1 185 17.4)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="20px">-</text>
+<text id="jiantwave_text_6" transform="matrix(1 0 0 1 305 17.4)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="20px">-</text>
+<text id="jiantwave_text_7" transform="matrix(1 0 0 1 425 17.4)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="20px">-</text>
+<text id="jiantwave_text_8" transform="matrix(1 0 0 1 5 33)" fill="#5c5c6c" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwave_text_9" transform="matrix(1 0 0 1 125 33)" fill="#5c5c6c" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwave_text_10" transform="matrix(1 0 0 1 245 33)" fill="#5c5c6c" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwave_text_11" transform="matrix(1 0 0 1 365 33)" fill="#5c5c6c" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantwave_text_12" transform="matrix(1 0 0 1 65 33)" fill="#8a8a9c" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<text id="jiantwave_text_13" transform="matrix(1 0 0 1 185 33)" fill="#8a8a9c" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<text id="jiantwave_text_14" transform="matrix(1 0 0 1 305 33)" fill="#8a8a9c" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<text id="jiantwave_text_15" transform="matrix(1 0 0 1 425 33)" fill="#8a8a9c" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<text id="jiantwave_text_16" transform="matrix(1 0 0 1 110 211)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<text id="jiantwave_text_17" transform="matrix(1 0 0 1 366 209)" fill="#9a9aa8" font-family="UniversNextPro-Light" font-size="11px">-</text>
+<path id="jiantwave_palette_0" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#000000" stroke="#000000" stroke-width="1.2"/>
+<path id="jiantwave_palette_1" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#26262c" stroke="#26262c" stroke-width="1.2"/>
+<path id="jiantwave_palette_2" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#04051c" stroke="#2b3dff" stroke-width="1.35"/>
+<path id="jiantwave_palette_3" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#080c2a" stroke="#5a78ff" stroke-width="1.35"/>
+<path id="jiantwave_palette_4" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#4f6bff" stroke="#4f6bff" stroke-width="1.2"/>
+<path id="jiantwave_palette_5" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#a06cff" stroke="#a06cff" stroke-width="1.2"/>
+<path id="jiantwave_palette_6" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#ff3cc8" stroke="#ff3cc8" stroke-width="1.2"/>
+<path id="jiantwave_palette_7" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#ff3434" stroke="#ff3434" stroke-width="1.2"/>
+<path id="jiantwave_palette_8" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#ff8a1e" stroke="#ff8a1e" stroke-width="1.2"/>
+<path id="jiantwave_palette_9" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#ffd23c" stroke="#ffd23c" stroke-width="1.2"/>
+<path id="jiantwave_palette_10" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#150b2b" stroke="#a06cff" stroke-width="1.35"/>
+<path id="jiantwave_palette_11" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#2b0a22" stroke="#ff3cc8" stroke-width="1.35"/>
+<path id="jiantwave_palette_12" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#5a5a66" stroke="#5a5a66" stroke-width="1.2"/>
+<path id="jiantwave_palette_13" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantwave_palette_14" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#5a5a6a" stroke="#5a5a6a" stroke-width="1.2"/>
+<path id="jiantwave_palette_15" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#4a1238" stroke="#ffffff" stroke-width="1.35"/>
+</g>

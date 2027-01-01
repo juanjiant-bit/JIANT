@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "sdk": "^2.0",
+  "kind": "synth",
+  "description": "Things that are struck: sixteen objects from a kalimba to a gong, from wood to metal.",
+  "presetDefaults": {
+    "amp": {
+      "attack": 0,
+      "decay": 0,
+      "sustain": 32767,
+      "release": 14000
+    }
+  }
+}

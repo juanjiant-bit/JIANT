@@ -1,0 +1,146 @@
+<g id="jiantchords_panel">
+<circle cx="66" cy="152" r="0.6" fill="#4a4a5c"/>
+<circle cx="143" cy="80" r="0.6" fill="#4a4a5c"/>
+<circle cx="275" cy="205" r="0.6" fill="#4a4a5c"/>
+<circle cx="271" cy="88" r="0.6" fill="#4a4a5c"/>
+<circle cx="421" cy="108" r="0.6" fill="#4a4a5c"/>
+<circle cx="135" cy="100" r="0.6" fill="#4a4a5c"/>
+<circle cx="17" cy="115" r="0.6" fill="#4a4a5c"/>
+<circle cx="69" cy="98" r="0.6" fill="#4a4a5c"/>
+<circle cx="414" cy="134" r="0.6" fill="#4a4a5c"/>
+<circle cx="298" cy="175" r="0.6" fill="#4a4a5c"/>
+<circle cx="57" cy="47" r="0.6" fill="#4a4a5c"/>
+<circle cx="41" cy="172" r="0.6" fill="#4a4a5c"/>
+<circle cx="157" cy="152" r="0.6" fill="#4a4a5c"/>
+<circle cx="103" cy="124" r="0.6" fill="#4a4a5c"/>
+<circle cx="292" cy="173" r="0.6" fill="#4a4a5c"/>
+<circle cx="190" cy="75" r="0.6" fill="#4a4a5c"/>
+<path d="M10,47.859 L60,47.859 L60,60.555 L10,60.555 Z" fill="#2b3dff"/>
+<text transform="matrix(1 0 0 1 14 57.82)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="10px">CHORD</text>
+<path d="M236,47.859 L274,47.859 L274,60.555 L236,60.555 Z" fill="#ff3434"/>
+<text transform="matrix(1 0 0 1 240 57.82)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="10px">PROG</text>
+<path d="M10,120.125 L62,120.125 L62,132.82 L10,132.82 Z" fill="#a06cff"/>
+<text transform="matrix(1 0 0 1 14 130.086)" fill="#000000" font-family="UniversNextPro-Light" font-size="10px">RHYTHM</text>
+<path d="M400,51.18 L407,51.18 L407,52.352 L400,52.352 Z" fill="#2b3dff"/>
+<path d="M399.4,51.766 L400.6,51.766 L400.6,58.602 L399.4,58.602 Z" fill="#2b3dff"/>
+<path d="M463,51.18 L470,51.18 L470,52.352 L463,52.352 Z" fill="#2b3dff"/>
+<path d="M469.4,51.766 L470.6,51.766 L470.6,58.602 L469.4,58.602 Z" fill="#2b3dff"/>
+<path d="M400,119.539 L407,119.539 L407,120.711 L400,120.711 Z" fill="#2b3dff"/>
+<path d="M399.4,113.289 L400.6,113.289 L400.6,120.125 L399.4,120.125 Z" fill="#2b3dff"/>
+<path d="M463,119.539 L470,119.539 L470,120.711 L463,120.711 Z" fill="#2b3dff"/>
+<path d="M469.4,113.289 L470.6,113.289 L470.6,120.125 L469.4,120.125 Z" fill="#2b3dff"/>
+<path d="M0,203.2 L480,203.2 L480,203.8 L0,203.8 Z" fill="#34343f"/>
+<text transform="matrix(1 0 0 1 406 216.5)" fill="#6a6a7c" font-family="UniversNextPro-Light" font-size="9px">JIANT CHORDS</text>
+<path id="jiantchords_node_0" transform="matrix(1 0 0 1 240 128)" d="M0,-30 L2.941,-29.856 L5.853,-29.424 L8.709,-28.708 L11.481,-27.716 L14.142,-26.458 L16.667,-24.944 L19.032,-23.19 L21.213,-21.213 L23.19,-19.032 L24.944,-16.667 L26.458,-14.142 L27.716,-11.481 L28.708,-8.709 L29.424,-5.853 L29.856,-2.941 L30,0 L29.856,2.941 L29.424,5.853 L28.708,8.709 L27.716,11.481 L26.458,14.142 L24.944,16.667 L23.19,19.032 L21.213,21.213 L19.032,23.19 L16.667,24.944 L14.142,26.458 L11.481,27.716 L8.709,28.708 L5.853,29.424 L2.941,29.856 L0,30 L-2.941,29.856 L-5.853,29.424 L-8.709,28.708 L-11.481,27.716 L-14.142,26.458 L-16.667,24.944 L-19.032,23.19 L-21.213,21.213 L-23.19,19.032 L-24.944,16.667 L-26.458,14.142 L-27.716,11.481 L-28.708,8.709 L-29.424,5.853 L-29.856,2.941 L-30,0 L-29.856,-2.941 L-29.424,-5.853 L-28.708,-8.709 L-27.716,-11.481 L-26.458,-14.142 L-24.944,-16.667 L-23.19,-19.032 L-21.213,-21.213 L-19.032,-23.19 L-16.667,-24.944 L-14.142,-26.458 L-11.481,-27.716 L-8.709,-28.708 L-5.853,-29.424 L-2.941,-29.856 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantchords_node_1" transform="matrix(1 0 0 1 240 128)" d="M0,-32 L3.137,-31.846 L6.243,-31.385 L9.289,-30.622 L12.246,-29.564 L15.085,-28.221 L17.778,-26.607 L20.301,-24.736 L22.627,-22.627 L24.736,-20.301 L26.607,-17.778 L28.221,-15.085 L29.564,-12.246 L30.622,-9.289 L31.385,-6.243 L31.846,-3.137 L32,0 L31.846,3.137 L31.385,6.243 L30.622,9.289 L29.564,12.246 L28.221,15.085 L26.607,17.778 L24.736,20.301 L22.627,22.627 L20.301,24.736 L17.778,26.607 L15.085,28.221 L12.246,29.564 L9.289,30.622 L6.243,31.385 L3.137,31.846 L0,32 L-3.137,31.846 L-6.243,31.385 L-9.289,30.622 L-12.246,29.564 L-15.085,28.221 L-17.778,26.607 L-20.301,24.736 L-22.627,22.627 L-24.736,20.301 L-26.607,17.778 L-28.221,15.085 L-29.564,12.246 L-30.622,9.289 L-31.385,6.243 L-31.846,3.137 L-32,0 L-31.846,-3.137 L-31.385,-6.243 L-30.622,-9.289 L-29.564,-12.246 L-28.221,-15.085 L-26.607,-17.778 L-24.736,-20.301 L-22.627,-22.627 L-20.301,-24.736 L-17.778,-26.607 L-15.085,-28.221 L-12.246,-29.564 L-9.289,-30.622 L-6.243,-31.385 L-3.137,-31.846 Z" fill="#101014" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantchords_node_2" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_3" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_4" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_5" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_6" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_7" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_8" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_9" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_10" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_11" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_12" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_13" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_14" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_15" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_16" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_17" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_18" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_19" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_20" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_21" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_22" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_23" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_24" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_25" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_26" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_27" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_28" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_29" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_30" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_31" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_32" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_33" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_34" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_35" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_36" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_37" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_38" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_39" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_40" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_41" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_42" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_43" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_44" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_45" transform="matrix(1 0 0 1 240 128)" d="M-4,-4 L4,-4 L4,4 L-4,4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantchords_node_46" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantchords_node_47" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path d="M0,0 L480,0 L480,40 L0,40 Z" fill="#000000"/>
+<path id="jiantchords_node_48" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_49" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_50" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_51" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_52" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_53" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_54" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_55" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_56" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_57" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_58" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_59" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_60" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_61" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_62" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_63" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<path id="jiantchords_node_64" transform="matrix(1 0 0 1 240 128)" d="M0,-0.5 L110,-0.5 L110,0.5 L0,0.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantchords_node_65" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantchords_node_66" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantchords_node_67" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<circle id="jiantchords_node_68" transform="matrix(1 0 0 1 240 128)" cx="0" cy="0" r="2" fill="#ffffff" stroke="#ffffff" stroke-width="0.1"/>
+<text id="jiantchords_text_0" transform="matrix(1 0 0 1 5 10)" fill="#4f6bff" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantchords_text_1" transform="matrix(1 0 0 1 125 10)" fill="#a06cff" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantchords_text_2" transform="matrix(1 0 0 1 245 10)" fill="#ff3434" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantchords_text_3" transform="matrix(1 0 0 1 365 10)" fill="#ffd23c" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantchords_text_4" transform="matrix(1 0 0 1 65 17.4)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="20px">-</text>
+<text id="jiantchords_text_5" transform="matrix(1 0 0 1 185 17.4)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="20px">-</text>
+<text id="jiantchords_text_6" transform="matrix(1 0 0 1 305 17.4)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="20px">-</text>
+<text id="jiantchords_text_7" transform="matrix(1 0 0 1 425 17.4)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="20px">-</text>
+<text id="jiantchords_text_8" transform="matrix(1 0 0 1 5 33)" fill="#5c5c6c" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantchords_text_9" transform="matrix(1 0 0 1 125 33)" fill="#5c5c6c" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantchords_text_10" transform="matrix(1 0 0 1 245 33)" fill="#5c5c6c" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantchords_text_11" transform="matrix(1 0 0 1 365 33)" fill="#5c5c6c" font-family="UniversNextPro-Light" font-size="10px">-</text>
+<text id="jiantchords_text_12" transform="matrix(1 0 0 1 65 33)" fill="#8a8a9c" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<text id="jiantchords_text_13" transform="matrix(1 0 0 1 185 33)" fill="#8a8a9c" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<text id="jiantchords_text_14" transform="matrix(1 0 0 1 305 33)" fill="#8a8a9c" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<text id="jiantchords_text_15" transform="matrix(1 0 0 1 425 33)" fill="#8a8a9c" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<text id="jiantchords_text_16" transform="matrix(1 0 0 1 14 92)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="34px">-</text>
+<text id="jiantchords_text_17" transform="matrix(1 0 0 1 250 82)" fill="#000000" font-family="UniversNextPro-Light" font-size="12px">-</text>
+<text id="jiantchords_text_18" transform="matrix(1 0 0 1 288 82)" fill="#000000" font-family="UniversNextPro-Light" font-size="12px">-</text>
+<text id="jiantchords_text_19" transform="matrix(1 0 0 1 326 82)" fill="#000000" font-family="UniversNextPro-Light" font-size="12px">-</text>
+<text id="jiantchords_text_20" transform="matrix(1 0 0 1 364 82)" fill="#000000" font-family="UniversNextPro-Light" font-size="12px">-</text>
+<text id="jiantchords_text_21" transform="matrix(1 0 0 1 14 112)" fill="#ffffff" font-family="UniversNextPro-Light" font-size="13px">-</text>
+<text id="jiantchords_text_22" transform="matrix(1 0 0 1 0 0)" fill="#000000" font-family="UniversNextPro-Light" font-size="11px">-</text>
+<text id="jiantchords_text_23" transform="matrix(1 0 0 1 0 0)" fill="#000000" font-family="UniversNextPro-Light" font-size="11px">-</text>
+<text id="jiantchords_text_24" transform="matrix(1 0 0 1 0 0)" fill="#000000" font-family="UniversNextPro-Light" font-size="11px">-</text>
+<text id="jiantchords_text_25" transform="matrix(1 0 0 1 0 0)" fill="#000000" font-family="UniversNextPro-Light" font-size="11px">-</text>
+<path id="jiantchords_palette_0" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#000000" stroke="#000000" stroke-width="1.2"/>
+<path id="jiantchords_palette_1" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#26262c" stroke="#26262c" stroke-width="1.2"/>
+<path id="jiantchords_palette_2" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#1a2080" stroke="#1a2080" stroke-width="1.2"/>
+<path id="jiantchords_palette_3" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#2b3dff" stroke="#2b3dff" stroke-width="1.2"/>
+<path id="jiantchords_palette_4" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#4f6bff" stroke="#4f6bff" stroke-width="1.2"/>
+<path id="jiantchords_palette_5" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#a06cff" stroke="#a06cff" stroke-width="1.2"/>
+<path id="jiantchords_palette_6" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#ff3cc8" stroke="#ff3cc8" stroke-width="1.2"/>
+<path id="jiantchords_palette_7" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#ff3434" stroke="#ff3434" stroke-width="1.2"/>
+<path id="jiantchords_palette_8" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#ff8a1e" stroke="#ff8a1e" stroke-width="1.2"/>
+<path id="jiantchords_palette_9" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#ffd23c" stroke="#ffd23c" stroke-width="1.2"/>
+<path id="jiantchords_palette_10" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#4a3808" stroke="#ffd23c" stroke-width="1.35"/>
+<path id="jiantchords_palette_11" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#33090c" stroke="#ff3434" stroke-width="1.35"/>
+<path id="jiantchords_palette_12" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#5a5a66" stroke="#5a5a66" stroke-width="1.2"/>
+<path id="jiantchords_palette_13" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.2"/>
+<path id="jiantchords_palette_14" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#5a5a6a" stroke="#5a5a6a" stroke-width="1.2"/>
+<path id="jiantchords_palette_15" d="M-90,-90 L-86,-90 L-86,-86 L-90,-86 Z" fill="#7d5c12" stroke="#ffffff" stroke-width="1.35"/>
+</g>

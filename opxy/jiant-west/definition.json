@@ -1,0 +1,389 @@
+{
+  "schema": 2,
+  "id": "jiantwest",
+  "name": "West",
+  "parameters": [
+    {
+      "id": "patch",
+      "label": "Patch",
+      "default": 0.03125,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "tom",
+            "label": "Tom"
+          },
+          {
+            "id": "pluck",
+            "label": "Pluck"
+          },
+          {
+            "id": "wood",
+            "label": "Wood"
+          },
+          {
+            "id": "tin",
+            "label": "Tin"
+          },
+          {
+            "id": "bass",
+            "label": "Bass"
+          },
+          {
+            "id": "snarl",
+            "label": "Snarl"
+          },
+          {
+            "id": "owl",
+            "label": "Owl"
+          },
+          {
+            "id": "brass",
+            "label": "Brass"
+          },
+          {
+            "id": "tide",
+            "label": "Tide"
+          },
+          {
+            "id": "harp",
+            "label": "Harp"
+          },
+          {
+            "id": "gong",
+            "label": "Gong"
+          },
+          {
+            "id": "ball",
+            "label": "Ball"
+          },
+          {
+            "id": "ratch",
+            "label": "Ratch"
+          },
+          {
+            "id": "dice",
+            "label": "Dice"
+          },
+          {
+            "id": "hum",
+            "label": "Hum"
+          },
+          {
+            "id": "ruin",
+            "label": "Ruin"
+          }
+        ]
+      },
+      "slot": 0
+    },
+    {
+      "id": "fold",
+      "label": "Fold",
+      "default": 0.4,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 1
+    },
+    {
+      "id": "light",
+      "label": "Light",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 2
+    },
+    {
+      "id": "open",
+      "label": "Open",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 3
+    },
+    {
+      "id": "bend",
+      "label": "Bend",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 4,
+      "control": 0
+    },
+    {
+      "id": "ratio",
+      "label": "Ratio",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 5,
+      "control": 1
+    },
+    {
+      "id": "skew",
+      "label": "Skew",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 6,
+      "control": 2
+    },
+    {
+      "id": "again",
+      "label": "Again",
+      "default": 0.08333333333333333,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "own",
+            "label": "Own"
+          },
+          {
+            "id": "once",
+            "label": "Once"
+          },
+          {
+            "id": "slow",
+            "label": "Slow"
+          },
+          {
+            "id": "ball",
+            "label": "Ball"
+          },
+          {
+            "id": "clock",
+            "label": "Clock"
+          },
+          {
+            "id": "dice",
+            "label": "Dice"
+          }
+        ]
+      },
+      "slot": 7,
+      "control": 3
+    }
+  ],
+  "presets": {
+    "Tom": {
+      "patch": 0.03125,
+      "fold": 0.4,
+      "light": 0.5,
+      "open": 0.5,
+      "bend": 0.5,
+      "ratio": 0.5,
+      "skew": 0,
+      "again": 0.08333333333333333
+    },
+    "Pluck": {
+      "patch": 0.09375,
+      "fold": 0.45,
+      "light": 0.5,
+      "open": 0.55,
+      "bend": 0.5,
+      "ratio": 0.5,
+      "skew": 0,
+      "again": 0.08333333333333333
+    },
+    "Wood Block": {
+      "patch": 0.15625,
+      "fold": 0.3,
+      "light": 0.4,
+      "open": 0.6,
+      "bend": 0.6,
+      "ratio": 0.5,
+      "skew": 0,
+      "again": 0.08333333333333333
+    },
+    "West Bass": {
+      "patch": 0.28125,
+      "fold": 0.45,
+      "light": 0.5,
+      "open": 0.45,
+      "bend": 0.5,
+      "ratio": 0.5,
+      "skew": 0.1,
+      "again": 0.08333333333333333
+    },
+    "Snarl": {
+      "patch": 0.34375,
+      "fold": 0.6,
+      "light": 0.6,
+      "open": 0.5,
+      "bend": 0.6,
+      "ratio": 0.5,
+      "skew": 0.2,
+      "again": 0.08333333333333333
+    },
+    "Brass": {
+      "patch": 0.46875,
+      "fold": 0.45,
+      "light": 0.5,
+      "open": 0.55,
+      "bend": 0.5,
+      "ratio": 0.5,
+      "skew": 0.1,
+      "again": 0.08333333333333333
+    },
+    "Tide": {
+      "patch": 0.53125,
+      "fold": 0.5,
+      "light": 0.7,
+      "open": 0.5,
+      "bend": 0.5,
+      "ratio": 0.5,
+      "skew": 0,
+      "again": 0.08333333333333333
+    },
+    "Bouncing Ball": {
+      "patch": 0.71875,
+      "fold": 0.4,
+      "light": 0.5,
+      "open": 0.5,
+      "bend": 0.5,
+      "ratio": 0.5,
+      "skew": 0,
+      "again": 0.08333333333333333
+    },
+    "Ratchet": {
+      "patch": 0.78125,
+      "fold": 0.5,
+      "light": 0.4,
+      "open": 0.5,
+      "bend": 0.5,
+      "ratio": 0.5,
+      "skew": 0,
+      "again": 0.08333333333333333
+    },
+    "Ruin": {
+      "patch": 0.96875,
+      "fold": 0.6,
+      "light": 0.5,
+      "open": 0.6,
+      "bend": 0.65,
+      "ratio": 0.5,
+      "skew": 0.2,
+      "again": 0.08333333333333333
+    }
+  },
+  "resources": {
+    "voiceBytes": 96,
+    "voiceAlignment": 4,
+    "voiceCapacity": 8,
+    "sharedBytes": 0,
+    "outputPeakQ31": 1073741824,
+    "display": {
+      "paths": 3,
+      "points": 64,
+      "nodes": 102,
+      "texts": 17,
+      "palette": 16,
+      "affine": 1,
+      "stateBytes": 108,
+      "stateAlignment": 4
+    },
+    "transport": 1
+  },
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "patch",
+        false,
+        [
+          "tom",
+          "pluck",
+          "wood",
+          "tin",
+          "bass",
+          "snarl",
+          "owl",
+          "brass",
+          "tide",
+          "harp",
+          "gong",
+          "ball",
+          "ratch",
+          "dice",
+          "hum",
+          "ruin"
+        ]
+      ],
+      [
+        "fold",
+        false,
+        []
+      ],
+      [
+        "light",
+        false,
+        []
+      ],
+      [
+        "open",
+        false,
+        []
+      ],
+      [
+        "bend",
+        false,
+        []
+      ],
+      [
+        "ratio",
+        false,
+        []
+      ],
+      [
+        "skew",
+        false,
+        []
+      ],
+      [
+        "again",
+        false,
+        [
+          "own",
+          "once",
+          "slow",
+          "ball",
+          "clock",
+          "dice"
+        ]
+      ]
+    ],
+    "shift": []
+  }
+}

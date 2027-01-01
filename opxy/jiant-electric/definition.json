@@ -1,0 +1,316 @@
+{
+  "schema": 2,
+  "id": "jiantelectric",
+  "name": "Strings",
+  "parameters": [
+    {
+      "id": "style",
+      "label": "Style",
+      "default": 0.05555555555555555,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "fingr",
+            "label": "Fingr"
+          },
+          {
+            "id": "pick",
+            "label": "Pick"
+          },
+          {
+            "id": "slap",
+            "label": "Slap"
+          },
+          {
+            "id": "mute",
+            "label": "Mute"
+          },
+          {
+            "id": "uprt",
+            "label": "Uprt"
+          },
+          {
+            "id": "clean",
+            "label": "Clean"
+          },
+          {
+            "id": "grit",
+            "label": "Grit"
+          },
+          {
+            "id": "palm",
+            "label": "Palm"
+          },
+          {
+            "id": "lead",
+            "label": "Lead"
+          }
+        ]
+      },
+      "slot": 0
+    },
+    {
+      "id": "tone",
+      "label": "Tone",
+      "default": 0.45,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 1
+    },
+    {
+      "id": "place",
+      "label": "Place",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 2
+    },
+    {
+      "id": "ring",
+      "label": "Ring",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 3
+    },
+    {
+      "id": "fret",
+      "label": "Fret",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 4,
+      "control": 0
+    },
+    {
+      "id": "scrape",
+      "label": "Scrape",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 5,
+      "control": 1
+    },
+    {
+      "id": "mute",
+      "label": "Mute",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 6,
+      "control": 2
+    },
+    {
+      "id": "drive",
+      "label": "Drive",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 7,
+      "control": 3
+    }
+  ],
+  "presets": {
+    "Finger Bass": {
+      "style": 0.05555555555555555,
+      "tone": 0.45,
+      "place": 0.5,
+      "ring": 0.5,
+      "fret": 0,
+      "scrape": 0.5,
+      "mute": 0,
+      "drive": 0
+    },
+    "Pick Bass": {
+      "style": 0.16666666666666666,
+      "tone": 0.45,
+      "place": 0.45,
+      "ring": 0.5,
+      "fret": 0,
+      "scrape": 0.5,
+      "mute": 0,
+      "drive": 0.1
+    },
+    "Slap Bass": {
+      "style": 0.2777777777777778,
+      "tone": 0.5,
+      "place": 0.5,
+      "ring": 0.5,
+      "fret": 0.1,
+      "scrape": 0.5,
+      "mute": 0,
+      "drive": 0
+    },
+    "Muted Bass": {
+      "style": 0.3888888888888889,
+      "tone": 0.4,
+      "place": 0.5,
+      "ring": 0.4,
+      "fret": 0,
+      "scrape": 0.5,
+      "mute": 0.2,
+      "drive": 0
+    },
+    "Upright": {
+      "style": 0.5,
+      "tone": 0.4,
+      "place": 0.6,
+      "ring": 0.5,
+      "fret": 0.05,
+      "scrape": 0.5,
+      "mute": 0,
+      "drive": 0
+    },
+    "Clean Guitar": {
+      "style": 0.6111111111111112,
+      "tone": 0.45,
+      "place": 0.5,
+      "ring": 0.55,
+      "fret": 0,
+      "scrape": 0.5,
+      "mute": 0,
+      "drive": 0
+    },
+    "Crunch": {
+      "style": 0.7222222222222222,
+      "tone": 0.5,
+      "place": 0.45,
+      "ring": 0.5,
+      "fret": 0,
+      "scrape": 0.5,
+      "mute": 0,
+      "drive": 0.2
+    },
+    "Palm Mute": {
+      "style": 0.8333333333333334,
+      "tone": 0.5,
+      "place": 0.4,
+      "ring": 0.4,
+      "fret": 0,
+      "scrape": 0.6,
+      "mute": 0.2,
+      "drive": 0.3
+    },
+    "Lead": {
+      "style": 0.9444444444444444,
+      "tone": 0.55,
+      "place": 0.5,
+      "ring": 0.7,
+      "fret": 0,
+      "scrape": 0.5,
+      "mute": 0,
+      "drive": 0.4
+    }
+  },
+  "resources": {
+    "voiceBytes": 820,
+    "voiceAlignment": 4,
+    "voiceCapacity": 8,
+    "sharedBytes": 0,
+    "outputPeakQ31": 1073741824,
+    "display": {
+      "paths": 4,
+      "points": 0,
+      "nodes": 67,
+      "texts": 17,
+      "palette": 16,
+      "affine": 1,
+      "quadratic": 1,
+      "commands": 32,
+      "stateBytes": 108,
+      "stateAlignment": 4
+    }
+  },
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "style",
+        false,
+        [
+          "fingr",
+          "pick",
+          "slap",
+          "mute",
+          "uprt",
+          "clean",
+          "grit",
+          "palm",
+          "lead"
+        ]
+      ],
+      [
+        "tone",
+        false,
+        []
+      ],
+      [
+        "place",
+        false,
+        []
+      ],
+      [
+        "ring",
+        false,
+        []
+      ],
+      [
+        "fret",
+        false,
+        []
+      ],
+      [
+        "scrape",
+        false,
+        []
+      ],
+      [
+        "mute",
+        false,
+        []
+      ],
+      [
+        "drive",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
+}

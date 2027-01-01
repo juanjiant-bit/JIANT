@@ -1,0 +1,362 @@
+{
+  "schema": 2,
+  "id": "jiantwheel",
+  "name": "Wheel",
+  "parameters": [
+    {
+      "id": "sound",
+      "label": "Sound",
+      "default": 0.09375,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "flute",
+            "label": "Flute"
+          },
+          {
+            "id": "jazz",
+            "label": "Jazz"
+          },
+          {
+            "id": "soul",
+            "label": "Soul"
+          },
+          {
+            "id": "full",
+            "label": "Full"
+          },
+          {
+            "id": "whist",
+            "label": "Whist"
+          },
+          {
+            "id": "reed",
+            "label": "Reed"
+          },
+          {
+            "id": "cave",
+            "label": "Cave"
+          },
+          {
+            "id": "pipes",
+            "label": "Pipes"
+          },
+          {
+            "id": "comb",
+            "label": "Comb"
+          },
+          {
+            "id": "air",
+            "label": "Air"
+          },
+          {
+            "id": "choir",
+            "label": "Choir"
+          },
+          {
+            "id": "glass",
+            "label": "Glass"
+          },
+          {
+            "id": "bell",
+            "label": "Bell"
+          },
+          {
+            "id": "fifth",
+            "label": "Fifth"
+          },
+          {
+            "id": "bees",
+            "label": "Bees"
+          },
+          {
+            "id": "deep",
+            "label": "Deep"
+          }
+        ]
+      },
+      "slot": 0
+    },
+    {
+      "id": "bars",
+      "label": "Bars",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 1
+    },
+    {
+      "id": "speed",
+      "label": "Speed",
+      "default": 0.4,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 2
+    },
+    {
+      "id": "depth",
+      "label": "Depth",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 3
+    },
+    {
+      "id": "perc",
+      "label": "Perc",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 4,
+      "control": 0
+    },
+    {
+      "id": "click",
+      "label": "Click",
+      "default": 0.2,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 5,
+      "control": 1
+    },
+    {
+      "id": "spread",
+      "label": "Spread",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 6,
+      "control": 2
+    },
+    {
+      "id": "width",
+      "label": "Width",
+      "default": 0.7,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 7,
+      "control": 3
+    }
+  ],
+  "presets": {
+    "Jazz": {
+      "sound": 0.09375,
+      "bars": 0.5,
+      "speed": 0.35,
+      "depth": 0.5,
+      "perc": 0.5,
+      "click": 0.25,
+      "spread": 0,
+      "width": 0.7
+    },
+    "Soul": {
+      "sound": 0.15625,
+      "bars": 0.5,
+      "speed": 0.9,
+      "depth": 0.6,
+      "perc": 0.5,
+      "click": 0.3,
+      "spread": 0,
+      "width": 0.8
+    },
+    "Full Organ": {
+      "sound": 0.21875,
+      "bars": 0.5,
+      "speed": 0.35,
+      "depth": 0.5,
+      "perc": 0.3,
+      "click": 0.3,
+      "spread": 0.05,
+      "width": 0.8
+    },
+    "Whistle": {
+      "sound": 0.28125,
+      "bars": 0.5,
+      "speed": 0.85,
+      "depth": 0.5,
+      "perc": 0.2,
+      "click": 0.2,
+      "spread": 0,
+      "width": 0.7
+    },
+    "Reed": {
+      "sound": 0.34375,
+      "bars": 0.5,
+      "speed": 0.3,
+      "depth": 0.5,
+      "perc": 0.2,
+      "click": 0.15,
+      "spread": 0,
+      "width": 0.6
+    },
+    "Pipes": {
+      "sound": 0.46875,
+      "bars": 0.5,
+      "speed": 0.3,
+      "depth": 0.4,
+      "perc": 0.5,
+      "click": 0.3,
+      "spread": 0.05,
+      "width": 0.6
+    },
+    "Slow Comb": {
+      "sound": 0.53125,
+      "bars": 0.5,
+      "speed": 0.15,
+      "depth": 0.6,
+      "perc": 0,
+      "click": 0,
+      "spread": 0.1,
+      "width": 0.8
+    },
+    "Choir": {
+      "sound": 0.65625,
+      "bars": 0.5,
+      "speed": 0.3,
+      "depth": 0.5,
+      "perc": 0,
+      "click": 0,
+      "spread": 0.3,
+      "width": 0.9
+    },
+    "Glass": {
+      "sound": 0.71875,
+      "bars": 0.5,
+      "speed": 0.25,
+      "depth": 0.5,
+      "perc": 0.6,
+      "click": 0.1,
+      "spread": 0.05,
+      "width": 0.8
+    },
+    "Deep": {
+      "sound": 0.96875,
+      "bars": 0.55,
+      "speed": 0.2,
+      "depth": 0.6,
+      "perc": 0,
+      "click": 0,
+      "spread": 0.5,
+      "width": 1
+    }
+  },
+  "resources": {
+    "voiceBytes": 152,
+    "voiceAlignment": 4,
+    "voiceCapacity": 8,
+    "sharedBytes": 0,
+    "outputPeakQ31": 1073741824,
+    "display": {
+      "paths": 8,
+      "points": 0,
+      "nodes": 123,
+      "texts": 25,
+      "palette": 16,
+      "affine": 1,
+      "quadratic": 1,
+      "commands": 16,
+      "stateBytes": 108,
+      "stateAlignment": 4
+    },
+    "stereoOutput": 1
+  },
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "sound",
+        false,
+        [
+          "flute",
+          "jazz",
+          "soul",
+          "full",
+          "whist",
+          "reed",
+          "cave",
+          "pipes",
+          "comb",
+          "air",
+          "choir",
+          "glass",
+          "bell",
+          "fifth",
+          "bees",
+          "deep"
+        ]
+      ],
+      [
+        "bars",
+        false,
+        []
+      ],
+      [
+        "speed",
+        false,
+        []
+      ],
+      [
+        "depth",
+        false,
+        []
+      ],
+      [
+        "perc",
+        false,
+        []
+      ],
+      [
+        "click",
+        false,
+        []
+      ],
+      [
+        "spread",
+        false,
+        []
+      ],
+      [
+        "width",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
+}

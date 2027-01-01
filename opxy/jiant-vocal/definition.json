@@ -1,0 +1,362 @@
+{
+  "schema": 2,
+  "id": "jiantvocal",
+  "name": "Vocal",
+  "parameters": [
+    {
+      "id": "voice",
+      "label": "Voice",
+      "default": 0.03125,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "solo",
+            "label": "Solo"
+          },
+          {
+            "id": "choir",
+            "label": "Choir"
+          },
+          {
+            "id": "child",
+            "label": "Child"
+          },
+          {
+            "id": "giant",
+            "label": "Giant"
+          },
+          {
+            "id": "breth",
+            "label": "Breth"
+          },
+          {
+            "id": "hush",
+            "label": "Hush"
+          },
+          {
+            "id": "diva",
+            "label": "Diva"
+          },
+          {
+            "id": "nasal",
+            "label": "Nasal"
+          },
+          {
+            "id": "throt",
+            "label": "Throt"
+          },
+          {
+            "id": "ovrtn",
+            "label": "Ovrtn"
+          },
+          {
+            "id": "robo",
+            "label": "Robo"
+          },
+          {
+            "id": "talkb",
+            "label": "Talkb"
+          },
+          {
+            "id": "babbl",
+            "label": "Babbl"
+          },
+          {
+            "id": "wah",
+            "label": "Wah"
+          },
+          {
+            "id": "devil",
+            "label": "Devil"
+          },
+          {
+            "id": "alien",
+            "label": "Alien"
+          }
+        ]
+      },
+      "slot": 0
+    },
+    {
+      "id": "vowel",
+      "label": "Vowel",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 1
+    },
+    {
+      "id": "move",
+      "label": "Move",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 2
+    },
+    {
+      "id": "size",
+      "label": "Size",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 3
+    },
+    {
+      "id": "breath",
+      "label": "Breath",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 4,
+      "control": 0
+    },
+    {
+      "id": "vibr",
+      "label": "Vibr",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 5,
+      "control": 1
+    },
+    {
+      "id": "growl",
+      "label": "Growl",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 6,
+      "control": 2
+    },
+    {
+      "id": "drive",
+      "label": "Drive",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 7,
+      "control": 3
+    }
+  ],
+  "presets": {
+    "Solo": {
+      "voice": 0.03125,
+      "vowel": 0.5,
+      "move": 0.4,
+      "size": 0.5,
+      "breath": 0,
+      "vibr": 0.5,
+      "growl": 0,
+      "drive": 0
+    },
+    "Choir": {
+      "voice": 0.09375,
+      "vowel": 0.45,
+      "move": 0.5,
+      "size": 0.5,
+      "breath": 0.1,
+      "vibr": 0.5,
+      "growl": 0,
+      "drive": 0
+    },
+    "Child": {
+      "voice": 0.15625,
+      "vowel": 0.6,
+      "move": 0.3,
+      "size": 0.5,
+      "breath": 0,
+      "vibr": 0.5,
+      "growl": 0,
+      "drive": 0
+    },
+    "Hush": {
+      "voice": 0.34375,
+      "vowel": 0.5,
+      "move": 0.6,
+      "size": 0.5,
+      "breath": 0.3,
+      "vibr": 0.5,
+      "growl": 0,
+      "drive": 0
+    },
+    "Diva": {
+      "voice": 0.40625,
+      "vowel": 0.5,
+      "move": 0.4,
+      "size": 0.45,
+      "breath": 0,
+      "vibr": 0.7,
+      "growl": 0,
+      "drive": 0
+    },
+    "Overtone": {
+      "voice": 0.59375,
+      "vowel": 0.6,
+      "move": 0.5,
+      "size": 0.5,
+      "breath": 0,
+      "vibr": 0.4,
+      "growl": 0,
+      "drive": 0
+    },
+    "Robot": {
+      "voice": 0.65625,
+      "vowel": 0.5,
+      "move": 0.6,
+      "size": 0.5,
+      "breath": 0,
+      "vibr": 0.5,
+      "growl": 0,
+      "drive": 0.2
+    },
+    "Talkbox": {
+      "voice": 0.71875,
+      "vowel": 0.6,
+      "move": 0.6,
+      "size": 0.5,
+      "breath": 0,
+      "vibr": 0.5,
+      "growl": 0,
+      "drive": 0.3
+    },
+    "Devil": {
+      "voice": 0.90625,
+      "vowel": 0.4,
+      "move": 0.5,
+      "size": 0.4,
+      "breath": 0.1,
+      "vibr": 0.5,
+      "growl": 0.5,
+      "drive": 0.3
+    },
+    "Alien": {
+      "voice": 0.96875,
+      "vowel": 0.5,
+      "move": 0.8,
+      "size": 0.6,
+      "breath": 0.1,
+      "vibr": 0.7,
+      "growl": 0.2,
+      "drive": 0.1
+    }
+  },
+  "resources": {
+    "voiceBytes": 112,
+    "voiceAlignment": 4,
+    "voiceCapacity": 8,
+    "sharedBytes": 0,
+    "outputPeakQ31": 1073741824,
+    "display": {
+      "paths": 4,
+      "points": 0,
+      "nodes": 47,
+      "texts": 17,
+      "palette": 16,
+      "affine": 1,
+      "quadratic": 1,
+      "commands": 32,
+      "stateBytes": 108,
+      "stateAlignment": 4
+    },
+    "transport": 1
+  },
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "voice",
+        false,
+        [
+          "solo",
+          "choir",
+          "child",
+          "giant",
+          "breth",
+          "hush",
+          "diva",
+          "nasal",
+          "throt",
+          "ovrtn",
+          "robo",
+          "talkb",
+          "babbl",
+          "wah",
+          "devil",
+          "alien"
+        ]
+      ],
+      [
+        "vowel",
+        false,
+        []
+      ],
+      [
+        "move",
+        false,
+        []
+      ],
+      [
+        "size",
+        false,
+        []
+      ],
+      [
+        "breath",
+        false,
+        []
+      ],
+      [
+        "vibr",
+        false,
+        []
+      ],
+      [
+        "growl",
+        false,
+        []
+      ],
+      [
+        "drive",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
+}

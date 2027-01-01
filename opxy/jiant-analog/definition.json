@@ -1,0 +1,318 @@
+{
+  "schema": 2,
+  "id": "jiantanalog",
+  "name": "Analog",
+  "parameters": [
+    {
+      "id": "voice",
+      "label": "Voice",
+      "default": 0.0625,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "saw",
+            "label": "Saw"
+          },
+          {
+            "id": "pulse",
+            "label": "Pulse"
+          },
+          {
+            "id": "sync",
+            "label": "Sync"
+          },
+          {
+            "id": "ring",
+            "label": "Ring"
+          },
+          {
+            "id": "fold",
+            "label": "Fold"
+          },
+          {
+            "id": "rees",
+            "label": "Rees"
+          },
+          {
+            "id": "hoov",
+            "label": "Hoov"
+          },
+          {
+            "id": "acid",
+            "label": "Acid"
+          }
+        ]
+      },
+      "slot": 0
+    },
+    {
+      "id": "color",
+      "label": "Color",
+      "default": 0.3,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 1
+    },
+    {
+      "id": "cut",
+      "label": "Cut",
+      "default": 0.42,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 2
+    },
+    {
+      "id": "reso",
+      "label": "Reso",
+      "default": 0.25,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 3
+    },
+    {
+      "id": "env",
+      "label": "Env",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 4,
+      "control": 0
+    },
+    {
+      "id": "decay",
+      "label": "Decay",
+      "default": 0.4,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 5,
+      "control": 1
+    },
+    {
+      "id": "filter",
+      "label": "Filter",
+      "default": 0.25,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "clean",
+            "label": "Clean"
+          },
+          {
+            "id": "acid",
+            "label": "Acid"
+          }
+        ]
+      },
+      "slot": 6,
+      "control": 2
+    },
+    {
+      "id": "drive",
+      "label": "Drive",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 7,
+      "control": 3
+    }
+  ],
+  "presets": {
+    "Poly Saw": {
+      "voice": 0.0625,
+      "color": 0.3,
+      "cut": 0.42,
+      "reso": 0.2,
+      "env": 0.4,
+      "decay": 0.5,
+      "filter": 0.25,
+      "drive": 0
+    },
+    "Acid Line": {
+      "voice": 0.9375,
+      "color": 0.1,
+      "cut": 0.3,
+      "reso": 0.75,
+      "env": 0.6,
+      "decay": 0.3,
+      "filter": 0.75,
+      "drive": 0.2
+    },
+    "Pulse Pad": {
+      "voice": 0.1875,
+      "color": 0.4,
+      "cut": 0.45,
+      "reso": 0.15,
+      "env": 0.2,
+      "decay": 0.8,
+      "filter": 0.25,
+      "drive": 0
+    },
+    "Sync Lead": {
+      "voice": 0.3125,
+      "color": 0.5,
+      "cut": 0.6,
+      "reso": 0.2,
+      "env": 0.4,
+      "decay": 0.4,
+      "filter": 0.25,
+      "drive": 0.1
+    },
+    "Ring Bell": {
+      "voice": 0.4375,
+      "color": 0.45,
+      "cut": 0.6,
+      "reso": 0.15,
+      "env": 0.4,
+      "decay": 0.5,
+      "filter": 0.25,
+      "drive": 0
+    },
+    "Fold Bass": {
+      "voice": 0.5625,
+      "color": 0.4,
+      "cut": 0.4,
+      "reso": 0.2,
+      "env": 0.5,
+      "decay": 0.35,
+      "filter": 0.25,
+      "drive": 0.1
+    },
+    "Reese": {
+      "voice": 0.6875,
+      "color": 0.5,
+      "cut": 0.38,
+      "reso": 0.2,
+      "env": 0.15,
+      "decay": 0.7,
+      "filter": 0.75,
+      "drive": 0.2
+    },
+    "Hoover": {
+      "voice": 0.8125,
+      "color": 0.5,
+      "cut": 0.6,
+      "reso": 0.2,
+      "env": 0.3,
+      "decay": 0.6,
+      "filter": 0.25,
+      "drive": 0.2
+    },
+    "Square Acid": {
+      "voice": 0.9375,
+      "color": 1,
+      "cut": 0.28,
+      "reso": 0.7,
+      "env": 0.65,
+      "decay": 0.35,
+      "filter": 0.75,
+      "drive": 0.3
+    }
+  },
+  "resources": {
+    "voiceBytes": 76,
+    "voiceAlignment": 4,
+    "voiceCapacity": 8,
+    "sharedBytes": 0,
+    "outputPeakQ31": 1073741824,
+    "display": {
+      "paths": 4,
+      "points": 64,
+      "nodes": 36,
+      "texts": 17,
+      "palette": 16,
+      "affine": 1,
+      "stateBytes": 108,
+      "stateAlignment": 4
+    }
+  },
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "voice",
+        false,
+        [
+          "saw",
+          "pulse",
+          "sync",
+          "ring",
+          "fold",
+          "rees",
+          "hoov",
+          "acid"
+        ]
+      ],
+      [
+        "color",
+        false,
+        []
+      ],
+      [
+        "cut",
+        false,
+        []
+      ],
+      [
+        "reso",
+        false,
+        []
+      ],
+      [
+        "env",
+        false,
+        []
+      ],
+      [
+        "decay",
+        false,
+        []
+      ],
+      [
+        "filter",
+        false,
+        [
+          "clean",
+          "acid"
+        ]
+      ],
+      [
+        "drive",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
+}

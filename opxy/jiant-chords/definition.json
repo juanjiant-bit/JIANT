@@ -1,0 +1,517 @@
+{
+  "schema": 2,
+  "id": "jiantchords",
+  "name": "Chords",
+  "parameters": [
+    {
+      "id": "chord",
+      "label": "Chord",
+      "default": 0.09375,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "triad",
+            "label": "Triad"
+          },
+          {
+            "id": "n7th",
+            "label": "7th"
+          },
+          {
+            "id": "n9th",
+            "label": "9th"
+          },
+          {
+            "id": "add2",
+            "label": "Add2"
+          },
+          {
+            "id": "sus4",
+            "label": "Sus4"
+          },
+          {
+            "id": "add9",
+            "label": "Add9"
+          },
+          {
+            "id": "n6th",
+            "label": "6th"
+          },
+          {
+            "id": "n11th",
+            "label": "11th"
+          },
+          {
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "id": "octs",
+            "label": "Octs"
+          },
+          {
+            "id": "fifth",
+            "label": "Fifth"
+          },
+          {
+            "id": "drp2",
+            "label": "Drp2"
+          },
+          {
+            "id": "n13th",
+            "label": "13th"
+          },
+          {
+            "id": "quart",
+            "label": "Quart"
+          },
+          {
+            "id": "clust",
+            "label": "Clust"
+          },
+          {
+            "id": "stack",
+            "label": "Stack"
+          }
+        ]
+      },
+      "slot": 0
+    },
+    {
+      "id": "prog",
+      "label": "Prog",
+      "default": 0.46875,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "major",
+            "label": "Major"
+          },
+          {
+            "id": "minor",
+            "label": "Minor"
+          },
+          {
+            "id": "n1564",
+            "label": "1564"
+          },
+          {
+            "id": "n1645",
+            "label": "1645"
+          },
+          {
+            "id": "n25_1",
+            "label": "25-1"
+          },
+          {
+            "id": "n6415",
+            "label": "6415"
+          },
+          {
+            "id": "n1345",
+            "label": "1345"
+          },
+          {
+            "id": "m163",
+            "label": "m163"
+          },
+          {
+            "id": "m176",
+            "label": "m176"
+          },
+          {
+            "id": "m145",
+            "label": "m145"
+          },
+          {
+            "id": "m147",
+            "label": "m147"
+          },
+          {
+            "id": "h25",
+            "label": "h25"
+          },
+          {
+            "id": "dor",
+            "label": "Dor"
+          },
+          {
+            "id": "phryg",
+            "label": "Phryg"
+          },
+          {
+            "id": "mixo",
+            "label": "Mixo"
+          },
+          {
+            "id": "lyd",
+            "label": "Lyd"
+          }
+        ]
+      },
+      "slot": 1
+    },
+    {
+      "id": "rhythm",
+      "label": "Rhythm",
+      "default": 0.28125,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "held",
+            "label": "Held"
+          },
+          {
+            "id": "n4_4",
+            "label": "4/4"
+          },
+          {
+            "id": "off",
+            "label": "Off"
+          },
+          {
+            "id": "n1_8",
+            "label": "1/8"
+          },
+          {
+            "id": "e3",
+            "label": "E3"
+          },
+          {
+            "id": "e3_5",
+            "label": "E3.5"
+          },
+          {
+            "id": "e5a",
+            "label": "E5a"
+          },
+          {
+            "id": "e5b",
+            "label": "E5b"
+          },
+          {
+            "id": "e5c",
+            "label": "E5c"
+          },
+          {
+            "id": "e9",
+            "label": "E9"
+          },
+          {
+            "id": "e11",
+            "label": "E11"
+          },
+          {
+            "id": "n1_16",
+            "label": "1/16"
+          },
+          {
+            "id": "up",
+            "label": "Up"
+          },
+          {
+            "id": "down",
+            "label": "Down"
+          },
+          {
+            "id": "upe3",
+            "label": "UpE3"
+          },
+          {
+            "id": "upe9",
+            "label": "UpE9"
+          }
+        ]
+      },
+      "slot": 2
+    },
+    {
+      "id": "bright",
+      "label": "Bright",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 3
+    },
+    {
+      "id": "decay",
+      "label": "Decay",
+      "default": 0.5,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 4,
+      "control": 0
+    },
+    {
+      "id": "wide",
+      "label": "Wide",
+      "default": 0.42,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 5,
+      "control": 1
+    },
+    {
+      "id": "turn",
+      "label": "Turn",
+      "default": 0.125,
+      "mapping": {
+        "kind": "enum",
+        "labels": [
+          {
+            "id": "root",
+            "label": "Root"
+          },
+          {
+            "id": "n1st",
+            "label": "1st"
+          },
+          {
+            "id": "n2nd",
+            "label": "2nd"
+          },
+          {
+            "id": "n3rd",
+            "label": "3rd"
+          }
+        ]
+      },
+      "slot": 6,
+      "control": 2
+    },
+    {
+      "id": "drive",
+      "label": "Drive",
+      "default": 0,
+      "mapping": {
+        "kind": "linear",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "unit": "none",
+      "caption": "stock00to99",
+      "slot": 7,
+      "control": 3
+    }
+  ],
+  "presets": {
+    "Dub Minor": {
+      "chord": 0.09375,
+      "prog": 0.09375,
+      "rhythm": 0.15625,
+      "bright": 0.4,
+      "decay": 0.35,
+      "wide": 0.4,
+      "turn": 0.125,
+      "drive": 0
+    },
+    "Pop 1564": {
+      "chord": 0.03125,
+      "prog": 0.15625,
+      "rhythm": 0.21875,
+      "bright": 0.5,
+      "decay": 0.4,
+      "wide": 0.4,
+      "turn": 0.125,
+      "drive": 0
+    },
+    "Euclid Seventh": {
+      "chord": 0.09375,
+      "prog": 0.46875,
+      "rhythm": 0.28125,
+      "bright": 0.5,
+      "decay": 0.5,
+      "wide": 0.42,
+      "turn": 0.125,
+      "drive": 0
+    },
+    "Jazz 251": {
+      "chord": 0.15625,
+      "prog": 0.28125,
+      "rhythm": 0.03125,
+      "bright": 0.4,
+      "decay": 0.5,
+      "wide": 0.4,
+      "turn": 0.375,
+      "drive": 0
+    },
+    "Arp Up": {
+      "chord": 0.03125,
+      "prog": 0.46875,
+      "rhythm": 0.78125,
+      "bright": 0.6,
+      "decay": 0.45,
+      "wide": 0.3,
+      "turn": 0.125,
+      "drive": 0
+    },
+    "Dorian Stab": {
+      "chord": 0.21875,
+      "prog": 0.78125,
+      "rhythm": 0.53125,
+      "bright": 0.55,
+      "decay": 0.3,
+      "wide": 0.5,
+      "turn": 0.125,
+      "drive": 0.1
+    },
+    "Open Pad": {
+      "chord": 0.53125,
+      "prog": 0.15625,
+      "rhythm": 0.03125,
+      "bright": 0.35,
+      "decay": 0.5,
+      "wide": 0.7,
+      "turn": 0.125,
+      "drive": 0
+    },
+    "House Organ": {
+      "chord": 0.09375,
+      "prog": 0.53125,
+      "rhythm": 0.40625,
+      "bright": 0.6,
+      "decay": 0.3,
+      "wide": 0.2,
+      "turn": 0.375,
+      "drive": 0.1
+    }
+  },
+  "resources": {
+    "voiceBytes": 180,
+    "voiceAlignment": 4,
+    "voiceCapacity": 8,
+    "sharedBytes": 0,
+    "outputPeakQ31": 1073741824,
+    "display": {
+      "paths": 2,
+      "points": 64,
+      "nodes": 69,
+      "texts": 26,
+      "palette": 16,
+      "affine": 1,
+      "stateBytes": 108,
+      "stateAlignment": 4
+    },
+    "transport": 1
+  },
+  "press": "page",
+  "savedOrder": {
+    "parameters": [
+      [
+        "chord",
+        false,
+        [
+          "triad",
+          "n7th",
+          "n9th",
+          "add2",
+          "sus4",
+          "add9",
+          "n6th",
+          "n11th",
+          "open",
+          "octs",
+          "fifth",
+          "drp2",
+          "n13th",
+          "quart",
+          "clust",
+          "stack"
+        ]
+      ],
+      [
+        "prog",
+        false,
+        [
+          "major",
+          "minor",
+          "n1564",
+          "n1645",
+          "n25_1",
+          "n6415",
+          "n1345",
+          "m163",
+          "m176",
+          "m145",
+          "m147",
+          "h25",
+          "dor",
+          "phryg",
+          "mixo",
+          "lyd"
+        ]
+      ],
+      [
+        "rhythm",
+        false,
+        [
+          "held",
+          "n4_4",
+          "off",
+          "n1_8",
+          "e3",
+          "e3_5",
+          "e5a",
+          "e5b",
+          "e5c",
+          "e9",
+          "e11",
+          "n1_16",
+          "up",
+          "down",
+          "upe3",
+          "upe9"
+        ]
+      ],
+      [
+        "bright",
+        false,
+        []
+      ],
+      [
+        "decay",
+        false,
+        []
+      ],
+      [
+        "wide",
+        false,
+        []
+      ],
+      [
+        "turn",
+        false,
+        [
+          "root",
+          "n1st",
+          "n2nd",
+          "n3rd"
+        ]
+      ],
+      [
+        "drive",
+        false,
+        []
+      ]
+    ],
+    "shift": []
+  }
+}
