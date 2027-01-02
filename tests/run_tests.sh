@@ -175,6 +175,7 @@ run() { echo "== $1"; shift; "$@" || fail=1; }
 $CC -O2 -o "$OUT/core1_stop_test" tests/core1_stop_test.c
 run "core 1 halt: delayed bus fault and restored protection" "$OUT/core1_stop_test"
 run "audio out: PC6 raised only after the zeros at power-on, lowered before every stop" python3 tests/audio_order_test.py
+run "FM-1 package: loader segments and addressed resources" python3 tests/fm1pkg_test.py
 
 $CC -o "$OUT/storage_test" tests/storage_test.c
 run "flash storage (A/B, torn writes)" "$OUT/storage_test"
