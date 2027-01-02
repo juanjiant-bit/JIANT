@@ -116,11 +116,13 @@ static uint32_t ota_unpack7(const uint8_t *in, uint32_t n, uint8_t *out, uint32_
     return o;
 }
 
-static uint8_t ota_msg[8 + 32], ota_wire[2 + 48];
-static uint8_t ota_dec[OTA_FRAME_MAX];           /* decoded host message */
+#define OTA_DEC_DEFINED 1
+static uint8_t ota_msg[8 + 32];                  /* outgoing command (tests/ota_test.c inspects it) */
+static uint8_t ota_dec[OTA_FRAME_MAX];           /* decoded host message (shared with editor.c ed_out) */
 
 static int ota_send_msg(uint32_t cmd, const uint8_t *body, uint32_t n)   /* n <= 32 */
 {
+    uint8_t wire[2 + 48];
     uint32_t i, s = 0, w;
     ota_msg[0] = 0;
     ota_msg[1] = 0x59;
@@ -133,10 +135,10 @@ static int ota_send_msg(uint32_t cmd, const uint8_t *body, uint32_t n)   /* n <=
         s += body[i];
     }
     ota_msg[6 + n] = (uint8_t)~s;
-    ota_wire[0] = 0xF0;
-    w = 1u + ota_pack7(ota_msg, 7u + n, ota_wire + 1);
-    ota_wire[w++] = 0xF7;
-    return ota_wire_send(ota_wire, w);
+    wire[0] = 0xF0;
+    w = 1u + ota_pack7(ota_msg, 7u + n, wire + 1);
+    wire[w++] = 0xF7;
+    return ota_wire_send(wire, w);
 }
 
 static void ota_reply_identity(void)
@@ -281,29 +283,29 @@ static int ota_ufw(uint8_t *hdr, uint32_t *fl_off, uint32_t *fl_len, uint32_t *o
  * The screen shows FAILED -15 / -16 / -17; the staging area is not touched. pk, dv: 0xC0 bytes of scratch each */
 #define OTA_E_FL_LEN (-15)
 #define OTA_E_USR (-17)
-static int ota_board_check(const uint8_t *hdr, uint32_t fl_off, uint32_t fl_len, uint32_t official, uint8_t *pk,
+static int ota_board_check(uint32_t fl_off, uint32_t fl_len, uint32_t official, uint32_t usr_bad, uint8_t *pk,
                            uint8_t *dv)
 {
-    uint32_t i, nent = ota_rd16(hdr + 8);           /* hdr: entries deciphered by ota_ufw */
     if (fl_len != FL_APP_HI)
         return OTA_E_FL_LEN;
     if (ota_read(fl_off + FL_RT_OFF, pk, FL_RT_LEN) || ota_fread(FL_RT_OFF, dv, FL_RT_LEN))
         return -4;
     if (!ota_memeq(pk, dv, FL_RT_LEN))
         return -16;
-    for (i = 0; official && i < nent && i < 11u; i++) {
-        const uint8_t *e = hdr + 0x40 + i * 0x50u;
-        if (ota_rd16(e) == 50u && (ota_rd32(e + 0x1C) != 0xF4000u || ota_rd32(e + 0x20) != 0xA000u))
-            return OTA_E_USR;
-    }
+    if (official && usr_bad)
+        return OTA_E_USR;
     return 0;
 }
 #endif
 
-static int ota_stage(void)                       /* steps 1..6; 0 = host said success */
+static __attribute__((noinline)) int ota_stage(void)   /* steps 1..6; 0 = host said success */
 {
-    static uint8_t hdr[0x400], b[512], mine[512];
+    static uint8_t hdr[0x400];                   /* b and mine alias hdr[0..511] / hdr[512..1023] after UFW parse */
+    uint8_t *b = hdr, *mine = hdr + 512;
     uint32_t i, n, ota_off, ota_len, fl_off, fl_len, c, len, own, official;
+#if BOARD_SMK37
+    uint32_t usr_bad = 0;
+#endif
     int rc;
     /* 1. UFW header + entry list */
     ota_show(1, 0);
@@ -311,6 +313,16 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
         return rc;
     if (!fl_off || !ota_off)
         return -3;
+#if BOARD_SMK37
+    {
+        uint32_t nent = ota_rd16(hdr + 8);       /* check entry 50 before b aliases hdr */
+        for (i = 0; i < nent && i < 11u; i++) {
+            const uint8_t *e = hdr + 0x40 + i * 0x50u;
+            if (ota_rd16(e) == 50u && (ota_rd32(e + 0x1C) != 0xF4000u || ota_rd32(e + 0x20) != 0xA000u))
+                usr_bad = 1;
+        }
+    }
+#endif
     /* 2. which loader: the official one (known CRCs; it rewrites the whole flash.bin
      *    including the head) or Felucca's own (app area only, checks the chip key) */
     if (ota_read(ota_off, b, 512))
@@ -326,7 +338,7 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
     if (!official && !own)
         return -7;
 #if BOARD_SMK37
-    if ((rc = ota_board_check(hdr, fl_off, fl_len, official, b, mine)) != 0)
+    if ((rc = ota_board_check(fl_off, fl_len, official, usr_bad, b, mine)) != 0)
         return rc;                                  /* another board's package: nothing staged, nothing erased */
 #endif
     if (official) {                    /* the official loader writes the head: it must equal ours */
@@ -385,10 +397,9 @@ static void ota_unstage(void)
 }
 
 /* returns only when nothing was committed (refused, failed, or dry run) */
-static int ota_session(void)
+static __attribute__((noinline)) int ota_session(void)
 {
-    static uint8_t parm[112];
-    uint8_t back[112];
+    uint8_t parm[112], back[112];
     uint32_t i;
     int rc;
     ota_deadline = ota_now_ms() + 120000u;          /* step 1 normally takes ~5 s; a stalled host gives up after 2 min */

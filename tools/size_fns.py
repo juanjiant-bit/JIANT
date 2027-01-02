@@ -30,12 +30,16 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "cpu_safe.c", "icons.c", "u
               "gen.c", "gen_tables.c", "song_dice.c", "ui_lens.c", "ui_organic.c", "ui_fm6op.c", "ui_being.c",
               "ui_engvis.c", "ui_tech.c", "ui_lzsave.c", "ui_lzfx.c", "ui_lzhome.c", "ui_lzedit.c", "ui_lzpage.c", "ui_dx.c",
               "ui_tools.c", "fm6_vbank.c", "sing.c", "seq_live.c", "ui_live.c",
+              "editor_screen.c", "midi_learn.c",
               # (0.9.7) the main-loop functions of the sound files (what the interrupts reach stays -Os, as above): the
               # MASTER pot's boot and poll, FM6's patch store, the kit's names and grids, MOD's names, the PUNCH lane
               "pfx.c", "master.c", "audio.c", "mod.c", "fx.c", "drumx_voice.c", "eng_drum.c", "eng_fm6.c",
               # (0.9.15) for their event code below (what runs every sample or block there stays -Os)
               "perform.c", "voice.c", "song_play.c", "eng_wheel.c", "eng_formant.c", "eng_animal.c", "slicer.c",
-              "eng_analog.c", "eng_lofi.c", "eng_noise.c", "eng_phase.c", "fugue.c", "../hal/fm1_input.h"]
+              "eng_analog.c", "eng_lofi.c", "eng_noise.c", "eng_phase.c", "fugue.c",
+              "../hal/fm1_input.h", "../hal/smk_input.h", "../hal/fm1_sys.h", "../hal/fm1_irq.h",
+              "../hal/fm1_guard.h", "../hal/fm1_multicore.h", "../hal/fm1_timer.h", "../hal/fm1_audio.h",
+              "../hal/fm1_adc.h", "../hal/fm1_lcd_hw.h", "../hal/fm1_flash.h", "../hal/fm1_clk320.h"]
 # (0.9.14) of what an interrupt reaches, the code that runs once an event (a USB control transfer, a MIDI message, a
 # step, a note, a recorded key), not once a sample or a block: built for size as the main loop is (1.9 KB, the room
 # PROFILE needed in the slot). By prefix; EVENT_KEEP the ones among them that do run every block
@@ -62,7 +66,10 @@ EVENT_PFX = ("ep0_", "e0_", "ep1_", "ep3_", "sysex_", "midi_", "um_", "uart_midi
              # (0.9.17) the glitcher's once a slice, segment, chunk, grain or block: GLITCH's segments, SHUFFLE's 1/16s
              # and chunks, FREEZE's grains, the scratch's hand, the knobs' focus
              "perf_glt_seg", "perf_shuf_step", "perf_shuf_go", "perf_frz_grain", "perf_scratch", "perf_gfocus",
-             "perf_gx", "perf_pick", "pf_hash")
+             "perf_gx", "perf_pick", "pf_hash",
+             # cold / once-per-half / setup ISR-reached helpers
+             "uac_rs_init", "uac_render_end", "shed_voice", "shed_check", "gov_tick", "prf_half", "prf_block",
+             "dly_rate", "rev_switch_fade", "engine_block", "xf_held", "chain_tick", "click_tick")
 EVENT_KEEP = {"mo_block", "ep1_tx", "key_latch", "midi_clock_advance", "cin_block", "kb_lat", "live_q", "live_adv"}
 ISR_ROOTS = ("fm1_alnk0_irq", "fm1_timer5_irq",      # hal/fm1_isr.S: the audio ISR, the key / LED scan (+ USB poll),
              "fm1_timer5_top")                       # (0.9.14) the scan's body, timed

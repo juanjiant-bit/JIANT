@@ -139,63 +139,45 @@ static int ph_sonorant(uint32_t c)
 /* ----------------------------------------------------------------------------------- reading the words --- */
 #define SW_MAX 32u               /* a word's phonemes, at most */
 enum { TK_C, TK_S, TK_W };       /* a token: a consonant, a strong vowel (a e o), a weak one (i u) */
-static int sy_isv(int c) { return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u'; }
+static int sy_jav(int c) { return c == 'a' ? 0 : c == 'i' ? 1 : c == 'u' ? 2 : c == 'e' ? 3 : c == 'o' ? 4 : -1; }
+static int sy_isv(int c) { return sy_jav(c) >= 0; }
 
 /* Spanish letters -> tokens (tools/gen_lyrics.py es_tokens: the same) */
-static uint32_t sy_es_tok(const char *w, uint32_t n, uint8_t *tc, uint8_t *tk)
+static __attribute__((noinline)) uint32_t sy_es_tok(const char *w, uint32_t n, uint8_t *tc, uint8_t *tk)
 {
+    static const uint8_t ES_C[26] = {
+        PH_A | (TK_S << 6), PH_B, PH_K, PH_D, PH_E | (TK_S << 6), PH_F, PH_G, 0xFFu,
+        PH_I | (TK_W << 6), PH_X, PH_K, PH_L, PH_M, PH_N, PH_O | (TK_S << 6), PH_P,
+        PH_K, PH_RT, PH_S, PH_T, PH_U | (TK_W << 6), PH_B, PH_W, PH_S, PH_I | (TK_W << 6), PH_S,
+    };
     uint32_t i, m = 0;
     for (i = 0; i < n && m + 2u <= SW_MAX; i++) {
         int c = w[i], nx = i + 1u < n ? w[i + 1u] : 0, nx2 = i + 2u < n ? w[i + 2u] : 0;
-        uint32_t code = 0xFFu, kind = TK_C;
-        switch (c) {
-        case 'a': code = PH_A; kind = TK_S; break;
-        case 'e': code = PH_E; kind = TK_S; break;
-        case 'o': code = PH_O; kind = TK_S; break;
-        case 'i': code = PH_I; kind = TK_W; break;
-        case 'u': code = PH_U; kind = TK_W; break;
-        case 'y':
-            if (sy_isv(nx)) code = PH_Y;
-            else { code = PH_I; kind = TK_W; }
-            break;
-        case 'c':
+        uint32_t e, code, kind;
+        if (c < 'a' || c > 'z')
+            continue;
+        e = ES_C[c - 'a'];
+        if (e == 0xFFu)
+            continue;
+        code = e & 63u;
+        kind = e >> 6;
+        if (c == 'y' && sy_isv(nx)) { code = PH_Y; kind = TK_C; }
+        else if (c == 'c') {
             if (nx == 'h') { code = PH_CH; i++; }
-            else code = nx == 'e' || nx == 'i' ? PH_S : PH_K;
-            break;
-        case 'q': code = PH_K; if (nx == 'u') i++; break;
-        case 'g':
+            else if (nx == 'e' || nx == 'i') code = PH_S;
+        } else if (c == 'q') { if (nx == 'u') i++; }
+        else if (c == 'g') {
             if (nx == 'e' || nx == 'i') code = PH_X;
-            else { code = PH_G; if (nx == 'u' && (nx2 == 'e' || nx2 == 'i')) i++; }
-            break;
-        case 'j': code = PH_X; break;
-        case 'x': tc[m] = PH_K; tk[m++] = TK_C; code = PH_S; break;
-        case 'z': case 's': code = PH_S; break;
-        case 'v': case 'b': code = PH_B; break;
-        case 'd': code = PH_D; break;
-        case 'f': code = PH_F; break;
-        case 'k': code = PH_K; break;
-        case 'p': code = PH_P; break;
-        case 't': code = PH_T; break;
-        case 'm': code = PH_M; break;
-        case 'w': code = PH_W; break;
-        case 'l':
-            if (nx == 'l') { code = PH_Y; i++; }
-            else code = PH_L;
-            break;
-        case 'n':
-            if (nx == 'y' && sy_isv(nx2)) { code = PH_NY; i++; }
-            else code = PH_N;
-            break;
-        case 'r':
+            else if (nx == 'u' && (nx2 == 'e' || nx2 == 'i')) i++;
+        } else if (c == 'x') { tc[m] = PH_K; tk[m++] = TK_C; }
+        else if (c == 'l' && nx == 'l') { code = PH_Y; i++; }
+        else if (c == 'n' && nx == 'y' && sy_isv(nx2)) { code = PH_NY; i++; }
+        else if (c == 'r') {
             if (nx == 'r') { code = PH_RR; i++; }
-            else code = !m || tc[m - 1u] == PH_N || tc[m - 1u] == PH_L || tc[m - 1u] == PH_S ? PH_RR : PH_RT;
-            break;
-        default: break;                                  /* h, the rest: silent */
+            else if (!m || tc[m - 1u] == PH_N || tc[m - 1u] == PH_L || tc[m - 1u] == PH_S) code = PH_RR;
         }
-        if (code != 0xFFu) {
-            tc[m] = (uint8_t)code;
-            tk[m++] = (uint8_t)kind;
-        }
+        tc[m] = (uint8_t)code;
+        tk[m++] = (uint8_t)kind;
     }
     return m;
 }
@@ -249,17 +231,20 @@ static uint32_t sy_syl(uint8_t *tc, const uint8_t *tk, uint32_t m, uint8_t *out,
 }
 
 /* Japanese romaji -> morae (gen_lyrics.py ja_nmora counts the same) */
-static uint32_t sy_ja(const char *w, uint32_t n, uint8_t *out, uint32_t *ns)
+static __attribute__((noinline)) uint32_t sy_ja(const char *w, uint32_t n, uint8_t *out, uint32_t *ns)
 {
     uint32_t i = 0, m = 0, k = 0, gem = 0, lastv = PH_A;
     static const uint8_t JV[5] = {PH_A, PH_I, PH_UJ, PH_E, PH_O};   /* a i u e o */
-#define JA_V(c) ((c) == 'a' ? 0 : (c) == 'i' ? 1 : (c) == 'u' ? 2 : (c) == 'e' ? 3 : (c) == 'o' ? 4 : -1)
+    static const uint8_t JA_C[26] = {
+        PH_K, PH_B, PH_K, PH_D, PH_K, PH_F, PH_G, PH_H, PH_K, PH_J, PH_K, PH_RT, PH_M,
+        PH_N, PH_K, PH_P, PH_K, PH_RT, PH_S, PH_T, PH_K, PH_V, PH_W, PH_K, PH_Y, PH_Z,
+    };
 #define JA_PUT(c, s) do { if (m < SW_MAX) out[m++] = (uint8_t)((c) | ((s) ? SYB : 0u)); } while (0)
     while (i < n) {
-        int c = w[i], nx = i + 1u < n ? w[i + 1u] : 0, nx2 = i + 2u < n ? w[i + 2u] : 0;
-        if (JA_V(c) >= 0) {                                /* a vowel */
+        int c = w[i], nx = i + 1u < n ? w[i + 1u] : 0, nx2 = i + 2u < n ? w[i + 2u] : 0, cv = sy_jav(c);
+        if (cv >= 0) {                                     /* a vowel */
             if (gem) JA_PUT(PH_SIL, 1);
-            lastv = c == 'u' && lastv == PH_O && k ? PH_O : JV[JA_V(c)];   /* (ou: a long o, sung o-o) */
+            lastv = c == 'u' && lastv == PH_O && k ? PH_O : JV[cv];   /* (ou: a long o, sung o-o) */
             JA_PUT(lastv, !gem);
             gem = 0;
             k++;
@@ -268,45 +253,27 @@ static uint32_t sy_ja(const char *w, uint32_t n, uint8_t *out, uint32_t *ns)
             JA_PUT(lastv, 1);
             k++;
             i++;
-        } else if (c == 'n' && JA_V(nx) < 0 && nx != 'y') {   /* the moraic n */
+        } else if (c == 'n' && sy_jav(nx) < 0 && nx != 'y') {   /* the moraic n */
             JA_PUT(PH_NM, 1);
             k++;
-            i += (nx == 'n' || nx == '\'') && JA_V(nx2) < 0 ? 2u : 1u;
+            i += (nx == 'n' || nx == '\'') && sy_jav(nx2) < 0 ? 2u : 1u;
         } else if ((c == nx && c >= 'a' && c <= 'z') || (c == 't' && nx == 'c')) {   /* a doubled consonant */
             gem = 1;
             i++;
         } else if (c < 'a' || c > 'z') {                   /* (an apostrophe, ..) */
             i++;
         } else {                                           /* a consonant (+ y) + a vowel */
-            uint32_t j = i, on = 0xFFu, pal = 0, v;
+            uint32_t j = i, on = JA_C[c - 'a'], pal = 0, v;
             int vv;
-            switch (c) {
-            case 's': on = nx == 'h' ? PH_SH : PH_S; break;
-            case 'c': on = nx == 'h' ? PH_CH : PH_K; break;
-            case 't': on = nx == 's' ? PH_TS : PH_T; break;
-            case 'k': on = PH_K; break;
-            case 'n': on = PH_N; break;
-            case 'h': on = PH_H; break;
-            case 'f': on = PH_F; break;
-            case 'm': on = PH_M; break;
-            case 'y': on = PH_Y; break;
-            case 'r': case 'l': on = PH_RT; break;
-            case 'w': on = PH_W; break;
-            case 'g': on = PH_G; break;
-            case 'z': on = PH_Z; break;
-            case 'j': on = PH_J; break;
-            case 'd': on = PH_D; break;
-            case 'b': on = PH_B; break;
-            case 'p': on = PH_P; break;
-            case 'v': on = PH_V; break;
-            default: on = PH_K; break;
-            }
-            while (j < n && JA_V(w[j]) < 0 && w[j] != '-') {
+            if (c == 's' && nx == 'h') on = PH_SH;
+            else if (c == 'c' && nx == 'h') on = PH_CH;
+            else if (c == 't' && nx == 's') on = PH_TS;
+            while (j < n && sy_jav(w[j]) < 0 && w[j] != '-') {
                 if (j > i && w[j] == 'y')
                     pal = 1;
                 j++;
             }
-            vv = j < n ? JA_V(w[j]) : -1;
+            vv = j < n ? sy_jav(w[j]) : -1;
             v = vv >= 0 ? JV[vv] : PH_UJ;                  /* (a consonant alone: sung with u) */
             if (on == PH_S && vv == 1) on = PH_SH;         /* si -> shi, ti -> chi, tu -> tsu, hu -> fu, zi di -> ji, */
             else if (on == PH_T && vv == 1) on = PH_CH;    /* du -> zu */
@@ -332,21 +299,17 @@ static uint32_t sy_ja(const char *w, uint32_t n, uint8_t *out, uint32_t *ns)
             i = vv >= 0 ? j + 1u : j;
         }
     }
-#undef JA_V
 #undef JA_PUT
     *ns = k;
     return m;
 }
 
-/* English: the dictionary (tools/gen_lyrics.py en_dict_pack; 0.9.0: Huffman-coded, 4.4 KB less than as bytes): a word
- * is the count of letters shared with the word before (code P), the rest of its letters (code L: 0 .. 25 a .. z) and
- * LY_END, its phonemes (code H: SYB | code) and LY_END; each LY_EN_BLK-th word whole, from a byte, LY_EN_IDX its place.
- * A code: hc the codes of each length 1 .. 15, then the symbols in code order (canonical); lut the next k bits ->
- * length << 8 | symbol (0: a longer code, read from hc). The reader keeps the next n bits in acc (MSB first), at least
- * 25 after each symbol (a code is at most 15), reading up to 4 bytes ahead (the dictionary ends with 4 to spare) */
-typedef struct { const uint8_t *hc; const uint16_t *lut; uint32_t k; } ly_code_t;
-static const ly_code_t LY_CP = {LY_EN_HCP, LY_EN_LUTP, LY_EN_KP}, LY_CL = {LY_EN_HCL, LY_EN_LUTL, LY_EN_KL},
-                       LY_CH = {LY_EN_HCH, LY_EN_LUTH, LY_EN_KH};
+/* English: the dictionary (tools/gen_lyrics.py en_dict_pack; canonical Huffman, front-coded letters & phonemes):
+ * each LY_EN_BLK-th word whole from a byte (LY_EN_IDX its place); subsequent words begin with (pre<<4)|ppre (LY_EN_HCP),
+ * then every word has (len_rest<<4)|len_ph (LY_EN_HCN), its remaining letters (LY_EN_HCL: 0..25 a..z), and its remaining
+ * phonemes (LY_EN_HCH: SYB | code, with SYB implicit on phoneme 0). Each canonical code table has 15 length counts then
+ * the symbols in code order. The reader keeps the next n bits in acc (MSB first), at least 25 after each symbol (a code
+ * is at most 15), reading up to 4 bytes ahead (each Huffman blob ends with 4 zero bytes to spare) */
 typedef struct { const uint8_t *p; uint32_t acc, n; } ly_rd_t;
 static inline __attribute__((always_inline)) void ly_fill(ly_rd_t *r)
 {
@@ -355,30 +318,28 @@ static inline __attribute__((always_inline)) void ly_fill(ly_rd_t *r)
         r->n += 8u;
     }
 }
-static void ly_at(ly_rd_t *r, uint32_t blk)              /* at block blk's first word */
+static void ly_rd_init(ly_rd_t *r, const uint8_t *p)
 {
-    r->p = &LY_EN_DICT[LY_EN_IDX[blk]];
+    r->p = p;
     r->acc = r->n = 0;
     ly_fill(r);
 }
-static __attribute__((noinline)) uint32_t ly_sym(ly_rd_t *r, const ly_code_t *c)
+static __attribute__((noinline)) uint32_t ly_sym(ly_rd_t *r, const uint8_t *hc)
 {
-    uint32_t e = c->lut[r->acc >> (32u - c->k)];
-    if (!e) {                                            /* a code longer than k bits */
-        uint32_t first = 0, idx = 0, n;
-        for (n = 1; n < 15u; n++) {
-            uint32_t code = r->acc >> (32u - n), cnt = c->hc[n - 1u];
-            if (code - first < cnt)
-                break;
-            idx += cnt;
-            first = (first + cnt) << 1;
-        }
-        e = n << 8 | c->hc[15u + idx + (r->acc >> (32u - n)) - first];
+    uint32_t code = 0, first = 0, idx = 0, n = 0, acc = r->acc;
+    while (n < 15u) {
+        uint32_t cnt = hc[n++];
+        code = (code << 1) | (acc >> 31);
+        acc <<= 1;
+        if (code - first < cnt)
+            break;
+        idx += cnt;
+        first = (first + cnt) << 1;
     }
-    r->acc <<= e >> 8;
-    r->n -= e >> 8;
+    r->acc = acc;
+    r->n -= n;
     ly_fill(r);
-    return e & 255u;
+    return hc[15u + idx + code - first];
 }
 /* key's phonemes (SYB | code) into out (SW_MAX; the rest dropped): how many, 0 = not there */
 static uint32_t sy_en_find(const char *key, uint32_t kn, uint8_t *out)
@@ -392,14 +353,13 @@ static uint32_t sy_en_find(const char *key, uint32_t kn, uint8_t *out)
         lo -= lo > 0u;
     }
     while (hi - lo > 1u) {                               /* the last block whose first word is <= the key */
-        uint32_t mid = (lo + hi) / 2u, i = 0, s;
+        uint32_t mid = (lo + hi) / 2u, i = 0, lr;
         int c = 0;
-        ly_at(&r, mid);
-        (void)ly_sym(&r, &LY_CP);                        /* (0: a block's first word is whole) */
+        ly_rd_init(&r, &LY_EN_DICT[LY_EN_IDX[mid]]);
+        lr = ly_sym(&r, LY_EN_HCN) >> 4;                 /* (block's first word: pre 0, ppre 0) */
         while (!c) {
-            int a = i < kn ? key[i] : 0, b;
-            s = ly_sym(&r, &LY_CL);
-            b = s == LY_END ? 0 : 'a' + (int)s;
+            int a = i < kn ? (uint8_t)key[i] : 0;
+            int b = i < lr ? 'a' + (int)ly_sym(&r, LY_EN_HCL) : 0;
             c = a - b;
             if (!a || !b)
                 break;
@@ -408,92 +368,108 @@ static uint32_t sy_en_find(const char *key, uint32_t kn, uint8_t *out)
         if (c >= 0) lo = mid;
         else hi = mid;
     }
-    ly_at(&r, lo);
+    ly_rd_init(&r, &LY_EN_DICT[LY_EN_IDX[lo]]);
     for (n = 0; n < LY_EN_BLK && lo * LY_EN_BLK + n < LY_EN_N; n++) {
-        uint32_t wl = ly_sym(&r, &LY_CP), s, m = 0;
-        while ((s = ly_sym(&r, &LY_CL)) != LY_END) {
+        uint32_t pp = n ? ly_sym(&r, LY_EN_HCP) : 0u;
+        uint32_t ln = ly_sym(&r, LY_EN_HCN);
+        uint32_t wl = pp >> 4, pl = pp & 15u, lr = ln >> 4, lp = ln & 15u, i, mn;
+        while (lr--) {
+            uint32_t s = ly_sym(&r, LY_EN_HCL);
             if (wl < sizeof w) w[wl] = (char)('a' + s);
             wl++;
         }
-        if (wl == kn && wl <= sizeof w) {
-            uint32_t i;
-            for (i = 0; i < kn && w[i] == key[i]; i++)
-                ;
-            if (i == kn) {
-                while ((s = ly_sym(&r, &LY_CH)) != LY_END)
-                    if (m < SW_MAX) out[m++] = (uint8_t)s;
-                return m;
-            }
+        while (lp--) {
+            uint32_t s = ly_sym(&r, LY_EN_HCH);
+            if (!pl) s |= SYB;
+            if (pl < SW_MAX) out[pl] = (uint8_t)s;
+            pl++;
         }
-        while (ly_sym(&r, &LY_CH) != LY_END)             /* (the phonemes of a word that is not it) */
+        mn = wl < kn ? wl : kn;
+        for (i = 0; i < mn && w[i] == key[i]; i++)
             ;
+        if (i == mn) {
+            if (wl == kn)
+                return pl;
+            if (wl > kn)
+                return 0;
+        } else if ((uint8_t)w[i] > (uint8_t)key[i]) {
+            return 0;
+        }
     }
     return 0;
 }
 /* a word the dictionary lacks: rough letter rules, then the syllables as Spanish's (vowel groups) */
-static uint32_t sy_en_rules(const char *w, uint32_t n, uint8_t *tc, uint8_t *tk)
+static __attribute__((noinline)) uint32_t sy_en_rules(const char *w, uint32_t n, uint8_t *tc, uint8_t *tk)
 {
-    uint32_t i, m = 0, magic = 0xFFu;
+    static const uint8_t EN_MV[5][2] = {{PH_E, PH_IH}, {PH_AA, PH_IH}, {PH_U, 0}, {PH_I, 0}, {PH_O, PH_UH}};
+    static const uint8_t EN_SV[5] = {PH_AE, PH_IH, PH_AH, PH_EH, PH_AA};
+    static const uint8_t EN_VD[7][5] = {
+        {'e', 'e', 'a', PH_I, 0}, {'o', 'o', 0, PH_U, 0}, {'o', 'u', 'w', PH_AA, PH_UH},
+        {'a', 'i', 'y', PH_E, PH_IH}, {'o', 'a', 0, PH_O, PH_UH}, {'o', 'i', 'y', PH_AO, PH_IH},
+        {'a', 'u', 'w', PH_AO, 0},
+    };
+    static const uint8_t EN_DG[6][3] = {
+        {'t', 'h', PH_TH}, {'s', 'h', PH_SH}, {'c', 'h', PH_CH},
+        {'p', 'h', PH_F}, {'w', 'h', PH_W}, {'c', 'k', PH_K},
+    };
+    static const uint8_t EN_C[26] = {
+        0xFFu, PH_B, PH_K, PH_D, 0xFFu, PH_F, PH_G, PH_H, 0xFFu, PH_J, PH_K, PH_L, PH_M,
+        PH_N, 0xFFu, PH_P, 0xFFu, PH_RA, PH_S, PH_T, 0xFFu, PH_V, PH_W, PH_S, 0xFFu, PH_Z,
+    };
+    uint32_t i, m = 0, magic = 0xFFu, d;
 #define EN_T(c, k) do { if (m < SW_MAX) { tc[m] = (uint8_t)(c); tk[m++] = (uint8_t)(k); } } while (0)
     if (n >= 3u && w[n - 1u] == 'e' && !sy_isv(w[n - 2u]) && sy_isv(w[n - 3u]))
         magic = n - 3u;                                  /* a silent e: the vowel before says its name */
     for (i = 0; i < n; i++) {
-        int c = w[i], nx = i + 1u < n ? w[i + 1u] : 0, nx2 = i + 2u < n ? w[i + 2u] : 0;
+        int c = w[i], nx = i + 1u < n ? w[i + 1u] : 0, nx2 = i + 2u < n ? w[i + 2u] : 0, vi;
         if (i == n - 1u && c == 'e' && n > 2u) break;    /* (a final e: silent) */
-        if (sy_isv(c) || c == 'y') {
-            if (c == 'y' && (i == 0u || sy_isv(nx))) { EN_T(PH_Y, TK_C); continue; }
-            if (c == 'y') { EN_T(i == n - 1u ? PH_I : PH_IH, TK_S); continue; }
-            if (i == magic) {
-                if (c == 'a') { EN_T(PH_E, TK_S); EN_T(PH_IH, TK_W); }
-                else if (c == 'i') { EN_T(PH_AA, TK_S); EN_T(PH_IH, TK_W); }
-                else if (c == 'o') { EN_T(PH_O, TK_S); EN_T(PH_UH, TK_W); }
-                else if (c == 'u') EN_T(PH_U, TK_S);
-                else EN_T(PH_I, TK_S);
+        vi = sy_jav(c);
+        if (vi >= 0 || c == 'y') {
+            if (c == 'y') {
+                if (i == 0u || sy_isv(nx)) EN_T(PH_Y, TK_C);
+                else EN_T(i == n - 1u ? PH_I : PH_IH, TK_S);
                 continue;
             }
-            if ((c == 'e' && (nx == 'e' || nx == 'a')) ) { EN_T(PH_I, TK_S); i++; continue; }
-            if (c == 'o' && nx == 'o') { EN_T(PH_U, TK_S); i++; continue; }
-            if (c == 'o' && (nx == 'u' || nx == 'w')) { EN_T(PH_AA, TK_S); EN_T(PH_UH, TK_W); i++; continue; }
-            if (c == 'a' && (nx == 'i' || nx == 'y')) { EN_T(PH_E, TK_S); EN_T(PH_IH, TK_W); i++; continue; }
-            if (c == 'o' && nx == 'a') { EN_T(PH_O, TK_S); EN_T(PH_UH, TK_W); i++; continue; }
-            if (c == 'o' && (nx == 'i' || nx == 'y')) { EN_T(PH_AO, TK_S); EN_T(PH_IH, TK_W); i++; continue; }
-            if (c == 'a' && (nx == 'u' || nx == 'w')) { EN_T(PH_AO, TK_S); i++; continue; }
+            if (i == magic) {
+                EN_T(EN_MV[vi][0], TK_S);
+                if (EN_MV[vi][1]) EN_T(EN_MV[vi][1], TK_W);
+                continue;
+            }
+            if (nx) {
+                for (d = 0; d < NELEM(EN_VD); d++) {
+                    if (c == EN_VD[d][0] && (nx == EN_VD[d][1] || (EN_VD[d][2] && nx == EN_VD[d][2]))) {
+                        EN_T(EN_VD[d][3], TK_S);
+                        if (EN_VD[d][4]) EN_T(EN_VD[d][4], TK_W);
+                        i++;
+                        break;
+                    }
+                }
+                if (d < NELEM(EN_VD)) continue;
+            }
             if (c == 'i' && nx == 'g' && nx2 == 'h') { EN_T(PH_AA, TK_S); EN_T(PH_IH, TK_W); i += 2u; continue; }
-            EN_T(c == 'a' ? PH_AE : c == 'e' ? PH_EH : c == 'i' ? PH_IH : c == 'o' ? PH_AA : PH_AH, TK_S);
+            EN_T(EN_SV[vi], TK_S);
             continue;
         }
-        if (c == 't' && nx == 'h') { EN_T(PH_TH, TK_C); i++; continue; }
-        if (c == 's' && nx == 'h') { EN_T(PH_SH, TK_C); i++; continue; }
-        if (c == 'c' && nx == 'h') { EN_T(PH_CH, TK_C); i++; continue; }
-        if (c == 'p' && nx == 'h') { EN_T(PH_F, TK_C); i++; continue; }
-        if (c == 'w' && nx == 'h') { EN_T(PH_W, TK_C); i++; continue; }
-        if (c == 'c' && nx == 'k') { EN_T(PH_K, TK_C); i++; continue; }
+        for (d = 0; d < NELEM(EN_DG); d++) {
+            if (c == EN_DG[d][0] && nx == EN_DG[d][1]) {
+                EN_T(EN_DG[d][2], TK_C);
+                i++;
+                break;
+            }
+        }
+        if (d < NELEM(EN_DG)) continue;
         if (c == 'q' && nx == 'u') { EN_T(PH_K, TK_C); EN_T(PH_W, TK_C); i++; continue; }
-        if (c == 'k' && nx == 'n' && !i) continue;
-        if (c == 'w' && nx == 'r') continue;
+        if ((c == 'k' && nx == 'n' && !i) || (c == 'w' && nx == 'r')) continue;
         if (c == 'g' && nx == 'h') { i++; continue; }
         if (c == 'n' && nx == 'g' && !sy_isv(nx2)) { EN_T(PH_NG, TK_C); i++; continue; }
-        switch (c) {
-        case 'b': EN_T(PH_B, TK_C); break;
-        case 'c': EN_T(nx == 'e' || nx == 'i' || nx == 'y' ? PH_S : PH_K, TK_C); break;
-        case 'd': EN_T(PH_D, TK_C); break;
-        case 'f': EN_T(PH_F, TK_C); break;
-        case 'g': EN_T(PH_G, TK_C); break;
-        case 'h': if (sy_isv(nx)) EN_T(PH_H, TK_C); break;
-        case 'j': EN_T(PH_J, TK_C); break;
-        case 'k': EN_T(PH_K, TK_C); break;
-        case 'l': if (nx != 'l') EN_T(PH_L, TK_C); break;
-        case 'm': EN_T(PH_M, TK_C); break;
-        case 'n': EN_T(PH_N, TK_C); break;
-        case 'p': EN_T(PH_P, TK_C); break;
-        case 'r': EN_T(PH_RA, TK_C); break;
-        case 's': EN_T(i && sy_isv(w[i - 1u]) && sy_isv(nx) ? PH_Z : PH_S, TK_C); break;
-        case 't': EN_T(PH_T, TK_C); break;
-        case 'v': EN_T(PH_V, TK_C); break;
-        case 'w': EN_T(PH_W, TK_C); break;
-        case 'x': EN_T(PH_K, TK_C); EN_T(PH_S, TK_C); break;
-        case 'z': EN_T(PH_Z, TK_C); break;
-        default: break;
+        if (c >= 'a' && c <= 'z') {
+            uint32_t ph = EN_C[c - 'a'];
+            if (c == 'c' && (nx == 'e' || nx == 'i' || nx == 'y')) ph = PH_S;
+            else if (c == 'h' && !sy_isv(nx)) ph = 0xFFu;
+            else if (c == 'l' && nx == 'l') ph = 0xFFu;
+            else if (c == 's' && i && sy_isv(w[i - 1u]) && sy_isv(nx)) ph = PH_Z;
+            else if (c == 'x') EN_T(PH_K, TK_C);
+            if (ph != 0xFFu) EN_T(ph, TK_C);
         }
     }
 #undef EN_T
@@ -501,7 +477,7 @@ static uint32_t sy_en_rules(const char *w, uint32_t n, uint8_t *tc, uint8_t *tk)
 }
 
 /* word w (lower case letters, n) in lang -> out (SW_MAX), its phonemes; *ns its syllables (0: none, a word to skip) */
-static uint32_t sy_word(uint32_t lang, const char *w, uint32_t n, uint8_t *out, uint32_t *ns)
+static __attribute__((noinline)) uint32_t sy_word(uint32_t lang, const char *w, uint32_t n, uint8_t *out, uint32_t *ns)
 {
     uint8_t tc[SW_MAX], tk[SW_MAX];
     uint32_t m;
@@ -549,18 +525,31 @@ static uint32_t sy_rnd(uint32_t *r)
     return x;
 }
 typedef struct {
-    const char *txt;             /* the words, each ended by a 0 */
-    const uint16_t *off;         /* (0.9.0) each 16th word's place in txt (ly_word) */
+    const uint8_t *txt;          /* Huffman-coded words (LY_BK_HC, ended by LY_BK_END) */
+    const uint16_t *off;         /* each LY_BK_BLK-th word's byte offset in txt */
     const uint8_t *meta;
-    const uint16_t (*grp)[6][2];
+    const uint8_t *grp;          /* 24 non-empty (theme, cat) cell counts */
 } ly_bank_t;
-static const char *ly_word(const ly_bank_t *b, uint32_t j)   /* word j of the bank */
+static __attribute__((noinline)) uint32_t ly_word_get(const ly_bank_t *b, uint32_t j, char *dst, uint32_t max)
 {
-    const char *q = b->txt + b->off[j >> 4];
-    for (j &= 15u; j; j--)
-        while (*q++)
+    ly_rd_t r;
+    uint32_t m = 0, s;
+    ly_rd_init(&r, b->txt + b->off[j / LY_BK_BLK]);
+    for (j %= LY_BK_BLK; j; j--)
+        while (ly_sym(&r, LY_BK_HC) != LY_BK_END)
             ;
-    return q;
+    while ((s = ly_sym(&r, LY_BK_HC)) != LY_BK_END)
+        if (m + 1u < max)
+            dst[m++] = (char)('a' + s);
+    if (max)
+        dst[m] = 0;
+    return m;
+}
+static __attribute__((unused)) const char *ly_word(const ly_bank_t *b, uint32_t j)   /* word j of the bank (host tests) */
+{
+    static char wb[20];
+    (void)ly_word_get(b, j, wb, sizeof wb);
+    return wb;
 }
 static const ly_bank_t LY_BANK[3] = {
     {LY_ES_TXT, LY_ES_OFF, LY_ES_META, LY_ES_GRP},
@@ -571,7 +560,19 @@ static const ly_bank_t LY_BANK[3] = {
 static int32_t ly_pick(uint32_t lang, uint32_t theme, uint32_t cat, uint32_t maxs, int exact, uint32_t *r)
 {
     const ly_bank_t *b = &LY_BANK[(lang - 1u) % 3u];
-    uint32_t st = b->grp[theme][cat][0], n = b->grp[theme][cat][1], k, o;
+    uint32_t cell, st = 0, n, k, o;
+    if (theme == TH_FN) {
+        if (cat < 3u)
+            return -1;
+        cell = 21u + (cat - 3u);
+    } else if (theme == TH_ANY || cat >= 3u) {
+        return -1;
+    } else {
+        cell = (theme - (theme > TH_ANY)) * 3u + cat;
+    }
+    for (k = 0; k < cell; k++)
+        st += b->grp[k];
+    n = b->grp[cell];
     if (!n)
         return -1;
     o = sy_rnd(r) % n;
@@ -617,7 +618,7 @@ typedef struct {
 static sing_x_t sing_x[NTRK] __attribute__((section(".pool")));
 
 /* sing_view: what the UI reads (the VOICE page; the CT head) */
-static const sing_t *sing_view(const track_t *t) { return &sing[(uint32_t)(t - trk) % NTRK]; }
+static const sing_t *sing_view(const track_t *t) { return &sing[trk_index(t)]; }
 static uint32_t sing_phon(const sing_t *s) { return s->i < s->np ? s->ph[s->i] : PH_SIL; }
 
 static uint32_t sy_ms(uint32_t ms) { return (ms * 1411u + 512u) >> 10; }   /* ms -> blocks (32 samples) */
@@ -704,7 +705,14 @@ static void sing_init(void)
     uint32_t k, o = 0;
     lyb_ok = 0;
     for (k = 0; k < LYB_N; k++) {
-        const char *q = k < LYB_SCAT ? ly_word(&LY_BANK[1], k) : k < LYB_N - 1u ? SCAT_EN[k - LYB_SCAT] : VOCABLE[1];
+        char wb[20];
+        const char *q;
+        if (k < LYB_SCAT) {
+            ly_word_get(&LY_BANK[1], k, wb, sizeof wb);
+            q = wb;
+        } else {
+            q = k < LYB_N - 1u ? SCAT_EN[k - LYB_SCAT] : VOCABLE[1];
+        }
         uint32_t m = sy_entry(q, 64u, &lyb_ph[o], LYB_PH - o);
         lyb_at[k] = (uint16_t)(m ? o + 1u : 0u);
         o += m;
@@ -842,13 +850,7 @@ static uint32_t sy_gen_word(const track_t *t, sing_t *s, uint32_t lang, uint32_t
         return src;
     }
     {
-        const char *q = ly_word(b, j);
-        uint32_t m = 0;
-        while (q[m] && m + 1u < sizeof s->w) {
-            s->w[m] = q[m];
-            m++;
-        }
-        s->w[m] = 0;
+        uint32_t m = ly_word_get(b, (uint32_t)j, s->w, sizeof s->w);
         if (lang == LG_ES && s->fem && m && s->w[m - 1u] == 'o' && pcat == 2u)
             s->w[m - 1u] = 'a';                          /* the adjective after a feminine noun */
         s->prem = (uint8_t)(s->prem - clamp(b->meta[j] & 15u, 1, s->prem));
@@ -859,7 +861,7 @@ static uint32_t sy_gen_word(const track_t *t, sing_t *s, uint32_t lang, uint32_t
 /* the next word (or "-") of the lyric into s: its text, its syllables; 0 = none */
 static int sy_word_next(const track_t *t, sing_t *s, uint32_t lang, uint32_t lyr)
 {
-    uint32_t ns = 0, n = 0, tries, ti = (uint32_t)(t - trk) % NTRK;
+    uint32_t ns = 0, n = 0, tries, ti = trk_index(t);
     char nw[24];
     const char *txt = lyr_txt[ti];
     const lyc_t *c = &lyc[ti];
@@ -1055,7 +1057,7 @@ static void sy_next(const track_t *t, sing_t *s, uint32_t lang, uint32_t lyr)
         }
         return;
     }
-    n = sy_take(lang, s, &sing_w[(uint32_t)(t - trk) % NTRK], s->wsy, ph + nc, &nu, &cd);
+    n = sy_take(lang, s, &sing_w[trk_index(t)], s->wsy, ph + nc, &nu, &cd);
     s->wsy++;
     s->nsy++;
     for (k = 0; k < nc + n && k < SY_N; k++)
@@ -1071,13 +1073,12 @@ static void sy_next(const track_t *t, sing_t *s, uint32_t lang, uint32_t lyr)
 }
 
 /* the targets of the phoneme sounding, and the articulation one block on */
-static __attribute__((noinline)) void sy_tick(const track_t *t, sing_t *s, uint32_t lang)
+static __attribute__((noinline)) void sy_tick(const track_t *t, sing_t *s, sing_x_t *x, uint32_t lang)
 {
     uint32_t c, k, j, nxt = PH_A, sh = 4u;
     int32_t a15 = (127 - clamp(t->p[P_E2], 0, 127)) * 258, tv = 0, ta = 0, tf = 0, tff = 3300, tfb = 250, tbm;
     int32_t tF[3];
-    const phon_t *P, *Q;
-    sing_x_t *x = &sing_x[(uint32_t)(s - sing) % NTRK];
+    const phon_t *P, *Q, *F = 0;
     if (s->tb && !--s->tb)
         sy_adv(s, lang);
     c = sing_phon(s);
@@ -1090,9 +1091,12 @@ static __attribute__((noinline)) void sy_tick(const track_t *t, sing_t *s, uint3
     else if (s->nu < s->np)
         nxt = s->ph[s->nu];
     Q = &PHON[nxt];
-    tF[0] = P->f1 ? P->f1 : Q->f1;
-    tF[1] = P->f1 ? P->f2 : Q->f2;
-    tF[2] = P->f1 ? P->f3 : Q->f3;
+    {
+        const phon_t *T = P->f1 ? P : Q;
+        tF[0] = T->f1;
+        tF[1] = T->f2;
+        tF[2] = T->f3;
+    }
     tbm = P->bwm;
     switch (k) {
     case PC_SIL:
@@ -1101,61 +1105,41 @@ static __attribute__((noinline)) void sy_tick(const track_t *t, sing_t *s, uint3
         tF[2] = s->f[2];
         break;
     case PC_PLO:
+    case PC_AFF:
         if (s->st == 0u) {                               /* closure: silent (a voice bar), F1 down, the locus */
             tv = P->av << 7;
             tv += ((32767 - tv) * (32767 - a15)) >> 16;  /* (ARTIC: less, the closure only half shut) */
-        } else {                                         /* burst, aspiration: towards the vowel */
-            tF[0] = Q->f1;
-            tF[1] = (P->f2 + Q->f2) / 2;
-            tF[2] = Q->f3;
+        } else {                                         /* burst, aspiration, or affricate frication */
             sh = 3;
-            if (s->st == 1u) {
-                tf = (P->af << 6) * a15 >> 15;
-                tff = P->ff * 50;
-                tfb = P->fbw * 50;
-                tv = P->av ? 16000 : 0;
+            if (k == PC_PLO) {
+                tF[0] = Q->f1;
+                tF[1] = (P->f2 + Q->f2) >> 1;
+                tF[2] = Q->f3;
+                F = P;
+                if (s->st == 1u)
+                    tv = P->av ? 16000 : 0;
+                else
+                    ta = (14000 * a15) >> 15;
             } else {
-                ta = (14000 * a15) >> 15;
-                tf = (P->af << 4) * a15 >> 15;
-                tff = P->ff * 50;
-                tfb = P->fbw * 50;
+                F = &PHON[ph_fric(c)];
+                tv = F->av << 7;
             }
         }
         break;
-    case PC_AFF:
-        if (s->st == 0u) {
-            tv = P->av << 7;
-            tv += ((32767 - tv) * (32767 - a15)) >> 16;
-        } else {
-            const phon_t *F = &PHON[ph_fric(c)];
-            tv = F->av << 7;
-            tf = (F->af << 6) * a15 >> 15;
-            tff = F->ff * 50;
-            tfb = F->fbw * 50;
-            sh = 3;
-        }
-        break;
     case PC_FRI:
-        tv = P->av << 7;
-        tf = (P->af << 6) * a15 >> 15;               /* (0.9.8: x 1/2, the band-pass's gain) */
-        tff = P->ff * 50;
-        tfb = P->fbw * 50;
+        F = P;
+        tv = P->av ? P->av << 7 : ((32767 - a15) * 3) >> 3;
         if (c == PH_X)
             ta = (6000 * a15) >> 15;
-        if (!P->av)
-            tv = ((32767 - a15) * 3) >> 3;               /* (ARTIC down: some voice through it) */
         break;
     case PC_ASP:
         ta = (P->af << 7) * a15 >> 15;
         tv = ((32767 - a15) * 3) >> 3;
         break;
     case PC_TAP:
-        tv = 32767 - ((24000 * a15) >> 15);
-        sh = 3;
-        break;
     case PC_TRL:
-        tv = (s->tb / sy_ms(20)) & 1u ? 32767 - ((24000 * a15) >> 15) : 32767;
         sh = 3;
+        tv = (k == PC_TAP || ((((uint64_t)s->tb * 153391690ULL) >> 32) & 1u)) ? 32767 - ((24000 * a15) >> 15) : 32767;
         break;
     default:                                             /* vowels, glides, liquids, nasals */
         tv = P->av << 7;
@@ -1163,14 +1147,20 @@ static __attribute__((noinline)) void sy_tick(const track_t *t, sing_t *s, uint3
             sh = 5;                                      /* a diphthong's glide: slower */
         break;
     }
+    if (F) {
+        tf = ((F->af << (k == PC_PLO && s->st > 1u ? 4 : 6)) * a15) >> 15;
+        tff = F->ff * 50;
+        tfb = F->fbw * 50;
+    }
     if (!s->live) {                                      /* from rest: at the first target at once */
-        x->fq[0] = s->f[0] = (int16_t)(k == PC_SIL ? Q->f1 : tF[0]);
-        x->fq[1] = s->f[1] = (int16_t)(k == PC_SIL ? Q->f2 : tF[1]);
-        x->fq[2] = s->f[2] = (int16_t)(k == PC_SIL ? Q->f3 : tF[2]);
+        if (k == PC_SIL) {
+            tF[0] = Q->f1;
+            tF[1] = Q->f2;
+            tF[2] = Q->f3;
+        }
+        for (j = 0; j < 3u; j++)
+            x->fq[j] = s->f[j] = (int16_t)tF[j];
         x->vph = 0;                                      /* (the vibrato from its start: a phrase renders the same) */
-        tF[0] = s->f[0];
-        tF[1] = s->f[1];
-        tF[2] = s->f[2];
         s->ff = (int16_t)tff;
         s->fb = (int16_t)tfb;
         s->bm = (int16_t)tbm;
@@ -1201,7 +1191,7 @@ static __attribute__((noinline)) void sy_tick(const track_t *t, sing_t *s, uint3
 /* the engine's block hook (eng_formant.c formant_block): the lyric, the syllable, the articulation */
 static void sing_block(track_t *t)
 {
-    uint32_t ti = (uint32_t)(t - trk) % NTRK, lang = (uint32_t)clamp(t->p[P_VLANG], 0, LG_N - 1), i, gated = 0;
+    uint32_t ti = trk_index(t), lang = (uint32_t)clamp(t->p[P_VLANG], 0, LG_N - 1), i, gated = 0;
     uint32_t lyr = (uint32_t)clamp(t->p[P_VLYR], 0, LYR_N - 1);
     int32_t pos = clamp(t->p[P_E0], 0, 127);
     sing_t *s = &sing[ti];
@@ -1255,11 +1245,11 @@ static void sing_block(track_t *t)
             s->tb = 1;
     }
     s->gated = (uint8_t)gated;
-    sy_tick(t, s, lang);
+    sy_tick(t, s, x, lang);
     x->vb = (uint16_t)(x->vb + (x->vb < 0xFFFFu));       /* (0.9.8) the vibrato (formant_word_render): ~5.5 Hz */
     x->vph = (uint16_t)(x->vph + 262u);
 }
-static void sing_note(const track_t *t) { sing[(uint32_t)(t - trk) % NTRK].pend = 1; }
+static void sing_note(const track_t *t) { sing[trk_index(t)].pend = 1; }
 
 /* ------------------------------------------------------------------------------------ the main loop's --- */
 /* the track's lyric text (the NAME screen, the editor, a project load): the audio starts it over */
@@ -1287,7 +1277,7 @@ static const char *lyr_get(uint32_t k) { return lyr_txt[k % NTRK]; }
 /* a phrase of the generator as text (the NAME screen's dice: KNOB 3), syllables in the language's words */
 static void lyr_dice(const track_t *t, uint32_t lang, uint32_t seed, char *out, uint32_t max)
 {
-    static sing_t g;                                     /* (main loop only) */
+    sing_t g;                                            /* (main loop only; stack local saves .bss) */
     uint32_t m = 0, nw;
     memset(&g, 0, sizeof g);
     g.phr = (uint16_t)seed;

@@ -80,26 +80,21 @@ typedef struct { uint16_t off; uint8_t w; const char *label; } kc_t;
 
 #define CV_MAX (240u * 150u)      /* the graph strip: 240 x 150 (0.8.5: a lens page's panel, 140; was 124; 0.8.9 HUD's HOME:
                                    * its middle, 150) */
+typedef uint32_t cv_word_t __attribute__((__may_alias__));   /* two adjacent RGB565 pixels */
 static uint16_t cv_px[CV_MAX] __attribute__((section(".pool"), aligned(4)));
 static uint32_t cv_w, cv_h;
 static uint16_t cv_bg;           /* what cv_begin cleared the canvas to */
 static uint8_t cv_scroll;        /* 1: drawing a scrolled view (its text may run past the canvas) */
 static int32_t cv_oy;            /* y offset for graph drawing */
 static int16_t cv_cy0, cv_cy1;   /* text clip: canvas rows cv_cy0 .. cv_cy1 - 1 (cv_begin: the whole canvas) */
-static uint8_t cv_flip;          /* cv_alpha_hc: the cell mirrored left <-> right (the header's metronome, ui_draw.c) */
+enum { cv_flip = 0 };            /* (retired; kept as 0 constant for host ui_render.c) */
 /* (0.9.5) the texts drawn on the canvas since cv_begin (their ink boxes, canvas rows: x0 y0 x1 y1), so an overlay (ui_graph.c
  * toast_pill) can keep clear of them; past CV_NTXT the last one grows to take the rest in */
 #define CV_NTXT 32u
 static int16_t cv_txt[CV_NTXT][4] __attribute__((section(".pool")));
 static uint8_t cv_ntxt __attribute__((section(".pool")));
-static uint8_t cv_halo __attribute__((section(".pool")));   /* (0.8.9) SKIN HUD: text drawn with a 1 px BG outline under it
+static uint8_t cv_halo __attribute__((section(".pool")));   /* (0.8.9) SKIN HUD: text drawn with a 2 px BG outline under it
                                  * (cv_text_flags), over a picture (the pool: the audio's data stays where it was) */
-
-/* (0.9.0) the outline's offsets: every pixel within 2 px (dx^2 + dy^2 <= 5), as the 2 px halo of HUD's words over the beings
- * (the 0.8.9 1 px one left them hard to read on a busy picture) */
-#define HALO_N 20u
-static const int8_t HALO_X[HALO_N] = {-1, 0, 1, -2, -1, 0, 1, 2, -2, -1, 1, 2, -2, -1, 0, 1, 2, -1, 0, 1};
-static const int8_t HALO_Y[HALO_N] = {-2, -2, -2, -1, -1, -1, -1, -1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2};
 
 #define RGB(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
 
@@ -153,20 +148,20 @@ static int skin_hud(void) { return ux.skin == SKIN_HUD || ux.skin == SKIN_AIR; }
 #define NPALETTES UI_NPALETTES
 
 static inline uint16_t ux_gray(uint32_t x5) { return (uint16_t)((x5 << 11) | (x5 << 6) | x5); }
+static inline uint32_t ux_mix_ch(int32_t x, int32_t y, int32_t pct)
+{
+    int32_t d = (y - x) * pct;
+    return (uint32_t)(x + (d >= 0 ? (int32_t)(((uint32_t)(d + 50) * 5243u) >> 19)
+                                  : -(int32_t)(((uint32_t)(50 - d) * 5243u) >> 19)));
+}
 /* a + (b - a) * pct / 100 per channel, rounded; GREY on the red channel, so it stays gray */
 static uint16_t ux_mix(uint16_t a, uint16_t b, int32_t pct)
 {
-    static const uint8_t SH[3] = {11, 5, 0}, MK[3] = {31, 63, 31};
-    uint32_t out = 0, k;
-    if (ux.mono) {
-        int32_t x = a >> 11, d = ((b >> 11) - x) * pct;
-        return ux_gray((uint32_t)(x + (d + (d >= 0 ? 50 : -50)) / 100));
-    }
-    for (k = 0; k < 3u; k++) {
-        int32_t x = (a >> SH[k]) & MK[k], d = (((b >> SH[k]) & MK[k]) - x) * pct;
-        out |= (uint32_t)(x + (d + (d >= 0 ? 50 : -50)) / 100) << SH[k];
-    }
-    return (uint16_t)out;
+    uint32_t r = ux_mix_ch(a >> 11, b >> 11, pct);
+    if (ux.mono)
+        return ux_gray(r);
+    return (uint16_t)((r << 11) | (ux_mix_ch((a >> 5) & 63u, (b >> 5) & 63u, pct) << 5) |
+                      ux_mix_ch(a & 31u, b & 31u, pct));
 }
 static uint32_t ux_luma(uint16_t c)        /* 0..255 */
 {
@@ -219,6 +214,8 @@ static void cv_begin(uint32_t w, uint32_t h, uint16_t bg)
 {
     uint32_t i, n;
     uint16_t s = swap16(bg);
+    uint32_t s32 = (uint32_t)s | ((uint32_t)s << 16);
+    cv_word_t *p32;
     if (w * h > CV_MAX)
         h = CV_MAX / w;
     lcd_sync();                     /* the last blit may still read cv_px */
@@ -230,8 +227,11 @@ static void cv_begin(uint32_t w, uint32_t h, uint16_t bg)
     cv_bg = bg;
     cv_ntxt = 0;
     n = w * h;
-    for (i = 0; i < n; i++)
-        cv_px[i] = s;
+    p32 = (cv_word_t *)cv_px;        /* cv_px is aligned(4) */
+    for (i = 0; i < (n >> 1); i++)
+        p32[i] = s32;
+    if (n & 1u)
+        cv_px[n - 1u] = s;
 }
 
 /* (0.9.5) holes in the screen: while a dialog's box is up over a live page (ui_draw.c ui_draw_page), what the page sends
@@ -419,17 +419,23 @@ static void cv_blit_cells(uint32_t x, uint32_t y)
     dc_send(x, y, 0u, 0u, cv_w, cv_h);
 }
 
-static inline void cv_pset(int32_t x, int32_t y, uint16_t c)
+static inline void cv_pset_s(int32_t x, int32_t y, uint16_t sc)
 {
     y += cv_oy;
     if ((uint32_t)x < cv_w && (uint32_t)y < cv_h)
-        cv_px[(uint32_t)y * cv_w + (uint32_t)x] = swap16(c);
+        cv_px[(uint32_t)y * cv_w + (uint32_t)x] = sc;
+}
+
+static inline void cv_pset(int32_t x, int32_t y, uint16_t c)
+{
+    cv_pset_s(x, y, swap16(c));
 }
 
 static void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 {
-    int32_t x1 = x + w, y1 = y + h + cv_oy, i;
+    int32_t x1 = x + w, y1 = y + h + cv_oy;
     uint16_t sc = swap16(c);
+    uint32_t sc32 = (uint32_t)sc | ((uint32_t)sc << 16);
     y += cv_oy;                             /* clipped once, then filled row by row */
     if (x < 0)
         x = 0;
@@ -439,9 +445,23 @@ static void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
         x1 = (int32_t)cv_w;
     if (y1 > (int32_t)cv_h)
         y1 = (int32_t)cv_h;
-    for (; y < y1; y++)
-        for (i = x; i < x1; i++)
-            cv_px[(uint32_t)y * cv_w + (uint32_t)i] = sc;
+    if (x >= x1 || y >= y1)
+        return;
+    for (; y < y1; y++) {
+        uint16_t *p = cv_px + (uint32_t)y * cv_w + (uint32_t)x;
+        uint16_t *e = cv_px + (uint32_t)y * cv_w + (uint32_t)x1;
+        if ((uintptr_t)p & 2u)
+            *p++ = sc;
+        {
+            cv_word_t *p32 = (cv_word_t *)p;
+            uint32_t cnt = (uint32_t)(e - p) >> 1;
+            while (cnt--)
+                *p32++ = sc32;
+            p = (uint16_t *)p32;
+        }
+        if (p < e)
+            *p = sc;
+    }
 }
 
 /* a divider (LINE): a 1 px T_RULE line on the canvas, a cell edge for the host lint */
@@ -489,27 +509,52 @@ static void cv_line_t(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c
         cv_line(x0, y0 + t, x1, y1 + t, c);
 }
 
-/* coverage (0..16) of corner pixel (i, j) of a radius-r corner, (0, 0) the outermost: 4 x 4 samples */
-static uint32_t rr_cov(int32_t r, int32_t i, int32_t j)
+/* coverage % (a * 100 / 16 from 4 x 4 samples) for r = 1..8, upper triangle 0 <= j <= i < r */
+static const uint8_t RR_OFF[8] = {0, 1, 4, 10, 20, 35, 56, 84};
+static const uint8_t RR_PCT[120] = {
+    81,
+    37, 93, 100,
+    0, 56, 93, 100, 100, 100,
+    0, 18, 68, 100, 93, 100, 100, 100, 100, 100,
+    0, 0, 31, 75, 100, 62, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    0, 0, 0, 43, 81, 100, 6, 81, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    0, 0, 0, 12, 56, 81, 100, 0, 37, 93, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    0, 0, 0, 0, 18, 62, 87, 100, 0, 6, 56, 100, 100, 100, 100, 81, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100
+};
+static void cv_rrect_q(int32_t x, int32_t y, int32_t w, int32_t h, int32_t i, int32_t j, uint16_t spx, uint16_t c,
+                       uint32_t pct, int halo)
 {
-    int32_t sx, sy, n = 0;
-    for (sy = 0; sy < 4; sy++)
-        for (sx = 0; sx < 4; sx++) {
-            int32_t dx = r * 8 - ((i * 4 + sx) * 2 + 1), dy = r * 8 - ((j * 4 + sy) * 2 + 1);   /* 1/8 px */
-            n += dx * dx + dy * dy <= r * r * 64;
+    if (halo) {
+        int32_t xs[2] = {x + i, x + w - 1 - i}, ys[2] = {y + j + cv_oy, y + h - 1 - j + cv_oy};
+        uint32_t q;
+        for (q = 0; q < 4u; q++) {
+            int32_t px_ = xs[q & 1u], py = ys[q >> 1];
+            if ((uint32_t)px_ < cv_w && (uint32_t)py < cv_h) {
+                uint16_t *d = &cv_px[(uint32_t)py * cv_w + (uint32_t)px_];
+                *d = swap16(ux_mix(swap16(*d), c, (int32_t)pct));
+            }
         }
-    return (uint32_t)n;
+        return;
+    }
+    cv_pset_s(x + i, y + j, spx);
+    cv_pset_s(x + w - 1 - i, y + j, spx);
+    cv_pset_s(x + i, y + h - 1 - j, spx);
+    cv_pset_s(x + w - 1 - i, y + h - 1 - j, spx);
 }
 /* a filled rectangle with rounded corners (r <= 8), the corners anti-aliased against `under` (what lies
  * behind it): the flat look's cards, panels, rows, bars and buttons */
 static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c, uint16_t under)
 {
     int32_t i, j;
+    const uint8_t *lp;
+    uint16_t sc, su;
+    int halo;
     GFX_HOOK_CELL(x, y + cv_oy, x + w, y + h + cv_oy);   /* (the lint: what is drawn on it stays inside it) */
     if (r < 0) r = -r;                           /* (-r: rounded in every style: a keycap-like cushion) */
     else if (ux.style == ST_LINE) r = 0;         /* LINE: square cursors, selections and fills (FLAT: rounded) */
     if (r > w / 2) r = w / 2;
     if (r > h / 2) r = h / 2;
+    if (r > 8) r = 8;
     if (r < 1) {
         cv_rect(x, y, w, h, c);
         return;
@@ -519,24 +564,25 @@ static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
     cv_rect(x + r, y, w - 2 * r, h, c);
     cv_rect(x, y + r, r, h - 2 * r, c);
     cv_rect(x + w - r, y + r, r, h - 2 * r, c);
+    lp = RR_PCT + RR_OFF[r - 1];
+    sc = swap16(c);
+    su = swap16(under);
+    halo = cv_halo && under == ux.bg;
     for (j = 0; j < r; j++)
-        for (i = 0; i < r; i++) {
-            uint32_t a = rr_cov(r, i, j), q;
-            uint16_t px = a >= 16u ? c : a == 0u ? under : ux_mix(under, c, (int32_t)(a * 100u / 16u));
-            if (cv_halo && under == ux.bg && a < 16u) {   /* (0.9.0) over HUD's picture: the corners on what is there */
-                for (q = 0; q < 4u; q++) {
-                    int32_t px_ = q & 1u ? x + w - 1 - i : x + i, py = (q & 2u ? y + h - 1 - j : y + j) + cv_oy;
-                    if ((uint32_t)px_ < cv_w && (uint32_t)py < cv_h && a) {
-                        uint16_t *d = &cv_px[(uint32_t)py * cv_w + (uint32_t)px_];
-                        *d = swap16(ux_mix(swap16(*d), c, (int32_t)(a * 100u / 16u)));
-                    }
-                }
-                continue;
+        for (i = j; i < r; i++) {
+            uint32_t pct = *lp++;
+            if (halo && pct < 100u) {            /* (0.9.0) over HUD's picture: the corners on what is there */
+                if (!pct)
+                    continue;
+                cv_rrect_q(x, y, w, h, i, j, 0, c, pct, 1);
+                if (i != j)
+                    cv_rrect_q(x, y, w, h, j, i, 0, c, pct, 1);
+            } else {
+                uint16_t spx = pct >= 100u ? sc : !pct ? su : swap16(ux_mix(under, c, (int32_t)pct));
+                cv_rrect_q(x, y, w, h, i, j, spx, c, pct, 0);
+                if (i != j)
+                    cv_rrect_q(x, y, w, h, j, i, spx, c, pct, 0);
             }
-            cv_pset(x + i, y + j, px);
-            cv_pset(x + w - 1 - i, y + j, px);
-            cv_pset(x + i, y + h - 1 - j, px);
-            cv_pset(x + w - 1 - i, y + h - 1 - j, px);
         }
 }
 /* (0.9.0) a few canvas pixels kept and put back (HUD's picture through a ring's or a disc's hole, ui_draw.c) */
@@ -609,33 +655,40 @@ static const uint16_t *ramp(uint16_t fg, uint16_t bg)
 /* w x h nibbles, rows back to back, at canvas (x, y) */
 static void cv_alpha(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t *d, const uint16_t *rv)
 {
-    uint32_t k = 0, gx, gy;
+    int32_t y0, y1, gx0, gx1, gy;
     y += cv_oy;
-    for (gy = 0; gy < h; gy++) {
-        int32_t py = y + (int32_t)gy;
-        uint16_t *row;
-        if (py < cv_cy0 || py >= cv_cy1) {
-            k += w;
-            continue;
-        }
-        row = cv_px + (uint32_t)py * cv_w;
-        for (gx = 0; gx < w; gx++, k++) {
+    GFX_HOOK_PIXELS(w * h);
+    y0 = y < cv_cy0 ? cv_cy0 - y : 0;
+    y1 = y + (int32_t)h > cv_cy1 ? cv_cy1 - y : (int32_t)h;
+    gx0 = x < 0 ? -x : 0;
+    gx1 = x + (int32_t)w > (int32_t)cv_w ? (int32_t)cv_w - x : (int32_t)w;
+    if (y0 >= y1 || gx0 >= gx1)
+        return;
+    for (gy = y0; gy < y1; gy++) {
+        uint32_t k = (uint32_t)gy * w + (uint32_t)gx0;
+        uint16_t *dst = cv_px + (uint32_t)(y + gy) * cv_w + (uint32_t)(x + gx0);
+        int32_t i, n = gx1 - gx0;
+        for (i = 0; i < n; i++, k++) {
             uint32_t v = (d[k >> 1] >> ((k & 1u) ? 0 : 4)) & 15u;
-            int32_t px = x + (int32_t)gx;
-            if (v && (uint32_t)px < cv_w)
-                row[px] = rv[v];
+            if (v)
+                dst[i] = rv[v];
         }
     }
-    GFX_HOOK_PIXELS(w * h);
 }
 
 /* the same from a glyph's Huffman-coded bit stream (tools/gen_aa_font.py huff_pack): canonical codes, MSB
  * first; hc = the number of codes of each length 1..15, then the symbols in code order, each a value and
  * its repeat count ((count - 1) << 4 | value: runs of zeros and 15s; 0.9.0, the keycaps: of any value). Codes of up
- * to 8 bits come from a 256-entry table made once per font in RAM (symbol | length << 8; 0 = a longer code: bit by bit). The
+ * to 7 bits come from a 128-entry table made once per font in RAM (symbol | length << 8; 0 = a longer code: bit by bit). The
  * stream is read in order, so rows outside the clip are decoded and dropped; a run spans rows */
+#if defined(FELUCCA_ICONS) && FELUCCA_ICONS
 #define HC_FONTS 4                       /* the codes: the faces M and L (gen_aa_font.py HUFF), the icons, the keycaps */
-static struct { const uint8_t *hc; uint16_t lut[256]; } hc_tab[HC_FONTS]
+#else
+#define HC_FONTS 3                       /* M, L, keycaps (no icons: -1,284 B .pool with 7-bit LUT) */
+#endif
+#define HC_BITS 7u
+#define HC_LUT_N (1u << HC_BITS)
+static struct { const uint8_t *hc; uint16_t lut[HC_LUT_N]; } hc_tab[HC_FONTS]
     __attribute__((section(".pool")));     /* (the drawing's, main loop only: 0.8.4 LOWBUF, was .bss; 0.8.5 the pool, LOWBUF full) */
 static const uint16_t *hc_lut(const uint8_t *hc)
 {
@@ -644,11 +697,11 @@ static const uint16_t *hc_lut(const uint8_t *hc)
         ;
     if (hc_tab[k].hc != hc) {                        /* (more fonts than slots: the last slot is rebuilt) */
         hc_tab[k].hc = hc;
-        for (i = 0; i < 256u; i++)
+        for (i = 0; i < HC_LUT_N; i++)
             hc_tab[k].lut[i] = 0;
-        for (len = 1; len <= 8u; len++, code <<= 1)
+        for (len = 1; len <= HC_BITS; len++, code <<= 1)
             for (i = 0; i < hc[len - 1u]; i++, code++, sym++) {
-                uint32_t a = code << (8u - len), n = 1u << (8u - len);
+                uint32_t a = code << (HC_BITS - len), n = 1u << (HC_BITS - len);
                 while (n--)
                     hc_tab[k].lut[a + n] = (uint16_t)(hc[sym] | len << 8);
             }
@@ -656,76 +709,195 @@ static const uint16_t *hc_lut(const uint8_t *hc)
     return hc_tab[k].lut;
 }
 
+static inline uint32_t hc_next(const uint8_t **dp, const uint8_t *hc, const uint16_t *lut, uint32_t *accp, uint32_t *nbp)
+{
+    uint32_t acc = *accp, nb = *nbp, e, s;
+    const uint8_t *d = *dp;
+    while (nb < 16u) {                               /* (the data ends with 2 spare bytes) */
+        acc = acc << 8 | *d++;
+        nb += 8;
+    }
+    e = lut[(acc >> (nb - HC_BITS)) & (HC_LUT_N - 1u)];
+    if (e) {
+        nb -= e >> 8;
+        s = e & 255u;
+    } else {                                         /* a code over 7 bits */
+        uint32_t code = 0, first = 0, idx = 0, len = 0;
+        for (;;) {
+            code |= (acc >> --nb) & 1u;
+            if (code - first < hc[len])
+                break;
+            idx += hc[len];
+            first = (first + hc[len]) << 1;
+            code <<= 1;
+            len++;
+        }
+        s = hc[15u + idx + code - first];
+    }
+    *dp = d;
+    *accp = acc;
+    *nbp = nb;
+    return s;
+}
+
 static void cv_alpha_hc(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t *d, const uint8_t *hc,
                         const uint16_t *rv)
 {
-    const uint16_t *lut = hc_lut(hc);
-    uint32_t gy, v = 0, run = 0, acc = 0, nb = 0;
+    const uint16_t *lut;
+    uint32_t gy, y1, gx0, gx1, v = 0, run = 0, acc = 0, nb = 0;
     y += cv_oy;
-    for (gy = 0; gy < h; gy++) {
+    GFX_HOOK_PIXELS(w * h);
+    if (y + (int32_t)h <= cv_cy0 || y >= cv_cy1 || x + (int32_t)w <= 0 || x >= (int32_t)cv_w)
+        return;
+    lut = hc_lut(hc);
+    y1 = y + (int32_t)h > cv_cy1 ? (uint32_t)(cv_cy1 - y) : h;
+    gx0 = x < 0 ? (uint32_t)(-x) : 0u;
+    gx1 = x + (int32_t)w > (int32_t)cv_w ? (uint32_t)((int32_t)cv_w - x) : w;
+    for (gy = 0; gy < y1; gy++) {
         int32_t py = y + (int32_t)gy;
-        uint16_t *row = py < cv_cy0 || py >= cv_cy1 ? 0 : cv_px + (uint32_t)py * cv_w;
+        uint16_t *row = py < cv_cy0 ? 0 : cv_px + (uint32_t)py * cv_w;
         uint32_t gx = 0;
         while (gx < w) {
             uint32_t n;
-            if (!run) {                              /* the next symbol */
-                uint32_t e, s;
-                while (nb < 16u) {                   /* (the data ends with 2 spare bytes) */
-                    acc = acc << 8 | *d++;
-                    nb += 8;
-                }
-                e = lut[(acc >> (nb - 8u)) & 255u];
-                if (e) {
-                    nb -= e >> 8;
-                    s = e & 255u;
-                } else {                             /* a code over 8 bits */
-                    uint32_t code = 0, first = 0, idx = 0, len = 0;
-                    for (;;) {
-                        code |= (acc >> --nb) & 1u;
-                        if (code - first < hc[len])
-                            break;
-                        idx += hc[len];
-                        first = (first + hc[len]) << 1;
-                        code <<= 1;
-                        len++;
-                    }
-                    s = hc[15u + idx + code - first];
-                }
+            if (!run) {
+                uint32_t s = hc_next(&d, hc, lut, &acc, &nb);
                 v = s & 15u;
                 run = (s >> 4) + 1u;
             }
             n = run < w - gx ? run : w - gx;
             if (v && row) {
-                int32_t px = cv_flip ? x + (int32_t)(w - 1u - gx) : x + (int32_t)gx, dx = cv_flip ? -1 : 1;
-                uint32_t k;
-                for (k = 0; k < n; k++, px += dx)
-                    if ((uint32_t)px < cv_w)
-                        row[px] = rv[v];
+                uint32_t a = gx > gx0 ? gx : gx0;
+                uint32_t b = gx + n < gx1 ? gx + n : gx1;
+                if (a < b) {
+                    uint16_t col = rv[v];
+                    uint16_t *p = row + (uint32_t)(x + (int32_t)a);
+                    uint32_t cnt = b - a;
+                    while (cnt--)
+                        *p++ = col;
+                }
             }
             gx += n;
             run -= n;
         }
     }
-    GFX_HOOK_PIXELS(w * h);
 }
 
-/* (0.8.5) w x h pixels of one bit each, MSB first, rows back to back, at canvas (x, y): AF_X's glyphs, crisp (the ink
- * colour alone: rv[15]) */
-static void cv_bits(int32_t x, int32_t y, uint32_t w, uint32_t h, const uint8_t *d, const uint16_t *rv)
+/* (0.8.5) flat 5 x 8 column-major 1-bit glyph (5 B/glyph: col 0..4, bit 0..7 = row 0..7), at cell (x, y): AF_X */
+static void cv_bits(int32_t x, int32_t y, const uint8_t *col, uint32_t bw, uint32_t bh, const uint16_t *rv)
 {
-    uint32_t k = 0, gx, gy;
+    int32_t y0, y1, gx0, gx1, gx, gy;
     uint16_t c = rv[15];
     y += cv_oy;
-    for (gy = 0; gy < h; gy++) {
-        int32_t py = y + (int32_t)gy;
-        uint16_t *row = py < cv_cy0 || py >= cv_cy1 ? 0 : cv_px + (uint32_t)py * cv_w;
-        for (gx = 0; gx < w; gx++, k++) {
-            int32_t px = x + (int32_t)gx;
-            if (row && ((d[k >> 3] >> (7u - (k & 7u))) & 1u) && (uint32_t)px < cv_w)
-                row[px] = c;
+    GFX_HOOK_PIXELS(bw * bh);
+    (void)bw; (void)bh;
+    y0 = y < cv_cy0 ? cv_cy0 - y : 0;
+    y1 = y + 8 > cv_cy1 ? cv_cy1 - y : 8;
+    gx0 = x < 0 ? -x : 0;
+    gx1 = x + 5 > (int32_t)cv_w ? (int32_t)cv_w - x : 5;
+    if (y0 >= y1 || gx0 >= gx1)
+        return;
+    for (gx = gx0; gx < gx1; gx++) {
+        uint32_t bits = (uint32_t)col[gx] >> y0;
+        uint16_t *dst = cv_px + (uint32_t)(y + y0) * cv_w + (uint32_t)(x + gx);
+        for (gy = y0; gy < y1 && bits; gy++, bits >>= 1, dst += cv_w)
+            if (bits & 1u)
+                *dst = c;
+    }
+}
+
+/* 1-pass bitmask dilation halo (radius sqrt(5): dx^2 + dy^2 <= 5, 2 px outline) for HUD/AIR text */
+static void cv_glyph_halo(int32_t gx, int32_t gy, const aafont_t *f, const aag_t *g, uint16_t bg16)
+{
+    uint32_t bw = g->bw, bh = g->bh;
+    int32_t y0 = gy + cv_oy - 2, x0 = gx - 2, r0, r1, r;
+    uint32_t c0, c1, nbits, mask;
+    if (y0 + (int32_t)bh + 4 <= cv_cy0 || y0 >= cv_cy1 || x0 + (int32_t)bw + 4 <= 0 || x0 >= (int32_t)cv_w)
+        return;
+    if (bw > 28u || bh > 24u) {                      /* fallback for rare oversized AF_L glyph (bw == 29) */
+        uint16_t hv[16];
+        int32_t dx, dy;
+        for (r = 0; r < 16; r++)
+            hv[r] = bg16;
+        for (dy = -2; dy <= 2; dy++)
+            for (dx = -2; dx <= 2; dx++)
+                if (dx * dx + dy * dy <= 5 && (dx || dy)) {
+                    if (f->hc)
+                        cv_alpha_hc(gx + dx, gy + dy, bw, bh, f->data + g->off, f->hc, hv);
+                    else
+                        cv_alpha(gx + dx, gy + dy, bw, bh, f->data + g->off, hv);
+                }
+        return;
+    }
+    {
+        uint32_t dil[28];
+        const uint8_t *d = f->data + g->off;
+        for (r = 0; r < (int32_t)bh + 4; r++)
+            dil[r] = 0;
+        if (f->bits) {
+            uint32_t ry, rx, yoff = (uint32_t)(g->by - AF_X_CAP_Y);
+            for (ry = 0; ry < bh; ry++) {
+                uint32_t v = 0, bit = 1u << (yoff + ry);
+                for (rx = 0; rx < bw; rx++)
+                    if (d[(uint32_t)g->bx + rx] & bit)
+                        v |= 1u << (rx + 2u);
+                if (v) {
+                    uint32_t d3 = v | (v << 1) | (v >> 1), d5 = d3 | (v << 2) | (v >> 2);
+                    dil[ry] |= d3; dil[ry + 1] |= d5; dil[ry + 2] |= d5; dil[ry + 3] |= d5; dil[ry + 4] |= d3;
+                }
+            }
+        } else if (f->hc) {
+            const uint16_t *lut = hc_lut(f->hc);
+            uint32_t ry, val = 0, run = 0, acc = 0, nb = 0;
+            for (ry = 0; ry < bh; ry++) {
+                uint32_t rx = 0, v = 0;
+                while (rx < bw) {
+                    uint32_t n;
+                    if (!run) {
+                        uint32_t s = hc_next(&d, f->hc, lut, &acc, &nb);
+                        val = s & 15u;
+                        run = (s >> 4) + 1u;
+                    }
+                    n = run < bw - rx ? run : bw - rx;
+                    if (val)
+                        v |= ((1u << n) - 1u) << (rx + 2u);
+                    rx += n;
+                    run -= n;
+                }
+                if (v) {
+                    uint32_t d3 = v | (v << 1) | (v >> 1), d5 = d3 | (v << 2) | (v >> 2);
+                    dil[ry] |= d3; dil[ry + 1] |= d5; dil[ry + 2] |= d5; dil[ry + 3] |= d5; dil[ry + 4] |= d3;
+                }
+            }
+        } else {
+            uint32_t k = 0, ry, rx;
+            for (ry = 0; ry < bh; ry++) {
+                uint32_t v = 0;
+                for (rx = 0; rx < bw; rx++, k++)
+                    if ((d[k >> 1] >> ((k & 1u) ? 0 : 4)) & 15u)
+                        v |= 1u << (rx + 2u);
+                if (v) {
+                    uint32_t d3 = v | (v << 1) | (v >> 1), d5 = d3 | (v << 2) | (v >> 2);
+                    dil[ry] |= d3; dil[ry + 1] |= d5; dil[ry + 2] |= d5; dil[ry + 3] |= d5; dil[ry + 4] |= d3;
+                }
+            }
+        }
+        GFX_HOOK_PIXELS(bw * bh);
+        r0 = y0 < cv_cy0 ? cv_cy0 - y0 : 0;
+        r1 = y0 + (int32_t)bh + 4 > cv_cy1 ? cv_cy1 - y0 : (int32_t)bh + 4;
+        c0 = x0 < 0 ? (uint32_t)(-x0) : 0u;
+        c1 = x0 + (int32_t)bw + 4 > (int32_t)cv_w ? (uint32_t)((int32_t)cv_w - x0) : bw + 4u;
+        nbits = c1 - c0;
+        mask = nbits == 32u ? ~0u : (1u << nbits) - 1u;
+        for (r = r0; r < r1; r++) {
+            uint32_t bits = (dil[r] >> c0) & mask;
+            if (bits) {
+                uint16_t *p = cv_px + (uint32_t)(y0 + r) * cv_w + (uint32_t)(x0 + (int32_t)c0);
+                for (; bits; bits >>= 1, p++)
+                    if (bits & 1u)
+                        *p = bg16;
+            }
         }
     }
-    GFX_HOOK_PIXELS(w * h);
 }
 
 /* ------------------------------------------------------------- text --- */
@@ -756,15 +928,37 @@ static uint32_t glyph(const aafont_t *f, uint32_t ch)
 /* table entry i (glyph i >> psh at phase i & (phases - 1)), unpacked */
 static aag_t ag(const aafont_t *f, uint32_t i)
 {
-    const aagh_t *h = &f->gh[i >> f->psh];
-    uint32_t v = f->gp[i];
     aag_t g;
-    g.off = (uint16_t)(h->off + (v & 1023u));
-    g.adv = h->adv;
-    g.bx = (int8_t)((int32_t)((v >> 10) & 7u) - 1);
-    g.by = (uint8_t)((v >> 13) & 63u);
-    g.bw = (uint8_t)((v >> 19) & 127u);
-    g.bh = (uint8_t)(v >> 26);
+    if (f->bits) {
+        const uint8_t *col = f->data + i * 5u;
+        uint32_t m = col[0] | col[1] | col[2] | col[3] | col[4];
+        g.off = (uint16_t)(i * 5u);
+        g.adv = AF_X_PITCH * 16u;
+        if (!m) {
+            g.bx = 0; g.by = 0; g.bw = 0; g.bh = 0;
+        } else {
+            uint32_t x0 = 0, x1 = 4, y0 = 0, y1 = 7;
+            while (!col[x0]) x0++;
+            while (!col[x1]) x1--;
+            while (!(m & (1u << y0))) y0++;
+            while (!(m & (1u << y1))) y1--;
+            g.bx = (int8_t)x0;
+            g.by = (uint8_t)(AF_X_CAP_Y + y0);
+            g.bw = (uint8_t)(x1 - x0 + 1u);
+            g.bh = (uint8_t)(y1 - y0 + 1u);
+        }
+        return g;
+    }
+    {
+        const aagh_t *h = &f->gh[i >> f->psh];
+        uint32_t v = f->gp[i];
+        g.off = (uint16_t)(h->off + (v & 1023u));
+        g.adv = h->adv;
+        g.bx = (int8_t)((int32_t)((v >> 10) & 7u) - 1);
+        g.by = (uint8_t)((v >> 13) & 63u);
+        g.bw = (uint8_t)((v >> 19) & 127u);
+        g.bh = (uint8_t)(v >> 26);
+    }
     return g;
 }
 
@@ -794,6 +988,11 @@ static int32_t text_w(const aafont_t *f, const char *s)
 {
     int32_t pen = 0;
     uint32_t prev = 0;
+    if (f->bits) {
+        while (*s++)
+            pen += AF_X_PITCH;
+        return pen;
+    }
     for (; *s; s++) {
         uint32_t c = fold(f, (uint8_t)*s);
         if (prev)
@@ -804,10 +1003,12 @@ static int32_t text_w(const aafont_t *f, const char *s)
     return (pen + 8) >> 4;
 }
 
-static int32_t text_run(int32_t x, int32_t y, const aafont_t *f, const char *s, const uint16_t *rv, int32_t *bb)
+static int32_t text_run(int32_t x, int32_t y, const aafont_t *f, const char *s, const uint16_t *rv, int32_t *bb,
+                        int halo)
 {
     int32_t pen = 0, err = 0, x0 = 0x7FFF, y0 = 0x7FFF, x1 = -0x7FFF, y1 = -0x7FFF;
     const int32_t step = 16 >> f->psh;
+    uint16_t bg16 = halo ? swap16(ux.bg) : 0u;
     uint32_t prev = 0;
     for (; *s; s++) {
         uint32_t c = fold(f, (uint8_t)*s), gi;
@@ -831,10 +1032,12 @@ static int32_t text_run(int32_t x, int32_t y, const aafont_t *f, const char *s, 
         err = pos - pen;
         if (g->bw) {
             int32_t gx = x + (pos >> 4) + g->bx, gy = y + g->by;
-            if (!rv)
+            if (halo)
+                cv_glyph_halo(gx, gy, f, g, bg16);
+            else if (!rv)
                 ;                                    /* (text_ink: measured only) */
             else if (f->bits)
-                cv_bits(gx, gy, g->bw, g->bh, f->data + g->off, rv);
+                cv_bits(x + (pos >> 4), y + AF_X_CAP_Y, f->data + g->off, g->bw, g->bh, rv);
             else if (f->hc)
                 cv_alpha_hc(gx, gy, g->bw, g->bh, f->data + g->off, f->hc, rv);
             else
@@ -890,15 +1093,9 @@ static int32_t cv_text_flags(int32_t x, int32_t y, const aafont_t *f, const char
                              uint32_t flags)
 {
     int32_t b[4], pen;
-    if (cv_halo) {                                   /* (0.8.9) the outline: the ink, solid BG, round it (0.9.0: 2 px) */
-        static uint16_t hv[16] __attribute__((section(".pool")));
-        uint32_t k;
-        for (k = 0; k < 16u; k++)
-            hv[k] = swap16(ux.bg);
-        for (k = 0; k < HALO_N; k++)
-            text_run(x + HALO_X[k], y + HALO_Y[k], f, s, hv, b);
-    }
-    pen = text_run(x, y, f, s, ramp(fg, bg), b);
+    if (cv_halo)                                     /* (0.8.9) the outline: 1-pass 2 px dilated BG halo */
+        text_run(x, y, f, s, 0, b, 1);
+    pen = text_run(x, y, f, s, ramp(fg, bg), b, 0);
     cv_txt_note(b[0], b[1] + cv_oy, b[2], b[3] + cv_oy);
     if (GFX_HOOKS && b[2] > b[0]) {
         int32_t y0 = b[1], y1 = b[3];
@@ -936,7 +1133,7 @@ static int32_t cv_text_r(int32_t xr, int32_t y, const aafont_t *f, const char *s
 /* centring by ink: the ink of s in f drawn at (0, 0) across (b[0] .. b[2], past it; b[2] <= b[0]: none); up and down
  * a text is centred by its face's capitals' band (AF_S_CAP_Y ..: the ink of H; figures and round letters reach at most
  * a faint row past it), so the words of a row keep one baseline */
-static void text_ink(const aafont_t *f, const char *s, int32_t *b) { text_run(0, 0, f, s, 0, b); }
+static void text_ink(const aafont_t *f, const char *s, int32_t *b) { text_run(0, 0, f, s, 0, b, 0); }
 #define HALF_UP(v) ((v) >> 1)                       /* half, a pixel left over going left / up (also below 0) */
 /* the line top that centres face F's (S M) capitals' band in h rows (a row, a cell, a button): constant */
 #define CAP_IN(F, h) (HALF_UP((h) - AF_##F##_CAP_H) - AF_##F##_CAP_Y)
@@ -1021,15 +1218,16 @@ static int32_t cv_text_up(int32_t x, int32_t y, const aafont_t *f, const char *s
     GFX_HOOK_INK(fg, bg);
     (void)bg;
     for (; *s; s++) {
-        const aag_t gv = ag(f, glyph(f, fold(f, (uint8_t)*s))), *g = &gv;
-        uint32_t r, q, k = 0;
-        int32_t adv = (g->adv + 8) >> 4;
+        const uint8_t *col = f->data + glyph(f, fold(f, (uint8_t)*s)) * 5u;
+        uint32_t r, q;
+        int32_t adv = AF_X_PITCH;
         if (pen + adv - 1 > maxh)
             break;
-        for (r = 0; r < g->bh; r++)
-            for (q = 0; q < g->bw; q++, k++)
-                if ((f->data[g->off + (k >> 3)] >> (7u - (k & 7u))) & 1u) {
-                    int32_t px = x + g->by + (int32_t)r, py = y - (pen + g->bx + (int32_t)q) + cv_oy;
+        for (q = 0; q < 5u; q++) {
+            uint32_t bits = col[q];
+            for (r = 0; bits; r++, bits >>= 1)
+                if (bits & 1u) {
+                    int32_t px = x + AF_X_CAP_Y + (int32_t)r, py = y - (pen + (int32_t)q) + cv_oy;
                     if ((uint32_t)px < cv_w && py >= cv_cy0 && py < cv_cy1)
                         cv_px[(uint32_t)py * cv_w + (uint32_t)px] = c;
                     if (px < x0) x0 = px;
@@ -1037,6 +1235,7 @@ static int32_t cv_text_up(int32_t x, int32_t y, const aafont_t *f, const char *s
                     if (py < y0) y0 = py;
                     if (py + 1 > y1) y1 = py + 1;
                 }
+        }
         pen += adv;
     }
     cv_txt_note(x0, y0, x1, y1);

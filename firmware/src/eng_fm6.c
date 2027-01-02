@@ -32,7 +32,7 @@
  * matrix's CUT), SHP the feedback, PIT the pitch (bend, glide, tune: the voice's pitch and fine factor).
  * Six voices per part at most (engine_t.poly).
  *
- * State: per voice an fm6_note_t (fm6_note, 244 bytes, a side array as PHYS's slots: voice_t.s[] is too
+ * State: per voice an fm6_note_t (fm6_note, a side array as PHYS's slots: voice_t.s[] is too
  * small), per part the patch, the patch through the macros (fm6_eff, rebuilt in the audio ISR when either
  * changes) and the LFO (once a block). */
 #include "fm6_core.c"
@@ -50,11 +50,11 @@ static uint8_t fm6_slot[NTRK];                   /* the SLOT value last loaded (
 static uint8_t fm6_own[NTRK][FM6_PACKED];        /* the own patch while SLOT shows a factory one (fm6_poll) */
 static uint8_t fm6_own_ok;                       /* bit tr: fm6_own[tr] holds it */
 static struct {                                  /* the patch through the macros: the audio ISR's copy */
-    uint8_t p[FP_SIZE + 1u];
+    uint8_t p[FP_NAME];                          /* (synth bytes 0..FP_TRNSP; name is never read here) */
     uint8_t gen, alg, fb, ok;
-    int16_t e[7];                                /* P_E0..P_E6 it was made with */
-    int16_t env[4];                              /* (0.6.81) .. and the track's ATK DEC SUS REL */
-    int32_t dt[6];                               /* DTUN: per operator, Q24 log2 */
+    int8_t e[7];                                 /* P_E0..P_E6 it was made with */
+    int8_t env[4];                               /* (0.6.81) .. and the track's ATK DEC SUS REL */
+    int32_t dt_step;                             /* DTUN: carrier detune step, Q24 log2 */
 } fm6_eff[NTRK];
 static fm6_lfo_t fm6_lfo[NTRK];
 static int32_t fm6_lfo_v[NTRK], fm6_lfo_d[NTRK]; /* this block's LFO value and delay (Q24) */
@@ -211,7 +211,7 @@ static int fm6_load_slot(uint32_t tr, uint32_t s)
 static uint32_t fm6_rel_r4(const track_t *t)
 {
     int32_t s = t->p[P_E7], a = t->p[P_E0];
-    uint32_t k, car, r = 99u, tr = (uint32_t)(t - trk) % NTRK, f = s >= 0 && s < (int32_t)FM6_NFACTORY;
+    uint32_t k, car, r = 99u, tr = trk_index(t), f = s >= 0 && s < (int32_t)FM6_NFACTORY;
     const uint8_t *b = f ? FM6_FACTORY[s] : fm6_patch[tr];     /* (packed: 17 bytes an operator, ALG at 110) */
     car = fm6_carriers(a >= 1 && a <= 32 ? (uint32_t)a - 1u : b[f ? 110u : FP_ALG] & 31u);
     for (k = 0; k < 6u; k++)
@@ -332,11 +332,12 @@ static void fm6_poll(void)
 /* the patch through E0..E6 (audio ISR; cheap when nothing changed) */
 static void fm6_sync(const track_t *t)
 {
-    uint32_t tr = (uint32_t)(t - trk), k, j, car, n = 0;
+    uint32_t tr, k, j, car;
     const int16_t *e = &t->p[P_E0];
     int32_t meg, step;
-    if (tr >= NTRK)
+    if (t < &trk[0] || t >= &trk[NTRK])
         return;
+    tr = trk_index(t);
     if (fm6_eff[tr].ok && fm6_eff[tr].gen == fm6_pgen[tr]) {
         for (k = 0; k < 7u && fm6_eff[tr].e[k] == e[k]; k++)
             ;
@@ -346,11 +347,11 @@ static void fm6_sync(const track_t *t)
             return;
     }
     fm6_eff[tr].gen = fm6_pgen[tr];
-    memcpy(fm6_eff[tr].p, fm6_patch[tr], FP_SIZE);
+    memcpy(fm6_eff[tr].p, fm6_patch[tr], FP_NAME);
     for (k = 0; k < 7u; k++)
-        fm6_eff[tr].e[k] = e[k];
+        fm6_eff[tr].e[k] = (int8_t)e[k];
     for (j = 0; j < 4u; j++)
-        fm6_eff[tr].env[j] = t->p[P_ATK + j];
+        fm6_eff[tr].env[j] = (int8_t)t->p[P_ATK + j];
     {
         uint8_t *p = fm6_eff[tr].p;
         uint32_t alg = e[0] >= 1 && e[0] <= 32 ? (uint32_t)e[0] - 1u : p[FP_ALG] & 31u;
@@ -359,13 +360,11 @@ static void fm6_sync(const track_t *t)
         car = fm6_carriers(alg);
         meg = clamp(e[4], -64, 63) * 40 / 64;               /* MEG: rate steps (+ slower) */
         step = clamp(e[6], 0, 127) * (12 * 13981) / 127;    /* DTUN: up to 12 cents a step (1 cent = 13981) */
+        fm6_eff[tr].dt_step = step;
         for (k = 0; k < 6u; k++) {
             uint8_t *op = p + (5u - k) * FP_OP;              /* OP1 first: carriers in their order */
             uint32_t ki = 5u - k;
-            fm6_eff[tr].dt[ki] = 0;
-            if ((car >> ki) & 1u) {                          /* carriers 0, +1, -1, +2, -2, +3 steps apart */
-                static const int8_t SPREAD[6] = {0, 1, -1, 2, -2, 3};
-                fm6_eff[tr].dt[ki] = SPREAD[n++] * step;
+            if ((car >> ki) & 1u) {
                 /* (0.6.81) the track's ADSR on the carriers, relative to the patch (its defaults 0 0 127 0: the
                  * patch as it is; the ENV page did nothing on FM6): ATK DEC REL slow their stages, SUS sets the
                  * sustain level */
@@ -396,13 +395,13 @@ static fm6_note_t *fm6_note_of(track_t *t, voice_t *v)
     if (t < &trk[0] || t >= &trk[NPART])
         return 0;
     i = (uint32_t)(v - t->v);
-    return i < FM6_POLY ? &fm6_note[t - trk][i] : 0;
+    return i < FM6_POLY ? &fm6_note[trk_index(t)][i] : 0;
 }
 
 static void fm6_note_on(track_t *t, voice_t *v)
 {
     fm6_note_t *n = fm6_note_of(t, v);
-    uint32_t tr = (uint32_t)(t - trk);
+    uint32_t tr = trk_index(t);
     const uint8_t *p;
     if (!n)
         return;
@@ -416,9 +415,10 @@ static void fm6_note_on(track_t *t, voice_t *v)
 
 static void fm6_block(track_t *t)       /* once a block and part: the macros, the LFO */
 {
-    uint32_t tr = (uint32_t)(t - trk);
-    if (tr >= NTRK)
+    uint32_t tr;
+    if (t < &trk[0] || t >= &trk[NTRK])
         return;
+    tr = trk_index(t);
     fm6_sync(t);
     if (fm6_tgen[tr] != fm6_pgen[tr]) {                 /* a new patch: its own trim, from none (an edit: kept) */
         fm6_tgen[tr] = fm6_pgen[tr];
@@ -434,7 +434,7 @@ static void fm6_block(track_t *t)       /* once a block and part: the macros, th
 static int fm6_done(track_t *t, voice_t *v)
 {
     fm6_note_t *n = fm6_note_of(t, v);
-    uint32_t tr = (uint32_t)(t - trk);
+    uint32_t tr = trk_index(t);
     if (!n || !n->live)
         return 1;
     if (!fm6_note_done(n, fm6_eff[tr].p, fm6_eff[tr].alg))
@@ -446,9 +446,9 @@ static int fm6_done(track_t *t, voice_t *v)
 static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const vmod_t *m)
 {
     fm6_note_t *n = fm6_note_of(t, v);
-    uint32_t tr = (uint32_t)(t - trk), i;
+    uint32_t tr = trk_index(t), i;
     const uint8_t *p;
-    int32_t bus[FM6_N], lf, fb, lvl, k, a, da, pk = 0;
+    int32_t bus[FM6_N], lf, fb, lvl, k, a, da, pk = 0, dc;
     uint32_t tb;
     if (!n || !n->live || len != FM6_N)
         return;
@@ -460,12 +460,13 @@ static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const
     lvl = clamp(t->p[P_E2], -64, 63) * 24 + clamp(m->cutoff >> 8, -150, 150) * 16 +   /* microsteps */
           clamp((m->shape - (64 << 8)) >> 8, -150, 150) * 16;   /* (0.6.81) SHAPE: the modulators' depth too (the
                                                          * feedback alone was silent where its operator is quiet) */
-    if (!fm6_note_compute(n, p, bus, fm6_lfo_v[tr], fm6_lfo_d[tr], lf, fm6_eff[tr].alg, fb, fm6_eff[tr].dt, lvl << 16))
+    if (!fm6_note_compute(n, p, bus, fm6_lfo_v[tr], fm6_lfo_d[tr], lf, fm6_eff[tr].alg, fb, fm6_eff[tr].dt_step, lvl << 16))
         return;                                         /* every carrier below the threshold */
     /* the voice's amplitude ramp x VOICE_FS (one carrier at full: VOICE_FS / 2), six voices in unison ~ one */
     k = t->p[P_VOICE] == V_UNISON ? VOICE_FS * 2 / 5 : VOICE_FS;
+    dc = n->dc;
     for (i = 0; i < FM6_N; i++) {                       /* the block's peak first: its trim from this block on */
-        int32_t x = bus[i] - n->dc, ax = x < 0 ? -x : x;   /* (as it goes out: past the DC blocker) */
+        int32_t x = bus[i] - dc, ax = x < 0 ? -x : x;   /* (as it goes out: past the DC blocker) */
         pk = ax > pk ? ax : pk;
     }
     pk >>= 10;                                            /* (2^26 >> 10 = 2^16: the products fit 32 bits) */
@@ -480,11 +481,12 @@ static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const
     da = (((mulq15(m->amp1, k) * (int32_t)tb) >> 8) - a) >> FM6_LG_N;
     n->trim = fm6_trim[tr];
     for (i = 0; i < FM6_N; i++) {
-        int32_t x = bus[i] - n->dc;
-        n->dc += x >> 10;                                 /* a one-pole high-pass, ~7 Hz: FM puts sidebands at 0 Hz */
+        int32_t x = bus[i] - dc;
+        dc += x >> 10;                                    /* a one-pole high-pass, ~7 Hz: FM puts sidebands at 0 Hz */
         a += da;
         out[i] += (int32_t)(((int64_t)x * a) >> 26);
     }
+    n->dc = dc;
 }
 
 /* --------------------------------------------------------- the engine --- */

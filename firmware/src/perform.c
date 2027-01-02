@@ -331,9 +331,18 @@ static __attribute__((noinline)) void perf_sweeps(uint32_t n)
 }
 static __attribute__((noinline)) int perf_begin(uint32_t n)
 {
-    uint32_t held = perf_kill ? 0u : (perf_held | perf_latched | pfx_lfx | (perf_solo ? (~(uint32_t)perf_solo & ((1u << NTRK) - 1u)) << PF_M1 : 0u)) & perf_avail() & ~PF_MIDI;
-    uint32_t q, k, ph0, bnd;
-    int32_t lp = -(int32_t)(perf_m[3] * 64u / 100u);
+    uint32_t raw = perf_kill ? 0u : (perf_held | perf_latched | pfx_lfx | (perf_solo ? (~(uint32_t)perf_solo & ((1u << NTRK) - 1u)) << PF_M1 : 0u)) & ~PF_MIDI;
+    uint32_t held, q, k, ph0, bnd;
+    int32_t lp = perf_m[3] ? -(int32_t)(perf_m[3] * 64u / 100u) : 0;
+    if (!raw && !pf.busy) {                         /* idle: no beat_samples / perf_avail needed */
+        pf.ph += n;
+        pf.sync = 0;
+        perf_act = 0;
+        trk_hush = 0;
+        perf_djf = (int8_t)lp;
+        return 0;
+    }
+    held = raw & perf_avail();
     if (!held && !pf.busy) {                        /* idle: the clock only */
         pf.ph += n;
         pf.sync = 0;

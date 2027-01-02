@@ -29,20 +29,23 @@ typedef struct {
     uint8_t mode;
     uint8_t a[DXP_N], b[DXP_N];                          /* 0..127 */
 } dx_lane_t;
-typedef struct {                                         /* a hit */
+typedef struct {                                         /* (0.7.9) CLAP's HANDS state (only DV_CLAP uses it) */
+    uint16_t hpos, hsum, hseed;                          /* half-rate samples since hit, sum (Q12), this hit's dice */
+} dx_clap_t;
+typedef struct {                                         /* a hit (64 bytes) */
     uint32_t ph, ph2, inc;                               /* the phases; the last block's end increment */
-    int32_t ea, en, ep;                                  /* amplitude, noise (Q30), pitch (Q15) envelopes */
+    int32_t ea, en;                                      /* amplitude, noise (Q30) envelopes */
     int32_t ic1, ic2, rng;                               /* the noise filter's state, the noise */
-    int32_t mo;                                          /* WARP: the modulator's last output (its feedback) */
     uint32_t ph3;                                        /* (JIANT 0.4) the SINE pitch modulation's phase */
     int32_t lp;                                          /* (JIANT 0.5) the output's one-pole low-pass state */
     int32_t hl;                                          /* (0.6.17) the last half-rate sample (dx_run's upsampling) */
     int32_t b1, b2;                                      /* (0.6.36) TONE's band-pass state */
     uint32_t ph4;                                        /* (0.6.49) LAYER's oscillator phase */
+    uint16_t ep;                                         /* pitch envelope (Q15, 0..32767) */
+    int16_t mo;                                          /* WARP: the modulator's last output (sine_i, -32767..32767) */
     uint8_t live, trig, choke;
-    uint16_t hpos, hsum, hseed;                          /* (0.7.9) CLAP's HANDS: half-rate samples since the hit, the
-                                                          * hands come in so far (Q12, over the hit's own), this hit's dice */
 } dx_voice_t;
+static dx_clap_t *dx_clap_of(const dx_voice_t *v);       /* defined in eng_drum.c (maps drum_kit[part] -> dx_clap[part]) */
 
 /* the oscillator's modulator ratios (Q12), by wave */
 static const uint16_t DX_RATIO[4] = {4096, 4096, 6021, 11305};
@@ -63,7 +66,7 @@ static uint32_t dv_kb(uint32_t us)
     x2 = (x * x) >> 16;
     x3 = (x2 * x) >> 16;
     x4 = (x3 * x) >> 16;
-    k = 65536u - x + (x2 >> 1) - x3 / 6u + x4 / 24u;
+    k = 65536u - x + (x2 >> 1) - ((x3 * 43691u) >> 18) + ((x4 * 43691u) >> 20);
     return k > 65535u ? 65535u : k;
 }
 
@@ -71,7 +74,7 @@ static void dx_trigger(dx_voice_t *v) { v->trig = 1; v->choke = 0; }
 static void dx_choke(dx_voice_t *v) { if (v->live) v->choke = 1; }
 
 /* a decay value (0..127) -> its tau in us: 3 ms x 2^(9 d / 127) */
-static uint32_t dx_tau(uint32_t d) { return ((dv_exp2(d * 9u * 4096u / 127u) >> 8) * 3000u) >> 8; }
+static uint32_t dx_tau(uint32_t d) { return ((dv_exp2((d * 1188937u) >> 12) >> 8) * 3000u) >> 8; }
 
 /* (0.6.49) LAYER's oscillator: a triangle (no table, a few operations; its odd partials add to the clang) */
 static inline int32_t dx_tri(uint32_t ph)
@@ -146,23 +149,40 @@ static uint8_t dx_lay[8] = DX_LAY_INIT;
  * the noise's gain at the block's start and end, gn and *g1 (Q23), times 1 + the hands in. Hand k strikes at its own
  * moment (this hit's dice, v->hseed, 3 .. 45 ms), at its own level, then decays as the hit: in the sum it is the hit's
  * envelope times its level over where that envelope was when it struck, so one sum carries them all (v->hsum, Q12) */
-static __attribute__((noinline)) int32_t dx_hands_step(dx_voice_t *v, uint32_t n, int32_t gn, int32_t *g1, int32_t en1)
+/* cold reciprocal of envelope for a hand onset in dx_hands_step (called only on the 1..6 onset blocks) */
+static __attribute__((noinline)) int32_t dx_hands_rcp(int32_t en1)
 {
-    uint32_t k, nh = 1u + (uint32_t)dx_hands * 5u / 15u, span = 60u + (uint32_t)dx_hands * 60u, p0 = v->hpos;
-    int32_t s0 = v->hsum, s = s0, w = 8 + dx_hands;      /* (the hands louder as there are more of them) */
+    int32_t f = (int32_t)((1u << 30) / (uint32_t)((en1 >> 12) | 1));
+    return f > (16 << 12) ? (16 << 12) : f;
+}
+/* exact ceil(2^32 / (span / 4)) for span = 60 * (1 + dx_hands), dx_hands = 1..15 */
+static const uint32_t HANDS_RCP4[15] = {
+    143165577u, 95443718u, 71582789u, 57266231u, 47721859u, 40904451u, 35791395u, 31814573u,
+    28633116u, 26030105u, 23860930u, 22025474u, 20452226u, 19088744u, 17895698u,
+};
+static __attribute__((noinline)) int32_t dx_hands_step(dx_clap_t *cl, uint32_t n, int32_t gn, int32_t *g1, int32_t en1)
+{
+    uint32_t dh = dx_hands <= 15u ? dx_hands : 15u;
+    uint32_t k, nh = 1u + ((dh * 171u) >> 9), span = 60u + dh * 60u, rcp = HANDS_RCP4[dh - 1u], p0 = cl->hpos;
+    int32_t s0 = cl->hsum, s = s0, w = (int32_t)(8u + dh);      /* (the hands louder as there are more of them) */
     for (k = 0; k < nh && p0 < 1200u; k++) {             /* (all in by ~54 ms: then the sum alone) */
-        uint32_t h = ((uint32_t)v->hseed + k * 0x9E37u) * 2654435761u, on = 66u + (h >> 8) % span;
+        uint32_t h = ((uint32_t)cl->hseed + k * 0x9E37u) * 2654435761u, x = h >> 8;
+        uint32_t q = (uint32_t)(((uint64_t)(x >> 2) * rcp) >> 32), on = 66u + (x - q * span);
         if (on >= p0 && on < p0 + n) {
-            int32_t f = (int32_t)((1u << 30) / (uint32_t)((en1 >> 12) | 1));   /* 1 / the envelope there, Q12 */
-            if (f > 16 << 12) f = 16 << 12;
-            s += (((int32_t)(1200u + ((h >> 20) & 2047u)) * w / 23) * f) >> 12;   /* its level, ~0.3 .. 0.8 */
+            int32_t f = dx_hands_rcp(en1);               /* 1 / the envelope there, Q12 */
+            uint32_t lv = (1200u + ((h >> 20) & 2047u)) * (uint32_t)w;
+            s += ((int32_t)(((uint64_t)lv * 186737709ULL) >> 32) * f) >> 12;   /* lv / 23 * f >> 12 (~0.3 .. 0.8) */
         }
     }
     s = clamp(s, 0, 12 << 12);
-    v->hsum = (uint16_t)(s > 65535 ? 65535 : s);
-    v->hpos = (uint16_t)(p0 + n < 65535u ? p0 + n : 65535u);
+    cl->hsum = (uint16_t)(s > 65535 ? 65535 : s);
+    cl->hpos = (uint16_t)(p0 + n < 65535u ? p0 + n : 65535u);
     *g1 = (int32_t)(((int64_t)*g1 * (4096 + s)) >> 12);
     return (int32_t)(((int64_t)gn * (4096 + s0)) >> 12);
+}
+static inline int32_t dx_divn(int32_t x, uint32_t n)
+{
+    return n == (CTL >> 1) ? (x + ((x >> 31) & ((CTL >> 1) - 1))) >> (CTL_LOG2 - 1) : x / (int32_t)n;
 }
 static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, int32_t morph, int32_t tune16,
                                              int32_t dofs, int32_t cofs, int32_t nofs, int32_t warp, int32_t fm, int32_t *y,
@@ -181,16 +201,20 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
     n >>= 1;                                             /* (0.6.17) at half rate (22 kHz): the hit is low-passed
                                                           * at ~8 kHz below anyway; the block back to full rate at
                                                           * the end, linearly (half the work of the heaviest lanes) */
+    if (!n)
+        return;
     morph = clamp(morph, 0, 127);
-    for (k = 0; k < DXP_N; k++)
-        q[k] = L->a[k] + ((L->b[k] - L->a[k]) * morph) / 127;
+    for (k = 0; k < DXP_N; k++) {
+        int32_t d = (L->b[k] - L->a[k]) * morph;
+        q[k] = L->a[k] + (d >= 0 ? (d * 8257) >> 20 : -((-d * 8257) >> 20));
+    }
     q[DXP_DECAY] = clamp(q[DXP_DECAY] + dofs, 0, 127);
     q[DXP_COLOR] = clamp(q[DXP_COLOR] + cofs, 0, 127);
     q[DXP_NOISE] = clamp(q[DXP_NOISE] + nofs, 0, 127);
     ta = dx_tau((uint32_t)q[DXP_DECAY]);
     tn = (L->mode >> 4) & 1u ? ta >> 2 : ta;
-    tp = ((L->mode >> 5) & 3u) == DXM_LONG ? (uint32_t)clamp((int32_t)(ta / 2u), 4000, 250000)
-                                           : (uint32_t)clamp((int32_t)(ta / 6u), 1000, 40000);
+    tp = ((L->mode >> 5) & 3u) == DXM_LONG ? (uint32_t)clamp((int32_t)(ta >> 1), 4000, 250000)
+                                           : (uint32_t)clamp((int32_t)(((uint64_t)ta * 0x2AAAAAABULL) >> 32), 1000, 40000);
     p16 = 384 + q[DXP_PITCH] * 12 + tune16;
     depth = q[DXP_PMOD] * 6;
     if (v->trig) {                                       /* the hit: from the top */
@@ -204,8 +228,11 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
         v->mo = 0;
         if (!v->rng)
             v->rng = 0x2545F491;
-        v->hpos = v->hsum = 0;
-        v->hseed = (uint16_t)(((uint32_t)v->rng * 2654435761u) >> 16);   /* (not drawn from the noise: OFF as it was) */
+        if (ln == DV_CLAP) {
+            dx_clap_t *cl = dx_clap_of(v);
+            cl->hpos = cl->hsum = 0;
+            cl->hseed = (uint16_t)(((uint32_t)v->rng * 2654435761u) >> 16);   /* (not drawn from the noise: OFF as it was) */
+        }
         v->inc = pitch_inc((uint32_t)clamp(p16 + depth, 0, 2047));
     }
     kb = v->choke ? dv_kb(1500u) : dv_kb(ta);            /* (a choked hit: gone in ~5 ms) */
@@ -229,30 +256,31 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
     og = ((32767 - ng) * 11) >> 4;                       /* (x 11 / 16: about the DRUM kits' level) */
     ng = (ng * 11) >> 4;
     ga = mulq15(og, v->ea >> 15) << 8;                   /* the oscillator's gain, Q23, stepped */
-    dga = ((mulq15(og, ea1 >> 15) << 8) - ga) / (int32_t)n;
+    dga = dx_divn((mulq15(og, ea1 >> 15) << 8) - ga, n);
     gn = mulq15(ng, v->en >> 15) << 8;                   /* the noise's */
     {
         int32_t g1 = mulq15(ng, en1 >> 15) << 8;
-        if (ln == DV_CLAP && dx_hands && (v->hpos < 1200u || v->hsum))   /* (0.7.9) HANDS: more hands in the noise */
-            gn = dx_hands_step(v, n, gn, &g1, en1);
-        dgn = (g1 - gn) / (int32_t)n;
+        if (ln == DV_CLAP && dx_hands) {                 /* (0.7.9) HANDS: more hands in the noise */
+            dx_clap_t *cl = dx_clap_of(v);
+            if (cl->hpos < 1200u || cl->hsum)
+                gn = dx_hands_step(cl, n, gn, &g1, en1);
+        }
+        dgn = dx_divn(g1 - gn, n);
     }
     inc = (int32_t)(v->inc >> 4) * 2;                    /* (>> 4: the step fits; x 2: half rate) */
-    dinc = ((int32_t)(inc1 >> 4) * 2 - inc) / (int32_t)n;
+    dinc = dx_divn((int32_t)(inc1 >> 4) * 2 - inc, n);
     if (og) {                                            /* the oscillator */
         uint32_t ph = v->ph;
         int32_t fold = clamp(warp, 0, 127);
         fm = clamp(fm, 0, 127);
         warp = fm || lfb || lay ? 0x100 : 0;            /* (FM ENV, FEEDBK, LAYER: the loop below; the flag stripped there) */
-        if (wave == DXW_SINE && q[DXP_COLOR] && !warp) {   /* drive x1 .. x2.5 into the soft clip */
-            int32_t g = 4096 + q[DXP_COLOR] * 48;
+        if (!warp && wave == DXW_SINE) {                 /* plain sine, or drive x1 .. x2.5 into the soft clip */
+            int32_t col = q[DXP_COLOR], g = 4096 + col * 48;
             for (i = 0; i < n; i++, inc += dinc, ga += dga) {
-                y[i] = mulq15(softclip((sine_i(ph) * g) >> 12), ga >> 8);
-                ph += (uint32_t)inc << 4;
-            }
-        } else if (wave == DXW_SINE && !warp) {
-            for (i = 0; i < n; i++, inc += dinc, ga += dga) {
-                y[i] = mulq15(sine_i(ph), ga >> 8);
+                int32_t s = sine_i(ph);
+                if (col)
+                    s = softclip((s * g) >> 12);
+                y[i] = mulq15(s, ga >> 8);
                 ph += (uint32_t)inc << 4;
             }
         } else if (!warp) {                              /* FM: up to ~1.5 cycles of phase */
@@ -271,7 +299,7 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
                                                           * COLOR's index under it */
             uint32_t ph2 = v->ph2, ratio = wave == DXW_SINE ? 8192u : DX_RATIO[wave];
             int32_t base = wave == DXW_SINE ? 0 : q[DXP_COLOR] * 3;
-            int32_t ix = base + ((fm * 3 * v->ep) >> 15), dix = ((base + ((fm * 3 * ep1) >> 15)) - ix) / (int32_t)n;
+            int32_t ix = base + ((fm * 3 * v->ep) >> 15), dix = dx_divn((base + ((fm * 3 * ep1) >> 15)) - ix, n);
             int32_t o = v->mo, fbk = (lfb > 15 ? 15 : lfb) * 4096;   /* (FEEDBK: up to half a turn) */
             if (lay) {                                   /* (0.6.49) LAYER: a second one at sqrt 2, FM'd by the first */
                 dx_layer(v, y, n, &ph, &ph2, &o, inc, dinc, ga, dga, ix, dix, ratio, fbk, lay);
@@ -283,7 +311,7 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
                     ph2 += ((uint32_t)inc >> 8) * ratio;
                 }
             v->ph2 = ph2;
-            v->mo = o;
+            v->mo = (int16_t)o;
         }
         v->ph = ph;
         if (L->mode & DX_DRIVE)                         /* (JIANT 0.4) DRIVE: x3 into the soft clip, the level near */
@@ -292,10 +320,11 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
         if (fold) {                                      /* (JIANT 0.5) FOLD: after the envelope, so it follows it */
             int32_t g = 16 + (fold * 5 >> 3);            /* (JIANT 0.5: x1 .. x5.9, Q4; was x16.9: aliased hiss) */
             for (i = 0; i < n; i++) {
-                int32_t v = clamp((y[i] * g) >> 4, -5 * 16384, 5 * 16384), a;
-                for (a = 0; a < 3; a++)
-                    v = v > 16384 ? 32768 - v : v < -16384 ? -32768 - v : v;
-                y[i] = (v * 3) >> 1;
+                int32_t x = clamp((y[i] * g) >> 4, -5 * 16384, 5 * 16384);
+                x = x > 16384 ? 32768 - x : x < -16384 ? -32768 - x : x;
+                x = x > 16384 ? 32768 - x : x < -16384 ? -32768 - x : x;
+                x = x > 16384 ? 32768 - x : x < -16384 ? -32768 - x : x;
+                y[i] = (x * 3) >> 1;
             }
         }
     } else {
@@ -306,25 +335,15 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
         int32_t ic1 = v->ic1, ic2 = v->ic2, rng = v->rng;
         kd = flt == DXF_BP ? 2400 : 6000;                /* (BP a little resonant) */
         tsvf_coef_k(&c, (q[DXP_COLOR] + 14) << 8, kd);   /* (+ an octave of the table: the same Hz at half rate) */
-/* (one loop per filter: the choice is not made per sample) */
-#define DX_NOISE(OUT)                                                                                              \
-        for (i = 0; i < n; i++, gn += dgn) {                                                                       \
-            int32_t r = (((int32_t)noise32(&rng) >> 17) * 23170) >> 15, v3 = r - ic2, v1, v2;   /* +-11585: 1/sqrt2,  \
-                                                          * half rate (the same power in half the band: +3 dB) */      \
-            v1 = (c.a1 * ic1 + c.a2 * v3) >> 13;                                                                   \
-            v2 = ic2 + ((c.a2 * ic1 + c.a3 * v3) >> 13);                                                           \
-            ic1 = clamp(2 * v1 - ic1, -150000, 150000);                                                            \
-            ic2 = clamp(2 * v2 - ic2, -150000, 150000);                                                            \
-            y[i] += mulq15(clamp((OUT) << 1, -32767, 32767), gn >> 8);                                            \
+        for (i = 0; i < n; i++, gn += dgn) {
+            int32_t r = (((int32_t)noise32(&rng) >> 17) * 23170) >> 15, v3 = r - ic2, v1, v2, fo;
+            v1 = (c.a1 * ic1 + c.a2 * v3) >> 13;
+            v2 = ic2 + ((c.a2 * ic1 + c.a3 * v3) >> 13);
+            ic1 = clamp(2 * v1 - ic1, -150000, 150000);
+            ic2 = clamp(2 * v2 - ic2, -150000, 150000);
+            fo = flt == DXF_LP ? v2 : flt == DXF_BP ? v1 : r - ((kd * v1) >> 12) - v2;
+            y[i] += mulq15(clamp(fo << 1, -32767, 32767), gn >> 8);
         }
-
-        if (flt == DXF_LP)
-            DX_NOISE(v2)
-        else if (flt == DXF_BP)
-            DX_NOISE(v1)
-        else
-            DX_NOISE(r - ((kd * v1) >> 12) - v2)
-#undef DX_NOISE
         v->ic1 = ic1;
         v->ic2 = ic2;
         v->rng = rng;
@@ -364,7 +383,7 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
     v->hl = y[nf - 1u];
     v->ea = ea1;
     v->en = en1;
-    v->ep = ep1;
+    v->ep = (uint16_t)ep1;
     v->inc = inc1;
     if (v->ea < (1 << 19) && v->en < (1 << 19)) {       /* -66 dB (0.6.14: was -84: a tail computed below hearing) */
         v->live = 0;
@@ -385,9 +404,8 @@ static __attribute__((noinline)) void dx_run(const dx_lane_t *L, dx_voice_t *v, 
     {DX_MODE(DXW_BELL, DXF_HP, 1), {63, 10, 14, 16, 46}, {70, 24, 20, 30, 60}},     /* RIM */                       \
     {DX_MODE(DXW_METAL, DXF_BP, 1), {64, 0, 44, 34, 50}, {68, 0, 54, 46, 62}},       /* BELL (0.6.49: shorter, noisier) */\
 }
-static const dx_lane_t DX_KIT_DEF[8] = DX_KIT_INIT;
-/* (0.6.49) the factory kit's LAYERs (FEEDBK 0): the snare, the hats and the bell (no note to them); the rest clean (CPU) */
-static const uint8_t DX_LAY_DEF[8] = DX_LAY_INIT;
+#define DX_KIT_DEF (DX_KITS[0].lane)
+#define DX_LAY_DEF (DX_KITS[0].lay)
 static dx_lane_t dx_kit[8] = DX_KIT_INIT;
 /* (0.7.2) the factory kits: DRUM's presets (eng_drum.c DRUM_PRESETS, one a kit, in this order), each the eight sounds,
  * their LAYERs and their SENDs (bus << 6 | amount). The first is the kit above. Loaded whole by a preset (ui.c

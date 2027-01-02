@@ -93,33 +93,39 @@ static const int32_t DRW_ROT_SPD[2][3] = {
 };
 
 typedef struct {                 /* per part, once per block (wheel_block) */
-    int32_t g[DRW_NP];           /* bar gains, Q15, normalised */
-    int32_t pk, plev;            /* percussion: partial (DRW_NP = off), level Q15 */
-    uint32_t pdec;               /* its decay per block, Q16 */
-    int32_t clk;                 /* click level Q15 */
-    int32_t dg, dcomp;           /* drive gain, Q8; output compensation, Q8 (0 = no drive) */
     uint32_t rph[2];             /* rotor phases (0 high, 1 low) */
     int32_t rsp[2];              /* rotor speeds (phase increment per block) */
-    int32_t rwet;                /* rotary amount, Q15 (ramps on / off) */
-    int32_t am[2];               /* this block's amplitude, Q15, per rotor */
-    int32_t fm[2];               /* this block's pitch offset, Q16 of the increment, per rotor */
-    int32_t dust, dnz, dlp, dpop; /* (0.7.8) DUST: its amount 0..127, noise state, the hiss's low-pass, the pop decaying */
-    uint32_t dvi;                /* .. the voice that carries it (the part's first sounding one; NVOICE none) */
+    int32_t dnz;                 /* (0.7.8) DUST: noise state */
+    uint16_t g[DRW_NP];          /* bar gains, Q15, normalised (0..31456) */
+    uint16_t plev, pdec;         /* percussion: level Q15, decay per block Q16 */
+    int16_t clk;                 /* click level Q15 */
+    int16_t dg, dcomp;           /* drive gain, Q8; output compensation, Q8 (0 = no drive) */
+    int16_t rwet;                /* rotary amount, Q15 (ramps on / off) */
+    int16_t am[2];               /* this block's amplitude, Q15, per rotor */
+    int16_t fm[2];               /* this block's pitch offset, Q16 of the increment, per rotor */
+    int16_t dlp, dpop;           /* DUST: hiss low-pass, pop decaying */
+    uint8_t pk, dust, dvi;       /* perc partial (DRW_NP = off), dust 0..127, voice carrying it (NVOICE none) */
 } drw_trk_t;
 
 typedef struct {                 /* per voice */
     uint32_t ph[DRW_NP];
-    int32_t gp[DRW_NP];          /* each partial's gain at the end of the last block (the ramp start) */
-    int32_t perc;                /* percussion envelope, Q15 */
-    int32_t clk;                 /* click envelope, Q15 */
-    int32_t nz, hp;              /* click noise state, its high-pass state */
+    int32_t nz;                  /* click noise state */
+    uint16_t gp[DRW_NP];         /* each partial's gain at the end of the last block (0..46212) */
+    uint16_t perc, clk;          /* percussion and click envelopes, Q15 */
+    int16_t hp;                  /* click high-pass state */
     uint8_t gate, init;
 } drw_vc_t;
 
 static drw_trk_t drw_t[NPART];
 static drw_vc_t drw_v[NPART][NVOICE];
 
-static uint32_t drw_part(const track_t *t) { return (uint32_t)(t - trk) % NPART; }
+static inline uint32_t drw_part(const track_t *t) { return trk_index(t); }
+static inline uint32_t drw_voice_index(const track_t *t, const voice_t *v)
+{
+    uint32_t d = (uint32_t)((const uint8_t *)v - (const uint8_t *)t->v);
+    uint32_t m = (uint32_t)((1ULL << 32) / sizeof(voice_t)) + 1u;
+    return (uint32_t)(((uint64_t)d * m) >> 32);
+}
 
 /* the bar level 0..8 of partial k: the registration plus SUB / BODY / TOP */
 static __attribute__((noinline)) int32_t drw_level(const int16_t *p, uint32_t k)   /* (0.8.5: noinline, as it was compiled while the
@@ -137,7 +143,7 @@ static __attribute__((noinline)) void drw_dust_pick(const track_t *t, drw_trk_t 
     T->dvi = NVOICE;
     for (k = 0; k < NVOICE; k++)
         if (t->v[k].active) {
-            T->dvi = k;
+            T->dvi = (uint8_t)k;
             break;
         }
     if (!T->dnz)
@@ -147,28 +153,33 @@ static __attribute__((noinline)) void drw_dust_pick(const track_t *t, drw_trk_t 
 static __attribute__((noinline)) void drw_dust(drw_trk_t *W, int32_t *acc, uint32_t n)
 {
     uint32_t i;
-    int32_t nst = W->dnz, lp = W->dlp, pop = W->dpop, rate = W->dust * W->dust / 64;   /* up to ~170 pops a second */
-    for (i = 0; i < n; i++) {
+    int32_t dust = W->dust;
+    int32_t nst = W->dnz, lp = W->dlp, pop = W->dpop, rate = (dust * dust) >> 6;   /* up to ~170 pops a second */
+    for (i = n; i; i--) {
         uint32_t r = noise32(&nst);
         int32_t z = (int32_t)(r >> 17) - 16384;
         if ((int32_t)(r & 0xFFFFu) < rate)              /* a pop: a random click, gone in ~0.1 ms */
-            pop = (((int32_t)(r >> 18) - 8192) * W->dust) >> 6;
+            pop = (((int32_t)(r >> 18) - 8192) * dust) >> 6;
         lp += (z - lp) >> 2;                            /* the hiss: noise under ~5 kHz, ~-30 dB at 100 % */
-        acc[i] += pop + ((lp * W->dust) >> 11);
+        *acc++ += pop + ((lp * dust) >> 11);
         pop = (pop * 3) >> 2;
     }
     W->dnz = nst;
-    W->dlp = lp;
-    W->dpop = pop;
+    W->dlp = (int16_t)lp;
+    W->dpop = (int16_t)pop;
 }
 /* once per block, before the voices: bar gains, percussion, click, drive, the rotors */
 static void wheel_block(track_t *t)
 {
     drw_trk_t *T = &drw_t[drw_part(t)];
     const int16_t *p = t->p;
-    uint32_t k, perc = (uint32_t)p[P_E4] % 7u, rot = (uint32_t)p[P_E7] % 3u;
-    int32_t s = 0, lv[DRW_NP], rdep = clamp(p[P_WRDEP], 0, 127) + 1;   /* (0.7.8) ROTOR > DEPTH, Q7: 127 = as before */
+    uint32_t k, perc = (uint32_t)p[P_E4], rot = (uint32_t)p[P_E7];
+    int32_t s = 0, lv[DRW_NP], rdep = clamp(p[P_WRDEP], 0, 127) + 1, rwet;   /* (0.7.8) ROTOR > DEPTH, Q7: 127 = as before */
     uint32_t norm;
+    if (perc >= 7u)
+        perc %= 7u;
+    if (rot >= 3u)
+        rot %= 3u;
     for (k = 0; k < DRW_NP; k++) {
         lv[k] = perc && k == DRW_NP - 1u ? 0 : DRW_LV[drw_level(p, k)];   /* PERC on: the 1' bar is off */
         s += lv[k];
@@ -179,44 +190,49 @@ static void wheel_block(track_t *t)
     if (perc == 1u || perc == 2u || perc == 5u || perc == 6u)
         norm = (norm * 23170u) >> 15;                   /* normal percussion: the bars -3 dB */
     for (k = 0; k < DRW_NP; k++)
-        T->g[k] = (int32_t)(((uint32_t)lv[k] * norm) >> 15);
-    T->pk = perc ? (int32_t)(3u + ((perc - 1u) & 1u)) : DRW_NP;   /* 2ND: 4', 3RD: 2 2/3' */
-    T->plev = perc == 3u || perc == 4u ? 12000 : 24000;
-    T->pdec = perc >= 5u ? 65457u : 65219u;             /* tau 0.6 s / 0.15 s */
-    T->clk = p[P_E5] * 180;
+        T->g[k] = (uint16_t)(((uint32_t)lv[k] * norm) >> 15);
+    T->pk = (uint8_t)(perc ? 3u + ((perc - 1u) & 1u) : DRW_NP);   /* 2ND: 4', 3RD: 2 2/3' */
+    T->plev = (uint16_t)(perc == 3u || perc == 4u ? 12000 : 24000);
+    T->pdec = (uint16_t)(perc >= 5u ? 65457u : 65219u); /* tau 0.6 s / 0.15 s */
+    T->clk = (int16_t)(p[P_E5] * 180);
     if (p[P_E6]) {                                      /* y = 6 / (2 + g) tanh(g x / 2) */
-        T->dg = 256 + p[P_E6] * 6;                      /* 1 .. 4 */
-        T->dcomp = (6 * 256 * 256) / (512 + T->dg);
+        int32_t dg = 256 + p[P_E6] * 6;                 /* 1 .. 4 */
+        T->dg = (int16_t)dg;
+        T->dcomp = (int16_t)((6 * 256 * 256) / (512 + dg));
     } else {
         T->dg = 0;
     }
     /* rotors: each speed eases to its target (high rotor tau ~0.37 s, low ~1.5 s) */
+    rwet = T->rwet + (((rot ? 32767 : 0) - T->rwet) >> 5);   /* ~25 ms in or out */
+    T->rwet = (int16_t)rwet;
     for (k = 0; k < 2u; k++) {
-        int32_t sp, c, sn, dep;
+        int32_t sp;
         T->rsp[k] += (DRW_ROT_SPD[k][rot] - T->rsp[k]) >> (k ? 11 : 9);
         sp = T->rsp[k];
         T->rph[k] += (uint32_t)sp;
-        sn = sine_i(T->rph[k]);
-        c = sine_i(T->rph[k] + 0x40000000u);
-        dep = ((k ? 7000 : 13000) * rdep) >> 7;         /* AM depth: low rotor 21 %, high 40 % (at DEPTH 100 %) */
-        T->am[k] = 32767 - mulq15(dep, (32767 - c) >> 1);
-        T->fm[k] = (sn * (sp >> (k ? 17 : 16))) >> 15;  /* Doppler: +-0.5 % fast (high), +-0.2 % (low) */
-        if (rdep < 128)
-            T->fm[k] = (T->fm[k] * rdep) >> 7;
+        if (rwet) {
+            int32_t sn = sine_i(T->rph[k]);
+            int32_t c = sine_i(T->rph[k] + 0x40000000u);
+            int32_t dep = ((k ? 7000 : 13000) * rdep) >> 7;         /* AM depth: low rotor 21 %, high 40 % (at DEPTH 100 %) */
+            int32_t am = 32767 - mulq15(dep, (32767 - c) >> 1);
+            int32_t fm = (sn * (sp >> (k ? 17 : 16))) >> 15;        /* Doppler: +-0.5 % fast (high), +-0.2 % (low) */
+            if (rdep < 128)
+                fm = (fm * rdep) >> 7;
+            T->am[k] = (int16_t)(32767 - mulq15(rwet, 32767 - am));
+            T->fm[k] = (int16_t)mulq15(fm, rwet);
+        } else {
+            T->am[k] = 32767;
+            T->fm[k] = 0;
+        }
     }
-    T->rwet += ((rot ? 32767 : 0) - T->rwet) >> 5;      /* ~25 ms in or out */
-    T->dust = 127 - clamp(p[P_WDUST], 0, 127);          /* (0.7.8) DUST, 127 stored = 0 %: on the first sounding voice */
+    T->dust = (uint8_t)(127 - clamp(p[P_WDUST], 0, 127));           /* (0.7.8) DUST, 127 stored = 0 %: on the first sounding voice */
     if (T->dust)
         drw_dust_pick(t, T);
-    for (k = 0; k < 2u; k++) {
-        T->am[k] = 32767 - mulq15(T->rwet, 32767 - T->am[k]);
-        T->fm[k] = mulq15(T->fm[k], T->rwet);
-    }
 }
 
 static void wheel_note_on(track_t *t, voice_t *v)
 {
-    uint32_t vi = (uint32_t)(v - t->v) % NVOICE, k, held = 0;
+    uint32_t vi = drw_voice_index(t, v), k, held = 0;
     drw_vc_t *V = &drw_v[drw_part(t)][vi];
     for (k = 0; k < NVOICE; k++)                        /* single trigger: another key of the part held? */
         if (&t->v[k] != v && t->v[k].active && t->v[k].gate && t->v[k].stage != 4u)
@@ -235,10 +251,14 @@ static void wheel_note_on(track_t *t, voice_t *v)
 
 static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
-    const drw_trk_t *T = &drw_t[drw_part(t)];
-    drw_vc_t *V = &drw_v[drw_part(t)][(uint32_t)(v - t->v) % NVOICE];
+    uint32_t pi = drw_part(t), vi = drw_voice_index(t, v);
+    drw_trk_t *T = &drw_t[pi];
+    drw_vc_t *V = &drw_v[pi][vi];
     int32_t acc[CTL], perc1, clk0, clk1;
+    amp_ramp_t ar;
     uint32_t i, k;
+    if (!n)
+        return;
     if (n > CTL)
         n = CTL;
     for (i = 0; i < n; i++)
@@ -247,7 +267,7 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     for (k = 0; k < DRW_NP; k++) {
         uint32_t x = m->inc, inc, ph = V->ph[k];
         int32_t g1 = T->g[k], g0 = V->gp[k], r;
-        if ((int32_t)k == T->pk)
+        if (k == T->pk)
             g1 += mulq15(T->plev, perc1);
         while (x > DRW_FOLD_LIM[k])                     /* fold back above ~6 kHz */
             x >>= 1;
@@ -255,27 +275,29 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         r = inc < DRW_XOVER;                            /* 1: the low rotor */
         g1 = mulq15(g1, T->am[r]);
         inc += (uint32_t)((int32_t)(inc >> 16) * T->fm[r]);
-        V->gp[k] = g1;
+        V->gp[k] = (uint16_t)g1;
         if (!g0 && !g1) {
             V->ph[k] = ph + inc * n;
             continue;
         }
         if (g0 == g1) {
-            for (i = 0; i < n; i++) {
+            int32_t *ap = acc;
+            for (i = n; i; i--) {
                 ph += inc;
-                acc[i] += (SINE[ph >> 22] * g1) >> 15;
+                *ap++ += (SINE[ph >> 22] * g1) >> 15;
             }
         } else {                                        /* gain ramp over the block (CTL = 32) */
             int32_t gq = g0 << 5, dg = g1 - g0;
-            for (i = 0; i < n; i++) {
+            int32_t *ap = acc;
+            for (i = n; i; i--) {
                 ph += inc;
                 gq += dg;
-                acc[i] += (SINE[ph >> 22] * (gq >> 5)) >> 15;
+                *ap++ += (SINE[ph >> 22] * (gq >> 5)) >> 15;
             }
         }
         V->ph[k] = ph;
     }
-    V->perc = perc1;
+    V->perc = (uint16_t)perc1;
     /* key click: high-passed noise, at the key contact and (half) at the release */
     if (V->gate && !v->gate) {
         V->gate = 0;
@@ -284,33 +306,39 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     clk0 = mulq15(V->clk, T->clk);
     if (clk0 > 16) {
         int32_t nst = V->nz, hp = V->hp, dc;
-        V->clk = (V->clk * 3) >> 2;                     /* tau ~2.5 ms */
+        int32_t *ap = acc;
+        V->clk = (uint16_t)((V->clk * 3) >> 2);         /* tau ~2.5 ms */
         clk1 = mulq15(V->clk, T->clk);
         dc = clk1 - clk0;
         clk0 <<= 5;
-        for (i = 0; i < n; i++) {
+        for (i = n; i; i--) {
             int32_t z = (int32_t)(noise32(&nst) >> 17) - 16384, y = z - hp;
             hp += y >> 3;
             clk0 += dc;
-            acc[i] += (y * (clk0 >> 5)) >> 15;
+            *ap++ += (y * (clk0 >> 5)) >> 15;
         }
         V->nz = nst;
-        V->hp = hp;
+        V->hp = (int16_t)hp;
     }
-    if (T->dust && (uint32_t)(v - t->v) == T->dvi)     /* (0.7.8) DUST: an old organ's crackle and hiss, once a part */
-        drw_dust(&drw_t[drw_part(t)], acc, n);
+    if (T->dust && vi == T->dvi)                        /* (0.7.8) DUST: an old organ's crackle and hiss, once a part */
+        drw_dust(T, acc, n);
     if (T->dg || m->shape != (64 << 8)) {               /* overdrive; (0.6.81) LFO / ENV -> SHAPE drive it (SHAPE did
                                                          * nothing on the organ) */
         int32_t dg = T->dg, dcomp = T->dcomp;
+        int32_t *ap = acc;
         if (m->shape != (64 << 8)) {
             dg = clamp((dg ? dg : 256) + ((m->shape - (64 << 8)) * 3 >> 5), 256, 1024);
             dcomp = (6 * 256 * 256) / (512 + dg);
         }
-        for (i = 0; i < n; i++)
-            acc[i] = (softclip((acc[i] * dg) >> 9) * dcomp) >> 8;
+        for (i = n; i; i--, ap++)
+            *ap = (softclip((*ap * dg) >> 9) * dcomp) >> 8;
     }
-    for (i = 0; i < n; i++)                             /* acc: Q15 with headroom to 4.0 */
-        out[i] += voice_amp(acc[i] >> 1, m, i) << 1;
+    amp_ramp_init(&ar, m);
+    {
+        const int32_t *ap = acc;
+        for (i = n; i; i--)                             /* acc: Q15 with headroom to 4.0 */
+            *out++ += mulq15(mulq15(*ap++ >> 1, amp_ramp_next(&ar)), VOICE_FS) << 1;
+    }
 }
 
 static const preset_t WHEEL_PRESETS[] = {

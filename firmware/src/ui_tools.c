@@ -15,9 +15,10 @@
 enum { TL_CLEAR, TL_REV, TL_LEFT, TL_RIGHT, TL_RANDOM, TL_COOK, TL_BEAT, TL_CAUTO, TL_LCLR, TL_LREV, TL_LFILL, TL_LRND,
        TL_N };
 
-/* the steps as they were just before an action (tl_take): what REVERSE and SHIFT read; in the pool (RAM's .bss is
- * tight) */
-static step_t tl_src[NSTEP] __attribute__((section(".pool")));
+/* the steps as they were just before an action (tl_take): what REVERSE and SHIFT read; reuses ui_input.c's
+ * shp_base step buffer (mutually exclusive: tools / live commit invalidate shp_base, and neither runs during a
+ * dice dialog) */
+#define tl_src (shp_base.u.shp.step)
 
 static uint32_t tl_len(const track_t *t) { return (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP); }
 static uint32_t tl_rnd(uint32_t n) { return n ? rng() % n : 0u; }
@@ -27,7 +28,11 @@ static uint32_t tl_lane(const step_t *s, uint32_t l) { return (step_lanes(s) >> 
 static int tl_cell(const track_t *t, uint32_t p) { return p < TL_N && (p < TL_BEAT || p == TL_CAUTO || drum_track(t)); }
 
 /* the steps of t as they are now, before an action */
-static void tl_take(const track_t *t) { memcpy(tl_src, t->step, sizeof tl_src); }
+static void tl_take(const track_t *t)
+{
+    shp_base.valid = 0;
+    memcpy(tl_src, t->step, sizeof shp_base.u.shp.step);
+}
 
 /* steps 1..len of t that are not empty (a REST); after the action the ones emptied lose their locks */
 static uint64_t tl_used(const track_t *t, uint32_t len)
@@ -339,7 +344,8 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
             return 0;
         }
     }
-    tl_take(t);
+    if (p == TL_REV || p == TL_LEFT || p == TL_RIGHT || p == TL_LREV)
+        tl_take(t);
     switch (p) {
     case TL_CLEAR: {                                     /* (0.6.28: names the track, ends its held / repeated notes) */
         static char cb[20];
@@ -438,17 +444,16 @@ static void tl_motion_map(track_t *t, uint32_t olen, uint32_t num, uint32_t den,
     RING_PUBLISH();
     motion_unguard(f);
 }
-static uint32_t tl_stretch(track_t *t, int32_t k)
+static uint32_t tl_stretch_src(track_t *t, int32_t k, const step_t *src)
 {
     uint32_t len = tl_len(t), nlen, i, j;
     if (k >= 2) {
         uint32_t m = (uint32_t)k;
         nlen = len * m > NSTEP ? NSTEP : len * m;
-        tl_take(t);
         for (j = 0; j < nlen; j++) step_clear(&t->step[j]);   /* (the steps past the new LEN stay, as every tool's) */
         for (i = 0; i < len && i * m < NSTEP; i++) {
-            const step_t *s = &tl_src[i];
-            int hold = s->time == ST_TIE || (s->time == ST_NOTE && s->n && i + 1u < len && tl_src[i + 1u].time == ST_TIE);
+            const step_t *s = &src[i];
+            int hold = s->time == ST_TIE || (s->time == ST_NOTE && s->n && i + 1u < len && src[i + 1u].time == ST_TIE);
             t->step[i * m] = *s;
             for (j = 1; j < m && i * m + j < NSTEP; j++)
                 if (hold) { t->step[i * m + j].time = ST_TIE; t->step[i * m + j].vel = s->vel; }
@@ -457,22 +462,27 @@ static uint32_t tl_stretch(track_t *t, int32_t k)
     } else if (k <= -2) {
         uint32_t d = (uint32_t)-k;
         nlen = (len + d - 1u) / d;
-        tl_take(t);
         for (j = 0; j < len; j++) step_clear(&t->step[j]);
         for (j = 0; j < nlen; j++) {
             uint32_t pick = NSTEP, tie = 0;
             for (i = j * d; i < j * d + d && i < len; i++) {
-                if (tl_src[i].time == ST_NOTE && (tl_src[i].n || tl_src[i].hit)) { pick = i; break; }
-                tie |= tl_src[i].time == ST_TIE;
+                if (src[i].time == ST_NOTE && (src[i].n || src[i].hit)) { pick = i; break; }
+                tie |= src[i].time == ST_TIE;
             }
-            if (pick < NSTEP) t->step[j] = tl_src[pick];
-            else if (tie && j) { t->step[j].time = ST_TIE; t->step[j].vel = tl_src[j * d].vel; }
+            if (pick < NSTEP) t->step[j] = src[pick];
+            else if (tie && j) { t->step[j].time = ST_TIE; t->step[j].vel = src[j * d].vel; }
         }
         tl_motion_map(t, len, 1, d, nlen);
     } else
         return 0;
     t->p[P_SLEN] = (int16_t)(nlen ? nlen : 1u);
     return nlen;
+}
+static uint32_t tl_stretch(track_t *t, int32_t k)
+{
+    if (k >= 2 || k <= -2)
+        tl_take(t);
+    return tl_stretch_src(t, k, tl_src);
 }
 static uint32_t tl_repeat(track_t *t, uint32_t k)       /* k: 2..8 times, 0: to 64 */
 {
@@ -481,7 +491,7 @@ static uint32_t tl_repeat(track_t *t, uint32_t k)       /* k: 2..8 times, 0: to 
     if (nlen > NSTEP) nlen = NSTEP;
     if (nlen <= len) return 0;
     for (j = len; j < nlen; j++)
-        t->step[j] = t->step[j % len];
+        t->step[j] = t->step[j - len];
     tl_motion_map(t, len, 1, 1, nlen);                  /* (what the copies cover loses its own automation) */
     f = motion_guard();                                 /* the automation and locks of steps 1..LEN on each copy */
     n = motion.count;

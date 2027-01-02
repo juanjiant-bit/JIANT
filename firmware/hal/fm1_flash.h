@@ -101,7 +101,14 @@ RAMINL uint8_t fl_rx(void)
     SPI0_CON &= ~8u;
     return v;
 }
-RAMINL void fl_addr(uint32_t a) { fl_tx((uint8_t)(a >> 16)); fl_tx((uint8_t)(a >> 8)); fl_tx((uint8_t)a); }
+RAMINL void fl_addr(uint32_t a)
+{
+    int32_t s;
+    for (s = 16; s >= 0; s -= 8) {
+        __asm__ volatile("" ::: "memory");
+        fl_tx((uint8_t)(a >> (uint32_t)s));
+    }
+}
 RAMINL uint8_t fl_rdsr(uint8_t cmd) { uint8_t v; fl_cs(0); fl_tx(cmd); v = fl_rx(); fl_cs(1); return v; }
 RAMINL void fl_wren(void) { fl_cs(0); fl_tx(0x06); fl_cs(1); }
 
@@ -155,12 +162,16 @@ RAMINL int fl_wait_ready(uint32_t max_us, uint32_t *took_us)
 
 /* ---- entry points: IRQs OFF, args/buffers in RAM ---- */
 
+#if !defined(FELUCCA_LOADER)
 static RAMFN uint32_t fl_jedec_ram(void)                 /* expect 0x856014 */
 {
-    fl_saved_t s; uint32_t id;
+    fl_saved_t s; uint32_t id = 0, i;
     if (fl_enter(&s)) return 0;
     fl_cs(0); fl_tx(0x9F);
-    id = (uint32_t)fl_rx() << 16; id |= (uint32_t)fl_rx() << 8; id |= fl_rx();
+    for (i = 0; i < 3u; i++) {
+        __asm__ volatile("" ::: "memory");
+        id = (id << 8) | fl_rx();
+    }
     fl_cs(1);
     fl_exit(&s);
     return id;
@@ -168,12 +179,16 @@ static RAMFN uint32_t fl_jedec_ram(void)                 /* expect 0x856014 */
 
 static RAMFN uint32_t fl_status_ram(void)                /* SR1 | SR2 << 8 */
 {
-    fl_saved_t s; uint32_t v;
+    fl_saved_t s; uint32_t v = 0, i;
     if (fl_enter(&s)) return 0xFFFFFFFFu;
-    v = fl_rdsr(0x05) | ((uint32_t)fl_rdsr(0x35) << 8);
+    for (i = 0; i < 2u; i++) {
+        __asm__ volatile("" ::: "memory");
+        v |= (uint32_t)fl_rdsr(i ? 0x35u : 0x05u) << (i * 8u);
+    }
     fl_exit(&s);
     return v;
 }
+#endif
 
 static RAMFN int fl_erase4k_ram(uint32_t off, uint32_t *took_us)
 {

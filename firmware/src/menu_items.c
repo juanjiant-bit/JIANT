@@ -75,7 +75,6 @@ static uint32_t mtab_pages(uint32_t t)                 /* .. and how many it has
 /* STYLE (ui_style, gfx.c ST_*): FLAT the filled cards; LINE black areas divided by 1 px rules (#50, #57: the 0.9 look)
  * (1.0.2: PIXEL retired, a saved PIXEL reads as LINE) */
 static const char *const STYLE_N[2] = {"FLAT", "LINE"};
-static const char *const SCOPEOPT_N[2] = {"OFF", "ON"};   /* (0.9.7) ui.c ui_scope */
 /* (0.8.9) SKIN (ui_skin, gfx.c SKIN_*): COLORS the lens in the 0.6 colours (older settings: 0); HUD the picture full
  * screen, the words floating over it; (0.9.7) AIR, HUD's look with the knobs' row on top (the default of new settings).
  * The menu steps them AIR COLORS HUD (SKIN_MENU: the editor's MENU_DESC lists them so too). (0.9.17) BOTTOM retired: a
@@ -162,13 +161,33 @@ static const menu_flag_t *menu_flag(uint32_t row)
     return 0;
 }
 
+static const struct { const char *const *names; uint8_t n; } MI_LIST[MI_COUNT] = {
+    [MI_COLOR]   = {0, NPALETTES},
+    [MI_SKIN]    = {SKIN_NAME, SKIN_MENU_N},
+    [MI_SCOPE]   = {N_ONOFF, 2},
+    [MI_STYLE]   = {STYLE_N, 2},
+    [MI_LEDS]    = {0, LEDS_COUNT},
+    [MI_SCROFF]  = {SCROFF_N, NELEM(SCROFF_N)},
+    [MI_HOLD]    = {HOLD_N, 4},
+    [MI_LOWCUT]  = {SPK_EQ, 3},
+    [MI_USB]     = {USBLVL_N, 6},
+    [MI_CLICK]   = {CLICK_N, 3},
+    [MI_CLKLVL]  = {CLKLVL_N, 3},
+    [MI_COUNTIN] = {COUNTIN_N, 3},
+    [MI_LOAD]    = {N_LOAD, 3},
+    [MI_MIDIOUT] = {MIDIOUT_N, 4},
+    [MI_LEARN]   = {N_ONOFF, 2},
+    [MI_SERIAL]  = {USBOUT_N, 5},
+    [MI_CPU]     = {CPU_N[0], 2},
+    [MI_CLOCK]   = {CPU_N[1], 2},
+};
+
 /* a row's value as 0..menu_n(row) - 1 in the order the menu steps it (LEDS: OFF DIM LO DIM HI INV, LEDS_MENU) */
 static uint32_t menu_n(uint32_t row)
 {
-    return row == MI_COLOR ? NPALETTES : row == MI_SKIN ? SKIN_MENU_N : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) || row == MI_LOAD ? 3u :
-           row == MI_HOLD || row == MI_MIDIOUT ? 4u : row == MI_USB ? 6u : row == MI_SERIAL ? 5u : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF ? NELEM(SCROFF_N) : 2u;
+    return row < MI_COUNT && MI_LIST[row].n ? MI_LIST[row].n : 2u;
 }
-static uint32_t menu_get(uint32_t row)
+static __attribute__((noinline)) uint32_t menu_get(uint32_t row)
 {
     const menu_flag_t *f = menu_flag(row);
     uint32_t i = 0;
@@ -181,7 +200,7 @@ static uint32_t menu_get(uint32_t row)
     case MI_STYLE: return ui_style == ST_LINE;
     case MI_LOWCUT: return settings.lowcut % 3u;
     case MI_USB: return (ui_prefs & PREF_USB_FIXED) ? 1u + usb_lvl % 5u : 0u;
-    case MI_SERIAL: return usb_out == 3u ? 4u : usb_out == 2u ? 3u : usb_out ? 2u : (ui_prefs & PREF_SERIAL_OFF) ? 1u : 0u;
+    case MI_SERIAL: return usb_out ? usb_out + 1u : (ui_prefs & PREF_SERIAL_OFF) ? 1u : 0u;
     case MI_HOLD: return settings_hold % 4u;
     case MI_SCROFF: return scr_get();
     case MI_CLICK: case MI_CLKLVL: case MI_COUNTIN: return rp_get(row - MI_CLICK);
@@ -196,35 +215,21 @@ static uint32_t menu_get(uint32_t row)
     }
     return 0;
 }
-static const char *menu_vname(uint32_t row, uint32_t v)
+static __attribute__((noinline)) const char *menu_vname(uint32_t row, uint32_t v)
 {
     const menu_flag_t *f = menu_flag(row);
     if (f)
         return f->name[v & 1u];
-    switch (row) {
-    case MI_COLOR: return UI_PALETTES[v % NPALETTES].name;
-    case MI_SKIN: return SKIN_NAME[v % SKIN_MENU_N];
-    case MI_SCOPE: case MI_LEARN: return SCOPEOPT_N[v & 1u];
-    case MI_STYLE: return STYLE_N[v & 1u];
-    case MI_LOWCUT: return SPK_EQ[v % 3u];
-    case MI_USB: return USBLVL_N[v % 6u];
-    case MI_SERIAL: return USBOUT_N[v % 5u];
-    case MI_HOLD: return HOLD_N[v & 3u];
-    case MI_CLICK: return CLICK_N[v % 3u];
-    case MI_CLKLVL: return CLKLVL_N[v % 3u];
-    case MI_COUNTIN: return COUNTIN_N[v % 3u];
-    case MI_LOAD: return N_LOAD[v % 3u];
-    case MI_MIDIOUT: return MIDIOUT_N[v & 3u];
-    case MI_CPU: case MI_CLOCK: return CPU_N[row == MI_CLOCK][v & 1u];
-    case MI_SCROFF: return SCROFF_N[v % NELEM(SCROFF_N)];
-    case MI_LEDS: return LEDS_NAME[LEDS_MENU[v % LEDS_COUNT]];
-    }
-    return "";
+    if (row == MI_COLOR)
+        return UI_PALETTES[v % NPALETTES].name;
+    if (row == MI_LEDS)
+        return LEDS_NAME[LEDS_MENU[v % LEDS_COUNT]];
+    return row < MI_COUNT && MI_LIST[row].names ? MI_LIST[row].names[v % MI_LIST[row].n] : "";
 }
 /* set a row (v below menu_n(row)) and do what the menu does on a change: the palette, the EQ and USB LEVEL at once;
  * STYLE (ui_draw.c style_apply), LARGE, ANIM, LEDS, HOLD, the flags are read where they are used, every frame;
  * USB SERIAL when the menu has closed (usb_serial_apply). Saved by the caller (menu_close, the editor) */
-static void menu_put(uint32_t row, uint32_t v)
+static __attribute__((noinline)) void menu_put(uint32_t row, uint32_t v)
 {
     const menu_flag_t *f = menu_flag(row);
     if (f) {
@@ -253,7 +258,7 @@ static void menu_put(uint32_t row, uint32_t v)
         break;
     case MI_SERIAL:                                /* (0.7.1) applied when the menu closes (usb_serial_apply) */
         ui_prefs = (uint8_t)(v ? ui_prefs | PREF_SERIAL_OFF : ui_prefs & ~PREF_SERIAL_OFF);
-        usb_out = (uint8_t)(v == 2u ? 1u : v == 3u ? 2u : v == 4u ? 3u : 0u);   /* (0.7.5: 2 IN+OUT; 0.8.0: 3 STEMS+IN) */
+        usb_out = (uint8_t)(v >= 2u ? v - 1u : 0u);   /* (0.7.5: 2 IN+OUT; 0.8.0: 3 STEMS+IN) */
         break;
     case MI_HOLD: settings_hold = (uint8_t)v; break;
     case MI_SCROFF: scr_put(v); break;                 /* (read every frame: ui.c scr_frame) */
@@ -267,7 +272,7 @@ static void menu_put(uint32_t row, uint32_t v)
 }
 /* the menu's step, any of KNOB 1..4 or OCT+ (s > 0) / OCT- (s < 0): the next / previous value, stopping at the ends;
  * COLOR wraps round its palettes. On an ON / OFF row up is ON (MENU_FLAGS) */
-static uint32_t menu_step(uint32_t row, int32_t s)
+static __attribute__((noinline)) uint32_t menu_step(uint32_t row, int32_t s)
 {
     const menu_flag_t *f = menu_flag(row);
     uint32_t v = menu_get(row), n = menu_n(row);

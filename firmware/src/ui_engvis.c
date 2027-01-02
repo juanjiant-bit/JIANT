@@ -105,23 +105,13 @@ static struct {
     uint8_t init;
 } vxs VX_POOL;
 
+static int32_t vx_s127(int32_t v) { return (v * 516) >> 8; }
+static uint32_t vx_lod(uint32_t n) { return !sys_load ? n : sys_load == LOAD_ECO ? n >> 1 : n * 2u / 3u; }
+
 /* DRUM-X's beings in the thermal ramp of the mock-up the kit was chosen from (cyan blue violet red orange yellow white:
  * the 0.6's, the JIANT palette); every other palette as the beings (bg_col) */
 static const uint8_t VK_HP[8] = {0, 26, 51, 82, 118, 154, 200, 255};
 static const uint16_t VK_HC[8] = {0x13D4u, 0x2DFCu, 0x4B5Fu, 0x8B7Fu, 0xFA49u, 0xFC43u, 0xFE87u, 0xFFFFu};
-static uint16_t vx_col(int32_t h)
-{
-    uint32_t k = 0;
-    if (h < -1)                                          /* (0.9.6: -2 the theme's: the operator picked, the mock-up's) */
-        return T_THEME;
-    if (h < 0)                                           /* (a muted sound: dim, as the colony's) */
-        return ux.mono || settings.palette == UI_BW_INDEX ? ux_gray(ux_luma(T_DIM) >> 3) : T_DIM;
-    h = clamp(h, 0, 255);
-    if (!vxs.kc || settings.palette != UI_JIANT_INDEX)
-        return bg_col(h);
-    while (k < 6u && h > VK_HP[k + 1u]) k++;
-    return ux_mix(VK_HC[k], VK_HC[k + 1u], (h - VK_HP[k]) * 100 / (VK_HP[k + 1u] - VK_HP[k]));
-}
 /* (0.9.7) HOME's beings (ui_lzhome.c, variant A): the same ramp on JIANT, every other palette as the beings (bg_col) */
 static uint16_t vk_heat(int32_t h)
 {
@@ -131,6 +121,16 @@ static uint16_t vk_heat(int32_t h)
         return bg_col(h);
     while (k < 6u && h > VK_HP[k + 1u]) k++;
     return ux_mix(VK_HC[k], VK_HC[k + 1u], (h - VK_HP[k]) * 100 / (VK_HP[k + 1u] - VK_HP[k]));
+}
+static uint16_t vx_col(int32_t h)
+{
+    if (h < -1)                                          /* (0.9.6: -2 the theme's: the operator picked, the mock-up's) */
+        return T_THEME;
+    if (h < 0)                                           /* (a muted sound: dim, as the colony's) */
+        return ux.mono || settings.palette == UI_BW_INDEX ? ux_gray(ux_luma(T_DIM) >> 3) : T_DIM;
+    if (!vxs.kc)
+        return bg_col(clamp(h, 0, 255));
+    return vk_heat(h);
 }
 static void vx_line(const vxf_t *f, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t h)
 {
@@ -414,8 +414,8 @@ static VX_CODE void vx_voice(const track_t *t, int32_t cx, int32_t cy, int32_t s
 {
     vxf_t f = {cx, cy, s};
     int16_t tg[11], *a = vxs.art;
-    int32_t en = vx_level(t, 0, en_home), voi, asp, fri, i, j, hb, pr, uly, mid, bul[VH_N], ll[2], q[2 * 7], w[2 * VH_N];
-    int32_t W[4][2 * VH_N], *R = W[0], *F = W[1];        /* (the walls, roof and floor; their glows) */
+    int32_t en = vx_level(t, 0, en_home), voi, asp, fri, i, j, hb, pr, uly, mid, bul[VH_N], ll[2], q[2 * 7];
+    int32_t W[4][2 * VH_N], *R = W[0], *F = W[1], *w = W[3];   /* (the walls, roof and floor; W[3] shared as scratch w) */
     uint32_t cls = vx_voice_target(t, tg, &voi, &asp, &fri), n0 = vxs.nms[0], r, k, nm[2] = {0, 0};
     vx_age(t, 0, 0);                                     /* (a note newer than the last: WORDS off, the nod's onset) */
     if (!vxs.init) {
@@ -748,10 +748,12 @@ static int32_t vx_fall(uint32_t ms, uint32_t half)
     v = 256 >> n;
     return v - (int32_t)((uint32_t)v * (ms % half) / (2u * half));
 }
+#define VX_LERP(a, b, e) ((a) + ((((b) - (a)) * (e)) >> 8))   /* a .. b at e (Q8) */
 /* a being's outline (ui_being.c bg_outline's, its lobes 3, the spikes' sharpness 4), squashed: at (x, y), radius r
- * (Q4 units), x stretched by ax / 256, then scaled sx sy / 256 about x and its foot (by: y's place after the squash) */
+ * (Q4 units), x stretched by ax / 256, then scaled sx sy / 256 about x and its foot (by: y's place after the squash);
+ * fold (Q8, LOFI): right half turned back into the DIP notch */
 typedef struct { int32_t x, y, by, ax, sx, sy, sp, len, wob, rip, lob, shp; } vxb_t;   /* (0.9.6: lob lobes, shp 4 or 1) */
-static void vx_blob(const vxf_t *f, const vxb_t *b, int32_t r, int outer, uint32_t t, uint32_t nv, int32_t h)
+static void vx_blob_f(const vxf_t *f, const vxb_t *b, int32_t r, int outer, uint32_t t, uint32_t nv, int32_t h, int32_t fold)
 {
     uint32_t i, lb = (uint32_t)b->lob;
     int32_t px = 0, py = 0;
@@ -767,12 +769,17 @@ static void vx_blob(const vxf_t *f, const vxb_t *b, int32_t r, int outer, uint32
             rr += (((((r * b->len) >> 8) * p) >> 15) * 26) >> 4;
             rr += ((((r * b->rip) >> 8) * og_sin(th * 18u + 3u * t)) >> 15) / 14;
         }
-        x = b->x + (((((rr * og_cos(th)) >> 15) * b->ax) >> 8) * b->sx >> 8);
+        x = ((((rr * og_cos(th)) >> 15) * b->ax) >> 8) * b->sx >> 8;
+        x = b->x + (fold ? VX_LERP(x, x < 0 ? x : -x, fold) : x);
         y = b->by + ((((rr * og_sin(th)) >> 15) * b->sy) >> 8);
         if (i) vx_line(f, px, py, x, y, h);
         px = x;
         py = y;
     }
+}
+static void vx_blob(const vxf_t *f, const vxb_t *b, int32_t r, int outer, uint32_t t, uint32_t nv, int32_t h)
+{
+    vx_blob_f(f, b, r, outer, t, nv, h, 0);
 }
 /* a small dot at (x, y) (Q4 units), radius r (Q4 px: under 1.5 px a 2 x 2 dot) */
 static void vx_dot(const vxf_t *f, int32_t x, int32_t y, int32_t r, int32_t h)
@@ -825,7 +832,7 @@ static void vx_bug(const vxf_t *f, int32_t x, int32_t y, int32_t rx, int32_t ry,
     int32_t hi = lit < 0 ? -1 : 92 + e * 90 / 256 + hb, he = lit < 0 ? -1 : 243;
     uint32_t nv = (uint32_t)clamp(((rx + ry) * f->s >> 12) * 2, 20, 64);
     if (nv < (uint32_t)sp * 3u) nv = (uint32_t)sp * 3u;
-    if (sys_load) nv = nv * (sys_load == LOAD_ECO ? 1u : 2u) / (sys_load == LOAD_ECO ? 2u : 3u);   /* (LITE, ECO) */
+    nv = vx_lod(nv);                                     /* (LITE, ECO) */
     b.x = x;
     b.y = y;
     b.sx = 256 + sq * 90 / 256;
@@ -858,7 +865,8 @@ static void vx_kit(const track_t *t, int32_t cx, int32_t cy, int32_t s, int32_t 
     vxf_t f = {cx, cy, s};
     drum_lane_t *K = drum_kit_of(t);
     int32_t e[8], lt[8], en = vx_level(t, 2, en_home), i, k;
-    uint32_t ag[8], now = fm1_ms, dt = now - vxs.kms;
+    uint32_t ag[8], now = fm1_ms, dt;
+    dt = now - vxs.kms;
     if (dt > 100u) dt = 100u;                            /* (a pause: no jump) */
     vxs.kms = now;
     vxs.kc = 1;
@@ -982,12 +990,8 @@ static void vx_ring(const vxf_t *f, int32_t x, int32_t y, int32_t rx, int32_t ry
  * their length, wobble, ripple, lobes, sharpness, x stretch) and its place (x, by, squashed sx sy about it) */
 static void vx_body(const vxf_t *f, const vxb_t *g, int32_t r, int32_t ri, uint32_t t, int32_t ho, int32_t hi, uint32_t no, uint32_t ni)
 {
-    if (sys_load) {                                      /* (LITE, ECO) */
-        no = no * (sys_load == LOAD_ECO ? 1u : 2u) / (sys_load == LOAD_ECO ? 2u : 3u);
-        ni = ni * (sys_load == LOAD_ECO ? 1u : 2u) / (sys_load == LOAD_ECO ? 2u : 3u);
-    }
-    vx_blob(f, g, r, 1, t, no, ho);
-    if (ri) vx_blob(f, g, ri, 0, t, ni, hi);
+    vx_blob(f, g, r, 1, t, vx_lod(no), ho);
+    if (ri) vx_blob(f, g, ri, 0, t, vx_lod(ni), hi);
 }
 /* text s centred on (x, its capitals' top y) Q4 px */
 static void vx_text(int32_t x, int32_t y, const char *s, uint16_t c)
@@ -1016,7 +1020,7 @@ static VX_CODE void vx_an_wave(const track_t *t, int32_t en, uint32_t mt, int32_
 {
     const int16_t *p = t->p;
     uint32_t w = (uint32_t)p[P_E0] & 7u, i, rep, r = 4096, rs = (mt >> 8) * 2654435761u + 1u;
-    int32_t det = p[P_E1], mix = (p[P_E2] * 516 >> 8), nz = (p[P_E3] * 361 >> 8), mo = clamp(t->mo_cur / 127, 0, 256), k;
+    int32_t det = p[P_E1], mix = vx_s127(p[P_E2]), nz = (p[P_E3] * 361 >> 8), mo = clamp(t->mo_cur / 127, 0, 256), k;
     int32_t pos = (int32_t)w * 256 + mo * 3, fr = pos & 255, i0 = pos >> 8, g, a1, a2, a3, ic1 = 0, ic2 = 0, mx = 1, dg;
     int32_t r5 = 256 + det * 2022 / 127 * (256 - mo / 2) / 256 + mo * 3, d3 = det * 218 * (256 + 4 * mo) >> 8;
     uint32_t dr = mt * (uint32_t)det * 2642u >> 16, inc2, wd;
@@ -1074,7 +1078,7 @@ static VX_CODE void vx_analog(const track_t *t, const int32_t *A, int32_t en_hom
     int32_t en = vx_level(t, 3, en_home), note, j, i, cy = 32;
     uint32_t mt = vxs.mt[3], age = vx_age(t, 3, &note), a0 = vx_ang(mt, 4), a1 = vx_ang(mt, 100);
     vxf_t f = vx_uf(A, 112, 32);
-    int32_t dr = (p[P_E6] * 516 >> 8), cut = (p[P_E4] * 516 >> 8), res = (p[P_E5] * 516 >> 8), hb = (dr * 56 >> 8), nz = (p[P_E3] * 516 >> 8);
+    int32_t dr = vx_s127(p[P_E6]), cut = vx_s127(p[P_E4]), res = vx_s127(p[P_E5]), hb = (dr * 56 >> 8), nz = vx_s127(p[P_E3]);
     int32_t sq = vx_sq(102 + (en * 154 >> 8), age), R = 432 + (en * 52 >> 8), am = 72 + (en * 64 >> 8);
     int32_t sx = 256 + (sq * 56 >> 8), sy = 256 - (sq * 56 >> 8), rc, beat, det = p[P_E1], c[4] = {0, cy, sx, sy};
     vxs.kc = 1;
@@ -1294,6 +1298,8 @@ static VX_CODE void vx_fm6_page(const track_t *t, uint32_t sel, int op2)
 /* OP ENV: the picked operator's envelope as the patch has it (from L4 to L1 at R1, L2 at R2, L3 at R3, held while the key
  * is down: a dashed line where it is let go, back to L4 at R4; a stage as wide as its rate is slow), the stage KNOB 3 / 4
  * edit in the accent, its bicho riding the curve where the operator is now; "OP3" top left, the stage's R and L right */
+static int32_t vfe_y(int32_t l) { return 22 * 16 - l * 42 * 16 / 99; }
+static int32_t vfe_w(int32_t r) { int32_t d = 99 - r; return (4 + d * d * 44 / 9801) * 112 * 16 / 216; }
 static VX_CODE void vx_fm6env(const track_t *t)
 {
     static const char *const STG[4] = {"ATK", "DEC", "SUS", "REL"};
@@ -1308,16 +1314,14 @@ static VX_CODE void vx_fm6env(const track_t *t)
     cv_oy = 0;
     vxs.kc = 1;
     vx_fm_ops(t, &o);
-#define VFY(l) (22 * 16 - (int32_t)(l) * 42 * 16 / 99)
-#define VFW(r) ((4 + (99 - (int32_t)(r)) * (99 - (int32_t)(r)) * 44 / 9801) * 112 * 16 / 216)
     x[0] = -56 * 16;
-    y[0] = VFY(op[FP_L1 + 3]);
+    y[0] = vfe_y(op[FP_L1 + 3]);
     for (k = 0; k < 3; k++) {
-        x[k + 1] = x[k] + VFW(op[FP_R1 + k]);
-        y[k + 1] = VFY(op[FP_L1 + k]);
+        x[k + 1] = x[k] + vfe_w(op[FP_R1 + k]);
+        y[k + 1] = vfe_y(op[FP_L1 + k]);
     }
     x[5] = 56 * 16;
-    x[4] = x[5] - VFW(op[FP_R1 + 3]);
+    x[4] = x[5] - vfe_w(op[FP_R1 + 3]);
     y[4] = y[3];
     y[5] = y[0];
     vx_line(&f, -60 * 16, 26 * 16, 60 * 16, 26 * 16, 26);
@@ -1336,7 +1340,7 @@ static VX_CODE void vx_fm6env(const track_t *t)
     vx_ring(&f, x[k], y[k], 40, 40, -2);
     e = o.env[ko];                                       /* where the operator is now: on its stage, as far as its level */
     st = o.st[ko];                                       /* came (held: along the hold, 1.5 s across) */
-    py = VFY(e * 99 / 256);
+    py = vfe_y(e * 99 / 256);
     k = (st & 7u) >= 4u ? 5 : st == 3u ? 3 : st < 3u ? (int32_t)st : 4;
     if (k == 3) {
         if (!vxs.fhold) vxs.fhold = fm1_ms | 1u;
@@ -1362,15 +1366,13 @@ static VX_CODE void vx_fm6env(const track_t *t)
     k = clamp(k, -49 * 16, 49 * 16);                     /* (the stage's name under it, inside the curve's ends) */
     vx_text(f.cx + ((k * f.s) >> 8),
             f.cy + ((31 * 16 * f.s) >> 8) - 112, STG[sg], T_THEME);
-#undef VFY
-#undef VFW
     vxs.kc = 0;
     cv_text(10, 4, &AF_S, b, T_MID);
     str_cpy(b, STG[sg], sizeof b);
-    str_cpy(b + str_len(b), "  R ", 5);
-    fmt_int(b + str_len(b), op[FP_R1 + sg]);
-    str_cpy(b + str_len(b), "  L ", 5);
-    fmt_int(b + str_len(b), op[FP_L1 + sg]);
+    str_cat(b, sizeof b, "  R ");
+    str_cat_int(b, sizeof b, op[FP_R1 + sg]);
+    str_cat(b, sizeof b, "  L ");
+    str_cat_int(b, sizeof b, op[FP_L1 + sg]);
     cv_text_r(228, 4, &AF_S, b, T_TEXT, T_SURF);
 }
 
@@ -1383,7 +1385,7 @@ static VX_CODE void vx_wheel(const track_t *t, const int32_t *A, int32_t en_home
     const drw_trk_t *T = &drw_t[drw_part(t)];
     vxf_t f = vx_uf(A, 100, 0);
     uint32_t n0 = vxs.nms[5], mt = vxs.mt[5], i, j;
-    int32_t en = vx_level(t, 5, en_home), dr = (p[P_E6] * 516 >> 8), hb = (dr * 56 >> 8), perc = 0, pk, dep, click = (p[P_E5] * 516 >> 8);
+    int32_t en = vx_level(t, 5, en_home), dr = vx_s127(p[P_E6]), hb = (dr * 56 >> 8), perc = 0, pk, dep, click = vx_s127(p[P_E5]);
     uint32_t age = vx_age(t, 5, 0), pc = (uint32_t)p[P_E4] % 7u;
     vxs.kc = 1;
     if (en) { vxs.rph[0] = T->rph[0]; vxs.rph[1] = T->rph[1]; }   /* (the rotors as they turn while it sounds) */
@@ -1451,13 +1453,13 @@ static VX_CODE void vx_wheel(const track_t *t, const int32_t *A, int32_t en_home
 static VX_CODE void vx_nz_step(const track_t *t, int32_t en)
 {
     const int16_t *p = t->p;
-    int32_t col = (p[P_E1] * 516 >> 8), peak = (p[P_E3] * 516 >> 8), rp = (12 * 256 + p[P_E2] * 26 * 256 / 127), dens = (p[P_E5] * 516 >> 8);
+    int32_t col = vx_s127(p[P_E1]), peak = vx_s127(p[P_E3]), rp = (12 * 256 + p[P_E2] * 26 * 256 / 127), dens = vx_s127(p[P_E5]);
     int32_t sp = (4 + (p[P_E2] * 60 >> 8)) * (256 + en) / 256, jit = (256 - col) * 358 / 256 * (77 + en) / 256 + (col * 90 >> 8);
     int32_t pull = 3 + (peak * 15 >> 8), damp = 230 + (col * 20 >> 8), i;
     uint32_t r = vxs.rs ? vxs.rs : 2463534242u;
     for (i = 0; i < VX_NSW; i++) {
         int16_t *q = vxs.sw[i];
-        int32_t x = q[0], y = q[1], ax = x < 0 ? -x : x, ay = y < 0 ? -y : y, rr = (ax > ay ? ax + ay * 3 / 8 : ay + ax * 3 / 8) + 1;
+        int32_t x = q[0], y = q[1], rr = vh_len(x, y) + 1;
         int32_t vx = q[2], vy = q[3], k = (rr - rp) * pull / 256;
         vx = (vx * damp >> 8) + ((int32_t)(vx_rnd(&r) & 255u) - 128) * jit / 256 - y * sp / 1000 - x * k / rr;
         vy = (vy * damp >> 8) + (((int32_t)(vx_rnd(&r) & 255u) - 128) * jit / 256) * 4 / 5 + x * sp / 1000 - y * k / rr;
@@ -1482,7 +1484,7 @@ static VX_CODE void vx_noise(const track_t *t, const int32_t *A, int32_t en_home
 {
     const int16_t *p = t->p;
     vxf_t f = vx_uf(A, 100, 0);
-    int32_t en = vx_level(t, 6, en_home), md = p[P_E0] & 3, peak = (p[P_E3] * 516 >> 8), i, j, n;
+    int32_t en = vx_level(t, 6, en_home), md = p[P_E0] & 3, peak = vx_s127(p[P_E3]), i, j, n;
     uint32_t mt = vxs.mt[6], age = vx_age(t, 6, 0), reg = 0;
     int32_t sq = vx_sq(77 + (en * 154 >> 8), age), sx = 256 + (sq * 77 >> 8), sy = 256 - (sq * 77 >> 8);
     vxs.kc = 1;
@@ -1509,7 +1511,7 @@ static VX_CODE void vx_noise(const track_t *t, const int32_t *A, int32_t en_home
     }
     for (i = md >= NZ_LFSR ? VX_NSW / 2 : 0; i < VX_NSW; i++) {   /* the protozoa: a stroke along their way, a dot */
         const int16_t *q = vxs.sw[i];
-        int32_t vx = q[2], vy = q[3], av = vx < 0 ? -vx : vx, bv = vy < 0 ? -vy : vy, v = (av > bv ? av + bv * 3 / 8 : bv + av * 3 / 8) + 1;
+        int32_t vx = q[2], vy = q[3], v = vh_len(vx, vy) + 1;
         int32_t s = v < 3 * 256 ? v : 3 * 256, L = 16 + (s * 230 >> 12), x = q[0] / 16, y = q[1] / 16;
         int32_t c = q[4] > 51 ? 218 + (q[4] * 38 >> 8) : clamp(31 + (s * 31 >> 8) + (en * 46 >> 8), 0, 179);
         vx_line(&f, x - vx * L / v, y - vy * L / v, x + vx * L * 2 / 5 / v, y + vy * L * 2 / 5 / v, c);
@@ -1582,8 +1584,8 @@ static VX_CODE void vx_phase(const track_t *t, const int32_t *A, int32_t en_home
     vxf_t f = vx_uf(A, 110, 48);
     int32_t en = vx_level(t, 7, en_home), i, k, mx = 1, prev = 0, px = 0, py = 0, q[2 * 13];
     uint32_t mt = vxs.mt[7], age = vx_age(t, 7, 0), w1 = (uint32_t)p[P_E0] & 7u, w2 = p[P_E1] ? (uint32_t)(p[P_E1] - 1) & 7u : w1;
-    int32_t fb = (p[P_E7] * 516 >> 8), sub = (p[P_E6] * 516 >> 8), det = p[P_E4], ring = p[P_E5], line2 = det || ring;
-    int32_t dcw = clamp((p[P_E2] * 516 >> 8) + en * p[P_E3] * 179 / 127 / 256 - (p[P_E3] * 77 >> 8), 0, 255) * 256;
+    int32_t fb = vx_s127(p[P_E7]), sub = vx_s127(p[P_E6]), det = p[P_E4], ring = p[P_E5], line2 = det || ring;
+    int32_t dcw = clamp(vx_s127(p[P_E2]) + en * p[P_E3] * 179 / 127 / 256 - (p[P_E3] * 77 >> 8), 0, 255) * 256;
     int32_t sq = vx_sq(102 + (en * 154 >> 8), age), cy = -96 - sq / 4, alt = p[P_E1] && (mt >> 8) / 20u % 2u, sh = age < 100u;
     int32_t c[4] = {0, cy, 256, 235};
     uint32_t dr = mt * (uint32_t)det * 6606u >> 16;
@@ -1668,7 +1670,6 @@ typedef struct {
     int32_t B, F, vb, half, duty, algo, wav, cg, varv, decay, vib, bend, tr, sd, loop, lp, ft, cut, res, dist, morph, fbk;
     int32_t en, vol, fx, bc[8];
 } vxlf_t;
-#define VX_LERP(a, b, e) ((a) + ((((b) - (a)) * (e)) >> 8))   /* a .. b at e (Q8) */
 #define VX_CX0 (-46 * 16)                                /* the package: its ends, its long edges, its middle (Q4 units) */
 #define VX_CX1 (46 * 16)
 #define VX_CT (-6 * 16)
@@ -1785,27 +1786,6 @@ static void vx_lf_pt(const vxlf_t *L, vxsk_t *k, int32_t x, int32_t y, int32_t n
     }
     vxs.dal = 0;
     k->x = x; k->y = y; k->s = s; k->cx = cx; k->cy = cy;
-}
-/* the head's outline (vx_blob's), folded in (fold Q8: its right half turned back: the notch) */
-static void vx_lf_blob(const vxf_t *f, const vxb_t *b, int32_t r, int outer, uint32_t t, uint32_t nv, int32_t h, int32_t fold)
-{
-    uint32_t i, lb = (uint32_t)b->lob;
-    int32_t px = 0, py = 0;
-    for (i = 0; i <= nv; i++) {
-        uint32_t th = (i % nv) * 65536u / nv;
-        int32_t rr = r + ((((r * b->wob) >> 8) * ((9175 * og_sin(lb * th + t) + 3932 * og_sin((lb + 2u) * th - 2u * t)) >> 15)) >> 15), x, y;
-        if (outer) {
-            int32_t c2 = og_sin(((uint32_t)b->sp * th >> 1) + 0x4000u);
-            rr += (((((r * b->len) >> 8) * (c2 > 0 ? c2 : 0)) >> 15) * 26) >> 4;
-            rr += ((((r * b->rip) >> 8) * og_sin(th * 18u + 3u * t)) >> 15) / 14;
-        }
-        x = ((((rr * og_cos(th)) >> 15) * b->ax) >> 8) * b->sx >> 8;
-        x = b->x + VX_LERP(x, x < 0 ? x : -x, fold);
-        y = b->by + ((((rr * og_sin(th)) >> 15) * b->sy) >> 8);
-        if (i) vx_line(f, px, py, x, y, h);
-        px = x;
-        py = y;
-    }
 }
 /* the spine at u (Q8: 256 the first segment's head end .. 2048 the tail): o its x y r (Q4 units), its direction dx dy */
 static void vx_lf_sp(const int32_t *X, const int32_t *Y, const int32_t *R, int32_t u, int32_t *o)
@@ -1977,12 +1957,10 @@ static VX_CODE void vx_lofi(const track_t *t, const int32_t *A, int32_t en_home)
         int32_t gs = (L.F ? 100 : 71) * (256 - e1) >> 8, kk = 0;
         memset(sk, 0, sizeof sk);
         for (j = 0; j <= 80; j++) {
-            int32_t sp[5], x, y, dx, dy, adx, ady, Ln, nx, ny, j5 = j * 16 / 5, tp, r, s1 = vx_lf_s(&L, j, 80, 0), s2 = vx_lf_s(&L, j, 80, 1);
+            int32_t sp[5], x, y, dx, dy, Ln, nx, ny, j5 = j * 16 / 5, tp, r, s1 = vx_lf_s(&L, j, 80, 0), s2 = vx_lf_s(&L, j, 80, 1);
             vx_lf_sp(X, Y, R, 256 + j * 7 * 256 / 80, sp);
             x = sp[0]; y = sp[1]; dx = sp[3]; dy = sp[4];
-            adx = dx < 0 ? -dx : dx;
-            ady = dy < 0 ? -dy : dy;
-            Ln = (adx > ady ? adx + ady * 3 / 8 : ady + adx * 3 / 8) + 1;
+            Ln = vh_len(dx, dy) + 1;
             nx = dy * 256 / Ln;
             ny = -dx * 256 / Ln;
             tp = (((((j5 * j5 >> 8) * (j5 * j5 >> 8)) >> 8) * j5 >> 8) * 141 >> 8) * (256 - e1) >> 8;   /* (thinner to the tail) */
@@ -2079,16 +2057,14 @@ static VX_CODE void vx_lofi(const track_t *t, const int32_t *A, int32_t en_home)
                     (8 + (en * 30 >> 8) + L.morph * 60 / 127) * ke >> 8, (40 + (en * 100 >> 8)) * ke >> 8, (en * 80 >> 8) * ke >> 8,
                     4 + (L.morph * 4 + 63) / 127, 1};
         g = vx_lf_at(&L, hy);
-        if (sys_load) {                                  /* (LITE, ECO) */
-            no = no * (sys_load == LOAD_ECO ? 1u : 2u) / (sys_load == LOAD_ECO ? 2u : 3u);
-            ni = ni * (sys_load == LOAD_ECO ? 1u : 2u) / (sys_load == LOAD_ECO ? 2u : 3u);
-        }
+        no = vx_lod(no);
+        ni = vx_lod(ni);
         if (e3 < 230)
             og_node(g.cx + ((hx * g.s) >> 8), g.cy + ((hy * g.s) >> 8), (((r * ke >> 8) * g.s * 95 / 100) >> 12), T_SURF);
-        vx_lf_blob(&g, &gb, r, 1, tm, no, 51 + (en * 77 >> 8), e3);
+        vx_blob_f(&g, &gb, r, 1, tm, no, 51 + (en * 77 >> 8), e3);
         if (e3 < 243) {
             vxs.dal = (int16_t)e3;
-            vx_lf_blob(&g, &gb, r * 171 >> 8, 0, tm, ni, 102 + (en * 77 >> 8), e3);
+            vx_blob_f(&g, &gb, r * 171 >> 8, 0, tm, ni, 102 + (en * 77 >> 8), e3);
         }
         if (fa > 8) {
             vxs.dal = (int16_t)(256 - fa);
@@ -2115,34 +2091,34 @@ static int32_t vx_fit(int32_t w, int32_t h, int32_t uw, int32_t uh)   /* a unit'
 }
 static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h, int32_t en_home)
 {
-    const engine_t *e = trk_engp(t);
     int32_t A[4] = {x, y, w, h}, cx = x * 16 + w * 8, cy = y * 16 + h * 8, s;
-    if (e == &ENG_FORMANT) {                             /* (the tract ~80 x 62 units about (-20, 37): the crown off) */
+    switch (trk_eng(t)) {
+    case ENGI_VOICE:                                     /* (the tract ~80 x 62 units about (-20, 37): the crown off) */
         s = vx_fit(w, h, 80, 62);
         vx_voice(t, cx + 5 * s / 4, cy - 37 * s / 16, s, en_home);
-    } else if (trk_eng(t) == ENGI_DRUM) {    /* (the kit ~128 x 92) */
+        break;
+    case ENGI_DRUM:                                      /* (the kit ~128 x 92) */
         s = vx_fit(w, h, 128, 92);
         vx_kit(t, cx - (s >> 4), cy + (48 * s >> 8), s, en_home, -1);
-    } else if (e == &ENG_ANIMAL)                        /* (the animal ~103 x 78) */
+        break;
+    case ENGI_ANIMAL:                                    /* (the animal ~103 x 78) */
         vx_animal(t, cx, cy, vx_fit(w, h, 103, 78), en_home);
-    else if (e == &ENG_ANALOG)
-        vx_analog(t, A, en_home);
-    else if (trk_eng(t) == ENGI_FM6)
-        vx_fm6(t, A, en_home, 6u, 0);
-    else if (e == &ENG_WHEEL)
-        vx_wheel(t, A, en_home);
-    else if (e == &ENG_NOISE)
-        vx_noise(t, A, en_home);
-    else if (e == &ENG_PHASE)
-        vx_phase(t, A, en_home);
-    else if (e == &ENG_LOFI)
-        vx_lofi(t, A, en_home);
+        break;
+    case ENGI_ANALOG: vx_analog(t, A, en_home); break;
+    case ENGI_FM6:    vx_fm6(t, A, en_home, 6u, 0); break;
+    case ENGI_WHEEL:  vx_wheel(t, A, en_home); break;
+    case ENGI_NOISE:  vx_noise(t, A, en_home); break;
+    case ENGI_PHASE:  vx_phase(t, A, en_home); break;
+    case ENGI_LOFI:   vx_lofi(t, A, en_home); break;
 #if FELUCCA_HOST_POWER
-    else if (e == &ENG_SAMPLE || e == &ENG_GRAIN)       /* (ports/) the slot's waveform, its region, the playheads */
+    case ENGI_SAMPLE:
+    case ENGI_GRAIN:                                     /* (ports/) the slot's waveform, its region, the playheads */
         vx_smp(t, A);
+        break;
 #endif
-    else
+    default:
         return 0;
+    }
     return 1;
 }
 /* EDIT > KIT (lane -1) and SOUND 1..4 (a DRUM track): the kit large on the panel, KIT over it on the left; on the right
@@ -2154,8 +2130,7 @@ static void vx_kit_page(const track_t *t, int32_t lane)
     vx_kit(t, 120 * 16, 73 * 16, 368, -1, lane);
     l = lane < 0 ? vxs.last & 7u : (uint32_t)lane & 7u;
     str_cpy(b, drum_lane_abbr(t, l), sizeof b);
-    str_cpy(b + str_len(b), " \xB7 ", sizeof b - str_len(b));
-    str_cpy(b + str_len(b), drum_lane_name(t, l), sizeof b - str_len(b));
+    str_cat_dot(b, sizeof b, drum_lane_name(t, l));
     cv_text(8, 6 - AF_X_CAP_Y, &AF_X, "KIT", T_THEME);
     cv_text_r(232, 6 - AF_X_CAP_Y, &AF_X, b, lane < 0 ? T_TEXT : T_THEME, T_SURF);
 }

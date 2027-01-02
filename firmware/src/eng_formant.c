@@ -139,6 +139,66 @@ static void formant_note_on(track_t *t, voice_t *v)
     }
 }
 
+/* shared F1..F3 scaling (j == 0 soprano F1>=F0*17/16 hoisted out of loop) and resonator coefficients */
+static __attribute__((noinline)) void fres_setup(fres_t r[3], const int32_t fi[3], const int32_t bi[3],
+                                                 uint32_t ratio, uint32_t bws, uint32_t f0)
+{
+    int32_t fa[3], ba[3], j;
+    uint32_t fmin = f0 + (f0 >> 4);
+    for (j = 0; j < 3; j++) {
+        fa[j] = (int32_t)(((int64_t)fi[j] * ratio) >> 16);
+        ba[j] = (int32_t)(((((int64_t)bi[j] * ratio) >> 16) * bws) >> 16);
+    }
+    if ((uint32_t)fa[0] < fmin && fa[0] > 0) {
+        ba[0] = (int32_t)(((int64_t)ba[0] * (int32_t)fmin) / fa[0]);
+        fa[0] = (int32_t)fmin;
+    }
+    for (j = 0; j < 3; j++)
+        fres_coef(&r[j], (uint32_t)clamp(fa[j], 60 * 16, 7000 * 16), (uint32_t)clamp(ba[j], 20 * 16, 1500 * 16));
+}
+
+/* shared 4-resonator cascade F1->F2->F3->F4 + presence shelf + soft_knee + amp ramp;
+ * loads int32_t coefficients from r[] on demand to avoid 12x 64-bit LICM stack spills */
+static __attribute__((noinline)) void formant_cascade(voice_t *v, const fres_t *r, const int32_t *xb,
+                                                      const int32_t *fzb, int32_t *out, uint32_t n,
+                                                      const vmod_t *m, int32_t og, int32_t ogk)
+{
+    int32_t y1 = v->s[0], y2 = v->s[1], y3 = v->s[2], y4 = v->s[3], y5 = v->s[4], y6 = v->s[5];
+    int32_t y7 = (int32_t)v->ph[1], y8 = (int32_t)v->ph[2];
+    const fres_t *volatile rp = r;
+    const fres_t *rf = rp;
+    amp_ramp_t ar;
+    uint32_t i;
+    amp_ramp_init(&ar, m);
+    for (i = 0; i < n; i++) {
+        int32_t a, s;
+        a = (int32_t)(((int64_t)rf[0].a * (xb[i] << 6) + (int64_t)rf[0].b * y1 + (int64_t)rf[0].c * y2 + (1 << 29)) >> 30);
+        y2 = y1;
+        y1 = a;
+        a = (int32_t)(((int64_t)rf[1].a * a + (int64_t)rf[1].b * y3 + (int64_t)rf[1].c * y4 + (1 << 29)) >> 30);
+        y4 = y3;
+        y3 = a;
+        a = (int32_t)(((int64_t)rf[2].a * a + (int64_t)rf[2].b * y5 + (int64_t)rf[2].c * y6 + (1 << 29)) >> 30);
+        y6 = y5;
+        y5 = a;
+        if (fzb)
+            a += fzb[i] << 6;
+        a = (int32_t)(((int64_t)rf[3].a * a + (int64_t)rf[3].b * y7 + (int64_t)rf[3].c * y8 + (1 << 29)) >> 30);
+        y8 = y7;
+        y7 = clamp(a, -(1 << 28), 1 << 28);
+        s = soft_knee(clamp((int32_t)(((int64_t)y7 * og + (int64_t)(y7 - y8) * ogk) >> 21), -200000, 200000), 24000);
+        out[i] += mulq15(mulq15(s, amp_ramp_next(&ar)), VOICE_FS) << 1;
+    }
+    v->ph[1] = (uint32_t)y7;
+    v->ph[2] = (uint32_t)y8;
+    v->s[0] = y1;
+    v->s[1] = y2;
+    v->s[2] = y3;
+    v->s[3] = y4;
+    v->s[4] = y5;
+    v->s[5] = y6;
+}
+
 /* WORDS (sing.c): the articulation's formants and gains through the same source and cascade; aspiration noise into
  * F1 with the breath's, frication (first-difference noise: high-passed) into F4, F4 at the consonant's resonance
  * while it sounds (3300 Hz between). The gains ramp across the block (sing_t pv -> gv): no step, no click */
@@ -148,14 +208,16 @@ static void __attribute__((noinline)) formant_word_render(track_t *t, voice_t *v
     static const uint8_t BW0[3] = {80, 100, 160};      /* the bandwidths of F1 F2 F3 at x1 (Hz) */
     const int16_t *p = t->p;
     const sing_t *sg = sing_view(t);
-    sing_x_t *sx = &sing_x[(uint32_t)(t - trk) % NTRK];
-    fres_t r1, r2, r3, r4;
-    int32_t fa[3], ba[3], j, buzz, oq, tilt, gvb, gn, og, ogk, gv, dgv, ga, dga, gf, dgf, fw, hum, jd, jr, shim, bm, bw[3];
+    sing_x_t *sx = &sing_x[trk_index(t)];
+    fres_t r[4];
+    int32_t fi[3], bw[3], buzz, oq, tilt, gvb, gn, og, ogk, gv, dgv, ga, dga, gf, dgf, fw, hum, jd, jr, shim, bm;
+    int32_t xb[CTL], fzb[CTL];
     uint32_t inc = m->inc, incj, i, te, tp, rp, rn, ratio, bws, f0, r4r;
     uint32_t ph = v->ph[0];
-    int32_t y1 = v->s[0], y2 = v->s[1], y3 = v->s[2], y4 = v->s[3], y5 = v->s[4], y6 = v->s[5];
-    int32_t y7 = (int32_t)v->ph[1], y8 = (int32_t)v->ph[2], lp = v->s[6], nst = formant_nz, nzp = 0, nzq = 0;
-    int32_t p16 = m->pitch16, incq;
+    int32_t lp = v->s[6], nst = formant_nz, nzp = 0, nzq = 0;
+    int32_t p16 = m->pitch16, incq, dp;
+    if (n > CTL)
+        n = CTL;
     /* (0.9.8) the singer: a vibrato on a held note (~5.5 Hz, +-~20 ct, after ~0.3 s, in over ~0.4 s; none while the
      * pitch glides, then it waits again), each voice of a choir at its own phase; each glottal period its own length
      * (jitter, ~0.3 %) and level (shimmer, ~0.4 dB). BUZZ at its top (the last ~12 %) steadies them away: a machine */
@@ -178,26 +240,15 @@ static void __attribute__((noinline)) formant_word_render(track_t *t, voice_t *v
     bws = fmt_ratio((64 - p[P_E6]) * 4);
     f0 = (uint32_t)(((uint64_t)inc * 705600u) >> 32);
     bm = clamp(sg->bm, 8, 64);
+    fi[0] = sg->f[0] << 4; fi[1] = sg->f[1] << 4; fi[2] = sg->f[2] << 4;
     bw[0] = BW0[0] * (bm < 24 ? bm : 24);               /* (0.9.8) a nasal's, a lateral's F1 less widened than F2 F3: */
     bw[1] = BW0[1] * bm;                                /* the murmur low and round, the mouth's formants damped */
     bw[2] = BW0[2] * bm;
-    for (j = 0; j < 3; j++) {
-        int32_t f = (int32_t)(((int64_t)(sg->f[j] << 4) * ratio) >> 16);
-        int32_t b = (int32_t)(((((int64_t)bw[j] * ratio) >> 16) * bws) >> 16);
-        if (j == 0 && (uint32_t)f < f0 + (f0 >> 4) && f > 0) {
-            b = (int32_t)(((int64_t)b * (int32_t)(f0 + (f0 >> 4))) / f);
-            f = (int32_t)(f0 + (f0 >> 4));
-        }
-        fa[j] = clamp(f, 60 * 16, 7000 * 16);
-        ba[j] = clamp(b, 20 * 16, 1500 * 16);
-    }
-    fres_coef(&r1, (uint32_t)fa[0], (uint32_t)ba[0]);
-    fres_coef(&r2, (uint32_t)fa[1], (uint32_t)ba[1]);
-    fres_coef(&r3, (uint32_t)fa[2], (uint32_t)ba[2]);
+    fres_setup(r, fi, bw, ratio, bws, f0);
     fw = clamp(sg->gf * 16, 0, 32767);                  /* frication's weight: F4 its resonance (SHIFT not on it), */
     r4r = ratio + (uint32_t)((((int32_t)65536 - (int32_t)ratio) * fw) >> 15);   /* no presence on the noise */
-    fres_coef(&r4, (uint32_t)clamp((int32_t)(((uint32_t)clamp(sg->ff, 200, 7600) * 16u * (uint64_t)r4r) >> 16),
-                                   60 * 16, 7600 * 16),
+    fres_coef(&r[3], (uint32_t)clamp((int32_t)(((uint32_t)clamp(sg->ff, 200, 7600) * 16u * (uint64_t)r4r) >> 16),
+                                     60 * 16, 7600 * 16),
               (uint32_t)clamp((int32_t)(((uint32_t)clamp(sg->fb, 50, 5000) * 16u * (uint64_t)r4r) >> 16), 20 * 16,
                               5000 * 16));
     buzz = clamp((p[P_E4] << 8) + m->shape - (64 << 8) + (v->vel - 96) * 40, 0, 127 << 8);
@@ -216,10 +267,11 @@ static void __attribute__((noinline)) formant_word_render(track_t *t, voice_t *v
     gf = sg->pf;
     dgf = (sg->gf - gf) >> CTL_LOG2;
     og = 13000 - ((p[P_E6] - 64) * 50);
-    og = (int32_t)(((int64_t)og * fmt_ratio((60 * 16 - p16) / 4)) >> 16);
+    dp = 60 * 16 - p16;
+    og = (int32_t)(((int64_t)og * fmt_ratio((dp + ((dp >> 31) & 3)) >> 2)) >> 16);
     ogk = (int32_t)(((int64_t)((og >> 2) * (6 + (buzz >> 11))) * (32767 - fw)) >> 15);   /* (0.9.8: less presence) */
     for (i = 0; i < n; i++) {
-        int32_t e, x, a, s, nz, fz;
+        int32_t e, x, nz;
         if (ph < tp)
             e = (sine_i(((ph >> 16) * rp) << 1) * 17644) >> 15;
         else if (ph < te)
@@ -236,43 +288,23 @@ static void __attribute__((noinline)) formant_word_render(track_t *t, voice_t *v
             x += ph < te ? (nz * gn) >> 15 : (nz * gn) >> 16;   /* breath: with the glottis open */
         x += (nz * ga) >> 15;                           /* aspiration: h, after p t k */
         ga += dga;
-        fz = ((nz - nzq) * gf) >> 15;                   /* frication: noise, (0.9.8) band-passed (1 - z^-2: none at DC */
+        xb[i] = x;
+        fzb[i] = ((nz - nzq) * gf) >> 15;               /* frication: noise, (0.9.8) band-passed (1 - z^-2: none at DC */
         nzq = nzp;                                      /* nor at the top, no fizz past ~12 kHz), into F4 */
         nzp = nz;
         gf += dgf;
-        a = (int32_t)(((int64_t)r1.a * (x << 6) + (int64_t)r1.b * y1 + (int64_t)r1.c * y2 + (1 << 29)) >> 30);
-        y2 = y1;
-        y1 = a;
-        a = (int32_t)(((int64_t)r2.a * a + (int64_t)r2.b * y3 + (int64_t)r2.c * y4 + (1 << 29)) >> 30);
-        y4 = y3;
-        y3 = a;
-        a = (int32_t)(((int64_t)r3.a * a + (int64_t)r3.b * y5 + (int64_t)r3.c * y6 + (1 << 29)) >> 30);
-        y6 = y5;
-        y5 = a;
-        a = (int32_t)(((int64_t)r4.a * (a + (fz << 6)) + (int64_t)r4.b * y7 + (int64_t)r4.c * y8 + (1 << 29)) >> 30);
-        y8 = y7;
-        y7 = clamp(a, -(1 << 28), 1 << 28);
-        s = soft_knee(clamp((int32_t)(((int64_t)y7 * og + (int64_t)(y7 - y8) * ogk) >> 21), -200000, 200000), 24000);
         ph += incj;
         if (ph < incj) {                                /* a glottal period begins (the glottis shut: no step) */
             jr = (nz * jd) >> 15;
             incj = inc + (uint32_t)(incq * jr);
             shim = 32768 + (jr << 7);
         }
-        out[i] += voice_amp(s, m, i) << 1;
     }
     v->ph[0] = ph;
-    v->ph[1] = (uint32_t)y7;
-    v->ph[2] = (uint32_t)y8;
     v->vjit = (int8_t)jr;
     formant_nz = nst;
-    v->s[0] = y1;
-    v->s[1] = y2;
-    v->s[2] = y3;
-    v->s[3] = y4;
-    v->s[4] = y5;
-    v->s[5] = y6;
     v->s[6] = lp;
+    formant_cascade(v, r, xb, fzb, out, n, m, og, ogk);
 }
 
 static void formant_block(track_t *t) { sing_block(t); }   /* (LANG OFF: nothing) */
@@ -309,17 +341,19 @@ static const param_desc_t *formant_desc(const track_t *t, uint32_t k)
 static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
-    fres_t r1, r2, r3, r4;
-    int32_t fa[3], ba[3], fb[3], bb[3], k, j, buzz, oq, tilt, gv, gn, og, ogk;
+    fres_t r[4];
+    int32_t fa[3], ba[3], fb[3], bb[3], k, j, buzz, oq, tilt, gv, gn, og, ogk, dp;
+    int32_t xb[CTL];
     uint32_t inc = m->inc, i, te, tp, rp, rn, ratio, bws, f0;
     uint32_t ph = v->ph[0];
-    int32_t y1 = v->s[0], y2 = v->s[1], y3 = v->s[2], y4 = v->s[3], y5 = v->s[4], y6 = v->s[5];
-    int32_t y7 = (int32_t)v->ph[1], y8 = (int32_t)v->ph[2], lp = v->s[6], nst = formant_nz;
+    int32_t lp = v->s[6], nst = formant_nz;
 
     if (p[P_VLANG]) {                                   /* (0.8.5) WORDS */
         formant_word_render(t, v, out, n, m);
         return;
     }
+    if (n > CTL)
+        n = CTL;
     if (v->pitch_cur != v->pitch16) {                   /* (0.9.8) gliding: as sung, an S-curve */
         int32_t p16;
         inc = fmt_sung(v, m, &p16);
@@ -345,20 +379,11 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     bws = fmt_ratio((64 - p[P_E6]) * 4);                /* Q: bandwidth x2.5 .. x0.4 */
     f0 = (uint32_t)(((uint64_t)inc * 705600u) >> 32);   /* F0 in Hz * 16 */
     for (j = 0; j < 3; j++) {
-        int32_t f = fa[j] + (((fb[j] - fa[j]) * k) >> 15), b = ba[j] + (((bb[j] - ba[j]) * k) >> 15);
-        f = (int32_t)(((int64_t)f * ratio) >> 16);
-        b = (int32_t)(((((int64_t)b * ratio) >> 16) * bws) >> 16);
-        if (j == 0 && (uint32_t)f < f0 + (f0 >> 4) && f > 0) {   /* sung high: F1 follows F0 (sopranos do), */
-            b = (int32_t)(((int64_t)b * (int32_t)(f0 + (f0 >> 4))) / f);   /* same Q: no boom on the fundamental */
-            f = (int32_t)(f0 + (f0 >> 4));
-        }
-        fa[j] = clamp(f, 60 * 16, 7000 * 16);
-        ba[j] = clamp(b, 20 * 16, 1500 * 16);
+        fa[j] += ((fb[j] - fa[j]) * k) >> 15;
+        ba[j] += ((bb[j] - ba[j]) * k) >> 15;
     }
-    fres_coef(&r1, (uint32_t)fa[0], (uint32_t)ba[0]);
-    fres_coef(&r2, (uint32_t)fa[1], (uint32_t)ba[1]);
-    fres_coef(&r3, (uint32_t)fa[2], (uint32_t)ba[2]);
-    fres_coef(&r4, (uint32_t)clamp((int32_t)((3300u * 16u * (uint64_t)ratio) >> 16), 60 * 16, 7000 * 16),
+    fres_setup(r, fa, ba, ratio, bws, f0);
+    fres_coef(&r[3], (uint32_t)clamp((int32_t)((3300u * 16u * (uint64_t)ratio) >> 16), 60 * 16, 7000 * 16),
               (uint32_t)clamp((int32_t)((((250u * 16u * (uint64_t)ratio) >> 16) * bws) >> 16), 20 * 16, 1500 * 16));
 
     /* source: BUZZ (+ SHP modulation, + velocity) -> open quotient and tilt */
@@ -372,11 +397,12 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     gv = 32767 - p[P_E5] * p[P_E5] * 2;                 /* BREATH: voicing fades at the top */
     gn = p[P_E5] * 258;                                 /* noise: Q15, up to 1.0 */
     og = 13000 - ((p[P_E6] - 64) * 50);                 /* output: narrower bands ring louder */
-    og = (int32_t)(((int64_t)og * fmt_ratio((60 * 16 - v->pitch_cur) / 4)) >> 16);   /* 1.5 dB / oct: low notes are sparse pulses */
+    dp = 60 * 16 - v->pitch_cur;
+    og = (int32_t)(((int64_t)og * fmt_ratio((dp + ((dp >> 31) & 3)) >> 2)) >> 16);   /* 1.5 dB / oct: low notes are sparse pulses */
     ogk = (og >> 2) * (4 + (buzz >> 10));               /* presence k = 1 .. 4.9 */
 
     for (i = 0; i < n; i++) {
-        int32_t e, x, a, s;
+        int32_t e, x;
         if (ph < tp)                                    /* opening: + sin(pi u) * Tn / Tp */
             e = (sine_i(((ph >> 16) * rp) << 1) * 17644) >> 15;
         else if (ph < te)                               /* closing: - sin(pi / 2 u) */
@@ -390,35 +416,13 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             int32_t nz = (((int32_t)(noise32(&nst) >> 16) - 32768) * gn) >> 15;
             x += ph < te ? nz : nz >> 1;                /* aspiration follows the glottal opening */
         }
-        /* F1 -> F2 -> F3 -> F4, Q30, rounded; the signal x 64 inside: the rounding
-         * dead band of F1 (+-0.5 / A, ~340 at 270 Hz) stays below 6 LSB */
-        a = (int32_t)(((int64_t)r1.a * (x << 6) + (int64_t)r1.b * y1 + (int64_t)r1.c * y2 + (1 << 29)) >> 30);
-        y2 = y1;
-        y1 = a;
-        a = (int32_t)(((int64_t)r2.a * a + (int64_t)r2.b * y3 + (int64_t)r2.c * y4 + (1 << 29)) >> 30);
-        y4 = y3;
-        y3 = a;
-        a = (int32_t)(((int64_t)r3.a * a + (int64_t)r3.b * y5 + (int64_t)r3.c * y6 + (1 << 29)) >> 30);
-        y6 = y5;
-        y5 = a;
-        a = (int32_t)(((int64_t)r4.a * a + (int64_t)r4.b * y7 + (int64_t)r4.c * y8 + (1 << 29)) >> 30);
-        y8 = y7;
-        y7 = clamp(a, -(1 << 28), 1 << 28);             /* int32 state stays far from overflow */
-        s = soft_knee(clamp((int32_t)(((int64_t)y7 * og + (int64_t)(y7 - y8) * ogk) >> 21), -200000, 200000), 24000);
+        xb[i] = x;
         ph += inc;
-        out[i] += voice_amp(s, m, i) << 1;
     }
     v->ph[0] = ph;
-    v->ph[1] = (uint32_t)y7;
-    v->ph[2] = (uint32_t)y8;
     formant_nz = nst;
-    v->s[0] = y1;
-    v->s[1] = y2;
-    v->s[2] = y3;
-    v->s[3] = y4;
-    v->s[4] = y5;
-    v->s[5] = y6;
     v->s[6] = lp;
+    formant_cascade(v, r, xb, 0, out, n, m, og, ogk);
 }
 
 static const preset_t FORMANT_PRESETS[] = {

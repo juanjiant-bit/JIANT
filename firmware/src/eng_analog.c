@@ -68,22 +68,27 @@ static __attribute__((noinline)) void analog_morph(track_t *t, voice_t *v, int32
     const int16_t *p = t->p;
     uint32_t i, inc1 = m->inc, ph0 = v->ph[0], ph1 = v->ph[1], ft = (uint32_t)p[P_FTYPE] & 3u;
     uint32_t inc2 = p[P_E1] || p[P_E7] ? cents_inc(m->pitch16 + p[P_E7] * 16, p[P_E1], 0) : inc1;
-    int32_t m2 = p[P_E2] * 258, m1 = 32767 - m2, nz = p[P_E3] * 200, drv = p[P_E6], kd = 8192 - p[P_E5] * 7600 / 127;
-    int32_t drive = 32768 + drv * 512, cut = (p[P_E4] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) << 2);
+    int32_t m2 = p[P_E2] * 258, m1 = 32767 - m2, nz = p[P_E3] * 200, drv = p[P_E6], kd = tsvf_damp(p[P_E5]);
+    int32_t drive = 32768 + drv * 512, cut = (p[P_E4] << 8) + m->cutoff + (v->pitch16 - 60 * 16) * 4;
     int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
+    int32_t dm = mpos1 - mpos0;
+    int32_t dq = !dm ? 0 : n == CTL ? dm * 8 : dm * 256 / (int32_t)(n ? n : 1u);
+    int32_t mq = mpos0 << 8;
     tsvf_t flt;
-    tsvf_coef(&flt, cut, p[P_E5]);
-    int32_t dq = ((mpos1 - mpos0) << 8) / (int32_t)(n ? n : 1u);
+    amp_ramp_t ar;
+    tsvf_coef_k(&flt, cut, kd);
+    amp_ramp_init(&ar, m);
     for (i = 0; i < n; i++) {
-        int32_t mpos = mpos0 + ((dq * (int32_t)i) >> 8);
+        int32_t mpos = mq >> 8;
         int32_t s = mulq15(an_morph(mpos, ph0, inc1), m1) + mulq15(an_morph(mpos, ph1, inc2), m2);
+        mq += dq;
         ph0 += inc1;
         ph1 += inc2;
         if (nz)
             s += mulq15((int32_t)(noise32(&nst) >> 17) - 16384, nz);
         if (drv)
             s = softclip(((s >> 2) * (drive >> 2)) >> 11);
-        out[i] += voice_amp(soft_knee(svf_mode(&flt, s >> 1, &ic1, &ic2, ft, kd), 16000) << 1, m, i) << 1;
+        *out++ += mulq15(mulq15(soft_knee(svf_mode(&flt, s >> 1, &ic1, &ic2, ft, kd), 16000) << 1, amp_ramp_next(&ar)), VOICE_FS) << 1;
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
@@ -105,13 +110,15 @@ static __attribute__((noinline)) void analog_ext(track_t *t, voice_t *v, int32_t
 {
     const int16_t *p = t->p;
     uint32_t wave = (uint32_t)p[P_E0], i, inc1 = m->inc, ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2], r, inc2, inc3;
-    uint32_t ft = (uint32_t)p[P_FTYPE] & 3u, pw = an_pw(t, m);
+    uint32_t ft = (uint32_t)p[P_FTYPE] & 3u, pw = wave == 4u ? an_pw(t, m) : 0x80000000u;
     int32_t mx = wave >= AW_SYNC ? an_mext(t->mo_cur, m) : 0;   /* (0.6.81) MORPH, SHAPE on SYNC RING SAW3 */
-    int32_t det = p[P_E1] + (wave == AW_SAW3 ? mx * 40 / (127 << 8) : 0), m2 = p[P_E2] * 258, m1 = 32767 - m2, nz = p[P_E3] * 200, drv = p[P_E6], kd = 8192 - p[P_E5] * 7600 / 127;
-    int32_t drive = 32768 + drv * 512, cut = (p[P_E4] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) << 2);
+    int32_t det = p[P_E1] + (wave == AW_SAW3 ? mx * 40 / (127 << 8) : 0), m2 = p[P_E2] * 258, m1 = 32767 - m2, nz = p[P_E3] * 200, drv = p[P_E6], kd = tsvf_damp(p[P_E5]);
+    int32_t drive = 32768 + drv * 512, cut = (p[P_E4] << 8) + m->cutoff + (v->pitch16 - 60 * 16) * 4;
     int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
     tsvf_t flt;
-    tsvf_coef(&flt, cut, p[P_E5]);
+    amp_ramp_t ar;
+    tsvf_coef_k(&flt, cut, kd);
+    amp_ramp_init(&ar, m);
     r = 16u + (uint32_t)det + (wave != AW_SAW3 ? (uint32_t)(mx * 64 / (127 << 8)) : 0u);   /* SYNC / RING: osc 2 at r / 16
                                                          * of osc 1 (1 .. 8.9; 0.6.81: MORPH up to 4 more) */
     inc2 = wave == AW_SAW3 ? cents_inc(m->pitch16 + p[P_E7] * 16, det, 0) : (inc1 >> 4) * r;   /* (SAW3: osc 2 at INT) */
@@ -123,23 +130,37 @@ static __attribute__((noinline)) void analog_ext(track_t *t, voice_t *v, int32_t
     inc3 = wave == AW_SAW3 ? cents_inc(m->pitch16, -det, 0) : 0u;
     if (wave < AW_SYNC)                                 /* (JIANT 0.5: HP BP COMB) the plain WAVEs: osc 2 as analog_render */
         inc2 = det || p[P_E7] ? cents_inc(m->pitch16 + p[P_E7] * 16, det, 0) : inc1;
+    if (!n)
+        return;
     for (i = 0; i < n; i++) {
-        int32_t a = osc_saw(ph0, inc1), b, s;
-        if (wave < AW_SYNC) {
-            switch (wave) {
-            case 1: a = osc_pulse(ph0, inc1, 0x80000000u); b = osc_pulse(ph1, inc2, 0x80000000u); break;
-            case 2: a = osc_tri(ph0); b = osc_tri(ph1); break;
-            case 3: a = osc_sine(ph0); b = osc_sine(ph1); break;
-            case 4: a = osc_pulse(ph0, inc1, pw); b = osc_pulse(ph1, inc2, pw); break;
-            default: b = osc_saw(ph1, inc2); break;
-            }
-        } else if (wave == AW_SAW3) {
+        int32_t a, b, s;
+        switch (wave) {
+        case 1:
+        case 4:
+            a = osc_pulse(ph0, inc1, pw);
+            b = osc_pulse(ph1, inc2, pw);
+            break;
+        case 2:
+            a = osc_tri(ph0);
+            b = osc_tri(ph1);
+            break;
+        case 3:
+            a = osc_sine(ph0);
+            b = osc_sine(ph1);
+            break;
+        case AW_SAW3:
+            a = osc_saw(ph0, inc1);
             b = (osc_saw(ph1, inc2) + osc_saw(ph2, inc3)) >> 1;
             ph2 += inc3;
-        } else if (wave == AW_SYNC) {
-            b = osc_saw(ph1, inc2);
-        } else {
+            break;
+        case AW_RING:
+            a = osc_saw(ph0, inc1);
             b = ((a >> 1) * (osc_sine(ph1) >> 1)) >> 13;   /* RING (32 bits) */
+            break;
+        default:                                            /* SAW and AW_SYNC */
+            a = osc_saw(ph0, inc1);
+            b = osc_saw(ph1, inc2);
+            break;
         }
         ph1 += inc2;
         if (wave == AW_SYNC && ph0 + inc1 < ph0)        /* osc 1 starts a cycle: osc 2 with it */
@@ -150,7 +171,7 @@ static __attribute__((noinline)) void analog_ext(track_t *t, voice_t *v, int32_t
             s += mulq15((int32_t)(noise32(&nst) >> 17) - 16384, nz);
         if (drv)
             s = softclip(((s >> 2) * (drive >> 2)) >> 11);
-        out[i] += voice_amp(soft_knee(svf_mode(&flt, s >> 1, &ic1, &ic2, ft, kd), 16000) << 1, m, i) << 1;
+        *out++ += mulq15(mulq15(soft_knee(svf_mode(&flt, s >> 1, &ic1, &ic2, ft, kd), 16000) << 1, amp_ramp_next(&ar)), VOICE_FS) << 1;
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
@@ -165,24 +186,27 @@ static __attribute__((noinline)) void analog_render(track_t *t, voice_t *v, int3
     const int16_t *p = t->p;
     uint32_t wave = (uint32_t)p[P_E0], i;
     int32_t det = p[P_E1], mix = p[P_E2], noise = p[P_E3];
-    int32_t cut = (p[P_E4] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) << 2);
+    int32_t cut = (p[P_E4] << 8) + m->cutoff + (v->pitch16 - 60 * 16) * 4;
     tsvf_t flt;
     int32_t drive = 32768 + p[P_E6] * 512;                       /* 1x .. 3x */
     uint32_t inc1 = m->inc;
     uint32_t inc2 = det || p[P_E7] ? cents_inc(m->pitch16 + p[P_E7] * 16, det, 0) : inc1;   /* (JIANT 0.4) osc 2: INT
                                                          * semitones away, DTN cents */
-    uint32_t pw = an_pw(t, m);
+    uint32_t pw = wave == 4u ? an_pw(t, m) : 0x80000000u;
     int32_t m2 = mix * 258, m1 = 32767 - m2;                    /* osc mix Q15 */
     int32_t nz = noise * 200, drv = p[P_E6];
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1];                  /* state in locals: out[] may alias v->s[] */
     int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
+    amp_ramp_t ar;
     tsvf_coef(&flt, cut, p[P_E5]);
+    amp_ramp_init(&ar, m);
     for (i = 0; i < n; i++) {
         int32_t a, b, s;
         switch (wave) {
         case 1:
-            a = osc_pulse(ph0, inc1, 0x80000000u);
-            b = osc_pulse(ph1, inc2, 0x80000000u);
+        case 4:
+            a = osc_pulse(ph0, inc1, pw);
+            b = osc_pulse(ph1, inc2, pw);
             break;
         case 2:
             a = osc_tri(ph0);
@@ -191,10 +215,6 @@ static __attribute__((noinline)) void analog_render(track_t *t, voice_t *v, int3
         case 3:
             a = osc_sine(ph0);
             b = osc_sine(ph1);
-            break;
-        case 4:
-            a = osc_pulse(ph0, inc1, pw);
-            b = osc_pulse(ph1, inc2, pw);
             break;
         default:
             a = osc_saw(ph0, inc1);
@@ -208,16 +228,8 @@ static __attribute__((noinline)) void analog_render(track_t *t, voice_t *v, int3
             s += mulq15((int32_t)(noise32(&nst) >> 17) - 16384, nz);
         if (drv)
             s = softclip(((s >> 2) * (drive >> 2)) >> 11);   /* pre-shifts: drive is up to 3x, no overflow */
-        {   /* filter, linear up to half scale, then a soft knee (only resonance peaks saturate); soft_knee()
-             * written out: the host compiler makes this loop 1 % slower with the call */
-            int32_t y = tsvf_lp(&flt, s >> 1, &ic1, &ic2), a = y < 0 ? -y : y;
-            if (a > 16000) {
-                a = 16000 + (softclip((a - 16000) * 2) >> 1);
-                y = y < 0 ? -a : a;
-            }
-            s = y << 1;
-        }
-        out[i] += voice_amp(s, m, i) << 1;
+        s = soft_knee(tsvf_lp(&flt, s >> 1, &ic1, &ic2), 16000) << 1;
+        *out++ += mulq15(mulq15(s, amp_ramp_next(&ar)), VOICE_FS) << 1;
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;

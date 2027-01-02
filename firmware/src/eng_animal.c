@@ -92,10 +92,14 @@ static int32_t an_cut(int32_t p16) { return (((p16 - 1104) * 4785) >> 8) + 13909
 static int32_t an_rck(int32_t l)
 {
     int32_t a = l >> 8, l2 = (a * a) >> 8, l3 = ((l2 >> 8) * a) >> 8;
-    return l - (l2 >> 1) + (l3 / 6);
+    return l - (l2 >> 1) + (int32_t)(((uint64_t)(uint32_t)l3 * 0x2AAAAAABULL) >> 32);
 }
 /* TEMP, degrees C: the rates as a Q8 of 22 C's (Dolbear: linear above ~3 C) */
-static int32_t an_temp(int32_t v) { int32_t s = (clamp(v, 0, 40) - 3) * 256 / 19; return s < 26 ? 26 : s; }
+static int32_t an_temp(int32_t v)
+{
+    v = clamp(v, 0, 40);
+    return v <= 4 ? 26 : (((v - 3) << 8) * 6899) >> 17;
+}
 /* the register: SIZE 64 as played, a semitone a step (smaller: higher) */
 static int32_t an_reg(const int16_t *p) { return (64 - p[P_E3]) * 16; }
 
@@ -173,7 +177,7 @@ static int32_t cmos_block(const track_t *t, voice_t *v)
     lw = AN_LW[ah >> 3] + (((AN_LW[(ah >> 3) + (ah < 64)] - AN_LW[ah >> 3]) * (ah & 7)) >> 3);
     rf = (rf * (256 + ((touch * 5) >> 10))) >> 8;   /* (the touch: x1 .. x1.6) */
     inc = (LFO_INC[p[P_E5] & 127] >> 8) * (uint32_t)rf;
-    d8 = 38 + p[P_E3] * 179 / 127;
+    d8 = 38 + (((int32_t)clamp(p[P_E3], 0, 127) * 23093) >> 14);
     la = (int32_t)((((inc >> 12) * (uint32_t)lw) >> 8) * 256u / (uint32_t)d8);
     lb = (int32_t)((((inc >> 12) * (uint32_t)lw) >> 8) * 256u / (uint32_t)(256 - d8));
     if (sg) {
@@ -194,10 +198,13 @@ static int32_t cmos_block(const track_t *t, voice_t *v)
     }
     vs = clamp(vs, 0, AN_V1);
     x15 = clamp((vs - vtl) / (((vth - vtl) >> 15) | 1), 0, 32767);
-    gamt = clamp((40 - p[P_E7]) * 127 / 20, 0, 127);   /* FM 0 .. 20: the gate full (silent between), then less */
-    famt = clamp(p[P_E7] * 127 / 20, 0, 127);           /* .. 0 .. 20: the sweep in */
+    {
+        int32_t e7 = clamp(p[P_E7], 0, 40);
+        gamt = clamp(((40 - e7) * 6503) >> 10, 0, 127);   /* FM 0 .. 20: the gate full (silent between), then less */
+        famt = clamp((e7 * 6503) >> 10, 0, 127);          /* .. 0 .. 20: the sweep in */
+    }
     /* the sweep: up to 2 octaves at full HYST; up from below to the key (HYST > 0) or down from above */
-    v->s[6] = (((ah * famt * 6) / 127) * (32767 - x15) >> 15) * (h < 0 ? 1 : -1);
+    v->s[6] = (((((ah * famt) * 12385) >> 18) * (32767 - x15)) >> 15) * (h < 0 ? 1 : -1);
     lvl = !sg ? 0 : ss ? 32767 : 32767 - gamt * 258;
     v->s[2] = vs;
     v->s[3] = (v->s[3] & ~0xFFFFFF) | (vg & 0xFFFFFF);
@@ -277,12 +284,32 @@ static int32_t an_hook(const voice_t *v, int32_t depth16)
     return -((depth16 * an_exp2n(-((u * 23637) >> 16))) >> 15);
 }
 
+/* CMOS fast relaxation edge (cold path, once per half-cycle): polyBLEP residual + re-anchored curve */
+static __attribute__((noinline)) int32_t an_cmos_edge(uint32_t *sfp, int32_t *vfp, int32_t vp, int32_t ku, int32_t *ydp)
+{
+    uint32_t sf = *sfp;
+    int32_t vf = *vfp;
+    int32_t vt = sf ? AN_VTH : AN_VTL, ov = sf ? vf - vt : vt - vf, dv = sf ? vf - vp : vp - vf;
+    int32_t d = clamp((ov << 7) / ((dv >> 8) | 1), 0, 32767), e = 32768 - d, h, st, T, kk;
+    sf ^= 1u;
+    T = sf ? AN_V1 : 0;
+    kk = sf ? ku : ku + (ku >> 2) + (ku >> 5);
+    st = (((T - vt) >> 10) * kk) >> 8;
+    *vfp = vt + (((st >> 7) * d) >> 8);
+    h = sf ? 2 * AN_SQ : -2 * AN_SQ;
+    *ydp += (h * ((d * d) >> 15)) >> 16;                 /* the sample before: + H d^2 / 2 */
+    *sfp = sf;
+    return (sf ? AN_SQ : -AN_SQ) - ((h * ((e * e) >> 15)) >> 16);   /* this one: - H (1 - d)^2 / 2 */
+}
+
 /* ------------------------------------------------------------------ render --- */
 static void animal_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
     uint32_t mode = an_mode(p), i;
     int32_t env = v->s[3] & 0xFFFF;
+    amp_ramp_t ar;
+    amp_ramp_init(&ar, m);
     switch (mode) {
     case AN_CMOS: {
         uint32_t bits = (uint32_t)v->s[5], sf = bits & 1u, sf2 = (bits >> 1) & 1u, inc;
@@ -294,10 +321,13 @@ static void animal_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         kn = clamp(an_rck(clamp(l, 0, AN_V1 / 4)) >> 6, 1, 1 << 16);
         if (!kc)
             kc = kn;
-        dk = (kn - kc) / (int32_t)CTL;
+        {
+            int32_t d = kn - kc;
+            dk = (d + ((d >> 31) & (CTL - 1))) >> CTL_LOG2;
+        }
         if (cpl) {                                       /* COUPLE: a second fast one, 0.5 .. 0.87 x, pulling both ways */
             ck = (kn * cpl) >> 8;
-            k2 = (kn * (128 + cpl * 95 / 127)) >> 8;
+            k2 = (kn * (128 + ((clamp(cpl, 0, 127) * 766) >> 10))) >> 8;
             ck2 = (k2 * cpl) >> 8;
         }
         for (i = 0; i < n; i++) {
@@ -306,18 +336,8 @@ static void animal_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                 kk += sf2 ? ck : -ck;
             vf += (((T - vf) >> 10) * kk) >> 8;
             y = sf ? AN_SQ : -AN_SQ;
-            if (sf ? vf >= AN_VTH : vf <= AN_VTL) {      /* an edge, d of a sample ago: back on the curve, BLEP'd */
-                int32_t vt = sf ? AN_VTH : AN_VTL, ov = sf ? vf - vt : vt - vf, dv = sf ? vf - vp : vp - vf;
-                int32_t d = clamp((ov << 7) / ((dv >> 8) | 1), 0, 32767), e = 32768 - d, h, st;
-                sf ^= 1u;
-                T = sf ? AN_V1 : 0;
-                kk = sf ? ku : ku + (ku >> 2) + (ku >> 5);
-                st = (((T - vt) >> 10) * kk) >> 8;
-                vf = vt + (((st >> 7) * d) >> 8);
-                h = sf ? 2 * AN_SQ : -2 * AN_SQ;
-                yd += (h * ((d * d) >> 15)) >> 16;      /* the sample before: + H d^2 / 2 */
-                y = (sf ? AN_SQ : -AN_SQ) - ((h * ((e * e) >> 15)) >> 16);   /* this one: - H (1 - d)^2 / 2 */
-            }
+            if (sf ? vf >= AN_VTH : vf <= AN_VTL)        /* an edge, d of a sample ago: back on the curve, BLEP'd */
+                y = an_cmos_edge(&sf, &vf, vp, ku, &yd);
             o = yd;
             yd = y;
             if (cpl) {
@@ -328,7 +348,7 @@ static void animal_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             }
             lp += ((o - lp) * 12000) >> 15;              /* the breadboard and its speaker, ~3.3 kHz */
             dc += (lp - dc) >> 9;                        /* the coupling capacitor */
-            out[i] += voice_amp((lp - dc) << 1, m, i);
+            out[i] += mulq15(mulq15((lp - dc) << 1, amp_ramp_next(&ar)), VOICE_FS);
             kc += dk;
         }
         v->ph[0] = (uint32_t)vf;
@@ -372,7 +392,7 @@ static void animal_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             v2 = ic2 + ((c.a2 * ic1 + c.a3 * v3 + 4096) >> 13);
             ic1 = clamp(2 * v1 - ic1, -150000, 150000);
             ic2 = clamp(2 * v2 - ic2, -150000, 150000);
-            out[i] += voice_amp(soft_knee(((v1 >> 1) * og) >> 10, 26000), m, i);
+            out[i] += mulq15(mulq15(soft_knee(((v1 >> 1) * og) >> 10, 26000), amp_ramp_next(&ar)), VOICE_FS);
         }
         v->ph[0] = ph;
         v->s[0] = ic1;
@@ -385,7 +405,7 @@ static void animal_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         uint32_t ph = v->ph[0], inc, isyl = (LFO_INC[p[P_E5] & 127] >> 8) * (uint32_t)an_temp(p[P_E7]);
         int32_t r0 = clamp((int32_t)v->ph[1], 0, 24000), r = r0, rng = v->s[7], jw = (int32_t)v->ph[2], dep, mu, pr, hs, k, a2;
         /* the pressure: the syllable's arch x PRESS x the velocity; mu: past the threshold (0.2), with CHAOS's noise */
-        pr = (env * ((p[P_E1] * 258 * (40 + (v->vel * 60 >> 7))) / 100)) >> 15;
+        pr = (env * (int32_t)(((uint64_t)(uint32_t)(p[P_E1] * 258 * (40 + (v->vel * 60 >> 7))) * 42949673ULL) >> 32)) >> 15;
         mu = pr - 6554 + ((((int32_t)noise32(&rng) >> 17) * p[P_E2]) >> 9);
         hs = 5000 + (int32_t)(isyl >> 13);              /* the growth a step (8 samples): faster for fast trills */
         hs = hs > 16000 ? 16000 : hs;
@@ -411,7 +431,7 @@ static void animal_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                 y += (sine_i(ph << 1) * a2) >> 15;
             ph += inc;
             r += k;
-            out[i] += voice_amp(y + (y >> 1), m, i);
+            out[i] += mulq15(mulq15(y + (y >> 1), amp_ramp_next(&ar)), VOICE_FS);
         }
         v->ph[0] = ph;
         v->ph[2] = (uint32_t)jw;
@@ -438,7 +458,7 @@ static void animal_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             int32_t x = osc_pulse(ph, inc, pw);
             ph += inc;
             lp += ((x - lp) * lk) >> 15;
-            out[i] += voice_amp(lp << 1, m, i);
+            out[i] += mulq15(mulq15(lp << 1, amp_ramp_next(&ar)), VOICE_FS);
         }
         v->ph[0] = ph;
         v->ph[1] = (uint32_t)dr;
@@ -492,7 +512,7 @@ static void animal_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             a2 = clamp(2 * v1 - a2, -150000, 150000);
             b2 = clamp(2 * v2 - b2, -150000, 150000);
             y += v1 - (v1 >> 2);
-            out[i] += voice_amp(soft_knee(y + (y >> 1), 26000), m, i);
+            out[i] += mulq15(mulq15(soft_knee(y + (y >> 1), 26000), amp_ramp_next(&ar)), VOICE_FS);
         }
         v->ph[0] = ph;
         v->ph[1] = lx | par << 31;

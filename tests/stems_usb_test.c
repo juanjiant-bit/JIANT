@@ -315,6 +315,14 @@ int main(void)
     uint32_t k, m;
     printf("-- USB STEMS / STEMS+IN at 44.1 kHz: minutes of the stream into the app's lanes (uac_service at %u Hz)\n",
            UAC_POLL_HZ);
+    /* On a rate/layout switch, render_start can defer priming until the
+     * previous core 1 resampler job finishes. Its ring must stay untouched. */
+    reset(10, 0, 0);
+    uac.feed = 1;
+    uac.go = 0;
+    ua_ring[0] = 0x12345678u;
+    uac_tap8(32);
+    check("unprimed STEMS+IN leaves the outstanding half alone", ua_w == 0 && ua_ring[0] == 0x12345678u);
     M.fs = 44117.6;
     M.load = 0.70;
     M.p_late = 0.043;

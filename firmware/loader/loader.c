@@ -50,9 +50,9 @@ static void ldr_poll(void)                          /* USB at ~2 kHz, watchdog *
 {
     static uint32_t last;
     uint32_t now = fm1_ticks();
-    fm1_wdt_feed();
     if (now - last >= 500u * FM1_TICKS_PER_US) {
         last = now;
+        fm1_wdt_feed();
         usb_poll();
     }
 }

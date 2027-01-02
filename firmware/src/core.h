@@ -64,7 +64,9 @@ enum {
 typedef struct {
     const char *label;
     uint8_t fmt;
-    int16_t min, max, def;
+    int8_t min;
+    uint8_t max;                /* BPM reaches 240 */
+    int8_t def;
     const char *const *names;   /* F_ENUM */
     const char *unit;           /* F_INT / F_ENUM optional unit */
 } param_desc_t;
@@ -308,11 +310,11 @@ typedef struct {
     uint8_t kfade;               /* (0.6.74) stage 4: the fade's blocks so far (voice.c env_tick) */
     uint16_t fin_d;              /* (0.6.81) a chord glide's new note fading in (seq.c chord_glide); 0.6.82: as its glide
                                   * goes, the distance it set out from (1/16 st; 0 none) */
+    int16_t env_out;             /* last control-rate amplitude, Q15 (0..32767) */
+    int16_t pitch16, pitch_cur;  /* 1/16 semitone, with glide */
+    int16_t fine;                /* unison detune: phase increment * (1 + fine / 4096) */
     int32_t env;                 /* Q24 */
-    int32_t env_out;             /* last control-rate amplitude, Q15 */
-    int32_t pitch16, pitch_cur;  /* 1/16 semitone, with glide */
     int32_t gstep;               /* glide TIME mode: 1/16 st per control tick, Q8 (0.6.82: slow glides smooth), 0 = RATE */
-    int32_t fine;                /* unison detune: phase increment * (1 + fine / 4096) */
     uint32_t ph[3];
     int32_t s[8];                /* engine state (filters, envs) */
     uint32_t age;
@@ -728,6 +730,14 @@ static track_t trk[NTRK];        /* the instrument: four parts */
 static song_t song;
 #define TSEL (&trk[song.sel])    /* the selected track */
 
+/* exact multiply-shift track index (0..NTRK-1) without hardware divide */
+static inline uint32_t trk_index(const track_t *t)
+{
+    uint32_t d = (uint32_t)((const uint8_t *)t - (const uint8_t *)trk);
+    uint32_t m = (uint32_t)((1ULL << 32) / sizeof(track_t)) + 1u;
+    return (uint32_t)(((uint64_t)d * m) >> 32);
+}
+
 /* SWING of a track's step clock: the track's own plus the global one, at most 100 (#31). The sequencer
  * (seq.c step_samples) and the SLICER (slicer.c sl_enter) both time steps with it. At 100 the even
  * steps are 1.4 x the straight length and the odd ones 0.6 x. */
@@ -740,7 +750,10 @@ static inline int32_t track_swing(const track_t *t)
 /* the length of step idx of a straight length `base`, swung: even steps longer, odd ones shorter */
 static inline uint32_t swing_step_len(const track_t *t, uint32_t base, uint32_t idx)
 {
-    int32_t sw = track_swing(t) * (int32_t)base / 250;
+    int32_t sw = track_swing(t);
+    if (!sw)
+        return base;
+    sw = sw * (int32_t)base / 250;
     return base + (uint32_t)((idx & 1u) ? -sw : sw);
 }
 

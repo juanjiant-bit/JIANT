@@ -67,7 +67,7 @@ static void btn_used(uint32_t b)
 }
 /* every pass: while the button of a page jump is held its layer stays shut (no map at HOLD, no tap when let go), its
  * page taps too; let go: free again */
-static void pj_hold(void)
+static __attribute__((noinline)) void pj_hold(void)
 {
     if (pj_btn == 0xFFu)
         return;
@@ -369,7 +369,7 @@ static void smk_pads_out(uint32_t lit, uint32_t blink, uint32_t mid, uint32_t di
     }
     padled_flush();                                     /* (only when a colour changed: ~0.8 ms) */
 }
-static void ui_leds(void)
+static __attribute__((noinline)) void ui_leds(void)
 {
     uint8_t on[SMK_NLED] = {0}, br[SMK_NLED] = {0};
     uint32_t k, c, g, kb, beat, sc, sr = 0, blink = (fm1_ms / 500u) & 1u;
@@ -411,7 +411,7 @@ static void ui_leds(void)
 #undef SMK_LED
 }
 #else
-static void ui_leds(void)
+static __attribute__((noinline)) void ui_leds(void)
 {
     uint8_t nl[FM1_NCOL] = {0}, nd[FM1_NCOL] = {0}, own[FM1_NCOL] = {0}, og[FM1_NCOL] = {0}, nb[FM1_NCOL] = {0};
     uint8_t nm[FM1_NCOL] = {0}, sg[FM1_NCOL] = {0}, sm[FM1_NCOL] = {0};
@@ -518,6 +518,34 @@ static int32_t accel(uint32_t role, int32_t s, int32_t range)
     return s * (int32_t)m;
 }
 
+static uint8_t clamp_u8(int32_t v, int32_t lo, int32_t hi) { return (uint8_t)clamp(v, lo, hi); }
+static uint8_t step_u8(uint32_t v, int32_t s, int32_t hi) { return (uint8_t)clamp((int32_t)v + (s > 0 ? 1 : -1), 0, hi); }
+static int32_t step_clamp(int32_t v, int32_t s, int32_t lo, int32_t hi) { return clamp(v + (s > 0 ? 1 : -1), lo, hi); }
+static __attribute__((noinline)) int stop_to_edit(void)
+{
+    if (!chain_busy())
+        return 0;
+    ui_message("STOP TO EDIT");
+    return 1;
+}
+static __attribute__((noinline)) int stop_to_save(void)
+{
+    if (!transport_busy())
+        return 0;
+    ui_message("STOP TO SAVE");
+    return 1;
+}
+static __attribute__((noinline)) int32_t param_turn_e(const param_desc_t *d, int32_t v, uint32_t role, int32_t steps)
+{
+    return param_turn(d, v, accel(role, steps, d->fmt == F_ENUM ? 0 : d->max - d->min));
+}
+static void hot_mark(uint32_t k)
+{
+    ui.hot_col = (uint8_t)k;
+    ui.hot_t = 40;
+    ui.knob_ms = fm1_ms;
+}
+
 /* (0.9.18) the LFO's MODE (mode 1) or PHASE turned to v (params.c ID_LMODE, ID_LPHS): FREE stores PHASE -1, keeping
  * TRIG's phase in lfo_ph_mem for TRIG again; FREE begun fades the LFO in from 0 (its FADE, once: it is turned on) */
 static void lfo_view_put(track_t *t, int mode, int32_t v)
@@ -546,7 +574,7 @@ static void knob_cap(track_t *t, uint32_t id)
 /* MIXER page: KNOB 1 LEVEL, 2 PAN, 3 REV send of the selected track (the track itself is ALGORITHM's, on every page),
  * (0.9.1) KNOB 4 the master DJ FILTER (G_DJF: was the track's MUTE, which the GLO layer's black keys latch, as before).
  * Pattern length stays on SEQ. */
-static void tracks_edit(uint32_t slot, int32_t steps)
+static __attribute__((noinline)) void tracks_edit(uint32_t slot, int32_t steps)
 {
     track_t *t = TSEL;
     int16_t *vp;
@@ -586,7 +614,7 @@ static int roll_on(void)
  * starts the transport too (live recording), except on STEP's piano roll (1.2, Discussion #133): there it arms step
  * recording and the transport stays stopped: the keys write the cursor step (seq_entry), PLAY then records live.
  * Armed and playing, STEP's keys record live (at the play head) instead of writing the cursor step */
-static int rec_tap(void)                                /* 1: the arming changed */
+static __attribute__((noinline)) int rec_tap(void)                                /* 1: the arming changed */
 {
     uint8_t bit = (uint8_t)(1u << song.sel);
     if (chain_busy()) {
@@ -645,22 +673,22 @@ static void page_go(int32_t d)
 
 /* the grid's knobs: 1 STEP (the cursor), 2 LANE, 3 HIT and 4 ACC of the lane at the cursor (right on, left off; 0.8.5:
  * HIT on along its modes, ui.c GRID_HIT) */
-static void grid_edit(uint32_t slot, int32_t steps)
+static __attribute__((noinline)) void grid_edit(uint32_t slot, int32_t steps)
 {
     if (slot == 0u)
         cursor_turn(steps);
     else if (slot == 1u)
-        ui.lane = (uint8_t)clamp((int32_t)ui.lane + (steps > 0 ? 1 : -1), 0, NLANE - 1);
+        ui.lane = step_u8(ui.lane, steps, NLANE - 1);
     else if (slot == 2u)
         grid_hit_set(TSEL, ui.cursor, ui.lane,
-                     (uint32_t)clamp((int32_t)grid_hit_of(&TSEL->step[ui.cursor], ui.lane) + (steps > 0 ? 1 : -1), 0, LM_N));
+                     step_u8(grid_hit_of(&TSEL->step[ui.cursor], ui.lane), steps, LM_N));
     else
         grid_acc(TSEL, ui.cursor, ui.lane, steps > 0);
 }
 
 /* the keys on the grid (presses): a white key toggles the selected lane at its step of the page (its accent
  * while ACC is held) and puts the cursor there; a lane key selects the lane (seq.c plays it); the page keys */
-static void grid_keys(uint32_t pressed)
+static __attribute__((noinline)) void grid_keys(uint32_t pressed)
 {
     uint32_t k, len = (uint32_t)TSEL->p[P_SLEN];
     for (k = 0; k < 27u; k++) {
@@ -669,7 +697,7 @@ static void grid_keys(uint32_t pressed)
             continue;
         if (!key_black(k)) {
             uint32_t i = ui.bank * 16u + p;
-            if (chain_busy()) { ui_message("STOP TO EDIT"); continue; }
+            if (stop_to_edit()) continue;
             if (i >= len)
                 continue;                               /* past LEN: no step there */
             {   /* a hit (an accent) there goes when the key is let go, unless it was held for a lock (lock_keys) */
@@ -722,7 +750,7 @@ static uint64_t lock_held(void)
 }
 
 /* each pass, before the grid's keys: a hit pressed on goes once its key is let go (plk_rm, grid_keys) */
-static void lock_keys(void)
+static __attribute__((noinline)) void lock_keys(void)
 {
     uint64_t gone = ui.plk_rm & ~lock_held();
     uint32_t i;
@@ -738,15 +766,13 @@ static void lock_keys(void)
 
 /* KNOB k turned s with the steps `held` held: each gets (or changes) its lock of lock_id(k), from its lock or the
  * sound's own value */
-static void lock_turn(uint32_t k, int32_t s, uint64_t held)
+static __attribute__((noinline)) void lock_turn(uint32_t k, int32_t s, uint64_t held)
 {
     track_t *t = TSEL;
     uint32_t id = lock_id(k), i;
     const param_desc_t *d;
-    if (chain_busy()) {
-        ui_message("STOP TO EDIT");
+    if (stop_to_edit())
         return;
-    }
     if (id == 0xFFu)
         return;                                         /* (an empty card: nothing to lock) */
     ui.plk_rm &= ~held;                                 /* (held for a lock: its hit stays) */
@@ -766,7 +792,7 @@ static void lock_turn(uint32_t k, int32_t s, uint64_t held)
 /* (0.9.12) a step held + SELECT: the page KNOB 1..4 lock, a detent a page along lock_chain (no wrap; from a page out of
  * it, HOME's four or ENV LFO FX: its first). It stays the page shown last for the locks (the next hold starts on it)
  * and EDIT's page last shown; the cards show its four, the footer LOCK . page and n/N */
-static void lock_select(int32_t s)
+static __attribute__((noinline)) void lock_select(int32_t s)
 {
     uint8_t v[16];
     uint32_t at, n = lock_chain(v, &at);
@@ -779,7 +805,7 @@ static void lock_select(int32_t s)
 }
 
 /* [EDIT] with the steps `held` held: their locks go */
-static void lock_clear(uint64_t held)
+static __attribute__((noinline)) void lock_clear(uint64_t held)
 {
     uint32_t i, n = 0;
     ui.plk_rm &= ~held;
@@ -828,7 +854,7 @@ static void note_drop(step_t *st, uint32_t j)           /* note j out of the ste
     if (st->n) st->note[--st->n] = 0;
     if (!st->n && !st->hit) st->time = ST_REST;
 }
-static void note_edit(uint32_t slot, int32_t steps)
+static __attribute__((noinline)) void note_edit(uint32_t slot, int32_t steps)
 {
     track_t *t = TSEL;
     uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u, c = ui.cursor, i;
@@ -838,13 +864,13 @@ static void note_edit(uint32_t slot, int32_t steps)
         f = 0;
     switch (slot) {
     case 0:                                             /* FOCUS: ALL, 1 .. the chord's notes */
-        ui.pr_focus = (uint8_t)clamp((int32_t)f + (steps > 0 ? 1 : -1), 0, st->time == ST_NOTE ? (int32_t)st->n : 0);
+        ui.pr_focus = step_u8(f, steps, st->time == ST_NOTE ? (int32_t)st->n : 0);
         break;
     case 1:                                             /* PITCH */
         if (st->time != ST_NOTE || !st->n) { ui_message("NO NOTE HERE"); break; }
         for (i = 0; i < st->n; i++)
             if (!f || i == f - 1u)
-                st->note[i] = (uint8_t)clamp(st->note[i] + steps, 1, 127);
+                st->note[i] = clamp_u8(st->note[i] + steps, 1, 127);
         last_note = st->note[f ? f - 1u : 0u];
         break;
     case 2: {                                           /* MOVE, a step a detent */
@@ -852,22 +878,21 @@ static void note_edit(uint32_t slot, int32_t steps)
         if (st->time != ST_NOTE || !st->n) { ui_message("NO NOTE HERE"); break; }
         if (!f) {                                       /* the chord and its TIEs change places with the step beside */
             uint32_t l = note_len(t, c, len), k;
-            step_t blk[NSTEP], other;
+            step_t other;
             if (l >= len) break;
-            for (k = 0; k < l; k++) blk[k] = t->step[(c + k) % len];
             if (dir > 0) {
                 uint32_t nx = (c + l) % len, nl = note_len(t, nx, len);
                 if (t->step[nx].time == ST_NOTE && nl > 1u) { ui_message("BLOCKED: A LONG NOTE"); break; }
                 other = t->step[nx];
                 if (other.time == ST_TIE) { other.time = ST_REST; other.n = 0; }
+                for (k = l; k > 0u; k--) t->step[(c + k) % len] = t->step[(c + k - 1u) % len];
                 t->step[c] = other;
-                for (k = 0; k < l; k++) t->step[(c + 1u + k) % len] = blk[k];
                 ui.cursor = (uint8_t)((c + 1u) % len);
             } else {
                 uint32_t pv = (c + len - 1u) % len;
                 if (t->step[pv].time == ST_TIE) { ui_message("BLOCKED: A LONG NOTE"); break; }
                 other = t->step[pv];
-                for (k = 0; k < l; k++) t->step[(pv + k) % len] = blk[k];
+                for (k = 0; k < l; k++) t->step[(pv + k) % len] = t->step[(c + k) % len];
                 t->step[(pv + l) % len] = other;
                 ui.cursor = (uint8_t)pv;
             }
@@ -904,7 +929,7 @@ static void micro_edit(int32_t steps)
     if (st->time != ST_NOTE || (!st->n && !st->hit)) { ui_message("NO NOTE HERE"); return; }
     ST_MICRO_SET(st, clamp(ST_MICRO(st) + accel(EN_K4, steps, MICRO_MAX - MICRO_MIN), MICRO_MIN, MICRO_MAX));
 }
-static void step_edit(uint32_t slot, int32_t steps)
+static __attribute__((noinline)) void step_edit(uint32_t slot, int32_t steps)
 {
     step_t *st = &TSEL->step[ui.cursor];
     uint32_t i;
@@ -955,7 +980,7 @@ static void step_edit(uint32_t slot, int32_t steps)
     }
     default: {                                            /* FLAG: - / ACC / SLD / A+S */
         uint32_t f = (st->flags & SF_ACCENT ? 1u : 0u) | (st->flags & SF_SLIDE ? 2u : 0u);
-        f = (uint32_t)clamp((int32_t)f + (steps > 0 ? 1 : -1), 0, 3);
+        f = step_u8(f, steps, 3);
         st->flags = (uint8_t)((st->flags & ~(SF_ACCENT | SF_SLIDE)) | (f & 1u ? SF_ACCENT : 0u) | (f & 2u ? SF_SLIDE : 0u));
         break;
     }
@@ -967,14 +992,14 @@ static void step_edit(uint32_t slot, int32_t steps)
  * (x2..x8, a shape, a pitch step: ui.c rat_ui_set); a component is one at a time: turning to OFF or CHANCE takes it
  * away. (0.6.82) COMP 2: the step's second component the same way (no CHANCE there; its RATCH an ECHO). KNOB 4: EVERY
  * (0.6.92), but an ARP's LAP (0.9.17), RATCH's DIV x PITCH (0.9.18) and WALK's RATE (0.6.98) */
-static void comp_knob(uint32_t slot, int32_t steps)
+static __attribute__((noinline)) void comp_knob(uint32_t slot, int32_t steps)
 {
     step_t *st = &TSEL->step[ui.cursor];
     uint32_t v = comp_view(), k = comp_slot();
     int32_t d = clamp(steps, -4, 4), e = steps > 0 ? 1 : -1;
     uint8_t *cp = k == 1u ? &st->comp2 : &st->comp, *ap = k == 1u ? &st->carg2 : &st->carg;
     if (slot == 0u) { cursor_turn(steps); return; }
-    if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+    if (stop_to_edit()) return;
     if (slot == 3u && !(v == COMP_ARPQ && k == 0u) && v != COMP_ARPN && v != COMP_RATCH && v != COMP_WALK &&
         v != COMP_OCT) {
         uint32_t i;                                     /* (0.6.92) EVERY: the step's components' loops, in the knob's order */
@@ -1043,6 +1068,7 @@ static void comp_knob(uint32_t slot, int32_t steps)
 static uint32_t tl_len(const track_t *t);
 static void tl_take(const track_t *t);
 static void tl_shift(track_t *t, uint32_t len, uint32_t d);
+static uint32_t tl_stretch_src(track_t *t, int32_t k, const step_t *src);
 static uint32_t tl_stretch(track_t *t, int32_t k);
 static uint32_t tl_repeat(track_t *t, uint32_t k);
 static struct {
@@ -1051,30 +1077,40 @@ static struct {
                                                          * stretches the repeats) */
     int16_t len;
     uint32_t sig;                                       /* the result's steps: another sig, the user edited: a new base */
-    step_t step[NSTEP];
-    motion_store_t mo;
+    union {
+        struct {
+            step_t step[NSTEP];
+            motion_store_t mo;
+        } shp;
+        struct {                                        /* what CANCEL puts back (the sound: undo_sound) */
+            step_t step[NSTEP];
+            int16_t slen, v[9], g[6];
+            const char *msg;
+        } dk;
+    } u;
 } shp_base;
-static void shape_apply(uint32_t which)
+static __attribute__((noinline)) void shape_apply(uint32_t which)
 {
     track_t *t = TSEL;
     uint32_t was, n, f;
     char m[24];
-    if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+    if (stop_to_edit()) return;
     if (!shp_base.valid || shp_base.trk != song.sel || shp_base.sig != steps_sig(t) || shp_base.which != which) {   /* the
                                                          * base: as it is now (the other knob's result included) */
         undo_mark();
         shp_base.valid = 1; shp_base.trk = (uint8_t)song.sel; shp_base.len = t->p[P_SLEN]; shp_base.which = (uint8_t)which;
-        memcpy(shp_base.step, t->step, sizeof shp_base.step);
-        f = motion_guard(); memcpy(&shp_base.mo, &motion, sizeof shp_base.mo); motion_unguard(f);
+        memcpy(shp_base.u.shp.step, t->step, sizeof shp_base.u.shp.step);
+        f = motion_guard(); memcpy(&shp_base.u.shp.mo, &motion, sizeof shp_base.u.shp.mo); motion_unguard(f);
         if (which == 0u) shp_r = 0; else shp_i = 7;    /* (the other knob's pick starts over) */
     } else {                                            /* back to the base, then the new pick (as the tools write:
                                                          * straight into the steps, the automation with them) */
-        memcpy(t->step, shp_base.step, sizeof t->step);
+        memcpy(t->step, shp_base.u.shp.step, sizeof t->step);
         t->p[P_SLEN] = shp_base.len;
-        f = motion_guard(); memcpy(&motion, &shp_base.mo, sizeof motion); RING_PUBLISH(); motion_unguard(f);
+        f = motion_guard(); memcpy(&motion, &shp_base.u.shp.mo, sizeof motion); RING_PUBLISH(); motion_unguard(f);
     }
     was = (uint32_t)clamp(shp_base.len, 1, NSTEP);
-    n = which == 0u ? (shp_k() == 1 ? was : tl_stretch(t, shp_k())) : (shp_rep() == 1u ? was : tl_repeat(t, shp_rep()));
+    n = which == 0u ? (shp_k() == 1 ? was : tl_stretch_src(t, shp_k(), shp_base.u.shp.step))
+                    : (shp_rep() == 1u ? was : tl_repeat(t, shp_rep()));
     shp_base.sig = steps_sig(t);
     if (!n) { ui_message("LEN 64: NO ROOM"); return; }
     str_cpy(m, "LEN ", sizeof m); fmt_int(m + 4, (int32_t)was); str_cpy(m + str_len(m), " > ", 4);
@@ -1082,14 +1118,14 @@ static void shape_apply(uint32_t which)
     if (which == 0u && shp_k() > 1 && was * (uint32_t)shp_k() > NSTEP) str_cpy(m + str_len(m), " CUT", 5);
     ui_message(m);
 }
-static void shape_knob(uint32_t slot, int32_t steps)
+static __attribute__((noinline)) void shape_knob(uint32_t slot, int32_t steps)
 {
     int32_t d = steps > 0 ? 1 : -1;
-    if (slot == 0u) { shp_i = (uint8_t)clamp((int32_t)shp_i + d, 0, 14); shape_apply(0); }
-    else if (slot == 1u) { shp_r = (uint8_t)clamp((int32_t)shp_r + d, 0, 8); shape_apply(1); }
+    if (slot == 0u) { shp_i = step_u8(shp_i, steps, 14); shape_apply(0); }
+    else if (slot == 1u) { shp_r = step_u8(shp_r, steps, 8); shape_apply(1); }
     else if (slot == 2u) {
         track_t *t = TSEL;
-        if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+        if (stop_to_edit()) return;
         tl_take(t);
         tl_shift(t, tl_len(t), d > 0 ? 1u : tl_len(t) - 1u);
         ui_message(d > 0 ? "NUDGED RIGHT" : "NUDGED LEFT");
@@ -1100,7 +1136,7 @@ static void shape_knob(uint32_t slot, int32_t steps)
 }
 /* (0.8.5) EDIT > FOCUS: KNOB 1 the parameter (E1..E8 with a name, no wrap), 2 its value, 3 the SRC of the MOD slot aimed
  * at it (from OFF: a free slot takes it, its DEST E1..E8; back to OFF: the slot free again), 4 that slot's AMT */
-static void focus_knob(uint32_t slot, int32_t steps)
+static __attribute__((noinline)) void focus_knob(uint32_t slot, int32_t steps)
 {
     uint32_t k = focus_k(), f = k, n;
     int32_t j = focus_slot(k);
@@ -1121,7 +1157,7 @@ static void focus_knob(uint32_t slot, int32_t steps)
     }
     if (slot == 1u) {
         d = track_desc(TSEL, P_E0 + k);
-        TSEL->p[P_E0 + k] = (int16_t)param_turn(d, TSEL->p[P_E0 + k], accel(EN_K1 + 1u, steps, d->fmt == F_ENUM ? 0 : d->max - d->min));
+        TSEL->p[P_E0 + k] = (int16_t)param_turn_e(d, TSEL->p[P_E0 + k], EN_K1 + 1u, steps);
         knob_cap(TSEL, P_E0 + k);
         return;
     }
@@ -1142,18 +1178,58 @@ static void focus_knob(uint32_t slot, int32_t steps)
         return;
     p = &TSEL->p[P_M1SRC + 3u * (uint32_t)j + (slot == 2u ? 0u : 2u)];
     d = track_desc(TSEL, P_M1SRC + 3u * (uint32_t)j + (slot == 2u ? 0u : 2u));
-    *p = (int16_t)param_turn(d, *p, slot == 2u ? (steps > 0 ? 1 : -1) : accel(EN_K1 + 3u, steps, d->max - d->min));
+    *p = (int16_t)(slot == 2u ? param_turn(d, *p, steps > 0 ? 1 : -1) : param_turn_e(d, *p, EN_K1 + 3u, steps));
 }
-static void edit_param(uint32_t slot, int32_t steps)
+static __attribute__((noinline)) void song_knob(uint32_t slot, int32_t steps)
+{
+    uint32_t end = song_end_row();                  /* (0.6.22) the rows, + ADD, then the song's END */
+    if (slot == 0u) {
+        ui.song_row = clamp_u8((int32_t)ui.song_row + steps, 0, (int32_t)end);
+        return;
+    }
+    if (stop_to_edit()) return;
+    if (ui.song_row >= end) {                       /* END: KNOB 2 STOP / x2 .. x8 / LOOP (the song's times) */
+        if (slot == 1u) {
+            SONG_END(&chain_config) = (uint8_t)song_end_step(SONG_END(&chain_config), steps > 0 ? 1 : -1);
+            song_idx_touch();
+        }
+        return;
+    }
+    if (slot == 3u) {                     /* (JIANT) SCENE: right stores the state now (mutes, macros, punch-in), */
+        scene_t *sc = &song_idx.scene[song_cur][ui.song_row % CHAIN_ROWS];   /* left takes it away */
+        if (ui.song_row >= chain_config.count) { ui_message("NO ROW"); return; }
+        if (steps > 0) { scene_capture(sc); ui_message("SCENE STORED"); }
+        else if (sc->on) { memset(sc, 0, sizeof *sc); ui_message("SCENE CLEARED"); }
+        song_idx_touch();
+        return;
+    }
+    if (ui.song_row >= chain_config.count) {
+        chain_row_t *r = &chain_config.row[ui.song_row];
+        r->slot = ui.song_row ? chain_config.row[ui.song_row - 1u].slot : 0u;
+        r->bars = 1;
+        chain_config.count = ui.song_row + 1u;
+        if (slot == 1u) return;
+    }
+    if (slot == 1u && steps < 0 && chain_config.row[ui.song_row].slot == 0u) {
+        confirm_open(CF_DEL_ROW, ui.song_row);      /* (0.6.22) SECT left of A: DELETE ROW? (the dialog) */
+        return;
+    }
+    if (slot == 1u)
+        chain_config.row[ui.song_row].slot = clamp_u8((int32_t)chain_config.row[ui.song_row].slot + steps, 0, 3);
+    if (slot == 2u)
+        chain_config.row[ui.song_row].bars = clamp_u8((int32_t)chain_config.row[ui.song_row].bars + steps, 1,
+                                                      (int32_t)CHAIN_BARS);
+}
+static __attribute__((noinline)) void edit_param(uint32_t slot, int32_t steps)
 {
     int16_t *vp;
     const page_t *pg = cur_page();
     const param_desc_t *d;
+    int32_t v;
     if (pg->graph == GR_LIVE) {                         /* (0.9.11) GLO > LIVE (ui_live.c) */
         live_knob(slot, steps);
         return;
     }
-    int32_t v;
     if (pg->graph == GR_COMP) {
         comp_knob(slot, steps);
         return;
@@ -1164,17 +1240,16 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
     if (pg->graph == GR_FUGUE) {                        /* (0.6.52) HEAD, RATE, DIR, INTERVAL */
         fg_set_t *f = &fg_set[song.sel % NTRK][fg_ui % FG_HEADS];
-        int32_t d = steps > 0 ? 1 : -1;
-        if (slot == 0u) fg_ui = (uint8_t)clamp((int32_t)fg_ui + d, 0, FG_HEADS - 1);
-        else if (slot == 1u) f->rate = (uint8_t)clamp((int32_t)f->rate + d, 0, FG_NRATE - 1);
-        else if (slot == 2u) f->dir = (uint8_t)clamp((int32_t)f->dir + d, 0, 3);
-        else f->ivl = (int8_t)clamp((int32_t)f->ivl + d, -14, 14);
+        if (slot == 0u) fg_ui = step_u8(fg_ui, steps, FG_HEADS - 1);
+        else if (slot == 1u) f->rate = step_u8(f->rate, steps, FG_NRATE - 1);
+        else if (slot == 2u) f->dir = step_u8(f->dir, steps, 3);
+        else f->ivl = (int8_t)step_clamp(f->ivl, steps, -14, 14);
         return;
     }
     if (pg->graph == GR_CHANCE) {
         if (slot == 0u) cursor_turn(steps);
         else if (slot == 1u || slot == 2u) {
-            if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+            if (stop_to_edit()) return;
             step_t *st = &TSEL->step[ui.cursor];
             if (slot == 1u)
                 step_set_chance(st, (uint32_t)clamp((int32_t)step_chance(st) + steps, 0, 100));
@@ -1193,10 +1268,10 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
     if (pg->graph == GR_STAGE && slot < 2u) {             /* (0.8.5) ENV > STAGE: the stage, its value */
         if (slot == 0u)
-            ui.stage = (uint8_t)clamp((int32_t)(ui.stage & 3u) + (steps > 0 ? 1 : -1), 0, 3);
+            ui.stage = step_u8(ui.stage & 3u, steps, 3);
         else {
             uint32_t id = P_ATK + (ui.stage & 3u);
-            TSEL->p[id] = (int16_t)param_turn(&TP[id], TSEL->p[id], accel(EN_K1 + 1u, steps, 127));
+            TSEL->p[id] = (int16_t)param_turn_e(&TP[id], TSEL->p[id], EN_K1 + 1u, steps);
             knob_cap(TSEL, id);
         }
         return;
@@ -1210,55 +1285,17 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
     if (pg->graph == GR_MOTION) {
-        if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+        if (stop_to_edit()) return;
         if (slot == 0u) motion_set_enabled(TSEL, steps > 0);
         else if (slot == 3u) ui.act = steps > 0 ? 4u : 0u;
         return;
     }
     if (pg->graph == GR_SONG) {
-        uint32_t end = song_end_row();                  /* (0.6.22) the rows, + ADD, then the song's END */
-        if (slot == 0u) {
-            ui.song_row = (uint8_t)clamp((int32_t)ui.song_row + steps, 0, (int32_t)end);
-            return;
-        }
-        if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
-        if (ui.song_row >= end) {                       /* END: KNOB 2 STOP / x2 .. x8 / LOOP (the song's times) */
-            if (slot == 1u) {
-                SONG_END(&chain_config) = (uint8_t)song_end_step(SONG_END(&chain_config), steps > 0 ? 1 : -1);
-                song_idx_touch();
-            }
-            return;
-        }
-        if (slot == 3u) {                     /* (JIANT) SCENE: right stores the state now (mutes, macros, punch-in), */
-            scene_t *sc = &song_idx.scene[song_cur][ui.song_row % CHAIN_ROWS];   /* left takes it away */
-            if (ui.song_row >= chain_config.count) { ui_message("NO ROW"); return; }
-            if (steps > 0) { scene_capture(sc); ui_message("SCENE STORED"); }
-            else if (sc->on) { memset(sc, 0, sizeof *sc); ui_message("SCENE CLEARED"); }
-            song_idx_touch();
-            return;
-        }
-        if (ui.song_row >= chain_config.count) {
-            chain_row_t *r = &chain_config.row[ui.song_row];
-            r->slot = ui.song_row ? chain_config.row[ui.song_row - 1u].slot : 0u;
-            r->bars = 1;
-            chain_config.count = ui.song_row + 1u;
-            if (slot == 1u) return;
-        }
-        if (slot == 1u && steps < 0 && chain_config.row[ui.song_row].slot == 0u) {
-            confirm_open(CF_DEL_ROW, ui.song_row);      /* (0.6.22) SECT left of A: DELETE ROW? (the dialog) */
-            return;
-        }
-        if (slot == 1u)
-            chain_config.row[ui.song_row].slot = (uint8_t)clamp((int32_t)chain_config.row[ui.song_row].slot + steps, 0, 3);
-        if (slot == 2u)
-            chain_config.row[ui.song_row].bars = (uint8_t)clamp((int32_t)chain_config.row[ui.song_row].bars + steps, 1,
-                                                                (int32_t)CHAIN_BARS);
+        song_knob(slot, steps);
         return;
     }
-    if (chain_busy() && (pg->scope == SC_STEP || pg->graph == GR_STEPS ||
-        0)) {
-        ui_message("STOP TO EDIT"); return;
-    }
+    if ((pg->scope == SC_STEP || pg->graph == GR_STEPS) && stop_to_edit())
+        return;
     if (pg->scope == SC_STEP) {
         step_edit(slot, steps);
         return;
@@ -1275,7 +1312,7 @@ static void edit_param(uint32_t slot, int32_t steps)
         } else if (slot == 2u) {
             preset_mark(steps > 0);
         } else if (slot == 3u) {                         /* (0.9.12) LIST: ALL FAV, then the types (BASS LEAD .. FX) */
-            uint32_t v = (uint32_t)clamp((int32_t)list_get() + (steps > 0 ? 1 : -1), 0, PT_N);
+            uint32_t v = step_u8(list_get(), steps, PT_N);
             if (v != list_get()) {
                 list_put(v);
                 ui.force = 1;
@@ -1286,7 +1323,7 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
     if (pg->graph == GR_TOOLS) {                          /* (0.6.25) TOOLS: a list, any knob (and PRESETS) moves the
                                                          * pick down / up; OCT+ does it (its dialog first) */
-        ui.act = steps < 0 && ui.act <= 1u ? 0u : (uint8_t)clamp((int32_t)ui.act + (steps > 0 ? 1 : -1), 1, 6);   /* (left
+        ui.act = steps < 0 && ui.act <= 1u ? 0u : (uint8_t)step_clamp((int32_t)ui.act, steps, 1, 6);   /* (left
                                                          * past the first: none picked) */
         return;
     }
@@ -1303,26 +1340,26 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
     if (pg->graph == GR_SLOTS && slot == 0u) {            /* (0.6.12) KNOB 1 the project: its sections, the music kept */
-        int32_t n = clamp((int32_t)song_cur + (steps > 0 ? 1 : -1), 0, (int32_t)NSONG - 1);
+        int32_t n = step_clamp((int32_t)song_cur, steps, 0, (int32_t)NSONG - 1);
         if ((uint32_t)n != song_cur) (void)song_open((uint32_t)n);
         return;
     }
     if (pg->graph == GR_USER) {                           /* KNOB 1 the slot */
         if (slot == 0u)
-            ui.uslot = (uint8_t)clamp((int32_t)ui.uslot + steps, 0, UP_SLOTS - 1);
+            ui.uslot = clamp_u8((int32_t)ui.uslot + steps, 0, UP_SLOTS - 1);
         return;
     }
     if (pg->graph == GR_PATS) {                          /* KNOB 1 the pattern */
         if (slot == 0u)
-            ui.ppick = (uint8_t)clamp((int32_t)pat_pick() + steps, 0, (int32_t)pat_count() - 1);
+            ui.ppick = clamp_u8((int32_t)pat_pick() + steps, 0, (int32_t)pat_count() - 1);
         return;
     }
     if (pg->graph == GR_SLPIT && slot == 0u) {           /* (JIANT 0.6.3) SL PITCH: KNOB 1 the step, 2 its pitch */
-        sl_ui_step = (uint8_t)clamp((int32_t)sl_ui_step + steps, 0, 15);
+        sl_ui_step = clamp_u8((int32_t)sl_ui_step + steps, 0, 15);
         return;
     }
     if (pg->graph == GR_MSEQ && slot == 0u) {            /* (JIANT) MSEQ: KNOB 1 the step, 2 its level */
-        ms_ui_step = (uint8_t)clamp((int32_t)ms_ui_step + steps, 0, 15);
+        ms_ui_step = clamp_u8((int32_t)ms_ui_step + steps, 0, 15);
         return;
     }
     if (fop_page(pg->graph)) {                           /* (0.6.10) FM6's operators: KNOB 1 OP, 2..4 its bytes (ui_fm6op.c) */
@@ -1330,13 +1367,13 @@ static void edit_param(uint32_t slot, int32_t steps)
         return;
     }
     if (pg->graph == GR_MOD && slot == 0u) {             /* MOD: KNOB 1 the slot, 2..4 its SRC DST AMT */
-        mod_ui_slot = (uint8_t)clamp((int32_t)mod_ui_slot + (steps > 0 ? 1 : -1), 0, 3);
+        mod_ui_slot = step_u8(mod_ui_slot, steps, 3);
         return;
     }
     d = page_desc(pg, slot, &vp);
     if (!d || !vp || d->max == d->min)
         return;
-    v = param_turn(d, *vp, accel(EN_K1 + slot, steps, d->fmt == F_ENUM ? 0 : d->max - d->min));
+    v = param_turn_e(d, *vp, EN_K1 + slot, steps);
     *vp = (int16_t)v;
     if (vp == &trks_ui) {                               /* (0.6.18) GLO > SYSTEM's TRKS: the MENU's setting, saved */
         trks_put(v);
@@ -1361,13 +1398,13 @@ static void edit_param(uint32_t slot, int32_t steps)
 
 /* OCT+ on an action page: the picked action. A load stays picked (browse and load again); the others
  * are dropped once done. Flash writes only while stopped; over the user's data: the dialog */
-static void act_do(void)
+static __attribute__((noinline)) void act_do(void)
 {
     uint32_t c = act_col(), id, k = (uint32_t)song.g[G_SLOT] - 1u;
     if (!c--)
         return;
     if (cur_page()->graph == GR_MOTION) {
-        if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+        if (stop_to_edit()) return;
         confirm_open(CF_CLEAR_MOTION, song.sel);
         return;
     }
@@ -1376,7 +1413,7 @@ static void act_do(void)
         return;
     }
     if (cur_page()->graph == GR_PUNCH) {                /* (0.6.99) the punch-in lane cleared (a dialog) */
-        if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+        if (stop_to_edit()) return;
         confirm_open(CF_CLEAR_PFX, song.sel);
         return;
     }
@@ -1385,7 +1422,7 @@ static void act_do(void)
         return;
     }
     if (cur_page()->graph == GR_TOOLS) {
-        if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+        if (stop_to_edit()) return;
         if (!act_ready()) {                               /* nothing there to clear or delete */
             ui_message(c == 2u ? "NOTHING TO DELETE" : "NOTHING TO CLEAR");
             return;
@@ -1397,7 +1434,7 @@ static void act_do(void)
     if (cur_page()->graph == GR_SONG) {                 /* (0.8.5) SAVE > PROJECT's ARRANGE: OCT+ adds a row after the
                                                          * last (its section and bars), the new one selected; PLAY plays */
         chain_row_t *r;
-        if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+        if (stop_to_edit()) return;
         if (chain_config.count >= CHAIN_ROWS) { ui_message("16 ROWS"); return; }
         r = &chain_config.row[chain_config.count];
         r->slot = chain_config.count ? chain_config.row[chain_config.count - 1u].slot : 0u;
@@ -1409,7 +1446,7 @@ static void act_do(void)
         return;
     }
     if (cur_page()->graph == GR_PATS) {
-        if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+        if (stop_to_edit()) return;
         if (pat_needs_confirm(TSEL))                      /* the user's steps: the dialog */
             confirm_open(CF_LOAD_PAT, song.sel);
         else {                                            /* empty, or a pattern loaded and untouched */
@@ -1425,8 +1462,8 @@ static void act_do(void)
             confirm_open(CF_ERASE_USER, ui.uslot);        /* ERASE: the dialog first */
         else if (c != 3u)
             up_ui(c - 1u, ui.uslot);
-        else if (transport_busy())
-            ui_message("STOP TO SAVE");
+        else if (stop_to_save())
+            return;
         else if (up_used(ui.uslot))
             confirm_open(CF_OVR_USER, ui.uslot);
         else
@@ -1442,15 +1479,15 @@ static void act_do(void)
         project_load(k);
         break;
     case G_SAVE:                                          /* the NAME screen writes it */
-        if (transport_busy())
-            ui_message("STOP TO SAVE");
+        if (stop_to_save())
+            break;
         else if (project_used(k))
             confirm_open(CF_OVR_PROJ, k);
         else
             name_open(NK_PROJ_SAVE, k);
         break;
     case G_CLRSEQ:
-        if (chain_busy()) { ui_message("STOP TO EDIT"); break; }
+        if (stop_to_edit()) break;
         confirm_open(CF_CLEAR_SEQ, song.sel);
         break;
     default:                                              /* G_INITSND */
@@ -1499,16 +1536,14 @@ static int rec_first(uint32_t b)
         ui.ly_t0 |= 8u;                                 /* (LY_DEAD: no REC map, no arming tap) */
     return 1;
 }
-static void rec_clear_auto(uint32_t b)
+static __attribute__((noinline)) void rec_clear_auto(uint32_t b)
 {
     uint32_t m[(P_COUNT + 31u) / 32u], i, f, n = 0, k;
     char msg[28];
     const char *name = b == B_FX ? "FX" : b == B_EDIT ? "EDIT" : b == B_ENV ? "ENV" : b == B_LFO ? "LFO" :
                        b == B_SCL ? "SCL" : b == B_ARP ? "ARP" : "MIX";
-    if (chain_busy()) {
-        ui_message("STOP TO EDIT");
+    if (stop_to_edit())
         return;
-    }
     memset(m, 0, sizeof m);
     if (b == B_GLO) {
         m[P_LEVEL / 32u] |= 1u << (P_LEVEL % 32u);
@@ -1559,16 +1594,16 @@ static void ent_message(void)
     }
     str_cpy(ui.msg, a, sizeof ui.msg); str_cpy(ui.msg2, b, sizeof ui.msg2); ui.msg_t = 40;
 }
-static void ent_knob(uint32_t k, int32_t s)
+static __attribute__((noinline)) void ent_knob(uint32_t k, int32_t s)
 {
     int32_t d = clamp(s, -4, 4);                        /* (detents, not accelerated: small ranges) */
-    if (k == 0u && !ui.ent_arp) ui.ent_len = (uint8_t)clamp(ui.ent_len + d, 1, TSEL->p[P_SLEN] > 16 ? 16 : TSEL->p[P_SLEN]);
-    else if (k == 0u) ui.ent_res = (uint8_t)clamp(ui.ent_res + d, 1, 4);
-    else if (k == 1u) ui.ent_ord = (uint8_t)clamp(ui.ent_ord + d, 0, 3);
-    else ui.ent_oct = (uint8_t)clamp(ui.ent_oct + d, 1, 3);
+    if (k == 0u && !ui.ent_arp) ui.ent_len = clamp_u8(ui.ent_len + d, 1, TSEL->p[P_SLEN] > 16 ? 16 : TSEL->p[P_SLEN]);
+    else if (k == 0u) ui.ent_res = clamp_u8(ui.ent_res + d, 1, 4);
+    else if (k == 1u) ui.ent_ord = clamp_u8(ui.ent_ord + d, 0, 3);
+    else ui.ent_oct = clamp_u8(ui.ent_oct + d, 1, 3);
     ent_message();
 }
-static void ent_commit(void)
+static __attribute__((noinline)) void ent_commit(void)
 {
     track_t *t = TSEL;
     uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u, cur = ui.cursor, i, j, n = 0, span;
@@ -1629,7 +1664,7 @@ static void ent_note(track_t *t, step_t *st, uint32_t note)   /* one note into t
             st->note[st->n++] = (uint8_t)note;
     }
 }
-static void seq_entry(uint32_t pressed)
+static __attribute__((noinline)) void seq_entry(uint32_t pressed)
 {
     track_t *t = TSEL;
     step_t *st = &t->step[ui.cursor];
@@ -1671,18 +1706,17 @@ static uint32_t phrases_page(void)
     for (i = 0; i < NPAGES && PAGES[i].graph != GR_PATS; i++) {}
     return i;
 }
-static void presets_turn(int32_t s)
+static __attribute__((noinline)) void presets_turn(int32_t s)
 {
     if (!ui.home && PAGES[ui.page].fam == FAM_SEQ) {
         uint32_t i = phrases_page();
-        ui.ppick = (uint8_t)clamp((int32_t)pat_pick() + s, 0, (int32_t)pat_count() - 1);
+        ui.ppick = clamp_u8((int32_t)pat_pick() + s, 0, (int32_t)pat_count() - 1);
         if (ui.page != i) {                             /* (the entry stays: SELECT, SEQ and OCT- go on from there) */
             ui.page = (uint8_t)i;
             page_entered();
             page_flash();
         }
-        ui.hot_col = 0;
-        ui.hot_t = 40, ui.knob_ms = fm1_ms;
+        hot_mark(0);
         return;
     }
     preset_step(s);
@@ -1697,7 +1731,7 @@ static int32_t dice_by(int32_t v, int32_t lo, int32_t hi, int32_t span)
 {
     return clamp(v + (int32_t)(rng() % (uint32_t)(2 * span + 1)) - span, lo, hi);
 }
-static void sound_dice_of(track_t *t, int quiet)
+static __attribute__((noinline)) void sound_dice_of(track_t *t, int quiet)
 {
     uint32_t e = trk_eng(t), i, l;
     if (e == ENGI_DRUM && drum_elsewhere(t)) {          /* (0.8.3, reported again) the section's one kit is another
@@ -1759,11 +1793,6 @@ static void sound_dice_of(track_t *t, int quiet)
 static const uint8_t DK_LFO[8] = {P_LRATE, P_LWAVE, P_LPHASE, P_LFADE, P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP};
 static const uint8_t DK_FXT[9] = {P_DIST, P_DTYPE, P_DTONE, P_CHOR, P_DLY, P_REV, P_APDEP, P_APRATE, P_APWAVE};
 static const uint8_t DK_FXG[6] = {G_RTYPE, G_RSIZE, G_RDAMP, G_DTIME, G_DFDBK, G_DPIT};
-static struct {                                         /* what CANCEL puts back (the sound: undo_sound) */
-    step_t step[NSTEP];
-    int16_t slen, v[9], g[6];
-    const char *msg;
-} dk;
 static const char *dice_seq(track_t *t);                /* song_dice.c */
 static int32_t dk_rr(int32_t lo, int32_t hi) { return hi <= lo ? lo : lo + (int32_t)(rng() % (uint32_t)(hi - lo + 1)); }
 static int32_t dk_frac(const param_desc_t *d, int32_t a, int32_t b)   /* a value a% .. b% up the range */
@@ -1805,7 +1834,7 @@ static void dice_side(uint32_t now, int32_t x0)          /* one half of the pane
             dk_feat(t, &f);
         being_lines(now ? dk_genome(t) : dkv.g, now ? &f : &dkv.f, (x0 + 56) * 16, 66 * 16, 14 * 16, 0, 0);
     } else if (kind == CF_DICE_SEQ) {                   /* the first 16 steps' notes as dots */
-        const step_t *st = now ? t->step : dk.step;
+        const step_t *st = now ? t->step : shp_base.u.dk.step;
         for (i = 0; i < 16u; i++)
             if (step_on(&st[i]))
                 cv_rect(x0 + 4 + (int32_t)i * 7, 96 - clamp((int32_t)st[i].note[0] - 36, 0, 40) * 2, 5, 3,
@@ -1813,7 +1842,7 @@ static void dice_side(uint32_t now, int32_t x0)          /* one half of the pane
     } else {                                            /* LFO / FX: their four first values as bars */
         const uint8_t *ids = kind == CF_DICE_LFO ? DK_LFO : DK_FXT;
         for (i = 0; i < 4u; i++) {
-            int16_t v = now ? t->p[ids[i]] : dk.v[i];
+            int16_t v = now ? t->p[ids[i]] : shp_base.u.dk.v[i];
             const param_desc_t *d = track_desc(t, ids[i]);
             int32_t w = d ? clamp(RATIO(d, enum_rank(d, v)), 0, 1000) * 96 / 1000 : 0;
             cv_text(x0 + 8, 20 + (int32_t)i * 20 - AF_X_CAP_Y, &AF_X, d ? d->label : "", T_DIM);
@@ -1844,21 +1873,21 @@ static void dice_panel(void)
     }
     cv_blit(0, LZ_CARD_Y);
 }
-static void dk_keep(uint32_t kind)
+static __attribute__((noinline)) void dk_keep(uint32_t kind)
 {
     track_t *t = TSEL;
     uint32_t i;
     if (kind == CF_DICE_SEQ) {
-        for (i = 0; i < NSTEP; i++) dk.step[i] = t->step[i];
-        dk.slen = t->p[P_SLEN];
+        memcpy(shp_base.u.dk.step, t->step, sizeof shp_base.u.dk.step);
+        shp_base.u.dk.slen = t->p[P_SLEN];
     } else if (kind == CF_DICE_LFO) {
-        for (i = 0; i < 8u; i++) dk.v[i] = t->p[DK_LFO[i]];
+        for (i = 0; i < 8u; i++) shp_base.u.dk.v[i] = t->p[DK_LFO[i]];
     } else if (kind == CF_DICE_FX) {
-        for (i = 0; i < 9u; i++) dk.v[i] = t->p[DK_FXT[i]];
-        for (i = 0; i < 6u; i++) dk.g[i] = song.g[DK_FXG[i]];
+        for (i = 0; i < 9u; i++) shp_base.u.dk.v[i] = t->p[DK_FXT[i]];
+        for (i = 0; i < 6u; i++) shp_base.u.dk.g[i] = song.g[DK_FXG[i]];
     }
 }
-static int dk_back(uint32_t kind, uint32_t k)           /* CANCEL: 0 done */
+static __attribute__((noinline)) int dk_back(uint32_t kind, uint32_t k)           /* CANCEL: 0 done */
 {
     track_t *t = &trk[k % NTRK];
     uint32_t i;
@@ -1866,76 +1895,85 @@ static int dk_back(uint32_t kind, uint32_t k)           /* CANCEL: 0 done */
         return undo_sound(k);
     if (kind == CF_DICE_SEQ) {
         load_begin(t, LOAD_PAT);
-        for (i = 0; i < NSTEP; i++) t->step[i] = dk.step[i];
-        t->p[P_SLEN] = dk.slen;
+        memcpy(t->step, shp_base.u.dk.step, sizeof t->step);
+        t->p[P_SLEN] = shp_base.u.dk.slen;
         load_end(t);
         latch_drop_req |= (uint8_t)(1u << (k % NTRK));
     } else if (kind == CF_DICE_LFO) {
-        for (i = 0; i < 8u; i++) t->p[DK_LFO[i]] = dk.v[i];
+        for (i = 0; i < 8u; i++) t->p[DK_LFO[i]] = shp_base.u.dk.v[i];
     } else {
-        for (i = 0; i < 9u; i++) t->p[DK_FXT[i]] = dk.v[i];
-        for (i = 0; i < 6u; i++) song.g[DK_FXG[i]] = dk.g[i];
+        for (i = 0; i < 9u; i++) t->p[DK_FXT[i]] = shp_base.u.dk.v[i];
+        for (i = 0; i < 6u; i++) song.g[DK_FXG[i]] = shp_base.u.dk.g[i];
     }
     return 0;
+}
+/* table-driven LFO / FX track parameter dicing (exact RNG call order preserved) */
+typedef struct { uint8_t id, prob, a, b; } dk_rule_t;
+static __attribute__((noinline)) void dk_roll_rules(track_t *t, const dk_rule_t *r, uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        const param_desc_t *d = track_desc(t, r[i].id);
+        int32_t v;
+        if (r[i].prob == 1u)
+            v = rng() >> 31 ? -1 : dk_rr(0, d->max);    /* (0.9.18: MODE FREE half the time; TRIG at 0..127) */
+        else if (r[i].prob >= 2u && rng() % r[i].prob)
+            v = r[i].id == P_LFADE ? d->min : 0;
+        else
+            v = dk_frac(d, r[i].a, r[i].b);
+        t->p[r[i].id] = (int16_t)v;
+    }
 }
 /* the LFO: its rate in the middle of the range, any wave, MODE FREE or TRIG (any phase) alike, a fade now and then; aimed mostly at the filter,
  * a little at the shape, seldom at the pitch or the level (a wobble, not a siren) */
 static void lfo_dice(track_t *t)
 {
-    const param_desc_t *d;
-    d = track_desc(t, P_LRATE); t->p[P_LRATE] = (int16_t)dk_frac(d, 25, 80);
-    d = track_desc(t, P_LWAVE); t->p[P_LWAVE] = (int16_t)dk_frac(d, 0, 100);
-    d = track_desc(t, P_LPHASE); t->p[P_LPHASE] = (int16_t)(rng() >> 31 ? -1 : dk_rr(0, d->max));   /* (0.9.18: MODE FREE
-                                                         * half the time, was 2 in 3; TRIG at a phase the rest, 0..127) */
-    d = track_desc(t, P_LFADE); t->p[P_LFADE] = (int16_t)(rng() % 3u ? d->min : dk_frac(d, 0, 50));
-    d = track_desc(t, P_LD_PIT); t->p[P_LD_PIT] = (int16_t)(rng() % 4u ? 0 : dk_frac(d, 44, 56));
-    d = track_desc(t, P_LD_FLT); t->p[P_LD_FLT] = (int16_t)dk_frac(d, d->min < 0 ? 15 : 20, d->min < 0 ? 85 : 70);
-    d = track_desc(t, P_LD_SHP); t->p[P_LD_SHP] = (int16_t)(rng() % 2u ? 0 : dk_frac(d, d->min < 0 ? 30 : 0, d->min < 0 ? 70 : 40));
-    d = track_desc(t, P_LD_AMP); t->p[P_LD_AMP] = (int16_t)(rng() % 3u ? 0 : dk_frac(d, 0, 35));
+    static const dk_rule_t R[8] = {
+        {P_LRATE, 0, 25, 80}, {P_LWAVE, 0, 0, 100}, {P_LPHASE, 1, 0, 0}, {P_LFADE, 3, 0, 50},
+        {P_LD_PIT, 4, 44, 56}, {P_LD_FLT, 0, 15, 85}, {P_LD_SHP, 2, 30, 70}, {P_LD_AMP, 3, 0, 35},
+    };
+    dk_roll_rules(t, R, NELEM(R));
 }
 /* the effects: the track's drive (half the time none), its sends, an AUTOPAN one time in three; the shared reverb's
  * kind and size and the delay's time and feedback, a pitched delay one time in five */
 static void fx_dice(track_t *t)
 {
-    const param_desc_t *d;
-    d = track_desc(t, P_DIST); t->p[P_DIST] = (int16_t)(rng() % 2u ? 0 : dk_frac(d, 8, 55));
-    d = track_desc(t, P_DTYPE); t->p[P_DTYPE] = (int16_t)dk_frac(d, 0, 100);
-    d = track_desc(t, P_DTONE); t->p[P_DTONE] = (int16_t)dk_frac(d, 30, 80);
-    d = track_desc(t, P_CHOR); t->p[P_CHOR] = (int16_t)(rng() % 2u ? 0 : dk_frac(d, 15, 70));
-    d = track_desc(t, P_DLY); t->p[P_DLY] = (int16_t)dk_frac(d, 0, 65);
-    d = track_desc(t, P_REV); t->p[P_REV] = (int16_t)dk_frac(d, 10, 85);
-    d = track_desc(t, P_APDEP); t->p[P_APDEP] = (int16_t)(rng() % 3u ? 0 : dk_frac(d, 25, 80));
-    d = track_desc(t, P_APRATE); t->p[P_APRATE] = (int16_t)dk_frac(d, 20, 80);
-    d = track_desc(t, P_APWAVE); t->p[P_APWAVE] = (int16_t)dk_frac(d, 0, 100);
-    song.g[G_RTYPE] = (int16_t)dk_rr(GP[G_RTYPE].min, GP[G_RTYPE].max);
-    song.g[G_RSIZE] = (int16_t)dk_rr(GP[G_RSIZE].min + (GP[G_RSIZE].max - GP[G_RSIZE].min) / 3, GP[G_RSIZE].max);
-    song.g[G_RDAMP] = (int16_t)dk_rr(GP[G_RDAMP].min, GP[G_RDAMP].max);
-    song.g[G_DTIME] = (int16_t)dk_rr(GP[G_DTIME].min, GP[G_DTIME].max);
-    song.g[G_DFDBK] = (int16_t)dk_rr(20, 70);
-    {   static const int8_t PIT[4] = {-12, -5, 7, 12};
-        song.g[G_DPIT] = (int16_t)(rng() % 5u ? 0 : clamp(PIT[rng() % 4u], GP[G_DPIT].min, GP[G_DPIT].max)); }
+    static const dk_rule_t R[9] = {
+        {P_DIST, 2, 8, 55}, {P_DTYPE, 0, 0, 100}, {P_DTONE, 0, 30, 80}, {P_CHOR, 2, 15, 70},
+        {P_DLY, 0, 0, 65}, {P_REV, 0, 10, 85}, {P_APDEP, 3, 25, 80}, {P_APRATE, 0, 20, 80}, {P_APWAVE, 0, 0, 100},
+    };
+    static const struct { uint8_t id, lo, hi; } GR[5] = {
+        {G_RTYPE, 0, 0xFF}, {G_RSIZE, 42, 0xFF}, {G_RDAMP, 0, 0xFF}, {G_DTIME, 0, 0xFF}, {G_DFDBK, 20, 70},
+    };
+    static const int8_t PIT[4] = {-12, -5, 7, 12};
+    uint32_t i;
+    dk_roll_rules(t, R, NELEM(R));
+    for (i = 0; i < NELEM(GR); i++) {
+        uint8_t id = GR[i].id;
+        song.g[id] = (int16_t)dk_rr(GR[i].lo, GR[i].hi == 0xFFu ? GP[id].max : GR[i].hi);
+    }
+    song.g[G_DPIT] = (int16_t)(rng() % 5u ? 0 : clamp(PIT[rng() % 4u], GP[G_DPIT].min, GP[G_DPIT].max));
 }
-static void part_dice(uint32_t kind)
+static __attribute__((noinline)) void part_dice(uint32_t kind)
 {
     static uint32_t last_ms;                            /* (once a turn burst, the dialog's turns too) */
     uint32_t again = last_ms && fm1_ms - last_ms <= 400u;
     last_ms = fm1_ms | 1u;
     if (again && ui.confirm == kind)
         return;
-    if (chain_busy()) {
-        ui_message("STOP TO EDIT");
+    if (stop_to_edit())
         return;
-    }
     rng_state ^= fm1_ticks() * 2654435761u;             /* (the press's time in the random numbers) */
     if (!rng_state)
         rng_state = 0x1234567u;
     if (ui.confirm != kind) {
         undo_mark();
+        shp_base.valid = 0;
         dk_keep(kind);
         dk_vis_take();
         confirm_open(kind, song.sel);
     }
-    dk.msg = kind == CF_DICE_SEQ ? dice_seq(TSEL) : kind == CF_DICE_LFO ? "LFO DICED" : kind == CF_DICE_FX ? "FX DICED" :
+    shp_base.u.dk.msg = kind == CF_DICE_SEQ ? dice_seq(TSEL) : kind == CF_DICE_LFO ? "LFO DICED" : kind == CF_DICE_FX ? "FX DICED" :
              drum_track(TSEL) ? "KIT DICED" : "SOUND DICED";
     if (kind == CF_DICE_SOUND) sound_dice_of(TSEL, 1);
     else if (kind == CF_DICE_LFO) lfo_dice(TSEL);
@@ -1994,12 +2032,12 @@ static uint32_t ly_bit(uint32_t l);
 /* a page button let go (they act on release; a layer's own button: layer_gesture): its section (rule 2; 0.9.2: EDIT is
  * always EDIT: a step's clear and AUTO LIST's delete are SEQ + G5, a slot's rename SAVE + C5, ui_layer.c). 1: it acted
  * (a step held on STEP + EDIT: its locks go, the step stays) instead of opening a page */
-static int page_tap(uint32_t b)
+static __attribute__((noinline)) int page_tap(uint32_t b)
 {
     uint32_t f;
     if (b == B_EDIT && song.seq_mode && !ui.home && cur_page()->graph == GR_ROLL && lock_held()) {
-        if (chain_busy()) ui_message("STOP TO EDIT");
-        else lock_clear(lock_held());
+        if (!stop_to_edit())
+            lock_clear(lock_held());
         return 1;
     }
     for (f = FAM_HOME + 1u; f < FAM_COUNT; f++)
@@ -2011,15 +2049,13 @@ static int page_tap(uint32_t b)
 }
 /* (0.9.2) SEQ + G5, CLR STEP (EDIT's until 0.9.1): on AUTO LIST the row's record goes; elsewhere in SEQ the cursor step
  * is cleared, its locks with it, and the cursor goes on to the next (NOTE with a note in focus: that note alone) */
-static void seq_clr_step(void)
+static __attribute__((noinline)) void seq_clr_step(void)
 {
     const page_t *pg = cur_page();
     if (ui.home || pg->fam != FAM_SEQ)
         return;
-    if (chain_busy()) {
-        ui_message("STOP TO EDIT");
+    if (stop_to_edit())
         return;
-    }
     if (pg->graph == GR_EVENTS) {
         ev_delete();
         return;
@@ -2044,7 +2080,7 @@ static void seq_clr_step(void)
 
 static void hints_reset(void);                          /* (ui_layer.c) */
 /* messages of things that happened elsewhere (a load, the editor, MIDI in): after this frame's own */
-static void ui_notices(void)
+static __attribute__((noinline)) void ui_notices(void)
 {
     static uint32_t midi_t, midi_last;
     if (motion_full) { motion_full = 0; ui_message("AUTOMATION FULL"); }
@@ -2064,7 +2100,7 @@ static void ui_notices(void)
  * the selected track's (a knob, the SCL layer, the editor, MIDI, automation, a project load) is the one that counts,
  * and every melodic track is kept on it each frame (any other way a track got its own scale undone: a sequence
  * never plays in another scale). A DRUM track has none to follow. Each track keeps its TRN */
-static void scale_link(void)
+static __attribute__((noinline)) void scale_link(void)
 {
     const track_t *t = TSEL;
     uint32_t k;
@@ -2109,23 +2145,16 @@ static void smk_input_frame(uint32_t *pressed)
 }
 #endif
 static void ui_input_frame(void);
-static void ui_input(void)
+static __attribute__((noinline)) void ui_input(void)
 {
     cpt_poll();                                         /* (0.9.14) CPU TEST measured as it plays (ui_menu.c) */
     ui_input_frame();
     scale_link();                                       /* (JIANT 0.4) one scale for every melodic track (after the
                                                          * frame's edits) */
 }
-static void ui_input_frame(void)
+static __attribute__((noinline)) void input_housekeep(void)
 {
-    uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
-    uint32_t home, rec, seq, save;
-    uint32_t oct;
-    uint32_t lay, combo = 0, lytap, lkeys, glo, kq = 0;
-    int32_t s, sel = 0, ks[4] = {0, 0, 0, 0};
-#if BOARD_SMK37
-    smk_input_frame(&pressed);
-#endif
+    uint32_t k;
     fm6_poll();                                         /* FM6: PTCH turned -> its patch */
     {   /* (JIANT 0.6.5) RESO's PITCH and FOLW live in PRE's and DAMP's slots: into RESO a ROOM's values become theirs
          * (DAMP past FOLW's T6: OFF; PRE past 14: 14), out of it the reverb's own defaults back */
@@ -2171,7 +2200,7 @@ static void ui_input_frame(void)
          * people did not know why (at most every 4 s) */
         static uint8_t sel0 = 0xFFu, play0;
         static uint32_t said_ms;
-        uint32_t k, said = song.sel != sel0 && song.sel >= trk_live;
+        uint32_t said = song.sel != sel0 && song.sel >= trk_live;
         int quiet = !said_ms || fm1_ms - said_ms > 4000u;
         if (song.playing && !play0 && song.g[G_STRN]) {   /* (0.6.45) PLAY with every sequence moved: say so (it
                                                          * looked like a bug: notes lower than the roll shows) */
@@ -2196,6 +2225,222 @@ static void ui_input_frame(void)
     }
     if (!ui.menu)
         usb_serial_apply();                             /* (MENU > USB SERIAL: when the menu has closed) */
+}
+static __attribute__((noinline)) void dlg_input(uint32_t oct)
+{
+    if (oct & 2u) {
+        uint32_t kind = ui.confirm;
+        ui.confirm = 0;
+        ui.force = 1;
+        if (kind != CF_OVR_PROJ && kind != CF_OVR_USER && kind != CF_ERASE_USER && kind != CF_DICE_ALL &&
+            !dice_kind(kind) && kind != CF_DEL_ROW && kind != CF_CLEAR_SONG && !chain_busy())
+            undo_mark();                            /* (0.6.21) the music before a clear, INIT, RECALL, pattern */
+        if (kind == CF_OVR_PROJ) {                  /* overwrite: the NAME screen writes it */
+            name_open(NK_PROJ_SAVE, ui.confirm_trk & 3u);
+        } else if (kind == CF_OVR_USER) {
+            name_open(NK_USER_SAVE, ui.confirm_trk);
+        } else if (kind == CF_ERASE_USER) {
+            up_ui(1u, ui.confirm_trk);
+        } else if (dice_kind(kind)) {               /* (0.6.65) OK: the diced part stays */
+            ui_message(shp_base.u.dk.msg);
+        } else if (kind == CF_LOAD_PAT) {
+            pat_load_ui(&trk[ui.confirm_trk % NTRK], pat_pick());
+        } else if (kind == CF_CLEAR_PFX) {         /* (0.6.99) FX > PUNCH > CLEAR */
+            if (!chain_busy()) { memset(pfx_lane, 0, sizeof pfx_lane); pfx_ltgt = 0; ui_message("PUNCH LANE CLEARED"); }
+        } else if (kind == CF_CLEAR_MOTION) {
+            track_t *t = &trk[ui.confirm_trk % NTRK];
+            if (!chain_busy()) { load_begin(t, LOAD_PAT); motion_clear(t); load_end(t); ui_message("AUTOMATION CLEARED"); }
+        } else if (kind == CF_DEL_ROW) {
+            uint32_t r = ui.confirm_trk;
+            if (!chain_busy() && r < chain_config.count) {
+                for (; r + 1u < chain_config.count; r++) {
+                    chain_config.row[r] = chain_config.row[r + 1u];
+                    song_idx.scene[song_cur][r] = song_idx.scene[song_cur][r + 1u];   /* (its scene with it) */
+                }
+                memset(&song_idx.scene[song_cur][r], 0, sizeof(scene_t));
+                song_idx_touch();
+                chain_config.count--;
+                if (ui.song_row > chain_config.count) ui.song_row = chain_config.count;
+                ui_message("ROW DELETED");
+            }
+        } else if (kind == CF_CLEAR_SONG) {
+            if (!chain_busy()) {
+                chain_defaults(&chain_config);
+                memset(song_idx.scene[song_cur], 0, sizeof song_idx.scene[song_cur]);
+                song_idx_touch();
+                ui.song_row = 0;
+                ui_message("SONG CLEARED");
+            }
+        } else if (kind == CF_LIVE_COMMIT) {        /* (0.9.11) LIVE: the modifiers written (UNDO: marked above) */
+            live_commit(ui.confirm_trk);
+        } else if (kind == CF_MUT_BACK) {           /* (0.9.3) MUTATE OFF: the track as the anchor (UNDO: marked above) */
+            char mb[24] = "T1 BACK TO ANCHOR";
+            mb[1] = (char)('1' + ui.confirm_trk % NTRK);
+            ui_message(mut_revert(1u << (ui.confirm_trk % NTRK)) ? "NO ANCHOR" : mb);
+        } else if (kind == CF_CPU_TEST) {           /* (0.6.83) SAVE > TOOLS 6: the heaviest song (UNDO: back) */
+            if (!chain_busy()) {
+                cpu_test_song();
+                ui_message("CPU TEST: PRESS PLAY");
+            }
+        } else if (kind == CF_INIT_SYS) {           /* (0.6.40) SAVE > TOOLS 5: everything as at power-on */
+            if (!chain_busy()) {
+                undo_mark();
+                if (song.playing) transport_req = 2;
+                system_init();
+                hints_reset();                      /* (0.9.5) the teaching hints start over */
+                gp.genre = GEN_EXPLORE;             /* (0.8.6) GEN's GENRE as at power-on: EXPLORE */
+                ui_message("NEW PROJECT");
+            }
+        } else if (kind == CF_CLEAR_ALL) {          /* SEQ + REC: every track's steps and automation, the lane */
+            if (!chain_busy()) {
+                uint32_t k;
+                for (k = 0; k < NTRK; k++) {
+                    load_begin(&trk[k], LOAD_PAT);
+                    track_defaults_steps(&trk[k]);
+                    motion_clear(&trk[k]);
+                    load_end(&trk[k]);
+                    latch_drop_req |= (uint8_t)(1u << k);   /* (the held / latched notes: events_block) */
+                }
+                memset(pfx_lane, 0, sizeof pfx_lane);
+                ui_message("ALL CLEARED");
+            }
+        } else if (kind == CF_INIT_SOUND) {         /* (DRUM: the factory DRUM-X kit too) */
+            if (!chain_busy()) {
+                init_sound_of(TSEL, TSEL->eng_req);
+                if (drum_track(TSEL) && !drum_elsewhere(TSEL)) {   /* (0.8.3: not another track's kit) */
+                    memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
+                    memset(dx_mot, 0, sizeof dx_mot);   /* (0.5.1: X-MOD off) */
+                    memset(dx_snd, 0, sizeof dx_snd);   /* (0.6.48: no SEND) */
+                    memcpy(dx_lay, DX_LAY_DEF, sizeof dx_lay);   /* (0.6.49: the factory LAYERs) */
+                }
+                ui_message(drum_track(TSEL) && drum_elsewhere(TSEL) ? "INIT, KIT KEPT" : "SOUND INIT");
+            }
+        } else if (kind == CF_RECALL_SOUND) {       /* the section's stored sound (ui_layer.c EDIT) */
+            if (!chain_busy()) {
+                int sl = project_recall_slot();
+                if (sl < 0 || project_recall_sound((uint32_t)sl, song.sel)) ui_message("NOTHING SAVED");
+                else ui_message("SOUND RECALLED");
+            }
+        } else {
+            track_t *t = &trk[ui.confirm_trk % NTRK];
+            load_begin(t, LOAD_PAT);
+            track_defaults_steps(t);
+            load_end(t);
+            latch_drop_req |= (uint8_t)(1u << (t - trk));   /* and the latched chord (events_block) */
+            if (kind == CF_CLEAR_TRK) {
+                char b[12] = "1 CLEARED";
+                b[0] = (char)('1' + ui.confirm_trk);
+                ui_say("TRACK ", b);
+            } else {
+                {   /* (0.6.28) which track: the others play on (SEQ + REC clears them all) */
+                    char cb[16] = "T1 CLEARED";
+                    cb[1] = (char)('1' + ui.confirm_trk % NTRK);
+                    ui_say(cb, "");
+                    str_cpy(ui.msg2, "SEQ+REC: ALL TRACKS", sizeof ui.msg2);
+                }
+            }
+        }
+    } else if (oct & 1u) {
+        if (dice_kind(ui.confirm))                  /* (0.6.65) CANCEL: the part before the dice */
+            ui_message(dk_back(ui.confirm, ui.confirm_trk) ? "CAN'T UNDO" :
+                       ui.confirm == CF_DICE_SEQ ? "SEQ BACK" : ui.confirm == CF_DICE_LFO ? "LFO BACK" :
+                       ui.confirm == CF_DICE_FX ? "FX BACK" : "SOUND BACK");
+        else if (ui.confirm == CF_MUT_BACK)         /* (0.9.3) as it is (SEQ + D5 REVERT: later still) */
+            ui_message("KEPT AS IT IS");
+        ui.confirm = 0;
+        ui.force = 1;
+    } else if (dice_kind(ui.confirm) && panel_enc(EN_SELECT)) {   /* (0.6.65) SELECT again: another dice
+                                                     * (once a turn burst) */
+        part_dice(ui.confirm);
+    }
+    ui.pg_down = 0;
+    enc_drop();
+}
+static __attribute__((noinline)) void btn_input(uint32_t pressed, uint32_t lay)
+{
+    uint32_t id, b;
+    for (id = 0; id < PANEL_NBTN; id++) {
+        if (!((pressed >> id) & 1u))
+            continue;
+        b = panel_btn_of(id);
+        switch (b) {
+        case B_PLAY:
+            if (layer_play())                           /* (GLO held: RESTART) */
+                break;
+            if (song.playing || chain_busy() || seq_counting())   /* (a count-in: PLAY stops it) */
+                transport_req = 2;
+            else if ((!ui.home && cur_page()->graph == GR_SONG) || live.mode)   /* (the song layer's SONG mode) */
+                chain_play_ui();
+            else
+                transport_req = 1;
+            break;
+        case B_REC:                                     /* (JIANT) with SEQ held: CLEAR ALL? (every track's steps) */
+            if ((fm1_in.buttons >> panel.btn[B_SEQ]) & 1u && !ui.menu && !ui.confirm) {
+                ui.seq_t0 |= 2u;                        /* (SEQ: neither its tap nor its hold now) */
+                if (ui.ly)
+                    ui.ly_t0 |= 2u | 4u;                 /* (LY_OPEN LY_COMBO: the armed layer, no tap when let go) */
+                if (!stop_to_edit())
+                    confirm_open(CF_CLEAR_ALL, song.sel);
+            }
+            break;
+        case B_SEQ:                                     /* tap: above; held, its layer (ui_layer.c) */
+        case B_SAVE:
+        case B_HOME:
+            break;
+        case B_FX:                                      /* the layers' buttons: ui_layer.c; REC held first: */
+        case B_GLO:                                     /* their automation (rec_clear_auto) */
+        case B_SCL:
+        case B_EDIT:
+            if (rec_first(b))
+                rec_clear_auto(b);
+            break;
+        case B_OCTDN:
+        case B_OCTUP: {
+            uint32_t both = (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]);
+            if (act_cols() || layer_set_open() || gen_on())   /* action pages: enter / back (below); SET layers: OCT-; GEN */
+                break;
+            if (live_page())                            /* (0.9.11) LIVE: OCT- RETURN / held BYPASS, OCT+ COMMIT */
+                break;                                  /* (ui_live.c live_frame) */
+            if (!ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_MUTATE) {   /* (0.6.43) KEEP, FREEZE */
+                if (b == B_OCTUP) { mut_keep(); ui_message("ANCHOR: THE MUSIC NOW"); }
+                else { mut_freeze = (uint8_t)!mut_freeze; ui_message(mut_freeze ? "MUTATE FROZEN" : "MUTATE FREE"); }
+                break;
+            }
+            if ((fm1_in.buttons & both) == both)
+                song.octave = 0;
+            else
+                song.octave += b == B_OCTDN ? (song.octave > -3 ? -1 : 0) : (song.octave < 3 ? 1 : 0);
+            if (drum_track(TSEL) && !song.grid)         /* (0.8.5) the kit's octaves: what this one does */
+                ui_message(drum_oct_name(song.octave));
+            break;
+        }
+        default:                                        /* page buttons (GLO SCL ENV LFO EDIT ARP): when let go */
+            if (rec_first(b)) {                         /* (REC held first: their automation) */
+                rec_clear_auto(b);
+                break;
+            }
+            if (b == B_ARP && ui.entry_open && !ui.home && cur_page()->graph == GR_ROLL) {
+                ui.ent_arp ^= 1u;                       /* (0.6.37) a chord held in step recording: arpeggiate it */
+                ent_message();
+                break;
+            }
+            if (!lay)                                   /* (with FX held: swallowed) */
+                ui.pg_down |= (ui_btnmask_t)(1u << id);
+            break;
+        }
+    }
+}
+static void ui_input_frame(void)
+{
+    uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
+    uint32_t home, rec, seq, save;
+    uint32_t oct;
+    uint32_t lay, combo = 0, lytap, lkeys, glo, kq = 0;
+    int32_t s, sel = 0, ks[4] = {0, 0, 0, 0};
+#if BOARD_SMK37
+    smk_input_frame(&pressed);
+#endif
+    input_housekeep();
     if (scr_input(pressed, notes))                      /* MENU > SCREEN OFF: dark, or the wake gesture: swallowed */
         return;                                         /* (before the buttons' timers: no tap or hold after it) */
     home = btn_hold(&ui.home_t0, B_HOME, now, 1);
@@ -2283,7 +2528,7 @@ static void ui_input_frame(void)
              * OCT- put back the layer's track only) */
             int32_t a = panel_enc(EN_ALGO);
             if (a && ui.layer) {
-                ui.lylv = (uint8_t)clamp((int32_t)ui.lylv + a, 0, 2);
+                ui.lylv = clamp_u8((int32_t)ui.lylv + a, 0, 2);
                 ui.force = 1;
                 combo = 1;
             }
@@ -2310,8 +2555,7 @@ static void ui_input_frame(void)
     for (k = 0; k < 4u; k++)
         if (ks[k]) {
             layer_knob(k, ks[k]);
-            ui.hot_col = (uint8_t)k;
-            ui.hot_t = 40, ui.knob_ms = fm1_ms;
+            hot_mark(k);
         }
     song.grid = (uint8_t)keys_mode();                 /* (the menu, a dialog: the keys play again; NAME: silent) */
     if (home == BT_TAP && ui.menu) {                    /* HOME (pressed, or held) closes the menu, from ABOUT too; */
@@ -2357,133 +2601,7 @@ static void ui_input_frame(void)
         open_family(FAM_SAVE);
     if (dlg_on()) {                                     /* OCT- cancels, OCT+ does it; nothing else reacts (GEN: a page,
                                                          * below) */
-        if (oct & 2u) {
-            uint32_t kind = ui.confirm;
-            ui.confirm = 0;
-            ui.force = 1;
-            if (kind != CF_OVR_PROJ && kind != CF_OVR_USER && kind != CF_ERASE_USER && kind != CF_DICE_ALL &&
-                !dice_kind(kind) && kind != CF_DEL_ROW && kind != CF_CLEAR_SONG && !chain_busy())
-                undo_mark();                            /* (0.6.21) the music before a clear, INIT, RECALL, pattern */
-            if (kind == CF_OVR_PROJ) {                  /* overwrite: the NAME screen writes it */
-                name_open(NK_PROJ_SAVE, ui.confirm_trk & 3u);
-            } else if (kind == CF_OVR_USER) {
-                name_open(NK_USER_SAVE, ui.confirm_trk);
-            } else if (kind == CF_ERASE_USER) {
-                up_ui(1u, ui.confirm_trk);
-            } else if (dice_kind(kind)) {               /* (0.6.65) OK: the diced part stays */
-                ui_message(dk.msg);
-            } else if (kind == CF_LOAD_PAT) {
-                pat_load_ui(&trk[ui.confirm_trk % NTRK], pat_pick());
-            } else if (kind == CF_CLEAR_PFX) {         /* (0.6.99) FX > PUNCH > CLEAR */
-                if (!chain_busy()) { memset(pfx_lane, 0, sizeof pfx_lane); pfx_ltgt = 0; ui_message("PUNCH LANE CLEARED"); }
-            } else if (kind == CF_CLEAR_MOTION) {
-                track_t *t = &trk[ui.confirm_trk % NTRK];
-                if (!chain_busy()) { load_begin(t, LOAD_PAT); motion_clear(t); load_end(t); ui_message("AUTOMATION CLEARED"); }
-            } else if (kind == CF_DEL_ROW) {
-                uint32_t r = ui.confirm_trk;
-                if (!chain_busy() && r < chain_config.count) {
-                    for (; r + 1u < chain_config.count; r++) {
-                        chain_config.row[r] = chain_config.row[r + 1u];
-                        song_idx.scene[song_cur][r] = song_idx.scene[song_cur][r + 1u];   /* (its scene with it) */
-                    }
-                    memset(&song_idx.scene[song_cur][r], 0, sizeof(scene_t));
-                    song_idx_touch();
-                    chain_config.count--;
-                    if (ui.song_row > chain_config.count) ui.song_row = chain_config.count;
-                    ui_message("ROW DELETED");
-                }
-            } else if (kind == CF_CLEAR_SONG) {
-                if (!chain_busy()) {
-                    chain_defaults(&chain_config);
-                    memset(song_idx.scene[song_cur], 0, sizeof song_idx.scene[song_cur]);
-                    song_idx_touch();
-                    ui.song_row = 0;
-                    ui_message("SONG CLEARED");
-                }
-            } else if (kind == CF_LIVE_COMMIT) {        /* (0.9.11) LIVE: the modifiers written (UNDO: marked above) */
-                live_commit(ui.confirm_trk);
-            } else if (kind == CF_MUT_BACK) {           /* (0.9.3) MUTATE OFF: the track as the anchor (UNDO: marked above) */
-                char mb[24] = "T1 BACK TO ANCHOR";
-                mb[1] = (char)('1' + ui.confirm_trk % NTRK);
-                ui_message(mut_revert(1u << (ui.confirm_trk % NTRK)) ? "NO ANCHOR" : mb);
-            } else if (kind == CF_CPU_TEST) {           /* (0.6.83) SAVE > TOOLS 6: the heaviest song (UNDO: back) */
-                if (!chain_busy()) {
-                    cpu_test_song();
-                    ui_message("CPU TEST: PRESS PLAY");
-                }
-            } else if (kind == CF_INIT_SYS) {           /* (0.6.40) SAVE > TOOLS 5: everything as at power-on */
-                if (!chain_busy()) {
-                    undo_mark();
-                    if (song.playing) transport_req = 2;
-                    system_init();
-                    hints_reset();                      /* (0.9.5) the teaching hints start over */
-                    gp.genre = GEN_EXPLORE;             /* (0.8.6) GEN's GENRE as at power-on: EXPLORE */
-                    ui_message("NEW PROJECT");
-                }
-            } else if (kind == CF_CLEAR_ALL) {          /* SEQ + REC: every track's steps and automation, the lane */
-                if (!chain_busy()) {
-                    uint32_t k;
-                    for (k = 0; k < NTRK; k++) {
-                        load_begin(&trk[k], LOAD_PAT);
-                        track_defaults_steps(&trk[k]);
-                        motion_clear(&trk[k]);
-                        load_end(&trk[k]);
-                        latch_drop_req |= (uint8_t)(1u << k);   /* (the held / latched notes: events_block) */
-                    }
-                    memset(pfx_lane, 0, sizeof pfx_lane);
-                    ui_message("ALL CLEARED");
-                }
-            } else if (kind == CF_INIT_SOUND) {         /* (DRUM: the factory DRUM-X kit too) */
-                if (!chain_busy()) {
-                    init_sound_of(TSEL, TSEL->eng_req);
-                    if (drum_track(TSEL) && !drum_elsewhere(TSEL)) {   /* (0.8.3: not another track's kit) */
-                        memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
-                        memset(dx_mot, 0, sizeof dx_mot);   /* (0.5.1: X-MOD off) */
-                        memset(dx_snd, 0, sizeof dx_snd);   /* (0.6.48: no SEND) */
-                        memcpy(dx_lay, DX_LAY_DEF, sizeof dx_lay);   /* (0.6.49: the factory LAYERs) */
-                    }
-                    ui_message(drum_track(TSEL) && drum_elsewhere(TSEL) ? "INIT, KIT KEPT" : "SOUND INIT");
-                }
-            } else if (kind == CF_RECALL_SOUND) {       /* the section's stored sound (ui_layer.c EDIT) */
-                if (!chain_busy()) {
-                    int sl = project_recall_slot();
-                    if (sl < 0 || project_recall_sound((uint32_t)sl, song.sel)) ui_message("NOTHING SAVED");
-                    else ui_message("SOUND RECALLED");
-                }
-            } else {
-                track_t *t = &trk[ui.confirm_trk % NTRK];
-                load_begin(t, LOAD_PAT);
-                track_defaults_steps(t);
-                load_end(t);
-                latch_drop_req |= (uint8_t)(1u << (t - trk));   /* and the latched chord (events_block) */
-                if (kind == CF_CLEAR_TRK) {
-                    char b[12] = "1 CLEARED";
-                    b[0] = (char)('1' + ui.confirm_trk);
-                    ui_say("TRACK ", b);
-                } else {
-                    {   /* (0.6.28) which track: the others play on (SEQ + REC clears them all) */
-                        char cb[16] = "T1 CLEARED";
-                        cb[1] = (char)('1' + ui.confirm_trk % NTRK);
-                        ui_say(cb, "");
-                        str_cpy(ui.msg2, "SEQ+REC: ALL TRACKS", sizeof ui.msg2);
-                    }
-                }
-            }
-        } else if (oct & 1u) {
-            if (dice_kind(ui.confirm))                  /* (0.6.65) CANCEL: the part before the dice */
-                ui_message(dk_back(ui.confirm, ui.confirm_trk) ? "CAN'T UNDO" :
-                           ui.confirm == CF_DICE_SEQ ? "SEQ BACK" : ui.confirm == CF_DICE_LFO ? "LFO BACK" :
-                           ui.confirm == CF_DICE_FX ? "FX BACK" : "SOUND BACK");
-            else if (ui.confirm == CF_MUT_BACK)         /* (0.9.3) as it is (SEQ + D5 REVERT: later still) */
-                ui_message("KEPT AS IT IS");
-            ui.confirm = 0;
-            ui.force = 1;
-        } else if (dice_kind(ui.confirm) && panel_enc(EN_SELECT)) {   /* (0.6.65) SELECT again: another dice
-                                                         * (once a turn burst) */
-            part_dice(ui.confirm);
-        }
-        ui.pg_down = 0;
-        enc_drop();
+        dlg_input(oct);
         return;
     }
     if (lytap)                                          /* a layer's button acts on release (held: the layer) */
@@ -2493,78 +2611,8 @@ static void ui_input_frame(void)
     if (home == BT_TAP)                                 /* HOME acts on release (a hold opens the menu): rule 2, HOME's */
         nav_button(SEC_HOME);                           /* page last shown; on HOME the next group (ECO BEING GEN) */
     cursor_fix();                                       /* LEN may have changed (knob, editor, load) */
-    for (id = 0; id < PANEL_NBTN; id++) {
-        if (!((pressed >> id) & 1u))
-            continue;
-        b = panel_btn_of(id);
-        switch (b) {
-        case B_PLAY:
-            if (layer_play())                           /* (GLO held: RESTART) */
-                break;
-            if (song.playing || chain_busy() || seq_counting())   /* (a count-in: PLAY stops it) */
-                transport_req = 2;
-            else if ((!ui.home && cur_page()->graph == GR_SONG) || live.mode)   /* (the song layer's SONG mode) */
-                chain_play_ui();
-            else
-                transport_req = 1;
-            break;
-        case B_REC:                                     /* (JIANT) with SEQ held: CLEAR ALL? (every track's steps) */
-            if ((fm1_in.buttons >> panel.btn[B_SEQ]) & 1u && !ui.menu && !ui.confirm) {
-                ui.seq_t0 |= 2u;                        /* (SEQ: neither its tap nor its hold now) */
-                if (ui.ly)
-                    ui.ly_t0 |= 2u | 4u;                 /* (LY_OPEN LY_COMBO: the armed layer, no tap when let go) */
-                if (chain_busy())
-                    ui_message("STOP TO EDIT");
-                else
-                    confirm_open(CF_CLEAR_ALL, song.sel);
-            }
-            break;
-        case B_SEQ:                                     /* tap: above; held, its layer (ui_layer.c) */
-        case B_SAVE:
-        case B_HOME:
-            break;
-        case B_FX:                                      /* the layers' buttons: ui_layer.c; REC held first: */
-        case B_GLO:                                     /* their automation (rec_clear_auto) */
-        case B_SCL:
-        case B_EDIT:
-            if (rec_first(b))
-                rec_clear_auto(b);
-            break;
-        case B_OCTDN:
-        case B_OCTUP: {
-            uint32_t both = (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]);
-            if (act_cols() || layer_set_open() || gen_on())   /* action pages: enter / back (below); SET layers: OCT-; GEN */
-                break;
-            if (live_page())                            /* (0.9.11) LIVE: OCT- RETURN / held BYPASS, OCT+ COMMIT */
-                break;                                  /* (ui_live.c live_frame) */
-            if (!ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_MUTATE) {   /* (0.6.43) KEEP, FREEZE */
-                if (b == B_OCTUP) { mut_keep(); ui_message("ANCHOR: THE MUSIC NOW"); }
-                else { mut_freeze = (uint8_t)!mut_freeze; ui_message(mut_freeze ? "MUTATE FROZEN" : "MUTATE FREE"); }
-                break;
-            }
-            if ((fm1_in.buttons & both) == both)
-                song.octave = 0;
-            else
-                song.octave += b == B_OCTDN ? (song.octave > -3 ? -1 : 0) : (song.octave < 3 ? 1 : 0);
-            if (drum_track(TSEL) && !song.grid)         /* (0.8.5) the kit's octaves: what this one does */
-                ui_message(drum_oct_name(song.octave));
-            break;
-        }
-        default:                                        /* page buttons (GLO SCL ENV LFO EDIT ARP): when let go */
-            if (rec_first(b)) {                         /* (REC held first: their automation) */
-                rec_clear_auto(b);
-                break;
-            }
-            if (b == B_ARP && ui.entry_open && !ui.home && cur_page()->graph == GR_ROLL) {
-                ui.ent_arp ^= 1u;                       /* (0.6.37) a chord held in step recording: arpeggiate it */
-                ent_message();
-                break;
-            }
-            if (!lay)                                   /* (with FX held: swallowed) */
-                ui.pg_down |= (ui_btnmask_t)(1u << id);
-            break;
-        }
-    }
+    if (pressed)
+        btn_input(pressed, lay);
     b = ui.pg_down & ~fm1_in.buttons;
     ui.pg_down &= (uint16_t)~b;
     for (id = 0; b; id++, b >>= 1)
@@ -2597,7 +2645,7 @@ static void ui_input_frame(void)
         else if (!chain_busy())
             seq_entry(notes);                           /* armed and stopped: step recording at the cursor */
         else if (notes)
-            ui_message("STOP TO EDIT");
+            (void)stop_to_edit();
     }
 
     /* #102: the knobs a layer took above are not read again here. The TIMER5 scan (10 kHz) counts detents while this
@@ -2612,7 +2660,7 @@ static void ui_input_frame(void)
     }
     if (!lay && (s = panel_enc(EN_ALGO)) != 0)     /* ALGORITHM: the selected track, on every page. (0.6.55) Only
                                                     * the tracks that play: TRACKS 4 stops at T4 (T5 / T6 asleep) */
-        track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, (int32_t)trk_live - 1));
+        track_select(step_u8(song.sel, s, (int32_t)trk_live - 1));
     if (glo) {                                          /* GLO + SELECT: the tempo (0.6.67: the only way, with TAP) */
         if (sel) {
             song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, sel, 200), GP[G_BPM].min, GP[G_BPM].max);
@@ -2636,7 +2684,7 @@ static void ui_input_frame(void)
             continue;
         }
         if (mac_latch && !ui.menu && !ui.confirm) {     /* (JIANT 0.4) the MACRO layer latched: M1..M4 */
-            macro_v[k] = (uint8_t)clamp(macro_v[k] + accel(EN_K1 + k, s, 127), 0, 127);
+            macro_v[k] = clamp_u8(macro_v[k] + accel(EN_K1 + k, s, 127), 0, 127);
             continue;
         }
         if (ui.entry_open && !ui.home && cur_page()->graph == GR_ROLL && !grid_on() && lock_held() &&
@@ -2646,8 +2694,7 @@ static void ui_input_frame(void)
         }
         if ((held = lock_held()) != 0u) {               /* a step held on STEP: KNOB k locks (parameter locks) */
             lock_turn(k, s, held);
-            ui.hot_col = (uint8_t)k;
-            ui.hot_t = 40, ui.knob_ms = fm1_ms;
+            hot_mark(k);
             continue;
         }
         if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || page_desc(pg, k, &hv) ||
@@ -2655,15 +2702,14 @@ static void ui_input_frame(void)
              k == 0u)
             || pg->graph == GR_SONG || pg->graph == GR_DXSND || pg->graph == GR_FOCUS || pg->graph == GR_STAGE ||
             pg->graph == GR_LIVE) {   /* (not an empty column) */
-            ui.hot_col = (uint8_t)k;
-            ui.hot_t = 40, ui.knob_ms = fm1_ms;
+            hot_mark(k);
         }
         if (home_macros()) {                            /* (0.8.5) HOME's MACROS / ROUTES: M1..M4 */
-            macro_v[k] = (uint8_t)clamp(macro_v[k] + accel(EN_K1 + k, s, 127), 0, 127);
+            macro_v[k] = clamp_u8(macro_v[k] + accel(EN_K1 + k, s, 127), 0, 127);
         } else if (ui.home) {
             int16_t *vp;
             const param_desc_t *d = home_param(k, &vp);
-            *vp = (int16_t)param_turn(d, *vp, accel(EN_K1 + k, s, d->fmt == F_ENUM ? 0 : d->max - d->min));
+            *vp = (int16_t)param_turn_e(d, *vp, EN_K1 + k, s);
             knob_cap(TSEL, (uint32_t)(vp - TSEL->p));
         } else {
             edit_param(k, s);
@@ -2697,7 +2743,7 @@ static void setup_show(const char *what, const char *name)     /* "PRESS" / "TUR
     draw_text_box(0, 80, 240, &AF_S, what, T_MID, 1);
     draw_text_box(0, 100, 240, &AF_L, name, T_THEME, 1);
 }
-static void panel_setup(void)
+static __attribute__((noinline)) void panel_setup(void)
 {
     uint32_t i, used = 0, t0 = fm1_ms;
     const panel_t old = panel;

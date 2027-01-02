@@ -83,9 +83,11 @@ def en_phones(arpa):
     return [(PH[c], i in starts) for i, (c, _) in enumerate(seq)], len(nuc)
 
 
-# (0.9.0) the dictionary Huffman-coded (-5.4 KB): three canonical codes (sing.c ly_sym), at most HC_MAX bits a code
+# the dictionary Huffman-coded: four canonical codes (sing.c ly_sym), at most HC_MAX bits a code
 HC_MAX = 15
-LY_END = 0x7F                                        # the end of a word's letters / phonemes (no phoneme byte & 0x7F)
+EN_BLK = 32                                          # dictionary words per block (index entry)
+BK_BLK = 32                                          # bank words per block (offset entry)
+BK_END = 26                                          # bank word terminator ('a'..'z' are 0..25)
 
 
 def huff_code(count):
@@ -117,21 +119,6 @@ def huff_code(count):
     return code, table
 
 
-EN_BLK = 8                                           # (0.9.0) the dictionary's words a block (an index entry)
-LUT_BITS = {"P": 6, "L": 6, "H": 7}                 # the codes' lookup tables: 99.6 %, 96 %, 94 % of the symbols
-
-
-def huff_lut(code, k):
-    """the 2^k entries of a code's lookup table (sing.c ly_sym): the next k bits -> length << 8 | symbol of the code
-    they start with, 0 when it is longer than k bits"""
-    lut = [0] * (1 << k)
-    for s, (n, c) in code.items():
-        if n <= k:
-            for v in range(c << (k - n), (c + 1) << (k - n)):
-                lut[v] = n << 8 | s
-    return lut
-
-
 def huff_decode(table, bits, pos):
     """sing.c ly_sym: the symbol at bit pos of bits (a list of 0 / 1); (symbol, next pos)"""
     code = first = idx = 0
@@ -148,19 +135,20 @@ def huff_decode(table, bits, pos):
 
 
 def en_dict_pack(recs):
-    """recs: [(shared, rest, phoneme bytes)] in order -> (blob, idx, tables, codes): each EN_BLK-th word (pre 0) starts
-    a block at a
-    byte (idx: its offset); a word is its shared count (code P), its letters then LY_END (code L, 'a' .. 'z' as 0 ..
-    25), its phoneme bytes & 0x7F then LY_END (code H)"""
+    """recs: [(pre, rest, ppre, ph_rem)] in order -> (blob, idx, tables): each EN_BLK-th word (pre 0, ppre 0, omitted)
+    starts a block at a byte (idx: its offset); each non-first word begins with (pre<<4)|ppre (code P), then every word
+    has (len(rest)<<4)|len(ph_rem) (code N), rest letters 'a'..'z' as 0..25 (code L), and ph_rem bytes & 0x7F (code H,
+    with SYB bit 0x40 stripped from ph_rem[0] when ppre==0 since every word starts a syllable)"""
     from collections import Counter
-    cp, cl, ch = Counter(), Counter(), Counter()
-    for pre, rest, ph in recs:
-        cp[pre] += 1
+    cp, cn, cl, ch = Counter(), Counter(), Counter(), Counter()
+    for k, (pre, rest, ppre, ph_rem) in enumerate(recs):
+        assert pre < 16 and ppre < 16 and len(rest) < 16 and len(ph_rem) < 16
+        if k % EN_BLK:
+            cp[(pre << 4) | ppre] += 1
+        cn[(len(rest) << 4) | len(ph_rem)] += 1
         cl.update(ord(c) - 97 for c in rest)
-        cl[LY_END] += 1
-        ch.update(b & 0x7F for b in ph)
-        ch[LY_END] += 1
-    (kp, tp), (kl, tl), (kh, th) = huff_code(cp), huff_code(cl), huff_code(ch)
+        ch.update(b & 0x7F for b in ph_rem)
+    (kp, tp), (kn, tn), (kl, tl), (kh, th) = huff_code(cp), huff_code(cn), huff_code(cl), huff_code(ch)
     blob, idx, bits = bytearray(), [], []
 
     def put(code, s):
@@ -172,43 +160,90 @@ def en_dict_pack(recs):
         for i in range(0, len(bits), 8):
             blob.append(int("".join(map(str, bits[i:i + 8])), 2))
         bits.clear()
-    for k, (pre, rest, ph) in enumerate(recs):
+    for k, (pre, rest, ppre, ph_rem) in enumerate(recs):
         if k % EN_BLK == 0:
             flush()
             idx.append(len(blob))
-        put(kp, pre)
+        else:
+            put(kp, (pre << 4) | ppre)
+        put(kn, (len(rest) << 4) | len(ph_rem))
         for c in rest:
             put(kl, ord(c) - 97)
-        put(kl, LY_END)
-        for b in ph:
+        for b in ph_rem:
             put(kh, b & 0x7F)
-        put(kh, LY_END)
     flush()
     blob += bytes(4)                                 # (sing.c ly_fill reads up to 4 bytes ahead)
-    return blob, idx, (tp, tl, th), (kp, kl, kh)
+    return blob, idx, (tp, tn, tl, th)
 
 
 def en_dict_unpack(blob, idx, tables, n):
     """the words back from en_dict_pack's blob, as sing.c sy_en_find reads them: [(word, phoneme bytes)]"""
     bits = [(b >> (7 - i)) & 1 for b in blob for i in range(8)]
-    tp, tl, th = tables
-    out, w = [], ""
+    tp, tn, tl, th = tables
+    out, w, ph = [], "", []
     for k in range(n):
-        pos = idx[k // EN_BLK] * 8 if k % EN_BLK == 0 else pos
-        pre, pos = huff_decode(tp, bits, pos)
+        if k % EN_BLK == 0:
+            pos = idx[k // EN_BLK] * 8
+            pp = 0
+        else:
+            pp, pos = huff_decode(tp, bits, pos)
+        pre, ppre = pp >> 4, pp & 15
+        ln, pos = huff_decode(tn, bits, pos)
+        lr, lp = ln >> 4, ln & 15
         w = w[:pre]
-        while True:
+        for _ in range(lr):
             s, pos = huff_decode(tl, bits, pos)
-            if s == LY_END:
-                break
             w += chr(97 + s)
-        ph = []
-        while True:
+        ph = ph[:ppre]
+        for _ in range(lp):
             s, pos = huff_decode(th, bits, pos)
-            if s == LY_END:
-                break
+            if not ph:
+                s |= 0x40
             ph.append(0x80 | s)
         out.append((w, bytes(ph)))
+    return out
+
+
+def bank_pack(words, kb):
+    """pack bank word list with shared canonical Huffman code kb (0..25='a'..'z', BK_END=26), byte-aligned every
+    BK_BLK words -> (blob, offs)"""
+    blob, offs, bits = bytearray(), [], []
+
+    def put(s):
+        n, c = kb[s]
+        bits.extend((c >> (n - 1 - i)) & 1 for i in range(n))
+
+    def flush():
+        bits.extend([0] * (-len(bits) % 8))
+        for i in range(0, len(bits), 8):
+            blob.append(int("".join(map(str, bits[i:i + 8])), 2))
+        bits.clear()
+    for k, w in enumerate(words):
+        if k % BK_BLK == 0:
+            flush()
+            offs.append(len(blob))
+        for c in w:
+            put(ord(c) - 97)
+        put(BK_END)
+    flush()
+    blob += bytes(4)                                 # (sing.c ly_fill reads up to 4 bytes ahead)
+    return blob, offs
+
+
+def bank_unpack(blob, offs, tb, n):
+    """decode bank word list from bank_pack's blob, as sing.c ly_word_get reads them"""
+    bits = [(b >> (7 - i)) & 1 for b in blob for i in range(8)]
+    out = []
+    for k in range(n):
+        if k % BK_BLK == 0:
+            pos = offs[k // BK_BLK] * 8
+        w = []
+        while True:
+            s, pos = huff_decode(tb, bits, pos)
+            if s == BK_END:
+                break
+            w.append(chr(97 + s))
+        out.append("".join(w))
     return out
 
 
@@ -412,9 +447,9 @@ def main():
     L.append("enum { " + ", ".join(f"PH_{c}" for c, _ in PHONEMES) + ", PH_COUNT };")
     L.append("static const char PH_NAME[PH_COUNT][3] = {" + ", ".join(f'"{n}"' for _, n in PHONEMES) + "};")
     # the English dictionary
-    recs, nsyl_en, plain = [], {}, 0
+    recs, full_ph, nsyl_en, plain = [], [], {}, 0
     words = sorted(en)
-    prev = ""
+    prev, prev_ph = "", b""
     for k, w in enumerate(words):
         ph, ns = en_phones(en[w])
         if not ns or not re.fullmatch(r"[a-z]{1,23}", w):
@@ -422,71 +457,93 @@ def main():
         if len(ph) > 32:                             # (sing.c SW_MAX)
             raise SystemExit(f"gen_lyrics: {w}: over 32 phonemes")
         nsyl_en[w] = ns
-        pre = 0
+        phb = bytes(0x80 | (0x40 if st else 0) | c for c, st in ph)
+        full_ph.append(phb)
+        pre = ppre = 0
         if k % EN_BLK:                               # each EN_BLK-th whole (the index's), the rest front-coded
-            while pre < min(len(w), len(prev), 31) and w[pre] == prev[pre]:
+            while pre < min(len(w), len(prev), 15) and w[pre] == prev[pre]:
                 pre += 1
-        recs.append((pre, w[pre:], bytes(0x80 | (0x40 if st else 0) | c for c, st in ph)))
+            while ppre < min(len(phb), len(prev_ph), 15) and phb[ppre] == prev_ph[ppre]:
+                ppre += 1
+        ph_rem = phb[ppre:]
+        if ppre == 0:
+            assert ph_rem[0] & 0x40
+            ph_rem = bytes([ph_rem[0] & ~0x40]) + ph_rem[1:]
+        recs.append((pre, w[pre:], ppre, ph_rem))
         p16 = 0                                      # (0.8.9's bytes, a whole word each 16th: the print's comparison)
         while k % 16 and p16 < min(len(w), len(prev), 31) and w[p16] == prev[p16]:
             p16 += 1
         plain += 1 + len(w) - p16 + len(ph) + 2 * (k % 16 == 0)
-        prev = w
-    blob, idx, (tp, tl, th), codes = en_dict_pack(recs)
-    if en_dict_unpack(blob, idx, (tp, tl, th), len(words)) != [(w, r[2]) for w, r in zip(words, recs)]:
+        prev, prev_ph = w, phb
+    blob, idx, (tp, tn, tl, th) = en_dict_pack(recs)
+    if en_dict_unpack(blob, idx, (tp, tn, tl, th), len(words)) != list(zip(words, full_ph)):
         raise SystemExit("gen_lyrics: the dictionary does not decode back")
-    assert len(blob) < 65536
+    assert len(blob) < 65536 and len(idx) <= 255
     L.append(f"#define LY_EN_N {len(words)}u")
-    L.append(f"#define LY_END {LY_END}u")
     L.append(f"static const uint8_t LY_EN_DICT[{len(blob)}] = {{\n    {c_bytes(blob)}}};")
     L.append(f"static const uint16_t LY_EN_IDX[{len(idx)}] = {{\n    {c_bytes(idx)}}};")
     L.append(f"#define LY_EN_BLK {EN_BLK}u")
     heads = words[::EN_BLK]                          # LY_EN_LET[c]: the first block whose first word starts at or after c
     let = [sum(1 for h in heads if h[0] < chr(97 + c)) for c in range(27)]
-    L.append(f"static const uint16_t LY_EN_LET[27] = {{\n    {c_bytes(let)}}};")
-    nlut = 0
-    for nm, t, code in (("P", tp, codes[0]), ("L", tl, codes[1]), ("H", th, codes[2])):
-        lut = huff_lut(code, LUT_BITS[nm])
-        nlut += 2 * len(lut)
-        L.append(f"#define LY_EN_K{nm} {LUT_BITS[nm]}u")
+    L.append(f"static const uint8_t LY_EN_LET[27] = {{\n    {c_bytes(let)}}};")
+    for nm, t in (("P", tp), ("N", tn), ("L", tl), ("H", th)):
         L.append(f"static const uint8_t LY_EN_HC{nm}[{len(t)}] = {{\n    {c_bytes(t)}}};")
-        L.append(f"static const uint16_t LY_EN_LUT{nm}[{len(lut)}] = {{\n    {c_bytes(lut)}}};")
     # the words and their phoneme bytes as text, for the host tests only (tests/voice_test.c: every word looked up)
     L.append("#ifdef LY_EN_REF")
     L.append("static const char *const LY_EN_REF_W[LY_EN_N] = {\n    " +
              c_strs(f'"{w}"' for w in words) + "};")
     L.append("static const char *const LY_EN_REF_PH[LY_EN_N] = {\n    " +
-             c_strs('"' + "".join(f"\\x{b:02x}" for b in r[2]) + '"' for r in recs) + "};")
+             c_strs('"' + "".join(f"\\x{b:02x}" for b in p) + '"' for p in full_ph) + "};")
     L.append("#endif")
-    # the banks
+    # the banks: shared canonical Huffman over 'a'..'z' + BK_END, and compact 24-cell group counts
+    from collections import Counter
     nsyl = {"es": es_nsyl, "en": lambda w: nsyl_en[w] if w in nsyl_en else 0, "ja": ja_nmora}
-    counts = {}
+    bank_data, cb = {}, Counter()
     for lang in ("es", "en", "ja"):
         rows = load_bank(lang, nsyl[lang])
-        txt, offs, meta, grp = bytearray(), [], [], [[[0, 0] for _ in CATS] for _ in THEMES]
-        n = 0
+        bwords, meta, grp = [], [], []
         for t in range(len(THEMES)):
             for c in range(len(CATS)):
                 r = rows.get((t, c), [])
-                grp[t][c] = [n, len(r)]
+                valid = (t == 8 and c >= 3) or (t not in (4, 8) and c < 3)
+                if not valid:
+                    assert not r, f"gen_lyrics: unexpected bank cell ({lang}, {THEMES[t]}, {CATS[c]})"
+                    continue
+                assert len(r) <= 255
+                grp.append(len(r))
                 for w, ns, fem in r:
-                    offs.append(len(txt))
-                    txt += w.encode() + b"\0"
+                    if not re.fullmatch(r"[a-z]{1,19}", w):
+                        raise SystemExit(f"gen_lyrics: bank {lang} {w}: not a-z or too long")
+                    bwords.append(w)
+                    cb.update(ord(ch) - 97 for ch in w)
+                    cb[BK_END] += 1
                     meta.append(ns | (16 if fem else 0))
-                    n += 1
+        assert len(grp) == 24 and sum(grp) == len(bwords)
+        bank_data[lang] = (bwords, meta, grp)
+    kb, tb = huff_code(cb)
+    L.append(f"#define LY_BK_BLK {BK_BLK}u")
+    L.append(f"#define LY_BK_END {BK_END}u")
+    L.append(f"static const uint8_t LY_BK_HC[{len(tb)}] = {{\n    {c_bytes(tb)}}};")
+    counts, bk_bytes = {}, len(tb)
+    for lang in ("es", "en", "ja"):
+        bwords, meta, grp = bank_data[lang]
+        txt, offs = bank_pack(bwords, kb)
+        if bank_unpack(txt, offs, tb, len(bwords)) != bwords:
+            raise SystemExit(f"gen_lyrics: bank {lang} does not decode back")
+        n = len(bwords)
         counts[lang] = n
+        bk_bytes += len(txt) + 2 * len(offs) + len(meta) + len(grp)
         U = lang.upper()
         L.append(f"#define LY_{U}_NW {n}u")
-        L.append(f"static const char LY_{U}_TXT[{len(txt)}] = {{\n    {c_bytes(txt)}}};")
-        offs = offs[::16]                            # (0.9.0) each 16th word's place (sing.c ly_word: then the 0s)
+        L.append(f"static const uint8_t LY_{U}_TXT[{len(txt)}] = {{\n    {c_bytes(txt)}}};")
         L.append(f"static const uint16_t LY_{U}_OFF[{len(offs)}] = {{\n    {c_bytes(offs)}}};")
         L.append(f"static const uint8_t LY_{U}_META[{n}] = {{\n    {c_bytes(meta)}}};")
-        rows_c = ",\n    ".join("{" + ", ".join(f"{{{a}, {b}}}" for a, b in t) + "}" for t in grp)
-        L.append(f"static const uint16_t LY_{U}_GRP[{len(THEMES)}][{len(CATS)}][2] = {{\n    {rows_c}}};")
+        L.append(f"static const uint8_t LY_{U}_GRP[24] = {{\n    {c_bytes(grp)}}};")
     out.write_text("\n".join(L) + "\n")
+    en_bytes = len(blob) + 2 * len(idx) + len(let) + len(tp) + len(tn) + len(tl) + len(th)
     print(f"lyrics: {len(PHONEMES)} phonemes; English dictionary {len(words)} words, "
-          f"{len(blob) + 2 * len(idx) + len(tp) + len(tl) + len(th) + nlut} B (Huffman; {plain} B as bytes); "
-          f"banks ES {counts['es']} EN {counts['en']} JA {counts['ja']} words -> {out}")
+          f"{en_bytes} B (Huffman; {plain} B as bytes); "
+          f"banks ES {counts['es']} EN {counts['en']} JA {counts['ja']} words ({bk_bytes} B) -> {out}")
 
 
 if __name__ == "__main__":

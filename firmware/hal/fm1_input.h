@@ -327,7 +327,7 @@ static void fm1__keys(uint32_t p)                  /* the keys of column p, just
             fm1__key((uint32_t)FM1_KEYMAP[r][p], (raw >> r) & 1u);
 }
 
-static void fm1__frame(void);
+static __attribute__((noinline)) void fm1__frame(void);
 
 static void fm1_input_scan(void)
 {
@@ -345,7 +345,7 @@ static void fm1_input_scan(void)
     fm1__frame();
 }
 
-static void fm1__frame(void)
+static __attribute__((noinline)) void fm1__frame(void)
 {
     uint32_t e;
     for (e = 0; e < FM1_NENC; e++) {               /* stock SOFT2 decoder + detents */
@@ -390,7 +390,7 @@ static void fm1__frame(void)
             *sub = 0;                              /* (never off the detent that long) */
         if (cur == fm1_in.enc_rest[e]) {          /* back on the detent: whole cycles, a lost transition */
             int32_t n = *sub < 0 ? -*sub : *sub;   /* or two forgiven (one click = 4 transitions) */
-            n = n >= 2 ? (n + 2) / 4 : 0;
+            n = n >= 2 ? (int32_t)((uint32_t)(n + 2) >> 2) : 0;
             fm1_in.enc_steps[e] = (int16_t)(fm1_in.enc_steps[e] + (*sub < 0 ? -n : n));
             if (n) {
                 fm1_in.enc_dir[e] = (int8_t)(*sub < 0 ? -1 : 1);
@@ -433,16 +433,21 @@ static inline uint32_t fm1__mid_q(uint32_t c)
     if (q >= fm1__mid_n) q -= fm1__mid_n;      /* (c < 2 N: two steps at most) */
     return q;
 }
-/* column c's lit lines this frame: lit, a breath's lit frame (not dim), the mid level's lit frame */
-#define FM1__LIT(c) (fm1_led[c] | (fm1__br_lit ? fm1_led_breath[c] & ~fm1_led_dim[c] : 0u) | \
-                     (!fm1__mid_q(c) ? fm1_led_mid[c] : 0u) | (fm1__mid_q(c) % 3u == 0u ? fm1_led_hi[c] : 0u))
 #if FM1_LED_DIM_DIV > 1
 static uint8_t fm1__dim_ph;
 #endif
 static uint16_t fm1__br_ph;                       /* the breath: frames into it (0 and 1023 dark, 512 the peak) */
 static uint16_t fm1__br_lv, fm1__br_acc;          /* this frame: the pulse's share 0..256; the sigma-delta */
 static uint8_t fm1__br_on, fm1__br_d, fm1__br_lit;   /* this frame: any LED breathing, the dither, lit */
-static void fm1__breath_frame(void)               /* (a new frame, before column 0's pulse) */
+/* column c's lit lines this frame: lit, a breath's lit frame (not dim), the mid level's lit frame */
+static inline uint32_t fm1__lit(uint32_t c)
+{
+    uint32_t q = fm1__mid_q(c);
+    return fm1_led[c] | (fm1__br_lit ? fm1_led_breath[c] & ~fm1_led_dim[c] : 0u) |
+           (!q ? fm1_led_mid[c] : 0u) | (((0x9249u >> q) & 1u) ? fm1_led_hi[c] : 0u);
+}
+#define FM1__LIT(c) fm1__lit(c)
+static __attribute__((noinline)) void fm1__breath_frame(void)               /* (a new frame, before column 0's pulse) */
 {
     const uint32_t *q = FM1__BR_K[fm1__br_sel];
     uint32_t c, any = 0, x, d;

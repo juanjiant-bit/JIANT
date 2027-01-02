@@ -6,10 +6,10 @@
 #define VOICE_FS 24000           /* per-voice level: one voice peaks near -6 dBFS before the master */
 
 static inline int32_t mulq15(int32_t a, int32_t b) { return (a * b) >> 15; }
-/* a * k / 65536 without 64-bit: a up to 2^31, k Q16 */
+/* a * k / 65536 (exact for all int32_t a, 0 <= k <= 65536): single 32x32->64 multiply */
 static inline int32_t mulq16(int32_t a, uint32_t k)
 {
-    return (int32_t)(((a >> 16) * (int32_t)k) + (int32_t)(((uint32_t)(a & 0xFFFF) * k) >> 16));
+    return (int32_t)(((int64_t)a * (int32_t)k) >> 16);
 }
 static inline int32_t clamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -22,21 +22,22 @@ static inline int32_t sine_i(uint32_t ph)
 }
 static inline int32_t osc_sine(uint32_t ph) { return sine_i(ph); }
 
-/* polyBLEP residual (Q15) around a wrap of a phase accumulator */
-static inline int32_t blep(uint32_t ph, uint32_t inc)
+/* polyBLEP residual (Q15) around a wrap of a phase accumulator; cold divide outlined */
+static __attribute__((noinline)) int32_t blep_q(uint32_t dist, uint32_t inc)
 {
     uint32_t d = inc >> 15;
     int32_t x;
     if (!d)
         return 0;
-    if (ph < inc) {
-        x = (int32_t)(ph / d);                       /* 0..32767 */
-        return x + x - ((x * x) >> 15) - 32768;
-    }
-    if (ph > 0xFFFFFFFFu - inc) {
-        x = -(int32_t)((0xFFFFFFFFu - ph) / d);       /* -32767..0 */
-        return ((x * x) >> 15) + x + x + 32768;
-    }
+    x = (int32_t)(dist / d);                             /* 0..32767 */
+    return x + x - ((x * x) >> 15) - 32768;
+}
+static inline int32_t blep(uint32_t ph, uint32_t inc)
+{
+    if (ph < inc)
+        return blep_q(ph, inc);
+    if (ph > ~inc)
+        return -blep_q(~ph, inc);
     return 0;
 }
 
@@ -82,7 +83,7 @@ static inline uint32_t noise32(int32_t *st)
 /* Trapezoidal SVF (A. Simper), unconditionally stable. Coefficients per
  * block in Q13; signals stay within +-150000 so products fit in 32 bits. */
 typedef struct { int32_t a1, a2, a3; } tsvf_t;
-static inline void tsvf_coef_k(tsvf_t *c, int32_t cut, int32_t k)   /* cut: 0..127 << 8, k: damping Q12 */
+static __attribute__((noinline)) void tsvf_coef_k(tsvf_t *c, int32_t cut, int32_t k)   /* cut: 0..127 << 8, k: damping Q12 */
 {
     int32_t i, g, den;
     cut = clamp(cut, 0, 127 << 8);
@@ -95,9 +96,13 @@ static inline void tsvf_coef_k(tsvf_t *c, int32_t cut, int32_t k)   /* cut: 0..1
     c->a2 = (c->a1 * g) >> 12;
     c->a3 = (c->a2 * g) >> 12;
 }
+static inline int32_t tsvf_damp(int32_t reso)   /* exact 8192 - reso * 7600 / 127 for 0..127 */
+{
+    return (uint32_t)reso <= 127u ? 8192 - ((reso * 3921840) >> 16) : 8192 - reso * 7600 / 127;
+}
 static inline void tsvf_coef(tsvf_t *c, int32_t cut, int32_t reso)   /* reso 0..127: damping 2.0 .. ~0.15 */
 {
-    tsvf_coef_k(c, cut, 8192 - reso * 7600 / 127);
+    tsvf_coef_k(c, cut, tsvf_damp(reso));
 }
 
 static inline int32_t tsvf_lp(const tsvf_t *c, int32_t in, int32_t *ic1, int32_t *ic2)
@@ -123,6 +128,22 @@ static inline int32_t amp_at(const vmod_t *m, uint32_t i)
     return m->amp0 + ((x + ((x >> 31) & (CTL - 1))) >> CTL_LOG2);
 }
 
+/* incremental amplitude ramp: bit-exact with amp_at(m, i) for i = 0, 1, ... without per-sample multiply */
+typedef struct { int32_t a0, da, x; } amp_ramp_t;
+static inline void amp_ramp_init(amp_ramp_t *r, const vmod_t *m)
+{
+    int32_t da = m->amp1 - m->amp0;
+    r->a0 = m->amp0;
+    r->da = da;
+    r->x = da < 0 ? (CTL - 1) : 0;
+}
+static inline int32_t amp_ramp_next(amp_ramp_t *r)
+{
+    int32_t v = r->a0 + (r->x >> CTL_LOG2);
+    r->x += r->da;
+    return v;
+}
+
 /* a voice's sample s (Q15) at the amplitude ramp's sample i, scaled to the voice level (VOICE_FS);
  * engines whose signal peaks near half scale add it << 1 */
 static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i)
@@ -131,18 +152,21 @@ static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i)
 }
 
 /* linear up to k, then a soft knee: only the peaks above k saturate (|y| - k must stay < 2^30) */
+static __attribute__((noinline)) int32_t soft_knee_sat(int32_t y, int32_t k)
+{
+    int32_t a = y < 0 ? -y : y;
+    a = k + (softclip((a - k) * 2) >> 1);
+    return y < 0 ? -a : a;
+}
 static inline int32_t soft_knee(int32_t y, int32_t k)
 {
     int32_t a = y < 0 ? -y : y;
-    if (a <= k)
-        return y;
-    a = k + (softclip((a - k) * 2) >> 1);
-    return y < 0 ? -a : a;
+    return a <= k ? y : soft_knee_sat(y, k);
 }
 
 /* phase increment of pitch16 (1/16 semitone) plus ct cents: whole 1/16 semitones from the table,
  * the rest (and fine, in 1/4096) as a factor (1 ct = 2.367 / 4096) */
-static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)
+static __attribute__((noinline)) uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)
 {
     int32_t d16 = ct * 16 / 100, rem = ct * 16 - d16 * 100;          /* rem: 1/1600 semitone */
     uint32_t inc = pitch_inc(clamp(pitch16 + d16, 0, 2047));

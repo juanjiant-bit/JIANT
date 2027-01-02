@@ -175,55 +175,59 @@ static inline __attribute__((always_inline)) void sl_seg_x(sl_t *s, int32_t *bl,
     int32_t tc = mode == SL_GATE && !s->bit ? depth : 0;           /* gate closure of this step */
     int32_t tn = mode == SL_GATE && !nbit ? depth : 0;             /* .. of the next one */
     int32_t tw = mode == SL_STUT && s->loop ? depth : 0;           /* repeat level */
+    int32_t gc = s->gc, w = s->w, hl = s->hl, hr = s->hr;
+    uint32_t pos = s->pos, len = s->len, rec = s->rec, loop = s->loop;
+    uint32_t rp = s->rp, rq = s->rq, inc = s->inc;
+    uint8_t rec_on = s->rec_on;
     for (j = 0; j < m; j++) {
         int32_t xl = bl[j], xr = br[j], yl, yr, tg = tc;
-        uint32_t left = s->len - s->pos - j;        /* samples to the step end, >= 1 */
+        uint32_t left = len - pos - j;              /* samples to the step end, >= 1 */
         if (left <= (uint32_t)SL_RAMP && tn > tg)
             tg = tn;                                /* close by the boundary */
-        s->gc += clamp(tg - s->gc, -SL_SLOPE, SL_SLOPE);
-        s->w += clamp(tw - s->w, -SL_SLOPE, SL_SLOPE);
-        yl = s->gc ? xl - mulq16(xl, (uint32_t)s->gc << 1) : xl;
-        yr = s->gc ? xr - mulq16(xr, (uint32_t)s->gc << 1) : xr;
-        if (s->rec_on) {                            /* 2:1, the pair's mean; >> 3: the mix's headroom */
-            if ((s->pos + j) & 1u) {
-                sl_buf[s->rec][0] = (int16_t)clamp((s->hl + xl) >> 3, -32768, 32767);
-                sl_buf[s->rec][1] = (int16_t)clamp((s->hr + xr) >> 3, -32768, 32767);
-                if (++s->rec >= SL_FR)
-                    s->rec_on = 0;
+        gc += clamp(tg - gc, -SL_SLOPE, SL_SLOPE);
+        w += clamp(tw - w, -SL_SLOPE, SL_SLOPE);
+        yl = gc ? xl - mulq16(xl, (uint32_t)gc << 1) : xl;
+        yr = gc ? xr - mulq16(xr, (uint32_t)gc << 1) : xr;
+        if (rec_on) {                               /* 2:1, the pair's mean; >> 3: the mix's headroom */
+            if ((pos + j) & 1u) {
+                sl_buf[rec][0] = (int16_t)clamp((hl + xl) >> 3, -32768, 32767);
+                sl_buf[rec][1] = (int16_t)clamp((hr + xr) >> 3, -32768, 32767);
+                if (++rec >= SL_FR)
+                    rec_on = 0;
             } else {
-                s->hl = xl;
-                s->hr = xr;
+                hl = xl;
+                hr = xr;
             }
         }
-        if (s->loop) {                              /* the repeat, windowed, read between frames at its pitch */
-            uint32_t f = s->rq >> 16, fr = (s->rq >> 1) & 0x7FFFu, e = s->loop - 1u - s->rp, f1;
+        if (loop) {                                 /* the repeat, windowed, read between frames at its pitch */
+            uint32_t f = rq >> 16, fr = (rq >> 1) & 0x7FFFu, e = loop - 1u - rp, f1;
             int32_t rl, rr;
-            if (f >= s->rec)
-                f = s->rec - 1u;
-            f1 = f + 1u < s->rec ? f + 1u : f;
+            if (f >= rec)
+                f = rec - 1u;
+            f1 = f + 1u < rec ? f + 1u : f;
             rl = sl_buf[f][0] + (((sl_buf[f1][0] - sl_buf[f][0]) * (int32_t)fr) >> 15);
             rr = sl_buf[f][1] + (((sl_buf[f1][1] - sl_buf[f][1]) * (int32_t)fr) >> 15);
             rl <<= 2;
             rr <<= 2;
-            if (s->rp < e)
-                e = s->rp;
+            if (rp < e)
+                e = rp;
             if (left - 1u < e)
                 e = left - 1u;
             if (e < (uint32_t)SL_RAMP) {
                 rl = (rl * (int32_t)e) >> SL_RAMP_LOG2;
                 rr = (rr * (int32_t)e) >> SL_RAMP_LOG2;
             }
-            s->rq += s->inc;
-            if (++s->rp >= s->loop)
-                s->rp = s->rq = 0;
-            yl += mulq16(rl - yl, (uint32_t)s->w << 1);
-            yr += mulq16(rr - yr, (uint32_t)s->w << 1);
-        } else if (s->w) {
-            yl -= mulq16(yl, (uint32_t)s->w << 1);  /* (the repeat ended on a boundary: it is 0 there) */
-            yr -= mulq16(yr, (uint32_t)s->w << 1);
+            rq += inc;
+            if (++rp >= loop)
+                rp = rq = 0;
+            yl += mulq16(rl - yl, (uint32_t)w << 1);
+            yr += mulq16(rr - yr, (uint32_t)w << 1);
+        } else if (w) {
+            yl -= mulq16(yl, (uint32_t)w << 1);     /* (the repeat ended on a boundary: it is 0 there) */
+            yr -= mulq16(yr, (uint32_t)w << 1);
         }
         if (tr) {                                   /* (sl_seg_tr) the live gain, and what is not the live sound */
-            int32_t g = ((32768 - s->gc) * (32768 - s->w)) >> 15;
+            int32_t g = ((32768 - gc) * (32768 - w)) >> 15;
             tgp[j] = g;
             tlp[j] = yl - mulq16(xl, (uint32_t)g << 1);
             trp[j] = yr - mulq16(xr, (uint32_t)g << 1);
@@ -231,8 +235,10 @@ static inline __attribute__((always_inline)) void sl_seg_x(sl_t *s, int32_t *bl,
         bl[j] = yl;
         br[j] = yr;
     }
+    s->gc = gc; s->w = w; s->hl = hl; s->hr = hr;
+    s->rec = rec; s->rec_on = rec_on; s->rp = rp; s->rq = rq;
 }
-static void sl_seg(sl_t *s, int32_t *bl, int32_t *br, uint32_t m) { sl_seg_x(s, bl, br, m, 0, 0, 0, 0); }
+static __attribute__((noinline)) void sl_seg(sl_t *s, int32_t *bl, int32_t *br, uint32_t m) { sl_seg_x(s, bl, br, m, 0, 0, 0, 0); }
 /* (0.9.8) the same with the trace, only while the stems are on (its own copy: the SLICER's loop as it was otherwise) */
 static __attribute__((noinline)) void sl_seg_tr(sl_t *s, int32_t *bl, int32_t *br, uint32_t m, uint32_t at)
 {
@@ -244,6 +250,10 @@ static __attribute__((noinline)) void slicer_bus(int32_t *bl, int32_t *br, uint3
 {
     uint32_t i = 0;
     int act = slicer_on();
+    if (!act && sl.pos + n < sl.len) {
+        sl.pos += n;
+        return;
+    }
     while (i < n) {
         uint32_t m;
         if (sl.pos >= sl.len)

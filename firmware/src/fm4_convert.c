@@ -164,33 +164,33 @@ static uint32_t fm4_fall(int32_t t, int32_t drop)
         return drop == FM4_MUTE ? fm4_rate(t * 100 / 664) : 99u;
     return fm4_rate(t * 111 / drop);                   /* (exponential: most of the way at t / 2.3) */
 }
-/* the EG level (0..99) `ms` microsteps below level 99 (msfa: (scaleout(L) >> 1) << 6) */
-static uint32_t fm4_level(int32_t ms)
+/* the EG level (out == 0) or output level (out == 1) `ms` microsteps below level 99 */
+static __attribute__((noinline)) uint32_t fm4_lvl(int32_t ms, int out)
 {
     uint32_t l, best = 0;
-    int32_t bd = 0x7FFFFFFF;
+    int32_t bd = 0x7FFFFFFF, target = (out ? 4064 : 4032) + ms;
     if (ms <= FM4_MUTE)
         return 0;
     for (l = 0; l < 100u; l++) {
-        int32_t d = fm4_abs(((fm6_scaleout((int32_t)l) >> 1) << 6) - (4032 + ms));
+        int32_t s = fm6_scaleout((int32_t)l);
+        int32_t d = fm4_abs((out ? (s << 5) : ((s >> 1) << 6)) - target);
         if (d < bd)
             bd = d, best = l;
     }
     return best;
 }
-/* the output level (0..99) `ms` microsteps below level 99 (msfa: scaleout(OL) << 5) */
-static uint32_t fm4_outlevel(int32_t ms)
+static inline uint32_t fm4_level(int32_t ms) { return fm4_lvl(ms, 0); }
+static inline uint32_t fm4_outlevel(int32_t ms) { return fm4_lvl(ms, 1); }
+
+/* reset the 4x5 DIGITAL OP ENV slots to their flat defaults {0, 0, 127, 0, 127} without % 5 */
+static void fm4_reset_op_env(int16_t *p)
 {
-    uint32_t l, best = 0;
-    int32_t bd = 0x7FFFFFFF;
-    if (ms <= FM4_MUTE)
-        return 0;
-    for (l = 0; l < 100u; l++) {
-        int32_t d = fm4_abs((fm6_scaleout((int32_t)l) << 5) - (4064 + ms));
-        if (d < bd)
-            bd = d, best = l;
+    uint32_t k;
+    for (k = 0; k < 4u; k++) {
+        int16_t *e = &p[P_FM1_ATK + k * 5u];
+        e[0] = e[1] = e[3] = 0;
+        e[2] = e[4] = 127;
     }
-    return best;
 }
 
 /* the DIGITAL factory preset nearest to these EDIT values (ALG first) */
@@ -243,30 +243,20 @@ static uint32_t fm4_convert(int16_t *p, uint8_t *v)
         uint32_t osus = flat ? 32767u : (uint32_t)clamp(e[2], 0, 127) * 258u;
         int32_t t_odec = flat || e[2] == 127 ? 0 : e[1] ? fm4_samples(e[1]) : 1;
         int32_t t_orel = flat ? 0x7FFFFFFF : e[3] ? fm4_samples(e[3]) : 0;
-        int32_t ta, td, tr, ms_s;
+        int32_t ta, td, tr = 0, ms_s;
+        int is_car = (int)((car >> slot) & 1u);
         r = k ? (uint32_t)p[P_E1 + k - 1u] % 15u : 1u;                  /* .5 1 2 .. 12 14 16 */
         o[FP_FC] = (uint8_t)(k ? r == 0u ? 0u : r <= 12u ? r : r == 13u ? 14u : 16u : 1u);
-        if ((car >> slot) & 1u) {                      /* a carrier: the master envelope x the op's */
-            uint32_t s = (uint32_t)sus * 258u;
+        if (is_car) {                                  /* a carrier: the master envelope x the op's */
+            uint32_t s = ((uint32_t)sus * 258u * osus) >> 15;
             o[FP_OL] = (uint8_t)fm4_outlevel(fm4_ms(lvl / share) + 256 - 96);
             o[FP_KVS] = 3;
             ta = t_att;
-            if (!flat && e[0] && fm4_samples(e[0]) > ta)
-                ta = fm4_samples(e[0]);
-            s = (s * osus) >> 15;
             td = sus < 127 ? fm4_samples(p[P_DEC]) : 0;
-            td = td > t_odec ? td : t_odec;
             tr = fm4_samples(p[P_REL]);
             if (!flat)
                 tr = t_orel ? ((tr >> 5) * (t_orel >> 5) / ((tr >> 5) + (t_orel >> 5) + 1)) << 5 : 0;
             ms_s = fm4_ms(s);
-            o[FP_R1] = (uint8_t)fm4_rate(ta * 100 / 146);
-            o[FP_L1] = 99;
-            o[FP_L1 + 1] = o[FP_L1 + 2] = (uint8_t)fm4_level(ms_s);
-            o[FP_R1 + 1] = (uint8_t)fm4_fall(td, ms_s == FM4_MUTE ? FM4_MUTE : -ms_s);
-            o[FP_R1 + 2] = 99;
-            o[FP_R1 + 3] = (uint8_t)fm4_rate(tr * 100 / 664);
-            o[FP_L1 + 3] = 0;
             if (k == 3u && p[P_E6] && o[FP_OL]) {      /* op 4 a carrier (ALG 8): feedback on its output (sustain) */
                 int32_t need = fm4_ms((uint32_t)p[P_E6] * 258u * lvl >> 15) + 256;
                 int32_t out = (fm6_scaleout(o[FP_OL]) << 5) - 4064 + (ms_s == FM4_MUTE ? -2048 : ms_s);
@@ -302,22 +292,24 @@ static uint32_t fm4_convert(int16_t *p, uint8_t *v)
             o[FP_OL] = (uint8_t)fm4_outlevel(ms_a);
             o[FP_KVS] = a ? 1 : 0;
             ta = t_env;
-            if (!flat && e[0] && fm4_samples(e[0]) > ta)
-                ta = fm4_samples(e[0]);
-            td = ms_s < 0 ? (isus < ipk ? t_mod : 0) : 0;
-            td = td > t_odec ? td : t_odec;
-            o[FP_R1] = (uint8_t)fm4_rate(ta * 100 / 146);
-            o[FP_L1] = 99;
-            o[FP_L1 + 1] = o[FP_L1 + 2] = (uint8_t)fm4_level(ms_s);
-            o[FP_R1 + 1] = (uint8_t)fm4_fall(td, ms_s == FM4_MUTE ? FM4_MUTE : -ms_s);
-            o[FP_R1 + 2] = 99;
-            if (flat) {                                /* the index keeps falling after the key */
-                o[FP_R1 + 3] = o[FP_R1 + 1];
-                o[FP_L1 + 3] = o[FP_L1 + 2];
-            } else {
-                o[FP_R1 + 3] = (uint8_t)(t_orel ? fm4_rate(t_orel * 100 / 664) : 99u);
-                o[FP_L1 + 3] = 0;
-            }
+            td = ms_s < 0 && isus < ipk ? t_mod : 0;
+        }
+        if (!flat && e[0]) {
+            int32_t t0 = fm4_samples(e[0]);
+            if (t0 > ta) ta = t0;
+        }
+        if (t_odec > td) td = t_odec;
+        o[FP_R1] = (uint8_t)fm4_rate(ta * 100 / 146);
+        o[FP_L1] = 99;
+        o[FP_L1 + 1] = o[FP_L1 + 2] = (uint8_t)fm4_level(ms_s);
+        o[FP_R1 + 1] = (uint8_t)fm4_fall(td, ms_s == FM4_MUTE ? FM4_MUTE : -ms_s);
+        o[FP_R1 + 2] = 99;
+        if (!is_car && flat) {                         /* the index keeps falling after the key */
+            o[FP_R1 + 3] = o[FP_R1 + 1];
+            o[FP_L1 + 3] = o[FP_L1 + 2];
+        } else {
+            o[FP_R1 + 3] = (uint8_t)(is_car || t_orel ? fm4_rate((is_car ? tr : t_orel) * 100 / 664) : 99u);
+            o[FP_L1 + 3] = 0;
         }
     }
     fb += 8 * 256 + 128;                               /* FM6 feedback: deviation = output x 2^(FB - 8) */
@@ -352,8 +344,7 @@ static uint32_t fm4_convert(int16_t *p, uint8_t *v)
     for (k = 0; k < 7u; k++)                           /* FM6's macros: the patch as it is */
         p[P_E0 + k] = 0;
     p[P_E7] = FM4_TO_FM6[near];
-    for (k = P_FM1_ATK; k <= P_FM4_LEVEL; k++)
-        p[k] = (k - P_FM1_ATK) % 5u == 2u || (k - P_FM1_ATK) % 5u == 4u ? 127 : 0;
+    fm4_reset_op_env(p);
     p[P_ATK] = p[P_DEC] = p[P_REL] = 0;                 /* (0.6.81) the ADSR is in the operators' envelopes now: the */
     p[P_SUS] = 127;                                    /* track's on FM6 neutral (it moves the carriers' since) */
     return FM4_TO_FM6[near];
@@ -376,6 +367,5 @@ static void fm4_preset_values(int16_t *p, uint32_t k)
     p[P_VOICE] = PR_MONO(pr) ? V_LEGATO : V_POLY;
     for (i = 0; i < 4u; i++)
         p[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
-    for (i = P_FM1_ATK; i <= P_FM4_LEVEL; i++)
-        p[i] = (i - P_FM1_ATK) % 5u == 2u || (i - P_FM1_ATK) % 5u == 4u ? 127 : 0;
+    fm4_reset_op_env(p);
 }

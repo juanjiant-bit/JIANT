@@ -348,29 +348,24 @@ static const uint8_t DIV_ORDER[10] = {9, 8, 7, 6, 0, 1, 4, 2, 5, 3};   /* 4BAR 2
 static const uint8_t SLDIV_ORDER[6] = {0, 3, 1, 4, 2, 5};              /* 1/8 8T 1/16 16T 1/32 32T */
 static const uint8_t RWAVE_ORDER[7] = {5, 6, 0, 1, 2, 3, 4};   /* (JIANT 0.4) LOFI's WAVE: BYTE first (0.5.1: FLOAT
                                                          * next), then PLS .. WRAM */
-static const uint8_t DTIME_ORDER[NELEM(N_DTIME)] = {9, 8, 7, 6, 0, 1, 4, 2, 5, 3, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57,
-                                                 58, 59, 60, 61, 62
-#if DLY_LEN >= 65536u
-                                                 , 63, 64, 65, 66, 67, 68, 69
-#else
-                                                 , 63
-#endif
-                                                 };   /* the divisions as DIV_ORDER,
-                                                         * then the free times, short to long */
 static const uint8_t *enum_order(const param_desc_t *d)
 {
-    return d->names == N_DIV ? DIV_ORDER : d->names == N_SLDIV ? SLDIV_ORDER : d->names == N_DTIME ? DTIME_ORDER :
+    return d->names == N_DIV || d->names == N_DTIME ? DIV_ORDER : d->names == N_SLDIV ? SLDIV_ORDER :
            d->names == N_RWAVE ? RWAVE_ORDER : 0;
 }
 static int32_t enum_rank(const param_desc_t *d, int32_t v)   /* v's place in the shown order (+ min): the gauges */
 {
     const uint8_t *o = enum_order(d);
-    int32_t r;
+    int32_t r, lim;
     if (d->fmt == F_PCTINV) return d->max + d->min - v;   /* (the gauge full at 0) */
-    for (r = 0; o && r < d->max - d->min; r++)
+    if (!o) return v;
+    if (d->names == N_DTIME && (uint32_t)v >= DT_FREE)
+        return v >= 0 && v <= d->max ? v : d->max;
+    lim = d->names == N_DTIME ? DT_FREE - 1 : d->max - d->min;
+    for (r = 0; r < lim; r++)
         if (o[r] == v - d->min)
             break;
-    return o ? r + d->min : v;
+    return r + d->min;
 }
 /* a knob turned `steps` (signed) from v: clamped, over the shown order, past aliases (enum_step) */
 /* (0.9.17) a value with names (F_INT, its range split evenly over them: engine desc hooks): its name's index, *k the
@@ -388,8 +383,10 @@ static int32_t param_turn(const param_desc_t *d, int32_t v, int32_t steps)
     const uint8_t *o = enum_order(d);
     uint32_t k, i, w = (uint32_t)(d->max - d->min + 1);
     if (d->fmt == F_PCTINV) steps = -steps;         /* (right: more chance, less skipped) */
-    if (o)
-        return o[clamp(enum_rank(d, v) - d->min + steps, 0, d->max - d->min)] + d->min;
+    if (o) {
+        int32_t r = clamp(enum_rank(d, v) - d->min + steps, 0, d->max - d->min);
+        return (d->names == N_DTIME && r >= DT_FREE ? r : o[r]) + d->min;
+    }
     if (d->fmt == F_INT && d->names && (i = name_of(d, v, &k), k < w)) {   /* (0.9.17) a name a detent (VOICE's
                                                          * THEME was 16 detents a name), onto its middle */
         i = (uint32_t)clamp((int32_t)i + steps, 0, (int32_t)k - 1);
@@ -426,13 +423,9 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         *unit = "%";
         break;
     case F_BIPCT:
-        fmt_int(val, v * 100 / 64);
-        if (v > 0) {
-            char t[8];
-            fmt_int(t, v * 100 / 64);
-            val[0] = '+';
-            str_cpy(val + 1, t, 6);
-        }
+        v = v * 100 / 64;
+        if (v > 0) *val++ = '+';
+        fmt_int(val, v);
         *unit = "%";
         break;
     case F_TIME: {
@@ -444,9 +437,10 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
             fmt_int(val, (int32_t)((ms10 + 5u) / 10u));
             *unit = "ms";
         } else {
-            fmt_fix(val, (int32_t)(ms10 / 100u), 2);
             if (ms10 >= 100000u)
                 fmt_fix(val, (int32_t)(ms10 / 1000u), 1);
+            else
+                fmt_fix(val, (int32_t)(ms10 / 100u), 2);
             *unit = "s";
         }
         break;
@@ -479,18 +473,13 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         if (v <= 0) {
             str_cpy(val, "OFF", 6);
         } else {
-            fmt_fix(val, LEVEL_DB_X10[v], 1);
+            fmt_fix(val, (v - 112) * 5, 1);
             *unit = "dB";
         }
         break;
     case F_SEMI:
+        if (v > 0) *val++ = '+';
         fmt_int(val, v);
-        if (v > 0) {
-            char t[8];
-            fmt_int(t, v);
-            val[0] = '+';
-            str_cpy(val + 1, t, 6);
-        }
         *unit = "st";
         break;
     case F_ENUM:

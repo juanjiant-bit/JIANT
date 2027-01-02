@@ -39,6 +39,11 @@ static const uint8_t WRAM[16][16] = {
     {0xFF, 0xFF, 0xFF, 0xFF, 0xAA, 0xAA, 0xAA, 0xAA, 0x55, 0x55, 0x55, 0x55, 0x00, 0x00, 0x00, 0x00},   /* STAIR: 4 levels */
 };
 #define Q4 2184                  /* one 4-bit step (2 * 2184 * 7.5 = 32760) */
+/* exact per-table DC offsets of WRAM[0..15]: [0] multi-bit ((2v-15)*Q4 mean), [1] 1-bit (+-32767 mean) */
+static const int16_t WRAM_DC[2][16] = {
+    {0, -16380, -24570, 136, 0, 0, 0, 0, 2866, 136, 136, 136, 136, -136, -23068, 0},
+    {0, -16383, -24575, 2047, 0, 0, 0, 0, 6143, 2047, 2047, 2047, 2047, -2047, -30719, 0},
+};
 
 /* CHIP = STEP: CRSH as the envelope, CRSH / 4 = b: 0 constant volume, 1..16 a one-shot decay
  * (divider period 0..15), 17..31 a looping one (period 1..15) */
@@ -150,7 +155,8 @@ static uint32_t lofi_mut(uint32_t t, uint32_t v)
     default: return t ^ ((t >> 3) * ((k + 1u) * 0x9E3779B1u >> 24));
     }
 }
-#define S(x) sine_i((uint32_t)(x) << 19)                 /* sin of x (t in Q8): a turn every 32 t */
+static __attribute__((noinline)) int32_t fl_sin(uint32_t x) { return sine_i(x << 19); }
+#define S(x) fl_sin((uint32_t)(x))                       /* sin of x (t in Q8): a turn every 32 t */
 #define PM(y, k) ((uint32_t)(((int32_t)(y) * (int32_t)(k)) >> 6))   /* a sine (Q15) times k: k / 16 of a turn */
 /* the floatbeat formula f at t (its integer) and x (t in Q8); aux: a formula's own state (a kick's phase) */
 static __attribute__((noinline)) int32_t lofi_float(uint32_t f, uint32_t t, uint32_t x, int32_t *aux)
@@ -282,18 +288,25 @@ static __attribute__((noinline)) void lofi_byte_render(track_t *t, voice_t *v, i
     uint32_t f = (uint32_t)p[P_E2] >> 2, a = 1u + (vr >> 3), tt = (uint32_t)v->s[2], tf = v->ph[0], i;
     uint32_t ti = (inc >> 8) * 31u;                     /* t a sample, Q24: C4 (inc ~2.55e7) ~0.18 = 8 kHz */
     uint32_t ft = (uint32_t)p[P_FTYPE] & 3u;            /* (JIANT 0.5) the FILTER's type (COMB: open, voice.c combs) */
-    int32_t kd = 8192 - (p[P_FRES] > 50 ? p[P_FRES] : 50) * 7600 / 127;   /* (0.5.4: the FILTER page's RES alone) */
-    uint32_t bs = p[P_E6] ? 13u - (uint32_t)p[P_E6] / 11u : 0u;   /* BEND: the fold's shift, 13 .. 2 (0: none) */
+    int32_t kd = tsvf_damp(p[P_FRES] > 50 ? p[P_FRES] : 50);   /* (0.5.4: the FILTER page's RES alone) */
+    uint32_t e6 = (uint32_t)p[P_E6], e7 = (uint32_t)p[P_E7];
+    uint32_t bs = e6 ? 13u - (e6 <= 32767u ? (e6 * 5958u) >> 16 : e6 / 11u) : 0u;   /* BEND: the fold's shift, 13 .. 2 (0: none) */
     int32_t held = v->s[0], cnt = v->s[1], ic1 = v->s[4], ic2 = v->s[5], l1 = v->s[3], l2 = (int32_t)v->ph[2];
-    uint32_t lm = p[P_E7] ? (1u << (17u - (uint32_t)p[P_E7] * 12u / 127u)) - 1u : 0xFFFFFFFFu;   /* LOOP: t's window */
+    uint32_t lm = e7 ? (1u << (17u - (e7 <= 127u ? (e7 * 6193u) >> 16 : e7 * 12u / 127u))) - 1u : 0xFFFFFFFFu;   /* LOOP: t's window */
     uint32_t t0 = (uint32_t)BYTE_T0[f & 31u] << 9;    /* (0.5.1: the formula's start) */
     uint32_t mul = lofi_motion(p[P_E4]), ts = v->ph[1], var = vr;   /* (0.5.4) MOTN: the slow time, Q8 */
+    tsvf_t fc = *flt;
+    amp_ramp_t ar;
+    amp_ramp_init(&ar, m);
     hold *= 1 + (p[P_E5] >> 3);                         /* (0.5.4) GRIT: each sample held up to 16 x longer */
     for (i = 0; i < n; i++) {
         if (--cnt <= 0) {
             uint32_t te = mul == 256u ? tt : (tt & 255u) | ((ts >> 8) & ~255u);   /* (MOTN: the slow bits at their own
                                                          * speed; 64: t as written) */
-            uint32_t tl = lofi_mut((te & lm) + t0, var), tw = bs ? tl ^ (tl >> bs) : tl;   /* (VAR: mutated) */
+            uint32_t tl = (te & lm) + t0, tw;
+            if (var >= 16u)                             /* (VAR: mutated; 0..15 is identity) */
+                tl = lofi_mut(tl, var);
+            tw = bs ? tl ^ (tl >> bs) : tl;
             int32_t s = (int32_t)(lofi_byte(f, tw, a) & 255u) * 256 - 32640;
             cnt = hold;
             if (bits < 8)
@@ -308,7 +321,7 @@ static __attribute__((noinline)) void lofi_byte_render(track_t *t, voice_t *v, i
                                                          * the filter (BYTE was knife-sharp); 0.9.11: at ~4.9 kHz, were
                                                          * ~6.3 (x 0.6): their images softer, the steps' edges filed */
         l2 += (l1 - l2) >> 1;
-        out[i] += voice_amp(soft_knee(svf_mode(flt, l2, &ic1, &ic2, ft, kd), 16000) << 1, m, i);
+        *out++ += mulq15(mulq15(soft_knee(svf_mode(&fc, l2, &ic1, &ic2, ft, kd), 16000) << 1, amp_ramp_next(&ar)), VOICE_FS);
     }
     v->s[3] = l1;
     v->ph[2] = (uint32_t)l2;
@@ -331,16 +344,21 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
     uint32_t ti = inc >> 3;                             /* (t a sample, Q24: 32 a cycle of the note) */
     uint32_t mul = lofi_motion(p[P_E4]), var = (uint32_t)clamp(p[P_E3] + ((m->shape - (64 << 8)) >> 8), 0, 127);   /*
                                                          * (0.6.81: SHAPE moves VAR, as BYTE's) */
-    uint32_t bs = p[P_E6] ? 13u - (uint32_t)p[P_E6] / 11u : 0u;   /* BEND: t ^ t >> 13 .. 2 */
-    uint32_t lm = p[P_E7] ? (1u << (17u - (uint32_t)p[P_E7] * 12u / 127u)) - 1u : 0xFFFFFFFFu;   /* LOOP: t's window */
+    uint32_t e6 = (uint32_t)p[P_E6], e7 = (uint32_t)p[P_E7];
+    uint32_t bs = e6 ? 13u - (e6 <= 32767u ? (e6 * 5958u) >> 16 : e6 / 11u) : 0u;   /* BEND: t ^ t >> 13 .. 2 */
+    uint32_t lm = e7 ? (1u << (17u - (e7 <= 127u ? (e7 * 6193u) >> 16 : e7 * 12u / 127u))) - 1u : 0xFFFFFFFFu;   /* LOOP: t's window */
     uint32_t ft = (uint32_t)p[P_FTYPE] & 3u;
-    int32_t rs = p[P_FRES] > 50 ? p[P_FRES] : 50, kd = 8192 - rs * 7600 / 127, y1 = v->s[4], y2 = v->s[5];
+    int32_t rs = p[P_FRES] > 50 ? p[P_FRES] : 50, kd = tsvf_damp(rs), y1 = v->s[4], y2 = v->s[5];
     int32_t aux = v->s[3], fb = v->s[0], fbk = p[P_E5], sm = (int32_t)v->ph[2];   /* (sm: LOFI_SOFT's state) */
     uint32_t chip = (uint32_t)p[P_E0], qs = chip == CHIP_8BIT ? 0u : chip == CHIP_1BIT ? 15u : 12u;   /* (CHIP: the bits) */
+    tsvf_t fc = *flt;
+    amp_ramp_t ar;
+    amp_ramp_init(&ar, m);
     for (i = 0; i < n; i++) {
-        uint32_t te = mul == 256u ? tt : (tt & 255u) | ((ts >> 8) & ~255u), tl, tw;
+        uint32_t te = mul == 256u ? tt : (tt & 255u) | ((ts >> 8) & ~255u), tl = te & lm, tw;
         int32_t s;
-        tl = lofi_mut(te & lm, var);
+        if (var >= 16u)
+            tl = lofi_mut(tl, var);
         tw = bs ? tl ^ (tl >> bs) : tl;
         if (fbk) {                                        /* FBK: the last output moves t, up to +-16 t (half a turn of
                                                          * the sines, Q8): the formula modulates itself, FM-like */
@@ -359,7 +377,7 @@ static __attribute__((noinline)) void lofi_float_render(track_t *t, voice_t *v, 
         tf &= 0xFFFFFFu;
         ts += ((ti >> 8) * mul) >> 16;
         sm = LOFI_SOFT(s >> 1, sm);
-        out[i] += voice_amp(soft_knee(svf_mode(flt, sm, &y1, &y2, ft, kd), 16000) << 1, m, i);
+        *out++ += mulq15(mulq15(soft_knee(svf_mode(&fc, sm, &y1, &y2, ft, kd), 16000) << 1, amp_ramp_next(&ar)), VOICE_FS);
     }
     v->ph[2] = (uint32_t)sm;
     v->s[0] = fb;
@@ -475,26 +493,21 @@ static void lofi_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     uint32_t chip = (uint32_t)p[P_E0], wave = (uint32_t)p[P_E1], i;
     uint32_t stepc = chip == CHIP_STEP, ft = (uint32_t)p[P_FTYPE] & 3u;   /* (JIANT 0.5) the FILTER's type */
     int32_t kd;
-    uint32_t duty = stepc ? 0x20000000u * STEP_DUTY[(p[P_E2] / 32) & 3]
-                          : 0x20000000u * (1u + (uint32_t)p[P_E2] / 32u);   /* 12.5 / 25 / 37.5 / 50 % */
+    uint32_t duty = stepc ? 0x20000000u * STEP_DUTY[((uint32_t)p[P_E2] >> 5) & 3u]
+                          : 0x20000000u * (1u + ((uint32_t)p[P_E2] >> 5));   /* 12.5 / 25 / 37.5 / 50 % */
     int32_t crush = stepc ? 0 : p[P_E3];                /* STEP: CRSH is the envelope */
     int32_t bits = chip == CHIP_8BIT ? 8 : chip == CHIP_1BIT ? 1 : 4;
-    int32_t hold = 1 + crush / 8 + (chip == 1u ? 1 : 0);
+    int32_t hold = 1 + (crush >> 3) + (chip == 1u ? 1 : 0);
     int32_t held = v->s[0], cnt = v->s[1], ic1 = v->s[4], ic2 = v->s[5], msk = p[P_E7] >> 1;   /* (locals: out[] may
                                                          * alias v->s[]) */
     tsvf_t flt;
     vmod_t mg;
     lofi_bend_t bd;
-    uint32_t inc, ph = v->ph[0], lfsr = (uint32_t)v->s[2];
+    amp_ramp_t ar;
+    uint32_t inc, ph = v->ph[0], lfsr = (uint32_t)v->s[2], wi = ((uint32_t)p[P_E2] >> 3) & 15u;
     int32_t sm = (int32_t)v->ph[2];                     /* (0.9.11) LOFI_SOFT's state (BYTE: its second pole) */
-    const uint8_t *wr = WRAM[((uint32_t)p[P_E2] >> 3) & 15u];
-    int32_t wdc = 0, mf = 0, dmf = 0;                    /* (0.6.50: MORPH's blend Q8, ramped across the block) */
-    if (wave == RW_WRAM) {                              /* the table's mean: no DC from lopsided shapes */
-        int32_t sum = 0;
-        for (i = 0; i < 16u; i++)
-            sum += bits == 1 ? ((wr[i] >> 7) + ((wr[i] >> 3) & 1)) * 2 - 2 : (wr[i] >> 4) + (wr[i] & 15) - 15;
-        wdc = bits == 1 ? sum * 32767 / 32 : sum * 2 * Q4 / 32;   /* (2 v - 15) Q4, or +-32767 at 1 bit */
-    }
+    const uint8_t *wr = WRAM[wi];
+    int32_t wdc = wave == RW_WRAM ? WRAM_DC[bits == 1][wi] : 0, mf = 0, dmf = 0;   /* (0.6.50: MORPH's blend Q8, ramped across the block) */
     mg = *m;                                            /* (0.9.11) the engine's level, by WAVE (LOFI_GAIN): on the */
     mg.amp0 = mulq15(m->amp0, LOFI_GAIN[wave < 7u ? wave : 0u]);   /* block's amplitude ramp, nothing a sample */
     mg.amp1 = mulq15(m->amp1, LOFI_GAIN[wave < 7u ? wave : 0u]);
@@ -503,8 +516,8 @@ static void lofi_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     {                                                   /* (JIANT 0.5) its RES the FILTER page's (or BYTE's, the more) */
         int32_t rs = 50;                                /* (0.5.4: BYTE's E5 is GRIT now, not a second RES) */
         if (p[P_FRES] > rs) rs = p[P_FRES];
-        tsvf_coef(&flt, (p[P_FCUT] << 8) + m->cutoff, rs);   /* (JIANT 0.5: the FILTER page's CUT, was E4) */
-        kd = 8192 - rs * 7600 / 127;
+        kd = tsvf_damp(rs);
+        tsvf_coef_k(&flt, (p[P_FCUT] << 8) + m->cutoff, kd);   /* (JIANT 0.5: the FILTER page's CUT, was E4) */
     }   /* CUT, a little
                                                          * resonance (BYTE: RES up to the edge) */
     if (p[P_E6])
@@ -525,20 +538,18 @@ static void lofi_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         int32_t mo = clamp(t->mo_cur + m->shape - (64 << 8), 0, 127 << 8);
         int32_t mo0 = clamp(t->mo_prev + m->shape - (64 << 8), 0, 127 << 8);
         if (mo || mo0) {
-            int32_t pos = clamp((int32_t)wave * 256 + mo * 768 / (127 << 8), 0, RW_WRAM * 256);
-            int32_t p0 = clamp((int32_t)wave * 256 + mo0 * 768 / (127 << 8), 0, RW_WRAM * 256);
+            int32_t pos = clamp((int32_t)wave * 256 + (int32_t)(((uint64_t)(uint32_t)(mo * 3) * 33818641ULL) >> 32), 0, RW_WRAM * 256);
+            int32_t p0 = clamp((int32_t)wave * 256 + (int32_t)(((uint64_t)(uint32_t)(mo0 * 3) * 33818641ULL) >> 32), 0, RW_WRAM * 256);
+            int32_t df = (pos & 255) - (p0 & 255);
             wave = (uint32_t)pos >> 8;
             mf = (pos & 255) << 8;
-            dmf = (p0 >> 8) == (pos >> 8) ? (mf - ((p0 & 255) << 8)) / (int32_t)(n ? n : 1u) : 0;
+            dmf = (p0 >> 8) == (pos >> 8) ? (n == CTL ? df * 8 : df * 256 / (int32_t)(n ? n : 1u)) : 0;
             mf -= dmf * (int32_t)n;
-            if ((wave == RW_WRAM || (mf && wave + 1u == RW_WRAM)) && !wdc) {   /* (into WRAM: its mean, as above) */
-                int32_t sum = 0;
-                for (i = 0; i < 16u; i++)
-                    sum += bits == 1 ? ((wr[i] >> 7) + ((wr[i] >> 3) & 1)) * 2 - 2 : (wr[i] >> 4) + (wr[i] & 15) - 15;
-                wdc = bits == 1 ? sum * 32767 / 32 : sum * 2 * Q4 / 32;
-            }
+            if ((wave == RW_WRAM || (mf && wave + 1u == RW_WRAM)) && !wdc)   /* (into WRAM: its mean, as above) */
+                wdc = WRAM_DC[bits == 1][wi];
         }
     }
+    amp_ramp_init(&ar, m);
     for (i = 0; i < n; i++) {
         int32_t s;
         if (--cnt <= 0) {
@@ -587,7 +598,7 @@ static void lofi_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         ph += inc;
         mf += dmf;                                      /* (0.6.50) MORPH's ramp */
         sm = LOFI_SOFT(held >> 1, sm);
-        out[i] += voice_amp(soft_knee(svf_mode(&flt, sm, &ic1, &ic2, ft, kd), 16000) << 1, m, i);
+        *out++ += mulq15(mulq15(soft_knee(svf_mode(&flt, sm, &ic1, &ic2, ft, kd), 16000) << 1, amp_ramp_next(&ar)), VOICE_FS);
     }
     v->ph[0] = ph;
     v->ph[2] = (uint32_t)sm;

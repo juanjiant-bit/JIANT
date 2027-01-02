@@ -11,7 +11,7 @@
 #define LCD_BAUD 4u                /* lsb/(BAUD+1): 4 = 12 MHz */
 #endif
 
-static uint8_t lcd_small[64];
+static uint8_t lcd_small[8];
 
 /* the editor's screen mirror (editor_screen.c, EDITOR_PROTOCOL.md "Screen mirror"): while the editor asks for it, every
  * fill and strip sent to the panel is also sent to the editor, compressed (the firmware keeps no frame of its own) */
@@ -79,11 +79,13 @@ static void lcd_window(uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1)
     lcd_cmd(0x2C);
 }
 
-static uint16_t lcd_fillbuf[240];
+static uint16_t lcd_fillbuf[240] __attribute__((aligned(4)));
+static uint16_t lcd_fill_c;
+static uint8_t lcd_fill_ok;
 
 static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
-    uint32_t i, n, k, sw = (uint16_t)((c >> 8) | (c << 8));
+    uint32_t n, k;
     if (!w || !h || x >= 240u || y >= 240u)
         return;
     if (x + w > 240u)
@@ -91,10 +93,16 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
     if (y + h > 240u)
         h = 240u - y;
     SCR_TAP(x, y, w, h, 0, 0, c);
-    lcd_sync();
     k = 240u / w * w;                       /* whole rows per transfer (narrow fills: one DMA) */
-    for (i = 0; i < k; i++)
-        lcd_fillbuf[i] = (uint16_t)sw;
+    if (!lcd_fill_ok || lcd_fill_c != c) {
+        uint32_t i, sw = (uint16_t)((c >> 8) | (c << 8)), sw32 = sw | (sw << 16);
+        uint32_t *p32 = (uint32_t *)lcd_fillbuf;
+        lcd_sync();
+        for (i = 0; i < 120u; i++)
+            p32[i] = sw32;
+        lcd_fill_c = c;
+        lcd_fill_ok = 1;
+    }
     lcd_window(x, y, x + w - 1u, y + h - 1u);
     for (n = w * h; n; n -= k) {
         if (k > n)

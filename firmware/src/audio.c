@@ -98,8 +98,13 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
 #endif
     if (fx_usb_fixed)                                   /* USB LEVEL FIXED: USB took the full level, the DAC */
         usb_fixed_dac(out, n);                          /* (speaker, headphones) gets MASTER's (fx.c) */
-    for (i = 1; i < n; i += 2u)                         /* the HOME scope: the music, before the click */
-        scope_buf[scope_w++ & (SCOPE_N - 1u)] = (int16_t)out[2u * i];
+    /* HOME takes every other left sample before the click. A full control block
+     * always starts on a scope block boundary, so wrap once per block. */
+    _Static_assert(CTL % 2u == 0 && SCOPE_N % (CTL / 2u) == 0, "whole scope blocks");
+    int16_t *scope = scope_buf + (scope_w & (SCOPE_N - 1u));
+    for (i = 0; i < n / 2u; i++)
+        scope[i] = (int16_t)out[4u * i + 2u];
+    scope_w += n / 2u;
     click_render(out, n);                               /* the metronome (click.c): the DAC only, not USB */
     for (i = 0; i < n; i++) {
         out[2u * i] *= 1 << OUT_SHIFT;
@@ -188,7 +193,7 @@ static __attribute__((noinline)) uint32_t shed_check(uint32_t all)
     return (all - t5_nested_ticks) / FM1_TICKS_PER_US;
 }
 
-static void shed_voice(void)
+static __attribute__((noinline)) void shed_voice(void)
 {
     uint32_t p, i;
     voice_t *best = 0;

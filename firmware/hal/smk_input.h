@@ -248,7 +248,7 @@ FM1_INLINE void smk__latch(void)
 }
 
 /* analog slot s (0..23): mux address s / 3, channel {A, B, C}[s % 3] */
-FM1_INLINE uint32_t smk__slot_addr(uint32_t s) { return s / 3u; }
+FM1_INLINE uint32_t smk__slot_addr(uint32_t s) { return (s * 11u) >> 5; }
 
 /* -------------------------------------------------------------- velocity --- */
 static uint32_t smk_curve(const uint16_t *t, uint32_t x)   /* stock curve: 5 points -> 1..1023 */
@@ -485,10 +485,14 @@ static void smk__encoders(void)                    /* stock decoder: 3-state win
             fm1_in.enc_cnt[e]--;                     /* A leads */
         else if (h == 0x0Bu || h == 0x12u || h == 0x2Du || h == 0x34u)
             fm1_in.enc_cnt[e]++;                     /* B leads */
-        if (fm1_in.enc_cnt[e] >= SMK_ENC_DIV || fm1_in.enc_cnt[e] <= -SMK_ENC_DIV) {   /* one step a detent */
-            int32_t s = fm1_in.enc_cnt[e] / SMK_ENC_DIV;
+        if (fm1_in.enc_cnt[e] >= SMK_ENC_DIV) {   /* one step a detent */
+            int32_t s = 0;
+            do { s++; fm1_in.enc_cnt[e] -= SMK_ENC_DIV; } while (fm1_in.enc_cnt[e] >= SMK_ENC_DIV);
             fm1_in.enc_steps[e] = (int16_t)(fm1_in.enc_steps[e] + s);
-            fm1_in.enc_cnt[e] = (int16_t)(fm1_in.enc_cnt[e] - s * SMK_ENC_DIV);
+        } else if (fm1_in.enc_cnt[e] <= -SMK_ENC_DIV) {
+            int32_t s = 0;
+            do { s--; fm1_in.enc_cnt[e] += SMK_ENC_DIV; } while (fm1_in.enc_cnt[e] <= -SMK_ENC_DIV);
+            fm1_in.enc_steps[e] = (int16_t)(fm1_in.enc_steps[e] + s);
         }
     }
 }
@@ -610,7 +614,7 @@ static void smk__pad(uint32_t p, uint32_t raw)
 
 static void smk__analog(uint32_t slot, uint32_t raw)
 {
-    uint32_t a = smk__slot_addr(slot), ch = slot % 3u;
+    uint32_t a = smk__slot_addr(slot), ch = slot - a * 3u;
     if (ch == 0u) {
         smk__pad(SMK_PADMUX[a], raw);
     } else if (ch == 1u) {
@@ -676,7 +680,8 @@ static void fm1_input_tick(void)
     /* the mux address for the slot after this one goes out with the next word */
     {
         uint32_t s = smk_slot, ns = s + 1u == 24u ? 0u : s + 1u;
-        smk__adc_start(CH[s % 3u]);                          /* this slot: its address was latched now */
+        uint32_t sa = smk__slot_addr(s);
+        smk__adc_start(CH[s - sa * 3u]);                     /* this slot: its address was latched now */
         smk_adc_slot = (uint8_t)s;
         smk_slot = (uint8_t)ns;
         smk_muxw = 0xFFFFFFC7u | smk__slot_addr(ns) << 3;

@@ -1072,12 +1072,11 @@ static void layer_cards(uint32_t l)
         static const char *const ST[5] = {"OFF", "1/2", "1/4", "1/8", "1 STEP"};
         static const char *const TR[8] = {"OFF", "+2ND", "+3RD", "+4TH", "+5TH", "+6TH", "+OCT", "-OCT"};
         static const char *const NM[4] = {"STEPS", "TRANSP", "MUTATE", "FILTER"};
-        static const uint8_t IC[4] = {ICON_LENGTH, ICON_TRANSPOSE, ICON_MIX, ICON_CUTOFF};
         for (c = 0; c < 4u; c++) {
             uint32_t m = perf_m[c];
             fmt_int(val, (int32_t)m);
             draw_column(c, NM[c], !c ? ST[(m + 2u) / 3u] : c == 1u ? TR[pm_trn()] : m ? val : "OFF",
-                        m && c > 1u ? "%" : "", m ? VAL(c) : T_DIM, (int32_t)(m * 1000u / PM_MAX[c]), IC[c]);
+                        m && c > 1u ? "%" : "", m ? VAL(c) : T_DIM, (int32_t)(m * 1000u / PM_MAX[c]), 0);
         }
     } else if (l == LAYER_GLO) {                        /* T1..T4 LEVEL (T5, T6 selected: T3..T6; the icon; muted: dim) */
         for (c = 0; c < 4u; c++) {
