@@ -115,7 +115,7 @@ jobs:
           one() {   # $1 the engines off, $2 the extras in; the log's image size
             rm -rf build/out 2>/dev/null || true
             git checkout -- "$LAYOUT"
-            b() { FELUCCA_SMK_FLASH=$SAVE FELUCCA_POOL_HEADROOM=$([ -n "${2:-}" ] && echo 1024 || echo 8192) FELUCCA_DRUMR=$(on DRUMR "${2:-}") FELUCCA_ELEC=$(on ELEC "${2:-}") FELUCCA_SAMPLER=$(sv "${2:-}") FELUCCA_ENG_MUTANT=$(on MUTANT "${2:-}") FELUCCA_FEAT_CLAY=$(on CLAY "${2:-}") FELUCCA_FEAT_PERF=$(on PERF "${2:-}") FELUCCA_HIVE=$(on HIVE "${2:-}") FELUCCA_REPIN=$3 FELUCCA_ENGINES_OFF="$1" python3 tools/build.py $BARGS > /tmp/b.log 2>&1; }
+            b() { FELUCCA_SMK_FLASH=$SAVE FELUCCA_POOL_HEADROOM=$([ -n "${2:-}" ] && echo 1024 || echo 8192) FELUCCA_REACH_MARGIN=$([ -n "${2:-}" ] && echo 4096 || echo 12288) FELUCCA_DRUMR=$(on DRUMR "${2:-}") FELUCCA_ELEC=$(on ELEC "${2:-}") FELUCCA_SAMPLER=$(sv "${2:-}") FELUCCA_ENG_MUTANT=$(on MUTANT "${2:-}") FELUCCA_FEAT_CLAY=$(on CLAY "${2:-}") FELUCCA_FEAT_PERF=$(on PERF "${2:-}") FELUCCA_HIVE=$(on HIVE "${2:-}") FELUCCA_REPIN=$3 FELUCCA_ENGINES_OFF="$1" python3 tools/build.py $BARGS > /tmp/b.log 2>&1; }
             # (the SMK-37: its layout recorded anew when keep's order no longer holds the sound, as smk37.yml)
             b "$1" "${2:-}" keep || { [ "$BOARD" != fm1 ] && git checkout -- "$LAYOUT" && b "$1" "${2:-}" 1; } || { echo "build without [$1] failed:" >&2; grep -v "^\s*$" /tmp/b.log | tail -60 >&2; [ -n "$1" ] && grep -q overflowed /tmp/b.log && explain "$1"; return 1; }
             size /tmp/b.log
