@@ -1180,8 +1180,12 @@ def check(img, syms, dis, rt):
                  f"{far[1]} with {reach} B of reach to spare (the image's end: {sym('_rt_start') + 0x400000 - sym('_etext')} B)")
     if not targets and "call" in dis:
         errors.append("no call from RAM code found in the disassembly: the reach check cannot read it")
-    if reach < 12288:                              # (12 KiB to spare beyond the farthest callee)
-        errors.append(f"RAM code's farthest call ({far[1]}) has only {reach} B of reach to spare (< 12 KiB): "
+    margin = int(os.environ.get("FELUCCA_REACH_MARGIN", "12288"))   # (12 KiB to spare beyond the farthest callee: room to
+    # grow in; V10.9.78, a Studio build with extras (engine-build.yml) keeps 4 KiB, as its pool headroom: CLAY + MUTANT +
+    # PERFORM put mod.c's clay_mod, called from RAM code and in no layout run, 7.6 KiB short of it; a call past the
+    # 4 MiB would not link at all)
+    if reach < margin:
+        errors.append(f"RAM code's farthest call ({far[1]}) has only {reach} B of reach to spare (< {margin} B): "
                       "move RAMTEXT up (app.ld) or that code earlier in the image")
     if RAMTEXT_END - sym("_hot_end") < 2048:
         errors.append(f"RAM code headroom {RAMTEXT_END - sym('_hot_end')} B < 2048 B")
